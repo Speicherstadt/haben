@@ -163,6 +163,7 @@ describe("env() mit Secrets aus Dateien", () => {
   });
 });
 
+// --no-env-file: Aus apps/web gestartet läse Bun im Kindprozess apps/web/.env, und migrate.ts migrierte die Datenbank darin
 describe("CLI-Skripte mit Secrets aus Dateien", () => {
   let ordner: string;
   beforeEach(() => {
@@ -171,7 +172,7 @@ describe("CLI-Skripte mit Secrets aus Dateien", () => {
   afterEach(() => rmSync(ordner, { recursive: true, force: true }));
 
   it("migrate.ts ignoriert OIDC_CLIENT_SECRET_FILE im Standardmodus", () => {
-    const ergebnis = spawnSync(process.execPath, [fileURLToPath(new URL("./db/migrate.ts", import.meta.url))], {
+    const ergebnis = spawnSync(process.execPath, ["--no-env-file", fileURLToPath(new URL("./db/migrate.ts", import.meta.url))], {
       encoding: "utf8",
       env: { PATH: process.env.PATH ?? "", OIDC_ONLY: "false", OIDC_CLIENT_SECRET_FILE: join(ordner, "fehlt") },
     });
@@ -181,7 +182,7 @@ describe("CLI-Skripte mit Secrets aus Dateien", () => {
   });
 
   it("sso-uebernahme.ts ignoriert fremde fehlende Secret-Dateien", () => {
-    const ergebnis = spawnSync(process.execPath, [fileURLToPath(new URL("./db/sso-uebernahme.ts", import.meta.url))], {
+    const ergebnis = spawnSync(process.execPath, ["--no-env-file", fileURLToPath(new URL("./db/sso-uebernahme.ts", import.meta.url))], {
       encoding: "utf8",
       env: { PATH: process.env.PATH ?? "", BETTER_AUTH_SECRET_FILE: join(ordner, "fehlt") },
     });

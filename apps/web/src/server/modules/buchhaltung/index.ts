@@ -39,6 +39,7 @@ export {
   pendingLeasedVehicles,
   updateLeasedVehicle,
   vehiclePrivateUseForMonth,
+  vehicleWithdrawalsForEuer,
 } from "./leased-vehicles.ts";
 export { anlagenFuerBwa, fahrzeugeFuerBwa } from "./assets-bwa.ts";
 export { bookDepreciation } from "./assets-buchen.ts";
@@ -66,6 +67,7 @@ export {
   uebernahmen,
   type LedgerRange,
 } from "./ledger.ts";
+export { umgebuchteUst } from "./ust-umbuchung.ts";
 export {
   activeOpenings,
   firstEntryBefore,
@@ -78,6 +80,7 @@ export {
 } from "./eroeffnung.ts";
 export {
   createManualEntry,
+  karteAufAbrechnung,
   ManualEntryError,
   manualEntrySchema,
   reverseManualEntry,

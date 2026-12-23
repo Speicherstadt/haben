@@ -26,6 +26,7 @@ const ZWECK: Record<string, string> = {
   steuer: "Steuerkonto",
   ruecklage: "Rücklage",
   privat: "privates Konto",
+  kreditkarte: "Kreditkarte",
   zahlungsdienstleister: "Zahlungsdienstleister",
 };
 
@@ -57,16 +58,32 @@ function bank(s: InstanzStand): string[] {
     "Kontoumsätze kommen aus importierten Kontoauszugsdateien (deren SHA-256 Haben festhält) oder aus dem Kontoabruf über Enable Banking, FinTS oder die Vivid Business API und sind ab dem Import unveränderlich. Jeder Umsatz wird einer Rechnung, einem Beleg oder einer Buchung ohne Beleg zugeordnet; aufgehobene Zuordnungen bleiben als Gegenzeile erhalten.",
     s.bankabruf.length || s.fintsabruf.length || s.vividabruf.length ? "" : "Ein Kontoabruf über Enable Banking, FinTS oder Vivid ist nicht eingerichtet.",
     automatischeZuordnung(s),
+    automatischeGebuehren(s),
   ];
+}
+
+/** „Auf dem Konto …“ der Konten, an denen diese Automatik eingeschaltet ist; ein stillgelegtes bucht nichts mehr ohne Klick */
+function kontenMitAutomatik(s: InstanzStand, einstellung: "autoAllocationEnabled" | "autoFeeBookingEnabled"): string | null {
+  const konten = s.bankkonten.filter((k) => k[einstellung] && !k.closedOn).map((k) => `„${k.name}“`);
+  if (konten.length === 0) return null;
+  return konten.length === 1 ? `Auf dem Konto ${konten[0]}` : `Auf den Konten ${konten.join(", ")}`;
+}
+
+/** Buchen der PayPal-Gebühren ohne Klick (auto-gebuehren.ts) */
+function automatischeGebuehren(s: InstanzStand): string {
+  const wo = kontenMitAutomatik(s, "autoFeeBookingEnabled");
+  if (!wo) return "";
+  return `${wo} bucht Haben die Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs, ohne Umsatzsteuer: nur das Gebührenfeld einer Transaktion aus dem Abruf über die PayPal-API, auch eine erstattete Gebühr als Minderung, nicht aber eigenständige Gebührenzeilen und nicht Umsätze, die nur aus einer Datei stammen. Ein offener Dublettenverdacht, ein ungeklärter Konflikt des Abrufs und ein schon gemeldeter Zeitraum (gesendete oder vermerkte Voranmeldung, gesendete oder vermerkte Jahreserklärung, abgeschlossenes Jahr) verhindern die Buchung; eine Gebühr in einem gemeldeten Zeitraum meldet die Überwachung. Im Änderungsprotokoll steht sie unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lässt sich aufheben; danach bucht Haben denselben Umsatz nicht erneut.`;
 }
 
 /** Die Zuordnung ohne Klick ist ein automatisiertes Verfahren und gehört deshalb mit Regel und Kontrolle in die Dokumentation */
 function automatischeZuordnung(s: InstanzStand): string {
-  // Ein stillgelegtes Konto bucht nichts mehr ohne Klick (auto-zuordnung.ts)
-  const konten = s.bankkonten.filter((k) => k.autoAllocationEnabled && !k.closedOn).map((k) => `„${k.name}“`);
-  if (konten.length === 0) return "";
-  const wo = konten.length === 1 ? `Auf dem Konto ${konten[0]}` : `Auf den Konten ${konten.join(", ")}`;
-  return `${wo} ordnet Haben eindeutige Zahlungseingänge ohne Klick ihrer Ausgangsrechnung zu: nur wenn ein Zahlungseingang in Euro genau den offenen Betrag einer festgeschriebenen Rechnung in Euro trifft, der Umsatz die Rechnung nennt (ihre ganze Nummer oder den Verwendungszweck der Rechnung im Verwendungszweck des Umsatzes, ohne Buchstaben oder Ziffern direkt davor oder danach, oder die Referenz einer Lastschrift aus Haben) und kein anderer offener Posten in Frage kommt, ohne Skonto und ohne Teilzahlung. Liegt sein Buchungstag in einem schon gemeldeten Zeitraum (gesendete oder vermerkte Voranmeldung, gesendete oder vermerkte Jahreserklärung, abgeschlossenes Jahr), bleibt der Umsatz ein Vorschlag, und die Überwachung meldet ihn. Gebucht wird wie beim Bestätigen von Hand, nur hinterlegt Haben dabei die IBAN des Zahlers nicht am Kontakt; im Änderungsprotokoll steht die Zuordnung unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lässt sich aufheben. Auf einem stillgelegten Konto ordnet Haben nichts mehr ohne Klick zu. Umsätze, die eine externe Quelle über die REST-API geliefert hat, bucht Haben nie ohne Klick, denn das Recht „bank:importieren“ liefert nur. Alle anderen Umsätze bleiben Vorschläge, die eine Person bestätigt.`;
+  const wo = kontenMitAutomatik(s, "autoAllocationEnabled");
+  if (!wo) return "";
+  const beimDienstleister = s.bankkonten.some((k) => k.autoAllocationEnabled && !k.closedOn && k.purpose === "zahlungsdienstleister")
+    ? " Am Konto eines Zahlungsdienstleisters ordnet Haben so nur Zahlungen von Kunden zu, mit dem vollen Betrag des Umsatzes; eine getrennt gelieferte Gebühr bleibt dabei ein eigener Umsatz. Dort nennt der Umsatz die Rechnung auch mit ihrer ganzen Bestellnummer (Bestellnummer des Kunden, eigene Auftragsnummer oder externe Referenz, ab fünf Buchstaben oder Ziffern, darunter eine Ziffer), sofern diese an keiner anderen festgeschriebenen, nicht stornierten Rechnung steht und nicht deren Nummer ist. Eine Rechnungsnummer nur aus Ziffern zählt dort nur, wenn der Text sie als Rechnung nennt, sie allein in einem Feld steht oder ein Feld mit ihr beginnt, dann genau so geschrieben und nur, wenn sie Trennzeichen hat. Erstattungen, Rückbuchungen, Auszahlungen, von Hand eingetragene Umsätze und die von Haben aus GBP, PLN oder SEK umgerechneten Verkäufe bei Amazon bucht dieses Verfahren nicht."
+    : "";
+  return `${wo} ordnet Haben eindeutige Zahlungseingänge ohne Klick ihrer Ausgangsrechnung zu: nur wenn ein Zahlungseingang in Euro genau den offenen Betrag einer festgeschriebenen Rechnung in Euro trifft, der Umsatz die Rechnung nennt (ihre ganze Nummer oder den Verwendungszweck der Rechnung im Verwendungszweck des Umsatzes, ohne Buchstaben oder Ziffern direkt davor oder danach, oder die Referenz einer Lastschrift aus Haben) und kein anderer offener Posten in Frage kommt, ohne Skonto und ohne Teilzahlung. Der Verwendungszweck der Rechnung zählt nur ab acht Buchstaben oder Ziffern und wenn ihn keine andere offene Rechnung trägt. Die Rechnungsnummer zählt nicht, wenn sie dort zu etwas anderem gehört: wenn mit Binde- oder Unterstrich ein Kürzel oder Wort davor hängt, das nicht für eine Rechnung steht („AN-2026-001“ für die Rechnung 2026-001, „AN-2026-1001“ für die Rechnung 1001), oder wenn direkt vor einer Nummer ohne Buchstaben ein Wort für etwas anderes steht, auch mit „Nr.“ oder mit Ziffern dazwischen, die mit Binde- oder Unterstrich an der Nummer hängen. Das sind Angebot, Kostenvoranschlag, Auftrag, Auftragsbestätigung, Bestellung, Lieferschein, Vertrag und Projekt, auch am Ende eines längeren Worts außer Dauerauftrag, Zahlungsauftrag und Überweisungsauftrag, dazu Kunde und Kundennummer, die Kürzel AN, Ang., KVA, AB, Auftr., Auftragsbest., Best., LS, PO und Kd. und auf Englisch quote, quotation, offer, order, order confirmation, delivery note, project, contract und customer. Andere Wörter davor halten die Buchung nicht auf, und nennt der Text die Nummer mehrmals, reicht eine Stelle, an der sie zählt („Rechnung 2026-001 zu Angebot AN-2026-001“). Hat dasselbe Konto die Zahlung schon zurückgebucht, bleibt sie ein Vorschlag. Das nimmt Haben an bei einem Abgang über denselben Betrag am selben Tag oder später, bei einer Rückgabe durch die Bank auch über mehr, der die Rechnung nennt, sich laut Abruf auf diese Zahlung bezieht oder an denselben Zahler geht, solange er nicht zugeordnet ist und keine andere Rechnung nennt. Von zwei offenen Zahlungen derselben Rechnung zählt die ältere, auch auf einem anderen Konto; darf nur eine Person sie zuordnen, bleiben beide Vorschläge. Ging eine der beiden als Erstattung zurück, zählt die erste, nach einer Rücklastschrift keine.${beimDienstleister} Liegt sein Buchungstag in einem schon gemeldeten Zeitraum (gesendete oder vermerkte Voranmeldung, gesendete oder vermerkte Jahreserklärung, abgeschlossenes Jahr), bleibt der Umsatz ein Vorschlag, und die Überwachung meldet ihn. Gebucht wird wie beim Bestätigen von Hand, nur hinterlegt Haben dabei die IBAN des Zahlers nicht am Kontakt; im Änderungsprotokoll steht die Zuordnung unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lässt sich aufheben. Auf einem stillgelegten Konto ordnet Haben nichts mehr ohne Klick zu. Umsätze, die eine externe Quelle über die REST-API geliefert hat, bucht Haben nie ohne Klick, denn das Recht „bank:importieren“ liefert nur. Alle anderen Umsätze bleiben Vorschläge, die eine Person bestätigt.`;
 }
 
 /** Nur was Haben selbst tut; wer zählt und vertritt, weiß Haben nicht und prüft auch nicht, ob es beschrieben ist */

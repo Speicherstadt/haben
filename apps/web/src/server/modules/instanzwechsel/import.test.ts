@@ -106,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       sql,
     )`truncate company, einrichtung, bankverbindungen, contacts, contact_persons, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
       company_logo, letterhead_background, custom_fonts, quote_default_attachments, custom_pages, procedure_details, invoice_number_counters, quote_number_counters,
-      mail_settings, audit_log, audit_chain cascade`;
+      mail_settings, tags, contact_tags, audit_log, audit_chain cascade`;
 
   beforeEach(async () => {
     await neuBeginnen();
@@ -116,11 +116,12 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
   async function testinstanz() {
     await sql`insert into company(id, name, strasse, plz, ort, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, email, steuernummer, ust_id, iban, bic, kontenrahmen, versteuerung, payment_term_days,
         invoice_number_format, quote_number_format, delivery_note_number_format, invoice_counter_running, customer_number_format, customer_number_next, datev_berater_nr, datev_mandant_nr,
-        taxpayer, nav_color, archive_search, mcp_enabled, firmendaten_gespeichert_at, mindestbestand, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn,
+        taxpayer, belegtexte, nav_color, archive_search, mcp_enabled, firmendaten_gespeichert_at, mindestbestand, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn,
         order_confirmation_number_format, order_confirmation_counter_running)
       values (1, 'Muster Design', 'Lindenstraße 4', '04109', 'Leipzig', 'c/o Musterbüro#12', 'Brühl 1', '04109', 'Leipzig', 'rechnung@muster.example', '231/815/08150', 'DE123456789', 'DE89370400440532013000',
         'COBADEFFXXX', 'SKR04', 'soll', 21, 'RE-{NNNN}', 'AN-{JJJJ}-{NNN}', 'LI-{JJ}-{NNNN}', true, 'K-{NNNN}', 42, '12345', '678',
-        ${JSON.stringify({ a: ERIKA })}::jsonb, '#1D4ED8', false, true, now(), 500000, 'Bitte zahle bis {faellig}.', 'Gilt bis {gueltig}.', false,
+        ${JSON.stringify({ a: ERIKA })}::jsonb, ${JSON.stringify({ "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} zahlen." }, "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." } })}::jsonb,
+        '#1D4ED8', false, true, now(), 500000, 'Bitte zahle bis {faellig}.', 'Gilt bis {gueltig}.', false,
         'AB{NNNN}', true)`;
     await sql`insert into einrichtung(id, ausgeblendete_bereiche, fragen_at) values (1, ${JSON.stringify(["personal"])}::jsonb, now())`;
     // Weitere Zahlungskonten (#1887): eins als bevorzugtes des Kunden, eins ohne Kontakt
@@ -132,6 +133,9 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
         'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711')`;
     await sql`insert into contacts(id, is_customer, is_supplier, name, archived_at) values (${LIEFERANT}, false, true, 'Altlieferant KG', now())`;
     await sql`insert into contact_persons(contact_id, name, funktion, anrede, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', 'test-user')`;
+    // Tags (#2377): einer am Kunden, einer an keinem Kontakt, der fällt beim Übernehmen weg
+    await sql`insert into tags(name) values ('Stammkunde'), ('Messe 2026'), ('Unbenutzt')`;
+    await sql`insert into contact_tags(contact_id, tag_id) select ${KUNDE}, id from tags where name in ('Stammkunde', 'Messe 2026')`;
     await sql`insert into text_blocks(name, kind, text, contact_id) values ('Rahmenvertrag', 'kopf', 'Gemäß Rahmenvertrag RV-17 berechnen wir:', ${KUNDE})`;
     await sql`insert into units(label, code) values ('Lizenz', 'C62')`;
     await sql`insert into articles(number, description, description_en, detail_en, unit, unit_price, tax_rate) values ('L-1', 'Jahreslizenz', 'Annual licence', 'One seat', 'Lizenz', 49000, 1900)`;
@@ -175,6 +179,10 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(result).toEqual({ contacts: 2, articles: 1, textBlocks: 1, layouts: 1, mail: true });
     const [firma] = await sql`select * from company`;
     expect(firma).toMatchObject({
+      belegtexte: {
+        "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} zahlen." },
+        "rechnung.storno": { de: "Diese Rechnung wird aufgehoben.", en: "This invoice is cancelled." },
+      },
       name: "Muster Design",
       plz: "04109",
       kontenrahmen: "SKR04",
@@ -210,6 +218,12 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect((await sql`select ausgeblendete_bereiche from einrichtung`)[0]!.ausgeblendete_bereiche).toEqual(["/lohn", "/sv-meldeportal"]);
 
     const kontakte = await sql`select id, kundennummer, name, debitor_nr, lexoffice_id, archived_at from contacts order by name`;
+    const zugeordnet = await sql`select c.contact_id, t.name from contact_tags c join tags t on t.id = c.tag_id order by t.name`;
+    expect(zugeordnet.map((z) => [z.contact_id, z.name])).toEqual([
+      [KUNDE, "Messe 2026"],
+      [KUNDE, "Stammkunde"],
+    ]);
+    expect((await sql`select name from tags order by name`).map((t) => t.name)).toEqual(["Messe 2026", "Stammkunde"]);
     expect(kontakte.map((k) => [k.id, k.kundennummer, k.name, k.debitor_nr, k.lexoffice_id, k.archived_at !== null])).toEqual([
       [LIEFERANT, null, "Altlieferant KG", null, null, true],
       [KUNDE, "K-0041", "Nordwerk GmbH", 10041, "lx-41", false],
@@ -826,6 +840,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     ]);
   });
 
+  it("nimmt den Namenszusatz mit; aus einer Datei der Version 34 kommt keiner (#1361)", async () => {
+    await testinstanz();
+    await sql`update company set namenszusatz = 'Inh. Max Mustermann'`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select name, namenszusatz from company`).toEqual([{ name: "Muster Design", namenszusatz: "Inh. Max Mustermann" }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const { namenszusatz: _n, ...company } = inhalt.company;
+    const alt = withChecksum({ ...inhalt, version: 34, company });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, namenszusatz from company`).toEqual([{ name: "Muster Design", namenszusatz: "" }]);
+  });
+
   it("liest eine Datei der Version 9: Firmendaten ohne eigenen Satz unter der Summe bekommen die Vorgabe (#1211)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
@@ -837,6 +866,30 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     expect(await sql`select name, zahlungssatz, schlusssatz_angebot from company`).toEqual([
       { name: "Muster Design", zahlungssatz: "", schlusssatz_angebot: "" },
     ]);
+  });
+
+  it("überführt Zahlungssätze aus einer Datei der Version 32 in Belegtexte (#3630)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const { belegtexte: _b, ...company } = inhalt.company;
+    const alt = withChecksum({
+      ...inhalt,
+      version: 32,
+      company: {
+        ...company,
+        zahlungssatz: "Bitte {betrag} an {iban} unter {nummer} zahlen.",
+        schlusssatzAngebot: "Angebot bis {gueltig}.",
+      },
+    });
+
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+
+    const [firma] = await sql`select belegtexte from company`;
+    expect(firma!.belegtexte).toMatchObject({
+      "rechnung.zahlung.ueberweisung": { de: "Bitte {betrag} an {iban} unter {nummer} zahlen." },
+      "angebot.schlusssatz": { de: "Angebot bis {gueltig}." },
+    });
   });
 
   it("liest eine Datei der Version 10: Firmendaten ohne Schalter für den Lohn in der Liquiditätsvorschau bekommen „automatisch“ (#1381)", async () => {

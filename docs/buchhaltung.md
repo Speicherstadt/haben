@@ -111,7 +111,7 @@ Nicht verglichen werden:
 - **Das Zwischenkonto** (SKR03 1548, SKR04 1434) einer [Gutschrift „erstattet bereits Bezahltes“](belege.md#gutschrift-für-schon-bezahltes) und eines Belegs mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), auch mit der Vorsteuer nach § 13b ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), in der Verprobung der Vorsteuer: Die Verprobung lässt Buchungen mit diesem Konto aus.
 - **Die [Umbuchung der Steuerkonten im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) in der Verprobung.** Sie meldet keinen Umsatz, die Steuer darin hat keine Bemessungsgrundlage.
 - **Abschlags- und Schlussrechnungen, Rechnungen im Bilanzverfahren, aus Lexoffice übernommene Rechnungen und Belege** bei Rechnung bzw. Vorgang gegen Buchung: Ihre Buchungen rechnen Anzahlungen gegen bzw. stehen gegen den Saldenvortrag. Bei erledigten Ist-Rechnungen außerdem Rechnungen mit Korrektur oder Verrechnung; Zuordnungen auf privaten Konten, Kassenzeilen aus dem Datenimport und Belege, die die heutige Buchungslogik nicht mehr annimmt (eine später verschärfte Regel).
-- **Private, ausgeschlossene Bankkonten und Zahlungsdienstleister** sowie Auszüge ohne Salden (manche CSV) beim Abgleich der Bank. Der automatische Abruf bringt den Kontostand mit und wird geprüft.
+- **Private, ausgeschlossene Bankkonten und Zahlungsdienstleister** sowie Auszüge und Abrufe ohne Salden (manche CSV, manche Banken über FinTS, die API von Vivid) beim Abgleich der Bank.
 - **Eröffnungen.** Was eine Eröffnung (etwa aus dem DATEV-Stapel) auf Umsatz- und Vorsteuer vorträgt, ist in den Voranmeldungen der bisherigen Buchhaltung angemeldet und gehört nicht zum Januar.
 - **Befunde, die beim [Update auf das Journal](installation-backup.md#update-auf-das-journal) übernommen wurden:** Der Abgleich meldet genau diese nicht wieder und sagt das als Hinweis; jede neue Abweichung im selben Jahr meldet er.
 
@@ -235,7 +235,8 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Gesellschafter-Verrechnungskonto (nur GmbH, UG): Verbindlichkeiten gegenüber Gesellschaftern | 0730 | 3510 |
 | Einbehaltene Kapitalertragsteuer, Soli und Kirchensteuer auf [Ausschüttungen](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) (nur GmbH, UG) | 1746 | 3760 |
 | Geldtransit | 1360 | 1460 |
-| Verrechnungskonten der Zahlungsdienstleister (PayPal, Stripe, eBay …) | 1361–1369 | 1461–1469 |
+| Verrechnungskonten der Zahlungsdienstleister (PayPal, Stripe, eBay …) und [Kreditkarten](bank.md#kreditkarte) | 1361–1369 | 1461–1469 |
+| Kreditkartenabrechnung, wenn eine [Karte](bank.md#kreditkarte) sie nutzt | 1730 | 3610 |
 | Nebenkosten des Geldverkehrs | 4970 | 6855 |
 | Versicherungsentschädigungen und Schadenersatzleistungen ([nicht steuerbare Einnahme](bank.md#auf-eine-kategorie-buchen)) | 2742 | 4970 |
 | [Sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen), auch Karten-Cashback | 8603 | 4830 |
@@ -300,7 +301,7 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Beiträge zur Berufsgenossenschaft (Personalaufwand) | 4138 | 6120 |
 | Versorgungskassen (Altersversorgung der Arbeitnehmer, Personalaufwand) | 4160 | 6150 |
 | Anlagegut (wird abgeschrieben), kein Aufwand: Anlagekonto der [Anlage](anlagen.md#art-und-abschreibung) | 0490 (je nach Art) | 0690 (je nach Art) |
-| Einfuhrumsatzsteuer (Bescheid des Zolls), kein Aufwand: Vorsteuer Kz 62 | 1588 Entstandene Einfuhrumsatzsteuer | 1433 |
+| Einfuhrumsatzsteuer (Bescheid des Zolls, auch als Position eines Sammelbelegs), kein Aufwand: Vorsteuer Kz 62 | 1588 Entstandene Einfuhrumsatzsteuer | 1433 |
 
 Die Konten der Kategorien Miete, Miete und Leasing für Geräte, Betriebsbedarf, Entsorgung, Reparatur, sonstige Kfz-Kosten, Berufsgenossenschaft und Versorgungskassen sind dem DATEV-Kontenrahmen 2026 entnommen (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175).
 
@@ -441,7 +442,13 @@ Hast du die Anlage EÜR ohne eingeschaltete Betriebe oder mit einer Version von 
 
 Die Anleitung zur Anlage EÜR verlangt bei mehreren Betrieben eine Aufteilung „entsprechend der auf den einzelnen Betrieb entfallenden Zahlungen“, sagt aber nicht, wie diese zu bestimmen sind ([Anleitung 2026, Zeile 59](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2026)). Die Aufteilung ist daher eine Vorgabe von Haben; stimme sie mit der Steuerberatung ab. Buchungen, Voranmeldung und Export ändern sich dadurch nicht.
 
-Voranmeldung und Umsatzsteuererklärung gibst du für alle Betriebe zusammen ab ([§ 2 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__2.html)); nur den Vorsteuerabzug wählst du je Betrieb. Für jeden Betrieb ist dagegen eine eigene Anlage EÜR zu übermitteln ([Anleitung zur EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Allgemeines“). Haben erstellt Anlage EÜR und Anlagenverzeichnis außer den Zeilen der Umsatzsteuer (oben) noch gemeinsam aus den Firmendaten; die Aufteilung klärst du mit der Steuerberatung. Die Aufgabe eines Betriebs und der Wechsel des Betriebs für Buchungen ohne KOST1 sind noch nicht möglich.
+Voranmeldung und Umsatzsteuererklärung gibst du für alle Betriebe zusammen ab ([§ 2 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__2.html)); nur den Vorsteuerabzug wählst du je Betrieb. Für jeden Betrieb ist dagegen eine eigene Anlage EÜR zu übermitteln ([Anleitung zur EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Allgemeines“). Haben rechnet die EÜR je Betrieb. Das [KI-Werkzeug](ki-assistenten.md) `euer` und die [EÜR als CSV](auswertungen.md#eür-als-csv) liefern ihre Zeilen wie die [Auswertung](auswertungen.md#grenzen), ohne Entnahmen und Einlagen, Investitionsabzugsbetrag, Ausschluss der Tagespauschale und Anlagenverzeichnis. Die Anlage EÜR je Betrieb mit diesen Angaben, die Seite der Jahreserklärung und die Übermittlung folgen noch.
+
+Eine Zeile der EÜR gehört zum Betrieb ihrer KOST1. Die Summe aller Betriebe ist je Zeile die gemeinsame EÜR, bei gezahlter und erstatteter Umsatzsteuer ihr Saldo. Buchungen einer Anlage, auch Privatnutzung und Entnahme, gehören zum Betrieb der Anlage. Gewerbesteuer gehört zum einzigen Betrieb mit Einkunftsart Gewerbe, sonst zum ersten Betrieb. Zinsen und Zuschläge zur Umsatzsteuer teilt Haben nach den Anteilen der Betriebe an der gezahlten Umsatzsteuer.
+
+Entnahmen und Einlagen folgen der KOST1 ihrer Zeile, sonst dem einen Betrieb der übrigen Zeilen der Buchung, sonst dem ersten Betrieb. Was keine KOST1 trägt, etwa Lohn, Bareinnahmen und gemietete Fahrzeuge, steht beim ersten Betrieb; seine Wirkung auf den Gewinn nennt das KI-Werkzeug `euer` als `ohneZuordnung`. Beim ersten Betrieb stehen auch die nicht steuerbaren Umsätze und Abzüge nach § 19 Abs. 2 UStG (Zeile 13, nachrichtlich).
+
+Die Zuordnung von Gewerbesteuer, Zinsen und Zuschlägen und alles, was beim ersten Betrieb steht, sind Vorgaben von Haben; stimme sie mit der Steuerberatung ab. Die Aufgabe eines Betriebs und der Wechsel des Betriebs für Buchungen ohne KOST1 sind noch nicht möglich.
 
 ## Buchungssätze
 
@@ -476,7 +483,7 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 | `VSt13b` | 19 % / 7 % | 67 | Vorsteuer aus § 13b |
 | `IGE19` / `IGE7` | 19 % / 7 % | 89 / 93 | Innergemeinschaftlicher Erwerb |
 | `VStIGE` | 19 % / 7 % | 61 | Vorsteuer aus innergemeinschaftlichem Erwerb |
-| `EUSt` | – | 62 | Entstandene Einfuhrumsatzsteuer (Bescheid des Zolls) |
+| `EUSt` | – | 62 | Entstandene Einfuhrumsatzsteuer (Bescheid des Zolls, auch als Position eines Sammelbelegs) |
 
 Diese Zuordnung ergibt die Kennzahlen der Voranmeldung. Was die einzelnen Vorgänge beitragen und wie Kz 83 entsteht, steht unter [Wie die Kennzahlen entstehen](umsatzsteuer.md#wie-die-kennzahlen-entstehen) und [Rundung und Kz 83](umsatzsteuer.md#rundung-und-kz-83).
 
@@ -542,7 +549,7 @@ Nicht bebuchbar sind die Konten, die ein Nebenbuch führt, weil eine Buchung dar
 
 | Konten | Nebenbuch |
 | --- | --- |
-| Bank, Zahlungsdienstleister, Geldtransit | Bankabgleich |
+| Bank, Zahlungsdienstleister, Geldtransit, Kreditkartenabrechnung (solange eine Karte darauf bucht) | Bankabgleich |
 | Kasse | Kassenbuch |
 | Forderungen, Verbindlichkeiten aus Lieferungen und Leistungen | Rechnungen und Belege (offene Posten) |
 | Umsatzsteuer, Vorsteuer (auch § 13b und innergemeinschaftlicher Erwerb), entstandene Einfuhrumsatzsteuer (SKR03 1588, SKR04 1433), Umsatzsteuer-Vorauszahlungen und Sondervorauszahlung | Voranmeldung |
@@ -564,10 +571,17 @@ Unter **Konten** stehen oben Kacheln:
 
 - Bankstand laut Buchungen.
 - Forderungen und Verbindlichkeiten.
-- Fällige Umsatzsteuer nach Vorsteuer und Vorauszahlungen.
+- Fällige Umsatzsteuer nach Vorsteuer und Vorauszahlungen, auch nach der [Umbuchung im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) auf 1789 bzw. 3840.
 - Erlöse minus Aufwand im Zeitraum.
 
-In EÜR-Jahren des Einzelunternehmens rechnen Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer ab Jahresbeginn ohne Vortrag aus dem Vorjahr: Forderungen und Verbindlichkeiten heißen nach ihrem Konto, etwa „Forderungen (1400)“ im SKR03 oder „Verbindlichkeiten (3300)“ im SKR04. Ist das laufende Jahr gewählt und weicht der Saldo von den [offenen Posten](auswertungen.md#offene-posten) ab, nennt die Kachel deren Betrag von heute, mit Link dorthin. Bei Bilanzierung enthalten Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug); Forderungen und Verbindlichkeiten heißen dort „Offene Forderungen“ und „Offene Verbindlichkeiten“, wie die offenen Posten.
+Womit Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer beginnen, hängt von der Gewinnermittlung ab:
+
+- **EÜR-Jahre des Einzelunternehmens:** ab Jahresbeginn ohne Vortrag aus dem Vorjahr.
+
+    - **Forderungen und Verbindlichkeiten** heißen nach ihrem Konto, etwa „Forderungen (1400)“ im SKR03 oder „Verbindlichkeiten (3300)“ im SKR04. Ist das laufende Jahr gewählt und weicht der Saldo von den [offenen Posten](auswertungen.md#offene-posten) ab, nennt die Kachel deren Betrag von heute, mit Link dorthin.
+    - **Umsatzsteuer:** Eine im neuen Jahr gezahlte Voranmeldung für das Vorjahr, etwa für Dezember (1780 bzw. 3820), mindert die Kachel, obwohl ihre Steuer im Vorjahr steht. Nicht mitgezählt sind Zahlungen auf 1790 und 1791 bzw. 3841 und 3845 und im Journal einer Kanzlei die Umbuchung „1789 an 1790“ bzw. „3840 an 3841“ zu Jahresbeginn.
+
+- **Bilanzierung:** mit [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug). Eine Zahlung für das Vorjahr tilgt die vorgetragene Umsatzsteuer. Forderungen und Verbindlichkeiten heißen „Offene Forderungen“ und „Offene Verbindlichkeiten“, wie die offenen Posten.
 
 Darunter steht die **Saldenliste**: jedes bebuchte Konto des Jahres, Quartals oder Monats mit Soll, Haben und Saldo. ‹ und › im Kopf blättern um den gewählten Zeitraum, auch über den Jahreswechsel, ebenso im Kontenblatt.
 

@@ -15,7 +15,8 @@ import {
 } from "../../../lib/belegliste.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { keinBelegSql as keinBelegFlagSql } from "./kein-beleg.ts";
-import { hatGespeichertePositionen } from "./positionen.ts";
+import { istVorgabePosition } from "./kostenstellen-vorgabe.ts";
+import { hatGespeichertePositionen, loadPositionen } from "./positionen.ts";
 
 export {
   angekuendigterAbschlagSql,
@@ -157,10 +158,11 @@ export interface AbschlagZeile {
  * Die Zeilen für „Abschlag laut Schreiben“ (#3298, #3386): die **gespeicherten** Positionen des Belegs, dieselbe Quelle
  * wie die Positionsliste. Die rohe KI-Auslesung gilt nur für Altbestand ohne gespeicherte Positionen — eine Korrektur
  * von Hand steht in `document_splits` und nicht in der Auslesung, sonst bliebe die Anzeige samt Klammer auf dem
- * falschen Stand (#3386).
+ * falschen Stand (#3386). Die leere Position mit der Kostenstelle vom Hochladen (#3501) ist keine Korrektur.
  */
 export async function abschlagZeilen(id: string, extraction: Record<string, unknown> | null, q: Db | Tx = db): Promise<AbschlagZeile[]> {
-  if (await hatGespeichertePositionen(id, q)) return abschlagZeilenAusSplits(id, q);
+  const korrigiert = (await hatGespeichertePositionen(id, q)) && !(await loadPositionen(id, q)).every(istVorgabePosition);
+  if (korrigiert) return abschlagZeilenAusSplits(id, q);
   return abschlagZeilenAus(extraction);
 }
 

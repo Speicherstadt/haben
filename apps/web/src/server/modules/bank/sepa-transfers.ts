@@ -218,7 +218,8 @@ export function ueberweisung(c: TransferCandidate, skonto: { percent: number; am
 export async function createSepaTransfer(actor: string, input: SepaTransferInput, now = new Date()): Promise<{ id: string; filename: string }> {
   if (input.executionDate < today(now)) throw new BankError("Das Ausführungsdatum liegt in der Vergangenheit.");
   const [account] = await db.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.id, input.bankAccountId));
-  if (!account?.iban || account.purpose === "zahlungsdienstleister") throw new BankError("Bitte ein Bankkonto mit IBAN als Auftraggeberkonto wählen.");
+  if (!account?.iban || account.purpose === "zahlungsdienstleister" || account.purpose === "kreditkarte")
+    throw new BankError("Bitte ein Bankkonto mit IBAN als Auftraggeberkonto wählen.");
   if (account.excludedAt) throw new BankError(`${account.name} ist ausgeschlossen und kann nicht Auftraggeberkonto sein.`);
   if (account.closedOn) throw new BankError(`${account.name} ist stillgelegt und kann nicht Auftraggeberkonto sein.`);
   const company = await loadCompany();

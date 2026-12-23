@@ -142,6 +142,8 @@ export function bezeichnungAus(zuordnung: Zuordnung | null, beleg: Beleg | undef
 
 /** Die Belegquelle eines Dokuments aus den geladenen Metadaten; ohne Beleg bleiben die Angaben leer */
 export function quelleFuerDokument(dokumentId: string, beleg: Beleg | undefined): AufstellungBelegQuelle {
+  // #3745: Die Gruppenbeschreibungen stehen zusätzlich zur einen `beschreibung` an der Quelle; leere entfallen
+  const bezeichnungen = [...new Set((beleg?.gruppen ?? []).map((g) => g.beschreibung.trim()).filter((t) => t !== ""))];
   return {
     id: dokumentId,
     // #3579: Maßgeblich ist die Quelldatei (`documents.sha256`), nicht die Dauerbeleg-Vorlage; alle
@@ -153,6 +155,7 @@ export function quelleFuerDokument(dokumentId: string, beleg: Beleg | undefined)
     lieferant: beleg?.supplierName ?? null,
     vorlagenname: beleg?.dauerbelegName ?? null,
     beschreibung: beleg?.beschreibung ?? null,
+    ...(bezeichnungen.length > 0 ? { bezeichnungen } : {}),
     dokumentId,
   };
 }

@@ -6,7 +6,7 @@ import { StatementParseError } from "./errors.ts";
 import { normalizeIban, normalizeText, parseDate, parseDotAmount, requireDate } from "./text.ts";
 import type { ParsedStatement } from "./types.ts";
 
-// Knoten nach dem Einlesen ohne Namensraum-Präfixe; Attribute mit "@_"
+// Knoten nach dem Einlesen ohne Namensraum-Präfixe; von den Attributen nur Ccy, als "@_Ccy"
 type Node = Record<string, unknown>;
 
 function list(value: unknown): unknown[] {
@@ -32,9 +32,10 @@ function child(node: unknown, ...path: string[]): unknown {
   return current;
 }
 
+/** Text am Ende des Pfads; ein leeres Element gilt wie ein fehlendes */
 function text(node: unknown, ...path: string[]): string | undefined {
   const value = child(node, ...path);
-  if (typeof value === "string") return value.trim();
+  if (typeof value === "string") return value.trim() || undefined;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (value !== null && typeof value === "object" && "#text" in value) {
     return String((value as Node)["#text"]).trim();
@@ -51,11 +52,17 @@ function attr(node: unknown, name: string, ...path: string[]): string | undefine
 
 /**
  * <Amt Ccy="EUR">12.34</Amt> mit <CdtDbtInd>DBIT</CdtDbtInd> → -1234. ISO 20022 erlaubt bis zu fünf
- * Nachkommastellen; was über den Cent hinausgeht, muss null sein.
+ * Nachkommastellen; was über den Cent hinausgeht, muss null sein. Das Vorzeichen steht nur in CdtDbtInd: Pflicht bei Saldo
+ * und Umsatz, freiwillig am Posten (DFÜ-Abkommen, Anlage 3 V26.11, Kap. 7.1.5 bis 7.1.7), der Betrag ist nie negativ
+ * (ISO 20022, ActiveOrHistoricCurrencyAndAmount). Sonst würde aus einer Ausgabe still ein Eingang.
  */
 function signedAmount(amountNode: unknown, indicator: string | undefined, where: string): Cents {
   const raw = text(amountNode) ?? "";
   const cents = requireAmount(parseDotAmount(raw.trim().replace(/(\.\d{2})0{1,3}$/, "$1")), raw, where);
+  if (cents < 0) throw new StatementParseError(`Negativer Betrag „${raw}“ (${where}).`);
+  if (indicator !== "CRDT" && indicator !== "DBIT") {
+    throw new StatementParseError(`Ungültige Richtung „${indicator ?? ""}“ (${where}), erwartet CRDT für Eingang oder DBIT für Ausgabe.`);
+  }
   return indicator === "DBIT" ? -cents : cents;
 }
 
@@ -112,7 +119,9 @@ function parseXml(xml: string): Node {
     throw new StatementParseError(`Die XML-Datei ist fehlerhaft (Zeile ${valid.err.line}): ${valid.err.msg}`);
   }
   const parser = new XMLParser({
-    ignoreAttributes: false,
+    // Nur die Währung am Betrag liest attr(); den Pfad der Knoten als Text (jPath) braucht hier niemand
+    ignoreAttributes: (name) => name !== "Ccy",
+    jPath: false,
     attributeNamePrefix: "@_",
     removeNSPrefix: true,
     parseTagValue: false,
@@ -130,7 +139,7 @@ export function isCamt053(xml: string): boolean {
 
 /** Gebuchter Eintrag (Ntry), dessen Angaben jede Transaktion daraus übernimmt */
 interface Eintrag {
-  entry: unknown;
+  type: string | undefined;
   bookingDate: string;
   valueDate: string | undefined;
   entryCurrency: string;
@@ -140,7 +149,7 @@ interface Eintrag {
 
 /** Transaktion aus einem Eintrag bzw. einem Posten (TxDtls) darin */
 function transaktion(d: unknown, amount: Cents, purposeFallback: string, inBatch: boolean, eintrag: Eintrag): Tx {
-  const { entry, bookingDate, valueDate, entryCurrency, additional, entryRef } = eintrag;
+  const { type, bookingDate, valueDate, entryCurrency, additional, entryRef } = eintrag;
   const endToEnd = optionalReference(text(d, "Refs", "EndToEndId"));
   const credit = amount >= 0;
   const party = child(d, "RltdPties", credit ? "Dbtr" : "Cdtr");
@@ -158,7 +167,7 @@ function transaktion(d: unknown, amount: Cents, purposeFallback: string, inBatch
     counterpartyName: ausFreitext?.name ?? normalizeText(partyName(party) ?? partyName(ultimate)),
     counterpartyIban: ausFreitext ? ausFreitext.iban : normalizeIban(text(account, "Id", "IBAN")),
     purpose: purpose !== "" ? purpose : purposeFallback,
-    type: transactionType(d) ?? transactionType(entry) ?? optional(additional) ?? familyCode(entry),
+    type: transactionType(d) ?? type,
     // In Sammelbuchungen teilen sich alle Posten die Referenz des Eintrags
     bankReference: optionalReference(text(d, "Refs", "AcctSvcrRef")) ?? (inBatch ? (endToEnd ?? entryRef) : (entryRef ?? endToEnd)),
     endToEndId: endToEnd,
@@ -168,6 +177,35 @@ function transaktion(d: unknown, amount: Cents, purposeFallback: string, inBatch
       normalizeText(text(d, "RltdPties", "Cdtr", "Id", "PrvtId", "Othr", "Id") ?? text(d, "RltdPties", "Cdtr", "Pty", "Id", "PrvtId", "Othr", "Id")),
     ),
   };
+}
+
+/** Umsätze eines gebuchten Eintrags (Ntry): einer, bei einer Sammelbuchung mit eigenen Einzelbeträgen einer je Posten */
+function umsaetzeAus(entry: unknown, where: string, currency: string): { txs: Tx[]; warnings: string[] } {
+  const indicator = text(entry, "CdtDbtInd");
+  const entryAmount = signedAmount(child(entry, "Amt"), indicator, where);
+  const additional = normalizeText(text(entry, "AddtlNtryInf"));
+  const eintrag: Eintrag = {
+    type: transactionType(entry) ?? optional(additional) ?? familyCode(entry),
+    bookingDate: requireDate(dateOf(child(entry, "BookgDt")), where),
+    valueDate: parseDate(dateOf(child(entry, "ValDt")) ?? "") ?? undefined,
+    entryCurrency: attr(entry, "Ccy", "Amt") ?? currency,
+    additional,
+    entryRef: optionalReference(text(entry, "AcctSvcrRef")),
+  };
+  // Mehrere NtryDtls-Blöcke sind selten, aber erlaubt
+  const details = all(entry, "NtryDtls").flatMap((n) => all(n, "TxDtls"));
+
+  const ownAmount = (d: unknown): unknown => child(d, "Amt") ?? child(d, "AmtDtls", "TxAmt", "Amt");
+  // Nur eine fehlende Richtung kommt vom Umsatz; eine leere ist ungültig wie jede unbekannte
+  const ownIndicator = (d: unknown) => (child(d, "CdtDbtInd") === undefined ? indicator : text(d, "CdtDbtInd"));
+  if (details.length > 1 && details.every((d) => ownAmount(d) !== undefined)) {
+    const txs = details.map((d) => transaktion(d, signedAmount(ownAmount(d), ownIndicator(d), where), additional, true, eintrag));
+    const stimmt = txs.reduce((sum, tx) => sum + tx.amount, 0) === entryAmount;
+    return { txs, warnings: stimmt ? [] : [`Sammelbuchung: Einzelbeträge ergeben nicht den Gesamtbetrag (${where}).`] };
+  }
+  const tx = transaktion(details[0], entryAmount, additional, false, eintrag);
+  const purposes = details.length > 1 ? details.map(purposeOf).filter((p) => p !== "") : [];
+  return { txs: [purposes.length > 0 ? { ...tx, purpose: purposes.join(" ") } : tx], warnings: [] };
 }
 
 /** ISO 20022 camt.053 (Versionen .001.02 bis .001.08). Nur ein Konto pro Datei. */
@@ -221,40 +259,10 @@ export function parseCamt053(xml: string): ParsedStatement {
         result.warnings.push(`Umsatz mit Status ${st} übersprungen (${where}).`);
         return;
       }
-      const indicator = text(entry, "CdtDbtInd");
-      const entryAmount = signedAmount(child(entry, "Amt"), indicator, where);
-      const entryCurrency = attr(entry, "Ccy", "Amt") ?? currency ?? "EUR";
-      const bookingDate = requireDate(dateOf(child(entry, "BookgDt")), where);
-      const valueDate = parseDate(dateOf(child(entry, "ValDt")) ?? "") ?? undefined;
-      const entryRef = optionalReference(text(entry, "AcctSvcrRef"));
-      const additional = normalizeText(text(entry, "AddtlNtryInf"));
-      // Mehrere NtryDtls-Blöcke sind selten, aber erlaubt
-      const details = all(entry, "NtryDtls").flatMap((n) => all(n, "TxDtls"));
-
-      const ownAmount = (d: unknown): unknown => child(d, "Amt") ?? child(d, "AmtDtls", "TxAmt", "Amt");
-      const batch = details.length > 1 && details.every((d) => ownAmount(d) !== undefined);
-
-      const eintrag: Eintrag = { entry, bookingDate, valueDate, entryCurrency, additional, entryRef };
-      const build = (d: unknown, amount: Cents, purposeFallback: string, inBatch: boolean): Tx => transaktion(d, amount, purposeFallback, inBatch, eintrag);
-
-      if (batch) {
-        let sum = 0;
-        for (const d of details) {
-          const amount = signedAmount(ownAmount(d), text(d, "CdtDbtInd") ?? indicator, where);
-          sum += amount;
-          txs.push(build(d, amount, additional, true));
-        }
-        if (sum !== entryAmount) {
-          result.warnings.push(`Sammelbuchung: Einzelbeträge ergeben nicht den Gesamtbetrag (${where}).`);
-        }
-      } else {
-        const tx = build(details[0], entryAmount, additional, false);
-        if (details.length > 1) {
-          const purposes = details.map(purposeOf).filter((p) => p !== "");
-          if (purposes.length > 0) tx.purpose = purposes.join(" ");
-        }
-        txs.push(tx);
-      }
+      const umsaetze = umsaetzeAus(entry, where, currency ?? "EUR");
+      // Nicht als Argumente (...): Ein Umsatz kann Hunderttausende Posten haben
+      for (const tx of umsaetze.txs) txs.push(tx);
+      result.warnings.push(...umsaetze.warnings);
     });
   });
 

@@ -48,7 +48,7 @@ Verlässt du den Editor oder ein Formular wie den [Kontakt](kontakte.md) mit Än
 
 **Vorschau** im Kopf des Editors zeigt die Rechnung so, wie sie gerade im Formular steht, aus derselben Vorlage wie das PDF, mit dem Layout der Belegart ([eigene Layouts](belegvorlagen.md#hochladen-und-zuordnen)). Statt des GiroCodes steht ein Platzhalter, damit niemand eine Vorschau bezahlt. **Schließen** oder Esc bringt dich an dieselbe Stelle im Formular zurück.
 
-- Ist das Fenster breit genug, heftet **Neben Formular anheften** im Menü neben **Vorschau** sie rechts an; **Ausblenden** gibt dem Formular die volle Breite zurück. Haben merkt sich die Wahl in diesem Browser.
+- Ist das Fenster breit genug, heftet **Neben Formular anheften** im Menü neben **Vorschau** sie rechts an; **Ausblenden** gibt dem Formular die volle Breite zurück. Am Griff dazwischen ziehst du sie breiter oder schmaler, ein Doppelklick darauf stellt die Breite ab Werk wieder her. Haben merkt sich Wahl und Breite in diesem Browser.
 - Setzt dein Server das Blatt langsam, erscheint **Aktualisieren**, und das Blatt wird nur auf Klick neu gesetzt.
 - **Gestaltung** (Zahnrad) zeigt Layout, Farbe, Schrift, Logo und weitere Optionen neben dem Blatt. Gespeichert wird erst mit **Gestaltung speichern**; schließt du die Vorschau vorher, gehen die Änderungen verloren. Die Gestaltung gilt dann für alles, was ab jetzt erzeugt wird, festgeschriebene PDFs bleiben. Dasselbe stellst du unter [Einstellungen › Beleggestaltung](beleggestaltung.md#logo-und-blatt) ein.
 
@@ -425,9 +425,9 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 
 1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege.md#belege-per-e-mail) oder über die [REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem).
 2. Ist es eine ZUGFeRD-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistungszeitraum, Steuer je Satz und den Kunden vor; sonst trägst du die Angaben ein.
-3. Kunde und Steuerbehandlung prüfen, bei steuerfreien Umsätzen die Befreiungsvorschrift, bei Leistungen ins Ausland das Land des tatsächlichen Leistungsorts. Beim Verkauf einer Anlage **Verkauf aus dem Anlagevermögen** auf **Ja** stellen ([Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen)). Bei Soll **Leistung von** und **Leistung bis** eintragen, wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum.
+3. Kunde und Steuerbehandlung prüfen, bei steuerfreien Umsätzen die Befreiungsvorschrift, bei Leistungen ins Ausland das Land des tatsächlichen Leistungsorts. Beim Verkauf einer Anlage **Verkauf aus dem Anlagevermögen** auf **Ja** stellen ([Verkauf aus dem Anlagevermögen](rechnungen-umsatzsteuer.md#verkauf-aus-dem-anlagevermögen)). Bei einer [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen) den Leistungstag oder Leistungszeitraum eintragen, auch wenn die Zahlung im selben Monat eingeht. Bei Soll die Angaben auch dann eintragen, wenn Leistung und Rechnung in verschiedene Monate fallen.
 4. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank.md#vorschläge) die Zahlung.
-5. **Übernehmen**. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
+5. **Übernehmen** und die Rückfrage mit Nummer, Kunde und Betrag bestätigen. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
 
 Liegt dieselbe Datei noch als offener Beleg unter **Belege**, ist er danach **Abgelegt** („als Ausgangsrechnung“) und nicht mehr als Ausgabe buchbar; am Beleg steht **Zur Rechnung**. Ein schon gebuchter oder auf den Umrechnungskurs wartender Beleg bleibt, wie er ist; gebucht zählt dieselbe Datei als Ausgabe und als Erlös, bis du den Beleg [stornierst](belege.md#stornieren-und-neu-erfassen). Kommt die Datei erst nach der Übernahme als Beleg herein, bleibt er offen: Leg ihn unter **⋯ › Ablegen — kein Buchungsbeleg** ab oder lösche ihn.
 
@@ -447,7 +447,7 @@ Die übrigen bleiben mit ihrem Grund stehen, auch eine Rechnung mit Rückfrage z
 
 | Geht nicht | was du tust |
 | --- | --- |
-| Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung erkennt Haben sie nicht: übernimm nur Rechnungen über erbrachte Leistungen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
+| Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung musst du sie selbst erkennen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
 | Margenbesteuerung (§ 25 UStG), Dreiecksgeschäft, § 13b außer Bauleistung, steuerpflichtige und steuerfreie Positionen auf einer Rechnung | von Hand im Editor erfassen |
 | Steuer lässt sich nicht centgenau aus Netto je Satz nachbilden | Beträge wie auf der Rechnung prüfen; sonst von Hand erfassen |
 | Nummer gibt es schon, eigene oder fremde, oder sie enthält Steuerzeichen | Nummer im Fremdsystem ändern |
@@ -487,6 +487,8 @@ Eine Gutschrift des Lieferanten an dich (Aufwandsminderung) bleibt ein Beleg.
 
 Storniert oder korrigiert das andere Programm eine hier übernommene Rechnung, übernimmst du das Storno oder die Rechnungskorrektur auf demselben Weg. Es muss eine E-Rechnung im PDF sein, die die Rechnung als vorausgegangene Rechnung nennt (BT-25; ein Datum in BT-26 muss zu ihr passen). Hebt die Datei Netto und Steuer je Satz der Rechnung genau auf, ist sie ein Storno, sonst eine Korrektur. Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und PDF bleiben wie im Fremdsystem.
 
+Vor dem Übernehmen fragt Haben mit Nummer, betroffener Rechnung, Kunde und Betrag nach.
+
 - **Storno übernehmen**: Ist die Rechnung schon storniert, korrigiert, teilweise ausgebucht oder verrechnet, lehnt Haben ab; nach einer Korrektur stornierst du sie in Haben.
 - **Korrektur übernehmen**: Die Datei mindert die Rechnung, auch nach einer früheren Korrektur. Haben zeigt Netto und Steuer je Satz und den Betrag der Rechnung vorher und danach. Netto und Steuer je Satz rechnet Haben aus dem Gesamtstand der Rechnung wie bei einer eigenen Korrektur; weicht die Datei davon ab, lehnt Haben ab.
 
@@ -502,9 +504,9 @@ Die Korrektur folgt der Steuerbehandlung der Rechnung, auch nach einem Wechsel z
 
 ### Storno oder Korrektur zu einer Rechnung vor dem Start
 
-Mindert das andere Programm nach dem Start in Haben eine Rechnung, die noch in den alten Büchern steht, übernimmst du das Storno oder die Rechnungskorrektur ebenso, voll oder teilweise. Start ist der Tag nach dem [Stichtag](umzug.md#stichtag), sobald er feststeht, sonst der Tag der ersten Buchung in Haben. Die Datei muss eine E-Rechnung im PDF sein, die die Rechnung mit Nummer und Datum nennt (BT-25, BT-26); das Datum der Rechnung liegt vor dem Start, das der Korrektur nicht. Haben fragt, ob die Rechnung im alten Programm bezahlt war:
+Mindert das andere Programm nach dem Start in Haben eine Rechnung, die noch in den alten Büchern steht, übernimmst du das Storno oder die Rechnungskorrektur ebenso, voll oder teilweise. Start ist der Tag nach dem [Stichtag](umzug.md#stichtag), sobald er feststeht, sonst der Tag der ersten Buchung in Haben. Die Datei muss eine E-Rechnung im PDF sein, die die Rechnung mit Nummer und Datum nennt (BT-25, BT-26); das Datum der Rechnung liegt vor dem Start, das der Korrektur nicht. Haben fragt, ob die Rechnung im alten Programm bezahlt war, und vor dem Übernehmen oder Ablegen noch einmal nach:
 
-- **Ja, bezahlt**: **Storno oder Korrektur übernehmen** legt die Korrektur mit Nummer und PDF aus dem Fremdsystem an und bucht sie. Die Rückzahlung an den Kunden ordnest du ihr im Bankabgleich zu; erst sie mindert die Umsatzsteuer, bei Soll wie bei Ist ([Bereits bezahlte Rechnung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung)).
+- **Ja, bezahlt**: **Storno oder Korrektur übernehmen** (bei einer berichtigten Rechnung, Typ 384: **Korrektur übernehmen**) legt die Korrektur mit Nummer und PDF aus dem Fremdsystem an und bucht sie. Die Rückzahlung an den Kunden ordnest du ihr im Bankabgleich zu; erst sie mindert die Umsatzsteuer, bei Soll wie bei Ist ([Bereits bezahlte Rechnung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung)).
 - **Nein, noch offen**: **Im Archiv ablegen** legt das Original unter **Sonstiges** ab; Haben bucht nichts. Die Forderung buchst du im alten Programm aus. Galt im Jahr der Leistung Soll, mindert die Korrektur die Umsatzsteuer im Zeitraum ihres Datums ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)):
 
     - **Voranmeldung:** Haben nennt sie, Monat oder Quartal nach deinem [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum), und die Minderung je Kennzahl. Um sie änderst du dort die berechneten Werte mit [Werte von Hand ändern](umsatzsteuer.md#werte-von-hand-ändern). Gibst du keine Voranmeldung ab, nennt Haben nur die Umsatzsteuererklärung.

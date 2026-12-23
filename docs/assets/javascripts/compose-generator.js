@@ -174,6 +174,7 @@ export const envBlocks = (cfg) => [
       ["HABEN_FIRMEN", ""],
     ],
   },
+  { titel: "Vorab übersetzter Server (experimentell)", variablen: [["HABEN_AOT", ""]] },
   {
     titel: "Betreiber für andere (Name und https://-Links; leer heißt nicht angezeigt)",
     variablen: [

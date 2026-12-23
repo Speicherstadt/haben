@@ -31,12 +31,14 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | Tabelle | Zweck | Schutz |
 | --- | --- | --- |
 | `year_closings` | Abgeschlossene Geschäftsjahre (GmbH, UG) mit Zahl und Prüfwert der Buchungen; `year` ist das Kalenderjahr, in dem das Wirtschaftsjahr endet (`company.wirtschaftsjahr_beginn`) | Nur anhängen; Buchungen mit Datum in einem abgeschlossenen Wirtschaftsjahr abgelehnt; Audit |
-| `company` | Firmendaten mit Gläubiger-ID für Lastschriften, Rechtsform, Versteuerungsart, Kontenrahmen, Zahlungsziel, Rechnungsformat, Vorgabe ohne Vorsteuerabzug, Zeichen in der Navigation, abweichende Postanschrift für die Belege, eigener Satz unter der Summe, Schalter für Sphären und für mehrere Betriebe | Kontenrahmen, Versteuerung und Einschalten von § 19 gesperrt, sobald im laufenden Kalenderjahr gebucht ist; Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss |
+| `company` | Firmendaten mit Gläubiger-ID für Lastschriften, Rechtsform, Versteuerungsart, Kontenrahmen, Zahlungsziel, Rechnungsformat, Vorgabe ohne Vorsteuerabzug, Zeichen in der Navigation, Namenszusatz und abweichende Postanschrift für die Belege, eigene Belegtexte je Slug und Sprache, Schalter für Sphären und für mehrere Betriebe | Kontenrahmen, Versteuerung und Einschalten von § 19 gesperrt, sobald im laufenden Kalenderjahr gebucht ist; Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss |
 | `kleinunternehmer_changes` | [Kleinunternehmer-Verlauf](architektur.md#firmendaten-und-steuerstatus) mit Stand, Tag der Umstellung oder angegebenem Tag und Kettenposition der Firmendaten | nur anhängen über den Trigger auf `company`, Audit, kein `TRUNCATE` |
 | `einrichtung` | [Fragen zur Einrichtung](einrichtung.md#fragen-zur-einrichtung): ausgeblendete Menüpunkte (Pfad) und Funktionen, wann die Fragen zuletzt durchgegangen sind und ob Rechtsform oder Kleinunternehmer mit „weiß ich nicht“ offen sind | Audit, kein `TRUNCATE` |
 | `elster_certificates` | ELSTER-Zertifikatsdatei, verschlüsselt | Audit ohne Chiffrat und PIN |
 | `contacts` | Kunden und Lieferanten, mit Herkunft aus Lexoffice und externer Referenz eines Dienstes (`external_source`, `external_id`, zusammen eindeutig) | nicht löschbar, versioniert, Audit |
 | `contact_versions` | Stand eines Kontakts je Version | nur anhängen, Audit |
+| `tags` | Tags (#2377): Name bis 40 Zeichen ohne Komma, eindeutig ohne Rücksicht auf Groß- und Kleinschreibung | löschbar, Audit, kein `TRUNCATE` |
+| `contact_tags` | Zuordnung eines Tags zu einem Kontakt, nicht Teil der Kontaktversion | löschbar, Audit, kein `TRUNCATE` |
 | `bankverbindungen` | Weitere Zahlungskonten für Rechnungen und Angebote: Bezeichnung, IBAN (eindeutig), BIC, Bank, Kontoinhaber | löschbar, Audit |
 | `contact_persons` | Ansprechpartner eines Kontakts | nicht löschbar, deaktivieren statt löschen, Audit, kein `TRUNCATE` |
 | `sepa_mandates` | SEPA-Lastschriftmandate eines Kunden: Mandatsreferenz (eindeutig ohne Rücksicht auf Groß- und Kleinschreibung), Datum der Unterschrift, CORE oder B2B, Sequenz des ersten Einzugs aus Haben, letzter Einzug vor Haben, Kontoinhaber, IBAN, BIC | nur anhängen, Audit |
@@ -44,8 +46,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sepa_mandate_revocations` | Widerruf eines Mandats mit Tag und Grund | nur anhängen, Audit |
 | `ustid_bestaetigungen` | Bestätigungen ausländischer USt-IdNrn. beim BZSt | nur anhängen, Audit, kein `TRUNCATE` |
 | `datev_personenkonten` | Debitoren und Kreditoren, die ein DATEV-Export geschrieben hat, je Kontakt und Rolle die erste Ausgabe | nur anhängen, Audit; ab dem ersten Export ist die Nummer am Kontakt fest |
-| `reserved_ledger_accounts` | Freigehaltene Debitoren und Kreditoren gelöschter Kontakte aus einem Umzug (Rolle, Nummer, Herkunft, Name) | nur anhängen, Audit |
-| `bank_accounts` | Bankkonten, über die IBAN zugeordnet | Ausschließen nur ohne zugeordneten Umsatz, nach `closed_on` (stillgelegt) kein Umsatz mehr und nie zugleich ausgeschlossen, Verrechnungs- und Sachkonto fest ab dem ersten zugeordneten Umsatz oder Anfangsbestand, Audit |
+| `reserved_ledger_accounts` | Freigehaltene Debitoren und Kreditoren gelöschter Kontakte aus einem Umzug und jeder Sammelkreditor des DATEV-Exports, auch ein früherer (Rolle, Nummer, Herkunft, Name) | nur anhängen, Audit |
+| `bank_accounts` | Bankkonten, über die IBAN zugeordnet; Kreditkarten auch ohne IBAN | Ausschließen nur ohne zugeordneten Umsatz, nach `closed_on` (stillgelegt) kein Umsatz mehr und nie zugleich ausgeschlossen, Verrechnungs- und Sachkonto fest ab dem ersten zugeordneten Umsatz oder Anfangsbestand, Audit |
 | `company_logo` | Aktuelles Firmenlogo (PNG oder JPEG) für Rechnungen, Angebote und Mahnungen | Audit ohne Bilddaten (mit SHA-256) |
 | `letterhead_background` | Aktuelles Briefpapier (PNG oder JPEG oder geprüftes PDF) hinter den Belegen | Audit ohne Bilddaten (mit SHA-256) |
 | `beleg_layouts` | Eigene Belegvorlagen: Name, Art, Typst-Quelltext, SHA-256, Version des Feldvertrags, Pakete und `approved_sha256` (Freigabe der Pakete für genau diesen Quelltext) | Audit mit Quelltext |
@@ -217,7 +219,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `legacy_feed_entries` | Verlauf aus sevDesk: Notizen und Einträge des Systems je Objekt, mit unveränderter Antwort | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_bank_transactions` | Bankumsätze aus sevDesk und Papierkram (API oder Jahres-ZIP), auch ohne Zuordnung, mit unveränderter Quellantwort | nur anhängen, Audit |
 | `legacy_voucher_payments` | Belegte Einzelzahlungen aus sevDesk, lokalen Paketen oder Papierkram-Jahres-ZIPs mit Datum, Betrag, Konto und Herkunft | nur anhängen, Audit |
-| `sevdesk_list_snapshots` | Listen aus sevDesk je Abruf, unverändert: Tags, ihre Zuordnungen und eigene Kontaktfelder | nur anhängen, Audit, TRUNCATE gesperrt |
+| `legacy_payment_states` | Zahlungsstand eines sevDesk-Belegs, wenn ein späterer Abruf ihn anders nennt als Haben oder andere Zahlungen dazu liefert, mit den Zuordnungen aus `legacy_voucher_payments`, die dazu gehören; der jüngste gilt | nur anhängen, Audit, TRUNCATE gesperrt |
+| `sevdesk_list_snapshots` | Listen aus sevDesk je Abruf, unverändert: Tags, ihre Zuordnungen, eigene Kontaktfelder, Kontakte, Ordner der Dateiablage, versendete E-Mails mit ihren Anhängen, Zeiten und Textvorlagen | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_types` | Kontostamm der Buchungskonten aus sevDesk, unverändert | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_type_decisions` | Kontoart einer sevDesk-Gutschrift auf ein Buchungskonto, von Hand festgelegt (Erlös- oder Aufwandskonto) | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_order_documents` | Angebote, Auftragsbestätigungen und Lieferscheine aus sevDesk oder lokalen Paketen, Angebote aus FastBill und MOCO, Angebote aus der Papierkram-API sowie Angebote und Lieferscheine aus dem Papierkram-Jahres-ZIP | nur anhängen, Audit |

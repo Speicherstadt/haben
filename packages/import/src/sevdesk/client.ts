@@ -9,7 +9,6 @@ import { byParent } from "./nach-beleg.ts";
 import {
   listSchema,
   sevAccountingTypeSchema,
-  sevAssetSchema,
   sevBookkeepingVersionSchema,
   sevCheckAccountSchema,
   sevCheckAccountTransactionLogSchema,
@@ -30,7 +29,6 @@ import {
   sevTaxSetSchema,
   sevVoucherSchema,
   type SevAccountingType,
-  type SevAsset,
   type SevCheckAccount,
   type SevCheckAccountTransaction,
   type SevCheckAccountTransactionLog,
@@ -50,12 +48,16 @@ import {
   type SevVoucher,
   type SevVoucherPos,
 } from "./types.ts";
+import type { SevWayType } from "./kontaktwege.ts";
+import { type SevAsset, sevAssetSchema } from "./types-anlagen.ts";
 import {
+  SEV_ARCHIVE_LISTS,
   sevContactCustomFieldSchema,
   sevContactCustomFieldSettingSchema,
   sevFeedSchema,
   sevTagRelationSchema,
   sevTagSchema,
+  type SevArchiveListItem,
   type SevContactCustomField,
   type SevContactCustomFieldSetting,
   type SevFeed,
@@ -77,7 +79,7 @@ export class SevdeskClient {
   readonly #connection: Connection;
 
   constructor(options: SevdeskClientOptions) {
-    this.#connection = createConnection(options);
+    this.#connection = createConnection(options, this);
   }
 
   // ------------------------------------------------------------ Endpunkte
@@ -103,9 +105,9 @@ export class SevdeskClient {
     return pages(this.#connection, "/ContactAddress", { embed: "country" }, sevContactAddressSchema);
   }
 
-  /** Alle E-Mail-Adressen. */
-  emailAddresses(): AsyncGenerator<SevCommunicationWay> {
-    return pages(this.#connection, "/CommunicationWay", { type: "EMAIL" }, sevCommunicationWaySchema);
+  /** Alle Kontaktwege einer Art (SEV_WAY_TYPES). */
+  communicationWays(type: SevWayType): AsyncGenerator<SevCommunicationWay> {
+    return pages(this.#connection, "/CommunicationWay", { type }, sevCommunicationWaySchema);
   }
 
   invoices(): AsyncGenerator<SevInvoice> {
@@ -189,10 +191,15 @@ export class SevdeskClient {
     return pages(this.#connection, "/CheckAccountTransactionLog", { embed: "checkAccountTransaction" }, sevCheckAccountTransactionLogSchema);
   }
 
-  /** Kontostamm eines Buchungskontos; sevDesk liefert ihn als Liste mit einem Eintrag oder als einzelnes Objekt. */
+  /** Kontostamm eines Buchungskontos mit der Nummer eigener Konten (#3629); als Liste mit einem Eintrag oder als Objekt. */
   async accountingType(accountingTypeId: string): Promise<SevAccountingType> {
     const path = `/AccountingType/${enc(accountingTypeId)}`;
-    const data = await json(this.#connection, path, {}, z.looseObject({ objects: z.union([z.array(sevAccountingTypeSchema), sevAccountingTypeSchema]) }));
+    const data = await json(
+      this.#connection,
+      path,
+      { embed: "accountingSystemNumber" },
+      z.looseObject({ objects: z.union([z.array(sevAccountingTypeSchema), sevAccountingTypeSchema]) }),
+    );
     const objects = Array.isArray(data.objects) ? data.objects : [data.objects];
     if (objects.length !== 1 || String(objects[0]!.id) !== accountingTypeId) throw new SevdeskApiError("Buchungskonto nicht eindeutig gefunden.", 200, path);
     return objects[0]!;
@@ -313,6 +320,11 @@ export class SevdeskClient {
     return objects[0]!;
   }
 
+  /** Listen nur fürs Archiv (#3629, SEV_ARCHIVE_LISTS); `filter` etwa für die Dateien eines Objekts (sevEmailFilter) */
+  archiveList<K extends keyof typeof SEV_ARCHIVE_LISTS>(name: K, filter: Record<string, string> = {}): AsyncGenerator<SevArchiveListItem<K>> {
+    return pages(this.#connection, SEV_ARCHIVE_LISTS[name].path, filter, SEV_ARCHIVE_LISTS[name].schema) as AsyncGenerator<SevArchiveListItem<K>>;
+  }
+
   /** Korrekturen zu Zahlungsdifferenzen (Skonto, Gebühren, Sonstiges …), nicht in der OpenAPI (#3629) */
   accountingCorrections(): AsyncGenerator<SevAccountingCorrection> {
     return pages(this.#connection, "/AccountingCorrection", {}, sevAccountingCorrectionSchema);
@@ -384,5 +396,3 @@ export class SevdeskClient {
 function enc(id: string): string {
   return encodeURIComponent(id);
 }
-
-export { DATEV_EXPORT_QUERY } from "./datev-auftrag.ts";

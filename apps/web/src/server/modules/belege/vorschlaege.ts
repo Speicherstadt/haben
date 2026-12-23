@@ -1,8 +1,9 @@
-import { type ExpenseCategory, gelernteBezahlung, mostFrequent, PRIVATENTNAHME, ustIdVergleichbar, type Zahlweg } from "@haben/core";
-import { and, eq, or, type SQL, sql } from "drizzle-orm";
+import { type ExpenseCategory, gelernteBezahlung, mostFrequent, PRIVATENTNAHME, type Zahlweg } from "@haben/core";
+import { and, eq, type SQL, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
 import type { ExtractedFields } from "./extraction.ts";
+import { lieferantGleich, lieferantZumVergleich, type LieferantZumVergleich } from "./vergleichswerte.ts";
 
 /*
  * Vorschläge für einen Beleg aus den gebuchten Belegen desselben Lieferanten (#295), ohne KI-Modell: Kategorie und
@@ -17,26 +18,24 @@ export interface Lieferant {
   supplierContactId: string | null;
 }
 
-/**
- * Belege desselben Lieferanten: derselbe Kontakt, dieselbe USt-IdNr. oder derselbe Name, dieselben Merkmale wie
- * lieferantGruppen in packages/core/src/lieferant.ts, hier als Filter in SQL; null ohne jedes Merkmal
- */
-export function lieferantGleich({ supplierName, supplierUstId, supplierContactId }: Lieferant): SQL | null {
-  const name = supplierName.trim();
-  // Wie updateDocument sie speichert, damit auch die Eingabe vor dem Speichern passt
-  const ustId = ustIdVergleichbar(supplierUstId);
-  const merkmale = [
-    supplierContactId ? eq(schema.documents.supplierContactId, supplierContactId) : null,
-    ustId ? eq(schema.documents.supplierUstId, ustId) : null,
-    name ? sql`lower(btrim(${schema.documents.supplierName})) = lower(${name})` : null,
-  ].filter((m): m is SQL => m !== null);
-  return merkmale.length === 0 ? null : (or(...merkmale) ?? null);
-}
+/** Die Merkmale zu Werten, als Parameter zum Vergleich mit den Spalten der Belege */
+export const eingabeZumVergleich = ({ supplierName, supplierUstId, supplierContactId }: Lieferant): LieferantZumVergleich =>
+  lieferantZumVergleich({
+    supplierName: sql`${supplierName}::text`,
+    supplierUstId: sql`${supplierUstId}::text`,
+    supplierContactId: sql`${supplierContactId}::uuid`,
+  });
 
 /** Gebuchte, nicht stornierte Belege desselben Lieferanten; null ohne jedes Merkmal */
 function desselbenLieferanten(lieferant: Lieferant): SQL | null {
-  const gleich = lieferantGleich(lieferant);
-  return gleich ? (and(eq(schema.documents.status, "gebucht"), documentNotCancelled(), gleich) ?? null) : null;
+  if (!lieferant.supplierContactId && !lieferant.supplierUstId.trim() && !lieferant.supplierName.trim()) return null;
+  return (
+    and(
+      eq(schema.documents.status, "gebucht"),
+      documentNotCancelled(),
+      lieferantGleich(lieferantZumVergleich(schema.documents), eingabeZumVergleich(lieferant)),
+    ) ?? null
+  );
 }
 
 /**

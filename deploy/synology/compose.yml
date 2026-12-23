@@ -126,6 +126,8 @@ services:
       FINTS_PRODUKT_ID: ""
       HABEN_CSP: "report-only"
       FILE_CHECK_TIME: ""
+      # "ja" = vorab übersetzter Server, weniger Arbeitsspeicher, experimentell (docs/installation-konfiguration.md)
+      HABEN_AOT: ""
       # Optional, mit mehreren Firmen: die Instanzen zum Wechseln in der Navigation, auch diese selbst, in jeder dieselbe Liste,
       # z. B. "Studio Nord|https://nord.example.de;Werkstatt|https://werkstatt.example.de"
       HABEN_FIRMEN: ""

@@ -68,6 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
       iban: "",
       leitwegId: "",
       defaultFormat: null,
+      tags: ["Stammkunde", "Hamburg"],
     });
     const finalize = async (issueDate: string, description: string) => {
       const draft = await invoices.createDraft(actor, {
@@ -334,6 +335,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
 
     expect(text(files["bank/importe.csv"])).toContain(";dkb.csv;");
     expect(text(files["stammdaten/kontakte.csv"])).toContain("10001;Nordwerk Software GmbH;;Hafenstraße 5;");
+    // Tags (#2377) von A bis Z mit Komma getrennt, als letzte Spalte: Wer nach Spaltenposition liest, behält seine Werte
+    const [kopf, ...kontakte] = text(files["stammdaten/kontakte.csv"]).trimEnd().split("\r\n");
+    expect(kopf).toBe(
+      "\uFEFFKundennummer;Name;Adresszusatz;Straße;PLZ;Ort;Land;E-Mail;Telefon;USt-IdNr.;IBAN;Leitweg-ID;Rechnungsformat;Version;Archiviert;Angelegt;Geändert;ID;Tags",
+    );
+    expect(kontakte.find((zeile) => zeile.startsWith("10001;"))).toMatch(/;[0-9a-f-]{36};Hamburg, Stammkunde$/);
     expect(JSON.parse(text(files["stammdaten/firma.json"]))).toMatchObject({ name: "Testfirma", steuernummer: "198/113/10010" });
     expect(text(files["protokoll/audit.csv"])).toContain(";invoices;");
     expect(text(files["protokoll/audit.csv"])).toMatch(/^\uFEFFZeitpunkt;.*;Nr\.;Ketten-Nr\.;Vorgänger-Hash;Hash\r\n/);

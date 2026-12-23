@@ -39,10 +39,11 @@ export interface NachrichtXmlInput {
 }
 
 /**
- * "Hauptstraße 12a" → Straße, Hausnummer (nur Ziffern, so verlangen es die ELSTER-Schemas) und Zusatz ("a", "-14").
+ * "Hauptstraße 12a" → Straße, Hausnummer (nur Ziffern, so verlangen es die ELSTER-Schemas) und Zusatz ("a", "-14"), im
+ * Zeichensatz von ELSTER: „12–14“ mit Halbgeviertstrich ist derselbe Bereich wie „12-14“.
  */
 export function splitStrasse(strasse: string): { strasse: string; hausnummer: string; zusatz?: string } | null {
-  const match = /^(.*?)\s*(\d+)(\s*[a-zA-Z]?(?:\s*[-/]\s*\d+\s*[a-zA-Z]?)?)$/.exec(strasse.trim());
+  const match = /^(.*?)\s*(\d+)(\s*[a-zA-Z]?(?:\s*[-/]\s*\d+\s*[a-zA-Z]?)?)$/.exec(zeichenErsetzen(strasse).trim());
   if (!match?.[1] || !match[2]) return null;
   const zusatz = match[3]!.replace(/\s+/g, "").replace(/^-(?=[a-zA-Z])/, "");
   return { strasse: match[1].replace(/,$/, "").trim(), hausnummer: match[2], ...(zusatz ? { zusatz } : {}) };
@@ -96,7 +97,7 @@ export function steuerpflichtigerXml(absender: NachrichtAbsender, person: Nachri
   if (!adresse) throw new ElsterEingabeError("In der Anschrift fehlt die Hausnummer.");
   const e = (text: string) => escapeXml(elsterZeichen(text, "Anschrift und Name"));
   // Höchstens 72 Zeichen erst nach dem Ersetzen: aus „…“ werden drei
-  const name = (text: string) => escapeXml(elsterZeichen(text, "Name").slice(0, 72));
+  const name = (text: string) => escapeXml(zeichenErsetzen(elsterZeichen(text, "Name"), 72));
   // „+49 (0)941 …“: die 0 in Klammern gehört nicht zur internationalen Nummer
   const nummer = telefon?.replace(/\(0\)/g, "").replace(/[\s()]/g, "") ?? "";
   return [

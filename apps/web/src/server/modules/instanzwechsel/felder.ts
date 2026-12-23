@@ -37,6 +37,7 @@ export const FELDER = {
     schema.company,
     [
       "name",
+      "namenszusatz",
       "strasse",
       "plz",
       "ort",
@@ -75,6 +76,7 @@ export const FELDER = {
       "skonto",
       "zahlungssatz",
       "schlusssatzAngebot",
+      "belegtexte",
       "defaultFormat",
       "paymentPlanTemplates",
       "invoiceNumberFormat",
@@ -109,6 +111,8 @@ export const FELDER = {
       bilanzAbJahr: "Gehört zu den Büchern und ihrer geprüften Eröffnung, nicht zu übertragbaren Einstellungen",
       bilanzEinstieg: "Gehört zum festgeschriebenen Bilanzbeginn dieser Buchhaltung",
       journalAb: "Gelesen wird es nicht mehr (#1116), es entfällt mit modules/umstellung",
+      datevSammelkreditor:
+        "Gehört zu den freigehaltenen Nummern (reserved_ledger_accounts), die der Export nicht mitnimmt; in der neuen Instanz wieder eintragen, Haben prüft und hält ihn dann frei (#1439)",
       calendarTokenHash: "Kalender-Abo der Fristen ist ein Zugang, in der neuen Instanz neu anlegen",
       calendarTokenCreatedBy: "Gehört zum Kalender-Abo",
       calendarTokenResponsibleId: "Gehört zum Kalender-Abo",
@@ -120,6 +124,8 @@ export const FELDER = {
       extractionRequestsPerMinute: "Grenzen gehören zum KI-Dienst, den jede Instanz in ihrer Umgebung einrichtet",
       extractionTokensPerMinute: "Grenzen gehören zum KI-Dienst, den jede Instanz in ihrer Umgebung einrichtet",
       extractionMaxParallel: "Grenzen gehören zum KI-Dienst, den jede Instanz in ihrer Umgebung einrichtet",
+      extractionRetryMinutes: "Gehört zu den Grenzen des KI-Dienstes, den jede Instanz in ihrer Umgebung einrichtet",
+      extractionRetryAttempts: "Gehört zu den Grenzen des KI-Dienstes, den jede Instanz in ihrer Umgebung einrichtet",
       invoiceCounterPerCustomer: "Zähler je Kunde bleibt eine Einstellung der Instanz; die Kreise hängen an den Kontakten und zählen dort neu (#1426)",
       quoteCounterPerCustomer: "Zähler je Kunde bleibt eine Einstellung der Instanz; die Kreise hängen an den Kontakten und zählen dort neu (#1426)",
       elsterDatenschutzAt: "Bestätigung der Datenschutzhinweise gilt für die Instanz, in der sie gegeben wurde (ERiC-Lizenz § 5)",

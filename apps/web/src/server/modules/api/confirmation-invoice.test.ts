@@ -112,6 +112,28 @@ describe.skipIf(!testDatabaseUrl)("REST-API POST /auftragsbestaetigungen/{id}/re
     expect((await call("POST", path(), {})).status).toBe(409);
   });
 
+  it("die Referenz einer stornierten Rechnung: 409 mit Nummer und ID, festgeschrieben und nicht storniert 200 (#1315)", async () => {
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+    const body = { quantities: [{ position: 1, quantity: 1_000 }], externalSource: "alfcon2", externalId: "AB-1-storniert" };
+    const created = (await call("POST", path(), body)).json as { id: string };
+    const final = await rechnungen.finalizeInvoice(actor, created.id, (await import("../auswertungen/test-umsatz-stand.ts")).kleinunternehmerStand);
+    const again = await call("POST", path(), body);
+    expect(again.status).toBe(200);
+    expect(again.json).toMatchObject({ id: created.id, status: "final" });
+
+    await rechnungen.cancelInvoice(actor, created.id, today);
+    const cancelled = await call("POST", path(), body);
+    expect(cancelled.status).toBe(409);
+    const error = (cancelled.json as { error: { code: string; message: string; existingId: string } }).error;
+    expect(error).toMatchObject({ code: "conflict", existingId: created.id });
+    expect(error.message).toContain(final.number!);
+    expect(error.message).toContain(created.id);
+    expect(error.message).toContain("replacesInvoiceId");
+    // Kein zweiter Entwurf zur Bestätigung
+    const rows = await sql`select id from invoices where order_confirmation_id = ${confirmationId} and kind = 'rechnung'`;
+    expect(rows.map((row) => row.id)).toEqual([created.id]);
+  });
+
   it("bereits bezahlt mit Fußtext, danach mit eigenem Token festgeschrieben (#3530)", async () => {
     const body = {
       paymentMethod: "bereits_bezahlt",

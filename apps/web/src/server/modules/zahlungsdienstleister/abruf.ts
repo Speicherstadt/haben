@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { type AbrufAnbieter, type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
-import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, recordRefusedBatch, storeBatch } from "../bank/index.ts";
+import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, recordRefusedBatch, storeBatch, zuordnenNachImport } from "../bank/index.ts";
 import type { Lieferung } from "./adapter.ts";
 import { erneuereZugang } from "./zugang-erneuern.ts";
 import { bereinigeOAuth } from "./oauth.ts";
@@ -71,6 +72,13 @@ function update(actor: string, id: string, values: Partial<typeof schema.pspConn
 }
 
 async function abrufenEinmal(actor: string, id: string, now: Date, ausloeser: AbrufAusloeser): Promise<AbrufErgebnis> {
+  const ergebnis = await protokolliert(actor, id, now, ausloeser);
+  // Wie beim Bankabruf: nach dem Lauf, damit ein Fehler der Automatik den Abruf nicht scheitern lässt
+  if (ergebnis.added > 0) await zuordnenNachImport();
+  return ergebnis;
+}
+
+async function protokolliert(actor: string, id: string, now: Date, ausloeser: AbrufAusloeser): Promise<AbrufErgebnis> {
   const verbindung = await ladeVerbindung(id);
   if (!verbindung) throw new ZahlungsdienstleisterError("Die Verbindung ist nicht eingerichtet (Bank › Konto verbinden).");
   return mitAbrufprotokoll(
@@ -138,7 +146,7 @@ async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: s
     }
     await update(actor, id, { lastSyncAt: now, lastError: null, fetchFrom: neuerStart });
   } catch (error) {
-    const meldung = `Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
+    const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     // Ein Konflikt hält nur das Konto an; der Abruf selbst lief (#2874)
     result.konflikt = error instanceof BankError;
     await update(actor, id, { lastError: meldung, fetchFrom: neuerStart });
@@ -216,7 +224,7 @@ export async function runDuePspSyncs(now = new Date()): Promise<Zeitplanergebnis
         await update(actor, row.id, { lastSyncAt: now });
       }
     } catch (error) {
-      summary.errors.push(`${row.name}: ${error instanceof Error ? error.message : String(error)}`);
+      summary.errors.push(`${row.name}: ${fehlertext(error)}`);
     }
   }
   return summary;

@@ -1,5 +1,6 @@
 import { finanzamtsnummer, type Cents } from "@haben/core";
 import { checkSteuernummer13, elsterDecimal, ElsterEingabeError, elsterXml, escapeXml, PRODUKT_NAME, TESTMERKER } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /**
  * Jahreserklärungen im Verfahren ElsterErklaerung: hier das gemeinsame Gerüst (Vorsatz, Envelope,
@@ -30,8 +31,6 @@ export function render(node: XmlNode | null | undefined | false, indent: string)
 
 /** Betrag mit Cent, leer bei 0 (das Feld entfällt dann) */
 export const amount = (cents: Cents | undefined): string | undefined => (cents ? elsterDecimal(cents) : undefined);
-
-/** TT.MM.JJJJ */
 
 export interface ErklaerungAbsender {
   name: string;
@@ -72,10 +71,10 @@ export function vorsatz(unterfallart: "10" | "20" | "30" | "50" | "77", input: E
       ["ID", idnr?.a],
       ["IDEhefrau", idnr?.b],
       ["Zeitraum", String(input.year)],
-      ["AbsName", a.name.slice(0, 45)],
-      ["AbsStr", a.strasse.slice(0, 30)],
+      ["AbsName", zeichenErsetzen(a.name, 45)],
+      ["AbsStr", zeichenErsetzen(a.strasse, 30)],
       ["AbsPlz", a.plz],
-      ["AbsOrt", a.ort.slice(0, 29)],
+      ["AbsOrt", zeichenErsetzen(a.ort, 29)],
       ["Copyright", PRODUKT_NAME],
       ["OrdNrArt", "S"],
       // 2 = kein elektronischer Bescheid über diesen Weg; der Bescheid kommt wie gewohnt

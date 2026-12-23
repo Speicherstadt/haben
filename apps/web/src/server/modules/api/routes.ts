@@ -4,12 +4,14 @@ import { articleQuerySchema, createArticleHandler, getArticleHandler, listArticl
 import { BANK_IMPORT_DESCRIPTION, createBankImportHandler, listBankSourcesHandler } from "./bankimporte.ts";
 import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
+import { DOCUMENT_EDIT_ROUTES } from "./belege-bearbeiten.ts";
 import { UPLOAD_LIMIT, type Handler } from "./http.ts";
 import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from "./documents.ts";
 import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvoicesHandler, updateInvoiceHandler } from "./invoices.ts";
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
 import { MANDATE_ROUTES } from "./mandate.ts";
+import { TAG_ROUTES } from "./tags.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
 import { CONFIRMATION_INVOICE_ROUTES } from "./confirmation-invoice.ts";
@@ -50,6 +52,7 @@ export interface ApiRoute {
   description?: string;
   tag:
     | "Kontakte"
+    | "Tags"
     | "Lastschriftmandate"
     | "Rechnungen"
     | "Angebote"
@@ -125,6 +128,7 @@ export const API_ROUTES: ApiRoute[] = [
     errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn" },
     handler: updateContactHandler,
   },
+  ...TAG_ROUTES,
   ...MANDATE_ROUTES,
   {
     method: "GET",
@@ -145,12 +149,13 @@ export const API_ROUTES: ApiRoute[] = [
     summary: "Rechnungsentwurf anlegen",
     description:
       "Legt einen Entwurf an; festgeschrieben wird in Haben. Nicht angegebene Felder nehmen die Vorgaben aus den Firmendaten, Format und Sprache die des Kontakts. " +
-      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück.",
+      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück, eine stornierte als 409.",
     requestBody: "InvoiceDraftCreate",
     responses: {
       201: { schema: "Invoice", description: "Entwurf angelegt; Location zeigt auf ihn" },
-      200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine Rechnung, sie bleibt unverändert" },
+      200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine nicht stornierte Rechnung, sie bleibt unverändert" },
     },
+    errors: { 409: "Die Rechnung zur externen Referenz ist storniert; existingId nennt sie" },
     handler: createInvoiceHandler,
   },
   ...RECURRING_INVOICE_ROUTES,
@@ -296,7 +301,10 @@ export const API_ROUTES: ApiRoute[] = [
       201: { schema: "Document", description: "Beleg angelegt; Location zeigt auf ihn" },
       200: { schema: "Document", description: "Diese Referenz oder ohne Referenz diese Datei gibt es schon; der Beleg bleibt unverändert" },
     },
-    errors: { 409: "Dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor; existingId nennt den Beleg" },
+    errors: {
+      409: "Dieselbe Datei liegt mit einer anderen oder ohne Referenz schon vor; existingId nennt den Beleg",
+      422: "Die Kostenstelle in kost1 oder kost2 gibt es nicht, oder sie ist archiviert; es wird nichts angelegt",
+    },
     handler: createDocumentHandler,
   },
   {
@@ -305,10 +313,11 @@ export const API_ROUTES: ApiRoute[] = [
     scope: "belege:lesen",
     tag: "Belege",
     summary: "Beleg lesen",
-    description: "Stand der Prüfung: Status, ob gebucht, was vor dem Buchen noch fehlt, und der Link zur Seite in Haben.",
+    description: "Stand der Prüfung: Status, ob gebucht, was vor dem Buchen noch fehlt, die version zum Ändern und Buchen und der Link zur Seite in Haben.",
     responses: { 200: { schema: "Document", description: "Der Beleg" } },
     handler: getDocumentHandler,
   },
+  ...DOCUMENT_EDIT_ROUTES,
   ...ASSET_ROUTES,
   {
     method: "GET",

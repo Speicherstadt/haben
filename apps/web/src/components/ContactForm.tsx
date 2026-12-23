@@ -1,19 +1,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { land as installationsland } from "../lib/land.ts";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  amountError,
-  emailText,
-  evatrPruefbar,
-  formatiereUstId,
-  gespeicherteKontaktVorgabe,
-  type KommunikationEintrag,
-  kontaktwege,
-  parseEuro,
-  parsePersonenkonto,
-  telefonText,
-  vatTerritoriesFor,
-} from "@haben/core";
+import { evatrPruefbar, gespeicherteKontaktVorgabe, type KommunikationEintrag, kontaktwege } from "@haben/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { UstIdHinweis } from "./UstIdHinweis.tsx";
 import { ibanAnzeige } from "./IbanInput.tsx";
@@ -21,8 +9,8 @@ import { saveContact } from "../server/functions/contacts.ts";
 import type { Contact, ContactInput } from "../server/modules/stammdaten/index.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ContactBasics, ContactInvoices, ContactTax, type IbanSuggestion } from "./ContactFormTeile.tsx";
-import { ContactWeitereAngaben, feldFehler, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
-import { parseSkontoRows, type SkontoRow, toSkontoRows } from "./SkontoFields.tsx";
+import { ContactWeitereAngaben, weitereAngabenFeld } from "./ContactWeitereAngaben.tsx";
+import { type SkontoRow, toSkontoRows } from "./SkontoFields.tsx";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { ContactAddressFields, useContactAddress } from "./ContactAddressFields.tsx";
@@ -30,6 +18,8 @@ import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
 import { ibanFehler, plzFehler, ustIdFehler } from "./contact-form-pruefung.ts";
+import { kontaktEingaben } from "./contact-form-eingaben.ts";
+import type { TagChoice } from "./TagCombobox.tsx";
 
 const EMPTY: ContactInput = {
   kundennummer: "",
@@ -58,25 +48,35 @@ export type SavedContact = ContactInput & { id: string };
 const SAVED_NOTICE = { tone: "ok", text: "Gespeichert. Die vorige Fassung bleibt als Version erhalten." } as const;
 
 /**
- * nextNumber: Kundennummer, die Haben beim Anlegen ohne eigene Nummer vergibt; null = keine automatische Vergabe.
- * Im Dialog eines anderen Formulars (Beleg, Rechnungsentwurf, #330): prefill füllt vor, onSaved bekommt den neuen
- * Kontakt statt der Weiterleitung, onCancel ersetzt den Link zurück. Bei gleicher USt-IdNr. weist der Server auf den
- * vorhandenen Kontakt hin (UstIdHinweis); onPickExisting bietet ihn zum Wählen an, ohne ihn still zusammenzuführen.
+ * Seit dem Öffnen geändert (#2550): die Felder ohne React-State über onInput am Formular (anders als onChange sieht es jede
+ * Eingabe, auch Auswahl und Häkchen), verglichen mit dem Stand beim Öffnen, damit eine Eingabe, die man wieder auf den
+ * Ausgangswert zurücksetzt, nichts ändert; Kontaktwege, Ort, Land, Skonto-Zeilen und Tags über ihre Setter
  */
-export function ContactForm({
-  contact,
-  nextNumber = null,
-  prefill,
-  onSaved,
-  onCancel,
-  onPickExisting,
-  ibanSuggestion = null,
-  saved = false,
-  onUpdated,
-  bankverbindungen,
-  kleinunternehmer,
-  anlegenText = "Kontakt anlegen",
-}: {
+function useGeaendert() {
+  const [felderGeaendert, setFelderGeaendert] = useState(false);
+  const [kommunikationGeaendert, setKommunikationGeaendert] = useState(false);
+  const [andereGeaendert, setAndereGeaendert] = useState(false);
+  const [ortGeaendert, setOrtGeaendert] = useState(false);
+  const [tagsGeaendert, setTagsGeaendert] = useState(false);
+  const setGeaendert = (wert: boolean) => {
+    setFelderGeaendert(wert);
+    setTagsGeaendert(wert);
+    setKommunikationGeaendert(wert);
+    setAndereGeaendert(wert);
+    setOrtGeaendert(wert);
+  };
+  return {
+    geaendert: felderGeaendert || kommunikationGeaendert || andereGeaendert || ortGeaendert || tagsGeaendert,
+    setGeaendert,
+    setFelderGeaendert,
+    setKommunikationGeaendert,
+    setAndereGeaendert,
+    setOrtGeaendert,
+    setTagsGeaendert,
+  };
+}
+
+interface ContactFormProps {
   contact: Contact | null;
   nextNumber?: string | null;
   prefill?: Partial<ContactInput>;
@@ -97,24 +97,36 @@ export function ContactForm({
   kleinunternehmer?: boolean;
   /** Text des Knopfs beim Anlegen; der Dialog nimmt seinen Titel auf („Kunden anlegen“) */
   anlegenText?: string;
-}) {
+  /** Vorhandene Tags und die des Kontakts (#2377); ohne steht kein Feld „Tags“ da */
+  tags?: { options: readonly TagChoice[]; initial: readonly string[] };
+}
+
+/**
+ * nextNumber: Kundennummer, die Haben beim Anlegen ohne eigene Nummer vergibt; null = keine automatische Vergabe.
+ * Im Dialog eines anderen Formulars (Beleg, Rechnungsentwurf, #330): prefill füllt vor, onSaved bekommt den neuen
+ * Kontakt statt der Weiterleitung, onCancel ersetzt den Link zurück. Bei gleicher USt-IdNr. weist der Server auf den
+ * vorhandenen Kontakt hin (UstIdHinweis); onPickExisting bietet ihn zum Wählen an, ohne ihn still zusammenzuführen.
+ */
+export function ContactForm({
+  contact,
+  nextNumber = null,
+  prefill,
+  onSaved,
+  onCancel,
+  onPickExisting,
+  ibanSuggestion = null,
+  saved = false,
+  onUpdated,
+  bankverbindungen,
+  kleinunternehmer,
+  anlegenText = "Kontakt anlegen",
+  tags,
+}: ContactFormProps) {
   const [ustId, setUstId] = useState(contact?.ustId ?? prefill?.ustId ?? "");
   // Skonto: null = Vorgabe aus den Einstellungen; eigene Stufen, leer = ohne Skonto
   const [ownSkonto, setOwnSkonto] = useState(contact?.skonto != null);
   const [skontoRows, setSkontoRowsState] = useState(() => toSkontoRows(contact?.skonto ?? []));
-  // Seit dem Öffnen geändert (#2550): die Felder ohne React-State über onInput am Formular (anders als onChange sieht es jede Eingabe, auch Auswahl und Häkchen),
-  // verglichen mit dem Stand beim Öffnen, damit eine Eingabe, die man wieder auf den Ausgangswert zurücksetzt, nichts ändert; Kontaktwege, Ort, Land und Skonto-Zeilen über ihre Setter
-  const [felderGeaendert, setFelderGeaendert] = useState(false);
-  const [kommunikationGeaendert, setKommunikationGeaendert] = useState(false);
-  const [andereGeaendert, setAndereGeaendert] = useState(false);
-  const [ortGeaendert, setOrtGeaendert] = useState(false);
-  const geaendert = felderGeaendert || kommunikationGeaendert || andereGeaendert || ortGeaendert;
-  const setGeaendert = (wert: boolean) => {
-    setFelderGeaendert(wert);
-    setKommunikationGeaendert(wert);
-    setAndereGeaendert(wert);
-    setOrtGeaendert(wert);
-  };
+  const { geaendert, setGeaendert, setFelderGeaendert, setKommunikationGeaendert, setAndereGeaendert, setOrtGeaendert, setTagsGeaendert } = useGeaendert();
   const ausgangsstand = useRef<string | null>(null);
   const setSkontoRows = (rows: SkontoRow[]) => {
     setSkontoRowsState(rows);
@@ -173,7 +185,14 @@ export function ContactForm({
       {/* Gesperrt, solange gespeichert wird: Danach baut die Seite das Formular mit der neuen Version im `key` neu auf, und
           was man bis dahin tippt, ginge verloren (#1824) */}
       <fieldset className="fieldset-plain" disabled={busy}>
-        <ContactBasics initial={initial} isNew={!contact} nextNumber={nextNumber} kommunikation={kommunikation} onKommunikation={setKommunikation} />
+        <ContactBasics
+          initial={initial}
+          isNew={!contact}
+          nextNumber={nextNumber}
+          kommunikation={kommunikation}
+          onKommunikation={setKommunikation}
+          tags={tags && { ...tags, onGeaendert: setTagsGeaendert }}
+        />
         <ContactAddressFields
           initial={initial}
           address={address}
@@ -224,8 +243,9 @@ export function ContactForm({
 
 /** Alle Feldwerte des Formulars als ein Text, zum Vergleichen mit dem Stand beim Öffnen */
 function formularStand(form: HTMLFormElement): string {
-  // Ohne den Ort: Sein verstecktes Feld (OrtCombobox) steht bei onInput noch auf dem vorigen Wert; er zählt über onOrt
-  const felder = Array.from(new FormData(form)).filter(([name]) => name !== "ort");
+  // Ohne den Ort: Sein verstecktes Feld (OrtCombobox) steht bei onInput noch auf dem vorigen Wert; er zählt über onOrt.
+  // Ebenso die Tags, sie zählen über ContactTagsField
+  const felder = Array.from(new FormData(form)).filter(([name]) => name !== "ort" && name !== "tags");
   return JSON.stringify(felder.map(([name, wert]) => [name, typeof wert === "string" ? wert : wert.name]));
 }
 
@@ -333,68 +353,4 @@ function useKontaktSpeichern({
   }
 
   return { busy, notice, form, onSubmit };
-}
-
-/** Die Eingaben des Formulars, wie sie gespeichert werden, oder der erste Fehler, den schon der Browser erkennt */
-function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoRow[], kommunikation: KommunikationEintrag[]): ContactInput | Error {
-  const text = (name: keyof ContactInput) => String(form.get(name) ?? "").trim();
-  const format = text("defaultFormat");
-  const isCustomer = form.get("isCustomer") === "on";
-  const isSupplier = form.get("isSupplier") === "on";
-  const skonto = parseSkontoRows(skontoRows);
-  const debitor = parsePersonenkonto("debitor", text("debitorNr"));
-  const kreditor = parsePersonenkonto("kreditor", text("kreditorNr"));
-  const rate = text("hourlyRateCents") === "" ? null : parseEuro(text("hourlyRateCents"));
-  const fields = textFields(text);
-  if (!isCustomer && !isSupplier) return new Error("Ein Kontakt ist Kunde oder Lieferant oder beides.");
-  if (!debitor.ok) return feldFehler("debitorNr", debitor.error);
-  if (!kreditor.ok) return feldFehler("kreditorNr", kreditor.error);
-  if (text("hourlyRateCents") !== "" && (rate === null || rate < 0)) return feldFehler("hourlyRateCents", amountError("den Stundensatz", 9_500));
-  if (ownSkonto && !skonto.valid) return feldFehler("skonto", "Skonto: je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben.");
-  return {
-    ...fields,
-    kommunikation,
-    email: emailText(kommunikation),
-    telefon: telefonText(kommunikation),
-    vatTerritory: form.get("vatTerritoryConfirmed") === "ja" ? (vatTerritoriesFor(fields.land).find((id) => id === text("vatTerritory")) ?? null) : null,
-    defaultFormat: format ? (format as ContactInput["defaultFormat"]) : null,
-    language: text("language") === "en" ? "en" : "de",
-    skonto: ownSkonto ? skonto.stufen : null,
-    isCustomer,
-    isSupplier,
-    isSammelkontakt: isCustomer && form.get("isSammelkontakt") === "on",
-    debitorNr: debitor.value,
-    kreditorNr: kreditor.value,
-    hourlyRateCents: rate,
-    // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
-    ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
-    // Ebenso die Umsatzsteuer-Vorgabe (#2512), die nur auf der Kontaktseite steht
-    ...(form.has("taxTreatment") ? steuerVorgabe(text("taxTreatment"), text("taxExemption")) : {}),
-  } satisfies ContactInput;
-}
-
-/** Behandlung und Vorschrift aus den versteckten Feldern von ContactSteuerVorgabe; der Server prüft beide (contactSchema) */
-function steuerVorgabe(treatment: string, exemption: string): Pick<ContactInput, "taxTreatment" | "taxExemption"> {
-  return {
-    taxTreatment: (treatment || null) as ContactInput["taxTreatment"],
-    taxExemption: treatment === "steuerfrei" && exemption ? (JSON.parse(exemption) as ContactInput["taxExemption"]) : null,
-  };
-}
-
-/** Die Textfelder des Formulars, wie sie gespeichert werden: USt-IdNr. und IBAN ohne Leerzeichen, Land als Code aus der Auswahl */
-function textFields(text: (name: keyof ContactInput) => string) {
-  return {
-    kundennummer: text("kundennummer"),
-    name: text("name"),
-    adresszusatz: text("adresszusatz"),
-    strasse: text("strasse"),
-    plz: text("plz"),
-    ort: text("ort"),
-    land: text("land").toUpperCase() || installationsland.inland,
-    ustId: formatiereUstId(text("ustId")),
-    iban: text("iban").replace(/\s/g, "").toUpperCase(),
-    leitwegId: text("leitwegId"),
-    unsereLieferantennummer: text("unsereLieferantennummer"),
-    lieferantennummer: text("lieferantennummer"),
-  };
 }

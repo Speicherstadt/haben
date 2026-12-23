@@ -410,6 +410,16 @@ describe("Übersicht: Aufbau", () => {
     expect(html).not.toContain("0,00");
   });
 
+  it("Eine Kreditkarte steht nicht als Kontostand-Kachel, das Rücklagekonto danach schon (#2615)", () => {
+    (state.data.invoices as { bank: unknown[] }).bank = [
+      { ...konto, name: "Firmenkarte", purpose: "kreditkarte", balance: -12345 },
+      { ...konto, id: "k2", name: "Sparbuch", purpose: "ruecklage", balance: 50000 },
+    ];
+    const html = render();
+    expect(html).toContain("Kontostand Sparbuch");
+    expect(html).not.toContain("Firmenkarte");
+  });
+
   // Nahe Fristen (Voranmeldung, Bescheid, Zertifikat; bis 14 Tage) gehen vor, nach Fälligkeit; sonst verschwänden sie hinter den Warnungen
   // Kalendertage, nicht n * 24 Stunden: Sonst kippt es in den zwei Wochen vor der Zeitumstellung zwischen 23 und 1 Uhr
   const inTagen = (n: number) => {

@@ -194,6 +194,7 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Feld | Wofür |
 | --- | --- |
 | Name | Absender auf Rechnungen, Datenlieferant in der Voranmeldung. Pflicht für beides. Steht auch oben in der Navigation, damit du bei [mehreren Instanzen](installation-instanzen.md) siehst, in welcher Firma du gerade bist |
+| Namenszusatz | Optional, etwa „Inh. Max Mustermann“ zu einem Fantasienamen. Steht als eigene Zeile unter dem Namen im Fuß der Belege und dort, wo Klar (Kerndaten auf Karte, ohne Logo) und Atelier den Namen groß in den Briefkopf setzen; in der E-Rechnung hinter dem Namen (BT-27: „Lindenwerk Design, Inh. Max Mustermann“). Die kleine Absenderzeile über der Anschrift, die Grußformel der Mahnung, `{firma}` in Belegtexten, E-Mails, ELSTER, Lohn, Bescheinigungen, das Bankkonto und die Navigation nehmen nur den Namen. In einer [eigenen Fußzeile](beleggestaltung.md#fußzeile) setzt ihn `{namenszusatz}`; steht der Fuß auf dem Briefpapier, gehört er dorthin. Festgeschriebene Belege behalten ihren Stand |
 | Art des Betriebs | z. B. „Softwareentwicklung“; für die Anlage EÜR, bei GmbH und UG als Gegenstand des Unternehmens für die Gewerbesteuererklärung, siehe [Jahreserklärungen](jahreserklaerung.md) |
 | E-Mail | Absender auf Rechnungen. Pflicht zum Festschreiben einer Rechnung |
 | Straße und Hausnummer, PLZ, Ort | Anschrift für ELSTER, Lohn und Bescheinigungen, auf den Belegen nur, wenn keine [abweichende Postanschrift](#abweichende-postanschrift) eingetragen ist. Pflicht; die PLZ hat fünf Ziffern. Ein „c/o …“ gehört in die abweichende Postanschrift, nicht hierher: Sonst steht er bei ELSTER in der Straße, oder Haben findet die Hausnummer nicht („In der Anschrift fehlt die Hausnummer“) |
@@ -215,7 +216,6 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen (0 bis 120 Tage) |
 | Skonto | Vorgabe für neue Rechnungen, bis zu drei Stufen aus Satz und Frist in Tagen, z. B. 2 % in 10 Tagen; am Kunden und in der Rechnung änderbar (siehe [Skonto](rechnungen-zahlung.md#skonto)) |
 | Standardformat für Rechnungen | ZUGFeRD (PDF mit eingebettetem XML), XRechnung (CII) oder XRechnung (UBL). Vorgabe für neue Rechnungen |
-| Zahlungssatz auf Rechnungen, Schlusssatz auf Angeboten | Eigener Satz unter der Summe, etwa in der Du-Form, mit den [Platzhaltern](rechnungen-texte.md#platzhalter) von Kopf- und Fußtext (`{faellig}`, `{gueltig}`); leer = Vorgabe. Nur auf Belegen in Deutsch, siehe [Fälligkeit](rechnungen-zahlung.md#fälligkeit) |
 | Standard-Texte | Kopf- und Fußtext neuer Rechnungen und Angebote, Einleitung und Schluss von Mahnungen je Stufe und die Texte von Auftragsbestätigung und Lieferschein legst du als [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) unter **Textbausteine** fest, etwa eine Anrede oder „Für die erbrachten Leistungen berechne ich Ihnen:“. Bei [sichtbaren Textbausteinen](#bereiche-ausblenden) verweisen die Firmendaten dorthin. |
 | Versteuerung | Ist oder Soll, siehe unten |
 | Kleinunternehmer nach § 19 UStG | Haken setzen, wenn du die Kleinunternehmerregelung nutzt, siehe unten |
@@ -405,14 +405,21 @@ Hast du ein Wirtschaftsgut vor dem Wechsel bekommen oder bezahlt und nutzt es da
 
 Haben rechnet das nicht. Lass es von der Steuerberatung rechnen und trag die Beträge in der [Umsatzsteuererklärung](jahreserklaerung.md#berichtigung-nach--15a) ein, bei größeren Beträgen auch in der [Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) (Kz 64); nicht als **Abziehbare Vorsteuer in %** am Beleg.
 
-Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
+Den Tag bei **Regelbesteuerung ab** kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn er in der Zukunft liegt. Warst du in Haben schon Kleinunternehmer, lehnt es ihn auch ab, wenn
 
-- er in der Zukunft liegt,
 - er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
-- ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung),
-- du in Haben nie Kleinunternehmer warst und vor dem Tag schon etwas festgehalten ist.
+- ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung).
 
-Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Die Meldung nennt den Grund und, wenn möglich, den frühesten Tag.
+Warst du vor Haben Kleinunternehmer, in Haben aber nie, trägst du den Tag auch nach Buchungen im neuen Jahr nach: Bis zum Vortag gilt dann § 19 UStG. Für jedes Jahr ab 2024, das ganz davor liegt, entfällt damit die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), außer das Finanzamt fordert dazu auf. Schuldest du für dieses Jahr Steuer nach § 13b, aus innergemeinschaftlichem Erwerb oder nach § 25b UStG, musst du sie trotzdem erklären ([§ 19 Abs. 1 Satz 2](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [§ 18 Abs. 4a UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html)). Haben übermittelt sie dann nicht; gib sie [über Mein ELSTER](elster-abgabe.md#über-mein-elster) ab.
+
+Ab dem Tag ändert sich durch den Nachtrag nichts. Haben lehnt den Tag ab, wenn
+
+- vor dem Tag (nach einem schon gespeicherten Tag: ab diesem) etwas festgehalten ist, das als Kleinunternehmer anders aussähe: eine gesendete Voranmeldung, eine festgeschriebene Rechnung mit Umsatzsteuer, eine Buchung mit Steuerschlüssel (außer „keineVSt“), auf einem Umsatz-, Vorsteuer- oder Erlöskonto oder ein gebuchter Beleg mit Vorsteuer über eine Leistung aus dieser Zeit, auch wenn er später gebucht ist,
+- du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist.
+
+Beim ersten Punkt sperren andere Buchungen nicht, etwa ein Beleg ohne Vorsteuer. Auch eine noch nicht gebuchte Rechnung ohne Umsatzsteuer und eine Zusammenfassende Meldung sperren dort nicht; prüfe selbst, ob eine davon vor dem Tag liegt.
+
+Haben prüft Buchungen, festgeschriebene Rechnungen und gesendete Voranmeldungen. Bei Rechnungen zählen Rechnungsdatum und Leistungszeitraum. Liegen Original und Storno vollständig ab dem früheren Wechseltag, sperren sie ihn nicht. Trägst du ohne früheren Kleinunternehmer den Tag zum ersten Mal ein, gibt es keinen früheren Wechseltag: Dann sperren auch stornierte Rechnungen und Buchungen. Die Meldung nennt den Grund und, wenn du in Haben schon Kleinunternehmer warst und es einen gibt, den frühesten Tag.
 
 **Seit Januar regelbesteuert, aber noch als Kleinunternehmer gebucht?** Eine gesendete Voranmeldung, die in den Zeitraum hineinreicht, sperrt den Tag auch nach einem Storno. Kläre dann die Berichtigung mit deiner Steuerberatung. Sind die betroffenen Vorgänge noch nicht gemeldet, geh so vor.
 
@@ -608,10 +615,9 @@ Mehr in [Belege](belege.md).
 Bankkonten musst du meist nicht von Hand anlegen.
 
 - **Automatischer Abruf** über Enable Banking oder FinTS: Haben legt beim Verbinden die Konten an, die du dabei wählst (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und [Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints), Ablauf in [Bank](bank.md#automatischer-abruf)).
-- **DKB-CSV oder CAMT.053:** Beim ersten Import legt Haben das Konto über die IBAN aus der Datei an.
-- **Dateien ohne eigene IBAN** wie N26-CSV: Lege das Konto vorher unter **Einstellungen › Bank** mit **Konten hinzufügen › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
+- **Dateiimport** wie DKB-CSV, CAMT.053 oder N26-CSV: Lege das Konto vorher unter **Einstellungen › Bank** mit **Konten hinzufügen › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
 
-Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** beim gewählten Konto, auch für automatisch angelegte Konten (siehe [Bank](bank.md#name-und-zweck)). Jede IBAN gibt es nur einmal. Ohne eigene Wahl buchen alle Bankkonten außer den privaten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank.md#sachkonto)).
+Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto, [Kreditkarte](bank.md#kreditkarte)) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** beim gewählten Konto, auch für automatisch angelegte Konten (siehe [Bank](bank.md#name-und-zweck)). Jede IBAN gibt es nur einmal. Ohne eigene Wahl buchen alle Bankkonten außer den privaten und den Kreditkarten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank.md#sachkonto)).
 
 Import, Abgleich und Buchungen sind in [Bank](bank.md) beschrieben.
 

@@ -111,6 +111,7 @@ export const contactSchema = z
         }),
       )
       .describe("Gespeicherte Lieferanschriften (#913); der Beleg speichert eine Kopie in deliveryAddress"),
+    tags: z.array(z.string()).describe("Namen der Tags, alphabetisch (#2377); ändern mit tags im PATCH, die Liste ersetzt die bisherige"),
     externalSource: z.string().nullable().describe("Quelle des Kontakts in einem anderen System (#3500); null: keine Referenz"),
     externalId: z.string().nullable().describe("Kennung des Kontakts in der Quelle"),
     version: z.number().int().describe("Steigt mit jeder Änderung; alte Stände bleiben in Haben erhalten"),

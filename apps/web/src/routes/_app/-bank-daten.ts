@@ -301,3 +301,15 @@ export function hatMarktplatzKonto(
 ): boolean {
   return !!marketplace && accounts.some((a) => a.provider === provider && a.marketplace === marketplace);
 }
+
+/** Die Auswahllisten für die Zuordnung aus den Loaderdaten des Kontos */
+export function zuordnungsOptionen(data: Data) {
+  const { directKinds, steuerarten, steuerPosten, loans, loanParts, kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre } = data;
+  return {
+    directKinds,
+    steuerOptionen: { steuerarten, steuerPosten },
+    darlehenOptionen: { loans, loanParts },
+    ueberzahlungOptionen: { angeboten: data.ueberzahlungAngeboten, offen: data.ueberzahlungen },
+    kategorieOptionen: { kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre },
+  };
+}

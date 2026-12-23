@@ -442,6 +442,32 @@ test("DATEV-Personenkonten: Schalter mit Bestätigung, fehlender Debitor wird ve
   await expect(page.getByRole("alert")).toContainText("Debitor 10000 steht schon in einem DATEV-Export und bleibt fest.");
 });
 
+test("DATEV-Export: Sammelkreditor für Belege ohne Lieferant nur aus dem Kreditorenbereich, danach an keinem Kontakt (#1439)", async () => {
+  await go("/einstellungen?bereich=export");
+  const card = page.getByRole("form", { name: "DATEV-Export" });
+  const sammelkreditor = card.getByLabel("Sammelkreditor für Belege ohne Lieferant");
+  // Leer wie bisher: Der Export lehnt einen Beleg ohne Lieferanten ab
+  await expect(sammelkreditor).toHaveValue("");
+  await sammelkreditor.fill("12345");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  await expect(sammelkreditor).toBeFocused();
+  await expect(sammelkreditor).toHaveAttribute("aria-invalid", "true");
+  await expect(sammelkreditor).toHaveAccessibleDescription(/^Kreditor: 70000 bis 99999/);
+  await sammelkreditor.fill("99990");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  await expect(card.getByRole("status")).toHaveText("Gespeichert.");
+  await page.reload();
+  await expect(sammelkreditor).toHaveValue("99990");
+
+  // Haben hält die Nummer frei: Kein Kontakt bekommt sie
+  await go("/kontakte");
+  await go((await page.getByRole("link", { name: "Nordwerk Software GmbH" }).first().getAttribute("href"))!);
+  await weitereAngabenOeffnen(page);
+  await page.getByLabel("DATEV-Kreditor").fill("99990");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("alert")).toContainText("Kreditor 99990 ist freigehalten: Sie ist oder war der Sammelkreditor des DATEV-Exports.");
+});
+
 test("DATEV-Personenkonten: die Steuerberatung liest auf ihrer Startseite, warum ein neuer Debitor den Stapel ablehnt (#452)", async ({ browser }) => {
   const jahr = Number(INVOICES[1]!.date.slice(0, 4));
   await go("/kontakte");
@@ -1308,6 +1334,71 @@ test("REST-API: Recht zum Festschreiben nur mit Quelle (#1918)", async () => {
   expect((await page.request.delete(`/api/v1/rechnungen/${invoice.id}`, { headers: auth })).status()).toBe(204);
 });
 
+test("Adressbuch per CardDAV (#3554): Token als Passwort, Karten lesen, nichts schreiben", async () => {
+  await go("/einstellungen?bereich=ki");
+  const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
+  if (!(await zugang.isChecked())) await zugang.click();
+  await expect(zugang).toBeChecked();
+  const form = page.getByRole("form", { name: "Neues Token" });
+  const rechte = form.getByRole("group", { name: "Rechte" });
+  await form.getByLabel("Name").fill("Adressbuch Handy");
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
+  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByRole("checkbox", { name: /adressbuch:lesen/ }).check();
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const token = await page.getByLabel(/Token für „Adressbuch Handy“/).inputValue();
+  await expect(page.getByText(/Fürs Adressbuch im Handy \(CardDAV-Account\): Server/)).toBeVisible();
+  await expect(page.getByText(/Für die REST-API: Adresse/)).toHaveCount(0);
+
+  // Wie ein iPhone: ohne Anmeldung kommt die Aufforderung, .well-known führt zum Adressbuch; PROPFIND und REPORT müssen
+  // durch den Server bis zum Handler kommen, die Route kennt sie nur über ANY
+  const ohne = await page.request.fetch("/api/carddav/", { method: "PROPFIND", headers: { Depth: "0" } });
+  expect(ohne.status()).toBe(401);
+  expect(ohne.headers()["www-authenticate"]).toBe('Basic realm="Haben", charset="UTF-8"');
+  const wellKnown = await page.request.fetch("/.well-known/carddav", { method: "PROPFIND", maxRedirects: 0 });
+  expect(wellKnown.status()).toBe(301);
+  expect(wellKnown.headers().location).toBe("/api/carddav/");
+
+  const anmeldung = { Authorization: `Basic ${Buffer.from(`beliebig:${token}`).toString("base64")}`, "Content-Type": "application/xml; charset=utf-8" };
+  const liste = await page.request.fetch("/api/carddav/kontakte/", {
+    method: "PROPFIND",
+    headers: { ...anmeldung, Depth: "1" },
+    data: '<propfind xmlns="DAV:"><prop><getetag/></prop></propfind>',
+  });
+  expect(liste.status()).toBe(207);
+  const karten = [...(await liste.text()).matchAll(/<D:href>([^<]*\.vcf)<\/D:href>/g)].map((m) => m[1]!);
+  expect(karten.length).toBeGreaterThan(0);
+
+  const sync = await page.request.fetch("/api/carddav/kontakte/", {
+    method: "REPORT",
+    headers: { ...anmeldung, Depth: "1" },
+    data: '<D:sync-collection xmlns:D="DAV:"><D:sync-token/><D:sync-level>1</D:sync-level><D:prop><D:getetag/></D:prop></D:sync-collection>',
+  });
+  expect(sync.status()).toBe(207);
+  expect(await sync.text()).toContain("<D:sync-token>https://haben.app/ns/sync/");
+
+  const multiget = await page.request.fetch("/api/carddav/kontakte/", {
+    method: "REPORT",
+    headers: { ...anmeldung, Depth: "1" },
+    data: `<C:addressbook-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><D:prop><D:getetag/><C:address-data/></D:prop>${karten
+      .map((href) => `<D:href>${href}</D:href>`)
+      .join("")}</C:addressbook-multiget>`,
+  });
+  expect(multiget.status()).toBe(207);
+  expect(await multiget.text()).toContain("FN:Nordwerk Software GmbH");
+
+  // Nur lesen: Schreiben lehnt der Server ab, ohne etwas zu ändern
+  const put = await page.request.fetch(karten[0]!, {
+    method: "PUT",
+    headers: { ...anmeldung, "Content-Type": "text/vcard" },
+    data: "BEGIN:VCARD\r\nEND:VCARD\r\n",
+  });
+  expect(put.status()).toBe(403);
+
+  await go("/einstellungen?bereich=ki");
+  await expect(page.getByRole("region", { name: "Letzte Aufrufe" }).getByText("CardDAV PUT").first()).toBeVisible();
+});
+
 test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und in den Einstellungen widerrufen", async () => {
   // Ausgeschaltet gibt es den OAuth-Weg nicht: jeder Endpunkt und die Zustimmungsseite antworten 404
   await go("/einstellungen?bereich=ki");
@@ -1867,4 +1958,29 @@ test("Festgeschriebene Rechnung zeigt den gespeicherten abweichenden Zahlungsemp
   await expect(angaben.getByText("DE06 0000 0000 0000 9873 21", { exact: true })).toBeVisible();
   await expect(angaben.getByText("Muster Zahlstelle", { exact: true })).toBeVisible();
   await expect(angaben.getByText("Diese Forderung wurde abgetreten.", { exact: true })).toHaveCount(0);
+});
+
+test("Rechnungsliste findet eine Rechnung in Fremdwährung über beide Beträge (#2950)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Beratung in Franken");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("4800");
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  await page.getByLabel("Währung", { exact: true }).fill("CHF");
+  await page.getByLabel(/^Kurs: 1 EUR =/).fill("1,25");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+
+  // 4.800,00 CHF zuzüglich 19 % sind 5.712,00 CHF, beim Kurs 1,25 also 4.569,60 €
+  await go("/rechnungen");
+  const suche = page.getByRole("searchbox").first();
+  const zeilen = page.getByRole("region", { name: "Rechnungsliste" }).locator("a.table-row");
+  for (const betrag of ["5.712,00", "4.569,60"]) {
+    await suche.fill(betrag);
+    await expect(zeilen, betrag).toHaveCount(1);
+    await expect(zeilen, betrag).toContainText("4.569,60");
+  }
+  await suche.fill("5.712,01");
+  await expect(zeilen).toHaveCount(0);
 });

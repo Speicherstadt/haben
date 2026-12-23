@@ -660,6 +660,39 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect((await call(t, "POST", "/rechnungen", draft({ externalSource: "Etsy Shop", externalId: "1" }))).status).toBe(400);
     });
 
+    it("die Referenz einer stornierten Rechnung: 409 mit Nummer und ID statt der Rechnung, eine korrigierte bleibt 200 (#1315)", async () => {
+      const t = await token(["rechnungen:entwuerfe", "rechnungen:lesen", "kontakte:schreiben"]);
+      const contact = (await call(t, "POST", "/kontakte", kunde)).json!;
+      const ref = { externalSource: "etsy", externalId: "2718281828" };
+      const created = (await call(t, "POST", "/rechnungen", draft({ ...ref, contactId: contact.id, issueDate: today }))).json!;
+      const final = await rechnungen.finalizeInvoice(actor, created.id as string, kleinunternehmerStand);
+      // Korrigiert ist nicht storniert: Die Rechnung gilt weiter, dieselbe Bestellung liefert sie
+      // (gekürzt: eine Korrektur über die ganze unbezahlte Rechnung wäre ein Storno, #2037)
+      const correction = await rechnungen.createCorrection(actor, final.id, today);
+      const loaded = (await rechnungen.getInvoice(correction.id))!;
+      const input = rechnungen.draftInputOf(loaded.invoice, loaded.lines);
+      await rechnungen.updateDraft(actor, correction.id, { ...input, lines: input.lines.map((line) => ({ ...line, unitPrice: line.unitPrice / 2 })) });
+      await rechnungen.finalizeInvoice(actor, correction.id, kleinunternehmerStand);
+      const corrected = await call(t, "POST", "/rechnungen", draft(ref));
+      expect(corrected.status).toBe(200);
+      expect(corrected.json).toMatchObject({ id: created.id, status: "final" });
+      expect(corrected.json!.listStatus).not.toBe("storniert");
+
+      await rechnungen.cancelInvoice(actor, final.id, today);
+      const cancelled = await call(t, "POST", "/rechnungen", draft(ref));
+      expect(cancelled.status).toBe(409);
+      expect(cancelled.json!.error).toMatchObject({ code: "conflict", existingId: created.id });
+      expect(cancelled.json!.error!.message).toContain(final.number!);
+      expect(cancelled.json!.error!.message).toContain(created.id as string);
+      expect(cancelled.json!.error!.message).toContain("replacesInvoiceId");
+      // Nichts Neues angelegt: Rechnung, Korrektur und die beiden Stornos
+      const [{ count }] = (await sql`select count(*)::int as count from invoices`) as unknown as [{ count: number }];
+      expect(count).toBe(4);
+      // Lesen bleibt, wie es ist: Die Liste nennt die Rechnung zur Referenz als storniert
+      const byRef = schemas.invoiceListSchema.parse((await call(t, "GET", `/rechnungen?externalSource=etsy&externalId=${ref.externalId}`)).json);
+      expect(byRef.data).toEqual([expect.objectContaining({ id: created.id, listStatus: "storniert" })]);
+    }, 30_000);
+
     it("weist einen Kontakt ohne die Rolle Kunde ab, mit und ohne externe Referenz", async () => {
       const t = await token(["rechnungen:entwuerfe", "kontakte:schreiben"]);
       const stammdaten = await import("../stammdaten/index.ts");
@@ -910,6 +943,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/bankquellen",
         "/belege",
         "/belege/{id}",
+        "/belege/{id}/buchen",
+        "/belege/{id}/buchungsvorschau",
         "/kontakte",
         "/kontakte/{id}",
         "/kontakte/{id}/mandate",
@@ -931,12 +966,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/rechnungen/{id}/anhaenge/{anhangId}",
         "/rechnungen/{id}/festschreiben",
         "/rechnungen/{id}/pdf",
+        "/tags",
         "/uebersicht",
         "/webhooks",
         "/webhooks/{id}",
         "/webhooks/{id}/test",
       ]);
       expect(doc.paths["/webhooks"]!.post!.security).toEqual([{ token: ["webhooks:verwalten"] }]);
+      expect(doc.paths["/tags"]!.get!.security).toEqual([{ token: ["kontakte:lesen"] }]);
       expect(doc.paths["/rechnungen"]!.post!.security).toEqual([{ token: ["rechnungen:entwuerfe"] }]);
       expect(doc.paths["/rechnungen/wiederkehrend"]!.post!.security).toEqual([{ token: ["rechnungen:vorlagen-anlegen"] }]);
       expect(doc.paths["/leistungen"]!.post!.security).toEqual([{ token: ["leistungen:schreiben"] }]);

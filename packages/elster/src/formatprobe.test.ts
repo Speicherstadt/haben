@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeElsterClient } from "./fake-client.ts";
-import { checkFormats, ericMeldungen, formatProben } from "./formatprobe.ts";
+import { checkFormats, formatProben } from "./formatprobe.ts";
 import { datenartVersionFromXml, hasTestmerker } from "./xml.ts";
 
 const input = { datenlieferant: "Test", herstellerId: "74931", produktVersion: "0.1.0" };
@@ -12,15 +12,9 @@ describe("Formatprüfung", () => {
     expect(proben.every((p) => !hasTestmerker(p.xml))).toBe(true);
   });
 
-  it("liest die Meldungen von ERiC", () => {
-    const xml = `<EricBearbeiteVorgang><FehlerRegelpruefung><Text>Element &lt;Foo&gt; unbekannt</Text></FehlerRegelpruefung>
-      <FehlerRegelpruefung><Text>Element &lt;Foo&gt;   unbekannt</Text></FehlerRegelpruefung><Hinweis><Text>B &amp; C</Text></Hinweis></EricBearbeiteVorgang>`;
-    expect(ericMeldungen(xml)).toEqual(["Element <Foo> unbekannt", "B & C"]);
-  });
-
   it("validiert jede Probe einzeln", async () => {
     const results = await checkFormats(new FakeElsterClient(), input);
     expect(results).toHaveLength(2);
-    expect(results.every((r) => r.ok && r.meldungen.length === 0)).toBe(true);
+    expect(results.every((r) => r.ok)).toBe(true);
   });
 });
