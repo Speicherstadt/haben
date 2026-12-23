@@ -60,24 +60,20 @@ const TRADE_TAX_REASON =
 const INCOME_TAX_REASON = "Einkommensteuer – privat, kein offener Posten; die Zahlung im Bankabgleich als „Steuerzahlung“ zuordnen";
 
 function ownerTaxBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
-  if (isKapitalgesellschaft(rechtsform)) return null;
-  if (accountKinds?.length) {
-    const trade = accountKinds.filter((k) => k === "ertragsteuern").length;
-    return trade === 0 ? null : trade === accountKinds.length ? TRADE_TAX_REASON : mixedReason(voucher);
-  }
+  if (isKapitalgesellschaft(rechtsform) || !accountKinds?.length) return null;
   const names = voucher.categories.map((c) => c.name);
-  if (names.length === 0) return null;
-  if (names.every((n) => /gewerbesteuer/i.test(n))) return TRADE_TAX_REASON;
-  // Lohn- und Kirchensteuer der Angestellten ist Betriebsausgabe, wie in legacyNeutralKind
-  if (names.every((n) => /einkommensteuer|kirchensteuer/i.test(n) && !/lohn/i.test(n))) return INCOME_TAX_REASON;
-  return null;
+  // sevDesk nennt das Konto; dessen Kontoart „privat“ sagt schon genug
+  if (voucher.source !== "sevdesk" && accountKinds.every((k) => k === "privat") && names.every((n) => /einkommensteuer|kirchensteuer/i.test(n)))
+    return INCOME_TAX_REASON;
+  const trade = accountKinds.filter((k) => k === "ertragsteuern").length;
+  return trade === 0 ? null : trade === accountKinds.length ? TRADE_TAX_REASON : mixedReason(voucher);
 }
 
 const mixedReason = (voucher: LegacyVoucher) =>
   `teils Privates, Darlehen, Umsatzsteuer an das Finanzamt oder Steuern vom Einkommen – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
 
 function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rechtsform: Rechtsform): string | null {
-  // sevDesk: Kontoart je Position, auch mit Umsatzsteuer. Liegt nur ein Teil auf einem solchen Konto, lässt sich der Beleg
+  // Kontoart je Position, bei sevDesk auch mit Umsatzsteuer. Liegt nur ein Teil auf einem solchen Konto, lässt sich der Beleg
   // nicht als Ganzes übernehmen.
   const kinds = (accountKinds ?? []).map((k) => legacyAccountNeutralKind(k, rechtsform));
   if (kinds.some((k) => k !== null) && new Set(kinds).size > 1) return mixedReason(voucher);
@@ -104,6 +100,10 @@ const NON_DEDUCTIBLE_REASONS: Record<NonNullable<NonDeductible>, string> = {
   unklar:
     "Bewirtung unklar – sevDesk nennt zum Konto die Nummern für abziehbare und für nicht abzugsfähige Bewirtung; in sevDesk prüfen, abziehbare von Hand erfassen, sonst mit der Steuerberatung klären",
 };
+
+/** Nur bei EÜR, wie NON_DEDUCTIBLE_REASONS: Mit Bilanz steht das Anlagegut in den alten Büchern, gebucht wird nur die Verbindlichkeit */
+const ASSET_REASON =
+  "Anlagegut – Haben zöge den ganzen Betrag mit der Zahlung als Betriebsausgabe ab, neben der Abschreibung; unter Anlagen übernehmen und die Zahlung mit der Steuerberatung klären";
 
 /** Mehrere Kategorien, die sich nicht aufteilen lassen (takeoverPositions): Eine für alles stünde nach dem Übernehmen gesperrt in der EÜR */
 const POSITIONS_REASONS: Record<NonNullable<PositionsProblem>, string> = {
@@ -135,6 +135,8 @@ export interface BlockerInput {
   effectiveGross: number;
   /** sevDesk-Gutschrift auf ein Buchungskonto ohne erkannte Art (altbestand-kontoart.ts) */
   accountingTypeUnclear: boolean;
+  /** Eine Position gehört ins Anlagenverzeichnis (hasAsset in legacy-open-arten.ts) */
+  asset: boolean;
   /** Nicht abziehbare Bewirtung aus sevDesk ohne abziehbare daneben (nonDeductible in sevdesk-kategorie.ts) */
   nonDeductible: NonDeductible;
   /** Kategorien der Positionen eines Ausgabebelegs lassen sich nicht übernehmen (takeoverPositions) */
@@ -154,16 +156,18 @@ export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string 
     rechtsform,
     effectiveGross,
     accountingTypeUnclear,
+    asset,
     nonDeductible,
     positionsProblem,
     gewinnermittlung,
   } = input;
   const vat = vatPaymentBlocker(voucher, accountKinds);
   if (vat) return vat;
-  const neutral = neutralBlocker(voucher, accountKinds, rechtsform) ?? ownerTaxBlocker(voucher, accountKinds, rechtsform);
+  const neutral = ownerTaxBlocker(voucher, accountKinds, rechtsform) ?? neutralBlocker(voucher, accountKinds, rechtsform);
   if (neutral) return neutral;
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
+  if (asset && gewinnermittlung === "euer") return ASSET_REASON;
   if (nonDeductible && gewinnermittlung === "euer") return NON_DEDUCTIBLE_REASONS[nonDeductible];
   if (positionsProblem && gewinnermittlung === "euer")
     return `${POSITIONS_REASONS[positionsProblem]} – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;

@@ -29,6 +29,7 @@ describe("Gründe gegen die Übernahme", () => {
       rechtsform: "einzelunternehmen",
       effectiveGross: 100,
       accountingTypeUnclear: false,
+      asset: false,
       nonDeductible: null,
       positionsProblem: null,
       gewinnermittlung: "euer",
@@ -55,6 +56,15 @@ describe("Gründe gegen die Übernahme", () => {
     expect(blockerFor(beleg, stand("bilanz"))).toBeNull();
     expect(blockerFor(beleg, stand("bilanz", "unklar"))).toBeNull();
     // Nach dem Stichtag gehört der Beleg ohnehin in die Bücher von Haben; dieser Weg geht vor
+    expect(blockerFor({ ...(beleg as object), date: "2026-01-05" } as never, stand("euer"))).toMatch(/^nach dem Stichtag ausgestellt/);
+  });
+
+  it("sperrt ein Anlagegut bei EÜR, nicht bei Bilanz (#3629)", () => {
+    const beleg = { ...(voucher(0) as object), type: "purchaseinvoice" } as never;
+    const stand = (gewinnermittlung: string) => ({ ...(input([null]) as object), asset: true, gewinnermittlung }) as never;
+    expect(blockerFor(beleg, stand("euer"))).toMatch(/^Anlagegut – .*unter Anlagen übernehmen/);
+    expect(blockerFor(beleg, stand("bilanz"))).toBeNull();
+    // Nach dem Stichtag angeschafft gehört es als Beleg mit der Kategorie Anlagegut in die Bücher von Haben
     expect(blockerFor({ ...(beleg as object), date: "2026-01-05" } as never, stand("euer"))).toMatch(/^nach dem Stichtag ausgestellt/);
   });
 
