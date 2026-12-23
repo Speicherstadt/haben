@@ -1,7 +1,7 @@
 import { legacyAccountKindOf, type ExpenseCategory, type LegacyAccountKind } from "@haben/core";
 import { sevAccountCategory, sevAccountNumbersOf, sevDatevNumbers, type SevAccountCategory, type SevAccountNumbers } from "@haben/import";
 import { sql, type SQL } from "drizzle-orm";
-import { db } from "../../db/index.ts";
+import { db, type schema } from "../../db/index.ts";
 import type { LegacyCategoryRow } from "../../db/schema.ts";
 
 /*
@@ -171,4 +171,32 @@ export function sevdeskExpenseCategory(
   const account = aligned[largest];
   const category = account ? resolve(account, known, sevAccountCategory) : null;
   return category?.art === "ausgabe" ? category.kategorie : null;
+}
+
+/**
+ * Beleg, dessen Positionen mit Betrag alle auf dem Konto der nicht abziehbaren Bewirtung stehen (SKR03 4654, SKR04 6644). Neben der
+ * abziehbaren Bewirtung (4650 / 6640) ist das Konto nur die Aufteilung 70 zu 30, die Haben aus der ganzen Bewirtung selbst rechnet.
+ * „unklar“, wenn sevDesk zu einem der Konten beide Nummern genannt hat; null = nicht betroffen.
+ */
+export type NonDeductible = "ganz" | "unklar" | null;
+
+function nonDeductible(categories: LegacyCategoryRow[], raw: unknown, known: SevdeskAccountCategories): NonDeductible {
+  const accounts = accountsOfCategories(categories, sevdeskPositionAccountsOf(raw));
+  const withAmount = accounts?.filter((_, i) => categories[i]!.net !== 0 || categories[i]!.tax !== 0);
+  if (!withAmount?.length) return null;
+  const flags = withAmount.map((account) => {
+    const category = account ? resolve(account, known, sevAccountCategory) : null;
+    return category?.art === "ausgabe" ? category.nichtAbziehbar : undefined;
+  });
+  if (!flags.every(Boolean)) return null;
+  return flags.includes("unklar") ? "unklar" : "ganz";
+}
+
+type VoucherRow = Pick<typeof schema.lexofficeVouchers.$inferSelect, "source" | "direction" | "categories" | "raw">;
+
+/** nonDeductible je Ausgabebeleg aus sevDesk; der Kontostamm wird nur gelesen, wenn sevDesk dabei ist */
+export async function nonDeductibleLookup(vouchers: readonly VoucherRow[]): Promise<(v: VoucherRow) => NonDeductible> {
+  if (!vouchers.some((v) => v.source === "sevdesk")) return () => null;
+  const known = await loadSevdeskAccountCategories();
+  return (v) => (v.source === "sevdesk" && v.direction === "ausgabe" ? nonDeductible(v.categories, v.raw, known) : null);
 }

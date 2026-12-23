@@ -194,6 +194,7 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Feld | Wofür |
 | --- | --- |
 | Name | Absender auf Rechnungen, Datenlieferant in der Voranmeldung. Pflicht für beides. Steht auch oben in der Navigation, damit du bei [mehreren Instanzen](installation-instanzen.md) siehst, in welcher Firma du gerade bist |
+| Namenszusatz | Optional, etwa „Inh. Max Mustermann“ zu einem Fantasienamen. Steht als eigene Zeile unter dem Namen im Fuß der Belege und dort, wo Klar (Kerndaten auf Karte, ohne Logo) und Atelier den Namen groß in den Briefkopf setzen; in der E-Rechnung hinter dem Namen (BT-27: „Lindenwerk Design, Inh. Max Mustermann“). Die kleine Absenderzeile über der Anschrift, die Grußformel der Mahnung, `{firma}` in Belegtexten, E-Mails, ELSTER, Lohn, Bescheinigungen, das Bankkonto und die Navigation nehmen nur den Namen. In einer [eigenen Fußzeile](beleggestaltung.md#fußzeile) setzt ihn `{namenszusatz}`; steht der Fuß auf dem Briefpapier, gehört er dorthin. Festgeschriebene Belege behalten ihren Stand |
 | Art des Betriebs | z. B. „Softwareentwicklung“; für die Anlage EÜR, bei GmbH und UG als Gegenstand des Unternehmens für die Gewerbesteuererklärung, siehe [Jahreserklärungen](jahreserklaerung.md) |
 | E-Mail | Absender auf Rechnungen. Pflicht zum Festschreiben einer Rechnung |
 | Straße und Hausnummer, PLZ, Ort | Anschrift für ELSTER, Lohn und Bescheinigungen, auf den Belegen nur, wenn keine [abweichende Postanschrift](#abweichende-postanschrift) eingetragen ist. Pflicht; die PLZ hat fünf Ziffern. Ein „c/o …“ gehört in die abweichende Postanschrift, nicht hierher: Sonst steht er bei ELSTER in der Straße, oder Haben findet die Hausnummer nicht („In der Anschrift fehlt die Hausnummer“) |
@@ -212,7 +213,7 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Geschäftsführer | Nur GmbH und UG: alle Geschäftsführer, einer je Zeile, mit Familiennamen und mindestens einem ausgeschriebenen Vornamen, etwa „Erika Mustermann“ (§ 35a Abs. 1 GmbHG). Stehen im Fuß von Rechnung, Angebot, Mahnung und Lieferschein und unter E-Mails an Kunden |
 | Vorsitz des Aufsichtsrats | Nur, wenn die Gesellschaft einen Aufsichtsrat mit Vorsitz gebildet hat; sonst leer lassen |
 | Kontenrahmen | SKR03 oder SKR04, siehe unten |
-| Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen (0 bis 120 Tage) |
+| Standard-Zahlungsziel in Tagen | Vorgabe für neue Rechnungen (0 bis 120 Tage); für einzelne Kunden am Kontakt änderbar (siehe [Zahlungsziel vom Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden)) |
 | Skonto | Vorgabe für neue Rechnungen, bis zu drei Stufen aus Satz und Frist in Tagen, z. B. 2 % in 10 Tagen; am Kunden und in der Rechnung änderbar (siehe [Skonto](rechnungen-zahlung.md#skonto)) |
 | Standardformat für Rechnungen | ZUGFeRD (PDF mit eingebettetem XML), XRechnung (CII) oder XRechnung (UBL). Vorgabe für neue Rechnungen |
 | Standard-Texte | Kopf- und Fußtext neuer Rechnungen und Angebote, Einleitung und Schluss von Mahnungen je Stufe und die Texte von Auftragsbestätigung und Lieferschein legst du als [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) unter **Textbausteine** fest, etwa eine Anrede oder „Für die erbrachten Leistungen berechne ich Ihnen:“. Bei [sichtbaren Textbausteinen](#bereiche-ausblenden) verweisen die Firmendaten dorthin. |

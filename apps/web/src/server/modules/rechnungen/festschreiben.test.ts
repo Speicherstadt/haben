@@ -141,12 +141,16 @@ describe.skipIf(!testDatabaseUrl)("Festschreiben: PDF und XML vor der Sperre der
       await expect(invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand)).rejects.toMatchObject({ umsatz, rechnung: 101, grenze });
       expect(await sql`select status, number from invoices where id = ${darueber.id}`).toEqual([{ status: "draft", number: null }]);
       await bar(1);
-      await expect(invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { umsatz, rechnung: 101, grenze })).rejects.toMatchObject({
+      await expect(
+        invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { umsatzgrenze: { umsatz, rechnung: 101, grenze } }),
+      ).rejects.toMatchObject({
         umsatz: umsatz + 1,
       });
       const aktuell = { umsatz: umsatz + 1, rechnung: 101 };
-      await expect(invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { ...aktuell, grenze: grenze + 1 })).rejects.toMatchObject({ grenze });
-      expect(await invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { ...aktuell, grenze })).toMatchObject({
+      await expect(
+        invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { umsatzgrenze: { ...aktuell, grenze: grenze + 1 } }),
+      ).rejects.toMatchObject({ grenze });
+      expect(await invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { umsatzgrenze: { ...aktuell, grenze } })).toMatchObject({
         status: "final",
         numberCounter: 2,
       });
@@ -188,9 +192,13 @@ describe.skipIf(!testDatabaseUrl)("Festschreiben: PDF und XML vor der Sperre der
     await einnahme(1);
     const darueber = await entwurf();
     const bestaetigung = { umsatz: 0, rechnung: 10_000, grenze: 10_000_000 };
-    await expect(invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, bestaetigung)).rejects.toMatchObject({ vorjahresumsatz: 2_500_001 });
+    await expect(invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { umsatzgrenze: bestaetigung })).rejects.toMatchObject({
+      vorjahresumsatz: 2_500_001,
+    });
     expect(await sql`select status, number from invoices where id = ${darueber.id}`).toEqual([{ status: "draft", number: null }]);
-    expect(await invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { ...bestaetigung, vorjahresumsatz: 2_500_001 })).toMatchObject({
+    expect(
+      await invoices.finalizeInvoice(actor, darueber.id, kleinunternehmerStand, { umsatzgrenze: { ...bestaetigung, vorjahresumsatz: 2_500_001 } }),
+    ).toMatchObject({
       status: "final",
     });
   }, 30_000);

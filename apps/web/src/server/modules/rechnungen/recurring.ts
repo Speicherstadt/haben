@@ -8,6 +8,7 @@ import {
   RECURRENCE_KEYS,
   type Recurrence,
   recurrenceParts,
+  zahlungsVorgabe,
 } from "@haben/core";
 import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -17,7 +18,6 @@ import { hasRecurringCostCenter, pruefeVorlagenKostenstellen } from "./recurring
 import { invoiceForDate } from "./recurring-invoice-for-date.ts";
 import { planRecurringRun } from "./recurring-schedule.ts";
 import { recurringInputSchema, type recurringPatchSchema, type RecurringInput } from "./recurring-schema.ts";
-import { defaultSkonto } from "./skonto.ts";
 import { contactRoleProblem, loadCompany, validMandateOn, type Company } from "../stammdaten/index.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
 import { createDraft } from "./invoice-drafts.ts";
@@ -267,7 +267,7 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
   const company = await loadCompany();
   const { dates, nextDate, active, calendarError } = planRecurringRun(recurring, today, company.bundesland);
   // Bei Lastschrift kein Skonto: eingezogen wird der volle Betrag
-  const skonto = recurring.paymentMethod === "lastschrift" ? [] : defaultSkonto(company, contact, recurring.paymentTermDays);
+  const skonto = recurring.paymentMethod === "lastschrift" ? [] : zahlungsVorgabe(company, contact, recurring.paymentTermDays).skonto;
   for (const date of dates) {
     const [existing] = await db
       .select({ id: schema.invoices.id })

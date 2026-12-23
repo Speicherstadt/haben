@@ -117,7 +117,7 @@ export function InvoiceDateFields({ editor }: { editor: InvoiceEditorModel }) {
 
 /** Zahlungsziel, Zahlungsweg, Zahlungskonto und Skonto */
 export function InvoicePaymentFields({ editor }: { editor: InvoiceEditorModel }) {
-  const { alreadyPaid, dueDate, error, hasIssueDate, issueDate, kind, paymentTermDays, quote, setPaymentTermDays, termValid, touch } = editor;
+  const { alreadyPaid, choosePaymentTerm, dueDate, error, hasIssueDate, issueDate, kind, paymentTermDays, quote, termValid, touch } = editor;
   return (
     <>
       {!quote && !alreadyPaid && (
@@ -126,7 +126,7 @@ export function InvoicePaymentFields({ editor }: { editor: InvoiceEditorModel })
           dueDate={hasIssueDate ? dueDate : null}
           valid={termValid}
           error={error("term")}
-          onChange={touch(setPaymentTermDays)}
+          onChange={choosePaymentTerm}
         />
       )}
       {kind === "rechnung" && <InvoicePaymentMethod editor={editor} />}

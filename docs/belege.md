@@ -229,7 +229,9 @@ Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkei
 
 Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Einen Abschlagsplan mit gleich hohen Raten liest die KI als eine Zeile je Rate; die Summe der Raten ist der Betrag am Beleg. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
 
-Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst; eine [Vorlagegrundlage](#anhänge-die-kein-beleg-sind) steht „In Vorlage übernommen“ oder „Abgelegt“ und wird nie gebucht. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen; an einer Vorlagegrundlage steht der Punkt gesperrt da und nennt den Grund. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt; eine Vorlagegrundlage bleibt auch dann „In Vorlage übernommen“ oder „Abgelegt“.
+Die KI bucht nie selbst. Ein ausgelesener Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst; eine [Vorlagegrundlage](#anhänge-die-kein-beleg-sind) steht „In Vorlage übernommen“ oder „Abgelegt“ und wird nie gebucht.
+
+**Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen. Eine Kostenstelle bleibt, wenn alle betrieblichen Positionen dieselbe haben; bekommt der Beleg dabei nur Privatanteile oder die Kategorie Einfuhrumsatzsteuer, entfällt sie. An einer Vorlagegrundlage steht der Punkt gesperrt da und nennt den Grund. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt; eine Vorlagegrundlage bleibt auch dann „In Vorlage übernommen“ oder „Abgelegt“.
 
 ### Warteschlange und Grenzen
 

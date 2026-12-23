@@ -41,4 +41,12 @@ describe.skipIf(!testDatabaseUrl)("Vorschau der Fußzeile (Postgres, #923)", () 
     await firma({ zusatz: "", strasse: "", plz: "", ort: "" });
     expect((await vorschau.footerPreview()).values).toMatchObject({ adresszusatz: "", strasse: "Lindenstraße 12", plz: "10969", ort: "Berlin" });
   });
+
+  it("zeigt den Namenszusatz automatisch unter dem Namen und füllt {namenszusatz} (#1361)", async () => {
+    await firma({ zusatz: "", strasse: "", plz: "", ort: "" });
+    await sql`update company set namenszusatz = 'Inh. Max Mustermann'`;
+    const { automatic, values } = await vorschau.footerPreview();
+    expect(automatic[0]!.slice(0, 2)).toEqual(["Erika Mustermann", "Inh. Max Mustermann"]);
+    expect(values.namenszusatz).toBe("Inh. Max Mustermann");
+  });
 });

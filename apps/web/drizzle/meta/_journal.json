@@ -3988,15 +3988,29 @@
     {
       "idx": 569,
       "version": "7",
-      "when": 1797986422855,
-      "tag": "0569_bank_kontoauszuege",
+      "when": 1797984773575,
+      "tag": "0569_namenszusatz",
       "breakpoints": true
     },
     {
       "idx": 570,
       "version": "7",
-      "when": 1797986433216,
-      "tag": "0570_bank_kontoauszuege_trigger",
+      "when": 1798007717238,
+      "tag": "0570_kontakt_zahlungsziel",
+      "breakpoints": true
+    },
+    {
+      "idx": 571,
+      "version": "7",
+      "when": 1798019362833,
+      "tag": "0571_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 572,
+      "version": "7",
+      "when": 1798019371486,
+      "tag": "0572_bank_kontoauszuege_trigger",
       "breakpoints": true
     }
   ]

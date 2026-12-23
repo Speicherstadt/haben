@@ -64,8 +64,40 @@ export function effectiveContactName(alias: string): SQL<string> {
 }
 
 /**
- * Steuersätze einer Rechnung ohne Positionen: Frühere Abrufe haben Satz 0 gespeichert, obwohl der Kopf Steuer nennt (#472).
- * Wie rateFromHead in @haben/import; `bigint`, weil Netto mal Satz über den Bereich von integer hinausgeht.
+ * Trinkgeld eines Ausgabebelegs in Cent mit dem Vorzeichen des Belegs, sonst 0. Nur solange die gespeicherten Kategorien
+ * genau den Positionen entsprechen: Seit #3637 steht das Trinkgeld als weitere Kategorie dahinter und ist schon aufgeteilt.
+ * Trinkgeld an das Personal ist kein Entgelt, an den Unternehmer selbst schon; Einnahmen bleiben deshalb (Abschn. 10.1 Abs. 5 UStAE).
+ */
+function tipOutsideCategories(alias: string): string {
+  const { isVoucher, income } = sevdeskVoucher(alias);
+  const positions = `${alias}.raw->'positions'`;
+  const count = `case when jsonb_typeof(${positions}) = 'array' then jsonb_array_length(${positions}) else 0 end`;
+  const tip = `btrim(${alias}.raw->>'tip')`;
+  return `(case when ${isVoucher} and not ${income} and ${tip} ~ '^-?[0-9]{1,14}([.,][0-9]+)?$' and jsonb_array_length(${alias}.categories) > 0
+      and jsonb_array_length(${alias}.categories) = ${count}
+    then round(abs(replace(${tip}, ',', '.')::numeric) * 100)::bigint * case when ${alias}.gross < 0 then -1 else 1 end else 0 end)`;
+}
+
+/**
+ * Netto und Steuer je Satz mit dem Trinkgeld als Teil mit 0 %, wie mapSevVoucher mit taxesFromPositions in @haben/import:
+ * Der Rest zum Kopf geht beim Netto an den größten Satz, danach bei der Steuer an den dann größten mit Steuer.
+ */
+function taxesWithTip(alias: string, tip: string): string {
+  const net = "sum((c.category->>'net')::bigint)";
+  const tax = "sum((c.category->>'tax')::bigint)";
+  const byRate = `select (c.category->>'rate')::int as rate, min(c.position) as first, ${net} as net, ${tax} as tax, sum(${net}) over () as total_net, sum(${tax}) over () as total_tax,
+      row_number() over (order by abs(${net}) desc, min(c.position)) as place
+    from jsonb_array_elements(${alias}.categories || jsonb_build_object('rate', 0, 'net', ${tip}, 'tax', 0)) with ordinality as c(category, position) group by 1`;
+  const withNetRest = `select rate, first, tax, total_tax, net + case when place = 1 then ${alias}.net - total_net else 0 end as net from (${byRate}) by_rate`;
+  const ranked = `select *, row_number() over (order by rate = 0, abs(net) desc, first) as place from (${withNetRest}) with_net_rest`;
+  return `(select jsonb_agg(jsonb_build_object('rate', rate, 'net', net, 'tax', tax + case when place = 1 then ${alias}.tax - total_tax else 0 end) order by first)
+    from (${ranked}) ranked)`;
+}
+
+/**
+ * Steuersätze eines Belegs. Zwei Stände früherer Abrufe rechnet Haben zur Laufzeit nach: Eine Rechnung ohne Positionen hat
+ * Satz 0 gespeichert, obwohl der Kopf Steuer nennt (#472); das Trinkgeld steckt im Netto des größten Satzes (#3629).
+ * Satz aus dem Kopf wie rateFromHead in @haben/import; `bigint`, weil Netto mal Satz über den Bereich von integer hinausgeht.
  */
 export function effectiveTaxes(alias: string): SQL<LegacyTaxRow[]> {
   const distance = `abs(${alias}.net::bigint * head.rate - ${alias}.tax::bigint * 10000)`;
@@ -76,7 +108,7 @@ export function effectiveTaxes(alias: string): SQL<LegacyTaxRow[]> {
     and jsonb_array_length(${alias}.taxes) = 1 and (${alias}.taxes->0->>'rate')::int = 0`;
   const taxes = `case when ${withoutPositions} then coalesce(${fromHead}, ${alias}.taxes) else ${alias}.taxes end`;
   const mirrored = `(select coalesce(jsonb_agg(jsonb_build_object('rate', (row->>'rate')::int, 'net', -(row->>'net')::bigint, 'tax', -(row->>'tax')::bigint)), '[]'::jsonb) from jsonb_array_elements(${taxes}) as row)`;
-  return sql.raw(`case when ${expenseCreditNote(alias)} then ${mirrored} when ${lexware13b(alias)} then ${lexware13bTaxes(alias)} else ${taxes} end`) as SQL<
-    LegacyTaxRow[]
-  >;
+  const tip = tipOutsideCategories(alias);
+  return sql.raw(`case when ${expenseCreditNote(alias)} then ${mirrored} when ${lexware13b(alias)} then ${lexware13bTaxes(alias)}
+    when ${tip} <> 0 then ${taxesWithTip(alias, tip)} else ${taxes} end`) as SQL<LegacyTaxRow[]>;
 }

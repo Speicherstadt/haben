@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { direktBuchen, wegWaehlen } from "./bank-panel.ts";
+import { detailabruf, direktBuchen, listenabruf, serverAnhalten, umsatzWaehlen, wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
@@ -214,7 +214,36 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   await test.step("Zahlungsdienstleister ohne Abruf (#2914): eintragen mit Fundstelle beim Anbieter", async () =>
     dienstleisterEintragen(page, dienstleisterId));
   await test.step("Kostenstellen des Kontos im Bankabgleich je Teil ändern (#2521)", () => kostenstellenBuchen(page, kontoId));
+  await test.step("Teil gebucht und gleich weitergeklickt: Das Panel zeigt den neuen Rest, nicht das alte Formular", () =>
+    teilBuchenUndWechseln(page, dienstleisterId));
 });
+
+/** Kommt die Liste nach der Buchung vor den Details des nächsten Umsatzes an, stünde sonst noch der alte Betrag zum Buchen da */
+async function teilBuchenUndWechseln(page: Page, kontoId: string) {
+  await gehe(page, `/bank?konto=${kontoId}&filter=alle`);
+  const gebucht = page.locator(".tx-row", { hasText: "Provision Oktober" });
+  const naechster = page.locator(".tx-row", { hasText: "Kontogebühr Oktober" });
+  await umsatzWaehlen(gebucht);
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await direktBuchen(panel);
+  await panel.getByLabel("Buchen als").selectOption("privat");
+  await panel.getByLabel("Betrag", { exact: true }).fill("10,00");
+  const liste = await serverAnhalten(page, listenabruf);
+  const details = await serverAnhalten(page, detailabruf);
+  liste.anhalten();
+  await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+  await liste.wartet();
+  details.anhalten();
+  await naechster.click();
+  await details.wartet();
+  await liste.freigeben();
+  // 25,00 − 10,00
+  await expect(gebucht).toContainText("15,00");
+  await expect(gebucht).toContainClass("selected");
+  await expect(panel).toContainText("15,00", { timeout: 3_000 });
+  await details.freigeben();
+  await expect(naechster).toContainClass("selected");
+}
 
 /** Gegenrechnung: Eingang 25,00 und Ausgang 4,50 ergeben ohne Anfangsbestand 20,50 auf der Karte des Dienstleisters */
 async function dienstleisterEintragen(page: Page, kontoId: string) {

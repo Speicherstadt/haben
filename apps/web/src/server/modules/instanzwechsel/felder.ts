@@ -37,6 +37,7 @@ export const FELDER = {
     schema.company,
     [
       "name",
+      "namenszusatz",
       "strasse",
       "plz",
       "ort",
@@ -203,6 +204,7 @@ export const FELDER = {
       "leitwegId",
       "unsereLieferantennummer",
       "defaultFormat",
+      "paymentTermDays",
       "skonto",
       "lieferanschriften",
       "language",

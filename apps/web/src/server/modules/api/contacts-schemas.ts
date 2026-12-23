@@ -93,6 +93,11 @@ export const contactSchema = z
     isSammelkontakt: z.boolean().describe("Sammelkontakt für Fremdrechnungen an Privatkunden ohne USt-IdNr. (#3442); nur Kunden"),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
     language: z.enum(["de", "en"]),
+    paymentTermDays: z
+      .number()
+      .int()
+      .nullable()
+      .describe("Zahlungsziel in Tagen für neue Rechnungen und Vorlagen an diesen Kunden (#2585); null: wie in den Firmendaten"),
     taxTreatment: z
       .enum(TAX_TREATMENT_KEYS)
       .nullable()

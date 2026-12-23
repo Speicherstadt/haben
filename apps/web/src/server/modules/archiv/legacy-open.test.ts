@@ -50,6 +50,8 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
     direction: "einnahme" | "ausgabe";
     number: string;
     date: string;
+    serviceFrom?: string;
+    serviceTo?: string;
     net: number;
     tax: number;
     rate?: number;
@@ -73,10 +75,11 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
         ? null
         : { status: paid >= gross ? "balanced" : "openRevenue", openAmount: values.openAmount ?? gross - paid, paidDate: null, items };
     const [contact] = values.contact ? await sql`select id from contacts where name = ${values.contact}` : [];
-    const [row] = await sql`insert into lexoffice_vouchers (source, lexoffice_id, import_id, type, direction, number, date, due_date, status, contact_id,
+    const [row] =
+      await sql`insert into lexoffice_vouchers (source, lexoffice_id, import_id, type, direction, number, date, due_date, service_from, service_to, status, contact_id,
         contact_name, net, tax, gross, taxes, categories, payment, raw)
       values (${values.source ?? "lexoffice"}, ${values.lexofficeId ?? crypto.randomUUID()}, (select id from lexoffice_imports limit 1), ${values.type}, ${values.direction}, ${values.number},
-        ${values.date}, ${values.date}, ${values.status ?? "open"}, ${contact?.id ?? null}, ${values.contact ?? "Bürobedarf Schmidt KG"},
+        ${values.date}, ${values.date}, ${values.serviceFrom ?? null}, ${values.serviceTo ?? null}, ${values.status ?? "open"}, ${contact?.id ?? null}, ${values.contact ?? "Bürobedarf Schmidt KG"},
         ${values.net}, ${values.tax}, ${gross}, ${JSON.stringify([{ rate, net: values.net, tax: values.tax }])}::jsonb,
         ${JSON.stringify(values.direction === "ausgabe" ? [{ categoryId: "x", name: values.category ?? "Bürobedarf", rate, net: values.net, tax: values.tax }] : [])}::jsonb,
         ${payment ? JSON.stringify(payment) : null}::jsonb, ${JSON.stringify({ address: { name: values.contact ?? "" }, ...(values.source === "import" ? { sourceName: "Beispiel-App" } : {}) })}::jsonb)
@@ -662,29 +665,23 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
         "%s: im Januar bezahlte Rechnung war am 31.12. offen; Übernahme zum 1.1., die Zahlung zählt im Januar",
         async (versteuerung) => {
           await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+          const bezahlt = { type: "invoice", direction: "einnahme", net: 100_000, tax: 19_000, status: "paid", file: PDF } as const;
           const id = await legacyVoucher({
-            type: "invoice",
-            direction: "einnahme",
+            ...bezahlt,
             number: "RE-A",
             date: `${alt}-12-10`,
-            net: 100_000,
-            tax: 19_000,
-            status: "paid",
+            // Auch mit Leistungszeitraum bleibt die bei Soll bereits gemeldete Steuer in den alten Büchern (#3728).
+            serviceFrom: `${alt}-12-01`,
+            serviceTo: `${alt}-12-09`,
             payments: [{ date: `${year}-01-15`, amount: 119_000 }],
-            file: PDF,
             contact: "Nordwerk Software GmbH",
           });
           // Im Dezember bezahlt: in der alten Buchhaltung erledigt
           await legacyVoucher({
-            type: "invoice",
-            direction: "einnahme",
+            ...bezahlt,
             number: "RE-B",
             date: `${alt}-12-01`,
-            net: 100_000,
-            tax: 19_000,
-            status: "paid",
             payments: [{ date: `${alt}-12-20`, amount: 119_000 }],
-            file: PDF,
           });
           expect((await legacy.openLegacyItems()).map((i) => [i.number, i.open, i.paidAfter, i.blocker])).toEqual([["RE-A", 119_000, 119_000, null]]);
 

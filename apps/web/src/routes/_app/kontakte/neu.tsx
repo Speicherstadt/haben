@@ -2,25 +2,25 @@ import { tabTitel } from "../../../lib/tab-titel.ts";
 import { createFileRoute } from "@tanstack/react-router";
 import { ContactForm } from "../../../components/ContactForm.tsx";
 import { getBankverbindungAuswahl } from "../../../server/functions/bankverbindungen.ts";
-import { getCustomerNumbering, getKleinunternehmer } from "../../../server/functions/company.ts";
+import { getCustomerNumbering, getKontaktVorgaben } from "../../../server/functions/company.ts";
 import { getTags } from "../../../server/functions/tags.ts";
 
 export const Route = createFileRoute("/_app/kontakte/neu")({
   loader: async () => {
-    const [numbering, bankverbindungen, kleinunternehmer, tags] = await Promise.all([
+    const [numbering, bankverbindungen, vorgaben, tags] = await Promise.all([
       getCustomerNumbering(),
       getBankverbindungAuswahl(),
-      getKleinunternehmer(),
+      getKontaktVorgaben(),
       getTags(),
     ]);
-    return { ...numbering, bankverbindungen, kleinunternehmer, tags };
+    return { ...numbering, bankverbindungen, ...vorgaben, tags };
   },
   head: () => ({ meta: [{ title: tabTitel("Neuer Kontakt") }] }),
   component: NewContactPage,
 });
 
 function NewContactPage() {
-  const { preview, bankverbindungen, kleinunternehmer, tags } = Route.useLoaderData();
+  const { preview, bankverbindungen, kleinunternehmer, firmenZahlungsziel, tags } = Route.useLoaderData();
   return (
     <>
       <div className="page-head">
@@ -34,6 +34,7 @@ function NewContactPage() {
         nextNumber={preview}
         bankverbindungen={bankverbindungen}
         kleinunternehmer={kleinunternehmer}
+        firmenZahlungsziel={firmenZahlungsziel}
         tags={{ options: tags, initial: [] }}
       />
     </>

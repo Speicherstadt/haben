@@ -10,6 +10,7 @@ import {
   type Cents,
   type ExpenseCategory,
 } from "@haben/core";
+import { nurKostenstelle } from "./-beleg-kostenstelle-vorgabe.ts";
 import { type Basis, nettoAus, nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
 import { neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
 
@@ -74,7 +75,8 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
  * Gespeicherte Positionen fürs Formular; `fremd`: Netto laut Beleg statt Euro. Brutto steht, wie es gespeichert ist:
  * Netto und Anteil an der Steuer des Satzes, so bleiben 119,00 € zu 7 % auch nach dem Neuöffnen 119,00 €. Eine Entnahme
  * mit Verweis wird die Unterzeile „davon privat“ direkt unter ihrer Position, die dann ihr ganzes Netto trägt
- * (zeilenAusGespeichert). Bei § 13b und Erwerb (`selbstGerechnet`) weist der Beleg keine Steuer aus, Haben rechnet sie.
+ * (zeilenAusGespeichert). Trägt eine Position nur eine Kostenstelle, bleibt ihr Betrag leer (#3501). Bei § 13b und
+ * Erwerb (`selbstGerechnet`) weist der Beleg keine Steuer aus, Haben rechnet sie.
  */
 export function positionenAusDetail(
   positionen: readonly GespeichertePosition[],
@@ -98,7 +100,7 @@ export function positionenAusDetail(
       kost2Id: p.kost2Id ?? "",
       description: p.description,
       taxRate: p.taxRate,
-      betrag: formatDecimal(basis === "brutto" ? p.net + p.tax : p.net),
+      betrag: nurKostenstelle(p) ? "" : formatDecimal(basis === "brutto" ? p.net + p.tax : p.net),
       net: p.net,
       parentKey: null,
       // Die eigene Steuer eines Privatanteils ohne Verweis geht mit, solange er und sein Satz sich nicht ändern

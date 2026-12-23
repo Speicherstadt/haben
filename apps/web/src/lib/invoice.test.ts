@@ -40,6 +40,12 @@ describe("customerDraft (#1557)", () => {
     expect(customerDraft(draft, [{ ...kunde, skonto: [{ days: 10, percentBp: 300 }] }], "k1", firmenSkonto)?.skonto).toEqual([{ days: 10, percentBp: 300 }]);
   });
 
+  it("übernimmt das Zahlungsziel des Kunden und misst das Skonto daran, sonst das aus den Firmendaten (#2585)", () => {
+    expect(customerDraft(draft, [{ ...kunde, paymentTermDays: 30 }], "k1", firmenSkonto)).toMatchObject({ paymentTermDays: 30, skonto: firmenSkonto });
+    expect(customerDraft(draft, [{ ...kunde, paymentTermDays: 0 }], "k1", firmenSkonto)).toMatchObject({ paymentTermDays: 0, skonto: [] });
+    expect(customerDraft(draft, [{ ...kunde, paymentTermDays: null }], "k1", firmenSkonto)?.paymentTermDays).toBe(draft.paymentTermDays);
+  });
+
   it("übernimmt das bevorzugte Zahlungskonto des Kunden, solange es das Konto gibt (#1887)", () => {
     const mitVorgabe = [{ ...kunde, bankverbindungId: "b1" }];
     expect(customerDraft(draft, mitVorgabe, "k1", firmenSkonto, [], [{ id: "b1" }])?.bankverbindungId).toBe("b1");

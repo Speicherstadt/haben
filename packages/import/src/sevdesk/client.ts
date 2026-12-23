@@ -320,9 +320,9 @@ export class SevdeskClient {
     return objects[0]!;
   }
 
-  /** Listen nur fürs Archiv: Dateiablage, Ordner, Zeiten und Textvorlagen (#3629, SEV_ARCHIVE_LISTS) */
-  archiveList<K extends keyof typeof SEV_ARCHIVE_LISTS>(name: K): AsyncGenerator<SevArchiveListItem<K>> {
-    return pages(this.#connection, SEV_ARCHIVE_LISTS[name].path, {}, SEV_ARCHIVE_LISTS[name].schema) as AsyncGenerator<SevArchiveListItem<K>>;
+  /** Listen nur fürs Archiv (#3629, SEV_ARCHIVE_LISTS); `filter` etwa für die Dateien eines Objekts (sevEmailFilter) */
+  archiveList<K extends keyof typeof SEV_ARCHIVE_LISTS>(name: K, filter: Record<string, string> = {}): AsyncGenerator<SevArchiveListItem<K>> {
+    return pages(this.#connection, SEV_ARCHIVE_LISTS[name].path, filter, SEV_ARCHIVE_LISTS[name].schema) as AsyncGenerator<SevArchiveListItem<K>>;
   }
 
   /** Korrekturen zu Zahlungsdifferenzen (Skonto, Gebühren, Sonstiges …), nicht in der OpenAPI (#3629) */

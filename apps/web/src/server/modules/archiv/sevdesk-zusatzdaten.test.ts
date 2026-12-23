@@ -38,6 +38,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags, Kontaktfelder und Verlauf (Pos
       "/DocumentFolder": () => [],
       "/ContactTimeTracking": () => [],
       "/TextTemplate": () => [],
+      "/Email": () => [],
     };
     sevdesk.setSevdeskClientFactory(
       (o) =>
@@ -76,6 +77,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags, Kontaktfelder und Verlauf (Pos
       "/DocumentFolder",
       "/ContactTimeTracking",
       "/TextTemplate",
+      "/Email",
       "/Feed",
     ])
       status[path] = 404;
@@ -103,6 +105,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Tags, Kontaktfelder und Verlauf (Pos
       DocumentFolder: 0,
       ContactTimeTracking: 0,
       TextTemplate: 0,
+      Email: 0,
     });
     expect(await feedRows()).toEqual([]);
     delete status["/Feed"];
