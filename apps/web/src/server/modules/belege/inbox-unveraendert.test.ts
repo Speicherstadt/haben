@@ -193,6 +193,14 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     expect(geladen).toEqual([]);
   });
 
+  it("erkennt eine kodierte Message-ID (RFC 2047) vor dem Laden", async () => {
+    await einstellen();
+    await liefern("Belege", "Kodiert", { id: "=?utf-8?q?=3Ckodiert=40funknetz=2Eexample=3E?=" });
+    await abrufen();
+    await abrufen();
+    expect(geladen).toEqual([]);
+  });
+
   it("hält sich mit Mails ohne Message-ID nicht auf: sie werden geladen, zählen aber nicht zu den 50", async () => {
     await einstellen();
     for (let n = 1; n <= 50; n++) await liefern("Belege", `Ohne-ID-${n}`, { id: null });
@@ -233,6 +241,13 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     await einstellen("seen");
     await kaputtAblehnen(abrufen, "test_anders");
     expect(await anzahl("inbox_messages")).toBe(3);
+  });
+
+  it("protokolliert auch wechselnde Fehler nur je einmal", async () => {
+    await einstellen();
+    await liefern("Belege", "Schaden", { datei: "kaputt.pdf" });
+    for (const name of ["test_erster", "test_zweiter", "test_zweiter", "test_erster"]) await kaputtAblehnen(abrufen, name);
+    expect(await anzahl("inbox_messages")).toBe(2);
   });
 
   it("erkennt denselben Fehler, auch wenn eine zufällige Kennung im Text steht", async () => {
@@ -276,6 +291,19 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     expect(geaendert).toEqual(["gelöscht Mai", "gelöscht Juni"]);
     expect(await anzahl("documents")).toBe(2);
   });
+
+  it("holt nach dem Umstellen neue Mails zuerst und räumt mit dem Rest der 50 die liegen gebliebenen auf", async () => {
+    await einstellen();
+    await sql`insert into inbox_messages (message_id, sender, subject) select '<Mail-' || n || '@funknetz.example>', '', '' from generate_series(1, 60) n`;
+    for (let n = 1; n <= 60; n++) await liefern("Belege", `Mail-${n}`);
+    await liefern("Belege", "Neu");
+    await einstellen("seen");
+    expect(await abrufen()).toMatchObject({ messages: 1, documents: 1 });
+    expect(geladen[0]).toBe("Neu");
+    expect(geaendert).toHaveLength(50);
+    await abrufen();
+    expect([...ordner.Belege!.values()].filter((mail) => !mail.seen)).toHaveLength(0);
+  }, 60_000);
 
   it("holt nach dem Umstellen auf „Unverändert lassen“ nichts zweimal, was vorher schon abgelegt war", async () => {
     await einstellen("seen");
