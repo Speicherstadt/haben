@@ -1,4 +1,4 @@
-import { GRUND_BETRAG_EXAKT, nenntPosten } from "./matching-gruende.ts";
+import { GRUND_BETRAG_EXAKT, GRUND_DATUM, nenntPosten, PUNKTE_DATUM } from "./matching-gruende.ts";
 import { daysBetween, type MatchTransaction, type OpenItem, type Suggestion } from "./matching.ts";
 
 /** Rang eines Treffers, Stelle für Stelle verglichen (`vergleicheRang`); der kleinere steht vorn */
@@ -67,19 +67,24 @@ function vergib<T extends Umsatz>(alle: readonly MitVorschlaegen<T>[]): Vergabe<
   });
 }
 
+const ohneDatum = ({ score, reasons }: Suggestion) => (reasons.includes(GRUND_DATUM) ? score - PUNKTE_DATUM : score);
+
 /**
- * Die Vorschläge nach dem Tausch zweier Belege, oder keiner: Der ältere Umsatz muss so gut zum neuen Beleg passen wie der
- * bisherige, sonst verschöbe eine alte Zahlung ohne Beleg die Belege aller späteren. Keiner der beiden verliert Punkte, und
- * der spätere bekommt nicht erst durch den Tausch einen Beleg, der nach der Zahlung datiert.
+ * Die Vorschläge nach dem Tausch zweier Belege, oder keiner. Keiner der beiden Umsätze verliert Punkte, und zusammen liegen
+ * sie nicht weiter von ihren Belegen. Jeder passt zum neuen Beleg so gut wie der bisherige, sonst verschöbe eine Zahlung ohne
+ * eigenen Beleg die der anderen; beim späteren zählt das Datum dabei nicht, denn bei täglichen Zahlungen mit Verzug liegt
+ * der letzte Umsatz mehr als fünf Tage nach dem ersten Beleg.
  */
 function tausch<T extends Umsatz>(frueh: Vergabe<T>, spaet: Vergabe<T>): [Suggestion, Suggestion] | null {
   const [vonFrueh, vonSpaet] = [frueh.vorschlag, spaet.vorschlag];
   if (vonFrueh.item.date <= vonSpaet.item.date) return null;
-  if (vonSpaet.item.date <= spaet.tx.bookingDate && spaet.tx.bookingDate < vonFrueh.item.date) return null;
   const fuerFrueh = frueh.vorschlaege.find(({ item }) => item === vonSpaet.item);
   const fuerSpaet = spaet.vorschlaege.find(({ item }) => item === vonFrueh.item);
   if (!fuerFrueh || !fuerSpaet) return null;
-  return fuerFrueh.score >= Math.max(vonFrueh.score, vonSpaet.score) && fuerSpaet.score >= vonSpaet.score ? [fuerFrueh, fuerSpaet] : null;
+  if (fuerFrueh.score < Math.max(vonFrueh.score, vonSpaet.score)) return null;
+  if (fuerSpaet.score < vonSpaet.score || ohneDatum(fuerSpaet) < ohneDatum(vonFrueh)) return null;
+  const abstand = (a: Suggestion, b: Suggestion) => abstandZumBeleg(frueh.tx, a.item) + abstandZumBeleg(spaet.tx, b.item);
+  return abstand(fuerFrueh, fuerSpaet) <= abstand(vonFrueh, vonSpaet) ? [fuerFrueh, fuerSpaet] : null;
 }
 
 /**

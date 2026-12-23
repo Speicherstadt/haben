@@ -216,8 +216,9 @@ describe("jeder Posten nur einmal (#3739)", () => {
       "U-frueh": "B-spaet",
       "U-spaet": "B-frueh",
     });
-    // Umgekehrt gewänne U-frueh, was U-spaet verlöre
-    expect(verteilt([umsatz("U-frueh", "2026-11-22"), umsatz("U-spaet", "2026-12-10")], items)).toEqual({
+    // Umgekehrt gewänne U-frueh, was U-spaet verlöre, auch wenn beide zusammen näher an ihren Belegen lägen
+    const danach = [beleg("B-frueh", "2026-12-04"), beleg("B-spaet", "2026-12-11")];
+    expect(verteilt([umsatz("U-frueh", "2026-12-01"), umsatz("U-spaet", "2026-12-05")], danach)).toEqual({
       "U-frueh": "B-spaet",
       "U-spaet": "B-frueh",
     });
@@ -261,11 +262,11 @@ describe("jeder Posten nur einmal (#3739)", () => {
   it("die Reihenfolge nimmt keinem Umsatz den Beleg, den er nennt", () => {
     const iban = "DE02100100100006820101";
     const items = [
-      beleg("frueh", "2026-11-20", { number: "FB-77123", dueDate: "2026-12-10", partyIbans: [iban] }),
-      beleg("spaet", "2026-12-06", { number: "FB-77124", partyIbans: [iban] }),
+      beleg("frueh", "2026-12-01", { number: "FB-77123", partyIbans: [iban] }),
+      beleg("spaet", "2026-12-03", { number: "FB-77124", partyIbans: [iban] }),
     ];
-    const nennt = umsatz("nennt", "2026-12-10", { purpose: "FB-77123 FB-77124", counterpartyName: "Unbekannt" });
-    expect(verteilt([umsatz("a", "2026-12-05", { counterpartyIban: iban }), nennt], items)).toEqual({ a: "spaet", nennt: "frueh" });
+    const nennt = umsatz("nennt", "2026-12-03", { purpose: "FB-77123 FB-77124", counterpartyName: "Unbekannt" });
+    expect(verteilt([nennt, umsatz("a", "2026-12-08", { counterpartyIban: iban })], items)).toEqual({ nennt: "spaet", a: "frueh" });
   });
 
   it("ein Teilbetrag belegt den Posten auch dann nicht, wenn der genaue Treffer vergeben ist", () => {

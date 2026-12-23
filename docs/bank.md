@@ -378,7 +378,7 @@ Bei Gleichstand gewinnt unter Belegen der, dessen Datum oder Fälligkeit näher 
 
 Ein Posten, dessen offenen Betrag ein Umsatz genau trifft, ohne Skonto und Korrektur, steht nur bei diesem Umsatz als Vorschlag. Hast du zweimal 13,50 € mit der Karte gezahlt, bekommt so jede Zahlung ihren eigenen Beleg. Gibt es nur einen Beleg, zeigt die andere Zahlung ihren nächsten Treffer, eine [Buchung ohne Rechnung](#vorschläge-ohne-rechnung-und-geldtransit) oder keinen Vorschlag. Von Hand kannst du den Posten trotzdem wählen.
 
-Den Posten bekommt der Umsatz mit den besseren Gründen, bei Gleichstand der mit dem näheren Belegdatum, danach der ältere. Bei Rechnungen steht bei Gleichstand eine Zahlung vor dem Rechnungsdatum hinter jeder späteren. Passen mehrere Belege gleich gut zu mehreren Umsätzen, bekommt der ältere Umsatz den älteren Beleg, außer die spätere Zahlung bekäme dadurch einen Beleg, der erst nach ihr datiert.
+Den Posten bekommt der Umsatz mit den besseren Gründen, bei Gleichstand der mit dem näheren Belegdatum, danach der ältere. Bei Rechnungen steht bei Gleichstand eine Zahlung vor dem Rechnungsdatum hinter jeder späteren. Passen mehrere Belege, vom Datum abgesehen, gleich gut zu mehreren Umsätzen, bekommt der ältere Umsatz den älteren Beleg, außer die Zahlungen lägen dadurch zusammen weiter von ihren Belegen entfernt.
 
 Haben vergleicht dafür alle offenen Umsätze, auch auf anderen Konten und außerhalb des Filters. Nennt ein Umsatz die Nummer oder Referenz, geht er vor und behält seinen Vorschlag, auch wenn ein zweiter dieselbe nennt. Eine Teilzahlung und eine Zahlung mit Skonto oder Kursdifferenz behalten ihn, wenn ihre Gründe besser sind.
 

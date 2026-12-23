@@ -1,11 +1,13 @@
 import {
   GRUND_BETRAG_EXAKT,
+  GRUND_DATUM,
   GRUND_KORREKTURNUMMER,
   GRUND_RECHNUNGSNUMMER,
   GRUND_VERWENDUNGSZWECK,
   GRUND_ZEITRAUM,
   grundBestellnummer,
   grundReferenz,
+  PUNKTE_DATUM,
 } from "./matching-gruende.ts";
 import { formatEuro, type Cents } from "./money.ts";
 import type { VatPeriod } from "./period.ts";
@@ -299,7 +301,7 @@ function weitereHinweise(
 }
 
 const datumHinweis = (tx: MatchTransaction, { type, date, dueDate }: OpenItem): Hinweis[] =>
-  wenn(type === "document" && [date, dueDate].some((d) => d && daysBetween(d, tx.bookingDate) <= 5), 10, "Datum passt (± 5 Tage)");
+  wenn(type === "document" && [date, dueDate].some((d) => d && daysBetween(d, tx.bookingDate) <= 5), PUNKTE_DATUM, GRUND_DATUM);
 
 /**
  * Vorschläge für einen Bankumsatz mit Begründung: Betrag, Rechnungsnummer im Verwendungszweck,

@@ -7,6 +7,8 @@ export const GRUND_RECHNUNGSNUMMER = "Rechnungsnummer im Verwendungszweck";
 export const GRUND_KORREKTURNUMMER = "Nummer der Korrektur im Verwendungszweck";
 export const GRUND_VERWENDUNGSZWECK = "Verwendungszweck der Rechnung";
 export const GRUND_ZEITRAUM = "Zeitraum im Verwendungszweck";
+export const GRUND_DATUM = "Datum passt (± 5 Tage)";
+export const PUNKTE_DATUM = 10;
 /** Referenz einer Überweisung oder Lastschrift aus Haben im Umsatz */
 export const grundReferenz = (referenz: string) => `Überweisung aus Haben (${referenz})`;
 export const grundBestellnummer = (nummer: string) => `Bestellnummer im Verwendungszweck (${nummer})`;
