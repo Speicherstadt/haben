@@ -186,3 +186,18 @@ describe("Fundstellen einer Kennung", () => {
     expect(occurrences("1234 1234", "1234")).toEqual([]);
   });
 });
+
+describe("Namenszusatz der eigenen Firma (#1361)", () => {
+  const mitZusatz: OwnCompany = { ...company, name: "Lindenwerk Design", nameZusatz: "Inh. Erika Beispiel" };
+  const regeln = (name: string, own = mitZusatz) => detectOwnInvoice({ parties: { source: "xml", seller: { name } } }, own).signals.map((s) => s.rule);
+
+  it("erkennt den Rechnungssteller mit und ohne Zusatz", () => {
+    expect(regeln("Lindenwerk Design, Inh. Erika Beispiel")).toEqual(["rechnungssteller-name"]);
+    expect(regeln("Lindenwerk Design")).toEqual(["rechnungssteller-name"]);
+  });
+
+  it("hält eine fremde Firma mit demselben Inhaber nicht für die eigene", () => {
+    expect(regeln("Beispielbau, Inh. Erika Beispiel")).toEqual([]);
+    expect(regeln("Inh. Erika Beispiel")).toEqual([]);
+  });
+});

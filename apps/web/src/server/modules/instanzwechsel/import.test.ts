@@ -840,6 +840,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     ]);
   });
 
+  it("nimmt den Namenszusatz mit; aus einer Datei der Version 34 kommt keiner (#1361)", async () => {
+    await testinstanz();
+    await sql`update company set name_zusatz = 'Inh. Max Mustermann'`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select name, name_zusatz from company`).toEqual([{ name: "Muster Design", name_zusatz: "Inh. Max Mustermann" }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const { nameZusatz: _n, ...company } = inhalt.company;
+    const alt = withChecksum({ ...inhalt, version: 34, company });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, name_zusatz from company`).toEqual([{ name: "Muster Design", name_zusatz: "" }]);
+  });
+
   it("liest eine Datei der Version 9: Firmendaten ohne eigenen Satz unter der Summe bekommen die Vorgabe (#1211)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();

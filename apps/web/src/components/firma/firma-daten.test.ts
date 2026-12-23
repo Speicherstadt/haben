@@ -21,6 +21,8 @@ function frueher({ form, company, rechtsform, skonto, fees, privatanteile }: Ein
     plz: text("plz"),
     ort: text("ort"),
     // Nach der Teilung dazugekommen: abweichende Postanschrift (#923)
+    // Nach der Teilung dazugekommen: Namenszusatz (#1361)
+    nameZusatz: text("nameZusatz"),
     postanschriftAdresszusatz: text("postanschriftAdresszusatz"),
     postanschriftStrasse: text("postanschriftStrasse"),
     postanschriftPlz: text("postanschriftPlz"),
@@ -78,6 +80,7 @@ const felder = {
   strasse: "Musterstr. 1",
   plz: "28217",
   ort: "Bremen",
+  nameZusatz: "Inh. Max Mustermann",
   postanschriftAdresszusatz: "c/o Musterbüro GmbH",
   postanschriftStrasse: "Postfach 12 34",
   postanschriftPlz: "28001",

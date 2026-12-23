@@ -42,6 +42,21 @@ describe("Eigene Fußzeile", () => {
     expect(fillFooterColumn(vorgabe!, values)).toEqual(["Testfirma", "Musterstraße 1", "93047 Regensburg", "rechnung@example.com"]);
   });
 
+  it("setzt den Namenszusatz unter den Namen; ohne ihn fällt seine Zeile weg (#1361)", () => {
+    const [vorgabe] = DEFAULT_FOOTER_COLUMNS;
+    expect(fillFooterColumn(vorgabe!, footerValues({ ...seller, nameZusatz: "Inh. Max Mustermann", adresszusatz: "c/o Musterbüro#12" }))).toEqual([
+      "Testfirma",
+      "Inh. Max Mustermann",
+      "c/o Musterbüro#12",
+      "Musterstraße 1",
+      "93047 Regensburg",
+      "rechnung@example.com",
+    ]);
+    expect(fillFooterColumn("{firma}\n{namenszusatz}", values)).toEqual(["Testfirma"]);
+    // Der Kontoinhaber bleibt der Name: So heißt das Konto bei der Bank
+    expect(footerValues({ ...seller, nameZusatz: "Inh. Max Mustermann" }).kontoinhaber).toBe("Testfirma");
+  });
+
   it("der Kontoinhaber ist ohne eigene Angabe die Firma", () => {
     expect(values.kontoinhaber).toBe("Testfirma");
   });
