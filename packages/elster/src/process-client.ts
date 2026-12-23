@@ -50,16 +50,16 @@ function spawnWorker(workerPath: string, command: readonly string[] = [process.e
 /** Variablen der App, die der Worker nicht braucht, weil er seine Konfiguration über den IPC-Kanal bekommt. */
 const WORKER_BLOCKED_ENV = new Set(["HABEN_SETUP_CODE", "HABEN_SETUP_CODE_FILE", "ENABLE_BANKING_KEY", "ENABLE_BANKING_KEY_FILE"]);
 /**
- * DATABASE_URL auch mit Vorsilbe: MIGRATION_DATABASE_URL (Eigentümer), TEST_DATABASE_URL, E2E_DATABASE_URL. SMTP_URL:
- * HABEN_SYSTEM_SMTP_URL trägt Benutzername und Passwort. EXTRACTION_: Adresse und Zusatzfelder der KI-Auslesung können
- * Zugangsdaten enthalten. Was das Betriebs-Manifest als geheim kennzeichnet, prüft scripts/betrieb/manifest.test.ts.
+ * _URL: Jede Adresse kann Benutzername und Passwort enthalten (MIGRATION_DATABASE_URL, HABEN_SYSTEM_SMTP_URL, eigene
+ * Adressen einer API), und der Worker braucht keine. EXTRACTION_ und ANTHROPIC_: Zusatzfelder und Kopfzeilen der
+ * KI-Auslesung ebenso. Was das Betriebs-Manifest als geheim kennzeichnet, prüft scripts/betrieb/manifest.test.ts.
  */
-const WORKER_BLOCKED_ENV_PATTERN = /^EXTRACTION_|DATABASE_URL|SMTP_URL|SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|ENCRYPTION_KEY|PRIVATE_KEY/i;
+const WORKER_BLOCKED_ENV_PATTERN = /^(?:EXTRACTION|ANTHROPIC)_|_URL|SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|ENCRYPTION_KEY|PRIVATE_KEY/i;
 
 /**
- * Die Umgebung des Workers: die der App ohne Schlüssel, Zugangsdaten und Datenbankadresse. ERiC ist Software eines
+ * Die Umgebung des Workers: die der App ohne Schlüssel, Zugangsdaten und Adressen. ERiC ist Software eines
  * Dritten; ein Fehler darin soll nicht an `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY` oder `DATABASE_URL` kommen.
- * Alles andere (PATH, Sprache, ERIC_*, Variablen eines Worker-Befehls wie QEMU) bleibt unverändert.
+ * Alles andere (PATH, Sprache, ERIC_HOME, Variablen eines Worker-Befehls wie QEMU) bleibt unverändert.
  */
 export function workerEnvironment(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !WORKER_BLOCKED_ENV.has(name) && !WORKER_BLOCKED_ENV_PATTERN.test(name)));
