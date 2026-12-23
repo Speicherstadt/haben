@@ -27,13 +27,15 @@ export type FintsOffen = { fuer: string; schritt: Offen } | null;
 /**
  * Was die Bankseite für FinTS führt, damit der Dialog „Wie verbinden?“ es kennt (#1951): Formular „Über FinTS verbinden“ offen
  * (verbinden) samt Vorlage von „Zugang ändern“, offener Schritt der Bank und die Zeile mit laufender Anfrage (busy: ihre ID
- * beim Abruf, `x-<ID>` beim Trennen). Zugeklappt und mit neuVerbinden („Bank hinzufügen › FinTS“) gilt keine Vorlage mehr
+ * beim Abruf, `x-<ID>` beim Trennen). Zugeklappt und mit neuVerbinden („Bank hinzufügen › FinTS“) gilt keine Vorlage mehr.
+ * alleLaeuft gilt für den ganzen Durchgang von „Alle abrufen“, auch solange er noch nicht bei FinTS ist (#3863)
  */
 export function useFintsZustand() {
   const [verbinden, setFormular] = useState(false);
   const [vorlage, setVorlage] = useState<Verbindung | null>(null);
   const [offen, setOffen] = useState<FintsOffen>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [alleLaeuft, setAlleLaeuft] = useState(false);
   const setVerbinden = (v: boolean) => {
     if (!v) setVorlage(null);
     setFormular(v);
@@ -42,7 +44,7 @@ export function useFintsZustand() {
     setVorlage(null);
     setFormular(true);
   };
-  return { verbinden, setVerbinden, vorlage, setVorlage, neuVerbinden, offen, setOffen, busy, setBusy };
+  return { verbinden, setVerbinden, vorlage, setVorlage, neuVerbinden, offen, setOffen, busy, setBusy, alleLaeuft, setAlleLaeuft };
 }
 export type FintsZustand = ReturnType<typeof useFintsZustand>;
 
@@ -62,11 +64,16 @@ function nameImGrund(c: Verbindung, connections: readonly Verbindung[]): string 
 }
 
 /**
- * Worauf die Knöpfe für FinTS warten, solange an der Zeile einer Verbindung ein Schritt der Bank offen ist oder ein Abruf
- * läuft: das Satzende nach „sobald“, sonst null. Die Zeile ausser zählt nicht mit; an ihr steht der Schritt direkt
- * darunter, und ihr Knopf zeigt „Rufe ab …“ (#1662)
+ * Worauf die Knöpfe für FinTS warten, solange „Alle abrufen“ oder an der Zeile einer Verbindung ein Abruf läuft oder dort ein
+ * Schritt der Bank offen ist: das Satzende nach „sobald“, sonst null. Die Zeile ausser zählt nicht mit; an ihr steht der
+ * Schritt direkt darunter, und ihr Knopf zeigt „Rufe ab …“ (#1662)
  */
-export function wartetAuf(connections: readonly Verbindung[], { offen, busy }: Pick<FintsZustand, "offen" | "busy">, ausser?: string): string | null {
+export function wartetAuf(
+  connections: readonly Verbindung[],
+  { offen, busy, alleLaeuft }: Pick<FintsZustand, "offen" | "busy" | "alleLaeuft">,
+  ausser?: string,
+): string | null {
+  if (alleLaeuft) return "„Alle abrufen“ fertig ist";
   const schritt = connections.find((c) => c.id === offen?.fuer && c.id !== ausser);
   if (schritt) return `die Freigabe für ${nameImGrund(schritt, connections)} gesendet oder abgebrochen ist`;
   const abruf = connections.find((c) => c.id === busy && c.id !== ausser);
@@ -90,6 +97,8 @@ function sperrSatz(namen: string[], sobald: string): string {
   return `${liste} ${namen.length > 1 ? "gehen" : "geht"} wieder, sobald ${sobald}.`;
 }
 
+type Sperre = Pick<FintsZustand, "verbinden" | "offen" | "busy" | "alleLaeuft">;
+
 /**
  * Grund an einer Zeile mit gesperrten Knöpfen, mit trennen, wenn er auch „Trennen“ nennt. Solange oben „Über FinTS
  * verbinden“ offen ist, stünde ein Schritt der Bank an der Zeile sonst neben dem Formular, und dessen Schritt ersetzte ihn,
@@ -98,7 +107,7 @@ function sperrSatz(namen: string[], sobald: string): string {
  * deren Abruf antwortet (#1662). Während „Trennen“ an einer anderen Zeile sind alle Knöpfe kurz gesperrt (#1677); bei
  * offenem Formular nennt ein zweiter Satz dann „Trennen“
  */
-export function zeilenGrund(c: Verbindung, connections: readonly Verbindung[], z: Pick<FintsZustand, "verbinden" | "offen" | "busy">, configured = true) {
+export function zeilenGrund(c: Verbindung, connections: readonly Verbindung[], z: Sperre, configured = true) {
   const getrennt = trenntAndere(connections, z.busy, c.id);
   if (z.verbinden) {
     const schritt = z.offen?.fuer === "neu";
@@ -108,6 +117,26 @@ export function zeilenGrund(c: Verbindung, connections: readonly Verbindung[], z
   }
   const sobald = wartetAuf(connections, z, c.id) ?? getrennt;
   return sobald ? { text: sperrSatz(knoepfe(true, configured), sobald), trennen: true } : null;
+}
+
+/**
+ * Grund am gesperrten „Alle abrufen“ (#3863): Hielte es an der Freigabe einer Bank an, ersetzte sie das offene Formular oder
+ * den offenen Schritt. Solange nur ein Abruf läuft, ist es wie jeder laufende Knopf ohne Satz gesperrt
+ */
+export function alleGrund(connections: readonly Verbindung[], { verbinden, offen }: Sperre): string | null {
+  const sobald = verbinden ? "das Verbinden über FinTS fertig oder abgebrochen ist" : wartetAuf(connections, { offen, busy: null, alleLaeuft: false });
+  return sobald && sperrSatz(["Alle abrufen"], sobald);
+}
+
+/**
+ * Welche Banken noch fehlen, nachdem „Alle abrufen“ angehalten hat (#3863): die, deren letzter Abruf noch der von vorher ist,
+ * also auch eine mit Fehler oder abgebrochener Freigabe. Eine getrennte fehlt nicht
+ */
+export function nichtAbgerufen(vorher: readonly Verbindung[], connections: readonly Verbindung[]): string | null {
+  const fehlen = connections.filter((c) => vorher.some((v) => v.id === c.id && v.lastSyncAt === c.lastSyncAt));
+  if (fehlen.length === 0) return null;
+  const namen = new Intl.ListFormat("de").format(fehlen.map((c) => nameImGrund(c, connections)));
+  return `${namen} noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.`;
 }
 
 const meldungenAus = (s: Extract<Schritt, { art: "fertig" }>): Meldung[] => [
@@ -233,18 +262,23 @@ function TrennenDialog({ verbindung, onTrennen, onClose }: { verbindung: Verbind
  * den Hook einmal auf und stellt `bereich` dorthin, wo Schritte und Meldungen erscheinen sollen.
  */
 export function useFintsAbruf(fints: Fints, z: FintsZustand) {
-  const { verbinden, setVerbinden, vorlage, setVorlage, offen, setOffen, busy, setBusy } = z;
+  const { verbinden, setVerbinden, vorlage, setVorlage, offen, setOffen, busy, setBusy, alleLaeuft } = z;
   const router = useRouter();
   const sync = useServerFn(syncFints);
   const disconnect = useServerFn(disconnectFints);
   const grundId = useId();
   const [meldungen, setMeldungen] = useState<Meldung[]>([]);
   const [trennt, setTrennt] = useState<Verbindung | null>(null);
-  const gesperrt = busy !== null || offen !== null;
+  /** Stand der Verbindungen vor dem letzten „Alle abrufen“, wenn es an einem Schritt der Bank anhielt */
+  const [angehalten, setAngehalten] = useState<readonly Verbindung[]>([]);
+  const gesperrt = busy !== null || offen !== null || alleLaeuft;
+  const alle = alleGrund(fints.connections, z);
+  const fehlen = gesperrt || verbinden ? null : nichtAbgerufen(angehalten, fints.connections);
+  const hinweise: Meldung[] = fehlen ? [...meldungen, { tone: "info", text: fehlen }] : meldungen;
 
   /** Grund gesperrter Knöpfe an der Zeile mit seiner ID für aria-describedby; mitTrennen, wenn er „Trennen“ nennen muss */
   function grund(c: Verbindung, mitTrennen = false): { id: string; text: string } | null {
-    const g = zeilenGrund(c, fints.connections, { verbinden, offen, busy }, fints.configured);
+    const g = zeilenGrund(c, fints.connections, z, fints.configured);
     return g && (g.trennen || !mitTrennen) ? { id: `${grundId}-${c.id}`, text: g.text } : null;
   }
 
@@ -272,6 +306,20 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
     } finally {
       setBusy(null);
     }
+  }
+
+  /** Ruft ab; true, wenn die Bank auf einen Schritt wartet */
+  const abrufen = (c: Verbindung) =>
+    run(c.id, async () => {
+      const s = await sync({ data: c.id });
+      await ergebnis(c.id, s);
+      return s.art !== "fertig";
+    });
+
+  /** Ruft die Banken nacheinander ab, bis eine auf einen Schritt wartet; die übrigen nennt danach der Hinweis im Bereich */
+  async function alleAbrufen() {
+    setAngehalten([]);
+    for (const c of fints.connections) if (await abrufen(c)) return setAngehalten(fints.connections);
   }
 
   const trennen = (id: string) =>
@@ -312,10 +360,10 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
         </section>
       )}
       <TrennenDialog verbindung={trennt} onTrennen={trennen} onClose={() => setTrennt(null)} />
-      {meldungen.length > 0 && (
+      {hinweise.length > 0 && (
         <div role="status">
           <ul className="upload-messages">
-            {meldungen.map((m, i) => (
+            {hinweise.map((m, i) => (
               <li key={i} className={`banner banner-${m.tone}`}>
                 {m.text}
               </li>
@@ -334,20 +382,17 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
     grund,
     /** Knöpfe der Zeile während einer Anfrage an diese Verbindung: „Rufe ab …“, „Trenne …“ */
     laeuft: (c: Verbindung) => (busy === c.id ? "abruf" : busy === `x-${c.id}` ? "trennen" : null),
-    /** Ruft ab; true, wenn die Bank auf einen Schritt wartet */
-    abrufen: (c: Verbindung) =>
-      run(c.id, async () => {
-        const s = await sync({ data: c.id });
-        await ergebnis(c.id, s);
-        return s.art !== "fertig";
-      }),
+    abrufen,
+    alleAbrufen,
+    /** Grund am gesperrten „Alle abrufen“ mit seiner ID für aria-describedby */
+    alleGrund: alle ? { id: `${grundId}-alle`, text: alle } : null,
     zugangAendern: (c: Verbindung) => {
       setVorlage(c);
       setVerbinden(true);
     },
     trennenFragen: (c: Verbindung) => setTrennt(c),
     /** Der Bereich hat Inhalt: Formular, Schritt oder Meldungen */
-    sichtbar: verbinden || zeile !== undefined || meldungen.length > 0,
+    sichtbar: verbinden || zeile !== undefined || hinweise.length > 0,
     bereich,
   };
 }

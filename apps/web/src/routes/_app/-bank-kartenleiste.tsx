@@ -150,12 +150,12 @@ export function KontoAktionen({ karte, abruf, punkte }: { karte: Kontokarte | nu
   const erste = punkte[0]?.key === "verbindungen" ? undefined : punkte[0];
   const weitere = erste ? punkte.slice(1) : punkte;
   const z = karte ? abrufZugang(karte.zugang) : null;
-  const grund = z ? abruf.abrufbar(z).grund : null;
+  const grund = z ? abruf.abrufbar(z).grund : erste?.key === "abrufen" ? abruf.alleGrund : null;
   // Die Kachel nennt nur den Zeitpunkt, hier steht der Weg dazu; ohne Saldo steht beides schon in der Kachel
   const stand = karte && (karte.saldo !== null || karte.status) ? [karte.saldoSeit && karte.vorbehalt, karte.quelle].filter(Boolean).join(" · ") : "";
   return (
     <div className="actions konto-aktionen">
-      {karte && (stand || grund) && (
+      {(stand || grund) && (
         <span className="small muted">
           {stand}
           {stand && grund && " · "}
@@ -218,7 +218,7 @@ export function kartenAktionen(
   const alle: ActionMenuItem = { key: "verbindungen", label: "Alle Verbindungen", trenner: true, onSelect: zuVerbindungen };
   if (karte === "alle")
     return [
-      ...(hatVerbindungen ? [{ key: "abrufen", label: "Alle abrufen", disabled: abruf.beschaeftigt, onSelect: () => void abruf.alleAbrufen() }] : []),
+      ...(hatVerbindungen ? [{ key: "abrufen", label: "Alle abrufen", disabled: abruf.alleGesperrt, onSelect: () => void abruf.alleAbrufen() }] : []),
       { ...alle, trenner: hatVerbindungen },
     ];
   // Ein Store, Etsy und Amazon rufen selbst ab: am Konto nur Dateien, die Verbindung steht in den Einstellungen
@@ -232,7 +232,17 @@ export function kartenAktionen(
       : { key: "datei", label: "Datei importieren", onSelect: () => dateiFuer(karte.id) },
     ...(vonHand.konten.has(karte.id) ? [{ key: "von-hand", label: "Umsatz eintragen …", onSelect: () => vonHand.eintragen(karte.id) }] : []),
     { key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(karte.id) },
-    ...(z ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: () => (z.art === "enablebanking" ? zuVerbindungen() : abruf.zugangAendern(z)) }] : []),
+    ...(z
+      ? [
+          {
+            key: "zugang",
+            label: "Verbindung bearbeiten",
+            disabled: abruf.zugangGesperrt(z),
+            beschreibung: abruf.abrufbar(z).grund?.id,
+            onSelect: () => (z.art === "enablebanking" ? zuVerbindungen() : abruf.zugangAendern(z)),
+          },
+        ]
+      : []),
     ...(store ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: () => zuStore(store.verbindungId) }] : []),
     alle,
   ];

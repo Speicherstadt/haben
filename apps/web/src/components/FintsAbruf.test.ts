@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { useFintsAbruf, wartetAuf, zeilenGrund } from "./FintsAbruf.tsx";
+import { alleGrund, nichtAbgerufen, useFintsAbruf, wartetAuf, zeilenGrund } from "./FintsAbruf.tsx";
 
 // Die Server-Funktionen brauchen die Umgebung der App; geprüft werden hier nur die Sätze
 vi.mock("../server/functions/fints.ts", () => ({ cancelFints: {}, connectFints: {}, continueFints: {}, disconnectFints: {}, syncFints: {} }));
@@ -17,23 +17,23 @@ const verbindung = (id: string, bankName: string, ibans: string[] = []): Verbind
 const giro = verbindung("a", "Testbank", ["DE02120300000000202051", "DE12500105170648489890"]);
 const zweiterZugang = verbindung("b", "Testbank", ["DE62370400440532013001"]);
 const zweitbank = verbindung("c", "Zweitbank", ["DE39500105175407324924"]);
-const ruhig = { verbinden: false, offen: null, busy: null };
+const ruhig = { verbinden: false, offen: null, busy: null, alleLaeuft: false };
 const freigabe = (fuer: string) => ({ fuer, schritt: {} as never });
 
 describe("Grund gesperrter FinTS-Knöpfe: Name der Verbindung (#1677)", () => {
   it("nennt eine Bank, die nur einmal verbunden ist, allein beim Namen", () => {
-    expect(wartetAuf([giro, zweitbank], { offen: freigabe("a"), busy: null })).toBe("die Freigabe für Testbank gesendet oder abgebrochen ist");
+    expect(wartetAuf([giro, zweitbank], { ...ruhig, offen: freigabe("a") })).toBe("die Freigabe für Testbank gesendet oder abgebrochen ist");
   });
 
   it("unterscheidet zwei Verbindungen mit demselben Banknamen an der Endung der IBAN ihres ersten Kontos", () => {
     const alle = [zweiterZugang, zweitbank, giro];
-    expect(wartetAuf(alle, { offen: freigabe("a"), busy: null })).toBe("die Freigabe für Testbank …2051 gesendet oder abgebrochen ist");
-    expect(wartetAuf(alle, { offen: null, busy: "b" })).toBe("der Abruf für Testbank …3001 fertig ist");
+    expect(wartetAuf(alle, { ...ruhig, offen: freigabe("a") })).toBe("die Freigabe für Testbank …2051 gesendet oder abgebrochen ist");
+    expect(wartetAuf(alle, { ...ruhig, busy: "b" })).toBe("der Abruf für Testbank …3001 fertig ist");
   });
 
   it("bleibt beim Banknamen, wenn die Verbindung keine Konten hat", () => {
     const ohneKonten = verbindung("d", "Testbank");
-    expect(wartetAuf([ohneKonten, giro], { offen: freigabe("d"), busy: null })).toBe("die Freigabe für Testbank gesendet oder abgebrochen ist");
+    expect(wartetAuf([ohneKonten, giro], { ...ruhig, offen: freigabe("d") })).toBe("die Freigabe für Testbank gesendet oder abgebrochen ist");
   });
 });
 
@@ -80,6 +80,70 @@ describe("Grund beim Trennen ohne FINTS_PRODUKT_ID (Review #1693)", () => {
   });
 });
 
+describe("Solange „Alle abrufen“ läuft (#3863)", () => {
+  const alle = [zweitbank, giro];
+  const grund = { text: "„Trennen“, „Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald „Alle abrufen“ fertig ist.", trennen: true };
+
+  it("warten die Knöpfe jeder Bank, auch bevor FinTS an der Reihe ist", () => {
+    for (const c of alle) expect(zeilenGrund(c, alle, { ...ruhig, alleLaeuft: true })).toEqual(grund);
+  });
+
+  it("bleibt der Grund an jeder Zeile gleich, während eine Bank nach der anderen drankommt", () => {
+    for (const c of alle) expect(zeilenGrund(c, alle, { ...ruhig, alleLaeuft: true, busy: "c" })).toEqual(grund);
+  });
+
+  it("wartet auch „Über FinTS verbinden“", () => {
+    expect(wartetAuf(alle, { ...ruhig, alleLaeuft: true })).toBe("„Alle abrufen“ fertig ist");
+  });
+});
+
+describe("Grund am gesperrten „Alle abrufen“ (#3863)", () => {
+  const alle = [zweitbank, giro];
+
+  it("nennt das offene Formular „Über FinTS verbinden“, auch wenn die Bank dort auf einen Schritt wartet", () => {
+    const satz = "„Alle abrufen“ geht wieder, sobald das Verbinden über FinTS fertig oder abgebrochen ist.";
+    expect(alleGrund(alle, { ...ruhig, verbinden: true })).toBe(satz);
+    expect(alleGrund(alle, { ...ruhig, verbinden: true, offen: freigabe("neu") })).toBe(satz);
+  });
+
+  it("nennt die Bank, deren Freigabe offen ist", () => {
+    expect(alleGrund(alle, { ...ruhig, offen: freigabe("a") })).toBe(
+      "„Alle abrufen“ geht wieder, sobald die Freigabe für Testbank gesendet oder abgebrochen ist.",
+    );
+  });
+
+  it("schweigt ohne offenen Vorgang und solange nur ein Abruf läuft", () => {
+    expect(alleGrund(alle, ruhig)).toBeNull();
+    expect(alleGrund(alle, { ...ruhig, busy: "a" })).toBeNull();
+    expect(alleGrund(alle, { ...ruhig, alleLaeuft: true, busy: "a" })).toBeNull();
+  });
+});
+
+describe("Noch nicht abgerufene Banken, wenn „Alle abrufen“ anhält (#3863)", () => {
+  const am = (c: Verbindung, lastSyncAt: string | null) => ({ ...c, lastSyncAt }) as Verbindung;
+  const vorher = [am(zweitbank, "2026-12-01T06:00:00.000Z"), am(giro, null)];
+  const jetzt = "2026-12-02T08:00:00.000Z";
+
+  it("nennt nach der Freigabe die Bank, die noch wartet", () => {
+    expect(nichtAbgerufen(vorher, [am(zweitbank, jetzt), am(giro, null)])).toBe("Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+  });
+
+  it("nennt nach „Abbrechen“ auch die Bank, deren Freigabe fehlt", () => {
+    expect(nichtAbgerufen(vorher, vorher)).toBe("Zweitbank und Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+  });
+
+  it("schweigt, sobald jede Bank abgerufen oder getrennt ist, und ohne Durchgang", () => {
+    expect(nichtAbgerufen(vorher, [am(zweitbank, jetzt), am(giro, jetzt)])).toBeNull();
+    expect(nichtAbgerufen(vorher, [am(zweitbank, jetzt)])).toBeNull();
+    expect(nichtAbgerufen([], vorher)).toBeNull();
+  });
+
+  it("unterscheidet zwei Banken mit demselben Namen an der Endung der IBAN", () => {
+    const drei = [am(zweiterZugang, null), am(zweitbank, null), am(giro, null)];
+    expect(nichtAbgerufen(drei, drei)).toBe("Testbank …3001, Zweitbank und Testbank …2051 noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+  });
+});
+
 /** Gründe aller Zeilen ohne FINTS_PRODUKT_ID, wie die Seite Verbindungen sie aus dem Hook liest (#1951) */
 function Gruende({ connections, busy }: { connections: Verbindung[]; busy: string }) {
   const f = useFintsAbruf({ configured: false, connections } as never, {
@@ -92,6 +156,8 @@ function Gruende({ connections, busy }: { connections: Verbindung[]; busy: strin
     setOffen: () => {},
     busy,
     setBusy: () => {},
+    alleLaeuft: false,
+    setAlleLaeuft: () => {},
   });
   return createElement("p", null, connections.map((c) => f.grund(c)?.text ?? "").join(" | "));
 }
