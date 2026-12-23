@@ -782,11 +782,11 @@ export const elsterJobs = pgTable(
     key: text("key").notNull(),
     /** abruf: Postfach, wiederholen schadet nicht */
     operation: text("operation", { enum: ["validate", "test", "send", "fetch"] }).notNull(),
-    /** unklar: Der Server lief während einer Echtübermittlung nicht zu Ende; ob ELSTER sie erhalten hat, ist unbekannt */
+    /** unklar: Zu einer Echtübermittlung fehlt die Bestätigung oder ihr Protokoll; der Nutzer klärt, ob sie angekommen ist */
     status: text("status", { enum: ["running", "completed", "error", "unknown"] })
       .notNull()
       .default("running"),
-    /** fertig: die Antwort der Server-Funktion, wie sie früher direkt zurückkam */
+    /** fertig: die Antwort der Server-Funktion, wie sie früher direkt zurückkam; unklar: was ERiC meldete, leer nach einem Neustart */
     result: jsonb("result").$type<unknown>(),
     /** fehler und unklar: die Meldung für den Nutzer */
     message: text("message"),

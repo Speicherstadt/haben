@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
+import type { ElsterResult } from "@haben/elster";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -18,10 +19,14 @@ import { isUniqueViolation, reportInternalError, UserError, userMessage } from "
  * - Verwaist wird ein Prüfen, Testen oder Abrufen zum Fehler (erneut versuchen schadet nicht), ebenso eine
  *   Echtübermittlung, die ERiC noch nicht hatte. Danach ist sie „unklar“: ERiC kann sie schon an ELSTER übergeben haben,
  *   die Antwort ist verloren. Automatisch wiederholt wird sie nie; erneut senden lässt sie sich erst, wenn der Nutzer sie
- *   geklärt hat (unklar.ts).
+ *   geklärt hat (unklar.ts). Dasselbe gilt ohne Neustart, wenn ERiC nicht antwortet oder sich eine angenommene
+ *   Übermittlung nicht speichern lässt (#3825, `alsUnklarMelden`).
  */
 
 type Vorgang = (typeof schema.elsterJobs.$inferSelect)["operation"];
+
+/** Was von der Antwort von ERiC am Auftrag steht */
+export type ElsterAntwort = Pick<ElsterResult, "ok" | "code" | "message"> & { transferTicket: string | null };
 
 /** Antwort der Server-Funktion; `ergebnis` gibt es nur für den Typ, damit die Oberfläche weiß, was am Ende kommt */
 export interface Auftrag<R> {
@@ -45,16 +50,42 @@ export const UNKLAR =
   "Der Server wurde während der Übermittlung neu gestartet. Ob ELSTER die Daten erhalten hat, ist unbekannt. Frag beim Empfänger nach, bevor du erneut sendest.";
 const ABGEBROCHEN = "Der Server wurde während des Vorgangs neu gestartet. Bitte erneut versuchen.";
 
+/** Womit ein Auftrag endet, dessen Echtübermittlung der Nutzer klären muss */
+export interface UnklarerAusgang {
+  message: string;
+  /** Was ERiC dazu meldete; mit `ok` hat ELSTER die Daten angenommen */
+  result: ElsterAntwort;
+  /** Der Sendestand, ergänzt um die Antwort von ERiC */
+  ciphertext: Buffer;
+}
+
+interface Lauf {
+  id: string;
+  unklar?: UnklarerAusgang;
+}
+
 /**
  * Der Auftrag, zu dem die gerade laufende Arbeit gehört; das Gateway hält an ihm fest, was es sendet (unklar.ts). Auf
  * globalThis wie in db/actor.ts, weil Nitro-Plugins und SSR-Bundle je eine Kopie dieser Datei haben: Fände das Gateway den
  * Auftrag nicht, wäre nach einem Neustart nichts zu klären.
  */
 const KEY = Symbol.for("haben.elsterAuftrag");
-const store = globalThis as { [KEY]?: AsyncLocalStorage<string> };
-store[KEY] ??= new AsyncLocalStorage<string>();
+const store = globalThis as { [KEY]?: AsyncLocalStorage<Lauf> };
+store[KEY] ??= new AsyncLocalStorage<Lauf>();
 const arbeitVon = store[KEY];
-export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore();
+export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore()?.id;
+
+/**
+ * Der laufende Auftrag endet unklar statt als Fehler, sobald seine Arbeit scheitert. Nur im Speicher, damit es auch gilt,
+ * wenn die Datenbank gerade weg ist und der Fehler unterwegs umverpackt wird.
+ */
+export function alsUnklarMelden(ausgang: UnklarerAusgang): void {
+  const lauf = arbeitVon.getStore();
+  if (lauf) lauf.unklar = ausgang;
+}
+
+/** Abschlüsse, die noch nicht in der Datenbank stehen; scheitert das Speichern, holt `verwaisteAbschliessen` es damit nach */
+const offeneAbschluesse = new Map<string, Abschluss>();
 
 /**
  * Startet `arbeit` im Hintergrund und gibt die ID des Auftrags zurück, sobald er angelegt ist. Läuft für `schluessel`
@@ -88,7 +119,9 @@ export async function starteAuftrag<R>(options: { schluessel: string; vorgang: V
       gestartet = true;
       angelegtMelden();
       // Ein Fehler der Arbeit endet im Auftrag, nicht in der Transaktion: Sie hält nur die Sperre
-      await abschliessen(id, actor, await arbeitVon.run(id, () => ausfuehren(options.arbeit)));
+      const lauf: Lauf = { id };
+      offeneAbschluesse.set(id, await arbeitVon.run(lauf, () => ausfuehren(lauf, options.arbeit)));
+      await abschliessen(id, actor);
     } finally {
       aktiveAuftraege.delete(id);
     }
@@ -112,23 +145,29 @@ export async function starteAuftrag<R>(options: { schluessel: string; vorgang: V
   }
 }
 
-type Abschluss = { status: "completed"; result: unknown } | { status: "error"; message: string };
+type Abschluss =
+  | { status: "completed"; result: unknown; ciphertext: null }
+  | { status: "error"; message: string; ciphertext: null }
+  | ({ status: "unknown" } & UnklarerAusgang);
 
-async function ausfuehren(arbeit: () => Promise<unknown>): Promise<Abschluss> {
+async function ausfuehren(lauf: Lauf, arbeit: () => Promise<unknown>): Promise<Abschluss> {
   try {
-    return { status: "completed", result: (await arbeit()) ?? null };
+    return { status: "completed", result: (await arbeit()) ?? null, ciphertext: null };
   } catch (error) {
-    return { status: "error", message: userMessage(error) ?? reportInternalError("ELSTER-Auftrag", error) };
+    if (lauf.unklar) return { status: "unknown", ...lauf.unklar };
+    return { status: "error", message: userMessage(error) ?? reportInternalError("ELSTER-Auftrag", error), ciphertext: null };
   }
 }
 
-function abschliessen(id: string, actor: string, abschluss: Abschluss) {
-  return withActor(actor, (tx) =>
+async function abschliessen(id: string, actor: string) {
+  const abschluss = offeneAbschluesse.get(id);
+  await withActor(actor, (tx) =>
     tx
       .update(schema.elsterJobs)
-      .set({ ...abschluss, ciphertext: null, finishedAt: new Date() })
+      .set({ ...abschluss, finishedAt: new Date() })
       .where(eq(schema.elsterJobs.id, id)),
   );
+  offeneAbschluesse.delete(id);
 }
 
 /** Der Auftrag, der für `schluessel` gerade läuft; ein zweiter Klick wartet auf ihn */
@@ -214,10 +253,11 @@ export async function verwaisteAbschliessen({
       if (!stand) return 0;
       await tx
         .update(schema.elsterJobs)
-        .set({ ...verwaistAls(stand), finishedAt: new Date() })
+        .set({ ...(offeneAbschluesse.get(auftrag.id) ?? verwaistAls(stand)), finishedAt: new Date() })
         .where(eq(schema.elsterJobs.id, auftrag.id));
       return 1;
     });
+    if (geschlossen) offeneAbschluesse.delete(auftrag.id);
     verwaist += geschlossen;
   }
   return verwaist;
