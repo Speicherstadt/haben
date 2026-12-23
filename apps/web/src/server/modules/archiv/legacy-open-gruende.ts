@@ -13,6 +13,7 @@ import type { LegacyFileState } from "../../db/schema.ts";
 import type { schema } from "../../db/index.ts";
 import { takeoverFileIssue } from "./dateistand.ts";
 import { VAT_REASON, vatPaymentBlocker } from "./legacy-open-ust.ts";
+import type { PositionsProblem } from "./legacy-open-positionen.ts";
 import type { NonDeductible } from "./sevdesk-kategorie.ts";
 
 type LegacyVoucher = typeof schema.lexofficeVouchers.$inferSelect;
@@ -98,13 +99,17 @@ function neutralBlocker(voucher: LegacyVoucher, accountKinds: AccountKinds, rech
  */
 const NON_DEDUCTIBLE_REASONS: Record<NonNullable<NonDeductible>, string> = {
   ganz: "Ganz nicht abzugsfähige Bewirtung – Haben zöge 70 % als Betriebsausgabe ab; das Konto in sevDesk prüfen und die Buchung mit der Steuerberatung klären",
+  anteil:
+    "Mehr als 30 % der Bewirtung stehen auf dem Konto der nicht abzugsfähigen – Haben zöge 70 % der ganzen Bewirtung ab; in sevDesk prüfen und von Hand erfassen, sonst mit der Steuerberatung klären",
   unklar:
     "Bewirtung unklar – sevDesk nennt zum Konto die Nummern für abziehbare und für nicht abzugsfähige Bewirtung; in sevDesk prüfen, abziehbare von Hand erfassen, sonst mit der Steuerberatung klären",
 };
 
-/** Mehrere Kategorien, die nicht zu den Beträgen passen (takeoverPositions): Eine für alles stünde nach dem Übernehmen gesperrt in der EÜR */
-const mismatchReason = (voucher: LegacyVoucher) =>
-  `Kategorien der Positionen passen nicht zu Netto und Steuersatz des Belegs – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
+/** Mehrere Kategorien, die sich nicht aufteilen lassen (takeoverPositions): Eine für alles stünde nach dem Übernehmen gesperrt in der EÜR */
+const POSITIONS_REASONS: Record<NonNullable<PositionsProblem>, string> = {
+  amounts: "Kategorien der Positionen passen nicht zu Netto und Steuersatz des Belegs",
+  unsplit: "Mehrere Kategorien ohne Betrag je Kategorie",
+};
 
 /**
  * Gutschriften übernimmt Haben nach ihrer Richtung (legacy-open-uebernahme.ts): die eines Lieferanten als Beleg mit negativen
@@ -133,7 +138,7 @@ export interface BlockerInput {
   /** Nicht abziehbare Bewirtung aus sevDesk ohne abziehbare daneben (nonDeductible in sevdesk-kategorie.ts) */
   nonDeductible: NonDeductible;
   /** Kategorien der Positionen eines Ausgabebelegs lassen sich nicht übernehmen (takeoverPositions) */
-  positionsMismatch: boolean;
+  positionsProblem: PositionsProblem;
   /** Am Tag nach dem Stichtag, an dem Haben die Übernahme bucht */
   gewinnermittlung: Gewinnermittlungsart;
 }
@@ -150,7 +155,7 @@ export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string 
     effectiveGross,
     accountingTypeUnclear,
     nonDeductible,
-    positionsMismatch,
+    positionsProblem,
     gewinnermittlung,
   } = input;
   const vat = vatPaymentBlocker(voucher, accountKinds);
@@ -160,7 +165,8 @@ export function blockerFor(voucher: LegacyVoucher, input: BlockerInput): string 
   if (voucher.currency !== "EUR") return "Fremdwährung";
   if (voucher.date > cutoff) return "nach dem Stichtag ausgestellt – gehört in die Bücher von Haben; dort als Rechnung bzw. Beleg erfassen";
   if (nonDeductible && gewinnermittlung === "euer") return NON_DEDUCTIBLE_REASONS[nonDeductible];
-  if (positionsMismatch && gewinnermittlung === "euer") return mismatchReason(voucher);
+  if (positionsProblem && gewinnermittlung === "euer")
+    return `${POSITIONS_REASONS[positionsProblem]} – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;
   const type = typeBlocker(voucher.type, accountingTypeUnclear);
   if (type) return type;
   if (state.issue) return `Stand am Stichtag unklar (${state.issue}) – in ${sourceLabel(voucher.source)} prüfen und von Hand erfassen`;

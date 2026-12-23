@@ -143,6 +143,17 @@ export function belegTeilzahlung(
   return summe;
 }
 
+/** Übernommener Posten, dessen Buchung sich nicht nachbauen lässt (uebernommeneZeilen): Seine Zahlung fehlt in der EÜR */
+export async function nachbauHinweis(q: Db | Tx, typ: "invoice" | "document", id: string): Promise<string> {
+  if (typ === "invoice") {
+    const [invoice] = await q.select({ number: schema.invoices.number }).from(schema.invoices).where(eq(schema.invoices.id, id));
+    return `Übernommene Rechnung ${invoice?.number ?? id}: Die Summen lassen sich nicht lesen, ihre Zahlung fehlt in der EÜR.`;
+  }
+  const d = schema.documents;
+  const [doc] = await q.select({ number: d.invoiceNumber, supplier: d.supplierName }).from(d).where(eq(d.id, id));
+  return `Übernommener Beleg ${doc?.number || doc?.supplier || id}: Eine Position hat keine Kategorie, seine Zahlung fehlt in der EÜR.`;
+}
+
 /**
  * Zeilen, die Haben für eine aus Lexoffice übernommene Rechnung bzw. einen übernommenen Beleg buchen würde: Deren Buchung
  * steht gegen den Saldenvortrag (Erlös bzw. Aufwand stehen in den alten Büchern), in Haben fließt aber erst die Zahlung.

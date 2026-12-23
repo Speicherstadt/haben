@@ -444,6 +444,19 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege mit einer Kategorie
     ]);
   });
 
+  it("ein übernommener Beleg ohne lesbare Kategorie steht mit Hinweis in der EÜR, statt still zu fehlen", async () => {
+    const doc = await takeOver(await sevdesk("P-20", [["buero", 19, 10_000, 1_900]]));
+    await pay(doc.id, 11_900);
+    expect((await reports.euerForYear(2026)).importHinweise).toBeUndefined();
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update document_splits set category = null where document_id = ${doc.id}`;
+    });
+    const hinweis = expect.stringMatching(/P-20.*fehlt/);
+    expect((await reports.euerForYear(2026)).importHinweise).toEqual([hinweis]);
+    expect((await abgleich.euerAbgleich(2026)).hinweise).toContainEqual(hinweis);
+  });
+
   it("Lexoffice mit § 13b: die Position steht wie die Beträge beim Satz 0", async () => {
     const id = await lexoffice(
       "L-2",

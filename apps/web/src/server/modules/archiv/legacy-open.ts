@@ -193,7 +193,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
         effectiveGross: v.effectiveGross,
         accountingTypeUnclear: v.accountingTypeUnclear,
         nonDeductible: nonDeductible(v, accountCategories),
-        positionsMismatch: v.direction === "ausgabe" && takeoverPositions(v, accountCategories).mismatch,
+        positionsProblem: v.direction === "ausgabe" ? takeoverPositions(v, accountCategories).problem : null,
       }) ??
       (!takenOver && journalCovered.has(v.id)
         ? "Quelljournal bereits übernommen: Forderungen und Verbindlichkeiten vor einer weiteren Eröffnungsbuchung abgleichen."

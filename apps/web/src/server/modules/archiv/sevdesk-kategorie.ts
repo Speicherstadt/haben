@@ -181,9 +181,10 @@ export function sevdeskExpenseCategories(
 /**
  * Beleg mit einer Position auf dem Konto der nicht abziehbaren Bewirtung (SKR03 4654, SKR04 6644), ohne dass eine abziehbare (4650 /
  * 6640) danebensteht. Neben ihr ist das Konto nur die Aufteilung 70 zu 30, die Haben aus der ganzen Bewirtung selbst rechnet.
- * „unklar“, wenn sevDesk zu einem der Konten beide Nummern genannt hat; null = nicht betroffen.
+ * „anteil“, wenn dort mehr als diese 30 % stehen: Haben zöge auch davon 70 % ab. „unklar“, wenn sevDesk zu einem der Konten beide
+ * Nummern genannt hat; null = nicht betroffen.
  */
-export type NonDeductible = "ganz" | "unklar" | null;
+export type NonDeductible = "ganz" | "anteil" | "unklar" | null;
 
 type SevdeskVoucher = Pick<typeof schema.lexofficeVouchers.$inferSelect, "source" | "direction" | "raw"> & {
   /** effectivePositions */
@@ -193,11 +194,16 @@ type SevdeskVoucher = Pick<typeof schema.lexofficeVouchers.$inferSelect, "source
 export function nonDeductible(voucher: SevdeskVoucher, known: SevdeskAccountCategories): NonDeductible {
   if (voucher.source !== "sevdesk" || voucher.direction !== "ausgabe") return null;
   const accounts = accountsOfCategories(voucher.positions, sevdeskPositionAccountsOf(voucher.raw)) ?? [];
-  const withAmount = accounts.filter((_, i) => voucher.positions[i]!.net !== 0 || voucher.positions[i]!.tax !== 0);
-  const flags = withAmount.flatMap((account) => {
-    const category = account ? resolve(account, known, sevAccountCategory) : null;
-    return category?.art === "ausgabe" && category.kategorie === "bewirtung" ? [category.nichtAbziehbar] : [];
+  const entertainment = accounts.flatMap((account, i) => {
+    const { net, tax } = voucher.positions[i]!;
+    const category = account && (net !== 0 || tax !== 0) ? resolve(account, known, sevAccountCategory) : null;
+    return category?.art === "ausgabe" && category.kategorie === "bewirtung" ? [{ net, nonDeductible: category.nichtAbziehbar }] : [];
   });
-  if (flags.length === 0 || !flags.every(Boolean)) return null;
-  return flags.includes("unklar") ? "unklar" : "ganz";
+  const blocked = entertainment.filter((p) => p.nonDeductible);
+  if (blocked.length === 0) return null;
+  if (blocked.length === entertainment.length) return blocked.some((p) => p.nonDeductible === "unklar") ? "unklar" : "ganz";
+  // sevDesk rundet je Position: ein Cent je Position Spielraum
+  const total = Math.abs(entertainment.reduce((s, p) => s + p.net, 0));
+  const share = Math.abs(blocked.reduce((s, p) => s + p.net, 0));
+  return share * 10 > total * 3 + entertainment.length * 10 ? "anteil" : null;
 }

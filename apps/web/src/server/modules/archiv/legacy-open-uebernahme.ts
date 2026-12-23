@@ -11,7 +11,7 @@ import { schreibePositionen } from "../belege/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { referencedInvoice } from "./legacy-gutschrift-bezug.ts";
 import { sourceLabel } from "./legacy-open-gruende.ts";
-import { takeoverPositions, type PositionedVoucher } from "./legacy-open-positionen.ts";
+import { takeoverPositions, type PositionedVoucher, type PositionsProblem } from "./legacy-open-positionen.ts";
 import { vorsteuerDerUebernahme, type VorsteuerMeldung } from "./legacy-open-vorsteuer.ts";
 import type { OpenLegacyItem } from "./legacy-open.ts";
 
@@ -258,7 +258,10 @@ function documentNote(voucher: LegacyVoucher, meldung: VorsteuerMeldung): string
 }
 
 /** Ohne EÜR hält blockerFor einen solchen Beleg nicht an (takeoverPositions) */
-const MISMATCH_NOTE = "Die Kategorien der Positionen passen nicht zu den Beträgen, deshalb steht alles in der Kategorie der größten Position.";
+const POSITIONS_NOTES: Record<NonNullable<PositionsProblem>, string> = {
+  amounts: "Die Kategorien der Positionen passen nicht zu den Beträgen, deshalb steht alles in der Kategorie der größten Position.",
+  unsplit: "Das bisherige Programm nennt mehrere Kategorien ohne Betrag je Kategorie, deshalb steht alles in einer.",
+};
 
 async function takeOverDocument(
   actor: string,
@@ -268,7 +271,7 @@ async function takeOverDocument(
 ): Promise<{ kind: "document"; id: string }> {
   const file = files.find((f) => f.mimeType === "application/pdf") ?? files[0];
   if (!file) throw new TakeoverError("Zu diesem Beleg fehlt die Datei.");
-  const { positions, mismatch } = takeoverPositions(voucher, await sevdeskAccountCategoriesFor([voucher]));
+  const { positions, problem } = takeoverPositions(voucher, await sevdeskAccountCategoriesFor([voucher]));
   return withActor(actor, async (tx) => {
     const covering = await lockedCovering(tx, voucher, cutoff);
     const company = await openBooks(tx);
@@ -290,7 +293,7 @@ async function takeOverDocument(
         documentDate: voucher.date,
         dueDate: voucher.dueDate,
         payment: "bank",
-        note: mismatch ? `${documentNote(voucher, meldung)} ${MISMATCH_NOTE}` : documentNote(voucher, meldung),
+        note: problem ? `${documentNote(voucher, meldung)} ${POSITIONS_NOTES[problem]}` : documentNote(voucher, meldung),
         net: voucher.net,
         tax: voucher.tax,
         gross: voucher.gross,
