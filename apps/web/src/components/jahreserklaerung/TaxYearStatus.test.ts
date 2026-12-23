@@ -61,10 +61,12 @@ describe("TaxYearStatus", () => {
   // Haben sendet und vermerkt sie im Einzelunternehmen nicht (#3638)
   it("nimmt im Einzelunternehmen auch eine nötige Gewerbesteuererklärung aus", () => {
     const fertig = { ust: gesendet, euer: vermerkt, gbr: null, est: { gewinn: 100 } };
-    const mit = (erklaerungsgruende: string[]) => html({ ...fertig, einzelGewerbesteuer: { steuer: { erklaerungsgruende } } });
+    const mit = (erklaerungsgruende: string[], gespeichert = true) => html({ ...fertig, einzelGewerbesteuer: { gespeichert, steuer: { erklaerungsgruende } } });
     expect(mit(["gewerbeertrag"])).toContain("ohne Einkommen- und Gewerbesteuer");
     expect(mit([])).toContain("ohne Einkommensteuer");
     expect(html({ ...fertig, einzelGewerbesteuer: null })).toContain("ohne Einkommensteuer");
+    // Den Gewerbeverlust aus einem Vorschlag hat noch niemand mit dem Bescheid verglichen
+    expect(mit([], false)).toContain("ohne Einkommen- und Gewerbesteuer");
     // Ohne Hebesatz oder mit mehreren Betrieben weiß Haben nicht, ob sie nötig ist
     expect(html({ ...fertig, einzelGewerbesteuer: { steuer: null } })).toContain("ohne Einkommen- und Gewerbesteuer");
   });
