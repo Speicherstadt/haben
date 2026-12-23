@@ -196,6 +196,12 @@ describe("jeder Posten nur einmal (#3739)", () => {
     expect(verteilt(umsaetze, belege)).toEqual(Object.fromEntries(nummern.map((n) => [`U${n + 1}`, `B${n}`])));
   });
 
+  it("auch wenn erst ein späterer Tausch den früheren möglich macht", () => {
+    const items = [beleg("B-1", "2026-12-01", { dueDate: "2026-12-23" }), beleg("B-2", "2026-12-02"), beleg("B-3", "2026-12-03", { dueDate: "2026-12-20" })];
+    const zahlungen = [umsatz("U-1", "2026-12-02"), umsatz("U-2", "2026-12-03"), umsatz("U-3", "2026-12-20")];
+    expect(verteilt(zahlungen, items)).toEqual({ "U-1": "B-1", "U-2": "B-2", "U-3": "B-3" });
+  });
+
   it("eine spätere Zahlung an jemand anderen nimmt keiner den näheren Beleg", () => {
     const kiosk = umsatz("kiosk", "2026-12-20", { counterpartyName: "Kiosk am Markt" });
     expect(verteilt([umsatz("bus", "2026-12-04"), kiosk], zwei)).toEqual({ bus: "F-1002", kiosk: "F-1001" });
@@ -236,6 +242,22 @@ describe("jeder Posten nur einmal (#3739)", () => {
     const dollar = beleg("D-1", "2026-12-01", { currency: "USD", partyIbans: [iban], open: -10_000 });
     const karte = umsatz("karte", "2026-12-02", { amount: -10_150, counterpartyIban: iban });
     expect(verteilt([karte, umsatz("fremd", "2026-12-20", { amount: -10_000, counterpartyName: "Unbekannt" })], [dollar]).karte).toBe("D-1");
+  });
+
+  it("ist der genaue Treffer vergeben, geht ein besserer mit Kursdifferenz vor dem Beleg eines Fremden, und der bleibt frei", () => {
+    const iban = "DE02100100100006820101";
+    const bus = { partyIbans: [iban] };
+    const items = [
+      beleg("B-1", "2026-12-01", bus),
+      beleg("D-1", "2026-12-01", { ...bus, currency: "USD", open: -1330 }),
+      beleg("K-1", "2026-11-20", { partyName: "Kiosk am Markt" }),
+    ];
+    const zahlungen = [umsatz("spaeter", "2026-12-03", { counterpartyIban: iban }), umsatz("naeher", "2026-12-02", { counterpartyIban: iban })];
+    expect(verteilt(zahlungen, items)).toEqual({ spaeter: "D-1", naeher: "B-1" });
+    const unbekannt = umsatz("unbekannt", "2026-12-20", { counterpartyName: "Unbekannt" });
+    const alle = verteile([...zahlungen, unbekannt], items);
+    expect(alle.get("spaeter")!.map((v) => v.item.id)).toEqual(["D-1"]);
+    expect(alle.get("unbekannt")!.map((v) => v.item.id)).toEqual(["K-1"]);
   });
 
   it("eine Zahlung mit Skonto belegt keine zweite Rechnung", () => {
