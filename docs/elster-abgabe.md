@@ -91,7 +91,7 @@ Endet der Server oder ERiC beim echten Senden ohne Antwort von ELSTER, weiß Hab
 - Die Wege über Mein ELSTER (**XML für Mein ELSTER**, **Für ELSTER kopieren**, Ausfüllliste) fehlen, damit die Abgabe nicht doppelt ankommt.
 - **Nur prüfen** und die Testübermittlung gehen weiter.
 
-So klärst du es. Ist sie nur **nicht gespeichert**, entfällt die Nachfrage: Im Dialog steht das Transferticket schon als Nachweis, du klickst nur noch **Als übermittelt vermerken**. Wieder freigeben lässt sie sich nicht, sonst ginge sie doppelt hinaus. Nur wenn Haben den gesendeten Stand nicht mehr entschlüsseln kann, etwa nach einem Wechsel des Schlüssels, fragt der Dialog wie sonst nach dem Ergebnis.
+So klärst du es. Ist sie nur **nicht gespeichert**, entfällt die Nachfrage: Im Dialog steht das Transferticket schon als Nachweis, du klickst nur noch **Als übermittelt vermerken**. Wieder freigeben lässt sie sich nicht, sonst ginge sie doppelt hinaus.
 
 1. Beim Finanzamt nachfragen, ob die Abgabe angekommen ist, bei der Zusammenfassenden Meldung beim Bundeszentralamt für Steuern.
 2. **Klären** öffnen und das Ergebnis wählen:
@@ -99,6 +99,8 @@ So klärst du es. Ist sie nur **nicht gespeichert**, entfällt die Nachfrage: Im
     - **Nicht angekommen:** Das Senden ist wieder frei. Lag die Abgabe doch schon vor, ist sie danach doppelt. Der abgebrochene Versuch steht mit deinem Nachweis als Fehler im Verlauf.
 3. Als **Nachweis** eintragen, wer es wann bestätigt hat, etwa „Telefonat mit dem Finanzamt am 23.12.2026“.
 4. **Als übermittelt vermerken** oder **Senden wieder freigeben** klicken.
+
+Kann Haben den gesendeten Stand nicht mehr entschlüsseln, etwa nach einem Wechsel des Schlüssels, lässt er sich nicht nachtragen, und der Dialog fragt nach dem Ergebnis. Wähle dann auch für eine angekommene Abgabe **Nicht angekommen**, nenne im Nachweis das Transferticket oder den bestätigten Eingang und vermerke sie danach als außerhalb von Haben abgegeben. Sende sie nicht erneut, sonst ist sie doppelt.
 
 Ergebnis, Nachweis, Name und Zeit stehen im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll).
 

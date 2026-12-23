@@ -52,6 +52,25 @@ describe.skipIf(!testDatabaseUrl)("Auftrag über zwei Kopien des Moduls (Postgre
     expect(await ende(gestartet)).toEqual({ status: "unklar", meldung: "Ausgang offen." });
   });
 
+  it("die zweite Kopie lässt einen Auftrag stehen, der in der ersten noch läuft, auch ohne Sperrverbindung (#3825)", async () => {
+    let fertig = () => {};
+    const arbeit = new Promise<void>((resolve) => {
+      fertig = resolve;
+    });
+    const gestartet = await starten("laeuft", () => arbeit);
+    const sperren = sql`select pid from pg_locks where locktype = 'advisory' and granted and database = (select oid from pg_database where datname = current_database())`;
+    // Neustart der Datenbank: Die Verbindung, die den Auftrag sperrt, endet
+    await sql`select pg_terminate_backend(pid) from (${sperren}) gehalten`;
+    await expect.poll(async () => (await sql`select count(*)::int as n from (${sperren}) gehalten`)[0]!.n).toBe(0);
+    try {
+      expect(await zweite.verwaisteAbschliessen()).toBe(0);
+      expect(await erste.auftragStand(gestartet.auftrag)).toEqual({ status: "laeuft" });
+    } finally {
+      fertig();
+    }
+    expect(await ende(gestartet)).toMatchObject({ status: "fertig" });
+  });
+
   it("die zweite Kopie holt den Abschluss nach, den die erste nicht speichern konnte (#3825)", async () => {
     await sql`create function test_nicht_speichern() returns trigger language plpgsql as $$ begin raise exception 'Datenbank weg'; end $$`;
     await sql`create trigger test_nicht_speichern before update on elster_jobs for each row when (new.status <> 'running') execute function test_nicht_speichern()`;

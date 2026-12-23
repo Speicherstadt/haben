@@ -43,7 +43,6 @@ const sperre = (id: string) => `haben.elster-auftrag.${id}`;
 
 // Pool: 10 Verbindungen. Auftrag und Sendesperre halten je eine; Arbeit und Statusabfragen brauchen weitere.
 // Mehr Arbeit wird sofort abgelehnt, statt die HTTP-Anfrage auf eine freie Verbindung warten zu lassen.
-const aktiveAuftraege = new Set<string>();
 const MAX_AUFTRAEGE = 2;
 
 export const UNKLAR =
@@ -81,14 +80,17 @@ export class UnklarError extends UserError {
 const unklarerAusgang = (error: unknown) => (error instanceof Error ? (error as Partial<UnklarError>)[AUSGANG] : undefined);
 
 const KEY = Symbol.for("haben.elsterAuftrag");
-const store = globalThis as { [KEY]?: { arbeitVon: AsyncLocalStorage<string>; offeneAbschluesse: Map<string, Abschluss> } };
-store[KEY] ??= { arbeitVon: new AsyncLocalStorage(), offeneAbschluesse: new Map() };
+const store = globalThis as {
+  [KEY]?: { arbeitVon: AsyncLocalStorage<string>; aktiveAuftraege: Set<string>; offeneAbschluesse: Map<string, Abschluss> };
+};
+store[KEY] ??= { arbeitVon: new AsyncLocalStorage(), aktiveAuftraege: new Set(), offeneAbschluesse: new Map() };
 /**
  * - `arbeitVon`: der Auftrag, zu dem die gerade laufende Arbeit gehört. Das Gateway hält an ihm fest, was es sendet
  *   (unklar.ts); fände es ihn nicht, wäre nach einem Neustart nichts zu klären.
+ * - `aktiveAuftraege`: welche Arbeit hier noch läuft. Sonst schlösse die andere Kopie sie ab, wenn die Sperrverbindung weg ist.
  * - `offeneAbschluesse`: was noch nicht in der Datenbank steht. Scheitert das Speichern, holt `verwaisteAbschliessen` es nach.
  */
-const { arbeitVon, offeneAbschluesse } = store[KEY];
+const { arbeitVon, aktiveAuftraege, offeneAbschluesse } = store[KEY];
 export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore();
 
 /**

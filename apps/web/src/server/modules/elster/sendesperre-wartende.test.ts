@@ -106,6 +106,42 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
     expect(await ende(a)).toMatchObject({ status: "fehler" });
   });
 
+  it("ein Auftrag, der während der Prüfung unklar endet, fällt trotzdem auf", async () => {
+    const { db } = await import("../../db/index.ts");
+    const { unklareAblehnen } = await import("./unklar.ts");
+    const lockKey = elster.SPERRE.nachricht("nachricht");
+    const [job] = await sql`insert into elster_jobs (id, key, operation, lock_key, title, handed_over_at, ciphertext)
+      values (gen_random_uuid(), 'k', 'send', ${lockKey}, 'Nachricht', now(), '\\x01') returning id`;
+    // Der Auftrag läuft: Eine eigene Verbindung hält seine Sperre
+    const laeuft = await sql.reserve();
+    await laeuft`select pg_advisory_lock(hashtext(${`haben.elster-auftrag.${job!.id}`}))`;
+    // Sobald eine Abfrage ihn nicht findet, endet er unklar: Eine zweite, die nur laufende sucht, fände ihn dann auch nicht
+    const select = db.select.bind(db);
+    vi.spyOn(db, "select").mockImplementation(((...felder: Parameters<typeof select>) => {
+      const abfrage = select(...felder);
+      const from = abfrage.from.bind(abfrage) as (tabelle: unknown) => { execute: () => Promise<unknown[]> };
+      return Object.assign(abfrage, {
+        from: (tabelle: unknown) => {
+          const query = from(tabelle);
+          const lesen = query.execute;
+          return Object.assign(query, {
+            execute: async () => {
+              const zeilen = await lesen();
+              if (zeilen.length === 0) await sql`update elster_jobs set status = 'unknown', message = 'x', finished_at = now() where id = ${job!.id}`;
+              return zeilen;
+            },
+          });
+        },
+      });
+    }) as never);
+    try {
+      await expect(unklareAblehnen(lockKey)).rejects.toThrow("Kläre das zuerst an der Abgabe");
+    } finally {
+      await laeuft`select pg_advisory_unlock_all()`;
+      laeuft.release();
+    }
+  });
+
   it("ein Vermerk wartet auf eine Dauerfristverlängerung ohne Antwort und schreibt sie nicht fest", async () => {
     const { client, gesendet } = eric(ZEITGRENZE);
     const angaben = { year: 2026, sondervorauszahlung: 400_000, berichtigt: false };
