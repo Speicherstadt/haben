@@ -197,7 +197,7 @@ export {
   withCustomLayout,
 } from "./layouts.ts";
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
-export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
+export { CustomerNumberError, customerNumbering, highestCustomerNumber, saveCustomerNumbering } from "./customer-numbers.ts";
 export {
   naechstePersonenkonten,
   personenkontoBelegtVon,
