@@ -116,7 +116,7 @@ export function compose(
   sichtbar = false,
   { eingabe, binaer, zeitlimit }: Pick<AusfuehrenOptionen, "eingabe" | "binaer" | "zeitlimit"> = {},
 ): Promise<Ergebnis> {
-  return k.ausfuehren(["docker", "compose", ...args], {
+  const lauf = k.ausfuehren(["docker", "compose", ...args], {
     cwd: dir,
     env: umgebungFuerDocker(k.shell),
     // Bei --json darf auch docker nichts auf stdout schreiben.
@@ -124,6 +124,12 @@ export function compose(
     eingabe,
     ...(binaer ? { binaer } : {}),
     ...(zeitlimit === undefined ? {} : { zeitlimit }),
+  });
+  if (!sichtbar || !k.json) return lauf;
+  // Die abgefangene Meldung nicht verschlucken, sonst fehlt der Grund des Fehlers.
+  return lauf.then((r) => {
+    if (r.code !== 0 && r.stderr.trim() !== "") k.fehler(r.stderr.trimEnd());
+    return r;
   });
 }
 

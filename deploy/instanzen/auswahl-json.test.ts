@@ -33,6 +33,16 @@ describe("--json", () => {
     expect(direkt).toEqual([]);
   });
 
+  it("gibt bei --json die Meldung von Docker auf stderr weiter, wenn ein sichtbarer Aufruf scheitert", async () => {
+    const ausfuehren = t.docker.ausfuehren;
+    t.docker.ausfuehren = async (befehl, optionen) =>
+      befehl.includes("pull") ? { code: 1, stdout: "", stderr: "toomanyrequests: pull rate limit" } : ausfuehren(befehl, optionen);
+    const r = await t.lauf("neu", "nord", "nord.example.de", "--json");
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("toomanyrequests");
+  });
+
   it("zeigt in liste nur die drei öffentlichen Werte, auch mit Betreiber und SSO", async () => {
     expect(JSON.parse((await t.lauf("liste", "--json")).stdout)).toEqual({ schema: 1, instanzen: [] });
     t.eingabe("sehr-geheim");
