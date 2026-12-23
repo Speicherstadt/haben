@@ -4,6 +4,7 @@ import {
   gewerbesteuer,
   GEWST_FREIBETRAG_PERSONENGESELLSCHAFT,
   gewinnermittlungImJahr,
+  gewstAusMessbetrag,
   gewstErklaerungsgruende,
   hinzurechnungAusEuer,
   hinzurechnungAusSalden,
@@ -22,7 +23,7 @@ import { gewerbesteuerAngabenSchema, gewstAngabenFor, gewstAngabenSpeichern, gew
  * Gewerbesteuer im gewerblichen Einzelunternehmen (#3638): Gewinn wie unter „Für die Einkommensteuer“ (Anlage EÜR oder
  * steuerlicher Bilanzgewinn), Hinzurechnung aus den Ausgaben der EÜR wie bei der GbR oder aus den Salden wie bei der GmbH,
  * Freibetrag für natürliche Personen (§ 11 Abs. 1 Satz 3 Nr. 1 GewStG). Dazu Messbetrag und Gewerbesteuer für die Anlage G
- * (§ 35 Abs. 1 EStG): laut Bescheid, ohne Eintrag laut dieser Rechnung. Die Ermäßigung selbst rechnet Haben nicht. Die Angaben
+ * (§ 35 Abs. 1 EStG): laut Bescheid, ohne Eintrag gerechnet. Die Ermäßigung selbst rechnet Haben nicht. Die Angaben
  * stehen je Jahr in corporate_tax_inputs unter „einzelGewerbesteuer“.
  */
 
@@ -79,11 +80,13 @@ export async function einzelGewerbesteuerJahr(year: number, gewinn: Cents) {
   const { angaben, gespeichert } = await gewstAngabenFor(SCHLUESSEL, einzelGewerbesteuerAngabenSchema, year, (jahr, a) => rechne(company, jahr, a));
   if (!angaben) return leer;
   const steuer = await rechne(company, year, angaben, gewinn);
+  // Ohne Gewerbesteuerbescheid rechnet auch die Gemeinde mit dem festgesetzten Messbetrag (§ 16 Abs. 1 GewStG)
+  const messbetrag = lautBescheid(angaben.messbetragBescheid, steuer.messbetrag);
   return {
     ...leer,
     angaben,
     gespeichert,
     steuer,
-    anlageG: { messbetrag: lautBescheid(angaben.messbetragBescheid, steuer.messbetrag), gewst: lautBescheid(angaben.gewstBescheid, steuer.gewst) },
+    anlageG: { messbetrag, gewst: lautBescheid(angaben.gewstBescheid, gewstAusMessbetrag(messbetrag.betrag, angaben.hebesatz)) },
   };
 }

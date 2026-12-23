@@ -33,7 +33,7 @@ function Rechnung({ year, bilanz, daten }: { year: number; bilanz: boolean; date
   const { eingabe } = useGewstAngaben(year, daten, {
     speichern: (angaben) => save({ data: { year, angaben } }),
     mitMessbetrag: true,
-    ohneBescheid: "Dann steht für Anlage G die eigene Rechnung da.",
+    ohneBescheid: "Dann gilt für Anlage G die Rechnung von Haben.",
   });
   return (
     <>

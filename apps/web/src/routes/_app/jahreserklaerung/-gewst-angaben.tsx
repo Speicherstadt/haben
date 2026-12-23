@@ -1,6 +1,6 @@
 import { formatEuro, HOECHSTER_HEBESATZ, mindestHebesatz, parseEuro, parseWholePercent } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type ChangeEvent, type FormEvent, useState } from "react";
 import { Field } from "../../../components/Field.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
@@ -60,6 +60,27 @@ interface Angaben {
 /** Gleicher Betrag wie gespeichert? Ungültiges gilt als geändert, leer ist `leer` */
 const wieGespeichert = (text: string, gespeichert: number | null, leer: number | null) => (text.trim() ? (parseEuro(text) ?? -1) : leer) === gespeichert;
 
+type Texte = Record<"hebesatz" | "verlustvortrag" | "kuerzungen" | "gewstBescheid" | "messbetragBescheid", string>;
+
+/** Gespeicherte oder vorgeschlagene Angaben als Text der Felder; eine 0 ohne Bescheid bleibt leer */
+const alsText = (a: Angaben | null): Texte => ({
+  hebesatz: a ? String(a.hebesatz) : "",
+  verlustvortrag: euroInput(a?.verlustvortrag || undefined),
+  kuerzungen: euroInput(a?.kuerzungen || undefined),
+  gewstBescheid: euroInput(a?.gewstBescheid ?? undefined),
+  messbetragBescheid: euroInput(a?.messbetragBescheid ?? undefined),
+});
+
+/** Wert laut Bescheid, leer ohne Bescheid */
+const lautBescheid = (text: string) => (text.trim() === "" ? null : betrag(text));
+
+const unveraendert = (texte: Texte, a: Angaben) =>
+  parseWholePercent(texte.hebesatz) === a.hebesatz &&
+  wieGespeichert(texte.verlustvortrag, a.verlustvortrag, 0) &&
+  wieGespeichert(texte.kuerzungen, a.kuerzungen, 0) &&
+  wieGespeichert(texte.gewstBescheid, a.gewstBescheid, null) &&
+  wieGespeichert(texte.messbetragBescheid, a.messbetragBescheid ?? null, null);
+
 /**
  * Angaben zur Gewerbesteuer als Formular, gemeinsam für die GbR (#2542) und das Einzelunternehmen (#3638): `mitMessbetrag` fragt
  * auch nach dem Messbetrag laut Bescheid, `ohneBescheid` sagt, was ohne Bescheid gilt.
@@ -71,13 +92,9 @@ export function useGewstAngaben(
 ) {
   const router = useRouter();
   const { busy, notice, run } = useAction();
-  const [hebesatz, setHebesatz] = useState(daten.angaben ? String(daten.angaben.hebesatz) : "");
-  const [verlustvortrag, setVerlustvortrag] = useState(euroInput(daten.angaben?.verlustvortrag || undefined));
-  const [kuerzungen, setKuerzungen] = useState(euroInput(daten.angaben?.kuerzungen || undefined));
-  const [gewstBescheid, setGewstBescheid] = useState(euroInput(daten.angaben?.gewstBescheid ?? undefined));
-  const [messbetragBescheid, setMessbetragBescheid] = useState(euroInput(daten.angaben?.messbetragBescheid ?? undefined));
+  const [texte, setTexte] = useState(() => alsText(daten.angaben));
   const { form, error, check } = useSubmitCheck(
-    { ...gewstFehler(year, { hebesatz, verlustvortrag, kuerzungen, gewstBescheid }), messbetragBescheid: euroFehler(messbetragBescheid) },
+    { ...gewstFehler(year, texte), messbetragBescheid: euroFehler(texte.messbetragBescheid) },
     { feldregeln: true },
   );
 
@@ -85,11 +102,11 @@ export function useGewstAngaben(
     event.preventDefault();
     if (!check()) return;
     const angaben = {
-      hebesatz: parseWholePercent(hebesatz) ?? 0,
-      verlustvortrag: betrag(verlustvortrag),
-      kuerzungen: betrag(kuerzungen),
-      gewstBescheid: gewstBescheid.trim() === "" ? null : betrag(gewstBescheid),
-      ...(mitMessbetrag ? { messbetragBescheid: messbetragBescheid.trim() === "" ? null : betrag(messbetragBescheid) } : {}),
+      hebesatz: parseWholePercent(texte.hebesatz) ?? 0,
+      verlustvortrag: betrag(texte.verlustvortrag),
+      kuerzungen: betrag(texte.kuerzungen),
+      gewstBescheid: lautBescheid(texte.gewstBescheid),
+      ...(mitMessbetrag ? { messbetragBescheid: lautBescheid(texte.messbetragBescheid) } : {}),
     };
     void run(async () => {
       await speichern(angaben);
@@ -99,17 +116,7 @@ export function useGewstAngaben(
 
   // Der Versand muss sich auf die Zahlen beziehen, die im Formular stehen. Auch ungültige Eingaben
   // dürfen nicht unbemerkt auf den zuletzt gespeicherten Wert zurückfallen.
-  const ungespeichert =
-    busy ||
-    Boolean(
-      daten.angaben &&
-        !(
-          parseWholePercent(hebesatz) === daten.angaben.hebesatz &&
-          wieGespeichert(verlustvortrag, daten.angaben.verlustvortrag, 0) &&
-          wieGespeichert(kuerzungen, daten.angaben.kuerzungen, 0) &&
-          wieGespeichert(gewstBescheid, daten.angaben.gewstBescheid, null)
-        ),
-    );
+  const ungespeichert = busy || Boolean(daten.angaben && !unveraendert(texte, daten.angaben));
   const eingabe = (
     <form ref={form} className="stack" noValidate onSubmit={submit} aria-label="Angaben zur Gewerbesteuer" style={{ maxWidth: 520, gap: 12 }}>
       {daten.angaben && !daten.gespeichert && (
@@ -117,31 +124,14 @@ export function useGewstAngaben(
           Vorschlag aus {year - 1}; damit rechnet die Seite, bis du Angaben für {year} speicherst.
         </p>
       )}
-      <Field label="Hebesatz der Gemeinde (%)" hint={`In ganzen Prozent, ${year} mindestens ${mindestHebesatz(year)} %.`} error={error("hebesatz")}>
-        {(control) => <input {...control} inputMode="numeric" value={hebesatz} onChange={(e) => setHebesatz(e.target.value)} required />}
-      </Field>
-      <Field label={<>Gewerbeverlust zum 31.12.{year - 1}</>} hint="Laut Bescheid über den vortragsfähigen Gewerbeverlust." error={error("verlustvortrag")}>
-        {(control) => <input {...control} inputMode="decimal" value={verlustvortrag} onChange={(e) => setVerlustvortrag(e.target.value)} placeholder="0,00" />}
-      </Field>
-      <Field label="Kürzungen nach § 9 GewStG" hint={kuerzungenHinweis(year)} error={error("kuerzungen")}>
-        {(control) => <input {...control} inputMode="decimal" value={kuerzungen} onChange={(e) => setKuerzungen(e.target.value)} placeholder="0,00" />}
-      </Field>
-      {mitMessbetrag && (
-        <Field
-          label="Steuermessbetrag laut Bescheid"
-          hint={`Aus dem Gewerbesteuermessbescheid des Finanzamts. Leer, solange keiner da ist: ${ohneBescheid}`}
-          error={error("messbetragBescheid")}
-        >
-          {(control) => <input {...control} inputMode="decimal" value={messbetragBescheid} onChange={(e) => setMessbetragBescheid(e.target.value)} />}
-        </Field>
-      )}
-      <Field
-        label="Tatsächlich zu zahlende Gewerbesteuer laut Bescheid"
-        hint={`Aus dem Gewerbesteuerbescheid der Gemeinde. Leer, solange keiner da ist: ${ohneBescheid}`}
-        error={error("gewstBescheid")}
-      >
-        {(control) => <input {...control} inputMode="decimal" value={gewstBescheid} onChange={(e) => setGewstBescheid(e.target.value)} />}
-      </Field>
+      <GewstFelder
+        year={year}
+        texte={texte}
+        aendern={(feld, text) => setTexte((alt) => ({ ...alt, [feld]: text }))}
+        error={error}
+        mitMessbetrag={mitMessbetrag}
+        ohneBescheid={ohneBescheid}
+      />
       <div className="actions">
         <button type="submit" className="btn" disabled={busy}>
           Angaben speichern
@@ -151,4 +141,51 @@ export function useGewstAngaben(
     </form>
   );
   return { eingabe, ungespeichert };
+}
+
+function GewstFelder({
+  year,
+  texte,
+  aendern,
+  error,
+  mitMessbetrag,
+  ohneBescheid,
+}: {
+  year: number;
+  texte: Texte;
+  aendern: (feld: keyof Texte, text: string) => void;
+  error: (feld: keyof Texte) => string | null | undefined;
+  mitMessbetrag: boolean;
+  ohneBescheid: string;
+}) {
+  const eingabe = (feld: keyof Texte) => ({ value: texte[feld], onChange: (e: ChangeEvent<HTMLInputElement>) => aendern(feld, e.target.value) });
+  return (
+    <>
+      <Field label="Hebesatz der Gemeinde (%)" hint={`In ganzen Prozent, ${year} mindestens ${mindestHebesatz(year)} %.`} error={error("hebesatz")}>
+        {(control) => <input {...control} inputMode="numeric" {...eingabe("hebesatz")} required />}
+      </Field>
+      <Field label={<>Gewerbeverlust zum 31.12.{year - 1}</>} hint="Laut Bescheid über den vortragsfähigen Gewerbeverlust." error={error("verlustvortrag")}>
+        {(control) => <input {...control} inputMode="decimal" {...eingabe("verlustvortrag")} placeholder="0,00" />}
+      </Field>
+      <Field label="Kürzungen nach § 9 GewStG" hint={kuerzungenHinweis(year)} error={error("kuerzungen")}>
+        {(control) => <input {...control} inputMode="decimal" {...eingabe("kuerzungen")} placeholder="0,00" />}
+      </Field>
+      {mitMessbetrag && (
+        <Field
+          label="Steuermessbetrag laut Bescheid"
+          hint={`Aus dem Gewerbesteuermessbescheid des Finanzamts. Leer, solange keiner da ist: ${ohneBescheid}`}
+          error={error("messbetragBescheid")}
+        >
+          {(control) => <input {...control} inputMode="decimal" {...eingabe("messbetragBescheid")} />}
+        </Field>
+      )}
+      <Field
+        label="Tatsächlich zu zahlende Gewerbesteuer laut Bescheid"
+        hint={`Aus dem Gewerbesteuerbescheid der Gemeinde. Leer, solange keiner da ist: ${ohneBescheid}`}
+        error={error("gewstBescheid")}
+      >
+        {(control) => <input {...control} inputMode="decimal" {...eingabe("gewstBescheid")} />}
+      </Field>
+    </>
+  );
 }
