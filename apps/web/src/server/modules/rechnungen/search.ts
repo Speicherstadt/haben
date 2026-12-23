@@ -1,13 +1,16 @@
-import { parseDateSearch, parseEuroSearchRange, quoteStatus } from "@haben/core";
+import { parseDateSearch, quoteStatus } from "@haben/core";
 import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
-import { amountIn, inEinerVon, likePattern, numberRank, unaccentIlike } from "../../../lib/search.ts";
+import { inEinerVon, likePattern, numberRank, unaccentIlike } from "../../../lib/search.ts";
+import { parseSuchbetrag } from "../../../lib/suchbetrag.ts";
 import { type Fundstelle, fundstelleText } from "../../../lib/volltext.ts";
 import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
+import { angebotGrossPasst, angebotZweitbetragPasst, rechnungGrossPasst, rechnungZweitbetragPasst } from "../../db/suchbetraege.ts";
 import { fundstelleFeld, volltextMuster } from "../../db/volltext.ts";
 import { today } from "../../today.ts";
 import { dunningsFor } from "./dunning.ts";
 import { invoiceListFields, invoiceListQuery, withListStatus } from "./invoices.ts";
+import { replacedBySql } from "./quotes-read.ts";
 import { deliveryNotesPart } from "./search-delivery-notes.ts";
 import { recurringInvoicesPart } from "./search-recurring.ts";
 import { invoiceFundstelle, invoiceTextIds, quoteFundstelle, quoteTextIds } from "./search-volltext.ts";
@@ -29,7 +32,7 @@ const fundstelleAus = (fund: Fundstelle | null, query: Lookup) => (fund && typeo
 function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean }, limit: number) {
   const invoices = schema.invoices;
   const pattern = typeof query === "string" ? likePattern(query) : "";
-  const range = typeof query === "string" ? parseEuroSearchRange(query) : null;
+  const range = typeof query === "string" ? parseSuchbetrag(query) : null;
   const queryDate = typeof query === "string" ? parseDateSearch(query) : null;
   const muster = typeof query === "string" ? volltextMuster(query) : null;
   // Felder der Rechnung selbst: Trigramm- und Betragsindizes, die PostgreSQL mit OR verbindet
@@ -38,15 +41,17 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
     unaccentIlike(invoices.buyerOrderReference, pattern),
     unaccentIlike(invoices.sellerOrderReference, pattern),
     unaccentIlike(sql`${invoices.buyer} ->> 'name'`, pattern),
-    range !== null ? amountIn(invoices.gross, range) : undefined,
+    range !== null ? rechnungGrossPasst(range) : undefined,
     queryDate !== null ? eq(invoices.issueDate, queryDate) : undefined,
   );
-  const kurz = typeof query === "string" ? or(eigene, inArray(invoices.contactId, kontaktIds(pattern))) : undefined;
+  const zweitbetrag = range !== null ? rechnungZweitbetragPasst(range) : undefined;
+  const kurz = typeof query === "string" ? or(eigene, zweitbetrag, inArray(invoices.contactId, kontaktIds(pattern))) : undefined;
   const filter = and(
     includeDrafts ? undefined : ne(invoices.status, "draft"),
     typeof query === "string"
       ? inEinerVon(invoices.id, [
           db.select({ id: invoices.id }).from(invoices).where(eigene),
+          ...(zweitbetrag ? [db.select({ id: invoices.id }).from(invoices).where(zweitbetrag)] : []),
           db
             .select({ id: invoices.id })
             .from(invoices)
@@ -98,16 +103,17 @@ export type InvoiceHit = Awaited<ReturnType<ReturnType<typeof invoicesPart>["fin
 function quotesPart(query: Lookup, limit: number) {
   const quotes = schema.quotes;
   const pattern = typeof query === "string" ? likePattern(query) : "";
-  const range = typeof query === "string" ? parseEuroSearchRange(query) : null;
+  const range = typeof query === "string" ? parseSuchbetrag(query) : null;
   const queryDate = typeof query === "string" ? parseDateSearch(query) : null;
   const muster = typeof query === "string" ? volltextMuster(query) : null;
   const eigene = or(
     unaccentIlike(quotes.number, pattern),
     unaccentIlike(sql`${quotes.buyer} ->> 'name'`, pattern),
-    range !== null ? amountIn(quotes.gross, range) : undefined,
+    range !== null ? angebotGrossPasst(range) : undefined,
     queryDate !== null ? eq(quotes.issueDate, queryDate) : undefined,
   );
-  const kurz = typeof query === "string" ? or(eigene, inArray(quotes.contactId, kontaktIds(pattern))) : undefined;
+  const zweitbetrag = range !== null ? angebotZweitbetragPasst(range) : undefined;
+  const kurz = typeof query === "string" ? or(eigene, zweitbetrag, inArray(quotes.contactId, kontaktIds(pattern))) : undefined;
   return searchPart(
     {
       id: quotes.id,
@@ -119,6 +125,7 @@ function quotesPart(query: Lookup, limit: number) {
       validUntil: quotes.validUntil,
       decision: quotes.decision,
       invoiceId: quotes.invoiceId,
+      replacedBy: replacedBySql,
       invoiceNumber: sql<string | null>`(select i.number from invoices i where i.id = ${quotes.invoiceId})`,
       contactName: schema.contacts.name,
       buyerName: sql<string | null>`${quotes.buyer} ->> 'name'`,
@@ -133,6 +140,7 @@ function quotesPart(query: Lookup, limit: number) {
           typeof query === "string"
             ? inEinerVon(quotes.id, [
                 db.select({ id: quotes.id }).from(quotes).where(eigene),
+                ...(zweitbetrag ? [db.select({ id: quotes.id }).from(quotes).where(zweitbetrag)] : []),
                 db
                   .select({ id: quotes.id })
                   .from(quotes)

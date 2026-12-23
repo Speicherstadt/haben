@@ -2,10 +2,13 @@ import type { Kontenrahmen } from "@haben/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { belegAufteilungSql, belegKategorieSql, belegKontoSql } from "../../db/beleg-kategorie.ts";
 import { db, schema } from "../../db/index.ts";
-import { belegeImZeitraum, filterBelege, sortiere, sucheBelege, type BelegAuswahl } from "../../../lib/belegliste.ts";
+import { belegSuchbetraege } from "../../db/suchbetraege.ts";
+import { belegeImZeitraum, filterBelege, offeneBelegeImZeitraum, sortiere, sucheBelege, type BelegAuswahl } from "../../../lib/belegliste.ts";
+import { moeglicheDubletten } from "./gleiche-nummer.ts";
 import { keinBelegSql } from "./kein-beleg.ts";
 import { belegKursMonat } from "./kurs.ts";
 import { documentIdsByText } from "./search.ts";
+import { angekuendigterAbschlagSql, inVorlageSql } from "./vorlagegrundlage.ts";
 import { mitZahlungsstand } from "./zahlungsstand-liste.ts";
 
 /** Höchstens so viele Zeilen schickt die Belegliste an den Browser, wie die Umsatzliste der Bank (#2118) */
@@ -14,13 +17,22 @@ export const BELEGLISTE_GRENZE = 500;
 /** Auswahl der REST-API und des KI-Assistenten; jede Angabe muss genau passen */
 export interface DocumentListFilter {
   status?: "neu" | "gebucht" | "wartend";
+  /** Bezahlung am Beleg, für den Hinweis der Kasse auf ungebuchte Barbelege (#3363) */
+  payment?: "kasse";
   externalSource?: string;
   externalId?: string;
 }
 
-const listFilter = ({ status, externalSource, externalId }: DocumentListFilter) =>
+const listFilter = ({ status, payment, externalSource, externalId }: DocumentListFilter) =>
   and(
-    status ? eq(schema.documents.status, status) : undefined,
+    // Unter `neu` („Zu prüfen“) stehen keine Vorlagegrundlagen: abgelegt oder in Vorlage übernommen (#3298)
+    status
+      ? and(
+          eq(schema.documents.status, status),
+          status === "neu" ? sql`${schema.documents.abgelegtAm} is null and not ${inVorlageSql(schema.documents)}` : undefined,
+        )
+      : undefined,
+    payment ? eq(schema.documents.payment, payment) : undefined,
     externalSource ? eq(schema.documents.externalSource, externalSource) : undefined,
     externalId ? eq(schema.documents.externalId, externalId) : undefined,
   );
@@ -33,9 +45,15 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       filename: schema.documents.filename,
       mimeType: schema.documents.mimeType,
       status: schema.documents.status,
+      /** Vorlagegrundlage (#3298): abgelegt gespeichert, in Vorlage übernommen abgeleitet */
+      abgelegtAm: schema.documents.abgelegtAm,
+      abgelegtGrund: schema.documents.abgelegtGrund,
+      inVorlage: inVorlageSql(schema.documents),
       extractedBy: schema.documents.extractedBy,
       extractionStatus: schema.documents.extractionStatus,
       keinBeleg: keinBelegSql(schema.documents),
+      /** Hinweis „angekündigter Abschlag“ für „Abschlag“ in der Betragsspalte (#3398); wie „In Vorlage“ auch bei laufender Neuauslesung (#3386) */
+      angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents, true),
       supplierName: schema.documents.supplierName,
       invoiceNumber: schema.documents.invoiceNumber,
       documentDate: schema.documents.documentDate,
@@ -46,6 +64,7 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       /** Zahl der Positionen bei mehreren Kategorien (#271); 0 = eine Kategorie gilt für den ganzen Beleg */
       splitCount: belegAufteilungSql(schema.documents.id),
       gross: schema.documents.gross,
+      ...belegSuchbetraege,
       currency: schema.documents.currency,
       externalSource: schema.documents.externalSource,
       externalId: schema.documents.externalId,
@@ -89,16 +108,20 @@ export async function countDocuments(filter: DocumentListFilter = {}): Promise<n
  *
  * Passen alle Belege des Filters unter die Grenze, schickt der Server sie ohne Suche: Der Browser sucht darin, auch nach
  * einem Link mit Suche, und eine neue Suche braucht keine Anfrage (#2243).
+ *
+ * Mögliche Dubletten (#1599) sucht eine Abfrage nur zu den Zeilen, die der Browser bekommt, aber unter allen Belegen.
  */
 export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahmen) {
   // Mit Zahlungsstand vor Filter und Sortierung: Die Liste sortiert nach dem Wort, das die Zelle zeigt (#2187)
   const alle = await mitZahlungsstand(await listDocuments());
-  const gefiltert = belegeImZeitraum(filterBelege(alle, auswahl.status), auswahl);
+  const gefiltert = auswahl.status === "unvollstaendig" ? offeneBelegeImZeitraum(alle, auswahl) : belegeImZeitraum(filterBelege(alle, auswahl.status), auswahl);
   const suche = gefiltert.length > BELEGLISTE_GRENZE ? (auswahl.suche ?? "") : "";
   const nachText = await documentIdsByText(suche);
   const treffer = sortiere(sucheBelege(gefiltert, suche, new Set(nachText)), auswahl.sort, auswahl.dir ?? "ab", kontenrahmen);
+  const gezeigt = treffer.slice(0, BELEGLISTE_GRENZE);
+  const dubletten = await moeglicheDubletten(gezeigt.map((d) => d.id));
   return {
-    documents: treffer.slice(0, BELEGLISTE_GRENZE),
+    documents: gezeigt.map((d) => ({ ...d, dublette: dubletten.get(d.id) ?? null })),
     /** Die Suche, nach der der Server gefiltert hat; leer, wenn er alle Belege des Filters schickt */
     suche,
     anzahl: {
@@ -107,6 +130,9 @@ export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahm
       offen: filterBelege(alle, "pruefen").length,
       /** Davon laut KI kein Beleg (#2353), für den Chip „Kein Beleg“ */
       keinBeleg: filterBelege(alle, "kein-beleg").length,
+      /** Vorlagegrundlagen (#3298): Chips „In Vorlage“ und „Abgelegt“ nur mit Treffern */
+      inVorlage: filterBelege(alle, "in-vorlage").length,
+      abgelegt: filterBelege(alle, "abgelegt").length,
       /** Nach dem Filter, vor der Suche: Ist das 0, sagt die Liste etwas zum Filter statt zur Suche */
       gefiltert: gefiltert.length,
       treffer: treffer.length,

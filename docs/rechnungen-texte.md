@@ -19,7 +19,7 @@ Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einric
 - Ein Klick in die Bezeichnung einer Position zeigt den Katalog. Wählst du einen Treffer, übernimmt die Position Text, Artikelnummer, Einheit, Preis und Steuersatz; die Menge bleibt. Ohne Auswahl bleibt die Bezeichnung freier Text.
 - Unten in der Liste legst du mit **Neuen Artikel anlegen** bzw. **„…“ als neuen Artikel anlegen** einen Artikel an, ohne den Entwurf zu verlassen.
 - **Als Artikel speichern** im Menü `⋯` einer Position legt sie im Katalog an.
-- **CSV importieren** übernimmt Artikel aus einer Datei, etwa aus Lexware Office ([CSV-Import](csv-import.md#artikel)).
+- **Einstellungen › Import** übernimmt Artikel aus einer Datei (**Was importieren?** „Artikel“), etwa aus Lexware Office ([CSV-Import](csv-import.md#artikel)).
 - Änderungen am Katalog wirken nur auf neue Positionen. Nicht mehr gebrauchte Artikel archivierst du. Über der Liste suchst du nach Bezeichnung, Nummer oder Text. **Archiviert** zeigt die abgelegten Artikel.
 
 Wiederkehrende Rechnungen nutzen den Katalog nicht; die Artikelnummer trägst du dort je Position ein.
@@ -34,7 +34,7 @@ Wechselst du im Entwurf den Kunden, behalten eingefügte Positionen ihren Rabatt
 
 ## Eigene Einheiten
 
-Unter **Einstellungen › Rechnungen › Einheiten** legst du weitere Einheiten an, etwa `UE` für eine Unterrichtseinheit oder `m²`, `lfm` und `kg`. Sie stehen dann in Artikeln, Rechnungen, Angeboten und Serienrechnungen zur Wahl.
+Unter **Einstellungen › Stammdaten › Einheiten** legst du weitere Einheiten an, etwa `UE` für eine Unterrichtseinheit oder `m²`, `lfm` und `kg`. Sie stehen dann in Artikeln, Rechnungen, Angeboten und Serienrechnungen zur Wahl.
 
 - **Bezeichnung:** wie auf dem Beleg, höchstens 10 Zeichen. Groß- und Kleinschreibung zählen nicht, und keine eigene Einheit heißt wie eine feste.
 - **Code:** Die E-Rechnung verlangt für jede Einheit einen Code nach [UN/ECE Recommendation 20](https://unece.org/trade/uncefact/cl-recommendations), etwa `MTR` für Meter, `MTK` für Quadratmeter oder `KGM` für Kilogramm. Passt keiner, nimm `C62` (Stück).
@@ -88,7 +88,7 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 
 ### Platzhalter
 
-Haben setzt Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#per-e-mail-versenden). In Einleitung und Schluss einer Mahnung gilt nur `{ansprechpartner}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
+Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#per-e-mail-versenden). In Einleitung und Schluss einer Mahnung gilt nur `{ansprechpartner}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
 
 So setzt du einen ein:
 
@@ -98,18 +98,19 @@ So setzt du einen ein:
 
 | Platzhalter | Wert | gilt in |
 | --- | --- | --- |
-| `{art}` | Rechnung, Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur bzw. Angebot | Belegtext, E-Mail |
-| `{nummer}` | Nummer des Belegs; im Entwurf die voraussichtliche bzw. „ENTWURF“ | Belegtext, E-Mail |
-| `{datum}` | Rechnungs- bzw. Angebotsdatum | Belegtext, E-Mail |
-| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen | Belegtext, E-Mail |
-| `{faellig}` | Fälligkeit (nur Rechnung) | Belegtext, E-Mail |
-| `{gueltig}` | gültig bis (nur Angebot) | Belegtext, E-Mail |
-| `{kunde}`, `{firma}` | Name des Kunden, dein Firmenname | Belegtext, E-Mail |
-| `{ansprechpartner}` | Name des am Beleg gewählten Ansprechpartners beim Kunden. Mahnungen übernehmen ihn aus der Rechnung. Ohne Auswahl bleibt der Wert leer. | Belegtext, Mahnung, E-Mail |
-| `{leistungszeitraum}` | Leistungszeitraum oder Leistungsdatum | Belegtext |
-| `{iban}`, `{bic}` | IBAN und BIC des [Zahlungskontos](rechnungen-zahlung.md#zahlungskonto) der Rechnung | Belegtext |
+| `{art}` | Rechnung, Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur bzw. Angebot | Textbaustein, E-Mail |
+| `{nummer}` | Nummer des Belegs; im Entwurf die voraussichtliche bzw. „ENTWURF“ | Textbaustein, E-Mail |
+| `{datum}` | Rechnungs- bzw. Angebotsdatum | Textbaustein, E-Mail |
+| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen | Textbaustein, E-Mail |
+| `{faellig}` | Fälligkeit (nur Rechnung) | Textbaustein, E-Mail |
+| `{gueltig}` | gültig bis (nur Angebot) | Textbaustein, E-Mail |
+| `{kunde}`, `{firma}` | Name des Kunden, dein Firmenname | Textbaustein, E-Mail |
+| `{ansprechpartner}` | Name des am Beleg gewählten Ansprechpartners beim Kunden. Mahnungen übernehmen ihn aus der Rechnung. Ohne Auswahl bleibt der Wert leer. | Textbaustein, Mahnung, E-Mail |
+| `{anrede}` | Persönliche Anrede der am Beleg gewählten Person, so wie du sie am [Ansprechpartner](kontakte.md#ansprechpartner) eingetragen hast, etwa „Sehr geehrte Frau Muster“. Ohne gewählte Person oder ohne eingetragene Anrede steht „Guten Tag“; Haben leitet sie nie aus dem Namen ab. | Textbaustein |
+| `{leistungszeitraum}` | Leistungszeitraum oder Leistungsdatum | Textbaustein |
+| `{iban}`, `{bic}` | IBAN und BIC des [Zahlungskontos](rechnungen-zahlung.md#zahlungskonto) der Rechnung | Textbaustein |
 | `{zahlbar}` | „, zahlbar bis zum …“ samt Skontofristen bei Rechnungen mit positivem Betrag und Zahlungsart Überweisung; bei Lastschrift und „Bereits bezahlt“ leer | E-Mail |
 | `{absender}` | Name der Person, die das Versandformular öffnet. Bei automatischem Versand, ohne Namen oder mit einer E-Mail-Adresse als Namen bleibt der Wert leer. | E-Mail |
 | `{stufe}`, `{frist}` | Mahnstufe und neue Zahlungsfrist (nur Mahnungen) | E-Mail |
 
-Beispiel: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban}.“ Kopien und die Rechnung aus einem Angebot übernehmen die Platzhalter, nicht die Werte. [Wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) haben zusätzlich eigene. Im Zahlungssatz aus den [Firmendaten](einrichtung.md#firmendaten) gelten die Platzhalter für den Belegtext.
+Beispiel: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban}.“ Mit `{anrede}, vielen Dank für Ihren Auftrag.` beginnt die Einleitung für Frau Muster mit „Sehr geehrte Frau Muster, vielen Dank für Ihren Auftrag.“ Wechselst du im Entwurf den Ansprechpartner, wechselt die Anrede mit; in wiederkehrenden Rechnungen steht immer „Guten Tag“. Kopien und die Rechnung aus einem Angebot übernehmen die Platzhalter, nicht die Werte. [Wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) haben zusätzlich eigene.

@@ -13,6 +13,7 @@ describe("sevAccountCategory", () => {
     expect(sevAccountCategory([{ skr03: "4530", skr04: "6530" }])).toEqual({ art: "ausgabe", kategorie: "kfzBetrieb", name: "Kfz: Laden, Tanken, Wartung" });
     expect(sevAccountCategory([{ skr03: "4964", skr04: null }])).toMatchObject({ kategorie: "software" });
     expect(sevAccountCategory([{ skr03: "", skr04: "6837" }])).toMatchObject({ kategorie: "software" });
+    expect(sevAccountCategory([{ skr03: "4969", skr04: "6859" }])).toEqual({ art: "ausgabe", kategorie: "entsorgung", name: "Entsorgung" });
   });
 
   it("liest die Antworten aus der Testdatei: Dienstleister wird Fremdleistung, das Erlöskonto Erlöse", () => {
@@ -59,7 +60,14 @@ describe("sevAccountCategory", () => {
   it("verlangt bei mehreren Antworten zum selben Konto dasselbe Ergebnis", () => {
     expect(sevAccountCategory([{ skr03: "4964" }, { skr04: "6837" }])).toMatchObject({ kategorie: "software" });
     expect(sevAccountCategory([{ skr03: "4964" }, { skr03: "4530" }])).toBeNull();
-    expect(sevAccountCategory([{ skr03: "4964" }, { skr03: null, skr04: null }])).toBeNull();
+    // Eine Antwort ohne Nummer zählt nicht, etwa ein Abruf vor embed=accountingSystemNumber (#3629)
+    expect(sevAccountCategory([{ skr03: "4964" }, { skr03: null, skr04: null }])).toMatchObject({ kategorie: "software" });
+    expect(
+      sevAccountCategory([
+        { skr03: null, skr04: null },
+        { skr03: "", skr04: "" },
+      ]),
+    ).toBeNull();
   });
 
   it("ergänzt kurze Nummern mit Nullen", () => {

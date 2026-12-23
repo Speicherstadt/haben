@@ -6,6 +6,9 @@ import { applyPublishedRates, wartendeKurse } from "../modules/belege/index.ts";
 import { applyPublishedRatesToDrafts, saveNumberFormats } from "../modules/rechnungen/index.ts";
 import {
   companySchema,
+  belegtextSchema,
+  resetBelegtext,
+  saveBelegtext as saveBelegtextValue,
   missingAnnualFields,
   missingCompanyFields,
   deleteExchangeRate,
@@ -43,11 +46,32 @@ export const getCompany = createServerFn({ method: "GET" })
     };
   });
 
+/** Nur die Kleinunternehmerregelung, für die Auswahl „Umsatzsteuer“ am Kontakt (#2512) */
+export const getKleinunternehmer = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async () => (await loadCompany()).kleinunternehmer);
+
 export const saveCompany = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(companySchema)
   .handler(async ({ data, context }) => {
     await saveCompanySettings(context.user.id, data, today());
+    return { ok: true };
+  });
+
+export const saveBelegtext = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(belegtextSchema)
+  .handler(async ({ data, context }) => {
+    await saveBelegtextValue(context.user.id, data);
+    return { ok: true };
+  });
+
+export const resetBelegtextSetting = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ slug: belegtextSchema.shape.slug, sprache: belegtextSchema.shape.sprache }))
+  .handler(async ({ data, context }) => {
+    await resetBelegtext(context.user.id, data.slug, data.sprache);
     return { ok: true };
   });
 
@@ -78,7 +102,7 @@ export const saveNavMarkSetting = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Nummernformate für Rechnungen, Angebote und Lieferscheine; die Regeln prüft saveNumberFormats */
+/** Nummernformate für Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine; die Regeln prüft saveNumberFormats */
 export const saveNumberFormatSettings = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
@@ -90,6 +114,9 @@ export const saveNumberFormatSettings = createServerFn({ method: "POST" })
       invoicePerCustomer: z.boolean().optional(),
       quotePerCustomer: z.boolean().optional(),
       deliveryNote: z.string().max(100).optional(),
+      deliveryNoteRunning: z.boolean().optional(),
+      orderConfirmation: z.string().max(100).optional(),
+      orderConfirmationRunning: z.boolean().optional(),
     }),
   )
   .handler(async ({ data, context }) => {

@@ -1,4 +1,4 @@
-import { currentYear, MONTHS, type Zeitraum } from "@haben/core";
+import { currentYear, MONTHS, type Zeitraum, kalenderjahr } from "@haben/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { istZeitraum, jahrZeitraum, type ListenZeitraum, monatZeitraum, quartalZeitraum, zeitraumText } from "../lib/listen-zeitraum.ts";
 import { feldMitEigenemFehler } from "../lib/use-submit-check.ts";
@@ -9,9 +9,17 @@ import { DatumFeld } from "./DatumFeld.tsx";
 /**
  * Zeitraum als Filter über einer Liste (#2330, DESIGN.md › Filter über Listen): Auslöser wie `MonthPicker`, darin das Jahr
  * mit Pfeilen, „Ganzes Jahr“, die Quartale und die Monate, darunter ein eigener Zeitraum von bis und „Alle Zeiträume“.
- * Jede Wahl gibt `von` und `bis` an `onChange` und schließt das Fenster.
+ * Jede Wahl gibt `von` und `bis` an `onChange` und schließt das Fenster. `compact`: ohne Wahl nur das Kalendersymbol.
  */
-export function ZeitraumPicker({ zeitraum, onChange }: { zeitraum: ListenZeitraum; onChange: (zeitraum: ListenZeitraum) => void }) {
+export function ZeitraumPicker({
+  zeitraum,
+  onChange,
+  compact = false,
+}: {
+  zeitraum: ListenZeitraum;
+  onChange: (zeitraum: ListenZeitraum) => void;
+  compact?: boolean;
+}) {
   const [offen, setOffen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -37,7 +45,7 @@ export function ZeitraumPicker({ zeitraum, onChange }: { zeitraum: ListenZeitrau
 
   return (
     <div
-      className="month-picker zeitraum-picker"
+      className={compact ? "month-picker zeitraum-picker compact" : "month-picker zeitraum-picker"}
       ref={rootRef}
       onBlur={(event) => {
         // Tab aus dem Fenster hinaus schließt es; ein Klick daneben schließt über pointerdown
@@ -65,7 +73,7 @@ export function ZeitraumPicker({ zeitraum, onChange }: { zeitraum: ListenZeitrau
           }
         }}
       >
-        <span className={text ? undefined : "month-picker-placeholder"}>{text ?? "Zeitraum wählen"}</span>
+        <span className={text ? undefined : compact ? "visually-hidden" : "month-picker-placeholder"}>{text ?? "Zeitraum wählen"}</span>
         <Icon name="calendar" size={16} />
       </button>
       {offen && <ZeitraumFenster zeitraum={zeitraum} waehle={waehle} schliessen={schliessen} />}
@@ -74,7 +82,8 @@ export function ZeitraumPicker({ zeitraum, onChange }: { zeitraum: ListenZeitrau
 }
 
 function ZeitraumFenster({ zeitraum, waehle, schliessen }: { zeitraum: ListenZeitraum; waehle: (z: ListenZeitraum) => void; schliessen: () => void }) {
-  const [jahr, setJahr] = useState(() => (zeitraum.von ? Number(zeitraum.von.slice(0, 4)) : currentYear()));
+  // Kalenderjahr: Anzeige des Kalenderjahrs eines Datums
+  const [jahr, setJahr] = useState(() => (zeitraum.von ? kalenderjahr(zeitraum.von) : currentYear()));
   const zelle = (z: Zeitraum, inhalt: ReactNode, label: string) => {
     const gewaehlt = istZeitraum(zeitraum, z);
     return (

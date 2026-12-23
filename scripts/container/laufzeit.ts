@@ -29,7 +29,7 @@ interface Aussen {
  * Pakete, die nicht in die Bündel gehen: native Bindungen, und mupdf (über den Baustein @speicherstadt/pdf), das sein
  * WebAssembly aus dem eigenen Ordner lädt
  */
-const AUSSEN: Aussen[] = [
+export const AUSSEN: Aussen[] = [
   { paket: "koffi", von: "packages/elster" },
   { paket: "@myriaddreamin/typst-ts-node-compiler", von: "packages/dokumente" },
   { paket: "mupdf", von: "apps/web", ueber: "@speicherstadt/pdf", ohne: /\.(br|d\.ts)$/ },
@@ -41,11 +41,13 @@ export const SKRIPTE = [
   "apps/web/src/server/db/sso-uebernahme.ts",
   "apps/web/src/server/db/local-owner.ts",
   "apps/web/src/server/modules/umstellung/cli.ts",
+  "apps/web/src/server/modules/betrieb/belegspeicher-start-cli.ts",
   "apps/web/src/server/modules/datenimport/import-cli.ts",
   "packages/elster/src/worker.ts",
   "packages/elster/src/install-cli.ts",
   "packages/dokumente/src/render-worker.ts",
   "apps/web/src/server/modules/belege/pdf-worker.ts",
+  "apps/web/src/server/modules/stammdaten/briefpapier-pdf-worker.ts",
 ];
 
 /** Der Befehl haben (deploy/haben.sh) */

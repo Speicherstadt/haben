@@ -1,5 +1,5 @@
 .step-head { display: flex; align-items: baseline; gap: 10px; }
-.step-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 13px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 600; flex: none; }
+.step-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 600; flex: none; }
 .step-done .step-num { background: var(--accent); color: var(--accent-fg); }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .checks li { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, max-content); gap: 4px 10px; align-items: center; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
@@ -73,3 +73,11 @@
    eine Textzeile mit Luft (mindestens 24px Tippfläche) */
 .punkte-liste > .trimmed-more { min-height: 32px; }
 .punkte-liste > .trimmed-more:hover { background: none; text-decoration: underline; }
+/* Schritte des Umzugs (Migration.tsx): Leiste wie .tab, der aktuelle mit aria-current="step"; die Karten tragen ihre eigene Nummer, die Leiste keine */
+.umzug-schritte { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+.umzug-schritt { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.umzug-schritt:hover { color: var(--ink); }
+.umzug-schritt[aria-current="step"] { color: var(--ink); border-bottom-color: var(--focus); }
+.umzug-schritt:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--small-radius); }
+.umzug-schritt-inhalt:focus { outline: none; }
+.umzug-schritt-knoepfe { align-items: center; }

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, count, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import pkg from "../../../../../../package.json" with { type: "json" };
 import { databaseAccessInfo, db, schema, type DatabaseAccessInfo } from "../../db/index.ts";
 import { env } from "../../env.ts";
@@ -7,6 +7,7 @@ import { chainHead } from "../auswertungen/index.ts";
 import { backupOverview, listAppVersions, type AppVersionEntry, type BackupOverview } from "../betrieb/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { listAccounts, listSsoAccounts } from "../zugang/index.ts";
+import { storageKeyId } from "../../storage.ts";
 
 /**
  * Was Haben über die eigene Instanz weiß, für die Verfahrensdokumentation (#860). Nur Namen, Rollen, Zeitpunkte und
@@ -36,6 +37,9 @@ export interface InstanzStand {
     invoiceNumberFormat: string;
     quoteNumberFormat: string;
     deliveryNoteNumberFormat: string;
+    orderConfirmationNumberFormat: string;
+    orderConfirmationCounterRunning: boolean;
+    deliveryNoteCounterRunning: boolean;
     invoiceCounterRunning: boolean;
     quoteCounterRunning: boolean;
     invoiceCounterPerCustomer: boolean;
@@ -47,7 +51,7 @@ export interface InstanzStand {
   } | null;
   sso: boolean;
   zugaenge: Zugang[];
-  tokens: { name: string; scopes: string[]; finalizeSource: string | null; expiresAt: Date }[];
+  tokens: { name: string; scopes: string[]; finalizeSource: string | null; finalizeUnpaid: boolean; expiresAt: Date }[];
   datenbank: DatabaseAccessInfo;
   backup: BackupOverview;
   versionen: AppVersionEntry[];
@@ -60,12 +64,17 @@ export interface InstanzStand {
   ablage: { origin: string; since: Date } | null;
   elster: { validUntil: string | null } | null;
   voranmeldungenGesendet: number;
-  bankkonten: { name: string; purpose: string }[];
+  /** Ohne Klick: Zahlungseingänge (autoAllocationEnabled) und PayPal-Gebühren (autoFeeBookingEnabled), außer am stillgelegten Konto */
+  bankkonten: { name: string; purpose: string; autoAllocationEnabled: boolean; autoFeeBookingEnabled: boolean; closedOn: string | null }[];
+  /** Kassenbuch (#3363), null ohne Zeilen; uebernommen: mit Zeilen aus einem Umzug, deren Erfassung der Tag der Übernahme ist */
+  kasse: { uebernommen: boolean } | null;
   bankabruf: { aspspName: string; status: string; validUntil: Date | null; lastSyncAt: Date | null }[];
   /** Kontoabruf über FinTS (#654) */
   fintsabruf: { bankName: string; status: string; lastSyncAt: Date | null }[];
   /** Kontoabruf über die Vivid Business API (#1393) */
   vividabruf: { status: string; lastSyncAt: Date | null }[];
+  /** Belegdateien mit STORAGE_ENCRYPTION_KEY verschlüsselt im Dateisystem (#3434) */
+  belegeVerschluesselt: boolean;
 }
 
 async function company(): Promise<InstanzStand["company"]> {
@@ -83,6 +92,9 @@ async function company(): Promise<InstanzStand["company"]> {
       invoiceNumberFormat: c.invoiceNumberFormat,
       quoteNumberFormat: c.quoteNumberFormat,
       deliveryNoteNumberFormat: c.deliveryNoteNumberFormat,
+      orderConfirmationNumberFormat: c.orderConfirmationNumberFormat,
+      orderConfirmationCounterRunning: c.orderConfirmationCounterRunning,
+      deliveryNoteCounterRunning: c.deliveryNoteCounterRunning,
       invoiceCounterRunning: c.invoiceCounterRunning,
       quoteCounterRunning: c.quoteCounterRunning,
       invoiceCounterPerCustomer: c.invoiceCounterPerCustomer,
@@ -110,7 +122,7 @@ async function zugaenge(): Promise<Zugang[]> {
 async function tokens(now: Date) {
   const t = schema.mcpTokens;
   const rows = await db
-    .select({ name: t.name, scopes: t.scopes, finalizeSource: t.finalizeSource, expiresAt: t.expiresAt })
+    .select({ name: t.name, scopes: t.scopes, finalizeSource: t.finalizeSource, finalizeUnpaid: t.finalizeUnpaid, expiresAt: t.expiresAt })
     .from(t)
     .where(and(isNull(t.revokedAt), isNull(t.disabledAt)))
     .orderBy(t.createdAt);
@@ -149,7 +161,22 @@ async function voranmeldungenGesendet(): Promise<number> {
 
 async function bankkonten() {
   const a = schema.bankAccounts;
-  return db.select({ name: a.name, purpose: a.purpose }).from(a).where(isNull(a.excludedAt)).orderBy(a.createdAt);
+  return db
+    .select({
+      name: a.name,
+      purpose: a.purpose,
+      autoAllocationEnabled: a.autoAllocationEnabled,
+      autoFeeBookingEnabled: a.autoFeeBookingEnabled,
+      closedOn: a.closedOn,
+    })
+    .from(a)
+    .where(isNull(a.excludedAt))
+    .orderBy(a.createdAt);
+}
+
+async function kasse(): Promise<InstanzStand["kasse"]> {
+  const [row] = await db.select({ uebernommen: sql<boolean | null>`bool_or(${schema.cashEntries.kind} = 'import')` }).from(schema.cashEntries);
+  return row?.uebernommen == null ? null : { uebernommen: row.uebernommen };
 }
 
 async function bankabruf() {
@@ -184,26 +211,45 @@ async function siegelUmstellung(): Promise<InstanzStand["siegelUmstellung"]> {
 }
 
 export async function readInstanzStand(now = new Date()): Promise<InstanzStand> {
-  const [firma, accounts, apiTokens, datenbank, backup, versionen, head, umstellung, mail, inbox, archiv, cert, gesendet, konten, abruf, fints, vivid] =
-    await Promise.all([
-      company(),
-      zugaenge(),
-      tokens(now),
-      databaseAccessInfo(),
-      backupOverview(now),
-      listAppVersions(),
-      chainHead(),
-      siegelUmstellung(),
-      loadMailSettings(),
-      postfach(),
-      ablage(),
-      elster(),
-      voranmeldungenGesendet(),
-      bankkonten(),
-      bankabruf(),
-      fintsabruf(),
-      vividabruf(),
-    ]);
+  const [
+    firma,
+    accounts,
+    apiTokens,
+    datenbank,
+    backup,
+    versionen,
+    head,
+    umstellung,
+    mail,
+    inbox,
+    archiv,
+    cert,
+    gesendet,
+    konten,
+    abruf,
+    fints,
+    vivid,
+    kassenbuch,
+  ] = await Promise.all([
+    company(),
+    zugaenge(),
+    tokens(now),
+    databaseAccessInfo(),
+    backupOverview(now),
+    listAppVersions(),
+    chainHead(),
+    siegelUmstellung(),
+    loadMailSettings(),
+    postfach(),
+    ablage(),
+    elster(),
+    voranmeldungenGesendet(),
+    bankkonten(),
+    bankabruf(),
+    fintsabruf(),
+    vividabruf(),
+    kasse(),
+  ]);
   return {
     version: pkg.version,
     company: firma,
@@ -224,5 +270,7 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     bankabruf: abruf,
     fintsabruf: fints,
     vividabruf: vivid,
+    kasse: kassenbuch,
+    belegeVerschluesselt: storageKeyId() !== undefined,
   };
 }

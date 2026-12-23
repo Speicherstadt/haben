@@ -1,41 +1,52 @@
-import { formatEuro, parseEuro } from "@haben/core";
+import { formatEuro, parseEuro, wirtschaftsjahrZu } from "@haben/core";
+import { useRouteContext } from "@tanstack/react-router";
 import { useId, useState, type FormEvent } from "react";
 import { Field } from "../../../components/Field.tsx";
 import { Select } from "../../../components/Select.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { euroFehler } from "./-iab-erfassen.tsx";
-import type { Anlage, Position } from "./-iab.tsx";
+import type { Anlage, Betriebe, Position } from "./-iab.tsx";
+
+function betriebName(betriebe: NonNullable<Betriebe>, id: string | null): string | undefined {
+  return betriebe.find((b) => (id ? b.id === id : b.isFallback))?.name;
+}
 
 export type Zuordnung = { assetId: string; zuordnung: { iabId: string; hinzurechnung: number; herabsetzung: number; nutzungBestaetigt: true } };
 
-/** Angeschafft in den drei Jahren nach dem Abzugsjahr, ohne Anfangsbestand und im Einzelunternehmen noch ohne gebuchte AfA */
-function passtZurZuordnung(anlage: Anlage, jahr: number, kapitalgesellschaft: boolean): boolean {
-  const anschaffung = Number(anlage.acquisitionDate.slice(0, 4));
+/**
+ * Angeschafft in den drei Wirtschaftsjahren nach dem Abzugsjahr (§ 7g Abs. 3 Satz 1 EStG, #2880), ohne Anfangsbestand und
+ * im Einzelunternehmen noch ohne gebuchte AfA
+ */
+function passtZurZuordnung(anlage: Anlage, jahr: number, kapitalgesellschaft: boolean, beginnMonat: number): boolean {
+  const anschaffung = wirtschaftsjahrZu(anlage.acquisitionDate, { beginnMonat }).jahr;
   return anschaffung > jahr && anschaffung <= jahr + 3 && !anlage.openingDate && (kapitalgesellschaft || !anlage.bookedYears.length);
 }
 
 export function IabZuordnungsformular({
   verfuegbar,
   anlagen,
+  betriebe,
   kapitalgesellschaft,
   speichern,
   busy,
 }: {
   verfuegbar: Position[];
+  betriebe: Betriebe;
   anlagen: Anlage[];
   kapitalgesellschaft: boolean;
   speichern: (eingabe: Zuordnung, fertig: () => void) => void;
   busy: boolean;
 }) {
   const ids = useId();
+  const { wirtschaftsjahrBeginn } = useRouteContext({ from: "/_app" });
   const [quelle, setQuelle] = useState<string | null>(null);
   const [anlage, setAnlage] = useState<string | null>(null);
   const [hinzurechnung, setHinzurechnung] = useState("");
   const [herabsetzung, setHerabsetzung] = useState("");
   const [nutzung, setNutzung] = useState(false);
   const position = verfuegbar.find((row) => row.id === quelle);
-  const kandidaten = position ? anlagen.filter((a) => passtZurZuordnung(a, position.jahr, kapitalgesellschaft)) : [];
+  const kandidaten = position ? anlagen.filter((a) => passtZurZuordnung(a, position.jahr, kapitalgesellschaft, wirtschaftsjahrBeginn)) : [];
   const hinzu = parseEuro(hinzurechnung);
   const { form, error, check } = useSubmitCheck({
     quelle: position ? null : "Wähle den Investitionsabzugsbetrag.",
@@ -86,7 +97,10 @@ export function IabZuordnungsformular({
                 setQuelle(wert);
                 setAnlage(null);
               }}
-              options={verfuegbar.map((row) => ({ value: row.id, label: `${row.jahr} · offen ${formatEuro(row.offen)}` }))}
+              options={verfuegbar.map((row) => ({
+                value: row.id,
+                label: [row.jahr, betriebe && betriebName(betriebe, row.betriebId), `offen ${formatEuro(row.offen)}`].filter(Boolean).join(" · "),
+              }))}
             />
           )}
         </Field>
@@ -141,6 +155,8 @@ export function IabZuordnungsformular({
         <span id={`${ids}-nutzung`} className="field-hint">
           Beweglich und abnutzbar, bis mindestens zum Ende des Folgejahres vermietet oder zu mindestens 90 % in einer inländischen Betriebsstätte dieses
           Betriebs genutzt.
+          {betriebe &&
+            " Und nicht zu mehr als 10 % in einem anderen deiner Betriebe (BMF vom 15.06.2022, Rz. 45; nicht bei Vermietung und nicht, wenn ein Unternehmen nur steuerlich in zwei Betriebe geteilt ist und Gewinngrenze und Höchstbetrag auch für beide zusammen eingehalten sind, Rz. 46 und 47)."}
         </span>
       </div>
       <div className="actions">

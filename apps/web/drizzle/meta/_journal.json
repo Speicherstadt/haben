@@ -3585,6 +3585,412 @@
       "when": 1797437777111,
       "tag": "0511_eigene_seiten",
       "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1797440796741,
+      "tag": "0512_dauerbeleg_vertragsbeginn",
+      "breakpoints": true
+    },
+    {
+      "idx": 513,
+      "version": "7",
+      "when": 1797485414918,
+      "tag": "0513_ansprechpartner_anrede",
+      "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1797497111105,
+      "tag": "0514_abruf_laeufe",
+      "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1797497122580,
+      "tag": "0515_abruf_laeufe_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 516,
+      "version": "7",
+      "when": 1797498728738,
+      "tag": "0516_bank_konto_stilllegen",
+      "breakpoints": true
+    },
+    {
+      "idx": 517,
+      "version": "7",
+      "when": 1797498732861,
+      "tag": "0517_bank_konto_stilllegen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1797499815151,
+      "tag": "0518_manuelles_umsatzsteuer_sondergebiet",
+      "breakpoints": true
+    },
+    {
+      "idx": 519,
+      "version": "7",
+      "when": 1797500818608,
+      "tag": "0519_beleg_abgelegt",
+      "breakpoints": true
+    },
+    {
+      "idx": 520,
+      "version": "7",
+      "when": 1797501846980,
+      "tag": "0520_korrektur_vor_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 521,
+      "version": "7",
+      "when": 1797502720958,
+      "tag": "0521_moco_vorlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 522,
+      "version": "7",
+      "when": 1797502726224,
+      "tag": "0522_moco_vorlagen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1797503788770,
+      "tag": "0523_ki_zugaenge",
+      "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1797504651502,
+      "tag": "0524_bank_kostenstellen_vorgabe",
+      "breakpoints": true
+    },
+    {
+      "idx": 525,
+      "version": "7",
+      "when": 1797505553903,
+      "tag": "0525_archiv_angebot_entscheidung",
+      "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1797505857114,
+      "tag": "0526_archiv_angebot_entscheidung_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 527,
+      "version": "7",
+      "when": 1797507030763,
+      "tag": "0527_papierkram_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 528,
+      "version": "7",
+      "when": 1797507048993,
+      "tag": "0528_papierkram_api_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 529,
+      "version": "7",
+      "when": 1797509220929,
+      "tag": "0529_invoice_post_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 530,
+      "version": "7",
+      "when": 1797509223596,
+      "tag": "0530_invoice_post_attachments_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 531,
+      "version": "7",
+      "when": 1797510283511,
+      "tag": "0531_rechnungsposition_kostenstelle",
+      "breakpoints": true
+    },
+    {
+      "idx": 532,
+      "version": "7",
+      "when": 1797511356191,
+      "tag": "0532_belegsuche_suchform",
+      "breakpoints": true
+    },
+    {
+      "idx": 533,
+      "version": "7",
+      "when": 1797580631577,
+      "tag": "0533_textebene_fremdrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 534,
+      "version": "7",
+      "when": 1797583006216,
+      "tag": "0534_liquiditaet_zahlungsverhalten",
+      "breakpoints": true
+    },
+    {
+      "idx": 535,
+      "version": "7",
+      "when": 1797585979653,
+      "tag": "0535_ust_nullsatz_kz87",
+      "breakpoints": true
+    },
+    {
+      "idx": 536,
+      "version": "7",
+      "when": 1797592283814,
+      "tag": "0536_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 537,
+      "version": "7",
+      "when": 1797592290408,
+      "tag": "0537_webhooks_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 538,
+      "version": "7",
+      "when": 1797628525719,
+      "tag": "0538_suche_suchform",
+      "breakpoints": true
+    },
+    {
+      "idx": 539,
+      "version": "7",
+      "when": 1797690308802,
+      "tag": "0539_kontakt_umsatzsteuer_vorgabe",
+      "breakpoints": true
+    },
+    {
+      "idx": 540,
+      "version": "7",
+      "when": 1797696555233,
+      "tag": "0540_kontakte_sammelkontakt",
+      "breakpoints": true
+    },
+    {
+      "idx": 541,
+      "version": "7",
+      "when": 1797699543850,
+      "tag": "0541_betriebe_vorsteuer",
+      "breakpoints": true
+    },
+    {
+      "idx": 542,
+      "version": "7",
+      "when": 1797754920944,
+      "tag": "0542_rechnung_abweichender_zahlungsempfaenger",
+      "breakpoints": true
+    },
+    {
+      "idx": 543,
+      "version": "7",
+      "when": 1797779879792,
+      "tag": "0543_angebot_revision",
+      "breakpoints": true
+    },
+    {
+      "idx": 544,
+      "version": "7",
+      "when": 1797791017195,
+      "tag": "0544_kontakte_externe_referenz",
+      "breakpoints": true
+    },
+    {
+      "idx": 545,
+      "version": "7",
+      "when": 1797797255469,
+      "tag": "0545_webhook_beleg_bezahlt",
+      "breakpoints": true
+    },
+    {
+      "idx": 546,
+      "version": "7",
+      "when": 1797797262340,
+      "tag": "0546_webhook_rechnung_zahlung",
+      "breakpoints": true
+    },
+    {
+      "idx": 547,
+      "version": "7",
+      "when": 1797850987196,
+      "tag": "0547_iab_betrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 548,
+      "version": "7",
+      "when": 1797854891996,
+      "tag": "0548_nummernkreise_ab_ls",
+      "breakpoints": true
+    },
+    {
+      "idx": 549,
+      "version": "7",
+      "when": 1797854894411,
+      "tag": "0549_nummernkreise_ab_ls_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 550,
+      "version": "7",
+      "when": 1797854895411,
+      "tag": "0550_gbr_sonderbetrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 551,
+      "version": "7",
+      "when": 1797854896411,
+      "tag": "0551_gbr_sonderbetrieb_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 552,
+      "version": "7",
+      "when": 1797880529511,
+      "tag": "0552_bank_auto_allocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 553,
+      "version": "7",
+      "when": 1797880530511,
+      "tag": "0553_festschreiben_unbezahlt",
+      "breakpoints": true
+    },
+    {
+      "idx": 554,
+      "version": "7",
+      "when": 1797880531511,
+      "tag": "0554_beleg_bezahlt_am",
+      "breakpoints": true
+    },
+    {
+      "idx": 555,
+      "version": "7",
+      "when": 1797889177233,
+      "tag": "0555_belegtexte",
+      "breakpoints": true
+    },
+    {
+      "idx": 556,
+      "version": "7",
+      "when": 1797931803222,
+      "tag": "0556_auslesung_wiederholen",
+      "breakpoints": true
+    },
+    {
+      "idx": 557,
+      "version": "7",
+      "when": 1797937699666,
+      "tag": "0557_bank_auto_fee_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797941979386,
+      "tag": "0558_auto_allocation_zahlungsdienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1797956574849,
+      "tag": "0559_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 560,
+      "version": "7",
+      "when": 1797956627060,
+      "tag": "0560_tags_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 561,
+      "version": "7",
+      "when": 1797959645571,
+      "tag": "0561_datev_sammelkreditor",
+      "breakpoints": true
+    },
+    {
+      "idx": 562,
+      "version": "7",
+      "when": 1797964056198,
+      "tag": "0562_regelbesteuerung_ohne_kleinunternehmer",
+      "breakpoints": true
+    },
+    {
+      "idx": 563,
+      "version": "7",
+      "when": 1797964857205,
+      "tag": "0563_leistungen_uhrzeit",
+      "breakpoints": true
+    },
+    {
+      "idx": 564,
+      "version": "7",
+      "when": 1797964877839,
+      "tag": "0564_leistungen_uhrzeit_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 565,
+      "version": "7",
+      "when": 1797968885963,
+      "tag": "0565_bank_kreditkarte",
+      "breakpoints": true
+    },
+    {
+      "idx": 566,
+      "version": "7",
+      "when": 1797968899938,
+      "tag": "0566_bank_kreditkarte_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 567,
+      "version": "7",
+      "when": 1797972664504,
+      "tag": "0567_zahlungsstand_umzug",
+      "breakpoints": true
+    },
+    {
+      "idx": 568,
+      "version": "7",
+      "when": 1797972684878,
+      "tag": "0568_zahlungsstand_umzug_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 569,
+      "version": "7",
+      "when": 1797984773575,
+      "tag": "0569_namenszusatz",
+      "breakpoints": true
     }
   ]
 }

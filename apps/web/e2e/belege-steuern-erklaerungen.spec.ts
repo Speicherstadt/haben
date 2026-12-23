@@ -6,6 +6,7 @@ import { naechsterTermin } from "@haben/elster/vorauszahlung-zeitraum";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
+import { erwarteErklaerung } from "./bank-panel.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
   axeVerstoesse,
@@ -60,32 +61,32 @@ const go = (path: string) => gehe(page, path);
 
 test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeboten, auch wenn ein Kunde mit derselben USt-IdNr. davor steht", async () => {
   // Sechs Kunden (Niederlassungen) vor dem Lieferanten: Der Server liefert nur fünf Treffer, der Lieferant fehlt also, wenn
-  // die gewünschte Rolle nicht bis dorthin gelangt
-  const KUNDEN = ["AAA", "AAB", "AAC", "AAD", "AAE", "AAF"].map((k) => `${k} Wahl Kunde GmbH`);
-  for (const [name, kunde, lieferant] of [...KUNDEN.map((n) => [n, true, false] as const), ["ZZZ Wahl Lieferant GmbH", false, true] as const]) {
-    await go("/kontakte/neu");
-    await page.getByLabel("Name oder Firma").fill(name);
-    if (!kunde) await page.getByLabel("Kunde", { exact: true }).uncheck();
-    if (lieferant) await page.getByLabel("Lieferant", { exact: true }).check();
-    await page.getByLabel("USt-IdNr.").fill("DE100000024");
-    await page.getByRole("button", { name: "Kontakt anlegen" }).click();
-    await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
-  }
+  // die gewünschte Rolle nicht bis dorthin gelangt. Anlegen und Archivieren über die Seite prüft der folgende Test
+  const namen = [...["AAA", "AAB", "AAC", "AAD", "AAE", "AAF"].map((k) => `${k} Wahl Kunde GmbH`), "ZZZ Wahl Lieferant GmbH"];
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-test', true)`;
+      for (const name of namen) {
+        const lieferant = name.startsWith("ZZZ");
+        await tx`insert into contacts (name, ust_id, is_customer, is_supplier) values (${name}, 'DE100000024', ${!lieferant}, ${lieferant})`;
+      }
+    });
 
-  await go("/dauerbelege/neu");
-  await neuenLieferantenOeffnen(page, "Probe Neu");
-  const dialog = page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" });
-  await dialog.getByLabel("USt-IdNr.").fill("DE100000024");
-  // Der Server nennt beide; der Hinweis nimmt den, den man als Lieferanten wählen kann, nicht den Kunden davor
-  await expect(dialog.getByRole("status")).toContainText("gibt es schon „ZZZ Wahl Lieferant GmbH“ (Lieferant)");
-  await expect(dialog.getByRole("button", { name: "„ZZZ Wahl Lieferant GmbH“ wählen" })).toBeVisible();
-
-  // Nicht speichern; beide archivieren, damit die folgenden Tests unverändert rechnen
-  for (const name of [...KUNDEN, "ZZZ Wahl Lieferant GmbH"]) {
-    await go("/kontakte");
-    await page.getByRole("link", { name: new RegExp(name) }).click();
-    await page.getByRole("button", { name: "Archivieren" }).click();
-    await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
+    await go("/dauerbelege/neu");
+    await neuenLieferantenOeffnen(page, "Probe Neu");
+    const dialog = page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" });
+    await dialog.getByLabel("USt-IdNr.").fill("DE100000024");
+    // Der Server nennt beide; der Hinweis nimmt den, den man als Lieferanten wählen kann, nicht den Kunden davor
+    await expect(dialog.getByRole("status")).toContainText("gibt es schon „ZZZ Wahl Lieferant GmbH“ (Lieferant)");
+    await expect(dialog.getByRole("button", { name: "„ZZZ Wahl Lieferant GmbH“ wählen" })).toBeVisible();
+  } finally {
+    // Nicht speichern; alle archivieren, damit die folgenden Tests unverändert rechnen
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-test', true)`;
+      await tx`update contacts set archived_at = now() where name in ${tx(namen)}`;
+    });
+    await sql.end();
   }
 });
 
@@ -152,7 +153,7 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
 
 ustIdBestaetigungPruefen(() => page, DURCHLAUF);
 
-test("Auswertungen, Umsatzsteuer und Jahreserklärung laden", async () => {
+test("Auswertungen, Jahreserklärung und Finanzamt laden", async () => {
   await go("/auswertungen");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   // Beträge rechtsbündig, Monate mittig: TanStack Redact 0.3.1 setzt das SVG-Attribut textAnchor nicht um,
@@ -160,14 +161,10 @@ test("Auswertungen, Umsatzsteuer und Jahreserklärung laden", async () => {
   const anchors = await page.locator(".chart .tick").evaluateAll((ticks) => ticks.map((tick) => getComputedStyle(tick).textAnchor));
   expect(anchors).toContain("end");
   expect(anchors).toContain("middle");
-  await go("/umsatzsteuer");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await go(`/jahreserklaerung/${YEAR - 1}`);
   await expect(page.getByRole("heading", { name: /Steuerjahr/ })).toBeVisible();
   // Ohne eigene Hersteller-ID: Werte für die Erweiterung, die Mein ELSTER ausfüllt
-  await expect(
-    page.getByRole("region", { name: /^Anlage EÜR \d{4} in Mein ELSTER$/ }).getByRole("button", { name: "Werte für Mein ELSTER kopieren" }),
-  ).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Anlage EÜR \d{4} in Mein ELSTER$/ }).getByRole("button", { name: "Für ELSTER kopieren" })).toBeVisible();
   await go("/finanzamt");
   await expect(page.getByRole("heading", { name: "Finanzamt", level: 1 })).toBeVisible();
   // Nicht lesbare Vorauszahlung: die Meldung steht sofort am Feld, es gibt keinen eigenen Knopf (#1270)
@@ -595,7 +592,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await expect(panel.getByRole("heading", { name: "Kontor Lindner KG" })).toBeVisible();
-  await expect(panel.getByText("Betrag stimmt mit 3 % Skonto (35,70 €), in der Frist")).toBeVisible();
+  await erwarteErklaerung(panel, "Betrag stimmt mit 3 % Skonto (35,70 €), in der Frist");
   await axe(new URL(page.url()).pathname + new URL(page.url()).search, (p) =>
     expect(p.getByRole("button", { name: "Zuordnen, Rest 35,70 € als Skonto" })).toBeVisible(),
   );
@@ -770,7 +767,7 @@ test("Voranmeldung außerhalb von Haben abgegeben: Abgabe vermerken, Zahllast im
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await expect(panel.getByRole("heading", { name: "Finanzamt Regensburg" })).toBeVisible();
   await expect(panel.getByText(`Voranmeldung USt 06/${year}`)).toBeVisible();
-  await expect(panel.getByText("Zeitraum im Verwendungszweck")).toBeVisible();
+  await erwarteErklaerung(panel, "Zeitraum im Verwendungszweck");
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Zuordnen", exact: true }).click());
   // Ohne weiteren offenen Umsatz bleibt der Umsatz im Blick, nur ohne die Zuordnung
   await expect(panel.getByRole("button", { name: "Zuordnen", exact: true })).toBeHidden();

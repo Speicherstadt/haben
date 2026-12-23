@@ -32,7 +32,7 @@ vi.mock("./extraction.ts", async (importOriginal) => {
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 1, 2, 3]);
 
 describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
-  let documents: typeof import("./documents.ts");
+  let documents: typeof import("./index.ts");
   let vorschlaege: typeof import("./vorschlaege.ts");
   let dokumente: typeof import("@haben/dokumente");
   let sql: postgres.Sql;
@@ -45,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    documents = await import("./documents.ts");
+    documents = await import("./index.ts");
     vorschlaege = await import("./vorschlaege.ts");
     dokumente = await import("@haben/dokumente");
   }, 30_000);
@@ -158,6 +158,31 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
     const { document } = (await documents.getDocument(id))!;
     expect(document.supplierName).toBe("Telekom Deutschland GmbH");
     expect(document.supplierContactId).toBeNull();
+  });
+
+  it("erneutes Auslesen setzt ein ungültig gewordenes „Bezahlt am“ zurück (#3625)", async () => {
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([...JPEG, 94]), filename: "bezahlt-am.jpg" });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Softwarehaus Nord GmbH",
+        supplierUstId: "",
+        invoiceNumber: "SN-2",
+        documentDate: "2026-08-01",
+        dueDate: null,
+        category: "software",
+        payment: "privat",
+        paidAt: "2026-09-15",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }],
+      }),
+    );
+    expect((await documents.getDocument(id))!.document.paidAt).toBe("2026-09-15");
+    // Die Auslesung (Mock) liest den 29.09.2026: Damit läge „Bezahlt am“ vor dem Belegdatum und gilt nicht mehr
+    await (await documents.queueExtraction(actor, [id], { first: true })).work;
+    const { document } = (await documents.getDocument(id))!;
+    expect({ documentDate: document.documentDate, paidAt: document.paidAt }).toEqual({ documentDate: "2026-09-29", paidAt: null });
   });
 
   it("erneutes Auslesen mit anderer Kategorie setzt das eigene Konto zurück (#270)", async () => {

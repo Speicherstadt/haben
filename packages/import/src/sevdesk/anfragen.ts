@@ -43,10 +43,13 @@ export interface Connection {
   lastStart: number | null;
 }
 
-export function createConnection(options: SevdeskClientOptions): Connection {
+const connections = new WeakMap<object, Connection>();
+
+/** Verbindung eines Clients; connectionOf findet sie über ihn wieder */
+export function createConnection(options: SevdeskClientOptions, client: object): Connection {
   if (!options.apiKey.trim()) throw new Error("API-Token fehlt");
   const signal = options.signal;
-  return {
+  const connection: Connection = {
     apiKey: options.apiKey.trim(),
     baseUrl: (options.baseUrl ?? SEVDESK_DEFAULT_BASE_URL).replace(/\/+$/, ""),
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
@@ -58,6 +61,15 @@ export function createConnection(options: SevdeskClientOptions): Connection {
     gate: Promise.resolve(),
     lastStart: null,
   };
+  connections.set(client, connection);
+  return connection;
+}
+
+/** Verbindung eines SevdeskClient für Abrufe in eigenen Dateien des Pakets (client-*.ts), damit client.ts nicht weiter wächst */
+export function connectionOf(client: object): Connection {
+  const connection = connections.get(client);
+  if (!connection) throw new Error("Kein SevdeskClient");
+  return connection;
 }
 
 /** Alle Einträge einer Liste; Blättern und Vollständigkeit in seiten.ts */
@@ -105,7 +117,7 @@ export async function optionalFile(
   const parsed = parseJson(res, path, sevFileResponseSchema);
   const body = ("objects" in parsed ? parsed.objects : parsed) as z.infer<typeof sevFileBodySchema>;
   const base64 = body.base64encoded ?? body.base64Encoded ?? true;
-  const bytes = base64 ? Uint8Array.from(Buffer.from(body.content, "base64")) : new TextEncoder().encode(body.content);
+  const bytes = base64 ? base64Bytes(body.content) : new TextEncoder().encode(body.content);
   if (bytes.byteLength === 0) return null;
   return {
     bytes,
@@ -161,6 +173,15 @@ export async function request(
     }
     throw new SevdeskApiError(errorMessage(res.status, `${method} ${path}`, body), res.status, path);
   }
+}
+
+/**
+ * base64 nach Bytes. Auf dem Server mit Buffer (nachsichtig bei Zeilenumbrüchen und Füllzeichen); im Browser, wo das
+ * Sicherungsskript den Client bündelt (sevdesk/web-sicherung), mit atob.
+ */
+function base64Bytes(text: string): Uint8Array {
+  if (typeof Buffer !== "undefined") return Uint8Array.from(Buffer.from(text, "base64"));
+  return Uint8Array.from(atob(text.replace(/[^A-Za-z0-9+/=]/g, "")), (c) => c.charCodeAt(0));
 }
 
 /** Serialisiert die Request-Starts mit mindestens minIntervalMs Abstand. */

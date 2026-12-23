@@ -6,6 +6,7 @@ import { formatDate } from "../../lib/format.ts";
 import type { ArchiveSearch } from "../../routes/_app/archiv/index.tsx";
 import type { getLegacyVouchers } from "../../server/functions/archive.ts";
 import { FileStatusCell } from "./Dateistand.tsx";
+import { IM_KALENDERJAHR } from "../../lib/jahre.ts";
 import { YearSwitch } from "./YearSwitch.tsx";
 import { Status } from "../Status.tsx";
 
@@ -36,7 +37,8 @@ export function LegacyVouchers({ year, years, gesamt, rows, search }: { year: nu
     rows.filter((r) => r.direction === dir && r.status !== "voided").reduce((s, r) => s + r[key], 0);
   return (
     <>
-      <YearSwitch year={year} years={years} search={search} />
+      {/* Kalenderjahr: Belege stehen im Archiv nach dem Jahr ihres Datums (§ 147 AO) */}
+      <YearSwitch year={year} years={years} search={search} wj={IM_KALENDERJAHR} />
       {gesamt > 0 && (
         <ArchivFilter
           search={search}

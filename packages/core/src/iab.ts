@@ -1,6 +1,8 @@
 import type { ScheduleYear } from "./afa.ts";
+import { afaJahr, jahresende } from "./afa-stufenplan.ts";
 
-// § 7g Abs. 1 EStG: getrennte Grenzen für Gewinn und offene Abzugsbeträge je Betrieb.
+// § 7g Abs. 1 EStG: getrennte Grenzen für Gewinn und offene Abzugsbeträge je Betrieb (BMF vom 15.06.2022, Rz. 10: betriebsbezogener
+// Höchstbetrag; Rz. 15: bei mehreren Betrieben für jeden gesondert zu prüfen). Der Aufrufer übergibt den Bestand des Betriebs.
 const IAB_GRENZE = 20_000_000;
 
 export function iabAbzug(gewinn: number | null, offenerAltbestand: number | null, erwarteteKosten: number): number | null {
@@ -9,9 +11,12 @@ export function iabAbzug(gewinn: number | null, offenerAltbestand: number | null
   return Math.max(0, Math.min(IAB_GRENZE - offenerAltbestand, Math.floor(erwarteteKosten / 2)));
 }
 
-/** Prüft das Mindestende der Nutzung nach § 7g Abs. 1 EStG. */
-export function iabAbgangZuFrueh(anschaffung: string, abgang: string | null): boolean {
-  return abgang !== null && abgang < `${Number(anschaffung.slice(0, 4)) + 1}-12-31`;
+/**
+ * Prüft das Mindestende der Nutzung nach § 7g Abs. 4 Satz 1 EStG: bis zum Ende des dem Wirtschaftsjahr der Anschaffung
+ * folgenden Wirtschaftsjahres (#2880).
+ */
+export function iabAbgangZuFrueh(anschaffung: string, abgang: string | null, beginnMonat = 1): boolean {
+  return abgang !== null && abgang < jahresende(afaJahr(anschaffung, { beginnMonat }) + 1, { beginnMonat });
 }
 
 // § 7g Abs. 2 EStG: Kosten und Hinzurechnung begrenzen die Herabsetzung je Wirtschaftsgut.

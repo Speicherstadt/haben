@@ -6,8 +6,19 @@ import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, belegLoeschen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
-import { aufNetto, bruttoFeld, nettoEintragen, nettoFeld, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
-import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
+import {
+  aufBrutto,
+  aufNetto,
+  bruttoFeld,
+  kategorieFeld,
+  nettoEintragen,
+  nettoFeld,
+  positionHinzufuegen,
+  positionsKarte,
+  satzFeld,
+  steuerLautBeleg,
+} from "./beleg-positionen.ts";
+import { gehe, serverAufrufe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 const summen = (page: Page) => positionsKarte(page).locator(".summen-tabelle");
 
@@ -96,7 +107,10 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
   });
   steuerspaltePruefen(getPage);
   einfuhrumsatzsteuerPruefen(getPage, durchlauf);
+  einfuhrumsatzsteuerSammelbelegPruefen(getPage);
   privatanteilVorschauPruefen(getPage);
+  entnahmeNachSteuerLautBelegPruefen(getPage);
+  davonPrivatNachSteuerLautBelegPruefen(getPage);
 }
 
 function privatanteilVorschauPruefen(getPage: () => Page) {
@@ -178,6 +192,74 @@ function privatanteilVorschauPruefen(getPage: () => Page) {
   });
 }
 
+function entnahmeNachSteuerLautBelegPruefen(getPage: () => Page) {
+  test("Privatentnahme als eigene Position folgt einer berichtigten Steuer laut Beleg", async ({ browser }) => {
+    const page = getPage();
+    const route = await belegAnlegen(page, browser);
+    const preview = page.getByRole("status", { name: "Vorsteuervorschau" });
+    try {
+      await positionHinzufuegen(page);
+      await waehleKategorie(positionsKarte(page).getByLabel("Kategorie Position 2", { exact: true }), "privatentnahme");
+      await nettoEintragen(page, "40,00", 2);
+      // 20,00 € laut Beleg auf 100,00 € betrieblich und 40,00 € privat: 14,29 € und 5,71 €
+      await steuerLautBeleg(page, "19").fill("20,00");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 14,29");
+      await speichernUndNeuLaden(page);
+      await expect(preview).toContainText("Abziehbare Vorsteuer 14,29");
+      // Verlesen, richtig sind 26,60 €: 19,00 € und 7,60 €. Mit den gespeicherten 5,71 € wären es 20,89 € Vorsteuer
+      await steuerLautBeleg(page, "19").fill("26,60");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 19,00");
+      await speichernUndNeuLaden(page);
+      await expect(preview).toContainText("Abziehbare Vorsteuer 19,00");
+    } finally {
+      await belegLoeschen(page);
+      await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
+    }
+  });
+}
+
+function davonPrivatNachSteuerLautBelegPruefen(getPage: () => Page) {
+  test("„davon privat“ teilt die Steuer laut Beleg und folgt ihrer Berichtigung", async ({ browser }) => {
+    const page = getPage();
+    const route = await belegAnlegen(page, browser);
+    const karte = positionsKarte(page);
+    const preview = page.getByRole("status", { name: "Vorsteuervorschau" });
+    const privat = karte.getByLabel("Privat brutto Position 1 in Euro", { exact: true });
+    try {
+      await aufBrutto(page);
+      await karte.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
+      await karte.getByLabel("Prozent privat Position 1", { exact: true }).fill("40");
+      // 14,29 € laut Beleg auf 100,00 € netto: 40 % von 114,29 € sind 45,72 €, darin 5,72 € Steuer
+      await steuerLautBeleg(page, "19").fill("14,29");
+      await expect(privat).toHaveValue("45,72");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 8,57");
+      await speichernUndNeuLaden(page);
+      await expect(privat).toHaveValue("45,72");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 8,57");
+      // Verlesen, richtig sind 19,00 €: 11,40 € und 7,60 €. Mit den gespeicherten 5,72 € wären es 13,28 € Vorsteuer
+      await steuerLautBeleg(page, "19").fill("19,00");
+      await expect(privat).toHaveValue("47,60");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 11,40");
+      await speichernUndNeuLaden(page);
+      await expect(privat).toHaveValue("47,60");
+      await expect(preview).toContainText("Abziehbare Vorsteuer 11,40");
+    } finally {
+      await belegLoeschen(page);
+      await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
+    }
+  });
+}
+
+async function speichernUndNeuLaden(page: Page) {
+  const speichern = serverAufrufe(page);
+  await page.locator(".page-head").getByRole("button", { name: "Speichern", exact: true }).click();
+  await speichern.fertig();
+  await page.reload();
+  await warteAufSeite(page);
+  await weitereAngabenOeffnen(page);
+}
+
 function einfuhrumsatzsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
   test("Einfuhrumsatzsteuer: Zollbetrag ist Vorsteuer ohne Aufwand, kein Teilabzug (#433)", async ({ browser }) => {
     const page = getPage();
@@ -209,6 +291,34 @@ function einfuhrumsatzsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       } finally {
         await sql.end();
       }
+    }
+  });
+}
+
+function einfuhrumsatzsteuerSammelbelegPruefen(getPage: () => Page) {
+  test("Einfuhrumsatzsteuer, Zoll und Gebühr stehen auf einem Beleg und werden je Position gebucht (#3648)", async ({ browser }) => {
+    const page = getPage();
+    const route = await belegAnlegen(page, browser);
+    try {
+      // Position 1: die Gebühr des Frachtführers mit Umsatzsteuer; dazu der Bescheid und der Zoll zu 0 %
+      await positionHinzufuegen(page);
+      await waehleKategorie(kategorieFeld(page, 2), "einfuhrumsatzsteuer");
+      await pickTaxRate(satzFeld(page, 2), "0");
+      await nettoEintragen(page, "380,00", 2);
+      await positionHinzufuegen(page);
+      await waehleKategorie(kategorieFeld(page, 3), "zoelle");
+      await pickTaxRate(satzFeld(page, 3), "0");
+      await nettoEintragen(page, "45,00", 3);
+      await expect(page.getByText(/nicht mit anderen Kategorien aufteilen/)).toHaveCount(0);
+      // „So wird gebucht“ rechnet aus dem Stand des Formulars: die Einfuhrumsatzsteuer eigens, die Vorsteuer nur auf die Gebühr
+      const buchung = page.getByRole("region", { name: "So wird gebucht" });
+      await buchung.locator("summary").click();
+      await expect(buchung.getByRole("row", { name: /Einfuhrumsatzsteuer/ })).toContainText("380,00");
+      await expect(buchung.getByRole("row", { name: /Vorsteuer 19\s%/ })).toContainText("19,00");
+      await expect(buchung.getByRole("row", { name: /Verbindlichkeiten/ })).toContainText("544,00");
+    } finally {
+      await belegLoeschen(page);
+      await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
     }
   });
 }

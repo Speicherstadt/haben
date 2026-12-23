@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { findTransferCounterpart, providerMatcher, suggestDirectBooking, type OwnAccount } from "./matching.ts";
+import {
+  amazonAusgleichMarktplatz,
+  amazonAusgleichMatcher,
+  eindeutigeGegenbuchung,
+  findTransferCounterpart,
+  freieGegenbuchungFehler,
+  providerMatcher,
+  suggestDirectBooking,
+  type OwnAccount,
+} from "./matching.ts";
 
 const business: OwnAccount = { id: "g", name: "Geschäftskonto", iban: "DE02100100100006820101", purpose: "geschaeft" };
 const tax: OwnAccount = { id: "s", name: "Steuerkonto", iban: "DE12120300001234567890", purpose: "steuer" };
@@ -145,6 +154,32 @@ describe("Zahlungsdienstleister", () => {
     ).toBeNull();
   });
 
+  it("amazonAusgleichMarktplatz und amazonAusgleichMatcher erkennen nur echte Marktplatzausgleiche (#3659)", () => {
+    expect(amazonAusgleichMarktplatz("Ausgleich gegen Amazon.de · Cross-Account Debt Adjustment for DE")).toBe("Amazon.de");
+    expect(amazonAusgleichMarktplatz("Ausgleich gegen Amazon.co.uk · Cross-Account Debt Adjustment against UK")).toBe("Amazon.co.uk");
+    expect(amazonAusgleichMarktplatz("Ausgleich gegen Amazon.com.be · Cross-Account Debt Adjustment for BE")).toBe("Amazon.com.be");
+    expect(amazonAusgleichMarktplatz("Verkauf · Bestellung 999-1")).toBeNull();
+    expect(amazonAusgleichMarktplatz(null)).toBeNull();
+    expect(amazonAusgleichMarktplatz(undefined)).toBeNull();
+
+    const matcher = amazonAusgleichMatcher("Amazon.de");
+    expect(matcher).not.toBeNull();
+    expect(amazonAusgleichMatcher(null)).toBeNull();
+    const verkauf = { id: "v", bookingDate: "2026-09-21", amount: -2136, open: -2136, counterpartyName: "Amazon", purpose: "Verkauf · Bestellung 999-1" };
+    const ausgleich = {
+      id: "a",
+      bookingDate: "2026-09-22",
+      amount: -2136,
+      open: -2136,
+      counterpartyName: "Amazon",
+      purpose: "Ausgleich gegen Amazon.de · Cross-Account Debt Adjustment for DE",
+    };
+    // Ein normaler Verkauf auf dem Ziel-Amazon-Konto darf nicht als Gegenbuchung gewählt werden
+    expect(findTransferCounterpart({ bookingDate: "2026-09-21", amount: 2136 }, null, [verkauf], matcher, true)).toBeNull();
+    // Auch wenn der Verkauf zeitlich näher liegt, gewinnt der echte Ausgleich
+    expect(findTransferCounterpart({ bookingDate: "2026-09-21", amount: 2136 }, null, [verkauf, ausgleich], matcher, true)?.id).toBe("a");
+  });
+
   it("auf der Bank: Gegenpartei PayPal ist Geldtransit nur mit Gegenbuchung", () => {
     expect(suggestDirectBooking(tx({ amount: 466_450, counterpartyName: "PayPal Europe S.a.r.l. et Cie S.C.A" }), business, accounts)).toEqual({
       kind: "geldtransit",
@@ -202,5 +237,76 @@ describe("Zahlungsdienstleister", () => {
       expect(providerMatcher(paypal)!({ counterpartyName: "Apple Inc", purpose: proceeds })).toBe(false);
       expect(providerMatcher({ provider: "sonstige" })).toBeNull();
     });
+  });
+});
+
+describe("eindeutigeGegenbuchung", () => {
+  const ibans: Record<string, string> = { g: business.iban!, s: tax.iban! };
+  const ibanVon = (id: string) => ibans[id];
+  const seite = (id: string, konto: string, over: Partial<{ amount: number; bookingDate: string; open: number; counterpartyIban: string | null }> = {}) => {
+    const amount = over.amount ?? 60_000;
+    return { id, bankAccountId: konto, bookingDate: "2026-10-01", amount, open: amount, counterpartyIban: konto === "g" ? tax.iban! : business.iban!, ...over };
+  };
+  const aus = seite("aus", "g", { amount: -60_000 });
+  const ein = seite("ein", "s");
+
+  it("genau eine Gegenbuchung, die auf das Ausgangskonto zeigt, ist eindeutig, von beiden Seiten", () => {
+    expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, ein])?.id).toBe("ein");
+    expect(eindeutigeGegenbuchung(ein, ibanVon, [aus, ein])?.id).toBe("aus");
+  });
+
+  it("zwei passende Gegenbuchungen: keine ist eindeutig", () => {
+    const zweite = seite("ein2", "s", { bookingDate: "2026-10-03" });
+    expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, ein, zweite])).toBeNull();
+  });
+
+  it("ein zweiter gleicher Ausgang auf dem Ausgangskonto macht die Gegenbuchung mehrdeutig", () => {
+    const zweiter = seite("aus2", "g", { amount: -60_000, bookingDate: "2026-10-02" });
+    expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, zweiter, ein])).toBeNull();
+    expect(eindeutigeGegenbuchung(ein, ibanVon, [aus, zweiter, ein])).toBeNull();
+  });
+
+  it("fünf Tage reichen, sechs nicht; teilweise zugeordnet zählt nicht", () => {
+    expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, seite("ein", "s", { bookingDate: "2026-10-06" })])?.id).toBe("ein");
+    expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, seite("ein", "s", { bookingDate: "2026-10-07" })])).toBeNull();
+    expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, seite("ein", "s", { open: 10_000 })])).toBeNull();
+  });
+
+  it("eine Seite nennt ein anderes Gegenkonto oder keine nennt eins: nicht eindeutig", () => {
+    expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, seite("ein", "s", { counterpartyIban: "DE76750000000075001007" })])).toBeNull();
+    const ohne = (id: string, k: string, a: number) => seite(id, k, { amount: a, counterpartyIban: null });
+    expect(eindeutigeGegenbuchung(ohne("a", "g", -60_000), ibanVon, [ohne("a", "g", -60_000), ohne("b", "s", 60_000)])).toBeNull();
+    // Eine Seite ohne Gegen-IBAN genügt, wenn die andere das Konto nennt
+    expect(eindeutigeGegenbuchung(aus, ibanVon, [aus, seite("ein", "s", { counterpartyIban: null })])?.id).toBe("ein");
+  });
+});
+
+describe("freieGegenbuchungFehler (#2094)", () => {
+  const seite = (over: Partial<Parameters<typeof freieGegenbuchungFehler>[0]> = {}) => ({
+    bankAccountId: "g",
+    bookingDate: "2026-02-05",
+    amount: -100_000,
+    open: -100_000,
+    dienstleister: false,
+    ...over,
+  });
+  const gegen = (over: Partial<Parameters<typeof freieGegenbuchungFehler>[0]> = {}) =>
+    seite({ bankAccountId: "x", amount: 100_000, open: 100_000, dienstleister: true, ...over });
+
+  it("Bank und Dienstleister, sowie zwei Dienstleister: gleicher Betrag, fünf Tage, ganz offen", () => {
+    expect(freieGegenbuchungFehler(seite(), gegen())).toBeNull();
+    expect(freieGegenbuchungFehler(gegen(), seite({ dienstleister: true, bankAccountId: "y" }))).toBeNull();
+    expect(freieGegenbuchungFehler(seite(), gegen({ bookingDate: "2026-02-10" }))).toBeNull();
+  });
+
+  it("lehnt ab: gleiches Konto, anderer Betrag, gleiches Vorzeichen, mehr als fünf Tage, nicht ganz offen, zwei Bankkonten", () => {
+    expect(freieGegenbuchungFehler(seite(), gegen({ bankAccountId: "g" }))).toMatch(/verschiedene Konten/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ amount: 99_999, open: 99_999 }))).toMatch(/Betrag/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ amount: -100_000, open: -100_000 }))).toMatch(/Betrag/);
+    expect(freieGegenbuchungFehler(seite({ amount: 0, open: 0 }), gegen({ amount: 0, open: 0 }))).toMatch(/Betrag/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ bookingDate: "2026-02-11" }))).toMatch(/fünf Tage/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ open: 40_000 }))).toMatch(/ganz offen/);
+    expect(freieGegenbuchungFehler(seite({ open: 0 }), gegen())).toMatch(/ganz offen/);
+    expect(freieGegenbuchungFehler(seite(), gegen({ dienstleister: false }))).toMatch(/Zahlungsdienstleister/);
   });
 });

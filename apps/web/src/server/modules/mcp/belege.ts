@@ -1,4 +1,4 @@
-import { gespeicherterAnteil } from "@haben/core";
+import { gemischterAbzug, gespeicherterAnteil } from "@haben/core";
 import { z } from "zod";
 import {
   abrechnungPrivatteil,
@@ -7,10 +7,14 @@ import {
   countDocuments,
   documentCancellation,
   getDocument,
+  inVorlageLautKi,
   listDocuments,
+  belegOhneSphaere,
+  betriebeDerPositionen,
   privatteil,
   wirksameVorsteuer,
 } from "../belege/index.ts";
+import { db } from "../../db/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { limitSchema, offsetSchema } from "./seite.ts";
@@ -26,12 +30,16 @@ type Link = (path: string) => string;
 const euro = (cents: number) => Math.round(cents) / 100;
 /** Basispunkte als Prozent: 1900 → 19 */
 const prozent = (basisPoints: number) => basisPoints / 100;
+/** Ohne Anteil am Satz oder Beleg (gemischter Abzug, #484) null */
+const anteilProzent = (basisPoints: number | null) => (basisPoints === null ? null : prozent(basisPoints));
 /** Leere Texte am Beleg sind „nicht angegeben“, nicht der leere Wert */
 const text = (value: string) => value || null;
 
-/** Ein stornierter Beleg ist gebucht und per Gegenbuchung aufgehoben */
-function statusText(status: "neu" | "gebucht" | "wartend", storniert: boolean) {
-  return status === "neu" ? "zu prüfen" : status === "wartend" ? "wartet auf Kurs" : storniert ? "storniert" : "gebucht";
+/** Ein stornierter Beleg ist gebucht und per Gegenbuchung aufgehoben; Vorlagegrundlagen (#3298) bleiben ungebucht */
+function statusText(zustand: "neu" | "gebucht" | "wartend" | "abgelegt" | "in_vorlage", storniert: boolean) {
+  if (zustand === "abgelegt") return "abgelegt";
+  if (zustand === "in_vorlage") return "in Vorlage übernommen";
+  return zustand === "neu" ? "zu prüfen" : zustand === "wartend" ? "wartet auf Kurs" : storniert ? "storniert" : "gebucht";
 }
 
 export const belegeInput = { status: z.enum(["zu_pruefen", "gebucht", "alle"]).default("zu_pruefen"), limit: limitSchema, offset: offsetSchema };
@@ -46,7 +54,7 @@ export async function belege({ status, limit, offset }: { status: "zu_pruefen" |
     offset,
     belege: rows.map((d) => ({
       id: d.id,
-      status: statusText(d.status, d.cancelledOn !== null),
+      status: statusText(d.abgelegtAm ? "abgelegt" : d.inVorlage ? "in_vorlage" : d.status, d.cancelledOn !== null),
       storniertAm: d.cancelledOn,
       lieferant: d.supplierName,
       rechnungsnummer: d.invoiceNumber,
@@ -67,18 +75,32 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
   const loaded = await getDocument(id);
   if (!loaded) throw new McpError("Beleg nicht gefunden.");
   const { document: d, amounts, positionen } = loaded;
-  const [{ cancellation, reentryId }, company, eigeneKonten] = await Promise.all([documentCancellation(id), loadCompany(), loadOwnAccountNumbers()]);
+  const [inVorlage, { cancellation, reentryId }, company, eigeneKonten] = await Promise.all([
+    inVorlageLautKi(id),
+    documentCancellation(id),
+    loadCompany(),
+    loadOwnAccountNumbers(),
+  ]);
   const abrechnung = d.abrechnung ? abrechnungPrivatteil(amounts, positionen) : null;
   const privat = abrechnung ? (abrechnung.verschieden ? 0 : abrechnung.privatteil) : privatteil(d, positionen);
   // Ohne Kurs stehen die Euro-Beträge eines Belegs in fremder Währung noch nicht fest (sie sind dann 0); nur die in seiner Währung
   const inEuro = amounts.length > 0 && (d.currency === "EUR" || d.exchangeRate !== null);
   const fremd = d.currency !== "EUR";
   // Der Anteil, mit dem Haben bucht oder gebucht hat: offen wie beim Buchen, gebucht wie gespeichert
-  const wirksam = wirksameVorsteuer(company, d, amounts, positionen);
-  const anteilBeleg = d.lockedAt ? gespeicherterAnteil(d) : wirksam.vorsteuerAnteil;
+  const betriebe = await betriebeDerPositionen(db, positionen, company);
+  const ohneSphaere = await belegOhneSphaere(db, company, positionen);
+  const wirksam = wirksameVorsteuer(company, d, amounts, positionen, betriebe);
+  // Ein gebuchter Beleg ohne einheitlichen Beleganteil (#484: gemischter Satz oder verschiedene Betriebe je Satz) hat null am Beleg;
+  // nur Altbestand ohne Positionsanteile fällt auf den gespeicherten Boolean zurück
+  const gemischt = (rate: number) => gemischterAbzug(positionen, rate) !== null;
+  const anteilBeleg = d.lockedAt
+    ? (d.vorsteuerAnteil ?? (positionen.some((p) => p.vorsteuerAnteil != null) ? null : gespeicherterAnteil(d)))
+    : wirksam.vorsteuerAnteil;
+  // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Positionen bleiben leer
+  const vorlagegrundlage = d.abgelegtAm !== null || inVorlage;
   return {
     id: d.id,
-    status: statusText(d.status, cancellation !== null),
+    status: statusText(d.abgelegtAm ? "abgelegt" : inVorlage ? "in_vorlage" : d.status, cancellation !== null),
     storniertAm: cancellation?.date ?? null,
     ersetztDurch: reentryId,
     ersetzt: d.replacesDocumentId,
@@ -95,29 +117,34 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
     notiz: text(d.note),
     waehrung: d.currency,
     steuerschuldnerschaft: d.reverseCharge,
-    kategorie: belegKategorie(positionen),
+    kategorie: vorlagegrundlage ? null : belegKategorie(positionen),
     netto: inEuro ? euro(d.net) : null,
     steuer: inEuro ? euro(d.tax) : null,
     brutto: inEuro ? euro(d.gross) : null,
-    vorsteueranteil: prozent(anteilBeleg),
+    vorsteueranteil: anteilProzent(anteilBeleg),
     steuersaetze: amounts.map((a, i) => ({
       satz: prozent(a.taxRate),
       netto: inEuro ? euro(a.net) : null,
       steuer: inEuro ? euro(a.tax) : null,
-      vorsteueranteil: prozent(d.lockedAt ? gespeicherterAnteil(d, a.vorsteuerAnteil) : wirksam.wirksameBetraege[i]!.vorsteuerAnteil),
+      vorsteueranteil: anteilProzent(
+        d.lockedAt ? (gemischt(a.taxRate) ? null : gespeicherterAnteil(d, a.vorsteuerAnteil)) : wirksam.wirksameBetraege[i]!.vorsteuerAnteil,
+      ),
       ...(fremd && a.originalNet !== null ? { nettoWaehrung: euro(a.originalNet), steuerWaehrung: a.originalTax === null ? null : euro(a.originalTax) } : {}),
     })),
-    positionen: positionen.map((p) => ({
-      kategorie: p.category,
-      eigenesKonto: p.ownAccountId ? (eigeneKonten.get(p.ownAccountId) ?? null) : null,
-      beschreibung: text(p.description ?? ""),
-      satz: prozent(p.taxRate),
-      netto: inEuro ? euro(p.net) : null,
-      steuer: inEuro ? euro(p.tax) : null,
-      ...(fremd && p.originalNet !== null ? { nettoWaehrung: euro(p.originalNet) } : {}),
-    })),
+    positionen: vorlagegrundlage
+      ? []
+      : positionen.map((p) => ({
+          kategorie: p.category,
+          eigenesKonto: p.ownAccountId ? (eigeneKonten.get(p.ownAccountId) ?? null) : null,
+          beschreibung: text(p.description ?? ""),
+          satz: prozent(p.taxRate),
+          vorsteueranteil: anteilProzent((d.lockedAt ? p.vorsteuerAnteil : wirksam.anteile.get(p)) ?? null),
+          netto: inEuro ? euro(p.net) : null,
+          steuer: inEuro ? euro(p.tax) : null,
+          ...(fremd && p.originalNet !== null ? { nettoWaehrung: euro(p.originalNet) } : {}),
+        })),
     privatanteil: privatanteil(privat, inEuro),
-    offenePunkte: d.lockedAt ? [] : bookingIssues(d, amounts, today, positionen, company),
+    offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, { ...company, betriebe, ohneSphaere }),
     link: link(`/belege/${id}`),
   };
 }

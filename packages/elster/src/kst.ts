@@ -1,8 +1,9 @@
 import { iabGewinnkorrektur, type Cents, type IabGewinnbetraege } from "@haben/core";
 import { germanDate } from "./bankverbindung.ts";
 import { checkEnvelope, envelope, render, vorsatz, type Envelope, type XmlNode } from "./erklaerung.ts";
-import { kst1fNode, type Kst1fInput } from "./kst1f.ts";
+import { kst1fNode, kstWirtschaftsjahr, type Kst1fInput } from "./kst1f.ts";
 import { ElsterEingabeError } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /**
  * Körperschaftsteuererklärung (E30, Unterfallart 30) einer GmbH oder UG: Hauptvordruck KSt 1 mit Anteilseignern,
@@ -130,13 +131,13 @@ function anteilseigner(input: KstXmlInput): XmlNode {
                 [
                   "E8122106",
                   germanDate(
-                    [a.seit, input.gruendung, `${input.year}-01-01`]
+                    [a.seit, kstWirtschaftsjahr(input).von]
                       .filter((d): d is string => Boolean(d))
                       .sort()
                       .at(-1)!,
                   ),
                 ],
-                ["E8122107", germanDate(`${input.year}-12-31`)],
+                ["E8122107", germanDate(kstWirtschaftsjahr(input).bis)],
               ],
             ],
           ],
@@ -184,7 +185,7 @@ function hauptvordruckKst1(input: KstXmlInput, von: string, bis: string, ort: st
     [
       // Zugleich Erklärung zur Feststellung des steuerlichen Einlagekontos (Anlage KSt 1 F)
       ["E8000016", "X"],
-      ["Allgemein", [["E8000101", input.absender.name.slice(0, 103)]]],
+      ["Allgemein", [["E8000101", zeichenErsetzen(input.absender.name, 103)]]],
       [
         "Steuerpflicht",
         [
@@ -332,7 +333,7 @@ function anteilseignerWa(input: KstXmlInput): XmlNode {
             (v): XmlNode => [
               "Einzel",
               [
-                ["E8123003", v.art.slice(0, 999)],
+                ["E8123003", zeichenErsetzen(v.art, 999)],
                 ["E8123004", germanDate(v.datum)],
                 ["E8123005", v.partner],
                 ["E8123006", String(euro(v.verguetung))],
@@ -354,14 +355,17 @@ export function buildKstXml(input: KstXmlInput): string {
   }
   if (input.anteilseigner.length === 0) throw new ElsterEingabeError("Die Anteilseigner fehlen.");
   if (!input.sitz.trim()) throw new ElsterEingabeError("Der Ort des Sitzes fehlt.");
-  const y = input.year;
-  if (input.gruendung && !input.gruendung.startsWith(`${y}-`)) throw new ElsterEingabeError(`Das Gründungsdatum liegt nicht in ${y}.`);
   // Im Gründungsjahr beginnt das erste Wirtschaftsjahr mit der Gründung
-  const von = germanDate(input.gruendung ?? `${y}-01-01`);
-  const bis = germanDate(`${y}-12-31`);
+  const wj = kstWirtschaftsjahr(input);
+  const regulaer = kstWirtschaftsjahr({ ...input, gruendung: undefined });
+  if (input.gruendung && (input.gruendung < regulaer.von || input.gruendung > wj.bis)) {
+    throw new ElsterEingabeError(`Das Gründungsdatum liegt nicht in ${input.year}.`);
+  }
+  const von = germanDate(wj.von);
+  const bis = germanDate(wj.bis);
   const b = kstBerechnung(input);
   const h = input.hinzurechnungen;
-  const ort = input.sitz.trim().slice(0, 24);
+  const ort = zeichenErsetzen(input.sitz.trim(), 24);
 
   const kst1 = hauptvordruckKst1(input, von, bis, ort);
   const gk = gewinnermittlungGk(input, von, bis, b, h);
@@ -371,7 +375,7 @@ export function buildKstXml(input: KstXmlInput): string {
   const kst1f = kst1fNode(input);
 
   const e30 = [
-    `<E30 xmlns="http://finkonsens.de/elster/elstererklaerung/kst/e30/v${y}" version="${y}">`,
+    `<E30 xmlns="http://finkonsens.de/elster/elstererklaerung/kst/e30/v${input.year}" version="${input.year}">`,
     ...render(kst1, "  "),
     ...render(gk, "  "),
     ...render(zve, "  "),

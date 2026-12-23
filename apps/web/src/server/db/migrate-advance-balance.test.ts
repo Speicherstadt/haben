@@ -69,24 +69,24 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       // PostgreSQL-Text umfasst auch Zeitstempel, Binärdaten, Hash-Kette und die gespeicherten Siegelspalten.
       const snapshot = async () => ({
         company:
-          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'liquiditaet_lohn'-'weee_nummer'-'delivery_note_number_format'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg'-'wirtschaftsjahr_beginn'-'sphaeren'-'mehrere_betriebe')::text as bytes from company c order by id`,
+          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'extraction_retry_minutes'-'extraction_retry_attempts'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'belegtexte'-'liquiditaet_lohn'-'liquiditaet_zahlungsverhalten'-'weee_nummer'-'delivery_note_number_format'-'order_confirmation_number_format'-'order_confirmation_counter_running'-'delivery_note_counter_running'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg'-'wirtschaftsjahr_beginn'-'sphaeren'-'mehrere_betriebe'-'datev_sammelkreditor'-'namenszusatz')::text as bytes from company c order by id`,
         invoice:
-          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id')::text as bytes from invoices i order by id`,
+          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring')::text as bytes from invoices i order by id`,
         invoiceLines:
-          await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'hide_price'-'confirmation_position')::text as bytes from invoice_lines l order by id`,
+          await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id')::text as bytes from invoice_lines l order by id`,
         invoiceTaxes: await sql`select to_jsonb(t)::text as bytes from invoice_taxes t order by invoice_id,rate`,
         entries: await sql`select (to_jsonb(e)-'gbr_partner_number')::text as bytes from journal_entries e order by id`,
         lines: await sql`select (to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung')::text as bytes from journal_lines l order by id`,
         // Die Migration der Siegel (0480) trägt das Format 0 nach und legt die Formate im Audit-Log ab
         seals: await sql`select (to_jsonb(s) - 'format')::text as bytes from seals s order by id`,
-        audit:
-          await sql`select to_jsonb(a)::text as bytes from audit_log a where table_name not in ('journal_umstellung', 'letterhead_profiles', 'vat_items_since', 'audit_hash_since', 'seal_formats', 'seal_documents') and not (table_name = 'audit_chain' and new_value ? 'tabellen') order by seq`,
       });
       const old = await snapshot();
+      const oldAudit =
+        await sql`select to_jsonb(a)::text as bytes from audit_log a where table_name not in ('journal_umstellung', 'letterhead_profiles', 'vat_items_since', 'audit_hash_since', 'seal_formats', 'seal_documents') and not (table_name = 'audit_chain' and new_value ? 'tabellen') order by seq`;
       expect(old.entries).toHaveLength(1);
       expect(old.lines).toHaveLength(3);
       expect(old.seals).toHaveLength(2);
-      expect(old.audit.length).toBeGreaterThan(0);
+      expect(oldAudit.length).toBeGreaterThan(0);
       const [auditHead] = await sql`select max(seq) as seq from audit_log`;
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
 
@@ -98,6 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       expect(await sql`select founded_on from company order by id`).toEqual([{ founded_on: null }]);
       expect(await sql`select bilanz_ab_jahr,bilanz_einstieg from company order by id`).toEqual([{ bilanz_ab_jahr: null, bilanz_einstieg: null }]);
       expect(await snapshot()).toEqual(old);
+      expect(await sql`select distinct kost1_id, kost2_id from invoice_lines where invoice_id=${invoiceId}`).toEqual([{ kost1_id: null, kost2_id: null }]);
       expect(await sql`select distinct kost1, kost2, euer_gruppierung from journal_lines`).toEqual([{ kost1: null, kost2: null, euer_gruppierung: null }]);
       expect(await sql`select ohne_vorsteuerabzug from company where id=1`).toEqual([{ ohne_vorsteuerabzug: false }]);
       expect(await sql`select postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort from company where id=1`).toEqual([
@@ -109,6 +110,10 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       expect(await sql`select wirtschaftsjahr_beginn, sphaeren, mehrere_betriebe from company where id=1`).toEqual([
         { wirtschaftsjahr_beginn: 1, sphaeren: false, mehrere_betriebe: false },
       ]);
+      // Altbestand mit den Nummern der Auftragsbestätigungen und Lieferscheine wie bisher (Migration 0548, #3610)
+      expect(
+        await sql`select order_confirmation_number_format, order_confirmation_counter_running, delivery_note_counter_running from company where id=1`,
+      ).toEqual([{ order_confirmation_number_format: "AB-{JJJJ}-{NNN}", order_confirmation_counter_running: false, delivery_note_counter_running: false }]);
       expect(await sql`select tax_details from invoices where id=${invoiceId}`).toEqual([{ tax_details: null }]);
       expect(await sql`select paid_via, paid_on from invoices where id=${invoiceId}`).toEqual([{ paid_via: null, paid_on: null }]);
       expect(await sql`select reduction_rule from invoices where id=${invoiceId}`).toEqual([{ reduction_rule: null }]);
@@ -161,14 +166,14 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
         { account: "1776", saldo: -1_900 },
         { account: "8400", saldo: -30_000 },
       ]);
-      expect(await sql`select advance_accounting,replaces_invoice_id from invoices where id=${invoiceId}`).toEqual([
-        { advance_accounting: null, replaces_invoice_id: null },
+      expect(await sql`select advance_accounting,replaces_invoice_id,factoring from invoices where id=${invoiceId}`).toEqual([
+        { advance_accounting: null, replaces_invoice_id: null, factoring: null },
       ]);
       expect(
-        await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id')::text as bytes from invoices i order by id`,
+        await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring')::text as bytes from invoices i order by id`,
       ).toEqual(old.invoice);
       expect(
-        await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'hide_price'-'confirmation_position')::text as bytes from invoice_lines l order by id`,
+        await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id')::text as bytes from invoice_lines l order by id`,
       ).toEqual(old.invoiceLines);
       expect(await sql`select to_jsonb(t)::text as bytes from invoice_taxes t order by invoice_id,rate`).toEqual(old.invoiceTaxes);
       expect(await sql`select (to_jsonb(e)-'gbr_partner_number')::text as bytes from journal_entries e where id=${entryId} order by id`).toEqual(old.entries);
@@ -178,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       `,
       ).toEqual(old.lines);
       expect(await sql`select (to_jsonb(s) - 'format')::text as bytes from seals s where row_id in (${invoiceId},${entryId}) order by id`).toEqual(old.seals);
-      expect(await sql`select to_jsonb(a)::text as bytes from audit_log a where seq<=${auditHead!.seq} order by seq`).toEqual(old.audit);
+      expect(await sql`select to_jsonb(a)::text as bytes from audit_log a where seq<=${auditHead!.seq} order by seq`).toEqual(oldAudit);
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     } finally {
       await closeAppDatabase?.();

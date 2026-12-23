@@ -28,6 +28,7 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
   { pfad: /^rechnungen\/rechnungen\.csv$/, zahlen: ["Netto", "USt", "Brutto"], daten: ["Datum", "Fällig", "Leistung von", "Leistung bis"] },
   { pfad: /^auftragsbestaetigungen\/auftragsbestaetigungen\.csv$/, zahlen: ["Netto", "USt", "Brutto"], daten: ["Datum"] },
   { pfad: /^lieferscheine\/lieferscheine\.csv$/, zahlen: [], daten: ["Datum", "Lieferdatum", "Storniert"] },
+  { pfad: /^papierkram\/auftraege\.csv$/, zahlen: ["Netto", "Steuer", "Brutto"], daten: ["Datum"] },
   {
     pfad: /^belege\/belege\.csv$/,
     zahlen: ["Netto 19 %", "Vorsteuer 19 %", "Netto 7 %", "Vorsteuer 7 %", "Netto 0 %", "Netto", "Vorsteuer", "Brutto"],
@@ -42,9 +43,27 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
     zahlen: ["Betrag bisher", "Betrag geliefert"],
     daten: ["Buchungstag bisher", "Buchungstag geliefert"],
   },
-  { pfad: /^steuer\/feststellung\.csv$/, zahlen: ["Gewinnanteil EUR", "Einlagen EUR", "Entnahmen EUR"], daten: [] },
+  { pfad: /^steuer\/gewerbesteuer\.csv$/, zahlen: ["EUR", "Prozent"], daten: [] },
+  {
+    pfad: /^steuer\/feststellung\.csv$/,
+    zahlen: [
+      "Gewinnanteil EUR",
+      "Einlagen EUR",
+      "Entnahmen EUR",
+      "Sondervergütungen EUR",
+      "Sonderbetriebseinnahmen EUR",
+      "Sonderbetriebsausgaben EUR",
+      "Gewinnanteil gesamt EUR",
+      "Messbetrag gesamt EUR",
+      "Anteil am Messbetrag Prozent",
+      "Messbetrag EUR",
+      "Gewerbesteuer gesamt EUR",
+      "Gewerbesteuer EUR",
+    ],
+    daten: [],
+  },
   // Kassenbuch (cashBookCsv): Einnahme und Ausgabe sind je Zeile eine von beiden, die andere bleibt leer; der Anfangsbestand hat nur den Bestand
-  { pfad: /^kasse\/kassenbuch\.csv$/, zahlen: ["Einnahme", "Ausgabe", "Bestand"], daten: ["Datum"] },
+  { pfad: /^kasse\/kassenbuch\.csv$/, zahlen: ["Einnahme", "Ausgabe", "Bestand", "Umsatzsteuer"], daten: ["Datum", "Erfasst"] },
 ];
 
 /** Die Spalten je Datei mit bekanntem Betrags- oder Datumsformat; für den Test, der die Werte dagegen prüft */
@@ -92,11 +111,11 @@ export function indexXml(info: IndexInfo & { tabellen: Tabelle[] }): string {
 
 /**
  * Dateien im Archiv, die Haben nicht selbst als CSV erzeugt, auch wenn ihr Name auf .csv endet: unveränderte Originale (der
- * DATEV-Stapel und andere Exporte des Altbestands, Auftragsdokumente aus sevDesk, FastBill und MOCO, Belege, die jemand hochgeladen hat). Sie
+ * DATEV-Stapel und andere Exporte des Altbestands, Auftragsdokumente und Belege, die jemand hochgeladen hat). Sie
  * haben ein fremdes Format, die index.xml beschreibt sie nicht. Anhänge unter anhaenge/ sind immer PDF; die anhaenge.csv
  * dort schreibt Haben selbst.
  */
-const ORIGINALE = [/^lexoffice\/(originale|belege)\//, /^(sevdesk|fastbill|moco)\/auftraege\//, /^belege\/(?!belege\.csv$|verrechnungen\.csv$)/];
+const ORIGINALE = [/^lexoffice\/(originale|belege)\//, /^(sevdesk|fastbill|moco|papierkram)\/auftraege\//, /^belege\/(?!belege\.csv$|verrechnungen\.csv$)/];
 
 const istEigeneCsv = (path: string) => path.endsWith(".csv") && !ORIGINALE.some((muster) => muster.test(path));
 

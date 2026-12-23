@@ -109,9 +109,9 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     ---
 
-    GmbH und UG mit Bilanz, E-Bilanz und Abschluss; GbR mit Feststellung und Kapitalkonten.
+    GmbH und UG mit Bilanz, E-Bilanz und Abschluss; GbR mit Feststellung, Kapitalkonten, Sonderbetrieb und Gewerbesteuer.
 
-    [GbR](gbr-kapitalkonten.md) · [Abschluss für GmbH und UG](gmbh-abschluss.md)
+    [GbR](gbr-kapitalkonten.md) · [Sonderbetrieb der GbR](gbr-sonderbetrieb.md) · [Gewerbesteuer der GbR](gbr-gewerbesteuer.md) · [Abschluss für GmbH und UG](gmbh-abschluss.md)
 
 - :material-book-open-variant:{ .lg .middle } **[Buchhaltung und GoBD](buchhaltung.md)**
 
@@ -131,7 +131,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     ---
 
-    REST-API, KI-Assistenten über MCP, Dokumentenarchiv und eigene Seiten im Menü.
+    REST-API, Webhooks, KI-Assistenten über MCP, Dokumentenarchiv und eigene Seiten im Menü.
 
     [KI-Assistenten](ki-assistenten.md) · [Dokumentenarchiv](dokumentenarchiv.md) · [Eigene Seiten](eigene-seiten.md)
 

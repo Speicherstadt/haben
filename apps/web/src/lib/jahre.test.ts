@@ -5,11 +5,16 @@ import {
   ERSTES_JAHR,
   jahreAufzaehlung,
   jahrSchritt,
+  jahrText,
+  IM_KALENDERJAHR,
   KALENDERJAHR,
+  laufendesJahr,
+  stichtagText,
   LETZTES_JAHR,
   nachbarZeitraum,
   naheJahre,
   zeitraumSchritt,
+  zeitraumText,
 } from "./jahre.ts";
 
 describe("naheJahre", () => {
@@ -47,10 +52,10 @@ describe("nachbarZeitraum", () => {
 
 describe("zeitraumSchritt", () => {
   it("nennt Art und Ziel des Pfeils", () => {
-    expect(zeitraumSchritt({ jahr: 2026, code: 1 }, -1)?.label).toBe("Vormonat Dezember 2025");
-    expect(zeitraumSchritt({ jahr: 2026, code: 44 }, 1)?.label).toBe("Folgequartal 1. Quartal 2027");
-    expect(zeitraumSchritt({ jahr: 2026, code: KALENDERJAHR }, -1)?.label).toBe("Vorjahr 2025");
-    expect(zeitraumSchritt({ jahr: LETZTES_JAHR, code: 12 }, 1)).toBeNull();
+    expect(zeitraumSchritt({ jahr: 2026, code: 1 }, -1, IM_KALENDERJAHR)?.label).toBe("Vormonat Dezember 2025");
+    expect(zeitraumSchritt({ jahr: 2026, code: 44 }, 1, IM_KALENDERJAHR)?.label).toBe("Folgequartal 1. Quartal 2027");
+    expect(zeitraumSchritt({ jahr: 2026, code: KALENDERJAHR }, -1, IM_KALENDERJAHR)?.label).toBe("Vorjahr 2025");
+    expect(zeitraumSchritt({ jahr: LETZTES_JAHR, code: 12 }, 1, IM_KALENDERJAHR)).toBeNull();
   });
 });
 
@@ -65,10 +70,10 @@ describe("artZuCode und codeZuArt", () => {
 
 describe("jahrSchritt", () => {
   it("nennt Vor- und Folgejahr, an den Grenzen nichts", () => {
-    expect(jahrSchritt(2026, -1)).toEqual({ jahr: 2025, label: "Vorjahr 2025" });
-    expect(jahrSchritt(2026, 1)).toEqual({ jahr: 2027, label: "Folgejahr 2027" });
-    expect(jahrSchritt(ERSTES_JAHR, -1)).toBeNull();
-    expect(jahrSchritt(LETZTES_JAHR, 1)).toBeNull();
+    expect(jahrSchritt(2026, -1, IM_KALENDERJAHR)).toEqual({ jahr: 2025, label: "Vorjahr 2025" });
+    expect(jahrSchritt(2026, 1, IM_KALENDERJAHR)).toEqual({ jahr: 2027, label: "Folgejahr 2027" });
+    expect(jahrSchritt(ERSTES_JAHR, -1, IM_KALENDERJAHR)).toBeNull();
+    expect(jahrSchritt(LETZTES_JAHR, 1, IM_KALENDERJAHR)).toBeNull();
   });
 });
 
@@ -76,5 +81,68 @@ describe("jahreAufzaehlung", () => {
   it("fasst drei und mehr aufeinanderfolgende Jahre zu einem Bereich zusammen", () => {
     expect(jahreAufzaehlung([2015, 2012, 2013, 2014, 2018, 2020, 2021])).toBe("2012 bis 2015, 2018, 2020, 2021");
     expect(jahreAufzaehlung([2026])).toBe("2026");
+  });
+});
+
+describe("Wirtschaftsjahr ab Oktober (#2881)", () => {
+  it("Jahr 2026 heißt 2025/26 und läuft seit dem 01.10.2025", () => {
+    expect(jahrText(2026, { beginnMonat: 10 })).toBe("2025/26");
+    expect(jahrText(2026, IM_KALENDERJAHR)).toBe("2026");
+    expect(laufendesJahr(10, "2025-09-30")).toBe(2025);
+    expect(laufendesJahr(10, "2025-10-01")).toBe(2026);
+    expect(laufendesJahr(1, "2025-10-01")).toBe(2025);
+    expect(stichtagText(2026, { beginnMonat: 10 })).toBe("30.09.2026");
+    expect(stichtagText(2026, IM_KALENDERJAHR)).toBe("31.12.2026");
+  });
+
+  it("blättert Monate über den Beginn des Wirtschaftsjahres und den Kalenderjahreswechsel darin", () => {
+    expect(nachbarZeitraum({ jahr: 2026, code: 9 }, 1, 10)).toEqual({ jahr: 2027, code: 10 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 10 }, -1, 10)).toEqual({ jahr: 2025, code: 9 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 12 }, 1, 10)).toEqual({ jahr: 2026, code: 1 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 1 }, -1, 10)).toEqual({ jahr: 2026, code: 12 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 44 }, 1, 10)).toEqual({ jahr: 2027, code: 41 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 41 }, -1, 10)).toEqual({ jahr: 2025, code: 44 });
+    // Beginn Dezember: 2026 läuft vom 01.12.2025 bis 30.11.2026
+    expect(nachbarZeitraum({ jahr: 2026, code: 11 }, 1, 12)).toEqual({ jahr: 2027, code: 12 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 12 }, -1, 12)).toEqual({ jahr: 2025, code: 11 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 12 }, 1, 12)).toEqual({ jahr: 2026, code: 1 });
+    // Beginn Februar: 2026 läuft vom 01.02.2026 bis 31.01.2027
+    expect(nachbarZeitraum({ jahr: 2026, code: 1 }, 1, 2)).toEqual({ jahr: 2027, code: 2 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 2 }, -1, 2)).toEqual({ jahr: 2025, code: 1 });
+    expect(nachbarZeitraum({ jahr: 2026, code: 1 }, -1, 2)).toEqual({ jahr: 2026, code: 12 });
+  });
+
+  it("nennt Monate mit ihrem Kalenderjahr, Quartale und Jahre mit dem Wirtschaftsjahr", () => {
+    expect(zeitraumText({ jahr: 2026, code: 10 }, { beginnMonat: 10 })).toBe("Oktober 2025");
+    expect(zeitraumText({ jahr: 2026, code: 9 }, { beginnMonat: 10 })).toBe("September 2026");
+    expect(zeitraumText({ jahr: 2026, code: 41 }, { beginnMonat: 10 })).toBe("1. Quartal 2025/26");
+    expect(zeitraumText({ jahr: 2026, code: KALENDERJAHR }, { beginnMonat: 10 })).toBe("2025/26");
+    expect(zeitraumSchritt({ jahr: 2026, code: 9 }, 1, { beginnMonat: 10 })?.label).toBe("Folgemonat Oktober 2026");
+    expect(jahrSchritt(2026, -1, { beginnMonat: 10 })).toEqual({ jahr: 2025, label: "Vorjahr 2024/25" });
+  });
+});
+
+describe("Rumpfwirtschaftsjahr ab der Gründung (#2881)", () => {
+  // Gegründet am 15.03.2026, Beginn Oktober: 2026 läuft vom 15.03. bis 30.09.2026, danach 01.10.2026 bis 30.09.2027
+  const wj = { beginnMonat: 10, gruendung: "2026-03-15" };
+
+  it("heißt nach dem einen Kalenderjahr, in dem es liegt; die Jahre danach wie jedes Wirtschaftsjahr", () => {
+    expect(jahrText(2026, wj)).toBe("2026");
+    expect(stichtagText(2026, wj)).toBe("30.09.2026");
+    expect(jahrText(2027, wj)).toBe("2026/27");
+    expect(zeitraumText({ jahr: 2026, code: KALENDERJAHR }, wj)).toBe("2026");
+    expect(zeitraumText({ jahr: 2026, code: 41 }, wj)).toBe("1. Quartal 2026");
+    expect(jahrSchritt(2027, -1, wj)).toEqual({ jahr: 2026, label: "Vorjahr 2026" });
+  });
+
+  it("nennt Jahre vor der Gründung wie ohne sie, damit Auswahl und Pfeile dort einen Namen haben", () => {
+    expect(jahrText(2025, wj)).toBe("2024/25");
+    expect(stichtagText(2025, wj)).toBe("30.09.2025");
+    expect(jahrSchritt(2026, -1, wj)).toEqual({ jahr: 2025, label: "Vorjahr 2024/25" });
+  });
+
+  it("ändert beim Kalenderjahr nichts", () => {
+    expect(jahrText(2026, { beginnMonat: 1, gruendung: "2026-03-15" })).toBe("2026");
+    expect(stichtagText(2026, { beginnMonat: 1, gruendung: "2026-03-15" })).toBe("31.12.2026");
   });
 });

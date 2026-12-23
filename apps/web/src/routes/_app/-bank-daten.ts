@@ -247,11 +247,6 @@ export function filterGesetzt(filter: string | undefined, suche: string | undefi
   return (filter ?? "offen") !== "offen" || Boolean(suche) || zeitraumGesetzt(weitere) || weitere.bewegung !== undefined || weitere.dublette === true;
 }
 
-/** Zahl der offenen über der Liste (#1253), nicht im Filter „Offen“: Dort steht sie schon im Chip und im Zähler der Filterleiste */
-export function fortschrittText(filter: string | undefined, offen: number): string | null {
-  return (filter ?? "offen") === "offen" ? null : offenText(offen);
-}
-
 /** Zähler über der Umsatzliste (#1253); die Zahl ist die am Filter „Offen“ */
 export function offenText(anzahl: number): string {
   return `${anzahl} ${anzahl === 1 ? "Umsatz" : "Umsätze"} noch offen`;
@@ -305,4 +300,16 @@ export function hatMarktplatzKonto(
   marketplace: string | null | undefined,
 ): boolean {
   return !!marketplace && accounts.some((a) => a.provider === provider && a.marketplace === marketplace);
+}
+
+/** Die Auswahllisten für die Zuordnung aus den Loaderdaten des Kontos */
+export function zuordnungsOptionen(data: Data) {
+  const { directKinds, steuerarten, steuerPosten, loans, loanParts, kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre } = data;
+  return {
+    directKinds,
+    steuerOptionen: { steuerarten, steuerPosten },
+    darlehenOptionen: { loans, loanParts },
+    ueberzahlungOptionen: { angeboten: data.ueberzahlungAngeboten, offen: data.ueberzahlungen },
+    kategorieOptionen: { kategorien, kleinunternehmer, ownAccounts, gemeldeteMonate, gemeldeteUstJahre },
+  };
 }

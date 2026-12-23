@@ -1,4 +1,4 @@
-import { sevObjectKeyOfVoucher } from "@haben/import";
+import { readPapierkramExpensePositions, sevObjectKeyOfVoucher } from "@haben/import";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import type { LegacyFileState, LegacySource } from "../../db/schema.ts";
@@ -7,12 +7,16 @@ import {
   accountingTypeKinds,
   accountingTypeUnclear,
   effectiveAmount,
+  effectiveCategories,
   effectiveContactName,
   effectiveDirection,
+  effectivePayDate,
   effectivePayment,
+  effectiveStatus,
   effectiveTaxes,
   effectiveType,
   paymentHistoryIssue,
+  paymentStateAt,
   visiblePayment,
 } from "../auswertungen/index.ts";
 import { latestFileStateSql, legacyFileStatus, legacyVoucherFileState } from "./dateistand.ts";
@@ -24,6 +28,7 @@ import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
 import { loadSevdeskAccountCategories, sevdeskCategories, sevdeskPositionAccounts } from "./sevdesk-kategorie.ts";
 import { accountingTypeDecidable, accountingTypeIssue } from "./sevdesk-kontoart.ts";
 import { legacyTagsOf } from "./sevdesk-zusatzdaten.ts";
+import { yearEnd, yearStart } from "./jahr.ts";
 
 /** Buchung ohne Beleg aus der Sicherung der Web-Oberfläche: hat keine Datei und braucht keine */
 export const WITHOUT_RECEIPT = sql<boolean>`coalesce((lexoffice_vouchers.raw->>'ohneBeleg')::boolean, false)`;
@@ -51,11 +56,11 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
     ohne_beleg: boolean;
     accounting_type_unclear: boolean;
   }>(sql`
-    select count(*) over()::int as treffer, v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, v.status, ${effectiveContactName("v")} as contact_name, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
+    select count(*) over()::int as treffer, v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, ${effectiveStatus("v")} as status, ${effectiveContactName("v")} as contact_name, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
       (select count(*)::int from lexoffice_voucher_files f where f.voucher_id = v.id) as files, ${latestFileStateSql("v")} as file_state,
       coalesce((v.raw->>'ohneBeleg')::boolean, false) as ohne_beleg, ${accountingTypeUnclear("v")} as accounting_type_unclear
     from lexoffice_vouchers v
-    where v.date between ${`${filter.year}-01-01`} and ${`${filter.year}-12-31`}
+    where v.date between ${yearStart(filter.year)} and ${yearEnd(filter.year)}
       ${filter.direction === "alle" ? sql`` : sql`and ${effectiveDirection("v")} = ${filter.direction}`}
       ${term ? sql`and (v.number ilike ${term} or ${effectiveContactName("v")} ilike ${term} or v.remark ilike ${term}${anfrage === null ? sql`` : sql` or v.id in (${archivPdfIds("beleg", anfrage)})`})` : sql``}
       ${
@@ -103,7 +108,7 @@ export async function legacyVoucherDetail(id: string) {
       dueDate: schema.lexofficeVouchers.dueDate,
       serviceFrom: schema.lexofficeVouchers.serviceFrom,
       serviceTo: schema.lexofficeVouchers.serviceTo,
-      status: schema.lexofficeVouchers.status,
+      status: effectiveStatus("lexoffice_vouchers"),
       contactId: schema.lexofficeVouchers.contactId,
       contactName: effectiveContactName("lexoffice_vouchers"),
       currency: schema.lexofficeVouchers.currency,
@@ -111,9 +116,10 @@ export async function legacyVoucherDetail(id: string) {
       tax: effectiveAmount("lexoffice_vouchers", "tax"),
       gross: effectiveAmount("lexoffice_vouchers", "gross"),
       taxes: effectiveTaxes("lexoffice_vouchers"),
-      categories: schema.lexofficeVouchers.categories,
+      categories: effectiveCategories("lexoffice_vouchers"),
       payment: effectivePayment("lexoffice_vouchers"),
-      payDate: sql<string | null>`${schema.lexofficeVouchers.raw}->>'payDate'`,
+      payDate: effectivePayDate("lexoffice_vouchers"),
+      paymentStateAt: paymentStateAt("lexoffice_vouchers"),
       remark: schema.lexofficeVouchers.remark,
       createdAt: schema.lexofficeVouchers.createdAt,
       accountingType: accountingTypeKinds("lexoffice_vouchers"),
@@ -122,6 +128,8 @@ export async function legacyVoucherDetail(id: string) {
       rawQuelle: sql<string | null>`${schema.lexofficeVouchers.raw}->>'quelle'`,
       rawDocumentPresent: sql<boolean | null>`(${schema.lexofficeVouchers.raw}->>'documentPresent')::boolean`,
       positionAccounts: sevdeskPositionAccounts("lexoffice_vouchers"),
+      papierkramLines: sql<unknown>`case when ${schema.lexofficeVouchers.source} = 'papierkram' and ${schema.lexofficeVouchers.raw}->>'type' = 'expense_voucher'
+        then ${schema.lexofficeVouchers.raw}->'line_items' else null end`,
     })
     .from(schema.lexofficeVouchers)
     .where(eq(schema.lexofficeVouchers.id, id));
@@ -144,7 +152,7 @@ export async function legacyVoucherDetail(id: string) {
   // Tags aus sevDesk, nur zum Lesen (#2377)
   const tagKey = voucher.source === "sevdesk" ? sevObjectKeyOfVoucher(voucher.lexofficeId) : null;
   const tags = tagKey ? await legacyTagsOf(tagKey.slice(0, tagKey.indexOf("/")), tagKey.slice(tagKey.indexOf("/") + 1)) : [];
-  const { positionAccounts, rawQuelle, ...shown } = voucher;
+  const { positionAccounts, rawQuelle, papierkramLines, ...shown } = voucher;
   const fileState = await legacyVoucherFileState(shown, files.length, rawQuelle);
   const categories = positionAccounts ? sevdeskCategories(voucher.categories, positionAccounts, await loadSevdeskAccountCategories()) : voucher.categories;
   return {
@@ -167,6 +175,9 @@ export async function legacyVoucherDetail(id: string) {
     })),
     dunnings,
     fileState,
+    papierkramPositions: readPapierkramExpensePositions(papierkramLines).filter(
+      (p) => Boolean(p.name?.trim()) || Boolean(p.category?.trim()) || p.gross !== null || p.rate !== null,
+    ),
   };
 }
 

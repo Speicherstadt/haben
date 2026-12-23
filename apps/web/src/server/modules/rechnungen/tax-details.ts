@@ -1,26 +1,31 @@
-import { section4Note, TAX_TREATMENTS, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
+import {
+  section4Note,
+  section4ProvisionSchema,
+  TAX_TREATMENTS,
+  VAT_TERRITORIES,
+  vatTerritoriesFor,
+  type OutgoingTaxDetails,
+  type TaxTreatment,
+  type VatTerritory,
+} from "@haben/core";
 import { LAENDERCODES } from "@haben/dokumente";
 import { z } from "zod";
 
 /** Keine Auswertung des bisherigen Freitexts; null bleibt eine ungeklärte Zuordnung. */
 export const outgoingTaxDetailsSchema = z
   .object({
-    exemption: z
-      .object({
-        number: z.string().regex(/^(?:[1-9]|[12][0-9])(?:[abc])?$/),
-        letter: z
-          .string()
-          .regex(/^[a-i]$/)
-          .nullable()
-          .optional(),
-      })
-      .nullable(),
+    exemption: section4ProvisionSchema.nullable(),
     ancillary: z.boolean().nullable(),
     foreignPlace: z
       .object({
         country: z.string().refine((value) => LAENDERCODES.has(value), "Leistungsort: gültigen Ländercode wählen"),
         postalCode: z.string().trim().max(20).optional(),
+        vatTerritory: z.enum(Object.keys(VAT_TERRITORIES) as VatTerritory[]).optional(),
         noForeignVat: z.boolean(),
+      })
+      .refine(({ country, vatTerritory }) => !vatTerritory || vatTerritoriesFor(country).includes(vatTerritory), {
+        path: ["vatTerritory"],
+        message: "Das Umsatzsteuer-Sondergebiet passt nicht zum Land des Leistungsorts.",
       })
       .nullable(),
     assetDisposal: z.boolean(),

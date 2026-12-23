@@ -1,6 +1,7 @@
 import { expect, type Locator, test, type Page } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, USER } from "./daten.ts";
+import { umsatzWaehlen, wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import {
   bestaetigen,
@@ -13,6 +14,7 @@ import {
   SETUP_CODE,
   zahlungsdienstleisterKonto,
   zahlungsdienstleisterKontoSchritt,
+  umzugSchritt,
 } from "./einrichtung.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 
@@ -145,11 +147,7 @@ test("Bankabgleich: Zuordnung und Aufteilung aufheben fragen nach", async () => 
   await expect(page.getByText(/2 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
 
   await go("/bank");
-  await page
-    .getByRole("link", { name: /Hanse Logistik GmbH/ })
-    .first()
-    .click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(page.getByRole("link", { name: /Hanse Logistik GmbH/ }).first());
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   // Nach dem Zuordnen springt der Abgleich zum nächsten offenen Umsatz, also zurück zu diesem
   const ersterUmsatz = page.url();
@@ -174,12 +172,8 @@ test("Bankabgleich: Zuordnung und Aufteilung aufheben fragen nach", async () => 
   await expect(panel.getByText("aufgehoben", { exact: true })).toBeVisible();
 
   await go("/bank");
-  await page
-    .getByRole("link", { name: /Stadtkasse Bremen/ })
-    .first()
-    .click();
-  await warteAufSeite(page);
-  await panel.getByRole("button", { name: "Aufteilen" }).click();
+  await umsatzWaehlen(page.getByRole("link", { name: /Stadtkasse Bremen/ }).first());
+  await wegWaehlen(panel, "Aufteilen");
   const form = panel.getByRole("form", { name: "Umsatz aufteilen" });
   const rows = form.locator(".split-row");
   for (const [index, posten, betrag] of [
@@ -226,12 +220,13 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
   await expect(page.getByText(/2 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
 
   await go("/bank");
-  await page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }).click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }));
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
-  await panel.getByRole("button", { name: "Mit Gegenumsatz verrechnen" }).click();
+  await wegWaehlen(panel, "Mit Gegenumsatz verrechnen");
   const form = panel.getByRole("form", { name: "Mit Gegenumsatz verrechnen" });
   await expect(form.getByLabel("Gegenumsatz")).toContainText("−1,00 €");
+  // Die Hauptaktion steht zuletzt (#394)
+  await expect(form.locator(".actions > .btn")).toHaveText(["Abbrechen", "Verrechnen"]);
   // Ohne Notiz verrechnet der Knopf nicht, sondern sagt am Feld, was fehlt (DESIGN.md, Gesperrte Knöpfe)
   await form.getByRole("button", { name: "Verrechnen" }).click();
   await expect(form.getByLabel("Notiz")).toBeFocused();
@@ -245,8 +240,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
   await expect(page.getByRole("link", { name: /Kartenpruefung/ }).filter({ hasText: "Verrechnet" })).toHaveCount(2);
   expect(await sql`select count(*)::int as n from journal_entries e where e.description like '%PAYPAL%'`).toEqual([{ n: 0 }]);
 
-  await page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }).click();
-  await warteAufSeite(page);
+  await umsatzWaehlen(page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }));
   const aufheben = panel.getByRole("button", { name: "Aufheben", exact: true });
   await aufheben.click();
   await faktenZeigen(page, "Gegenumsatz", "Notiz");
@@ -370,6 +364,59 @@ test("Bankabgleich: ein fremdes Konto ausschließen fragt nach, blendet es aus u
   await expect(page.getByText("Rechnung 2026-17").first()).toBeVisible();
 });
 
+test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufnehmen; mit offenem Umsatz geht es nicht (#2899)", async () => {
+  const OFFEN = "DE12 1203 0000 1234 5678 90";
+  // Ein Konto ohne Umsätze, wie nach dem letzten zugeordneten Umsatz: nichts mehr offen
+  await sql.begin(async (tx) => {
+    await tx`select set_config('haben.actor', 'e2e', true)`;
+    await tx`insert into bank_accounts (name, iban) values ('Zweitkonto alt', 'DE02120300000000202051')`;
+  });
+  await go("/einstellungen?bereich=bank");
+  const konten = page.getByRole("region", { name: "Banken", exact: true }).locator("tbody tr");
+  await expect(konten).toHaveCount(3);
+  const stilllegen = async (text: string) => {
+    await konten
+      .filter({ hasText: text })
+      .getByRole("button", { name: /^Weitere Aktionen für / })
+      .click();
+    await page.getByRole("menuitem", { name: "Konto stilllegen …" }).click();
+  };
+  const dialog = page.getByRole("dialog", { name: "Konto stilllegen", exact: true });
+
+  // Das Konto aus dem Test davor hat einen offenen Umsatz: statt des Dialogs steht der Grund da
+  await stilllegen(`${OFFEN.slice(0, 4)} …${OFFEN.replace(/\s/g, "").slice(-4)}`);
+  await expect(page.getByText("1 Umsatz dieses Kontos ist noch offen.", { exact: false })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // Abbrechen ändert nichts, bestätigen nimmt das Konto aus den laufenden
+  await stilllegen("Zweitkonto alt");
+  await expect(dialog).toContainText("Gelöscht wird nichts");
+  await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  await expect(konten).toHaveCount(3);
+  await stilllegen("Zweitkonto alt");
+  await dialog.getByRole("button", { name: "Konto stilllegen", exact: true }).click();
+  await expect(konten).toHaveCount(2);
+  const liste = page.getByRole("region", { name: "Stillgelegte Konten" });
+  await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
+  await expect(liste).toContainText("Zweitkonto alt");
+  await expect(liste).toContainText("stillgelegt seit");
+
+  // Auf der Bankseite bleibt es als Karte wählbar, ohne Status
+  await go("/bank");
+  await expect(page.getByRole("link", { name: /Zweitkonto alt/ }).first()).toContainText("Stillgelegt seit");
+
+  await go("/einstellungen?bereich=bank");
+  await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
+  await liste.getByRole("button", { name: "Zweitkonto alt wieder aufnehmen" }).click();
+  await expect(konten).toHaveCount(3);
+  await expect(liste).toHaveCount(0);
+  // Die Tests danach zählen die Konten: das leere Konto wieder entfernen
+  await sql.begin(async (tx) => {
+    await tx`select set_config('haben.actor', 'e2e', true)`;
+    await tx`delete from bank_accounts where iban = 'DE02120300000000202051'`;
+  });
+});
+
 test("Schnellsuche: „Alle anzeigen“ bei Bankumsätzen öffnet die Umsätze aller Konten (#617)", async () => {
   await go("/");
   await page.keyboard.press("Control+k");
@@ -452,30 +499,6 @@ test("Passkey entfernen fragt nach", async () => {
   await bestaetigen(page, "Entfernen");
   await expect(page.getByText("Passkey entfernt.")).toBeVisible();
   await expect(karte.getByText("Laptop")).toHaveCount(0);
-});
-
-test("Bankabgleich: Formular Verrechnen hat die Hauptaktion zuletzt (#394)", async () => {
-  await go("/bank");
-  await page.locator('input[type=file][aria-label="Kontoauszugsdateien"]').setInputFiles([
-    {
-      name: "zweitpruefung.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        auszug([
-          ["PAYPAL *EBAY DE", "Zweitpruefung", "-2,00"],
-          ["PAYPAL *EBAY DE", "Rueckbuchung Zweitpruefung", "2,00"],
-        ]),
-      ),
-    },
-  ]);
-  await expect(page.getByText(/2 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
-  await go("/bank");
-  await page.getByRole("link", { name: /Rueckbuchung Zweitpruefung/ }).click();
-  await warteAufSeite(page);
-  const panel = page.getByRole("complementary", { name: "Zuordnung" });
-  await panel.getByRole("button", { name: "Mit Gegenumsatz verrechnen" }).click();
-  const form = panel.getByRole("form", { name: "Mit Gegenumsatz verrechnen" });
-  await expect(form.locator(".actions > .btn")).toHaveText(["Abbrechen", "Verrechnen"]);
 });
 
 /** Fokus auf das letzte Bedienelement vor der Knopfzeile der Karte: von dort führt Tab auf den ersten Knopf der Zeile */
@@ -647,7 +670,9 @@ test("Umzug: laufenden Abruf abbrechen und Verbindung entfernen fragen nach", as
   const [lauf] = await sql<{ id: string }[]>`insert into lexoffice_imports (source, status, progress)
     values ('lexoffice', 'laeuft', '{"phase":"belege","contacts":0,"contactsLinked":0,"listed":10,"imported":3,"skipped":0,"files":0,"failed":[]}'::jsonb)
     returning id`;
-  await go("/archiv");
+  await go("/einstellungen?bereich=import");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Kontakte, Rechnungen und Belege abrufen");
 
   const abbruch = page.getByRole("button", { name: "Abbrechen", exact: true });
   await abbruch.click();
@@ -666,7 +691,9 @@ test("Umzug: laufenden Abruf abbrechen und Verbindung entfernen fragen nach", as
   await anfrage;
   await sql`update lexoffice_imports set status = 'abgebrochen', finished_at = now() where id = ${lauf!.id}`;
 
-  await go("/archiv");
+  await go("/einstellungen?bereich=import");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Verbindung zu Lexware Office");
   const entfernen = page.getByRole("button", { name: "Schlüssel entfernen" });
   await entfernen.click();
   await expect(rueckfrage("API-Schlüssel entfernen?")).toContainText("bleiben erhalten");
@@ -674,7 +701,7 @@ test("Umzug: laufenden Abruf abbrechen und Verbindung entfernen fragen nach", as
   await expect(entfernen).toBeVisible();
 
   await entfernen.click();
-  await bestaetigen(page, "Schlüssel entfernen");
+  await rueckfrage("API-Schlüssel entfernen?").getByRole("button", { name: "Schlüssel entfernen", exact: true }).click();
   await expect(page.getByLabel("API-Schlüssel", { exact: true })).toBeVisible();
   await expect(entfernen).toHaveCount(0);
 });
@@ -684,7 +711,9 @@ test("Umzug: Die Frage eines inzwischen beendeten Abrufs kommt beim nächsten Ab
   const fortschritt = '{"phase":"belege","contacts":0,"contactsLinked":0,"listed":10,"imported":3,"skipped":0,"files":0,"failed":[]}';
   const [lauf] = await sql<{ id: string }[]>`insert into lexoffice_imports (source, status, progress)
     values ('lexoffice', 'laeuft', ${fortschritt}::jsonb) returning id`;
-  await go("/archiv");
+  await go("/einstellungen?bereich=import");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Kontakte, Rechnungen und Belege abrufen");
 
   await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
   await expect(rueckfrage("Abruf abbrechen?")).toBeVisible();
@@ -737,42 +766,30 @@ test("Bank: ein zweites Konto für denselben Marktplatz fragt vorher nach (#1779
   await expect(zweites).toHaveCount(1);
 });
 
-test("Bank: Konten als Kartenleiste in Gruppen, im schmalen Fenster als Chips unter dem Kopf (#1951)", async () => {
+test("Bank: Konten als Kacheln in einer Zeile, im schmalen Fenster seitlich rollbar (#1951)", async () => {
   await go("/bank?konto=alle");
   const leiste = page.getByRole("navigation", { name: "Konten" });
-  const alle = leiste.getByRole("group", { name: "Gesamt" }).getByRole("link", { name: /Alle Konten/ });
+  const kacheln = leiste.getByRole("link");
+  const alle = leiste.getByRole("link", { name: /^Alle Konten/ });
   await expect(alle).toHaveAttribute("aria-current", "page");
-  await expect(alle).toContainText("4 Konten");
-  // Kein Konto braucht etwas: leise „Alles aktuell“ statt eines Status
-  await expect(alle).toContainText("Alles aktuell");
-  const banken = leiste.getByRole("group", { name: "Banken" }).getByRole("link");
-  await expect(banken).toHaveCount(2);
-  // Normalfall leise: Weg und Zeit des letzten Imports, ohne Status
-  await expect(banken.first()).toContainText(/Datei · heute \d\d:\d\d/);
-  const dienstleister = leiste.getByRole("group", { name: "Zahlungsdienstleister" }).getByRole("link");
-  await expect(dienstleister).toHaveCount(2);
-  const amazon2 = dienstleister.filter({ hasText: "Amazon DE 2" });
-  await expect(amazon2).toContainText("Noch kein Import");
-  // Alle Karten passen: keine Pfeile
-  const nachLinks = page.getByRole("button", { name: "Konten nach links" });
-  const nachRechts = page.getByRole("button", { name: "Konten nach rechts" });
-  await expect(nachLinks).toBeHidden();
-  await expect(nachRechts).toBeHidden();
-  // Ohne Pfeile steht die erste Karte bündig mit dem Titel der Seite, nicht um die Breite eines Pfeils eingerückt
-  const [titel, ersteKarte] = await Promise.all([page.locator(".page-head h1").boundingBox(), alle.boundingBox()]);
-  expect(Math.abs((ersteKarte?.x ?? 0) - (titel?.x ?? 0))).toBeLessThanOrEqual(1);
+  // Jedes Konto hat einen Saldo, also steht dort die Summe; keines braucht etwas, also kein Status
+  await expect(alle).toContainText("40.000,00 €");
+  await expect(alle).not.toContainText("Prüfen");
+  // Banken vor Zahlungsdienstleistern; leise die Zeit des letzten Imports
+  await expect(kacheln).toHaveCount(5);
+  await expect(kacheln.nth(1)).toContainText(/aktualisiert \d\d:\d\d/);
+  await expect(kacheln.nth(2)).not.toContainText("Amazon");
+  await expect(kacheln.nth(3)).toContainText("Amazon");
+  const amazon2 = kacheln.filter({ hasText: "Amazon DE 2" });
+  await expect(amazon2).toHaveText("Amazon DE 20,00 €");
+  // Die erste Kachel steht bündig mit dem Titel der Seite
+  const [titel, erste] = await Promise.all([page.locator(".page-head h1").boundingBox(), alle.boundingBox()]);
+  expect(Math.abs((erste?.x ?? 0) - (titel?.x ?? 0))).toBeLessThanOrEqual(1);
 
   const groesse = page.viewportSize()!;
   try {
-    // Schmaler, aber noch über 1100 px: die Leiste rollt, die Pfeile erscheinen
-    await page.setViewportSize({ width: 1120, height: 800 });
-    await expect(nachRechts).toBeEnabled();
-    await expect(nachLinks).toBeDisabled();
-    await nachRechts.click();
-    await expect(nachLinks).toBeEnabled();
-
-    // Eine Karte ist ein Link: sie wählt das Konto, „Alle Konten“ ist dann nicht mehr gewählt. Auch solange die Daten des
-    // neuen Kontos noch laden, ist genau eine Karte gewählt (die Adresse ist schon weiter, die Daten noch nicht)
+    // Eine Kachel ist ein Link: sie wählt das Konto, „Alle Konten“ ist dann nicht mehr gewählt. Auch solange die Daten des
+    // neuen Kontos noch laden, ist genau eine gewählt (die Adresse ist schon weiter, die Daten noch nicht)
     await page.route("**/_serverFn/**", async (route) => {
       await new Promise((r) => setTimeout(r, 1_500));
       await route.continue();
@@ -784,32 +801,24 @@ test("Bank: Konten als Kartenleiste in Gruppen, im schmalen Fenster als Chips un
     await page.unrouteAll({ behavior: "wait" });
     await expect(amazon2).toHaveAttribute("aria-current", "page");
     await expect(alle).not.toHaveAttribute("aria-current", "page");
+    // Woher der Stand kommt, steht zum gewählten Konto im Seitenkopf
+    await expect(page.locator(".page-head")).toContainText("Noch kein Import");
 
-    // Unter 1100 px: Chips mit Name und Zahl offener Umsätze statt Karten, stehen beim Rollen unter dem Kopf
-    await page.setViewportSize({ width: 900, height: 500 });
-    const chips = page.getByRole("navigation", { name: "Konten" });
-    await expect(chips.getByRole("group")).toHaveCount(0);
-    await expect(chips.getByRole("link")).toHaveCount(5);
-    await expect(chips.getByRole("link", { name: /Amazon DE 2/ })).toHaveAttribute("aria-current", "page");
-    // Ohne offene Umsätze steht keine 0 am Chip
-    await expect(chips.getByRole("link", { name: "Amazon DE 2", exact: true })).toHaveCount(1);
-    const alleChip = chips.getByRole("link", { name: /^Alle/ });
-    await alleChip.click();
-    await expect(alleChip).toHaveAttribute("aria-current", "page");
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const kopf = page.locator(".page-head");
-    await expect
-      .poll(async () => {
-        const [k, c] = await Promise.all([kopf.boundingBox(), chips.boundingBox()]);
-        return k && c ? Math.round(c.y - (k.y + k.height)) : null;
-      })
-      .toBe(0);
+    // Schmal: dieselben Kacheln in einer Zeile, die Leiste rollt statt der Seite, und die gewählte ist im Blick
+    await page.setViewportSize({ width: 375, height: 812 });
+    await go(page.url());
+    await expect(kacheln).toHaveCount(5);
+    await expect(amazon2).toBeInViewport({ ratio: 1 });
+    const oben = await kacheln.evaluateAll((links) => links.map((a) => Math.round(a.getBoundingClientRect().top)));
+    expect(new Set(oben).size).toBe(1);
+    expect(await leiste.evaluate((nav) => nav.scrollWidth > nav.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   } finally {
     await page.setViewportSize(groesse);
   }
 });
 
-test("Bank: Beim Laden mit einem Konto, dessen Karte ganz zu sehen ist, rollt die Leiste sie nicht aus dem Blick (Review #1951)", async () => {
+test("Bank: Beim Laden mit einem Konto, dessen Kachel ganz zu sehen ist, rollt die Leiste sie nicht aus dem Blick (Review #1951)", async () => {
   // Viele Konten, damit die Leiste weit rollen kann; ihre Namen sortieren hinter die bisherigen
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e', true)`;
@@ -820,7 +829,7 @@ test("Bank: Beim Laden mit einem Konto, dessen Karte ganz zu sehen ist, rollt di
   });
   await go("/bank?konto=alle");
   const leiste = page.getByRole("navigation", { name: "Konten" });
-  // Die letzte Karte, die ohne Rollen ganz in der Leiste steht
+  // Die letzte Kachel, die ohne Rollen ganz in der Leiste steht
   const href = await leiste.evaluate((nav) => {
     const rahmen = nav.getBoundingClientRect();
     const ganz = [...nav.querySelectorAll("a")].filter((a) => {

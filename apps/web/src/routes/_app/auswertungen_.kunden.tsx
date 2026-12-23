@@ -1,11 +1,11 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { bwaZeitraum, bwaZeitraumText, currentYear, formatEuro, formatPercent, type Zeitraum } from "@haben/core";
+import { bwaZeitraumText, formatEuro, formatPercent, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
-import { ZEITRAEUME } from "../../components/Ledger.tsx";
+import { zeitraeume } from "../../components/Ledger.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
-import { artZuCode, codeZuArt, ERSTES_JAHR, LETZTES_JAHR, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
+import { artZuCode, codeZuArt, ERSTES_JAHR, laufendesJahr, LETZTES_JAHR, naheJahre, tageZuArt, zeitraumSchritt } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { siehtSeite } from "../../lib/rollen.ts";
 import { getKundenBericht } from "../../server/functions/reports.ts";
@@ -16,30 +16,27 @@ import styles from "../../styles/auswertungen.css?url";
  * Zahlungsdauer. Zeitraum (Jahr, Quartal, Monat) wie die Saldenliste, in der Adresse.
  */
 
-const ZEITRAUM_OPTIONEN = ZEITRAEUME.map(([value, label]) => ({ value, label }));
-
 export const Route = createFileRoute("/_app/auswertungen_/kunden")({
   validateSearch: z.object({
     jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
     zeitraum: z.optional(z.string().check(z.regex(/^(jahr|q[1-4]|m([1-9]|1[0-2]))$/))),
   }),
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => getKundenBericht({ data: { zeitraum: zeitraumVon(deps.jahr ?? currentYear(), deps.zeitraum ?? "jahr") } }),
+  loader: ({ deps, context }) =>
+    getKundenBericht({
+      data: {
+        zeitraum: tageZuArt(deps.jahr ?? laufendesJahr(context.wirtschaftsjahrBeginn), deps.zeitraum ?? "jahr", { beginnMonat: context.wirtschaftsjahrBeginn }),
+      },
+    }),
   head: () => ({ meta: [{ title: tabTitel("Kunden") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: KundenPage,
 });
 
-function zeitraumVon(jahr: number, art: string): Zeitraum {
-  if (art.startsWith("q")) return bwaZeitraum("quartal", jahr, Number(art.slice(1)));
-  if (art.startsWith("m")) return bwaZeitraum("monat", jahr, Number(art.slice(1)));
-  return bwaZeitraum("jahr", jahr);
-}
-
-function ZeitraumImKopf({ jahr, art }: { jahr: number; art: string }) {
+function ZeitraumImKopf({ jahr, art, wj }: { jahr: number; art: string; wj: WirtschaftsjahrEinstellung }) {
   const navigate = useNavigate();
   const jetzt = { jahr, code: artZuCode(art) };
   const ziel = (schritt: 1 | -1) => {
-    const s = zeitraumSchritt(jetzt, schritt);
+    const s = zeitraumSchritt(jetzt, schritt, wj);
     return s ? { label: s.label, link: { to: "/auswertungen/kunden" as const, search: { jahr: s.ziel.jahr, zeitraum: codeZuArt(s.ziel.code) } } } : null;
   };
   return (
@@ -47,10 +44,15 @@ function ZeitraumImKopf({ jahr, art }: { jahr: number; art: string }) {
       <ZeitraumAuswahl
         label="Zeitraum"
         wert={art}
-        optionen={ZEITRAUM_OPTIONEN}
+        optionen={zeitraeume(jahr, wj.beginnMonat)}
         onWahl={(z) => void navigate({ to: "/auswertungen/kunden", search: { jahr, zeitraum: z } })}
       />
-      <JahrAuswahl jahr={jahr} jahre={naheJahre(jahr)} onWahl={(j) => void navigate({ to: "/auswertungen/kunden", search: { jahr: j, zeitraum: art } })} />
+      <JahrAuswahl
+        jahr={jahr}
+        jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
+        wj={wj}
+        onWahl={(j) => void navigate({ to: "/auswertungen/kunden", search: { jahr: j, zeitraum: art } })}
+      />
     </Zeitraumwahl>
   );
 }
@@ -61,9 +63,9 @@ function Tage({ tage }: { tage: number }) {
 
 function KundenPage() {
   const bericht = Route.useLoaderData();
-  const { user } = Route.useRouteContext();
+  const { user, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const suche = Route.useSearch();
-  const jahr = suche.jahr ?? currentYear();
+  const jahr = suche.jahr ?? laufendesJahr(wirtschaftsjahrBeginn);
   const art = suche.zeitraum ?? "jahr";
   const { abhaengigkeit } = bericht;
   const zeitraumText = bwaZeitraumText(bericht.zeitraum);
@@ -75,7 +77,7 @@ function KundenPage() {
           <h1>Kunden {zeitraumText}</h1>
         </div>
         <div className="actions">
-          <ZeitraumImKopf jahr={jahr} art={art} />
+          <ZeitraumImKopf jahr={jahr} art={art} wj={wirtschaftsjahr} />
         </div>
       </div>
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>

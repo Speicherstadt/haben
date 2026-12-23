@@ -4,7 +4,7 @@ import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tansta
 import { useServerFn } from "@tanstack/react-start";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
 import { type HistoryEntry, HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
-import { Tag } from "../../../components/Status.tsx";
+import { Trait } from "../../../components/Status.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
 import { ELSTER_KIND_LABEL, elsterNotice, type ElsterKind } from "../../../lib/elster.ts";
@@ -14,7 +14,7 @@ import { getZm, submitZmMeldung } from "../../../server/functions/zm.ts";
 import { ZmVermerkAbschnitt } from "../../../components/umsatzsteuer/ZmAbgabeVermerken.tsx";
 import { ZmBestaetigung } from "../../../components/umsatzsteuer/ZmBestaetigung.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { zeitraumSchritt } from "../../../lib/jahre.ts";
+import { IM_KALENDERJAHR, zeitraumSchritt } from "../../../lib/jahre.ts";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 export const Route = createFileRoute("/_app/umsatzsteuer/zm/$quartal")({
@@ -34,8 +34,8 @@ type Zeile = Data["zeilen"][number];
 function QuartalImKopf({ period, quartale }: { period: VatPeriod; quartale: VatPeriod[] }) {
   const navigate = useNavigate();
   const zeitraum = { jahr: period.year, code: period.month };
-  const zurueck = zeitraumSchritt(zeitraum, -1);
-  const vor = zeitraumSchritt(zeitraum, 1);
+  const zurueck = zeitraumSchritt(zeitraum, -1, IM_KALENDERJAHR);
+  const vor = zeitraumSchritt(zeitraum, 1, IM_KALENDERJAHR);
   const ziel = (z: { jahr: number; code: number }) => periodKey({ year: z.jahr, month: z.code });
   return (
     <Zeitraumwahl
@@ -249,7 +249,7 @@ function zmHistory(data: Data): HistoryEntry[] {
     id: data.vermerk.id,
     title: (
       <>
-        Abgabe vermerkt <Tag>außerhalb von Haben</Tag>
+        Abgabe vermerkt <Trait>außerhalb von Haben</Trait>
       </>
     ),
     facts: [zeilenZahl(data.vermerk.zeilen.length), `Kennung ${data.vermerk.kennung}`],

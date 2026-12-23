@@ -88,8 +88,8 @@ Rechnungsnummer, IBAN, Name.
 [Bankimport und Abgleich](bank.md)
 </div>
 <div class="showcase-shot" markdown>
-![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-003 und den Gründen](screenshot-bank.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem besten Treffer Rechnung 2026-003 und den Gründen](screenshot-bank-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
+![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem Vorschlag Rechnung 2026-003 und dem Bild der Rechnung](screenshot-bank.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
+![Bankabgleich: Umsatz von Rheinpixel GmbH mit dem Vorschlag Rechnung 2026-003 und dem Bild der Rechnung](screenshot-bank-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
 ![Bankabgleich am Handy: Umsatz von Rheinpixel GmbH mit dem Vorschlag Rechnung 2026-003](screenshot-bank-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
 ![Bankabgleich am Handy: Umsatz von Rheinpixel GmbH mit dem Vorschlag Rechnung 2026-003](screenshot-bank-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
@@ -147,10 +147,10 @@ dass alles da ist, bevor du kündigst.
 [Lexware Office](lexoffice.md) · [sevDesk](sevdesk.md) · [FastBill](fastbill.md) · [MOCO](moco.md) · [BuchhaltungsButler](buchhaltungsbutler.md) · [Accountable](accountable.md) · [Papierkram](papierkram.md) · [CSV-Import](csv-import.md)
 </div>
 <div class="showcase-shot" markdown>
-![Archiv mit Umzug aus Lexware Office](screenshot-archiv-oben.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Archiv mit Umzug aus Lexware Office](screenshot-archiv-oben-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
-![Archiv am Handy mit Umzug aus Lexware Office](screenshot-archiv-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
-![Archiv am Handy mit Umzug aus Lexware Office](screenshot-archiv-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Umzug aus Lexware Office unter Einstellungen › Import](screenshot-archiv-oben.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }
+![Umzug aus Lexware Office unter Einstellungen › Import](screenshot-archiv-oben-dunkel.png#only-dark){ .showcase-breit width="1440" height="900" loading="lazy" }
+![Umzug aus Lexware Office am Handy](screenshot-archiv-mobil.png#only-light){ .showcase-schmal width="390" height="844" loading="lazy" }
+![Umzug aus Lexware Office am Handy](screenshot-archiv-mobil-dunkel.png#only-dark){ .showcase-schmal width="390" height="844" loading="lazy" }
 </div>
 </div>
 

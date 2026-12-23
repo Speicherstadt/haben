@@ -47,7 +47,32 @@ describe("deploy/entrypoint.sh", () => {
     expect(status).toBe(0);
     expect(aufrufe[0]).toBe("src/server/db/migrate.ts");
     expect(aufrufe).toContain("src/server/modules/umstellung/cli.ts");
+    expect(aufrufe).toContain("src/server/modules/betrieb/belegspeicher-start-cli.ts");
     expect(aufrufe.at(-1)).toBe(".output/server/index.mjs");
+  });
+
+  it("startet mit HABEN_AOT=ja nach denselben Prüfungen das vorab übersetzte Programm (#3695)", () => {
+    const bisher = starten([]).aufrufe;
+    rmSync(join(ordner, "aufrufe"));
+    const { status, aufrufe } = starten([], { HABEN_AOT: "ja" });
+    expect(status).toBe(0);
+    // --aot-program-file wertet Bun nur als erstes Argument aus
+    expect(aufrufe).toEqual([...bisher.slice(0, -1), "--aot-program-file .output/haben-server.aot"]);
+  });
+
+  it.each(["", "nein"])("bleibt mit HABEN_AOT=%j beim bisherigen Server", (wert) => {
+    const { status, aufrufe } = starten([], { HABEN_AOT: wert });
+    expect(status).toBe(0);
+    expect(aufrufe.at(-1)).toBe(".output/server/index.mjs");
+  });
+
+  it("startet den Server nicht, wenn die Belegdateien nicht zu STORAGE_ENCRYPTION_KEY passen (#3434)", () => {
+    // Das bun dieses Tests endet bei der Prüfung der Belegdateien mit 1, wie belegspeicher-start-cli.ts bei einem Befund
+    writeFileSync(join(ordner, "bun"), `#!/bin/sh\necho "$*" >> "${ordner}/aufrufe"\ncase "$1" in *belegspeicher-start-cli.ts) exit 1;; esac\n`);
+    const { status, aufrufe } = starten([]);
+    expect(status).toBe(1);
+    expect(aufrufe.at(-1)).toBe("src/server/modules/betrieb/belegspeicher-start-cli.ts");
+    expect(aufrufe).not.toContain(".output/server/index.mjs");
   });
 
   it("Angriff: startet die App nicht mit der Eigentümerverbindung als Datei, die der Server lesen könnte", () => {

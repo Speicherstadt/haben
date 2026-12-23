@@ -11,6 +11,12 @@ import { isKapitalgesellschaft, RECHTSFORMEN, type Rechtsform } from "./rechtsfo
  * Quellen: https://www.gesetze-im-internet.de/gmbhg/__35a.html und https://www.gesetze-im-internet.de/hgb/__37a.html
  */
 
+/**
+ * Firmenname mit Namenszusatz in einer Zeile (#1361), etwa „Lindenwerk Design, Inh. Max Mustermann“, für Stellen mit nur einem
+ * Feld für den Namen (E-Rechnung BT-27, Erkennung eigener Rechnungen)
+ */
+export const nameMitZusatz = (name: string, zusatz: string | undefined): string => (zusatz ? `${name}, ${zusatz}` : name);
+
 /** Pflichtangaben für den Fuß von Rechnung, Angebot, Mahnung und anderen Briefen sowie für E-Mails */
 export interface LegalInfo {
   /** Einzelkaufleute: Handelsniederlassung und Register nach § 37a HGB, keine Geschäftsführung. */

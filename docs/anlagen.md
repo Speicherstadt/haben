@@ -12,10 +12,12 @@ Wirtschaftsgüter, die länger als ein Jahr im Betrieb bleiben und mehr als 800 
 ## So gehst du vor
 
 1. **Neue Anschaffung:** Lade die Rechnung als [Beleg](belege.md) hoch und wähle die Kategorie **Anlagegut (wird abgeschrieben)**. Gib Bezeichnung, Art, Abschreibung und gegebenenfalls die Nutzungsdauer an und buche den Beleg. Dabei entsteht die Anlage im Verzeichnis.
-2. **Anlage aus Lexoffice oder einer anderen Buchhaltung:** Unter **Anlagen › Anlage übernehmen** trägst du sie mit dem Restbuchwert zum Vortag ein (siehe [Übernahme](#übernahme-aus-einer-anderen-buchhaltung)). Viele auf einmal übernimmst du mit **CSV importieren** aus einer Liste ([CSV-Import](csv-import.md#anlagen)). Aus sevDesk holt Haben das Anlagenverzeichnis selbst ([Umzug aus sevDesk](sevdesk.md#schritt-4-anlagen-übernehmen)).
+2. **Anlage aus Lexoffice oder einer anderen Buchhaltung:** Unter **Anlagen › Anlage übernehmen** trägst du sie mit dem Restbuchwert zum Vortag ein (siehe [Übernahme](#übernahme-aus-einer-anderen-buchhaltung)). Viele auf einmal übernimmst du unter **Einstellungen › Import** (**Was importieren?** „Anlagen“) aus einer Liste ([CSV-Import](csv-import.md#anlagen)). Aus sevDesk holt Haben das Anlagenverzeichnis selbst ([Umzug aus sevDesk](sevdesk.md#schritt-4-anlagen-übernehmen)).
 3. **Zum Jahresende:** Ab dem 1. Dezember buchst du unter **Anlagen** mit **AfA … buchen** die Abschreibungen des Jahres. Die Übersicht erinnert daran („Abschreibung (AfA) … buchen“).
 
 In der EÜR steht die AfA schon vorher, sobald die Anlage im Verzeichnis ist.
+
+Im Abschnitt **Anlage** kannst du eingerichtete Kostenstellen für KOST1 und KOST2 wählen. Die AfA-Buchung übernimmt beide Angaben. Sobald für die Anlage eine AfA- oder Eröffnungsbuchung vorliegt, sind die Kostenstellen gesperrt.
 
 ## Art und Abschreibung
 
@@ -104,6 +106,13 @@ Mit einem Investitionsabzugsbetrag (IAB) ziehst du künftige Anschaffungskosten 
 
 Die Liste zeigt den offenen Betrag mit Frist und kennzeichnet fehlende Angaben als **Zu prüfen**. **Angaben ergänzen** öffnet das Erfassungsformular; Fehler stehen direkt am betroffenen Feld. Das Fragezeichen neben dem Titel erklärt den IAB bei Mauszeiger, Tastaturfokus oder Tipp. Vor dem Zurücknehmen fragt Haben nach: beim Rest mit Abzugsjahr und offenem Betrag, bei einer Zuordnung mit Anlage, Hinzurechnung und Herabsetzung.
 
+Bei [mehreren Betrieben](buchhaltung.md#mehrere-betriebe) gilt § 7g je Betrieb ([BMF vom 15.06.2022](https://esth.bundesfinanzministerium.de/esth/2024/C-Anhaenge/Anhang-18/inhalt.html), Rz. 10 und 15):
+
+- **Höchstbetrag und Gewinn:** Beim Erfassen wählst du den Betrieb, vorgewählt ist der für Buchungen ohne KOST1. Die Grenze von 200.000 € für den offenen Bestand rechnet Haben je Betrieb, den Gewinn trägst du für den gewählten Betrieb ein. Ein IAB, den du ohne eingeschaltete Betriebe erfasst hast, zählt zum Betrieb für Buchungen ohne KOST1.
+- **Zuordnen:** Die Anlage gehört über ihre KOST1 zu einem Betrieb, ohne KOST1 oder mit einer KOST1 ohne Betrieb zu dem für Buchungen ohne KOST1. Ein IAB lässt sich nur einer Anlage seines Betriebs zuordnen (§ 7g Abs. 1 Satz 1 und Abs. 2 EStG); das gilt auch, wenn du später die KOST1 der Anlage änderst. Bei ausgeschalteten Betrieben prüft Haben den Betrieb beim Zuordnen nicht und rechnet die Grenzen gemeinsam; ein gespeicherter Betrieb bleibt erhalten.
+- **Betrieb ändern:** In der Liste wählst du einen anderen Betrieb, solange keine Anlage zugeordnet und kein Rest zurückgenommen ist. Bei einem neuen Abzug muss außerdem das Abzugsjahr offen und dessen Anlage EÜR nicht abgegeben sein; er steht danach wieder unter **Zu prüfen**, und **Angaben ergänzen** prüft Gewinn, Bestand und Folgejahre des neuen Betriebs. Einen bereits erklärten Altbestand stellst du auf den Betrieb um, in dem du ihn erklärt hast; Haben prüft dann die Bestandsgrenze des neuen Betriebs.
+- **Nutzung:** Nutzt ein anderer deiner Betriebe die Anlage zu mehr als 10 %, ist das schädlich, außer bei Vermietung (Rz. 45). Unschädlich ist es auch, wenn ein einheitliches Unternehmen nur aus steuerlichen Gründen in zwei Betriebe geteilt ist und du die Anlage höchstens zu 10 % privat nutzt (Rz. 46); dann müssen Gewinngrenze und Höchstbetrag auch für beide Betriebe zusammen eingehalten sein (Rz. 47). Haben prüft weder die Nutzung noch die gemeinsamen Grenzen; die Bestätigung beim Zuordnen weist darauf hin.
+
 Bei einem Abgang vor Ende des Folgejahres verlangt Haben zuerst die Rücknahme der Zuordnung; steuerliche Ausnahmen für vorzeitige Abgänge klärst du außerhalb von Haben. Hebst du eine Zuordnung auf, ist der Betrag wieder frei; schon gebuchte AfA berichtigt Haben im Einzelunternehmen und in der GbR mit einer Differenzbuchung in den offenen Jahren, bei GmbH und UG ändert sich der steuerliche Abschreibungsplan.
 
 ## Sonder-AfA nach § 7g EStG
@@ -172,7 +181,7 @@ Voll abgeschriebene Anlagen, GWG aus Vorjahren und Computer mit einjähriger Nut
 - **Abweichender Restbuchwert:** Eine abweichende Zahl heißt meist, dass die bisherige Buchhaltung anders gerechnet oder schon zur linearen AfA gewechselt hat. Dann lehnt Haben ab und nennt den rechnerischen Wert; du übernimmst die Anlage linear mit Restbuchwert und Restnutzungsdauer, was rechtlich der Wechsel nach § 7 Abs. 3 EStG ist.
 - **Schon gewechselt:** Hat die bisherige Buchhaltung schon gewechselt, trägst du beim linearen Übernehmen zusätzlich **Linear ab Jahr** ein.
 
-Mehrere Anlagen übernimmst du mit **Anlagen › CSV importieren** aus einer Liste, mit denselben Regeln und einem ersten Tag in Haben für die ganze Datei ([CSV-Import](csv-import.md#anlagen)).
+Mehrere Anlagen übernimmst du unter **Einstellungen › Import** (**Was importieren?** „Anlagen“) aus einer Liste, mit denselben Regeln und einem ersten Tag in Haben für die ganze Datei ([CSV-Import](csv-import.md#anlagen)).
 
 Solange nichts gebucht ist, lässt sich eine übernommene Anlage ändern und löschen. Mit der ersten AfA-Buchung bucht Haben auch die Eröffnung:
 
@@ -382,6 +391,7 @@ Die [EÜR](auswertungen.md) bekommt je nach Bedarf die Zeilen **AfA auf beweglic
 - **Danach** kommen sie aus dem Journal ([EÜR nach Zufluss und Abfluss](auswertungen.md#eür-nach-zufluss-und-abfluss)); der [Abgleich](buchhaltung.md#abgleich-im-journal) prüft, dass gebuchte AfA und Plan übereinstimmen.
 
 Im [Jahresexport](exporte.md#jahresexport) liegt das Anlagenverzeichnis als `anlagen/anlagenverzeichnis.csv`.
+Ein eigenes Programm liest das Anlagenverzeichnis über die [REST-API](api.md#anlagen).
 
 ## Grenzen
 

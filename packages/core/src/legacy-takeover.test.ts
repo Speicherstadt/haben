@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { legacyOpenAt, takeoverCutoff, takeoverCutoffConflict, takeoverCutoffIssue, type LegacyOpenVoucher } from "./legacy-takeover.ts";
+import { WIRTSCHAFTSJAHR_KALENDERJAHR } from "./wirtschaftsjahr.ts";
+import { legacyOpenAt, legacySettlement, takeoverCutoff, takeoverCutoffConflict, takeoverCutoffIssue, type LegacyOpenVoucher } from "./legacy-takeover.ts";
 
 const invoice = (payment: LegacyOpenVoucher["payment"], status = "open"): LegacyOpenVoucher => ({ gross: 119_000, status, payment });
 const paid = (date: string, amount: number, type = "partPaymentFinancialTransaction") => ({ type, date, amount });
@@ -18,13 +19,9 @@ describe("legacyOpenAt: offen am Stichtag", () => {
     expect(legacyOpenAt(voucher, "2025-12-31")).toEqual({ open: 119_000, paidAfter: 119_000, issue: null });
   });
 
-  it("im Dezember bezahlt: am Stichtag nicht offen", () => {
-    const voucher = invoice({ openAmount: 0, items: [paid("2025-12-20", 119_000)] }, "paid");
-    expect(legacyOpenAt(voucher, "2025-12-31").open).toBe(0);
-  });
-
-  it("am Stichtag selbst bezahlt zählt als bezahlt", () => {
-    const voucher = invoice({ openAmount: 0, items: [paid("2025-12-31", 119_000)] }, "paid");
+  // Am Stichtag selbst bezahlt zählt als bezahlt
+  it.each(["2025-12-20", "2025-12-31"])("am %s bezahlt: am Stichtag nicht offen", (datum) => {
+    const voucher = invoice({ openAmount: 0, items: [paid(datum, 119_000)] }, "paid");
     expect(legacyOpenAt(voucher, "2025-12-31").open).toBe(0);
   });
 
@@ -54,6 +51,23 @@ describe("legacyOpenAt: offen am Stichtag", () => {
       "paid",
     );
     expect(legacyOpenAt(voucher, "2025-12-31")).toEqual({ open: 119_000, paidAfter: 116_620, issue: null });
+  });
+
+  it("sonstige Differenz aus sevDesk (#3629) nach dem Stichtag wie Skonto", () => {
+    const voucher = invoice({ openAmount: 0, items: [paid("2026-01-15", 118_999), paid("2026-01-15", 1, "paymentDifference")] }, "paid");
+    expect(legacyOpenAt(voucher, "2025-12-31")).toEqual({ open: 119_000, paidAfter: 118_999, issue: null });
+  });
+
+  it("Mahngebühr gegen die Zahlung vor dem Stichtag: nichts offen", () => {
+    const voucher = invoice({ openAmount: 0, items: [paid("2025-11-15", 119_500), paid("2025-11-15", -500, "dunningFee")] }, "paid");
+    expect(legacyOpenAt(voucher, "2025-12-31")).toEqual({ open: 0, paidAfter: 0, issue: null });
+  });
+
+  it("Mahngebühr und Kursschwankung nach dem Stichtag: offen ist die Forderung, angekommen der Anteil darauf", () => {
+    const fee = invoice({ openAmount: 0, items: [paid("2026-01-15", 119_500), paid("2026-01-15", -500, "dunningFee")] }, "paid");
+    expect(legacyOpenAt(fee, "2025-12-31")).toEqual({ open: 119_000, paidAfter: 119_000, issue: null });
+    const loss = invoice({ openAmount: 0, items: [paid("2026-01-15", 118_000), paid("2026-01-15", 1_000, "exchangeRateDifference")] }, "paid");
+    expect(legacyOpenAt(loss, "2025-12-31")).toEqual({ open: 119_000, paidAfter: 119_000, issue: null });
   });
 
   it("unbekannte Zahlungsart oder Zahlung ohne Datum nach dem Stichtag: Stand unklar", () => {
@@ -183,17 +197,56 @@ describe("takeoverCutoff nach der ersten Übernahme", () => {
 
 describe("takeoverCutoffIssue", () => {
   it("der Stichtag liegt vor heute", () => {
-    expect(takeoverCutoffIssue("2026-02-10", "einzelunternehmen", "2026-02-10")).toMatch(/vor heute/);
-    expect(takeoverCutoffIssue("2026-02-09", "einzelunternehmen", "2026-02-10")).toBeNull();
+    expect(takeoverCutoffIssue("2026-02-10", "einzelunternehmen", "2026-02-10", { rechtsform: "einzelunternehmen" }, WIRTSCHAFTSJAHR_KALENDERJAHR)).toMatch(
+      /vor heute/,
+    );
+    expect(takeoverCutoffIssue("2026-02-09", "einzelunternehmen", "2026-02-10", { rechtsform: "einzelunternehmen" }, WIRTSCHAFTSJAHR_KALENDERJAHR)).toBeNull();
   });
 
   it("GmbH und UG: der Stichtag ist ein 31.12., weil die Eröffnung am 1.1. steht", () => {
-    expect(takeoverCutoffIssue("2025-11-30", "gmbh", "2026-02-10")).toMatch(/31\. Dezember/);
-    expect(takeoverCutoffIssue("2025-12-31", "ug", "2026-02-10")).toBeNull();
+    expect(takeoverCutoffIssue("2025-11-30", "gmbh", "2026-02-10", { rechtsform: "gmbh" }, WIRTSCHAFTSJAHR_KALENDERJAHR)).toMatch(/31\. Dezember/);
+    expect(takeoverCutoffIssue("2025-12-31", "ug", "2026-02-10", { rechtsform: "ug" }, WIRTSCHAFTSJAHR_KALENDERJAHR)).toBeNull();
   });
 
   it("kein gültiges Datum", () => {
-    expect(takeoverCutoffIssue("2025-02-30", "einzelunternehmen", "2026-02-10")).toMatch(/Datum/);
+    expect(takeoverCutoffIssue("2025-02-30", "einzelunternehmen", "2026-02-10", { rechtsform: "einzelunternehmen" }, WIRTSCHAFTSJAHR_KALENDERJAHR)).toMatch(
+      /Datum/,
+    );
+  });
+});
+
+describe("GmbH mit Wirtschaftsjahr ab Oktober (#2880)", () => {
+  const einstellung = { beginnMonat: 10 };
+  const gmbh = {
+    rechtsform: "gmbh" as const,
+    openingDate: null,
+    stapelYear: null,
+    lastVoucherDate: null,
+    firstTakeoverDate: null,
+    today: "2026-11-02",
+    einstellung,
+  };
+
+  it("Stichtag am Ende des Wirtschaftsjahres, Eröffnung am 1. Oktober", () => {
+    expect(takeoverCutoff({ ...gmbh, stapelYear: 2026 })).toEqual({
+      date: "2026-09-30",
+      bookingDate: "2026-10-01",
+      fixed: "Die Eröffnung aus dem DATEV-Stapel 2026 steht am 01.10.2026.",
+    });
+    // Ohne Stapel: Ende des Vorjahres; am 02.11.2026 läuft das Jahr 2027, das Vorjahr endete am 30.09.2026
+    expect(takeoverCutoff({ ...gmbh, lastVoucherDate: "2026-10-20" }).date).toBe("2026-09-30");
+    expect(takeoverCutoff({ ...gmbh, lastVoucherDate: "2025-08-31" }).date).toBe("2025-09-30");
+  });
+
+  it("ein gewählter Stichtag ist ein 30. September", () => {
+    expect(takeoverCutoffIssue("2025-12-31", "gmbh", "2026-11-02", { rechtsform: "gmbh" }, einstellung)).toBe(
+      "Bei Bilanzierung ist der Stichtag ein 30. September: Die Eröffnung in Haben steht immer am 1. Oktober.",
+    );
+    expect(takeoverCutoffIssue("2026-09-30", "gmbh", "2026-11-02", { rechtsform: "gmbh" }, einstellung)).toBeNull();
+    // Kalenderjahr: dieselbe Meldung wie bisher
+    expect(takeoverCutoffIssue("2025-11-30", "gmbh", "2026-02-10", { rechtsform: "gmbh" }, WIRTSCHAFTSJAHR_KALENDERJAHR)).toBe(
+      "Bei Bilanzierung ist der Stichtag ein 31. Dezember: Die Eröffnung in Haben steht immer am 1. Januar.",
+    );
   });
 });
 
@@ -204,10 +257,26 @@ describe("Bilanzierendes Einzelunternehmen bei der Übernahme (#418)", () => {
     expect(takeoverCutoff(basis).fixed).toMatch(/DATEV-Stapel/);
   });
   it("prüft den Beginn in Haben statt das heutige Jahr", () => {
-    expect(takeoverCutoffIssue("2026-06-30", firma.rechtsform, basis.today, firma)).toBeNull();
-    expect(takeoverCutoffIssue("2027-06-30", firma.rechtsform, basis.today, firma)).toMatch(/31\. Dezember/);
+    expect(takeoverCutoffIssue("2026-06-30", firma.rechtsform, basis.today, firma, WIRTSCHAFTSJAHR_KALENDERJAHR)).toBeNull();
+    expect(takeoverCutoffIssue("2027-06-30", firma.rechtsform, basis.today, firma, WIRTSCHAFTSJAHR_KALENDERJAHR)).toMatch(/31\. Dezember/);
   });
   it("behält den ersten EÜR-Übernahmestichtag trotz späterem Bilanzwechsel", () => {
     expect(takeoverCutoff({ ...basis, firstTakeoverDate: "2026-07-01" }).date).toBe("2026-06-30");
+  });
+});
+
+describe("legacySettlement: erledigter Betrag aus Zahlungen und Korrekturen", () => {
+  it("Zahlungen einer Richtung zählen ohne Vorzeichen", () => {
+    expect(legacySettlement([paid("2025-01-01", -500), paid("2025-01-02", -700)])).toEqual({ mixed: false, settled: 1_200 });
+  });
+
+  it("Korrekturen zählen mit Vorzeichen relativ zur Zahlung (Skonto dazu, Mahngebühr ab)", () => {
+    expect(legacySettlement([paid("2025-01-01", 11_662), paid("2025-01-01", 238, "cashDiscount")]).settled).toBe(11_900);
+    expect(legacySettlement([paid("2025-01-01", 12_400), paid("2025-01-01", -500, "dunningFee")]).settled).toBe(11_900);
+  });
+
+  it("Zahlung und Rückbuchung sind gemischt; eine Korrektur gegen die Zahlung nicht", () => {
+    expect(legacySettlement([paid("2025-01-01", 1_130), paid("2025-01-15", -173)]).mixed).toBe(true);
+    expect(legacySettlement([paid("2025-01-01", 12_400), paid("2025-01-01", -500, "exchangeRateDifference")]).mixed).toBe(false);
   });
 });

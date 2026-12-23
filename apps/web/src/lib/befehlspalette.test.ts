@@ -4,13 +4,7 @@ import { NAV_GROUPS, sichtbareNavSeiten } from "./navigation.ts";
 import { SETTINGS_AREAS } from "./settings-areas.ts";
 
 describe("Befehlspalette-Ergebnisse (#617)", () => {
-  const seiten = sichtbareNavSeiten({
-    inhaber: true,
-    gesellschaft: false,
-    bilanz: false,
-    hatMitarbeiter: true,
-    eigeneSeiten: [],
-  });
+  const seiten = sichtbareNavSeiten({ modus: null, inhaber: true, gesellschaft: false, bilanz: false, hatMitarbeiter: true, eigeneSeiten: [] });
 
   const sampleResult = {
     contacts: {
@@ -73,6 +67,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
           cancelledOn: null,
           lockedAt: new Date("2026-10-04"),
           uploadedAt: new Date("2026-10-04"),
+          recurringDocumentId: null,
           fundstelle: null,
         },
       ],
@@ -176,9 +171,11 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     expect(SETTINGS_AREAS.filter((area) => area.gruppe === "erweitert").map((area) => area.id)).toEqual([
       "bereiche",
       "konten",
+      "stammdaten",
       "waehrung",
       "ki",
       "seiten",
+      "import",
       "export",
       "betrieb",
     ]);

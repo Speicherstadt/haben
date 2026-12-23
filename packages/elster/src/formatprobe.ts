@@ -29,34 +29,23 @@ export function formatProben(input: FormatProbeInput): FormatProbe[] {
   ];
 }
 
-/** Texte aller Meldungen aus dem Rückgabepuffer von ERiC, ohne Doppelte */
-export function ericMeldungen(responseXml: string): string[] {
-  const texte = [...responseXml.matchAll(/<Text>([\s\S]*?)<\/Text>/g)].map((m) =>
-    m[1]!
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&apos;/g, "'")
-      .replace(/&amp;/g, "&")
-      .replace(/\s+/g, " ")
-      .trim(),
-  );
-  return [...new Set(texte.filter(Boolean))];
-}
-
 export interface FormatProbeResult {
   name: string;
   datenartVersion: string;
   ok: boolean;
   code: number;
   message: string;
-  meldungen: string[];
 }
 
-/** Validiert alle Proben nacheinander; jede in einem eigenen ERiC-Prozess */
-export async function checkFormats(client: ElsterClient, input: FormatProbeInput): Promise<FormatProbeResult[]> {
+/** Validiert alle Proben der Nachrichten des Postfachs */
+export function checkFormats(client: ElsterClient, input: FormatProbeInput): Promise<FormatProbeResult[]> {
+  return validiereProben(client, formatProben(input));
+}
+
+/** Validiert die Proben nacheinander, ohne zu senden; mit EricProcessClient jede in einem eigenen ERiC-Prozess */
+export async function validiereProben(client: ElsterClient, proben: readonly FormatProbe[]): Promise<FormatProbeResult[]> {
   const results: FormatProbeResult[] = [];
-  for (const probe of formatProben(input)) {
+  for (const probe of proben) {
     const result = await client.validate(probe.xml);
     results.push({
       name: probe.name,
@@ -64,7 +53,6 @@ export async function checkFormats(client: ElsterClient, input: FormatProbeInput
       ok: result.ok,
       code: result.code,
       message: result.message,
-      meldungen: result.ok ? [] : ericMeldungen(result.responseXml),
     });
   }
   return results;

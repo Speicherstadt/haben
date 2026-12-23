@@ -55,6 +55,7 @@ const blocks = z
 const common = {
   docTitle: text("Titel des PDF-Dokuments, z. B. „Rechnung 2026-001“"),
   author: text("Verfasser im PDF, der Firmenname"),
+  authorAddition: text("Namenszusatz der Firma, z. B. „Inh. Max Mustermann“, klein unter author im Briefkopf; fehlt ohne").optional(),
   title: text("Überschrift auf dem Blatt, z. B. „Rechnung“ oder „Angebot“"),
   reference: text("Bezugszeile unter der Überschrift, etwa auf die stornierte Rechnung").nullable(),
   senderLine: text("Kleine Absenderzeile über dem Anschriftfeld"),
@@ -132,7 +133,7 @@ const common = {
     .strictObject({ regular: text("Familie für normalen Text"), medium: text("Familie für mittelfett"), semibold: text("Familie für halbfett") })
     .describe("Gewählte Schrift; Familien, wie Typst sie nennt"),
   logo: text("Dateiname des Logos neben der Vorlage, z. B. logo.png; fehlt ohne Logo").optional(),
-  background: text("Dateiname des Briefpapiers neben der Vorlage; fehlt ohne Briefpapier").optional(),
+  background: text("PNG/JPEG-Dateiname neben der Vorlage; PDF-Briefpapier wird nach Typst unterlegt").optional(),
   draft: text("Vermerk über jeder Seite, wenn es ein Entwurf ist, z. B. „ENTWURF“; fehlt sonst").optional(),
   qrPlaceholder: text("Entwurf: Text im Platzhalter an der Stelle des GiroCodes; null ohne GiroCode").nullable().optional(),
 };
@@ -375,8 +376,7 @@ const ALLE_BELEGE = ["rechnung", "angebot", "auftragsbestaetigung", "lieferschei
  * Nennt das zugeordnete eigene Layout keines der Felder, ändert die Einstellung dort nichts. belege sind die Belegarten,
  * auf die sie überhaupt wirkt, etwa der GiroCode nur auf Rechnung und Mahnung. Gesucht wird wie bei den Pflichtfeldern
  * der letzte Teil des Pfads im Quelltext (look.foldMarks → foldMarks), mehrere Pfade mit „|“: einer genügt.
- * Kundennummer, Fußzeile und „Fußzeile steht auf dem Briefpapier“ fehlen hier: Sie wirken über Pflichtfelder (meta,
- * footer, legal), die jedes Layout verwendet.
+ * Kundennummer, Fußzeile und „Fußzeile steht auf dem Briefpapier“ fehlen: Sie wirken über Pflichtfelder (meta, footer, legal) jedes Layouts.
  */
 export const LAYOUT_GESTALTUNG = {
   accent: { label: "Akzentfarbe", felder: "accent|palette", belege: ALLE_BELEGE },

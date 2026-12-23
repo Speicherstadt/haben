@@ -3,6 +3,7 @@ import { checkEnvelope, envelope, render, vorsatz, type Envelope, type XmlNode }
 import { ust2aBerichtigung15a } from "./ust-erklaerung-15a.ts";
 import { ust2aStfrei } from "./ust-erklaerung-stfrei.ts";
 import { elsterDecimal, ElsterEingabeError, wholeEuros } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /**
  * Umsatzsteuererklärung (E50, Datenart USt) im Verfahren ElsterErklaerung; das gemeinsame
@@ -21,6 +22,11 @@ export interface UstErklaerungFigures {
   tax19: Cents;
   base7: Cents;
   tax7: Cents;
+  /**
+   * Bemessungsgrundlage 0 % nach § 12 Abs. 3 UStG (Photovoltaik, in der Voranmeldung Kz 87): „Lieferungen und sonstige
+   * Leistungen zu 0 %“ (E3002801, Jahresdokumentation E50 2023 bis 2026, #3407)
+   */
+  base0?: Cents;
   /** Abziehbare Vorsteuer aus Rechnungen (Kz 66) */
   vorsteuer: Cents;
   /** Vorauszahlungssoll: Summe der Voranmeldungen des Jahres */
@@ -113,6 +119,7 @@ export function ustErklaerungLeer(f: UstErklaerungFigures): boolean {
     f.tax19,
     f.base7,
     f.tax7,
+    f.base0,
     f.vorsteuer,
     f.kz41,
     f.kz43,
@@ -155,7 +162,7 @@ const kz = (wert: Cents | undefined) => wert ?? 0;
  */
 // Eine Minderung bei Uneinbringlichkeit verlangt eine Zeile in Abschnitt B (ERiC-Regel USt_2021_30940), auch wenn sich
 // Rechnung und Ausfall im Jahr aufheben; dann steht die Zeile zu 19 % mit 0 da
-const hatUmsatzZeilen = (f: UstErklaerungFigures) => f.base19 !== 0 || f.base7 !== 0 || kz(f.kz50) !== 0;
+const hatUmsatzZeilen = (f: UstErklaerungFigures) => f.base19 !== 0 || f.base7 !== 0 || kz(f.base0) !== 0 || kz(f.kz50) !== 0;
 const hatIgErwerbZeilen = (f: UstErklaerungFigures) => kz(f.kz89) !== 0 || kz(f.kz93) !== 0;
 const hat13bZeilen = (f: UstErklaerungFigures) => kz(f.kz46) !== 0 || kz(f.kz84) !== 0 || kz(f.kz47) !== 0 || kz(f.kz85) !== 0;
 const hatVorsteuerZeilen = (f: UstErklaerungFigures) => f.vorsteuer !== 0 || kz(f.kz61) !== 0 || kz(f.kz62) !== 0 || kz(f.kz67) !== 0;
@@ -329,7 +336,7 @@ export function buildUstErklaerungXml(input: UstErklaerungXmlInput): string {
           [
             "Unternehmen",
             [
-              ["E3000901", a.name.slice(0, 45)],
+              ["E3000901", zeichenErsetzen(a.name, 45)],
               [
                 "Adr",
                 [
@@ -349,7 +356,7 @@ export function buildUstErklaerungXml(input: UstErklaerungXmlInput): string {
           [
             "Tabelle",
             [
-              (f.base19 !== 0 || f.base7 === 0) && [
+              (f.base19 !== 0 || (f.base7 === 0 && kz(f.base0) === 0)) && [
                 "Ums_allg",
                 [
                   ["E3003303", wholeEuros(f.base19)],
@@ -363,6 +370,7 @@ export function buildUstErklaerungXml(input: UstErklaerungXmlInput): string {
                   ["E3004402", elsterDecimal(f.tax7)],
                 ],
               ],
+              kz(f.base0) !== 0 && ["Ums_erm0", [["E3002801", wholeEuros(kz(f.base0))]]],
               ["Ums_Sum", [["E3006001", elsterDecimal(umsatzsteuer)]]],
             ],
           ],

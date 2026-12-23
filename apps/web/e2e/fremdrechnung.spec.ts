@@ -9,8 +9,9 @@ import { sampleDocument } from "../../../packages/dokumente/src/samples.ts";
 import { day } from "./daten.ts";
 import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
+import { axeInAllenAnsichten, datei, formularOeffnen, fremdesPdf, rueckfrage, uebernehmen } from "./fremdrechnung-formular.ts";
 import { pickOption } from "./pick-option.ts";
+import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { gehe, serverAufrufe } from "./warten.ts";
 
 /**
@@ -56,17 +57,39 @@ test("PDF ohne E-Rechnung: Angaben von Hand eintragen, übernehmen, die Rechnung
   await expect(page.getByRole("status").filter({ hasText: "keine E-Rechnung" })).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
 
-  // Ohne Kunden geht es nicht weiter: Der Browser hält das Formular an und setzt den Fokus auf das Feld
+  // Abschnitte stehen eine Stufe unter der Überschrift der Karte (#3293); eine gleiche Stufe meldet axe nicht
+  const form = page.getByRole("form", { name: "Angaben zur Rechnung" });
+  await expect(form.getByRole("heading", { level: 3 })).toHaveText(["Rechnung", "Kunde", "Steuer", "Bankabgleich"]);
+  await expect(form.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(form.getByLabel("Leistung von", { exact: true })).toHaveAccessibleDescription(/vor der Leistung|Vorauszahlung/i);
+
+  // Ohne Kunden geht es nicht weiter: Die Meldung steht am Feld, der Fokus springt hin, gefragt wird nicht
   await angabenEintragen("FS-1001");
   await page.getByRole("button", { name: "Übernehmen" }).click();
-  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
+  const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+  await expect(feld).toBeFocused();
+  await expect(feld).toHaveAccessibleDescription(/Der Kunde fehlt\./);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/rechnungen$/);
 
   await kundeWaehlen(page, KUNDE);
   // Für den Bankabgleich (#2554): gebucht wird damit nichts, die Rechnung trägt die Angaben
   await page.getByLabel("Bestellnummer").fill("PO-77812");
   await page.getByLabel("Verwendungszweck").fill("Kd 4711 Best FS-1001");
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+
+  // Die Rückfrage nennt Nummer, Kunde und Betrag; Abbrechen übernimmt nichts (#3293)
+  const dialog = await rueckfrage(page);
+  await expect(dialog).toHaveAccessibleName("Rechnung FS-1001 übernehmen?");
+  for (const text of ["FS-1001", CUSTOMERS[0]!.name, "4.760,00 €"]) await expect(dialog.locator("dl")).toContainText(text);
+  await expect(dialog).toContainText("Danach lässt sich nichts mehr ändern.");
+  await axeInAllenAnsichten(page, "Rückfrage beim Übernehmen");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("FS-1001");
+  await mitDatenbank(async (sql) => {
+    expect(await sql`select count(*)::int as n from invoices where number = 'FS-1001'`).toEqual([{ n: 0 }]);
+  });
+  await uebernehmen(page);
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Rechnung FS-1001" })).toBeVisible();
   const sql = testClient(databaseUrlFuer("fremdrechnung"), { max: 1, onnotice: () => {} });
@@ -80,17 +103,7 @@ test("PDF ohne E-Rechnung: Angaben von Hand eintragen, übernehmen, die Rechnung
 
   // Die Rechnung steht unter der fremden Nummer in der Liste und läuft als offener Posten weiter
   await gehe(page, "/rechnungen");
-  await expect(page.getByRole("link", { name: /FS-1001/ })).toBeVisible();
-});
-
-test("Dieselbe Nummer ein zweites Mal wird abgelehnt, es entsteht keine zweite Rechnung", async () => {
-  await formularOeffnen(page);
-  await datei(page, "FS-1001-nochmal.pdf", await fremdesPdf(page, "FS-1001"));
-  await angabenEintragen("FS-1001");
-  await kundeWaehlen(page, KUNDE);
-  await page.getByRole("button", { name: "Übernehmen" }).click();
-  await expect(page.getByRole("alert")).toContainText("gibt es in Haben schon");
-  await expect(page).toHaveURL(/\/rechnungen$/);
+  await expect(page.locator("a.table-row").filter({ hasText: /FS-1001/ })).toBeVisible();
 });
 
 test("Fehlt der Kunde, legt man ihn im Formular an und er ist gleich gewählt", async () => {
@@ -106,9 +119,45 @@ test("Fehlt der Kunde, legt man ihn im Formular an und er ist gleich gewählt", 
   // Das Formular hinter dem Dialog ist unberührt und hat den neuen Kunden
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue(/Schreinerei Huber/);
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("FS-1002");
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await uebernehmen(page);
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Rechnung FS-1002" })).toBeVisible();
+});
+
+test("Fehlt der Kunde erst dem Server, steht die Meldung ebenso am Feld; solange läuft, sagt es der Knopf (#3293)", async () => {
+  await formularOeffnen(page);
+  await datei(page, "FS-1099.pdf", await fremdesPdf(page, "FS-1099"));
+  await angabenEintragen("FS-1099");
+  await kundeWaehlen(page, KUNDE);
+  // Der Kunde, den es nicht (mehr) gibt: die Anfrage mit einer anderen contactId, angehalten, bis der Ladetext geprüft ist
+  const { promise: angehalten, resolve: weiter } = Promise.withResolvers<void>();
+  await page.route("**/_serverFn/**", async (route) => {
+    const body = route.request().postData();
+    if (!body?.includes('"contactId"')) return route.fallback();
+    await angehalten;
+    await route.continue({ postData: body.replace(/"contactId":"[0-9a-f-]{36}"/, '"contactId":"00000000-0000-4000-8000-000000000000"') });
+  });
+  try {
+    await uebernehmen(page);
+    await expect(page.getByRole("button", { name: "Übernehme …" })).toBeDisabled();
+    weiter();
+    const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
+    await expect(feld).toHaveAccessibleDescription(/Der Kunde fehlt\./);
+    await expect(feld).toBeFocused();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    // Ein danach neu angelegter Kunde nimmt die Meldung mit, wie einer aus der Liste
+    await page.getByRole("button", { name: "Neuen Kunden anlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+    await dialog.getByLabel("Name oder Firma").fill("Gärtnerei Sommer");
+    await dialog.getByLabel("Ort").fill("Regensburg");
+    await dialog.getByRole("button", { name: "Kunden anlegen" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(feld).toHaveValue(/Gärtnerei Sommer/);
+    await expect(feld).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Der Kunde fehlt.")).toHaveCount(0);
+  } finally {
+    await page.unroute("**/_serverFn/**");
+  }
 });
 
 test("Den gewählten Kunden über den Stift bearbeiten übernimmt die Rechnung nicht mit, das Feld zeigt den geänderten Kunden", async () => {
@@ -160,9 +209,10 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   // Verwendungszweck aus der Datei (BT-83, #2554): Haben schreibt in die eigene E-Rechnung die Rechnungsnummer
   await expect(page.getByLabel("Verwendungszweck")).toHaveValue(nummer);
 
-  // Es ist die eigene Rechnung: die Nummer gibt es schon
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+  // Es ist die eigene Rechnung: die Nummer gibt es schon, es entsteht keine zweite Rechnung
+  await uebernehmen(page);
   await expect(page.getByRole("alert")).toContainText("gibt es in Haben schon");
+  await expect(page).toHaveURL(/\/rechnungen$/);
 });
 
 test("Fremde Nummer im eigenen Format: die nächste eigene Rechnung bekommt eine höhere Nummer (#2569)", async () => {
@@ -174,7 +224,7 @@ test("Fremde Nummer im eigenen Format: die nächste eigene Rechnung bekommt eine
   await page.getByLabel("Rechnungsdatum").fill(INVOICES[0]!.date);
   await page.getByLabel("Fällig am").fill(INVOICES[0]!.date);
   await kundeWaehlen(page, KUNDE);
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await uebernehmen(page);
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: `Rechnung ${jahr}-050` })).toBeVisible();
 
@@ -260,7 +310,7 @@ test("Verkauf aus dem Anlagevermögen wie im Rechnungseditor: gespeichert und au
   await kundeWaehlen(page, KUNDE);
   await pickOption(feld, "Ja");
   expect(await axeVerstoesse(page)).toEqual([]);
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await uebernehmen(page);
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Rechnung FS-1006" })).toBeVisible();
   const sql = testClient(databaseUrlFuer("fremdrechnung"), { max: 1, onnotice: () => {} });
@@ -303,7 +353,7 @@ test("Storno aus dem Fremdsystem: E-Rechnung mit Bezug (BT-25) auf eine übernom
   await formularOeffnen(page);
   await datei(page, "SHOP-R1.pdf", rechnungPdf);
   await kundeWaehlen(page, KUNDE);
-  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await uebernehmen(page);
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
 
   await formularOeffnen(page);
@@ -314,9 +364,159 @@ test("Storno aus dem Fremdsystem: E-Rechnung mit Bezug (BT-25) auf eine übernom
   // Kein Rechnungsformular mit negativen Beträgen
   await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toHaveCount(0);
   expect(await axeVerstoesse(page), "Storno aus dem Fremdsystem").toEqual([]);
-  await form.getByRole("button", { name: "Storno übernehmen" }).click();
+  const stornoFrage = await rueckfrage(page, "Storno übernehmen");
+  await expect(stornoFrage).toHaveAccessibleName("Storno SHOP-S1 übernehmen?");
+  for (const text of ["SHOP-S1", "SHOP-R1", CUSTOMERS[0]!.name, "-17.409,58"]) await expect(stornoFrage.locator("dl")).toContainText(text);
+  await stornoFrage.getByRole("button", { name: "Storno übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Stornorechnung\s+SHOP-S1/);
+});
+
+test("Korrektur aus dem Fremdsystem: Teilgutschrift zu einer übernommenen Rechnung, steht danach unter Korrekturen (#3108)", async () => {
+  // Der Shop schreibt eine Gutschrift über die Reisekosten mit Bezug auf die Rechnung (BT-25); Buchung und Grenzen prüft
+  // fremdkorrektur-uebernommen.test.ts
+  const leistung = { issueDate: day(-20), dueDate: day(-6), serviceFrom: day(-20), serviceTo: day(-20) };
+  const rechnung = { ...sampleDocument({ number: "SHOP-R3" }), ...leistung };
+  const reisekosten = [{ description: "Reisekosten Hamburg", quantity: 1000, unit: "Psch.", unitPrice: 18990, taxRate: 1900 as const }];
+  const gutschrift = {
+    ...sampleDocument({ kind: "korrektur", number: "SHOP-G3", lines: reisekosten }),
+    ...leistung,
+    issueDate: day(-4),
+    corrects: { number: "SHOP-R3", issueDate: day(-20) },
+  };
+  await formularOeffnen(page);
+  await datei(page, "SHOP-R3.pdf", Buffer.from((await buildEInvoice(rechnung)).pdf));
+  await kundeWaehlen(page, KUNDE);
+  await uebernehmen(page);
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  const rechnungUrl = page.url();
+
+  await formularOeffnen(page);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({ name: "SHOP-G3.pdf", mimeType: "application/pdf", buffer: Buffer.from((await buildEInvoice(gutschrift)).pdf) });
+  const form = page.getByRole("form", { name: "Korrektur aus dem Fremdsystem" });
+  await expect(form.getByRole("status").filter({ hasText: "Die Datei korrigiert" })).toContainText("Die Datei korrigiert die Rechnung SHOP-R3");
+  // Bezug, Beträge je Satz und der Stand der Rechnung danach (17.409,58 € − 225,98 €)
+  await expect(form).toContainText("SHOP-G3");
+  await expect(form.getByText("Netto 19 %")).toBeVisible();
+  await expect(form).toContainText("-189,90");
+  await expect(form).toContainText("17.183,60");
+  await expect(page.getByRole("form", { name: "Storno aus dem Fremdsystem" })).toHaveCount(0);
+  expect(await axeVerstoesse(page), "Korrektur aus dem Fremdsystem").toEqual([]);
+  const korrekturFrage = await rueckfrage(page, "Korrektur übernehmen");
+  await expect(korrekturFrage).toHaveAccessibleName("Korrektur SHOP-G3 übernehmen?");
+  for (const text of ["SHOP-G3", "SHOP-R3", CUSTOMERS[0]!.name, "-225,98"]) await expect(korrekturFrage.locator("dl")).toContainText(text);
+  await korrekturFrage.getByRole("button", { name: "Korrektur übernehmen" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Rechnungskorrektur\s+SHOP-G3/);
+
+  await gehe(page, new URL(rechnungUrl).pathname);
+  await expect(page.getByRole("region", { name: "Korrekturen" })).toContainText("SHOP-G3");
+});
+
+test("Storno oder Korrektur zu einer Rechnung vor dem Start: unbezahlt ins Archiv, bezahlt gebucht (#2911)", async () => {
+  // Die Rechnung steht in den alten Büchern, lange vor der ersten Buchung in Haben; die Korrektur kommt danach
+  const alt = `${Number(day(0).slice(0, 4)) - 2}-12-15`;
+  const korrektur = (nummer: string, rechnung: string) => ({
+    ...sampleDocument({
+      kind: "storno",
+      number: nummer,
+      lines: [{ description: "Widerruf Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 25_13, taxRate: 1900 }],
+    }),
+    issueDate: day(-1),
+    dueDate: day(-1),
+    serviceFrom: alt,
+    serviceTo: alt,
+    corrects: { number: rechnung, issueDate: alt },
+  });
+  const hochladen = async (nummer: string, rechnung: string, { problem = false } = {}) => {
+    await formularOeffnen(page);
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({ name: `${nummer}.pdf`, mimeType: "application/pdf", buffer: Buffer.from((await buildEInvoice(korrektur(nummer, rechnung))).pdf) });
+    const form = page.getByRole("form", { name: "Storno oder Korrektur vor dem Start" });
+    if (!problem) await expect(form.getByText(`Die Datei mindert die Rechnung ${rechnung}`)).toBeVisible();
+    else await expect(form).toBeVisible();
+    await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toHaveCount(0);
+    return form;
+  };
+
+  const offen = await hochladen("SHOP-K1", "SHOP-ALT-1");
+  // Angaben aus der Datei als Liste, eine Überschrift weniger: Die Frage ist die legend (#3293)
+  await expect(offen.locator("dl.facts")).toContainText("Nummer der Korrektur");
+  await expect(offen.locator("dl.facts dd.amount")).toContainText("29,90");
+  await expect(offen.getByRole("heading")).toHaveCount(0);
+  await axeInAllenAnsichten(page, "vor dem Start: eingelesen");
+  // Ohne Antwort auf die Frage nach der Zahlung geht nichts: Der Fehler steht an der Frage, der Fokus springt hin
+  await offen.getByRole("button", { name: "Weiter" }).click();
+  const frage = offen.getByRole("group", { name: "War die Rechnung SHOP-ALT-1 im alten Programm bezahlt?" });
+  await expect(frage).toHaveAttribute("aria-invalid", "true");
+  await expect(frage).toContainText("Bitte angeben, ob die Rechnung SHOP-ALT-1 im alten Programm bezahlt war.");
+  await expect(offen.getByRole("radio", { name: "Ja, bezahlt" })).toBeFocused();
+  await axeInAllenAnsichten(page, "vor dem Start: Fehler");
+  await offen.getByRole("radio", { name: "Nein, noch offen" }).check();
+  await expect(frage).not.toHaveAttribute("aria-invalid", "true");
+  // Ist-Versteuerung: nichts von Hand in die Voranmeldung
+  await expect(offen.getByText("Werte von Hand ändern")).toHaveCount(0);
+  await axeInAllenAnsichten(page, "vor dem Start: Nein");
+  const jahr = day(-1).slice(0, 4);
+  const archivFrage = await rueckfrage(page, "Im Archiv ablegen");
+  for (const text of ["SHOP-K1", jahr]) await expect(archivFrage.locator("dl")).toContainText(text);
+  await expect(archivFrage).toContainText("lässt sich nicht mehr löschen");
+  await archivFrage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page.getByText("Das Original liegt im Archiv")).toHaveCount(0);
+  await uebernehmen(page, "Im Archiv ablegen");
+  const abgelegt = page.getByRole("status").filter({ hasText: "Das Original liegt im Archiv" });
+  await expect(abgelegt).toContainText("Gebucht ist nichts.");
+  await expect(abgelegt).toBeFocused();
+  await expect(abgelegt.getByRole("link", { name: "Im Archiv öffnen" })).toBeVisible();
+  await expect(page.locator("input[type=file]")).toHaveCount(0);
+  await axeInAllenAnsichten(page, "vor dem Start: abgelegt");
+
+  const bezahlt = await hochladen("SHOP-K2", "SHOP-ALT-2");
+  await bezahlt.getByRole("radio", { name: "Ja, bezahlt" }).check();
+  await kundeWaehlen(page, KUNDE);
+  await axeInAllenAnsichten(page, "vor dem Start: Ja");
+
+  // Fehlt der Kunde erst dem Server, steht die Meldung auch hier am Feld. Als Bytes ersetzt: Das PDF muss heil ankommen
+  await page.route("**/_serverFn/**", async (route) => {
+    const body = route.request().postDataBuffer()?.toString("latin1");
+    if (!body?.includes('"contactId"')) return route.fallback();
+    const geaendert = body.replace(/"contactId":"[0-9a-f-]{36}"/, '"contactId":"00000000-0000-4000-8000-000000000000"');
+    await route.continue({ postData: Buffer.from(geaendert, "latin1") });
+  });
+  const kundenfeld = page.getByRole("combobox", { name: "Kunde", exact: true });
+  try {
+    await uebernehmen(page, "Storno oder Korrektur übernehmen");
+    await expect(kundenfeld).toHaveAccessibleDescription(/Der Kunde fehlt\./);
+    await expect(kundenfeld).toBeFocused();
+    await expect(bezahlt.getByRole("alert")).toHaveCount(0);
+  } finally {
+    await page.unroute("**/_serverFn/**");
+  }
+  // Ein im Dialog neu angelegter Kunde ist gewählt: Die Meldung des Servers gilt ihm nicht mehr
+  await page.getByRole("button", { name: "Neuen Kunden anlegen" }).click();
+  const neu = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+  await neu.getByLabel("Name oder Firma").fill("Tischlerei Nachgereicht");
+  await neu.getByLabel("Ort").fill("Kiel");
+  await neu.getByRole("button", { name: "Kunden anlegen" }).click();
+  await expect(neu).toBeHidden();
+  await expect(kundenfeld).toHaveValue(/Tischlerei Nachgereicht/);
+  await expect(kundenfeld).not.toHaveAccessibleDescription(/Der Kunde fehlt\./);
+  await kundeWaehlen(page, KUNDE);
+  const bezahltFrage = await rueckfrage(page, "Storno oder Korrektur übernehmen");
+  for (const text of ["SHOP-K2", "SHOP-ALT-2", CUSTOMERS[0]!.name, "-29,90"]) await expect(bezahltFrage.locator("dl")).toContainText(text);
+  await bezahltFrage.getByRole("button", { name: "Storno oder Korrektur übernehmen" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Rechnungskorrektur\s+SHOP-K2/);
+
+  // Dieselbe Datei noch einmal: Haben nennt den Grund als Fehler und bietet nichts zum Übernehmen an
+  const doppelt = await hochladen("SHOP-K2", "SHOP-ALT-2", { problem: true });
+  await expect(doppelt.getByRole("alert")).toContainText("Die Nummer SHOP-K2 gibt es in Haben schon.");
+  await expect(doppelt.getByRole("radio")).toHaveCount(0);
+  await expect(doppelt.getByRole("button", { name: "Weiter" })).toHaveCount(0);
+  await axeInAllenAnsichten(page, "vor dem Start: gesperrt");
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {
@@ -358,7 +558,7 @@ test("Zu übernehmen: eine wartende Ausgangsrechnung verwerfen, eine übernehmen
     await expect(page.getByText("Per E-Mail von Webshop:")).toContainText("Rechnung-PG-2.pdf");
     await angabenEintragen("PG-2");
     await kundeWaehlen(page, KUNDE);
-    await page.getByRole("button", { name: "Übernehmen" }).click();
+    await uebernehmen(page);
     await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { name: "Rechnung PG-2" })).toBeVisible();
 
@@ -390,8 +590,7 @@ test("Zu übernehmen: ein Storno übernehmen erledigt den Eintrag", async () => 
   await formularOeffnen(page);
   await datei(page, "SHOP-R2.pdf", Buffer.from((await buildEInvoice(rechnung)).pdf));
   await kundeWaehlen(page, KUNDE);
-  // Die Liste „Zu übernehmen“ hat eigene Knöpfe „Übernehmen …“
-  await page.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await uebernehmen(page);
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
 
   const sql = testClient(databaseUrlFuer("fremdrechnung"), { max: 1, onnotice: () => {} });
@@ -400,7 +599,8 @@ test("Zu übernehmen: ein Storno übernehmen erledigt den Eintrag", async () => 
     await gehe(page, "/rechnungen");
     await page.getByRole("region", { name: "Zu übernehmen" }).getByRole("button", { name: "Übernehmen SHOP-S2" }).click();
     const form = page.getByRole("form", { name: "Storno aus dem Fremdsystem" });
-    await form.getByRole("button", { name: "Storno übernehmen" }).click();
+    await expect(form).toBeVisible();
+    await uebernehmen(page, "Storno übernehmen");
     await expect
       .poll(async () => (await sql`select status, invoice_id is not null as rechnung from inbox_outgoing where filename = 'Rechnung-SHOP-S2.pdf'`)[0])
       .toEqual({ status: "uebernommen", rechnung: true });
@@ -428,7 +628,7 @@ async function ausfuellen(seite: Page, nummer: string): Promise<void> {
   await kundeWaehlen(seite, KUNDE);
 }
 
-const absenden = (seite: Page) => seite.getByRole("button", { name: "Übernehmen", exact: true }).click();
+const absenden = (seite: Page) => uebernehmen(seite);
 
 const mitDatenbank = async (run: (sql: postgres.Sql) => Promise<void>) => {
   const sql = testClient(databaseUrlFuer("fremdrechnung"), { max: 2, onnotice: () => {} });
@@ -492,7 +692,7 @@ test("Zu übernehmen: wer eine Reihe abbricht, sieht die schon übernommene Rech
     await expect(page.getByText("Per E-Mail von Webshop:")).toContainText("Rechnung-RH-2.pdf");
     await page.getByRole("button", { name: "Abbrechen" }).click();
     await expect(page.getByRole("region", { name: "Zu übernehmen" }).getByText("1 offen")).toBeVisible();
-    await expect(page.getByRole("link", { name: /RH-1/ })).toBeVisible();
+    await expect(page.locator("a.table-row").filter({ hasText: /RH-1/ })).toBeVisible();
   });
 });
 
@@ -518,7 +718,8 @@ test("Zu übernehmen: ein Fremdsystem liefert über die REST-API ein, die Angabe
     const form = page.getByRole("form", { name: "Neues Token" });
     const rechte = form.getByRole("group", { name: "Rechte" });
     await form.getByLabel("Name").fill("Webshop-Anbindung");
-    await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+    await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
+    await rechte.getByText("Weitere Rechte").click();
     await rechte.getByRole("checkbox", { name: /rechnungen:extern/ }).check();
     await form.getByRole("button", { name: "Token anlegen" }).click();
     const auth = { Authorization: `Bearer ${await page.getByLabel(/Token für „Webshop-Anbindung“/).inputValue()}` };
@@ -629,4 +830,109 @@ test("Abgerufene Mails: eine abgelegte Ausgangsrechnung steht nicht als „Über
     await expect(zeile).toBeVisible();
     await expect(zeile).not.toContainText("Übersprungen");
   });
+});
+
+for (const { art, nummer, titel } of [
+  { art: "eigene Rechnung", nummer: "FS-3543", titel: "Als Ausgangsrechnung übernommen" },
+  { art: "Gutschrift", nummer: "GS-3543", titel: "Als Gutschrift übernommen" },
+]) {
+  test(`${art} als Beleg hochgeladen, dann als Ausgangsrechnung: Der Beleg ist erledigt und verweist auf die Rechnung (#3543)`, async () => {
+    const pdf = await fremdesPdf(page, nummer);
+    await gehe(page, "/belege");
+    await page.locator("input[type=file][multiple]").setInputFiles([{ name: `${nummer}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(pdf) }]);
+    await expect(page.getByText(`${nummer}.pdf: abgelegt.`)).toBeVisible();
+
+    await formularOeffnen(page);
+    await datei(page, `${nummer}.pdf`, pdf);
+    if (art === "Gutschrift") {
+      await page.getByLabel("Der Kunde hat diese Rechnung ausgestellt (Gutschrift)").check();
+      await page.getByLabel("Nummer der Gutschrift").fill(nummer);
+      await page.getByLabel("Gutschriftdatum").fill(day(-7));
+      await page.getByLabel("Netto 1 (€)").fill("9,02");
+      await page.getByLabel("Steuer 1 (€)").fill("1,71");
+    } else {
+      await angabenEintragen(nummer);
+    }
+    await kundeWaehlen(page, KUNDE);
+    await uebernehmen(page);
+    await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+
+    await gehe(page, "/belege");
+    await page
+      .getByRole("link", { name: new RegExp(`${nummer}\\.pdf`) })
+      .first()
+      .click();
+    await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+    const hinweis = page.getByRole("status").filter({ hasText: titel });
+    await expect(hinweis).toBeVisible();
+    await expect(page.getByRole("button", { name: "Buchen", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Rückgängig" })).toHaveCount(0);
+    expect(await axeVerstoesse(page)).toEqual([]);
+    await hinweis.getByRole("link", { name: "Zur Rechnung" }).click();
+    await expect(page.getByRole("heading", { name: `Rechnung ${nummer}` })).toBeVisible();
+  });
+}
+
+test("Beleg-Gutschrift: erkannt, ohne zweiten Upload übernommen, Beleg abgelegt (#2584)", async () => {
+  // Ohne KI-Auslesung erkennt Haben die Gutschrift am Titel und an der eigenen Steuernummer im Text
+  const pdf = textPdf([
+    [
+      "\n\n\n\n\nPrintshop Nord GmbH | Hafenweg 3 | DE-20457 Hamburg",
+      "Mustermann IT · Max Mustermann",
+      "Musterstraße 12",
+      "93047 Regensburg",
+      "Provisionsgutschrift Nr. PG-2026-0815",
+      "08/2026 Steuernummer: 198/113/10010",
+      "Designpreis 9,02 EUR 1,71 EUR 10,73 EUR",
+    ].join("\n"),
+  ]);
+  await gehe(page, "/belege");
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name: "provisionsgutschrift.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) }]);
+  await expect(page.getByText("provisionsgutschrift.pdf: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /provisionsgutschrift\.pdf/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+
+  const hinweis = page.getByRole("status").filter({ hasText: "Gutschrift deines Kunden an dich" });
+  await expect(hinweis).toBeVisible();
+  await hinweis.getByRole("button", { name: "Als Gutschrift übernehmen" }).click();
+  const frage = page.getByRole("dialog", { name: "Als Gutschrift übernehmen?" });
+  await frage.getByRole("button", { name: "Übernehmen" }).click();
+
+  // Dieselbe Datei liegt jetzt unter „Zu übernehmen“; das Formular öffnet mit der Belegart Gutschrift
+  await page.waitForURL(/rechnungen\?uebernehmen=/);
+  await expect(page.getByRole("heading", { name: "Ausgangsrechnung hochladen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Gutschrift", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Nummer der Gutschrift")).toBeEditable();
+  // Ohne Auslesung trägt der Nutzer Nummer und Datum ein; die Fälligkeit darf leer bleiben
+  await page.getByLabel("Nummer der Gutschrift").fill("PG-2026-0815");
+  await page.getByLabel("Gutschriftdatum").fill(day(-7));
+  await expect(page.getByLabel("Fällig am")).toHaveValue("");
+  await kundeWaehlen(page, KUNDE);
+  await page.getByLabel("Netto 1 (€)").fill("9,02");
+  await page.getByLabel("Steuer 1 (€)").fill("1,71");
+  await uebernehmen(page);
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Rechnung PG-2026-0815" })).toBeVisible();
+
+  // Der Beleg bleibt als Original, gilt aber als abgelegt; gebucht ist die Ausgangsrechnung
+  await gehe(page, "/belege");
+  await page
+    .getByRole("link", { name: /provisionsgutschrift\.pdf/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("Als Gutschrift übernommen").first()).toBeVisible();
+  const sql = testClient(databaseUrlFuer("fremdrechnung"), { max: 1, onnotice: () => {} });
+  try {
+    expect(await sql`select number, due_date::text, note from invoices where number = 'PG-2026-0815'`).toEqual([
+      { number: "PG-2026-0815", due_date: day(-7), note: expect.stringContaining("Gutschrift") },
+    ]);
+    expect(await sql`select abgelegt_grund from documents where filename = 'provisionsgutschrift.pdf'`).toEqual([{ abgelegt_grund: "gutschrift" }]);
+  } finally {
+    await sql.end();
+  }
+  expect(pageErrors).toEqual([]);
 });

@@ -1,9 +1,25 @@
+import { istPrivatentnahme } from "@haben/core";
 import type { Tx } from "../../db/index.ts";
 import { gbrPartnerWahl, gbrPrivatZeilen, type loadCompany } from "../stammdaten/index.ts";
+import type { Document } from "./documents.ts";
+import type { Belegposition } from "./positionen.ts";
 
 /** Wie gebucht wird: in der GbR der Gesellschafter einer Privateinlage oder eines Privatanteils (#2540) */
 export interface BelegBuchenOptionen {
   gbrPartnerNumber?: number;
+}
+
+/**
+ * GbR (#2540): ob der gespeicherte Beleg beim Buchen ein Privatkonto berührt, wie der Buchungsdialog es am Formular
+ * entscheidet (belegVerlangtGesellschafter). Für die Prüfung, bevor es Buchungszeilen gibt: ohne Kurs des Monats.
+ */
+export function belegBeruehrtPrivatkonto(
+  company: Pick<Awaited<ReturnType<typeof loadCompany>>, "rechtsform">,
+  doc: Pick<Document, "payment" | "privateShare">,
+  positionen: readonly Belegposition[],
+): boolean {
+  if (company.rechtsform !== "gbr") return false;
+  return doc.payment === "privat" || doc.privateShare !== 0 || positionen.some((p) => p.category !== null && istPrivatentnahme(p.category));
 }
 
 /**

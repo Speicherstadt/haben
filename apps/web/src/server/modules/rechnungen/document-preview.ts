@@ -47,6 +47,7 @@ import {
   fontsForRender,
   dataForVersion,
   ansprechpartnerSnapshot,
+  backgroundPreview,
   contactPersonProblem,
   deliveryAddressSchema,
   getContact,
@@ -62,6 +63,7 @@ import { directDebitFor } from "./lastschrift.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, referenceColumns, referenceFieldsSchema } from "./order-references.ts";
 import { quoteCalculation } from "./quote-calculation.ts";
+import { factoringSchema } from "./factoring.ts";
 import { outgoingTaxColumns, outgoingTaxDetailsSchema } from "./tax-details.ts";
 import { angebotMitPlatzhaltern, rechnungMitPlatzhaltern } from "./beleg-platzhalter.ts";
 
@@ -91,6 +93,7 @@ export const documentPreviewSchema = z.object({
   contactPersonId: z.uuid().nullable().default(null),
   /** Gewähltes Zahlungskonto (#1887); null = Standard aus den Firmendaten */
   bankverbindungId: z.uuid().nullable().default(null),
+  factoring: factoringSchema.nullable().catch(null).optional(),
   ...referenceFieldsSchema,
   // Unfertige Lieferanschrift beim Tippen: Die Vorschau zeigt sie erst, wenn sie vollständig ist
   deliveryAddress: deliveryAddressSchema.nullable().catch(null).default(null),
@@ -206,6 +209,7 @@ function invoiceDocument(
     currency: input.currency,
     seller,
     buyer,
+    ...(input.kind === "rechnung" && !input.sepaMandateId && !input.paidPayment && input.factoring ? { factoring: input.factoring } : {}),
     lines: input.lines.map((line, index) => ({
       position: index + 1,
       description: line.description,
@@ -342,10 +346,11 @@ export async function renderPreview(
   /** Ungespeicherte Optionen der eingebauten Layouts aus dem Panel */
   layoutOptions?: Record<string, Record<string, string>>,
 ): Promise<DocumentPreview> {
+  const previewLetterhead = letterhead.backgroundPdf ? { ...letterhead, background: await backgroundPreview() } : letterhead;
   const layout = await customLayoutFor(type);
   const job = layout
-    ? await customLayoutJob(layout, dataForVersion(layout.schemaVersion, templateInputs(sheet, letterhead)), letterhead, await fontsForRender())
-    : renderJob(template === "mahnung.typ" ? "mahnung" : "beleg", sheet, await mitEingebautemLayout(type, letterhead, layoutOptions));
+    ? await customLayoutJob(layout, dataForVersion(layout.schemaVersion, templateInputs(sheet, previewLetterhead)), previewLetterhead, await fontsForRender())
+    : renderJob(template === "mahnung.typ" ? "mahnung" : "beleg", sheet, await mitEingebautemLayout(type, previewLetterhead, layoutOptions));
   try {
     const renderer = layout ? await rendererFor(layout) : layoutRenderer;
     const sheet = await renderer.render(job);

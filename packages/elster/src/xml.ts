@@ -10,6 +10,8 @@ export const TEST_HERSTELLER_ID = "74931";
 /** Testmerker für Testfälle, die der Server annimmt, aber nicht weiterleitet. */
 export const TESTMERKER = "700000004";
 export const PRODUKT_NAME = "Haben";
+/** Version, mit der sich Haben bei ELSTER meldet */
+export const PRODUKT_VERSION = "0.1.0";
 
 export interface Datenlieferant {
   name: string;
@@ -44,6 +46,7 @@ export interface UstvaXmlInput {
         | "kz62"
         | "kz64"
         | "kz50"
+        | "kz87"
       >
     >;
   datenlieferant: Datenlieferant;
@@ -111,10 +114,14 @@ export function testmerkerMismatch(xml: string, test: boolean): string | undefin
   return test ? "Testübermittlung angefordert, aber das XML trägt keinen Testmerker." : "Echte Übermittlung angefordert, aber das XML trägt einen Testmerker.";
 }
 
-/** Maskiert für Text und Attribute; in XML 1.0 unzulässige Steuerzeichen fallen weg (sonst Parserfehler in ERiC) */
+/**
+ * Text und Attribute im Zeichensatz von ELSTER, maskiert; in XML 1.0 unzulässige Steuerzeichen fallen weg (sonst
+ * Parserfehler in ERiC). Jeder Text aller Datenarten läuft hier durch; wer kürzt, ersetzt vorher selbst mit
+ * zeichenErsetzen(text, max).
+ */
 export function escapeXml(value: string): string {
   return (
-    value
+    zeichenErsetzen(value)
       // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sind hier gesucht
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
       .replace(/&/g, "&amp;")
@@ -184,8 +191,7 @@ export function elsterXml(kopf: TransferKopf, bloecke: Nutzdatenblock[]): string
     ...(kopf.testmerker ? [element("Testmerker", kopf.testmerker)] : []),
     ...(kopf.ziel !== undefined ? [`<Empfaenger id="L">${element("Ziel", kopf.ziel)}</Empfaenger>`] : []),
     element("HerstellerID", kopf.herstellerId),
-    // Der TransferHeader erlaubt nur den Zeichensatz der Datenarten (th000011_extern.xsd); ein „·“ im Firmennamen machte das XML ungültig
-    element("DatenLieferant", zeichenErsetzen(kopf.datenlieferant)),
+    element("DatenLieferant", kopf.datenlieferant),
     `<Datei>`,
     element("Verschluesselung", "CMSEncryptedData"),
     element("Kompression", "GZIP"),
@@ -222,6 +228,10 @@ export function ustvaNutzdaten(input: UstvaNutzdatenInput): string[] {
   // Zeitraum laut ERiC-Schema: 01–12 Monate, 41–44 Kalendervierteljahre
   if (!filingPeriodSchema.safeParse(period).success) {
     throw new ElsterEingabeError(`Ungültiger Zeitraum: ${period.month}`);
+  }
+  // Den Nullsatz für Photovoltaik (§ 12 Abs. 3 UStG) gibt es seit 2023, Kz 87 erst ab UStVA-2023.xsd (#3407)
+  if (period.year < 2023 && Math.trunc((figures.kz87 ?? 0) / 100) !== 0) {
+    throw new ElsterEingabeError("Umsätze zu 0 % nach § 12 Abs. 3 UStG (Kz 87) gibt es erst ab 2023.");
   }
 
   // Steuerbeträge in der Voranmeldung mit Punkt ("17.35"), anders als in den Jahreserklärungen
@@ -285,24 +295,23 @@ export function ustvaKennzahlen(figures: UstvaXmlInput["figures"]): UstvaKennzah
   liste.push({ kz: 83, cents: figures.kz83, basis: false });
   paar(84, figures.kz84, 85, figures.kz85);
   base(86, figures.kz86);
+  base(87, figures.kz87);
   base(89, figures.kz89);
   base(93, figures.kz93);
   return liste;
 }
 
 /**
- * Datenlieferant der Anmeldungen (UStVA, LStA), nur Absenderangabe. Längen laut Schema (Name 45, Strasse 30, Ort 30),
- * gekürzt erst nach dem Ersetzen der typografischen Zeichen; der Zeichensatz ist Standard_E_V2 wie im TransferHeader
- * (UStVA-2026.xsd, LStA-2026.xsd).
+ * Datenlieferant der Anmeldungen (UStVA, LStA), nur Absenderangabe. Längen laut Schema (Name 45, Strasse 30, Ort 30;
+ * UStVA-2026.xsd, LStA-2026.xsd).
  */
 export function datenlieferantXml(dl: Datenlieferant): string[] {
-  const text = (value: string, max?: number) => zeichenErsetzen(value).slice(0, max);
   return [
     `<DatenLieferant>`,
-    element("Name", text(dl.name, 45)),
-    element("Strasse", text(dl.strasse, 30)),
-    element("PLZ", text(dl.plz)),
-    element("Ort", text(dl.ort, 30)),
+    element("Name", zeichenErsetzen(dl.name, 45)),
+    element("Strasse", zeichenErsetzen(dl.strasse, 30)),
+    element("PLZ", dl.plz),
+    element("Ort", zeichenErsetzen(dl.ort, 30)),
     `</DatenLieferant>`,
   ];
 }

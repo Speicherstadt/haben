@@ -5,12 +5,16 @@
  */
 import { verweisIssues } from "./beleg-positionen.ts";
 import { EXPENSE_CATEGORIES, hatEigenschaft, PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
+import { KLEINBETRAG_GRENZE } from "./kleinbetragsrechnung.ts";
 import { flaecheIssues, type Allocation } from "./privatanteil-flaeche.ts";
 import { taxIncluded, type BasisPoints, type Cents } from "./money.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
 import { fillPlaceholders, recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
 
-/** aktiv = legt Belege an, pausiert = vorübergehend nicht, beendet = endgültig (Enddatum erreicht oder von Hand) */
+/**
+ * aktiv = legt Belege an, pausiert = vorübergehend nicht, beendet = gestoppt (Enddatum erreicht oder von Hand). Eine
+ * beendete Vorlage lässt sich fortsetzen und dabei neu starten; ihr Ende und ihre Datei bleiben änderbar (#3111).
+ */
 export const DAUERBELEG_STATUS = {
   aktiv: "aktiv",
   pausiert: "pausiert",
@@ -41,6 +45,8 @@ export interface DauerbelegBetrag {
   category: ExpenseCategory;
   /** Freie Beschreibung der Position, wie am Beleg (#1975) */
   description?: string;
+  kost1Id?: string | null;
+  kost2Id?: string | null;
   /** Stabiler Schlüssel der Zeile (UUID), auf den ein Privatanteil verweist; bleibt, wenn sich Zeilen verschieben */
   key?: string;
   /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (wie `document_splits.parent_id` am Beleg) */
@@ -53,7 +59,7 @@ export interface DauerbelegBetrag {
 }
 
 /** Eine Position der Vorlage, wie der erzeugte Beleg sie als Zeile bekommt (#1975) */
-export interface DauerbelegPosition {
+export interface DauerbelegPosition extends Pick<DauerbelegBetrag, "kost1Id" | "kost2Id"> {
   category: ExpenseCategory;
   description: string;
   taxRate: BasisPoints;
@@ -99,6 +105,10 @@ function alsPositionen(zeilen: readonly DauerbelegBetrag[]): DauerbelegPosition[
       taxRate: a.taxRate,
       net: a.net,
       tax: a.tax,
+      // Die Felder 37 und 38 des DATEV-Buchungsstapels führen KOST1 und KOST2 getrennt.
+      // https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch
+      ...(a.kost1Id == null ? {} : { kost1Id: a.kost1Id }),
+      ...(a.kost2Id == null ? {} : { kost2Id: a.kost2Id }),
       ...(parentId === undefined ? {} : { parentId }),
       ...(a.allocation ? { allocation: a.allocation } : {}),
     };
@@ -178,8 +188,21 @@ export function dauerbelegFaellig(termin: string, tage: number): string {
 /** Was gegen die Vorlage spricht; leere Liste = in Ordnung */
 export const EINFUHR_NICHT_AUFTEILEN = "Die Einfuhrumsatzsteuer lässt sich nicht mit anderen Kategorien aufteilen.";
 
+/**
+ * Die Regeln zum Ende (#3111): Ein Ende vor dem nächsten Termin fängt keinen Termin mehr ab, und der Vertragsbeginn darf
+ * nicht nach dem Ende liegen. Für sich prüfbar, weil eine beendete Vorlage ihr Ende ändert, ohne die übrige Vorlage anzufassen.
+ */
+export function dauerbelegEndeProbleme(vorlage: { nextDate: string; startDate?: string | null; endDate: string | null }): string[] {
+  const probleme: string[] = [];
+  if (vorlage.endDate && vorlage.endDate < vorlage.nextDate) probleme.push("Das Ende liegt vor dem nächsten Termin.");
+  if (vorlage.startDate && vorlage.endDate && vorlage.startDate > vorlage.endDate) probleme.push("Der Vertragsbeginn liegt nach dem Ende.");
+  return probleme;
+}
+
 export function dauerbelegProbleme(vorlage: {
   nextDate: string;
+  /** Vertragsbeginn (gilt ab), optional; steuert den Lauf nicht (#3274) */
+  startDate?: string | null;
   endDate: string | null;
   amounts: DauerbelegBetrag[];
   /** Das hinterlegte Dokument weist die Umsatzsteuer gesondert aus (Dauerrechnung, Vertrag mit Steuerbetrag) */
@@ -187,8 +210,7 @@ export function dauerbelegProbleme(vorlage: {
   /** Das Dokument nennt nur Endbetrag und Steuersatz, höchstens 250 € je Termin: Kleinbetragsrechnung (#1101) */
   kleinbetrag: boolean;
 }): string[] {
-  const probleme: string[] = [];
-  if (vorlage.endDate && vorlage.endDate < vorlage.nextDate) probleme.push("Das Ende liegt vor dem nächsten Termin.");
+  const probleme = dauerbelegEndeProbleme(vorlage);
   // Welche Kategorie kein Dauerbeleg sein kann, sagt der Steckbrief (kontenplan.ts); heute nur das Anlagegut
   if (vorlage.amounts.some((a) => a.category === "anlage")) probleme.push("Anlagegüter werden nicht als Dauerbeleg erfasst, sondern einzeln mit Abschreibung.");
   else if (
@@ -204,7 +226,8 @@ export function dauerbelegProbleme(vorlage: {
     a.category === PRIVATENTNAHME && a.parentKey ? `${a.category}|${a.parentKey}` : `${a.category}|${a.taxRate}`,
   );
   if (new Set(jeKategorie).size !== jeKategorie.length) probleme.push("Jeder Steuersatz nur einmal je Kategorie.");
-  // Wie am Beleg (buchungsreife): Der Bescheid des Zolls steht allein, sonst ließe sich kein Beleg aus der Vorlage buchen
+  // Ein Beleg lässt die Einfuhrumsatzsteuer neben anderen Positionen zu (#3648); eine Vorlage nicht: Ein Bescheid oder Sammelbeleg des
+  // Zolls wiederholt sich nicht Monat für Monat, und die Vorlage soll nicht mehr können als nötig
   const betrieblich = vorlage.amounts.filter((a) => a.category !== PRIVATENTNAHME);
   if (betrieblich.some((a) => a.category === "einfuhrumsatzsteuer") && betrieblich.some((a) => a.category !== "einfuhrumsatzsteuer"))
     probleme.push(EINFUHR_NICHT_AUFTEILEN);
@@ -223,9 +246,6 @@ export function dauerbelegProbleme(vorlage: {
   if (!vorlage.taxShown && vorlage.amounts.some((a) => a.tax !== 0)) probleme.push(VORSTEUER_HINWEIS);
   return probleme;
 }
-
-/** Höchstbetrag einer Kleinbetragsrechnung, brutto (§ 33 UStDV) */
-export const KLEINBETRAG_GRENZE: Cents = 25_000;
 
 export const KLEINBETRAG_HINWEIS =
   "Eine Kleinbetragsrechnung geht nur bis 250 € brutto je Termin (§ 33 UStDV). Darüber braucht es ein Dokument, das die Umsatzsteuer gesondert ausweist.";

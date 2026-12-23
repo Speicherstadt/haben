@@ -1,4 +1,5 @@
 import { aufladungFehler, kategorieFehler, type KategorieAngabe } from "./direkt-kategorie.ts";
+import { amazonAusgleichMarktplatz } from "./matching-amazon.ts";
 import { daysBetween, OTHER_TAX_PURPOSE, SVZ_PURPOSE, TAX_OFFICE, VAT_PURPOSE, type MatchTransaction } from "./matching.ts";
 import type { Cents } from "./money.ts";
 
@@ -10,6 +11,7 @@ export const ACCOUNT_PURPOSES = {
   steuer: "Steuerkonto (Lastschrift und Erstattungen des Finanzamts)",
   ruecklage: "Rücklagen- oder Sparkonto",
   privat: "Privatkonto (Geschäftsvorfälle gegen Entnahme, Einlage oder Gesellschafter)",
+  kreditkarte: "Kreditkarte (Firmenkreditkarte, Sammelabbuchung vom Girokonto)",
 } as const;
 
 /** Zahlungsdienstleister mit eigenem Guthaben (Verrechnungskonto); pattern erkennt sie als Gegenpartei auf der Bank */
@@ -71,9 +73,6 @@ export interface OwnAccount {
   marketplace?: string | null;
 }
 
-/** „Ausgleich gegen Amazon.de“ im Zweck einer Amazon-Position (`Cross-Account Debt Adjustment`, #2565) */
-const AMAZON_AUSGLEICH = /Ausgleich gegen (Amazon\.[a-z.]+)/i;
-
 /** Auszahlung vom Guthaben des Dienstleisters auf ein Bankkonto, wie sie im Export steht */
 const PAYOUT_PURPOSE = /auszahlung|abbuchung|payout|withdrawal|transfer to bank|überweisung auf (dein|ihr) bank/i;
 
@@ -113,6 +112,8 @@ export interface DirectSuggestion {
   reasons: string[];
   /** Nur bei „kategorie“ und „aufladung“: Kategorie und Steuersatz, wie früher gebucht (#324, #1356) */
   kategorie?: KategorieAngabe;
+  /** Alle KOST1, mit denen diese Art früher gebucht wurde; nur mit eingeschalteten Sphären (#3325) */
+  kost1Ids?: readonly string[];
   /**
    * Nur mit Gegenbuchung vorschlagen: Gegenpartei „PayPal“ auf der Bank kann auch ein mit PayPal bezahlter Einkauf sein;
    * Geldtransit ist es erst, wenn im Konto des Dienstleisters die passende Auszahlung steht.
@@ -134,9 +135,10 @@ export function suggestDirectBooking(tx: MatchTransaction, account: OwnAccount, 
       return { kind: "geldtransit", reasons: [`Auszahlung von ${account.name} auf ein eigenes Bankkonto`] };
     }
     // Amazon gleicht den Saldo eines Marktplatzes mit dem eines anderen aus (#2565): Geldtransit zwischen den beiden Amazon-Konten
-    const ausgleich = account.provider === "amazon" ? AMAZON_AUSGLEICH.exec(tx.purpose) : null;
-    const gegen =
-      ausgleich && ownAccounts.filter((a) => a.provider === "amazon" && a.id !== account.id && a.marketplace?.toLowerCase() === ausgleich[1]!.toLowerCase());
+    const ausgleich = account.provider === "amazon" ? amazonAusgleichMarktplatz(tx.purpose) : null;
+    const gegen = ausgleich
+      ? ownAccounts.filter((a) => a.provider === "amazon" && a.id !== account.id && a.marketplace?.toLowerCase() === ausgleich.toLowerCase())
+      : null;
     if (gegen?.length === 1) {
       return { kind: "geldtransit", reasons: [`Ausgleich gegen ${gegen[0]!.name}`], counterAccountId: gegen[0]!.id };
     }
@@ -229,13 +231,86 @@ export function findTransferCounterpart<
   sourceIban: string | null,
   candidates: T[],
   fromProvider: ProviderMatcher | null = null,
+  /** Bei Amazon-Marktplatzausgleichen (#3659) kein Fallback auf beliebige ibanslose Umsätze */
+  strictProvider = false,
 ): T | null {
   const source = normalizeIban(sourceIban);
   const fitting = candidates.filter((c) => c.amount === -tx.amount && c.open === c.amount && daysBetween(c.bookingDate, tx.bookingDate) <= 5);
   const byDate = (a: T, b: T) => daysBetween(a.bookingDate, tx.bookingDate) - daysBetween(b.bookingDate, tx.bookingDate);
   const withIban = fitting.filter((c) => (source !== null && normalizeIban(c.counterpartyIban) === source) || fromProvider?.(c)).sort(byDate);
+  if (strictProvider) return withIban[0] ?? null;
   const withoutIban = fitting.filter((c) => !c.counterpartyIban).sort(byDate);
   return withIban[0] ?? withoutIban[0] ?? null;
+}
+
+/** Offener Umsatz eines eigenen Kontos als Kandidat für die Gegenbuchung eines Geldtransits */
+export interface UebertragsKandidat {
+  id: string;
+  bankAccountId: string;
+  bookingDate: string;
+  amount: Cents;
+  open: Cents;
+  counterpartyIban?: string | null;
+}
+
+const naheGegenbuchungen = <T extends UebertragsKandidat>(tx: T, pool: readonly T[]): T[] =>
+  pool.filter(
+    (c) =>
+      c.id !== tx.id &&
+      c.bankAccountId !== tx.bankAccountId &&
+      c.amount === -tx.amount &&
+      c.open === c.amount &&
+      daysBetween(c.bookingDate, tx.bookingDate) <= 5,
+  );
+
+/**
+ * Die eindeutige Gegenbuchung eines Geldtransits zwischen zwei eigenen Konten, für das Bestätigen mehrerer Umsätze auf
+ * einmal. Anders als `findTransferCounterpart` wählt sie nie unter mehreren: Es gibt genau einen Umsatz auf einem anderen
+ * Konto mit umgekehrtem Betrag, ganz offen und höchstens fünf Tage entfernt, und umgekehrt gehört zu ihm kein anderer
+ * als `tx`. Mindestens eine Seite nennt das andere Konto als Gegenkonto, keine ein anderes (wie beim Buchen).
+ * `pool` enthält `tx` selbst und alle offenen Umsätze der eigenen Konten, auch solche, die nie Gegenbuchung sind.
+ */
+export function eindeutigeGegenbuchung<T extends UebertragsKandidat>(
+  tx: T,
+  ibanVon: (kontoId: string) => string | null | undefined,
+  pool: readonly T[],
+): T | null {
+  const [gegen, weitere] = naheGegenbuchungen(tx, pool);
+  if (!gegen || weitere) return null;
+  const zurueck = naheGegenbuchungen(gegen, pool);
+  if (zurueck.length !== 1 || zurueck[0]!.id !== tx.id) return null;
+  const nennt = (von: T, an: T) => normalizeIban(von.counterpartyIban) === normalizeIban(ibanVon(an.bankAccountId));
+  const seiten: [T, T][] = [
+    [tx, gegen],
+    [gegen, tx],
+  ];
+  if (seiten.some(([von, an]) => von.counterpartyIban && !nennt(von, an))) return null;
+  return seiten.some(([von, an]) => von.counterpartyIban && nennt(von, an)) ? gegen : null;
+}
+
+/** Umsatz auf einem eigenen Konto als Seite eines frei gewählten Geldtransits (#2094) */
+export interface FreieSeite {
+  bankAccountId: string;
+  bookingDate: string;
+  amount: Cents;
+  open: Cents;
+  /** Das Konto ist ein Zahlungsdienstleister (auch „Anderer Zahlungsdienstleister“) */
+  dienstleister: boolean;
+}
+
+/**
+ * Warum zwei Umsätze kein frei gewählter Geldtransit sind, sonst `null`. Wählt die Person die Gegenbuchung selbst, entfällt
+ * die Prüfung der Gegenpartei (`providerMatcher`), die ein Konto „sonstige“ nie erfüllt; Betrag mit umgekehrtem Vorzeichen,
+ * höchstens fünf Tage und „ganz offen“ gelten weiter. Bleiben muss mindestens ein Dienstleister: Zwischen zwei Bankkonten
+ * entscheidet weiter die Gegen-IBAN.
+ */
+export function freieGegenbuchungFehler(a: FreieSeite, b: FreieSeite): string | null {
+  if (a.bankAccountId === b.bankAccountId) return "Ein Geldtransit verbindet zwei verschiedene Konten.";
+  if (a.amount === 0 || a.amount !== -b.amount) return "Die beiden Umsätze haben nicht denselben Betrag mit umgekehrtem Vorzeichen.";
+  if (a.open !== a.amount || b.open !== b.amount) return "Beide Umsätze müssen noch ganz offen sein.";
+  if (daysBetween(a.bookingDate, b.bookingDate) > 5) return "Die beiden Umsätze liegen mehr als fünf Tage auseinander.";
+  if (!a.dienstleister && !b.dienstleister) return "Die freie Wahl gilt nur mit einem Zahlungsdienstleister; zwischen Bankkonten entscheidet das Gegenkonto.";
+  return null;
 }
 
 /**
@@ -258,6 +333,7 @@ export function mostFrequent<T>(
 export interface LearnedBooking {
   kind: string;
   kategorie?: KategorieAngabe;
+  kost1Ids?: readonly string[];
 }
 
 /**
@@ -306,7 +382,7 @@ export function learnedDirectBooking(
   if (TAX_OFFICE.test(tx.counterpartyName)) return null;
   const top = mostFrequent(history, total);
   if (!top || !LEARNED_KINDS.has(top.value.kind) || top.count < 2 || top.count * 2 <= top.total) return null;
-  const { kategorie } = top.value;
+  const { kategorie, kost1Ids } = top.value;
   if (top.value.kind === "kategorie" && (!kategorie || kategorieFehler(kategorie, kleinunternehmer))) return null;
   // Eine Aufladung nur mit der Kategorie, in der sie gebucht wurde: immer eine Ausgabe und ohne Steuersatz (#1356)
   if (top.value.kind === "aufladung" && (!kategorie || aufladungFehler(kategorie))) return null;
@@ -314,6 +390,7 @@ export function learnedDirectBooking(
   return {
     kind: top.value.kind as DirectSuggestion["kind"],
     ...(kategorie ? { kategorie } : {}),
+    ...(kost1Ids?.length ? { kost1Ids } : {}),
     reasons: [`${top.count} von ${top.total} Umsätzen ${from} so gebucht, zuletzt am ${tagText(top.last)}`],
   };
 }

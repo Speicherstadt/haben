@@ -1,8 +1,6 @@
 import {
   BUNDESLAENDER,
   BELEGKATEGORIEN,
-  eigenerSatz,
-  MAX_SATZ,
   glaeubigerIdProblem,
   normalizeGlaeubigerId,
   RECHTSFORM_KEYS,
@@ -15,6 +13,11 @@ import {
   type Versteuerung,
   isKapitalgesellschaft,
   type Cents,
+  wirtschaftsjahr,
+  wirtschaftsjahrZu,
+  type Wirtschaftsjahr,
+  type WirtschaftsjahrEinstellung,
+  kalenderjahrZeitraum,
 } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
@@ -24,6 +27,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { joinWithAnd, COMPANY_FIELD_LABEL, type CompanyField } from "../../../lib/company-fields.ts";
+import { belegtexteSchema, satzSchema } from "./belegtexte.ts";
 
 /**
  * Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben nimmt zwei Stellen an und rundet nicht selbst — die
@@ -42,6 +46,8 @@ const firmenPlzSchema = z.string().trim().regex(land.firmenPlz.muster, land.firm
 export const companySchema = z
   .object({
     name: z.string().trim().max(200),
+    /** Namenszusatz auf den Belegen (#1361), etwa „Inh. Max Mustermann“; fehlt = unverändert */
+    namenszusatz: z.string().trim().max(100).optional(),
     strasse: z.string().trim().max(200),
     plz: firmenPlzSchema,
     ort: z.string().trim().max(100),
@@ -102,16 +108,9 @@ export const companySchema = z
     /** Vorgabe für das Skonto neuer Rechnungen; fehlt = unverändert */
     skonto: z.optional(skontoStufenSchema),
     /** Eigener Satz unter der Summe (#1211) mit Belegplatzhaltern; die Vorgabe selbst wird leer gespeichert, die Länge zählt danach. Fehlt = unverändert */
-    zahlungssatz: z
-      .string()
-      .transform((text) => eigenerSatz(text, "rechnung"))
-      .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
-      .optional(),
-    schlusssatzAngebot: z
-      .string()
-      .transform((text) => eigenerSatz(text, "angebot"))
-      .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
-      .optional(),
+    zahlungssatz: satzSchema("rechnung"),
+    schlusssatzAngebot: satzSchema("angebot"),
+    belegtexte: belegtexteSchema.optional(),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
     kleinunternehmer: z.boolean(),
     /** Regelbesteuerung ab (#2772), nur ohne Kleinunternehmer; fehlt = unverändert, null = ab dem Tag der Umstellung */
@@ -125,6 +124,11 @@ export const companySchema = z
       .refine((date) => date >= "0001-01-01", "Das Gründungsdatum ist ungültig.")
       .nullable()
       .optional(),
+    /**
+     * Erster Monat des Wirtschaftsjahres (#2881), nur GmbH und UG (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG); fehlt =
+     * unverändert. Nach der ersten Buchung fest (settings-guard.ts, drizzle/0491).
+     */
+    wirtschaftsjahrBeginn: z.number().int().min(1).max(12).optional(),
     /** Nur steuerfreie Umsätze ohne Vorsteuerabzug (§ 15 Abs. 2 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
     ohneVorsteuerabzug: z.boolean().default(false),
     /** Anlage EÜR: Gewerbebetrieb oder selbständige (freiberufliche) Arbeit und Art des Betriebs */
@@ -140,6 +144,10 @@ export const companySchema = z
   .refine((c) => privatZulaessig(c.rechtsform) || Object.values(c.privateShares).every((share) => !share), {
     message: "Privatanteile gibt es nur im Einzelunternehmen",
     path: ["privateShares"],
+  })
+  .refine((c) => (c.wirtschaftsjahrBeginn ?? 1) === 1 || isKapitalgesellschaft(c.rechtsform), {
+    message: "Ein abweichendes Wirtschaftsjahr gibt es in Haben nur für GmbH und UG",
+    path: ["wirtschaftsjahrBeginn"],
   })
   // Eine halbe Postanschrift stünde auf jeder Rechnung falsch: ganz oder gar nicht (CHECK company_postanschrift_ganz)
   .refine((c) => new Set([c.postanschriftStrasse, c.postanschriftPlz, c.postanschriftOrt].map(Boolean)).size === 1, {
@@ -164,6 +172,26 @@ export async function loadCompany(q: Db | Tx = db): Promise<Company> {
 }
 
 /**
+ * Wirtschaftsjahr der Firma (#2880) für die Funktionen in @haben/core: Beginnmonat aus den Firmendaten, wie
+ * haben_wirtschaftsjahr in der Datenbank (drizzle/0491). Ohne Gründungstag; das Rumpfwirtschaftsjahr ab der Gründung nutzen
+ * nur Stellen, die es ausdrücklich brauchen (Körperschaftsteuer).
+ */
+export function wirtschaftsjahrEinstellung(company: Pick<Company, "wirtschaftsjahrBeginn">): WirtschaftsjahrEinstellung {
+  return { beginnMonat: company.wirtschaftsjahrBeginn };
+}
+
+/** Das Wirtschaftsjahr `year` (Kalenderjahr seines Endes) der Firma; sein letzter Tag ist der Abschlussstichtag */
+export function wirtschaftsjahrDerFirma(company: Pick<Company, "wirtschaftsjahrBeginn">, year: number): Wirtschaftsjahr {
+  // Ohne Gründungstag endet in jedem Kalenderjahr genau eines
+  return wirtschaftsjahr(year, wirtschaftsjahrEinstellung(company))!;
+}
+
+/** Das Jahr der Bücher, in das ein Tag fällt: das Wirtschaftsjahr der Firma, benannt nach dem Kalenderjahr seines Endes */
+export async function jahrDesTages(datum: string, q: Db | Tx = db): Promise<number> {
+  return wirtschaftsjahrZu(datum, wirtschaftsjahrEinstellung(await loadCompany(q))).jahr;
+}
+
+/**
  * Versteuerung (Ist oder Soll), nach der ein Jahr gebucht ist. Umstellen geht nur zum Jahreswechsel, bevor im neuen
  * Jahr gebucht wird (auswertungen/settings-guard.ts); es gilt also, was beim Anlegen der ersten Buchung des Jahres eingestellt war.
  * Das steht im Audit-Log der Firmendaten. Ohne Buchung im Jahr gilt die aktuelle Einstellung.
@@ -175,7 +203,7 @@ export async function versteuerungForYear(year: number, q: Db | Tx = db): Promis
   const [first] = await q
     .select({ at: min(schema.journalEntries.createdAt) })
     .from(schema.journalEntries)
-    .where(and(gte(schema.journalEntries.date, `${year}-01-01`), lt(schema.journalEntries.date, `${year + 1}-01-01`)));
+    .where(and(gte(schema.journalEntries.date, kalenderjahrZeitraum(year).von), lt(schema.journalEntries.date, kalenderjahrZeitraum(year + 1).von)));
   if (first?.at) {
     const [setting] = await q
       .select({ newValue: schema.auditLog.newValue })
@@ -325,6 +353,12 @@ export async function setSphaeren(actor: string, sphaeren: boolean): Promise<voi
 export async function setLiquiditaetLohn(actor: string, liquiditaetLohn: boolean | null): Promise<void> {
   await loadCompany();
   await withActor(actor, (tx) => tx.update(schema.company).set({ liquiditaetLohn, updatedAt: new Date() }).where(eq(schema.company.id, 1)));
+}
+
+/** Zahlungsverhalten in der Liquiditätsvorschau (#2759): Forderungen zu dem Tag, an dem der Kunde erfahrungsgemäß zahlt */
+export async function setLiquiditaetZahlungsverhalten(actor: string, liquiditaetZahlungsverhalten: boolean): Promise<void> {
+  await loadCompany();
+  await withActor(actor, (tx) => tx.update(schema.company).set({ liquiditaetZahlungsverhalten, updatedAt: new Date() }).where(eq(schema.company.id, 1)));
 }
 
 export type Einrichtung = typeof schema.einrichtung.$inferSelect;

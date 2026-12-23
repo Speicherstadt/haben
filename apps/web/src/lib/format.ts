@@ -1,4 +1,4 @@
-import { germanDay } from "@haben/core";
+import { germanDay, kalenderjahrZeitraum } from "@haben/core";
 // Immer deutsche Zeit: Server und Browser formatieren sonst je nach Zeitzone unterschiedlich (Hydration-Fehler)
 const timeZone = "Europe/Berlin";
 const dateFormat = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone });
@@ -11,6 +11,9 @@ export const formatLongDate = (value: string | Date) => longDateFormat.format(ne
 export const formatDateTime = (value: string | Date) => dateTimeFormat.format(new Date(value));
 const timeFormat = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone });
 export const formatTime = (value: string | Date) => timeFormat.format(new Date(value));
+/** „um 14:35 Uhr“, an einem anderen Tag als `now` „am 22.12.2026 um 14:35 Uhr“ */
+export const umUhrzeit = (value: string | Date, now: Date = new Date()) =>
+  `${formatDate(value) === formatDate(now) ? "" : `am ${formatDate(value)} `}um ${formatTime(value)} Uhr`;
 
 /**
  * Zeitraum vom Jahresanfang bis zum Stichtag, einheitlich geschrieben: „01.01.2026–14.11.2026".
@@ -19,10 +22,14 @@ export const formatTime = (value: string | Date) => timeFormat.format(new Date(v
  */
 export function formatZeitraumAbJahresanfang(until: string | Date): string {
   const jahr = new Intl.DateTimeFormat("de-DE", { year: "numeric", timeZone }).format(new Date(until));
-  return `${formatDate(`${jahr}-01-01`)}–${formatDate(until)}`;
+  // Kalenderjahr: Anzeige „ab Jahresanfang“
+  return `${formatDate(kalenderjahrZeitraum(Number(jahr)).von)}–${formatDate(until)}`;
 }
 /** „23.11.“, für die Auskunft unter einem Status, wo das Jahr aus dem Zusammenhang klar ist */
 export const formatDayMonth = (value: string | Date) => dayMonthFormat.format(new Date(value));
+
+/** Satzpunkt am Ende, wenn der Text noch keinen trägt (#3386) */
+export const mitPunkt = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

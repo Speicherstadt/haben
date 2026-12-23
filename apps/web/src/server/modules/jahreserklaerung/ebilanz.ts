@@ -8,6 +8,7 @@ import {
   einzelKapitalZuordnung,
   gewinnermittlungImJahr,
   isEinzelunternehmen,
+  isKapitalgesellschaft,
   nutztHandelsplan,
   restbuchwertKonto,
   toElsterSteuernummer,
@@ -33,10 +34,11 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { accountName, iabAnlagenUeberleitungen, ledgerRange, listAssets, saldenliste } from "../buchhaltung/index.ts";
 import { jahresabschluss } from "../jahresabschluss/index.ts";
+import { kapgErklaerungAngaben } from "../koerperschaft/index.ts";
 import { abschlussVermerke } from "./abschluss-vermerke.ts";
 import { ebilanzDavon } from "./restlaufzeiten.ts";
 import { ericKennt, PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
-import { companyIssuesWithField, loadCompany, type Company, type CompanyField } from "../stammdaten/index.ts";
+import { companyIssuesWithField, loadCompany, wirtschaftsjahrEinstellung, type Company, type CompanyField } from "../stammdaten/index.ts";
 
 /*
  * E-Bilanz (§ 5b EStG) einer GmbH oder UG: Bilanz und GuV in der HGB-Taxonomie des Wirtschaftsjahres (6.9 bis 2026, 6.10
@@ -61,6 +63,10 @@ export interface EbilanzHinweis {
 export interface EbilanzDaten {
   rechtsform?: "gmbh" | "ug" | "einzelunternehmen" | "ek";
   einkunftsart?: "gewerbe" | "selbstaendig";
+  /** Beginnmonat des Wirtschaftsjahres (#2880) */
+  beginnMonat: number;
+  /** Gründungstag, wenn das Jahr oder sein Vorjahr mit ihm beginnt (#2881) */
+  gruendung: string | null;
   taxonomie: EbilanzTaxonomie;
   werte: Record<string, Cents>;
   /** Kontennachweis: Saldo je Konto auf seiner Position */
@@ -89,27 +95,25 @@ function betriebsvermoegen(
   };
 }
 
-/** Werte, BVV und Anlagenspiegel des Jahres und was die Übermittlung hindert */
-export async function ebilanzDaten(year: number, company: Company): Promise<{ daten: EbilanzDaten; issues: EbilanzHinweis[]; iabStand: string }> {
-  const kontenrahmen = company.kontenrahmen;
-  const rows = (await saldenliste(ledgerRange(year), { aufgeloest: true })).filter((r) => r.kontenrahmen === kontenrahmen);
-  const einzelunternehmen = isEinzelunternehmen(company.rechtsform);
-  const { zuordnung: roh, fehlend } = ebilanzZuordnung(kontenrahmen, rows, einzelunternehmen);
-  const zuordnung = einzelunternehmen ? einzelKapitalZuordnung(kontenrahmen, rows, roh) : roh;
-  const konto = (account: string) => `${account}${accountName(kontenrahmen, account) ? ` ${accountName(kontenrahmen, account)}` : ""}`;
-  const issues: EbilanzHinweis[] = fehlend.map(({ account }) => ({
-    tone: "fehler",
-    text: account.startsWith("9")
-      ? `Konto ${konto(account)} ist nicht ausgeglichen; die E-Bilanz braucht eine vollständige Eröffnung.`
-      : `Konto ${konto(account)} hat keine Position in der E-Bilanz; umbuchen oder die E-Bilanz von der Steuerberatung senden lassen.`,
-  }));
-  const ueberleitungen = nutztHandelsplan(company.rechtsform) ? await iabAnlagenUeberleitungen(year) : [];
+/**
+ * Gründungstag und Taxonomie der E-Bilanz des Jahres (#2881): Im Jahr der Gründung beginnt sie mit dem Gründungstag der
+ * Körperschaftsteuererklärung, die ihn aus den Firmendaten vorschlägt; danach richtet sich die Taxonomie. Im Jahr danach
+ * beginnt mit ihm das Vorjahr, deshalb gilt dort der aus der Erklärung des Vorjahres. Einzelunternehmen haben keinen.
+ */
+async function ebilanzRahmen(year: number, company: Company): Promise<{ gruendung: string | null; taxonomie: EbilanzTaxonomie }> {
+  const angabe = async (y: number) => (await kapgErklaerungAngaben(y)).angaben.gruendung;
+  const gruendung = isKapitalgesellschaft(company.rechtsform) ? ((await angabe(year)) ?? (await angabe(year - 1))) : null;
+  return { gruendung, taxonomie: ebilanzTaxonomie(year, company.wirtschaftsjahrBeginn, gruendung) };
+}
+
+/** Anlagenspiegel des Jahres; bei GmbH und UG mit den steuerlichen Anschaffungskosten der Überleitung */
+async function ebilanzAnlagen(year: number, company: Company, ueberleitungen: Awaited<ReturnType<typeof iabAnlagenUeberleitungen>>) {
   const steueranlagen = new Map(ueberleitungen.map((row) => [row.asset.id, row]));
   const anlagen: AnlagenspiegelZeile[] = [];
   for (const asset of await listAssets(year)) {
     const steuer = steueranlagen.get(asset.id);
     const zeile = anlagenspiegelZeile(
-      kontenrahmen,
+      company.kontenrahmen,
       {
         account: asset.account,
         acquisitionDate: asset.acquisitionDate,
@@ -124,8 +128,27 @@ export async function ebilanzDaten(year: number, company: Company): Promise<{ da
     );
     if (zeile) anlagen.push(zeile);
   }
+  return anlagen;
+}
+
+/** Werte, BVV und Anlagenspiegel des Jahres und was die Übermittlung hindert */
+export async function ebilanzDaten(year: number, company: Company): Promise<{ daten: EbilanzDaten; issues: EbilanzHinweis[]; iabStand: string }> {
+  const kontenrahmen = company.kontenrahmen;
+  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year), { aufgeloest: true })).filter((r) => r.kontenrahmen === kontenrahmen);
+  const einzelunternehmen = isEinzelunternehmen(company.rechtsform);
+  const { zuordnung: roh, fehlend } = ebilanzZuordnung(kontenrahmen, rows, einzelunternehmen);
+  const zuordnung = einzelunternehmen ? einzelKapitalZuordnung(kontenrahmen, rows, roh) : roh;
+  const konto = (account: string) => `${account}${accountName(kontenrahmen, account) ? ` ${accountName(kontenrahmen, account)}` : ""}`;
+  const issues: EbilanzHinweis[] = fehlend.map(({ account }) => ({
+    tone: "fehler",
+    text: account.startsWith("9")
+      ? `Konto ${konto(account)} ist nicht ausgeglichen; die E-Bilanz braucht eine vollständige Eröffnung.`
+      : `Konto ${konto(account)} hat keine Position in der E-Bilanz; umbuchen oder die E-Bilanz von der Steuerberatung senden lassen.`,
+  }));
+  const ueberleitungen = nutztHandelsplan(company.rechtsform) ? await iabAnlagenUeberleitungen(year) : [];
+  const anlagen = await ebilanzAnlagen(year, company, ueberleitungen);
   const davon = (await ebilanzDavon(year, kontenrahmen)) ?? {};
-  const taxonomie = ebilanzTaxonomie(year);
+  const { gruendung, taxonomie } = await ebilanzRahmen(year, company);
   const werte = { ...ebilanzWerte(zuordnung, taxonomie, einzelunternehmen), ...davon, ...(einzelunternehmen ? (await einzelBilanzgewinn(year)).fpl : {}) };
   const bvv = betriebsvermoegen(kontenrahmen, rows, einzelunternehmen);
   const aendern = (position: string, betrag: Cents) => {
@@ -152,6 +175,8 @@ export async function ebilanzDaten(year: number, company: Company): Promise<{ da
     daten: {
       rechtsform: company.rechtsform === "gbr" ? undefined : company.rechtsform,
       einkunftsart: company.einkunftsart ?? undefined,
+      beginnMonat: company.wirtschaftsjahrBeginn,
+      gruendung,
       taxonomie,
       werte,
       konten: ebilanzKontensalden(zuordnung, (account) => accountName(kontenrahmen, account), taxonomie),
@@ -218,20 +243,28 @@ export async function ebilanzSubmissions(year: number) {
 export async function ebilanzOverview(year: number, today: string) {
   const company = await loadCompany();
   if (gewinnermittlungImJahr(company, year) !== "bilanz") return null;
-  const issues = await ebilanzIssues(year, today, company);
+  const rahmen = await ebilanzRahmen(year, company);
+  const issues = await ebilanzIssues(year, today, company, rahmen);
   const [history, vermerke] = await Promise.all([ebilanzSubmissions(year), abschlussVermerke(year)]);
   const sent = history.find((h) => h.kind === "send" && h.ok && h.aktuell) ?? null;
   const iabBerichtigung = Boolean(sent?.iabStand && !issues.some((i) => i.tone === "fehler") && sent.iabStand !== (await ebilanzDaten(year, company)).iabStand);
-  return { taxonomie: ebilanzTaxonomie(year), issues, history, sent, iabBerichtigung, vermerk: vermerke.ebilanz };
+  return {
+    taxonomie: rahmen.taxonomie,
+    issues,
+    history,
+    sent,
+    iabBerichtigung,
+    vermerk: vermerke.ebilanz,
+  };
 }
 
 /**
  * Alles, was gegen die Übermittlung spricht: Firmendaten, offene Punkte des Abschlusses, Konten ohne Position und
  * Widersprüche, die erst der Baustein findet (Anlagenspiegel gegen Bilanz, Betriebsvermögensvergleich gegen GuV).
  */
-async function ebilanzIssues(year: number, today: string, company: Company): Promise<EbilanzHinweis[]> {
+async function ebilanzIssues(year: number, today: string, company: Company, rahmen?: { taxonomie: EbilanzTaxonomie }): Promise<EbilanzHinweis[]> {
   const abschluss = await jahresabschluss(year, today);
-  const taxonomie = ebilanzTaxonomie(year);
+  const { taxonomie } = rahmen ?? (await ebilanzRahmen(year, company));
   const base: EbilanzHinweis[] = [
     ...companyIssuesWithField(company).map(({ text, feld }) => ({ tone: "fehler" as const, text, companyData: true as const, feld })),
     ...(ericKennt(`Bilanz_${taxonomie}`)

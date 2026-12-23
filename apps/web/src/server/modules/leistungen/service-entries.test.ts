@@ -214,4 +214,88 @@ describe.skipIf(!testDatabaseUrl)("Leistungseinträge (Postgres, #417)", () => {
       expect(await entries.listServiceEntries({})).toHaveLength(1);
     });
   });
+
+  describe("Von und Bis (#2572)", () => {
+    const zeiten = { minutes: undefined, startMinute: 540, endMinute: 630 };
+    const erste = async () => (await entries.listServiceEntries({}))[0]!;
+    const kimai = (extra: Record<string, unknown>) => entries.upsertExternalServiceEntry(actor, { ...eintrag(extra), source: "kimai", externalId: "4711" });
+
+    it("speichert die Uhrzeiten und rechnet die Dauer daraus; eine abweichende abrechenbare Dauer bleibt möglich", async () => {
+      const id = await entries.createServiceEntry(actor, eintrag({ ...zeiten, billableMinutes: 60 }));
+      expect(await entries.getServiceEntry(id)).toMatchObject({ startMinute: 540, endMinute: 630, minutes: 90, billableMinutes: 60 });
+      const [log] = await sql`select new_value from audit_log where table_name = 'service_entries' and row_id = ${id}`;
+      expect(log!.new_value).toMatchObject({ start_minute: 540, end_minute: 630 });
+    });
+
+    it.each([
+      ["gleich", 540, 540],
+      ["davor", 600, 540],
+      ["über Mitternacht", 1380, 60],
+    ])("lehnt Bis %s ab und verweist auf zwei Einträge", async (_, startMinute, endMinute) => {
+      await expect(entries.createServiceEntry(actor, eintrag({ minutes: undefined, startMinute, endMinute }))).rejects.toThrow(/zwei Einträge/);
+      expect(await entries.listServiceEntries({})).toHaveLength(0);
+    });
+
+    it("lehnt nur eine der beiden Uhrzeiten, eine abweichende Dauer und fehlende Angaben ab", async () => {
+      await expect(entries.createServiceEntry(actor, eintrag({ startMinute: 540 }))).rejects.toThrow(/gehören zusammen/);
+      await expect(entries.createServiceEntry(actor, eintrag({ startMinute: 540, endMinute: null }))).rejects.toThrow(/gehören zusammen/);
+      await expect(entries.createServiceEntry(actor, eintrag({ ...zeiten, minutes: 60 }))).rejects.toThrow(/passt nicht/);
+      await expect(entries.createServiceEntry(actor, eintrag({ minutes: undefined }))).rejects.toThrow(/Dauer fehlt/);
+    });
+
+    it("die Datenbank lehnt halbe und widersprüchliche Uhrzeiten ab", async () => {
+      const id = await entries.createServiceEntry(actor, eintrag());
+      const setze = (start: number | null, end: number | null) =>
+        sql.begin(async (tx) => {
+          await tx`select set_config('haben.actor', ${actor}, true)`;
+          await tx`update service_entries set start_minute = ${start}, end_minute = ${end} where id = ${id}`;
+        });
+      await expect(setze(540, null)).rejects.toThrow(/service_entries_times/);
+      await expect(setze(null, 630)).rejects.toThrow(/service_entries_times/);
+      await expect(setze(540, 600)).rejects.toThrow(/service_entries_times/);
+      await expect(setze(1380, 1470)).rejects.toThrow(/service_entries_times/);
+      await setze(540, 630);
+    });
+
+    it("ändert die Uhrzeiten; mit null zurück auf die reine Dauer", async () => {
+      const id = await entries.createServiceEntry(actor, eintrag(zeiten));
+      await entries.updateServiceEntry(actor, id, eintrag({ minutes: undefined, startMinute: 600, endMinute: 720 }));
+      expect(await erste()).toMatchObject({ startMinute: 600, endMinute: 720, minutes: 120 });
+      await entries.updateServiceEntry(actor, id, eintrag({ minutes: 120, startMinute: null, endMinute: null }));
+      expect(await erste()).toMatchObject({ startMinute: null, endMinute: null, minutes: 120 });
+    });
+
+    it("ein erneuter Abruf aktualisiert die Uhrzeiten", async () => {
+      await kimai(zeiten);
+      await kimai({ minutes: undefined, startMinute: 780, endMinute: 840 });
+      expect(await erste()).toMatchObject({ startMinute: 780, endMinute: 840, minutes: 60 });
+    });
+
+    it("ein Abruf ohne Uhrzeiten behält sie bei gleicher Dauer und entfernt sie bei anderer oder mit null", async () => {
+      await kimai(zeiten);
+      await kimai({ description: "Neuer Text" });
+      expect(await erste()).toMatchObject({ startMinute: 540, endMinute: 630, description: "Neuer Text" });
+      await kimai({ minutes: 45 });
+      expect(await erste()).toMatchObject({ startMinute: null, endMinute: null, minutes: 45 });
+      await kimai(zeiten);
+      await kimai({ startMinute: null, endMinute: null });
+      expect(await erste()).toMatchObject({ startMinute: null, endMinute: null, minutes: 90 });
+    });
+
+    it("ein Ändern ohne Angabe der Uhrzeiten behält sie bei gleicher Dauer und entfernt sie bei anderer", async () => {
+      const id = await entries.createServiceEntry(actor, eintrag(zeiten));
+      await entries.updateServiceEntry(actor, id, eintrag({ description: "Neuer Text" }));
+      expect(await erste()).toMatchObject({ startMinute: 540, endMinute: 630, minutes: 90, description: "Neuer Text" });
+      await entries.updateServiceEntry(actor, id, eintrag({ minutes: 45 }));
+      expect(await erste()).toMatchObject({ startMinute: null, endMinute: null, minutes: 45 });
+    });
+
+    it("die Liste ordnet die Einträge eines Tages nach Beginn, die späten zuerst, ohne Uhrzeit zuletzt", async () => {
+      await entries.createServiceEntry(actor, eintrag(zeiten));
+      await entries.createServiceEntry(actor, eintrag({ minutes: undefined, startMinute: 840, endMinute: 900 }));
+      await entries.createServiceEntry(actor, eintrag({ minutes: 30 }));
+      await entries.createServiceEntry(actor, eintrag({ minutes: undefined, startMinute: 420, endMinute: 480 }));
+      expect((await entries.listServiceEntries({})).map((e) => e.startMinute)).toEqual([840, 540, 420, null]);
+    });
+  });
 });

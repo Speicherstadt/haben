@@ -20,9 +20,15 @@ bun src/server/db/migrate.ts
 export MIGRATION_DATABASE_URL=
 # Prüfung beim Update auf das Journal als einzige Quelle (#1116); bei einer Abweichung startet Haben nicht
 bun src/server/modules/umstellung/cli.ts
+# Passt STORAGE_ENCRYPTION_KEY nicht zu den Belegdateien (verschlüsselt, unverschlüsselt, anderer Schlüssel), startet Haben nicht
+bun src/server/modules/betrieb/belegspeicher-start-cli.ts
 # ERIC_AUTO_INSTALL=ja: ERiC beim Start von download.elster.de laden, falls es fehlt (Zustimmung zu den Nutzungsbedingungen)
 if [ -z "${ERIC_HOME:-}" ] && [ "${ERIC_AUTO_INSTALL:-}" = "ja" ]; then
   bun /app/packages/elster/src/install-cli.ts --lizenz-akzeptiert --nur-wenn-fehlt \
     || echo "ERiC konnte nicht geladen werden; Prüfen und Senden laufen simuliert." >&2
+fi
+# HABEN_AOT=ja: der vorab übersetzte Server (scripts/container/aot.ts), braucht weniger Speicher; experimentell
+if [ "${HABEN_AOT:-}" = "ja" ]; then
+  exec bun --aot-program-file .output/haben-server.aot
 fi
 exec bun .output/server/index.mjs

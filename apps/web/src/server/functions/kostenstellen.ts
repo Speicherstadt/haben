@@ -6,8 +6,8 @@ import {
   COST_CENTER_DIMENSIONS,
   createBetrieb,
   createCostCenter,
+  kostenstellenZurWahl,
   listBetriebe,
-  listCostCenters,
   renameCostCenter,
   setBetriebe,
   setCostCenterArchived,
@@ -16,7 +16,7 @@ import {
 
 export const getCostCenters = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
-  .handler(() => listCostCenters());
+  .handler(() => kostenstellenZurWahl());
 
 export const createCostCenterFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -60,7 +60,7 @@ export const saveBetriebe = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const betriebEingabe = { name: z.string(), einkunftsart: z.enum(EINKUNFTSART_KEYS) };
+const betriebEingabe = { name: z.string(), einkunftsart: z.enum(EINKUNFTSART_KEYS), ohneVorsteuerabzug: z.boolean().nullable() };
 
 export const createBetriebFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

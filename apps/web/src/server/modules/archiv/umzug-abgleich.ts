@@ -1,19 +1,24 @@
 import { datevBookingCounts } from "./datev-abgleich.ts";
 import type { Versteuerung } from "@haben/core";
 import { eq } from "drizzle-orm";
-import { loadCompany } from "../stammdaten/index.ts";
+import { kleinunternehmerHistory, loadCompany } from "../stammdaten/index.ts";
 import { loadSevdeskAccountCategories, loadSevdeskAccountKinds, sevdeskAccountKinds, sevdeskCategories } from "./sevdesk-kategorie.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LegacySource } from "../../db/schema.ts";
 import { fastbillPartlyCanceledByYear } from "./fastbill-abgleich.ts";
 import { fastbillWaitingByYear } from "./fastbill-belege.ts";
+import { takenOverPaidByYear } from "./legacy-open-stand.ts";
 import { mocoOverpaidByYear } from "./moco-abgleich.ts";
+import { papierkramBankSums } from "./papierkram-bank.ts";
+import { papierkramExportAccountKinds } from "./papierkram-kategorie.ts";
 import { abgleichJahr } from "./umzug-abgleich-jahr.ts";
 import { legacyTaxSetFields } from "./sevdesk-steuerarten.ts";
 import { latestImportFor } from "./umzug-lauf.ts";
+import { legacyProfitAndLoss, legacySettingsChanges, sevdeskYears } from "./sevdesk-einstellungen.ts";
 import { versteuerungAbweichung, versteuerungHinweis } from "./sevdesk-versteuerung.ts";
 import { neutralKindOf } from "./umzug-umsatzsteuer.ts";
 import { reconciliationVoucherRows, reconciliationDatevRows, reconciliationSourceFiles, reconciliationVatTaxations } from "./umzug-abgleich-daten.ts";
+import { gewinnermittlungImJahr, kalenderjahr } from "@haben/core";
 
 /** Belege nur als Archiv: Summen und Steuer kommen aus ihrem DATEV-Buchungsstapel. */
 const ARCHIVE_ONLY_SOURCES = new Set<LegacySource>(["buchhaltungsbutler", "sevdesk-export"]);
@@ -32,7 +37,7 @@ async function reconciliationData() {
   const [known, kinds] = await Promise.all([loadSevdeskAccountCategories(), loadSevdeskAccountKinds()]);
   const classified = voucherRows.map((v) => {
     const categories = sevdeskCategories(v.categories, v.positionAccounts, known);
-    const accountKinds = sevdeskAccountKinds(v.categories, v.positionAccounts, kinds);
+    const accountKinds = sevdeskAccountKinds(v.categories, v.positionAccounts, kinds) ?? papierkramExportAccountKinds(v);
     return {
       ...v,
       categories,
@@ -45,7 +50,8 @@ async function reconciliationData() {
   // Storniertes Original einer Berichtigung (voided) zählt nicht doppelt. Es bleibt in `classified`: Dateistand und
   // letzte Rechnungsnummer gelten weiterhin dafür; die Belegliste zeigt es ohnehin (#2705).
   const figures = classified.filter((v) => !ARCHIVE_ONLY_SOURCES.has(v.source) && v.status !== "voided");
-  const businessRows = figures.filter((v) => !v.neutral);
+  // Papierkram liefert auch Belege ohne verlässliche Steueraufteilung zur Archivierung.
+  const businessRows = figures.filter((v) => !v.neutral && (v.source !== "papierkram" || v.taxes.length > 0 || v.gross === 0));
   // Eine einmal vergebene Rechnungsnummer bleibt vergeben, auch wenn der Beleg storniert wurde; anders als `figures`
   // nehmen die Nummernzeilen das stornierte Original daher weiter mit (#2705).
   const numberRows = classified.filter((v) => !ARCHIVE_ONLY_SOURCES.has(v.source) && !v.neutral);
@@ -65,14 +71,29 @@ async function reconciliationData() {
   const { bbFileIds, sevExportFileIds } = await reconciliationSourceFiles();
   // Versteuerung laut den übermittelten Voranmeldungen aus sevDesk: Warnung, wenn sie von Haben abweicht (#472)
   const versteuerungAbweichend = versteuerungAbweichung(await reconciliationVatTaxations(), versteuerung);
+  // Dazu der Verlauf der Einstellungen und die Gewinnermittlung je Jahr aus sevDesk (#3629)
+  const sevdeskEinstellungen = await legacySettingsChanges();
+  const habenEinstellungen = {
+    versteuerung,
+    kleinunternehmerAm: await kleinunternehmerHistory(),
+    gewinnermittlungImJahr: (year: number) => gewinnermittlungImJahr(company, year),
+  };
+  const sevdeskEuer = await legacyProfitAndLoss();
+  // Nur Jahre, in denen sevDesk genutzt wurde: Danach gilt der letzte Stand dort nicht mehr
+  const sevdeskJahre = new Set(await sevdeskYears());
 
   // Ausgaben aus FastBill, die noch auf ihren Beleg warten, liegen nicht in lexoffice_vouchers: sonst sähe ein Jahr vollständig aus
   const fastbillWaiting = await fastbillWaitingByYear();
   const fastbillPartlyCanceled = await fastbillPartlyCanceledByYear();
   const mocoOverpaid = await mocoOverpaidByYear();
+  const takenOverPaid = await takenOverPaidByYear();
+  const papierkramBank = await papierkramBankSums();
   const years = new Set<number>(fastbillWaiting.keys());
-  for (const v of voucherRows) years.add(Number(v.date.slice(0, 4)));
+  // Kalenderjahr: Jahre im fremden System
+  for (const v of voucherRows) years.add(kalenderjahr(v.date));
   for (const year of bookingRows.keys()) years.add(year);
+  // Ein Papierkram-Jahr kann auch nur Bankumsätze enthalten.
+  for (const r of papierkramBank) years.add(r.year);
   for (const f of files) if (f.year) years.add(f.year);
   // Jahre mit aus sevDesk übernommenen Voranmeldungen, auch ohne Belege und ohne Protokoll (#472)
   for (const r of await db.selectDistinct({ year: schema.legacyVatReports.year }).from(schema.legacyVatReports)) years.add(r.year);
@@ -97,7 +118,13 @@ async function reconciliationData() {
     fastbillWaiting,
     fastbillPartlyCanceled,
     mocoOverpaid,
+    takenOverPaid,
+    papierkramBank,
     versteuerungAbweichend,
+    sevdeskEinstellungen,
+    habenEinstellungen,
+    sevdeskEuer,
+    sevdeskJahre,
     years,
   };
 }

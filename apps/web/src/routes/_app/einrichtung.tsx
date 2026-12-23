@@ -6,6 +6,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { BereichFragen, StartFrage, UnternehmenFragen } from "../../components/EinrichtungFragen.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
+import { BEREICH_SCHRITTE, nurGefragteAntworten } from "../../lib/bereiche.ts";
 import { type Antworten, antwortenAus, erneutDurchgehen, mitBereich, rueckfrageAenderungen, steuerangabenNach } from "../../lib/einrichtung.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { feldMitEigenemFehler } from "../../lib/use-submit-check.ts";
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/_app/einrichtung")({
   component: EinrichtungPage,
 });
 
-const SCHRITTE = ["Dein Unternehmen", "Bereiche"] as const;
+const SCHRITTE = ["Dein Unternehmen", ...BEREICH_SCHRITTE.map((schritt) => schritt.titel)];
 
 function EinrichtungPage() {
   const { stand, locks } = Route.useLoaderData();
@@ -35,8 +36,12 @@ function EinrichtungPage() {
   const [gespeichert, setGespeichert] = useState(false);
   const [schritt, setSchritt] = useState(0);
   const [antworten, setAntworten] = useState<Antworten>(() => antwortenAus(stand));
-  // Steuerberatung und Umzug stehen nirgends gespeichert; sie öffnen nur weitere Angaben und Hinweise
-  const [steuerberatung, setSteuerberatung] = useState<boolean | null>(erneut && stand.kontenrahmen === "SKR04" ? true : null);
+  // Steuerberatung und Umzug stehen nirgends gespeichert; sie öffnen nur weitere Angaben und Hinweise. Mit SKR04 oder
+  // „Meldungen gibt die Steuerberatung ab“ (#3248) gibt es eine Steuerberatung; die Auswahl gilt auch beim ersten Mal,
+  // wenn sie schon unter Einstellungen › ELSTER gesetzt ist, sonst stünde sie ungefragt hinter „Weiß ich nicht“
+  const [steuerberatung, setSteuerberatung] = useState<boolean | null>(
+    (erneut && stand.kontenrahmen === "SKR04") || stand.ausgeblendet.includes("elsterhinweise") ? true : null,
+  );
   const [wechsel, setWechsel] = useState<boolean | null>(null);
   const [rueckfrage, setRueckfrage] = useState(false);
   const titel = useRef<HTMLHeadingElement>(null);
@@ -55,7 +60,7 @@ function EinrichtungPage() {
 
   function speichern() {
     void run(async () => {
-      const { orphanedDrafts } = await save({ data: antworten });
+      const { orphanedDrafts } = await save({ data: { ...antworten, bereiche: nurGefragteAntworten(antworten.bereiche, nachher.rechtsform) } });
       await router.invalidate();
       if (orphanedDrafts.length === 0) return router.navigate(ziel);
       setGespeichert(true);
@@ -97,23 +102,34 @@ function EinrichtungPage() {
               Jede Frage lässt sich überspringen; bei „Weiß ich nicht“ bleibt die bisherige Angabe, die Übersicht fragt später nach.
             </p>
           )}
-        </div>
-        <section className="form-section einrichtung-fragen" aria-labelledby="einrichtung-schritt">
-          {schritt === 0 && (
-            <>
-              <UnternehmenFragen
-                antworten={antworten}
-                setzen={setzen}
-                stand={stand}
-                locks={locks}
-                steuerberatung={steuerberatung}
-                setSteuerberatung={setSteuerberatung}
-              />
-              <StartFrage wechsel={wechsel} setWechsel={setWechsel} euer={gewinnermittlungImJahr(nachher, currentYear()) === "euer"} />
-            </>
+          {schritt > 0 && (
+            <p className="small muted">
+              Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleibt es, wie es ist. Daten und Links bleiben, und unter
+              Einstellungen › Bereiche schaltest du jeden Menüpunkt einzeln wieder ein.
+            </p>
           )}
-          {schritt === 1 && <BereichFragen bereiche={antworten.bereiche} setzen={(id, wert) => setzen("bereiche", mitBereich(antworten.bereiche, id, wert))} />}
-        </section>
+        </div>
+        {schritt === 0 && (
+          <section className="form-section einrichtung-fragen" aria-labelledby="einrichtung-schritt">
+            <UnternehmenFragen
+              antworten={antworten}
+              setzen={setzen}
+              stand={stand}
+              locks={locks}
+              steuerberatung={steuerberatung}
+              setSteuerberatung={setSteuerberatung}
+            />
+            <StartFrage wechsel={wechsel} setWechsel={setWechsel} euer={gewinnermittlungImJahr(nachher, currentYear()) === "euer"} />
+          </section>
+        )}
+        {schritt > 0 && (
+          <BereichFragen
+            gruppen={BEREICH_SCHRITTE[schritt - 1]!.gruppen}
+            bereiche={antworten.bereiche}
+            setzen={(id, wert) => setzen("bereiche", mitBereich(antworten.bereiche, id, wert))}
+            rechtsform={nachher.rechtsform}
+          />
+        )}
         <NoticeBanner notice={notice} />
         {gespeichert ? (
           <div className="actions form-footer">

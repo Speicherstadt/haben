@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { anteilZumRechnungsdatum, belegTotals, customRateOf, fuehrtFreigabe, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 import { post } from "../buchhaltung/index.ts";
+import { vorsteuerKost1 } from "./vorsteuer-kost1.ts";
 import { type Books, freigabeUmkehren, type Gesperrt, jahrGeschlossen, offeneFreigaben, spaeteresJahr } from "./freigabe-journal.ts";
 import type { Beleg13b } from "./steuer13b-anteil.ts";
 import { ausstehend13b, bezahltAmGetrennt, freigabe13bAmAusfuehrung, freigabe13bNachziehen, nachholen13b } from "./steuer13b-freigabe.ts";
@@ -94,7 +95,8 @@ async function freigabeBuchen(tx: Tx, books: Books, doc: FreigabeBeleg, date: st
     description: `Vorsteuer aus Leistungszeitraum${zumRechnungsdatum ? " zum Rechnungsdatum" : ""}: ${doc.supplierName ?? "Beleg"}${doc.invoiceNumber ? ` · ${doc.invoiceNumber}` : ""}`,
     sourceType: "freigabe",
     sourceId: doc.id,
-    lines: vorsteuerAusgleichPosting(anteile, books.kontenrahmen),
+    // Je KOST1 nach dem Stand des Zwischenkontos (#484)
+    lines: vorsteuerAusgleichPosting(anteile, books.kontenrahmen, await vorsteuerKost1(tx, doc.id, anteile, date)),
   });
 }
 
@@ -102,25 +104,57 @@ async function freigabeBuchen(tx: Tx, books: Books, doc: FreigabeBeleg, date: st
 const alsFreigabe = (stand: TaxShare[]): TaxShare[] => stand.map((a) => ({ rate: a.rate, base: -a.base, tax: -a.tax }));
 
 /**
+ * „Bezahlt am“ für den Vorsteuer-Pfad (#3625): nur bei privat bezahlt mit Angabe; bar bezahlte und privat ohne Angabe
+ * geben null, damit ihre Vorsteuer wie bisher am Tag der Ausführung frei wird (die Barzahlung steht am Kassenbuch, nicht
+ * am Belegdatum)
+ */
+export const privatBezahltAm = (doc: { payment: string; paidAt?: string | null }): string | null => (doc.payment === "privat" ? (doc.paidAt ?? null) : null);
+
+/**
+ * Tag, an dem die geparkte Vorsteuer dieses Belegs abziehbar wird: die Ausführung, mit „Bezahlt am“ davor (#3625) der Tag
+ * der Zahlung, frühestens der der Rechnung (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 Satz 2). Die privat
+ * bezahlte Rechnung ist an diesem Tag bezahlt, auch wenn die Leistung erst später ausgeführt ist.
+ */
+function vorsteuerFreigabetag(doc: Beleg13b, bezahltAm: string | null): string {
+  const am = leistungsdatum({ belegdatum: doc.documentDate!, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo });
+  if (bezahltAm === null || bezahltAm >= am) return am;
+  return bezahltAm > doc.documentDate! ? bezahltAm : doc.documentDate!;
+}
+
+/**
  * Was zur Ausführung noch freizugeben ist, wenn ihr Tag bis `bis` liegt: der Stand des Zwischenkontos an diesem Tag. Null
  * ohne Leistung nach dem Belegdatum, an einem gesperrten Tag (abgeschlossenes Jahr: dann bleibt es beim Ausgleich mit der
  * Zahlung) und wenn nichts mehr wartet. Nach der Freigabe zum Ausführungsdatum ist der Stand dort null, und daran ändert
- * sich nachträglich nichts (Aufhebungen wirken an ihrem Tag, #782); übrig bleibt also nur eine Freigabe, die auf ihr Jahr
- * wartet (#2201). Bucht nichts; die Gutschrift „erstattet bereits Bezahltes“ (#786) schließt der Aufrufer aus.
+ * sich nachträglich nichts (Aufhebungen wirken an ihrem Tag, #782); übrig bleibt also nur eine Freigabe, die auf ihr
+ * Jahr wartet (#2201). Bucht nichts; die Gutschrift „erstattet bereits Bezahltes“ (#786) schließt der Aufrufer aus.
+ * `bezahltAm`: bei privat bezahlt mit „Bezahlt am“ der Tag der Zahlung, sonst null (siehe vorsteuerFreigabetag).
  */
-export async function vorsteuerAusstehend(tx: Tx, doc: Beleg13b, bis: string | null, gesperrt: Gesperrt): Promise<{ tag: string; anteile: TaxShare[] } | null> {
+export async function vorsteuerAusstehend(
+  tx: Tx,
+  doc: Beleg13b,
+  bis: string | null,
+  gesperrt: Gesperrt,
+  bezahltAm: string | null = null,
+): Promise<{ tag: string; anteile: TaxShare[] } | null> {
   if (!doc.documentDate) return null;
   const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
   if (!leistungNichtAusgefuehrt(angabe)) return null;
-  const am = leistungsdatum(angabe);
+  const am = vorsteuerFreigabetag(doc, bezahltAm);
   if ((bis !== null && am > bis) || (await gesperrt(am))) return null;
   const stand = await zwischenkontoSaldo(tx, doc.id, am);
   return stand.length === 0 ? null : { tag: am, anteile: alsFreigabe(stand) };
 }
 
 /** Bucht die ausstehende Freigabe zur Ausführung (vorsteuerAusstehend); ein Tag in einem späteren Jahr wartet */
-export async function vorsteuerNachholen(tx: Tx, doc: Beleg13b, books: Books, bis: string | null, gesperrt: Gesperrt): Promise<string | null> {
-  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt);
+export async function vorsteuerNachholen(
+  tx: Tx,
+  doc: Beleg13b,
+  books: Books,
+  bis: string | null,
+  gesperrt: Gesperrt,
+  bezahltAm: string | null = null,
+): Promise<string | null> {
+  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt, bezahltAm);
   return offen && !spaeteresJahr(offen.tag) ? await freigabeBuchen(tx, books, doc, offen.tag, offen.anteile) : null;
 }
 
@@ -139,7 +173,7 @@ export async function freigabeAmAusfuehrung(tx: Tx, doc: Beleg13b, books: Books,
   // Abgeschlossenes Jahr: Dann bleibt es beim Ausgleich mit der Zahlung, statt die Buchung des Belegs scheitern zu
   // lassen. Nur dieser eine Fall wird vorher geprüft; ein LedgerError kann auch vom Wechsel des Kontenrahmens oder von
   // geänderten Firmendaten kommen, und der darf nicht stillschweigend eine Buchung verschlucken.
-  return await vorsteuerNachholen(tx, doc, books, null, (tag) => jahrGeschlossen(tx, tag));
+  return await vorsteuerNachholen(tx, doc, books, null, (tag) => jahrGeschlossen(tx, tag), bezahltAm);
 }
 
 /**
@@ -237,7 +271,7 @@ export async function freigabenNachholen(tx: Tx, documentId: string, books: Book
   const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
   if (!doc?.documentDate || !(await fuehrtFreigabe(tx, doc.id))) return 0;
   if ((await parkart(tx, doc.id)) === "13b") return (await nachholen13b(tx, doc, books, bis, gesperrt, bezahltAmGetrennt(doc))).length;
-  return (await vorsteuerNachholen(tx, doc, books, bis, gesperrt)) ? 1 : 0;
+  return (await vorsteuerNachholen(tx, doc, books, bis, gesperrt, privatBezahltAm(doc))) ? 1 : 0;
 }
 
 /** Würde freigabenNachholen für diesen Beleg bis `bis` jetzt etwas buchen? Bucht nichts, sperrt nichts */
@@ -245,6 +279,6 @@ export async function freigabenAusstehend(tx: Tx, documentId: string, bis: strin
   const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
   if (!doc?.documentDate || !(await fuehrtFreigabe(tx, doc.id))) return false;
   if ((await parkart(tx, doc.id)) === "13b") return (await ausstehend13b(tx, doc, bis, gesperrt, bezahltAmGetrennt(doc))).some((o) => !spaeteresJahr(o.tag));
-  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt);
+  const offen = await vorsteuerAusstehend(tx, doc, bis, gesperrt, privatBezahltAm(doc));
   return offen !== null && !spaeteresJahr(offen.tag);
 }

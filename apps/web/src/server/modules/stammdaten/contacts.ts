@@ -1,129 +1,35 @@
 import {
   emailText,
-  joinEmails,
   kommunikationAusText,
   type KommunikationEintrag,
-  MAX_EMAIL_RECIPIENTS,
-  normalizeTelefon,
   normalizeUstId,
   PERSONENKONTO_LABEL,
   type PersonenkontoRolle,
   personenkontoProblem,
-  skontoProblem,
-  skontoStufenSchema,
   sortSkonto,
-  splitEmails,
-  telefonProblem,
+  type TaxTreatment,
   telefonText,
-  inCents,
+  vatTerritoriesFor,
 } from "@haben/core";
 import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
-import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
+import { contactHasAnyTag, writeContactTags } from "../tags/index.ts";
+import { melden } from "../webhooks/index.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
-import { kommunikationSchema } from "./kommunikation.ts";
-import { lieferanschriftenSchema } from "./lieferanschriften.ts";
+import type { ContactInput } from "./contact-input.ts";
+import type { ContactReference } from "./contact-reference.ts";
 import { contactSearchFilter } from "./contact-search.ts";
 import { assertIban, assertPlz, assertUstId, ContactError } from "./contact-feldpruefung.ts";
 import { takeCustomerNumber } from "./customer-numbers.ts";
 import { customerNumberLocked } from "./kundennummer-sperre.ts";
 import { assertLedgerAccountsFree } from "./reserved-ledger-accounts.ts";
 
-function personenkonto(rolle: PersonenkontoRolle) {
-  return z.optional(
-    z.nullable(z.number()).superRefine((nr, ctx) => {
-      const problem = nr === null ? null : personenkontoProblem(rolle, nr);
-      if (problem) ctx.addIssue({ code: "custom", message: problem });
-    }),
-  );
-}
-
-export const contactSchema = z.object({
-  kundennummer: z.string().trim().max(40),
-  name: z.string().trim().min(1, "Name fehlt").max(200),
-  /** Abteilung, c/o, Gebäude oder Stockwerk (#914); fehlt = leer */
-  adresszusatz: z.string().trim().max(100).default(""),
-  strasse: z.string().trim().max(200),
-  plz: z.string().trim().max(10),
-  ort: z.string().trim().max(100),
-  land: z
-    .string()
-    .trim()
-    .regex(/^[A-Z]{2}$/, "Ländercode wie DE"),
-  /**
-   * Eine oder mehrere Adressen als Text, durch Komma getrennt (API, Import); gespeichert mit „, “. Das Formular schickt
-   * kommunikation, dann gilt die Liste (unten).
-   */
-  email: z
-    .string()
-    .trim()
-    .max(1000)
-    .default("")
-    .refine((value) => splitEmails(value).length <= MAX_EMAIL_RECIPIENTS, `Höchstens ${MAX_EMAIL_RECIPIENTS} E-Mail-Adressen`)
-    .refine((value) => splitEmails(value).every((v) => z.email().safeParse(v).success), "Keine gültige E-Mail-Adresse")
-    .transform((value) => joinEmails(splitEmails(value))),
-  /** Fehlt = leer, wie bei Kontakten von vor #322; wie email, solange keine Liste kommt */
-  telefon: z
-    .string()
-    .default("")
-    .superRefine((value, ctx) => {
-      const problem = telefonProblem(value);
-      if (problem) ctx.addIssue({ code: "custom", message: problem });
-    })
-    .transform(normalizeTelefon),
-  ustId: z.union([
-    z.literal(""),
-    z
-      .string()
-      .trim()
-      .regex(/^[A-Z]{2}[0-9A-Z+*.]{2,12}$/, "USt-IdNr. hat die Form DE123456789"),
-  ]),
-  iban: z.union([
-    z.literal(""),
-    z
-      .string()
-      .trim()
-      .regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "IBAN ohne Leerzeichen"),
-  ]),
-  leitwegId: z.string().trim().max(46, "Leitweg-ID: höchstens 46 Zeichen"),
-  /** Unsere Lieferantennummer beim Kunden (#711), im XML Verkäuferkennung BT-29; fehlt = leer */
-  unsereLieferantennummer: z.string().trim().max(40, "Unsere Lieferantennummer: höchstens 40 Zeichen").default(""),
-  defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
-  /**
-   * Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto, fehlt = unverändert.
-   * Eine Frist länger als das Zahlungsziel der Rechnung entfällt dort (defaultSkonto).
-   */
-  skonto: z.optional(z.nullable(skontoStufenSchema)).superRefine((skonto, ctx) => {
-    // Ohne Zahlungsziel des Kunden: nur doppelte Fristen und die Reihenfolge der Sätze prüfen
-    const problem = skonto ? skontoProblem(skonto, 120) : null;
-    if (problem) ctx.addIssue({ code: "custom", message: problem });
-  }),
-  /** Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe; fehlt = unverändert */
-  lieferanschriften: z.optional(lieferanschriftenSchema),
-  /** Sprache von Rechnungen und Angeboten */
-  language: z.enum(["de", "en"]).default("de"),
-  /** Rollen; mindestens eine (cleanRoles). Fehlt = Kunde wie bisher */
-  isCustomer: z.boolean().default(true),
-  isSupplier: z.boolean().default(false),
-  lieferantennummer: z.string().trim().max(40).default(""),
-  /** DATEV-Personenkonten (#327); null = keins, fehlt = unverändert */
-  debitorNr: personenkonto("debitor"),
-  kreditorNr: personenkonto("kreditor"),
-  /** Stundensatz in Cent für Leistungseinträge (#417); null = keiner, fehlt = unverändert */
-  hourlyRateCents: z.optional(
-    z.nullable(inCents(z.number().int("Stundensatz in ganzen Cent").min(0, "Stundensatz nicht negativ").max(100_000_00, "Stundensatz: höchstens 100.000 €"))),
-  ),
-  /** Bankverbindung für neue Rechnungen und Angebote (#1887); null = Standard, fehlt = unverändert */
-  bankverbindungId: z.optional(z.nullable(z.uuid())),
-  /** Alle Kontaktwege mit Zweck (#912); fehlt = aus email und telefon, sonst gilt die Liste */
-  kommunikation: z.optional(kommunikationSchema),
-});
+export { contactSchema, type ContactInput } from "./contact-input.ts";
 
 export type ContactRole = "kunde" | "lieferant";
 
-export type ContactInput = z.input<typeof contactSchema>;
 export type Contact = typeof schema.contacts.$inferSelect;
 
 export { ContactError } from "./contact-feldpruefung.ts";
@@ -131,13 +37,23 @@ export { ContactError } from "./contact-feldpruefung.ts";
 /** Gesamtzahl für die Kontaktliste, einschließlich archivierter Kontakte. */
 export const contactCount = () => db.$count(schema.contacts);
 
-/** Kontakte nach Name; mit role nur Kunden bzw. nur Lieferanten (wer beides ist, steht in beiden) */
-export async function listContacts(includeArchived = false, role?: ContactRole, query = ""): Promise<Contact[]> {
+/**
+ * Kontakte nach Name; mit role nur Kunden bzw. nur Lieferanten (wer beides ist, steht in beiden), mit tagIds nur Kontakte
+ * mit mindestens einem dieser Tags
+ */
+export async function listContacts(includeArchived = false, role?: ContactRole, query = "", tagIds: readonly string[] = []): Promise<Contact[]> {
   const roleFilter = role === "kunde" ? eq(schema.contacts.isCustomer, true) : role === "lieferant" ? eq(schema.contacts.isSupplier, true) : undefined;
   return db
     .select()
     .from(schema.contacts)
-    .where(and(includeArchived ? undefined : isNull(schema.contacts.archivedAt), roleFilter, query ? contactSearchFilter(query, true) : undefined))
+    .where(
+      and(
+        includeArchived ? undefined : isNull(schema.contacts.archivedAt),
+        roleFilter,
+        query ? contactSearchFilter(query, true) : undefined,
+        tagIds.length > 0 ? contactHasAnyTag(schema.contacts.id, tagIds) : undefined,
+      ),
+    )
     .orderBy(asc(schema.contacts.name));
 }
 
@@ -216,20 +132,29 @@ export async function getContact(id: string) {
   return { contact, versions };
 }
 
-function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
+/** Eine Vorschrift nach § 4 hat am Kontakt nur „steuerfrei“, wie die Auswahl am Entwurf (kontaktSteuerVorgabe) */
+const mitVorschrift = (treatment: TaxTreatment | null) => treatment === "steuerfrei";
+
+function clean({ tags: _tags, ...input }: ContactInput, bisher: KommunikationEintrag[] = []) {
   const isCustomer = input.isCustomer ?? true;
   const isSupplier = input.isSupplier ?? false;
   if (!isCustomer && !isSupplier) throw new ContactError("Ein Kontakt ist Kunde oder Lieferant oder beides.");
+  if (input.vatTerritory && !vatTerritoriesFor(input.land).includes(input.vatTerritory)) {
+    throw new ContactError("Das Umsatzsteuer-Sondergebiet passt nicht zum Land.", { felder: ["vatTerritory"] });
+  }
   for (const rolle of ["debitor", "kreditor"] as const) {
     const nr = input[`${rolle}Nr`];
     const problem = nr == null ? null : personenkontoProblem(rolle, nr);
     if (problem) throw new ContactError(problem, { felder: [`${rolle}Nr`] });
   }
+  if (input.isSammelkontakt && !isCustomer) throw new ContactError("Ein Sammelkontakt gibt es nur für Kunden.", { felder: ["isSammelkontakt"] });
   const kommunikation = input.kommunikation ?? kommunikationAusText({ email: input.email, telefon: input.telefon }, bisher);
   return {
     ...input,
     isCustomer,
     isSupplier,
+    // Wer kein Kunde mehr ist, ist auch kein Sammelkontakt mehr
+    ...(isCustomer ? {} : { isSammelkontakt: false }),
     lieferantennummer: input.lieferantennummer?.trim() || null,
     kundennummer: input.kundennummer || null,
     kommunikation,
@@ -238,14 +163,21 @@ function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
     ustId: input.ustId.replace(/\s/g, "").toUpperCase(),
     iban: input.iban.replace(/\s/g, "").toUpperCase(),
     ...(input.skonto === undefined ? {} : { skonto: input.skonto && sortSkonto(input.skonto) }),
+    // Die Vorschrift gehört nur zu „steuerfrei“ (#2512): nur zusammen mit der Behandlung; fehlt sie, bleiben beide, wie sie sind
+    taxExemption: input.taxTreatment === undefined ? undefined : mitVorschrift(input.taxTreatment) ? (input.taxExemption ?? null) : null,
   };
 }
 
-export async function createContact(actor: string, input: ContactInput): Promise<Contact> {
+/** Mit `reference` die Referenz eines Dienstes (#3500); dieselbe Referenz liefert createContactForReference, nicht diese Funktion */
+export async function createContact(actor: string, input: ContactInput, reference?: ContactReference): Promise<Contact> {
   assertPlz(input);
   assertIban(input);
   assertUstId(input);
-  return withActor(actor, (tx) => insertContact(tx, input));
+  return withActor(actor, async (tx) => {
+    const contact = await insertContact(tx, input, { reference });
+    await melden(tx, "kontakt.angelegt", contact.id);
+    return contact;
+  });
 }
 
 /**
@@ -253,7 +185,11 @@ export async function createContact(actor: string, input: ContactInput): Promise
  * `id` und `vergeben: false` nur für die Übernahme aus einer anderen Instanz (#488): Ansprechpartner und Textbausteine
  * behalten ihren Kontakt, und ein Kunde ohne Nummer bleibt ohne, wie er dort war.
  */
-export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben = true }: { id?: string; vergeben?: boolean } = {}): Promise<Contact> {
+export async function insertContact(
+  tx: Tx,
+  input: ContactInput,
+  { id, vergeben = true, reference }: { id?: string; vergeben?: boolean; reference?: ContactReference } = {},
+): Promise<Contact> {
   const values = clean(input);
   await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
   // Ohne eigene Nummer vergibt Haben die nächste, wenn in den Einstellungen ein Format steht; nur an Kunden,
@@ -264,9 +200,10 @@ export async function insertContact(tx: Tx, input: ContactInput, { id, vergeben 
   const [created] = await samePersonenkonto(tx, () =>
     tx
       .insert(schema.contacts)
-      .values({ ...values, kundennummer, ...(id ? { id } : {}) })
+      .values({ ...values, kundennummer, ...reference, ...(id ? { id } : {}) })
       .returning(),
   );
+  if (input.tags?.length) await writeContactTags(tx, created!.id, input.tags);
   return created!;
 }
 
@@ -291,22 +228,26 @@ async function samePersonenkonto<T>(tx: Tx, write: () => Promise<T>): Promise<T>
   }
 }
 
-/** Änderungen erhöhen per Trigger die Version; alte Stände bleiben in contact_versions. */
-export async function updateContact(actor: string, id: string, input: ContactInput): Promise<Contact> {
+/**
+ * Änderungen erhöhen per Trigger die Version; alte Stände bleiben in contact_versions. `reference` setzt oder ersetzt die
+ * Referenz eines Dienstes (#3500), null entfernt sie, ohne Angabe bleibt sie.
+ */
+export async function updateContact(actor: string, id: string, input: ContactInput, reference?: ContactReference | null): Promise<Contact> {
   return withActor(actor, async (tx) => {
+    const { contacts } = schema;
     const [current] = await tx
       .select({
-        kundennummer: schema.contacts.kundennummer,
-        plz: schema.contacts.plz,
-        land: schema.contacts.land,
-        ustId: schema.contacts.ustId,
-        iban: schema.contacts.iban,
-        debitorNr: schema.contacts.debitorNr,
-        kreditorNr: schema.contacts.kreditorNr,
-        kommunikation: schema.contacts.kommunikation,
+        kundennummer: contacts.kundennummer,
+        plz: contacts.plz,
+        land: contacts.land,
+        ustId: contacts.ustId,
+        iban: contacts.iban,
+        debitorNr: contacts.debitorNr,
+        kreditorNr: contacts.kreditorNr,
+        kommunikation: contacts.kommunikation,
       })
-      .from(schema.contacts)
-      .where(eq(schema.contacts.id, id));
+      .from(contacts)
+      .where(eq(contacts.id, id));
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
     const values = clean(input, current.kommunikation);
     assertPlz(input, current);
@@ -319,17 +260,41 @@ export async function updateContact(actor: string, id: string, input: ContactInp
       );
     }
     await assertLedgerAccountsFree(tx, values, current, personenkontoError);
-    const [updated] = await samePersonenkonto(tx, () => tx.update(schema.contacts).set(values).where(eq(schema.contacts.id, id)).returning());
+    // Bei ausgelassener Angabe muss der Vergleich auch neben einem gleichzeitigen Speichern die aktuelle Anschrift sehen.
+    const vatTerritory =
+      values.vatTerritory === undefined
+        ? sql`case when ${contacts.land} = ${values.land}
+          and ${contacts.plz} = ${values.plz}
+          and ${contacts.ort} = ${values.ort}
+          and ${contacts.strasse} = ${values.strasse}
+          and ${contacts.adresszusatz} = coalesce(${values.adresszusatz ?? null}, ${contacts.adresszusatz})
+          then ${contacts.vatTerritory} end`
+        : values.vatTerritory;
+    const [updated] = await samePersonenkonto(tx, () =>
+      tx
+        .update(contacts)
+        .set({ ...values, vatTerritory, ...(reference === undefined ? {} : (reference ?? { externalSource: null, externalId: null })) })
+        .where(eq(contacts.id, id))
+        .returning(),
+    ).catch((error: unknown) => {
+      // Die API prüft vorher und nennt den Kontakt; hier nur, wenn ein anderer die Referenz gleichzeitig bekommen hat
+      if (isUniqueViolation(error, "contacts_external_ref")) throw new ContactError("Diese Referenz trägt schon ein anderer Kontakt.");
+      throw error;
+    });
     if (!updated) throw new ContactError("Kontakt nicht gefunden.");
+    if (input.tags !== undefined) await writeContactTags(tx, id, input.tags);
+    await melden(tx, "kontakt.geaendert", id);
     return updated;
   });
 }
 
 export async function setContactArchived(actor: string, id: string, archived: boolean) {
-  await withActor(actor, (tx) =>
-    tx
+  await withActor(actor, async (tx) => {
+    const updated = await tx
       .update(schema.contacts)
       .set({ archivedAt: archived ? new Date() : null })
-      .where(eq(schema.contacts.id, id)),
-  );
+      .where(eq(schema.contacts.id, id))
+      .returning({ id: schema.contacts.id });
+    if (updated.length > 0) await melden(tx, "kontakt.geaendert", id);
+  });
 }

@@ -31,7 +31,10 @@ export function servicePeriod(doc: InvoiceDocument): { from: string; to: string 
   return { from, to };
 }
 
-type PaymentFields = Pick<InvoiceDocument, "kind" | "totals" | "issueDate" | "dueDate" | "skonto" | "directDebit" | "paidPayment" | "paymentText">;
+type PaymentFields = Pick<
+  InvoiceDocument,
+  "kind" | "totals" | "issueDate" | "dueDate" | "skonto" | "directDebit" | "paidPayment" | "paymentText" | "statusPaymentText" | "skontoTexts"
+>;
 
 export function paidInvoicePayment(doc: Pick<InvoiceDocument, "kind" | "totals" | "paidPayment">): InvoiceDocument["paidPayment"] {
   return doc.kind === "rechnung" && doc.totals.gross > 0 ? doc.paidPayment : undefined;
@@ -42,6 +45,19 @@ export function collectedByDirectDebit(doc: Pick<InvoiceDocument, "kind" | "tota
   return doc.kind === "rechnung" && doc.totals.gross > 0 && doc.directDebit !== undefined;
 }
 
+/** Abtretung nur auf einer noch zu überweisenden Rechnung. */
+export function activeFactoring(doc: InvoiceDocument): InvoiceDocument["factoring"] {
+  return doc.kind === "rechnung" && doc.totals.gross > 0 && !paidInvoicePayment(doc) && !collectedByDirectDebit(doc) ? doc.factoring : undefined;
+}
+
+/** Konto für XML, GiroCode und IBAN-Prüfung. Bei Factoring gehört die BIC des Verkäufers nicht zum Konto. */
+export function invoicePaymentAccount(doc: InvoiceDocument): { iban?: string; name: string; bic?: string } {
+  const factoring = activeFactoring(doc);
+  return factoring
+    ? { iban: factoring.iban, name: factoring.accountHolder?.trim() || factoring.name }
+    : { iban: doc.seller.iban, name: accountHolder(doc.seller), bic: doc.seller.bic };
+}
+
 /** Skontostufen mit Frist und Betrag; nur auf Rechnungen mit Zahlbetrag, nicht auf Storno und Korrektur */
 export function invoiceSkonto(doc: PaymentFields): SkontoFrist[] {
   return doc.kind === "rechnung" && doc.skonto && !paidInvoicePayment(doc) ? skontoFristen(doc.skonto, doc.issueDate, doc.totals.gross) : [];
@@ -50,19 +66,37 @@ export function invoiceSkonto(doc: PaymentFields): SkontoFrist[] {
 /** Zahlungssatz unter der Summe, mit Skonto je Stufe; das XML bleibt wie BT-20 und BT-120 deutsch (siehe i18n.ts) */
 export function paymentSentence(doc: PaymentFields, t: Texts = TEXTS.de): string {
   // Auch ein positives Korrekturstorno bestätigt nur die Stornierung (https://github.com/Speicherstadt/haben/pull/821#issuecomment-6849630322).
-  if (doc.kind === "storno") return t.cancellation;
+  if (doc.kind === "storno") return doc.statusPaymentText ?? t.cancellation;
   // Eine Rechnungskorrektur belegt eine Minderung, noch keine Auszahlung (Verrechnung: #274).
-  if (doc.totals.gross < 0 && doc.kind === "korrektur") return t.correction;
-  if (doc.totals.gross < 0) return t.noPayment;
-  if (doc.totals.gross === 0) return t.noPayment;
+  if (doc.totals.gross < 0 && doc.kind === "korrektur") return doc.statusPaymentText ?? t.correction;
+  if (doc.totals.gross < 0) return doc.statusPaymentText ?? t.noPayment;
+  if (doc.totals.gross === 0) return doc.statusPaymentText ?? t.noPayment;
   const paid = paidInvoicePayment(doc);
-  if (paid) return t.paidOn(t.date(paid.paidOn), paid.paidVia);
+  if (paid) return doc.statusPaymentText ?? t.paidOn(t.date(paid.paidOn), paid.paidVia);
   if (collectedByDirectDebit(doc)) {
+    if (doc.statusPaymentText) return doc.statusPaymentText;
     const d = doc.directDebit;
     return t.directDebit(t.money(doc.totals.gross), t.date(d.collectionDate), formatIban(d.debtorIban), d.mandateReference, d.creditorId);
   }
-  const skonto = invoiceSkonto(doc).map((s) => t.skonto(t.percent(s.percent), t.date(s.until), t.money(s.amount), t.money(s.payable)));
+  const skonto = invoiceSkonto(doc).map(
+    (s, index) => doc.skontoTexts?.[index] ?? t.skonto(t.percent(s.percent), t.date(s.until), t.money(s.amount), t.money(s.payable)),
+  );
   return [doc.paymentText ?? (doc.dueDate ? t.payBy(t.date(doc.dueDate)) : ""), ...skonto].filter(Boolean).join(" ");
+}
+
+/** Die Zahlungsangaben der Abtretung stehen zusammen im PDF. */
+export function pdfPaymentText(doc: InvoiceDocument, t: Texts): string {
+  const factoring = activeFactoring(doc);
+  if (!factoring) return paymentSentence(doc, t);
+  const { name: holder } = invoicePaymentAccount(doc);
+  return [
+    paymentSentence({ ...doc, paymentText: undefined }, t),
+    `${t.payee}: ${factoring.name}`,
+    holder !== factoring.name ? `${t.accountHolder}: ${holder}` : "",
+    `IBAN ${formatIban(factoring.iban)}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function countryName(code: string, locale = "de"): string {

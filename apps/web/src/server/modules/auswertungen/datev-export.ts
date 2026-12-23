@@ -1,13 +1,34 @@
 import { UserError } from "../../errors.ts";
-import { ACCOUNTS, currentYear, periodKey, periodRange, PERSONENKONTO_LABEL, personenkontenBetroffen, personenkontenIm, type VatPeriod } from "@haben/core";
-import { buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
-import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import {
+  ACCOUNTS,
+  addDays,
+  germanDay,
+  PERSONENKONTO_LABEL,
+  personenkontenBetroffen,
+  personenkontenIm,
+  personenkontoProblem,
+  sammelkreditorBetroffen,
+  wirtschaftsjahrZu,
+  type Kontenrahmen,
+} from "@haben/core";
+import { aufSammelkreditor, buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
+import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { loadCompany, personenkontoKey, vergibPersonenkonten } from "../stammdaten/index.ts";
+import { ledgerRange } from "../buchhaltung/index.ts";
+import {
+  loadCompany,
+  lockLedgerAccounts,
+  personenkontoKey,
+  sammelkreditorFreihalten,
+  sammelkreditorVergeben,
+  vergibPersonenkonten,
+  wirtschaftsjahrEinstellung,
+} from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { darf, type Rolle } from "../../../lib/rollen.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
+import { datevZeilen } from "../buchhaltung/index.ts";
 
 /** DATEV-Buchungsstapel eines Jahres für die Steuerberatung */
 
@@ -24,48 +45,143 @@ export const datevNumbersSchema = z.object({
     .regex(/^\d{1,5}$/, "Die Mandantennummer hat 1 bis 5 Ziffern."),
   /** DATEV-Personenkonten ab diesem Jahr (#327); null = Sammelkonten, fehlt = unverändert */
   personenkontenAb: z.optional(z.nullable(z.number().int().min(2000, "Jahr zwischen 2000 und 2100").max(2100, "Jahr zwischen 2000 und 2100"))),
+  /** Sammelkreditor für Belege ohne Lieferant (#1439); null = solche Belege lehnt der Export ab, fehlt = unverändert */
+  sammelkreditor: z.optional(z.nullable(z.number().int())),
   /** Bestätigt, dass die Änderung schon gebuchte Jahre bis heute betrifft */
   bestaetigt: z.boolean().optional(),
 });
 
 /** Berater- und Mandantennummer mit Kontenrahmen und gebuchten Jahren für die Karte DATEV-Export der Einstellungen */
-export async function datevNumbers() {
+export async function datevNumbers(now = new Date()) {
   const company = await loadCompany();
   return {
+    /** Laufendes Wirtschaftsjahr; bis dahin zählen gebuchte Jahre für die Bestätigung */
+    aktuellesJahr: wirtschaftsjahrZu(germanDay(now), wirtschaftsjahrEinstellung(company)).jahr,
     beraterNr: company.datevBeraterNr,
     mandantNr: company.datevMandantNr,
     kontenrahmen: company.kontenrahmen,
     personenkontenAb: company.datevPersonenkontenAb,
+    sammelkreditor: company.datevSammelkreditor,
     gebuchteJahre: await gebuchteJahre(),
+    /** Jahre mit Storno-Paaren ohne Lieferanten; für die Bestätigung beim ersten Eintragen des Sammelkreditors */
+    stornoJahre: await stornoOhneLieferantJahre(),
   };
 }
 
-/** Jahre mit Buchungen; für die Bestätigung beim Schalter „DATEV-Personenkonten“ */
+/** Wirtschaftsjahre mit Buchungen; für die Bestätigung beim Schalter „DATEV-Personenkonten“ */
 export async function gebuchteJahre(): Promise<number[]> {
-  const rows = await db.selectDistinct({ year: sql<number>`extract(year from ${schema.journalEntries.date})::int` }).from(schema.journalEntries);
+  const rows = await db.selectDistinct({ year: sql<number>`haben_wirtschaftsjahr(${schema.journalEntries.date})` }).from(schema.journalEntries);
   return rows.map((r) => r.year).sort((a, b) => a - b);
+}
+
+/**
+ * Wirtschaftsjahre mit Buchung oder Storno eines stornierten Belegs ohne Lieferanten aus den Kontakten, auch mit einer
+ * aufgehobenen Zahlung dazu (Storno-Paar). Ohne Sammelkreditor stehen sie auf dem Sammelkonto (#452), mit ihm auf ihm
+ * (#1439); das erste Eintragen ändert also deren Stapel. Dieselbe Bedingung wie im Export (aufSammelkreditor).
+ */
+export async function stornoOhneLieferantJahre(): Promise<number[]> {
+  const j = schema.journalEntries;
+  const entries = await db
+    .select({ id: j.id, sourceType: j.sourceType, sourceId: j.sourceId, kontenrahmen: j.kontenrahmen, year: sql<number>`haben_wirtschaftsjahr(${j.date})` })
+    .from(j)
+    .where(and(ne(j.sourceType, "eroeffnung"), sql`(${j.reversesId} is not null or exists (select 1 from journal_entries r where r.reverses_id = ${j.id}))`));
+  if (entries.length === 0) return [];
+  const lines = await db
+    .select()
+    .from(schema.journalLines)
+    .where(
+      inArray(
+        schema.journalLines.entryId,
+        entries.map((e) => e.id),
+      ),
+    );
+  const byEntry = new Map<string, typeof lines>();
+  for (const line of lines) byEntry.set(line.entryId, [...(byEntry.get(line.entryId) ?? []), line]);
+  const vorgaenge = await datevVorgaenge(entries);
+  const jahre = new Set<number>();
+  for (const e of entries) {
+    const vorgang = vorgaenge.get(e.sourceId);
+    if (!vorgang || vorgang.inEroeffnung) continue;
+    const zeilen = exportZeilen(e.kontenrahmen, byEntry.get(e.id) ?? []);
+    if (aufSammelkreditor(zeilen, vorgang.bezug, ACCOUNTS[e.kontenrahmen])) jahre.add(Number(e.year));
+  }
+  return [...jahre].sort((a, b) => a - b);
 }
 
 const jahreText = (years: number[]) =>
   years.length === 1 ? `den Buchungsstapel für ${years[0]}` : `die Buchungsstapel für ${years.slice(0, -1).join(", ")} und ${years.at(-1)}`;
 
 export async function saveDatevNumbers(actor: string, input: z.input<typeof datevNumbersSchema>, now = new Date()): Promise<void> {
-  const { beraterNr, mandantNr, personenkontenAb, bestaetigt } = datevNumbersSchema.parse(input);
-  if (personenkontenAb !== undefined) {
-    const company = await loadCompany();
-    const years = personenkontenBetroffen(company.datevPersonenkontenAb, personenkontenAb, await gebuchteJahre(), currentYear(now));
-    if (years.length > 0 && !bestaetigt) {
-      throw new DatevExportError(
-        `Die Änderung betrifft ${jahreText(years)}, der schon Buchungen ${years.length === 1 ? "hat" : "haben"}. Ein schon an die Steuerberatung gegebener Stapel sieht danach anders aus; bestätige das ausdrücklich.`,
-      );
-    }
+  const { beraterNr, mandantNr, personenkontenAb, sammelkreditor, bestaetigt } = datevNumbersSchema.parse(input);
+  const bereich = sammelkreditor == null ? null : personenkontoProblem("kreditor", sammelkreditor);
+  if (bereich) throw new DatevExportError(bereich, { felder: ["sammelkreditor"] });
+  const company = await loadCompany();
+  // Ohne Personenkonten ist das Feld ausgeblendet: keine neue Nummer freihalten; ein gespeicherter bleibt, leeren geht
+  const ab = personenkontenAb === undefined ? company.datevPersonenkontenAb : personenkontenAb;
+  if (ab === null && sammelkreditor != null && sammelkreditor !== company.datevSammelkreditor) {
+    throw new DatevExportError("Den Sammelkreditor gibt es nur mit DATEV-Personenkonten; wähle dafür zuerst ein Jahr.");
   }
-  await withActor(actor, (tx) =>
-    tx
+  const years = await betroffeneJahre(company, { personenkontenAb, sammelkreditor }, now);
+  if (years.length > 0 && !bestaetigt) {
+    throw new DatevExportError(
+      `Die Änderung betrifft ${jahreText(years)}, der schon Buchungen ${years.length === 1 ? "hat" : "haben"}. Ein schon an die Steuerberatung gegebener Stapel sieht danach anders aus; bestätige das ausdrücklich.`,
+    );
+  }
+  await withActor(actor, async (tx) => {
+    if (sammelkreditor != null && sammelkreditor !== company.datevSammelkreditor) await sammelkreditorSetzen(tx, sammelkreditor);
+    await tx
       .update(schema.company)
-      .set({ datevBeraterNr: beraterNr, datevMandantNr: mandantNr, ...(personenkontenAb === undefined ? {} : { datevPersonenkontenAb: personenkontenAb }) })
-      .where(eq(schema.company.id, 1)),
-  );
+      .set({
+        datevBeraterNr: beraterNr,
+        datevMandantNr: mandantNr,
+        ...(personenkontenAb === undefined ? {} : { datevPersonenkontenAb: personenkontenAb }),
+        ...(sammelkreditor === undefined ? {} : { datevSammelkreditor: sammelkreditor }),
+      })
+      .where(eq(schema.company.id, 1));
+  });
+}
+
+/**
+ * Gebuchte Jahre bis heute, deren Stapel die Änderung anders aussehen ließe: beim Schalter „DATEV-Personenkonten“ und beim
+ * Sammelkreditor (#1439), dort nach dem bisherigen Schalter, mit dem ein abgegebener Stapel entstand; beim ersten Eintragen
+ * nur Jahre mit Storno-Paaren ohne Lieferanten
+ */
+async function betroffeneJahre(
+  company: { datevPersonenkontenAb: number | null; datevSammelkreditor: number | null } & Parameters<typeof wirtschaftsjahrEinstellung>[0],
+  neu: { personenkontenAb?: number | null; sammelkreditor?: number | null },
+  now: Date,
+): Promise<number[]> {
+  if (neu.personenkontenAb === undefined && neu.sammelkreditor === undefined) return [];
+  const heute = wirtschaftsjahrZu(germanDay(now), wirtschaftsjahrEinstellung(company)).jahr;
+  const gebucht = await gebuchteJahre();
+  const ab = company.datevPersonenkontenAb;
+  return [
+    ...new Set([
+      ...(neu.personenkontenAb === undefined ? [] : personenkontenBetroffen(ab, neu.personenkontenAb, gebucht, heute)),
+      ...(neu.sammelkreditor === undefined
+        ? []
+        : sammelkreditorBetroffen(
+            company.datevSammelkreditor,
+            neu.sammelkreditor,
+            ab,
+            gebucht,
+            heute,
+            company.datevSammelkreditor === null && neu.sammelkreditor !== null ? await stornoOhneLieferantJahre() : [],
+          )),
+    ]),
+  ].sort((a, b) => a - b);
+}
+
+/**
+ * Neuer Sammelkreditor (#1439): nur eine Nummer, die nie an einem Kontakt stand, nicht freigehalten ist und auf die keine
+ * Buchung geht; danach freigehalten, auch wenn die Einstellung später wechselt. Unter der Sperre der Firmenzeile wie die
+ * Vergabe, damit sie nicht gleichzeitig an einen Kontakt geht.
+ */
+async function sammelkreditorSetzen(tx: Tx, nr: number): Promise<void> {
+  await lockLedgerAccounts(tx);
+  const vergeben = await sammelkreditorVergeben(tx, nr);
+  if (vergeben) throw new DatevExportError(vergeben, { felder: ["sammelkreditor"] });
+  await sammelkreditorFreihalten(tx, nr);
 }
 
 /** Höchstens so viele Vorgänge nennt die Ablehnung, damit die Meldung lesbar bleibt */
@@ -94,15 +210,17 @@ export async function datevExport(
   year: number,
   now = new Date(),
   exporteur?: DatevExporteur,
-  period?: VatPeriod,
+  /** Monat „m3“ oder Quartal „q1“ im Wirtschaftsjahr wie in der Saldenliste; fehlt = das ganze Jahr */
+  zeitraum?: string,
 ): Promise<{ bytes: Uint8Array; filename: string; bookings: number; warnings: string[] }> {
   const company = await loadCompany();
   if (!company.datevBeraterNr || !company.datevMandantNr) throw new DatevExportError("Berater- und Mandantennummer fehlen.");
-  const { start, end } = period ? periodRange(period) : { start: `${year}-01-01`, end: `${year + 1}-01-01` };
-  const key = period ? periodKey(period) : String(year);
+  const einstellung = wirtschaftsjahrEinstellung(company);
+  const { from: start, to: end } = ledgerRange(einstellung, year, zeitraum);
+  // Ein Monat heißt nach seinem Kalendermonat, ein Quartal nach dem Wirtschaftsjahr, in dem es liegt
+  const key = zeitraum?.startsWith("m") ? start.slice(0, 7) : zeitraum ? `${year}-Q${zeitraum.slice(1)}` : String(year);
   // DATEV Dok.-Nr. 1003221 (Felder 15/16): Datum vom/bis einschließlich; letzter Tag des Zeitraums ist der Vortag von `end`
-  const [ey, em] = end.split("-").map(Number) as [number, number];
-  const dateTo = new Date(Date.UTC(ey, em - 1, 0)).toISOString().slice(0, 10);
+  const dateTo = addDays(end, -1);
   const entries = await db
     .select()
     .from(schema.journalEntries)
@@ -129,6 +247,7 @@ export async function datevExport(
   for (const line of lines) byEntry.set(line.entryId, [...(byEntry.get(line.entryId) ?? []), line]);
   const vorgaenge = await datevVorgaenge(entries);
   const storniert = await stornierte(entries.map((e) => e.id));
+  const sonstigeErtraege = await sonstigeErtragsZuordnungen(entries);
   const journal = entries.map((e) => {
     const vorgang = vorgaenge.get(e.sourceId);
     return {
@@ -141,7 +260,8 @@ export async function datevExport(
       description: e.description,
       voucher: vorgang?.voucher ?? "",
       locked: e.lockedAt !== null,
-      lines: (byEntry.get(e.id) ?? []).map(({ account, debit, credit, kost1, kost2 }) => ({ account, debit, credit, kost1, kost2 })),
+      sonstigerErtrag: e.sourceType === "allocation" && sonstigeErtraege.has(e.sourceId),
+      lines: exportZeilen(kontenrahmen, byEntry.get(e.id) ?? []),
       bezug: vorgang?.bezug ?? null,
       contactId: vorgang?.contactId ?? null,
     };
@@ -165,7 +285,7 @@ export async function datevExport(
       const nummer = e.contactId && e.bezug?.kontakt ? vergeben.get(personenkontoKey(e.contactId, e.bezug.rolle)) : undefined;
       if (nummer !== undefined && e.bezug?.kontakt) e.bezug = { ...e.bezug, kontakt: { ...e.bezug.kontakt, nummer } };
     }
-    const result = personenkontenEinsetzen(journal, { forderungen, verbindlichkeiten });
+    const result = personenkontenEinsetzen(journal, { forderungen, verbindlichkeiten }, company.datevSammelkreditor);
     if ("probleme" in result) throw personenkontenProblem(result.probleme);
     exportEntries = result.entries;
     verwendet = result.verwendet;
@@ -174,7 +294,8 @@ export async function datevExport(
     {
       beraterNr: company.datevBeraterNr,
       mandantNr: company.datevMandantNr,
-      fiscalYearStart: `${year}-01-01`,
+      // DATEV Dok.-Nr. 1003221 (Feld 13) WJ-Beginn: erster Tag des Wirtschaftsjahres, auch beim Export eines Monats
+      fiscalYearStart: ledgerRange(einstellung, year).from,
       dateFrom: start,
       dateTo,
       description: `Haben ${key}`,
@@ -185,6 +306,14 @@ export async function datevExport(
   );
   if (verwendet.length > 0) await festschreiben(exporteur, verwendet, year);
   return { bytes, filename: `EXTF_Buchungsstapel_${key}.csv`, bookings: rows.length, warnings };
+}
+
+/** Die Zeilen eines Journaleintrags für den Stapel; Steuerzeilen tragen KOST1 (#484), DATEV führt sie dort nicht */
+function exportZeilen(kontenrahmen: Kontenrahmen, zeilen: readonly (typeof schema.journalLines.$inferSelect)[]) {
+  return datevZeilen(
+    kontenrahmen,
+    zeilen.map(({ account, debit, credit, kost1, kost2, euerGruppierung }) => ({ account, debit, credit, kost1, kost2, euerGruppierung })),
+  );
 }
 
 /** Ablehnung für jemanden ohne Recht zum Vergeben: welche Kontakte noch keine Nummer haben */
@@ -207,6 +336,17 @@ async function vergibFuerExport(actor: string, fehlend: Parameters<typeof vergib
     if (error instanceof UserError) throw new DatevExportError(error.message);
     throw error;
   }
+}
+
+/** Zuordnungen aus „Direkt buchen“ auf sonstige betriebliche Erträge; ihre Buchung und Gegenbuchung exportieren brutto (#2347) */
+async function sonstigeErtragsZuordnungen(entries: readonly { sourceType: string; sourceId: string }[]): Promise<Set<string>> {
+  const ids = entries.filter((e) => e.sourceType === "allocation").map((e) => e.sourceId);
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: schema.allocations.id })
+    .from(schema.allocations)
+    .where(and(inArray(schema.allocations.id, ids), eq(schema.allocations.category, "sonstigeErtraege")));
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Buchungen, die eine Gegenbuchung haben, auch in einem anderen Jahr */

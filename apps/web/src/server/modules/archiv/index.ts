@@ -37,8 +37,10 @@ export {
   sevdeskConnectionStatus,
   startSevdeskImport,
 } from "./sevdesk.ts";
+export { startSevdeskWebImport } from "./sevdesk-web.ts";
 export { sevdeskPlaceholders, sevdeskRecurringOrigin } from "./sevdesk-vorlagen.ts";
 export { fastbillRecurringOrigin } from "./fastbill-vorlagen.ts";
+export { mocoRecurringOrigin } from "./moco-vorlagen.ts";
 export { decideAccountingType } from "./sevdesk-kontoart-hand.ts";
 export { previewSevdeskAssets, takeOverSevdeskAssets, type SevdeskAssetPreview } from "./sevdesk-anlagen.ts";
 export {
@@ -63,9 +65,19 @@ export {
   saveMocoKey,
   startMocoImport,
 } from "./moco.ts";
+export {
+  cancelPapierkramImport,
+  latestPapierkramImport,
+  papierkramMigration,
+  removePapierkramKey,
+  savePapierkramKey,
+  startPapierkramImport,
+} from "./papierkram.ts";
+export { attachPapierkramOriginal } from "./papierkram-originale.ts";
 export { fastbillArticlesCsv } from "./fastbill-artikel.ts";
 export { fastbillDatevYears } from "./fastbill-datev.ts";
 export { archiveUploads } from "./archiv-upload.ts";
+export { archiveKorrekturVorStart } from "./korrektur-vor-start.ts";
 export { importFastbillTimes, previewFastbillTimes } from "./fastbill-zeiten.ts";
 export { importMocoTimes, previewMocoTimes } from "./moco-zeiten.ts";
 export { fastbillUsage } from "./fastbill-anfragen.ts";
@@ -129,4 +141,6 @@ export {
   type Anfangsbestand,
   type EroeffnungAusSevdesk,
 } from "./bank-anfangsbestand.ts";
+export { gewerbesteuerCsv } from "./gbr-gewst-csv.ts";
 export { feststellungCsv } from "./feststellung.ts";
+export { archivQuoteWork, confirmArchivQuote, copyArchivQuote, decideArchivQuote, listImportedQuotes } from "./quote-continuation.ts";

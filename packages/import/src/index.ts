@@ -20,7 +20,7 @@ export {
 export { datevSachkontenSalden, datevSalden, hasOpeningBalances, type DatevSaldenBooking, type DatevSaldo } from "./datev-salden.ts";
 export { datevSteuerHinweise } from "./datev-steuer.ts";
 export { buildDatevBuchungsstapel, DATEV_AUTOMATIC_ACCOUNTS, splitEntry, type DatevExportEntry } from "./datev-export.ts";
-export { type PersonenkontoBezug, personenkontenEinsetzen } from "./datev-personenkonten.ts";
+export { aufSammelkreditor, type PersonenkontoBezug, personenkontenEinsetzen } from "./datev-personenkonten.ts";
 export type { DatevHeader, DatevBooking, DatevStack, DatevYearSums } from "./datev.ts";
 export { isDatevStammdaten, parseDatevStammdaten, type DatevGpRow, type DatevStammdatenResult } from "./datev-stammdaten.ts";
 export * from "./lexoffice/index.ts";
@@ -29,6 +29,7 @@ export * from "./accountable/index.ts";
 export * from "./fastbill/index.ts";
 export * from "./moco/index.ts";
 export type { ImportedTime, ImportedTimeResult } from "./zeiten.ts";
+export * from "./papierkram/index.ts";
 export * from "./enablebanking/index.ts";
 export * from "./paypal/index.ts";
 export * from "./amazon-sp/index.ts";

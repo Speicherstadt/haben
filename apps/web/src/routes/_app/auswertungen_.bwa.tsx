@@ -8,6 +8,7 @@ import {
   type Form01Zeile,
   type Form43Zeile,
   type Vergleich,
+  type WirtschaftsjahrEinstellung,
   type Zeitraum,
 } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -19,12 +20,12 @@ import { BwaUnvollstaendig } from "../../components/BwaUnvollstaendig.tsx";
 import { BwaWarum } from "../../components/BwaWarum.tsx";
 import { Field } from "../../components/Field.tsx";
 import { Icon } from "../../components/Icon.tsx";
-import { ZEITRAEUME } from "../../components/Ledger.tsx";
+import { zeitraeume } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { siehtSeite } from "../../lib/rollen.ts";
-import { artZuCode, codeZuArt, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
-import { auswahl, bwaExportAdresse, bwaSuche, type BwaSuche as Suche, type BwaWahl } from "../../lib/bwa-auswahl.ts";
+import { artZuCode, codeZuArt, laufendesJahr, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
+import { auswahl, bwaExportAdresse, bwaJahr, bwaSuche, type BwaSuche as Suche, type BwaWahl } from "../../lib/bwa-auswahl.ts";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { getBwa, getBwaKonten, getBwaWarum, getBwaZeile } from "../../server/functions/bwa.ts";
 import type { BwaGruppe } from "../../server/modules/auswertungen/index.ts";
@@ -45,8 +46,8 @@ export const Route = createFileRoute("/_app/auswertungen_/bwa")({
   validateSearch: bwaSuche,
   // „leer“ filtert nur die Anzeige: kein neuer Aufruf beim Umschalten
   loaderDeps: ({ search: { leer: _leer, ...deps } }) => deps,
-  loader: async ({ deps }) => {
-    const { zeitraum, vergleich } = auswahl(deps);
+  loader: async ({ deps, context }) => {
+    const { zeitraum, vergleich } = auswahl(deps, context.wirtschaftsjahrBeginn);
     // GmbH und UG: Form 01, eine Zeile öffnet ihre Konten; sonst Form 43 mit Vorgängen und „Warum?“
     const bericht = await getBwa({ data: { zeitraum, vergleich } });
     const form01 = bericht.kapitalgesellschaft;
@@ -71,10 +72,10 @@ const VERGLEICHE: [Vergleich, string][] = [
 
 function BwaPage() {
   const { bericht, details, warum, konten } = Route.useLoaderData();
-  const { user } = Route.useRouteContext();
+  const { user, wirtschaftsjahrBeginn, wirtschaftsjahr } = Route.useRouteContext();
   const suche = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { jahr, art, zeitraum, vergleich } = auswahl(suche);
+  const { jahr, art, zeitraum, vergleich } = auswahl(suche, wirtschaftsjahrBeginn);
   const neu = (s: Partial<Suche>) =>
     navigate({ search: { jahr, zeitraum: art, vergleich, leer: suche.leer, ...(art === "frei" ? { von: zeitraum.von, bis: zeitraum.bis } : {}), ...s } });
   const offeneZeile = suche.zeile ? bericht.zeilen.find((z) => z.key === suche.zeile) : undefined;
@@ -99,13 +100,12 @@ function BwaPage() {
           vergleichEntfaellt={Boolean(bericht.vergleichHinweis)}
           neu={neu}
           leer={suche.leer}
-        >
-          <Export wahl={{ jahr, art, zeitraum, vergleich }} leer={suche.leer === 1} />
-        </ZeitraumImKopf>
+          wj={wirtschaftsjahr}
+        />
       </div>
 
       {art === "frei" && (
-        <FreierZeitraum zeitraum={zeitraum} onChange={(z) => neu({ von: z.von, bis: z.bis, jahr: Number(z.bis.slice(0, 4)), zeile: undefined })} />
+        <FreierZeitraum zeitraum={zeitraum} onChange={(z) => neu({ von: z.von, bis: z.bis, jahr: bwaJahr(z.bis, wirtschaftsjahrBeginn), zeile: undefined })} />
       )}
 
       {bericht.vergleichHinweis && (
@@ -135,6 +135,7 @@ function BwaPage() {
               konten={konten.konten}
               anlagen={konten.anlagen}
               rolle={user.role}
+              wirtschaftsjahrBeginn={wirtschaftsjahrBeginn}
             />
           )}
         </>
@@ -153,7 +154,7 @@ function BwaPage() {
           {offeneZeile && details && (
             <ZeileDetails
               titel={`${offeneZeile.label} · ${bwaZeitraumText(zeitraum)}`}
-              jahr={Number(zeitraum.von.slice(0, 4))}
+              jahr={bwaJahr(zeitraum.von, wirtschaftsjahrBeginn)}
               gruppen={details}
               rolle={user.role}
             >
@@ -181,12 +182,10 @@ function AfaHinweis({ rolle }: { rolle: string }) {
   );
 }
 
-const ZEITRAUM_OPTIONEN = [...ZEITRAEUME.map(([value, label]) => ({ value, label })), { value: "frei", label: "Von–bis" }];
-
 /**
  * Zeitraum und Jahr im Seitenkopf (`Zeitraumwahl`), die Pfeile blättern um den gewählten Zeitraum, auch über den
  * Jahreswechsel; „Von–bis“ hat keine Pfeile, das Jahr ist dann gesperrt. Der Vergleich daneben steht wie sie ohne
- * sichtbaren Feldnamen; seine Werte („Vorjahreszeitraum“, „Kein Vergleich“) sagen, worum es geht
+ * sichtbaren Feldnamen; seine Werte („Vorjahreszeitraum“, „Kein Vergleich“) sagen, worum es geht; danach die Knöpfe zum Herunterladen
  */
 function ZeitraumImKopf({
   jahr,
@@ -196,7 +195,7 @@ function ZeitraumImKopf({
   vergleichEntfaellt,
   neu,
   leer,
-  children,
+  wj,
 }: {
   jahr: number;
   art: string;
@@ -205,13 +204,12 @@ function ZeitraumImKopf({
   vergleichEntfaellt: boolean;
   neu: (s: Partial<Suche>) => void;
   leer: Suche["leer"];
-  /** Knöpfe nach der Auswahl */
-  children: ReactNode;
+  wj: WirtschaftsjahrEinstellung;
 }) {
   const frei = art === "frei";
   const jetzt = { jahr, code: artZuCode(art) };
-  const zurueck = frei ? null : zeitraumSchritt(jetzt, -1);
-  const vor = frei ? null : zeitraumSchritt(jetzt, 1);
+  const zurueck = frei ? null : zeitraumSchritt(jetzt, -1, wj);
+  const vor = frei ? null : zeitraumSchritt(jetzt, 1, wj);
   // Wie `neu`: Vergleich und „Leere Zeilen“ bleiben, die aufgeklappte Zeile gehört zum alten Zeitraum
   const ziel = (z: { jahr: number; code: number }) => ({ jahr: z.jahr, zeitraum: codeZuArt(z.code), vergleich, leer });
   return (
@@ -224,7 +222,7 @@ function ZeitraumImKopf({
         <ZeitraumAuswahl
           label="Zeitraum"
           wert={art}
-          optionen={ZEITRAUM_OPTIONEN}
+          optionen={[...zeitraeume(jahr, wj.beginnMonat), { value: "frei", label: "Von–bis" }]}
           onWahl={(wert) =>
             neu(
               wert === "frei"
@@ -233,7 +231,13 @@ function ZeitraumImKopf({
             )
           }
         />
-        <JahrAuswahl jahr={jahr} jahre={naheJahre(jahr)} disabled={frei} onWahl={(j) => neu({ jahr: j, zeile: undefined })} />
+        <JahrAuswahl
+          jahr={jahr}
+          jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
+          wj={wj}
+          disabled={frei}
+          onWahl={(j) => neu({ jahr: j, zeile: undefined })}
+        />
       </Zeitraumwahl>
       <Field label="Vergleich" hideLabel className="bwa-vergleich">
         {(control) => (
@@ -246,7 +250,7 @@ function ZeitraumImKopf({
           </select>
         )}
       </Field>
-      {children}
+      <Export wahl={{ jahr, art, zeitraum, vergleich }} leer={leer === 1} />
     </div>
   );
 }

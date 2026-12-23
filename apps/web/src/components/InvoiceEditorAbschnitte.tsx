@@ -28,7 +28,7 @@ export function InvoiceEditorAbschnitte({ editor, anhaenge }: { editor: InvoiceE
   const { propertyRetention, quote, references, setArbeitskostenAusweisen, setAttachmentsInEInvoice, setDelivery, setFormat } = editor;
   const { setLanguage, setPropertyRetention, setReferences, touch } = editor;
   const { abschnitt, nachlauf } = useAbschnitteHalten((id: Abschnitt) => editor.abschnitt(id), ABSCHNITT_ID);
-  const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz) ? TERRITORY_HINT_ID : undefined;
+  const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz, contact?.vatTerritory) ? TERRITORY_HINT_ID : undefined;
   const kurz = abschnitteKurz(editor);
   return (
     <Accordion style={nachlauf ? { marginBottom: nachlauf } : undefined}>
@@ -105,6 +105,7 @@ function abschnitteKurz(editor: InvoiceEditorModel): Record<Exclude<Abschnitt, "
       tage: paymentTermDays,
       faellig: hasIssueDate ? dueDate : null,
       skonto: skonto.stufen.length > 0,
+      factoring: paymentMethod === "ueberweisung" && !!editor.factoring,
     }),
     steuer: steuerKurz({
       behandlung: TAX_TREATMENTS[taxTreatment].kurz,

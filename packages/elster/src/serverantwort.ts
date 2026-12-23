@@ -1,5 +1,4 @@
-import { XMLParser } from "fast-xml-parser";
-import { findDeep, int, type Node, text } from "./xml-lesen.ts";
+import { findDeep, int, type Node, text, xmlLesen } from "./xml-lesen.ts";
 
 /**
  * Rückmeldungen des ELSTER-Annahmeservers aus der gespeicherten Serverantwort. TransferHeader und jeder
@@ -13,17 +12,6 @@ export interface ServerRueckmeldung {
   code: number;
   text: string;
 }
-
-const parser = new XMLParser({ ignoreAttributes: true, removeNSPrefix: true, parseTagValue: false });
-
-const parse = (xml: string): unknown => {
-  if (!xml.trim()) return {};
-  try {
-    return parser.parse(xml);
-  } catch {
-    return {};
-  }
-};
 
 const leerraum = (value: string) => value.replace(/\s+/g, " ").trim();
 
@@ -50,7 +38,7 @@ function ausHeader(header: Node, quelle: ServerRueckmeldung["quelle"]): ServerRu
 
 /** Fehler im TransferHeader und in den NutzdatenHeadern, in der Reihenfolge der Antwort; leer bei Erfolg oder ohne Antwort */
 export function serverRueckmeldungen(serverResponseXml: string): ServerRueckmeldung[] {
-  const doc = parse(serverResponseXml);
+  const doc = xmlLesen(serverResponseXml);
   return [
     ...findDeep(doc, "TransferHeader").flatMap((header) => ausHeader(header, "Transferheader")),
     ...findDeep(doc, "NutzdatenHeader").flatMap((header) => ausHeader(header, "Nutzdatenheader")),

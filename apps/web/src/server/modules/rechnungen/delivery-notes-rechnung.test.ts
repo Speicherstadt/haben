@@ -59,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
 
   beforeEach(async () => {
     await leeren(sql)`truncate delivery_notes, delivery_note_drafts, journal_lines, journal_entries, invoice_lines, invoices,
-      invoice_number_counters, contact_versions, contacts, company cascade`;
+      invoice_number_counters, contact_versions, contacts, company, order_confirmation_number_counters, delivery_note_number_counters cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 14)`;
@@ -124,6 +124,20 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
     const seite = await list.listAllDeliveryNotes({ search: invoice.number!, limit: 10, offset: 0 });
     expect(seite.data).toMatchObject([{ id, invoiceId: invoice.id, invoiceNumber: invoice.number, confirmationId: null, confirmationNumber: null }]);
     expect(await list.listFinalDeliveryNotes({})).toMatchObject([{ id, invoiceNumber: invoice.number, confirmationNumber: null }]);
+  });
+
+  it("der Entwurf kennt die Leistung, die die Rechnung nennt, auch wenn sie nur ihr Datum trägt", async () => {
+    const service = async (over: Record<string, unknown>) => {
+      const { id } = await notes.createInvoiceDeliveryNoteDraft(actor, (await rechnung(over)).id, "2026-10-05");
+      const note = await notes.getDeliveryNote(id);
+      return note?.status === "draft" ? note.invoice?.service : undefined;
+    };
+    expect(await service({})).toEqual({ belegdatum: "2026-10-02", leistungVon: "2026-09-01", leistungBis: "2026-09-30" });
+    expect(await service({ serviceFrom: null, serviceTo: null })).toEqual({ belegdatum: "2026-10-02", leistungVon: null, leistungBis: null });
+    // Teilleistung ist erbracht und wird abgeglichen
+    expect(await service({ variant: "abschlag", advanceType: "teilleistung" })).toMatchObject({ leistungBis: "2026-09-30" });
+    // Anzahlung: Die Lieferung steht noch aus, es gibt nichts abzugleichen
+    expect(await service({ variant: "abschlag", advanceType: "anzahlung", serviceFrom: null, serviceTo: null })).toBeNull();
   });
 
   it("mehrere je Rechnung ohne Mengenabgleich; die Korrektur behält den Bezug", async () => {

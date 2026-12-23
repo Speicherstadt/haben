@@ -1,11 +1,12 @@
-import { fixedRate, type TaxTreatment } from "@haben/core";
+import { fixedRate, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import { einzigerAnsprechpartner } from "../lib/invoice.ts";
+import { einzigerAnsprechpartner, steuerBeiKundenwechsel } from "../lib/invoice.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
 import type { SavedContact } from "./ContactForm.tsx";
+import { steuerVorgabeHinweis } from "./ContactSteuerVorgabe.tsx";
 import { deliveryNachKundenwechsel } from "./DeliveryAddressFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
 import { abschnitteFuerFelder } from "./invoice-editor-abschnitte.ts";
@@ -55,7 +56,10 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
   };
   const choices = editorChoices(state, lineFigures.schluss, payment.lastschrift, number);
 
-  return { contact, contactChoices, ...lineFigures, ...number, ...payment, form, error, pruefe, pruefePosition, ...choices };
+  /** Unter „Kunde“: Seine Vorgabe passt nicht mehr zur Kleinunternehmerregelung (#3502); nicht, wenn die Umsatzsteuer feststeht */
+  const vorgabeHinweis = state.steuerFest ? undefined : steuerVorgabeHinweis(contact?.taxTreatment, state.kleinunternehmer);
+
+  return { contact, contactChoices, vorgabeHinweis, ...lineFigures, ...number, ...payment, form, error, pruefe, pruefePosition, ...choices };
 }
 
 export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInvoiceEditorFigures>;
@@ -63,6 +67,7 @@ export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInv
 /** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
 function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, { term, termValid }: { term: number; termValid: boolean }) {
   const { abschlaege, bankverbindungen, companySkonto, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
+  const { kleinunternehmer, lines, steuerFest, taxTreatment } = state;
   const {
     setBankverbindungId,
     setContactId,
@@ -74,7 +79,10 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setLines,
     setMandateId,
     setQuoteId,
+    setExemptionReason,
     setSkontoRows,
+    setSteuerFest,
+    setTaxDetails,
     setTaxTreatment,
     setVariant,
   } = state;
@@ -83,10 +91,33 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     abschlaege.filter((a) => a.contactId === forContact && (!forQuote || a.quoteId === forQuote)).map((a) => a.id);
 
   function chooseTreatment(value: TaxTreatment) {
+    setSteuerFest(true);
     touch(setTaxTreatment)(value);
     // Ein fester Satz der Behandlung (ohne Steuerausweis 0 %) gilt für alle Positionen
     const rate = fixedRate(value);
     if (rate !== null) setLines((prev) => prev.map((line) => ({ ...line, taxRate: rate })));
+  }
+
+  /** Vorschrift, Bestätigungen und Hinweis gehören zur gewählten Umsatzsteuer: Auch sie halten sie beim Kundenwechsel fest */
+  function chooseTaxDetails(value: OutgoingTaxDetails) {
+    setSteuerFest(true);
+    touch(setTaxDetails)(value);
+  }
+
+  function chooseExemptionReason(value: string) {
+    setSteuerFest(true);
+    touch(setExemptionReason)(value);
+  }
+
+  /** Umsatzsteuer des neuen Kunden (#2512), solange sie niemand selbst gewählt hat */
+  function steuerNachKunde(chosen: Parameters<typeof steuerBeiKundenwechsel>[0]) {
+    if (steuerFest) return;
+    const neu = steuerBeiKundenwechsel(chosen, kleinunternehmer, taxTreatment, lines);
+    setTaxTreatment(neu.taxTreatment);
+    setTaxDetails(neu.taxDetails);
+    setExemptionReason(neu.exemptionReason);
+    // Auf den neuesten Stand: setLanguage hat die Positionen eben erst übersetzt (#2150)
+    setLines((prev) => steuerBeiKundenwechsel(chosen, kleinunternehmer, taxTreatment, prev).lines);
   }
 
   /** saved: gerade im Dialog angelegt, steht also noch nicht in contacts */
@@ -105,6 +136,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     if (chosen?.defaultFormat) setFormat(chosen.defaultFormat);
     else if (chosen?.leitwegId) setFormat("xrechnung-cii");
     if (chosen) setLanguage(chosen.language ?? "de");
+    if (value !== contactId) steuerNachKunde(chosen);
     // Skonto des Kunden, sonst aus den Firmendaten; Fristen über das Zahlungsziel hinaus entfallen (wie defaultSkonto)
     if (chosen && kind === "rechnung") {
       setSkontoRows(toSkontoRows((chosen.skonto ?? companySkonto).filter((s) => !termValid || s.days <= term)));
@@ -132,5 +164,5 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     touch(setDeducts)(on ? [...deducts, abschlagId] : deducts.filter((d) => d !== abschlagId));
   }
 
-  return { chooseContact, chooseQuote, chooseTreatment, chooseVariant, toggleDeduct };
+  return { chooseContact, chooseExemptionReason, chooseQuote, chooseTaxDetails, chooseTreatment, chooseVariant, toggleDeduct };
 }

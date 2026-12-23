@@ -172,6 +172,7 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     intro,
     note,
     propertyRetention: !quote && propertyRetention,
+    ...(!quote ? editor.kostenvorgabe : {}),
     groupedNumbering,
     attachmentsInEInvoice: !quote && attachmentsInEInvoice,
     ...references,
@@ -190,6 +191,7 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     exchangeRateDate: foreign && exchangeRate.trim() && exchangeRateDate ? exchangeRateDate : null,
     discount,
     paymentMethod: kind === "rechnung" ? paymentMethod : "ueberweisung",
+    ...(kind === "rechnung" ? { factoring: paymentMethod === "ueberweisung" ? editor.factoring : null } : {}),
     sepaMandateId: lastschrift ? mandateId || null : null,
     paidVia: alreadyPaid ? paidVia : null,
     paidOn: alreadyPaid ? paidOn || null : null,
@@ -209,13 +211,16 @@ export function quoteDraftInput(editor: InvoiceEditorFigures) {
     exchangeRateDate: _rateDate,
     quoteId: _quote,
     paymentMethod: _method,
+    factoring: _factoring,
     sepaMandateId: _mandate,
     paidVia: _paidVia,
     paidOn: _paidOn,
     propertyRetention: _propertyRetention,
+    defaultKost1Id: _kost1,
+    defaultKost2Id: _kost2,
     ...common
   } = draftInput(editor);
-  const quoteLines = keepLayout(parsed, (l) => l.valid).map(({ valid: _valid, discountError: _error, ...line }) => line);
+  const quoteLines = keepLayout(parsed, (l) => l.valid).map(({ valid: _valid, discountError: _error, kost1Id: _kost1, kost2Id: _kost2, ...line }) => line);
   // Aus jeder Zeile des Plans entsteht eine Abschlagsrechnung; eine Anzahlung mit deutscher Umsatzsteuer gibt es in
   // Fremdwährung nicht (#516). Ohne deutsche Steuer bleibt der Plan.
   const germanVat =

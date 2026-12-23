@@ -4,17 +4,20 @@ import {
   MONTHS,
   SICHERHEITEN,
   formatEuro,
+  formatPercent,
+  quellePfad,
   wirkung,
   type LiquiditaetsPosten,
   type Vorschau,
   type ZeitraumStand,
+  kalenderjahr,
 } from "@haben/core";
-import { Link } from "@tanstack/react-router";
+import { Link, linkOptions } from "@tanstack/react-router";
 import { formatDate } from "../lib/format.ts";
 import { siehtSeite } from "../lib/rollen.ts";
 import { Icon } from "./Icon.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
-import { Status, Tag } from "./Status.tsx";
+import { Status, Trait } from "./Status.tsx";
 
 /*
  * Tabelle der Liquiditätsvorschau (#1381): je Woche bzw. Monat Anfang, Eingänge, Ausgänge, Ende und tiefster Stand; der
@@ -24,10 +27,16 @@ import { Status, Tag } from "./Status.tsx";
 
 const kurz = (datum: string) => formatDate(datum).slice(0, 6);
 
+/** „12 Tage später“, „3 Tage früher“ */
+export function zahlungsverhaltenText(tage: number): string {
+  const n = Math.abs(tage);
+  return `${n} ${n === 1 ? "Tag" : "Tage"} ${tage > 0 ? "später" : "früher"}`;
+}
+
 /** „20.11.–22.11.“ je Woche, „Dezember 2026“ für einen ganzen Monat, angeschnitten „20.11.–30.11.2026“ */
 export function zeitraumText({ von, bis }: Pick<ZeitraumStand, "von" | "bis">, raster: "woche" | "monat"): string {
-  const monatsende = new Date(Date.UTC(Number(bis.slice(0, 4)), Number(bis.slice(5, 7)), 0)).getUTCDate() === Number(bis.slice(8));
-  if (raster === "monat" && von.endsWith("-01") && monatsende) return `${MONTHS[Number(von.slice(5, 7)) - 1]} ${von.slice(0, 4)}`;
+  const monatsende = new Date(Date.UTC(kalenderjahr(bis), Number(bis.slice(5, 7)), 0)).getUTCDate() === Number(bis.slice(8));
+  if (raster === "monat" && von.endsWith("-01") && monatsende) return `${MONTHS[Number(von.slice(5, 7)) - 1]} ${kalenderjahr(von)}`;
   return raster === "woche" ? `${kurz(von)}–${kurz(bis)}` : `${kurz(von)}–${formatDate(bis)}`;
 }
 
@@ -36,96 +45,50 @@ function Betrag({ cent }: { cent: number }) {
   return <span className={cent < 0 ? "betrag-negativ" : undefined}>{formatEuro(cent)}</span>;
 }
 
-/** Link auf die Quelle eines Postens; was die Rolle nicht öffnen kann, steht als Text */
-function QuelleLink({ posten, rolle }: { posten: LiquiditaetsPosten; rolle: string }) {
-  const { art, id } = posten.quelle;
-  const text = posten.text;
-  const ziel = (pfad: string) => siehtSeite(rolle, pfad);
+/** Ziel des Links zur Quelle, dieselben Seiten wie `quellePfad` (MCP-Werkzeug), aber mit den Routen typgeprüft */
+function quelleZiel({ art, id }: LiquiditaetsPosten["quelle"]) {
+  // Eine leere ID bei Lohn, Lohnsteuer und Sozialversicherung: das, was aus früheren Zeiträumen offen ist
+  const monat = id ? { jahr: kalenderjahr(id), monat: Number(id.slice(5, 7)) } : undefined;
   switch (art) {
     case "rechnung":
-      return ziel(`/rechnungen/${id}`) ? (
-        <Link to="/rechnungen/$id" params={{ id }}>
-          {text}
-        </Link>
-      ) : (
-        text
-      );
+      return linkOptions({ to: "/rechnungen/$id", params: { id } });
     case "beleg":
-      return ziel(`/belege/${id}`) ? (
-        <Link to="/belege/$id" params={{ id }}>
-          {text}
-        </Link>
-      ) : (
-        text
-      );
+      return linkOptions({ to: "/belege/$id", params: { id } });
     case "dauerbeleg":
-      return ziel(`/dauerbelege/${id}`) ? (
-        <Link to="/dauerbelege/$id" params={{ id }}>
-          {text}
-        </Link>
-      ) : (
-        text
-      );
+      return linkOptions({ to: "/dauerbelege/$id", params: { id } });
     case "wiederkehrend":
-      return ziel(`/rechnungen/wiederkehrend/${id}`) ? (
-        <Link to="/rechnungen/wiederkehrend/$id" params={{ id }}>
-          {text}
-        </Link>
-      ) : (
-        text
-      );
+      return linkOptions({ to: "/rechnungen/wiederkehrend/$id", params: { id } });
     case "voranmeldung":
     case "umsatzsteuer":
-      return ziel(`/umsatzsteuer/${id}`) ? (
-        <Link to="/umsatzsteuer/$zeitraum" params={{ zeitraum: id }}>
-          {text}
-        </Link>
-      ) : (
-        text
-      );
+      return linkOptions({ to: "/umsatzsteuer/$zeitraum", params: { zeitraum: id } });
     case "sondervorauszahlung":
-      return ziel("/umsatzsteuer") ? <Link to="/umsatzsteuer">{text}</Link> : text;
-    case "lohn": {
-      // Der Monat der Abrechnungen („2026-11“); ohne Monat das, was aus früheren Zeiträumen offen ist
-      if (!ziel("/lohn")) return text;
-      if (!id) return <Link to="/lohn">{text}</Link>;
-      return (
-        <Link to="/lohn" search={{ jahr: Number(id.slice(0, 4)), monat: Number(id.slice(5, 7)) }}>
-          {text}
-        </Link>
-      );
-    }
+      return linkOptions({ to: "/umsatzsteuer" });
+    case "lohn":
+      return linkOptions({ to: "/lohn", search: monat });
     case "lohnsteuer":
-      // Der Anmeldungszeitraum („2026-12“, „2026-Q4“, „2026“); ohne ihn das, was aus früheren Zeiträumen offen ist
-      if (!ziel("/lohn/anmeldung")) return text;
-      if (!id) return <Link to="/lohn/anmeldung">{text}</Link>;
-      return (
-        <Link to="/lohn/anmeldung/$zeitraum" params={{ zeitraum: id }}>
-          {text}
-        </Link>
-      );
+      return id ? linkOptions({ to: "/lohn/anmeldung/$zeitraum", params: { zeitraum: id } }) : linkOptions({ to: "/lohn/anmeldung" });
     case "sozialversicherung":
-      // Der Monat der Beiträge („2026-12“): die Ausfüllliste mit dem Beitragsnachweis je Einzugsstelle
-      if (!ziel("/sv-meldeportal")) return text;
-      if (!id) return <Link to="/sv-meldeportal">{text}</Link>;
-      return (
-        <Link to="/sv-meldeportal" search={{ jahr: Number(id.slice(0, 4)), monat: Number(id.slice(5, 7)) }}>
-          {text}
-        </Link>
-      );
+      return linkOptions({ to: "/sv-meldeportal", search: monat });
+    case "abschlag":
+      return linkOptions({ to: "/angebote/$id", params: { id } });
+    case "nachzahlung": {
+      // „ust-2025“: die Jahreserklärung; „kst-2025“, „gewst-2025“: der Abschluss mit der Steuerberechnung
+      const jahr = id.slice(id.indexOf("-") + 1);
+      return id.startsWith("ust-")
+        ? linkOptions({ to: "/jahreserklaerung/$jahr", params: { jahr } })
+        : linkOptions({ to: "/abschluss/$jahr", params: { jahr } });
+    }
     case "darlehen":
-      // Die Rate kennt Haben nur aus dem Bankabgleich; die Seite der Darlehen zeigt Bestand und Konto
-      return ziel("/darlehen") ? <Link to="/darlehen">{text}</Link> : text;
+      return linkOptions({ to: "/darlehen" });
     case "vorauszahlung":
-      // Fortgeschrieben aus der letzten Zahlung im Bankabgleich
-      return ziel("/bank") ? (
-        <Link to="/bank" search={{ umsatz: id, konto: "alle", filter: "alle" }}>
-          {text}
-        </Link>
-      ) : (
-        text
-      );
+      return linkOptions({ to: "/bank", search: { umsatz: id, konto: "alle", filter: "alle" } });
   }
+}
+
+/** Link auf die Quelle eines Postens; was die Rolle nicht öffnen kann, steht als Text */
+function QuelleLink({ posten, rolle }: { posten: LiquiditaetsPosten; rolle: string }) {
+  if (!siehtSeite(rolle, quellePfad(posten.quelle))) return posten.text;
+  return <Link {...quelleZiel(posten.quelle)}>{posten.text}</Link>;
 }
 
 function PostenListe({ zeitraum, raster, rolle }: { zeitraum: ZeitraumStand; raster: "woche" | "monat"; rolle: string }) {
@@ -150,11 +113,27 @@ function PostenListe({ zeitraum, raster, rolle }: { zeitraum: ZeitraumStand; ras
               <span className="small muted">{LIQUIDITAET_QUELLEN[p.quelle.art]}</span> <QuelleLink posten={p} rolle={rolle} />
             </td>
             <td>
-              <Tag>{SICHERHEITEN[p.sicherheit]}</Tag>
+              <Trait>{SICHERHEITEN[p.sicherheit]}</Trait>
               {p.privat && (
                 <>
                   {" "}
-                  <Tag>privat</Tag>
+                  <Trait>privat</Trait>
+                </>
+              )}
+              {p.zahlungsverhalten && (
+                <>
+                  {" "}
+                  <span className="small muted">
+                    fällig {formatDate(p.zahlungsverhalten.faellig)}, Kunde zahlt im Schnitt {zahlungsverhaltenText(p.zahlungsverhalten.tage)}
+                  </span>
+                </>
+              )}
+              {p.skonto && (
+                <>
+                  {" "}
+                  <span className="small muted">
+                    fällig {formatDate(p.skonto.faellig)}, {formatPercent(p.skonto.prozent)} Skonto ({formatEuro(-p.skonto.abzug)})
+                  </span>
                 </>
               )}
               {p.ueberfaellig && (
@@ -207,7 +186,7 @@ function ZeitraumZeile({ z, raster, offen, tiefpunkt }: { z: ZeitraumStand; rast
         <Betrag cent={z.ende} />
       </td>
       <td className="num">
-        {tiefpunkt && <Tag>Tiefpunkt</Tag>} <Betrag cent={z.tiefpunkt.stand} />
+        {tiefpunkt && <Trait>Tiefpunkt</Trait>} <Betrag cent={z.tiefpunkt.stand} />
         <div className="small muted">am {kurz(z.tiefpunkt.datum)}</div>
       </td>
     </tr>

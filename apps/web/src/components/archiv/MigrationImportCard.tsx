@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { NoticeBanner } from "../NoticeBanner.tsx";
@@ -14,6 +14,7 @@ import {
 } from "../../server/functions/archive.ts";
 import { startFastbillImport } from "../../server/functions/fastbill.ts";
 import { startMocoImport } from "../../server/functions/moco.ts";
+import { startPapierkramImport } from "../../server/functions/papierkram.ts";
 import { getImportStatus } from "../../server/functions/umzug-status.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Icon } from "../Icon.tsx";
@@ -35,10 +36,13 @@ export function ImportCard({
   connected,
   initial,
   onRunning,
+  sicherung = false,
 }: {
   source: ConnectedSource | "accountable";
   connected: boolean;
   initial: ImportRow | null;
+  /** Stand einer Übernahme aus der Sicherung der Web-Oberfläche: kein eigener Start, neu startet ein Upload darüber */
+  sicherung?: boolean;
   /** Meldet, ob gerade ein Abruf läuft, etwa damit die offenen Zeiten so lange warten */
   onRunning?: (running: boolean) => void;
 }) {
@@ -48,6 +52,7 @@ export function ImportCard({
   const startSevdesk = useServerFn(startSevdeskImport);
   const startFastbill = useServerFn(startFastbillImport);
   const startMoco = useServerFn(startMocoImport);
+  const startPapierkram = useServerFn(startPapierkramImport);
   const importAccountable = useServerFn(importAccountableExport);
   const cancelAccountable = useServerFn(cancelAccountableImport);
   const pollStatus = useServerFn(getImportStatus);
@@ -79,11 +84,13 @@ export function ImportCard({
   }, [running, pollAccountable, pollStatus, router, source, run?.id]);
 
   /** Nur für Quellen mit API; Accountable startet mit dem Upload (onUpload) */
-  const onStart = (api: ConnectedSource) =>
+  const onStart = (api: ConnectedSource, belegeAbJahr?: number) =>
     action.run(async () => {
-      const started =
-        api === "sevdesk" ? await startSevdesk() : api === "fastbill" ? await startFastbill() : api === "moco" ? await startMoco() : await startLexoffice();
-      setRun(await poll(started.id));
+      const start = { lexoffice: startLexoffice, sevdesk: startSevdesk, fastbill: startFastbill, moco: startMoco };
+      const started = api === "papierkram" ? await startPapierkram({ data: { belegeAbJahr } }) : await start[api]();
+      const next = await poll(started.id);
+      setRun(next);
+      if (next && next.status !== "laeuft") await router.invalidate();
     });
 
   /** Accountable hat keine API: Der Export wird hier hochgeladen, danach läuft der Abruf wie bei den anderen */
@@ -110,15 +117,7 @@ export function ImportCard({
   const accountable = source === "accountable";
   return (
     <section className={`card stack${done ? " step-done" : ""}`} aria-labelledby="import-heading">
-      <div className="step-head">
-        <span className="step-num">{done ? <Icon name="check" /> : "2"}</span>
-        <h2 id="import-heading" style={{ margin: 0 }}>
-          {accountable ? "Accountable-Export übernehmen" : "Kontakte, Rechnungen und Belege abrufen"}
-        </h2>
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        {config.importHelp}
-      </p>
+      <ImportKopf sicherung={sicherung} done={done} accountable={accountable} hilfe={config.importHelp} />
       {accountable && !running && (
         <form noValidate className="stack" onSubmit={nachPruefung(onUpload)} style={{ gap: 12 }}>
           <Field label="Exportdatei (ZIP)">{(control) => <FilePicker {...control} inputRef={fileInput} multiple accept=".zip,application/zip" />}</Field>
@@ -151,6 +150,8 @@ export function ImportCard({
             Abbrechen
           </button>
         </div>
+      ) : sicherung ? null : source === "papierkram" ? (
+        <PapierkramStartForm run={run} disabled={!connected || action.busy} start={(jahr) => void onStart("papierkram", jahr)} />
       ) : (
         source !== "accountable" && (
           <div className="actions">
@@ -161,6 +162,37 @@ export function ImportCard({
         )
       )}
     </section>
+  );
+}
+
+function PapierkramStartForm({ run, disabled, start }: { run: ImportRow | null; disabled: boolean; start: (jahr?: number) => void }) {
+  const [jahr, setJahr] = useState(() => run?.progress?.papierkramAbruf?.belegeAbJahr?.toString() ?? "");
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!disabled) start(jahr ? Number(jahr) : undefined);
+  };
+  return (
+    <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)}>
+      <Field label="Belege ab Jahr (optional)" hint="Ab 1. Januar dieses Jahres. Gilt nur für Rechnungen und Ausgabenbelege.">
+        {(control) => (
+          <input
+            {...control}
+            type="number"
+            min={1000}
+            max={9999}
+            value={jahr}
+            onChange={(event) => setJahr(event.target.value)}
+            disabled={disabled}
+            style={{ maxWidth: "8rem" }}
+          />
+        )}
+      </Field>
+      <div className="actions">
+        <button type="submit" className="btn btn-primary" disabled={disabled}>
+          {run ? "Erneut abrufen" : "Abruf starten"}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -214,6 +246,24 @@ function ImportProgress({
           <strong>{progress.files}</strong>
         </div>
         {source === "sevdesk" && progress.sevdeskFiles && <SevdeskFileFacts files={progress.sevdeskFiles} />}
+        {source === "papierkram" && !run.error && progress.papierkramAbruf?.remainingQuota !== undefined && (
+          <div>
+            <span className="small muted">API-Restkontingent zu Beginn</span>
+            <strong>{progress.papierkramAbruf.remainingQuota}</strong>
+          </div>
+        )}
+        {progress.papierkramEstimates && (
+          <div>
+            <span className="small muted">Angebote im Archiv</span>
+            <strong>{progress.papierkramEstimates.imported + progress.papierkramEstimates.known}</strong>
+          </div>
+        )}
+        {progress.papierkramBank && (
+          <div>
+            <span className="small muted">Bankumsätze im Archiv</span>
+            <strong>{progress.papierkramBank.imported + progress.papierkramBank.known}</strong>
+          </div>
+        )}
         {(progress.recurring ?? 0) > 0 && (
           <div>
             <span className="small muted">Dauerbelege angehalten</span>
@@ -250,6 +300,12 @@ function ImportProgress({
           )}
         </p>
       )}
+      {source === "moco" && (progress.mocoRecurring?.imported ?? 0) > 0 && (
+        <p className="small" style={{ margin: 0 }}>
+          {progress.mocoRecurring?.imported} Vorlagen aus wiederkehrenden Zusatzleistungen für{" "}
+          <Link to="/rechnungen/wiederkehrend">wiederkehrende Rechnungen</Link> pausiert übernommen; prüfe und aktiviere sie dort.
+        </p>
+      )}
       {source === "sevdesk" && (progress.vatReports ?? 0) > 0 && (
         <p className="small" style={{ margin: 0 }}>
           {progress.vatReports} übermittelte Voranmeldungen archiviert, zu finden unter{" "}
@@ -277,4 +333,27 @@ function OmittedVouchers({ progress }: { progress: NonNullable<ImportRow["progre
       {text}
     </p>
   ) : null;
+}
+
+/** Kopf der Karte: als Schritt mit Nummer und Hilfe, aus einer Sicherung nur der Stand */
+function ImportKopf({ sicherung, done, accountable, hilfe }: { sicherung: boolean; done: boolean; accountable: boolean; hilfe: ReactNode }) {
+  if (sicherung)
+    return (
+      <h2 id="import-heading" style={{ margin: 0 }}>
+        Stand der Übernahme
+      </h2>
+    );
+  return (
+    <>
+      <div className="step-head">
+        <span className="step-num">{done ? <Icon name="check" /> : "2"}</span>
+        <h2 id="import-heading" style={{ margin: 0 }}>
+          {accountable ? "Accountable-Export übernehmen" : "Kontakte, Rechnungen und Belege abrufen"}
+        </h2>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        {hilfe}
+      </p>
+    </>
+  );
 }

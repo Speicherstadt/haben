@@ -1,13 +1,14 @@
-import { formatEuro, type Kontenrahmen } from "@haben/core";
+import type { Kontenrahmen } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { DocumentStatus, SOURCE_LABEL } from "../../../components/DocumentStatus.tsx";
-import { type BelegSpalte, kategorieText, lieferantText } from "../../../lib/belegliste.ts";
+import { betragText, type BelegSpalte, kategorieText, lieferantText } from "../../../lib/belegliste.ts";
 import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentVorschau.tsx";
 import { belegBild } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import type { getDocuments } from "../../../server/functions/documents.ts";
 import { BelegFenster } from "./-beleg-fenster.tsx";
 import { type Auslesung, BelegMarkierung } from "./-belege-auslesung.tsx";
+import { DubletteMerkmal } from "./-dublette-merkmal.tsx";
 
 type Beleg = Awaited<ReturnType<typeof getDocuments>>["documents"][number];
 type Richtung = "auf" | "ab";
@@ -36,7 +37,7 @@ function SortierKopf({ feld, text, sort, dir, klasse = "sort-head" }: { feld: Be
   );
 }
 
-/** Eine Zeile der Belegliste; mit KI davor das Kästchen zum Neu-Auslesen */
+/** Eine Zeile der Belegliste; mit KI davor das Kästchen zum Neu-Auslesen, darunter ein Merkmal bei möglicher Dublette */
 function BelegZeile({
   doc,
   kontenrahmen,
@@ -69,7 +70,7 @@ function BelegZeile({
           {kategorieText(doc, kontenrahmen)}
           {doc.ownAccount && <div className="muted">{doc.ownAccount}</div>}
         </div>
-        <div className="num">{doc.gross ? formatEuro(doc.gross) : "–"}</div>
+        <div className="num">{betragText(doc)}</div>
         <div>
           <DocumentStatus
             status={doc.status}
@@ -78,12 +79,17 @@ function BelegZeile({
             cancelledOn={doc.cancelledOn}
             lockedAt={doc.lockedAt}
             uploadedAt={doc.uploadedAt}
+            ausDauerbeleg={doc.recurringDocumentId !== null}
             zahlung={doc.zahlung}
             keinBeleg={doc.keinBeleg}
+            abgelegtAm={doc.abgelegtAm}
+            abgelegtGrund={doc.abgelegtGrund}
+            inVorlage={doc.inVorlage}
             kursMonat={doc.kursMonat}
           />
         </div>
       </Link>
+      {doc.dublette && <DubletteMerkmal dublette={doc.dublette} />}
     </div>
   );
 }

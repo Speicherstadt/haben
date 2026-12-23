@@ -16,6 +16,7 @@ import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
 import { getBelegStandardfilter } from "../../../server/functions/beleg-standardfilter.ts";
 import { getDocumentTextHits, getDocuments } from "../../../server/functions/documents.ts";
+import belegeStyles from "../../../styles/belege.css?url";
 import styles from "../../../styles/dokument-vorschau.css?url";
 import { auslesungAktiv } from "./-auslesung-aktiv.ts";
 import { AuslesungLeiste, useAuslesung } from "./-belege-auslesung.tsx";
@@ -57,7 +58,13 @@ export const Route = createFileRoute("/_app/belege/")({
     // die neue Liste, statt ihn bis dahin zu zeigen
     staleReloadMode: "blocking",
   },
-  head: () => ({ meta: [{ title: tabTitel("Belege") }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: () => ({
+    meta: [{ title: tabTitel("Belege") }],
+    links: [
+      { rel: "stylesheet", href: styles },
+      { rel: "stylesheet", href: belegeStyles },
+    ],
+  }),
   component: DocumentsPage,
 });
 
@@ -188,7 +195,13 @@ function DocumentsPage() {
             zeitraum={{ von, bis }}
             onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis }), resetScroll: false })}
           />
-          <BelegFilterChips openCount={anzahl.offen} keinBelegCount={anzahl.keinBeleg} filter={status} />
+          <BelegFilterChips
+            openCount={anzahl.offen}
+            keinBelegCount={anzahl.keinBeleg}
+            inVorlageCount={anzahl.inVorlage}
+            abgelegtCount={anzahl.abgelegt}
+            filter={status}
+          />
         </FilterLeiste>
       )}
       {markieren && <AuslesungLeiste queue={queue} a={auslesung} />}

@@ -224,6 +224,19 @@ export async function fristenOeffnen(page: Page): Promise<void> {
   await aufgeklappt(bereich);
 }
 
+/** Klappt auf der Seite Fristen alle Serien und gekürzten Abschnitte der offenen Fristen auf, damit jede Frist eine eigene Zeile hat */
+export async function alleFristenZeigen(page: Page): Promise<void> {
+  await warteAufHydrierung(page);
+  // Erst „n weitere“, dahinter können Serien stehen; jeder Klick nimmt den Knopf aus der Auswahl
+  for (const art of [".trimmed-more", ".fristen-serie"]) {
+    const zu = page.locator(`.fristen-card ${art}[aria-expanded="false"]`);
+    for (let n = await zu.count(); n > 0; n--) {
+      await zu.first().click();
+      await expect(zu).toHaveCount(n - 1);
+    }
+  }
+}
+
 /** Über die Schnellsuche (Strg+K) zum Treffer, ohne Neuladen: der Wechsel zwischen zwei Einträgen derselben Art, ohne dass der Browser die Seite neu lädt */
 export async function ueberSchnellsuche(page: Page, suche: string, treffer: RegExp): Promise<void> {
   await page.keyboard.press("Control+k");
@@ -282,6 +295,11 @@ export async function bankVerbinden(page: Page, weg: string): Promise<void> {
   await expect(dialog).toHaveCount(0);
 }
 
+/** Im Dialog des Umzugs (Einstellungen › Import) zu einem Schritt wechseln; er zeigt immer nur einen */
+export async function umzugSchritt(page: Page, titel: string): Promise<void> {
+  await page.getByRole("navigation", { name: "Schritte des Umzugs" }).getByRole("button", { name: titel, exact: true }).click();
+}
+
 export async function bestaetigen(page: Page, aktion: string): Promise<void> {
   await page.getByRole("dialog").getByRole("button", { name: aktion, exact: true }).click();
 }
@@ -320,16 +338,17 @@ const HANDY_BREITE = { width: 390, height: 844 };
 /** Die Farben außer Wald hell, als „Farbe“ oder „Farbe:dunkel“ wie in barrierefreiheit.spec.ts */
 const THEMES = ["ozean", "pflaume", "graphit", "wald:dunkel", "ozean:dunkel", "pflaume:dunkel", "graphit:dunkel"];
 
-export async function axeVerstoesse(page: Page, rules?: string[]): Promise<string[]> {
+export async function axeVerstoesse(page: Page, rules?: string[], bereich?: string): Promise<string[]> {
   const builder = new AxeBuilder({ page }).withTags(WCAG);
   if (rules) builder.withRules(rules);
+  if (bereich) builder.include(bereich);
   const { violations } = await builder.analyze();
   return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${v.help} → ${n.target.join(" ")}`));
 }
 
 /**
  * Prüft Seiten mit den Daten eines Durchlaufs wie barrierefreiheit.spec.ts und seiten.spec.ts: WCAG 2.2 AA am Desktop
- * und am Handy, auf dem Handy kein waagrechtes Scrollen. Die beiden sehen nur die Daten von app.spec.ts, also leere
+ * und am Handy, auf dem Handy kein waagrechtes Scrollen. Die beiden sehen nur den Grundbestand, also leere
  * Listen für alles, was die übrigen Durchläufe anlegen. `unten` prüft jede Ansicht ganz unten gerollt: Auf langen Seiten
  * stellt der Router nach dem Neuladen sonst die alte Lage wieder her, und was dann halb unter dem Seitenkopf oder der
  * Aktionsleiste am Handy liegt, meldet axe als zu kleines Ziel (target-size), je nach Lage ein anderes.

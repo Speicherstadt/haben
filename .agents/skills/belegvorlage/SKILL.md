@@ -39,7 +39,7 @@ Dazu kommen eigene Schriften, die jemand unter Einstellungen › Beleggestaltung
 
 ## Dateien und Pakete
 
-- Logo und Briefpapier liegen beim Setzen neben der Vorlage, ihre Dateinamen stehen in `d.logo` und `d.background` (fehlen ohne). Lies sie mit `image(d.logo, alt: d.author)`, nie mit festem Namen; der Alternativtext nennt die Firma für Screenreader.
+- Logo und PNG- oder JPEG-Briefpapier liegen beim Setzen neben der Vorlage; ihre Dateinamen stehen in `d.logo` und `d.background` (fehlen ohne). PDF-Briefpapier liegt nicht neben der Vorlage und fehlt in `d.background`, denn Haben unterlegt es nach dem Setzen. Lies das Logo mit `image(d.logo, alt: d.author)`, nie mit festem Namen; der Alternativtext nennt die Firma für Screenreader.
 - Andere Dateien gibt es nicht, und Typst liest nichts außerhalb des Ordners der Vorlage.
 - Pakete (`#import "@preview/name:1.2.3"`) nur mit fester Version. Haben fragt beim Hochladen nach, lädt sie nach der Bestätigung einmal und setzt danach ohne Netz. Ohne Paket ist ein Layout einfacher zu prüfen; ein zur Laufzeit zusammengesetzter Paketname scheitert.
 - Ein Lauf darf höchstens 5 Sekunden dauern, sonst bricht Haben ihn ab.
@@ -114,6 +114,12 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 
   „mitte“ meint die Mitte des Blatts. Sind der linke und der rechte Rand verschieden, gleicht `dx` das aus, bei 25 und 20 mm etwa `dx: -2.5mm`.
 - **Gruppen im Infoblock:** Jede Zeile in `meta` hat `group`: „kerndaten“ für die Kerndaten, „referenz“ für weitere Referenzen wie Auftrag, Lieferschein oder Leitweg-ID. Ein Layout kann die Referenzen gesondert setzen, etwa zweispaltig vor dem Betreff, wenn sie neben der Anschrift keinen Platz mehr haben. Alle Zeilen untereinander bleiben richtig.
+- **Namenszusatz:** `authorAddition` ist der Zusatz zum Firmennamen, etwa „Inh. Max Mustermann“, und fehlt ohne Zusatz. Die Fußzeile in `footer` nennt ihn schon. Ein Layout, das `author` groß in den Briefkopf setzt, zeigt ihn klein darunter:
+
+  ```typst
+  #let zusatz = d.at("authorAddition", default: none)
+  #if zusatz != none { text(size: 8.5pt, zusatz) }
+  ```
 
 ## Felder (Feldvertrag v1)
 
@@ -123,6 +129,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | --- | --- | --- | --- | --- |
 | `docTitle` | `string` | ja |  | Titel des PDF-Dokuments, z. B. „Rechnung 2026-001“ |
 | `author` | `string` | ja |  | Verfasser im PDF, der Firmenname |
+| `authorAddition` | `string` | nein |  | Namenszusatz der Firma, z. B. „Inh. Max Mustermann“, klein unter author im Briefkopf; fehlt ohne |
 | `title` | `string` | ja | ja | Überschrift auf dem Blatt, z. B. „Rechnung“ oder „Angebot“ |
 | `reference` | `null \| string` | ja | ja | Bezugszeile unter der Überschrift, etwa auf die stornierte Rechnung |
 | `senderLine` | `string` | ja | ja | Kleine Absenderzeile über dem Anschriftfeld |
@@ -171,7 +178,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `font.medium` | `string` | ja |  | Familie für mittelfett |
 | `font.semibold` | `string` | ja |  | Familie für halbfett |
 | `logo` | `string` | nein |  | Dateiname des Logos neben der Vorlage, z. B. logo.png; fehlt ohne Logo |
-| `background` | `string` | nein |  | Dateiname des Briefpapiers neben der Vorlage; fehlt ohne Briefpapier |
+| `background` | `string` | nein |  | PNG/JPEG-Dateiname neben der Vorlage; PDF-Briefpapier wird nach Typst unterlegt |
 | `draft` | `string` | nein | ja | Vermerk über jeder Seite, wenn es ein Entwurf ist, z. B. „ENTWURF“; fehlt sonst |
 | `qrPlaceholder` | `null \| string` | nein |  | Entwurf: Text im Platzhalter an der Stelle des GiroCodes; null ohne GiroCode |
 | `labels` | `object` | ja |  | Beschriftungen in der Sprache des Belegs |
@@ -310,6 +317,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | --- | --- | --- | --- | --- |
 | `docTitle` | `string` | ja |  | Titel des PDF-Dokuments, z. B. „Rechnung 2026-001“ |
 | `author` | `string` | ja |  | Verfasser im PDF, der Firmenname |
+| `authorAddition` | `string` | nein |  | Namenszusatz der Firma, z. B. „Inh. Max Mustermann“, klein unter author im Briefkopf; fehlt ohne |
 | `title` | `string` | ja | ja | Überschrift auf dem Blatt, z. B. „Rechnung“ oder „Angebot“ |
 | `reference` | `null \| string` | ja |  | Bezugszeile unter der Überschrift, etwa auf die stornierte Rechnung |
 | `senderLine` | `string` | ja | ja | Kleine Absenderzeile über dem Anschriftfeld |
@@ -358,7 +366,7 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
 | `font.medium` | `string` | ja |  | Familie für mittelfett |
 | `font.semibold` | `string` | ja |  | Familie für halbfett |
 | `logo` | `string` | nein |  | Dateiname des Logos neben der Vorlage, z. B. logo.png; fehlt ohne Logo |
-| `background` | `string` | nein |  | Dateiname des Briefpapiers neben der Vorlage; fehlt ohne Briefpapier |
+| `background` | `string` | nein |  | PNG/JPEG-Dateiname neben der Vorlage; PDF-Briefpapier wird nach Typst unterlegt |
 | `draft` | `string` | nein | ja | Vermerk über jeder Seite, wenn es ein Entwurf ist, z. B. „ENTWURF“; fehlt sonst |
 | `qrPlaceholder` | `null \| string` | nein |  | Entwurf: Text im Platzhalter an der Stelle des GiroCodes; null ohne GiroCode |
 | `salutation` | `string` | ja |  | „Sehr geehrte Damen und Herren,“, wenn die Zeile darunter ohne Leerraum mit Text beginnt; sonst leer, jede Anrede steht dann in intro |

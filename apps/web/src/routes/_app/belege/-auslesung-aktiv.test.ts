@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { auslesungAktiv, type QueueOverview } from "./-auslesung-aktiv.ts";
 
-const leer: QueueOverview = { waiting: 0, running: 0, failed: 0, paused: false };
+const leer: QueueOverview = { waiting: 0, running: 0, failed: 0, retrying: 0, nextRetryAt: null, paused: false };
 const zeile = (extractionStatus: string, status = "neu") => ({ status, extractionStatus });
 
 describe("auslesungAktiv: Wann sich die Belegliste auffrischt (#2085)", () => {
@@ -25,5 +25,11 @@ describe("auslesungAktiv: Wann sich die Belegliste auffrischt (#2085)", () => {
   it("frischt nicht auf für gebuchte Belege, die beim Buchen noch warteten oder ausgelesen wurden", () => {
     // Die Warteschlange lässt gebuchte Belege aus; ihr Stand der Auslesung bleibt so stehen
     expect(auslesungAktiv(leer, [zeile("wartet", "gebucht"), zeile("laeuft", "gebucht")])).toBe(false);
+  });
+
+  it("frischt nicht auf für Vorlagegrundlagen, die trotz status neu nicht zu prüfen sind (#3298)", () => {
+    const vorlage = { status: "neu", extractionStatus: "wartet", inVorlage: true };
+    const abgelegt = { status: "neu", extractionStatus: "laeuft", abgelegtAm: "2026-12-16" };
+    expect(auslesungAktiv(leer, [vorlage, abgelegt])).toBe(false);
   });
 });

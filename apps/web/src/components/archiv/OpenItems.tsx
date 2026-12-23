@@ -21,7 +21,7 @@ export function OpenItems({ items, cutoff, cutoffError, imported }: { items: Ite
   const [busy, setBusy] = useState<string | null>(null);
   const [messages, setMessages] = useState<{ tone: "ok" | "danger"; text: string }[]>([]);
   const pending = items.filter((i) => !i.takenOver && !i.blocker);
-  const done = imported && items.length > 0 && items.every((i) => i.takenOver || i.blocker);
+  const done = imported && items.length > 0 && items.every((i) => i.takenOver || (i.blocker && i.source !== "papierkram"));
 
   async function run(id: string | null) {
     setBusy(id ?? "alle");
@@ -143,12 +143,12 @@ export function OpenItems({ items, cutoff, cutoffError, imported }: { items: Ite
  * Tag danach. Legt eine Eröffnung, die erste Übernahme oder der DATEV-Stapel ihn fest, steht nur der Grund da.
  */
 function CutoffForm({ cutoff, error, disabled }: { cutoff: Cutoff; error: string | null; disabled: boolean }) {
-  const navigate = useNavigate();
+  const navigate = useNavigate({ from: "/einstellungen/umzug" });
   const [value, setValue] = useState(cutoff.date);
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void navigate({ to: "/archiv", search: (prev) => ({ ...prev, stichtag: value }) });
+    void navigate({ search: (prev) => ({ ...prev, stichtag: value, schritt: "offene-posten" }) });
   }
 
   const summary = `Stichtag ${formatDate(cutoff.date)}: Offen ist, was an diesem Tag offen war, auch wenn es danach bezahlt wurde. Gebucht wird zum ${formatDate(cutoff.bookingDate)}, dem ersten Tag in Haben.`;

@@ -1,7 +1,7 @@
 import type { LegacyNeutralSum, LegacyVatMonth } from "@haben/core";
 import { z } from "zod";
 import { datevBookingsForPeriod, findLegacyVouchers, legacyVouchersForPeriod, type LegacyVoucherForVat } from "../archiv/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { jahrDesTages, loadCompany } from "../stammdaten/index.ts";
 import { fortsetzung, limitSchema, offsetSchema } from "./seite.ts";
 import { McpError } from "./tokens.ts";
 import { euro, link, type McpTool, tool } from "./werkzeug.ts";
@@ -166,6 +166,8 @@ export const LEXOFFICE_BELEG_TOOLS: McpTool[] = [
           kategorien: voucher.categories.map((c) => ({ kategorie: c.name, satz: c.rate / 100, netto: euro(c.net), steuer: euro(c.tax) })),
           zahlungsstatus: voucher.payment && {
             hinweis: voucher.paymentHistoryIssue,
+            // Bei einem späteren Abruf nachgetragen (#2645); null: Stand von „abgerufen“, wie „apiAntwort“
+            nachgetragenerStandVom: voucher.paymentStateAt,
             status: voucher.payment.status,
             offen: euro(voucher.payment.openAmount),
             bezahltAm: voucher.payment.paidDate,
@@ -199,9 +201,10 @@ export const LEXOFFICE_BUCHUNGEN_TOOLS: McpTool[] = [
       offset: offsetSchema,
     },
     run: async ({ zeitraum, konto, ohneBeleg, limit, offset }) => {
-      const year = Number(zeitraum.slice(0, 4));
       const month = zeitraum.length > 4 ? Number(zeitraum.slice(5, 7)) : undefined;
       if (month !== undefined && (month < 1 || month > 12)) throw new McpError(`Zeitraum „${zeitraum}“ ungültig.`);
+      // Ein Monat liegt im Wirtschaftsjahr, das ihn enthält; ein Jahr ist das Wirtschaftsjahr selbst (#2880)
+      const year = month === undefined ? Number(zeitraum) : await jahrDesTages(`${zeitraum}-01`);
       const { total, rows } = await datevBookingsForPeriod({ year, month, account: konto, unmatched: ohneBeleg, limit, offset });
       return {
         zeitraum,

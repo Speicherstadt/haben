@@ -68,10 +68,16 @@ export const ACCOUNTABLE_CATEGORY_BY_CODE: Readonly<Record<string, ExpenseCatego
   "4670": "fahrtkosten", // Öffentliche Verkehrsmittel
   "4806": "edv", // Hosting
   "4909": "fremdleistung", // Fremdleistungen
+  "3800": "bezugsnebenkosten", // Bezugsnebenkosten, Fracht beim Wareneinkauf (#3374)
+  "5800": "bezugsnebenkosten", // SKR04 Bezugsnebenkosten (#3374)
+  "3850": "zoelle", // Zölle und Einfuhrabgaben (#3601)
+  "5840": "zoelle", // SKR04 Zölle und Einfuhrabgaben (#3601)
   "4710": "verpackung", // Verpackungsmaterial (#2918)
   "4730": "ausgangsfrachten", // Ausgangsfrachten, Versand an Kunden (#2918)
   "6710": "verpackung", // SKR04 Verpackungsmaterial (#2918)
   "6740": "ausgangsfrachten", // SKR04 Ausgangsfrachten (#2918)
+  "4969": "entsorgung", // Abraum- und Abfallbeseitigung (#3301)
+  "6859": "entsorgung", // SKR04 Abraum- und Abfallbeseitigung (#3301)
   "4910": "porto", // Briefmarken & Porto
   "4920": "telefon", // Telefon
   "4925": "internet", // Internet
@@ -208,7 +214,9 @@ function expenseBook(rows: AccountableExpenseRow[]) {
     // Mehrere Zeilen mit demselben Datum und Betrag bleiben als Liste stehen: der Rückfall darf
     // nur greifen, wenn genau eine Zeile passt
     const fallback = `${row.bookingDate}|${row.gross}`;
-    byDateAmount.set(fallback, [...(byDateAmount.get(fallback) ?? []), row]);
+    const gleiche = byDateAmount.get(fallback);
+    if (gleiche) gleiche.push(row);
+    else byDateAmount.set(fallback, [row]);
   }
   return { byNumber, byDateAmount };
 }

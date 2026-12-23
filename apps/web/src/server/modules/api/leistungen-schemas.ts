@@ -1,17 +1,30 @@
-import { inCents } from "@haben/core";
+import { formatDuration, inCents, parseClockTime } from "@haben/core";
 import { z } from "zod";
-import { isRealDate, serviceEntrySchema } from "../leistungen/index.ts";
+import { isRealDate, serviceEntrySchema, timeProblem } from "../leistungen/index.ts";
 import { isoDate, page, pageQuery, requestSchemas, responseSchemas } from "./schemas.ts";
 
 /* Schemas der REST-API für Leistungseinträge (#417). Die Eingabe baut auf serviceEntrySchema des Moduls auf, damit die API wie die Oberfläche prüft. */
 
 const fields = serviceEntrySchema.shape;
 
+const clockTime = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "Uhrzeit hat die Form HH:MM");
+
+/** "09:30" → 570; fehlt bleibt fehlt, null bleibt null (die Form hat clockTime schon geprüft) */
+export const clockToMinute = (time: string | null | undefined) => (typeof time === "string" ? parseClockTime(time) : time);
+
+/** 570 → "09:30" */
+export const minuteToClock = (minute: number | null) => (minute === null ? null : formatDuration(minute).padStart(5, "0"));
+
 export const serviceEntryCreateSchema = z
   .object({
     contactId: fields.contactId.describe("Kunde, dem die Leistung gehört"),
     workedOn: fields.workedOn.describe("Arbeitstag, JJJJ-MM-TT"),
-    minutes: fields.minutes.describe("Dauer in ganzen Minuten, 1 bis 1440"),
+    minutes: fields.minutes.describe("Dauer in ganzen Minuten, 1 bis 1440; mit startTime und endTime weglassen oder genau deren Differenz"),
+    startTime: clockTime
+      .nullable()
+      .optional()
+      .describe("Beginn am Arbeitstag, HH:MM, nur zusammen mit endTime; null: ohne Uhrzeit; fehlt: bei gleicher Dauer unverändert, sonst ohne"),
+    endTime: clockTime.nullable().optional().describe("Ende am selben Tag, HH:MM, nach startTime"),
     description: fields.description.optional().describe("Tätigkeit; steht später auf der Rechnung"),
     hourlyRateCents: fields.hourlyRateCents.describe("Stundensatz in Cent; fehlt: der Satz des Kunden zum Zeitpunkt des Anlegens"),
     nonBillable: fields.nonBillable.describe(
@@ -32,6 +45,13 @@ export const serviceEntryCreateSchema = z
   })
   .strict()
   .refine((v) => (v.source === undefined) === (v.externalId === undefined), { message: "Quelle und Kennung gehören zusammen", path: ["externalId"] })
+  .superRefine((v, context) => {
+    const problem = timeProblem({ minutes: v.minutes, startMinute: clockToMinute(v.startTime), endMinute: clockToMinute(v.endTime) });
+    if (problem) {
+      const path = problem.field === "minutes" ? "minutes" : `${problem.field}Time`;
+      context.addIssue({ code: "custom", path: [path], message: problem.message });
+    }
+  })
   .register(requestSchemas, { id: "ServiceEntryCreate" });
 
 export const serviceEntrySchemaOut = z
@@ -40,6 +60,8 @@ export const serviceEntrySchemaOut = z
     contactId: z.uuid(),
     workedOn: isoDate,
     minutes: z.number().int(),
+    startTime: z.string().nullable().describe("Beginn am Arbeitstag, HH:MM; null: ohne Uhrzeit"),
+    endTime: z.string().nullable().describe("Ende am Arbeitstag, HH:MM; null: ohne Uhrzeit"),
     description: z.string(),
     hourlyRateCents: inCents(z.number().int()).nullable().describe("Stundensatz in Cent, null: keiner bekannt (Abrechnen verlangt dann einen)"),
     nonBillable: z.boolean(),

@@ -2,9 +2,11 @@ import { expect, test } from "@playwright/test";
 import { beleglinkZip20, fileNamesOf, fixture, innerZip, unmaskedStack10, zip } from "../../../packages/import/src/sevdesk/export/testzip.ts";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { bestaetigen, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { USER } from "./daten.ts";
+import { durchlaufSeite, einrichten, umzugSchritt } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 import { pickOption } from "./pick-option.ts";
+import { sevdeskSicherungTeile } from "./sevdesk-sicherung.ts";
 
 /**
  * Umzug aus sevDesk ohne API (#1105): Export-ZIP hochladen, Vorschau, übernehmen, Abgleich je Jahr (#1106), Beleg mit
@@ -86,11 +88,28 @@ function einBild2026(): Buffer {
   );
 }
 
+test.describe.configure({ mode: "serial" });
+
 test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im Archiv", async ({ browser }) => {
   const { page, pageErrors } = await durchlaufSeite(browser);
   await einrichten(page);
-  await gehe(page, "/archiv");
+  await gehe(page, "/einstellungen?bereich=import");
   await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  // Ohne Token und ohne übernommenen Export fragt der Umzug zuerst; „Nein“ führt über die Sicherung zum DATEV-Export
+  await page.getByRole("radio", { name: "Nein", exact: true }).check();
+  await expect(page.getByRole("navigation", { name: "Schritte des Umzugs" }).getByRole("button", { name: "Verbindung zu sevDesk" })).toHaveCount(0);
+  // Davor die Sicherung aus der Web-Oberfläche: das Skript bündelt den Client und prüft jede Anfrage (#3629)
+  await umzugSchritt(page, "Sicherung aus der Web-Oberfläche");
+  const sicherung = page.getByRole("region", { name: "Ohne API-Token: Sicherung aus der Web-Oberfläche" });
+  await expect(sicherung.getByRole("button", { name: "Skript kopieren" })).toBeVisible();
+  await expect(sicherung.getByRole("note")).toContainText("nie Code, den dir jemand schickt");
+  const skript = await page.request.get((await sicherung.getByRole("link", { name: "Skript ansehen" }).getAttribute("href"))!);
+  expect(skript.status()).toBe(200);
+  const code = await skript.text();
+  expect(code).toContain("pruefeSevdeskAnfrage");
+  expect(code).toContain('enshrineDocuments: "false"');
+  await umzugSchritt(page, "DATEV-Export übernehmen");
   const card = page.getByRole("region", { name: "DATEV-Export übernehmen" });
 
   // Eine fremde ZIP wird mit Grund abgelehnt
@@ -117,18 +136,20 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
   await expect(card.locator(".progress-facts")).toContainText("2024");
   await expect(card.getByText("ZIP-Datei: wird abgelegt")).toBeVisible();
   await card.getByRole("button", { name: "Übernehmen", exact: true }).click();
-  await bestaetigen(page, "Übernehmen");
+  await page.getByRole("dialog", { name: "Export unveränderlich übernehmen?" }).getByRole("button", { name: "Übernehmen", exact: true }).click();
   await expect(card.getByText(/Übernommen am .*: 4 neu, 0 übersprungen, 4 Belegbilder/)).toBeVisible({ timeout: 60_000 });
 
   // Abgleich je Jahr mit den Belegen aus dem Export (#1106)
-  await gehe(page, "/archiv");
+  await gehe(page, "/einstellungen?bereich=import");
   await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Abgleich je Jahr");
   const jahr = page.getByRole("region", { name: "Geschäftsjahr 2024" });
   await expect(jahr.getByRole("listitem").filter({ hasText: "Belege aus dem sevDesk-Export übernommen" })).toContainText("4 Belege, 4 mit Datei");
   await expect(jahr.getByRole("listitem").filter({ hasText: "Jeder Beleg hat eine Datei" })).toContainText("alle mit Datei");
   await expect(jahr.getByText("Belege und Rechnungen per API abgerufen")).toHaveCount(0);
 
-  await page.getByRole("navigation", { name: "Bereich wählen" }).getByRole("link", { name: "Belege", exact: true }).click();
+  await gehe(page, "/archiv");
   await page.getByRole("link", { name: /XX-1111-11-1111/ }).click();
   await expect(page.getByRole("heading", { name: "XX-1111-11-1111" })).toBeVisible();
   const seitenansicht = page.getByRole("region", { name: "Seitenansicht" });
@@ -148,13 +169,15 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
   await gehe(page, `/archiv/beleg/${apiBeleg}`);
   await expect(page.getByRole("link", { name: /herunterladen/ })).toHaveCount(0);
 
-  await gehe(page, "/archiv");
+  await gehe(page, "/einstellungen?bereich=import");
   await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "sevDesk");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  await umzugSchritt(page, "DATEV-Export übernehmen");
   await card.getByLabel("Export-ZIP").setInputFiles({ name: "DATEV-Belegbild-2026.zip", mimeType: "application/zip", buffer: einBild2026() });
   await card.getByRole("button", { name: "Hochladen und prüfen" }).click();
   await expect(card.getByText("Ein Belegbild aus dem DATEV-Export wird an einen vorhandenen API-Beleg angehängt.")).toBeVisible();
   await card.getByRole("button", { name: "Übernehmen", exact: true }).click();
-  await bestaetigen(page, "Übernehmen");
+  await page.getByRole("dialog", { name: "Export unveränderlich übernehmen?" }).getByRole("button", { name: "Übernehmen", exact: true }).click();
   await expect(card.getByText("Ein Belegbild aus dem DATEV-Export wurde an einen vorhandenen API-Beleg angehängt.")).toBeVisible({ timeout: 60_000 });
   await gehe(page, `/archiv/beleg/${apiBeleg}`);
   await expect(page.getByText("Belegbild aus dem DATEV-Export von sevDesk.", { exact: true })).toBeVisible();
@@ -163,5 +186,28 @@ test("sevDesk ohne API: Export prüfen, übernehmen und Beleg mit Belegbild im A
   const datei = await page.request.get((await link.getAttribute("href"))!);
   expect(datei.ok()).toBe(true);
   expect((await datei.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  expect(pageErrors).toEqual([]);
+});
+
+test("sevDesk ohne API: Sicherung aus der Web-Oberfläche in allen Teilen hochladen und übernehmen", async ({ browser }) => {
+  const { page, pageErrors } = await durchlaufSeite(browser);
+  await gehe(page, "/login");
+  if (page.url().includes("/login")) {
+    await page.getByRole("button", { name: "Passwort verwenden" }).click();
+    await page.getByLabel("E-Mail").fill(USER.email);
+    await page.getByLabel("Passwort").fill(USER.password);
+    await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+  }
+  await gehe(page, "/einstellungen/umzug?quelle=sevdesk&schritt=zugang");
+  await page.getByRole("radio", { name: "Nein", exact: true }).check();
+  await umzugSchritt(page, "Sicherung aus der Web-Oberfläche");
+  const card = page.getByRole("region", { name: "Ohne API-Token: Sicherung aus der Web-Oberfläche" });
+  const teile = await sevdeskSicherungTeile();
+  expect(teile.length).toBeGreaterThan(1);
+  await card.getByLabel("Teile der Sicherung").setInputFiles(teile.map((t) => ({ name: t.name, mimeType: "application/zip", buffer: Buffer.from(t.bytes) })));
+  await card.getByRole("button", { name: "Hochladen und übernehmen" }).click();
+  await expect(card.getByRole("status")).toContainText(`Alle ${teile.length} Teile sind übernommen`, { timeout: 60_000 });
+  await expect(page.getByRole("region", { name: "Stand der Übernahme" })).toContainText("Fertig am");
   expect(pageErrors).toEqual([]);
 });

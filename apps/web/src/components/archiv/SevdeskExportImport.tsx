@@ -86,7 +86,7 @@ export function SevdeskExportImport({ initial, api }: { initial: Run | null; api
       <p className="small muted" style={{ margin: 0 }}>
         Haben übernimmt den Export <strong>Buchungsdaten & Belegbilder</strong> aus sevDesk (Steuern › Mein Steuerberater), je Geschäftsjahr eine ZIP-Datei.
         Daraus werden der Buchungsstapel und, ohne API-Token, die Belege mit ihren Belegbildern im Archiv. Positionen, Zahlungen und offene Posten enthält der
-        Export nicht.
+        Export nicht. Ohne API-Token lädt das Skript der Sicherung aus der Web-Oberfläche die Exporte je Jahr herunter ({"sevdesk-datev-<Jahr>.zip"}).
       </p>
       {!running && <ApiAbruf api={api} busy={check.busy || action.busy} onFetch={onFetch} />}
       {!running && (
@@ -148,6 +148,7 @@ export function SevdeskExportImport({ initial, api }: { initial: Run | null; api
 
 /** DATEV-Export eines Jahres über die API holen (#472); ohne API-Token gesperrt, mit Hinweis auf Schritt 1 */
 function ApiAbruf({ api, busy, onFetch }: { api: boolean; busy: boolean; onFetch: (year: number) => void }) {
+  // Kein Buchungsjahr: Vorgabe für das Abrufjahr beim externen Dienst (Vorjahr)
   const [year, setYear] = useState(String(new Date().getFullYear() - 1));
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -170,6 +171,7 @@ function ApiAbruf({ api, busy, onFetch }: { api: boolean; busy: boolean; onFetch
             pattern="[0-9]{4}"
             required
             value={year}
+            // Kein Buchungsjahr: Eingabemaske, die höchstens vier Ziffern behält
             onChange={(event) => setYear(event.target.value.replace(/\D/g, "").slice(0, 4))}
             disabled={!api}
           />

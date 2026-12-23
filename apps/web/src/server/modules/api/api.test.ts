@@ -6,7 +6,7 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
   let api: typeof import("./index.ts");
-  let schemas: typeof import("./schemas.ts");
+  let schemas: typeof import("./schemas.ts") & typeof import("./contacts-schemas.ts");
   let mcp: typeof import("../mcp/index.ts");
   let mcpServer: typeof import("../mcp/server.ts");
   let rechnungen: typeof import("../rechnungen/index.ts");
@@ -20,7 +20,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
     sql = await setupTestDb();
     await sql`insert into "user"(id,name,email,role) values (${actor}, 'Testinhaber', 'inhaber@example.de', 'inhaber')`;
     api = await import("./index.ts");
-    schemas = await import("./schemas.ts");
+    schemas = { ...(await import("./schemas.ts")), ...(await import("./contacts-schemas.ts")) };
     mcp = await import("../mcp/index.ts");
     mcpServer = await import("../mcp/server.ts");
     rechnungen = await import("../rechnungen/index.ts");
@@ -250,6 +250,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(patched.status).toBe(200);
       const [row] = await sql`select is_customer, is_supplier, lieferantennummer, kundennummer from contacts where id = ${lieferant.id}`;
       expect(row).toMatchObject({ is_customer: false, is_supplier: true, lieferantennummer: "L-7", kundennummer: null });
+    });
+
+    it("liest und schreibt den Sammelkontakt; PATCH ohne ihn behält ihn, ein Lieferant kann keiner sein (#3442)", async () => {
+      const t = await token(["kontakte:schreiben"]);
+      const created = await call(t, "POST", "/kontakte", { ...kunde, name: "Webshop-Kunden", isSammelkontakt: true });
+      expect(created.status).toBe(201);
+      const contact = schemas.contactSchema.parse(created.json);
+      expect(contact.isSammelkontakt).toBe(true);
+      const patched = await call(t, "PATCH", `/kontakte/${contact.id}`, { email: "shop@example.com" });
+      expect(schemas.contactSchema.parse(patched.json).isSammelkontakt).toBe(true);
+      expect(schemas.contactSchema.parse((await call(t, "PATCH", `/kontakte/${contact.id}`, { isSammelkontakt: false })).json).isSammelkontakt).toBe(false);
+      expect((await call(t, "POST", "/kontakte", { ...kunde, isCustomer: false, isSupplier: true, isSammelkontakt: true })).status).toBe(422);
     });
 
     it("liest und schreibt den Adresszusatz; PATCH ohne ihn behält ihn (#914)", async () => {
@@ -648,6 +660,39 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect((await call(t, "POST", "/rechnungen", draft({ externalSource: "Etsy Shop", externalId: "1" }))).status).toBe(400);
     });
 
+    it("die Referenz einer stornierten Rechnung: 409 mit Nummer und ID statt der Rechnung, eine korrigierte bleibt 200 (#1315)", async () => {
+      const t = await token(["rechnungen:entwuerfe", "rechnungen:lesen", "kontakte:schreiben"]);
+      const contact = (await call(t, "POST", "/kontakte", kunde)).json!;
+      const ref = { externalSource: "etsy", externalId: "2718281828" };
+      const created = (await call(t, "POST", "/rechnungen", draft({ ...ref, contactId: contact.id, issueDate: today }))).json!;
+      const final = await rechnungen.finalizeInvoice(actor, created.id as string, kleinunternehmerStand);
+      // Korrigiert ist nicht storniert: Die Rechnung gilt weiter, dieselbe Bestellung liefert sie
+      // (gekürzt: eine Korrektur über die ganze unbezahlte Rechnung wäre ein Storno, #2037)
+      const correction = await rechnungen.createCorrection(actor, final.id, today);
+      const loaded = (await rechnungen.getInvoice(correction.id))!;
+      const input = rechnungen.draftInputOf(loaded.invoice, loaded.lines);
+      await rechnungen.updateDraft(actor, correction.id, { ...input, lines: input.lines.map((line) => ({ ...line, unitPrice: line.unitPrice / 2 })) });
+      await rechnungen.finalizeInvoice(actor, correction.id, kleinunternehmerStand);
+      const corrected = await call(t, "POST", "/rechnungen", draft(ref));
+      expect(corrected.status).toBe(200);
+      expect(corrected.json).toMatchObject({ id: created.id, status: "final" });
+      expect(corrected.json!.listStatus).not.toBe("storniert");
+
+      await rechnungen.cancelInvoice(actor, final.id, today);
+      const cancelled = await call(t, "POST", "/rechnungen", draft(ref));
+      expect(cancelled.status).toBe(409);
+      expect(cancelled.json!.error).toMatchObject({ code: "conflict", existingId: created.id });
+      expect(cancelled.json!.error!.message).toContain(final.number!);
+      expect(cancelled.json!.error!.message).toContain(created.id as string);
+      expect(cancelled.json!.error!.message).toContain("replacesInvoiceId");
+      // Nichts Neues angelegt: Rechnung, Korrektur und die beiden Stornos
+      const [{ count }] = (await sql`select count(*)::int as count from invoices`) as unknown as [{ count: number }];
+      expect(count).toBe(4);
+      // Lesen bleibt, wie es ist: Die Liste nennt die Rechnung zur Referenz als storniert
+      const byRef = schemas.invoiceListSchema.parse((await call(t, "GET", `/rechnungen?externalSource=etsy&externalId=${ref.externalId}`)).json);
+      expect(byRef.data).toEqual([expect.objectContaining({ id: created.id, listStatus: "storniert" })]);
+    }, 30_000);
+
     it("weist einen Kontakt ohne die Rolle Kunde ab, mit und ohne externe Referenz", async () => {
       const t = await token(["rechnungen:entwuerfe", "kontakte:schreiben"]);
       const stammdaten = await import("../stammdaten/index.ts");
@@ -865,6 +910,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect((await call(lesen, "PATCH", missing, {})).status).toBe(403);
       // Ein Preis über 2^53 Cent ist keine sichere Zahl mehr (#2587); 32 Bit gilt seit bigint nicht mehr
       expect((await call(schreiben, "POST", "/artikel", { ...artikel, unitPrice: Number.MAX_SAFE_INTEGER + 1 })).status).toBe(400);
+      // Euro statt Cent: ein Bruchteil eines Cents ist kein Preis
+      expect((await call(schreiben, "POST", "/artikel", { ...artikel, unitPrice: 65.5 })).status).toBe(400);
       expect((await call(schreiben, "POST", "/artikel", { ...artikel, unit: "XYZ" })).status).toBe(422);
       expect((await call(schreiben, "POST", "/artikel", { ...artikel, archived: true })).status).toBe(400);
       expect((await call(lesen, "GET", missing)).status).toBe(404);
@@ -884,6 +931,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/angebote/{id}",
         "/angebote/{id}/pdf",
         "/angebote/{id}/rechnung",
+        "/anlagen",
+        "/anlagen/{id}",
         "/artikel",
         "/artikel/{id}",
         "/auftragsbestaetigungen",
@@ -894,13 +943,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/bankquellen",
         "/belege",
         "/belege/{id}",
+        "/belege/{id}/buchen",
+        "/belege/{id}/buchungsvorschau",
         "/kontakte",
         "/kontakte/{id}",
+        "/kontakte/{id}/mandate",
         "/leistungen",
         "/leistungen/{id}",
         "/lieferscheine",
         "/lieferscheine/{id}",
         "/lieferscheine/{id}/pdf",
+        "/mandate/{id}",
+        "/mandate/{id}/widerruf",
         "/offene-posten",
         "/rechnungen",
         "/rechnungen/extern",
@@ -912,8 +966,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/rechnungen/{id}/anhaenge/{anhangId}",
         "/rechnungen/{id}/festschreiben",
         "/rechnungen/{id}/pdf",
+        "/tags",
         "/uebersicht",
+        "/webhooks",
+        "/webhooks/{id}",
+        "/webhooks/{id}/test",
       ]);
+      expect(doc.paths["/webhooks"]!.post!.security).toEqual([{ token: ["webhooks:verwalten"] }]);
+      expect(doc.paths["/tags"]!.get!.security).toEqual([{ token: ["kontakte:lesen"] }]);
       expect(doc.paths["/rechnungen"]!.post!.security).toEqual([{ token: ["rechnungen:entwuerfe"] }]);
       expect(doc.paths["/rechnungen/wiederkehrend"]!.post!.security).toEqual([{ token: ["rechnungen:vorlagen-anlegen"] }]);
       expect(doc.paths["/leistungen"]!.post!.security).toEqual([{ token: ["leistungen:schreiben"] }]);
@@ -922,6 +982,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(doc.paths["/rechnungen/{id}/festschreiben"]!.post!.security).toEqual([{ token: ["rechnungen:festschreiben"] }]);
       expect(doc.paths["/rechnungen/extern"]!.post!.security).toEqual([{ token: ["rechnungen:extern"] }]);
       expect(doc.paths["/uebersicht"]!.get!.security).toEqual([{ token: ["uebersicht:lesen"] }]);
+      expect(doc.paths["/anlagen/{id}"]!.get!.security).toEqual([{ token: ["anlagen:lesen"] }]);
     });
   });
 });

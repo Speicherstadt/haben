@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { formatEuro, KONFESSIONEN, type LstbWerte } from "@haben/core";
+import { formatEuro, KONFESSIONEN, type LstbWerte, kalenderjahr } from "@haben/core";
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
@@ -14,7 +14,7 @@ import { useAction } from "../../../lib/use-action.ts";
 import { getLstb, stornoLstbFn, submitLstbFn, vermerkeLstbFn } from "../../../server/functions/lstb.ts";
 import { Field } from "../../../components/Field.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
-import { jahrSchritt, naheJahre } from "../../../lib/jahre.ts";
+import { IM_KALENDERJAHR, jahrSchritt, naheJahre } from "../../../lib/jahre.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 import { nachPruefung } from "../../../lib/felder-pruefen.ts";
@@ -55,8 +55,8 @@ const zahl = (tausendstel: number) => (tausendstel / 1000).toLocaleString("de-DE
 function LstbPage() {
   const data = Route.useLoaderData();
   const navigate = useNavigate();
-  const zurueck = jahrSchritt(data.year, -1);
-  const vor = jahrSchritt(data.year, 1);
+  const zurueck = jahrSchritt(data.year, -1, IM_KALENDERJAHR);
+  const vor = jahrSchritt(data.year, 1, IM_KALENDERJAHR);
   return (
     <>
       <div className="page-head">
@@ -73,7 +73,7 @@ function LstbPage() {
           >
             <JahrAuswahl
               jahr={data.year}
-              jahre={naheJahre(data.year, Number(data.heute.slice(0, 4)))}
+              jahre={naheJahre(data.year, kalenderjahr(data.heute))}
               onWahl={(jahr) => void navigate({ to: "/lohn/bescheinigung/$jahr", params: { jahr: String(jahr) } })}
             />
           </Zeitraumwahl>

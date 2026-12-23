@@ -48,6 +48,8 @@ describe("Steckbrief der Ausgabenkategorien", () => {
       "einfuhrumsatzsteuer",
       "geldverkehr",
       "wareneinkauf",
+      "bezugsnebenkosten", // #3374
+      "zoelle", // #3601
       "fremdleistung",
       "kfzSteuer",
       "privatentnahme",

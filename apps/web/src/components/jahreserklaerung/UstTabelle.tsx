@@ -1,6 +1,7 @@
 import { berichtigung15aSummen, formatDeduction, formatEuro, isKapitalgesellschaft } from "@haben/core";
 import { jahresergebnisFakt } from "../../lib/elster.ts";
 import { Berichtigung15aBlock } from "./Berichtigung15a.tsx";
+import { ScrollTable } from "../ScrollTable.tsx";
 import { Block } from "./Block.tsx";
 import { Row } from "./Row.tsx";
 import type { Data } from "./typen.ts";
@@ -70,6 +71,7 @@ function UstZeilen({ ust }: { ust: Data["ust"] }) {
       <tbody>
         <Row label="Umsätze zu 19 %" extra={formatEuro(f.base19)} value={formatEuro(f.tax19)} />
         <Row label="Umsätze zu 7 %" extra={formatEuro(f.base7)} value={formatEuro(f.tax7)} />
+        {(f.base0 ?? 0) !== 0 && <Row label="Umsätze zu 0 % (Photovoltaik, § 12 Abs. 3 UStG)" extra={formatEuro(f.base0!)} value={formatEuro(0)} />}
         {(f.kz41 ?? 0) !== 0 && <Row label="Steuerfreie innergemeinschaftliche Lieferungen" kz="41" extra={formatEuro(f.kz41!)} value="–" />}
         {(f.kz43 ?? 0) !== (f.kz43Nr2bis7 ?? 0) && (
           <Row label="Ausfuhrlieferungen (§ 4 Nr. 1 Buchst. a UStG)" kz="43" extra={formatEuro((f.kz43 ?? 0) - (f.kz43Nr2bis7 ?? 0))} value="–" />
@@ -101,7 +103,7 @@ function UstZeilen({ ust }: { ust: Data["ust"] }) {
         {(f.kz45 ?? 0) !== 0 && <Row label="Nicht steuerbare Umsätze (Drittland)" kz="45" extra={formatEuro(f.kz45!)} value="–" />}
         {(f.kz50 ?? 0) !== 0 && (
           <Row
-            label="Minderung der Bemessungsgrundlage bei Forderungsausfall (in den Umsätzen zu 19 und 7 % enthalten)"
+            label="Minderung der Bemessungsgrundlage bei Forderungsausfall (in den Umsätzen zu 19, 7 und 0 % enthalten)"
             kz="650"
             extra={formatEuro(f.kz50!)}
             value="–"
@@ -122,41 +124,34 @@ function UstZeilen({ ust }: { ust: Data["ust"] }) {
 }
 
 /**
- * Habens Rechnung zur Umsatzsteuererklärung: zuerst die Summen, die Einzelzeilen mit Kennzahl dahinter eingeklappt (#1253).
+ * Habens Rechnung zur Umsatzsteuererklärung: die Einzelzeilen mit Kennzahl eingeklappt, darunter die Summen (#1253).
  * Habens Rechnung bleibt stehen, auch wenn erklärte Zeilen vorliegen: was fehlt, kommt von hier (#869, #997).
  */
 export function UstTabelle({ data }: { data: Data }) {
   const { ust } = data;
   return (
-    <div className="stack" style={{ gap: 12 }}>
-      <div>
-        {Object.keys(ust.erklaert).length > 0 && <div className="section-label">Habens Rechnung aus den Buchungen, zum Vergleich mit den erklärten Zeilen</div>}
-        <table className="report-table stack-table">
-          <thead>
-            <tr>
-              <th scope="col">Zeile</th>
-              <th scope="col" className="num">
-                Betrag
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {/* Wie „Erstattung“: die Richtung steht in der Beschriftung, die Zeilen mit Kennzahl behalten das Vorzeichen (#1412) */}
-            <Row label={ust.steuer >= 0 ? "Umsatzsteuer" : "Überschuss"} value={formatEuro(Math.abs(ust.steuer))} total />
-            <UstSummen anzeige={ust.anzeige} />
-          </tbody>
-        </table>
-      </div>
-      <Block id="ust-zeilen" title="Zeilen mit Kennzahl" summary="Umsätze und Vorsteuer">
+    <div>
+      {Object.keys(ust.erklaert).length > 0 && <div className="section-label">Habens Rechnung aus den Buchungen, zum Vergleich mit den erklärten Zeilen</div>}
+      {/* Wie „Erstattung“: die Richtung steht in der Beschriftung, die Einzelposten behalten das Vorzeichen (#1412) */}
+      <Block
+        id="ust-zeilen"
+        title={ust.steuer >= 0 ? "Umsatzsteuer" : "Überschuss"}
+        summary={<span className="amount">{formatEuro(Math.abs(ust.steuer))}</span>}
+      >
         <UstZeilen ust={ust} />
+        <p className="small muted">
+          Bemessungsgrundlagen in vollen Euro, die Steuer daraus wie in der Voranmeldung.{" "}
+          {data.versteuerung === "ist" ? "Ist-Versteuerung" : "Soll-Versteuerung"}.
+          {/* Privatnutzung als unentgeltliche Wertabgabe bucht Haben nur im Einzelunternehmen (docs/anlagen.md) */}
+          {!isKapitalgesellschaft(data.rechtsform) && " Die Privatnutzung von Firmenwagen und Fahrrädern ist in den Umsätzen zu 19 % enthalten."}
+        </p>
       </Block>
-      {/* Die Fußnote gehört zu den Zeilen, deshalb vor dem Formular nach § 15a */}
-      <p className="small muted" style={{ margin: 0 }}>
-        Bemessungsgrundlagen in vollen Euro, die Steuer daraus wie in der Voranmeldung. {data.versteuerung === "ist" ? "Ist-Versteuerung" : "Soll-Versteuerung"}
-        .{/* Privatnutzung als unentgeltliche Wertabgabe bucht Haben nur im Einzelunternehmen (docs/anlagen.md) */}
-        {!isKapitalgesellschaft(data.rechtsform) && " Die Privatnutzung von Firmenwagen und Fahrrädern ist in den Umsätzen zu 19 % enthalten."}
-      </p>
       <Berichtigung15aBlock data={data} />
+      <ScrollTable className="report-table">
+        <tbody>
+          <UstSummen anzeige={ust.anzeige} />
+        </tbody>
+      </ScrollTable>
     </div>
   );
 }

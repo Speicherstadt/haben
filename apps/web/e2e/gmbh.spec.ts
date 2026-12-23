@@ -1,41 +1,32 @@
-import { kontensuchePruefen } from "./kontensuche.ts";
-import { waehleKategorie } from "./kategorie.ts";
-import { filePickerPruefen } from "./dateiauswahl.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { FORM01 } from "@haben/core";
-import { bestaetigen, fragenUeberspringen, faktenZeigen, kundeWaehlen, ueberSchnellsuche } from "./einrichtung.ts";
-import { currentDay, currentYear, vorschauAnheften } from "./daten.ts";
-import { anzahlungsbilanzPruefen } from "./anzahlung-bilanz.ts";
-import { ericSenden, vermerkKarte } from "./elster-senden.ts";
-import { amHandy, perTastaturBisSpalte } from "./handy-tabelle.ts";
-import { aufNetto, nettoEintragen, nettoFeld } from "./beleg-positionen.ts";
-import { bezeichnungFeld } from "./positionen.ts";
-import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
-import { optionList, pickOption } from "./pick-option.ts";
-
+import { abzugSichern } from "./abzug.ts";
+import { currentYear } from "./daten.ts";
+import { bestaetigen, durchlaufSeite, faktenZeigen, fragenUeberspringen, umzugSchritt } from "./einrichtung.ts";
+import { ericSenden, offenePunkte } from "./elster-senden.ts";
+import { kontensuchePruefen } from "./kontensuche.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 /**
  * Eine GmbH in eigener, leerer Datenbank (Projekt „gmbh“ in playwright.config.ts, eigener Server): einrichten mit
- * Rechtsform und SKR04, dann was nur eine Kapitalgesellschaft hat, etwa manuelle Buchungen. Der Durchlauf in
- * app.spec.ts ist ein Einzelunternehmen; die Rechtsform ist ab der ersten Buchung fest.
+ * Rechtsform und SKR04 und den Abzug sichern, mit dem gmbh-lohn.spec.ts beginnt (e2e/abzug.ts). Danach was nur eine
+ * Kapitalgesellschaft hat: manuelle Buchungen, Eröffnung, Jahresabschluss mit Hinterlegung, Körperschaft- und
+ * Gewerbesteuer, Ausschüttungen und Archiv aus DATEV; mit diesem Stand („buchhaltung“) beginnen gmbh-geschaeftsbrief.spec.ts
+ * und gmbh-abschluss.spec.ts. Läuft neben ablauf in der ersten Phase, die Abschnitte starten erst danach. Der Durchlauf
+ * in app.spec.ts ist ein Einzelunternehmen.
  */
 
 test.describe.configure({ mode: "serial" });
 
 const SETUP_CODE = "e2e-einrichtungscode";
 const USER = { name: "Erika Gesellschafter", email: "erika@example.com", password: "ein-sehr-langes-gmbh-passwort" };
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
 let page: Page;
-const pageErrors: string[] = [];
+let pageErrors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
-  // axe braucht einen eigenen Kontext, nicht browser.newPage()
-  const context = await browser.newContext();
-  await vorschauAnheften(context);
-  page = await context.newPage();
-  page.on("pageerror", (error) => pageErrors.push(error.message));
+  // Eigener Kontext, dessen Sitzung abzugSichern für die Abschnitte sichert
+  ({ page, pageErrors } = await durchlaufSeite(browser));
 });
 
 test.afterAll(async () => {
@@ -44,11 +35,6 @@ test.afterAll(async () => {
 });
 
 const go = (path: string) => gehe(page, path);
-
-async function axe() {
-  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${v.help} → ${n.target.join(" ")}`));
-}
 
 test("Einrichtung als GmbH mit SKR04", async () => {
   await go("/");
@@ -68,7 +54,9 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await expect(vorFestschreiben.getByRole("link", { name: "Firmendaten ergänzen" })).toHaveAttribute("href", "/einstellungen?bereich=firma");
   // Die Jahreserklärung führt mit „Zu den Firmendaten“ direkt ins erste leere Feld, auch weiter unten ins Bild
   await go("/jahreserklaerung");
-  await page.getByRole("link", { name: "Zu den Firmendaten" }).first().click();
+  const { knopf, punkte } = offenePunkte(page, "Umsatzsteuererklärung");
+  await knopf.click();
+  await punkte.getByRole("link", { name: "Zu den Firmendaten" }).first().click();
   const firma = page.getByRole("form", { name: "Firmendaten" });
   await expect(firma.getByLabel("Name", { exact: true })).toBeFocused();
   await go("/einstellungen?bereich=firma&feld=steuernummer");
@@ -114,52 +102,23 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toHaveCount(0);
   await go(`/jahreserklaerung/${currentYear() - 1}`);
-  await expect(page.getByRole("heading", { name: /^Umsatzsteuererklärung/ }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Anlage EÜR/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Einkommensteuererklärung/ })).toHaveCount(0);
 });
 
-test("Sphären an KOST1 erfassen, auswerten und wieder ausschalten (#497)", async () => {
-  await go("/einstellungen?bereich=konten");
-  const karte = page.getByRole("region", { name: "Kostenstellen", exact: true });
-  const schalter = karte.getByRole("checkbox", { name: /Sphären erfassen/ });
-  const neu = karte.getByRole("form", { name: "Neue Kostenstelle" });
-  const auswahl = neu.getByRole("combobox", { name: "Sphäre" });
-  await expect(auswahl).toHaveCount(0);
-  await schalter.check();
-  await expect(karte.getByText("Sphären eingeschaltet.")).toBeVisible();
-  const feld = neu.getByRole("combobox", { name: "DATEV-Feld" });
-  await pickOption(feld, "KOST2");
-  await expect(auswahl).toHaveCount(0);
-  await pickOption(feld, "KOST1");
-  await pickOption(auswahl, "Ideeller Bereich");
-  await neu.getByLabel("Kennung").fill("KULTUR");
-  await neu.getByLabel("Name", { exact: true }).fill("Kulturverein");
-  await neu.getByRole("button", { name: "Kostenstelle anlegen" }).click();
-  await expect(karte.getByText("KOST1 · KULTUR")).toBeVisible();
-
-  await pickOption(auswahl, "Sammelposten");
-  await neu.getByLabel("Kennung").fill("9");
-  await neu.getByLabel("Name", { exact: true }).fill("Gemeinsame Kosten");
-  await neu.getByRole("button", { name: "Kostenstelle anlegen" }).click();
-  await expect(karte.getByText("KOST1 · 9")).toBeVisible();
-
-  await go("/auswertungen");
-  await page.getByRole("link", { name: "Sphären", exact: true }).click();
-  await page.getByRole("link", { name: "Ideeller Bereich", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Buchungen · Ideeller Bereich" })).toBeVisible();
-  const adresse = page.url();
-
-  await go("/einstellungen?bereich=konten");
-  await karte.getByRole("button", { name: "Kostenstelle KOST1 KULTUR archivieren" }).click();
-  await expect(karte.getByRole("button", { name: "Kostenstelle KOST1 KULTUR wieder aktivieren" })).toBeVisible();
-  await schalter.uncheck();
-  await expect(karte.getByText("Sphären ausgeschaltet.")).toBeVisible();
-  await expect(karte.getByText("Ideeller Bereich", { exact: true })).toHaveCount(0);
-  await go(adresse);
-  await expect(page.getByRole("heading", { name: /^Auswertungen / })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sphären", exact: true })).toHaveCount(0);
+test("Abzug für gmbh-lohn sichern", async () => {
+  await abzugSichern("gmbh", page.context());
 });
+
+// Name des Kontos aus der Einrichtung oben
+const GESELLSCHAFTERIN = "Erika Gesellschafter";
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+
+async function axe() {
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${v.help} → ${n.target.join(" ")}`));
+}
 
 test("Manuelle Buchung: Konten nach Namen suchen, auswählen und leeren", async () => {
   await go("/buchungen/neu");
@@ -468,9 +427,14 @@ test("Hinterlegung: Registerangaben in den Firmendaten, Bilanz des Vorjahres als
 test("Jahreserklärung der GmbH: Körperschaft- und Gewerbesteuer, Anteilseigner erfassen", async () => {
   const year = currentYear() - 1;
   await go(`/jahreserklaerung/${year}`);
-  await expect(page.getByRole("heading", { name: "Körperschaftsteuererklärung", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Gewerbesteuererklärung", exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: /^Körperschaftsteuererklärung/ }).first()).toContainText("Die Anteilseigner fehlen.");
+  await expect(page.getByRole("region", { name: "Gewerbesteuererklärung", exact: true })).toBeVisible();
+  const { knopf, punkte } = offenePunkte(page, "Körperschaftsteuererklärung");
+  await knopf.click();
+  await expect(punkte).toContainText("Die Anteilseigner fehlen.");
+  // Der Link führt zu den Angaben auf derselben Seite und schließt das Popover
+  await punkte.getByRole("link", { name: "Zu den Angaben" }).click();
+  await expect(punkte).toBeHidden();
+  await expect(page.locator("#kapg-angaben")).toBeInViewport();
 
   const form = page.getByRole("form", { name: "Angaben zur Körperschaft- und Gewerbesteuererklärung" });
   await form.getByRole("button", { name: "Anteilseigner hinzufügen" }).click();
@@ -479,7 +443,7 @@ test("Jahreserklärung der GmbH: Körperschaft- und Gewerbesteuer, Anteilseigner
   const name = form.getByLabel("Name Anteilseigner 1");
   await expect(name).toHaveAccessibleDescription("Trag den Namen ein.");
   await expect(name).toBeFocused();
-  await name.fill(USER.name);
+  await name.fill(GESELLSCHAFTERIN);
   await form.getByLabel("Straße und Hausnummer Anteilseigner 1").fill("Hafenallee 3");
   await form.getByLabel("PLZ und Ort Anteilseigner 1").fill("28217 Bremen");
   const nummer = form.getByLabel("Identifikationsnummer oder Steuernummer Anteilseigner 1");
@@ -579,7 +543,7 @@ test("Ausschüttung mit Gewinnvortrag buchen, Steuerbescheinigung des Gesellscha
   await expect(bescheinigungen).toContainText("Gib jedem Gesellschafter seine Bescheinigung");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    bescheinigungen.getByRole("link", { name: `Steuerbescheinigung ${USER.name} (PDF)` }).click(),
+    bescheinigungen.getByRole("link", { name: `Steuerbescheinigung ${GESELLSCHAFTERIN} (PDF)` }).click(),
   ]);
   expect(download.suggestedFilename()).toBe(`Steuerbescheinigung-${heute}-Erika-Gesellschafter.pdf`);
   const pdf = await readFile((await download.path())!);
@@ -617,7 +581,9 @@ test("Archiv: Abschluss eines alten Jahres aus dem DATEV-Stapel", async () => {
     `1190,00;"S";"EUR";;;;1800;4400;"";1503;"RE-1";"";;"Rechnung RE-1"`,
   ].join("\r\n");
 
-  await go("/archiv");
+  await go("/einstellungen?bereich=import");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Exporte ablegen");
   await page.getByLabel("Dateien für das Archiv").setInputFiles({ name: `EXTF_Buchungsstapel_${year}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
   await page.getByRole("button", { name: "Ins Archiv legen" }).click();
   await expect(page.getByText(`EXTF_Buchungsstapel_${year}.csv: archiviert, 3 Buchungen übernommen.`)).toBeVisible();
@@ -669,7 +635,9 @@ test("Archiv: ein Jahr aus der Kanzlei in einem Upload, auch wenn sich die Stape
     await page.getByRole("button", { name: "Ins Archiv legen" }).click();
   };
 
-  await go("/archiv");
+  await go("/einstellungen?bereich=import");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Exporte ablegen");
   await hochladen(februar, januar, lohn);
   await expect(page.getByText("DTVF_SV_02.csv: archiviert, 2 Buchungen übernommen.")).toBeVisible();
   await expect(page.getByText("DTVF_SV_01.csv: archiviert, 1 Buchung übernommen.")).toBeVisible();
@@ -699,7 +667,9 @@ test("Eröffnung aus der Schlussbilanz des DATEV-Stapels: prüfen, bestätigen, 
     `300,00;"S";"EUR";;;;9000;3510;"";0101;"";"";;"Eröffnung Gesellschafter"`,
     `1190,00;"S";"EUR";;;;10000;4400;"";1503;"RE-7";"";;"Rechnung RE-7"`,
   ].join("\r\n");
-  await go("/archiv");
+  await go("/einstellungen?bereich=import");
+  await page.getByRole("link", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Exporte ablegen");
   await page.getByLabel("Dateien für das Archiv").setInputFiles({ name: `EXTF_Buchungsstapel_${schluss}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
   await page.getByRole("button", { name: "Ins Archiv legen" }).click();
   await expect(page.getByText(`EXTF_Buchungsstapel_${schluss}.csv: archiviert, 5 Buchungen übernommen.`)).toBeVisible();
@@ -756,1031 +726,10 @@ test("Die Rechtsform ist nach der ersten Buchung fest", async () => {
   await expect(page.getByRole("form", { name: "Firmendaten" }).getByLabel("Rechtsform")).toBeDisabled();
 });
 
-test("Beleg stornieren und neu erfassen: Gegenbuchung, Hinweis am Beleg, Entwurf mit derselben Datei", async ({ browser }) => {
-  const shot = await browser.newPage({ viewport: { width: 620, height: 400 } });
-  await shot.setContent(`<body style="font: 14px sans-serif; padding: 40px"><h2>Codewerk Lizenzen GmbH</h2>
-    <p>Rechnung L-4711</p><p>Lizenz 100,00 € · USt 19 % 19,00 € · Gesamt 119,00 €</p></body>`);
-  const jpeg = await shot.screenshot({ type: "jpeg", quality: 80 });
-  await shot.close();
-
-  await go("/belege");
-  await page.locator("input[type=file][multiple]").setInputFiles([{ name: "lizenz.jpg", mimeType: "image/jpeg", buffer: jpeg }]);
-  await expect(page.getByText("lizenz.jpg: abgelegt.")).toBeVisible();
-  await page
-    .getByRole("link", { name: /lizenz\.jpg/ })
-    .first()
-    .click();
-  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  const original = page.url();
-  await page.getByLabel("Lieferant", { exact: true }).fill("Codewerk Lizenzen GmbH");
-  await page.getByLabel("Rechnungsnummer").fill("L-4711");
-  await page.getByLabel("Belegdatum").fill(currentDay());
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
-  // Wie im Anlass (#237): der Bruttobetrag im Feld „Netto“
-  await nettoEintragen(page, "119,00");
-  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
-  await bestaetigen(page, "Buchen");
-  await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
-
-  await page.getByRole("button", { name: "Beleg stornieren" }).click();
-  await expect(page.getByRole("dialog")).toContainText(/bucht den Beleg zum \d{2}\.\d{2}\.\d{4} zurück/);
-  await page.getByLabel("Grund (optional)").fill("Brutto als Netto erfasst");
-  await faktenZeigen(page, "Betrag");
-  await bestaetigen(page, "Stornieren");
-  await expect(page.getByText(/Storniert mit einer Gegenbuchung zum .* Grund: Brutto als Netto erfasst/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Gegenbuchung", exact: true })).toBeVisible();
-  await expect(page.locator(".page-head").getByText("Storniert", { exact: true })).toBeVisible();
-  expect(await axe(), "/belege/… storniert").toEqual([]);
-
-  await page.getByRole("button", { name: "Neu erfassen" }).click();
-  await page.waitForURL((url) => url.href !== original && /belege\/[0-9a-f-]{36}$/.test(url.pathname));
-  await warteAufSeite(page);
-  await expect(page.getByText("Neu erfasst aus einem")).toBeVisible();
-  await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Codewerk Lizenzen GmbH");
-  await aufNetto(page);
-  await expect(nettoFeld(page)).toHaveValue("119,00");
-  await nettoEintragen(page, "100,00");
-  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
-  await bestaetigen(page, "Buchen");
-  await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
-
-  // Der stornierte Beleg führt jetzt zur Neuerfassung
-  await go(new URL(original).pathname);
-  await expect(page.getByRole("link", { name: "Zur Neuerfassung" })).toBeVisible();
-  await page.getByRole("link", { name: "Gegenbuchung", exact: true }).click();
-  await page.waitForURL(/\/buchungen/);
-  await expect(page.getByText(/Storno: Beleg L-4711/)).toBeVisible();
+test("Keine Fehler im Browser", async () => {
+  expect(pageErrors).toEqual([]);
 });
 
-test("Geschäftsbrief (§ 35a GmbHG): Geschäftsführer in den Firmendaten, Pflichtangaben im Fuß der Rechnung und im XML", async () => {
-  // Registergericht und -nummer stehen seit der Hinterlegung in den Firmendaten, die Geschäftsführung fehlt noch
-  await go("/einstellungen");
-  const firma = page.getByRole("form", { name: "Firmendaten" });
-  await expect(firma.locator("#letter-issues")).toContainText("Für Rechnungen und Geschäftsbriefe fehlt noch (§ 35a GmbHG): Geschäftsführer fehlt.");
-
-  await go("/kontakte/neu");
-  await page.getByLabel("Name oder Firma").fill("Hafenkontor Logistik GmbH");
-  await page.getByLabel("Straße und Hausnummer").fill("Kaiserkai 7");
-  await page.getByLabel("PLZ").fill("20457");
-  await page.getByLabel("Ort").fill("Hamburg");
-  await page.getByRole("button", { name: "Kontakt anlegen" }).click();
-  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
-
-  // Fehlende Angaben sind ein Hinweis, keine Sperre (eine Vor-GmbH hat noch keine Registernummer)
-  await go("/rechnungen/neu");
-  await expect(page.locator("#letter-issues")).toContainText("Pflichtangaben für Geschäftsbriefe unvollständig (§ 35a GmbHG): Geschäftsführer fehlt.");
-  await expect(page.locator("#letter-issues").getByRole("link", { name: "Firmendaten ergänzen" })).toHaveAttribute(
-    "href",
-    "/einstellungen?bereich=firma#company-register",
-  );
-  await kundeWaehlen(page, "Hafenkontor Logistik GmbH · Hamburg");
-  await bezeichnungFeld(page, 1).fill("Softwarewartung");
-  await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500");
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  const entwurf = new URL(page.url()).pathname;
-
-  await go("/einstellungen");
-  await firma.getByRole("textbox", { name: /^Geschäftsführer/ }).fill("E. Gesellschafter");
-  await firma.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-  await expect(firma.locator("#letter-issues")).toContainText("„E. Gesellschafter“: Familienname und ausgeschriebener Vorname");
-  await firma.getByRole("textbox", { name: /^Geschäftsführer/ }).fill("Erika Gesellschafter");
-  await firma.getByRole("button", { name: "Speichern" }).click();
-  await expect(firma.locator("#letter-issues")).toHaveCount(0);
-  expect(await axe(), "/einstellungen Geschäftsführer").toEqual([]);
-
-  const fuss = "Sitz der Gesellschaft: Bremen · Registergericht: Amtsgericht Bremen, HRB 12345 HB · Geschäftsführung: Erika Gesellschafter";
-  await go(entwurf);
-  await expect(page.locator("#letter-issues")).toHaveCount(0);
-  await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(fuss);
-  expect(await axe(), "/rechnungen/… Entwurf der GmbH").toEqual([]);
-  await page.getByRole("button", { name: "Festschreiben" }).click();
-  await bestaetigen(page, "Festschreiben");
-  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
-
-  const id = entwurf.split("/").pop();
-  // EN 16931: Registernummer als BT-30, Pflichtangaben als BT-33 (in CII die Description des Verkäufers)
-  const xml = await (await page.request.get(`/api/rechnung/${id}/xml`)).text();
-  expect(xml).toContain(`<ram:Description>${fuss}</ram:Description>`);
-  expect(xml).toMatch(/<ram:SpecifiedLegalOrganization>\s*<ram:ID>HRB 12345 HB<\/ram:ID>/);
-  const pdf = await (await page.request.get(`/api/rechnung/${id}/pdf`)).body();
-  expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-});
-
-test("Fußzeile der GmbH (#1651): Pflichtangaben in der Vorschau, Platzhalter alle oder keiner, Stelle wählbar, eigene Spalten bleiben", async () => {
-  await go("/einstellungen?bereich=gestaltung");
-  const karte = page.getByRole("region", { name: "Fußzeile" });
-  const vorschau = karte.locator(".footer-preview");
-  const stelle = karte.getByRole("group", { name: "Stelle der Registerangaben" });
-  const speichern = karte.getByRole("button", { name: "Fußzeile speichern" });
-  // Auch ohne eigene Fußzeile: Klar setzt die Angaben als vierte Spalte
-  await expect(vorschau).toContainText("Registergericht: Amtsgericht Bremen, HRB 12345 HB");
-  await expect(vorschau.locator(".footer-columns > div")).toHaveCount(4);
-
-  await karte.getByLabel("Eigene Fußzeile").check();
-  await karte.getByRole("button", { name: "4", exact: true }).click();
-  await karte.getByLabel("Spalte 4", { exact: true }).fill("{telefon}");
-  await expect(karte.getByRole("alert")).toContainText("Kürze auf 3 Spalten");
-  await expect(speichern).toBeDisabled();
-  await stelle.getByRole("button", { name: "Als Zeile darunter" }).click();
-  await expect(karte.getByRole("alert")).toHaveCount(0);
-  await expect(vorschau.locator(".footer-columns > div")).toHaveCount(4);
-  await expect(vorschau.locator(".footer-preview-legal")).toContainText("Geschäftsführung: Erika Gesellschafter");
-
-  await karte.getByLabel("Spalte 4", { exact: true }).fill("Sitz {sitz}");
-  await expect(karte.getByRole("alert")).toContainText(
-    "es fehlen {rechtsform}, {registergericht}, {registernummer}, {geschaeftsfuehrung} und {aufsichtsratsvorsitz}",
-  );
-  await expect(speichern).toBeDisabled();
-  await karte
-    .getByLabel("Spalte 4", { exact: true })
-    .fill("{rechtsform} Sitz {sitz}\n{registergericht} {registernummer}\nGF {geschaeftsfuehrung}\n{aufsichtsratsvorsitz}");
-  await expect(karte.getByRole("alert")).toHaveCount(0);
-  await expect(stelle.getByRole("button", { name: "Als Spalte" })).toBeDisabled();
-  // Das Feld wächst mit, keine umbrochene Zeile ist weggescrollt
-  await expect
-    .poll(() => karte.getByLabel("Spalte 4", { exact: true }).evaluate((feld: HTMLTextAreaElement) => feld.scrollHeight - feld.clientHeight))
-    .toBeLessThanOrEqual(1);
-  await expect(karte.getByText("Steht in deiner Fußzeile")).toBeVisible();
-  await expect(vorschau).toContainText("GF Erika Gesellschafter");
-  await expect(vorschau).not.toContainText("Registergericht:");
-  expect(await axe(), "/einstellungen Fußzeile der GmbH").toEqual([]);
-  await speichern.click();
-  await expect(karte.getByRole("status").last()).toContainText("Fußzeile gespeichert");
-
-  // Aus und wieder an: Der Text ist noch da. Erst neu laden, sonst überholt der neue Stand vom Server den Klick
-  await go("/einstellungen?bereich=gestaltung");
-  await karte.getByLabel("Eigene Fußzeile").uncheck();
-  await mitServerAufrufen(page, () => speichern.click());
-  await expect(karte.getByRole("status").last()).toContainText("Fußzeile gespeichert");
-  await go("/einstellungen?bereich=gestaltung");
-  await expect(vorschau).toContainText("Registergericht: Amtsgericht Bremen");
-  await karte.getByLabel("Eigene Fußzeile").check();
-  await expect(karte.getByLabel("Spalte 4", { exact: true })).toHaveValue(/GF \{geschaeftsfuehrung\}/);
-
-  await karte.getByLabel("Eigene Fußzeile").uncheck();
-  await stelle.getByRole("button", { name: "Wie im Layout" }).click();
-  await speichern.click();
-  await expect(karte.getByRole("status").last()).toContainText("Fußzeile gespeichert");
-});
-
-test("Restlaufzeiten und Vermerke: Gesellschafter-Verrechnungskonto, vorschlagen und bestätigen", async () => {
-  const year = currentYear();
-  // Seit der Eröffnung aus dem DATEV-Stapel steht der Gesellschafter mit 300 € unter den Verbindlichkeiten
-  await go(`/abschluss/${year}`);
-  const passiva = page.getByRole("region", { name: `Passiva zum 31.12.${year}` });
-  // § 42 Abs. 3 GmbHG: ohne Bestätigung schon da; Restlaufzeiten (§ 268 Abs. 5 HGB) erst nach der Bestätigung
-  await expect(passiva.getByRole("row", { name: "davon gegenüber Gesellschaftern" })).toBeVisible();
-  await expect(passiva).not.toContainText("davon mit einer Restlaufzeit");
-
-  const rlz = page.getByRole("form", { name: `Restlaufzeiten ${year}` });
-  await expect(rlz).toContainText("Noch nicht bestätigt.");
-  await expect(rlz).toContainText("§ 271 Abs. 1 BGB");
-  const feld = rlz.getByLabel(`Konto 3510 zum 31.12.${year}: davon Restlaufzeit von mehr als einem Jahr`);
-  await expect(feld).toHaveValue("0,00");
-  // Vorjahresspalte: der Stand der Eröffnung
-  await expect(rlz.getByLabel(`Konto 3510 zum 31.12.${year - 1}: davon Restlaufzeit von mehr als einem Jahr`)).toHaveValue("0,00");
-  expect(await axe(), `/abschluss/${year} Restlaufzeiten`).toEqual([]);
-
-  // 100 € hat der Gesellschafter bis nach dem Folgejahr gestundet
-  await feld.fill("100,00");
-  await rlz.getByRole("button", { name: "Restlaufzeiten bestätigen" }).click();
-  await expect(page.getByText("Restlaufzeiten bestätigt.")).toBeVisible();
-  await expect(passiva.getByRole("row", { name: "davon mit einer Restlaufzeit von mehr als einem Jahr" })).toContainText("100,00");
-  await expect(passiva.getByRole("row", { name: "davon mit einer Restlaufzeit bis zu einem Jahr" })).toBeVisible();
-  await expect(rlz).toContainText("Zuletzt bestätigt am");
-  expect(await axe(), `/abschluss/${year} Restlaufzeiten bestätigt`).toEqual([]);
-});
-
-// Breite Tabellen scrollen am Handy in einem Rahmen, der den Fokus annimmt (#2109); die Daten stammen aus den Tests davor
-test("Am Handy: Tabellen der GmbH per Tastatur scrollbar und ohne axe-Verstöße", async () => {
-  const year = currentYear();
-  const archiv = `/archiv?ansicht=buchungen&jahr=${year - 3}`;
-  await amHandy(page, async () => {
-    await go(archiv);
-    const karte = page.getByRole("region", { name: `DATEV-Buchungen ${year - 3}`, exact: true });
-    await perTastaturBisSpalte(
-      page,
-      page.getByRole("search", { name: "DATEV-Buchungen filtern" }).getByRole("link", { name: "Nur ohne passenden Beleg" }),
-      karte.getByRole("region", { name: `Buchungen des DATEV-Stapels ${year - 3}` }),
-      "Haben",
-    );
-    for (const path of [archiv, `/abschluss/${year}`, `/abschluss/${year - 1}`, `/jahreserklaerung/${year}`]) {
-      await go(path);
-      expect.soft(await axe(), `Handy ${path}`).toEqual([]);
-    }
-  });
-});
-
-/*
- * Lohn im laufenden Monat: Der Test „Jahresabschluss“ schließt das Vorjahr ab, und die Abrechnung bucht am Monatsende. Ein
- * fester Monat läge ab dem Folgejahr im abgeschlossenen Jahr, das Festschreiben schlüge fehl. Die Beträge hängen vom
- * Programmablaufplan des Jahres ab: BMF-Steuerrechner, 6.000 € in Klasse I ohne Renten- und Arbeitslosenversicherung,
- * KVZ 2,9 %, kinderlos, evangelisch.
- */
-const LOHN_BMF: Record<number, { lohnsteuer: string; kirchensteuer: string; auszahlung: string; gesamt: string }> = {
-  // gesamt: Kz 83 der Lohnsteuer-Anmeldung, Lohnsteuer und Kirchensteuer (kein Soli unter der Freigrenze)
-  2026: { lohnsteuer: "1.289,33", kirchensteuer: "116,03", auszahlung: "4.594,64", gesamt: "1.405,36" },
-};
-const [lohnJahr, lohnMonat, lohnTag] = currentDay().split("-").map(Number) as [number, number, number];
-const mm = String(lohnMonat).padStart(2, "0");
-const lohnMonatsname = new Date(lohnJahr, lohnMonat - 1, 1).toLocaleString("de-DE", { month: "long" });
-const lohnLetzter = new Date(lohnJahr, lohnMonat, 0).getDate();
-const zahlungTag = `${String(lohnTag).padStart(2, "0")}.${mm}.${String(lohnJahr).slice(2)}`;
-const lohnText = `Lohn ${lohnMonatsname} ${lohnJahr} · Erika Gesellschafter`;
-const lohnSeite = `/lohn?jahr=${lohnJahr}&monat=${lohnMonat}`;
-const buchungenSeite = `/buchungen?jahr=${lohnJahr}&monat=${lohnMonat}`;
-
-test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechnen, festschreiben und buchen, PDF, Lohnkonto, Auszahlung und Storno", async () => {
-  const bmf = LOHN_BMF[lohnJahr];
-  test.skip(!bmf, `Beträge für ${lohnJahr} aus dem BMF-Steuerrechner in LOHN_BMF ergänzen`);
-  await go(lohnSeite);
-  const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
-  await expect(nav.getByRole("group", { name: "Personal" }).getByRole("link", { name: "Lohn" })).toBeVisible();
-  await expect(page.getByText(/Noch keine Mitarbeiter\. Den ersten legst du mit „Mitarbeiter anlegen“ an/)).toBeVisible();
-  expect(await axe(), "/lohn ohne Mitarbeiter").toEqual([]);
-  await page.getByRole("link", { name: "Mitarbeiter anlegen" }).click();
-  await page.waitForURL("**/lohn/mitarbeiter/neu");
-  await warteAufSeite(page);
-  expect(await axe(), "/lohn/mitarbeiter/neu").toEqual([]);
-
-  const form = page.getByRole("form", { name: "Stammdaten des Mitarbeiters" });
-  await form.getByLabel("Vorname").fill("Erika");
-  await form.getByLabel("Nachname").fill("Gesellschafter");
-  await form.getByLabel("Straße und Hausnummer").fill("Lindenweg 1");
-  await form.getByLabel("PLZ").fill("28195");
-  await form.getByLabel("Ort", { exact: true }).fill("Bremen");
-  await form.getByLabel("Geburtsdatum").fill("1980-04-12");
-  await form.getByLabel("IBAN für die Auszahlung").fill("DE89 3704 0044 0532 0130 00");
-  await expect(form.getByLabel("Art der Beschäftigung")).toHaveValue("ggf");
-  await form.getByLabel("Monatsgehalt brutto in Euro").fill("6.000,00");
-  await form.getByLabel("Eintritt", { exact: true }).fill("2024-01-01");
-  await form.getByLabel("Statusfeststellung (§ 7a SGB IV)").selectOption("versicherungsfrei");
-  await form.getByLabel("Steuer-ID").fill("86095742719");
-  await form.getByLabel("Kirchensteuermerkmal").selectOption("ev");
-  await form.getByLabel("Zusatzbeitrag der Kasse in Prozent").fill("2,90");
-  await form.getByLabel(/Zuschlag für Kinderlose/).check();
-  await form.getByRole("button", { name: "Mitarbeiter anlegen" }).click();
-  await page.waitForURL(/\/lohn$/);
-
-  await go(lohnSeite);
-  const monat = page.getByRole("form", { name: `${lohnMonatsname} ${lohnJahr} abrechnen` });
-  await monat.getByLabel("Zahltag").fill(`${lohnJahr}-${mm}-28`);
-  await monat.getByRole("button", { name: "Monat abrechnen" }).click();
-  await expect(page.getByText("Ein Entwurf angelegt.")).toBeVisible();
-
-  const mitarbeiterin = page.getByRole("region", { name: "Erika Gesellschafter" });
-  const abrechnung = mitarbeiterin.getByRole("region", { name: new RegExp(`^1\\. Abrechnung Stufe A, Zahltag 28\\.${mm}\\.${lohnJahr}`) });
-  await expect(abrechnung.getByRole("row", { name: "Lohnsteuer" })).toContainText(`-${bmf!.lohnsteuer}`);
-  await expect(abrechnung.getByRole("row", { name: "Kirchensteuer" })).toContainText(`-${bmf!.kirchensteuer}`);
-  await expect(abrechnung.getByText("Entwurf", { exact: true })).toBeVisible();
-  expect(await axe(), "/lohn mit Entwurf").toEqual([]);
-  const entwurfPdf = await page.request.get((await abrechnung.getByRole("link", { name: "Entwurf ansehen (PDF)" }).getAttribute("href"))!);
-  expect((await entwurfPdf.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
-
-  await abrechnung.getByRole("button", { name: "Festschreiben" }).click();
-  await faktenZeigen(page, "Person", "Brutto", "Auszahlung");
-  await bestaetigen(page, "Festschreiben");
-  await expect(page.getByText("Abrechnung festgeschrieben.")).toBeVisible();
-  await expect(abrechnung.getByText("Festgeschrieben und gebucht", { exact: true })).toBeVisible();
-  const pdf = await page.request.get((await abrechnung.getByRole("link", { name: "Entgeltabrechnung (PDF)" }).getAttribute("href"))!);
-  expect(pdf.headers()["content-type"]).toBe("application/pdf");
-  expect((await pdf.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
-
-  // Lohnkonto des Jahres (§ 41 EStG) als CSV und PDF
-  const mitarbeiterLink = page.getByRole("link", { name: "Erika Gesellschafter", exact: true });
-  const id = (await mitarbeiterLink.getAttribute("href"))!.split("/").pop();
-  const csv = await (await page.request.get(`/api/lohn/lohnkonto/${id}/${lohnJahr}/csv`)).text();
-  expect(csv).toContain(`Lohnkonto;${lohnJahr}`);
-  expect(csv).toContain(`28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;6000,00;0,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`);
-  const konto = await page.request.get(`/api/lohn/lohnkonto/${id}/${lohnJahr}/pdf`);
-  expect((await konto.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
-
-  // Lohnsteuer-Anmeldung des Monats: Kennzahlen aus der festgeschriebenen Abrechnung, Ausfüllliste ohne Hersteller-ID, prüfen
-  await go(lohnSeite);
-  await page.getByRole("link", { name: "Lohnsteuer-Anmeldung" }).click();
-  await page.waitForURL(/\/lohn\/anmeldung\/\d{4}(-(\d{2}|Q[1-4]))?$/);
-  await go(`/lohn/anmeldung/${lohnJahr}-${mm}`);
-  const turnus = page.getByRole("region", { name: `Anmeldungszeitraum ${lohnJahr}` });
-  await turnus.getByLabel(`Anmeldungszeitraum ${lohnJahr}`).selectOption("monatlich");
-  await turnus.getByRole("button", { name: "Speichern" }).click();
-  await expect(turnus.getByText("Anmeldungszeitraum gespeichert.")).toBeVisible();
-  await expect(turnus.getByText("monatlich (festgelegt)")).toBeVisible();
-  const kennzahlen = page.getByRole("table", { name: `Kennzahlen ${lohnMonatsname} ${lohnJahr}` });
-  await expect(kennzahlen.getByRole("row", { name: /Summe der einzubehaltenden Lohnsteuer/ })).toContainText(bmf!.lohnsteuer);
-  await expect(kennzahlen.getByRole("row", { name: /Evangelische Kirchensteuer/ })).toContainText(bmf!.kirchensteuer);
-  await expect(kennzahlen.getByRole("row", { name: /Gesamtbetrag/ })).toContainText(bmf!.gesamt);
-  await expect(kennzahlen.getByRole("row", { name: /Zahl der Arbeitnehmer/ })).toContainText("1");
-  await expect(page.getByText(/Der Zeitraum endet erst am/)).toBeVisible();
-  const liste = page.getByRole("table", { name: "Ausfüllliste für Mein ELSTER" });
-  await expect(liste.getByRole("row", { name: /laufendes Jahr \(Kz 42\)/ })).toContainText(bmf!.lohnsteuer.replace(".", ""));
-  await (await ericSenden(page, "Anmeldung an das Finanzamt")).getByRole("button", { name: "Nur prüfen" }).click();
-  await expect(page.getByText("ERiC hat die Daten geprüft, keine Fehler.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Verlauf" }).locator(".verlauf-zeile", { hasText: "Prüfung" })).toContainText("OK");
-  expect(await axe(), "/lohn/anmeldung").toEqual([]);
-  await go("/fristen");
-  for (const alle of await page.getByRole("button", { name: /^Alle \d+ zeigen$/ }).all()) await alle.click();
-  await expect(page.getByText(`Lohnsteuer-Anmeldung ${lohnMonatsname} ${lohnJahr}`, { exact: true }).first()).toBeVisible();
-
-  // Buchung am Monatsende (SKR04): Geschäftsführergehalt an Verbindlichkeiten aus Lohn und Gehalt bzw. Lohn- und Kirchensteuer
-  await go(buchungenSeite);
-  const journal = page.getByRole("region", { name: "Buchungen" });
-  const lohnzeile = journal.getByRole("row").filter({ hasText: lohnText });
-  await expect(lohnzeile).toContainText(`${lohnLetzter}.${mm}.`);
-  await expect(lohnzeile.getByRole("link", { name: "Lohn" })).toBeVisible();
-  await expect(lohnzeile).toContainText("6024");
-  await expect(lohnzeile).toContainText("3720");
-  await expect(lohnzeile).toContainText("6.000,00");
-  await lohnzeile.getByRole("button", { name: "Buchungszeilen anzeigen" }).click();
-  await expect(journal.getByText("3730").first()).toBeVisible();
-  expect(await axe(), "/buchungen mit Lohn").toEqual([]);
-
-  // Auszahlung im Bankabgleich: Lohn/Gehalt an Mitarbeiter gleicht 3720 aus
-  const auszug =
-    "\ufeff" +
-    `"Girokonto";"DE89 3704 0044 0532 0130 00"\n""\n"Kontostand vom ${zahlungTag}:";"35.405,36 €"\n""\n` +
-    `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
-    `"${zahlungTag}";"${zahlungTag}";"Gebucht";"Nordlicht Software GmbH";"Erika Gesellschafter";"Gehalt ${mm}/${lohnJahr}";"Ausgang";"DE89370400440532013000";"-${bmf!.auszahlung}";"";"";""\n`;
-  await go("/bank");
-  await page
-    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
-    .setInputFiles([{ name: "lohn.csv", mimeType: "text/csv", buffer: Buffer.from(auszug) }]);
-  await expect(page.getByText(/1 neuer Umsatz|1 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
-  await go("/bank");
-  await page
-    .getByRole("link", { name: /Erika Gesellschafter/ })
-    .first()
-    .click();
-  await warteAufSeite(page);
-  await expect(page.getByRole("heading", { name: "Erika Gesellschafter" })).toBeVisible();
-  await page.getByRole("button", { name: "Direkt buchen" }).click();
-  await page.getByLabel("Buchen als").selectOption({ label: "Lohn/Gehalt an Mitarbeiter" });
-  expect(await axe(), "/bank Lohnzahlung").toEqual([]);
-  await page.getByRole("button", { name: "Buchen", exact: true }).click();
-  // Der einzige Umsatz bleibt ausgewählt, jetzt zugeordnet
-  await expect(page.getByRole("complementary", { name: "Zuordnung" }).getByRole("button", { name: "Aufheben" })).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Zuordnung" })).toContainText("Lohn/Gehalt");
-  await go(`/konten/3720?jahr=${lohnJahr}&zeitraum=jahr`);
-  await expect(page.getByRole("heading", { name: /3720/ })).toContainText("Verbindlichkeiten aus Lohn und Gehalt");
-  await expect(page.getByText(lohnText)).toBeVisible();
-  await expect(page.getByText(/Erika Gesellschafter · Lohn\/Gehalt/)).toBeVisible();
-
-  // Storno: die Abrechnung bleibt, daneben ein neuer Entwurf für denselben Monat; die Buchung wird gegengebucht
-  await go(lohnSeite);
-  await abrechnung.getByRole("button", { name: "Stornieren" }).click();
-  await page.getByRole("dialog").getByLabel("Grund des Stornos").fill("Gehalt rückwirkend geändert");
-  await faktenZeigen(page, "Person", "Brutto", "Auszahlung");
-  await bestaetigen(page, "Stornieren");
-  await expect(mitarbeiterin.getByText(/^Storniert am/)).toBeVisible();
-  await expect(mitarbeiterin.getByRole("region", { name: /Abrechnung Stufe A/ })).toHaveCount(2);
-  await expect(mitarbeiterin.getByText("Grund des Stornos: Gehalt rückwirkend geändert")).toBeVisible();
-  expect(await axe(), "/lohn nach Storno").toEqual([]);
-  await go(buchungenSeite);
-  const gegen = page
-    .getByRole("region", { name: "Buchungen" })
-    .getByRole("row")
-    .filter({ hasText: new RegExp(`Storno vom .*: ${lohnText}`) });
-  await expect(gegen).toContainText("Gegenbuchung");
-  await expect(gegen).toContainText("6.000,00");
-  await go(lohnSeite);
-
-  await mitarbeiterLink.click();
-  await page.waitForURL(/\/lohn\/mitarbeiter\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Erika Gesellschafter");
-  expect(await axe(), "/lohn/mitarbeiter/<id>").toEqual([]);
-});
-
-/*
- * Lohnsteuerbescheinigung im laufenden Jahr: Ein Geschäftsführer, der nur im Vormonat beschäftigt war, hat ein
- * abgeschlossenes Lohnkonto (§ 41b Abs. 1 EStG); Erika aus dem Test davor hat nach dem Storno nur einen Entwurf. Ab 2026 übermittelt Haben
- * nicht über ERiC (LSTMitteilung), sondern vermerkt die Übermittlung im ELSTER-Portal. Im Januar liegt der Vormonat im
- * abgeschlossenen Vorjahr: dann übersprungen.
- */
-test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck, Übermittlung im ELSTER-Portal vermerken, Frist, Stornierung", async () => {
-  const bmf = LOHN_BMF[lohnJahr];
-  test.skip(!bmf || lohnMonat === 1, `Im Januar oder ohne Beträge für ${lohnJahr} in LOHN_BMF`);
-  const vm = lohnMonat - 1;
-  const vmm = String(vm).padStart(2, "0");
-  const vmName = new Date(lohnJahr, vm - 1, 1).toLocaleString("de-DE", { month: "long" });
-  const vmLetzter = String(new Date(lohnJahr, vm, 0).getDate()).padStart(2, "0");
-
-  await go("/lohn/mitarbeiter/neu");
-  const form = page.getByRole("form", { name: "Stammdaten des Mitarbeiters" });
-  await form.getByLabel("Vorname").fill("Max");
-  await form.getByLabel("Nachname").fill("Kurzzeit");
-  await form.getByLabel("Straße und Hausnummer").fill("Am Deich 7");
-  await form.getByLabel("PLZ").fill("28199");
-  await form.getByLabel("Ort", { exact: true }).fill("Bremen");
-  await form.getByLabel("Geburtsdatum").fill("1975-09-30");
-  await form.getByLabel("IBAN für die Auszahlung").fill("DE89 3704 0044 0532 0130 00");
-  await form.getByLabel("Monatsgehalt brutto in Euro").fill("6.000,00");
-  await form.getByLabel("Eintritt", { exact: true }).fill(`${lohnJahr}-${vmm}-01`);
-  await form.getByLabel("Austritt (optional)").fill(`${lohnJahr}-${vmm}-${vmLetzter}`);
-  await form.getByLabel("Statusfeststellung (§ 7a SGB IV)").selectOption("versicherungsfrei");
-  await form.getByLabel("Steuer-ID").fill("47291830467");
-  await form.getByLabel("Kirchensteuermerkmal").selectOption("ev");
-  await form.getByLabel("Zusatzbeitrag der Kasse in Prozent").fill("2,90");
-  await form.getByLabel(/Zuschlag für Kinderlose/).check();
-  await form.getByRole("button", { name: "Mitarbeiter anlegen" }).click();
-  await page.waitForURL(/\/lohn$/);
-
-  // Vormonat abrechnen: Max festschreiben, Erikas Entwurf wieder löschen
-  await go(`/lohn?jahr=${lohnJahr}&monat=${vm}`);
-  const monat = page.getByRole("form", { name: `${vmName} ${lohnJahr} abrechnen` });
-  await monat.getByLabel("Zahltag").fill(`${lohnJahr}-${vmm}-28`);
-  await monat.getByRole("button", { name: "Monat abrechnen" }).click();
-  await expect(page.getByText("2 Entwürfe angelegt.")).toBeVisible();
-  const max = page.getByRole("region", { name: "Max Kurzzeit" }).getByRole("region", { name: /^1\. Abrechnung Stufe A/ });
-  await max.getByRole("button", { name: "Festschreiben" }).click();
-  await bestaetigen(page, "Festschreiben");
-  await expect(max.getByText("Festgeschrieben und gebucht", { exact: true })).toBeVisible();
-  const erika = page.getByRole("region", { name: "Erika Gesellschafter" });
-  await erika.getByRole("button", { name: "Entwurf löschen" }).click();
-  await bestaetigen(page, "Entwurf löschen");
-  await expect(erika.getByRole("button", { name: "Entwurf löschen" })).toHaveCount(0);
-
-  await page.getByRole("link", { name: `Lohnsteuerbescheinigungen ${lohnJahr}` }).click();
-  await page.waitForURL(`**/lohn/bescheinigung/${lohnJahr}`);
-  await warteAufSeite(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Lohnsteuerbescheinigungen ${lohnJahr}`);
-  await expect(page.getByText(/LSTMitteilung über ElsterKMV/)).toBeVisible();
-  const karte = page.getByRole("region", { name: "Max Kurzzeit" });
-  await expect(karte).toContainText("bereit zur Übermittlung");
-  await expect(karte.getByRole("row", { name: /^1\. Bescheinigungszeitraum/ })).toContainText(`01.${vmm}.${lohnJahr} – ${vmLetzter}.${vmm}.${lohnJahr}`);
-  await expect(karte.getByRole("row", { name: /^3\. Bruttoarbeitslohn/ })).toContainText("6.000,00");
-  await expect(karte.getByRole("row", { name: /^4\. Lohnsteuer/ })).toContainText(bmf!.lohnsteuer);
-  await expect(karte.getByRole("row", { name: /^6\. Kirchensteuer/ })).toContainText(bmf!.kirchensteuer);
-  // Erika hat nach dem Storno nur einen Entwurf: noch nicht fertig
-  await expect(page.getByRole("region", { name: "Erika Gesellschafter" })).toContainText(`Für ${lohnMonatsname} gibt es einen Entwurf`);
-  expect(await axe(), `/lohn/bescheinigung/${lohnJahr}`).toEqual([]);
-
-  // Den Namen des Finanzamts haben die Firmendaten aus der Steuernummer; ohne ihn gäbe es keinen Ausdruck (bescheinigung.test.ts)
-  await expect(page.getByText(/Firmendaten: /)).toHaveCount(0);
-
-  const entwurf = await page.request.get((await karte.getByRole("link", { name: /Ausdruck/ }).getAttribute("href"))!);
-  expect(entwurf.headers()["content-disposition"]).toContain("Entwurf");
-  expect((await entwurf.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
-
-  // Im ELSTER-Portal übermittelt: Tag und Transferticket vermerken
-  const vermerk = karte.getByRole("form", { name: "Bescheinigung im ELSTER-Portal vermerken: Max Kurzzeit" });
-  await vermerk.getByLabel("Transferticket").fill("et9f3k2m7q1x");
-  await vermerk.getByRole("button", { name: "Übermittlung vermerken" }).click();
-  await expect(karte.getByText("Nr. 2 · übermittelt")).toBeVisible();
-  await expect(karte.getByRole("group", { name: "Verlauf Max Kurzzeit" })).toContainText("Transferticket et9f3k2m7q1x");
-  const ausdruck = await page.request.get((await karte.getByRole("link", { name: /Ausdruck/ }).getAttribute("href"))!);
-  expect(ausdruck.headers()["content-disposition"]).not.toContain("Entwurf");
-  expect((await ausdruck.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
-  expect(await axe(), `/lohn/bescheinigung/${lohnJahr} übermittelt`).toEqual([]);
-
-  // Frist bis Ende Februar des Folgejahres, offen wegen Erikas Entwurf
-  await go("/fristen");
-  await expect(page.getByText(`Lohnsteuerbescheinigungen ${lohnJahr}`)).toBeVisible();
-  expect(await axe(), "/fristen mit Lohnsteuerbescheinigung").toEqual([]);
-
-  // Stornierung im Portal vermerken: danach wieder bereit für eine neue Bescheinigung
-  await go(`/lohn/bescheinigung/${lohnJahr}`);
-  const storno = karte.getByRole("form", { name: "Stornierung im ELSTER-Portal vermerken: Max Kurzzeit" });
-  await storno.getByLabel("Transferticket").fill("et9f3k2m7q2y");
-  await storno.getByLabel("Grund").fill("Test der Stornierung");
-  await storno.getByRole("button", { name: "Stornierung vermerken" }).click();
-  await expect(karte.getByText("Nr. 2 · storniert")).toBeVisible();
-  await expect(karte.getByRole("form", { name: "Bescheinigung im ELSTER-Portal vermerken: Max Kurzzeit" })).toBeVisible();
-  expect(await axe(), `/lohn/bescheinigung/${lohnJahr} storniert`).toEqual([]);
-});
-
-/*
- * SV-Meldeportal im laufenden Monat (docs/lohn-plan.md, PR 6): Minijob ab dem Ersten anlegen, abrechnen und festschreiben;
- * die Ausfüllliste zeigt den Beitragsnachweis an die Minijob-Zentrale und die Anmeldung, der Vermerk mit Protokoll
- * erledigt die Frist. Läuft nach der Lohnsteuerbescheinigung, damit deren Personalnummern unverändert bleiben. Beträge: 520 € × 13 % KV-Pauschale = 67,60 €, × 2 % Pauschsteuer = 10,40 €.
- */
-test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen, Abgabe mit Protokoll vermerken", async () => {
-  test.skip(!LOHN_BMF[lohnJahr], `Werte für ${lohnJahr} fehlen`);
-  await go("/lohn/mitarbeiter/neu");
-  const form = page.getByRole("form", { name: "Stammdaten des Mitarbeiters" });
-  await form.getByLabel("Vorname").fill("Mia");
-  await form.getByLabel("Nachname").fill("Aushilfe");
-  await form.getByLabel("Straße und Hausnummer").fill("Deichstraße 7");
-  await form.getByLabel("PLZ").fill("28195");
-  await form.getByLabel("Ort", { exact: true }).fill("Bremen");
-  await form.getByLabel("Geburtsdatum").fill("2001-09-03");
-  await form.getByLabel("Art der Beschäftigung").selectOption("minijob");
-  await form.getByLabel("Monatsgehalt brutto in Euro").fill("520,00");
-  await form.getByLabel("Eintritt", { exact: true }).fill(`${lohnJahr}-${mm}-01`);
-  await form.getByLabel("Steuer-ID").fill("47291830467");
-  await form.getByLabel("Versicherungsnummer").fill("12030901A123");
-  await form.getByLabel("Personengruppe").fill("109");
-  await form.getByLabel("Beitragsgruppenschlüssel").fill("6100");
-  await form.getByLabel("Tätigkeitsschlüssel").fill("512220000");
-  await form.getByRole("button", { name: "Mitarbeiter anlegen" }).click();
-  await page.waitForURL(/\/lohn$/);
-
-  await go(lohnSeite);
-  await page
-    .getByRole("form", { name: `${lohnMonatsname} ${lohnJahr} abrechnen` })
-    .getByRole("button", { name: "Monat abrechnen" })
-    .click();
-  await expect(page.getByText("Ein Entwurf angelegt.")).toBeVisible();
-  const abrechnung = page.getByRole("region", { name: "Mia Aushilfe" }).getByRole("region", { name: /^1\. Abrechnung Stufe B/ });
-  await abrechnung.getByRole("button", { name: "Festschreiben" }).click();
-  await bestaetigen(page, "Festschreiben");
-  await expect(abrechnung.getByText("Festgeschrieben und gebucht", { exact: true })).toBeVisible();
-
-  await page
-    .getByRole("navigation", { name: "Hauptnavigation" })
-    .getByRole("group", { name: "Personal" })
-    .getByRole("link", { name: "SV-Meldeportal" })
-    .click();
-  await page.waitForURL("**/sv-meldeportal");
-  await warteAufSeite(page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`SV-Meldeportal ${lohnMonatsname} ${lohnJahr}`);
-  await expect(page.getByText("Haben übermittelt nicht an die Sozialversicherung.")).toBeVisible();
-  await expect(page.getByText(/Erika Gesellschafter.*\(Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht\)/)).toBeVisible();
-  expect(await axe(), "/sv-meldeportal").toEqual([]);
-
-  const nachweis = page.getByRole("region", { name: `Beitragsnachweis ${lohnMonatsname} ${lohnJahr} · Minijob-Zentrale` });
-  await expect(nachweis.getByText("Offen", { exact: true })).toBeVisible();
-  await expect(nachweis.getByRole("row", { name: /Betriebsnummer der Einzugsstelle/ })).toContainText("98000006");
-  await expect(nachweis.getByRole("row", { name: /Pauschalbeiträge zur Krankenversicherung/ })).toContainText("67,60");
-  await expect(nachweis.getByRole("row", { name: /Einheitliche Pauschsteuer/ })).toContainText("10,40");
-  await expect(nachweis.getByRole("row", { name: /Steuernummer des Arbeitgebers/ })).toContainText("60 145 12347");
-
-  const anmeldung = page.getByRole("region", { name: `Anmeldung Mia Aushilfe (Beginn 01.${mm}.${lohnJahr})` });
-  await expect(anmeldung.getByRole("row", { name: /Meldegrund/ })).toContainText("10");
-  await expect(anmeldung.getByRole("row", { name: /Versicherungsnummer/ })).toContainText("12030901A123");
-  await expect(anmeldung.getByRole("row", { name: /^Beitragsgruppe/ })).toContainText("6100");
-  await expect(anmeldung.getByRole("row", { name: /Staatsangehörigkeit/ })).toContainText("kennt Haben nicht");
-
-  // Abgabe vermerken, mit Protokoll aus dem Portal
-  const vermerk = nachweis.getByRole("form", { name: /^Abgabe vermerken/ });
-  const protokollFeld = vermerk.locator(".field", { has: page.getByText("Protokoll (PDF oder Bild, optional)", { exact: true }) });
-  const protokollDialog = await filePickerPruefen(page, protokollFeld, "Protokoll zum Beitragsnachweis");
-  await protokollDialog.setFiles({ name: "protokoll.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Protokoll\n%%EOF\n") });
-  await expect(protokollFeld.locator(".file-picker-name")).toHaveText("protokoll.pdf");
-  await vermerk.getByRole("button", { name: "Im Portal abgegeben" }).click();
-  await expect(nachweis.getByText("Vermerkt: im Portal abgegeben.")).toBeVisible();
-  // Nach dem Vermerk ist das Feld wieder leer, auch in der Anzeige
-  await expect(vermerk.locator(".file-picker-name")).toHaveText("Keine Datei gewählt");
-  await expect(nachweis.getByText("Abgegeben", { exact: true })).toBeVisible();
-  const protokoll = await page.request.get((await nachweis.getByRole("link", { name: "Protokoll protokoll.pdf" }).getAttribute("href"))!);
-  expect((await protokoll.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
-  expect(await axe(), "/sv-meldeportal mit Vermerk").toEqual([]);
-  // Zurücknehmen fragt in einem Dialog nach dem Grund (#355, statt eines Formulars zum Aufklappen); Abbrechen lässt den Vermerk stehen
-  await nachweis.getByRole("button", { name: "Vermerk zurücknehmen" }).click();
-  const ruecknahme = page.getByRole("dialog", { name: /^Vermerk zurücknehmen: / });
-  await expect(ruecknahme.getByLabel("Grund")).toBeFocused();
-  await ruecknahme.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(ruecknahme).toBeHidden();
-  await expect(nachweis.getByText("Abgegeben", { exact: true })).toBeVisible();
-
-  // Fristen: die Anmeldung ist offen, der Beitragsnachweis erledigt
-  await go("/fristen");
-  await expect(page.getByRole("row", { name: new RegExp(`Anmeldung Mia Aushilfe \\(Beginn 01\\.${mm}\\.${lohnJahr}\\)`) })).toBeVisible();
-  // „Erledigt“ ist eine Zeile eines Accordions (#355), die Zahl steht als Auskunft dahinter
-  await page.locator("summary", { hasText: "Erledigt" }).click();
-  await expect(page.getByRole("row", { name: new RegExp(`Beitragsnachweis ${lohnMonatsname} ${lohnJahr} · Minijob-Zentrale`) })).toBeVisible();
-});
-
-test("Mitarbeiter: Beim Wechsel ohne Neuladen bleiben „Stammdaten gespeichert.“ und ein Fehler des vorigen nicht stehen (#1843)", async () => {
-  // Erika und Mia aus den Tests davor
-  test.skip(!LOHN_BMF[lohnJahr], `Werte für ${lohnJahr} fehlen`);
-  const erika = page.getByRole("heading", { level: 1, name: "Erika Gesellschafter" });
-  const speichern = page.getByRole("button", { name: "Speichern", exact: true });
-  const gespeichert = page.getByRole("status").filter({ hasText: "Stammdaten gespeichert." });
-  const fehler = page.getByRole("alert");
-  await go("/lohn");
-  await ueberSchnellsuche(page, "Erika Gesellschafter", /Erika Gesellschafter\s*Personalnr/);
-  await expect(erika).toBeVisible();
-  // Dieselbe Person gespeichert: Die Meldung bleibt
-  await speichern.click();
-  await expect(gespeichert).toBeVisible();
-
-  // Bei der anderen scheitert das Speichern
-  await ueberSchnellsuche(page, "Mia Aushilfe", /Mia Aushilfe\s*Personalnr/);
-  await expect(page.getByRole("heading", { level: 1, name: "Mia Aushilfe" })).toBeVisible();
-  await expect(gespeichert).toHaveCount(0);
-  const abbrechen = (route: Route) => (route.request().method() === "POST" ? route.abort() : route.continue());
-  await page.route(/_serverFn/, abbrechen);
-  await speichern.click();
-  await expect(fehler).toBeVisible();
-  await page.unroute(/_serverFn/, abbrechen);
-
-  // Zurück zu Erika: weder ihre Meldung von vorhin noch der Fehler bei Mia
-  await ueberSchnellsuche(page, "Erika Gesellschafter", /Erika Gesellschafter\s*Personalnr/);
-  await expect(erika).toBeVisible();
-  await expect(fehler).toHaveCount(0);
-  await expect(gespeichert).toHaveCount(0);
-});
-
-test("Fahrzeug der GmbH übernehmen: keine Staffel nach § 7 Abs. 2a EStG, linear mit Erinnerungswert", async () => {
-  await go("/anlagen/neu");
-  const form = page.getByRole("region", { name: "Angaben" });
-  await form.getByLabel("Bezeichnung").fill("E-Transporter");
-  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
-  await form.getByLabel("Anschaffungsdatum").fill("2025-08-01");
-  await form.getByLabel("Anschaffungskosten netto (€)").fill("40.000,00");
-  // Rein steuerliche Staffel; ohne Überleitung stünde sie auch in der Handelsbilanz (§ 253 Abs. 3 HGB, docs/anlagen.md)
-  const methode = form.getByRole("combobox", { name: "Abschreibung", exact: true });
-  await methode.click();
-  const methoden = await optionList(methode);
-  await expect(methoden.getByRole("option", { name: /^Elektrofahrzeug/ })).toHaveCount(0);
-  await expect(methoden.getByRole("option", { name: /^Degressiv/ })).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(methode).toHaveAttribute("aria-expanded", "false");
-  await form.getByLabel("Nutzungsdauer in Jahren").fill("6");
-  await form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen").check();
-  await form.getByLabel("Erster Tag in Haben").fill("2026-01-01");
-  // 5 von 72 Monaten abgeschrieben
-  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("37.222,22");
-  // Entnahme ins Privatvermögen gibt es nur im Einzelunternehmen (verdeckte Gewinnausschüttung, #1970)
-  await form.getByRole("textbox", { name: /^Abgang/ }).fill("2031-07-31");
-  await expect(form.getByRole("radio", { name: "Entnahme ins Privatvermögen" })).toHaveCount(0);
-  await form.getByRole("textbox", { name: /^Abgang/ }).fill("");
-  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
-  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  const plan = page.getByRole("region", { name: "Abschreibungsplan" });
-  await expect(plan).toContainText("Linear über die Nutzungsdauer, 6 Jahre, Erinnerungswert 1 €");
-  await expect(plan.locator(".table-row", { hasText: /^2026/ })).toContainText("6.666,67");
-  // Letztes Jahr: Rest bis Juli 2031 abzüglich des Erinnerungswerts
-  await expect(plan.locator(".table-row", { hasText: /^2031/ })).toContainText("3.887,89");
-  expect(await axe(), "/anlagen/<id> Fahrzeug mit Erinnerungswert").toEqual([]);
-
-  const sonderAfa = page.getByRole("button", { name: "Sonder-AfA speichern" });
-  await page.getByLabel("2026 (€)", { exact: true }).fill("5.000,00");
-  await page.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ }).check();
-  await sonderAfa.click();
-  const gespeichert = page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." });
-  await expect(gespeichert).toBeVisible();
-  await expect(plan.locator(".table-row", { hasText: /^2026/ })).toContainText("6.666,67");
-  await expect(plan.locator(".table-row", { hasText: /^2026/ })).not.toContainText("Sonder-AfA");
-  await page.reload();
-  await expect(page.getByLabel("2026 (€)", { exact: true })).toHaveValue("5.000,00");
-  await page.getByLabel("2026 (€)", { exact: true }).fill("0,00");
-  await sonderAfa.click();
-  await expect(gespeichert).toBeVisible();
-});
-
-test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", async () => {
-  const jahr = currentYear();
-  // Die Herabsetzung rechnet mit Einkommensteuer aus der EÜR; eine GmbH zahlt Körperschaftsteuer (§ 31 KStG)
-  await go("/finanzamt");
-  await expect(page.getByRole("radio", { name: "Freie Nachricht" })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Vorauszahlungen herabsetzen" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /Einkommensteuer-Vorauszahlungen/ })).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Betreff" })).toBeVisible();
-  expect(await axe(), "/finanzamt GmbH").toEqual([]);
-
-  // Den Gewinn für die Einkommensteuer gibt es nur im Einzelunternehmen; Privatnutzung bucht eine GmbH nicht
-  await go(`/jahreserklaerung/${jahr - 1}`);
-  await expect(page.getByRole("heading", { name: "Für die Einkommensteuer" })).toHaveCount(0);
-  // Statt der Sprungleiste stehen die drei Erklärungen der GmbH in ihrer Reihenfolge, mit dem nächsten Schritt (#2115)
-  const reihenfolge = page.getByRole("region", { name: "Reihenfolge der Erklärungen" });
-  await expect(page.getByRole("navigation", { name: "Abschnitte der Jahreserklärung" })).toHaveCount(0);
-  const eintraege = reihenfolge.getByRole("listitem");
-  await expect(eintraege).toHaveCount(3);
-  await expect(eintraege.nth(0)).toContainText("Umsatzsteuer");
-  await expect(eintraege.nth(1)).toContainText("Körperschaftsteuer");
-  await expect(eintraege.nth(2)).toContainText("Gewerbesteuer");
-  await expect(reihenfolge.getByRole("link", { name: "Für die Einkommensteuer" })).toHaveCount(0);
-  await expect(reihenfolge.getByRole("link", { name: "Angaben" })).toHaveAttribute("href", "#kapg-angaben");
-  await expect(reihenfolge.getByRole("link", { name: "Verlauf" })).toHaveAttribute("href", "#verlauf");
-  const naechster = reihenfolge.locator("p", { hasText: "Nächster Schritt:" }).getByRole("link");
-  const ziel = await naechster.getAttribute("href");
-  expect(ziel).toMatch(/^#(ust|kst|gewst)$/);
-  await naechster.click();
-  await expect(page.locator(ziel!)).toBeInViewport();
-  // Hinweis unter der Umsatzsteuer (UstTabelle), nur im Einzelunternehmen
-  await expect(page.getByText(/Privatnutzung von Firmenwagen und Fahrrädern/)).toHaveCount(0);
-  // Anlage EÜR und Einkommensteuer gibt es für eine Kapitalgesellschaft nicht, auch nicht im Stand der Erklärungen
-  await expect(page.getByRole("link", { name: "Anlage EÜR", exact: true })).toHaveCount(0);
-
-  // Die Auswertung nach Zahlung ist keine EÜR; den Gewinn zeigt der Jahresabschluss
-  await go(`/auswertungen?jahr=${jahr}`);
-  await expect(page.getByRole("heading", { name: `Auswertungen ${jahr}` })).toBeVisible();
-  await expect(page.getByRole("link", { name: "EÜR als CSV" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /Einnahmen-Überschuss-Rechnung/ })).toHaveCount(0);
-  await expect(page.getByRole("main").getByText(/EÜR/)).toHaveCount(0);
-  await expect(page.getByRole("main").getByRole("link", { name: "Jahresabschluss" })).toBeVisible();
-  expect(await axe(), "/auswertungen GmbH").toEqual([]);
-
-  // Pauschalen gibt es nur im Einzelunternehmen, also auch keine Herkunft „Pauschale“ im Journal
-  await go("/buchungen");
-  const herkunft = page.getByRole("search", { name: "Buchungen filtern" }).getByLabel("Herkunft").locator("option");
-  await expect(herkunft.filter({ hasText: /^Pauschale/ })).toHaveCount(0);
-
-  // Aus eigenem Geld bezahlt: bei der GmbH das Verrechnungskonto, keine Privateinlage
-  await go("/dauerbelege/neu");
-  const bezahlung = page.getByRole("combobox", { name: "Bezahlung", exact: true });
-  await bezahlung.click();
-  const bezahlungen = await optionList(bezahlung);
-  await expect(bezahlungen.getByRole("option", { name: "Vom Gesellschafter ausgelegt (Verrechnungskonto)" })).toHaveCount(1);
-  await expect(bezahlungen.getByRole("option", { name: /Privat/ })).toHaveCount(0);
-  await bezahlung.press("Escape");
-
-  await go("/kasse");
-  await expect(page.getByText(/Einlagen,\s+Entnahmen/)).toHaveCount(0);
-
-  // Anlage aus dem Test davor: die AfA steht vor dem Buchen in keiner EÜR, Privatnutzung gibt es nicht
-  await go(`/anlagen?jahr=${jahr}`);
-  await expect(page.getByText(/In der EÜR/)).toHaveCount(0);
-  await expect(page.getByText(/und die Privatnutzung/)).toHaveCount(0);
-
-  // Persönliche Angaben braucht ELSTER für Nachrichten und Postfach; die Vorauszahlungen zur Einkommensteuer nicht
-  await go("/einstellungen?bereich=persoenlich");
-  await expect(page.getByRole("heading", { name: "Persönliche Angaben" })).toBeVisible();
-  await expect(page.getByRole("main").getByText(/Einkommensteuer/)).toHaveCount(0);
-  expect(await axe(), "/einstellungen persönliche Angaben GmbH").toEqual([]);
-
-  // Geld von der Gesellschafterin im Bankabgleich: zugeordnet als Gesellschafter, nicht als Privat
-  const auszug =
-    "﻿" +
-    `"Girokonto";"DE89 3704 0044 0532 0130 00"\n""\n"Kontostand vom ${zahlungTag}:";"35.655,36 €"\n""\n` +
-    `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
-    `"${zahlungTag}";"${zahlungTag}";"Gebucht";"Gerda Einleger";"Nordlicht Software GmbH";"Darlehen Gesellschafterin";"Eingang";"DE02120300000000202051";"250,00";"";"";""\n`;
-  await go("/bank");
-  await page
-    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
-    .setInputFiles([{ name: "gesellschafter.csv", mimeType: "text/csv", buffer: Buffer.from(auszug) }]);
-  await expect(page.getByText(/1 neuer Umsatz|1 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
-  await go("/bank");
-  await page
-    .getByRole("link", { name: /Gerda Einleger/ })
-    .first()
-    .click();
-  await warteAufSeite(page);
-  await page.getByRole("button", { name: "Direkt buchen" }).click();
-  await page.getByLabel("Buchen als").selectOption({ label: "Gesellschafter (Verrechnungskonto)" });
-  await page.getByRole("button", { name: "Buchen", exact: true }).click();
-  const zuordnung = page.getByRole("complementary", { name: "Zuordnung" });
-  await expect(zuordnung.getByRole("button", { name: "Aufheben" })).toBeVisible();
-  await expect(zuordnung.getByText("Gesellschafter", { exact: true })).toBeVisible();
-  await expect(zuordnung.getByText("Privat", { exact: true })).toHaveCount(0);
-});
-
-test("Jahreserklärung: was Körperschaft- und Gewerbesteuer gleich melden, steht einmal über beiden", async () => {
-  const jahr = currentYear();
-  await go(`/jahreserklaerung/${jahr}`);
-  const gemeinsam = page.getByRole("region", { name: "Hinweise zur Körperschaft- und Gewerbesteuererklärung" });
-  await expect(gemeinsam).toContainText(`Das Jahr ${jahr} ist noch nicht vorbei.`);
-  await expect(page.getByText(`Das Jahr ${jahr} ist noch nicht vorbei.`)).toHaveCount(1);
-  await expect(page.getByText(`Echt senden lässt sich die Erklärung erst, wenn ${jahr} abgeschlossen ist.`)).toHaveCount(1);
-  // Was nur eine Erklärung betrifft, bleibt in ihrer Karte
-  await expect(page.getByRole("region", { name: /^Gewerbesteuererklärung/ }).first()).toContainText(`nicht für ${jahr}`);
-  expect(await axe(), `/jahreserklaerung/${jahr} GmbH`).toEqual([]);
-});
-
-test("Freie Buchung mit Steuerschlüssel: Leistung an den Gesellschafter, brutto geteilt, im Journal mit Umsatzsteuer", async () => {
-  await go("/buchungen/neu");
-  const form = page.getByRole("form", { name: "Manuelle Buchung" });
-  await form.getByLabel("Buchungstext").fill("Software für den Gesellschafter privat");
-  await form.getByLabel("Konto Zeile 1").fill("3510");
-  await form.getByLabel("Soll Zeile 1").fill("119,00");
-  // Der Schlüssel füllt das Erlöskonto seines Satzes vor; auf einem anderen Konto ist er nicht buchbar
-  await form.getByLabel("Steuerschlüssel Zeile 2").selectOption("USt19");
-  await expect(form.getByLabel("Konto Zeile 2")).toHaveValue("4400");
-  await form.getByLabel("Haben Zeile 2").fill("119,00");
-  const gebucht = form.getByRole("status", { name: "Gebucht wird" });
-  await expect(gebucht).toContainText("4400");
-  await expect(gebucht).toContainText("Haben 100,00");
-  await expect(gebucht).toContainText("3806");
-  await expect(gebucht).toContainText("Haben 19,00");
-  await form.getByLabel("Konto Zeile 2").fill("4300");
-  await expect(form.getByRole("status", { name: "Noch nicht buchbar" })).toContainText("Mit USt19 bucht die Zeile auf 4400");
-  await form.getByLabel("Konto Zeile 2").fill("4400");
-  expect(await axe(), "/buchungen/neu mit Steuerschlüssel").toEqual([]);
-  await form.getByRole("button", { name: "Buchen" }).click();
-
-  await page.waitForURL(/\/buchungen\?/);
-  const row = page.getByRole("region", { name: "Buchungen" }).getByRole("row").filter({ hasText: "Software für den Gesellschafter privat" });
-  await expect(row).toContainText("Manuell");
-  await expect(row).toContainText("119,00");
-  await row.getByRole("button", { name: "Buchungszeilen anzeigen" }).click();
-  await expect(page.getByRole("region", { name: "Buchungen" })).toContainText("3806");
-});
-
-test("Anzahlungsbilanz: Anforderungen getrennt und verdiente Forderung nach Papierstorno sichtbar (#750)", async () => {
-  test.setTimeout(120_000);
-  await anzahlungsbilanzPruefen(page);
-});
-
-test("Handelsregister (#1253): bei vollständigen Angaben zu, zeigt die Nummer und öffnet per Anker", async () => {
-  await go("/einstellungen?bereich=firma");
-  const firma = page.getByRole("form", { name: "Firmendaten" });
-  await expect(firma.getByLabel("Registergericht")).toBeHidden();
-  await expect(firma.locator("details", { has: page.getByRole("heading", { name: "Handelsregister und Geschäftsführung" }) }).locator("summary")).toContainText(
-    "HRB 12345 HB",
-  );
-  await go("/einstellungen?bereich=firma#company-register");
-  await expect(firma.getByLabel("Registergericht")).toBeVisible();
-  await expect(firma.getByLabel("Registergericht")).toHaveValue("Amtsgericht Bremen");
-  // Zuklappen und Speichern: Sitz, Gericht, Nummer, Geschäftsführung bleiben erhalten
-  await firma.locator("summary", { hasText: "Handelsregister und Geschäftsführung" }).click();
-  await firma.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-  await go("/einstellungen?bereich=firma#company-register");
-  await expect(firma.getByLabel("Registernummer")).toHaveValue("HRB 12345 HB");
-  await expect(firma.locator("textarea[name=geschaeftsfuehrer]")).toHaveValue("Erika Gesellschafter");
-});
-
-test("BWA der GmbH nach DATEV-Form 01: Forderungsverlust neutral, Zeile bis zum Kontenblatt im Zeitraum (#1380)", async () => {
-  const year = currentYear();
-  // Manuelle Buchung heute: Forderungsverlust gegen das Gesellschafter-Verrechnungskonto
-  await go("/buchungen/neu");
-  const form = page.getByRole("form", { name: "Manuelle Buchung" });
-  await form.getByLabel("Buchungstext").fill("Forderungsausfall Kunde Ostwind");
-  await form.getByLabel("Konto Zeile 1").fill("6930");
-  await form.getByLabel("Soll Zeile 1").fill("12,34");
-  await form.getByLabel("Konto Zeile 2").fill("3510");
-  await form.getByLabel("Haben Zeile 2").fill("12,34");
-  await form.getByRole("button", { name: "Buchen" }).click();
-  await page.waitForURL(/\/buchungen\?/);
-
-  await go(`/auswertungen?jahr=${year}`);
-  await page.getByRole("link", { name: "BWA", exact: true }).click();
-  await expect(page).toHaveURL(/\/auswertungen\/bwa/);
-  await page.getByLabel("Zeitraum", { exact: true }).selectOption("jahr");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA ${year}`);
-  await expect(page.getByRole("heading", { name: "Kurzfristige Erfolgsrechnung" })).toBeVisible();
-  await expect(page.getByText("Eigene Auswertung von Haben nach dem Aufbau der DATEV-Form 01")).toBeVisible();
-  const tabelle = page.getByRole("table", { name: `BWA ${year}` });
-  await expect(tabelle.getByRole("rowheader", { name: "Betriebsergebnis" })).toBeVisible();
-  await expect(tabelle.getByRole("rowheader", { name: "Vorläufiges Ergebnis" })).toBeVisible();
-  await expect(tabelle.getByRole("rowheader", { name: "Gewinn laut EÜR" })).toHaveCount(0);
-
-  // Anteil (#1635): Kostenarten in % der Gesamtkosten, Ergebnisse ohne; Kennzahlen in % der Gesamtleistung
-  await expect(tabelle.locator("thead th").nth(2)).toHaveText("Anteil");
-  const anteil = (zeile: string) =>
-    tabelle
-      .locator("tbody tr")
-      .filter({ has: page.getByRole("rowheader", { name: zeile, exact: true }) })
-      .locator("td")
-      .nth(1);
-  await expect(anteil("Gesamtkosten")).toHaveText("100,0\u00a0%");
-  await expect(anteil("Vorläufiges Ergebnis")).toHaveText("–");
-  const kennzahlen = page.getByRole("region", { name: "Kennzahlen" });
-  await expect(kennzahlen.getByText("Rohertragsquote", { exact: true })).toBeVisible();
-  await expect(kennzahlen.getByText("Vorläufiges Ergebnis in % der Gesamtleistung")).toBeVisible();
-
-  // Leere Zeilen anzeigen: alle Zeilen der Form 01, Summen und Ergebnis stehen ohnehin
-  const zeilen = tabelle.locator("tbody tr");
-  await expect(zeilen).not.toHaveCount(FORM01.length);
-  await page.getByRole("checkbox", { name: "Leere Zeilen anzeigen" }).check();
-  await expect(page).toHaveURL(/[?&]leer=1/);
-  await expect(zeilen).toHaveCount(FORM01.length);
-
-  // Die Zeile öffnet ihre Konten; „Warum?“ gibt es nur in Form 43
-  await tabelle.getByRole("link", { name: "Sonstiger neutraler Aufwand" }).click();
-  const details = page.getByRole("region", { name: `Sonstiger neutraler Aufwand · ${year}` });
-  await expect(details).toBeVisible();
-  await expect(details.getByRole("region", { name: "Warum?" })).toHaveCount(0);
-  const konto = details.getByRole("row").filter({ hasText: "6930" });
-  await expect(konto).toContainText("12,34");
-  const link = konto.getByRole("link", { name: "6930" });
-  await expect(link).toHaveAttribute("href", new RegExp(`von=${year}-01-01.*bis=${year}-12-31`));
-  expect(await axe(), "/auswertungen/bwa mit Konten").toEqual([]);
-
-  await link.click();
-  await expect(page).toHaveURL(new RegExp(`/konten/6930\\?.*von=${year}-01-01`));
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("6930");
-  await expect(page.getByLabel("Zeitraum", { exact: true })).toHaveValue("frei");
-  await expect(page.getByRole("table").filter({ hasText: "Forderungsausfall Kunde Ostwind" })).toBeVisible();
-
-  // Am Handy füllt die Tabelle der Anlagen (E-Transporter, oben übernommen) die Karte wie die Konten darüber: Die Beträge
-  // stehen untereinander (#1635)
-  await amHandy(page, async () => {
-    await go(`/auswertungen/bwa?jahr=${year}&zeitraum=jahr&vergleich=keiner&zeile=abschreibungen`);
-    const abschreibungen = page.getByRole("region", { name: `Abschreibungen · ${year}` });
-    const anlagen = abschreibungen.getByRole("table", { name: "Davon aus dem Anlagenverzeichnis" });
-    await expect(anlagen.getByRole("link", { name: "E-Transporter" })).toBeVisible();
-    const rechts = (tabelle: Locator) => tabelle.getByRole("columnheader", { name: "Betrag" }).evaluate((th) => Math.round(th.getBoundingClientRect().right));
-    expect(await rechts(anlagen)).toBe(await rechts(abschreibungen.getByRole("table", { name: "Konten" })));
-  });
-
-  // Rollt die Tabelle in ihrer Karte, zeigt ein Schatten die Kante, hinter der es weitergeht (#1635, wie SheetScroll)
-  const vorher = page.viewportSize();
-  await page.setViewportSize({ width: 1100, height: 900 });
-  await go(`/auswertungen/bwa?jahr=${year}&zeitraum=frei&von=${year - 1}-10-01&bis=${year}-03-31&vergleich=vorjahr`);
-  const rahmen = page.getByRole("region", { name: `BWA 01.10.${year - 1}–31.03.${year}` });
-  const rand = (seite: "start" | "ende") => rahmen.evaluate((el, s) => getComputedStyle(el).getPropertyValue(`--rand-${s}`).trim(), seite);
-  await expect.poll(() => rand("ende")).toBe("1");
-  expect(await rand("start")).toBe("0");
-  await rahmen.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
-  await expect.poll(() => rand("start")).toBe("1");
-  expect(await rand("ende")).toBe("0");
-  // Der Schatten nimmt axe den Kontrast nicht: Mit einem Hintergrundbild am Rahmen bliebe color-contrast für jeden Text der
-  // Tabelle „unvollständig“, und barrierefreiheit.spec.ts und kontrasteInThemes sähen in Tabellen keinen Verstoß mehr
-  const kontrast = await new AxeBuilder({ page }).withRules(["color-contrast"]).include(".table-scroll").analyze();
-  const ohneHintergrund = kontrast.incomplete.flatMap((r) =>
-    r.nodes
-      .filter((n) => n.any.some((c) => ["bgImage", "bgGradient"].includes((c.data as { messageKey?: string } | null)?.messageKey ?? "")))
-      .map((n) => n.target.join(" ")),
-  );
-  expect(ohneHintergrund).toEqual([]);
-  expect(kontrast.passes.flatMap((r) => r.nodes).length).toBeGreaterThan(0);
-  if (vorher) await page.setViewportSize(vorher);
-});
-
-test("Abgeschlossenes Jahr ohne Steuerrückstellung: Hebesatz und Verlustvorträge lassen sich nachtragen (#2119)", async () => {
-  // Das Vorjahr ist leer und abgeschlossen, ohne Angaben; die Erklärung schickt deshalb zum Jahresabschluss
-  const year = currentYear() - 1;
-  const fehlen = page.getByText("Hebesatz und Verlustvorträge fehlen; sie stehen beim Jahresabschluss.");
-  await go(`/jahreserklaerung/${year}`);
-  await expect(fehlen.first()).toBeVisible();
-
-  await go(`/abschluss/${year}`);
-  // Im Ablauf ist „Steuern“ wieder dran, „Abschließen“ bleibt erledigt (#2115)
-  const ablauf = page.getByRole("region", { name: "Ablauf des Jahresabschlusses" });
-  await expect(ablauf.locator('[aria-current="step"]')).toHaveText("2Steuern");
-  await expect(ablauf.getByRole("listitem").nth(2)).toHaveText("Abschließen (erledigt)");
-  await expect(ablauf.getByRole("link", { name: "Hebesatz und Verlustvorträge speichern" })).toHaveAttribute("href", "#steuern-heading");
-  // Nach dem Abschluss nennt der Satz die Ausschüttung, als Link, nicht als eigenen Schritt
-  await expect(ablauf.getByRole("link", { name: "Ausschüttung buchen" })).toHaveAttribute("href", "/ausschuettungen");
-  const steuern = page.getByRole("form", { name: "Angaben zur Körperschaft- und Gewerbesteuer" });
-  await steuern.getByLabel("Hebesatz der Gemeinde (%)").fill("400");
-  await steuern.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(page.getByText("Angaben gespeichert.")).toBeVisible();
-  await expect(ablauf.locator('[aria-current="step"]')).toHaveText("4E-Bilanz senden");
-  // Die Frist der Hinterlegung steht schon bei der E-Bilanz, falls die Steuerberatung sie abgibt
-  await expect(ablauf).toContainText(`hinterlegen bis 31.12.${year + 1}`);
-  // Ohne Rückstellung gibt es keine Sperre: Die Angaben bleiben änderbar
-  await expect(steuern.getByRole("button", { name: "Angaben speichern" })).toBeEnabled();
-
-  await go(`/jahreserklaerung/${year}`);
-  await expect(fehlen).toHaveCount(0);
-});
-
-test("Vermerke (#2174): E-Bilanz außerhalb übermittelt und Bilanz hinterlegt, zurücknehmbar; Körperschaftsteuer von der Steuerberatung", async () => {
-  // Das Vorjahr ist abgeschlossen, Hebesatz gespeichert (Test davor), die E-Bilanz nur geprüft
-  const year = currentYear() - 1;
-  const heute = currentDay();
-  const tag = heute.split("-").reverse().join(".");
-  // Die Frist erledigt der Vermerk auch (fristen.test.ts); hier hat das Vorjahr keine Buchung und deshalb keine Fristen
-  await go(`/abschluss/${year}`);
-  const ablauf = page.getByRole("region", { name: "Ablauf des Jahresabschlusses" });
-  await expect(ablauf.locator('[aria-current="step"]')).toHaveText("4E-Bilanz senden");
-  await expect(page.locator('[aria-label="Über ERiC senden: E-Bilanz übermitteln"]')).toHaveCount(1);
-  // Ohne eigene Hersteller-ID kann Haben nicht senden: „Schon anders übermittelt?“ steht offen
-  const ebilanzVermerk = page.getByRole("region", { name: "Außerhalb von Haben übermittelt" });
-  await ebilanzVermerk.getByRole("button", { name: "Übermittlung vermerken" }).click();
-  const dialog = page.getByRole("dialog", { name: `E-Bilanz ${year} als übermittelt vermerken` });
-  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveValue(heute.split("-").reverse().join("."));
-  await dialog.getByLabel("Tag der Übermittlung").fill(`${year}-12-31`);
-  await dialog.getByRole("button", { name: "Vermerken" }).click();
-  // Der Fehler steht am Feld, nicht als Meldung des Servers
-  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveAccessibleDescription(/Wähle einen Tag vom 01\.01\.\d{4}/);
-  await dialog.getByLabel("Tag der Übermittlung").fill(heute);
-  await dialog.getByLabel("Notiz (optional)").fill("Steuerberatung über DATEV");
-  await dialog.getByRole("button", { name: "Vermerken" }).click();
-  await expect(ebilanzVermerk).toContainText(`Übermittelt am ${tag}`);
-  await expect(ebilanzVermerk).toContainText("Steuerberatung über DATEV");
-  // Der Sendekasten fehlt; vorher stand er als „Über ERiC senden“ da (ohne ERiC zugeklappt)
-  await expect(page.locator('form[aria-label="E-Bilanz übermitteln"], [aria-label="Über ERiC senden: E-Bilanz übermitteln"]')).toHaveCount(0);
-  await expect(ablauf.locator('[aria-current="step"]')).toHaveText("5Hinterlegen");
-  await expect(ablauf.getByRole("listitem").nth(3)).toHaveText("E-Bilanz senden (erledigt)");
-
-  // Hinterlegt am: Schritt erledigt, der Tag steht statt der Frist
-  const hinterlegung = page.getByRole("region", { name: `Hinterlegung beim Unternehmensregister ${year}` });
-  await hinterlegung.getByRole("button", { name: "Hinterlegung vermerken" }).click();
-  await page
-    .getByRole("dialog", { name: `Bilanz ${year} als hinterlegt vermerken` })
-    .getByRole("button", { name: "Vermerken" })
-    .click();
-  await expect(hinterlegung).toContainText(`Hinterlegt am ${tag}; die Frist bis 31.12.${year + 1} ist damit erledigt.`);
-  await expect(ablauf.getByRole("listitem").nth(4)).toHaveText("Hinterlegen (erledigt)");
-  await expect(ablauf).toContainText("Alle Schritte sind erledigt");
-  expect(await axe(), `/abschluss/${year} mit Vermerken`).toEqual([]);
-
-  // Zurücknehmen nach Rückfrage: erst die Hinterlegung, dann die E-Bilanz; der Ablauf geht jeweils einen Schritt zurück
-  await go(`/abschluss/${year}`);
-  await hinterlegung.getByRole("button", { name: "Vermerk zurücknehmen" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Der Schritt „Hinterlegen“ ist dann wieder offen");
-  await bestaetigen(page, "Vermerk zurücknehmen");
-  await expect(hinterlegung.getByRole("button", { name: "Hinterlegung vermerken" })).toBeVisible();
-  await expect(ablauf.locator('[aria-current="step"]')).toHaveText("5Hinterlegen");
-  await ebilanzVermerk.getByRole("button", { name: "Vermerk zurücknehmen" }).click();
-  await bestaetigen(page, "Vermerk zurücknehmen");
-  await expect(ablauf.locator('[aria-current="step"]')).toHaveText("4E-Bilanz senden");
-  await expect(page.getByRole("button", { name: "Übermittlung vermerken" })).toBeVisible();
-
-  // Körperschaftsteuer, von der Steuerberatung über DATEV abgegeben: ohne Betrag, danach steht sie als abgegeben da
-  await go(`/jahreserklaerung/${year}`);
-  const kst = await vermerkKarte(page, "kst", year);
-  await expect(kst).toContainText("Hat die Steuerberatung die Körperschaftsteuererklärung");
-  await kst.getByRole("button", { name: "Abgabe vermerken" }).click();
-  const kstDialog = page.getByRole("dialog", { name: `Körperschaftsteuererklärung ${year} als abgegeben vermerken` });
-  await expect(kstDialog.getByLabel("Betrag")).toHaveCount(0);
-  await kstDialog.getByLabel("Transferticket").fill("KST123456789");
-  await kstDialog.getByLabel("Begründung").fill("Von der Steuerberatung über DATEV übermittelt.");
-  await kstDialog.getByRole("button", { name: "Vermerken" }).click();
-  await expect(page.getByRole("region", { name: `Abgabe außerhalb von Haben: Körperschaftsteuererklärung ${year}` })).toContainText(`Abgegeben am ${tag}`);
-  await expect(page.getByRole("region", { name: "Reihenfolge der Erklärungen" })).toContainText(`Außerhalb abgegeben am ${tag}`);
-  await expect(
-    page.locator('form[aria-label="Körperschaftsteuererklärung übermitteln"], [aria-label="Über ERiC senden: Körperschaftsteuererklärung übermitteln"]'),
-  ).toHaveCount(0);
-  expect(await axe(), `/jahreserklaerung/${year} mit Vermerk`).toEqual([]);
+test("Abzug für gmbh-geschaeftsbrief und gmbh-abschluss sichern", async () => {
+  await abzugSichern("gmbh", page.context(), "buchhaltung");
 });

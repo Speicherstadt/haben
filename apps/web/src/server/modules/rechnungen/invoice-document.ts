@@ -53,7 +53,7 @@ function postanschrift(company: Company): Pick<Seller, "adresszusatz" | "strasse
 export function sellerFrom(company: Company, bank: SellerBank | null = null): Seller {
   const { iban, bic, kontoinhaber, bank: bankName } = bank ?? company;
   return {
-    name: company.name,
+    ...firmenname(company),
     ...postanschrift(company),
     land: land.inland,
     email: company.email,
@@ -78,6 +78,11 @@ export async function draftSeller(q: Db | Tx, company: Company, draft: { bankver
   return sellerFrom(company, bank);
 }
 
+/** Name und Namenszusatz (#1361) für die Belege; ohne Zusatz fehlt das Feld */
+function firmenname({ name, namenszusatz }: Company): Pick<Seller, "name" | "namenszusatz"> {
+  return { name, ...(namenszusatz ? { namenszusatz } : {}) };
+}
+
 /** GmbH und UG: Pflichtangaben für Geschäftsbriefe (§ 35a Abs. 1 GmbHG) aus den Firmendaten */
 function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
   const info = legalInfo(company);
@@ -85,18 +90,18 @@ function sellerLegalInfo(company: Company): Pick<Seller, "legalInfo"> {
 }
 
 /**
- * Absender eines festgeschriebenen Belegs in einem neuen Brief (Mahnung, Auftragsbestätigung, Lieferschein): Name,
+ * Absender eines festgeschriebenen Belegs in einem neuen Brief (Mahnung, Auftragsbestätigung, Lieferschein): Name mit Zusatz,
  * Anschrift, Pflichtangaben und WEEE-Reg.-Nr. von heute. Ausstellerland, Bankverbindung und Steuernummer bleiben wie auf
  * dem Beleg.
  */
 export function withCurrentSeller(seller: Seller, company: Company): Seller {
   // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg (#923)
-  const { legalInfo: _snapshot, adresszusatz: _damals, weeeNummer: _weee, ...rest } = seller;
+  const { legalInfo: _snapshot, namenszusatz: _zusatz, adresszusatz: _damals, weeeNummer: _weee, ...rest } = seller;
   // Die Bankverbindung der Rechnung lautet auf den damaligen Kontoinhaber: ohne eigenen Eintrag auf den damaligen Firmennamen
   const kontoinhaber = rest.iban ? { kontoinhaber: rest.kontoinhaber?.trim() || rest.name } : {};
   return {
     ...rest,
-    name: company.name,
+    ...firmenname(company),
     ...postanschrift(company),
     ...kontoinhaber,
     ...sellerLegalInfo(company),
@@ -111,10 +116,10 @@ export function withCurrentSeller(seller: Seller, company: Company): Seller {
 export async function withCurrentBuyer(q: Db | Tx, buyer: Buyer, contactId: string | null): Promise<Buyer> {
   const [contact] = contactId ? await q.select().from(schema.contacts).where(eq(schema.contacts.id, contactId)) : [];
   if (!contact) return buyer;
-  const { name, adresszusatz, strasse, plz, ort, land } = contact;
+  const { name, adresszusatz, strasse, plz, ort, land, vatTerritory } = contact;
   // Der Zusatz vom Festschreiben gehört zur alten Anschrift und fällt mit ihr weg
-  const { adresszusatz: _damals, ...ohneZusatz } = buyer;
-  return { ...ohneZusatz, name, ...(adresszusatz ? { adresszusatz } : {}), strasse, plz, ort, land };
+  const { adresszusatz: _damals, vatTerritory: _gebietDamals, ...ohneZusatz } = buyer;
+  return { ...ohneZusatz, name, ...(adresszusatz ? { adresszusatz } : {}), strasse, plz, ort, land, ...(vatTerritory ? { vatTerritory } : {}) };
 }
 
 /** Käufer eines Belegs aus dem Kontakt; mit Ansprechpartner (Stand der Person beim Festschreiben, #424) */
@@ -127,6 +132,7 @@ export function buyerFrom(contact: Contact, ansprechpartner?: Buyer["ansprechpar
     plz: contact.plz,
     ort: contact.ort,
     land: contact.land,
+    ...(contact.vatTerritory ? { vatTerritory: contact.vatTerritory } : {}),
     // BT-49 (E-Rechnungs-Postfach oder erste Adresse) und BT-58 (Buchhaltung oder Allgemein); der Versand nimmt alle aus dem Kontakt
     ...(adressen.bt49 ? { email: adressen.bt49 } : {}),
     ...(adressen.bt58 ? { kontaktEmail: adressen.bt58 } : {}),
@@ -177,6 +183,7 @@ export function documentFor(
       : {}),
     seller,
     buyer,
+    ...(invoice.factoring ? { factoring: invoice.factoring } : {}),
     lines: lines.map((line) => ({
       position: line.position,
       description: line.description,

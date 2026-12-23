@@ -9,6 +9,7 @@ import {
   steuerKonten,
   type KapgSteuerAngaben,
   type KapgSteuern,
+  wirtschaftsjahrZu,
   type Kontenrahmen,
   type Prozent,
   inBasisPoints,
@@ -23,7 +24,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { createManualEntry, iabAnlagenGewinn, iabEuerWerte, ledgerRange, saldenliste } from "../buchhaltung/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { type Company, loadCompany, wirtschaftsjahrDerFirma, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 
 /*
  * Körperschaft- und Gewerbesteuer einer GmbH oder UG: Angaben je Jahr (Hebesatz, Verlustvorträge laut Bescheid), die
@@ -103,7 +104,8 @@ export type KapgErklaerungInput = z.input<typeof kapgErklaerungSchema>;
 
 /*
  * Gespeichert je Jahr als ein JSON: die Steuerangaben (Hebesatz, Vorträge) oben, die Angaben zur Erklärung unter
- * „erklaerung“. Beide Formulare speichern ihren Teil, der andere bleibt.
+ * „erklaerung“, die Gewerbesteuer einer gewerblichen GbR unter „gbrGewerbesteuer“ (#2542). Jedes Formular speichert seinen
+ * Teil, die anderen bleiben.
  */
 async function storedRow(year: number, q: Db | Tx = db): Promise<Record<string, unknown> | null> {
   const [row] = await q.select({ data: schema.corporateTaxInputs.data }).from(schema.corporateTaxInputs).where(eq(schema.corporateTaxInputs.year, year));
@@ -127,10 +129,19 @@ export async function kapgErklaerungAngaben(year: number, q: Db | Tx = db): Prom
   const eigene = await read(year);
   if (eigene) return { angaben: eigene, gespeichert: true };
   const vorjahr = await read(year - 1);
-  // Aus dem Vorjahr: Gründung und Änderungsvermerke gelten nicht fort
-  if (vorjahr)
-    return { angaben: { ...vorjahr, gruendung: null, anteilseigner: vorjahr.anteilseigner.map((a) => ({ ...a, geaendert: false })) }, gespeichert: false };
-  return { angaben: kapgErklaerungSchema.parse({}), gespeichert: false };
+  const gruendung = gruendungImJahr(await loadCompany(q), year);
+  // Aus dem Vorjahr: Gründung und Änderungsvermerke gelten nicht fort; die Gründung schlagen die Firmendaten vor
+  if (vorjahr) return { angaben: { ...vorjahr, gruendung, anteilseigner: vorjahr.anteilseigner.map((a) => ({ ...a, geaendert: false })) }, gespeichert: false };
+  return { angaben: { ...kapgErklaerungSchema.parse({}), gruendung }, gespeichert: false };
+}
+
+/**
+ * Vorschlag für das Gründungsdatum der Erklärung: das aus den Firmendaten, wenn es im Wirtschaftsjahr `year` liegt
+ * (#2881). Dann ist `year` ein Rumpfwirtschaftsjahr ab der Gründung (§ 8b Satz 2 Nr. 1 EStDV) oder beginnt mit ihr.
+ */
+function gruendungImJahr(company: Company, year: number): string | null {
+  const { foundedOn } = company;
+  return foundedOn && wirtschaftsjahrZu(foundedOn, wirtschaftsjahrEinstellung(company)).jahr === year ? foundedOn : null;
 }
 
 /**
@@ -149,6 +160,16 @@ async function merge(actor: string, year: number, patch: Record<string, unknown>
   );
 }
 
+/** Teil „gbrGewerbesteuer“ der Angaben (#2542), ungeprüft; die Angaben der GmbH bleiben außen vor */
+export async function gbrGewerbesteuerGespeichert(year: number): Promise<unknown> {
+  return (await storedRow(year))?.gbrGewerbesteuer;
+}
+
+/** Speichert nur den Teil „gbrGewerbesteuer“; einen anderen Schlüssel kann der Aufrufer nicht überschreiben */
+export async function gbrGewerbesteuerSpeichern(actor: string, year: number, angaben: Record<string, unknown>): Promise<void> {
+  await merge(actor, year, { gbrGewerbesteuer: angaben });
+}
+
 /**
  * Steht im Jahr eine Steuerrückstellung? Gezählt wird jede Buchung mit Datum im Jahr, die ein Rückstellungskonto
  * (steuerKonten) im Haben bebucht, auch eine von Hand. Nicht dazu gehören die Eröffnung (Bestand aus dem Vorjahr), eine
@@ -159,6 +180,7 @@ async function merge(actor: string, year: number, patch: Record<string, unknown>
  * `offeneRueckstellung` in bank/steuerzahlung.ts, das ist eine andere Frage.
  */
 async function rueckstellungGebucht(year: number): Promise<boolean> {
+  const { von, bis } = wirtschaftsjahrDerFirma(await loadCompany(), year);
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const storno = alias(schema.journalEntries, "storno");
@@ -181,13 +203,13 @@ async function rueckstellungGebucht(year: number): Promise<boolean> {
     .select({ id: e.id })
     .from(e)
     .innerJoin(l, eq(l.entryId, e.id))
-    .leftJoin(storno, and(eq(storno.reversesId, e.id), lte(storno.date, `${year}-12-31`)))
+    .leftJoin(storno, and(eq(storno.reversesId, e.id), lte(storno.date, bis)))
     .leftJoin(vorjahre, and(eq(vorjahre.entryId, e.id), gt(vorjahre.debit, 0), or(...vorjahresKonten)))
     .leftJoin(laufend, and(eq(laufend.entryId, e.id), gt(laufend.debit, 0), or(...laufendeKonten)))
     .where(
       and(
-        gte(e.date, `${year}-01-01`),
-        lte(e.date, `${year}-12-31`),
+        gte(e.date, von),
+        lte(e.date, bis),
         ne(e.sourceType, "eroeffnung"),
         isNull(e.reversesId),
         isNull(storno.id),
@@ -224,7 +246,11 @@ export async function saveKapgAngaben(actor: string, year: number, input: KapgAn
 
 export async function saveKapgErklaerungAngaben(actor: string, year: number, input: KapgErklaerungInput): Promise<void> {
   const erklaerung = kapgErklaerungSchema.parse(input);
-  if (erklaerung.gruendung && !erklaerung.gruendung.startsWith(`${year}-`)) throw new KoerperschaftError(`Das Gründungsdatum liegt nicht in ${year}.`);
+  // Im Wirtschaftsjahr `year` gegründet (#2880)
+  const wj = wirtschaftsjahrDerFirma(await loadCompany(), year);
+  if (erklaerung.gruendung && (erklaerung.gruendung < wj.von || erklaerung.gruendung > wj.bis)) {
+    throw new KoerperschaftError(`Das Gründungsdatum liegt nicht in ${year}.`);
+  }
   const summe = erklaerung.anteilseigner.reduce((sum, a) => sum + a.anteil, 0);
   if (erklaerung.anteilseigner.length > 0 && summe !== 10_000) {
     throw new KoerperschaftError(`Die Anteile ergeben zusammen ${(summe / 100).toLocaleString("de-DE")} %, nicht 100 %.`);
@@ -237,7 +263,7 @@ async function berechne(year: number, angaben: KapgSteuerAngaben): Promise<KapgS
   const company = await loadCompany();
   if (!isKapitalgesellschaft(company.rechtsform)) return null;
   // Eigene Sachkonten auf das Konto der Elternkategorie aufgelöst, mit der gebuchten Nummer für die Hinzurechnung (kapgSteuern)
-  const rows = (await saldenliste(ledgerRange(year))).filter((r) => r.kontenrahmen === company.kontenrahmen);
+  const rows = (await saldenliste(ledgerRange(wirtschaftsjahrEinstellung(company), year))).filter((r) => r.kontenrahmen === company.kontenrahmen);
   const eigene = await loadOwnAccountParents(company.kontenrahmen);
   const salden = rows.map((r) => ({ account: resolveOwnAccount(company.kontenrahmen, r.account, eigene), konto: r.account, saldo: r.saldo }));
   const [iab, anlagenkorrektur] = await Promise.all([iabEuerWerte(year), iabAnlagenGewinn(year)]);
@@ -292,7 +318,7 @@ export async function kapgSteuernJahr(year: number): Promise<{
 }
 
 /**
- * Bucht die noch fehlenden Steuerrückstellungen zum 31.12. als Umbuchung: Körperschaftsteuer und Solidaritätszuschlag
+ * Bucht die noch fehlenden Steuerrückstellungen zum Schluss des Wirtschaftsjahres als Umbuchung: Körperschaftsteuer und Solidaritätszuschlag
  * an Körperschaftsteuerrückstellung, Gewerbesteuer an Gewerbesteuerrückstellung. Eine Erstattung bucht Haben nicht;
  * die Forderung gegen das Finanzamt klärt ihr mit der Steuerberatung.
  */
@@ -311,5 +337,7 @@ export async function bookSteuerrueckstellungen(actor: string, year: number, tod
       : []),
     ...(s.rueckstellung.gewst > 0 ? [...zeile(k.gewst, s.rueckstellung.gewst), ...zeile(k.rueckstellungGewst, -s.rueckstellung.gewst)] : []),
   ];
-  return createManualEntry(actor, { kind: "umbuchung", date: `${year}-12-31`, description: `Steuerrückstellungen ${year}`, lines }, today);
+  // Zum Schluss des Wirtschaftsjahres (#2880)
+  const bis = wirtschaftsjahrDerFirma(await loadCompany(), year).bis;
+  return createManualEntry(actor, { kind: "umbuchung", date: bis, description: `Steuerrückstellungen ${year}`, lines }, today);
 }

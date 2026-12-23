@@ -73,6 +73,8 @@ export default defineConfig({
         DATABASE_URL: appDatabaseUrlFuer(undefined, "sso"),
         MIGRATION_DATABASE_URL: process.env.E2E_APP_DATABASE_URL ? database : "",
         E2E_SERVER_COMMAND: production ? "bun e2e/sso-production-server.ts" : "bun --preload ./e2e/oidc-preload.ts --bun vite dev --port 3218",
+        // Der Server hinter dem Proxy: der gebaute oder der vorab übersetzte
+        SSO_E2E_SERVER_COMMAND: process.env.E2E_SERVER_COMMAND ?? "",
         E2E_DATABASE_URL: database,
         BETTER_AUTH_URL: baseURL,
         BETTER_AUTH_SECRET: "e2e-oidc-secret-mindestens-32-zeichen",

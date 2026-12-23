@@ -1,17 +1,22 @@
 import {
+  firmaDesBetriebs,
+  hatMehrereBetriebe,
   istGegenstand,
+  ordneBetriebeZu,
   positionenInEuro,
   PRIVATENTNAHME,
   privatSatz,
   saetzeOhneVorsteuerabzug,
   steuerDerBelegpositionen,
   unterMindestnutzung,
+  wirksameVorsteuer,
   type BasisPoints,
   type DocumentRateAmount,
   type NettoSteuer,
 } from "@haben/core";
+import { mitGeltenderSteuer, mitSteuerLautBeleg, steuerJeZeile } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
-import { speicherzeilen, type PositionState } from "./-beleg-positionen.ts";
+import { type Basis, speicherzeilen, type PositionState } from "./-beleg-positionen.ts";
 import { entnahmenJeSatz, entnahmenVon } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -29,8 +34,10 @@ export function vorsteuerVorschau(
   parsed: readonly DocumentRateAmount[],
   euroRows: readonly DocumentRateAmount[] | null,
 ) {
-  const { positionen } = rowState;
   const basis = f.reverseCharge ? "netto" : rowState.basis;
+  // Gebucht gelten die gespeicherten Beträge; bei einer Abrechnung wie in documentInput
+  const verteilen = !locked && !data.document.abrechnung;
+  const positionen = verteilen ? mitGeltenderSteuer(rowState.positionen, parsed, basis) : rowState.positionen;
   const schluessel = new Set(belegt.map((p) => p.key));
   const zaehlt = (p: PositionState) => schluessel.has(p.key);
   const teile = entnahmenVon(positionen, basis, zaehlt);
@@ -38,22 +45,74 @@ export function vorsteuerVorschau(
   const { unterGrenze, rundungsfehler } = mindestnutzungImFormular(positionen, zeilen, foreign, parsed);
   const euro = euroRows?.map((row, i) => ({ ...row, originalTax: f.reverseCharge ? 0 : parsed[i]!.tax }));
   const saetze = [...new Set(unterGrenze.values())];
+  const betriebe = betriebeDerVorschau(positionen, basis, data, foreign, belegt, parsed, euroRows, teile, saetze);
+  const verteilt = verteilen ? steuerJeZeile(positionen, basis, teile, parsed) : undefined;
   return {
-    entnahmen: entnahmenJeSatz(positionen, basis, zaehlt, teile),
+    /** Womit die Unterzeilen „davon privat“ rechnen: Positionen mit ihrer Steuer laut Beleg */
+    geltendePositionen: locked && !data.document.abrechnung ? mitSteuerLautBeleg(positionen, parsed, basis) : positionen,
+    /**
+     * Steuer je Zeile, wie sie gespeichert wird, für „betrieblich“ brutto. Netto zählt sie dort nicht mit, und ihr
+     * Rundungscent machte aus 50 % 50,03 %. In Belegwährung ist sie nicht gespeichert.
+     */
+    gespeicherteSteuer: foreign || basis === "netto" ? undefined : verteilt,
+    entnahmen: entnahmenJeSatz(positionen, basis, zaehlt, teile, verteilt),
     entnahmenInEuro: euro && zeilen.length ? verknuepfteEntnahmen(zeilen, locked ? data.positionen : positionenInEuro(zeilen, euro)) : null,
     unterGrenze,
     rundungsfehler,
     privateShareAmBeleg: data.privatanteilAmBeleg ? data.document.privateShare : 0,
     vorsteuerBeleg: {
       value: f.vorsteuerAnteil,
-      company: data,
+      company: locked ? data : betriebe.firma,
       booked: locked,
       storedDeduction: data.document.vorsteuerAbzug,
       prozentAmBeleg: data.privatanteilAmBeleg,
       saetzeOhneAbzug: [...saetzeOhneVorsteuerabzug(belegt), ...saetze],
       unterGrenze: saetze,
+      positionen: locked ? data.positionen : betriebe.positionen,
+      ...(locked ? {} : { satzAnteile: betriebe.satzAnteile, vorgabeVon: betriebe.vorgabeVon }),
     },
   };
+}
+
+/**
+ * Der Vorsteuerabzug des Entwurfs nach den Betrieben der Positionen (#484): dieselbe Auflösung wie beim Buchen
+ * (ordneBetriebeZu, wirksameVorsteuer). Ohne eingeschaltete Betriebe gelten die Firmendaten wie bisher.
+ */
+function betriebeDerVorschau(
+  positionen: readonly PositionState[],
+  basis: Basis,
+  data: Detail,
+  foreign: boolean,
+  belegt: PositionState[],
+  parsed: readonly DocumentRateAmount[],
+  euroRows: readonly DocumentRateAmount[] | null,
+  teile: Parameters<typeof speicherzeilen>[2],
+  unterGrenze: readonly BasisPoints[],
+) {
+  const ohne = { firma: data, positionen: [], satzAnteile: undefined, vorgabeVon: "firma" } as const;
+  if (!data.betriebe) return ohne;
+  const betriebe = ordneBetriebeZu(
+    belegt.filter((p) => p.category !== PRIVATENTNAHME),
+    new Map(data.kostenstellen.map((k) => [k.id, k.betriebId])),
+    data.betriebe,
+  );
+  if (!hatMehrereBetriebe(betriebe)) return { ...ohne, firma: firmaDesBetriebs(data, betriebe), vorgabeVon: "betrieb" } as const;
+  const wirksam = wirksameVorsteuer(data, { vorsteuerAnteil: null }, parsed, belegt, betriebe);
+  // Die Steuer je Position, nur um die abziehbare Steuer eines gemischten Satzes zu teilen
+  const saetze = foreign ? euroRows : parsed;
+  const zeilen = speicherzeilen(positionen, basis, teile);
+  const steuern = saetze ? steuerDerBelegpositionen(zeilen, saetze) : [];
+  return {
+    firma: wirksam.vorsteuerAnteil === null ? data : { ...data, ohneVorsteuerabzug: wirksam.vorsteuerAnteil === 0 },
+    positionen: zeilen.flatMap((z, i) => {
+      const anteil = wirksam.anteile.get(belegt.find((p) => p.key === z.key)!);
+      return z.category === PRIVATENTNAHME || anteil === undefined || steuern[i] === undefined
+        ? []
+        : [{ category: z.category, taxRate: z.taxRate, tax: steuern[i]!, vorsteuerAnteil: unterGrenze.includes(z.taxRate) ? 0 : anteil }];
+    }),
+    satzAnteile: new Map(wirksam.wirksameBetraege.map((a) => [a.taxRate, a.vorsteuerAnteil])),
+    vorgabeVon: "betriebe",
+  } as const;
 }
 
 /** Wie beim Buchen wird die verknüpfte Entnahme vom Euro-Brutto abgespalten. Gebucht zählen die gespeicherten Eurobeträge. */

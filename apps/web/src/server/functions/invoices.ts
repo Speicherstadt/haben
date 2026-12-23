@@ -1,3 +1,4 @@
+import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { inCents, previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
@@ -10,7 +11,7 @@ import {
   mailsForInvoice,
 } from "../modules/rechnungen/index.ts";
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { bankkontoStand } from "../../lib/kontenkarten.ts";
 import { ausbuchbarerRest, invoicePaymentList, listAccounts, listWriteOffs, zahlungVonHandMoeglich } from "../modules/bank/index.ts";
@@ -50,7 +51,7 @@ import {
   updateDraft,
 } from "../modules/rechnungen/index.ts";
 import { db, schema } from "../db/index.ts";
-import { dunningsFor, invoiceWithVersion, quoteOfInvoice } from "../modules/rechnungen/index.ts";
+import { dunningsFor, invoiceEditorQuotes, invoiceWithVersion, quoteOfInvoice } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, draftVersionSchema, textSucheSchema } from "./schemas.ts";
 
@@ -118,18 +119,16 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
 
 /** Editor-Daten samt offenen Abschlagsrechnungen für die Schlussrechnung */
 async function invoiceEditorContext(status: "draft" | "final") {
-  const [context, abschlaege, lastFinalized, quotes] = await Promise.all([
+  const [context, abschlaege, lastFinalized, quotes, kostenstellen] = await Promise.all([
     editorContext("rechnung", status),
     openAbschlaege(),
     lastFinalizedByCircle(),
-    db
-      .select({ id: schema.quotes.id, contactId: schema.quotes.contactId, number: schema.quotes.number, issueDate: schema.quotes.issueDate })
-      .from(schema.quotes)
-      .where(eq(schema.quotes.status, "final"))
-      .orderBy(asc(schema.quotes.issueDate)),
+    invoiceEditorQuotes(),
+    kostenstellenZurWahl(),
   ]);
   return {
     ...context,
+    kostenstellen,
     abschlaege: abschlaege.map(
       ({
         id,
@@ -357,13 +356,18 @@ export const copyInvoiceAsReplacementDraft = createServerFn({ method: "POST" })
     return { id: draft.id };
   });
 
-/** Nummernkreise für Rechnungen und Angebote, heute: im Jahr oder durchlaufend */
+/** Nummernkreise für Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine, heute: im Jahr oder durchlaufend */
 export const getNumbering = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const date = today();
-    const [invoice, quote] = await Promise.all([numbering(date, "rechnung"), numbering(date, "angebot")]);
-    return { invoice, quote };
+    const [invoice, quote, orderConfirmation, deliveryNote] = await Promise.all([
+      numbering(date, "rechnung"),
+      numbering(date, "angebot"),
+      numbering(date, "auftragsbestaetigung"),
+      numbering(date, "lieferschein"),
+    ]);
+    return { invoice, quote, orderConfirmation, deliveryNote };
   });
 
 /** Die Nummernkreise eines Kunden (#1426): je Art nur, wenn deren Zähler je Kunde läuft, sonst null */
@@ -377,7 +381,7 @@ export const saveNextNumber = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     z.object({
-      kind: z.enum(["rechnung", "angebot"]).default("rechnung"),
+      kind: z.enum(["rechnung", "angebot", "auftragsbestaetigung", "lieferschein"]).default("rechnung"),
       next: z.number().int().min(1).max(999_999),
       contactId: z.string().uuid().nullable().optional(),
     }),

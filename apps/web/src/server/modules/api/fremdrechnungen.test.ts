@@ -1,7 +1,7 @@
 import { buildEInvoice } from "@haben/dokumente";
+import { sampleDocument } from "@haben/dokumente/samples";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -26,6 +26,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
   const actor = "test-user";
   let rechnungPdf: Uint8Array<ArrayBuffer>;
   let stornoPdf: Uint8Array<ArrayBuffer>;
+  let korrekturPdf: Uint8Array<ArrayBuffer>;
   let contactId: string;
 
   beforeAll(async () => {
@@ -40,6 +41,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     rechnungPdf = new Uint8Array((await buildEInvoice(sampleDocument())).pdf);
     const stornoDoc = { ...sampleDocument({ kind: "storno" }), corrects: { number: "2026-034", issueDate: "2026-10-02" } };
     stornoPdf = new Uint8Array((await buildEInvoice(stornoDoc)).pdf);
+    // Teilgutschrift über 100,00 € netto zu 2026-034 (#3108)
+    const teil = [{ description: "Teilretoure", quantity: 1000, unit: "Psch." as const, unitPrice: 10_000, taxRate: 1900 as const }];
+    korrekturPdf = new Uint8Array(
+      (await buildEInvoice({ ...sampleDocument({ kind: "korrektur", number: "2026-036", lines: teil }), corrects: stornoDoc.corrects })).pdf,
+    );
   }, 60_000);
 
   afterAll(async () => {
@@ -138,7 +144,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
       url: "http://localhost:3000/rechnungen",
     });
     // Die erfundene Datei hat keine lesbare E-Rechnung: Die Angaben stehen im Formular, der Nutzer prüft sie
-    expect(created.json!.hinweise).toEqual([expect.stringMatching(/E-Rechnung.*; die Angaben kommen aus der REST-API, bitte prüfen\.$/)]);
+    expect(created.json!.hinweise).toEqual([expect.stringMatching(/E-Rechnung.*; die Angaben sind vorbelegt, bitte prüfen\.$/)]);
     expect(created.headers.get("location")).toBe(`/api/v1/rechnungen/extern/${created.json!.id as string}`);
 
     const [row] = await sql`select herkunft, sender, subject, status, angaben from inbox_outgoing where id = ${created.json!.id as string}`;
@@ -218,6 +224,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
       art: "storno",
       invoiceId: stornoId,
       storniert: { id: invoiceId, number: "2026-034" },
+      korrigiert: null,
       hinweise: [],
     });
 
@@ -225,6 +232,43 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     const mitAngaben = await einliefern(t, stornoPdf, { angaben: angaben() }, "2026-035.pdf");
     expect(mitAngaben.status).toBe(422);
     expect(mitAngaben.json!.error!.message).toMatch(/Storno.*E-Rechnung/);
+    expect(await offene()).toBe(0);
+  }, 30_000);
+
+  it("Korrektur über denselben Endpunkt (#3108): art korrektur mit der korrigierten Rechnung, übernommen mit invoiceId, mit Angaben 422", async () => {
+    const t = await token(["rechnungen:extern"]);
+    const datei = { bytes: rechnungPdf, filename: "2026-034.pdf", mimeType: "application/pdf" };
+    const proposal = await rechnungen.foreignInvoiceProposal(datei);
+    const { id: invoiceId } = await rechnungen.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, datei, kleinunternehmerStand);
+
+    // Die Rechnung mit Leistungszeitraum hat bei Soll eine eigene Steuerumbuchung.
+    // Das Einliefern der Korrektur allein darf noch nichts buchen.
+    const vorher = await buchungen();
+    expect(vorher).toBe(2);
+    const eingeliefert = await einliefern(t, korrekturPdf, {}, "2026-036.pdf");
+    expect(eingeliefert.status).toBe(201);
+    expect(eingeliefert.json).toMatchObject({ art: "korrektur", storniert: null, korrigiert: { id: invoiceId, number: "2026-034" }, hinweise: [] });
+    expect(await buchungen()).toBe(vorher);
+
+    const eintrag = eingeliefert.json!.id as string;
+    const { id: korrekturId } = await rechnungen.adoptForeignCorrectionFile(
+      actor,
+      { invoiceId, number: "2026-036", issueDate: "2026-10-02" },
+      { bytes: korrekturPdf, filename: "2026-036.pdf", mimeType: "application/pdf" },
+      (tx, id) => belege.markOutgoingAdopted(actor, eintrag, id, tx),
+    );
+    expect((await send(t, "GET", `/rechnungen/extern/${eintrag}`)).json).toMatchObject({
+      status: "uebernommen",
+      art: "korrektur",
+      invoiceId: korrekturId,
+      storniert: null,
+      korrigiert: { id: invoiceId, number: "2026-034" },
+    });
+
+    await sql`delete from inbox_outgoing`;
+    const mitAngaben = await einliefern(t, korrekturPdf, { angaben: angaben() }, "2026-036.pdf");
+    expect(mitAngaben.status).toBe(422);
+    expect(mitAngaben.json!.error!.message).toMatch(/Eine Korrektur übernimmt Haben nur aus der E-Rechnung/);
     expect(await offene()).toBe(0);
   }, 30_000);
 
@@ -254,6 +298,18 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     const wieder = await einliefern(t, pdf("f"));
     expect(wieder).toMatchObject({ status: 200, json: { id: b, status: "verworfen" } });
     expect((await send(t, "GET", "/rechnungen/extern/00000000-0000-4000-8000-000000000000")).status).toBe(404);
+  }, 30_000);
+
+  it("Nummer mit Schrägstrich in angaben (#3491): wird abgelegt, übernommen und über GET /rechnungen mit ihrer Nummer gelesen; Steuerzeichen ergeben 400", async () => {
+    const t = await token(["rechnungen:extern", "rechnungen:lesen"]);
+    const created = await einliefern(t, pdf("s"), { angaben: angaben({ number: "RE-2026/0042" }) });
+    expect(created.status).toBe(201);
+    const [row] = await sql`select angaben from inbox_outgoing where id = ${created.json!.id as string}`;
+    const vorschlag = await rechnungen.foreignInvoiceProposal({ bytes: pdf("s"), filename: "Rechnung.pdf", mimeType: "application/pdf" }, row!.angaben);
+    expect(vorschlag).toMatchObject({ number: "RE-2026/0042" });
+    const { id } = await rechnungen.adoptForeignInvoice(actor, { ...vorschlag, contactId }, pdf("s"), kleinunternehmerStand);
+    expect((await send(t, "GET", `/rechnungen/${id}`)).json).toMatchObject({ number: "RE-2026/0042" });
+    expect((await einliefern(t, pdf("t"), { angaben: angaben({ number: `RE\u0000-1` }) })).status).toBe(400);
   }, 30_000);
 
   it("Bestellnummer, Auftragsnummer und Verwendungszweck: aus den Angaben übernommen, über GET /rechnungen lesbar (#2554)", async () => {

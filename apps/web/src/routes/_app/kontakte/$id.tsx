@@ -11,6 +11,7 @@ import { LieferanschriftenCard } from "../../../components/LieferanschriftenCard
 import { MandateCard } from "../../../components/MandateCard.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { NumberingCard } from "../../../components/NumberingCard.tsx";
+import { TagList } from "../../../components/TagList.tsx";
 import { TrimmedList } from "../../../components/TrimmedList.tsx";
 import { UstIdBestaetigungCard } from "../../../components/UstIdBestaetigungCard.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
@@ -19,6 +20,7 @@ import { useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { getArticleDiscounts } from "../../../server/functions/articles.ts";
 import { getBankverbindungAuswahl } from "../../../server/functions/bankverbindungen.ts";
+import { getKleinunternehmer } from "../../../server/functions/company.ts";
 import { archiveContact, getContactDetail, getContactHistory } from "../../../server/functions/contacts.ts";
 import { getContactPersons } from "../../../server/functions/contact-persons.ts";
 import { getCustomerNumbering } from "../../../server/functions/invoices.ts";
@@ -37,7 +39,7 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
   }),
   loaderDeps: ({ search }) => ({ jahr: search.jahr }),
   loader: async ({ params, deps }) => {
-    const [detail, mandates, personen, history, ustid, kreise, service, bankverbindungen, rabatte] = await Promise.all([
+    const [detail, mandates, personen, history, ustid, kreise, service, bankverbindungen, rabatte, kleinunternehmer] = await Promise.all([
       getContactDetail({ data: params.id }),
       getMandates({ data: params.id }),
       getContactPersons({ data: params.id }),
@@ -47,8 +49,9 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
       getContactServiceSummary({ data: params.id }),
       getBankverbindungAuswahl(),
       getArticleDiscounts({ data: params.id }),
+      getKleinunternehmer(),
     ]);
-    return { ...detail, ...mandates, ...personen, history, ustid, kreise, service, bankverbindungen, rabatte };
+    return { ...detail, ...mandates, ...personen, history, ustid, kreise, service, bankverbindungen, rabatte, kleinunternehmer };
   },
   head: ({ loaderData }) => ({
     meta: [{ title: tabTitel(loaderData?.contact.name ?? "Kontakt") }],
@@ -62,7 +65,7 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
 });
 
 function ContactPage() {
-  const { contact, history, service, bankverbindungen } = Route.useLoaderData();
+  const { contact, tags, allTags, history, service, bankverbindungen, kleinunternehmer } = Route.useLoaderData();
   const { bestaetigen } = Route.useSearch();
   const router = useRouter();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -91,6 +94,7 @@ function ContactPage() {
             <Link to="/kontakte">Kontakte</Link>
           </div>
           <h1>{contact.name}</h1>
+          <TagList tags={tags} />
         </div>
         <div className="actions">
           {/* Zeiteinträge bei Kunden und bei jedem Kontakt mit Einträgen (#1557); offene führen gleich zum Stand „offen“ */}
@@ -126,6 +130,8 @@ function ContactPage() {
           contact={contact}
           saved={saved}
           bankverbindungen={bankverbindungen}
+          kleinunternehmer={kleinunternehmer}
+          tags={{ options: allTags, initial: tags.map((tag) => tag.name) }}
           onUpdated={() => {
             setSaved(true);
             setPruefen(true);

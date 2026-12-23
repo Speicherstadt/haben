@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, fehlerFelder, formatDayMonth, formatZeitraumAbJahresanfang, parseUsefulLifeMonths, relativeDays } from "./format.ts";
+import { daysUntil, fehlerFelder, formatDayMonth, formatZeitraumAbJahresanfang, mitPunkt, parseUsefulLifeMonths, relativeDays, umUhrzeit } from "./format.ts";
+
+describe("mitPunkt", () => {
+  it("hängt nur einen Punkt an, wenn der Text noch keinen trägt (#3386)", () => {
+    expect(mitPunkt("Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.")).toBe("Dieser Beleg ist eine Vorlagegrundlage und wird nicht gebucht.");
+    expect(mitPunkt("Kategorie fehlt")).toBe("Kategorie fehlt.");
+    expect(mitPunkt("")).toBe(".");
+  });
+});
 
 describe("fehlerFelder", () => {
   it("liest die Felder, die der Server an einen Fachfehler hängt, und sonst keine", () => {
@@ -74,5 +82,18 @@ describe("formatZeitraumAbJahresanfang", () => {
   it("bleibt am Jahreswechsel beim Jahr des Stichtags", () => {
     // 31.12.2026 23:30 UTC ist in Deutschland der 1. Januar 2027 — der Zeitraum muss dann 2027 sein.
     expect(formatZeitraumAbJahresanfang(new Date("2026-12-31T23:30:00Z"))).toBe("01.01.2027–01.01.2027");
+  });
+});
+
+describe("umUhrzeit", () => {
+  // Deutsche Zeit: 13:35 UTC ist im Winter 14:35 Uhr
+  const jetzt = new Date("2026-12-21T09:00:00Z");
+
+  it("am selben Tag nur die Uhrzeit", () => {
+    expect(umUhrzeit("2026-12-21T13:35:00Z", jetzt)).toBe("um 14:35 Uhr");
+  });
+
+  it("an einem anderen Tag mit Datum", () => {
+    expect(umUhrzeit(new Date("2026-12-22T07:05:00Z"), jetzt)).toBe("am 22.12.2026 um 08:05 Uhr");
   });
 });

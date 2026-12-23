@@ -13,6 +13,7 @@ import {
 } from "@haben/core";
 import type { Row } from "./-buchungs-zeile.tsx";
 import type { Data } from "./neu.tsx";
+import { buchungsjahr } from "./-buchungsdatum.ts";
 
 /*
  * Prüfung der manuellen Buchung beim Buchen (#1277): Was an einer Zeile liegt (Konto, Betrag, Steuerschlüssel), steht an
@@ -44,11 +45,11 @@ export function kontoSuchfehler(rows: readonly Row[]): ManualFinding[] {
  * „Konto hat vier Ziffern“.
  */
 export function buchungsMeldungen(rows: readonly Row[], lines: readonly ManualLine[], data: Data, kind: ManualKind, date: string): ManualFinding[] {
-  const gewinnermittlung = gewinnermittlungImJahr(data, Number(date.slice(0, 4)));
+  const gewinnermittlung = gewinnermittlungImJahr(data, buchungsjahr(date, data.wirtschaftsjahrBeginn));
   const frei = kind === "umbuchung" && (gewinnermittlung === "euer" || lines.some((l) => l.taxCode));
   return [
     ...kontoSuchfehler(rows),
-    ...manualPostingFindings(lines, data.kontenrahmen, data.rechtsform, kind, gewinnermittlung),
+    ...manualPostingFindings(lines, data.kontenrahmen, data.rechtsform, kind, gewinnermittlung, data.karteAufAbrechnung),
     ...(frei
       ? freieBuchungFindings(lines, { kontenrahmen: data.kontenrahmen, rechtsform: data.rechtsform, gewinnermittlung, kleinunternehmer: data.kleinunternehmer })
       : []),

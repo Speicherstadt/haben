@@ -36,7 +36,7 @@ vi.mock("./extraction.ts", async (importOriginal) => {
 const KONTEN = { SKR03: { privat: "1890" }, SKR04: { verbindlichkeiten: "3300" } } as const;
 
 describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
-  let documents: typeof import("./documents.ts");
+  let documents: typeof import("./index.ts");
   let duplizieren: typeof import("./duplizieren.ts");
   let extraction: typeof import("./extraction.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
@@ -50,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
   beforeAll(async () => {
     sql = await setupTestDb();
     andere = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
-    documents = await import("./documents.ts");
+    documents = await import("./index.ts");
     duplizieren = await import("./duplizieren.ts");
     extraction = await import("./extraction.ts");
     stammdaten = await import("../stammdaten/index.ts");
@@ -177,6 +177,35 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
     expect(lines.reduce((s, l) => s + l.debit, 0)).toBe(6_068);
     expect(lines.filter((l) => l.credit > 0).map((l) => [l.account, l.credit])).toEqual([[KONTEN.SKR03.privat, 6_068]]);
     expect(lines.filter((l) => l.kost1 === "KFZ_A" && l.kost2 === "AUFTRAG_A").reduce((sum, l) => sum + l.debit, 0)).toBe(5_200);
+  });
+
+  it("Duplikat übernimmt „Bezahlt am“ nicht, der Originalbeleg behält es (#3625)", async () => {
+    await reset("SKR03", "ist");
+    const kontakt = await stammdaten.createContact(actor, lieferant);
+    const { id } = await documents.uploadDocument(actor, jpeg());
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Bürohaus Lindner GmbH",
+        supplierUstId: "DE287654321",
+        supplierContactId: kontakt.id,
+        invoiceNumber: "BL-2026-1199",
+        documentDate: "2026-11-04",
+        dueDate: null,
+        category: "software",
+        payment: "privat",
+        paidAt: "2026-11-20",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
+    const original = (await documents.getDocument(id))!;
+    const copy = (await documents.getDocument(copyId))!;
+    expect({ original: original.document.paidAt, copy: copy.document.paidAt }).toEqual({ original: "2026-11-20", copy: null });
+    expect({ payment: copy.document.payment, documentDate: copy.document.documentDate }).toEqual({ payment: "privat", documentDate: today() });
   });
 
   it("übernimmt Aufteilung und Teilabzug; was heute nicht mehr wählbar ist, fällt weg", async () => {

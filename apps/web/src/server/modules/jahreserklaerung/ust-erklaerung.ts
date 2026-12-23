@@ -88,13 +88,15 @@ export async function ustYear(year: number): Promise<UstYear> {
     tax19: taxOf(base19, 1900),
     base7,
     tax7: taxOf(base7, 700),
+    // Umsätze zu 0 % nach § 12 Abs. 3 UStG (E3002801, #3407), wie Kz 87 der Voranmeldungen
+    base0: toWholeEuros(total("kz87")),
     vorsteuer: total("kz66"),
     vorauszahlungen: await vorauszahlungssoll(year, latest),
     // Auch hier Bemessungsgrundlagen in vollen Euro; die Steuerbeträge bleiben centgenau
     kz21: toWholeEuros(total("kz21")),
     kz45: toWholeEuros(total("kz45")),
     kz60: toWholeEuros(total("kz60")),
-    // Kz 650 (E3106101): die Kz 50 der Voranmeldungen aus denselben Journalzeilen, in Kz 81/86 schon enthalten
+    // Kz 650 (E3106101): die Kz 50 der Voranmeldungen aus denselben Journalzeilen, in Kz 81, 86 und 87 schon enthalten
     kz50: toWholeEuros(await kz50DerVoranmeldungen(year, months, frequencies)),
     kz41: toWholeEuros(total("kz41")),
     kz43: toWholeEuros(total("kz43")),
@@ -160,7 +162,8 @@ export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number
     });
   }
   // Mit Vermerk hat das Finanzamt die Erklärung längst; Habens leere Daten sagen dazu nichts mehr
-  if (!vermerkt && ustErklaerungLeer(data.figures) && data.kz48Gesperrt.length === 0) {
+  // Als Kleinunternehmer keine Nullerklärung (#3540, § 19 Abs. 1 Satz 2 UStG); für Jahre vor 2024 steht oben ein eigener Fehler
+  if (!vermerkt && !kleinunternehmer && ustErklaerungLeer(data.figures) && data.kz48Gesperrt.length === 0) {
     issues.push({ tone: "fehler", text: "Keine Umsätze und keine Vorsteuer: eine Nullerklärung geht über das ELSTER-Portal." });
   }
   // Die Erklärung enthält alle Berichtigungen nach § 15a des Jahres, auch die schon in den Voranmeldungen (§ 18 Abs. 3 UStG)
@@ -173,7 +176,10 @@ export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number
   if (data.missingMonths.length > 0 && !kleinunternehmer && !vermerkt) {
     issues.push({
       tone: "hinweis",
-      text: `${data.missingMonths.length === 12 ? "Für keinen Monat gibt es" : `Für ${data.missingMonths.length} Monat${data.missingMonths.length === 1 ? "" : "e"} fehlt`} eine in Haben gesendete Voranmeldung. Als Vorauszahlungssoll zählen nur diese; Voranmeldungen aus einem anderen Programm fehlen darin.`,
+      text:
+        data.missingMonths.length === 12
+          ? "Im Vorauszahlungssoll fehlen Voranmeldungen, die du nicht mit Haben gesendet hast."
+          : `Im Vorauszahlungssoll ${data.missingMonths.length === 1 ? "fehlt 1 Monat, den" : `fehlen ${data.missingMonths.length} Monate, die`} du nicht mit Haben gesendet hast.`,
       link: "/umsatzsteuer",
       ...(data.lastFilingPeriod ? { zeitraum: data.lastFilingPeriod } : {}),
     });

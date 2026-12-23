@@ -42,6 +42,12 @@ export function Unternehmen({
           {(control) => <input {...control} name="taetigkeit" defaultValue={company.taetigkeit} placeholder="z. B. Softwareentwicklung" maxLength={100} />}
         </Field>
       </div>
+      <Field
+        label="Namenszusatz"
+        hint="Etwa der Inhaber zu einem Fantasienamen. Eigene Zeile unter dem Namen in der Fußzeile der Belege (in einer eigenen Fußzeile mit {namenszusatz}), in der E-Rechnung hinter dem Namen. ELSTER, Lohn und das Bankkonto nehmen nur den Namen."
+      >
+        {(control) => <input {...control} name="namenszusatz" defaultValue={company.namenszusatz} placeholder="z. B. Inh. Max Mustermann" maxLength={100} />}
+      </Field>
       <div className="form-row cols-2">
         <Field label="E-Mail" error={error("email")}>
           {(control) => <input {...control} name="email" type="email" value={email} onChange={(e) => onEmail(e.target.value)} autoComplete="email" />}
@@ -56,7 +62,10 @@ export function Unternehmen({
       >
         {(control) => <input {...control} name="weeeNummer" defaultValue={company.weeeNummer} placeholder="DE 12345678" maxLength={40} />}
       </Field>
-      <Field label="Gründungsdatum" hint="Datum, an dem du deine unternehmerische Tätigkeit aufgenommen hast.">
+      <Field
+        label="Gründungsdatum"
+        hint="Datum, an dem du deine unternehmerische Tätigkeit aufgenommen hast. War eine GmbH oder UG als Vorgesellschaft schon ab der Beurkundung nach außen tätig, der Tag der Beurkundung."
+      >
         {(control) => <DatumFeld {...control} name="foundedOn" min="0001-01-01" defaultValue={company.foundedOn ?? ""} />}
       </Field>
     </section>

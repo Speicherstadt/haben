@@ -1,4 +1,4 @@
-import { daysUntil, formatDayMonth, formatTime } from "./format.ts";
+import { daysUntil, formatDate, formatDayMonth, formatTime } from "./format.ts";
 
 /*
  * Stand der Karten auf der Bankseite (#1951): je Konto Saldo, offene Umsätze, Weg und Zeit des letzten Abrufs oder Imports
@@ -52,6 +52,8 @@ export type KontoEingabe = {
   /** Dienstleister ohne Anfangsbestand: Tag des ersten Umsatzes, ab dem der Saldo zählt (#2503) */
   providerBalanceSince: string | null;
   lastImport: { format: string; createdAt: string | Date; closingBalance: number | null } | null;
+  /** Letzter Tag eines stillgelegten Kontos (#2899) */
+  closedOn?: string | null;
 };
 
 export type KartenStatus = { text: string; tone: "warn" | "danger"; emphasis: "notice" | "urgent"; detail: string | null };
@@ -67,6 +69,10 @@ export type Kontokarte = {
   offen: number;
   /** Leise Zeile im Normalfall: Weg und Zeit, etwa „FinTS · heute 06:00“ */
   quelle: string;
+  /** Zeitpunkt der letzten Aktualisierung, kurz: heute die Uhrzeit, sonst der Tag; null ohne Import und stillgelegt */
+  aktualisiert: string | null;
+  /** Steht auf der Karte vor dem Zeitpunkt, weil der Saldo sonst täuscht: „Summe seit 02.12.“, „Stillgelegt seit …“ */
+  vorbehalt: string | null;
   status: KartenStatus | null;
   /** Verbindung, die das Konto abruft; null bei einem Konto, das nur Dateien bekommt */
   zugang: { art: ZugangArt; verbindungId: string } | null;
@@ -76,8 +82,8 @@ export type Kontokarte = {
 
 export type Kontenkarten = {
   karten: Kontokarte[];
-  /** Karte „Alle Konten“: Zahl der Konten, offene Umsätze und Konten mit Status */
-  alle: { konten: number; offen: number; mitStatus: number };
+  /** Karte „Alle Konten“: Zahl der Konten, Summe der Salden (null, sobald einer fehlt oder nur eine Summe seit einem Tag ist), offene Umsätze und Konten mit Status */
+  alle: { konten: number; saldo: number | null; offen: number; mitStatus: number };
 };
 
 /** Weg eines Imports nach seinem Format; Dateien heißen einfach „Datei“ */
@@ -133,7 +139,17 @@ export function kartenStatus(zugang: KontoZugang | undefined, konflikte: number,
   return null;
 }
 
-/** Karten aller Konten, Banken vor Zahlungsdienstleistern, innerhalb der Gruppe in der Reihenfolge der Eingabe */
+/** Eine Teilsumme sähe wie der ganze Bestand aus, darum nur mit dem vollständigen Saldo jedes Kontos, auch stillgelegt */
+const summeSalden = (karten: readonly Kontokarte[], accounts: readonly KontoEingabe[]): number | null =>
+  karten.some((k) => k.saldo === null) || accounts.some((a) => a.purpose === "zahlungsdienstleister" && a.providerBalanceSince)
+    ? null
+    : karten.reduce((summe, k) => summe + (k.saldo ?? 0), 0);
+
+/**
+ * Karten aller Konten, Banken vor Zahlungsdienstleistern, innerhalb der Gruppe in der Reihenfolge der Eingabe, stillgelegte
+ * (#2899) zuletzt. Ein stillgelegtes Konto bleibt als Karte wählbar, damit seine Umsätze erreichbar sind, hat aber weder
+ * Status noch Verbindung: Es wird nicht mehr abgerufen.
+ */
 export function kontenkarten(input: {
   accounts: readonly KontoEingabe[];
   zugaenge: readonly KontoZugang[];
@@ -143,13 +159,14 @@ export function kontenkarten(input: {
 }): Kontenkarten {
   const karten = input.accounts.map((account): Kontokarte => {
     // Mehrere Zugänge an einem Konto: ein fehlgeschlagener geht vor
-    const eigene = input.zugaenge.filter((z) => z.bankAccountId === account.id);
+    const eigene = account.closedOn ? [] : input.zugaenge.filter((z) => z.bankAccountId === account.id);
     const zugang = eigene.find((z) => z.fehler) ?? eigene[0];
     const konflikte = input.konflikte.filter((k) => k.bankAccountId === account.id).length;
     const stand = spaeter(zugang?.lastSyncAt, account.lastImport?.createdAt);
     const weg = zugang?.weg ?? (account.lastImport ? importWeg(account.lastImport.format) : null);
     const zahlungsdienstleister = account.purpose === "zahlungsdienstleister";
-    const saldoSeit = zahlungsdienstleister ? account.providerBalanceSince : null;
+    // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
+    const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
     return {
       id: account.id,
       name: account.name,
@@ -157,15 +174,33 @@ export function kontenkarten(input: {
       saldo: zahlungsdienstleister ? account.providerBalance : bankkontoStand(account),
       saldoSeit,
       offen: account.openCount,
-      quelle: weg ? (stand ? `${weg} · ${zeitText(stand, input.jetzt)}` : weg) : "Noch kein Import",
-      status: kartenStatus(zugang, konflikte, stand, input.jetzt),
+      quelle: account.closedOn
+        ? `Stillgelegt seit ${formatDate(account.closedOn)}`
+        : weg
+          ? stand
+            ? `${weg} · ${zeitText(stand, input.jetzt)}`
+            : weg
+          : "Noch kein Import",
+      aktualisiert: account.closedOn || !stand ? null : zeitText(stand, input.jetzt).replace("heute ", ""),
+      vorbehalt: account.closedOn ? `Stillgelegt seit ${formatDate(account.closedOn)}` : saldoSeit && saldoSeitText(saldoSeit),
+      status: account.closedOn ? null : kartenStatus(zugang, konflikte, stand, input.jetzt),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
     };
   });
-  const sortiert = [...karten.filter((k) => k.gruppe === "banken"), ...karten.filter((k) => k.gruppe === "zahlungsdienstleister")];
+  const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));
+  const gruppe = (g: Kontokarte["gruppe"]) => {
+    const dieser = karten.filter((k) => k.gruppe === g);
+    return [...dieser.filter((k) => !stillgelegt.has(k.id)), ...dieser.filter((k) => stillgelegt.has(k.id))];
+  };
+  const sortiert = [...gruppe("banken"), ...gruppe("zahlungsdienstleister")];
   return {
     karten: sortiert,
-    alle: { konten: karten.length, offen: karten.reduce((summe, k) => summe + k.offen, 0), mitStatus: karten.filter((k) => k.status).length },
+    alle: {
+      konten: karten.length,
+      saldo: summeSalden(karten, input.accounts),
+      offen: karten.reduce((summe, k) => summe + k.offen, 0),
+      mitStatus: karten.filter((k) => k.status).length,
+    },
   };
 }

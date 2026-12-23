@@ -5,7 +5,8 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { ActionBar } from "../../../components/ActionBar.tsx";
 import { BelegText } from "../../../components/BelegText.tsx";
 import { FINALIZE_HINT } from "../../../components/InvoiceEditorHinweise.tsx";
-import { ActionBarPreviewButton, PreviewButton, PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
+import { PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
+import { ActionBarPreviewButton, PreviewButton } from "../../../components/PreviewButton.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { EditorHeaderGrid } from "../../../components/EditorHeaderGrid.tsx";
@@ -168,6 +169,8 @@ export function DraftFrame<K extends string>(props: {
   /** Empfänger vor Datum und Lieferdatum, als Felder im Raster der Karte */
   recipient?: ReactNode;
   deliveryAddress: ReactNode;
+  /** Hinweis am Lieferdatum, etwa wenn die Rechnung einen anderen Monat nennt */
+  deliveryDateHint?: string | undefined;
   /** Kunde, dessen Textbausteine im Fußtext zuerst stehen */
   contactId: string | null;
   lines: ReactNode;
@@ -315,7 +318,7 @@ function DraftCards<K extends string>(props: Parameters<typeof DraftFrame<K>>[0]
           <Field className="ek-halb" label="Datum" error={check.error("issueDate")}>
             {(control) => <DatumFeld {...control} min={ERSTES_DATUM} max={LETZTES_DATUM} value={header.issueDate} onChange={header.setIssueDate} required />}
           </Field>
-          <Field className="ek-halb" label="Lieferdatum" error={check.error("deliveryDate")}>
+          <Field className="ek-halb" label="Lieferdatum" hint={props.deliveryDateHint} announceHint error={check.error("deliveryDate")}>
             {(control) => (
               <DatumFeld {...control} min={ERSTES_DATUM} max={LETZTES_DATUM} value={header.deliveryDate} onChange={header.setDeliveryDate} required />
             )}

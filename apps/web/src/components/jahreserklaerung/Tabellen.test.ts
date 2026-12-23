@@ -37,21 +37,28 @@ const zeile = (markup: string, label: string) => {
   return treffer![0];
 };
 
-/** Alles vor und alles in der eingeklappten Zeile mit den Einzelzeilen (Accordion in der Karte, #355) */
-const GRUPPE = '<div class="accordion accordion-in-karte">';
+/** Der Betrag an der Zeile zum Aufklappen mit der Überschrift `label` */
+const kopf = (markup: string, label: string) => {
+  const treffer = markup.match(new RegExp(`<summary[^>]*>(?:(?!</summary>).)*>${label}<.*?</summary>`));
+  expect(treffer, `keine Zeile zum Aufklappen „${label}“`).not.toBeNull();
+  return treffer![0];
+};
+
+/** Alles in den eingeklappten Zeilen (Accordion in der Karte, #355) und die Summen darunter */
+const ENDE = "</details>";
 const teile = (markup: string) => {
-  const index = markup.indexOf(GRUPPE);
+  const index = markup.lastIndexOf(ENDE);
   expect(index, "keine Zeile zum Aufklappen").toBeGreaterThan(-1);
-  return { davor: markup.slice(0, index), gruppe: markup.slice(index) };
+  return { gruppe: markup.slice(0, index), summen: markup.slice(index + ENDE.length) };
 };
 
 describe("UstTabelle", () => {
   it("zeigt die Summen offen und die Einzelzeilen in der Gruppe", () => {
-    const { davor, gruppe } = teile(html(UstTabelle));
-    expect(zeile(davor, "Umsatzsteuer")).toContain("972,80");
-    expect(zeile(davor, "Vorauszahlungssoll")).toContain("200,00");
-    expect(zeile(davor, "Abschlusszahlung")).toContain("772,80");
-    expect(davor).not.toContain("Umsätze zu 19 %");
+    const { summen, gruppe } = teile(html(UstTabelle));
+    expect(kopf(gruppe, "Umsatzsteuer")).toContain("972,80");
+    expect(zeile(summen, "Vorauszahlungssoll")).toContain("200,00");
+    expect(zeile(summen, "Abschlusszahlung")).toContain("772,80");
+    expect(summen).not.toContain("Umsätze zu 19 %");
     expect(gruppe).toContain("Umsätze zu 19 %");
     expect(gruppe).toContain("Abziehbare Vorsteuer aus Rechnungen");
   });
@@ -59,41 +66,40 @@ describe("UstTabelle", () => {
   it("klappt die Gruppe zu", () => {
     const { gruppe } = teile(html(UstTabelle));
     expect(gruppe).toMatch(/<details(?![^>]*\bopen)[^>]*>/);
-    expect(gruppe).toContain("Zeilen mit Kennzahl");
   });
 
   it("nennt eine Erstattung Erstattung", () => {
     const erstattung = { ...data.ust, steuer: -5000, anzeige: { ...data.ust.anzeige, abschluss: -5000 } };
     const markup = renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: erstattung } as Data }));
-    expect(teile(markup).davor).toContain("Erstattung");
-    expect(teile(markup).davor).toContain("Überschuss");
+    expect(teile(markup).summen).toContain("Erstattung");
+    kopf(markup, "Überschuss");
   });
 
   it("zeigt Überschuss und Erstattung ohne Minus, die Beschriftung nennt die Richtung (#1412)", () => {
     const erstattung = { ...data.ust, steuer: -11638, anzeige: { ...data.ust.anzeige, vorauszahlungen: 0, abschluss: -11638 } };
-    const { davor } = teile(renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: erstattung } as Data })));
-    for (const label of ["Überschuss", "Erstattung"]) {
-      expect(zeile(davor, label)).toContain("116,38");
-      expect(zeile(davor, label), `${label} mit Vorzeichen`).not.toMatch(/[-−]\s*116,38/);
+    const { gruppe, summen } = teile(renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: erstattung } as Data })));
+    for (const markup of [kopf(gruppe, "Überschuss"), zeile(summen, "Erstattung")]) {
+      expect(markup).toContain("116,38");
+      expect(markup).not.toMatch(/[-−]\s*116,38/);
     }
   });
 
   it("auch mit Vermerk steht die Erstattung ohne Minus; Umsatzsteuer und Abschlusszahlung bleiben positiv", () => {
     const vermerk = { ...data.ust, anzeige: { vorauszahlungen: 0, abschluss: -2500, ausVermerk: { vorauszahlungen: true, abschluss: true } } };
-    const mitVermerk = teile(renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: vermerk } as Data }))).davor;
+    const mitVermerk = teile(renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: vermerk } as Data }))).summen;
     expect(zeile(mitVermerk, "Erstattung laut Vermerk")).toContain("25,00");
     expect(zeile(mitVermerk, "Erstattung laut Vermerk")).not.toMatch(/[-−]\s*25,00/);
-    const { davor } = teile(html(UstTabelle));
-    expect(zeile(davor, "Umsatzsteuer")).toContain("972,80");
-    expect(zeile(davor, "Abschlusszahlung")).toContain("772,80");
+    const { gruppe, summen } = teile(html(UstTabelle));
+    expect(kopf(gruppe, "Umsatzsteuer")).toContain("972,80");
+    expect(zeile(summen, "Abschlusszahlung")).toContain("772,80");
   });
 
   it("Überschuss mit schon gezahlten Vorauszahlungen: die Abzugszeile behält ihr Vorzeichen, die Summenzeilen nennen die Richtung", () => {
     const gemischt = { ...data.ust, steuer: -11638, anzeige: { ...data.ust.anzeige, vorauszahlungen: 20000, abschluss: -31638 } };
-    const { davor } = teile(renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: gemischt } as Data })));
-    expect(zeile(davor, "Überschuss")).toMatch(/>116,38/);
-    expect(zeile(davor, "Vorauszahlungssoll")).toMatch(/[-−]200,00/);
-    expect(zeile(davor, "Erstattung")).toMatch(/>316,38/);
+    const { gruppe, summen } = teile(renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: gemischt } as Data })));
+    expect(kopf(gruppe, "Überschuss")).toMatch(/>116,38/);
+    expect(zeile(summen, "Vorauszahlungssoll")).toMatch(/[-−]200,00/);
+    expect(zeile(summen, "Erstattung")).toMatch(/>316,38/);
   });
 
   it("zeigt die Minderung bei Forderungsausfall (Kz 650) nur mit Betrag, als Angabe ohne Steuer (#1809)", () => {
@@ -131,8 +137,8 @@ describe("UstTabelle: Berichtigung nach § 15a (#3144)", () => {
 
   // Kz 357 und 359: Jahresdokumentation E50 2026, Blatt „USt2A - Kennzahlen“ (E3008901, E3008902)
   it("zeigt die Summen in den Zeilen mit Kennzahl, abziehbar mit Minus, mit Kz 357 und 359", () => {
-    const { davor, gruppe } = teile(mit());
-    expect(davor).not.toContain("(§\u00a015a UStG)");
+    const { summen, gruppe } = teile(mit());
+    expect(summen).not.toContain("(§\u00a015a UStG)");
     // Klartext zuerst, der Paragraf dahinter (DESIGN.md)
     const abziehbar = zeile(gruppe, "Nachträglich abziehbare Vorsteuer \\(§\u00a015a UStG\\)");
     const zurueck = zeile(gruppe, "Zurückzuzahlende Vorsteuer \\(§\u00a015a UStG\\)");
@@ -183,17 +189,18 @@ describe("EuerTabelle", () => {
   it("zeigt den IAB-Abzug mit Minus vor dem Gewinn", () => {
     const korrekturen = [{ key: "iabAbzug", label: "Investitionsabzugsbetrag", kz: "E6004804", amount: 200_000 }] as const;
     const mitIab = { ...data, euerRows: { ...data.euerRows, korrekturen: [...korrekturen] } };
-    const { davor } = teile(renderToStaticMarkup(createElement(EuerTabelle, { data: mitIab })));
-    expect(zeile(davor, "Investitionsabzugsbetrag")).toContain("-2.000,00");
+    const { summen } = teile(renderToStaticMarkup(createElement(EuerTabelle, { data: mitIab })));
+    expect(zeile(summen, "Investitionsabzugsbetrag")).toContain("-2.000,00");
   });
 
-  it("zeigt Summen und Gewinn offen, Zeilen mit Feldkennung in der Gruppe", () => {
-    const { davor, gruppe } = teile(html(EuerTabelle));
-    expect(zeile(davor, "Summe Betriebseinnahmen")).toContain("6.092,80");
-    expect(zeile(davor, "Summe Betriebsausgaben")).toContain("1.000,00");
-    expect(zeile(davor, "Gewinn")).toContain("5.092,80");
-    expect(davor).not.toContain("E6000401");
-    expect(gruppe).toContain("Zeilen mit Feldkennung");
+  it("zeigt die Summen an den Zeilen zum Aufklappen und den Gewinn zuletzt, Feldkennungen erst aufgeklappt", () => {
+    const { summen, gruppe } = teile(html(EuerTabelle));
+    expect(kopf(gruppe, "Betriebseinnahmen")).toContain("6.092,80");
+    expect(kopf(gruppe, "Betriebsausgaben")).toContain("1.000,00");
+    expect(zeile(summen, "Gewinn")).toContain("5.092,80");
+    expect(summen).not.toContain("E6000401");
+    // Entnahmen und Einlagen mindern den Gewinn nicht; das steht an ihrer Zeile
+    expect(kopf(gruppe, "Entnahmen und Einlagen")).toContain("Nicht im Gewinn");
     expect(gruppe).toContain("E6000401");
     expect(gruppe).toContain("E6006601");
   });
@@ -201,6 +208,6 @@ describe("EuerTabelle", () => {
   it("nennt einen negativen Gewinn Verlust", () => {
     const verlust = { ...data.euer, gewinn: -100 };
     const markup = renderToStaticMarkup(createElement(EuerTabelle, { data: { ...data, euer: verlust } as Data }));
-    expect(teile(markup).davor).toContain("Verlust");
+    expect(teile(markup).summen).toContain("Verlust");
   });
 });

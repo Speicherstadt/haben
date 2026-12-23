@@ -1,5 +1,8 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { sucheBelege } from "../../lib/belegliste.ts";
+import { suchbetragPasst } from "../../lib/suchbetrag.ts";
+import { parseEuroSearchRange } from "@haben/core";
 import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/test-umsatz-stand.ts";
 
@@ -8,6 +11,8 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
   let contacts: typeof import("../modules/stammdaten/contacts.ts");
   let invoices: typeof import("../modules/rechnungen/index.ts");
   let quotes: typeof import("../modules/rechnungen/quotes.ts");
+  let rates: typeof import("../modules/stammdaten/exchange-rates.ts");
+  let belege: typeof import("../modules/belege/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
@@ -17,6 +22,8 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     contacts = await import("../modules/stammdaten/contacts.ts");
     invoices = await import("../modules/rechnungen/index.ts");
     quotes = await import("../modules/rechnungen/quotes.ts");
+    rates = await import("../modules/stammdaten/exchange-rates.ts");
+    belege = await import("../modules/belege/index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -27,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     await leeren(
       sql,
     )`truncate delivery_notes, order_confirmations, mail_log, quote_lines, quotes, quote_number_counters, document_amounts, documents, journal_lines, journal_entries, invoice_lines, invoices,
-      invoice_number_counters, contact_versions, contacts, allocations, bank_transactions, bank_imports, bank_accounts, loans, vat_returns, zm_submissions, pauschalen, cash_entries, company cascade`;
+      invoice_number_counters, contact_versions, contacts, allocations, bank_transactions, bank_imports, bank_accounts, loans, vat_returns, zm_submissions, pauschalen, cash_entries, company, order_confirmation_number_counters, delivery_note_number_counters cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 21)`;
@@ -128,6 +135,170 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     expect(betragTreffer.documents.hits.map((d) => d.supplierName)).toEqual(["Bergblick Cloud AG"]);
   });
 
+  it("findet Rechnungen über das Brutto in Belegwährung und in Euro", async () => {
+    const [kunde] = await sql`select id from contacts where kundennummer = 'K-7701'`;
+    const rechnung = await invoices.createDraft(actor, {
+      contactId: kunde!.id,
+      issueDate: "2026-10-05",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      currency: "CHF",
+      exchangeRate: "1.25",
+      lines: [{ description: "Leistung für das Ausland", quantity: 1000, unit: "Std.", unitPrice: 480_000, taxRate: 0 }],
+    });
+    const [listenrechnung] = await invoices.listInvoices("2026-10-10", rechnung.id);
+    expect(listenrechnung).toMatchObject({ suchBruttoFremd: 480_000, suchBruttoEuro: 384_000 });
+    for (const eingabe of ["4.800,00", "3.840,00"]) {
+      expect(suchbetragPasst(parseEuroSearchRange(eingabe)!, listenrechnung!), eingabe).toBe(true);
+      const { invoices: treffer } = await search.runCommandPaletteSearch(eingabe, "inhaber");
+      expect(
+        treffer.hits.map(({ id }) => id),
+        eingabe,
+      ).toContain(rechnung.id);
+    }
+  });
+
+  it("findet Angebote über beide Beträge, in Euro mit dem Kurs des Leistungsmonats", async () => {
+    const [kunde] = await sql`select id from contacts where kundennummer = 'K-7701'`;
+    await rates.storeExchangeRates(
+      actor,
+      [
+        { currency: "CHF", month: "2031-09", rate: "1.25" },
+        { currency: "CHF", month: "2031-10", rate: "2" },
+      ],
+      "bmf",
+    );
+    const entwurf = {
+      contactId: kunde!.id,
+      issueDate: "2031-09-10",
+      validUntil: "2031-09-30",
+      serviceFrom: "2031-09-25",
+      serviceTo: "2031-10-10",
+      note: "",
+      currency: "CHF",
+      lines: [{ description: "Leistung für das Ausland", quantity: 1000, unit: "Std.", unitPrice: 480_101, taxRate: 0 }],
+    } satisfies Parameters<typeof invoices.createQuoteDraft>[1];
+    const angebot = await invoices.createQuoteDraft(actor, entwurf);
+    const [listenangebot] = await invoices.listQuotes("2031-09-10", angebot.id);
+    expect(listenangebot).toMatchObject({ suchBruttoFremd: 480_101, suchBruttoEuro: 240_051 });
+    for (const eingabe of ["4.801,01", "2.400,51"]) {
+      expect(suchbetragPasst(parseEuroSearchRange(eingabe)!, listenangebot!), eingabe).toBe(true);
+      const { quotes: treffer } = await search.runCommandPaletteSearch(eingabe, "inhaber");
+      expect(
+        treffer.hits.map(({ id }) => id),
+        eingabe,
+      ).toContain(angebot.id);
+    }
+    const { quotes: falscherMonat } = await search.runCommandPaletteSearch("3.840,81", "inhaber");
+    expect(falscherMonat.hits).toEqual([]);
+
+    const ohneKurs = await invoices.createQuoteDraft(actor, { ...entwurf, currency: "CAD" });
+    const [listenangebotOhneKurs] = await invoices.listQuotes("2031-09-10", ohneKurs.id);
+    expect(listenangebotOhneKurs).toMatchObject({ suchBruttoFremd: 480_101, suchBruttoEuro: null });
+    const { quotes: originalbetrag } = await search.runCommandPaletteSearch("4.801,01", "inhaber");
+    expect(originalbetrag.hits.map(({ id }) => id)).toContain(ohneKurs.id);
+    const { quotes: eurobetrag } = await search.runCommandPaletteSearch("2.400,51", "inhaber");
+    expect(eurobetrag.hits.map(({ id }) => id)).not.toContain(ohneKurs.id);
+  });
+
+  it("findet Belege nach Originalbrutto je Steuersatz und nach gespeichertem Eurobrutto", async () => {
+    const [beleg] = await sql`insert into documents (supplier_name, filename, mime_type, size, sha256, currency, exchange_rate, gross, stated_gross)
+      values ('Bergsee GmbH', 'bergsee.pdf', 'application/pdf', 1, 'bergsee-2950', 'CHF', '1.25', 385_601, 482_002) returning id`;
+    await sql`insert into document_amounts (document_id, tax_rate, net, tax, original_net, original_tax) values
+      (${beleg!.id}, 1900, 320_000, 32_000, 400_000, 40_000),
+      (${beleg!.id}, 700, 32_000, 1_601, 40_000, 2_001)`;
+    const { documents } = await belege.belegliste({ status: "alle", sort: "datum" }, "SKR03");
+    for (const eingabe of ["4.820,01", "3.856,01"]) {
+      expect(
+        sucheBelege(documents, eingabe).map(({ id }) => id),
+        eingabe,
+      ).toContain(beleg!.id);
+      const { documents: treffer } = await search.runCommandPaletteSearch(eingabe, "inhaber");
+      expect(
+        treffer.hits.map(({ id }) => id),
+        eingabe,
+      ).toContain(beleg!.id);
+    }
+    expect(sucheBelege(documents, "4.820,02")).toEqual([]);
+    const { documents: abgleichbetrag } = await search.runCommandPaletteSearch("4.820,02", "inhaber");
+    expect(abgleichbetrag.hits).toEqual([]);
+  });
+
+  it("findet einen gesperrten Fremdwährungsbeleg ohne Kurs (vor #109) über das Originalbrutto in gross", async () => {
+    const [beleg] = await sql`insert into documents (supplier_name, filename, mime_type, size, sha256, currency, gross, locked_at)
+      values ('Altbeleg AG', 'alt.pdf', 'application/pdf', 1, 'altbeleg-2950', 'CHF', 12_345, now()) returning id`;
+    const { documents } = await belege.belegliste({ status: "alle", sort: "datum" }, "SKR03");
+    expect(sucheBelege(documents, "123,45").map(({ id }) => id)).toEqual([beleg!.id]);
+    const { documents: treffer } = await search.runCommandPaletteSearch("123,45", "inhaber");
+    expect(treffer.hits.map(({ id }) => id)).toEqual([beleg!.id]);
+  });
+
+  it.each([
+    { currency: "USD", reverseCharge: "drittland" as const, kurs: "1.25", original: 100_000, steuer: 1900, euro: 80_000, eingaben: ["1.000,00", "800,00"] },
+    { currency: "JPY", reverseCharge: null, kurs: "160", original: 5_000_000_000, steuer: 0, euro: 31_250_000, eingaben: ["50.000.000,00", "312.500,00"] },
+  ])("findet Fremdwährungsbelege in $currency über beide Zahlbeträge", async ({ currency, reverseCharge, kurs, original, steuer, euro, eingaben }) => {
+    const [beleg] = await sql`insert into documents (filename, mime_type, size, sha256)
+      values ('suche-beleg.pdf', 'application/pdf', 1, 'fremdwaehrungsbeleg-2950') returning id`;
+    await belege.updateDocument(actor, beleg!.id, {
+      supplierName: "Dienstleister Ausland",
+      supplierUstId: "",
+      invoiceNumber: "AUSLAND",
+      documentDate: "2026-09-10",
+      dueDate: null,
+      currency,
+      exchangeRate: kurs,
+      reverseCharge,
+      payment: "bank",
+      note: "",
+      amounts: [],
+      positions: [{ category: "software", net: original, taxRate: steuer }],
+    });
+    expect((await belege.getDocument(beleg!.id))?.document.gross).toBe(euro);
+    const { documents } = await belege.belegliste({ status: "alle", sort: "datum" }, "SKR03");
+    for (const eingabe of eingaben) {
+      expect(
+        sucheBelege(documents, eingabe).map(({ id }) => id),
+        eingabe,
+      ).toContain(beleg!.id);
+      const { documents: treffer } = await search.runCommandPaletteSearch(eingabe, "inhaber");
+      expect(
+        treffer.hits.map(({ id }) => id),
+        eingabe,
+      ).toContain(beleg!.id);
+    }
+    if (reverseCharge) {
+      const { documents: treffer } = await search.runCommandPaletteSearch("1.190,00", "inhaber");
+      expect(treffer.hits).toEqual([]);
+      expect(sucheBelege(documents, "1.190,00")).toEqual([]);
+    }
+  });
+
+  it("findet Fremdwährungsentwürfe ohne Kurs nicht über den Euro-Platzhalter 0", async () => {
+    const [kunde] = await sql`select id from contacts where kundennummer = 'K-7701'`;
+    const entwurf = await invoices.createDraft(actor, {
+      contactId: kunde!.id,
+      issueDate: "2026-10-06",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      currency: "CAD",
+      exchangeRate: null,
+      lines: [{ description: "Entwurf ohne Kurs", quantity: 1000, unit: "Std.", unitPrice: 777_700, taxRate: 0 }],
+    });
+    const [liste] = await invoices.listInvoices("2026-10-10", entwurf.id);
+    expect(liste).toMatchObject({ suchBruttoFremd: 777_700, suchBruttoEuro: null });
+    const [beleg] = await sql`insert into documents (supplier_name, filename, mime_type, size, sha256, currency, gross)
+      values ('Kurslos GmbH', 'kurslos.pdf', 'application/pdf', 1, 'kurslos-2950', 'CAD', 0) returning id`;
+    const { invoices: treffer, documents: belegTreffer } = await search.runCommandPaletteSearch("0,00", "inhaber");
+    expect(treffer.hits.map(({ id }) => id)).not.toContain(entwurf.id);
+    expect(belegTreffer.hits.map(({ id }) => id)).not.toContain(beleg!.id);
+  });
+
   it("liefert für die Steuerberatung weder Kontakte noch Angebote noch Rechnungsentwürfe", async () => {
     const stbTreffer = await search.runCommandPaletteSearch("Bergblick", "steuerberatung");
     expect(stbTreffer.contacts.hits).toHaveLength(0);
@@ -169,7 +340,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     expect(result.documents.hits).toHaveLength(1);
   }, 15000);
 
-  it("findet Umlaute ohne Akzent (Muller -> Müller) und nutzt weiter den Trigramm-Index", async () => {
+  it("findet Umlaute ohne Akzent (Muller -> Müller) und nutzt dabei den Trigramm-Index der Vergleichsform", async () => {
     await sql`insert into contacts (name, kundennummer, is_customer, ort) values ('Müller & Söhne GmbH', 'K-9001', true, 'München')`;
     const treffer = await search.runCommandPaletteSearch("Muller", "inhaber");
     expect(treffer.contacts.hits.some((c) => c.kundennummer === "K-9001")).toBe(true);
@@ -177,9 +348,69 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     await sql`insert into contacts (name, kundennummer, is_customer)
       select 'Kontakt ' || i, 'K-' || (10000 + i), true from generate_series(1, 5000) i`;
     await sql`vacuum analyze contacts`;
-    const plan = await sql`explain (format json) select id from contacts where haben_unaccent(name) ilike haben_unaccent('%Muller%')`;
-    expect(JSON.stringify(plan)).toContain("contacts_name_trgm_idx");
+    // Die Abfrage der Palette erklaeren, nicht eine nachgebaute Bedingung: sie sucht in der Vergleichsform (#3447)
+    const { contactsPart } = await import("../modules/stammdaten/contact-search.ts");
+    const { searchPartsQuery } = await import("../db/search-parts.ts");
+    const { PgDialect } = await import("drizzle-orm/pg-core");
+    const query = new PgDialect().sqlToQuery(searchPartsQuery({ contacts: contactsPart("Muller", 5) }));
+    const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
+    const text = JSON.stringify(row);
+    expect(text).toContain("contacts_name_suchform_trgm_idx");
+    expect(text).not.toContain("Seq Scan");
   }, 15000);
+
+  it("findet Kontakte, Bankumsätze und Buchungen über die Vergleichsform ohne Punkt („ABC“ findet „A.B.C.“, #3447)", async () => {
+    await sql`insert into contacts (name, kundennummer, is_customer) values ('A.B.C. Energie GmbH', 'K-3447', true)`;
+    const [ba] = await sql`insert into bank_accounts (name, iban, purpose) values ('Konto', 'DE89370400440532013000', 'geschaeft') returning id`;
+    const [bi] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${ba!.id}, 'abc.csv', 'sha-abc-3447', 'csv', 2, 0) returning id`;
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      values (${ba!.id}, ${bi!.id}, '2026-11-14', -4200, 'A.B.C. Strom', 'Abschlag', 'abc-3447-1'),
+             (${ba!.id}, ${bi!.id}, '2026-11-15', -4300, 'Stadtwerke', 'A.B.C. Abschlag', 'abc-3447-2')`;
+    await sql.begin(async (tx) => {
+      const [je] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values ('2026-11-14', 'A.B.C. Büromaterial', 'manuell', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${je!.id}, '4930', 4200, 0), (${je!.id}, '1200', 0, 4200)`;
+      await tx`update journal_entries set locked_at = now() where id = ${je!.id}`;
+    });
+
+    for (const eingabe of ["ABC", "A.B.C."]) {
+      const treffer = await search.runCommandPaletteSearch(eingabe, "inhaber");
+      expect(
+        treffer.contacts.hits.map((c) => c.name),
+        eingabe,
+      ).toContain("A.B.C. Energie GmbH");
+      expect(treffer.bankTransactions.hits.map((t) => t.counterpartyName).sort(), eingabe).toEqual(["A.B.C. Strom", "Stadtwerke"]);
+      expect(
+        treffer.bookings.hits.map((b) => b.description),
+        eingabe,
+      ).toEqual(["A.B.C. Büromaterial"]);
+    }
+    // Gegenprobe: Diese Eingabe passt weder im Rohtext noch in der Vergleichsform
+    const gegenprobe = await search.runCommandPaletteSearch("ABCX", "inhaber");
+    expect(gegenprobe.contacts.hits).toEqual([]);
+    expect(gegenprobe.bankTransactions.hits).toEqual([]);
+    expect(gegenprobe.bookings.hits).toEqual([]);
+  });
+
+  it("vergleicht eine Eingabe nur aus Satzzeichen wörtlich, ohne LIKE '%%' (#3447)", async () => {
+    const { contactSearchFilter } = await import("../modules/stammdaten/contact-search.ts");
+    const { bankTransactionMatch } = await import("../modules/bank/search.ts");
+    const { bookingEntriesQuery } = await import("../modules/buchhaltung/search.ts");
+    const { suchformMuster } = await import("../db/volltext.ts");
+    const { PgDialect } = await import("drizzle-orm/pg-core");
+    const dialect = new PgDialect();
+    const abfragen = [
+      dialect.sqlToQuery(contactSearchFilter(".")),
+      dialect.sqlToQuery(bankTransactionMatch(".")),
+      (await bookingEntriesQuery(".", 5)).select.toSQL(),
+    ];
+    for (const { params, sql: text } of abfragen) {
+      expect([text, ...params.map(String)]).not.toContain("%%");
+      expect(params.map(String)).toContain("%.%");
+    }
+    expect(suchformMuster(".")).toBeNull();
+  });
 
   it("findet Belege und Rechnungen über das Datum (14.11.2026)", async () => {
     await sql`insert into documents (supplier_name, invoice_number, filename, mime_type, size, sha256, document_date)
@@ -576,7 +807,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche: Indexpläne bei großen
     const query = select.toSQL();
     const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
     const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
-    expect(alle.map((k) => k["Index Name"])).toContain("journal_entries_description_trgm_idx");
+    expect(alle.map((k) => k["Index Name"])).toContain("journal_entries_description_suchform_trgm_idx");
     expect(alle.filter((k) => k["Node Type"] === "Seq Scan").map((k) => k["Relation Name"])).toEqual([]);
   });
 
@@ -615,7 +846,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche: Indexpläne bei großen
     const [row] = await sql.unsafe(`explain (format json) ${query.sql}`, query.params as never[]);
     const alle = knoten((row as unknown as { "QUERY PLAN": { Plan: Knoten }[] })["QUERY PLAN"][0]!.Plan);
     expect(alle.map((k) => k["Index Name"])).toEqual(
-      expect.arrayContaining(["bank_transactions_counterparty_name_trgm_idx", "bank_transactions_purpose_trgm_idx"]),
+      expect.arrayContaining(["bank_transactions_counterparty_name_suchform_trgm_idx", "bank_transactions_purpose_suchform_trgm_idx"]),
     );
     expect(alle.filter((k) => k["Node Type"] === "Seq Scan").map((k) => k["Relation Name"])).not.toContain("bank_transactions");
     const treffer = await search.runCommandPaletteSearch("Gegenseite 4711", "inhaber");

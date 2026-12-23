@@ -7,6 +7,7 @@ import {
   PLAN_TEMPLATES_MAX,
   planTemplateSchema,
   withDunningSalutation,
+  keineKontaktVorgabe,
 } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -17,6 +18,7 @@ import { articleInputSchema, insertArticle } from "./articles.ts";
 import { bankverbindungSchema } from "./bankverbindungen.ts";
 import { setEinrichtung } from "./company.ts";
 import { contactPersonInputSchema, insertContactPerson } from "./contact-persons.ts";
+import { contactReferenceSchema } from "./contact-reference.ts";
 import { contactSchema, insertContact } from "./contacts.ts";
 import { planTemplatesProblem } from "./plan-templates.ts";
 import { taxpayerSchema } from "./taxpayer.ts";
@@ -53,6 +55,8 @@ const firmaZusatzSchema = z.object({
   mindestbestand: inCents(z.number().int().min(0).max(MINDESTBESTAND_MAX)).nullable().optional(),
   // Fehlt in Dateien vor Version 11
   liquiditaetLohn: z.boolean().nullable().optional(),
+  // Fehlt in Dateien vor Version 26
+  liquiditaetZahlungsverhalten: z.boolean().optional(),
 });
 
 /** Was zu den Firmendaten gehört, aber eigene Formulare hat: persönliche Angaben, Zahlungspläne, Kundennummern, Zeichen */
@@ -75,6 +79,7 @@ export async function firmaErgaenzen(tx: Tx, company: unknown): Promise<void> {
       archiveSearch: firma.archiveSearch,
       mindestbestand: firma.mindestbestand ?? null,
       liquiditaetLohn: firma.liquiditaetLohn ?? null,
+      liquiditaetZahlungsverhalten: firma.liquiditaetZahlungsverhalten ?? true,
       updatedAt: new Date(),
     })
     .where(eq(schema.company.id, 1));
@@ -144,6 +149,9 @@ const kontaktZusatzSchema = z.object({
   fastbillId: z.string().max(100).nullable(),
   // Erst seit dem Umzug aus MOCO in der Datei; ältere Sicherungen haben das Feld nicht
   mocoId: z.string().max(100).nullish(),
+  papierkramId: z.string().max(100).nullish(),
+  // Seit Formatversion 31 (#3500); geprüft wie über die API (contactReferenceSchema)
+  externalSource: z.string().nullish(),
   archivedAt: zeitpunkt,
 });
 
@@ -154,16 +162,24 @@ export async function kontakteUebernehmen(tx: Tx, actor: string, contacts: reado
     const zusatz = geprueft(kontaktZusatzSchema, raw, bezeichnung);
     const input = geprueft(
       contactSchema,
-      { ...(raw as object), kundennummer: zusatz.kundennummer ?? "", lieferantennummer: zusatz.lieferantennummer ?? "" },
+      {
+        ...(raw as object),
+        kundennummer: zusatz.kundennummer ?? "",
+        lieferantennummer: zusatz.lieferantennummer ?? "",
+        // Eine Vorgabe, die vor der Sperre über die API gespeichert werden konnte, fällt weg, statt die Übernahme abzubrechen (#2512)
+        taxTreatment: keineKontaktVorgabe((raw as { taxTreatment?: unknown }).taxTreatment) ? null : (raw as { taxTreatment?: unknown }).taxTreatment,
+      },
       bezeichnung,
     );
-    await mitBezeichnung(bezeichnung, () => insertContact(tx, input, { id: zusatz.id, vergeben: false }));
+    const reference = zusatz.externalSource == null ? undefined : geprueft(contactReferenceSchema, raw, bezeichnung);
+    await mitBezeichnung(bezeichnung, () => insertContact(tx, input, { id: zusatz.id, vergeben: false, reference }));
     const { lexofficeId, sevdeskId, fastbillId, archivedAt } = zusatz;
     const mocoId = zusatz.mocoId ?? null;
-    if (lexofficeId || sevdeskId || fastbillId || mocoId || archivedAt) {
+    const papierkramId = zusatz.papierkramId ?? null;
+    if (lexofficeId || sevdeskId || fastbillId || mocoId || papierkramId || archivedAt) {
       await tx
         .update(schema.contacts)
-        .set({ lexofficeId, sevdeskId, fastbillId, mocoId, archivedAt: seitDerUebernahme(archivedAt) })
+        .set({ lexofficeId, sevdeskId, fastbillId, mocoId, papierkramId, archivedAt: seitDerUebernahme(archivedAt) })
         .where(eq(schema.contacts.id, zusatz.id));
     }
   }

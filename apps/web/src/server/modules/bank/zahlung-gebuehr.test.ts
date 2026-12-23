@@ -71,6 +71,67 @@ describe.skipIf(!testDatabaseUrl)("Zahlung und Gebühr eines Zahlungsdienstleist
     return { stripe, id };
   }
 
+  it("verwaltet Vorbelegungen für Stripe-Konten getrennt (#2521)", async () => {
+    const { createCostCenter, setCostCenterArchived } = await import("../kostenstellen/index.ts");
+    const projekt = await createCostCenter(actor, { dimension: "kost1", code: "STRIPEPROJEKT", name: "Stripe-Projekt" });
+    const bereich = await createCostCenter(actor, { dimension: "kost2", code: "STRIPEORT", name: "Stripe-Ort" });
+    const erstes = await bank.createProviderAccount(actor, { name: "Shop Nord", provider: "stripe" });
+    const zweites = await bank.createProviderAccount(actor, { name: "Shop Süd", provider: "stripe" });
+    const einstellung = { id: erstes.id, name: erstes.name };
+
+    await expect(bank.updateAccount(actor, bank.accountSettingsSchema.parse({ ...einstellung, defaultKost1Id: bereich }))).rejects.toThrow("KOST2");
+    await bank.updateAccount(actor, bank.accountSettingsSchema.parse({ ...einstellung, defaultKost1Id: projekt, defaultKost2Id: bereich }));
+    await setCostCenterArchived(actor, projekt, true);
+    await bank.updateAccount(actor, bank.accountSettingsSchema.parse({ ...einstellung, name: "Shop Nord 2" }));
+    expect(await bank.listAccounts()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: erstes.id, name: "Shop Nord 2", defaultKost1Id: projekt, defaultKost2Id: bereich }),
+        expect.objectContaining({ id: zweites.id, defaultKost1Id: null, defaultKost2Id: null }),
+      ]),
+    );
+    await bank.updateAccount(actor, bank.accountSettingsSchema.parse({ ...einstellung, defaultKost1Id: null }));
+    expect((await bank.listAccounts()).find((k) => k.id === erstes.id)).toMatchObject({ defaultKost1Id: null, defaultKost2Id: bereich });
+  });
+
+  it("verwendet die Stripe-Vorgabe für Erlös und direkte Gebühr, je Dimension abwählbar (#2521)", async () => {
+    const { createCostCenter, setCostCenterArchived } = await import("../kostenstellen/index.ts");
+    const { datevExport } = await import("../auswertungen/datev-export.ts");
+    const { parseDatevBuchungsstapel } = await import("@haben/import");
+    await sql`update company set datev_berater_nr = '29098', datev_mandant_nr = '55003' where id = 1`;
+    const { stripe, id } = await stripeKonto(["txn_1,2026-10-01 10:00:00,2026-10-08 00:00:00,eur,59.50,1.50,58.00,charge,Verkauf"]);
+    const projekt = await createCostCenter(actor, { dimension: "kost1", code: "STRIPESHOP", name: "Stripe-Shop" });
+    const bereich = await createCostCenter(actor, { dimension: "kost2", code: "STRIPENORD", name: "Stripe-Nord" });
+    await bank.updateAccount(actor, { id: stripe.id, name: stripe.name, defaultKost1Id: projekt, defaultKost2Id: bereich });
+    await bank.allocate(actor, {
+      kind: "kategorie",
+      transactionId: await id(5_950),
+      amount: 5_950,
+      kategorie: { kategorie: "erloese", steuersatz: 1900 },
+      kost2Id: null,
+    });
+    await setCostCenterArchived(actor, projekt, true);
+    await bank.allocate(actor, { kind: "gebuehren", transactionId: await id(-150), amount: -150 });
+    const zeilen = await sql`select account, debit, credit, kost1, kost2 from journal_lines order by account`;
+    expect(zeilen.filter((l) => l.kost1 || l.kost2)).toEqual([
+      // Die Umsatzsteuer trägt die KOST1 des Erlöses (#484)
+      { account: "1776", debit: 0, credit: 950, kost1: "STRIPESHOP", kost2: null },
+      { account: "4970", debit: 150, credit: 0, kost1: null, kost2: "STRIPENORD" },
+      { account: "8400", debit: 0, credit: 5_000, kost1: "STRIPESHOP", kost2: null },
+    ]);
+    function gebuehrZeilen(bytes: Uint8Array) {
+      return parseDatevBuchungsstapel(bytes).bookings.filter((b) => b.account === "4970" || b.contraAccount === "4970");
+    }
+    const vorher = gebuehrZeilen((await datevExport(2026)).bytes);
+    expect(vorher).toMatchObject([{ amount: 150, costCenter2: "STRIPENORD" }]);
+    const [gebuehr] = await sql<{ id: string }[]>`select id from allocations where kind = 'gebuehren'`;
+    await bank.reverseAllocation(actor, gebuehr!.id, "2026-10-01");
+    const nachher = gebuehrZeilen((await datevExport(2026)).bytes);
+    expect(nachher).toHaveLength(2);
+    expect(nachher).toContainEqual(
+      expect.objectContaining({ account: vorher[0]!.contraAccount, contraAccount: vorher[0]!.account, amount: 150, costCenter2: "STRIPENORD" }),
+    );
+  });
+
   it("ordnet die Zahlung der Rechnung zu und bucht die Gebühr, beides in einem Schritt", async () => {
     const invoice = await finalInvoice(5_000);
     const total = 5_950;
@@ -94,6 +155,21 @@ describe.skipIf(!testDatabaseUrl)("Zahlung und Gebühr eines Zahlungsdienstleist
     // Voller Erlös, Gebühr als Aufwand, auf dem Verrechnungskonto des Dienstleisters bleibt der Nettozufluss
     expect(balances).toMatchObject({ "4970": 150, "8400": -5_000, "1776": -950 });
     expect(Object.values(balances as Record<string, number>).reduce((s, v) => s + v, 0)).toBe(0);
+  }, 30_000);
+
+  it("nimmt für die Gebühr mit eingeschalteten Sphären die KOST1 des Kontos und bucht ohne sie nichts (#3325)", async () => {
+    const { createCostCenter } = await import("../kostenstellen/index.ts");
+    await sql`update company set rechtsform = 'gmbh'`;
+    const invoice = await finalInvoice(5_000);
+    await sql`update company set sphaeren = true`;
+    const { stripe, id } = await stripeKonto(["txn_1,2026-10-01 10:00:00,2026-10-08 00:00:00,eur,59.50,1.50,58.00,charge,Rechnung"]);
+    const eingabe = { transactionId: await id(5_950), target: { kind: "invoice" as const, invoiceId: invoice.id }, amount: 5_950 };
+    await expect(gebuehr.allocatePaymentWithFee(actor, eingabe)).rejects.toThrow("Gebühr ohne Sphäre");
+    expect(await sql`select id from allocations`).toEqual([]);
+    const kost1 = await createCostCenter(actor, { dimension: "kost1", code: "4", name: "Shop", sphaere: "wirtschaftlich" });
+    await bank.updateAccount(actor, { id: stripe.id, name: stripe.name, defaultKost1Id: kost1 });
+    await gebuehr.allocatePaymentWithFee(actor, eingabe);
+    expect(await sql`select debit from journal_lines where account = '4970' and kost1 = '4'`).toEqual([{ debit: 150 }]);
   }, 30_000);
 
   it("ordnet die Gebühr auf Wunsch dem gebuchten Beleg des Dienstleisters zu, damit Vorsteuer bzw. § 13b über ihn laufen", async () => {

@@ -1,13 +1,16 @@
 import { addReportMonths, appleFiscalPeriod, reportMonthsBetween } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { archiveFetchedFile } from "../archiv/index.ts";
+import { closedProviderAccount, keinAbrufStillgelegt } from "../bank/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Store } from "../../db/schema.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { storeFile } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { importStoreReports, type StoreImportResult } from "./import.ts";
 import { appStoreClientFor, googlePlayClientFor, loadConnection, STORE_LABELS, StoreError } from "./connections.ts";
+import { kalenderjahr } from "@haben/core";
 
 /*
  * Abruf der Finanzberichte: lädt jeden fertigen Monatsbericht, der noch nicht in store_reports steht, und legt ihn
@@ -63,7 +66,7 @@ async function saveReport(actor: string, store: Store, report: FetchedReport): P
       sha256,
       filename: report.filename,
       kind: "storebericht",
-      year: Number(report.month.slice(0, 4)),
+      year: kalenderjahr(report.month),
       note: `${STORE_LABELS[store]}, Finanzbericht ${report.month}`,
       meta: { store, period: report.period, part: report.part },
     });
@@ -88,6 +91,12 @@ export async function syncStore(actor: string, store: Store, now = new Date()): 
   const connection = await loadConnection(store);
   if (!connection) throw new StoreError(`Der Abruf für ${STORE_LABELS[store]} ist nicht eingerichtet (Einstellungen › Bank).`);
   const result: StoreSyncResult = { added: [], error: null, imported: { accountName: null, added: 0, drafts: 0, messages: [] } };
+  // Stillgelegt (#2899): auch von Hand kein Abruf und keine Übernahme
+  const stillgelegt = await closedProviderAccount(store);
+  if (stillgelegt) {
+    result.imported = { accountName: stillgelegt.name, added: 0, drafts: 0, messages: [keinAbrufStillgelegt(stillgelegt)] };
+    return result;
+  }
   const from = connection.fetchFrom.slice(0, 7);
   const currentMonth = todayInGermany(now).slice(0, 7);
   const lastMonth = addReportMonths(currentMonth, -1);
@@ -130,7 +139,7 @@ export async function syncStore(actor: string, store: Store, now = new Date()): 
     }
     await update(actor, store, { lastSyncAt: now, lastError: null, fetchFrom });
   } catch (error) {
-    const message = `Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
+    const message = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     await update(actor, store, { lastError: message, fetchFrom });
     result.error = message;
   }
@@ -149,6 +158,7 @@ export async function runDueStoreSyncs(now = new Date()): Promise<{ synced: numb
   const connections = await db.select({ store: schema.storeConnections.store, lastSyncAt: schema.storeConnections.lastSyncAt }).from(schema.storeConnections);
   for (const connection of connections) {
     if (connection.lastSyncAt && now.getTime() - connection.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
+    if (await closedProviderAccount(connection.store)) continue;
     try {
       const result = await syncStore(STORE_SYNC_ACTOR, connection.store, now);
       summary.synced++;
@@ -159,7 +169,7 @@ export async function runDueStoreSyncs(now = new Date()): Promise<{ synced: numb
         await update(STORE_SYNC_ACTOR, connection.store, { lastSyncAt: now });
       }
     } catch (error) {
-      summary.errors.push(`${STORE_LABELS[connection.store]}: ${error instanceof Error ? error.message : String(error)}`);
+      summary.errors.push(`${STORE_LABELS[connection.store]}: ${fehlertext(error)}`);
     }
   }
   return summary;

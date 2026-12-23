@@ -1,8 +1,10 @@
 // Beispielrechnungen aller Fälle, die Haben als E-Rechnung erzeugt: geprüft mit dem KoSIT-Validator
 // (scripts/kosit-check.ts) und als festgehaltenes XML (e-rechnung-vergleich.test.ts)
 import type { Discount } from "@haben/core";
+import { KLEINBETRAG } from "./beispielrechnungen-kleinbetrag.ts";
 import { KORREKTUREN_AUS_GESAMTSTAND, korrekturMitZuschlag } from "./beispielrechnungen-korrektur.ts";
 import { LIEFERANSCHRIFTEN } from "./beispielrechnungen-lieferanschrift.ts";
+import { NAMENSZUSAETZE } from "./beispielrechnungen-namenszusatz.ts";
 import { NULLPOSITIONEN } from "./beispielrechnungen-nullposition.ts";
 import { PAKETPREISE } from "./beispielrechnungen-paketpreis.ts";
 import {
@@ -35,6 +37,7 @@ const orderReferences = { buyerOrder: "4500012345", sellerOrder: "AN-2026-007", 
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
   ...UNTERLAGEN,
+  ...NAMENSZUSAETZE,
   "rechnung-19-zugferd": sampleDocument({ note: "Vielen Dank für die gute Zusammenarbeit." }),
   "rechnung-19-xr-cii": sampleDocument({ format: "xrechnung-cii" }),
   "rechnung-19-xr-ubl": sampleDocument({ format: "xrechnung-ubl" }),
@@ -362,6 +365,7 @@ export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
   ),
   ...PAKETPREISE,
   ...NULLPOSITIONEN,
+  ...KLEINBETRAG,
 };
 
 /**

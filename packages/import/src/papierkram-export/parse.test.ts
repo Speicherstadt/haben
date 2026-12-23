@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { dunningAmountOf, mapAngebot, mapLieferschein, mapMahnung } from "./auftraege.ts";
-import { mapPapierkramArticles } from "./artikel.ts";
+import { mapPapierkramArticle, mapPapierkramArticles } from "./artikel.ts";
 import { mapPapierkramBankTransactions } from "./bank.ts";
 import {
   readAngeboteCsv,
@@ -21,8 +21,10 @@ import {
 } from "./csv.ts";
 import { PapierkramExportError } from "./errors.ts";
 import { matchDeliveryNotePdf, matchDunningPdf, matchExpensePdf, matchInvoicePdf, matchOfferPdf } from "./pdfs.ts";
+import { papierkramCategoryKind } from "./kategorie.ts";
 import { mergePapierkramContacts } from "./kontakte.ts";
-import { papierkramExportSummary, readPapierkramExport } from "./source.ts";
+import type { WarenCsvRow } from "./csv-extra.ts";
+import { papierkramExportSummary, papierkramExportYear, readPapierkramExport } from "./source.ts";
 import { mapPapierkramTimes, minutesOfHhMm } from "./zeiten.ts";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "../../test-fixtures/papierkram-export");
@@ -59,6 +61,8 @@ function sampleZip(extra: Record<string, Uint8Array> = {}): Uint8Array {
   });
 }
 
+const WARE: WarenCsvRow = { name: "Beratung", number: "AN-1", detail: "", unit: "Stunde", net: "95,00", taxRate: "19", raw: {} };
+
 describe("Papierkram-Export CSV", () => {
   it("liest Kontakte mit Land und Nummer", () => {
     const contacts = readKontakteCsv(fixture("Kontakte.csv"));
@@ -88,7 +92,8 @@ describe("Papierkram-Export CSV", () => {
     const accounts = readBankverbindungenCsv(fixture("Bankverbindungen.csv"));
     expect(accounts).toHaveLength(2);
     expect(accounts[0]).toMatchObject({ id: "11", name: "Musterbank Geschäft", iban: "DE89370400440532013000" });
-    const rows = readKontoumsaetzeCsv(fixture("Kontoumsaetze.csv"));
+    const { rows, skippedWithoutDate } = readKontoumsaetzeCsv(fixture("Kontoumsaetze.csv"));
+    expect(skippedWithoutDate).toBe(0);
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ accountId: "14", amount: -1407, date: "2023-09-08", instref: "PK-REF-1" });
     const mapped = mapPapierkramBankTransactions(rows, accounts);
@@ -100,6 +105,125 @@ describe("Papierkram-Export CSV", () => {
       amount: -1407,
     });
     expect(mapped.find((t) => t.accountId === "11" && t.amount === 12_000)?.accountIban).toBe("DE89370400440532013000");
+  });
+
+  it("legt gleiche Kontoumsätze einzeln an und nummeriert die Kennung stabil (#3026)", () => {
+    const csv = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Instref;Verwendungszweck",
+        "cleared;10,00;EUR;2;01.03.2026;;Büro",
+        "cleared;10,00;EUR;2;01.03.2026;;Büro",
+        "cleared;10,00;EUR;2;01.03.2026;;Büro",
+        "cleared;5,00;EUR;2;02.03.2026;;Büro",
+      ].join("\n"),
+    );
+    const { rows } = readKontoumsaetzeCsv(csv);
+    const mapped = mapPapierkramBankTransactions(rows, []);
+    expect(mapped).toHaveLength(4);
+    const ids = mapped.map((t) => t.externalId);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids[1]).toBe(`${ids[0]}-2`);
+    expect(ids[2]).toBe(`${ids[0]}-3`);
+    expect(mapPapierkramBankTransactions(rows, []).map((t) => t.externalId)).toEqual(ids);
+  });
+
+  it("ordnet Bankverbindungen ohne ID-Spalte den Kennungen der Umsätze zu, nur mit Namen (#3026)", () => {
+    const accounts = readBankverbindungenCsv(strToU8(["Name;IBAN", "Geschäft;DE89370400440532013000", "Kasse;", "Rücklage;"].join("\n")));
+    const csv = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Instref;Verwendungszweck",
+        "cleared;10,00;EUR;7;01.03.2026;A;Büro",
+        "cleared;5,00;EUR;1;02.03.2026;B;Büro",
+        "cleared;3,00;EUR;4;03.03.2026;C;Büro",
+      ].join("\n"),
+    );
+    const { rows } = readKontoumsaetzeCsv(csv);
+    const mapped = mapPapierkramBankTransactions(rows, accounts);
+    expect(mapped.find((t) => t.accountId === "1")).toMatchObject({ accountName: "Geschäft", accountIban: null });
+    expect(mapped.find((t) => t.accountId === "4")).toMatchObject({ accountName: "Kasse" });
+    expect(mapped.find((t) => t.accountId === "7")).toMatchObject({ accountName: "Rücklage" });
+
+    const zuWenigeKonten = readBankverbindungenCsv(strToU8(["Name;IBAN", "Geschäft;DE89370400440532013000", "Kasse;"].join("\n")));
+    const ohneZuordnung = mapPapierkramBankTransactions(rows, zuWenigeKonten);
+    expect(ohneZuordnung.find((t) => t.accountId === "1")).toMatchObject({ accountName: "Konto 1", accountIban: null });
+  });
+
+  it("bestimmt das Geschäftsjahr aus den Belegdaten, auch bei Ordner CSV/ (#3026)", () => {
+    const rechnungen = strToU8(
+      [
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+        "R-0001;;Muster Consulting;Deutschland;;10001;15.11.2025;29.11.2025;Unbezahlt;Rechnung;840,34;159,66;1.000,00;0,00;0,00;;;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSV/Rechnungen.csv": rechnungen,
+        "CSV/Belege.csv": strToU8(BELEG_KOPF),
+        "CSV/Zahlungseingänge.csv": OHNE_ZAHLUNGEN,
+      }),
+    );
+    expect(papierkramExportYear(preview)).toBe(2025);
+  });
+
+  it("nimmt bei mehreren Belegjahren das häufigste (#3026)", () => {
+    const kopf =
+      "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen";
+    const zeile = (nummer: string, datum: string) =>
+      `${nummer};;Muster Consulting;Deutschland;;10001;${datum};${datum};Unbezahlt;Rechnung;840,34;159,66;1.000,00;0,00;0,00;;;;`;
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSV/Rechnungen.csv": strToU8([kopf, zeile("R-1", "15.11.2024"), zeile("R-2", "15.11.2025"), zeile("R-3", "20.11.2025")].join("\n")),
+        "CSV/Belege.csv": strToU8(BELEG_KOPF),
+        "CSV/Zahlungseingänge.csv": OHNE_ZAHLUNGEN,
+      }),
+    );
+    expect(papierkramExportYear(preview)).toBe(2025);
+  });
+
+  it("nimmt ohne Belege das Jahr der übrigen datierten Zeilen (#3026)", () => {
+    const kopf =
+      "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen";
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSV/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSV/Rechnungen.csv": strToU8(kopf),
+        "CSV/Belege.csv": strToU8(BELEG_KOPF),
+        "CSV/Zahlungseingänge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\nZahlung;10001;R-1;;2024-03-20;10,00\n"),
+      }),
+    );
+    expect(papierkramExportYear(preview)).toBe(2024);
+  });
+
+  it("nimmt ohne Buchungsdatum die Valuta und lässt Zeilen ohne beides aus (#3231)", () => {
+    const csv = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Valuta",
+        "partially_cleared;123,45;EUR;2;;",
+        "cleared;10,00;EUR;2;;01.03.2026",
+        "cleared;5,00;EUR;2;02.03.2026;",
+      ].join("\n"),
+    );
+    const { rows, skippedWithoutDate } = readKontoumsaetzeCsv(csv);
+    expect(skippedWithoutDate).toBe(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ accountId: "2", amount: 1000, date: "2026-03-01" });
+    expect(rows[1]).toMatchObject({ accountId: "2", amount: 500, date: "2026-03-02" });
+  });
+
+  it("meldet die Zahl der Kontoumsätze ohne Datum im Testlauf (#3231)", () => {
+    const umsaetze = strToU8(
+      [
+        "Status;Zahlungswert;Zahlungswährung;Bankverbindung-ID;Buchungsdatum;Valuta",
+        "cleared;10,00;EUR;2;01.03.2026;",
+        "cleared;5,00;EUR;2;02.03.2026;",
+        "cleared;3,00;EUR;2;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(sampleZip({ "CSVs/Kontoumsaetze.csv": umsaetze }));
+    expect(preview.bankTransactions).toHaveLength(2);
+    expect(preview.warnings).toContain("1 Kontoumsatz/Kontoumsätze ohne Datum ausgelassen.");
   });
 
   it("liest Zahlungseingänge mit ISO-Datum und Belegbezug", () => {
@@ -120,7 +244,8 @@ describe("Papierkram-Export CSV", () => {
     expect(minutesOfHhMm("0:00")).toBe(0);
     const rows = readZeiteintraegeCsv(fixture("Zeiteintraege.csv"));
     expect(rows).toHaveLength(2);
-    const mapped = mapPapierkramTimes(rows);
+    const { times: mapped, numbered } = mapPapierkramTimes(rows);
+    expect(numbered).toBe(0);
     expect(mapped[0]).toMatchObject({
       ok: true,
       time: {
@@ -138,8 +263,26 @@ describe("Papierkram-Export CSV", () => {
       time: { minutes: 60, nonBillable: true, billableMinutes: null },
     });
     expect(mapped[0]?.ok && mapped[0].time.timeId).toHaveLength(64);
-    const again = mapPapierkramTimes(rows);
+    const again = mapPapierkramTimes(rows).times;
     expect(again[0]?.ok && again[0].time.timeId).toBe(mapped[0]?.ok && mapped[0].time.timeId);
+  });
+
+  it("nummeriert Zeiteinträge mit gleicher Kennung in einer Datei laufend durch (#3231)", () => {
+    const [first] = readZeiteintraegeCsv(fixture("Zeiteintraege.csv"));
+    const rows = [
+      { ...first!, task: "Konzeption", service: "Beratung" },
+      { ...first!, task: "Umsetzung", service: "Entwicklung" },
+      { ...first!, task: "Abnahme", service: "Beratung" },
+    ];
+    const { times, numbered } = mapPapierkramTimes(rows);
+    expect(numbered).toBe(2);
+    expect(times.map((t) => (t.ok ? t.time.timeId : null))).toEqual([
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+      expect.stringMatching(/^[a-f0-9]{64}-2$/),
+      expect.stringMatching(/^[a-f0-9]{64}-3$/),
+    ]);
+    const base = times[0]!.ok ? times[0]!.time.timeId : "";
+    expect(times[1]!.ok && times[1]!.time.timeId.startsWith(`${base}-`)).toBe(true);
   });
 
   it("liest Waren und mappt Einheit sowie Steuersatz", () => {
@@ -162,6 +305,37 @@ describe("Papierkram-Export CSV", () => {
       ok: true,
       article: { number: "AN-00002", unit: "Stk.", unitPrice: 22_000, taxRate: 0 },
     });
+  });
+
+  it.each([
+    ["0.19", 1900],
+    ["0,19", 1900],
+    ["0.07", 700],
+    ["0.0", 0],
+    ["0", 0],
+    ["19", 1900],
+    ["19.0", 1900],
+  ])("liest USt.-Satz „%s“ als %i Basispunkte (Papierkram exportiert teils den Anteil, #3025)", (taxRate, expected) => {
+    const result = mapPapierkramArticle({ ...WARE, taxRate });
+    expect(result).toMatchObject({ ok: true, article: { taxRate: expected } });
+  });
+
+  it("lehnt einen Anteil ohne Satz 0/7/19 mit Grund ab", () => {
+    const result = mapPapierkramArticle({ ...WARE, taxRate: "0.16" });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.reason).toContain("0.16");
+    expect(!result.ok && result.reason).toMatch(/19 %, 7 % und 0 %/);
+  });
+
+  it("nennt abgelehnte Artikel mit Bezeichnung und Grund in den Warnungen", () => {
+    const csv =
+      "Name;Artikelnummer;Beschreibung;Typ;Netto-Preis;Brutto-Preis;Einheitbezeichnung Einzel;Einheitbezeichnung Mehrfach;USt.-Satz\n" +
+      "Beratung;AN-1;;Dienstleistung;95,00;;Stunde;Stunden;0.19\n" +
+      "Sonderfall;AN-2;;Ware;10,00;;1;Stück;0.16\n";
+    const preview = readPapierkramExport(sampleZip({ "CSVs/Waren_oder_Dienstleistungen.csv": strToU8(csv) }));
+    expect(preview.articles.map((a) => a.ok)).toEqual([true, false]);
+    expect(preview.warnings).toContain("Artikel „AN-2 · Sonderfall“ nicht übernehmbar: Steuersatz: „0.16“; möglich sind 19 %, 7 % und 0 %");
+    expect(preview.warnings.some((w) => w.includes("AN-1"))).toBe(false);
   });
 
   it("liest Angebote, Lieferscheine und Mahnungen inkl. Punkt-Betrag und gemischter Daten", () => {
@@ -262,6 +436,20 @@ describe("Papierkram-Export ZIP", () => {
     expect(preview.dunnings[0]).toMatchObject({ number: "R-1002-M1", total: 25_840 });
     expect(preview.warnings.some((w) => /SEPA|mandat/i.test(w))).toBe(false);
     expect(preview.warnings.some((w) => /Angebot_/i.test(w))).toBe(false);
+  });
+
+  it("meldet nummerierte Zeiteinträge mit gleicher Kennung im Testlauf (#3231)", () => {
+    const original = readFileSync(join(fixtureDir, "Zeiteintraege.csv"), "utf8").trimEnd().split(/\r?\n/);
+    const [head, first] = original;
+    const doppelt = first!.split(";");
+    doppelt[9] = "Umsetzung";
+    doppelt[10] = "Entwicklung";
+    const zeiten = strToU8(`${head}\n${first}\n${doppelt.join(";")}\n`);
+    const preview = readPapierkramExport(sampleZip({ "CSVs/Zeiteintraege.csv": zeiten }));
+    const ok = preview.times.flatMap((t) => (t.ok ? [t.time.timeId] : []));
+    expect(ok).toHaveLength(2);
+    expect(new Set(ok).size).toBe(2);
+    expect(preview.warnings).toContain("1 Zeiteintrag mit gleicher Kennung bekommt eine laufende Nummer.");
   });
 
   it("warnt bei fehlendem PDF und lehnt ZIP ohne CSVs ab", () => {
@@ -632,5 +820,185 @@ describe("Papierkram-Export: Kontakte gleichen Namens (#3024)", () => {
     expect(dokument(gutschrift, "G-1").voucher.status).toBe("paid");
     expect(dokument(gutschrift, "G-1").voucher.type).toBe("creditnote");
     expect(dokument(gutschrift, "G-1").payment).toMatchObject({ status: "balanced", openAmount: 0 });
+  });
+});
+
+describe("Papierkram-Export: Belege nach Kategorie (#3023)", () => {
+  const KOPF =
+    "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen";
+  const beleg = (nr: string, netto: string, ust: string, brutto: string, kategorien: string) =>
+    `${nr};Buchung;Beispiel GmbH;10.02.2026;;2026-02-10;paid;${netto};${ust};${brutto};0;domestic;${kategorien};;;;;`;
+  const lies = (...zeilen: string[]) =>
+    readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": fixture("Rechnungen.csv"),
+        "CSVs/Belege.csv": strToU8([KOPF, ...zeilen].join("\n")),
+        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+      }),
+    );
+  const kurz = (preview: ReturnType<typeof lies>, nr: string) => {
+    const { voucher } = preview.vouchers.find((v) => v.voucher.number === nr)!;
+    return [voucher.type, voucher.direction, voucher.net, voucher.tax, voucher.gross];
+  };
+
+  it("ordnet jede Kategorie ein: Erlös, weder Einnahme noch Ausgabe, sonst nichts", () => {
+    expect(
+      [
+        "Provisionserlöse",
+        "Zinsen und ähnliche Erträge",
+        "Sonstige Einnahme (Erlöse)",
+        "Erlöse 19% USt",
+        "Umsatzsteuervorauszahlungen",
+        "Umsatzsteuervorauszahlung Guthaben",
+        "Umsatzsteuer Erstattung frühere Jahre",
+        "Umsatzsteuer frühere Jahre",
+        "Umsatzsteuer-Sondervorauszahlung",
+        "Privatentnahmen allgemein",
+        "Privateinlagen",
+        "Zinsabschlagsteuer",
+        "Einkommensteuer",
+        "Geldtransit",
+        "Darlehen",
+        "Wareneingang",
+        "Zinsaufwendungen für Darlehen",
+        "Gewerbesteuer",
+        "Gewerbesteuer Nachzahlung oder Erstattung",
+        "Nicht abziehbare Vorsteuer",
+        "Lohnsteuer",
+        "Erlösschmälerungen",
+        "",
+      ].map(papierkramCategoryKind),
+    ).toEqual([
+      "erloes",
+      "erloes",
+      "erloes",
+      "erloes",
+      "umsatzsteuer",
+      "umsatzsteuer",
+      "umsatzsteuer",
+      "umsatzsteuer",
+      "sondervorauszahlung",
+      "privat",
+      "privat",
+      "privat",
+      "privat",
+      "geldtransit",
+      "darlehen",
+      null,
+      null,
+      "ertragsteuern",
+      "ertragsteuern",
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("nimmt bei mehreren Kategorien nur eine Einordnung, die für alle gilt", () => {
+    expect(papierkramCategoryKind("Provisionserlöse, Zinsen und ähnliche Erträge")).toBe("erloes");
+    expect(papierkramCategoryKind("Zinsen und ähnliche Erträge, Umsatzsteuer Erstattung frühere Jahre")).toBeNull();
+    expect(papierkramCategoryKind("Wareneingang, Provisionserlöse")).toBeNull();
+    expect(papierkramCategoryKind("Zeitschriften, Bücher")).toBeNull();
+  });
+
+  it("macht einen Beleg mit positivem Betrag und Erlös-Kategorie zur Einnahme", () => {
+    const preview = lies(beleg("B-1", "100,00", "19,00", "119,00", "Provisionserlöse"), beleg("B-2", "5,00", "0,00", "5,00", "Zinsen und ähnliche Erträge"));
+    expect(kurz(preview, "B-1")).toEqual(["salesinvoice", "einnahme", 10_000, 1900, 11_900]);
+    expect(kurz(preview, "B-2")).toEqual(["salesinvoice", "einnahme", 500, 0, 500]);
+    const erloes = preview.vouchers.find((v) => v.voucher.number === "B-1")!;
+    expect(erloes.voucher.taxes).toEqual([{ rate: 1900, net: 10_000, tax: 1900 }]);
+    expect(erloes.voucher.categories).toEqual([{ categoryId: "Provisionserlöse", net: 10_000, tax: 1900, rate: 1900 }]);
+    expect(preview.warnings.filter((w) => w.includes("positivem Betrag"))).toEqual([]);
+  });
+
+  it("lässt einen Beleg mit negativem Betrag Ausgabe, auch wenn die Kategorie nach Erlös klingt", () => {
+    const preview = lies(beleg("B-1", "-100,00", "-19,00", "-119,00", "Provisionserlöse"), beleg("B-2", "-100,00", "-19,00", "-119,00", "Wartungsverträge"));
+    expect(kurz(preview, "B-1")).toEqual(["purchaseinvoice", "ausgabe", 10_000, 1900, 11_900]);
+    expect(kurz(preview, "B-2")).toEqual(["purchaseinvoice", "ausgabe", 10_000, 1900, 11_900]);
+  });
+
+  it("hält ein Teilwort nicht für einen Ertrag", () => {
+    expect(
+      ["Wartungsverträge", "Leasingvertrag Kfz", "Vertragsstrafen", "Übertrag", "Steuern vom Einkommen und Ertrag", "Ertragsteuern"].map(
+        papierkramCategoryKind,
+      ),
+    ).toEqual([null, null, null, null, null, null]);
+    expect(["Zinserträge", "Umsatzsteuerfreie Erlöse", "Erlöse 19% Umsatzsteuer", "Mieteinnahmen"].map(papierkramCategoryKind)).toEqual([
+      "erloes",
+      "erloes",
+      "erloes",
+      "erloes",
+    ]);
+  });
+
+  it("nimmt als Umsatzsteuer an das Finanzamt nur Vorauszahlung, Erstattung und Vorjahre", () => {
+    expect(
+      [
+        "Bezahlte Einfuhrumsatzsteuer",
+        "Umsatzsteuer nach § 13b UStG",
+        "Säumniszuschläge Umsatzsteuer",
+        "Zinsen zur Umsatzsteuer",
+        "Umsatzsteuer",
+        "Umsatzsteuer Nachzahlung Vorjahr",
+      ].map(papierkramCategoryKind),
+    ).toEqual([null, null, null, null, null, "umsatzsteuer"]);
+  });
+
+  it("erkennt die Umsatzsteuer an das Finanzamt in jeder Wortfolge", () => {
+    expect(
+      [
+        "Erstattung Umsatzsteuer",
+        "Nachzahlung Umsatzsteuer",
+        "Vorauszahlung Umsatzsteuer",
+        "Umsatzsteuer-Zahllast",
+        "Sondervorauszahlung",
+        "Sondervorauszahlung Umsatzsteuer",
+      ].map(papierkramCategoryKind),
+    ).toEqual(["umsatzsteuer", "umsatzsteuer", "umsatzsteuer", "umsatzsteuer", "sondervorauszahlung", "sondervorauszahlung"]);
+  });
+
+  it("kürzt die Warnung auf fünf Kategorien", () => {
+    const preview = lies(...["A", "B", "C", "D", "E", "F", "G"].map((k, i) => beleg(`B-${i}`, "10,00", "0,00", "10,00", `Posten ${k}`)));
+    expect(preview.warnings).toContain(
+      "7 Beleg(e) mit positivem Betrag als Gutschrift eines Lieferanten übernommen, weil die Kategorie keine Einnahme nennt: Posten A; Posten B; Posten C; Posten D; Posten E und 2 weitere.",
+    );
+  });
+
+  it("lässt einen Beleg mit Umsatzsteuer trotz privater Kategorie Ausgabe bzw. Gutschrift", () => {
+    const preview = lies(beleg("B-1", "100,00", "19,00", "119,00", "Privateinlagen"));
+    expect(kurz(preview, "B-1")).toEqual(["purchasecreditnote", "ausgabe", -10_000, -1900, -11_900]);
+  });
+
+  it("führt Geld vom Finanzamt und Einlagen als Zufluss, Zahlungen und Entnahmen bleiben Abfluss", () => {
+    const preview = lies(
+      beleg("B-1", "300,00", "0,00", "300,00", "Umsatzsteuervorauszahlung Guthaben"),
+      beleg("B-2", "-500,00", "0,00", "-500,00", "Umsatzsteuervorauszahlungen"),
+      beleg("B-3", "1.000,00", "0,00", "1.000,00", "Privateinlagen"),
+      beleg("B-4", "-9.000,00", "0,00", "-9.000,00", "Privatentnahmen allgemein"),
+    );
+    expect(kurz(preview, "B-1")).toEqual(["salesinvoice", "einnahme", 30_000, 0, 30_000]);
+    expect(kurz(preview, "B-2")).toEqual(["purchaseinvoice", "ausgabe", 50_000, 0, 50_000]);
+    expect(kurz(preview, "B-3")).toEqual(["salesinvoice", "einnahme", 100_000, 0, 100_000]);
+    expect(kurz(preview, "B-4")).toEqual(["purchaseinvoice", "ausgabe", 900_000, 0, 900_000]);
+  });
+
+  it("lässt alles andere mit positivem Betrag Gutschrift eines Lieferanten und nennt die Kategorien im Testlauf", () => {
+    const preview = lies(
+      beleg("B-1", "21,00", "3,99", "24,99", "Wareneingang"),
+      beleg("B-2", "182,00", "0,00", "182,00", "Gewerbesteuer Nachzahlung oder Erstattung"),
+      beleg("B-3", "82,06", "0,00", "82,06", "Zinsen und ähnliche Erträge, Umsatzsteuer Erstattung frühere Jahre"),
+      beleg("B-4", "10,00", "0,00", "10,00", ""),
+      beleg("B-5", "-10,00", "0,00", "-10,00", "Wareneingang"),
+    );
+    expect(kurz(preview, "B-1")).toEqual(["purchasecreditnote", "ausgabe", -2100, -399, -2499]);
+    expect(kurz(preview, "B-2")).toEqual(["purchasecreditnote", "ausgabe", -18_200, 0, -18_200]);
+    expect(kurz(preview, "B-3")).toEqual(["purchasecreditnote", "ausgabe", -8206, 0, -8206]);
+    expect(kurz(preview, "B-4")).toEqual(["purchasecreditnote", "ausgabe", -1000, 0, -1000]);
+    expect(kurz(preview, "B-5")).toEqual(["purchaseinvoice", "ausgabe", 1000, 0, 1000]);
+    expect(preview.warnings).toContain(
+      "3 Beleg(e) mit positivem Betrag als Gutschrift eines Lieferanten übernommen, weil die Kategorie keine Einnahme nennt: Wareneingang; Zinsen und ähnliche Erträge, Umsatzsteuer Erstattung frühere Jahre; ohne Kategorie.",
+    );
   });
 });

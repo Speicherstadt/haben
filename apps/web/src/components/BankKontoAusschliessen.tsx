@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useAction } from "../lib/use-action.ts";
 import { formatDate } from "../lib/format.ts";
-import { excludeBankAccount, includeBankAccount } from "../server/functions/bank.ts";
+import { excludeBankAccount, includeBankAccount } from "../server/functions/bank-verbindungen.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 
@@ -73,7 +73,7 @@ export function ExcludedAccounts({ accounts }: { accounts: ExcludedAccount[] }) 
               {account.name}
               <span className="small muted">
                 {" "}
-                · {iban(account.iban)} · {account.transactionCount} {account.transactionCount === 1 ? "Umsatz" : "Umsätze"}
+                · {[iban(account.iban), `${account.transactionCount} ${account.transactionCount === 1 ? "Umsatz" : "Umsätze"}`].filter(Boolean).join(" · ")}
                 {account.excludedAt ? ` · ausgeschlossen am ${formatDate(account.excludedAt)}` : ""}
               </span>
             </span>

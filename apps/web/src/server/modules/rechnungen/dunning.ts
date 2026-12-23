@@ -13,7 +13,7 @@ import {
   mahnText,
   inCents,
 } from "@haben/core";
-import { buildDunningDraftPdf, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
+import { buildDunningDraftPdf, fileSafe, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
 import { desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { loadCompany, mahnstufeStandard, standardTexte } from "../stammdaten/index.ts";
@@ -27,6 +27,8 @@ import { loadDesign, loadLetterhead, logoInfo, withCustomLayout } from "../stamm
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 export class DunningError extends UserError {}
+
+const FACTORING_DUNNING_PROBLEM = "Für abgetretene Forderungen erstellt Haben keine Mahnungen.";
 
 /** Summe oder Kunde sind nicht mehr die bestätigten, etwa nach einer Teilzahlung; das Formular fragt dann mit den neuen erneut nach */
 export class DunningChangedError extends DunningError {}
@@ -125,7 +127,8 @@ async function finalInvoice(invoiceId: string, today: string, q: Db | Tx = db) {
   return invoice?.status === "final" ? invoice : undefined;
 }
 
-function assertOpen<T extends { kind: string; open: number }>(invoice: T): T {
+function assertOpen<T extends { kind: string; open: number; abgetreten: boolean }>(invoice: T): T {
+  if (invoice.abgetreten) throw new DunningError(FACTORING_DUNNING_PROBLEM);
   if (invoice.kind !== "rechnung" || invoice.open <= 0) throw new DunningError("Für diese Rechnung ist nichts offen.");
   return invoice;
 }
@@ -231,6 +234,7 @@ async function dunningDocument(
   const query = q.select().from(schema.invoices).where(eq(schema.invoices.id, input.invoiceId));
   const [invoice] = await (lock ? query.for("update") : query);
   if (!invoice?.seller || !invoice.buyer || !invoice.number) throw new DunningError("Rechnung nicht gefunden.");
+  if (invoice.factoring) throw new DunningError(FACTORING_DUNNING_PROBLEM);
   // Offen ist der Euro-Betrag aus dem Kurs der Rechnung; der Kunde schuldet aber die Fremdwährung
   if (invoice.currency !== "EUR") throw new DunningError(`Mahnungen für Rechnungen in ${invoice.currency} erstellt Haben nicht; bitte selbst mahnen.`);
   const open = lock ? (await openInvoice(invoice.id, today, q)).open : openBefore;
@@ -321,6 +325,9 @@ export async function createDunning(actor: string, input: DunningInput, today: s
   });
 }
 
+/** Dateiname der Mahnung in Download und E-Mail, die Nummer bereinigt (#3491): Zahlungserinnerung-RE-2026-0042.pdf */
+export const dunningFilename = (level: DunningLevel, number: string) => `${DUNNING_LEVELS[level].title.replace(/ /g, "-")}-${fileSafe(number)}.pdf`;
+
 export async function loadDunningPdf(id: string) {
   const [row] = await db
     .select({ pdf: schema.dunnings.pdf, sha256: schema.dunnings.pdfSha256, level: schema.dunnings.level, number: schema.invoices.number })
@@ -330,7 +337,7 @@ export async function loadDunningPdf(id: string) {
   if (!row) return null;
   return {
     pdf: (await generatedPdf(row.pdf, row.sha256))!,
-    filename: `${DUNNING_LEVELS[row.level as DunningLevel].title.replace(/ /g, "-")}-${row.number}.pdf`,
+    filename: dunningFilename(row.level as DunningLevel, row.number!),
   };
 }
 

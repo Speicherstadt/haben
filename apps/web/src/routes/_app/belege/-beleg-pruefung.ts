@@ -4,6 +4,7 @@ import {
   CURRENCY_CODE,
   formatDecimal,
   formatEuro,
+  germanDay,
   isCustomRate,
   parseEuro,
   parseExchangeRate,
@@ -17,7 +18,9 @@ import { parseVorsteuerAnteil, satzGesperrt } from "../../../components/Vorsteue
 import { isEuVatId, leistungsendeFehler, teilleistungenWaehlbar } from "../../../components/WeitereAngaben.tsx";
 import { averageRateConfirmed, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
 import { parseUsefulLifeMonths } from "../../../lib/format.ts";
+import { mitGeltenderSteuer } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
+import { leereMitKostenstelle } from "./-beleg-kostenstelle-vorgabe.ts";
 import {
   gefuellt,
   gesamtLautBeleg,
@@ -29,7 +32,7 @@ import {
   saetzeDerPositionen,
   type SteuerLautBeleg,
 } from "./-beleg-positionen.ts";
-import { anteilFehler, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
+import { anteilFehler, privatBetragFehler } from "./-beleg-privatanteil.ts";
 import { ohnePosition, ohnePositionFehler, ohnePositionSchluessel } from "./-beleg-satz-vom-beleg.ts";
 import { RUNDUNG_MINDESTNUTZUNG, vorsteuerVorschau } from "./-beleg-vorsteuer.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -93,7 +96,13 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
   // Kostensumme, der Betrag des Belegs gegen den Saldo. Zwei Proben, jede gegen ihre eigene Bezugsgröße — die eine
   // ersetzt nicht die andere, und der Betrag muss nicht auf die Kostensumme gesetzt werden.
   const abrechnung = data.document.abrechnung ?? null;
-  const restKosten = abrechnung && gross !== null ? Math.abs(gross) - abrechnung.kostensumme : null;
+  // Die Kostenprobe zählt die Steuer der Positionen, nicht die gebuchte Saldo-Steuer (#3370): Festgeschrieben trägt
+  // `data.amounts` bei einer Abrechnung die Differenz (den Saldo) je Satz, und die Übersteuerung oben setzt diese Steuer
+  // in `parsed`. Die Abrechnung ist eine Rechnung aus mehreren Dokumenten (§ 31 Abs. 1 UStDV, UStAE 14.1 Abs. 1 Satz 1):
+  // Die Kostensumme steht gegen die Aufstellung, also gegen netto + Steuer aus den Positionen; § 13b bleibt wie in
+  // `gross`: gezahlt wird netto, die Steuer geht ans Finanzamt.
+  const kostenGross = valid ? (gerechnet ?? []).reduce((s, p) => s + p.net + (reverseCharge ? 0 : p.tax), 0) : null;
+  const restKosten = abrechnung && kostenGross !== null ? Math.abs(kostenGross) - abrechnung.kostensumme : null;
   // Der erwartete Betrag trägt das Vorzeichen der Abrechnung: Ein Guthaben ist negativ, und ein eingetragener Betrag mit
   // dem falschen Vorzeichen weicht ab, statt als derselbe Betrag durchzugehen (#3212). Die Richtung kommt aus dem Saldo
   // im Merker, nicht aus `abrechnung.betrag`: Den Betrag überschreibt die Maske beim Speichern mit dem Eingabewert
@@ -113,6 +122,7 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     foreign,
     rate,
     gross,
+    kostenGross,
     rest,
     abrechnung,
     saldoSoll,
@@ -173,14 +183,21 @@ export const NUR_BEIM_BUCHEN = (positionen: readonly { key: number }[], gelesenO
 ];
 
 /** Fehler je Feld; Felder unter den Positionen heißen wie am Beleg, damit abschnittVon (-beleg-felder.ts) sie erkennt */
-export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures): Record<string, string | null> {
+export function documentFieldErrors(
+  f: DocumentFields,
+  rowState: DocumentRows,
+  figures: DocumentFigures,
+  today = germanDay(new Date()),
+): Record<string, string | null> {
   const { currencyCode, foreign, rate, rest } = figures;
   const { positionen, steuerLautBeleg, vorsteuerAnteile, gesamt } = rowState;
   const BETRAG_FEHLER = amountError("den Betrag", 12_050);
   const zaehlen = new Set(gefuellt(positionen).map((p) => p.key));
   const basis = f.reverseCharge ? "netto" : rowState.basis;
+  const geltend = (key: number | null) => figures.geltendePositionen.find((p) => p.key === key);
   return {
     currency: CURRENCY_CODE.test(currencyCode) ? null : "Trag den Code der Währung mit drei Buchstaben ein, etwa USD.",
+    paidAt: paidAtError(f, today),
     exchangeRate: foreign && f.exchangeRate.trim() && rate === null ? "Trag den Kurs als Zahl ein, etwa 1,0812." : null,
     serviceTo: leistungsendeFehler(f.serviceFrom, f.serviceTo),
     // Wie das Schema des Servers; zu sehen ist das Häkchen nur, wo es gilt, offen bleibt die Grenze von 60 Teilleistungen
@@ -200,7 +217,7 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
               [
                 `position-privat-${p.key}`,
                 zaehlen.has(p.parentKey)
-                  ? (anteilFehler(positionVon(positionen, p), p, basis) ?? (figures.rundungsfehler?.has(p.key) ? RUNDUNG_MINDESTNUTZUNG : null))
+                  ? (anteilFehler(geltend(p.parentKey), geltend(p.key) ?? p, basis) ?? (figures.rundungsfehler?.has(p.key) ? RUNDUNG_MINDESTNUTZUNG : null))
                   : // Eingegebene Flächen unter einer leeren Position gingen beim Speichern still verloren
                     p.flaeche && (p.flaeche.business.trim() || p.flaeche.total.trim())
                     ? "Trag zuerst den Betrag der Position darüber ein."
@@ -209,7 +226,7 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
               [
                 `position-privat-betrag-${p.key}`,
                 zaehlen.has(p.parentKey)
-                  ? privatBetragFehler(positionVon(positionen, p), p, basis)
+                  ? privatBetragFehler(geltend(p.parentKey), geltend(p.key) ?? p, basis)
                   : // Ein eingegebener Betrag unter einer leeren Position ginge beim Speichern still verloren
                     p.privatBetrag?.trim()
                     ? "Trag zuerst den Betrag der Position darüber ein."
@@ -244,6 +261,15 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
         : null,
     vorsteuer: f.vorsteuerAnteil.trim() === "" || parseVorsteuerAnteil(f.vorsteuerAnteil) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
   };
+}
+
+/** „Bezahlt am“ (#3625): nur bei privat bezahlt, nicht vor dem Belegdatum und nicht in der Zukunft; leer heißt Belegdatum */
+function paidAtError(f: Pick<DocumentFields, "payment" | "documentDate" | "paidAt">, today: string): string | null {
+  if (f.payment !== "privat" || !f.paidAt) return null;
+  if (!f.documentDate) return "Trag zuerst das Belegdatum ein.";
+  if (f.paidAt < f.documentDate) return "„Bezahlt am“ darf nicht vor dem Belegdatum liegen.";
+  // Ein Wert gleich dem Belegdatum geht nicht mit (documentInput): dieselbe Ausnahme wie am Schema, das null sieht
+  return f.paidAt > today && f.paidAt !== f.documentDate ? "„Bezahlt am“ darf nicht in der Zukunft liegen." : null;
 }
 
 /**
@@ -301,7 +327,12 @@ export function kursFuerSpeichern(f: Pick<DocumentFields, "exchangeRate" | "exch
 export function documentInput(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures) {
   const { exchangeRate, assetMethod } = f;
   const { parsed, foreign, gross, belegBetrag, abrechnung, category } = figures;
-  const positions = positionenFuerSpeichern(rowState.positionen, f.reverseCharge ? "netto" : rowState.basis);
+  const basis = f.reverseCharge ? "netto" : rowState.basis;
+  // Bei einer Abrechnung gehört die Steuer je Satz zur Differenz (#3005): Jede Position trägt die ihre (positionenDerAbrechnung)
+  const positionen = abrechnung ? rowState.positionen : mitGeltenderSteuer(rowState.positionen, parsed, basis);
+  const gefuellte = positionenFuerSpeichern(positionen, basis);
+  // Eine Abrechnung teilt ihren Betrag nach den Positionen auf, eine leere hülfe dort nicht
+  const positions = gefuellte.length > 0 || abrechnung ? gefuellte : leereMitKostenstelle(positionen);
   const gesamt = gesamtLautBeleg(rowState.gesamt);
   return {
     supplierName: f.supplierName,
@@ -313,6 +344,8 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
     serviceFrom: f.serviceFrom || null,
     serviceTo: f.serviceTo || null,
     payment: f.payment,
+    // „Bezahlt am“ (#3625): nur bei privat bezahlt und nur, wenn es vom Belegdatum abweicht; sonst gilt das Belegdatum
+    paidAt: f.payment === "privat" && f.paidAt && f.paidAt !== f.documentDate ? f.paidAt : null,
     note: f.note,
     vorsteuerAnteil: parseVorsteuerAnteil(f.vorsteuerAnteil),
     // Nur an einer Gutschrift über die Bank sinnvoll; sonst schickt der Editor immer „nein“ (#786)

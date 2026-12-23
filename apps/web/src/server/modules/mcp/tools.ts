@@ -6,7 +6,7 @@ import { abgleichIssues, vatAbgleich } from "../auswertungen/index.ts";
 import { countOpenTransactions, listAccounts, listTransactions } from "../bank/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { accountName } from "../buchhaltung/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { jahrDesTages, loadCompany } from "../stammdaten/index.ts";
 import { ausstehendeFreigaben, computeVatFigures, dauerfristFor, preflight, returnsForPeriod } from "../umsatzsteuer/index.ts";
 import { ustvaAusfuellliste } from "./ausfuellliste.ts";
 import { beleg, belegInput, belege, belegeInput } from "./belege.ts";
@@ -42,7 +42,8 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Schätzung des Kontostands der nächsten Wochen oder Monate wie die Seite Liquiditätsvorschau: Start, Tiefpunkt mit Tag, Ende, " +
       "Warnung vor dem Mindestbestand, Hinweise, Zeiträume je Woche oder Monat, Kontostände je Konto und die einzelnen Posten mit Sicherheit " +
-      "(fest, erwartet, geschätzt). Eine Prognose, keine Buchung.",
+      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen und Nachzahlungen der Vorjahre; wahlweise Verbindlichkeiten zum Skonto-Termin. " +
+      "Eine Prognose, keine Buchung.",
     scope: "haben:lesen",
     input: liquiditaetInput,
     run: (args, { today }) => liquiditaet(args, today, link),
@@ -91,8 +92,10 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Ein Eingangsbeleg mit Positionen (Kategorie, eigenes Konto, Steuersatz, Netto, Steuer), Beträgen je Steuersatz, Privatanteil, " +
       "Zahlweg, Fälligkeit, Notiz und den offenen Punkten vor dem Buchen. Was am Beleg nicht steht, ist null. vorsteueranteil ist der " +
-      "Anteil in Prozent, mit dem Haben die Vorsteuer bucht (offen) oder gebucht hat, nach Firmendaten und Angabe am Beleg; als " +
-      "Kleinunternehmer 0. Unter steuersaetze kann er je Satz abweichen, etwa 0 für Geschenke; dort gilt der Wert am Satz. Privatanteil: {prozent} bei älteren Belegen, sonst {steuersaetze} der Entnahmen, die schon in den Beträgen " +
+      "Anteil in Prozent, mit dem Haben die Vorsteuer bucht (offen) oder gebucht hat, nach Firmendaten, Betrieb und Angabe am Beleg; als " +
+      "Kleinunternehmer 0. Unter steuersaetze kann er je Satz abweichen, etwa 0 für Geschenke; dort gilt der Wert am Satz. Gehören " +
+      "Positionen zu Betrieben mit und ohne Vorsteuerabzug, ist vorsteueranteil am Beleg null, ebenso unter steuersaetze bei einem " +
+      "Satz mit Positionen mit und ohne Abzug: Dann gilt je Position positionen[].vorsteueranteil (0 oder 100). Privatanteil: {prozent} bei älteren Belegen, sonst {steuersaetze} der Entnahmen, die schon in den Beträgen " +
       "des Belegs enthalten sind. kategorie ist die eine betriebliche Kategorie des Belegs; null, wenn keine zugeordnet ist oder die " +
       "Positionen verschiedene Kategorien oder eigene Konten tragen. In fremder Währung ohne Kurs sind die Euro-Beträge null; die " +
       "Beträge laut Beleg stehen unter nettoWaehrung und steuerWaehrung. offenePunkte nennt, was sichtbar fehlt; beim Buchen prüft " +
@@ -283,7 +286,7 @@ export const MCP_TOOLS: McpTool[] = [
             umsatzsteuerJeMonat: y.vat.map(legacyVatMonth),
             umsatzsteuerJeMonatGesperrt: y.vatIssue,
           })),
-        link: link("/archiv"),
+        link: link("/einstellungen/umzug?schritt=abgleich"),
       };
     },
   }),
@@ -306,9 +309,10 @@ export const MCP_TOOLS: McpTool[] = [
         .describe("Jahr als JJJJ oder Monat als JJJJ-MM"),
     },
     run: async ({ zeitraum }) => {
-      const year = Number(zeitraum.slice(0, 4));
       const month = zeitraum.length > 4 ? Number(zeitraum.slice(5, 7)) : undefined;
       if (month !== undefined && (month < 1 || month > 12)) throw new McpError(`Zeitraum „${zeitraum}“ ungültig.`);
+      // Ein Monat liegt im Wirtschaftsjahr, das ihn enthält; ein Jahr ist das Wirtschaftsjahr selbst (#2880)
+      const year = month === undefined ? Number(zeitraum) : await jahrDesTages(`${zeitraum}-01`);
       const [company, totals] = await Promise.all([loadCompany(), accountTotals(year, month)]);
       const rahmen = company.kontenrahmen;
       await refreshOwnAccountNames();
@@ -330,7 +334,7 @@ export const MCP_TOOLS: McpTool[] = [
         kontenrahmen: rahmen,
         hinweis:
           konten.length === 0
-            ? "Für diesen Zeitraum ist kein DATEV-Buchungsstapel eingelesen. Er wird im Archiv unter „Exporte ablegen“ hochgeladen."
+            ? "Für diesen Zeitraum ist kein DATEV-Buchungsstapel eingelesen. Er wird unter Einstellungen › Import im Schritt „Exporte ablegen“ hochgeladen."
             : "Saldo = Soll − Haben. Kontenrahmen aus den Einstellungen von Haben; er sollte zu dem in Lexware Office passen.",
         summen: { ertraege: euro(-sum("ertrag")), aufwendungen: euro(sum("aufwand")), ergebnis: euro(-sum("ertrag") - sum("aufwand")) },
         konten,

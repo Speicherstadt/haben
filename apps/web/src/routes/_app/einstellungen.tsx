@@ -7,6 +7,9 @@ import { BackupCard } from "../../components/BackupCard.tsx";
 import { BankverbindungenCard } from "../../components/BankverbindungenCard.tsx";
 import { BereicheCard } from "../../components/BereicheCard.tsx";
 import { ArchiveSearchCard } from "../../components/ArchiveSearchCard.tsx";
+import { ImportBereich } from "../../components/ImportBereich.tsx";
+import { getMigration } from "../../server/functions/archive.ts";
+import archiveStyles from "../../styles/archiv.css?url";
 import { ArchiveTargetCard } from "../../components/ArchiveTargetCard.tsx";
 import { DatevCard } from "../../components/DatevCard.tsx";
 import { KontoabrufKarten } from "../../components/FintsCard.tsx";
@@ -22,8 +25,6 @@ import { ProcedureDocCard } from "../../components/ProcedureDocCard.tsx";
 import { AccentColorCard } from "../../components/AccentColorCard.tsx";
 import { LetterheadBackgroundCard, LetterheadOptionsCard } from "../../components/GestaltungCards.tsx";
 import { LayoutsCard } from "../../components/LayoutsCard.tsx";
-import { getLayouts } from "../../server/functions/layouts.ts";
-import { getFonts } from "../../server/functions/schriften.ts";
 import { FooterCard } from "../../components/FooterCard.tsx";
 import { CustomerNumberCard } from "../../components/CustomerNumberCard.tsx";
 import { NumberFormatCard } from "../../components/NumberFormatCard.tsx";
@@ -36,6 +37,7 @@ import { MailTemplatesCard } from "../../components/MailTemplatesCard.tsx";
 import { EigeneSeitenCard } from "../../components/EigeneSeitenCard.tsx";
 import { KontenBereich } from "../../components/KontenBereich.tsx";
 import { McpCard } from "../../components/McpCard.tsx";
+import { WebhooksCard } from "../../components/WebhooksCard.tsx";
 import { ExtractionCard } from "../../components/ExtractionCard.tsx";
 import { ExtractionKeyForm } from "../../components/ExtractionKeyForm.tsx";
 import { ExtractionLimitsCard } from "../../components/ExtractionLimitsCard.tsx";
@@ -47,7 +49,9 @@ import { SsoZugaengeCard } from "../../components/SsoZugaengeCard.tsx";
 import { ZugaengeCard } from "../../components/ZugaengeCard.tsx";
 import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getEnableBankingSettings } from "../../server/functions/bank.ts";
+import { ABRUF_ANBIETER, ABRUF_ERGEBNISSE } from "../../lib/abrufprotokoll.ts";
 import { COMPANY_FIELD_LABEL, type CompanyField } from "../../lib/company-fields.ts";
+import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import { SETTINGS_AREAS, settingsAreas, type SettingsArea } from "../../lib/settings-areas.ts";
 import { getCompany, getExchangeRates } from "../../server/functions/company.ts";
 import reportStyles from "../../styles/auswertungen.css?url";
@@ -56,50 +60,48 @@ import { getExportArea } from "../../server/functions/export.ts";
 import { getNumbering } from "../../server/functions/invoices.ts";
 import { getInbox } from "../../server/functions/inbox.ts";
 import { getAppVersions, getChainHead, getDatabaseAccessInfo } from "../../server/functions/integrity.ts";
-import { getBackground, getFooterPreview, getLetterheadDesign, getLogo } from "../../server/functions/logo.ts";
 import { getMailSettings } from "../../server/functions/mail.ts";
 import { getMcpSettings } from "../../server/functions/mcp.ts";
+import { getWebhookSettings } from "../../server/functions/webhooks.ts";
 import { getZugaenge } from "../../server/functions/zugang.ts";
 import { getExtractionSettings } from "../../server/functions/documents.ts";
 import { getVatPeriod } from "../../server/functions/vat.ts";
 import { CompanyForm } from "../../components/firma/FirmaForm.tsx";
+import { BelegtexteCard } from "../../components/BelegtexteCard.tsx";
 import { NavMarkCard } from "../../components/NavMarkCard.tsx";
 import { getOwnAccounts } from "../../server/functions/eigene-konten.ts";
 import { getBetriebe, getCostCenters } from "../../server/functions/kostenstellen.ts";
 import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
-import { UnitsCard } from "../../components/UnitsCard.tsx";
-import { getUnits } from "../../server/functions/units.ts";
+import { loadStammdaten, StammdatenBereich } from "./-stammdaten-bereich.tsx";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
 import { TaxpayerForm } from "./-einstellungen-steuerpflichtige.tsx";
 import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
+import { ElsterMeldungenCard } from "../../components/ElsterMeldungenCard.tsx";
 import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-bereich.tsx";
+import { loadGestaltung } from "./-einstellungen-gestaltung.ts";
 
 /** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
-async function loadBankConnections(bank: boolean) {
-  const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bank ? ladeVerbindungen() : null]);
+async function loadBankConnections(bank: boolean, filter: VerbindungenSuche) {
+  const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bank ? ladeVerbindungen(filter) : null]);
   return { enableBanking, verbindungen };
-}
-
-/** Beleggestaltung: Logo, Briefpapier, Gestaltung, Layouts und Vorschau der Fußzeile */
-async function loadGestaltung() {
-  const [logo, background, design, overview, fonts, footerPreview] = await Promise.all([
-    getLogo(),
-    getBackground(),
-    getLetterheadDesign(),
-    getLayouts(),
-    getFonts(),
-    getFooterPreview(),
-  ]);
-  return { logo, background, design, layouts: overview.layouts, layoutHints: overview.hints, fonts, footerPreview };
 }
 
 export const Route = createFileRoute("/_app/einstellungen")({
   beforeLoad: ({ context, search }) => {
+    // Frühere Adresse des Umzugs mit Stichtag der offenen Posten: der Umzug ist jetzt eine eigene Seite
+    if (search.stichtag) throw redirect({ to: "/einstellungen/umzug", search: { stichtag: search.stichtag, schritt: "offene-posten" }, replace: true });
     if (context.oidc.only && search.bereich === "sicherheit") throw redirect({ to: "/einstellungen", search: { bereich: "zugaenge" }, replace: true });
     if (!context.oidc.only && search.bereich === "zugaenge") throw redirect({ to: "/einstellungen", search: { bereich: "sicherheit" }, replace: true });
   },
-  // Nur Bank lädt mehr; ein Wechsel zwischen anderen Bereichen ändert nur die Suche und fragt nichts neu ab (#2250)
-  loaderDeps: ({ search }) => ({ bank: search.bereich === "bank" }),
+  // Nur Bank und Import laden mehr; ein Wechsel zwischen anderen Bereichen ändert nur die Suche und fragt nichts neu ab (#2250)
+  loaderDeps: ({ search }) => ({
+    bank: search.bereich === "bank",
+    anbieter: search.anbieter,
+    ergebnis: search.ergebnis,
+    von: search.von,
+    bis: search.bis,
+    umzug: search.bereich === "import",
+  }),
   loader: async ({ deps }) => {
     const [
       company,
@@ -123,8 +125,10 @@ export const Route = createFileRoute("/_app/einstellungen")({
       ownAccounts,
       costCenters,
       betriebe,
-      units,
+      stammdaten,
       bankverbindungen,
+      migration,
+      webhooks,
     ] = await Promise.all([
       getCompany(),
       getVatPeriod({ data: currentFilingPeriod(new Date()) }),
@@ -140,15 +144,17 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getBackupStatus(),
       getMcpSettings(),
       getExchangeRates(),
-      loadBankConnections(deps.bank),
+      loadBankConnections(deps.bank, { anbieter: deps.anbieter, ergebnis: deps.ergebnis, von: deps.von, bis: deps.bis }),
       getZugaenge(),
       getExtractionSettings(),
       getQuoteDefaultAttachments(),
       getOwnAccounts(),
       getCostCenters(),
       getBetriebe(),
-      getUnits(),
+      loadStammdaten(),
       getBankverbindungen(),
+      deps.umzug ? getMigration({ data: {} }) : null,
+      getWebhookSettings(),
     ]);
     return {
       ...company,
@@ -173,22 +179,33 @@ export const Route = createFileRoute("/_app/einstellungen")({
       ownAccounts,
       costCenters,
       betriebe,
-      units,
+      ...stammdaten,
       bankverbindungen,
+      migration,
+      webhooks,
     };
   },
   head: () => ({
     meta: [{ title: tabTitel("Einstellungen") }],
-    links: [reportStyles, ...verbindungenStyles].map((href) => ({ rel: "stylesheet", href })),
+    links: [reportStyles, archiveStyles, ...verbindungenStyles].map((href) => ({ rel: "stylesheet", href })),
   }),
   // feld: In dieses Feld der Firmendaten geht der Fokus beim Laden, etwa vom Hinweis „In den Firmendaten fehlen …“
-  validateSearch: (search: Record<string, unknown>): { bereich?: SettingsArea; feld?: CompanyField } & VerbindungenSuche => ({
+  validateSearch: (search: Record<string, unknown>): { bereich?: SettingsArea; feld?: CompanyField; stichtag?: string } & VerbindungenSuche => ({
     ...(search.bereich === "zugaenge" || SETTINGS_AREAS.some((a) => a.id === search.bereich) ? { bereich: search.bereich as SettingsArea } : {}),
     ...(typeof search.feld === "string" && Object.hasOwn(COMPANY_FIELD_LABEL, search.feld) ? { feld: search.feld as CompanyField } : {}),
+    // Stichtag der offenen Posten aus früheren Links auf den Umzug; beforeLoad leitet auf /einstellungen/umzug weiter
+    ...(search.bereich === "import" && typeof search.stichtag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.stichtag) ? { stichtag: search.stichtag } : {}),
     // Rückleitung der Bank in die Verbindungen (#2168)
     ...(search.abruf === "ok" || search.abruf === "fehler" ? { abruf: search.abruf } : {}),
     ...(typeof search.meldung === "string" ? { meldung: search.meldung.slice(0, 500) } : {}),
     ...(typeof search.wahl === "string" && /^[0-9a-f-]{36}$/i.test(search.wahl) ? { wahl: search.wahl } : {}),
+    // Filter des Abrufprotokolls (#2874) im Bereich Bank
+    ...(ABRUF_ANBIETER.includes(search.anbieter as (typeof ABRUF_ANBIETER)[number]) ? { anbieter: search.anbieter as (typeof ABRUF_ANBIETER)[number] } : {}),
+    ...(ABRUF_ERGEBNISSE.includes(search.ergebnis as (typeof ABRUF_ERGEBNISSE)[number])
+      ? { ergebnis: search.ergebnis as (typeof ABRUF_ERGEBNISSE)[number] }
+      : {}),
+    ...(isoDatum.safeParse(search.von).success ? { von: search.von as string } : {}),
+    ...(isoDatum.safeParse(search.bis).success ? { bis: search.bis as string } : {}),
   }),
   component: SettingsPage,
 });
@@ -237,9 +254,12 @@ function SettingsPage() {
     betriebe,
     units,
     bankverbindungen,
+    webhooks,
     footerPreview,
     ablage,
     neueInstanz,
+    migration,
+    tags,
   } = Route.useLoaderData();
   const search = Route.useSearch();
   const bereich = search.bereich ?? "firma";
@@ -272,24 +292,16 @@ function SettingsPage() {
           )}
           {bereich === "rechnungen" && (
             <>
-              <NumberingCard numbering={numbering.invoice} />
-              <NumberingCard numbering={numbering.quote} />
-              <NumberFormatCard
-                invoice={company.invoiceNumberFormat}
-                quote={company.quoteNumberFormat}
-                invoiceRunning={company.invoiceCounterRunning}
-                quoteRunning={company.quoteCounterRunning}
-                invoicePerCustomer={company.invoiceCounterPerCustomer}
-                quotePerCustomer={company.quoteCounterPerCustomer}
-                deliveryNote={company.deliveryNoteNumberFormat}
-                date={numbering.invoice.date}
-              />
-              <UnitsCard units={units} />
+              {([numbering.invoice, numbering.quote, numbering.orderConfirmation, numbering.deliveryNote] as const).map((kreis) => (
+                <NumberingCard key={kreis.kind} numbering={kreis} />
+              ))}
+              <NumberFormatCard company={company} date={numbering.invoice.date} />
               <PlanTemplatesCard templates={company.paymentPlanTemplates} />
               <InvoiceAttachments kind="standard" attachments={quoteDefaultAttachments} editable />
               <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
             </>
           )}
+          {bereich === "belegtexte" && <BelegtexteCard texte={company.belegtexte} />}
           {bereich === "gestaltung" && (
             <>
               <LetterheadOptionsCard design={design} logo={logo?.sha256 ?? null} hints={layoutHints} />
@@ -301,6 +313,7 @@ function SettingsPage() {
           )}
           {bereich === "elster" && (
             <>
+              <ElsterMeldungenCard />
               <CertificateForm />
               <EricCard />
             </>
@@ -330,13 +343,15 @@ function SettingsPage() {
           {bereich === "ki" && (
             <>
               <McpCard data={mcp} />
+              {mcp.enabled && <WebhooksCard data={webhooks} />}
               <ExtractionCard settings={extraction}>
-                <ExtractionKeyForm stored={extraction.source === "einstellungen"} />
+                <ExtractionKeyForm settings={extraction} />
               </ExtractionCard>
               {extraction.provider !== null && <ExtractionLimitsCard limits={extraction.limits} />}
             </>
           )}
           {bereich === "konten" && <KontenBereich ownAccounts={ownAccounts} costCenters={costCenters} betriebe={betriebe} company={company} />}
+          {bereich === "stammdaten" && <StammdatenBereich tags={tags} units={units} />}
           {bereich === "seiten" && <EigeneSeitenCard pages={eigeneSeiten} />}
           {bereich === "waehrung" && (
             <>
@@ -344,6 +359,7 @@ function SettingsPage() {
               <ExchangeRatesCard data={rates} />
             </>
           )}
+          {bereich === "import" && <ImportBereich migration={migration} />}
           {bereich === "export" && (
             <>
               <SettingsImportCard neueInstanz={neueInstanz} />

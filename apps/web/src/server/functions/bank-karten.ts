@@ -1,4 +1,4 @@
-import { ACCOUNT_PURPOSES, PAYMENT_PROVIDERS, geldkonto } from "@haben/core";
+import { ACCOUNT_PURPOSES, PAYMENT_PROVIDERS, geldkonto, type Geldkontowahl } from "@haben/core";
 import { amazonZugaenge, etsyZugaenge } from "../../lib/kontenkarten-marktplatz.ts";
 import { storeZugaenge } from "../../lib/kontenkarten-store.ts";
 import { anbieterZugaenge } from "../../lib/kontenkarten-zugaenge.ts";
@@ -18,6 +18,7 @@ import { loadAmazonZeitplan } from "../modules/amazon/index.ts";
 import { etsyAbrufStand } from "../modules/etsy/index.ts";
 import { storeConnectionsSummary } from "../modules/stores/index.ts";
 import { verbindungenUebersicht } from "../modules/zahlungsdienstleister/index.ts";
+import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 
 /*
  * Zugänge der Kartenleiste auf der Bankseite (#1951) aus den Tabellen je Weg: Enable Banking, FinTS und die
@@ -96,12 +97,13 @@ export async function abrufUndKarten(accounts: readonly Konto[]) {
  * Zwecke und Arten für „Name und Zweck“ und „Konto hinzufügen“, dazu das Sachkonto je Konto zur Anzeige und die schon
  * vergebenen Bank-Sachkonten für die Auswahl (#1853)
  */
-export async function kontenAngaben(accounts: readonly { id: string; ledgerIndex: number | null; bankLedgerIndex: number | null }[]) {
-  const auswahl = await sachkontoAuswahl();
+export async function kontenAngaben(accounts: readonly (Geldkontowahl & { id: string })[]) {
+  const [auswahl, kostenstellen] = await Promise.all([sachkontoAuswahl(), kostenstellenZurWahl()]);
   return {
     purposes: Object.entries(ACCOUNT_PURPOSES).map(([value, label]) => ({ value, label })),
     providers: Object.entries(PAYMENT_PROVIDERS).map(([value, p]) => ({ value, label: p.label })),
     ...auswahl,
+    kostenstellen,
     ledgers: Object.fromEntries(accounts.map((a) => [a.id, geldkonto(auswahl.kontenrahmen, a)] as const)),
   };
 }

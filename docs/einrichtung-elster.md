@@ -18,6 +18,15 @@ Haben übermittelt Voranmeldung, Jahreserklärungen und Nachrichten über ERiC, 
 
 Bis Hersteller-ID und Zertifikat da sind, arbeitest du normal und gibst in Mein ELSTER ab ([Abgabe an ELSTER › Über Mein ELSTER](elster-abgabe.md#über-mein-elster)).
 
+## Wenn die Steuerberatung die Meldungen abgibt
+
+Gibt deine Steuerberatung Voranmeldung, Zusammenfassende Meldung und Erklärungen ab, brauchst du dafür in Haben weder ERiC noch ein Zertifikat. Wähle unter **Einstellungen › ELSTER** bei **Wer gibt die Meldungen ab?** „Meldungen gibt die Steuerberatung ab“, oder in den [Fragen zur Einrichtung](einrichtung.md#fragen-zur-einrichtung) direkt nach der Steuerberatung. Die Übersicht zeigt dann nicht mehr den Hinweis, dass Senden nicht eingerichtet ist, die Aufgabe „ELSTER-Zertifikat hinterlegen“ und die Zeile zum Zertifikat unter „Letzte Voranmeldungen“.
+
+- Die Seiten zu den Steuern bleiben mit ihren Fristen. Was die Steuerberatung abgegeben hat, vermerkst du dort unter [Schon anders abgegeben?](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken).
+- Ein hinterlegtes Zertifikat meldet die Übersicht weiter, bevor es abläuft.
+- Bescheide aus dem ELSTER-Postfach holt Haben weiter nur mit ERiC, Hersteller-ID und Zertifikat ([Finanzamt](finanzamt.md#bescheide-aus-dem-elster-postfach)).
+- Antwortest du in den Fragen zur Einrichtung bei der Steuerberatung „Nein“ oder „Weiß ich nicht“, zeigt die Übersicht die Hinweise wieder.
+
 ## Hersteller-ID beantragen
 
 Du registrierst dich auf der [ELSTER-Entwicklerseite](https://www.elster.de/eportal/infoseite/entwickler) als Entwickler und beantragst dort die Hersteller-ID für dein Produkt. Den Antrag prüft das Bayerische Landesamt für Steuern, das ELSTER bundesweit koordiniert.
@@ -74,7 +83,7 @@ Haben lädt vorgeschlagen ERiC 45.2.6.0, die neueste für Echtfälle freigegeben
 | E-Bilanz ohne rechtsformfremde Angaben | jede; ERiC prüft das ab 43.5 |
 | Postfach | 43.4 |
 
-Sonderzeichen im Firmennamen wie Gedankenstriche wandelt Haben für ELSTER um ([Finanzamt › Verlauf](finanzamt.md#verlauf)).
+Gedankenstriche, typografische Anführungszeichen und ähnliche Zeichen in Namen, Anschrift und Bezeichnungen wandelt Haben für ELSTER um. Andere Zeichen, die ELSTER nicht kennt, etwa „ł“ oder ein Emoji, lehnt ERiC beim Prüfen ab; bei Nachrichten und Anträgen meldet Haben sie schon vorher ([Finanzamt › Verlauf](finanzamt.md#verlauf)).
 
 Beim nächsten Mindestversionswechsel sperrt ELSTER die Versionen 43 und 44 für den Versand (ERiC-Entwicklerhandbuch, Kap. 2.3); deshalb schlägt Haben 45.2 vor.
 

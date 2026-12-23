@@ -11,6 +11,8 @@ Den Ablauf eines Jahres zeigt [GmbH und UG](gmbh.md), die Buchungslogik für all
 
 ## Saldenvortrag und Eröffnung (GmbH und UG)
 
+Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug) dessen erster und letzter Tag. Ausnahme: Verlustvorträge stehen immer zum 31.12., zum Schluss des Veranlagungszeitraums (§ 10d Abs. 4 EStG, § 10a GewStG).
+
 Eine GmbH oder UG bilanziert: Ihre Bestandskonten laufen über den Jahreswechsel weiter. Haben trägt deshalb in der Saldenliste, im Kontenblatt und in den Kacheln der Seite **Konten** zum 1. Januar vor:
 
 - **Bestandskonten** (Anlagen, Bank, Kasse, Forderungen, Verbindlichkeiten, Steuern, Eigenkapital, Gesellschafter) mit ihrem Saldo aus allen Vorjahren.
@@ -46,8 +48,7 @@ Sind alle Bestände übernommen, ist 9000 ausgeglichen.
 
 ## Jahresabschluss (GmbH und UG)
 
-> [!WARNING]
-> Haben rechnet jedes Geschäftsjahr als Kalenderjahr mit Stichtag 31.12. Für ein abweichendes Wirtschaftsjahr (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 KStG) sind Abschluss, Hinterlegung, E-Bilanz und Steuern falsch ([Nur das Kalenderjahr als Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)).
+Stichtag ist der letzte Tag des Wirtschaftsjahres aus den Firmendaten, bei Beginn Januar der 31.12. ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug), auch zum Rumpfwirtschaftsjahr).
 
 Unter **Buchhaltung › Jahresabschluss** zeigt Haben für eine GmbH oder UG Bilanz und Gewinn- und Verlustrechnung eines Jahres in der Form einer Kleinstkapitalgesellschaft (§ 267a HGB):
 
@@ -155,7 +156,7 @@ Die GuV gehört nicht zur Hinterlegung. Die Angaben unter der Bilanz und ein ein
 - **Kosten:** 18,50 € Gebühr (Nr. 1420 des [Kostenverzeichnisses zum JVKostG](https://www.gesetze-im-internet.de/jvkostg/anlage.html)), für ein PDF dazu 1,75 Cent je sichtbarem Zeichen zuzüglich Umsatzsteuer ([Gebühren und Entgelte](https://www.publikations-plattform.de/order/D051Preisliste.pdf), Stand November 2026). Ein gescanntes Dokument kostet 2,50 Cent je Zeichen.
 
 > [!WARNING]
-> Prüfe das PDF vor dem Hochladen mit der Steuerberatung. Nicht abgebildet sind eine Gesellschaft in Liquidation (§ 264 Abs. 1a Satz 2 HGB) und Geschäftsjahre, die nicht am 31.12. enden.
+> Prüfe das PDF vor dem Hochladen mit der Steuerberatung. Nicht abgebildet ist eine Gesellschaft in Liquidation (§ 264 Abs. 1a Satz 2 HGB).
 >
 > Das Eigenkapital steht als ein Posten ohne gezeichnetes Kapital: Das genügt bei der Kleinstkapitalgesellschaft (§ 266 Abs. 1 Satz 4 HGB, nur die Posten mit Buchstaben).
 
@@ -271,12 +272,12 @@ Eine Kapitalgesellschaft übermittelt Bilanz und GuV elektronisch an das Finanza
 
 **Taxonomie** (BMF-Schreiben vom 10. Juni 2025 und 8. Juni 2026):
 
-| Wirtschaftsjahr | Taxonomie | ERiC |
+| Wirtschaftsjahr beginnt | Taxonomie | ERiC |
 | --- | --- | --- |
-| bis 2026 | HGB-Taxonomie 6.9 | ab 43 |
-| ab 2027 | HGB-Taxonomie 6.10 | ab 45; Echtfälle voraussichtlich ab dem ERiC-Release im Mai 2027 |
+| bis 31.12.2026 | HGB-Taxonomie 6.9 | ab 43 |
+| ab 01.01.2027 | HGB-Taxonomie 6.10 | ab 45; Echtfälle voraussichtlich ab dem ERiC-Release im Mai 2027 |
 
-Mit einem älteren ERiC nennt der Abschnitt für 2027 einen offenen Punkt und sendet nicht.
+Ein Wirtschaftsjahr vom 01.10.2026 bis 30.09.2027 (2027) hat also noch 6.9. Im Rumpfwirtschaftsjahr ([Wirtschaftsjahr](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug)) beginnt der Zeitraum der E-Bilanz am Gründungsdatum aus den [Angaben zu den Erklärungen](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug), und die Taxonomie richtet sich nach diesem Beginn. Im Jahr danach beginnt das Vorjahr der E-Bilanz am Gründungsdatum. Mit einem älteren ERiC nennt der Abschnitt für ein Jahr mit 6.10 einen offenen Punkt und sendet nicht.
 
 **Was gesendet wird:** ein Einzelabschluss nach deutschem Steuerrecht, Kerntaxonomie, GuV nach dem Gesamtkostenverfahren, mit
 
@@ -291,7 +292,8 @@ Den Kontennachweis sendet Haben in 6.9 und 6.10 mit (Technischer Leitfaden 6.10,
 **Zuordnung der Konten:** Jedes Konto, das Haben selbst bucht, hat eine feste Position, abhängig vom Saldo wie im Kleinst-Abschluss. Dabei gilt:
 
 - Die Zwischenkonten der Umsatzsteuer, etwa für „erstattet bereits Bezahltes“ (SKR03 1548, SKR04 1434) und die geparkte Steuer nach § 13b (SKR03 1725, SKR04 3865), stehen im Soll unter den sonstigen Vermögensgegenständen, im Haben unter den Verbindlichkeiten aus Umsatzsteuer.
-- Die [nicht steuerbare Einnahme](bank.md#auf-eine-kategorie-buchen) (SKR03 2742, SKR04 4970) und [Karten-Cashback](bank.md#auf-eine-kategorie-buchen) (SKR03 8603, SKR04 4830) stehen in den sonstigen Erträgen.
+- Die [Verrechnungskonten der Umsatzsteuer](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss), auch „Umsatzsteuer laufendes Jahr“ (SKR03 1789, SKR04 3840) aus dem Journal einer Kanzlei, stehen bei den Umsatzsteuerforderungen bzw. Umsatzsteuerverbindlichkeiten.
+- Die [nicht steuerbare Einnahme](bank.md#auf-eine-kategorie-buchen) (SKR03 2742, SKR04 4970) sowie [Karten-Cashback und sonstige betriebliche Erträge](bank.md#auf-eine-kategorie-buchen) (SKR03 8603, SKR04 4830) stehen in den sonstigen Erträgen.
 - Gesellschafterkonten des DATEV-Kontenrahmens stehen auf den Positionen für Gesellschafter (§ 42 Abs. 3 GmbHG); Ausleihungen an Gesellschafter brauchen einen Anlagenspiegel, den Haben dafür nicht führt.
 - Feste Positionen haben auch die Konten, die Haben der [Gewerbesteuer hinzurechnet](#körperschaft--und-gewerbesteuer-gmbh-und-ug), die Erlöse aus dem [Verkauf einer Anlage](anlagen.md#verkauf) und im Eigenkapital gezeichnetes Kapital, Gewinn- und Verlustvortrag und die gesetzliche Rücklage einer UG nach [§ 5a Abs. 3 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__5a.html) (SKR03 0846, SKR04 2930).
 - Andere Konten, etwa aus einer manuellen Buchung, kommen auf die Auffangposition ihres Postens. Anlagevermögen, Eigenkapital und Steuern haben keine; ein solches Konto nennt der Abschnitt als offenen Punkt, und die E-Bilanz geht nicht raus, bis es umgebucht ist.

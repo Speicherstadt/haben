@@ -1,7 +1,8 @@
-import type { Cents } from "@haben/core";
+import { kalenderjahr, type Cents } from "@haben/core";
 import { germanDate } from "./bankverbindung.ts";
 import { amount, type XmlNode } from "./erklaerung.ts";
 import { elsterDecimal } from "./xml.ts";
+import { zeichenErsetzen } from "./zeichensatz.ts";
 
 /* Anlage AVEÜR zur Anlage EÜR (euer-erklaerung.ts) */
 
@@ -101,7 +102,7 @@ function beweglicheGruppe(gruppe: "kfz" | "buero" | "andere", anlagen: AveuerAnl
         (a): XmlNode => [
           "Einz",
           [
-            [einz.bez, a.bezeichnung.slice(0, 100)],
+            [einz.bez, zeichenErsetzen(a.bezeichnung, 100)],
             [einz.datum, germanDate(a.anschaffung)],
             [einz.ak, elsterDecimal(a.anschaffungskosten)],
             [einz.bwBeginn, elsterDecimal(a.buchwertBeginn)],
@@ -132,7 +133,7 @@ function beweglicheGruppe(gruppe: "kfz" | "buero" | "andere", anlagen: AveuerAnl
 
 /** Sammelposten des Jahres einzeln und der vier Vorjahre als Summe */
 function sammelposten(year: number, sammel: AveuerAnlage[]): XmlNode[] {
-  const sammelJahr = sammel.filter((a) => Number(a.anschaffung.slice(0, 4)) === year);
+  const sammelJahr = sammel.filter((a) => kalenderjahr(a.anschaffung) === year);
   const sammelNodes: XmlNode[] = [];
   if (sammelJahr.length > 0) {
     sammelNodes.push([
@@ -142,7 +143,7 @@ function sammelposten(year: number, sammel: AveuerAnlage[]): XmlNode[] {
           (a): XmlNode => [
             "Einz",
             [
-              ["E6007381", a.bezeichnung.slice(0, 100)],
+              ["E6007381", zeichenErsetzen(a.bezeichnung, 100)],
               ["E6007384", elsterDecimal(a.anschaffungskosten)],
               ["E6007385", amount(a.afa)],
               ["E6007386", elsterDecimal(a.buchwertEnde)],
@@ -161,7 +162,7 @@ function sammelposten(year: number, sammel: AveuerAnlage[]): XmlNode[] {
     ]);
   }
   SAMMELPOSTEN_VORJAHRE.forEach((fields, i) => {
-    const list = sammel.filter((a) => Number(a.anschaffung.slice(0, 4)) === year - i - 1);
+    const list = sammel.filter((a) => kalenderjahr(a.anschaffung) === year - i - 1);
     if (list.length === 0) return;
     sammelNodes.push([
       fields.kontext,

@@ -53,10 +53,14 @@ export {
   sellerIssues,
   setArchiveSearch,
   setLiquiditaetLohn,
+  setLiquiditaetZahlungsverhalten,
   setMindestbestand,
   setSphaeren,
   setTageskurs,
   versteuerungForYear,
+  jahrDesTages,
+  wirtschaftsjahrDerFirma,
+  wirtschaftsjahrEinstellung,
   type Company,
   type CompanyInput,
 } from "./company.ts";
@@ -68,6 +72,7 @@ export {
   regelbesteuerungAngaben,
 } from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
+export { kommunikationSchema } from "./kommunikation.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
 export { activeUnitLabels, articleOptions, editorArticles, editorContext } from "./editor-context.ts";
 export {
@@ -100,6 +105,7 @@ export {
   type ContactRole,
   type UstIdMatch,
 } from "./contacts.ts";
+export { contactReferenceSchema, createContactForReference, findContactByReference, type ContactReference } from "./contact-reference.ts";
 export { contactsLastUsed, listContactChoices, listCustomerChoicesWithDelivery, type ContactChoice } from "./contact-choices.ts";
 export { searchContacts, type ContactHit } from "./contact-search.ts";
 export {
@@ -142,7 +148,16 @@ export {
   type NavMarkSetting,
   type NavMarkStand,
 } from "./nav-mark.ts";
-export { backgroundInfo, loadBackground, MAX_BACKGROUND_BYTES, removeBackground, saveBackground } from "./background.ts";
+export {
+  backgroundInfo,
+  backgroundPreview,
+  inspectBackgroundUpload,
+  loadBackground,
+  MAX_BACKGROUND_BYTES,
+  removeBackground,
+  saveBackground,
+} from "./background.ts";
+export { mitBriefpapier } from "./briefpapier.ts";
 export { customLayoutJob, dataForVersion, layoutRenderer } from "./layout-renderer.ts";
 export { rendererFor } from "./layout-pakete.ts";
 export { typstMeldung } from "./layout-pruefung.ts";
@@ -165,7 +180,14 @@ export {
 } from "./layouts.ts";
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
 export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
-export { personenkontoBelegtVon, personenkontoKey, personenkontoKontakt, vergibPersonenkonten } from "./personenkonten-vergabe.ts";
+export {
+  personenkontoBelegtVon,
+  personenkontoKey,
+  personenkontoKontakt,
+  sammelkreditorFreihalten,
+  sammelkreditorVergeben,
+  vergibPersonenkonten,
+} from "./personenkonten-vergabe.ts";
 export { lockLedgerAccounts, reservedLedgerAccount, reserveLedgerAccounts } from "./reserved-ledger-accounts.ts";
 export { PlanTemplateError, planTemplatesProblem, savePlanTemplates } from "./plan-templates.ts";
 export {
@@ -178,10 +200,14 @@ export {
   mandateFile,
   mandateInputSchema,
   mandateOptions,
+  MandateReferenceError,
+  MandateRevokedError,
   revocationInputSchema,
   revokeMandate,
+  sameMandate,
   validMandateOn,
   type Mandate,
+  type MandateInput,
   type MandateOption,
 } from "./sepa-mandate.ts";
 export {
@@ -208,6 +234,7 @@ export {
   contactPersonProblem,
   createContactPerson,
   insertContactPerson,
+  listAllContactPersons,
   listContactPersons,
   setContactPersonActive,
   updateContactPerson,
@@ -221,6 +248,7 @@ export {
   type Lieferanschrift,
 } from "./lieferanschriften.ts";
 export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
+export { belegtextSchema, belegtexteSchema, loadBelegtexte, resetBelegtext, saveBelegtext, type Belegtexte } from "./belegtexte.ts";
 export {
   createTextBlock,
   deleteTextBlock,

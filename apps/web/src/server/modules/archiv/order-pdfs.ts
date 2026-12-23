@@ -1,8 +1,9 @@
-import { SevdeskApiError, type SevdeskClient, type SevOrder } from "@haben/import";
+import { SEV_AUFTRAG_PDF_VERSIONEN, SevdeskApiError, type SevdeskClient, type SevOrder } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
+import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of, storeFile } from "../../storage.ts";
 import { OrderArchiveError } from "./orders.ts";
 
@@ -33,12 +34,7 @@ const changes = (a: SevOrder, b: SevOrder) => [
     (key) => !STATE_FIELDS.includes(key as (typeof STATE_FIELDS)[number]) && !isDeepStrictEqual(reference(a[key]), reference(b[key])),
   ),
 ];
-/**
- * Buchhaltungsversionen, in denen GET /Order/{id}/getPdf?preventSendBy=true belegt nichts am Auftrag ändert: 1.0 und 2.0
- * (#472, in 2.0 an einem Entwurf: Status, Version, Versanddatum und Änderungszeit gleich). Jede andere Antwort sperrt.
- */
-const GEPRUEFTE_VERSIONEN = new Set(["1.0", "2.0"]);
-const message = (error: unknown) => (error instanceof Error ? error.message : "Unbekannter Fehler beim PDF-Abruf.");
+const message = (error: unknown) => (error instanceof Error ? fehlertext(error) : "Unbekannter Fehler beim PDF-Abruf.");
 const authenticationFailure = (error: unknown) => error instanceof SevdeskApiError && (error.status === 401 || error.status === 403);
 
 /** Vor jedem fehlenden PDF frisch prüfen. API-Pfad /api/v1 sagt nichts über die Buchhaltungsversion aus. */
@@ -63,7 +59,7 @@ export function createOrderPdfImporter(actor: string, client: SevdeskClient, sig
     let version: string;
     try {
       version = await client.bookkeepingSystemVersion();
-      if (!GEPRUEFTE_VERSIONEN.has(version))
+      if (!SEV_AUFTRAG_PDF_VERSIONEN.has(version))
         throw new OrderArchiveError(
           `Kein automatischer Auftrags-PDF-Abruf: Buchhaltungsversion ${version || "unbekannt"} ist nicht geprüft. Original-PDFs können manuell ergänzt werden.`,
         );

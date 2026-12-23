@@ -29,26 +29,36 @@ it("ohne Verzeichnis oder mit leerer ConfigMap bleibt das Manifest von Haben erh
 });
 
 it.each([
-  ["betreiber.toml", "[marke", /TOML/],
-  ["betreiber.toml", "[marke]\nproduktnam='Nord'", /marke\.produktnam.*unbekannt/],
+  ["betreiber.toml", "[brand", /TOML/],
+  ["betreiber.toml", "[brand]\nnam='Nord'", /brand\.nam.*unbekannt/],
   ["betreiber.toml", "[unbekannt]", /unbekannt/],
-  ["betreiber.toml", "[marke]\nproduktname=42", /marke\.produktname/],
-  ["betreiber.toml", "[marke]\nproduktname='  '", /marke\.produktname/],
-  ["betreiber.toml", "[darstellung]\ntheme='blau'", /darstellung\.theme.*Ungültige Option.*wald/],
-  ["betreiber.toml", "[darstellung]\nmodus='light'", /darstellung\.modus.*Ungültige Option.*hell/],
-  ["betreiber.toml", "[darstellung]\nfarbe='wald'", /darstellung\.farbe.*unbekannt/],
+  ["betreiber.toml", "[brand]\nname=42", /brand\.name/],
+  ["betreiber.toml", "[brand]\nname='  '", /brand\.name/],
+  ["betreiber.toml", "[appearance]\ntheme='blau'", /appearance\.theme.*Ungültige Option.*wald/],
+  ["betreiber.toml", "[appearance]\nmode='hell'", /appearance\.mode.*Ungültige Option.*light/],
+  ["betreiber.toml", "[appearance]\nfarbe='wald'", /appearance\.farbe.*unbekannt/],
   ["betreiber.css", Buffer.alloc(1024 * 1024 + 1), /1 MiB/],
   ["symbol.svg", "<html></html>", /SVG/],
-  ["zeichen-auf-hell.svg", "<svg>", /SVG/],
+  ["logo-on-light.svg", "<svg>", /SVG/],
   ["symbol.svg", '<svg xmlns="http://www.w3.org/2000/svg"><g></svg>', /SVG/],
-  ["zeichen-auf-dunkel.svg", '<svg xmlns="http://www.w3.org/1999/xhtml"></svg>', /SVG/],
+  ["logo-on-dark.svg", '<svg xmlns="http://www.w3.org/1999/xhtml"></svg>', /SVG/],
   ["icon-512.png", "keine Grafik", /512/],
-  ["schrift.woff2", "wOF2", /WOFF2/],
-  ["zeichen-auf-dunkel.svg", Buffer.alloc(1024 * 1024 + 1), /1 MiB/],
+  ["font.woff2", "wOF2", /WOFF2/],
+  ["logo-on-dark.svg", Buffer.alloc(1024 * 1024 + 1), /1 MiB/],
 ] as const)("verweigert den Start bei %s mit Dateiname und Grund (%#)", (name, inhalt, grund) => {
   const pfad = ordner();
   writeFileSync(join(pfad, name), inhalt);
   expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(new RegExp(`^${name}: .*${grund.source}`));
+});
+
+it.each([
+  ["light", "hell"],
+  ["dark", "dunkel"],
+  ["system", "system"],
+])("übersetzt mode = %s in den Modus %s der Oberfläche", (mode, modus) => {
+  const pfad = ordner();
+  writeFileSync(join(pfad, "betreiber.toml"), `[appearance]\nmode = "${mode}"`);
+  expect(ladeBetreiberVerzeichnis(pfad).marke.modus).toBe(modus);
 });
 
 it("akzeptiert ConfigMap-Verweise nach innen, lehnt fremde Ziele und Unterverzeichnisse ab", () => {
@@ -59,8 +69,8 @@ it("akzeptiert ConfigMap-Verweise nach innen, lehnt fremde Ziele und Unterverzei
   expect(ladeBetreiberVerzeichnis(pfad).marke.symbol).toBeDefined();
   const fremd = join(ordner(), "logo.svg");
   writeFileSync(fremd, svg);
-  symlinkSync(fremd, join(pfad, "zeichen-auf-hell.svg"));
-  expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/zeichen-auf-hell.svg.*außerhalb/);
+  symlinkSync(fremd, join(pfad, "logo-on-light.svg"));
+  expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/logo-on-light.svg.*außerhalb/);
   const anderer = ordner();
   mkdirSync(join(anderer, "betreiber.toml"));
   expect(() => ladeBetreiberVerzeichnis(anderer)).toThrow(/betreiber.toml.*Datei/);
@@ -90,9 +100,9 @@ it("liefert bis zum Neustart den alten Stand und gibt eine veraltete Adresse dan
 
 it("veröffentlicht nur Marke und Dateien aus der Liste und bindet die Schrift mit Prüfsumme ein", async () => {
   const pfad = ordner();
-  writeFileSync(join(pfad, "betreiber.toml"), "[marke]\nproduktname='Nord & West' # öffentlicher Name");
+  writeFileSync(join(pfad, "betreiber.toml"), "[brand]\nname='Nord & West' # öffentlicher Name");
   writeFileSync(join(pfad, "intern.svg"), svg);
-  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(pfad, "schrift.woff2"));
+  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(pfad, "font.woff2"));
   for (const icon of ["icon-512.png", "icon-maskable-512.png"]) copyFileSync(new URL(`../../public/${icon}`, import.meta.url), join(pfad, icon));
   const stand = ladeBetreiberVerzeichnis(pfad);
   expect(stand.marke.produktname).toBe("Nord & West");
@@ -101,7 +111,7 @@ it("veröffentlicht nur Marke und Dateien aus der Liste und bindet die Schrift m
     expect(stand.dateien.has(datei)).toBe(false);
   }
   const css = await betreiberDatei(request(stand.marke.css!), "betreiber.css", stand).text();
-  expect(css).toContain(stand.dateien.get("schrift.woff2")!.adresse);
+  expect(css).toContain(stand.dateien.get("font.woff2")!.adresse);
   expect(css).toContain("--sans:Betreiberschrift");
   expect(await manifest(stand.marke).json()).toMatchObject({
     name: "Nord & West",
@@ -143,13 +153,13 @@ it("verweigert den Start, wenn ein SVG einen nicht deklarierten Namensraum verwe
 
 it("liefert Betreiber-CSS auch ohne Schrift und ändert die Prüfsumme nach dem Neustart", async () => {
   const pfad = ordner();
-  writeFileSync(join(pfad, "betreiber.toml"), "[darstellung]\ntheme='pflaume'\nmodus='hell'");
-  const stil = ":root { --fund: red; }";
+  writeFileSync(join(pfad, "betreiber.toml"), "[appearance]\ntheme='pflaume'\nmode='light'");
+  const stil = ":root { --finding: red; }";
   writeFileSync(join(pfad, "betreiber.css"), stil);
   const alt = ladeBetreiberVerzeichnis(pfad);
   expect(alt.marke).toMatchObject({ theme: "pflaume", modus: "hell" });
   const url = alt.marke.css!;
-  writeFileSync(join(pfad, "betreiber.css"), ":root { --fund: blue; }");
+  writeFileSync(join(pfad, "betreiber.css"), ":root { --finding: blue; }");
   const antwort = betreiberDatei(request(url), "betreiber.css", alt);
   expect(await antwort.text()).toBe(stil);
   expect(antwort.headers.get("content-type")).toBe("text/css");
@@ -157,7 +167,7 @@ it("liefert Betreiber-CSS auch ohne Schrift und ändert die Prüfsumme nach dem 
   const neu = ladeBetreiberVerzeichnis(pfad);
   expect(neu.marke.css).not.toBe(url);
   expect(betreiberDatei(request(url), "betreiber.css", neu).status).toBe(404);
-  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(pfad, "schrift.woff2"));
+  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(pfad, "font.woff2"));
   const mitSchrift = ladeBetreiberVerzeichnis(pfad);
   expect(mitSchrift.marke.css).not.toBe(neu.marke.css);
   expect(mitSchrift.dateien.get("betreiber.css")?.daten.toString()).toMatch(/^:root .*blue.*\n@font-face/);
@@ -177,11 +187,11 @@ function mitLinks(toml: string) {
 }
 
 it("behält die Darstellung bei Betreiberlinks und trennt öffentliche Angaben von Linkzielen (#3242)", () => {
-  const { marke, links } = mitLinks(`[marke]
-produktname = "Studio Nord"
-[darstellung]
+  const { marke, links } = mitLinks(`[brand]
+name = "Studio Nord"
+[appearance]
 theme = "graphit"
-modus = "system"
+mode = "system"
 ${portal}`);
   expect(JSON.parse(JSON.stringify(marke))).toEqual({ produktname: "Studio Nord", theme: "graphit", modus: "system" });
   expect(links.map((link) => link.url)).toEqual(["https://portal.example/"]);
@@ -224,6 +234,8 @@ it.each([
   ["open", "same_tab", "same-tab, new-tab oder frame"],
   ["oeffnen", "hier", "unbekannt"],
   ["ziel", "tab", "unbekannt"],
+  ["mode", "ja", "true oder false"],
+  ["mode", "true", "true oder false"],
 ])("nennt bei ungültigem Feld %s am zweiten Link Datei, Eintrag und Grund", (feld, wert, grund) => {
   const zweite = { name: "Hilfe", url: "https://hilfe.example", [feld]: wert };
   const toml =
@@ -235,6 +247,68 @@ it.each([
   expect(() => mitLinks(toml)).toThrow(new RegExp(`betreiber.toml.*links\\[2\\].${feld}.*${grund}`));
 });
 
+it("nimmt mode = true an Links im selben und im neuen Tab (#3394)", () => {
+  const { links } = mitLinks(`[[links]]
+name = "Portal"
+url = "https://portal.example"
+open = "same-tab"
+mode = true
+[[links]]
+name = "Konto"
+url = "https://konto.example"
+mode = true
+[[links]]
+name = "Hilfe"
+url = "https://hilfe.example"
+mode = false
+[[links]]
+name = "Archiv"
+url = "https://archiv.example"
+open = "frame"
+mode = false`);
+  expect(links).toEqual([
+    { id: "betreiber-1", name: "Portal", url: "https://portal.example/", position: "after", openMode: "same_tab", passesMode: true },
+    { id: "betreiber-2", name: "Konto", url: "https://konto.example/", position: "after", openMode: "new_tab", passesMode: true },
+    { id: "betreiber-3", name: "Hilfe", url: "https://hilfe.example/", position: "after", openMode: "new_tab" },
+    { id: "betreiber-4", name: "Archiv", url: "https://archiv.example/", position: "after", openMode: "frame" },
+  ]);
+  expect(links.filter((link) => "passesMode" in link).map((link) => link.id)).toEqual(["betreiber-1", "betreiber-2"]);
+});
+
+it("lehnt mode = true mit open = frame ab (#3394)", () => {
+  expect(() => mitLinks('[[links]]\nname = "Archiv"\nurl = "https://archiv.example"\nopen = "frame"\nmode = true')).toThrow(
+    /betreiber.toml.*links\[1\].mode.*same-tab oder new-tab/,
+  );
+});
+
 it("erklärt auch ein fehlendes Feld am Link auf Deutsch (#3242)", () => {
   expect(() => mitLinks('[[links]]\nname = "Archiv"')).toThrow(/betreiber.toml.*links\[1\].url.*erwartet/i);
+});
+
+it("nimmt theme_color und background_color aus [appearance] ins Manifest, nur mit betreiber.css (#3332)", async () => {
+  const pfad = ordner();
+  writeFileSync(join(pfad, "betreiber.css"), ":root{--accent:#0b6e99}");
+  writeFileSync(join(pfad, "betreiber.toml"), '[appearance]\ntheme_color = "#0a0a0c"\nbackground_color = "#f4f5f2"');
+  const stand = ladeBetreiberVerzeichnis(pfad);
+  expect(await manifest(stand.marke).json()).toMatchObject({ theme_color: "#0a0a0c", background_color: "#f4f5f2" });
+
+  writeFileSync(join(pfad, "betreiber.toml"), '[appearance]\ntheme_color = "#0a0a0c"');
+  expect(await manifest(ladeBetreiberVerzeichnis(pfad).marke).json()).toMatchObject({ theme_color: "#0a0a0c", background_color: "#F4F5F2" });
+
+  writeFileSync(join(pfad, "betreiber.toml"), '[appearance]\ntheme_color = "schwarz"');
+  expect(() => ladeBetreiberVerzeichnis(pfad)).toThrow(/betreiber.toml.*theme_color.*Hex-Farbe/);
+
+  const ohneCss = ordner();
+  writeFileSync(join(ohneCss, "betreiber.toml"), '[appearance]\ntheme_color = "#0a0a0c"');
+  expect(() => ladeBetreiberVerzeichnis(ohneCss)).toThrow(/betreiber.toml.*theme_color.*betreiber.css/);
+
+  const nurSchrift = ordner();
+  copyFileSync(new URL("../fonts/letterhead/letterhead-font-a-regular.woff2", import.meta.url), join(nurSchrift, "font.woff2"));
+  writeFileSync(join(nurSchrift, "betreiber.toml"), '[appearance]\ntheme_color = "#0a0a0c"');
+  expect(() => ladeBetreiberVerzeichnis(nurSchrift)).toThrow(/betreiber.toml.*theme_color.*betreiber.css/);
+
+  const nurHintergrund = ordner();
+  writeFileSync(join(nurHintergrund, "betreiber.css"), ":root{--accent:#0b6e99}");
+  writeFileSync(join(nurHintergrund, "betreiber.toml"), '[appearance]\nbackground_color = "#f4f5f2"');
+  expect(await manifest(ladeBetreiberVerzeichnis(nurHintergrund).marke).json()).toMatchObject({ theme_color: "#16211C", background_color: "#f4f5f2" });
 });

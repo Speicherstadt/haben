@@ -32,6 +32,7 @@ export function firmaDaten({
   const register = gesellschaft || rechtsform === "ek";
   return {
     name: text("name"),
+    namenszusatz: text("namenszusatz"),
     rechtsform,
     // Ohne Kapitalgesellschaft stehen die Felder nicht im Formular; gespeicherte Angaben bleiben
     sitz: register ? text("sitz") : company.sitz,
@@ -71,6 +72,8 @@ export function firmaDaten({
     // Nur, wo das Feld steht (useRegelbesteuerung); fehlt es, bleibt der gespeicherte Tag
     regelbesteuerungAb: form.has("regelbesteuerungAb") ? text("regelbesteuerungAb") || null : undefined,
     foundedOn: text("foundedOn") || null,
+    // Nur GmbH und UG wählen ihn; jede andere Rechtsform rechnet im Kalenderjahr
+    wirtschaftsjahrBeginn: gesellschaft ? Number(text("wirtschaftsjahrBeginn") || company.wirtschaftsjahrBeginn) : 1,
     ohneVorsteuerabzug: form.get("ohneVorsteuerabzug") === "on",
     einkunftsart: text("einkunftsart") === "gewerbe" ? "gewerbe" : text("einkunftsart") === "selbstaendig" ? "selbstaendig" : null,
     taetigkeit: text("taetigkeit"),

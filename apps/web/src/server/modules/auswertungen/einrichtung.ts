@@ -1,4 +1,4 @@
-import { frequencyAt, privatZulaessig } from "@haben/core";
+import { frequencyAt, privatZulaessig, monthOfDate } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ausblendungLesen, ausblendungNachAntworten, BEREICH_IDS } from "../../../lib/bereiche.ts";
@@ -10,7 +10,7 @@ import { hasEmployees } from "../lohn/index.ts";
 import { type Company, loadCompany, loadEinrichtung, setEinrichtung } from "../stammdaten/index.ts";
 import { loadFrequencies, saveFrequencyIn } from "../umsatzsteuer/index.ts";
 import { regelbesteuerungAbProblem } from "./regelbesteuerung-ab.ts";
-import { lockedChange, settingsLocks, type SettingsLocks } from "./settings-guard.ts";
+import { lockedChange, settingsLocks, type SettingsLocks, wirtschaftsjahrBeginnNach } from "./settings-guard.ts";
 
 /*
  * Fragen zur Einrichtung (#266). Die Antworten gehen in die vorhandenen Felder der Firmendaten und den
@@ -33,7 +33,7 @@ export const einrichtungSchema = z.object({
   bereiche: z.partialRecord(z.enum(BEREICH_IDS), z.boolean()),
 }) satisfies z.ZodType<Antworten>;
 
-const monat = (today: string) => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) });
+const monat = (today: string) => monthOfDate(today);
 
 function steuerangaben(company: Company, voranmeldung: Steuerangaben["voranmeldung"]): Steuerangaben {
   const { rechtsform, einkunftsart, kleinunternehmer, regelbesteuerungAb, versteuerung, ohneVorsteuerabzug, kontenrahmen } = company;
@@ -76,7 +76,9 @@ export async function einrichtungSpeichern(actor: string, antworten: Antworten, 
     if (!privatZulaessig(nachher.rechtsform) && Object.values(current.privateShares).some(Boolean)) {
       throw new UserError("Privatanteile gibt es nur im Einzelunternehmen. Erst in den Firmendaten entfernen, dann die Rechtsform ändern.");
     }
-    const { voranmeldung, ...firma } = nachher;
+    const { voranmeldung, ...angaben } = nachher;
+    // Wechsel zu einer Rechtsform ohne abweichendes Wirtschaftsjahr setzt den Beginn auf Januar (#2881)
+    const firma = { ...angaben, wirtschaftsjahrBeginn: wirtschaftsjahrBeginnNach(current, nachher) };
     const geaendert = (Object.keys(firma) as (keyof typeof firma)[]).some((key) => firma[key] !== current[key]);
     // Wie bewusst gespeicherte Firmendaten erst, wenn Kleinunternehmer beantwortet ist: Die Vorgabe „nein“ bestätigt sonst
     // eine Regelbesteuerung, die niemand gewählt hat (stammdaten/kleinunternehmer-verlauf.ts, kleinunternehmerStand)

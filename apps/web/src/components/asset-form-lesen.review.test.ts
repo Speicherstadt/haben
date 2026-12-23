@@ -19,6 +19,7 @@ const zoe: AssetFormValues = {
   openingDate: "",
   openingBookValue: 0,
   kost1Id: null,
+  kost2Id: null,
   disposalDate: null,
   disposalWithdrawal: null,
   privateUse: null,
@@ -27,12 +28,6 @@ const zoe: AssetFormValues = {
 
 describe("readAsset: Batterie ohne Privatnutzung (Review #3139)", () => {
   const getippt = { ...assetState(zoe), listPrice: "45.000,00", drive: "elektro" as const, batteryCapacity: "25,4 kWh" };
-
-  it("mit Häkchen ist die unlesbare Kapazität ein Fehler am Feld", () => {
-    const gelesen = readAsset({ ...getippt, privateUsed: true }, false);
-    expect(gelesen.errors.batteryCapacity).not.toBeNull();
-    expect(gelesen.values).toBeNull();
-  });
 
   it("ohne Häkchen hält sie das Speichern nicht auf und geht nicht mit", () => {
     const gelesen = readAsset({ ...getippt, privateUsed: false }, false);

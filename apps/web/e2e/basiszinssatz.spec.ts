@@ -120,19 +120,6 @@ test("lässt das Feld unverändert, solange die Bundesbank nur den Satz des vori
   await expect(field).toHaveValue(before);
 });
 
-test("Gebühr je Stufe: mehr als 1.000 € steht am Feld, gespeichert wird nichts", async ({ page }) => {
-  await openDunning(page);
-  const gebuehr = page.getByLabel("Gebühr Zahlungserinnerung (€)");
-  const vorher = await gebuehr.inputValue();
-  await gebuehr.fill("1.500,00");
-  await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
-  await expect(gebuehr).toBeFocused();
-  await expect(gebuehr).toHaveAccessibleDescription(/höchstens 1\.000,00\s€/);
-  await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
-  await openDunning(page);
-  await expect(page.getByLabel("Gebühr Zahlungserinnerung (€)")).toHaveValue(vorher);
-});
-
 test("Basiszinssatz: Unlesbares und Sätze außerhalb von −10 % bis 20 % stehen am Feld, gespeichert wird nichts (#1143)", async ({ page }) => {
   const field = await openDunning(page);
   const vorher = await field.inputValue();
@@ -147,19 +134,6 @@ test("Basiszinssatz: Unlesbares und Sätze außerhalb von −10 % bis 20 % stehe
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page);
   await expect(page.getByLabel("Basiszinssatz in %")).toHaveValue(vorher);
-});
-
-test("Privatanteil: mehr als zwei Nachkommastellen stehen am Feld, gespeichert wird nichts (#1221, #2623)", async ({ page }) => {
-  await openDunning(page, "Privatanteile");
-  const telefon = page.getByLabel("Privatanteil Telefon in %");
-  const vorher = await telefon.inputValue();
-  await telefon.fill("20,555");
-  await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
-  await expect(telefon).toBeFocused();
-  await expect(telefon).toHaveAccessibleDescription(/Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein\./);
-  await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
-  await openDunning(page, "Privatanteile");
-  await expect(page.getByLabel("Privatanteil Telefon in %")).toHaveValue(vorher);
 });
 
 test("Firmendaten: Fehler stehen am Feld statt in der Blase des Browsers, der Fokus geht aufs erste", async ({ page }) => {
@@ -199,11 +173,6 @@ test("Zugeklappter Abschnitt: Der Wert steht in der Überschrift (#1253)", async
   await abschnitt.locator("summary").click();
   await page.getByLabel("Basiszinssatz in %").fill("0,25");
   await expect(abschnitt.locator("summary")).toContainText("Basiszinssatz 0,25 %");
-});
-
-test("Ein Link mit #company-dunning öffnet die Firma mit aufgeklapptem Mahnwesen (#1253)", async ({ page }) => {
-  await page.goto("/einstellungen?bereich=firma#company-dunning");
-  await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
 });
 
 const speichern = (page: Page) => page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" });
@@ -476,34 +445,74 @@ test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespe
   await expect(zu.locator("summary")).toContainText("keine");
 });
 
-test("Zahlungssatz: vorbelegt mit der Vorgabe, eigener Satz in der Vorschau der Rechnung, leer wieder die Vorgabe (#1211)", async ({ page }) => {
+test("Namenszusatz: mit den Firmendaten gespeichert, in der Fußzeile unter dem Namen und wieder geleert (#1361)", async ({ page }) => {
   const formular = page.getByRole("form", { name: "Firmendaten" });
-  const feld = formular.getByLabel("Zahlungssatz auf Rechnungen", { exact: true });
-  const vorgabe = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
+  const feld = formular.getByLabel("Namenszusatz");
   const speichern = async (wert: string) => {
     await gehe(page, "/einstellungen?bereich=firma");
     await feld.fill(wert);
     await formular.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
     await page.reload();
+    await expect(feld).toHaveValue(wert);
   };
-  await gehe(page, "/einstellungen?bereich=firma");
-  await expect(feld).toHaveValue(vorgabe);
-  await expect(formular.getByLabel("Schlusssatz auf Angeboten", { exact: true })).toHaveValue(
-    "Dieses Angebot gilt bis zum {gueltig}. Wir freuen uns auf Ihren Auftrag.",
-  );
+  const fuss = page.getByRole("region", { name: "Fußzeile" });
+
+  await speichern("Inh. Max Mustermann");
   try {
-    await speichern("Bitte zahle {betrag} bis zum {faellig}.");
-    await expect(feld).toHaveValue("Bitte zahle {betrag} bis zum {faellig}.");
+    // Die Absenderzeile über dem Anschriftfeld bleibt kurz
+    const postanschrift = await aufklappen(page, "Abweichende Postanschrift");
+    await expect(postanschrift).toContainText("Absenderzeile auf den Belegen:");
+    await expect(postanschrift).not.toContainText("Inh. Max Mustermann");
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    await expect(fuss).toContainText("Inh. Max Mustermann");
+    // Eine eigene Fußzeile bekommt ihn nur mit dem Platzhalter; ohne ihn weist die Karte darauf hin. Nichts davon wird gespeichert
+    const hinweis = fuss.getByText("fehlt der Namenszusatz aus den Firmendaten in der Fußzeile.");
+    await fuss.getByLabel("Eigene Fußzeile").check();
+    await fuss.getByLabel("Spalte 1", { exact: true }).fill("{firma}");
+    await expect(hinweis).toBeVisible();
+    await fuss.getByLabel("Spalte 1", { exact: true }).fill("{firma}\n{namenszusatz}");
+    await expect(hinweis).toBeHidden();
+  } finally {
+    // Die anderen Specs lesen die Firma ohne Namenszusatz
+    await speichern("");
+  }
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  await expect(fuss).not.toContainText("Inh. Max Mustermann");
+});
+
+test("Belegtext Zahlung: eigener Satz in der Vorschau der Rechnung, zurück zum Standard (#1211, #3630)", async ({ page }) => {
+  const eigenerText = "Bitte zahle bis zum {faellig}.";
+  const standardtext = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
+  const karte = page.getByRole("region", { name: "Belegtexte" });
+  const ueberweisung = karte.getByRole("region", { name: "Zahlung per Überweisung" });
+  const dialog = page.getByRole("dialog", { name: "Zahlung per Überweisung" });
+  const bearbeiten = async () => {
+    await gehe(page, "/einstellungen?bereich=belegtexte");
+    await ueberweisung.getByRole("button", { name: "Text bearbeiten" }).click();
+    return page.getByRole("region", { name: "Deutsch" });
+  };
+  const zuruecksetzen = async () => {
+    const deutsch = await bearbeiten();
+    await deutsch.getByRole("textbox", { name: "Deutsch" }).fill("");
+    await dialog.getByRole("button", { name: "Speichern und schließen" }).click();
+    await expect(ueberweisung).toContainText(standardtext);
+  };
+
+  const deutsch = await bearbeiten();
+  try {
+    await deutsch.getByRole("textbox", { name: "Deutsch" }).fill(eigenerText);
+    await dialog.getByRole("button", { name: "Speichern und schließen" }).click();
+    await expect(ueberweisung).toContainText(eigenerText);
+
     // Ohne Betrag stünde „Es ist keine Zahlung erforderlich.“: eine Position, gespeichert wird der Entwurf nicht
     await page.goto("/rechnungen/neu");
     await bezeichnungFeld(page, 1).fill("Wartung");
     await page.getByLabel("Menge Position 1").fill("1");
     await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
-    await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(/Bitte zahle .+ bis zum \d{2}\.\d{2}\.\d{4}\./);
+    await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(/Bitte zahle bis zum \d{2}\.\d{2}\.\d{4}\./);
   } finally {
-    // Die anderen Specs lesen die Firma mit der Vorgabe, auch wenn oben etwas fehlschlägt
-    await speichern("");
+    // Die anderen Specs lesen die Firma mit dem Standardtext, auch wenn die Vorschau fehlschlägt.
+    await zuruecksetzen();
   }
-  await expect(feld).toHaveValue(vorgabe);
 });

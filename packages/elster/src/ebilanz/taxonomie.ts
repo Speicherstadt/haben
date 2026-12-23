@@ -1,4 +1,4 @@
-import type { Cents } from "@haben/core";
+import { type Cents, wirtschaftsjahr } from "@haben/core";
 import taxonomie69 from "./taxonomie-6-9.json" with { type: "json" };
 import taxonomie610 from "./taxonomie-6-10.json" with { type: "json" };
 import eu69 from "./taxonomie-eu-6-9.json" with { type: "json" };
@@ -44,14 +44,29 @@ export function ebilanzAllePositionen(version: EbilanzTaxonomie): Readonly<Recor
 export class EbilanzError extends Error {}
 
 /**
- * Taxonomie für das Wirtschaftsjahr (= Kalenderjahr). BMF-Schreiben vom 8. Juni 2026 (IV C 6 - S 2133-b/00067/002/023):
- * 6.10 grundsätzlich für Wirtschaftsjahre, die nach dem 31. Dezember 2026 beginnen; für 2026 nur „nicht beanstandet“.
- * Für 2026 und früher bleibt es deshalb bei 6.9 (BMF-Schreiben vom 10. Juni 2025, BStBl I S. 1450: grundsätzlich ab
+ * Taxonomie für das Wirtschaftsjahr `year` (benannt nach dem Kalenderjahr seines Endes, #2880), nach seinem Beginn.
+ * BMF-Schreiben vom 8. Juni 2026 (IV C 6 - S 2133-b/00067/002/023): 6.10 grundsätzlich für Wirtschaftsjahre, die nach
+ * dem 31. Dezember 2026 beginnen; für 2026 nur „nicht beanstandet“. Für Wirtschaftsjahre, die vor dem 1. Januar 2027
+ * beginnen, bleibt es deshalb bei 6.9 (BMF-Schreiben vom 10. Juni 2025, BStBl I S. 1450: grundsätzlich ab
  * 2026, für 2025 nicht beanstandet), die auch ERiC 44 prüft und ERiC 45 als Echtfall sendet; 6.10 nimmt ERiC 45.1 nur
  * mit Testmerker an (ERiC-Releasenotes 45.1, Kap. 3.1.8), und die Release-Notes 45.2.6.0 nennen keinen Wegfall.
  */
-export function ebilanzTaxonomie(year: number): EbilanzTaxonomie {
-  return year >= 2027 ? "6.10" : "6.9";
+export function ebilanzTaxonomie(year: number, beginnMonat = 1, gruendung?: string | null): EbilanzTaxonomie {
+  return ebilanzZeitraum({ year, beginnMonat, gruendung }).von > "2026-12-31" ? "6.10" : "6.9";
+}
+
+/**
+ * Erster und letzter Tag des Wirtschaftsjahres der E-Bilanz und des Vorjahres, JJJJ-MM-TT (#2880). Im Jahr der Gründung
+ * beginnt es mit ihr, wie in der Körperschaftsteuer (kstWirtschaftsjahr; Rumpfwirtschaftsjahr, § 8b Satz 2 Nr. 1 EStDV,
+ * #2881), im Jahr danach ebenso das Vorjahr; eine Gründung außerhalb des Wirtschaftsjahres ändert nichts.
+ */
+export function ebilanzZeitraum(input: { year: number; beginnMonat?: number; gruendung?: string | null | undefined }) {
+  const einstellung = { beginnMonat: input.beginnMonat ?? 1 };
+  // Mit Gründung im Jahr beginnt es mit ihr (wirtschaftsjahr in @haben/core); null, wenn sie nach dem Ende liegt
+  const beginn = (year: number) =>
+    (input.gruendung && wirtschaftsjahr(year, { ...einstellung, gruendung: input.gruendung })?.von) || wirtschaftsjahr(year, einstellung)!.von;
+  const bis = (year: number) => wirtschaftsjahr(year, einstellung)!.bis;
+  return { von: beginn(input.year), bis: bis(input.year), vorjahrVon: beginn(input.year - 1), vorjahrBis: bis(input.year - 1) };
 }
 
 /** Datum im Namensraum der Taxonomie, z. B. 2026-04-01 für 6.10 */

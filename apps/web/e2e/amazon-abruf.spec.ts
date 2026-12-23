@@ -136,7 +136,15 @@ async function karteOeffnen() {
 async function dateiAnDerZeile(name: string, dateiname: string, inhalt: string) {
   await gehe(page, "/bank");
   await page.getByRole("navigation", { name: "Konten" }).getByRole("link").filter({ hasText: name }).click();
-  await page.getByRole("region", { name: "Umsätze" }).getByRole("button", { name: "Datei importieren", exact: true }).click();
+  // Mit Zugang ist der Datenabruf der Knopf im Seitenkopf, die Datei steht dann im Menü daneben
+  const kopf = page.locator(".page-head");
+  await expect(kopf.getByRole("button", { name: `Aktionen für ${name}` })).toBeVisible();
+  const knopf = kopf.getByRole("button", { name: "Datei importieren", exact: true });
+  if (await knopf.isVisible()) await knopf.click();
+  else {
+    await kopf.getByRole("button", { name: `Aktionen für ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Datei importieren", exact: true }).click();
+  }
   const dialog = page.getByRole("dialog", { name: `Datei importieren: ${name}` });
   await expect(dialog).toContainText("Settlement Report (Flatfile V2)");
   await dialog
@@ -155,18 +163,6 @@ async function mitDatenbank<T>(arbeit: (sql: postgres.Sql) => Promise<T>): Promi
 
 test("Einrichtung", async () => {
   await einrichten(page);
-});
-
-test("Die Einrichtung fragt bei Amazon nach dem Weg; Konto zuerst, der Zugang steht unter Verbindungen", async () => {
-  await gehe(page, "/bank/verbinden/amazon");
-  const weg = page.getByRole("form", { name: "Weg" });
-  await expect(weg.getByRole("radio", { name: "Mit Exportdatei" })).toBeVisible();
-  await expect(weg.getByRole("radio", { name: "Über die SP-API" })).toBeVisible();
-  await weg.getByRole("radio", { name: "Über die SP-API" }).check();
-  await weg.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Schritt 2 von 2")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Konto", level: 2 })).toBeVisible();
-  await expect(page.getByLabel("Marktplatz", { exact: true })).toBeVisible();
 });
 
 test("Ohne Zugang: Unterzeile „Amazon · Datei“, kein Menüpunkt für den SP-API-Abruf", async () => {
@@ -301,8 +297,7 @@ test("Abruf über die Karte auf der Bankseite; an einer anderen Karte steht der 
   await gehe(page, "/bank");
   tor = new Promise<void>((resolve) => (freigeben = resolve));
   try {
-    await page.getByRole("button", { name: "Aktionen für Amazon.de" }).click();
-    await page.getByRole("menuitem", { name: "Amazon Datenabruf" }).click();
+    await page.locator(".page-head").getByRole("button", { name: "Amazon Datenabruf" }).click();
     await expect(abrufbereich().getByText(/Report 1 von 1/)).toBeVisible();
     // Am Start an der Karte fehlt der Abschnitt: Abbrechen steht neben der Statuszeile oben auf der Seite
     await expect(abrufbereich().getByRole("button", { name: "Abbrechen" })).toBeVisible();
@@ -312,17 +307,11 @@ test("Abruf über die Karte auf der Bankseite; an einer anderen Karte steht der 
     freigeben?.();
   }
   // Ein Anbieter ohne Amazon-Bezug bekommt den Punkt nicht
+  await page.getByRole("navigation", { name: "Konten" }).getByRole("link").filter({ hasText: "PayPal Test" }).click();
+  await expect(page.locator(".page-head").getByRole("button", { name: "Amazon Datenabruf" })).toHaveCount(0);
   await page.getByRole("button", { name: "Aktionen für PayPal Test" }).click();
   await expect(page.getByRole("menuitem", { name: /Amazon Datenabruf/ })).toHaveCount(0);
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 12 }]);
-});
-
-test("Dateiimport ohne Kontoangabe: der Marktplatz der Abrechnung wählt das Amazon-Konto (#1947)", async () => {
-  await gehe(page, "/bank");
-  await page.getByLabel("Kontoauszugsdateien").setInputFiles({ name: "amazon-settlement.txt", mimeType: "text/plain", buffer: Buffer.from(REPORT, "utf8") });
-  // Keine Nachfrage nach dem Konto: die Datei nennt Amazon.de, das Konto steht fest. Die Abrechnung ist schon abgerufen.
-  await expect(page.getByText(/amazon-settlement\.txt: 0 neue Umsätze für Amazon\.de/)).toBeVisible();
-  await expect(page.getByLabel("Konto", { exact: true })).toHaveCount(0);
 });
 
 test("Ein Dateiimport auf Bank ersetzt offene Amazon-Meldungen; das Nachfragen alle 5 s holt sie nicht zurück (#2209)", async () => {
@@ -331,8 +320,10 @@ test("Ein Dateiimport auf Bank ersetzt offene Amazon-Meldungen; das Nachfragen a
   const amazonMeldung = page.getByText("Amazon.de: 1 Abrechnung, 3 neue Umsätze");
   await expect(amazonMeldung).toBeVisible();
   await page.getByLabel("Kontoauszugsdateien").setInputFiles({ name: "amazon-settlement.txt", mimeType: "text/plain", buffer: Buffer.from(REPORT, "utf8") });
+  // Keine Nachfrage nach dem Konto: der Marktplatz der Datei wählt das Amazon-Konto (#1947)
   const importMeldung = page.getByText(/amazon-settlement\.txt: 0 neue Umsätze für Amazon\.de/);
   await expect(importMeldung).toBeVisible();
+  await expect(page.getByLabel("Konto", { exact: true })).toHaveCount(0);
   // Die nächste Abfrage des Stands abwarten, dann sofort prüfen
   await page.waitForResponse(
     async (r) => new URL(r.url()).pathname.startsWith("/_serverFn/") && r.request().method() === "GET" && (await r.text()).includes("gestartet"),
@@ -439,6 +430,7 @@ test("Einrichtung über die SP-API: legt das Konto an und führt zu Verbindungen
   const weg = page.getByRole("form", { name: "Weg" });
   await weg.getByRole("radio", { name: "Über die SP-API" }).check();
   await weg.getByRole("button", { name: "Weiter" }).click();
+  await expect(page.getByText("Schritt 2 von 2")).toBeVisible();
   const konto = page.getByRole("form", { name: "Konto" });
   await konto.getByLabel("Marktplatz", { exact: true }).selectOption("Amazon.it");
   await konto.getByRole("button", { name: /^(Weiter|Konto anlegen)$/ }).click();

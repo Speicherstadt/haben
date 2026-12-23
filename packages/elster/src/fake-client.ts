@@ -3,8 +3,9 @@
  * Es wird nichts übermittelt; Ticket und Protokoll sind erfunden.
  */
 import { randomBytes } from "node:crypto";
+import { mitPruefgrund } from "./rueckgabepuffer.ts";
 import { failure, type ElsterClient, type ElsterResult, type PostfachOptions, type PostfachResult, type SendOptions } from "./types.ts";
-import { testmerkerMismatch } from "./xml.ts";
+import { escapeXml, testmerkerMismatch } from "./xml.ts";
 
 /** ERIC_GLOBAL_PRUEF_FEHLER: das XML verletzt die Plausibilitätsprüfung */
 const ERIC_GLOBAL_PRUEF_FEHLER = 610001002;
@@ -18,7 +19,10 @@ export class FakeElsterClient implements ElsterClient {
   async validate(xml: string): Promise<ElsterResult> {
     if (this.dauerMs > 0) await new Promise((resolve) => setTimeout(resolve, this.dauerMs));
     const fehler = checkXml(xml);
-    if (fehler) return { ...failure(fehler, ERIC_GLOBAL_PRUEF_FEHLER), responseXml: fakeResponse(fehler) };
+    if (fehler) {
+      const responseXml = fakeResponse(fehler);
+      return { ...failure(mitPruefgrund(fehler, responseXml, xml), ERIC_GLOBAL_PRUEF_FEHLER), responseXml };
+    }
     return { ok: true, code: 0, message: "Validierung erfolgreich (Fake, ohne ERiC).", responseXml: fakeResponse(), serverResponseXml: "" };
   }
 
@@ -37,8 +41,7 @@ export class FakeElsterClient implements ElsterClient {
       code: 0,
       message: "Übermittlung simuliert (Fake, nichts wurde an ELSTER gesendet).",
       responseXml: fakeResponse(),
-      serverResponseXml:
-        `<?xml version="1.0" encoding="UTF-8"?><Elster><TransferHeader><TransferTicket>${transferTicket}</TransferTicket>` + `</TransferHeader></Elster>`,
+      serverResponseXml: `<?xml version="1.0" encoding="UTF-8"?><Elster><TransferHeader><TransferTicket>${transferTicket}</TransferTicket></TransferHeader></Elster>`,
       transferTicket,
       ...(options.print === false ? {} : { pdf: fakeProtokollPdf() }),
     };
@@ -50,6 +53,7 @@ export class FakeElsterClient implements ElsterClient {
     const sent = await this.send(xml, certificate, pin, { test: options.test, print: false });
     if (!sent.ok) return { ...sent, ...leer };
     if (!/<DatenArt>PostfachAnfrage<\/DatenArt>/.test(xml)) return { ...failure("Keine PostfachAnfrage."), ...leer };
+    // Kein Buchungsjahr: Jahr für das Testpostfach des unechten ELSTER-Clients
     const jahr = String(new Date().getFullYear() - 1);
     return {
       ...sent,
@@ -72,9 +76,13 @@ export class FakeElsterClient implements ElsterClient {
 
 function fakeResponse(fehler?: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?><EricBearbeiteVorgang><Fake>true</Fake>${
-    fehler ? `<FehlerRegelpruefung><Text>${fehler}</Text></FehlerRegelpruefung>` : ""
+    fehler ? `<FehlerRegelpruefung><Text>${escapeXml(fehler)}</Text></FehlerRegelpruefung>` : ""
   }</EricBearbeiteVorgang>`;
 }
+
+/** Regel UStVA_Kz83_Gesamtsaldo_Pflichtfeld, Fehler 110085064 (Jahresdokumentation UStVA 2026), mit dem Feld als Pfad */
+const KZ83_FEHLT =
+  "Bitte machen Sie Angaben im Feld '$/Elster[1]/DatenTeil[1]/Nutzdatenblock[1]/Nutzdaten[1]/Anmeldungssteuern[1]/Steuerfall[1]/Umsatzsteuervoranmeldung[1]/Kz83[1]$'.";
 
 /** Minimalprüfung: Tags korrekt verschachtelt, Wurzel Elster, bei der Voranmeldung Kz83 vorhanden. */
 export function checkXml(xml: string): string | undefined {
@@ -90,7 +98,7 @@ export function checkXml(xml: string): string | undefined {
   }
   if (stack.length > 0) return `Nicht geschlossenes Element <${stack.at(-1)}>.`;
   // Nur die Voranmeldung hat Kz 83; Antrag auf Dauerfristverlängerung und Sondervorauszahlung gehen über dieselbe Datenart
-  if (/<Umsatzsteuervoranmeldung>/.test(body) && !/<Kz83>[^<]+<\/Kz83>/.test(body)) return "Kennzahl 83 fehlt.";
+  if (/<Umsatzsteuervoranmeldung>/.test(body) && !/<Kz83>[^<]+<\/Kz83>/.test(body)) return KZ83_FEHLT;
   return undefined;
 }
 

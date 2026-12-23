@@ -1,3 +1,4 @@
+import { datumDeutsch } from "@haben/core";
 import {
   DUNNING_LEVELS,
   formatEuro,
@@ -18,6 +19,7 @@ import { z } from "zod";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
+import { dunningFilename } from "./dunning.ts";
 import { attachmentsForMail, listInvoiceAttachments } from "./attachments.ts";
 import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachments.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
@@ -25,6 +27,7 @@ import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
 import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts";
 import { fillTemplate, kundenNamen } from "./beleg-platzhalter.ts";
 import { mailChoices } from "./mail-vorlagen.ts";
+import { replacedByNumber } from "./quote-revision.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
 
@@ -36,8 +39,6 @@ import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
 
 // Dieselbe Ersetzung wie in Einleitung und Hinweis der Belege (#1334)
 export { fillTemplate };
-
-const germanDate = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
 /** Text in einfaches HTML: Absätze und Zeilenumbrüche, alles escaped */
 export function textToHtml(text: string): string {
@@ -146,17 +147,17 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
   return {
     art: invoiceTitle(invoice),
     nummer: invoice.number ?? "",
-    datum: germanDate(invoice.issueDate),
+    datum: datumDeutsch(invoice.issueDate),
     betrag,
-    faellig: germanDate(invoice.dueDate),
-    zahlbar: zahlbar ? `, zahlbar bis zum ${germanDate(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
+    faellig: datumDeutsch(invoice.dueDate),
+    zahlbar: zahlbar ? `, zahlbar bis zum ${datumDeutsch(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
     ...kundenNamen(invoice.buyer),
     firma,
   };
 }
 
 function germanDiscounts(skonto: ReturnType<typeof skontoTerms>): string {
-  return skonto.map((s) => ` oder bis zum ${germanDate(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
+  return skonto.map((s) => ` oder bis zum ${datumDeutsch(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
 }
 
 /** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
@@ -232,13 +233,9 @@ function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: ty
     ...invoiceValues(invoice, firma, formatEuro(dunning.total), "de"),
     stufe: DUNNING_LEVELS[dunning.level as DunningLevel].label,
     betrag: formatEuro(dunning.total),
-    frist: germanDate(dunning.dueDate),
+    frist: datumDeutsch(dunning.dueDate),
   };
 }
-
-/** Wie beim Download: Zahlungserinnerung-2026-001.pdf */
-const dunningFilename = (dunning: typeof schema.dunnings.$inferSelect, number: string) =>
-  `${DUNNING_LEVELS[dunning.level as DunningLevel].title.replace(/ /g, "-")}-${number}.pdf`;
 
 export async function dunningMailDraft(dunningId: string, senderName = "") {
   const [{ dunning, invoice }, company, settings] = await Promise.all([loadDunning(dunningId), loadCompany(), loadMailSettings()]);
@@ -253,7 +250,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
     templates,
     ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company),
-    attachments: [dunningFilename(dunning, invoice.number!)],
+    attachments: [dunningFilename(dunning.level as DunningLevel, invoice.number!)],
     configured: Boolean(settings),
   };
 }
@@ -269,7 +266,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
-    attachments: [await generatedPdfAttachment(dunningFilename(dunning, invoice.number!), dunning)],
+    attachments: [await generatedPdfAttachment(dunningFilename(dunning.level as DunningLevel, invoice.number!), dunning)],
     invoiceId: invoice.id,
     dunningId,
   });
@@ -309,6 +306,9 @@ async function loadQuote(id: string) {
   const [quote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, id));
   if (!quote) throw new MailError("Angebot nicht gefunden.");
   if (quote.status !== "final" || !quote.number || !(quote.pdf || quote.pdfSha256)) throw new MailError("Nur festgeschriebene Angebote lassen sich versenden.");
+  // Nur die jüngste Fassung geht hinaus, sonst bekäme der Kunde einen veralteten Preis (#1570)
+  const nachfolger = await replacedByNumber(id);
+  if (nachfolger) throw new MailError(`Das Angebot ist ersetzt durch ${nachfolger}; sende die jüngste Revision.`);
   return quote;
 }
 
@@ -328,8 +328,8 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): M
   }
   return {
     nummer: quote.number ?? "",
-    datum: germanDate(quote.issueDate),
-    gueltig: germanDate(quote.validUntil),
+    datum: datumDeutsch(quote.issueDate),
+    gueltig: datumDeutsch(quote.validUntil),
     betrag,
     ...kundenNamen(quote.buyer),
     firma,
