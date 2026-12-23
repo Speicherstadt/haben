@@ -38,10 +38,16 @@ export const invoiceNumberingSchema = z
     last: z
       .number()
       .int()
-      .describe("Stand des Zählers, 0 = noch keine Nummer. Auch eine von Hand gesetzte nächste Nummer und eine übernommene Fremdrechnung heben ihn"),
+      .describe(
+        "Stand des Zählers, 0 = noch keine Nummer. Auch eine von Hand gesetzte nächste Nummer und eine übernommene Fremdrechnung mit höherer " +
+          "Nummer im eigenen Format heben ihn. Ist perCustomer true und fehlt contactId, gehören last und lastInvoice zum früheren gemeinsamen Kreis",
+      ),
     next: z
       .string()
-      .describe("Vorschau der nächsten Rechnungsnummer. {KUNDENNR} bleibt stehen, solange contactId fehlt oder der Kontakt keine Kundennummer hat"),
+      .describe(
+        "Vorschau der nächsten Rechnungsnummer nach dem Zähler; ob es sie schon gibt, prüft erst das Festschreiben. {KUNDENNR} bleibt stehen, wenn " +
+          "contactId fehlt oder der Kontakt keine Kundennummer hat, bei perCustomer false immer: Dann die Kundennummer selbst einsetzen",
+      ),
     lastInvoice: z
       .object({ number: z.string(), issueDate: isoDate })
       .nullable()
@@ -93,8 +99,9 @@ export const NUMBERING_ROUTES: ApiRoute[] = [
     summary: "Nummernkreis der Rechnungen lesen",
     description:
       "Stand des Zählers und nächste Rechnungsnummer für ein Rechnungsdatum. Nur eine Vorschau: Der Aufruf vergibt und reserviert nichts. Bis zum " +
-      "Festschreiben kann sich next ändern, etwa durch eine andere Rechnung, eine übernommene Fremdrechnung oder neue Einstellungen. Rechnungen, " +
-      "die nach POST /rechnungen/extern noch auf das Übernehmen warten, zählen nicht.",
+      "Festschreiben kann sich next ändern, etwa durch eine andere Rechnung, eine übernommene Fremdrechnung oder neue Einstellungen. Eine Rechnung " +
+      "aus POST /rechnungen/extern zählt erst, wenn sie in Haben übernommen ist; bis dahin bleibt next gleich, und Haben kann dieselbe Nummer selbst " +
+      "vergeben. Dann scheitert das Übernehmen. Schon vergebene Nummern deshalb selbst mitzählen oder ein eigenes Nummernformat verwenden.",
     query: invoiceNumberingQuerySchema,
     responses: { 200: { schema: "InvoiceNumbering", description: "Der Nummernkreis zum Rechnungsdatum" } },
     errors: { 422: "contactId angegeben, aber der Zähler je Kunde ist aus oder es gibt den Kontakt nicht" },
