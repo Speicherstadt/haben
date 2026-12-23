@@ -51,8 +51,8 @@ describe("BackupCard: Jahresarchive (#1093)", () => {
   });
 
   it("ohne diesen Hinweis im letzten Backup steht nichts", () => {
-    expect(mit("3 Dateien")).not.toContain("Jahresarchive");
-    expect(render({ ...ok, state: "keins", lastBackup: null })).not.toContain("Jahresarchive");
+    expect(mit("3 Dateien")).not.toContain("Jahresarchiv");
+    expect(render({ ...ok, state: "keins", lastBackup: null })).not.toContain("Jahresarchiv");
   });
 });
 
