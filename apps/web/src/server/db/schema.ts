@@ -663,10 +663,7 @@ export const vatReturnFilings = pgTable(
     sha256: text("sha256").notNull(),
     size: integer("size").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    /**
-     * „In der alten Buchhaltung bezahlt“ (#2649): Die Zahlung steht im übernommenen Journal, die Voranmeldung zählt wie
-     * Altbestand (zahlung.ts). Fest mit dem Vermerk, im Siegel der Voranmeldung
-     */
+    /** Außerhalb von Haben bezahlt, auch ohne übernommenes Journal. Gehört zum Siegel der Voranmeldung (#2649, #2866). */
     paidInPreviousBooks: boolean("paid_in_previous_books").notNull().default(false),
   },
   (t) => [uniqueIndex("vat_return_filings_return").on(t.vatReturnId), index("vat_return_filings_sha256").on(t.sha256)],
@@ -802,7 +799,8 @@ export const elsterJobs = pgTable(
 
 /**
  * Steuerangaben je Jahr: einer GmbH oder UG zu Körperschaft- und Gewerbesteuer (Hebesatz, Verlustvorträge), einer
- * gewerblichen GbR unter „gbrGewerbesteuer“ (#2542); änderbar, mit Audit
+ * gewerblichen GbR unter „gbrGewerbesteuer“ (#2542) und einem gewerblichen Einzelunternehmen unter „einzelGewerbesteuer“
+ * (#3638); änderbar, mit Audit
  */
 export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
   year: smallint("year").primaryKey(),
@@ -1480,6 +1478,8 @@ export const contacts = pgTable(
     /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711); steht auf der Rechnung, im XML als BT-29 */
     unsereLieferantennummer: text("unsere_lieferantennummer").notNull().default(""),
     defaultFormat: invoiceFormatEnum("default_format"),
+    /** Zahlungsziel neuer Rechnungen an diesen Kunden in Tagen (#2585); null = Vorgabe aus den Firmendaten, 0 = fällig am Rechnungsdatum */
+    paymentTermDays: smallint("payment_term_days"),
     /** Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto */
     skonto: jsonb("skonto").$type<SkontoStufe[]>(),
     /**

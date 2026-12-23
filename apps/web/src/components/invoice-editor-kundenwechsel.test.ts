@@ -79,8 +79,16 @@ const kunde = (id: string, mehr: object) => ({
   ...mehr,
 });
 
+const stufe = (days: number, percent: number) => ({ days, percent });
+
 const kontext = {
-  contacts: [kunde("london", { language: "en", land: "GB" }), kunde("bau", { taxTreatment: "bauleistung_13b", taxExemption: null })],
+  contacts: [
+    kunde("london", { language: "en", land: "GB" }),
+    kunde("bau", { taxTreatment: "bauleistung_13b", taxExemption: null }),
+    kunde("lang", { paymentTermDays: 60, skonto: [stufe(14, 300), stufe(45, 100)] }),
+    kunde("kurz", { paymentTermDays: 7 }),
+    kunde("skonto", { skonto: [stufe(20, 200)] }),
+  ],
   company: {},
   sellerIssues: [],
   letterIssues: [],
@@ -96,7 +104,8 @@ const kontext = {
   abschlaege: [],
   quotes: [],
   tageskurs: false,
-  companySkonto: [],
+  companySkonto: [stufe(10, 200)],
+  companyPaymentTermDays: 14,
   planTemplates: [],
   mandates: [],
   contactPersons: [],
@@ -131,11 +140,12 @@ const initial = {
 const editorZustand = useInvoiceEditorState;
 const editorZahlen = useInvoiceEditorFigures;
 
-function render(mehr: { kleinunternehmer?: boolean; kleinunternehmerStand?: object; initial?: object } = {}) {
+function render(mehr: { kleinunternehmer?: boolean; kleinunternehmerStand?: object; initial?: object; id?: string; kind?: string } = {}) {
   laufzeit.beginne();
   const state = editorZustand({
     kontext: { ...kontext, kleinunternehmer: mehr.kleinunternehmer ?? false, kleinunternehmerStand: mehr.kleinunternehmerStand },
-    kind: "rechnung",
+    kind: mehr.kind ?? "rechnung",
+    ...(mehr.id ? { entwurf: { id: mehr.id } } : {}),
     initial: { ...initial, ...mehr.initial },
   } as never);
   return { ...state, ...editorZahlen(state) };
@@ -216,5 +226,66 @@ describe("Rechnungseditor: Vorgabe passt nach dem Wechsel zur Kleinunternehmerre
     alsKleinunternehmer("bau").chooseTreatment("steuerfrei");
     laufzeit.anwenden();
     expect(render(klein).vorgabeHinweis).toBeUndefined();
+  });
+});
+
+describe("Rechnungseditor: Zahlungsziel beim Kundenwechsel (#2585)", () => {
+  /** Neuer Entwurf mit Ziel und Skonto nach jedem Schritt; `schritt` rendert neu und wendet alle Updates an */
+  function entwurf(mehr: Parameters<typeof render>[0] = {}) {
+    laufzeit.slots.length = 0;
+    const schritt = (tun: (editor: ReturnType<typeof render>) => void) => {
+      tun(render(mehr));
+      laufzeit.anwenden();
+      const { paymentTermDays, skonto } = render(mehr);
+      return { ziel: paymentTermDays, fristen: skonto.stufen.map((s) => s.days) };
+    };
+    return { schritt, waehle: (id: string, saved?: object) => schritt((e) => e.chooseContact(id, saved as never)) };
+  }
+
+  it("folgt dem Kunden mit seinem Skonto, ein Kunde ohne eigenes Ziel bringt das aus den Firmendaten zurück", () => {
+    const { waehle } = entwurf();
+    expect(waehle("lang")).toEqual({ ziel: "60", fristen: [14, 45] });
+    expect(waehle("kurz")).toEqual({ ziel: "7", fristen: [] });
+    expect(waehle("london")).toEqual({ ziel: "14", fristen: [10] });
+    expect(waehle("skonto")).toEqual({ ziel: "14", fristen: [] });
+  });
+
+  it("auch von „Rechnung schreiben“ am Kontakt aus: Der Entwurf beginnt mit 60 Tagen, der nächste Kunde hat 14", () => {
+    const { waehle } = entwurf({ initial: { contactId: "lang", paymentTermDays: 60 } });
+    expect(waehle("london")).toEqual({ ziel: "14", fristen: [10] });
+  });
+
+  it("selbst eingetragen bleibt es, das Skonto des Kunden richtet sich danach", () => {
+    const { schritt, waehle } = entwurf();
+    schritt((e) => e.choosePaymentTerm("30"));
+    expect(waehle("lang")).toEqual({ ziel: "30", fristen: [14] });
+  });
+
+  it("ein geleertes Kundenfeld bringt Ziel und Skonto der Firmendaten zurück, keine Stufe bleibt länger als das Ziel", () => {
+    const { schritt, waehle } = entwurf();
+    waehle("lang");
+    expect(waehle("")).toEqual({ ziel: "14", fristen: [10] });
+    // Selbst eingetragen bleibt das Ziel, und mit ihm das Skonto, das schon daran gemessen ist
+    schritt((e) => e.choosePaymentTerm("30"));
+    waehle("lang");
+    expect(waehle("")).toEqual({ ziel: "30", fristen: [14] });
+  });
+
+  it("ein ungültig eingetragenes Ziel lässt die Skontostufen des Kunden stehen", () => {
+    const { schritt, waehle } = entwurf();
+    schritt((e) => e.choosePaymentTerm("abc"));
+    expect(waehle("lang")).toEqual({ ziel: "abc", fristen: [14, 45] });
+  });
+
+  it("ein gespeicherter Entwurf behält sein Ziel", () => {
+    expect(entwurf({ id: "e1", initial: { contactId: "london", paymentTermDays: 21 } }).waehle("lang")).toEqual({ ziel: "21", fristen: [14] });
+  });
+
+  it("ein im Dialog angelegter Kunde bringt sein Ziel mit", () => {
+    expect(entwurf().waehle("neu", { ...kunde("neu", { paymentTermDays: 45, skonto: [stufe(30, 200)] }) })).toEqual({ ziel: "45", fristen: [30] });
+  });
+
+  it("ein Angebot hat kein Zahlungsziel und bekommt keins", () => {
+    expect(entwurf({ kind: "angebot", initial: { paymentTermDays: 0 } }).waehle("lang")).toEqual({ ziel: "0", fristen: [] });
   });
 });

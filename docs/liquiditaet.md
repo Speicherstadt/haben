@@ -58,7 +58,7 @@ Lastschriften, Erstattungen und Kunden mit weniger als drei bezahlten Rechnungen
 Hat ein angenommenes, festgeschriebenes Angebot einen Zahlungsplan, stehen seine Abschläge in der Vorschau, solange sie nicht festgeschrieben sind; festgeschriebene stehen als offene Rechnung bzw. Anforderung. Den Termin schätzt Haben, denn der Plan nennt nur einen Text wie „bei Lieferung“:
 
 - Ein Entwurf der Abschlagsrechnung steht zu seiner Fälligkeit, liegt sie vor heute, heute plus sein Zahlungsziel.
-- Die erste Zeile des Plans (die Anzahlung) steht, solange sie ohne Rechnung ist, zur Annahme plus Zahlungsziel aus den Firmendaten, frühestens heute plus Zahlungsziel. Ist sie abgerechnet, rückt keine andere Zeile nach.
+- Die erste Zeile des Plans (die Anzahlung) steht, solange sie ohne Rechnung ist, zur Annahme plus Zahlungsziel des Kunden (ohne [eigenes](rechnungen-zahlung.md#zahlungsziel-vom-kunden) das aus den Firmendaten), frühestens heute plus Zahlungsziel. Ist sie abgerechnet, rückt keine andere Zeile nach.
 - Jede weitere Zeile ohne Rechnung steht zum Ende des Leistungszeitraums des Angebots plus Zahlungsziel, ebenfalls frühestens heute plus Zahlungsziel. Nennt das Angebot keinen Leistungszeitraum, fehlen sie, und ein Hinweis oben nennt das Angebot.
 
 Nicht in der Vorschau stehen:
@@ -163,7 +163,7 @@ Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquid
 - Beiträge zur Berufsgenossenschaft, Erstattungen aus U1 und U2, Privatentnahmen und angenommene Angebote ohne Zahlungsplan fehlen.
 - Skonto kennt Haben nur aus der E-Rechnung (BT-20); bei einem Beleg aus PDF oder Foto bleibt die Fälligkeit.
 - Vorauszahlungen zu Einkommen-, Gewerbe- und Körperschaftsteuer ohne frühere Zahlung fehlen; ihre Höhe schätzt Haben nicht.
-- Im Einzelunternehmen und in der GbR fehlen Nachzahlungen zur Einkommen- und Gewerbesteuer; Haben rechnet beide nicht.
+- Im Einzelunternehmen und in der GbR fehlen Nachzahlungen zur Einkommen- und Gewerbesteuer: Die Einkommensteuer rechnet Haben nicht, die Gewerbesteuer aus der Jahreserklärung übernimmt die Vorschau nicht.
 - Eine Steuerzahlung, die noch nicht im Bankabgleich zugeordnet ist, lässt ihren Termin überfällig erscheinen, ebenso Löhne, Lohnsteuer und Beiträge, solange ihre Zahlung nicht im Saldo des Kontos steht.
 - Bei Sollversteuerung steht die Steuer einer Anforderung im Zeitraum der Leistung, nicht im Monat des Zahlungseingangs, in dem sie schon entsteht (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG); die Summe stimmt, nur der Monat kann abweichen.
 - Ein Beleg aus einem Dauerbeleg, der noch „Zu prüfen“ ist, fehlt, bis er gebucht ist.

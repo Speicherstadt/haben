@@ -32,7 +32,7 @@ Unter **Jahresabschluss** wählst du ein Bilanzjahr. Die Seite zeigt Bilanz und 
 2. **Abschließen:** Nach fachlicher Prüfung das Jahr schließen. Weitere Buchungen in dieses Jahr sind danach gesperrt.
 3. **E-Bilanz senden:** Im Abschnitt **E-Bilanz** prüfen und übermitteln oder eine außerhalb von Haben erfolgte Übermittlung vermerken.
 
-Es gibt keinen Schritt für Körperschaftsteuer-Rückstellungen, Ausschüttung oder Hinterlegung beim Unternehmensregister. Den steuerlichen Gewinn für Anlage G oder S findest du unter [Jahreserklärung › Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer); die Einkommensteuererklärung gibst du in Mein ELSTER ab.
+Es gibt keinen Schritt für Körperschaftsteuer-Rückstellungen, Ausschüttung oder Hinterlegung beim Unternehmensregister. Den steuerlichen Gewinn für Anlage G oder S findest du unter [Jahreserklärung › Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer), bei Gewerbebetrieb die [Gewerbesteuer](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen) darüber; die Einkommensteuererklärung gibst du in Mein ELSTER ab.
 
 ## E-Bilanz
 

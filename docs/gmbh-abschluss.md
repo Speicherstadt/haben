@@ -188,10 +188,10 @@ Ohne gespeicherte Angaben schlägt Haben die des Vorjahres vor, mindestens den M
 | + nicht abziehbare Aufwendungen | gebuchte Körperschaftsteuer und Soli (§ 10 Nr. 2 KStG), Gewerbesteuer (§ 4 Abs. 5b EStG), Steuern für Vorjahre und Erstattungen, Kapitalertragsteuer, die Konten für nicht abziehbare Geschenke, Bewirtung und Betriebsausgaben, dazu 30 % der Bewirtungskosten (§ 4 Abs. 5 Nr. 2 EStG; Haben bucht die Bewirtung voll) |
 | = Einkommen | zugleich Gewinn aus Gewerbebetrieb (§ 7 GewStG) |
 | − Verlustabzug | bis 1 Mio. € voll, darüber 70 % (2024 bis 2027, § 10d Abs. 2 EStG), sonst 60 % |
-| Körperschaftsteuer | 15 % des zu versteuernden Einkommens in vollen Euro; Soli 5,5 % davon, Bruchteile eines Cents fallen weg |
+| Körperschaftsteuer | 15 % des zu versteuernden Einkommens in vollen Euro, das Ergebnis auf volle Euro abgerundet ([§ 31 Abs. 1 Satz 2 KStG](https://www.gesetze-im-internet.de/kstg_1977/__31.html)); Soli 5,5 % davon, Bruchteile eines Cents fallen weg |
 | + Hinzurechnung § 8 Nr. 1 GewStG | Ein Viertel des Betrags über 200.000 €. Zur Summe zählen Zinsen (voll, auch die zur Finanzierung des Anlagevermögens aus den [Darlehen](bank-steuern-darlehen.md#darlehen) und auf Kontokorrentkonten), Renten und dauernde Lasten (voll), Anteile typisch stiller Gesellschafter (voll, mit Vorzeichen), Miete und Leasing beweglicher Wirtschaftsgüter (20 %, für Elektrofahrzeuge und Fahrräder von 2020 bis 2030 10 %), unbeweglicher (50 %) und Aufwand für Rechte (25 %). Maßgeblich sind die DATEV-Konten mit Kennzeichen G und die Konten für Zinsen und Miete an Gesellschafter mit Kennzeichen K, samt Unterkonten (DATEV-Kontenrahmen 2026). Ohne Aufwendungen nach § 8b KStG und Vergütungen an Mitunternehmer. |
 | − Gewerbeverlust | bis 1 Mio. € voll, darüber 60 % (§ 10a GewStG) |
-| Gewerbesteuer | Gewerbeertrag auf volle 100 € abgerundet, ohne Freibetrag (Kapitalgesellschaft), Messzahl 3,5 %, mal Hebesatz |
+| Gewerbesteuer | Gewerbeertrag auf volle 100 € abgerundet, ohne Freibetrag (Kapitalgesellschaft), Messzahl 3,5 %, der Messbetrag auf volle Euro abgerundet ([R 14.1 Satz 3 GewStR](https://gewsth.bundesfinanzministerium.de/gewsth/2024/A-Gewerbesteuergesetz/IV-Steuermessbetrag/Paragraf-14/paragraf-14.html)), mal Hebesatz |
 
 ??? info "Typisch stille Beteiligung"
 
@@ -201,7 +201,7 @@ Zu den Entgelten für Schulden zählen gewinnmindernd abgesetzte Zinsen zu betri
 
 **Leasing für Elektrofahrzeuge und Fahrräder** liest Haben von SKR03 4575 bzw. SKR04 6565 mit den Unterkonten bis 4579 bzw. 6569 (§ 8 Nr. 1 Buchst. d Satz 2, § 36 Abs. 4 GewStG); vor 2020 und ab 2031 zählt es wie übriges Leasing. Ob ein Vertrag die Voraussetzungen erfüllt, prüft Haben nicht. Belege mit „Kfz: Leasing“ landen auf 4570 bzw. 6560; auf 4575 bzw. 6565 bringst du die Raten mit einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen) 4575 an 4570 bzw. 6565 an 6560.
 
-**Rückstellungen zum 31.12.‹Jahr› buchen** nennt in einer Rückfrage Stichtag und Beträge und bucht dann als Umbuchung zum 31.12., was zur Steuer noch fehlt. Weil die gebuchten Steuern wieder hinzugerechnet werden, ändert eine gebuchte Rückstellung das Ergebnis nicht.
+**Rückstellungen zum 31.12.‹Jahr› buchen** nennt in einer Rückfrage Stichtag und Beträge und bucht dann als Umbuchung zum 31.12., was zur Steuer noch fehlt. Weil die gebuchten Steuern wieder hinzugerechnet werden, ändert eine gebuchte Rückstellung das Ergebnis nicht. Hat eine frühere Version die Rückstellung mit Messbetrag und Körperschaftsteuer auf den Cent genau gebucht, gilt sie als vollständig, auch wenn die Steuer jetzt ein paar Euro niedriger ist.
 
 - **Buchung:** Körperschaftsteuer und Soli an Körperschaftsteuerrückstellung (SKR03 0963, SKR04 3040), Gewerbesteuer an Gewerbesteuerrückstellung (0956 bzw. 3035).
 - **Vorauszahlungen,** auf die Steueraufwandskonten gebucht (SKR03 2200, 2208, 4320; SKR04 7600, 7608, 7610), sind abgezogen; im Bankabgleich ordnest du sie als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) des laufenden Jahres zu. Übersteigen sie die Steuer, bucht Haben keine Erstattung; die Forderung gegen das Finanzamt bucht ihr mit der Steuerberatung.

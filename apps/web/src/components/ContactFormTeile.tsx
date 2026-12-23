@@ -1,5 +1,5 @@
 import { formatiereUstId, gruppierteIban } from "@haben/core";
-import { type ComponentProps, useId, useRef, useState } from "react";
+import { type ComponentProps, useId, useRef } from "react";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
 import { IbanInput } from "./IbanInput.tsx";
@@ -18,6 +18,8 @@ export interface IbanSuggestion {
   valid: boolean;
 }
 
+export type Kontaktrollen = Required<Pick<ContactInput, "isCustomer" | "isSupplier">>;
+
 /** Abschnitt „Allgemein“: Name, Rolle, Kontaktwege und Nummern; isNew: beim Anlegen nennt das Feld Kundennummer die voraussichtlich nächste (nextNumber) */
 export function ContactBasics({
   initial,
@@ -25,6 +27,8 @@ export function ContactBasics({
   nextNumber,
   kommunikation,
   onKommunikation,
+  rollen,
+  onRollen,
   tags,
 }: {
   initial: ContactInput;
@@ -32,10 +36,12 @@ export function ContactBasics({
   nextNumber: string | null;
   kommunikation: KommunikationEintrag[];
   onKommunikation: (liste: KommunikationEintrag[]) => void;
+  /** Gewählte Rollen; die Seite hält sie, weil die DATEV-Personenkonten ihnen folgen (#1439) */
+  rollen: Kontaktrollen;
+  onRollen: (rollen: Kontaktrollen) => void;
   /** Feld „Tags“ (#2377); ohne, etwa im Dialog aus einem Beleg, fehlt es und die Tags bleiben, wie sie sind */
   tags?: ComponentProps<typeof ContactTagsField> | undefined;
 }) {
-  const [kunde, setKunde] = useState(initial.isCustomer ?? true);
   const sammelHinweisId = useId();
   return (
     <section className="form-section" aria-labelledby="contact-basics">
@@ -45,13 +51,25 @@ export function ContactBasics({
       </Field>
       <fieldset className="field-group" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="small">Rolle</legend>
+        {/* defaultChecked, nicht checked: Das input-Ereignis zeichnet das Formular neu (useGeaendert), bevor change die Rolle meldet,
+            und nähme den Klick damit zurück */}
         <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           <label className="checkbox">
-            <input type="checkbox" name="isCustomer" defaultChecked={initial.isCustomer ?? true} onChange={(e) => setKunde(e.target.checked)} />
+            <input
+              type="checkbox"
+              name="isCustomer"
+              defaultChecked={initial.isCustomer ?? true}
+              onChange={(e) => onRollen({ ...rollen, isCustomer: e.target.checked })}
+            />
             Kunde
           </label>
           <label className="checkbox">
-            <input type="checkbox" name="isSupplier" defaultChecked={initial.isSupplier ?? false} />
+            <input
+              type="checkbox"
+              name="isSupplier"
+              defaultChecked={initial.isSupplier ?? false}
+              onChange={(e) => onRollen({ ...rollen, isSupplier: e.target.checked })}
+            />
             Lieferant
           </label>
         </div>
@@ -63,7 +81,7 @@ export function ContactBasics({
               type="checkbox"
               name="isSammelkontakt"
               defaultChecked={initial.isSammelkontakt ?? false}
-              disabled={!kunde}
+              disabled={!rollen.isCustomer}
               aria-describedby={sammelHinweisId}
             />
             Sammelkontakt

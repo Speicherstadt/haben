@@ -9,7 +9,7 @@ import { withActor } from "../../db/actor.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { gbrPartnerNumberSchema } from "../stammdaten/index.ts";
-import { bookPart, type Part } from "./allocation.ts";
+import { angezeigterRest, assertAngezeigterRest, bookPart, type Part } from "./allocation.ts";
 import { type LockedTransaction, lockPaymentTargets, lockTransaction } from "./payment-booking.ts";
 import { settledOn } from "./settled-amounts.ts";
 import { bookWriteOff } from "./write-offs.ts";
@@ -19,6 +19,7 @@ import { reassignmentSource } from "./allocation-reassignment.ts";
 
 export const restSchema = z.object({
   transactionId: z.uuid(),
+  offen: angezeigterRest,
   partnerNumber: gbrPartnerNumberSchema.optional(),
   target: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("invoice"), invoiceId: z.uuid() }),
@@ -42,6 +43,7 @@ export async function allocateWithRest(actor: string, input: z.infer<typeof rest
     const company = await openBooks(tx);
     const bank = await lockTransaction(tx, input.transactionId);
     if (bank.open === 0) throw new BankError("Der Umsatz ist schon ganz zugeordnet.");
+    assertAngezeigterRest(bank.open, input.offen);
     if (input.rest === "kursdifferenz") {
       await allocateWithExchangeDifference(tx, company, bank, input.target, input.reassignsId, input.restReassignsId, input.partnerNumber);
       return;

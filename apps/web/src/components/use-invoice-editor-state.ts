@@ -33,7 +33,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const reload = () => router.invalidate({ sync: true });
   const quote = kind === "angebot";
 
-  const kopf = useKopfFelder(initial, kontext.contacts);
+  const kopf = useKopfFelder(initial, kontext.contacts, initialId !== null);
   const steuer = useSteuerFelder(initial, initialId !== null);
   const zahlung = useZahlungFelder(initial);
   const { setLines } = zahlung;
@@ -159,8 +159,8 @@ function useFestschreibRueckfragen() {
   return { umsatzwarnung, setUmsatzwarnung, nullsatzfrage, setNullsatzfrage };
 }
 
-/** Kunde, Daten, Format, Texte und Bezüge; dazu die Dialoge „Neuer Kunde“ und „Neuer Artikel“ */
-function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: ContactOption[]) {
+/** Kunde, Daten, Format, Texte und Bezüge (gespeichert: ein schon gespeicherter Entwurf, dessen Zahlungsziel beim Kundenwechsel bleibt, #2585); dazu die Dialoge „Neuer Kunde“ und „Neuer Artikel“ */
+function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: ContactOption[], gespeichert: boolean) {
   const [contactId, setContactId] = useState(initial.contactId ?? "");
   const [contactPersonId, setContactPersonId] = useState(initial.contactPersonId ?? "");
   /** Zahlungskonto (#1887); leer = Standard aus den Firmendaten */
@@ -175,6 +175,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
   const [serviceFrom, setServiceFrom] = useState(initial.serviceFrom ?? "");
   const [serviceTo, setServiceTo] = useState(initial.serviceTo ?? "");
   const [paymentTermDays, setPaymentTermDays] = useState(String(initial.paymentTermDays));
+  /** Zahlungsziel selbst eingetragen oder schon gespeichert (#2585): Dann bleibt es beim Kundenwechsel; sonst folgt es dem Kunden */
+  const [zielFest, setZielFest] = useState(gespeichert);
   const [validUntil, setValidUntil] = useState(initial.validUntil ?? "");
   const [format, setFormat] = useState(initial.format);
   const [intro, setIntro] = useState(initial.intro ?? "");
@@ -207,6 +209,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
     setServiceTo,
     paymentTermDays,
     setPaymentTermDays,
+    zielFest,
+    setZielFest,
     validUntil,
     setValidUntil,
     format,

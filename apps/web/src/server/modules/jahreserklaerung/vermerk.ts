@@ -10,7 +10,8 @@ import { UST_ZAHLUNGEN_BETRIEBE, ustZahlungenZumEinfrieren, ZEHN_TAGE_REGEL, zeh
 import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import { underSendLock } from "../elster/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { AnnualError, annualOverview } from "./annual.ts";
+import { annualOverview } from "./annual.ts";
+import { AnnualError } from "./fehler.ts";
 import { mitGewerbesteuer } from "./gbr-gewerbesteuer.ts";
 import { gbrGewstFesthalten } from "./gbr-gewst-abgabe.ts";
 import { feststellungFestschreiben } from "./gbr.ts";
