@@ -5275,6 +5275,14 @@
       "definitionHash": "8d905f186b36dc786da0b844555da621a7bb6fbb12033c31203fa34341dbd9ef"
     },
     {
+      "name": "public.haben_doc_invoices_8(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "4e95ed61e306d3fc024b2b1cc41816e68e7040198b2e51505220b1f6a5db1a1b"
+    },
+    {
       "name": "public.haben_doc_journal_entries_0(rid uuid)",
       "config": [],
       "language": "sql",
@@ -6022,6 +6030,7 @@
     { "table": "public.invoices", "column": "currency", "expression": "'EUR'::text" },
     { "table": "public.invoices", "column": "despatch_advice_reference", "expression": "''::text" },
     { "table": "public.invoices", "column": "exemption_reason", "expression": "''::text" },
+    { "table": "public.invoices", "column": "external_sequence", "expression": "0" },
     { "table": "public.invoices", "column": "format", "expression": "'zugferd'::public.invoice_format" },
     { "table": "public.invoices", "column": "gross", "expression": "0" },
     { "table": "public.invoices", "column": "grouped_numbering", "expression": "false" },

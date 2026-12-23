@@ -2102,11 +2102,16 @@ export const invoices = pgTable(
     lexofficeVoucherId: uuid("lexoffice_voucher_id").unique(),
     /**
      * Vorgang außerhalb von Haben, aus dem ein Entwurf über die REST-API entstanden ist (#199): Plattform, etwa „etsy“,
-     * und deren Bestellnummer. Zusammen eindeutig, damit derselbe Vorgang nicht doppelt angelegt wird. Fließt wie jede
-     * Spalte ab dem Festschreiben ins Siegel ein und ist danach gesperrt.
+     * und deren Bestellnummer. Mit externalSequence eindeutig, damit derselbe Vorgang nicht doppelt angelegt wird. Fließt
+     * wie jede Spalte ab dem Festschreiben ins Siegel ein und ist danach gesperrt.
      */
     externalSource: text("external_source"),
     externalId: text("external_id"),
+    /**
+     * Folgekennung zur externen Referenz (#1315): 0 für die erste Rechnung, je Storno zählt die nächste mit derselben
+     * Referenz eins weiter (external-sequence.ts). Nur intern, die REST-API nennt sie nicht.
+     */
+    externalSequence: integer("external_sequence").notNull().default(0),
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2128,7 +2133,7 @@ export const invoices = pgTable(
     check("invoices_lastschrift_mandat", sql`(${t.paymentMethod} = 'lastschrift') = (${t.sepaMandateId} is not null)`),
     // Externe Referenz nur vollständig: Plattform und Bestellnummer zusammen
     check("invoices_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
-    uniqueIndex("invoices_external_ref").on(t.externalSource, t.externalId),
+    uniqueIndex("invoices_external_ref").on(t.externalSource, t.externalId, t.externalSequence),
     check("invoices_final_has_number", sql`${t.status} = 'draft' or (${t.number} is not null and ${t.lockedAt} is not null)`),
     check("invoices_variant_kind", sql`${t.variant} is null or ${t.kind} = 'rechnung'`),
     check("invoices_advance_type", sql`${t.advanceType} is null or (${t.variant} = 'abschlag' and ${t.advanceType} in ('anzahlung', 'teilleistung'))`),

@@ -36,6 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Zähler neben der externen Referenz (#1315, P
         const [row] = await sql<{ id: string }[]>`insert into invoices ${sql({
           kind: correctsId ? "storno" : "rechnung",
           corrects_id: correctsId ?? null,
+          reduction_rule: correctsId ? "rueckgewaehr" : null,
           issue_date: "2026-12-01",
           due_date: "2026-12-15",
           net: 30_000,
