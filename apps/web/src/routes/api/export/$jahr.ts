@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lesend } from "../../../server/lese-route.ts";
-import { ERSTES_JAHR, exportFilename, exportYear, LETZTES_JAHR, toReadableStream } from "../../../server/modules/archiv/index.ts";
+import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
+import { exportFilename, exportYear, toReadableStream } from "../../../server/modules/archiv/index.ts";
 
 /** Jahresarchiv als ZIP: /api/export/<jahr>, gestreamt */
 export const Route = createFileRoute("/api/export/$jahr")({

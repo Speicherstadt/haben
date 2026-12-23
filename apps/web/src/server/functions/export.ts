@@ -10,14 +10,17 @@ import { today } from "../today.ts";
 /** Bereich Export der Einstellungen: Jahre, DATEV-Nummern, Ablage im Dokumentenarchiv und ob die Instanz neu ist (#488) */
 export const getExportArea = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => ({
-    archivJahre: await archivJahre(),
-    // Ohne Jahre, in deren Archiv nur anderes steht, etwa ein Angebot: Der Buchungsstapel wäre leer
-    datevJahre: await exportYears(),
-    datev: await datevNumbers(),
-    ablage: await archiveTargetOverview(),
-    neueInstanz: (await schonAngelegt()).length === 0,
-  }));
+  .handler(async () => {
+    // DATEV ohne die Jahre, in deren Archiv nur anderes steht, etwa ein Angebot: Der Buchungsstapel wäre leer
+    const [jahre, datevJahre] = await Promise.all([archivJahre(), exportYears()]);
+    return {
+      archivJahre: jahre,
+      datevJahre,
+      datev: await datevNumbers(),
+      ablage: await archiveTargetOverview(),
+      neueInstanz: (await schonAngelegt()).length === 0,
+    };
+  });
 
 /** Einstellungsdatei einer anderen Instanz übernehmen (#488); nur in eine neue Instanz, das prüft das Modul */
 export const importSettingsFile = createServerFn({ method: "POST" })

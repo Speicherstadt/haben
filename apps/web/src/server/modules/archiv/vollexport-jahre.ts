@@ -1,14 +1,11 @@
 import { kalenderjahr, kalenderjahrZeitraum, wirtschaftsjahrZu } from "@haben/core";
 import { sql } from "drizzle-orm";
+import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { db } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { exportYears } from "./export.ts";
 import { yearsWithAssets } from "./export-bookings.ts";
-
-/** Diese Jahre schreibt der Vollexport von selbst, andere lehnt der Download ab (routes/api/export/$jahr.ts) */
-export const ERSTES_JAHR = 2000;
-export const LETZTES_JAHR = 2100;
 
 /** Kalenderjahre von `von` bis `bis`, beide eingeschlossen */
 const jahreVonBis = (von: number, bis: number): number[] => Array.from({ length: Math.max(0, bis - von + 1) }, (_, i) => von + i);
