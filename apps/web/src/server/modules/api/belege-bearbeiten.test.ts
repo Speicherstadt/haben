@@ -246,11 +246,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
 
     it("lehnt mit 422 ab, was nur das Formular in Haben kann, und rollt eine Änderung der Kontierung ohne lines zurück", async () => {
       const t = await token(["belege:bearbeiten"]);
-      const fremd = await beleg();
-      await sql`update documents set currency = 'USD' where id = ${fremd}`;
-      const abgelehnt = await send(t, "PATCH", `/belege/${fremd}`, { version: await version(t, fremd), note: "x" });
+      const durchschnittssatz = await beleg();
+      await sql`update documents set average_tax_rate_applies = true where id = ${durchschnittssatz}`;
+      const abgelehnt = await send(t, "PATCH", `/belege/${durchschnittssatz}`, { version: await version(t, durchschnittssatz), note: "x" });
       expect(abgelehnt.status).toBe(422);
-      expect(abgelehnt.json!.error!.message).toContain("Fremdwährung");
+      expect(abgelehnt.json!.error!.message).toContain("Durchschnittssatz");
 
       const id = await beleg();
       const [kostenstelle] = await sql`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'P1', 'Projekt', 'test') returning id`;
@@ -828,13 +828,15 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
       expect((await buchen(gutschrift)).json!.error!.message).toMatch(/59,50\s€ sind noch nicht verteilt/);
     });
 
-    it("die Vorschau nennt den Grund bei gebuchtem Beleg, Fremdwährung und Vorlagegrundlage", async () => {
+    it("die Vorschau nennt den Grund bei gebuchtem Beleg, Durchschnittssatz und Vorlagegrundlage", async () => {
       const t = await token(["belege:buchen"]);
       const vorschau = async (id: string) => (await send(t, "GET", `/belege/${id}/buchungsvorschau`)).json!;
       const gebucht = await beleg();
       await belege.bookDocument(actor, gebucht);
       expect(await vorschau(gebucht)).toMatchObject({ problem: "Der Beleg ist schon gebucht.", entries: [] });
-      expect(await vorschau(await beleg(usd))).toMatchObject({ problem: expect.stringMatching(/Fremdwährung.*Die Vorschau steht dort/), entries: [] });
+      const durchschnittssatz = await beleg();
+      await sql`update documents set average_tax_rate_applies = true where id = ${durchschnittssatz}`;
+      expect(await vorschau(durchschnittssatz)).toMatchObject({ problem: expect.stringMatching(/Durchschnittssatz.*Die Vorschau steht dort/), entries: [] });
       const vorlage = await beleg({ statedGross: 12_000 } as Partial<Eingabe>);
       await belege.ablegenDocument(actor, vorlage);
       expect((await vorschau(vorlage)).problem).toContain("Vorlagegrundlage");

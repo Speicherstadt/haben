@@ -80,9 +80,10 @@ export const DOCUMENT_EDIT_ROUTES: ApiRoute[] = [
     tag: "Belege",
     summary: "Beleg ändern",
     description:
-      "Nur ungebuchte Belege in Euro, mit der version aus GET /belege/{id}. Nur die genannten Felder ändern sich; gespeichert wird wie in Haben. " +
+      "Nur ungebuchte Belege, mit der version aus GET /belege/{id}. Nur die genannten Felder ändern sich; gespeichert wird wie in Haben. " +
       "lines ersetzt alle Positionen, amounts setzt je Satz Steuer laut Rechnung und abziehbaren Anteil. Ohne lines und amounts bleiben Positionen " +
-      "und Beträge je Satz, wie sie sind; der Wechsel zwischen mit und ohne reverseCharge verlangt deshalb lines, sonst kommt 422. Fremdwährung, " +
+      "und Beträge je Satz, wie sie sind; der Wechsel zwischen mit und ohne reverseCharge verlangt deshalb lines, sonst kommt 422. In " +
+      "Fremdwährung gelten net und tax in der Währung des Belegs, currency gehört dann dazu; Euro und Kurs rechnet Haben. " +
       "Abrechnung über einen Zeitraum, Durchschnittssatz § 24 und Vorlagegrundlagen ändert nur Haben.",
     requestBody: "DocumentPatch",
     responses: { 200: { schema: "Document", description: "Der geänderte Beleg mit neuer version" } },
