@@ -31,12 +31,15 @@ function anmeldungStand(o: LstaOverview) {
 
 /**
  * Die Anmeldungszeiträume zu einem Monat: der, in dem er liegt, und der seiner Zahltage. Angemeldet wird nach dem Zahltag
- * (§ 41a Abs. 1 Satz 1 EStG); wird der Oktoberlohn im November gezahlt, gehört er in die Anmeldung für November.
+ * (§ 41a Abs. 1 Satz 1 EStG); wird der Oktoberlohn im November gezahlt, gehört er in die Anmeldung für November. Auch der
+ * Zahltag einer stornierten Abrechnung zählt: War ihre Anmeldung schon übermittelt, ist sie zu berichtigen.
  */
-async function anmeldungen(monat: string, zahltage: readonly string[], today: string) {
+async function anmeldungen(monat: string, zeilen: readonly Zeile[], today: string) {
+  const zahltage = zeilen.flatMap((zeile) => gueltige(zeile)?.zahltag ?? []);
+  const festgeschrieben = zeilen.flatMap((zeile) => zeile.payslips.filter((p) => p.lockedAt).map((p) => p.zahltag));
   const zeitraeume = new Map<string, { zeitraum: LstaZeitraum; lohnDesMonats: boolean }>();
   // Nacheinander: Jede Abfrage stellt mehrere, gleichzeitig belegten sie den Pool
-  for (const tag of [...new Set([`${monat}-01`, ...zahltage])].sort()) {
+  for (const tag of [...new Set([`${monat}-01`, ...zahltage, ...festgeschrieben])].sort()) {
     const zeitraum = lstaZeitraumAm(tag, (await turnusDesJahres(kalenderjahr(tag))).turnus);
     const lohnDesMonats = zahltage.includes(tag) || zeitraeume.get(lstaKey(zeitraum))?.lohnDesMonats === true;
     zeitraeume.set(lstaKey(zeitraum), { zeitraum, lohnDesMonats });
@@ -69,7 +72,8 @@ export const LOHN_TOOLS: McpTool[] = [
       "Stand der Lohnabrechnung eines Monats wie die Seite Personal › Lohn: je Mitarbeiter Name, Personalnummer und status, ohne Beträge. status ist offen (noch " +
       "keine Abrechnung), entwurf, festgeschrieben (noch nicht gebucht), gebucht, storniert (ohne neue Abrechnung), nicht_abrechenbar (Grund auf der Seite) oder " +
       "extern (rechnet ein Lohnbüro ab). Ein Vermerk „Kein Lohn in Haben“ ändert den status nicht. lohnsteuerAnmeldungen gilt für die ganze Firma je " +
-      "Anmeldungszeitraum, mit Frist und Gesamtbetrag: der Zeitraum, in dem der Monat liegt, und der seiner Zahltage, denn angemeldet wird nach dem Zahltag. " +
+      "Anmeldungszeitraum, mit Frist und Gesamtbetrag: der Zeitraum, in dem der Monat liegt, und der seiner Zahltage, denn angemeldet wird nach dem Zahltag; auch der " +
+      "stornierter Abrechnungen, denn eine schon übermittelte Anmeldung ist dann zu berichtigen (berichtigung_noetig). " +
       "ohne_abrechnung heißt, dass im Zeitraum keine festgeschriebene Abrechnung ihren Zahltag hat; Entwürfe zählen nicht, deshalb dann 0 € und nicht überfällig, " +
       "auch nach der Frist. nicht_uebermittelt heißt nur, dass Haben nichts gesendet hat; eine Abgabe in Mein ELSTER kennt Haben nicht. offeneLohnverbindlichkeiten gilt am " +
       "datum (heute) für die ganze Firma über alle Monate: Löhne, Lohnsteuer und Sozialversicherung in einer summe, negativ bei Überzahlung. Beträge je Mitarbeiter gibt es " +
@@ -87,8 +91,7 @@ export const LOHN_TOOLS: McpTool[] = [
       const [jahr, nummer] = monat.split("-").map(Number) as [number, number];
       const uebersicht = await monatsuebersicht(jahr, nummer);
       const { eintraege, ...blatt } = seite(uebersicht.zeilen, limit, offset);
-      const zahltage = uebersicht.zeilen.flatMap((zeile) => gueltige(zeile)?.zahltag ?? []);
-      const lohnsteuerAnmeldungen = await anmeldungen(monat, zahltage, today);
+      const lohnsteuerAnmeldungen = await anmeldungen(monat, uebersicht.zeilen, today);
       const { saldo, saldoLohnsteuer, saldoSozialversicherung } = await lohnVorschau(today, today);
       return {
         monat,
