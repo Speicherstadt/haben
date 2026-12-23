@@ -163,10 +163,10 @@ export async function mitHinweisen(
     // Gekennzeichnete Umsätze auf privaten Konten sind erledigt, ohne gebucht zu sein (#1088): nicht „Offen"
     if (row.privat) return { ...row, suggestion: null, bestaetigung: null, hint: "privat" as const };
     if (row.open === 0) return { ...row, suggestion: null, bestaetigung: null, hint: "zugeordnet" as const };
-    // Dieselbe Referenz im Konto des Dienstleisters (#1949): Ein Beleg oder eine gelernte Kategorie gehört zur Zahlung dort und
-    // buchte den Aufwand hier ein zweites Mal
+    // Dieselbe Referenz auf der Bank und beim Dienstleister (#1949): Ein Beleg oder eine gelernte Kategorie gehört zur Zahlung im
+    // Konto des Dienstleisters und buchte den Aufwand hier ein zweites Mal. Ein Privatkonto gegenüber bleibt in der Detailansicht
     const gegen = ueberReferenz.get(row.id);
-    if (gegen)
+    if (gegen && aufKontoAngeboten("geldtransit", gegen.konto.purpose))
       return { ...row, suggestion: null, bestaetigung: geldtransitBestaetigung(row.id, gegen.gegenbuchung.id, gegen.konto), hint: "vorschlag" as const };
     const current = own.find((account) => account.id === row.bankAccountId);
     const konto = konten.find((k) => k.id === row.bankAccountId);

@@ -1,15 +1,24 @@
 // Vorschlag ohne Rechnung aus dem Zweck der Konten, bei Geldtransit mit der Gegenbuchung auf dem anderen Konto
 
-import { amazonAusgleichMatcher, type DirectSuggestion, findPayoutGroup, type OwnAccount, payoutKey, providerMatcher, suggestDirectBooking } from "@haben/core";
-import { referenzGegenbuchung } from "./geldtransit-referenz.ts";
+import {
+  amazonAusgleichMatcher,
+  type DirectSuggestion,
+  findPayoutGroup,
+  mitReferenzabgleich,
+  type OwnAccount,
+  payoutKey,
+  providerMatcher,
+  suggestDirectBooking,
+} from "@haben/core";
+import { anderswoVergeben, referenzGegenbuchungen } from "./geldtransit-referenz.ts";
 import { payoutCandidates, transferCounterpart, type TransferCounterpart } from "./transfers.ts";
 
-type Umsatz = Parameters<typeof suggestDirectBooking>[0] & Parameters<typeof referenzGegenbuchung>[0];
+type Umsatz = Parameters<typeof suggestDirectBooking>[0] & Parameters<typeof anderswoVergeben>[0];
 type Vorschlag = { direct: DirectSuggestion | null; counterpart: TransferCounterpart | null };
 
 /** Dieselbe Referenz auf beiden Seiten geht vor Betrag und Datum (#1949) */
 async function ueberReferenz(tx: Umsatz, account: OwnAccount, accounts: OwnAccount[]): Promise<Vorschlag | null> {
-  const treffer = await referenzGegenbuchung(tx, account, accounts);
+  const treffer = (await referenzGegenbuchungen([tx], accounts)).get(tx.id);
   if (!treffer) return null;
   const { gegenbuchung, referenz, konto } = treffer;
   return {
@@ -19,7 +28,9 @@ async function ueberReferenz(tx: Umsatz, account: OwnAccount, accounts: OwnAccou
       bookingDate: gegenbuchung.bookingDate,
       amount: gegenbuchung.amount,
       counterpartyName: gegenbuchung.counterpartyName,
+      kontoName: konto.name,
       ueberReferenz: true,
+      ...(!account.provider && tx.amount < 0 && { belegDort: true }),
       ...(konto.purpose === "privat" && { privat: true }),
     },
   };
@@ -34,10 +45,17 @@ async function eingangZurTeilauszahlung(tx: Umsatz, key: string, account: OwnAcc
 }
 
 /** Eingang auf der Bank aus mehreren Teilen einer Auszahlung im Konto des Dienstleisters */
-async function teileZumEingang(tx: Umsatz, counterAccountId: string): Promise<TransferCounterpart | null> {
-  const [first, ...rest] = findPayoutGroup(tx, await payoutCandidates([counterAccountId], tx.bookingDate)) ?? [];
+async function teileZumEingang(tx: Umsatz, konto: OwnAccount): Promise<TransferCounterpart | null> {
+  const [first, ...rest] = findPayoutGroup(tx, await payoutCandidates([konto.id], tx.bookingDate)) ?? [];
   return first
-    ? { id: first.id, bookingDate: first.bookingDate, amount: -tx.amount, counterpartyName: first.counterpartyName, payoutIds: rest.map((r) => r.id) }
+    ? {
+        id: first.id,
+        bookingDate: first.bookingDate,
+        amount: -tx.amount,
+        counterpartyName: first.counterpartyName,
+        kontoName: konto.name,
+        payoutIds: rest.map((r) => r.id),
+      }
     : null;
 }
 
@@ -51,9 +69,10 @@ async function gegenbuchung(tx: Umsatz, direct: DirectSuggestion, account: OwnAc
   const targetAccount = counterAccountId ? accounts.find((a) => a.id === counterAccountId) : undefined;
   const amazonPair = account.provider === "amazon" && targetAccount?.provider === "amazon";
   const matcher = amazonPair ? amazonAusgleichMatcher(account.marketplace) : providerMatcher(account);
-  const counterpart = await transferCounterpart(tx, account.iban, targets, matcher, amazonPair);
-  if (counterpart || !counterAccountId || account.purpose === "zahlungsdienstleister") return counterpart;
-  return teileZumEingang(tx, counterAccountId);
+  const vergeben = [account, targetAccount].some((a) => mitReferenzabgleich(a?.provider)) ? await anderswoVergeben(tx, account, accounts) : undefined;
+  const counterpart = await transferCounterpart(tx, account.iban, targets, matcher, { strictProvider: amazonPair, vergeben });
+  if (counterpart || !targetAccount || account.purpose === "zahlungsdienstleister") return counterpart;
+  return teileZumEingang(tx, targetAccount);
 }
 
 /** Vorschlag für einen ganz offenen Umsatz; ohne die nötige Gegenbuchung (Einkauf mit PayPal) keiner */

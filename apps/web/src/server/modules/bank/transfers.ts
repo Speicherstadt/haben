@@ -35,7 +35,8 @@ export async function transferCounterpart(
   sourceIban: string | null,
   accountIds: string[],
   fromProvider: ProviderMatcher | null,
-  strictProvider = false,
+  /** `vergeben`: Umsätze, die nach ihrer Referenz zu einem anderen gehören (geldtransit-referenz.ts) */
+  { strictProvider = false, vergeben }: { strictProvider?: boolean; vergeben?: ReadonlySet<string> | undefined } = {},
 ) {
   if (accountIds.length === 0) return null;
   const rows = await db
@@ -48,6 +49,7 @@ export async function transferCounterpart(
       purpose: schema.bankTransactions.purpose,
       open: openAmountSql.mapWith(Number),
       kontoZweck: schema.bankAccounts.purpose,
+      kontoName: schema.bankAccounts.name,
     })
     .from(schema.bankTransactions)
     .innerJoin(schema.bankAccounts, eq(schema.bankTransactions.bankAccountId, schema.bankAccounts.id))
@@ -59,13 +61,15 @@ export async function transferCounterpart(
         bankDuplicateProposalEligibleSql,
       ),
     );
-  const match = findTransferCounterpart(tx, sourceIban, rows, fromProvider, strictProvider);
+  const frei = rows.filter((row) => !vergeben?.has(row.id));
+  const match = findTransferCounterpart(tx, sourceIban, frei, fromProvider, strictProvider);
   return match
     ? {
         id: match.id,
         bookingDate: match.bookingDate,
         amount: match.amount,
         counterpartyName: match.counterpartyName,
+        kontoName: match.kontoName,
         ...(match.kontoZweck === "privat" && { privat: true }),
       }
     : null;
@@ -76,10 +80,14 @@ export type TransferCounterpart = {
   bookingDate: string;
   amount: number;
   counterpartyName: string;
+  /** Name des Kontos, auf dem die Gegenbuchung steht */
+  kontoName: string;
   payoutIds?: string[];
   privat?: boolean;
   /** Beide Seiten nennen dieselbe Referenz (geldtransit-referenz.ts) */
   ueberReferenz?: true;
+  /** Lastschrift auf der Bank: Der Beleg zum Einkauf gehört zur Zahlung im Konto des Dienstleisters */
+  belegDort?: true;
 };
 
 /** Teile von Auszahlungen (Referenz „payout-…|“) in den Konten der Dienstleister, ± 10 Tage um den Eingang */

@@ -1,14 +1,22 @@
 // Geldtransit über eine gemeinsame Referenz (#1949): Bankumsatz und Umsatz im Konto des Zahlungsdienstleisters nennen dieselbe Kennung
 
-import { aufKontoAngeboten, bankKennungen, gegenbuchungUeberReferenz, mitReferenzabgleich, type OwnAccount, type ReferenzSeite } from "@haben/core";
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import {
+  aufKontoAngeboten,
+  bankKennungen,
+  gegenbuchungUeberReferenz,
+  gemeinsameReferenz,
+  mitReferenzabgleich,
+  type OwnAccount,
+  type ReferenzSeite,
+} from "@haben/core";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { bankDuplicateProposalEligibleSql, bankNotPrivateMarkedSql, bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
 
 type Umsatz = Omit<ReferenzSeite, "provider"> & { id: string; bankAccountId: string };
 
 /** Umsätze dieser Konten, die ein Vorschlag sein dürfen, mit dem, was der Abgleich liest */
-async function kandidaten(konten: readonly OwnAccount[], auswahl: SQL) {
+async function kandidaten(konten: readonly OwnAccount[], auswahl: SQL | undefined) {
   if (konten.length === 0) return [];
   return db
     .select({
@@ -39,44 +47,60 @@ async function kandidaten(konten: readonly OwnAccount[], auswahl: SQL) {
     );
 }
 
-type Kandidat = Awaited<ReturnType<typeof kandidaten>>[number];
-export type ReferenzTreffer = { gegenbuchung: Kandidat; referenz: string; konto: OwnAccount };
+export type ReferenzTreffer = { gegenbuchung: Awaited<ReturnType<typeof kandidaten>>[number]; referenz: string; konto: OwnAccount };
 
-const mitKonto = (treffer: ReturnType<typeof gegenbuchungUeberReferenz<Kandidat>>, konten: readonly OwnAccount[]): ReferenzTreffer | null => {
-  const konto = treffer && konten.find((k) => k.id === treffer.gegenbuchung.bankAccountId);
-  return konto ? { ...treffer, konto } : null;
-};
+const aufDerBank = (konten: readonly OwnAccount[]) => konten.filter((konto) => !konto.provider);
+const beimDienstleister = (konten: readonly OwnAccount[]) => konten.filter((konto) => mitReferenzabgleich(konto.provider));
 
 /**
- * Zu Umsätzen auf Bankkonten das Gegenstück beim Dienstleister, mit einer Abfrage für alle. Nennen zwei Umsätze dasselbe
- * Gegenstück, bekommt es keiner. Ein privates Konto fehlt: Dort bietet der Abgleich keinen Geldtransit an (#873).
+ * Das Gegenstück zu jedem Umsatz, von der Bank und vom Konto des Dienstleisters aus, mit zwei Abfragen für alle. Es zählt nur,
+ * wenn es auf beiden Seiten eindeutig ist, auch gegenüber Umsätzen, die der Aufrufer nicht kennt (andere Konten, Suche): Nennen
+ * zwei Bankumsätze dieselbe Kennung, bekommt keiner eines. Umsätze auf einem privaten Konto fehlen, dort bietet der Abgleich
+ * keinen Geldtransit an (#873); Gegenstück können sie sein.
  */
-export async function referenzGegenbuchungen(
-  umsaetze: readonly (Umsatz & { duplicatePending?: boolean })[],
-  konten: readonly OwnAccount[],
-): Promise<Map<string, ReferenzTreffer>> {
-  const dienstleister = konten.filter((konto) => mitReferenzabgleich(konto.provider));
+export async function referenzGegenbuchungen(umsaetze: readonly Umsatz[], konten: readonly OwnAccount[]): Promise<Map<string, ReferenzTreffer>> {
+  const dienstleister = beimDienstleister(konten);
   if (dienstleister.length === 0) return new Map();
-  const bankkonten = new Set(konten.filter((konto) => !konto.provider && aufKontoAngeboten("geldtransit", konto.purpose)).map((konto) => konto.id));
-  const offene = umsaetze.filter((umsatz) => bankkonten.has(umsatz.bankAccountId) && umsatz.open === umsatz.amount && !umsatz.duplicatePending);
-  const kennungen = new Set(offene.flatMap((umsatz) => dienstleister.flatMap((konto) => bankKennungen(konto.provider, umsatz))));
-  if (kennungen.size === 0) return new Map();
-  const vorrat = await kandidaten(dienstleister, inArray(schema.bankTransactions.endToEndId, [...kennungen]));
-  const treffer = offene.flatMap((umsatz) => {
-    const gefunden = mitKonto(gegenbuchungUeberReferenz({ ...umsatz, provider: null }, vorrat), konten);
-    return gefunden ? [{ id: umsatz.id, gefunden }] : [];
+  const quellen = new Map([...aufDerBank(konten), ...dienstleister].filter((k) => aufKontoAngeboten("geldtransit", k.purpose)).map((k) => [k.id, k]));
+  const offene = umsaetze.flatMap((umsatz) => {
+    const konto = quellen.get(umsatz.bankAccountId);
+    return konto && umsatz.open === umsatz.amount ? [{ ...umsatz, provider: konto.provider ?? null }] : [];
   });
-  const einmalig = treffer.filter((t) => treffer.every((u) => u === t || u.gefunden.gegenbuchung.id !== t.gefunden.gegenbuchung.id));
-  return new Map(einmalig.map((t) => [t.id, t.gefunden]));
+  const genannt = (umsatz: Umsatz) => dienstleister.flatMap((konto) => bankKennungen(konto.provider, umsatz));
+  const kennungen = new Set(offene.flatMap((umsatz) => (umsatz.provider ? (umsatz.endToEndId ?? []) : genannt(umsatz))));
+  if (kennungen.size === 0) return new Map();
+  const dort = await kandidaten(dienstleister, inArray(schema.bankTransactions.endToEndId, [...kennungen]));
+  if (dort.length === 0) return new Map();
+  const gegenbetraege = [...new Set(dort.map((umsatz) => -umsatz.amount))];
+  const bank = (await kandidaten(aufDerBank(konten), inArray(schema.bankTransactions.amount, gegenbetraege))).filter((umsatz) =>
+    genannt(umsatz).some((kennung) => kennungen.has(kennung)),
+  );
+  return new Map(
+    offene.flatMap((umsatz) => {
+      const [eigene, andere] = umsatz.provider ? [dort, bank] : [bank, dort];
+      const treffer = gegenbuchungUeberReferenz(umsatz, andere);
+      const konto = konten.find((k) => k.id === treffer?.gegenbuchung.bankAccountId);
+      if (!treffer || !konto || gegenbuchungUeberReferenz(treffer.gegenbuchung, eigene)?.gegenbuchung.id !== umsatz.id) return [];
+      return [[umsatz.id, { ...treffer, konto }] as const];
+    }),
+  );
 }
 
-/** Das Gegenstück zu einem Umsatz, von der Bank aus oder vom Konto des Dienstleisters aus */
-export async function referenzGegenbuchung(umsatz: Umsatz, konto: OwnAccount, konten: readonly OwnAccount[]): Promise<ReferenzTreffer | null> {
-  if (!konto.provider) return (await referenzGegenbuchungen([umsatz], konten)).get(umsatz.id) ?? null;
-  if (!mitReferenzabgleich(konto.provider)) return null;
-  const vorrat = await kandidaten(
-    konten.filter((k) => !k.provider),
-    eq(schema.bankTransactions.amount, -umsatz.amount),
-  );
-  return mitKonto(gegenbuchungUeberReferenz({ ...umsatz, provider: konto.provider }, vorrat), konten);
+/**
+ * Umsätze mit dem Gegenbetrag (± 5 Tage), die nach ihrer Referenz zu einem anderen offenen Umsatz gehören als zu diesem. Der
+ * Vorschlag über Betrag und Datum lässt sie aus: Sonst verlöre der andere sein Gegenstück, und Haben schlüge an ihm wieder den
+ * Beleg vor. Eine andere Kennung allein genügt dafür nicht.
+ */
+export async function anderswoVergeben(umsatz: Umsatz & { bookingDate: string }, konto: OwnAccount, konten: readonly OwnAccount[]): Promise<Set<string>> {
+  const seiten = [aufDerBank(konten), beimDienstleister(konten)] as const;
+  const [eigene, andere] = konto.provider ? seiten.toReversed() : seiten;
+  const nahe = sql`${schema.bankTransactions.bookingDate} between ${umsatz.bookingDate}::date - 5 and ${umsatz.bookingDate}::date + 5`;
+  const gegenstuecke = await kandidaten(andere!, and(eq(schema.bankTransactions.amount, -umsatz.amount), nahe));
+  if (gegenstuecke.length === 0) return new Set();
+  const gleiche = await kandidaten(eigene!, eq(schema.bankTransactions.amount, umsatz.amount));
+  const vergeben = gegenstuecke.filter((gegenstueck) => {
+    const partner = gleiche.filter((anderer) => gemeinsameReferenz(anderer, gegenstueck));
+    return partner.length > 0 && partner.every((anderer) => anderer.id !== umsatz.id);
+  });
+  return new Set(vergeben.map((gegenstueck) => gegenstueck.id));
 }
