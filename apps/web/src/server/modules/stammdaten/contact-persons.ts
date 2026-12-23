@@ -110,7 +110,8 @@ export async function updateContactPerson(actor: string, id: string, input: Cont
   const { contactPersons } = schema;
   await withActor(actor, async (tx) => {
     // Feste Sperrfolge: Kontakt, Person, dann das erste Schreiben. Es hält das Änderungsprotokoll bis zum Ende; wer danach noch
-    // auf die Person wartete, verklemmte sich mit einem Entwurf, der sie gerade wählt (contactPersonProblem)
+    // auf die Person wartete, verklemmte sich mit einer gleichzeitigen Änderung an ihr. `no key update` lässt Belege durch, die
+    // sie gerade wählen (`for key share` in contactPersonProblem): quoteToInvoice schreibt schon, bevor es die Person prüft
     if (data.isDefault) {
       const [person] = await tx.select({ contactId: contactPersons.contactId }).from(contactPersons).where(eq(contactPersons.id, id));
       if (person) await kontaktFuerStandardSperren(tx, person.contactId);
@@ -119,7 +120,7 @@ export async function updateContactPerson(actor: string, id: string, input: Cont
       .select({ contactId: contactPersons.contactId, name: contactPersons.name, deactivatedAt: contactPersons.deactivatedAt })
       .from(contactPersons)
       .where(eq(contactPersons.id, id))
-      .for("update");
+      .for("no key update");
     if (!person) throw new ContactPersonError("Ansprechpartner nicht gefunden.");
     if (data.isDefault && person.deactivatedAt) throw new ContactPersonError(`${person.name} ist deaktiviert und kann nicht der Standard sein.`);
     if (data.isDefault) await bisherigenStandardLoesen(tx, person.contactId, id);
