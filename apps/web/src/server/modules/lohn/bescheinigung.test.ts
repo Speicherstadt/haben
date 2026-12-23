@@ -2,6 +2,8 @@ import type { ElsterClient } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { beimSendenBeendet } from "../elster/test-abbruch.ts";
+import { klaeren } from "../finanzamt/test-klaeren.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
 import type { EmployeeInput } from "./employees.ts";
 
@@ -259,6 +261,26 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     },
     120_000,
   );
+
+  it("eine geklärte Übermittlung steht mit Tag und Kennung da, auf die Korrektur und Storno verweisen (#2941)", async () => {
+    await firma("SKR03", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (let monat = 1; monat <= 12; monat++) await abrechnen(2025, monat);
+    const options = { kind: "send" as const, employeeId: id, year: 2025, herstellerId: "12345", pin: "1" };
+    const abbruch = await beimSendenBeendet(sql, (c) => lohn.submitLstb(actor, c, { ...options, heute: "2026-02-10" }));
+
+    const unklar = /\(Lohnsteuerbescheinigung 2025 für Erika Muster\) angekommen ist, ist unklar/;
+    await expect(lohn.submitLstb(actor, client(), { ...options, heute: "2026-02-11" })).rejects.toThrow(unklar);
+    await expect(lohn.stornoLstb(actor, client(), { ...options, heute: "2026-02-11", grund: "" })).rejects.toThrow(unklar);
+    const vermerk = { employeeId: id, year: 2025, art: "neu" as const, datum: "2026-02-11", transferTicket: "et1" };
+    await expect(lohn.vermerkeLstb(actor, vermerk, "2026-02-11")).rejects.toThrow(unklar);
+
+    await klaeren(abbruch.id, "angekommen");
+    const kmId = "2025-LST-86095742719-01013112-2460014512345-1-NEU-001";
+    expect(await stand("Erika Muster", 2025, "2026-02-11")).toMatchObject({ status: "uebermittelt", aktuell: { kmId, datum: "2026-02-10" } });
+    await lohn.stornoLstb(actor, client(), { ...options, heute: "2026-02-11", grund: "" });
+    expect(lastXml).toContain(`<RefKmId>${kmId}</RefKmId>`);
+  }, 120_000);
 
   it("SKR04, Soll: Zeile 28 übernimmt für 2025 die Mindestvorsorgepauschale aus der Abrechnung", async () => {
     await firma("SKR04", "soll");

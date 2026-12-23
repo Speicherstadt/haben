@@ -10,7 +10,7 @@ import { mailInput } from "./mail-form-lesen.ts";
 import { MailGraphFields } from "./MailGraphFields.tsx";
 import { MailSmtpFields, type SmtpServer } from "./MailSmtpFields.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { removeMail, saveMail, sendMailTest, type getMailSettings } from "../server/functions/mail.ts";
+import { removeMail, saveMail, saveMailPreferencesFn, sendMailTest, type getMailSettings } from "../server/functions/mail.ts";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 import { FieldGroup } from "./FieldGroup.tsx";
 
@@ -52,6 +52,8 @@ export function MailCard({ data }: { data: Data }) {
       return { tone: "ok", text: "E-Mail-Zugang gespeichert." };
     });
   }
+
+  if (s?.managed) return <InstanceMail data={data} settings={s} />;
 
   return (
     <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-labelledby="mail-heading">
@@ -95,8 +97,108 @@ export function MailCard({ data }: { data: Data }) {
   );
 }
 
-function MailActions({ data, busy, run }: { data: Data; busy: boolean; run: (work: () => Promise<Notice>) => Promise<unknown> }) {
+type ActionProps = { data: Data; busy: boolean; run: (work: () => Promise<Notice>) => Promise<unknown> };
+
+function InstanceMail({ data, settings }: { data: Data; settings: NonNullable<Data["settings"]> }) {
+  const router = useRouter();
+  const save = useServerFn(saveMailPreferencesFn);
+  const [days, setDays] = useState(settings.reminderDays);
+  const action = useAction();
+  const test = useAction();
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void action.run(async () => {
+      await save({
+        data: {
+          replyTo: String(form.get("replyTo") ?? ""),
+          sentFolder: String(form.get("sentFolder") ?? ""),
+          reminderTo: String(form.get("reminderTo") ?? ""),
+          reminderDays: days,
+          remindersEnabled: form.has("remindersEnabled"),
+          pruefwertMail: form.has("pruefwertMail"),
+        },
+      });
+      action.setNotice({ tone: "ok", text: "E-Mail-Einstellungen gespeichert." });
+      test.setNotice(null);
+      await router.invalidate();
+    });
+  }
+
+  return (
+    <>
+      <section className="card" aria-labelledby="mail-heading">
+        <h2 id="mail-heading">E-Mail-Versand</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          Der E-Mail-Zugang steht in der Konfiguration der Instanz.
+        </p>
+        {settings.reminderTo ? (
+          <div className="actions">
+            <TestButton
+              data={data}
+              busy={test.busy || action.busy}
+              run={(work) =>
+                test.run(async () => {
+                  test.setNotice(await work());
+                  await router.invalidate();
+                })
+              }
+            />
+          </div>
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>
+            Speichere zuerst den Empfänger der Erinnerungen für die Test-Mail.
+          </p>
+        )}
+        <NoticeBanner notice={test.notice} />
+      </section>
+      <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-labelledby="mail-preferences">
+        <h2 id="mail-preferences">Antworten, Ablage und Erinnerungen</h2>
+        <Field label="Antworten an" hint="Leer lassen für die Absenderadresse">
+          {(control) => <input {...control} name="replyTo" type="email" defaultValue={settings.replyTo} />}
+        </Field>
+        <Field label="Gesendete Mails ablegen in Ordner" hint="Leer lassen für Versand ohne Ablage">
+          {(control) => <input {...control} name="sentFolder" defaultValue={settings.sentFolder} placeholder="Gesendet" />}
+        </Field>
+        <ReminderFields stored={settings} days={days} setDays={setDays} />
+        <div className="actions">
+          <button type="submit" className="btn btn-primary" disabled={action.busy || test.busy}>
+            Speichern
+          </button>
+        </div>
+        <NoticeBanner notice={action.notice} />
+        {data.last.length > 0 && <SentMails last={data.last} />}
+      </form>
+    </>
+  );
+}
+
+function TestButton({ data, busy, run }: ActionProps) {
   const test = useServerFn(sendMailTest);
+  const s = data.settings;
+  const recipient = s?.reminderTo ?? data.systemRecipient;
+  return (
+    <button
+      type="button"
+      className="btn"
+      disabled={busy}
+      onClick={() =>
+        void run(async () => {
+          const result = await test();
+          if (!result.ok) return { tone: "danger", text: `Test-Mail fehlgeschlagen: ${result.error}` };
+          if (result.sentFolderError) return { tone: "danger", text: `Test-Mail an ${recipient} gesendet. ${result.sentFolderError}` };
+          const abgelegt = s?.transport === "smtp" && s.sentFolder ? ` und in „${s.sentFolder}“ abgelegt` : "";
+          return { tone: "ok", text: `Test-Mail an ${recipient} gesendet${abgelegt}.` };
+        })
+      }
+    >
+      Test-Mail senden
+    </button>
+  );
+}
+
+function MailActions({ data, busy, run }: ActionProps) {
   const remove = useServerFn(removeMail);
   const [removing, setRemoving] = useState(false);
   const s = data.settings;
@@ -128,24 +230,7 @@ function MailActions({ data, busy, run }: { data: Data; busy: boolean; run: (wor
             Entfernen
           </button>
         )}
-        {recipient && (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                const result = await test();
-                if (!result.ok) return { tone: "danger", text: `Test-Mail fehlgeschlagen: ${result.error}` };
-                if (result.sentFolderError) return { tone: "danger", text: `Test-Mail an ${recipient} gesendet. ${result.sentFolderError}` };
-                const abgelegt = s?.transport === "smtp" && s.sentFolder ? ` und in „${s.sentFolder}“ abgelegt` : "";
-                return { tone: "ok", text: `Test-Mail an ${recipient} gesendet${abgelegt}.` };
-              })
-            }
-          >
-            Test-Mail senden
-          </button>
-        )}
+        {recipient && <TestButton data={data} busy={busy} run={run} />}
         <button type="submit" className="btn btn-primary" disabled={busy}>
           Speichern
         </button>
