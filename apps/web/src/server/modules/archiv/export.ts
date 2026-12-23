@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { runReadOnly } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
-import { datevBackup } from "../auswertungen/index.ts";
+import { chainHead, datevBackup } from "../auswertungen/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { abgegebeneFeststellung, euerYear, gbrReport, mitGewerbesteuer } from "../jahreserklaerung/index.ts";
 import { procedureMarkdown } from "../verfahrensdoku/index.ts";
@@ -164,6 +164,7 @@ export async function* backupArchive(year: number, now = new Date()): AsyncGener
 }
 
 async function* backupFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> {
+  const vorher = (await chainHead())?.seq ?? 0;
   const { bytes, hinweise } = await datevBackup(year, now);
   const path = "datev/EXTF_Buchungsstapel.csv";
   const problems: string[] = [];
@@ -175,6 +176,14 @@ async function* backupFiles(year: number, now: Date): AsyncGenerator<ArchiveFile
     } else yield file;
   }
   if (problems.length) throw new Error("Unvollständiges Jahresarchiv.");
+  // Journal und DATEV lesen nacheinander, bei abweichendem Wirtschaftsjahr auch für verschiedene Zeiträume.
+  // Jede neue Buchung erscheint im Änderungsprotokoll. Kein ZIP mit zwei unterschiedlichen Ständen ausliefern.
+  const [neu] = await db
+    .select({ seq: schema.auditLog.seq })
+    .from(schema.auditLog)
+    .where(sql`${schema.auditLog.seq} > ${vorher} and ${schema.auditLog.tableName} = 'journal_entries'`)
+    .limit(1);
+  if (neu) throw new Error("Während des Exports haben sich Buchungen geändert.");
   // EXTF hat zwei Kopfzeilen und einen anderen Zeichensatz, gehört also nicht in die index.xml der CSV-Tabellen.
   yield { path, content: bytes, compress: true };
 }
