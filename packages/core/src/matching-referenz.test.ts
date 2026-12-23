@@ -68,6 +68,12 @@ describe("Kennung der Bankzeile", () => {
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 
+  it("nimmt 10 bis 35 Ziffern und vergleicht führende Nullen mit", () => {
+    expect(lesen({ purpose: "EREF: 1234567890" })).toEqual(["1234567890"]);
+    expect(lesen({ purpose: `EREF: ${"1".repeat(35)}` })).toEqual(["1".repeat(35)]);
+    expect(lesen({ purpose: `EREF: 000${LASTSCHRIFT}` })).toEqual([`000${LASTSCHRIFT}`]);
+  });
+
   it("gibt es nur für Anbieter mit bekanntem Muster", () => {
     expect(mitReferenzabgleich("paypal")).toBe(true);
     for (const provider of ["stripe", "ebay", "sonstige", null] as const) {

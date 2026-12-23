@@ -301,4 +301,123 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
     const zeilen = [...(await liste()).values()].filter((z) => z.amount < 0);
     expect(zeilen.map((z) => z.bestaetigung)).toEqual([null, null]);
   });
+
+  it("nimmt über Betrag und Datum kein Gegenstück, dessen Referenz einen anderen offenen Bankumsatz nennt", async () => {
+    const [eins, zwei, drei] = [KENNUNGEN[0]!, KENNUNGEN[1]!, KENNUNGEN[2]!];
+    // Zur zweiten Lastschrift fehlt die Bankgutschrift noch; die einzige gehört nach ihrer Referenz zur ersten
+    await stand([gutschrift(eins)], [lastschrift(eins), lastschrift(zwei, { tag: "11.11.26" })]);
+    const gut = await id(`GUT${eins}`);
+    expect((await detail(await lastschriftId(eins))).direct?.counterpart).toMatchObject({ id: gut, ueberReferenz: true });
+    expect((await detail(await lastschriftId(zwei))).direct?.counterpart?.id).not.toBe(gut);
+
+    // Vor der Bankreferenz abgerufen (drei): Sie bleibt der Vorschlag, auch wenn die vergebene zeitlich näher liegt
+    await stand(
+      [gutschrift(eins), gutschrift(drei, { bankReferenz: undefined, tag: "2026-11-08" })],
+      [lastschrift(eins), lastschrift(zwei, { tag: "11.11.26" })],
+    );
+    expect((await detail(await lastschriftId(zwei))).direct?.counterpart).toMatchObject({ id: await id(`GUT${drei}`) });
+  });
+
+  it("schlägt zu einer Auszahlung, die noch unterwegs ist, nicht den Eingang einer anderen Auszahlung vor", async () => {
+    await stand(
+      [
+        { id: "AUS1", code: "T0403", betrag: "-50.00", tag: "2026-11-10", bankReferenz: AUSZAHLUNG },
+        { id: "AUS2", code: "T0403", betrag: "-50.00", tag: "2026-11-11", bankReferenz: "12345678901234568" },
+      ],
+      [{ zweck: `INSTANT TRANSFER EREF: ${AUSZAHLUNG}`, betrag: "50,00", tag: "11.11.26" }],
+    );
+    const eingang = await id("INSTANT TRANSFER");
+    expect((await detail(await id("AUS1"))).direct?.counterpart).toMatchObject({ id: eingang, ueberReferenz: true });
+    expect((await detail(await id("AUS2"))).direct?.counterpart ?? null).toBeNull();
+  });
+
+  it("nennen zwei Bankumsätze dieselbe Kennung, bietet die Liste auch dann keinen an, wenn die Suche nur einen zeigt", async () => {
+    const kennung = KENNUNGEN[0]!;
+    await stand([gutschrift(kennung)], [lastschrift(kennung), lastschrift(kennung, { tag: "13.11.26", zweck: `Zweiter Einzug EREF: ${kennung}` })]);
+    const konten = await bank.listAccounts();
+    const gesucht = await bank.listTransactions(
+      konten.map((k) => k.id),
+      "alle",
+      "Zweiter Einzug",
+    );
+    expect(gesucht).toHaveLength(1);
+    const { mitHinweisen } = await import("../bank/umsatzauswahl.ts");
+    const [zeile] = await mitHinweisen(gesucht, await bank.openItems(), await bank.ownAccounts(), konten);
+    expect(zeile?.bestaetigung).toBeNull();
+    await expect(bestaetigen.bestaetigeVorschlaege(actor, [gesucht[0]!.id])).rejects.toThrow("keinen Vorschlag zum Bestätigen");
+  });
+
+  it("auf einem Privatkonto bietet die Bankseite nichts an, vom PayPal-Konto aus ist es eine Privateinlage", async () => {
+    const kennung = KENNUNGEN[0]!;
+    await stand([gutschrift(kennung)], [lastschrift(kennung)]);
+    await sql`update bank_accounts set purpose = 'privat' where iban = 'DE12120300001234567890'`;
+    const [umsatz, gut] = [await lastschriftId(kennung), await id(`GUT${kennung}`)];
+    expect((await detail(umsatz)).direct).toBeNull();
+    expect((await liste()).get(umsatz)?.bestaetigung).toBeNull();
+    expect((await detail(gut)).direct?.counterpart).toMatchObject({ id: umsatz, ueberReferenz: true, privat: true });
+    await bank.allocateTransfer(actor, { transactionId: gut, counterpartId: umsatz });
+    const salden = await sql<{ account: string; saldo: number }[]>`select account, sum(debit - credit)::int as saldo from journal_lines group by account`;
+    expect(Object.fromEntries(salden.map((k) => [k.account, k.saldo]))).toMatchObject({ "1360": 0, "1361": 699 });
+    expect(salden.map((k) => k.account)).not.toContain("1200");
+  });
+
+  it("Beleg an der Zahlung im PayPal-Konto und Geldtransit an der Lastschrift: Der Aufwand steht einmal im Journal", async () => {
+    const kennung = KENNUNGEN[0]!;
+    await stand([gutschrift(kennung), zahlung(kennung)], [lastschrift(kennung)]);
+    const { id: beleg } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 8]), filename: "beleg.jpg" });
+    const angaben = { supplierName: "Beispiel GmbH", supplierUstId: "", invoiceNumber: "B-2026-8", documentDate: "2026-11-10", dueDate: null };
+    await documents.updateDocument(
+      actor,
+      beleg,
+      mitKontierung({ ...angaben, category: "software", payment: "bank", note: "", amounts: [{ taxRate: 1900, net: 587, tax: 112 }] }),
+    );
+    await documents.bookDocument(actor, beleg);
+    await bestaetigen.bestaetigeVorschlaege(actor, [await lastschriftId(kennung)]);
+    await bank.allocate(actor, { kind: "document", transactionId: await id(`ZAHL${kennung}`), documentId: beleg, amount: -699 });
+    const salden = await sql<{ account: string; saldo: number }[]>`select account, sum(debit - credit)::int as saldo from journal_lines group by account`;
+    expect(Object.fromEntries(salden.map((k) => [k.account, k.saldo]))).toEqual({
+      "1200": -699,
+      "1360": 0,
+      "1361": 0,
+      "1576": 112,
+      "1600": 0,
+      "4964": 587,
+    });
+  });
+
+  it("schlägt neben dem Treffer auch keinen Dauerbeleg vor, ohne Treffer schon", async () => {
+    const [mit, ohne] = [KENNUNGEN[0]!, KENNUNGEN[1]!];
+    await stand([gutschrift(mit)], [lastschrift(mit), lastschrift(ohne)]);
+    const { createDauerbeleg } = await import("../belege/dauerbelege.ts");
+    const { runDueDauerbelege } = await import("../belege/dauerbelege-lauf.ts");
+    await createDauerbeleg(
+      actor,
+      {
+        name: "Abo Beispiel",
+        supplierName: "Beispiel GmbH",
+        supplierUstId: "DE 811 907 980",
+        reference: "ABO-7",
+        payment: "bank",
+        amounts: [{ category: "software", taxRate: 1900, net: 587, tax: 112 }],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2026-11-10",
+        endDate: null,
+        dueDays: 3,
+      },
+      { bytes: new TextEncoder().encode("%PDF-1.4\n% Abo\n%%EOF\n"), filename: "abo.pdf" },
+    );
+    expect(await runDueDauerbelege("2026-11-10")).toEqual({ created: 1, errors: [] });
+    expect((await detail(await lastschriftId(ohne))).dauerbelege).toHaveLength(1);
+    expect((await detail(await lastschriftId(mit))).dauerbelege).toEqual([]);
+  });
+
+  it("schlägt vom PayPal-Konto aus keinen Bankumsatz vor, der als privat gekennzeichnet ist", async () => {
+    const kennung = KENNUNGEN[0]!;
+    await stand([gutschrift(kennung)], [lastschrift(kennung)]);
+    await sql`update bank_accounts set purpose = 'privat' where iban = 'DE12120300001234567890'`;
+    await sql`insert into bank_private_marks (transaction_id) values (${await lastschriftId(kennung)})`;
+    expect((await detail(await id(`GUT${kennung}`))).direct).toBeNull();
+  });
 });
