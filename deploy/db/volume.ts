@@ -1,6 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, statfsSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, renameSync, statfsSync, truncateSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+
+export const MAX_PLAETZE_BYTES = 8192;
 
 // Der DB-Schlüssel ist zufällig und binär. Nie als Argument oder Umgebungsvariable an cryptsetup übergeben.
 function befehl(name: string, args: string[], input?: Buffer): string {
@@ -15,6 +17,7 @@ function befehl(name: string, args: string[], input?: Buffer): string {
 function pruefePfad(datei: string, ordner = false) {
   const stat = lstatSync(datei);
   if (ordner ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1) throw new Error("Unerwarteter Pfad im verschlüsselten Volume.");
+  return stat;
 }
 
 function mapping(datei: string) {
@@ -46,7 +49,8 @@ export function pruefeVolume(base: string) {
   if (!bestand.length) return { datei, plaetze, ziel, neu: true };
   pruefePfad(ordner, true);
   pruefePfad(datei);
-  pruefePfad(plaetze);
+  const { size } = pruefePfad(plaetze);
+  if (size === 0 || size > MAX_PLAETZE_BYTES) throw new Error("Ungültige Größe der Schlüsselplätze.");
   pruefePfad(ziel, true);
   if (readdirSync(ziel).length) throw new Error("Datenverzeichnis bereits belegt.");
   aufraeumen(datei);
@@ -72,7 +76,10 @@ function anlegen({ datei, plaetze, ziel }: Volume, key: Buffer, slots: Buffer) {
   writeFileSync(datei, "", { flag: "wx", mode: 0o600 });
   truncateSync(datei, groesse(datei));
   befehl("cryptsetup", ["luksFormat", "--batch-mode", "--type", "luks2", "--cipher", "aes-xts-plain64", "--pbkdf", "pbkdf2", "--key-file", "-", datei], key);
-  writeFileSync(plaetze, slots, { flag: "wx", mode: 0o600, flush: true });
+  // Erst vollständig geschriebene Schlüsselplätze beim nächsten Start anbieten.
+  const temp = `${plaetze}.neu`;
+  writeFileSync(temp, slots, { flag: "wx", mode: 0o600, flush: true });
+  renameSync(temp, plaetze);
 }
 
 // Compose gibt loop-control und die Gerätegruppe frei. Der Geräteknoten selbst fehlt im Container.

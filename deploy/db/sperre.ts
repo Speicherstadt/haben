@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { buffer } from "node:stream/consumers";
 import { createServer } from "node:https";
-import { oeffnen, pruefeVolume } from "./volume.ts";
+import { MAX_PLAETZE_BYTES, oeffnen, pruefeVolume } from "./volume.ts";
 
 const token = readFileSync("/run/haben-db/token", "utf8").trim();
 if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("Als Token 32 zufällige Bytes in Hex angeben.");
@@ -25,7 +25,7 @@ async function anfrage(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== "POST" || req.url !== (volume.neu ? "/initialisieren" : "/entsperren")) return antwort(res, 409);
   // 32 Byte Datenbankschlüssel, nur beim ersten Aufruf gefolgt von den bereits verpackten Schlüsselplätzen.
   const size = Number(req.headers["content-length"]);
-  if (!Number.isSafeInteger(size) || (volume.neu ? size <= 32 || size > 8224 : size !== 32)) return antwort(res, 400);
+  if (!Number.isSafeInteger(size) || (volume.neu ? size <= 32 || size > 32 + MAX_PLAETZE_BYTES : size !== 32)) return antwort(res, 400);
   if (req.headers["transfer-encoding"]) return antwort(res, 400);
   const body = await buffer(req);
   try {
