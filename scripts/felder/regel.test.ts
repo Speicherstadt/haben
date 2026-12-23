@@ -113,6 +113,7 @@ describe("Kein onInput am Formular (#3857)", () => {
 
   it.each([
     ["<form noValidate {...beiEingabe(() => {})}><input /></form>", "über beiEingabe"],
+    ["<form noValidate {...beiEingabe(onInput)}><input /></form>", "onInput nur als Name des Handlers"],
     ["<form noValidate><input onInput={() => {}} /></form>", "onInput nur am Feld"],
   ])("lässt %s zu (%s)", (source) => {
     expect(findings(source)).toBe(0);
