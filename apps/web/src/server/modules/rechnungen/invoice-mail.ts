@@ -1,19 +1,5 @@
-import { datumDeutsch } from "@haben/core";
-import {
-  DUNNING_LEVELS,
-  formatEuro,
-  formatPercent,
-  invoiceTemplateKind,
-  joinEmails,
-  type MAIL_PLACEHOLDERS,
-  MAX_EMAIL_RECIPIENTS,
-  skontoFristen,
-  splitEmails,
-  legalInfo,
-  type DunningLevel,
-  type MailTemplateKind,
-} from "@haben/core";
-import { invoiceFilename, invoiceKindTitle, legalLines, texts, type Language } from "@haben/dokumente";
+import { invoiceTemplateKind, joinEmails, MAX_EMAIL_RECIPIENTS, splitEmails, legalInfo, type DunningLevel, type MailTemplateKind } from "@haben/core";
+import { invoiceFilename, legalLines, texts, type Language } from "@haben/dokumente";
 import { and, desc, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Company } from "../stammdaten/index.ts";
@@ -22,11 +8,11 @@ import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
 import { dunningFilename } from "./dunning.ts";
 import { attachmentsForMail, listInvoiceAttachments } from "./attachments.ts";
 import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachments.ts";
-import { invoiceDocumentTotals } from "./invoice-taxes.ts";
-import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
+import { withCurrentBuyer } from "./invoice-document.ts";
 import { copyAddress, escapeHtml, MailError, send } from "../mail/index.ts";
-import { fillTemplate, kundenNamen } from "./beleg-platzhalter.ts";
+import { fillTemplate } from "./beleg-platzhalter.ts";
 import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
+import { displayGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
 import { replacedByNumber } from "./quote-revision.ts";
 import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
@@ -118,52 +104,6 @@ async function loadInvoice(id: string) {
   return { ...invoice, number: invoice.number };
 }
 
-/** Betrag für die E-Mail in der Währung der Rechnung, wie auf dem PDF */
-async function displayGross(invoice: typeof schema.invoices.$inferSelect): Promise<string> {
-  const gross = invoice.currency === "EUR" ? invoice.gross : (await invoiceDocumentTotals(invoice.id)).gross;
-  return texts(invoice.language, invoice.currency).money(gross);
-}
-
-/** Skontostufen der Rechnung für {zahlbar}: Frist und Satz, ohne Betrag */
-function skontoTerms(invoice: typeof schema.invoices.$inferSelect) {
-  return invoice.kind === "rechnung" ? skontoFristen(invoice.skonto, invoice.issueDate, invoice.gross) : [];
-}
-
-/** Werte aus dem Beleg. Firma, Marke und Absender ergänzt mailChoices für alle Vorlagen. */
-type MailValues<G extends keyof typeof MAIL_PLACEHOLDERS> = Record<Exclude<keyof (typeof MAIL_PLACEHOLDERS)[G], "firma" | "marke" | "absender">, string>;
-
-function invoiceValues(invoice: typeof schema.invoices.$inferSelect, betrag: string, language = invoice.language): MailValues<"rechnung"> {
-  const skonto = skontoTerms(invoice);
-  // #2635: Lastschriften und bereits bezahlte Rechnungen dürfen keine weitere Zahlung anfordern.
-  const zahlbar = invoice.kind === "rechnung" && invoice.gross > 0 && invoice.paymentMethod === "ueberweisung";
-  if (language === "en") {
-    const t = texts("en");
-    const discounts = skonto.map((s) => ` or by ${t.date(s.until)} less ${t.percent(s.percent)} cash discount`).join("");
-    return {
-      art: invoiceKindTitle(t, invoice),
-      nummer: invoice.number ?? "",
-      datum: t.date(invoice.issueDate),
-      betrag,
-      faellig: t.date(invoice.dueDate),
-      zahlbar: zahlbar ? `, payable by ${t.date(invoice.dueDate)}${discounts ? ` without deduction${discounts}` : ""}` : "",
-      ...kundenNamen(invoice.buyer),
-    };
-  }
-  return {
-    art: invoiceTitle(invoice),
-    nummer: invoice.number ?? "",
-    datum: datumDeutsch(invoice.issueDate),
-    betrag,
-    faellig: datumDeutsch(invoice.dueDate),
-    zahlbar: zahlbar ? `, zahlbar bis zum ${datumDeutsch(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
-    ...kundenNamen(invoice.buyer),
-  };
-}
-
-function germanDiscounts(skonto: ReturnType<typeof skontoTerms>): string {
-  return skonto.map((s) => ` oder bis zum ${datumDeutsch(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
-}
-
 /** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
 async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
   const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
@@ -235,16 +175,6 @@ async function loadDunning(id: string) {
   const invoice = await loadInvoice(dunning.invoiceId);
   // Die Mahnung ist ein neuer Brief: `{kunde}` nennt denselben Namen wie ihr PDF
   return { dunning, invoice: invoice.buyer ? { ...invoice, buyer: await withCurrentBuyer(db, invoice.buyer, invoice.contactId) } : invoice };
-}
-
-/** Mahnungen sind deutsch (auch das PDF), also auch Datum und Art in der Mail, selbst bei einer englischen Rechnung */
-function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: typeof schema.invoices.$inferSelect): MailValues<"mahnung"> {
-  return {
-    ...invoiceValues(invoice, formatEuro(dunning.total), "de"),
-    stufe: DUNNING_LEVELS[dunning.level as DunningLevel].label,
-    betrag: formatEuro(dunning.total),
-    frist: datumDeutsch(dunning.dueDate),
-  };
 }
 
 export async function dunningMailDraft(dunningId: string, senderName = "") {
@@ -326,19 +256,6 @@ async function loadQuote(id: string) {
   const nachfolger = await replacedByNumber(id);
   if (nachfolger) throw new MailError(`Das Angebot ist ersetzt durch ${nachfolger}; sende die jüngste Revision.`);
   return quote;
-}
-
-function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValues<"angebot"> {
-  const t = texts(quote.language, quote.currency);
-  const date = quote.language === "en" ? t.date : datumDeutsch;
-  return {
-    nummer: quote.number ?? "",
-    datum: date(quote.issueDate),
-    gueltig: date(quote.validUntil),
-    // In der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
-    betrag: t.money(quote.gross),
-    ...kundenNamen(quote.buyer),
-  };
 }
 
 /** Vorschlag für das Formular beim Angebot */
