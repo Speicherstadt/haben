@@ -136,6 +136,7 @@ export async function adoptForeignCorrectionFile(
       const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, original.contactId!));
       if (!contact) throw new InvoiceError("Der Kunde der Rechnung fehlt.");
       // Die Korrektur erbt die Kostenstellen der Rechnung, auch archivierte
+      // Nicht entfernen: sperrt sie vor dem ersten Audit-Eintrag, sonst Deadlock mit dem, der eine gerade ändert (#1978)
       await prepareCostCenterCodes(tx, [kostenstellen]);
       // Nach der Sperre der Rechnung, vor dem ersten Schreiben: Nummernkreis, dann Hash-Kette (#2569)
       const numbering = await raiseCounterForForeignNumber(tx, input.number, input.issueDate);

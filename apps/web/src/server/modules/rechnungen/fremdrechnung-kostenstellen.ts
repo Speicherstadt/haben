@@ -31,6 +31,8 @@ export async function zugeordnetePositionen(
   lines: RebuiltInvoice["lines"],
   { kost1Id, kost2Id }: CostCenterAssignment,
 ): Promise<RebuiltInvoice["lines"]> {
+  // Der Rückgabewert bleibt ungenutzt, die Zeile nicht: Sie sperrt vor dem ersten Audit-Eintrag, sonst verklemmt sich (Deadlock),
+  // wer die Kostenstelle gerade ändert (#1978), und lehnt eine inzwischen archivierte ab
   await loadCostCenterCodes(tx, { kost1Id, kost2Id });
   return lines.map((line) => ({ ...line, kost1Id, kost2Id }));
 }

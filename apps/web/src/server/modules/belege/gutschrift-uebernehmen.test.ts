@@ -96,14 +96,20 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift aus dem Beleg übernehmen (Postgre
   }
 
   /** Je Kostenstelle eine Position am Beleg */
-  async function positionen(documentId: string, ...kost1Ids: string[]) {
+  const positionen = (documentId: string, ...kost1Ids: string[]) =>
+    positionenMit(
+      documentId,
+      kost1Ids.map((kost1Id) => ({ kost1Id, kost2Id: null })),
+    );
+
+  async function positionenMit(documentId: string, zuordnungen: { kost1Id: string | null; kost2Id: string | null }[]) {
     const { schreibePositionen } = await import("./positionen.ts");
-    const position = { category: "sonstiges" as const, ownAccountId: null, kost2Id: null, taxRate: 1900 as const, net: -451, tax: -86, originalNet: null };
+    const position = { category: "sonstiges" as const, ownAccountId: null, taxRate: 1900 as const, net: -451, tax: -86, originalNet: null };
     await withActor(actor, (tx) =>
       schreibePositionen(
         tx,
         documentId,
-        kost1Ids.map((kost1Id) => ({ ...position, kost1Id, description: "" })),
+        zuordnungen.map((zuordnung) => ({ ...position, ...zuordnung, description: "" })),
       ),
     );
   }
@@ -116,6 +122,16 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift aus dem Beleg übernehmen (Postgre
     const pv = await kostenstelle("PV_1");
     await positionen(id, pv, pv);
     expect(await vorschlag(id)).toMatchObject({ kost1Id: pv, kost2Id: null, warnings: expect.any(Array) });
+  });
+
+  it("schlägt auch KOST2 vor, die alle Positionen des Belegs tragen, wenn KOST1 verschieden ist (#3806)", async () => {
+    const id = await beleg();
+    const kost2Id = await kostenstelle("PROJEKT", "kost2");
+    await positionenMit(id, [
+      { kost1Id: await kostenstelle("PV_1"), kost2Id },
+      { kost1Id: await kostenstelle("BERATUNG"), kost2Id },
+    ]);
+    expect(await vorschlag(id)).toMatchObject({ kost1Id: null, kost2Id });
   });
 
   it("lässt das Feld leer, wenn der Beleg verschiedene Kostenstellen trägt (#3806)", async () => {

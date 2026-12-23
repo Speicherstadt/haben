@@ -1,7 +1,7 @@
 import { buildEInvoice } from "@haben/dokumente";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
@@ -162,6 +162,64 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen an Rechnungen aus dem Fremdsyst
     expect(await stand(b)).toEqual({ beratung: LEER, pv: { gewinn: 129_700, zahllast: 19_700 } });
     await erstatten(korrektur.id, "2026-10-25", -11_900);
     expect(await stand(b)).toEqual({ beratung: LEER, pv: { gewinn: 117_800, zahllast: 17_800 } });
+  });
+
+  it("die Korrektur erbt auch KOST2 der Rechnung, inzwischen archiviert", async () => {
+    await firma("SKR04", "soll");
+    const b = await betriebe();
+    await uebernehmen({ kost1Id: b.kost1Id, kost2Id: b.kost2Id });
+    await kst.setCostCenterArchived(actor, b.kost2Id, true);
+    const { id } = await korrigieren();
+    expect(await sql`select kost1_id, kost2_id from invoice_lines where invoice_id = ${id}`).toEqual([{ kost1_id: b.kost1Id, kost2_id: b.kost2Id }]);
+    // Erlös 19 % (SKR04 4400): 1.000,00 € der Rechnung abzüglich 100,00 € der Korrektur, alles beim Projekt
+    expect((await saldoJeKost()).filter((zeile) => zeile.account === "4400")).toEqual([{ account: "4400", kost1: "PV_1", kost2: "PROJEKT", saldo: -90_000 }]);
+  });
+
+  /*
+   * Reihenfolge der Sperren (#1978): Wer eine Kostenstelle ändert, hält ihre Zeile und wartet dann auf die Hash-Kette. Die Übernahme
+   * sperrt sie deshalb, bevor sie selbst ins Audit-Log schreibt, sonst bräche eine Seite ab (wie in api/belege-kostenstelle.test.ts).
+   */
+  describe("während jemand die Kostenstelle ändert", () => {
+    /** Wie renameCostCenter und setCostCenterArchived: erst die Zeile sperren, dann ändern; dazwischen wartet `aktion` auf die Zeile */
+    async function beimAendern<T>(id: string, archivieren: boolean, aktion: () => Promise<T>): Promise<T> {
+      let laeuft: Promise<T> | undefined;
+      await sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'test:andere', true)`;
+        const [backend] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        await tx`select id from cost_centers where id = ${id} for update`;
+        laeuft = aktion();
+        laeuft.catch(() => {});
+        await vi.waitFor(
+          async () => expect(await tx`select pid from pg_locks where not granted and ${backend!.pid} = any(pg_blocking_pids(pid))`).not.toHaveLength(0),
+          { timeout: 10_000, interval: 20 },
+        );
+        if (archivieren) await tx`update cost_centers set archived_at = now(), updated_at = now() where id = ${id}`;
+        else await tx`update cost_centers set name = 'Photovoltaik B', updated_at = now() where id = ${id}`;
+      });
+      return laeuft!;
+    }
+
+    it("kommt die Übernahme der Rechnung durch", async () => {
+      await firma("SKR03", "soll");
+      const b = await betriebe();
+      const { id } = await beimAendern(b.kost1Id, false, () => uebernehmen({ kost1Id: b.kost1Id }));
+      expect(await sql`select distinct kost1_id from invoice_lines where invoice_id = ${id}`).toEqual([{ kost1_id: b.kost1Id }]);
+    });
+
+    it("lehnt die Übernahme eine gerade archivierte ab", async () => {
+      await firma("SKR03", "soll");
+      const b = await betriebe();
+      await expect(beimAendern(b.kost1Id, true, () => uebernehmen({ kost1Id: b.kost1Id }))).rejects.toThrow("Die Kostenstelle „PV_1“ ist archiviert.");
+      expect(await sql`select 1 from invoices`).toHaveLength(0);
+    });
+
+    it.each(["Storno", "Korrektur"] as const)("kommt die Übernahme durch: %s", async (art) => {
+      await firma("SKR03", "soll");
+      const b = await betriebe();
+      await uebernehmen({ kost1Id: b.kost1Id });
+      const { id } = await beimAendern(b.kost1Id, false, art === "Storno" ? stornieren : korrigieren);
+      expect(await sql`select distinct kost1_id from invoice_lines where invoice_id = ${id}`).toEqual([{ kost1_id: b.kost1Id }]);
+    });
   });
 
   it.each([
