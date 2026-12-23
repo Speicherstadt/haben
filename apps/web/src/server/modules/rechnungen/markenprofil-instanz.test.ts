@@ -119,5 +119,9 @@ describe.skipIf(!testDatabaseUrl)("Markenprofil mit dem Zugang der Instanz (Post
       { transport: "instance", templates: { "rechnung:de": { subject: "Unsere Rechnung", body: "Danke" } } },
     ]);
     expect(await invoiceMail.invoiceMailDraft(rechnung)).toMatchObject({ subject: "Rechnung vom Studio", body: "Danke" });
+    // Alles oder nichts: Mit einem unbekannten Profil bleiben auch die Vorlagen der Firma, wie sie waren
+    const unbekannt = { id: "99999999-9999-4999-8999-999999999999", templates: {} };
+    await expect(mail.saveMailTemplates(actor, { templates: {}, namedTemplates: [], marken: [unbekannt] })).rejects.toThrow("Markenprofil");
+    expect((await invoiceMail.invoiceMailDraft(rechnung)).body).toBe("Danke");
   });
 });

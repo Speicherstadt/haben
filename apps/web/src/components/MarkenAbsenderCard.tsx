@@ -69,9 +69,8 @@ export function MarkenAbsenderCard({ profile, zugang, companyName }: { profile: 
       <h2 id="marken-absender-heading">Absender je Markenprofil</h2>
       <p className="small muted" style={{ margin: 0 }}>
         {zugang.managed
-          ? "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Namen hinaus, Antworten an ihre Adresse. Die Absenderadresse gibt die Konfiguration der Instanz vor. "
-          : "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Absender hinaus, über den Zugang oben. Dafür muss dein E-Mail-Anbieter die Adresse für diesen Zugang erlauben. Lehnt er sie ab, sendet Haben nichts; manche Anbieter setzen aber ohne Meldung die Adresse des Zugangs ein. Sieh deshalb in der Test-Mail nach, wer als Absender dasteht. "}
-        Erinnerungen an Fristen behalten den Absender von oben.
+          ? "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Namen hinaus. Die Absenderadresse gibt die Konfiguration der Instanz vor; trag deshalb ein, wohin Antworten gehen. Erinnerungen an Fristen behalten den Absender der Instanz."
+          : "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Absender hinaus, über den Zugang oben. Dafür muss dein E-Mail-Anbieter die Adresse für diesen Zugang erlauben. Lehnt er sie ab, sendet Haben nichts; manche Anbieter setzen aber ohne Meldung die Adresse des Zugangs ein. Sieh deshalb in der Test-Mail nach, wer als Absender dasteht. Erinnerungen an Fristen behalten den Absender von oben."}
       </p>
       <AbsenderTabelle profile={profile} firma={firma} busy={busy} onBearbeiten={setOffen} onTest={testen} />
       {offen && (
