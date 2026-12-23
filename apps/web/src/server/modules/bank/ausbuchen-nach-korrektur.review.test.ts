@@ -159,6 +159,22 @@ describe.skipIf(!testDatabaseUrl)("Review #2360: Ausbuchen nach Korrektur, Randf
     expect((await u.bank.cashInvoiceCandidates()).find((c) => c.id === r.id)).toMatchObject({ offeneKorrektur: true });
   }, 60_000);
 
+  it("Bareinnahme bei offener Korrektur auf dem Weg, den die Kasse nennt: Geld eintragen, verrechnen, nur der Rest wird Skonto", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const r = await rechnung(u, [
+      { netto: 10_000, satz: 1900 },
+      { netto: 10_000, satz: 700 },
+    ]);
+    const k = await korrektur(u, r.id, [{ netto: -5_000, satz: 1900 }], { datum: "2026-09-10" });
+    await u.bank.createCashInvoiceEntry(actor, { invoiceId: r.id, date: "2026-10-03", amount: 15_000, text: "bar" }, "2026-10-15");
+    await u.invoices.settleInvoices(actor, { invoiceId: r.id, counterInvoiceId: k.id, amount: 5_950, date: "2026-10-04", note: "Korrektur" });
+    // 226,00 − 150,00 bar − 59,50 verrechnet
+    await u.bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-04" });
+    expect((await gebuchteAnteile(u, r.id)).amount).toBe(1_650);
+    expect((await u.bank.ausbuchbarerRest(r.id)).offen).toBe(0);
+    await pruefeInvarianten(u, r.id);
+  }, 60_000);
+
   it("Bankabgleich, Teilzahlung mit Forderungsausfall für den ganzen Rest nach offener Korrektur: abgewiesen mit dem möglichen Betrag", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const r = await rechnung(u, [
