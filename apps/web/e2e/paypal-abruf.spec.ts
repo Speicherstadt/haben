@@ -9,10 +9,10 @@ import { gehe } from "./warten.ts";
 /**
  * PayPal über die Transaction Search (#1512) in eigener, leerer Datenbank (Projekt „paypal-abruf“, e2e/durchlaeufe.ts):
  * über die geführte Einrichtung (#1951) Zugang prüfen, speichern und zum ersten Mal abrufen, den Anfangsbestand eintragen
- * (#2503), erneut abrufen ohne Dubletten, entfernen. Nur der Server dieses Durchlaufs fragt
- * die nachgebaute API unten (PAYPAL_API_URL in playwright.config.ts). Sie kennt nur die Client-ID unten und liefert eine
- * Zahlung mit Gebühr und eine Abbuchung per Hand (T0403), später eine zweite Zahlung: Am Konto eingeschaltet, bucht Haben
- * dann die Gebühren ohne Klick (#3607).
+ * (#2503), erneut abrufen ohne Dubletten (an der Verbindung, im Seitenkopf der Bankseite und mit „Alle abrufen“, #2099),
+ * entfernen. Nur der Server dieses Durchlaufs fragt die nachgebaute API unten (PAYPAL_API_URL in playwright.config.ts). Sie
+ * kennt nur die Client-ID unten und liefert eine Zahlung mit Gebühr und eine Abbuchung per Hand (T0403), später eine zweite
+ * Zahlung: Am Konto eingeschaltet, bucht Haben dann die Gebühren ohne Klick (#3607).
  */
 
 test.describe.configure({ mode: "serial" });

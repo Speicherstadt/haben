@@ -11,7 +11,8 @@ import { gehe } from "./warten.ts";
  * nach: FinTS 3.0 mit PIN/TAN, chipTAN und pushTAN, zwei Konten, Umsätze als MT940. Verbunden wird über „Konto
  * verbinden › Bank hinzufügen › FinTS“. Die Verbindungen stehen auf der Seite Verbindungen je Konto in einer Zeile mit
  * „Jetzt abrufen“ und `⋯` (Zugang ändern, Trennen); Formular, Schritte der Bank und Meldungen im Bereich „Automatischer
- * Abruf“ darüber (#1951).
+ * Abruf“ darüber (#1951). Ein zweiter Abruf legt nichts doppelt an: im Seitenkopf der Bankseite, mit „Alle abrufen“ bei zwei
+ * Banken (ohne TAN) und mit „Jetzt abrufen“ am Status „Freigabe nötig“ (#2099).
  */
 
 test.describe.configure({ mode: "serial" });
