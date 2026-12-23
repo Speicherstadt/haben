@@ -119,6 +119,14 @@ const MIT_NAMEN: [string, Letterhead][] = [
       layout: { id: "atelier", optionen: { fuss: "unten" } },
     },
   ],
+  [
+    "Atelier mit Logo links, Fuß in der Randspalte",
+    {
+      logo: { data: BEISPIEL_PNG, format: "png" },
+      options: { ...DEFAULT_OPTIONS, logoPosition: "links" },
+      layout: { id: "atelier", optionen: { fuss: "rechts" } },
+    },
+  ],
 ];
 
 function blattText(pdf: Uint8Array, art = "-layout"): string | null {
@@ -138,9 +146,12 @@ const hasPdftotext = blattText(renderInvoicePdf(sampleDocument())) !== null;
 const anzahl = (pdf: Uint8Array, gesucht: string) => blattText(pdf)!.split(gesucht).length - 1;
 
 describe.skipIf(!hasPdftotext)("Namenszusatz im Briefkopf (#1361)", () => {
-  it.each(MIT_NAMEN)("%s: steht im Kopf und im Fuß, auf Rechnung und Mahnung", (_name, briefkopf) => {
+  it.each(MIT_NAMEN)("%s: steht im Kopf unter dem Namen und im Fuß, auf Rechnung und Mahnung", (_name, briefkopf) => {
     for (const pdf of [renderInvoicePdf({ ...rechnung(verkaeufer), ...briefkopf }), buildDunningPdf({ ...mahnung(verkaeufer), ...briefkopf })]) {
       expect(anzahl(pdf, ZUSATZ)).toBe(2);
+      // „Lindenwerk Design ·“ ist die Absenderzeile
+      const kopf = blattText(pdf)!.match(/Lindenwerk Design(?! ·)|Inh\. Max Mustermann#1/g)!;
+      expect(kopf.slice(0, 2)).toEqual(["Lindenwerk Design", ZUSATZ]);
     }
   });
 
