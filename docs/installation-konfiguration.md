@@ -137,18 +137,21 @@ HABEN_MAIL_SMTP_HOST=smtp.firma.example
 HABEN_MAIL_SMTP_PORT=465
 HABEN_MAIL_SMTP_SECURE=true
 HABEN_MAIL_SMTP_USER=rechnung@firma.example
-HABEN_MAIL_SMTP_PASSWORD_FILE=/run/secrets/haben-smtp
+HABEN_MAIL_SMTP_PASSWORD=<Passwort>
 HABEN_MAIL_FROM=Rechnung <rechnung@firma.example>
 
 HABEN_MAIL_IMAP_HOST=imap.firma.example
 HABEN_MAIL_IMAP_PORT=993
 HABEN_MAIL_IMAP_USER=belege@firma.example
-HABEN_MAIL_IMAP_PASSWORD_FILE=/run/secrets/haben-imap
+HABEN_MAIL_IMAP_PASSWORD=<Passwort>
 ```
 
 - **Versand** braucht alle sechs Angaben. `HABEN_MAIL_SMTP_SECURE=true` bedeutet direktes TLS (meist Port 465), `false` verlangt STARTTLS (587). Für `HABEN_MAIL_FROM` reicht die Adresse, dann erscheint der Firmenname beim Empfänger.
 - **Abruf** braucht die vier IMAP-Angaben im Beispiel. Haben nutzt direktes TLS, auf Port 143 STARTTLS. Mit `HABEN_MAIL_IMAP_SECURE` wählst du wie beim Versand selbst. `HABEN_MAIL_IMAP_FOLDER` legt auf Wunsch den Eingangsordner fest. Sonst wählst du ihn in Haben, anfangs gilt `INBOX`.
-- **Passwörter** dürfen auch direkt in `HABEN_MAIL_SMTP_PASSWORD` und `HABEN_MAIL_IMAP_PASSWORD` stehen. Bei Compose gib für `_FILE` den absoluten Pfad **auf dem Host** an. Compose bindet die für UID 1000 lesbare Datei nur für die App schreibgeschützt ein. Für Podman leg die [Secrets](installation.md#podman-quadlets) an und aktiviere die passenden `Secret=`-Zeilen in `haben-app.container`. Die Pfade oben gelten dann im Container.
+- **Passwörter** können statt im Klartext in Dateien stehen, mit `_FILE` am Namen:
+    - **Compose:** der absolute Pfad **auf dem Host**, etwa `HABEN_MAIL_SMTP_PASSWORD_FILE=/opt/haben/secrets/smtp`. Compose bindet die für UID 1000 lesbare Datei nur für die App schreibgeschützt ein. Fehlt sie, startet der Container nicht.
+    - **Podman:** der Pfad im Container, `/run/secrets/haben-smtp` und `/run/secrets/haben-imap`. Leg die [Secrets](installation.md#podman-quadlets) an und aktiviere die passenden `Secret=`-Zeilen in `haben-app.container`.
+- **Schlägt Versand oder Abruf fehl**, steht die Ursache nur im Server-Log, etwa `EAUTH, 535` für eine abgelehnte Anmeldung. Die Antwort des Mailservers lässt Haben weg, sie kann Zugangsdaten enthalten.
 
 ### Systemversand
 

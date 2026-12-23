@@ -11,6 +11,7 @@ test("alle Mailvorgaben erreichen über die Compose-Vorlage nur die App und Pass
   };
   const names = Object.keys(instanceMailEnv);
   const example = deployment("compose.env.example");
+  const podman = deployment("haben.env.example");
   for (const protocol of ["smtp", "imap"]) {
     const file = `HABEN_MAIL_${protocol.toUpperCase()}_PASSWORD_FILE`;
     const target = `/run/secrets/haben-${protocol}`;
@@ -20,10 +21,13 @@ test("alle Mailvorgaben erreichen über die Compose-Vorlage nur die App und Pass
     );
     expect(example).toContain(`\n${file}=\n`);
     expect(deployment("quadlet/haben-app.container")).toContain(`${file}=${target}`);
+    expect(podman).toContain(`\n# ${file}=${target}\n`);
   }
   for (const name of names) {
     expect(services.app?.environment?.[name]).toBe(`\${${name}:-}`);
     expect(example).toContain(`\n${name}=\n`);
+    // Passwörter kommen unter Podman nur aus den Secrets
+    if (!name.endsWith("_PASSWORD")) expect(podman).toContain(`\n# ${name}=`);
   }
   for (const [service, config] of Object.entries(services)) {
     if (service !== "app") expect(Object.keys(config.environment ?? {}).filter((key) => key.startsWith("HABEN_MAIL_"))).toEqual([]);
