@@ -42,6 +42,12 @@ export function Unternehmen({
           {(control) => <input {...control} name="taetigkeit" defaultValue={company.taetigkeit} placeholder="z. B. Softwareentwicklung" maxLength={100} />}
         </Field>
       </div>
+      <Field
+        label="Namenszusatz"
+        hint="Eigene Zeile unter dem Namen auf den Belegen, etwa der Inhaber zu einem Fantasienamen. ELSTER, Lohn und das Bankkonto nehmen nur den Namen."
+      >
+        {(control) => <input {...control} name="nameZusatz" defaultValue={company.nameZusatz} placeholder="z. B. Inh. Max Mustermann" maxLength={100} />}
+      </Field>
       <div className="form-row cols-2">
         <Field label="E-Mail" error={error("email")}>
           {(control) => <input {...control} name="email" type="email" value={email} onChange={(e) => onEmail(e.target.value)} autoComplete="email" />}

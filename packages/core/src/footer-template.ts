@@ -6,6 +6,7 @@ import { type FormattedTextRun, literalSpans, parseTextFormatting } from "./text
 
 const CONTACT_PLACEHOLDERS = [
   "firma",
+  "namenszusatz",
   "adresszusatz",
   "strasse",
   "plz",
@@ -32,6 +33,7 @@ export type FooterValues = Record<FooterPlaceholder, string>;
 /** Die Platzhalter am Feld jeder Spalte (PlaceholderField), die Registerangaben nur bei GmbH und UG */
 export const FOOTER_PLACEHOLDER_SPECS = {
   firma: { label: "Firmenname", group: "Anschrift und Kontakt" },
+  namenszusatz: { label: "Namenszusatz", group: "Anschrift und Kontakt" },
   adresszusatz: { label: "Adresszusatz", group: "Anschrift und Kontakt" },
   strasse: { label: "Straße und Hausnummer", group: "Anschrift und Kontakt" },
   plz: { label: "PLZ", group: "Anschrift und Kontakt" },
@@ -55,18 +57,20 @@ export const FOOTER_PLACEHOLDER_SPECS = {
 
 export const MIN_FOOTER_COLUMNS = 2;
 export const MAX_FOOTER_COLUMNS = 4;
-/** Mehr passt nicht in den unteren Rand von 34 mm (templates/rechnung.typ) */
-export const MAX_FOOTER_LINES = 5;
+/** Der untere Rand wächst mit dem Fuß (templates/rechnung.typ); mehr Zeilen nähmen den Positionen zu viel Platz */
+export const MAX_FOOTER_LINES = 6;
 export const MAX_FOOTER_TEXT = 400;
 
 export const DEFAULT_FOOTER_COLUMNS: readonly string[] = [
-  "{firma}\n{adresszusatz}\n{strasse}\n{plz} {ort}\n{email}",
+  "{firma}\n{namenszusatz}\n{adresszusatz}\n{strasse}\n{plz} {ort}\n{email}",
   "{bank}\nIBAN {iban}\nBIC {bic}",
   "Steuernummer {steuernummer}\nUSt-IdNr. {ustid}",
 ];
 
 interface FooterSeller {
   name: string;
+  /** Namenszusatz der Firma, etwa „Inh. Max Mustermann“; ohne ihn fällt die Zeile weg (#1361) */
+  nameZusatz?: string;
   /** Adresszusatz der Firma (c/o), leer = keiner; ohne ihn fällt die Zeile weg (#923) */
   adresszusatz?: string;
   strasse: string;
@@ -101,6 +105,7 @@ export function legalFooterValues(info: LegalInfo | undefined): Record<LegalPlac
 export function footerValues(seller: FooterSeller): FooterValues {
   return {
     firma: seller.name,
+    namenszusatz: seller.nameZusatz ?? "",
     adresszusatz: seller.adresszusatz ?? "",
     strasse: seller.strasse,
     plz: seller.plz,
