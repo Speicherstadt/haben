@@ -91,7 +91,7 @@ Endet der Server oder ERiC beim echten Senden ohne Antwort von ELSTER, weiß Hab
 - Die Wege über Mein ELSTER (**XML für Mein ELSTER**, **Für ELSTER kopieren**, Ausfüllliste) fehlen, damit die Abgabe nicht doppelt ankommt.
 - **Nur prüfen** und die Testübermittlung gehen weiter.
 
-So klärst du es. Ist sie nur **nicht gespeichert**, entfällt die Nachfrage: Im Dialog steht das Transferticket schon als Nachweis, du klickst nur noch **Als übermittelt vermerken**. Wieder freigeben lässt sie sich nicht, sonst ginge sie doppelt hinaus.
+So klärst du es. Ist sie nur **nicht gespeichert**, entfällt die Nachfrage: Im Dialog steht das Transferticket schon als Nachweis, du klickst nur noch **Als übermittelt vermerken**. Wieder freigeben lässt sie sich nicht, sonst ginge sie doppelt hinaus. Nur wenn Haben den gesendeten Stand nicht mehr entschlüsseln kann, etwa nach einem Wechsel des Schlüssels, fragt der Dialog wie sonst nach dem Ergebnis.
 
 1. Beim Finanzamt nachfragen, ob die Abgabe angekommen ist, bei der Zusammenfassenden Meldung beim Bundeszentralamt für Steuern.
 2. **Klären** öffnen und das Ergebnis wählen:

@@ -59,32 +59,37 @@ export interface UnklarerAusgang {
   ciphertext: Buffer;
 }
 
+/*
+ * Nitro-Plugins und SSR-Bundle haben je eine Kopie dieser Datei. Was beide teilen müssen, liegt deshalb wie in db/actor.ts auf
+ * globalThis, und einen unklaren Ausgang erkennt jede an diesem Symbol statt an der Klasse.
+ */
+const AUSGANG = Symbol.for("haben.elsterUnklar");
+
 /**
  * Beendet den Auftrag unklar statt als Fehler. Wer eine Echtübermittlung startet, reicht ihn unverändert durch: Umverpackt
  * gäbe er das Senden wieder frei.
  */
 export class UnklarError extends UserError {
-  readonly ausgang: UnklarerAusgang;
+  readonly [AUSGANG]: UnklarerAusgang;
 
   constructor(ausgang: UnklarerAusgang, options?: ErrorOptions) {
     super(ausgang.message, options);
-    this.ausgang = ausgang;
+    this[AUSGANG] = ausgang;
   }
 }
 
-/**
- * Der Auftrag, zu dem die gerade laufende Arbeit gehört; das Gateway hält an ihm fest, was es sendet (unklar.ts). Auf
- * globalThis wie in db/actor.ts, weil Nitro-Plugins und SSR-Bundle je eine Kopie dieser Datei haben: Fände das Gateway den
- * Auftrag nicht, wäre nach einem Neustart nichts zu klären.
- */
-const KEY = Symbol.for("haben.elsterAuftrag");
-const store = globalThis as { [KEY]?: AsyncLocalStorage<string> };
-store[KEY] ??= new AsyncLocalStorage<string>();
-const arbeitVon = store[KEY];
-export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore();
+const unklarerAusgang = (error: unknown) => (error instanceof Error ? (error as Partial<UnklarError>)[AUSGANG] : undefined);
 
-/** Abschlüsse, die noch nicht in der Datenbank stehen; scheitert das Speichern, holt `verwaisteAbschliessen` es damit nach */
-const offeneAbschluesse = new Map<string, Abschluss>();
+const KEY = Symbol.for("haben.elsterAuftrag");
+const store = globalThis as { [KEY]?: { arbeitVon: AsyncLocalStorage<string>; offeneAbschluesse: Map<string, Abschluss> } };
+store[KEY] ??= { arbeitVon: new AsyncLocalStorage(), offeneAbschluesse: new Map() };
+/**
+ * - `arbeitVon`: der Auftrag, zu dem die gerade laufende Arbeit gehört. Das Gateway hält an ihm fest, was es sendet
+ *   (unklar.ts); fände es ihn nicht, wäre nach einem Neustart nichts zu klären.
+ * - `offeneAbschluesse`: was noch nicht in der Datenbank steht. Scheitert das Speichern, holt `verwaisteAbschliessen` es nach.
+ */
+const { arbeitVon, offeneAbschluesse } = store[KEY];
+export const laufenderAuftrag = (): string | undefined => arbeitVon.getStore();
 
 /**
  * Startet `arbeit` im Hintergrund und gibt die ID des Auftrags zurück, sobald er angelegt ist. Läuft für `schluessel`
@@ -152,7 +157,8 @@ async function ausfuehren(arbeit: () => Promise<unknown>): Promise<Abschluss> {
   try {
     return { status: "completed", result: (await arbeit()) ?? null, ciphertext: null };
   } catch (error) {
-    if (error instanceof UnklarError) return { status: "unknown", ...error.ausgang };
+    const ausgang = unklarerAusgang(error);
+    if (ausgang) return { status: "unknown", ...ausgang };
     return { status: "error", message: userMessage(error) ?? reportInternalError("ELSTER-Auftrag", error), ciphertext: null };
   }
 }

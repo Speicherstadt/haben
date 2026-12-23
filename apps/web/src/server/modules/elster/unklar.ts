@@ -1,5 +1,5 @@
 import type { ElsterResult } from "@haben/elster";
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { decrypt, encrypt } from "../../crypto.ts";
 import { isReadOnly, withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -191,29 +191,24 @@ export const unklareUebermittlung = async (sperre: string): Promise<UnklareUeber
 const zeitpunkt = (am: Date) => `${am.toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium", timeStyle: "short" })} Uhr`;
 
 /**
- * ERiC bekam die Daten, protokolliert ist der Versuch nicht. Unter der Sendesperre heißt das: Er endete eben unklar, und sein
- * Auftrag speichert das gerade. Oder er läuft noch und verlor nur die Verbindung, die seine Sperre hielt.
+ * Lehnt das echte Senden und Vermerken ab, solange eine frühere Übermittlung derselben Abgabe unklar ist; unter der Sendesperre
+ * aufrufen. Dort zählt auch ein laufender Auftrag, den ERiC bekam und zu dem kein Protokoll steht: Er endete eben unklar und
+ * speichert das gerade, oder er läuft noch und verlor nur die Verbindung, die seine Sperre hielt.
  */
-async function ohneAntwort(sperre: string): Promise<{ titel: string | null; am: Date | null } | undefined> {
-  const j = schema.elsterJobs;
-  const [row] = await db
-    .select({ titel: j.title, am: j.handedOverAt })
-    .from(j)
-    .where(and(eq(j.lockKey, sperre), eq(j.status, "running"), isNotNull(j.handedOverAt), isNull(j.result)))
-    .limit(1);
-  return row;
-}
-
-/** Lehnt das echte Senden und Vermerken ab, solange eine frühere Übermittlung derselben Abgabe unklar ist; unter der Sendesperre aufrufen */
 export async function unklareAblehnen(sperre: string): Promise<void> {
-  // Erst die laufenden: Endet einer dazwischen unklar, findet ihn die zweite Abfrage
-  const laufend = await ohneAntwort(sperre);
-  const unklar = await unklareUebermittlung(sperre);
-  const offen = unklar ?? laufend;
+  if (!isReadOnly()) await verwaisteAbschliessen({ sendesperren: [sperre] });
+  const j = schema.elsterJobs;
+  const ohneAntwort = and(eq(j.status, "running"), isNotNull(j.handedOverAt), isNull(j.result));
+  // Eine Abfrage für beides: Sonst könnte ein Auftrag dazwischen unklar enden und keiner der zwei auffallen
+  const [offen] = await db
+    .select({ titel: j.title, am: j.handedOverAt, result: j.result })
+    .from(j)
+    .where(and(eq(j.lockKey, sperre), or(ungeklaert, ohneAntwort)))
+    .limit(1);
   if (!offen?.am) return;
   const uebermittlung = `die Übermittlung vom ${zeitpunkt(offen.am)} (${offen.titel ?? ""})`;
   const stand =
-    unklar?.grund === "nicht-gespeichert"
+    grundLaut(offen.result as ElsterAntwort | null) === "nicht-gespeichert"
       ? `ELSTER hat ${uebermittlung} angenommen, Haben konnte das aber nicht speichern.`
       : `Ob ${uebermittlung} angekommen ist, ist unklar.`;
   throw new UserError(`${stand} Kläre das zuerst an der Abgabe; lade dafür die Seite neu.`);

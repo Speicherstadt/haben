@@ -28,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
     await sql`create trigger test_langsam before update on elster_jobs for each row when (new.status <> 'running') execute function test_langsam()`;
     await sql`create function test_erste_scheitert() returns trigger language plpgsql as $$ begin
       if new.betreff = 'Erste ohne Protokoll' then raise exception 'Datenbank weg'; end if; return new; end $$`;
+    await sql`create function test_nicht_speichern() returns trigger language plpgsql as $$ begin raise exception 'Datenbank weg'; end $$`;
     await sql`create trigger test_erste_scheitert before insert on elster_messages for each row execute function test_erste_scheitert()`;
   }, 60_000);
 
@@ -49,8 +50,8 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
 
   const wartende = async () => (await sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`)[0]!.n as number;
 
-  /** ERiC antwortet auf die erste Sendung erst, wenn jemand an der Sendesperre wartet, und zwar mit `erste` */
-  function eric(erste: Partial<ElsterResult>) {
+  /** ERiC antwortet auf die erste Sendung erst, wenn jemand an der Sendesperre wartet, und zwar mit `erste`; ein Fehler kommt sofort */
+  function eric(erste: Partial<ElsterResult> | Error) {
     const fake = new EricGeprueftClient();
     const gesendet: string[] = [];
     const client: ElsterClient = {
@@ -58,6 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
       send: async (xml, ...args) => {
         gesendet.push(xml);
+        if (erste instanceof Error && gesendet.length === 1) throw erste;
         const antwort = await fake.send(xml, ...args);
         if (gesendet.length > 1) return antwort;
         await expect.poll(wartende, { timeout: 5_000 }).toBe(1);
@@ -68,6 +70,9 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
   }
 
   const starten = (schluessel: string, arbeit: () => Promise<unknown>) => elster.starteAuftrag({ schluessel, vorgang: "send", actor, arbeit });
+
+  const senden = (client: ElsterClient, betreff: string) =>
+    finanzamt.sendMessage(actor, { topic: "nachricht", betreff, text: "Bitte um Verlängerung bis Ende Februar." }, client, optionen);
 
   async function ende({ auftrag }: { auftrag: string }) {
     await expect.poll(async () => (await elster.auftragStand(auftrag)).status, { timeout: 10_000 }).not.toBe("laeuft");
@@ -81,14 +86,24 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
     ["mit Ablehnung", "Erste", { ok: false, code: 610101210, message: "Fehler im Transferheader." }, "fertig", { status: "fertig" }, 2],
   ] as const)("eine zweite Nachricht wartet auf eine Übermittlung %s", async (_name, betreff, antwort, erste, zweite, anzahl) => {
     const { client, gesendet } = eric(antwort);
-    const senden = (b: string) =>
-      finanzamt.sendMessage(actor, { topic: "nachricht", betreff: b, text: "Bitte um Verlängerung bis Ende Februar." }, client, optionen);
-    const a = await starten("a", () => senden(betreff));
+    const a = await starten("a", () => senden(client, betreff));
     await expect.poll(() => gesendet.length).toBe(1);
-    const b = await starten("b", () => senden("Zweite"));
+    const b = await starten("b", () => senden(client, "Zweite"));
     expect(await ende(a)).toMatchObject({ status: erste });
     expect(await ende(b)).toMatchObject(zweite);
     expect(gesendet).toHaveLength(anzahl);
+  });
+
+  it("ein vor dem Senden gescheiterter Auftrag, dessen Abschluss noch fehlt, sperrt die nächste Nachricht nicht", async () => {
+    const { client } = eric(new Error("ENOSPC: no space left on device"));
+    await sql`create trigger test_nicht_speichern before update on elster_jobs for each row when (new.status <> 'running') execute function test_nicht_speichern()`;
+    const a = await starten("a", () => senden(client, "Erste"));
+    // Gemeldet werden der Fehler der Arbeit und der des Abschlusses
+    await expect.poll(() => vi.mocked(console.error).mock.calls.length, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
+    await sql`drop trigger test_nicht_speichern on elster_jobs`;
+    const b = await starten("b", () => senden(client, "Zweite"));
+    expect(await ende(b)).toMatchObject({ status: "fertig" });
+    expect(await ende(a)).toMatchObject({ status: "fehler" });
   });
 
   it("ein Vermerk wartet auf eine Dauerfristverlängerung ohne Antwort und schreibt sie nicht fest", async () => {
