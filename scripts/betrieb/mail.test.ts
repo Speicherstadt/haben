@@ -40,3 +40,11 @@ test("das Manifest verlangt jeden Zugang für sich mit allen Pflichtangaben", ()
     expect(rule?.then.required).toEqual(expect.arrayContaining([...required]));
   }
 });
+
+test.each(["HABEN_MAIL_SMTP_HOST", "HABEN_MAIL_IMAP_HOST"] as const)("%s erlaubt im Manifest wie beim Start Großbuchstaben (#2758)", (key) => {
+  const host = "Mail.Firma.example";
+  expect(instanceMailEnv[key].parse(host)).toBe(host);
+  const feld = manifest().env.properties[key];
+  if (!feld || typeof feld !== "object" || !feld.pattern) throw new Error("Servermuster fehlt.");
+  expect(host).toMatch(new RegExp(feld.pattern, "u"));
+});
