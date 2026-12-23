@@ -1,8 +1,9 @@
 import { strFromU8, unzipSync } from "fflate";
 import { type BrowserContext, expect, type Locator, test, type Page } from "@playwright/test";
 import { firmenServer, PRODUKTNAME } from "./firmen-server.ts";
-import { ANONYMOUS } from "./daten.ts";
-import { ANDERE_FIRMEN, BETREIBER } from "./durchlaeufe.ts";
+import { freierPort, starteEigenenServer, warteAufServer } from "./eigener-server.ts";
+import { ANONYMOUS, USER, YEAR } from "./daten.ts";
+import { ANDERE_FIRMEN, BETREIBER, appDatabaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 
@@ -609,4 +610,44 @@ test.describe("mit 20 anderen Firmen", () => {
     await page.keyboard.press("Escape");
     await nav().getByRole("button", { name: "Seitenleiste ausklappen" }).click();
   });
+});
+
+test("Nur-Lese-Modus der Instanz: Inhaber meldet sich an, lädt das Jahresarchiv und kann keine eigene Seite speichern (#947)", async ({ browser }) => {
+  const command = process.env.E2E_SERVER_COMMAND;
+  test.skip(!command, "nur gegen den gebauten Server");
+  const port = await freierPort();
+  const adresse = `http://localhost:${port}`;
+  const server = starteEigenenServer(command!, {
+    port,
+    datenbank: appDatabaseUrlFuer("firmen", "firmen-lesen"),
+    umgebung: { HABEN_READONLY: "true", HABEN_READONLY_HINWEIS: "Die Firma zieht um." },
+  });
+  const kontext = await browser.newContext(ANONYMOUS);
+  try {
+    await warteAufServer(server, `${adresse}/login`);
+    const seite = await kontext.newPage();
+    await gehe(seite, `${adresse}/login`);
+    await seite.getByRole("button", { name: "Passwort verwenden" }).click();
+    await seite.getByLabel("E-Mail").fill(USER.email);
+    await seite.getByLabel("Passwort").fill(USER.password);
+    await seite.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+    await seite.waitForURL((url) => !url.pathname.startsWith("/login"));
+    await gehe(seite, `${adresse}/einstellungen?bereich=seiten`);
+    const hinweis = "Diese Instanz ist nur lesbar. Die Firma zieht um.";
+    await expect(seite.getByRole("note").filter({ hasText: hinweis })).toBeVisible();
+    const archiv = await kontext.request.get(`${adresse}/api/export/${YEAR}`);
+    expect(archiv.status()).toBe(200);
+    expect(unzipSync(new Uint8Array(await archiv.body()))["LIESMICH.txt"]).toBeDefined();
+    const form = seite.getByRole("form", { name: "Neue eigene Seite" });
+    await form.getByLabel("Name im Menü").fill("Probe");
+    await form.getByLabel("Adresse").fill("https://probe.example/");
+    await form.getByRole("button", { name: "Seite hinzufügen" }).click();
+    await expect(seite.getByText(hinweis, { exact: true }).last()).toBeVisible();
+    await expect(seite.getByText(hinweis, { exact: true })).toHaveCount(2);
+    await seite.reload();
+    await expect(nav(seite).getByRole("link", { name: /Probe/ })).toHaveCount(0);
+  } finally {
+    await kontext.close();
+    server.prozess.kill("SIGTERM");
+  }
 });

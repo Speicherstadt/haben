@@ -53,6 +53,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
     const s = await status.betriebsStatus({ now, ericHome: null, ericFromEnv: false, commit: null, belegeVerzeichnis: belege });
     expect(s).toEqual({
       schema: 1,
+      readonly: false,
       version: VERSION,
       commit: null,
       eric: { source: null, version: null },
