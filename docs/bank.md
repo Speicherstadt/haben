@@ -326,13 +326,13 @@ Bestätigen lässt sich ein Vorschlag nur, wenn er ohne Rückfrage buchbar ist:
 - die einfachen Arten ohne weitere Angaben: Privat, Spende, Gebühren, Mahnerlöse, gezahlte Mahngebühren und Verzugszinsen, Zinserträge;
 - bei eingeschalteten [Sphären](buchhaltung.md#sphären) eine Direktbuchung von Aufwand oder Ertrag nur mit eindeutiger KOST1 mit Sphäre. Der Vorschlag zeigt die bisher für diese Gegenseite gewählte KOST1 oder die Vorbelegung des Kontos. Kommen für diesen Vorschlag mehrere aktive KOST1 mit Sphäre infrage, buchst du den Umsatz einzeln;
 - auf einem Zahlungsdienstleister-Konto ein ganz offener Zahlungseingang, der genau zum offenen Betrag passt und einen weiteren Hinweis hat, etwa die Bestellnummer; die Gebühr bleibt offen ([Zahlungsdienstleister](bank-zahlungsdienstleister.md));
-- ein Geldtransit zwischen zwei eigenen Bankkonten, wenn es genau eine Gegenbuchung gibt ([sammelweise](#geldtransit-sammelweise)).
+- ein Geldtransit zwischen zwei eigenen Bankkonten, wenn es genau eine Gegenbuchung gibt ([sammelweise](#geldtransit-sammelweise)), und einer zum PayPal-Konto, wenn beide Seiten [dieselbe Referenz](bank-zahlungsdienstleister.md#abgleich-über-die-referenz) nennen.
 
 Steuerzahlungen, Darlehen, Voranmeldungen und Aufladungen buchst du einzeln in der Detailansicht.
 
 #### Geldtransit sammelweise
 
-„Geldtransit mit …“ steht als Vorschlag in der Zeile, wenn ihre Gegen-IBAN ein anderes eigenes Konto nennt und dort genau ein Umsatz mit umgekehrtem Betrag steht, ganz offen und höchstens fünf Tage entfernt. Nennt die Gegenbuchung ein anderes Konto, gilt sie nicht. Bestätigen bucht immer beide Umsätze, auch wenn du nur einen markiert hast; sind beide markiert, wird das Paar einmal gebucht, und die Meldung zählt die gebuchten Umsätze.
+„Geldtransit mit …“ steht als Vorschlag in der Zeile, wenn ihre Gegen-IBAN ein anderes eigenes Konto nennt und dort genau ein Umsatz mit umgekehrtem Betrag steht, ganz offen und höchstens fünf Tage entfernt. Nennt die Gegenbuchung ein anderes Konto, gilt sie nicht. Beim PayPal-Konto entscheidet statt IBAN und Tagen die gemeinsame Referenz. Bestätigen bucht immer beide Umsätze, auch wenn du nur einen markiert hast; sind beide markiert, wird das Paar einmal gebucht, und die Meldung zählt die gebuchten Umsätze.
 
 In der Detailansicht bleiben: keine oder mehrere passende Gegenbuchungen (etwa zwei gleich hohe Überträge in denselben Tagen), Konten von Zahlungsdienstleistern und Privatkonten.
 
