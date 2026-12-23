@@ -59,12 +59,33 @@ describe("ohneSteueranteile mit einem Satz, den erst die Korrektur einführt (#3
     });
   });
 
-  it("ein leerer gespeicherter Anteil bleibt leer: vor #3862 blieb kein Mix, wenn die Korrektur die ganze Rechnung umstellte", () => {
-    const rest = ohneSteueranteile(rechnung, [
-      { rate: 1900, base: 110_000, tax: 20_900 },
-      { rate: 700, base: -110_000, tax: -7_700 },
-    ]);
-    expect(recordedTaxShares(rechnung, 50_000, [], [rest])).toEqual([]);
-    expect(recordedTaxShares(rechnung, 50_000, null, [rest])).toEqual(paidTaxShares(rest, 50_000));
+  describe("gespeicherter Anteil nach einer Verrechnung", () => {
+    const falsch = computeInvoiceTotals([position(10_000, 1900)]);
+    const rest = ohneSteueranteile(falsch, paidTaxShares(korrektur, 1_200));
+
+    it("gilt auch, wenn er den weggefallenen Satz einer früheren Zahlung zurücknimmt", () => {
+      const ausgleich = settlementTaxShares(rest, 5_950, paidTaxShares(falsch, 5_950), 2_000);
+      expect(ausgleich).toEqual([
+        { rate: 700, base: 7_430, tax: 520 },
+        { rate: 1900, base: -5_000, tax: -950 },
+      ]);
+      expect(recordedTaxShares(falsch, 2_000, ausgleich, [rest])).toEqual(ausgleich);
+    });
+
+    it("ein leerer bleibt leer (vor #3862 blieb kein Mix), und der nächste gilt, obwohl er mehr trägt als seinen Betrag", () => {
+      expect(recordedTaxShares(falsch, 3_000, [], [rest])).toEqual([]);
+      const holtNach = settlementTaxShares(rest, 3_000, [], 3_000);
+      expect(recordedTaxShares(falsch, 3_000, holtNach, [rest])).toEqual(holtNach);
+      expect(recordedTaxShares(falsch, 3_000, null, [rest])).toEqual(paidTaxShares(rest, 3_000));
+    });
+
+    it("gilt nicht mit einem Satz, den kein Stand der Rechnung hat", () => {
+      expect(recordedTaxShares(falsch, 2_000, [{ rate: 0, base: 2_000, tax: 0 }], [rest])).toEqual(paidTaxShares(rest, 2_000));
+    });
+
+    it("ohne Verrechnung zählt ein leerer nicht (Anzahlungsplan)", () => {
+      expect(recordedTaxShares(falsch, 3_000, [])).toEqual(paidTaxShares(falsch, 3_000));
+      expect(recordedTaxShares(falsch, 3_000, [], [{ ...falsch }])).toEqual(paidTaxShares(falsch, 3_000));
+    });
   });
 });

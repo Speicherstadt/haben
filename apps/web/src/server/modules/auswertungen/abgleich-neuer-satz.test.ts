@@ -20,7 +20,7 @@ vi.mock("@haben/core", async (importOriginal) => {
 
 describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz (Postgres, #3862)", () => {
   const u = umgebung();
-  const { beleg, rechnung, korrektur, verrechne, zahle, kennzahlen, nichtFaellig, einnahmen } = neuerSatz(u);
+  const { beleg, rechnung, korrektur, verrechne, zahle, voranmeldung, kennzahlen, nichtFaellig, einnahmen, gesamtumsatz, genannt } = neuerSatz(u);
 
   async function wieFrueher<T>(buchen: () => Promise<T>): Promise<T> {
     version.alt = true;
@@ -35,17 +35,6 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     const id = await rechnung();
     await verrechne(id, await korrektur(id));
     return id;
-  }
-
-  async function gesamtumsatz() {
-    const { gesamtumsatzForYear } = await import("./gesamtumsatz.ts");
-    return (await gesamtumsatzForYear(2026)).included;
-  }
-
-  async function genannt(year = 2026) {
-    const { abgleichJahr, abweichungen } = await import("./abgleich.ts");
-    const { zeilen } = await abgleichJahr(year, "2026-12-31");
-    return abweichungen(zeilen).map(({ zeitraum, posten, journal, quelle }) => ({ zeitraum, posten, journal, quelle }));
   }
 
   const posten = (was: string, satz: number) => expect.stringMatching(new RegExp(`^Rechnung .+ \\(${was} nach der Verrechnung\\): Entgelt zu ${satz} %$`));
@@ -96,6 +85,38 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     expect(await genannt()).toEqual([]);
   }, 60_000);
 
+  it("Ist: ein Forderungsausfall nach einer alten Teilzahlung verdeckt deren Fehler nicht, auch nicht neu zugeordnet; alles neu gebucht stimmt", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await verrechnet();
+    const transactionId = await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+    const ausbuchen = () => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" });
+    await ausbuchen();
+    const falsch = [
+      { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 54_496, quelle: 50_000 },
+      { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 5_000 },
+    ];
+    expect(await genannt()).toEqual(falsch);
+
+    const aufheben = async () => {
+      const [zuordnung] = await u.sql<{ id: string }[]>`
+        select a.id from allocations a where a.transaction_id = ${transactionId} and a.reverses_id is null
+          and not exists (select 1 from allocations r where r.reverses_id = a.id)`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-05");
+    };
+    const zuordnen = () => u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: id, amount: 64_850 });
+    await aufheben();
+    await zuordnen();
+    expect(await genannt()).toEqual(falsch);
+
+    await aufheben();
+    const [ausbuchung] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id} and reverses_id is null`;
+    await u.bank.reverseWriteOff(actor, ausbuchung!.id, "2026-11-05");
+    await zuordnen();
+    await ausbuchen();
+    expect(await kennzahlen(10)).toEqual({ kz81: 50_000, tax81: 9_500, kz86: 5_000, tax86: 350 });
+    expect(await genannt()).toEqual([]);
+  }, 60_000);
+
   it("Ist: stellte die Korrektur die ganze Rechnung um, fehlten Steuer und Einnahme; der Abgleich nennt beides", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const id = await beleg([{ netto: 10_000, satz: 1900 }], "2026-09-01");
@@ -115,13 +136,53 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const id = await beleg([{ netto: 10_000, satz: 1900 }], "2026-09-01");
     await verrechne(id, await korrektur(id));
-    await wieFrueher(() => zahle(id, 5_350, "2026-10-05"));
-    await zahle(id, 5_350, "2026-11-05");
+    await wieFrueher(() => zahle(id, 3_000, "2026-10-05"));
+    await zahle(id, 3_000, "2026-11-05");
+    await zahle(id, 4_700, "2026-12-05");
     expect(await kennzahlen(10)).toEqual(NICHTS);
-    expect(await kennzahlen(11)).toEqual({ ...NICHTS, kz86: 10_000, tax86: 700 });
+    expect(await kennzahlen(11)).toEqual({ ...NICHTS, kz86: 5_607, tax86: 393 });
+    expect(await kennzahlen(12)).toEqual({ ...NICHTS, kz86: 4_393, tax86: 307 });
+    expect(await gesamtumsatz()).toBe(10_000);
     expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
     expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 10_000, vereinnahmteUst: 700 });
     expect(await genannt()).toEqual([]);
+  }, 60_000);
+
+  it("Ist: 0 % statt 7 %: nach einer alten Teilzahlung ergeben die Zahlungen zusammen das berichtigte Entgelt", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await beleg(
+      [
+        { netto: 100_000, satz: 1900 },
+        { netto: 10_000, satz: 700 },
+      ],
+      "2026-09-01",
+    );
+    const auf0 = await beleg(
+      [
+        { netto: -10_000, satz: 700 },
+        { netto: 10_000, satz: 0 },
+      ],
+      "2026-09-10",
+      id,
+    );
+    await verrechne(id, auf0, 700);
+    await wieFrueher(() => zahle(id, 64_500, "2026-10-05"));
+    expect(await voranmeldung(10)).toMatchObject({ kz81: 54_202, tax81: 10_298, kz86: 0, kz87: 0 });
+    await zahle(id, 64_500, "2026-11-05");
+    expect(await voranmeldung(11)).toMatchObject({ kz81: 45_798, tax81: 8_702, kz86: 0, kz87: 10_000 });
+    expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+    expect(await genannt()).toEqual([]);
+  }, 60_000);
+
+  it("Ist: auch die alte Zahlung auf eine Teilleistung wird genannt; sie hat keinen Anzahlungsplan", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await rechnung({ variant: "abschlag", advanceType: "teilleistung", serviceFrom: "2026-08-01", serviceTo: "2026-08-31" });
+    await verrechne(id, await korrektur(id));
+    await wieFrueher(() => zahle(id, 129_700, "2026-10-05"));
+    expect(await genannt()).toEqual([
+      { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 108_992, quelle: 100_000 },
+      { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 10_000 },
+    ]);
   }, 60_000);
 
   it("Ist: eine Bareinnahme von früher wird genannt, nach ihrem Storno nicht mehr", async () => {
@@ -144,6 +205,15 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
       { zeitraum: "2026-11", posten: posten("Ausbuchung", 19), journal: 108_992, quelle: 100_000 },
       { zeitraum: "2026-11", posten: posten("Ausbuchung", 7), journal: 0, quelle: 10_000 },
     ]);
+  }, 60_000);
+
+  it("Soll: ein Forderungsausfall nach einer alten Teilzahlung mindert nur seinen Anteil, nichts wird genannt", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await verrechnet();
+    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" });
+    expect(await kennzahlen(11)).toEqual({ kz81: -50_000, tax81: -9_500, kz86: -5_000, tax86: -350 });
+    expect(await genannt()).toEqual([]);
   }, 60_000);
 
   it("Ist: nicht genannt werden Zahlungen mit dem neuen Satz und Zahlungen vor der Verrechnung", async () => {

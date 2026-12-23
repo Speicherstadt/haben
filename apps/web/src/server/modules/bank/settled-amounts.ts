@@ -1,6 +1,6 @@
 // Erledigte Beträge und Steueranteile von Zahlungen und Ausbuchungen auf Rechnungen und Belege
 
-import { recordedTaxShares, settlementTaxShares, type InvoiceTotals, type TaxShare } from "@haben/core";
+import { andererMix, erfasstVorAusbuchung, recordedTaxShares, settlementTaxShares, type InvoiceTotals, type TaxShare } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTotalsById, mixeNachVerrechnungen, rechnungKost1, invoicePaymentGroup, paidByTarget, verrechnungsZeilen } from "../rechnungen/index.ts";
@@ -21,18 +21,29 @@ export async function invoiceTaxShares(tx: Tx, invoiceId: string, totals: Invoic
   return (await invoiceTaxSharesWithRecorded(tx, invoiceId, totals, amount)).shares;
 }
 
-/** Wie invoiceTaxShares, dazu die bis dahin erfassten Anteile (`recorded`), aus denen sich die KOST1-Teile des Zuwachses ergeben (#484) */
+/**
+ * Wie invoiceTaxShares, dazu die bis dahin erfassten Anteile (`recorded`), aus denen sich die KOST1-Teile des Zuwachses ergeben
+ * (#484). `ausbuchungBeiSoll`: Nur Ausbuchungen melden Umsatzsteuer, nach einer Verrechnung zählen Zahlungen mit ihrem Anteil
+ * am Rest (erfasstVorAusbuchung).
+ */
 export async function invoiceTaxSharesWithRecorded(
   tx: Tx,
   invoiceId: string,
   totals: InvoiceTotals,
   amount: number,
+  ausbuchungBeiSoll = false,
 ): Promise<{ shares: TaxShare[]; recorded: TaxShare[] }> {
   const ids = await invoicePaymentGroup(invoiceId, tx);
-  const rows = await tx.execute<{ invoice_id: string; amount: number; tax_shares: TaxShare[] | null; tax_shares_invoice_id: string | null }>(
-    sql`select invoice_id, amount, tax_shares, tax_shares_invoice_id from allocations where invoice_id in ${ids}
-        union all select invoice_id, amount, tax_shares, tax_shares_invoice_id from write_offs where invoice_id in ${ids}
-        union all select invoice_id, amount, tax_shares, tax_shares_invoice_id from cash_entries where invoice_id in ${ids}`,
+  const rows = await tx.execute<{
+    zahlung: boolean;
+    invoice_id: string;
+    amount: number;
+    tax_shares: TaxShare[] | null;
+    tax_shares_invoice_id: string | null;
+  }>(
+    sql`select true as zahlung, invoice_id, amount, tax_shares, tax_shares_invoice_id from allocations where invoice_id in ${ids}
+        union all select false, invoice_id, amount, tax_shares, tax_shares_invoice_id from write_offs where invoice_id in ${ids}
+        union all select true, invoice_id, amount, tax_shares, tax_shares_invoice_id from cash_entries where invoice_id in ${ids}`,
   );
   const settled = [...rows].reduce((sum, r) => sum + Number(r.amount), 0);
   // Verrechnungen mindern das Entgelt um den Anteil der Gegenrechnung. Die Zahlungen verteilen sich danach über den Rest,
@@ -43,7 +54,12 @@ export async function invoiceTaxSharesWithRecorded(
   const mixe = mixeNachVerrechnungen(totals, verrechnet, gegen);
   const rest = mixe[0]!;
   // Wie Voranmeldung und EÜR (recordedTaxShares): ein Anteil zählt nur für die Rechnung, für die er gerechnet ist
-  const recorded = [...rows].flatMap((r) => recordedTaxShares(totals, Number(r.amount), r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null, mixe));
+  const bisher = [...rows].map((r) => ({
+    zahlung: r.zahlung,
+    amount: Number(r.amount),
+    shares: recordedTaxShares(totals, Number(r.amount), r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null, mixe),
+  }));
+  const recorded = ausbuchungBeiSoll && andererMix(totals, rest) ? erfasstVorAusbuchung(rest, bisher) : bisher.flatMap((b) => b.shares);
   return { shares: settlementTaxShares(rest, settled, recorded, amount), recorded };
 }
 

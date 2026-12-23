@@ -204,18 +204,20 @@ async function rechnungAusbuchen(
   if (vorgegebeneAnteile && vorgegebeneAnteile.reduce((sum, s) => sum + s.base + s.tax, 0) !== amount) {
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }
+  const versteuerung = await invoicePostingMode(invoice, tx);
   const { shares: berechnet, recorded } = await invoiceTaxSharesWithRecorded(
     tx,
     invoice.id,
     vorgegebeneAnteile ? totals : await restNachKorrekturen(tx, invoice.id, totals, korrekturen),
     amount,
+    versteuerung === "soll",
   );
   const taxShares = vorgegebeneAnteile ?? berechnet;
   const kost1 = await rechnungKost1(tx, invoice.id, recorded, taxShares);
   const lines = await zeilenZurRechnung(
     tx,
     invoice,
-    invoiceWriteOffPosting(input.kind, totals, amount, company.kontenrahmen, await invoicePostingMode(invoice, tx), invoice.taxTreatment, taxShares, kost1),
+    invoiceWriteOffPosting(input.kind, totals, amount, company.kontenrahmen, versteuerung, invoice.taxTreatment, taxShares, kost1),
   );
   const meldetag = igMinderungVorLieferung(invoice, input.date);
   return {

@@ -6,12 +6,12 @@ import { BERICHTIGT, neuerSatz, NICHTS } from "../auswertungen/test-neuer-satz.t
 
 /*
  * Eine Rechnungskorrektur berichtigt einen falschen Steuersatz und wird verrechnet (#3862, Beträge in test-neuer-satz.ts). Bei
- * Ist trägt die Zahlung dann 1.000,00 € zu 19 % und 100,00 € zu 7 % (§ 13 Abs. 1 Nr. 1 Buchst. b, § 17 Abs. 1 Satz 1 UStG),
- * nicht alles zu 19 %.
+ * Ist trägt die Zahlung dann 1.000,00 € zu 19 % und 100,00 € zu 7 % (§ 13 Abs. 1 Nr. 1 Buchst. b, § 14c Abs. 1 Satz 2
+ * mit § 17 Abs. 1 UStG), nicht alles zu 19 %.
  */
 describe.skipIf(!testDatabaseUrl)("Verrechnung einer Korrektur mit neuem Steuersatz (Postgres, #3862)", () => {
   const u = umgebung();
-  const { beleg, rechnung, korrektur, verrechne, zahle, voranmeldung, kennzahlen, nichtFaellig, einnahmen } = neuerSatz(u);
+  const { beleg, rechnung, korrektur, verrechne, zahle, voranmeldung, kennzahlen, nichtFaellig, einnahmen, gesamtumsatz, genannt } = neuerSatz(u);
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     it(`${kontenrahmen}/ist: die Zahlung trägt beide Sätze, „Umsatzsteuer nicht fällig“ steht danach auf null`, async () => {
@@ -72,6 +72,49 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung einer Korrektur mit neuem Steuers
     expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
   }, 60_000);
 
+  it("Ist: nach einer Teilzahlung vor der Korrektur und zwei danach stimmt die Summe, auch wenn der alte Satz ganz wegfällt", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await beleg([{ netto: 10_000, satz: 1900 }], "2026-09-01");
+    await zahle(id, 5_950, "2026-09-05");
+    await verrechne(id, await korrektur(id));
+    await zahle(id, 2_000, "2026-10-05");
+    expect(await kennzahlen(10)).toEqual({ kz81: -5_000, tax81: -950, kz86: 7_430, tax86: 520 });
+    await zahle(id, 2_750, "2026-11-05");
+    expect(await kennzahlen(11)).toEqual({ ...NICHTS, kz86: 2_570, tax86: 180 });
+    expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 10_000, vereinnahmteUst: 700 });
+    expect(await gesamtumsatz()).toBe(10_000);
+    expect(await genannt()).toEqual([]);
+  }, 60_000);
+
+  it("Soll: nach einer Teilzahlung vor der Korrektur mindert das Skonto nur seinen Anteil an beiden Sätzen", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await rechnung();
+    await zahle(id, 59_500, "2026-09-05");
+    await verrechne(id, await korrektur(id));
+    await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, date: "2026-10-05", amount: 702 });
+    expect(await kennzahlen(10)).toEqual({ kz81: -541, tax81: -103, kz86: -54, tax86: -4 });
+    // Der Rest von 695,00 €; zusammen der Anteil von 702,00 € an 1.297,00 €
+    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" });
+    expect(await kennzahlen(11)).toEqual({ kz81: 541 - 54_125, tax81: 103 - 10_284, kz86: 54 - 5_412, tax86: 4 - 379 });
+    expect(await genannt()).toEqual([]);
+  }, 60_000);
+
+  it("Soll: nimmt die Korrektur eine Position ganz zurück, mindert der Forderungsausfall nur den Satz, der bleibt (#877)", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await beleg(
+      [
+        { netto: 100_000, satz: 1900 },
+        { netto: 10_000, satz: 700 },
+      ],
+      "2026-09-01",
+    );
+    await zahle(id, 59_500, "2026-09-05");
+    await verrechne(id, await beleg([{ netto: -10_000, satz: 700 }], "2026-09-10", id), 10_700);
+    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-10-05" });
+    expect(await kennzahlen(10)).toEqual({ ...NICHTS, kz81: -50_000, tax81: -9_500 });
+  }, 60_000);
+
   it("Ist: nach dem Aufheben der Verrechnung bleibt die Zahlung wie gebucht", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const id = await rechnung();
@@ -110,8 +153,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung einer Korrektur mit neuem Steuers
     const id = await rechnung();
     await verrechne(id, await korrektur(id));
     await zahle(id, 129_700, "2026-10-05");
-    const { gesamtumsatzForYear } = await import("../auswertungen/gesamtumsatz.ts");
-    expect((await gesamtumsatzForYear(2026)).included).toBe(110_000);
+    expect(await gesamtumsatz()).toBe(110_000);
   }, 60_000);
 
   it("Gesamtumsatz: fällt durch die Korrektur ein Satz weg, zählt das gebuchte Entgelt, nicht der Anteil an der vollen Rechnung (#877)", async () => {
@@ -126,7 +168,6 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung einer Korrektur mit neuem Steuers
     await verrechne(id, await beleg([{ netto: -10_000, satz: 700 }], "2026-09-10", id), 10_700);
     await zahle(id, 119_000, "2026-10-05");
     expect(await kennzahlen(10)).toEqual({ ...NICHTS, kz81: 100_000, tax81: 19_000 });
-    const { gesamtumsatzForYear } = await import("../auswertungen/gesamtumsatz.ts");
-    expect((await gesamtumsatzForYear(2026)).included).toBe(100_000);
+    expect(await gesamtumsatz()).toBe(100_000);
   }, 60_000);
 });

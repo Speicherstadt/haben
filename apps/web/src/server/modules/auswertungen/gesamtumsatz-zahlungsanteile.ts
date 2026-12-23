@@ -27,13 +27,15 @@ function receiptShares(
   if (previous && previous.payment.invoiceId === payment.invoiceId && previous.payment.amount === -payment.amount) {
     return { shares: previous.shares.map((row) => ({ rate: row.rate, base: -row.base, tax: -row.tax })), basisSource: previous.basisSource };
   }
-  // Ein leerer Anteil (recordedTaxShares) nennt kein Entgelt; geflossen ist es trotzdem
-  const stored = payment.taxSharesInvoiceId === payment.invoiceId && payment.taxShares?.length ? payment.taxShares : null;
-  // Nach einer Verrechnung passt der gespeicherte Anteil zum Rest, nicht mehr zur vollen Rechnung (#877, #3862)
-  const checked = recordedTaxShares(totals, payment.amount, stored, mixe);
-  return checked === stored
-    ? { shares: checked, basisSource: "stored" as const }
-    : { shares: settlementTaxShares(totals, settled, recorded, payment.amount), basisSource: "derived" as const };
+  const stored = payment.taxSharesInvoiceId === payment.invoiceId ? payment.taxShares : null;
+  // Nach einer Verrechnung passt der gespeicherte Anteil zum Rest, nicht mehr zur vollen Rechnung (#877, #3862). Ein leerer
+  // nennt kein Entgelt, geflossen ist es trotzdem: Er zählt wie ein fehlender, und wer ihn nachholt, nur mit dem Unterschied
+  const vollstaendig = stored?.reduce((sum, row) => sum + row.base + row.tax, 0) === payment.amount ? stored : null;
+  if (vollstaendig && recordedTaxShares(totals, payment.amount, vollstaendig, mixe) === vollstaendig) {
+    return { shares: vollstaendig, basisSource: "stored" as const };
+  }
+  const mix = stored?.length ? (mixe?.[0] ?? totals) : totals;
+  return { shares: settlementTaxShares(mix, settled, recorded, payment.amount), basisSource: "derived" as const };
 }
 
 /** Gespeicherte Anteile bleiben maßgeblich. Fehlen sie, wird nur der Zahlungsanteil aus den unveränderten Steuerzeilen
