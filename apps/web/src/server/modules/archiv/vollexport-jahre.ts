@@ -49,17 +49,17 @@ export async function jahreMitDaten(now: Date): Promise<number[]> {
 /**
  * Jahre mit Zeilen im Anlagenverzeichnis oder bei den geleasten Fahrzeugen, auch ohne gebuchte AfA: das erste jeder Anlage
  * und danach bis zum laufenden. Ob ein Jahr Zeilen hat, folgt aus dem Abschreibungsplan, deshalb fragt die Suche dieselben
- * Funktionen wie das Archiv. Sie zählen nach Wirtschaftsjahren, benannt nach dem Ende: Beginnt es im Juli, steht ein Kauf vom
- * August 2026 im Archiv 2027. Alles andere im Archiv zählt nach Kalenderjahren (jahr.ts).
+ * Funktionen wie das Archiv. Anlagen zählen nach Wirtschaftsjahren, benannt nach dem Ende: Beginnt es im Juli, steht ein Kauf
+ * vom August 2026 im Archiv 2027. Fahrzeuge und alles andere im Archiv zählen nach Kalenderjahren (jahr.ts).
  */
 async function jahreMitAnlagen(heute: string): Promise<number[]> {
-  const beginne = await db.execute<{ tag: string }>(sql`
-    select coalesce(opening_date, acquisition_date)::text as tag from assets
-    union select coalesce(opening_date, lease_start)::text from leased_vehicles`);
+  const beginne = await db.execute<{ tag: string; anlage: boolean }>(sql`
+    select coalesce(opening_date, acquisition_date)::text as tag, true as anlage from assets
+    union select coalesce(opening_date, lease_start)::text, false from leased_vehicles`);
   if (beginne.length === 0) return [];
   const einstellung = wirtschaftsjahrEinstellung(await loadCompany());
   const jahrDes = (tag: string) => wirtschaftsjahrZu(tag, einstellung).jahr;
-  const erste = beginne.map(({ tag }) => jahrDes(tag));
+  const erste = beginne.map(({ tag, anlage }) => (anlage ? jahrDes(tag) : kalenderjahr(tag)));
   const jahre = [...erste];
   for (const jahr of jahreVonBis(Math.max(ERSTES_JAHR, Math.min(...erste)), jahrDes(heute))) {
     if ((await assetsOfYear(jahr)).length > 0 || (await vehiclesOfYear(jahr)).length > 0) jahre.push(jahr);

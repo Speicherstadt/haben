@@ -82,16 +82,15 @@ async function firmendatenPruefen(): Promise<void> {
 }
 
 /** Meist ein Tippfehler in einem Datum. Das Jahr gilt als gescheitert: Wer danach die Instanz löscht, muss davon wissen */
-const ausserhalb = (jahr: number, now: Date): JahresErgebnis => ({
-  jahr,
-  datei: exportFilename(jahr, now),
-  fehler: new UserError(
-    `Von selbst schreibt der Befehl nur die Jahre ${ERSTES_JAHR} bis ${LETZTES_JAHR}. Meist steckt ein Tippfehler in einem Datum; das Archiv bekommst du mit --jahr ${String(jahr).padStart(4, "0")}.${
-      // Nur das erste Jahr ist bekannt: Der Lauf sucht die Jahre einer Anlage erst ab ERSTES_JAHR
-      jahr < ERSTES_JAHR ? ` Eine Anlage oder ein geleastes Fahrzeug von damals steht auch in den Jahren danach bis ${ERSTES_JAHR - 1}.` : ""
-    }`,
-  ),
-});
+const ausserhalb = (jahr: number, now: Date): JahresErgebnis => ({ jahr, datei: exportFilename(jahr, now), fehler: new UserError(ausserhalbGrund(jahr)) });
+
+function ausserhalbGrund(jahr: number): string {
+  // Wie bei --jahr (vollexport-cli.ts)
+  if (jahr > 9998) return "Dieses Archiv kann Haben nicht erstellen, auch nicht mit --jahr. Meist steckt ein Tippfehler in einem Datum.";
+  // Nur das erste Jahr ist bekannt: Der Lauf sucht die Jahre einer Anlage erst ab ERSTES_JAHR
+  const anlage = jahr < ERSTES_JAHR ? ` Eine Anlage oder ein geleastes Fahrzeug von damals steht auch in den Jahren danach bis ${ERSTES_JAHR - 1}.` : "";
+  return `Von selbst schreibt der Befehl nur die Jahre ${ERSTES_JAHR} bis ${LETZTES_JAHR}. Meist steckt ein Tippfehler in einem Datum; das Archiv bekommst du mit --jahr ${String(jahr).padStart(4, "0")}.${anlage}`;
+}
 
 async function jahrSchreiben(ziel: string, jahr: number, now: Date): Promise<JahresErgebnis> {
   const datei = exportFilename(jahr, now);

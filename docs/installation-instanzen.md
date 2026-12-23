@@ -397,7 +397,7 @@ podman unshare chown -R 0:0 export
 ```
 
 - **Einzelne Jahre:** `--jahr 2025` hinter dem Ordner, auch mehrfach (`--jahr 2025 --jahr 2026`).
-- **Jahre vor 2000 oder nach 2100:** Meist steckt ein Tippfehler in einem Datum. Der Befehl schreibt sie nicht von selbst, nennt sie auf stderr und endet mit 1. Mit `--jahr 0202` bekommst du das Archiv trotzdem, in einem eigenen Ordner. Hast du eine Anlage von vor 2000 ohne Übernahmestand erfasst, steht sie auch in den Jahren danach bis 1999; hol dir diese ebenso.
+- **Jahre vor 2000 oder nach 2100:** Meist steckt ein Tippfehler in einem Datum. Der Befehl schreibt sie nicht von selbst, nennt sie auf stderr und endet mit 1. Mit `--jahr 0202` bekommst du das Archiv trotzdem, in einem eigenen Ordner; nur für das Jahr 9999 geht es nicht. Hast du eine Anlage von vor 2000 ohne Übernahmestand erfasst, steht sie auch in den Jahren danach bis 1999; hol dir diese ebenso.
 - **Nichts wird überschrieben:** Liegt im Ordner schon ein Archiv vom selben Tag oder eine `PRUEFSUMMEN.txt`, bricht der Befehl vorher ab. Nimm für jeden Lauf einen leeren Ordner.
 - **Nach einem harten Abbruch,** etwa bei Stromausfall oder `docker kill`, kann eine unfertige `….zip.teil` liegen bleiben. Du kannst sie löschen. Nach Strg+C räumt der Befehl sie selbst weg; fertige Archive bleiben, nur `PRUEFSUMMEN.txt` fehlt.
 - **Fehlende Dateien:** Lässt sich ein Beleg nicht lesen, entsteht das Archiv trotzdem. Der Befehl nennt die Datei auf stderr, und im Archiv steht sie in `FEHLER.txt`. Der Exit-Code bleibt 0. Ein Skript prüft deshalb zusätzlich jedes ZIP: `unzip -l <Datei>.zip FEHLER.txt` endet mit 0, wenn etwas fehlt.
