@@ -1,6 +1,8 @@
 import type { ExpenseCategory } from "@haben/core";
+import { buildEInvoice } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { sampleDocument, sampleSeller } from "../../../../../../packages/dokumente/src/samples.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
 import { mitKontierung } from "./test-kontierung.ts";
@@ -68,8 +70,8 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
     return id;
   }
 
-  /** Lädt einen Beleg hoch, den die gemockte KI mit diesen Zeilen und der Kategorie „sonstiges“ ausliest */
-  async function ausgelesen(beschreibungen: string[], over: Partial<Felder> = {}) {
+  /** Die gemockte KI liest als Nächstes diese Zeilen mit je 10,00 € netto und die Kategorie „sonstiges“ aus */
+  function kiLiest(beschreibungen: string[], over: Partial<Felder> = {}) {
     const netto = beschreibungen.length * 1_000;
     vi.mocked(extraction.extractDocument).mockResolvedValueOnce({
       extraction: { quelle: "test" } as unknown as import("./extraction.ts").Extraction,
@@ -87,6 +89,11 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
         ...over,
       },
     });
+  }
+
+  /** Lädt einen Beleg hoch, den die KI so ausliest */
+  async function ausgelesen(beschreibungen: string[], over: Partial<Felder> = {}) {
+    kiLiest(beschreibungen, over);
     const { id } = await documents.uploadDocument(actor, { bytes: jpeg(), filename: `n${seq}.jpg` });
     return (await documents.getDocument(id))!;
   }
@@ -148,6 +155,58 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
       ["Verkaufsprovision", "fremdleistung"],
       ["Anzeigengebühr", "fremdleistung"],
     ]);
+  });
+
+  it("auch der von Hand gewählte innergemeinschaftliche Erwerb, wenn die KI den Beleg neu ausliest", async () => {
+    await gebucht(monat(11));
+    const { document } = await ausgelesen(["Verkaufsprovision", "Anzeigengebühr"]);
+    await sql`update documents set reverse_charge = 'ig_erwerb' where id = ${document.id}`;
+    kiLiest(["Verkaufsprovision", "Anzeigengebühr 12"]);
+    await (await documents.reextractQueued(actor, document.id)).work;
+    expect(kategorien((await documents.getDocument(document.id))!)).toEqual([
+      ["Verkaufsprovision", "fremdleistung"],
+      ["Anzeigengebühr 12", "fremdleistung"],
+    ]);
+  });
+
+  it("§ 13b bucht mehrere Kategorien: Es gilt die der Position", async () => {
+    await gebucht(monat(11));
+    const neu = await ausgelesen(["Verkaufsprovision", "Anzeigengebühr"], { reverseCharge: "eu", amounts: [{ taxRate: 1900, net: 2_000, tax: 0 }] });
+    expect(kategorien(neu).map(([, kategorie]) => kategorie)).toEqual(["fremdleistung", "werbung"]);
+  });
+
+  it("die Zeilen einer E-Rechnung bekommen den Vorschlag wie die der KI", async () => {
+    await gebucht(monat(11), sampleSeller.name);
+    const rechnung = sampleDocument({
+      number: "MM-2026-12",
+      lines: ["Verkaufsprovision 12/2026", "Anzeigengebühr 12/2026"].map((description) => ({
+        description,
+        quantity: 1000,
+        unit: "Psch.",
+        unitPrice: 1_000,
+        taxRate: 1900 as const,
+      })),
+    });
+    const { id } = await documents.uploadDocument(actor, { bytes: (await buildEInvoice(rechnung)).pdf, filename: "marktplatz.pdf" });
+    const neu = (await documents.getDocument(id))!;
+    expect(neu.document.extractedBy).not.toBe("ki");
+    expect(kategorien(neu)).toEqual([
+      ["Verkaufsprovision 12/2026", "fremdleistung"],
+      ["Anzeigengebühr 12/2026", "werbung"],
+    ]);
+  }, 30_000);
+
+  it("wo Haben keine Ausgabe vorschlägt, etwa bei einer erhaltenen Gutschrift, auch keine je Position", async () => {
+    await gebucht(monat(11));
+    const { vorschlaege } = await import("./vorschlaege.ts");
+    const fields = {
+      supplierName: MARKTPLATZ.supplierName,
+      supplierUstId: "",
+      category: "sonstiges",
+      positionen: [{ description: "Anzeigengebühr", taxRate: 1900, net: 1_000 }],
+    } as unknown as Felder;
+    expect(Object.keys((await vorschlaege(fields, true, false, {})).positionen)).toEqual(["anzeigengebühr"]);
+    expect((await vorschlaege(fields, true, true, {})).positionen).toEqual({});
   });
 
   it("ein Anlagegut neben anderem hält beim Buchen an, statt still Betriebsausgabe zu werden", async () => {

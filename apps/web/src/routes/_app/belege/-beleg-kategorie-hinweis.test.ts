@@ -1,10 +1,17 @@
-import { createElement, type ReactElement } from "react";
+import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { KategorieHinweis, PositionsHinweis } from "./-beleg-kategorie-hinweis.tsx";
 import { neuePosition } from "./-beleg-positionen.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+
+/** Der erste Knopf im gerenderten Baum */
+function knopf(knoten: unknown): { onClick: () => void } | undefined {
+  if (Array.isArray(knoten)) return knoten.map(knopf).find(Boolean);
+  if (!isValidElement<{ children?: unknown; onClick: () => void }>(knoten)) return undefined;
+  return knoten.type === "button" ? knoten.props : knopf(knoten.props.children);
+}
 
 // Begründung der Kategorie an der Position (#3636): wie oft die gleiche Beschreibung bisher so gebucht wurde
 describe("Hinweis zur Kategorie einer Position (#3636)", () => {
@@ -55,5 +62,19 @@ describe("Hinweis zur Kategorie einer Position (#3636)", () => {
     expect(amBeleg([position("Anzeigengebühr"), position("Versand")])).toContain("für Positionen ohne Kategorie übernehmen");
     expect(amBeleg([position("Anzeigengebühr")])).not.toContain("übernehmen");
     expect(amBeleg([position("Anzeigengebühr")], { foreign: true })).toContain("für Positionen ohne Kategorie übernehmen");
+  });
+
+  it("„übernehmen“ setzt die Kategorie der Position, über den Positionen nur die der Positionen ohne eigenen Vorschlag", () => {
+    const eigene = position("Anzeigengebühr");
+    const versand = { ...position("Versand"), key: eigene.key + 1 };
+    const gesetzt: unknown[] = [];
+    const f = formular([eigene, versand], { updatePosition: (key, werte) => gesetzt.push([key, werte.category]) });
+    const klick = (element: ReactElement | null) => knopf(element)?.onClick();
+    klick(KategorieHinweis({ f, data: daten(5, 5) }));
+    klick(PositionsHinweis({ f, data: daten(5, 5), p: eigene, nummer: 1 }));
+    expect(gesetzt).toEqual([
+      [versand.key, "fremdleistung"],
+      [eigene.key, "werbung"],
+    ]);
   });
 });
