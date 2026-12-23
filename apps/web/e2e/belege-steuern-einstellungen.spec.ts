@@ -302,7 +302,7 @@ test("Belege per E-Mail: Postfach einrichten, Fehler beim Abruf sichtbar", async
   await card.getByLabel("Freigegebene Absender").fill("rechnung@funknetz.example, @lieferant.example");
   await card.getByLabel("Ordner für Ausgangsrechnungen").fill("Ausgang");
   await card.getByLabel("Mail im Postfach").selectOption({ label: "Unverändert lassen" });
-  await expect(card.getByText("Die Mail bleibt ungelesen im selben Ordner.")).toBeVisible();
+  await expect(card.getByText("Die Mail bleibt ungelesen im selben Ordner")).toBeVisible();
   await card.getByRole("button", { name: "Speichern" }).click();
   await expect(card.getByRole("status")).toHaveText("Postfach gespeichert.");
   await card.getByRole("button", { name: "Jetzt abrufen" }).click();

@@ -114,54 +114,55 @@ async function freeKey(base: string): Promise<string | null> {
 }
 
 /** Die Message-ID aus dem Umschlag in der Form von mailparser, das fehlende spitze Klammern ergänzt; leer, wenn die Mail keine hat */
-function messageIdAusUmschlag(raw: string | undefined): string {
+function envelopeMessageId(raw: string | undefined): string {
   const id = clean(raw ?? "").trim();
   return id && `${id.startsWith("<") ? "" : "<"}${id}${id.endsWith(">") ? "" : ">"}`;
 }
 
 /** So viele Mails schlägt eine Abfrage im Abrufprotokoll nach */
-const PROTOKOLL_BLOCK = 200;
+const LOOKUP_BATCH = 200;
 
 /** Die Mails des Blocks, die noch nicht abgelegt sind, getrennt nach neuen und schon einmal gescheiterten */
-async function nichtAbgelegt(block: MailHead[], direction: Direction) {
-  const schluessel = (head: MailHead) => {
-    const id = messageIdAusUmschlag(head.messageId);
-    return id && keyOf(id, direction);
-  };
-  const keys = [...new Set(block.map(schluessel).filter(Boolean))];
-  const rows = await db.select({ messageId: schema.inboxMessages.messageId }).from(schema.inboxMessages).where(inArray(schema.inboxMessages.messageId, keys));
-  const protokolliert = new Set(rows.map((row) => row.messageId));
-  const neu: MailHead[] = [];
-  const gescheitert: MailHead[] = [];
-  for (const head of block) {
-    const key = schluessel(head);
-    // Der erste Eintrag einer Mail hat immer den Schlüssel ohne „(nachgeholt)“ (freeKey)
-    if (!protokolliert.has(key)) neu.push(head);
-    else if (await freeKey(key)) gescheitert.push(head);
+async function notYetFiled(batch: MailHead[], direction: Direction) {
+  const keyed = batch.map((head) => {
+    const id = envelopeMessageId(head.messageId);
+    return { head, key: id && keyOf(id, direction) };
+  });
+  const { messageId, skipped, documentIds } = schema.inboxMessages;
+  const keys = [...new Set(keyed.map(({ key }) => key).filter(Boolean))];
+  const rows = await db.select({ messageId, skipped, documentIds }).from(schema.inboxMessages).where(inArray(messageId, keys));
+  const earlier = new Map(rows.map((row) => [row.messageId, row]));
+  const fresh: MailHead[] = [];
+  const failed: MailHead[] = [];
+  for (const { head, key } of keyed) {
+    // Der erste Eintrag einer Mail hat immer den Schlüssel ohne „(nachgeholt)“; nur nach einem Fehlschlag kann es weitere geben (freeKey)
+    const row = earlier.get(key);
+    if (!row) fresh.push(head);
+    else if (isRetryable(row) && (await freeKey(key))) failed.push(head);
   }
-  return { neu, gescheitert };
+  return { fresh, failed };
 }
 
 /**
  * Die ungelesenen Mails des Ordners. Mit „Unverändert lassen“ sind auch alle abgelegten ungelesen: Sie fallen hier vor dem
  * Laden weg, und gescheiterte kommen erst nach den neuen, sonst hielten 50 davon alle späteren auf.
  */
-async function* offeneMails(connection: InboxConnection, settings: InboxSettings, direction: Direction): AsyncGenerator<MailHead> {
+async function* openMails(connection: InboxConnection, settings: InboxSettings, direction: Direction): AsyncGenerator<MailHead> {
   const heads = connection.envelopes(await connection.unseen());
   if (settings.afterFetch !== "keep") return yield* heads;
-  const spaeter: MailHead[] = [];
-  const block: MailHead[] = [];
-  async function* pruefen() {
-    const { neu, gescheitert } = await nichtAbgelegt(block.splice(0), direction);
-    spaeter.push(...gescheitert);
-    yield* neu;
+  const later: MailHead[] = [];
+  const batch: MailHead[] = [];
+  async function* flush() {
+    const { fresh, failed } = await notYetFiled(batch.splice(0), direction);
+    later.push(...failed);
+    yield* fresh;
   }
   for await (const head of heads) {
-    block.push(head);
-    if (block.length === PROTOKOLL_BLOCK) yield* pruefen();
+    batch.push(head);
+    if (batch.length === LOOKUP_BATCH) yield* flush();
   }
-  yield* pruefen();
-  yield* spaeter;
+  yield* flush();
+  yield* later;
 }
 
 /** Meldung beim Verbinden: ein Server ohne STARTTLS bekommt eine verständliche Erklärung statt der englischen der Bibliothek */
@@ -246,19 +247,25 @@ function messageIdOf(mail: { messageId?: string }, bytes: Buffer) {
   return clean(mail.messageId ?? "").trim() || `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
+/** Derselbe Fehler, auch wenn darin Zahlen oder Kennungen wechseln, etwa der zufällige Name der Zwischendatei beim Speichern */
+function sameFailure(a: string | undefined, b: string): boolean {
+  const stable = (text: string) => text.replace(/[0-9a-f]{8,}|\d+/gi, "#");
+  return a !== undefined && stable(a) === stable(b);
+}
+
 /**
  * Eine Mail, an der die Verarbeitung scheitert, wird mit dem Fehler protokolliert und danach
  * als gelesen markiert. Sonst stünde sie bei jedem Abruf wieder vorn und hielte alle späteren auf. Mit „Unverändert lassen“
- * versucht jeder Abruf sie erneut; derselbe Fehler steht dann nur einmal im Protokoll.
+ * versucht jeder Abruf sie erneut; derselbe Fehler steht dann nur einmal im Protokoll, und das Ergebnis ist `repeated`.
  */
 async function recordFailure(actor: string, settings: InboxSettings, bytes: Buffer, error: unknown, direction: Direction = "eingang") {
   const mail = await simpleParser(bytes).catch(() => null);
   const from = mail?.from?.value[0];
   const base = keyOf(mail ? messageIdOf(mail, bytes) : messageIdOf({}, bytes), direction);
   const key = await freeKey(base);
-  if (!key) return;
+  if (!key) return { repeated: false };
   const reason = `${FAILED}${errorText(error)}`.slice(0, 1000);
-  if (settings.afterFetch === "keep" && (await earlierRows(base)).some((row) => row.skipped[0] === reason)) return;
+  if (settings.afterFetch === "keep" && (await earlierRows(base)).some((row) => sameFailure(row.skipped[0], reason))) return { repeated: true };
   await withActor(actor, (tx) =>
     tx
       .insert(schema.inboxMessages)
@@ -274,6 +281,7 @@ async function recordFailure(actor: string, settings: InboxSettings, bytes: Buff
       })
       .onConflictDoNothing({ target: schema.inboxMessages.messageId }),
   );
+  return { repeated: false };
 }
 
 /**
@@ -292,7 +300,7 @@ async function fetchFolder(
   const connection = await open(direction === "ausgang" ? settings.outboundFolder! : settings.folder);
   try {
     let handled = 0;
-    for await (const { uid, sender, receiptAttachment } of offeneMails(connection, settings, direction)) {
+    for await (const { uid, sender, receiptAttachment, messageId } of openMails(connection, settings, direction)) {
       if (handled >= MAX_MESSAGES) break;
       if (!senderAllowed(sender, settings.allowedSenders)) {
         result.rejected++;
@@ -303,6 +311,7 @@ async function fetchFolder(
         result.withoutReceipt = (result.withoutReceipt ?? 0) + 1;
         continue;
       }
+      handled++;
       const source = await connection.source(uid);
       let done: Awaited<ReturnType<typeof processMessage>>;
       let ok = true;
@@ -310,16 +319,20 @@ async function fetchFolder(
         done = await processMessage(actor, source, background, direction);
       } catch (failure) {
         // Lässt sich nicht einmal der Fehler speichern (Datenbank weg), bricht der Lauf ab und die Mail bleibt ungelesen
-        await recordFailure(actor, settings, source.bytes, failure, direction);
+        const { repeated } = await recordFailure(actor, settings, source.bytes, failure, direction);
+        // Ohne Message-ID kommt sie nicht hinter die neuen; zählte sie jedes Mal, hielten 50 davon alle späteren auf
+        if (repeated && !messageId) handled--;
         done = { documents: 0, duplicates: 0, skipped: 1 };
         ok = false;
       }
       // Erst nach dem Ablegen oder Protokollieren
       const problem = await settle(connection, settings, uid, source, ok);
       if (problem) problems.push(problem);
-      // Ohne Message-ID im Umschlag zeigt erst der Inhalt, dass die liegen gelassene Mail schon abgelegt ist: zählt nicht zu den 50
-      if (done || settings.afterFetch !== "keep") handled++;
-      if (!done) continue;
+      if (!done) {
+        // Ohne Message-ID im Umschlag zeigt erst der Inhalt, dass die liegen gelassene Mail schon abgelegt ist: zählt nicht zu den 50
+        if (settings.afterFetch === "keep") handled--;
+        continue;
+      }
       result.messages++;
       if (direction === "ausgang") result.outgoing = (result.outgoing ?? 0) + done.documents;
       else result.documents += done.documents;

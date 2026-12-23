@@ -243,8 +243,8 @@ function NachAbrufFelder({
       )}
       {afterFetch === "keep" && (
         <p className="small muted">
-          Die Mail bleibt ungelesen im selben Ordner. Haben merkt sich, was es abgelegt hat, und holt es nicht noch einmal. Mails, die sich nicht verarbeiten
-          lassen, versucht es bei jedem Abruf erneut. Stellst du später um, gilt die neue Auswahl auch für die Mails, die noch ungelesen im Ordner liegen.
+          Die Mail bleibt ungelesen im selben Ordner, Haben holt sie nicht noch einmal. Es holt nur ungelesene Mails: Liest du eine vor dem Abruf, setz sie
+          wieder auf ungelesen. Stellst du später um, gilt die neue Auswahl auch für die Mails, die noch ungelesen im Ordner liegen.
         </p>
       )}
       {afterFetch === "delete" && (

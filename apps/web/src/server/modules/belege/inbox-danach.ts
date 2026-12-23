@@ -49,7 +49,7 @@ export async function attachmentsStored(source: { bytes: Buffer; tooLarge: boole
  * protokolliert ist; gelöscht außerdem nur, wenn jeder Beleganhang in Haben vorliegt. Sonst bleibt sie, als gelesen markiert.
  * Scheitert das Verschieben oder Löschen (etwa wegen eines falschen Zielordners), wird die Mail gelesen markiert und der
  * Fehler zurückgegeben, damit der Abruf nicht an dieser Mail hängen bleibt. Mit „keep“ bleibt jede Mail, wie sie ist, auch eine
- * gescheiterte; der nächste Lauf erkennt sie am Abrufprotokoll (offeneMails in inbox.ts).
+ * gescheiterte; der nächste Lauf erkennt sie am Abrufprotokoll (openMails in inbox.ts).
  */
 export async function settle(
   connection: InboxConnection,
