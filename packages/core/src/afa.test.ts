@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AssetError, assetAccount, depreciationAccount, depreciationSchedule, openingDateIssue } from "./afa.ts";
+import { assetDateIssue } from "./anlagedatum.ts";
 
 const sum = (rows: { depreciation: number; disposal: number }[]) => rows.reduce((s, r) => s + r.depreciation + r.disposal, 0);
 
@@ -94,6 +95,13 @@ describe("depreciationSchedule", () => {
   it("prüft Grenzen", () => {
     expect(() => depreciationSchedule({ acquisitionDate: "2026-01-01", cost: 90_000, method: "gwg", usefulLifeMonths: null })).toThrow(AssetError);
     expect(() => depreciationSchedule({ acquisitionDate: "2026-01-01", cost: 90_000, method: "linear", usefulLifeMonths: null })).toThrow("Nutzungsdauer");
+  });
+});
+
+describe("assetDateIssue (#3804)", () => {
+  it("nimmt Tage bis Ende 2100, ein leeres Feld meldet das Formular selbst", () => {
+    for (const datum of ["2026-05-01", "2100-12-31", "", null]) expect(assetDateIssue(datum)).toBeNull();
+    for (const datum of ["2101-01-01", "9999-05-01"]) expect(assetDateIssue(datum)).toBe("Wähle einen Tag bis zum 31.12.2100.");
   });
 });
 
