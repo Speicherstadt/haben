@@ -330,6 +330,22 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
     ]);
   });
 
+  it("zwei Stornos in verschiedenen Folgemonaten: beide Zeiträume stehen da, die Berichtigung auch hinter dem späteren Storno", async () => {
+    await modul.saveEmployee(actor, null, GGF);
+    await entwuerfe(2026, 10, "2026-11-05");
+    await festschreiben();
+    await uebermitteln(2026, 11, "2026-12-03");
+    await stornierenOhneNeue("2026-12-04");
+    await entwuerfe(2026, 10, "2026-12-15");
+    await festschreiben();
+    await stornierenOhneNeue("2026-12-16");
+    expect(await zeitraeume("2026-10")).toEqual([
+      ["2026-10", false, "ohne_abrechnung", false],
+      ["2026-11", false, "berichtigung_noetig", true],
+      ["2026-12", false, "ohne_abrechnung", false],
+    ]);
+  });
+
   it("Storno über den Jahreswechsel: die Berichtigung steht im Anmeldungszeitraum des neuen Jahres", async () => {
     await modul.saveEmployee(actor, null, GGF);
     await modul.saveLstaTurnus(actor, { year: 2026, turnus: "jaehrlich" });
