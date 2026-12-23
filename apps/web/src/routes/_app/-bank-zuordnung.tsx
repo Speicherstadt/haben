@@ -51,7 +51,7 @@ export function AllocationPanel({
   const fokusNach = useFokusImPanel();
   const vonHand = useVonHandAktionen(detail, fokusNach);
   // Ein Vorschlag mit eigenem Knopf steht allein da; die übrigen Wege stehen an dessen Pfeil
-  const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed));
+  const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed) || detail.direct?.counterpart?.ueberReferenz);
   const wege = useWege(z, vorschlag, fokusNach);
   // Auf einem privaten Konto ohne Buchungsart bleibt nur die Kennzeichnung: „Zuordnen", „Direkt buchen" und „Aufteilen"
   // wären beim selben Umsatz eine zweite Aussage zum selben Vorgang — sie gelten erst, wenn die Kennzeichnung aufgehoben
@@ -171,14 +171,15 @@ function Stand({ z }: { z: Zuordnung }) {
 }
 
 /**
- * Lastschrift, Dauerbelege und der beste Treffer oder der Vorschlag ohne Rechnung. `mitKnopf`: Vorschläge mit eigenem Knopf
- * (Lastschrift, Dauerbeleg) weichen, sobald jemand anders zuordnet; alles andere bleibt stehen.
+ * Lastschrift, Dauerbelege, Geldtransit über die Referenz und der beste Treffer oder der Vorschlag ohne Rechnung. `mitKnopf`:
+ * Vorschläge mit eigenem Knopf (die ersten drei) weichen, sobald jemand anders zuordnet; alles andere bleibt stehen.
  */
 function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenuItem[]; mitKnopf: boolean }) {
   const { tx, busy, aufrufe, runAndAdvance, wahl } = z;
   const { direct } = z.detail;
   const lastschrift = mitKnopf ? z.detail.lastschrift : null;
   const dauerbelege = mitKnopf ? z.detail.dauerbelege : [];
+  const ueberReferenz = mitKnopf && direct?.counterpart?.ueberReferenz === true;
   return (
     <>
       <LastschriftVorschlag
@@ -208,15 +209,17 @@ function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenu
         }
       />
       {wahl.mode === "best" && wahl.best && <BesterTreffer best={wahl.best} gegenpartei={tx.counterpartyName} />}
-      {wahl.mode === "direct" && direct && (
+      {direct && (wahl.mode === "direct" || ueberReferenz) && (
         <DirektVorschlagKarte
           direct={direct}
+          aktion={ueberReferenz ? (knopf) => <HauptAktion punkte={punkte}>{knopf}</HauptAktion> : undefined}
           directKinds={z.optionen.directKinds}
           busy={busy}
           partners={direct.counterpart && (z.detail.privatKonto || direct.counterpart.privat) ? z.gbrPartners : null}
           onTransit={(counterpart, partnerNumber) =>
-            void z.run(() =>
-              aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber } }),
+            void runAndAdvance(
+              () => aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber } }),
+              ueberReferenz,
             )
           }
         />
