@@ -129,7 +129,7 @@ Nicht gebucht werden die Beiträge zur Berufsgenossenschaft (jährlich nach Besc
 
 ## Lohnsteuer-Anmeldung
 
-Für Zahltage im Jahr 2025 unterstützt Haben keine Lohnsteuer-Anmeldung und zeigt dafür keine Frist an. Ein Dezemberlohn mit Zahltag am 5. Januar 2026 zählt zur Anmeldung für 2026.
+Für Zahltage im Jahr 2025 kannst du die Lohnsteuer-Anmeldung in Haben nicht senden. Nachgeholte Abrechnungen mit diesen Zahltagen erzeugen keinen Eintrag in der [Fristenliste](fristen.md) für die Anmeldung.
 
 Die einbehaltene Lohnsteuer meldest du dem Finanzamt bis zum 10. nach Ablauf jedes Anmeldungszeitraums an und zahlst sie (§ 41a Abs. 1 EStG). Unter **Personal › Lohn › Lohnsteuer-Anmeldung** rechnet Haben die Anmeldung aus den festgeschriebenen Abrechnungen, prüft und sendet sie wie unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben); danach ist die [Frist](fristen.md) erledigt.
 
@@ -150,7 +150,7 @@ Die Pauschsteuer im Minijob zählt dabei nicht mit; sie geht an die Minijob-Zent
 
 ### Was in die Anmeldung geht
 
-Haben ordnet jede festgeschriebene, nicht stornierte Abrechnung nach ihrem **Zahltag** dem Anmeldungszeitraum zu, denn angemeldet wird die bei der Lohnzahlung einbehaltene Lohnsteuer (§ 41a Abs. 1 Satz 1, § 38 Abs. 3 EStG). Getrennt wird nach dem Jahr, in dem der Abrechnungsmonat endet (§ 38a Abs. 1 Satz 2 EStG): Das Gehalt für Dezember mit Zahltag im Januar steht in der Januar-Anmeldung in der Spalte „Vorjahr“.
+Haben ordnet jede festgeschriebene, nicht stornierte Abrechnung nach ihrem **Zahltag** dem Anmeldungszeitraum zu, denn angemeldet wird die bei der Lohnzahlung einbehaltene Lohnsteuer (§ 41a Abs. 1 Satz 1, § 38 Abs. 3 EStG). Getrennt wird nach dem Jahr, in dem der Abrechnungsmonat endet (§ 38a Abs. 1 Satz 2 EStG): Bei monatlicher Anmeldung steht der Dezemberlohn 2025 mit Zahltag am 5. Januar 2026 in der Januar-Anmeldung 2026 in der Spalte „Vorjahr“.
 
 | Kz | Inhalt |
 | --- | --- |
