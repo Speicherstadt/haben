@@ -1,4 +1,4 @@
-import { suggestMatches, verteileVorschlaege, type MatchTransaction, type OpenItem, type Suggestion } from "@haben/core";
+import { fuegeNachRangEin, suggestMatches, verteileVorschlaege, type MatchTransaction, type OpenItem, type Suggestion } from "@haben/core";
 import { offeneMitBetrag } from "./transaction-list.ts";
 
 type Umsatz = Omit<MatchTransaction, "kontoIban"> & { id: string; bankAccountId: string; open: number };
@@ -39,7 +39,7 @@ export function vorschlagsverteilung(items: OpenItem[], konten: readonly { id: s
 
 /**
  * Die besten drei Vorschläge der Detailansicht. Rechnungen und Belege verteilt sie wie die Liste, die keine Voranmeldungen
- * kennt; eine passende Voranmeldung kommt dazu, vor ihnen nur mit mehr Punkten.
+ * kennt; eine passende Voranmeldung kommt nach ihrem Rang dazu.
  */
 export async function vorschlaegeImDetail(
   umsatz: Umsatz,
@@ -48,7 +48,6 @@ export async function vorschlaegeImDetail(
   konten: Parameters<typeof vorschlagsverteilung>[1],
 ): Promise<Suggestion[]> {
   const posten = (await vorschlagsverteilung(items, konten)([umsatz])).get(umsatz.id) ?? [];
-  const steuer = suggestMatches({ ...umsatz, amount: umsatz.open }, voranmeldungen);
-  const steuerZuerst = (steuer[0]?.score ?? 0) > (posten[0]?.score ?? 0);
-  return (steuerZuerst ? [...steuer, ...posten] : [...posten, ...steuer]).slice(0, 3);
+  const tx = { ...umsatz, amount: umsatz.open };
+  return fuegeNachRangEin(tx, posten, suggestMatches(tx, voranmeldungen)).slice(0, 3);
 }

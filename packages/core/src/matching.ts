@@ -394,5 +394,5 @@ export * from "./matching-direkt.ts";
 export * from "./matching-eindeutig.ts";
 export * from "./matching-gruende.ts";
 export * from "./matching-rueckbuchung.ts";
-export { verteileVorschlaege } from "./matching-verteilen.ts";
+export { fuegeNachRangEin, verteileVorschlaege } from "./matching-verteilen.ts";
 export { purposeContainsNumber } from "./matching-text.ts";

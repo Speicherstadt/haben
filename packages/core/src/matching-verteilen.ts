@@ -18,10 +18,26 @@ function abstandZumBeleg({ bookingDate }: MatchTransaction, { date, dueDate }: O
 /**
  * Mehr Punkte zuerst. Bei Gleichstand stehen Belege vor Rechnungen und Voranmeldungen, unter ihnen der mit dem näheren
  * Datum (#3739): Kleine Beträge zahlt man mit der Karte am selben Tag oder kurz danach. Sonst zuerst der ältere Posten;
- * eine Zahlung vor der Rechnung steht hinter jeder späteren, bleibt als Vorkasse aber möglich.
+ * eine Zahlung vor der Rechnung steht hinter jeder späteren, bleibt als Vorkasse aber möglich. Zuletzt entscheidet die
+ * Nummer, damit die Reihenfolge nicht vom Laden abhängt.
  */
-export const trefferRang = (tx: MatchTransaction, { score, item }: Suggestion): Rang =>
-  item.type === "document" ? [-score, 0, abstandZumBeleg(tx, item), item.date] : [-score, 1, tx.bookingDate < item.date ? 1 : 0, item.date];
+export const trefferRang = (tx: MatchTransaction, { score, item }: Suggestion): Rang => [
+  -score,
+  ...(item.type === "document" ? [0, abstandZumBeleg(tx, item)] : [1, tx.bookingDate < item.date ? 1 : 0]),
+  item.date,
+  item.number,
+  item.id,
+];
+
+/** Fügt weitere Vorschläge nach ihrem Rang ein; die Reihenfolge der vorhandenen bleibt */
+export function fuegeNachRangEin(tx: MatchTransaction, vorhandene: readonly Suggestion[], weitere: readonly Suggestion[]): Suggestion[] {
+  const platz = (neuer: Suggestion) => {
+    const stelle = vorhandene.findIndex((vorschlag) => vergleicheRang(trefferRang(tx, neuer), trefferRang(tx, vorschlag)) < 0);
+    return stelle < 0 ? vorhandene.length : stelle;
+  };
+  const an = (stelle: number) => weitere.filter((neuer) => platz(neuer) === stelle);
+  return [...vorhandene.flatMap((vorschlag, i) => [...an(i), vorschlag]), ...an(vorhandene.length)];
+}
 
 const schluessel = ({ type, id }: OpenItem) => `${type}:${id}`;
 const istExakt = ({ reasons }: Suggestion) => reasons.includes(GRUND_BETRAG_EXAKT);
@@ -52,9 +68,23 @@ function vergib<T extends Umsatz>(alle: readonly MitVorschlaegen<T>[]): Vergabe<
 }
 
 /**
+ * Die Vorschläge nach dem Tausch zweier Belege, oder keiner: Der ältere Umsatz muss so gut zum neuen Beleg passen wie der
+ * bisherige, sonst verschöbe eine alte Zahlung ohne Beleg die Belege aller späteren. Keiner der beiden verliert Punkte, und
+ * der spätere bekommt nicht erst durch den Tausch einen Beleg, der nach der Zahlung datiert.
+ */
+function tausch<T extends Umsatz>(frueh: Vergabe<T>, spaet: Vergabe<T>): [Suggestion, Suggestion] | null {
+  const [vonFrueh, vonSpaet] = [frueh.vorschlag, spaet.vorschlag];
+  if (vonFrueh.item.date <= vonSpaet.item.date) return null;
+  if (vonSpaet.item.date <= spaet.tx.bookingDate && spaet.tx.bookingDate < vonFrueh.item.date) return null;
+  const fuerFrueh = frueh.vorschlaege.find(({ item }) => item === vonSpaet.item);
+  const fuerSpaet = spaet.vorschlaege.find(({ item }) => item === vonFrueh.item);
+  if (!fuerFrueh || !fuerSpaet) return null;
+  return fuerFrueh.score >= Math.max(vonFrueh.score, vonSpaet.score) && fuerSpaet.score >= vonSpaet.score ? [fuerFrueh, fuerSpaet] : null;
+}
+
+/**
  * Gleich hohe Belege in der Reihenfolge der Umsätze: Bucht die Bank immer einen Tag später, nähme sonst jeder Umsatz den
- * Beleg vom selben Tag, und der älteste Beleg bliebe für den letzten Umsatz übrig. Getauscht wird nur, wenn dabei keiner
- * der beiden Umsätze Punkte verliert.
+ * Beleg vom selben Tag, und der älteste Beleg bliebe für den letzten Umsatz übrig (`tausch`).
  */
 function entkreuze<T extends Umsatz>(vergaben: Vergabe<T>[]): void {
   const belege = vergaben.filter(({ vorschlag, genannt }) => !genannt && vorschlag.item.type === "document");
@@ -64,12 +94,8 @@ function entkreuze<T extends Umsatz>(vergaben: Vergabe<T>[]): void {
       .sort((a, b) => vergleicheRang([a.tx.bookingDate, a.tx.id], [b.tx.bookingDate, b.tx.id]));
     for (const [i, frueh] of gruppe.entries()) {
       for (const spaet of gruppe.slice(i + 1)) {
-        if (frueh.vorschlag.item.date <= spaet.vorschlag.item.date) continue;
-        const fuerFrueh = frueh.vorschlaege.find(({ item }) => item === spaet.vorschlag.item);
-        const fuerSpaet = spaet.vorschlaege.find(({ item }) => item === frueh.vorschlag.item);
-        if (!fuerFrueh || !fuerSpaet || fuerFrueh.score < frueh.vorschlag.score || fuerSpaet.score < spaet.vorschlag.score) continue;
-        frueh.vorschlag = fuerFrueh;
-        spaet.vorschlag = fuerSpaet;
+        const getauscht = tausch(frueh, spaet);
+        if (getauscht) [frueh.vorschlag, spaet.vorschlag] = getauscht;
       }
     }
   }

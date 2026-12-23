@@ -376,9 +376,11 @@ Rechts erscheint der beste Treffer als **Vorschlag**, alle Gründe stehen hinter
 
 Bei Gleichstand gewinnt unter Belegen der, dessen Datum oder Fälligkeit näher am Buchungstag liegt, bei gleichem Abstand der, der nicht nach der Zahlung datiert, danach der ältere. Belege stehen vor Rechnungen, Rechnungskorrekturen und Voranmeldungen; unter diesen gewinnt der ältere Posten.
 
-Ein Posten, dessen offenen Betrag ein Umsatz genau trifft, ohne Skonto und Korrektur, steht nur bei diesem Umsatz als Vorschlag. Hast du zweimal 13,50 € mit der Karte gezahlt, bekommt so jede Zahlung ihren eigenen Beleg, der ältere Umsatz den älteren. Gibt es nur einen Beleg, zeigt die andere Zahlung ihren nächsten Treffer, eine [Buchung ohne Rechnung](#vorschläge-ohne-rechnung-und-geldtransit) oder keinen Vorschlag. Von Hand kannst du den Posten trotzdem wählen.
+Ein Posten, dessen offenen Betrag ein Umsatz genau trifft, ohne Skonto und Korrektur, steht nur bei diesem Umsatz als Vorschlag. Hast du zweimal 13,50 € mit der Karte gezahlt, bekommt so jede Zahlung ihren eigenen Beleg. Gibt es nur einen Beleg, zeigt die andere Zahlung ihren nächsten Treffer, eine [Buchung ohne Rechnung](#vorschläge-ohne-rechnung-und-geldtransit) oder keinen Vorschlag. Von Hand kannst du den Posten trotzdem wählen.
 
-Den Posten bekommt der Umsatz mit den besseren Gründen, bei Gleichstand der mit dem näheren Belegdatum, danach der ältere. Bei Rechnungen steht eine Zahlung vor dem Rechnungsdatum hinter jeder späteren. Haben vergleicht dafür alle offenen Umsätze, auch auf anderen Konten und außerhalb des Filters. Nennt ein Umsatz die Nummer oder Referenz, geht er vor und behält seinen Vorschlag, auch wenn ein zweiter dieselbe nennt. Eine Zahlung mit Skonto oder Kursdifferenz behält ihn, wenn ihre Gründe besser sind.
+Den Posten bekommt der Umsatz mit den besseren Gründen, bei Gleichstand der mit dem näheren Belegdatum, danach der ältere. Bei Rechnungen steht bei Gleichstand eine Zahlung vor dem Rechnungsdatum hinter jeder späteren. Passen mehrere Belege gleich gut zu mehreren Umsätzen, bekommt der ältere Umsatz den älteren Beleg, außer die spätere Zahlung bekäme dadurch einen Beleg, der erst nach ihr datiert.
+
+Haben vergleicht dafür alle offenen Umsätze, auch auf anderen Konten und außerhalb des Filters. Nennt ein Umsatz die Nummer oder Referenz, geht er vor und behält seinen Vorschlag, auch wenn ein zweiter dieselbe nennt. Eine Teilzahlung und eine Zahlung mit Skonto oder Kursdifferenz behalten ihn, wenn ihre Gründe besser sind.
 
 ### Voranmeldung: Zahllast und Erstattung
 
