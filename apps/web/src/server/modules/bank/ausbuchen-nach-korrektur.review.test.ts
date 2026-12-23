@@ -152,7 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Review #2360: Ausbuchen nach Korrektur, Randf
     await u.bank.createCashEntry(actor, { kind: "einlage", date: "2026-10-01", amount: 50_000, text: "Wechselgeld" }, "2026-10-15");
     // 226,00 − 59,50 Korrektur = 166,50; bar 150,00: Ausbuchen ließen sich 16,50 €, nicht der ganze Rest von 76,00 €
     await expect(
-      u.bank.createCashInvoiceEntry(actor, { invoiceId: r.id, date: "2026-10-03", amount: 15_000, text: "bar", skonto: true }, "2026-10-15"),
+      u.bank.createCashInvoiceEntry(actor, { invoiceId: r.id, date: "2026-10-03", amount: 15_000, text: "bar", skonto: true, restBetrag: 7_600 }, "2026-10-15"),
     ).rejects.toThrow(/16,50/);
     expect((await gebuchteAnteile(u, r.id)).amount).toBe(0);
     expect(await u.sql`select id from cash_entries where invoice_id = ${r.id}`).toHaveLength(0);

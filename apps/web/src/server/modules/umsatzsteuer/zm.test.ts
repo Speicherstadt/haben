@@ -203,7 +203,7 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung (Postgres)", () => {
     await setCompany(rahmen, modus);
     kunden.clear();
     const beleg = await rechnung("2026-02-13", 40_000, { treatment: "ig_lieferung", serviceFrom: "2026-04-20" });
-    await bank.createCashInvoiceEntry(actor, { invoiceId: beleg.id, date: "2026-02-20", amount: 39_200, skonto: true }, "2026-02-20");
+    await bank.createCashInvoiceEntry(actor, { invoiceId: beleg.id, date: "2026-02-20", amount: 39_200, skonto: true, restBetrag: 800 }, "2026-02-20");
     expect((await figures.computeVatFigures({ year: 2026, month: 41 })).kz41).toBe(0);
     expect((await zm.zmOverview({ year: 2026, month: 41 })).zeilen).toEqual([]);
     expect((await figures.computeVatFigures({ year: 2026, month: 42 })).kz41).toBe(39_200);

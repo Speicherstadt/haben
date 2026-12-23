@@ -27,7 +27,7 @@ describe.skipIf(!testDatabaseUrl)("Bareinnahme mit dem angezeigten Rest als Skon
   };
 
   /** 60,00 € bar auf die Rechnung, der Rest als Skonto */
-  const kassieren = (invoiceId: string, restBetrag: number) =>
+  const kassieren = (invoiceId: string, restBetrag?: number) =>
     bank.createCashInvoiceEntry(ACTOR, { invoiceId, date: HEUTE, amount: 60_00, skonto: true, restBetrag }, HEUTE);
   const ausgebucht = async (invoiceId: string) =>
     (await sql<{ amount: number }[]>`select amount from write_offs where invoice_id = ${invoiceId}`).map((z) => Number(z.amount));
@@ -83,11 +83,11 @@ describe.skipIf(!testDatabaseUrl)("Bareinnahme mit dem angezeigten Rest als Skon
     await expect(kassieren(invoiceId, 9_00)).rejects.toThrow(/Auszubuchen wären jetzt 0,00\s€, nicht 9,00\s€/);
   });
 
-  it("ohne den angezeigten Rest nimmt die Schnittstelle des Formulars kein Skonto an", () => {
-    const angaben = { invoiceId: crypto.randomUUID(), date: HEUTE, amount: 60_00 };
-    expect(bank.cashInvoiceFormSchema.safeParse({ ...angaben, skonto: true }).error?.issues[0]?.message).toMatch(/Der Rest fehlt.*Lade die Seite neu/);
-    expect(bank.cashInvoiceFormSchema.safeParse({ ...angaben, skonto: true, restBetrag: 9_00 }).success).toBe(true);
-    expect(bank.cashInvoiceFormSchema.safeParse(angaben).success).toBe(true);
+  it("ohne den angezeigten Rest, etwa aus einem Formular von vor dem Update, wird nichts gebucht", async () => {
+    const invoiceId = await festeRechnung(100_00);
+    const vorher = await gebucht();
+    await expect(kassieren(invoiceId)).rejects.toThrow(/Der Rest fehlt.*Lade die Seite neu/);
+    expect(await gebucht()).toEqual(vorher);
   });
 
   it("abgewiesen, wenn die andere Zahlung gerade aufgehoben wird", async () => {

@@ -19,7 +19,7 @@ import { bareinnahmeSteuerSchema, bookCashIncome } from "./cash-income.ts";
  * Bankabgleich als gewährtes Skonto ausbuchen. Storno über reverseCashEntry (cash.ts).
  */
 
-export const cashInvoiceInputSchema = z.object({
+const cashInvoiceFields = z.object({
   invoiceId: z.uuid(),
   date: z.iso.date(),
   /** Cent, immer positiv: Geld kommt in die Kasse */
@@ -27,7 +27,7 @@ export const cashInvoiceInputSchema = z.object({
   text: z.string().trim().max(300).default(""),
   /** Rest der Rechnung als gewährtes Skonto ausbuchen, mit Datum der Bareinnahme (wie „Rest als Skonto“ im Bankabgleich) */
   skonto: z.boolean().default(false),
-  /** Rest, den das Formular dazu nennt (CashInvoiceFields); wäre jetzt ein anderer auszubuchen, wird nichts gebucht */
+  /** Mit Skonto Pflicht: Rest, den das Formular nennt (CashInvoiceFields); wäre jetzt ein anderer auszubuchen, wird nichts gebucht */
   restBetrag: angezeigterRest,
   /**
    * Aufteilen (#455): was der Kunde über den Rechnungsbetrag hinaus gibt, etwa Trinkgeld, als weitere Bareinnahme mit
@@ -42,13 +42,13 @@ export const cashInvoiceInputSchema = z.object({
     .optional(),
 });
 
-export type CashInvoiceInput = z.input<typeof cashInvoiceInputSchema>;
-
-/** Vom Formular kommt der Rest mit dem Skonto immer mit; ohne ihn, etwa in Tests, gibt es nichts zu vergleichen */
-export const cashInvoiceFormSchema = cashInvoiceInputSchema.refine((i) => !i.skonto || i.restBetrag !== undefined, {
+/** Ein Formular von vor dem Update nennt den Rest nicht; ohne ihn fiele der Vergleich still weg */
+export const cashInvoiceInputSchema = cashInvoiceFields.refine((i) => !i.skonto || i.restBetrag !== undefined, {
   error: "Der Rest fehlt, der als Skonto auszubuchen ist. Lade die Seite neu.",
   path: ["restBetrag"],
 });
+
+export type CashInvoiceInput = z.input<typeof cashInvoiceInputSchema>;
 
 /** Sperrt die Rechnung und prüft, dass sich der Betrag bar kassieren lässt; liefert, was vor der Bareinnahme offen ist */
 async function lockCashInvoice(tx: Tx, input: z.output<typeof cashInvoiceInputSchema>) {
