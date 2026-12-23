@@ -108,7 +108,11 @@ function MarkenprofilField({ editor }: { editor: InvoiceEditorModel }) {
   if (markenprofile.length < 2) return null;
   const standard = markenprofile.find((p) => p.isDefault);
   return (
-    <Field label="Markenprofil" hint="Gestaltung, Logo, Kontaktangaben und Zahlungskonto. Vorgabe ist das Profil des Kunden." style={{ gridColumn: "1 / -1" }}>
+    <Field
+      label="Markenprofil"
+      hint="Gestaltung, Logo, Kontaktangaben, Zahlungskonto, Texte und E-Mail-Absender. Vorgabe ist das Profil des Kunden."
+      style={{ gridColumn: "1 / -1" }}
+    >
       {(control) => (
         <Select
           {...control}
