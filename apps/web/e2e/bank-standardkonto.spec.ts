@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { pickOption } from "./pick-option.ts";
 import { gehe } from "./warten.ts";
 
 /**
@@ -80,7 +81,7 @@ test("ohne Wahl zeigt „Bank“ alle Konten", async () => {
 test("„Umsätze importieren“ fragt unter „Alle Konten“ nach dem Konto und öffnet die Dateiauswahl", async () => {
   await gehe(page, "/bank?neu=1");
   const dialog = page.getByRole("dialog", { name: "Datei importieren" });
-  await dialog.getByLabel("Konto").selectOption({ label: "Geschäftskonto" });
+  await pickOption(dialog.getByRole("combobox", { name: "Konto" }), "Geschäftskonto");
   const [auswahl] = await Promise.all([page.waitForEvent("filechooser"), dialog.getByRole("button", { name: "Weiter" }).click()]);
   expect(auswahl.isMultiple()).toBe(true);
   await expect(dialog).toBeHidden();

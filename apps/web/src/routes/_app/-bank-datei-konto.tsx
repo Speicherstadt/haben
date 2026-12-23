@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { FormDialog } from "../../components/FormDialog.tsx";
+import { Select } from "../../components/Select.tsx";
 import { Field } from "../../components/Field.tsx";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { abrufZugang } from "../../lib/kontenkarten-store.ts";
@@ -30,15 +31,7 @@ function KontoWahlDialog({ konten, onWahl, onClose }: { konten: readonly Kontoka
         })}
       >
         <Field label="Konto">
-          {(control) => (
-            <select {...control} value={id} onChange={(event) => setId(event.target.value)}>
-              {konten.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
-              ))}
-            </select>
-          )}
+          {(control) => <Select {...control} value={id} onChange={setId} options={konten.map((k) => ({ value: k.id, label: k.name }))} />}
         </Field>
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>
