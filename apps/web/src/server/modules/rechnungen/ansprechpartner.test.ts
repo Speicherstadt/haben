@@ -189,6 +189,26 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner an Rechnung und Angebot (Post
     },
   );
 
+  // Die Auswahl der optionalen Position schreibt schon, bevor quoteToInvoice die Person des Angebots prüft
+  it("Wechsel des Standards verklemmt sich nicht mit einer Rechnung aus einem Angebot mit gewählter optionaler Position (#3880)", async () => {
+    await persons.createContactPerson(actor, contactId, { ...maraInput, isDefault: true });
+    const jonas = await persons.createContactPerson(actor, contactId, { name: "Jonas Muster" });
+    const [position] = quoteInput().lines;
+    const entwurf = await quoteDrafts.createQuoteDraft(
+      actor,
+      quoteInput({ contactPersonId: jonas, validUntil: "2099-10-05", lines: [position, { ...position, description: "Zusatz", kind: "optional" }] }),
+    );
+    const angebot = await quotes.finalizeQuote(actor, entwurf.id);
+    const { gleichzeitig, protokoll } = sperrtest(sql);
+    const fehler = await gleichzeitig(
+      protokoll,
+      () => quotes.quoteToInvoice(actor, angebot.id, "2026-09-06", null, { choices: [2] }),
+      () => persons.updateContactPerson(actor, jonas, { name: "Jonas Muster", isDefault: true }),
+    );
+    expect(fehler).toEqual([]);
+    expect(await sql`select name from contact_persons where is_default`).toEqual([{ name: "Jonas Muster" }]);
+  });
+
   it("Rechnung ohne Person bleibt wie bisher: kein Ansprechpartner im Käufer, keine Zeile im XML", async () => {
     const invoice = await invoices.finalizeInvoice(actor, (await invoices.createDraft(actor, draftInput())).id, kleinunternehmerStand);
     expect(invoice.buyer).not.toHaveProperty("ansprechpartner");
