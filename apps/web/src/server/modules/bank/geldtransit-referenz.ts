@@ -53,10 +53,10 @@ const aufDerBank = (konten: readonly OwnAccount[]) => konten.filter((konto) => !
 const beimDienstleister = (konten: readonly OwnAccount[]) => konten.filter((konto) => mitReferenzabgleich(konto.provider));
 
 /**
- * Das Gegenstück zu jedem Umsatz, von der Bank und vom Konto des Dienstleisters aus, mit zwei Abfragen für alle. Es zählt nur,
- * wenn es auf beiden Seiten eindeutig ist, auch gegenüber Umsätzen, die der Aufrufer nicht kennt (andere Konten, Suche): Nennen
- * zwei Bankumsätze dieselbe Kennung, bekommt keiner eines. Umsätze auf einem privaten Konto fehlen, dort bietet der Abgleich
- * keinen Geldtransit an (#873); Gegenstück können sie sein.
+ * Das Gegenstück zu jedem Umsatz, von der Bank und vom Konto des Dienstleisters aus, mit höchstens drei Abfragen für alle. Es
+ * zählt nur, wenn es auf beiden Seiten eindeutig ist, auch gegenüber Umsätzen, die der Aufrufer nicht kennt (andere Konten,
+ * Suche): Nennen zwei Bankumsätze dieselbe Kennung oder einer zwei Kennungen mit je einem Gegenstück, bekommt keiner eines.
+ * Umsätze auf einem privaten Konto fehlen, dort bietet der Abgleich keinen Geldtransit an (#873); Gegenstück können sie sein.
  */
 export async function referenzGegenbuchungen(umsaetze: readonly Umsatz[], konten: readonly OwnAccount[]): Promise<Map<string, ReferenzTreffer>> {
   const dienstleister = beimDienstleister(konten);
@@ -69,12 +69,16 @@ export async function referenzGegenbuchungen(umsaetze: readonly Umsatz[], konten
   const genannt = (umsatz: Umsatz) => dienstleister.flatMap((konto) => bankKennungen(konto.provider, umsatz));
   const kennungen = new Set(offene.flatMap((umsatz) => (umsatz.provider ? (umsatz.endToEndId ?? []) : genannt(umsatz))));
   if (kennungen.size === 0) return new Map();
-  const dort = await kandidaten(dienstleister, inArray(schema.bankTransactions.endToEndId, [...kennungen]));
-  if (dort.length === 0) return new Map();
-  const gegenbetraege = [...new Set(dort.map((umsatz) => -umsatz.amount))];
+  const mitKennung = (gesucht: Iterable<string>) => kandidaten(dienstleister, inArray(schema.bankTransactions.endToEndId, [...gesucht]));
+  const gesucht = await mitKennung(kennungen);
+  if (gesucht.length === 0) return new Map();
+  const gegenbetraege = [...new Set(gesucht.map((umsatz) => -umsatz.amount))];
   const bank = (await kandidaten(aufDerBank(konten), inArray(schema.bankTransactions.amount, gegenbetraege))).filter((umsatz) =>
     genannt(umsatz).some((kennung) => kennungen.has(kennung)),
   );
+  // Nennt eine Bankzeile noch andere Kennungen, gehören auch deren Umsätze zum Vergleich
+  const alle = new Set([...kennungen, ...bank.flatMap(genannt)]);
+  const dort = alle.size > kennungen.size ? await mitKennung(alle) : gesucht;
   return new Map(
     offene.flatMap((umsatz) => {
       const [eigene, andere] = umsatz.provider ? [dort, bank] : [bank, dort];
