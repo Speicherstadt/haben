@@ -64,7 +64,9 @@ describe("TaxYearStatus", () => {
     const mit = (erklaerungsgruende: string[]) => html({ ...fertig, einzelGewerbesteuer: { steuer: { erklaerungsgruende } } });
     expect(mit(["gewerbeertrag"])).toContain("ohne Einkommen- und Gewerbesteuer");
     expect(mit([])).toContain("ohne Einkommensteuer");
-    expect(html({ ...fertig, einzelGewerbesteuer: { steuer: null } })).toContain("ohne Einkommensteuer");
+    expect(html({ ...fertig, einzelGewerbesteuer: null })).toContain("ohne Einkommensteuer");
+    // Ohne Hebesatz oder mit mehreren Betrieben weiß Haben nicht, ob sie nötig ist
+    expect(html({ ...fertig, einzelGewerbesteuer: { steuer: null } })).toContain("ohne Einkommen- und Gewerbesteuer");
   });
 
   it("wartet auch in der GbR auf die Anlage EÜR (#639)", () => {

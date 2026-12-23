@@ -112,29 +112,30 @@ describe.skipIf(!testDatabaseUrl)("Einzelunternehmen: Gewerbesteuer (Postgres)",
       const { createOwnAccount } = await import("../eigene-konten/index.ts");
       const eigenes = kr === "SKR03" ? "4212" : "6312";
       await createOwnAccount(actor, { account: eigenes, name: "Miete Lager", parentCategory: "miete" });
-      await buche("2027-03-01", k.privat, k.erloes, 119_000_000, "USt19");
+      await buche("2027-03-01", k.privat, k.erloes, 119_011_900, "USt19");
       await buche("2027-04-01", eigenes, k.einlage, 60_000_000);
       await buche("2027-05-01", k.gewst, k.einlage, 500_000);
       await jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2027, ANGABEN);
 
       const g = await jahr(2027);
-      // Erlös 1.000.000 € − Miete 600.000 € + Übergang 10.000 €; die Gewerbesteuer mindert den Gewinn nicht (§ 4 Abs. 5b EStG)
-      expect(g?.steuer?.gewinn).toBe(41_000_000);
+      // Erlös 1.000.100 € − Miete 600.000 € + Übergang 10.000 €; die Gewerbesteuer mindert den Gewinn nicht (§ 4 Abs. 5b EStG)
+      expect(g?.steuer?.gewinn).toBe(41_010_000);
       // Die Hälfte der Miete, 300.000 €, über 200.000 € zu einem Viertel
       expect(g?.steuer?.hinzurechnungen.map((z) => [z.art, z.brutto, z.betrag])).toEqual([["unbeweglich", 60_000_000, 30_000_000]]);
-      expect(g?.steuer).toMatchObject({ hinzurechnung: 2_500_000, gewerbeertrag: 41_050_000, messbetrag: 1_436_750, gewst: 5_747_000 });
+      expect(g?.steuer).toMatchObject({ hinzurechnung: 2_500_000, gewerbeertrag: 41_060_000, messbetrag: 1_437_100, gewst: 5_748_400 });
 
-      // Der Vorschlag fürs Folgejahr rechnet auch das Vorjahr aus der Bilanz: 1.000.000 € − (410.000 € + 25.000 €)
+      // Der Vorschlag fürs Folgejahr rechnet auch das Vorjahr aus der Bilanz: 1.000.000 € − (410.100 € + 25.000 €)
       await jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2027, { ...ANGABEN, verlustvortrag: 100_000_000 });
-      expect((await jahreserklaerung.einzelGewerbesteuerJahr(2028, 0))?.angaben?.verlustvortrag).toBe(56_500_000);
+      expect((await jahreserklaerung.einzelGewerbesteuerJahr(2028, 0))?.angaben?.verlustvortrag).toBe(56_490_000);
     }, 60_000);
   }
 
-  // § 35 Abs. 1 EStG: festgesetzter Messbetrag und tatsächlich zu zahlende Gewerbesteuer
+  // § 35 Abs. 1 EStG: festgesetzter Messbetrag und tatsächlich zu zahlende Gewerbesteuer; ohne Gewerbesteuerbescheid ist sie
+  // Messbetrag laut Bescheid × Hebesatz (§ 16 Abs. 1 GewStG)
   it("Werte laut Bescheid gehen in der Anlage G vor, jeder für sich, und gelten wie die Kürzungen nicht fürs Folgejahr", async () => {
     await euerFirma("SKR03");
     await jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2025, { ...ANGABEN, messbetragBescheid: 120_000 });
-    expect((await jahr(2025))?.anlageG).toEqual({ messbetrag: { betrag: 120_000, laut: "bescheid" }, gewst: { betrag: 476_000, laut: "rechnung" } });
+    expect((await jahr(2025))?.anlageG).toEqual({ messbetrag: { betrag: 120_000, laut: "bescheid" }, gewst: { betrag: 480_000, laut: "rechnung" } });
     // Auch 0 € ist ein Bescheid
     await jahreserklaerung.saveEinzelGewerbesteuerAngaben(actor, 2025, { ...ANGABEN, gewstBescheid: 0 });
     const mit = await jahr(2025);
@@ -178,7 +179,7 @@ describe.skipIf(!testDatabaseUrl)("Einzelunternehmen: Gewerbesteuer (Postgres)",
     }
     await sql`update company set rechtsform = 'ek'`;
     await speichern();
-    expect((await jahreserklaerung.einzelGewerbesteuerJahr(2025, 5_000_000))?.steuer?.messbetrag).toBe(89_250);
+    expect((await jahreserklaerung.einzelGewerbesteuerJahr(2025, 5_050_000))?.steuer?.messbetrag).toBe(91_000);
   }, 60_000);
 
   // Jeder Gewerbebetrieb ist ein eigener Steuergegenstand (§ 2 Abs. 1 GewStG)
