@@ -31,8 +31,17 @@ describe("Abschnitt „Kostenstellen“ beim Übernehmen", () => {
     expect(html([pv, projekt])).toContain("KOST2");
   });
 
-  it("nennt der Rückfrage Kennung und Name, ohne Wahl nichts", () => {
+  it("mit Sphären nennt das Feld KOST1 die Pflicht", () => {
+    const hinweis = "Pflicht, weil Sphären eingeschaltet sind.";
+    expect(html([pv, projekt])).not.toContain(hinweis);
+    expect(html([{ ...pv, sphaerenText: "Zweckbetrieb" }, projekt]).split(hinweis)).toHaveLength(2);
+  });
+
+  // Die Wahl lässt sich nach dem Übernehmen nicht ändern: Auch dass keine dabei ist, gehört in die Rückfrage
+  it("nennt der Rückfrage Kennung und Name, ohne Wahl „ohne Kostenstelle“, ohne offene Kostenstellen nichts", () => {
     expect(kostenstellenText([pv, projekt], { kost1Id: "a", kost2Id: "b" })).toBe("PV_1 Photovoltaik, PROJEKT Projekt");
-    expect(kostenstellenText([pv, projekt], ohne)).toBe("");
+    expect(kostenstellenText([pv, projekt], ohne)).toBe("ohne Kostenstelle");
+    expect(kostenstellenText([], ohne)).toBe("");
+    expect(kostenstellenText([{ ...pv, archivedAt: "2026-01-01" }], ohne)).toBe("");
   });
 });

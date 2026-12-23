@@ -968,3 +968,31 @@ test("Kostenstelle wählen: Die Rückfrage nennt sie, und die Buchung trägt sie
   });
   expect(pageErrors).toEqual([]);
 });
+
+test("Mit Sphären steht die fehlende KOST1 am Feld, ohne Rückfrage (#3806)", async () => {
+  // Nach den Buchungen dieses Durchlaufs lässt sich die Rechtsform nicht mehr ändern: an den Triggern vorbei
+  await mitDatenbank(async (sql) => {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update company set rechtsform = 'gmbh', sphaeren = true`;
+    });
+  });
+  await formularOeffnen(page);
+  await datei(page, "FS-3807.pdf", await fremdesPdf(page, "FS-3807"));
+  await angabenEintragen("FS-3807");
+  await kundeWaehlen(page, KUNDE);
+  const form = page.getByRole("form", { name: "Angaben zur Rechnung" });
+  const kost1 = form.getByRole("combobox", { name: "KOST1", exact: true });
+  await expect(form.getByText("Pflicht, weil Sphären eingeschaltet sind.")).toBeVisible();
+
+  await form.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(kost1).toHaveAttribute("aria-invalid", "true");
+  await expect(kost1).toBeFocused();
+  await expect(form.locator(".field-error")).toContainText("KOST1");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await axeInAllenAnsichten(page, "Formular mit fehlender KOST1");
+
+  await pickOption(kost1, "PV_1 Photovoltaik");
+  await expect(form.locator(".field-error")).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});

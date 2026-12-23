@@ -178,6 +178,17 @@ describe.skipIf(!testDatabaseUrl)("Eindeutige Fremdrechnung mit Sammelkontakt (P
     expect(ergebnis).toMatchObject({ eindeutig: true, kostenstellen: ["PV_1", "PROJEKT"], angaben: { kost1Id, kost2Id } });
   });
 
+  it("Kostenstellen angelegt, aber keine genannt: eindeutig, und die Rückfrage sagt „ohne Kostenstelle“ (#3806)", async () => {
+    await firma();
+    const kunde = await kontakt("Erika Beispiel");
+    const kst = await import("../kostenstellen/index.ts");
+    const id = await kst.createCostCenter(actor, { dimension: "kost1", code: "PV_1", name: "Photovoltaik" });
+    const pruefe = async () => invoices.eindeutigeFremdrechnung(await datei("SHOP-1012", { name: "Erika Beispiel" }), { contactId: kunde.id });
+    expect(await pruefe()).toMatchObject({ eindeutig: true, kostenstellen: ["ohne Kostenstelle"] });
+    await kst.setCostCenterArchived(actor, id, true);
+    expect(await pruefe()).toMatchObject({ eindeutig: true, kostenstellen: [] });
+  });
+
   it("archivierte Kostenstelle in den Angaben: bleibt mit diesem Grund stehen (#3806)", async () => {
     await firma();
     const kunde = await kontakt("Erika Beispiel");

@@ -3,7 +3,7 @@ import type { IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { geprueft as nachSchema, UserError } from "../../errors.ts";
-import { loadCostCenterCodes } from "../kostenstellen/index.ts";
+import { listCostCenters } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { foreignInvoiceAngabenSchema } from "./fremdrechnung-angaben.ts";
 import { eindeutigeAngaben, type Eindeutig, steuerText } from "./fremdrechnung-eindeutig.ts";
@@ -77,8 +77,13 @@ export async function eindeutigeFremdrechnung(
   }
   const [ohneSphaere] = await sphaereFehlt(db, await loadCompany(), ergebnis.angaben);
   if (ohneSphaere) return { eindeutig: false, nummer, grund: `${ohneSphaere}.` };
-  const { kost1, kost2 } = await loadCostCenterCodes(db, ergebnis.angaben, { sperren: false });
-  const kostenstellen = [kost1, kost2].filter((code) => code !== null);
+  // Die Kennungen stehen in den geprüften Angaben; eine ohne ID im Vorschlag (inzwischen archiviert) wird nicht gebucht
+  const genannt = geparst?.data;
+  const kostenstellen = [ergebnis.angaben.kost1Id && genannt?.kost1, ergebnis.angaben.kost2Id && genannt?.kost2].filter((code): code is string =>
+    Boolean(code),
+  );
+  // Die Wahl lässt sich nach dem Übernehmen nicht ändern: Auch dass keine dabei ist, gehört in die Rückfrage
+  if (kostenstellen.length === 0 && (await listCostCenters()).some((k) => !k.archivedAt)) kostenstellen.push("ohne Kostenstelle");
   const brutto = proposal.taxes.reduce((summe, t) => summe + t.net + t.tax, 0);
   const { angaben: geprueft } = ergebnis;
   return { eindeutig: true, angaben: geprueft, nummer: proposal.number, kunde: kontakt.name, steuer: steuerText(geprueft), kostenstellen, brutto };
