@@ -113,51 +113,51 @@ async function freeKey(base: string): Promise<string | null> {
   return retryKey(base, n);
 }
 
-/** Die Message-ID aus dem Umschlag in der Form von mailparser, das fehlende spitze Klammern ergänzt; leer, wenn die Mail keine hat */
-function envelopeMessageId(raw: string | undefined): string {
-  const id = clean(raw ?? "").trim();
-  return id && `${id.startsWith("<") ? "" : "<"}${id}${id.endsWith(">") ? "" : ">"}`;
+/** Die Message-ID aus dem Umschlag, gelesen wie die der geladenen Mail (Klammern ergänzt, RFC 2047 dekodiert); leer, wenn die Mail keine hat */
+async function envelopeMessageId(raw: string | undefined): Promise<string> {
+  if (!raw) return "";
+  const { messageId } = await simpleParser(`Message-ID: ${raw.replace(/[\r\n]+/g, " ")}\r\n\r\n`);
+  return clean(messageId ?? "").trim();
 }
 
 /** So viele Mails schlägt eine Abfrage im Abrufprotokoll nach */
 const LOOKUP_BATCH = 200;
 
-/** Die Mails des Blocks, die noch nicht abgelegt sind, getrennt nach neuen und schon einmal gescheiterten */
-async function notYetFiled(batch: MailHead[], direction: Direction) {
-  const keyed = batch.map((head) => {
-    const id = envelopeMessageId(head.messageId);
-    return { head, key: id && keyOf(id, direction) };
-  });
+/** Trennt die neuen Mails des Blocks von denen, die schon im Protokoll stehen; mit „Unverändert lassen“ fallen die abgelegten weg */
+async function sortByLog(batch: MailHead[], settings: InboxSettings, direction: Direction) {
+  const keyed: { head: MailHead; key: string }[] = [];
+  for (const head of batch) {
+    const id = await envelopeMessageId(head.messageId);
+    keyed.push({ head, key: id && keyOf(id, direction) });
+  }
   const { messageId, skipped, documentIds } = schema.inboxMessages;
   const keys = [...new Set(keyed.map(({ key }) => key).filter(Boolean))];
   const rows = await db.select({ messageId, skipped, documentIds }).from(schema.inboxMessages).where(inArray(messageId, keys));
   const earlier = new Map(rows.map((row) => [row.messageId, row]));
   const fresh: MailHead[] = [];
-  const failed: MailHead[] = [];
+  const known: MailHead[] = [];
   for (const { head, key } of keyed) {
     // Der erste Eintrag einer Mail hat immer den Schlüssel ohne „(nachgeholt)“; nur nach einem Fehlschlag kann es weitere geben (freeKey)
     const row = earlier.get(key);
     if (!row) fresh.push(head);
-    else if (isRetryable(row) && (await freeKey(key))) failed.push(head);
+    else if (settings.afterFetch !== "keep" || (isRetryable(row) && (await freeKey(key)))) known.push(head);
   }
-  return { fresh, failed };
+  return { fresh, known };
 }
 
 /**
- * Die ungelesenen Mails des Ordners. Mit „Unverändert lassen“ sind auch alle abgelegten ungelesen: Sie fallen hier vor dem
- * Laden weg, und gescheiterte kommen erst nach den neuen, sonst hielten 50 davon alle späteren auf.
+ * Die ungelesenen Mails des Ordners, neue zuerst. Mit „Unverändert lassen“ sind auch alle abgelegten ungelesen und fallen hier
+ * vor dem Laden weg. Gescheiterte und nach einem Umstellen die liegen gebliebenen folgen am Ende, sonst hielten sie neue auf.
  */
 async function* openMails(connection: InboxConnection, settings: InboxSettings, direction: Direction): AsyncGenerator<MailHead> {
-  const heads = connection.envelopes(await connection.unseen());
-  if (settings.afterFetch !== "keep") return yield* heads;
   const later: MailHead[] = [];
   const batch: MailHead[] = [];
   async function* flush() {
-    const { fresh, failed } = await notYetFiled(batch.splice(0), direction);
-    later.push(...failed);
+    const { fresh, known } = await sortByLog(batch.splice(0), settings, direction);
+    later.push(...known);
     yield* fresh;
   }
-  for await (const head of heads) {
+  for await (const head of connection.envelopes(await connection.unseen())) {
     batch.push(head);
     if (batch.length === LOOKUP_BATCH) yield* flush();
   }
