@@ -1,6 +1,35 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { inboxSettingsSchema } from "./inbox-einstellungen.ts";
+
+describe("Ordnernamen am Postfach für Belege", () => {
+  const settings = {
+    host: "imap.example.com",
+    port: 993,
+    secure: true,
+    username: "belege@firma.example",
+    afterFetch: "move" as const,
+    archiveFolder: "Erledigt",
+  };
+
+  it.each(["folder", "outboundFolder", "archiveFolder"])("lehnt in %s Steuerzeichen und Zeilentrenner ab", (field) => {
+    for (const char of ["\n", "\r", "\0", "\t", "\u0085", "\u2028", "\u2029"]) {
+      const { error } = inboxSettingsSchema.safeParse({ ...settings, [field]: `Aus${char}gang` });
+      expect(error?.issues, JSON.stringify(char)).toEqual([expect.objectContaining({ path: [field], message: expect.stringContaining("Steuerzeichen") })]);
+    }
+  });
+
+  it("nimmt übliche Ordnernamen und einen leeren Ausgangsordner weiter an", () => {
+    for (const name of ["INBOX", "Posteingang/Rechnungen", "[Gmail]/Alle Nachrichten", "Büro & Co. „2026“", "Familie 👨‍👩‍👧"]) {
+      expect(inboxSettingsSchema.parse({ ...settings, folder: name, outboundFolder: ` ${name} (Ausgang) ` })).toMatchObject({
+        folder: name,
+        outboundFolder: `${name} (Ausgang)`,
+      });
+    }
+    expect(inboxSettingsSchema.parse({ ...settings, outboundFolder: "" })).toMatchObject({ folder: "INBOX", outboundFolder: null });
+  });
+});
 
 describe.skipIf(!testDatabaseUrl)("Belege per E-Mail über Microsoft 365 (Postgres)", () => {
   let inbox: typeof import("./inbox.ts");

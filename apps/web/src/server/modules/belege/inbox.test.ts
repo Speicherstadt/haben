@@ -673,6 +673,17 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
       expect(await sql`select 1 from documents`).toHaveLength(1);
     });
 
+    it("meldet den Fehler in einer Zeile, auch wenn der gespeicherte Ordnername Zeilenumbrüche enthält", async () => {
+      await inbox.saveInboxSettings(actor, { ...settings, outboundFolder: "Ausgang" });
+      // So gespeichert, bevor die Einstellungen Steuerzeichen ablehnten
+      failFolder = "Aus\ngang\u0085mit\u2028Umbruch";
+      await sql`update inbox_settings set outbound_folder = ${failFolder}`;
+      // runJob in scheduler.ts schreibt diesen Fehler ins Server-Log
+      await expect(inbox.fetchInbox(actor)).rejects.toThrow(
+        /^Abruf fehlgeschlagen: Ausgangsordner „Aus gang mit Umbruch“: Mailbox doesn't exist$/,
+      );
+    });
+
     it("legt eine Mail mit derselben Message-ID im Eingangs- und im Ausgangsordner in beiden Ordnern ab", async () => {
       await inbox.saveInboxSettings(actor, { ...settings, outboundFolder: "Ausgang", afterFetch: "delete" });
       const mail = rechnung("RE-9", { messageId: "<gleich@shop.example>" });

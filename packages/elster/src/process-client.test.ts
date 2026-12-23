@@ -76,6 +76,15 @@ describe("workerEnvironment", () => {
     expect(env).toEqual({ PATH: "/usr/bin" });
   });
 
+  it("entfernt den Zugang des Systemversands samt Dateipfad: Die Adresse enthält Benutzername und Passwort", () => {
+    const env = workerEnvironment({
+      PATH: "/usr/bin",
+      HABEN_SYSTEM_SMTP_URL: "smtps://nutzer:geheim@smtp.example",
+      HABEN_SYSTEM_SMTP_URL_FILE: "/run/secrets/system-smtp",
+    });
+    expect(env).toEqual({ PATH: "/usr/bin" });
+  });
+
   it("der gestartete Worker erbt die Schlüssel der App nicht", async () => {
     vi.stubEnv("HABEN_ENCRYPTION_KEY", "nicht-an-den-worker");
     vi.stubEnv("DATABASE_URL", "postgres://haben:geheim@db/haben");
