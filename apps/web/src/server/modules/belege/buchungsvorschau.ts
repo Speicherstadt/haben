@@ -13,7 +13,8 @@ import { betriebeDerPositionen } from "./beleg-betriebe.ts";
 import { pruefeBuchungsreife } from "./buchungsreife.ts";
 import { documentInputSchema, type DocumentInput } from "./beleg-schema.ts";
 import { resolveRate } from "./kurs.ts";
-import { belegKategorie } from "./positionen.ts";
+import type { DocumentAmount } from "./documents.ts";
+import { type Belegposition, belegKategorie } from "./positionen.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
 /*
@@ -49,7 +50,11 @@ export type Buchungsvorschau =
 
 type Firma = Awaited<ReturnType<typeof openBooks>>;
 
-export async function buchungsvorschau(id: string, input: DocumentInput): Promise<Buchungsvorschau> {
+/** Beträge und Positionen eines gespeicherten Belegs, mit denen das Buchen rechnet */
+type Gespeichert = { amounts: DocumentAmount[]; positionen: Belegposition[] };
+
+/** Mit `gespeichert` (REST-API) zum gespeicherten Beleg statt zum Formular, das Haben beim Speichern neu auf den Cent verteilt */
+export async function buchungsvorschau(id: string, input: DocumentInput, gespeichert?: Gespeichert): Promise<Buchungsvorschau> {
   const parsed = documentInputSchema.safeParse(input);
   if (!parsed.success) return { problem: parsed.error.issues[0]?.message ?? "Die Angaben lassen sich so nicht buchen." };
   try {
@@ -84,8 +89,8 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
             : parsed.data.amounts;
         const amounts = abrechnung
           ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege, Boolean(fields.reverseCharge))
-          : euroAmounts({ ...parsed.data, amounts: betraegeDerEingabe(parsed.data), exchangeRate: rate.exchangeRate });
-        const positionen = (kosten ?? positionenDerEingabe(parsed.data, amounts)).map((p, i) => ({ ...p, position: i + 1 }));
+          : (gespeichert?.amounts ?? euroAmounts({ ...parsed.data, amounts: betraegeDerEingabe(parsed.data), exchangeRate: rate.exchangeRate }));
+        const positionen = gespeichert?.positionen ?? (kosten ?? positionenDerEingabe(parsed.data, amounts)).map((p, i) => ({ ...p, position: i + 1 }));
         const doc = {
           ...previous,
           ...fields,

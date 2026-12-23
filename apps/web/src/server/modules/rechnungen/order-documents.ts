@@ -2,6 +2,7 @@ import { UserError } from "../../errors.ts";
 import {
   buildConfirmationPdf,
   type Buyer,
+  companyFilename,
   type DeliveryAddress,
   type DeliveryNoteDocument,
   type Letterhead,
@@ -69,10 +70,13 @@ export async function confirmationPdf(quoteId: string) {
   // Platzhalter mit den Werten der Bestätigung (gewählte Positionen), nicht mit denen des Angebots (#1334); unter der Summe
   // steht der eigene Satz der Bestätigung (confirmationText), nicht der Schlusssatz des Angebots (#1211)
   const doc = angebotMitPlatzhaltern(await confirmationQuoteDocument(db, accepted, company), company);
-  const pdf = await withCustomLayout("auftragsbestaetigung", await loadLetterhead(), (letterhead) =>
+  const pdf = await withCustomLayout("auftragsbestaetigung", await loadLetterhead(db, quote.seller.profil?.id), (letterhead) =>
     buildConfirmationPdf({ ...doc, ...letterhead }, today(quote.decidedAt)),
   );
-  return { pdf, filename: `${quote.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${quote.number}.pdf` };
+  return {
+    pdf,
+    filename: companyFilename(`${quote.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${quote.number}`, doc.seller.name, "pdf"),
+  };
 }
 
 export interface DeliverySource {
@@ -89,7 +93,16 @@ export interface DeliverySource {
   /** Gegliederte Nummern (#2259) wie im Beleg, aus dem der Lieferschein kommt */
   groupedNumbering: boolean;
   /** heading und subtotalAfter: Gliederung wie auf Rechnung und Angebot (#2084); die Zwischensumme schließt eine Gruppe (#2259) */
-  lines: { description: string; detail: string; itemNumber: string; quantity: number; unit: string; heading: string; subtotalAfter: boolean }[];
+  lines: {
+    description: string;
+    detail: string;
+    itemNumber: string;
+    quantity: number;
+    unit: string;
+    heading: string;
+    textAfter: string | null;
+    subtotalAfter: boolean;
+  }[];
   /** Bestellnummer des Kunden und eigene Auftragsnummer; die Lieferscheinnummer nennt der Lieferschein nicht noch einmal */
   references: OrderReferences;
   /** Abweichende Lieferanschrift des Belegs (#913); null = die des Kunden */
@@ -132,6 +145,7 @@ export async function deliveryNoteContent(
       ...(l.detail ? { detail: l.detail } : {}),
       ...(l.itemNumber ? { itemNumber: l.itemNumber } : {}),
       heading: l.heading,
+      ...(l.textAfter ? { textAfter: l.textAfter } : {}),
       // Ohne Preise steht keine Zwischensumme da, sie schließt aber die Gruppe der gegliederten Nummern
       subtotalAfter: l.subtotalAfter,
       quantity: l.quantity,

@@ -22,6 +22,7 @@ export { datevAbschluss, type DatevAbschluss, type DatevVortrag } from "./datev-
 export { archivSearchParts, searchArchive, type ArchiveHit } from "./search.ts";
 export { backupArchive, exportFilename, exportYear, exportYears } from "./export.ts";
 export { toReadableStream } from "./export-zip.ts";
+export { archivJahre } from "./vollexport-jahre.ts";
 export { openItemsOverview, openLegacyItems, takeOverAll, takeOverLegacyItem } from "./legacy-open.ts";
 export { legacyVouchersForContact } from "./kontakt-altbestand.ts";
 export { externalImportOverview, storeLegacyVoucher, storeLegacyOrder, type LegacyOriginalFile, type LegacyKnownPayment } from "./legacy-store.ts";
@@ -37,6 +38,7 @@ export {
   sevdeskConnectionStatus,
   startSevdeskImport,
 } from "./sevdesk.ts";
+export { catchUpSevdeskContactTags } from "./sevdesk-tags.ts";
 export { startSevdeskWebImport } from "./sevdesk-web.ts";
 export { sevdeskPlaceholders, sevdeskRecurringOrigin } from "./sevdesk-vorlagen.ts";
 export { fastbillRecurringOrigin } from "./fastbill-vorlagen.ts";

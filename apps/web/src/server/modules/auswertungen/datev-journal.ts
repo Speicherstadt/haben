@@ -1,9 +1,10 @@
 import type { Kontenrahmen } from "@haben/core";
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, gte, inArray, lt } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { datevZeilen } from "../buchhaltung/index.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
+import { direktbuchungsNotizen, sonstigeErtragsZuordnungen } from "./datev-zuordnungen.ts";
 
 export class DatevExportError extends UserError {}
 
@@ -24,6 +25,7 @@ export async function datevJournal(year: number, start: string, end: string, sta
   const vorgaenge = await datevVorgaenge(entries);
   const storniert = await stornierte(entries.map((e) => e.id));
   const sonstigeErtraege = await sonstigeErtragsZuordnungen(entries);
+  const notizen = await direktbuchungsNotizen(entries);
   const journal = entries.map((e) => {
     const vorgang = vorgaenge.get(e.sourceId);
     return {
@@ -34,6 +36,7 @@ export async function datevJournal(year: number, start: string, end: string, sta
       eroeffnung: e.sourceType === "eroeffnung" || vorgang?.inEroeffnung === true,
       date: e.date,
       description: e.description,
+      note: e.sourceType === "allocation" ? notizen.get(e.sourceId) : undefined,
       voucher: vorgang?.voucher ?? "",
       locked: e.lockedAt !== null,
       sonstigerErtrag: e.sourceType === "allocation" && sonstigeErtraege.has(e.sourceId),
@@ -68,17 +71,6 @@ export function exportZeilen(kontenrahmen: Kontenrahmen, zeilen: readonly (typeo
     kontenrahmen,
     zeilen.map(({ account, debit, credit, kost1, kost2, euerGruppierung }) => ({ account, debit, credit, kost1, kost2, euerGruppierung })),
   );
-}
-
-/** Zuordnungen aus „Direkt buchen“ auf sonstige betriebliche Erträge; ihre Buchung und Gegenbuchung exportieren brutto (#2347) */
-async function sonstigeErtragsZuordnungen(entries: readonly { sourceType: string; sourceId: string }[]): Promise<Set<string>> {
-  const ids = entries.filter((e) => e.sourceType === "allocation").map((e) => e.sourceId);
-  if (ids.length === 0) return new Set();
-  const rows = await db
-    .select({ id: schema.allocations.id })
-    .from(schema.allocations)
-    .where(and(inArray(schema.allocations.id, ids), eq(schema.allocations.category, "sonstigeErtraege")));
-  return new Set(rows.map((r) => r.id));
 }
 
 /** Buchungen, die eine Gegenbuchung haben, auch in einem anderen Jahr */

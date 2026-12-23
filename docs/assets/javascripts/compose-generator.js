@@ -166,6 +166,14 @@ export const envBlocks = (cfg) => [
       ["ELSTER_HERSTELLER_ID", ""],
     ],
   },
+  {
+    titel: "Systemversand an den Inhaber (SMTP-URL direkt oder als Datei im Container)",
+    variablen: [
+      ["HABEN_SYSTEM_MAIL_FROM", ""],
+      ["HABEN_SYSTEM_SMTP_URL", ""],
+      ["HABEN_SYSTEM_SMTP_URL_FILE", ""],
+    ],
+  },
   { titel: "KI-Auslesung von Belegen", variablen: aiVariables(cfg) },
   {
     titel: "Kontoabruf und mehrere Firmen",
@@ -176,6 +184,13 @@ export const envBlocks = (cfg) => [
     ],
   },
   { titel: "Vorab übersetzter Server (experimentell)", variablen: [["HABEN_AOT", ""]] },
+  {
+    titel: "Nur lesen und exportieren (optionaler Hinweis für angemeldete Konten)",
+    variablen: [
+      ["HABEN_READONLY", "false"],
+      ["HABEN_READONLY_HINWEIS", ""],
+    ],
+  },
   {
     titel: "Betreiber für andere (Name und https://-Links; leer heißt nicht angezeigt)",
     variablen: [

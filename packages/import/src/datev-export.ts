@@ -23,6 +23,8 @@ export interface DatevExportEntry {
   /** JJJJ-MM-TT */
   date: string;
   description: string;
+  /** Notiz zur Direktbuchung (#2438), im Buchungstext hinter der Beschreibung */
+  note?: string | null;
   /** Belegfeld 1, z. B. die Rechnungsnummer */
   voucher: string;
   lines: DatevExportLine[];
@@ -92,6 +94,20 @@ function kostenstellencode(dimension: "KOST1" | "KOST2", soll: string | null | u
   return code;
 }
 
+/** Mindestens so viel vom Buchungstext bleibt vor einer Notiz stehen */
+const BESCHREIBUNG_MINDESTENS = 30;
+
+/**
+ * „Buchungstext · Notiz“ (#2438). Passt beides nicht ins Feld, weicht zuerst das Ende des Buchungstexts, damit sein Anfang
+ * und die Notiz stehen bleiben; erst ab 30 Zeichen wird die Notiz gekürzt.
+ */
+function buchungstext(description: string, note: string | null | undefined): string {
+  if (!note) return description;
+  const trenner = " · ";
+  const platz = BUCHUNGSTEXT_LENGTH - trenner.length - note.length;
+  return `${description.slice(0, Math.max(BESCHREIBUNG_MINDESTENS, platz))}${trenner}${note}`.slice(0, BUCHUNGSTEXT_LENGTH);
+}
+
 /**
  * Zerlegt eine ausgeglichene Buchung in Buchungssätze. Soll- und Habenzeilen werden der Größe nach
  * gegeneinander verrechnet; jede Zeile landet so vollständig bei ihrem Konto.
@@ -128,7 +144,7 @@ export function splitEntry(entry: DatevExportEntry, kontenrahmen: DatevExportHea
       kost2: kostenstellencode("KOST2", debit.kost2, credit.kost2, entry.description),
       date: entry.date,
       voucher: entry.voucher,
-      text: entry.description,
+      text: buchungstext(entry.description, entry.note),
       locked: entry.locked,
       generalReversal: entry.reversesId != null,
     });

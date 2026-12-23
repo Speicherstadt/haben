@@ -936,3 +936,63 @@ test("Beleg-Gutschrift: erkannt, ohne zweiten Upload übernommen, Beleg abgelegt
   }
   expect(pageErrors).toEqual([]);
 });
+
+test("Kostenstelle wählen: Die Rückfrage nennt sie, und die Buchung trägt sie (#3806)", async () => {
+  await gehe(page, "/einstellungen?bereich=konten");
+  const kosten = page.getByRole("region", { name: "Kostenstellen", exact: true });
+  const neu = kosten.getByRole("form", { name: "Neue Kostenstelle" });
+  await neu.getByLabel("Kennung").fill("PV_1");
+  await neu.getByLabel("Name", { exact: true }).fill("Photovoltaik");
+  await neu.getByRole("button", { name: "Kostenstelle anlegen" }).click();
+  await expect(kosten.getByText("KOST1 · PV_1")).toBeVisible();
+
+  await formularOeffnen(page);
+  await datei(page, "FS-3806.pdf", await fremdesPdf(page, "FS-3806"));
+  await angabenEintragen("FS-3806");
+  await kundeWaehlen(page, KUNDE);
+  const form = page.getByRole("form", { name: "Angaben zur Rechnung" });
+  await pickOption(form.getByRole("combobox", { name: "KOST1", exact: true }), "PV_1 Photovoltaik");
+  // Ohne Kostenstellen in KOST2 steht dafür kein Feld da
+  await expect(form.getByRole("combobox", { name: "KOST2", exact: true })).toHaveCount(0);
+  await axeInAllenAnsichten(page, "Formular mit Kostenstellen");
+
+  const dialog = await rueckfrage(page);
+  await expect(dialog.locator("dl")).toContainText("PV_1 Photovoltaik");
+  await dialog.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Rechnung FS-3806" })).toBeVisible();
+  await mitDatenbank(async (sql) => {
+    const zeilen = await sql`select distinct l.kost1 from journal_lines l join journal_entries e on e.id = l.entry_id
+      join invoices i on i.id = e.source_id where i.number = 'FS-3806' and l.kost1 is not null`;
+    expect(zeilen).toEqual([{ kost1: "PV_1" }]);
+  });
+  expect(pageErrors).toEqual([]);
+});
+
+test("Mit Sphären steht die fehlende KOST1 am Feld, ohne Rückfrage (#3806)", async () => {
+  // Nach den Buchungen dieses Durchlaufs lässt sich die Rechtsform nicht mehr ändern: an den Triggern vorbei
+  await mitDatenbank(async (sql) => {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update company set rechtsform = 'gmbh', sphaeren = true`;
+    });
+  });
+  await formularOeffnen(page);
+  await datei(page, "FS-3807.pdf", await fremdesPdf(page, "FS-3807"));
+  await angabenEintragen("FS-3807");
+  await kundeWaehlen(page, KUNDE);
+  const form = page.getByRole("form", { name: "Angaben zur Rechnung" });
+  const kost1 = form.getByRole("combobox", { name: "KOST1", exact: true });
+  await expect(form.getByText("Pflicht, weil Sphären eingeschaltet sind.")).toBeVisible();
+
+  await form.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(kost1).toHaveAttribute("aria-invalid", "true");
+  await expect(kost1).toBeFocused();
+  await expect(form.locator(".field-error")).toContainText("KOST1");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await axeInAllenAnsichten(page, "Formular mit fehlender KOST1");
+
+  await pickOption(kost1, "PV_1 Photovoltaik");
+  await expect(form.locator(".field-error")).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});

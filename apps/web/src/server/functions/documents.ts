@@ -37,6 +37,7 @@ import {
   resumeExtractionQueue,
   saveExtractionKey,
   storedExtractionSchema,
+  positionsvorschlaege,
   supplierCategory,
   supplierPayment,
   supplierSuggestion,
@@ -180,6 +181,13 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // Andere Belege desselben Lieferanten mit derselben Rechnungsnummer: Hinweis auf eine mögliche Dublette (#1314)
       gleicheNummer: await belegeMitGleicherNummer(result.document),
       categoryHint: result.document.lockedAt ? null : await supplierCategory(result.document),
+      // Je Beschreibung (positionsText) die Kategorie aus früheren Positionen des Lieferanten (#3636)
+      positionHints: result.document.lockedAt
+        ? {}
+        : await positionsvorschlaege(
+            result.document,
+            result.positionen.map((p) => p.description),
+          ),
       paymentHint: result.document.lockedAt ? null : await supplierPayment(result.document),
       aiAvailable: await extractionAvailable(),
       categories: categoryOptions(company.kontenrahmen),
@@ -222,10 +230,7 @@ export const checkSameInvoiceNumber = createServerFn({ method: "POST" })
 export const saveDocument = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid(), document: documentInputSchema }))
-  .handler(async ({ data, context }) => {
-    await updateDocument(context.user.id, data.id, data.document);
-    return { ok: true };
-  });
+  .handler(async ({ data, context }) => ({ version: await updateDocument(context.user.id, data.id, data.document) }));
 
 /** „So wird gebucht“ (#1975): die Buchungszeilen zum Stand des Formulars, ohne zu speichern */
 export const previewDocumentBooking = createServerFn({ method: "POST" })
@@ -235,9 +240,9 @@ export const previewDocumentBooking = createServerFn({ method: "POST" })
 
 export const bookDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid(), gbrPartnerNumber: gbrPartnerNumberSchema.optional() }))
+  .validator(z.object({ id: z.uuid(), version: z.iso.datetime(), gbrPartnerNumber: gbrPartnerNumberSchema.optional() }))
   .handler(async ({ data, context }) => {
-    await bookDocument(context.user.id, data.id, { gbrPartnerNumber: data.gbrPartnerNumber });
+    await bookDocument(context.user.id, data.id, { gbrPartnerNumber: data.gbrPartnerNumber, version: data.version });
     return { ok: true };
   });
 

@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { direktMitKostenstelle, formatDecimal, wirtschaftsjahrZu } from "@haben/core";
+import { direktMitKostenstelle, formatDecimal, NOTIZ_MAX_ZEICHEN, wirtschaftsjahrZu } from "@haben/core";
 import { BankDuplicateNotice } from "../../components/BankDuplicateNotice.tsx";
 import { GebuehrWahl, zuordnenText } from "../../components/BankGebuehr.tsx";
 import { BuchungsVorschlag } from "../../components/BuchungsVorschlag.tsx";
@@ -37,11 +37,18 @@ export function AllocationPanel({
   nextOpenId,
   gebuehr,
   naechster,
+  laedt,
   ...optionen
-}: Omit<Optionen, "kostenstellen" | "kostenVorgabe"> & { detail: Detail; nextOpenId: string | undefined; gebuehr: Gebuehr; naechster: (() => void) | null }) {
+}: Omit<Optionen, "kostenstellen" | "kostenVorgabe"> & {
+  detail: Detail;
+  nextOpenId: string | undefined;
+  gebuehr: Gebuehr;
+  naechster: (() => void) | null;
+  laedt: boolean;
+}) {
   const { accounts, kostenstellen, allAccounts } = bankRoute.useLoaderData();
   const konto = accounts.find((a) => a.id === detail.transaction.bankAccountId);
-  const z = useZuordnung(detail, { ...optionen, kostenstellen, kostenVorgabe: aktiveKontovorgabe(kostenstellen, konto) }, nextOpenId, gebuehr);
+  const z = useZuordnung(detail, { ...optionen, kostenstellen, kostenVorgabe: aktiveKontovorgabe(kostenstellen, konto) }, nextOpenId, gebuehr, laedt);
   const { tx, busy, notice, run, aufrufe } = z;
   // Ist ein Konto gewählt, nennt es schon die Kachel
   const kontoName = allAccounts ? konto?.name : undefined;
@@ -49,7 +56,7 @@ export function AllocationPanel({
     <BankDuplicateNotice tx={tx} reviews={detail.duplicateReviews} busy={busy} onDecision={(data) => void run(() => aufrufe.decideDuplicateFn({ data }))} />
   );
   const fokusNach = useFokusImPanel();
-  const vonHand = useVonHandAktionen(detail, fokusNach);
+  const vonHand = useVonHandAktionen(z, fokusNach);
   // Ein Vorschlag mit eigenem Knopf steht allein da; die übrigen Wege stehen an dessen Pfeil
   const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed));
   const wege = useWege(z, vorschlag, fokusNach);
@@ -58,7 +65,7 @@ export function AllocationPanel({
   // ist (#1088)
   if (detail.privat)
     return (
-      <aside ref={z.panel} className="card" aria-label="Umsatz">
+      <aside ref={z.panel} className="card" aria-label="Umsatz" aria-busy={laedt || undefined}>
         <UmsatzKopf tx={tx} konto={kontoName} />
         <div className="tx-handeln">
           <PrivatUmsatz busy={busy} notice={notice} onAufheben={() => void run(() => aufrufe.unmarkPrivatFn({ data: { transactionId: tx.id } }))} />
@@ -78,7 +85,7 @@ export function AllocationPanel({
     ...vonHand.punkte,
   ];
   return (
-    <aside ref={z.panel} className="card" aria-label="Zuordnung">
+    <aside ref={z.panel} className="card" aria-label="Zuordnung" aria-busy={laedt || undefined}>
       <UmsatzKopf tx={tx} konto={kontoName} vonHand={detail.vonHand} />
       <div className="tx-handeln">
         {duplicateNotice}
@@ -138,6 +145,7 @@ function Stand({ z }: { z: Zuordnung }) {
           data.set("file", file);
           void run(() => aufrufe.uploadFileFn({ data }));
         }}
+        onNotiz={(id, note) => run(() => aufrufe.saveNoteFn({ data: { id, note } }))}
         onAufheben={(a) => z.setReversing(zuAufhebendeZuordnung(a, allocations, gesellschaft, tx.bookingDate, z.gemeldeteMonate))}
       />
       {detail.storePayout && tx.open === tx.amount && (
@@ -216,7 +224,9 @@ function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenu
           partners={direct.counterpart && (z.detail.privatKonto || direct.counterpart.privat) ? z.gbrPartners : null}
           onTransit={(counterpart, partnerNumber) =>
             void z.run(() =>
-              aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber } }),
+              aufrufe.transferFn({
+                data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber, note: wahl.note },
+              }),
             )
           }
         />
@@ -294,6 +304,11 @@ function Auswahl({ z }: { z: Zuordnung }) {
       )}
       {mode === "direct" && direktMitKostenstelle(directKind) && (
         <BankKostenstellenWahl kostenstellen={optionen.kostenstellen} vorgabe={optionen.kostenVorgabe} wert={wahl.kostenwahl} onChange={wahl.setKostenwahl} />
+      )}
+      {mode === "direct" && (
+        <Field label="Notiz (optional)">
+          {(control) => <input {...control} maxLength={NOTIZ_MAX_ZEICHEN} value={wahl.note} onChange={(e) => wahl.setNote(e.target.value)} />}
+        </Field>
       )}
       {mode === "direct" && directKind === "kategorie" && (
         <BuchungsVorschlag

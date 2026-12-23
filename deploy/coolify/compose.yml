@@ -90,6 +90,8 @@ services:
       - ERIC_SHA256=${ERIC_SHA256:-}
       - ELSTER_HERSTELLER_ID=${ELSTER_HERSTELLER_ID:-}
       - FINTS_PRODUKT_ID=${FINTS_PRODUKT_ID:-}
+      - HABEN_SYSTEM_MAIL_FROM=${HABEN_SYSTEM_MAIL_FROM:-}
+      - HABEN_SYSTEM_SMTP_URL=${HABEN_SYSTEM_SMTP_URL:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - EXTRACTION_PROVIDER=${EXTRACTION_PROVIDER:-}
       - EXTRACTION_BASE_URL=${EXTRACTION_BASE_URL:-}
@@ -111,6 +113,8 @@ services:
       # Wer die Instanz für andere betreibt: „Betrieben von …“ und Links unten in der Navigation und auf der Anmeldeseite; nur https
       # Verzeichnis in Coolify nur lesbar unter /etc/haben/betreiber einhängen
       - HABEN_BETREIBER_DIR=${HABEN_BETREIBER_DIR:-}
+      - HABEN_READONLY=${HABEN_READONLY:-false}
+      - HABEN_READONLY_HINWEIS=${HABEN_READONLY_HINWEIS:-}
       - HABEN_BETREIBER_NAME=${HABEN_BETREIBER_NAME:-}
       - HABEN_BETREIBER_SUPPORT_URL=${HABEN_BETREIBER_SUPPORT_URL:-}
       - HABEN_BETREIBER_IMPRESSUM_URL=${HABEN_BETREIBER_IMPRESSUM_URL:-}
