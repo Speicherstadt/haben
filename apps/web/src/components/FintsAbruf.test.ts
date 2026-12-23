@@ -125,9 +125,10 @@ describe("Satz zu den Banken, die nach „Alle abrufen“ fehlen (#3863)", () =>
     expect(nichtAbgerufen(["a", "c"], [zweitbank, giro])).toBe("Zweitbank und Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
   });
 
-  it("schweigt, wenn keine fehlt oder die fehlende inzwischen getrennt ist", () => {
+  it("schweigt, wenn keine fehlt oder die fehlende inzwischen getrennt ist oder den Zugang abgelehnt hat", () => {
     expect(nichtAbgerufen([], [zweitbank, giro])).toBeNull();
     expect(nichtAbgerufen(["a"], [zweitbank])).toBeNull();
+    expect(nichtAbgerufen(["a"], [zweitbank, { ...giro, status: "fehler" }])).toBeNull();
   });
 
   it("unterscheidet zwei Banken mit demselben Namen an der Endung der IBAN", () => {

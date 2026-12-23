@@ -128,9 +128,9 @@ export function alleGrund(connections: readonly Verbindung[], { verbinden, offen
   return sobald && sperrSatz(["Alle abrufen"], sobald);
 }
 
-/** Nennt die Banken, die nach „Alle abrufen“ noch fehlen (#3863); eine inzwischen getrennte fehlt nicht */
+/** Banken, die nach „Alle abrufen“ noch fehlen (#3863); nach abgelehntem Zugang („fehler“) könnte noch ein Versuch ihn sperren */
 export function nichtAbgerufen(ids: readonly string[], connections: readonly Verbindung[]): string | null {
-  const fehlen = connections.filter((c) => ids.includes(c.id));
+  const fehlen = connections.filter((c) => ids.includes(c.id) && c.status !== "fehler" && c.accounts.some((a) => !a.ohneAbruf));
   if (fehlen.length === 0) return null;
   const namen = new Intl.ListFormat("de").format(fehlen.map((c) => nameImGrund(c, connections)));
   return `${namen} noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.`;
@@ -289,8 +289,7 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
     await router.invalidate({ sync: true });
     setOffen(null);
     if (fuer === "neu") setVerbinden(false);
-    // Auch nach einem Fehler: Er steht an der Zeile, und eine abgelehnte PIN noch einmal zu schicken, kann den Zugang sperren
-    setAusstehend((ids) => ids.filter((id) => id !== (fuer === "neu" ? vorlage?.id : fuer)));
+    if (s.ok) setAusstehend((ids) => ids.filter((id) => id !== s.verbindungId));
     setMeldungen(meldungenAus(s));
   }
 
@@ -317,7 +316,7 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
 
   /** Ruft die Banken nacheinander ab, bis eine auf einen Schritt wartet; die übrigen nennt danach der Hinweis im Bereich */
   async function alleAbrufen() {
-    setAusstehend(fints.connections.filter((c) => c.accounts.some((a) => !a.ohneAbruf)).map((c) => c.id));
+    setAusstehend(fints.connections.map((c) => c.id));
     for (const c of fints.connections) if (await abrufen(c)) return;
     setAusstehend([]);
   }

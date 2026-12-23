@@ -151,7 +151,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS (Postgres)", () => {
 
   it("behält beim erneuten Verbinden desselben Zugangs die Verbindung und macht beim Abrufstand weiter", async () => {
     const { id } = await verbindung();
-    expect(await neuVerbinden("2026-10-21")).toMatchObject({ art: "fertig", ok: true, neu: 0 });
+    expect(await neuVerbinden("2026-10-21")).toMatchObject({ art: "fertig", ok: true, neu: 0, verbindungId: id });
     const rows = await sql`select id, tan_method from fints_connections`;
     expect(rows.map((r) => [r.id, r.tan_method])).toEqual([[id, 921]]);
     // Folgeabruf: sieben Tage vor dem letzten Abruf, nicht wieder ab Jahresbeginn
@@ -334,7 +334,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS (Postgres)", () => {
 
     const fertig = await abruf.fintsAbrufen(ACTOR, (await verbindung()).id, "2026-11-06");
     // Kein Kontostandsabgleich mit Lücke oder Abweichung: ohne Auszüge gibt es keinen Saldo, an dem sich eine Lücke zeigen könnte
-    expect(fertig).toEqual({ art: "fertig", ok: true, neu: 0, meldung: "Testbank, 0 neue Umsätze.", hinweise: [] });
+    expect(fertig).toEqual({ art: "fertig", ok: true, neu: 0, meldung: "Testbank, 0 neue Umsätze.", hinweise: [], verbindungId: (await verbindung()).id });
     expect(bank.zustand.anfragen.slice(vorher).filter((a) => a.segmente.includes("HKCAZ"))).toHaveLength(2);
     expect(bank.zustand.anfragen.slice(vorher).some((a) => a.segmente.includes("HKKAZ"))).toBe(false);
     expect(await verbindung()).toMatchObject({ status: "aktiv", last_error: null });
