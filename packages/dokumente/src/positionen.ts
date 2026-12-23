@@ -47,7 +47,9 @@ export function headingField(line: Pick<InvoiceDocumentLine, "heading">, pos?: s
 }
 
 /** Textzeile nach der Position (#1210), mit Auszeichnungen wie die Beschreibung; ohne Text fehlen die Felder wie bei der Überschrift */
-export const textAfterFields = (line: Pick<InvoiceDocumentLine, "textAfter">) => (line.textAfter?.trim() ? belegText("textAfter", line.textAfter) : {});
+export function textAfterFields(line: Pick<InvoiceDocumentLine, "textAfter">): Partial<ReturnType<typeof belegText<"textAfter">>> {
+  return line.textAfter?.trim() ? belegText("textAfter", line.textAfter) : {};
+}
 
 /**
  * Positionen für die Vorlage von Rechnung, Angebot und Auftragsbestätigung. Ein ausgeblendeter Preis (#2084) lässt

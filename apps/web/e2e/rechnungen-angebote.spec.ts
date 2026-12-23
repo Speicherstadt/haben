@@ -504,8 +504,8 @@ test("Freier Lieferschein: gespeicherte Lieferanschrift bleibt, wenn der Kunde k
   await kundeWaehlen(page, "Bodenseewerft Bregenz GmbH · Bregenz");
   await bezeichnungUndMenge(entwurf, "Rettungsinsel (Leihe)", "1");
   // „Position hinzufügen“ behält den Fokus, die neue Position bekommt ihre Linie (docs/barrierefreiheit.md)
-  await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
-  await expect(entwurf.getByRole("button", { name: "Position hinzufügen" })).toBeFocused();
+  await entwurf.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await expect(entwurf.getByRole("button", { name: "Position hinzufügen", exact: true })).toBeFocused();
   await entwurf.getByRole("combobox", { name: "Bezeichnung Position 2" }).fill("Schwimmwesten");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
@@ -598,7 +598,7 @@ test("Freier Lieferschein: eine leere Position gegen eine andere leere getauscht
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
   const speichern = page.getByRole("button", { name: "Entwurf speichern" });
-  await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
+  await entwurf.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await expect(speichern).toBeEnabled();
   await entwurf.getByRole("button", { name: "Position 1 entfernen" }).click();
   await expect(speichern).toBeDisabled();
@@ -674,7 +674,7 @@ test("Freier Lieferschein: Positionen mit Griff und Tastatur verschieben, Übers
   await entwurf.getByLabel("PLZ", { exact: true }).fill("24103");
   await entwurf.getByLabel("Ort", { exact: true }).fill("Kiel");
   await bezeichnungUndMenge(entwurf, "Rettungsinsel", "1");
-  await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
+  await entwurf.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await entwurf.getByRole("combobox", { name: "Bezeichnung Position 2" }).fill("Schwimmwesten");
   const reihenfolge = () =>
     entwurf.locator("[data-line-key] input[aria-label^='Bezeichnung Position']").evaluateAll((felder) => felder.map((f) => (f as HTMLInputElement).value));
