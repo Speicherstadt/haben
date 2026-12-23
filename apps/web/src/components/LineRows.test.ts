@@ -1,3 +1,4 @@
+import type { QuoteLineKind } from "@haben/core";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -12,7 +13,7 @@ vi.mock("./LineHandle.tsx", () => ({ LineHandle: () => null }));
 
 const { LineRows } = await import("./LineRows.tsx");
 
-type Zeile = { key: number; heading: string | null; textAfter: string | null; subtotalAfter: boolean };
+type Zeile = { key: number; heading: string | null; textAfter: string | null; subtotalAfter: boolean; kind?: QuoteLineKind | null };
 const zeile = (key: number, mehr: Partial<Zeile> = {}): Zeile => ({ key, heading: null, textAfter: null, subtotalAfter: false, ...mehr });
 
 const seite = (lines: Zeile[]) =>
@@ -43,5 +44,14 @@ describe("Textzeile im Positionseditor (#1210)", () => {
   it("zeigt ein neues, noch leeres Feld, ohne Textzeile keines", () => {
     expect(seite([zeile(1, { textAfter: "" })])).toContain('aria-label="Textzeile nach Position 1"');
     expect(seite([zeile(1)])).not.toContain("Textzeile");
+  });
+
+  it("trägt ihren Namen sichtbar über dem Feld, damit sie nicht wie eine zweite Beschreibung aussieht", () => {
+    expect(seite([zeile(1, { textAfter: "Text" })])).toMatch(/<label[^>]*>Textzeile<\/label>/);
+  });
+
+  it("rückt an einer Alternative ein wie die Alternative, an der Hauptposition nicht", () => {
+    expect(seite([zeile(1, { textAfter: "Text", kind: "alternative" })])).toContain('class="line-row line-text-row line-alternative"');
+    expect(seite([zeile(1, { textAfter: "Text", kind: null })])).toContain('class="line-row line-text-row"');
   });
 });
