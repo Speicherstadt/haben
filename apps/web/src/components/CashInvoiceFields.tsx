@@ -123,7 +123,8 @@ export function CashInvoiceFields({
       )}
       {rest > 0 && parsed !== null && parsed > 0 && !invoice.offeneKorrektur && (
         <label className="checkbox" style={{ gridColumn: "1 / -1" }}>
-          <input type="checkbox" name="skonto" checked={skonto} onChange={(e) => setSkontoChoice(e.target.checked)} />
+          {/* Der Wert ist der genannte Rest: Der Server bucht nur ihn aus */}
+          <input type="checkbox" name="skonto" value={rest} checked={skonto} onChange={(e) => setSkontoChoice(e.target.checked)} />
           <span>Rest von {formatEuro(rest)} als Skonto ausbuchen</span>
         </label>
       )}

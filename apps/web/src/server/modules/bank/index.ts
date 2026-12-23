@@ -106,7 +106,7 @@ export {
 export { belegGirocode, belegGirocodeFuer, type BelegGirocode, type GirocodeVariante } from "./beleg-girocode.ts";
 export {
   cashInvoiceCandidates,
-  cashInvoiceInputSchema,
+  cashInvoiceFormSchema,
   createCashInvoiceEntry,
   documentPaymentList,
   invoicePaymentList,

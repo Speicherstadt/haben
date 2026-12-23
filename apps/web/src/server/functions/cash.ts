@@ -4,7 +4,7 @@ import {
   cashBook,
   cashInputSchema,
   cashInvoiceCandidates,
-  cashInvoiceInputSchema,
+  cashInvoiceFormSchema,
   createCashEntry,
   createCashInvoiceEntry,
   cashIncomeInputSchema,
@@ -48,7 +48,7 @@ export const createCashEntryFn = createServerFn({ method: "POST" })
 /** Bareinnahme auf eine offene Ausgangsrechnung */
 export const createCashInvoiceEntryFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(cashInvoiceInputSchema)
+  .validator(cashInvoiceFormSchema)
   .handler(async ({ data, context }) => {
     const row = await createCashInvoiceEntry(context.user.id, data, today());
     return { number: row.number };
