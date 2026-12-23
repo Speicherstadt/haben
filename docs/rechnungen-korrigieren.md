@@ -107,3 +107,7 @@ Gebucht wird je Seite eine Buchung über das Verrechnungskonto, das danach auf n
 | Korrektur | 1400 Forderungen (SKR04 1200) | 1590 Verrechnungskonto (SKR04 1370) |
 
 Die Verrechnung trägt keine eigene Umsatzsteuer: Die Minderung hängt an der Korrektur (§ 17 Abs. 1 UStG). In der EÜR ist sie kein Zufluss (§ 11 EStG); in offenen Posten und Mahnwesen zählt sie wie eine Zahlung. Aufgehoben wird im selben Abschnitt mit Datum und Grund, gebucht am Tag der Aufhebung.
+
+**Zahlung nach der Verrechnung:** Haben teilt sie nach den Steuersätzen auf, die nach der Korrektur gelten, auch nach einem Satz, den erst die Korrektur einführt. Beispiel bei Ist: Rechnung über 1.000,00 € und 100,00 € netto zu 19 %, die Korrektur stellt die zweite Position auf 7 % um. Die Restzahlung von 1.297,00 € meldet 1.000,00 € zu 19 % und 100,00 € zu 7 % (§ 13 Abs. 1 Nr. 1 Buchst. b, § 17 Abs. 1 UStG).
+
+Ältere Versionen haben eine solche Zahlung ohne den neuen Satz gebucht, bei Soll ein Skonto oder einen Forderungsausfall. Haben ändert diese Buchungen nicht von selbst, der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt sie. Zum Berichtigen hebst du die Zuordnung, Bareinnahme oder Ausbuchung auf und buchst sie neu.
