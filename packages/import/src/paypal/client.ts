@@ -64,8 +64,11 @@ export interface PayPalTransaction {
   referenceId?: string;
   referenceIdType?: string;
   /**
-   * `bank_reference_id`: Kennung, unter der die Bank den Umsatz führt (dort die EndToEndId). PayPal liefert sie etwa an der
-   * Bankgutschrift `T0300`, nicht an der Zahlung (#1949).
+   * `bank_reference_id`: Kennung, unter der die Bank den Umsatz führt. PayPal beschreibt sie nur für ACH, das Lastschriftverfahren
+   * der USA („The bank provides this value for an ACH transaction“,
+   * https://github.com/paypal/paypal-rest-api-specifications/blob/main/openapi/reporting_transactions_v1.json). Für SEPA belegt sie
+   * bisher eine Lastschrift auf einem Konto bei der Grenke Bank AG: Dort ist sie die EndToEndId auf dem Kontoauszug und steht an
+   * der Bankgutschrift `T0300`, nicht an der Zahlung (#1949).
    */
   bankReferenceId?: string;
   /** Name der Gegenseite, sonst ihre E-Mail-Adresse */

@@ -44,8 +44,9 @@ const endToEndId = (form: RegExp): Referenzweg => ({
 });
 
 /**
- * PayPal nennt die Kennung in `bank_reference_id` (Transaction Search), nur Ziffern: gesehen sind 13 bei Lastschriften und 17
- * bei Auszahlungen, an einem Konto einer Bank. Eine EndToEndId hat höchstens 35 Zeichen.
+ * PayPal nennt die Kennung in `bank_reference_id` (Quelle und Einschränkung: `PayPalTransaction` in `@haben/import`), nur Ziffern:
+ * gesehen sind 13 bei Lastschriften und 17 bei Auszahlungen, verglichen mit dem Kontoauszug ist eine Lastschrift. Eine EndToEndId
+ * hat höchstens 35 Zeichen.
  */
 const REFERENZWEGE: Partial<Record<PaymentProvider, readonly Referenzweg[]>> = {
   paypal: [endToEndId(/^\d{10,35}$/)],
