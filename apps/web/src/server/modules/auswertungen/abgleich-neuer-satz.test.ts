@@ -242,15 +242,17 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     ]);
   }, 60_000);
 
-  it("Ist: alte Zahlung mit Skonto in einem Schritt: Die Zahlung zählt vor dem Skonto", async () => {
+  it("Ist: alte Zahlung mit Skonto in einem Schritt: Die Zahlung zählt vor dem Skonto, auf den Cent", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    // Beide haben dasselbe created_at, nur die zufällige ID unterscheidet sie sonst
+    // Beide haben dasselbe created_at; ohne feste Reihenfolge entschiede die zufällige ID, ob 991,70 € oder 991,69 € erwartet sind
     for (let versuch = 0; versuch < 6; versuch++) {
-      const id = await verrechnet();
-      const transactionId = await umsatz(u, 128_623, "2026-10-05");
-      await wieFrueher(() => u.bank.allocateWithRest(actor, { transactionId, offen: 128_623, target: { kind: "invoice", invoiceId: id }, rest: "skonto" }));
-      // 1.286,23 € von 1.297,00 €
-      expect((await genannt()).slice(-2).map((z) => [z.journal, z.quelle])).toEqual([
+      const id = await rechnung();
+      await zahle(id, 30_000, "2026-09-05");
+      await verrechne(id, await korrektur(id));
+      const transactionId = await umsatz(u, 98_623, "2026-10-05");
+      await wieFrueher(() => u.bank.allocateWithRest(actor, { transactionId, offen: 98_623, target: { kind: "invoice", invoiceId: id }, rest: "skonto" }));
+      const [nummer] = await u.sql<{ number: string }[]>`select number from invoices where id = ${id}`;
+      expect((await genannt()).filter((z) => z.posten.includes(` ${nummer!.number} `)).map((z) => [z.journal, z.quelle])).toEqual([
         [108_087, 99_170],
         [0, 9_917],
       ]);
@@ -301,11 +303,12 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     expect(await genannt()).toEqual([]);
   }, 60_000);
 
-  it("Ist: eine alte Zahlung auf eine Rechnung mit Leistungsdatum wird nicht genannt, ihre Umsatzsteuer bucht der Anzahlungsplan", async () => {
+  it("Ist: alte Zahlung und Ausbuchung auf eine Rechnung mit Leistungsdatum werden nicht genannt, ihre Umsatzsteuer bucht der Anzahlungsplan", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const id = await rechnung({ serviceFrom: "2026-08-01", serviceTo: "2026-08-31" });
     await verrechne(id, await korrektur(id));
-    await wieFrueher(() => zahle(id, 129_700, "2026-10-05"));
+    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+    await wieFrueher(() => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" }));
     expect((await genannt()).filter((z) => z.posten.includes("nach der Verrechnung"))).toEqual([]);
   }, 60_000);
 
