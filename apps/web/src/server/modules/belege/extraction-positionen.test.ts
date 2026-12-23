@@ -31,8 +31,12 @@ describe("Belegzeilen ohne Betrag", () => {
     });
   });
 
-  it("nur Zeilen zu 0,00 €: Es bleibt bei den Beträgen je Satz", () => {
+  it("nur Zeilen zu 0,00 €: Es bleibt bei den Beträgen je Satz, und ein Hinweis nennt den Unterschied zum Beleg", () => {
     expect(lesen([zeile("Anzeigengebühr", "0.00")], 0)).toEqual({ zeilen: null, warnings: [] });
+    expect(lesen([zeile("Anzeigengebühr", "0.00")], 2_000)).toEqual({
+      zeilen: null,
+      warnings: ["Belegzeilen passen nicht zur Summe bei 19 %: Zeilen 0, Beleg 2000"],
+    });
   });
 });
 

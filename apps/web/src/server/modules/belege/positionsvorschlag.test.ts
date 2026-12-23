@@ -41,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
 
   beforeEach(async () => {
     await leeren(sql)`truncate document_cancellations, journal_lines, journal_entries, document_splits, document_amounts, documents, exchange_rates,
-      company cascade`;
+      cost_centers, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, private_shares)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'ist', 'SKR03', '{"telefon": 20}'::jsonb)`;
   });
@@ -52,8 +52,9 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
   };
   const MARKTPLATZ = { supplierName: "Marktplatz Musterstadt GmbH", supplierUstId: "", supplierContactId: null };
 
-  /** Gebuchter Beleg mit je 10,00 € netto zu 19 % je Zeile */
+  /** Gebuchter Beleg mit je 10,00 € netto je Zeile, zu 19 %, Einfuhrumsatzsteuer zu 0 % */
   async function gebucht(zeilen: Zeile[], supplierName = MARKTPLATZ.supplierName) {
+    const satz = (category: ExpenseCategory) => (category === "einfuhrumsatzsteuer" ? 0 : 1900);
     const fields = mitKontierung({
       ...MARKTPLATZ,
       supplierName,
@@ -62,8 +63,11 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
       dueDate: null,
       payment: "bank",
       note: "",
-      amounts: [{ taxRate: 1900, net: zeilen.length * 1_000, tax: zeilen.length * 190 }],
-      positions: zeilen.map(([description, category]) => ({ description, category, taxRate: 1900, net: 1_000 })),
+      amounts: [1900, 0].flatMap((taxRate) => {
+        const net = zeilen.filter(([, category]) => satz(category) === taxRate).length * 1_000;
+        return net > 0 ? [{ taxRate, net, tax: (net * taxRate) / 10_000 }] : [];
+      }),
+      positions: zeilen.map(([description, category]) => ({ description, category, taxRate: satz(category), net: 1_000 })),
     });
     const { id } = await documents.uploadDocument(actor, { bytes: jpeg(), filename: `m${seq}.jpg` }, { fields });
     await documents.bookDocument(actor, id);
@@ -92,9 +96,9 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
   }
 
   /** Lädt einen Beleg hoch, den die KI so ausliest */
-  async function ausgelesen(beschreibungen: string[], over: Partial<Felder> = {}) {
+  async function ausgelesen(beschreibungen: string[], over: Partial<Felder> = {}, options: Parameters<typeof documents.uploadDocument>[2] = {}) {
     kiLiest(beschreibungen, over);
-    const { id } = await documents.uploadDocument(actor, { bytes: jpeg(), filename: `n${seq}.jpg` });
+    const { id } = await documents.uploadDocument(actor, { bytes: jpeg(), filename: `n${seq}.jpg` }, options);
     return (await documents.getDocument(id))!;
   }
   const kategorien = ({ positionen }: Awaited<ReturnType<typeof ausgelesen>>) => positionen.map((p) => [p.description, p.category]);
@@ -173,6 +177,24 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
     await gebucht(monat(11));
     const neu = await ausgelesen(["Verkaufsprovision", "Anzeigengebühr"], { reverseCharge: "eu", amounts: [{ taxRate: 1900, net: 2_000, tax: 0 }] });
     expect(kategorien(neu).map(([, kategorie]) => kategorie)).toEqual(["fremdleistung", "werbung"]);
+  });
+
+  it.each([
+    ["Fremdleistung", "Vorlageprovision", "fremdleistung"],
+    ["Einfuhrumsatzsteuer", "Einfuhrumsatzsteuer", "einfuhrumsatzsteuer"],
+  ] as const)("die Kostenstelle vom Hochladen folgt der Kategorie der Zeile, auch wenn der Lieferant meist %s hat", async (_, meist, kategorie) => {
+    await sql`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'NORD', 'Nord', 'test')`;
+    await gebucht([
+      ["Einfuhrumsatzsteuer", "einfuhrumsatzsteuer"],
+      ["Vorlageprovision", "fremdleistung"],
+    ]);
+    await gebucht([[meist, kategorie]]);
+    const neu = await ausgelesen(["Einfuhrumsatzsteuer", "Vorlageprovision"], {}, { kostenstellen: { kost1: "NORD" } });
+    // Einfuhrumsatzsteuer ist kein Aufwand und trägt keine (#313)
+    expect(neu.positionen.map((p) => [p.category, Boolean(p.kost1Id)])).toEqual([
+      ["einfuhrumsatzsteuer", false],
+      ["fremdleistung", true],
+    ]);
   });
 
   it("die Zeilen einer E-Rechnung bekommen den Vorschlag wie die der KI", async () => {

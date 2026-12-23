@@ -1,7 +1,7 @@
 import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { KategorieHinweis, PositionsHinweis } from "./-beleg-kategorie-hinweis.tsx";
+import { eineKategorieText, KategorieHinweis, PositionsHinweis } from "./-beleg-kategorie-hinweis.tsx";
 import { neuePosition } from "./-beleg-positionen.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
@@ -50,6 +50,16 @@ describe("Hinweis zur Kategorie einer Position (#3636)", () => {
     expect(anPosition(position("Anzeigengebühr"), { foreign: true })).toBe("");
     expect(anPosition(position("Anzeigengebühr"), { reverseCharge: "ig_erwerb" })).toBe("");
     expect(anPosition(position("Anzeigengebühr"), { abrechnung: {} as DocumentFormState["abrechnung"] })).toBe("");
+  });
+
+  it("neben „Position hinzufügen“ steht, warum nur eine Kategorie geht; bei einer Abrechnung bucht nur die Differenz (#3005)", () => {
+    expect(eineKategorieText(formular([]))).toBeNull();
+    expect(eineKategorieText(formular([], { foreign: true }))).toBe(
+      "Mit Fremdwährung bucht Haben alle Positionen auf eine Kategorie. Mehrere gehen noch nicht.",
+    );
+    expect(eineKategorieText(formular([], { abrechnung: {} as DocumentFormState["abrechnung"] }))).toBe(
+      "Die Differenz einer Abrechnung bucht Haben auf eine Kategorie. Für jede weitere gehört ein eigener Beleg.",
+    );
   });
 
   it("eine Beschreibung, die wie eine Eigenschaft jedes Objekts heißt, ist kein Vorschlag", () => {
