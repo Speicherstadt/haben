@@ -69,6 +69,16 @@ describe("Weitere Angaben am Kontakt", () => {
     expect(kontaktWeitereKurz({ ...leer, unsereLieferantennummer: "  " })).toContain("optional:");
   });
 
+  it("nennt in der Überschrift auch die gespeicherte DATEV-Nummer einer abgewählten Rolle: Sie bleibt am Kontakt (#1439)", () => {
+    const beide = { ...initial, debitorNr: 10050, kreditorNr: 70050 };
+    const kopf = (rollen: Partial<ContactInput>) => /<summary.*?<\/summary>/s.exec(render(false, { initial: { ...beide, ...rollen } }))![0];
+    for (const rollen of [
+      { isCustomer: true, isSupplier: false },
+      { isCustomer: false, isSupplier: true },
+    ])
+      expect(kopf(rollen)).toContain("DATEV-Debitor 10050 · DATEV-Kreditor 70050");
+  });
+
   it("zeigt eigenes Skonto ohne Stufe als „ohne Skonto“ und krumme Sätze mit Komma", () => {
     expect(kontaktWeitereKurz({ ...leer, ownSkonto: true })).toBe("ohne Skonto");
     expect(

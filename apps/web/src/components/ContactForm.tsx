@@ -18,7 +18,8 @@ import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
 import { ibanFehler, plzFehler, ustIdFehler } from "./contact-form-pruefung.ts";
-import { kontaktEingaben } from "./contact-form-eingaben.ts";
+import { kontaktEingaben, personenkontenZuVergeben } from "./contact-form-eingaben.ts";
+import { usePersonenkonten } from "./use-personenkonten.ts";
 import type { TagChoice } from "./TagCombobox.tsx";
 
 const EMPTY: ContactInput = {
@@ -137,6 +138,7 @@ export function ContactForm({
   };
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
+  const personenkonten = usePersonenkonten(initial, weitereOffen);
   // Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit Zurückleeren nicht als Änderung zählt
   const [kommunikation, setKommunikationState] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
   const [ausgangsKommunikation] = useState(() => kommunikationStand(kommunikation));
@@ -156,7 +158,7 @@ export function ContactForm({
     },
     { feldregeln: true },
   );
-  const { busy, notice, form, onSubmit } = useKontaktSpeichern({
+  const { busy, notice, versucht, form, onSubmit } = useKontaktSpeichern({
     contact,
     onSaved,
     onUpdated,
@@ -166,6 +168,7 @@ export function ContactForm({
     setWeitereOffen,
     setGeaendert,
     check: pruefung.check,
+    personenkonten,
   });
 
   return (
@@ -194,6 +197,8 @@ export function ContactForm({
           nextNumber={nextNumber}
           kommunikation={kommunikation}
           onKommunikation={setKommunikation}
+          rollen={personenkonten.rollen}
+          onRollen={personenkonten.setRollen}
           tags={tags && { ...tags, onGeaendert: setTagsGeaendert }}
         />
         <ContactAddressFields
@@ -217,6 +222,7 @@ export function ContactForm({
           {...(bankverbindungen ? { bankverbindungen } : {})}
           kleinunternehmer={kleinunternehmer}
           firmenZahlungsziel={firmenZahlungsziel}
+          personenkonten={personenkonten.stand}
         />
       </fieldset>
 
@@ -226,22 +232,28 @@ export function ContactForm({
         wanted={{ isCustomer: prefill?.isCustomer ?? false, isSupplier: prefill?.isSupplier ?? false }}
         {...(onPickExisting ? { onPickExisting } : {})}
       />
-      <NoticeBanner notice={notice ?? (saved ? SAVED_NOTICE : null)} />
-      <div className="actions form-footer">
-        {onCancel ? (
-          <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Abbrechen
-          </button>
-        ) : (
-          <Link to="/kontakte" className="btn">
-            Abbrechen
-          </Link>
-        )}
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {contact ? "Speichern" : anlegenText}
-        </button>
-      </div>
+      <NoticeBanner notice={notice ?? (saved && !versucht ? SAVED_NOTICE : null)} />
+      <FormularKnoepfe onCancel={onCancel} busy={busy} speichernText={contact ? "Speichern" : anlegenText} />
     </form>
+  );
+}
+
+function FormularKnoepfe({ onCancel, busy, speichernText }: { onCancel: (() => void) | undefined; busy: boolean; speichernText: string }) {
+  return (
+    <div className="actions form-footer">
+      {onCancel ? (
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+          Abbrechen
+        </button>
+      ) : (
+        <Link to="/kontakte" className="btn">
+          Abbrechen
+        </Link>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={busy}>
+        {speichernText}
+      </button>
+    </div>
   );
 }
 
@@ -274,8 +286,8 @@ export function initialValues(contact: Contact | null, prefill: Partial<ContactI
 /**
  * Prüfen und Speichern des Kontaktformulars. Geprüft wird vor dem Sperren der Felder, damit der Fokus ein Feld mit Fehler
  * findet (DESIGN.md, Gesperrte Knöpfe). Ein Fehler an einem Feld in „Weitere Angaben“, vom Formular oder vom Server, klappt
- * den Bereich auf; der Fokus geht ins Feld, sobald es wieder frei ist. Nach dem Speichern lädt die Seite bis zum Ende neu,
- * damit die Felder bis zum Neuaufbau gesperrt bleiben.
+ * den Bereich auf; der Fokus geht ins Feld, sobald es wieder frei ist. Einer an einem Personenkonto steht am Feld
+ * (usePersonenkonten). Nach dem Speichern lädt die Seite bis zum Ende neu, damit die Felder bis zum Neuaufbau gesperrt bleiben.
  */
 function useKontaktSpeichern({
   contact,
@@ -287,6 +299,7 @@ function useKontaktSpeichern({
   setWeitereOffen,
   setGeaendert,
   check,
+  personenkonten,
 }: {
   contact: Contact | null;
   onSaved: ((saved: SavedContact) => void) | undefined;
@@ -298,11 +311,14 @@ function useKontaktSpeichern({
   setGeaendert: (geaendert: boolean) => void;
   /** Prüfung am Feld (useSubmitCheck); false heißt: nicht speichern, der Fokus steht im ersten Feld mit Fehler */
   check: () => boolean;
+  personenkonten: ReturnType<typeof usePersonenkonten>;
 }) {
   const router = useRouter();
   const navigate = useNavigate();
   const save = useServerFn(saveContact);
   const { busy, notice, setNotice, run } = useAction();
+  // „Gespeichert“ vom vorigen Speichern gilt ab dem nächsten Versuch nicht mehr; gelingt er, entsteht das Formular neu
+  const [versucht, setVersucht] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -324,16 +340,19 @@ function useKontaktSpeichern({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setVersucht(true);
     if (!check()) return;
-    const eingaben = kontaktEingaben(new FormData(event.currentTarget), ownSkonto, skontoRows, kommunikation);
+    const daten = new FormData(event.currentTarget);
+    const eingaben = kontaktEingaben(daten, ownSkonto, skontoRows, kommunikation);
+    personenkonten.zuruecksetzen();
     if (eingaben instanceof Error) {
-      setNotice({ tone: "danger", text: eingaben.message });
+      setNotice(personenkonten.zeigen(eingaben) ? null : { tone: "danger", text: eingaben.message });
       feldZeigen(eingaben);
       return;
     }
     void run(async () => {
       try {
-        const result = await save({ data: { id: contact?.id ?? null, contact: eingaben } });
+        const result = await save({ data: { id: contact?.id ?? null, contact: eingaben, personenkonten: personenkontenZuVergeben(daten) } });
         setGeaendert(false);
         if (onSaved) {
           onSaved({ ...eingaben, id: result.id });
@@ -351,10 +370,10 @@ function useKontaktSpeichern({
         }
       } catch (error) {
         feldZeigen(error);
-        throw error;
+        if (!personenkonten.zeigen(error, eingaben)) throw error;
       }
     });
   }
 
-  return { busy, notice, form, onSubmit };
+  return { busy, notice, versucht, form, onSubmit };
 }
