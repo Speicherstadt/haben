@@ -286,6 +286,16 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS (Postgres)", () => {
     await sql`update bank_accounts set closed_on = null where iban = ${IBAN_B}`;
   });
 
+  it("die Verbindungen für die Bankseite nennen je Konto, ob der Abruf es auslässt (#3863)", async () => {
+    const ohneAbruf = async () => (await fints.listFintsConnections()).flatMap((c) => c.accounts).flatMap((a) => (a.ohneAbruf ? [a.iban] : []));
+    expect(await ohneAbruf()).toEqual([]);
+    await sql`update bank_accounts set closed_on = '2026-10-29' where iban = ${IBAN_B}`;
+    expect(await ohneAbruf()).toEqual([IBAN_B]);
+    await sql`update bank_accounts set closed_on = null, excluded_at = now() where iban = ${IBAN_B}`;
+    expect(await ohneAbruf()).toEqual([IBAN_B]);
+    await sql`update bank_accounts set excluded_at = null where iban = ${IBAN_B}`;
+  });
+
   it("meldet Umsätze, die lib-fints nicht lesen kann, und lässt den Abrufstand stehen, damit kein Tag verloren geht", async () => {
     umsaetze[IBAN_A]!.push({ tag: "2026-10-30", betrag: "80,00", name: "Kunde AG", zweck: "RE-2026-0051", ref: "A4" });
     const { id, accounts: vorher } = await verbindung();

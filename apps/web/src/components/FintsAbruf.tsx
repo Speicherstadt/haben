@@ -128,12 +128,9 @@ export function alleGrund(connections: readonly Verbindung[], { verbinden, offen
   return sobald && sperrSatz(["Alle abrufen"], sobald);
 }
 
-/**
- * Welche Banken noch fehlen, nachdem „Alle abrufen“ angehalten hat (#3863): die, deren letzter Abruf noch der von vorher ist,
- * also auch eine mit Fehler oder abgebrochener Freigabe. Eine getrennte fehlt nicht
- */
-export function nichtAbgerufen(vorher: readonly Verbindung[], connections: readonly Verbindung[]): string | null {
-  const fehlen = connections.filter((c) => vorher.some((v) => v.id === c.id && v.lastSyncAt === c.lastSyncAt));
+/** Nennt die Banken, die nach „Alle abrufen“ noch fehlen (#3863); eine inzwischen getrennte fehlt nicht */
+export function nichtAbgerufen(ids: readonly string[], connections: readonly Verbindung[]): string | null {
+  const fehlen = connections.filter((c) => ids.includes(c.id));
   if (fehlen.length === 0) return null;
   const namen = new Intl.ListFormat("de").format(fehlen.map((c) => nameImGrund(c, connections)));
   return `${namen} noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.`;
@@ -269,11 +266,11 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
   const grundId = useId();
   const [meldungen, setMeldungen] = useState<Meldung[]>([]);
   const [trennt, setTrennt] = useState<Verbindung | null>(null);
-  /** Stand der Verbindungen vor dem letzten „Alle abrufen“, wenn es an einem Schritt der Bank anhielt */
-  const [angehalten, setAngehalten] = useState<readonly Verbindung[]>([]);
+  /** Verbindungen, die „Alle abrufen“ nicht zu Ende abgerufen hat, weil es an einem Schritt der Bank anhielt */
+  const [ausstehend, setAusstehend] = useState<readonly string[]>([]);
   const gesperrt = busy !== null || offen !== null || alleLaeuft;
   const alle = alleGrund(fints.connections, z);
-  const fehlen = gesperrt || verbinden ? null : nichtAbgerufen(angehalten, fints.connections);
+  const fehlen = gesperrt || verbinden ? null : nichtAbgerufen(ausstehend, fints.connections);
   const hinweise: Meldung[] = fehlen ? [...meldungen, { tone: "info", text: fehlen }] : meldungen;
 
   /** Grund gesperrter Knöpfe an der Zeile mit seiner ID für aria-describedby; mitTrennen, wenn er „Trennen“ nennen muss */
@@ -292,6 +289,8 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
     await router.invalidate({ sync: true });
     setOffen(null);
     if (fuer === "neu") setVerbinden(false);
+    // Auch nach einem Fehler: Er steht an der Zeile, und eine abgelehnte PIN noch einmal zu schicken, kann den Zugang sperren
+    setAusstehend((ids) => ids.filter((id) => id !== (fuer === "neu" ? vorlage?.id : fuer)));
     setMeldungen(meldungenAus(s));
   }
 
@@ -318,8 +317,9 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
 
   /** Ruft die Banken nacheinander ab, bis eine auf einen Schritt wartet; die übrigen nennt danach der Hinweis im Bereich */
   async function alleAbrufen() {
-    setAngehalten([]);
-    for (const c of fints.connections) if (await abrufen(c)) return setAngehalten(fints.connections);
+    setAusstehend(fints.connections.filter((c) => c.accounts.some((a) => !a.ohneAbruf)).map((c) => c.id));
+    for (const c of fints.connections) if (await abrufen(c)) return;
+    setAusstehend([]);
   }
 
   const trennen = (id: string) =>

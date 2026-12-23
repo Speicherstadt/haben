@@ -750,7 +750,7 @@ async function alleHaengtVorFints(pfad: string, pruefen: () => Promise<void>) {
 }
 
 test("Solange „Alle abrufen“ läuft, startet unter Einstellungen › Bank keine Aktion für FinTS (#3863)", async () => {
-  // Eine TAN-Abfrage aus „Jetzt abrufen“ ersetzte sonst später die der Bank, bei der „Alle abrufen“ anhält
+  // Eine TAN-Abfrage aus „Jetzt abrufen“ ersetzte sonst später die einer Bank, bei der „Alle abrufen“ anhält
   const grund = "„Trennen“, „Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald „Alle abrufen“ fertig ist.";
   await alleHaengtVorFints("/einstellungen?bereich=bank", async () => {
     for (const z of [zeile("Testbank"), zeile("Zweitbank")]) {

@@ -119,28 +119,21 @@ describe("Grund am gesperrten „Alle abrufen“ (#3863)", () => {
   });
 });
 
-describe("Noch nicht abgerufene Banken, wenn „Alle abrufen“ anhält (#3863)", () => {
-  const am = (c: Verbindung, lastSyncAt: string | null) => ({ ...c, lastSyncAt }) as Verbindung;
-  const vorher = [am(zweitbank, "2026-12-01T06:00:00.000Z"), am(giro, null)];
-  const jetzt = "2026-12-02T08:00:00.000Z";
-
-  it("nennt nach der Freigabe die Bank, die noch wartet", () => {
-    expect(nichtAbgerufen(vorher, [am(zweitbank, jetzt), am(giro, null)])).toBe("Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+describe("Satz zu den Banken, die nach „Alle abrufen“ fehlen (#3863)", () => {
+  it("nennt sie in der Reihenfolge der Zeilen", () => {
+    expect(nichtAbgerufen(["a"], [zweitbank, giro])).toBe("Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+    expect(nichtAbgerufen(["a", "c"], [zweitbank, giro])).toBe("Zweitbank und Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
   });
 
-  it("nennt nach „Abbrechen“ auch die Bank, deren Freigabe fehlt", () => {
-    expect(nichtAbgerufen(vorher, vorher)).toBe("Zweitbank und Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
-  });
-
-  it("schweigt, sobald jede Bank abgerufen oder getrennt ist, und ohne Durchgang", () => {
-    expect(nichtAbgerufen(vorher, [am(zweitbank, jetzt), am(giro, jetzt)])).toBeNull();
-    expect(nichtAbgerufen(vorher, [am(zweitbank, jetzt)])).toBeNull();
-    expect(nichtAbgerufen([], vorher)).toBeNull();
+  it("schweigt, wenn keine fehlt oder die fehlende inzwischen getrennt ist", () => {
+    expect(nichtAbgerufen([], [zweitbank, giro])).toBeNull();
+    expect(nichtAbgerufen(["a"], [zweitbank])).toBeNull();
   });
 
   it("unterscheidet zwei Banken mit demselben Namen an der Endung der IBAN", () => {
-    const drei = [am(zweiterZugang, null), am(zweitbank, null), am(giro, null)];
-    expect(nichtAbgerufen(drei, drei)).toBe("Testbank …3001, Zweitbank und Testbank …2051 noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+    expect(nichtAbgerufen(["a", "b", "c"], [zweiterZugang, zweitbank, giro])).toBe(
+      "Testbank …3001, Zweitbank und Testbank …2051 noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.",
+    );
   });
 });
 
