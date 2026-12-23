@@ -86,7 +86,16 @@ export async function editorContext(kind: "rechnung" | "angebot", status: "draft
     /** Markenprofile (#245); die Auswahl im Editor erst ab dem zweiten */
     markenprofile,
     articles,
-    textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
+    /** Mit „Standard für“ und Markenprofil (#245): Beim Wechsel des Profils wechseln unveränderte Texte mit */
+    textBlocks: textBlocks.map(({ id, name, kind, text, contactId, standardFuer, letterheadProfileId }) => ({
+      id,
+      name,
+      kind,
+      text,
+      contactId,
+      standardFuer,
+      letterheadProfileId,
+    })),
     /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
     units: activeUnitLabels(units),
     company: {

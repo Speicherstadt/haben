@@ -1,4 +1,4 @@
-import { mailTemplateMapSchema, type MailTemplates } from "@haben/core";
+import type { MailTemplates } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -53,20 +53,18 @@ export async function markenversand(q: Db | Tx, profil: string): Promise<MarkenV
   return row;
 }
 
-async function speichern(actor: string, profil: string, werte: Partial<typeof profiles.$inferInsert>): Promise<void> {
-  await withActor(actor, async (tx) => {
-    const id = await profilZumSchreiben(tx, profil);
-    await tx
-      .update(profiles)
-      .set({ ...werte, updatedAt: new Date() })
-      .where(eq(profiles.id, id));
-  });
+async function aendern(tx: Tx, profil: string, werte: Partial<typeof profiles.$inferInsert>): Promise<void> {
+  const id = await profilZumSchreiben(tx, profil);
+  await tx
+    .update(profiles)
+    .set({ ...werte, updatedAt: new Date() })
+    .where(eq(profiles.id, id));
 }
 
 export async function markenAbsenderSpeichern(actor: string, profil: string, input: MarkenAbsender): Promise<void> {
-  await speichern(actor, profil, markenAbsenderSchema.parse(input));
+  const werte = markenAbsenderSchema.parse(input);
+  await withActor(actor, (tx) => aendern(tx, profil, werte));
 }
 
-export async function markenVorlagenSpeichern(actor: string, profil: string, input: z.input<typeof mailTemplateMapSchema>): Promise<void> {
-  await speichern(actor, profil, { mailTemplates: mailTemplateMapSchema.parse(input) });
-}
+/** Vorlagen eines Profils, zusammen mit denen der Firma gespeichert (saveMailTemplates im Modul mail) */
+export const markenVorlagenSetzen = (tx: Tx, profil: string, mailTemplates: MailTemplates): Promise<void> => aendern(tx, profil, { mailTemplates });

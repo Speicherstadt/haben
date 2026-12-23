@@ -148,7 +148,7 @@ export {
   markenAbsenderSpeichern,
   markenversand,
   markenversandFuerBeleg,
-  markenVorlagenSpeichern,
+  markenVorlagenSetzen,
   type MarkenAbsender,
   type MarkenVersand,
 } from "./markenprofil-versand.ts";

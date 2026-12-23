@@ -12,6 +12,7 @@ import { archiveTextBlock, getTextBlocks, removeTextBlock, saveTextBlock } from 
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ContactCombobox, type ContactChoice } from "../../../components/ContactCombobox.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { type MarkenprofilOption, MarkenprofilWahl } from "../../../components/MarkenprofilWahl.tsx";
 import { PlaceholderField } from "../../../components/PlaceholderField.tsx";
 import { SERIE_ZEITRAUM } from "../../../components/beleg-platzhalter-werte.ts";
 import { placeholderGroups } from "../../../lib/placeholders.ts";
@@ -48,13 +49,26 @@ const STANDARD_LABEL = {
 } as const;
 const STANDARD_WERTE = Object.keys(STANDARD_LABEL) as (keyof typeof STANDARD_LABEL)[];
 
-function TextBlockForm({ block, contacts, onDone }: { block: Block | null; contacts: ContactChoice[]; onDone: (notice: Notice) => void }) {
+function TextBlockForm({
+  block,
+  contacts,
+  markenprofile,
+  onDone,
+}: {
+  block: Block | null;
+  contacts: ContactChoice[];
+  markenprofile: MarkenprofilOption[];
+  onDone: (notice: Notice) => void;
+}) {
   const router = useRouter();
   const save = useServerFn(saveTextBlock);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Kunde, für den der Baustein gilt; leer = für alle Kunden */
   const [contactId, setContactId] = useState(block?.contactId ?? "");
+  const [standardFuer, setStandardFuer] = useState(block?.standardFuer ?? null);
+  /** Markenprofil (#245), für dessen Belege der Standard gilt; null = für alle Marken */
+  const [profil, setProfil] = useState(block?.letterheadProfileId ?? null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +85,8 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
             kind: value("kind") === "fuss" ? "fuss" : "kopf",
             text: value("text"),
             contactId: contactId || null,
-            standardFuer: STANDARD_WERTE.find((w) => w === value("standardFuer")) ?? null,
+            standardFuer,
+            letterheadProfileId: standardFuer && profil,
           },
         },
       });
@@ -129,7 +144,7 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
           style={{ gridColumn: "1 / -1" }}
         >
           {(control) => (
-            <select {...control} name="standardFuer" defaultValue={block?.standardFuer ?? ""}>
+            <select {...control} value={standardFuer ?? ""} onChange={(e) => setStandardFuer(STANDARD_WERTE.find((w) => w === e.target.value) ?? null)}>
               <option value="">Kein Standard</option>
               {STANDARD_WERTE.map((w) => (
                 <option key={w} value={w}>
@@ -139,6 +154,15 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
             </select>
           )}
         </Field>
+        {standardFuer && (markenprofile.length > 1 || profil) && (
+          <MarkenprofilWahl
+            profile={markenprofile}
+            value={profil}
+            onChange={setProfil}
+            hint="Ein Standard für ein Markenprofil geht dem für alle Marken vor."
+            style={{ gridColumn: "1 / -1" }}
+          />
+        )}
       </div>
       {error && (
         <div className="banner banner-danger" role="alert">
@@ -177,7 +201,7 @@ function Archivwahl({ showArchived, query }: { showArchived: boolean; query: str
 }
 
 function TextBlocksPage() {
-  const { blocks, contacts } = Route.useLoaderData();
+  const { blocks, contacts, markenprofile } = Route.useLoaderData();
   const router = useRouter();
   const archive = useServerFn(archiveTextBlock);
   const remove = useServerFn(removeTextBlock);
@@ -250,6 +274,7 @@ function TextBlocksPage() {
             key={editing?.id ?? "neu"}
             block={editing}
             contacts={contacts}
+            markenprofile={markenprofile}
             onDone={(n) => {
               setEditing(null);
               setCreating(false);
@@ -296,6 +321,7 @@ function TextBlocksPage() {
                   key={b.id}
                   block={b}
                   contactName={contactName(b.contactId)}
+                  marke={markenprofile.find((p) => p.id === b.letterheadProfileId)?.name}
                   onEdit={() => {
                     setCreating(false);
                     setEditing(b);
@@ -317,12 +343,15 @@ function TextBlocksPage() {
 function TextBlockRow({
   block: b,
   contactName,
+  marke,
   onEdit,
   onArchive,
   onDelete,
 }: {
   block: Block;
   contactName: string;
+  /** Markenprofil, für das der Standard gilt (#245); fehlt = für alle */
+  marke: string | undefined;
   onEdit: () => void;
   onArchive: () => void;
   onDelete: () => void;
@@ -334,7 +363,13 @@ function TextBlockRow({
         <div style={{ fontWeight: 500 }}>{b.name}</div>
         <div className="small muted">
           {KIND_LABEL[b.kind]} · {contactName}
-          {b.standardFuer && <strong> · Standard für {STANDARD_LABEL[b.standardFuer]}</strong>}
+          {b.standardFuer && (
+            <strong>
+              {" "}
+              · Standard für {STANDARD_LABEL[b.standardFuer]}
+              {marke && ` (${marke})`}
+            </strong>
+          )}
         </div>
         <div className="small" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 4 }}>
           <FormattedText text={b.text} />

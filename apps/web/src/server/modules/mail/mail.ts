@@ -171,16 +171,17 @@ export const baseUrl = () => env().BETTER_AUTH_URL.replace(/\/$/, "");
 /** Test-Mail an die Adresse für Erinnerungen; mit `profil` unter dem Absender des Markenprofils (#245), dafür braucht es den eigenen Zugang */
 export async function sendTestMail(actor: string, profil?: string) {
   const settings = await loadReminderSettings();
-  const system = settings !== null && "system" in settings;
-  if (!settings || (profil && system)) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
+  const zugang = settings && "system" in settings ? null : settings;
+  if (!settings || (profil && !zugang)) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
   const marke = profil ? await markenversand(db, profil) : null;
-  const text = marke
-    ? `Diese Test-Mail kommt von Haben (${baseUrl()}). Der E-Mail-Zugang nimmt den Absender des Markenprofils „${marke.name}“ an.`
-    : `Diese Test-Mail kommt von Haben (${baseUrl()}). Der E-Mail-Zugang funktioniert.`;
+  const text =
+    marke && zugang
+      ? `Diese Test-Mail kommt von Haben (${baseUrl()}) mit dem Absender des Markenprofils „${marke.name}“: ${mitAbsender(zugang, marke).fromAddress}. Steht dort eine andere Adresse, hat dein E-Mail-Anbieter sie ersetzt.`
+      : `Diese Test-Mail kommt von Haben (${baseUrl()}). Der E-Mail-Zugang funktioniert.`;
   return send(actor, {
     kind: "test",
     to: settings.reminderTo,
-    systemversand: system,
+    systemversand: !zugang,
     ...(marke ? { absender: marke } : {}),
     subject: marke ? `Haben: Test-Mail für „${marke.name}“` : "Haben: Test-Mail",
     text,

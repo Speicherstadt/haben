@@ -30,6 +30,7 @@ import { InvoiceAttachments } from "../../components/InvoiceAttachments.tsx";
 import { getQuoteDefaultAttachments } from "../../server/functions/invoice-attachments.ts";
 import { MailCard } from "../../components/MailCard.tsx";
 import { MailTemplatesCard } from "../../components/MailTemplatesCard.tsx";
+import { MarkenAbsenderCard } from "../../components/MarkenAbsenderCard.tsx";
 import { EigeneSeitenCard } from "../../components/EigeneSeitenCard.tsx";
 import { KontenBereich } from "../../components/KontenBereich.tsx";
 import { McpCard } from "../../components/McpCard.tsx";
@@ -232,6 +233,7 @@ function SettingsPage() {
     company,
     numbering,
     logo,
+    markenprofile,
     mail,
     inbox,
     archivJahre,
@@ -299,7 +301,7 @@ function SettingsPage() {
               <CustomerNumberCard format={company.customerNumberFormat} next={company.customerNumberNext} date={numbering.invoice.date} />
             </>
           )}
-          {bereich === "belegtexte" && <BelegtexteCard texte={company.belegtexte} />}
+          {bereich === "belegtexte" && <BelegtexteCard texte={company.belegtexte} markenprofile={markenprofile} />}
           {bereich === "gestaltung" && <GestaltungBereich />}
           {bereich === "elster" && (
             <>
@@ -311,7 +313,8 @@ function SettingsPage() {
           {bereich === "email" && (
             <>
               <MailCard data={mail} />
-              <MailTemplatesCard data={mail} />
+              <MarkenAbsenderCard profile={markenprofile} zugang={mail.settings} companyName={mail.companyName} />
+              <MailTemplatesCard data={mail} markenprofile={markenprofile} />
               <InboxCard data={inbox} />
             </>
           )}

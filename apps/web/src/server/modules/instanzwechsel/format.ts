@@ -69,4 +69,7 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // Eine ältere Datei hat nur das Standardprofil mit Logo und Briefpapier daneben (logo, background); ihre Kontakte nutzen es.
 // 38: Erste Voranmeldung und erste Jahreserklärung aus Haben in den Firmendaten (#3662). Eine ältere Datei hat sie nicht; die Firma
 // behält ihre, in einer neuen Instanz also keine (companySchema in stammdaten/company.ts, die Felder sind optional).
-export const SETTINGS_EXPORT_VERSION = 38;
+// 39: Absender, E-Mail-Vorlagen und Belegtexte am Markenprofil und das Markenprofil am Standard-Textbaustein (#245). Eine ältere
+// Datei hat sie nicht; ihre Profile nehmen die der Firma (profilSchema in stammdaten/uebernahme-gestaltung.ts, die Felder sind
+// optional), ihre Standards gelten für alle Marken.
+export const SETTINGS_EXPORT_VERSION = 39;

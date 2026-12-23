@@ -149,7 +149,8 @@ type EditorKontext = {
   articles: ArticleOption[];
   kostenstellen?: readonly KostenstellenWahlwert[];
   /** Kopf- und Fußtexte zum Einfügen */
-  textBlocks: TextBlockOption[];
+  /** Mit Belegart und Markenprofil, für die sie Standard sind (#245, lib/standard-texte.ts) */
+  textBlocks: (TextBlockOption & { standardFuer: string | null; letterheadProfileId: string | null })[];
   /** Eigene Einheiten (#748) neben den festen */
   units: readonly string[];
   /** Offene Abschlagsrechnungen für die Schlussrechnung */

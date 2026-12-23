@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Dispatch, type FormEvent, type SetStateAction, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
@@ -32,7 +32,7 @@ const MAXIMUM = 10;
 
 /**
  * Markenprofile (#245): Ein Unternehmen mit mehreren Marken hat je Marke Gestaltung, Logo, Briefpapier, Kontaktangaben und
- * Zahlungskonto. Mit nur dem Standardprofil bleibt alles wie bisher; die Wahl an Beleg, Kontakt und Serienrechnung kommt
+ * Zahlungskonto, dazu Absender und Texte (MarkenAbsenderCard, MailTemplatesCard, BelegtexteCard, Textbausteine). Mit nur dem Standardprofil bleibt alles wie bisher; die Wahl an Beleg, Kontakt und Serienrechnung kommt
  * erst mit dem zweiten Profil.
  */
 export function MarkenprofileCard({
@@ -99,7 +99,15 @@ export function MarkenprofileCard({
       <p className="small muted" style={{ margin: 0 }}>
         Für mehrere Marken unter einem Unternehmen: Jedes Profil hat eigene Gestaltung, eigenes Logo und Briefpapier, eigene Kontaktangaben und ein eigenes
         Zahlungskonto. Name, Anschrift, Steuernummer und Nummernkreise bleiben die aus den Firmendaten. Ab dem zweiten Profil wählst du es an Rechnung, Angebot,
-        Kontakt und Serienrechnung.
+        Kontakt und Serienrechnung. Absender und Vorlagen der E-Mails stellst du unter{" "}
+        <Link to="/einstellungen" search={{ bereich: "email" }}>
+          E-Mail
+        </Link>{" "}
+        ein, eigene Texte unter{" "}
+        <Link to="/einstellungen" search={{ bereich: "belegtexte" }}>
+          Belegtexte
+        </Link>{" "}
+        und <Link to="/textbausteine">Textbausteine</Link>.
       </p>
       {profile.length > 1 && (
         <Field label="Gestaltung bearbeiten für" hint="Logo, Briefpapier, Farbe, Fußzeile und Layouts darunter gehören zu diesem Profil">
@@ -129,8 +137,9 @@ export function MarkenprofileCard({
         onClose={() => setLoeschen(null)}
       >
         <p>
-          Mit dem Profil gehen seine Gestaltung, sein Logo und sein Briefpapier. Festgeschriebene Belege behalten ihr PDF. Entwürfe, Kontakte und
-          Serienrechnungen, die es gewählt haben, nehmen danach das Standardprofil, ebenso Mahnungen zu Rechnungen dieses Profils.
+          Mit dem Profil gehen seine Gestaltung, sein Logo, sein Briefpapier, sein E-Mail-Absender und seine E-Mail-Vorlagen und Belegtexte. Festgeschriebene
+          Belege behalten ihr PDF, seine Textbausteine bleiben zum Einfügen. Entwürfe, Kontakte und Serienrechnungen, die es gewählt haben, nehmen danach das
+          Standardprofil, ebenso Mahnungen und E-Mails zu Belegen dieses Profils.
         </p>
       </ConfirmDialog>
       <ProfilTabelle

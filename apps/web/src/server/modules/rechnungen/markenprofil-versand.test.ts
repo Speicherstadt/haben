@@ -19,6 +19,7 @@ describe.skipIf(!testDatabaseUrl)("E-Mails je Markenprofil (Postgres, #245)", ()
   let invoiceMail: typeof import("./invoice-mail.ts");
   let mail: typeof import("../mail/index.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
+  let db: typeof import("../../db/index.ts").db;
   const actor = "test-user";
   const sent: Sent[] = [];
   const zugaenge: { graphMailbox?: string | null; fromAddress: string }[] = [];
@@ -53,6 +54,7 @@ describe.skipIf(!testDatabaseUrl)("E-Mails je Markenprofil (Postgres, #245)", ()
     invoiceMail = await import("./invoice-mail.ts");
     mail = await import("../mail/index.ts");
     stammdaten = await import("../stammdaten/index.ts");
+    db = (await import("../../db/index.ts")).db;
     (await import("../mail/mail.ts")).setMailTransportForTests((settings) => {
       zugaenge.push(settings);
       const json = nodemailer.createTransport({ jsonTransport: true });
@@ -198,6 +200,8 @@ describe.skipIf(!testDatabaseUrl)("E-Mails je Markenprofil (Postgres, #245)", ()
     await stammdaten.markenAbsenderSpeichern(actor, studio, absender);
     expect(await mail.sendTestMail(actor, studio)).toMatchObject({ ok: true });
     expect(sent[0]).toMatchObject({ ...STUDIO, to: "max@testfirma.example", subject: "Haben: Test-Mail für „Studio“" });
+    // Manche Anbieter ersetzen eine fremde Adresse ohne Meldung; der Text nennt deshalb die erwartete
+    expect(sent[0]!.text).toContain("„Studio“: hallo@studio.example.");
     await mail.sendTestMail(actor);
     expect(sent[1]).toMatchObject({ ...FIRMA, subject: "Haben: Test-Mail" });
     await expect(mail.sendTestMail(actor, crypto.randomUUID())).rejects.toThrow(/gibt es nicht mehr/);
@@ -231,12 +235,18 @@ describe.skipIf(!testDatabaseUrl)("E-Mails je Markenprofil (Postgres, #245)", ()
     await mail.saveMailTemplates(actor, {
       templates: { "rechnung:de": { subject: "{marke}: Rechnung {nummer}", body: "Grüße von {marke} ({firma})" } },
       namedTemplates: [],
+      marken: [{ id: studio, templates: { "rechnung:de": { subject: "", body: "Liebe Grüße\n{marke}" }, "angebot:de": { subject: " ", body: "" } } }],
     });
-    await stammdaten.markenVorlagenSpeichern(actor, studio, { "rechnung:de": { subject: "", body: "Liebe Grüße\n{marke}" } });
     const eigene = await invoiceMail.invoiceMailDraft(await rechnung(studio));
     expect(eigene).toMatchObject({ subject: "Muster Studio: Rechnung 2026-001", body: "Liebe Grüße\nMuster Studio" });
     const firma = await invoiceMail.invoiceMailDraft(await rechnung(null));
     expect(firma).toMatchObject({ subject: "Testfirma: Rechnung 2026-002", body: "Grüße von Testfirma (Testfirma)" });
+    // Leere Vorlagen fallen weg; ohne Angabe zu Marken bleiben deren Vorlagen, ein unbekanntes Profil speichert nichts
+    await mail.saveMailTemplates(actor, { templates: {}, namedTemplates: [] });
+    await expect(mail.saveMailTemplates(actor, { templates: {}, namedTemplates: [], marken: [{ id: crypto.randomUUID(), templates: {} }] })).rejects.toThrow(
+      /gibt es nicht mehr/,
+    );
+    expect((await stammdaten.markenversandFuerBeleg(db, studio))?.mailTemplates).toEqual({ "rechnung:de": { subject: "", body: "Liebe Grüße\n{marke}" } });
   });
 
   it("speichert nur gültige Angaben und protokolliert die Änderung am Profil", async () => {
