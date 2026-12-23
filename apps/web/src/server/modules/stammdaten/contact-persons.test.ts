@@ -91,7 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner am Kontakt (Postgres, #424)",
     await expect(persons.deleteContactPerson(actor, mara)).rejects.toThrow("Ansprechpartner nicht gefunden.");
   });
 
-  const belegMit = (tabelle: "invoices" | "quotes", id: string) =>
+  const belegMit = (tabelle: "invoices" | "quotes", id: string | null) =>
     tabelle === "invoices"
       ? sql`insert into invoices (contact_id, contact_person_id, issue_date, due_date) values (${contactId}, ${id}, '2026-01-10', '2026-01-24')`
       : sql`insert into quotes (contact_id, contact_person_id, issue_date, valid_until) values (${contactId}, ${id}, '2026-01-10', '2026-01-24')`;
@@ -202,5 +202,110 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner am Kontakt (Postgres, #424)",
       ["Jonas Muster", ""],
       ["Mara Beispiel", "Sehr geehrte Frau Beispiel"],
     ]);
+  });
+
+  // Standard-Ansprechpartner (#3880): höchstens eine aktive Person je Kontakt, Rechnung und Angebot wählen sie vor
+  const standard = async (contact = contactId) => (await persons.listContactPersons(contact)).filter((p) => p.isDefault).map((p) => p.name);
+
+  it("Standard: ab Werk keiner; setzen, auf eine andere Person wechseln und abwählen, jeder Schritt steht im Audit-Log (#3880)", async () => {
+    const mara = await persons.createContactPerson(actor, contactId, person());
+    expect(await standard()).toEqual([]);
+    await persons.updateContactPerson(actor, mara, person({ isDefault: true }));
+    expect(await standard()).toEqual(["Mara Beispiel"]);
+    const jonas = await persons.createContactPerson(actor, contactId, person({ name: "Jonas Muster", isDefault: true }));
+    expect(await standard()).toEqual(["Jonas Muster"]);
+    await persons.updateContactPerson(actor, mara, person({ isDefault: true }));
+    expect(await standard()).toEqual(["Mara Beispiel"]);
+    await persons.updateContactPerson(actor, mara, person({ isDefault: false }));
+    expect(await standard()).toEqual([]);
+
+    const audit = await sql`select action, actor, row_id, new_value->>'is_default' as standard from audit_log where table_name = 'contact_persons' order by id`;
+    expect(audit.map((a) => [a.row_id === mara ? "mara" : a.row_id === jonas ? "jonas" : a.row_id, a.action, a.standard])).toEqual([
+      ["mara", "INSERT", "false"],
+      ["mara", "UPDATE", "true"],
+      // Der Wechsel nimmt den Standard erst der bisherigen Person ab
+      ["mara", "UPDATE", "false"],
+      ["jonas", "INSERT", "true"],
+      ["jonas", "UPDATE", "false"],
+      ["mara", "UPDATE", "true"],
+      ["mara", "UPDATE", "false"],
+    ]);
+    expect(new Set(audit.map((a) => a.actor))).toEqual(new Set([actor]));
+  });
+
+  it("Standard: jeder Kontakt hat seinen eigenen (#3880)", async () => {
+    await persons.createContactPerson(actor, contactId, person({ isDefault: true }));
+    await persons.createContactPerson(actor, otherContactId, person({ name: "Jonas Muster", isDefault: true }));
+    expect(await standard()).toEqual(["Mara Beispiel"]);
+    expect(await standard(otherContactId)).toEqual(["Jonas Muster"]);
+  });
+
+  it("Standard: Deaktivieren nimmt ihn der Person ab, Aktivieren bringt ihn nicht zurück (#3880)", async () => {
+    const mara = await persons.createContactPerson(actor, contactId, person({ isDefault: true }));
+    await persons.setContactPersonActive(actor, mara, false);
+    expect(await standard()).toEqual([]);
+    await persons.setContactPersonActive(actor, mara, true);
+    expect(await standard()).toEqual([]);
+  });
+
+  it("Standard: eine deaktivierte Person wird es nicht, der bisherige bleibt (#3880)", async () => {
+    await persons.createContactPerson(actor, contactId, person({ isDefault: true }));
+    const jonas = await persons.createContactPerson(actor, contactId, person({ name: "Jonas Muster" }));
+    await persons.setContactPersonActive(actor, jonas, false);
+    await expect(persons.updateContactPerson(actor, jonas, person({ name: "Jonas Muster", isDefault: true }))).rejects.toThrow(
+      "Jonas Muster ist deaktiviert und kann nicht der Standard sein.",
+    );
+    expect(await standard()).toEqual(["Mara Beispiel"]);
+  });
+
+  it("Standard: die Datenbank lehnt einen zweiten je Kontakt und einen deaktivierten ab, auch an der Anwendung vorbei (#3880)", async () => {
+    const mara = await persons.createContactPerson(actor, contactId, person({ isDefault: true }));
+    const jonas = await persons.createContactPerson(actor, contactId, person({ name: "Jonas Muster" }));
+    await expect(sql`update contact_persons set is_default = true where id = ${jonas}`).rejects.toThrow(/contact_persons_default"/);
+    await expect(sql`update contact_persons set deactivated_at = now() where id = ${mara}`).rejects.toThrow(/contact_persons_default_active/);
+    expect(await standard()).toEqual(["Mara Beispiel"]);
+  });
+
+  it.each(["createContactPerson", "updateContactPerson"] as const)(
+    "Standard: %s wartet auf eine gleichzeitige Wahl am selben Kontakt, danach gilt die letzte (#3880)",
+    async (weg) => {
+      const mara = await persons.createContactPerson(actor, contactId, person());
+      const jonas = await persons.createContactPerson(actor, contactId, person({ name: "Jonas Muster" }));
+      const zweite = person({ name: "Jonas Muster", isDefault: true });
+      let wahl: Promise<unknown> | undefined;
+      await sql.begin(async (tx) => {
+        // Die andere Wahl, noch nicht abgeschlossen: Sie sperrt den Kontakt und macht Mara zum Standard
+        await tx`select id from contacts where id = ${contactId} for no key update`;
+        await tx`update contact_persons set is_default = true where id = ${mara}`;
+        wahl = weg === "createContactPerson" ? persons.createContactPerson(actor, contactId, zweite) : persons.updateContactPerson(actor, jonas, zweite);
+        wahl.catch(() => {});
+        await vi.waitFor(async () => {
+          const [wartend] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+          expect(wartend!.n).toBe(1);
+        });
+      });
+      await wahl;
+      expect(await standard()).toEqual(["Jonas Muster"]);
+    },
+  );
+
+  it("Standard: contactPersonOptions reicht ihn für den Editor mit, der Snapshot im Beleg nennt ihn nicht (#3880)", async () => {
+    const db = (await import("../../db/index.ts")).db;
+    const mara = await persons.createContactPerson(actor, contactId, person({ isDefault: true }));
+    await persons.createContactPerson(actor, contactId, person({ name: "Jonas Muster" }));
+    expect((await persons.contactPersonOptions()).map((p) => [p.name, p.isDefault])).toEqual([
+      ["Jonas Muster", false],
+      ["Mara Beispiel", true],
+    ]);
+    expect(Object.keys((await persons.ansprechpartnerSnapshot(db, mara))!)).toEqual(["name", "email", "telefon", "funktion", "anrede"]);
+  });
+
+  it.each(["invoices", "quotes"] as const)("Standard: ein bestehender Entwurf in %s behält seine Person, auch „Keiner“ (#3880)", async (tabelle) => {
+    const mara = await persons.createContactPerson(actor, contactId, person());
+    await belegMit(tabelle, mara);
+    await belegMit(tabelle, null);
+    await persons.createContactPerson(actor, contactId, person({ name: "Jonas Muster", isDefault: true }));
+    const gewaehlt = await sql`select contact_person_id from ${sql(tabelle)} order by contact_person_id nulls last`;
+    expect(gewaehlt.map((zeile) => zeile.contact_person_id)).toEqual([mara, null]);
   });
 });

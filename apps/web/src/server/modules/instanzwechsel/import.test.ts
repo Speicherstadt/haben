@@ -133,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
         '[{"art":"email","zweck":"allgemein","wert":"einkauf@nordwerk.example"}]'::jsonb, 10041, 'lx-41', ${NORD}, ${JSON.stringify([LAGER])}::jsonb, 'helgoland',
         'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711', 30)`;
     await sql`insert into contacts(id, is_customer, is_supplier, name, archived_at) values (${LIEFERANT}, false, true, 'Altlieferant KG', now())`;
-    await sql`insert into contact_persons(contact_id, name, funktion, anrede, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', 'test-user')`;
+    await sql`insert into contact_persons(contact_id, name, funktion, anrede, is_default, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', true, 'test-user')`;
     // Tags (#2377): einer am Kunden, einer an keinem Kontakt, der fällt beim Übernehmen weg
     await sql`insert into tags(name) values ('Stammkunde'), ('Messe 2026'), ('Unbenutzt')`;
     await sql`insert into contact_tags(contact_id, tag_id) select ${KUNDE}, id from tags where name in ('Stammkunde', 'Messe 2026')`;
@@ -257,8 +257,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
       ["Rücklage", "DE75512108001245126199", ""],
     ]);
     expect(bankverbindungen[0]!.id).toBe(NORD);
-    expect(await sql`select contact_id, name, funktion, anrede, created_by from contact_persons`).toEqual([
-      { contact_id: KUNDE, name: "Jana Peters", funktion: "Einkauf", anrede: "Sehr geehrte Frau Peters", created_by: actor },
+    expect(await sql`select contact_id, name, funktion, anrede, is_default, created_by from contact_persons`).toEqual([
+      { contact_id: KUNDE, name: "Jana Peters", funktion: "Einkauf", anrede: "Sehr geehrte Frau Peters", is_default: true, created_by: actor },
     ]);
     expect((await sql`select contact_id from text_blocks`)[0]!.contact_id).toBe(KUNDE);
     expect(await sql`select number, unit, unit_price, description_en, detail_en from articles`).toEqual([
@@ -1038,6 +1038,29 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     const alt = withChecksum({ ...inhalt, version, contactPersons: personen });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select name, anrede from contact_persons`).toEqual([{ name: "Jana Peters", anrede: "" }]);
+  });
+
+  it("liest eine Datei der Version 37: Ansprechpartner ohne Angabe zum Standard sind keiner (#3880)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.contactPersons).toContainEqual(expect.objectContaining({ name: "Jana Peters", isDefault: true }));
+    const personen = inhalt.contactPersons.map(({ isDefault: _s, ...person }: Zeile) => person);
+    const alt = withChecksum({ ...inhalt, version: 37, contactPersons: personen });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, is_default from contact_persons`).toEqual([{ name: "Jana Peters", is_default: false }]);
+  });
+
+  it("übernimmt eine deaktivierte Person nie als Standard, auch wenn die Datei das behauptet (#3880)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const personen = inhalt.contactPersons.map((person: Zeile) => ({ ...person, deactivatedAt: "2026-12-01T08:00:00.000Z" }));
+    const datei = withChecksum({ ...inhalt, contactPersons: personen });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(datei)) }), HEUTE);
+    expect(await sql`select name, is_default, deactivated_at is not null as deaktiviert from contact_persons`).toEqual([
+      { name: "Jana Peters", is_default: false, deaktiviert: true },
+    ]);
   });
 
   it("lehnt ein verändertes oder beschädigtes ZIP ab, bevor es etwas schreibt", async () => {
