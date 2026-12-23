@@ -4037,15 +4037,29 @@
     {
       "idx": 576,
       "version": "7",
-      "when": 1798040437724,
-      "tag": "0576_elster_klaerung",
+      "when": 1798041530246,
+      "tag": "0576_ansprechpartner_loeschbar",
       "breakpoints": true
     },
     {
       "idx": 577,
       "version": "7",
-      "when": 1798040441147,
-      "tag": "0577_elster_klaerung_bestand",
+      "when": 1798061970130,
+      "tag": "0577_inbox_unveraendert",
+      "breakpoints": true
+    },
+    {
+      "idx": 578,
+      "version": "7",
+      "when": 1798063757080,
+      "tag": "0578_elster_klaerung",
+      "breakpoints": true
+    },
+    {
+      "idx": 579,
+      "version": "7",
+      "when": 1798063760181,
+      "tag": "0579_elster_klaerung_bestand",
       "breakpoints": true
     }
   ]

@@ -1,4 +1,4 @@
-import { eq, or, sql } from "drizzle-orm";
+import { eq, inArray, or, sql } from "drizzle-orm";
 import { simpleParser } from "mailparser";
 import { createHash } from "node:crypto";
 import { decrypt } from "../../crypto.ts";
@@ -12,13 +12,13 @@ import { MAX_MAIL_SIZE } from "../../grenzen.ts";
 import { clean, errorText, isBeleg, settle } from "./inbox-danach.ts";
 import { GRAPH_FEHLT, type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
 import { graphConnector } from "./inbox-graph.ts";
-import { type Connector, type InboxConnection, imapConnect, InboxError } from "./inbox-imap.ts";
+import { type Connector, type InboxConnection, imapConnect, InboxError, type MailHead } from "./inbox-imap.ts";
 import { graphTokenProvider, loadMailSettings } from "../mail/index.ts";
 
 /**
  * Belege per E-Mail: Haben ruft ein Postfach über IMAP oder Microsoft Graph ab, legt die Anhänge ungelesener Mails als
  * Belege ab (E-Rechnungen gelesen, sonst KI-Auslesung wie beim Hochladen) und markiert die Mail
- * danach als gelesen, verschiebt sie in einen Ordner oder löscht sie, je nach Einstellung. Jede Mail steht mit ihrer Message-ID genau einmal im Abrufprotokoll.
+ * danach als gelesen, verschiebt sie in einen Ordner, löscht sie oder lässt sie unverändert, je nach Einstellung. Jede Mail steht mit ihrer Message-ID genau einmal im Abrufprotokoll.
  */
 
 export { InboxError };
@@ -113,6 +113,59 @@ async function freeKey(base: string): Promise<string | null> {
   return retryKey(base, n);
 }
 
+/** Die Message-ID aus dem Umschlag, gelesen wie die der geladenen Mail (Klammern ergänzt, RFC 2047 dekodiert); leer, wenn die Mail keine hat oder sie sich nicht lesen lässt */
+async function envelopeMessageId(raw: string | undefined): Promise<string> {
+  if (!raw) return "";
+  // Scheitert das Lesen (etwa an einer übergroßen Kopfzeile), darf das nicht den Abruf aller Mails abbrechen
+  const mail = await simpleParser(`Message-ID: ${raw.replace(/[\r\n]+/g, " ")}\r\n\r\n`).catch(() => null);
+  return clean(mail?.messageId ?? "").trim();
+}
+
+/** So viele Mails schlägt eine Abfrage im Abrufprotokoll nach */
+const LOOKUP_BATCH = 200;
+
+/** Trennt die neuen Mails des Blocks von denen, die schon im Protokoll stehen; mit „Unverändert lassen“ fallen die abgelegten weg */
+async function sortByLog(batch: MailHead[], settings: InboxSettings, direction: Direction) {
+  const keyed: { head: MailHead; key: string }[] = [];
+  for (const head of batch) {
+    const id = await envelopeMessageId(head.messageId);
+    keyed.push({ head, key: id && keyOf(id, direction) });
+  }
+  const { messageId, skipped, documentIds } = schema.inboxMessages;
+  const keys = [...new Set(keyed.map(({ key }) => key).filter(Boolean))];
+  const rows = await db.select({ messageId, skipped, documentIds }).from(schema.inboxMessages).where(inArray(messageId, keys));
+  const earlier = new Map(rows.map((row) => [row.messageId, row]));
+  const fresh: MailHead[] = [];
+  const known: MailHead[] = [];
+  for (const { head, key } of keyed) {
+    // Der erste Eintrag einer Mail hat immer den Schlüssel ohne „(nachgeholt)“; nur nach einem Fehlschlag kann es weitere geben (freeKey)
+    const row = earlier.get(key);
+    if (!row) fresh.push(head);
+    else if (settings.afterFetch !== "keep" || (isRetryable(row) && (await freeKey(key)))) known.push(head);
+  }
+  return { fresh, known };
+}
+
+/**
+ * Die ungelesenen Mails des Ordners, neue zuerst. Mit „Unverändert lassen“ sind auch alle abgelegten ungelesen und fallen hier
+ * vor dem Laden weg. Gescheiterte und nach einem Umstellen die liegen gebliebenen folgen am Ende (`known`), sonst hielten sie neue auf.
+ */
+async function* openMails(connection: InboxConnection, settings: InboxSettings, direction: Direction): AsyncGenerator<MailHead & { known?: true }> {
+  const later: (MailHead & { known: true })[] = [];
+  const batch: MailHead[] = [];
+  async function* flush() {
+    const { fresh, known } = await sortByLog(batch.splice(0), settings, direction);
+    later.push(...known.map((head) => ({ ...head, known: true as const })));
+    yield* fresh;
+  }
+  for await (const head of connection.envelopes(await connection.unseen())) {
+    batch.push(head);
+    if (batch.length === LOOKUP_BATCH) yield* flush();
+  }
+  yield* flush();
+  yield* later;
+}
+
 /** Meldung beim Verbinden: ein Server ohne STARTTLS bekommt eine verständliche Erklärung statt der englischen der Bibliothek */
 export function connectErrorText(e: unknown): string {
   const text = errorText(e);
@@ -195,15 +248,25 @@ function messageIdOf(mail: { messageId?: string }, bytes: Buffer) {
   return clean(mail.messageId ?? "").trim() || `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
+/** Derselbe Fehler, auch wenn darin Zahlen oder Kennungen wechseln, etwa der zufällige Name der Zwischendatei beim Speichern */
+function sameFailure(a: string | undefined, b: string): boolean {
+  const stable = (text: string) => text.replace(/[0-9a-f]{8,}|\d+/gi, "#");
+  return a !== undefined && stable(a) === stable(b);
+}
+
 /**
  * Eine Mail, an der die Verarbeitung scheitert, wird mit dem Fehler protokolliert und danach
- * als gelesen markiert. Sonst stünde sie bei jedem Abruf wieder vorn und hielte alle späteren auf.
+ * als gelesen markiert. Sonst stünde sie bei jedem Abruf wieder vorn und hielte alle späteren auf. Mit „Unverändert lassen“
+ * versucht jeder Abruf sie erneut; derselbe Fehler steht dann nur einmal im Protokoll, und das Ergebnis ist `repeated`.
  */
-async function recordFailure(actor: string, bytes: Buffer, error: unknown, direction: Direction = "eingang") {
+async function recordFailure(actor: string, settings: InboxSettings, bytes: Buffer, error: unknown, direction: Direction = "eingang") {
   const mail = await simpleParser(bytes).catch(() => null);
   const from = mail?.from?.value[0];
-  const key = await freeKey(keyOf(mail ? messageIdOf(mail, bytes) : messageIdOf({}, bytes), direction));
-  if (!key) return;
+  const base = keyOf(mail ? messageIdOf(mail, bytes) : messageIdOf({}, bytes), direction);
+  const key = await freeKey(base);
+  if (!key) return { repeated: false };
+  const reason = `${FAILED}${errorText(error)}`.slice(0, 1000);
+  if (settings.afterFetch === "keep" && (await earlierRows(base)).some((row) => sameFailure(row.skipped[0], reason))) return { repeated: true };
   await withActor(actor, (tx) =>
     tx
       .insert(schema.inboxMessages)
@@ -215,14 +278,15 @@ async function recordFailure(actor: string, bytes: Buffer, error: unknown, direc
         direction,
         documentIds: [],
         duplicates: 0,
-        skipped: [`${FAILED}${errorText(error)}`.slice(0, 1000)],
+        skipped: [reason],
       })
       .onConflictDoNothing({ target: schema.inboxMessages.messageId }),
   );
+  return { repeated: false };
 }
 
 /**
- * Freigegebene Mails verarbeiten und danach gelesen markieren, verschieben oder löschen. Mails anderer Absender und Mails ohne möglichen
+ * Freigegebene Mails verarbeiten und danach gelesen markieren, verschieben, löschen oder liegen lassen. Mails anderer Absender und Mails ohne möglichen
  * Beleg bleiben ungelesen; von ihnen werden nur Umschlag und Struktur gelesen und die Anzahl gezählt, nichts gespeichert.
  */
 async function fetchFolder(
@@ -237,7 +301,7 @@ async function fetchFolder(
   const connection = await open(direction === "ausgang" ? settings.outboundFolder! : settings.folder);
   try {
     let handled = 0;
-    for await (const { uid, sender, receiptAttachment } of connection.envelopes(await connection.unseen())) {
+    for await (const { uid, sender, receiptAttachment, known } of openMails(connection, settings, direction)) {
       if (handled >= MAX_MESSAGES) break;
       if (!senderAllowed(sender, settings.allowedSenders)) {
         result.rejected++;
@@ -256,14 +320,20 @@ async function fetchFolder(
         done = await processMessage(actor, source, background, direction);
       } catch (failure) {
         // Lässt sich nicht einmal der Fehler speichern (Datenbank weg), bricht der Lauf ab und die Mail bleibt ungelesen
-        await recordFailure(actor, source.bytes, failure, direction);
+        const { repeated } = await recordFailure(actor, settings, source.bytes, failure, direction);
+        // Ohne passende Message-ID im Umschlag kommt sie nicht hinter die neuen; zählte sie jedes Mal, hielten 50 davon alle späteren auf
+        if (repeated && !known) handled--;
         done = { documents: 0, duplicates: 0, skipped: 1 };
         ok = false;
       }
       // Erst nach dem Ablegen oder Protokollieren
       const problem = await settle(connection, settings, uid, source, ok);
       if (problem) problems.push(problem);
-      if (!done) continue;
+      if (!done) {
+        // Ohne Message-ID im Umschlag zeigt erst der Inhalt, dass die liegen gelassene Mail schon abgelegt ist: zählt nicht zu den 50
+        if (settings.afterFetch === "keep") handled--;
+        continue;
+      }
       result.messages++;
       if (direction === "ausgang") result.outgoing = (result.outgoing ?? 0) + done.documents;
       else result.documents += done.documents;

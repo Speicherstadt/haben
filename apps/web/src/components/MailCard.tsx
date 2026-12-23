@@ -22,15 +22,12 @@ const STUFEN = [14, 7, 3, 1, 0];
 export function MailCard({ data }: { data: Data }) {
   const router = useRouter();
   const save = useServerFn(saveMail);
-  const test = useServerFn(sendMailTest);
-  const remove = useServerFn(removeMail);
   const s = data.settings;
   const [transport, setTransport] = useState<"smtp" | "graph">(s?.transport ?? "smtp");
   const [graphAuth, setGraphAuth] = useState<"secret" | "certificate">(s?.graphAuth ?? "certificate");
   const [server, setServer] = useState<SmtpServer>({ host: s?.host ?? "", port: String(s?.port ?? 465), secure: s?.secure ?? true });
   const [days, setDays] = useState<number[]>(s?.reminderDays ?? [7, 1]);
   const action = useAction();
-  const [removing, setRemoving] = useState(false);
   const { busy, notice } = action;
 
   const run = (work: () => Promise<Notice>) =>
@@ -63,6 +60,12 @@ export function MailCard({ data }: { data: Data }) {
         Haben schickt Rechnungen, Mahnungen und Erinnerungen an Fristen über deinen eigenen E-Mail-Zugang: über SMTP oder über Microsoft 365. Bei Gmail, GMX und
         web.de brauchst du für SMTP ein App-Passwort bzw. musst SMTP im Postfach freischalten. Das Passwort liegt verschlüsselt in der Datenbank.
       </p>
+      {!s && data.systemRecipient && (
+        <p className="small" style={{ margin: 0 }}>
+          Dein Betreiber sendet Prüfwert, Fristen und Test-Mail an {data.systemRecipient}. Für Rechnungen, Angebote und Mahnungen brauchst du einen eigenen
+          Zugang. Sobald du ihn speicherst, laufen alle Mails darüber.
+        </p>
+      )}
       <Field label="Versandweg">
         {(control) => (
           <select {...control} value={transport} onChange={(e) => setTransport(e.target.value as "smtp" | "graph")}>
@@ -85,16 +88,21 @@ export function MailCard({ data }: { data: Data }) {
         {(control) => <input {...control} name="replyTo" type="email" defaultValue={s?.replyTo ?? ""} />}
       </Field>
       <ReminderFields stored={s} days={days} setDays={setDays} />
-      <div className="checkbox-hinted">
-        <label className="checkbox">
-          <input type="checkbox" name="pruefwertMail" defaultChecked={s?.pruefwertMail ?? true} aria-describedby="pruefwert-mail-hint" />
-          Prüfwert des Änderungsprotokolls wöchentlich mailen
-        </label>
-        <span id="pruefwert-mail-hint" className="field-hint">
-          Damit liegt der Stand des Audit-Logs auch außerhalb des Servers. Mit einem aufbewahrten Prüfwert lässt sich später zeigen, dass bis dahin nichts
-          nachträglich verändert wurde (Einstellungen › Prüfung und Betrieb).
-        </span>
-      </div>
+      <MailActions data={data} busy={busy} run={run} />
+      <NoticeBanner notice={notice} />
+      {data.last.length > 0 && <SentMails last={data.last} />}
+    </form>
+  );
+}
+
+function MailActions({ data, busy, run }: { data: Data; busy: boolean; run: (work: () => Promise<Notice>) => Promise<unknown> }) {
+  const test = useServerFn(sendMailTest);
+  const remove = useServerFn(removeMail);
+  const [removing, setRemoving] = useState(false);
+  const s = data.settings;
+  const recipient = s?.reminderTo ?? data.systemRecipient;
+  return (
+    <>
       <ConfirmDialog
         open={removing}
         title="E-Mail-Zugang entfernen?"
@@ -108,74 +116,88 @@ export function MailCard({ data }: { data: Data }) {
         }
         onClose={() => setRemoving(false)}
       >
-        <p>Haben vergisst Server, Passwort, Erinnerungen und Vorlagen und kann keine E-Mails mehr senden, bis du den Zugang neu einrichtest.</p>
+        {data.systemRecipient ? (
+          <p>Haben entfernt Zugang, Erinnerungen und Vorlagen. Prüfwert und Fristen gehen danach wieder über den Betreiber an {data.systemRecipient}.</p>
+        ) : (
+          <p>Haben vergisst Server, Passwort, Erinnerungen und Vorlagen und kann keine E-Mails mehr senden, bis du den Zugang neu einrichtest.</p>
+        )}
       </ConfirmDialog>
       <div className="actions" style={{ flexWrap: "wrap" }}>
         {s && (
-          <>
-            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setRemoving(true)}>
-              Entfernen
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const result = await test();
-                  if (!result.ok) return { tone: "danger", text: `Test-Mail fehlgeschlagen: ${result.error}` };
-                  if (result.sentFolderError) return { tone: "danger", text: `Test-Mail an ${s.reminderTo} gesendet. ${result.sentFolderError}` };
-                  const abgelegt = s.transport === "smtp" && s.sentFolder ? ` und in „${s.sentFolder}“ abgelegt` : "";
-                  return { tone: "ok", text: `Test-Mail an ${s.reminderTo} gesendet${abgelegt}.` };
-                })
-              }
-            >
-              Test-Mail senden
-            </button>
-          </>
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setRemoving(true)}>
+            Entfernen
+          </button>
+        )}
+        {recipient && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const result = await test();
+                if (!result.ok) return { tone: "danger", text: `Test-Mail fehlgeschlagen: ${result.error}` };
+                if (result.sentFolderError) return { tone: "danger", text: `Test-Mail an ${recipient} gesendet. ${result.sentFolderError}` };
+                const abgelegt = s?.transport === "smtp" && s.sentFolder ? ` und in „${s.sentFolder}“ abgelegt` : "";
+                return { tone: "ok", text: `Test-Mail an ${recipient} gesendet${abgelegt}.` };
+              })
+            }
+          >
+            Test-Mail senden
+          </button>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>
           Speichern
         </button>
       </div>
-      <NoticeBanner notice={notice} />
-      {data.last.length > 0 && <SentMails last={data.last} />}
-    </form>
+    </>
   );
 }
 
 /** Tage vor einer Frist, an denen Haben erinnert, und an welche Adresse */
 function ReminderFields({ stored, days, setDays }: { stored: Data["settings"]; days: number[]; setDays: Dispatch<SetStateAction<number[]>> }) {
   return (
-    <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 12 }}>
-      <legend className="small" style={{ fontWeight: 500, marginBottom: 8 }}>
-        Erinnern vor einer Frist
-      </legend>
-      <label className="checkbox">
-        <input type="checkbox" name="remindersEnabled" defaultChecked={stored?.remindersEnabled ?? true} />
-        Erinnerungen an Fristen per E-Mail
-      </label>
-      <FieldGroup label="Tage vorher" className="optionsfelder">
-        <div className="optionsfelder-reihe">
-          {STUFEN.map((d) => (
-            <label key={d} className="checkbox">
-              <input
-                type="checkbox"
-                checked={days.includes(d)}
-                onChange={() => setDays((list) => (list.includes(d) ? list.filter((x) => x !== d) : [...list, d]))}
-              />
-              {d === 0 ? "am Tag" : `${d} Tag${d === 1 ? "" : "e"} vorher`}
-            </label>
-          ))}
-        </div>
-      </FieldGroup>
-      <p className="small muted" style={{ margin: 0 }}>
-        Morgens nach 7 Uhr, mehrere Fristen in einer Mail; Überfälliges einmal. Erledigte Fristen werden nicht erinnert.
-      </p>
-      <Field label="Erinnerungen an">
-        {(control) => <input {...control} name="reminderTo" type="email" defaultValue={stored?.reminderTo ?? ""} required />}
-      </Field>
-    </fieldset>
+    <>
+      <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 12 }}>
+        <legend className="small" style={{ fontWeight: 500, marginBottom: 8 }}>
+          Erinnern vor einer Frist
+        </legend>
+        <label className="checkbox">
+          <input type="checkbox" name="remindersEnabled" defaultChecked={stored?.remindersEnabled ?? true} />
+          Erinnerungen an Fristen per E-Mail
+        </label>
+        <FieldGroup label="Tage vorher" className="optionsfelder">
+          <div className="optionsfelder-reihe">
+            {STUFEN.map((d) => (
+              <label key={d} className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={days.includes(d)}
+                  onChange={() => setDays((list) => (list.includes(d) ? list.filter((x) => x !== d) : [...list, d]))}
+                />
+                {d === 0 ? "am Tag" : `${d} Tag${d === 1 ? "" : "e"} vorher`}
+              </label>
+            ))}
+          </div>
+        </FieldGroup>
+        <p className="small muted" style={{ margin: 0 }}>
+          Morgens nach 7 Uhr, mehrere Fristen in einer Mail; Überfälliges einmal. Erledigte Fristen werden nicht erinnert.
+        </p>
+        <Field label="Erinnerungen an">
+          {(control) => <input {...control} name="reminderTo" type="email" defaultValue={stored?.reminderTo ?? ""} required />}
+        </Field>
+      </fieldset>
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input type="checkbox" name="pruefwertMail" defaultChecked={stored?.pruefwertMail ?? true} aria-describedby="pruefwert-mail-hint" />
+          Prüfwert des Änderungsprotokolls wöchentlich mailen
+        </label>
+        <span id="pruefwert-mail-hint" className="field-hint">
+          Damit liegt der Stand des Audit-Logs auch außerhalb des Servers. Mit einem aufbewahrten Prüfwert lässt sich später zeigen, dass bis dahin nichts
+          nachträglich verändert wurde (Einstellungen › Prüfung und Betrieb).
+        </span>
+      </div>
+    </>
   );
 }
 

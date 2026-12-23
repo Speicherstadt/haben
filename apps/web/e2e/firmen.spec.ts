@@ -75,6 +75,16 @@ test("Inhaber klappt die Zeile auf und sieht nur die anderen Firmen", async () =
   await expect(auswahl().getByRole("link", { name: SUED.name })).toBeFocused();
 });
 
+test("Systemversand prüft den Zugang des Betreibers ohne eigene Zugangsdaten", async () => {
+  await gehe(page, "/einstellungen?bereich=email");
+  const card = page.getByRole("form", { name: "E-Mail-Versand" });
+  await expect(card).toContainText("Dein Betreiber sendet Prüfwert, Fristen und Test-Mail an max@example.com");
+  await expect(card.getByRole("button", { name: "Entfernen" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Test-Mail senden" }).click();
+  await expect(card).toContainText("Der Systemversand ist fehlgeschlagen.");
+  await expect(card).not.toContainText("127.0.0.1");
+});
+
 test("geöffnet ohne Verstöße gegen WCAG, hell und dunkel", async () => {
   for (const modus of ["hell", "dunkel"]) {
     await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);

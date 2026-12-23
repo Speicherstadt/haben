@@ -57,9 +57,9 @@ Beim Einzelunternehmen erscheinen die Einkommensteuer-Vorauszahlungen, sobald [p
 
 ## Erinnerungen per E-Mail
 
-Mit einem E-Mail-Zugang (siehe [E-Mail-Versand](einrichtung-email.md)) schickt Haben Erinnerungen:
+Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) oder den [Systemversand](einrichtung-email.md#versand-über-den-betreiber). Beim Systemversand sind die Erinnerungen fest eingeschaltet.
 
-- zu den eingestellten Tagen vor einer offenen Frist (Vorgabe: 7 Tage und 1 Tag vorher, wählbar 14, 7, 3, 1 Tag oder am Tag),
+- sieben Tage und einen Tag vor einer offenen Frist. Mit eigenem Zugang wählst du die Tage selbst (14, 7, 3 oder 1 Tag vorher oder am Fälligkeitstag),
 - einmal, wenn eine Frist überfällig ist, außer bei Einspruchsfristen und reinen Hinweisen wie den Einkommensteuer-Vorauszahlungen,
 - morgens nach 7 Uhr (Berliner Zeit) mit dem stündlichen Hintergrundjob, mehrere Fristen in einer Mail.
 

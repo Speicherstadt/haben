@@ -150,6 +150,7 @@ export const envBlocks = (cfg) => [
       ["AWS_SECRET_ACCESS_KEY", cfg.backupMode === "s3" ? PLATZHALTER : ""],
       ["AWS_DEFAULT_REGION", ""],
       ["BACKUP_TIME", cfg.backupTime],
+      ["BACKUP_EXPORT", ""],
       ["FILE_CHECK_TIME", ""],
       ["RESTORE_CHECK_DAYS", cfg.restoreCheckDays],
       ["RCLONE_CONFIG", ""],
@@ -163,6 +164,14 @@ export const envBlocks = (cfg) => [
       ["ERIC_HOME", ""],
       ["ERIC_WORKER_COMMAND", cfg.arm64 ? "/opt/haben-x86_64/worker.sh" : ""],
       ["ELSTER_HERSTELLER_ID", ""],
+    ],
+  },
+  {
+    titel: "Systemversand an den Inhaber (SMTP-URL direkt oder als Datei im Container)",
+    variablen: [
+      ["HABEN_SYSTEM_MAIL_FROM", ""],
+      ["HABEN_SYSTEM_SMTP_URL", ""],
+      ["HABEN_SYSTEM_SMTP_URL_FILE", ""],
     ],
   },
   { titel: "KI-Auslesung von Belegen", variablen: aiVariables(cfg) },

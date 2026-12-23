@@ -6,7 +6,8 @@ import type { Belegposition } from "./positionen.ts";
 /*
  * Der gespeicherte Stand als Eingabe (#439): Gespeichert wie beim Speichern in Haben (betraegeDerEingabe, euroAmounts,
  * positionenDerEingabe) und daraus wieder eine Eingabe gemacht, ergibt dieselben Positionen und Beträge je Satz, auch
- * wenn die Steuer eines Satzes nicht so verteilt ist, wie Haben sie aus dem Netto verteilen würde. Ohne Datenbank.
+ * mit einer Steuer laut Rechnung. Anders verteilte Cent hält das Speichern (positionenBehalten), geprüft an der API in
+ * belege-bearbeiten.test.ts. Ohne Datenbank.
  */
 
 describe("eingabeAusStand: ein PATCH ohne lines lässt die Kontierung, wie sie ist", () => {
@@ -93,25 +94,7 @@ describe("eingabeAusStand: ein PATCH ohne lines lässt die Kontierung, wie sie i
     return { vorher: belegpositionen, zeilen, wieder };
   }
 
-  it("hält die Steuer je Position, die aus dem eingegebenen Brutto kam (9,98 und 9,99 € bei 8,39 € netto)", () => {
-    const { vorher, zeilen, wieder } = rundreise(
-      beleg(
-        [
-          { category: "software", taxRate: 1900, net: 839, rundungscent: 0 },
-          { category: "software", taxRate: 1900, net: 839, rundungscent: 1 },
-        ],
-        [{ taxRate: 1900, net: 1678, tax: 319 }],
-      ),
-    );
-    expect(kurz(vorher)).toEqual([
-      ["software", 1900, 839, 159],
-      ["software", 1900, 839, 160],
-    ]);
-    expect(kurz(wieder.positionen)).toEqual(kurz(vorher));
-    expect(wieder.amounts.map((a) => [a.taxRate, a.net, a.tax])).toEqual(zeilen.map((a) => [a.taxRate, a.net, a.tax]));
-  });
-
-  it("gibt einer Entnahme ihre Steuer mit und rechnet den Rundungscent ihrer Position mit dem Brutto samt Anteil", () => {
+  it("gibt nur einer Entnahme ihre Steuer mit, die übrigen verteilt das Speichern", () => {
     const input = beleg(
       [
         { category: "telefon", taxRate: 1900, net: 7_501 },
@@ -121,9 +104,9 @@ describe("eingabeAusStand: ein PATCH ohne lines lässt die Kontierung, wie sie i
     );
     const { doc, zeilen, belegpositionen } = gespeichert(input);
     const ausStand = stand.eingabeAusStand(doc, zeilen, belegpositionen);
-    expect(ausStand.positions?.map((p) => [p.category, p.tax, p.parentId, p.rundungscent])).toEqual([
-      ["telefon", null, null, belegpositionen[0]!.tax + 475 - Math.round(10_001 * 0.19)],
-      ["privatentnahme", 475, 1, undefined],
+    expect(ausStand.positions?.map((p) => [p.category, p.tax, p.parentId])).toEqual([
+      ["telefon", null, null],
+      ["privatentnahme", 475, 1],
     ]);
     expect(kurz(speichern(ausStand).positionen)).toEqual(kurz(belegpositionen));
   });
@@ -158,14 +141,11 @@ describe("eingabeAusStand: ein PATCH ohne lines lässt die Kontierung, wie sie i
     expect(ausStand).not.toHaveProperty("abrechnung");
   });
 
-  it("kontierungsStand unterscheidet eine andere Verteilung der Steuer und übergeht Kennungen", () => {
+  it("Der Vergleich unterscheidet eine andere Verteilung der Steuer und übergeht Kennungen und Sätze über 0,00 €", () => {
     const { zeilen, belegpositionen } = gespeichert(beleg([{ category: "software", taxRate: 1900, net: 1_000 }], [{ taxRate: 1900, net: 1_000, tax: 190 }]));
-    const gleich = stand.kontierungsStand(
-      zeilen.map((a) => ({ ...a, id: "andere" })),
-      belegpositionen,
-    );
-    expect(gleich).toBe(stand.kontierungsStand(zeilen, belegpositionen));
-    const anders = stand.kontierungsStand(zeilen, [{ ...belegpositionen[0]!, tax: 191 }]);
-    expect(anders).not.toBe(stand.kontierungsStand(zeilen, belegpositionen));
+    const leer = { ...zeilen[0]!, id: "leer", taxRate: 700, net: 0, tax: 0 };
+    expect(stand.saetzeStand([leer, ...zeilen.map((a) => ({ ...a, id: "andere" }))])).toBe(stand.saetzeStand(zeilen));
+    expect(stand.saetzeStand([{ ...zeilen[0]!, tax: 191 }])).not.toBe(stand.saetzeStand(zeilen));
+    expect(stand.positionenStand([{ ...belegpositionen[0]!, tax: 191 }])).not.toBe(stand.positionenStand(belegpositionen));
   });
 });

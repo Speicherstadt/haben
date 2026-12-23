@@ -5,7 +5,7 @@ import { env } from "../../env.ts";
 import { ssoOnly } from "../../sso-policy.ts";
 import { chainHead } from "../auswertungen/index.ts";
 import { backupOverview, listAppVersions, type AppVersionEntry, type BackupOverview } from "../betrieb/index.ts";
-import { loadMailSettings } from "../mail/index.ts";
+import { loadReminderSettings } from "../mail/index.ts";
 import { listAccounts, listSsoAccounts } from "../zugang/index.ts";
 import { storageKeyId } from "../../storage.ts";
 
@@ -239,7 +239,7 @@ export async function readInstanzStand(now = new Date()): Promise<InstanzStand> 
     listAppVersions(),
     chainHead(),
     siegelUmstellung(),
-    loadMailSettings(),
+    loadReminderSettings(),
     postfach(),
     ablage(),
     elster(),
