@@ -12,6 +12,7 @@ import { ustvaAusfuellliste } from "./ausfuellliste.ts";
 import { beleg, belegInput, belege, belegeInput } from "./belege.ts";
 import { BWA_TOOLS } from "./bwa.ts";
 import { konten } from "./konten.ts";
+import { LOHN_TOOLS } from "./lohn.ts";
 import { KONTAKTE_TOOLS } from "./kontakte.ts";
 import { liquiditaet, liquiditaetInput } from "./liquiditaet.ts";
 import { limitSchema, offsetSchema } from "./seite.ts";
@@ -226,6 +227,8 @@ export const MCP_TOOLS: McpTool[] = [
   ...KONTAKTE_TOOLS,
 
   ...BWA_TOOLS,
+
+  ...LOHN_TOOLS,
 
   ...JAHRESERKLAERUNG_TOOLS,
 
