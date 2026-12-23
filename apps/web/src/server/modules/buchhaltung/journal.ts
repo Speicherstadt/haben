@@ -18,6 +18,8 @@ import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { ownAccountName, ownAccountNames, refreshOwnAccountNames } from "../eigene-konten/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { bilanzBeginn } from "./ledger-zeitraum.ts";
 
 /** Die Privatentnahme hat als Kategorie die Einzahl, ihr Konto heißt weiter „Privatentnahmen“ (#1975) */
 const KATEGORIEN_MIT_KONTONAME = Object.entries(EXPENSE_CATEGORIES)
@@ -252,17 +254,22 @@ export async function loadJournal(year: number, month: number) {
 }
 
 /**
- * Saldo des Geldtransitkontos (1360 bzw. 1460) über alle Jahre, Soll − Haben. Ungleich 0 heißt: zu einem Übertrag
- * zwischen eigenen Konten (oder zur Auszahlung eines Zahlungsdienstleisters) fehlt die Gegenseite.
+ * Saldo des Geldtransitkontos (1360 bzw. 1460), Soll − Haben: über alle Jahre, nach dem Wechsel von der EÜR zur Bilanz ab
+ * deren erstem Tag (#3663). Ungleich 0 heißt: zu einem Übertrag zwischen eigenen Konten (oder zur Auszahlung eines
+ * Zahlungsdienstleisters) fehlt die Gegenseite.
  */
 export async function transitBalance(): Promise<number> {
+  const beginn = bilanzBeginn(await loadCompany());
   const [row] = await db
     .select({ saldo: sql<string>`coalesce(sum(${schema.journalLines.debit} - ${schema.journalLines.credit}), 0)` })
     .from(schema.journalLines)
     .innerJoin(schema.journalEntries, eq(schema.journalEntries.id, schema.journalLines.entryId))
     .where(
-      sql`(${schema.journalEntries.kontenrahmen} = 'SKR03' and ${schema.journalLines.account} = ${ACCOUNTS.SKR03.geldtransit})
-        or (${schema.journalEntries.kontenrahmen} = 'SKR04' and ${schema.journalLines.account} = ${ACCOUNTS.SKR04.geldtransit})`,
+      and(
+        sql`((${schema.journalEntries.kontenrahmen} = 'SKR03' and ${schema.journalLines.account} = ${ACCOUNTS.SKR03.geldtransit})
+          or (${schema.journalEntries.kontenrahmen} = 'SKR04' and ${schema.journalLines.account} = ${ACCOUNTS.SKR04.geldtransit}))`,
+        beginn ? gte(schema.journalEntries.date, beginn) : undefined,
+      ),
     );
   return Number(row?.saldo ?? 0);
 }
