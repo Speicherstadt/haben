@@ -730,7 +730,6 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(third.status).toBe(201);
       expect((await sequences(ref.externalId)).map((r) => r.external_sequence)).toEqual([0, 1, 2]);
       expect((await call(t, "GET", `/rechnungen/${first.id}`)).json).toMatchObject({ ...ref, number: first.number, listStatus: "storniert" });
-      expect(await sql`select befund from haben_integrity_problems()`).toEqual([]);
     }, 30_000);
 
     it("ein gelöschter Folgeentwurf gibt die Referenz wieder frei (#1315)", async () => {

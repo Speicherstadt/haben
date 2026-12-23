@@ -134,7 +134,8 @@ export const API_ROUTES: ApiRoute[] = [
     scope: "rechnungen:lesen",
     tag: "Rechnungen",
     summary: "Rechnungen auflisten",
-    description: "Entwürfe zuerst, dann nach Nummer absteigend. Mit externalSource und externalId die Rechnung zu einer Bestellung finden.",
+    description:
+      "Entwürfe zuerst, dann nach Nummer absteigend. Mit externalSource und externalId die Rechnung zu einer Bestellung finden, nach einem Storno die jüngste.",
     query: invoiceQuerySchema,
     responses: { 200: { schema: "InvoiceList", description: "Eine Seite Rechnungen" } },
     handler: listInvoicesHandler,
@@ -147,13 +148,12 @@ export const API_ROUTES: ApiRoute[] = [
     summary: "Rechnungsentwurf anlegen",
     description:
       "Legt einen Entwurf an; festgeschrieben wird in Haben. Nicht angegebene Felder nehmen die Vorgaben aus den Firmendaten, Format und Sprache die des Kontakts. " +
-      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück, eine stornierte als 409.",
+      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück; ist sie storniert, entsteht eine neue mit derselben Referenz.",
     requestBody: "InvoiceDraftCreate",
     responses: {
       201: { schema: "Invoice", description: "Entwurf angelegt; Location zeigt auf ihn" },
       200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine nicht stornierte Rechnung, sie bleibt unverändert" },
     },
-    errors: { 409: "Die Rechnung zur externen Referenz ist storniert; existingId nennt sie" },
     handler: createInvoiceHandler,
   },
   ...RECURRING_INVOICE_ROUTES,

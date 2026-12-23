@@ -2,11 +2,11 @@ import { inMillis, LINE_DETAIL_MAX } from "@haben/core";
 import { z } from "zod";
 import { isUniqueViolation } from "../../errors.ts";
 import {
+  activeInvoiceByReference,
   ConfirmationInvoiceError,
   confirmationToInvoice,
   draftSchema,
   externalReferenceSchema,
-  findInvoiceByReference,
   getOrderConfirmation,
   LineDetailError,
   paidIssues,
@@ -57,7 +57,7 @@ const createSchema = z
     externalId: externalReferenceSchema.shape.externalId
       .optional()
       .describe(
-        "Vorgang im Quellsystem, je Rechnung eine eigene; mit externalSource eindeutig, ein zweiter Aufruf liefert die vorhandene Rechnung (storniert: 409)",
+        "Vorgang im Quellsystem, je Rechnung eine eigene; mit externalSource eindeutig, ein zweiter Aufruf liefert die vorhandene Rechnung, nach deren Storno entsteht eine neue",
       ),
   })
   .refine((d) => (d.externalSource === undefined) === (d.externalId === undefined), {
@@ -74,7 +74,7 @@ async function create(request: ApiRequest): Promise<ApiResult> {
   if ("failure" in parsed) return parsed.failure;
   const { externalSource, externalId, paymentMethod, paidVia, paidOn, ...options } = parsed.data;
   const reference = externalSource !== undefined && externalId !== undefined ? { externalSource, externalId } : undefined;
-  const existing = reference && (await findInvoiceByReference(reference));
+  const existing = reference && (await activeInvoiceByReference(reference));
   if (existing) return respondToReference(existing.id, request);
   if (!(await getOrderConfirmation(request.params.id!))) return notFound("Auftragsbestätigung nicht gefunden.");
   try {
@@ -86,7 +86,7 @@ async function create(request: ApiRequest): Promise<ApiResult> {
     return respondCreated(invoice.id, request);
   } catch (error) {
     // Gleichzeitig mit derselben Referenz: Die andere Anfrage hat den Entwurf am eindeutigen Index schon angelegt
-    const winner = reference && isUniqueViolation(error, "invoices_external_ref") ? await findInvoiceByReference(reference) : null;
+    const winner = reference && isUniqueViolation(error, "invoices_external_ref") ? await activeInvoiceByReference(reference) : null;
     if (winner) return respondToReference(winner.id, request);
     if (error instanceof LineDetailError)
       return fail("unprocessable", error.message, { issues: error.felder.map((path) => ({ path, message: error.message })) });
@@ -110,7 +110,7 @@ export const CONFIRMATION_INVOICE_ROUTES: ApiRoute[] = [
       200: { schema: "Invoice", description: "Mit derselben externen Referenz gibt es schon eine nicht stornierte Rechnung; sie kommt unverändert zurück" },
     },
     errors: {
-      409: "Nichts mehr zu berechnen, das Angebot der Bestätigung wird schon am Angebot (Rechnung aus Angebot, Abschlag, Schlussrechnung) oder über eine andere Auftragsbestätigung desselben Angebots abgerechnet, ein fester Rabatt passt nicht zu einer Teilmenge, oder die Rechnung zur externen Referenz ist storniert (existingId nennt sie)",
+      409: "Nichts mehr zu berechnen, das Angebot der Bestätigung wird schon am Angebot (Rechnung aus Angebot, Abschlag, Schlussrechnung) oder über eine andere Auftragsbestätigung desselben Angebots abgerechnet, oder ein fester Rabatt passt nicht zu einer Teilmenge",
       422: "quantities oder lineDetails nennt eine Position außerhalb der Bestätigung bzw. dieser Rechnung, eine Position zweimal oder macht ihren Text zu lang (issues nennt das Feld)",
     },
     handler: create,
