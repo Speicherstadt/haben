@@ -196,14 +196,14 @@ Die ganze Vitest-Suite läuft lokal kein zweites Mal, alle Ende-zu-Ende-Tests la
 | --- | --- |
 | egal was | Selbstprüfung (`beitrag-pruefen`, [Beiträge annehmen](#beiträge-annehmen)) |
 | Code | TDD-Review (`tdd-review`, [Review](#review)) |
-| Markdown | [Doku-Prüfung](#doku-prüfung) (`doku-pruefen`) |
+| Markdown, `docs/`, `mkdocs.yml`, `LICENSE` | [Doku-Prüfung](#doku-prüfung) (`doku-pruefen`) |
 | Eingänge von außen (Formular, Server Function, API, Import), Rechte, Geheimnisse, neue Pakete, Workflows, Container | Sicherheitsprüfung (`sicherheit-pruefen`), ein Befund nur mit Angriffstest |
 | sichtbar die Oberfläche | [Bilder vorher und nachher](#was-in-einen-pull-request-gehört) und Design-Prüfung (`design-pruefen`) |
 | fachlich Heikles | Quelle und Gegenrechnung, „OK“ des Maintainers ([Wer mergt was](#wer-mergt-was)) |
 
 - Zuerst läuft die Selbstprüfung, dann die übrigen nebeneinander, jede durch jemanden, der nicht mitgeschrieben hat, oder in einem frischen Agenten.
 - Trifft eine Zeile nur dem Pfad nach zu, genügt im Prüfkommentar „nicht nötig, weil …“.
-- Nach weiteren Commits genügt ein Nachtrag für das, was sie ändern.
+- Nach weiteren Commits genügt ein Nachtrag für das, was sie ändern; außer bei der Selbstprüfung kommt auch er von jemandem, der nicht mitgeschrieben hat, oder aus einem frischen Agenten.
 - Ändert ein Pull Request nur Werte in Datendateien unter `test-fixtures/` (CSV, JSON, XML) und sonst nichts, auch keine Skripte dort, genügen ein unabhängiges Review und ein Blick des Maintainers auf den Diff.
 
 ## Automatische Prüfungen der Regeln

@@ -1,4 +1,5 @@
 ---
+title: "Regeln, die ein Skript prüft"
 description: Alle Regeln für Code, Doku und Pull Requests, die in Haben ein Skript prüft, mit Prüfung und Wirkung.
 ---
 
@@ -40,7 +41,7 @@ Ein Fehler hält den Pull Request auf, ein Hinweis nicht. Wie du die Prüfungen 
 | Bugfix beginnt mit einem Test | PR-Regeln der Werkbank: `fix`-Commit ohne geänderten Test | Hinweis |
 | [Nötige Prüfungen](mitwirken.md#welche-prüfungen-nötig-sind) mitbringen | PR-Regeln der Werkbank: Pull Request außerhalb des Entwurfs von jemandem ohne Schreibrecht, nennt `tdd-review` und `doku-pruefen` nach den geänderten Dateien | Hinweis |
 | Neue Abhängigkeit nur mit Begründung ([Konventionen](entwicklung.md#konventionen), „Wenige Abhängigkeiten“) | PR-Regeln der Werkbank: neues Paket in einer `package.json` (auch von `devDependencies` nach `dependencies`); ohne den Paketnamen unter `## Neue Abhängigkeiten` in der Beschreibung Fehler | Hinweis, ohne Begründung Fehler |
-| [Sicherheitsprüfung](mitwirken.md#welche-prüfungen-nötig-sind) bei Workflows, Containern, neuen Paketen und Eingängen von außen | PR-Regeln der Werkbank: feste Pfade und `sicherheit` in `.github/werkbank.json` | Hinweis |
+| [Sicherheitsprüfung](mitwirken.md#welche-prüfungen-nötig-sind) | PR-Regeln der Werkbank: Workflows, Container, neue Pakete und die Pfade aus `sicherheit` in `.github/werkbank.json`; Rechte und Geheimnisse erkennen sie nicht | Hinweis |
 | Fachlich heikle Pfade: Merge erst nach „OK“ des Maintainers ([Wer mergt was](mitwirken.md#wer-mergt-was)) | PR-Regeln der Werkbank: `heikel` und `heiklePakete` in `.github/werkbank.json` | Hinweis |
 | Skills: Beschreibung höchstens 320 Zeichen, Hauptteil höchstens 1.500 Wörter (außer erzeugten), jede Datei unter `references/` in `SKILL.md` genannt und vorhanden; `CLAUDE.md` und `AGENTS.md` höchstens 10.000 Zeichen, jeder Skill in `AGENTS.md` genannt ([Befehle](entwicklung.md#befehle), „Skills“) | `scripts/skills/` in `bun run lint` | Fehler |
 | Jedes Feld der Belegvorlagen im Feldvertrag, mit Beschreibung | `layout-schema.test.ts` in `bun run test` | Fehler |

@@ -46,7 +46,7 @@ kommentier im Issue `/übernehmen`; dann ist es dir zugewiesen. Wie das genau ab
 - Vor „Ready for review“ die erforderliche **Selbstprüfung** (mit KI-Agenten Skill `beitrag-pruefen`): passt die Änderung zu
   Haben, ist sie gegen die Quellen geprüft, die einfachste und beste Lösung, mit Tests und Doku? Das Ergebnis kommt als
   Kommentar in den Pull Request; ein Maintainer oder Collaborator prüft es nur nach
-  (Voraussetzungen und Ausnahmen: [Beiträge annehmen](https://haben.app/mitwirken.html#beiträge-annehmen)).
+  (Maßstäbe: [Beiträge annehmen](https://haben.app/mitwirken.html#beiträge-annehmen)).
 - Welche unabhängigen Prüfungen dazukommen (TDD-Review, Doku, Sicherheit, Design), steht in einer Tabelle:
   [Welche Prüfungen nötig sind](https://haben.app/mitwirken.html#welche-prüfungen-nötig-sind). Bringst du sie mit, reviewen
   wir nicht noch einmal.
