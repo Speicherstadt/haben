@@ -49,6 +49,9 @@ export function setInboxConnectorForTests(next: Connector | null): void {
  * E-Mail-Versand an; ist der auf SMTP umgestellt, bricht der Abruf mit einer Meldung ab.
  */
 async function opener(settings: InboxSettings): Promise<(folder: string) => Promise<InboxConnection>> {
+  // Nach dem Entfernen einer Vorgabe greifen die Abrufregeln wieder mit dem früheren Eingangsordner.
+  if (settings.transport !== "instance" && !inboxSettingsSchema.safeParse(settings).success)
+    throw new InboxError("Bitte den Zugang zum Belegpostfach und die Ordner prüfen.");
   if (settings.transport === "graph") {
     const mail = await storedGraph();
     if (mail?.transport !== "graph") throw new InboxError(GRAPH_FEHLT);
