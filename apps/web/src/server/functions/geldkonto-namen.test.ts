@@ -110,6 +110,11 @@ describe.skipIf(!testDatabaseUrl)("Namen der Geldkonten in Buchungen und Konten 
     expect(await blattName("1202")).toBe("");
   });
 
+  it("SKR04: nimmt auf dem Kontenblatt ohne Buchung die Nummern des Rahmens der Firma", async () => {
+    await firma("SKR04", "soll");
+    expect(await blattName("1801")).toBe("Bank (Rücklage)");
+  });
+
   it("lässt ein ausgeschlossenes Konto ohne Namen", async () => {
     await firma("SKR03", "ist");
     await buche("SKR03", "Übertrag", "1201", "1200");
