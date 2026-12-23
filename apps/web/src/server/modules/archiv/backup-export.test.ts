@@ -70,6 +70,22 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv im Backup (Postgres, #1093)", ()
     await finalizeInvoice("test", entwurf.id, kleinunternehmerStand);
   }
 
+  it("verwirft ein ZIP bei einer weiteren Buchung während des Exports", async () => {
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, versteuerung, kontenrahmen)
+        values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'DE89370400440532013000', 'ist', 'SKR03')`;
+    await rechnung("Erste GmbH");
+    async function* mitBuchung() {
+      const zip = archiv.backupArchive(2026, now);
+      const erstes = await zip.next();
+      if (erstes.done) throw new Error("Archiv ist leer.");
+      yield erstes.value;
+      await rechnung("Weitere GmbH");
+      yield* zip;
+    }
+    await expect(entpacken(mitBuchung())).rejects.toThrow("Buchungen geändert");
+    expect((await entpacken(archiv.backupArchive(2026, now)))[stapel]).toBeDefined();
+  }, 30_000);
+
   it.each([
     ["SKR03", "ist", "1400"],
     ["SKR04", "soll", "1200"],
