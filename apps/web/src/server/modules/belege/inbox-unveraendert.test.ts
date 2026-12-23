@@ -1,9 +1,18 @@
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { Connector } from "./inbox-imap.ts";
+
+/** Zahl der Abfragen der App */
+const zaehler = vi.hoisted(() => ({ abfragen: 0 }));
+vi.mock("postgres", async (importOriginal) => {
+  const { default: original } = await importOriginal<typeof import("postgres")>();
+  const verbinden = (url: string, optionen: postgres.Options<Record<string, postgres.PostgresType>>) =>
+    original(url, { ...optionen, debug: () => void zaehler.abfragen++ });
+  return { default: Object.assign(verbinden, original) };
+});
 
 /** „Unverändert lassen“ (#3697): Die Mail bleibt ungelesen im Ordner, der nächste Lauf erkennt sie am Abrufprotokoll */
 describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (Postgres)", () => {
@@ -144,6 +153,22 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     expect(geladen).toEqual(["Mail-1", "Mail-402"]);
   }, 60_000);
 
+  it("fragt das Protokoll nicht für jede liegen gebliebene Mail einzeln", async () => {
+    await einstellen();
+    await sql`insert into inbox_messages (message_id, sender, subject) select '<Mail-' || n || '@funknetz.example>', '', '' from generate_series(1, 150) n`;
+    const abfragen = async () => {
+      zaehler.abfragen = 0;
+      await abrufen();
+      return zaehler.abfragen;
+    };
+    await liefern("Belege", "Mail-1");
+    const eine = await abfragen();
+    expect(eine).toBeGreaterThan(0);
+    for (let n = 2; n <= 150; n++) await liefern("Belege", `Mail-${n}`);
+    expect(await abfragen()).toBe(eine);
+    expect(geladen).toEqual([]);
+  });
+
   it("lädt auch eine zu große Mail und eine mit unbrauchbarem Anhang nur einmal", async () => {
     await einstellen();
     await liefern("Belege", "Riesig");
@@ -209,6 +234,25 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     await kaputtAblehnen(abrufen, "test_anders");
     expect(await anzahl("inbox_messages")).toBe(3);
   });
+
+  it("erkennt denselben Fehler, auch wenn eine zufällige Kennung im Text steht", async () => {
+    await einstellen();
+    await liefern("Belege", "Schaden", { datei: "kaputt.pdf" });
+    // Wie der Name der Zwischendatei beim Speichern: „<Hash>.<12 Hex-Zeichen>.tmp“
+    for (const kennung of ["1f0c9b7a42de", "a93b5510cc07"]) await kaputtAblehnen(abrufen, `test_${kennung}`);
+    expect(geladen).toEqual(["Schaden"]);
+    expect(await anzahl("inbox_messages")).toBe(1);
+  });
+
+  it("kommt auch an gescheiterten Mails ohne Message-ID vorbei", async () => {
+    await einstellen();
+    for (let n = 1; n <= 50; n++) await liefern("Belege", `Schaden-${n}`, { datei: `kaputt-${n}.pdf`, id: null });
+    await kaputtAblehnen(async () => {
+      expect((await abrufen()).skipped).toBe(50);
+      await liefern("Belege", "Neu", { id: null });
+      expect((await abrufen()).documents).toBe(1);
+    });
+  }, 60_000);
 
   it("versucht gescheiterte Mails erst nach den neuen, damit sie keine aufhalten", async () => {
     await einstellen();
