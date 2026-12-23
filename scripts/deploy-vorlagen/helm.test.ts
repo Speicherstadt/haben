@@ -152,7 +152,7 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
     const alle = manifeste(werte);
     expect(alle.some((m) => m.metadata.name === "haben-backups")).toBe(false);
     const mounts = container(finde(alle, "Deployment", "haben").spec.template.spec, "backup").volumeMounts?.map((m) => m.mountPath);
-    expect(mounts).toEqual(["/belege", "/tmp", "/var/lib/haben-backup"]);
+    expect(mounts).toEqual(["/belege", "/run/haben-export", "/tmp", "/var/lib/haben-backup"]);
   });
 
   // Die Region für S3 (bei Cloudflare R2 „auto“) steht unter backup.env und gilt für Backup und Restore (docs/installation-backup.md)
@@ -255,6 +255,8 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
     expect(variable(backup, "PGHOST")?.value).toBe("haben-db");
     expect(container(app, "app").envFrom?.map((e) => e.secretRef.name)).toEqual(["haben-app"]);
     expect(finde(liste(), "Secret", "haben-backup").stringData).toEqual({ RESTIC_PASSWORD: "restic3" });
+    expect(backup.volumeMounts).toContainEqual({ name: "backup-export", mountPath: "/run/haben-export", readOnly: true });
+    expect(container(appPod(), "app").volumeMounts).toContainEqual({ name: "backup-export", mountPath: "/run/haben-export" });
     expect(backup.volumeMounts).toContainEqual({ name: "belege", mountPath: "/belege", readOnly: true });
   });
 

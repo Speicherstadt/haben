@@ -1,5 +1,5 @@
 {
-  "id": "6d33a346-bb52-467d-8114-110087656c02",
+  "id": "5eebf56e-9e0e-4f42-9993-8dcb5c093f1b",
   "prevId": "9ad2fffa-bce9-41de-a7ab-b50b69c429dd",
   "version": "7",
   "dialect": "postgresql",
@@ -10089,42 +10089,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "lock_key": {
-          "name": "lock_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "handed_over_at": {
-          "name": "handed_over_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ciphertext": {
-          "name": "ciphertext",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "clarification": {
-          "name": "clarification",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "clarification_note": {
-          "name": "clarification_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "acknowledged_at": {
           "name": "acknowledged_at",
           "type": "timestamp with time zone",
@@ -10182,12 +10146,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "elster_jobs_clarification": {
-          "name": "elster_jobs_clarification",
-          "value": "\"elster_jobs\".\"clarification\" is null or (\"elster_jobs\".\"acknowledged_at\" is not null and \"elster_jobs\".\"clarification_note\" is not null)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.elster_messages": {
@@ -13520,7 +13479,7 @@
         },
         "inbox_settings_after_fetch": {
           "name": "inbox_settings_after_fetch",
-          "value": "\"inbox_settings\".\"after_fetch\" in ('seen', 'move', 'delete')"
+          "value": "\"inbox_settings\".\"after_fetch\" in ('seen', 'move', 'delete', 'keep')"
         },
         "inbox_settings_transport": {
           "name": "inbox_settings_transport",
