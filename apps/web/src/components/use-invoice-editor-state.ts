@@ -37,8 +37,11 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const steuer = useSteuerFelder(initial, initialId !== null);
   const zahlung = useZahlungFelder(initial);
   const { setLines } = zahlung;
-  const [dirty, setDirtyState] = useState(id === null);
-  /** Seit dem Öffnen geändert (#2550): `dirty` ist bei einem neuen Entwurf schon beim Öffnen wahr, damit „Speichern“ aktiv ist */
+  const [dirty, setDirtyState] = useState(id === null || entwurf?.abzugVeraltet === true);
+  /**
+   * Seit dem Öffnen geändert (#2550): `dirty` ist bei einem neuen Entwurf schon beim Öffnen wahr, damit „Speichern“ aktiv
+   * ist, ebenso wenn eine Abschlagsrechnung seit dem Speichern berichtigt wurde (#3861)
+   */
   const [geaendert, setGeaendert] = useState(false);
   const setDirty = useCallback((value: boolean) => {
     setDirtyState(value);

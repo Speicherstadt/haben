@@ -19,6 +19,7 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
     busy,
     customerNumberIssue,
     dirty,
+    geaendert,
     issues,
     kind,
     letterIssues,
@@ -37,7 +38,7 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
     ...new Set([
       ...(customerNumberIssue ? [customerNumberIssue.replace(/\.$/, "")] : []),
       ...(numberLengthIssue ? [numberLengthIssue.replace(/\.$/, "")] : []),
-      ...(dirty ? [] : issues.filter((i) => !i.startsWith("Firmendaten"))),
+      ...(geaendert ? [] : issues.filter((i) => !i.startsWith("Firmendaten"))),
     ]),
   ];
   const blocking = currentSellerIssues.length + weitere.length > 0;

@@ -272,7 +272,9 @@ Regeln:
 - Eine Schlussrechnung zu einem Angebot muss alle festgeschriebenen Abschläge dieses Angebots abziehen.
 - Ist ein Angebot mit einer Schlussrechnung oder einer Rechnung über alles abgerechnet, lässt sich keine weitere Rechnung dazu festschreiben, bis diese storniert ist.
 - Die Abschläge dürfen die Gesamtleistung nicht übersteigen; ein Rest von 0 € ist erlaubt.
-- Eine abgezogene Abschlagsrechnung lässt sich erst stornieren, wenn die Schlussrechnung storniert ist.
+- Hast du eine Abschlagsrechnung [korrigiert](rechnungen-korrigieren.md), zieht die Schlussrechnung je Steuersatz nur ab, was nach den festgeschriebenen Korrekturen übrig ist ([§ 14 Abs. 5 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Ein ganz zurückgenommener Steuersatz fehlt im Abzug, eine ganz zurückgenommene Abschlagsrechnung in der Auswahl.
+- Kommt die Korrektur erst, wenn die Schlussrechnung schon als Entwurf gespeichert ist, speicherst du den Entwurf vor dem Festschreiben neu; Haben weist darauf hin.
+- Eine abgezogene Abschlagsrechnung lässt sich erst stornieren oder korrigieren, wenn die Schlussrechnung storniert ist.
 
 ### Abschläge in Fremdwährung
 
