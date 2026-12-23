@@ -82,6 +82,8 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz von PayPal
     const eingang = await u.id("INSTANT TRANSFER");
     // Über Betrag und Datum wäre es AUS2 vom Vortag
     expect((await u.detail(eingang)).direct?.counterpart).toMatchObject({ id: await u.id("AUS1") });
+    // Zu einer Auszahlung gibt es keinen Beleg eines Einkaufs, also auch keinen Hinweis darauf
+    expect((await u.detail(eingang)).direct?.counterpart).not.toHaveProperty("belegDort");
     expect((await u.detail(await u.id("AUS1"))).direct?.counterpart).toMatchObject({ id: eingang });
   });
 

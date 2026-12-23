@@ -148,6 +148,16 @@ describe.skipIf(!testDatabaseUrl)("Geldtransit über die Bankreferenz: was nicht
     expect((await u.detail(eins)).direct?.counterpart).not.toHaveProperty("ueberReferenz");
   });
 
+  it("eine Bankzeile mit zwei Kennungen und je passendem PayPal-Umsatz: auch das PayPal-Konto bietet das Paar nicht an", async () => {
+    const [eins, zwei] = [KENNUNGEN[0]!, KENNUNGEN[1]!];
+    await u.stand([gutschrift(eins), gutschrift(zwei)], [{ zweck: `Doppelt EREF: ${eins} EREF: ${zwei}`, betrag: "-6,99" }]);
+    expect((await u.detail(await u.id("Doppelt EREF"))).direct?.counterpart ?? null).not.toHaveProperty("ueberReferenz");
+    // Die Liste zeigt durch die Suche nur einen der beiden PayPal-Umsätze
+    const gutschriftEins = await u.id(`GUT${eins}`);
+    expect((await u.liste({ suche: `GUT${eins}` })).get(gutschriftEins)?.bestaetigung).toBeNull();
+    expect((await u.detail(gutschriftEins)).direct).toBeNull();
+  });
+
   it("ein privates Gegenkonto bleibt in der Detailansicht, die Liste des PayPal-Kontos bietet es nicht zum Bestätigen an", async () => {
     const kennung = KENNUNGEN[0]!;
     await u.stand([gutschrift(kennung)], [lastschrift(kennung)]);
