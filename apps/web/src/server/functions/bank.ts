@@ -50,6 +50,7 @@ import { fintsConfigured } from "../modules/bank/index.ts";
 import { noteSchema, resolveConflict, resolveConflictSchema, saveAllocationNote } from "../modules/bank/index.ts";
 import { vonHandKonten, vonHandVorlage } from "../modules/bank/index.ts";
 import { abrufUndKarten, kontenAngaben } from "./bank-karten.ts";
+import { kontowahl } from "../../lib/bank-kontowahl.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 import { zeitraumFelder } from "../../lib/listen-zeitraum.ts";
@@ -78,14 +79,12 @@ export const getBankOverview = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette };
     const [accounts, company] = await Promise.all([listAccounts(), loadCompany()]);
-    // „Alle Konten“ erst ab zwei Konten; mit einem zeigt die Seite dieses
-    const allAccounts = data.konto === "alle" && accounts.length > 1;
-    const shown = allAccounts ? accounts : [accounts.find((a) => a.id === data.konto) ?? accounts[0]].filter((a) => a !== undefined);
+    const gewaehlt = data.umsatz ? await transactionDetail(data.umsatz) : null;
+    const { shown, allAccounts, adresseAlle } = kontowahl(accounts, data.konto, gewaehlt?.transaction.bankAccountId);
     const transactions = shown.length > 0 ? await umsatzauswahl(shown, data.filter, suche, { feld: data.sort, richtung: data.dir }) : [];
     const dienstleister = new Set(accounts.filter((a) => a.purpose === "zahlungsdienstleister").map((a) => a.id));
     const vorauswahlId = vorauswahlUmsatz(transactions, dienstleister)?.id;
-    const selectedId = data.umsatz ?? vorauswahlId;
-    const found = selectedId ? await transactionDetail(selectedId) : null;
+    const found = gewaehlt ?? (!data.umsatz && vorauswahlId ? await transactionDetail(vorauswahlId) : null);
     const detail = found && shown.some((a) => a.id === found.transaction.bankAccountId) ? found : null;
     // Das gewählte Konto; in „Alle Konten“ das des gewählten Umsatzes, nach dessen Zweck sich die Buchungsarten richten
     const account = allAccounts ? (accounts.find((a) => a.id === detail?.transaction.bankAccountId) ?? null) : (shown[0] ?? null);
@@ -98,6 +97,8 @@ export const getBankOverview = createServerFn({ method: "GET" })
       gemeldeteUstJahre: await gemeldeteUstJahre(),
       accountId: allAccounts ? null : (account?.id ?? null),
       allAccounts,
+      /** Die Adresse soll „alle“ nennen: Ihr Umsatz liegt außerhalb des Standardkontos */
+      adresseAlle,
       excludeBlockedBy,
       /** Konten, auf denen sich Umsätze von Hand eintragen lassen (#1867) */
       vonHandKonten: await vonHandKonten(accounts),
@@ -139,11 +140,10 @@ export const getBankTransaction = createServerFn({ method: "GET" })
   .validator(z.object({ konto: z.union([z.uuid(), z.literal("alle")]).optional(), umsatz: z.uuid() }))
   .handler(async ({ data }) => {
     const [accounts, company] = await Promise.all([listAccounts(), loadCompany()]);
-    const alle = data.konto === "alle" && accounts.length > 1;
-    const shown = alle ? accounts : [accounts.find((a) => a.id === data.konto) ?? accounts[0]].filter((a) => a !== undefined);
     const found = await transactionDetail(data.umsatz);
+    const { shown, allAccounts } = kontowahl(accounts, data.konto, found?.transaction.bankAccountId);
     const detail = found && shown.some((a) => a.id === found.transaction.bankAccountId) ? found : null;
-    const account = alle ? accounts.find((a) => a.id === detail?.transaction.bankAccountId) : shown[0];
+    const account = allAccounts ? accounts.find((a) => a.id === detail?.transaction.bankAccountId) : shown[0];
     return umsatzZuordnung(detail, account?.purpose ?? "geschaeft", company.rechtsform);
   });
 

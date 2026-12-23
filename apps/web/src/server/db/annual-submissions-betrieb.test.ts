@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 /*
- * Migration 0581 (#484, Stufe 3-5): Abgaben der Anlage EÜR je Betrieb und die Steuerdaten des Betriebs. Ohne Betrieb (`betrieb_id` null) gelten die
+ * Migration 0582 (#484, Stufe 3-5): Abgaben der Anlage EÜR je Betrieb und die Steuerdaten des Betriebs. Ohne Betrieb (`betrieb_id` null) gelten die
  * Indizes für Erstabgabe und Vermerk wie vorher, mit Betrieb je Betrieb; null zählt als ein eigener Wert (NULLS NOT DISTINCT).
  */
 describe.skipIf(!testDatabaseUrl)("Abgaben und Steuerdaten je Betrieb (Postgres, #484)", () => {

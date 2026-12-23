@@ -6,6 +6,8 @@ import { formatDate, formatDateTime, formatDayMonth, formatLongDate } from "../.
 
 // Die Aufgaben der Übersicht im Einzelnen: Text, Ziel samt Bereich der Einstellungen und Reihenfolge der Seite
 const state = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+/** Suchangaben der Links zur Bank, in der Reihenfolge der Seite; die Adresse allein zeigt das Konto nicht (#3755) */
+const bankSuchen = vi.hoisted(() => [] as unknown[]);
 vi.mock("../../server/functions/backup.ts", () => ({}));
 vi.mock("../../server/functions/invoices.ts", () => ({}));
 vi.mock("../../server/functions/vat.ts", () => ({}));
@@ -22,8 +24,10 @@ vi.mock("@tanstack/react-router", () => ({
   // Die Seite nutzt den Router nur zum Neuladen nach dem Abhaken eines Bescheids
   useRouter: () => ({ invalidate: async () => undefined }),
   // Der Bereich der Einstellungen hängt am Ziel, damit ein Test ihn sieht
-  Link: ({ children, to, search, className }: { children: ReactNode; to: string; search?: { bereich?: string }; className?: string }) =>
-    createElement("a", { href: search?.bereich ? `${to}?bereich=${search.bereich}` : to, className }, children),
+  Link: ({ children, to, search, className }: { children: ReactNode; to: string; search?: { bereich?: string }; className?: string }) => {
+    if (to === "/bank") bankSuchen.push(search);
+    return createElement("a", { href: search?.bereich ? `${to}?bereich=${search.bereich}` : to, className }, children);
+  },
 }));
 import { Route } from "./index.tsx";
 
@@ -422,6 +426,13 @@ describe("Übersicht: Aufgaben zur Bank", () => {
       detail: "Zahlungen, Gebühren oder Auszahlungen beim Zahlungsdienstleister noch nicht zugeordnet",
     });
     expect(aufgabe(html, "3 Bankumsätze ohne Zuordnung")).toEqual({ href: "/bank", detail: "PayPal" });
+  });
+
+  it("der veraltete Zahlungsdienstleister führt zu seinem Konto, die offenen Umsätze zu allen (#3755)", () => {
+    data.invoices.bank = [konto({ id: "p1", name: "PayPal", purpose: "zahlungsdienstleister", openCount: 3, staleOpenCount: 2 })];
+    bankSuchen.length = 0;
+    render();
+    expect(bankSuchen).toEqual([{ konto: "p1" }, { konto: "alle" }]);
   });
 
   it("ein offener Umsatz in der Einzahl; ein gedecktes Steuerkonto meldet nichts", () => {
