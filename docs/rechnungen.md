@@ -493,7 +493,7 @@ Rechnet ein Kunde mit einer **Gutschrift** ab ([Gutschriftverfahren](https://www
 - **Fälligkeit:** Oft nennt sie keine. Lass **Fällig am** leer; sie gilt mit ihrem Datum, den Zahlungseingang findet der [Bankabgleich](bank.md#vorschläge) über Betrag, Kunde und Verwendungszweck.
 - **Leistungszeitraum:** Nennt sie einen Monat („Zeitraum 08/2026“), trage bei Soll **Leistung von** und **Leistung bis** ein: Die Steuer entsteht mit Ablauf des Monats, in dem die Leistung ausgeführt wurde ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)).
 - **Steuer:** Haben übernimmt den Ausweis und prüft ihn gegen deine Versteuerung; weicht er ab, etwa 19 % als Kleinunternehmer, lehnt es ab.
-- **Name:** Übernommen heißt sie überall **Gutschrift**: in Liste, Vorschau, Detailseite, Schnellsuche und Kontaktverlauf, in [E-Mail](rechnungen-texte.md#platzhalter) und Mahnung sowie im Bezug von Storno und Korrektur. In der Liste steht es unter dem Kunden. Gebucht wird sie wie eine Rechnung. Hast du sie übernommen, bevor Haben die Belegart speicherte, heißt sie weiter Rechnung, denn sie ist festgeschrieben.
+- **Name:** Übernommen heißt sie **Gutschrift** in Liste, Vorschau, Detailseite, Schnellsuche und Kontaktverlauf, in [E-Mail](rechnungen-texte.md#platzhalter) und Mahnung sowie im Bezug von Storno und Korrektur. In der Liste steht es unter dem Kunden. Bank, Kasse und Lastschriften nennen sie weiter Rechnung; eigene Textbausteine, E-Mail-Vorlagen und Layouts behalten ihren Wortlaut. Gebucht wird sie wie eine Rechnung. Hast du sie übernommen, bevor Haben die Belegart speicherte, heißt sie weiter Rechnung, denn sie ist festgeschrieben.
 
 Eine Gutschrift des Lieferanten an dich (Aufwandsminderung) bleibt ein Beleg.
 
