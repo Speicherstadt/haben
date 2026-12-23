@@ -59,7 +59,9 @@ describe("Gewerbesteuer im Einzelunternehmen", () => {
   });
 
   it("sagt bei einem Vorschlag, woher er kommt", () => {
-    expect(html({ angaben, steuer })).toContain("Vorschlag aus 2024");
+    const markup = html({ angaben, steuer });
+    expect(markup).toContain("Vorschlag aus 2024");
+    expect(markup).toContain("laut Vorschlag. Prüfe den Gewerbeverlust zum 31.12.2024");
   });
 
   it("erklärt bei mehreren Betrieben, warum nichts gerechnet ist", () => {

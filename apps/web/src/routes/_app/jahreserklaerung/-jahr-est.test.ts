@@ -58,6 +58,9 @@ describe("Einkommensteuer beim Bilanzwechsel (#418)", () => {
     });
     expect(html).toMatch(/Gewerbesteuer-Messbetrag laut Bescheid.*?1\.190,00/s);
     expect(html).toMatch(/Tatsächlich zu zahlende Gewerbesteuer laut Rechnung von Haben.*?4\.760,00/s);
+    const umgekehrt = anzeigen("euer", 0, 110001, { messbetrag: { betrag: 119_000, laut: "rechnung" }, gewst: { betrag: 0, laut: "bescheid" } });
+    expect(umgekehrt).toMatch(/Gewerbesteuer-Messbetrag laut Rechnung von Haben.*?1\.190,00/s);
+    expect(umgekehrt).toMatch(/Tatsächlich zu zahlende Gewerbesteuer laut Bescheid.*?0,00/s);
     expect(html).toContain("trag sie oben unter Gewerbesteuer ein");
     // Bei mehreren Betrieben gibt es die Felder dafür nicht
     expect(anzeigen("euer", 0, 110001, null, true)).toContain("Maßgebend sind die Bescheide. In Mein ELSTER trägst");
