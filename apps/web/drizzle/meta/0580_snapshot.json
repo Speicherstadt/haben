@@ -1,5 +1,5 @@
 {
-  "id": "22c4c5ae-c321-456a-adf0-ad8ec56d072b",
+  "id": "affedd47-9ac7-4ba9-bcd5-4ffffd09e6f1",
   "prevId": "e86b689f-344c-4320-a2ca-fd30c4e12bd5",
   "version": "7",
   "dialect": "postgresql",
@@ -2602,12 +2602,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "document_asset_number": {
-          "name": "document_asset_number",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "opening_date": {
           "name": "opening_date",
           "type": "date",
@@ -2674,27 +2668,6 @@
         }
       },
       "indexes": {
-        "assets_document_asset_number_key": {
-          "name": "assets_document_asset_number_key",
-          "columns": [
-            {
-              "expression": "document_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"document_asset_number\", 1)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "assets_name_trgm_idx": {
           "name": "assets_name_trgm_idx",
           "columns": [
@@ -2796,7 +2769,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "assets_document_id_unique": {
+          "name": "assets_document_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "document_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "assets_opening_complete": {
@@ -2826,10 +2807,6 @@
         "assets_elektro_kfz": {
           "name": "assets_elektro_kfz",
           "value": "\"assets\".\"method\" <> 'elektro' or \"assets\".\"kind\" = 'kfz'"
-        },
-        "assets_document_asset_number": {
-          "name": "assets_document_asset_number",
-          "value": "\"assets\".\"document_asset_number\" is null or (\"assets\".\"document_id\" is not null and \"assets\".\"document_asset_number\" >= 1)"
         }
       },
       "isRLSEnabled": false
@@ -8862,12 +8839,6 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
-        },
-        "asset_number": {
-          "name": "asset_number",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -8994,10 +8965,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "document_splits_asset_number": {
-          "name": "document_splits_asset_number",
-          "value": "\"document_splits\".\"asset_number\" is null or (\"document_splits\".\"asset_number\" >= 1 and \"document_splits\".\"category\" is not distinct from 'anlage')"
-        },
         "document_splits_parent_id_entnahme": {
           "name": "document_splits_parent_id_entnahme",
           "value": "\"document_splits\".\"parent_id\" is null or (\"document_splits\".\"category\" is not distinct from 'privatentnahme' and \"document_splits\".\"parent_id\" <> \"document_splits\".\"id\")"
@@ -9243,12 +9210,6 @@
         },
         "asset": {
           "name": "asset",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "further_assets": {
-          "name": "further_assets",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -13563,7 +13524,7 @@
         },
         "inbox_settings_transport": {
           "name": "inbox_settings_transport",
-          "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or (\"inbox_settings\".\"transport\" = 'graph' and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
+          "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or ((\"inbox_settings\".\"transport\" = 'graph' or (\"inbox_settings\".\"transport\" = 'instance' and \"inbox_settings\".\"username\" = '')) and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -19643,7 +19604,7 @@
         },
         "mail_settings_transport": {
           "name": "mail_settings_transport",
-          "value": "(\"mail_settings\".\"transport\" = 'smtp' and \"mail_settings\".\"host\" is not null and \"mail_settings\".\"port\" is not null and \"mail_settings\".\"secure\" is not null and \"mail_settings\".\"username\" is not null and \"mail_settings\".\"ciphertext\" is not null)\n        or (\"mail_settings\".\"transport\" = 'graph' and \"mail_settings\".\"graph_tenant_id\" is not null and \"mail_settings\".\"graph_client_id\" is not null and \"mail_settings\".\"graph_auth\" is not null and \"mail_settings\".\"ciphertext\" is not null\n        and (\"mail_settings\".\"graph_auth\" <> 'certificate' or \"mail_settings\".\"graph_thumbprint\" is not null))"
+          "value": "(\"mail_settings\".\"transport\" = 'smtp' and \"mail_settings\".\"host\" is not null and \"mail_settings\".\"port\" is not null and \"mail_settings\".\"secure\" is not null and \"mail_settings\".\"username\" is not null and \"mail_settings\".\"ciphertext\" is not null)\n        or (\"mail_settings\".\"transport\" = 'graph' and \"mail_settings\".\"graph_tenant_id\" is not null and \"mail_settings\".\"graph_client_id\" is not null and \"mail_settings\".\"graph_auth\" is not null and \"mail_settings\".\"ciphertext\" is not null\n        and (\"mail_settings\".\"graph_auth\" <> 'certificate' or \"mail_settings\".\"graph_thumbprint\" is not null))\n        or (\"mail_settings\".\"transport\" = 'instance' and \"mail_settings\".\"host\" is null and \"mail_settings\".\"port\" is null and \"mail_settings\".\"secure\" is null and \"mail_settings\".\"username\" is null and \"mail_settings\".\"ciphertext\" is null\n        and \"mail_settings\".\"from_address\" = '' and \"mail_settings\".\"imap_host\" = '' and \"mail_settings\".\"graph_tenant_id\" is null and \"mail_settings\".\"graph_client_id\" is null and \"mail_settings\".\"graph_auth\" is null and \"mail_settings\".\"graph_thumbprint\" is null and \"mail_settings\".\"graph_mailbox\" is null)"
         }
       },
       "isRLSEnabled": false

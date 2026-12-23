@@ -74,7 +74,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     // documents Format 2 mit dem Merker abrechnung (0497, #3080), Format 3 mit abgelegt_am/abgelegt_grund (0519, #3298),
     // Format 4 mit document_splits.vorsteuer_anteil (0541, #484), Format 5 mit paid_at (0554, #3625),
     // Format 6 mit extraction_attempt/extraction_retry_at (0556, #3627),
-    // Format 7 mit further_assets und document_splits.asset_number (0580, #1469); assets Format 2 mit document_asset_number (0580, #1469);
+    // Format 7 mit further_assets und document_splits.asset_number (0581, #1469); assets Format 2 mit document_asset_number (0581, #1469);
     // asset_depreciations und leased_vehicle_years Format 2 mit haben_wirtschaftsjahr (0491, #2880);
     // vat_returns Format 2 mit Kz 64 (0495, #3144), Format 3 mit Kz 87 (0535, #3407);
     // quotes Format 2 mit revision/replaces_quote_id (0543, #1570), Format 3 mit Textzeilen (0571, #1210),
