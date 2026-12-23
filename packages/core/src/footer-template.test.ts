@@ -7,6 +7,7 @@ import {
   fillFooterColumn,
   footerIssues,
   footerValues,
+  lacksNameAddition,
   MAX_FOOTER_LINES,
 } from "./footer-template.ts";
 
@@ -55,6 +56,14 @@ describe("Eigene Fußzeile", () => {
     expect(fillFooterColumn("{firma}\n{namenszusatz}", values)).toEqual(["Testfirma"]);
     // Der Kontoinhaber bleibt der Name: So heißt das Konto bei der Bank
     expect(footerValues({ ...seller, nameZusatz: "Inh. Max Mustermann" }).kontoinhaber).toBe("Testfirma");
+  });
+
+  it("merkt, wenn der Namenszusatz in eigenen Spalten fehlt; von Hand eingetragen steht er da (#1361)", () => {
+    const mitZusatz = footerValues({ ...seller, nameZusatz: "Inh. Max Mustermann" });
+    expect(lacksNameAddition(["{firma}\n{strasse}", "{ustid}"], mitZusatz)).toBe(true);
+    expect(lacksNameAddition(["{ustid}", "{firma}\n{namenszusatz}"], mitZusatz)).toBe(false);
+    expect(lacksNameAddition(["{firma}\nInh. Max Mustermann", "{ustid}"], mitZusatz)).toBe(false);
+    expect(lacksNameAddition(["{firma}", "{ustid}"], values)).toBe(false);
   });
 
   it("der Kontoinhaber ist ohne eigene Angabe die Firma", () => {
