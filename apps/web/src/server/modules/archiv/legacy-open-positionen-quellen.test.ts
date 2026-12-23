@@ -62,6 +62,22 @@ describe("Steuer und Rundung je Position", () => {
     });
   });
 
+  it("sevDesk legt den Rundungsrest aller Sätze auf den größten, andere Quellen runden je Satz", () => {
+    const rows = [row("a", "Bürobedarf", 10_000, 1_900), ...Array.from({ length: 6 }, () => row("b", "Fachliteratur", 100, 7, 700))];
+    const taxes = [
+      { rate: 1900, net: 10_002, tax: 1_900 },
+      { rate: 700, net: 600, tax: 42 },
+    ];
+    expect(positions("sevdesk", rows, {}, taxes)).toEqual({
+      problem: null,
+      lines: [
+        ["buero", 1900, 10_002, 1_900],
+        ["literatur", 700, 600, 42],
+      ],
+    });
+    expect(positions("lexoffice", rows, {}, taxes).problem).toBe("amounts");
+  });
+
   it("verteilt sie nach Netto, wenn sie abweicht", () => {
     // 2,09 € auf 10,00 € und 1,03 €: 1,8948 € und 0,1952 €
     expect(positions("lexoffice", [buero, geschenk], {}, [{ rate: 1900, net: 1_103, tax: 209 }])).toEqual({
@@ -113,8 +129,26 @@ describe("Anteil der nicht abzugsfähigen Bewirtung", () => {
     expect(stand(abziehbar, nicht)).toBe(erwartet);
   });
 
+  it("sperrt nicht, wenn sich die Positionen auf dem Konto der nicht abziehbaren aufheben", () => {
+    const raw = {
+      positions: [
+        ["4980", "6850"],
+        ["4654", "6644"],
+        ["4654", "6644"],
+      ].map(([number03, number]) => ({ accountDatev: { id: number03, number03, number } })),
+    };
+    const mit = (letzte: Row) =>
+      nonDeductible({ source: "sevdesk", direction: "ausgabe", raw, positions: [row("4980"), row("4654", "", 3_000, 570), letzte] }, new Map());
+    expect(mit(row("4654", "", -3_000, -570))).toBeNull();
+    expect(mit(row("4654", "", -2_000, -380))).toBe("ganz");
+    // Je Satz: 19 % und 7 % heben sich nicht auf
+    expect(mit(row("4654", "", -3_000, -570, 700))).toBe("ganz");
+  });
+
   it("zählt das Trinkgeld nicht mit, sevDesk hat es auf keines der Konten gebucht", () => {
     expect(stand(6_500, 3_500, 2_000)).toBe("anteil");
     expect(stand(7_000, 3_000, 2_000)).toBeNull();
+    // auch nicht als weiterer Cent Spielraum
+    expect(stand(6_997, 3_003, 500)).toBe("anteil");
   });
 });

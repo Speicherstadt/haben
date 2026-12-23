@@ -43,14 +43,17 @@ function mergedLines(lines: readonly Line[]): Line[] {
 
 /**
  * Netto je Satz genau wie am Beleg: Die Quelle rundet je Position, der Beleg als Ganzes. Bis zu einem Cent je Position des Satzes
- * trägt den Unterschied seine größte Zeile; mehr ist keine Rundung und bleibt für satzIssues stehen.
+ * trägt den Unterschied seine größte Zeile; mehr ist keine Rundung und bleibt für satzIssues stehen. Bei sevDesk zählen alle
+ * Positionen: Der Import legt den Rest des ganzen Belegs auf den größten Satz (taxesFromPositions).
  */
-function withRoundingRest(merged: readonly Line[], taxes: PositionedVoucher["taxes"], positions: readonly Line[]): Line[] {
+function withRoundingRest(merged: readonly Line[], { taxes, source }: PositionedVoucher, positions: readonly Line[]): Line[] {
   const rests = new Map(
     taxes.flatMap((t) => {
       const own = merged.filter((line) => line.taxRate === t.rate);
       const rest = t.net - sum(own.map((line) => line.net));
-      return rest !== 0 && Math.abs(rest) <= positions.filter((p) => p.taxRate === t.rate).length ? [[largestOf(own), rest] as const] : [];
+      return rest !== 0 && Math.abs(rest) <= positions.filter((p) => source === "sevdesk" || p.taxRate === t.rate).length
+        ? [[largestOf(own), rest] as const]
+        : [];
     }),
   );
   return merged.map((line) => ({ ...line, net: line.net + (rests.get(line) ?? 0) }));
@@ -86,7 +89,7 @@ export function takeoverPositions(voucher: PositionedVoucher, known: SevdeskAcco
   const single = asPositions(amounts.map((a) => ({ ...a, category: largestOf(lines)?.category ?? "sonstiges" })));
   if (hasUnsplitCategories(voucher)) return { positions: single, problem: "unsplit" };
   if (new Set(lines.map((line) => line.category)).size <= 1) return { positions: single, problem: null };
-  const merged = withRoundingRest(mergedLines(lines), voucher.taxes, lines);
+  const merged = withRoundingRest(mergedLines(lines), voucher, lines);
   // Steuer ohne Netto ginge beim Verteilen nach Netto auf andere Kategorien über
   if (merged.some((line) => line.net === 0)) return { positions: single, problem: "amounts" };
   const taxed = withTax(merged, amounts);

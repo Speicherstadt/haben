@@ -338,6 +338,7 @@ describe.skipIf(!testDatabaseUrl)("§ 13b mit Aufteilung (Postgres)", () => {
     const euer = await reports.euerForYear(2025);
     expect(euer.gewinn).toBe(-25_000);
     // § 13b: gezahlt ist nur netto, Vorsteuer fließt keine
+    expect(["geldverkehr", "fremdleistung", "sonstiges", "werbung"].map((k) => ausgabe(euer, `ausgabe:${k}`))).toEqual([12_000, 6_000, 2_000, 5_000]);
     expect(euer.ausgaben.find((l) => l.key === "vorsteuer")?.amount ?? 0).toBe(0);
   });
 

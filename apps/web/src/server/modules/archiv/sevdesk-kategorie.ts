@@ -196,14 +196,19 @@ export function nonDeductible(voucher: SevdeskVoucher, known: SevdeskAccountCate
   const stated = sevdeskPositionAccountsOf(voucher.raw);
   const accounts = accountsOfCategories(voucher.positions, stated) ?? [];
   const entertainment = accounts.flatMap((account, i) => {
-    const { net, tax } = voucher.positions[i]!;
+    const { net, tax, rate } = voucher.positions[i]!;
     const category = account && (net !== 0 || tax !== 0) ? resolve(account, known, sevAccountCategory) : null;
-    return category?.art === "ausgabe" && category.kategorie === "bewirtung" ? [{ net, tip: i >= stated!.length, nonDeductible: category.nichtAbziehbar }] : [];
+    return category?.art === "ausgabe" && category.kategorie === "bewirtung"
+      ? [{ net, tax, rate, tip: i >= stated!.length, nonDeductible: category.nichtAbziehbar }]
+      : [];
   });
   const blocked = entertainment.filter((p) => p.nonDeductible);
-  if (blocked.length === 0) return null;
+  // Was sich je Satz aufhebt, übernimmt Haben nicht (mergedLines in legacy-open-positionen.ts)
+  const remains = (key: "net" | "tax") => blocked.some(({ rate }) => blocked.reduce((s, p) => s + (p.rate === rate ? p[key] : 0), 0) !== 0);
+  if (!remains("net") && !remains("tax")) return null;
   if (blocked.length === entertainment.length) return blocked.some((p) => p.nonDeductible === "unklar") ? "unklar" : "ganz";
   // Aufgeteilt hat sevDesk nur seine Positionen, nicht das Trinkgeld; es rundet je Position, deshalb ein Cent je Position Spielraum
-  const net = (rows: typeof entertainment) => Math.abs(rows.filter((p) => !p.tip).reduce((s, p) => s + p.net, 0));
-  return net(blocked) * 10 > net(entertainment) * 3 + entertainment.length * 10 ? "anteil" : null;
+  const split = entertainment.filter((p) => !p.tip);
+  const net = (rows: typeof entertainment) => Math.abs(rows.reduce((s, p) => s + p.net, 0));
+  return net(split.filter((p) => p.nonDeductible)) * 10 > net(split) * 3 + split.length * 10 ? "anteil" : null;
 }
