@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -138,6 +138,24 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
     kontakte: (await sql`select count(*)::int as n from contacts`)[0]!.n as number,
   });
 
+  /** Ruft den Handler ohne Anmeldung auf */
+  const aufruf = (path: string, query: Record<string, string> = {}) =>
+    routes
+      .find((r) => r.method === "GET" && r.path === path)!
+      .handler({
+        actor,
+        tokenName: "Backoffice",
+        params: {},
+        query,
+        body: undefined,
+        baseUrl: "",
+        today: "2027-03-01",
+        finalizeSource: null,
+        finalizeUnpaid: false,
+        tokenId: unbekannt,
+        scopes: [],
+      });
+
   describe("GET /rechnungen/nummernkreis", () => {
     it("zeigt den Kreis des Rechnungsdatums; zweimal abfragen verbraucht nichts, die nächste Rechnung bekommt genau next", async () => {
       await formate("RE-{JJJJ}-{NNNN}");
@@ -240,6 +258,30 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
       expect(fremd.json.error).toMatchObject({ code: "unprocessable", message: expect.stringContaining("Kontakt nicht gefunden") });
     });
 
+    it.each(["2000-01-01", "2100-12-31"])("nimmt den ersten und den letzten erlaubten Tag an: %s", async (date) => {
+      expect(await kreis(`date=${date}`)).toMatchObject({ date, circle: Number(date.slice(0, 4)), last: 0 });
+    });
+
+    it("lastInvoice liegt nie über last, auch wenn während der Abfrage eine Rechnung festgeschrieben wird", async () => {
+      await formate("RE-{JJJJ}-{NNNN}");
+      await eigene("2027-02-10");
+      const { db } = await import("../../db/index.ts");
+      const transaction = db.transaction.bind(db);
+      // Direkt nachdem der Zähler gelesen ist, schreibt jemand anders die nächste Rechnung fest
+      const spy = vi.spyOn(db, "transaction").mockImplementationOnce(async (...args) => {
+        const gelesen = await transaction(...args);
+        expect(await eigene()).toBe("RE-2027-0002");
+        return gelesen;
+      });
+      try {
+        const antwort = await aufruf("/rechnungen/nummernkreis", { date: "2027-03-01" });
+        expect(antwort).toMatchObject({ status: 200, body: { last: 1, lastInvoice: { number: "RE-2027-0001" } } });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await kreis()).toMatchObject({ last: 2, lastInvoice: { number: "RE-2027-0002" } });
+    });
+
     it.each([
       ["ein deutsches Datum", "date=01.03.2027", "date"],
       ["einen Tag, den es nicht gibt", "date=2027-02-30", "date"],
@@ -295,6 +337,21 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
       expect(await kundennummern()).toEqual({ format: "K-{NNN}", next: 1, preview: "K-001", highest: "K-1000" });
     });
 
+    it("preview überspringt auch die Nummer eines archivierten Kontakts, wie das Anlegen", async () => {
+      await stammdaten.saveCustomerNumbering(actor, { format: "K-{NNN}", next: 7 });
+      await stammdaten.setContactArchived(actor, await kontakt("K-007", "Archiviert"), true);
+      expect(await kundennummern()).toEqual({ format: "K-{NNN}", next: 7, preview: "K-008", highest: "K-007" });
+      const neu = await kontakt("", "Neu");
+      expect((await stammdaten.getContact(neu))!.contact.kundennummer).toBe("K-008");
+    });
+
+    it("bei gleicher laufender Nummer aus zwei Jahren nennt highest die jüngere", async () => {
+      await stammdaten.saveCustomerNumbering(actor, { format: "{JJJJ}-{NNN}", next: 1 });
+      await kontakt("2026-017", "Kunde aus 2026");
+      await kontakt("2024-017", "Kunde aus 2024");
+      expect(await kundennummern()).toMatchObject({ highest: "2026-017" });
+    });
+
     it("mit Jahr im Format gewinnt die laufende Nummer, nicht das Jahr", async () => {
       await stammdaten.saveCustomerNumbering(actor, { format: "{JJJJ}-{NNN}", next: 1 });
       await kontakt("2024-017", "Kunde aus 2024");
@@ -339,22 +396,6 @@ describe.skipIf(!testDatabaseUrl)("REST-API Nummernkreise (Postgres, #3689)", ()
     // Über HTTP kommt das nicht vor, weil schon die Anmeldung die Firmendaten liest; deshalb direkt am Handler
     await leeren(sql)`truncate company cascade`;
     const vorher = await stand();
-    const aufruf = (path: string) =>
-      routes
-        .find((r) => r.method === "GET" && r.path === path)!
-        .handler({
-          actor,
-          tokenName: "Backoffice",
-          params: {},
-          query: {},
-          body: undefined,
-          baseUrl: "",
-          today: "2027-03-01",
-          finalizeSource: null,
-          finalizeUnpaid: false,
-          tokenId: unbekannt,
-          scopes: [],
-        });
     expect(await aufruf("/rechnungen/nummernkreis")).toMatchObject({ status: 200, body: { format: "{JJJJ}-{NNN}", next: "2027-001", lastInvoice: null } });
     expect(await aufruf("/kontakte/nummernkreis")).toMatchObject({ status: 200, body: { format: "", next: 1, preview: null, highest: null } });
     expect(await stand()).toEqual(vorher);
