@@ -260,7 +260,7 @@ function AbgleichSchritt({ data, source, assets }: SchrittProps) {
           </div>
         )}
         <p className="small muted" style={{ margin: 0 }}>
-          Voranmeldungen und Erklärungen dieser Jahre schon abgegeben?{" "}
+          Stehen unter Fristen Voranmeldungen oder Erklärungen, die schon jemand anderes abgegeben hat?{" "}
           <Link to="/einstellungen" search={{ bereich: "firma" }} hash="company-erste-meldungen">
             Beginn der Fristen festlegen
           </Link>

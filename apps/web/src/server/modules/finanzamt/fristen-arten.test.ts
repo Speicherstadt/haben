@@ -23,7 +23,7 @@ function kontext(rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh"): Konte
     bis: "2027-03-01",
     start: "2025-01",
     bundesland: "BY",
-    company: { rechtsform, taxpayer: PERSON, wirtschaftsjahrBeginn: 1 } as unknown as Kontext["company"],
+    company: { rechtsform, taxpayer: PERSON, wirtschaftsjahrBeginn: 1, ersteVoranmeldung: null, ersteJahreserklaerung: null } as unknown as Kontext["company"],
     relevant: () => true,
     kleinunternehmerAm: () => false,
   };
@@ -62,6 +62,17 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
     expect(ids(10).filter((id) => id.endsWith("2024"))).toEqual(["ust-2024"]);
     expect(ids(10).filter((id) => id.endsWith("2025"))).toEqual(["ust-2025", "kst-2025", "gewst-2025", "ebilanz-2025"]);
     expect(ids(1).filter((id) => id.endsWith("2024"))).toEqual(["ust-2024", "kst-2024", "gewst-2024", "ebilanz-2024"]);
+  });
+
+  it("GmbH mit Wirtschaftsjahr ab Oktober: Die erste Jahreserklärung aus Haben erfindet kein Wirtschaftsjahr vor der ersten Buchung (#3662)", () => {
+    const c = kontext("gmbh");
+    const ids = (ersteJahreserklaerung: number) =>
+      erklaerungFristen({ ...c, start: "2024-10", company: { ...c.company, wirtschaftsjahrBeginn: 10, ersteJahreserklaerung } }, []).map((f) => f.id);
+    expect(ids(2024).filter((id) => id.endsWith("2024"))).toEqual(["ust-2024"]);
+    expect(ids(2025)[0]).toBe("ust-2025");
+    expect(ids(2025)).toContain("kst-2025");
+    // Vor der ersten Buchung eingestellt: ausdrücklich gewollt, dann alle Erklärungen
+    expect(ids(2023).filter((id) => id.endsWith("2023"))).toEqual(["ust-2023", "kst-2023", "gewst-2023", "ebilanz-2023"]);
   });
 });
 

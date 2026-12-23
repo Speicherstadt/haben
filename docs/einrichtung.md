@@ -150,7 +150,7 @@ Darunter legt **Schnellsuche** fest, ob die [Schnellsuche](suche.md) auch Belege
 
 Offene [Belege](belege.md) unter **Zu prüfen** stehen dort als „n Belege zu prüfen“ mit „Noch nicht gebucht“ und führen direkt zur Belegliste mit diesem Filter; gibt es keinen, fehlt der Eintrag.
 
-Voranmeldungen für Zeiträume vor deinem ersten Buchungsmonat oder vor dem [eingestellten Beginn](fristen.md#beginn-nach-einem-umzug) zeigt die Übersicht nicht als fällig. War dein Unternehmen damals schon tätig, bleiben sie trotzdem beim Finanzamt abzugeben, wenn das niemand getan hat (§ 18 Abs. 1 UStG).
+Voranmeldungen für Zeiträume vor dem [eingestellten Beginn](fristen.md#beginn-nach-einem-umzug), ohne Angabe vor deinem ersten Buchungsmonat, zeigt die Übersicht nicht als fällig. War dein Unternehmen damals schon tätig, bleiben sie trotzdem beim Finanzamt abzugeben, wenn das niemand getan hat (§ 18 Abs. 1 UStG).
 
 ## Zugang für die Steuerberatung
 

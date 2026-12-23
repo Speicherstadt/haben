@@ -22,7 +22,7 @@ Bist du als Kleinunternehmer eingetragen, zeigt die Seite oben einen Hinweis: Al
 
 ## So gehst du vor
 
-1. **Umsatzsteuer** öffnen. Haben öffnet den ältesten abgelaufenen Zeitraum, der noch nicht abgegeben ist; andere wählst du über **Zeitraum**. Den laufenden Zeitraum gibst du erst nach seinem Ablauf ab (§ 18 Abs. 1 UStG). Hast du frühere Zeiträume außerhalb von Haben abgegeben, [vermerke die Abgabe](#abgabe-außerhalb-von-haben-vermerken).
+1. **Umsatzsteuer** öffnen. Haben öffnet den ältesten abgelaufenen Zeitraum, der noch nicht abgegeben ist; andere wählst du über **Zeitraum**. Den laufenden Zeitraum gibst du erst nach seinem Ablauf ab (§ 18 Abs. 1 UStG). Hast du frühere Zeiträume außerhalb von Haben abgegeben, [vermerke die Abgabe](#abgabe-außerhalb-von-haben-vermerken) oder stell nach einem Umzug den [Beginn der Fristen](fristen.md#beginn-nach-einem-umzug) ein.
 2. Die Hinweise oben abarbeiten (siehe [Vorprüfung](#vorprüfung)).
 3. Kennzahlen prüfen (Kz ist die Nummer des Felds im ELSTER-Formular), bei Bedarf die [Quellen](#quellen-aufklappen) aufklappen.
 4. Abgeben: **Nur prüfen**, **Prüfen und testweise senden**, dann **Prüfen und senden**, oder ohne Hersteller-ID über Mein ELSTER, siehe [Übermitteln an ELSTER](#übermitteln-an-elster).

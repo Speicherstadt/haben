@@ -57,9 +57,9 @@ Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldunge
 | Erste Voranmeldung aus Haben | November 2026 | Frühere Voranmeldungen sind nicht fällig. Ein Quartal zählt, wenn sein letzter Monat nicht davor liegt, die Sondervorauszahlung, wenn sie zum Termin einer Voranmeldung ab diesem Monat fällig ist |
 | Erste Jahreserklärung aus Haben | 2025 | Erklärungen und E-Bilanz für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe |
 
-- **Überall gleich:** Die Angaben gelten auch für Übersicht, E-Mail, Kalender-Abo, die Seite **Umsatzsteuer** und die [Liquiditätsvorschau](liquiditaet.md).
+- **Auch anderswo:** Beide Angaben gelten für Übersicht, E-Mail und Kalender-Abo, die erste Voranmeldung auch dafür, welchen Zeitraum **Umsatzsteuer** öffnet und ab welchem überfälligen Zeitraum die [Liquiditätsvorschau](liquiditaet.md) rechnet. Sondervorauszahlung und Nachzahlung der Vorjahre stehen dort unabhängig davon.
 - **Sichtbar:** Die Seite **Fristen** nennt den eingestellten Beginn und verlinkt die Einstellung.
-- **Nicht als abgegeben vermerkt:** Frühere Zeiträume gelten nur als nicht fällig. Haben hat keinen Nachweis; vermerken und berichtigen kannst du sie weiter. Hat sie niemand abgegeben, sind sie beim Finanzamt trotzdem offen (§ 18 Abs. 1 und 3 UStG).
+- **Nicht als abgegeben vermerkt:** Frühere Zeiträume gelten nur als nicht fällig. Haben hat keinen Nachweis; vermerken und berichtigen kannst du sie weiter. Gibst du die Umsatzsteuererklärung des Jahres aus Haben ab, vermerke seine früheren Voranmeldungen, sonst fehlen sie im [Vorauszahlungssoll](jahreserklaerung.md#umsatzsteuererklärung). Hat sie niemand abgegeben, sind sie beim Finanzamt trotzdem offen (§ 18 Abs. 1 und 3 UStG).
 - **Leer** zählt wieder alles ab der ersten Buchung.
 
 ## Kalender-Abo
