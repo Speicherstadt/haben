@@ -108,6 +108,18 @@ test("Nach der Wahl steht das PDF neben dem Formular, bevor etwas gebucht ist", 
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("FA-1");
 });
 
+test("Ausgeblendet steht „Vorschau“ neben der Überschrift und bekommt den Fokus", async () => {
+  await formularOeffnen(page);
+  await datei(page, "FA-7.pdf", await fremdesPdf(page, "FA-7"));
+  await geladen();
+  await spalte().getByRole("button", { name: "Ausblenden" }).click();
+  await expect(karte().getByRole("button", { name: "Vorschau", exact: true })).toBeFocused();
+  // Wieder anheften: Die Wahl gilt für alle Seiten mit Beleg, die folgenden Tests brauchen die Spalte
+  await karte().getByRole("button", { name: "Weitere Vorschau-Optionen" }).click();
+  await page.getByRole("menuitem").first().click();
+  await expect(spalte()).toBeVisible();
+});
+
 test("Am Handy (375 × 812) öffnet und schließt „Beleg“ das PDF, ohne Eingaben zu verlieren", async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   try {

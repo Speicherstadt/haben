@@ -3,13 +3,14 @@ import { readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { ActionBar } from "./ActionBar.tsx";
 import { type DocumentPreview, PreviewLayout } from "./DocumentPreview.tsx";
 import { Field } from "./Field.tsx";
+import { ActionBarPreviewButton, PreviewButton } from "./PreviewButton.tsx";
 import { FilePicker } from "./FilePicker.tsx";
 import { ForeignCancellationForm } from "./ForeignCancellationForm.tsx";
 import { ForeignCorrectionForm } from "./ForeignCorrectionForm.tsx";
 import { ForeignCorrectionBeforeStartForm } from "./ForeignCorrectionBeforeStartForm.tsx";
 import { ForeignInvoiceForm } from "./ForeignInvoiceForm.tsx";
 import { FehlerBanner } from "./ForeignInvoiceParts.tsx";
-import { BelegKnopf, UebernahmeAnsicht, useUebernahmeVorschau } from "./UebernahmeVorschau.tsx";
+import { UebernahmeAnsicht, useUebernahmeVorschau } from "./UebernahmeVorschau.tsx";
 
 export type Read = Awaited<ReturnType<typeof readForeignInvoice>>;
 
@@ -75,7 +76,7 @@ export function ForeignInvoiceImport({
         <Formular read={read} postfach={vorgabe?.postfach} onAdopted={onAdopted} onArchiviert={() => setAbgelegt(true)} onClose={onClose} />
         {read && !preview.pinned && (
           <ActionBar>
-            <BelegKnopf preview={preview} text="Beleg" />
+            <ActionBarPreviewButton preview={preview} text="Beleg" />
           </ActionBar>
         )}
       </section>
@@ -90,7 +91,7 @@ function KartenKopf({ preview }: { preview: DocumentPreview | null }) {
         <h2 id="fremdrechnung-heading">Ausgangsrechnung hochladen</h2>
         {preview && (
           <div className="actions">
-            <BelegKnopf preview={preview} />
+            <PreviewButton preview={preview} />
           </div>
         )}
       </div>

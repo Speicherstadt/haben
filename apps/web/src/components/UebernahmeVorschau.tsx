@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { type DocumentPreview, useDocumentPreview } from "./DocumentPreview.tsx";
-import { PreviewButton } from "./PreviewButton.tsx";
 import { FILE_PREVIEW } from "../lib/vorschau.ts";
 import { useErsterPlatz } from "../lib/use-erster-platz.ts";
 import { Belegansicht } from "./Belegansicht.tsx";
@@ -24,20 +23,4 @@ export function UebernahmeAnsicht({ file }: { file: File }) {
     return () => URL.revokeObjectURL(neu);
   }, [file]);
   return url && <Belegansicht quelle={{ art: "datei", datei: file }} oeffnen={url} />;
-}
-
-/** „Vorschau“ im Kartenkopf, am Handy „Beleg“ in der Leiste unten: Dort merkt sich die Überblendung diesen als Auslöser */
-export function BelegKnopf({ preview, text }: { preview: DocumentPreview; text?: string }) {
-  return (
-    <PreviewButton
-      text={text}
-      preview={{
-        ...preview,
-        openOverlay: () => {
-          if (document.activeElement instanceof HTMLElement) document.activeElement.focus({ preventScroll: true });
-          preview.openOverlay();
-        },
-      }}
-    />
-  );
 }
