@@ -2,15 +2,14 @@ import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import { access, constants, type FileHandle, lstat, open, realpath, rename, rm, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
-import { kalenderjahr } from "@haben/core";
-import { sql } from "drizzle-orm";
 import { runReadOnly } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { storageContents, storageKeyId } from "../../storage.ts";
 import { belegspeicherPruefen } from "../betrieb/index.ts";
-import { exportFilename, exportYear, exportYears } from "./export.ts";
+import { exportFilename, exportYear } from "./export.ts";
+import { jahreMitDaten } from "./vollexport-jahre.ts";
 
 /*
  * Vollexport (#948): die Jahresarchive mehrerer Jahre als Dateien in einem Verzeichnis, mit demselben Inhalt wie der
@@ -90,17 +89,6 @@ async function jahrSchreiben(ziel: string, jahr: number, now: Date): Promise<Jah
   } catch (fehler) {
     return { jahr, datei, fehler };
   }
-}
-
-/**
- * Wie die Auswahl beim Download, dazu Jahre, in denen es nur festgeschriebene Angebote oder Einträge im
- * Änderungsprotokoll gibt: Wer danach die Instanz löscht, hat sonst nicht alles.
- */
-async function jahreMitDaten(now: Date): Promise<number[]> {
-  const tage = await db.execute<{ tag: string }>(sql`
-    select issue_date::text as tag from quotes where status = 'final'
-    union select (at at time zone 'Europe/Berlin')::date::text from audit_log`);
-  return [...(await exportYears(now)), ...tage.map(({ tag }) => kalenderjahr(tag))];
 }
 
 /** Der wirkliche Pfad des Verzeichnisses. Es wird nicht angelegt: Im Container ginge ein vertippter Pfad mit dem Container verloren */
