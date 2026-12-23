@@ -1,0 +1,160 @@
+import type { ExpenseCategory } from "@haben/core";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
+import { mitKontierung } from "./test-kontierung.ts";
+
+/*
+ * Kategorie je Position aus früheren Positionen desselben Lieferanten (#3636), mit Postgres: beim Auslesen und als
+ * Begründung am Beleg. Das Beispiel ist die Monatsrechnung eines Marktplatzes mit Provision und Anzeigen. Daten erfunden.
+ */
+
+vi.mock("./extraction.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./extraction.ts")>();
+  return { ...original, extractionAvailable: vi.fn(() => true), extractDocument: vi.fn() };
+});
+
+type Felder = import("./extraction.ts").ExtractedFields;
+type Zeile = [beschreibung: string, kategorie: ExpenseCategory];
+
+describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (Postgres, #3636)", () => {
+  let documents: typeof import("./index.ts");
+  let extraction: typeof import("./extraction.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  let seq = 0;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    documents = await import("./index.ts");
+    extraction = await import("./extraction.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate document_cancellations, journal_lines, journal_entries, document_splits, document_amounts, documents, exchange_rates,
+      company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, private_shares)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'ist', 'SKR03', '{"telefon": 20}'::jsonb)`;
+  });
+
+  const jpeg = () => {
+    seq++;
+    return new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 36, seq % 256, Math.floor(seq / 256)]);
+  };
+  const MARKTPLATZ = { supplierName: "Marktplatz Musterstadt GmbH", supplierUstId: "", supplierContactId: null };
+
+  /** Gebuchter Beleg mit je 10,00 € netto zu 19 % je Zeile */
+  async function gebucht(zeilen: Zeile[], supplierName = MARKTPLATZ.supplierName) {
+    const fields = mitKontierung({
+      ...MARKTPLATZ,
+      supplierName,
+      invoiceNumber: `M-${seq}`,
+      documentDate: "2026-10-01",
+      dueDate: null,
+      payment: "bank",
+      note: "",
+      amounts: [{ taxRate: 1900, net: zeilen.length * 1_000, tax: zeilen.length * 190 }],
+      positions: zeilen.map(([description, category]) => ({ description, category, taxRate: 1900, net: 1_000 })),
+    });
+    const { id } = await documents.uploadDocument(actor, { bytes: jpeg(), filename: `m${seq}.jpg` }, { fields });
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
+  /** Lädt einen Beleg hoch, den die gemockte KI mit diesen Zeilen und der Kategorie „sonstiges“ ausliest */
+  async function ausgelesen(beschreibungen: string[], over: Partial<Felder> = {}) {
+    const netto = beschreibungen.length * 1_000;
+    vi.mocked(extraction.extractDocument).mockResolvedValueOnce({
+      extraction: { quelle: "test" } as unknown as import("./extraction.ts").Extraction,
+      fields: {
+        supplierName: MARKTPLATZ.supplierName,
+        supplierUstId: "",
+        invoiceNumber: `N-${seq}`,
+        documentDate: "2026-12-01",
+        dueDate: null,
+        currency: "EUR",
+        category: "sonstiges",
+        amounts: [{ taxRate: 1900, net: netto, tax: netto * 0.19 }],
+        positionen: beschreibungen.map((description) => ({ description, taxRate: 1900, net: 1_000 })),
+        warnings: [],
+        ...over,
+      },
+    });
+    const { id } = await documents.uploadDocument(actor, { bytes: jpeg(), filename: `n${seq}.jpg` });
+    return (await documents.getDocument(id))!;
+  }
+  const kategorien = ({ positionen }: Awaited<ReturnType<typeof ausgelesen>>) => positionen.map((p) => [p.description, p.category]);
+
+  const monat = (n: number): Zeile[] => [
+    [`Verkaufsprovision ${n}/2026`, "fremdleistung"],
+    [`Grundgebühr ${n}/2026`, "fremdleistung"],
+    [`Anzeigengebühr ${n}/2026`, "werbung"],
+  ];
+
+  it("jede ausgelesene Position bekommt die Kategorie, mit der ihre Beschreibung meist gebucht wurde", async () => {
+    await gebucht(monat(10));
+    await gebucht(monat(11));
+    const neu = await ausgelesen(["Verkaufsprovision 12/2026", "ANZEIGENGEBÜHR 12 / 2026", "Versandetiketten"]);
+    // Für die Versandetiketten gibt es keine frühere Position: die häufigste Kategorie des Lieferanten
+    expect(kategorien(neu)).toEqual([
+      ["Verkaufsprovision 12/2026", "fremdleistung"],
+      ["ANZEIGENGEBÜHR 12 / 2026", "werbung"],
+      ["Versandetiketten", "fremdleistung"],
+    ]);
+    expect(documents.bookingIssues(neu.document, neu.amounts, today(), neu.positionen)).toEqual([]);
+  });
+
+  it("ohne frühere Belege des Lieferanten bleibt die Kategorie der KI", async () => {
+    await gebucht(monat(11), "Anderer Marktplatz GmbH");
+    expect(kategorien(await ausgelesen(["Anzeigengebühr 12/2026"]))).toEqual([["Anzeigengebühr 12/2026", "sonstiges"]]);
+  });
+
+  it("stornierte Belege zählen nicht", async () => {
+    await gebucht([["Anzeigengebühr", "werbung"]]);
+    for (const _ of [1, 2]) await documents.cancelDocument(actor, await gebucht([["Anzeigengebühr", "buero"]]), { reason: "falsch erfasst" }, "2026-10-05");
+    expect(kategorien(await ausgelesen(["Anzeigengebühr"]))).toEqual([["Anzeigengebühr", "werbung"]]);
+  });
+
+  it("der Privatanteil der Firmendaten richtet sich nach der Kategorie der Position", async () => {
+    await gebucht([
+      ["Mobilfunk", "telefon"],
+      ["Anzeigengebühr", "werbung"],
+      ["Rufnummer", "telefon"],
+    ]);
+    const neu = await ausgelesen(["Mobilfunk", "Anzeigengebühr"]);
+    expect(neu.positionen.map((p) => [p.category, p.net, p.tax, p.parentId])).toEqual([
+      ["telefon", 800, 152, null],
+      ["werbung", 1_000, 190, null],
+      ["privatentnahme", 200, 38, neu.positionen[0]!.id],
+    ]);
+  });
+
+  it.each([
+    ["Fremdwährung", { currency: "USD" }],
+    ["innergemeinschaftlicher Erwerb", { reverseCharge: "ig_erwerb" as const }],
+  ])("%s bucht nur mit einer Kategorie: Es bleibt bei der des Lieferanten", async (_, over) => {
+    await gebucht(monat(11));
+    expect(kategorien(await ausgelesen(["Verkaufsprovision", "Anzeigengebühr"], over))).toEqual([
+      ["Verkaufsprovision", "fremdleistung"],
+      ["Anzeigengebühr", "fremdleistung"],
+    ]);
+  });
+
+  it("zur Begründung: Anzahl der Positionen und letzte Buchung, auch zwei Zeilen eines Belegs", async () => {
+    await gebucht([
+      ["Anzeigengebühr 1", "werbung"],
+      ["Anzeigengebühr 2", "werbung"],
+    ]);
+    const zuletzt = await gebucht([["Anzeigengebühr 3", "werbung"]]);
+    await gebucht([["Anzeigengebühr 4", "buero"]]);
+    const [doc] = await sql`select locked_at from documents where id = ${zuletzt}`;
+    expect(await documents.positionsvorschlaege(MARKTPLATZ, ["Anzeigengebühr 12/2026", "Versand", "12/2026", ""])).toEqual({
+      anzeigengebühr: { category: "werbung", count: 3, total: 4, last: new Date(doc!.locked_at as string).toISOString() },
+    });
+  });
+});
