@@ -18,6 +18,7 @@ import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
 import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { ForeignInvoiceCostCenters, type ForeignCostCenters, kostenstellenText } from "./ForeignInvoiceCostCenters.tsx";
 import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormFooter } from "./ForeignInvoiceParts.tsx";
 import { ForeignInvoiceReferences, type ForeignReferences } from "./ForeignInvoiceReferences.tsx";
 import { FOREIGN, nurNetto, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
@@ -131,6 +132,17 @@ function useSteuer(read: Read) {
   };
 }
 
+/** Bezüge zur Bestellung und zur Zahlung sowie die Kostenstellen, vorbelegt aus dem Vorschlag */
+function useZuordnungen(p: Read["proposal"]) {
+  const [referenzen, setReferenzen] = useState<ForeignReferences>({
+    buyerOrderReference: p.buyerOrderReference,
+    sellerOrderReference: p.sellerOrderReference,
+    paymentReference: p.paymentReference,
+  });
+  const [kosten, setKosten] = useState<ForeignCostCenters>({ kost1Id: p.kost1Id, kost2Id: p.kost2Id });
+  return { referenzen, setReferenzen, kosten, setKosten };
+}
+
 export function ForeignInvoiceForm({
   file,
   read,
@@ -152,11 +164,8 @@ export function ForeignInvoiceForm({
   /** Offener Dialog „Neuer Kunde“ mit dem vorgetragenen Namen; null = geschlossen */
   const [newContactName, setNewContactName] = useState<string | null>(null);
   const steuer = useSteuer(read);
-  const [referenzen, setReferenzen] = useState<ForeignReferences>({
-    buyerOrderReference: p.buyerOrderReference,
-    sellerOrderReference: p.sellerOrderReference,
-    paymentReference: p.paymentReference,
-  });
+  const { referenzen, setReferenzen, kosten, setKosten } = useZuordnungen(p);
+  const zuordnung = kostenstellenText(read.kostenstellen, kosten);
 
   const pruefung = useSubmitCheck({ kunde: contactId ? null : KUNDE_FEHLT }, { feldregeln: true });
   /** Die geprüften Angaben, solange die Rückfrage offen ist */
@@ -194,6 +203,7 @@ export function ForeignInvoiceForm({
         serviceTo: basics.serviceTo || null,
         taxes,
         ...referenzen,
+        ...kosten,
       },
     });
   }
@@ -215,6 +225,7 @@ export function ForeignInvoiceForm({
           onContactSaved={(saved) => setCustomers((list) => replaceContactChoice(list, saved, "kunde"))}
         />
         <TaxSection {...steuer} kleinunternehmer={read.kleinunternehmer} kleinunternehmerAmLeistungstag={kuAmLeistungstag(read, basics)} />
+        <ForeignInvoiceCostCenters kostenstellen={read.kostenstellen} value={kosten} onChange={setKosten} />
         <ForeignInvoiceReferences value={referenzen} onChange={setReferenzen} />
         <FormFooter aktion={busy ? "Übernehme …" : "Übernehmen"} busy={busy} onClose={onClose} />
       </form>
@@ -237,6 +248,7 @@ export function ForeignInvoiceForm({
         facts={[
           { label: "Nummer", value: basics.number },
           { label: "Kunde", value: kunde },
+          ...(zuordnung ? [{ label: "Kostenstellen", value: zuordnung }] : []),
           { label: "Betrag", value: formatEuro(frage?.gross ?? 0), strong: true },
         ]}
         onConfirm={() => frage && void adopt(frage.payload)}

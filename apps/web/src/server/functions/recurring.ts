@@ -1,7 +1,7 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { contactsLastUsed, listContacts, listTextBlocks, listUnits, loadCompany } from "../modules/stammdaten/index.ts";
+import { contactsLastUsed, listContacts, listMarkenprofile, listTextBlocks, listUnits, loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
   createRecurring,
@@ -19,16 +19,19 @@ import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
 async function formContext() {
-  const [company, textBlocks, units, contacts, lastUsed, kostenstellen] = await Promise.all([
+  const [company, textBlocks, units, contacts, lastUsed, kostenstellen, markenprofile] = await Promise.all([
     loadCompany(),
     listTextBlocks(),
     listUnits(),
     listContacts(),
     contactsLastUsed("kunde"),
     kostenstellenZurWahl(),
+    listMarkenprofile(),
   ]);
   return {
     kostenstellen,
+    /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
+    markenprofile: markenprofile.map(({ id, name, isDefault, bankverbindungId }) => ({ id, name, isDefault, bankverbindungId })),
     textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
     /** Eigene Einheiten (#748), ohne archivierte */
     units: units.filter((unit) => !unit.archivedAt).map((unit) => unit.label),
