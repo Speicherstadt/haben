@@ -50,9 +50,8 @@ export function ErsteMeldungen({ company }: { company: Firma }) {
             <input type="hidden" name="ersteJahreserklaerung" value={erklaerung} />
             <Select
               {...control}
-              value={erklaerung || null}
+              value={erklaerung}
               onChange={setErklaerung}
-              placeholder={OHNE}
               options={[{ value: "", label: OHNE }, ...erklaerungsjahre(jahr, company.ersteJahreserklaerung).map((j) => ({ value: `${j}`, label: `${j}` }))]}
             />
           </>
