@@ -45,4 +45,18 @@ describe.skipIf(!testDatabaseUrl)("Gebühr zur Kreditkarte mit eigener Karte (Po
     expect((await u.bank.transactionDetail(dritte))?.direct).toMatchObject({ kind: "geldtransit", counterpart: { id: eingang } });
     await expect(u.bank.bestaetigeVorschlaege(actor, [dritte])).rejects.toThrow(/keinen Vorschlag/);
   });
+
+  it("ein Eingang auf einem zweiten Bankkonto ist keine Gegenbuchung: Das Gelernte bleibt in der Liste bestätigbar", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    await u.bank.createAccount(actor, { name: "Firmenkarte", purpose: "kreditkarte" });
+    const zweit = await u.bank.createAccount(actor, { name: "Zweitkonto", iban: "DE02120300000000202051", purpose: "geschaeft" });
+    for (const datum of ["2026-01-02", "2026-02-02"]) {
+      await u.bank.allocate(actor, { kind: "gebuehren", transactionId: await umsatz(u, -39_00, datum), amount: -39_00 });
+    }
+    const dritte = await umsatz(u, -39_00, "2026-03-02");
+    await umsatz(u, 39_00, "2026-03-02", zweit.id, "Erstattung: Ausgleich Kreditkarte");
+
+    expect((await u.bank.transactionDetail(dritte))?.direct).toMatchObject({ kind: "gebuehren" });
+    expect(await u.bank.bestaetigeVorschlaege(actor, [dritte])).toBe(1);
+  });
 });
