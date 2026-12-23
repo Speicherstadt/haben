@@ -88,7 +88,7 @@ export function SoWirdGebuchtAbschnitt({
         ) : (
           <div className={veraltet ? "stack veraltet" : "stack"}>
             {ergebnis.buchungen.map((b) => (
-              <Buchungszeilen key={b.schluessel} buchung={b} />
+              <Buchungszeilen key={b.schluessel} buchung={b} ebene={ebene === 2 ? "h3" : "h4"} />
             ))}
             {ergebnis.hinweis && <p className="small muted">{ergebnis.hinweis}</p>}
           </div>
@@ -110,16 +110,16 @@ function ansage(vorab: string | undefined, ausgefallen: boolean, ergebnis: Vorsc
   return `${ergebnis.kontenrahmen}, ${zeilen} ${zeilen === 1 ? "Zeile" : "Zeilen"}`;
 }
 
-function Buchungszeilen({ buchung: { schluessel, titel, zeilen } }: { buchung: VorschauBlock }) {
+function Buchungszeilen({ buchung: { schluessel, titel, zeilen }, ebene: Titel }: { buchung: VorschauBlock; ebene: "h3" | "h4" }) {
   const summe = (seite: "debit" | "credit"): Cents => zeilen.reduce((s, z) => s + z[seite], 0);
   const betrag = (cents: Cents) => (cents === 0 ? "" : formatEuro(cents));
   const titelId = `so-wird-gebucht-${schluessel}`;
   return (
     <div>
       {titel && (
-        <h3 id={titelId} className="buchungszeilen-titel">
+        <Titel id={titelId} className="buchungszeilen-titel">
           {titel}
-        </h3>
+        </Titel>
       )}
       <ScrollTable className="buchungszeilen" aria-labelledby={titel ? titelId : "so-wird-gebucht"}>
         <thead>

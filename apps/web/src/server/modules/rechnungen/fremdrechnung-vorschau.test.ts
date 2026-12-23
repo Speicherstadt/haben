@@ -224,4 +224,28 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau beim Übernehmen (Postgres, 
     await sql`insert into year_closings(year) values (2026)`;
     expect(await problem("storno", storno, pdfs.storno)).toMatchObject({ problem: expect.stringContaining("2026 ist abgeschlossen") });
   }, 30_000);
+
+  it.each(["storno", "korrektur"] as const)(
+    "%s zu einer Rechnung mit Kostenstelle",
+    async (art) => {
+      await firma({ kontenrahmen: "SKR03", versteuerung: "soll" });
+      const kost1Id = await kst.createCostCenter(actor, { dimension: "kost1", code: "SHOP", name: "Shop" });
+      await uebernehmen(pdfs.sofort, { kost1Id });
+      const angaben = await minderungsAngaben(pdfs[art]);
+      const ausfuehren = art === "storno" ? foreign.adoptForeignCancellationFile : foreign.adoptForeignCorrectionFile;
+      await vergleiche(art, angaben, pdfs[art], () => ausfuehren(actor, angaben, datei(pdfs[art])));
+    },
+    30_000,
+  );
+
+  it("nennt statt der Buchungen, dass eine Korrektur unter den ausgebuchten Teil mindert", async () => {
+    await firma({ kontenrahmen: "SKR03", versteuerung: "soll" });
+    const { id } = await uebernehmen(pdfs.sofort);
+    await zahlen(id, 100);
+    await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-10-06", amount: 11_800 });
+    const angaben = await minderungsAngaben(pdfs.korrektur);
+    expect(await foreign.uebernahmeVorschau("korrektur", angaben, datei(pdfs.korrektur), deps)).toMatchObject({
+      problem: expect.stringContaining("als Skonto oder Forderungsausfall ausgebucht"),
+    });
+  }, 30_000);
 });

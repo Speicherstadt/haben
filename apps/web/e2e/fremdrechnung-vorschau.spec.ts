@@ -101,7 +101,7 @@ test("Storno aus dem Fremdsystem zeigt die Gegenbuchung, ohne zu buchen", async 
   expect(await gebucht()).toBe(vorher);
 });
 
-test("Vor dem Start: den Abschnitt gibt es nur bei „bezahlt“, dort stehen die Zeilen", async () => {
+test("Vor dem Start: bei „offen“ steht, dass nichts gebucht wird, bei „bezahlt“ die Zeilen", async () => {
   const alt = `${Number(day(0).slice(0, 4)) - 2}-12-15`;
   const korrektur = {
     ...sampleDocument({
@@ -119,15 +119,36 @@ test("Vor dem Start: den Abschnitt gibt es nur bei „bezahlt“, dort stehen di
   await page
     .locator("input[type=file]")
     .setInputFiles({ name: "SHOP-K1.pdf", mimeType: "application/pdf", buffer: Buffer.from((await buildEInvoice(korrektur)).pdf) });
-  // Ohne Antwort und bei „offen“ bucht Haben nichts: Es gibt keinen Abschnitt
+  // Vor der Antwort gibt es keinen Abschnitt, bei „offen“ sagt er, dass nichts gebucht wird
   await expect(page.getByRole("radio", { name: "Ja, bezahlt" })).toBeVisible();
   await expect(vorschau()).toHaveCount(0);
   await page.getByRole("radio", { name: "Nein, noch offen" }).check();
-  await expect(vorschau()).toHaveCount(0);
-  await page.getByRole("radio", { name: "Ja, bezahlt" }).check();
   await aufklappen();
+  await expect(vorschau()).toContainText("Haben bucht nichts");
+  await page.getByRole("radio", { name: "Ja, bezahlt" }).check();
   await kundeWaehlen(page, KUNDE);
   await expect(vorschau().getByRole("table").locator("tfoot")).toContainText("29,90 €");
+});
+
+test("Die Vorschau folgt einem über den Stift geänderten Kunden", async () => {
+  await formularOeffnen(page);
+  await datei(page, "FS-9.pdf", await fremdesPdf(page, "FS-9"));
+  await aufklappen();
+  await page.getByLabel("Rechnungsnummer").fill("FS-9");
+  await page.getByLabel("Rechnungsdatum").fill(day(-20));
+  await page.getByLabel("Fällig am").fill(day(-6));
+  await page.getByLabel("Netto 1 (€)").fill("100,00");
+  await page.getByLabel("Steuer 1 (€)").fill("19,00");
+  await kundeWaehlen(page, KUNDE);
+  const titel = vorschau().locator(".buchungszeilen-titel").first();
+  await expect(titel).toContainText(CUSTOMERS[0]!.name);
+
+  await page.getByRole("button", { name: `${CUSTOMERS[0]!.name} bearbeiten` }).click();
+  const dialog = page.getByRole("dialog", { name: "Kontakt bearbeiten" });
+  await dialog.getByLabel("Name oder Firma").fill("Südwerk GmbH");
+  await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(titel).toContainText("Südwerk GmbH");
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

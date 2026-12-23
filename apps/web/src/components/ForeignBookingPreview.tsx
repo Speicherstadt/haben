@@ -13,11 +13,14 @@ export function ForeignBookingPreview({
   file,
   art,
   angaben,
+  stand = 0,
   vorab,
 }: {
   file: File;
   art: UebernahmeArt;
   angaben: object | null;
+  /** Zählt Änderungen, die nicht in den Angaben stehen (Kontakt über den Stift geändert), damit neu gerechnet wird */
+  stand?: number;
   /** Was statt der Buchungen dasteht, solange es nichts zu rechnen gibt */
   vorab?: string | undefined;
 }) {
@@ -27,7 +30,7 @@ export function ForeignBookingPreview({
   async function rechne(eingabe: string): Promise<VorschauErgebnis> {
     const form = new FormData();
     form.set("file", file);
-    form.set("vorschau", JSON.stringify({ art, angaben: JSON.parse(eingabe) }));
+    form.set("vorschau", JSON.stringify({ art, angaben: JSON.parse(eingabe)[0] }));
     const ergebnis = await vorschau({ data: form });
     if ("problem" in ergebnis) return ergebnis;
     return {
@@ -41,7 +44,7 @@ export function ForeignBookingPreview({
       offen={offen}
       onOffen={setOffen}
       ebene={3}
-      eingabe={JSON.stringify(angaben)}
+      eingabe={JSON.stringify([angaben, stand])}
       rechne={rechne}
       vorab={vorab}
       ausfall="Die Vorschau lässt sich gerade nicht rechnen. Übernehmen geht trotzdem."

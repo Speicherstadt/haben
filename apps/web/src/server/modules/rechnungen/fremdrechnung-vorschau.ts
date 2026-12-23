@@ -81,18 +81,9 @@ async function vorbereitung(art: UebernahmeArt, raw: unknown, file: Datei, deps:
     const xml = await eRechnungZurUebernahme(parsed, file);
     const angaben = rechnungsAngaben(parsed, file.bytes);
     return async (tx) => {
-      let hinweis: string | null = null;
-      const pruefen = rechnungsUmsatzgrenze(tx, angaben, deps.umsatzStand);
-      // Die Rückfrage zur Kleinunternehmergrenze verhindert nichts: Sie kommt erst beim Übernehmen
-      const umsatzgrenze: typeof pruefen = async (company) => {
-        try {
-          await pruefen(company);
-        } catch (error) {
-          if (!(error instanceof UmsatzgrenzeError)) throw error;
-          hinweis = "Beim Übernehmen fragt Haben noch nach der Kleinunternehmergrenze.";
-        }
-      };
-      return { ...(await bereiteRechnungVor(tx, angaben, { xml, umsatzgrenze, sperren: false })), hinweis };
+      const grenze = merkeUmsatzgrenze(rechnungsUmsatzgrenze(tx, angaben, deps.umsatzStand));
+      const vorbereitet = await bereiteRechnungVor(tx, angaben, { xml, umsatzgrenze: grenze.pruefe, sperren: false });
+      return { ...vorbereitet, hinweis: grenze.hinweis() };
     };
   }
   if (art === "storno") {
@@ -108,6 +99,22 @@ async function vorbereitung(art: UebernahmeArt, raw: unknown, file: Datei, deps:
   const input = korrekturVorStartSchema.parse(raw);
   const read = await leseKorrekturVorStart(file);
   return (tx) => bereiteKorrekturVorStartVor(tx, input, read, file.bytes, deps.startInHaben);
+}
+
+/** Die Rückfrage zur Kleinunternehmergrenze verhindert nichts: Sie kommt erst beim Übernehmen, hier nur als Hinweis */
+function merkeUmsatzgrenze(pruefen: ReturnType<typeof rechnungsUmsatzgrenze>) {
+  const gefragt: true[] = [];
+  return {
+    async pruefe(company: Parameters<typeof pruefen>[0]) {
+      try {
+        await pruefen(company);
+      } catch (error) {
+        if (!(error instanceof UmsatzgrenzeError)) throw error;
+        gefragt.push(true);
+      }
+    },
+    hinweis: () => (gefragt.length > 0 ? "Beim Übernehmen fragt Haben noch nach der Kleinunternehmergrenze." : null),
+  };
 }
 
 async function buchungenDer(tx: Tx, { beleg, corrects, description, hinweis }: Uebernahme): Promise<Uebernahmevorschau> {
