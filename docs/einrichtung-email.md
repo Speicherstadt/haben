@@ -42,6 +42,7 @@ Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) gehen Rechnungen
 - Dein E-Mail-Anbieter muss die Adresse für den Zugang erlauben, etwa als Alias oder als weitere Absenderadresse. Hat die Marke eine eigene Domain, trag den Anbieter auch dort in **SPF** und **DKIM** ein, sonst landen ihre Mails leicht im Spam. Lehnt er die Adresse ab, sendet Haben nichts und zeigt seine Meldung; unter dem Absender der Firma geht der Beleg nicht ersatzweise hinaus.
 - Schick vor dem ersten Beleg eine **Test-Mail** aus der Zeile des Profils und sieh nach, wer als Absender dasteht. Manche Anbieter, etwa Gmail, setzen statt einer nicht eingerichteten Adresse ohne Meldung die des Kontos ein; das kann Haben nicht erkennen.
 - Bei Microsoft 365 sendet Haben aus dem Postfach der Markenadresse, solange das Feld **Postfach** leer ist. Nimm es in [Schritt 5](#e-mail-über-microsoft-365) mit auf. Ist die Adresse nur ein Alias, trag unter **Postfach** das Postfach dazu ein.
+- Beim [Zugang der Instanz](#zugang-der-instanz) bleibt es bei der Absenderadresse des Betreibers. Von der Marke gelten Absendername, Antwortadresse und Vorlagen, eine früher eingetragene Adresse ruht so lange.
 - Fristerinnerungen und der wöchentliche Prüfwert behalten den Absender aus dem E-Mail-Versand.
 
 Eigenen Betreff und Text je Marke wählst du in der Karte **E-Mail-Vorlagen** unter **Markenprofil**, auch den Gruß mit den Kontaktangaben der Marke. Was dort leer bleibt, kommt aus den Vorlagen für alle Marken.

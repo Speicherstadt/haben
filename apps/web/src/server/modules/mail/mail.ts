@@ -63,13 +63,17 @@ export function senderName(fromName: string, companyName: string): string {
 
 /**
  * Zugang mit dem Absender eines Markenprofils (#245), leere Felder aus den Einstellungen. Lehnt der Server die Adresse ab,
- * bleibt es beim Fehler: Unter dem Absender der Firma ginge der Beleg unter der falschen Marke hinaus.
+ * bleibt es beim Fehler: Unter dem Absender der Firma ginge der Beleg unter der falschen Marke hinaus. Beim Zugang der Instanz
+ * (#2758) bestimmt der Betreiber die Adresse, von der Marke gelten dann Name und Antwortadresse.
  */
-export function mitAbsender<S extends Pick<Sender, "fromAddress" | "fromName" | "replyTo">>(settings: S, marke: MarkenAbsender | null | undefined): S {
+export function mitAbsender<S extends Pick<Sender, "fromAddress" | "fromName" | "replyTo"> & { managed?: boolean }>(
+  settings: S,
+  marke: MarkenAbsender | null | undefined,
+): S {
   if (!marke) return settings;
   return {
     ...settings,
-    fromAddress: marke.mailFromAddress || settings.fromAddress,
+    fromAddress: (!settings.managed && marke.mailFromAddress) || settings.fromAddress,
     fromName: marke.mailFromName || settings.fromName,
     replyTo: marke.mailReplyTo || settings.replyTo,
   };
@@ -168,6 +172,12 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
 export const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const baseUrl = () => env().BETTER_AUTH_URL.replace(/\/$/, "");
 
+const markenTestText = (name: string, { managed, fromAddress }: { managed?: boolean; fromAddress: string }) =>
+  `Diese Test-Mail kommt von Haben (${baseUrl()}) mit dem Absender des Markenprofils „${name}“` +
+  (managed
+    ? ". Die Absenderadresse gibt die Konfiguration der Instanz vor."
+    : `: ${fromAddress}. Steht dort eine andere Adresse, hat dein E-Mail-Anbieter sie ersetzt.`);
+
 /** Test-Mail an die Adresse für Erinnerungen; mit `profil` unter dem Absender des Markenprofils (#245), dafür braucht es den eigenen Zugang */
 export async function sendTestMail(actor: string, profil?: string) {
   const settings = await loadReminderSettings();
@@ -176,7 +186,7 @@ export async function sendTestMail(actor: string, profil?: string) {
   const marke = profil ? await markenversand(db, profil) : null;
   const text =
     marke && zugang
-      ? `Diese Test-Mail kommt von Haben (${baseUrl()}) mit dem Absender des Markenprofils „${marke.name}“: ${mitAbsender(zugang, marke).fromAddress}. Steht dort eine andere Adresse, hat dein E-Mail-Anbieter sie ersetzt.`
+      ? markenTestText(marke.name, mitAbsender(zugang, marke))
       : `Diese Test-Mail kommt von Haben (${baseUrl()}). Der E-Mail-Zugang funktioniert.`;
   return send(actor, {
     kind: "test",

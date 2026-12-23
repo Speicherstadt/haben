@@ -16,9 +16,14 @@ export async function belegVersand(beleg: Parameters<typeof profilDesBelegs>[0])
 
 export type BelegVersand = Awaited<ReturnType<typeof belegVersand>>;
 
-/** „Name <Adresse>“ für das Formular, wenn die Marke einen eigenen Absender hat; sonst null wie ohne Markenprofile */
+/**
+ * „Name <Adresse>“ für das Formular, wenn die Marke einen eigenen Absender hat; sonst null wie ohne Markenprofile. Beim
+ * Zugang der Instanz (#2758) nur der Name, denn die Adresse des Betreibers bleibt auf dem Server.
+ */
 export function markenAbsender({ settings, company, marke }: BelegVersand): string | null {
-  if (!settings || !marke || !(marke.mailFromAddress || marke.mailFromName)) return null;
+  if (!settings || !marke) return null;
+  if (settings.managed) return marke.mailFromName || null;
+  if (!marke.mailFromAddress && !marke.mailFromName) return null;
   return `${senderName(settings.fromName, company.name)} <${settings.fromAddress}>`;
 }
 
