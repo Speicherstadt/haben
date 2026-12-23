@@ -409,7 +409,7 @@ Wähle nur Kosten mit demselben Schlüssel. Gib je Zielkostenstelle den Anteil i
 
 Mit **Umlage prüfen** siehst du die Verteilung und das Buchungsdatum. Erst **Umlage buchen** schreibt je ausgewählter Zeile eine Umbuchung fest, im laufenden Wirtschaftsjahr zum heutigen Tag, sonst zum letzten Tag des offenen Wirtschaftsjahrs. Sachkonto, KOST2 und Gesamtergebnis bleiben gleich.
 
-Im Journal kannst du die Umlage stornieren und die Kosten danach erneut verteilen. Wenn du den ursprünglichen Beleg stornierst, storniere auch die Umlage. Im DATEV-Export läuft die Umbuchung über das Verrechnungskonto, damit jede Kostenstelle ihren eigenen Buchungssatz erhält.
+Im Journal kannst du die Umlage stornieren und die Kosten danach erneut verteilen. Wenn du den ursprünglichen Beleg stornierst, storniere auch die Umlage. Wie die Umbuchung im DATEV-Export aussieht, steht unter [Exporte](exporte.md#umlage-des-sammelpostens).
 
 ### Mehrere Betriebe
 
