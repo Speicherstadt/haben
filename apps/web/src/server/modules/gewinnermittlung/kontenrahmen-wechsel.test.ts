@@ -50,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Bilanzbeginn nach einem Wechsel des Kontenrah
     const k = ACCOUNTS[alt];
     await rahmen(alt);
     await buchen("2025-12-30", k.geldtransit, k.bank, 100_000);
-    await buchen("2025-12-30", k.vorsteuer, k.verbindlichkeiten, 1_900);
+    await buchen("2025-12-30", k.vorsteuer[1900], k.verbindlichkeiten, 1_900);
     // Privat- und Erfolgskonten sind keine Bestände, ein ausgeglichenes Konto auch nicht
     await buchen("2025-12-30", k.privatentnahmen, alt === "SKR03" ? "8400" : "4400", 5_000);
     await buchen("2025-12-30", k.forderungen, k.privateinlagen, 700);
@@ -64,7 +64,7 @@ describe.skipIf(!testDatabaseUrl)("Bilanzbeginn nach einem Wechsel des Kontenrah
     const bestand = (account: string, saldo: number) => ({ account, saldo, name: ledger.accountName(alt, account) });
     expect(e.frueher?.kontenrahmen).toBe(alt);
     expect(e.frueher?.balances).toEqual(
-      [bestand(k.geldtransit, 100_000), bestand(k.bank, -100_000), bestand(k.vorsteuer, 1_900), bestand(k.verbindlichkeiten, -1_900)].sort((x, y) =>
+      [bestand(k.geldtransit, 100_000), bestand(k.bank, -100_000), bestand(k.vorsteuer[1900], 1_900), bestand(k.verbindlichkeiten, -1_900)].sort((x, y) =>
         x.account < y.account ? -1 : 1,
       ),
     );

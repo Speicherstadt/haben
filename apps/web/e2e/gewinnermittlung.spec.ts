@@ -26,9 +26,22 @@ test("Bilanzbeginn prüfen und festschreiben, frühere EÜR erhalten", async ({ 
   await expect(page.getByRole("button", { name: "Eröffnung prüfen und festschreiben" })).toBeDisabled();
   const sql = testClient(databaseUrlFuer("gewinnermittlung"), { max: 1 });
   try {
+    // Bestand aus der Zeit vor einem Wechsel von SKR04 auf SKR03: Der Entwurf nennt ihn, rechnet ihn aber nicht um (#3858)
+    await sql`update company set kontenrahmen = 'SKR04'`;
+    await sql.begin(async (tx) => {
+      const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values (${`${currentYear() - 1}-12-30`}, 'Geld unterwegs', 'manuell', gen_random_uuid(), 'SKR04') returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, '1460', 100000, 0), (${e!.id}, '2180', 0, 100000)`;
+      await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
+    });
+    await sql`update company set kontenrahmen = 'SKR03'`;
     await sql`insert into year_closings(year) values(${currentYear() - 1})`;
     await page.getByRole("button", { name: "Entwurf neu erzeugen" }).click();
     await page.getByRole("button", { name: "Eröffnungsentwurf erzeugen" }).click();
+    const frueher = page.getByRole("listitem").filter({ hasText: "Bestände aus SKR04 sind nicht übernommen" });
+    await expect(frueher.getByRole("term")).toHaveText("1460 Geldtransit");
+    await expect(frueher.getByRole("definition")).toHaveText(/^1\.000,00\s€$/);
+    await expect(page.getByLabel("Konto 1", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Bestand ergänzen", exact: true }).click();
     await page.getByLabel("Konto 1", { exact: true }).fill("1200");
     await page.getByLabel("Saldo 1 in €").fill("1.000,00");
