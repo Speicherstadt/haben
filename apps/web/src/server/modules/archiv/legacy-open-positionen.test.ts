@@ -373,6 +373,30 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege mit einer Kategorie
     ]);
   });
 
+  it("eine Kategorie, die sich aufhebt, fällt weg", async () => {
+    const positions: Position[] = [
+      ["buero", 19, 10_000, 1_900],
+      ["bewirtung", 19, 1_000, 190],
+      ["bewirtung", 19, -1_000, -190],
+    ];
+    const doc = await takeOver(await sevdesk("P-18", positions));
+    expect(await splits(doc.id)).toEqual([["buero", 1900, 10_000, 1_900]]);
+  });
+
+  it("Steuer ohne Netto sperrt, eine Position ganz ohne Betrag nicht", async () => {
+    await sevdesk("P-19", [
+      ["buero", 19, 10_000, 1_900],
+      ["bewirtung", 19, 0, 19],
+    ]);
+    await sevdesk("P-21", [
+      ["buero", 19, 10_000, 1_900],
+      ["bewirtungNicht", 19, 0, 0],
+    ]);
+    const blocker = new Map((await legacy.openLegacyItems(CUTOFF)).map((i) => [i.number, i.blocker]));
+    expect(blocker.get("P-19")).toMatch(/^Kategorien der Positionen passen nicht/);
+    expect(blocker.get("P-21")).toBeNull();
+  });
+
   it("krumme Teilzahlungen: die Summe je Kategorie bleibt die des Belegs", async () => {
     const positions: Position[] = [
       ["buero", 19, 3_333, 633],
@@ -481,6 +505,20 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege mit einer Kategorie
     const hinweis = expect.stringMatching(/P-20.*fehlt/);
     expect((await reports.euerForYear(2026)).importHinweise).toEqual([hinweis]);
     expect((await abgleich.euerAbgleich(2026)).hinweise).toContainEqual(hinweis);
+  });
+
+  it("derselbe Hinweis bei einer Verrechnung", async () => {
+    const rechnung = await sevdesk("P-22", [["buero", 19, 10_000, 1_900]]);
+    const gutschrift = await sevdesk("P-23", [["buero", 19, -1_000, -190]]);
+    await legacy.takeOverAll(ACTOR, CUTOFF);
+    const id = async (voucher: string) => (await sql`select id from documents where lexoffice_voucher_id = ${voucher}`)[0]!.id as string;
+    const documentId = await id(rechnung);
+    await bank.settleDocuments(ACTOR, { documentId, counterDocumentId: await id(gutschrift), amount: 1_190, date: "2026-01-20", note: "Gutschrift P-23" });
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update document_splits set category = null where document_id = ${documentId}`;
+    });
+    expect((await reports.euerForYear(2026)).importHinweise).toEqual([expect.stringMatching(/P-22.*fehlt/)]);
   });
 
   it("Lexoffice mit § 13b: die Position steht wie die Beträge beim Satz 0", async () => {

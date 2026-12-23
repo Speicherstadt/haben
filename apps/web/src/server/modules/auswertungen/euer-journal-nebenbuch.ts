@@ -6,6 +6,7 @@ import {
   gemischterAbzug,
   gespeicherterAnteil,
   hatPrivatanteil,
+  istReverseChargeIn,
   invoicePosting,
   leereEuerAusJournal,
   totalsFromTaxes,
@@ -195,9 +196,17 @@ export async function uebernommeneZeilen(
   // § 13b und Erwerb: gezahlt ist nur netto (documentPosting)
   const gezahlt = doc.reverseCharge ? { ...totals, gross: totals.net } : totals;
   const category = belegKategorie(positionen);
-  // Eine Kategorie je Position (legacy-open-positionen.ts, #3629) bucht wie ein aufgeteilter Beleg; § 13b trägt kein übernommener
+  // Eine Kategorie je Position (legacy-open-positionen.ts, #3629) bucht wie ein aufgeteilter Beleg; den Erwerb gibt es dort nicht (splitBookingIssues)
   const lines = category
     ? documentPosting(gezahlt, category, kr, "einzelunternehmen", "bank", gespeicherterAnteil(doc), undefined, doc.privateShare, doc.reverseCharge)
-    : documentSplitPosting(gezahlt, splitLines(positionen), kr, "einzelunternehmen", "bank", gespeicherterAnteil(doc));
+    : documentSplitPosting(
+        gezahlt,
+        splitLines(positionen),
+        kr,
+        "einzelunternehmen",
+        "bank",
+        gespeicherterAnteil(doc),
+        istReverseChargeIn(doc.reverseCharge) ? doc.reverseCharge : null,
+      );
   return { zeilen: lines.filter((z) => !offenerPosten(kr, z)), gesamt: lines.filter((z) => offenerPosten(kr, z)).reduce((s, z) => s + z.debit - z.credit, 0) };
 }
