@@ -32,7 +32,20 @@ function exportDateien(ziel: string, fehlt: boolean) {
   writeFileSync(join(ziel, summen), zeilen.join(""));
 }
 
-let modus: "neu" | "altes Image" | "alte Vorlage" | "kein Export" | "Lücke" | "nur Exit-Code" | "fremdes Projekt" | "falsches Backup";
+let modus:
+  | "neu"
+  | "altes Image"
+  | "alte Vorlage"
+  | "kein Export"
+  | "Lücke"
+  | "nur Exit-Code"
+  | "fremdes Projekt"
+  | "falsches Backup"
+  | "latest"
+  | "anderes Image"
+  | "abweichende Dateien"
+  | "andere Datenbank"
+  | "anderes Volume";
 let container: string;
 const volumen = ["db", "belege", "eric", "eric-log", "backups"].map((v) => `haben-a_${v}`);
 let befehle: string[];
@@ -48,7 +61,18 @@ function nachbau() {
           JSON.stringify({
             name: modus === "fremdes Projekt" ? "haben-b" : "haben-a",
             services: {
-              app: { environment: modus === "alte Vorlage" ? {} : { HABEN_READONLY: envWert(env(), "HABEN_READONLY") ?? "false" } },
+              app: {
+                image: modus === "latest" ? "test/haben:latest" : "test/haben:10.0.0",
+                environment:
+                  modus === "alte Vorlage"
+                    ? {}
+                    : {
+                        HABEN_READONLY: envWert(env(), "HABEN_READONLY") ?? "false",
+                        DATABASE_URL: modus === "andere Datenbank" ? "postgres://haben@fremd:5432/haben" : "postgres://haben@db:5432/haben",
+                      },
+                volumes: [{ source: modus === "anderes Volume" ? "fremd" : "belege", type: "volume", target: "/var/lib/haben/belege" }],
+              },
+              db: { volumes: [{ source: "db", type: "volume", target: "/var/lib/postgresql/data" }] },
               backup: {
                 environment: { RESTIC_REPOSITORY: "/backups" },
                 volumes: [{ target: "/backups", source: modus === "falsches Backup" ? "belege" : "backups", type: "volume" }],
@@ -67,6 +91,10 @@ function nachbau() {
         return ok();
       }
     }
+    if (aufruf === "docker compose config --hash *") return ok("app " + (modus === "abweichende Dateien" ? "9" : "1").repeat(64) + "\ndb " + "2".repeat(64));
+    if (aufruf.startsWith("docker image inspect ")) return ok(modus === "anderes Image" ? "sha256:fremd" : "sha256:gleich");
+    if (aufruf.startsWith("docker inspect ") && aufruf.includes("config-hash"))
+      return ok(`app ${"1".repeat(64)} sha256:gleich\ndb ${"2".repeat(64)} sha256:db`);
     if (aufruf.startsWith("docker inspect ")) return ok([realpathSync(dir()), realpathSync(dir())].join("\n"));
     if (aufruf.startsWith("docker volume ls ") && aufruf.endsWith("=haben-a")) return ok(volumen.join("\n"));
     return docker(befehl, optionen);
@@ -97,7 +125,7 @@ describe("sperren und entsperren", () => {
     expect(envWert(env(), "HABEN_READONLY")).toBe("false");
     expect(readFileSync(join(dir("b"), ".env"), "utf8")).toBe(vorher);
   });
-  it.each(["altes Image", "alte Vorlage", "fremdes Projekt"] as const)("verweigert ohne Änderung (%s)", async (fall) => {
+  it.each(["altes Image", "alte Vorlage", "fremdes Projekt", "latest", "anderes Image"] as const)("verweigert ohne Änderung (%s)", async (fall) => {
     modus = fall;
     const vorher = env();
     expect((await t.lauf("sperren", "a")).status).toBe(1);
@@ -124,6 +152,25 @@ function unveraendert() {
 }
 
 describe("Vollexport und Löschen", () => {
+  it.each(["abweichende Dateien", "andere Datenbank", "anderes Volume"] as const)("exportiert keine fremden Daten (%s)", async (fall) => {
+    await gesperrt();
+    modus = fall;
+    expect((await ausgabe()).status).toBe(1);
+    expect(befehle.some((b) => b.includes(" run "))).toBe(false);
+    expect((await loeschen()).status).toBe(1);
+    unveraendert();
+  });
+  it("verhindert das Entsperren zwischen Exportprüfung und Löschen", async () => {
+    await vollstaendig();
+    const docker = t.docker.ausfuehren;
+    let parallel: number | undefined;
+    t.docker.ausfuehren = async (befehl, optionen) => {
+      if (befehl.join(" ").startsWith("docker volume ls ")) parallel = (await t.lauf("entsperren", "a")).status;
+      return docker(befehl, optionen);
+    };
+    expect((await loeschen()).status).toBe(0);
+    expect(parallel).toBe(1);
+  });
   it("löscht weder ohne Export noch ohne Bestätigung", async () => {
     expect((await loeschen()).status).toBe(1);
     unveraendert();
