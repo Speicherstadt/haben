@@ -63,8 +63,7 @@ function useAusfuehren(nextOpenId: string | undefined) {
   const runAndAdvance = (work: () => Promise<unknown>, completes: boolean) =>
     action.run(async () => {
       await work();
-      // Am Handy steht das Panel unter der Liste: Die Seite bleibt, wo der Knopf war
-      if (completes && nextOpenId) await navigate({ search: (prev) => ({ ...prev, umsatz: nextOpenId }), replace: true, resetScroll: false });
+      if (completes && nextOpenId) await navigate({ search: (prev) => ({ ...prev, umsatz: nextOpenId }), replace: true });
       // Der Wechsel allein lädt die Liste nicht neu (bank.tsx, loaderDeps); nach der Buchung braucht sie den neuen Stand
       await router.invalidate();
     });

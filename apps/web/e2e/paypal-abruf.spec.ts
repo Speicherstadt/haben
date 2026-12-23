@@ -334,15 +334,10 @@ test("Gleich hohe Lastschriften bekommen über die Bankreferenz je ihre eigene B
   await expect(panel.getByRole("button", { name: "Beide Seiten als Geldtransit buchen" })).toHaveCount(0);
   await wegWaehlen(panel, "Zurück zum Vorschlag");
   await expect(panel).toContainText("Den Beleg zum Einkauf ordnest du der Zahlung im Konto PayPal zu.");
-  // Am Handy steht das Panel unter der Liste: Nach dem Buchen folgt der nächste Umsatz, und die Seite springt nicht nach oben
-  const fenster = page.viewportSize()!;
-  await page.setViewportSize({ width: 375, height: 600 });
-  const buchen = panel.getByRole("button", { name: "Beide Seiten als Geldtransit buchen" });
-  await buchen.click();
+  await panel.getByRole("button", { name: "Beide Seiten als Geldtransit buchen" }).click();
   await expect(zeile(einzeln)).toContainText("Zugeordnet");
+  // Danach steht der nächste offene Umsatz im Panel
   await expect(panel).toContainText(`EREF: ${inDerListe}`);
-  await expect(buchen).toBeInViewport();
-  await page.setViewportSize(fenster);
   const gebucht = () =>
     mitDatenbank(
       (sql) => sql`select t.end_to_end_id as referenz from allocations a join bank_transactions t on t.id = a.transaction_id
