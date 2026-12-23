@@ -18,7 +18,7 @@ interface Anmeldung {
   bezeichnung: string;
   enthaeltLohnDesMonats: boolean;
   frist: string;
-  stand: string;
+  status: string;
   ueberfaellig: boolean;
   gesamtbetrag: number | null;
   hinweiseAufDerSeite: boolean;
@@ -27,7 +27,7 @@ interface Anmeldung {
 interface Antwort {
   zahltag: string | null;
   total: number;
-  mitarbeiter: { personalnummer: number; name: string; stand: string }[];
+  mitarbeiter: { personalnummer: number; name: string; status: string }[];
   lohnsteuerAnmeldungen: Anmeldung[];
   offeneLohnverbindlichkeiten: { datum: string; summe: number };
   link: string;
@@ -73,7 +73,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
     const werkzeug = tools.MCP_TOOLS.find((t) => t.name === "lohn")!;
     return JSON.parse(JSON.stringify(await werkzeug.run({ monat, limit: 50, offset: 0, ...args } as never, { today }))) as Antwort;
   };
-  const staende = async (monat = "2026-10") => Object.fromEntries((await lohn(monat)).mitarbeiter.map((m) => [m.name, m.stand]));
+  const staende = async (monat = "2026-10") => Object.fromEntries((await lohn(monat)).mitarbeiter.map((m) => [m.name, m.status]));
 
   const entwuerfe = (year = 2026, month = 10, zahltag = "2026-10-28") => modul.abrechnen(actor, { year, month, zahltag });
   async function festschreiben(vorname?: string) {
@@ -103,9 +103,9 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
       limit: 50,
       offset: 0,
       mitarbeiter: [
-        { personalnummer: 1, name: "Erika Muster", stand: "gebucht" },
-        { personalnummer: 2, name: "Max Beispiel", stand: "entwurf" },
-        { personalnummer: 3, name: "Mia Aushilfe", stand: "entwurf" },
+        { personalnummer: 1, name: "Erika Muster", status: "gebucht" },
+        { personalnummer: 2, name: "Max Beispiel", status: "entwurf" },
+        { personalnummer: 3, name: "Mia Aushilfe", status: "entwurf" },
       ],
       lohnsteuerAnmeldungen: [
         {
@@ -113,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
           bezeichnung: "Oktober 2026",
           enthaeltLohnDesMonats: true,
           frist: "2026-11-10",
-          stand: "nicht_uebermittelt",
+          status: "nicht_uebermittelt",
           ueberfaellig: true,
           gesamtbetrag: Number(erika!.steuern) / 100,
           hinweiseAufDerSeite: true,
@@ -151,8 +151,8 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
     expect(seite.issues.map((i) => i.text).join(" ")).toMatch(/Alt-katholische Kirchensteuer/);
 
     const a = await lohn("2026-10");
-    expect(a.lohnsteuerAnmeldungen[0]).toMatchObject({ gesamtbetrag: null, hinweiseAufDerSeite: true, stand: "nicht_uebermittelt" });
-    expect(a.mitarbeiter.at(-1)).toEqual({ personalnummer: 3, name: "Paul Beispiel", stand: "nicht_abrechenbar" });
+    expect(a.lohnsteuerAnmeldungen[0]).toMatchObject({ gesamtbetrag: null, hinweiseAufDerSeite: true, status: "nicht_uebermittelt" });
+    expect(a.mitarbeiter.at(-1)).toEqual({ personalnummer: 3, name: "Paul Beispiel", status: "nicht_abrechenbar" });
     expect(JSON.stringify(a)).not.toMatch(/statusfeststellung|versicherungspflicht/i);
     await nurErlaubtes(sql, JSON.stringify(a), ZAHLEN);
   });
@@ -199,7 +199,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
     await entwuerfe(2026, 10, "2026-11-05");
     await festschreiben();
     const { lohnsteuerAnmeldungen } = await lohn("2026-10");
-    expect(lohnsteuerAnmeldungen.map((a) => [a.zeitraum, a.enthaeltLohnDesMonats, a.stand, a.ueberfaellig])).toEqual([
+    expect(lohnsteuerAnmeldungen.map((a) => [a.zeitraum, a.enthaeltLohnDesMonats, a.status, a.ueberfaellig])).toEqual([
       ["2026-10", false, "ohne_abrechnung", false],
       ["2026-11", true, "nicht_uebermittelt", true],
     ]);
@@ -253,7 +253,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
     await entwuerfe(2026, 10, "2026-11-05");
     // Auf der ersten Seite steht nur, wer keine Abrechnung hat
     const erste = await lohn("2026-10", { limit: 1 });
-    expect(erste.mitarbeiter).toMatchObject([{ name: "Erika Muster", stand: "nicht_abrechenbar" }]);
+    expect(erste.mitarbeiter).toMatchObject([{ name: "Erika Muster", status: "nicht_abrechenbar" }]);
     expect(erste.lohnsteuerAnmeldungen.map((a) => a.zeitraum)).toEqual(["2026-10", "2026-11"]);
   });
 
@@ -282,10 +282,10 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
       today: "2026-11-05",
     });
     expect(gesendet.ok).toBe(true);
-    expect((await lohn("2026-10")).lohnsteuerAnmeldungen).toMatchObject([{ stand: "uebermittelt", ueberfaellig: false }]);
+    expect((await lohn("2026-10")).lohnsteuerAnmeldungen).toMatchObject([{ status: "uebermittelt", ueberfaellig: false }]);
     const [p] = await sql<{ id: string }[]>`select id from payslips where mitarbeiter->>'vorname' = 'Max'`;
     await modul.stornieren(actor, { id: p!.id }, "2026-11-20");
-    expect((await lohn("2026-10")).lohnsteuerAnmeldungen).toMatchObject([{ stand: "berichtigung_noetig", ueberfaellig: true }]);
+    expect((await lohn("2026-10")).lohnsteuerAnmeldungen).toMatchObject([{ status: "berichtigung_noetig", ueberfaellig: true }]);
   });
 
   it.each([
@@ -312,7 +312,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lohn (Postgres, #1517)", () => {
       zahltag: null,
       total: 0,
       mitarbeiter: [],
-      lohnsteuerAnmeldungen: [{ zeitraum: "2026-10", stand: "ohne_abrechnung", ueberfaellig: false, gesamtbetrag: 0 }],
+      lohnsteuerAnmeldungen: [{ zeitraum: "2026-10", status: "ohne_abrechnung", ueberfaellig: false, gesamtbetrag: 0 }],
       offeneLohnverbindlichkeiten: { summe: 0 },
     });
   });

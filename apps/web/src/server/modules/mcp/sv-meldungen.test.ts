@@ -17,7 +17,7 @@ interface Meldung {
   titel: string;
   monat: string;
   frist: string | null;
-  stand: string;
+  status: string;
   abgegebenAm: string | null;
   ueberfaellig: boolean;
   hinweis?: string;
@@ -79,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: SV-Meldungen (Postgres, #1517)", () => {
     await oktober(MINIJOB, GGF);
     const seite = await sv.ausfuellliste(2026, 10, HEUTE);
     const link = "http://localhost:3000/sv-meldeportal?jahr=2026&monat=10";
-    const offen = { monat: "2026-10", stand: "offen", abgegebenAm: null, ueberfaellig: false, link };
+    const offen = { monat: "2026-10", status: "offen", abgegebenAm: null, ueberfaellig: false, link };
     expect(await meldungen("2026-10")).toEqual({
       zeitraum: "2026-10",
       total: 3,
@@ -131,8 +131,8 @@ describe.skipIf(!testDatabaseUrl)("MCP: SV-Meldungen (Postgres, #1517)", () => {
     const nachweis = async (today = HEUTE) => {
       const m = (await meldungen("2026-10", today)).meldungen[0]!;
       const { stand } = (await sv.ausfuellliste(2026, 10, today)).beitragsnachweise[0]!;
-      expect([m.stand !== "offen", m.stand === "geaendert_seit_abgabe"]).toEqual([stand.abgegeben, stand.geaendert]);
-      return [m.stand, m.abgegebenAm, m.ueberfaellig];
+      expect([m.status !== "offen", m.status === "geaendert_seit_abgabe"]).toEqual([stand.abgegeben, stand.geaendert]);
+      return [m.status, m.abgegebenAm, m.ueberfaellig];
     };
     expect(await nachweis()).toEqual(["offen", null, false]);
     expect(await nachweis("2026-11-15")).toEqual(["offen", null, true]);
@@ -149,10 +149,10 @@ describe.skipIf(!testDatabaseUrl)("MCP: SV-Meldungen (Postgres, #1517)", () => {
     await oktober(MINIJOB);
     await sv.vermerken(actor, { gegenstand: NACHWEIS, datum: "2026-10-20", notiz: "" }, HEUTE);
     const zweiter = await sv.vermerken(actor, { gegenstand: NACHWEIS, datum: "2026-10-22", notiz: "" }, HEUTE);
-    expect((await meldungen("2026-10")).meldungen[0]).toMatchObject({ stand: "abgegeben", abgegebenAm: "2026-10-22" });
+    expect((await meldungen("2026-10")).meldungen[0]).toMatchObject({ status: "abgegeben", abgegebenAm: "2026-10-22" });
     await sv.zuruecknehmen(actor, { id: zweiter, grund: "Grund mit Diagnose" }, HEUTE);
     const a = await meldungen("2026-10");
-    expect(a.meldungen[0]).toMatchObject({ stand: "abgegeben", abgegebenAm: "2026-10-20" });
+    expect(a.meldungen[0]).toMatchObject({ status: "abgegeben", abgegebenAm: "2026-10-20" });
     await nurErlaubtes(sql, JSON.stringify(a), ZAHLEN, ["Diagnose"]);
   });
 
@@ -173,7 +173,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: SV-Meldungen (Postgres, #1517)", () => {
     // Seit 2025 beschäftigt, in Haben abgerechnet erst ab Oktober 2026
     await oktober({ ...MINIJOB, eintritt: "2025-03-01" });
     const a = await meldungen("2026");
-    expect(a.meldungen.map((m) => [m.monat, m.art, m.stand, m.ueberfaellig])).toEqual([
+    expect(a.meldungen.map((m) => [m.monat, m.art, m.status, m.ueberfaellig])).toEqual([
       ["2026-10", "beitragsnachweis", "offen", false],
       ["2026-11", "beitragsnachweis", "offen", false],
       ["2026-12", "beitragsnachweis", "offen", false],
@@ -192,7 +192,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: SV-Meldungen (Postgres, #1517)", () => {
   it("vor dem ersten Lohnlauf steht, was der Nutzer trotzdem vermerkt hat", async () => {
     const [id] = await oktober({ ...MINIJOB, eintritt: "2026-08-01" });
     await sv.vermerken(actor, { gegenstand: `anmeldung:${id}:2026-08-01`, datum: "2026-08-10", notiz: "" }, HEUTE);
-    expect((await meldungen("2026-08")).meldungen).toMatchObject([{ art: "anmeldung", stand: "abgegeben", abgegebenAm: "2026-08-10" }]);
+    expect((await meldungen("2026-08")).meldungen).toMatchObject([{ art: "anmeldung", status: "abgegeben", abgegebenAm: "2026-08-10" }]);
   });
 
   it("blättert über alle Monate in fester Reihenfolge", async () => {
