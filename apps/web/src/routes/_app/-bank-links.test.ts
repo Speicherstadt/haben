@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { LiquiditaetHinweise } from "../../components/LiquiditaetHinweise.tsx";
 import { TaxReturnIssues } from "../../components/jahreserklaerung/TaxReturnIssues.tsx";
 import { UebersichtAufgaben } from "../../components/UebersichtAufgaben.tsx";
 import { ZeitraumHinweise } from "./umsatzsteuer/-zeitraum-hinweise.tsx";
@@ -42,6 +43,12 @@ describe("Links zur Bank", () => {
   it("führt aus der Jahreserklärung zu allen Konten", () => {
     const issues = [{ tone: "fehler" as const, text: "Umsätze sind offen.", link: "/bank" as const }];
     expect(bankSuchen(renderToStaticMarkup(createElement(TaxReturnIssues, { issues })))).toEqual([{ konto: "alle" }]);
+  });
+
+  it("führt aus der Liquiditätsvorschau bei offenen Umsätzen zu allen Konten", () => {
+    const konten = { konten: [{ name: "Muster", stand: 0, offeneUmsaetze: 2 }] } as unknown as Parameters<typeof LiquiditaetHinweise>[0]["konten"];
+    const html = renderToStaticMarkup(createElement(LiquiditaetHinweise, { konten, weitere: [], rolle: "inhaber" }));
+    expect(bankSuchen(html)).toEqual([{ konto: "alle" }]);
   });
 
   it("führt aus den Hinweisen der Voranmeldung zu allen Konten", () => {
