@@ -74,13 +74,15 @@ export async function createContactPerson(actor: string, contactId: string, inpu
   return withActor(actor, (tx) => insertContactPerson(tx, actor, contactId, input));
 }
 
-/**
- * Nimmt der Person, die bisher Standard des Kontakts ist, das Kennzeichen ab, außer sie ist selbst die neue (#3880). Die
- * Sperre am Kontakt reiht gleichzeitige Wahlen hintereinander, sonst scheiterte die zweite am eindeutigen Index.
- */
-async function bisherigenStandardLoesen(tx: Tx, contactId: string, neu?: string): Promise<void> {
-  const { contacts, contactPersons } = schema;
+/** Reiht gleichzeitige Wahlen des Standards am selben Kontakt hintereinander (#3880), sonst scheiterte die zweite am eindeutigen Index */
+async function kontaktFuerStandardSperren(tx: Tx, contactId: string): Promise<void> {
+  const { contacts } = schema;
   await tx.select({ id: contacts.id }).from(contacts).where(eq(contacts.id, contactId)).for("no key update");
+}
+
+/** Nimmt der Person, die bisher Standard des Kontakts ist, das Kennzeichen ab, außer sie ist selbst die neue (#3880) */
+async function bisherigenStandardLoesen(tx: Tx, contactId: string, neu?: string): Promise<void> {
+  const { contactPersons } = schema;
   await tx
     .update(contactPersons)
     .set({ isDefault: false })
@@ -92,7 +94,10 @@ export async function insertContactPerson(tx: Tx, actor: string, contactId: stri
   const data = contactPersonInputSchema.parse(input);
   const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId));
   if (!contact) throw new ContactPersonError("Kontakt nicht gefunden.");
-  if (data.isDefault) await bisherigenStandardLoesen(tx, contactId);
+  if (data.isDefault) {
+    await kontaktFuerStandardSperren(tx, contactId);
+    await bisherigenStandardLoesen(tx, contactId);
+  }
   const [created] = await tx
     .insert(schema.contactPersons)
     .values({ ...data, contactId, createdBy: actor })
@@ -104,18 +109,20 @@ export async function updateContactPerson(actor: string, id: string, input: Cont
   const data = contactPersonInputSchema.parse(input);
   const { contactPersons } = schema;
   await withActor(actor, async (tx) => {
+    // Feste Sperrfolge: Kontakt, Person, dann das erste Schreiben. Es hält das Änderungsprotokoll bis zum Ende; wer danach noch
+    // auf die Person wartete, verklemmte sich mit einem Entwurf, der sie gerade wählt (contactPersonProblem)
     if (data.isDefault) {
-      // Erst der Kontakt, dann die Person: So warten zwei Wahlen am selben Kontakt aufeinander, statt sich zu verklemmen
       const [person] = await tx.select({ contactId: contactPersons.contactId }).from(contactPersons).where(eq(contactPersons.id, id));
-      if (person) await bisherigenStandardLoesen(tx, person.contactId, id);
+      if (person) await kontaktFuerStandardSperren(tx, person.contactId);
     }
     const [person] = await tx
-      .select({ name: contactPersons.name, deactivatedAt: contactPersons.deactivatedAt })
+      .select({ contactId: contactPersons.contactId, name: contactPersons.name, deactivatedAt: contactPersons.deactivatedAt })
       .from(contactPersons)
       .where(eq(contactPersons.id, id))
       .for("update");
     if (!person) throw new ContactPersonError("Ansprechpartner nicht gefunden.");
     if (data.isDefault && person.deactivatedAt) throw new ContactPersonError(`${person.name} ist deaktiviert und kann nicht der Standard sein.`);
+    if (data.isDefault) await bisherigenStandardLoesen(tx, person.contactId, id);
     await tx.update(contactPersons).set(data).where(eq(contactPersons.id, id));
   });
 }
