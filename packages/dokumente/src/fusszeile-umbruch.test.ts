@@ -109,7 +109,7 @@ describe.skipIf(!hatPdftotext)("Fußzeile: lange Wörter an sinnvollen Stellen u
       });
 
       it("bricht eine URL nur nach / oder Punkt um und eine IBAN nur an ihren Leerzeichen", () => {
-        const alle = worte(setzen(layout, optionen([`Web: ${URL}`, "{iban}", "Termine", "NACHBAR"])))!;
+        const alle = worte(setzen(layout, optionen([`Web: ${URL}`, "NACHBAR\n{iban}", VOLL, `${VOLL}\n{steuernummer}`])))!;
         const nachbar = alle.filter((wort) => wort.text === "NACHBAR").at(-1)!;
         const iban = alle.filter((wort) => /^(DE\d\d|\d{4}|\d\d)$/.test(wort.text) && wort.yMin >= nachbar.yMin - 1);
         // Die IBAN steht in Vierergruppen, in keiner Gruppe eine Umbruchstelle: Typst bricht am Leerzeichen

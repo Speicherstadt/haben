@@ -405,6 +405,18 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     expect([hoehe(lang), lang[1]!.length]).toEqual([3, 3]);
   });
 
+  it("eine IBAN mitten in einer Zeile macht den Fuß nicht höher als mit gleich breiten Spalten", () => {
+    const texte = [
+      "A1\nHandwerksbetrieb seit 1987\nSteuernummer beim Finanzamt: {steuernummer}\nRegistergericht: Charlottenburg, HRB 123456 B",
+      "A2\nEingetragen beim Amtsgericht: Charlottenburg, HRB 123456 B\nRegistergericht: HRB 1234\nUmsatzsteuer-Identifikationsnummer: {ustid}",
+      "A3\nTel.: {telefon}\nSitz der Gesellschaft: Berlin\nRegistergericht: HRB 1234\nTelefon im Büro: {telefon}",
+      "A4\nUSt-IdNr.: {ustid}\nBitte überweisen Sie auf folgendes Konto: {iban}\nHandwerksbetrieb seit 1987\nIBAN: {iban}",
+    ];
+    const fuss = spalten(rechnung(undefined, optionen(texte, { font: "inter" })), ["A1", "A2", "A3", "A4"]);
+    pruefeSatz(fuss);
+    expect(hoehe(fuss.map(zeilen))).toBe(8);
+  });
+
   it("Passen nicht einmal die Wörter nebeneinander, bleibt der Fuß trotzdem niedrig", () => {
     const web = "https://www.mustermann-consulting.example/kontakt/rechnungen";
     const agb = "Es gelten unsere Allgemeinen Geschäftsbedingungen, zuletzt geändert am 1. Januar 2026, einsehbar auf unserer Website";

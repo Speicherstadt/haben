@@ -176,26 +176,36 @@
   }
 }
 
-// Breite jeder Fußspalte nach ihrem Inhalt, keine schmaler als 25 mm. Passt überall alles, sind sie gleich breit; sonst geben
-// die anderen ab, was sie übrig haben. Reicht der Platz nicht für jede Zeile, wird der Fuß so niedrig wie möglich. Eine IBAN
-// bleibt dabei ganz, wenn daneben alle Wörter ganz bleiben und er nicht höher wird als mit gleich breiten Spalten. Passen nicht
+// Hält jede Fundstelle in einer Zeile zusammen
+#let ganz(muster, inhalt) = {
+  show muster: box
+  inhalt
+}
+
+// Breite jeder Fußspalte nach ihrem Inhalt, keine schmaler als 25 mm, und die gesetzten Spalten dazu. Passt überall alles, sind sie
+// gleich breit; sonst geben die anderen ab, was sie übrig haben. Reicht der Platz nicht für jede Zeile, wird der Fuß so niedrig wie
+// möglich. Eine IBAN bleibt dabei ganz, wenn daneben alle Wörter ganz bleiben und er nicht höher wird als mit gleich breiten Spalten. Passen nicht
 // einmal die Wörter nebeneinander, wird nur eins getrennt, das auch in gleich breite Spalten nicht passt.
-#let spaltenbreiten(spalten, platz, run-style) = {
+#let spalten-setzen(spalten, platz, run-style) = {
   let gleich = platz / spalten.len()
   let mindestens = calc.min(25mm.to-absolute(), gleich)
   let bedarf = spalten.map(zeilen => spaltenbedarf(zeilen, run-style))
   let (wort, iban, zeile) = ("wort", "iban", "zeile").map(art => bedarf.map(b => calc.max(mindestens, b.at(art))))
-  if zeile.sum() <= platz { return gleichmaessig(platz, zeile, spalten.map(_ => platz)) }
-  let hoehe(i, breite) = measure(block(width: breite, footer-layout-col(spalten.at(i), breite, run-style))).height
-  let verteilen(unten) = {
-    let fuss = niedrigster-fuss(unten, platz, hoehe)
-    (..fuss, breiten: gleichmaessig(platz, fuss.breiten, fuss.breiten.zip(zeile).map(((breite, z)) => calc.max(breite, z))))
+  let frei(i, breite) = footer-layout-col(spalten.at(i), breite, run-style)
+  let mit-iban(i, breite) = ganz(iban-muster, frei(i, breite))
+  let gesetzt(breiten, spalte) = (breiten: breiten, spalten: breiten.enumerate().map(((i, breite)) => spalte(i, breite)))
+  if zeile.sum() <= platz { return gesetzt(gleichmaessig(platz, zeile, spalten.map(_ => platz)), frei) }
+  let hoehe(spalte) = (i, breite) => measure(block(width: breite, spalte(i, breite))).height
+  let verteilen(unten, spalte) = {
+    let fuss = niedrigster-fuss(unten, platz, hoehe(spalte))
+    let breiten = gleichmaessig(platz, fuss.breiten, fuss.breiten.zip(zeile).map(((breite, z)) => calc.max(breite, z)))
+    (hoehe: fuss.hoehe, ..gesetzt(breiten, spalte))
   }
   if iban.sum() <= platz {
-    let fuss = verteilen(iban)
-    if fuss.hoehe <= calc.max(..range(spalten.len()).map(i => hoehe(i, gleich))) + 0.1pt { return fuss.breiten }
+    let fuss = verteilen(iban, mit-iban)
+    if fuss.hoehe <= calc.max(..range(spalten.len()).map(i => hoehe(frei)(i, gleich))) + 0.1pt { return fuss }
   }
-  verteilen(if wort.sum() <= platz { wort } else { wort.map(breite => calc.min(breite, gleich)) }).breiten
+  verteilen(if wort.sum() <= platz { wort } else { wort.map(breite => calc.min(breite, gleich)) }, frei)
 }
 
 // Die Spalten des Fußes nebeneinander: eigene (footerRows, footerFormatted) oder die automatischen (footer), dazu die
@@ -212,13 +222,15 @@
   }
   if register.len() > 0 { spalten.push(register.map(schlicht)) }
   let luecke = 6mm
+  // Typst trennt Webadressen von sich aus. Eine, die passt, bleibt ganz; die übrigen haben ihre Umbruchstellen aus footer-wrap.
+  show regex("(?:https?://|www\\.)[^\\s\u{200B}]+"): box
   context {
-    let breiten = spaltenbreiten(spalten, (breite - luecke * (spalten.len() - 1)).to-absolute(), run-style)
+    let fuss = spalten-setzen(spalten, (breite - luecke * (spalten.len() - 1)).to-absolute(), run-style)
     grid(
-      columns: breiten,
+      columns: fuss.breiten,
       column-gutter: luecke,
       align: if d.at("look", default: (:)).at("footerAlign", default: "oben") == "unten" { bottom } else { top },
-      ..spalten.zip(breiten).map(((zeilen, b)) => footer-layout-col(zeilen, b, run-style)),
+      ..fuss.spalten,
     )
   }
 }
