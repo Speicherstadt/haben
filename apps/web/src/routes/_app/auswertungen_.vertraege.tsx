@@ -102,7 +102,9 @@ function Einnahmen({ einnahmen, profil }: { einnahmen: VertragsBericht["einnahme
     <section className="card vertraege-karte" aria-labelledby="vertraege-einnahmen">
       <h2 id="vertraege-einnahmen">Feste Einnahmen</h2>
       {profil && zeilen.length > 0 && (
-        <p className="muted small">Nur Verträge mit dem Markenprofil „{profil.name}“. Die drei Zahlen oben gelten für die ganze Firma.</p>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          Nur Verträge mit dem Markenprofil „{profil.name}“. Die drei Zahlen oben gelten für die ganze Firma.
+        </p>
       )}
       {zeilen.length > 0 ? (
         <VertragsTabelle

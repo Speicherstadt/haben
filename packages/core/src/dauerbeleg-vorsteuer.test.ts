@@ -41,6 +41,14 @@ describe("Kosten eines Dauerbelegs je Termin (#3887)", () => {
     expect(dauerbelegKosten(vorlage(zoll, {}), ohne).betrieblich).toBe(50_00);
   });
 
+  it("Einfuhrumsatzsteuer mit Privatanteil gibt keine Vorsteuer", () => {
+    const zoll: DauerbelegBetrag[] = [
+      { taxRate: 0, net: 30_00, tax: 0, category: "einfuhrumsatzsteuer", key: "zoll" },
+      { taxRate: 0, net: 8_00, tax: 0, category: "privatentnahme", parentKey: "zoll" },
+    ];
+    expect(dauerbelegKosten(vorlage(zoll, {}), voll)).toEqual({ betrieblich: 30_00, privat: 8_00 });
+  });
+
   it("der Abzug gilt je Position, etwa bei Betrieben mit und ohne Vorsteuerabzug (#484)", () => {
     const zwei = vorlage([
       { ...software, kost1Id: "mit" },

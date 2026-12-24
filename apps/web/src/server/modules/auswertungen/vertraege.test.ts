@@ -196,6 +196,22 @@ describe.skipIf(!testDatabaseUrl)("Auswertungen › Verträge (Postgres)", () =>
     ]);
   });
 
+  it("ausgeschaltete Betriebe: Es gilt die Firma, auch wenn die Kostenstelle noch einen Betrieb ohne Abzug hat (#484)", async () => {
+    await kostenstellen.setBetriebe(ACTOR, true);
+    const betriebId = await kostenstellen.createBetrieb(ACTOR, { name: "Unterricht", einkunftsart: "selbstaendig", ohneVorsteuerabzug: true });
+    const kost1Id = await kostenstellen.createCostCenter(ACTOR, { dimension: "kost1", code: "20", name: "Unterricht", betriebId });
+    await dauerbeleg("Unterricht", { amounts: [{ ...software, kost1Id }] });
+    await kostenstellen.setBetriebe(ACTOR, false);
+    expect((await vertraege.vertragsBericht(HEUTE)).ausgaben.map((v) => v.betrag)).toEqual([49_00]);
+  });
+
+  it("ohne Kostenstelle zählt der Abzug des Rückfall-Betriebs (#484)", async () => {
+    await kostenstellen.setBetriebe(ACTOR, true);
+    await sql`update betriebe set ohne_vorsteuerabzug = true where is_fallback`;
+    await dauerbeleg("Ohne Kostenstelle", { amounts: [software] });
+    expect((await vertraege.vertragsBericht(HEUTE)).ausgaben.map((v) => v.betrag)).toEqual([58_31]);
+  });
+
   it("der Privatanteil steht daneben und zählt nicht, ein ganz privater Vertrag fehlt", async () => {
     const privat = { taxRate: 1900, net: 10_00, tax: 1_90, category: "privatentnahme" };
     await dauerbeleg("Telefon", { amounts: [{ taxRate: 1900, net: 30_00, tax: 5_70, category: "telefon" }, privat] });
