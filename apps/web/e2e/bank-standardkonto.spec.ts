@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
 import { pickOption } from "./pick-option.ts";
-import { gehe } from "./warten.ts";
+import { gehe, mitServerAufrufen } from "./warten.ts";
 
 /**
  * Standardkonto der Bankseite (#3755): Ohne Wahl zeigt „Bank“ alle Konten, mit Wahl unter Einstellungen › Bank das gewählte;
@@ -142,7 +142,8 @@ test("Menü und Kennzeichnung am Handy, hell und dunkel, ohne axe-Verstöße", a
 test("nach dem Stilllegen des Standardkontos zeigt „Bank“ wieder alle Konten", async () => {
   await zeilenAktion("Geschäftskonto", "Konto stilllegen …");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: /stilllegen/i }).click();
+  // Der Dialog schließt vor der Antwort; ohne Warten lädt „Bank“ noch die alte Wahl
+  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: /stilllegen/i }).click());
   await expect(dialog).toBeHidden();
   await gehe(page, "/bank");
   await gewaehlt("Alle Konten");
@@ -152,7 +153,7 @@ test("nach dem Ausschließen des Standardkontos zeigt „Bank“ wieder alle Kon
   await alsStandard("Depot-Verrechnung");
   await zeilenAktion("Depot-Verrechnung", "Konto ausschließen …");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: /ausschließen/i }).click();
+  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: /ausschließen/i }).click());
   await expect(dialog).toBeHidden();
   await gehe(page, "/bank");
   await gewaehlt("Alle Konten");
