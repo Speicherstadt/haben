@@ -47,6 +47,14 @@ export async function unusedFiles(tx: Tx, hashes: string[]): Promise<string[]> {
   return unused;
 }
 
+/**
+ * Sperrt Dateien, bevor die Transaktion etwas schreibt, das ins Audit-Log geht. Hochladen sperrt auch erst die Datei und dann
+ * die Kette des Audit-Logs; andersherum verklemmten sich beide. Sortiert, damit zwei solche Transaktionen aufeinander warten.
+ */
+export async function lockFilesFirst(tx: Tx, files: { sha256: string }[]): Promise<void> {
+  for (const sha256 of files.map((file) => file.sha256).sort()) await lockFileUse(tx, sha256);
+}
+
 /** Stand des Entwurfs, wenn der Editor ihn mit `basis` mitführt; eine Vorlage hat keinen */
 const versionFor = ({ kind }: AttachmentOwner, tx: Tx, ownerId: string, basis: string | undefined) =>
   basis === undefined || kind === null ? null : draftVersion(tx, kind, ownerId);

@@ -1,12 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { lockFileUse } from "../../db/file-in-use.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { attachStoredToInvoice } from "./attachments.ts";
-import { attachmentStore, type Attachment } from "./attachment-store.ts";
+import { attachmentStore, lockFilesFirst, type Attachment } from "./attachment-store.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { insertDraft } from "./invoice-drafts.ts";
-import { RecurringError } from "./recurring-error.ts";
+import { RecurringChanged, RecurringError } from "./recurring-error.ts";
 
 /**
  * Anhänge an der Vorlage einer wiederkehrenden Rechnung (#2165): gleichbleibende wie AGB für jede Rechnung, und solche für
@@ -65,9 +64,8 @@ export async function listRecurringAttachments(recurringId: string): Promise<(At
 /**
  * Legt den Entwurf eines Termins samt den Anhängen der Vorlage an, in einer Transaktion: Was nur für die nächste Rechnung
  * gilt, verlässt dabei die Vorlage, bleibt aber dort, wenn der Entwurf nicht entsteht. Der Lauf hat die Vorlage vorher
- * gelesen und verschickt dazwischen vielleicht noch andere Rechnungen; wurde sie seither geändert, entsteht nichts. Sonst
- * bekäme etwa der alte Kunde den Anhang, der für den neuen gedacht ist. Gesperrt wird in der Reihenfolge des Hochladens:
- * Vorlage, Dateien, dann erst die Rechnung mit ihrem Eintrag im Audit-Log; andersherum verklemmten sich beide.
+ * gelesen und verschickt dazwischen vielleicht noch andere Rechnungen; wurde sie seither gespeichert, wirft dies
+ * RecurringChanged. Sonst bekäme etwa der alte Kunde den Anhang, der für den neuen gedacht ist.
  */
 export async function createRecurringDraft(
   actor: string,
@@ -77,11 +75,9 @@ export async function createRecurringDraft(
 ): Promise<string> {
   return withActor(actor, async (tx) => {
     const { updatedAt } = await lockTemplate(tx, recurring.id);
-    if (updatedAt.getTime() !== recurring.updatedAt.getTime()) {
-      throw new RecurringError("Die Vorlage wurde während des Laufs geändert. Der nächste Lauf holt den Termin nach.");
-    }
+    if (updatedAt.getTime() !== recurring.updatedAt.getTime()) throw new RecurringChanged("Die Vorlage wurde inzwischen geändert.");
     const attachments = await always.list(recurring.id, tx);
-    for (const sha256 of attachments.map((a) => a.sha256).sort()) await lockFileUse(tx, sha256);
+    await lockFilesFirst(tx, attachments);
     const { id } = await insertDraft(tx, input, { recurringId: recurring.id, recurringDate });
     await attachStoredToInvoice(tx, id, attachments);
     await tx.delete(t).where(and(eq(t.recurringId, recurring.id), eq(t.nextOnly, true)));

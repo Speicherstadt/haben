@@ -24,7 +24,7 @@ import { removeFiles, unusedFiles } from "./attachment-store.ts";
 import { finalizeInvoice } from "./invoice-finalize.ts";
 import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
 import { createRecurringDraft, recurringAttachmentFiles } from "./recurring-attachments.ts";
-import { RecurringConflict, RecurringError } from "./recurring-error.ts";
+import { RecurringChanged, RecurringConflict, RecurringError } from "./recurring-error.ts";
 import { MailError } from "../mail/index.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
@@ -268,8 +268,15 @@ function describe(error: unknown): string {
   return message ?? reportInternalError("Wiederkehrende Rechnung", error);
 }
 
-async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: UmsatzStand, result: RunResult): Promise<void> {
-  let lastError: string | null = null;
+/** Legt die fälligen Termine einer Vorlage an; `earlierError` ist die Meldung eines Durchgangs, den eine Änderung an ihr unterbrochen hat */
+async function runOne(
+  recurring: RecurringInvoice,
+  today: string,
+  umsatzStand: UmsatzStand,
+  result: RunResult,
+  earlierError: string | null = null,
+): Promise<void> {
+  let lastError = earlierError;
   // Sprache und Skonto aus dem Kontakt, wie beim Anlegen im Editor
   const [contact] = await db
     .select({ language: schema.contacts.language, skonto: schema.contacts.skonto })
@@ -293,6 +300,7 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
     } catch (error) {
       // Gleichzeitiger Lauf hat den Termin schon angelegt
       if (isUniqueViolation(error, "invoices_recurring_date")) continue;
+      if (error instanceof RecurringChanged) return runChanged(recurring.id, today, umsatzStand, result, lastError);
       throw error;
     }
     if (recurring.mode === "festschreiben") {
@@ -330,6 +338,17 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
       .set({ nextDate, active: active ? sql`${r.active}` : false, lastRunAt: new Date(), lastError })
       .where(eq(r.id, recurring.id)),
   );
+}
+
+/**
+ * Jemand hat die Vorlage gespeichert, während der Lauf sie bearbeitet: Der Rest entsteht mit dem neuen Stand, schon angelegte
+ * Termine überspringt runOne. Ist sie pausiert oder nicht mehr fällig, bleibt nur die Meldung des Durchgangs an ihr stehen.
+ */
+async function runChanged(id: string, today: string, umsatzStand: UmsatzStand, result: RunResult, lastError: string | null): Promise<void> {
+  const r = schema.recurringInvoices;
+  const [current] = await db.select().from(r).where(eq(r.id, id));
+  if (current?.active && current.nextDate <= today) return runOne(current, today, umsatzStand, result, lastError);
+  if (lastError) await withActor(RECURRING_ACTOR, (tx) => tx.update(r).set({ lastRunAt: new Date(), lastError }).where(eq(r.id, id)));
 }
 
 /**
