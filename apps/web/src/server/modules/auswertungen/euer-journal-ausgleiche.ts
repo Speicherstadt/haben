@@ -193,7 +193,7 @@ export async function korrekturUndAusbuchungJe(q: Db | Tx, ausgleiche: ReadonlyM
       .select({ rechnung: i.correctsId, buchung: e.id })
       .from(i)
       .innerJoin(e, and(eq(e.sourceType, "invoice"), eq(e.sourceId, i.id), isNull(e.reversesId)))
-      .where(and(inArray(i.correctsId, block), eq(i.kind, "korrektur"), eq(i.status, "final"))))
+      .where(and(inArray(i.correctsId, block), eq(i.kind, "korrektur"))))
       anhaengen(korrekturen, r.rechnung!, r.buchung);
   const position = await positionen(q, [...korrekturen.values()].flat());
   const taxes = invoiceTaxReader(q);

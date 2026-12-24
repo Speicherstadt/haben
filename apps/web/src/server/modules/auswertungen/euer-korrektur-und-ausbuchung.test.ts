@@ -86,6 +86,17 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
     await verrechne(id, await korrektur(id, "2026-09-10", 5_000), 5_350);
   }
 
+  /** Skonto 35,70 € zwischen zwei Korrekturen über 53,50 € und 51,36 €, beide danach verrechnet, dann der Rest bezahlt */
+  async function skontoZwischenKorrekturen(angaben?: typeof LEISTUNG) {
+    const id = await rechnung(angaben);
+    const erste = await korrektur(id, "2026-09-10", 5_000);
+    await ausbuchen("skonto", id, 3_570, "2026-09-12");
+    const zweite = await korrektur(id, "2026-09-13", 4_800);
+    await verrechne(id, erste, 5_350);
+    await verrechne(id, zweite, 5_136);
+    await zahle(id, 115_644, "2026-10-06");
+  }
+
   /** Entgelt und Umsatzsteuer aus den Voranmeldungen August bis Dezember */
   async function gemeldet() {
     const monate = await Promise.all([8, 9, 10, 11, 12].map(voranmeldung));
@@ -104,6 +115,8 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
     { fall: "5: Skonto, Rechnung bezahlt, Korrektur erstattet", ablauf: korrekturErstattet, soll: [97_000, 18_430], ist: [96_972, 18_458] },
     // 1.050,00 € / 193,50 € minus Skonto 16,96 € / 3,04 €
     { fall: "6: Skonto und Teilzahlung, dann die Korrektur", ablauf: skontoVorKorrektur, soll: [103_304, 19_046], ist: [103_767, 18_583] },
+    // 1.002,00 € / 190,14 € minus Skonto 30,14 € / 5,56 €
+    { fall: "7: Skonto zwischen zwei Korrekturen", ablauf: skontoZwischenKorrekturen, soll: [97_186, 18_458], ist: [97_186, 18_458] },
   ] as const;
 
   it.each(FAELLE.flatMap((fall) => (["soll", "ist"] as const).flatMap((versteuerung) => RAHMEN.map((rahmen) => ({ ...fall, versteuerung, ...rahmen })))))(
@@ -158,6 +171,23 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
       60_000,
     );
 
+    it.each(VERSTEUERUNG)("%s: Fällt im neuen Jahr eine aufgehobene Zahlung aus, bleibt das alte, wie es war", async (versteuerung) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung });
+      const id = await rechnung(undefined, "2025-11-03");
+      const korrekturId = await korrektur(id, "2025-11-20");
+      await zahle(id, 107_100, "2025-12-01");
+      await zahle(id, 11_900, "2025-12-02");
+      await verrechne(id, korrekturId, 10_700, "2025-12-05");
+      const bezahlt = await einnahmen(2025);
+      expect(bezahlt).toEqual({ einnahmenSteuerpflichtig: 100_925, vereinnahmteUst: 18_075 });
+      const [zahlung] = await u.sql<{ id: string }[]>`select id from allocations where amount = 11900`;
+      await u.bank.reverseAllocation(actor, zahlung!.id, "2026-01-20");
+      await ausbuchen("forderungsausfall", id, 11_900, "2026-02-05");
+      expect(await einnahmen(2025)).toEqual(bezahlt);
+      // Bei Soll bleiben über beide Jahre 900,00 € und 171,00 €, wie gemeldet
+      if (versteuerung === "soll") expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 90_000 - 100_925, vereinnahmteUst: 17_100 - 18_075 });
+    });
+
     it.each(VERSTEUERUNG)("%s: Storno nach aufgehobener Verrechnung und Ausbuchung, erstattet: keine Einnahmen", async (versteuerung) => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung });
       const id = await rechnung();
@@ -205,6 +235,42 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
         ["1771", -321],
       ]);
       expect(november.every((z) => z.buchungId === buchung!.id && z.text === buchung!.description && z.belegId === null)).toBe(true);
+    });
+  });
+
+  describe("Zahlungen von früher, anders gespeichert als heute gerechnet", () => {
+    const speichere = (anteile: readonly { rate: number; base: number; tax: number }[]) =>
+      u.sql.begin(async (tx) => {
+        await tx`alter table allocations disable trigger user`;
+        await tx`update allocations set tax_shares = ${JSON.stringify(anteile)}::text::jsonb`;
+        await tx`alter table allocations enable trigger user`;
+      });
+    /** 1.154,30 € über die ganze Rechnung verteilt, auch auf die 7 %, die nach der Verrechnung nicht mehr offen sind */
+    const UEBER_ALLES = [
+      { rate: 1900, base: 88_997, tax: 16_910 },
+      { rate: 700, base: 8_900, tax: 623 },
+    ];
+
+    it.each([
+      { versteuerung: "ist", name: "zählt die Zahlung, wie sie gebucht ist", anteile: UEBER_ALLES, entgelt: 97_897, ust: 17_533 },
+      { versteuerung: "soll", name: "berichtigt die Zahlung sich selbst", anteile: UEBER_ALLES, entgelt: 97_000, ust: 18_430 },
+      { versteuerung: "ist", name: "zählt ein Anteil nicht, der den Betrag nicht ergibt", anteile: UEBER_ALLES.slice(0, 1), entgelt: 97_000, ust: 18_430 },
+    ] as const)("$versteuerung: nach Skonto und Verrechnung $name", async ({ versteuerung, anteile, entgelt, ust }) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung });
+      await skontoVorVerrechnung();
+      await speichere(anteile);
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: entgelt, vereinnahmteUst: ust });
+    });
+
+    it.each(["soll", "ist"] as const)("%s: Eine Korrektur im neuen Jahr ändert Zahlungen davor nicht", async (versteuerung) => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung });
+      const id = await rechnung(undefined, "2025-11-03");
+      await ausbuchen("skonto", id, 2_000, "2025-11-05");
+      await zahle(id, 122_350, "2025-11-06");
+      await speichere([{ rate: 1900, base: 102_815, tax: 19_535 }]);
+      const vorher = await einnahmen(2025);
+      await verrechne(id, await korrektur(id, "2026-01-10", 5_000), 5_350, "2026-01-15");
+      expect(await einnahmen(2025)).toEqual(vorher);
     });
   });
 
