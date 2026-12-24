@@ -171,6 +171,8 @@ function bbBelegVerweis() {
     sql`${buchung.payload}->'evidence'->'beleginfo'->>'Buchungsnummer' <> ''`,
     eq(beleg.source, "buchhaltungsbutler"),
     eq(beleg.lexofficeId, sql`'booking/' || ${buchung.externalId}`),
+    // Bei abweichendem Wirtschaftsjahr tragen zwei Zeiträume dasselbe Jahr in der Kennung; Tag und Monat unterscheiden sie
+    sql`lpad(btrim(${beleg.raw}->'datev'->>'Belegdatum'), 4, '0') = substr(${buchung.payload}->>'date', 9, 2) || substr(${buchung.payload}->>'date', 6, 2)`,
   );
   return { buchung, beleg, verweis };
 }
