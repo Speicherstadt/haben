@@ -216,6 +216,23 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
       expect(zeilen(fuss[1]!)).toEqual(["BANK", `Bankverbindung: ${IBAN}`, "BIC: COBADEFFXXX"]);
     });
 
+    it("reicht der Platz nicht für alles, bricht die IBAN um und nicht die E-Mail-Adresse", () => {
+      const fuss = spalten(
+        setzen(
+          { id: "klar", optionen: { fassung: "standard" } },
+          optionen(["FIRMA\n{firma}", "Bank: | GELDHAUS\nIBAN: | {iban}", "Tel.: | TELEFON\nE-Mail: | {email}", "St.-Nr.: | STEUER\nUSt-IdNr.: | {ustid}"], {
+            footerAlignValues: true,
+          }),
+        ),
+        ["FIRMA", "Bank:", "Tel.:", "St.-Nr.:"],
+      );
+      pruefeSatz(fuss);
+      expect(zeilen(fuss[2]!)).toEqual(["Tel.: TELEFON", "E-Mail: rechnung@mustermann.example"]);
+      // Die IBAN bricht an einem ihrer Leerzeichen um
+      expect(zeilen(fuss[1]!).join(" ")).toBe(`Bank: GELDHAUS IBAN: ${IBAN}`);
+      expect(zeilen(fuss[1]!)).toHaveLength(3);
+    });
+
     it("misst ausgezeichneten Text in seinem Schnitt", () => {
       const fuss = spalten(setzen(undefined, optionen(["EINS", "ZWEI\n*Geschäftskonto IBAN {iban}*", "DREI", "VIER\n{steuernummer}"])), [
         "EINS",

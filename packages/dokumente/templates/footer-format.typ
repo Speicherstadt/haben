@@ -92,6 +92,86 @@
   }
 }
 
+// Das breiteste Stück einer Zeile, das nicht umbrechen soll: ein Wort, mit `iban` auch eine IBAN samt „IBAN“ davor
+#let iban-muster = regex("(?:IBAN:? )?[A-Z]{2}\\d{2}(?: [0-9A-Z]{4})+(?: [0-9A-Z]{1,3})?")
+#let laengstes-wort(laeufe, run-style, iban: false) = {
+  if iban { laeufe = laeufe.map(run => (..run, text: run.text.replace(iban-muster, treffer => treffer.text.replace(" ", "\u{00A0}")))) }
+  let je-zeichen = laeufe.map(run => run.text.clusters().map(_ => run)).flatten()
+  let stelle = 0
+  let laengstes = 0pt
+  for wort in laeufe.map(run => run.text).join("").split(" ") {
+    let zeichen = wort.clusters()
+    laengstes = calc.max(laengstes, schnitt-breite(zeichen, je-zeichen.slice(stelle, stelle + zeichen.len()), run-style))
+    stelle += zeichen.len() + 1
+  }
+  laengstes
+}
+
+// Wie breit eine Fußspalte sein müsste (#1649), der Reihe nach: damit kein Wort getrennt wird, keine IBAN umbricht, keine Zeile
+// umbricht. Der halbe Punkt fängt Rundung auf, sonst gälte ein genau passendes Wort als zu breit.
+#let spaltenbedarf(zeilen, run-style) = {
+  let breite(laeufe) = schnitt-breite(laeufe.map(run => run.text), laeufe, run-style)
+  let messungen = (laeufe => laengstes-wort(laeufe, run-style), laeufe => laengstes-wort(laeufe, run-style, iban: true), breite)
+  // Beschriftung und Wert wie in footer-layout-col: Die Beschriftung bekommt höchstens die Hälfte
+  let label = calc.max(0pt, ..zeilen.filter(zeile => "label" in zeile).map(zeile => breite(zeile.label)))
+  let abstand = (0.5em).to-absolute()
+  messungen.map(messen => 0.5pt + calc.max(0pt, ..zeilen.map(zeile => {
+    let wert = messen(zeile.runs)
+    if "label" in zeile { label + abstand + calc.max(label, wert) } else { wert }
+  })))
+}
+
+// Verteilt `platz` auf Spalten: jede so breit wie die anderen, aber nicht unter ihrem Wert in `unten` und nicht über dem in `oben`.
+// Die gemeinsame Breite steht fest, sobald die Summe aufgeht; gesucht wird sie durch Halbieren.
+#let gleichmaessig(platz, unten, oben) = {
+  let mit(breite) = unten.zip(oben).map(((u, o)) => calc.clamp(breite.pt(), u.pt(), o.pt()) * 1pt)
+  let (klein, gross) = (0pt, platz)
+  for _ in range(40) {
+    let mitte = (klein + gross) / 2
+    if mit(mitte).sum() <= platz { klein = mitte } else { gross = mitte }
+  }
+  mit(klein)
+}
+
+// Breite jeder Fußspalte nach ihrem Inhalt. Passt überall alles, sind sie gleich breit. Sonst gibt zuerst nach, was am wenigsten
+// stört: Zeilen brechen um, dann eine IBAN, erst zuletzt wird ein Wort getrennt. Keine Spalte ist schmaler als 25 mm.
+#let spaltenbreiten(spalten, platz, run-style) = {
+  let mindestens = calc.min(25mm.to-absolute(), platz / spalten.len())
+  let bedarf = spalten.map(zeilen => spaltenbedarf(zeilen, run-style))
+  let unten = spalten.map(_ => mindestens)
+  for stufe in range(3) {
+    let oben = bedarf.map(b => calc.max(mindestens, b.at(stufe)))
+    if oben.sum() > platz { return gleichmaessig(platz, unten, oben) }
+    unten = oben
+  }
+  gleichmaessig(platz, unten, spalten.map(_ => platz))
+}
+
+// Die Spalten des Fußes nebeneinander: eigene (footerRows, footerFormatted) oder die automatischen (footer), dazu die
+// Registerangaben als weitere Spalte (`register`, je Angabe eine Zeile). look.footerAlign „unten“ stellt die letzten Zeilen
+// auf eine Linie (#2046).
+#let fussspalten(d, breite, farbe, run-style, register: ()) = {
+  set text(size: 7pt, fill: farbe)
+  set par(leading: 0.45em)
+  let schlicht(inhalt) = (runs: ((text: inhalt, bold: false, italic: false, underline: false),))
+  let eigene = d.at("footerRows", default: none)
+  let formatiert = d.at("footerFormatted", default: none)
+  let spalten = if eigene != none { eigene } else if formatiert != none { formatiert.map(zeilen => zeilen.map(runs => (runs: runs))) } else {
+    d.footer.map(zeilen => zeilen.map(schlicht))
+  }
+  if register.len() > 0 { spalten.push(register.map(schlicht)) }
+  let luecke = 6mm
+  context {
+    let breiten = spaltenbreiten(spalten, (breite - luecke * (spalten.len() - 1)).to-absolute(), run-style)
+    grid(
+      columns: breiten,
+      column-gutter: luecke,
+      align: if d.at("look", default: (:)).at("footerAlign", default: "oben") == "unten" { bottom } else { top },
+      ..spalten.zip(breiten).map(((zeilen, b)) => footer-layout-col(zeilen, b, run-style)),
+    )
+  }
+}
+
 // Eine auto-Spalte behält bei kurzen Nummern ihre natürliche Breite. Nur eine überlange Nummer
 // bekommt einen begrenzten Kasten, damit für Beschreibung und Beträge Platz bleibt.
 #let nummernfeld(inhalt, breite) = context {
