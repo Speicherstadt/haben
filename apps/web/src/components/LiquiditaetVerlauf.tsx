@@ -197,7 +197,7 @@ function ZeitraumZeile({ z, endeOhne, raster, offen, tiefpunkt, unterMindestbest
         )}
         {unterMindestbestand && (
           <div className="liq-unter">
-            <Status tone="warn" emphasis="notice" inline detail={`am ${kurz(unterMindestbestand)}`}>
+            <Status tone="warn" emphasis="notice" inline detail={`erstmals am ${kurz(unterMindestbestand)}`}>
               Unter Mindestbestand
             </Status>
           </div>
