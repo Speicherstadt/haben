@@ -159,6 +159,7 @@ nav:
       - Roadmap: roadmap.md
       - Releases: releases.md
       - Mitwirken: mitwirken.md
+      - Regeln, die ein Skript prüft: regeln-skripte.md
       - Agentic Engineering: agentic-engineering.md
   - Entwicklung:
       - Umgebung und Regeln: entwicklung.md

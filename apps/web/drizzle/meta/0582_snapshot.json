@@ -1,5 +1,5 @@
 {
-  "id": "32e0742e-97db-46e6-8fc4-d5b5648a16b6",
+  "id": "575f7580-a42e-419d-b687-ff254e0f40ea",
   "prevId": "7a47c90d-00dc-4be2-a349-bbe1dcb6bb30",
   "version": "7",
   "dialect": "postgresql",
@@ -5548,6 +5548,18 @@
           "notNull": true,
           "default": 1
         },
+        "erste_voranmeldung": {
+          "name": "erste_voranmeldung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "erste_jahreserklaerung": {
+          "name": "erste_jahreserklaerung",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "ohne_vorsteuerabzug": {
           "name": "ohne_vorsteuerabzug",
           "type": "boolean",
@@ -5903,6 +5915,14 @@
         "company_wirtschaftsjahr_beginn": {
           "name": "company_wirtschaftsjahr_beginn",
           "value": "\"company\".\"wirtschaftsjahr_beginn\" between 1 and 12"
+        },
+        "company_erste_voranmeldung": {
+          "name": "company_erste_voranmeldung",
+          "value": "\"company\".\"erste_voranmeldung\" ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'"
+        },
+        "company_erste_jahreserklaerung": {
+          "name": "company_erste_jahreserklaerung",
+          "value": "\"company\".\"erste_jahreserklaerung\" between 2000 and 2099"
         },
         "company_mindestbestand": {
           "name": "company_mindestbestand",
@@ -15033,13 +15053,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "external_sequence": {
-          "name": "external_sequence",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "locked_at": {
           "name": "locked_at",
           "type": "timestamp with time zone",
@@ -15073,12 +15086,6 @@
             },
             {
               "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_sequence",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

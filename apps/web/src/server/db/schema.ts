@@ -203,6 +203,12 @@ export const company = pgTable(
      * oder dem ersten Jahresabschluss fest (haben_check_company_wirtschaftsjahr); Recht und Rechnung in packages/core/src/wirtschaftsjahr.ts
      */
     wirtschaftsjahrBeginn: smallint("wirtschaftsjahr_beginn").notNull().default(1),
+    /**
+     * Erste Voranmeldung (JJJJ-MM) und erste Jahreserklärung (Jahr) aus Haben (#3662): Was davor lag, ist ohne Haben abgegeben,
+     * etwa vom Steuerbüro; null = ab der ersten Buchung
+     */
+    ersteVoranmeldung: text("erste_voranmeldung"),
+    ersteJahreserklaerung: smallint("erste_jahreserklaerung"),
     /** Nur steuerfreie Umsätze, die den Vorsteuerabzug ausschließen (§ 15 Abs. 2 Satz 1 Nr. 1 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
     ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug").notNull().default(false),
     /** Für die Anlage EÜR: Einkunftsart und Art des Betriebs */
@@ -330,6 +336,8 @@ export const company = pgTable(
       sql`(${t.extractionRetryMinutes} is null and ${t.extractionRetryAttempts} is null) or (${t.extractionRetryMinutes} is not null and ${t.extractionRetryAttempts} is not null and ${t.extractionRetryMinutes} between 1 and 1440 and ${t.extractionRetryAttempts} between 2 and 10)`,
     ),
     check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
+    check("company_erste_voranmeldung", sql`${t.ersteVoranmeldung} ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'`),
+    check("company_erste_jahreserklaerung", sql`${t.ersteJahreserklaerung} between 2000 and 2099`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
     // Kreditoren 70000 bis 99999: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, jeweils S. 36 (PERSONENKONTO_BEREICH)
     check("company_datev_sammelkreditor", sql`${t.datevSammelkreditor} between 70000 and 99999`),

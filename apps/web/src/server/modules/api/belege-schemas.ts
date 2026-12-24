@@ -1,4 +1,4 @@
-import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, inBasisPoints, inCents, SELF_ASSESSED_TAX_KEYS } from "@haben/core";
+import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, EXCHANGE_RATE_SOURCE_KEYS, inBasisPoints, inCents, SELF_ASSESSED_TAX_KEYS } from "@haben/core";
 import { z } from "zod";
 import { documentReferenceSchema } from "../belege/index.ts";
 import { kennungAngabe } from "../kostenstellen/index.ts";
@@ -93,8 +93,8 @@ const documentSummaryShape = {
   invoiceNumber: z.string(),
   documentDate: isoDate.nullable().describe("Belegdatum"),
   category: z.string().nullable().describe("Kategorie der Ausgabe, z. B. software; null bei mehreren Kategorien (siehe lines in der Einzelansicht)"),
-  currency: z.string(),
-  gross: inCents(z.number().int()).describe(`Brutto in Euro; ${CENTS}`),
+  currency: z.string().describe("Währung des Belegs als dreistelliger Code"),
+  gross: inCents(z.number().int()).describe(`Brutto in Euro, bei Fremdwährung 0, solange der Kurs fehlt; ${CENTS}`),
   externalSource: z.string().nullable(),
   externalId: z.string().nullable(),
   uploadedAt: timestamp,
@@ -133,6 +133,17 @@ export const documentSchema = z
     statedGross: inCents(z.number().int())
       .nullable()
       .describe(`Gesamt laut Beleg in Belegwährung, nur zum Abgleich mit den Positionen; null ohne Abgleich; ${CENTS}`),
+    exchangeRate: z
+      .string()
+      .nullable()
+      .describe("Bei Fremdwährung 1 EUR = Kurs, z. B. 1.0812; null in Euro und solange der Kurs fehlt, dann sind alle Beträge in Euro 0"),
+    exchangeRateSource: z
+      .enum(EXCHANGE_RATE_SOURCE_KEYS)
+      .nullable()
+      .describe(
+        "Woher der Kurs stammt: ust = USt-Umrechnungskurs des BMF, ust_vorlaeufig = von Hand eingetragener Monatskurs, tageskurs = Tageskurs mit Genehmigung, manuell = eigener Kurs am Beleg",
+      ),
+    exchangeRateDate: isoDate.nullable().describe("Tag des Kurses; beim USt-Umrechnungskurs der erste Tag seines Monats"),
     net: inCents(z.number().int()).describe(`Netto in Euro; ${CENTS}`),
     tax: inCents(z.number().int()).describe(`Steuer in Euro; ${CENTS}`),
     ...documentTaxShape,
@@ -151,6 +162,7 @@ export const documentSchema = z
           taxRate: inBasisPoints(z.number().int()).describe("Steuersatz in Basispunkten, 1900 = 19 %"),
           net: inCents(z.number().int()).describe(`Netto in Euro; ${CENTS}`),
           tax: inCents(z.number().int()).describe(`Anteil an der Steuer des Satzes in Euro; ${CENTS}`),
+          originalNet: inCents(z.number().int()).nullable().describe("Netto laut Beleg in currency; null bei Belegen in Euro"),
           vorsteuerAnteil: inBasisPoints(z.number().int().min(0).max(10_000))
             .nullable()
             .describe(
