@@ -117,4 +117,26 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: nichts doppelt (Postgres)
     await expect(importieren(teil)).rejects.toThrow(/2024\/2/);
     expect(await anzahl()).toMatchObject({ journal: 2 });
   });
+
+  // Der Abschluss rechnet den Vortrag aus den Vorjahren: Eine Buchung in 2024 änderte die festgeschriebene Bilanz 2025
+  it.each([
+    [1, 2025, "2025"],
+    // Wirtschaftsjahr Juli bis Juni: Februar 2025 gehört zu 2024/25, abgeschlossen ist 2025/26
+    [7, 2026, "2026"],
+  ])("lehnt ein Jahr vor einem abgeschlossenen ab (Wirtschaftsjahr ab Monat %i)", async (beginn, abgeschlossen, genannt) => {
+    await firma(beginn);
+    const datum = beginn === 7 ? "2025-02-14" : "2024-04-02";
+    const wj: [string, string, string] = beginn === 7 ? ["20240701", "20250101", "20250630"] : ["20240101", "20240101", "20241231"];
+    const parts = (nr: number) => stapelAls(kopf(csv([{ nr, datum, betrag: "119,00", gegen: "4930", bu: "9" }]), ...wj));
+    await befehlszeile(parts(1), bhb.BHB_QUELLE);
+    const { ergebnis } = await bhb.bhbJournalVorschau(actor, parts(2), {});
+    await sql`insert into year_closings (year) values (${abgeschlossen})`;
+    const grund = new RegExp(`${genannt} ist schon abgeschlossen`);
+    await expect(bhb.bhbJournalVorschau(actor, parts(2), {})).rejects.toThrow(grund);
+    await expect(bhb.bhbImportMitJournal(actor, parts(2), { faelle: {}, pruefwert: ergebnis!.pruefwert })).rejects.toThrow(grund);
+    await expect(befehlszeile(parts(2), bhb.BHB_QUELLE)).rejects.toThrow(grund);
+    expect(await anzahl()).toMatchObject({ journal: 1 });
+    // Schon Gebuchtes meldet Haben weiter als vorhanden
+    expect((await bhb.bhbJournalVorschau(actor, parts(1), {})).ergebnis).toMatchObject({ neu: 0, vorhanden: 1 });
+  });
 });

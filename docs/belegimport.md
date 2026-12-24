@@ -52,7 +52,7 @@ bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_202
     `--rc` ändert ihn je Steuerschlüssel (`511=eu`), je Automatikkonto (`konto:3125=eu`) oder je Buchung (`2026/402=bau`, Jahr und Buchungsnummer); die Buchung geht vor. Gibt es keinen Vorschlag, etwa bei 501, ist `--rc` nötig. Grundstücksgeschäfte (521 und 522, Kz 73/74) lehnt der Befehl auch mit `--rc` ab.
 
 - Umsatzsteuer vom 01.07. bis 31.12.2020 (16 und 5 %) lehnt der Befehl ab, er rechnet nur mit 19 und 7 %.
-- Bei Ist-Versteuerung lehnt der Befehl Umsätze über Debitorenkonten ab: Der Stapel ordnet Zahlungen keinem Umsatz zu, in der Voranmeldung fehlte er. Auch in gemeldete Monate bucht er nichts.
+- Bei Ist-Versteuerung lehnt der Befehl Umsätze über Debitorenkonten ab: Der Stapel ordnet Zahlungen keinem Umsatz zu, in der Voranmeldung fehlte er. Auch in gemeldete Monate, abgeschlossene Jahre und Jahre davor bucht er nichts.
 - Steht im Stapel eine Buchung mit unbekanntem oder nicht eindeutigem Steuerschlüssel, Generalumkehr, Kostenstelle, Personenkonto mit mehr als fünf Stellen, anderer Währung als Euro oder Betrag 0, übernimmt der Befehl nichts und nennt die Buchung.
 - Kennung einer Buchung ist Jahr und Buchungsnummer aus der Beleginfo, sonst die Buchungs-GUID, sonst die Zeile; ein zweiter Lauf legt nichts doppelt an, auch wenn inzwischen Beleglinks dazukamen. Weicht eine gebuchte Buchung sonst ab, lehnt der Befehl den Stapel ab. Beleginfo und Belegfelder bleiben im Importdatensatz der Buchung erhalten.
 
