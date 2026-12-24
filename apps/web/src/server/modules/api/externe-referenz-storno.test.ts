@@ -72,13 +72,80 @@ describe.skipIf(!testDatabaseUrl)("Externe Referenz und Storno an den drei Endpu
     throw new Error("Keine Anfrage wartet auf die Sperre");
   }
 
-  it.each(["/rechnungen", "/angebote", "/auftragsbestaetigungen"])(
+  const ENDPOINTS = ["/rechnungen", "/angebote", "/auftragsbestaetigungen"];
+  /** Pfad und Body eines Aufrufs, der über diesen Endpunkt eine Rechnung anlegt */
+  const callFor = async (kind: string) => ({
+    path: kind === "/rechnungen" ? kind : `${kind}/${kind === "/angebote" ? await quote() : await confirmation()}/rechnung`,
+    body: kind === "/rechnungen" ? { contactId, issueDate: today, lines } : {},
+  });
+
+  /** Storno zu dieser Rechnung in der offenen Transaktion, festgeschrieben wie cancelInvoice */
+  async function cancelIn(tx: postgres.TransactionSql, id: string) {
+    const [storno] = await tx`insert into invoices (kind, corrects_id, reduction_rule, contact_id, issue_date, due_date, net, tax, gross, pdf)
+      select 'storno', id, 'rueckgewaehr', contact_id, ${today}, ${today}, -net, -tax, -gross, ${Buffer.from("%PDF Test")} from invoices where id = ${id}
+      returning id`;
+    await tx`insert into invoice_lines (invoice_id, position, description, quantity, unit, unit_price, tax_rate, net)
+      select ${storno!.id}, position, description, quantity, unit, -unit_price, tax_rate, -net from invoice_lines where invoice_id = ${id}`;
+    await tx`insert into invoice_taxes (invoice_id, rate, base, tax) select ${storno!.id}, rate, -base, -tax from invoice_taxes where invoice_id = ${id}`;
+    await tx`update invoices set status = 'final', number = 'ST-1', locked_at = now() where id = ${storno!.id}`;
+    // Das Storno gibt das Angebot in derselben Transaktion frei
+    await tx`update quotes set invoice_id = null where invoice_id = ${id}`;
+  }
+
+  it.each(ENDPOINTS)(
+    "%s: auch die zweite Rechnung lässt sich stornieren und durch eine dritte ersetzen",
+    async (kind) => {
+      const { path, body } = await callFor(kind);
+      const ids: string[] = [];
+      for (const _ of [1, 2, 3]) {
+        const { status, json } = await post(path, body);
+        expect(status, JSON.stringify(json.error)).toBe(201);
+        ids.push(json.id);
+        if (ids.length === 3) break;
+        await rechnungen.finalizeInvoice(actor, json.id, kleinunternehmerStand);
+        await rechnungen.cancelInvoice(actor, json.id, today);
+      }
+      const rows = await sql`select id, external_sequence as n from invoices where external_id = ${reference.externalId} order by external_sequence`;
+      expect(rows.map((row) => [row.id, row.n])).toEqual(ids.map((id, n) => [id, n]));
+    },
+    30_000,
+  );
+
+  it.each(ENDPOINTS)(
+    "%s: ist die gleichzeitig angelegte Rechnung beim Nachlesen schon storniert, beginnt der Aufruf von vorn statt mit 500",
+    async (kind) => {
+      const { path, body } = await callFor(kind);
+      let answer: ReturnType<typeof post> | undefined;
+      let other = "";
+      await sql.begin(async (tx) => {
+        const [row] = await tx`insert into invoices (external_source, external_id, contact_id, issue_date, due_date, net, tax, gross, pdf)
+        values (${reference.externalSource}, ${reference.externalId}, ${contactId}, ${today}, ${today}, 10000, 1900, 11900, ${Buffer.from("%PDF Test")})
+        returning id`;
+        other = row!.id;
+        await tx`insert into invoice_lines (invoice_id, position, description, quantity, unit, unit_price, tax_rate, net)
+        values (${other}, 1, 'Messgerät', 1000, 'Stk.', 10000, 1900, 10000)`;
+        await tx`insert into invoice_taxes (invoice_id, rate, base, tax) values (${other}, 1900, 10000, 1900)`;
+        await tx`update invoices set status = 'final', number = 'AN-1', locked_at = now() where id = ${other}`;
+        // Die Anfrage sieht die Rechnung noch nicht und wartet mit ihrem Entwurf am eindeutigen Index
+        answer = post(path, body);
+        await untilBlocked();
+        await cancelIn(tx, other);
+      });
+      const { status, json } = await answer!;
+      expect([status, json.listStatus], JSON.stringify(json.error)).toEqual([201, "entwurf"]);
+      expect(await sql`select id, external_sequence from invoices where external_id = ${reference.externalId} order by external_sequence`).toEqual([
+        { id: other, external_sequence: 0 },
+        { id: json.id, external_sequence: 1 },
+      ]);
+    },
+    30_000,
+  );
+
+  it.each(ENDPOINTS)(
     "%s: wird die Rechnung nach der Suche und vor der Antwort storniert, kommt nicht die stornierte mit 200",
     async (kind) => {
-      const path = kind === "/rechnungen" ? kind : `${kind}/${kind === "/angebote" ? await quote() : await confirmation()}/rechnung`;
-      const body = kind === "/rechnungen" ? { issueDate: today, lines } : {};
+      const { path, body } = await callFor(kind);
       const first = (await post(path, body)).json.id;
-      if (kind === "/rechnungen") await sql`update invoices set contact_id = ${contactId} where id = ${first}`;
       await rechnungen.finalizeInvoice(actor, first, kleinunternehmerStand);
 
       let answer: ReturnType<typeof post> | undefined;
@@ -87,15 +154,7 @@ describe.skipIf(!testDatabaseUrl)("Externe Referenz und Storno an den drei Endpu
         await tx`lock table contacts in access exclusive mode`;
         answer = post(path, body);
         await untilBlocked();
-        const [storno] = await tx`insert into invoices (kind, corrects_id, reduction_rule, contact_id, issue_date, due_date, net, tax, gross, pdf)
-          select 'storno', id, 'rueckgewaehr', contact_id, ${today}, ${today}, -net, -tax, -gross, ${Buffer.from("%PDF Test")} from invoices where id = ${first}
-          returning id`;
-        await tx`insert into invoice_lines (invoice_id, position, description, quantity, unit, unit_price, tax_rate, net)
-          select ${storno!.id}, position, description, quantity, unit, -unit_price, tax_rate, -net from invoice_lines where invoice_id = ${first}`;
-        await tx`insert into invoice_taxes (invoice_id, rate, base, tax) select ${storno!.id}, rate, -base, -tax from invoice_taxes where invoice_id = ${first}`;
-        await tx`update invoices set status = 'final', number = 'ST-1', locked_at = now() where id = ${storno!.id}`;
-        // Wie cancelInvoice: Das Storno gibt das Angebot in derselben Transaktion frei
-        await tx`update quotes set invoice_id = null where invoice_id = ${first}`;
+        await cancelIn(tx, first);
       });
       const { status, json } = await answer!;
       expect([status, json.listStatus], JSON.stringify(json.error)).toEqual([201, "entwurf"]);
