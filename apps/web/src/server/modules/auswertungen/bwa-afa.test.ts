@@ -200,9 +200,7 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
       expect([vorher, await jahr()]).toEqual([guv.report.jahresergebnis, guv.report.jahresergebnis]);
       expect(guv.report.jahresergebnis).toBeLessThan(0);
       // Gebucht kommt der Restbuchwert aus dem Journal, die Anlage steht weiter darunter
-      expect((await form01.bwaForm01Details(juli, "neutralAufwand")).anlagen.map((a) => [a.name, a.betrag])).toEqual([
-        ["Drehbank", 85_000],
-      ]);
+      expect((await form01.bwaForm01Details(juli, "neutralAufwand")).anlagen.map((a) => [a.name, a.betrag])).toEqual([["Drehbank", 85_000]]);
       const nachweis = await form01.bwaForm01Nachweis(juli);
       expect(nachweis.find((z) => z.key === "neutralAufwand")?.davon).toEqual([{ konto: null, bezeichnung: "Drehbank", betrag: 85_000, vermerk: "gebucht" }]);
       expect(await wert("neutralAufwand", "monat", 7)).toBe(85_000);

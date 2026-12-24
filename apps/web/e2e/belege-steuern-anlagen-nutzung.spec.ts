@@ -307,10 +307,15 @@ test("BWA: Abschreibungen anteilig aus dem Anlagenverzeichnis, mit Hinweis und L
   const vorher = page.viewportSize();
   // „Warum?“ rollt auch am Desktop in der Karte, statt über ihren Rand zu ragen
   await page.setViewportSize({ width: 1000, height: 900 });
-  const ueberstand = () => details.evaluate((karte) => Math.max(...[...karte.querySelectorAll("table")].map((t) => {
-    const rahmen = t.closest(".table-scroll") ?? t;
-    return rahmen.getBoundingClientRect().right - karte.getBoundingClientRect().right;
-  })));
+  const ueberstand = () =>
+    details.evaluate((karte) =>
+      Math.max(
+        ...[...karte.querySelectorAll("table")].map((t) => {
+          const rahmen = t.closest(".table-scroll") ?? t;
+          return rahmen.getBoundingClientRect().right - karte.getBoundingClientRect().right;
+        }),
+      ),
+    );
   expect(await ueberstand()).toBeLessThanOrEqual(0);
 
   // Am Handy steht das Datum auf der ersten Zeile des umbrochenen Links

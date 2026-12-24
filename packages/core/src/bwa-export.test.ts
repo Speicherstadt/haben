@@ -120,7 +120,8 @@ describe("Kopf und Spalten", () => {
   });
 
   it("Kleinunternehmer: statt Ist oder Soll, beim Wechsel im Zeitraum beides", () => {
-    const versteuerung = (kleinunternehmer: BwaExport["kleinunternehmer"]) => bwaKopf({ ...beispiel, kleinunternehmer }).find((k) => k.label === "Versteuerung")?.wert;
+    const versteuerung = (kleinunternehmer: BwaExport["kleinunternehmer"]) =>
+      bwaKopf({ ...beispiel, kleinunternehmer }).find((k) => k.label === "Versteuerung")?.wert;
     expect(versteuerung("ganz")).toBe("Kleinunternehmer (§ 19 UStG)");
     expect(versteuerung("teils")).toBe("teils Kleinunternehmer (§ 19 UStG), teils Ist (vereinnahmte Entgelte)");
   });

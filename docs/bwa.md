@@ -57,13 +57,13 @@ Grenzen:
 
 ## Export
 
-**CSV** und **PDF** (A4 quer) im Kopf laden genau die gezeigte Auswertung herunter, auch für die Steuerberatung: Kopf mit Firma, Zeitraum, Vergleich und Stand, Kennzahlen und Tabelle, den Kontennachweis je Zeile mit Konten und Beträgen (Abschreibungen je Anlage) und am Ende die Hinweise. Die Zahlen sind vorläufig; was später gebucht wird, ändert sie.
+**CSV** und **PDF** (A4 quer) im Kopf laden genau die gezeigte Auswertung herunter, auch für die Steuerberatung: Kopf mit Firma, Versteuerung (oder „Kleinunternehmer“), Zeitraum, Vergleich und Stand, Kennzahlen und Tabelle, den Kontennachweis je Zeile mit Konten und Beträgen (Abschreibungen je Anlage) und am Ende die Hinweise. Die Zahlen sind vorläufig; was später gebucht wird, ändert sie.
 
 Die CSV hat das [CSV-Format der Exporte](exporte.md#csv-format), Prozente stehen als Zahl mit zwei Nachkommastellen. Die Datei heißt nach Zeitraum und Betrieb, etwa `BWA-2026-Q1-Muster-GmbH.csv`.
 
 ## Abschreibungen
 
-Die Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) verteilt die BWA auf die Monate, vor und nach dem Buchen gleich, auch im Vergleich und in Bilanzjahren. Darüber steht dann „Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende.“
+Die Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) verteilt die BWA auf die Monate, vor und nach dem Buchen gleich, auch im Vergleich und in Bilanzjahren. Hat eine Anlage im Zeitraum oder Vergleich einen Monatsanteil, steht darüber „Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende.“
 
 - Linear und degressiv: je Monat ein Zwölftel ab dem Monat der Anschaffung, bis zum Ende der Nutzungsdauer, im Jahr des Abgangs bis zum Abgangsmonat.
 - GWG, Computer und Software und Elektrofahrzeuge im ersten Jahr: alles im Monat der Anschaffung. Elektrofahrzeuge ab dem zweiten Jahr: gleichmäßig auf die Monate, im Jahr des Abgangs bis zum Abgangsmonat.
