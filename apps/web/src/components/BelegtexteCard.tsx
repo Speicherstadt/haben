@@ -16,6 +16,7 @@ import { FormDialog } from "./FormDialog.tsx";
 import { type MarkenprofilOption, MarkenprofilWahl } from "./MarkenprofilWahl.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { PlaceholderField } from "./PlaceholderField.tsx";
+import { Trait } from "./Status.tsx";
 
 type Ueberschreibungen = Record<string, Partial<Record<BelegtextSprache, string>>>;
 const SPRACHEN: { id: BelegtextSprache; label: string; kuerzel: string }[] = [
@@ -41,6 +42,7 @@ export function BelegtexteCard({
   /** Was gilt, wenn das Feld leer bleibt: beim Markenprofil der Text für alle Marken, sonst der Standardtext */
   const rueckfall = (eintrag: (typeof BELEGTEXT_VORLAGEN)[number]) => ({ ...eintrag.standard, ...(marke ? firma[eintrag.slug] : {}) });
   const vorlage = BELEGTEXT_VORLAGEN.find((eintrag) => eintrag.slug === offen);
+  const eigeneTexte = (id: string) => (Object.keys(markenprofile.find((p) => p.id === id)?.belegtexte ?? {}).length ? "eigene Texte" : undefined);
   return (
     <section className="card" aria-labelledby="belegtexte-heading">
       <h2 id="belegtexte-heading">Belegtexte</h2>
@@ -50,6 +52,7 @@ export function BelegtexteCard({
           profile={markenprofile}
           value={marke?.id ?? null}
           onChange={setGewaehlt}
+          eigenes={eigeneTexte}
           hint={marke ? "Eigene Texte dieses Profils; ohne eigenen steht der Text für alle Marken da" : "Gilt für jedes Profil ohne eigenen Text"}
         />
       )}
@@ -57,6 +60,7 @@ export function BelegtexteCard({
         <section className="belegtext-eintrag" key={eintrag.slug} aria-labelledby={`belegtext-${eintrag.slug}`}>
           <header className="belegtext-kopf">
             <h3 id={`belegtext-${eintrag.slug}`}>{eintrag.label}</h3>
+            {marke?.belegtexte[eintrag.slug] && <Trait>Eigener Text</Trait>}
             <code className="belegtext-slug">{eintrag.slug}</code>
           </header>
           <div className="belegtext-sprachen">
@@ -78,7 +82,7 @@ export function BelegtexteCard({
         </section>
       ))}
       {vorlage && (
-        <FormDialog open title={vorlage.label} onClose={() => setOffen(null)}>
+        <FormDialog open title={marke ? `${vorlage.label} · ${marke.name}` : vorlage.label} onClose={() => setOffen(null)}>
           <BelegtextDialog vorlage={vorlage} texte={texte[vorlage.slug]} rueckfall={rueckfall(vorlage)} marke={marke} onClose={() => setOffen(null)} />
         </FormDialog>
       )}
@@ -180,11 +184,11 @@ function BelegtextDialog({
       </fieldset>
       <NoticeBanner notice={notice} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          Speichern und schließen
-        </button>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>
           Abbrechen
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          Speichern und schließen
         </button>
       </div>
     </form>

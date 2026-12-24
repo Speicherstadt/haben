@@ -99,15 +99,21 @@ export function MarkenprofileCard({
       <p className="small muted" style={{ margin: 0 }}>
         Für mehrere Marken unter einem Unternehmen: Jedes Profil hat eigene Gestaltung, eigenes Logo und Briefpapier, eigene Kontaktangaben und ein eigenes
         Zahlungskonto. Name, Anschrift, Steuernummer und Nummernkreise bleiben die aus den Firmendaten. Ab dem zweiten Profil wählst du es an Rechnung, Angebot,
-        Kontakt und Serienrechnung. Absender und Vorlagen der E-Mails stellst du unter{" "}
-        <Link to="/einstellungen" search={{ bereich: "email" }}>
-          E-Mail
-        </Link>{" "}
-        ein, eigene Texte unter{" "}
-        <Link to="/einstellungen" search={{ bereich: "belegtexte" }}>
-          Belegtexte
-        </Link>{" "}
-        und <Link to="/textbausteine">Textbausteine</Link>.
+        Kontakt und Serienrechnung.
+        {profile.length > 1 && (
+          <>
+            {" "}
+            Absender und Vorlagen der E-Mails stellst du unter{" "}
+            <Link to="/einstellungen" search={{ bereich: "email" }}>
+              E-Mail
+            </Link>{" "}
+            ein, eigene Texte unter{" "}
+            <Link to="/einstellungen" search={{ bereich: "belegtexte" }}>
+              Belegtexte
+            </Link>{" "}
+            und <Link to="/textbausteine">Textbausteine</Link>.
+          </>
+        )}
       </p>
       {profile.length > 1 && (
         <Field label="Gestaltung bearbeiten für" hint="Logo, Briefpapier, Farbe, Fußzeile und Layouts darunter gehören zu diesem Profil">
@@ -137,11 +143,14 @@ export function MarkenprofileCard({
         onClose={() => setLoeschen(null)}
       >
         <p>
-          Mit dem Profil gehen seine Gestaltung, sein Logo, sein Briefpapier, sein E-Mail-Absender und seine E-Mail-Vorlagen und Belegtexte. Festgeschriebene
-          Belege behalten ihr PDF, seine Textbausteine bleiben zum Einfügen. Entwürfe, Kontakte und Serienrechnungen, die es gewählt haben, nehmen danach das
-          Standardprofil, ebenso Mahnungen und E-Mails zu Belegen dieses Profils. Kopf- und Fußtext bleiben in den Entwürfen stehen; prüfe sie vor dem
-          Festschreiben.
+          Gestaltung, Logo, Briefpapier, E-Mail-Absender, E-Mail-Vorlagen und Belegtexte des Profils sind danach weg. Seine Textbausteine bleiben zum Einfügen,
+          sind aber kein Standard mehr.
         </p>
+        <p>
+          Entwürfe, Kontakte und Serienrechnungen mit diesem Profil nehmen danach das Standardprofil, ebenso Mahnungen und E-Mails zu seinen Belegen. Kopf- und
+          Fußtext bleiben in den Entwürfen stehen; prüfe sie vor dem Festschreiben.
+        </p>
+        <p>Festgeschriebene Belege behalten ihr PDF.</p>
       </ConfirmDialog>
       <ProfilTabelle
         profile={profile}

@@ -141,7 +141,7 @@ export function TextBlockForm({
             profile={markenprofile}
             value={profil}
             onChange={setProfil}
-            hint="Ein Standard für ein Markenprofil geht dem für alle Marken vor."
+            hint="Ein Standard für ein Markenprofil geht dem für alle Marken vor. Abgelöst wird nur der bisherige derselben Marke."
             style={{ gridColumn: "1 / -1" }}
           />
         )}

@@ -156,7 +156,7 @@ function TemplatesForm({ stored, markenprofile }: { stored: NonNullable<Data["se
 
   return (
     <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={onSubmit} noValidate aria-label="E-Mail-Vorlagen">
-      <TemplatesIntro />
+      <TemplatesIntro marke={marke.vorlagen !== null} />
       {marke.waehlbar && <VorlagenMarke profile={markenprofile} profil={marke.profil} onChange={marke.setProfil} />}
       <Optionsfelder label="Sprache der Vorlage" options={SPRACHEN} value={language} onChange={(l) => oeffnen(l, current)} />
       <TemplateSelectors
@@ -209,7 +209,12 @@ function VorlagenMarke({ profile, profil, onChange }: { profile: Markenprofil[];
       profile={profile}
       value={profil}
       onChange={onChange}
-      hint={profil ? "Gilt nur für dieses Profil; was leer bleibt, kommt aus den Vorlagen für alle Marken" : "Gilt für jedes Profil ohne eigene Vorlage"}
+      hint={
+        profil
+          ? "Gilt nur für dieses Profil. Was leer bleibt, kommt aus den Vorlagen für alle Marken; dort legst du auch weitere Vorlagen mit eigenem Namen an."
+          : "Gilt für jedes Profil ohne eigene Vorlage"
+      }
+      eigenes={(id) => (profile.some((p) => p.id === id && hatVorlagen(p)) ? "eigene Vorlagen" : undefined)}
     />
   );
 }
@@ -329,8 +334,15 @@ function TemplateActions({
   );
 }
 
-/** Zweck und Rückfall; die Platzhalter stehen am Feld */
-function TemplatesIntro() {
+/** Zweck und Rückfall; die Platzhalter stehen am Feld. Beim Markenprofil nennt der Hinweis an der Auswahl den Rückfall */
+function TemplatesIntro({ marke }: { marke: boolean }) {
+  if (marke) {
+    return (
+      <p className="small muted" style={{ margin: 0 }}>
+        Betreff und Text der E-Mails je Art und Sprache des Belegs. Mahnungen gibt es nur auf Deutsch.
+      </p>
+    );
+  }
   return (
     <p className="small muted" style={{ margin: 0 }}>
       Betreff und Text der E-Mails je Art und Sprache des Belegs. „{MAIL_DEFAULT_CHOICE_NAME}“ ist der Vorschlag beim Versand; weitere Vorlagen, etwa je

@@ -191,9 +191,14 @@ describe.skipIf(!testDatabaseUrl)("E-Mails je Markenprofil (Postgres, #245)", ()
     abgelehnt = "hallo@studio.example";
     const result = await invoiceMail.sendInvoiceMail(actor, id, nachricht);
     expect(result).toMatchObject({ ok: false, error: expect.stringContaining("Sender address rejected") });
+    // Die Meldung des Servers sagt nicht, was zu tun ist
+    expect(result.error).toContain("not owned by user max. Geht die Test-Mail des E-Mail-Versands hinaus, erlaubt dein Anbieter hallo@studio.example");
     expect(sent).toEqual([]);
     const log = await sql`select ok, error from mail_log where invoice_id = ${id}`;
     expect(log).toMatchObject([{ ok: false, error: expect.stringContaining("Sender address rejected") }]);
+    // Unter dem Absender der Firma hilft der Rat nicht
+    abgelehnt = "rechnung@testfirma.example";
+    expect((await mail.sendTestMail(actor)).error).toBe("553 5.7.1 Sender address rejected: not owned by user max");
   });
 
   it("Test-Mail einer Marke: ihr Absender, an die Adresse für Erinnerungen; die des Zugangs bleibt bei der Firma", async () => {

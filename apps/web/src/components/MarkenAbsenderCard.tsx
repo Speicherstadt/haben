@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { hatAbsender } from "../lib/marken-versand.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -34,11 +35,29 @@ interface Zugang {
 /** Der Absender, der für ein Profil gilt */
 function absenderText(row: Zeile, firma: Zugang): string {
   const antwort = row.mailReplyTo || (hatAbsender(row) ? firma.replyTo : "");
-  const wer = firma.managed ? row.mailFromName : hatAbsender(row) && `${row.mailFromName || firma.fromName} <${row.mailFromAddress || firma.fromAddress}>`;
-  return [wer || "Absender aus dem E-Mail-Versand", antwort && `Antworten an ${antwort}`].filter(Boolean).join(" · ");
+  if (firma.managed) return [row.mailFromName || "Absender aus dem E-Mail-Versand", antwort && `Antworten an ${antwort}`].filter(Boolean).join(" · ");
+  const wer = `${row.mailFromName || firma.fromName} <${row.mailFromAddress || firma.fromAddress}>`;
+  return [hatAbsender(row) ? wer : `Wie im E-Mail-Versand: ${wer}`, antwort && `Antworten an ${antwort}`].filter(Boolean).join(" · ");
 }
 
+/** Hinweise an den Feldern: was leer gilt und woran es scheitern kann */
+const HINWEISE = {
+  eigen: {
+    name: "Etwa der Name der Marke. Leer: Name aus dem E-Mail-Versand",
+    antwort: "Leer: wie im E-Mail-Versand",
+  },
+  instanz: {
+    name: "Etwa der Name der Marke. Leer: Name aus der Konfiguration der Instanz oder den Firmendaten",
+    antwort: "Leer: Adresse aus „Antworten, Ablage und Erinnerungen“. Fehlt auch sie, gehen Antworten an den Betreiber",
+  },
+};
+
 const adresseProblem = (wert: string) => (wert.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wert.trim()) ? "Keine gültige E-Mail-Adresse." : null);
+
+const einleitung = (zugang: Zugang) =>
+  zugang.managed
+    ? "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Namen hinaus. Die Absenderadresse gibt die Konfiguration der Instanz vor. Erinnerungen an Fristen behalten den Absender der Instanz."
+    : "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Absender hinaus, über den Zugang oben. Erinnerungen an Fristen behalten den Absender von oben.";
 
 /**
  * Absender je Markenprofil (#245): Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Namen hinaus, über
@@ -46,10 +65,22 @@ const adresseProblem = (wert: string) => (wert.trim() !== "" && !/^[^\s@]+@[^\s@
  */
 export function MarkenAbsenderCard({ profile, zugang, companyName }: { profile: Zeile[]; zugang: Zugang | null; companyName: string }) {
   const [offen, setOffen] = useState<Zeile | null>(null);
+  /** „Bearbeiten“ der offenen Zeile, dorthin geht der Fokus nach dem Formular zurück */
+  const knopf = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const test = useServerFn(sendMarkenTestMail);
   const { busy, notice, setNotice, run } = useAction();
-  if (!zugang || (profile.length < 2 && !profile.some(hatAbsender))) return null;
+  if (profile.length < 2 && !profile.some(hatAbsender)) return null;
+  if (!zugang) {
+    return (
+      <section className="card" aria-labelledby="marken-absender-heading">
+        <h2 id="marken-absender-heading">Absender je Markenprofil</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          Richte zuerst den E-Mail-Versand ein; dann lässt sich hier je Marke ein eigener Absender eintragen.
+        </p>
+      </section>
+    );
+  }
   const firma = { ...zugang, fromName: zugang.managed ? "" : zugang.fromName || companyName || "Haben" };
 
   const testen = (row: Zeile) =>
@@ -68,18 +99,26 @@ export function MarkenAbsenderCard({ profile, zugang, companyName }: { profile: 
     <section className="card stack" aria-labelledby="marken-absender-heading">
       <h2 id="marken-absender-heading">Absender je Markenprofil</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        {zugang.managed
-          ? "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Namen hinaus. Die Absenderadresse gibt die Konfiguration der Instanz vor; trag deshalb ein, wohin Antworten gehen. Erinnerungen an Fristen behalten den Absender der Instanz."
-          : "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Absender hinaus, über den Zugang oben. Dafür muss dein E-Mail-Anbieter die Adresse für diesen Zugang erlauben. Lehnt er sie ab, sendet Haben nichts; manche Anbieter setzen aber ohne Meldung die Adresse des Zugangs ein. Sieh deshalb in der Test-Mail nach, wer als Absender dasteht. Erinnerungen an Fristen behalten den Absender von oben."}
+        {einleitung(zugang)}
       </p>
-      <AbsenderTabelle profile={profile} firma={firma} busy={busy} onBearbeiten={setOffen} onTest={testen} />
+      <AbsenderTabelle
+        profile={profile}
+        firma={firma}
+        gesperrt={busy || offen !== null}
+        onBearbeiten={(row, button) => {
+          knopf.current = button;
+          setOffen(row);
+        }}
+        onTest={testen}
+      />
       {offen && (
         <AbsenderFormular
           key={offen.id}
           row={offen}
           firma={firma}
           onDone={(text) => {
-            setOffen(null);
+            flushSync(() => setOffen(null));
+            knopf.current?.focus();
             if (text) setNotice({ tone: "ok", text });
           }}
         />
@@ -93,14 +132,15 @@ export function MarkenAbsenderCard({ profile, zugang, companyName }: { profile: 
 function AbsenderTabelle({
   profile,
   firma,
-  busy,
+  gesperrt,
   onBearbeiten,
   onTest,
 }: {
   profile: Zeile[];
   firma: Zugang;
-  busy: boolean;
-  onBearbeiten: (row: Zeile) => void;
+  /** Etwas läuft, oder das Formular darunter ist offen: Es verlöre sonst seine Eingabe, und die Test-Mail ginge noch unter dem alten Absender hinaus */
+  gesperrt: boolean;
+  onBearbeiten: (row: Zeile, button: HTMLButtonElement) => void;
   onTest: (row: Zeile) => void;
 }) {
   return (
@@ -125,15 +165,15 @@ function AbsenderTabelle({
             <td>
               <div className="actions" style={{ justifyContent: "flex-end" }}>
                 {firma.reminderTo && (
-                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onTest(row)} aria-label={`Test-Mail für ${row.name} senden`}>
+                  <button type="button" className="btn btn-sm" disabled={gesperrt} onClick={() => onTest(row)} aria-label={`Test-Mail für ${row.name} senden`}>
                     Test-Mail
                   </button>
                 )}
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={busy}
-                  onClick={() => onBearbeiten(row)}
+                  disabled={gesperrt}
+                  onClick={(event) => onBearbeiten(row, event.currentTarget)}
                   aria-label={`Absender von ${row.name} bearbeiten`}
                 >
                   Bearbeiten
@@ -154,6 +194,7 @@ function AbsenderFormular({ row, firma, onDone }: { row: Zeile; firma: Zugang; o
   const { busy, notice, run } = useAction();
   const [eingabe, setEingabe] = useState<Absender>({ mailFromAddress: row.mailFromAddress, mailFromName: row.mailFromName, mailReplyTo: row.mailReplyTo });
   const { form, error, check } = useSubmitCheck({ adresse: adresseProblem(eingabe.mailFromAddress), antwort: adresseProblem(eingabe.mailReplyTo) });
+  const hinweis = HINWEISE[firma.managed ? "instanz" : "eigen"];
   const setze = (feld: keyof Absender) => (event: { target: { value: string } }) => setEingabe((e) => ({ ...e, [feld]: event.target.value }));
 
   function onSubmit(event: FormEvent) {
@@ -162,15 +203,23 @@ function AbsenderFormular({ row, firma, onDone }: { row: Zeile; firma: Zugang; o
     void run(async () => {
       await save({ data: { id: row.id, absender: eingabe } });
       await router.invalidate();
-      onDone(`Absender von „${row.name}“ gespeichert.`);
+      const pruefen = eingabe.mailFromAddress.trim() !== "" && !firma.managed && firma.reminderTo !== "";
+      onDone(`Absender von „${row.name}“ gespeichert.${pruefen ? " Schick eine Test-Mail und sieh nach, ob dein Anbieter ihn übernimmt." : ""}`);
     });
   }
 
   return (
-    <form ref={form} className="stack" onSubmit={onSubmit} noValidate aria-label={`Absender von ${row.name}`}>
+    <form ref={form} className="stack" onSubmit={onSubmit} noValidate aria-labelledby="marken-absender-formular">
+      <h3 id="marken-absender-formular" style={{ margin: 0 }}>
+        Absender von „{row.name}“
+      </h3>
       <div className={firma.managed ? undefined : "form-row cols-2"}>
         {!firma.managed && (
-          <Field label="Absender" hint="Leer: Absender aus dem E-Mail-Versand" error={error("adresse")}>
+          <Field
+            label="Absender"
+            hint="Dein Anbieter muss die Adresse für den Zugang erlauben, sonst sendet Haben nicht. Leer: Absender aus dem E-Mail-Versand"
+            error={error("adresse")}
+          >
             {(control) => (
               <input
                 {...control}
@@ -185,7 +234,7 @@ function AbsenderFormular({ row, firma, onDone }: { row: Zeile; firma: Zugang; o
             )}
           </Field>
         )}
-        <Field label="Absendername" hint="Etwa der Name der Marke">
+        <Field label="Absendername" hint={hinweis.name}>
           {(control) => (
             <input
               {...control}
@@ -198,7 +247,7 @@ function AbsenderFormular({ row, firma, onDone }: { row: Zeile; firma: Zugang; o
           )}
         </Field>
       </div>
-      <Field label="Antworten an" hint="Leer: wie im E-Mail-Versand" error={error("antwort")}>
+      <Field label="Antworten an" hint={hinweis.antwort} error={error("antwort")}>
         {(control) => (
           <input
             {...control}

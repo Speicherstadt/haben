@@ -169,6 +169,9 @@ test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil,
   await go("/einstellungen?bereich=email");
   await absender.getByRole("button", { name: "Absender von Standard bearbeiten" }).click();
   const formular = absender.getByRole("form", { name: "Absender von Standard" });
+  // Welche Marke gerade offen ist, steht darüber; die Zeilen warten, bis sie gespeichert oder verworfen ist
+  await expect(formular.getByRole("heading", { name: "Absender von „Standard“" })).toBeVisible();
+  await expect(absender.getByRole("button", { name: "Absender von Studio bearbeiten" })).toBeDisabled();
   const adresse = formular.getByLabel("Absender", { exact: true });
   await expect(adresse).toHaveAttribute("placeholder", "rechnung@mustermann.example");
   await adresse.fill("hallo");
@@ -178,13 +181,15 @@ test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil,
   await formular.getByLabel("Absendername").fill("Muster Studio");
   expect(await axeVerstoesse(page)).toEqual([]);
   await formular.getByRole("button", { name: "Speichern" }).click();
-  await expect(absender.getByRole("status")).toHaveText("Absender von „Standard“ gespeichert.");
+  await expect(absender.getByRole("status")).toContainText("Absender von „Standard“ gespeichert. Schick eine Test-Mail");
+  await expect(absender.getByRole("button", { name: "Absender von Standard bearbeiten" })).toBeFocused();
   await expect(absender.getByRole("row", { name: /^Standard/ })).toContainText(
     "Muster Studio <hallo@studio.example> · Antworten an buchhaltung@mustermann.example",
   );
-  await expect(absender.getByRole("row", { name: /^Studio/ })).toContainText("Absender aus dem E-Mail-Versand");
+  await expect(absender.getByRole("row", { name: /^Studio/ })).toContainText("Wie im E-Mail-Versand: Max Mustermann IT <rechnung@mustermann.example>");
   await absender.getByRole("button", { name: "Test-Mail für Standard senden" }).click();
   await expect(absender.getByRole("alert")).toContainText("Test-Mail für „Standard“ fehlgeschlagen");
+  await expect(absender.getByRole("alert")).toContainText("erlaubt dein Anbieter hallo@studio.example für diesen Zugang wahrscheinlich nicht");
 
   const marke = vorlagen.getByRole("combobox", { name: "Markenprofil" });
   await expect(marke).toHaveText("Alle Marken");
