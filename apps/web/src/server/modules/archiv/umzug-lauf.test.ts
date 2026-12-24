@@ -24,18 +24,18 @@ vi.mock("./archive.ts", async (original) => {
         gates.wiso.ready.resolve();
         await gates.wiso.release.promise;
       }
-      if (args[1].filename === "BB_test.csv") {
-        gates.butler.ready.resolve();
-        await gates.butler.release.promise;
-        return { id: "bb-test-original", bookings: 0, warnings: [] };
-      }
-      if (args[1].filename === "EXTF_test_Buchungsstapel.csv" || args[1].filename === "Belege.zip") {
-        return { id: "bb-test-datev", bookings: 0, warnings: [] };
-      }
       return actual.addArchiveFile(...args);
     },
   };
 });
+vi.mock("./buchhaltungsbutler-ablage.ts", () => ({
+  bbAblage: async () => ({ neu: [], stapelIds: [] }),
+  async bbOriginaleAblegen() {
+    gates.butler.ready.resolve();
+    await gates.butler.release.promise;
+    return ["bb-test-datev"];
+  },
+}));
 vi.mock("@haben/import", async (original) => ({
   ...(await original<typeof import("@haben/import")>()),
   previewBuchhaltungsbutlerExport: () => ({

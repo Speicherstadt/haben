@@ -64,9 +64,9 @@ Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschl
 
 **Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Ein neuer Import mit anderer Auswahl wird abgelehnt.
 
-**Schon archiviert?** Lade denselben Export noch einmal hoch und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
+**Schon archiviert?** Lade den Export noch einmal hoch, auch einen neu heruntergeladenen, und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
 
-**Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Den Buchungen fehlt dann das Original; du kannst den Export mit Belegen später nachreichen.
+**Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Den Buchungen fehlt dann das Original; reiche den Export mit Belegen später nach, ohne den Haken.
 
 Haben bucht nichts und nennt den Grund, wenn
 
@@ -98,7 +98,7 @@ Die Summen aus dem Buchungsstapel sind eine [Näherung nach Kontenklassen](umzug
 
 **Kontenrahmen, Rechtsform und Versteuerungsart kommen aus den Firmendaten in Haben.** Vorhandene Kontakte werden nur verknüpft, wenn der Name genau und ohne Mehrdeutigkeit übereinstimmt; neue Kontaktdatensätze entstehen aus den Belegdaten nicht.
 
-Ein erneuter Import überspringt bereits vorhandene Belege und Originalexporte. Einen sich mit einem anderen DATEV-Stapel überschneidenden Zeitraum kannst du nicht doppelt einlesen: Liegt ein Jahr schon im Archiv, exportiere nur die folgenden.
+Ein erneuter Import überspringt bereits vorhandene Belege und Originalexporte. Überschneidet sich der Zeitraum mit einem Stapel im Archiv, müssen dessen Buchungen dieselben sein; sonst lehnt schon der Testlauf ab. Kommen neue Jahre dazu, exportiere nur diese.
 
 ## Grenzen
 

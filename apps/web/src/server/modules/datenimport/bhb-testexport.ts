@@ -59,11 +59,12 @@ export function bhbZeilen(kr: keyof typeof BHB_KONTEN): BhbZeile[] {
   ];
 }
 
-export function bhbStapel(kr: keyof typeof BHB_KONTEN, zeilen: BhbZeile[]): Uint8Array {
+/** `erzeugt`: Zeitstempel im Kopf, bei jedem Herunterladen ein anderer (JJJJMMTTHHMMSSFFF) */
+export function bhbStapel(kr: keyof typeof BHB_KONTEN, zeilen: BhbZeile[], erzeugt = ""): Uint8Array {
   const jahre = zeilen.map((z) => String(kalenderjahr(z.datum))).sort();
   const kopf = Array.from({ length: 30 }, () => "");
   // Ohne Kontenrahmen im Kopf, wie BuchhaltungsButler
-  Object.assign(kopf, { 0: "EXTF", 1: "700", 2: "21", 3: "Buchungsstapel", 4: "12", 12: `${jahre[0]}0101`, 13: "4", 14: `${jahre[0]}0101` });
+  Object.assign(kopf, { 0: "EXTF", 1: "700", 2: "21", 3: "Buchungsstapel", 4: "12", 5: erzeugt, 12: `${jahre[0]}0101`, 13: "4", 14: `${jahre[0]}0101` });
   Object.assign(kopf, { 15: `${jahre.at(-1)}1231`, 21: "EUR" });
   const rows = zeilen.map((z) => {
     const [jahr, monat, tag] = z.datum.split("-");
@@ -91,7 +92,8 @@ export function bhbExport(
   kr: keyof typeof BHB_KONTEN,
   zeilen = bhbZeilen(kr),
   pdf: (z: BhbZeile) => Uint8Array = () => PDF,
+  erzeugt = "",
 ): { name: string; bytes: Uint8Array }[] {
   const belege = zeilen.filter((z) => !z.ohneBeleg).map((z) => [`Belege/${z.nr}.pdf`, pdf(z)] as const);
-  return [{ name: "export.zip", bytes: zipSync({ "EXTF_Buchungsstapel.csv": bhbStapel(kr, zeilen), ...Object.fromEntries(belege) }) }];
+  return [{ name: "export.zip", bytes: zipSync({ "EXTF_Buchungsstapel.csv": bhbStapel(kr, zeilen, erzeugt), ...Object.fromEntries(belege) }) }];
 }
