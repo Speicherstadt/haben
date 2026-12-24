@@ -66,7 +66,7 @@ const angebotspositionen = z
   .max(200);
 
 const felder = {
-  kunde: z.uuid().nullable().optional().describe("ID des Kunden aus dem Werkzeug „kontakte“. Fehlt er, bleibt der Entwurf ohne Kunde"),
+  kundeId: z.uuid().nullable().optional().describe("ID des Kunden aus dem Werkzeug „kontakte“. Fehlt er, bleibt der Entwurf ohne Kunde"),
   datum: isoDate.optional().describe("Belegdatum JJJJ-MM-TT, Vorgabe heute"),
   leistungVon: isoDate.nullable().optional().describe("Beginn der Leistung oder der einzelne Leistungstag, JJJJ-MM-TT"),
   leistungBis: isoDate.nullable().optional().describe("Ende des Leistungszeitraums, JJJJ-MM-TT; bei einem einzelnen Tag weglassen"),
@@ -100,7 +100,7 @@ type Entwurf = z.output<z.ZodObject<typeof felder>> & { gueltigBis?: string; pos
 
 /** Feld der REST-API und sein Name in den Werkzeugen, für den Body und für die Fehlermeldungen der API */
 const API_FELDER = {
-  contactId: "kunde",
+  contactId: "kundeId",
   issueDate: "datum",
   serviceFrom: "leistungVon",
   serviceTo: "leistungBis",

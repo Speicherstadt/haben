@@ -35,5 +35,5 @@ export const decideOAuthConsent = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { approve, extra, ...params } = data;
     const owner = { id: context.user.id, signedInAt: context.user.signedInAt };
-    return { url: await decideAuthorization(params, owner, approve, Date.now(), extra) };
+    return { url: await decideAuthorization(params, owner, approve, extra) };
   });

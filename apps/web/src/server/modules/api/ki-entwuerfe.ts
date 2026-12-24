@@ -73,14 +73,23 @@ function apiRequest({ access, today }: WriteToolContext, fields: Pick<ApiRequest
 
 type Antwort = z.output<typeof invoiceSchema> | z.output<typeof quoteSchema>;
 
-/** Der Beleg aus der Antwort des Handlers; eine Ablehnung wird zur Meldung an den Assistenten, mit seinen Feldnamen */
+/** Fachliche Ablehnungen, deren Meldung einem Programm an der REST-API rät, mit dem, was der Assistent hier tun kann */
+const RAT_AM_FELD: Record<string, string> = {
+  contactId: "Kunde nicht gefunden. Such ihn mit „kontakte“; neue Kunden legt der Nutzer in Haben an.",
+  deducts: "Die Abzüge der Schlussrechnung passen nicht. Welche Abschlagsrechnungen sie abzieht, wählt der Nutzer in Haben.",
+  lines: "Eine Position ist der Abzug einer Abschlagsrechnung. Den setzt Haben selbst; nenne in „positionen“ nur die Leistung.",
+};
+
+function ablehnung({ code, message, issues }: z.output<typeof errorSchema>["error"]): string {
+  if (code === "validation_failed" && issues) return issues.map((i) => (i.path ? `${feldName(i.path)}: ${i.message}` : i.message)).join("; ");
+  if (code !== "unprocessable") return message;
+  // Sonst liegt es an einem Feld, das die Werkzeuge nicht kennen, etwa einem Gesamtrabatt des Inhabers
+  return RAT_AM_FELD[issues?.[0]?.path.split(".")[0] ?? ""] ?? `${message} Das lässt sich nur in Haben ändern.`;
+}
+
+/** Der Beleg aus der Antwort des Handlers; eine Ablehnung wird zur Meldung an den Assistenten */
 function belegAus(result: ApiResult): Antwort {
-  if (result instanceof Response || result.status >= 400) {
-    const { code, message, issues } = (result as { body: z.output<typeof errorSchema> }).body.error;
-    if (code === "validation_failed" && issues) throw new McpError(issues.map((i) => (i.path ? `${feldName(i.path)}: ${i.message}` : i.message)).join("; "));
-    // Fachlich abgelehnt wegen eines Felds, das die Werkzeuge nicht kennen, etwa ein Gesamtrabatt des Inhabers
-    throw new McpError(code === "unprocessable" && issues ? `${message} Das lässt sich nur in Haben ändern.` : message);
-  }
+  if (result instanceof Response || result.status >= 400) throw new McpError(ablehnung((result as { body: z.output<typeof errorSchema> }).body.error));
   return result.body as Antwort;
 }
 

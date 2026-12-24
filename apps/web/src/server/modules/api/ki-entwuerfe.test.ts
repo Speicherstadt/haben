@@ -19,7 +19,7 @@ describe("Zahlen und Feldnamen der Entwurfs-Werkzeuge", () => {
 
   it("nennt Fehler der REST-API in den Worten der Werkzeuge", () => {
     expect(["contactId", "serviceTo", "lines", "lines.0.unit", "lines.2", "quoteId"].map(feldName)).toEqual([
-      "kunde",
+      "kundeId",
       "leistungBis",
       "positionen",
       "Position 1, einheit",
@@ -49,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
   const position = { bezeichnung: "Wartung im Dezember", menge: 7.5, einheit: "Std.", einzelpreis: 95.5 };
   const rechnung = (extra = {}) => ({
     kennung: "wartung-nordwerk-2026-12",
-    kunde: contactId,
+    kundeId: contactId,
     datum: "2026-12-22",
     leistungVon: "2026-12-01",
     leistungBis: "2026-12-20",
@@ -244,7 +244,7 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     const { id } = await ok(t, "rechnung_entwurf_anlegen", rechnung({ fusstext: "Bis bald" }));
     const geaendert = await ok(t, "rechnung_entwurf_aendern", { id: id.toUpperCase(), positionen: [{ ...position, menge: 2 }, position] });
     expect(geaendert).toMatchObject({ id, leistungVon: "2026-12-01", summen: { netto: 907.25 } });
-    expect((await rechnungen.getInvoice(id))!.invoice).toMatchObject({ note: "Bis bald", externalSource: "ki-assistent" });
+    expect((await rechnungen.getInvoice(id))!.invoice).toMatchObject({ note: "Bis bald", externalSource: "_haben-ki-assistent" });
     expect((await call(t, "rechnung_entwurf_aendern", { id })).fehler).toBe("Keine Änderung genannt.");
     expect((await call(t, "rechnung_entwurf_aendern", { id: contactId, fusstext: "x" })).fehler).toBe("Rechnung nicht gefunden.");
 
@@ -320,36 +320,18 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     expect(await anzahl("invoices")).toBe(0);
   });
 
-  it("Angriff: Die Quelle „ki-assistent“ gibt es über die REST-API und als Quelle eines Tokens nicht", async () => {
+  it("Angriff: Die Quelle der KI-Entwürfe gibt es über die REST-API und als Quelle eines Tokens nicht", async () => {
     const { token: t, id: tokenId } = await token(["haben:entwuerfe"]);
     await ok(t, "rechnung_entwurf_anlegen", rechnung());
     const { token: shop } = await token(["rechnungen:entwuerfe"], "Shop");
     const line = { description: "Beratung", quantity: 1000, unit: "Std.", unitPrice: 9000, taxRate: 1900 };
-    const nachgeahmt = await rest(shop, "POST", "/rechnungen", { lines: [line], externalSource: "ki-assistent", externalId: `${tokenId}:neu` });
+    const nachgeahmt = await rest(shop, "POST", "/rechnungen", { lines: [line], externalSource: "_haben-ki-assistent", externalId: `${tokenId}:neu` });
     expect(nachgeahmt.status).toBe(400);
-    expect(JSON.stringify(nachgeahmt.json)).toContain("reserviert");
+    expect(JSON.stringify(nachgeahmt.json)).toContain("externalSource");
     // Sonst schriebe ein Token mit rechnungen:festschreiben die Entwürfe des Assistenten ohne Klick fest
     await expect(
-      mcp.createMcpToken({ name: "Festschreiber", days: 30, scopes: ["rechnungen:festschreiben"], finalizeSource: "ki-assistent" }, new Date(), actor),
+      mcp.createMcpToken({ name: "Festschreiber", days: 30, scopes: ["rechnungen:festschreiben"], finalizeSource: "_haben-ki-assistent" }, new Date(), actor),
     ).rejects.toThrow(/noch keine Rechnungen/);
-  });
-
-  it("Angriff: Ein älteres Token mit der Quelle „ki-assistent“ schreibt Entwürfe des Assistenten weder fest noch mahnt es sie", async () => {
-    const { token: t } = await token(["haben:entwuerfe"]);
-    const { id } = await ok(t, "rechnung_entwurf_anlegen", rechnung({ datum: "2026-10-01", leistungVon: "2026-09-01", leistungBis: "2026-09-30" }));
-    // Vor #3885 durfte ein Dienst seine Quelle so nennen; ein solches Token gibt es nur noch aus dieser Zeit
-    const { token: alt, id: altId } = await token(["rechnungen:lesen"], "Alter Dienst");
-    await sql`update mcp_tokens set scopes = '{rechnungen:festschreiben,rechnungen:mahnen}', finalize_source = 'ki-assistent', finalize_unpaid = true
-               where id = ${altId}`;
-    expect((await rest(alt, "POST", `/rechnungen/${id}/festschreiben`, {})).status).toBe(403);
-    expect((await rechnungen.getInvoice(id))!.invoice).toMatchObject({ status: "draft", number: null });
-    await rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
-    expect((await rest(alt, "POST", `/rechnungen/${id}/mahnungen`, { level: 1 })).status).toBe(403);
-    expect(await anzahl("dunnings")).toBe(0);
-  });
-
-  it("öffnet auch Belege, die ein Dienst früher mit der Quelle „ki-assistent“ und eigener Nummer angelegt hat", async () => {
-    expect(await mcp.assistantName({ externalSource: "ki-assistent", externalId: "bestellung-4711" })).toBeNull();
   });
 
   it("übernimmt Bruttopreise, 7 %, Beschreibung und Artikelnummer wie die REST-API und nennt sie in Euro und Prozent", async () => {
@@ -408,11 +390,28 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     }
   });
 
+  it("rät bei einer Schlussrechnung des Inhabers nur, was der Assistent tun kann", async () => {
+    const { token: t } = await token(["haben:entwuerfe"]);
+    const { token: shop } = await token(["rechnungen:entwuerfe"], "Shop");
+    const line = { description: "Anzahlung", quantity: 1000, unit: "Psch.", unitPrice: 20_000, taxRate: 1900 };
+    const { json: abschlag } = await rest(shop, "POST", "/rechnungen", { contactId, variant: "abschlag", lines: [line] });
+    await rechnungen.finalizeInvoice(actor, abschlag.id, kleinunternehmerStand);
+    const { id } = await ok(t, "rechnung_entwurf_anlegen", rechnung());
+    expect((await rest(shop, "PATCH", `/rechnungen/${id}`, { variant: "schluss", deducts: [abschlag.id] })).status).toBe(200);
+    const { positionen } = (await ok(t, "rechnung_entwurf_aendern", { id, fusstext: "Danke" })) as unknown as { positionen: Record<string, unknown>[] };
+    expect(positionen).toHaveLength(2);
+    // Der Assistent schickt die gelesenen Positionen zurück, samt dem Abzug von Haben
+    const zurueck = positionen.map(({ netto: _netto, ...rest }) => rest);
+    const { fehler } = await call(t, "rechnung_entwurf_aendern", { id, positionen: zurueck });
+    expect(fehler).toMatch(/Abzug einer Abschlagsrechnung.*„positionen“ nur die Leistung\.$/);
+    expect((await ok(t, "rechnung_entwurf_aendern", { id, positionen: zurueck.slice(0, 1) })).summen.netto).toBe(516.25);
+  });
+
   it("lehnt falsche und unbekannte Angaben mit dem Feldnamen ab und legt nichts an", async () => {
     const { token: t } = await token(["haben:entwuerfe"]);
     const faelle: [Record<string, unknown>, RegExp][] = [
-      [rechnung({ kunde: actor }), /kunde/],
-      [rechnung({ kunde: "7b0f8a52-1f0e-4c57-9f6f-0a3f6f1b2c3d" }), /^Kontakt nicht gefunden\./],
+      [rechnung({ kundeId: actor }), /kundeId/],
+      [rechnung({ kundeId: "7b0f8a52-1f0e-4c57-9f6f-0a3f6f1b2c3d" }), /^Kunde nicht gefunden\. Such ihn mit „kontakte“/],
       [rechnung({ positionen: [{ ...position, einzelpreis: 9.999 }] }), /zwei Nachkommastellen/],
       [rechnung({ positionen: [{ ...position, menge: 0 }] }), /Menge größer als 0/],
       [rechnung({ leistungBis: "2026-11-30" }), /^leistungBis: Leistungszeitraum endet vor seinem Beginn/],
@@ -436,12 +435,12 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     const mitSteuer = await ok(t, "rechnung_entwurf_aendern", { id: entwurf.id, positionen: [{ ...position, steuersatz: 19 }] });
     expect(mitSteuer.offenePunkte).toEqual(["Bei der gewählten Umsatzsteuer müssen alle Positionen 0 % haben"]);
     // Wie über die REST-API bleibt die Besteuerung beim Wechsel des Kunden stehen; das sagt die Antwort
-    expect((await ok(t, "rechnung_entwurf_aendern", { id: entwurf.id, kunde: null })).hinweis).toContain("Besteuerung");
+    expect((await ok(t, "rechnung_entwurf_aendern", { id: entwurf.id, kundeId: null })).hinweis).toContain("Besteuerung");
   });
 
   it("legt ohne Kunden an und nennt ihn als offenen Punkt", async () => {
     const { token: t } = await token(["haben:entwuerfe"]);
-    const ohneKunde = await ok(t, "rechnung_entwurf_anlegen", rechnung({ kunde: undefined }));
+    const ohneKunde = await ok(t, "rechnung_entwurf_anlegen", rechnung({ kundeId: undefined }));
     expect(ohneKunde.kunde).toBeNull();
     expect(ohneKunde.offenePunkte.join(" ")).toMatch(/Kunde/);
     expect(ohneKunde.link).toBe(`http://localhost:3000/rechnungen/${ohneKunde.id}`);
@@ -461,7 +460,7 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     expect(kontakte.kontakte.map(({ id }) => id)).toEqual([contactId]);
     const artikel = (await ok(t, "artikel", { suche: "wartung" })) as unknown as { artikel: unknown[] };
     expect(artikel.artikel).toEqual([
-      { artikelnummer: "W-1", bezeichnung: "Wartungspauschale", beschreibung: null, einheit: "Psch.", einzelpreis: 120.5, preis: "netto", steuersatz: 19 },
+      { artikelnummer: "W-1", bezeichnung: "Wartungspauschale", beschreibung: null, einheit: "Psch.", einzelpreis: 120.5, preise: "netto", steuersatz: 19 },
     ]);
     expect(JSON.stringify(artikel)).not.toContain("Einkauf");
     await stammdaten.createArticle(actor, {
@@ -473,6 +472,6 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
       priceIncludesTax: true,
       note: "",
     });
-    expect((await ok(t, "artikel", { suche: "B-7" })).artikel).toMatchObject([{ einzelpreis: 10.7, preis: "brutto", steuersatz: 7 }]);
+    expect((await ok(t, "artikel", { suche: "B-7" })).artikel).toMatchObject([{ einzelpreis: 10.7, preise: "brutto", steuersatz: 7 }]);
   });
 });

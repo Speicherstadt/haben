@@ -121,7 +121,6 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
         { response_type: "code", client_id: clientId, redirect_uri: CLAUDE, state, scope, code_challenge: challenge, code_challenge_method: "S256" },
         { id: actor, signedInAt: new Date() },
         true,
-        undefined,
         extra,
       ),
     );
