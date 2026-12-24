@@ -9,6 +9,8 @@ export interface ContactPersonOption {
   name: string;
   /** Persönliche Anrede für {anrede} in den Texten des Belegs (#3129); leer = „Guten Tag“ */
   anrede: string;
+  /** Standard für neue Belege (#3880) */
+  isDefault: boolean;
   deactivated: boolean;
 }
 
