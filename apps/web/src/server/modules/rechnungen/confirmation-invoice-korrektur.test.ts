@@ -257,4 +257,15 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung: Korrekture
     await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
     expect((await berechnet(confirmation.id)).final).toEqual({ 1: 5_000 });
   });
+
+  it("bei prozentualem Gesamtrabatt nimmt die Teilkorrektur Menge zurück (#3845)", async () => {
+    const confirmation = await bestaetigung({ lines: [lines[0]!], discount: { kind: "prozent", value: 1_000 } });
+    const rechnung = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+    await rechnungen.finalizeInvoice(actor, rechnung.id, kleinunternehmerStand);
+    const korrektur = await rechnungen.createCorrection(actor, rechnung.id, heute);
+    const input = await leererEntwurf(korrektur.id);
+    await rechnungen.updateDraft(actor, korrektur.id, { ...input, lines: [{ ...input.lines[0]!, quantity: 5_000 }] });
+    await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+    expect((await berechnet(confirmation.id)).final).toEqual({ 1: 5_000 });
+  });
 });

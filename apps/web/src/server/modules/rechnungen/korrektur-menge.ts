@@ -30,7 +30,7 @@ type Zeile = {
 const betrag = (z: Zeile) =>
   discountedLineAmount({ quantity: z.quantity, unitPrice: z.unitPrice, discount: discountFromColumns(z.discountPercent, z.discountAmount) });
 
-export interface Mengenaenderung {
+interface Mengenaenderung {
   invoiceId: string;
   position: number;
   /** in Tausendsteln, negativ = zurückgenommen */
@@ -45,7 +45,7 @@ function nachGesamtrabatt(beleg: Beleg, zeilen: Zeile[]): number {
 }
 
 /** Änderung je Rechnung und Position aus den Zeilen der Rechnungen und ihrer Korrekturen */
-export function mengenaenderungen(rechnungen: Beleg[], korrekturen: Beleg[], zeilen: Zeile[]): Mengenaenderung[] {
+function mengenaenderungen(rechnungen: Beleg[], korrekturen: Beleg[], zeilen: Zeile[]): Mengenaenderung[] {
   return korrekturen.flatMap((korrektur) => {
     const rechnung = rechnungen.find((r) => r.id === korrektur.correctsId)!;
     const [vorher, nachher] = [nachGesamtrabatt(rechnung, zeilen), nachGesamtrabatt(korrektur, zeilen)];
