@@ -64,7 +64,7 @@ export async function confirmSsoSession(userId: string) {
   if (proof.role !== "inhaber") await disableResponsibleTokens(tx, userId);
   if (previous && previous.role !== proof.role) await tx.delete(schema.session).where(eq(schema.session.userId, userId));
 
-  return { oidcIssuer: proof.issuer, ssoRole: proof.role, ssoCheckedAt: proof.checkedAt, ssoExpiresAt: proof.expiresAt };
+  return { oidcIssuer: proof.issuer, ssoRole: proof.role, ssoCheckedAt: proof.checkedAt, ssoExpiresAt: proof.expiresAt, ssoCompanies: proof.companies ?? null };
 }
 
 /**

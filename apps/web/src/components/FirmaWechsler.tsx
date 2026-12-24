@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { Firma } from "../lib/firmen.ts";
+import type { AndereFirma } from "../lib/firmen.ts";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 
@@ -7,7 +7,7 @@ import { Icon } from "./Icon.tsx";
 const SUCHE_AB = 20;
 
 /** Liste der anderen Firmen inkl. Suchfeld ab 20 Einträgen, gemeinsam für Seitenleiste und Flyout */
-export function FirmaListe({ andere }: { andere: Firma[] }) {
+export function FirmaListe({ andere }: { andere: AndereFirma[] }) {
   const [suche, setSuche] = useState("");
   const mitSuche = andere.length >= SUCHE_AB;
   const gesucht = suche.trim().toLocaleLowerCase("de");
@@ -44,7 +44,7 @@ export function FirmaListe({ andere }: { andere: Firma[] }) {
  * Die eigene Firma steht nicht darin, ihr Name steht unter „Haben“. Die Firmen sind Links im selben Tab, deshalb eine
  * Liste und kein `role="menu"`.
  */
-export function FirmaWechsler({ andere }: { andere: Firma[] }) {
+export function FirmaWechsler({ andere }: { andere: AndereFirma[] }) {
   const [open, setOpen] = useState(false);
   const [renderKey, setRenderKey] = useState(0);
   const root = useRef<HTMLDivElement>(null);

@@ -4215,6 +4215,13 @@
       "when": 1798126480180,
       "tag": "0601_bwa_plan_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 602,
+      "version": "7",
+      "when": 1798149281963,
+      "tag": "0602_sitzung_sso_firmen",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,7 @@ export interface GroupConfig {
 /** fehlt: kein Claim; ungueltig: kein Array aus Zeichenketten; keine: keine passende Gruppe; beide: beide Haben-Gruppen */
 export type GroupRejection = "fehlt" | "ungueltig" | "keine" | "beide";
 
-export type GroupDecision = { ok: true; role: Rolle } | { ok: false; reason: GroupRejection };
+export type GroupDecision = { ok: true; role: Rolle; groups: readonly string[] } | { ok: false; reason: GroupRejection };
 
 /**
  * Rolle aus den Gruppen der UserInfo-Antwort: exakt und groß-/kleinschreibungssensitiv, fremde Gruppen zählen nicht.
@@ -30,8 +30,8 @@ export function decideRole(profile: Record<string, unknown>, config: GroupConfig
   const inhaber = groups.includes(config.inhaber);
   const steuerberatung = groups.includes(config.steuerberatung);
   if (inhaber && steuerberatung) return { ok: false, reason: "beide" };
-  if (inhaber) return { ok: true, role: "inhaber" };
-  if (steuerberatung) return { ok: true, role: "steuerberatung" };
+  if (inhaber) return { ok: true, role: "inhaber", groups };
+  if (steuerberatung) return { ok: true, role: "steuerberatung", groups };
   return { ok: false, reason: "keine" };
 }
 
