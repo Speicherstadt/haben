@@ -102,4 +102,37 @@ describe.skipIf(!testDatabaseUrl)("TDD-Review #3950, Gegenproben: Auftragsdokume
     expect(progress.ignored).toEqual({ drafts: 4 });
     expect(progress.lexofficeOrders).toEqual({ imported: 0, known: 0, withoutPdf: 0, pdfNachgeholt: 0 });
   });
+
+  // Hinweis am Pull Request: Postgres nimmt in text und jsonb weder ein Nullbyte noch ein halbes Surrogatpaar an (wie bei den Artikeln, #3874)
+  describe("Zeichen, die Postgres nicht speichert", () => {
+    const KAPUTT = "\u0000";
+    const HALB = "\ud83d";
+    const speicherbar = (progress: LexofficeImportProgress) =>
+      sql`update lexoffice_imports set progress = ${JSON.stringify(progress)}::jsonb where id = ${importId}`;
+
+    it("im Text eines Dokuments: Es kommt ohne sie ins Archiv", async () => {
+      const mitZeichen = { ...QUOTATION, introduction: `Gern${KAPUTT} bieten wir an${HALB}:`, title: `An${KAPUTT}gebot` };
+      const progress = leer();
+      await lauf((path) => (path === `/quotations/${String(QUOTATION.id)}` ? json(mitZeichen) : undefined), progress, [eintrag(QUOTATION)]);
+      expect(progress.failed).toEqual([]);
+      expect(progress.lexofficeOrders).toMatchObject({ imported: 1 });
+      const [row] = await sql`select raw->>'introduction' as einleitung, raw->>'title' as titel from legacy_order_documents`;
+      expect(row).toEqual({ einleitung: "Gern bieten wir an\ufffd:", titel: "Angebot" });
+      await speicherbar(progress);
+    });
+
+    it("in der Belegnummer: Das Dokument kommt an, und ein offener Punkt dazu lässt sich speichern", async () => {
+      const nummer = `AG${KAPUTT}0001${HALB}`;
+      const mitZeichen = { ...QUOTATION, voucherNumber: nummer };
+      const progress = leer();
+      // Das erste Angebot kommt an, das zweite scheitert am Dokument (404) und steht mit seiner Nummer bei den offenen Punkten
+      await lauf((path) => (path === `/quotations/${String(QUOTATION.id)}` ? json(mitZeichen) : undefined), progress, [
+        eintrag(mitZeichen),
+        eintrag({ ...ZWEITES, voucherNumber: nummer }),
+      ]);
+      expect((await sql`select number from legacy_order_documents`).map((r) => r.number)).toEqual(["AG0001\ufffd"]);
+      expect(progress.failed.map((f) => f.number)).toEqual(["AG0001\ufffd"]);
+      await speicherbar(progress);
+    });
+  });
 });

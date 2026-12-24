@@ -13,3 +13,15 @@ export function fallbackName(voucher: Pick<LegacyVoucher, "number" | "lexofficeI
   const extension = role === "xml" ? "xml" : kind === "jpeg" ? "jpg" : (kind ?? "pdf");
   return `${base}.${extension}`;
 }
+
+const HALF_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+/**
+ * Derselbe Wert ohne Zeichen, die Postgres in text und jsonb ablehnt: Nullbytes entfernt, ein halbes Surrogatpaar als
+ * U+FFFD. Ein einziges in einem Text der Quelle oder in einem offenen Punkt ließe den Lauf sonst auf „läuft“ stehen.
+ */
+export function storable<T>(value: T): T {
+  return JSON.parse(
+    JSON.stringify(value, (_key, text: unknown) => (typeof text === "string" ? text.replaceAll("\u0000", "").replace(HALF_SURROGATE, "\ufffd") : text)),
+  ) as T;
+}
