@@ -1,6 +1,6 @@
 import type { BasisPoints, Cents } from "./money.ts";
 import type { TaxShare } from "./steueranteile.ts";
-import { euerKostenanteile } from "./euer-kostenanteile.ts";
+import { euerKostenanteile, saldierterKostenstand } from "./euer-kostenanteile.ts";
 import type { PostingLine } from "./posting.ts";
 
 /** Ein Betrag je KOST1; `null` ist die Gruppe ohne Kostenstelle */
@@ -23,6 +23,19 @@ export function nachKost1(betrag: Cents, gewichte: readonly Kost1Betrag[]): Kost
   );
   if (!teile) return [{ kost1: null, betrag }];
   return teile.map(({ kost1, betrag: anteil }) => ({ kost1, betrag: anteil }));
+}
+
+/**
+ * Wie nachKost1 für den Teil `zaehler / nenner` einer Korrektur. Hängt sie zu einem Satz nur die Kostenstelle um, heben sich ihre
+ * Erlöse dort auf: Ihre Summe 0 gibt dann kein Verhältnis vor, der Teil schon (#3909).
+ */
+export function korrekturNachKost1(betrag: Cents, gewichte: readonly Kost1Betrag[], zaehler: number, nenner: number): Kost1Betrag[] {
+  const umgehaengt = saldierterKostenstand(
+    gewichte.map((g) => ({ ...g, kost2: null })),
+    nenner,
+    zaehler,
+  );
+  return umgehaengt ? summeJeKost1(umgehaengt, betrag) : nachKost1(betrag, gewichte);
 }
 
 /**
@@ -137,6 +150,12 @@ function teileJeKost1(teile: readonly Kost1Teil[]): Kost1Teil[] {
   return [...jeKost1.values()].filter((t) => t.base !== 0 || t.tax !== 0);
 }
 
+const entgeltUndSteuer = (entgelt: readonly Kost1Betrag[], steuer: readonly Kost1Betrag[]) =>
+  teileJeKost1([
+    ...entgelt.map(({ kost1, betrag }) => ({ kost1, base: betrag, tax: 0 })),
+    ...steuer.map(({ kost1, betrag }) => ({ kost1, base: 0, tax: betrag })),
+  ]);
+
 /** Stände je Satz und KOST1 zusammengezählt */
 export function kost1Summe(...staende: readonly Kost1JeSatz[]): Kost1JeSatz {
   const saetze = new Set(staende.flatMap((stand) => [...stand.keys()]));
@@ -170,14 +189,31 @@ export interface Kost1Gewichte {
 
 /** Anteile nach Entgelt und Steuer je KOST1 geteilt, je Satz höchstens einer; ein Satz ohne Gewichte bleibt ganz ohne KOST1 */
 export const kost1Geteilt = (anteile: readonly TaxShare[], { entgelt, steuer }: Kost1Gewichte): Kost1JeSatz =>
+  new Map(anteile.map(({ rate, base, tax }) => [rate, entgeltUndSteuer(nachKost1(base, entgelt.get(rate) ?? []), nachKost1(tax, steuer.get(rate) ?? []))]));
+
+/**
+ * Entgelt und Steuer eines Belegs je Satz und KOST1, nach seinen Erlösen geteilt wie in invoicePosting. Hängt eine Korrektur zu
+ * einem Satz nur die Kostenstelle um, trägt jede KOST1 die Steuer auf ihren Erlös (korrekturNachKost1).
+ */
+export const kost1DesBelegs = (taxes: readonly TaxShare[], erloese: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>, korrektur: boolean): Kost1JeSatz =>
   new Map(
-    anteile.map(({ rate, base, tax }) => [
-      rate,
-      teileJeKost1([
-        ...nachKost1(base, entgelt.get(rate) ?? []).map((t) => ({ kost1: t.kost1, base: t.betrag, tax: 0 })),
-        ...nachKost1(tax, steuer.get(rate) ?? []).map((t) => ({ kost1: t.kost1, base: 0, tax: t.betrag })),
-      ]),
-    ]),
+    taxes.map(({ rate, base, tax }) => {
+      const g = erloese.get(rate) ?? [];
+      const geteilt = (betrag: Cents, zaehler: number) => (korrektur ? korrekturNachKost1(betrag, g, zaehler, 10_000) : nachKost1(betrag, g));
+      return [rate, entgeltUndSteuer(geteilt(base, 10_000), geteilt(tax, rate))];
+    }),
+  );
+
+/**
+ * Die Gewichte, zu jedem Satz mit einem Erlös ohne KOST1 in `belege` um „ohne KOST1“ mit Betrag 0 ergänzt. So halten folgeKost1
+ * und kost1WieRest Beträge ohne KOST1 nicht für Altbestand bis v0.18, wenn nur die Korrektur eine Position ohne KOST1 hat.
+ */
+export const mitErloesOhneKost1 = (
+  gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
+  belege: readonly Kost1JeSatz[],
+): Map<BasisPoints, readonly Kost1Betrag[]> =>
+  new Map(
+    [...gewichte].map(([rate, g]) => [rate, belege.some((beleg) => beleg.get(rate)?.some(({ kost1 }) => !kost1)) ? [...g, { kost1: null, betrag: 0 }] : g]),
   );
 
 /** Ein gebuchter Stand als Gewichte, etwa für die Erstattung nach einem Storno */

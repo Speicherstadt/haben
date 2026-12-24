@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { FAELLE, type Fall, kost1Korrektur } from "./test-kost1-korrektur.ts";
-import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
+import { FAELLE, type Fall, kost1Korrektur, minus, PV } from "./test-kost1-korrektur.ts";
+import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
  * Skonto, Forderungsausfall, Bareinnahme und Aufheben, wenn eine Korrektur die Position einer Kostenstelle zurücknimmt (#3909):
@@ -85,6 +85,36 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach einer erstatteten Korrektur mindert nur, was bleibt",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 59_500, "2026-09-05");
+      await zahle(await korrektur(id), -11_900, "2026-09-20");
+      await skonto(id, 11_900, "2026-10-05");
+      await zahle(id, 59_500, "2026-10-06");
+      expect(await steuer()).toEqual({ faellig: { PV: 17_100 }, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
+  // Welchen Teil des Skontos der zurückgenommene Satz trägt, regelt #3906; seine Kostenstelle behält er
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03" && f.leistung === null))(
+    "$versteuerung: Skonto nach einer Korrektur, die einen ganzen Steuersatz zurücknimmt, bleibt bei der Kostenstelle",
+    async (fall) => {
+      await firma(fall);
+      const sieben = { netto: 10_000, satz: 700 as const, kost1: "PV" as const };
+      const id = await rechnung([PV, sieben]);
+      await zahle(id, 59_500, "2026-09-05");
+      await zahle(await korrektur(id, [minus(sieben)]), -10_700, "2026-09-20");
+      await skonto(id, 11_900, "2026-10-05");
+      const { faellig, nichtFaellig } = await steuer();
+      expect({ ...faellig, ...nichtFaellig }).not.toHaveProperty("ohne");
+    },
+    60_000,
+  );
+
+  it.each(FAELLE)(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Forderungsausfall des Rests nach einer Teilzahlung",
     async (fall) => {
       const { id } = await angezahlt(fall);
@@ -128,6 +158,31 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
+    "$versteuerung, Leistung $leistung: Bankabgleich mit abgezogener Korrektur und Skonto, dann aufgehoben",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      const korrekturId = await korrektur(id);
+      const transactionId = await umsatz(u, 107_100, "2026-10-05");
+      const { allocateWithRest } = await import("../bank/allocation-rest.ts");
+      await allocateWithRest(actor, {
+        transactionId,
+        offen: 107_100,
+        target: { kind: "invoice", invoiceId: id },
+        rest: "skonto",
+        korrekturen: [korrekturId],
+      });
+      expect(await steuer()).toEqual({ faellig: { PV: 17_100 }, nichtFaellig: {} });
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId} limit 1`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-08");
+      await verrechne(id, korrekturId, 11_900);
+      await zahle(id, 119_000, "2026-10-10");
+      expect(await steuer()).toEqual({ faellig: { PV: 19_000 }, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
     "$versteuerung, Leistung $leistung: Bareinnahmen vor und nach der Verrechnung",
     async (fall) => {
       await firma(fall);
@@ -153,6 +208,24 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
       await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-10", "Auftrag geplatzt");
       const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
       await zahle(storno.id, -119_000, "2026-10-12");
+      expect(await steuer()).toEqual(NICHTS);
+    },
+    60_000,
+  );
+
+  // Die Zahlung nach dem Skonto gleicht aus, dass es nur „PV“ gemindert hat; ohne das Skonto muss auch das wieder weg
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
+    "$versteuerung, Leistung $leistung: Skonto bei offener Korrektur aufgehoben, dann Storno und Erstattung",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await korrektur(id);
+      await skonto(id, 11_900, "2026-10-05");
+      await zahle(id, 59_500, "2026-10-06");
+      const [zeile] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
+      await u.bank.reverseWriteOff(actor, zeile!.id, "2026-10-07");
+      const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
+      await zahle(storno.id, -59_500, "2026-10-12");
       expect(await steuer()).toEqual(NICHTS);
     },
     60_000,

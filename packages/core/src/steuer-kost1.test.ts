@@ -4,12 +4,15 @@ import { istSteuerkonto } from "./steuerkonten.ts";
 import {
   folgeKost1,
   type Kost1Betrag,
+  kost1DesBelegs,
   kost1Geteilt,
   type Kost1JeSatz,
   kost1Negiert,
   kost1Summe,
   kost1WieRest,
   kost1Zuwachs,
+  korrekturNachKost1,
+  mitErloesOhneKost1,
   nachKost1,
   steuerzeilen,
   summeJeKost1,
@@ -403,5 +406,71 @@ describe("kost1WieRest", () => {
     const pv = { kost1: "PV", betrag: 100_000 };
     expect(kost1WieRest(summe, alt, new Map([[1900, [pv]]]))).toEqual(new Map());
     expect(kost1WieRest(summe, alt, new Map([[1900, [pv, { kost1: null, betrag: 10_000 }]]]))).toEqual(alt);
+  });
+});
+
+describe("Korrektur, die zu einem Satz nur die Kostenstelle umhängt (#3909)", () => {
+  // −100,01 € ohne KOST1, dafür 60,00 € bei „A“ und 40,01 € bei „B“
+  const erloese: Kost1Betrag[] = [
+    { kost1: null, betrag: -10_001 },
+    { kost1: "A", betrag: 6_000 },
+    { kost1: "B", betrag: 4_001 },
+  ];
+  const taxes = [
+    { rate: 1900, base: 0, tax: 0 },
+    { rate: 700, base: -5_000, tax: -350 },
+  ];
+  const je = new Map([
+    [1900, erloese],
+    [700, [{ kost1: "A", betrag: -5_000 }]],
+  ]);
+
+  it("jede KOST1 trägt die Steuer auf ihren Erlös, zusammen 0", () => {
+    const stand = kost1DesBelegs(taxes, je, true);
+    expect(stand.get(1900)).toEqual(
+      expect.arrayContaining([
+        { kost1: null, base: -10_001, tax: -1_900 },
+        { kost1: "A", base: 6_000, tax: 1_140 },
+        { kost1: "B", base: 4_001, tax: 760 },
+      ]),
+    );
+    expect(stand.get(700)).toEqual([{ kost1: "A", base: -5_000, tax: -350 }]);
+  });
+
+  it("an einer Rechnung bleibt es ohne Steuer, wie sie gebucht ist", () => {
+    expect(kost1DesBelegs(taxes, je, false).get(1900)).toEqual([]);
+  });
+
+  it("ein Teil der Korrektur hängt denselben Teil um, sonst teilt die Summe wie nachKost1", () => {
+    const halb = korrekturNachKost1(0, erloese, 1, 2);
+    expect(summe(halb)).toBe(0);
+    expect(halb.find(({ kost1 }) => kost1 === "A")).toEqual({ kost1: "A", betrag: 3_000 });
+    const gewichte = erloese.slice(1);
+    expect(korrekturNachKost1(634, gewichte, 1, 2)).toEqual(nachKost1(634, gewichte));
+  });
+});
+
+describe("mitErloesOhneKost1 (#3909)", () => {
+  const gewichte = new Map([[1900, [{ kost1: "A", betrag: 10_000 }]]]);
+  const nurA: Kost1JeSatz = new Map([[1900, [{ kost1: "A", base: 10_000, tax: 1_900 }]]]);
+  const korrektur: Kost1JeSatz = new Map([[1900, [{ kost1: null, base: 2_000, tax: 380 }]]]);
+  const rest: Kost1JeSatz = new Map([
+    [
+      1900,
+      [
+        { kost1: "A", base: 5_000, tax: 950 },
+        { kost1: null, base: 2_000, tax: 380 },
+      ],
+    ],
+  ]);
+  const anteile = [{ rate: 1900, base: 7_000, tax: 1_330 }];
+
+  it("ein Rest ohne KOST1 zählt, wenn ein Beleg einen Erlös ohne KOST1 hat", () => {
+    expect(kost1WieRest(anteile, rest, mitErloesOhneKost1(gewichte, [nurA, korrektur]))).toEqual(rest);
+  });
+
+  it("sonst ist er Altbestand, und die Gewichte bleiben gleich", () => {
+    expect(mitErloesOhneKost1(gewichte, [nurA])).toEqual(gewichte);
+    expect(kost1WieRest(anteile, rest, mitErloesOhneKost1(gewichte, [nurA])).size).toBe(0);
   });
 });

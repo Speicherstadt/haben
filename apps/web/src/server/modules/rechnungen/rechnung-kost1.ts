@@ -13,12 +13,13 @@ import {
   type Kost1Betrag,
   kost1AlsGewichte,
   kost1Anteile,
-  kost1Geteilt,
+  kost1DesBelegs,
   kost1WieRest,
   type Kost1JeSatz,
   kost1Negiert,
   kost1Summe,
-  nachKost1,
+  korrekturNachKost1,
+  mitErloesOhneKost1,
   paidTaxShares,
   type TaxShare,
 } from "@haben/core";
@@ -28,10 +29,10 @@ import { invoicePaymentGroup } from "./advance-payment-group.ts";
 import { family } from "./advance-vat-kette.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 import { gebuchteAusbuchungen, gebuchteUmbuchungen, gebuchteZahlungen, satzZumErloesSchluessel } from "./kost1-gebucht.ts";
-import { hatKorrektur, offeneKorrekturen } from "./offene-korrekturen.ts";
+import { korrekturenVon } from "./offene-korrekturen.ts";
 import { verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-steuermix.ts";
 
-type Gewichte = Map<BasisPoints, Kost1Betrag[]>;
+type Gewichte = Map<BasisPoints, readonly Kost1Betrag[]>;
 
 /**
  * Die Erlöse der Rechnung je Satz und KOST1, wie ihre eigene Buchung sie trägt: Zeilen auf Erlös- und Anlagenabgangskonten
@@ -57,35 +58,32 @@ async function buchungsErloese(q: Db | Tx, invoiceId: string): Promise<Map<Basis
   return gewichte;
 }
 
-/** Die Umsatzsteuer je Satz nach den Erlösen geteilt, wie die Buchung des Belegs sie trägt (invoicePosting) */
-export const steuerNachErloesen = (taxes: readonly TaxShare[], erloese: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Gewichte =>
-  new Map(taxes.map(({ rate, tax }) => [rate, nachKost1(tax, erloese.get(rate) ?? [])]));
-
 /**
  * Erlöse und Umsatzsteuer der Rechnung je Satz und KOST1 nach ihren Verrechnungen, wie der Steuermix (mixeNachVerrechnungen,
  * #877): Eine Verrechnung nimmt den Anteil der Gegenrechnung weg, geteilt nach deren Erlösen, eine Aufhebung gibt ihn zurück.
  * Ohne diesen Schritt teilte die Zahlung den Rest einer Rechnung nach Erlösen, die die Korrektur schon zurückgenommen hat.
- * Mit `samtOffenen` gelten auch die offenen Korrekturen als verrechnet, für eine Ausbuchung: Sie bucht nur aus, was danach
- * bleibt (ausbuchbarerRest).
+ * Mit `alleKorrekturen` geht jede Korrektur ganz ab, auch offen oder erstattet, für eine Ausbuchung: Sie mindert nur, was dem
+ * Kunden nach den Korrekturen berechnet bleibt.
  */
-export async function gewichteNachVerrechnungen(q: Db | Tx, invoiceId: string, samtOffenen = false): Promise<{ entgelt: Gewichte; steuer: Gewichte }> {
+export async function gewichteNachVerrechnungen(q: Db | Tx, invoiceId: string, alleKorrekturen = false): Promise<{ entgelt: Gewichte; steuer: Gewichte }> {
   const weg = verrechnetJeGegenrechnung(await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q));
-  if (samtOffenen) for (const { id, open } of await offeneKorrekturen(invoiceId, q)) weg.set(id, (weg.get(id) ?? 0) - open);
-  const totals = await invoiceTotalsById([invoiceId, ...weg.keys()], q);
+  const ganz = alleKorrekturen ? await korrekturenVon([invoiceId], q) : [];
+  const totals = await invoiceTotalsById([...new Set([invoiceId, ...weg.keys(), ...ganz])], q);
+  for (const id of ganz) weg.set(id, -totals.get(id)!.gross);
   const entgelt = await buchungsErloese(q, invoiceId);
-  const steuer = steuerNachErloesen(totals.get(invoiceId)!.taxes, entgelt);
-  const minus = (gewichte: Gewichte, rate: BasisPoints, betrag: number, erloese: Kost1Betrag[]) =>
-    gewichte.set(rate, [...(gewichte.get(rate) ?? []), ...nachKost1(-betrag, erloese)]);
+  const steuer = new Map(kost1AlsGewichte(kost1DesBelegs(totals.get(invoiceId)!.taxes, entgelt, false)).steuer);
   for (const [id, betrag] of weg) {
     const gegen = totals.get(id);
     if (!gegen?.gross) continue;
     const erloese = await buchungsErloese(q, id);
+    const eigene = kost1AlsGewichte(kost1DesBelegs(gegen.taxes, erloese, true));
+    const minus = (gewichte: Gewichte, rate: BasisPoints, anteil: number, teile: readonly Kost1Betrag[]) =>
+      gewichte.set(rate, [...(gewichte.get(rate) ?? []), ...korrekturNachKost1(-anteil, teile, -betrag, gegen.gross)]);
     // Auch ein Satz, den erst die Korrektur einführt (#3862): Seine Erlöse stehen nur in ihrer Buchung
     for (const { rate, base, tax } of paidTaxShares(gegen, betrag)) {
-      const eigene = erloese.get(rate);
-      if (!eigene) continue;
-      minus(entgelt, rate, base, eigene);
-      minus(steuer, rate, tax, eigene);
+      if (!erloese.has(rate)) continue;
+      minus(entgelt, rate, base, eigene.entgelt.get(rate) ?? []);
+      minus(steuer, rate, tax, eigene.steuer.get(rate) ?? []);
     }
   }
   return { entgelt, steuer };
@@ -132,16 +130,19 @@ export async function rechnungKost1(
   if (!traegtKost1(entgelt)) return undefined;
   const korrigiert = await korrigierteRechnungen(q, invoiceId);
   if (!korrigiert) return folgeKost1(entgelt, vorher, anteile);
+  const { rest, belege } = await offenJeKost1(q, korrigiert);
+  const gewichte = mitErloesOhneKost1(entgelt, belege);
   const gruppe = await invoicePaymentGroup(invoiceId, q);
   const gebucht = kost1Summe(await gebuchteZahlungen(q, gruppe), await gebuchteAusbuchungen(q, sql`invoice_id in ${gruppe}`));
-  const eigene = folgeKost1(entgelt, vorher, anteile, { steuerGewichte: steuer, gebucht });
-  return new Map([...eigene, ...kost1WieRest(anteile, await offenJeKost1(q, korrigiert), entgelt)]);
+  const eigene = folgeKost1(gewichte, vorher, anteile, { steuerGewichte: steuer, gebucht });
+  return new Map([...eigene, ...kost1WieRest(anteile, rest, gewichte)]);
 }
 
 /**
- * Die KOST1-Teile eines Skontos oder Forderungsausfalls, sonst wie rechnungKost1. Nach einer Korrektur, verrechnet oder offen,
- * trägt eine Ausbuchung nur ihren Anteil an dem, was danach bleibt; Zahlungen gleicht sie nicht aus, frühere Ausbuchungen
- * schon, wie bei den Sätzen (erfasstVorAusbuchung). `ganzerRest`: Bei Ist räumt sie „Umsatzsteuer nicht fällig“ je KOST1 ganz.
+ * Die KOST1-Teile eines Skontos oder Forderungsausfalls, sonst wie rechnungKost1. Nach einer Korrektur, ob offen, verrechnet oder
+ * erstattet, trägt eine Ausbuchung nur ihren Anteil an dem, was danach bleibt; Zahlungen gleicht sie nicht aus, frühere
+ * Ausbuchungen schon, wie bei den Sätzen (erfasstVorAusbuchung). Bleibt zu einem Satz nichts, gilt der Stand nach den
+ * Verrechnungen. `ganzerRest`: Bei Ist räumt sie „Umsatzsteuer nicht fällig“ je KOST1 ganz.
  */
 export async function ausbuchungKost1(
   q: Db | Tx,
@@ -152,34 +153,44 @@ export async function ausbuchungKost1(
 ): Promise<Kost1JeSatz | undefined> {
   const gruppe = await korrigierteRechnungen(q, invoiceId);
   if (!gruppe) return rechnungKost1(q, invoiceId, vorher, anteile);
-  const { entgelt, steuer } = await gewichteNachVerrechnungen(q, invoiceId, true);
+  const [davor, danach] = [await gewichteNachVerrechnungen(q, invoiceId), await gewichteNachVerrechnungen(q, invoiceId, true)];
+  const bleibt = (rate: BasisPoints) => danach.entgelt.get(rate)?.reduce((summe, { betrag }) => summe + betrag, 0) !== 0;
+  const mitRest = (alle: Gewichte, rest: Gewichte): Gewichte => new Map([...alle, ...[...rest].filter(([rate]) => bleibt(rate))]);
+  const [entgelt, steuer] = [mitRest(davor.entgelt, danach.entgelt), mitRest(davor.steuer, danach.steuer)];
   if (!traegtKost1(entgelt)) return undefined;
+  const { rest, belege } = await offenJeKost1(q, gruppe);
+  const gewichte = mitErloesOhneKost1(entgelt, belege);
   const gebucht = await gebuchteAusbuchungen(q, sql`invoice_id in ${gruppe}`);
-  const eigene = folgeKost1(entgelt, kost1Anteile(gebucht), anteile, { steuerGewichte: steuer, gebucht });
-  return ganzerRest ? new Map([...eigene, ...kost1WieRest(anteile, await offenJeKost1(q, gruppe), entgelt)]) : eigene;
+  const eigene = folgeKost1(gewichte, kost1Anteile(gebucht), anteile, { steuerGewichte: steuer, gebucht });
+  return ganzerRest ? new Map([...eigene, ...kost1WieRest(anteile, rest, gewichte)]) : eigene;
 }
 
 /** Die Rechnung des Belegs samt denen, die sie ersetzt; ohne Korrektur undefined, dann bucht jede Folgebuchung wie bisher */
 async function korrigierteRechnungen(q: Db | Tx, invoiceId: string): Promise<string[] | undefined> {
   const [beleg] = await q.select({ correctsId: schema.invoices.correctsId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
   const rechnungen = await invoicePaymentGroup(beleg?.correctsId ?? invoiceId, q);
-  return (await hatKorrektur(rechnungen, q)) ? rechnungen : undefined;
+  return (await korrekturenVon(rechnungen, q)).length > 0 ? rechnungen : undefined;
 }
 
-/** Was von den Rechnungen samt ihren Korrekturen und Stornos je KOST1 weder ausgebucht noch als bezahlt gemeldet ist (Ist) */
-async function offenJeKost1(q: Db | Tx, rechnungen: readonly string[]): Promise<Kost1JeSatz> {
+/** Ob der Beleg eine Korrektur ist oder eine storniert: Nur sie hängen Umsätze auf eine andere KOST1 um (kost1DesBelegs) */
+export const vonKorrektur = (beleg: Belegart, belege: readonly Belegart[]) =>
+  beleg.kind === "korrektur" || belege.some((b) => b.id === beleg.correctsId && b.kind === "korrektur");
+type Belegart = Pick<typeof schema.invoices.$inferSelect, "id" | "kind" | "correctsId">;
+
+/**
+ * Die Rechnungen samt ihren Korrekturen und Stornos je KOST1 (`belege`) und was davon weder ausgebucht noch als bezahlt gemeldet
+ * ist (`rest`, Ist)
+ */
+async function offenJeKost1(q: Db | Tx, rechnungen: readonly string[]): Promise<{ rest: Kost1JeSatz; belege: Kost1JeSatz[] }> {
   const ketten = await Promise.all(rechnungen.map((id) => family(id, q)));
-  const ids = [...new Set(ketten.flat().map((beleg) => beleg.id))];
+  const alle = [...new Map(ketten.flat().map((beleg) => [beleg.id, beleg])).values()];
+  const ids = alle.map(({ id }) => id);
   const totals = await invoiceTotalsById(ids, q);
-  const gebucht = await Promise.all(
-    ids.map(async (id) => {
-      const { taxes } = totals.get(id)!;
-      const entgelt = await buchungsErloese(q, id);
-      return kost1Geteilt(taxes, { entgelt, steuer: steuerNachErloesen(taxes, entgelt) });
-    }),
+  const belege = await Promise.all(
+    alle.map(async (beleg) => kost1DesBelegs(totals.get(beleg.id)!.taxes, await buchungsErloese(q, beleg.id), vonKorrektur(beleg, alle))),
   );
   const erledigt = [await gebuchteAusbuchungen(q, sql`invoice_id in ${ids}`), await gebuchteZahlungen(q, ids), await gebuchteUmbuchungen(q, ids)];
-  return kost1Summe(...gebucht, ...erledigt.map((stand) => kost1Negiert(stand)!));
+  return { rest: kost1Summe(...belege, ...erledigt.map((stand) => kost1Negiert(stand)!)), belege };
 }
 
 /**

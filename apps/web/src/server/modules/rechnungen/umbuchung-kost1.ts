@@ -7,10 +7,12 @@ import {
   type Kost1JeSatz,
   kost1AlsGewichte,
   kost1Anteile,
+  kost1DesBelegs,
   kost1Geteilt,
   kost1Negiert,
   kost1Summe,
   kost1WieRest,
+  mitErloesOhneKost1,
   paidTaxShares,
   type TaxShare,
 } from "@haben/core";
@@ -20,7 +22,7 @@ import { advancePayments } from "./advance-payments.ts";
 import type { Kette } from "./advance-vat-kette.ts";
 import type { ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { gebuchteAusbuchungen, gebuchteUmbuchungen } from "./kost1-gebucht.ts";
-import { ausbuchungKost1, erloeseJeKost1, gewichteNachVerrechnungen, steuerNachErloesen } from "./rechnung-kost1.ts";
+import { ausbuchungKost1, erloeseJeKost1, gewichteNachVerrechnungen, vonKorrektur } from "./rechnung-kost1.ts";
 import { nettoErloesPositionen } from "./rechnungs-kostenstellen.ts";
 import { paidByTarget } from "./zahlungsstand.ts";
 
@@ -29,11 +31,10 @@ type Teilung = (stand: readonly TaxShare[], shares: readonly TaxShare[]) => Kost
 const minus = (stand: Kost1JeSatz) => kost1Negiert(stand)!;
 
 /** Erlöse und Steuer eines Belegs aus seinen Positionen: Seine eigene Buchung folgt beim Festschreiben erst nach der Umbuchung */
-async function eigeneErloese(q: Db | Tx, { totals, neu }: Kette, beleg: Kette["original"]): Promise<Kost1JeSatz> {
+async function eigeneErloese(q: Db | Tx, { totals, neu, invoices }: Kette, beleg: Kette["original"]): Promise<Kost1JeSatz> {
   const summen = totals.get(beleg.id)!;
   const positionen = await nettoErloesPositionen(q, beleg, summen, neu?.invoice.id === beleg.id ? neu.lines : undefined);
-  const entgelt = erloeseJeKost1(positionen, summen.taxes) ?? new Map();
-  return kost1Geteilt(summen.taxes, { entgelt, steuer: steuerNachErloesen(summen.taxes, entgelt) });
+  return kost1DesBelegs(summen.taxes, erloeseJeKost1(positionen, summen.taxes) ?? new Map(), vonKorrektur(beleg, invoices));
 }
 
 /** Skonto und Forderungsausfall der Kette je KOST1, samt der Ausbuchung, deren eigene Buchung nach der Umbuchung folgt */
@@ -105,14 +106,13 @@ async function gehalten(q: Db | Tx, kette: Kette): Promise<Kost1JeSatz> {
  * es auch bei Ist die Erlöse: Eine Zahlung kann vor der Verrechnung gekommen sein und noch nach den alten geteilt sein.
  * Sonderumsätze mit eigener Rechnung im Plan (ManagedAdvancePlan.postingChanges) sind Anzahlungen und tragen keine KOST1.
  */
-async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette): Promise<Kost1JeSatz> {
+async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[]): Promise<Kost1JeSatz> {
   if (plan.kind === "refund") return gehalten(q, kette);
   const ausgebucht = await ausbuchungen(
     q,
     kette.invoices.map((i) => i.id),
   );
-  const erloese = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
-  const entgelt = kost1Summe(...erloese, minus(ausgebucht));
+  const entgelt = kost1Summe(...belege, minus(ausgebucht));
   if (kette.ausgefuehrt) return kost1Summe(entgelt, await gehalten(q, kette));
   const bezahlt = kost1Summe(await vereinnahmt(q, kette), minus(ausgebucht));
   return new Map([...bezahlt, ...kost1WieRest(kost1Anteile(bezahlt), entgelt)]);
@@ -127,11 +127,13 @@ export async function umbuchungKost1(q: Db | Tx, plan: ManagedAdvancePlan, gewic
   if (gewichte.size === 0) return () => undefined;
   const { kette, original } = plan;
   if (!kette?.korrekturen.some((k) => k.kind === "korrektur")) return (stand, shares) => folgeKost1(gewichte, stand, shares);
-  const fertig = await ziel(q, plan, kette);
+  const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
+  const fertig = await ziel(q, plan, kette, belege);
+  const zuordenbar = mitErloesOhneKost1(gewichte, belege);
   const gebucht = [await gebuchteUmbuchungen(q, [original.id])];
   return (stand, shares) => {
     const fehlt = kost1Summe(fertig, ...gebucht.map(minus));
-    const teile: Kost1JeSatz = new Map([...folgeKost1(gewichte, stand, shares), ...kost1WieRest(shares, fehlt, gewichte)]);
+    const teile: Kost1JeSatz = new Map([...folgeKost1(gewichte, stand, shares), ...kost1WieRest(shares, fehlt, zuordenbar)]);
     gebucht.push(teile);
     return teile;
   };

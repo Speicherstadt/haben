@@ -24,8 +24,8 @@ export async function offeneKorrekturen(invoiceId: string, q: Db | Tx = db): Pro
   return rows.map((row) => ({ id: row.id, open: invoiceOpen({ ...row, paid: paid.get(row.id) ?? 0, cancelled: false }) })).filter(({ open }) => open < 0);
 }
 
-/** Ob eine der Rechnungen festgeschrieben korrigiert ist */
-export async function hatKorrektur(invoiceIds: readonly string[], q: Db | Tx = db): Promise<boolean> {
-  const [korrektur] = await q.select({ id: schema.invoices.id }).from(schema.invoices).where(festgeschrieben(invoiceIds)).limit(1);
-  return korrektur !== undefined;
+/** Alle festgeschriebenen Korrekturen der Rechnungen, ob offen, verrechnet oder erstattet */
+export async function korrekturenVon(invoiceIds: readonly string[], q: Db | Tx): Promise<string[]> {
+  const rows = await q.select({ id: schema.invoices.id }).from(schema.invoices).where(festgeschrieben(invoiceIds));
+  return rows.map(({ id }) => id);
 }
