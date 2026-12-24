@@ -49,3 +49,10 @@ it("neu --basis übernimmt den gemeinsamen Caddy einer anderen Basis nicht", asy
   expect((await t.lauf(...andere, "--eigener-proxy")).status).toBe(0);
   expect(t.unit("haben-proxy-caddy")).toBe(vorher);
 });
+
+it("ein gleichzeitiges neu für denselben Namen räumt Units und Schlüssel des anderen nicht weg", async () => {
+  const ergebnisse = await Promise.all([neu("firma1"), neu("firma1")]);
+  expect(ergebnisse.map((r) => r.status).toSorted()).toEqual([0, 1]);
+  expect(t.dateien()).toContain("haben-firma1-app.container");
+  expect(t.z.secrets.has("haben-firma1-encryption-key")).toBe(true);
+});

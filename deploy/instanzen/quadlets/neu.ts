@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { exklusiv } from "../betriebszustand.ts";
 import { abbrechen, type Kontext } from "../kontext.ts";
 import { APP_ROLLE, base64, CREATEUSER, einrichtungscode, hex, zuFirmen } from "../neu.ts";
 import { caddyBlock, domainImCaddy, netzFuer } from "../proxy.ts";
@@ -108,7 +109,6 @@ async function pruefeFrei(k: Kontext, a: NeuAngaben, units: Units, secrets: Iter
 }
 
 async function anlegen(k: Kontext, a: NeuAngaben, dir: string, units: Units, secrets: Map<string, string>): Promise<void> {
-  await mkdir(k.basis, { recursive: true });
   await mkdir(quadletDir(k), { recursive: true });
   await mkdir(timerDir(k), { recursive: true });
   const neu = await mkdtemp(join(k.basis, `.neu-${a.name}-`));
@@ -192,6 +192,12 @@ export async function neu(k: Kontext, a: NeuAngaben): Promise<void> {
   pruefeQuadletName(a.name);
   await pruefeBasis(k, a);
   await pruefePodman(k);
+  await mkdir(k.basis, { recursive: true });
+  // Sonst räumte ein zweites neu für denselben Namen beim Abbruch die Units und Secrets des ersten weg
+  await exklusiv(k, a.name, () => anlegenUndStarten(k, a));
+}
+
+async function anlegenUndStarten(k: Kontext, a: NeuAngaben): Promise<void> {
   const dir = join(k.basis, a.name);
   const version = a.version ?? (await neuesteVersion(k));
   const { secrets, appPasswort } = zugang(a);
