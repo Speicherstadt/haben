@@ -68,6 +68,22 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
+  // 59,00 € Skonto sind 9,42 € Umsatzsteuer, 8,56 € bei „PV“ und 0,86 € bei „LEHRE“; der Rest folgt der Korrektur
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
+    "$versteuerung, Leistung $leistung: Skonto vor der Korrektur, diese teils verrechnet und teils erstattet",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await skonto(id, 5_900, "2026-09-04");
+      await zahle(id, 119_100, "2026-09-05");
+      const korrekturId = await korrektur(id);
+      await verrechne(id, korrekturId, 5_900);
+      await zahle(korrekturId, -6_000, "2026-10-05");
+      expect(await steuer()).toEqual({ faellig: { PV: 18_144, LEHRE: -86 }, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
   it.each(FAELLE)(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Forderungsausfall des Rests nach einer Teilzahlung",
     async (fall) => {
