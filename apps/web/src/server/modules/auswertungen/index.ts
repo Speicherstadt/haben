@@ -62,7 +62,7 @@ export {
 export { taxTypeOf } from "./altbestand-steuerart.ts";
 export { lastStapelYear, legacyTakeoverCutoff, startInHaben, TakeoverError } from "./altbestand-stichtag.ts";
 export { bwaBericht, bwaWarum, bwaZeileDetails, type BwaBericht, type BwaGruppe, type BwaKennzahlen, type BwaVorgang, type BwaZeileWerte } from "./bwa.ts";
-export { bwaForm01Anlagen, bwaForm01Konten, type BwaForm01Anlage, type BwaForm01Konto } from "./bwa-form01.ts";
+export { bwaForm01Details, type BwaForm01Anlage, type BwaForm01Konto } from "./bwa-form01.ts";
 export { bwaDatei, bwaExport, type BwaAuswahl, type BwaDatei } from "./bwa-export.ts";
 export { kostenstellenBericht } from "./kostenstellen-bericht.ts";
 export { betriebeBericht } from "./betriebe-bericht.ts";
@@ -74,4 +74,4 @@ export { betriebeUstZahlungen, ustZahlungenZumEinfrieren, type BetriebeUstZahlun
 export { sphaerenBericht } from "./sphaeren-bericht.ts";
 export { kundenBericht, zahlungsdauern, type KundenBericht, type KundenZeile } from "./kunden.ts";
 export { euerAusJournal, type EuerJournal } from "./euer-journal.ts";
-export { offenerPosten, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
+export { offenerPosten, zeilenfolge, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
