@@ -795,6 +795,29 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select description, arbeitskosten from articles`).toEqual([{ description: "Jahreslizenz", arbeitskosten: false }]);
   });
 
+  it("überträgt den Arbeitsanteil eines Artikels (#3620)", async () => {
+    await testinstanz();
+    await sql`update articles set arbeitskosten = true, arbeitsanteil_prozent = 6000`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select arbeitskosten, arbeitsanteil_prozent, arbeitsanteil_betrag from articles`).toEqual([
+      { arbeitskosten: true, arbeitsanteil_prozent: 6000, arbeitsanteil_betrag: null },
+    ]);
+  });
+
+  it("liest eine Datei der Version 38: Artikel ohne Arbeitsanteil zählen ganz (#3620)", async () => {
+    await testinstanz();
+    await sql`update articles set arbeitskosten = true, arbeitsanteil_prozent = 6000`;
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const articles = inhalt.articles.map((artikel: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(artikel).filter(([feld]) => !feld.startsWith("arbeitsanteil"))),
+    );
+    const alt = withChecksum({ ...inhalt, version: 38, articles });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select arbeitskosten, arbeitsanteil_prozent from articles`).toEqual([{ arbeitskosten: true, arbeitsanteil_prozent: null }]);
+  });
+
   it("liest eine Datei der Version 5: Kontakte ohne Adresszusatz bekommen einen leeren (#914)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();

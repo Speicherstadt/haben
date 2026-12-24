@@ -69,6 +69,19 @@ describe("Vorschau im Editor (#2084)", () => {
     expect(gerendert.at(-1)!.lines.map((line) => line.textAfter)).toEqual(["Termin nach Absprache", ""]);
   });
 
+  it("gibt den Arbeitsanteil einer Position mit ans Blatt (#3620)", () => {
+    gerendert.length = 0;
+    const arbeitsanteil = { kind: "prozent", value: 6000 };
+    const input = { kind: "rechnung", lines: [zeile("Wartung", { arbeitskosten: true, arbeitsanteil }), zeile("Anfahrt")] } as unknown as Parameters<
+      typeof InvoiceEditorPreview
+    >[0]["input"];
+    renderToStaticMarkup(createElement(InvoiceEditorPreview, { input, alreadyPaid: false, revision: null, design: draftOf() }));
+    expect(gerendert.at(-1)!.lines).toMatchObject([
+      { arbeitskosten: true, arbeitsanteil },
+      { arbeitskosten: false, arbeitsanteil: null },
+    ]);
+  });
+
   it("setzt das Blatt mit den ungespeicherten Änderungen samt Probe der Schrift", () => {
     gerendert.length = 0;
     const input = { kind: "rechnung", lines: [zeile("Gestaltung")] } as unknown as Parameters<typeof InvoiceEditorPreview>[0]["input"];
