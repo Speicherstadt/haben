@@ -73,6 +73,7 @@ Haben bucht nichts und nennt den Grund, wenn
 - bei **Ist-Versteuerung** Umsätze über Debitorenkonten laufen: Der Export sagt nicht, welche Zahlung zu welchem Umsatz gehört, und in der Voranmeldung fehlte der Umsatz,
 - eine Buchung in ein abgeschlossenes Jahr oder einen gemeldeten Monat fällt,
 - du laut Firmendaten Kleinunternehmer bist, der Export aber Umsatz- oder Vorsteuer bucht,
+- er Umsatzsteuer für die Zeit vom 01.07. bis 31.12.2020 bucht, in der 16 und 5 % galten: Archiviere dieses Jahr nur,
 - ein Steuerschlüssel nicht eindeutig ist oder ein Grundstücksgeschäft meint (521 und 522, Kz 73/74).
 
 Den Haken setzen kann, wer in Haben buchen darf (Rolle Inhaber).

@@ -17,7 +17,7 @@ interface Zeile {
   sachverhalt?: string;
 }
 
-function stapel(zeilen: Zeile[], skr = "03"): ReturnType<typeof parseDatevBuchungsstapel> {
+function stapel(zeilen: Zeile[], skr = "03", jahr = "2025"): ReturnType<typeof parseDatevBuchungsstapel> {
   const kopf = Array.from({ length: 30 }, () => "");
   Object.assign(kopf, {
     0: "EXTF",
@@ -25,10 +25,10 @@ function stapel(zeilen: Zeile[], skr = "03"): ReturnType<typeof parseDatevBuchun
     2: "21",
     3: "Buchungsstapel",
     4: "12",
-    12: "20250101",
+    12: `${jahr}0101`,
     13: "4",
-    14: "20250101",
-    15: "20251231",
+    14: `${jahr}0101`,
+    15: `${jahr}1231`,
     21: "EUR",
     26: skr,
   });
@@ -171,6 +171,31 @@ describe("DATEV-Buchungsstapel als Journal", () => {
     const zeilen = Object.keys(konten).map((gegen) => ({ betrag: "100,00", konto: bank, gegen, nummer: gegen }));
     const j = datevJournal(stapel(zeilen, skr), { kontenrahmen });
     expect(Object.fromEntries(j.rc.map((b) => [b.womit.wert, b.vorschlag]))).toEqual(konten);
+  });
+
+  // § 28 Abs. 1 und 2 UStG: 16 und 5 % statt 19 und 7 %
+  it.each([
+    ["Steuerschlüssel", { konto: "1200", gegen: "4930", bu: "9" }],
+    ["Automatikkonto", { konto: "1200", gegen: "8400", sh: "S" }],
+    ["§ 13b", { konto: "1200", gegen: "4964", bu: "511" }],
+  ] as const)("lehnt vom 01.07. bis 31.12.2020 ab, was mit den Sätzen von heute gerechnet würde: %s", (_, zeile) => {
+    const tage = ["3006", "0107", "3112"];
+    const s = stapel(
+      tage.map((datum, i) => ({ betrag: "119,00", ...zeile, datum, nummer: String(i + 1) })),
+      "03",
+      "2020",
+    );
+    const j = datevJournal(s, { kontenrahmen: "SKR03" });
+    expect(j.probleme).toEqual([
+      expect.stringMatching(/^Buchung 2020\/2 \(Zeile 4\): .*16 und 5 %.*§ 28/),
+      expect.stringMatching(/^Buchung 2020\/3 \(Zeile 5\)/),
+    ]);
+    // Rechnung vom Januar 2021 über eine Leistung im Dezember 2020
+    const januar = stapel([{ betrag: "119,00", ...zeile, datum: "0501", nummer: "4" }], "03", "2021");
+    januar.bookings[0]!.raw.Leistungsdatum = "15122020";
+    expect(datevJournal(januar, { kontenrahmen: "SKR03" }).probleme).toEqual([expect.stringMatching(/^Buchung 2021\/4/)]);
+    const ohneSteuer = stapel([{ betrag: "119,00", konto: "1200", gegen: "1360", datum: "0110", nummer: "1" }], "03", "2020");
+    expect(datevJournal(ohneSteuer, { kontenrahmen: "SKR03" }).probleme).toEqual([]);
   });
 
   // Umbuchung zwischen zwei Erlöskonten mit Automatik (8400 mit 19 %, 8300 mit 7 %): DATEV teilt auf beiden Seiten ab, jede
