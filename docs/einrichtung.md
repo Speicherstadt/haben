@@ -184,7 +184,7 @@ Die App ist dieselbe Seite wie im Browser und speichert nichts auf dem Gerät zw
 
 Ein Kurzbefehl in Apples App **Kurzbefehle** schickt PDFs und Fotos aus dem Teilen-Menü über die [REST-API](api.md#belege) an Haben, ohne weitere App. Die Belege stehen danach unter „Zu prüfen“; gebucht wird nichts.
 
-1. **Token:** In Haben unter **Einstellungen › KI-Assistenten und API** ein [Token](api.md#einrichten) mit eigenem Namen wie „iPhone“ anlegen, als Recht nur **Belege** → *Hochladen*.
+1. **Token:** In Haben unter **Einstellungen › KI-Assistenten und API** ein [Token](api.md#einrichten) mit eigenem Namen wie „iPhone“ anlegen, als Recht nur **Belege** → *Hochladen*. Stell dazu **Buchhaltung lesen** unter **KI-Assistent (MCP)** auf *Aus*; vorgewählt ist *Lesen*.
 2. **Kurzbefehl:** In **Kurzbefehle** einen neuen Kurzbefehl anlegen, in den Details **Im Share-Sheet anzeigen** einschalten und als Eingabe nur **Bilder** und **PDF-Dateien** annehmen.
 3. **Wiederholen mit jedem** über die Eingabe des Kurzbefehls hinzufügen. Die API nimmt eine Datei je Anfrage; so gehen auch mehrere geteilte Dateien nacheinander.
 4. In der Wiederholung **Inhalte von URL abrufen**, unter **Mehr anzeigen**:
@@ -196,13 +196,13 @@ Ein Kurzbefehl in Apples App **Kurzbefehle** schickt PDFs und Fotos aus dem Teil
     | Header | `Authorization` mit dem Wert `Bearer hb_…` (dein Token) |
     | Haupttext anfordern | **Formular**, darin ein Feld vom Typ **Datei** mit dem Schlüssel `datei` und dem Wert **Objekt wiederholen** |
 
-5. Danach **Wörterbuchwert abrufen** mit dem Schlüssel `error.message` und eine Aktion **Wenn**: Hat der Wert einen Inhalt, zeigt **Mitteilung anzeigen** ihn, unter **Sonst** einen eigenen Text wie „Beleg ist in Haben“.
+5. Noch in der Wiederholung **Wörterbuchwert abrufen** mit dem Schlüssel `id` und eine Aktion **Wenn**: Hat der Wert einen Inhalt, ist der Beleg angekommen, und **Mitteilung anzeigen** sagt das mit einem eigenen Text wie „Beleg ist in Haben“. Unter **Sonst** holt ein zweites **Wörterbuchwert abrufen** den Schlüssel `error.message`, und **Mitteilung anzeigen** zeigt „Nicht angekommen“ und diesen Wert.
 
 Zum Teilen wählst du in Mail, Dateien, Fotos oder einer anderen App **Teilen** und den Namen des Kurzbefehls.
 
-- **Fehler:** Lehnt Haben die Datei ab, steht der Grund in der Mitteilung, etwa „Kein gültiges API-Token“ bei einem falschen, abgelaufenen oder widerrufenen Token. Ein Token gilt höchstens ein Jahr; danach legst du ein neues an und trägst es im Kurzbefehl ein.
+- **Fehler:** Lehnt Haben die Datei ab, steht der Grund in der Mitteilung, etwa „Kein gültiges API-Token“ bei einem falschen, abgelaufenen oder widerrufenen Token. Ohne Grund hat nicht Haben geantwortet, etwa weil der Server gerade neu startet. Ein Token gilt je nach Wahl 30 Tage, 90 Tage oder ein Jahr; danach legst du ein neues an und trägst es im Kurzbefehl ein.
 - **Schon vorhanden:** Dieselbe Datei legt Haben nicht doppelt ab, der Kurzbefehl meldet sie trotzdem als angekommen.
-- **Sicherheit:** Das Token steht im Kurzbefehl im Klartext. Gib den Kurzbefehl nicht weiter, auch nicht als Link, und widerrufe das Token, wenn das Gerät verloren geht. Mit *Hochladen* liest ein Token auch die Liste der Belege, aber keine Dateien.
+- **Sicherheit:** Das Token steht im Kurzbefehl im Klartext, mit iCloud auf allen Geräten deiner Apple-ID. Gib den Kurzbefehl nicht weiter, auch nicht als Link, und widerrufe das Token, wenn ein Gerät verloren geht. Mit *Hochladen* liest ein Token auch alle Belege mit Lieferant, Beträgen und Kontierung, nur ihre Dateien nicht.
 
 ## Firmendaten
 
