@@ -197,6 +197,8 @@ function McpBereichZeile({
   busy: boolean;
   onChange: (bereich: RestBereich, stufe: "aus" | TokenScope) => void;
 }) {
+  const hinweisId = useId();
+  const hinweis = leseHinweis(selected, MCP_BEREICH);
   return (
     <div className="token-rechte-gruppe">
       <h3 className="token-rechte-kopf">KI-Assistent (MCP)</h3>
@@ -206,8 +208,11 @@ function McpBereichZeile({
             <span className="token-matrix-bereich">{MCP_BEREICH.label}</span>
             <span className="small muted">
               Für Claude Code, Claude Desktop oder lokale Modelle. „Entwürfe“ legt Rechnungen und Angebote nur als Entwurf an. Festschreiben, Versenden und
-              Buchen bleiben bei dir.
+              Buchen bleiben bei dir. Den Abruf der Bankumsätze erlaubst du unter „Weitere Rechte“.
             </span>
+            <div className="field-hint" id={hinweisId} aria-live="polite">
+              {hinweis}
+            </div>
           </div>
           <Segmented
             label="KI-Assistent (MCP)"
@@ -215,6 +220,7 @@ function McpBereichZeile({
             value={bereichStufe(selected, MCP_BEREICH)}
             onChange={(stufe) => onChange(MCP_BEREICH, stufe)}
             disabled={busy}
+            describedBy={hinweis ? hinweisId : undefined}
           />
         </div>
       </div>

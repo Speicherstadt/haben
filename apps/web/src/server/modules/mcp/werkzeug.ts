@@ -29,6 +29,8 @@ export interface McpTool<Shape extends z.ZodRawShape = z.ZodRawShape> extends We
 export interface McpWriteTool<Shape extends z.ZodRawShape = z.ZodRawShape> extends Werkzeug<Shape> {
   /** „aendern“ überschreibt Vorhandenes; Clients fragen dann eher nach (destructiveHint) */
   schreibt: "anlegen" | "aendern";
+  /** Spricht dabei mit einem fremden Dienst, etwa der Bank (openWorldHint) */
+  fremdsystem?: true;
   run: (args: z.infer<z.ZodObject<Shape>>, context: WriteToolContext) => Promise<unknown>;
 }
 

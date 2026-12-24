@@ -22,7 +22,7 @@ import {
 import { TokenAnlegen } from "./McpTokenAnlegen.tsx";
 
 /** Kurzstatus des zugeklappten Abschnitts „Weitere Rechte“ ohne aktives Recht */
-const UEBERSICHT = "Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
+const UEBERSICHT = "Bankabruf, Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
 
 describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
   test("jeder Scope aus TOKEN_SCOPES ist genau einmal in der Oberfläche abgebildet", () => {
@@ -112,7 +112,7 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
 
   test("das eingeschlossene Lesen in der Oberfläche ist dasselbe wie auf dem Server (hasScope)", () => {
     for (const recht of ERWEITERTE_RECHTE) {
-      for (const bereich of REST_BEREICHE) {
+      for (const bereich of [MCP_BEREICH, ...REST_BEREICHE]) {
         const lesen = bereich.stufen[1]!.value as TokenScope;
         expect(bereichStufe(new Set([recht.scope]), bereich), `${recht.scope} und ${lesen}`).toBe(hasScope([recht.scope], lesen) ? lesen : "aus");
       }
@@ -125,10 +125,11 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
       "belege:bearbeiten",
       "belege:buchen",
       "belege:dateien",
+      "haben:bankabruf",
       "rechnungen:festschreiben",
       "rechnungen:mahnen",
     ]);
-    for (const bereich of REST_BEREICHE) {
+    for (const bereich of [MCP_BEREICH, ...REST_BEREICHE]) {
       const lesen = bereich.stufen[1]!.value as TokenScope;
       const haken = einschliessend.filter((recht) => recht.liest === lesen).map((recht) => recht.scope);
       for (const stufe of bereich.stufen) {
@@ -191,7 +192,7 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
 
   test("hält je Bereich der Matrix eine leere Live-Region für die Folge eines Hakens unter „Weitere Rechte“ bereit", () => {
     const html = renderToStaticMarkup(createElement(TokenAnlegen, { quellen: [], busy: false, onCreate: async () => true }));
-    expect(html.match(/<div class="field-hint" id="[^"]+" aria-live="polite"><\/div>/g)).toHaveLength(REST_BEREICHE.length);
+    expect(html.match(/<div class="field-hint" id="[^"]+" aria-live="polite"><\/div>/g)).toHaveLength([MCP_BEREICH, ...REST_BEREICHE].length);
   });
 
   test("sperrt rechnungen:festschreiben ohne externe Quellen und gibt es mit Quellen frei", () => {

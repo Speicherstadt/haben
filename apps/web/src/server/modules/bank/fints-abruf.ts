@@ -235,6 +235,13 @@ export function fintsAbrufen(actor: string, id: string, today = todayInGermany()
   return abrufStarten(actor, id, today, true, ausloeser);
 }
 
+/** Abruf auf Wunsch, aber ohne jemanden vor dem Browser (KI-Assistent, #3886): eine nötige TAN endet wie im Hintergrund mit dem Status „tan“ */
+export async function fintsAbrufenOhneTan(actor: string, id: string, today = todayInGermany()): Promise<Extract<FintsSchritt, { art: "fertig" }>> {
+  const schritt = await abrufStarten(actor, id, today, false, "hand");
+  if (schritt.art !== "fertig") throw new Error("Der Abruf ohne TAN endete mit einer Rückfrage der Bank");
+  return schritt;
+}
+
 /**
  * Abruf im Hintergrund (Scheduler, je Verbindung höchstens alle 20 Stunden): aktive Verbindungen, deren letzter Versuch lange genug her ist. Ein Fehlschlag zählt als Versuch,
  * damit der nächste erst am nächsten Tag kommt; nach „tan“ oder „fehler“ wartet die Verbindung auf die Person.

@@ -22,7 +22,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 export class McpError extends UserError {}
 
 /**
- * Rechte eines Tokens. haben:lesen und haben:entwuerfe gelten für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
+ * Rechte eines Tokens. haben:lesen, haben:entwuerfe und haben:bankabruf gelten für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
  * übrigen für die REST-API. Gebucht wird über ein Token nur mit eigenen Rechten: rechnungen:festschreiben schreibt
  * Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben gewählt wird, samt Buchung, und versendet sie
  * (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch unbezahlte; belege:buchen bucht Belege ohne Klick mit
@@ -32,6 +32,7 @@ export class McpError extends UserError {}
 export const TOKEN_SCOPES = [
   "haben:lesen",
   "haben:entwuerfe",
+  "haben:bankabruf",
   "kontakte:lesen",
   "kontakte:schreiben",
   "mandate:lesen",
@@ -71,6 +72,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "haben:lesen": "KI-Assistent (MCP): Buchhaltung lesen",
   "haben:entwuerfe":
     "KI-Assistent (MCP): Buchhaltung lesen, Entwürfe für Rechnungen und Angebote anlegen und die selbst angelegten ändern; Festschreiben, Versenden und Löschen bleiben in Haben",
+  "haben:bankabruf": "KI-Assistent (MCP): Buchhaltung lesen und den Abruf der Bankumsätze starten; TAN, Zuordnen und Buchen bleiben in Haben",
   "kontakte:lesen": "API: Kontakte lesen",
   "kontakte:schreiben": "API: Kontakte lesen, anlegen und ändern",
   "mandate:lesen": "API: SEPA-Lastschriftmandate der Kunden mit Kontoinhaber und IBAN lesen",
@@ -111,6 +113,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
 /** Ein Recht schließt ein anderes mit ein: wer schreiben darf, darf auch lesen */
 const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "haben:entwuerfe": "haben:lesen",
+  "haben:bankabruf": "haben:lesen",
   "kontakte:schreiben": "kontakte:lesen",
   "mandate:schreiben": "mandate:lesen",
   "rechnungen:entwuerfe": "rechnungen:lesen",

@@ -27,6 +27,17 @@ export interface AbrufprotokollSeite {
 
 const HOECHSTENS = 500;
 
+/** Beginn des jüngsten Laufs einer Verbindung, auch eines gescheiterten: `lastSyncAt` nennt nur den letzten gelungenen */
+export async function letzterAnlauf(verbindungId: string): Promise<Date | null> {
+  const [zeile] = await db
+    .select({ gestartetAm: schema.abrufLaeufe.gestartetAm })
+    .from(schema.abrufLaeufe)
+    .where(eq(schema.abrufLaeufe.verbindungId, verbindungId))
+    .orderBy(desc(schema.abrufLaeufe.gestartetAm))
+    .limit(1);
+  return zeile?.gestartetAm ?? null;
+}
+
 /** Läufe für das Protokoll, neueste zuerst; `before` lädt bei „Mehr anzeigen“ ältere nach */
 export async function listAbrufLaeufe(filter: AbrufprotokollFilter = {}): Promise<AbrufprotokollSeite> {
   const bedingungen = [

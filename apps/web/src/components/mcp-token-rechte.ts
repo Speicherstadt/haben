@@ -176,6 +176,14 @@ export interface ErweitertesRecht {
 /** Kritischere oder quellenbezogene Rechte, im EinklappAbschnitt abgesetzt von den Standard-Bereichen */
 export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   {
+    scope: "haben:bankabruf",
+    label: "Bankabruf starten (KI-Assistent)",
+    kurz: "Bankabruf",
+    zeilenLabel: "KI-Assistent (MCP): Bankabruf",
+    liest: "haben:lesen",
+    hint: "Holt neue Umsätze wie „Jetzt abrufen“ unter Bank. TANs und Zugangsdaten gibst du nur in Haben ein, zuordnen und buchen kann der Assistent nicht.",
+  },
+  {
     scope: "rechnungen:festschreiben",
     label: "Entwürfe festschreiben & versenden",
     kurz: "Festschreiben",
@@ -263,7 +271,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   },
 ];
 
-const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
+const WEITERE_RECHTE_UEBERSICHT = "Bankabruf, Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
 
 /** Alle in der Oberfläche abgebildeten Scopes (mit etwaigen Doppelten, damit der Vollständigkeitstest sie findet) */
 export function alleAbgebildetenScopes(): TokenScope[] {

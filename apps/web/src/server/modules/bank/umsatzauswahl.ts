@@ -143,6 +143,16 @@ export function bestaetigungFuer(
   return { input: { kind, transactionId, amount, ...kost1Id }, text: directBookingLabel(kind, rechtsform) + zusatz };
 }
 
+function buchungsartText(
+  art: DirectSuggestion | undefined,
+  rechtsform: Parameters<typeof directBookingLabel>[1],
+  kontenrahmen: Parameters<typeof kategorieAnzeige>[1],
+): string | null {
+  if (!art) return null;
+  if (art.kind === "kategorie" || art.kind === "aufladung") return art.kategorie ? kategorieAnzeige(art.kategorie, kontenrahmen) : null;
+  return directBookingLabel(art.kind, rechtsform);
+}
+
 /**
  * Umsätze, die nur nach ihrem Text ein Kartenausgleich wären, weil die Gegenbuchung fehlt (#521): Wie in der Detailansicht
  * gilt dann das Gelernte, etwa die Jahresgebühr zur Kreditkarte.
@@ -189,17 +199,17 @@ export async function mitHinweisen(
     umsatze.filter((row) => !row.duplicateConfirmed && !row.duplicatePending && !row.neutralized && !row.privat && row.open !== 0),
   );
   const mitVorschlaegen = umsatze.map((row) => {
-    if (row.duplicateConfirmed) return { ...row, suggestion: null, bestaetigung: null, hint: "bestaetigteDublette" as const };
-    if (row.duplicatePending) return { ...row, suggestion: null, bestaetigung: null, hint: "dublette" as const };
-    if (row.neutralized) return { ...row, suggestion: null, bestaetigung: null, hint: "verrechnet" as const };
+    if (row.duplicateConfirmed) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "bestaetigteDublette" as const };
+    if (row.duplicatePending) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "dublette" as const };
+    if (row.neutralized) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "verrechnet" as const };
     // Gekennzeichnete Umsätze auf privaten Konten sind erledigt, ohne gebucht zu sein (#1088): nicht „Offen"
-    if (row.privat) return { ...row, suggestion: null, bestaetigung: null, hint: "privat" as const };
-    if (row.open === 0) return { ...row, suggestion: null, bestaetigung: null, hint: "zugeordnet" as const };
+    if (row.privat) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "privat" as const };
+    if (row.open === 0) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "zugeordnet" as const };
     // Dieselbe Referenz auf der Bank und beim Dienstleister (#1949): Ein Beleg oder eine gelernte Kategorie gehört zur Zahlung im
     // Konto des Dienstleisters und buchte den Aufwand hier ein zweites Mal. Ein Privatkonto gegenüber bleibt in der Detailansicht
     const gegen = ueberReferenz.get(row.id);
     if (gegen && aufKontoAngeboten("geldtransit", gegen.konto.purpose))
-      return { ...row, suggestion: null, bestaetigung: geldtransitBestaetigung(row.id, gegen.gegenbuchung.id, gegen.konto), hint: "vorschlag" as const };
+      return { ...row, suggestion: null, buchungsart: null, bestaetigung: geldtransitBestaetigung(row.id, gegen.gegenbuchung.id, gegen.konto), hint: "vorschlag" as const };
     const current = own.find((account) => account.id === row.bankAccountId);
     const konto = konten.find((k) => k.id === row.bankAccountId);
     const purpose = konto?.purpose ?? "geschaeft";
@@ -223,6 +233,8 @@ export async function mitHinweisen(
       ...row,
       bestaetigung,
       suggestion: match ? { type: match.item.type, number: match.item.number, partyName: match.item.partyName } : null,
+      /** Worum es im Vorschlag ohne Rechnung und Beleg geht, auch wenn er sich nicht ohne Weiteres bestätigen lässt */
+      buchungsart: hasSuggestion && !match ? buchungsartText(direct && !direct.requiresCounterpart ? direct : gelerntErlaubt, rechtsform, kontenrahmen) : null,
       hint: hasSuggestion
         ? ("vorschlag" as const)
         : row.open !== row.amount
