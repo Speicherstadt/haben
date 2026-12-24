@@ -145,8 +145,10 @@ export const DURCHLAEUFE = {
   "belege-steuern-kategorien": 101,
   // „So wird gebucht“ vor dem Übernehmen aus einem Fremdsystem (#3743): eigener Server, damit fremdrechnung nicht länger wird (e2e/dauern.ts)
   "fremdrechnung-vorschau": 102,
+  // Standardkonto der Bankseite (#3755): braucht mehrere Konten, die der Grundbestand nicht hat
+  "bank-standardkonto": 103,
   // Kreditkarte und easybank-Import (#3864) aus belege-steuern-bank getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
-  "belege-steuern-karte": 103,
+  "belege-steuern-karte": 104,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 

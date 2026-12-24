@@ -4072,8 +4072,15 @@
     {
       "idx": 581,
       "version": "7",
-      "when": 1798066822565,
-      "tag": "0581_easybank_dubletten",
+      "when": 1798066499602,
+      "tag": "0581_bank_standardkonto",
+      "breakpoints": true
+    },
+    {
+      "idx": 582,
+      "version": "7",
+      "when": 1798079530201,
+      "tag": "0582_easybank_dubletten",
       "breakpoints": true
     }
   ]
