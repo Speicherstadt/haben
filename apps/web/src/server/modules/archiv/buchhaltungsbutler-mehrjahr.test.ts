@@ -81,4 +81,29 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: Export über zwei Jahre i
       expect(strFromU8(dateien["lexoffice/originale/datev/EXTF_Buchungsstapel.csv"]!)).toContain("EXTF");
     }
   });
+
+  // Wirtschaftsjahr Juli bis Juni: Die Kennung trägt das Kalenderjahr, in dem der Zeitraum des Exports beginnt
+  it("legt bei abweichendem Wirtschaftsjahr einen Beleg aus einem Teilzeitraum nicht noch einmal ab", async () => {
+    await sql`update company set rechtsform = 'gmbh', wirtschaftsjahr_beginn = 7`;
+    const { bhbExport, bhbStapel } = await import("../datenimport/bhb-testexport.ts");
+    const zeilen = [
+      { nr: 1, datum: "2024-09-10", betrag: "119,00", gegen: "4930", bu: "9" },
+      { nr: 2, datum: "2025-02-14", betrag: "238,00", gegen: "4930", bu: "9" },
+    ];
+    const exportAb = (von: string, auswahl: typeof zeilen) => {
+      const [kopf, ...rest] = strFromU8(bhbStapel("SKR03", auswahl)).split("\r\n");
+      const felder = kopf!.split(";");
+      Object.assign(felder, { 12: '"20240701"', 14: `"${von}"`, 15: '"20250630"' });
+      const dateien = unzipSync(bhbExport("SKR03", auswahl)[0]!.bytes);
+      dateien["EXTF_Buchungsstapel.csv"] = new TextEncoder().encode([felder.join(";"), ...rest].join("\r\n"));
+      return [{ name: "export.zip", bytes: zipSync(dateien) }];
+    };
+    const ganz = exportAb("20240701", zeilen);
+    await bb.startBuchhaltungsbutlerImport("test-user", ganz);
+    const teil = exportAb("20250101", zeilen.slice(1));
+    await expect(bb.previewBbExport(teil)).rejects.toThrow(/2024\/2/);
+    await expect(bb.startBuchhaltungsbutlerImport("test-user", teil)).rejects.toThrow(/2024\/2/);
+    await bb.startBuchhaltungsbutlerImport("test-user", ganz);
+    expect((await sql`select lexoffice_id from lexoffice_vouchers order by 1`).map((r) => r.lexoffice_id)).toEqual(["booking/2024/1", "booking/2024/2"]);
+  });
 });
