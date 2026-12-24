@@ -355,7 +355,11 @@ Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank.md#direkt-buchen) und Bare
 
 Zahlungen, Skonto, Forderungsausfall und Kursdifferenzen einer Rechnung teilen nur die Steuerzeilen und Bemessungsgrundlagen ohne Betrag nach denselben Erlösen, ebenso die Umsatzsteuer erhaltener Anzahlungen mit festgeschriebener Schlussrechnung. Eine verrechnete Korrektur mindert die Erlöse um ihre eigenen, bei Skonto und Forderungsausfall auch eine offene oder erstattete. Erlösschmälerung, Forderungsverlust und Kursdifferenz tragen keine KOST1. So steht „Umsatzsteuer nicht fällig“ je KOST1 nach der vollen Zahlung auf 0.
 
-Gibt eine Korrektur Umsatz ohne Kostenstelle eine KOST1 oder nimmt sie sie ihm, trägt ihre Buchung mit und ohne die KOST1 die Umsatzsteuer auf den jeweiligen Erlös, auch wenn sie zusammen null ist. Nimmt sie zum Beispiel 100,00 € zu 19 % ohne Kostenstelle zurück, berechnet sie bei `LEHRE` neu und mindert zugleich eine Position zu 7 %, stehen zu 19 % −19,00 € ohne Kostenstelle und 19,00 € bei `LEHRE`. Bei Bilanzierung mit Leistungsdatum trägt nur die fällige Umsatzsteuer die KOST1. Ältere Versionen haben die Umsatzsteuer dabei gelassen, wo sie war; diese Buchungen ändert Haben nicht. Von einer KOST1 auf eine andere hängt eine Korrektur keinen Umsatz um: Haben lehnt das beim Festschreiben ab, weil ein DATEV-Satz nur eine KOST1 trägt.
+Gibt eine Korrektur Umsatz ohne Kostenstelle eine KOST1 (oder umgekehrt), bucht sie auf beiden Seiten die Umsatzsteuer auf den jeweiligen Erlös, auch wenn sie zusammen null ist. Nimmt sie zum Beispiel 100,00 € zu 19 % ohne Kostenstelle zurück, berechnet sie bei `LEHRE` neu und mindert zugleich eine Position zu 7 %, stehen zu 19 % −19,00 € ohne Kostenstelle und 19,00 € bei `LEHRE`.
+
+- **Von einer KOST1 auf eine andere** geht das nicht: Haben lehnt die Korrektur beim Festschreiben ab, weil ein DATEV-Satz nur eine KOST1 trägt.
+- **Bilanzierung mit Leistungsdatum:** Nur die fällige Umsatzsteuer trägt die KOST1, „Umsatzsteuer nicht fällig“ nicht.
+- **Ältere Versionen** haben die Umsatzsteuer dabei gelassen, wo sie war. Diese Buchungen ändert Haben nicht.
 
 Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht die Umsatzsteuer am Ende bei den KOST1, die bleiben:
 
