@@ -68,15 +68,16 @@ Die Liste steht nach Name; ein Klick auf einen Spaltenkopf sortiert nach ihm, ei
 
 ## Ansprechpartner
 
-Auf der Detailseite eines Kontakts steht die Karte **Ansprechpartner**: eine oder mehrere Personen mit Name, Anrede, E-Mail, Telefon und Funktion (etwa „Einkauf“). Im Entwurf von Rechnung und Angebot wählst du unter **Kunde** den **Ansprechpartner**; das Feld erscheint nur, wenn der Kunde Personen hat. Hat er genau einen aktiven Ansprechpartner, ist dieser gleich ausgewählt; mit **Keiner** wählst du ihn ab.
+Auf der Detailseite eines Kontakts steht die Karte **Ansprechpartner**: eine oder mehrere Personen mit Name, Anrede, E-Mail, Telefon und Funktion (etwa „Einkauf“). Im Entwurf von Rechnung und Angebot wählst du unter **Kunde** den **Ansprechpartner**; das Feld erscheint nur, wenn der Kunde Personen hat. Gleich ausgewählt ist der Standard, ohne Standard der einzige aktive Ansprechpartner; mit **Keiner** wählst du ihn ab.
 
 - **Anrede:** Freitext, etwa „Sehr geehrte Frau Muster“. Der [Platzhalter](rechnungen-texte.md#platzhalter) `{anrede}` setzt sie in Rechnung und Angebot ein.
+- **Standard:** Der Haken **Standard für neue Belege** im Formular der Person gilt für höchstens eine je Kontakt; setzt du ihn bei einer anderen, wechselt er dorthin. Bestehende Entwürfe behalten ihre Auswahl. Eine Schlussrechnung, die du aus der Abschlagsrechnung vorbereitest, beginnt mit **Keiner**.
 - **PDF:** Hinter dem Firmennamen steht eine Zeile **z. Hd. <Name>**, englisch **FAO <Name>**, auf Rechnung, Angebot, Auftragsbestätigung, Lieferschein und Mahnung.
 - **E-Rechnung:** Der Name steht als Ansprechpartner des Käufers darin. E-Mail, Telefon und Funktion der Person stehen weder in der E-Rechnung noch im PDF; die Anrede nur in den Texten, in die du `{anrede}` setzt.
 - **Festschreiben:** Mit der Rechnung oder dem Angebot wird der **Stand der Person** festgehalten. Ändert sich ihr Name später, bleibt der Beleg unverändert; Storno, Korrektur, Mahnung und Lieferschein nennen dieselbe Person wie die Rechnung.
-- **Deaktivieren:** nimmt eine Person aus der Auswahl; ein Entwurf, der sie schon gewählt hat, behält sie.
+- **Deaktivieren:** nimmt eine Person aus der Auswahl; ein Entwurf, der sie schon gewählt hat, behält sie. War sie der Standard, hat der Kontakt danach keinen, auch nicht, wenn du sie wieder aktivierst.
 - **Löschen:** geht nach einer Rückfrage, solange die Person auf keinem Angebot und keiner Rechnung steht, auch nicht im Entwurf. Sonst fehlt der Knopf, und du deaktivierst sie. Im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) bleibt ihr letzter Stand mit Name, E-Mail und Telefon stehen.
-- **Umzug:** Aus [FastBill](fastbill.md), [MOCO](moco.md) und [Papierkram](papierkram.md) kommen Ansprechpartner mit.
+- **Umzug:** Aus [FastBill](fastbill.md), [MOCO](moco.md) und [Papierkram](papierkram.md) kommen Ansprechpartner mit, ohne Standard.
 - **Nicht dabei:** wiederkehrende Rechnungen und die REST-API.
 
 ## Lieferanschriften
@@ -157,7 +158,7 @@ Deutsche Nummern bestätigt das BZSt nicht. Mit `HABEN_EVATR=off` ([Umgebungsvar
 
 ## Rechnungen und Belege am Kontakt
 
-**Vom Kontakt aus abrechnen.** Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen. Oben auf der Detailseite eines Kunden öffnet **Rechnung schreiben** einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Zahlungsziel, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der einzige aktive [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer. **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
+**Vom Kontakt aus abrechnen.** Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) kannst du Rechnungen am Kontakt schreiben und Zeiteinträge abrechnen. Oben auf der Detailseite eines Kunden öffnet **Rechnung schreiben** einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Zahlungsziel, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der vorausgewählte [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer. **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
 
 Unter dem Formular zeigt die Detailseite, was mit dem Kontakt gelaufen ist:
 

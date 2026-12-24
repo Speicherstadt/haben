@@ -4762,8 +4762,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "9c54bad0f67348563e54138591f945516f856a5355ebd21d0f8d98fb52bd8006",
-      "definitionHash": "4a6777a5aadeaaf09ceee854680adb7801359c7ae2eb7366f8ba0a0540f0f4b7"
+      "sourceHash": "d96e31263986b1192a25c1c4482bd51efd686da663f4c0ba5b373538740c9e46",
+      "definitionHash": "5860ff01ef87e3dfcf26d3cc5c412fc7879098c8ed5b9b84654f44b06ce88456"
     },
     {
       "name": "public.haben_bank_duplicate_offen_block_reason(candidate_id uuid, original_id uuid, manual boolean)",
@@ -5420,6 +5420,14 @@
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "definitionHash": "8d905f186b36dc786da0b844555da621a7bb6fbb12033c31203fa34341dbd9ef"
+    },
+    {
+      "name": "public.haben_doc_invoices_8(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "4e95ed61e306d3fc024b2b1cc41816e68e7040198b2e51505220b1f6a5db1a1b"
     },
     {
       "name": "public.haben_doc_journal_entries_0(rid uuid)",
@@ -6178,6 +6186,7 @@
     { "table": "public.invoices", "column": "currency", "expression": "'EUR'::text" },
     { "table": "public.invoices", "column": "despatch_advice_reference", "expression": "''::text" },
     { "table": "public.invoices", "column": "exemption_reason", "expression": "''::text" },
+    { "table": "public.invoices", "column": "external_sequence", "expression": "0" },
     { "table": "public.invoices", "column": "format", "expression": "'zugferd'::public.invoice_format" },
     { "table": "public.invoices", "column": "gross", "expression": "0" },
     { "table": "public.invoices", "column": "grouped_numbering", "expression": "false" },

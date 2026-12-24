@@ -4121,8 +4121,43 @@
     {
       "idx": 588,
       "version": "7",
-      "when": 1798101090674,
-      "tag": "0588_anrede_am_kontakt",
+      "when": 1798100616261,
+      "tag": "0588_annual_submissions_betrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 589,
+      "version": "7",
+      "when": 1798106113592,
+      "tag": "0589_artikel_lexoffice_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 590,
+      "version": "7",
+      "when": 1798111011909,
+      "tag": "0590_easybank_dubletten",
+      "breakpoints": true
+    },
+    {
+      "idx": 591,
+      "version": "7",
+      "when": 1798113074230,
+      "tag": "0591_externe_referenz_zaehler",
+      "breakpoints": true
+    },
+    {
+      "idx": 592,
+      "version": "7",
+      "when": 1798114073771,
+      "tag": "0592_standard_ansprechpartner",
+      "breakpoints": true
+    },
+    {
+      "idx": 593,
+      "version": "7",
+      "when": 1798115623204,
+      "tag": "0593_anrede_am_kontakt",
       "breakpoints": true
     }
   ]

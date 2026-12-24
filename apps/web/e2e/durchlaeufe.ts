@@ -151,6 +151,8 @@ export const DURCHLAEUFE = {
   "fremdrechnung-ansicht": 104,
   // „Zu übernehmen“: eigener Server, mit den Tests in fremdrechnung lag das Projekt über der Grenze der Dauer (e2e/dauern.ts)
   "fremdrechnung-eingang": 105,
+  // Kreditkarte und easybank-Import (#3864) aus belege-steuern-bank getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "belege-steuern-karte": 106,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -164,6 +166,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-kategorien": "belege-steuern",
   "belege-steuern-erklaerungen": "belege-steuern",
   "belege-steuern-bank": "belege-steuern",
+  "belege-steuern-karte": "belege-steuern",
   "belege-steuern-ki-iban": "belege-steuern",
   "belege-steuern-einstellungen": "belege-steuern",
   "belege-steuern-steuersatz": "belege-steuern",
