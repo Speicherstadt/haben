@@ -341,7 +341,7 @@ Für 2025 übermittelst du die Bescheinigung in Haben über ERiC. Ab 2026 gibst 
 
 **Entwurf des Ausdrucks (PDF)** zeigt die Werte vor der Übermittlung, quer mit „Entwurf“ beschriftet. Nach der Übermittlung oder dem Vermerk gibst du dem Arbeitnehmer den **Ausdruck für den Arbeitnehmer** mit Tag der Übermittlung und Transferticket (§ 41b Abs. 1 Satz 3 EStG).
 
-Die Datei heißt `Lohnsteuerbescheinigung-<Jahr>-<Vorname>-<Nachname>-<Firma>.pdf`, mit dem Firmennamen, der bei der Übermittlung gespeichert wurde; ein Entwurf endet auf `-Entwurf.pdf`, ohne die Firma.
+Die Datei heißt `Lohnsteuerbescheinigung-<Jahr>-<Vorname>-<Nachname>-<Firma>.pdf`, mit dem Firmennamen, der bei der Übermittlung oder dem Vermerk gespeichert wurde; ein Entwurf endet auf `-Entwurf.pdf`, ohne die Firma.
 
 ### Korrektur und Storno
 

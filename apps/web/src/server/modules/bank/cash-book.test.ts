@@ -1,8 +1,14 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { csvResponse } from "../../file-response.ts";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LeseAnfrage } from "../../lese-route.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
+
+// Die Tests zum Dateinamen rufen die Route als Inhaber auf
+vi.mock("../../rollen.ts", async (original) => ({
+  ...(await original<typeof import("../../rollen.ts")>()),
+  requireUser: async () => ({ id: "test-user", name: "Inhaber", email: "inhaber@example.de", role: "inhaber" }),
+}));
 
 /** Kassenbuch je Monat, Quartal oder Jahr (#3363): Bestände, enthaltene Umsatzsteuer und Dateien */
 describe.skipIf(!testDatabaseUrl)("Kassenbuch als Bericht (Postgres)", () => {
@@ -149,9 +155,14 @@ describe.skipIf(!testDatabaseUrl)("Kassenbuch als Bericht (Postgres)", () => {
     ["ohne Namen", "", ""],
   ])("Dateiname wie bei allen anderen Dateien (#2535): %s", async (_, name, ende) => {
     await sql`update company set name = ${name} where id = 1`;
-    const file = await cash.cashBookFile(month("09", 30), "csv", today);
-    expect(file.filename).toBe(`Kassenbuch-2026-09${ende}.csv`);
-    const header = csvResponse("", file.filename).headers.get("Content-Disposition")!;
-    expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
+    const { Route } = await import("../../../routes/api/kasse/$format.ts");
+    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"format">) => Promise<Response> } };
+    for (const format of ["csv", "pdf"]) {
+      const antwort = await handlers.GET({ request: new Request(`http://localhost/api/kasse/${format}?jahr=2026&zeitraum=m9`), params: { format } });
+      expect(antwort.status).toBe(200);
+      const header = antwort.headers.get("Content-Disposition")!;
+      expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
+      expect(decodeURIComponent(header.split("''")[1]!)).toBe(`Kassenbuch-2026-09${ende}.${format}`);
+    }
   });
 });

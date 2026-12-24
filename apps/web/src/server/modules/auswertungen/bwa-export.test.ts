@@ -441,6 +441,7 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     it.each([
       ["Trenner und Punkt am Ende", "Mustermann IT · Max Mustermann e.K.", "-Mustermann-IT-Max-Mustermann-e.K"],
       ["Sonderzeichen am Rand", '"Bau" – Nord?', "-Bau-Nord"],
+      ["Strich mit nur einem Leerzeichen", "Müller -Söhne", "-Müller-Söhne"],
       ["Header und Pfad", 'Evil"\r\nBcc: x@example.com; filename="../x.exe', "-Evil-Bcc-x@example.com;-filename=-..-x.exe"],
       ["sehr langer Name", "ü".repeat(200), `-${"ü".repeat(92)}`],
       ["nur Sonderzeichen", "///", ""],

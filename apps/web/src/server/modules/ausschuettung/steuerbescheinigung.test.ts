@@ -1,8 +1,14 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fileResponse } from "../../file-response.ts";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { LeseAnfrage } from "../../lese-route.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { pdfText } from "../rechnungen/test-pdf-text.ts";
+
+// Die Tests zum Dateinamen rufen die Route als Inhaber auf
+vi.mock("../../rollen.ts", async (original) => ({
+  ...(await original<typeof import("../../rollen.ts")>()),
+  requireUser: async () => ({ id: "test-user", name: "Inhaber", email: "inhaber@example.de", role: "inhaber" }),
+}));
 
 /*
  * Steuerbescheinigungen nach § 45a Abs. 2 EStG zu einer gebuchten Ausschüttung: je Gesellschafter mit Anschrift und
@@ -125,15 +131,17 @@ describe.skipIf(!testDatabaseUrl)("Steuerbescheinigungen (Postgres)", () => {
     await setup("SKR04", "ist", { bank: "1800", kapital: "2900", vortrag: "2970" });
     await kst.saveKapgErklaerungAngaben(actor, 2026, { anteilseigner: [{ ...erika, name: "„Erika“ Groß (jun.)", anteil: 10_000 }] });
     const id = await a.createAusschuettung(actor, { geschaeftsjahr: 2025, beschluss: "2026-03-01", brutto: 100_000 }, today);
+    const { Route } = await import("../../../routes/api/steuerbescheinigung/$id.$nr.ts");
+    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "nr">) => Promise<Response> } };
     const dateiname = async (firma: string) => {
       await sql`update company set name = ${firma} where id = 1`;
-      const { filename, pdf } = (await s.loadSteuerbescheinigungPdf(id, 0, today))!;
+      const antwort = await handlers.GET({ request: new Request(`http://localhost/api/steuerbescheinigung/${id}/0`), params: { id, nr: "0" } });
+      expect(antwort.status).toBe(200);
       // Ohne pdftotext (null) nur der Dateiname
-      if (firma.endsWith(" GmbH")) expect(pdfText(pdf) ?? firma).toContain(firma);
-      const header = fileResponse(pdf, { mimeType: "application/pdf", filename }, true).headers.get("Content-Disposition")!;
+      if (firma.endsWith(" GmbH")) expect(pdfText(new Uint8Array(await antwort.arrayBuffer())) ?? firma).toContain(firma);
+      const header = antwort.headers.get("Content-Disposition")!;
       expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
-      expect(decodeURIComponent(header.split("''")[1]!)).toBe(filename);
-      return filename;
+      return decodeURIComponent(header.split("''")[1]!);
     };
     // Haben speichert die Bescheinigung nicht: Nach einer Umfirmierung nennen PDF und Dateiname den neuen Namen
     expect(await dateiname("Neue Firma GmbH")).toBe("Steuerbescheinigung-2026-03-02-Erika-Groß-jun-Neue-Firma-GmbH.pdf");

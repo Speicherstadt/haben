@@ -1,12 +1,18 @@
 import type { ElsterClient } from "@haben/elster";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fileResponse } from "../../file-response.ts";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { LeseAnfrage } from "../../lese-route.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { beimSendenBeendet } from "../elster/test-abbruch.ts";
 import { klaeren } from "../finanzamt/test-klaeren.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
 import type { EmployeeInput } from "./employees.ts";
+
+// Die Tests zum Dateinamen rufen die Route als Inhaber auf
+vi.mock("../../rollen.ts", async (original) => ({
+  ...(await original<typeof import("../../rollen.ts")>()),
+  requireUser: async () => ({ id: "test-user", name: "Inhaber", email: "inhaber@example.de", role: "inhaber" }),
+}));
 
 /*
  * Lohnsteuerbescheinigung mit Postgres (docs/lohn-plan.md, PR 7): Werte aus den festgeschriebenen Abrechnungen, Vermerk
@@ -235,20 +241,26 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     await sql`update company set name = ${'Müller · "Bau"\r\n& Söhne; GmbH & Co. KG.'}`;
     const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "„Erika“", nachname: "Groß (jun.)" });
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
-    const ausdruck = async () => (await lohn.lstbAusdruck(id, 2026, heute))!;
+    const { Route } = await import("../../../routes/api/lohn/bescheinigung.$id.$jahr.ts");
+    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id" | "jahr">) => Promise<Response> } };
+    const ausdruck = async () => {
+      const antwort = await handlers.GET({ request: new Request(`http://localhost/api/lohn/bescheinigung/${id}/2026`), params: { id, jahr: "2026" } });
+      expect(antwort.status).toBe(200);
+      const header = antwort.headers.get("Content-Disposition")!;
+      expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
+      return { pdf: Buffer.from(await antwort.arrayBuffer()), filename: decodeURIComponent(header.split("''")[1]!) };
+    };
     expect((await ausdruck()).filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Groß-jun-Entwurf.pdf");
 
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
     const vorher = await ausdruck();
     expect(vorher.filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Groß-jun-Müller-Bau-&-Söhne;-GmbH-&-Co.-KG.pdf");
-    const header = fileResponse(vorher.pdf, { mimeType: "application/pdf", filename: vorher.filename }, true).headers.get("Content-Disposition")!;
-    expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
 
     // Nach einer Umfirmierung bleiben Dateiname und Ausdruck beim Namen, mit dem übermittelt wurde, auch nach dem Storno
     await sql`update company set name = 'Neue Firma GmbH'`;
     const nachher = await ausdruck();
     expect(nachher.filename).toBe(vorher.filename);
-    expect(Buffer.from(nachher.pdf).equals(Buffer.from(vorher.pdf))).toBe(true);
+    expect(nachher.pdf.equals(vorher.pdf)).toBe(true);
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "storno", datum: heute, transferTicket: "et2", grund: "Test" }, heute);
     expect((await ausdruck()).filename).toBe(vorher.filename);
   }, 120_000);
