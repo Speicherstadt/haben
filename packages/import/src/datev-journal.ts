@@ -124,8 +124,11 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
 
 const mitFall = (b: Omit<DatevRcBuchung, "fall">, angaben: DatevJournalOptionen["rc"]): DatevRcBuchung => ({
   ...b,
-  fall: angaben?.buchungen?.[b.externalId] ?? (b.womit.art === "schluessel" ? angaben?.schluessel : angaben?.konten)?.[b.womit.wert] ?? b.vorschlag,
+  fall: angabe(angaben?.buchungen, b.externalId) ?? angabe(b.womit.art === "schluessel" ? angaben?.schluessel : angaben?.konten, b.womit.wert) ?? b.vorschlag,
 });
+
+/** Die Kennung kommt aus der Datei und kann „constructor“ heißen */
+const angabe = (angaben: Record<string, ReverseChargeIn> | undefined, name: string) => (angaben && Object.hasOwn(angaben, name) ? angaben[name] : undefined);
 
 export const rcWomit = ({ womit }: Pick<DatevRcBuchung, "womit">) => `${womit.art === "schluessel" ? "Schlüssel" : "Automatikkonto"} ${womit.wert}`;
 
