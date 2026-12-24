@@ -12,7 +12,7 @@ Unter **Einstellungen › Eigene Seiten** verlinkst du als Inhaber etwa dein Kun
 ## Einrichten
 
 1. Gib den **Namen im Menü** (höchstens 40 Zeichen) und die **Adresse** mit `https://` oder `http://` ein. Benutzernamen und Passwörter in der Adresse lehnt Haben ab, weil sie im Menü und im Änderungsprotokoll stünden.
-2. Wähle die **Position**. **Hinter der Navigation** ist die Vorgabe. **Vor der Navigation** setzt den Link über **Übersicht**, am Handy unter **Firma wechseln**, und unter **Zum Firmenportal**, falls vorhanden. An jeder Position sind deine Seiten nach Namen sortiert.
+2. Wähle die **Position**. **Hinter der Navigation** ist die Vorgabe. **Vor der Navigation** setzt den Link über **Übersicht**, unter **Firma wechseln** oder **Zum Firmenportal**, falls vorhanden. An jeder Position sind deine Seiten nach Namen sortiert.
 3. Wähle unter **Öffnen** das Ziel.
 4. Klicke auf **Seite hinzufügen**. Die [Schnellsuche](suche.md) öffnet die Seite genauso wie das Menü.
 
