@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
-import { BASE, eigeneAdresse, ISSUER, PORTAL, providerLogin, ZWEITE } from "./sso-helfer.ts";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { BASE, eigeneAdresse, ISSUER, PORTAL, providerLogin, startSso, ZWEITE } from "./sso-helfer.ts";
 import { warteAufHydrierung } from "./warten.ts";
 
 /*
@@ -30,6 +30,18 @@ async function anmelden(page: Page, email: string, gruppen: string, ziel: string
   await providerLogin(page, email, gruppen);
   await page.waitForURL(`${BASE}${ziel}`);
   await warteAufHydrierung(page);
+}
+
+/** Werkstatt Süd einrichten, in einem eigenen Kontext: Im Test hat der Browser dort noch keine Sitzung */
+async function zweiteEinrichten(browser: Browser) {
+  const kontext = await browser.newContext();
+  const page = await kontext.newPage();
+  await page.goto(`${ZWEITE}/setup`);
+  await warteAufHydrierung(page);
+  await startSso(page, "Mit Test-SSO einrichten");
+  await providerLogin(page, "inhaberin@example.de", "haben-sued-inhaber");
+  await page.waitForURL(`${ZWEITE}/`);
+  await kontext.close();
 }
 
 async function ohneVerstoesse(page: Page) {
@@ -84,8 +96,9 @@ test("zeigt nur die Firmen aus den eigenen Gruppen, die übrigen stehen auch nic
   for (const link of await liste(page).getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
-test("mit Sitzung beim Anmeldedienst führt ein Klick ohne weitere Eingabe in die andere Firma und zurück", async ({ page, request }) => {
+test("mit Sitzung beim Anmeldedienst führt ein Klick ohne weitere Eingabe in die andere Firma und zurück", async ({ page, request, browser }) => {
   test.skip(!process.env.E2E_SERVER_COMMAND, "die zweite Instanz läuft nur mit dem gebauten Server (E2E_SERVER_COMMAND)");
+  await zweiteEinrichten(browser);
   await anmelden(page, "inhaberin@example.de", "haben-inhaber, haben-sued-inhaber", "/");
   // Ab hier meldet der Testanbieter die Person mit ihrer Sitzung an, ohne sein Formular zu zeigen
   await request.post(`${ISSUER}/__test/control`, { data: { auto: true } });
