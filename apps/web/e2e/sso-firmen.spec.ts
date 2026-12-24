@@ -41,6 +41,9 @@ async function ohneVerstoesse(page: Page) {
     await knopf(page).click();
     await expect(liste(page)).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations, modus).toEqual([]);
+    // Wie in sso-only.spec.ts: Bilder der offenen Liste für einen Pull Request
+    const ordner = process.env.SSO_ONLY_SCREENSHOT_DIR;
+    if (ordner) await page.screenshot({ path: `${ordner}/firma-wechseln-${modus}-${page.viewportSize()!.width}.png`, animations: "disabled" });
   }
 }
 
