@@ -70,7 +70,7 @@ Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen
 | Ziehen und Ablegen | Dateien auf die Fläche „Belege hierher ziehen“ ziehen. |
 | Dateiauswahl | **Dateien auswählen**, auch mehrere auf einmal (bis 50 je Vorgang). |
 | Kamera | Auf dem Handy **Foto aufnehmen**; öffnet direkt die Rückkamera. |
-| Teilen-Menü | In der als App installierten Version (PWA) taucht Haben im Teilen-Menü des Telefons auf (bis 20 Dateien je Vorgang). Bei genau einer Datei öffnet Haben danach gleich den Beleg, sonst die Liste. |
+| Teilen-Menü | In der als App installierten Version (PWA) taucht Haben im Teilen-Menü des Telefons auf (bis 20 Dateien je Vorgang). Bei genau einer Datei öffnet Haben danach gleich den Beleg, sonst die Liste. Auf iPhone und iPad geht das Teilen [mit einem Kurzbefehl](einrichtung.md#vom-iphone-aus-teilen-mit-einem-kurzbefehl). |
 | E-Mail | Anhänge aus einem eigenen Postfach, siehe [Belege per E-Mail](#belege-per-e-mail). |
 | REST-API | Eigene Werkzeuge, Dokumentenarchive und Skripte schicken Belege mit einem API-Token, siehe [Belege aus der REST-API](#belege-aus-der-rest-api). |
 

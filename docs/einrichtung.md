@@ -176,9 +176,33 @@ Haben lässt sich auf Handy und Rechner wie eine App installieren (Progressive W
 | iPhone und iPad | Haben in Safari öffnen, **Teilen › Zum Home-Bildschirm** |
 
 - **Kurzbefehle:** Die installierte App bringt **Beleg hochladen** und **Neue Rechnung** mit: am Handy lange auf das Symbol drücken, am Rechner mit der rechten Maustaste.
-- **Teilen:** Unter Android steht Haben außerdem im **Teilen-Menü**: Ein PDF oder Foto aus einer anderen App teilst du direkt als Beleg ([Belege](belege.md)). Safari auf iPhone und iPad bietet das Teilen an Web-Apps nicht an; dort lädst du Belege in Haben hoch oder nimmst sie mit der Kamera auf.
+- **Teilen:** Unter Android steht Haben außerdem im **Teilen-Menü**: Ein PDF oder Foto aus einer anderen App teilst du direkt als Beleg ([Belege](belege.md)). Safari auf iPhone und iPad bietet das Teilen an Web-Apps nicht an; dort lädst du Belege in Haben hoch, nimmst sie mit der Kamera auf oder teilst sie [mit einem Kurzbefehl](#vom-iphone-aus-teilen-mit-einem-kurzbefehl).
 
 Die App ist dieselbe Seite wie im Browser und speichert nichts auf dem Gerät zwischen. Sie braucht also eine Verbindung zu deinem Server, und die Anmeldung mit Passkey gilt auch dort. Installieren lässt sich Haben nur über HTTPS, wie es die [Installation](installation.md) einrichtet.
+
+### Vom iPhone aus teilen, mit einem Kurzbefehl
+
+Ein Kurzbefehl in Apples App **Kurzbefehle** schickt PDFs und Fotos aus dem Teilen-Menü über die [REST-API](api.md#belege) an Haben, ohne weitere App. Die Belege stehen danach unter „Zu prüfen“; gebucht wird nichts.
+
+1. **Token:** In Haben unter **Einstellungen › KI-Assistenten und API** ein [Token](api.md#einrichten) mit eigenem Namen wie „iPhone“ anlegen, als Recht nur **Belege** → *Hochladen*.
+2. **Kurzbefehl:** In **Kurzbefehle** einen neuen Kurzbefehl anlegen, in den Details **Im Share-Sheet anzeigen** einschalten und als Eingabe nur **Bilder** und **PDF-Dateien** annehmen.
+3. **Wiederholen mit jedem** über die Eingabe des Kurzbefehls hinzufügen. Die API nimmt eine Datei je Anfrage; so gehen auch mehrere geteilte Dateien nacheinander.
+4. In der Wiederholung **Inhalte von URL abrufen**, unter **Mehr anzeigen**:
+
+    | Feld | Wert |
+    | --- | --- |
+    | URL | `https://<deine Adresse>/api/v1/belege` |
+    | Methode | `POST` |
+    | Header | `Authorization` mit dem Wert `Bearer hb_…` (dein Token) |
+    | Haupttext anfordern | **Formular**, darin ein Feld vom Typ **Datei** mit dem Schlüssel `datei` und dem Wert **Objekt wiederholen** |
+
+5. Danach **Wörterbuchwert abrufen** mit dem Schlüssel `error.message` und eine Aktion **Wenn**: Hat der Wert einen Inhalt, zeigt **Mitteilung anzeigen** ihn, unter **Sonst** einen eigenen Text wie „Beleg ist in Haben“.
+
+Zum Teilen wählst du in Mail, Dateien, Fotos oder einer anderen App **Teilen** und den Namen des Kurzbefehls.
+
+- **Fehler:** Lehnt Haben die Datei ab, steht der Grund in der Mitteilung, etwa „Kein gültiges API-Token“ bei einem falschen, abgelaufenen oder widerrufenen Token. Ein Token gilt höchstens ein Jahr; danach legst du ein neues an und trägst es im Kurzbefehl ein.
+- **Schon vorhanden:** Dieselbe Datei legt Haben nicht doppelt ab, der Kurzbefehl meldet sie trotzdem als angekommen.
+- **Sicherheit:** Das Token steht im Kurzbefehl im Klartext. Gib den Kurzbefehl nicht weiter, auch nicht als Link, und widerrufe das Token, wenn das Gerät verloren geht. Mit *Hochladen* liest ein Token auch die Liste der Belege, aber keine Dateien.
 
 ## Firmendaten
 
