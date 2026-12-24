@@ -93,9 +93,9 @@ Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite **Rest ausb
 
 Bei mehreren Steuersätzen verteilt sich die Ausbuchung nach den Entgelten, die nach der Korrektur übrig sind, auch wenn der Kunde vor der Korrektur schon einen Teil bezahlt hat. Beispiel: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto, 595,00 € bezahlt, danach eine Korrektur von −50,00 € netto zu 7 %. 2 % Skonto auf 1.243,50 € sind 24,87 €: 20,00 € und 3,80 € Umsatzsteuer zu 19 %, 1,00 € und 0,07 € Umsatzsteuer zu 7 %.
 
-Bei Ist steht die Teilzahlung in der Voranmeldung noch nach der vollen Rechnung aufgeteilt. Das gleicht erst die nächste Zahlung nach der Verrechnung aus; buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
+Bei Ist steht die Teilzahlung in der Voranmeldung noch nach der vollen Rechnung aufgeteilt. Das gleicht erst die nächste Zahlung nach der Verrechnung aus: Verrechne die Korrektur also, bevor du die Restzahlung zuordnest. Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
 
-Ältere Versionen haben eine solche Ausbuchung nach einer Teilzahlung falsch auf die Steuersätze verteilt. Haben ändert sie nicht von selbst, und der Abgleich nennt sie nicht. Zum Berichtigen hebst du sie und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu, wie unter [Verrechnen ohne Zahlung](#verrechnen-ohne-zahlung) beschrieben.
+Ältere Versionen haben eine solche Ausbuchung falsch auf die Steuersätze verteilt, wenn es vor der Korrektur eine Teilzahlung gab oder die Korrektur einen Steuersatz ganz zurücknahm. Haben ändert sie nicht von selbst, und der Abgleich nennt sie nicht. Zum Berichtigen hebst du sie und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu, wie unter [Verrechnen ohne Zahlung](#verrechnen-ohne-zahlung) beschrieben.
 
 ## Verrechnen ohne Zahlung
 

@@ -162,16 +162,23 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     expect(await nichtFaellig()).toEqual(LEER);
   }, 60_000);
 
-  it.each(IST.flatMap((art) => [5_000, 10_000].map((netto) => ({ ...art, netto }))))(
+  it.each(
+    IST.flatMap((art) =>
+      [
+        { netto: 5_000, brutto: 5_350 },
+        { netto: 10_000, brutto: 10_700 },
+      ].map((korrektur) => ({ ...art, ...korrektur })),
+    ),
+  )(
     "$kontenrahmen/ist, $leistungsdatum, Korrektur über $netto ct: Die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“",
-    async ({ kontenrahmen, angaben, netto }) => {
+    async ({ kontenrahmen, angaben, netto, brutto }) => {
       await firma(u, { kontenrahmen, versteuerung: "ist" });
       const { id, korrekturId } = await mitOffenerKorrektur({ netto, angaben });
       const teilzahlung = await gemeldet();
       await ausbuchen("skonto", id, 1_190);
       await ausbuchen("forderungsausfall", id, undefined, "2026-11-05");
       expect(await nichtFaellig()).toEqual(LEER);
-      await verrechne(id, korrekturId, netto * 1.07);
+      await verrechne(id, korrekturId, brutto);
       expect(await nichtFaellig()).toEqual(LEER);
       expect(await gemeldet()).toEqual(teilzahlung);
     },
@@ -201,60 +208,73 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     expect(await nichtFaellig()).toEqual(LEER);
   }, 60_000);
 
-  it("Ist, Positionen auf zwei KOST1: „Umsatzsteuer nicht fällig“ steht auch je KOST1 auf null, auf den Cent", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { createCostCenter } = await import("../kostenstellen/index.ts");
-    const [a, b] = [
-      await createCostCenter(actor, { dimension: "kost1", code: "A", name: "A" }),
-      await createCostCenter(actor, { dimension: "kost1", code: "B", name: "B" }),
-    ];
-    const id = await beleg(
-      [
-        { netto: 60_000, satz: 1900, kost1Id: a },
-        { netto: 30_049, satz: 1900, kost1Id: b },
-        { netto: 3_798, satz: 700, kost1Id: a },
-        { netto: 6_347, satz: 700, kost1Id: b },
-      ],
-      "2026-09-01",
-    );
-    const brutto = async (rechnungId: string) => (await u.sql<{ gross: number }[]>`select gross::int from invoices where id = ${rechnungId}`)[0]!.gross;
-    await zahle(id, 40_245, "2026-09-05");
-    const korrekturId = await beleg(
-      [
-        { netto: -2_196, satz: 700, kost1Id: a },
-        { netto: -2_794, satz: 700, kost1Id: b },
-      ],
-      "2026-09-10",
-      id,
-    );
-    await ausbuchen("skonto", id, 1_843);
-    await zahle(id, (await brutto(id)) - 40_245 - 1_843, "2026-10-08");
-    await zahle(korrekturId, await brutto(korrekturId), "2026-10-08");
-    const { ustNichtFaellig } = ACCOUNTS.SKR03;
-    expect(
-      await u.sql`select account, kost1, sum(credit - debit)::int as saldo from journal_lines
-        where account in ${u.sql([ustNichtFaellig[1900], ustNichtFaellig[700]])} group by 1, 2 having sum(credit - debit) <> 0`,
-    ).toEqual([]);
-  }, 60_000);
+  it.each([
+    { stand: "offene", erloese: [60_000, 30_049, 3_798, 6_347], korrektur: [-2_196, -2_794], teilzahlung: 40_245, skonto: 1_843, saetze: [1900, 700] },
+    // Beim korrigierten Satz lässt schon die Teilzahlung je KOST1 einen Rest, auch ohne Skonto (#3909)
+    { stand: "verrechnete", erloese: [58_116, 36_240, 11_200, 5_712], korrektur: [-1_300, -2_356], teilzahlung: 37_176, skonto: 1_896, saetze: [1900] },
+  ] as const)(
+    "Ist, zwei KOST1, $stand Korrektur: „Umsatzsteuer nicht fällig“ steht auch je KOST1 auf null, auf den Cent",
+    async ({ stand, erloese, korrektur, teilzahlung, skonto, saetze }) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const { createCostCenter } = await import("../kostenstellen/index.ts");
+      const code = stand.slice(0, 1).toUpperCase();
+      const [a, b] = [
+        await createCostCenter(actor, { dimension: "kost1", code: `${code}1`, name: "A" }),
+        await createCostCenter(actor, { dimension: "kost1", code: `${code}2`, name: "B" }),
+      ];
+      const id = await beleg(
+        [
+          { netto: erloese[0], satz: 1900, kost1Id: a },
+          { netto: erloese[1], satz: 1900, kost1Id: b },
+          { netto: erloese[2], satz: 700, kost1Id: a },
+          { netto: erloese[3], satz: 700, kost1Id: b },
+        ],
+        "2026-09-01",
+      );
+      const brutto = async (rechnungId: string) => (await u.sql<{ gross: number }[]>`select gross::int from invoices where id = ${rechnungId}`)[0]!.gross;
+      await zahle(id, teilzahlung, "2026-09-05");
+      const korrekturId = await beleg(
+        [
+          { netto: korrektur[0], satz: 700, kost1Id: a },
+          { netto: korrektur[1], satz: 700, kost1Id: b },
+        ],
+        "2026-09-10",
+        id,
+      );
+      const gemindert = await brutto(korrekturId);
+      if (stand === "verrechnete") await verrechne(id, korrekturId, -gemindert);
+      await ausbuchen("skonto", id, skonto);
+      await zahle(id, (await brutto(id)) + (stand === "verrechnete" ? gemindert : 0) - teilzahlung - skonto, "2026-10-08");
+      if (stand === "offene") await zahle(korrekturId, gemindert, "2026-10-08");
+      const { ustNichtFaellig } = ACCOUNTS.SKR03;
+      expect(
+        await u.sql`select account, kost1, sum(credit - debit)::int as saldo from journal_lines
+        where account in ${u.sql(saetze.map((satz) => ustNichtFaellig[satz]))} group by 1, 2 having sum(credit - debit) <> 0`,
+      ).toEqual([]);
+    },
+    60_000,
+  );
 
-  /** Skonto, wie Haben es vor #3906 gebucht hat: mit der Berichtigung der Teilzahlung */
-  async function altesSkonto(invoiceId: string) {
+  /** Ausbuchung, wie Haben sie vor #3906 gebucht hat; ohne Angabe das Skonto mit der Berichtigung der Teilzahlung */
+  async function alteAusbuchung(
+    invoiceId: string,
+    kind: "skonto" | "forderungsausfall" = "skonto",
+    taxShares = [
+      { rate: 1900, base: 3_974, tax: 756 },
+      { rate: 700, base: -2_096, tax: -147 },
+    ],
+  ) {
     const { bookWriteOff } = await import("../bank/write-offs.ts");
     const { openBooks } = await import("../buchhaltung/index.ts");
     const { withActor } = await import("../../db/actor.ts");
-    const taxShares = [
-      { rate: 1900, base: 3_974, tax: 756 },
-      { rate: 700, base: -2_096, tax: -147 },
-    ];
-    await withActor(actor, async (tx) =>
-      bookWriteOff(tx, await openBooks(tx), { kind: "skonto", invoiceId, date: "2026-10-05", amount: SKONTO }, { taxShares }),
-    );
+    const amount = taxShares.reduce((summe, a) => summe + a.base + a.tax, 0);
+    await withActor(actor, async (tx) => bookWriteOff(tx, await openBooks(tx), { kind, invoiceId, date: "2026-10-05", amount }, { taxShares }));
   }
 
   it("Ist: Ein Skonto von früher bleibt, wie es gebucht ist; die letzte Zahlung räumt „Umsatzsteuer nicht fällig“", async () => {
     await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
     const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
-    await altesSkonto(id);
+    await alteAusbuchung(id);
     await verrechne(id, korrekturId, 5_350);
     await zahle(id, 124_350 - TEILZAHLUNG - SKONTO, "2026-10-08");
     expect(await nichtFaellig()).toEqual(LEER);
@@ -264,7 +284,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
   it("Soll: Der Forderungsausfall des Rests gleicht den Fehler eines Skontos von früher aus", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
     const { id } = await mitOffenerKorrektur({ netto: 5_000 });
-    await altesSkonto(id);
+    await alteAusbuchung(id);
     await ausbuchen("forderungsausfall", id, undefined, "2026-11-05");
     expect(await gemeldet()).toEqual({ kz81: 47_849, tax81: 9_092, kz86: 2_392, tax86: 167 });
   }, 60_000);
@@ -274,7 +294,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
       const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000, angaben });
-      await altesSkonto(id);
+      await alteAusbuchung(id);
       await verrechne(id, korrekturId, 5_350);
       const rest = 124_350 - TEILZAHLUNG - SKONTO;
       const transactionId = await zahle(id, rest, "2026-10-08");
@@ -289,4 +309,15 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     },
     60_000,
   );
+
+  it("Soll mit Leistungsdatum, ohne Teilzahlung: Ein Ausfall von früher ohne den zurückgenommenen Satz wird neu gebucht richtig", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const { id } = await mitOffenerKorrektur({ netto: 10_000, bezahlt: 0, angaben: LEISTUNG });
+    await alteAusbuchung(id, "forderungsausfall", [{ rate: 1900, base: 100_000, tax: 19_000 }]);
+    expect(await gemeldet()).toEqual({ kz81: 8_250, tax81: 1_567, kz86: -9_175, tax86: -642 });
+    const [ausfall] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
+    await u.bank.reverseWriteOff(actor, ausfall!.id, "2026-10-20");
+    await ausbuchen("forderungsausfall", id, undefined, "2026-10-20");
+    expect(await gemeldet()).toEqual(NICHTS);
+  }, 60_000);
 });
