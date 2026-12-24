@@ -163,8 +163,7 @@ function unbezahltBei(l: EuerLauf, id: string, rechnung: Ursprung, kontenrahmen:
   return (position) => {
     const davor = <T extends { position?: number }>(liste: readonly T[]) => liste.filter((e) => (e.position ?? 0) < position);
     const kosten: Rechnungskosten | undefined = rechnung.kosten && new Map();
-    const verrechnet = davor(verrechnungen).map((v) => ({ ...v, erstattungen: davor(v.erstattungen ?? []) }));
-    const umstaende = { verrechnungen: verrechnet, kosten, korrektur: l.korrekturVon.get(id) };
+    const umstaende = { verrechnungen: davor(verrechnungen), kosten, korrektur: l.korrekturVon.get(id) };
     const anteile = rechnungsAnteile(kr, zeilen, gesamt, davor(l.ausgleicheVon.get(id) ?? []), umstaende);
     return imKontenrahmen(kontenrahmen, unbezahlterTeil({ ...rechnung, kosten }, anteile));
   };
