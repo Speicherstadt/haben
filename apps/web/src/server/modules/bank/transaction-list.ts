@@ -100,6 +100,7 @@ const spalten = () => ({
   bankAccountId: schema.bankTransactions.bankAccountId,
   bookingDate: schema.bankTransactions.bookingDate,
   amount: schema.bankTransactions.amount,
+  currency: schema.bankTransactions.currency,
   counterpartyName: schema.bankTransactions.counterpartyName,
   counterpartyIban: schema.bankTransactions.counterpartyIban,
   purpose: schema.bankTransactions.purpose,

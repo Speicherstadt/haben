@@ -1,3 +1,4 @@
+import { parseExchangeRate } from "@haben/core";
 import type { z } from "zod";
 import {
   belegKategorie,
@@ -115,11 +116,21 @@ function documentOut(
     teilleistungen13b: document.teilleistungen13b,
     note: document.note,
     statedGross: document.statedGross,
+    exchangeRate: document.exchangeRate === null ? null : parseExchangeRate(document.exchangeRate),
+    exchangeRateSource: document.exchangeRateSource,
+    exchangeRateDate: document.exchangeRateDate,
     net: document.net,
     tax: document.tax,
     vorsteuerAnteil: document.vorsteuerAnteil,
     vorsteuerAbzug: document.vorsteuerAbzug,
-    amounts: amounts.map(({ taxRate, net, tax, vorsteuerAnteil }) => ({ taxRate, net, tax, vorsteuerAnteil })),
+    amounts: amounts.map(({ taxRate, net, tax, originalNet, originalTax, vorsteuerAnteil }) => ({
+      taxRate,
+      net,
+      tax,
+      originalNet,
+      originalTax,
+      vorsteuerAnteil,
+    })),
     lines: vorlagegrundlage
       ? []
       : positionen.map((position) => ({
@@ -130,6 +141,7 @@ function documentOut(
           taxRate: position.taxRate,
           net: position.net,
           tax: position.tax,
+          originalNet: position.originalNet ?? null,
           vorsteuerAnteil: position.vorsteuerAnteil ?? null,
         })),
     issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe, ohneSphaere }),
