@@ -50,6 +50,28 @@ async function verrechnungenImJahr(q: Db | Tx, year: number): Promise<Verrechnun
     .orderBy(asc(s.date), asc(s.createdAt), asc(s.id));
 }
 
+/** Darlehen fürs Anlagevermögen unter dem, was die Zahlungen ausgleichen */
+async function darlehenFuerAnlagen(q: Db | Tx, zielVon: ReadonlyMap<string, Ziel>): Promise<Set<string>> {
+  const ids = [...new Set([...zielVon.values()].flatMap((z) => (z.loanId ? [z.loanId] : [])))];
+  if (ids.length === 0) return new Set();
+  const l = schema.loans;
+  const rows = await q
+    .select({ id: l.id })
+    .from(l)
+    .where(and(inArray(l.id, ids), eq(l.purpose, "anlagevermoegen")));
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * Rechnungen, die die Zahlungen des Jahres ausgleichen, und je Storno nach einer Verrechnung die stornierte: Die Erstattung
+ * richtet sich nach deren Zahlungen, auch aus anderen Jahren (#3862)
+ */
+async function ausgeglicheneRechnungen(q: Db | Tx, zielVon: ReadonlyMap<string, Ziel>) {
+  const ids = [...new Set([...zielVon.values()].flatMap((z) => (z.invoiceId ? [z.invoiceId] : [])))];
+  const stornierteVon = new Map([...(await stornosNachVerrechnung(ids, q))].map(([storno, { rechnung }]) => [storno, rechnung]));
+  return { rechnungIds: [...new Set([...ids, ...stornierteVon.values()])], stornierteVon };
+}
+
 /**
  * Rechnungen mit „Verkauf aus dem Anlagevermögen“ (#2022): Ihr Erlös zählt in Zeile 19, auch wenn sie vor #2022 auf das
  * normale Erlöskonto gebucht haben (Herkunft „anlagenverkauf“ in journal-euer.ts)
@@ -122,23 +144,10 @@ export async function euerAusJournal(
   );
   // Getrennt gebuchte Zahlung eines bar oder privat bezahlten Belegs (#2147): Quelle ist der Beleg selbst
   for (const b of jahr) if (b.sourceType === "belegzahlung") zielVon.set(b.sourceId, { invoiceId: null, documentId: b.sourceId });
-  const loanIds = [...new Set([...zielVon.values()].flatMap((z) => (z.loanId ? [z.loanId] : [])))];
-  const anlageDarlehen = new Set(
-    loanIds.length === 0
-      ? []
-      : (
-          await q
-            .select({ id: schema.loans.id })
-            .from(schema.loans)
-            .where(and(inArray(schema.loans.id, loanIds), eq(schema.loans.purpose, "anlagevermoegen")))
-        ).map((r) => r.id),
-  );
+  const anlageDarlehen = await darlehenFuerAnlagen(q, zielVon);
 
   // Was die Zahlungen ausgleichen, gesammelt für alle Rechnungen und Belege des Jahres statt je Posten (#542, Schritt 9)
-  const ausgeglichen = [...new Set([...zielVon.values()].flatMap((z) => (z.invoiceId ? [z.invoiceId] : [])))];
-  // Die Erstattung auf ein Storno richtet sich nach den Zahlungen auf die Rechnung, auch aus anderen Jahren (#3862)
-  const stornierteVon = new Map([...(await stornosNachVerrechnung(ausgeglichen, q))].map(([storno, { rechnung }]) => [storno, rechnung]));
-  const rechnungIds = [...new Set([...ausgeglichen, ...stornierteVon.values()])];
+  const { rechnungIds, stornierteVon } = await ausgeglicheneRechnungen(q, zielVon);
   // Verrechnungen des Jahres (#274): Sie wirken wie Zahlungen auf beide Belege, auch wenn in dem Jahr keine Zahlung sie ausgleicht
   const verrechnet = await verrechnungenImJahr(q, year);
   const einfacheBelege = [...zielVon.values()].flatMap((z) => (!z.invoiceId && z.documentId ? [z.documentId] : []));
