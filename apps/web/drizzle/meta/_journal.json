@@ -4079,15 +4079,22 @@
     {
       "idx": 582,
       "version": "7",
-      "when": 1798070729248,
-      "tag": "0582_bank_kontoauszuege",
+      "when": 1798070218392,
+      "tag": "0582_erste_meldungen",
       "breakpoints": true
     },
     {
       "idx": 583,
       "version": "7",
-      "when": 1798070738315,
-      "tag": "0583_bank_kontoauszuege_trigger",
+      "when": 1798090892347,
+      "tag": "0583_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 584,
+      "version": "7",
+      "when": 1798090900458,
+      "tag": "0584_bank_kontoauszuege_trigger",
       "breakpoints": true
     }
   ]
