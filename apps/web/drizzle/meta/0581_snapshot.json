@@ -1,5 +1,5 @@
 {
-  "id": "04301454-dca3-4b2b-98df-91394bc0c217",
+  "id": "7a47c90d-00dc-4be2-a349-bbe1dcb6bb30",
   "prevId": "affedd47-9ac7-4ba9-bcd5-4ffffd09e6f1",
   "version": "7",
   "dialect": "postgresql",
@@ -3212,6 +3212,13 @@
           "notNull": true,
           "default": false
         },
+        "open_by_default": {
+          "name": "open_by_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3221,6 +3228,22 @@
         }
       },
       "indexes": {
+        "bank_accounts_one_default": {
+          "name": "bank_accounts_one_default",
+          "columns": [
+            {
+              "expression": "open_by_default",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"bank_accounts\".\"open_by_default\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "bank_accounts_card_clearing": {
           "name": "bank_accounts_card_clearing",
           "columns": [
@@ -3299,6 +3322,10 @@
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
           "value": "not \"bank_accounts\".\"auto_fee_booking_enabled\" or (\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not distinct from 'paypal')"
+        },
+        "bank_accounts_open_by_default": {
+          "name": "bank_accounts_open_by_default",
+          "value": "not \"bank_accounts\".\"open_by_default\" or (\"bank_accounts\".\"closed_on\" is null and \"bank_accounts\".\"excluded_at\" is null)"
         },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",
@@ -14804,12 +14831,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "document_type": {
-          "name": "document_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "advance_type": {
           "name": "advance_type",
           "type": "text",
@@ -15540,10 +15561,6 @@
         "invoices_variant_kind": {
           "name": "invoices_variant_kind",
           "value": "\"invoices\".\"variant\" is null or \"invoices\".\"kind\" = 'rechnung'"
-        },
-        "invoices_document_type": {
-          "name": "invoices_document_type",
-          "value": "\"invoices\".\"document_type\" is null or (\"invoices\".\"document_type\" = 'gutschrift' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"variant\" is null)"
         },
         "invoices_advance_type": {
           "name": "invoices_advance_type",

@@ -25,7 +25,7 @@ export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
 export { buchungsvorschau, type Buchungsvorschau } from "./buchungsvorschau.ts";
 export { pageBookingIssues, bookingIssueList, bookingIssues, type BookingIssue } from "./buchungsreife.ts";
 export { applyPublishedRates, belegKursMonat, kursAusstehend, wartendeKurse } from "./kurs.ts";
-export { documentFileProblem, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
+export { documentFileProblem, loadDocumentFile, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
 export { zeigtZahlungen } from "./zahlungen-karte.ts";
 export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
@@ -142,11 +142,13 @@ export {
   belegSeitenbild,
   belegSeitentext,
   belegSuche,
+  dateiSeiten,
   ersteSeite,
-  type Seitentext,
   schliesseBelegseiten,
+  type Seitentext,
   vorschaubild,
 } from "./belegseiten.ts";
+export { seitenbildAntwort } from "./seitenbild-antwort.ts";
 export { belegFundstellen } from "./fundstellen.ts";
 export { belegBezahltMelden } from "./webhook-bezahlt.ts";
 export { belegMitVersionAendern } from "./beleg-aendern.ts";

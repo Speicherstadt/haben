@@ -70,17 +70,19 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     expect(Object.keys(ids).sort()).toEqual(arten.map((a) => a.table_name));
     // Format 1 seit 0480; invoices Format 3 mit EU-Anzahlungen (0505, #2862), Format 4 mit Kostenstellen (0531, #2521),
     // Format 5 mit Abtretungsangaben (0542, #1966), Format 6 mit Textzeilen (0571, #1210),
-    // Format 7 mit dem Markenprofil des Entwurfs (0574, #245), Format 8 mit der Belegart (0581, #3744);
+    // Format 7 mit dem Markenprofil des Entwurfs (0574, #245), Format 8 mit der Belegart (0588, #3744);
     // documents Format 2 mit dem Merker abrechnung (0497, #3080), Format 3 mit abgelegt_am/abgelegt_grund (0519, #3298),
     // Format 4 mit document_splits.vorsteuer_anteil (0541, #484), Format 5 mit paid_at (0554, #3625),
-    // Format 6 mit extraction_attempt/extraction_retry_at (0556, #3627);
+    // Format 6 mit extraction_attempt/extraction_retry_at (0556, #3627),
+    // Format 7 mit further_assets und document_splits.asset_number (0585, #1469); assets Format 2 mit document_asset_number (0585, #1469);
     // asset_depreciations und leased_vehicle_years Format 2 mit haben_wirtschaftsjahr (0491, #2880);
     // vat_returns Format 2 mit Kz 64 (0495, #3144), Format 3 mit Kz 87 (0535, #3407);
     // quotes Format 2 mit revision/replaces_quote_id (0543, #1570), Format 3 mit Textzeilen (0571, #1210),
     // Format 4 mit dem Markenprofil des Entwurfs (0574, #245)
     expect(arten.filter((a) => a.format !== 1)).toEqual([
       { table_name: "asset_depreciations", format: 2 },
-      { table_name: "documents", format: 6 },
+      { table_name: "assets", format: 2 },
+      { table_name: "documents", format: 7 },
       { table_name: "invoices", format: 8 },
       { table_name: "leased_vehicle_years", format: 2 },
       { table_name: "quotes", format: 4 },
@@ -100,10 +102,16 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     async (art) => aufbauen(art),
   );
 
-  it.each(["document_cancellations", "payslips", "payslip_cancellations", "quotes", "assets", "leased_vehicle_years"])(
-    "baut %s aus dem Dokument wieder auf",
-    async (art) => aufbauen(art),
-  );
+  it.each([
+    "document_cancellations",
+    "payslips",
+    "payslip_cancellations",
+    "quotes",
+    "assets",
+    "leased_vehicle_years",
+    "bank_statements",
+    "bank_statement_cancellations",
+  ])("baut %s aus dem Dokument wieder auf", async (art) => aufbauen(art));
 
   /**
    * Die Zeile aus dem Dokument (mit den PDFs aus seal_contents) gleicht der in der Tabelle, Spalte für Spalte, ebenso jede
@@ -378,7 +386,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
       // Die AfA nimmt von ihrer Anlage nur die Werte bis zu ihrem Jahr auf
       ...["account", "acquisition_date", "cost", "created_at", "degressive_rate", "document_id", "kind", "kost1_id", "kost2_id"]
         .concat(["memo_value", "method", "name", "note", "opening_book_value", "opening_date", "opening_entry_id", "private_use"])
-        .concat(["updated_at", "useful_life_months"])
+        .concat(["updated_at", "useful_life_months", "document_asset_number"])
         .map((s) => ({ art: "asset_depreciations", spalte: `assets.${s}` })),
       ...NICHT_IM_DOKUMENT.assets!.map((s) => ({ art: "assets", spalte: `assets.${s}` })),
       ...FAHRZEUG_NICHT_IM_DOKUMENT.map((s) => ({ art: "leased_vehicle_years", spalte: `leased_vehicles.${s}` })),
@@ -493,6 +501,7 @@ function fremdschluessel(kind: string, id: string): Record<string, string> {
     vat_return_filings: "vat_return_id",
     quote_lines: "quote_id",
     quote_attachments: "quote_id",
+    bank_statement_transactions: "statement_id",
   };
   return { [spalte[kind]!]: id };
 }

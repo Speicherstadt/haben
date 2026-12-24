@@ -5,6 +5,7 @@ import { BANK_ROUTES } from "./bankimporte.ts";
 import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
 import { DOCUMENT_EDIT_ROUTES } from "./belege-bearbeiten.ts";
+import { DOCUMENT_FILE_ROUTES } from "./belege-datei.ts";
 import { UPLOAD_LIMIT, type Handler } from "./http.ts";
 import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from "./documents.ts";
 import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvoicesHandler, updateInvoiceHandler } from "./invoices.ts";
@@ -68,8 +69,8 @@ export interface ApiRoute {
   requestBody?: string;
   /** Body als multipart/form-data statt JSON */
   multipart?: Multipart;
-  /** Status → Name in responseSchemas (null: ohne Inhalt oder eine Datei vom Typ mediaType) und Beschreibung */
-  responses: Record<number, { schema: string | null; mediaType?: string; description: string }>;
+  /** Status → Name in responseSchemas (null: ohne Inhalt oder eine Datei von einem Typ aus mediaType) und Beschreibung */
+  responses: Record<number, { schema: string | null; mediaType?: string | readonly string[]; description: string }>;
   /** Fehler, die nur dieser Endpunkt kennt: Status → Beschreibung */
   errors?: Record<number, string>;
   handler: Handler;
@@ -316,6 +317,7 @@ export const API_ROUTES: ApiRoute[] = [
     responses: { 200: { schema: "Document", description: "Der Beleg" } },
     handler: getDocumentHandler,
   },
+  ...DOCUMENT_FILE_ROUTES,
   ...DOCUMENT_EDIT_ROUTES,
   ...ASSET_ROUTES,
   {

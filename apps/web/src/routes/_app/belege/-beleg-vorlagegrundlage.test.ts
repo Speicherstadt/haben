@@ -241,7 +241,7 @@ describe("Belegseite einer Vorlagegrundlage (#3298)", () => {
     expect(storniert).toMatch(/banner-aktion.*<\/span><button[^>]*>Rückgängig<\/button><\/div>/);
     // Die Steuerberatung hat keinen Knopf und liest deshalb auch nicht davon
     const nurLesen = renderToStaticMarkup(createElement(VorlageHinweise, { data: daten(true), inhaber: false, busy: false, onRueckgaengig: () => {} }));
-    expect(nurLesen).toContain("Die Rechnung ist inzwischen storniert.");
+    expect(nurLesen).toContain(`Die ${wort} ist inzwischen storniert.`);
     expect(nurLesen).not.toMatch(/rückgängig/i);
   });
 
