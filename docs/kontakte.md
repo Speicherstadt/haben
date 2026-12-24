@@ -92,7 +92,13 @@ Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du
 
 **Aus einer Liste übernehmen.** **Einstellungen › Import** übernimmt mit **CSV importieren** Kunden und Lieferanten aus einer CSV-Datei, etwa dem Kontakt-Export von Lexware Office, mit Vorschau und ohne Dubletten ([CSV-Import](csv-import.md#kontakte)), auch Debitoren und Kreditoren aus einem DATEV-Export ([Kontakte aus DATEV](csv-import.md#kontakte-aus-datev)).
 
-**Archivieren.** Kontakte lassen sich nicht löschen, nur mit **Archivieren** ausblenden und mit **Wiederherstellen** zurückholen. Archivierte Kontakte stehen nicht in der Kundenauswahl des Editors; in der Liste zeigst du sie mit **Archivierte zeigen**.
+**Archivieren.** Mit **Archivieren** blendest du einen Kontakt aus, mit **Wiederherstellen** holst du ihn zurück. Archivierte Kontakte stehen nicht in der Kundenauswahl des Editors; in der Liste zeigst du sie mit **Archivierte zeigen**.
+
+**Löschen.** Einen Kontakt, an dem noch nichts hängt, etwa einen doppelt angelegten, löschst du auf seiner Seite mit **Löschen**, nach einer Rückfrage.
+
+- **Der Knopf fehlt**, sobald etwas auf den Kontakt verweist: Rechnung, Angebot oder Beleg, auch als Entwurf, Auftragsbestätigung, Lieferschein, wiederkehrende Rechnung, Dauerbeleg, [Mandat](#sepa-lastschriftmandate), Zeiteintrag, Rabatt an einem Artikel, eigener Textbaustein, Altbestand aus einem Umzug, die App-Store-Anbindung oder ein Personenkonto, das schon in einem DATEV-Export stand. Dann archivierst du ihn.
+- **Ansprechpartner** löscht Haben mit.
+- **Stehen bleiben** der letzte Stand im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll), die früheren Stände des Kontakts und Antworten des BZSt zu seiner USt-IdNr. Beides steht weiter im [Jahresarchiv](exporte.md#jahresexport). Seine Debitoren- und Kreditorennummer vergibt Haben nicht von selbst neu, du kannst sie aber beim richtigen Kontakt eintragen.
 
 ## Adressbuch am Handy
 
@@ -104,7 +110,7 @@ Haben gibt Kontakte und Ansprechpartner als Adressbuch heraus (CardDAV, nur zum 
     - Android: eine App für CardDAV wie DAVx⁵, Anmeldung mit URL und Benutzername, URL `https://haben.example.de`.
     - Thunderbird: neues CardDAV-Adressbuch mit der Adresse `https://haben.example.de/api/carddav/`.
 
-Jeder aktive Kontakt wird eine Karte mit seinem Namen als Firma, Telefonnummern, E-Mail-Adressen, Webseite, Anschrift und Kundennummer; jeder aktive Ansprechpartner eine eigene Karte mit Firma, Funktion, Telefon und E-Mail, sein Name für die Sortierung geteilt in Nach- und Vorname („Muster, Erika“ am Komma, sonst am letzten Leerzeichen). Sammelkontakte stehen nie darin. Ein archivierter Kontakt verschwindet beim nächsten Abgleich samt seinen Ansprechpartnern, ein deaktivierter oder gelöschter Ansprechpartner ebenso.
+Jeder aktive Kontakt wird eine Karte mit seinem Namen als Firma, Telefonnummern, E-Mail-Adressen, Webseite, Anschrift und Kundennummer; jeder aktive Ansprechpartner eine eigene Karte mit Firma, Funktion, Telefon und E-Mail, sein Name für die Sortierung geteilt in Nach- und Vorname („Muster, Erika“ am Komma, sonst am letzten Leerzeichen). Sammelkontakte stehen nie darin. Ein archivierter oder gelöschter Kontakt verschwindet beim nächsten Abgleich samt seinen Ansprechpartnern, ein deaktivierter oder gelöschter Ansprechpartner ebenso.
 
 - Bankverbindung, USt-IdNr. und alles andere aus Haben stehen nicht darin.
 - Geändert wird nur in Haben; Änderungen am Handy übernimmt Haben nicht. Das iPhone lässt eine Karte trotzdem bearbeiten, die Änderung bleibt aber nur dort, bis sich in Haben etwas ändert, das auf der Karte steht.

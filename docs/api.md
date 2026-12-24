@@ -18,7 +18,7 @@ Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du 
 
 | Bereich | Was die API kann |
 | --- | --- |
-| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern (nicht löschen: Kontakte sind versioniert), mit [Tags](#tags-am-kontakt) |
+| Kontakte | auflisten und suchen, auch über eine [externe Referenz](#externe-referenz-am-kontakt), lesen, anlegen, ändern ([löschen](kontakte.md) nur in Haben), mit [Tags](#tags-am-kontakt) |
 | Lastschriftmandate | [je Kunde lesen, mit Status am Stichtag, anlegen und widerrufen](#lastschriftmandate); nicht ändern oder löschen |
 | Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, und ihnen [PDFs anhängen](#anhänge-an-rechnungsentwürfen); Entwürfe einer freigegebenen Quelle [festschreiben und versenden](#festschreiben-und-versenden), bereits bezahlte und mit dem Haken am Token auch unbezahlte; ihren [Mahnstand](api-mahnen.md#mahnstand-lesen) lesen und sie [mahnen](api-mahnen.md) |
 | Ausgangsrechnungen aus einem Fremdsystem | [PDF einliefern](#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno oder eine Rechnungskorrektur als E-Rechnung; übernommen und gebucht wird in Haben |

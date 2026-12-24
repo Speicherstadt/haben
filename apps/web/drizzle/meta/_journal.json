@@ -4096,6 +4096,13 @@
       "when": 1798090900458,
       "tag": "0584_bank_kontoauszuege_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 585,
+      "version": "7",
+      "when": 1798097657589,
+      "tag": "0585_kontakte_loeschbar",
+      "breakpoints": true
     }
   ]
 }

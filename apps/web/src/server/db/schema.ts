@@ -1734,9 +1734,8 @@ export const contactVersions = pgTable(
   "contact_versions",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
-    contactId: uuid("contact_id")
-      .notNull()
-      .references(() => contacts.id),
+    /** Ohne Fremdschlüssel: Die Zeile bleibt, wenn der Kontakt gelöscht wird (#3830) */
+    contactId: uuid("contact_id").notNull(),
     version: integer("version").notNull(),
     data: jsonb("data").$type<Record<string, string | number | null>>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1904,9 +1903,8 @@ export const ustidBestaetigungen = pgTable(
   "ustid_bestaetigungen",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    contactId: uuid("contact_id")
-      .notNull()
-      .references(() => contacts.id),
+    /** Ohne Fremdschlüssel: Die Zeile bleibt, wenn der Kontakt gelöscht wird (#3830) */
+    contactId: uuid("contact_id").notNull(),
     art: text("art", { enum: ["einfach", "qualifiziert"] }).notNull(),
     /** Gesendet: eigene und angefragte USt-IdNr., bei qualifizierter Abfrage Name und Anschrift (Straße und PLZ optional) */
     anfragendeUstid: text("anfragende_ustid").notNull(),

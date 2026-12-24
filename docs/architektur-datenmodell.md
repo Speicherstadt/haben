@@ -19,7 +19,7 @@ Hier steht je Tabelle ihr Zweck und ihr Schutz. Die Spalten stehen in `apps/web/
 | gesperrt ab Festschreibung | `UPDATE` und `DELETE` abgelehnt, sobald `locked_at` gesetzt ist; versiegelt | `journal_entries`, `invoices`, `documents`, `vat_returns`, `quotes`, `payslips` |
 | gesperrt mit … | Abhängige Zeilen: Einfügen, Ändern und Löschen abgelehnt, wenn der Kopf festgeschrieben ist; Teil seines Siegels | `journal_lines`, `invoice_lines`, `invoice_taxes`, `document_amounts`, `document_splits` |
 | nur anhängen | `UPDATE` und `DELETE` immer abgelehnt; Korrektur per Gegenzeile; manche mit eigenem Siegel | `audit_log`, `seals`, `bank_transactions`, `allocations`, `cash_entries`, `vat_return_submissions` |
-| versioniert, nicht löschbar | Löschen abgelehnt, jede Änderung als neue Version | `contacts` mit `contact_versions` |
+| versioniert | jede Änderung als neue Version; löschbar, solange nichts darauf verweist (Fremdschlüssel), die Versionen bleiben | `contacts` mit `contact_versions` |
 | teilweise fest | Einzelne Spalten ab einem Ereignis fest | `company` (Kontenrahmen, Versteuerung, Rechtsform ab der ersten Buchung; Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss), `assets` (ab der ersten AfA), Nummernkreise (Zähler darf nicht sinken) |
 | Audit | Änderbar, jede Änderung im Audit-Log | Einstellungen, Artikel, Vorlagen |
 | ohne Audit | Abgeleitete Daten oder Zugangsdaten | Sitzungen, Protokolle der API-Aufrufe |
@@ -36,7 +36,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `einrichtung` | [Fragen zur Einrichtung](einrichtung.md#fragen-zur-einrichtung): ausgeblendete Menüpunkte (Pfad) und Funktionen, wann die Fragen zuletzt durchgegangen sind und ob Rechtsform oder Kleinunternehmer mit „weiß ich nicht“ offen sind | Audit, kein `TRUNCATE` |
 | `elster_certificates` | ELSTER-Zertifikatsdatei, verschlüsselt | Audit ohne Chiffrat und PIN |
 | `contacts` | Kunden und Lieferanten, mit Herkunft aus Lexoffice und externer Referenz eines Dienstes (`external_source`, `external_id`, zusammen eindeutig) | nicht löschbar, versioniert, Audit |
-| `contact_versions` | Stand eines Kontakts je Version | nur anhängen, Audit |
+| `contact_versions` | Stand eines Kontakts je Version, auch nach dessen Löschen (ohne Fremdschlüssel) | nur anhängen, Audit |
 | `tags` | Tags (#2377): Name bis 40 Zeichen ohne Komma, eindeutig ohne Rücksicht auf Groß- und Kleinschreibung | löschbar, Audit, kein `TRUNCATE` |
 | `contact_tags` | Zuordnung eines Tags zu einem Kontakt, nicht Teil der Kontaktversion | löschbar, Audit, kein `TRUNCATE` |
 | `bankverbindungen` | Weitere Zahlungskonten für Rechnungen und Angebote: Bezeichnung, IBAN (eindeutig), BIC, Bank, Kontoinhaber | löschbar, Audit |

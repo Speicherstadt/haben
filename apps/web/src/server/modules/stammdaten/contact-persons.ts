@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -112,15 +112,6 @@ export async function deleteContactPerson(actor: string, id: string): Promise<vo
       throw new ContactPersonError(`${person.name} steht auf einem Angebot oder einer Rechnung und lässt sich nur deaktivieren.`);
     await tx.delete(schema.contactPersons).where(eq(schema.contactPersons.id, id));
   });
-}
-
-/** IDs aller gelöschten Personen aus dem Audit-Log, damit der Abgleich per CardDAV sie als entfernt meldet */
-export async function listDeletedContactPersonIds(): Promise<string[]> {
-  const rows = await db
-    .select({ id: schema.auditLog.rowId })
-    .from(schema.auditLog)
-    .where(and(eq(schema.auditLog.tableName, "contact_persons"), eq(schema.auditLog.action, "DELETE")));
-  return rows.flatMap(({ id }) => id ?? []);
 }
 
 /** Deaktivieren oder wieder aktivieren */

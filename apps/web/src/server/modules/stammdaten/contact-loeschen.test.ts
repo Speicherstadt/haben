@@ -35,6 +35,13 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
     [doppelt, bleibt] = rows.map((row) => row.id) as [string, string];
   });
 
+  const kunde = {
+    ...{ name: "Nordwerk GmbH", kundennummer: "", strasse: "", plz: "", ort: "", land: "DE", email: "", ustId: "", iban: "" },
+    ...{ leitwegId: "", defaultFormat: "zugferd" as const },
+  };
+  /** Zeilen dieses Kontakts, die die Integritätsprüfung bemängelt; Reste früherer Tests (truncate) zählen nicht */
+  const maengel = async (tabelle: string, id: string) =>
+    (await sql`select zeile from haben_append_only_problems(100000) where tabelle = ${tabelle}`).filter((row) => row.zeile === id);
   const namen = async () => (await contacts.listContacts(true)).map((contact) => contact.name);
 
   it("löscht einen Kontakt samt Ansprechpartnern und Tags; der letzte Stand steht im Audit-Log", async () => {
@@ -49,7 +56,8 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
     expect((await sql`select name from contact_persons`).map((row) => row.name)).toEqual(["Jonas Muster"]);
     expect(await sql`select 1 from contact_tags`).toHaveLength(0);
     expect(await sql`select 1 from tags`).toHaveLength(1);
-    const audit = await sql`select actor, table_name, old_value->>'name' as name, new_value from audit_log where action = 'DELETE' order by table_name`;
+    const audit =
+      await sql`select actor, table_name, old_value->>'name' as name, new_value from audit_log where action = 'DELETE' order by table_name collate "C"`;
     expect(audit.map((row) => ({ ...row }))).toEqual([
       { actor, table_name: "contact_persons", name: "Mara Beispiel", new_value: null },
       { actor, table_name: "contact_tags", name: null, new_value: null },
@@ -66,17 +74,17 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
 
   it("lässt die Versionen stehen, ändern oder löschen lassen sie sich weiter nicht, und die Integritätsprüfung bleibt grün", async () => {
     await loeschen.deleteContact(actor, doppelt);
-    const versionen = await sql`select version, data->>'name' as name from contact_versions where contact_id = ${doppelt}`;
-    expect(versionen.map((row) => ({ ...row }))).toEqual([{ version: 1, name: "Nordwerk Software GmbH" }]);
+    const versionen = await sql`select id::text, version, data->>'name' as name from contact_versions where contact_id = ${doppelt}`;
+    expect(versionen.map(({ version, name }) => ({ version, name }))).toEqual([{ version: 1, name: "Nordwerk Software GmbH" }]);
     await expect(sql`delete from contact_versions where contact_id = ${doppelt}`).rejects.toThrow();
-    expect(await sql`select * from haben_append_only_problems() where tabelle in ('contact_versions', 'ustid_bestaetigungen')`).toHaveLength(0);
+    expect(await maengel("contact_versions", versionen[0]!.id)).toEqual([]);
   });
 
   it("vergibt die Debitorennummer nicht von selbst neu, der verbleibende Kontakt darf sie aber bekommen", async () => {
     const { naechstePersonenkonten } = await import("./personenkonten-vergabe.ts");
     await loeschen.deleteContact(actor, doppelt);
     expect((await naechstePersonenkonten()).debitor).toBe(10002);
-    await contacts.updateContact(actor, bleibt, { name: "Nordwerk GmbH", debitorNr: 10001 } as never);
+    await contacts.updateContact(actor, bleibt, { ...kunde, debitorNr: 10001 });
     expect((await contacts.getContact(bleibt))?.contact.debitorNr).toBe(10001);
   });
 
@@ -124,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
 
   it("löscht nicht die Store-Gesellschaft einer App-Store-Anbindung; darauf zeigt kein Fremdschlüssel", async () => {
     await sql`insert into store_connections (store, config, ciphertext, fetch_from) values
-      ('googleplay', ${sql.json({ store: "googleplay", bucket: "b", clientEmail: "a@b.example", contactId: doppelt })}, '\\x00', '2026-01-01')`;
+      ('googleplay', ${JSON.stringify({ store: "googleplay", bucket: "b", clientEmail: "a@b.example", contactId: doppelt })}::text::jsonb, '\\x00', '2026-01-01')`;
     expect(await loeschen.contactUsage(doppelt)).toEqual(["App-Store-Anbindung"]);
     await expect(loeschen.deleteContact(actor, doppelt)).rejects.toThrow(/verweisen: App-Store-Anbindung\.$/);
     expect(await loeschen.contactUsage(bleibt)).toEqual([]);
@@ -164,15 +172,15 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
     const [antwort] = await sql<{ id: string }[]>`insert into ustid_bestaetigungen
       (contact_id, art, anfragende_ustid, angefragte_ustid, status, anfrage_zeitpunkt, antwort, created_by)
       values (${doppelt}, 'einfach', 'DE123456789', 'ATU12345678', 'evatr-0000', '2026-03-10T10:00:00Z', '{}', 'x') returning id`;
-    await contacts.updateContact(actor, doppelt, { name: "Nordwerk Wien GmbH" } as never);
+    await contacts.updateContact(actor, doppelt, { ...kunde, name: "Nordwerk Wien GmbH" });
     await loeschen.deleteContact(actor, doppelt);
 
     const { kontaktFiles } = await import("../archiv/export-kontakte.ts");
     const dateien = new Map<string, string>();
-    for await (const datei of kontaktFiles(2026)) dateien.set(datei.path, String(datei.content));
+    for await (const datei of kontaktFiles(2026)) dateien.set(datei.path, Buffer.from(datei.content as Uint8Array).toString());
     expect(dateien.get("stammdaten/ustid-bestaetigungen.csv")).toContain("Nordwerk Wien GmbH");
     const { ustIdBestaetigungPdf } = await import("./ustid-bestaetigung-pdf.ts");
     expect(await ustIdBestaetigungPdf(antwort!.id, "2026-12-24")).not.toBeNull();
-    expect(await sql`select * from haben_append_only_problems() where tabelle = 'ustid_bestaetigungen'`).toHaveLength(0);
+    expect(await maengel("ustid_bestaetigungen", antwort!.id)).toEqual([]);
   });
 });
