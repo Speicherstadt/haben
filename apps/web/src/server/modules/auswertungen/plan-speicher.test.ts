@@ -150,4 +150,25 @@ describe.skipIf(!testDatabaseUrl)("Plan speichern (Postgres, #1611)", () => {
     const { id, version } = await plan.planAnlegen(actor, 2027, eingabe());
     await expect(plan.planAendern(actor, id, version, eingabe(over))).rejects.toThrow(meldung);
   });
+
+  it("nimmt im Rumpfjahr nur die Monate ab der Gründung, vor der Gründung gibt es keinen Plan", async () => {
+    await sql`update company set founded_on = '2027-03-15'`;
+    const zeilen = [zeile({ basis: null, betraege: Array<number>(10).fill(1) })];
+    await plan.planAnlegen(actor, 2027, eingabe({ zeilen }));
+    const geladen = (await plan.planLaden(2027))!;
+    expect(geladen).toMatchObject({ zeitraum: { von: "2027-03-15", bis: "2027-12-31" }, zeitraumGeaendert: false });
+    expect([geladen.monate[0], geladen.monate.length]).toEqual(["2027-03-01", 10]);
+    await expect(plan.planAnlegen(actor, 2026, eingabe())).rejects.toThrow("letzte, das laufende und das nächste");
+
+    // Gründung nachträglich verlegt: im selben Jahr und hinter dessen Ende
+    for (const tag of ["2027-04-01", "2028-02-01"]) {
+      await sql`update company set founded_on = ${tag}`;
+      expect((await plan.planLaden(2027))!.zeitraumGeaendert).toBe(true);
+    }
+  });
+
+  it("lehnt „von Hand“ mit einer Quelle ab, sonst zählten zwei Zeilen zusammen", () => {
+    const hand = (herkunftId: string | null) => plan.planSchema.safeParse(eingabe({ zeilen: [zeile({ herkunft: "hand", herkunftId, basis: null })] })).success;
+    expect([hand(null), hand(MIETE)]).toEqual([true, false]);
+  });
 });
