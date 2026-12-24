@@ -92,7 +92,13 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
   }
 
   /** Privat bezahlter Beleg: zählt in EÜR und Bilanz am selben Tag */
-  async function beleg(datum: string, netto: number, lieferant: string, category: "miete" | "werbung" | "bewirtung" | "versicherung") {
+  async function beleg(
+    datum: string,
+    netto: number,
+    lieferant: string,
+    category: "miete" | "werbung" | "bewirtung" | "versicherung",
+    payment: "privat" | "bank" = "privat",
+  ) {
     zaehler.beleg++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, zaehler.beleg % 256, Math.floor(zaehler.beleg / 256), 16]);
     const { id } = await belege.uploadDocument(actor, { bytes, filename: `p${zaehler.beleg}.jpg` });
@@ -101,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
       id,
       mitKontierung({
         ...{ supplierName: lieferant, supplierUstId: "", invoiceNumber: `P${zaehler.beleg}`, documentDate: datum, dueDate: null },
-        ...{ category, payment: "privat", note: "", privateShare: 0, reverseCharge: null },
+        ...{ category, payment, note: "", privateShare: 0, reverseCharge: null },
         amounts: [{ taxRate: 1900, net: netto, tax: Math.round(netto * 0.19) }],
       }),
     );
@@ -213,6 +219,48 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
     await buche("2026-05-02", "6930", "3510", 5_000);
     const { zeilen } = await auswertungen.planVorschlagen(2027, VORGABEN);
     expect(kurz(zeilen)).toEqual(["neutralAufwand – einmalig 5000", "zinsaufwand – laufend 4000"]);
+  });
+
+  /** Buchung am Formular vorbei, für Herkünfte, die sonst nur aus einem Import oder einer Fremdwährung entstehen */
+  async function buchung(
+    date: string,
+    sourceType: "eroeffnung" | "manuell" | "allocation",
+    [soll, haben, betrag]: [string, string, number],
+    sourceId: string = crypto.randomUUID(),
+  ) {
+    const { withActor } = await import("../../db/actor.ts");
+    const ledger = await import("../buchhaltung/ledger.ts");
+    const lines = [
+      { account: soll, debit: betrag, credit: 0, taxCode: null },
+      { account: haben, debit: 0, credit: betrag, taxCode: null },
+    ];
+    await withActor(actor, async (tx) => ledger.post(tx, await ledger.openBooks(tx), { date, description: "Buchung", sourceType, sourceId, lines }));
+  }
+
+  it("GmbH: Skonto und Zahlungsdifferenzen zählen beim Kunden bzw. Lieferanten", async () => {
+    await reset("soll", "SKR03", "gmbh");
+    await rechnung("2026-04-10", 100_000, "Nordwerk");
+    const [zahlung] = await sql`select id, invoice_id from allocations`;
+    await buchung("2026-04-10", "allocation", ["8736", "1360", 2_000], zahlung!.id as string);
+    const messe = await beleg("2026-05-20", 90_000, "Messe Nord", "werbung", "bank");
+    await bank.writeOff(actor, { kind: "skontoErhalten", documentId: messe, date: "2026-05-28", amount: -2_142 });
+    const { zeilen } = await auswertungen.planVorschlagen(2027, VORGABEN);
+    await gleichBwa(zeilen, "form01");
+    expect(kurz(zeilen).filter((z) => /Nordwerk|erloese/.test(z))).toEqual(["erloese Nordwerk einmalig 98000"]);
+  });
+
+  it("GmbH: Saldenvorträge und Konten außerhalb der BWA zählen nicht, ein eigenes Konto bei seiner Kategorie", async () => {
+    await reset("soll", "SKR03", "gmbh");
+    // Ein Saldenvortrag ist auch kein Beginn: Die Basis fängt mit der ersten echten Buchung an
+    await buchung("2025-12-31", "eroeffnung", ["4210", "9000", 70_000]);
+    await buchung("2026-04-01", "eroeffnung", ["4210", "9000", 70_000]);
+    await buchung("2026-04-01", "manuell", ["5000", "0730", 3_000]);
+    const { createOwnAccount } = await import("../eigene-konten/index.ts");
+    await createOwnAccount(actor, { account: "4999", name: "Lagerfläche", parentCategory: "miete" });
+    await buchung("2026-06-01", "manuell", ["4999", "0730", 40_000]);
+    const { basis, zeilen } = await auswertungen.planVorschlagen(2027, VORGABEN);
+    expect(basis).toEqual({ von: "2026-04-01", bis: "2027-01-31", art: "letzteMonate" });
+    expect(zeilen.map((z) => [z.kostenart, z.basis![3], z.basis![5]])).toEqual([["raum", 0, 40_000]]);
   });
 
   it("Vorjahr nicht voll: die letzten zwölf vollen Monate, höchstens ab der ersten Buchung; ohne vollen Monat leer", async () => {
