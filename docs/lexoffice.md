@@ -25,6 +25,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 | Artikel | ✓ | ✓ | per [CSV-Import](csv-import.md#artikel) |
 | Rechnungen und Belege mit Positionen, Zahlungen und Steuerart | ✓ | ✓, Steuer je Position nachgerechnet | – |
 | Original-PDF und E-Rechnungs-XML je Beleg | ✓ | ✓ | nur als ZIP im Archiv, ohne Suche nach Nummer |
+| [Angebote, Auftragsbestätigungen und Lieferscheine](#angebote-auftragsbestätigungen-und-lieferscheine) | ✓ | ✓ | – |
 | [Buchungen ohne Beleg](#buchungen-ohne-beleg) | – | ✓ | nur im DATEV-Stapel |
 | Offene Posten übernehmen | ✓ | ✓ | von Hand anlegen |
 | Umsatzsteuer je Monat im Abgleich | ✓ | ✓ | – (Summen je Jahr näherungsweise aus dem DATEV-Stapel) |
@@ -33,9 +34,18 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 
 Im Umzug fragt Haben zuerst, ob du die Public API hast, und zeigt dann die Schritte dieses Wegs; „Nein oder weiß ich nicht“ führt zur Sicherung aus der Web-Oberfläche. Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
 
-Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen.md#übernahme-aus-lexoffice), [CSV-Import](csv-import.md#anlagen)). Angebote, Aufträge, Lieferscheine und Mahnungen übernimmt Haben nicht.
+Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen.md#übernahme-aus-lexoffice), [CSV-Import](csv-import.md#anlagen)). Mahnungen übernimmt Haben nicht.
 
 Unter **Archiv › Belege** öffnest du die PDFs und Bilder übernommener Belege in der [Seitenansicht](belege.md#seitenansicht-im-archiv).
+
+### Angebote, Auftragsbestätigungen und Lieferscheine
+
+Sie liegen nach dem Umzug unter **Archiv › Auftragsdokumente** mit Status, Kontakt, Positionen, Beträgen und PDF; ein Lieferschein hat keine Beträge. Sie buchen nichts und zählen nicht zum Abgleich. Entwürfe bleiben draußen. Ein neuer Abruf oder eine neue Sicherung legt nichts doppelt an und versucht ein fehlendes PDF noch einmal; sonst reichst du es auf der Detailseite nach. Hat sich das Dokument in Lexware Office seit der Archivierung geändert, hängt Haben das PDF nicht an und nennt es bei den offenen Punkten.
+
+- **Public API:** Ein API-Schlüssel aus der Zeit, bevor Lexware Office Angebote über die API anbot, darf sie nicht lesen. Der Abruf läuft dann durch und nennt das bei den offenen Punkten; mit einem neuen Schlüssel holt der nächste Abruf sie nach.
+- **Sicherung aus der Web-Oberfläche:** Eine Sicherung, die ein Skript aus Haben bis Version 0.19.1 erstellt hat, enthält sie nicht. Kopiere das Skript neu und lass es noch einmal laufen.
+
+Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Eigene Auftragsnummer** ein ([Bestellnummer, Auftrag und Lieferschein](rechnungen.md#bestellnummer-auftrag-und-lieferschein)).
 
 ## Voraussetzungen
 
@@ -45,7 +55,7 @@ Unter **Archiv › Belege** öffnest du die PDFs und Bilder übernommener Belege
 
 ## Umzug ohne Public API (Tarife S, M und L)
 
-Ein Skript läuft in deinem angemeldeten Lexware Office, liest Kontakte, Artikel, Rechnungen, Gutschriften und Belege mit Zahlungen, Original-PDF und E-Rechnungs-XML sowie die [Buchungen ohne Beleg](#buchungen-ohne-beleg) und lädt sie als ZIP-Dateien herunter. Haben übernimmt diese Sicherung wie einen Abruf über die API; Schritt 2 bis 5 laufen danach unverändert. Was für Skripte im Browser gilt und warum wir sie für zulässig halten, steht unter [Skripte im Browser](umzug.md#skripte-im-browser).
+Ein Skript läuft in deinem angemeldeten Lexware Office, liest Kontakte, Artikel, Rechnungen, Gutschriften und Belege mit Zahlungen, Original-PDF und E-Rechnungs-XML, die [Angebote, Auftragsbestätigungen und Lieferscheine](#angebote-auftragsbestätigungen-und-lieferscheine) sowie die [Buchungen ohne Beleg](#buchungen-ohne-beleg) und lädt sie als ZIP-Dateien herunter. Haben übernimmt diese Sicherung wie einen Abruf über die API; Schritt 2 bis 5 laufen danach unverändert. Was für Skripte im Browser gilt und warum wir sie für zulässig halten, steht unter [Skripte im Browser](umzug.md#skripte-im-browser).
 
 ### Sicherung aus der Web-Oberfläche
 
@@ -57,7 +67,7 @@ Ein Skript läuft in deinem angemeldeten Lexware Office, liest Kontakte, Artikel
 > [!WARNING]
 > Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 
-Schritt 2 nennt unter „Die Sicherung lässt … aus“, wie viele Entwürfe, Angebote, Auftragsbestätigungen, Lieferscheine und sonstige Vorgänge das Skript ausgelassen hat. Belege, die es nicht laden konnte, stehen unter den offenen Punkten beim Abruf. Lässt du das Skript später noch einmal laufen und lädst die neue Sicherung hoch, überspringt Haben, was schon da ist, und holt fehlende Belege und Dateien nach.
+Schritt 2 nennt unter „Die Sicherung lässt … aus“, wie viele Entwürfe und sonstige Vorgänge das Skript ausgelassen hat. Belege, die es nicht laden konnte, stehen unter den offenen Punkten beim Abruf. Lässt du das Skript später noch einmal laufen und lädst die neue Sicherung hoch, überspringt Haben, was schon da ist, und holt fehlende Belege und Dateien nach.
 
 <a id="was-die-web-oberfläche-anders-liefert"></a>Die Adressen der Web-Oberfläche sind nicht dokumentiert. Sie nennen je Position nur Betrag und Steuersatz; Haben rechnet die Steuer daraus, bei mehreren Positionen kann sie im Cent von Lexware Office abweichen, maßgeblich bleibt der Bruttobetrag des Belegs. Ändert Lexware die Web-Oberfläche, kann das Skript scheitern oder Felder nicht mehr finden. Prüfe den Abgleich je Jahr deshalb besonders gründlich.
 
@@ -93,6 +103,7 @@ Füge den API-Schlüssel ein und klicke **Prüfen und speichern**; klappt das, s
 2. **Artikel** in den Artikelkatalog, archivierte archiviert. Einen Artikel mit gleicher Artikelnummer (ohne Nummer: gleicher Bezeichnung) verknüpft Haben, statt ihn zu ändern. Artikel mit unbekannter [Einheit](csv-import.md#artikel) oder anderem Steuersatz als 19, 7 und 0 % stehen bei den offenen Punkten.
 3. **Belegliste:** Ausgangsrechnungen, Gutschriften und Abschlagsrechnungen aus dem Rechnungsmodul sowie Einnahme- und Ausgabebelege samt Gutschriften aus der Buchhaltung, archiviert und nicht archiviert.
 4. **Belege und Dateien:** Details, Zahlungen, Original-PDF, bei E-Rechnungen das XML und bei Buchhaltungsbelegen alle Anhänge, dazu die Namen der Kategorien.
+5. **[Angebote, Auftragsbestätigungen und Lieferscheine](#angebote-auftragsbestätigungen-und-lieferscheine)** samt PDF ins Archiv.
 
 Bei Schlussrechnungen rechnet Haben die verrechneten Abschläge je Steuersatz heraus; die Abschlagsrechnungen sind eigene Belege und zählen nicht doppelt. Bei ungeprüften Belegen ohne Belegdatum nimmt Haben das Anlagedatum.
 
@@ -166,4 +177,5 @@ Haben ordnet beim Anzeigen ein; schon hochgeladene oder abgerufene Belege brauch
 Zur [gemeinsamen Checkliste](umzug.md#vor-der-kündigung):
 
 - [ ] Bei Umzug per API: Buchungen ohne Beleg mit dem Skript nachgeholt
+- [ ] Angebote, Auftragsbestätigungen und Lieferscheine im Archiv, fehlende PDFs nachgereicht
 - [ ] API-Schlüssel in Haben entfernt und in Lexware Office widerrufen

@@ -168,6 +168,10 @@ export type LexSalesDocumentType = (typeof LEX_SALES_DOCUMENT_TYPES)[number];
 export const LEX_BOOKKEEPING_VOUCHER_TYPES = ["salesinvoice", "salescreditnote", "purchaseinvoice", "purchasecreditnote"] as const;
 export type LexBookkeepingVoucherType = (typeof LEX_BOOKKEEPING_VOUCHER_TYPES)[number];
 
+/** Auftragsdokumente ohne Buchung: Detail per /quotations, /order-confirmations, /delivery-notes. */
+export const LEX_ORDER_DOCUMENT_TYPES = ["quotation", "orderconfirmation", "deliverynote"] as const;
+export type LexOrderDocumentType = (typeof LEX_ORDER_DOCUMENT_TYPES)[number];
+
 export const lexVoucherListItemSchema = z.looseObject({
   id: z.string(),
   voucherType: z.string(),

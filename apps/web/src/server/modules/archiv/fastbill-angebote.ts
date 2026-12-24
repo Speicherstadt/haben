@@ -4,10 +4,10 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import type { LegacyOriginalFile } from "./legacy-store.ts";
-import { storeLegacyOrder } from "./legacy-store.ts";
+import { istPdfDatei, storeLegacyOrder } from "./legacy-store.ts";
 import { storeFile } from "../../storage.ts";
 import { FastbillError } from "./fastbill-zugang.ts";
-import { progressMessage } from "./umzug-gemeinsam.ts";
+import { progressMessage, schluesselSortiert } from "./umzug-gemeinsam.ts";
 
 /*
  * Angebote aus FastBill als Auftragsdokumente im Archiv (legacy_order_documents, source fastbill), wie die aus sevDesk:
@@ -22,10 +22,6 @@ const fatal = (error: unknown, signal: AbortSignal) =>
   signal.aborted ||
   (error instanceof Error && error.name === "AbortError") ||
   (error instanceof FastbillApiError && error.service !== "document" && (error.status === 401 || error.status === 403));
-
-/** Wie beim Nachreichen von Hand (attachOrderPdf): nur ein PDF bis 20 MB, sonst gilt das PDF als fehlend */
-const isPdf = (bytes: Uint8Array) =>
-  bytes.byteLength > 0 && bytes.byteLength <= 20 * 1024 * 1024 && Buffer.from(bytes.subarray(0, 5)).equals(Buffer.from("%PDF-"));
 
 export async function importFastbillEstimates(
   actor: string,
@@ -61,7 +57,7 @@ export async function importFastbillEstimates(
       }
       try {
         const download = raw.DOCUMENT_URL ? await client.document(raw.DOCUMENT_URL) : null;
-        const pdf = download && isPdf(download.bytes) ? download : null;
+        const pdf = download && istPdfDatei(download.bytes) ? download : null;
         const files: LegacyOriginalFile[] = pdf
           ? [{ role: "pdf", sourceFileId: null, filename: pdf.filename ?? `${mapped.number}.pdf`, mimeType: pdf.mimeType, bytes: pdf.bytes }]
           : [];
@@ -107,7 +103,7 @@ async function retryPdf(
   if (sameEstimate(order.archived) !== sameEstimate(order.current))
     throw new FastbillError("Angebot seit der Archivierung in FastBill geändert. PDF nach Prüfung von Hand nachreichen.");
   const download = await client.document(documentUrl);
-  if (!download || !isPdf(download.bytes)) return false;
+  if (!download || !istPdfDatei(download.bytes)) return false;
   await withActor(actor, async (tx) =>
     tx
       .insert(schema.legacyOrderFiles)
@@ -124,18 +120,8 @@ async function retryPdf(
   return true;
 }
 
-/** Vergleichsform eines Angebots ohne Status, mit sortierten Schlüsseln */
+/** Vergleichsform eines Angebots ohne Status */
 function sameEstimate(raw: Record<string, unknown>): string {
-  const sorted = (value: unknown): unknown =>
-    Array.isArray(value)
-      ? value.map(sorted)
-      : value && typeof value === "object"
-        ? Object.fromEntries(
-            Object.keys(value)
-              .sort()
-              .map((k) => [k, sorted((value as Record<string, unknown>)[k])]),
-          )
-        : value;
   const { STATE: _, ...rest } = raw;
-  return JSON.stringify(sorted(rest));
+  return JSON.stringify(schluesselSortiert(rest));
 }

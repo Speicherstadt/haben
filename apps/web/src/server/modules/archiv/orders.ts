@@ -6,7 +6,7 @@ import { db, schema } from "../../db/index.ts";
 import { textebeneAnfrage } from "../../db/volltext.ts";
 import { UserError } from "../../errors.ts";
 import { loadFile, storeFile } from "../../storage.ts";
-import { storeLegacyOrder } from "./legacy-store.ts";
+import { istPdfDatei, storeLegacyOrder } from "./legacy-store.ts";
 import { archivPdfIds } from "./search.ts";
 import { yearEnd, yearStart } from "./jahr.ts";
 
@@ -152,8 +152,9 @@ export async function orderDocumentDetail(id: string) {
     .orderBy(schema.legacyOrderPdfAttempts.createdAt);
   const { raw, ...fields } = document;
   const text = (value: unknown) => (typeof value === "string" || typeof value === "number" ? String(value) : "");
-  // sevDesk liefert positions, FastBill ITEMS und Papierkram line_items.
-  const items = fields.source === "papierkram" ? raw.line_items : [raw.positions, raw.ITEMS].find(Array.isArray);
+  // sevDesk liefert positions, FastBill ITEMS, Lexware Office lineItems und Papierkram line_items.
+  const items = fields.source === "papierkram" ? raw.line_items : [raw.positions, raw.ITEMS, raw.lineItems].find(Array.isArray);
+  const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});
   const positions = Array.isArray(items)
     ? items
         .filter((p): p is Record<string, unknown> => Boolean(p) && typeof p === "object")
@@ -161,9 +162,9 @@ export async function orderDocumentDetail(id: string) {
           id: text(p.id ?? p.ESTIMATE_ITEM_ID) || String(index),
           name: text(p.name ?? p.DESCRIPTION),
           quantity: text(p.quantity ?? p.QUANTITY),
-          price: text(fields.source === "papierkram" && raw.gross === true ? p.price_gross : (p.price ?? p.UNIT_PRICE)),
-          taxRate: text(fields.source === "papierkram" ? p.vat_rate : (p.taxRate ?? p.VAT_PERCENT)),
-          text: text(fields.source === "papierkram" ? p.description : p.text),
+          price: text(fields.source === "papierkram" && raw.gross === true ? p.price_gross : (p.price ?? p.UNIT_PRICE ?? record(p.unitPrice).netAmount)),
+          taxRate: text(fields.source === "papierkram" ? p.vat_rate : (p.taxRate ?? p.VAT_PERCENT ?? record(p.unitPrice).taxRatePercentage)),
+          text: text(fields.source === "papierkram" || fields.source === "lexoffice" ? p.description : p.text),
         }))
     : [];
   return {
@@ -172,7 +173,7 @@ export async function orderDocumentDetail(id: string) {
       sourceName: orderSourceName(fields.source, text(raw.sourceName)),
       sourceExternalId: fields.source === "import" ? text(raw.externalId) : fields.externalId,
       positions,
-      relatedObjects: JSON.stringify(raw.relatedObjects ?? []),
+      relatedObjects: JSON.stringify(raw.relatedObjects ?? raw.relatedVouchers ?? []),
     },
     files,
     attempts: attempts.map(({ before, after, ...attempt }) => ({ ...attempt, states: JSON.stringify({ before, after }, null, 2) })),
@@ -186,8 +187,7 @@ export async function orderDocumentFile(id: string) {
 
 /** Anhängen statt Ersetzen: auch manuell nachgereichte Original-PDFs bleiben als eigener Stand erhalten. */
 export async function attachOrderPdf(actor: string, orderId: string, file: { bytes: Uint8Array; filename: string }) {
-  if (file.bytes.byteLength === 0 || file.bytes.byteLength > 20 * 1024 * 1024 || !Buffer.from(file.bytes.subarray(0, 5)).equals(Buffer.from("%PDF-")))
-    throw new OrderArchiveError("Bitte eine PDF-Datei mit höchstens 20 MB auswählen.");
+  if (!istPdfDatei(file.bytes)) throw new OrderArchiveError("Bitte eine PDF-Datei mit höchstens 20 MB auswählen.");
   const [document] = await db
     .select({ id: schema.legacyOrderDocuments.id })
     .from(schema.legacyOrderDocuments)

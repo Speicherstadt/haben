@@ -1,6 +1,7 @@
 /*
  * Arten und Statustexte archivierter Auftragsdokumente (legacy_order_documents), für Server und Oberfläche an einer Stelle.
- * Status kommt unverändert aus der Quelle: sevDesk als Zahl oder Wort, FastBill, MOCO und Papierkram als Wort.
+ * Status kommt unverändert aus der Quelle: sevDesk als Zahl oder Wort, FastBill, MOCO, Papierkram und Lexware Office als Wort
+ * (Lexware Office: open, accepted und rejected wie unten).
  */
 export const ORDER_KINDS = { AN: "Angebot", AB: "Auftragsbestätigung", LI: "Lieferschein" } as const;
 // Ein führender Unterstrich ist in externen REST-Referenzen unzulässig.
@@ -40,5 +41,6 @@ export const ORDER_STATUSES: Record<string, string> = {
 export function orderSourceName(source: string, importName?: string): string {
   if (source === "import") return importName || "JSON-Import";
   if (source === "papierkram" || source === "papierkram-export") return "Papierkram";
+  if (source === "lexoffice") return "Lexware Office";
   return source === "fastbill" ? "FastBill" : source === "moco" ? "MOCO" : "sevDesk";
 }

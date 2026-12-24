@@ -16,6 +16,7 @@ import {
   type LexArticle,
   type LexContact,
   type LexFile,
+  type LexOrderDocumentType,
   type LexPayments,
   type LexPostingCategory,
   type LexProfile,
@@ -56,6 +57,12 @@ const SALES_PATHS: Record<LexSalesDocumentType, string> = {
   invoice: "invoices",
   creditnote: "credit-notes",
   downpaymentinvoice: "down-payment-invoices",
+};
+
+const ORDER_PATHS: Record<LexOrderDocumentType, string> = {
+  quotation: "quotations",
+  orderconfirmation: "order-confirmations",
+  deliverynote: "delivery-notes",
 };
 
 interface RawResponse {
@@ -161,7 +168,23 @@ export class LexofficeClient {
    * null, wenn es kein PDF gibt (z. B. Entwurf).
    */
   async salesDocumentPdf(type: LexSalesDocumentType, id: string): Promise<LexFile | null> {
-    const base = `/${SALES_PATHS[type]}/${enc(id)}`;
+    return this.#pdf(`/${SALES_PATHS[type]}/${enc(id)}`);
+  }
+
+  /**
+   * Angebot, Auftragsbestätigung oder Lieferschein. Die Antwort hat die Form der Rechnungen; ein Lieferschein
+   * trägt keine Summen (developers.lexware.io, Delivery Notes Endpoint).
+   */
+  async orderDocument(type: LexOrderDocumentType, id: string): Promise<LexSalesDocument> {
+    return this.#json(`/${ORDER_PATHS[type]}/${enc(id)}`, lexSalesDocumentSchema);
+  }
+
+  /** Original-PDF eines Auftragsdokuments, auf demselben Weg wie bei Rechnungen; null, wenn es keins gibt. */
+  async orderDocumentPdf(type: LexOrderDocumentType, id: string): Promise<LexFile | null> {
+    return this.#pdf(`/${ORDER_PATHS[type]}/${enc(id)}`);
+  }
+
+  async #pdf(base: string): Promise<LexFile | null> {
     try {
       return await this.#binary(`${base}/file`, "application/pdf");
     } catch (e) {

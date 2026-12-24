@@ -6,5 +6,16 @@ import type { LexofficeClient } from "./client.ts";
  */
 export type LexofficeSource = Pick<
   LexofficeClient,
-  "contacts" | "articles" | "postingCategories" | "voucherList" | "salesDocument" | "salesDocumentPdf" | "salesDocumentXml" | "voucher" | "file" | "payments"
+  | "contacts"
+  | "articles"
+  | "postingCategories"
+  | "voucherList"
+  | "salesDocument"
+  | "salesDocumentPdf"
+  | "salesDocumentXml"
+  | "orderDocument"
+  | "orderDocumentPdf"
+  | "voucher"
+  | "file"
+  | "payments"
 >;

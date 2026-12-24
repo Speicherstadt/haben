@@ -1,0 +1,21 @@
+{
+  "id": "5a1b0c2d-0000-4000-8000-000000000003",
+  "organizationId": "aa93e8a8-2aa3-470b-b914-caad8a255dd8",
+  "createdDate": "2025-09-20T08:00:00.000+02:00",
+  "updatedDate": "2025-09-20T08:05:00.000+02:00",
+  "version": 1,
+  "language": "de",
+  "archived": false,
+  "voucherStatus": "open",
+  "voucherNumber": "LS0007",
+  "voucherDate": "2025-09-20T00:00:00.000+02:00",
+  "address": { "contactId": null, "name": "Werkstatt Nord e. K.", "street": "Hafenweg 4", "zip": "24103", "city": "Kiel", "countryCode": "DE" },
+  "lineItems": [
+    { "type": "custom", "name": "Regalboden", "quantity": 2, "unitName": "Stück", "unitPrice": { "currency": "EUR", "netAmount": 13.4, "grossAmount": 15.95, "taxRatePercentage": 19 } },
+    { "type": "text", "name": "Lieferung frei Haus" }
+  ],
+  "taxConditions": { "taxType": "net" },
+  "relatedVouchers": [],
+  "title": "Lieferschein",
+  "deliveryTerms": "Lieferung an die im Lieferschein genannte Adresse"
+}
