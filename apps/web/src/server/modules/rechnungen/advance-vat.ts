@@ -15,7 +15,7 @@ import { datevKostenstellenProblem, openBooks, post, type Posting } from "../buc
 import { loadAdvanceVatPlan, ausAltenBuechern, refundOnly, type ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { rechnungKost1Gewichte } from "./rechnung-kost1.ts";
-import { umbuchungKost1 } from "./umbuchung-kost1.ts";
+import { mitNeuerKorrektur, umbuchungKost1 } from "./umbuchung-kost1.ts";
 import { invoiceTaxReader, zeilenZurRechnung } from "./invoice-tax.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
@@ -117,11 +117,11 @@ export async function lockInvoice(tx: Tx, id: string) {
 export async function steuerUmbuchungen(
   tx: Tx,
   originalId: string,
-  before: Pick<ManagedAdvancePlan, "postingChanges" | "balanceChanges">,
+  before: Pick<ManagedAdvancePlan, "postingChanges" | "balanceChanges" | "kette">,
   after: ManagedAdvancePlan,
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
 ): Promise<{ books: Awaited<ReturnType<typeof openBooks>>; postings: Posting[] } | null> {
-  const changes = advanceVatDifference(before.postingChanges, after.postingChanges);
+  const changes = mitNeuerKorrektur(advanceVatDifference(before.postingChanges, after.postingChanges), before.kette, after.kette);
   const balanceChanges = advanceBalanceDifference(before.balanceChanges, after.balanceChanges).filter(
     (change) => !after.transitionStart || change.date >= after.transitionStart,
   );
@@ -130,8 +130,8 @@ export async function steuerUmbuchungen(
   const postings: Posting[] = [];
   const stand: TaxShare[] = before.postingChanges.flatMap((change) => change.shares);
   const teilung = await umbuchungKost1(tx, after, gewichte);
-  for (const { date, shares } of changes) {
-    const kost1 = teilung(stand, shares);
+  for (const { date, shares: aenderung } of changes) {
+    const { shares, kost1 } = teilung(stand, aenderung);
     stand.push(...shares);
     const lines = advanceUsesPayments(after.original.taxTreatment)
       ? await zeilenZurRechnung(

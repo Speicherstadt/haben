@@ -28,7 +28,7 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoicePaymentGroup } from "./advance-payment-group.ts";
 import { family } from "./advance-vat-kette.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
-import { gebuchteAusbuchungen, gebuchteUmbuchungen, gebuchteZahlungen, satzZumErloesSchluessel } from "./kost1-gebucht.ts";
+import { gebuchteAusbuchungen, gebuchteBelegsteuer, gebuchteUmbuchungen, gebuchteZahlungen, satzZumErloesSchluessel } from "./kost1-gebucht.ts";
 import { korrekturenVon } from "./offene-korrekturen.ts";
 import { verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-steuermix.ts";
 
@@ -71,19 +71,20 @@ export async function gewichteNachVerrechnungen(q: Db | Tx, invoiceId: string, a
   const totals = await invoiceTotalsById([...new Set([invoiceId, ...weg.keys(), ...ganz])], q);
   for (const id of ganz) weg.set(id, -totals.get(id)!.gross);
   const entgelt = await buchungsErloese(q, invoiceId);
-  const steuer = new Map(kost1AlsGewichte(kost1DesBelegs(totals.get(invoiceId)!.taxes, entgelt, false)).steuer);
+  const eigene = kost1DesBelegs(totals.get(invoiceId)!.taxes, entgelt, await istVonKorrektur(q, invoiceId));
+  const steuer = new Map(kost1AlsGewichte(eigene).steuer);
   for (const [id, betrag] of weg) {
     const gegen = totals.get(id);
     if (!gegen?.gross) continue;
     const erloese = await buchungsErloese(q, id);
-    const eigene = kost1AlsGewichte(kost1DesBelegs(gegen.taxes, erloese, true));
+    const abgang = kost1AlsGewichte(kost1DesBelegs(gegen.taxes, erloese, true));
     const minus = (gewichte: Gewichte, rate: BasisPoints, anteil: number, teile: readonly Kost1Betrag[]) =>
       gewichte.set(rate, [...(gewichte.get(rate) ?? []), ...korrekturNachKost1(-anteil, teile, -betrag, gegen.gross)]);
     // Auch ein Satz, den erst die Korrektur einführt (#3862): Seine Erlöse stehen nur in ihrer Buchung
     for (const { rate, base, tax } of paidTaxShares(gegen, betrag)) {
       if (!erloese.has(rate)) continue;
-      minus(entgelt, rate, base, eigene.entgelt.get(rate) ?? []);
-      minus(steuer, rate, tax, eigene.steuer.get(rate) ?? []);
+      minus(entgelt, rate, base, abgang.entgelt.get(rate) ?? []);
+      minus(steuer, rate, tax, abgang.steuer.get(rate) ?? []);
     }
   }
   return { entgelt, steuer };
@@ -180,6 +181,26 @@ async function korrigierteRechnungen(q: Db | Tx, invoiceId: string): Promise<str
 export const vonKorrektur = (beleg: Belegart, belege: readonly Belegart[]) =>
   beleg.kind === "korrektur" || belege.some((b) => b.id === beleg.correctsId && b.kind === "korrektur");
 type Belegart = Pick<typeof schema.invoices.$inferSelect, "id" | "kind" | "correctsId">;
+
+/** Wie vonKorrektur für einen Beleg, dessen Kette nicht geladen ist */
+async function istVonKorrektur(q: Db | Tx, id: string): Promise<boolean> {
+  const rows = await q.execute(sql`
+    select 1 from invoices i left join invoices c on c.id = i.corrects_id where i.id = ${id} and 'korrektur' in (i.kind, c.kind)`);
+  return [...rows].length > 0;
+}
+
+/**
+ * Ob die Buchung des Belegs die Steuer je KOST1 aus deren Erlös rechnet (invoicePosting, `korrektur`): die einer Korrektur immer, die
+ * ihres Stornos nur, wenn auch sie so gebucht ist. Eine ältere Korrektur hat ihre Steuersumme nach den Erlösen geteilt, und das
+ * Storno muss genau das ausgleichen.
+ */
+export async function steuerAusErloes(q: Db | Tx, beleg: Pick<Belegart, "kind">, corrects: Belegart | undefined): Promise<boolean> {
+  if (beleg.kind === "korrektur" || corrects?.kind !== "korrektur") return beleg.kind === "korrektur";
+  const totals = (await invoiceTotalsById([corrects.id], q)).get(corrects.id)!;
+  const ausErloes = kost1DesBelegs(totals.taxes, await buchungsErloese(q, corrects.id), true);
+  const abweichung = kost1Summe(ausErloes, kost1Negiert(await gebuchteBelegsteuer(q, corrects.id))!);
+  return [...abweichung.values()].every((teile) => teile.every(({ tax }) => tax === 0));
+}
 
 /**
  * Die Rechnungen samt ihren Korrekturen und Stornos je KOST1 (`belege`) und was davon weder ausgebucht noch als bezahlt gemeldet

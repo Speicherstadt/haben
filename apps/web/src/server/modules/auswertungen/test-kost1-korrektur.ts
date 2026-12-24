@@ -17,6 +17,10 @@ export type Fall = { kontenrahmen: Kontenrahmen; versteuerung: "ist" | "soll"; l
 export const PV: Position = { netto: 100_000, satz: 1900, kost1: "PV" };
 export const LEHRE: Position = { netto: 10_000, satz: 1900, kost1: "LEHRE" };
 export const minus = (p: Position): Position => ({ ...p, netto: -p.netto });
+/** Ohne KOST1 berechnet und zu 7 %: Die Korrektur `NACHGETRAGEN` gibt der ersten ihre Kostenstelle und mindert die zweite */
+export const OHNE: Position = { netto: 10_000, satz: 1900 };
+export const SIEBEN: Position = { netto: 10_000, satz: 700, kost1: "PV" };
+export const NACHGETRAGEN: Position[] = [minus(OHNE), LEHRE, { ...SIEBEN, netto: -5_000 }];
 
 /** Mit und ohne Leistungsdatum: Mit bucht der Anzahlungsplan die Umsatzsteuer, ohne buchen Rechnung (Soll) und Zahlung (Ist) sie selbst */
 export const FAELLE: Fall[] = (["SKR03", "SKR04"] as const).flatMap((kontenrahmen) =>
