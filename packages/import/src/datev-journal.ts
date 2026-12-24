@@ -85,6 +85,10 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
       probleme.push(`${wo}: Personenkonto ${person.account}; übernommen werden nur fünfstellige Personenkonten (Sachkontenlänge 4).`);
       continue;
     }
+    if (mitGesenktenSaetzen(b) && zeilen.some((z) => z.satz)) {
+      probleme.push(`${wo}: Vom 01.07. bis 31.12.2020 galten 16 und 5 % (§ 28 Abs. 1 und 2 UStG); der Import rechnet nur mit 19 und 7 %.`);
+      continue;
+    }
     // Bemessungsgrundlage des § 13b; mit Automatik auf beiden Seiten trägt jede Seite ihren eigenen Satz
     const rcKonto = zeilen.find((z) => z.satz?.art === "13b" && !z.steuer)?.account;
     const rc = rcKonto === undefined ? null : mitFall(datevRcBuchung(b, externalId, rcKonto), optionen.rc);
@@ -124,6 +128,13 @@ const mitFall = (b: Omit<DatevRcBuchung, "fall">, angaben: DatevJournalOptionen[
 });
 
 export const rcWomit = ({ womit }: Pick<DatevRcBuchung, "womit">) => `${womit.art === "schluessel" ? "Schlüssel" : "Automatikkonto"} ${womit.wert}`;
+
+/** Der Satz richtet sich nach der Leistung; ohne „Leistungsdatum“ (TTMMJJJJ) nimmt DATEV das Belegdatum */
+function mitGesenktenSaetzen(b: DatevBooking): boolean {
+  const leistung = /^(\d{2})(\d{2})(\d{4})$/.exec((b.raw.Leistungsdatum ?? "").trim());
+  const datum = leistung ? `${leistung[3]}-${leistung[2]}-${leistung[1]}` : b.date;
+  return datum >= "2020-07-01" && datum <= "2020-12-31";
+}
 
 function nichtUebernehmbar(b: DatevBooking): string | null {
   if (b.amount === 0) return "Betrag 0.";
