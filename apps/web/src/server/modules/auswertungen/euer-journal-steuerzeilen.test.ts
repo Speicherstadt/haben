@@ -79,6 +79,8 @@ const RECHNUNG: Position[] = [
   { satz: 1900, netto: 40_300, kost1: "B" },
   { satz: 700, netto: 9_700, kost1: "C" },
 ];
+/** Rechnet von Anfang an je Steuerschlüssel, ohne Berichtigung */
+const JE_SCHLUESSEL = { ab: 0, zahlungenMelden: true };
 const UMBUCHUNGEN = [[1], [0.37, 0.21], [0.37, 0.21, 0.42]];
 
 describe.skipIf(!testDatabaseUrl)("Steuerzeilen einer umgebuchten Rechnung (#3907)", () => {
@@ -132,7 +134,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerzeilen einer umgebuchten Rechnung (#390
     const ablauf = [buchung("davor", 1, 10_001), buchung("danach", 3, 23_457)];
     const verrechnungen = [verrechnung("v", 2, 7_777, zeilen(positionen, []))];
     const jeZeile = await wirkungen(zeilen(RECHNUNG, []), ablauf, { verrechnungen });
-    expect(await wirkungen(zeilen(RECHNUNG, []), ablauf, { verrechnungen, stornoDazu: true })).toEqual(jeZeile);
+    expect(await wirkungen(zeilen(RECHNUNG, []), ablauf, { verrechnungen, korrektur: JE_SCHLUESSEL })).toEqual(jeZeile);
   });
 
   it("Eine Zahlung vor der Ausbuchung bleibt auf den Cent, wie sie ohne sie war", async () => {
@@ -158,7 +160,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerzeilen einer umgebuchten Rechnung (#390
     const zahlung = [buchung("zahlung", 2, 20_000)];
     const jeZeile = await wirkungen(rechnung, zahlung, { verrechnungen: [v] });
     expect(jeZeile.get("zahlung")).toHaveProperty("USt USt7 A");
-    expect(await wirkungen(rechnung, zahlung, { verrechnungen: [v], stornoDazu: true })).toEqual(jeZeile);
+    expect(await wirkungen(rechnung, zahlung, { verrechnungen: [v], korrektur: JE_SCHLUESSEL })).toEqual(jeZeile);
   });
 
   it("Eine aufgehobene Rücklastschrift nimmt auch auf den Steuerkonten genau ihren Anteil zurück", async () => {
@@ -175,28 +177,28 @@ describe.skipIf(!testDatabaseUrl)("Steuerzeilen einer umgebuchten Rechnung (#390
     expect(anteile.get("aufgehoben")).toEqual(anteile.get("Rücklastschrift")!.map((anteil) => 0 - anteil));
   });
 
-  it.each([true, false])("Erstattungen auf das Storno ändern sich durch weitere Umbuchungen nicht (wieGezahlt: %s)", async (wieGezahlt) => {
-    const { unbezahlterTeil } = await import("./euer-journal-anteile.ts");
-    const storno = RECHNUNG.map((p) => ({ ...p, netto: -p.netto }));
-    const zu19 = (id: string, position: number, base: number, tax: number): Buchung => ({
-      ...buchung(id, position, base + tax),
-      anteile: [{ rate: 1900, base, tax }],
-    });
-    const rechne = (umgebucht: number[]) => {
-      const rechnung = zeilen(RECHNUNG, umgebucht);
-      // Bezahlt sind 60 % von A und die Umsatzsteuer dazu, der Rest der Rechnung ist offen geblieben
-      const steuer = rechnung.findLastIndex((z) => z.taxCode === "USt19");
-      const gezahlt = rechnung.map((z, i) => (z.account === "8400" ? -36_060 : i === steuer ? -6_851 : 0));
-      const kosten = new Map([["zahlung", gezahlt.map((betrag) => [{ kost1: "A", kost2: null, betrag }])]]);
-      const unbezahlt = unbezahlterTeil({ kontenrahmen: "SKR03", zeilen: rechnung, kosten }, new Map([["zahlung", gezahlt]]));
-      return wirkungen(zeilen(storno, umgebucht), [zu19("erste", 1, -10_374, -1_971), zu19("zweite", 2, -16_808, -3_193)], {
-        unbezahlt: () => unbezahlt,
-        wieGezahlt,
-        stornoDazu: true,
-      });
+  // Buchungszeilen kommen ohne feste Reihenfolge
+  it.each([false, true])("Die Umsatzsteuer eines ganz zurückgenommenen Satzes steht auf dem Konto der fälligen (Zeilen umgekehrt: %s)", async (umgekehrt) => {
+    const { rechnungsAnteile } = await import("./euer-journal-anteile.ts");
+    const positionen: Position[] = [RECHNUNG[0]!, RECHNUNG[2]!];
+    const rechnung = zeilen(positionen, [0.37, 0.21]);
+    if (umgekehrt) rechnung.reverse();
+    const korrektur = zeilen([{ ...RECHNUNG[2]!, netto: -9_700 }], [0.37, 0.21]);
+    const zahlung: Buchung = {
+      ...buchung("zahlung", 3, 13_013),
+      anteile: [
+        { rate: 1900, base: 10_000, tax: 1_900 },
+        { rate: 700, base: 1_040, tax: 73 },
+      ],
     };
-    const vorher = await rechne([]);
-    expect(Object.keys(vorher.get("erste")!)).toEqual(["Entgelt USt19 A", "USt USt19 A"]);
-    for (const umgebucht of UMBUCHUNGEN) expect(await rechne(umgebucht)).toEqual(vorher);
+    const anteile = rechnungsAnteile("SKR03", rechnung, offen(rechnung), [buchung("skonto", 2, 1_234, "8736"), zahlung], {
+      verrechnungen: [verrechnung("v", 1, -offen(korrektur), korrektur)],
+      korrektur: { ab: 2, zahlungenMelden: true },
+    });
+    const jeKonto: Record<string, number> = {};
+    rechnung.forEach((z, i) => {
+      jeKonto[z.account] = (jeKonto[z.account] ?? 0) + anteile.get("zahlung")![i]!;
+    });
+    expect(jeKonto).toMatchObject({ 8400: -10_000, 1776: -1_900, 8300: -1_040, 1771: -73 });
   });
 });

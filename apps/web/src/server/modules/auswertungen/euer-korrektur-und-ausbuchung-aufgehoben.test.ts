@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "./test-neuer-satz.ts";
-import { zweiSaetze } from "./test-zwei-saetze.ts";
+import { LEISTUNG, zweiSaetze } from "./test-zwei-saetze.ts";
 
 /*
  * Korrektur und Ausbuchung zu einer Rechnung (#3907), wenn danach Ausbuchung oder Verrechnung aufgehoben oder die Rechnung
@@ -10,7 +10,7 @@ import { zweiSaetze } from "./test-zwei-saetze.ts";
  */
 describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrechnung (Postgres, #3907)", () => {
   const u = umgebung();
-  const { rechnung, korrektur, ausbuchen, hebeAusbuchungAuf, verrechne, zahle, gemeldet, einnahmen } = zweiSaetze(u);
+  const { beleg, rechnung, korrektur, ausbuchen, hebeAusbuchungAuf, verrechne, zahle, gemeldet, einnahmen } = zweiSaetze(u);
   const VERSTEUERUNG = ["soll", "ist"] as const;
 
   it.each(VERSTEUERUNG)("%s: Ausbuchung aufgehoben und der Rest bezahlt, dann Verrechnung aufgehoben und neu gebucht", async (versteuerung) => {
@@ -54,6 +54,33 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrec
     await zahle(storno.id, -30_000, "2026-10-12");
     await zahle(storno.id, -40_200, "2026-10-13");
     expect(await einnahmen()).toEqual({});
+  });
+
+  it.each(VERSTEUERUNG)("%s mit Leistungsdatum: Nach Storno und voller Erstattung ist auch jedes Konto leer", async (versteuerung) => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung });
+    const positionen = [60_000, 40_000].map((netto) => ({ netto, satz: 1900 as const }));
+    const id = await beleg(positionen, "2026-09-01", undefined, LEISTUNG);
+    await zahle(id, 20_000, "2026-09-05");
+    const korrekturId = await beleg([{ netto: -40_000, satz: 1900 }], "2026-09-10", id, LEISTUNG);
+    const verrechnung = await verrechne(id, korrekturId, 47_600, "2026-09-15");
+    await ausbuchen("skonto", id, 2_142, "2026-10-05");
+    await zahle(id, 40_000, "2026-10-06");
+    await hebeAusbuchungAuf("2026-10-10");
+    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-11", "doch erstattet");
+    const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-12");
+    await zahle(storno.id, -60_000, "2026-10-13");
+    expect(await einnahmen()).toEqual({});
+
+    const { euerAusJournal } = await import("./euer-journal.ts");
+    const { db } = await import("../../db/index.ts");
+    const jeKonto = new Map<string, number>();
+    const zaehle = (_: unknown, { konten = [] }: { konten?: { konto: string; betrag: number }[] }) => {
+      for (const { konto, betrag } of konten) jeKonto.set(konto, (jeKonto.get(konto) ?? 0) + betrag);
+    };
+    await euerAusJournal(2026, db, false, zaehle, true);
+    expect([...jeKonto.keys()]).toEqual(expect.arrayContaining(["1766", "1776"]));
+    // Vor der Ausbuchung steht jede Steuerzeile für sich, dabei bleibt durch Rundung höchstens ein Cent
+    for (const betrag of jeKonto.values()) expect(Math.abs(betrag)).toBeLessThanOrEqual(1);
   });
 
   // Ohne Korrektur teilt die Erstattung sich nach dem Storno auf. Nach den Zahlungen wären es 47,12 € / 8,44 €

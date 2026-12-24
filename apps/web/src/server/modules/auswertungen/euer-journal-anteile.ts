@@ -146,8 +146,6 @@ interface Umstaende {
   wieGezahlt?: boolean;
   /** Eine Rechnung mit Korrektur und Ausbuchung (korrekturUndAusbuchungJe) */
   korrektur?: KorrekturUndAusbuchung | undefined;
-  /** Das Storno einer solchen Rechnung */
-  stornoDazu?: boolean;
 }
 
 /** Was nach Verrechnungen von der Rechnung bleibt, und das Erfasste (`stand`) an denselben Zeilen */
@@ -211,7 +209,7 @@ export function rechnungsAnteile(
   zeilen: Zeile[],
   gesamt: number,
   ausgleiche: Buchung[],
-  { verrechnungen = [], kosten, unbezahlt, wieGezahlt = false, korrektur, stornoDazu = false }: Umstaende = {},
+  { verrechnungen = [], kosten, unbezahlt, wieGezahlt = false, korrektur }: Umstaende = {},
 ): Map<string, number[]> {
   const mitKosten = Boolean(
     kosten && [zeilen, ...verrechnungen.map((v) => v.zeilen), unbezahlt?.(Infinity).zeilen ?? []].some((liste) => liste.some((z) => z.kostenanteile)),
@@ -262,7 +260,7 @@ export function rechnungsAnteile(
     const original = hebtAuf ? eigene.get(hebtAuf) : undefined;
     const mitBeidem = korrektur !== undefined && position >= korrektur.ab;
     // Davor bleibt jede Steuerzeile für sich, sonst verschöbe die Ausbuchung Cents früherer Zahlungen
-    const sicht = mitBeidem || stornoDazu ? jeSchluessel : jeZeile;
+    const sicht = mitBeidem ? jeSchluessel : jeZeile;
     erfasst = sicht.stand(erfasst);
     const eigen = original ? verrechneStand(leer, original, -1) : zahlung ? eigenerAnteil(zahlung, position, mitBeidem, sicht) : leer;
     erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));

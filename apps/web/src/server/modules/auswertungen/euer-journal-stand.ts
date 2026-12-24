@@ -1,5 +1,4 @@
 import {
-  ACCOUNTS,
   euerKostenanteile,
   istEuerSteueranteil,
   saldierterKostenstand,
@@ -71,14 +70,15 @@ export const verrechneStand = (a: Stand, b: Stand, vorzeichen: 1 | -1): Stand =>
  * Steuer einer Kostenstelle, die eine Korrektur zurückgenommen hat, und jede spätere Umbuchung änderte die Anteile davor (#3907).
  */
 export function steuerJeSchluessel(kr: Kontenrahmen, zeilen: readonly Zeile[]) {
-  const nichtFaellig = new Set<string>(Object.values(ACCOUNTS[kr].ustNichtFaellig));
   const istSteuer = zeilen.map((z) => Boolean(z.taxCode) && istEuerSteueranteil(kr, z, "sonst"));
-  // Möglichst auf dem Konto der fälligen Umsatzsteuer, das der Kontennachweis dann nennt; eine leere Zeile verdrängt keine andere
+  // Auf dem Konto, auf dem das meiste davon steht: nach den Umbuchungen „fällig“, nach einem Storno wieder „nicht fällig“ wie das
+  // Storno selbst. Sonst bliebe nach der Erstattung auf beiden Konten etwas stehen.
+  const aufKonto = ({ account, taxCode }: Zeile) =>
+    Math.abs(zeilen.reduce((s, z) => (z.account === account && z.taxCode === taxCode ? s + z.debit - z.credit : s), 0));
   const ziel = new Map<string, number>();
   zeilen.forEach((z, i) => {
     const bisher = ziel.get(z.taxCode ?? "");
-    const besser = bisher === undefined || (nichtFaellig.has(zeilen[bisher]!.account) && z.debit !== z.credit);
-    if (istSteuer[i] && besser) ziel.set(z.taxCode ?? "", i);
+    if (istSteuer[i] && (bisher === undefined || aufKonto(z) > aufKonto(zeilen[bisher]!))) ziel.set(z.taxCode ?? "", i);
   });
   /** Je Zeile die Zeilen, die auf ihr zusammenkommen; keine, wenn sie selbst auf einer anderen steht */
   const quellen = zeilen.map((_, i) => zeilen.flatMap((z, q) => ((istSteuer[q] ? ziel.get(z.taxCode ?? "") : q) === i ? [q] : [])));
