@@ -2,6 +2,7 @@ import {
   fillPlaceholders,
   formatEuro,
   type OutgoingTaxDetails,
+  lineAmount,
   type PaymentMethod,
   type PriceMode,
   RECURRENCE_KEYS,
@@ -229,19 +230,19 @@ export function RecurringPreview(props: {
   period: { from: string; to: string } | null;
   reference: { from: string; to: string };
   amountLabel: string;
-  sum: number;
   parsed: ParsedLine[];
   taxTreatment: TaxTreatment;
   taxNote: string;
 }) {
   const { period, reference } = props;
+  const sum = props.parsed.reduce((s, l) => s + (l.valid ? lineAmount(l.quantity, l.unitPrice) : 0), 0);
   const taxNote = treatmentNote(props.taxTreatment, props.taxNote);
   return (
     <section className="card stack" aria-label="Vorschau">
       <h2>Nächste Rechnung</h2>
       <p className="small" style={{ margin: 0 }}>
         Am {formatDate(props.nextDate)}
-        {period ? `, Leistungszeitraum ${formatDate(period.from)} – ${formatDate(period.to)}` : ""}, {props.amountLabel.toLowerCase()} {formatEuro(props.sum)}
+        {period ? `, Leistungszeitraum ${formatDate(period.from)} – ${formatDate(period.to)}` : ""}, {props.amountLabel.toLowerCase()} {formatEuro(sum)}
       </p>
       <ul className="small" style={{ margin: 0 }}>
         {props.parsed

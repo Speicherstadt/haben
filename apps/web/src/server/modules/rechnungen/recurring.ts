@@ -307,7 +307,7 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
       }
       if (recurring.sendByMail) {
         try {
-          const sent = await sendInvoiceMailWithTemplate(RECURRING_ACTOR, draftId);
+          const sent = await sendInvoiceMailWithTemplate(RECURRING_ACTOR, draftId, true);
           if (sent.ok) result.mailed++;
           else throw new MailError(sent.error ?? "unbekannter Fehler");
         } catch (error) {

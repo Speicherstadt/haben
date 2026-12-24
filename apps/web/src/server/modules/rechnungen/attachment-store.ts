@@ -47,6 +47,10 @@ export async function unusedFiles(tx: Tx, hashes: string[]): Promise<string[]> {
   return unused;
 }
 
+/** Stand des Entwurfs, wenn der Editor ihn mit `basis` mitführt; eine Vorlage hat keinen */
+const versionFor = ({ kind }: AttachmentOwner, tx: Tx, ownerId: string, basis: string | undefined) =>
+  basis === undefined || kind === null ? null : draftVersion(tx, kind, ownerId);
+
 /** Die Funktionen für die Anhänge einer Belegart */
 export function attachmentStore(spec: AttachmentOwner) {
   const { table, owner, fail } = spec;
@@ -77,17 +81,13 @@ export function attachmentStore(spec: AttachmentOwner) {
     return created!.id;
   }
 
-  /** Stand des Entwurfs vor der Änderung; ohne `basis` fragt niemand danach */
-  const version = (tx: Tx, ownerId: string, basis: string | undefined) =>
-    basis === undefined || spec.kind === null ? null : draftVersion(tx, spec.kind, ownerId);
-
   /**
    * Neuer Stand des Entwurfs, wenn er vorher `basis` war: So führt der Editor seinen Stand mit, ohne die Änderung eines
    * anderen Tabs zu übernehmen (draft-version.ts); sonst null. Ohne `basis` undefined
    */
   async function nextVersion(tx: Tx, ownerId: string, basis: string | undefined, before: string | null) {
     if (basis === undefined) return undefined;
-    return before === basis ? await version(tx, ownerId, basis) : null;
+    return before === basis ? await versionFor(spec, tx, ownerId, basis) : null;
   }
 
   /**
@@ -105,7 +105,7 @@ export function attachmentStore(spec: AttachmentOwner) {
     if (problem) throw fail(problem);
     return withActor(actor, async (tx) => {
       await spec.lockDraft(tx, ownerId);
-      const before = await version(tx, ownerId, basis);
+      const before = await versionFor(spec, tx, ownerId, basis);
       const stored = await storeAttachmentFile(tx, file);
       const existing = await list(ownerId, tx);
       const same = existing.find((a) => a.sha256 === stored.sha256);
@@ -120,7 +120,7 @@ export function attachmentStore(spec: AttachmentOwner) {
   async function remove(actor: string, ownerId: string, attachmentId: string, basis?: string): Promise<{ version?: string | null }> {
     const { unused, next } = await withActor(actor, async (tx) => {
       await spec.lockDraft(tx, ownerId);
-      const before = await version(tx, ownerId, basis);
+      const before = await versionFor(spec, tx, ownerId, basis);
       const [removed] = await tx
         .delete(table)
         .where(and(eq(table.id, attachmentId), eq(owner, ownerId)))

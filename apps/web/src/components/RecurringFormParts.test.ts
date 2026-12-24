@@ -12,7 +12,6 @@ describe("Karte „Nächste Rechnung“ an der Vorlage", () => {
         period: null,
         reference: { from: "2026-12-01", to: "2026-12-31" },
         amountLabel: "Netto",
-        sum: 10_000,
         parsed: [parseLine({ ...newLine(undefined), description: "Wartung", ...line }, false)],
         taxTreatment: "regulaer",
         taxNote: "",

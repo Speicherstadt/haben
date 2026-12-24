@@ -64,7 +64,7 @@ function RecurringDetailPage() {
         }
         onClose={() => setConfirmingDelete(false)}
       >
-        <p>Die Vorlage wird endgültig entfernt. Das lässt sich nicht rückgängig machen.</p>
+        <p>Die Vorlage wird endgültig entfernt, mit ihren Anhängen. Das lässt sich nicht rückgängig machen.</p>
       </ConfirmDialog>
       {recurring.lastError && (
         <div className="banner" role="alert">

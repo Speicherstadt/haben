@@ -190,7 +190,7 @@ export function InvoiceAttachments({
       >
         <p>{text.removeHint}</p>
       </ConfirmDialog>
-      <AnhangListe attachments={attachments} href={text.href} empty={text.empty} editable={editable} busy={busy} onRemove={setRemoving} />
+      <AnhangListe label={text.heading} attachments={attachments} href={text.href} empty={text.empty} editable={editable} busy={busy} onRemove={setRemoving} />
       <AttachmentFooter
         editable={editable}
         canAdd={canAdd}
@@ -222,6 +222,7 @@ const angehaengt = (filename: string, duplicate: boolean | undefined, owner: str
 
 /** Die Anhänge mit Herunterladen und, im Entwurf, Entfernen; ohne Anhänge der Satz dafür */
 function AnhangListe({
+  label,
   attachments,
   href,
   empty,
@@ -229,6 +230,7 @@ function AnhangListe({
   busy,
   onRemove,
 }: {
+  label: string;
   attachments: AttachmentRow[];
   href: string;
   empty: string;
@@ -244,7 +246,7 @@ function AnhangListe({
     );
   }
   return (
-    <ul className="stack" style={{ gap: 8, listStyle: "none", margin: 0, padding: 0 }} aria-label="Zusätzliche Anhänge">
+    <ul className="stack" style={{ gap: 8, listStyle: "none", margin: 0, padding: 0 }} aria-label={label}>
       {attachments.map((row) => (
         <li key={row.id} className="history-row">
           <NewTabLink href={`${href}/${row.id}`} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
