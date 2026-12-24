@@ -497,7 +497,7 @@ Teile einer Aufteilung hebst du nur gemeinsam auf (**Aufteilung aufheben**): All
 
 Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG). Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto und Kursdifferenzen.
 
-Steht eine Korrektur offen, die den Rest nicht genau ausgleicht, fehlen die beiden Knöpfe: Dann ordnest du die Zahlung als Teilzahlung zu, verrechnest an der Rechnung die Korrektur und buchst dort aus, was noch offen ist.
+Steht eine Korrektur offen, fehlen die beiden Knöpfe. Bietet Haben auch **Mit Korrektur … zuordnen** nicht an (siehe unten), [verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) zuerst an der Rechnung die Korrektur; danach sind sie wieder da, und du ordnest die Zahlung zu. Andersherum verteilt Haben die Zahlung bei mehreren Steuersätzen noch nach der vollen Rechnung, und die Umsatzsteuer kann falsch sein.
 
 Hast du selbst Skonto abgezogen, gibt es beim Beleg **Rest … als erhaltenes Skonto**: Verbindlichkeiten an 3730 bzw. 5730 Erhaltene Skonti und an Vorsteuer, anteilig je Steuersatz; die Vorsteuer sinkt im Monat der Ausbuchung ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)). Bei Belegen mit § 13b, mit Privatanteil oder für Anlagen gibt es das nicht.
 
@@ -512,7 +512,7 @@ Einen Forderungsausfall ohne Zahlung, etwa bei Insolvenz des Kunden, buchst du a
 
 ### Skonto auf eigene Rechnungen
 
-Steht auf deiner Rechnung [Skonto](rechnungen-zahlung.md#skonto) und geht in der Frist genau der Zahlbetrag einer Stufe ein, schlägt Haben die Rechnung vor wie bei einem exakten Betrag, etwa mit „Betrag stimmt mit 2 % Skonto (95,20 €), in der Frist“. **Zuordnen, Rest 95,20 € als Skonto** ordnet zu und bucht den Rest als gewährtes Skonto aus. Das gilt nur für ganz offene Rechnungen in Euro ohne offene Korrektur; sonst nimmst du **Rest … als Skonto** von Hand.
+Steht auf deiner Rechnung [Skonto](rechnungen-zahlung.md#skonto) und geht in der Frist genau der Zahlbetrag einer Stufe ein, schlägt Haben die Rechnung vor wie bei einem exakten Betrag, etwa mit „Betrag stimmt mit 2 % Skonto (95,20 €), in der Frist“. **Zuordnen, Rest 95,20 € als Skonto** ordnet zu und bucht den Rest als gewährtes Skonto aus. Das gilt nur für ganz offene Rechnungen in Euro ohne offene Korrektur; sonst nimmst du **Rest … als Skonto** von Hand, bei offener Korrektur wie unter [Rest ausbuchen](#rest-ausbuchen-skonto-und-forderungsausfall).
 
 ### Kursdifferenz bei Fremdwährung
 

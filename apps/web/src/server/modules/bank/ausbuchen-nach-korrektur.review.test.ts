@@ -158,7 +158,7 @@ describe.skipIf(!testDatabaseUrl)("Review #2360: Ausbuchen nach Korrektur, Randf
     expect((await u.bank.cashInvoiceCandidates()).find((c) => c.id === r.id)).toMatchObject({ offeneKorrektur: true });
   }, 60_000);
 
-  it("Bareinnahme bei offener Korrektur auf dem Weg, den die Kasse nennt: Geld eintragen, verrechnen, nur der Rest wird Skonto", async () => {
+  it("Bareinnahme bei offener Korrektur, danach verrechnet: Nur der Rest wird Skonto", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const r = await rechnung(u, [
       { netto: 10_000, satz: 1900 },
