@@ -40,8 +40,9 @@ interface AusbuchungAufRest {
 
 /**
  * Wie invoiceTaxShares, dazu die bis dahin erfassten Anteile (`recorded`), aus denen sich die KOST1-Teile des Zuwachses ergeben
- * (#484), auch bei `nurEigenerAnteil` wie gebucht: Sonst bliebe je KOST1 ein Cent auf „Umsatzsteuer nicht fällig“ stehen. Eine
- * Ausbuchung verteilt sich über den Rest nach den offenen Korrekturen, eine Zahlung erst nach deren Verrechnung.
+ * (#484), auch bei `nurEigenerAnteil` wie gebucht: Aus der gerechneten Aufteilung bliebe je KOST1 ein Cent auf „Umsatzsteuer
+ * nicht fällig“ stehen. Eine Ausbuchung verteilt sich über den Rest nach den offenen Korrekturen, eine Zahlung erst nach deren
+ * Verrechnung.
  */
 export async function invoiceTaxSharesWithRecorded(
   tx: Tx,

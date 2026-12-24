@@ -6,10 +6,10 @@ import { neuerSatz, NICHTS, type Angaben } from "./test-neuer-satz.ts";
 
 /*
  * Skonto und Forderungsausfall nach einer Teilzahlung, solange eine Korrektur offen ist (#3906): Sie mindern nur ihren Anteil am
- * Rest nach der Korrektur (§ 17 Abs. 1 und Abs. 2 Nr. 1 UStG). Die Teilzahlung davor verteilte sich noch über die volle
+ * Rest nach der Korrektur (§ 17 Abs. 1 und Abs. 2 Nr. 1 UStG). Die Teilzahlung verteilte sich noch über die volle
  * Rechnung; diesen Unterschied trägt bei Ist die nächste Zahlung, denn nur sie meldet Umsatzsteuer.
  *
- * Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto (1.297,00 €), davon 595,00 € bezahlt; danach die Korrektur.
+ * Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto (1.297,00 €), davon 595,00 € bezahlt, meist vor der Korrektur.
  */
 
 const LEISTUNG = { serviceFrom: "2026-08-01", serviceTo: "2026-08-31" };
@@ -90,6 +90,22 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
       expect(await anteile(id)).toEqual({ 1900: { base: 2_000, tax: 380 }, 700: { base: 100, tax: 7 } });
       await verrechne(id, korrekturId, 5_350);
       await zahle(id, 124_350 - SKONTO, "2026-10-08");
+      expect(await gemeldet()).toEqual(NACH_SKONTO);
+      expect(await nichtFaellig()).toEqual(LEER);
+    },
+    60_000,
+  );
+
+  it.each(ARTEN)(
+    "$kontenrahmen/$versteuerung, $leistungsdatum: Teilzahlung erst nach der Korrektur, Skonto mindert ebenso nur seinen Anteil",
+    async ({ kontenrahmen, versteuerung, angaben }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000, bezahlt: 0, angaben });
+      await zahle(id, TEILZAHLUNG, "2026-09-12");
+      await ausbuchen("skonto", id, SKONTO);
+      expect(await anteile(id)).toEqual({ 1900: { base: 2_000, tax: 380 }, 700: { base: 100, tax: 7 } });
+      await verrechne(id, korrekturId, 5_350);
+      await zahle(id, 124_350 - TEILZAHLUNG - SKONTO, "2026-10-08");
       expect(await gemeldet()).toEqual(NACH_SKONTO);
       expect(await nichtFaellig()).toEqual(LEER);
     },
