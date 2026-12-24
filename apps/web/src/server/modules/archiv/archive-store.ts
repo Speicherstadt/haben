@@ -1,5 +1,13 @@
 import { formatEuro } from "@haben/core";
-import { DatevParseError, isDatevFile, otherDatevExportName, parseDatevBuchungsstapel, type DatevBooking, type DatevHeader } from "@haben/import";
+import {
+  DatevParseError,
+  isDatevFile,
+  otherDatevExportName,
+  parseDatevBuchungsstapel,
+  stapelJeWirtschaftsjahr,
+  type DatevBooking,
+  type DatevHeader,
+} from "@haben/import";
 import { asc, inArray, sql } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
@@ -64,6 +72,8 @@ export interface ArchiveItem {
   filename: string;
   kind: ArchiveKind;
   year: number;
+  /** Alle Geschäftsjahre der Datei, wenn es mehrere sind; `year` ist dann das erste */
+  jahre: number[] | null;
   note: string;
   sha256: string;
   meta: { header: DatevHeader; dateFrom: string; dateTo: string; bookings: number; warnings: string[] } | null;
@@ -77,6 +87,8 @@ export interface ArchiveFileInput {
   filename: string;
   kind: ArchiveKind;
   year: number | null;
+  /** Geschäftsjahre einer Datei über mehrere Jahre, etwa Belege.zip; beim Buchungsstapel ergeben sie sich aus den Buchungen */
+  jahre?: number[];
   note?: string;
   /** Beginnmonat des Wirtschaftsjahres der Firma (ohne Angabe Januar) */
   beginnMonat?: number;
@@ -107,7 +119,7 @@ export function prepareArchiveFile(file: ArchiveFileInput, maxBytes = MAX_ARCHIV
   if (kind === "datev") {
     let stack: ReturnType<typeof parseDatevBuchungsstapel>;
     try {
-      stack = parseDatevBuchungsstapel(file.bytes);
+      stack = parseDatevBuchungsstapel(file.bytes, { mehrereJahre: true });
     } catch (error) {
       if (error instanceof DatevParseError) throw new ArchiveError(`${file.filename}: ${error.message}`);
       throw error;
@@ -120,6 +132,9 @@ export function prepareArchiveFile(file: ArchiveFileInput, maxBytes = MAX_ARCHIV
     meta = { header: stack.header, dateFrom: dates[0]!, dateTo: dates[dates.length - 1]!, bookings: bookings.length, warnings };
   }
 
+  const jahre = meta
+    ? stapelJeWirtschaftsjahr({ header: meta.header, bookings, warnings }).map((s) => stapelJahr(s.fiscalYearStart, file.beginnMonat ?? 1))
+    : (file.jahre ?? []);
   // Ohne Jahr zählt die Datei weder im Abgleich noch im Jahresexport
   if (year === null) throw new ArchiveError(`${file.filename}: Bitte das Geschäftsjahr angeben.`);
   return {
@@ -129,6 +144,7 @@ export function prepareArchiveFile(file: ArchiveFileInput, maxBytes = MAX_ARCHIV
     filename: file.filename,
     kind,
     year,
+    jahre: jahre.length > 1 ? jahre : null,
     note: file.note ?? "",
     sha256: sha256Of(file.bytes),
     meta,
@@ -272,7 +288,8 @@ async function insertArchiveFile(tx: Tx, item: ArchiveItem): Promise<string> {
       mimeType: item.mimeType,
       size: item.size,
       note: item.note.slice(0, 500),
-      meta: item.meta,
+      // Der Jahresexport legt die Datei in jedes dieser Jahre (export-legacy.ts)
+      meta: item.jahre ? { ...item.meta, jahre: item.jahre } : item.meta,
     })
     .returning({ id: schema.archiveFiles.id });
   const fileId = row!.id;

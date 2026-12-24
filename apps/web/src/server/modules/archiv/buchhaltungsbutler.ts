@@ -59,7 +59,11 @@ export async function startBuchhaltungsbutlerImport(actor: string, parts: Export
   const importId = run!.id;
   running.add(importId);
   try {
-    progress.datevFileIds = await archiveOriginals(actor, parts, preview.year);
+    progress.datevFileIds = await archiveOriginals(
+      actor,
+      parts,
+      preview.jahre.map((j) => j.year),
+    );
     const linkedContacts = new Set<string>();
     for (const item of preview.vouchers) {
       const imported = await importVoucher(actor, importId, item, linkedContacts);
@@ -85,6 +89,7 @@ export async function startBuchhaltungsbutlerImport(actor: string, parts: Export
 export function bbSummary(preview: BuchhaltungsbutlerPreview) {
   return {
     year: preview.year,
+    jahre: preview.jahre,
     dateFrom: preview.dateFrom,
     dateTo: preview.dateTo,
     bookings: preview.bookings,
@@ -100,8 +105,9 @@ export function bbSummary(preview: BuchhaltungsbutlerPreview) {
  * Legt die hochgeladenen Dateien unverändert ab und den erkannten DATEV-Buchungsstapel als DATEV-Datei, auch wenn er
  * aus einer .zip kommt. Liefert die Archivdatei des Stapels, auch eine schon vorhandene (gleiche Prüfsumme).
  */
-async function archiveOriginals(actor: string, parts: ExportPart[], year: number): Promise<string[]> {
+async function archiveOriginals(actor: string, parts: ExportPart[], jahre: number[]): Promise<string[]> {
   const stack = readExportFiles(parts);
+  const year = jahre[0]!;
   const stackSha = sha256Of(stack.datev);
   const existingId = async (sha256: string) =>
     (await db.select({ id: schema.archiveFiles.id }).from(schema.archiveFiles).where(eq(schema.archiveFiles.sha256, sha256)))[0]?.id;
@@ -109,7 +115,7 @@ async function archiveOriginals(actor: string, parts: ExportPart[], year: number
     const sha256 = sha256Of(part.bytes);
     // Der Stapel selbst folgt unten als DATEV-Datei
     if (sha256 === stackSha || (await existingId(sha256))) continue;
-    await addArchiveFile(actor, { bytes: part.bytes, filename: part.name, kind: "sonstiges", year, note: BB_ORIGINAL_NOTE }, MAX_BB_EXPORT_SIZE);
+    await addArchiveFile(actor, { bytes: part.bytes, filename: part.name, kind: "sonstiges", year, jahre, note: BB_ORIGINAL_NOTE }, MAX_BB_EXPORT_SIZE);
   }
   const existing = await existingId(stackSha);
   if (existing) return [existing];

@@ -81,7 +81,7 @@ it("meldet einen unausgeglichenen Stapelsatz vor der Übernahme", async () => {
   expect(result.stderr).toContain("nicht ausgeglichen");
 });
 
-async function datevVorschau(rc: string[]) {
+async function datevVorschau(rc: string[], bis = "20251231", weitere: string[][] = []) {
   const kopf = Array.from({ length: 30 }, () => "");
   Object.assign(kopf, {
     0: "EXTF",
@@ -92,15 +92,24 @@ async function datevVorschau(rc: string[]) {
     12: "20250101",
     13: "4",
     14: "20250101",
-    15: "20251231",
+    15: bis,
     21: "EUR",
     26: "03",
   });
   const zeilen = [
     kopf,
-    ["Umsatz (ohne Soll/Haben-Kz)", "Soll/Haben-Kennzeichen", "Konto", "Gegenkonto (ohne BU-Schlüssel)", "BU-Schlüssel", "Belegdatum", "Buchungstext"],
+    [
+      "Umsatz (ohne Soll/Haben-Kz)",
+      "Soll/Haben-Kennzeichen",
+      "Konto",
+      "Gegenkonto (ohne BU-Schlüssel)",
+      "BU-Schlüssel",
+      "Belegdatum",
+      "Buchungstext",
+      "Datum Zuord. Steuerperiode",
+    ],
   ];
-  zeilen.push(["119,00", "H", "1200", "4930", "9", "1503", "Bürobedarf"], ["18,00", "H", "1200", "4964", "511", "1603", "Software"]);
+  zeilen.push(["119,00", "H", "1200", "4930", "9", "1503", "Bürobedarf"], ["18,00", "H", "1200", "4964", "511", "1603", "Software", "16032025"], ...weitere);
   const filename = join(directory, "EXTF_Buchungsstapel.csv");
   await writeFile(filename, zeilen.map((z) => z.map((f) => `"${f}"`).join(";")).join("\r\n"));
   return spawnSync(
@@ -127,4 +136,11 @@ it("bucht einen DATEV-Stapel im Prüflauf ohne Originale, § 13b erst mit Fall",
   const mit = await datevVorschau(["--rc", "511=eu"]);
   expect(mit.status, mit.stderr).toBe(0);
   expect(JSON.parse(mit.stdout)).toMatchObject({ entries: 2, targetNotChanged: true });
+});
+
+it("nennt im Prüflauf eines Stapels über zwei Jahre die Buchungen je Jahr", async () => {
+  const zweites = ["11,90", "H", "1200", "4930", "9", "0201", "Bürobedarf", "02012026"];
+  const lauf = await datevVorschau(["--rc", "511=eu"], "20261231", [zweites]);
+  expect(lauf.status, lauf.stderr).toBe(0);
+  expect(JSON.parse(lauf.stdout)).toMatchObject({ entries: 3, entriesPerYear: { "2025": 2, "2026": 1 } });
 });

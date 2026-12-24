@@ -3,10 +3,9 @@ import type { ExternalImport } from "./external-schema.ts";
 import { ExternalImportError } from "./external-validation.ts";
 
 /**
- * Paket des JSON-Eingangs aus einem DATEV-Buchungsstapel: je Zeile eine Buchung (`kind: "journal"`). `rc` nennt den Fall
- * von § 13b je Schlüssel (`511=drittland`), je Automatikkonto (`konto:3125=drittland`) oder je Buchung (`2026/840=drittland`).
- */
-/**
+ * Paket des JSON-Eingangs aus einem DATEV-Buchungsstapel, auch über mehrere Jahre: je Zeile eine Buchung
+ * (`kind: "journal"`). `rc` nennt den Fall von § 13b je Schlüssel (`511=drittland`), je Automatikkonto
+ * (`konto:3125=drittland`) oder je Buchung (`2026/840=drittland`).
  * Der Kontenrahmen kommt aus der Kopfzeile, sonst aus `kontenrahmen` (BuchhaltungsButler lässt das Feld leer); das Anwenden
  * prüft ihn gegen die Firmendaten.
  */
@@ -21,7 +20,7 @@ export function datevPaket(bytes: Uint8Array, quelle: string, rc: readonly strin
 
 function stapelLesen(bytes: Uint8Array) {
   try {
-    return parseDatevBuchungsstapel(bytes);
+    return parseDatevBuchungsstapel(bytes, { mehrereJahre: true });
   } catch (error) {
     if (error instanceof DatevParseError) throw new ExternalImportError(error.message);
     throw error;

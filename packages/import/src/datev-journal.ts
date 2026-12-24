@@ -1,7 +1,8 @@
-import { kalenderjahr, personenkontoRolle } from "@haben/core";
+import { personenkontoRolle } from "@haben/core";
 import { datevInfo } from "./buchhaltungsbutler/datev-info.ts";
 import type { Kontenrahmen } from "./datev-konten.ts";
 import type { DatevSteuersatz } from "./datev-automatikkonten.ts";
+import { stapelJeWirtschaftsjahr } from "./datev-mehrjahr.ts";
 import { datevZeilen } from "./datev-steuer.ts";
 import type { DatevBooking, DatevStack } from "./datev.ts";
 
@@ -57,11 +58,11 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
   if (stack.header.kontenrahmen && stack.header.kontenrahmen !== kontenrahmen) {
     return { entries: [], probleme: [`Der Stapel ist im Kontenrahmen ${stack.header.kontenrahmen}, eingestellt ist ${kontenrahmen}.`] };
   }
-  const jahr = String(kalenderjahr(stack.header.dateFrom ?? stack.header.fiscalYearStart));
+  const jahrVon = new Map(stapelJeWirtschaftsjahr(stack).flatMap((s) => s.bookings.map((b) => [b, s.jahr] as const)));
   const entries: DatevJournalBuchung[] = [];
   const ids = new Set<string>();
   for (const b of stack.bookings) {
-    const externalId = externalIdOf(b, jahr);
+    const externalId = externalIdOf(b, jahrVon.get(b)!);
     const wo = `Buchung ${externalId} (Zeile ${b.row})`;
     if (ids.has(externalId)) probleme.push(`${wo}: Kennung doppelt im Stapel.`);
     ids.add(externalId);
@@ -128,7 +129,7 @@ function nichtUebernehmbar(b: DatevBooking): string | null {
 const buKey = (b: DatevBooking) => b.buKey.trim().replace(/^0+/, "");
 
 /** Buchungsnummer aus der Beleginfo (BuchhaltungsButler), sonst die Buchungs-GUID, sonst die Zeile im Stapel */
-function externalIdOf(b: DatevBooking, jahr: string): string {
+function externalIdOf(b: DatevBooking, jahr: number): string {
   const nummer = datevInfo(b.raw).Buchungsnummer?.trim();
   if (nummer) return `${jahr}/${nummer}`;
   const guid = b.raw["Buchungs GUID"]?.trim();
