@@ -5,7 +5,7 @@ import {
   arbeitsanteilProblem,
   arbeitsanteilSchema,
   arbeitskostenFelder,
-  convertPrice,
+  arbeitskostenTeil,
   type Discount,
   discountColumns,
   discountFromColumns,
@@ -95,16 +95,16 @@ export async function createArticle(actor: string, input: ArticleInput, discount
 }
 
 /**
- * Bisheriger Arbeitsanteil: Wechselt mit dem Preis die Preisart, wechselt ein Betrag sie mit und bleibt derselbe Teil des
- * Preises. Bei gleicher Zahl bleibt auch er stehen, dann war nur die Preisart falsch.
+ * Bisheriger Arbeitsanteil: Wechselt mit dem Preis die Preisart, bleibt ein Betrag derselbe Teil des Preises, auch wenn
+ * sich der Steuersatz mit ändert. Bei gleicher Zahl bleibt auch er stehen, dann war nur die Preisart falsch.
  */
 function bisherigerAnteil(values: z.output<typeof articlePatchSchema>, before: Article): Arbeitsanteil | null {
   const { arbeitsanteil } = arbeitskostenFelder(before);
   const { unitPrice = before.unitPrice, priceIncludesTax = before.priceIncludesTax } = values;
-  if (arbeitsanteil?.kind !== "betrag" || unitPrice === before.unitPrice) return arbeitsanteil;
-  const preisart = (brutto: boolean) => (brutto ? "brutto" : "netto");
-  const value = convertPrice(arbeitsanteil.value, values.taxRate ?? before.taxRate, preisart(before.priceIncludesTax), preisart(priceIncludesTax));
-  return { kind: "betrag", value };
+  if (arbeitsanteil?.kind !== "betrag" || unitPrice === before.unitPrice || priceIncludesTax === before.priceIncludesTax) return arbeitsanteil;
+  const value = arbeitskostenTeil(Math.abs(unitPrice), { anteil: arbeitsanteil.value, summe: Math.abs(before.unitPrice) });
+  // Ein Betrag von 0 ist kein Anteil; mit einem Cent meldet arbeitsanteilProblem einen Preis von 0
+  return { kind: "betrag", value: Math.max(1, value) };
 }
 
 /** Spalten für Kennzeichen und Arbeitsanteil nach der Änderung. Der Anteil muss auch zu einem neuen Preis passen. */

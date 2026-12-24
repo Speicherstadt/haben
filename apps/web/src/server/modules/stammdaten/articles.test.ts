@@ -149,7 +149,9 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
   it("nennt den Grund, wenn der neue Preis null ist und ein fester Arbeitsanteil bliebe (#3620)", async () => {
     const artikel = { description: "Rauchwarnmelder mit Montage", unit: "Stk.", unitPrice: 4000, priceIncludesTax: false, taxRate: 1900 as const };
     const { id } = await articles.createArticle(actor, { ...artikel, arbeitskosten: true, arbeitsanteil: { kind: "betrag", value: 2400 } });
-    await expect(articles.patchArticle(actor, id, { unitPrice: 0, priceIncludesTax: true })).rejects.toThrow("Der Arbeitsanteil ist höher als der Einzelpreis.");
+    await expect(articles.patchArticle(actor, id, { unitPrice: 0, priceIncludesTax: true })).rejects.toThrow(
+      "Der Arbeitsanteil ist höher als der Einzelpreis.",
+    );
   });
 
   it("trägt den Arbeitsanteil als Vorgabe in den Belegeditor und hält ihn zum Kennzeichen und zum Preis passend (#3620)", async () => {
