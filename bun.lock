@@ -106,7 +106,7 @@
       "dependencies": {
         "@haben/core": "workspace:*",
         "@myriaddreamin/typst-ts-node-compiler": "^0.7.0",
-        "@speicherstadt/einvoice": "https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.49/einvoice.tgz",
+        "@speicherstadt/einvoice": "https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.54/einvoice.tgz",
         "pdf-lib": "^1.17.1",
         "uqr": "0.1.3",
         "zod": "^4.6.5",
@@ -550,7 +550,7 @@
 
     "@speicherstadt/auth-security": ["@speicherstadt/auth-security@https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz", {}, "sha512-pYKTZXe7YTIa8HgPcf07d2qc4PTIfbpFoQ6l209CED8QbAlXNP/ufBceNHksz5ZsWdcS/WZl50lpHbFytYko/Q=="],
 
-    "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.49/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.12.1", "pdf-lib": "^1.17.1" } }, "sha512-PjSgeFcShbtB2a+K0JriTQADiRKhhk9AFt5nDHa55ibJLu/aOC1SRhnmrt/JBXfKpdEwOpboSXopGqD9oU0Dlw=="],
+    "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.54/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.12.1", "pdf-lib": "^1.17.1" } }, "sha512-+K7A0JfpZWKKzwxUbr6s6Gu/CGnIVluCAzW9D9MEdnYk+/SMEWTLV+LeRFKPLb159KYBwqPgVVYHpzuN7cMxdA=="],
 
     "@speicherstadt/gobd-kern": ["@speicherstadt/gobd-kern@https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.6.52/gobd-kern.tgz", { "dependencies": { "zod": "^4.6.5" } }, "sha512-m1dLVDb8ErRPzNVJeM3pjJX8vmp5SSfFNL85GfgRRNX2IkRkrk4fl2TDXCypYcHMi77BSFasonI+UYDPr0XdLw=="],
 
