@@ -25,6 +25,9 @@ export function nachKost1(betrag: Cents, gewichte: readonly Kost1Betrag[]): Kost
   return teile.map(({ kost1, betrag: anteil }) => ({ kost1, betrag: anteil }));
 }
 
+/** Wie invoicePosting die Steuer einer Korrektur (aus dem Erlös je KOST1) oder ihres Stornos (fertig geteilt) bucht */
+export type SteuerDerKorrektur = "jeErloes" | Kost1JeSatz;
+
 /**
  * Wie nachKost1 für den Teil `zaehler / nenner` einer Korrektur. Hängt sie Umsatz eines Satzes auf eine andere KOST1 um, heben sich
  * ihre Erlöse dort ganz oder fast auf: Ihre Summe gibt dann kein brauchbares Verhältnis vor, darum bekommt jede KOST1 den Teil ihres

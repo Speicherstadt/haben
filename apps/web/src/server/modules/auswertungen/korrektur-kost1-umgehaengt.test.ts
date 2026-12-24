@@ -165,23 +165,68 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
     60_000,
   );
 
-  // So hat die Korrektur früher gebucht: zu 19 % ohne Steuerzeile. Ihr Storno gleicht genau das aus, sonst bliebe je KOST1 etwas stehen
-  it.each(FAELLE)(
-    "$kontenrahmen/$versteuerung, Leistung $leistung: Storno einer Korrektur, die ohne die Steuer je KOST1 gebucht ist",
+  /**
+   * Die Umsatzsteuer der Korrektur, wie ältere Versionen sie gebucht haben: v0.19 teilte die Summe je Satz nach den Erlösen, v0.18
+   * buchte sie ohne KOST1. `teile` je KOST1, Haben minus Soll, zu 19 %.
+   */
+  const frueherGebucht = (korrekturId: string, teile: Record<string, number>) =>
+    u.sql.begin((tx) =>
+      tamper(tx, async () => {
+        const konten = [ACCOUNTS[u.kr].ust[1900], ACCOUNTS[u.kr].ustNichtFaellig[1900]];
+        const alt = await tx<{ entry_id: string; account: string }[]>`
+          delete from journal_lines l using journal_entries e where e.id = l.entry_id and e.source_id = ${korrekturId} and l.account in ${tx(konten)}
+            and e.description like 'Rechnungskorrektur%' returning l.entry_id, l.account`;
+        for (const [kost1, betrag] of Object.entries(teile)) {
+          await tx`insert into journal_lines (entry_id, account, debit, credit, tax_code, kost1)
+            values (${alt[0]!.entry_id}, ${alt[0]!.account}, ${Math.max(-betrag, 0)}, ${Math.max(betrag, 0)}, 'USt19', ${kost1 === "ohne" ? null : kost1})`;
+        }
+      }),
+    );
+  const FRUEHER: { version: string; alt: Position; neu: Position[]; teile: Record<string, number> }[] = [
+    { version: "v0.19, nur umgehängt", alt: OHNE, neu: NACHGETRAGEN, teile: {} },
+    { version: "v0.19, mit Nachlass", alt: FAST[0]!.ohne, neu: [minus(FAST[0]!.ohne), FAST[0]!.neu], teile: { PV: 95_023, ohne: -95_214 } },
+    { version: "v0.18, mit Nachlass", alt: FAST[0]!.ohne, neu: [minus(FAST[0]!.ohne), FAST[0]!.neu], teile: { ohne: -191 } },
+  ];
+  it.each(FAELLE.flatMap((fall) => FRUEHER.map((frueher) => ({ ...fall, ...frueher }))))(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Storno einer Korrektur aus $version",
     async (fall) => {
       await firma(fall);
-      const id = await rechnung([PV, OHNE, SIEBEN]);
-      await korrektur(id, NACHGETRAGEN);
-      const steuerkonten = [ACCOUNTS[u.kr].ust[1900], ACCOUNTS[u.kr].ustNichtFaellig[1900]];
-      await u.sql.begin((tx) =>
-        tamper(
-          tx,
-          () => tx`delete from journal_lines l using journal_entries e where e.id = l.entry_id and e.date = '2026-09-10' and l.account in ${tx(steuerkonten)}`,
-        ),
-      );
-      expect(await steuer()).toEqual(unbezahlt(fall, { PV: 19_350, ohne: 1_900 }));
+      const id = await rechnung([PV, fall.alt, SIEBEN]);
+      await frueherGebucht(await korrektur(id, fall.neu), fall.teile);
       await storniere(id);
       expect(await steuer()).toEqual({ faellig: {}, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.versteuerung === "ist"))(
+    "$kontenrahmen/ist, Leistung $leistung: Zahlung nach einer Korrektur aus v0.19",
+    async (fall) => {
+      await firma(fall);
+      const { ohne, neu, nachlass, steuerNeu } = FAST[0]!;
+      const id = await rechnung([ohne]);
+      const korrekturId = await korrektur(id, [minus(ohne), neu]);
+      await frueherGebucht(korrekturId, FRUEHER[1]!.teile);
+      await verrechne(id, korrekturId, nachlass);
+      await zahle(id, 595_000 - nachlass, "2026-10-05");
+      expect(await steuer()).toEqual({ faellig: { PV: steuerNeu }, nichtFaellig: { PV: 214, ohne: -214 } });
+    },
+    60_000,
+  );
+
+  // Mehr erstattet, als auf LEHRE bezahlt war: Zu 19 % ist nichts mehr bezahlt, also ist bei keiner Kostenstelle etwas fällig
+  it.each(FAELLE.filter((f) => f.leistung || f.versteuerung === "soll"))(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: LEHRE zurückgenommen und alles Bezahlte erstattet, dann der Rest bezahlt",
+    async (fall) => {
+      await firma(fall);
+      const lehre = { ...LEHRE, netto: 100_000 };
+      const id = await rechnung([PV, lehre]);
+      await zahle(id, 119_000, "2026-09-05");
+      await zahle(await korrektur(id, [minus(lehre)]), -119_000, "2026-10-05");
+      expect(await steuer()).toEqual(unbezahlt(fall, { PV: 19_000 }));
+      await zahle(id, 119_000, "2026-11-05");
+      expect(await steuer()).toEqual({ faellig: { PV: 19_000 }, nichtFaellig: {} });
+      expect(await genannt()).toEqual([]);
     },
     60_000,
   );

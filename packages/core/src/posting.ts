@@ -9,7 +9,16 @@ import { paidTaxShares, type TaxShare } from "./steueranteile.ts";
 import { CUSTOM_RATE_MAX, CUSTOM_RATE_MIN } from "./tax-rate.ts";
 import type { TaxCode } from "./posting-tax-code.ts";
 import { istZahlungsanteil, mitBetragOderBasis } from "./ist-zahlung.ts";
-import { korrekturNachKost1, kost1Kennung, kost1Teile, nachKost1, steuerzeilen, type Kost1JeSatz } from "./steuer-kost1.ts";
+import {
+  korrekturNachKost1,
+  kost1AlsGewichte,
+  kost1Kennung,
+  kost1Teile,
+  nachKost1,
+  steuerzeilen,
+  type Kost1JeSatz,
+  type SteuerDerKorrektur,
+} from "./steuer-kost1.ts";
 
 export * from "./kontenplan.ts";
 export { ownerAccount } from "./inhaberkonto.ts";
@@ -117,8 +126,9 @@ function revenueAccount(kontenrahmen: Kontenrahmen, treatment: TaxTreatment, rat
  * Negative Summen (Storno, Korrektur) drehen die Seiten. Reverse Charge, Drittland, steuerfreie
  * und Kleinunternehmer-Umsätze gehen auf eigene Erlöskonten, der Verkauf einer Anlage (`assetDisposal`) auf die
  * Verkaufskonten, soweit es sie bei DATEV gibt (anlagenverkauf.ts).
- * Die Steuer trägt die KOST1 ihrer Erlöse (#484), KOST2 bleibt an ihr leer. `korrektur`: Hängt der Beleg Umsatz auf eine andere
- * KOST1 um, trägt jede die Steuer auf ihren Erlös, auch wenn sie zusammen null ist (korrekturNachKost1).
+ * Die Steuer trägt die KOST1 ihrer Erlöse (#484), KOST2 bleibt an ihr leer. `steuer`: bei einer Korrektur „jeErloes“, denn hängt
+ * sie Umsatz auf eine andere KOST1 um, trägt jede die Steuer auf ihren Erlös, auch wenn sie zusammen null ist (korrekturNachKost1);
+ * beim Storno einer Korrektur die Teile, die deren Buchung ausgleichen.
  */
 export function invoicePosting(
   totals: InvoiceTotals,
@@ -128,7 +138,7 @@ export function invoicePosting(
   assetDisposal = false,
   positionen?: readonly InvoiceRevenuePosition[],
   waehrung?: Erloeswaehrung,
-  korrektur = false,
+  steuer?: SteuerDerKorrektur,
 ): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
   const taxAccounts = versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust;
@@ -142,7 +152,8 @@ export function invoicePosting(
       if (betrag !== 0) lines.push({ ...side(revenue, betrag, false, code), ...kennung, ...(erloese.length > 1 ? { euerGruppierung: index } : {}) });
     }
     const gewichte = erloese.map((teil) => ({ kost1: teil.kost1 ?? null, betrag: teil.betrag }));
-    const teile = korrektur ? korrekturNachKost1(tax, gewichte, rate, 10_000) : nachKost1(tax, gewichte);
+    const vorgabe = typeof steuer === "object" ? kost1AlsGewichte(steuer).steuer.get(rate) : undefined;
+    const teile = vorgabe ?? (steuer === "jeErloes" ? korrekturNachKost1(tax, gewichte, rate, 10_000) : nachKost1(tax, gewichte));
     lines.push(...steuerzeilen(teile, index, (betrag) => side(taxAccounts[vatRate(rate)], betrag, false, code)));
   }
   return lines.filter((line) => line.debit !== 0 || line.credit !== 0);

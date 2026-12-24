@@ -21,6 +21,7 @@ import {
   korrekturNachKost1,
   mitErloesOhneKost1,
   paidTaxShares,
+  type SteuerDerKorrektur,
   type TaxShare,
 } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
@@ -190,16 +191,21 @@ async function istVonKorrektur(q: Db | Tx, id: string): Promise<boolean> {
 }
 
 /**
- * Ob die Buchung des Belegs die Steuer je KOST1 aus deren Erlös rechnet (invoicePosting, `korrektur`): die einer Korrektur immer, die
- * ihres Stornos nur, wenn auch sie so gebucht ist. Eine ältere Korrektur hat ihre Steuersumme nach den Erlösen geteilt, und das
- * Storno muss genau das ausgleichen.
+ * Wie die Buchung des Belegs die Steuer je KOST1 trägt, wenn er eine Korrektur ist oder eine storniert (invoicePosting): Das Storno
+ * gleicht aus, was die Korrektur gebucht hat, auch wenn eine ältere Version die Steuer anders oder gar nicht geteilt hat. Hat die
+ * Korrektur nicht selbst gebucht, etwa beim Bilanzplan, passt die Summe nicht, und es teilt wie jede Rechnung.
  */
-export async function steuerAusErloes(q: Db | Tx, beleg: Pick<Belegart, "kind">, corrects: Belegart | undefined): Promise<boolean> {
-  if (beleg.kind === "korrektur" || corrects?.kind !== "korrektur") return beleg.kind === "korrektur";
-  const totals = (await invoiceTotalsById([corrects.id], q)).get(corrects.id)!;
-  const ausErloes = kost1DesBelegs(totals.taxes, await buchungsErloese(q, corrects.id), true);
-  const abweichung = kost1Summe(ausErloes, kost1Negiert(await gebuchteBelegsteuer(q, corrects.id))!);
-  return [...abweichung.values()].every((teile) => teile.every(({ tax }) => tax === 0));
+export async function steuerDerKorrektur(
+  q: Db | Tx,
+  beleg: Pick<Belegart, "kind">,
+  corrects: Belegart | undefined,
+  taxes: InvoiceTotals["taxes"],
+): Promise<SteuerDerKorrektur | undefined> {
+  if (beleg.kind === "korrektur") return "jeErloes";
+  if (corrects?.kind !== "korrektur") return undefined;
+  const steuer = kost1Negiert(await gebuchteBelegsteuer(q, corrects.id))!;
+  const summe = (rate: BasisPoints) => (steuer.get(rate) ?? []).reduce((n, { tax }) => n + tax, 0);
+  return taxes.every(({ rate, tax }) => summe(rate) === tax) ? steuer : undefined;
 }
 
 /**
