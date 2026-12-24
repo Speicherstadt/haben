@@ -19,10 +19,10 @@ import type { Invoice, InvoiceLine } from "./invoices.ts";
  */
 
 /**
- * Quelle der Entwürfe, die ein KI-Assistent über MCP anlegt (#3885). Nur seine Werkzeuge vergeben sie: Ein Programm an der
- * REST-API gäbe seinen Entwurf sonst als den eines Assistenten aus, und dieser dürfte ihn ändern.
+ * Quelle der Entwürfe, die ein KI-Assistent über MCP anlegt (#3885). Der führende Unterstrich ist in der REST-API unzulässig
+ * (externalReferenceSchema): Ein Programm gäbe seinen Entwurf sonst als den eines Assistenten aus, und dieser dürfte ihn ändern.
  */
-export const KI_ASSISTENT_QUELLE = "ki-assistent";
+export const KI_ASSISTENT_QUELLE = "_haben-ki-assistent";
 
 export const externalReferenceSchema = z.object({
   /** Plattform in Kleinbuchstaben, z. B. etsy, ebay, shopify */
@@ -31,8 +31,7 @@ export const externalReferenceSchema = z.object({
     .trim()
     .min(1)
     .max(40)
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy")
-    .refine((source) => source !== KI_ASSISTENT_QUELLE, `„${KI_ASSISTENT_QUELLE}“ ist reserviert für Entwürfe des KI-Assistenten`),
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy"),
   /** Bestell- oder Vorgangsnummer auf der Plattform */
   externalId: z
     .string()

@@ -9,7 +9,7 @@ import type { McpAccess, TokenScope } from "./tokens.ts";
  * Kein Werkzeug gibt Zertifikat, PIN, API-Schlüssel, Zugangsdaten oder Steuer-ID aus.
  */
 
-interface Werkzeug<Shape extends z.ZodRawShape> {
+interface McpToolBase<Shape extends z.ZodRawShape> {
   name: string;
   title: string;
   description: string;
@@ -18,7 +18,7 @@ interface Werkzeug<Shape extends z.ZodRawShape> {
 }
 
 /** Liest nur; server.ts lässt es in einer Transaktion laufen, die nicht schreiben kann */
-export interface McpTool<Shape extends z.ZodRawShape = z.ZodRawShape> extends Werkzeug<Shape> {
+export interface McpTool<Shape extends z.ZodRawShape = z.ZodRawShape> extends McpToolBase<Shape> {
   run: (args: z.infer<z.ZodObject<Shape>>, context: ToolContext) => Promise<unknown>;
 }
 
@@ -26,7 +26,7 @@ export interface McpTool<Shape extends z.ZodRawShape = z.ZodRawShape> extends We
  * Schreibt (#3885) und braucht ein eigenes Recht. Ein doppelter Aufruf darf nichts doppelt anlegen: Clients wiederholen
  * ihn nach einem Verbindungsabbruch.
  */
-export interface McpWriteTool<Shape extends z.ZodRawShape = z.ZodRawShape> extends Werkzeug<Shape> {
+export interface McpWriteTool<Shape extends z.ZodRawShape = z.ZodRawShape> extends McpToolBase<Shape> {
   /** „aendern“ überschreibt Vorhandenes; Clients fragen dann eher nach (destructiveHint) */
   schreibt: "anlegen" | "aendern";
   run: (args: z.infer<z.ZodObject<Shape>>, context: WriteToolContext) => Promise<unknown>;

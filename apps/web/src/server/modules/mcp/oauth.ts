@@ -164,8 +164,8 @@ export async function decideAuthorization(
   params: AuthorizeParams,
   owner: ConsentOwner,
   approve: boolean,
-  now = Date.now(),
   extra: readonly OAuthExtraScope[] = [],
+  now = Date.now(),
 ): Promise<string> {
   const check = await checkAuthorizeRequest(params);
   if (check.kind === "fehler") throw new OAuthError("invalid_request", check.message);

@@ -179,7 +179,8 @@ export async function respondToReference(id: string, request: ApiRequest): Promi
 /** Unbekannter Kontakt als 422; ob er Kunde ist, prüft das Modul beim Schreiben */
 export async function contactProblem(contactId: string | null | undefined): Promise<ApiResult | null> {
   if (!contactId || (await getContact(contactId))) return null;
-  return fail("unprocessable", "Kontakt nicht gefunden. Erst über /kontakte anlegen.");
+  const message = "Kontakt nicht gefunden. Erst über /kontakte anlegen.";
+  return fail("unprocessable", message, { issues: [{ path: "contactId", message }] });
 }
 
 /**
