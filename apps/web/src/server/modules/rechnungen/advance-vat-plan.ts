@@ -132,6 +132,8 @@ export interface ManagedAdvancePlan {
   /** Sonderumsätze: normale Ausbuchungsbasis abziehen, damit deren Neutralisierung nicht doppelt gemeldet wird. */
   postingChanges: AdvanceVatChange[];
   balanceChanges: AdvanceBalanceChange[];
+  /** Die Leistung zählt, auch vordatiert; ein Storno vor der Leistung hebt das auf (planPerformance) */
+  mitLeistung?: boolean;
   /** Bei Alt-EÜR-Ketten nur Differenzen ab diesem Jahr buchen; frühere Werte stecken in der geprüften Eröffnung. */
   transitionYear?: number;
   /** Erster Tag des Wirtschaftsjahres `transitionYear` */
@@ -278,6 +280,7 @@ export async function loadAdvanceVatPlan(
   return {
     original,
     kind: "advance",
+    mitLeistung: performance.balance.length > 0,
     invoiceIds: new Set(invoices.map((i) => i.id)),
     changes,
     postingChanges: special ? advanceVatDifference(normalWriteOffs, changes) : changes,
