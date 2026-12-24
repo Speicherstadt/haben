@@ -175,6 +175,7 @@ export const FELDER = {
       "arbeitskosten",
       "note",
       "sevdeskId",
+      "lexofficeId",
       "archivedAt",
     ],
     { createdAt: ANGELEGT, updatedAt: GEAENDERT },

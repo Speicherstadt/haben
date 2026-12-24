@@ -4128,8 +4128,15 @@
     {
       "idx": 589,
       "version": "7",
-      "when": 1798107058340,
-      "tag": "0589_easybank_dubletten",
+      "when": 1798106113592,
+      "tag": "0589_artikel_lexoffice_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 590,
+      "version": "7",
+      "when": 1798111011909,
+      "tag": "0590_easybank_dubletten",
       "breakpoints": true
     }
   ]

@@ -731,6 +731,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect((await sql`select letterhead_profile_id from contacts where id = ${KUNDE}`)[0]!.letterhead_profile_id).toBeNull();
   });
 
+  it("übernimmt die Herkunft eines Artikels aus Lexware Office; eine Datei der Version 38 hat keine (#1910)", async () => {
+    await testinstanz();
+    await sql`update articles set lexoffice_id = 'lx-art-7'`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select lexoffice_id from articles`).toEqual([{ lexoffice_id: "lx-art-7" }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const articles = inhalt.articles.map(({ lexofficeId: _l, ...alt }: Zeile) => alt);
+    const alt = withChecksum({ ...inhalt, version: 38, articles });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select number, lexoffice_id from articles`).toEqual([{ number: "L-1", lexoffice_id: null }]);
+  });
+
   it("übernimmt alles oder nichts und nennt den Eintrag, der nicht passt", async () => {
     await testinstanz();
     await sql`update contacts set email = 'keine-adresse' where id = ${KUNDE}`;
