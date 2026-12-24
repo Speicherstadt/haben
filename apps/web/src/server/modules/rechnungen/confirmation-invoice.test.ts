@@ -233,7 +233,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung (Postgres)"
     const anlegen = (name: string) => stammdaten.markenprofilAnlegen(actor, { name, brand: "", email: "", phone: "", website: "", bankverbindungId: null });
     const studio = await anlegen("Studio");
     const confirmation = await bestaetigung();
-    const [{ frueher }] = await sql`select document #>> '{seller,profil,id}' as frueher from order_confirmations where id = ${confirmation.id}`;
+    const frueher = (await sql`select document #>> '{seller,profil,id}' as frueher from order_confirmations where id = ${confirmation.id}`)[0]!.frueher;
     // Danach wird ein anderes Profil Standard, das der Bestätigung gelöscht; der Kunde bevorzugt das Studio
     await stammdaten.markenprofilAlsStandard(actor, await anlegen("Beratung"));
     await stammdaten.markenprofilLoeschen(actor, frueher);
