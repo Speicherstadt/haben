@@ -47,8 +47,10 @@ export async function quadletInstanzen(basis: string): Promise<Instanz[]> {
  */
 export async function betriebsart(basis: string): Promise<"compose" | "quadlets" | undefined> {
   const proxy = join(basis, "proxy");
-  if ((await quadletInstanzen(basis)).length > 0 || (existsSync(join(proxy, "Caddyfile")) && !existsSync(join(proxy, "compose.yml")))) return "quadlets";
-  return existsSync(join(proxy, "compose.yml")) || (await instanzen(basis)).length > 0 ? "compose" : undefined;
+  if ((await quadletInstanzen(basis)).length > 0) return "quadlets";
+  // Vor dem Caddyfile: Neben Instanzen mit Compose kann in proxy/ auch ein eigener Caddy mit anderer Compose-Datei liegen
+  if (existsSync(join(proxy, "compose.yml")) || (await instanzen(basis)).length > 0) return "compose";
+  return existsSync(join(proxy, "Caddyfile")) ? "quadlets" : undefined;
 }
 
 export async function instanzMit(k: Kontext, name: string): Promise<Instanz> {
@@ -64,14 +66,15 @@ export async function dateiErsetzen(pfad: string, text: string, mode = 0o644): P
   await rename(`${pfad}.neu`, pfad);
 }
 
-const IMAGE = /^Image=(\S+)$/m;
+/** Das Image aus dem Text einer .container-Datei */
+export const imageAus = (text: string): string | undefined => /^Image=(\S+)$/m.exec(text)?.[1];
 
 /** Die Images der drei Container; null, wenn eine Datei oder ihre Zeile Image= fehlt */
 export async function bilder(k: Kontext, name: string): Promise<string[] | null> {
   const images = await Promise.all(
     DIENSTE.map(async (d) => {
       const datei = containerDatei(k, name, d);
-      return existsSync(datei) ? IMAGE.exec(await readFile(datei, "utf8"))?.[1] : undefined;
+      return existsSync(datei) ? imageAus(await readFile(datei, "utf8")) : undefined;
     }),
   );
   return images.every((i) => i !== undefined) ? images : null;

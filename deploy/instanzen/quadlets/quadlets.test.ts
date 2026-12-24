@@ -108,6 +108,44 @@ describe("neu --quadlets", () => {
     expect(t.dateien()).toEqual([]);
   });
 
+  it("bindet mit --nicht-starten die zweite Instanz über einen Neustart des Caddy an", async () => {
+    await neu();
+    t.aufrufe.length = 0;
+    const r = await neu("firma2", "--nicht-starten");
+    expect(r.stdout).toMatch(/systemctl --user restart haben-proxy-caddy .*\n *systemctl --user start haben-firma2-db\n/);
+    expect(t.aufrufe.filter((a) => /systemctl --user (start|restart|enable)/.test(a))).toEqual([]);
+  });
+
+  it("legt mit --eigener-proxy nur das Netz an und nennt den Block", async () => {
+    const r = await neu("firma1", "--eigener-proxy", "--backup-zeit", "02:10", "--eric-home", "/opt/eric");
+    expect(r).toMatchObject({ status: 0 });
+    expect(r.stdout).toContain("reverse_proxy haben-firma1:3000");
+    expect(t.dateien()).toContain("haben-proxy-firma1.network");
+    expect(t.dateien()).not.toContain("haben-proxy-caddy.container");
+    expect(t.unit("haben-firma1-app")).toContain("Volume=/opt/eric:/opt/eric:ro");
+    expect(readFileSync(join(t.dir, ".config/systemd/user/haben-firma1-backup.timer"), "utf8")).toContain("02:10:00");
+  });
+
+  it("liefert mit --json den Code und bei unlesbarem Protokoll null und Exit-Code 1", async () => {
+    expect(JSON.parse((await neu("firma1", "--json")).stdout)).toMatchObject({ schema: 1, gestartet: true, einrichtungscode: "abcd-efgh" });
+    t.z.kaputt.add("podman logs");
+    const r = await neu("firma2", "--json");
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout)).toMatchObject({ gestartet: true, einrichtungscode: null });
+  });
+
+  it("nennt in haben.env die Secrets dieser Instanz, die Pfade im Container bleiben", async () => {
+    await neu();
+    expect(t.env("firma1")).not.toMatch(/[\s`]haben-(smtp|imap|app)/);
+  });
+
+  it("hält Compose-Instanzen neben einem eigenen Caddy in proxy/ nicht für Quadlets", async () => {
+    t.schreiben(join(t.basis, "proxy", "Caddyfile"), "");
+    t.schreiben(join(t.basis, "alt", "compose.yml"), "");
+    t.schreiben(join(t.basis, "alt", ".env"), "COMPOSE_PROJECT_NAME=haben-alt\nDOMAIN=alt.example.de\n");
+    expect((await t.lauf("liste")).stdout).toContain("alt.example.de");
+  });
+
   it("mischt Compose und Quadlets nicht unter einer Basis", async () => {
     t.schreiben(join(t.basis, "alt", "compose.yml"), "");
     t.schreiben(join(t.basis, "alt", ".env"), "COMPOSE_PROJECT_NAME=haben-alt\n");
@@ -199,6 +237,39 @@ describe("Betrieb", () => {
     expect(t.z.dienste.has("haben-firma1-app")).toBe(true);
   });
 
+  it("löscht auch selbst angelegte Secrets der Instanz, aber keine einer Instanz mit ähnlichem Namen", async () => {
+    const pfad = join(t.units, "haben-firma2-app.container");
+    t.schreiben(
+      pfad,
+      t
+        .unit("haben-firma2-app")
+        .replace(/^# (?=Secret=haben-firma2-storage-key)/m, "")
+        .replace("[Container]", "[Container]\nSecret=gemeinsam,type=env"),
+    );
+    for (const s of ["haben-firma2-storage-key", "haben-firma2-x-auth-secret", "gemeinsam"]) t.z.secrets.set(s, "x");
+    await t.lauf("sperren", "firma2");
+    await t.lauf("export", "firma2", join(t.dir, "export"));
+    t.z.kaputt.add("podman secret rm");
+    const r = await t.lauf("loeschen", "firma2", "--ja");
+    expect(r.stderr).toContain("haben-firma2-storage-key");
+    const befehl = t.aufrufe.find((a) => a.startsWith("podman secret rm")) ?? "";
+    expect(befehl.split(" ").slice(3)).toContain("haben-firma2-storage-key");
+    expect(befehl).not.toMatch(/firma2-x|gemeinsam|restic/);
+  });
+
+  it("hebt den Caddy mit update --caddy an und räumt mit entfernen Reste am Caddy weg", async () => {
+    const pfad = join(t.units, "haben-proxy-caddy.container");
+    const soll = t.unit("haben-proxy-caddy");
+    t.schreiben(pfad, soll.replace(/^Image=.*$/m, "Image=docker.io/library/caddy:2.0.0"));
+    expect((await t.lauf("update", "--caddy")).status).toBe(0);
+    expect(t.unit("haben-proxy-caddy")).toBe(soll);
+    expect(t.aufrufe).toContain("systemctl --user restart haben-proxy-caddy");
+    rmSync(join(t.basis, "firma2"), { recursive: true });
+    t.z.volumes.delete("haben-firma2-db");
+    expect((await t.lauf("entfernen", "firma2")).status).toBe(0);
+    expect(t.unit("haben-proxy-caddy")).not.toContain("firma2");
+  });
+
   it("löscht nicht, wenn sich nach dem Export etwas geändert hat oder fremde Dateien daliegen", async () => {
     await t.lauf("sperren", "firma2");
     await t.lauf("export", "firma2", join(t.dir, "export"));
@@ -217,8 +288,11 @@ describe("Betrieb", () => {
 });
 
 it("gibt dem Export Schlüssel, Einstellungen und Belege der App mit", () => {
-  const unit = "Volume=haben-a-belege.volume:/b\n# Secret=aus\nSecret=haben-a-x,type=env,target=X\nEnvironmentFile=/h/haben.env\n";
-  expect(laufArgumente(unit, "a").join(" ")).toBe("--network haben-a -v haben-a-belege:/b --secret haben-a-x,type=env,target=X --env-file /h/haben.env");
+  const unit =
+    "Volume=haben-a-belege.volume:/b\n# Secret=aus\nSecret=haben-a-x,type=env,target=X\nEnvironmentFile=%h/haben.env\nReadOnly=true\nDropCapability=ALL\n";
+  expect(laufArgumente(unit, "a", "/h").join(" ")).toBe(
+    "--network haben-a --read-only -v haben-a-belege:/b --secret haben-a-x,type=env,target=X --env-file /h/haben.env --cap-drop ALL",
+  );
 });
 
 it("liest und schreibt haben.env wie podman: Anführungszeichen und # gehören zum Wert", () => {

@@ -104,7 +104,9 @@ Die Befehle sind dieselben, mit diesen Unterschieden:
 - `portal` gibt es nur mit Compose, das [Firmenportal](#firmenportal) also auch.
 - Ein Name darf nicht `app`, `db`, `backup` oder `caddy` heißen, nicht darauf enden (`x-db`) und nicht mit `proxy-` beginnen.
 - `export` braucht weder root noch die Benutzer-ID 1000. Geänderte Units liest du vorher mit `systemctl --user daemon-reload` ein und startest die App neu.
-- `loeschen` lässt neben dem Backup auch das Secret `haben-<name>-restic-password` stehen, alle anderen Schlüssel löscht es.
+- `loeschen` lässt neben dem Backup auch das Secret `haben-<name>-restic-password` stehen, alle anderen Secrets der Instanz löscht es, auch selbst angelegte wie `haben-<name>-storage-key`. Das Backup brauchst du nur zusammen mit deiner Kopie der Schlüssel.
+- `update` ändert in den Units nur die Version. Neues aus den Vorlagen in `deploy/quadlet` überträgst du selbst.
+- In den übrigen Anleitungen für Quadlets, etwa zu [Backup](installation-backup.md), heißt `haben-…` hier `haben-<name>-…` und `~/.config/haben` hier `~/haben/<name>`.
 - [Von Hand](#von-hand) angelegte Quadlets erfasst das Werkzeug nicht.
 
 ### Ausgabe für Programme

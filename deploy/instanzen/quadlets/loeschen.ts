@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, readdir, readFile, realpath, rm, rmdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Instanz } from "../instanzen.ts";
 import { abbrechen, type Kontext } from "../kontext.ts";
@@ -12,7 +13,7 @@ import { netzFuer, proxyDir } from "../proxy.ts";
 import { NACHWEIS } from "../sperren.ts";
 import { statusAus } from "../status.ts";
 import { exportPruefen, exportZiel, nachweis, pruefen } from "../vollexport.ts";
-import { BACKUP_ENV, containerDatei, einheit, ENV, instanzMit, OHNE_FINTS, quadletDir, timerDatei } from "./ablage.ts";
+import { BACKUP_ENV, containerDatei, einheit, ENV, imageAus, instanzMit, OHNE_FINTS, quadletDir, timerDatei } from "./ablage.ts";
 import { pruefeImage } from "./betrieb.ts";
 import { namen, podman, systemctl, unitsEinlesen } from "./podman.ts";
 import { proxyEntfernen } from "./proxy.ts";
@@ -53,16 +54,27 @@ async function stand(k: Kontext, i: Instanz): Promise<string | null> {
     .digest("hex");
 }
 
-/** Argumente für podman run aus der Unit der App, damit der Export dieselben Schlüssel und Belege sieht */
-export function laufArgumente(unit: string, name: string): string[] {
+/** Schalter einer .container-Datei und ihre Entsprechung bei podman run */
+const HAERTUNG = { "ReadOnly=true": ["--read-only"], "NoNewPrivileges=true": ["--security-opt", "no-new-privileges"] } as Record<string, string[]>;
+
+/** Argumente für podman run aus der Unit der App: dieselben Schlüssel, Belege und Beschränkungen; `home` ersetzt %h von systemd */
+export function laufArgumente(unit: string, name: string, home: string): string[] {
   const zeilen = unit.split("\n").flatMap((z) => {
-    const m = /^(Volume|Secret|EnvironmentFile|Environment)=(.+)$/.exec(z);
+    const m = /^(Volume|Secret|EnvironmentFile|Environment|Tmpfs|DropCapability)=(.+)$/.exec(z);
     return m?.[1] && m[2] ? [[m[1], m[2]] as const] : [];
   });
-  const option = { Volume: "-v", Secret: "--secret", EnvironmentFile: "--env-file", Environment: "-e" } as Record<string, string>;
+  const option = {
+    Volume: "-v",
+    Secret: "--secret",
+    EnvironmentFile: "--env-file",
+    Environment: "-e",
+    Tmpfs: "--tmpfs",
+    DropCapability: "--cap-drop",
+  } as Record<string, string>;
   // Volume=haben-firma1-belege.volume meint die Unit, das Volume heißt ohne die Endung
-  const wert = (art: string, w: string) => (art === "Volume" ? w.replace(/^([\w-]+)\.volume:/, "$1:") : w);
-  return ["--network", `haben-${name}`, ...zeilen.flatMap(([art, w]) => [option[art] ?? "", wert(art, w)])];
+  const wert = (art: string, w: string) => (art === "Volume" ? w.replace(/^([\w-]+)\.volume:/, "$1:") : w).replaceAll("%h", () => home);
+  const haertung = unit.split("\n").flatMap((z) => HAERTUNG[z] ?? []);
+  return ["--network", `haben-${name}`, ...haertung, ...zeilen.flatMap(([art, w]) => [option[art] ?? "", wert(art, w)])];
 }
 
 export async function exportieren(k: Kontext, angaben: string[]): Promise<void> {
@@ -76,12 +88,16 @@ export async function exportieren(k: Kontext, angaben: string[]): Promise<void> 
   const merker = join(i.dir, NACHWEIS);
   await rm(merker, { force: true });
   const unit = await readFile(containerDatei(k, name, "app"), "utf8");
-  const image = /^Image=(\S+)$/m.exec(unit)?.[1] ?? "";
+  const image = imageAus(unit) ?? "";
   // Benutzer 1000 im Container ist auf dem Host eine andere ID: für den Lauf übergeben, danach zurückholen
   if ((await podman(k, ["unshare", "chown", "1000:1000", ziel])).code !== 0) abbrechen(`${ziel} ließ sich nicht an den Benutzer im Container übergeben.`);
-  const r = await podman(k, ["run", "--rm", ...laufArgumente(unit, name), "-v", `${ziel}:/export:Z`, "--entrypoint", "haben", image, "export", "/export"], {
-    sichtbar: true,
-  });
+  const r = await podman(
+    k,
+    ["run", "--rm", ...laufArgumente(unit, name, k.shell.HOME || homedir()), "-v", `${ziel}:/export:Z`, "--entrypoint", "haben", image, "export", "/export"],
+    {
+      sichtbar: true,
+    },
+  );
   const zurueck = await podman(k, ["unshare", "chown", "-R", "0:0", ziel]);
   if (r.code !== 0) abbrechen(`${name}: Vollexport fehlgeschlagen. Prüfe, ob das Image haben export unterstützt.`);
   if (zurueck.code !== 0) abbrechen(`Die Archive gehören noch dem Benutzer im Container: podman unshare chown -R 0:0 ${ziel}`);
@@ -94,6 +110,14 @@ export async function exportieren(k: Kontext, angaben: string[]): Promise<void> 
   k.aus(`${name}: Alle Jahresarchive in ${ziel} geprüft.`);
 }
 
+/** Secrets der Instanz, auch selbst angelegte aus ihren Units; fremde mit anderem Namen und das Passwort des Backups nicht */
+async function eigeneSecrets(k: Kontext, name: string): Promise<string[]> {
+  const units = await Promise.all((["app", "db", "backup"] as const).map((d) => readFile(containerDatei(k, name, d), "utf8")));
+  const genannt = units.flatMap((text) => [...text.matchAll(/^#? ?Secret=([\w.-]+)/gm)].map((m) => m[1] ?? ""));
+  const vorhanden = await namen(k, "secret");
+  return [...new Set(genannt)].filter((s) => s.startsWith(`haben-${name}-`) && s !== einheit(name, "restic-password") && vorhanden.has(s));
+}
+
 export async function loeschen(k: Kontext, angaben: string[], bestaetigt: boolean): Promise<void> {
   const [name] = angaben;
   if (!bestaetigt || angaben.length !== 1 || !name) abbrechen("Aufruf: loeschen <name> --ja. Nur nach einem geprüften Vollexport.");
@@ -103,6 +127,7 @@ export async function loeschen(k: Kontext, angaben: string[], bestaetigt: boolea
     abbrechen(`${name}: Weitere Dateien oder Verzeichnisse in ${i.dir}. Sichere sie zuerst an einem anderen Ort.`);
   await exportPruefen(k, i, stand);
 
+  const secrets = await eigeneSecrets(k, name);
   const timer = `${einheit(name, "backup")}.timer`;
   const dienste = ["app", "backup", "db"].map((d) => einheit(name, d));
   if ((await systemctl(k, ["disable", "--now", timer])).code !== 0 || (await systemctl(k, ["stop", ...dienste])).code !== 0)
@@ -121,9 +146,8 @@ export async function loeschen(k: Kontext, angaben: string[], bestaetigt: boolea
   await systemctl(k, ["reset-failed", ...dienste]);
   await podman(k, ["network", "rm", `haben-${name}`]);
   // Das Backup bleibt und lässt sich nur mit seinem Passwort öffnen
-  const secrets = ["db-password", "database-url", "migration-database-url", "auth-secret", "encryption-key", "oidc-client-secret"].map((s) => einheit(name, s));
-  const vorhanden = await namen(k, "secret");
-  await podman(k, ["secret", "rm", ...secrets.filter((s) => vorhanden.has(s))]);
+  if (secrets.length > 0 && (await podman(k, ["secret", "rm", ...secrets])).code !== 0)
+    k.fehler(`Nicht alle Secrets entfernt, von Hand: podman secret rm ${secrets.join(" ")}`);
   // Kein rekursives Löschen: Auch währenddessen hinzugekommene Dateien bleiben erhalten
   for (const datei of dateien) await rm(join(i.dir, datei.name));
   await rmdir(i.dir);

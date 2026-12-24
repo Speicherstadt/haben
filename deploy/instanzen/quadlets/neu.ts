@@ -14,7 +14,7 @@ import { BACKUP_ENV, bilder, dateiErsetzen, einheit, ENV, OHNE_FINTS, quadletDir
 import { bilderLaden, namen, podman, pruefePodman, secretAnlegen, systemctl, unitsEinlesen, warnenOhneLinger } from "./podman.ts";
 import { proxyEintragen, proxyStarten } from "./proxy.ts";
 import { rohSetzen } from "./umgebungsdatei.ts";
-import { type Units, unitsFuer } from "./vorlagen.ts";
+import { type Units, umbenennen, unitsFuer } from "./vorlagen.ts";
 import { logs, wartenAufApp } from "./zustand.ts";
 
 /** haben.env aus der Vorlage für eine einzelne Installation; Geheimnisse stehen in den Secrets */
@@ -118,7 +118,7 @@ async function anlegen(k: Kontext, a: NeuAngaben, dir: string, units: Units, sec
     await rm(neu, { recursive: true, force: true });
   };
   try {
-    await writeFile(join(neu, ENV), habenEnv(await readFile(join(k.vorlagen, "haben.env.example"), "utf8"), a), { mode: 0o600 });
+    await writeFile(join(neu, ENV), habenEnv(umbenennen(await readFile(join(k.vorlagen, "haben.env.example"), "utf8"), a.name, dir), a), { mode: 0o600 });
     await writeFile(
       join(neu, BACKUP_ENV),
       `# Ziel und Zugangsdaten des Backups (docs/installation-backup.md); ohne RESTIC_REPOSITORY im Volume ${einheit(a.name, "backups")}\nBACKUP_HOST=haben-${a.name}\n`,
@@ -142,7 +142,9 @@ function ersterStart(a: NeuAngaben): string[] {
   const app = einheit(a.name, "app");
   return [
     `  podman secret inspect --showsecret ${einheit(a.name, "database-url")}   # Passwort der App-Rolle, zwischen haben_app: und @`,
-    `  systemctl --user start ${a.eigenerProxy ? "" : "haben-proxy-caddy "}${einheit(a.name, "db")}`,
+    // restart: Einen laufenden Caddy brächte start nicht in das neue Netz
+    ...(a.eigenerProxy ? [] : ["  systemctl --user restart haben-proxy-caddy   # die anderen Instanzen sind dabei einige Sekunden nicht erreichbar"]),
+    `  systemctl --user start ${einheit(a.name, "db")}`,
     `  podman exec -it ${einheit(a.name, "db")} ${CREATEUSER.join(" ")}`,
     `  systemctl --user start ${app}`,
     `  systemctl --user enable --now ${einheit(a.name, "backup")}.timer`,
@@ -219,6 +221,10 @@ export async function neu(k: Kontext, a: NeuAngaben): Promise<void> {
     return fertig(null);
   }
   const log = await podman(k, ["logs", einheit(a.name, "app")]);
+  if (k.json && log.code !== 0) {
+    fertig(null);
+    abbrechen(`${a.name}: Die App läuft, aber der Einrichtungscode ließ sich nicht abfragen; siehe: ${logs(a.name)}`);
+  }
   const code = einrichtungscode(`${log.stdout}\n${log.stderr}`);
   k.aus(code && !k.json ? `Einrichtungscode: ${code}` : `Den Einrichtungscode zeigt: ${logs(a.name)}`);
   k.aus(`Fertig. Einrichten: https://${a.domain}/setup mit dem Einrichtungscode.`);

@@ -10,7 +10,7 @@ import { abbrechen, type Kontext } from "../kontext.ts";
 import { caddyDateien, netzFuer, proxyDir } from "../proxy.ts";
 import { pruefeName } from "../pruefen.ts";
 import { CADDY_IMAGE } from "../version.ts";
-import { dateiErsetzen, quadletDir } from "./ablage.ts";
+import { dateiErsetzen, imageAus, quadletDir } from "./ablage.ts";
 import { bilderLaden, namen, podman, systemctl, unitsEinlesen } from "./podman.ts";
 import { lauf } from "./zustand.ts";
 
@@ -51,7 +51,7 @@ async function netze(k: Kontext): Promise<string[]> {
 
 /** Das Image in der Unit des Caddy, undefined ohne gemeinsamen Caddy */
 export async function caddyImage(k: Kontext): Promise<string | undefined> {
-  return existsSync(caddyDatei(k)) ? /^Image=(\S+)$/m.exec(await readFile(caddyDatei(k), "utf8"))?.[1] : undefined;
+  return existsSync(caddyDatei(k)) ? imageAus(await readFile(caddyDatei(k), "utf8")) : undefined;
 }
 
 async function unitSchreiben(k: Kontext, image?: string): Promise<string[]> {

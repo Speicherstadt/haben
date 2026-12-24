@@ -11,7 +11,7 @@ import { NACHWEIS, nurLesbar } from "../sperren.ts";
 import { type Abfrage, statusAus } from "../status.ts";
 import type { UpdateAngaben } from "../update.ts";
 import { alleAuf, eingetrageneVersion, istVersion, neuesteVersion, vergleichen } from "../version.ts";
-import { bilder, containerDatei, dateiErsetzen, einheit, ENV, instanzMit, quadletInstanzen, timerDatei, versionEintragen } from "./ablage.ts";
+import { bilder, containerDatei, dateiErsetzen, einheit, ENV, imageAus, instanzMit, quadletInstanzen, timerDatei, versionEintragen } from "./ablage.ts";
 import { bilderLaden, podman, systemctl, unitsEinlesen } from "./podman.ts";
 import { caddyAnheben, caddyImage } from "./proxy.ts";
 import { rohSetzen } from "./umgebungsdatei.ts";
@@ -135,7 +135,7 @@ export async function backupZeit(k: Kontext, angaben: string[]): Promise<void> {
 
 /** Ein fester Tag kann inzwischen auf ein anderes lokales Image zeigen: Der Neustart zöge dann ungewollt eine andere Version */
 export async function pruefeImage(k: Kontext, name: string): Promise<void> {
-  const image = /^Image=(\S+)$/m.exec(await readFile(containerDatei(k, name, "app"), "utf8"))?.[1] ?? "";
+  const image = imageAus(await readFile(containerDatei(k, name, "app"), "utf8")) ?? "";
   if (!istVersion(image.split(":").at(-1) ?? "")) abbrechen(`${name}: Trage zuerst mit update eine feste App-Version ein.`);
   const laufend = await podman(k, ["container", "inspect", "--format", "{{.Image}}", einheit(name, "app")]);
   const lokal = await podman(k, ["image", "inspect", "--format", "{{.Id}}", image]);
