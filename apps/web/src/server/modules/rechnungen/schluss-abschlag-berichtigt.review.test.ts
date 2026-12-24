@@ -106,4 +106,13 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigtem Abschlag, w
     expect(rechnung.gross).toBe(357_000);
     expect((await u.invoices.quotePlanOverview(angebot.id, "2026-10-05"))!.progress).toEqual({ billed: 357_000, total: 357_000, open: 0, percent: 10_000 });
   }, 60_000);
+
+  it("Zahlungsplan: bleibt nach einer Minderung der Schlussrechnung zu 100 % abgerechnet", async () => {
+    const { angebot } = await angebotMitAnzahlung();
+    const schluss = await fest((await u.invoices.quoteToInvoice(actor, angebot.id, "2026-10-05", "schluss")).id);
+    expect(schluss.gross).toBe(238_000);
+    await korrektur(u, schluss.id, [{ netto: -20_000, satz: 1900 }], { datum: "2026-10-10" });
+    // Nur am Abschlag zählt der Rest, denn nur ihn holt die Schlussrechnung nach; ihre eigene Minderung lässt nichts offen
+    expect((await u.invoices.quotePlanOverview(angebot.id, "2026-10-10"))!.progress).toEqual({ billed: 357_000, total: 357_000, open: 0, percent: 10_000 });
+  }, 60_000);
 });
