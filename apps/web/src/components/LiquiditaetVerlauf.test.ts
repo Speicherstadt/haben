@@ -57,6 +57,22 @@ describe("Zahlungsverhalten in der Liquiditätsliste", () => {
     ],
   });
 
+  it("nennt neben dem Ende im Szenario das ohne, nur wo beide sich unterscheiden (#2539)", () => {
+    const ohne = liquiditaetsVorschau({
+      heute: mitZahlungsverhalten.heute,
+      horizont: mitZahlungsverhalten.horizont,
+      start: mitZahlungsverhalten.start,
+      posten: [],
+    });
+    const html = (ohneSzenario?: typeof ohne) =>
+      renderToStaticMarkup(createElement(LiquiditaetVerlauf, { vorschau: mitZahlungsverhalten, ohneSzenario, offen: undefined, rolle: "inhaber" }));
+    const anders = mitZahlungsverhalten.zeitraeume.filter((z, i) => z.ende !== ohne.zeitraeume[i]!.ende).length;
+    expect(anders).toBeLessThan(mitZahlungsverhalten.zeitraeume.length);
+    // Je abweichender Zeitraum und in der Zeile Gesamt
+    expect(html(ohne).match(/ohne Szenario/g)).toHaveLength(anders + 1);
+    expect(html()).not.toContain("ohne Szenario");
+  });
+
   it("nennt Fälligkeit und erwarteten Tag in der Zeile", () => {
     const html = renderToStaticMarkup(createElement(LiquiditaetVerlauf, { vorschau: mitZahlungsverhalten, offen: "2026-03-09", rolle: "inhaber" }));
     expect(html).toContain("fällig 27.02.2026, Kunde zahlt im Schnitt 12 Tage später");

@@ -9,6 +9,7 @@ import {
   DURCHLAEUFE,
   databaseUrlFuer,
   type Durchlauf,
+  EB_ABRUF_PORT,
   EB_KONTENWAHL_PORT,
   ENABLE_BANKING_PORT,
   ETSY_PORT,
@@ -28,6 +29,7 @@ import {
   mitAbhaengigkeiten,
   SEVDESK_PORT,
   specDatei,
+  STORES_PORT,
   STRIPE_PORT,
   VIVID_PORT,
 } from "./e2e/durchlaeufe.ts";
@@ -47,6 +49,39 @@ const imTeil = projekteFuerTeil();
 const gewaehlt = (projekt: Projekt) => !imTeil || imTeil.includes(projekt);
 
 const chromium = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
+
+/** Adressen der nachgebauten APIs von Google Play, App Store Connect, Etsy und Amazon */
+function storesUndMarktplaetze(durchlauf?: Durchlauf): Record<string, string> {
+  return {
+    // Google Play und App Store Connect (#2099) in stores-abruf.spec.ts; jeder Server zeigt dorthin, damit kein Test Google
+    // oder Apple fragt
+    GOOGLE_PLAY_TOKEN_URL: `http://127.0.0.1:${STORES_PORT}/token`,
+    GOOGLE_PLAY_STORAGE_URL: `http://127.0.0.1:${STORES_PORT}`,
+    APP_STORE_CONNECT_URL: `http://127.0.0.1:${STORES_PORT}`,
+    // Etsy Payments (#1133) nur im Durchlauf „etsy-abruf“ gegen die nachgebaute API; sonst die echten Adressen, die ohne
+    // gespeicherten Zugang nie gefragt werden
+    ...(durchlauf === "etsy-abruf"
+      ? {
+          ETSY_API_URL: `http://127.0.0.1:${ETSY_PORT}/v3/application`,
+          ETSY_TOKEN_URL: `http://127.0.0.1:${ETSY_PORT}/v3/public/oauth/token`,
+          ETSY_AUTH_URL: `http://127.0.0.1:${ETSY_PORT}/oauth/connect`,
+        }
+      : {}),
+    // Amazon (#1947) nur im Durchlauf „amazon-abruf“ gegen die nachgebaute SP-API; sonst die echten Adressen, die ohne gespeicherten Zugang nie gefragt werden
+    ...(durchlauf === "amazon-abruf"
+      ? { AMAZON_SP_API_URL: `http://127.0.0.1:${AMAZON_PORT}`, AMAZON_LWA_TOKEN_URL: `http://127.0.0.1:${AMAZON_PORT}/auth/o2/token` }
+      : {}),
+  };
+}
+
+/**
+ * Port der nachgebauten API von Enable Banking: „eb-kontenwahl“ und „enablebanking-abruf“ laufen gleichzeitig und haben je eine
+ * eigene, alle übrigen zeigen auf die in belege-steuern-einstellungen.spec.ts. Ohne gespeicherten Zugang fragt kein Server dort an
+ */
+function enableBankingPort(durchlauf?: Durchlauf): number {
+  if (durchlauf === "eb-kontenwahl") return EB_KONTENWAHL_PORT;
+  return durchlauf === "enablebanking-abruf" ? EB_ABRUF_PORT : ENABLE_BANKING_PORT;
+}
 
 /** Server starten, je Durchlauf (e2e/durchlaeufe.ts) ein eigener; Datenbank leeren und migrieren übernimmt e2e/vorbereiten.ts */
 function webServer(durchlauf?: Durchlauf) {
@@ -105,9 +140,7 @@ function webServer(durchlauf?: Durchlauf) {
       // KI-Auslesung (#1735) nur im Durchlauf „ki-warteschlange“ gegen den nachgebauten Dienst; sonst ist sie aus
       EXTRACTION_BASE_URL: durchlauf === "ki-warteschlange" ? `http://127.0.0.1:${KI_PORT}/v1` : "",
       EXTRACTION_MODEL: durchlauf === "ki-warteschlange" ? "e2e-modell" : "",
-      // Nachgebaute API in belege-steuern-einstellungen.spec.ts, für „eb-kontenwahl“ die in eb-kontenwahl.spec.ts; ohne
-      // gespeicherten Zugang fragt kein Server dort an
-      ENABLE_BANKING_API_URL: `http://127.0.0.1:${durchlauf === "eb-kontenwahl" ? EB_KONTENWAHL_PORT : ENABLE_BANKING_PORT}`,
+      ENABLE_BANKING_API_URL: `http://127.0.0.1:${enableBankingPort(durchlauf)}`,
       ENABLE_BANKING_APP_ID: "",
       ENABLE_BANKING_KEY: "",
       ENABLE_BANKING_KEY_FILE: "",
@@ -121,15 +154,7 @@ function webServer(durchlauf?: Durchlauf) {
       LAYOUTS_PACKAGES_URL: `http://127.0.0.1:${LAYOUT_PAKETE_PORT}`,
       // Kontoabruf über FinTS (#654) nur im Durchlauf „fints-abruf“; sonst bleibt FinTS aus wie ohne Registrierungsnummer
       FINTS_PRODUKT_ID: durchlauf === "fints-abruf" ? FINTS_PRODUKT_E2E : "",
-      // Etsy Payments (#1133) nur im Durchlauf „etsy-abruf“ gegen die nachgebaute API; sonst die echten Adressen, die ohne
-      // gespeicherten Zugang nie gefragt werden
-      ...(durchlauf === "etsy-abruf"
-        ? {
-            ETSY_API_URL: `http://127.0.0.1:${ETSY_PORT}/v3/application`,
-            ETSY_TOKEN_URL: `http://127.0.0.1:${ETSY_PORT}/v3/public/oauth/token`,
-            ETSY_AUTH_URL: `http://127.0.0.1:${ETSY_PORT}/oauth/connect`,
-          }
-        : {}),
+      ...storesUndMarktplaetze(durchlauf),
       // PayPal (#1512) nur im Durchlauf „paypal-abruf“ gegen die nachgebaute API; sonst die echten Hosts, die ohne
       // gespeicherten Zugang nie gefragt werden
       ...(durchlauf === "paypal-abruf" ? { PAYPAL_API_URL: `http://127.0.0.1:${PAYPAL_PORT}` } : {}),
@@ -146,10 +171,6 @@ function webServer(durchlauf?: Durchlauf) {
       // Schlüssel nie gefragt wird
       ...(durchlauf === "stripe-abruf" ? { STRIPE_API_URL: `http://127.0.0.1:${STRIPE_PORT}` } : {}),
       ...(durchlauf === "vivid-abruf" ? { VIVID_API_URL: `http://127.0.0.1:${VIVID_PORT}` } : {}),
-      // Amazon (#1947) nur im Durchlauf „amazon-abruf“ gegen die nachgebaute SP-API; sonst die echten Adressen, die ohne gespeicherten Zugang nie gefragt werden
-      ...(durchlauf === "amazon-abruf"
-        ? { AMAZON_SP_API_URL: `http://127.0.0.1:${AMAZON_PORT}`, AMAZON_LWA_TOKEN_URL: `http://127.0.0.1:${AMAZON_PORT}/auth/o2/token` }
-        : {}),
       // Firma wechseln (#504) nur im Durchlauf „firmen“: diese Instanz und zwei andere
       HABEN_FIRMEN: durchlauf === "firmen" ? habenFirmen(serverURL) : "",
       // Betreiber-Angaben (#949) nur im Durchlauf „firmen“, dem einer gehosteten Instanz; sonst wie ohne die Variablen
