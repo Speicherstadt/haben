@@ -144,7 +144,7 @@ export const MCP_TOOLS: McpTool[] = [
             gegenueber: t.counterpartyName,
             verwendungszweck: t.purpose,
           })),
-          link: link("/bank"),
+          link: link(`/bank?konto=${account.id}`),
         })),
       );
     },

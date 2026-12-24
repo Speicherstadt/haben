@@ -145,6 +145,8 @@ export const DURCHLAEUFE = {
   "belege-steuern-kategorien": 101,
   // „So wird gebucht“ vor dem Übernehmen aus einem Fremdsystem (#3743): eigener Server, damit fremdrechnung nicht länger wird (e2e/dauern.ts)
   "fremdrechnung-vorschau": 102,
+  // Standardkonto der Bankseite (#3755): braucht mehrere Konten, die der Grundbestand nicht hat
+  "bank-standardkonto": 103,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 

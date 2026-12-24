@@ -152,6 +152,14 @@ test("Falsche Zugangsdaten: PayPal lehnt beim Prüfen ab, nichts wird gespeicher
   await expect(meldung).not.toContainText("falsches-geheimnis");
   await expect(zugang().getByRole("button", { name: "Weiter" })).toHaveCount(0);
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from psp_connections`)).toEqual([{ n: 0 }]);
+
+  // Eine andere Umgebung nimmt die Meldung weg und bleibt gewählt (#3857); mit einer Taste statt selectOption, weil Redact
+  // nur bei einer echten Eingabe zwischen input und change neu zeichnet
+  const umgebung = zugang().getByLabel("Umgebung");
+  await umgebung.press("S");
+  await expect(umgebung).toHaveValue("true");
+  await expect(meldung).toHaveCount(0);
+  await umgebung.selectOption("Live");
 });
 
 test("Zugang prüfen, speichern und erster Abruf: Zahlung, Gebühr und Abbuchung per Hand kommen ins neue Konto", async () => {
@@ -248,6 +256,17 @@ test("Jetzt abrufen an der Verbindung legt nichts doppelt an; Bearbeiten zeigt C
   await expect(dialog).toContainText(/Letzter Abruf: /);
   await expect(dialog.getByLabel("Secret (leer lassen zum Behalten)")).toHaveValue("");
   await expect(dialog.getByLabel("Client-ID (leer lassen zum Behalten)")).toHaveValue("");
+
+  // Abgelehnter Zugang: Die Meldung geht mit der nächsten Eingabe weg, auch mit einer Auswahl, und die bleibt stehen (#3857)
+  await dialog.getByLabel("Client-ID (leer lassen zum Behalten)").fill(CLIENT_ID);
+  await dialog.getByLabel("Secret (leer lassen zum Behalten)").fill("falsches-geheimnis");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  const meldung = dialog.getByText(/PayPal nimmt die Zugangsdaten nicht an: Anmeldung abgelehnt/);
+  await expect(meldung).toBeVisible();
+  const rhythmus = dialog.getByLabel("Automatischer Abruf");
+  await rhythmus.press("W");
+  await expect(rhythmus).toHaveValue("woechentlich");
+  await expect(meldung).toHaveCount(0);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
