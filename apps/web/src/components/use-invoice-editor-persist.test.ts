@@ -99,6 +99,7 @@ function useOffen(over: { dirty?: boolean; anhang?: Promise<boolean>; deducted?:
   const arbeiten: Promise<unknown>[] = [];
   const stand = { current: "geladen" as string | null };
   const setNotice = vi.fn();
+  const reload = vi.fn();
   const persist = useInvoiceEditorPersist({
     ...(editor([zeile("Beratung")], "rechnung") as object),
     id: "r1",
@@ -106,14 +107,14 @@ function useOffen(over: { dirty?: boolean; anhang?: Promise<boolean>; deducted?:
     dirty: over.dirty ?? false,
     deducted: over.deducted ?? [],
     pruefe: () => true,
-    reload: vi.fn(),
+    reload,
     setDirty: vi.fn(),
     setNotice,
     shownVersion: stand,
     anhangLaeuft: { current: over.anhang ?? null },
     run: (work: () => Promise<unknown>) => arbeiten.push(work()),
   } as never);
-  return { persist, stand, setNotice, fertig: () => Promise.all(arbeiten) };
+  return { persist, reload, stand, setNotice, fertig: () => Promise.all(arbeiten) };
 }
 
 describe("Festschreiben mit dem Stand, den der Editor zeigt (draft-version.ts)", () => {
@@ -156,12 +157,13 @@ describe("Festschreiben mit dem Stand, den der Editor zeigt (draft-version.ts)",
       "fetch",
       vi.fn(async () => new Response("Die PDF ließ sich nicht erzeugen.", { status: 409 })),
     );
-    const { persist, stand, fertig } = useOffen({ dirty: true, deducted: [{ id: "a1", rates }] });
+    const { persist, reload, stand, fertig } = useOffen({ dirty: true, deducted: [{ id: "a1", rates }] });
     persist.onDraftPdf();
     await expect(fertig()).rejects.toThrow(/PDF/);
     vi.unstubAllGlobals();
     // Ab hier gilt das Formular als gespeichert, „Festschreiben“ schickt nur noch den Stand
     expect(stand.current).toBe("gespeichert");
+    expect(reload).not.toHaveBeenCalled();
     expect(saveInvoiceDraft).toHaveBeenCalledWith({ data: expect.objectContaining({ gezeigt: rates }) });
   });
 

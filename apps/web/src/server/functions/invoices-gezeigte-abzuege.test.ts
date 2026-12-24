@@ -33,6 +33,7 @@ describe.skipIf(!testDatabaseUrl)("saveInvoiceDraft vor dem Festschreiben (#3861
     await expect(speichern({ id: null, gezeigt })).rejects.toThrow(/zwischenzeitlich geändert/);
     await expect(speichern({ id, gezeigt })).rejects.toThrow(/zwischenzeitlich geändert/);
     // „Speichern“ allein nennt sie nicht und übernimmt den verbliebenen Betrag
-    expect((await speichern({ id })).id).toBe(id);
+    await speichern({ id });
+    expect((await u.invoices.getInvoice(id))!.invoice.net).toBe(220_000);
   }, 60_000);
 });
