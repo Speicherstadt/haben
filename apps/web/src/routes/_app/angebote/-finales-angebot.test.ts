@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
-/* Angebot mit berichtigtem Abschlag (#3861): Die Summe der Abschläge nennt, was nach den Korrekturen übrig ist */
+/* Angebot mit berichtigtem Abschlag (#3861): Zeile und Summe der Abschläge nennen, was nach den Korrekturen übrig ist */
 
 const leer = vi.hoisted(() => () => null);
 vi.mock("@tanstack/react-router", () => ({
@@ -23,7 +23,7 @@ vi.mock("../../../components/QuoteStatus.tsx", () => ({ QuoteStatus: leer, Billi
 
 const { FinalQuote } = await import("./-finales-angebot.tsx");
 
-it("summiert die Abschläge nach ihren Korrekturen", () => {
+it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
   const abschlag = { variant: "abschlag", status: "final", cancelled: false, issueDate: "2026-09-01", gross: 119_000 };
   const quote = {
     id: "q1",
@@ -59,4 +59,8 @@ it("summiert die Abschläge nach ihren Korrekturen", () => {
   };
   const html = renderToStaticMarkup(createElement(FinalQuote, { data } as unknown as Parameters<typeof FinalQuote>[0])).replace(/[\u00a0\u202f]/g, " ");
   expect(html).toContain("Abgerechnet in Abschlägen: 2.142,00 € von 3.570,00 €");
+  // Nur an der berichtigten Zeile, sonst passte ihr Betrag ohne Erklärung nicht zur Summe
+  const text = html.replace(/<[^>]*>/g, "");
+  expect(text).toContain("1.190,00 € · nach Korrektur 952,00 €");
+  expect(text.match(/nach Korrektur/g)).toHaveLength(1);
 });

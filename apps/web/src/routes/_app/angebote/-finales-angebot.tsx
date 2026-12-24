@@ -145,6 +145,12 @@ function BillingCard({ billing, gross, currency }: { billing: Detail["billing"];
             </Link>
             <span className="small muted" style={{ display: "block" }}>
               {formatDate(b.issueDate)} · <span className="amount">{formatCurrency(b.gross, currency)}</span>
+              {b.status === "final" && !b.cancelled && b.rest !== b.gross && (
+                <>
+                  {" "}
+                  · nach Korrektur <span className="amount">{formatCurrency(b.rest, currency)}</span>
+                </>
+              )}
             </span>
           </span>
           <BillingStatus cancelled={b.cancelled} final={b.status === "final"} />
