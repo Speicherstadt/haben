@@ -97,7 +97,7 @@ describe.each(KONTENRAHMEN)("Zahlung anteilig auf die ausgeglichene Buchung (%s)
     });
   });
 
-  describe("Belege: jede Zahlung für sich wie paidTaxShares", () => {
+  describe("Belege: eine einzelne Zahlung wie paidTaxShares", () => {
     it("Teilzahlung auf 19 % und 7 %", () => {
       const t = totals({ rate: 1900, base: 10_001 }, { rate: 700, base: 3_333 });
       const lines = documentPosting(t, "buero", kr, "einzelunternehmen", "bank");

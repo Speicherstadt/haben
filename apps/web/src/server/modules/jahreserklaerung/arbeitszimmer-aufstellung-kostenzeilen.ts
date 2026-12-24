@@ -118,8 +118,8 @@ function zeileBauen(sammler: Sammler, args: ZeilenAngaben): AufstellungZeile {
 
 /**
  * Zahlungen eines Belegs von der ersten an, je mit ihrem Betrag und dem davor bezahlten, beide mit dem Vorzeichen des offenen
- * Postens. Zahlungen in der Kasse und der Zahltag eines privat bezahlten Belegs (#2147) stehen nicht in der Historie, ihr
- * Betrag kommt aus ihrer Buchung.
+ * Postens, und dem Aufwand für das Arbeitszimmer in der EÜR bis einschließlich dieser Zahlung. Zahlungen in der Kasse und
+ * der Zahltag eines privat bezahlten Belegs (#2147) stehen nicht in der Historie, ihr Betrag kommt aus ihrer Buchung.
  */
 function zahlungenVon({ ereignisse, fruehere, zeilenVonEreignis, historie }: Bestand, docId: string) {
   const bezahlt = new Map((historie.get(docId) ?? []).map((z) => [z.id, z.paid]));
@@ -129,7 +129,11 @@ function zahlungenVon({ ereignisse, fruehere, zeilenVonEreignis, historie }: Bes
     .filter((ev) => ev.documentId === docId && (ev.sourceType !== "ausbuchung" || bezahlt.has(ev.sourceId)))
     .sort((a, b) => a.date.localeCompare(b.date) || a.reihenfolge - b.reihenfolge)
     .map((ereignis) => ({ ereignis, betrag: -(bezahlt.get(ereignis.sourceId) ?? ausBuchung(ereignis)) }));
-  return zahlungen.map((z, i) => ({ ...z, bisher: zahlungen.slice(0, i).reduce((summe, davor) => summe + davor.betrag, 0) }));
+  return zahlungen.map((z, i) => ({
+    ...z,
+    bisher: zahlungen.slice(0, i).reduce((summe, davor) => summe + davor.betrag, 0),
+    euer: zahlungen.slice(0, i + 1).reduce((summe, bis) => summe + bis.ereignis.arbeitszimmer, 0),
+  }));
 }
 
 /** 1. Ziel-Belege (offener Posten): je Zahlungsereignis und Arbeitszimmer-Journalzeile eine Zeile am Ereignistag */
@@ -153,8 +157,10 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
     // Kumulierter Anteil je Journalzeile (Index in `verteilzeilen`) ab der ersten Zahlung, auch aus früheren Jahren: So
     // ergeben die Blätter zusammen in jeder Spalte den Beleg. Auf das Blatt kommen nur die Zahlungen des Jahres.
     const kumuliert = verteilzeilen.map(() => 0);
+    // Das Journal rundet je Zeile, das Nebenbuch je Position Netto und Steuer
+    const spielraum = verteilzeilen.length + 2 * (beleg?.positionen ?? 0);
 
-    for (const { ereignis: ev, betrag, bisher } of zahlungenVon(bestand, docId)) {
+    for (const { ereignis: ev, betrag, bisher, euer } of zahlungenVon(bestand, docId)) {
       if (betrag === 0) continue;
       const anteilZeilen = zahlungsAnteil(kr, verteilzeilen as EuerJournalZeile[], gesamt, betrag, bisher);
       const imJahr = ev.date >= bestand.jahresbeginn;
@@ -168,8 +174,9 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
         verteilzeilen.flatMap((z, index) =>
           KONTEN.includes(z.account) ? [{ index, linie: z.debit - z.credit, anteil: anteilZeilen[index]!.debit - anteilZeilen[index]!.credit }] : [],
         ),
-        ev.arbeitszimmer,
-        verteilzeilen.length,
+        // Bis zu dieser Zahlung gezählt: Was eine frühere über den Spielraum hinaus offen ließ, fehlt so nicht in der Summe
+        euer - kumuliert.reduce((summe, anteil) => summe + anteil, 0),
+        spielraum,
       );
       for (const [i, share] of anteile) {
         const line = verteilzeilen[i]!;

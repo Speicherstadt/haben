@@ -97,8 +97,8 @@ export interface Anzeige {
 
 /**
  * Anteile der Arbeitszimmer-Zeilen an einer Zahlung, zusammen genau der Betrag der Anlage EÜR: Sie rundet Zeilen, die sich
- * nur in der Kostenstelle unterscheiden, als eine und Belege mit Privatanteil über das Nebenbuch. Der Rest geht auf die
- * größte Zeile. Mehr als `spielraum` ist keine Rundung: Dann bleiben die Anteile, und der Abgleich-Hinweis nennt die Differenz.
+ * nur in der Kostenstelle unterscheiden, als eine und Belege ohne vollen Vorsteuerabzug über das Nebenbuch je Position. Der
+ * Rest geht auf die größte Zeile. Mehr als `spielraum` ist keine Rundung: Dann bleiben die Anteile, und der Abgleich-Hinweis nennt die Differenz.
  */
 export function wieInDerEuer(zeilen: readonly { index: number; linie: number; anteil: number }[], euer: number, spielraum: number): Map<number, number> {
   const differenz = euer - zeilen.reduce((summe, z) => summe + z.anteil, 0);
