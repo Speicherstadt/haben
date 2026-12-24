@@ -173,6 +173,13 @@ describe.skipIf(!testDatabaseUrl)("MCP-Listen mit offset weiterblättern (Postgr
     ]);
   });
 
+  it("bankumsaetze_ohne_zuordnung: jedes Konto verlinkt auf sich, nicht auf das Standardkonto (#3755)", async () => {
+    const konten = (await run("bankumsaetze_ohne_zuordnung", { limit: 1, offset: 0 })) as { konto: string; link: string }[];
+    const ids = new Map((await sql`select name, id from bank_accounts`).map((a) => [a.name as string, a.id as string]));
+    expect(konten.length).toBeGreaterThan(1);
+    expect(konten.map((k) => new URL(k.link).search)).toEqual(konten.map((k) => `?konto=${ids.get(k.konto)}`));
+  });
+
   it("bankumsaetze_ohne_zuordnung: total zählt beim Zahlungsdienstleister die gelieferten Zeilen, anzahl Zahlung und Gebühr als eine", async () => {
     const [konto] =
       await sql`insert into bank_accounts (name, purpose, provider, ledger_index) values ('Zahldienst', 'zahlungsdienstleister', 'paypal', 1) returning id`;

@@ -771,7 +771,8 @@ export const elsterMessages = pgTable("elster_messages", {
 /**
  * Übermittlungen an ELSTER, die im Hintergrund laufen (#1300): Die Anfrage legt den Auftrag an und antwortet sofort, die
  * Oberfläche fragt den Stand ab. Je Abgabe (`schluessel`) läuft höchstens einer. Das Ergebnis steht zusätzlich wie bisher
- * im Protokoll der Abgabe; PIN und XML stehen hier nie.
+ * im Protokoll der Abgabe. Die PIN steht hier nie; was gesendet wird, nur verschlüsselt und nur, bis feststeht, was daraus
+ * wurde (#2941).
  */
 export const elsterJobs = pgTable(
   "elster_jobs",
@@ -789,12 +790,27 @@ export const elsterJobs = pgTable(
     result: jsonb("result").$type<unknown>(),
     /** fehler und unklar: die Meldung für den Nutzer */
     message: text("message"),
-    /** unklar: Wann ein neuer Sendeversuch derselben Abgabe einmal darauf hingewiesen hat */
+    /** Echtübermittlung: Schlüssel der Sendesperre, unter der sie lief (`SPERRE`); leer bis zur Übergabe an ERiC */
+    lockKey: text("lock_key"),
+    /** Echtübermittlung: wie die Abgabe in Meldungen heißt, etwa „Umsatzsteuer-Voranmeldung November 2026“ */
+    title: text("title"),
+    /** Wann die Echtübermittlung an ERiC überging; davor ist nichts gesendet */
+    handedOverAt: timestamp("handed_over_at", { withTimezone: true }),
+    /** Echtübermittlung: XML und Werte wie gesendet, verschlüsselt (crypto.ts); leer, sobald ihr Ausgang feststeht */
+    ciphertext: bytea("ciphertext"),
+    /** unklar: was der Nutzer geklärt hat, mit seinem Nachweis als Text; wer es war, steht im Audit-Log */
+    clarification: text("clarification", { enum: ["received", "not_received"] }),
+    clarificationNote: text("clarification_note"),
+    /** unklar: wann geklärt; bei Aufträgen von vor #2941, wann ein neuer Sendeversuch einmal darauf hingewiesen hat */
     acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`), index("elster_jobs_key").on(t.key)],
+  (t) => [
+    uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`),
+    index("elster_jobs_key").on(t.key),
+    check("elster_jobs_clarification", sql`${t.clarification} is null or (${t.acknowledgedAt} is not null and ${t.clarificationNote} is not null)`),
+  ],
 );
 
 /**
@@ -1016,8 +1032,8 @@ export const mailSettings = pgTable(
   "mail_settings",
   {
     id: smallint("id").primaryKey().default(1),
-    /** Versandweg; bestehende Zeilen sind SMTP */
-    transport: text("transport", { enum: ["smtp", "graph"] })
+    /** „instance“ speichert nur Vorgaben der Firma, der SMTP-Zugang kommt aus der Umgebung. */
+    transport: text("transport", { enum: ["smtp", "graph", "instance"] })
       .notNull()
       .default("smtp"),
     host: text("host"),
@@ -1069,7 +1085,9 @@ export const mailSettings = pgTable(
       "mail_settings_transport",
       sql`(${t.transport} = 'smtp' and ${t.host} is not null and ${t.port} is not null and ${t.secure} is not null and ${t.username} is not null and ${t.ciphertext} is not null)
         or (${t.transport} = 'graph' and ${t.graphTenantId} is not null and ${t.graphClientId} is not null and ${t.graphAuth} is not null and ${t.ciphertext} is not null
-        and (${t.graphAuth} <> 'certificate' or ${t.graphThumbprint} is not null))`,
+        and (${t.graphAuth} <> 'certificate' or ${t.graphThumbprint} is not null))
+        or (${t.transport} = 'instance' and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.username} is null and ${t.ciphertext} is null
+        and ${t.fromAddress} = '' and ${t.imapHost} = '' and ${t.graphTenantId} is null and ${t.graphClientId} is null and ${t.graphAuth} is null and ${t.graphThumbprint} is null and ${t.graphMailbox} is null)`,
     ),
   ],
 );
@@ -1098,8 +1116,8 @@ export const inboxSettings = pgTable(
   "inbox_settings",
   {
     id: smallint("id").primaryKey().default(1),
-    /** Zugangsweg; bestehende Zeilen sind IMAP */
-    transport: text("transport", { enum: ["imap", "graph"] })
+    /** „instance“ speichert nur die Abrufregeln, der IMAP-Zugang kommt aus der Umgebung. */
+    transport: text("transport", { enum: ["imap", "graph", "instance"] })
       .notNull()
       .default("imap"),
     host: text("host"),
@@ -1133,7 +1151,7 @@ export const inboxSettings = pgTable(
     check(
       "inbox_settings_transport",
       sql`(${t.transport} = 'imap' and ${t.host} is not null and ${t.port} is not null and ${t.secure} is not null and ${t.ciphertext} is not null)
-        or (${t.transport} = 'graph' and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.ciphertext} is null)`,
+        or ((${t.transport} = 'graph' or (${t.transport} = 'instance' and ${t.username} = '')) and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.ciphertext} is null)`,
     ),
   ],
 );
@@ -3711,6 +3729,11 @@ export const bankAccounts = pgTable(
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
     /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
     autoFeeBookingEnabled: boolean("auto_fee_booking_enabled").notNull().default(false),
+    /**
+     * Konto, das „Bank“ beim Öffnen ohne Konto in der Adresse zeigt (standardkonto.ts); höchstens eines je Installation,
+     * sonst gilt „Alle Konten“. Nie ein stillgelegtes oder ausgeschlossenes (Check unten)
+     */
+    openByDefault: boolean("open_by_default").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -3719,6 +3742,8 @@ export const bankAccounts = pgTable(
       "bank_accounts_auto_fee_booking",
       sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,
     ),
+    check("bank_accounts_open_by_default", sql`not ${t.openByDefault} or (${t.closedOn} is null and ${t.excludedAt} is null)`),
+    uniqueIndex("bank_accounts_one_default").on(t.openByDefault).where(sql`${t.openByDefault}`),
     check("bank_accounts_purpose", sql`${t.purpose} in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'kreditkarte', 'zahlungsdienstleister')`),
     // Zahlungsdienstleister: Anbieter, keine IBAN, Verrechnungskonto oder Bank-Sachkonto. Kreditkarte: Verrechnungskonto oder
     // Kreditkartenabrechnung, IBAN freiwillig. Alle anderen: IBAN, weder Anbieter noch eines der Kartenkonten
