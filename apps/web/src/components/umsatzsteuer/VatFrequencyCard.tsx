@@ -1,4 +1,4 @@
-import { FREQUENCY_START_MONTHS, formatEuro, MONTHS, neugruendungNachSteuer, VAT_FREQUENCIES, VAT_FREQUENCY_LABEL, type VatFrequency } from "@haben/core";
+import { FREQUENCY_START_MONTHS, MONTHS, neugruendungNachSteuer, VAT_FREQUENCIES, VAT_FREQUENCY_LABEL, type VatFrequency } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -12,12 +12,23 @@ import { nachPruefung } from "../../lib/felder-pruefen.ts";
 type FrequencyOverviewData = Awaited<ReturnType<typeof getVatPeriod>>["frequency"];
 type StartMonth = (typeof FREQUENCY_START_MONTHS)[number];
 
-/** Warum es keinen Vorschlag gibt und welche Steuer dann zählt (§ 18 Abs. 2 UStG) */
-function ohneVorschlag({ year, previousYearTax, taetigkeitAb }: FrequencyOverviewData): string {
+/**
+ * Warum es keinen Vorschlag gibt und welche Steuer dann zählt (§ 18 Abs. 2 UStG). Ist die Gründung bekannt, bleibt außer dem
+ * älteren Betrieb nur 2021 bis 2026 übrig (Satz 6), sonst schlägt `suggestFrequency` monatlich vor (Satz 4).
+ */
+function ohneVorschlag({ year, taetigkeitAb }: FrequencyOverviewData): string {
   if (taetigkeitAb !== null && taetigkeitAb > year) return `Kein Vorschlag: Die Tätigkeit beginnt erst ${taetigkeitAb}.`;
-  if (previousYearTax !== null) return `Steuer ${year - 1}: ${formatEuro(previousYearTax)}.`;
-  const gruendung = neugruendungNachSteuer(year) ? `, bei Gründung ${year} die voraussichtliche Steuer ${year}` : "";
-  return `Ohne Buchungen im Vorjahr kein Vorschlag; maßgeblich ist die Steuer ${year - 1}${gruendung}.`;
+  if (taetigkeitAb === year) return `Kein Vorschlag: Im Gründungsjahr ${year} zählt die voraussichtliche Steuer ${year}.`;
+  return `Ohne Buchungen im Vorjahr kein Vorschlag; maßgeblich ist die Steuer ${year - 1}${gruendungsfall(year, taetigkeitAb)}.`;
+}
+
+/** Was bei einer Gründung im Vorjahr oder, wenn der Beginn unbekannt ist, auch im Jahr selbst statt der Steuer des Vorjahres zählt */
+function gruendungsfall(year: number, taetigkeitAb: number | null): string {
+  if (taetigkeitAb === year - 1) return ", auf ein Jahr hochgerechnet";
+  if (taetigkeitAb !== null) return "";
+  return neugruendungNachSteuer(year)
+    ? `, bei Gründung ${year - 1} auf ein Jahr hochgerechnet, bei Gründung ${year} die voraussichtliche Steuer ${year}`
+    : `, bei Gründung ${year - 1} oder ${year} gilt monatlich`;
 }
 
 /** Der Vorschlag mit seiner Begründung; ist er unvollständig, steht das hervorgehoben darunter */
