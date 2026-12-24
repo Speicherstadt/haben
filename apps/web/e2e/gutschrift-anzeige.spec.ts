@@ -27,6 +27,8 @@ test.afterAll(async () => {
 const KUNDE = `${CUSTOMERS[0]!.name} · ${CUSTOMERS[0]!.city}`;
 const GUTSCHRIFT = "GS-2026-12";
 const RECHNUNG = "FS-2026-12";
+/** „E-Rechnung“ ist der Name des Dateiformats und bleibt */
+const RECHNUNG_WORT = /(?<!E-)Rechnung/;
 const haken = () => page.getByLabel("Der Kunde hat diese Rechnung ausgestellt (Gutschrift)");
 
 /** Sichtbarer Text ohne den Haken, der die Rechnung erklärt, und ohne die Einträge der Auswahlen */
@@ -61,14 +63,15 @@ test("Mit dem Haken spricht das ganze Formular von der Gutschrift, ohne ihn von 
   const formular = page.getByRole("form", { name: "Angaben zur Gutschrift" });
   await expect(formular).toBeVisible();
   await angaben(GUTSCHRIFT, { nummer: "Nummer der Gutschrift", datum: "Gutschriftdatum" });
+  await formular.locator("summary", { hasText: "So wird gebucht" }).click();
   await expect(formular.getByRole("table").locator("tfoot")).toContainText("119,00 €");
-  expect(await textOhneHaken(formular)).not.toMatch(/Rechnung/);
+  expect(await textOhneHaken(formular)).not.toMatch(RECHNUNG_WORT);
   await axeInAllenAnsichten(page, "Angaben zur Gutschrift");
 
   // Zurück zur Rechnung: dieselben Stellen wie bisher
   await haken().uncheck();
   await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
-  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(day(-40));
+  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(day(-40).split("-").reverse().join("."));
   await haken().check();
 
   const frage = await rueckfrage(page);
@@ -86,7 +89,7 @@ test("Detailseite: Titel, Tab, Datum und Rückfrage nennen die Gutschrift", asyn
   // Alle Karten der Seite; „Rechnungskorrektur“ heißt weiter so
   const karten = ((await page.locator(".grid-main").textContent()) ?? "").replaceAll("Rechnungskorrektur", "");
   expect(karten).toContain("Mit der Gutschrift festgeschrieben");
-  expect(karten).not.toMatch(/Rechnung/);
+  expect(karten).not.toMatch(RECHNUNG_WORT);
   expect(await axeVerstoesse(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Stornieren" }).click();
@@ -122,9 +125,10 @@ test("Liste, Vorschaufenster, Schnellsuche und Kontaktverlauf nennen sie Gutschr
   await expect(fenster.getByRole("region", { name: "Rechnungsdaten" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await ueberSchnellsuche(page, GUTSCHRIFT, new RegExp(`^Gutschrift ${GUTSCHRIFT}`));
+  // Mit dem Kunden: Die Schnellsuche findet auch die Buchung „Gutschrift … aus dem Fremdsystem“
+  await ueberSchnellsuche(page, GUTSCHRIFT, new RegExp(`^Gutschrift ${GUTSCHRIFT} ${CUSTOMERS[0]!.name}`));
   await expect(page.getByRole("heading", { name: `Gutschrift ${GUTSCHRIFT}`, level: 1 })).toBeVisible();
-  await ueberSchnellsuche(page, RECHNUNG, new RegExp(`^Rechnung ${RECHNUNG}`));
+  await ueberSchnellsuche(page, RECHNUNG, new RegExp(`^Rechnung ${RECHNUNG} ${CUSTOMERS[0]!.name}`));
   await expect(page.getByRole("heading", { name: `Rechnung ${RECHNUNG}`, level: 1 })).toBeVisible();
 
   await gehe(page, "/kontakte");
@@ -143,9 +147,15 @@ test("Mahnung: Seite, Einleitung und Rückfrage nennen die Gutschrift", async ()
     await sql.end();
   }
   await expect(page.getByText(`Gutschrift ${GUTSCHRIFT} an ${CUSTOMERS[0]!.name}`)).toBeVisible();
-  await expect(page.getByLabel("Einleitung")).toHaveValue(/Für die folgende Gutschrift/);
+  await expect(page.getByRole("textbox", { name: "Einleitung", exact: true })).toHaveValue(/Für die folgende Gutschrift/);
   await expect(page.getByText(`Rechnung ${GUTSCHRIFT}`)).toHaveCount(0);
   expect(await axeVerstoesse(page)).toEqual([]);
+
+  await page.locator(".page-head").getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+  const frage = page.getByRole("dialog");
+  await expect(frage).toContainText(`Gutschrift${GUTSCHRIFT}`);
+  await expect(frage).not.toContainText("Rechnung");
+  await frage.getByRole("button", { name: "Abbrechen" }).click();
 });
 
 test("keine Fehler in der Konsole", () => {
