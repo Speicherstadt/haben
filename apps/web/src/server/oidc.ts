@@ -150,9 +150,9 @@ async function verifiedUserInfo(tokens: OidcTokens) {
     rejectCallback(decision.reason === "beide" ? "gruppen-doppelt" : "gruppe");
     return null;
   }
-  // Die Frist hängt am Prüfzeitpunkt, nicht an Tokens, die Haben nach dem Callback verwirft
   // Von den Gruppen bleibt nur, zu welchen Firmen aus HABEN_FIRMEN sie gehören (#3918); die Steuerberatung erfährt keine
   const companies = decision.role === "inhaber" ? firmenAusGruppen(config.HABEN_FIRMEN, decision.groups) : undefined;
+  // Die Frist hängt am Prüfzeitpunkt, nicht an Tokens, die Haben nach dem Callback verwirft
   setCallbackProof({ ...base, role: decision.role, expiresAt: new Date(checkedAt + SSO_PROOF_MS), companies });
   const email = profile.email ?? claims.email;
   const emailVerified = profile.email_verified ?? claims.email_verified;

@@ -173,7 +173,7 @@ export function FirmaDropdown({ firma, ...liste }: FirmaListeProps & { firma: st
           {firma ?? "Firma wechseln"}
         </span>
         <Icon name="chevron-down" size={16} />
-        {/* Der offene Knopf zeigt den Namen selbst ganz (styles.css) */}
+        {/* Der offene Knopf zeigt den Namen selbst ganz (firma-wechseln.css) */}
         {voll !== null && !open && (
           <span className="brand-firma-voll" aria-hidden="true">
             {voll}
