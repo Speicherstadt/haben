@@ -316,8 +316,8 @@ function berichtigungen(
  * die Zahlungen, die EÜR folgt ihnen ohne Berichtigung.
  *
  * Hängt eine verrechnete Korrektur Umsatz nur auf eine andere Kostenstelle um, zieht davon so viel um, wie die Rechnung bezahlt
- * ist, bei Ist und Soll am Tag einer Zahlung oder ihrer eigenen Verrechnung. Bliebe es im Mix der Zahlungen, stünde es nach einer Aufhebung noch dort
- * und käme mit der Erstattung der Korrektur ein zweites Mal.
+ * ist, bei Ist und Soll am Tag einer Zahlung oder ihrer eigenen Verrechnung. Bliebe es im Mix der Zahlungen, stünde es nach einer
+ * Aufhebung noch dort und käme mit der Erstattung der Korrektur ein zweites Mal.
  *
  * Eine Erstattung auf ein Storno, dessen Rechnung verrechnet war (`unbezahlt`, unbezahlterTeil), nimmt die Sätze der Zahlungen
  * zurück, vor #3862 die des Stornos. Welches von beidem, sagt ihr gespeicherter Anteil. Mit Korrektur und Ausbuchung sind es bei
