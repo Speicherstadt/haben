@@ -291,6 +291,16 @@ describe("Abweichung zum Vergleich", () => {
   it("ohne Prozent, wenn der Vergleich 0 ist", () => {
     expect(abweichung(10_000, 0)).toEqual({ betrag: 10_000, prozent: null });
   });
+
+  it("ohne Prozent bei Vorzeichenwechsel: aus Verlust wird Gewinn und umgekehrt (#1611)", () => {
+    expect(abweichung(50_000, -100_000)).toEqual({ betrag: 150_000, prozent: null });
+    expect(abweichung(-20_000, 80_000)).toEqual({ betrag: -100_000, prozent: null });
+  });
+
+  it("fällt der Betrag auf 0, sind es 100 %, kein Vorzeichenwechsel", () => {
+    expect(abweichung(0, 80_000)).toEqual({ betrag: -80_000, prozent: -10_000 });
+    expect(abweichung(0, -80_000)).toEqual({ betrag: 80_000, prozent: 10_000 });
+  });
 });
 
 describe("Konto, in dessen Kontenblatt die BWA eine Buchung zeigt (#1635)", () => {
