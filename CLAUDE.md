@@ -70,7 +70,7 @@ Modules, the audit hash chain and seals: `docs/architektur.md`, tables: `docs/ar
 - Checks green before every push, skipped tests reported (`checks`); then check CI. Full Vitest suite once before the first push of a pull request, after that (fixes, review, rebase) only what the new commits touch; all E2E tests only in CI, locally just new and touched specs; fixes of a round go out in one push, also from a review (`mitwirken.md`).
 - Before a push: is the branch's pull request still open? If merged, start again from `origin/main`.
 - The pull request description becomes the squash commit message on `main`: update it with every push that changes what the PR does or how it was checked, also after review fixes and rebases.
-- Before the merge every check the table in `mitwirken.md` (Welche Prüfungen nötig sind) names for the change, in parallel, each by a separate subagent.
+- Before the merge every check the table in `mitwirken.md` (Welche Prüfungen nötig sind) names for the change, by subagents that did not write it: `beitrag-pruefen` first, then the rest in parallel; one subagent may take several.
 
 ## Working style
 
