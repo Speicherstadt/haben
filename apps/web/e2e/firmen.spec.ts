@@ -356,6 +356,29 @@ test("Betreiber: die Anmeldeseite zeigt Name und Links, hell und dunkel, am Hand
 test.describe("mit 20 anderen Firmen", () => {
   const adresse = firmenServer();
 
+  test("E-Mail-Zugänge der Instanz bleiben verborgen, Empfänger und Abrufregeln lassen sich ändern", async () => {
+    await gehe(page, `${adresse}/einstellungen?bereich=email`);
+    const card = page.getByRole("region", { name: "E-Mail-Versand" });
+    await expect(card).toContainText("Der E-Mail-Zugang steht in der Konfiguration der Instanz.");
+    await expect(card.locator("input, select")).toHaveCount(0);
+    await card.getByRole("button", { name: "Test-Mail senden" }).click();
+    await expect(card).toContainText("Bitte die Konfiguration der Instanz prüfen.");
+    const replies = page.getByRole("form", { name: "Antworten, Ablage und Erinnerungen" });
+    await replies.getByLabel("Erinnerungen an", { exact: true }).fill("erinnerung@example.org");
+    await replies.getByRole("button", { name: "Speichern" }).click();
+    await expect(replies).toContainText("E-Mail-Einstellungen gespeichert.");
+    const inbox = page.getByRole("form", { name: "Belege per E-Mail" });
+    await expect(inbox).toContainText("Der Zugang zum Belegpostfach steht in der Konfiguration der Instanz.");
+    await expect(inbox.locator('input[name="host"],input[name="username"],input[name="password"],input[name="folder"]')).toHaveCount(0);
+    await inbox.getByLabel("Stündlich abrufen").uncheck();
+    await inbox.getByRole("button", { name: "Speichern" }).click();
+    await expect(inbox).toContainText("Postfach gespeichert.");
+    await gehe(page, `${adresse}/einstellungen?bereich=email`);
+    await expect(replies.getByLabel("Erinnerungen an", { exact: true })).toHaveValue("erinnerung@example.org");
+    await expect(inbox.getByLabel("Stündlich abrufen")).not.toBeChecked();
+    expect(await page.content()).not.toMatch(/nutzer-(smtp|imap)-2758|ausgang@beispiel|Eingang-2758|(smtp|imap)-test-2758/);
+  });
+
   test("zeigt die Marke der Instanz schon bei der Anmeldung und behält sie beim Seitenwechsel", async ({ browser }) => {
     const anonym = await browser.newContext(ANONYMOUS);
     try {

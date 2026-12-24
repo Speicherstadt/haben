@@ -11,6 +11,9 @@ Einzelunternehmen und e.K. beginnen in Haben mit EÜR. Unter **Einstellungen ›
 
 1. **Ausgangslage wählen:** „Bisher EÜR“ für einen Wechsel; „Ich bilanziere bereits / starte direkt mit Bilanz“ für die Übernahme geprüfter Anfangssalden. Der direkte Einstieg erzeugt keinen EÜR-Übergangsgewinn und darf frühere EÜR-Buchungen in Haben nicht umdeuten.
 2. **Entwurf erzeugen und prüfen:** Bestände anhand von Kontoauszügen, Inventur und Unterlagen ergänzen. Vermögen positiv, Schulden negativ; Inhaberkapital berechnet Haben. Beim EÜR-Wechsel jede Zu- und Abrechnung mit ihrem bisherigen steuerlichen Ansatz begründen. Offene Bruttobeträge und Umsatzsteuer getrennt prüfen; nicht pauschal Forderungen minus Verbindlichkeiten übernehmen.
+
+    Hast du vor dem EÜR-Wechsel den [Kontenrahmen](buchhaltung.md#kontenrahmen) gewechselt, nennt der Entwurf die früheren Bestände mit Konto, Name und Betrag. Haben rechnet sie nicht um: Trage sie auf dem passenden Konto ein oder zähle sie zum vorhandenen Bestand dazu, und passe die Übergangskorrekturen an. Haben schlägt sie nur aus den Beständen im Entwurf vor. Bei Bankkonten zählt nur der Kontoauszug.
+
 3. **Vorjahr abschließen:** Beim EÜR-Wechsel muss die EÜR-Abgabe des Vorjahres vermerkt oder das Jahr gesperrt sein. Bis dahin bleibt der Entwurf neu erzeugbar. Im ersten Bilanzjahr dürfen noch keine Buchungen stehen. Eine bereits erfolgreich übermittelte oder extern vermerkte EÜR sperrt die Umstellung des betroffenen Jahres zum Bilanzjahr. Beim direkten Einstieg gilt das auch für frühere Jahre; beim Wechsel bleibt die EÜR des Vorjahres zulässig.
 4. **Ausdrücklich festschreiben:** Nach der Prüfung speichert Haben Eröffnung, Übergangsrechnung und Methodenbeginn gemeinsam und unveränderlich. Ändert sich der Datenstand vor dem Bestätigen, musst du den Entwurf neu erzeugen. Eingaben im Entwurf sind bis dahin nicht gespeichert. Ein isoliertes Storno oder ein Rückwechsel zur EÜR ist nicht vorgesehen.
 

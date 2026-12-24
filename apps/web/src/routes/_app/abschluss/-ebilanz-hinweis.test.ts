@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+vi.mock("../../../server/functions/elster-klaerung.ts", () => ({ klaereElsterUebermittlung: {} }));
 vi.mock("../../../server/functions/eric.ts", () => ({ getElsterAuftrag: {} }));
 vi.mock("../../../server/functions/abschluss.ts", () => ({
   getJahresabschluss: {},
@@ -70,7 +71,7 @@ const gmbh = (year: number, rechtsform: "gmbh" | "ug", status: Kapitalgesellscha
   ebilanz: ebilanz(year),
   hinterlegung: { frist: `${year + 1}-12-31`, fristAbgelaufen: false, maengel: [], vorjahr: false, hinterlegt: null, festgestelltAm: null },
   steuern: { angaben: null, gespeichert: false, angehobenVon: null, steuern: null, konten: {} } as unknown as Kapitalgesellschaft["steuern"],
-  elster: { mode: "simuliert", certificate: null, herstellerIdConfigured: false },
+  elster: { mode: "simuliert", certificate: null, unklar: null, herstellerIdConfigured: false },
 });
 const abgeschlossen = { closedAt: new Date("2027-02-01T10:00:00Z"), entries: 12, intact: true };
 

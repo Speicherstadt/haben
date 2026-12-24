@@ -1,4 +1,4 @@
-import { systemSmtpUrl } from "./mail-env.ts";
+import { systemSmtpUrl, checkMailEnv, instanceMailEnv } from "./mail-env.ts";
 import { z } from "zod";
 import { parseOrigin } from "@haben/core";
 import { parseNetwork } from "@speicherstadt/auth-security/ip";
@@ -163,6 +163,7 @@ export const envSchema = z
       .url()
       .optional()
       .meta({ ebene: "betreiber", description: "Quelle der Typst-Pakete für eigene Belegvorlagen. Standard ist Typst Universe." }),
+    ...instanceMailEnv,
     HABEN_SYSTEM_SMTP_URL: systemSmtpUrl,
     HABEN_SYSTEM_MAIL_FROM: z.email().optional().meta({ ebene: "betreiber", description: "Absender des Systemversands an den Inhaber." }),
     ANTHROPIC_API_KEY: z.string().optional().meta({ ebene: "instanz", geheim: true, description: "Schlüssel für die KI-Auslesung von Belegen mit Claude." }),
@@ -272,6 +273,7 @@ export const envSchema = z
     HABEN_BETREIBER_DATENSCHUTZ_URL: httpsAdresse.meta({ ebene: "betreiber", description: "HTTPS-Adresse der Datenschutzerklärung des Betreibers." }),
   })
   // Unvollständig eingerichteter Dienst: lieber nicht starten als stillschweigend einen anderen Anbieter nehmen
+  .superRefine(checkMailEnv)
   .superRefine((value, ctx) => {
     // Nur OIDC_ONLY=true schaltet SSO ein; Anbieterwerte allein aktivieren nichts und werden im Standardmodus nicht gelesen
     if (value.OIDC_ONLY) {

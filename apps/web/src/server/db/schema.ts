@@ -203,6 +203,12 @@ export const company = pgTable(
      * oder dem ersten Jahresabschluss fest (haben_check_company_wirtschaftsjahr); Recht und Rechnung in packages/core/src/wirtschaftsjahr.ts
      */
     wirtschaftsjahrBeginn: smallint("wirtschaftsjahr_beginn").notNull().default(1),
+    /**
+     * Erste Voranmeldung (JJJJ-MM) und erste Jahreserklärung (Jahr) aus Haben (#3662): Was davor lag, ist ohne Haben abgegeben,
+     * etwa vom Steuerbüro; null = ab der ersten Buchung
+     */
+    ersteVoranmeldung: text("erste_voranmeldung"),
+    ersteJahreserklaerung: smallint("erste_jahreserklaerung"),
     /** Nur steuerfreie Umsätze, die den Vorsteuerabzug ausschließen (§ 15 Abs. 2 Satz 1 Nr. 1 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
     ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug").notNull().default(false),
     /** Für die Anlage EÜR: Einkunftsart und Art des Betriebs */
@@ -330,6 +336,8 @@ export const company = pgTable(
       sql`(${t.extractionRetryMinutes} is null and ${t.extractionRetryAttempts} is null) or (${t.extractionRetryMinutes} is not null and ${t.extractionRetryAttempts} is not null and ${t.extractionRetryMinutes} between 1 and 1440 and ${t.extractionRetryAttempts} between 2 and 10)`,
     ),
     check("company_wirtschaftsjahr_beginn", sql`${t.wirtschaftsjahrBeginn} between 1 and 12`),
+    check("company_erste_voranmeldung", sql`${t.ersteVoranmeldung} ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'`),
+    check("company_erste_jahreserklaerung", sql`${t.ersteJahreserklaerung} between 2000 and 2099`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
     // Kreditoren 70000 bis 99999: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, jeweils S. 36 (PERSONENKONTO_BEREICH)
     check("company_datev_sammelkreditor", sql`${t.datevSammelkreditor} between 70000 and 99999`),
@@ -771,7 +779,8 @@ export const elsterMessages = pgTable("elster_messages", {
 /**
  * Übermittlungen an ELSTER, die im Hintergrund laufen (#1300): Die Anfrage legt den Auftrag an und antwortet sofort, die
  * Oberfläche fragt den Stand ab. Je Abgabe (`schluessel`) läuft höchstens einer. Das Ergebnis steht zusätzlich wie bisher
- * im Protokoll der Abgabe; PIN und XML stehen hier nie.
+ * im Protokoll der Abgabe. Die PIN steht hier nie; was gesendet wird, nur verschlüsselt und nur, bis feststeht, was daraus
+ * wurde (#2941).
  */
 export const elsterJobs = pgTable(
   "elster_jobs",
@@ -781,20 +790,35 @@ export const elsterJobs = pgTable(
     key: text("key").notNull(),
     /** abruf: Postfach, wiederholen schadet nicht */
     operation: text("operation", { enum: ["validate", "test", "send", "fetch"] }).notNull(),
-    /** unklar: Der Server lief während einer Echtübermittlung nicht zu Ende; ob ELSTER sie erhalten hat, ist unbekannt */
+    /** unklar: Zu einer Echtübermittlung fehlt die Bestätigung oder ihr Protokoll; der Nutzer klärt, ob sie angekommen ist */
     status: text("status", { enum: ["running", "completed", "error", "unknown"] })
       .notNull()
       .default("running"),
-    /** fertig: die Antwort der Server-Funktion, wie sie früher direkt zurückkam */
+    /** fertig: die Antwort der Server-Funktion, wie sie früher direkt zurückkam; unklar: was ERiC meldete, leer nach einem Neustart */
     result: jsonb("result").$type<unknown>(),
     /** fehler und unklar: die Meldung für den Nutzer */
     message: text("message"),
-    /** unklar: Wann ein neuer Sendeversuch derselben Abgabe einmal darauf hingewiesen hat */
+    /** Echtübermittlung: Schlüssel der Sendesperre, unter der sie lief (`SPERRE`); leer bis zur Übergabe an ERiC */
+    lockKey: text("lock_key"),
+    /** Echtübermittlung: wie die Abgabe in Meldungen heißt, etwa „Umsatzsteuer-Voranmeldung November 2026“ */
+    title: text("title"),
+    /** Wann die Echtübermittlung an ERiC überging; davor ist nichts gesendet */
+    handedOverAt: timestamp("handed_over_at", { withTimezone: true }),
+    /** Echtübermittlung: XML und Werte wie gesendet, verschlüsselt (crypto.ts); leer, sobald ihr Ausgang feststeht */
+    ciphertext: bytea("ciphertext"),
+    /** unklar: was der Nutzer geklärt hat, mit seinem Nachweis als Text; wer es war, steht im Audit-Log */
+    clarification: text("clarification", { enum: ["received", "not_received"] }),
+    clarificationNote: text("clarification_note"),
+    /** unklar: wann geklärt; bei Aufträgen von vor #2941, wann ein neuer Sendeversuch einmal darauf hingewiesen hat */
     acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`), index("elster_jobs_key").on(t.key)],
+  (t) => [
+    uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`),
+    index("elster_jobs_key").on(t.key),
+    check("elster_jobs_clarification", sql`${t.clarification} is null or (${t.acknowledgedAt} is not null and ${t.clarificationNote} is not null)`),
+  ],
 );
 
 /**
@@ -1016,8 +1040,8 @@ export const mailSettings = pgTable(
   "mail_settings",
   {
     id: smallint("id").primaryKey().default(1),
-    /** Versandweg; bestehende Zeilen sind SMTP */
-    transport: text("transport", { enum: ["smtp", "graph"] })
+    /** „instance“ speichert nur Vorgaben der Firma, der SMTP-Zugang kommt aus der Umgebung. */
+    transport: text("transport", { enum: ["smtp", "graph", "instance"] })
       .notNull()
       .default("smtp"),
     host: text("host"),
@@ -1069,7 +1093,9 @@ export const mailSettings = pgTable(
       "mail_settings_transport",
       sql`(${t.transport} = 'smtp' and ${t.host} is not null and ${t.port} is not null and ${t.secure} is not null and ${t.username} is not null and ${t.ciphertext} is not null)
         or (${t.transport} = 'graph' and ${t.graphTenantId} is not null and ${t.graphClientId} is not null and ${t.graphAuth} is not null and ${t.ciphertext} is not null
-        and (${t.graphAuth} <> 'certificate' or ${t.graphThumbprint} is not null))`,
+        and (${t.graphAuth} <> 'certificate' or ${t.graphThumbprint} is not null))
+        or (${t.transport} = 'instance' and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.username} is null and ${t.ciphertext} is null
+        and ${t.fromAddress} = '' and ${t.imapHost} = '' and ${t.graphTenantId} is null and ${t.graphClientId} is null and ${t.graphAuth} is null and ${t.graphThumbprint} is null and ${t.graphMailbox} is null)`,
     ),
   ],
 );
@@ -1098,8 +1124,8 @@ export const inboxSettings = pgTable(
   "inbox_settings",
   {
     id: smallint("id").primaryKey().default(1),
-    /** Zugangsweg; bestehende Zeilen sind IMAP */
-    transport: text("transport", { enum: ["imap", "graph"] })
+    /** „instance“ speichert nur die Abrufregeln, der IMAP-Zugang kommt aus der Umgebung. */
+    transport: text("transport", { enum: ["imap", "graph", "instance"] })
       .notNull()
       .default("imap"),
     host: text("host"),
@@ -1114,8 +1140,8 @@ export const inboxSettings = pgTable(
     outboundFolder: text("outbound_folder"),
     /** Freigegebene Absender (Adresse oder Domain); leer: jeder Absender */
     allowedSenders: text("allowed_senders").array().notNull().default(sql`'{}'::text[]`),
-    /** Was mit einer abgelegten Mail im Postfach geschieht: gelesen markieren, in archive_folder verschieben oder löschen */
-    afterFetch: text("after_fetch", { enum: ["seen", "move", "delete"] })
+    /** Was mit einer abgelegten Mail im Postfach geschieht: gelesen markieren, in archive_folder verschieben, löschen oder nichts */
+    afterFetch: text("after_fetch", { enum: ["seen", "move", "delete", "keep"] })
       .notNull()
       .default("seen"),
     /** Zielordner bei after_fetch = move */
@@ -1129,11 +1155,11 @@ export const inboxSettings = pgTable(
   },
   (t) => [
     check("inbox_settings_single_row", sql`${t.id} = 1`),
-    check("inbox_settings_after_fetch", sql`${t.afterFetch} in ('seen', 'move', 'delete')`),
+    check("inbox_settings_after_fetch", sql`${t.afterFetch} in ('seen', 'move', 'delete', 'keep')`),
     check(
       "inbox_settings_transport",
       sql`(${t.transport} = 'imap' and ${t.host} is not null and ${t.port} is not null and ${t.secure} is not null and ${t.ciphertext} is not null)
-        or (${t.transport} = 'graph' and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.ciphertext} is null)`,
+        or ((${t.transport} = 'graph' or (${t.transport} = 'instance' and ${t.username} = '')) and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.ciphertext} is null)`,
     ),
   ],
 );
@@ -3309,6 +3335,9 @@ export const extractionKey = pgTable(
   (t) => [check("extraction_key_single_row", sql`${t.id} = 1`)],
 );
 
+/** Angaben zu einer Anlage, die beim Buchen eines Belegs entsteht */
+export type DocumentAsset = { name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null };
+
 /**
  * Belege (Eingangsrechnungen, Quittungen). Die Datei liegt im Dateisystem unter ihrem SHA-256;
  * Beträge in Cent, Gutschriften negativ. Beim Buchen gesperrt.
@@ -3389,7 +3418,12 @@ export const documents = pgTable(
       betrag: Cents;
     }>(),
     /** Bei Kategorie „anlage“: Angaben für die Anlage, die beim Buchen entsteht */
-    asset: jsonb("asset").$type<{ name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null }>(),
+    asset: jsonb("asset").$type<DocumentAsset>(),
+    /**
+     * Weitere Anlagen desselben Belegs (#1469), in der Reihenfolge ihrer Nummern ab 2; `asset` ist die erste. Welche
+     * Position zu welcher gehört, steht in document_splits.asset_number. Ohne Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    furtherAssets: jsonb("further_assets").$type<DocumentAsset[]>(),
     /** Beim Buchen festgehalten: false ohne Vorsteuerabzug (Kleinunternehmer, Firmenvorgabe oder am Beleg), dann ist die Steuer Teil des Aufwands */
     vorsteuerAbzug: boolean("vorsteuer_abzug").notNull().default(true),
     /**
@@ -3602,8 +3636,14 @@ export const documentSplits = pgTable(
      * Standardwert, damit ältere Siegel gültig bleiben.
      */
     vorsteuerAnteil: smallint("vorsteuer_anteil").$type<BasisPoints>(),
+    /**
+     * Nur an einer Position „anlage“ (#1469): die Nummer der Anlage des Belegs, zu der sie gehört (1 = documents.asset, ab 2
+     * documents.further_assets); null = die erste. Ohne Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    assetNumber: smallint("asset_number"),
   },
   (t) => [
+    check("document_splits_asset_number", sql`${t.assetNumber} is null or (${t.assetNumber} >= 1 and ${t.category} is not distinct from 'anlage')`),
     uniqueIndex("document_splits_position").on(t.documentId, t.position),
     index("document_splits_description_trgm_idx").using("gin", sql`haben_unaccent(${t.description}) gin_trgm_ops`),
     uniqueIndex("document_splits_parent_id").on(t.parentId),
@@ -3692,7 +3732,7 @@ export const bankAccounts = pgTable(
     cardClearingAccount: boolean("card_clearing_account").notNull().default(false),
     /** Nur Kreditkarte: die letzten vier Ziffern zur Anzeige, nie die ganze Kartennummer */
     cardLast4: text("card_last4"),
-    /** Gehört nicht zu dieser Firma (#462): ausgeblendet, kein Abruf, kein Import; nur solange kein Umsatz zugeordnet oder verrechnet ist */
+    /** Ausgeschlossen (#462): ausgeblendet, kein Abruf, kein Import; nur ohne wirksame Zuordnung, Verrechnung oder Ausbuchung (#580) */
     excludedAt: timestamp("excluded_at", { withTimezone: true }),
     /**
      * Stillgelegt (#2899): letzter Tag des Kontos, etwa nach einem Bankwechsel. Kein Abruf, kein Status, kein Umsatz nach
@@ -3711,6 +3751,11 @@ export const bankAccounts = pgTable(
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
     /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
     autoFeeBookingEnabled: boolean("auto_fee_booking_enabled").notNull().default(false),
+    /**
+     * Konto, das „Bank“ beim Öffnen ohne Konto in der Adresse zeigt (standardkonto.ts); höchstens eines je Installation,
+     * sonst gilt „Alle Konten“. Nie ein stillgelegtes oder ausgeschlossenes (Check unten)
+     */
+    openByDefault: boolean("open_by_default").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -3719,6 +3764,8 @@ export const bankAccounts = pgTable(
       "bank_accounts_auto_fee_booking",
       sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,
     ),
+    check("bank_accounts_open_by_default", sql`not ${t.openByDefault} or (${t.closedOn} is null and ${t.excludedAt} is null)`),
+    uniqueIndex("bank_accounts_one_default").on(t.openByDefault).where(sql`${t.openByDefault}`),
     check("bank_accounts_purpose", sql`${t.purpose} in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'kreditkarte', 'zahlungsdienstleister')`),
     // Zahlungsdienstleister: Anbieter, keine IBAN, Verrechnungskonto oder Bank-Sachkonto. Kreditkarte: Verrechnungskonto oder
     // Kreditkartenabrechnung, IBAN freiwillig. Alle anderen: IBAN, weder Anbieter noch eines der Kartenkonten
@@ -4001,7 +4048,10 @@ export const bankTransactions = pgTable(
     purpose: text("purpose").notNull().default(""),
     type: text("type"),
     bankReference: text("bank_reference"),
-    /** Kennung der Überweisung (EndToEndId), soweit die Datei sie nennt; ordnet Überweisungen aus Haben ihrem Beleg zu */
+    /**
+     * Kennung der Überweisung (EndToEndId), soweit die Datei sie nennt; ordnet Überweisungen aus Haben ihrem Beleg zu. Im Konto
+     * eines Zahlungsdienstleisters die Kennung, unter der die Bank den Umsatz führt (PayPal: `bank_reference_id`, #1949).
+     */
     endToEndId: text("end_to_end_id"),
     dedupHash: text("dedup_hash").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -4678,6 +4728,66 @@ export const bankManualEntryReferences = pgTable(
     check("bank_manual_entry_references_reference", sql`length(${t.reference}) <= 200`),
   ],
 );
+
+/**
+ * Kontoauszug als Datei (#2546), dem seine Umsätze zugeordnet werden. Die Salden stehen so da, wie die Person sie vom Auszug
+ * abliest. Ein Entwurf ist änderbar; festgeschrieben (`locked_at`) ist er versiegelt und nur noch als Ganzes stornierbar.
+ * Dieselbe Datei hängt an höchstens einem nicht stornierten Auszug (Trigger).
+ */
+export const bankStatements = pgTable(
+  "bank_statements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id),
+    filename: text("filename").notNull(),
+    sha256: text("sha256").notNull(),
+    mimeType: text("mime_type").notNull(),
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    /** Nummer des Auszugs, wie die Bank sie nennt, etwa „3/2027“; leer ohne Nummer */
+    number: text("number").notNull().default(""),
+    openingBalance: bigint("opening_balance", { mode: "number" }).$type<Cents>(),
+    closingBalance: bigint("closing_balance", { mode: "number" }).$type<Cents>(),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("bank_statements_account_period").on(t.bankAccountId, t.periodFrom),
+    index("bank_statements_sha256").on(t.sha256),
+    check("bank_statements_period", sql`${t.periodFrom} <= ${t.periodTo}`),
+    check("bank_statements_number", sql`length(${t.number}) <= 100`),
+  ],
+);
+
+/** Umsätze eines Auszugs; ein Umsatz steht auf höchstens einem nicht stornierten Auszug (Trigger) */
+export const bankStatementTransactions = pgTable(
+  "bank_statement_transactions",
+  {
+    /** Eigene Kennung für das Änderungsprotokoll (haben_audit) */
+    id: uuid("id").primaryKey().defaultRandom(),
+    statementId: uuid("statement_id")
+      .notNull()
+      .references(() => bankStatements.id),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => bankTransactions.id),
+  },
+  (t) => [unique("bank_statement_transactions_once").on(t.statementId, t.transactionId), index("bank_statement_transactions_transaction").on(t.transactionId)],
+);
+
+/** Storno eines festgeschriebenen Auszugs: Gegenzeile statt Löschen, danach sind Datei und Umsätze wieder frei */
+export const bankStatementCancellations = pgTable("bank_statement_cancellations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  statementId: uuid("statement_id")
+    .notNull()
+    .unique()
+    .references(() => bankStatements.id),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Ausbuchung des Rests einer Rechnung oder eines Belegs (§ 17 UStG): gewährtes Skonto, Forderungsausfall,
@@ -5942,9 +6052,10 @@ export const assets = pgTable(
     linearFromYear: smallint("linear_from_year"),
     /** Erinnerungswert von 1 € bis zum Abgang */
     memoValue: boolean("memo_value").notNull().default(false),
-    documentId: uuid("document_id")
-      .unique()
-      .references(() => documents.id),
+    /** Beleg, aus dem die Anlage beim Buchen entstand; mehrere Anlagen können aus einem Beleg kommen (#1469) */
+    documentId: uuid("document_id").references(() => documents.id),
+    /** Welches Anlagegut des Belegs, wie `document_splits.asset_number`; null = das einzige eines Belegs von vor #1469 */
+    documentAssetNumber: smallint("document_asset_number"),
     /** Übernahme: Buchwert zum Stichtag; gebucht als Eröffnung gegen den Saldenvortrag */
     openingDate: date("opening_date", { mode: "string" }),
     openingBookValue: bigint("opening_book_value", { mode: "number" }).$type<Cents>(),
@@ -5975,6 +6086,8 @@ export const assets = pgTable(
     check("assets_linear_from_year", sql`${t.linearFromYear} is null or ${t.method} = 'degressiv'`),
     check("assets_elektro_kfz", sql`${t.method} <> 'elektro' or ${t.kind} = 'kfz'`),
     foreignKey({ name: "assets_opening_entry_fk", columns: [t.openingEntryId], foreignColumns: [journalEntries.id] }),
+    check("assets_document_asset_number", sql`${t.documentAssetNumber} is null or (${t.documentId} is not null and ${t.documentAssetNumber} >= 1)`),
+    uniqueIndex("assets_document_asset_number_key").on(t.documentId, sql`coalesce(${t.documentAssetNumber}, 1)`),
     index("assets_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("assets_account_trgm_idx").using("gin", sql`haben_unaccent(${t.account}) gin_trgm_ops`),
     index("assets_note_trgm_idx").using("gin", sql`haben_unaccent(${t.note}) gin_trgm_ops`),
