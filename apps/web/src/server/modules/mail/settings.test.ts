@@ -62,7 +62,9 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
 
   it("behandelt Eingaben ohne Versandweg wie SMTP und liefert nie das Passwort zurück", async () => {
     await mail.saveMailSettings(actor, smtp);
-    expect((await row()).transport).toBe("smtp");
+    const stored = await row();
+    expect(stored.transport).toBe("smtp");
+    expect(Buffer.from(stored.ciphertext).toString("utf8")).not.toContain(smtp.password);
     const summary = (await mail.mailSettingsSummary())!;
     expect(summary.hasSecret).toBe(true);
     expect(summary).not.toHaveProperty("ciphertext");
