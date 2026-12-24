@@ -5,7 +5,8 @@ import { actor, firma, korrektur, rechnung, saldo, umgebung, umsatz } from "../a
 
 /*
  * Der Weg, den docs/bank.md, docs/kasse.md und CashInvoiceFields bei offener Korrektur nennen: erst verrechnen, dann die Zahlung
- * mit dem Rest als Skonto buchen. Nur so verteilt sich die Zahlung nach den Entgelten, die nach der Korrektur übrig sind.
+ * mit dem Rest als Skonto buchen. Die Zahlung verteilt sich dann nach den Entgelten, die nach der Korrektur übrig sind; vor der
+ * Verrechnung zugeordnet verteilte sie sich nach der vollen Rechnung.
  *
  * Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto (1.297,00 €), Korrektur −50,00 € zu 7 % (−53,50 €): Es bleiben
  * 1.243,50 €, davon 2 % Skonto (24,87 €). Zu melden sind 98 % von 1.000,00 € und 50,00 € (§ 17 Abs. 1 UStG).
