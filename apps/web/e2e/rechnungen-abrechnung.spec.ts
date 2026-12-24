@@ -168,7 +168,7 @@ test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil,
   // Die Rechnung nutzt das Standardprofil; auch das kann einen eigenen Absender und eigene Vorlagen haben
   await go("/einstellungen?bereich=email");
   await absender.getByRole("button", { name: "Absender von Standard bearbeiten" }).click();
-  const formular = absender.getByRole("form", { name: "Absender von Standard" });
+  const formular = absender.getByRole("form", { name: "Absender von „Standard“" });
   // Welche Marke gerade offen ist, steht darüber; die Zeilen warten, bis sie gespeichert oder verworfen ist
   await expect(formular.getByRole("heading", { name: "Absender von „Standard“" })).toBeVisible();
   await expect(absender.getByRole("button", { name: "Absender von Studio bearbeiten" })).toBeDisabled();

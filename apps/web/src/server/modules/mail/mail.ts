@@ -94,12 +94,6 @@ function sendError(settings: Sender, error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Rat zu einem Fehlversuch unter der Adresse einer Marke (#245): Oft erlaubt der Anbieter sie für den Zugang nicht, seine Meldung sagt das selten klar */
-function mitRat(error: string | null, settings: Sender, marke: MarkenAbsender | undefined): string | null {
-  if (!error || !marke?.mailFromAddress || "system" in settings || settings.managed) return error;
-  return `${error.replace(/[.\s]*$/, ".")} Geht die Test-Mail des E-Mail-Versands hinaus, erlaubt dein Anbieter ${marke.mailFromAddress} für diesen Zugang wahrscheinlich nicht.`;
-}
-
 /**
  * Schickt die Mail über den eingestellten Weg. Mit Ordner für gesendete Mails (nur SMTP, #2326) gehen genau die Bytes
  * hinaus, die Haben danach im Postfach ablegt; ohne Ordner baut nodemailer die Nachricht wie bisher selbst.
@@ -141,7 +135,7 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
   // Nur lesen: loadCompany legt die Zeile an und schriebe so beim Versand ins Änderungsprotokoll
   const [company] = await db.select({ name: schema.company.name }).from(schema.company).where(eq(schema.company.id, 1));
-  const versand = await versenden(settings, {
+  const { error, sentFolder, sentFolderError } = await versenden(settings, {
     from: { name: senderName(settings.fromName, company?.name ?? ""), address: settings.fromAddress },
     to: message.to,
     ...(message.cc ? { cc: message.cc } : {}),
@@ -152,8 +146,6 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
     html: message.html,
     ...(message.attachments ? { attachments: message.attachments } : {}),
   });
-  const { sentFolder, sentFolderError } = versand;
-  const error = mitRat(versand.error, settings, message.absender);
   await withActor(actor, async (tx) => {
     if (error === null && message.kind === "rechnung" && message.invoiceId) await melden(tx, "rechnung.versendet", message.invoiceId);
     await tx.insert(schema.mailLog).values({
@@ -196,7 +188,7 @@ export async function sendTestMail(actor: string, profil?: string) {
     marke && zugang
       ? markenTestText(marke.name, mitAbsender(zugang, marke))
       : `Diese Test-Mail kommt von Haben (${baseUrl()}). Der E-Mail-Zugang funktioniert.`;
-  return send(actor, {
+  const result = await send(actor, {
     kind: "test",
     to: settings.reminderTo,
     systemversand: !zugang,
@@ -205,6 +197,10 @@ export async function sendTestMail(actor: string, profil?: string) {
     text,
     html: `<p>${escapeHtml(text)}</p>`,
   });
+  // Empfänger und Zugang sind dieselben wie bei der Test-Mail des Zugangs. Am Beleg läge es auch am Kunden oder am Anhang, dort bleibt es bei der Meldung.
+  if (!result.error || !marke?.mailFromAddress || zugang?.managed) return result;
+  const rat = `Geht die Test-Mail unter „E-Mail-Versand“ hinaus, erlaubt dein Anbieter ${marke.mailFromAddress} für diesen Zugang wahrscheinlich nicht.`;
+  return { ...result, error: `${result.error.replace(/[.\s]*$/, ".")} ${rat}` };
 }
 
 /** Stunde in Berlin, damit Erinnerungen nicht nachts kommen */

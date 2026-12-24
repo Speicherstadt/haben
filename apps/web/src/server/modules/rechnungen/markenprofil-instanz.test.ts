@@ -17,6 +17,7 @@ describe.skipIf(!testDatabaseUrl)("Markenprofil mit dem Zugang der Instanz (Post
   let studio: string;
   let rechnung: string;
   const actor = "inhaber";
+  let gestoert = false;
   const sent: { from: { name: string; address: string }; replyTo?: string; bcc?: string; subject: string; text: string }[] = [];
   const absender = { mailFromAddress: "hallo@studio.example", mailFromName: "Muster Studio", mailReplyTo: "antwort@studio.example" };
 
@@ -34,7 +35,12 @@ describe.skipIf(!testDatabaseUrl)("Markenprofil mit dem Zugang der Instanz (Post
     mail = await import("../mail/index.ts");
     invoiceMail = await import("./invoice-mail.ts");
     stammdaten = await import("../stammdaten/index.ts");
-    (await import("../mail/mail.ts")).setMailTransportForTests(() => ({ sendMail: async (message) => void sent.push(message as (typeof sent)[number]) }));
+    (await import("../mail/mail.ts")).setMailTransportForTests(() => ({
+      sendMail: async (message) => {
+        if (gestoert) throw new Error(`550 ${betreiber} rejected`);
+        sent.push(message as (typeof sent)[number]);
+      },
+    }));
     const invoices = await import("./index.ts");
     await leeren(sql)`truncate mail_log, mail_settings, journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters,
       contact_versions, contacts, letterhead_profiles, company cascade`;
@@ -79,6 +85,7 @@ describe.skipIf(!testDatabaseUrl)("Markenprofil mit dem Zugang der Instanz (Post
 
   beforeEach(async () => {
     sent.length = 0;
+    gestoert = false;
     await stammdaten.markenAbsenderSpeichern(actor, studio, absender);
   });
 
@@ -107,6 +114,16 @@ describe.skipIf(!testDatabaseUrl)("Markenprofil mit dem Zugang der Instanz (Post
     expect(sent[0]).toMatchObject({ from: { name: "Muster Studio", address: betreiber }, subject: "Haben: Test-Mail für „Studio“" });
     expect(sent[0]!.text).toContain("Die Absenderadresse gibt die Konfiguration der Instanz vor.");
     expect(sent[0]!.text).not.toContain(absender.mailFromAddress);
+  });
+
+  it("nennt bei einer gescheiterten Test-Mail weder die Adresse des Betreibers noch die ruhende der Marke", async () => {
+    gestoert = true;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ok, error } = await mail.sendTestMail(actor, studio);
+    log.mockRestore();
+    expect(ok).toBe(false);
+    expect(error).toContain("Der E-Mail-Versand ist fehlgeschlagen.");
+    expect(error).not.toContain("@");
   });
 
   it("speichert Vorlagen der Marke zusammen mit denen der Firma", async () => {
