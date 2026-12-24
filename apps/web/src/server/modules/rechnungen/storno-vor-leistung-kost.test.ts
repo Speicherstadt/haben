@@ -6,7 +6,7 @@ import { actor, draftInput, firma, umgebung, umsatz, type Zeile } from "../auswe
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /*
- * Bei Bilanzierung legt das Storno vor der Leistung die Abgrenzung von Rechnung und Korrekturen zusammen. Darin stehen
+ * Bei Bilanzierung legte das Storno vor der Leistung die Abgrenzung von Rechnung und Korrekturen zusammen. Darin stehen
  * Kostenstellen auf beiden Seiten, obwohl jede Buchung für sich in DATEV-Sätze passte (#3977).
  */
 
@@ -23,7 +23,9 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     return vorhanden?.id ?? createCostCenter(actor, { dimension, code, name: code });
   }
 
-  async function beleg(dimension: Dimension, datum: string, zeilen: Position[], correctsId?: string, replacesInvoiceId?: string) {
+  type Bezug = { correctsId?: string; replacesInvoiceId?: string; leistung?: string };
+
+  async function beleg(dimension: Dimension, datum: string, zeilen: Position[], { correctsId, replacesInvoiceId, leistung = "2026-11-20" }: Bezug = {}) {
     const input = draftInput(u, zeilen, { datum });
     const lines = [];
     for (const [i, line] of input.lines.entries()) {
@@ -32,16 +34,16 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     }
     const draft = await u.invoices.createDraft(
       actor,
-      { ...input, serviceFrom: "2026-11-20", lines, ...(replacesInvoiceId ? { replacesInvoiceId } : {}) },
+      { ...input, serviceFrom: leistung, lines, ...(replacesInvoiceId ? { replacesInvoiceId } : {}) },
       ...(correctsId ? [{ kind: "korrektur" as const, correctsId }] : []),
     );
     return u.invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
   }
 
-  /** Rechnung vom 01.09., Korrekturen ab dem 10.09., Leistung am 20.11. */
-  async function rechnungMitKorrekturen(dimension: Dimension, rechnung: Position[], korrekturen: Position[][]) {
-    const { id } = await beleg(dimension, "2026-09-01", rechnung);
-    for (const [i, zeilen] of korrekturen.entries()) await beleg(dimension, `2026-09-${10 + i}`, zeilen, id);
+  /** Rechnung vom 01.09., Korrekturen ab dem 10.09., Leistung sonst am 20.11. */
+  async function rechnungMitKorrekturen(dimension: Dimension, rechnung: Position[], korrekturen: Position[][], leistung?: string) {
+    const { id } = await beleg(dimension, "2026-09-01", rechnung, { leistung });
+    for (const [i, zeilen] of korrekturen.entries()) await beleg(dimension, `2026-09-${10 + i}`, zeilen, { correctsId: id, leistung });
     return id;
   }
 
@@ -187,6 +189,28 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     60_000,
   );
 
+  it.each([
+    { wann: "vor der Leistung", leistung: "2026-11-20", kontenrahmen: "SKR03", versteuerung: "soll" },
+    { wann: "vor der Leistung", leistung: "2026-11-20", kontenrahmen: "SKR04", versteuerung: "ist" },
+    { wann: "nach der Leistung", leistung: "2026-09-01", kontenrahmen: "SKR03", versteuerung: "ist" },
+    { wann: "nach der Leistung", leistung: "2026-09-01", kontenrahmen: "SKR04", versteuerung: "soll" },
+  ] as const)(
+    "Storno $wann, $kontenrahmen/$versteuerung: die Korrektur hatte die Kostenstelle ganz entfernt",
+    async ({ leistung, ...art }) => {
+      await firma(u, { ...art, rechtsform: "gmbh" });
+      const korrektur: Position[] = [
+        { netto: -100_000, satz: 1900, kost: "PV" },
+        { netto: 90_000, satz: 1900 },
+      ];
+      const id = await rechnungMitKorrekturen("kost1", minderung.rechnung, [korrektur], leistung);
+
+      await u.invoices.cancelInvoice(actor, id, "2026-10-12");
+
+      await allesZurueck("kost1", art.kontenrahmen, ["ohne", "PV"]);
+    },
+    60_000,
+  );
+
   it("ohne Kostenstellen bleibt es bei einer gemeinsamen Buchung", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
     const id = await rechnungMitKorrekturen("kost1", [{ netto: 100_000, satz: 1900 }], [[{ netto: -10_000, satz: 1900 }]]);
@@ -201,8 +225,8 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
     const { id } = await beleg("kost1", "2026-09-01", minderung.rechnung);
     await u.invoices.cancelInvoice(actor, id, "2026-09-05");
-    const ersatz = await beleg("kost1", "2026-09-06", minderung.rechnung, undefined, id);
-    await beleg("kost1", "2026-09-10", minderung.korrekturen[0]!, ersatz.id);
+    const ersatz = await beleg("kost1", "2026-09-06", minderung.rechnung, { replacesInvoiceId: id });
+    await beleg("kost1", "2026-09-10", minderung.korrekturen[0]!, { correctsId: ersatz.id });
     const vorher = await abgrenzungen();
 
     await u.invoices.cancelInvoice(actor, ersatz.id, "2026-10-12");
@@ -211,13 +235,31 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     await allesZurueck("kost1", "SKR03");
   }, 60_000);
 
-  it("eine Korrektur, die für sich nicht in DATEV-Sätze passt, lehnt Haben weiter ab", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
-    const umhaengen: Position[] = [
-      { netto: 80_000, satz: 1900, kost: "LEHRE" },
-      { netto: -90_000, satz: 1900, kost: "PV" },
-    ];
-    await expect(rechnungMitKorrekturen("kost1", minderung.rechnung, [umhaengen])).rejects.toThrow("Verschiedene KOST1-Kennungen");
-    expect(await abgrenzungen()).toBe(1);
-  }, 60_000);
+  it.each([
+    {
+      fall: "nach der Rechnung",
+      vorher: [],
+      korrektur: [
+        { netto: 80_000, satz: 1900, kost: "LEHRE" },
+        { netto: -90_000, satz: 1900, kost: "PV" },
+      ],
+    },
+    {
+      fall: "als letzte, danach trägt der Tag keine Kostenstelle mehr",
+      vorher: minderung.korrekturen,
+      korrektur: [
+        { netto: -100_000, satz: 1900, kost: "PV" },
+        { netto: 30_000, satz: 1900, kost: "LEHRE" },
+        { netto: 50_000, satz: 1900 },
+      ],
+    },
+  ] satisfies { fall: string; vorher: Position[][]; korrektur: Position[] }[])(
+    "eine Korrektur, die für sich nicht in DATEV-Sätze passt, lehnt Haben weiter ab: $fall",
+    async ({ vorher, korrektur }) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
+      await expect(rechnungMitKorrekturen("kost1", minderung.rechnung, [...vorher, korrektur])).rejects.toThrow("Verschiedene KOST1-Kennungen");
+      expect(await abgrenzungen()).toBe(1 + vorher.length);
+    },
+    60_000,
+  );
 });

@@ -24,15 +24,15 @@ async function offeneAbgrenzungen(tx: Tx, invoiceId: string, date: string, descr
 }
 
 /**
- * Hebt eine Änderung der Abgrenzung (Storno vor der Leistung) alles mit Kostenstelle auf, nimmt Haben jede dieser Buchungen
- * einzeln zurück, als Spiegelbild (#3977). Zusammengelegt stünden verschiedene Kostenstellen gegeneinander: Das passt nicht
- * immer in DATEV-Sätze, und wo es passt, bliebe im Stapel Erlös bei der falschen Kostenstelle, weil ein Satz beiden Konten
- * dieselbe gibt. Der Plan kennt je Tag nur die Summe, wie sie gebucht ist, steht nur im Journal; gebucht wird trotzdem genau die
- * geplante Änderung, der Rest ohne Kostenstelle in einer Buchung.
- * Bleibt etwas mit Kostenstelle stehen (neue Rechnung oder Korrektur), ist es die Änderung selbst.
+ * Ein Storno vor der Leistung hebt die Abgrenzung von Rechnung und Korrekturen auf einmal auf. Haben nimmt jede dieser
+ * Buchungen mit Kostenstelle einzeln zurück, als Spiegelbild (#3977). Zusammengelegt stünden verschiedene Kostenstellen
+ * gegeneinander: Das passt nicht immer in DATEV-Sätze, und wo es passt, bliebe im Stapel Erlös bei der falschen
+ * Kostenstelle, weil ein Satz beiden Konten dieselbe gibt.
+ *
+ * Der Plan kennt je Tag nur die Summe; wie sie gebucht ist, steht nur im Journal. Gebucht wird trotzdem genau die geplante
+ * Änderung, der Rest ohne Kostenstelle in einer Buchung. Ginge sie mit dem Gelesenen nicht auf, bleibt es bei ihr selbst.
  */
 export async function abgrenzungenEinzeln(tx: Tx, invoiceId: string, aenderung: AdvanceBalanceChange, description: string): Promise<AdvanceBalanceChange[]> {
-  if (!mitKostenstelle(aenderung)) return [aenderung];
   const gebucht = await offeneAbgrenzungen(tx, invoiceId, aenderung.date, description);
   const einzeln = gebucht.filter(mitKostenstelle).flatMap((buchung) => advanceBalanceDifference([buchung], []));
   const rest = advanceBalanceDifference(einzeln, [aenderung]);

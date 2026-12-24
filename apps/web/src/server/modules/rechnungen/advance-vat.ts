@@ -118,7 +118,7 @@ export async function lockInvoice(tx: Tx, id: string) {
 export async function steuerUmbuchungen(
   tx: Tx,
   originalId: string,
-  before: Pick<ManagedAdvancePlan, "postingChanges" | "balanceChanges">,
+  before: Pick<ManagedAdvancePlan, "postingChanges" | "balanceChanges" | "mitLeistung">,
   after: ManagedAdvancePlan,
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
 ): Promise<{ books: Awaited<ReturnType<typeof openBooks>>; postings: Posting[] } | null> {
@@ -153,8 +153,10 @@ export async function steuerUmbuchungen(
   const { kind, variant, advanceType, number } = after.original;
   const balanceDescription =
     kind === "rechnung" && variant === null && advanceType === null ? `Erlösabgrenzung Rechnung ${number}` : `Bilanzierung Anzahlung ${number}`;
+  // Nur das Storno vor der Leistung nimmt mehrere Belege auf einmal zurück; sonst ist jede Änderung ein Beleg
+  const leistungEntfaellt = before.mitLeistung && !after.mitLeistung;
   for (const change of balanceChanges) {
-    for (const buchung of await abgrenzungenEinzeln(tx, originalId, change, balanceDescription)) {
+    for (const buchung of leistungEntfaellt ? await abgrenzungenEinzeln(tx, originalId, change, balanceDescription) : [change]) {
       const problem = datevKostenstellenProblem(books, { ...buchung, description: balanceDescription });
       if (problem) throw new InvoiceError(problem);
       postings.push({ ...buchung, description: balanceDescription, sourceType: "invoice", sourceId: originalId });
