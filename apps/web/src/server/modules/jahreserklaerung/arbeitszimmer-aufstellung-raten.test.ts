@@ -194,6 +194,35 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Raten auf de
     60_000,
   );
 
+  // Netto, Steuer und abziehbarer Teil runden je Position für sich. Abweichung einer Rate von der Buchungszeile: 58 Cent (24
+  // Positionen, fünfte Rate), 24 Cent (zwölf Positionen) und 16 Cent (Rest der zwölf anderen Positionen auf dem Arbeitszimmer)
+  const mal = (anzahl: number, wert: number) => Array<number>(anzahl).fill(wert);
+  const gedrittelt = [2026, 2027, 2028];
+  it.each(
+    jeRahmen([
+      {
+        was: "24 Positionen, Raten in zwei Jahren",
+        az: mal(24, 5_500),
+        rep: [30_000],
+        anteil: 3_333,
+        rate: 21_420,
+        jahre: [...mal(5, 2026), ...mal(4, 2027)],
+      },
+      { was: "24 Positionen, Raten in einem Jahr", az: mal(24, 5_500), rep: [30_000], anteil: 3_333, rate: 21_420, jahre: mal(9, 2026) },
+      { was: "zwölf Positionen, halber Abzug", az: mal(12, 5_000), rep: [30_000], anteil: 5_000, rate: 35_700, jahre: gedrittelt },
+      { was: "eine Position neben zwölf anderen", az: [60_000], rep: mal(12, 5_000), anteil: 0, rate: 47_600, jahre: gedrittelt },
+    ]),
+  )(
+    "Jedes Blatt trägt den Betrag der Anlage EÜR: $was, $kr",
+    async ({ kr, az, rep, anteil, rate, jahre }) => {
+      await firma(kr);
+      const id = await beleg([...arbeitszimmer(...az), ...rep.map(reparatur)], "2025-12-10", anteil);
+      for (const [i, jahr] of jahre.entries()) await zahle(id, rate, `${jahr}-0${i + 1}-15`);
+      for (const jahr of new Set(jahre)) await blatt(jahr);
+    },
+    60_000,
+  );
+
   it.each(jeRahmen([{}]))(
     "Raten in zwei Jahren: Jedes Blatt trägt nur die Vorsteuer seines Jahres, $kr",
     async ({ kr }) => {

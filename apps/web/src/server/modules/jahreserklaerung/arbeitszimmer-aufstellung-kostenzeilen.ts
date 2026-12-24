@@ -157,8 +157,8 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
     // Kumulierter Anteil je Journalzeile (Index in `verteilzeilen`) ab der ersten Zahlung, auch aus früheren Jahren: So
     // ergeben die Blätter zusammen in jeder Spalte den Beleg. Auf das Blatt kommen nur die Zahlungen des Jahres.
     const kumuliert = verteilzeilen.map(() => 0);
-    // Das Journal rundet je Zeile, das Nebenbuch je Position Netto und Steuer
-    const spielraum = verteilzeilen.length + 2 * (beleg?.positionen ?? 0);
+    // Das Journal rundet je Zeile, das Nebenbuch je Position Netto, Steuer und deren abziehbaren Teil
+    const spielraum = verteilzeilen.length + 3 * (beleg?.positionen ?? 0);
 
     for (const { ereignis: ev, betrag, bisher, euer } of zahlungenVon(bestand, docId)) {
       if (betrag === 0) continue;
