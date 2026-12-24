@@ -28,7 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
 
   beforeEach(async () => {
     await leeren(sql)`truncate invoices, quotes, documents, sepa_mandates, service_entries, articles, text_blocks, store_connections, tags,
-      ustid_bestaetigungen, datev_personenkonten, contact_persons, contact_versions, contacts, company cascade`;
+      inbox_outgoing, ustid_bestaetigungen, datev_personenkonten, contact_persons, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name) values (1, 'Testfirma')`;
     const rows = await sql<{ id: string }[]>`insert into contacts (name, is_customer, is_supplier, debitor_nr) values
       ('Nordwerk Software GmbH', true, true, 10001), ('Nordwerk GmbH', true, true, null) returning id`;
@@ -42,6 +42,10 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
   /** Zeilen dieses Kontakts, die die Integritätsprüfung bemängelt; Reste früherer Tests (truncate) zählen nicht */
   const maengel = async (tabelle: string, id: string) =>
     (await sql`select zeile from haben_append_only_problems(100000) where tabelle = ${tabelle}`).filter((row) => row.zeile === id);
+  const wartetAufSperre = async () => {
+    const [wartend] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+    expect(wartend!.n).toBe(1);
+  };
   const namen = async () => (await contacts.listContacts(true)).map((contact) => contact.name);
 
   it("löscht einen Kontakt samt Ansprechpartnern und Tags; der letzte Stand steht im Audit-Log", async () => {
@@ -138,6 +142,17 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
     expect(await loeschen.contactUsage(bleibt)).toEqual([]);
   });
 
+  it("löscht nicht den Kunden einer Rechnung aus der REST-API, die noch zum Übernehmen wartet; darauf zeigt kein Fremdschlüssel", async () => {
+    await sql`insert into inbox_outgoing (sha256, filename, mime_type, size, sender, subject, herkunft, angaben) values
+      ('a', 'R-1.pdf', 'application/pdf', 1, 'Webshop', '', 'api', ${JSON.stringify({ number: "R-1", contactId: doppelt })}::text::jsonb)`;
+    expect(await loeschen.contactUsage(doppelt)).toEqual(["Ausgangsrechnungen zum Übernehmen"]);
+    await expect(loeschen.deleteContact(actor, doppelt)).rejects.toThrow(/verweisen: Ausgangsrechnungen zum Übernehmen\.$/);
+    expect(await loeschen.contactUsage(bleibt)).toEqual([]);
+    // Verworfen wartet sie nicht mehr
+    await sql`update inbox_outgoing set status = 'verworfen'`;
+    expect(await loeschen.contactUsage(doppelt)).toEqual([]);
+  });
+
   it("prüft jeden Fremdschlüssel der Datenbank auf contacts", async () => {
     const rows = await sql`select c.conrelid::regclass::text as tabelle, a.attname as spalte from pg_constraint c
       join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
@@ -158,14 +173,25 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
         (error: unknown) => error,
       );
       void ergebnis.then(() => (fertig = true));
-      await vi.waitFor(async () => {
-        const [wartend] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
-        expect(wartend!.n).toBe(1);
-      });
+      await vi.waitFor(wartetAufSperre);
       expect(fertig).toBe(false);
     });
     expect(String(await ergebnis)).toMatch(/verweisen: Rechnungen\./);
     expect(await namen()).toHaveLength(2);
+  });
+
+  it("legt keinen Ansprechpartner an einem Kontakt an, der gerade gelöscht wird, und sagt, dass es ihn nicht mehr gibt", async () => {
+    const { createContactPerson } = await import("./contact-persons.ts");
+    let ergebnis: Promise<unknown> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`delete from contacts where id = ${doppelt}`;
+      ergebnis = createContactPerson(actor, doppelt, { name: "Mara Beispiel" }).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      await vi.waitFor(wartetAufSperre);
+    });
+    expect(String(await ergebnis)).toMatch(/Kontakt nicht gefunden\.$/);
   });
 
   it("behält die Antwort des BZSt mit dem Namen des gelöschten Kontakts im Jahresarchiv und als PDF", async () => {
@@ -173,6 +199,8 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
       (contact_id, art, anfragende_ustid, angefragte_ustid, status, anfrage_zeitpunkt, antwort, created_by)
       values (${doppelt}, 'einfach', 'DE123456789', 'ATU12345678', 'evatr-0000', '2026-03-10T10:00:00Z', '{}', 'x') returning id`;
     await contacts.updateContact(actor, doppelt, { ...kunde, name: "Nordwerk Wien GmbH" });
+    // Der andere Kontakt steht auf einer höheren Version; sein Name gehört nicht an den Nachweis
+    for (const ort of ["Bremen", "Kiel"]) await contacts.updateContact(actor, bleibt, { ...kunde, ort });
     await loeschen.deleteContact(actor, doppelt);
 
     const { kontaktFiles } = await import("../archiv/export-kontakte.ts");
