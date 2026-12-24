@@ -239,13 +239,22 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
     { fall: "geändert", damals: "Sehr geehrte Frau Muster", heute: "Sehr geehrte Frau Beispiel", erwartet: "Sehr geehrte Frau Beispiel" },
     { fall: "nachgetragen", damals: "", heute: "Sehr geehrte Frau Beispiel", erwartet: "Sehr geehrte Frau Beispiel" },
     { fall: "entfernt", damals: "Sehr geehrte Frau Muster", heute: "", erwartet: "Guten Tag" },
+    {
+      fall: "geändert, mit Person gilt deren",
+      damals: "Sehr geehrte Frau Muster",
+      heute: "Sehr geehrte Frau Beispiel",
+      person: "Hallo Jonas",
+      erwartet: "Hallo Jonas",
+    },
   ])(
     "Auftragsbestätigung nennt Name und Anrede des Kontakts von heute: Anrede $fall (#3847)",
-    async ({ damals, heute, erwartet }) => {
+    async ({ damals, heute, person, erwartet }) => {
+      const people = await import("../stammdaten/contact-persons.ts");
       const { contact } = (await contacts.getContact(contactId))!;
       await contacts.updateContact(actor, contactId, { ...contact, name: "Erika Muster", anrede: damals });
       const entwurf = await invoices.createQuoteDraft(actor, {
         contactId,
+        contactPersonId: person ? await people.createContactPerson(actor, contactId, { name: "Jonas Beispiel", anrede: person }) : null,
         issueDate: "2026-11-02",
         validUntil: "2026-11-30",
         serviceFrom: null,
