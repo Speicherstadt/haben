@@ -1,81 +1,13 @@
-import { ACCOUNTS } from "@haben/core";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { leeren, testDatabaseUrl } from "../../test-db.ts";
-import { actor, firma, umgebung, type Zeile } from "./test-korrektur-ausbuchung.ts";
-import { neuerSatz } from "./test-neuer-satz.ts";
+import { describe, expect, it } from "vitest";
+import { testDatabaseUrl } from "../../test-db.ts";
+import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
+import { FAELLE, SKR03_IST, SKR04_SOLL, umgehaengtJeBetrieb } from "./test-umgehaengt-betrieb.ts";
 
-/*
- * EÜR je Betrieb, wenn eine Korrektur Umsatz nur auf eine andere KOST1 umhängt: Rechnung über 1.000,00 € „PV“ und 100,00 € ohne KOST1
- * zu 19 %, dazu 100,00 € „PV“ zu 7 % (1.416,00 €). Die Korrektur gibt den 100,00 € die KOST1 „LEHRE“ und mindert die 7 % um 50,00 €
- * (−53,50 €). Ohne KOST1 zählt Umsatz beim Rückfall-Betrieb „PV“.
- */
 describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz umhängt (Postgres)", { timeout: 60_000 }, () => {
   const u = umgebung();
-  const { beleg, verrechne, zahle, einnahmen } = neuerSatz(u);
-  type Name = "PV" | "LEHRE";
-  const betrieb = new Map<Name, string>();
-  const kost1 = new Map<Name, string>();
+  const { beleg, verrechne, zahle, einnahmen, position, umgehaengt, jeBetrieb, entgelt, hebeAuf, bucheAus, gebuchteSteuer } = umgehaengtJeBetrieb(u);
 
-  // Einmal für alle Tests: Die Umgebung leert Betriebe und Kostenstellen nicht, und ihr Leeren nähme das Bankkonto mit
-  beforeAll(async () => {
-    await leeren(u.sql)`truncate cost_centers, betriebe cascade`;
-    for (const name of ["PV", "LEHRE"] as const) {
-      const [b] = await u.sql<{ id: string }[]>`insert into betriebe (name, einkunftsart, is_fallback, created_by)
-        values (${name}, ${name === "PV" ? "gewerbe" : "selbstaendig"}, ${name === "PV"}, 'test') returning id`;
-      const [k] = await u.sql<{ id: string }[]>`insert into cost_centers (dimension, code, name, betrieb_id, created_by)
-        values ('kost1', ${name}, ${name}, ${b!.id}, 'test') returning id`;
-      betrieb.set(name, b!.id);
-      kost1.set(name, k!.id);
-    }
-  });
-  beforeEach(() => u.sql`update company set mehrere_betriebe = true`);
-
-  const position = (netto: number, satz: Zeile["satz"], name?: Name): Zeile => ({ netto, satz, ...(name ? { kost1Id: kost1.get(name)! } : {}) });
-
-  /** Rechnung und Korrektur; mit Leistungsdatum steht die Umsatzsteuer zuerst auf „nicht fällig“ */
-  async function umgehaengt(mitLeistung: boolean, { jahr = 2026, neu = 10_000, gemindert = 5_000 } = {}) {
-    const angaben = mitLeistung ? { serviceFrom: `${jahr}-09-01` } : {};
-    const rechnung = [position(100_000, 1900, "PV"), position(10_000, 1900), position(10_000, 700, "PV")];
-    const id = await beleg(rechnung, `${jahr}-09-01`, undefined, angaben);
-    const umhaengung = [position(-10_000, 1900), position(neu, 1900, "LEHRE"), position(-gemindert, 700, "PV")];
-    return { id, korrektur: await beleg(umhaengung, `${jahr}-09-10`, id, angaben) };
-  }
   type Belege = Awaited<ReturnType<typeof umgehaengt>>;
-
-  /** Entgelt und Umsatzsteuer der Einnahmen je Betrieb */
-  async function jeBetrieb(jahr = 2026) {
-    const { euerJeBetrieb } = await import("./betriebe-euer.ts");
-    const { je } = (await euerJeBetrieb(jahr))!;
-    const werte = (name: Name) => {
-      const zeilen = je.get(betrieb.get(name)!)!.euer.einnahmen;
-      const betrag = (key: string) => zeilen.find((z) => z.key === key)?.amount ?? 0;
-      return { entgelt: betrag("einnahmenSteuerpflichtig"), steuer: betrag("vereinnahmteUst") };
-    };
-    return { PV: werte("PV"), LEHRE: werte("LEHRE") };
-  }
-  const entgelt = async (jahr?: number) => {
-    const { PV, LEHRE } = await jeBetrieb(jahr);
-    return { PV: PV.entgelt, LEHRE: LEHRE.entgelt };
-  };
-  const hebeAuf = (verrechnung: string, date: string) => u.invoices.reverseInvoiceSettlement(actor, verrechnung, date, "doch erstattet");
-  const bucheAus = (id: string, kind: "skonto" | "forderungsausfall", amount: number, date: string) =>
-    u.bank.writeOff(actor, { kind, invoiceId: id, amount, date });
-
-  /** Umsatzsteuer im Journal mit der KOST1 „LEHRE“ */
-  async function gebuchteSteuer() {
-    const { ust, ustNichtFaellig } = ACCOUNTS[u.kr];
-    const [zeile] = await u.sql<{ saldo: number }[]>`select coalesce(sum(credit - debit), 0)::int as saldo from journal_lines
-      where kost1 = 'LEHRE' and account in ${u.sql([...Object.values(ust), ...Object.values(ustNichtFaellig)])}`;
-    return zeile!.saldo;
-  }
-
-  const FAELLE = [
-    { kontenrahmen: "SKR03", versteuerung: "ist", leistung: "ohne Leistungsdatum", mitLeistung: false },
-    { kontenrahmen: "SKR04", versteuerung: "soll", leistung: "ohne Leistungsdatum", mitLeistung: false },
-    { kontenrahmen: "SKR04", versteuerung: "ist", leistung: "mit Leistungsdatum", mitLeistung: true },
-    { kontenrahmen: "SKR03", versteuerung: "soll", leistung: "mit Leistungsdatum", mitLeistung: true },
-  ] as const;
-
   const ABLAEUFE: { ablauf: string; buche: (belege: Belege) => Promise<unknown> }[] = [
     {
       ablauf: "voll bezahlt, die Korrektur erstattet",
@@ -117,7 +49,6 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
       },
     },
   ];
-  const [SKR03_IST, SKR04_SOLL] = FAELLE;
 
   it.each(FAELLE.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf }))))(
     "$kontenrahmen/$versteuerung $leistung: $ablauf",
@@ -142,60 +73,6 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     const { PV, LEHRE } = await jeBetrieb();
     expect(PV.steuer + LEHRE.steuer).toBe(21_094);
   });
-
-  // Der Umsatz zieht am Tag der Verrechnung um, auch ins neue Jahr. Die Zahlung davor verteilt sich noch auf die ganze Rechnung:
-  // von 1.362,50 € zu 19 % 1.058,44 €, zu 7 % 96,22 €
-  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: 2025 bezahlt, 2026 verrechnet", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
-    await firma(u, { kontenrahmen, versteuerung });
-    const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
-    await zahle(id, 136_250, "2025-12-12");
-    await verrechne(id, korrektur, 5_350, "2026-01-10");
-    expect(await entgelt(2025)).toEqual({ PV: 115_466, LEHRE: 0 });
-    expect(await entgelt(2026)).toEqual({ PV: -10_000, LEHRE: 10_000 });
-    expect(await einnahmen()).toEqual({});
-  });
-
-  // Ohne Zufluss keine Einnahme (§ 11 Abs. 1 Satz 1 EStG), auch wenn eine Buchung vor eine frühere datiert ist
-  it.each(FAELLE)(
-    "$kontenrahmen/$versteuerung $leistung: 2025 bezahlt, 2026 verrechnet, die Zuordnung zum Tag der Zahlung aufgehoben",
-    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
-      await firma(u, { kontenrahmen, versteuerung });
-      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
-      const umsatz = await zahle(id, 136_250, "2025-12-12");
-      await verrechne(id, korrektur, 5_350, "2026-01-10");
-      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${umsatz} and reverses_id is null`;
-      await u.bank.reverseAllocation(actor, zuordnung!.id, "2025-12-12");
-      expect(await entgelt(2025)).toEqual({ PV: 0, LEHRE: 0 });
-      expect(await entgelt(2026)).toEqual({ PV: 0, LEHRE: 0 });
-    },
-  );
-
-  it.each(FAELLE)(
-    "$kontenrahmen/$versteuerung $leistung: 2026 bezahlt, danach zum Dezember 2025 verrechnet",
-    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
-      await firma(u, { kontenrahmen, versteuerung });
-      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
-      await zahle(id, 136_250, "2026-01-05");
-      await verrechne(id, korrektur, 5_350, "2025-12-20");
-      expect(await entgelt(2025)).toEqual({ PV: 0, LEHRE: 0 });
-      expect(await entgelt(2026)).toEqual({ PV: 105_466, LEHRE: 10_000 });
-    },
-  );
-
-  // Nach Datum gibt es 2025 beides: die ganze Zahlung von 1.416,00 € und die Verrechnung. „LEHRE“ bekommt trotzdem nur 100,00 €
-  it.each([SKR03_IST, SKR04_SOLL])(
-    "$kontenrahmen/$versteuerung: Zahlung 2026 aufgehoben, danach zum Dezember 2025 verrechnet",
-    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
-      await firma(u, { kontenrahmen, versteuerung });
-      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
-      const umsatz = await zahle(id, 141_600, "2025-12-12");
-      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${umsatz} and reverses_id is null`;
-      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-01-10");
-      await verrechne(id, korrektur, 5_350, "2025-12-20");
-      expect(await entgelt(2025)).toEqual({ PV: 110_000, LEHRE: 10_000 });
-      expect(await entgelt(2026)).toEqual({ PV: -110_000, LEHRE: -10_000 });
-    },
-  );
 
   it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: zwei Korrekturen hängen je einen Teil um", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
     await firma(u, { kontenrahmen, versteuerung });
@@ -274,22 +151,6 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     await zahle(id, 5_350, "2026-10-11");
     expect(await entgelt()).toEqual({ PV: 120_000, LEHRE: 0 });
   });
-
-  // Zugeflossen sind 1.309,00 €; „LEHRE“ hat über beide Belege nur 100,00 € Umsatz
-  it.each(FAELLE)(
-    "$kontenrahmen/$versteuerung $leistung: 2025 aufgehoben und erstattet, 2026 nachgezahlt",
-    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
-      await firma(u, { kontenrahmen, versteuerung });
-      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
-      const verrechnung = await verrechne(id, korrektur, 5_350, "2025-09-15");
-      await zahle(id, 136_250, "2025-10-05");
-      await hebeAuf(verrechnung, "2025-12-10");
-      await zahle(korrektur, -5_350, "2025-12-12");
-      await zahle(id, 5_350, "2026-01-10");
-      expect(await entgelt(2025)).toEqual({ PV: 100_000, LEHRE: 10_000 });
-      expect(await entgelt(2026)).toEqual({ PV: 5_000, LEHRE: 0 });
-    },
-  );
 
   // Bei Soll zählt die EÜR wie die Voranmeldung: Von den 53,50 € sind nach der ganzen Rechnung 45,34 € Entgelt
   it.each([

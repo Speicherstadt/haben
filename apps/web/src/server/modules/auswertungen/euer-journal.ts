@@ -8,6 +8,7 @@ import {
   korrekturUndAusbuchungJe,
   rechnungskorrekturen,
   stornosNachAusbuchung,
+  verrechneteRechnungen,
   verrechnungenJeRechnung,
 } from "./euer-journal-ausgleiche.ts";
 import { bloecke, type Buchung, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerrechnung } from "./euer-journal-buchungen.ts";
@@ -80,7 +81,9 @@ async function ausgeglicheneRechnungen(q: Db | Tx, zielVon: ReadonlyMap<string, 
   const ids = [...new Set([...zielVon.values()].flatMap((z) => (z.invoiceId ? [z.invoiceId] : [])))];
   const nachVerrechnung = new Map([...(await stornosNachVerrechnung(ids, q))].map(([storno, { rechnung }]) => [storno, rechnung]));
   const nachAusbuchung = await stornosNachAusbuchung(q, ids);
-  return { rechnungIds: [...new Set([...ids, ...nachVerrechnung.values(), ...nachAusbuchung.values()])], nachVerrechnung, nachAusbuchung };
+  const verrechnetMit = await verrechneteRechnungen(q, ids);
+  const rechnungIds = [...new Set([...ids, ...nachVerrechnung.values(), ...nachAusbuchung.values(), ...[...verrechnetMit.values()].flat()])];
+  return { rechnungIds, nachVerrechnung, nachAusbuchung, verrechnetMit };
 }
 
 /**
@@ -168,7 +171,7 @@ export async function euerAusJournal(
   const anlageDarlehen = await darlehenFuerAnlagen(q, zielVon);
 
   // Was die Zahlungen ausgleichen, gesammelt für alle Rechnungen und Belege des Jahres statt je Posten (#542, Schritt 9)
-  const { rechnungIds, nachVerrechnung, nachAusbuchung } = await ausgeglicheneRechnungen(q, zielVon);
+  const { rechnungIds, nachVerrechnung, nachAusbuchung, verrechnetMit } = await ausgeglicheneRechnungen(q, zielVon);
   // Verrechnungen des Jahres (#274): Sie wirken wie Zahlungen auf beide Belege, auch wenn in dem Jahr keine Zahlung sie ausgleicht
   const verrechnet = await verrechnungenImJahr(q, year);
   const einfacheBelege = [...zielVon.values()].flatMap((z) => (!z.invoiceId && z.documentId ? [z.documentId] : []));
@@ -201,6 +204,7 @@ export async function euerAusJournal(
     gebuchtVon,
     ausgleicheVon,
     verrechnungenVon,
+    verrechnetMit,
     korrekturVon,
     stornierteVon: new Map([...nachVerrechnung, ...[...nachAusbuchung].filter(([, rechnung]) => korrekturVon.get(rechnung)?.zahlungenMelden === false)]),
     rechnungskorrekturen: mitKostenstellen ? await rechnungskorrekturen(q, rechnungIds) : new Set(),

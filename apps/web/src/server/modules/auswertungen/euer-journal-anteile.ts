@@ -106,14 +106,16 @@ function restNachVerrechnungen(
 }
 
 /**
- * Mehrere Verrechnungen mit derselben Gegenrechnung als eine: einzeln gerundet wiche ihre Summe um einen Cent ab. Höchstens deren
- * ganzer Betrag: Hebst du eine auf und buchst sie mit früherem Datum neu, gibt es bis zum Tag der Aufhebung beide.
+ * Mehrere Verrechnungen mit derselben Gegenrechnung als eine: einzeln gerundet wiche ihre Summe um einen Cent ab. Höchstens, was von
+ * ihr nicht schon `erstattet` ist: Buchst du eine mit früherem Datum neu oder ordnest eine Erstattung von vor ihrer Aufhebung zu,
+ * gibt es nach Datum bis zur Aufhebung beides.
  */
-function jeGegenrechnung(verrechnungen: readonly Verrechnung[]): Verrechnung[] {
+function jeGegenrechnung(verrechnungen: readonly Verrechnung[], erstattet: ReadonlyMap<string, number>): Verrechnung[] {
   const je = new Map<string, Verrechnung>();
   for (const v of verrechnungen) {
     const gegen = v.gegen ?? v.id;
-    je.set(gegen, { ...v, betrag: Math.min(Math.abs(v.gesamt), (je.get(gegen)?.betrag ?? 0) + v.betrag) });
+    const uebrig = Math.max(0, Math.abs(v.gesamt) - (erstattet.get(gegen) ?? 0));
+    je.set(gegen, { ...v, betrag: Math.min(uebrig, (je.get(gegen)?.betrag ?? 0) + v.betrag) });
   }
   return [...je.values()];
 }
@@ -186,19 +188,30 @@ interface Ereignis {
   position: number;
   zahlung?: Buchung;
   verrechnung?: Verrechnung;
+  /** Die Gegenrechnung, die verrechnet oder erstattet wird */
+  gegen?: string;
+  /** Was ihr erstattet wird; es zählt bei ihr und hier nur, wenn sie an dem Tag auch verrechnet ist (jeGegenrechnung) */
+  erstattet?: number;
 }
 
-const inReihenfolge = (ausgleiche: readonly Buchung[], verrechnungen: readonly Verrechnung[]): Ereignis[] =>
-  [
-    ...ausgleiche.map((b) => ({ id: b.id, date: b.date, hebtAuf: b.reversesId, position: b.position ?? Number.MAX_SAFE_INTEGER, zahlung: b })),
+function inReihenfolge(ausgleiche: readonly Buchung[], verrechnungen: readonly Verrechnung[]): Ereignis[] {
+  const ausgleich = (b: Buchung) => ({ id: b.id, date: b.date, hebtAuf: b.reversesId, position: b.position ?? Number.MAX_SAFE_INTEGER });
+  const gegenrechnungen = new Map(verrechnungen.map((v) => [v.gegen ?? v.id, v]));
+  return [
+    ...ausgleiche.map((b) => ({ ...ausgleich(b), zahlung: b })),
     ...verrechnungen.map((v) => ({
       id: v.id,
       date: v.date,
       hebtAuf: v.hebtAuf ?? null,
       position: v.position,
       verrechnung: { ...v, zeilen: v.zeilen.flatMap(umhaengungGetrennt) },
+      gegen: v.gegen ?? v.id,
     })),
+    ...[...gegenrechnungen].flatMap(([gegen, { gesamt, erstattungen = [] }]) =>
+      erstattungen.map((b) => ({ ...ausgleich(b), gegen, erstattet: -Math.sign(gesamt) * offenerSaldo(b) })),
+    ),
   ].sort((a, b) => a.position - b.position);
+}
 
 /** Die Verrechnungen, die nach `ereignis` gelten: Eine Aufhebung gibt das Entgelt ab ihrer Stelle zurück */
 const verrechnetNach = (aktiv: Verrechnung[], { hebtAuf, verrechnung }: Ereignis) =>
@@ -207,26 +220,59 @@ const verrechnetNach = (aktiv: Verrechnung[], { hebtAuf, verrechnung }: Ereignis
 /** Skonto und Forderungsausfall: Von ihnen zählt nur die Berichtigung */
 const bringtNichts = ({ zahlung }: Ereignis) => zahlung !== undefined && istAusbuchung(zahlung.kontenrahmen, zahlung.zeilen);
 
-/** Was dem Erfassten zum Rest nach den Verrechnungen `aktiv` fehlt, wenn die Rechnung erledigt ist */
-function fehlbetrag(kr: Kontenrahmen, sicht: Sicht, erfasst: Stand, aktiv: readonly Verrechnung[], leer: Stand): Stand {
-  const rest = sicht.rest(jeGegenrechnung(aktiv));
-  return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", leer.kosten.length > 0), erfasst, -1) : leer;
+/** Eine Rechnung nach den Ereignissen bis zu einem Tag */
+interface Zwischenstand {
+  erfasst: Stand;
+  /** Davon bezahlt, ohne Skonto und Forderungsausfall */
+  bezahlt: number;
+  aktiv: Verrechnung[];
+  /** Je Gegenrechnung, was ihr erstattet ist */
+  erstattet: ReadonlyMap<string, number>;
+  /** Je Gegenrechnung, was dann verrechnet ist */
+  verrechnet: Verrechnung[];
+  /**
+   * Je Gegenrechnung der offene Posten, an dem sich misst, wie weit bezahlt ist, was sie umhängt: der nach der letzten Zahlung oder
+   * ihrer eigenen Verrechnung. Erlässt danach eine andere Korrektur den Rest, fließt nichts, und nichts zieht um.
+   */
+  gemessenAn: ReadonlyMap<string, number>;
+}
+
+/** `stand` nach dem Ereignis `e`, das selbst `eigen` ausgleicht */
+function standNach(stand: Zwischenstand, e: Ereignis, eigen: Stand, offenNach: (verrechnet: readonly Verrechnung[]) => number): Zwischenstand {
+  const aktiv = verrechnetNach(stand.aktiv, e);
+  const erstattet = e.gegen && e.erstattet ? new Map(stand.erstattet).set(e.gegen, (stand.erstattet.get(e.gegen) ?? 0) + e.erstattet) : stand.erstattet;
+  const verrechnet = jeGegenrechnung(aktiv, erstattet);
+  const offen = offenNach(verrechnet);
+  const gezahlt = e.zahlung !== undefined && !e.hebtAuf && !bringtNichts(e);
+  const misst = (gegen: string) => (gezahlt || gegen === e.gegen ? offen : (stand.gemessenAn.get(gegen) ?? offen));
+  return {
+    erfasst: verrechneStand(stand.erfasst, eigen, 1),
+    bezahlt: stand.bezahlt + (bringtNichts(e) ? 0 : eigen.betrag),
+    aktiv,
+    erstattet,
+    verrechnet,
+    gemessenAn: new Map(verrechnet.map((v) => [v.gegen ?? v.id, misst(v.gegen ?? v.id)])),
+  };
+}
+
+/** Was dem Erfassten zum Rest nach den Verrechnungen fehlt, wenn die Rechnung erledigt ist */
+function fehlbetrag(kr: Kontenrahmen, rest: Rahmen, erfasst: Stand): Stand | undefined {
+  return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", erfasst.kosten.length > 0), erfasst, -1) : undefined;
 }
 
 /**
- * Was die Verrechnungen `aktiv` nur auf andere Kostenstellen hängen, so weit die Rechnung bezahlt ist; je Zeile zusammen null.
- * Nach Datum kann mehr bezahlt als offen sein, wenn die Verrechnung vor die Aufhebung einer Zahlung datiert ist.
+ * Was die Verrechnungen nur auf andere Kostenstellen hängen, so weit die Rechnung bezahlt ist; je Zeile zusammen null. Gemessen je
+ * Gegenrechnung (Zwischenstand) oder für alle an `offen`. Nach Datum kann mehr bezahlt als offen sein, wenn die Verrechnung vor die
+ * Aufhebung einer Zahlung datiert ist.
  */
-function umgehaengt(sicht: Sicht, bezahlt: number, aktiv: readonly Verrechnung[], leer: Stand): Stand {
-  const rest = sicht.rest(jeGegenrechnung(aktiv));
-  return { ...leer, kosten: leer.kosten.map((_, i) => saldierterKostenstand(rest.umgehaengt?.[i], rest.gesamt, Math.min(bezahlt, rest.gesamt)) ?? []) };
-}
-
-/** Eine Rechnung nach den Ereignissen bis zu einem Tag: das Erfasste, davon bezahlt, und die Verrechnungen, die dann gelten */
-interface Zwischenstand {
-  erfasst: Stand;
-  bezahlt: number;
-  aktiv: Verrechnung[];
+function umgehaengt(sicht: Sicht, { bezahlt, verrechnet, gemessenAn }: Zwischenstand, leer: Stand, offen?: number): Stand {
+  const teile = verrechnet.map((v) => ({ kosten: sicht.rest([v]).umgehaengt, gesamt: offen ?? gemessenAn.get(v.gegen ?? v.id)! }));
+  const kostenDer = (i: number) =>
+    teile.reduce<Kostenanteile[number]>(
+      (summe, t) => kostenZusammen(summe, saldierterKostenstand(t.kosten?.[i], t.gesamt, Math.min(bezahlt, t.gesamt))),
+      undefined,
+    );
+  return { ...leer, kosten: leer.kosten.map((_, i) => kostenDer(i) ?? []) };
 }
 
 /**
@@ -237,18 +283,15 @@ function berichtigungen(
   ereignisse: readonly Ereignis[],
   eigene: ReadonlyMap<string, Stand>,
   leer: Stand,
+  offenNach: (verrechnet: readonly Verrechnung[]) => number,
   noetigNach: (e: Ereignis, stand: Zwischenstand) => Stand,
 ) {
   const result = new Map<string, Stand>();
+  const anfang: Zwischenstand = { erfasst: leer, bezahlt: 0, aktiv: [], erstattet: new Map(), verrechnet: [], gemessenAn: new Map() };
   // let: der Stand nach jedem Ereignis, und die Berichtigung, die seitdem gilt; das nächste zählt nur den Unterschied dazu.
-  let [stand, gilt]: [Zwischenstand, Stand] = [{ erfasst: leer, bezahlt: 0, aktiv: [] }, leer];
+  let [stand, gilt] = [anfang, leer];
   for (const e of [...ereignisse].sort((a, b) => a.date.localeCompare(b.date))) {
-    const eigen = eigene.get(e.id)!;
-    stand = {
-      erfasst: verrechneStand(stand.erfasst, eigen, 1),
-      bezahlt: stand.bezahlt + (bringtNichts(e) ? 0 : eigen.betrag),
-      aktiv: verrechnetNach(stand.aktiv, e),
-    };
+    stand = standNach(stand, e, eigene.get(e.id)!, offenNach);
     const noetig = noetigNach(e, stand);
     result.set(e.id, verrechneStand(noetig, gilt, -1));
     gilt = noetig;
@@ -273,7 +316,7 @@ function berichtigungen(
  * die Zahlungen, die EÜR folgt ihnen ohne Berichtigung.
  *
  * Hängt eine verrechnete Korrektur Umsatz nur auf eine andere Kostenstelle um, zieht davon so viel um, wie die Rechnung bezahlt
- * ist, bei Ist und Soll am Tag, an dem sich das ändert. Bliebe es im Mix der Zahlungen, stünde es nach einer Aufhebung noch dort
+ * ist, bei Ist und Soll am Tag einer Zahlung oder ihrer eigenen Verrechnung. Bliebe es im Mix der Zahlungen, stünde es nach einer Aufhebung noch dort
  * und käme mit der Erstattung der Korrektur ein zweites Mal.
  *
  * Eine Erstattung auf ein Storno, dessen Rechnung verrechnet war (`unbezahlt`, unbezahlterTeil), nimmt die Sätze der Zahlungen
@@ -338,10 +381,13 @@ export function rechnungsAnteile(
   }
   // let: ob die Rechnung bis zu diesem Tag beides hat; davor gibt es keine Berichtigung.
   let gibtBeides = false;
-  const berichtigung = berichtigungen(ereignisse, eigene, leer, ({ position }, { erfasst: stand, bezahlt, aktiv: verrechnet }) => {
-    gibtBeides ||= korrektur !== undefined && position >= korrektur.ab;
-    const fehlt = gibtBeides && !korrektur!.zahlungenMelden ? fehlbetrag(kr, jeSchluessel, jeSchluessel.stand(stand), verrechnet, leer) : leer;
-    return mitKosten ? verrechneStand(fehlt, umgehaengt(gibtBeides ? jeSchluessel : jeZeile, bezahlt, verrechnet, leer), 1) : fehlt;
+  const offenNach = (verrechnet: readonly Verrechnung[]) => jeZeile.rest(verrechnet).gesamt;
+  const berichtigung = berichtigungen(ereignisse, eigene, leer, offenNach, ({ position, erstattet }, stand) => {
+    gibtBeides ||= korrektur !== undefined && erstattet === undefined && position >= korrektur.ab;
+    const rest = gibtBeides && !korrektur!.zahlungenMelden ? jeSchluessel.rest(stand.verrechnet) : undefined;
+    const fehlt = rest && fehlbetrag(kr, rest, jeSchluessel.stand(stand.erfasst));
+    if (!mitKosten) return fehlt ?? leer;
+    return verrechneStand(fehlt ?? leer, umgehaengt(gibtBeides ? jeSchluessel : jeZeile, stand, leer, fehlt && rest?.gesamt), 1);
   });
   const wirkungen = ereignisse.map((e) => [e.id, verrechneStand(bringtNichts(e) ? leer : eigene.get(e.id)!, berichtigung.get(e.id)!, 1)] as const);
   if (mitKosten) for (const [id, w] of wirkungen) kosten!.set(id, w.kosten);

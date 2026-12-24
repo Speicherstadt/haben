@@ -81,6 +81,22 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrec
     expect([await einnahmen(2025), await einnahmen(2026)]).toEqual([vorher, {}]);
   });
 
+  // Skonto auf 1.190,00 € zu 19 % und 57,00 € zu 7 %: 190,00 € − 6,21 € Umsatzsteuer, vor und nach dem neuen Datum
+  it.each(["SKR03", "SKR04"] as const)("%s/soll: teils verrechnet, teils erstattet, Verrechnung mit früherem Datum neu gebucht", async (kontenrahmen) => {
+    await firma(u, { kontenrahmen, versteuerung: "soll" });
+    const id = await rechnung(undefined, "2025-11-01");
+    const korrekturId = await korrektur(id, "2025-11-10");
+    await zahle(id, 120_700, "2025-11-20");
+    const verrechnung = await verrechne(id, korrekturId, 5_000, "2025-12-20");
+    await zahle(korrekturId, -5_700, "2025-12-20");
+    await ausbuchen("skonto", id, 4_000, "2025-12-21");
+    const vorher = await einnahmen(2025);
+    expect(vorher).toEqual({ einnahmenSteuerpflichtig: 96_621, vereinnahmteUst: 18_379 });
+    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-01-15", "falsches Datum");
+    await verrechne(id, korrekturId, 5_000, "2025-12-05");
+    expect([await einnahmen(2025), await einnahmen(2026)]).toEqual([vorher, {}]);
+  });
+
   // Mit 50,00 € bleibt nach der Korrektur ein Rest zu 7 %, und die Ausbuchung trägt beide Sätze
   it.each([10_000, 5_000])("Soll: Ausbuchung aufgehoben, Rechnung mit Korrektur über %i Cent storniert und erstattet: keine Einnahmen", async (netto) => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });

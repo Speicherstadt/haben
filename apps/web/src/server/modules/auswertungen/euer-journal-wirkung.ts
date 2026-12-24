@@ -90,6 +90,8 @@ export interface EuerLauf {
   gebuchtVon: { invoice: Map<string, Buchung[]>; document: Map<string, Buchung[]> };
   ausgleicheVon: Map<string, Buchung[]>;
   verrechnungenVon: Map<string, RechnungsVerrechnung[]>;
+  /** Je Gegenrechnung die Rechnungen, mit denen sie verrechnet ist oder war */
+  verrechnetMit: Map<string, string[]>;
   korrekturVon: Map<string, KorrekturUndAusbuchung>;
   /** Je Storno, dessen Rechnung verrechnet war oder bei Soll eine Korrektur und eine Ausbuchung hatte, diese Rechnung */
   stornierteVon: Map<string, string>;
@@ -161,7 +163,8 @@ function unbezahltBei(l: EuerLauf, id: string, rechnung: Ursprung, kontenrahmen:
   return (position) => {
     const davor = <T extends { position?: number }>(liste: readonly T[]) => liste.filter((e) => (e.position ?? 0) < position);
     const kosten: Rechnungskosten | undefined = rechnung.kosten && new Map();
-    const umstaende = { verrechnungen: davor(verrechnungen), kosten, korrektur: l.korrekturVon.get(id) };
+    const verrechnet = davor(verrechnungen).map((v) => ({ ...v, erstattungen: davor(v.erstattungen ?? []) }));
+    const umstaende = { verrechnungen: verrechnet, kosten, korrektur: l.korrekturVon.get(id) };
     const anteile = rechnungsAnteile(kr, zeilen, gesamt, davor(l.ausgleicheVon.get(id) ?? []), umstaende);
     return imKontenrahmen(kontenrahmen, unbezahlterTeil({ ...rechnung, kosten }, anteile));
   };
@@ -300,9 +303,9 @@ function kostenDesZahlungsereignisses(u: Ursprung, id: string, beitrag: EuerAusJ
   return beitrag;
 }
 
-/** Was eine Zahlung, Ausbuchung oder Verrechnung zu einer Rechnung bewirkt: ihr Anteil an deren Zeilen */
+/** Was eine Zahlung, Ausbuchung oder Verrechnung zu einer Rechnung bewirkt, oder die Erstattung ihrer Korrektur: ihr Anteil an deren Zeilen */
 async function wirkungAufRechnung(l: EuerLauf, b: Buchung, rechnungId: string, summe: EuerAusJournal): Promise<EuerAusJournal> {
-  const ohneZufluss = b.sourceType === "verrechnung" || istAusbuchung(b.kontenrahmen, b.zeilen);
+  const ohneZufluss = l.zielVon.get(b.sourceId)?.invoiceId !== rechnungId || b.sourceType === "verrechnung" || istAusbuchung(b.kontenrahmen, b.zeilen);
   const u = await ursprungVon(l, "invoice", rechnungId, b.kontenrahmen);
   if (u.hinweis) return ohneZufluss ? summe : mitHinweis(summe, u, "sonstigeEinnahmen");
   // Storniert: nichts mehr offen, Zahlung und Gegenbuchung heben sich auf
@@ -316,8 +319,14 @@ async function wirkungAufRechnung(l: EuerLauf, b: Buchung, rechnungId: string, s
   return euerAusZeilen(u.kontenrahmen, zeilen, u.herkunft, summe, kleinunternehmer, false, kosten !== undefined);
 }
 
-/** Was eine Buchung in der EÜR bewirkt */
+/** Was eine Buchung in der EÜR bewirkt, die Erstattung einer Korrektur auch bei der Rechnung, mit der jene verrechnet ist oder war */
 export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> {
+  const summe = await wirkungDerBuchung(l, b);
+  for (const rechnungId of l.verrechnetMit.get(l.zielVon.get(b.sourceId)?.invoiceId ?? "") ?? []) await wirkungAufRechnung(l, b, rechnungId, summe);
+  return summe;
+}
+
+async function wirkungDerBuchung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> {
   const summe = leereEuerAusJournal(l.mitKonten);
   // Freigabe zum Leistungsdatum (#693): nur eine Umbuchung vom Zwischenkonto auf die Vorsteuer, kein Abfluss
   if (b.sourceType === "freigabe") return summe;
