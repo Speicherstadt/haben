@@ -29,7 +29,11 @@ describe("Gruppenentscheidung im SSO-Modus", () => {
   });
 
   it("liest genau den konfigurierten Claim und wertet keinen Pfad aus", () => {
-    expect(decideRole({ "haben.gruppen": ["haben-inhaber"] }, { ...config, claim: "haben.gruppen" })).toEqual({ ok: true, role: "inhaber", groups: ["haben-inhaber"] });
+    expect(decideRole({ "haben.gruppen": ["haben-inhaber"] }, { ...config, claim: "haben.gruppen" })).toEqual({
+      ok: true,
+      role: "inhaber",
+      groups: ["haben-inhaber"],
+    });
     expect(decideRole({ haben: { gruppen: ["haben-inhaber"] } }, { ...config, claim: "haben.gruppen" })).toEqual({ ok: false, reason: "fehlt" });
     // Geerbte Eigenschaften sind keine Claims
     expect(decideRole(Object.create({ groups: ["haben-inhaber"] }), config)).toEqual({ ok: false, reason: "fehlt" });
