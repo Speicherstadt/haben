@@ -114,6 +114,7 @@ export * from "./liquiditaet-lohnabgaben.ts";
 export * from "./liquiditaet-momentaufnahme.ts";
 export * from "./liquiditaet-nachzahlung.ts";
 export * from "./liquiditaet-steuern.ts";
+export * from "./liquiditaet-szenario.ts";
 export * from "./liquiditaet-skonto.ts";
 export * from "./afa.ts";
 export * from "./afa-sonder.ts";

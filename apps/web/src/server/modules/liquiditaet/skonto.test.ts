@@ -128,7 +128,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Verbindlichkeiten zum S
       expect(kurz(mit.filter((p) => p.quelle.id !== skonto))).toEqual(kurz(ohne.filter((p) => p.quelle.id !== skonto)));
 
       // Die Vorsteuerkorrektur erhöht die geschätzte Zahllast, bei Ist wie bei Soll
-      const summe = async (liste: typeof mit) => (await umsatzsteuer.umsatzsteuerPostenLaden(k, liste)).reduce((s, p) => s + wirkung(p), 0);
+      const summe = async (liste: typeof mit) => (await umsatzsteuer.ladeUmsatzsteuer(k))(liste).reduce((s, p) => s + wirkung(p), 0);
       expect((await summe(mit)) - (await summe(ohne))).toBe(-63);
 
       // Nach Ablauf aller Stufen bleibt die Fälligkeit
