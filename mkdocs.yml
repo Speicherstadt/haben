@@ -103,6 +103,7 @@ nav:
       - Anlagen und AfA: anlagen.md
   - Bank:
       - Bankimport und Abgleich: bank.md
+      - Kontoauszüge als Datei: bank-kontoauszuege.md
       - Zahlungsdienstleister:
           - Alle Anbieter: bank-zahlungsdienstleister.md
           - eBay-Kontolöschungen: bank-ebay-kontoloeschungen.md

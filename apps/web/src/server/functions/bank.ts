@@ -71,13 +71,15 @@ export const getBankOverview = createServerFn({ method: "GET" })
       bewegung: z.enum(["zugang", "abgang"]).optional(),
       /** Nur Umsätze mit offenem Duplikatsverdacht (#2589) */
       dublette: z.literal(true).optional(),
+      /** Nur Umsätze, die auf keinem Kontoauszug stehen (#2546) */
+      ohneauszug: z.literal(true).optional(),
       /** „Zahlung von Hand eintragen“ von einer Rechnung oder einem Beleg aus (#1867) */
       rechnung: z.uuid().optional(),
       beleg: z.uuid().optional(),
     }),
   )
   .handler(async ({ data }) => {
-    const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette };
+    const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette, ohneAuszug: data.ohneauszug };
     const [accounts, company] = await Promise.all([listAccounts(), loadCompany()]);
     const gewaehlt = data.umsatz ? await transactionDetail(data.umsatz) : null;
     const { shown, allAccounts, adresseAlle } = kontowahl(accounts, data.konto, gewaehlt?.transaction.bankAccountId);

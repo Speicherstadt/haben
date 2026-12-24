@@ -24,6 +24,16 @@ export { runDueVividSyncs, vividAbrufen } from "./vivid-abruf.ts";
 export { type FintsSchritt, vorgangFortsetzen as fintsFortsetzen, vorgangVerwerfen as fintsVerwerfen } from "./fints-vorgang.ts";
 export { BankError, KontoWaehlenError } from "./bank-error.ts";
 export {
+  auszugAendern,
+  auszugAendernSchema,
+  auszugAnlegen,
+  auszugAnlegenSchema,
+  auszugFestschreiben,
+  auszugLoeschen,
+  auszugStornieren,
+} from "./kontoauszug.ts";
+export { type Auszug, auszugDatei, auszugKandidaten, auszugListe, auszugZumUmsatz } from "./kontoauszug-lesen.ts";
+export {
   accountSchema,
   accountSettingsSchema,
   createAccount,

@@ -13,7 +13,7 @@ import { betriebeDerPositionen } from "./beleg-betriebe.ts";
 import { pruefeBuchungsreife } from "./buchungsreife.ts";
 import { documentInputSchema, type DocumentInput } from "./beleg-schema.ts";
 import { resolveRate } from "./kurs.ts";
-import type { DocumentAmount } from "./documents.ts";
+import type { Document, DocumentAmount } from "./documents.ts";
 import { type Belegposition, belegKategorie } from "./positionen.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 
@@ -44,6 +44,8 @@ export type Buchungsvorschau =
 /** Beträge und Positionen eines gespeicherten Belegs, mit denen das Buchen rechnet */
 type Gespeichert = { amounts: DocumentAmount[]; positionen: Belegposition[] };
 
+const kursAmBeleg = ({ exchangeRate, exchangeRateSource, exchangeRateDate }: Document) => ({ exchangeRate, exchangeRateSource, exchangeRateDate });
+
 /** Mit `gespeichert` (REST-API) zum gespeicherten Beleg statt zum Formular, das Haben beim Speichern neu auf den Cent verteilt */
 export async function buchungsvorschau(id: string, input: DocumentInput, gespeichert?: Gespeichert): Promise<Buchungsvorschau> {
   const parsed = documentInputSchema.safeParse(input);
@@ -65,7 +67,8 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
           abrechnung: _abrechnungEingabe,
           ...fields
         } = parsed.data;
-        const rate = await resolveRate(tx, parsed.data, previous, (await loadCompany(tx)).tageskurs);
+        // Zum gespeicherten Beleg gehört der Kurs, mit dem seine Beträge gerechnet sind; mit ihm bucht auch bookDocumentIn
+        const rate = gespeichert ? kursAmBeleg(previous) : await resolveRate(tx, parsed.data, previous, (await loadCompany(tx)).tageskurs);
         // Abrechnung über einen Zeitraum (#3005): Die Positionen sind die Aufstellung der Kosten des Zeitraums, gebucht
         // wird die Differenz aus Aufwand und Zahlungen — dieselbe Rechnung wie beim Speichern (beleg-speichern.ts). Aus
         // den Positionen gerechnet zeigte die Vorschau die Kostensumme, mit den schon bezahlten Abschlägen doppelt.
