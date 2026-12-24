@@ -8,7 +8,7 @@ import { Belegansicht } from "./Belegansicht.tsx";
  * offene Karte zeigt ihr PDF nur als Überblendung.
  */
 export function useUebernahmeVorschau(heftet: boolean): DocumentPreview {
-  const preview = useDocumentPreview(FILE_PREVIEW);
+  const preview = useDocumentPreview(FILE_PREVIEW, heftet);
   return heftet ? preview : { ...preview, canPin: false, pinned: false };
 }
 
