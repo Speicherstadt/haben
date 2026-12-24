@@ -1,4 +1,4 @@
-import { planProblemImJahr, scheduleInput, scheduleOf } from "./asset-plan.ts";
+import { planDerAnlage, scheduleInput, scheduleOf, zaehltImJahr } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
 import {
   germanDay,
@@ -26,6 +26,7 @@ export { bookDepreciation } from "./assets-buchen.ts";
 import { elektroIssues, methodValues, switchToLinearProblem } from "./asset-methoden.ts";
 import { wertgrenzenDerAnlage } from "./asset-wertgrenzen.ts";
 import { datumGesperrt } from "./ledger.ts";
+import { activeOpenings } from "./eroeffnung.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
 import { privateUseIssues, privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
 import { documentInputVat, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
@@ -99,7 +100,8 @@ export function yearPlan(
   herabsetzung = 0,
 ) {
   const minderung = tax && wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat) === year ? herabsetzung : 0;
-  const row = scheduleOf(asset, year, { beginnMonat, tax, herabsetzung }).find((r) => r.year === year) ?? null;
+  const { schedule, fehler } = planDerAnlage(asset, year, { beginnMonat, tax, herabsetzung });
+  const row = schedule.find((r) => r.year === year) ?? null;
   const privateUse = privateUseForYear(asset, year, kleinunternehmer);
   const withdrawal = withdrawalForYear(asset, year, kleinunternehmer);
   const hasWork =
@@ -109,8 +111,8 @@ export function yearPlan(
         (privateUse && (privateUse.withdrawal !== 0 || privateUse.vat !== 0)) ||
         (withdrawal && withdrawal.value !== 0),
     );
-  const planProblem = planProblemImJahr(asset, year, { beginnMonat, tax, herabsetzung });
-  return { row, privateUse, withdrawal, hasWork, minderung, planProblem };
+  const afaPlanFehler = zaehltImJahr(asset, year, beginnMonat) ? fehler : null;
+  return { schedule, row, privateUse, withdrawal, hasWork, minderung, afaPlanFehler };
 }
 
 export async function bookedYears(ids: string[], q: Db | Tx = db): Promise<Map<string, number[]>> {
@@ -148,13 +150,12 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
     : new Map<string, number>();
   return assets.map((asset) => {
     const minderung = minderungen.get(asset.id) ?? 0;
-    const schedule = scheduleOf(asset, year, { beginnMonat, tax, herabsetzung: minderung });
-    const row = schedule.find((r) => r.year === year) ?? null;
+    const plan = yearPlan(asset, year, beginnMonat, kleinunternehmer, tax, minderung);
+    const { schedule, row } = plan;
     const first = schedule[0]?.year ?? wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat);
     // Nach dem Plan: Buchwert 0 bzw. vor Beginn kein Eintrag; zur Anzeige den Stand am Jahresende
     const closing = row?.closing ?? (year < first ? null : 0);
     const years = booked.get(asset.id) ?? [];
-    const plan = yearPlan(asset, year, beginnMonat, kleinunternehmer, tax, minderung);
     return {
       ...asset,
       steuerlicheAnschaffungskosten: asset.cost - minderung,
@@ -162,7 +163,7 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
       year: row,
       privateUseYear: privateUseAsBooked(plan.privateUse, gebucht.get(asset.id)),
       pending: plan.hasWork && !years.includes(year),
-      planProblem: plan.planProblem,
+      afaPlanFehler: plan.afaPlanFehler,
       closing,
       bookedYears: years.sort((a, b) => a - b),
       editable: years.length === 0 && asset.openingEntryId === null,
@@ -335,12 +336,17 @@ export async function deleteAsset(actor: string, id: string): Promise<void> {
 }
 
 /**
- * Ob das Wirtschaftsjahr keine Buchung mehr annimmt, etwa abgeschlossen oder vor der Eröffnung beim Wechsel zur Bilanz.
- * Offene AfA darin sperrt die späteren Jahre nicht (bookDepreciation und afaBuchenStand); offen angezeigt bleibt sie.
+ * Ob offene AfA bzw. Privatnutzung der Anlage in diesem Wirtschaftsjahr die späteren Jahre aufhält (bookDepreciation und
+ * afaBuchenStand). Ein Jahr, das keine Buchung mehr annimmt (abgeschlossen, vor der Eröffnung beim Wechsel zur Bilanz), tut
+ * das nicht; offen angezeigt bleibt es. Steht aber noch die Eröffnungsbuchung der Anlage aus, doch: bookOpening buchte sie
+ * sonst auf den gesperrten Tag.
  */
-export async function afaJahrGesperrt(q: Db | Tx, company: Company, year: number): Promise<boolean> {
+export async function afaJahrHaeltAuf(q: Db | Tx, company: Company, asset: Asset, year: number): Promise<boolean> {
   const { bis } = wirtschaftsjahr(year, { beginnMonat: company.wirtschaftsjahrBeginn })!;
-  return (await datumGesperrt(q, company, bis)) !== null;
+  if ((await datumGesperrt(q, company, bis)) === null) return true;
+  if (!asset.openingDate || asset.openingEntryId || !asset.openingBookValue) return false;
+  // In der Eröffnung aus dem DATEV-Stapel steht die Anlage schon (stapelOpeningCovering), dann bucht bookOpening nichts
+  return !(await activeOpenings(q)).some((o) => o.ausStapel && o.date > asset.acquisitionDate);
 }
 
 /** Ab wann sich die AfA eines Wirtschaftsjahres buchen lässt: ab dem Ersten seines letzten Monats (#2880) */

@@ -12,8 +12,8 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
-import { accountName, ledgerRangeDerFirma, listAssets, offeneAfa, planFehler, saldenliste } from "../buchhaltung/index.ts";
-import { planFehlerText } from "../../../lib/offene-afa.ts";
+import { accountName, ledgerRangeDerFirma, iabAnlagenUeberleitungen, offeneAfa, afaPlanFehlerListe, saldenliste } from "../buchhaltung/index.ts";
+import { afaPlanFehlerText } from "../../../lib/offene-afa.ts";
 import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
@@ -43,7 +43,7 @@ export interface JahresabschlussStatus {
 
 /** Was vor dem Abschluss noch zu buchen ist; dieselben Fragen wie beim Jahreswechsel der Firmendaten */
 async function openWork(year: number, wj: Wirtschaftsjahr, q: Db | Tx, land: Bundesland | null): Promise<AbschlussHinweis[]> {
-  const { anlagen: pendingAssets, fahrzeuge } = await offeneAfa(year, q);
+  const { anlagen: pendingAssets, fahrzeuge, afaPlanFehler = [] } = await offeneAfa(year, q);
   const [documents] = await q
     .select({ n: count() })
     .from(schema.documents)
@@ -60,8 +60,9 @@ async function openWork(year: number, wj: Wirtschaftsjahr, q: Db | Tx, land: Bun
   const issues: AbschlussHinweis[] = [];
   if (pendingAssets > 0)
     issues.push({ tone: "fehler", text: `AfA ${year} fehlt für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}.`, afa: true });
-  const unberechenbar = planFehler(await listAssets(year, q));
-  if (unberechenbar.length > 0) issues.push({ tone: "fehler", text: planFehlerText(unberechenbar) });
+  // Mit den Steuerplänen der Überleitung: An ihnen hängt die Körperschaftsteuer (iabAnlagenGewinn)
+  const mitSteuerplan = [...new Set([...afaPlanFehler, ...afaPlanFehlerListe(await iabAnlagenUeberleitungen(year, q))])];
+  if (mitSteuerplan.length > 0) issues.push({ tone: "fehler", text: afaPlanFehlerText(mitSteuerplan) });
   if (fahrzeuge > 0)
     issues.push({ tone: "fehler", text: `Privatnutzung ${year} fehlt für ${fahrzeuge === 1 ? "ein Fahrzeug" : `${fahrzeuge} Fahrzeuge`}.`, afa: true });
   if (unbooked > 0) {

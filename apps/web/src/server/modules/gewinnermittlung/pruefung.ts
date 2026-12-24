@@ -2,7 +2,7 @@ import { ACCOUNTS, carriesForward, isEinzelunternehmen, isPrivateAccount, posten
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { type Company, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
-import { offeneAfaText } from "../../../lib/offene-afa.ts";
+import { afaPlanFehlerText, offeneAfaText } from "../../../lib/offene-afa.ts";
 import { offeneAfa } from "../buchhaltung/index.ts";
 import { euerAbgegebeneJahre } from "../auswertungen/index.ts";
 import { GewinnermittlungError } from "./eingabe.ts";
@@ -42,6 +42,7 @@ export async function einstiegHindernisse(q: Db | Tx, firma: Company, input: Beg
       hinweise.push(`Das letzte EÜR-Jahr ${year - 1} ist noch offen: zuerst die EÜR-Abgabe vermerken oder das Jahr abschließen.`);
     const offen = await offeneAfa(year - 1, q);
     if (offen.anlagen + offen.fahrzeuge > 0) hinweise.push(`Für ${offeneAfaText(offen)} ist die AfA bzw. Privatnutzung des Vorjahres noch nicht gebucht.`);
+    if (offen.afaPlanFehler) hinweise.push(afaPlanFehlerText(offen.afaPlanFehler));
   }
   return hinweise;
 }

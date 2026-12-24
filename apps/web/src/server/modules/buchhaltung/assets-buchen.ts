@@ -18,11 +18,11 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { loadCostCenterCodes, type CostCenterCodes } from "../kostenstellen/index.ts";
-import { planFehler } from "./asset-plan.ts";
+import { afaPlanFehlerListe } from "./asset-plan.ts";
 import { kleinunternehmerByYear, kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
-import { afaBuchbarAb, afaJahrGesperrt, type Asset, AssetUserError, canBookYear, yearPlan } from "./assets.ts";
+import { afaBuchbarAb, afaJahrHaeltAuf, type Asset, AssetUserError, canBookYear, yearPlan } from "./assets.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { planFehlerText } from "../../../lib/offene-afa.ts";
+import { afaPlanFehlerText } from "../../../lib/offene-afa.ts";
 import { stapelOpeningCovering } from "./eroeffnung.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { bookVehicleYear, vehiclesTodo } from "./leased-vehicles-buchen.ts";
@@ -38,44 +38,39 @@ type Books = Awaited<ReturnType<typeof openBooks>>;
 type YearPlan = ReturnType<typeof yearPlan>;
 
 /**
- * Was im Jahr zu buchen ist, und Anlagen mit ungebuchten früheren Jahren (für die Meldung), ohne die gesperrten
- * (afaJahrGesperrt). Auch frühere Jahre mit ihrem
- * Kleinunternehmer-Status: Beim Fahrrad hängt allein an der Umsatzsteuer, ob dort etwas zu buchen war (#530).
+ * Was im Jahr zu buchen ist, Anlagen mit nicht berechenbarem Plan, und Anlagen mit ungebuchten früheren Jahren (für die
+ * Meldung), soweit sie aufhalten (afaJahrHaeltAuf). Auch frühere Jahre mit ihrem Kleinunternehmer-Status: Beim Fahrrad hängt
+ * allein an der Umsatzsteuer, ob dort etwas zu buchen war (#530).
  */
-function todoOfYear(
+async function todoOfYear(
+  tx: Tx,
+  books: Books,
   assets: Asset[],
   done: Set<string>,
   year: number,
   kleinunternehmer: Awaited<ReturnType<typeof kleinunternehmerByYear>>,
   tax: boolean,
   minderungen: Map<string, number>,
-  beginnMonat: number,
-  gesperrt: ReadonlySet<number>,
 ) {
+  const beginnMonat = books.wirtschaftsjahrBeginn;
   const missing: string[] = [];
-  const unberechenbar: { name: string; planProblem: string | null }[] = [];
+  const mitFehler: { name: string; afaPlanFehler: string | null }[] = [];
   const todo: { asset: Asset; plan: YearPlan }[] = [];
   for (const asset of assets) {
     const minderung = minderungen.get(asset.id) ?? 0;
     const start = wirtschaftsjahrNummer(asset.openingDate ?? asset.acquisitionDate, beginnMonat);
     const earlier: number[] = [];
-    for (let y = start; y < year; y++)
-      if (!gesperrt.has(y) && yearPlan(asset, y, beginnMonat, kleinunternehmer(y), tax, minderung).hasWork && !done.has(`${asset.id}|${y}`)) earlier.push(y);
+    for (let y = start; y < year; y++) {
+      const offen = yearPlan(asset, y, beginnMonat, kleinunternehmer(y), tax, minderung).hasWork && !done.has(`${asset.id}|${y}`);
+      if (offen && (await afaJahrHaeltAuf(tx, books, asset, y))) earlier.push(y);
+    }
     if (earlier.length > 0) missing.push(`${asset.name} (${earlier.join(", ")})`);
     const plan = yearPlan(asset, year, beginnMonat, kleinunternehmer(year), tax, minderung);
     if (done.has(`${asset.id}|${year}`)) continue;
-    if (plan.planProblem) unberechenbar.push({ name: asset.name, planProblem: plan.planProblem });
+    if (plan.afaPlanFehler) mitFehler.push({ name: asset.name, afaPlanFehler: plan.afaPlanFehler });
     if (plan.hasWork) todo.push({ asset, plan });
   }
-  return { missing, unberechenbar, todo };
-}
-
-/** Die gesperrten Jahre (afaJahrGesperrt) vor `year`, ab dem ersten Jahr einer Anlage */
-async function gesperrteJahre(tx: Tx, books: Books, assets: Asset[], year: number): Promise<Set<number>> {
-  const erstes = Math.min(year, ...assets.map((a) => wirtschaftsjahrNummer(a.openingDate ?? a.acquisitionDate, books.wirtschaftsjahrBeginn)));
-  const gesperrt = new Set<number>();
-  for (const y of Array.from({ length: year - erstes }, (_, i) => erstes + i)) if (await afaJahrGesperrt(tx, books, y)) gesperrt.add(y);
-  return gesperrt;
+  return { missing, mitFehler, todo };
 }
 
 /**
@@ -250,11 +245,10 @@ export async function bookDepreciationInTx(
         tx,
       )
     : new Map<string, number>();
-  const gesperrt = await gesperrteJahre(tx, books, assets, year);
-  const { missing, unberechenbar, todo } = todoOfYear(assets, done, year, kleinunternehmer, tax, minderungen, books.wirtschaftsjahrBeginn, gesperrt);
+  const { missing, mitFehler, todo } = await todoOfYear(tx, books, assets, done, year, kleinunternehmer, tax, minderungen);
   // Ganz abbrechen: Sonst fehlte die AfA dieser Anlage, ohne dass es jemand merkt (#3922)
-  if (unberechenbar.length > 0) {
-    throw new AssetUserError(`${planFehlerText(planFehler(unberechenbar))} Bis dahin bucht Haben für ${year} keine AfA.`);
+  if (mitFehler.length > 0) {
+    throw new AssetUserError(`${afaPlanFehlerText(afaPlanFehlerListe(mitFehler))} Bis dahin bucht Haben für ${year} keine AfA.`);
   }
   const vehicles = await vehiclesTodo(tx, year, kleinunternehmer(year));
   missing.push(...vehicles.missing);

@@ -3,8 +3,8 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { type Company, loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { withdrawalForYear } from "./asset-entnahme.ts";
 import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
-import { afaJahrGesperrt, bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear } from "./assets.ts";
-import { scheduleOf } from "./asset-plan.ts";
+import { afaJahrHaeltAuf, bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear } from "./assets.ts";
+import { afaPlanFehlerFeld, planDerAnlage, scheduleOf, zaehltImJahr } from "./asset-plan.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import type { AfaBuchenStand } from "../../../lib/offene-afa.ts";
 import { listLeasedVehicles, pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
@@ -97,9 +97,17 @@ export async function pendingDepreciation(today: string): Promise<{ year: number
   return result;
 }
 
-/** Was „AfA … buchen“ im Jahr noch bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085) */
-export async function offeneAfa(year: number, q: Db | Tx = db): Promise<{ anlagen: number; fahrzeuge: number }> {
-  return { anlagen: (await listAssets(year, q)).filter((a) => a.pending).length, fahrzeuge: await pendingLeasedVehicles(year, q) };
+/**
+ * Was „AfA … buchen“ im Jahr noch bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085). `afaPlanFehler` nennt die
+ * Anlagen, deren Plan sich nicht rechnen lässt; sie zählen nicht mit (#3922).
+ */
+export async function offeneAfa(year: number, q: Db | Tx = db): Promise<{ anlagen: number; fahrzeuge: number; afaPlanFehler?: string[] }> {
+  const anlagen = await listAssets(year, q);
+  return {
+    anlagen: anlagen.filter((a) => a.pending).length,
+    fahrzeuge: await pendingLeasedVehicles(year, q),
+    ...afaPlanFehlerFeld(anlagen),
+  };
 }
 
 type Anlagen = Awaited<ReturnType<typeof listAssets>>;
@@ -137,8 +145,8 @@ export async function afaBuchenStand(
 /**
  * Ob in einem Jahr vor `year` noch AfA oder Privatnutzung offen ist, ab dem ersten Jahr einer Anlage bzw. eines Fahrzeugs.
  * Dieselbe Bedingung wie die Meldung „Zuerst … früherer Jahre buchen“ in bookDepreciation (todoOfYear, vehiclesTodo):
- * `pending` aus listAssets und listLeasedVehicles ist Arbeit im Jahr, die nicht gebucht ist; AfA in gesperrten Jahren
- * zählt nicht (afaJahrGesperrt).
+ * `pending` aus listAssets und listLeasedVehicles ist Arbeit im Jahr, die nicht gebucht ist; bei Anlagen zählt sie, soweit
+ * sie aufhält (afaJahrHaeltAuf).
  */
 async function fruehereJahreOffen(year: number, anlagen: Anlagen, fahrzeuge: Fahrzeuge, company: Company, q: Db | Tx): Promise<boolean> {
   const beginnMonat = company.wirtschaftsjahrBeginn;
@@ -147,8 +155,8 @@ async function fruehereJahreOffen(year: number, anlagen: Anlagen, fahrzeuge: Fah
   const erstesJahr = Math.min(year, ...anlagen.map((a) => jahr(a.openingDate ?? a.acquisitionDate)), ...fahrzeuge.map((v) => jahr(v.leaseStart)));
   // Vom Vorjahr rückwärts bis zum ersten Jahr; die Abfragen nacheinander, damit das erste offene Jahr den Rest spart
   for (const y of Array.from({ length: year - erstesJahr }, (_, i) => year - 1 - i)) {
-    const { anlagen: a, fahrzeuge: f } = await offeneAfa(y, q);
-    if (f > 0 || (a > 0 && !(await afaJahrGesperrt(q, company, y)))) return true;
+    if ((await pendingLeasedVehicles(y, q)) > 0) return true;
+    for (const asset of (await listAssets(y, q)).filter((a) => a.pending)) if (await afaJahrHaeltAuf(q, company, asset, y)) return true;
   }
   return false;
 }
@@ -165,7 +173,7 @@ export async function iabAnlagenUeberleitungen(year: number, q: Db | Tx = db) {
     const minderung = minderungen.get(asset.id) ?? 0;
     if (!minderung && !asset.specialDepreciation.some(({ amount }) => amount > 0)) return [];
     const handelsplan = scheduleOf(asset, year, { beginnMonat });
-    const steuerplan = scheduleOf(asset, year, { beginnMonat, tax: true, herabsetzung: minderung });
+    const { schedule: steuerplan, fehler } = planDerAnlage(asset, year, { beginnMonat, tax: true, herabsetzung: minderung });
     const handel = handelsplan.find((row) => row.year === year);
     const steuer = steuerplan.find((row) => row.year === year);
     if (!handel && !steuer) return [];
@@ -174,6 +182,9 @@ export async function iabAnlagenUeberleitungen(year: number, q: Db | Tx = db) {
       {
         asset,
         steuerplan,
+        // Ohne ihn wären Abweichung und Steuerwerte falsch: E-Bilanz und Jahresabschluss melden den Grund
+        name: asset.name,
+        afaPlanFehler: zaehltImJahr(asset, year, beginnMonat) ? fehler : null,
         sonderAfa: steuer?.specialDepreciation ?? 0,
         steuerlicheAnschaffungskosten: asset.cost - minderung,
         differenz: iabAnlagenueberleitung(handel ?? leer, steuer ?? leer),

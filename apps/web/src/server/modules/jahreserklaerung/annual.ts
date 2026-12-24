@@ -11,7 +11,7 @@ import {
   jahrespauschaleBetrag,
   listAssets,
   pendingLeasedVehicles,
-  planProbleme,
+  afaPlanFehlerFeld,
   tagespauschaleAusschluss,
 } from "../buchhaltung/index.ts";
 import { kleinunternehmerForYear, missingAnnualFields, loadCompany, versteuerungForYear, type CompanyField } from "../stammdaten/index.ts";
@@ -80,7 +80,7 @@ export async function euerYear(year: number, betrieb?: string): Promise<EuerYear
     jahrespauschale: pauschaleArbeitszimmer,
     anlagen,
     pendingAssets,
-    ...planProbleme(assets),
+    ...afaPlanFehlerFeld(assets),
     pendingVehicles,
     offeneIabPruefungen: iab.offeneIabPruefungen,
     offeneIabReste: iab.offeneIabReste,

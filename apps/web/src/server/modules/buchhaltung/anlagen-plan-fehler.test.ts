@@ -31,7 +31,9 @@ describe.skipIf(!testDatabaseUrl)("Nicht berechenbarer Abschreibungsplan (Postgr
   });
 
   async function reset(rechtsform: "einzelunternehmen" | "gmbh" = "einzelunternehmen") {
-    await leeren(sql)`truncate audit_log, audit_chain, year_closings, asset_depreciations, assets, journal_lines, journal_entries, company cascade`;
+    await leeren(
+      sql,
+    )`truncate audit_log, audit_chain, accounting_transitions, year_closings, asset_depreciations, assets, journal_lines, journal_entries, betriebe, company cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, rechtsform)
       values (1, 'Testfirma', 'ist', 'SKR03', 'BY', ${rechtsform})`;
   }
@@ -84,8 +86,61 @@ describe.skipIf(!testDatabaseUrl)("Nicht berechenbarer Abschreibungsplan (Postgr
     await anlage("Kaputt weg", null, "2023-01-01", "2025-05-01");
     await anlage("Kaputt später", null, "2027-01-01");
     expect(await euerTexte(2026)).toEqual([]);
-    expect((await assets.listAssets(2026)).map((a) => a.planProblem)).toEqual([null, null, null, null, null]);
+    expect((await assets.listAssets(2026)).map((a) => a.afaPlanFehler)).toEqual([null, null, null, null, null]);
     await sql`delete from assets where name in ('Alt', 'Weg')`;
     expect(await assets.bookDepreciation(actor, 2026, heute)).toEqual({ booked: 1, vehicles: 0 });
+  });
+
+  /** Lineare Anlage, deren steuerlicher Plan an einer Sonder-AfA außerhalb des Zeitraums scheitert, der handelsrechtliche nicht */
+  const sonderAfaZuSpaet = () =>
+    sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, special_depreciation)
+      values ('Spät', 'sonstiges', 'linear', '0490', '2026-03-01', 120000, 60, ${JSON.stringify([{ year: 2040, amount: 100 }])}::text::jsonb)`;
+
+  it("GmbH: ein nicht berechenbarer Steuerplan hält die handelsrechtliche AfA nicht auf, E-Bilanz und Abschluss melden ihn", async () => {
+    await reset("gmbh");
+    await sonderAfaZuSpaet();
+    expect(await assets.bookDepreciation(actor, 2026, heute)).toEqual({ booked: 1, vehicles: 0 });
+    const fehler = expect.arrayContaining([expect.objectContaining({ tone: "fehler", text: expect.stringContaining("„Spät“: ") })]);
+    expect((await ebilanz.ebilanzDaten(2026, await stammdaten.loadCompany())).issues).toEqual(fehler);
+    expect(await abschluss.jahresabschluss(2026, heute)).toMatchObject({ issues: fehler });
+  });
+
+  const fehlerMitGrund = expect.arrayContaining([expect.objectContaining({ tone: "fehler", text: expect.stringContaining(grund) })]);
+
+  it("Gewinn für die Einkommensteuer meldet sie", async () => {
+    await reset();
+    await anlage("Kaputt", null);
+    expect((await jahre.annualOverview(2026, heute)).est!.issues).toEqual(fehlerMitGrund);
+  });
+
+  it("Anlage EÜR je Betrieb meldet sie beim Betrieb der Anlage", async () => {
+    await reset();
+    await sql`update company set mehrere_betriebe = true`;
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by) values ('Lehre', 'selbstaendig', true, 'test')`;
+    await anlage("Kaputt", null);
+    const { betriebe } = (await jahre.annualOverview(2026, heute)).euer;
+    expect(betriebe!.map((b) => b.issues)).toEqual([fehlerMitGrund]);
+  });
+
+  it("Einzelunternehmen mit Bilanz: der Gewinn für die Einkommensteuer meldet sie", async () => {
+    await reset();
+    // Die Datenbank nimmt den Bilanzstart nur zusammen mit der Eröffnung an
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test:Bilanz', true)`;
+      await tx`insert into accounting_transitions (year, kind, balances, corrections) values (2026, 'direkt', '[]', '[]')`;
+      await tx`update company set bilanz_ab_jahr = 2026, bilanz_einstieg = 'direkt'`;
+    });
+    await anlage("Kaputt", null);
+    expect((await jahre.annualOverview(2026, heute)).est!.issues).toEqual(fehlerMitGrund);
+  });
+
+  it("vor dem Wechsel zur Bilanz wird sie gemeldet", async () => {
+    await reset();
+    await anlage("Kaputt", null);
+    const { einstiegHindernisse } = await import("../gewinnermittlung/pruefung.ts");
+    const { db } = await import("../../db/index.ts");
+    expect(await einstiegHindernisse(db, await stammdaten.loadCompany(), { year: 2027, kind: "wechsel" }, "2027-02-01")).toContainEqual(
+      expect.stringContaining(grund),
+    );
   });
 });

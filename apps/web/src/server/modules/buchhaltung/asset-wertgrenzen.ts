@@ -12,22 +12,15 @@ import { type Company, kleinunternehmerHistory } from "../stammdaten/index.ts";
 interface GrenzAnlage {
   method: AssetMethod;
   acquisitionDate: string;
-  cost: Cents;
   kost1Id?: string | null | undefined;
-  documentId?: string | null;
-  documentAssetNumber?: number | null;
 }
 
 /**
- * Meldungen zur Grenze für `betrag`: die Anschaffungskosten der Anlage, nach einem IAB die geminderten (§ 7g Abs. 2 Satz 3
- * EStG). Mit Beleg zählt sein Netto, anteilig zum Betrag. Ohne Beleg ohne Vorsteuerabzug reicht es, wenn der Betrag selbst
- * oder der Betrag ohne 19 % Umsatzsteuer in die Grenzen passt: Ob er sie enthält, weiß Haben dort nicht.
+ * Meldungen zur Grenze für `betrag` einer Anlage ohne Beleg: ihre Anschaffungskosten, nach einem IAB die geminderten (§ 7g
+ * Abs. 2 Satz 3 EStG). Ohne Vorsteuerabzug reicht es, wenn der Betrag selbst oder der Betrag ohne 19 % Umsatzsteuer in die
+ * Grenzen passt: Ob er sie enthält, weiß Haben dort nicht.
  */
 export async function wertgrenzenDerAnlage(q: Db | Tx, company: Company, anlage: GrenzAnlage, betrag: Cents): Promise<string[]> {
-  if (anlage.documentId) {
-    const netto = await belegNetto(q, anlage.documentId, anlage.documentAssetNumber ?? 1);
-    return wertgrenzenIssues(anlage.method, Math.round((betrag * netto) / anlage.cost));
-  }
   const issues = wertgrenzenIssues(anlage.method, betrag);
   if (issues.length === 0 || (await mitVorsteuerabzug(q, company, anlage))) return issues;
   return wertgrenzenIssues(anlage.method, Math.round((betrag * 100) / 119));
@@ -50,7 +43,7 @@ async function betriebDerKost1(q: Db | Tx, kost1Id: string | null): Promise<Posi
 }
 
 /** Netto der Anlage am Beleg wie beim Buchen (anlagenIssues): bei mehreren Anlagen ihre Positionen, sonst der Beleg */
-async function belegNetto(q: Db | Tx, documentId: string, assetNumber: number): Promise<Cents> {
+export async function belegNetto(q: Db | Tx, documentId: string, assetNumber: number): Promise<Cents> {
   const d = schema.documents;
   const [doc] = await q.select({ net: d.net, weitere: d.furtherAssets, abrechnung: d.abrechnung }).from(d).where(eq(d.id, documentId));
   if (!doc!.weitere?.length || doc!.abrechnung) return doc!.net;

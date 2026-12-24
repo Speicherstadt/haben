@@ -146,13 +146,21 @@ describe.skipIf(!testDatabaseUrl)("GWG und Sammelposten ohne Vorsteuerabzug (Pos
     expect(summe!.s).toBe(107_100);
   }, 60_000);
 
-  it("Umbenennen und Abgang einer Anlage aus dem Beleg prüfen die Grenze nicht erneut", async () => {
+  // 756 € netto bzw. 900 € netto, ohne Abzug 899,64 € bzw. 1.071 €; der Sammelposten läuft nach dem Abgang weiter: 1.071 € / 5 = 214,20 €
+  it.each([
+    ["gwg", 75_600, false, 0],
+    ["gwg", 75_600, true, 0],
+    ["sammelposten", 90_000, false, 21_420],
+    ["sammelposten", 90_000, true, 21_420],
+  ] as const)("Umbenennen und Abgang aus dem Beleg: %s, %d, schon gebucht: %s", async (method, net, gebuchtVorher, imFolgejahr) => {
     await reset();
-    const anlage = await gebucht("gwg", 75_600);
+    const anlage = await gebucht(method, net);
+    if (gebuchtVorher) await assets.bookDepreciation(actor, 2026, "2026-12-31");
     await expect(assets.updateAsset(actor, anlage.id, { name: "Bildschirm", disposalDate: "2027-03-01" })).resolves.toMatchObject({
       name: "Bildschirm",
       disposalDate: "2027-03-01",
     });
+    expect(await ausgabe(2027, method)).toBe(imFolgejahr);
   });
 
   it.each([true, false])("lehnt über der Netto-Grenze ab, mit Beleg und ohne (Kleinunternehmer: %s)", async (kleinunternehmer) => {
@@ -251,6 +259,36 @@ describe.skipIf(!testDatabaseUrl)("GWG und Sammelposten ohne Vorsteuerabzug (Pos
     await expect(zuordnen(anlage.id, 20_000)).rejects.toThrow("Sammelposten nur von 250,01 €");
   });
 
+  it("IAB mit zwei Anlagen an einem Beleg: es zählt das Netto der Anlage, nicht des Belegs", async () => {
+    await reset();
+    const id = await entwurf("sammelposten", 90_000);
+    const position = (net: number, assetNumber: number) => ({ category: "anlage", taxRate: 1900, net, assetNumber });
+    const { document } = (await documents.getDocument(id))!;
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Händler",
+        supplierUstId: "",
+        invoiceNumber: document.invoiceNumber,
+        documentDate: "2026-11-04",
+        dueDate: null,
+        payment: "privat",
+        note: "",
+        privateShare: 0,
+        reverseCharge: null,
+        asset: { name: "Automat", kind: "sonstiges", method: "linear", usefulLifeMonths: 60 },
+        furtherAssets: [{ name: "Pool", kind: "sonstiges", method: "sammelposten", usefulLifeMonths: null }],
+        amounts: [],
+        positions: [position(500_000, 1), position(90_000, 2)],
+      } as never),
+    );
+    await documents.bookDocument(actor, id);
+    const pool = (await assets.listAssets(2026)).find((a) => a.name === "Pool")!;
+    // 900 € netto, 1.071 € brutto; nach 100 € Herabsetzung 900 € × 971 / 1.071 = 815,97 € netto. Mit dem Netto des Belegs wären es 5.347 €
+    await expect(zuordnen(pool.id, 10_000)).resolves.toMatchObject({ herabsetzung: 10_000 });
+  });
+
   /** Sammelposten 900 € aus 2025, 2025 ist abgeschlossen und die AfA dafür nicht gebucht */
   async function abgeschlossen(acquisitionDate: string) {
     await sql`insert into assets (name, kind, method, account, acquisition_date, cost)
@@ -289,5 +327,53 @@ describe.skipIf(!testDatabaseUrl)("GWG und Sammelposten ohne Vorsteuerabzug (Pos
       values ('Pool', 'sonstiges', 'sammelposten', '0485', '2025-03-01', 90000)`;
     expect((await auswertung.afaBuchenStand(2026, "2026-12-31")).buchbar).toBe(false);
     await expect(assets.bookDepreciation(actor, 2026, "2026-12-31")).rejects.toThrow("Zuerst die AfA früherer Jahre buchen: Pool (2025).");
+  });
+
+  /** Lineare Anlage, die schon vor Haben angeschafft wurde, mit ausstehender Eröffnung am 01.01.2025 */
+  const uebernommen = (name: string, bookValue: number, kind = "sonstiges", privateUse: object | null = null) =>
+    sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, opening_date, opening_book_value, private_use)
+      values (${name}, ${kind}, 'linear', '0490', '2022-01-01', 120000, ${bookValue === 0 ? 36 : 60}, '2025-01-01', ${bookValue},
+        ${privateUse && JSON.stringify(privateUse)}::text::jsonb)`;
+
+  it("eine ausstehende Eröffnung in einem abgeschlossenen Jahr sperrt weiter und nennt die Anlage", async () => {
+    await reset({ kleinunternehmer: false, rechtsform: "gmbh" });
+    await sql`insert into assets (name, kind, method, account, acquisition_date, cost)
+      values ('Gesund', 'sonstiges', 'sammelposten', '0485', '2026-03-01', 90000)`;
+    await uebernommen("Falsch", 48_000);
+    await sql`insert into year_closings (year) values (2025)`;
+    expect((await auswertung.afaBuchenStand(2026, "2026-12-31")).buchbar).toBe(false);
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-31")).rejects.toThrow("Zuerst die AfA früherer Jahre buchen: Falsch (2025).");
+  });
+
+  it("ohne Restbuchwert gibt es nichts zu eröffnen: das abgeschlossene Jahr sperrt nicht", async () => {
+    await reset({ kleinunternehmer: false });
+    // Voll abgeschrieben, weiter privat genutzt: 2025 hat nur die Privatnutzung offen
+    await uebernommen("Wagen", 0, "kfz", { listPrice: 4_000_000, drive: "verbrenner", rate: 100, vat: true });
+    await sql`insert into year_closings (year) values (2025)`;
+    expect((await auswertung.afaBuchenStand(2026, "2026-12-31")).buchbar).toBe(true);
+    expect(await assets.bookDepreciation(actor, 2026, "2026-12-31")).toEqual({ booked: 1, vehicles: 0 });
+  });
+
+  it("enthält die Eröffnung aus dem DATEV-Stapel die Anlage, sperrt das Jahr davor nicht", async () => {
+    await reset({ kleinunternehmer: false });
+    await uebernommen("Stapel", 48_000);
+    const [file] = await sql<{ id: string }[]>`insert into archive_files (kind, year, filename, sha256, mime_type, size)
+      values ('datev', 2025, 'Buchungsstapel.csv', ${crypto.randomUUID()}, 'text/csv', 1) returning id`;
+    const { openBooks, post } = await import("./ledger.ts");
+    const { withActor } = await import("../../db/actor.ts");
+    await withActor(actor, async (tx) =>
+      post(tx, await openBooks(tx), {
+        date: "2026-01-01",
+        description: "Eröffnung aus dem Stapel",
+        sourceType: "eroeffnung",
+        sourceId: file!.id,
+        lines: [
+          { account: "0490", debit: 36_000, credit: 0, taxCode: null },
+          { account: "9000", debit: 0, credit: 36_000, taxCode: null },
+        ],
+      }),
+    );
+    expect((await auswertung.afaBuchenStand(2026, "2026-12-31")).buchbar).toBe(true);
+    expect(await assets.bookDepreciation(actor, 2026, "2026-12-31")).toEqual({ booked: 1, vehicles: 0 });
   });
 });
