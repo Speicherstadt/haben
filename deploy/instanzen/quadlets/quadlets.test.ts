@@ -200,6 +200,19 @@ describe("Der gemeinsame Caddy", () => {
     ]);
   });
 
+  it("hält die Basis nach dem Löschen der letzten Instanz bei Quadlets, auch zum Nachholen mit entfernen", async () => {
+    await neu();
+    await t.lauf("sperren", "firma1");
+    await t.lauf("export", "firma1", join(t.dir, "export"));
+    t.z.kaputt.add("podman exec haben-proxy-caddy caddy reload");
+    expect((await t.lauf("loeschen", "firma1", "--ja")).stderr).toContain("entfernen firma1");
+    t.z.kaputt.clear();
+    expect(await t.lauf("entfernen", "firma1")).toMatchObject({ status: 0, stderr: "" });
+    expect(t.z.netze.has("haben-proxy-firma1")).toBe(false);
+    expect((await t.lauf("neu", "firma2", "firma2.example.de", "--version", "9.0.0")).status).toBe(0);
+    expect(t.dateien()).toContain("haben-firma2-app.container");
+  });
+
   it("macht aus einem eigenen Caddyfile in proxy/ vor der ersten Instanz keine Basis mit Quadlets", async () => {
     t.schreiben(join(t.basis, "proxy", "Caddyfile"), "");
     await t.lauf("neu", "firma1", "firma1.example.de", "--version", "9.0.0", "--eigener-proxy");
