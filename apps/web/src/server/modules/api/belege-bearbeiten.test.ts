@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
   });
 
   async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
-    await leeren(sql)`truncate mcp_calls, mcp_tokens, allocations, bank_transactions, bank_imports, bank_accounts, cost_centers, journal_lines,
+    await leeren(sql)`truncate mcp_calls, mcp_tokens, allocations, bank_transactions, bank_imports, bank_accounts, cost_centers, assets, journal_lines,
       journal_entries, document_splits, document_amounts, documents, exchange_rates, year_closings, vat_returns, own_accounts, gbr_shares,
       gbr_partners, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen)
@@ -242,6 +242,37 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
       await belege.bookDocument(actor, id);
       expect((await send(t, "PATCH", `/belege/${id}`, { version: await version(t, id), note: "x" })).status).toBe(409);
       expect((await send(t, "PATCH", `/belege/${id}`, { note: "ohne Version" })).status).toBe(400);
+    });
+
+    it("bucht einen Beleg mit mehreren Anlagegütern und nennt jede entstandene Anlage (#1469)", async () => {
+      const t = await token(["belege:bearbeiten", "belege:buchen"]);
+      const id = await beleg();
+      const automat = { name: "Automat", kind: "sonstiges", method: "linear", usefulLifeMonths: 60 };
+      const leser = { name: "Akzeptor", kind: "sonstiges", method: "gwg", usefulLifeMonths: null };
+      const zeile = (net: number, assetNumber: number) => ({ category: "anlage", taxRate: 1900, net, assetNumber });
+      const geaendert = await send(t, "PATCH", `/belege/${id}`, {
+        version: await version(t, id),
+        asset: automat,
+        furtherAssets: [leser],
+        lines: [zeile(900_000, 1), zeile(20_000, 1), zeile(30_000, 2)],
+      });
+      expect(geaendert.status).toBe(200);
+      expect(geaendert.json).toMatchObject({ asset: automat, furtherAssets: [leser], issues: [], assetId: null, assetIds: [] });
+      expect((geaendert.json!.lines as { assetNumber: number }[]).map((l) => l.assetNumber)).toEqual([1, 1, 2]);
+
+      // Ohne lines und furtherAssets bleibt die Zuordnung, wie sie gespeichert ist
+      const notiz = await send(t, "PATCH", `/belege/${id}`, { version: await version(t, id), note: "Sammelrechnung" });
+      expect(notiz.json).toMatchObject({ furtherAssets: [leser], issues: [] });
+
+      const gebucht = await send(t, "POST", `/belege/${id}/buchen`, { version: await version(t, id) });
+      expect(gebucht.status).toBe(200);
+      const zeilen = await sql`select id, name, cost from assets where document_id = ${id} order by cost desc`;
+      expect(zeilen.map((a) => [a.name, a.cost])).toEqual([
+        ["Automat", 920_000],
+        ["Akzeptor", 30_000],
+      ]);
+      // Die Reihenfolge ist die von asset und furtherAssets, nicht die der Namen
+      expect(gebucht.json).toMatchObject({ assetId: zeilen[0]!.id, assetIds: zeilen.map((a) => a.id) });
     });
 
     it("lehnt mit 422 ab, was nur das Formular in Haben kann, und rollt eine Änderung der Kontierung ohne lines zurück", async () => {

@@ -115,6 +115,13 @@ const documentSummaryShape = {
 export const documentSummarySchema = z.object(documentSummaryShape).register(responseSchemas, { id: "DocumentSummary" });
 export const documentListSchema = page(documentSummarySchema).register(responseSchemas, { id: "DocumentList" });
 
+const documentAsset = z.object({
+  name: z.string(),
+  kind: z.enum(ASSET_KIND_KEYS),
+  method: z.enum(ASSET_METHOD_KEYS),
+  usefulLifeMonths: z.number().int().nullable(),
+});
+
 export const documentSchema = z
   .object({
     ...documentSummaryShape,
@@ -173,6 +180,11 @@ export const documentSchema = z
             .describe(
               "Abziehbarer Anteil der Position in Basispunkten, beim Buchen festgehalten (bei Positionen in mehreren Betrieben 0 oder 10000); null im Entwurf und bei Altbelegen: dann gilt der Anteil am Satz oder Beleg; null auch an Entnahmen, sie tragen keine Vorsteuer",
             ),
+          assetNumber: z
+            .number()
+            .int()
+            .nullable()
+            .describe("Nur bei der Kategorie anlage: Anlage, zu der die Position gehört, 1 = asset, ab 2 furtherAssets; null = die erste"),
         }),
       )
       .describe(
@@ -181,16 +193,10 @@ export const documentSchema = z
     issues: z.array(z.string()).describe("Was vor dem Buchen noch fehlt; leer, wenn bereit oder gebucht"),
     replacedById: z.uuid().nullable().describe("Bei einem stornierten Beleg: der neu erfasste Beleg mit derselben Datei"),
     replacesId: z.uuid().nullable().describe("Bei einer Neuerfassung: der stornierte Beleg, den dieser ersetzt"),
-    asset: z
-      .object({
-        name: z.string(),
-        kind: z.enum(ASSET_KIND_KEYS),
-        method: z.enum(ASSET_METHOD_KEYS),
-        usefulLifeMonths: z.number().int().nullable(),
-      })
-      .nullable()
-      .describe("Angaben zur Anlage bei der Kategorie anlage; sonst null"),
-    assetId: z.uuid().nullable().describe("Anlage, die beim Buchen aus dem Beleg entstand (GET /anlagen/{id}); sonst null"),
+    asset: documentAsset.nullable().describe("Angaben zur Anlage bei der Kategorie anlage; sonst null"),
+    furtherAssets: z.array(documentAsset).describe("Weitere Anlagen desselben Belegs, Nummer 2 aufwärts; assetNumber in lines ordnet ihnen Positionen zu"),
+    assetId: z.uuid().nullable().describe("Anlage, die beim Buchen aus dem Beleg entstand (GET /anlagen/{id}), bei mehreren die zu asset; sonst null"),
+    assetIds: z.array(z.uuid()).describe("Alle Anlagen, die beim Buchen aus dem Beleg entstanden, in der Reihenfolge von asset und furtherAssets; leer ohne"),
     updatedAt: timestamp,
     version: z.string().describe("Stand des Belegs; Ändern und Buchen verlangen ihn und lehnen mit 409 ab, wenn sich der Beleg seither geändert hat"),
   })

@@ -33,6 +33,24 @@ const zeile = z
     description: z.string().trim().max(200).default("").describe("Freie Beschreibung der Position"),
     taxRate: satz,
     net: betrag.describe(`Netto in der Währung des Belegs, bei Fremdwährung also nicht in Euro (dann mit currency); ${CENTS}`),
+    assetNumber: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_BELEG_POSITIONEN)
+      .nullable()
+      .optional()
+      .describe("Nur bei der Kategorie anlage: Anlage, zu der die Position gehört, 1 = asset, ab 2 furtherAssets; ohne Angabe die erste"),
+  })
+  .strict();
+
+/** Angaben zu einer Anlage, die beim Buchen entsteht */
+const anlage = z
+  .object({
+    name: z.string().trim().min(1, "Bezeichnung der Anlage fehlt").max(200),
+    kind: z.enum(ASSET_KIND_KEYS),
+    method: z.enum(ASSET_METHOD_KEYS),
+    usefulLifeMonths: z.number().int().min(1).max(600).nullable(),
   })
   .strict();
 
@@ -101,17 +119,14 @@ export const documentPatchSchema = z
       .nullable()
       .optional()
       .describe(`Gesamt laut Beleg in der Währung des Belegs, nur zum Abgleich mit den Positionen vor dem Buchen; null ohne; ${CENTS}`),
-    asset: z
-      .object({
-        name: z.string().trim().min(1, "Bezeichnung der Anlage fehlt").max(200),
-        kind: z.enum(ASSET_KIND_KEYS),
-        method: z.enum(ASSET_METHOD_KEYS),
-        usefulLifeMonths: z.number().int().min(1).max(600).nullable(),
-      })
-      .strict()
-      .nullable()
+    asset: anlage.nullable().optional().describe("Nur bei der Kategorie anlage: Bezeichnung, Art, Abschreibung und Nutzungsdauer"),
+    furtherAssets: z
+      .array(anlage)
+      .max(MAX_BELEG_POSITIONEN - 1)
       .optional()
-      .describe("Nur bei der Kategorie anlage: Bezeichnung, Art, Abschreibung und Nutzungsdauer"),
+      .describe(
+        "Weitere Anlagen desselben Belegs, Nummer 2 aufwärts; assetNumber in lines ordnet ihnen Positionen zu, zum Buchen braucht jede mindestens eine",
+      ),
     lines: z
       .array(zeile)
       .min(1)
