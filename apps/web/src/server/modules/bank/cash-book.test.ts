@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { csvResponse } from "../../file-response.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
@@ -133,9 +134,24 @@ describe.skipIf(!testDatabaseUrl)("Kassenbuch als Bericht (Postgres)", () => {
 
   it("Dateien für den gewählten Zeitraum: CSV und PDF mit dem Betrieb im Namen, auch ohne Bewegung", async () => {
     const csv = await cash.cashBookFile(month("09", 30), "csv", today);
-    expect(csv.filename).toMatch(/^Kassenbuch-2026-09-Testfirma.*\.csv$/);
+    expect(csv.filename).toBe("Kassenbuch-2026-09-Testfirma-GmbH-&-Co.csv");
     const pdf = await cash.cashBookFile({ von: "2026-07-01", bis: "2026-09-30" }, "pdf", today);
-    expect(pdf.filename).toMatch(/^Kassenbuch-2026-Q3-Testfirma.*\.pdf$/);
+    expect(pdf.filename).toBe("Kassenbuch-2026-Q3-Testfirma-GmbH-&-Co.pdf");
     expect(pdf.format === "pdf" && Buffer.from(pdf.pdf.slice(0, 5)).toString()).toBe("%PDF-");
+  });
+
+  it.each([
+    ["Trenner und Punkt am Ende", "Mustermann IT · Max Mustermann e.K.", "-Mustermann-IT-Max-Mustermann-e.K"],
+    ["Sonderzeichen am Rand", '"Bau" – Nord?', "-Bau-Nord"],
+    ["Header und Pfad", 'Evil"\r\nBcc: x@example.com; filename="../x.exe', "-Evil-Bcc-x@example.com;-filename=-..-x.exe"],
+    ["sehr langer Name", "ü".repeat(200), `-${"ü".repeat(88)}`],
+    ["nur Sonderzeichen", "///", ""],
+    ["ohne Namen", "", ""],
+  ])("Dateiname wie bei allen anderen Dateien (#2535): %s", async (_, name, ende) => {
+    await sql`update company set name = ${name} where id = 1`;
+    const file = await cash.cashBookFile(month("09", 30), "csv", today);
+    expect(file.filename).toBe(`Kassenbuch-2026-09${ende}.csv`);
+    const header = csvResponse("", file.filename).headers.get("Content-Disposition")!;
+    expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
   });
 });
