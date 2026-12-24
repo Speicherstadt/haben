@@ -41,6 +41,13 @@ describe.skipIf(!testDatabaseUrl)("Dateiname der EÜR als CSV (Postgres, #2535)"
     expect(dateiname(await abruf(`?betrieb=${encodeURIComponent("Solar & Wind (Süd)")}`))).toBe("EÜR-2026-Solar-Wind-Süd-Käthe-Groß-IT-Beratung-e.K.csv");
   });
 
+  it("beginnt der Betrieb mit einem Sonderzeichen, steht davor kein doppelter Bindestrich", async () => {
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by) values ('„Sonnenhof“ Photovoltaik', 'gewerbe', false, 'test')`;
+    expect(dateiname(await abruf(`?betrieb=${encodeURIComponent("„Sonnenhof“ Photovoltaik")}`))).toBe(
+      "EÜR-2026-Sonnenhof-Photovoltaik-Käthe-Groß-IT-Beratung-e.K.csv",
+    );
+  });
+
   it("bleibt ohne Namen in den Firmendaten bei EÜR-<Jahr>.csv", async () => {
     await sql`update company set name = '' where id = 1`;
     expect(dateiname(await abruf())).toBe("EÜR-2026.csv");
