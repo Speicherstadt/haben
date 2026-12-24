@@ -24,22 +24,33 @@ const running = runningUploadsFor(SOURCE);
 
 export class BuchhaltungsbutlerImportError extends UserError {}
 
-export async function previewBbExport(parts: ExportPart[]) {
-  const company = await loadCompany();
+function gelesen<T>(lesen: () => T): T {
   try {
-    return previewBuchhaltungsbutlerExport(parts, company.kontenrahmen);
+    return lesen();
   } catch (error) {
     if (error instanceof BuchhaltungsbutlerError || error instanceof DatevParseError) throw new BuchhaltungsbutlerImportError(error.message);
     throw error;
   }
 }
 
+/** Der Buchungsstapel darf hier ohne Belege kommen; ob das reicht, entscheidet, wer importiert */
+export async function previewBbExport(parts: ExportPart[]) {
+  const company = await loadCompany();
+  return gelesen(() => previewBuchhaltungsbutlerExport(parts, company.kontenrahmen, { ohneBelege: true }));
+}
+
+/** Der Buchungsstapel im Export, auch aus einer ZIP */
+export const bbStapel = (parts: ExportPart[]): Uint8Array => gelesen(() => readExportFiles(parts, undefined, true)).datev;
+
 export const latestBuchhaltungsbutlerImport = () => latestImportFor("buchhaltungsbutler");
 
-export async function startBuchhaltungsbutlerImport(actor: string, parts: ExportPart[]) {
+/** `ohneBelege`: Der Stapel darf allein kommen, wenn er danach gebucht wird; sonst fehlte unbemerkt die Belege.zip */
+export async function startBuchhaltungsbutlerImport(actor: string, parts: ExportPart[], { ohneBelege = false } = {}) {
   if ((await latestBuchhaltungsbutlerImport())?.status === "laeuft") throw new BuchhaltungsbutlerImportError("Ein BuchhaltungsButler-Import läuft bereits.");
   await refreshImportRuns();
   const preview = await previewBbExport(parts);
+  if (preview.ohneBelege && !ohneBelege)
+    throw new BuchhaltungsbutlerImportError("Ohne Belege gibt es nichts zu archivieren: ZIP-Datei mit Belegen oder die Belege.zip dazu auswählen.");
   const progress: LexofficeImportProgress = {
     phase: "belege",
     contacts: 0,
@@ -97,6 +108,7 @@ export function bbSummary(preview: BuchhaltungsbutlerPreview) {
     files: preview.files,
     withoutReceipt: preview.withoutReceipt,
     multipleFiles: preview.multipleFiles,
+    ohneBelege: preview.ohneBelege,
     warnings: preview.warnings,
   };
 }
@@ -106,7 +118,7 @@ export function bbSummary(preview: BuchhaltungsbutlerPreview) {
  * aus einer .zip kommt. Liefert die Archivdatei des Stapels, auch eine schon vorhandene (gleiche Prüfsumme).
  */
 async function archiveOriginals(actor: string, parts: ExportPart[], jahre: number[]): Promise<string[]> {
-  const stack = readExportFiles(parts);
+  const stack = readExportFiles(parts, undefined, true);
   const year = jahre[0]!;
   const stackSha = sha256Of(stack.datev);
   const existingId = async (sha256: string) =>

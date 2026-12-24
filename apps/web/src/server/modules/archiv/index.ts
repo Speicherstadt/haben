@@ -83,7 +83,14 @@ export { archiveKorrekturVorStart } from "./korrektur-vor-start.ts";
 export { importFastbillTimes, previewFastbillTimes } from "./fastbill-zeiten.ts";
 export { importMocoTimes, previewMocoTimes } from "./moco-zeiten.ts";
 export { fastbillUsage } from "./fastbill-anfragen.ts";
-export { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "./buchhaltungsbutler.ts";
+export {
+  bbStapel,
+  bbSummary,
+  latestBuchhaltungsbutlerImport,
+  MAX_BB_EXPORT_SIZE,
+  previewBbExport,
+  startBuchhaltungsbutlerImport,
+} from "./buchhaltungsbutler.ts";
 export { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "./wiso.ts";
 export {
   latestPapierkramExportImport,

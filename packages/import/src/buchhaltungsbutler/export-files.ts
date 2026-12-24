@@ -16,8 +16,8 @@ export interface ExportFiles {
   datevName: string;
   /** BB Standardexport; ohne ihn kommen die Belegdaten aus den Beleginfo-Feldern des Buchungsstapels */
   bb: Uint8Array | null;
-  /** Belege.zip, oder die schon entpackten Dateien des Ordners „Belege“ nach Pfad */
-  receipts: Uint8Array | Record<string, Uint8Array>;
+  /** Belege.zip, oder die schon entpackten Dateien des Ordners „Belege“ nach Pfad; null ohne beides (nur mit `ohneBelege`) */
+  receipts: Uint8Array | Record<string, Uint8Array> | null;
   /** Dateien, die Haben nicht liest, etwa der Stamm der Debitoren und Kreditoren */
   ignored: string[];
 }
@@ -66,7 +66,7 @@ export interface ReceiptArchive {
  * Eine Datei kann an mehreren Buchungen hängen und liegt trotzdem nur einmal im ZIP.
  */
 /** `budget`: dasselbe wie für readExportFiles, wenn Belege.zip aus einem Export-ZIP kommt (entpack-grenze.ts) */
-export function readReceiptFiles(source: ExportFiles["receipts"], budget?: EntpackBudget): ReceiptArchive {
+export function readReceiptFiles(source: NonNullable<ExportFiles["receipts"]>, budget?: EntpackBudget): ReceiptArchive {
   const byName = new Map<string, BuchhaltungsbutlerFile>();
   const byBooking = new Map<string, BuchhaltungsbutlerFile[]>();
   const byGuid = new Map<string, string[]>();
@@ -142,9 +142,10 @@ function attribute(attributes: string, name: string): string | null {
 
 /**
  * Der Export als einzelne Dateien oder in einer .zip, wie BuchhaltungsButler sie liefert: Buchungsstapel und daneben die
- * Belege als Ordner „Belege“ oder als innere Belege.zip, beides auch unter einem Ordner um alles.
+ * Belege als Ordner „Belege“ oder als innere Belege.zip, beides auch unter einem Ordner um alles. Mit `ohneBelege` darf der
+ * Stapel allein kommen: Zum Buchen genügt er, zum Archivieren der Belege nicht.
  */
-export function readExportFiles(parts: ExportPart[], budget?: EntpackBudget): ExportFiles {
+export function readExportFiles(parts: ExportPart[], budget?: EntpackBudget, ohneBelege = false): ExportFiles {
   const files: ExportPart[] = [];
   // Belege je Ordner „Belege“, nach dem Pfad des Ordners
   const folders = new Map<string, Record<string, Uint8Array>>();
@@ -173,7 +174,7 @@ export function readExportFiles(parts: ExportPart[], budget?: EntpackBudget): Ex
   const bb = uniqueFile(files, (name) => name.startsWith("bb_") && name.endsWith(".csv"), "BB Standardexport", true);
   const zips = files.filter((file) => isReceiptZip(file.name));
   const receipts = [...folders.values(), ...zips.map((zip) => zip.bytes)];
-  if (receipts.length !== 1) {
+  if (receipts.length > 1 || (receipts.length === 0 && !ohneBelege)) {
     const found = [...folders.keys(), ...zips.map((zip) => zip.name)];
     throw new BuchhaltungsbutlerError(
       `Belege: erwartet genau einen Ordner „Belege“ oder eine Belege.zip, gefunden ${found.length}${found.length > 0 ? ` (${found.join(", ")})` : ""}.`,
@@ -181,7 +182,7 @@ export function readExportFiles(parts: ExportPart[], budget?: EntpackBudget): Ex
   }
   const used = new Set([datev, bb, ...zips]);
   const ignored = files.filter((file) => !used.has(file)).map((file) => baseName(file.name));
-  return { datev: datev.bytes, datevName: baseName(datev.name), bb: bb?.bytes ?? null, receipts: receipts[0]!, ignored };
+  return { datev: datev.bytes, datevName: baseName(datev.name), bb: bb?.bytes ?? null, receipts: receipts[0] ?? null, ignored };
 }
 
 const isReceiptZip = (name: string) => name.toLowerCase().endsWith("belege.zip");

@@ -124,7 +124,8 @@ async function closingStatus(year: number, q: Db | Tx): Promise<JahresabschlussS
   return { closedAt: closing.closedAt, entries: closing.entries, intact: now?.entries === closing.entries && now.digest === closing.digest };
 }
 
-async function ledgerReport(year: number, kontenrahmen: Parameters<typeof accountName>[0], q: Db | Tx = db) {
+/** Bilanz und GuV eines Jahres aus dem Journal, für jede Rechtsform */
+export async function abschlussAusJournal(year: number, kontenrahmen: Parameters<typeof accountName>[0], q: Db | Tx = db) {
   const rows = (await saldenliste(await ledgerRangeDerFirma(year, undefined, q), { aufgeloest: true }, q)).filter((r) => r.kontenrahmen === kontenrahmen);
   const report = abschluss(
     kontenrahmen,
@@ -138,7 +139,7 @@ export async function jahresabschluss(year: number, today: string, q: Db | Tx = 
   const company = await loadCompany(q);
   if (gewinnermittlungImJahr(company, year) !== "bilanz")
     return { year, rechtsform: company.rechtsform, bilanzierend: false as const, kapitalgesellschaft: false as const };
-  const { report, names } = await ledgerReport(year, company.kontenrahmen, q);
+  const { report, names } = await abschlussAusJournal(year, company.kontenrahmen, q);
   const status = await closingStatus(year, q);
   const wj = wirtschaftsjahrDerFirma(company, year);
   const yearOver = wj.bis < today;
@@ -179,7 +180,7 @@ export async function closeYear(actor: string, year: number, today: string, vorh
     if (wj.bis >= today) throw new AbschlussError(`Das Jahr ${year} ist noch nicht vorbei.`);
     if (await closingStatus(year, tx)) throw new AbschlussError(`Das Jahr ${year} ist bereits abgeschlossen.`);
     const blocking = (await openWork(year, wj, tx, company.bundesland)).filter((i) => i.tone === "fehler");
-    const { report } = await ledgerReport(year, company.kontenrahmen, tx);
+    const { report } = await abschlussAusJournal(year, company.kontenrahmen, tx);
     blocking.push(...reportIssues(report, company.kontenrahmen));
     if (blocking.length > 0) throw new AbschlussError(`Noch nicht bereit: ${blocking.map((i) => i.text).join(" ")}`);
     await tx.insert(schema.yearClosings).values({ year });
