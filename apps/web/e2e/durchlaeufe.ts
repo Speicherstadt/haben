@@ -159,8 +159,10 @@ export const DURCHLAEUFE = {
   "enablebanking-abruf": 109,
   // BuchhaltungsButler-Export buchen: Rechtsform GmbH und zwei gebuchte Jahre, deshalb nicht in bb-import
   "bb-journal": 111,
+  // DATEV-Stapel aus dem Archiv buchen: ebenso eine GmbH mit eigenen gebuchten Jahren
+  "datev-journal": 112,
   // Kontoauszüge als Datei und Sachkonten aus belege-steuern-bank getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts);
-  // 110 gehört EB_ABRUF_PORT, 112 bleibt für einen offenen Pull Request frei
+  // 110 gehört EB_ABRUF_PORT
   "belege-steuern-bankkonten": 113,
   // Pauschalen und Monatsauswahl aus belege-steuern-einstellungen getrennt, ebenso
   "belege-steuern-pauschalen": 114,

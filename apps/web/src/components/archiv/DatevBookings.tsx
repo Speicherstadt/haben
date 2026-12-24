@@ -8,6 +8,7 @@ import { ScrollBox } from "../ScrollTable.tsx";
 import type { ArchiveSearch } from "../../routes/_app/archiv/index.tsx";
 import type { getDatevBookings } from "../../server/functions/archive.ts";
 import { DatevAbschluss } from "./DatevAbschluss.tsx";
+import { DatevStapelBuchen } from "./DatevStapelBuchen.tsx";
 import { YearSwitch } from "./YearSwitch.tsx";
 
 type Data = Awaited<ReturnType<typeof getDatevBookings>>;
@@ -21,6 +22,7 @@ export function DatevBookings({ year, years, gesamt, data, search }: { year: num
   return (
     <div className="stack">
       <YearSwitch year={year} years={years} search={search} wj={wirtschaftsjahr} />
+      {data.journalStand.length > 0 && <DatevStapelBuchen stand={data.journalStand} />}
       {gesamt > 0 && (
         <ArchivFilter
           search={search}

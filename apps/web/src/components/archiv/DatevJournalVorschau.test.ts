@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { zahllastText } from "./BhbJournalVorschau.tsx";
+import { zahllastText } from "./DatevJournalVorschau.tsx";
 
 it("nennt die Richtung im Wort und den Betrag ohne Vorzeichen", () => {
   expect(zahllastText(17_100)).toMatch(/^Zahllast 171,00/);
