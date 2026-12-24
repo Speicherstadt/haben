@@ -9,7 +9,8 @@ import { smtpTransport } from "./transport-smtp.ts";
  * unverändert bleibt.
  */
 
-export type MailSettingsRow = typeof schema.mailSettings.$inferSelect;
+/** Wirksamer Zugang. Eine reine Einstellungszeile der Instanz gilt nur mit vorgegebenem SMTP. */
+export type MailSettingsRow = Omit<typeof schema.mailSettings.$inferSelect, "transport"> & { transport: "smtp" | "graph"; managed?: boolean };
 
 export type Sender = MailSettingsRow | { system: MailAccess; transport: "smtp"; fromAddress: string; fromName: string; replyTo: "" };
 

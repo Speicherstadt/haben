@@ -29,15 +29,16 @@ import {
   type ElsterResult,
 } from "@haben/elster";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { accountName, iabAnlagenUeberleitungen, ledgerRange, listAssets, saldenliste } from "../buchhaltung/index.ts";
+import { accountName, iabAnlagenUeberleitungen, ledgerRange, listAssets, afaPlanFehlerListe, saldenliste } from "../buchhaltung/index.ts";
+import { afaPlanFehlerText } from "../../../lib/offene-afa.ts";
 import { jahresabschluss } from "../jahresabschluss/index.ts";
 import { kapgErklaerungAngaben } from "../koerperschaft/index.ts";
+import { jahreserklaerungAbgabe } from "./abgaben.ts";
 import { abschlussVermerke } from "./abschluss-vermerke.ts";
 import { ebilanzDavon } from "./restlaufzeiten.ts";
-import { ericKennt, PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
+import { ericKennt, PRODUKT_VERSION, SPERRE, uebermitteln } from "../elster/index.ts";
 import { companyIssuesWithField, loadCompany, wirtschaftsjahrEinstellung, type Company, type CompanyField } from "../stammdaten/index.ts";
 
 /*
@@ -110,7 +111,8 @@ async function ebilanzRahmen(year: number, company: Company): Promise<{ gruendun
 async function ebilanzAnlagen(year: number, company: Company, ueberleitungen: Awaited<ReturnType<typeof iabAnlagenUeberleitungen>>) {
   const steueranlagen = new Map(ueberleitungen.map((row) => [row.asset.id, row]));
   const anlagen: AnlagenspiegelZeile[] = [];
-  for (const asset of await listAssets(year)) {
+  const verzeichnis = await listAssets(year);
+  for (const asset of verzeichnis) {
     const steuer = steueranlagen.get(asset.id);
     const zeile = anlagenspiegelZeile(
       company.kontenrahmen,
@@ -128,7 +130,8 @@ async function ebilanzAnlagen(year: number, company: Company, ueberleitungen: Aw
     );
     if (zeile) anlagen.push(zeile);
   }
-  return anlagen;
+  // Der Steuerplan der Überleitung kann allein scheitern (Sonder-AfA); Spiegel und Werte wären dann falsch
+  return { anlagen, fehler: afaPlanFehlerListe([...verzeichnis, ...ueberleitungen]) };
 }
 
 /** Werte, BVV und Anlagenspiegel des Jahres und was die Übermittlung hindert */
@@ -146,7 +149,8 @@ export async function ebilanzDaten(year: number, company: Company): Promise<{ da
       : `Konto ${konto(account)} hat keine Position in der E-Bilanz; umbuchen oder die E-Bilanz von der Steuerberatung senden lassen.`,
   }));
   const ueberleitungen = nutztHandelsplan(company.rechtsform) ? await iabAnlagenUeberleitungen(year) : [];
-  const anlagen = await ebilanzAnlagen(year, company, ueberleitungen);
+  const { anlagen, fehler } = await ebilanzAnlagen(year, company, ueberleitungen);
+  if (fehler.length > 0) issues.push({ tone: "fehler", text: afaPlanFehlerText(fehler) });
   const davon = (await ebilanzDavon(year, kontenrahmen)) ?? {};
   const { gruendung, taxonomie } = await ebilanzRahmen(year, company);
   const werte = { ...ebilanzWerte(zuordnung, taxonomie, einzelunternehmen), ...davon, ...(einzelunternehmen ? (await einzelBilanzgewinn(year)).fpl : {}) };
@@ -307,7 +311,8 @@ export interface EbilanzSubmitOptions {
 /** Prüft oder übermittelt die E-Bilanz über das ELSTER-Gateway; jeder Versuch wird mit XML und Werten gespeichert. */
 export function submitEbilanz(actor: string, year: number, client: ElsterClient, options: EbilanzSubmitOptions): Promise<ElsterResult> {
   return uebermitteln(client, {
-    sperre: `haben.jahreserklaerung.ebilanz.${year}`,
+    actor,
+    sperre: SPERRE.jahreserklaerung("ebilanz", year),
     vorgang: options.kind,
     herstellerId: options.herstellerId,
     pin: options.pin,
@@ -337,26 +342,9 @@ export function submitEbilanz(actor: string, year: number, client: ElsterClient,
       }
       return {
         xml: xmlFor(year, company, daten, test, herstellerId, options.today, Boolean(correctsId)),
-        daten: { figures: { ...daten, iabStand }, correctsId },
+        daten: { form: "ebilanz" as const, year, figures: { ...daten, iabStand }, correctsId },
       };
     },
-    protokollieren: (result, xml, { figures, correctsId }) =>
-      withActor(actor, (tx) =>
-        tx.insert(schema.annualSubmissions).values({
-          form: "ebilanz",
-          year,
-          kind: options.kind,
-          ok: result.ok,
-          code: result.code,
-          message: result.message,
-          transferTicket: result.transferTicket ?? null,
-          figures,
-          correctsId,
-          requestXml: xml,
-          responseXml: result.responseXml,
-          serverResponseXml: result.serverResponseXml,
-          protocolPdf: result.pdf ? Buffer.from(result.pdf) : null,
-        }),
-      ),
+    abgabe: jahreserklaerungAbgabe,
   });
 }

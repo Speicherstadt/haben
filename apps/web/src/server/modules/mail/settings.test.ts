@@ -62,7 +62,9 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
 
   it("behandelt Eingaben ohne Versandweg wie SMTP und liefert nie das Passwort zurück", async () => {
     await mail.saveMailSettings(actor, smtp);
-    expect((await row()).transport).toBe("smtp");
+    const stored = await row();
+    expect(stored.transport).toBe("smtp");
+    expect(Buffer.from(stored.ciphertext).toString("utf8")).not.toContain(smtp.password);
     const summary = (await mail.mailSettingsSummary())!;
     expect(summary.hasSecret).toBe(true);
     expect(summary).not.toHaveProperty("ciphertext");
@@ -109,6 +111,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
     expect(stored.graph_auth).toBe("certificate");
     expect(stored.graph_thumbprint).toMatch(/^[0-9a-f]{64}$/);
     expect(crypto.decrypt(stored.ciphertext).toString("utf8")).toContain("BEGIN PRIVATE KEY");
+    expect(Buffer.from(stored.ciphertext).toString("utf8")).not.toContain("PRIVATE KEY");
     const audit = await auditText();
     expect(audit).not.toContain("PRIVATE KEY");
     expect(audit).toContain(stored.graph_thumbprint);
@@ -219,6 +222,15 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
       expect(await bad(viele(51))).toMatch(/Höchstens 50/);
       // gleiche Kennung, anderer Name: die Auswahl im Formular könnte die beiden nicht unterscheiden
       expect(await bad([wartung, { ...wartung, name: "Webdesign" }])).toMatch(/Doppelte Kennung/);
+    });
+
+    it("schützt die Vorlagen nach Entfernen des einzigen Instanzzugangs vor einer verspäteten Speicherung (#2758)", async () => {
+      await sql`delete from mail_settings`;
+      await sql`insert into mail_settings (transport, from_address, reminder_to, named_templates)
+        values ('instance', '', 'max@testfirma.example', ${JSON.stringify([wartung])}::jsonb)`;
+      expect(await mail.mailSettingsSummary()).toBeNull();
+      await expect(mail.saveMailTemplates(actor, { templates: {}, namedTemplates: [] })).rejects.toThrow("E-Mail-Zugang");
+      expect((await row()).named_templates).toEqual([wartung]);
     });
 
     it("ohne eingerichteten Zugang gibt es nichts zu speichern", async () => {

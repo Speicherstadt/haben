@@ -144,8 +144,27 @@ describe("eingabeAusStand: ein PATCH ohne lines lässt die Kontierung, wie sie i
   it("Der Vergleich unterscheidet eine andere Verteilung der Steuer und übergeht Kennungen und Sätze über 0,00 €", () => {
     const { zeilen, belegpositionen } = gespeichert(beleg([{ category: "software", taxRate: 1900, net: 1_000 }], [{ taxRate: 1900, net: 1_000, tax: 190 }]));
     const leer = { ...zeilen[0]!, id: "leer", taxRate: 700, net: 0, tax: 0 };
-    expect(stand.saetzeStand([leer, ...zeilen.map((a) => ({ ...a, id: "andere" }))])).toBe(stand.saetzeStand(zeilen));
-    expect(stand.saetzeStand([{ ...zeilen[0]!, tax: 191 }])).not.toBe(stand.saetzeStand(zeilen));
-    expect(stand.positionenStand([{ ...belegpositionen[0]!, tax: 191 }])).not.toBe(stand.positionenStand(belegpositionen));
+    expect(stand.saetzeStand([leer, ...zeilen.map((a) => ({ ...a, id: "andere" }))], false)).toBe(stand.saetzeStand(zeilen, false));
+    expect(stand.saetzeStand([{ ...zeilen[0]!, tax: 191 }], false)).not.toBe(stand.saetzeStand(zeilen, false));
+    expect(stand.positionenStand([{ ...belegpositionen[0]!, tax: 191 }], false)).not.toBe(stand.positionenStand(belegpositionen, false));
+  });
+
+  it("nimmt bei Fremdwährung die Beträge laut Beleg und nur einen eigenen Kurs mit, nicht den aus der Kurstabelle", () => {
+    const { doc, zeilen, belegpositionen } = gespeichert(
+      beleg([{ category: "software", taxRate: 1900, net: 9_091 }], [{ taxRate: 1900, net: 9_091, tax: 1_727 }]),
+    );
+    const usd = zeilen.map((a) => ({ ...a, originalNet: 10_000, originalTax: 1_900 }));
+    const positionen = [{ ...belegpositionen[0]!, originalNet: 10_000 }];
+    const mitKurs = (exchangeRateSource: Document["exchangeRateSource"]) =>
+      stand.eingabeAusStand({ ...doc, currency: "USD", exchangeRate: "1.100000", exchangeRateSource, exchangeRateDate: "2026-11-01" }, usd, positionen);
+    expect(mitKurs("ust")).toMatchObject({ currency: "USD", exchangeRate: null, positions: [{ net: 10_000, tax: null }] });
+    expect(mitKurs("ust_vorlaeufig").exchangeRate).toBeNull();
+    expect(mitKurs("manuell")).toMatchObject({ exchangeRate: "1.100000", exchangeRateDate: "2026-11-01" });
+    expect(mitKurs("tageskurs").exchangeRate).toBe("1.100000");
+    // Ein anderer Kurs ändert nur Euro: im Vergleich dieselbe Kontierung, ein anderer Betrag laut Beleg nicht
+    expect(stand.saetzeStand([{ ...usd[0]!, net: 8_000, tax: 1_520 }], true)).toBe(stand.saetzeStand(usd, true));
+    expect(stand.positionenStand([{ ...positionen[0]!, net: 8_000, tax: 1_520 }], true)).toBe(stand.positionenStand(positionen, true));
+    expect(stand.saetzeStand([{ ...usd[0]!, originalTax: 1_901 }], true)).not.toBe(stand.saetzeStand(usd, true));
+    expect(stand.positionenStand([{ ...positionen[0]!, originalNet: 9_999 }], true)).not.toBe(stand.positionenStand(positionen, true));
   });
 });

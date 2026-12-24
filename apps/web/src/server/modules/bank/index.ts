@@ -24,6 +24,16 @@ export { runDueVividSyncs, vividAbrufen } from "./vivid-abruf.ts";
 export { type FintsSchritt, vorgangFortsetzen as fintsFortsetzen, vorgangVerwerfen as fintsVerwerfen } from "./fints-vorgang.ts";
 export { BankError, KontoWaehlenError } from "./bank-error.ts";
 export {
+  auszugAendern,
+  auszugAendernSchema,
+  auszugAnlegen,
+  auszugAnlegenSchema,
+  auszugFestschreiben,
+  auszugLoeschen,
+  auszugStornieren,
+} from "./kontoauszug.ts";
+export { type Auszug, auszugDatei, auszugKandidaten, auszugListe, auszugZumUmsatz } from "./kontoauszug-lesen.ts";
+export {
   accountSchema,
   accountSettingsSchema,
   createAccount,
@@ -35,6 +45,7 @@ export {
   updateAccount,
 } from "./accounts.ts";
 export { sachkontoAuswahl } from "./sachkonto.ts";
+export { setDefaultAccount, defaultAccountSchema } from "./standardkonto.ts";
 export { importStatement, type ImportResult, storeStatement, UnbekannteCsvError } from "./statement-import.ts";
 export { abrufNachStilllegungAblehnen } from "./datei-stilllegung.ts";
 export {
@@ -64,6 +75,7 @@ export { allocateFeesToDocument, feesSchema } from "./sammelzuordnung.ts";
 export { allocatePaymentWithFee, zahlungMitGebuehrSchema } from "./zahlung-gebuehr.ts";
 export { documentBankAllocations } from "./document-allocations.ts";
 export { umsatzauswahl } from "./umsatzauswahl.ts";
+export { umsaetzeZumBeleg, umsaetzeZumGespeichertenBeleg } from "./beleg-umsaetze.ts";
 export { bestaetigeVorschlaege } from "./bestaetigen.ts";
 export { AUTO_ZUORDNUNG_ACTOR, automatischZuordnen, zuordnenNachImport } from "./auto-zuordnung.ts";
 export {

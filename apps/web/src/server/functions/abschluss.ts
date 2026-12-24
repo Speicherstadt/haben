@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { inCents } from "@haben/core";
 import { z } from "zod";
 import { closeYear, jahresabschluss } from "../modules/jahresabschluss/index.ts";
-import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, SPERRE, starteAuftrag, unklareUebermittlung } from "../modules/elster/index.ts";
 import {
   abschlussVermerkSchema,
   beschlussStand,
@@ -55,6 +55,8 @@ export const getJahresabschluss = createServerFn({ method: "GET" })
       steuern,
       elster: {
         mode: elsterMode(),
+        /** Übermittlung der E-Bilanz, deren Ausgang der Nutzer klären muss (#2941) */
+        unklar: await unklareUebermittlung(SPERRE.jahreserklaerung("ebilanz", data)),
         certificate: certificate ? { filename: certificate.filename } : null,
         herstellerIdConfigured: Boolean(env().ELSTER_HERSTELLER_ID) && elsterMode() === "eric",
       },

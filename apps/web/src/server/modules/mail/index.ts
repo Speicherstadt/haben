@@ -17,12 +17,16 @@ export {
   mailSettingsSummary,
   mailCommonSchema,
   mailTemplatesSchema,
+  mitAbsender,
   putMailTemplates,
   saveMailSettings,
   saveMailTemplates,
   send,
+  senderName,
   sendTestMail,
   SMTP_PRESETS,
 } from "./mail.ts";
-export { loadReminderSettings, systemRecipient } from "./owner.ts";
+export { mailPreferencesSchema, saveMailPreferences, storedGraph } from "./settings.ts";
+export { copyAddress, loadReminderSettings, systemRecipient } from "./owner.ts";
+export { errorCause, logFailure } from "./error-cause.ts";
 export { graphTokenProvider, type TokenProvider } from "./transport-graph.ts";

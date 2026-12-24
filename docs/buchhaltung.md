@@ -25,7 +25,8 @@ Was festgeschrieben ist, lässt sich nicht mehr ändern oder löschen, auch nich
 | --- | --- |
 | Buchungen, Rechnungen, Belege, Voranmeldungen | Ab dem Festschreiben weder änderbar noch löschbar, samt Positionen, Steuerzeilen und Beträgen. Eine Buchung ist festgeschrieben, sobald sie entsteht, und Soll muss gleich Haben sein |
 | Bankumsätze, Zuordnungen, Kassenbuch, Pauschalen, AfA, Übermittlungen an ELSTER, Änderungsprotokoll | Nur anhängen: eine Korrektur ist eine neue Gegenzeile |
-| Kontakte | Nicht löschbar; jede Änderung legt eine neue Version an |
+| Kontoauszüge als Datei | Ab dem Festschreiben weder änderbar noch löschbar, samt Datei und Umsätzen; Korrektur nur per Storno |
+| Kontakte | Jede Änderung legt eine neue Version an; [löschbar](kontakte.md), solange nichts auf den Kontakt verweist, die Versionen bleiben |
 | Angebote | Nach dem Festschreiben nur noch Antwort des Kunden und Verweis auf die Rechnung änderbar |
 | Nummernkreise | Der Zähler kann nicht sinken |
 | Anlagen | Sobald AfA oder Eröffnung gebucht ist, sind die Grundlagen der Abschreibung fest; Abgang, Sonder-AfA und Wechsel zur linearen AfA gehen nur in ein noch nicht gebuchtes Jahr |
@@ -44,7 +45,7 @@ Haben hält außerdem fest, welche Version von Haben und PostgreSQL wann im Eins
 Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreiber, Wiederherstellung eines Backups), kommt an ihnen vorbei. Damit das auffällt:
 
 - **Hash-Kette:** Jeder Eintrag im Änderungsprotokoll trägt eine lückenlose Nummer und den Hash seines Vorgängers. Wird ein Eintrag geändert oder gelöscht, bricht die Kette.
-- **Siegel:** Beim Festschreiben bekommt jede Buchung, Rechnung (samt PDF und Anhängen), jeder Beleg, jede Voranmeldung, jedes Angebot, jede Lohnabrechnung und jede gebuchte Anlage ein Siegel: Haben hält ihre Daten als Dokument fest und den Hash darüber. Zeilen in Kassenbuch, Zuordnungen, Pauschalen, AfA und gebuchter Privatnutzung gemieteter oder geleaster Fahrzeuge bekommen es schon beim Anlegen. Siegel aus Versionen vor dem Dokument behalten ihren Hash; das Update legte zu jedem den Text ab, über den er ging, und vermerkte das im Protokoll.
+- **Siegel:** Beim Festschreiben bekommt jede Buchung, Rechnung (samt PDF und Anhängen), jeder Beleg, jede Voranmeldung, jedes Angebot, jede Lohnabrechnung, jede gebuchte Anlage und jeder festgeschriebene Kontoauszug ein Siegel: Haben hält ihre Daten als Dokument fest und den Hash darüber. Zeilen in Kassenbuch, Zuordnungen, Pauschalen, AfA und gebuchter Privatnutzung gemieteter oder geleaster Fahrzeuge und Stornos von Kontoauszügen bekommen es schon beim Anlegen. Siegel aus Versionen vor dem Dokument behalten ihren Hash; das Update legte zu jedem den Text ab, über den er ging, und vermerkte das im Protokoll.
 - **Dateien:** Belege und andere Dateien liegen unter ihrem Hash im Dateisystem, mit [`STORAGE_ENCRYPTION_KEY`](installation-konfiguration.md#belegdateien-verschlüsseln) verschlüsselt unter einem daraus abgeleiteten Namen ([Dateiablage](architektur.md#dateiablage)). Einmal am Tag liest Haben jede Datei und vergleicht sie mit ihrem Hash. Nach den GoBD genügt die Ablage im Dateisystem der Unveränderbarkeit nur mit zusätzlichen Maßnahmen (BMF-Schreiben vom 28.11.2019, Rz. 110); die Prüfung macht eine gelöschte oder veränderte Datei sichtbar, zurück holt sie nur ein [Backup](installation-backup.md).
 - **Bestand:** Für die Zeit vor dem Update, mit dem Haben Kette und Siegel einführte, bezeugt die Kette nichts; ein Eintrag im Protokoll weist darauf hin.
 
@@ -325,11 +326,13 @@ Haben lehnt eine Nummer ab, die es selbst belegt (Konten der Kategorien, Bank, E
 
 Eine Nummer, die Haben nur für die Hinzurechnung der Gewerbesteuer und die E-Bilanz kennt, geht unter einer Elternkategorie, wenn sie in Hinzurechnung, E-Bilanz und BWA genauso zählt wie deren Konto: etwa SKR03 4810 bzw. SKR04 6498 „Mietleasing bewegliche Wirtschaftsgüter für technische Anlagen und Maschinen“ unter „Leasing für Geräte“, nicht aber unter „Kfz: Leasing“, das in der BWA bei den Fahrzeugkosten steht. Dasselbe gilt für die [Unterkonten der Hinzurechnung](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug): SKR03 4571 bzw. SKR04 6561 geht unter „Kfz: Leasing“, etwa ein Konto je Fahrzeug, unter „Kfz: Laden, Tanken, Wartung“ lehnt Haben es ab.
 
-Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern; bei einem Tippfehler das Konto löschen und neu anlegen. **Archivieren** nimmt das Konto aus der Auswahl; Belege darauf behalten es. **Löschen** geht nur, solange kein Beleg, keine Bankzuordnung und keine Buchung darauf zeigt.
+Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern; bei einem Tippfehler das Konto löschen und neu anlegen. **Archivieren** nimmt das Konto aus der Auswahl; Belege und Dauerbelege darauf behalten es. **Löschen** geht nur, solange kein Beleg, kein Dauerbeleg, keine Bankzuordnung und keine Buchung darauf zeigt.
 
-Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Vorsteuer und Gegenbuchung bleiben wie bei der Kategorie. In der Belegliste steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
+Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Vorsteuer und Gegenbuchung bleiben wie bei der Kategorie. In den Listen der Belege und Dauerbelege steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
 
-Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Noch nicht möglich sind eigene Konten für Erlöse und bei Dauerbelegen.
+Am [Dauerbeleg](belege.md#dauerbelege) wählst du es genauso an der Position; jeder Beleg zum Termin trägt es dann schon.
+
+Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Ein Dauerbeleg legt seine Belege danach nur mit der Kategorie an, bis du an der Position ein Konto des neuen Kontenrahmens wählst; beim Öffnen weist Haben darauf hin, bis du gespeichert hast. Noch nicht möglich sind eigene Konten für Erlöse.
 
 ### Kostenstellen
 
@@ -346,8 +349,10 @@ Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenb
 Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Beide Felder stehen auch im [Anlagenformular](anlagen.md#so-gehst-du-vor) zur Verfügung. Beim Anlegen aus einem Eingangsbeleg übernimmt die Anlage die Zuordnung der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
 Bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) und bei [Bareinnahmen ohne Rechnung](kasse.md#bareinnahme-ohne-rechnung) stehen ebenfalls KOST1 und KOST2 zur Wahl.
 Bei [Pauschalen](pauschalen.md#buchung-und-storno) steht nur KOST1 zur Wahl.
+
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
+Ein Storno scheitert daran nicht: Rechnung und Korrekturen nimmt Haben einzeln zurück.
 
 Bei [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem) wählst du KOST1 und KOST2 beim Übernehmen einmal für die ganze Rechnung.
 
@@ -391,7 +396,7 @@ Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
 - Darlehenszinsen und -gebühren, Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
 - Skonto, Forderungsausfall und andere Ausbuchungen;
 - Abschreibung und Abgang einer Anlage ohne KOST1;
-- Löhne und manuelle Buchungen;
+- Löhne und manuelle Buchungen ohne KOST1;
 - Korrekturen aus einem Fremdsystem zu Rechnungen vor dem Start.
 
 Abschreibungen folgen der KOST1 der [Anlage](anlagen.md#so-gehst-du-vor). Wähle sie vor der ersten Abschreibung, danach ist sie fest.
@@ -404,17 +409,31 @@ Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphä
 
 Wählst du **Gesamtes Jahr**, zeigt der Bericht einen Hinweis, wenn der Saldo des Sammelpostens von null abweicht. Über **Buchungen des Sammelpostens ansehen** prüfst du, welche Kosten du zum Jahresende noch auf die Sphären verteilen musst. Haben bucht nichts automatisch um und sperrt den Abschluss nicht.
 
+#### Kosten des Sammelpostens umlegen
+
+Öffne im Jahresbericht den **Sammelposten**. Ist das Buchungsdatum offen, wählst du als Inhaber unter **Kosten umlegen** die noch nicht verteilten Aufwandszeilen der aktuellen Seite aus. Dazu zählen auch Gutschriften. Stornierte Zeilen, Gegenbuchungen und künftige Buchungen stehen nicht zur Wahl.
+
+Wähle nur Kosten mit demselben Schlüssel. Gib je Zielkostenstelle den Anteil in Prozent ein. Bei 200 € Verwaltungskosten ergeben 70 % für den ideellen Bereich und 30 % für den Zweckbetrieb 140 € und 60 €.
+
+Mit **Umlage prüfen** siehst du die Verteilung und das Buchungsdatum. Erst **Umlage buchen** schreibt je ausgewählter Zeile eine Umbuchung fest, im laufenden Wirtschaftsjahr zum heutigen Tag, sonst zum letzten Tag des offenen Wirtschaftsjahrs. Sachkonto, KOST2 und Gesamtergebnis bleiben gleich.
+
+Im Journal kannst du die Umlage stornieren und die Kosten danach erneut verteilen. Wenn du den ursprünglichen Beleg stornierst, storniere auch die Umlage. Wie die Umbuchung im DATEV-Export aussieht, steht unter [Exporte](exporte.md#umlage-des-sammelpostens).
+
 ### Mehrere Betriebe
 
 Ein Einzelunternehmen oder ein e.K. mit mehreren Betrieben, etwa einer Photovoltaikanlage und einer Lehrtätigkeit, kann unter **Einstellungen › Eigene Konten › Betriebe** **Mehrere Betriebe erfassen** einschalten. GbR, GmbH und UG gibt es dafür nicht: Mehrere gewerbliche Betriebe kann nach [BFH X R 8/23, Rz. 19](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137) nur eine natürliche Person unterhalten.
 
-Beim ersten Einschalten legt Haben den ersten Betrieb aus den Firmendaten an (Name aus „Art des Betriebs“ in den Firmendaten, ist das Feld leer, „Hauptbetrieb“; dazu die Einkunftsart). Er ist der Betrieb für Buchungen ohne KOST1. Weitere Betriebe legst du mit Name und Einkunftsart an, den Namen und die Einkunftsart kannst du später ändern.
+Beim ersten Einschalten legt Haben den ersten Betrieb aus den Firmendaten an (Name aus „Art des Betriebs“ in den Firmendaten, ist das Feld leer, „Hauptbetrieb“; dazu die Einkunftsart). Er ist der Betrieb für Buchungen ohne KOST1. Weitere Betriebe legst du mit Name und Einkunftsart an, den Namen und die Einkunftsart kannst du später ändern. Der Name geht als Art des Betriebs in die Anlage EÜR, dort höchstens 25 Zeichen; die Grenze steht am Feld.
 
 Ob zwei gewerbliche Tätigkeiten zwei Betriebe sind, hängt davon ab, wie gleichartig sie sind und wie eng sie wirtschaftlich, organisatorisch und finanziell zusammenhängen; für einen finanziellen Zusammenhang sprechen etwa gemeinsame Kassen, Aufzeichnungen oder Bankkonten ([BFH X R 8/23, Rz. 18 bis 23](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202610137)). Haben entscheidet das nicht; frag dazu die Steuerberatung.
 
 Beim Anlegen einer KOST1-Kostenstelle wählst du den Betrieb; vorgewählt ist keiner. Mehrere Kennungen können zum selben Betrieb gehören, etwa `PV_DACH1` und `PV_DACH2`. Der Betrieb bleibt ab dem Anlegen fest, auch nach dem Archivieren; für einen anderen Betrieb legst du eine neue Kennung an. KOST2 hat keinen Betrieb. Eine KOST1 aus der Zeit vor dem Einschalten bleibt ohne Betrieb und bleibt bebuchbar; sie steht im Bericht unter „KOST1 ohne Betrieb“. Soll sie zu einem Betrieb gehören, archivierst du sie und legst eine neue Kennung mit dem Betrieb an; Buchungen auf die alte Kennung bleiben unter „KOST1 ohne Betrieb“.
 
 Am Betrieb wählst du den **Vorsteuerabzug**: wie in den Firmendaten, mit oder ohne Abzug. **Ohne** gilt etwa bei einem Betrieb, der nur steuerfreie Umsätze ausführt, die den Vorsteuerabzug ausschließen ([§ 15 Abs. 2 und 3 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)), etwa Heilbehandlungen (§ 4 Nr. 14 UStG) oder Schul- und Bildungsleistungen (§ 4 Nr. 21 UStG). Steuerfreie Ausfuhren und innergemeinschaftliche Lieferungen (§ 4 Nr. 1 UStG) schließen ihn nicht aus.
+
+Am Betrieb trägst du über **Bearbeiten** im Abschnitt **Eigene Steuernummer und W-IdNr** (zugeklappt, solange nichts darin steht) eine **eigene Steuernummer** mit Bundesland ein, das Feld für das Bundesland erscheint mit der Steuernummer, wenn das Finanzamt ihn unter einer eigenen führt, und die **W-IdNr** mit dem Unterscheidungsmerkmal des Betriebs, sobald das Bundeszentralamt für Steuern sie dir mitgeteilt hat ([Hilfe zur Anlage EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Wirtschafts-Identifikationsnummer“). Haben prüft die Steuernummer wie die der Firma und die W-IdNr nach Form (`DE123456788-00001`) und Prüfziffer.
+
+Wie Haben beide in der Anlage EÜR übermittelt, steht unter [Mehrere Betriebe](jahreserklaerung.md#mehrere-betriebe). Die Steuernummer am Betrieb hat kein Gültigkeitsjahr: Haben setzt sie auch für Jahre ein, bevor das Finanzamt sie vergeben hat. Gibst du ein solches Jahr ab, prüfe vorher, unter welcher Steuernummer der Betrieb damals geführt wurde.
 
 Belege ohne KOST1 und Positionen mit einer KOST1 ohne Betrieb gehören zum Betrieb für Buchungen ohne KOST1. Eine Position ohne KOST1 bekommt ganz den Vorsteuerabzug dieses Betriebs; gemeinsam genutzte Kosten teilst du auf Positionen mit den KOST1 beider Betriebe auf. Die Einstellung wirkt beim Buchen und in der Vorsteuervorschau des Belegs; die Liquiditätsvorschau der Dauerbelege rechnet weiter mit den Firmendaten. Ein Beleg mit Positionen in mehreren Betrieben teilt seine Vorsteuer je Position, siehe [Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug).
 
@@ -439,13 +458,13 @@ Für ein **Jahr** zeigt die Ansicht, wie sich die Zahlungen ans Finanzamt auf di
 - **Abschluss:** Jeder Betrieb trägt seine Zahllast des Jahres abzüglich des schon Zugeordneten.
 - **Betrieb für Buchungen ohne KOST1:** Er trägt, was die anderen Betriebe an einer Zahlung nicht tragen: die Rundung, die Abweichung der Kz 83 von der gebuchten Zahllast, Zahlungen ohne Bezug, die keine Voranmeldung genau treffen, und ohne Grundlage im Vorjahr die Sondervorauszahlung. Dazu kommen Buchungen ohne Zuordnung wie übernommene; sie stehen im Dialog seiner Zahlungen als eigene Zeile.
 
-Haben teilt beim Lesen nach dem heutigen Journal; buchst du später im Zeitraum, teilt es auch frühere Zahlungen neu. Das gilt nicht mehr, sobald die Anlage EÜR des Jahres übermittelt oder vermerkt ist: Die Aufteilung der Zahlungen, die darin zählen, bleibt dann, wie sie bei der Abgabe war, für alle Betriebe. Eine spätere Buchung gleicht die nächste Zahlung für denselben Zeitraum aus, die noch nicht fest ist, sonst den Abschluss.
+Haben teilt beim Lesen nach dem heutigen Journal; buchst du später im Zeitraum, teilt es auch frühere Zahlungen neu. Das gilt nicht mehr, sobald die erste Anlage EÜR des Jahres übermittelt oder vermerkt ist, mit Abgabe je Betrieb die eines beliebigen Betriebs: Die Aufteilung der Zahlungen, die darin zählen, bleibt dann, wie sie bei der Abgabe war, für alle Betriebe. Eine spätere Buchung gleicht die nächste Zahlung für denselben Zeitraum aus, die noch nicht fest ist, sonst den Abschluss.
 
 Hast du die Anlage EÜR ohne eingeschaltete Betriebe oder mit einer Version von Haben abgegeben, die die Aufteilung noch nicht festhielt, teilt Haben dieses Jahr weiter nach dem heutigen Journal; Werte, die du daraus schon übernommen hast, können sich dann ändern.
 
 Die Anleitung zur Anlage EÜR verlangt bei mehreren Betrieben eine Aufteilung „entsprechend der auf den einzelnen Betrieb entfallenden Zahlungen“, sagt aber nicht, wie diese zu bestimmen sind ([Anleitung 2026, Zeile 59](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2026)). Die Aufteilung ist daher eine Vorgabe von Haben; stimme sie mit der Steuerberatung ab. Buchungen, Voranmeldung und Export ändern sich dadurch nicht.
 
-Voranmeldung und Umsatzsteuererklärung gibst du für alle Betriebe zusammen ab ([§ 2 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__2.html)); nur den Vorsteuerabzug wählst du je Betrieb. Für jeden Betrieb ist dagegen eine eigene Anlage EÜR zu übermitteln ([Anleitung zur EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Allgemeines“). Haben rechnet die EÜR je Betrieb. Das [KI-Werkzeug](ki-assistenten.md) `euer` und die [EÜR als CSV](auswertungen.md#eür-als-csv) liefern ihre Zeilen wie die [Auswertung](auswertungen.md#grenzen), ohne Entnahmen und Einlagen, Investitionsabzugsbetrag, Ausschluss der Tagespauschale und Anlagenverzeichnis. Die Anlage EÜR je Betrieb mit diesen Angaben, die Seite der Jahreserklärung und die Übermittlung folgen noch.
+Voranmeldung und Umsatzsteuererklärung gibst du für alle Betriebe zusammen ab ([§ 2 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__2.html)); nur den Vorsteuerabzug wählst du je Betrieb. Für jeden Betrieb ist dagegen eine eigene Anlage EÜR zu übermitteln ([Anleitung zur EÜR](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), „Allgemeines“). Haben rechnet und übermittelt die EÜR je Betrieb, siehe [Jahreserklärungen](jahreserklaerung.md#mehrere-betriebe). Das [KI-Werkzeug](ki-assistenten.md) `euer` und die [EÜR als CSV](auswertungen.md#eür-als-csv) liefern ihre Zeilen wie die [Auswertung](auswertungen.md#grenzen), ohne Entnahmen und Einlagen, Investitionsabzugsbetrag, Ausschluss der Tagespauschale und Anlagenverzeichnis.
 
 Eine Zeile der EÜR gehört zum Betrieb ihrer KOST1. Die Summe aller Betriebe ist je Zeile die gemeinsame EÜR, bei gezahlter und erstatteter Umsatzsteuer ihr Saldo. Buchungen einer Anlage, auch Privatnutzung und Entnahme, gehören zum Betrieb der Anlage. Gewerbesteuer gehört zum einzigen Betrieb mit Einkunftsart Gewerbe, sonst zum ersten Betrieb. Zinsen und Zuschläge zur Umsatzsteuer teilt Haben nach den Anteilen der Betriebe an der gezahlten Umsatzsteuer.
 
@@ -516,7 +535,7 @@ Gegenbuchungen, etwa nach der Aufhebung einer Zuordnung oder dem Storno eines Be
 
 Gebucht wird über Rechnungen, Belege, Bank, Kasse, Anlagen, Pauschalen, Ausbuchungen und Lohnabrechnungen; mit [manuellen Buchungen](#manuelle-und-freie-buchungen); in einer GmbH oder UG zusätzlich mit der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) und [Ausschüttungen](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug). Ein Klick auf eine Kontonummer öffnet das Kontenblatt des Monats.
 
-Hat ein Konto aus **Bank** ein eigenes [Sachkonto](bank.md#sachkonto), ein Verrechnungskonto oder die [Kreditkartenabrechnung](bank.md#kreditkarte), steht sein Name hinter der Bezeichnung, etwa „1201 Bank (Rücklage)“: in Buchungen, Saldenliste, Kontenblatt, bei der manuellen Buchung und in der Schnellsuche, nach dem Umbenennen auch an alten Buchungen. Die Bank 1200 bzw. 1800, CSV und DATEV-Export bleiben ohne Namen.
+Hat ein Konto aus **Bank** ein eigenes [Sachkonto](bank.md#sachkonto), ein Verrechnungskonto oder die [Kreditkartenabrechnung](bank.md#kreditkarte), steht sein Name hinter der Bezeichnung, etwa „1201 Bank (Rücklage)“: in Buchungen, Saldenliste, Kontenblatt, bei der manuellen Buchung und in der Schnellsuche, nach dem Umbenennen auch an alten Buchungen. Die Bank 1200 bzw. 1800, CSV und DATEV-Export bleiben ohne Namen. Ein [ausgeschlossenes Konto](bank.md#fremdes-konto-ausschließen) behält seinen Namen, wenn aufgehobene Buchungen von ihm im Journal stehen.
 
 ## Manuelle und freie Buchungen
 

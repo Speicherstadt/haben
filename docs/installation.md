@@ -26,7 +26,7 @@ Haben läuft als vier Container in einem eigenen Netz:
 | --- | --- |
 | Einen eigenen Linux-Server oder VPS | **[Podman Quadlets](#podman-quadlets)** (empfohlen) |
 | Ein NAS oder ein Panel | Die Vorlage für [Synology](synology.md), [TrueNAS SCALE](truenas.md), [Unraid](unraid.md), [Coolify](coolify.md) oder die Anleitung für [Plesk](plesk.md) |
-| Mehrere Instanzen auf einem Server | [Docker Compose](#docker-compose) mit dem [Werkzeug für Instanzen](installation-instanzen.md#mit-dem-werkzeug) |
+| Mehrere Instanzen auf einem Server | Das [Werkzeug für Instanzen](installation-instanzen.md#mit-dem-werkzeug), mit Docker Compose oder [Podman Quadlets](installation-instanzen.md#mit-podman-quadlets) |
 | Einen Kubernetes-Cluster | Das Helm-Chart für [Kubernetes](kubernetes.md) |
 | Docker schon im Einsatz, oder nur zum Ausprobieren | [Docker Compose](#docker-compose) |
 
@@ -186,6 +186,8 @@ openssl rand -base64 32 | tr -d '\n' | podman secret create haben-restic-passwor
 | `haben-encryption-key` | `HABEN_ENCRYPTION_KEY` | Schlüssel für ELSTER-Zertifikat und die API-Schlüssel für Lexoffice und sevDesk |
 | `haben-restic-password` | `RESTIC_PASSWORD` (in `haben-backup`) | Verschlüsselt das Backup |
 | `haben-storage-key` (optional) | `STORAGE_ENCRYPTION_KEY` | Verschlüsselt die Belegdateien, siehe [Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln) |
+| `haben-smtp` (optional) | `HABEN_MAIL_SMTP_PASSWORD_FILE` | Passwort für den [Versand der Instanz](installation-konfiguration.md#e-mail-zugang-der-instanz) |
+| `haben-imap` (optional) | `HABEN_MAIL_IMAP_PASSWORD_FILE` | Passwort für das [Belegpostfach der Instanz](installation-konfiguration.md#e-mail-zugang-der-instanz) |
 | `haben-system-smtp` (optional) | `HABEN_SYSTEM_SMTP_URL_FILE` | [Systemversand](installation-konfiguration.md#systemversand) für Prüfwert, Fristen und Test-Mail an den Inhaber. Dazu `HABEN_SYSTEM_MAIL_FROM` in `haben.env` setzen |
 | `haben-anthropic-key` (optional) | `ANTHROPIC_API_KEY` | Für die KI-Auslesung, siehe [KI-Auslesung (Anthropic)](installation-anbindungen.md#ki-auslesung-anthropic) |
 | `haben-extraction-key` (optional) | `EXTRACTION_API_KEY` | Schlüssel eines eigenen KI-Dienstes, falls er einen verlangt, siehe [OpenAI-kompatible Schnittstelle](installation-anbindungen.md#ki-auslesung-über-openai-kompatible-schnittstelle) |

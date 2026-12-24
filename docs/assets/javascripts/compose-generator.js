@@ -167,6 +167,25 @@ export const envBlocks = (cfg) => [
     ],
   },
   {
+    titel: "E-Mail der Instanz (SMTP und IMAP getrennt, _FILE ist der Pfad auf dem Host)",
+    variablen: [
+      ["HABEN_MAIL_SMTP_HOST", ""],
+      ["HABEN_MAIL_SMTP_PORT", ""],
+      ["HABEN_MAIL_SMTP_SECURE", ""],
+      ["HABEN_MAIL_SMTP_USER", ""],
+      ["HABEN_MAIL_SMTP_PASSWORD", ""],
+      ["HABEN_MAIL_SMTP_PASSWORD_FILE", ""],
+      ["HABEN_MAIL_FROM", ""],
+      ["HABEN_MAIL_IMAP_HOST", ""],
+      ["HABEN_MAIL_IMAP_PORT", ""],
+      ["HABEN_MAIL_IMAP_SECURE", ""],
+      ["HABEN_MAIL_IMAP_USER", ""],
+      ["HABEN_MAIL_IMAP_PASSWORD", ""],
+      ["HABEN_MAIL_IMAP_PASSWORD_FILE", ""],
+      ["HABEN_MAIL_IMAP_FOLDER", ""],
+    ],
+  },
+  {
     titel: "Systemversand an den Inhaber (SMTP-URL direkt oder als Datei im Container)",
     variablen: [
       ["HABEN_SYSTEM_MAIL_FROM", ""],

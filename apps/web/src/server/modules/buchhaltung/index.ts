@@ -5,10 +5,11 @@
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
+export { umlageAuswahl, umlageSchema, bucheUmlage } from "./sphaeren-umlage.ts";
 export { datevKostenstellenProblem, datevZeilen } from "./datev-kostenstellen.ts";
 export { reverseLinesIn } from "./gegenbuchung.ts";
 export {
-  assetIdOfDocument,
+  assetsOfDocument,
   assetInputSchema,
   assetUpdateSchema,
   canBookYear,
@@ -20,8 +21,12 @@ export {
   type Asset,
   updateAsset,
 } from "./assets.ts";
+export { afaPlanFehlerFeld, afaPlanFehlerListe } from "./asset-plan.ts";
+export { afaSperren } from "./asset-sperre.ts";
 export {
   afaBuchenStand,
+  afaNichtMehrBuchbar,
+  afaVorWechselOffen,
   depreciationForEuer,
   iabAnlagenGewinn,
   iabAnlagenUeberleitungen,

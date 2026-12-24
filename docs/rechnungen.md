@@ -231,7 +231,7 @@ Eine früher ohne Leistungstag festgeschriebene Rechnung stornierst du im Monat 
 Einen Nachlass gibst du in Rechnungen und Angeboten als **Positionsrabatt** oder **Gesamtrabatt** ein, jeweils als Prozent (`10 %`) oder Betrag (`50,00`).
 
 - **Positionsrabatt:** im Feld **Rabatt** der Position. Der Zeilenbetrag ist Menge × Einzelpreis abzüglich Rabatt; ein Betrag darf die Position nicht übersteigen.
-- **Gesamtrabatt:** **Gesamtrabatt** unter den Positionen holt das Feld als erste Zeile der Summen; ein gespeicherter steht beim Öffnen da, der Mülleimer davor entfernt ihn. Er gilt für die Summe nach den Positionsrabatten und teilt sich bei mehreren Steuersätzen im Verhältnis der Summen auf.
+- **Gesamtrabatt:** **Gesamtrabatt** unter den Positionen holt das Feld als erste Zeile der Summen; ein gespeicherter steht beim Öffnen da, der Mülleimer davor entfernt ihn. Er gilt für die Summe nach den Positionsrabatten und teilt sich bei mehreren Steuersätzen im Verhältnis der Summen auf. Bei [Kostenstellen](buchhaltung.md#kostenstellen) mindert er den Erlös jeder Position um denselben Anteil.
 - Ein Betrag gilt im Preismodus der Rechnung, bei Bruttopreisen also brutto.
 - In der Schlussrechnung gilt der Gesamtrabatt nur für die Leistung, nicht für die Abzüge der Abschlagsrechnungen.
 - **Skonto** bleibt getrennt: Er gilt für den Betrag nach Rabatt und nur bei früher Zahlung ([Skonto](rechnungen-zahlung.md#skonto)).
@@ -310,9 +310,9 @@ Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kund
 | Intervall | wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich oder mit eigenem Abstand **alle … Monate** bzw. **alle … Jahre** |
 | Nächste Rechnung am | Rechnungsdatum des nächsten Termins. Fehlt der Tag im Zielmonat, gilt das Monatsende. |
 | Letzte Rechnung bis | optional. Danach entstehen keine Rechnungen mehr, und die Vorlage wird inaktiv. |
-| Leistungszeitraum | **Laufender Zeitraum:** ab dem Rechnungsmonat (Vorauszahlung). **Vergangener Zeitraum:** die Monate davor (Abrechnung). **Bis zum Rechnungsmonat** (bei Wochen **Bis zum Rechnungsdatum**): bis einschließlich Rechnungsmonat. **Kein Leistungszeitraum:** es gilt das Rechnungsdatum. |
+| Leistungszeitraum | **Laufender Zeitraum:** ab dem Rechnungsmonat (Vorauszahlung). **Folgender Zeitraum:** ab dem Monat danach, bei Wochen ab dem nächsten Termin; er dauert ein Intervall (Vorauszahlung mit Vorlauf: Die monatliche Rechnung vom 17.12. nennt den Januar). **Vergangener Zeitraum:** die Monate davor (Abrechnung). **Bis zum Rechnungsmonat** (bei Wochen **Bis zum Rechnungsdatum**): bis einschließlich Rechnungsmonat. **Kein Leistungszeitraum:** es gilt das Rechnungsdatum. |
 | Am Termin | **Als Entwurf anlegen:** du prüfst und schreibst selbst fest. **Sofort festschreiben:** Nummer, PDF, E-Rechnung und Buchung. **Festschreiben und per E-Mail senden** schickt sie dazu an den Kunden ([Versand](#per-e-mail-versenden)). Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen. |
-| Kunde, Kopftext, Positionen, Netto oder Brutto, Fußtext, Zahlungsziel, E-Rechnung, Umsatzsteuer, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
+| Kunde, [Ansprechpartner](kontakte.md#ansprechpartner), Kopftext, Positionen, Netto oder Brutto, Fußtext, Zahlungsziel, E-Rechnung, Umsatzsteuer, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
 | Zahlungsart | Überweisung oder SEPA-Lastschrift ([Lastschrift](rechnungen-zahlung.md#lastschrift)) |
 | Markenprofil | nur mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile): **wie beim Kunden** (ab Werk, auch bei Vorlagen aus der [REST-API](api.md#wiederkehrende-rechnungen)) nimmt bei jedem Termin das Profil am Kontakt, sonst gilt das gewählte |
 
@@ -391,7 +391,7 @@ Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtu
 1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular, vorbelegt mit dem Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte.md)) und Betreff und Text aus der Vorlage; unter dem Feld steht, woher die Adresse kommt. Unter **Vorlage** wählst du eine andere, wenn es mehrere gibt. Mehrere Empfänger trennst du mit Komma (höchstens fünf).
 2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll. Über **PDF anhängen** kannst du weitere PDFs auswählen; versehentlich gewählte Dateien lassen sich vor dem Klick auf **Jetzt senden** über **Entfernen** wieder aus der Auswahl nehmen. Beim Senden werden sie dauerhaft an der Rechnung gespeichert.
 3. **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
-4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen.
+4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen. Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht sie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber. Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
 5. **Jetzt senden** verschickt die Mail sofort.
 
 Bei GmbH und UG hängt Haben die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug) als Signatur unter den Text.
@@ -402,7 +402,7 @@ Bei GmbH und UG hängt Haben die [Pflichtangaben](#pflichtangaben-einer-gmbh-ode
 | XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung |
 | Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>-<Betrieb>.pdf`, mit dem heutigen Firmennamen |
 
-Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
+Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
 
 **Vorlagen:** Betreff und Text stellst du unter Einstellungen › E-Mail in der Karte **E-Mail-Vorlagen** ein, je Sprache und Art:
 
@@ -416,8 +416,9 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 
 - Es gilt die Sprache der Rechnung bzw. des Angebots; Mahnungen sind immer deutsch.
 - Betreff und Text fallen einzeln zurück; unter dem Feld steht, was gilt, wenn es leer bleibt.
+- Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du oben, für welches die Vorlagen gelten. Eine Vorlage des Profils geht der für alle Marken vor, auch der ihrer Art: Die allgemeine Vorlage Rechnung einer Marke gilt vor der Vorlage Abschlagsrechnung für alle Marken. Vorlagen mit eigenem Namen gelten für alle Marken.
 - **Vorlage hinzufügen** legt neben **Standard** weitere Vorlagen mit eigenem Namen an, etwa je Leistung; beim Versand wählst du zwischen ihnen.
-- Die Felder erscheinen erst mit eingerichtetem E-Mail-Zugang; **Entfernen** beim Zugang löscht auch die Vorlagen.
+- Die Felder erscheinen erst mit eingerichtetem E-Mail-Zugang; **Entfernen** beim Zugang löscht auch die Vorlagen, die für alle Marken gelten. Absender und Vorlagen der Markenprofile bleiben.
 - Welche Platzhalter gelten, steht unter [Platzhalter](rechnungen-texte.md#platzhalter).
 
 ## Stornieren und korrigieren
@@ -426,7 +427,7 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 
 ## Entwürfe aus der REST-API
 
-Eigene Werkzeuge, etwa für Bestellungen aus Etsy oder eBay, legen über die [REST-API](api.md) Kontakte und Rechnungsentwürfe an. Du prüfst sie im Editor und schreibst sie fest. Nur ein Token mit dem Recht zum Festschreiben schreibt bereits bezahlte Entwürfe seiner Quelle selbst fest und versendet sie, unbezahlte nur mit dem Haken dafür am Token ([Festschreiben und versenden](api.md#festschreiben-und-versenden)). Kommt dieselbe Bestellung noch einmal, entsteht kein zweiter Entwurf.
+Eigene Werkzeuge, etwa für Bestellungen aus Etsy oder eBay, legen über die [REST-API](api.md) Kontakte und Rechnungsentwürfe an. Du prüfst sie im Editor und schreibst sie fest. Nur ein Token mit dem Recht zum Festschreiben schreibt bereits bezahlte Entwürfe seiner Quelle selbst fest und versendet sie, unbezahlte nur mit dem Haken dafür am Token, Abschlags- und Schlussrechnungen nie ([Festschreiben und versenden](api.md#festschreiben-und-versenden)). Kommt dieselbe Bestellung noch einmal, entsteht kein zweiter Entwurf.
 
 ## Rechnungen aus einem Fremdsystem
 
@@ -438,6 +439,8 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 4. Sind [Kostenstellen](buchhaltung.md#kostenstellen) angelegt, unter **Kostenstellen** KOST1 und KOST2 wählen. Sie gelten für die ganze Rechnung, auch bei mehreren Steuersätzen, und lassen sich nach dem Übernehmen nicht ändern. Mit [Sphären](buchhaltung.md#sphären) ist eine KOST1 mit Sphäre Pflicht; ist keine gewählt, steht das beim **Übernehmen** am Feld. Ist eine Kostenstelle aus den Angaben der REST-API inzwischen archiviert, bleibt das Feld leer, und ein Hinweis nennt sie.
 5. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank.md#vorschläge) die Zahlung.
 6. **Übernehmen** und die Rückfrage mit Nummer, Kunde, gewählten Kostenstellen und Betrag bestätigen. Sind Kostenstellen angelegt und keine gewählt, steht dort „ohne Kostenstelle“. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
+
+**Das PDF beim Übernehmen:** Sobald die Datei gewählt ist, steht sie neben dem Formular in derselben Seitenansicht [wie ein Beleg](belege.md), nur ohne Wort übernehmen und Fundstellen, auch bei Storno, Korrektur und **Zu übernehmen**; gespeichert oder gebucht ist dabei noch nichts. Am Handy öffnet **Beleg** unten sie, bei wenig Platz oder ausgeblendet **Vorschau** neben der Überschrift. Sind **Ausgangsrechnung hochladen** und **Zu übernehmen** zugleich offen, steht nur die daneben, die zuerst da war.
 
 **So wird gebucht:** In den Formularen für Rechnung, [Storno und Korrektur](#storno-und-korrektur-aus-dem-fremdsystem) klappst du vor dem Übernehmen **So wird gebucht** auf und siehst je Buchung Tag, Konto, Bezeichnung, Soll und Haben. Die Zeilen folgen deinen Eingaben, ohne zu speichern. Gehört eine Umbuchung der Umsatzsteuer oder eine Erlösabgrenzung dazu, steht sie als eigene Buchung darunter. Lässt sich so nicht übernehmen, steht dort der Grund. Die Rückfrage zur Umsatzgrenze kommt erst beim **Übernehmen**. Zu einer [Rechnung vor dem Start](#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start) erscheint der Abschnitt nach der Antwort zur Zahlung; bei **Nein, noch offen** sagt er, dass Haben nichts bucht. **Alle eindeutigen übernehmen** zeigt ihn nicht.
 
@@ -473,7 +476,7 @@ Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im
 
 ### Sammelkontakt für Privatkunden
 
-Ein Webshop mit vielen Einmalkäufern müsste für jede Person einen Kontakt anlegen, und Kontakte lassen sich nur archivieren, nicht löschen. Stattdessen kennzeichnest du im [Kontakt](kontakte.md) einen Kunden als **Sammelkontakt**, z. B. „Webshop-Kunden“, und gibst seine `contactId` in den [Angaben der REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem) mit. Dann steht der Kunde auch fest, wenn der Name auf der E-Rechnung nicht zum Kontakt passt, sofern
+Ein Webshop mit vielen Einmalkäufern müsste für jede Person einen Kontakt anlegen, und ein Kontakt mit Rechnung lässt sich nur archivieren, nicht löschen. Stattdessen kennzeichnest du im [Kontakt](kontakte.md) einen Kunden als **Sammelkontakt**, z. B. „Webshop-Kunden“, und gibst seine `contactId` in den [Angaben der REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem) mit. Dann steht der Kunde auch fest, wenn der Name auf der E-Rechnung nicht zum Kontakt passt, sofern
 
 - der Käufer auf der E-Rechnung **keine USt-IdNr.** nennt: Unternehmen mit USt-IdNr. gehören an ihren eigenen Kontakt, bei ihnen bleibt es bei der Prüfung auf den Käufer samt Grund „passt nicht zum Käufer auf der E-Rechnung“,
 - alle übrigen Bedingungen von **Alle eindeutigen übernehmen** erfüllt sind (Fälligkeit, Leistungsdatum, mit Sphären KOST1, freie Nummer, Steuer wie oben).
@@ -556,5 +559,5 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 - Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift, Rabatte und Anhänge.
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).
 - Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber (ZRE, OZG-RE). Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
-- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an; das Versandprotokoll zeigt dann die Meldung des Servers. Versendet die [REST-API](api.md#festschreiben-und-versenden) eine Rechnung beim Festschreiben, gehen die Anhänge nicht mit; Mahnungen gehen ohne die Anhänge der Rechnung.
+- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an. Versendet die [REST-API](api.md#festschreiben-und-versenden) eine Rechnung beim Festschreiben, gehen die Anhänge nicht mit; Mahnungen gehen ohne die Anhänge der Rechnung.
 - Vom Fremdsystem zu einer übernommenen Rechnung nur Stornos und Korrekturen mit E-Rechnung, die mindern; nach einer Korrektur kein Storno aus dem Fremdsystem. Zu einer Rechnung vor dem Start nur Minderungen mit E-Rechnung; war sie im alten Programm nur teilweise bezahlt, kennt Haben die Überzahlung nicht: Kläre die Minderung mit der Steuerberatung.

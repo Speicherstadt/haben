@@ -1,17 +1,6 @@
 // Ein Umsatz mit Zuordnungen und Vorschlägen für den offenen Teil
 
-import {
-  amazonAusgleichMatcher,
-  providerMatcher,
-  findPayoutGroup,
-  payoutKey,
-  aufKontoAngeboten,
-  suggestDirectBooking,
-  kartenausgleichGegenkonten,
-  suggestLohnsteuer,
-  type DirectSuggestion,
-  type OwnAccount,
-} from "@haben/core";
+import { aufKontoAngeboten, suggestLohnsteuer } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
@@ -24,8 +13,9 @@ import { sammelrechnungVorschlag } from "./sammelrechnung.ts";
 import { privatStand } from "./privat-kennzeichnung.ts";
 import { ownAccounts } from "./accounts.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
+import { geldtransitVorschlag } from "./geldtransit-vorschlag.ts";
 import { vorschlaegeImDetail } from "./vorschlaege-verteilen.ts";
-import { freieGegenbuchungen, payoutCandidates, transferCounterpart, type TransferCounterpart } from "./transfers.ts";
+import { freieGegenbuchungen } from "./transfers.ts";
 import { duplicateReviewsForTransaction } from "./duplicate-review.ts";
 import { transactionAllocations } from "./transaction-allocations.ts";
 import { reassignmentSources } from "./allocation-reassignment.ts";
@@ -66,9 +56,9 @@ export async function transactionDetail(id: string) {
   const candidates = items.filter((i) => Math.sign(i.open) === Math.sign(tx.amount));
   // Sammelrechnung des Monats an einer Gebührenzeile eines Zahlungsdienstleisters (#680)
   const { sammelrechnung, sammelbeleg } = automatic ? await sammelrechnungVorschlag(tx, account?.purpose, items) : { sammelrechnung: null, sammelbeleg: null };
-  let direct = automatic && account && tx.open === tx.amount ? suggestDirectBooking(tx, account, accounts) : null;
-  const counterpart = direct?.kind === "geldtransit" && account ? await suggestedCounterpart(tx, direct, account, accounts) : null;
-  if (direct?.requiresCounterpart && !counterpart) direct = null;
+  const transit = automatic && account && tx.open === tx.amount ? await geldtransitVorschlag(tx, account, accounts) : null;
+  const counterpart = transit?.counterpart ?? null;
+  let direct = transit?.direct ?? null;
   // Ohne Vorschlag wählt die Person die Gegenbuchung auf einem anderen eigenen Konto selbst, etwa bei „Anderer Zahlungsdienstleister“ (#2094)
   const freieGegenbuchung = automatic && !counterpart && tx.open === tx.amount ? await freieGegenbuchungen(tx.id) : [];
   // Lohnsteuer: Lastschrift des Finanzamts über den Gesamtbetrag einer übermittelten Lohnsteuer-Anmeldung
@@ -86,60 +76,21 @@ export async function transactionDetail(id: string) {
   const vorschlaege = sammelbeleg ? [sammelbeleg, ...suggestions.filter((s) => s.item.id !== sammelbeleg.item.id)] : suggestions;
   // Für die Kennzeichnung „privat, kein Betriebsvorgang" (#1088): Zweck des Kontos und bestehende Markierung
   const stand = await privatStand(tx.id, tx.bankAccountId);
+  // Dieselbe Referenz im Konto des Dienstleisters (#1949): Ein Beleg gehört zur Zahlung dort; von Hand bleibt er wählbar
+  const ohneBelege = counterpart?.ueberReferenz === true;
   return {
     ...stand,
-    lastschrift,
+    lastschrift: ohneBelege ? null : lastschrift,
     duplicateReviews,
     transaction: tx,
     allocations,
     reassignment,
-    suggestions: vorschlaege,
+    suggestions: ohneBelege ? [] : vorschlaege,
     sammelrechnung,
     candidates,
     splitCandidates: items,
-    dauerbelege,
+    dauerbelege: ohneBelege ? [] : dauerbelege,
     direct: direct ? { ...direct, counterpart } : null,
     freieGegenbuchungen: freieGegenbuchung,
-  };
-}
-
-/** Die Gegenbuchung zu einem vorgeschlagenen Geldtransit, sonst `null` */
-async function suggestedCounterpart(
-  tx: { id: string; bookingDate: string; amount: number; bankReference: string | null },
-  direct: DirectSuggestion,
-  account: OwnAccount,
-  accounts: OwnAccount[],
-): Promise<TransferCounterpart | null> {
-  // Auszahlung vom Dienstleister: Gegenbuchung auf einem Bankkonto, dort mit dem Namen des Dienstleisters
-  const targets = direct.counterAccountId ? [direct.counterAccountId] : accounts.filter((a) => a.purpose !== "zahlungsdienstleister").map((a) => a.id);
-  const key = account.purpose === "zahlungsdienstleister" ? payoutKey(tx.bankReference) : null;
-  if (key) {
-    // Teil einer Auszahlung (Shopify): die Bank zeigt die Summe aller Teile mit derselben Auszahlungs-ID
-    const parts = (await payoutCandidates([account.id], tx.bookingDate)).filter((p) => payoutKey(p.bankReference) === key);
-    const total = parts.reduce((s, p) => s + p.amount, 0);
-    const bank = parts.every((p) => p.open === p.amount) ? await transferCounterpart({ ...tx, amount: total }, null, targets, providerMatcher(account)) : null;
-    return bank ? { ...bank, payoutIds: parts.filter((p) => p.id !== tx.id).map((p) => p.id) } : null;
-  }
-  if (direct.kartenausgleich) {
-    // Ohne Gegen-IBAN: die Gegenbuchung muss selbst nach Kartenausgleich aussehen (#521)
-    const gegen = kartenausgleichGegenkonten(account, accounts);
-    return transferCounterpart(tx, null, gegen.konten, gegen.passt, true);
-  }
-  const counterAccountId = direct.counterAccountId;
-  const targetAccount = counterAccountId ? accounts.find((a) => a.id === counterAccountId) : undefined;
-  const amazonPair = account.provider === "amazon" && targetAccount?.provider === "amazon";
-  const matcher = amazonPair ? amazonAusgleichMatcher(account.marketplace) : providerMatcher(account);
-  const counterpart = await transferCounterpart(tx, account.iban, targets, matcher, amazonPair);
-  if (counterpart || !direct.counterAccountId || account.purpose === "zahlungsdienstleister") return counterpart;
-  // Eingang auf der Bank aus mehreren Teilen einer Auszahlung im Konto des Dienstleisters
-  const group = findPayoutGroup(tx, await payoutCandidates([direct.counterAccountId], tx.bookingDate));
-  if (!group) return null;
-  const [first, ...others] = group;
-  return {
-    id: first!.id,
-    bookingDate: first!.bookingDate,
-    amount: -tx.amount,
-    counterpartyName: first!.counterpartyName,
-    payoutIds: others.map((r) => r.id),
   };
 }

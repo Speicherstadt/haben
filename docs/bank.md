@@ -1,7 +1,7 @@
 ---
 title: "Bankimport und Abgleich: Umsätze automatisch zuordnen"
 description: >-
-  Kontoumsätze über Enable Banking oder FinTS abrufen oder als Datei (CAMT oder CSV) importieren und
+  Kontoumsätze über Enable Banking oder FinTS abrufen oder als Datei (etwa CAMT oder CSV) importieren und
   Rechnungen, Belegen oder Buchungen zuordnen – mit Vorschlägen.
 ---
 
@@ -16,6 +16,8 @@ Die Zuordnung beginnt mit dem passenden Vorschlag, sonst mit der Auswahl **Rechn
 ## Konten und Verbindungen
 
 Oben stehen alle Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Saldo und offenen Umsätzen. **Alle Konten** nennt die Summe, wenn jedes Konto einen vollständigen Saldo hat.
+
+- **Beim Öffnen:** Ab zwei Konten zeigt **Bank** alle. Soll stattdessen immer ein Konto ausgewählt sein, wähle unter **Einstellungen › Bank** an seiner Zeile **⋯ › Beim Öffnen von Bank zeigen**; derselbe Punkt nimmt die Wahl zurück. Die Wahl gilt für alle Benutzer. Ein Link auf ein Konto oder auf **Alle Konten** geht vor; ein Link auf einen Umsatz eines anderen Kontos zeigt **Alle Konten**. Stilllegen oder Ausschließen nimmt die Wahl zurück.
 
 - **Seitenkopf:** Rechts steht zum gewählten Konto, woher der Stand kommt („FinTS · heute 06:00“), daneben **Jetzt abrufen** oder **Datei importieren** und unter **⋯** alles Weitere.
 - **Ohne vollständigen Saldo:** Ein Zahlungsdienstleister ohne [Anfangsbestand](bank-zahlungsdienstleister.md) zeigt auf der Kachel „Summe seit …“. Ein Bankkonto ohne Salden im Auszug hat erst mit [Anfangsbestand](bank-von-hand.md#anfangsbestand) einen Saldo.
@@ -33,7 +35,7 @@ Oben stehen alle Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Sald
 
 Die Verbindungen unter **Einstellungen › Bank** zeigen nur vorhandene Konten und eingerichtete Dienste; ohne Verbindungen bleibt die Liste leer. Unter **Konten hinzufügen › Bank hinzufügen** findest du auch Vivid Business. Google Play, App Store, Etsy und Amazon stehen unter **Zahlungsdienstleister hinzufügen**. **Alle abrufen** ruft die Verbindungen mit Abruf am Konto nacheinander ab. Wartet dabei eine FinTS-Bank auf dich, etwa auf eine TAN, hält **Alle abrufen** dort an; die übrigen FinTS-Banken holst du danach mit **Jetzt abrufen**. Berichte von Google Play und dem App Store holst du unter **Stores und Marktplätze**.
 
-Banken und Zahlungsdienstleister stehen in Tabellen mit Konto, Abruf, offenen Umsätzen und Status; Konten mit Problem stehen oben. Kontostände und Dateiimport findest du nur unter **Bank** am jeweiligen Konto. Eingerichtete **Stores und Marktplätze** stehen darunter eingeklappt. Unter den eingerichteten Stores und Marktplätzen steht das **Abrufprotokoll** als eingeklappte, höhenbegrenzte Liste aufklappbarer Zeilen; es filtert nach Zeitraum, Anbieter und Ergebnis und lädt ältere Läufe über **Mehr anzeigen** nach. Danach folgen die [stillgelegten](#konto-stilllegen) und die [ausgeschlossenen Konten](#fremdes-konto-ausschließen). Unter den Verbindungen steht dort der Zugang der Installation zu Enable Banking und FinTS. Alte Links auf Geld › Verbindungen führen hierher.
+Banken und Zahlungsdienstleister stehen in Tabellen mit Konto, Abruf, offenen Umsätzen und Status; Konten mit Problem stehen oben. Kontostände und Dateiimport findest du nur unter **Bank**, nicht hier. Eingerichtete **Stores und Marktplätze** stehen darunter eingeklappt. Unter den eingerichteten Stores und Marktplätzen steht das **Abrufprotokoll** als eingeklappte, höhenbegrenzte Liste aufklappbarer Zeilen; es filtert nach Zeitraum, Anbieter und Ergebnis und lädt ältere Läufe über **Mehr anzeigen** nach. Danach folgen die [stillgelegten](#konto-stilllegen) und die [ausgeschlossenen Konten](#fremdes-konto-ausschließen). Unter den Verbindungen steht dort der Zugang der Installation zu Enable Banking und FinTS. Alte Links auf Geld › Verbindungen führen hierher.
 
 Das **Abrufprotokoll** führt je Lauf Zeitpunkt, Anbieter, Auslöser, Ergebnis und Zahl der neuen Transaktionen bzw. Kurse. Aufgeklappt nennt es den bereinigten Fehlertext, ohne Zugangsdaten, ohne die Werte einer gescheiterten Datenbankabfrage und auf 4.000 Zeichen gekürzt, und die betroffenen Konten bzw. Amazon-Reports; ein Fehler von gestern bleibt dort auch nach einem gelungenen Lauf erhalten.
 
@@ -42,7 +44,7 @@ Das **Abrufprotokoll** führt je Lauf Zeitpunkt, Anbieter, Auslöser, Ergebnis u
 
 ## Automatischer Abruf
 
-Unter **Verbindungen** öffnet **Konten hinzufügen** ein Menü: **Bank hinzufügen**, **Zahlungsdienstleister hinzufügen** ([geführte Einrichtung](bank-zahlungsdienstleister.md), für jeden Anbieter, mit API oder Exportdatei) und **Konto ohne Abruf anlegen** (ein Bankkonto mit IBAN oder eine [Kreditkarte](#kreditkarte)). **Datei importieren** findest du am ausgewählten Konto ohne automatischen Abruf und auch bei verbundenem App Store, Google Play, Etsy oder Amazon. **Bank hinzufügen** fragt **Wie verbinden?**:
+Unter **Verbindungen** öffnet **Konten hinzufügen** ein Menü: **Bank hinzufügen**, **Zahlungsdienstleister hinzufügen** ([geführte Einrichtung](bank-zahlungsdienstleister.md), für jeden Anbieter, mit API oder Exportdatei) und **Konto ohne Abruf anlegen** (ein Bankkonto mit IBAN oder eine [Kreditkarte](#kreditkarte)). **Datei importieren** findest du am ausgewählten Konto ohne automatischen Abruf, auch bei verbundenem App Store, Google Play, Etsy oder Amazon, und unter **Alle Konten**, sobald es ein solches Konto gibt. **Bank hinzufügen** fragt **Wie verbinden?**:
 
 - **Online-Banking über Enable Banking (PSD2):** für die meisten Banken in Europa; braucht den Zugang zu Enable Banking unter **Einstellungen › Bank** ([Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking)).
 - **FinTS (PIN/TAN):** vor allem für Sparkassen, Volks- und Raiffeisenbanken; im offiziellen Image ohne Einrichtung, siehe [FinTS und Vivid](#fints-und-vivid).
@@ -128,6 +130,7 @@ Ein Konto hat höchstens eine Quelle: Mit Bank-, Etsy-, PayPal- oder Stripe-Abru
 | C24-CSV | `Transaktionen.csv` je Konto oder Pocket; Konto vorher anlegen | nein | nein |
 | Consorsbank-CSV | Konto vorher anlegen | nein | aus dem Kopfblock |
 | Volks- und Raiffeisenbank (CSV) | – | ja | aus der Spalte „Saldo nach Buchung“, wenn sie lückenlos aufgeht |
+| easybank-Kreditkarte (Excel, `Umsätze.xlsx`) | nur in eine [Kreditkarte](#easybank-kreditkarte-excel) | ja | Endsaldo aus Verfügungsrahmen und Kreditrahmen |
 | Deutsche Bank, Norisbank und Postbank (CSV) | Norisbank: **Finanzübersicht**, Konto, Drei-Punkte-Menü, **Als CSV exportieren**; Export bis Anfang 2024: Konto vorher anlegen; noch ältere über die [Spaltenzuordnung](bank-spaltenzuordnung.md) | ja (bis Anfang 2024 nein) | Anfangs- und Endstand, wenn die Summe aufgeht |
 | CAMT.053 (XML) | nur der Tagesauszug; CAMT.052 und CAMT.054 lehnt Haben ab | ja | Anfangs- und Endsaldo des Auszugs |
 | PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon | Export des Anbieters in das Konto des [Zahlungsdienstleisters](bank-zahlungsdienstleister.md) | nein | Anfangsbestand plus Umsätze |
@@ -146,16 +149,16 @@ Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen. Beim Lesen gilt au
 
 ## So gehst du vor
 
-1. Bei deiner Bank die Umsätze als CSV oder CAMT.053 exportieren.
-2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen. Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (bis 50 Dateien auf einmal, bis 20 MB je Datei).
+1. Bei deiner Bank die Umsätze in einem [unterstützten Format](#unterstützte-formate) exportieren.
+2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen. Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (bis 50 Dateien auf einmal, bis 20 MB je Datei). Unter **Alle Konten** fragt **Datei importieren …** zuerst nach dem Konto.
     - Eine gespeicherte [Spaltenzuordnung](bank-spaltenzuordnung.md) gilt für dieses Konto.
-    - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab. Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
+    - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab; eine Kreditkarte ohne IBAN nimmt die [easybank-Datei](#easybank-kreditkarte-excel) an und übernimmt deren IBAN. Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
 3. Haben meldet je Datei „… neue Umsätze für …“ und wie viele schon vorhanden waren, dazu Hinweise und eine eventuelle Lücke. Kennt Haben die Bank nicht, ordnest du die Spalten einmal zu ([Andere Banken](bank-spaltenzuordnung.md)).
 4. Links die offenen Umsätze durchgehen, rechts zuordnen.
 
 ### Name und Zweck
 
-**⋯ › Name und Zweck …** beim gewählten Konto oder an der Zeile unter **Verbindungen** ändert Name, Zweck und bis zur ersten Buchung das [Sachkonto](#sachkonto), bei einer [Kreditkarte](#kreditkarte) die letzten vier Ziffern, beim Zahlungsdienstleister auch den [Anfangsbestand](bank-zahlungsdienstleister.md), bei einem Bankkonto ohne Salden im Auszug [seinen](bank-von-hand.md#anfangsbestand). Der Name ist nur Anzeige: Spätere Importe findet Haben weiter über die IBAN, bei einer Kreditkarte ohne IBAN über das gewählte Konto.
+**⋯ › Name und Zweck …** beim gewählten Konto oder an der Zeile unter **Verbindungen** ändert Name, Zweck und bis zur ersten Buchung das [Sachkonto](#sachkonto), bei einer [Kreditkarte](#kreditkarte) die letzten vier Ziffern (eine noch fehlende IBAN trägst du hier einmal nach), beim Zahlungsdienstleister auch den [Anfangsbestand](bank-zahlungsdienstleister.md), bei einem Bankkonto ohne Salden im Auszug [seinen](bank-von-hand.md#anfangsbestand). Der Name ist nur Anzeige: Spätere Importe findet Haben weiter über die IBAN, bei einer Kreditkarte ohne IBAN über das gewählte Konto.
 
 Der Zweck sagt Haben, wofür ein Konto dient, etwa ein Steuerkonto, auf das du die Umsatzsteuer zurücklegst:
 
@@ -181,15 +184,26 @@ Ohne eigene Wahl bucht Haben alle Bankkonten außer den privaten und den [Kredit
 
 ### Kreditkarte
 
-Eine Firmenkreditkarte, deren Umsätze gesammelt vom Girokonto abgebucht werden, legst du mit **Konto ohne Abruf anlegen** und dem Zweck **Kreditkarte** an. Eine IBAN braucht sie nicht; die letzten vier Ziffern sind freiwillig, die ganze Kartennummer speichert Haben nicht. Die Umsätze kommen per [Datei](#so-gehst-du-vor) oder [von Hand](bank-von-hand.md).
+Eine Firmenkreditkarte, deren Umsätze gesammelt vom Girokonto abgebucht werden, legst du mit **Konto ohne Abruf anlegen** und dem Zweck **Kreditkarte** an. Eine IBAN braucht sie nicht; du kannst sie beim Anlegen oder einmal später unter [Name und Zweck](#name-und-zweck) eintragen. Die letzten vier Ziffern sind freiwillig, die ganze Kartennummer speichert Haben nicht. Die Umsätze kommen per [Datei](#so-gehst-du-vor) oder [von Hand](bank-von-hand.md).
 
 Jede Karte bekommt ein eigenes Verrechnungskonto (SKR03 1361 bis 1369, SKR04 1461 bis 1469, gemeinsam mit den Zahlungsdienstleistern). Für höchstens eine Karte kannst du stattdessen die **Kreditkartenabrechnung** wählen, SKR03 1730 bzw. SKR04 3610 (DATEV-Kontenrahmen [SKR03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=10) und [SKR04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=12)). Ob ein Konto eine Kreditkarte ist und worauf sie bucht, änderst du nur, solange kein Umsatz zugeordnet ist und es keinen Anfangsbestand hat; eine Karte ohne IBAN bleibt immer eine Kreditkarte. Solange eine Karte darauf bucht, lehnt die [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) das Konto ab, außer in der Eröffnung.
 
-- **Ausgabe mit der Karte:** wie jeder Umsatz zuordnen. In der EÜR zählt sie mit dem Buchungsdatum des Kartenumsatzes, nicht erst mit der Abrechnung ([§ 11 Abs. 2 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Bucht die Karte einen Einkauf vom Dezember erst im Januar, zählt er im neuen Jahr.
+- **Ausgabe mit der Karte:** wie jeder Umsatz zuordnen. In der EÜR zählt sie mit dem Buchungsdatum des Kartenumsatzes, nicht erst mit der Abrechnung ([§ 11 Abs. 2 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Bucht die Karte einen Einkauf vom Dezember erst im Januar, zählt er im neuen Jahr; beim [easybank-Import](#easybank-kreditkarte-excel) gilt stattdessen das Belegdatum.
 - **Sammelabbuchung:** Die Abbuchung vom Bankkonto und der Eingang auf der Karte sind ein [Geldtransit](#vorschläge-ohne-rechnung-und-geldtransit), auch ohne Gegen-IBAN; so zählt die Abbuchung nicht ein zweites Mal. Fehlt der Eingang im Export, erfasst du ihn auf der Karte [von Hand](bank-von-hand.md).
 - **Beide Seiten in einem Schritt:** bei gleichem Betrag und höchstens fünf Tagen Abstand. Nennt die Karte etwa „Ausgleich Kreditkarte“ oder „Zahlung/Überweisung erhalten“ und das Bankkonto „Kreditkarte“ oder „Kartenabrechnung“, schlägt Haben das Paar am Umsatz unter **Direkt buchen** vor, nicht zum gemeinsamen Bestätigen in der Liste. Sonst wählst du die Gegenbuchung unter **Geldtransit mit eigenem Konto**.
 - **Jede Seite einzeln:** Passen Betrag oder Abstand nicht, buchst du jede Seite unter [**Direkt buchen**](#direkt-buchen) als **Geldtransit (eigenes Konto)**.
 - **Bilanz:** Ein Sollsaldo ist eine Forderung, ein Habensaldo eine Verbindlichkeit.
+
+#### easybank-Kreditkarte (Excel)
+
+Den Excel-Export `Umsätze.xlsx` importierst du mit **Datei importieren** an der Kreditkarte; ein Konto legt Haben aus ihm nicht an. Eine Karte ohne IBAN übernimmt beim ersten Import die IBAN aus der Datei und sagt das; danach lässt sie sich nicht mehr ändern. Mit ihr erkennt Haben den Einzug auf dem Girokonto als [Geldtransit](#kreditkarte). Trägt die Karte eine andere IBAN oder ein anderes Konto die IBAN aus der Datei, lehnt Haben die Datei ab. Stimmt die Prüfziffer nicht, importiert Haben mit einem Hinweis, die Karte bleibt ohne IBAN und du wählst die Gegenbuchung selbst.
+
+- **Datum:** Als Buchungsdatum und Wertstellung gilt das Belegdatum (erste Spalte „Buchungsdatum“), auch in der EÜR.
+- **Vorgemerkt** sind auch Umsätze mit dem Status „noch nicht abgerechnet“.
+- **Zeitraum beim Export:** Ende heute, Anfang vor dem ältesten vorgemerkten Umsatz. Die Datei nennt ihn nicht.
+- **Kontostand:** Verfügungsrahmen minus Kreditrahmen, ohne die vorgemerkten Umsätze, zum Datum „Stand“. Fehlt eine Vormerkung im Export, stimmt er nicht.
+- **Zinsen und Gebühren,** die nicht als Umsatz in der Datei stehen, erfasst du [von Hand](bank-von-hand.md).
+- **Guthaben** über den Kreditrahmen hinaus: Ob der Verfügungsrahmen es enthält, ist nicht belegt; prüfe dann den Kontostand.
 
 ### Privates Konto: Geschäftsvorfälle gegen Entnahme und Einlage
 
@@ -211,13 +225,14 @@ Kennzeichnen lässt sich nur ein ganz offener Umsatz. Zuordnen, Direkt buchen, A
 
 ### Fremdes Konto ausschließen
 
-Gibt ein Bankzugang auch das Konto einer zweiten Firma frei, lässt du es beim Verbinden weg. Ist es schon angelegt, schließt du es aus, denn importierte Umsätze lassen sich nicht löschen: unter **Verbindungen** an seiner Zeile **⋯ › Gehört nicht zu dieser Firma …**.
+Gibt ein Bankzugang auch das Konto einer zweiten Firma frei, lässt du es beim Verbinden weg. Ist es schon angelegt, oder hat ein Import versehentlich ein Konto angelegt, schließt du es aus, denn importierte Umsätze lassen sich nicht löschen: unter **Verbindungen** an seiner Zeile **⋯ › Konto ausschließen …**.
 
-Das geht nur, **solange kein Umsatz des Kontos zugeordnet, verrechnet oder ausgebucht ist**, denn dann gehört das Konto zu dieser Firma. Ein Zahlungsdienstleister lässt sich nicht ausschließen.
+Das geht nur, **solange kein Umsatz des Kontos zugeordnet, verrechnet oder ausgebucht ist und es keinen [Kontoauszug](bank-kontoauszuege.md) im Entwurf oder festgeschrieben und nicht storniert hat**. Hast du schon gebucht, hebst du zuerst alle Zuordnungen, Verrechnungen und Ausbuchungen auf. Ein Zahlungsdienstleister lässt sich nicht ausschließen, ebenso wenig ein Konto mit einem [Storno eines Umsatzes von Hand](bank-von-hand.md#stornieren), denn dessen Verrechnung bleibt.
 
 Ein ausgeschlossenes Konto:
 
-- steht nicht mehr unter den Kacheln und fehlt in Bankabgleich, Vorschlägen, Übersicht, Überweisungen und Lastschriften, in der Vorprüfung der Voranmeldung, in der Jahresauswahl und im [Jahresarchiv](exporte.md#jahresexport);
+- steht nicht mehr unter den Kacheln und fehlt in Bankabgleich, Vorschlägen, Übersicht, Überweisungen und Lastschriften, in der Vorprüfung der Voranmeldung und in der Jahresauswahl der Auswertungen;
+- fehlt in den Bankdateien (`bank/`) und Stammdaten des [Jahresarchivs](exporte.md#jahresexport), außer ein Umsatz war schon einmal zugeordnet, verrechnet oder ausgebucht: Dann bleiben Konto, Umsätze und Importe darin, auch wenn alles aufgehoben ist. Die im Archivjahr protokollierten Änderungen am Konto bleiben in jedem Fall mit dem Kontonamen und, falls vorhanden, der IBAN in `protokoll/audit.csv`;
 - wird beim automatischen Abruf übersprungen; die Verbindung selbst läuft für die anderen Konten weiter;
 - nimmt keinen Import an.
 
@@ -241,7 +256,11 @@ Ein stillgelegtes Konto:
 
 Gelöscht und umgebucht wird nichts: Einen Restsaldo buchst du als Geldtransit auf das neue Konto, bevor du stilllegst. Der Schritt steht im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll). Unter **Stillgelegte Konten** am Ende der Verbindungen nimmst du ein Konto mit **… wieder aufnehmen** zurück; dann laufen Abruf und Status wie vorher.
 
-Gehört ein Konto gar nicht zu dieser Firma, [schließt du es aus](#fremdes-konto-ausschließen); dann fehlen auch seine Umsätze.
+Gehört ein Konto gar nicht zu dieser Firma, [schließt du es aus](#fremdes-konto-ausschließen); dann verschwinden auch seine Umsätze aus den Ansichten. Ein schon stillgelegtes Konto nimmst du dafür zuerst unter **Stillgelegte Konten** mit **… wieder aufnehmen** zurück.
+
+## Kontoauszüge als Datei
+
+Den Kontoauszug selbst, etwa als PDF, lädst du zu seinen Umsätzen hoch und schreibst ihn fest: [Kontoauszüge als Datei](bank-kontoauszuege.md).
 
 ## Umsätze von Hand eintragen
 
@@ -292,7 +311,7 @@ Ab zwei Konten zeigt die erste Kachel, **Alle Konten**, die Umsätze aller Konte
 Über der Liste stehen Suche, Filter und Zeitraum:
 
 - **Suchfeld:** findet dieselben Umsätze wie die [Schnellsuche](suche.md#was-sie-findet), dazu Beträge: `19.9` findet 19,90 €.
-- **Filter:** Der Knopf nennt, was gilt, und die Zahl der Treffer („Offen · 9“). **Offen**, **Zugeordnet** (auch verrechnete), **Mit Vorschlag** und **Alle** schränken nach Status ein. Dazu zeigen **Zugänge** und **Abgänge** nur positive bzw. negative Beträge, **Duplikatsverdacht** nur Umsätze mit offenem [Dublettenverdacht](#dubletten); ein zweiter Klick hebt sie auf.
+- **Filter:** Der Knopf nennt, was gilt, und die Zahl der Treffer („Offen · 9“). **Offen**, **Zugeordnet** (auch verrechnete), **Mit Vorschlag** und **Alle** schränken nach Status ein. Dazu zeigen **Zugänge** und **Abgänge** nur positive bzw. negative Beträge, **Duplikatsverdacht** nur Umsätze mit offenem [Dublettenverdacht](#dubletten), **Ohne Auszug** nur Umsätze, die auf keinem [Kontoauszug](bank-kontoauszuege.md) stehen; ein zweiter Klick hebt sie auf.
 - **Kalender** grenzt nach Buchungsdatum ein, wie bei den [Belegen](belege.md#liste-und-status).
 
 Es stehen höchstens 500 Treffer da; die Zahl am Filter nennt alle. Passt nichts, führt **Filter zurücksetzen** zurück zu **Offen**.
@@ -315,10 +334,16 @@ Die Spaltenköpfe sortieren die Liste; ohne Auswahl steht der neueste Umsatz obe
 
 ### Vorschläge bestätigen
 
-Bei Umsätzen mit bestätigbarem Vorschlag nennt die Spalte Status, was gebucht würde („Rechnung R-2026-001“, „Erlöse 19 %“). Mehrere davon bestätigst du in einem Schritt:
+Bei Umsätzen mit bestätigbarem Vorschlag nennt die Spalte Status, was gebucht würde („Rechnung R-2026-001“, „Erlöse 19 %“). Einen einzelnen bestätigst du direkt in der Liste: Klicke auf den Haken am Ende der Zeile, oder drücke **Enter**, wenn der Umsatz gewählt ist und seine Zeile den Fokus hat. Auf einer anderen Zeile wählt **Enter** den Umsatz erst aus, auch auf der, die Haben beim Öffnen vorauswählt. Danach steht der Fokus auf dem nächsten Umsatz mit Vorschlag, nach dem letzten auf der Meldung.
+
+Mehrere bestätigst du in einem Schritt:
 
 1. Markiere die Umsätze mit dem Markierfeld vor der Zeile; die Leertaste markiert den Umsatz mit dem Fokus. Das Markierfeld im Spaltenkopf setzt alle Haken, höchstens 200 auf einmal.
 2. Klicke auf **… bestätigen** (etwa **3 bestätigen**), das dann statt der Spaltenköpfe dasteht. Haben bucht alle markierten Umsätze so, als hättest du jeden einzeln gebucht, und zwar alle oder keinen; geht bei einem etwas schief, nennt die Meldung ihn.
+
+Ist ein Teil des Umsatzes schon zugeordnet, bucht das Bestätigen nur den Rest; die Zeile nennt ihn („noch 40,00 € offen“).
+
+Umsätze ohne bestätigbaren Vorschlag haben weder Markierfeld noch Haken. Was an ihnen noch offen ist, buchst du in der Detailansicht ([Zuordnen](#zuordnen)); dort wählst du Beleg oder Kategorie selbst.
 
 Bestätigen lässt sich ein Vorschlag nur, wenn er ohne Rückfrage buchbar ist:
 
@@ -328,15 +353,15 @@ Bestätigen lässt sich ein Vorschlag nur, wenn er ohne Rückfrage buchbar ist:
 - die einfachen Arten ohne weitere Angaben: Privat, Spende, Gebühren, Mahnerlöse, gezahlte Mahngebühren und Verzugszinsen, Zinserträge;
 - bei eingeschalteten [Sphären](buchhaltung.md#sphären) eine Direktbuchung von Aufwand oder Ertrag nur mit eindeutiger KOST1 mit Sphäre. Der Vorschlag zeigt die bisher für diese Gegenseite gewählte KOST1 oder die Vorbelegung des Kontos. Kommen für diesen Vorschlag mehrere aktive KOST1 mit Sphäre infrage, buchst du den Umsatz einzeln;
 - auf einem Zahlungsdienstleister-Konto ein ganz offener Zahlungseingang, der genau zum offenen Betrag passt und einen weiteren Hinweis hat, etwa die Bestellnummer; die Gebühr bleibt offen ([Zahlungsdienstleister](bank-zahlungsdienstleister.md));
-- ein Geldtransit zwischen zwei eigenen Bankkonten, wenn es genau eine Gegenbuchung gibt ([sammelweise](#geldtransit-sammelweise)).
+- ein Geldtransit zwischen zwei eigenen Bankkonten, wenn es genau eine Gegenbuchung gibt ([sammelweise](#geldtransit-sammelweise)), und einer zum PayPal-Konto, wenn beide Seiten [dieselbe Referenz](bank-zahlungsdienstleister.md#abgleich-über-die-referenz) nennen.
 
 Steuerzahlungen, Darlehen, Voranmeldungen und Aufladungen buchst du einzeln in der Detailansicht.
 
 #### Geldtransit sammelweise
 
-„Geldtransit mit …“ steht als Vorschlag in der Zeile, wenn ihre Gegen-IBAN ein anderes eigenes Konto nennt und dort genau ein Umsatz mit umgekehrtem Betrag steht, ganz offen und höchstens fünf Tage entfernt. Nennt die Gegenbuchung ein anderes Konto, gilt sie nicht. Bestätigen bucht immer beide Umsätze, auch wenn du nur einen markiert hast; sind beide markiert, wird das Paar einmal gebucht, und die Meldung zählt die gebuchten Umsätze.
+„Geldtransit mit …“ steht als Vorschlag in der Zeile, wenn ihre Gegen-IBAN ein anderes eigenes Konto nennt und dort genau ein Umsatz mit umgekehrtem Betrag steht, ganz offen und höchstens fünf Tage entfernt. Nennt die Gegenbuchung ein anderes Konto, gilt sie nicht. Beim PayPal-Konto entscheidet statt IBAN und Tagen die gemeinsame Referenz. Bestätigen bucht immer beide Umsätze, auch wenn du nur einen markiert hast; sind beide markiert, wird das Paar einmal gebucht, und die Meldung zählt die gebuchten Umsätze.
 
-In der Detailansicht bleiben: keine oder mehrere passende Gegenbuchungen (etwa zwei gleich hohe Überträge in denselben Tagen), Konten von Zahlungsdienstleistern und Privatkonten.
+In der Detailansicht bleiben: keine oder mehrere passende Gegenbuchungen (etwa zwei gleich hohe Überträge in denselben Tagen), Privatkonten und Konten von Zahlungsdienstleistern, außer PayPal mit gemeinsamer Referenz.
 
 ### Eindeutige Zahlungseingänge automatisch zuordnen
 
@@ -382,7 +407,7 @@ Ein Posten, dessen offenen Betrag ein Umsatz genau trifft, ohne Skonto und Korre
 
 Den Posten bekommt der Umsatz mit den besseren Gründen, bei Gleichstand der mit dem näheren Belegdatum, danach der ältere. Bei Rechnungen steht bei Gleichstand eine Zahlung vor dem Rechnungsdatum hinter jeder späteren. Passen mehrere Belege, vom Datum abgesehen, gleich gut zu mehreren Umsätzen, bekommt der ältere Umsatz den älteren Beleg, außer die Zahlungen lägen dadurch zusammen weiter von ihren Belegen entfernt.
 
-Haben vergleicht dafür alle offenen Umsätze, auch auf anderen Konten und außerhalb des Filters. Nennt ein Umsatz die Nummer oder Referenz, geht er vor und behält seinen Vorschlag, auch wenn ein zweiter dieselbe nennt. Eine Teilzahlung und eine Zahlung mit Skonto oder Kursdifferenz behalten ihn, wenn ihre Gründe besser sind. Passt zu einem Umsatz ein solcher Posten besser als ein genauer, steht er vorn, und der genaue bleibt für andere frei.
+Haben vergleicht dafür alle offenen Umsätze, auch auf anderen Konten und außerhalb des Filters. Ein Bankumsatz, der mit dem PayPal-Konto [dieselbe Referenz](bank-zahlungsdienstleister.md#abgleich-über-die-referenz) nennt, zählt nicht mit: Er ist Geldtransit, der Posten bleibt für die Zahlung im PayPal-Konto. Nennt ein Umsatz die Nummer oder Referenz, geht er vor und behält seinen Vorschlag, auch wenn ein zweiter dieselbe nennt. Eine Teilzahlung und eine Zahlung mit Skonto oder Kursdifferenz behalten ihn, wenn ihre Gründe besser sind. Passt zu einem Umsatz ein solcher Posten besser als ein genauer, steht er vorn, und der genaue bleibt für andere frei.
 
 ### Voranmeldung: Zahllast und Erstattung
 
@@ -437,7 +462,7 @@ Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehob
 3. **Betrag** prüfen. Vorbelegt ist der kleinere Wert aus offenem Umsatz und offenem Posten.
 4. **Zuordnen** klicken. Ist der Umsatz damit ganz zugeordnet, springt die Auswahl zum nächsten offenen Umsatz.
 
-Tastatur: **Enter** ordnet zu, solange der Fokus nicht in einem Eingabefeld, auf einem Knopf oder Link liegt. **J** springt zum nächsten, **K** zum vorigen Umsatz.
+Tastatur: **Enter** ordnet zu, solange der Fokus nicht in einem Eingabefeld, auf einem Knopf oder Link liegt. **J** springt zum nächsten, **K** zum vorigen Umsatz. Auf der Zeile des gewählten Umsatzes bestätigt **Enter** seinen Vorschlag ([Vorschläge bestätigen](#vorschläge-bestätigen)).
 
 Unter **Zugeordnet** führt „Buchung vom …“ zur Buchung im [Journal](buchhaltung.md#die-seite-buchungen); das Auge **Vorschau** zeigt den Beleg bzw. das PDF der Rechnung.
 
@@ -472,7 +497,7 @@ Teile einer Aufteilung hebst du nur gemeinsam auf (**Aufteilung aufheben**): All
 
 Zahlt ein Kunde weniger als die Rechnung, bietet Haben unter **Rest ausbuchen** auch **Rest … als Skonto** und **Rest … als Forderungsausfall** an. Die Zahlung wird zugeordnet und der Rest mit dem Datum des Umsatzes ausgebucht, mit denselben Konten wie unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen): Erlöse und Umsatzsteuer sinken anteilig je Steuersatz (§ 17 UStG). Hat sich der Rest inzwischen geändert, etwa weil in einem zweiten Tab eine andere Zahlung aufgehoben wurde, bucht Haben nichts und nennt den neuen; das gilt auch für erhaltenes Skonto und Kursdifferenzen.
 
-Steht eine Korrektur offen, die den Rest nicht genau ausgleicht, fehlen die beiden Knöpfe: Dann ordnest du die Zahlung als Teilzahlung zu, verrechnest an der Rechnung die Korrektur und buchst dort aus, was noch offen ist.
+Steht eine Korrektur offen, fehlen die beiden Knöpfe. Bietet Haben auch **Mit Korrektur … zuordnen** nicht an (siehe unten), [verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) zuerst an der Rechnung die Korrektur; danach sind sie wieder da, und du ordnest die Zahlung zu. Andersherum verteilt Haben die Zahlung bei mehreren Steuersätzen noch nach der vollen Rechnung, und die Umsatzsteuer kann falsch sein.
 
 Hast du selbst Skonto abgezogen, gibt es beim Beleg **Rest … als erhaltenes Skonto**: Verbindlichkeiten an 3730 bzw. 5730 Erhaltene Skonti und an Vorsteuer, anteilig je Steuersatz; die Vorsteuer sinkt im Monat der Ausbuchung ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)). Bei Belegen mit § 13b, mit Privatanteil oder für Anlagen gibt es das nicht.
 
@@ -487,7 +512,7 @@ Einen Forderungsausfall ohne Zahlung, etwa bei Insolvenz des Kunden, buchst du a
 
 ### Skonto auf eigene Rechnungen
 
-Steht auf deiner Rechnung [Skonto](rechnungen-zahlung.md#skonto) und geht in der Frist genau der Zahlbetrag einer Stufe ein, schlägt Haben die Rechnung vor wie bei einem exakten Betrag, etwa mit „Betrag stimmt mit 2 % Skonto (95,20 €), in der Frist“. **Zuordnen, Rest 95,20 € als Skonto** ordnet zu und bucht den Rest als gewährtes Skonto aus. Das gilt nur für ganz offene Rechnungen in Euro ohne offene Korrektur; sonst nimmst du **Rest … als Skonto** von Hand.
+Steht auf deiner Rechnung [Skonto](rechnungen-zahlung.md#skonto) und geht in der Frist genau der Zahlbetrag einer Stufe ein, schlägt Haben die Rechnung vor wie bei einem exakten Betrag, etwa mit „Betrag stimmt mit 2 % Skonto (95,20 €), in der Frist“. **Zuordnen, Rest 95,20 € als Skonto** ordnet zu und bucht den Rest als gewährtes Skonto aus. Das gilt nur für ganz offene Rechnungen in Euro ohne offene Korrektur; sonst nimmst du **Rest … als Skonto** von Hand, bei offener Korrektur wie unter [Rest ausbuchen](#rest-ausbuchen-skonto-und-forderungsausfall).
 
 ### Kursdifferenz bei Fremdwährung
 
@@ -517,6 +542,8 @@ Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Um
 - **Steuerkonto, Gegenpartei ist das Finanzamt** (Finanzamt, Finanzkasse, Landeshauptkasse, Bundeskasse und ähnliche) **und der Verwendungszweck nennt die Umsatzsteuer** („USt“, „Umsatzsteuer“, „Voranmeldung“): Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung); nennt er die Sondervorauszahlung („Sondervorauszahlung“, „SVZ“, „1/11“), stattdessen Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung). Nennt er eine andere Steuer oder gar keine, gibt es keinen Vorschlag: Auf dem Steuerkonto liegt oft auch die Rücklage für die private Einkommensteuer. Auf anderen Konten schlägt Haben die Umsatzsteuer nie vor.
 
 Findet Haben auf dem anderen Konto die Gegenbuchung (umgekehrter Betrag, höchstens fünf Tage auseinander, noch offen), bucht **Beide Seiten als Geldtransit buchen** beide Umsätze über das Geldtransitkonto (1360 bzw. 1460), wo sie sich aufheben. Mehrere Überträge mit eindeutiger Gegenbuchung bestätigst du [gemeinsam](#vorschläge-bestätigen).
+
+Nennen Bankumsatz und PayPal-Konto [dieselbe Referenz](bank-zahlungsdienstleister.md#abgleich-über-die-referenz), geht dieser Geldtransit auch einem passenden Beleg vor. Er steht ohne **Direkt buchen** gleich am Umsatz, und die fünf Tage gelten nicht. Eine Notiz dazu trägst du unter **Direkt buchen** ein oder ergänzt sie danach unter **Zugeordnet**.
 
 Ohne Vorschlag, etwa bei einem Konto „Anderer Zahlungsdienstleister“, dessen Gegenpartei Haben nicht an einem Namen erkennt, wählst du die Gegenbuchung selbst: Unter **Geldtransit mit eigenem Konto** nennt die Liste die Umsätze auf anderen eigenen Konten mit umgekehrtem Betrag, höchstens fünf Tage auseinander, beide noch ganz offen. Auf einer Seite muss ein [Zahlungsdienstleister](bank-zahlungsdienstleister.md#auszahlungen) liegen, oder es ist die [Sammelabbuchung einer Kreditkarte](#kreditkarte). **Beide Seiten als Geldtransit buchen** bucht dann beide Umsätze in einem Schritt, auch zwischen zwei Zahlungsdienstleistern; zwischen zwei Bankkonten entscheidet weiter das Gegenkonto.
 

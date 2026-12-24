@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TOKEN_SCOPE_LABELS, TOKEN_SCOPES } from "../mcp/index.ts";
-import { API_ROUTES, type ApiRoute } from "./routes.ts";
+import { API_ROUTES, routeScopes, type ApiRoute } from "./routes.ts";
 import { MAX_DOCUMENT_MB } from "./http.ts";
 import { requestSchemas, responseSchemas } from "./schemas.ts";
 
@@ -26,7 +26,7 @@ const DESCRIPTION = [
   "Storno, Korrektur und ELSTER bleiben ein Klick in Haben.",
   "",
   "Anmeldung mit einem API-Token aus Einstellungen › KI-Assistenten und API als `Authorization: Bearer hb_…`. Jeder",
-  "Endpunkt verlangt das in seiner Beschreibung genannte Recht (scope).",
+  "Endpunkt verlangt das in seiner Beschreibung genannte Recht (scope); nennt er mehrere, genügt eines.",
   "",
   "Geld in ganzen Cent (5712 = 57,12 €), Steuersätze in Basispunkten (1900 = 19 %), Mengen in Tausendsteln (1 Stück = 1000),",
   "Datumsangaben JJJJ-MM-TT. Fehler kommen immer als `{ error: { code, message, issues? } }` mit deutscher Meldung.",
@@ -63,7 +63,7 @@ function errorResponses(route: ApiRoute): Record<string, unknown> {
         415: errorResponse(`Body nicht als multipart/form-data, oder die Datei ist kein ${route.multipart.formats}`),
       }
     : { 413: errorResponse("Body größer als 1 MB"), 415: errorResponse("Body nicht als application/json") };
-  const verboten = route.errors?.[403] ?? `Dem Token fehlt das Recht ${route.scope}`;
+  const verboten = route.errors?.[403] ?? `Dem Token fehlt das Recht ${routeScopes(route).join(" oder ")}`;
   const invalid = multipart ? "kein gültiges multipart/form-data (invalid_multipart)" : "kein JSON (invalid_json)";
   return {
     ...(withBody || route.query ? { 400: errorResponse(`Ungültige Eingabe (validation_failed) oder ${invalid}`) } : {}),
@@ -103,9 +103,9 @@ function operation(route: ApiRoute) {
       status,
       schema
         ? { description, content: { "application/json": { schema: { $ref: REF(schema) } } } }
-        : // Eine Datei als Body: der Medientyp ohne Schema, wie die Beispiele zu Dateien im Media Type Object von OpenAPI 3.1
+        : // Eine Datei als Body: die Medientypen ohne Schema, wie die Beispiele zu Dateien im Media Type Object von OpenAPI 3.1
           mediaType
-          ? { description, content: { [mediaType]: {} } }
+          ? { description, content: Object.fromEntries([mediaType].flat().map((type) => [type, {}])) }
           : { description },
     ]),
   );
@@ -114,7 +114,8 @@ function operation(route: ApiRoute) {
     summary: route.summary,
     ...(route.description ? { description: route.description } : {}),
     tags: [route.tag],
-    security: [{ token: [route.scope] }],
+    // Mehrere Einträge heißen in OpenAPI: einer davon genügt
+    security: routeScopes(route).map((scope) => ({ token: [scope] })),
     parameters: parameters(route),
     ...(route.requestBody ? { requestBody: requestBody(route, route.requestBody) } : {}),
     responses: { ...responses, ...errorResponses(route) },
@@ -130,7 +131,7 @@ function buildDocument() {
     externalDocs: { description: "Dokumentation", url: DOCS },
     servers: [{ url: "/api/v1" }],
     tags: [
-      { name: "Kontakte", description: "Kunden; versioniert, nicht löschbar" },
+      { name: "Kontakte", description: "Kunden; versioniert, über die API nicht löschbar" },
       { name: "Tags", description: "Tags zum Ordnen und Filtern lesen; umbenannt, zusammengeführt und gelöscht wird in Haben" },
       {
         name: "Lastschriftmandate",
@@ -150,7 +151,8 @@ function buildDocument() {
       { name: "Lieferscheine", description: "Lieferscheine zu Auftragsbestätigungen lesen, Entwürfe anlegen, ändern und löschen" },
       {
         name: "Belege",
-        description: "Eingangsbelege hochladen und ihren Stand lesen; mit eigenen Rechten ungebuchte Belege ändern und buchen, Storno bleibt in Haben",
+        description:
+          "Eingangsbelege hochladen und ihren Stand lesen; mit eigenen Rechten ihre Dateien herunterladen, ungebuchte Belege ändern und buchen, Storno bleibt in Haben",
       },
       { name: "Anlagen", description: "Anlagenverzeichnis mit AfA, Restbuchwert und Beleg lesen; angelegt und abgeschrieben wird in Haben" },
       { name: "Artikel", description: "Katalogartikel lesen, anlegen und ändern" },

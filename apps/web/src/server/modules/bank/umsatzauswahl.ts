@@ -26,6 +26,7 @@ import { reassignmentSourcesForTransactions } from "./allocation-reassignment.ts
 import type { AllocationInput, SplitInput } from "./allocation.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
 import { openItems } from "./offene-posten.ts";
+import { referenzGegenbuchungen } from "./geldtransit-referenz.ts";
 import { gebuehrPartnerLaden, listTransactions, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 import { offeneUebertragsKandidaten } from "./uebertrag-kandidaten.ts";
 import { nachStatusSortieren, type UmsatzSortierung } from "./umsatzliste.ts";
@@ -54,6 +55,11 @@ export type Bestaetigung =
   | { split: SplitInput; text: string }
   /** Geldtransit zwischen zwei eigenen Konten: beide Umsätze, die Gegenbuchung ist eindeutig (#2856) */
   | { transfer: { transactionId: string; counterpartId: string }; text: string };
+
+const geldtransitBestaetigung = (transactionId: string, counterpartId: string, gegenkonto: { name: string }): Bestaetigung => ({
+  transfer: { transactionId, counterpartId },
+  text: `Geldtransit mit ${gegenkonto.name}`,
+});
 
 type Kost1 = { id: string; code: string; name: string };
 
@@ -176,6 +182,7 @@ export async function mitHinweisen(
   const { rechtsform, kontenrahmen } = company;
   const mitSphaere = sphaerenAktiv(company) ? new Map((await listCostCenters()).filter((k) => k.sphaere && !k.archivedAt).map((k) => [k.id, k])) : null;
   const zahlungsdienstleister = new Set(konten.filter((konto) => konto.purpose === "zahlungsdienstleister").map((konto) => konto.id));
+  const ueberReferenz = await referenzGegenbuchungen(umsatze, own);
   const uebertraege = new Set<string>();
   // Dieselben Umsätze, die unten einen Vorschlag bekommen können
   const posten = await verteilung(
@@ -188,6 +195,11 @@ export async function mitHinweisen(
     // Gekennzeichnete Umsätze auf privaten Konten sind erledigt, ohne gebucht zu sein (#1088): nicht „Offen"
     if (row.privat) return { ...row, suggestion: null, bestaetigung: null, hint: "privat" as const };
     if (row.open === 0) return { ...row, suggestion: null, bestaetigung: null, hint: "zugeordnet" as const };
+    // Dieselbe Referenz auf der Bank und beim Dienstleister (#1949): Ein Beleg oder eine gelernte Kategorie gehört zur Zahlung im
+    // Konto des Dienstleisters und buchte den Aufwand hier ein zweites Mal. Ein Privatkonto gegenüber bleibt in der Detailansicht
+    const gegen = ueberReferenz.get(row.id);
+    if (gegen && aufKontoAngeboten("geldtransit", gegen.konto.purpose))
+      return { ...row, suggestion: null, bestaetigung: geldtransitBestaetigung(row.id, gegen.gegenbuchung.id, gegen.konto), hint: "vorschlag" as const };
     const current = own.find((account) => account.id === row.bankAccountId);
     const konto = konten.find((k) => k.id === row.bankAccountId);
     const purpose = konto?.purpose ?? "geschaeft";
@@ -269,7 +281,7 @@ async function uebertraegeErgaenzen(
     const gegenkonto = gegen && konto(gegen.bankAccountId);
     // Nur zwischen Bankkonten: ein Zahlungsdienstleister oder Privatkonto auf der Gegenseite bleibt in der Detailansicht
     if (!gegen || !gegenkonto || gegenkonto.provider || !aufKontoAngeboten("geldtransit", gegenkonto.purpose)) continue;
-    zeile.bestaetigung = { transfer: { transactionId: zeile.id, counterpartId: gegen.id }, text: `Geldtransit mit ${gegenkonto.name}` };
+    zeile.bestaetigung = geldtransitBestaetigung(zeile.id, gegen.id, gegenkonto);
     zeile.hint = "vorschlag";
   }
 }

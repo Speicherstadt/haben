@@ -9,6 +9,7 @@ import {
   belegOhneSphaere,
   betriebeDerPositionen,
   bookDocument,
+  bookDocumentWithTransaction,
   cancelDocument,
   cancellationInputSchema,
   cancellationIssues,
@@ -22,6 +23,7 @@ import {
   dauerbelegName,
   extractedAt,
   belegErkennung,
+  belegMitUmsatzSchema,
   extractionAvailable,
   extractionSettings,
   getDocument,
@@ -71,9 +73,8 @@ import {
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import { buchungenZu } from "../modules/buchhaltung/index.ts";
-import { db, schema } from "../db/index.ts";
-import { eq } from "drizzle-orm";
+import { assetsOfDocument, buchungenZu } from "../modules/buchhaltung/index.ts";
+import { db } from "../db/index.ts";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
 import { detailId, textSucheSchema } from "./schemas.ts";
@@ -111,7 +112,6 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const company = await loadCompany();
     const { extraction, ...document } = result.document;
     const vorlage = await detailVorlage(data, result.document, extraction);
-    const [asset] = await db.select({ id: schema.assets.id }).from(schema.assets).where(eq(schema.assets.documentId, data));
     const { cancellation, reentryId } = await documentCancellation(data);
     const kursMonat = result.document.status === "wartend" ? belegKursMonat(result.document) : null;
     const betriebe = result.document.lockedAt ? null : await betriebeDerPositionen(db, result.positionen, company);
@@ -152,7 +152,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       today: today(),
       // Vor und zurück in der Reihenfolge der Belegliste
       navigation: await documentNavigation(data),
-      assetId: asset?.id ?? null,
+      // Beim Buchen entstandene Anlagen (#1469), je mit Link im Menü
+      anlagen: await assetsOfDocument(data),
       privateShares: company.privateShares,
       rechtsform: company.rechtsform,
       // GbR: Gesellschafter zur Wahl beim Buchen eines privat bezahlten Belegs oder Privatanteils (#2540)
@@ -243,6 +244,15 @@ export const bookDocumentFn = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid(), version: z.iso.datetime(), gbrPartnerNumber: gbrPartnerNumberSchema.optional() }))
   .handler(async ({ data, context }) => {
     await bookDocument(context.user.id, data.id, { gbrPartnerNumber: data.gbrPartnerNumber, version: data.version });
+    return { ok: true };
+  });
+
+/** Buchen und dem gewählten Bankumsatz zuordnen, in einer Transaktion (#3876) */
+export const bookDocumentWithTransactionFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(belegMitUmsatzSchema)
+  .handler(async ({ data, context }) => {
+    await bookDocumentWithTransaction(context.user.id, data);
     return { ok: true };
   });
 

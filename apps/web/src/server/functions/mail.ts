@@ -1,7 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import {
   deleteMailSettings,
   lastMails,
+  mailPreferencesSchema,
+  saveMailPreferences,
   mailSettingsSchema,
   mailSettingsSummary,
   mailTemplatesSchema,
@@ -25,7 +28,7 @@ export const getMailSettings = createServerFn({ method: "GET" })
     companyName: (await loadCompany()).name,
   }));
 
-/** Karte „E-Mail-Vorlagen“ (#2501): Vorlagen und benannte Vorlagen, ohne den Zugang */
+/** Karte „E-Mail-Vorlagen“ (#2501): Vorlagen, benannte Vorlagen und die der Markenprofile (#245), ohne den Zugang */
 export const saveMailTemplatesFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(mailTemplatesSchema)
@@ -42,9 +45,23 @@ export const saveMail = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const saveMailPreferencesFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(mailPreferencesSchema)
+  .handler(async ({ data, context }) => {
+    await saveMailPreferences(context.user.id, data);
+    return { ok: true };
+  });
+
 export const sendMailTest = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => sendTestMail(context.user.id));
+
+/** Test-Mail unter dem Absender eines Markenprofils (#245) */
+export const sendMarkenTestMail = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(async ({ data, context }) => sendTestMail(context.user.id, data));
 
 export const removeMail = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

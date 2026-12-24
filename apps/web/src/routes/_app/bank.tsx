@@ -1,22 +1,30 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod/mini";
-import { TransactionStatus } from "../../components/BankStatus.tsx";
 import { UmsatzBetrag, useGebuehrZeilen } from "../../components/BankGebuehr.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { getBankOverview, getBankTransaction } from "../../server/functions/bank.ts";
 import { BANK_WECHSEL_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
-import { ListenKopf, useBestaetigen, useLeertasteMarkiert, VorschlagText, ZeilenMarkierung } from "../../components/BankBestaetigen.tsx";
+import {
+  ListenKopf,
+  useBestaetigen,
+  useEnterBestaetigt,
+  useLeertasteMarkiert,
+  UmsatzStatus,
+  ZeileBestaetigen,
+  ZeilenMarkierung,
+} from "../../components/BankBestaetigen.tsx";
 import { BankSortierKopf } from "../../components/BankSortierKopf.tsx";
-import { type Data, nextOpenAfter, umsatzGrenzeText, zuordnungsOptionen } from "./-bank-daten.ts";
+import { type Data, nextOpenAfter, sprungZiel, umsatzGrenzeText, zuordnungsOptionen } from "./-bank-daten.ts";
 import { Fortschritt, LeereListe, useNaechsterOffener } from "./-bank-fortschritt.tsx";
 import { AllocationPanel } from "./-bank-zuordnung.tsx";
 import { useFintsZustand } from "../../components/FintsAbruf.tsx";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { abrufZugang } from "../../lib/kontenkarten-store.ts";
 import { useDateiImport } from "./-bank-konto.tsx";
+import { useImportAusAdresse } from "./-bank-datei-konto.tsx";
 import { NameUndZweckDialog } from "./-bank-name-zweck.tsx";
 import { UMSATZ_SUCHE_MAX, UmsatzFilter } from "./-bank-filter.tsx";
 import { textInAdresse } from "../../components/ListenFilter.tsx";
@@ -24,7 +32,7 @@ import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import { AmazonAbrufStatus, useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
 import { amazonSpEingerichtetFn } from "../../server/functions/amazon.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
-import { neuParam, useNeuAusAdresse } from "../../lib/use-neu-aus-adresse.ts";
+import { neuParam } from "../../lib/use-neu-aus-adresse.ts";
 import bankStyles from "../../styles/bank.css?url";
 import { KontoHinweis, useKontoAbruf, verbindungsZiel } from "./-bank-abruf.tsx";
 import { KontenKacheln, KontoAktionen, kartenAktionen } from "./-bank-kartenleiste.tsx";
@@ -46,6 +54,8 @@ const searchSchema = z.object({
   /** Nur Zugänge oder nur Abgänge, nur Umsätze mit Duplikatsverdacht (#2589) */
   bewegung: z.optional(z.enum(["zugang", "abgang"])),
   dublette: z.optional(z.literal(true)),
+  /** Nur Umsätze, die auf keinem Kontoauszug stehen (#2546) */
+  ohneauszug: z.optional(z.literal(true)),
   /** Ergebnis der Rückleitung von der Bank */
   abruf: z.optional(z.enum(["ok", "fehler"])),
   meldung: z.optional(z.string().check(z.maxLength(500))),
@@ -70,6 +80,7 @@ export const Route = createFileRoute("/_app/bank")({
     bis: search.bis,
     bewegung: search.bewegung,
     dublette: search.dublette,
+    ohneauszug: search.ohneauszug,
     rechnung: search.rechnung,
     beleg: search.beleg,
   }),
@@ -89,6 +100,7 @@ export const Route = createFileRoute("/_app/bank")({
           bis: deps.bis,
           bewegung: deps.bewegung,
           dublette: deps.dublette,
+          ohneauszug: deps.ohneauszug,
           rechnung: deps.rechnung,
           beleg: deps.beleg,
         },
@@ -96,6 +108,7 @@ export const Route = createFileRoute("/_app/bank")({
       // „Amazon Datenabruf“ nur mit eingerichtetem Zugang (#1947)
       amazonSpEingerichtetFn(),
     ]);
+    if (overview.adresseAlle) throw redirect({ to: "/bank", search: { ...(location.search as z.infer<typeof searchSchema>), konto: "alle" }, replace: true });
     return { ...overview, amazonAbruf };
   },
   head: () => ({ meta: [{ title: tabTitel("Bank") }], links: [{ rel: "stylesheet", href: bankStyles }] }),
@@ -105,11 +118,11 @@ export const Route = createFileRoute("/_app/bank")({
 /** J/K springen zum nächsten bzw. vorigen Umsatz */
 function useUmsatzTasten(transactions: Data["transactions"], index: number) {
   const navigate = useNavigate({ from: "/bank" });
-  const jump = (step: number) => {
-    const next = transactions[index + step];
+  const jump = (step: 1 | -1) => {
+    const next = sprungZiel(transactions, index, step, document.activeElement?.id ?? "");
     if (!next) return false;
-    void navigate({ search: (prev) => ({ ...prev, umsatz: next.id }), replace: true });
-    document.getElementById(`tx-${next.id}`)?.focus();
+    void navigate({ search: (prev) => ({ ...prev, umsatz: next }), replace: true });
+    document.getElementById(`tx-${next}`)?.focus();
   };
   useTastenkuerzel(BANK_WECHSEL_GRUPPE, { naechster: () => jump(1), voriger: () => jump(-1) });
 }
@@ -180,7 +193,7 @@ function BankPage() {
   });
   // Die Meldungen des Amazon-Abrufs stehen bei denen des Dateiimports; schließen schließt sie auch auf dem Server (#2209)
   const datei = useDateiImport(data, () => amazon.meldungenSchliessen());
-  useNeuAusAdresse(() => document.getElementById("bank-datei-import")?.focus());
+  const dateiWahl = useImportAusAdresse(data, karte, datei.oeffnenFuer);
   // Ohne Zugang und Amazon-Konto fragt die Seite nicht nach dem Stand (#2042)
   const amazon = useAmazonAbruf(datei.setMessages, Boolean(data.amazonAbruf && data.accounts.some((a) => a.provider === "amazon")));
   const hatAmazonKonto = data.accounts.some((a) => a.provider === "amazon");
@@ -195,8 +208,10 @@ function BankPage() {
     kartenAktionen(k, {
       abruf,
       dateiFuer: datei.oeffnenFuer,
+      dateiAlle: dateiWahl.oeffnen,
       nameUndZweck: setNameFuer,
       vonHand,
+      zuAuszuegen: (id) => void navigate({ to: "/bank/auszuege", search: { konto: id } }),
       zuVerbindungen,
       zuStore: (verbindungId) => void navigate(verbindungsZiel(verbindungId)),
       hatVerbindungen,
@@ -205,6 +220,8 @@ function BankPage() {
 
   const bestaetigen = useBestaetigen(sichtbar);
   useLeertasteMarkiert(bestaetigen);
+  // Nur ein Umsatz, den jemand gewählt hat: Nach dem Buchen wählt die Seite sonst den nächsten vor, und Enter buchte ihn gleich mit
+  useEnterBestaetigt(bestaetigen, data.laedt || search.umsatz !== data.detail?.transaction.id ? undefined : search.umsatz);
   useUmsatzTasten(sichtbar, index);
 
   // Derselbe Bereich in beiden Zweigen unten: Mit dem ersten Konto, etwa nach dem Verbinden über FinTS, bleibt er stehen,
@@ -269,6 +286,7 @@ function BankPage() {
         />
       )}
       {eintragenDialog}
+      {dateiWahl.dialog}
     </>
   );
 }
@@ -337,20 +355,10 @@ function UmsatzListe({
               </span>
               <UmsatzBetrag betrag={tx.amount} gebuehr={gebuehr?.amount ?? null} />
               <span>
-                {tx.bestaetigung ? (
-                  <VorschlagText text={tx.bestaetigung.text} />
-                ) : (
-                  <>
-                    <TransactionStatus tx={tx} />
-                    {tx.automatisch && (
-                      <span className="small muted" style={{ display: "block" }}>
-                        automatisch zugeordnet
-                      </span>
-                    )}
-                  </>
-                )}
+                <UmsatzStatus tx={tx} />
               </span>
             </Link>
+            {tx.bestaetigung && <ZeileBestaetigen id={tx.id} b={bestaetigen} label={tx.counterpartyName || "Umsatz"} text={tx.bestaetigung.text} />}
           </div>
         ))}
         {data.grenze && (
@@ -368,7 +376,7 @@ function UmsatzListe({
             nextOpenId={nextOpenAfter(sichtbar, detail.transaction.id)}
             gebuehr={zeilen.find((z) => z.umsatz.id === selectedId)?.gebuehr ?? null}
             naechster={naechster}
-            laedt={data.laedt}
+            laedt={data.laedt || bestaetigen.busy}
           />
         ) : (
           <aside className="card" aria-label="Zuordnung">

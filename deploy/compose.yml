@@ -109,6 +109,20 @@ services:
       # ELSTER auf arm64: startet den ERiC-Worker emuliert als x86_64 (docs/installation-anbindungen.md, „ELSTER auf arm64“)
       ERIC_WORKER_COMMAND: ${ERIC_WORKER_COMMAND:-}
       ELSTER_HERSTELLER_ID: ${ELSTER_HERSTELLER_ID:-}
+      HABEN_MAIL_SMTP_HOST: ${HABEN_MAIL_SMTP_HOST:-}
+      HABEN_MAIL_SMTP_PORT: ${HABEN_MAIL_SMTP_PORT:-}
+      HABEN_MAIL_SMTP_SECURE: ${HABEN_MAIL_SMTP_SECURE:-}
+      HABEN_MAIL_SMTP_USER: ${HABEN_MAIL_SMTP_USER:-}
+      HABEN_MAIL_SMTP_PASSWORD: ${HABEN_MAIL_SMTP_PASSWORD:-}
+      HABEN_MAIL_SMTP_PASSWORD_FILE: ${HABEN_MAIL_SMTP_PASSWORD_FILE:+/run/secrets/haben-smtp}
+      HABEN_MAIL_FROM: ${HABEN_MAIL_FROM:-}
+      HABEN_MAIL_IMAP_HOST: ${HABEN_MAIL_IMAP_HOST:-}
+      HABEN_MAIL_IMAP_PORT: ${HABEN_MAIL_IMAP_PORT:-}
+      HABEN_MAIL_IMAP_SECURE: ${HABEN_MAIL_IMAP_SECURE:-}
+      HABEN_MAIL_IMAP_USER: ${HABEN_MAIL_IMAP_USER:-}
+      HABEN_MAIL_IMAP_PASSWORD: ${HABEN_MAIL_IMAP_PASSWORD:-}
+      HABEN_MAIL_IMAP_PASSWORD_FILE: ${HABEN_MAIL_IMAP_PASSWORD_FILE:+/run/secrets/haben-imap}
+      HABEN_MAIL_IMAP_FOLDER: ${HABEN_MAIL_IMAP_FOLDER:-}
       HABEN_SYSTEM_MAIL_FROM: ${HABEN_SYSTEM_MAIL_FROM:-}
       HABEN_SYSTEM_SMTP_URL: ${HABEN_SYSTEM_SMTP_URL:-}
       HABEN_SYSTEM_SMTP_URL_FILE: ${HABEN_SYSTEM_SMTP_URL_FILE:-}
@@ -145,6 +159,17 @@ services:
       HABEN_BETREIBER_IMPRESSUM_URL: ${HABEN_BETREIBER_IMPRESSUM_URL:-}
       HABEN_BETREIBER_DATENSCHUTZ_URL: ${HABEN_BETREIBER_DATENSCHUTZ_URL:-}
     volumes:
+      # Passwörter je Instanz aus Dateien auf dem Host. Ohne Pfad bleibt die jeweilige Variable oben leer.
+      - type: bind
+        source: ${HABEN_MAIL_SMTP_PASSWORD_FILE:-/dev/null}
+        target: /run/secrets/haben-smtp
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${HABEN_MAIL_IMAP_PASSWORD_FILE:-/dev/null}
+        target: /run/secrets/haben-imap
+        read_only: true
+        bind: { create_host_path: false }
       # Belegdateien: gehören ins Backup; Aufbewahrung: Bücher und Aufzeichnungen 10 Jahre, Buchungsbelege 8 Jahre (§ 147 Abs. 3 AO)
       - belege:/var/lib/haben/belege
       - backup-export:/run/haben-export

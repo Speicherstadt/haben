@@ -176,7 +176,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     kurz: "Festschreiben",
     zeilenLabel: "Rechnungen: Festschreiben",
     liest: "rechnungen:lesen",
-    hint: "Schreibt bereits bezahlte Entwürfe einer gewählten Quelle samt Buchung fest, unbezahlte nur mit dem Haken dafür, und versendet sie auf Wunsch per E-Mail; Storno und Korrektur bleiben in Haben.",
+    hint: "Schreibt bereits bezahlte Entwürfe einer gewählten Quelle samt Buchung fest, unbezahlte nur mit dem Haken dafür, und versendet sie auf Wunsch per E-Mail; Abschlags- und Schlussrechnung, Storno und Korrektur bleiben in Haben.",
   },
   {
     scope: "rechnungen:mahnen",
@@ -191,7 +191,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     label: "Fremdrechnungen einliefern",
     kurz: "Fremdrechnungen",
     zeilenLabel: "Rechnungen: Fremdsystem",
-    hint: "Liefert Ausgangsrechnungen und Stornos aus einem Fremdsystem ein; übernommen und gebucht wird in Haben.",
+    hint: "Liefert Ausgangsrechnungen und Stornos aus einem Fremdsystem ein; übernommen und gebucht wird in Haben. Liest auch die nächste Rechnungsnummer und die letzte in Haben vergebene mit Datum, je Jahr, beim Zähler je Kunde für einzelne Kunden.",
   },
   {
     scope: "rechnungen:vorlagen-anlegen",
@@ -228,7 +228,16 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     zeilenLabel: "Adressbuch (CardDAV)",
     hint: "Liest Kontakte und Ansprechpartner mit Telefon, E-Mail, Anschrift, Webseite, Kundennummer und Funktion fürs Handy.",
   },
-  // Belege ändern und buchen (#439): eigene Rechte statt Stufen über „Hochladen“, sonst ersetzte eine höhere Stufe belege:anlegen
+  // Belege herunterladen (#3872), ändern und buchen (#439): eigene Rechte statt Stufen über „Hochladen“, sonst ersetzte eine höhere Stufe belege:anlegen
+  {
+    scope: "belege:dateien",
+    label: "Belege herunterladen",
+    kurz: "Belege herunterladen",
+    zeilenLabel: "Belege: Herunterladen",
+    liest: "belege:lesen",
+    gruppe: "Belege",
+    hint: "Liest Belege und lädt ihre Dateien herunter, wie sie hochgeladen wurden, auch von gebuchten und stornierten; ändert nichts.",
+  },
   {
     scope: "belege:bearbeiten",
     label: "Belege ändern",
@@ -280,8 +289,9 @@ export function bereichStufe(selected: ReadonlySet<TokenScope>, bereich: RestBer
 export function leseHinweis(selected: ReadonlySet<TokenScope>, bereich: RestBereich): string | null {
   const durch = lesenDurch(selected, bereich);
   if (durch.length === 0) return null;
-  const namen = durch.map((recht) => `„${recht.label}“`).join(" und ");
-  const [verb, haken] = durch.length === 1 ? ["schließt", "den Haken"] : ["schließen", "beide Haken"];
+  const namen = new Intl.ListFormat("de").format(durch.map((recht) => `„${recht.label}“`));
+  const verb = durch.length === 1 ? "schließt" : "schließen";
+  const haken = ["den Haken", "beide Haken"][durch.length - 1] ?? `alle ${durch.length} Haken`;
   const gewaehlt = bereich.stufen.some((stufe) => stufe.value !== "aus" && selected.has(stufe.value));
   const undAus = gewaehlt ? ` und „${bereich.label}“ auf „Aus“ stellen` : "";
   return `${namen} ${verb} das Lesen unter „${bereich.label}“ ein. Zum Entziehen ${haken} unter „Weitere Rechte“ entfernen${undAus}.`;

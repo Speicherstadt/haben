@@ -94,7 +94,7 @@ Hat die Bilanz eine Vorjahresspalte, steht der Vorjahresstichtag darunter; was d
 
 **Jahr abschließen:** Wenn die Steuerberatung den Abschluss freigegeben hat, schließt der Knopf **‹Jahr› abschließen** (etwa „2025 abschließen“) im Abschnitt **Jahr abschließen** das Jahr ab, nach einer Rückfrage mit Häkchen. Vorher muss das Jahr vorbei sein. Haben prüft zusätzlich:
 
-- Die AfA aller Anlagen ist gebucht. Fällt für das Jahr keine Steuer an, kann der Abschluss sie [mitbuchen](#fehlende-afa-mit-dem-abschluss-buchen).
+- Die AfA aller Anlagen ist gebucht und jeder Abschreibungsplan berechenbar. Fällt für das Jahr keine Steuer an, kann der Abschluss sie [mitbuchen](#fehlende-afa-mit-dem-abschluss-buchen).
 - Jeder Beleg mit Datum im Jahr ist gebucht.
 - Für jeden Monat, den **Monat abrechnen** rechnen kann, liegt ab dem ersten festgeschriebenen Monat eine gültige, festgeschriebene und gebuchte Lohnabrechnung vor. Bearbeitbare Entwürfe sperren immer.
 - Die Vortragskonten sind ausgeglichen, die Saldenvortragskonten 9000 bis 9009 zusammen; jedes Konto mit Saldo ist der Bilanz oder GuV zugeordnet und Aktiva und Passiva stimmen überein.
@@ -103,13 +103,13 @@ Unter **Offene Punkte** stehen:
 
 - die sperrenden Fehler, mit „Vor dem Abschluss:“ davor;
 - fehlende AfA, die der Abschluss [mitbucht](#fehlende-afa-mit-dem-abschluss-buchen); sie sperrt nicht;
-- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht.
+- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht. Ebenso erscheinen AfA und Privatnutzung früherer Jahre, die sich [nicht mehr buchen lassen](anlagen.md#afa-buchen).
 
-<a id="fehlende-afa-mit-dem-abschluss-buchen"></a>**Fehlende AfA:** Lässt sich das Jahr schon buchen ([ab dem letzten Monat des Wirtschaftsjahres, frühere Jahre gebucht](anlagen.md#afa-buchen)), steht unter **Offene Punkte** derselbe Knopf **AfA … buchen** wie unter Anlagen, sonst ein Link dorthin.
+<a id="fehlende-afa-mit-dem-abschluss-buchen"></a>**Fehlende AfA:** Lässt sich das Jahr schon buchen ([ab dem letzten Monat des Wirtschaftsjahres, kein früheres Jahr zuerst zu buchen](anlagen.md#afa-buchen)), steht unter **Offene Punkte** derselbe Knopf **AfA … buchen** wie unter Anlagen, sonst ein Link dorthin.
 
 Der Abschluss bucht die AfA mit, wenn
 
-- das Jahr vorbei und die AfA früherer Jahre gebucht ist,
+- das Jahr vorbei und [kein früheres Jahr zuerst zu buchen](anlagen.md#afa-buchen) ist,
 - Hebesatz und Verlustvorträge gespeichert sind und für das Jahr weder Körperschaft- noch Gewerbesteuer anfällt, etwa im Verlustjahr,
 - kein Verlustrücktrag angegeben ist und
 - keine Steuerrückstellung für das Jahr gebucht ist.
@@ -266,7 +266,7 @@ Ohne Auszahlungstag fließt die Ausschüttung am Tag nach dem Beschluss zu (§ 4
 
 In der **Körperschaftsteuererklärung** des Jahres stehen die Ausschüttungen in der Anlage KSt 1 F. Dort stehen auch der ausschüttbare Gewinn und der Abzug vom Einlagekonto. Das Einlagekonto mindert sich nur um den Betrag, den die Steuerbescheinigung an die Gesellschafter als Leistung aus dem Einlagekonto ausweist (§ 27 Abs. 3 und 5 KStG). Haben setzt den berechneten Teil als bescheinigt an.
 
-Ein **Storno** ist eine Gegenbuchung und geht nur, solange die Anmeldung nicht echt übermittelt ist. Danach korrigiert eine berichtigte Anmeldung über das ELSTER-Portal.
+Ein **Storno** ist eine Gegenbuchung und geht nur, solange die Anmeldung nicht echt übermittelt und keine Übermittlung [unklar](elster-abgabe.md#unklare-übermittlung-klären) ist. Danach korrigiert eine berichtigte Anmeldung über das ELSTER-Portal.
 
 **Steuerbescheinigung** (§ 45a Abs. 2 EStG). Die GmbH bescheinigt jedem Gesellschafter als Schuldner der Kapitalerträge, was sie ausgeschüttet und einbehalten hat; er braucht die Bescheinigung für seine Einkommensteuererklärung. Unter jeder gebuchten Ausschüttung steht je Gesellschafter ein Link **Steuerbescheinigung … (PDF)**.
 

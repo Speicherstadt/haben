@@ -3,12 +3,11 @@ import { and, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { mitSperrPlatz } from "../../db/sperr-platz.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
-import { underSendLock } from "../elster/index.ts";
+import { mitVersandsperre } from "../elster/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { checkedInput, dunningsFor, finalInvoice, insertDunning, mahnTexte, nextLevel, type Dunning, type DunningInput } from "./dunning.ts";
+import { checkedInput, dunningsFor, finalInvoice, insertDunning, mahnTexte, nextLevel, profilDerRechnung, type Dunning, type DunningInput } from "./dunning.ts";
 import type { Versand } from "./external-finalize.ts";
 import { dunningMailDraft, sendDunningMail } from "./invoice-mail.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
@@ -83,7 +82,7 @@ async function createOnce(actor: string, input: DunningInput, today: string): Pr
 
 /** Eingabe wie das Formular sie vorschlägt: Frist, Gebühr der Stufe, Einleitung und Schluss aus den Einstellungen */
 async function vorgaben(invoiceId: string, { today, level, flatFee, interest }: ExternalDunningInput): Promise<DunningInput> {
-  const [{ dunning }, texts] = await Promise.all([loadCompany(), mahnTexte()]);
+  const [{ dunning }, texts] = await Promise.all([loadCompany(), profilDerRechnung(invoiceId).then(mahnTexte)]);
   const fee = dunning.fees[String(level) as "1" | "2" | "3"] ?? 0;
   return { invoiceId, level, dueDate: addDays(today, dunning.deadlineDays), fee, flatFee, interest, ...texts[level] };
 }
@@ -119,7 +118,7 @@ async function sendUnlessSent(actor: string, dunningId: string): Promise<Versand
 /** Mail mit der Vorlage der Stufe, höchstens eine erfolgreiche je Mahnung, wie beim Festschreiben (external-finalize.ts) */
 async function sendOnce(actor: string, dunningId: string): Promise<Versand> {
   try {
-    return await mitSperrPlatz(() => underSendLock(`haben.mahnung-versand.${dunningId}`, "send", () => sendUnlessSent(actor, dunningId)));
+    return await mitVersandsperre(`haben.mahnung-versand.${dunningId}`, () => sendUnlessSent(actor, dunningId));
   } catch (error) {
     return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand einer Mahnung über die API", error) };
   }

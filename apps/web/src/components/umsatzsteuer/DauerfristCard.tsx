@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, formatEuro, parseEuro, periodLabel } from "@haben/core";
+import { amountError, formatDecimal, formatEuro, parseEuro, periodLabel, periodsLabel } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -6,7 +6,8 @@ import { elsterNotice, ELSTER_KIND_LABEL, type ElsterKind } from "../../lib/elst
 import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { ElsterSubmit, type ElsterSetup } from "../ElsterSubmit.tsx";
-import { HistoryList, outcomeError, outcomeStatus } from "../HistoryList.tsx";
+import { ERST_KLAEREN, UebermittlungKlaeren } from "../UebermittlungKlaeren.tsx";
+import { HistoryList, outcomeError, outcomeStatus, outcomeTicket } from "../HistoryList.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { saveVatDauerfrist, submitVatDauerfrist, type getVatPeriod } from "../../server/functions/vat.ts";
 import { Field } from "../Field.tsx";
@@ -19,6 +20,20 @@ type Overview = Awaited<ReturnType<typeof getVatPeriod>>["dauerfrist"];
 function wholeEuros(value: string): number | null {
   const cents = parseEuro(value);
   return cents !== null && cents >= 0 && cents % 100 === 0 ? cents : null;
+}
+
+/**
+ * Wie der Vorschlag zustande kommt. Fehlen gesendete Voranmeldungen des Vorjahres, etwa die für Dezember, die mit der
+ * Verlängerung erst mit der Sondervorauszahlung fällig ist, oder die vor dem Wechsel zu Haben, ist er unvollständig, und
+ * die Karte nennt die Zeiträume (#2789). Ist gar keine da, gibt es keinen Betrag, nur die Zeiträume.
+ */
+function vorschlagHinweis(vorschlag: NonNullable<Overview["vorschlag"]>, year: number): string {
+  const nachholen = `ohne gesendete Voranmeldung: ${periodsLabel(vorschlag.fehlend)}. Sende oder vermerke sie, sonst trägst du den Betrag mit ihren Vorauszahlungen selbst ein.`;
+  if (vorschlag.betrag === null) return `Kein Vorschlag, ${nachholen}`;
+  const hochgerechnet = vorschlag.months < 12 ? `, hochgerechnet von ${vorschlag.months === 1 ? "einem Monat" : `${vorschlag.months} Monaten`}` : "";
+  const anzahl = vorschlag.periods === 1 ? "einer gesendeten Voranmeldung" : `${vorschlag.periods} gesendeten Voranmeldungen`;
+  const herkunft = `Vorschlag ${formatEuro(vorschlag.betrag)}: ein Elftel von ${formatEuro(vorschlag.vorauszahlungen)} Vorauszahlungen ${year - 1} zuzüglich ${formatEuro(vorschlag.angerechnet)} angerechneter Sondervorauszahlung${hochgerechnet} (aus ${anzahl}).`;
+  return vorschlag.fehlend.length === 0 ? herkunft : `${herkunft} Unvollständig, ${nachholen}`;
 }
 
 /**
@@ -85,6 +100,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
       <p className="small" style={{ margin: 0 }}>
         {status}
       </p>
+      <UebermittlungKlaeren unklar={overview.unklar} />
       {monthly ? (
         <>
           <p className="small muted" style={{ margin: 0 }}>
@@ -99,7 +115,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
               parsed === null
                 ? undefined
                 : vorschlag
-                  ? `Vorschlag ${formatEuro(vorschlag.betrag)}: ein Elftel von ${formatEuro(vorschlag.vorauszahlungen)} Vorauszahlungen ${year - 1} zuzüglich ${formatEuro(vorschlag.angerechnet)} angerechneter Sondervorauszahlung${vorschlag.months < 12 ? `, hochgerechnet von ${vorschlag.months} Monaten` : ""} (aus ${vorschlag.periods} gesendeten Voranmeldungen).`
+                  ? vorschlagHinweis(vorschlag, year)
                   : "Ohne Vorjahr: ein Elftel der zu erwartenden Vorauszahlungen dieses Jahres (§ 47 Abs. 3 UStDV)."
             }
           >
@@ -125,6 +141,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
         ready={setup.companyIssues.length === 0 && (!monthly || parsed !== null)}
         busy={action.busy}
         notice={action.notice}
+        lockedHint={overview.unklar ? ERST_KLAEREN : undefined}
         bestaetigung={{
           titel: monthly ? "Sondervorauszahlung verbindlich senden?" : "Antrag auf Dauerfristverlängerung verbindlich senden?",
           text: `Der Antrag geht an das Finanzamt${monthly ? ` und meldet die Sondervorauszahlung an; zahle sie bis zum ${formatDate(termin.datum)}` : ""}.`,
@@ -137,32 +154,39 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
         footer="Antrag auf Dauerfristverlängerung (USt 1 H) über ERiC. Das Übertragungsprotokoll wird als PDF abgelegt."
         onSubmit={onSubmit}
       />
-      <form noValidate className="stack" onSubmit={nachPruefung(onManual)} aria-labelledby="dauerfrist-manual-heading">
-        <h3 id="dauerfrist-manual-heading">Außerhalb von Haben</h3>
-        <label className="checkbox">
-          <input type="checkbox" checked={manualActive} onChange={(e) => setManualActive(e.target.checked)} />
-          Dauerfristverlängerung besteht für {year}
-        </label>
-        <div className="actions">
-          <button type="submit" className="btn" disabled={manual.busy || (manualActive && monthly && parsed === null)}>
-            Stand speichern
-          </button>
-        </div>
-        <NoticeBanner notice={manual.notice} />
-      </form>
-      {overview.submissions.length > 0 && (
-        <HistoryList
-          label={`Verlauf Dauerfristverlängerung ${year}`}
-          entries={overview.submissions.map((entry) => ({
-            id: entry.id,
-            title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
-            facts: [entry.kz38 !== null && `Kz 38 ${formatEuro(entry.kz38)}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
-            error: outcomeError(entry),
-            protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
-            status: outcomeStatus(entry.ok, entry.createdAt),
-          }))}
-        />
+      {!overview.unklar && (
+        <form noValidate className="stack" onSubmit={nachPruefung(onManual)} aria-labelledby="dauerfrist-manual-heading">
+          <h3 id="dauerfrist-manual-heading">Außerhalb von Haben</h3>
+          <label className="checkbox">
+            <input type="checkbox" checked={manualActive} onChange={(e) => setManualActive(e.target.checked)} />
+            Dauerfristverlängerung besteht für {year}
+          </label>
+          <div className="actions">
+            <button type="submit" className="btn" disabled={manual.busy || (manualActive && monthly && parsed === null)}>
+              Stand speichern
+            </button>
+          </div>
+          <NoticeBanner notice={manual.notice} />
+        </form>
       )}
+      <Verlauf overview={overview} />
     </section>
+  );
+}
+
+function Verlauf({ overview: { year, submissions } }: { overview: Overview }) {
+  if (submissions.length === 0) return null;
+  return (
+    <HistoryList
+      label={`Verlauf Dauerfristverlängerung ${year}`}
+      entries={submissions.map((entry) => ({
+        id: entry.id,
+        title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
+        facts: [entry.kz38 !== null && `Kz 38 ${formatEuro(entry.kz38)}`, outcomeTicket(entry)],
+        error: outcomeError(entry),
+        protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
+        status: outcomeStatus(entry.ok, entry.createdAt),
+      }))}
+    />
   );
 }

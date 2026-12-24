@@ -1,27 +1,25 @@
-import { and, eq, isNull } from "drizzle-orm";
-import { z } from "zod";
-import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
+import { localOwnerEmail } from "./recipient.ts";
 import { loadMailSettings } from "./settings.ts";
+import type { MailSettingsRow } from "./transport.ts";
+
+export async function systemRecipient() {
+  return env().HABEN_SYSTEM_SMTP_URL && !env().HABEN_MAIL_FROM ? localOwnerEmail() : null;
+}
 
 /**
- * Nur das ungesperrte lokale Inhaberkonto ist eindeutig. SSO kennt mehrere Inhaber und die gespeicherte
- * Adresse folgt Änderungen beim Anbieter nicht (oidc.ts, overrideUserInfo). Auch dort keine lokale Rolle nutzen.
+ * Adresse für „Blindkopie an mich“, leer ohne passende. Eine vorgegebene Absenderadresse kann dem Betreiber gehören, dort
+ * landeten sonst alle Rechnungen.
  */
-export async function systemRecipient() {
-  const { HABEN_SYSTEM_SMTP_URL, OIDC_ONLY } = env();
-  if (!HABEN_SYSTEM_SMTP_URL || OIDC_ONLY) return null;
-  const [owner] = await db
-    .select({ email: schema.user.email })
-    .from(schema.user)
-    .where(and(eq(schema.user.role, "inhaber"), isNull(schema.user.lockedAt)));
-  return z.email().safeParse(owner?.email).data ?? null;
+export function copyAddress(settings: MailSettingsRow | null): string {
+  if (!settings) return "";
+  return settings.managed ? settings.replyTo || settings.reminderTo : settings.fromAddress;
 }
 
 /** Dieselben Vorgaben wie beim Einrichten des eigenen Zugangs. Nur für Mails an den Inhaber, nie für Kundenbelege. */
 export async function loadReminderSettings() {
   const settings = await loadMailSettings();
-  if (settings) return settings;
+  if (settings) return settings.reminderTo ? settings : null;
   const reminderTo = await systemRecipient();
   return reminderTo ? { reminderTo, remindersEnabled: true, reminderDays: [7, 1], pruefwertMail: true, system: true } : null;
 }

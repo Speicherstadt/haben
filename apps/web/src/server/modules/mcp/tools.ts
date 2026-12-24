@@ -12,6 +12,8 @@ import { ustvaAusfuellliste } from "./ausfuellliste.ts";
 import { beleg, belegInput, belege, belegeInput } from "./belege.ts";
 import { BWA_TOOLS } from "./bwa.ts";
 import { konten } from "./konten.ts";
+import { LOHN_TOOLS } from "./lohn.ts";
+import { SV_MELDUNGEN_TOOLS } from "./sv-meldungen.ts";
 import { KONTAKTE_TOOLS } from "./kontakte.ts";
 import { liquiditaet, liquiditaetInput } from "./liquiditaet.ts";
 import { limitSchema, offsetSchema } from "./seite.ts";
@@ -44,7 +46,8 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Schätzung des Kontostands der nächsten Wochen oder Monate wie die Seite Liquiditätsvorschau: Start, Tiefpunkt mit Tag, Ende, " +
       "Warnung vor dem Mindestbestand, Hinweise, Zeiträume je Woche oder Monat, Kontostände je Konto und die einzelnen Posten mit Sicherheit " +
-      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen und Nachzahlungen der Vorjahre; wahlweise Verbindlichkeiten zum Skonto-Termin. " +
+      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen und Nachzahlungen der Vorjahre; wahlweise Verbindlichkeiten zum Skonto-Termin " +
+      "und ein Szenario, in dem ein Kunde oder alle später zahlen. " +
       "Eine Prognose, keine Buchung.",
     scope: "haben:lesen",
     input: liquiditaetInput,
@@ -144,7 +147,7 @@ export const MCP_TOOLS: McpTool[] = [
             gegenueber: t.counterpartyName,
             verwendungszweck: t.purpose,
           })),
-          link: link("/bank"),
+          link: link(`/bank?konto=${account.id}`),
         })),
       );
     },
@@ -226,6 +229,10 @@ export const MCP_TOOLS: McpTool[] = [
   ...KONTAKTE_TOOLS,
 
   ...BWA_TOOLS,
+
+  ...LOHN_TOOLS,
+
+  ...SV_MELDUNGEN_TOOLS,
 
   ...JAHRESERKLAERUNG_TOOLS,
 
