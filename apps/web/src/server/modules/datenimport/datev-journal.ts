@@ -9,7 +9,7 @@ import { bucheDatevPaket, datevPaketPruefen } from "./datev-buchen.ts";
 import { zeileName } from "./datev-name.ts";
 import { type DatevPakete, datevPakete, type PaketOptionen, type StapelTeil } from "./datev-paket.ts";
 import { stapelZahlen, type StapelZahlen } from "./datev-vorschau.ts";
-import { importPayloadHash } from "./external-import.ts";
+import { importPayloadHash, lockSource } from "./external-import.ts";
 import { ExternalImportError } from "./external-validation.ts";
 
 /*
@@ -129,6 +129,8 @@ async function pruefen(pakete: DatevPakete["pakete"]): Promise<Geprueft[]> {
 }
 
 async function bucheUndRechne(tx: Tx, geprueft: readonly Geprueft[], hinweise: readonly string[]) {
+  // Alle Quellen vor Kasse und Hash-Kette sperren, stets in derselben Reihenfolge: Sonst blockierten sich zwei Läufe gegenseitig
+  for (const quelle of geprueft.map((p) => p.parsed.source).sort()) await lockSource(tx, quelle);
   const laeufe: Awaited<ReturnType<typeof bucheDatevPaket>>[] = [];
   for (const paket of geprueft) laeufe.push(await bucheDatevPaket(tx, paket));
   const summe = (feld: "created" | "duplicates") => laeufe.reduce((n, l) => n + l[feld], 0);
