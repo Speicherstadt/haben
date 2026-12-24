@@ -169,7 +169,10 @@ export async function kontaktMarkenprofil(q: Db | Tx, contactId: string | null |
 
 const KOSTENFELDER = { defaultKost1Id: "kost1", defaultKost2Id: "kost2" } as const;
 
-/** Nur aktive Kostenstellen des Felds lassen sich wählen; eine schon gewählte bleibt, auch wenn sie inzwischen archiviert ist */
+/**
+ * Nur aktive Kostenstellen des Felds lassen sich wählen; eine schon gewählte bleibt, auch wenn sie inzwischen archiviert ist.
+ * Wie loadCostCenterCodes, das hier fehlt: Das Modul kostenstellen baut auf stammdaten auf, nicht umgekehrt.
+ */
 async function kostenstellePruefen(tx: Tx, feld: keyof typeof KOSTENFELDER, kostId: string | null | undefined, id: string | null) {
   if (!kostId) return;
   const problem = (text: string) => new MarkenprofilError(text, { felder: [feld] });

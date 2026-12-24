@@ -8,6 +8,7 @@ import {
   type InvoiceTotals,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
+import { istAnzahlung } from "../../../lib/marken-kostenstellen.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { prepareCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import type { DraftInput, LineInput } from "./draft-schema.ts";
@@ -261,9 +262,8 @@ export async function positionenMitVorgabe(tx: Tx, { lines, defaultKost1Id, defa
 }
 
 export async function pruefeKostenstellenDesEntwurfs(tx: Tx, input: DraftInput, lines: LineInput[], bisher: string | null) {
-  const { defaultKost1Id, defaultKost2Id, variant, advanceType } = input;
-  const vorgabe = { kost1Id: defaultKost1Id, kost2Id: defaultKost2Id };
-  if (variant === "abschlag" && advanceType !== "teilleistung" && [...lines, vorgabe].some(({ kost1Id, kost2Id }) => kost1Id || kost2Id)) {
+  const vorgabe = { kost1Id: input.defaultKost1Id, kost2Id: input.defaultKost2Id };
+  if (istAnzahlung(input) && [...lines, vorgabe].some(({ kost1Id, kost2Id }) => kost1Id || kost2Id)) {
     throw new InvoiceError("Kostenstellen für eine Anzahlung ordnest du den Leistungspositionen der Schlussrechnung zu.");
   }
   await pruefeRechnungskostenstellen(tx, lines, vorgabe, bisher);

@@ -37,10 +37,19 @@ describe("Kostenstellen des Markenprofils (#245)", () => {
 
   it("lassen eine selbst gewählte Vorgabe und eine bewusst leere Position stehen", () => {
     const verlag = vorgabe("kost-verlag");
-    const eigen = { ...vorgabe("projekt"), lines: [{ kost1Id: "kost-studio" }, { kost1Id: null }] };
+    const eigen = { ...vorgabe("projekt"), lines: [{ kost1Id: "projekt" }, { kost1Id: null }] };
     expect(kostenNachWechsel(eigen, vorgabe("kost-studio"), verlag)).toEqual(eigen);
+    expect(kostenNachWechsel(eigen, KEINE, verlag)).toEqual(eigen);
     const bewusstOhne = { ...vorgabe("kost-studio"), lines: [{ kost1Id: null }] };
     expect(kostenNachWechsel(bewusstOhne, vorgabe("kost-studio"), verlag)).toEqual({ ...verlag, lines: [{ kost1Id: null }] });
+  });
+
+  it("wechseln an einer Position der bisherigen Marke auch, wenn die Vorgabe für neue Positionen eine eigene ist", () => {
+    const rechnung = { ...vorgabe("projekt"), lines: [{ kost1Id: "kost-studio" }, { kost1Id: "projekt" }] };
+    expect(kostenNachWechsel(rechnung, vorgabe("kost-studio"), vorgabe("kost-verlag"))).toEqual({
+      ...vorgabe("projekt"),
+      lines: [{ kost1Id: "kost-verlag" }, { kost1Id: "projekt" }],
+    });
   });
 
   it("wechseln je Feld für sich: Eine eigene KOST1, etwa ein Fahrzeug, hält die KOST2 der Marke nicht auf", () => {

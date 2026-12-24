@@ -125,6 +125,20 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen des Markenprofils in Rechnungen
     expect([await vorgabe(teilleistung.id), await positionen(teilleistung.id)]).toEqual([[kostStudio, teamStudio], [[kostStudio, teamStudio]]]);
   });
 
+  it.each([
+    ["bei EÜR nur mit dem Rest, die Anzahlung ist schon ohne gebucht", "einzelunternehmen", { STUDIO: 70_000, ohne: 30_000 }],
+    ["bei Bilanzierung mit der ganzen Leistung", "gmbh", { STUDIO: 100_000 }],
+  ])("die Schlussrechnung nach einer Anzahlung steht %s unter der Marke", async (_fall, rechtsform, erwartet) => {
+    await sql`update company set rechtsform = ${rechtsform}`;
+    const anzahlung = await rechnungen.createDraft(actor, await eingabe({ variant: "abschlag", lines: [{ ...line, unitPrice: 30_000 }] }));
+    await rechnungen.finalizeInvoice(actor, anzahlung.id, kleinunternehmerStand);
+    const schluss = await rechnungen.createDraft(actor, await eingabe({ variant: "schluss", deducts: [anzahlung.id], serviceFrom: "2026-09-05" }));
+    await rechnungen.finalizeInvoice(actor, schluss.id, kleinunternehmerStand);
+    const zeilen = await sql<{ kost1: string | null; betrag: number }[]>`select l.kost1, sum(l.credit - l.debit)::int as betrag
+      from journal_lines l where l.account = '8400' group by l.kost1`;
+    expect(Object.fromEntries(zeilen.map(({ kost1, betrag }) => [kost1 ?? "ohne", betrag]))).toEqual(erwartet);
+  });
+
   it("die Rechnung aus einem Angebot bekommt die des Angebotsprofils", async () => {
     const entwurf = await rechnungen.createQuoteDraft(actor, {
       ...(await rechnungen.newQuoteDefaults("2026-09-05")),

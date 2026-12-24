@@ -124,4 +124,17 @@ describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)",
     expect((await senden("PATCH", `rechnungen/${id}`, { lines: [line] })).status).toBe(422);
     expect(await stand(id)).toEqual({ vorgabe: [kostStudio, teamStudio], positionen: [[kostStudio, teamStudio]] });
   });
+
+  it("wird sie archiviert, während die API die Positionen ersetzt, bleibt die Zuordnung ebenso erhalten", async () => {
+    const id = await entwurf(studioKunde);
+    const patch = await sql.begin(async (tx) => {
+      await tx`update cost_centers set archived_at = now() where id = ${teamStudio}`;
+      const [{ pid }] = await tx<[{ pid: number }]>`select pg_backend_pid() as pid`;
+      const laeuft = senden("PATCH", `rechnungen/${id}`, { lines: [line] });
+      await expect.poll(async () => (await sql`select 1 from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`).length).toBe(1);
+      return { laeuft };
+    });
+    expect((await patch.laeuft).status).toBe(422);
+    expect(await stand(id)).toEqual({ vorgabe: [kostStudio, teamStudio], positionen: [[kostStudio, teamStudio]] });
+  });
 });

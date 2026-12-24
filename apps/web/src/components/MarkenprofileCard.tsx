@@ -112,25 +112,7 @@ export function MarkenprofileCard({
   return (
     <section className="card stack" aria-labelledby="markenprofile-heading">
       <h2 id="markenprofile-heading">Markenprofile</h2>
-      <p className="small muted" style={{ margin: 0 }}>
-        Für mehrere Marken unter einem Unternehmen: Jedes Profil hat eigene Gestaltung, eigenes Logo und Briefpapier, eigene Kontaktangaben und ein eigenes
-        Zahlungskonto. Name, Anschrift, Steuernummer und Nummernkreise bleiben die aus den Firmendaten. Ab dem zweiten Profil wählst du es an Rechnung, Angebot,
-        Kontakt und Serienrechnung.
-        {profile.length > 1 && (
-          <>
-            {" "}
-            Absender und Vorlagen der E-Mails stellst du unter{" "}
-            <Link to="/einstellungen" search={{ bereich: "email" }}>
-              E-Mail
-            </Link>{" "}
-            ein, eigene Texte unter{" "}
-            <Link to="/einstellungen" search={{ bereich: "belegtexte" }}>
-              Belegtexte
-            </Link>{" "}
-            und <Link to="/textbausteine">Textbausteine</Link>.
-          </>
-        )}
-      </p>
+      <Einleitung mehrere={profile.length > 1} />
       {profile.length > 1 && (
         <Field label="Gestaltung bearbeiten für" hint="Logo, Briefpapier, Farbe, Fußzeile und Layouts darunter gehören zu diesem Profil">
           {(control) => (
@@ -202,6 +184,31 @@ export function MarkenprofileCard({
       )}
       <NoticeBanner notice={notice} />
     </section>
+  );
+}
+
+/** Wofür Markenprofile da sind; ab dem zweiten auch, wo Absender und Texte stehen */
+function Einleitung({ mehrere }: { mehrere: boolean }) {
+  return (
+    <p className="small muted" style={{ margin: 0 }}>
+      Für mehrere Marken unter einem Unternehmen: Jedes Profil hat eigene Gestaltung, eigenes Logo und Briefpapier, eigene Kontaktangaben und ein eigenes
+      Zahlungskonto. Name, Anschrift, Steuernummer und Nummernkreise bleiben die aus den Firmendaten. Ab dem zweiten Profil wählst du es an Rechnung, Angebot,
+      Kontakt und Serienrechnung.
+      {mehrere && (
+        <>
+          {" "}
+          Absender und Vorlagen der E-Mails stellst du unter{" "}
+          <Link to="/einstellungen" search={{ bereich: "email" }}>
+            E-Mail
+          </Link>{" "}
+          ein, eigene Texte unter{" "}
+          <Link to="/einstellungen" search={{ bereich: "belegtexte" }}>
+            Belegtexte
+          </Link>{" "}
+          und <Link to="/textbausteine">Textbausteine</Link>.
+        </>
+      )}
+    </p>
   );
 }
 
@@ -339,6 +346,7 @@ function ProfilKostenstellen({
     return { dimension, feld, value, options: kostenstellenEintraege(kostenstellen, value, dimension) };
   }).filter(({ options }) => options.length > 1);
   if (felder.length === 0) return null;
+  const archiviert = felder.some(({ value }) => kostenstellen.some((k) => k.id === value && k.archivedAt));
   return (
     <div className="field-group">
       <div className="form-row cols-2">
@@ -350,6 +358,7 @@ function ProfilKostenstellen({
       </div>
       <p id={hinweis} className="field-hint">
         Vorgabe für neue Rechnungspositionen. Den Umsatz der Marke zeigt Auswertungen › Kostenstellen.
+        {archiviert && " Eine archivierte Kostenstelle wird nicht mehr vorgegeben."}
       </p>
     </div>
   );

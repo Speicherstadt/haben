@@ -239,10 +239,13 @@ test("Umsatz je Marke: Kostenstellen am Markenprofil als Vorgabe in Rechnung und
     await gehe(page, "/rechnungen/wiederkehrend/neu");
     await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
     await editorAbschnittOeffnen(page, "Kostenstellen je Position");
-    for (const feld of FELDER) await expect(page.getByRole("combobox", { name: `${feld} Position 1`, exact: true })).toHaveText(eintrag(feld));
+    const wieProfil = (feld: (typeof FELDER)[number]) => `Wie Markenprofil: ${eintrag(feld)}`;
+    for (const feld of FELDER) await expect(page.getByRole("combobox", { name: `${feld} Position 1`, exact: true })).toHaveText(wieProfil(feld));
     const kost2 = page.getByRole("combobox", { name: "KOST2 Position 1", exact: true });
-    await pickOption(kost2, "Ohne Kostenstelle");
-    await expect(kost2).toHaveText("Ohne Kostenstelle");
+    for (const wahl of ["Ohne Kostenstelle", wieProfil("KOST2")]) {
+      await pickOption(kost2, wahl);
+      await expect(kost2).toHaveText(wahl);
+    }
     await loeschen(page);
   } finally {
     await gehe(page, "/einstellungen?bereich=konten");

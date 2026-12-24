@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { istAnzahlung, kostenNachWechsel, OHNE_KOSTENSTELLEN } from "../../../lib/marken-kostenstellen.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { markenprofilKostenstellen } from "../stammdaten/index.ts";
@@ -51,15 +51,18 @@ export async function kostenstellenNachApiAenderung(
 /**
  * Ginge eine Zuordnung verloren, wenn die REST-API die Positionen ersetzt? Sie kennt keine Kostenstellen, die neuen
  * Positionen bekommen die Vorgabe des Entwurfs: Jede andere Zuordnung fiele weg, ebenso eine inzwischen archivierte, denn
- * die belegt neue Positionen nicht mehr vor (positionenMitVorgabe).
+ * die belegt neue Positionen nicht mehr vor (positionenMitVorgabe). Die Sperre hält den Stand bis dorthin.
  */
 export async function hatEigeneKostenstellen(tx: Tx, draft: Pick<Invoice, "id" | "defaultKost1Id" | "defaultKost2Id">): Promise<boolean> {
   const t = schema.invoiceLines;
-  const k = schema.costCenters;
   const lines = await tx
-    .select({ kost1Id: t.kost1Id, kost2Id: t.kost2Id, archiviert: isNotNull(k.archivedAt) })
+    .select({ kost1Id: t.kost1Id, kost2Id: t.kost2Id })
     .from(t)
-    .leftJoin(k, and(or(eq(k.id, t.kost1Id), eq(k.id, t.kost2Id)), isNotNull(k.archivedAt)))
     .where(and(eq(t.invoiceId, draft.id), isNull(t.deductionOf)));
-  return lines.some((line) => line.archiviert || line.kost1Id !== draft.defaultKost1Id || line.kost2Id !== draft.defaultKost2Id);
+  if (lines.some((line) => line.kost1Id !== draft.defaultKost1Id || line.kost2Id !== draft.defaultKost2Id)) return true;
+  const vorgabe = [draft.defaultKost1Id, draft.defaultKost2Id].filter((id) => id !== null);
+  if (lines.length === 0 || vorgabe.length === 0) return false;
+  const k = schema.costCenters;
+  const verwendet = await tx.select({ archivedAt: k.archivedAt }).from(k).where(inArray(k.id, vorgabe)).orderBy(asc(k.id)).for("share");
+  return verwendet.some(({ archivedAt }) => archivedAt !== null);
 }

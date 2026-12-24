@@ -15,7 +15,7 @@ export interface ProfilMitKostenstellen extends Kostenvorgabe {
   isDefault: boolean;
 }
 
-/** Was außer dem Profil entscheidet: Eine Anzahlung trägt keine Kostenstellen, ihr Erlös steht an der Schlussrechnung */
+/** Was außer dem Profil entscheidet: Eine Anzahlung trägt keine Kostenstellen, erst die Schlussrechnung */
 interface Rechnungsart {
   variant?: "abschlag" | "schluss" | null | undefined;
   advanceType?: "anzahlung" | "teilleistung" | null | undefined;
@@ -28,6 +28,7 @@ const FELDER = [
   { vorgabe: "defaultKost2Id", position: "kost2Id" },
 ] as const;
 
+/** Anforderung vor der Leistung; ohne Angabe ist ein Abschlag eine (draftValues) */
 export const istAnzahlung = ({ variant, advanceType }: Rechnungsart): boolean => variant === "abschlag" && advanceType !== "teilleistung";
 
 /** Vorgabe des gewählten Profils; leer oder null ist das Standardprofil */
@@ -39,9 +40,10 @@ export function kostenstellenDesProfils(profile: readonly ProfilMitKostenstellen
 }
 
 /**
- * Rechnung nach einem Wechsel der Vorgabe, etwa mit dem Markenprofil: Solange ein Feld noch die bisherige hat, bekommt es
- * die neue, ebenso die Positionen mit der bisherigen Zuordnung. Eine selbst gewählte Kostenstelle bleibt. Eine Position
- * ohne Angabe (undefined) folgt der Rechnung ohnehin.
+ * Rechnung nach einem Wechsel der Vorgabe, etwa mit dem Markenprofil: Was die bisherige Kostenstelle trägt, bekommt die
+ * neue, die Vorgabe des Entwurfs und jede Position für sich. Eine selbst gewählte bleibt. Gab es bisher keine, gilt eine
+ * leere Position nur dann als „wie die Marke“, wenn auch die Vorgabe leer ist. Eine Position ohne Angabe (undefined) folgt
+ * der Rechnung ohnehin.
  */
 export function kostenNachWechsel<L extends { kost1Id?: string | null; kost2Id?: string | null }>(
   rechnung: Kostenvorgabe & { lines: readonly L[] },
@@ -51,8 +53,9 @@ export function kostenNachWechsel<L extends { kost1Id?: string | null; kost2Id?:
   const ergebnis = { defaultKost1Id: rechnung.defaultKost1Id, defaultKost2Id: rechnung.defaultKost2Id, lines: [...rechnung.lines] };
   for (const { vorgabe, position } of FELDER) {
     const [alt, danach] = [bisher[vorgabe], neu[vorgabe]];
-    if (alt === danach || ergebnis[vorgabe] !== alt) continue;
-    ergebnis[vorgabe] = danach;
+    const folgt = ergebnis[vorgabe] === alt;
+    if (alt === danach || (alt === null && !folgt)) continue;
+    if (folgt) ergebnis[vorgabe] = danach;
     ergebnis.lines = ergebnis.lines.map((line) => (line[position] === alt ? { ...line, [position]: danach } : line));
   }
   return ergebnis;

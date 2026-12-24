@@ -144,7 +144,8 @@ export function RecurringForm({
   });
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
-  const { fehler, grossPrices, parsed, recurrence, schedule, taxNote, valid, zeroRateOnly } = vorlageStand(v, lines, kleinunternehmer);
+  const stand = vorlageStand(v, lines, kleinunternehmer);
+  const { fehler, grossPrices, parsed, recurrence, taxNote, valid, zeroRateOnly } = stand;
   const { form, error, check } = useSubmitCheck(fehler);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -208,16 +209,7 @@ export function RecurringForm({
         </fieldset>
       </form>
       <div className="stack">
-        {schedule && !fehler.term && (
-          <RecurringPreview
-            nextDate={v.nextDate}
-            period={schedule.period}
-            amountLabel={grossPrices ? "Brutto" : "Netto"}
-            parsed={parsed}
-            taxTreatment={v.taxTreatment}
-            taxNote={taxNote}
-          />
-        )}
+        <NaechsteRechnung v={v} stand={stand} />
         {seite}
       </div>
       <NewContactDialog
@@ -244,6 +236,22 @@ function vorlageStand(v: FormState, lines: LineState[], kleinunternehmer: boolea
   return { fehler, grossPrices, parsed, recurrence, schedule, taxNote, valid, zeroRateOnly };
 }
 
+/** Vorschau der nächsten Rechnung, sobald der Termin stimmt */
+function NaechsteRechnung({ v, stand }: { v: FormState; stand: ReturnType<typeof vorlageStand> }) {
+  const { fehler, grossPrices, parsed, schedule, taxNote } = stand;
+  if (!schedule || fehler.term) return null;
+  return (
+    <RecurringPreview
+      nextDate={v.nextDate}
+      period={schedule.period}
+      amountLabel={grossPrices ? "Brutto" : "Netto"}
+      parsed={parsed}
+      taxTreatment={v.taxTreatment}
+      taxNote={taxNote}
+    />
+  );
+}
+
 /** Was beim Speichern übergeben wird: Text zu Zahlen, und nur, was zur Umsatzsteuer und zum Modus passt */
 function vorlageWerte(
   v: FormState,
@@ -265,9 +273,12 @@ function vorlageWerte(
   };
 }
 
+/** Wert des Eintrags „Wie Markenprofil“ in der Auswahl; gespeichert wird nichts (undefined) */
+const WIE_PROFIL = "profil";
+
 /**
- * Je Position wie auf der Rechnung. Eine ohne eigene Wahl zeigt die Kostenstellen des Markenprofils (#245) und bekommt sie
- * bei jedem Lauf; „Ohne Kostenstelle“ hält fest, dass sie keine haben soll.
+ * Je Position wie auf der Rechnung. Eine ohne eigene Wahl folgt dem Markenprofil (#245) und bekommt dessen Kostenstellen bei
+ * jedem Lauf; „Ohne Kostenstelle“ hält fest, dass sie keine haben soll.
  */
 function SerienKostenstellen({
   kostenstellen,
@@ -301,14 +312,19 @@ function SerienKostenstellen({
         <div className="form-row cols-2" key={zeile.key}>
           {(["kost1", "kost2"] as const).map((dimension) => {
             const feld = `${dimension}Id` as const;
+            const vomProfil = kostenstellen.find((k) => k.id === (dimension === "kost1" ? vorgabe.defaultKost1Id : vorgabe.defaultKost2Id));
             return (
               <Rechnungskostenstelle
                 key={feld}
                 kostenstellen={kostenstellen}
                 dimension={dimension}
                 label={`${dimension.toUpperCase()} Position ${nummern[i]}`}
-                value={kost(zeile)[feld] ?? ""}
-                onChange={(id) => setLines((prev) => prev.map((line) => (line.key === zeile.key ? updateEditorLine(line, { [feld]: id || null }) : line)))}
+                zuerst={vomProfil ? [{ value: WIE_PROFIL, label: `Wie Markenprofil: ${vomProfil.code} ${vomProfil.name}` }] : []}
+                value={vomProfil && zeile[feld] === undefined ? WIE_PROFIL : (zeile[feld] ?? "")}
+                onChange={(id) => {
+                  const wahl = { [feld]: id === WIE_PROFIL ? undefined : id || null };
+                  setLines((prev) => prev.map((line) => (line.key === zeile.key ? updateEditorLine(line, wahl) : line)));
+                }}
               />
             );
           })}
