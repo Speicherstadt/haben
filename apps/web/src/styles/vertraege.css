@@ -2,9 +2,11 @@
 .vertraege-karte { container-type: inline-size; }
 .vertraege-table :is(td.vertrag-naechster, td.vertrag-ende) { white-space: nowrap; }
 .vertraege-table .vertrag-jahr { color: var(--muted); font-size: 13px; font-weight: 400; }
-/* 12px mehr Abstand zum rechtsbündigen Betrag davor */
 @container (min-width: 600px) {
-  .vertraege-table :is(.vertrag-naechster, .vertrag-jahr) { padding-left: 20px; }
+  /* 12px mehr Abstand zum rechtsbündigen Betrag und vor dem Status (DESIGN.md, Status) */
+  .vertraege-table :is(.vertrag-naechster, .vertrag-jahr, .vertrag-ende) { padding-left: 20px; }
+  /* Gleich breite Spalten, damit beide Listen untereinander fluchten */
+  .vertraege-table thead th:not(:first-child) { width: 14%; }
 }
 /* Status in der Zeile auf der Grundlinie wie .iab-status (auswertungen.css) */
 .vertrag-ende .status { min-height: 38px; vertical-align: baseline; }
@@ -18,13 +20,20 @@
   .vertraege-table tfoot tr { border-top: 2px solid var(--ink); }
   .vertraege-table :is(tbody, tfoot) tr > :is(th, td) { padding: 0; border-top: 0; }
   .vertraege-table .vertrag-name { overflow-wrap: anywhere; }
+  /* Im Textfluss, sonst steht der Betrag neben der letzten Zeile eines langen Namens */
+  .vertraege-table .vertrag-name a { display: inline; padding-block: 4px; }
   .vertraege-table .vertrag-monat { grid-area: 1 / 2; font-weight: 600; }
+  .vertraege-table .vertrag-monat::after { content: " je Monat"; color: var(--muted); font-size: 13px; font-weight: 400; }
   .vertraege-table :is(.vertrag-intervall, .vertrag-termin) { grid-row: 2; font-size: 13px; }
   .vertraege-table :is(.vertrag-naechster, .vertrag-ende) { grid-row: 3; font-size: 13px; }
   .vertraege-table :is(.vertrag-termin, .vertrag-ende) { grid-column: 2; text-align: right; }
   .vertraege-table .vertrag-termin::after { content: " je Termin"; color: var(--muted); }
+  /* Bricht um, bevor er an das Ende daneben stößt */
+  .vertraege-table td.vertrag-naechster { white-space: normal; }
   .vertraege-table .vertrag-naechster::before { content: "Nächster Termin "; color: var(--muted); }
   .vertraege-table .vertrag-ende:not(:has(.status))::before { content: "Ende "; color: var(--muted); }
+  .vertraege-table .vertrag-ende .status { align-items: flex-end; }
+  .vertraege-table .vertrag-ende .status-detail { padding-left: 0; }
   .vertraege-table .vertrag-ohne-ende { display: none; }
   .vertraege-table .vertrag-jahr { grid-column: 1 / -1; text-align: right; }
 }

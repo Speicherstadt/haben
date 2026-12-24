@@ -46,7 +46,8 @@ function VertraegePage() {
         </div>
       </div>
       <p className="muted small intro-absatz" style={{ margin: 0 }}>
-        Aktive wiederkehrende Rechnungen und Dauerbelege, auf den Monat umgerechnet. Beträge sind netto, Ausgaben ohne Vorsteuerabzug brutto.
+        Aktive wiederkehrende Rechnungen und Dauerbelege, auf den Monat umgerechnet. Einnahmen stehen netto da, Ausgaben ohne die Vorsteuer, die du abziehen
+        kannst.
       </p>
       <div className="grid-3">
         <KennzahlKarte label="Feste Einnahmen je Monat" cent={summen.einnahmen.monat} detail={`${formatEuro(summen.einnahmen.jahr)} im Jahr`} />
@@ -76,7 +77,7 @@ function MarkenFilter({
   const waehlbar = markenprofile.filter((p) => p === profil || einnahmen.some((v) => v.markenprofilId === p.id));
   const anzahl = einnahmenDesProfils(einnahmen, profil).length;
   return (
-    <FilterLeiste label="Einnahmen filtern" zaehler={zaehlerText(anzahl, einnahmen.length, ["Vertrag", "Verträge", "Verträgen"])}>
+    <FilterLeiste label="Einnahmen filtern" zaehler={zaehlerText(anzahl, einnahmen.length, ["feste Einnahme", "feste Einnahmen", "festen Einnahmen"])}>
       <Field label="Markenprofil" hideLabel>
         {(control) => (
           <Select
@@ -100,6 +101,9 @@ function Einnahmen({ einnahmen, profil }: { einnahmen: VertragsBericht["einnahme
   return (
     <section className="card vertraege-karte" aria-labelledby="vertraege-einnahmen">
       <h2 id="vertraege-einnahmen">Feste Einnahmen</h2>
+      {profil && zeilen.length > 0 && (
+        <p className="muted small">Nur Verträge mit dem Markenprofil „{profil.name}“. Die drei Zahlen oben gelten für die ganze Firma.</p>
+      )}
       {zeilen.length > 0 ? (
         <VertragsTabelle
           name="Feste Einnahmen"

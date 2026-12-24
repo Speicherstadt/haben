@@ -51,7 +51,9 @@ export function VertragsTabelle({ name, zeilen, link }: { name: string; zeilen: 
             <th scope="col" className="vertrag-naechster">
               Nächster Termin
             </th>
-            <th scope="col">Ende</th>
+            <th scope="col" className="vertrag-ende">
+              Ende
+            </th>
           </tr>
         </thead>
         <tbody>

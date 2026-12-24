@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { day, SESSION } from "./daten.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
@@ -14,6 +14,14 @@ import { gehe, mitServerAufrufen } from "./warten.ts";
  */
 
 test.use({ storageState: SESSION });
+
+/** Freier Platz zwischen dem Text des nächsten Termins und dem Ende daneben, in px */
+const abstandTerminEnde = (zeile: Locator) =>
+  zeile.evaluate((tr) => {
+    const text = document.createRange();
+    text.selectNodeContents(tr.querySelector(".vertrag-naechster")!);
+    return tr.querySelector(".vertrag-ende")!.getBoundingClientRect().left - text.getBoundingClientRect().right;
+  });
 
 const datum = (iso: string) => iso.split("-").reverse().join(".");
 
@@ -53,6 +61,9 @@ test("Verträge: eine jährliche Rechnung zählt mit einem Zwölftel, steht vor 
     await expect(zeile.locator(".vertrag-monat")).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(await axeVerstoesse(page)).toEqual([]);
+    // Auf dem schmalsten Handy stoßen Termin und Ende nicht aneinander
+    await page.setViewportSize({ width: 320, height: 700 });
+    expect(await abstandTerminEnde(zeile)).toBeGreaterThanOrEqual(8);
     await page.setViewportSize({ width: 1280, height: 900 });
 
     await zeile.getByRole("link", { name }).click();
