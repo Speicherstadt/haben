@@ -13,8 +13,11 @@ import type { DraftInput } from "./draft-schema.ts";
 describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufigen Positionen (Postgres)", () => {
   const u = umgebung();
   const zehnProzent = { kind: "prozent", value: 1_000 } as const;
-  type Position = Zeile & { kost1?: string; kost2?: string };
-  type Belegart = Art & Pick<DraftInput, "discount" | "variant" | "deducts" | "advanceType">;
+  type Position = Zeile & { kost1?: string; kost2?: string; rabatt?: DraftInput["discount"] };
+  type Belegart = Omit<Art, "taxTreatment"> & { leistung?: string } & Pick<
+      DraftInput,
+      "discount" | "variant" | "deducts" | "advanceType" | "taxTreatment" | "taxDetails" | "replacesInvoiceId"
+    >;
 
   async function kostenstelle(dimension: "kost1" | "kost2", code: string): Promise<string> {
     const [vorhanden] = await u.sql<{ id: string }[]>`select id from cost_centers where dimension = ${dimension} and code = ${code}`;
@@ -22,20 +25,25 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     return vorhanden?.id ?? createCostCenter(actor, { dimension, code, name: code });
   }
 
-  async function entwurf(zeilen: Position[], { discount = zehnProzent, variant, deducts, advanceType, ...art }: Belegart, correctsId?: string) {
-    const input = draftInput(u, zeilen, art);
+  async function entwurf(
+    zeilen: Position[],
+    { discount = zehnProzent, leistung, datum, currency, exchangeRate, priceMode, ...felder }: Belegart,
+    correctsId?: string,
+  ) {
+    const input = draftInput(u, zeilen, { datum, currency, exchangeRate, priceMode });
     // let: Kostenstellen nacheinander anlegen, eine kann in mehreren Positionen vorkommen.
     const lines: DraftInput["lines"] = [];
-    for (const [i, { kost1, kost2 }] of zeilen.entries()) {
+    for (const [i, { kost1, kost2, rabatt }] of zeilen.entries()) {
       lines.push({
         ...input.lines[i]!,
+        ...(rabatt ? { discount: rabatt } : {}),
         ...(kost1 ? { kost1Id: await kostenstelle("kost1", kost1) } : {}),
         ...(kost2 ? { kost2Id: await kostenstelle("kost2", kost2) } : {}),
       });
     }
     return u.invoices.createDraft(
       actor,
-      { ...input, discount, variant, deducts, advanceType, lines },
+      { ...input, ...felder, ...(leistung ? { serviceFrom: leistung } : {}), discount, lines },
       ...(correctsId ? [{ kind: "korrektur" as const, correctsId }] : []),
     );
   }
@@ -60,16 +68,28 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     return row!.betrag;
   }
 
-  /** Die Buchung aus der Zeit vor der Änderung: der Rabatt fehlt auf den Zeilen, die sich zum Satz aufheben */
-  async function wieFrueherGebucht(betrag: number, frueher: number) {
+  /** Saldo je Kostenstelle auf einem Konto in Cent, ohne die auf null */
+  async function saldo(konto: string) {
+    const rows = await u.sql<{ kost: string; betrag: number }[]>`
+      select coalesce(kost1, 'ohne') as kost, sum(credit - debit)::int as betrag from journal_lines where account = ${konto}
+       group by 1 having sum(credit - debit) <> 0 order by 1`;
+    return Object.fromEntries(rows.map(({ kost, betrag }) => [kost, betrag]));
+  }
+
+  /** Die Buchung aus der Zeit vor der Änderung: Beträge der zwei gegenläufigen Zeilen auf dem Erlöskonto, [heute, früher] */
+  async function wieFrueherGebucht(betraege: [number, number][], konto: string = ACCOUNTS[u.kr].erloese[1900]) {
     await u.sql.begin((tx) =>
       tamper(tx, async () => {
-        const konto = ACCOUNTS[u.kr].erloese[1900];
-        const zeilen = await tx`update journal_lines set debit = case when debit > 0 then ${frueher}::bigint else 0 end,
-          credit = case when credit > 0 then ${frueher}::bigint else 0 end
-          where account = ${konto} and debit + credit = ${betrag} and entry_id in (
-            select entry_id from journal_lines where account = ${konto} group by entry_id having sum(credit - debit) = 0) returning id`;
-        expect(zeilen).toHaveLength(2);
+        const geaendert = [];
+        for (const [heute, frueher] of betraege) {
+          geaendert.push(
+            ...(await tx`update journal_lines set debit = case when debit > 0 then ${frueher}::bigint else 0 end,
+              credit = case when credit > 0 then ${frueher}::bigint else 0 end
+              where account = ${konto} and debit + credit = ${heute} and entry_id in (
+                select entry_id from journal_lines where account = ${konto} group by entry_id having count(*) = 2) returning id`),
+          );
+        }
+        expect(geaendert).toHaveLength(2);
       }),
     );
   }
@@ -83,6 +103,13 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     { netto: -100_000, satz: 1900 },
     { netto: 100_000, satz: 1900, kost1: "LEHRE" },
     { netto: -5_000, satz: 700, kost1: "PV" },
+  ];
+
+  /** Heben sich schon in der Rechnung auf */
+  const gegenlaeufig: Position[] = [
+    { netto: -100_000, satz: 1900 },
+    { netto: 100_000, satz: 1900, kost1: "LEHRE" },
+    { netto: 10_000, satz: 700, kost1: "PV" },
   ];
 
   it.each([
@@ -109,10 +136,49 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     await firma(u, variante);
     const original = await beleg(rechnung);
     await beleg(umhaengen, { datum: "2026-09-10" }, original.id);
-    await wieFrueherGebucht(90_000, 100_000);
+    await wieFrueherGebucht([[90_000, 100_000]]);
     expect(await erloese()).toEqual({ "19 % LEHRE": 100_000, "19 % ohne": -10_000, "7 % PV": 4_500 });
     await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
     expect(await erloese()).toEqual({});
+  });
+
+  it.each([
+    { kontenrahmen: "SKR03", rechtsform: "einzelunternehmen", konto: "2742" },
+    { kontenrahmen: "SKR04", rechtsform: "gmbh", konto: "4970" },
+  ] as const)("Nicht steuerbar ($kontenrahmen, $rechtsform): Das Storno gleicht eine frühere Buchung auf Konto $konto aus", async ({ konto, ...variante }) => {
+    await firma(u, { ...variante, versteuerung: "soll" });
+    const art: Belegart = { taxTreatment: "nicht_steuerbar" };
+    const original = await beleg([{ netto: 200_000, satz: 0 }], art);
+    await beleg(
+      [
+        { netto: -100_000, satz: 0 },
+        { netto: 99_967, satz: 0, kost1: "LEHRE" },
+      ],
+      { ...art, datum: "2026-09-10" },
+      original.id,
+    );
+    expect(await saldo(konto)).toEqual({ LEHRE: 89_970, ohne: 90_000 });
+    // Früher: 0,03 € Rabatt auf 0,33 €, also 9,09 % je Kostenstelle: −1.000,00 + 90,91 und 999,67 − 90,88
+    const frueher: [number, number][] = [
+      [90_000, 90_909],
+      [89_970, 90_879],
+    ];
+    await wieFrueherGebucht(frueher, konto);
+    await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
+    expect(await saldo(konto)).toEqual({});
+  });
+
+  it.each([
+    { kontenrahmen: "SKR03", rechtsform: "gmbh", konto: "8820" },
+    { kontenrahmen: "SKR04", rechtsform: "einzelunternehmen", konto: "4845" },
+  ] as const)("Anlagenverkauf ($kontenrahmen, $rechtsform): Das Storno gleicht eine frühere Buchung auf Konto $konto aus", async ({ konto, ...variante }) => {
+    await firma(u, { ...variante, versteuerung: "soll" });
+    const taxDetails = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: true };
+    const original = await beleg(gegenlaeufig, { taxDetails });
+    expect(await saldo(konto)).toEqual({ LEHRE: 90_000, ohne: -90_000 });
+    await wieFrueherGebucht([[90_000, 100_000]], konto);
+    await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
+    expect(await saldo(konto)).toEqual({});
   });
 
   it("KOST2: Korrektur und Storno wie bei KOST1", async () => {
@@ -143,6 +209,21 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     expect(await erloese()).toEqual({});
   });
 
+  it("Fester Gesamtrabatt nach einem Positionsrabatt: Der Anteil gilt auf die schon rabattierten Positionen", async () => {
+    const original = await beleg(rechnung);
+    // −1.000,00 + (1.250,00 − 20 %) − 50,00 = −50,00; 5,00 € davon sind 10 %
+    await beleg(
+      [
+        { netto: -100_000, satz: 1900 },
+        { netto: 125_000, satz: 1900, kost1: "LEHRE", rabatt: { kind: "prozent", value: 2_000 } },
+        { netto: -5_000, satz: 700, kost1: "PV" },
+      ],
+      { datum: "2026-09-10", discount: { kind: "betrag", value: -500 } },
+      original.id,
+    );
+    expect(await erloese()).toEqual({ "19 % LEHRE": 90_000, "7 % PV": 4_500 });
+  });
+
   it("Bruttopreise: Der Rabatt wirkt auf das Netto der Positionen", async () => {
     const art: Belegart = { priceMode: "brutto" };
     const original = await beleg(
@@ -171,7 +252,7 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     const original = await beleg(rechnung, art);
     await beleg(umhaengen, { ...art, datum: "2026-09-10" }, original.id);
     expect(await erloese()).toEqual({ "19 % LEHRE": 100_000, "7 % PV": 5_000 });
-    await wieFrueherGebucht(100_000, 111_111);
+    await wieFrueherGebucht([[100_000, 111_111]]);
     await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
     expect(await erloese()).toEqual({});
   });
@@ -188,19 +269,33 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     );
     expect(schluss.net).toBe(130_000);
     expect(await erloese()).toEqual({ "19 % LEHRE": 90_000, "19 % ohne": -90_000, "7 % PV": 130_000, "7 % ohne": 50_000 });
-    await wieFrueherGebucht(90_000, 100_000);
+    await wieFrueherGebucht([[90_000, 100_000]]);
+    await u.invoices.cancelInvoice(actor, schluss.id, "2026-10-12");
+    expect(await erloese()).toEqual({ "7 % ohne": 50_000 });
+  });
+
+  it("Schlussrechnung in Fremdwährung: Rabatt in der Belegwährung, Storno auch zu einer früheren Buchung", async () => {
+    const art: Belegart = { currency: "CHF", exchangeRate: "0.9" };
+    const abschlag = await beleg([{ netto: 45_000, satz: 700 }], { ...art, discount: null, variant: "abschlag", advanceType: "teilleistung" });
+    const schluss = await beleg(
+      [
+        { netto: -100_000, satz: 1900 },
+        { netto: 100_000, satz: 1900, kost1: "LEHRE" },
+        { netto: 200_000, satz: 700, kost1: "PV" },
+      ],
+      { ...art, datum: "2026-09-20", variant: "schluss", deducts: [abschlag.id] },
+    );
+    // 7 %: 2.000,00 − 10 % − 450,00 = 1.350,00 CHF = 1.500,00 €
+    expect(await erloese()).toEqual({ "19 % LEHRE": 100_000, "19 % ohne": -100_000, "7 % PV": 150_000, "7 % ohne": 50_000 });
+    await wieFrueherGebucht([[100_000, 111_111]]);
     await u.invoices.cancelInvoice(actor, schluss.id, "2026-10-12");
     expect(await erloese()).toEqual({ "7 % ohne": 50_000 });
   });
 
   it.each(["einzelunternehmen", "gmbh"] as const)("Rechnungsaustausch (%s): Ersatz und dessen Storno folgen der früheren Buchung", async (rechtsform) => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform });
-    const original = await beleg([
-      { netto: -100_000, satz: 1900 },
-      { netto: 100_000, satz: 1900, kost1: "LEHRE" },
-      { netto: 10_000, satz: 700, kost1: "PV" },
-    ]);
-    await wieFrueherGebucht(90_000, 100_000);
+    const original = await beleg(gegenlaeufig);
+    await wieFrueherGebucht([[90_000, 100_000]]);
     const frueher = { "19 % LEHRE": 100_000, "19 % ohne": -100_000, "7 % PV": 9_000 };
     await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
     expect(await erloese()).toEqual({});
@@ -209,6 +304,32 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     expect(await erloese()).toEqual(frueher);
     await u.invoices.cancelInvoice(actor, ersatz.id, "2026-10-14");
     expect(await erloese()).toEqual({});
+  });
+
+  it("Rechnungsaustausch: Ein Ersatz mit Positionsrabatt statt Gesamtrabatt trüge andere Beträge als eine frühere Buchung", async () => {
+    const original = await beleg(gegenlaeufig);
+    await wieFrueherGebucht([[90_000, 100_000]]);
+    await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
+    const { id } = await entwurf(
+      gegenlaeufig.map((position) => ({ ...position, rabatt: zehnProzent })),
+      { discount: null, datum: "2026-10-13", leistung: "2026-09-01", replacesInvoiceId: original.id },
+    );
+    await expect(u.invoices.finalizeInvoice(actor, id, kleinunternehmerStand)).rejects.toThrow(
+      "Die Erlöse je Kostenstelle müssen beim Rechnungsaustausch unverändert bleiben.",
+    );
+  });
+
+  it("Schlussrechnung einer GmbH nach Anzahlung: Abzug und Rest ergeben je Kostenstelle den Erlös nach Rabatt", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
+    const anzahlung = await beleg([{ netto: 100, satz: 1900 }], { discount: null, variant: "abschlag", advanceType: "anzahlung" });
+    await beleg(
+      [
+        { netto: -100_000, satz: 1900 },
+        { netto: 100_333, satz: 1900, kost1: "LEHRE" },
+      ],
+      { datum: "2026-09-20", variant: "schluss", deducts: [anzahlung.id] },
+    );
+    expect(await erloese()).toEqual({ "19 % LEHRE": 90_300, "19 % ohne": -90_000 });
   });
 
   describe("GmbH mit Leistungsdatum", () => {
@@ -225,6 +346,15 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
       expect(await erloese()).toEqual({});
     });
 
+    it("Fester Gesamtrabatt: Das Storno gleicht eine früher gebuchte Korrektur aus", async () => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll", rechtsform: "gmbh" });
+      const original = await beleg(rechnung, { discount: { kind: "betrag", value: 11_000 } });
+      await beleg(umhaengen, { datum: "2026-09-10", discount: { kind: "betrag", value: -500 } }, original.id);
+      await wieFrueherGebucht([[90_000, 100_000]]);
+      await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
+      expect(await erloese()).toEqual({});
+    });
+
     it("Das Storno gleicht eine früher gebuchte Korrektur aus, auch neben einer gleichen neuen", async () => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
       const original = await beleg(rechnung);
@@ -235,7 +365,7 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
         { netto: -1_000, satz: 700, kost1: "PV" },
       ];
       await beleg(hin, { datum: "2026-09-10" }, original.id);
-      await wieFrueherGebucht(90_000, 100_000);
+      await wieFrueherGebucht([[90_000, 100_000]]);
       await beleg(zurueck, { datum: "2026-09-11" }, original.id);
       expect(await erloese()).toEqual({ "19 % LEHRE": 10_000, "19 % ohne": 80_000, "7 % PV": 6_300 });
       await beleg(hin, { datum: "2026-09-12" }, original.id);
@@ -267,15 +397,10 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
 
     it("Storno vor der Leistung nimmt die vordatierten Erlöse so zurück, wie sie gebucht sind", async () => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
-      const spaeter = async (zeilen: Position[], datum: string, correctsId?: string) => {
-        const { id } = await entwurf(zeilen, { datum }, correctsId);
-        await u.sql`update invoices set service_from = '2026-11-20' where id = ${id}`;
-        return u.invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
-      };
-      const original = await spaeter(rechnung, "2026-09-01");
-      await spaeter(umhaengen, "2026-09-10", original.id);
+      const original = await beleg(rechnung, { leistung: "2026-11-20" });
+      await beleg(umhaengen, { datum: "2026-09-10", leistung: "2026-11-20" }, original.id);
       expect(await erloese()).toEqual({ "19 % LEHRE": 90_000, "7 % PV": 4_500 });
-      await wieFrueherGebucht(90_000, 100_000);
+      await wieFrueherGebucht([[90_000, 100_000]]);
       await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
       expect(await erloese()).toEqual({});
     });

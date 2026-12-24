@@ -146,6 +146,18 @@ describe("Gesamtrabatt auf gegenläufigen Positionen eines Satzes", () => {
     ]);
   });
 
+  it("Den Rundungsrest trägt die betragsmäßig größte Kostenstelle", () => {
+    // 10 % je Position: −0,01 € und 1,01 €, zusammen 1,00 €; der Rabatt des Satzes ist 10 % von 10,05 € = 1,01 €
+    const zeilen: Zeile[] = [
+      { netto: -5, satz: 1900 },
+      { netto: 1_010, satz: 1900, kost1: "LEHRE" },
+    ];
+    expect(erloese(zeilen, zehnProzent).teile[1900]).toEqual([
+      ["ohne", -4],
+      ["LEHRE", 908],
+    ]);
+  });
+
   it("100 % Rabatt lässt keinen Erlös stehen", () => {
     expect(erloese(umgehaengt, { kind: "prozent", value: 10_000 }).teile).toEqual({ 1900: [], 700: [] });
   });

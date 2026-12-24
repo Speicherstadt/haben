@@ -1,4 +1,5 @@
 import {
+  ACCOUNTS,
   invoiceRevenueShares,
   istAnlagenabgangKonto,
   istRechnungsErloesKonto,
@@ -32,6 +33,10 @@ const kennung = (zeilen: Erloeszeile[]) =>
 export const erloesKennung = (positionen: readonly InvoiceRevenuePosition[], vorzeichen: 1 | -1 = 1) =>
   kennung(positionen.map(({ kost1, kost2, net }) => ({ kost1, kost2, betrag: vorzeichen * net })));
 
+/** Jedes Konto, auf das invoicePosting einen Erlös bucht; nicht steuerbare stehen auf dem für Schadenersatz */
+const istErloeskonto = (kontenrahmen: Kontenrahmen, konto: string) =>
+  istRechnungsErloesKonto(kontenrahmen, konto) || istAnlagenabgangKonto(kontenrahmen, konto) || konto === ACCOUNTS[kontenrahmen].schadenersatz;
+
 /** Die Erlöszeilen jeder einzelnen Buchung zu diesem Beleg, in der Reihenfolge des Buchens */
 export async function gebuchteErloese(q: Db | Tx, belegId: string): Promise<string[]> {
   const rows = await q.execute<{ id: string; kontenrahmen: Kontenrahmen; account: string; kost1: string | null; kost2: string | null; betrag: number }>(sql`
@@ -39,7 +44,7 @@ export async function gebuchteErloese(q: Db | Tx, belegId: string): Promise<stri
       from journal_entries e join journal_lines l on l.entry_id = e.id
      where e.source_type = 'invoice' and e.source_id = ${belegId} and l.credit <> l.debit
      order by e.created_at, e.id`);
-  const erloese = [...rows].filter((r) => istRechnungsErloesKonto(r.kontenrahmen, r.account) || istAnlagenabgangKonto(r.kontenrahmen, r.account));
+  const erloese = [...rows].filter((r) => istErloeskonto(r.kontenrahmen, r.account));
   const buchungen = [...new Set(erloese.map((r) => r.id))];
   return buchungen.map((id) => kennung(erloese.filter((r) => r.id === id).map((r) => ({ ...r, betrag: Number(r.betrag) }))));
 }

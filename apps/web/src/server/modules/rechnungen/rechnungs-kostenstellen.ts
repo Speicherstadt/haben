@@ -1,7 +1,6 @@
 import {
   discountFromColumns,
   documentDiscountShare,
-  invoiceRevenueShares,
   schlussErloesPositionen,
   type DocumentDiscountShare,
   type Erloeswaehrung,
@@ -213,12 +212,15 @@ export async function pruefeErsatzKostenstellen(
   }
 }
 
+/** Nach heutiger und früherer Verteilung: Das Original kann noch wie früher gebucht sein, und der Ersatz übernimmt seine Buchung. */
 function zugeordneteErloese(positionen: readonly InvoiceRevenuePosition[] | undefined, summen: InvoiceTotals, waehrung?: Erloeswaehrung): string {
-  if (!positionen) return "[]";
-  const anteile = Array.from(invoiceRevenueShares(positionen, summen.taxes, waehrung), ([satz, erloese]) =>
-    erloese.flatMap(({ kost1, kost2, betrag }) => (kost1 || kost2 ? [JSON.stringify([satz, kost1 ?? null, kost2 ?? null, betrag])] : [])),
+  const verteilungen = positionen ? [positionen, fruehereVerteilung(positionen)] : [];
+  const anteile = verteilungen.flatMap((verteilung, i) =>
+    erloesPositionen(verteilung, summen.taxes, waehrung).flatMap(({ taxRate, net, kost1, kost2 }) =>
+      kost1 || kost2 ? [JSON.stringify([i, taxRate, kost1 ?? null, kost2 ?? null, net])] : [],
+    ),
   );
-  return JSON.stringify(anteile.flat().sort());
+  return JSON.stringify(anteile.sort());
 }
 
 /** Bereits gewählte Kostenstellen bleiben auch nach ihrer Archivierung an der Rechnung oder ihrer Korrektur. */
