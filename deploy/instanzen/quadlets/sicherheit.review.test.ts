@@ -37,3 +37,15 @@ it("lehnt jeden Namen ab, mit dem ein Secret oder Volume der Vorlagen zwei Insta
   expect(doppelt).toContain("system");
   for (const name of doppelt.flatMap((d) => [d, `firma1-${d}`])) expect(() => pruefeQuadletName(name), name).toThrow();
 });
+
+it("neu --basis übernimmt den gemeinsamen Caddy einer anderen Basis nicht", async () => {
+  await neu("firma1");
+  const vorher = t.unit("haben-proxy-caddy");
+  const andere = ["--basis", join(t.dir, "andere"), "neu", "firma2", "firma2.example.de", "--quadlets", "--version", "9.0.0"];
+  const r = await t.lauf(...andere);
+  expect(t.unit("haben-proxy-caddy")).toBe(vorher);
+  expect(r.stderr).toContain("--eigener-proxy");
+  expect(t.dateien().filter((d) => d.includes("firma2"))).toEqual([]);
+  expect((await t.lauf(...andere, "--eigener-proxy")).status).toBe(0);
+  expect(t.unit("haben-proxy-caddy")).toBe(vorher);
+});

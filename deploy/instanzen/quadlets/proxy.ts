@@ -54,6 +54,13 @@ export async function caddyImage(k: Kontext): Promise<string | undefined> {
   return existsSync(caddyDatei(k)) ? imageAus(await readFile(caddyDatei(k), "utf8")) : undefined;
 }
 
+/** Die Unit gibt es je Benutzer nur einmal: Eine zweite Basis nähme den Instanzen der ersten ihren Caddy */
+export async function pruefeCaddy(k: Kontext): Promise<void> {
+  const datei = caddyDatei(k);
+  if (existsSync(datei) && !(await readFile(datei, "utf8")).includes(`Volume=${proxyDir(k)}/Caddyfile:`))
+    abbrechen(`Der gemeinsame Caddy (${datei}) gehört zu einer anderen Basis; deren --basis oder --eigener-proxy nehmen. Nichts angelegt.`);
+}
+
 async function unitSchreiben(k: Kontext, image?: string): Promise<string[]> {
   const liste = await netze(k);
   await dateiErsetzen(caddyDatei(k), caddyUnit(proxyDir(k), liste, image ?? (await caddyImage(k)) ?? CADDY_VOLL));

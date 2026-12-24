@@ -12,7 +12,7 @@ import { type NeuAngaben, pruefeAngaben } from "../pruefen.ts";
 import { neuesteVersion } from "../version.ts";
 import { BACKUP_ENV, bilder, dateiErsetzen, einheit, ENV, OHNE_FINTS, quadletDir, quadletInstanzen, timerDatei, timerDir } from "./ablage.ts";
 import { bilderLaden, namen, podman, pruefePodman, secretAnlegen, systemctl, unitsEinlesen, warnenOhneLinger } from "./podman.ts";
-import { proxyEintragen, proxyStarten } from "./proxy.ts";
+import { proxyEintragen, proxyStarten, pruefeCaddy } from "./proxy.ts";
 import { rohSetzen } from "./umgebungsdatei.ts";
 import { type Units, umbenennen, unitsFuer } from "./vorlagen.ts";
 import { logs, wartenAufApp } from "./zustand.ts";
@@ -85,6 +85,7 @@ async function pruefeBasis(k: Kontext, a: NeuAngaben): Promise<void> {
   if (andere) abbrechen(`Die Domain ${a.domain} gehört schon zur Instanz ${andere.name}.`);
   const site = await domainImCaddy(k, a.domain, a.name);
   if (site) abbrechen(`Für ${a.domain} steht schon ein Eintrag im gemeinsamen Caddy (${site}); nichts angelegt.`);
+  if (!a.eigenerProxy) await pruefeCaddy(k);
 }
 
 /** Nichts überschreiben, vor allem keine Volumes und Schlüssel einer anderen oder gelöschten Instanz */
