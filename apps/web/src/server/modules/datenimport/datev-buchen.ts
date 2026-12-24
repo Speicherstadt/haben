@@ -105,7 +105,7 @@ async function steuerAblehnen(tx: Tx, kontenrahmen: Kontenrahmen, neu: readonly 
   const aufZiel = neu.filter((e) => istJahre.has(kalenderjahr(e.date)) && umsatzAufZiel(kontenrahmen, e.lines));
   if (aufZiel.length > 0)
     throw new ExternalImportError(
-      `Bei Ist-Versteuerung lassen sich Umsätze über ein Debitorenkonto nicht übernehmen: ${nennen(aufZiel.map(buchungName))}. Sie zählen erst mit der Zahlung, und der Stapel sagt nicht, welche Zahlung zu welchem Umsatz gehört. In der Voranmeldung fehlten sie. Gebucht wird nichts; archivieren lässt sich der Export trotzdem.`,
+      `Bei Ist-Versteuerung lassen sich Umsätze über ein Debitorenkonto nicht übernehmen: ${nennen(aufZiel.map(buchungName))}. Sie zählen erst mit der Zahlung, und der Stapel sagt nicht, welche Zahlung zu welchem Umsatz gehört. In der Voranmeldung fehlten sie. Gebucht wird nichts; im Archiv kann der Stapel trotzdem liegen.`,
     );
 }
 
@@ -148,6 +148,6 @@ async function vorAbgeschlossenenAblehnen(tx: Tx, neu: readonly ExternalJournal[
   if (letztes === undefined) return;
   const davor = neu.filter((_, i) => jahre[i]! <= letztes).map(buchungName);
   throw new ExternalImportError(
-    `Das Geschäftsjahr ${nennen(abgeschlossen.map((r) => String(r.year)))} ist schon abgeschlossen. Buchungen in ein früheres Jahr änderten über den Vortrag seine Bilanz: ${nennen(davor)}. Gebucht wird nichts; archivieren lässt sich der Export trotzdem.`,
+    `Das Geschäftsjahr ${nennen(abgeschlossen.map((r) => String(r.year)))} ist schon abgeschlossen. Buchungen in ein früheres Jahr änderten über den Vortrag seine Bilanz: ${nennen(davor)}. Gebucht wird nichts; im Archiv kann der Stapel trotzdem liegen.`,
   );
 }

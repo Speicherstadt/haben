@@ -65,7 +65,11 @@ export interface DatevPakete extends Omit<DatevJournal, "entries"> {
 export function datevPakete(teile: readonly StapelTeil[], optionen: PaketOptionen): DatevPakete {
   const alle = teile.flatMap((t) => t.stack.bookings);
   if (alle.length > MAX_BUCHUNGEN)
-    throw new ExternalImportError("Der Stapel hat mehr als 10.000 Buchungen. Bitte je Jahr exportieren und nacheinander buchen, das älteste zuerst.");
+    throw new ExternalImportError(
+      optionen.ausArchiv
+        ? "Die Auswahl hat mehr als 10.000 Buchungen. Bitte weniger Jahre auf einmal wählen, das älteste zuerst."
+        : "Der Stapel hat mehr als 10.000 Buchungen. Bitte je Jahr exportieren und nacheinander buchen, das älteste zuerst.",
+    );
   zeitraumPruefen(alle);
   // Über alle Stapel: Den Storno per Generalumkehr und die Buchung dazu liefert die Kanzlei oft in zwei Dateien
   const originale = generalumkehrOriginale(alle);
