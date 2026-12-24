@@ -9,7 +9,7 @@ export { umlageAuswahl, umlageSchema, bucheUmlage } from "./sphaeren-umlage.ts";
 export { datevKostenstellenProblem, datevZeilen } from "./datev-kostenstellen.ts";
 export { reverseLinesIn } from "./gegenbuchung.ts";
 export {
-  assetIdOfDocument,
+  assetsOfDocument,
   assetInputSchema,
   assetUpdateSchema,
   canBookYear,

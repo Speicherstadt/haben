@@ -61,6 +61,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
           amounts: _amounts,
           positions: _positions,
           asset,
+          furtherAssets,
           averageTaxRate: _satz,
           lautBelegVerworfen: _verworfen,
           statedGross: _gesamt,
@@ -91,6 +92,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
           ...rate,
           abrechnung,
           asset: belegKategorie(positionen) === "anlage" ? (asset ?? null) : null,
+          furtherAssets,
           ...totalsOf(amounts, fields.reverseCharge),
         };
         const firma = await openBooks(tx);
