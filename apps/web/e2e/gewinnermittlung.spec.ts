@@ -41,7 +41,7 @@ test("Bilanzbeginn prüfen und festschreiben, frühere EÜR erhalten", async ({ 
     await page.getByRole("button", { name: "Eröffnungsentwurf erzeugen" }).click();
     const frueher = page.getByRole("listitem").filter({ hasText: "Bestände aus SKR04 sind nicht übernommen" });
     await expect(frueher.getByRole("term")).toHaveText(["1460 Geldtransit", /^3300 Verbindlichkeiten aus Lieferungen und Leistungen/]);
-    await expect(frueher.getByRole("definition")).toHaveText([/^1\.000,00\s€$/, /400,00\s€$/]);
+    await expect(frueher.getByRole("definition")).toHaveText([/^1\.000,00\s€$/, /^-400,00\s€$/]);
     // Lange Kontonamen brechen um, statt den Betrag aus der Karte zu schieben
     await page.setViewportSize({ width: 320, height: 720 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

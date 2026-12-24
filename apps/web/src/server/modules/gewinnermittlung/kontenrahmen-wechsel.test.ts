@@ -108,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Bilanzbeginn nach einem Wechsel des Kontenrah
 
   it.each([
     ["SKR03", "SKR04", ["0880", "1892", "9000"]],
-    ["SKR04", "SKR03", ["2010", "9000"]],
+    ["SKR04", "SKR03", ["2010", "2180", "9000"]],
   ] as const)("%s → %s: Kapital, Privates, Vortrag und das Bilanzjahr selbst stehen in keiner Liste", async (alt, neu, ohne) => {
     await rahmen(alt);
     for (const konto of ohne) await buchen("2025-12-30", ACCOUNTS[alt].geldtransit, konto, 100);
