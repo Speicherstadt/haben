@@ -4194,6 +4194,13 @@
       "when": 1798123771112,
       "tag": "0598_liquiditaet_momentaufnahmen_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 599,
+      "version": "7",
+      "when": 1798124923319,
+      "tag": "0599_verfahrensdoku_kasse",
+      "breakpoints": true
     }
   ]
 }

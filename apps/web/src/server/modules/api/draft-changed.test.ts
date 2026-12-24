@@ -104,9 +104,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Entwurf ändert sich während des P
     const response = await waehrend(id, async () => rechnungen.updateDraft(actor, id, await editor({ variant: "schluss", deducts: [abschlag.id] })), {
       note: "Danke",
     });
-    expect(response).toMatchObject({ status: 409, json: { error: { code: "conflict", message: expect.stringContaining("Schlussrechnung") } } });
-    const [row] = await sql`select variant, status, net from invoices where id = ${id}`;
-    expect(row).toEqual({ variant: "schluss", status: "draft", net: 150_000 });
+    expect(response.status, JSON.stringify(response.json)).toBe(200);
+    expect(response.json).toMatchObject({ note: "Danke", variant: "schluss", deducts: [abschlag.id], net: 150_000 });
+    const [row] = await sql`select variant, status, net, note from invoices where id = ${id}`;
+    expect(row).toEqual({ variant: "schluss", status: "draft", net: 150_000, note: "Danke" });
   }, 15_000);
 
   it("ändert nichts mehr, wenn jemand den Entwurf inzwischen festgeschrieben hat", async () => {
