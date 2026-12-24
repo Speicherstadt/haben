@@ -271,7 +271,6 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
   const gesperrt = busy !== null || offen !== null || alleLaeuft;
   const alle = alleGrund(fints.connections, z);
   const fehlen = gesperrt || verbinden ? null : nichtAbgerufen(ausstehend, fints.connections);
-  const hinweise: Meldung[] = fehlen ? [...meldungen, { tone: "info", text: fehlen }] : meldungen;
 
   /** Grund gesperrter Knöpfe an der Zeile mit seiner ID für aria-describedby; mitTrennen, wenn er „Trennen“ nennen muss */
   function grund(c: Verbindung, mitTrennen = false): { id: string; text: string } | null {
@@ -359,10 +358,10 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
         </section>
       )}
       <TrennenDialog verbindung={trennt} onTrennen={trennen} onClose={() => setTrennt(null)} />
-      {hinweise.length > 0 && (
+      {meldungen.length > 0 && (
         <div role="status">
           <ul className="upload-messages">
-            {hinweise.map((m, i) => (
+            {meldungen.map((m, i) => (
               <li key={i} className={`banner banner-${m.tone}`}>
                 {m.text}
               </li>
@@ -370,11 +369,13 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
           </ul>
         </div>
       )}
+      {fehlen && <div className="banner banner-info">{fehlen}</div>}
     </>
   );
 
   return {
     configured: fints.configured,
+    fehlen,
     gesperrt,
     /** „Über FinTS verbinden“ ist offen: „Zugang ändern“ und „Jetzt abrufen“ warten */
     verbinden,
@@ -391,7 +392,7 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
     },
     trennenFragen: (c: Verbindung) => setTrennt(c),
     /** Der Bereich hat Inhalt: Formular, Schritt oder Meldungen */
-    sichtbar: verbinden || zeile !== undefined || hinweise.length > 0,
+    sichtbar: verbinden || zeile !== undefined || meldungen.length > 0 || fehlen !== null,
     bereich,
   };
 }

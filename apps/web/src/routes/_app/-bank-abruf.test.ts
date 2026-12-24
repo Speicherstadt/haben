@@ -180,6 +180,15 @@ describe("Welche Banken der Hinweis nennt, wenn „Alle abrufen“ anhält (#386
     expect(zeige()).toContain(BEIDE);
   });
 
+  it("und sagt sie Screenreadern über einen Platz an, der schon vorher da ist, nur einmal", async () => {
+    const ansage = () => renderToStaticMarkup(createElement("div", null, abruf.ansage));
+    expect(ansage()).toBe('<div><span class="visually-hidden" role="status"></span></div>');
+    await haeltAnZweitbank();
+    await act(async () => schrittFormular().onAbbrechen());
+    expect(ansage()).toBe(`<div><span class="visually-hidden" role="status">${BEIDE.slice(1, -1)}</span></div>`);
+    expect(renderToStaticMarkup(createElement("div", null, abruf.bereich))).not.toContain('role="status"');
+  });
+
   it("auch eine, die der tägliche Abruf geholt hat, seit die Seite offen ist", async () => {
     setze("z", { lastSyncAt: NACHTS });
     setze("t", { lastSyncAt: NACHTS });

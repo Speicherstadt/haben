@@ -2,6 +2,7 @@ import { PAYMENT_PROVIDERS } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { AUSSCHLUSS_HINWEIS, ausschlussMenuePunkt } from "../../components/BankKontoAusschliessen.tsx";
+import { ButtonTip } from "../../components/ButtonTip.tsx";
 import { quelleText } from "../../components/ExterneQuelle.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { stichtagText } from "../../components/ImportKonflikt.tsx";
@@ -244,7 +245,6 @@ function VerbindungsZeile({
   // Der Grund nennt auch „Trennen“, wenn es gesperrt ist; ihn liest jeder gesperrte Knopf der Zeile
   const grund = f ? (abruf.fints.grund(f, true) ?? abruf.fints.grund(f)) : null;
   const beschreibung = f && grund ? grundId(f, zeile, abruf) : undefined;
-  // Name und „Zugang ändern“ öffnen das Formular wie der Punkt im Menü und warten mit ihm (#3863)
   const zugang = z && abruf.zugangGesperrt(z) ? { disabled: true, "aria-describedby": beschreibung } : {};
   const ausschlussGrund = menue.find((item) => item.key === "ausschliessen")?.beschreibung;
   const status: ReactNode = zeile.status ? (
@@ -325,12 +325,12 @@ function VerbindungsZeile({
                 type="button"
                 className="btn btn-ghost btn-icon"
                 aria-label={`${zeile.name} jetzt abrufen`}
-                title={abruf.laeuft(abrufbar) ? "Rufe ab …" : undefined}
                 aria-describedby={geht?.grund ? beschreibung : undefined}
                 disabled={!geht?.geht || abruf.laeuft(abrufbar)}
                 onClick={() => void abruf.abrufen(abrufbar)}
               >
                 <Icon name="refresh" size={16} />
+                <ButtonTip>{abruf.laeuft(abrufbar) ? "Rufe ab …" : "Jetzt abrufen"}</ButtonTip>
               </button>
             )}
             {menue.length > 0 && <MoreActionsMenu label={`Weitere Aktionen für ${zeile.name}`} items={menue} ghost schwebend />}

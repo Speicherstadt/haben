@@ -134,6 +134,12 @@ export function useKontoAbruf(
     alleGesperrt: beschaeftigt || fints.verbinden,
     alleGrund: fints.alleGrund,
     sichtbar: eb.sichtbar || fints.sichtbar || psp.sichtbar,
+    /** Sagt an, welche Banken noch fehlen; steht immer auf der Seite, sonst läse ein Screenreader den Hinweis nicht vor (#3863) */
+    ansage: (
+      <span className="visually-hidden" role="status">
+        {fints.fehlen}
+      </span>
+    ),
     bereich: (
       <>
         {eb.bereich}

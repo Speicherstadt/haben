@@ -144,6 +144,7 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
         <NoticeBanner notice={hinweis} />
       </section>
 
+      {abruf.ansage}
       <span className="visually-hidden" role="status">
         {ausschlussLaeuft ? AUSSCHLUSS_HINWEIS : ""}
       </span>

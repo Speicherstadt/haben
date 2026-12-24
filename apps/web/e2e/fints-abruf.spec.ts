@@ -594,7 +594,7 @@ test("FinTS im Dialog „Wie verbinden?“ ist gesperrt, solange eine Zeile „R
   try {
     await abrufKnopf(zeile("Testbank")).click();
     await expect(abrufKnopf(zeile("Testbank"))).toBeDisabled();
-    await expect(abrufKnopf(zeile("Testbank"))).toHaveAttribute("title", "Rufe ab …");
+    await expect(abrufKnopf(zeile("Testbank"))).toHaveText("Rufe ab …");
     await fintsWahl(grund);
   } finally {
     loslassen();
@@ -698,6 +698,7 @@ for (const { ort, pfad, alleAbrufen, testbankAbrufen } of [
       await expect(nochNicht()).toHaveCount(0);
       await freigabe().getByRole("button", { name: "Abbrechen" }).click();
       await expect(nochNicht()).toHaveText("Zweitbank und Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+      await expect(page.getByRole("status").filter({ hasText: /noch nicht abgerufen/ })).toHaveCount(1);
       await expect(alleAbrufen()).toBeEnabled();
       await testbankAbrufen();
       await expect(nochNicht()).toHaveText("Zweitbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
@@ -890,7 +891,7 @@ test("Zeigt eine Zeile „Rufe ab …“, nennen die übrigen den Grund ihrer ge
     try {
       await abrufKnopf(unten).click();
       await expect(abrufKnopf(unten)).toBeDisabled();
-      await expect(abrufKnopf(unten)).toHaveAttribute("title", "Rufe ab …");
+      await expect(abrufKnopf(unten)).toHaveText("Rufe ab …");
       await expect(oben.getByText(grund)).toBeVisible();
       await knoepfeStand(oben, true, grund);
       await expect(unten.getByText(/wieder, sobald/)).toHaveCount(0);
