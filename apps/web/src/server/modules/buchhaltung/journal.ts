@@ -15,11 +15,11 @@ import {
   periodRange,
   type Kontenrahmen,
 } from "@haben/core";
-import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { ownAccountName, ownAccountNames, refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { importArchivbelege, importeZumArchivbeleg } from "./archivbeleg-verweis.ts";
 import { loadGeldkontoNamen } from "./geldkonto-namen.ts";
 import { bilanzBeginn } from "./ledger-zeitraum.ts";
 
@@ -143,53 +143,6 @@ async function zuordnungsUmsaetze(ids: string[]): Promise<Map<string, string>> {
 }
 
 /**
- * Übernommene Buchung und ihr Beleg im Archiv (#2651): Quelle einer Buchung mit Herkunft „Import“ ist ihre Zeile in
- * external_imports; deren `beleg` nennt den `invoice`-Eintrag derselben Quelle, und der trägt den Archivbeleg.
- */
-function importBelegVerweis() {
-  const buchung = alias(schema.externalImports, "import_buchung");
-  const beleg = alias(schema.externalImports, "import_beleg");
-  const verweis = and(
-    eq(buchung.kind, "journal"),
-    eq(beleg.source, buchung.source),
-    eq(beleg.kind, "invoice"),
-    eq(beleg.externalId, sql`${buchung.payload}->>'beleg'`),
-  );
-  return { buchung, beleg, verweis };
-}
-
-/**
- * Buchung aus dem Stapel von BuchhaltungsButler und ihr Beleg aus demselben Export: Das Archiv führt ihn als
- * `booking/<Jahr>/<Buchungsnummer>` (parse.ts in @haben/import), die Buchung als `<Jahr>/<Buchungsnummer>`. Gelesen statt
- * gespeichert, damit die Reihenfolge von Archivieren und Buchen egal ist und der Payload-Hash früherer Importe gilt.
- */
-function bbBelegVerweis() {
-  const buchung = alias(schema.externalImports, "bb_buchung");
-  const beleg = alias(schema.lexofficeVouchers, "bb_beleg");
-  const verweis = and(
-    eq(buchung.kind, "journal"),
-    sql`${buchung.payload}->'evidence'->'beleginfo'->>'Buchungsnummer' <> ''`,
-    eq(beleg.source, "buchhaltungsbutler"),
-    eq(beleg.lexofficeId, sql`'booking/' || ${buchung.externalId}`),
-    // Bei abweichendem Wirtschaftsjahr tragen zwei Zeiträume dasselbe Jahr in der Kennung; Tag und Monat unterscheiden sie
-    sql`lpad(btrim(${beleg.raw}->'datev'->>'Belegdatum'), 4, '0') = substr(${buchung.payload}->>'date', 9, 2) || substr(${buchung.payload}->>'date', 6, 2)`,
-  );
-  return { buchung, beleg, verweis };
-}
-
-/** Archivbeleg je Zeile in external_imports, für Buchungen mit Herkunft „Import“; ein ausdrücklicher Verweis geht vor */
-async function importArchivbelege(ids: string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
-  const { buchung, beleg, verweis } = importBelegVerweis();
-  const bb = bbBelegVerweis();
-  const [ausStapel, ausPaket] = await Promise.all([
-    db.select({ id: bb.buchung.id, voucherId: bb.beleg.id }).from(bb.buchung).innerJoin(bb.beleg, bb.verweis).where(inArray(bb.buchung.id, ids)),
-    db.select({ id: buchung.id, voucherId: beleg.voucherId }).from(buchung).innerJoin(beleg, verweis).where(inArray(buchung.id, ids)),
-  ]);
-  return new Map([...ausStapel, ...ausPaket].flatMap((r) => (r.voucherId ? [[r.id, r.voucherId] as const] : [])));
-}
-
-/**
  * Vorgänge hinter Buchungen, auf die Journal und Kontenblatt verlinken (vorgangZurHerkunft): bei einer Verrechnung
  * Beleg bzw. Rechnung (#786, #877) statt der Bank, bei einer Bankzuordnung ihr Umsatz (#1855), bei einer übernommenen
  * Buchung mit Verweis ihr Beleg im Archiv (#2651).
@@ -234,20 +187,12 @@ type JournalSourceType = (typeof schema.journalEntries.$inferSelect)["sourceType
 /** Rückweg vom Archivbeleg zu den übernommenen Buchungen, die auf ihn verweisen (#2651), in der Reihenfolge des Journals */
 export async function buchungenZumArchivbeleg(voucherId: string): Promise<BuchungVerweis[]> {
   const e = schema.journalEntries;
-  const { buchung, beleg, verweis } = importBelegVerweis();
-  const bb = bbBelegVerweis();
+  const importe = await importeZumArchivbeleg(voucherId);
+  if (importe.length === 0) return [];
   const rows = await db
     .select({ id: e.id, date: e.date, reversesId: e.reversesId })
     .from(e)
-    .where(
-      and(
-        eq(e.sourceType, "import"),
-        or(
-          inArray(e.sourceId, db.select({ id: buchung.id }).from(buchung).innerJoin(beleg, verweis).where(eq(beleg.voucherId, voucherId))),
-          inArray(e.sourceId, db.select({ id: bb.buchung.id }).from(bb.buchung).innerJoin(bb.beleg, bb.verweis).where(eq(bb.beleg.id, voucherId))),
-        ),
-      ),
-    )
+    .where(and(eq(e.sourceType, "import"), inArray(e.sourceId, importe)))
     .orderBy(asc(e.date), asc(e.createdAt));
   return rows.map((r) => ({ id: r.id, date: r.date, reversal: r.reversesId !== null }));
 }
