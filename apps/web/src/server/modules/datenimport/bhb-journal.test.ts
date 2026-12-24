@@ -230,6 +230,14 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: archivieren und buchen (P
       await beide(/Laut Firmendaten bist du Kleinunternehmer/);
     });
 
+    // § 13b Abs. 5: Auch Kleinunternehmer schulden die Steuer; an den Firmendaten ist dann nichts falsch
+    it("§ 13b als Kleinunternehmer, ohne die Firmendaten in Zweifel zu ziehen", async () => {
+      await firma({ kleinunternehmer: true });
+      const nur13b = bhbExport("SKR03", [{ nr: 1, datum: "2025-01-10", betrag: "200,00", gegen: "4964", bu: "511" }]);
+      await beide(/^Als Kleinunternehmer .*§ 13b.*ohne Vorsteuerabzug.*: 2025\/1/, nur13b);
+      await expect(bhb.bhbJournalVorschau(actor, nur13b, {})).rejects.not.toThrow(/Firmendaten/);
+    });
+
     it("einen schon gemeldeten Monat", async () => {
       await firma();
       await sql`insert into vat_returns (year, month, status, source, sent_at, locked_at) values (2024, 3, 'sent', 'manuell', now(), now())`;
