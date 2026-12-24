@@ -10,7 +10,7 @@ import {
   type Kontenrahmen,
   resolveOwnAccount,
 } from "@haben/core";
-import { and, asc, eq, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, type Column, desc, eq, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 
@@ -91,7 +91,30 @@ function zusammenfassen(erste: Zeile, weitere: Zeile) {
   erste.credit += weitere.credit;
 }
 
-/** Buchungen mit ihren Zeilen, nach Datum, Anlage und ID */
+/** Text nach Zeichencode, damit die Reihenfolge nicht von der Sortierregel der Datenbank abhängt */
+const nachCode = (spalte: Column) => sql`${spalte} collate "C"`;
+
+/**
+ * Feste Reihenfolge der Zeilen einer Buchung, nach ihrem Inhalt (#3437): Die Zeilen tragen keine Nummer, nur eine zufällige ID.
+ * An der Reihenfolge hängt, welche von gleich hohen Zeilen den Rundungscent einer Teilzahlung bekommt (zahlungsStand) und auf
+ * welche von mehreren Zeilen desselben Kontos eine Verrechnung geht (restNachVerrechnungen).
+ *
+ * Haben vor Soll: Eine Umbuchung zwischen „Umsatzsteuer“ und „nicht fällig“ hat zwei gleich hohe Zeilen, deren Konten in SKR03
+ * und SKR04 umgekehrt liegen. Danach das höhere Konto: Es gehört in beiden Rahmen zum höheren Steuersatz, der auch in den
+ * Nebenbüchern vorn steht (paidTaxShares). Zeilen, die in allen Spalten gleich sind, sind austauschbar, ohne die ID.
+ */
+const zeilenfolge = (l: typeof schema.journalLines) => [
+  asc(sql`${l.debit} > 0`),
+  desc(nachCode(l.account)),
+  asc(nachCode(l.taxCode)),
+  asc(l.euerGruppierung),
+  asc(nachCode(l.kost1)),
+  asc(nachCode(l.kost2)),
+  asc(l.debit),
+  asc(l.credit),
+];
+
+/** Buchungen mit ihren Zeilen: nach Datum, Anlage und ID, darin die Zeilen nach `zeilenfolge` */
 export async function buchungen(q: Db | Tx, where: SQL | undefined, mitKostenstellen = false): Promise<Buchung[]> {
   const e = schema.journalEntries;
   const l = schema.journalLines;
@@ -115,7 +138,7 @@ export async function buchungen(q: Db | Tx, where: SQL | undefined, mitKostenste
     .from(l)
     .innerJoin(e, eq(e.id, l.entryId))
     .where(where)
-    .orderBy(asc(e.date), asc(e.createdAt), asc(e.id));
+    .orderBy(asc(e.date), asc(e.createdAt), asc(e.id), ...zeilenfolge(l));
   const byId = new Map<string, Buchung>();
   const kontenDerGegenbuchung = new Map<string, string[]>();
   // Kostenstellen teilen Buchungszeilen für Journal und DATEV. Für die EÜR bleiben diese Centbeträge vor der Rundung
@@ -233,7 +256,6 @@ export async function buchungenJe(
   return result;
 }
 
-/** Zahlungen, Ausbuchungen und Bareinnahmen je Rechnung: ihre IDs, in Blöcken der Rechnungen geladen */
 /**
  * Das Zwischenkonto der noch nicht abziehbaren Vorsteuer (SKR03 1548, SKR04 1434; #693, #786) zählt wie die Vorsteuer: In
  * der EÜR ist gezahlte Vorsteuer Betriebsausgabe im Jahr der Zahlung (§ 11 Abs. 2 EStG), gleich, ob sie bis zur Ausführung
