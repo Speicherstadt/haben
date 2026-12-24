@@ -294,6 +294,19 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
+  it("ist, ohne Leistungsdatum: Storno räumt auch, was v0.18 bei der Erstattung der Korrektur ohne KOST1 gebucht hat", async () => {
+    await firma({ kontenrahmen: "SKR04", versteuerung: "ist", leistung: null });
+    const id = await rechnung();
+    const korrekturId = await korrektur(id);
+    await zahle(korrekturId, -5_000, "2026-09-12");
+    await ohneKost1WieV018();
+    const verrechnung = await verrechne(id, korrekturId, 6_900);
+    await zahle(id, 124_000, "2026-10-01");
+    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-05", "Auftrag geplatzt");
+    await stornieren(id, false);
+    expect((await steuer()).faellig).toEqual({});
+  }, 60_000);
+
   // Die erste Zahlung bleibt stehen, wie v0.18 sie gebucht hat; der Ausfall gehört ganz „PV“
   it.each([null, "2026-09-01"])(
     "ist, Leistung %s: erste Zahlung aus v0.18 ohne KOST1, danach fällt der Rest aus",

@@ -129,7 +129,7 @@ export async function rechnungKost1(
     if (entgelt.size === 0) return undefined;
     const teile = folgeKost1(entgelt, vorher, anteile, { steuerGewichte: steuer });
     const rechnungen = await korrigierteRechnungen(q, invoiceId);
-    return rechnungen ? new Map([...teile, ...kost1WieRest(anteile, (await offenJeKost1(q, rechnungen)).rest, entgelt)]) : teile;
+    return rechnungen ? new Map([...teile, ...kost1WieRest(anteile, (await offenJeKost1(q, rechnungen)).rest)]) : teile;
   }
   const { entgelt, steuer } = await gewichteNachVerrechnungen(q, invoiceId);
   const korrigiert = await korrigierteRechnungen(q, invoiceId);
