@@ -197,10 +197,20 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     }
     const sentNames = () => sent.map((m) => m.attachments?.map((a) => a.filename));
 
-    it("alle Anhänge des Entwurfs gehen mit, das Versandprotokoll nennt sie", async () => {
+    it("ohne anhaenge geht nur die Rechnung mit, wie bisher; anhaenge ohne senden ist 400", async () => {
+      const invoice = await sendable(smtp);
+      await rechnungen.addInvoiceAttachment(actor, invoice.id, file("Leistungsnachweis.pdf"));
+      const key = await token();
+      expect((await post(key, invoice.id, { anhaenge: true })).status).toBe(400);
+      expect((await rechnungen.getInvoice(invoice.id))!.invoice.status).toBe("draft");
+      const { number } = await (await post(key, invoice.id, { senden: true })).json();
+      expect(sentNames()).toEqual([[`Rechnung-${number}-Testfirma.pdf`]]);
+    });
+
+    it("mit anhaenge gehen alle Anhänge des Entwurfs mit, das Versandprotokoll nennt sie", async () => {
       const invoice = await sendable(smtp);
       for (const name of ["Leistungsnachweis.pdf", "Pruefbericht.pdf"]) await rechnungen.addInvoiceAttachment(actor, invoice.id, file(name));
-      const body = await (await post(await token(), invoice.id, { senden: true })).json();
+      const body = await (await post(await token(), invoice.id, { senden: true, anhaenge: true })).json();
       expect(body).toMatchObject({ status: "final", versand: { status: "gesendet" } });
       const names = [`Rechnung-${body.number}-Testfirma.pdf`, "Leistungsnachweis.pdf", "Pruefbericht.pdf"];
       expect(sentNames()).toEqual([names]);
@@ -213,20 +223,19 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
       const key = await token();
       const { number } = await (await post(key, invoice.id)).json();
       await rechnungen.addPostInvoiceAttachment(actor, invoice.id, file("Interne Notiz.pdf"));
-      expect(await (await post(key, invoice.id, { senden: true })).json()).toMatchObject({ versand: { status: "gesendet" } });
+      expect(await (await post(key, invoice.id, { senden: true, anhaenge: true })).json()).toMatchObject({ versand: { status: "gesendet" } });
       expect(sentNames()).toEqual([[`Rechnung-${number}-Testfirma.pdf`, "Leistungsnachweis.pdf"]]);
     });
 
-    it("422 vor dem Festschreiben, wenn die Anhänge für Microsoft 365 zu groß sind; mit SMTP geht es", async () => {
+    it("422 vor dem Festschreiben, wenn die Anhänge für Microsoft 365 zu groß sind; ohne sie geht es", async () => {
       const invoice = await sendable(microsoft);
       await rechnungen.addInvoiceAttachment(actor, invoice.id, file("Fotos.pdf", 2_700_000));
       const key = await token();
-      const response = await post(key, invoice.id, { senden: true });
+      const response = await post(key, invoice.id, { senden: true, anhaenge: true });
       expect(response.status).toBe(422);
       expect(JSON.stringify(await response.json())).toContain("für den Versand über Microsoft 365 zu groß");
       expect((await rechnungen.getInvoice(invoice.id))!.invoice.status).toBe("draft");
       expect(sent).toEqual([]);
-      await (await import("../mail/mail.ts")).saveMailSettings(actor, smtp);
       expect(await (await post(key, invoice.id, { senden: true })).json()).toMatchObject({ status: "final", versand: { status: "gesendet" } });
     });
   });

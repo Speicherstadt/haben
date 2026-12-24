@@ -24,6 +24,7 @@ vi.mock("../modules/rechnungen/index.ts", () => ({
   deleteRecurring: vi.fn(),
   getRecurring: async () => ({ recurring: { id: "vorlage-1" }, invoices: [] }),
   listRecurring: vi.fn(),
+  listRecurringAttachments: async () => [],
   recurringInputSchema: z.unknown(),
   runDueRecurring: vi.fn(),
   updateRecurring: vi.fn(),
