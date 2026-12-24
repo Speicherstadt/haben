@@ -332,7 +332,7 @@ Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Kont
 
 Am [Dauerbeleg](belege.md#dauerbelege) wählst du es genauso an der Position; jeder Beleg zum Termin trägt es dann schon.
 
-Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Ein Dauerbeleg legt seine Belege danach nur mit der Kategorie an, bis du an der Position ein Konto des neuen Kontenrahmens wählst; beim Öffnen weist Haben darauf hin. Noch nicht möglich sind eigene Konten für Erlöse.
+Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Ein Dauerbeleg legt seine Belege danach nur mit der Kategorie an, bis du an der Position ein Konto des neuen Kontenrahmens wählst; beim Öffnen weist Haben darauf hin, bis du gespeichert hast. Noch nicht möglich sind eigene Konten für Erlöse.
 
 ### Kostenstellen
 

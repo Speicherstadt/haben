@@ -85,7 +85,10 @@ export function ohneFremdeKonten(amounts: DauerbelegValues["amounts"], konten: r
   });
 }
 
-/** Eigene Konten der Positionen als „Nummer Name“, wie sie die Belegliste unter der Kategorie zeigt (#3673) */
+/**
+ * Eigene Konten der Positionen als „Nummer Name“, geschrieben wie in der Belegliste (#3673). Welche Position welches Konto trägt,
+ * steht erst in der Vorlage.
+ */
 export function kontenDerVorlage(
   amounts: readonly { ownAccountId?: string | null }[],
   konten: readonly { id: string; account: string; name: string }[],

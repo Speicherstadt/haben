@@ -104,8 +104,8 @@ function DauerbelegDetailPage() {
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>
-            Ein eigenes Konto dieses Dauerbelegs gehört zu einem anderen Kontenrahmen. Es gilt nur noch die Kategorie. Wähle an der Position ein neues Konto
-            oder fasse Positionen mit gleicher Kategorie und gleichem Satz zusammen.
+            Ein eigenes Konto dieses Dauerbelegs gehört zu einem anderen Kontenrahmen. Es gilt nur noch die Kategorie: Reicht sie, speichere den Dauerbeleg.
+            Sonst wähle an der Position ein neues Konto. Positionen mit gleicher Kategorie und gleichem Satz fasst du zusammen.
           </span>
         </div>
       )}
