@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
+import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
 import type { getMigration } from "../../server/functions/archive.ts";
 import { importBuchhaltungsbutler, previewBuchhaltungsbutlerImport, previewBuchhaltungsbutlerJournal } from "../../server/functions/buchhaltungsbutler.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
@@ -87,6 +88,7 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
   const journal = useJournal(files);
   const { ergebnis } = journal;
   const busy = previewAction.busy || importAction.busy || journal.action.busy;
+  useFokusNachSperre(busy);
 
   function onPreview(event: FormEvent) {
     event.preventDefault();
@@ -128,10 +130,12 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
               multiple
               accept=".zip,.csv"
               required
+              disabled={busy}
               onChange={(event) => {
                 setFiles(Array.from(event.target.files ?? []));
                 setPreview(null);
                 setResult(null);
+                importAction.setNotice(null);
                 journal.zuruecksetzen();
               }}
             />
@@ -145,7 +149,17 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
       </form>
       <NoticeBanner notice={previewAction.notice} />
       {preview && <PreviewFacts preview={preview} />}
-      {preview && <JournalWahl journal={journal} disabled={busy} />}
+      {preview && (
+        <JournalWahl
+          journal={journal}
+          disabled={busy}
+          onRechnen={() => {
+            // Der Grund, aus dem das Buchen scheiterte, gilt nur für die alten Zahlen
+            importAction.setNotice(null);
+            void journal.rechne();
+          }}
+        />
+      )}
       {preview && (journal.buchen ? ergebnis : !preview.ohneBelege) && (
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)} disabled={busy}>
@@ -161,9 +175,10 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
   );
 }
 
-function JournalWahl({ journal, disabled }: { journal: ReturnType<typeof useJournal>; disabled: boolean }) {
+function JournalWahl({ journal, disabled, onRechnen }: { journal: ReturnType<typeof useJournal>; disabled: boolean; onRechnen: () => void }) {
   const { vorschau, ergebnis, action, offen } = journal;
-  const zuRechnen = vorschau !== null && !ergebnis;
+  // Auch nach einem Fehler beim ersten Rechnen, sonst bliebe nur, den Haken neu zu setzen
+  const zuRechnen = journal.buchen && !ergebnis && (vorschau !== null || !action.busy);
   return (
     <div className="stack">
       <div className="checkbox-hinted">
@@ -178,7 +193,8 @@ function JournalWahl({ journal, disabled }: { journal: ReturnType<typeof useJour
           Auch ins Journal buchen
         </label>
         <span id="bb-journal-hint" className="field-hint">
-          Damit stehen die Jahre in deinen Büchern, mit Jahresergebnis und Umsatzsteuer. Vorher siehst du die Zahlen. Ohne Haken wird der Export nur archiviert.
+          Damit stehen die Jahre in deinen Büchern, mit Jahresergebnis und Umsatzsteuer. Vorher siehst du die Zahlen; gebucht ist endgültig. Ohne Haken wird der
+          Export nur archiviert.
         </span>
       </div>
       {action.busy && (
@@ -193,13 +209,17 @@ function JournalWahl({ journal, disabled }: { journal: ReturnType<typeof useJour
             {offen > 0 ? offenText(offen) : "Bitte die Zahlen neu berechnen, bevor du buchst."}
           </p>
           <div className="actions">
-            <button type="button" className="btn" disabled={disabled} onClick={() => void journal.rechne()}>
+            <button type="button" className="btn" disabled={disabled} onClick={onRechnen}>
               Zahlen berechnen
             </button>
           </div>
         </div>
       )}
       <NoticeBanner notice={action.notice} />
+      {/* Immer im Dokument, sonst sagen Screenreader den Wechsel oft nicht an */}
+      <p className="visually-hidden" role="status">
+        {ergebnis && !action.busy ? "Die Zahlen sind berechnet." : ""}
+      </p>
       {ergebnis && <JournalZahlen ergebnis={ergebnis} />}
     </div>
   );

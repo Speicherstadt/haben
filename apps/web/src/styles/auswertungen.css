@@ -144,6 +144,7 @@
   /* Feste Pixelbreite, damit die Werte unabhängig von der Schrift der Zelle bündig stehen */
   .stack-table td[data-label] { position: relative; padding-left: 108px !important; }
   .stack-table td[data-label]::before { content: attr(data-label); position: absolute; left: 0; width: 100px; color: var(--muted); font-family: var(--sans); font-weight: 400; font-size: 12px; line-height: 1.6; }
+  .data-table.stack-table td { border-bottom: 0; }
   .stack-table td:empty { display: none; }
   .stack-table tr.zeilen-meldungen { border-top: 0; padding-top: 0; }
   .stack-table tr[aria-current] { background: var(--accent-soft); border-radius: calc(var(--card-radius) * 2 / 3); margin-inline: -8px; padding-inline: 8px; width: calc(100% + 16px); }
