@@ -1,4 +1,4 @@
-import { istReverseChargeIn, type ReverseChargeIn } from "@haben/core";
+import { istReverseChargeIn, kalenderjahr, type ReverseChargeIn } from "@haben/core";
 import { DatevParseError, datevJournal, type DatevRcBuchung, parseDatevBuchungsstapel, rcWomit } from "@haben/import";
 import type { ExternalImport } from "./external-schema.ts";
 import { ExternalImportError } from "./external-validation.ts";
@@ -19,6 +19,9 @@ export interface DatevPaket {
 /** Grenze des Eingangs (external-schema.ts): Eine Transaktion bucht alles oder nichts */
 const MAX_BUCHUNGEN = 10_000;
 
+/** So viele Jahre darf ein Stapel umfassen: Die Vorschau rechnet jedes dazwischen und hält dabei die Sperren des Buchens */
+const MAX_JAHRE = 20;
+
 /** So viele Probleme nennt die Meldung, der Rest steht als Anzahl dahinter */
 const HOECHSTENS = 20;
 
@@ -33,9 +36,20 @@ export function datevPaket(bytes: Uint8Array, quelle: string, rc: RcFaelle = {},
   if (rahmen !== "SKR03" && rahmen !== "SKR04") throw new ExternalImportError("Der Stapel nennt keinen Kontenrahmen: --kontenrahmen SKR03 oder SKR04 angeben.");
   if (stack.bookings.length > MAX_BUCHUNGEN)
     throw new ExternalImportError("Der Stapel hat mehr als 10.000 Buchungen. Bitte je Jahr exportieren und nacheinander buchen, das älteste zuerst.");
+  zeitraumPruefen(stack.bookings);
   const { entries, rc: rcBuchungen, probleme } = datevJournal(stack, { kontenrahmen: rahmen, rc });
   if (probleme.length > 0) throw new ExternalImportError(`Der Stapel lässt sich so nicht buchen:\n${gekuerzt(probleme)}`);
   return { paket: { version: 2, source: quelle, kontenrahmen: rahmen, entries }, rc: rcBuchungen };
+}
+
+function zeitraumPruefen(bookings: readonly { date: string }[]): void {
+  const jahre = bookings.map((b) => kalenderjahr(b.date));
+  const erstes = jahre.reduce((a, b) => Math.min(a, b), Infinity);
+  const letztes = jahre.reduce((a, b) => Math.max(a, b), -Infinity);
+  if (letztes - erstes >= MAX_JAHRE)
+    throw new ExternalImportError(
+      `Die Belegdaten im Stapel reichen von ${erstes} bis ${letztes}, höchstens ${MAX_JAHRE} Jahre sind möglich. Bitte die Belegdaten prüfen.`,
+    );
 }
 
 const gekuerzt = (probleme: readonly string[]) =>

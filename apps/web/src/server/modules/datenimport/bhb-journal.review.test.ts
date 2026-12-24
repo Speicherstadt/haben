@@ -2,9 +2,11 @@ import { EventEmitter, once } from "node:events";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { bhbExport } from "./bhb-testexport.ts";
+import { bhbExport, bhbStapel, bhbZeilen } from "./bhb-testexport.ts";
 
 const actor = "test-user";
+const ersetzt = (bytes: Uint8Array, alt: string | RegExp, neu: string) => new TextEncoder().encode(new TextDecoder().decode(bytes).replace(alt, neu));
+const alsDatei = (bytes: Uint8Array) => [{ name: "EXTF_Buchungsstapel.csv", bytes }];
 
 describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: Grenzen beim Buchen (Postgres)", () => {
   let sql: postgres.Sql;
@@ -55,5 +57,13 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: Grenzen beim Buchen (Post
     await meldung;
     expect(await lauf).toMatch(/schon gemeldet oder abgeschlossen: März 2024/);
     expect((await sql`select count(*)::int as n from journal_entries`)[0]!.n).toBe(0);
+  });
+
+  it("lehnt einen Stapel ab, dessen Belegdaten über Jahrzehnte reichen, bevor er Sperren nimmt", async () => {
+    // Belegdatum mit Jahr, in der ersten Zeile vertippt
+    const stapel = ersetzt(bhbStapel("SKR03", bhbZeilen("SKR03").slice(0, 3)), /"(\d{4})";"Buchung/g, '"$12024";"Buchung');
+    const vertippt = ersetzt(stapel, '"02012024";"Buchung 1"', '"02011924";"Buchung 1"');
+    await expect(bhb.bhbJournalVorschau(actor, alsDatei(vertippt), {})).rejects.toThrow(/von 1924 bis 2024/);
+    expect((await bhb.bhbJournalVorschau(actor, alsDatei(stapel), {})).ergebnis).toMatchObject({ neu: 3 });
   });
 });
