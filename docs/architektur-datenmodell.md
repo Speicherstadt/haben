@@ -225,7 +225,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sevdesk_list_snapshots` | Listen aus sevDesk je Abruf, unverändert: Tags, ihre Zuordnungen, eigene Kontaktfelder, Kontakte, Ordner der Dateiablage, versendete E-Mails mit ihren Anhängen, Zeiten und Textvorlagen | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_types` | Kontostamm der Buchungskonten aus sevDesk, unverändert | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_type_decisions` | Kontoart einer sevDesk-Gutschrift auf ein Buchungskonto, von Hand festgelegt (Erlös- oder Aufwandskonto) | nur anhängen, Audit, TRUNCATE gesperrt |
-| `legacy_order_documents` | Angebote, Auftragsbestätigungen und Lieferscheine aus sevDesk oder lokalen Paketen, Angebote aus FastBill und MOCO, Angebote aus der Papierkram-API sowie Angebote und Lieferscheine aus dem Papierkram-Jahres-ZIP | nur anhängen, Audit |
+| `legacy_order_documents` | Angebote, Auftragsbestätigungen und Lieferscheine aus sevDesk, Lexware Office oder lokalen Paketen, Angebote aus FastBill und MOCO, Angebote aus der Papierkram-API sowie Angebote und Lieferscheine aus dem Papierkram-Jahres-ZIP | nur anhängen, Audit |
 | `legacy_order_pdf_attempts` | Vorher-/Nachher-Quellantworten und Ergebnis automatischer Auftrags-PDF-Abrufe mit Buchhaltungsversion | nur anhängen, Audit |
 | `legacy_order_files` | Automatisch abgerufene oder manuell nachgereichte Original-PDFs zu Auftragsdokumenten mit Prüfsumme und Zeitpunkt | nur anhängen, Audit |
 | `legacy_quote_decisions` | In Haben erfasste Annahme oder Ablehnung eines lokal importierten Angebots | nur anhängen, Audit, TRUNCATE gesperrt |

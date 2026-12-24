@@ -7,7 +7,7 @@ import type { LegacyOriginalFile } from "./legacy-store.ts";
 import { isPdfFile, storeLegacyOrder } from "./legacy-store.ts";
 import { storeFile } from "../../storage.ts";
 import { FastbillError } from "./fastbill-zugang.ts";
-import { progressMessage, sortedKeys } from "./umzug-gemeinsam.ts";
+import { progressMessage } from "./umzug-gemeinsam.ts";
 
 /*
  * Angebote aus FastBill als Auftragsdokumente im Archiv (legacy_order_documents, source fastbill), wie die aus sevDesk:
@@ -120,8 +120,18 @@ async function retryPdf(
   return true;
 }
 
-/** Vergleichsform eines Angebots ohne Status */
+/** Vergleichsform eines Angebots ohne Status, mit sortierten Schlüsseln */
 function sameEstimate(raw: Record<string, unknown>): string {
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((k) => [k, sorted((value as Record<string, unknown>)[k])]),
+          )
+        : value;
   const { STATE: _, ...rest } = raw;
-  return JSON.stringify(sortedKeys(rest));
+  return JSON.stringify(sorted(rest));
 }

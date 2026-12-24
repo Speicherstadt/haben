@@ -308,7 +308,7 @@ Abgerufene Belege, ihre Dateien, archivierte Exporte und DATEV-Buchungen kann ni
 
 Unter **Belege** findest du den Altbestand je Jahr, filterbar nach Einnahmen und Ausgaben, nach Nummer, Kontakt oder Notiz, ab drei Zeichen nach dem [Text im PDF](suche.md#was-sie-findet) und mit dem Filter „ohne Datei“. Unter **Originaldateien** liegen die hochgeladenen Exporte. Archivierte Belege stehen auch auf der [Kontaktseite](kontakte.md#rechnungen-und-belege-am-kontakt).
 
-Im [Jahresexport](exporte.md#jahresexport) steht der Altbestand jedes Jahres unter `lexoffice/`, gleich aus welchem Programm: Belege mit Dateien, `belege.csv` mit der Spalte „Quelle“, `datev-buchungen.csv` und die Originalexporte unter `originale/`. Angebote und andere Auftragsdokumente liegen unter `sevdesk/`, `fastbill/` bzw. `moco/`, die aus Lexware Office unter `lexoffice/auftraege/`.
+Im [Jahresexport](exporte.md#jahresexport) steht der Altbestand jedes Jahres unter `lexoffice/`, gleich aus welchem Programm: Belege mit Dateien, `belege.csv` mit der Spalte „Quelle“, `datev-buchungen.csv` und die Originalexporte unter `originale/`. Angebote und andere Auftragsdokumente liegen unter `sevdesk/`, `fastbill/` bzw. `moco/`, die aus Lexware Office unter `lexoffice/auftraege/`, jeweils mit `auftraege.csv` daneben.
 
 ## GmbH und UG
 

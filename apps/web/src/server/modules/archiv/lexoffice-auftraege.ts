@@ -1,6 +1,7 @@
 import {
   LEX_ORDER_DOCUMENT_TYPES,
   LexofficeApiError,
+  lexDate,
   lexOrderExternalId,
   mapOrderDocument,
   type LexOrderDocumentType,
@@ -11,7 +12,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { attachOrderFiles, isPdfFile, storeLegacyOrder, type LegacyOriginalFile } from "./legacy-store.ts";
-import { LexofficeError, progressMessage, sortedKeys } from "./umzug-gemeinsam.ts";
+import { LexofficeError, progressMessage } from "./umzug-gemeinsam.ts";
 import type { Save } from "./umzug-lauf.ts";
 
 /*
@@ -129,9 +130,36 @@ async function importOrder(actor: string, importId: string, client: LexofficeSou
   return stored.files === 0 ? "withoutPdf" : "imported";
 }
 
-/** Was das PDF zeigt, in fester Form; der Status darf seit der Archivierung weiter sein (etwa von open zu accepted) */
-const printedContent = (d: Record<string, unknown>) =>
-  JSON.stringify(sortedKeys(JSON.parse(JSON.stringify([d.voucherNumber, d.voucherDate, d.totalPrice, d.lineItems, d.address]))));
+const day = (value: unknown) => (typeof value === "string" ? (lexDate(value) ?? value) : value);
+
+/**
+ * Was das PDF zeigt: Nummer, Datum, Gültigkeit, Titel, Einleitung, Schlusstext, Anschrift, Positionen und Summen. Der Status
+ * darf seit der Archivierung weiter sein (etwa von open zu accepted), ebenso Version und Änderungszeit.
+ */
+function printedContent(document: Record<string, unknown>): Record<string, unknown> {
+  // Über JSON wie aus der Datenbank gelesen: ohne undefined
+  const d = JSON.parse(JSON.stringify(document)) as Record<string, unknown>;
+  const { voucherNumber, title, introduction, remark, address, lineItems, totalPrice } = d;
+  return { voucherNumber, voucherDate: day(d.voucherDate), expirationDate: day(d.expirationDate), title, introduction, remark, address, lineItems, totalPrice };
+}
+
+/**
+ * Gleich in allem, was beide Seiten nennen. Die Sicherung aus der Web-Oberfläche nennt weniger als die Public API (keine
+ * Gültigkeit, keine Kennung des Artikels je Position); was einer Seite fehlt, kann sie nicht widerlegen. So gilt ein
+ * unverändertes Dokument auch dann als gleich, wenn die Quelle zwischen zwei Läufen wechselt.
+ */
+function sameWherePresent(a: unknown, b: unknown): boolean {
+  if (a === undefined || b === undefined) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, index) => sameWherePresent(value, b[index]));
+  }
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const other = b as Record<string, unknown>;
+    return Object.entries(a).every(([key, value]) => sameWherePresent(value, other[key]));
+  }
+  // Leer und null sind dieselbe fehlende Angabe
+  return (a === "" ? null : a) === (b === "" ? null : b);
+}
 
 /**
  * Fehlt einem archivierten Dokument das PDF, versucht der nächste Lauf es erneut, wie bei FastBill (#1541). Dokumente mit
@@ -147,7 +175,7 @@ async function retryPdf(actor: string, client: LexofficeSource, item: Item, know
   if (file) return false;
   const files = await pdfOf(client, item, item.number);
   if (files.length === 0) return false;
-  if (printedContent(known.raw) !== printedContent(await client.orderDocument(item.type, item.id)))
+  if (!sameWherePresent(printedContent(known.raw), printedContent(await client.orderDocument(item.type, item.id))))
     throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. PDF nach Prüfung von Hand nachreichen.");
   return (await withActor(actor, (tx) => attachOrderFiles(tx, known.id, files, "lexoffice"))) > 0;
 }
