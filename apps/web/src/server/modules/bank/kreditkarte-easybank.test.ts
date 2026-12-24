@@ -59,12 +59,27 @@ describe.skipIf(!testDatabaseUrl)("easybank-Kreditkarte aus Excel (Postgres, #38
 
   it("gibt einer Karte ohne IBAN die IBAN der ersten Datei; danach lehnt sie eine andere ab", async () => {
     const k = await karte(u, {});
-    expect(await importieren(u, k.id)).toMatchObject({ accountId: k.id, added: 4 });
+    const erster = await importieren(u, k.id);
+    expect(erster).toMatchObject({ accountId: k.id, added: 4 });
+    expect(erster.warnings).toContain(`Die IBAN ${IBAN} aus der Datei steht jetzt in der Karte easybank Karte und lässt sich nicht mehr ändern.`);
     const [konto] = await u.sql`select iban from bank_accounts where id = ${k.id}`;
     expect(konto).toEqual({ iban: IBAN });
     const fremd = "DE02120300000000202051";
     await expect(importieren(u, k.id, { felder: { IBAN: fremd } })).rejects.toThrow(`Die Datei gehört zum Konto ${fremd}, nicht zu easybank Karte.`);
     expect(await importieren(u)).toMatchObject({ accountId: k.id, added: 0, skipped: 4 });
+  });
+
+  // Beide lesen die Karte noch ohne IBAN; erst die gesperrte Zeile zeigt dem zweiten die IBAN des ersten
+  it("lässt von zwei gleichzeitigen ersten Importen mit verschiedener IBAN nur einen zu", async () => {
+    const k = await karte(u, {});
+    let beide!: Promise<PromiseSettledResult<unknown>[]>;
+    await u.sql.begin(async (sql) => {
+      await sql`select 1 from bank_accounts where id = ${k.id} for update`;
+      beide = Promise.allSettled([importieren(u, k.id), importieren(u, k.id, { felder: { IBAN: "DE02120300000000202051" } })]);
+      await new Promise((fertig) => setTimeout(fertig, 1500));
+    });
+    expect((await beide).map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await u.sql`select 1 from bank_transactions`).toHaveLength(4);
   });
 
   // Die Beispieldatei aus dem Issue nennt eine IBAN mit falscher Prüfziffer: Sie wird gelesen, aber nicht übernommen
