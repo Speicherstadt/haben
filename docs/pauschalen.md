@@ -81,6 +81,8 @@ Die Spalten je Zeile sind **Zahlungsdatum**, **ID**, **Buchung**, **Betr. netto*
 
 Unter der Jahresübersicht steht die Zeile **In Anlage EÜR, Kennzahl E6003101, berücksichtigte tatsächliche Aufwendungen: … €**. Sie nennt die Zeile E6003101 der Anlage EÜR desselben Laufs (ohne Vorsteuerabzug brutto, § 9b Abs. 1 EStG). Für 2023 trägt E6003101 außerdem die verbleibende Tagespauschale, weil es dafür kein eigenes Feld gab; die Zeile folgt dieser Faltung und der Abgleich-Hinweis nennt sie. Ohne EÜR-Figur gilt die Summe von `betrieblich` der Zeilen des Jahres.
 
+Bei § 13b UStG und innergemeinschaftlichem Erwerb zählt dort nur das Netto, auch ohne Vorsteuerabzug: Die Steuer zahlst du ans Finanzamt, sie steht in der Anlage EÜR bei der gezahlten Umsatzsteuer. Auf dem Blatt findest du sie in „USt betr.“.
+
 Ist zusätzlich die Jahrespauschale gebucht (gesperrter Fehlerfall), steht sie als eigener Block daneben und die Zeile ist mit „ohne Jahrespauschale“ gekennzeichnet.
 
 Der **USt-Hinweis** unter der Jahresübersicht sagt, was die Spalte „USt betr.“ zeigt: die Umsatzsteuer auf den betrieblichen Anteil. Ob sie abziehbar ist, richtet sich nach § 15 UStG. Bei einem Mischbeleg zeigt „USt betr.“ nur die Umsatzsteuer der Arbeitszimmer-Position, auch wenn die Vorsteuer der Buchung die des ganzen Belegs ist.

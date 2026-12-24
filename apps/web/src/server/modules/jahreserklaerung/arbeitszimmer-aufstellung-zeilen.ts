@@ -1,5 +1,16 @@
-import { ACCOUNTS, isLegacyLineOnNewInputTaxAccount, roundHalfAwayFromZero, type AufstellungBelegQuelle, type Kontenrahmen } from "@haben/core";
+import {
+  ACCOUNTS,
+  EXPENSE_CATEGORIES,
+  isLegacyLineOnNewInputTaxAccount,
+  mitSelbstGeschuldeterSteuer,
+  roundHalfAwayFromZero,
+  selbstGeschuldeteSteuerzeilen,
+  type AufstellungBelegQuelle,
+  type Kontenrahmen,
+} from "@haben/core";
+import type { Journalzeile } from "./arbeitszimmer-aufstellung-abfragen.ts";
 import type { Beleg, Betraege } from "./arbeitszimmer-belege.ts";
+import { ersteBeschreibung } from "./arbeitszimmer-buchungstext.ts";
 
 /*
  * Beträge, Anzeigespalten, Bezeichnungen und Belegquellen der Arbeitszimmer-Jahresaufstellung (#3538). Reine Rechnung ohne
@@ -7,10 +18,20 @@ import type { Beleg, Betraege } from "./arbeitszimmer-belege.ts";
  */
 
 /**
- * Der Steuersatz einer Aufwandszeile, wie er in ihrem Steuerschlüssel steht (`inputTaxCode`, posting.ts). Ohne Eintrag
- * bleibt der Satz offen: `keineVSt` trägt den Aufwand ohne Vorsteuerabzug, `VStAndere` einen eigenen Satz.
+ * Die Konten des häuslichen Arbeitszimmers, SKR03 und SKR04 (kontenplan.ts). Ein eigenes Sachkonto (#270) kann es hier
+ * nicht geben: `EXPENSE_CATEGORIES.arbeitszimmer.nicht` führt „eigenesKonto“, `ownAccountProblem` lehnt die
+ * Elternkategorie ab und `ownAccountParents` führt sie nicht (ADR arbeitszimmer-eine-kategorie: 4288 und 6348 sind die
+ * einzigen Konten). Deshalb genügt der Vergleich der rohen Journalzeile gegen diese zwei Nummern; eine Auflösung wie im
+ * EÜR-Lauf (`resolveOwnAccount`) hätte hier nichts zu tun.
  */
-const STEUERSCHLUESSEL: Readonly<Record<string, number>> = { VSt19: 1900, VSt7: 700, VSt16: 1600, VSt5: 500 };
+export const KONTEN: string[] = [EXPENSE_CATEGORIES.arbeitszimmer.SKR03, EXPENSE_CATEGORIES.arbeitszimmer.SKR04];
+
+/**
+ * Der Steuersatz einer Aufwandszeile, wie er in ihrem Steuerschlüssel steht (`inputTaxCode`, posting.ts). Ohne Eintrag
+ * bleibt der Satz offen: `keineVSt` trägt den Aufwand ohne Vorsteuerabzug, `VStAndere` einen eigenen Satz, die Schlüssel
+ * nach § 13b UStG 19 % und 7 %.
+ */
+const STEUERSCHLUESSEL: Readonly<Record<string, number>> = { VSt19: 1900, VSt7: 700, VSt16: 1600, VSt5: 500, IGE19: 1900, IGE7: 700 };
 const satzAusSchluessel = (schluessel: string | null): number | null => (schluessel === null ? null : (STEUERSCHLUESSEL[schluessel] ?? null));
 
 /** Die Konten der abziehbaren Vorsteuer im Rahmen der Buchung (Blocker 3, Tabelle 3.1; kontenplan.ts) */
@@ -30,6 +51,12 @@ export function istVorsteuerzeile(kontenrahmen: Kontenrahmen, zeile: { account: 
 
 /** Kein Betrag aus einer Position: die nicht abziehbare Vorsteuer neben dem Netto (§ 15 Abs. 4 UStG) */
 const OHNE: Betraege = { netto: 0, steuer: 0, privat: 0 };
+
+/** Mehrere Gruppen als eine, mit der ersten Beschreibung */
+export function zusammen(gruppen: readonly (Betraege & { beschreibung: string })[]): Betraege & { beschreibung: string } {
+  const summe = (feld: keyof Betraege) => gruppen.reduce((s, g) => s + g[feld], 0);
+  return { netto: summe("netto"), steuer: summe("steuer"), privat: summe("privat"), beschreibung: ersteBeschreibung(gruppen.map((g) => g.beschreibung)) };
+}
 
 /** Der Betrag einer Zeile: `offen` heißt, zwei Gruppen tragen denselben Betrag (#3000); `ohnePosition`, keine Gruppe bildet ihn mit Netto und Steuer */
 export interface Zuordnung {
@@ -53,10 +80,13 @@ export interface Zuordnung {
  * genau, oder genau eine liegt im Cent-Spielraum. Zwei Gruppen mit demselben Betrag (etwa 19 % und 0 % nebeneinander unter
  * `keineVSt`) lassen sich aus dem Journal nicht auseinanderhalten; dann trägt die Zeile keinen dieser Beträge und das Blatt
  * sagt es, statt dass sie still die erste Gruppe übernimmt (#3000).
+ *
+ * Bei selbst geschuldeter Steuer trägt die Zeile immer das Netto. Mehrere Sätze derselben Kostenstelle können nach § 13b UStG
+ * in einer Zeile stehen (`sammleAufwandszeilen`), dann gehören ihr die Gruppen zusammen.
  */
 export function betraegeDerZeile(
   beleg: Beleg,
-  zeile: { taxCode: string | null; kost1: string | null; kost2: string | null; betrieblich: number },
+  zeile: { taxCode: string | null; kost1: string | null; kost2: string | null; betrieblich: number; selbstGeschuldet: boolean },
   allein: boolean,
 ): Zuordnung {
   const satz = satzAusSchluessel(zeile.taxCode);
@@ -76,15 +106,43 @@ export function betraegeDerZeile(
     if (treffer.length === 1) return { betraege: treffer[0]!, beschreibung: treffer[0]!.beschreibung, offen: false, ohnePosition: false };
     return { betraege: OHNE, beschreibung: "", offen: treffer.length > 1, ohnePosition: treffer.length === 0 };
   }
+  const gebucht = (g: Betraege) => Math.abs(zeile.selbstGeschuldet ? g.netto : g.netto + g.steuer);
   // Ein Cent Spiel, weil die Steuer je Satz gerundet wird
-  const kandidaten = eigene.filter((g) => Math.abs(Math.abs(g.netto + g.steuer) - betrag) <= 1);
+  const passend = (gruppen: readonly (Betraege & { beschreibung: string })[]) => gruppen.filter((g) => Math.abs(gebucht(g) - betrag) <= 1);
+  const einzeln = passend(eigene);
+  const kandidaten = einzeln.length === 0 && zeile.selbstGeschuldet ? passend([zusammen(eigene)]) : einzeln;
   // Gibt es einen genauen Treffer, entscheidet er: Die Zeile trägt den Betrag dieser Gruppe centgenau, eine zweite liegt
   // nur im Spielraum daneben. Bleiben zwei genaue oder zwei ungenaue Treffer, entscheidet nichts mehr.
-  const genau = kandidaten.filter((g) => Math.abs(g.netto + g.steuer) === betrag);
+  const genau = kandidaten.filter((g) => gebucht(g) === betrag);
   const eindeutig = genau.length === 1 ? genau[0] : kandidaten.length === 1 ? kandidaten[0] : undefined;
   if (eindeutig) return { betraege: eindeutig, beschreibung: eindeutig.beschreibung, offen: false, ohnePosition: false };
   const beschreibung = kandidaten.length > 1 ? kandidaten[0]!.beschreibung : "";
   return { betraege: OHNE, beschreibung, offen: kandidaten.length > 1, ohnePosition: kandidaten.length === 0 };
+}
+
+/** Eine Buchungszeile mit Aufwand für das Arbeitszimmer: ihr Platz in den Zeilen des Belegs und was der Beleg zu ihr nennt */
+export interface Aufwandszeile {
+  index: number;
+  konto: string;
+  linie: number;
+  zuordnung: Zuordnung | null;
+}
+
+/**
+ * Die Zeilen mit Aufwand für das Arbeitszimmer. Selbst geschuldete Steuer (§ 13b UStG, innergemeinschaftlicher Erwerb) ist
+ * keiner, auch wo sie ohne Vorsteuerabzug auf demselben Konto steht: Sie geht mit der Voranmeldung ans Finanzamt und zählt
+ * in der Anlage EÜR dort (Anleitung 2026, Zeilen 58 und 59). Auf dem Blatt steht sie in „USt betr.“ ihrer Nettozeile.
+ */
+export function aufwandszeilen(kr: Kontenrahmen, zeilen: readonly Journalzeile[], beleg: Beleg | undefined): Aufwandszeile[] {
+  const selbstGeschuldet = mitSelbstGeschuldeterSteuer(zeilen);
+  const steuerzeile = selbstGeschuldeteSteuerzeilen(kr, zeilen);
+  const aufwand = zeilen.flatMap((zeile, index) => (KONTEN.includes(zeile.account) && !steuerzeile[index] ? [{ zeile, index }] : []));
+  return aufwand.map(({ zeile, index }) => {
+    const linie = zeile.debit - zeile.credit;
+    const allein = aufwand.filter((a) => a.zeile.entryId === zeile.entryId).length === 1;
+    const { taxCode, kost1, kost2, account: konto } = zeile;
+    return { index, konto, linie, zuordnung: beleg ? betraegeDerZeile(beleg, { taxCode, kost1, kost2, betrieblich: linie, selbstGeschuldet }, allein) : null };
+  });
 }
 
 /** Die Anzeigespalten Betr. netto, USt betr., Betr. brutto und Privat brutto einer Zeile */
