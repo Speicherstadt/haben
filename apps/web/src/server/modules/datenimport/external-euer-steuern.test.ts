@@ -325,6 +325,14 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       expect((await jahr(2026)).gewinn).toBe(0);
     });
 
+    /* „Abziehbare Vorsteuer“ hat nur mit ihrem Schlüssel eine Zeile in der EÜR (isLegacyLineOnNewInputTaxAccount). */
+    it("Berichtigung nach § 15a UStG auf „Abziehbare Vorsteuer“ mit eigenem Satz: Die Umbuchung ändert den Gewinn nicht", async () => {
+      await reset(kr, mode);
+      const [soll, haben] = satz(a.vorsteuer.custom, kr === "SKR03" ? "1556" : "1396", 1_900);
+      await importieren(kr, [buchung("steuer", "2026-12-31", [{ ...soll!, taxCode: "VStAndere" }, haben!])]);
+      expect((await jahr(2026)).gewinn).toBe(0);
+    });
+
     it("BWA (Form 43) und ihr Kontennachweis nennen die Steuer einmal", async () => {
       await reset(kr, mode);
       await importieren(kr, [rechnungMitSteuerAuf(nichtFaellig), rate("zahlung", "2026-11-02"), umbuchung("umbuchung", "2026-11-30")]);
