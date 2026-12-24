@@ -14,7 +14,7 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 export const actor = "test-user";
 
-export type Zeile = { netto: number; satz: 1900 | 700 | 0 };
+export type Zeile = { netto: number; satz: 1900 | 700 | 0; kost1Id?: string };
 
 export interface Art {
   taxTreatment?: "regulaer" | "kleinunternehmer" | "reverse_charge";
@@ -111,7 +111,14 @@ export function draftInput(u: Umgebung, zeilen: Zeile[], art: Art) {
     ...(art.currency ? { currency: art.currency, exchangeRate: art.exchangeRate } : {}),
     lines: zeilen
       .filter((z) => z.netto !== 0)
-      .map((z) => ({ description: `Leistung ${z.satz}`, quantity: 1000, unit: "Psch." as const, unitPrice: z.netto, taxRate: z.satz })),
+      .map((z) => ({
+        description: `Leistung ${z.satz}`,
+        quantity: 1000,
+        unit: "Psch." as const,
+        unitPrice: z.netto,
+        taxRate: z.satz,
+        kost1Id: z.kost1Id ?? null,
+      })),
   };
 }
 

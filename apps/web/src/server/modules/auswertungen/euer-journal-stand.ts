@@ -43,13 +43,16 @@ export function kostenZusammen(a: EuerKostenanteil[] | undefined, b: EuerKostena
   return [...gruppen.values()];
 }
 
+/**
+ * `anteil` einer Zeile nach ihren Kostenstellen, wenn `betrag` von `gesamt` ausgeglichen ist. Hängt sie Umsatz nur von einer auf
+ * die andere um, ist ihr Anteil null, der je Kostenstelle nicht.
+ */
+export const kostenDerZeile = (z: Zeile, anteil: number, gesamt: number, betrag: number) =>
+  euerKostenanteile(z.kostenanteile, anteil) ?? saldierterKostenstand(z.kostenanteile, gesamt, betrag);
+
 /** `anteile` je Zeile nach deren Kostenstellen, wenn `betrag` ausgeglichen ist */
-const kostenBei = (rahmen: Rahmen, betrag: number, anteile: readonly number[]): Kostenanteile =>
-  rahmen.zeilen.map(
-    (z, i) =>
-      euerKostenanteile(z.kostenanteile, anteile[i]!) ??
-      saldierterKostenstand(z.kostenanteile, rahmen.gesamt, betrag) ?? [{ kost1: null, kost2: null, betrag: anteile[i]! }],
-  );
+const kostenBei = ({ zeilen, gesamt }: Rahmen, betrag: number, anteile: readonly number[]): Kostenanteile =>
+  zeilen.map((z, i) => kostenDerZeile(z, anteile[i]!, gesamt, betrag) ?? [{ kost1: null, kost2: null, betrag: anteile[i]! }]);
 
 /** Anteil an den Zeilen, wenn `betrag` ausgeglichen ist */
 export function standBei(kr: Kontenrahmen, rahmen: Rahmen, betrag: number, herkunft: "importZahlung" | "sonst", mitKosten: boolean): Stand {

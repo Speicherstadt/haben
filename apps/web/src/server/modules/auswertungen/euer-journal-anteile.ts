@@ -3,6 +3,7 @@ import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
 import type { KorrekturUndAusbuchung, Verrechnung } from "./euer-journal-ausgleiche.ts";
 import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 import {
+  kostenDerZeile,
   kostenNachVorlagen,
   kostenZusammen,
   naechster,
@@ -74,13 +75,14 @@ function restNachVerrechnungen(
   for (const v of verrechnungen) {
     if (v.gesamt === 0 || v.betrag === 0) continue;
     // Der Anteil der Gegenrechnung an ihren eigenen Zeilen, ausgeglichen so weit wie ihr offener Posten reicht
-    const anteil = zahlungsStand(v.kontenrahmen, v.zeilen, v.gesamt, Math.sign(v.gesamt) * v.betrag);
+    const ausgeglichen = Math.sign(v.gesamt) * v.betrag;
+    const anteil = zahlungsStand(v.kontenrahmen, v.zeilen, v.gesamt, ausgeglichen);
     anteil.forEach((a, i) => {
-      if (a === 0) return;
       const quelle = v.zeilen[i]!;
+      const korrektur = kostenDerZeile(quelle, a, v.gesamt, ausgeglichen);
+      if (a === 0 && !korrektur) return;
       const ziel = jeZeile.get(zeilenSchluessel(quelle)) ?? jeSatz.get(artUndSatz(v.kontenrahmen, quelle));
       if (ziel === undefined) return;
-      const korrektur = euerKostenanteile(quelle.kostenanteile, a);
       if (korrektur) {
         const bisher = kosten[ziel] ?? [{ kost1: null, kost2: null, betrag: saldo[ziel]! }];
         kosten[ziel] = kostenZusammen(bisher, korrektur);
