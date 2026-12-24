@@ -151,6 +151,25 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit eigenem Konto (Postgres, #3673
     expect(await konten.listOwnAccounts()).toHaveLength(0);
   });
 
+  it("wartet auf ein gleichzeitiges Löschen des Kontos, statt eine Vorlage mit einem gelöschten Konto zu speichern", async () => {
+    const own = await reset();
+    const { speichern } = await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`delete from own_accounts where id = ${own}`;
+      const angelegt = dauer.createDauerbeleg(actor, vorlage([zeile(own)]), vertrag());
+      const speichern = expect(angelegt).rejects.toThrow("Konto nicht gefunden.");
+      // Erst abschließen, wenn das Speichern an der Sperre des Kontos steht
+      await expect
+        .poll(async () => (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length, {
+          timeout: 10_000,
+        })
+        .toBeGreaterThan(0);
+      return { speichern };
+    });
+    await speichern;
+    expect(await dauer.listDauerbelege()).toHaveLength(0);
+  });
+
   it("nach einem Wechsel des Kontenrahmens entsteht der Beleg mit der Kategorie, ohne das alte Konto", async () => {
     const own = await reset("SKR03");
     const { id } = await dauer.createDauerbeleg(actor, vorlage([zeile(null, { net: 3_000, tax: 570 }), zeile(own)]), vertrag());
