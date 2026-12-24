@@ -19,6 +19,8 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
   let sql: postgres.Sql;
   const actor = "test-user";
   const sent: { attachments?: { filename: string }[] }[] = [];
+  /** Läuft während des Versands, also mitten in einem Lauf */
+  let whileSending: (() => Promise<unknown>) | null = null;
   let contactId: string;
 
   beforeAll(async () => {
@@ -33,6 +35,7 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     mail.setMailTransportForTests(() => ({
       sendMail: async (message) => {
         sent.push(message as (typeof sent)[number]);
+        await whileSending?.();
         return {};
       },
     }));
@@ -44,46 +47,50 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
 
   beforeEach(async () => {
     sent.length = 0;
+    whileSending = null;
     await leeren(sql)`truncate mail_log, mail_settings, journal_lines, journal_entries, invoice_attachments, invoice_lines, invoices,
       recurring_invoice_attachments, recurring_invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456',
               '198/113/10010', 'DE123456789', 'BY', 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
-    const stammdaten = await import("../stammdaten/index.ts");
-    const contact = await stammdaten.createContact(actor, {
-      kundennummer: "10001",
-      name: "Nordwerk Software GmbH",
-      strasse: "Hafenstraße 5",
-      plz: "20457",
-      ort: "Hamburg",
-      land: "DE",
-      email: "buchhaltung@nordwerk.example",
-      ustId: "",
-      iban: "",
-      leitwegId: "",
-      defaultFormat: null,
-    });
-    contactId = contact.id;
+    contactId = await customer("Nordwerk Software GmbH", "buchhaltung@nordwerk.example");
   });
 
-  const template = (overrides: Partial<import("./recurring.ts").RecurringInput> = {}) =>
-    recurring.createRecurring(actor, {
-      name: "Wartung Nordwerk",
-      active: true,
-      contactId,
-      format: "zugferd",
-      paymentTermDays: 14,
-      note: "",
-      taxTreatment: "regulaer",
-      exemptionReason: "",
-      lines: [{ description: "Wartung {monat}", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
-      recurrence: "P1M",
-      nextDate: "2026-09-30",
-      endDate: null,
-      servicePeriod: "laufend",
-      mode: "entwurf",
-      ...overrides,
+  const customer = async (name: string, email: string) => {
+    const stammdaten = await import("../stammdaten/index.ts");
+    const address = { strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE" };
+    return (await stammdaten.createContact(actor, { name, email, ...address, ustId: "", iban: "", leitwegId: "", defaultFormat: null })).id;
+  };
+  const smtp = () =>
+    mail.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "max",
+      password: "geheim",
+      fromAddress: "rechnung@testfirma.example",
+      reminderTo: "max@testfirma.example",
+      remindersEnabled: false,
+      reminderDays: [],
     });
+  const templateInput = (overrides: Partial<import("./recurring.ts").RecurringInput> = {}): import("./recurring.ts").RecurringInput => ({
+    name: "Wartung Nordwerk",
+    active: true,
+    contactId,
+    format: "zugferd",
+    paymentTermDays: 14,
+    note: "",
+    taxTreatment: "regulaer",
+    exemptionReason: "",
+    lines: [{ description: "Wartung {monat}", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
+    recurrence: "P1M",
+    nextDate: "2026-09-30",
+    endDate: null,
+    servicePeriod: "laufend",
+    mode: "entwurf",
+    ...overrides,
+  });
+  const template = (overrides: Partial<import("./recurring.ts").RecurringInput> = {}) => recurring.createRecurring(actor, templateInput(overrides));
   const always = (id: string, name: string) => templates.addRecurringAttachment(actor, id, { bytes: pdf(name), filename: `${name}.pdf` });
   const once = (id: string, name: string) => templates.addNextInvoiceAttachment(actor, id, { bytes: pdf(name), filename: `${name}.pdf` });
   const onTemplate = async (id: string) => (await templates.listRecurringAttachments(id)).map((a) => [a.filename, a.nextOnly]);
@@ -129,17 +136,7 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
   });
 
   it("zwei Zeiträume: Gleichbleibendes geht mit jeder Rechnung, der Anhang des Zeitraums nur mit der ersten, festgeschrieben und versiegelt", async () => {
-    await mail.saveMailSettings(actor, {
-      host: "smtp.example.com",
-      port: 465,
-      secure: true,
-      username: "max",
-      password: "geheim",
-      fromAddress: "rechnung@testfirma.example",
-      reminderTo: "max@testfirma.example",
-      remindersEnabled: false,
-      reminderDays: [],
-    });
+    await smtp();
     const { id } = await template({ mode: "festschreiben", sendByMail: true });
     await always(id, "AGB");
     await once(id, "Nachweis September");
@@ -194,6 +191,62 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
       ["2026-09-30", ["AGB.pdf", "Nachweis.pdf"]],
       ["2026-10-30", ["AGB.pdf"]],
     ]);
+  });
+
+  it("stellt jemand die Vorlage während des Laufs auf einen anderen Kunden um, bekommt der alte dessen Anhang nicht", async () => {
+    await smtp();
+    await template({ name: "A läuft zuerst", mode: "festschreiben", sendByMail: true });
+    const { id } = await template({ name: "B wird umgestellt" });
+    const newCustomer = await customer("Südhof GmbH", "post@suedhof.example");
+    whileSending = async () => {
+      await recurring.updateRecurring(actor, id, templateInput({ name: "B wird umgestellt", contactId: newCustomer }));
+      await once(id, "Nachweis Südhof");
+    };
+    const customers = () => sql<{ contactId: string }[]>`select contact_id as "contactId" from invoices where recurring_id = ${id}`;
+
+    const run = await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand);
+    expect(run).toMatchObject({
+      created: 1,
+      mailed: 1,
+      errors: ["B wird umgestellt: Die Vorlage wurde während des Laufs geändert. Der nächste Lauf holt den Termin nach."],
+    });
+    expect(await customers()).toEqual([]);
+    expect(await onTemplate(id)).toEqual([["Nachweis Südhof.pdf", true]]);
+
+    expect(await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    expect((await customers()).map((r) => r.contactId)).toEqual([newCustomer]);
+    expect(await onInvoices(id)).toEqual([["2026-09-30", ["Nachweis Südhof.pdf"]]]);
+  });
+
+  it("wartet der Lauf auf eine Datei, die gerade jemand hochlädt, verklemmen sich beide nicht", async () => {
+    const { id } = await template();
+    const other = await template({ name: "Hosting", nextDate: "2026-12-31" });
+    await always(id, "AGB");
+    const key = `haben-datei:${storage.sha256Of(pdf("AGB"))}`;
+    const uploading = await sql.reserve();
+    try {
+      // Wie beim Hochladen: erst die Sperre auf die Datei, dann die Zeile mit ihrem Eintrag im Audit-Log
+      await uploading`begin`;
+      await uploading`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+      const run = recurring.runDueRecurring("2026-09-30", kleinunternehmerStand);
+      await expect
+        .poll(
+          async () =>
+            (
+              await sql`select 1 from pg_locks where locktype = 'advisory' and not granted
+                and database = (select oid from pg_database where datname = current_database())`
+            ).length,
+          { timeout: 5_000 },
+        )
+        .toBe(1);
+      await uploading`update recurring_invoices set note = 'AGB dabei' where id = ${other.id}`;
+      await uploading`commit`;
+      expect(await run).toMatchObject({ created: 1, errors: [] });
+    } finally {
+      await uploading`rollback`.catch(() => undefined);
+      uploading.release();
+    }
+    expect(await onInvoices(id)).toEqual([["2026-09-30", ["AGB.pdf"]]]);
   });
 
   it("entsteht keine Rechnung, bleibt der Anhang des Zeitraums an der Vorlage", async () => {

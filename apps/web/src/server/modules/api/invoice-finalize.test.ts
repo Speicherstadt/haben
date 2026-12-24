@@ -162,38 +162,73 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     expect(sent[0]!.html).not.toMatch(/zahlbar bis zum|payable by/);
   });
 
-  it("mit senden gehen alle Anhänge des Entwurfs mit, das Versandprotokoll nennt sie (#2165)", async () => {
-    const mail = await import("../mail/mail.ts");
+  describe("Anhänge beim Senden (#2165)", () => {
     const sent: { attachments?: { filename: string }[] }[] = [];
-    mail.setMailTransportForTests(() => ({
-      sendMail: async (message) => {
-        sent.push(message as (typeof sent)[number]);
-        return {};
-      },
-    }));
-    await mail.saveMailSettings(actor, {
-      host: "smtp.example.com",
-      port: 465,
-      secure: true,
-      username: "test",
-      password: "testpasswort",
-      fromAddress: "rechnung@example.com",
-      reminderTo: "inhaber@example.com",
-      remindersEnabled: false,
-      reminderDays: [],
+    const file = (filename: string, padding = 0) => ({
+      bytes: new TextEncoder().encode(`%PDF-1.4\n% ${filename}${" ".repeat(padding)}\n%%EOF\n`),
+      filename,
     });
-    await sql`update contacts set email='kunde@example.com', kommunikation='[{"art":"email","zweck":"allgemein","wert":"kunde@example.com"}]' where id=${contactId}`;
-    const invoice = await draft("ebay", "2165");
-    for (const name of ["Leistungsnachweis.pdf", "Pruefbericht.pdf"]) {
-      await rechnungen.addInvoiceAttachment(actor, invoice.id, { bytes: new TextEncoder().encode(`%PDF-1.4\n% ${name}\n%%EOF\n`), filename: name });
+    const sender = { fromAddress: "rechnung@example.com", reminderTo: "inhaber@example.com", remindersEnabled: false, reminderDays: [] };
+    const smtp = { host: "smtp.example.com", port: 465, secure: true, username: "test", password: "testpasswort", ...sender };
+    const microsoft = {
+      transport: "graph" as const,
+      graphTenantId: "11111111-2222-3333-4444-555555555555",
+      graphClientId: "99999999-8888-7777-6666-555555555555",
+      graphAuth: "secret" as const,
+      graphMailbox: "",
+      clientSecret: "test-secret",
+      ...sender,
+    };
+    const token = async () =>
+      (await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor)).token;
+    /** Entwurf mit E-Mail-Adresse am Kunden und eingerichtetem Versand */
+    async function sendable(settings: typeof smtp | typeof microsoft) {
+      const mail = await import("../mail/mail.ts");
+      sent.length = 0;
+      mail.setMailTransportForTests(() => ({
+        sendMail: async (message) => {
+          sent.push(message as (typeof sent)[number]);
+          return {};
+        },
+      }));
+      await mail.saveMailSettings(actor, settings);
+      await sql`update contacts set email='kunde@example.com', kommunikation='[{"art":"email","zweck":"allgemein","wert":"kunde@example.com"}]' where id=${contactId}`;
+      return draft("ebay", "2165");
     }
-    const { token } = await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor);
-    const response = await post(token, invoice.id, { senden: true });
-    const body = await response.json();
-    expect(body).toMatchObject({ status: "final", versand: { status: "gesendet" } });
-    const names = [`Rechnung-${body.number}-Testfirma.pdf`, "Leistungsnachweis.pdf", "Pruefbericht.pdf"];
-    expect(sent.map((m) => m.attachments?.map((a) => a.filename))).toEqual([names]);
-    expect((await rechnungen.mailsForInvoice(invoice.id)).map((m) => m.attachments)).toEqual([names]);
+    const sentNames = () => sent.map((m) => m.attachments?.map((a) => a.filename));
+
+    it("alle Anhänge des Entwurfs gehen mit, das Versandprotokoll nennt sie", async () => {
+      const invoice = await sendable(smtp);
+      for (const name of ["Leistungsnachweis.pdf", "Pruefbericht.pdf"]) await rechnungen.addInvoiceAttachment(actor, invoice.id, file(name));
+      const body = await (await post(await token(), invoice.id, { senden: true })).json();
+      expect(body).toMatchObject({ status: "final", versand: { status: "gesendet" } });
+      const names = [`Rechnung-${body.number}-Testfirma.pdf`, "Leistungsnachweis.pdf", "Pruefbericht.pdf"];
+      expect(sentNames()).toEqual([names]);
+      expect((await rechnungen.mailsForInvoice(invoice.id)).map((m) => m.attachments)).toEqual([names]);
+    });
+
+    it("was nach dem Festschreiben nachgereicht wurde, geht bei einem späteren senden nicht mit", async () => {
+      const invoice = await sendable(smtp);
+      await rechnungen.addInvoiceAttachment(actor, invoice.id, file("Leistungsnachweis.pdf"));
+      const key = await token();
+      const { number } = await (await post(key, invoice.id)).json();
+      await rechnungen.addPostInvoiceAttachment(actor, invoice.id, file("Interne Notiz.pdf"));
+      expect(await (await post(key, invoice.id, { senden: true })).json()).toMatchObject({ versand: { status: "gesendet" } });
+      expect(sentNames()).toEqual([[`Rechnung-${number}-Testfirma.pdf`, "Leistungsnachweis.pdf"]]);
+    });
+
+    it("422 vor dem Festschreiben, wenn die Anhänge für Microsoft 365 zu groß sind; mit SMTP geht es", async () => {
+      const invoice = await sendable(microsoft);
+      await rechnungen.addInvoiceAttachment(actor, invoice.id, file("Fotos.pdf", 2_700_000));
+      const key = await token();
+      const response = await post(key, invoice.id, { senden: true });
+      expect(response.status).toBe(422);
+      expect(JSON.stringify(await response.json())).toContain("für den Versand über Microsoft 365 zu groß");
+      expect((await rechnungen.getInvoice(invoice.id))!.invoice.status).toBe("draft");
+      expect(sent).toEqual([]);
+      await (await import("../mail/mail.ts")).saveMailSettings(actor, smtp);
+      expect(await (await post(key, invoice.id, { senden: true })).json()).toMatchObject({ status: "final", versand: { status: "gesendet" } });
+    });
   });
 
   it("auch unbezahlte Entwürfe nur mit dem Schalter am Token; ohne das Recht bleibt er aus (#1918)", async () => {
