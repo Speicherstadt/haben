@@ -14,7 +14,7 @@ const GGF: EmployeeInput = {
   steuerklasse: 1,
   konfession: null,
   art: "ggf",
-  monatsgehalt: 5000_00,
+  monatsgehalt: 4500_00,
   krankenversicherung: "gesetzlich",
   zusatzbeitrag: 290,
   kinderlosenzuschlag: true,
@@ -114,14 +114,12 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuer-Anmeldungszeitraum: Beginn des Bet
       await buchhaltung.reverseManualEntry(actor, await eroeffnen(bank), undefined, "2026-01-05");
       await ersteBuchung("2026-09-10", bank, gegenkonto);
       await abrechnen(GGF, 2026, [10, 11, 12]);
-      const einbehalten = await lohnsteuer();
-      // Ohne Umrechnung wäre es das Kalendervierteljahr (§ 41a Abs. 2 Satz 2 EStG)
-      expect(einbehalten).toBeGreaterThan(1080_00);
-      expect(einbehalten).toBeLessThan(5000_00);
+      // 3 × 788,91 €: ohne Umrechnung das Kalendervierteljahr (§ 41a Abs. 2 Satz 2 EStG), × 12 / 3 = 9.466,92 € der Monat
+      expect(await lohnsteuer()).toBe(2366_73);
       expect(await lohn.turnusDesJahres(2027)).toMatchObject({
         turnus: "monatlich",
         eigen: false,
-        vorschlag: { jahresbetrag: einbehalten * 4, grund: expect.stringContaining("aus 3 Monaten auf das Jahr umgerechnet (§ 41a Abs. 2 Satz 3 EStG)") },
+        vorschlag: { jahresbetrag: 9466_92, grund: expect.stringContaining("aus 3 Monaten auf das Jahr umgerechnet (§ 41a Abs. 2 Satz 3 EStG)") },
       });
     },
     60_000,
@@ -145,6 +143,6 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuer-Anmeldungszeitraum: Beginn des Bet
     await firma("SKR04", "soll", "gmbh");
     await eroeffnen("1800");
     await abrechnen(GGF, 2026, [10, 11, 12]);
-    expect(await lohn.turnusDesJahres(2027)).toMatchObject({ turnus: "vierteljaehrlich", vorschlag: { jahresbetrag: await lohnsteuer() } });
+    expect(await lohn.turnusDesJahres(2027)).toMatchObject({ turnus: "vierteljaehrlich", vorschlag: { jahresbetrag: 2366_73 } });
   }, 60_000);
 });

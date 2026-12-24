@@ -147,18 +147,27 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
   });
 
   describe("Buchungen erst nach dem Beginn der Tätigkeit (#3892)", () => {
-    const unvollstaendig = "Unvollständig: In Haben stehen Buchungen erst ab Juli 2026. War davor Steuer angefallen, rechne sie hinzu.";
+    const hinweis = (basis: Parameters<typeof suggestFrequency>[0]) => suggestFrequency(basis)?.unvollstaendig;
     it("älterer Betrieb, in Haben ab Juli des Vorjahres: Vorschlag als unvollständig gekennzeichnet", () => {
-      const erwartet = { frequency: "vierteljaehrlich", reason: expect.stringContaining(unvollstaendig) };
-      expect(suggestFrequency({ year: 2027, previousYearTax: 380_000, firstActivity: "2019-04", firstEntry: "2026-07" })).toEqual(erwartet);
+      const basis = { year: 2027, previousYearTax: 380_000, firstActivity: "2019-04", firstEntry: "2026-07" };
+      const erwartet = "Unvollständig: In Haben stehen Buchungen erst ab Juli 2026. Fiel davor Steuer an, rechne sie hinzu.";
+      expect(suggestFrequency(basis)).toMatchObject({ frequency: "vierteljaehrlich", unvollstaendig: erwartet });
       // Eröffnung mitten im Jahr (Wirtschaftsjahr ab Juli), Beginn unbekannt
-      expect(suggestFrequency({ year: 2027, previousYearTax: 380_000, firstActivity: null, firstEntry: "2026-07" })).toEqual(erwartet);
+      expect(hinweis({ ...basis, firstActivity: null })).toBe(erwartet);
     });
-    it("Gründung im Vorjahr vor der ersten Buchung: ab der Gründung hochgerechnet und unvollständig", () => {
+    it("Befreiung möglich, aber unvollständig: nennt die Grenzen des Jahres, ab denen sie entfällt", () => {
+      const basis = { year: 2027, previousYearTax: 26_800, firstActivity: "2019-04", firstEntry: "2026-11" };
+      expect(suggestFrequency(basis)?.frequency).toBe("keine");
+      expect(hinweis(basis)).toContain("rechne sie hinzu; über 2.000 € im Jahr gilt vierteljährlich, über 9.000 € monatlich.");
+      expect(hinweis({ ...basis, year: 2024, firstEntry: "2023-11" })).toContain("über 1.000 € im Jahr gilt vierteljährlich, über 7.500 € monatlich.");
+    });
+    it("Gründung im Vorjahr vor der ersten Buchung: ab der Gründung hochgerechnet, fehlende Steuer gehört davor", () => {
       // 3.000 € × 12 / 10 Monate = 3.600 €
-      const reason = suggestFrequency({ year: 2026, previousYearTax: 300_000, firstActivity: "2025-03", firstEntry: "2025-05" })?.reason;
-      expect(reason).toContain("(10 Monate): 3.600 €");
-      expect(reason).toContain("erst ab Mai 2025");
+      const vorschlag = suggestFrequency({ year: 2026, previousYearTax: 300_000, firstActivity: "2025-03", firstEntry: "2025-05" });
+      expect(vorschlag?.reason).toContain("(10 Monate): 3.600 €");
+      expect(vorschlag?.unvollstaendig).toBe(
+        "Unvollständig: In Haben stehen Buchungen erst ab Mai 2025. Fiel davor Steuer an, rechne sie vor der Hochrechnung auf das Jahr hinzu.",
+      );
     });
     it("Buchungen ab Januar des Vorjahres, ab dem Beginn oder früher: vollständig", () => {
       const vollstaendig = [
@@ -167,12 +176,12 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
         { year: 2026, firstActivity: "2025-09", firstEntry: "2025-09" },
         { year: 2026, firstActivity: "2025-09", firstEntry: "2025-04" },
       ];
-      for (const basis of vollstaendig) expect(suggestFrequency({ ...basis, previousYearTax: 380_000 })?.reason).not.toContain("Unvollständig");
+      for (const basis of vollstaendig) expect(hinweis({ ...basis, previousYearTax: 380_000 })).toBeNull();
     });
     it("monatlich nach Satz 4 hängt nicht an der Steuer: kein Hinweis", () => {
-      const reason = suggestFrequency({ year: 2027, previousYearTax: 10_000, firstActivity: "2026-03", firstEntry: "2026-07" })?.reason;
-      expect(reason).toContain("Tätigkeit 2026 aufgenommen");
-      expect(reason).not.toContain("Unvollständig");
+      const vorschlag = suggestFrequency({ year: 2027, previousYearTax: 10_000, firstActivity: "2026-03", firstEntry: "2026-07" });
+      expect(vorschlag?.reason).toContain("Tätigkeit 2026 aufgenommen");
+      expect(vorschlag?.unvollstaendig).toBeNull();
     });
   });
 });

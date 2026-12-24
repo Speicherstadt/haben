@@ -164,6 +164,8 @@ export interface FrequencySuggestion {
   frequency: VatFrequency;
   /** Begründung mit Betrag und Vorschrift, für die Anzeige */
   reason: string;
+  /** Hinweis, wenn Haben nur einen Teil der Steuer des Vorjahres kennt (#3892); null, wenn sie vollständig ist oder nicht zählt */
+  unvollstaendig: string | null;
 }
 
 export interface FrequencyBasis {
@@ -192,7 +194,7 @@ function limitsFor(year: number): { monthlyAbove: Cents; exemptUpTo: Cents } {
   return year <= 2024 ? { monthlyAbove: MONTHLY_ABOVE_BIS_2024, exemptUpTo: EXEMPT_UP_TO_BIS_2024 } : { monthlyAbove: MONTHLY_ABOVE, exemptUpTo: EXEMPT_UP_TO };
 }
 
-function byAmount(tax: Cents, what: string, year: number): FrequencySuggestion {
+function byAmount(tax: Cents, what: string, year: number): Omit<FrequencySuggestion, "unvollstaendig"> {
   const { monthlyAbove, exemptUpTo } = limitsFor(year);
   const monthly = euro(monthlyAbove);
   const exempt = euro(exemptUpTo);
@@ -209,14 +211,21 @@ function byAmount(tax: Cents, what: string, year: number): FrequencySuggestion {
 
 /**
  * Hinweis, wenn die Buchungen im Vorjahr erst nach dem Beginn der Tätigkeit anfangen, etwa beim Umzug zu Haben im Lauf des
- * Jahres: Dann ist die Steuer des Vorjahres unvollständig (#3892); sonst leer
+ * Jahres: Dann ist die Steuer des Vorjahres unvollständig (#3892). Steuer davor zählt mit, bevor hochgerechnet wird; wäre
+ * Befreiung möglich, nennt er die Grenzen, ab denen sie entfällt.
  */
-function unvollstaendigHinweis({ year, firstActivity, firstEntry }: FrequencyBasis): string {
+function unvollstaendigHinweis({ year, firstActivity, firstEntry }: FrequencyBasis, hochgerechnet: boolean, frequency: VatFrequency): string | null {
   const januar = `${year - 1}-01`;
   const beginn = firstActivity !== null && firstActivity > januar ? firstActivity : januar;
-  if (!firstEntry || firstEntry <= beginn) return "";
-  return ` Unvollständig: In Haben stehen Buchungen erst ab ${periodLabel(parsePeriodKey(firstEntry)!)}. War davor Steuer angefallen, rechne sie hinzu.`;
+  if (!firstEntry || firstEntry <= beginn) return null;
+  const { monthlyAbove, exemptUpTo } = limitsFor(year);
+  const grenzen = frequency === "keine" ? `; über ${euro(exemptUpTo)} im Jahr gilt vierteljährlich, über ${euro(monthlyAbove)} monatlich` : "";
+  const hinzu = hochgerechnet ? "vor der Hochrechnung auf das Jahr hinzu" : "hinzu";
+  return `Unvollständig: In Haben stehen Buchungen erst ab ${periodLabel(parsePeriodKey(firstEntry)!)}. Fiel davor Steuer an, rechne sie ${hinzu}${grenzen}.`;
 }
+
+/** 2021 bis 2026 gilt für Neugründungen statt des Monats (§ 18 Abs. 2 Satz 4 UStG) die umgerechnete oder voraussichtliche Steuer (Satz 6) */
+export const neugruendungNachSteuer = (year: number): boolean => year >= 2021 && year <= 2026;
 
 /**
  * Vorschlag für den Voranmeldungszeitraum eines Jahres nach § 18 Abs. 2 UStG in der geltenden Fassung. Wer die Tätigkeit im
@@ -228,9 +237,9 @@ export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | n
   const startYear = firstActivity ? Number(firstActivity.slice(0, 4)) : null;
   if (startYear !== null && startYear > year) return null;
   const founder = startYear !== null && startYear >= year - 1;
-  const suspended = year >= 2021 && year <= 2026;
-  if (founder && !suspended) {
-    return { frequency: "monatlich", reason: `Tätigkeit ${startYear} aufgenommen: im Gründungsjahr und im Folgejahr monatlich (§ 18 Abs. 2 Satz 4 UStG).` };
+  if (founder && !neugruendungNachSteuer(year)) {
+    const reason = `Tätigkeit ${startYear} aufgenommen: im Gründungsjahr und im Folgejahr monatlich (§ 18 Abs. 2 Satz 4 UStG).`;
+    return { frequency: "monatlich", reason, unvollstaendig: null };
   }
   if (startYear === year) return null;
   if (previousYearTax === null) return null;
@@ -240,5 +249,5 @@ export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | n
     months < 12
       ? byAmount(Math.trunc((previousYearTax * 12) / months), `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`, year)
       : byAmount(previousYearTax, `Steuer ${year - 1}:`, year);
-  return { ...vorschlag, reason: vorschlag.reason + unvollstaendigHinweis(basis) };
+  return { ...vorschlag, unvollstaendig: unvollstaendigHinweis(basis, months < 12, vorschlag.frequency) };
 }

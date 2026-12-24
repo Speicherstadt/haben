@@ -142,6 +142,8 @@ export interface FrequencyOverview {
   inherited: boolean;
   /** Steuer des Vorjahres aus den Buchungen; null ohne Buchungen im Vorjahr */
   previousYearTax: Cents | null;
+  /** Jahr, in dem die Tätigkeit beginnt; null = unbekannt, ein älterer Betrieb */
+  taetigkeitAb: number | null;
   suggestion: FrequencySuggestion | null;
 }
 
@@ -163,6 +165,7 @@ export async function frequencyOverview(year: number, foundedOn: string | null, 
     frequency: frequencyAt(all, { year, month: 1 }),
     inherited: !all.some((s) => s.year === year) && all.some((s) => s.year < year),
     previousYearTax,
+    taetigkeitAb: firstActivity === null ? null : kalenderjahr(firstActivity),
     suggestion: suggestFrequency({ year, previousYearTax, firstActivity, firstEntry }),
   };
 }

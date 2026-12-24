@@ -1,4 +1,4 @@
-import { FREQUENCY_START_MONTHS, formatEuro, MONTHS, VAT_FREQUENCIES, VAT_FREQUENCY_LABEL, type VatFrequency } from "@haben/core";
+import { FREQUENCY_START_MONTHS, formatEuro, MONTHS, neugruendungNachSteuer, VAT_FREQUENCIES, VAT_FREQUENCY_LABEL, type VatFrequency } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -11,6 +11,31 @@ import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type FrequencyOverviewData = Awaited<ReturnType<typeof getVatPeriod>>["frequency"];
 type StartMonth = (typeof FREQUENCY_START_MONTHS)[number];
+
+/** Warum es keinen Vorschlag gibt und welche Steuer dann zählt (§ 18 Abs. 2 UStG) */
+function ohneVorschlag({ year, previousYearTax, taetigkeitAb }: FrequencyOverviewData): string {
+  if (taetigkeitAb !== null && taetigkeitAb > year) return `Kein Vorschlag: Die Tätigkeit beginnt erst ${taetigkeitAb}.`;
+  if (previousYearTax !== null) return `Steuer ${year - 1}: ${formatEuro(previousYearTax)}.`;
+  const gruendung = neugruendungNachSteuer(year) ? `, bei Gründung ${year} die voraussichtliche Steuer ${year}` : "";
+  return `Ohne Buchungen im Vorjahr kein Vorschlag; maßgeblich ist die Steuer ${year - 1}${gruendung}.`;
+}
+
+/** Der Vorschlag mit seiner Begründung; ist er unvollständig, steht das hervorgehoben darunter */
+function Vorschlag({ overview }: { overview: FrequencyOverviewData }) {
+  const { suggestion } = overview;
+  return (
+    <>
+      <p className="small muted" style={{ margin: 0 }}>
+        {suggestion ? `Vorschlag: ${VAT_FREQUENCY_LABEL[suggestion.frequency]}. ${suggestion.reason}` : ohneVorschlag(overview)}
+      </p>
+      {suggestion?.unvollstaendig && (
+        <p className="small" style={{ margin: 0 }}>
+          {suggestion.unvollstaendig}
+        </p>
+      )}
+    </>
+  );
+}
 
 /**
  * Voranmeldungszeitraum eines Jahres (§ 18 Abs. 2 UStG), wie ihn das Finanzamt festgelegt hat, mit dem Vorschlag aus der
@@ -46,17 +71,7 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
       <p className="small" style={{ margin: 0 }}>
         Eingestellt: {source}
       </p>
-      {overview.suggestion ? (
-        <p className="small muted" style={{ margin: 0 }}>
-          Vorschlag: {VAT_FREQUENCY_LABEL[overview.suggestion.frequency]}. {overview.suggestion.reason}
-        </p>
-      ) : (
-        <p className="small muted" style={{ margin: 0 }}>
-          {overview.previousYearTax === null
-            ? `Ohne Buchungen im Vorjahr kein Vorschlag; maßgeblich ist die voraussichtliche Steuer ${year}.`
-            : `Steuer ${year - 1}: ${formatEuro(overview.previousYearTax)}.`}
-        </p>
-      )}
+      <Vorschlag overview={overview} />
       <p className="small muted" style={{ margin: 0 }}>
         Festgelegt wird der Zeitraum vom Finanzamt. Gesendete Voranmeldungen bleiben, wie sie sind; einen Wechsel im Jahr trägst du nur ein, wenn das Finanzamt
         ihn festlegt.

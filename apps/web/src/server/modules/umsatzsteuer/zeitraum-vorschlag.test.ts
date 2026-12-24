@@ -98,6 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     expect(ohneWechsel).toEqual({
       frequency: "monatlich",
       reason: "Steuer 2025 auf ein Jahr hochgerechnet (4 Monate): 11.400 €, mehr als 9.000 €: monatlich (§ 18 Abs. 2 Satz 2 UStG).",
+      unvollstaendig: null,
     });
     expect(await vorschlag(2026)).toEqual(ohneWechsel);
   }, 30_000);
@@ -125,6 +126,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     expect(await vorschlag(2027)).toEqual({
       frequency: "vierteljaehrlich",
       reason: "Steuer 2026: 3.800 €, zwischen 2.000 € und 9.000 €: vierteljährlich (§ 18 Abs. 2 Satz 1 UStG).",
+      unvollstaendig: null,
     });
     expect(await zeitraum.ersterBuchungsmonat("2026-10-05")).toBe("2026-01");
   }, 30_000);
@@ -135,7 +137,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     const ergebnis = await vorschlag(2027, "2019-04-01");
     expect(ergebnis?.frequency).toBe("vierteljaehrlich");
     expect(ergebnis?.reason).toContain("Steuer 2026: 3.800 €");
-    expect(ergebnis?.reason).toContain("Unvollständig: In Haben stehen Buchungen erst ab Juli 2026.");
+    expect(ergebnis?.unvollstaendig).toContain("Unvollständig: In Haben stehen Buchungen erst ab Juli 2026.");
   }, 30_000);
 
   it("Gründungsdatum März 2026, in Haben ab 1. Januar 2027 mit Eröffnung: monatlich (Satz 4; GmbH, SKR03, Soll)", async () => {
@@ -143,5 +145,11 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     await eroeffnen("SKR03", "2027-01-01");
     expect(await vorschlag(2027)).toBeNull();
     expect(await vorschlag(2027, "2026-03-01")).toMatchObject({ frequency: "monatlich", reason: expect.stringContaining("Tätigkeit 2026 aufgenommen") });
+  }, 30_000);
+
+  it("ein Jahr vor dem Gründungsdatum: kein Vorschlag, der Stand nennt das Jahr des Beginns (SKR03, Ist)", async () => {
+    await firma("SKR03", "ist");
+    await erloes("SKR03", "2026-12-10", 100_000);
+    expect(await zeitraum.frequencyOverview(2026, "2027-02-01")).toMatchObject({ suggestion: null, taetigkeitAb: 2027 });
   }, 30_000);
 });
