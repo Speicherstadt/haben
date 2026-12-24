@@ -26,7 +26,7 @@ Was festgeschrieben ist, lässt sich nicht mehr ändern oder löschen, auch nich
 | Buchungen, Rechnungen, Belege, Voranmeldungen | Ab dem Festschreiben weder änderbar noch löschbar, samt Positionen, Steuerzeilen und Beträgen. Eine Buchung ist festgeschrieben, sobald sie entsteht, und Soll muss gleich Haben sein |
 | Bankumsätze, Zuordnungen, Kassenbuch, Pauschalen, AfA, Übermittlungen an ELSTER, Änderungsprotokoll | Nur anhängen: eine Korrektur ist eine neue Gegenzeile |
 | Kontoauszüge als Datei | Ab dem Festschreiben weder änderbar noch löschbar, samt Datei und Umsätzen; Korrektur nur per Storno |
-| Kontakte | Nicht löschbar; jede Änderung legt eine neue Version an |
+| Kontakte | Jede Änderung legt eine neue Version an; [löschbar](kontakte.md), solange nichts auf den Kontakt verweist, die Versionen bleiben |
 | Angebote | Nach dem Festschreiben nur noch Antwort des Kunden und Verweis auf die Rechnung änderbar |
 | Nummernkreise | Der Zähler kann nicht sinken |
 | Anlagen | Sobald AfA oder Eröffnung gebucht ist, sind die Grundlagen der Abschreibung fest; Abgang, Sonder-AfA und Wechsel zur linearen AfA gehen nur in ein noch nicht gebuchtes Jahr |

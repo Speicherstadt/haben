@@ -73,7 +73,8 @@ export async function createContactPerson(actor: string, contactId: string, inpu
 /** createContactPerson in der Transaktion des Aufrufers */
 export async function insertContactPerson(tx: Tx, actor: string, contactId: string, input: ContactPersonInput): Promise<string> {
   const data = contactPersonInputSchema.parse(input);
-  const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId));
+  // Wartet auf ein laufendes Löschen des Kontakts (#3830) und sieht danach, dass es ihn nicht mehr gibt
+  const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId)).for("key share");
   if (!contact) throw new ContactPersonError("Kontakt nicht gefunden.");
   const [created] = await tx
     .insert(schema.contactPersons)

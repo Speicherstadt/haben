@@ -16,7 +16,7 @@ import { fail, notFound, ok, validate, type ApiRequest, type ApiResult } from ".
 import { CONTACT_DEFAULTS, contactCreateSchema, contactPatchSchema, contactQuerySchema, type contactSchema } from "./contacts-schemas.ts";
 
 /*
- * Kontakte über die REST-API: auflisten, lesen, anlegen, ändern. Gelöscht wird nie, Kontakte sind versioniert (GoBD).
+ * Kontakte über die REST-API: auflisten, lesen, anlegen, ändern. Löschen geht nur in Haben (#3830), Kontakte sind versioniert.
  * Mit externalSource und externalId findet ein Dienst seine Kontakte wieder (#3500), Anlegen damit ist idempotent.
  */
 

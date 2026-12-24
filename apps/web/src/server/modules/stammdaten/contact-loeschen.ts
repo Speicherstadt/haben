@@ -27,10 +27,16 @@ export const CONTACT_REFERENCES: { label: string; columns: PgColumn[] }[] = [
   { label: "Altbestand", columns: [schema.legacyOrderDocuments.contactId, schema.legacyDunnings.contactId, schema.lexofficeVouchers.contactId] },
 ];
 
-/** Die Store-Gesellschaft einer App-Store-Anbindung steht in deren Einstellungen, ohne Fremdschlüssel */
-const storeReference = (id: string): { label: string; found: SQL } => {
-  const { storeConnections } = schema;
-  return { label: "App-Store-Anbindung", found: sql`exists (select 1 from ${storeConnections} where ${storeConnections.config} ->> 'contactId' = ${id})` };
+/** Verweise in JSON, ohne Fremdschlüssel: die Store-Gesellschaft einer App-Store-Anbindung und der Kunde einer Rechnung aus der REST-API, die noch wartet */
+const jsonReferences = (id: string): { label: string; found: SQL }[] => {
+  const { inboxOutgoing, storeConnections } = schema;
+  return [
+    {
+      label: "Ausgangsrechnungen zum Übernehmen",
+      found: sql`exists (select 1 from ${inboxOutgoing} where ${inboxOutgoing.status} = 'offen' and ${inboxOutgoing.angaben} ->> 'contactId' = ${id})`,
+    },
+    { label: "App-Store-Anbindung", found: sql`exists (select 1 from ${storeConnections} where ${storeConnections.config} ->> 'contactId' = ${id})` },
+  ];
 };
 
 /** Was auf den Kontakt verweist und das Löschen verhindert; leer = löschbar */
@@ -39,7 +45,9 @@ export async function contactUsage(id: string, executor: Pick<Db | Tx, "execute"
     const found = columns.map((column) => sql`exists (select 1 from ${column.table} where ${column} = ${id})`);
     return { label, found: sql.join(found, sql` or `) };
   });
-  const checks = [...references, storeReference(id)].map(({ label, found }, index) => sql`select ${index}::int as nr, ${label}::text as label where ${found}`);
+  const checks = [...references, ...jsonReferences(id)].map(
+    ({ label, found }, index) => sql`select ${index}::int as nr, ${label}::text as label where ${found}`,
+  );
   const rows = await executor.execute<{ label: string }>(sql`${sql.join(checks, sql` union all `)} order by nr`);
   return rows.map((row) => row.label);
 }
@@ -59,11 +67,15 @@ export async function deleteContact(actor: string, id: string): Promise<void> {
   });
 }
 
-/** Name des Kontakts zu einer Zeile, die sein Löschen überdauert: der heutige, nach dem Löschen der aus der letzten Version */
+/**
+ * Name des Kontakts zu einer Zeile, die sein Löschen überdauert: der heutige, nach dem Löschen der aus der letzten Version.
+ * Die Spalte steht mit ihrer Tabelle da: Drizzle lässt sie in einem `select` aus nur einer Tabelle weg, und in der
+ * Unterabfrage hieße `contact_id` dann die Spalte der Version.
+ */
 export const contactNameOf = (contactId: PgColumn): SQL<string> => {
-  const { contacts, contactVersions } = schema;
-  return sql<string>`coalesce((select ${contacts.name} from ${contacts} where ${contacts.id} = ${contactId}),
-    (select ${contactVersions.data} ->> 'name' from ${contactVersions} where ${contactVersions.contactId} = ${contactId} order by ${contactVersions.version} desc limit 1))`;
+  const reference = sql`${contactId.table}.${sql.identifier(contactId.name)}`;
+  return sql<string>`coalesce((select c.name from ${schema.contacts} c where c.id = ${reference}),
+    (select v.data ->> 'name' from ${schema.contactVersions} v where v.contact_id = ${reference} order by v.version desc limit 1))`;
 };
 
 /** IDs aller gelöschten Kontakte und Ansprechpartner aus dem Audit-Log, damit der Abgleich per CardDAV sie als entfernt meldet */
