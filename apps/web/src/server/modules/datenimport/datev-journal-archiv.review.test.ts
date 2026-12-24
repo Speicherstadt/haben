@@ -82,6 +82,12 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv: feindliche Einga
     await expect(verweise()).resolves.toBeInstanceOf(Array);
   });
 
+  it("ein Belegfeld 1, das kein Text ist, sperrt das Buchen am selben Tag nicht", async () => {
+    await eingang.runExternalImport(actor, fremdesPaket({ datev: { belegfeld1: 4711 } }), keinOriginal);
+    await ablegen(kleinesJahr(2025));
+    expect(await buchen([2025])).toMatchObject({ neu: 5 });
+  });
+
   it.each([
     ["GUID im Beleglink", { beleglink: "0f0e0d0c-0b0a-4988-8776-655443322110" }, { source: "sevdesk-export" }],
     ["gleicher Nummer", { nummer: "4711" }, { gleich: true }],

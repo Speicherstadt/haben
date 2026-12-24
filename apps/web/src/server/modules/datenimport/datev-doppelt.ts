@@ -17,7 +17,11 @@ type Buchung = Pick<ExternalJournal, "externalId" | "date" | "description" | "li
 
 const zeilen = (e: Buchung) => e.lines.map((z) => [z.account, z.debit, z.credit]);
 const nachKennung = (e: Buchung) => importPayloadHash([ohneJahr(e.externalId), e.date, zeilen(e)]);
-const belegfeld1 = (e: Buchung) => (e.evidence as { datev?: { belegfeld1?: string } } | undefined)?.datev?.belegfeld1?.trim() ?? "";
+/** Im JSON-Eingang ist der Herkunftsnachweis frei, das Feld kann alles sein */
+function belegfeld1(e: Buchung): string {
+  const feld = (e.evidence as { datev?: { belegfeld1?: unknown } } | undefined)?.datev?.belegfeld1;
+  return typeof feld === "string" ? feld.trim() : "";
+}
 /** Ohne Buchungstext steht dort ein Ersatz mit der Kennung oder Zeile */
 const text = (e: Buchung) => (e.description === `Buchung ${e.externalId}` || /^Buchung aus Zeile \d+$/.test(e.description) ? "" : e.description);
 const nachInhalt = (e: Buchung) =>
