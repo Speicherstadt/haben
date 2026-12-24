@@ -53,6 +53,9 @@ app:
 postgresql:
   # false: eigene Datenbank, etwa CloudNativePG; die Zugänge dann in app.secretEnv
   enabled: true
+  # Nur zum Prüfen der gesperrten Datenbank (#3450). Name eines vorhandenen Secrets mit tls.crt, tls.key
+  # und token. Erfordert networkPolicy.enabled und einen privilegierten Datenbank-Pod. Leer lässt alles wie bisher.
+  unlockSecret: ""
   image: docker.io/tristanteu/haben-db
   # Gilt für Datenbank und Backup, ohne Angabe image.tag. Beim Zurücknehmen eines Updates hier die neue Version
   # eintragen: haben-db hebt den Bestand auf eine neue PostgreSQL-Version an und kann nicht zurück, und das Backup

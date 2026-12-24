@@ -4039,7 +4039,10 @@ export const bankTransactions = pgTable(
     purpose: text("purpose").notNull().default(""),
     type: text("type"),
     bankReference: text("bank_reference"),
-    /** Kennung der Überweisung (EndToEndId), soweit die Datei sie nennt; ordnet Überweisungen aus Haben ihrem Beleg zu */
+    /**
+     * Kennung der Überweisung (EndToEndId), soweit die Datei sie nennt; ordnet Überweisungen aus Haben ihrem Beleg zu. Im Konto
+     * eines Zahlungsdienstleisters die Kennung, unter der die Bank den Umsatz führt (PayPal: `bank_reference_id`, #1949).
+     */
     endToEndId: text("end_to_end_id"),
     dedupHash: text("dedup_hash").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -4716,6 +4719,66 @@ export const bankManualEntryReferences = pgTable(
     check("bank_manual_entry_references_reference", sql`length(${t.reference}) <= 200`),
   ],
 );
+
+/**
+ * Kontoauszug als Datei (#2546), dem seine Umsätze zugeordnet werden. Die Salden stehen so da, wie die Person sie vom Auszug
+ * abliest. Ein Entwurf ist änderbar; festgeschrieben (`locked_at`) ist er versiegelt und nur noch als Ganzes stornierbar.
+ * Dieselbe Datei hängt an höchstens einem nicht stornierten Auszug (Trigger).
+ */
+export const bankStatements = pgTable(
+  "bank_statements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id),
+    filename: text("filename").notNull(),
+    sha256: text("sha256").notNull(),
+    mimeType: text("mime_type").notNull(),
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    /** Nummer des Auszugs, wie die Bank sie nennt, etwa „3/2027“; leer ohne Nummer */
+    number: text("number").notNull().default(""),
+    openingBalance: bigint("opening_balance", { mode: "number" }).$type<Cents>(),
+    closingBalance: bigint("closing_balance", { mode: "number" }).$type<Cents>(),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("bank_statements_account_period").on(t.bankAccountId, t.periodFrom),
+    index("bank_statements_sha256").on(t.sha256),
+    check("bank_statements_period", sql`${t.periodFrom} <= ${t.periodTo}`),
+    check("bank_statements_number", sql`length(${t.number}) <= 100`),
+  ],
+);
+
+/** Umsätze eines Auszugs; ein Umsatz steht auf höchstens einem nicht stornierten Auszug (Trigger) */
+export const bankStatementTransactions = pgTable(
+  "bank_statement_transactions",
+  {
+    /** Eigene Kennung für das Änderungsprotokoll (haben_audit) */
+    id: uuid("id").primaryKey().defaultRandom(),
+    statementId: uuid("statement_id")
+      .notNull()
+      .references(() => bankStatements.id),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => bankTransactions.id),
+  },
+  (t) => [unique("bank_statement_transactions_once").on(t.statementId, t.transactionId), index("bank_statement_transactions_transaction").on(t.transactionId)],
+);
+
+/** Storno eines festgeschriebenen Auszugs: Gegenzeile statt Löschen, danach sind Datei und Umsätze wieder frei */
+export const bankStatementCancellations = pgTable("bank_statement_cancellations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  statementId: uuid("statement_id")
+    .notNull()
+    .unique()
+    .references(() => bankStatements.id),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Ausbuchung des Rests einer Rechnung oder eines Belegs (§ 17 UStG): gewährtes Skonto, Forderungsausfall,

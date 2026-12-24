@@ -62,6 +62,11 @@ const documentSummaryShape = {
   id: z.uuid(),
   filename: z.string().describe("Anzeigename des Belegs, aus dem Upload oder dem Feld dateiname"),
   mimeType: z.string().describe("Erkannter Dateityp"),
+  sha256: z
+    .string()
+    .describe(
+      "SHA-256 der Datei (hex); erkennt eine schon geladene Datei. Keine Kennung: Eine Neuerfassung und Belege aus einem Dauerbeleg können dieselbe Datei haben",
+    ),
   status: z
     .enum(["neu", "gebucht", "wartend"])
     .describe(

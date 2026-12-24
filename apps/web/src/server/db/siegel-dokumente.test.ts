@@ -70,7 +70,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     expect(Object.keys(ids).sort()).toEqual(arten.map((a) => a.table_name));
     // Format 1 seit 0480; invoices Format 3 mit EU-Anzahlungen (0505, #2862), Format 4 mit Kostenstellen (0531, #2521),
     // Format 5 mit Abtretungsangaben (0542, #1966), Format 6 mit Textzeilen (0571, #1210),
-    // Format 7 mit dem Markenprofil des Entwurfs (0574, #245), Format 8 mit dem Zähler der externen Referenz (0583, #1315);
+    // Format 7 mit dem Markenprofil des Entwurfs (0574, #245), Format 8 mit dem Zähler der externen Referenz (0585, #1315);
     // documents Format 2 mit dem Merker abrechnung (0497, #3080), Format 3 mit abgelegt_am/abgelegt_grund (0519, #3298),
     // Format 4 mit document_splits.vorsteuer_anteil (0541, #484), Format 5 mit paid_at (0554, #3625),
     // Format 6 mit extraction_attempt/extraction_retry_at (0556, #3627);
@@ -100,10 +100,16 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     async (art) => aufbauen(art),
   );
 
-  it.each(["document_cancellations", "payslips", "payslip_cancellations", "quotes", "assets", "leased_vehicle_years"])(
-    "baut %s aus dem Dokument wieder auf",
-    async (art) => aufbauen(art),
-  );
+  it.each([
+    "document_cancellations",
+    "payslips",
+    "payslip_cancellations",
+    "quotes",
+    "assets",
+    "leased_vehicle_years",
+    "bank_statements",
+    "bank_statement_cancellations",
+  ])("baut %s aus dem Dokument wieder auf", async (art) => aufbauen(art));
 
   /**
    * Die Zeile aus dem Dokument (mit den PDFs aus seal_contents) gleicht der in der Tabelle, Spalte für Spalte, ebenso jede
@@ -493,6 +499,7 @@ function fremdschluessel(kind: string, id: string): Record<string, string> {
     vat_return_filings: "vat_return_id",
     quote_lines: "quote_id",
     quote_attachments: "quote_id",
+    bank_statement_transactions: "statement_id",
   };
   return { [spalte[kind]!]: id };
 }

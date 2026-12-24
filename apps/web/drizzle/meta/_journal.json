@@ -4086,8 +4086,22 @@
     {
       "idx": 583,
       "version": "7",
-      "when": 1798095163766,
-      "tag": "0583_externe_referenz_zaehler",
+      "when": 1798090892347,
+      "tag": "0583_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 584,
+      "version": "7",
+      "when": 1798090900458,
+      "tag": "0584_bank_kontoauszuege_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 585,
+      "version": "7",
+      "when": 1798098088489,
+      "tag": "0585_externe_referenz_zaehler",
       "breakpoints": true
     }
   ]
