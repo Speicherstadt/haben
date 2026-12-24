@@ -355,13 +355,13 @@ async function updateInvoice(request: ApiRequest): Promise<ApiResult | null> {
     (await returnedDeduction(input.data, lines)) ??
     (await lastschriftProblem(input.data));
   if (problem) return problem;
-  let saved;
-  try {
-    saved = await withFieldIssues(() => updateDraft(request.actor, invoice.id, input.data, version, "lines" in body ? "ersetzen" : "beibehalten"));
-  } catch (error) {
-    if (await draftChangedSince("rechnung", invoice.id, version)) return null;
-    throw error;
-  }
+  const saved = await withFieldIssues(() => updateDraft(request.actor, invoice.id, input.data, version, "lines" in body ? "ersetzen" : "beibehalten")).catch(
+    async (error: unknown) => {
+      if (await draftChangedSince("rechnung", invoice.id, version)) return null;
+      throw error;
+    },
+  );
+  if (!saved) return null;
   return "failure" in saved ? saved.failure : respondWith(invoice.id, request);
 }
 
