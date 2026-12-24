@@ -1,6 +1,7 @@
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { tamper } from "./test-anhaengbar.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, PV } from "./test-kost1-korrektur.ts";
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -11,7 +12,10 @@ import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Erstattung (Postgres, #3909)", () => {
   const u = umgebung();
-  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt, ohneKost1WieV018 } = kost1Korrektur(u);
+  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt, steuerkonten } = kost1Korrektur(u);
+
+  /** Bis v0.18 trugen Umsatzsteuerzeilen keine KOST1: nimmt sie den schon gebuchten */
+  const ohneKost1WieV018 = () => u.sql.begin((tx) => tamper(tx, () => tx`update journal_lines set kost1 = null where account in ${tx(steuerkonten())}`));
 
   const NUR_PV = { faellig: { PV: 19_000 }, nichtFaellig: {} };
   const JE_BETRIEB = { PV: [100_000, 19_000], LEHRE: [0, 0], zusammen: [100_000, 19_000] };

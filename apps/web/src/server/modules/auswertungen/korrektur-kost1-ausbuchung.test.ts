@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { tamper } from "./test-anhaengbar.ts";
 import { FAELLE, type Fall, kost1Korrektur, minus, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -10,7 +11,11 @@ import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kasse und Aufheben (Postgres, #3909)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, genannt, ohneKost1WieV018 } = kost1Korrektur(u);
+  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, genannt, steuerkonten } = kost1Korrektur(u);
+
+  /** Bis v0.18 trugen Umsatzsteuerzeilen keine KOST1: nimmt sie den schon gebuchten */
+  const ohneKost1WieV018 = () => u.sql.begin((tx) => tamper(tx, () => tx`update journal_lines set kost1 = null where account in ${tx(steuerkonten())}`));
+
   const NICHTS = { faellig: {}, nichtFaellig: {} };
 
   const skonto = (invoiceId: string, amount: number, date: string) => u.bank.writeOff(actor, { kind: "skonto", invoiceId, amount, date });
