@@ -12,7 +12,8 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
-import { accountName, ledgerRangeDerFirma, offeneAfa, saldenliste } from "../buchhaltung/index.ts";
+import { accountName, ledgerRangeDerFirma, listAssets, offeneAfa, planFehler, saldenliste } from "../buchhaltung/index.ts";
+import { planFehlerText } from "../../../lib/offene-afa.ts";
 import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
 
@@ -59,6 +60,8 @@ async function openWork(year: number, wj: Wirtschaftsjahr, q: Db | Tx, land: Bun
   const issues: AbschlussHinweis[] = [];
   if (pendingAssets > 0)
     issues.push({ tone: "fehler", text: `AfA ${year} fehlt für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}.`, afa: true });
+  const unberechenbar = planFehler(await listAssets(year, q));
+  if (unberechenbar.length > 0) issues.push({ tone: "fehler", text: planFehlerText(unberechenbar) });
   if (fahrzeuge > 0)
     issues.push({ tone: "fehler", text: `Privatnutzung ${year} fehlt für ${fahrzeuge === 1 ? "ein Fahrzeug" : `${fahrzeuge} Fahrzeuge`}.`, afa: true });
   if (unbooked > 0) {

@@ -18,9 +18,11 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { loadCostCenterCodes, type CostCenterCodes } from "../kostenstellen/index.ts";
+import { planFehler } from "./asset-plan.ts";
 import { kleinunternehmerByYear, kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
 import { afaBuchbarAb, afaJahrGesperrt, type Asset, AssetUserError, canBookYear, yearPlan } from "./assets.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { planFehlerText } from "../../../lib/offene-afa.ts";
 import { stapelOpeningCovering } from "./eroeffnung.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { bookVehicleYear, vehiclesTodo } from "./leased-vehicles-buchen.ts";
@@ -51,6 +53,7 @@ function todoOfYear(
   gesperrt: ReadonlySet<number>,
 ) {
   const missing: string[] = [];
+  const unberechenbar: { name: string; planProblem: string | null }[] = [];
   const todo: { asset: Asset; plan: YearPlan }[] = [];
   for (const asset of assets) {
     const minderung = minderungen.get(asset.id) ?? 0;
@@ -60,9 +63,11 @@ function todoOfYear(
       if (!gesperrt.has(y) && yearPlan(asset, y, beginnMonat, kleinunternehmer(y), tax, minderung).hasWork && !done.has(`${asset.id}|${y}`)) earlier.push(y);
     if (earlier.length > 0) missing.push(`${asset.name} (${earlier.join(", ")})`);
     const plan = yearPlan(asset, year, beginnMonat, kleinunternehmer(year), tax, minderung);
-    if (plan.hasWork && !done.has(`${asset.id}|${year}`)) todo.push({ asset, plan });
+    if (done.has(`${asset.id}|${year}`)) continue;
+    if (plan.planProblem) unberechenbar.push({ name: asset.name, planProblem: plan.planProblem });
+    if (plan.hasWork) todo.push({ asset, plan });
   }
-  return { missing, todo };
+  return { missing, unberechenbar, todo };
 }
 
 /** Die gesperrten Jahre (afaJahrGesperrt) vor `year`, ab dem ersten Jahr einer Anlage */
@@ -246,7 +251,11 @@ export async function bookDepreciationInTx(
       )
     : new Map<string, number>();
   const gesperrt = await gesperrteJahre(tx, books, assets, year);
-  const { missing, todo } = todoOfYear(assets, done, year, kleinunternehmer, tax, minderungen, books.wirtschaftsjahrBeginn, gesperrt);
+  const { missing, unberechenbar, todo } = todoOfYear(assets, done, year, kleinunternehmer, tax, minderungen, books.wirtschaftsjahrBeginn, gesperrt);
+  // Ganz abbrechen: Sonst fehlte die AfA dieser Anlage, ohne dass es jemand merkt (#3922)
+  if (unberechenbar.length > 0) {
+    throw new AssetUserError(`${planFehlerText(planFehler(unberechenbar))} Bis dahin bucht Haben für ${year} keine AfA.`);
+  }
   const vehicles = await vehiclesTodo(tx, year, kleinunternehmer(year));
   missing.push(...vehicles.missing);
   // Ein Fahrzeug aus der Zeit vor Haben braucht „In Haben ab“ statt früherer Jahre (#3085)

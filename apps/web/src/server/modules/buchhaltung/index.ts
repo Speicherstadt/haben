@@ -21,6 +21,7 @@ export {
   type Asset,
   updateAsset,
 } from "./assets.ts";
+export { planFehler } from "./asset-plan.ts";
 export {
   afaBuchenStand,
   depreciationForEuer,

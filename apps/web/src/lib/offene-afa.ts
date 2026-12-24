@@ -7,6 +7,11 @@ export function offeneAfaText({ anlagen, fahrzeuge }: { anlagen: number; fahrzeu
     .join(" und ");
 }
 
+/** Meldung zu Anlagen, deren Plan sich nicht rechnen lässt; je Eintrag Name und Grund (planFehler) */
+export function planFehlerText(probleme: readonly string[]): string {
+  return `Abschreibungsplan nicht berechenbar: ${probleme.join("; ")}. Die AfA fehlt damit; berichtige die Anlage.`;
+}
+
 /** Was „AfA … buchen“ im Jahr bucht und ob es jetzt geht, für die Rückfrage auf Anlagen und Jahreserklärung (#2884) */
 export interface AfaBuchenStand {
   jahr: number;

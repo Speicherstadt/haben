@@ -1,4 +1,4 @@
-import { scheduleInput } from "./asset-plan.ts";
+import { planProblemImJahr, scheduleInput, scheduleOf } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
 import {
   germanDay,
@@ -7,12 +7,10 @@ import {
   wirtschaftsjahrZu,
   assetAccount,
   assetIssues,
-  depreciationSchedule,
   privateUseMonth,
   privateUseMonths,
   type Cents,
   type PrivateUse,
-  type ScheduleYear,
   iabAbgangZuFrueh,
   nutztHandelsplan,
 } from "@haben/core";
@@ -42,25 +40,6 @@ export type Asset = typeof schema.assets.$inferSelect;
 export class AssetUserError extends UserError {}
 
 export const issuesMessage = (issues: readonly string[]) => `${issues.map((issue) => issue.replace(/\.$/, "")).join(", ")}.`;
-
-/**
- * Plan bis mindestens untilYear: Mit Erinnerungswert hat jedes Jahr bis dahin seine Zeile mit 1 € Buchwert. Jahre sind
- * Wirtschaftsjahre mit Beginn `beginnMonat` (#2880).
- */
-export function scheduleOf(
-  asset: Asset,
-  untilYear: number,
-  { beginnMonat, tax = false, herabsetzung = 0 }: { beginnMonat: number; tax?: boolean; herabsetzung?: number | undefined },
-): ScheduleYear[] {
-  try {
-    return depreciationSchedule(
-      { ...scheduleInput(asset, { beginnMonat, herabsetzung: tax ? herabsetzung : 0 }), specialDepreciation: tax ? asset.specialDepreciation : undefined },
-      untilYear,
-    );
-  } catch {
-    return [];
-  }
-}
 
 /**
  * Privatnutzung eines Jahres: Monate, Entnahme und Umsatzsteuer je Monat; in Monaten als Kleinunternehmer ohne
@@ -130,7 +109,8 @@ export function yearPlan(
         (privateUse && (privateUse.withdrawal !== 0 || privateUse.vat !== 0)) ||
         (withdrawal && withdrawal.value !== 0),
     );
-  return { row, privateUse, withdrawal, hasWork, minderung };
+  const planProblem = planProblemImJahr(asset, year, { beginnMonat, tax, herabsetzung });
+  return { row, privateUse, withdrawal, hasWork, minderung, planProblem };
 }
 
 export async function bookedYears(ids: string[], q: Db | Tx = db): Promise<Map<string, number[]>> {
@@ -182,6 +162,7 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
       year: row,
       privateUseYear: privateUseAsBooked(plan.privateUse, gebucht.get(asset.id)),
       pending: plan.hasWork && !years.includes(year),
+      planProblem: plan.planProblem,
       closing,
       bookedYears: years.sort((a, b) => a - b),
       editable: years.length === 0 && asset.openingEntryId === null,
