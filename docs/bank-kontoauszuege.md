@@ -18,6 +18,8 @@ Zum Zeitraum zeigt Haben die Umsätze des Kontos:
 - Umsätze bis zehn Tage davor und danach lassen sich dazunehmen, etwa wenn die Bank sie auf diesem Auszug führt.
 - Ein Umsatz steht auf höchstens einem Auszug, dieselbe Datei ebenso.
 
+Ein Skript lädt Auszüge über die [REST-API](api-kontoauszuege.md) hoch; sie landen als Entwurf ohne Umsätze, die du beim Öffnen wählst.
+
 Gehen die Salden nicht auf, sagt Haben das: Anfangssaldo plus gewählte Umsätze gegen den Endsaldo, und der Anfangssaldo gegen den Endsaldo des unmittelbar davor endenden Auszugs. Der Hinweis sperrt nichts.
 
 ## Festschreiben und stornieren

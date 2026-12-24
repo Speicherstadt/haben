@@ -215,6 +215,13 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     hint: "Liefert Bankumsätze in freigegebene Quellen; liest keine Umsätze und bucht nichts.",
   },
   {
+    scope: "kontoauszuege:anlegen",
+    label: "Kontoauszüge hochladen",
+    kurz: "Kontoauszüge",
+    zeilenLabel: "Kontoauszüge: Hochladen",
+    hint: "Lädt Kontoauszüge als Entwurf hoch; Festschreiben und Stornieren bleiben in Haben.",
+  },
+  {
     scope: "webhooks:verwalten",
     label: "Webhooks verwalten",
     kurz: "Webhooks",
@@ -258,7 +265,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   },
 ];
 
-const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
+const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Kontoauszüge, Webhooks, Adressbuch, Belege";
 
 /** Alle in der Oberfläche abgebildeten Scopes (mit etwaigen Doppelten, damit der Vollständigkeitstest sie findet) */
 export function alleAbgebildetenScopes(): TokenScope[] {

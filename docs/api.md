@@ -30,6 +30,7 @@ Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du 
 | Artikel | Katalogartikel auflisten, suchen, lesen, anlegen und ändern |
 | Leistungen | Zeiteinträge je Kunde auflisten, lesen, anlegen (mit Kennung wiederholbar) und löschen, etwa aus Kimai |
 | Bank | Umsätze in eine am Konto freigegebene Quelle liefern und die Quellen mit ihrem Stand lesen; keine Umsätze lesen, nichts zuordnen |
+| Kontoauszüge | [als Datei hochladen](api-kontoauszuege.md); sie landen als Entwurf, festgeschrieben wird in Haben |
 | Übersicht | [Stand auf einen Blick und offene Posten](api-uebersicht.md) lesen, für die Anzeige in eigenen Programmen |
 | Webhooks | [Ereignisse melden](webhooks.md), etwa „Rechnung bezahlt“ an n8n; eigene Webhooks anlegen, lesen und löschen |
 
@@ -73,6 +74,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `leistungen:lesen` | `GET /leistungen`, `GET /leistungen/{id}` |
 | `leistungen:schreiben` | dazu `POST /leistungen`, `DELETE /leistungen/{id}` |
 | `bank:importieren` | `GET /bankquellen`, `POST /bankimporte` |
+| `kontoauszuege:anlegen` | `POST /kontoauszuege` ([Kontoauszüge](api-kontoauszuege.md)) |
 | `uebersicht:lesen` | `GET /uebersicht`, `GET /offene-posten` |
 | `webhooks:verwalten` | eigene [Webhooks](webhooks.md) anlegen, lesen, testen und löschen; jedes Ereignis braucht dazu sein Leserecht |
 | `haben:lesen` | nur die Werkzeuge über [MCP](ki-assistenten.md), nicht die REST-API |
@@ -796,6 +798,7 @@ Die Antwort (`201`):
     - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand und den [Nummernkreis](#nummernkreise), nicht `GET /rechnungen`.
     - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen; `belege:bearbeiten` ändert ungebuchte Belege und bucht nichts. Dateien von Belegen gibt nur `belege:dateien` heraus, mit allem, was darin steht.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
+    - `kontoauszuege:anlegen` legt [Kontoauszüge](api-kontoauszuege.md) nur als Entwurf an. Es liest keine Umsätze und keine Auszüge, außer dem, den es mit derselben Datei schon gibt; ändern, löschen, festschreiben und stornieren kannst du sie nur in Haben.
     - `uebersicht:lesen` liest nur, was die [Übersicht](api-uebersicht.md) nennt, keine PDFs und keine einzelnen Bankumsätze.
     - Die Mandate eines Kunden mit Kontoinhaber und IBAN liest nur `mandate:lesen` oder `mandate:schreiben`; das PDF einer Rechnung per Lastschrift (`rechnungen:lesen`) nennt die IBAN ihres Mandats. Kein Token ändert oder löscht ein Mandat.
 - Die API meldet sich nur mit dem Token an, nie mit dem Sitzungscookie. Eine fremde Webseite, die du im selben Browser öffnest, kann sie deshalb nicht in deinem Namen aufrufen.

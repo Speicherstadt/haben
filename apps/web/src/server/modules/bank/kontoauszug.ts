@@ -5,7 +5,7 @@ import { removeFiles } from "../../datei-entfernen.ts";
 import { withActor } from "../../db/actor.ts";
 import { fileInUse, lockFileUse } from "../../db/file-in-use.ts";
 import { schema, type Tx } from "../../db/index.ts";
-import { MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
+import { type FileProblem, MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
 import { today } from "../../today.ts";
 import { BankError } from "./bank-error.ts";
@@ -39,11 +39,19 @@ export type AuszugDatei = { bytes: Uint8Array; filename: string };
 
 const ERLAUBT = new Set(["pdf", "jpeg", "png"]);
 
-function geprueft(file: AuszugDatei): { sha256: string; mimeType: string; filename: string } {
-  if (file.bytes.byteLength === 0) throw new BankError(`${file.filename}: Die Datei ist leer.`);
-  if (file.bytes.byteLength > MAX_DOCUMENT_SIZE) throw new BankError(`${file.filename}: größer als 20 MB.`);
+/** Was gegen die Datei spricht, am Inhalt geprüft; die REST-API wählt danach den Status (#3867) */
+export function auszugDateiProblem(file: AuszugDatei): FileProblem | null {
+  if (file.bytes.byteLength === 0) return { kind: "leer", message: `${file.filename}: Die Datei ist leer.` };
+  if (file.bytes.byteLength > MAX_DOCUMENT_SIZE) return { kind: "zu_gross", message: `${file.filename}: größer als 20 MB.` };
   const typ = sniff(file.bytes);
-  if (!typ || !ERLAUBT.has(typ.kind)) throw new BankError(`${file.filename}: Als Kontoauszug sind PDF, JPEG und PNG erlaubt.`);
+  if (!typ || !ERLAUBT.has(typ.kind)) return { kind: "format", message: `${file.filename}: Als Kontoauszug sind PDF, JPEG und PNG erlaubt.` };
+  return null;
+}
+
+function geprueft(file: AuszugDatei): { sha256: string; mimeType: string; filename: string } {
+  const problem = auszugDateiProblem(file);
+  if (problem) throw new BankError(problem.message);
+  const typ = sniff(file.bytes)!;
   const name = (file.filename.split(/[\\/]/).pop() ?? "").replace(/\p{Cc}/gu, "").trim();
   return { sha256: sha256Of(file.bytes), mimeType: typ.mimeType, filename: name.slice(-200) || "Kontoauszug" };
 }
@@ -93,8 +101,15 @@ async function umsaetzeZuordnen(
   await tx.insert(v).values(ids.map((transactionId) => ({ statementId: statement.id, transactionId })));
 }
 
-/** Datei ablegen und den Auszug als Entwurf anlegen; dieselbe Datei nur einmal, solange der Auszug nicht storniert ist */
-export async function auszugAnlegen(actor: string, input: AuszugAnlegenInput, file: AuszugDatei): Promise<{ id: string }> {
+/** `vorhanden`: Die Datei liegt schon als nicht stornierter Auszug dieses Kontos vor; `anderes_konto`: an einem anderen Konto */
+export type AuszugEinlieferung = { status: "angelegt" | "vorhanden" | "anderes_konto"; id: string };
+
+/**
+ * Datei ablegen und den Auszug als Entwurf anlegen; dieselbe Datei nur einmal, solange der Auszug nicht storniert ist.
+ * Liegt sie schon vor, ändert sich nichts und das Ergebnis nennt den vorhandenen Auszug: So wiederholt ein Skript über die
+ * REST-API gefahrlos (#3867).
+ */
+export async function auszugEinliefern(actor: string, input: AuszugAnlegenInput, file: AuszugDatei): Promise<AuszugEinlieferung> {
   const { transactionIds, ...data } = auszugAnlegenSchema.parse(input);
   if (data.periodTo > today()) throw new BankError("Der Zeitraum endet in der Zukunft.");
   const datei = geprueft(file);
@@ -104,18 +119,25 @@ export async function auszugAnlegen(actor: string, input: AuszugAnlegenInput, fi
     const s = schema.bankStatements;
     const c = schema.bankStatementCancellations;
     const [schonDa] = await tx
-      .select({ periodFrom: s.periodFrom })
+      .select({ id: s.id, bankAccountId: s.bankAccountId })
       .from(s)
       .where(and(eq(s.sha256, datei.sha256), sql`not exists (select 1 from ${c} where ${c.statementId} = ${s.id})`));
-    if (schonDa) throw new BankError("Diese Datei ist schon als Kontoauszug hochgeladen.");
+    if (schonDa) return { status: schonDa.bankAccountId === data.bankAccountId ? "vorhanden" : "anderes_konto", id: schonDa.id };
     await storeFile(file.bytes, tx);
     const [row] = await tx
       .insert(s)
       .values({ ...data, ...datei, createdBy: actor })
       .returning({ id: s.id, bankAccountId: s.bankAccountId, periodFrom: s.periodFrom, periodTo: s.periodTo });
     await umsaetzeZuordnen(tx, row!, transactionIds);
-    return { id: row!.id };
+    return { status: "angelegt", id: row!.id };
   });
+}
+
+/** Wie auszugEinliefern für die Oberfläche: Eine schon hochgeladene Datei ist dort ein Fehler */
+export async function auszugAnlegen(actor: string, input: AuszugAnlegenInput, file: AuszugDatei): Promise<{ id: string }> {
+  const ergebnis = await auszugEinliefern(actor, input, file);
+  if (ergebnis.status !== "angelegt") throw new BankError("Diese Datei ist schon als Kontoauszug hochgeladen.");
+  return { id: ergebnis.id };
 }
 
 /** Entwurf sperren; ein festgeschriebener Auszug bleibt, wie er ist */

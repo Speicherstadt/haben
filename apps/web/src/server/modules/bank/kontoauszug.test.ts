@@ -90,6 +90,30 @@ describe.skipIf(!testDatabaseUrl)("Kontoauszug (Postgres, #2546)", () => {
     await expect(bank.auszugAnlegen(actor, angaben({ transactionIds: [umsaetze[0]!] }), pdf("zweite"))).rejects.toThrow("anderen Kontoauszug");
   });
 
+  it("Einliefern nennt den vorhandenen Auszug derselben Datei, statt einen zweiten anzulegen (#3867)", async () => {
+    const erster = await bank.auszugEinliefern(actor, angaben({ transactionIds: [] }), pdf("maerz"));
+    expect(erster.status).toBe("angelegt");
+    // Andere Angaben ändern den vorhandenen Auszug nicht
+    expect(await bank.auszugEinliefern(actor, angaben({ number: "anders", transactionIds: [umsaetze[0]!] }), pdf("maerz"))).toEqual({
+      status: "vorhanden",
+      id: erster.id,
+    });
+    expect(await bank.auszugListe(kontoId)).toEqual([expect.objectContaining({ id: erster.id, number: "3/2026", transactionIds: [] })]);
+    const anderes = (await bank.createAccount(actor, { name: "Tagesgeld", iban: "DE02 1203 0000 0000 2020 51" })).id;
+    expect(await bank.auszugEinliefern(actor, angaben({ bankAccountId: anderes, transactionIds: [] }), pdf("maerz"))).toEqual({
+      status: "anderes_konto",
+      id: erster.id,
+    });
+    expect(await bank.auszugListe(anderes)).toEqual([]);
+    // Zwei gleichzeitige Einlieferungen derselben Datei: ein Auszug
+    const beide = await Promise.all([
+      bank.auszugEinliefern(actor, angaben({ transactionIds: [] }), pdf("april")),
+      bank.auszugEinliefern(actor, angaben({ transactionIds: [] }), pdf("april")),
+    ]);
+    expect(beide.map((e) => e.status).sort()).toEqual(["angelegt", "vorhanden"]);
+    expect(beide[0]!.id).toBe(beide[1]!.id);
+  });
+
   it("lässt von zwei gleichzeitigen Vorgängen mit demselben Umsatz nur einen durch", async () => {
     const ergebnisse = await Promise.allSettled([
       bank.auszugAnlegen(actor, angaben({ transactionIds: [umsaetze[0]!] }), pdf("a")),
