@@ -155,6 +155,26 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigter Abschlagsre
     expect((await u.invoices.finalizeInvoice(actor, id, kleinunternehmerStand, undefined, gespeichert.version)).gross).toBe(232_650);
   }, 60_000);
 
+  it("prüft vor dem Festschreiben auch Abschläge, die erst im Formular gewählt und noch nicht gespeichert sind", async () => {
+    const gespeichert = await abschlag([zu19(100_000)]);
+    const angehakt = await abschlag([zu19(50_000), zu7(10_000)]);
+    const beide = schlussInput([gespeichert.id, angehakt.id]);
+    const { id, version } = await schlussEntwurf([gespeichert.id]);
+    const gezeigt = async () => (await u.invoices.openAbschlaege(id)).flatMap((a) => a.rates);
+    const vorher = await gezeigt();
+    await korrektur(u, angehakt.id, [zu7(-5_000)], { datum: "2026-09-10" });
+
+    await expect(u.invoices.updateDraft(actor, id, beide, version, undefined, vorher)).rejects.toThrow(/zwischenzeitlich geändert/);
+    await expect(u.invoices.createDraft(actor, beide, {}, { gezeigt: vorher })).rejects.toThrow(/zwischenzeitlich geändert/);
+    expect(await abzuege(id)).toEqual([[1900, -100_000]]);
+    await u.invoices.updateDraft(actor, id, beide, version, undefined, await gezeigt());
+    expect(await abzuege(id)).toEqual([
+      [1900, -100_000],
+      [1900, -50_000],
+      [700, -5_000],
+    ]);
+  }, 60_000);
+
   it.each(["einzelunternehmen", "gmbh"] as const)(
     "sperrt Korrekturen am abgezogenen Abschlag (%s)",
     async (rechtsform) => {

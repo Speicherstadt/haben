@@ -14,6 +14,7 @@ import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
+import { DRAFT_CHANGED } from "./draft-version.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { correctionBases } from "./invoice-taxes.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
@@ -189,17 +190,27 @@ export async function deductionProblems(
   return { problems, chosen: open.filter((a) => chosen.includes(a)) };
 }
 
-/** Die REST-API lehnt schon am Entwurf ab, was der Editor zeigt und erst das Festschreiben sperrt (#3873) */
 export interface DeductionOptions {
+  /** Die REST-API lehnt schon am Entwurf ab, was der Editor zeigt und erst das Festschreiben sperrt (#3873) */
   checkDeductions?: boolean;
+  gezeigt?: GezeigterAbzug[];
 }
 
+/**
+ * Beträge je Abschlag und Satz, die das Formular abzieht; nur beim Speichern direkt vor dem Festschreiben. Der Stand des
+ * Entwurfs (draft-version.ts) kennt bloß gespeicherte Abschläge, im Formular kann schon ein weiterer gewählt sein (#3861)
+ */
+export type GezeigterAbzug = Pick<TaxBreakdown, "rate" | "base" | "tax">;
+
+const abzugText = (raten: readonly GezeigterAbzug[]) => raten.map((r) => `${r.rate}:${r.base}:${r.tax}`).join();
+
 /** Positionen einer Rechnung samt Abzügen bei der Schlussrechnung; die Abschläge geprüft in der Transaktion, die speichert */
-export async function allLines(tx: Tx, invoiceId: string | null, input: DraftInput): Promise<LineInput[]> {
+export async function allLines(tx: Tx, invoiceId: string | null, input: DraftInput, gezeigt?: GezeigterAbzug[]): Promise<LineInput[]> {
   const positionen = await positionenMitVorgabe(tx, input);
   if (input.variant !== "schluss") return positionen;
   const { problems, chosen } = await deductionProblems(invoiceId, input, tx);
   if (problems.length > 0) throw new InvoiceError(`${problems.join(", ")}.`, { felder: ["deducts"] });
+  if (gezeigt && abzugText(gezeigt) !== abzugText(chosen.flatMap((a) => a.rates))) throw new InvoiceError(DRAFT_CHANGED);
   return [
     ...positionen,
     ...deductionLinesFor(chosen, input.language ?? "de", input.taxTreatment ?? "regulaer", effectivePriceMode(input), input.currency ?? "EUR"),

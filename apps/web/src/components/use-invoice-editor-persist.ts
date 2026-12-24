@@ -8,7 +8,7 @@ import type { FestschreibBestaetigung } from "../lib/festschreib-bestaetigung.ts
 import { finalizeInvoiceDraft } from "../server/functions/invoice-finalize.ts";
 import { removeInvoiceDraft, saveInvoiceDraft } from "../server/functions/invoices.ts";
 import { finalizeQuoteDraft, removeQuoteDraft, saveQuoteDraft } from "../server/functions/quotes.ts";
-import type { DraftInput } from "../server/modules/rechnungen/index.ts";
+import type { DraftInput, GezeigterAbzug } from "../server/modules/rechnungen/index.ts";
 import type { InvoiceEditorFigures } from "./use-invoice-editor-figures.ts";
 
 // Speichern, Festschreiben, Entwurf als PDF, Kopieren und Löschen
@@ -23,11 +23,16 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
 
   const draft = () => draftInput(editor);
 
-  /** `basis` nur direkt vor dem Festschreiben: Hat ein anderer Tab den Entwurf geändert, überschreibt es ihn nicht (draft-version.ts) */
-  async function persist(basis?: string): Promise<string> {
+  /**
+   * `basis` und `gezeigt` nur direkt vor dem Festschreiben: Hat ein anderer Tab den Entwurf geändert, überschreibt es ihn
+   * nicht (draft-version.ts), und hat er einen gewählten Abschlag berichtigt, zieht es keinen ungesehenen Betrag ab (#3861)
+   */
+  async function persist(basis?: string, gezeigt?: GezeigterAbzug[]): Promise<string> {
     // Ein Anhang, der noch hochlädt, führt den Stand nur weiter, wenn ihn dazwischen kein Speichern ändert
     await anhangLaeuft.current;
-    const result = quote ? await saveQuote({ data: { id, draft: quoteDraftInput(editor), basis } }) : await save({ data: { id, draft: draft(), basis } });
+    const result = quote
+      ? await saveQuote({ data: { id, draft: quoteDraftInput(editor), basis } })
+      : await save({ data: { id, draft: draft(), basis, gezeigt } });
     shownVersion.current = result.version;
     setDirty(false);
     return result.id;
@@ -90,7 +95,11 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
  * Festschreiben, bei Rechnungen mit den Rückfragen zur Kleinunternehmergrenze und zu 0 % auf „Regulär“. Festgeschrieben wird nur der Stand, den das
  * Formular zeigt; hat ihn inzwischen ein anderer Tab geändert, lehnt der Server ab (draft-version.ts)
  */
-function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?: string) => Promise<string>, openSaved: (savedId: string) => Promise<void>) {
+function useInvoiceEditorFinalize(
+  editor: InvoiceEditorFigures,
+  persist: (basis?: string, gezeigt?: GezeigterAbzug[]) => Promise<string>,
+  openSaved: (savedId: string) => Promise<void>,
+) {
   const {
     anhangLaeuft,
     dirty,
@@ -122,7 +131,8 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?
         return;
       }
       const basis = id === null ? undefined : (shownVersion.current ?? undefined);
-      const savedId = dirty || id === null || basis === undefined ? await persist(basis) : id;
+      const gezeigterAbzug = editor.deducted.flatMap((a) => a.rates);
+      const savedId = dirty || id === null || basis === undefined ? await persist(basis, gezeigterAbzug) : id;
       // Der Stand des bestätigten Dialogs, auch für die Rückfrage zur Umsatzgrenze; ein Anhang danach ändert ihn nicht mehr
       const version = shownVersion.current!;
       if (quote) {

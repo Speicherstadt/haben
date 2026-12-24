@@ -39,10 +39,12 @@ it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
     paymentPlan: [],
     buyer: { name: "Muster GmbH" },
   };
-  // 1.190,00 − 238,00 = 952,00 € und ein unberichtigter Abschlag über 1.190,00 €
+  // 1.190,00 − 238,00 = 952,00 € und ein unberichtigter Abschlag über 1.190,00 €; Entwurf und Storno zählen nicht
   const billing = [
     { ...abschlag, id: "a1", number: "2026-001", rest: 95_200 },
     { ...abschlag, id: "a2", number: "2026-002", rest: 119_000 },
+    { ...abschlag, id: "a3", number: null, status: "draft", rest: 0 },
+    { ...abschlag, id: "a4", number: "2026-004", cancelled: true, rest: 95_200 },
   ];
   const data = {
     quote,

@@ -95,7 +95,7 @@ function spaeter() {
 }
 
 /** Gespeicherter Entwurf „r1“, geladen mit Stand „geladen“; `fertig` wartet auf die Arbeit, die der Klick anstieß */
-function useOffen(over: { dirty?: boolean; anhang?: Promise<boolean> } = {}) {
+function useOffen(over: { dirty?: boolean; anhang?: Promise<boolean>; deducted?: { id: string; rates: object[] }[] } = {}) {
   const arbeiten: Promise<unknown>[] = [];
   const stand = { current: "geladen" as string | null };
   const setNotice = vi.fn();
@@ -104,6 +104,7 @@ function useOffen(over: { dirty?: boolean; anhang?: Promise<boolean> } = {}) {
     id: "r1",
     initialId: "r1",
     dirty: over.dirty ?? false,
+    deducted: over.deducted ?? [],
     pruefe: () => true,
     reload: vi.fn(),
     setDirty: vi.fn(),
@@ -136,6 +137,17 @@ describe("Festschreiben mit dem Stand, den der Editor zeigt (draft-version.ts)",
     await fertig();
     expect(saveInvoiceDraft).toHaveBeenCalledWith({ data: expect.objectContaining({ id: "r1", basis: "geladen" }) });
     expect(finalizeInvoiceDraft).toHaveBeenCalledWith({ data: { id: "r1", version: "gespeichert", bestaetigt: undefined } });
+  });
+
+  it("schickt vor dem Festschreiben die gezeigten Abzüge mit, beim Speichern allein nicht (#3861)", async () => {
+    const rates = [{ rate: 1900, base: 100_000, tax: 19_000 }];
+    const { persist, fertig } = useOffen({ dirty: true, deducted: [{ id: "a1", rates }] });
+    persist.finalizeNow();
+    await fertig();
+    expect(saveInvoiceDraft).toHaveBeenLastCalledWith({ data: expect.objectContaining({ gezeigt: rates }) });
+    persist.onSave({ preventDefault: () => undefined } as never);
+    await fertig();
+    expect(saveInvoiceDraft).toHaveBeenLastCalledWith({ data: expect.not.objectContaining({ gezeigt: rates }) });
   });
 
   it("wartet auf einen laufenden Anhang und nimmt dessen Stand", async () => {
