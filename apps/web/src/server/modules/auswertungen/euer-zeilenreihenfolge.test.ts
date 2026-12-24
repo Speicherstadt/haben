@@ -25,7 +25,24 @@ async function legeUm(u: Umgebung, ordnung: string) {
   });
 }
 
-const INHALT = ["account", "tax_code", "kost1", "debit", "credit"];
+/**
+ * Gibt allen Buchungen neue IDs, auf- oder absteigend in der Reihenfolge ihrer Entstehung: Buchungen einer Transaktion haben
+ * dasselbe created_at, eine Sortierung nach der ID wäre bei ihnen Zufall
+ */
+async function neueBuchungsIds(u: Umgebung, richtung: "asc" | "desc") {
+  await u.sql.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx.unsafe(`create temp table neue_ids on commit drop as select row_id::uuid as alt,
+      ('${richtung === "asc" ? "a" : "d"}0000000-0000-4000-8000-' || lpad((row_number() over (order by id ${richtung}))::text, 12, '0'))::uuid as neu
+      from audit_log where table_name = 'journal_entries' and action = 'INSERT'`);
+    await tx`update journal_entries set reverses_id = neu from neue_ids where reverses_id = alt`;
+    await tx`update journal_entries set id = neu from neue_ids where id = alt`;
+    await tx`update journal_lines set entry_id = neu from neue_ids where entry_id = alt`;
+    await tx`update audit_log set row_id = neu::text from neue_ids where table_name = 'journal_entries' and row_id = alt::text`;
+  });
+}
+
+const INHALT = ["account", "tax_code", "euer_gruppierung", "kost1", "kost2", "debit", "credit"];
 /** Vorwärts, rückwärts und fünfmal gemischt; das Mischen hängt nur vom Inhalt ab und ist in jedem Lauf gleich */
 const ORDNUNGEN = [
   INHALT.join(", "),
@@ -126,33 +143,38 @@ describe.skipIf(!testDatabaseUrl)("EÜR unabhängig von der Reihenfolge der Jour
     60_000,
   );
 
-  // Der Ablauf aus #3437: Nach Aufhebung und Storno liegen mehrere Zeilen mit demselben Konto und Steuerschlüssel an der Rechnung.
+  /** Der Ablauf aus #3437: Position B verrechnet, Rest teilweise bezahlt, im Folgejahr Verrechnung aufgehoben und Rechnung storniert */
+  async function verrechnetUndStorniert([zuNull, mitB, ohne]: [number, number, number], bezahlt: number) {
+    const [a, b] = [await kostenstelle("A"), await kostenstelle("B")];
+    const r = await rechnung(
+      [
+        { netto: zuNull, satz: 0, kost1Id: a },
+        { netto: mitB, satz: 1900, kost1Id: b },
+        { netto: ohne, satz: 1900, kost1Id: null },
+      ],
+      "2025-10-01",
+    );
+    const k = await rechnung([{ netto: -mitB, satz: 1900, kost1Id: b }], "2025-10-10", r.id);
+    const { ids } = await u.invoices.settleInvoices(actor, {
+      invoiceId: r.id,
+      counterInvoiceId: k.id,
+      amount: -k.gross,
+      date: "2025-10-15",
+      note: "berichtigt",
+    });
+    await zahle(r.id, bezahlt, "2025-11-05");
+    await u.invoices.reverseInvoiceSettlement(actor, ids[0]!, "2026-03-10", "aufgehoben");
+    return u.invoices.cancelInvoice(actor, r.id, "2026-03-10");
+  }
+
+  // Nach Aufhebung und Storno liegen mehrere Zeilen mit demselben Konto und Steuerschlüssel an der Rechnung.
   // 2025 sind 943,02 € auf den Rest von 979,08 € bezahlt (727,60 € zu 0 %, 211,33 € und 40,15 € Steuer): Steuer 38,67 €, zu 0 %
   // 700,80 €, zu 19 % die übrigen 203,55 €. Die Position mit B war da schon zurückgenommen und bekommt nichts, in beiden Rahmen.
   it.each(faelle)(
     "Verrechnung, Storno und Erstattung im Folgejahr, $kontenrahmen, $versteuerung",
     async (fall) => {
       await firma(u, fall);
-      const [a, b] = [await kostenstelle("A"), await kostenstelle("B")];
-      const r = await rechnung(
-        [
-          { netto: 72_760, satz: 0, kost1Id: a },
-          { netto: 37_512, satz: 1900, kost1Id: b },
-          { netto: 21_133, satz: 1900, kost1Id: null },
-        ],
-        "2025-10-01",
-      );
-      const k = await rechnung([{ netto: -37_512, satz: 1900, kost1Id: b }], "2025-10-10", r.id);
-      const { ids } = await u.invoices.settleInvoices(actor, {
-        invoiceId: r.id,
-        counterInvoiceId: k.id,
-        amount: -k.gross,
-        date: "2025-10-15",
-        note: "berichtigt",
-      });
-      await zahle(r.id, 94_302, "2025-11-05");
-      await u.invoices.reverseInvoiceSettlement(actor, ids[0]!, "2026-03-10", "aufgehoben");
-      const storno = await u.invoices.cancelInvoice(actor, r.id, "2026-03-10");
+      const storno = await verrechnetUndStorniert([72_760, 37_512, 21_133], 94_302);
       for (const teil of [60_526, 33_776]) await zahle(storno.id, -teil, "2026-03-12");
       const ergebnisse = await jeReihenfolge([2025, 2026]);
       expect(new Set(ergebnisse.map((e) => JSON.stringify(e.jeJahr))).size).toBe(1);
@@ -167,6 +189,67 @@ describe.skipIf(!testDatabaseUrl)("EÜR unabhängig von der Reihenfolge der Jour
     },
     60_000,
   );
+
+  // Storno und Aufhebung buchen bei Soll je eine Umbuchung auf die Rechnung, in einer Transaktion. 239,18 € auf den Rest von
+  // 275,25 € (203,20 € zu 0 %, 60,55 € und 11,50 € Steuer): Steuer 9,99 €, zu 0 % 176,57 €, zu 19 % 52,62 €. B ist zurückgenommen.
+  it.each(["SKR03", "SKR04"] as const)(
+    "Buchungen derselben Transaktion in der Reihenfolge ihrer Entstehung, %s",
+    async (kontenrahmen) => {
+      await firma(u, { kontenrahmen, versteuerung: "soll" });
+      await verrechnetUndStorniert([20_320, 7_771, 6_055], 23_918);
+      const ergebnisse = [];
+      for (const richtung of ["asc", "desc"] as const) {
+        await neueBuchungsIds(u, richtung);
+        ergebnisse.push(await stand(2025));
+      }
+      const erwartet = {
+        zeilen: { einnahmenSteuerpflichtig: 5_262, einnahmenSteuerfrei: 17_657, vereinnahmteUst: 999 },
+        kost1: { A: 17_657, ohne: 6_261 },
+      };
+      expect(ergebnisse).toEqual([erwartet, erwartet]);
+    },
+    60_000,
+  );
+
+  // Je zwei Zeilen, die sich nur in einem Merkmal unterscheiden; bei der Gruppierung entscheidet es, welche Gruppe vorn steht
+  it("lädt Zeilen, die sich nur in einem Merkmal unterscheiden, immer gleich", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    await rechnung([{ netto: 10_000, satz: 1900, kost1Id: null }], "2026-03-01");
+    const zeilen = [
+      ["8400", 0, 100, "USt19", null, null, null],
+      ["8300", 0, 100, "USt19", null, null, null],
+      ["8300", 0, 100, "USt7", null, null, null],
+      ["8300", 0, 100, "USt7", "A", null, null],
+      ["8300", 0, 100, "USt7", "B", null, null],
+      ["8300", 0, 100, "USt7", "B", "X", null],
+      ["8300", 0, 100, "USt7", "B", "Y", null],
+      ["8300", 0, 200, "USt7", "B", "Y", null],
+      ["8300", 100, 0, "USt7", "B", "Y", null],
+      ["8300", 200, 0, "USt7", "B", "Y", null],
+      ["8200", 0, 100, null, "A", null, 0],
+      ["8200", 0, 50, null, "B", null, 0],
+      ["8200", 0, 100, null, "A", null, 1],
+      ["8200", 0, 80, null, "B", null, 1],
+    ] as const;
+    await u.sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const [entry] = await tx`select id from journal_entries`;
+      await tx`delete from journal_lines`;
+      for (const [account, debit, credit, taxCode, kost1, kost2, gruppierung] of zeilen)
+        await tx`insert into journal_lines (entry_id, account, debit, credit, tax_code, kost1, kost2, euer_gruppierung)
+          values (${entry!.id}, ${account}, ${debit}, ${credit}, ${taxCode}, ${kost1}, ${kost2}, ${gruppierung})`;
+    });
+    const { buchungen } = await import("./euer-journal-buchungen.ts");
+    const { db } = await import("../../db/index.ts");
+    const geladen: unknown[][] = [];
+    for (const ordnung of ORDNUNGEN) {
+      await legeUm(u, ordnung);
+      geladen.push((await buchungen(db, undefined, true))[0]!.zeilen);
+    }
+    // Zwölf Zeilen: Die vier der Gruppierung ergeben zwei
+    expect(geladen[0]).toHaveLength(12);
+    expect(geladen).toEqual(ORDNUNGEN.map(() => geladen[0]));
+  });
 
   async function beleg(kontenrahmen: Kontenrahmen) {
     await firma(u, { kontenrahmen, versteuerung: "soll" });
