@@ -4121,8 +4121,15 @@
     {
       "idx": 588,
       "version": "7",
-      "when": 1798101597472,
-      "tag": "0588_easybank_dubletten",
+      "when": 1798100616261,
+      "tag": "0588_annual_submissions_betrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 589,
+      "version": "7",
+      "when": 1798107058340,
+      "tag": "0589_easybank_dubletten",
       "breakpoints": true
     }
   ]
