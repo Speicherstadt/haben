@@ -213,6 +213,19 @@ test("§ 35a EStG: Artikel mit Arbeitskosten setzt den Haken, die Vorschau nennt
   await expect(haken).toBeChecked();
   await expect(kosten(2)).toHaveText("Arbeit, Maschinen, Fahrt");
 
+  // „Teils Arbeit“ zählt nur den Anteil: 60 % von 31,00 €, dazu die Montage für 8,00 €, mit 19 % Umsatzsteuer (#3620)
+  await pickOption(kosten(1), "Teils Arbeit");
+  const anteil = page.getByLabel("Arbeitsanteil Position 1, Prozent oder Betrag je Einheit");
+  await anteil.fill("60 %");
+  await expect(vorschau).toContainText("Fahrtkosten von 31,65 €");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Entwurf gespeichert." })).toBeVisible();
+  await page.reload();
+  await warteAufHydrierung(page);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  await expect(kosten(1)).toHaveText("Teils Arbeit");
+  await expect(anteil).toHaveValue("60 %");
+
   // Ausschalten nimmt allen Positionen das Kennzeichen
   await haken.uncheck();
   await expect(kosten(2)).toHaveCount(0);
