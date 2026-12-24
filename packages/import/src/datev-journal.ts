@@ -228,10 +228,7 @@ function nichtUebernehmbar(b: DatevBooking, original: DatevBooking | null | unde
   if (original === null)
     return {
       grund: "Generalumkehr, aber die aufgehobene Buchung fehlt in der Auswahl.",
-      abhilfe: neuExportieren(
-        ausArchiv,
-        "Nimm den Stapel mit der ursprünglichen Buchung dazu, oder lass den Storno als normale Gegenbuchung exportieren.",
-      ),
+      abhilfe: neuExportieren(ausArchiv, "Nimm den Stapel mit der ursprünglichen Buchung dazu, oder lass den Storno als normale Gegenbuchung exportieren."),
     };
   if (!ausArchiv && (b.costCenter1 || b.costCenter2)) return { grund: "Kostenstellen übernimmt der Import nicht.", abhilfe: "Exportiere ohne Kostenstellen." };
   return null;
