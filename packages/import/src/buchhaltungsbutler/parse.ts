@@ -42,6 +42,7 @@ export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Konten
     return { year: jahr, dateFrom, dateTo, bookings: bookings.length, vouchers: items.length, files: fileCount(items), withoutReceipt };
   });
   const warnings: string[] = [];
+  if (files.ignored.length > 0) warnings.push(`Aus dem Export nicht gelesen: ${files.ignored.join(", ")}.`);
   if (skipped > 0) warnings.push(`${skipped} Dateien in Belege.zip gehören laut document.xml zu Buchungen außerhalb dieses Stapels und bleiben weg.`);
   const withoutNumber = vouchers.filter((item) => !item.voucher.number).length;
   if (withoutNumber > 0) warnings.push(`${withoutNumber} Belege haben keine Rechnungsnummer und sind nur über Kontakt und Datum suchbar.`);
