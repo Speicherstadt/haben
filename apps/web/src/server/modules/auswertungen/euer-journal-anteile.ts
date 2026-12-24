@@ -105,12 +105,15 @@ function restNachVerrechnungen(
   };
 }
 
-/** Mehrere Verrechnungen mit derselben Gegenrechnung als eine: einzeln gerundet wiche ihre Summe um einen Cent ab */
+/**
+ * Mehrere Verrechnungen mit derselben Gegenrechnung als eine: einzeln gerundet wiche ihre Summe um einen Cent ab. Höchstens deren
+ * ganzer Betrag: Hebst du eine auf und buchst sie mit früherem Datum neu, gibt es bis zum Tag der Aufhebung beide.
+ */
 function jeGegenrechnung(verrechnungen: readonly Verrechnung[]): Verrechnung[] {
   const je = new Map<string, Verrechnung>();
   for (const v of verrechnungen) {
     const gegen = v.gegen ?? v.id;
-    je.set(gegen, { ...v, betrag: (je.get(gegen)?.betrag ?? 0) + v.betrag });
+    je.set(gegen, { ...v, betrag: Math.min(Math.abs(v.gesamt), (je.get(gegen)?.betrag ?? 0) + v.betrag) });
   }
   return [...je.values()];
 }
