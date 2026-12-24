@@ -90,6 +90,7 @@ export {
 export { umgebuchteUst } from "./ust-umbuchung.ts";
 export {
   activeOpenings,
+  beginnDerBuecher,
   firstEntryBefore,
   lockOpenings,
   openingAfter,

@@ -54,6 +54,12 @@ Die Grenzen gelten ab 2025 (Viertes Bürokratieentlastungsgesetz); für Jahre bi
 
 Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor. Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG); dann rechnet Haben eine Tätigkeit im Vorjahr auf ein Jahr hoch, im Gründungsjahr gibt es keinen Vorschlag.
 
+Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrichtung.md#firmendaten), ohne Gründungsdatum mit der ersten Buchung:
+
+- **Älterer Betrieb:** Beginnen deine Buchungen mit einer [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) und fehlt das Gründungsdatum, gilt der Betrieb nicht als Neugründung. Eine stornierte Eröffnung zählt nicht, auch nicht als erste Buchung.
+- **Wechsel zur Bilanz:** Die Eröffnungsbilanz beim [Wechsel von der EÜR](einrichtung.md#gewinnermittlung-eür-oder-bilanz) ändert am Beginn nichts.
+- **Unvollständig:** Beginnen die Buchungen erst im Lauf des Vorjahres, obwohl du vorher schon tätig warst, kennt Haben nur einen Teil der Steuer. Der Vorschlag nennt den ersten Monat mit Buchungen; rechne die Steuer davor hinzu.
+
 Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung bestimmt, ob die Auswahl **Zeitraum** Monate oder Quartale zeigt, wann die Voranmeldung [fällig](fristen.md#welche-fristen) ist (der 10. nach Ablauf des Zeitraums, § 18 Abs. 1 UStG) und welche Monate die Umsatzsteuererklärung als fehlend meldet. **Befreit** heißt: keine Voranmeldung und keine Frist dafür.
 
 ### Wechsel des Zeitraums

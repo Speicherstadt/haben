@@ -140,6 +140,41 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
     // Im Gründungsjahr zählt die voraussichtliche Steuer, die Haben nicht kennt
     expect(suggestFrequency({ year: 2026, previousYearTax: null, firstActivity: "2026-03" })).toBeNull();
   });
+  it("Beginn erst nach dem Jahr: kein Vorschlag", () => {
+    expect(suggestFrequency({ year: 2027, previousYearTax: null, firstActivity: "2028-01" })).toBeNull();
+    // Buchungen vor dem Gründungsdatum: das Vorjahr war keine Tätigkeit, die sich hochrechnen ließe
+    expect(suggestFrequency({ year: 2026, previousYearTax: 300_000, firstActivity: "2027-03" })).toBeNull();
+  });
+
+  describe("Buchungen erst nach dem Beginn der Tätigkeit (#3892)", () => {
+    const unvollstaendig = "Unvollständig: In Haben stehen Buchungen erst ab Juli 2026. War davor Steuer angefallen, rechne sie hinzu.";
+    it("älterer Betrieb, in Haben ab Juli des Vorjahres: Vorschlag als unvollständig gekennzeichnet", () => {
+      const erwartet = { frequency: "vierteljaehrlich", reason: expect.stringContaining(unvollstaendig) };
+      expect(suggestFrequency({ year: 2027, previousYearTax: 380_000, firstActivity: "2019-04", firstEntry: "2026-07" })).toEqual(erwartet);
+      // Eröffnung mitten im Jahr (Wirtschaftsjahr ab Juli), Beginn unbekannt
+      expect(suggestFrequency({ year: 2027, previousYearTax: 380_000, firstActivity: null, firstEntry: "2026-07" })).toEqual(erwartet);
+    });
+    it("Gründung im Vorjahr vor der ersten Buchung: ab der Gründung hochgerechnet und unvollständig", () => {
+      // 3.000 € × 12 / 10 Monate = 3.600 €
+      const reason = suggestFrequency({ year: 2026, previousYearTax: 300_000, firstActivity: "2025-03", firstEntry: "2025-05" })?.reason;
+      expect(reason).toContain("(10 Monate): 3.600 €");
+      expect(reason).toContain("erst ab Mai 2025");
+    });
+    it("Buchungen ab Januar des Vorjahres, ab dem Beginn oder früher: vollständig", () => {
+      const vollstaendig = [
+        { year: 2027, firstActivity: "2019-04", firstEntry: "2026-01" },
+        { year: 2027, firstActivity: null, firstEntry: "2025-07" },
+        { year: 2026, firstActivity: "2025-09", firstEntry: "2025-09" },
+        { year: 2026, firstActivity: "2025-09", firstEntry: "2025-04" },
+      ];
+      for (const basis of vollstaendig) expect(suggestFrequency({ ...basis, previousYearTax: 380_000 })?.reason).not.toContain("Unvollständig");
+    });
+    it("monatlich nach Satz 4 hängt nicht an der Steuer: kein Hinweis", () => {
+      const reason = suggestFrequency({ year: 2027, previousYearTax: 10_000, firstActivity: "2026-03", firstEntry: "2026-07" })?.reason;
+      expect(reason).toContain("Tätigkeit 2026 aufgenommen");
+      expect(reason).not.toContain("Unvollständig");
+    });
+  });
 });
 
 /** Erster Buchungsmonat in den Tests, wo er keine Rolle spielt: vor allen Zeiträumen */
