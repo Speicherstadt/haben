@@ -18,6 +18,8 @@ export {
   MAX_ARCHIVE_SIZE,
   type ArchiveKind,
 } from "./archive.ts";
+export { postenSchluessel, uebernommenePosten } from "./datev-posten.ts";
+export { archivStapel, stapelTage } from "./datev-stapel.ts";
 export { datevAbschluss, type DatevAbschluss, type DatevVortrag } from "./datev-abschluss.ts";
 export { archivSearchParts, searchArchive, type ArchiveHit } from "./search.ts";
 export { backupArchive, exportFilename, exportYear, exportYears } from "./export.ts";

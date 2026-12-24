@@ -1,5 +1,16 @@
-import { istReverseChargeIn, kalenderjahr, type ReverseChargeIn } from "@haben/core";
-import { DatevParseError, datevJournal, type DatevRcBuchung, parseDatevBuchungsstapel, rcWomit } from "@haben/import";
+import { istReverseChargeIn, kalenderjahr, type Kontenrahmen, type ReverseChargeIn } from "@haben/core";
+import {
+  DatevParseError,
+  datevJournal,
+  type DatevJournal,
+  datevKennungen,
+  type DatevRcBuchung,
+  type DatevStack,
+  generalumkehrOriginale,
+  parseDatevBuchungsstapel,
+  problemText,
+  rcWomit,
+} from "@haben/import";
 import type { ExternalImport } from "./external-schema.ts";
 import { ExternalImportError } from "./external-validation.ts";
 
@@ -25,21 +36,63 @@ const MAX_JAHRE = 20;
 /** So viele Probleme nennt die Meldung, der Rest steht als Anzahl dahinter */
 const HOECHSTENS = 20;
 
-/**
- * Paket des JSON-Eingangs aus einem DATEV-Buchungsstapel, auch über mehrere Jahre: je Zeile eine Buchung
- * (`kind: "journal"`). Der Kontenrahmen kommt aus der Kopfzeile, sonst aus `kontenrahmen` (BuchhaltungsButler lässt das
- * Feld leer); das Anwenden prüft ihn gegen die Firmendaten.
- */
-export function datevPaket(bytes: Uint8Array, quelle: string, rc: RcFaelle = {}, kontenrahmen?: string): DatevPaket {
-  const stack = stapelLesen(bytes);
-  const rahmen = stack.header.kontenrahmen || kontenrahmen;
-  if (rahmen !== "SKR03" && rahmen !== "SKR04") throw new ExternalImportError("Der Stapel nennt keinen Kontenrahmen: --kontenrahmen SKR03 oder SKR04 angeben.");
-  if (stack.bookings.length > MAX_BUCHUNGEN)
+/** Ein Stapel der Auswahl, Buchungen und Kennungen aus einer Quelle */
+export interface StapelTeil {
+  stack: DatevStack;
+  quelle: string;
+  /** Ohne Angabe wie bei BuchhaltungsButler und der Befehlszeile (datevKennungen) */
+  kennungen?: ReadonlyMap<DatevStack["bookings"][number], string>;
+  /** Datei im Archiv, wenn die Kennungen nur Zeilen nennen */
+  archivdatei?: { datei: string; sha256: string };
+}
+
+export interface PaketOptionen {
+  rc?: RcFaelle;
+  /** Gilt, wenn die Kopfzeile keinen nennt (BuchhaltungsButler lässt das Feld leer); das Anwenden prüft ihn gegen die Firmendaten */
+  kontenrahmen?: string;
+  /** Kontenrahmen aus den Firmendaten: Weicht der Stapel ab, steht das unter den Problemen */
+  firma?: Kontenrahmen;
+  ausArchiv?: boolean;
+  vortragWeglassen?: (b: DatevStack["bookings"][number]) => boolean;
+}
+
+export interface DatevPakete extends Omit<DatevJournal, "entries"> {
+  /** Je Quelle ein Paket, ohne die Buchungen nach § 13b, deren Fall noch offen ist */
+  pakete: ExternalImport[];
+}
+
+/** Pakete des JSON-Eingangs aus DATEV-Buchungsstapeln, auch über mehrere Jahre: je Zeile eine Buchung (`kind: "journal"`) */
+export function datevPakete(teile: readonly StapelTeil[], optionen: PaketOptionen): DatevPakete {
+  const alle = teile.flatMap((t) => t.stack.bookings);
+  if (alle.length > MAX_BUCHUNGEN)
     throw new ExternalImportError("Der Stapel hat mehr als 10.000 Buchungen. Bitte je Jahr exportieren und nacheinander buchen, das älteste zuerst.");
-  zeitraumPruefen(stack.bookings);
-  const { entries, rc: rcBuchungen, probleme } = datevJournal(stack, { kontenrahmen: rahmen, rc });
-  if (probleme.length > 0) throw new ExternalImportError(`Der Stapel lässt sich so nicht buchen:\n${gekuerzt(probleme)}`);
-  return { paket: { version: 2, source: quelle, kontenrahmen: rahmen, entries }, rc: rcBuchungen };
+  zeitraumPruefen(alle);
+  // Über alle Stapel: Den Storno per Generalumkehr und die Buchung dazu liefert die Kanzlei oft in zwei Dateien
+  const originale = generalumkehrOriginale(alle);
+  const kennungen = new Map(teile.flatMap((t) => [...(t.kennungen ?? datevKennungen(t.stack))]));
+  const ergebnis: DatevPakete = { pakete: [], rc: [], probleme: [], ausgelassen: [], kostenstellen: [] };
+  const jeQuelle = new Map<string, ExternalImport>();
+  for (const { stack, quelle, archivdatei } of teile) {
+    const kontenrahmen = optionen.firma ?? (stack.header.kontenrahmen || optionen.kontenrahmen);
+    if (kontenrahmen !== "SKR03" && kontenrahmen !== "SKR04")
+      throw new ExternalImportError("Der Stapel nennt keinen Kontenrahmen: --kontenrahmen SKR03 oder SKR04 angeben.");
+    const { entries, ...rest } = datevJournal(stack, { ...optionen, kontenrahmen, kennungen, originale, archivdatei });
+    ergebnis.rc.push(...rest.rc);
+    ergebnis.probleme.push(...rest.probleme.map((p) => (p.buchung || !archivdatei ? p : { ...p, grund: `${archivdatei.datei}: ${p.grund}` })));
+    ergebnis.ausgelassen.push(...rest.ausgelassen);
+    ergebnis.kostenstellen.push(...rest.kostenstellen);
+    const paket = jeQuelle.get(quelle);
+    if (paket) paket.entries.push(...entries);
+    else jeQuelle.set(quelle, { version: 2, source: quelle, kontenrahmen, entries });
+  }
+  return { ...ergebnis, pakete: [...jeQuelle.values()] };
+}
+
+/** Ein Stapel als Paket, für die Befehlszeile: Probleme lehnen ihn ab */
+export function datevPaket(bytes: Uint8Array, quelle: string, rc: RcFaelle = {}, kontenrahmen?: string): DatevPaket {
+  const { pakete, rc: rcBuchungen, probleme } = datevPakete([{ stack: stapelLesen(bytes), quelle }], { rc, kontenrahmen });
+  if (probleme.length > 0) throw new ExternalImportError(`Der Stapel lässt sich so nicht buchen:\n${gekuerzt(probleme.map(problemText))}`);
+  return { paket: pakete[0]!, rc: rcBuchungen };
 }
 
 function zeitraumPruefen(bookings: readonly { date: string }[]): void {
@@ -63,7 +116,7 @@ export function offeneRcFaelleAblehnen(rc: readonly DatevRcBuchung[]): void {
   throw new ExternalImportError(`Der Stapel legt nicht jeden Fall des § 13b nahe:\n${gekuerzt(zeilen)}`);
 }
 
-function stapelLesen(bytes: Uint8Array) {
+export function stapelLesen(bytes: Uint8Array) {
   try {
     return parseDatevBuchungsstapel(bytes, { mehrereJahre: true });
   } catch (error) {

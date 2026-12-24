@@ -7,6 +7,9 @@ import {
   stapelJeWirtschaftsjahr,
   type DatevBooking,
   type DatevHeader,
+  datevFelder,
+  istGeneralumkehr,
+  stornierteFelder,
 } from "@haben/import";
 import { asc, inArray, sql } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
@@ -153,56 +156,20 @@ export function prepareArchiveFile(file: ArchiveFileInput, maxBytes = MAX_ARCHIV
   };
 }
 
-/**
- * Storno per Generalumkehr: „G“ oder „1“ in „Generalumkehr“ bzw. „Generalumkehr (GU)“ (DATEV-Format, Buchungsstapel,
- * Feld 118: https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch). Das ist
- * die Gegenbuchung, nicht dieselbe Buchung.
- */
-const generalReversal = (b: DatevBooking) =>
-  Object.entries(b.raw).some(([title, value]) => {
-    if (!title.startsWith("Generalumkehr")) return false;
-    const v = value.trim().toUpperCase();
-    return v === "1" || v === "G";
-  });
-
-/**
- * Felder, in denen zwei Buchungen übereinstimmen müssen, um dieselbe zu sein. Auch Kostenstellen und EU-Angaben: Eine
- * festgeschriebene Buchung, in der nur sie falsch sind, storniert die Kanzlei per Generalumkehr und bucht sie neu.
- */
-const sameFields = (b: DatevBooking) =>
-  [
-    b.date,
-    b.amount,
-    b.side,
-    b.currency,
-    b.account,
-    b.contraAccount,
-    b.buKey,
-    b.voucherField1,
-    b.voucherField2,
-    b.text,
-    b.costCenter1,
-    b.costCenter2,
-    b.euVatId,
-    b.euTaxRate ?? "",
-  ].join("\u0000");
-
 /** Ein Storno per Generalumkehr ist nie dieselbe Buchung wie eine ohne, auch wenn die Felder gleich sind */
-const bookingKey = (b: DatevBooking) => (generalReversal(b) ? `${sameFields(b)}\u0000GU` : sameFields(b));
+const bookingKey = (b: DatevBooking) => (istGeneralumkehr(b) ? `${datevFelder(b)}\u0000GU` : datevFelder(b));
 
 /**
- * Je stornierte Buchung, wie oft der Upload sie per Generalumkehr storniert. Der Storno steht in der Datei mit den
- * Feldern der stornierten Buchung und getauschtem Soll/Haben: So exportiert die Kanzlei aus DATEV, und so summiert
- * datevSalden ihn gegen das Original. Jeder Storno erklärt ein weiteres Vorkommen der Buchung in einem anderen Stapel:
- * Dann war der Beleg doppelt gebucht. Ein zweimal exportierter Zeitraum brächte auch den Storno zweimal und fällt daran
- * auf.
+ * Je stornierte Buchung, wie oft der Upload sie per Generalumkehr storniert. Jeder Storno erklärt ein weiteres
+ * Vorkommen der Buchung in einem anderen Stapel: Dann war der Beleg doppelt gebucht. Ein zweimal exportierter Zeitraum
+ * brächte auch den Storno zweimal und fällt daran auf.
  */
 function reversalsIn(items: readonly ArchiveItem[]): Map<string, number> {
   const reversals = new Map<string, number>();
   for (const item of items) {
     for (const booking of item.bookings) {
-      if (!generalReversal(booking)) continue;
-      const key = sameFields({ ...booking, side: booking.side === "S" ? "H" : "S" });
+      if (!istGeneralumkehr(booking)) continue;
+      const key = stornierteFelder(booking);
       reversals.set(key, (reversals.get(key) ?? 0) + 1);
     }
   }

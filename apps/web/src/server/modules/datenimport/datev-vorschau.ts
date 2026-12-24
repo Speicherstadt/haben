@@ -9,7 +9,7 @@ import {
   kz83WieGebucht,
   wirtschaftsjahrZu,
 } from "@haben/core";
-import { and, eq, gte, lt, lte, min, ne, or, sql } from "drizzle-orm";
+import { and, eq, gte, lt, lte, min, ne, notInArray, or, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { ledgerRangeDerFirma } from "../buchhaltung/index.ts";
 import { abschlussAusJournal, abschlussHinweise } from "../jahresabschluss/index.ts";
@@ -51,7 +51,7 @@ export interface StapelZahlen {
   hinweise: string[];
 }
 
-export async function stapelZahlen(tx: Tx, quelle: string, buchungen: readonly ExternalJournal[]): Promise<StapelZahlen> {
+export async function stapelZahlen(tx: Tx, quellen: readonly string[], buchungen: readonly ExternalJournal[]): Promise<StapelZahlen> {
   const company = await loadCompany(tx);
   const einstellung = wirtschaftsjahrEinstellung(company);
   const geschaeftsjahre = spanne(buchungen.map((e) => wirtschaftsjahrZu(e.date, einstellung).jahr));
@@ -71,7 +71,7 @@ export async function stapelZahlen(tx: Tx, quelle: string, buchungen: readonly E
     umsatzsteuer.push(steuerzahlen(jahr, quartale));
   }
   hinweise.push(
-    ...(await andereBuchungen(tx, quelle, geschaeftsjahre)),
+    ...(await andereBuchungen(tx, quellen, geschaeftsjahre)),
     ...(await gewinnermittlung(tx, company, geschaeftsjahre[0]!)),
     ...(await zahlungenAufForderungen(tx, company.kontenrahmen, buchungen)),
     ...erloeseOhneSchluessel(company.kontenrahmen, buchungen),
@@ -110,7 +110,7 @@ function steuerzahlen(jahr: number, quartale: readonly VatFigures[]): Umsatzsteu
 }
 
 /** Ein Jahr, in dem Haben schon selbst gebucht hat, enthielte denselben Vorgang vielleicht zweimal, etwa eine Bankbuchung */
-async function andereBuchungen(tx: Tx, quelle: string, jahre: readonly number[]): Promise<string[]> {
+async function andereBuchungen(tx: Tx, quellen: readonly string[], jahre: readonly number[]): Promise<string[]> {
   const e = schema.journalEntries;
   const x = schema.externalImports;
   const hinweise: string[] = [];
@@ -120,7 +120,7 @@ async function andereBuchungen(tx: Tx, quelle: string, jahre: readonly number[])
       .select({ n: sql<number>`count(*)::int` })
       .from(e)
       .leftJoin(x, eq(x.entryId, e.id))
-      .where(and(gte(e.date, from), lt(e.date, to), ne(e.sourceType, "eroeffnung"), or(sql`${x.id} is null`, ne(x.source, quelle))));
+      .where(and(gte(e.date, from), lt(e.date, to), ne(e.sourceType, "eroeffnung"), or(sql`${x.id} is null`, notInArray(x.source, [...quellen]))));
     const n = row?.n ?? 0;
     if (n > 0)
       hinweise.push(

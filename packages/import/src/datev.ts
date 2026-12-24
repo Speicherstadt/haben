@@ -224,7 +224,7 @@ const CONTRA_COLUMN = ["Gegenkonto (ohne BU-Schlüssel)", "Gegenkonto"];
 const REQUIRED = [AMOUNT_COLUMN, ["Soll/Haben-Kennzeichen"], ["Konto"], CONTRA_COLUMN, ["Belegdatum"]];
 
 /** Leser je Spalte des Buchungsstapels, nach den normalisierten Spaltenüberschriften */
-function columnReaders(names: string[]) {
+export function columnReaders(names: string[]) {
   const col = (...candidates: string[]) => {
     const i = columnIndex(names, ...candidates);
     return (fields: string[]) => (i < 0 ? "" : (fields[i] ?? "").trim());

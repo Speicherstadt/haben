@@ -9,13 +9,15 @@ import {
   type Kontenrahmen,
   wirtschaftsjahrZu,
 } from "@haben/core";
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { lockCash } from "../bank/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { kleinunternehmerHistory, loadCompany, versteuerungForYear, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
-import { entryHash, importInTx, importPayloadHash, lockSource, type ExternalImportResult, type UebernommenerVorgang } from "./external-import.ts";
+import { schonGebuchteAblehnen, uebernommeneAblehnen } from "./datev-doppelt.ts";
+import { buchungName, nennen } from "./datev-name.ts";
+import { entryHash, importInTx, lockSource, type ExternalImportResult, type UebernommenerVorgang } from "./external-import.ts";
 import type { ExternalImport, ExternalImportEntry, ExternalJournal } from "./external-schema.ts";
 import { ExternalImportError, validateExternalImport } from "./external-validation.ts";
 
@@ -24,9 +26,6 @@ import { ExternalImportError, validateExternalImport } from "./external-validati
  * machte oder schon gemeldet ist, lehnt Haben ab. Geprüft werden nur neue Buchungen, damit ein zweiter Lauf derselben Datei
  * nach dem Abschluss des Jahres weiter „schon übernommen“ meldet.
  */
-
-/** So viele Buchungen oder Zeiträume nennt eine Meldung */
-const HOECHSTENS = 5;
 
 type GeprueftesPaket = Awaited<ReturnType<typeof validateExternalImport>>;
 
@@ -54,7 +53,8 @@ export async function bucheDatevPaket(tx: Tx, geprueft: GeprueftesPaket): Promis
     await lockCash(tx);
     await tx.execute(sql`select haben_lock_audit_chain()`);
   }
-  await schonGebuchteAblehnen(tx, parsed.source, neu);
+  await schonGebuchteAblehnen(tx, parsed.source, buchungen, neu);
+  await uebernommeneAblehnen(tx, parsed.kontenrahmen, neu);
   await steuerAblehnen(tx, parsed.kontenrahmen, neu);
   await gemeldeteAblehnen(tx, neu);
   await vorAbgeschlossenenAblehnen(tx, neu);
@@ -73,51 +73,12 @@ function gleichBisAufBeleglink(paket: ExternalImport, entry: ExternalImportEntry
     if (entryHash(paket, wieGebucht) === alt.payloadHash) return true;
   }
   throw new ExternalImportError(
-    `Buchung ${entry.externalId} ist endgültig gebucht und weicht von diesem Export ab, etwa bei Betrag, Konto oder Fall des § 13b. Haben ändert sie nicht mehr. Stimmt die Buchung nicht, korrigiere sie mit einer manuellen Buchung.`,
+    `Buchung ${entry.kind === "journal" ? buchungName(entry) : entry.externalId} ist endgültig gebucht und weicht von diesem Export ab, etwa bei Betrag, Konto oder Fall des § 13b. Haben ändert sie nicht mehr. Stimmt die Buchung nicht, korrigiere sie mit einer manuellen Buchung.`,
   );
 }
 
 const datevEvidenz = (entry: ExternalImportEntry) =>
   entry.kind === "journal" ? (entry.evidence as { datev?: Record<string, unknown> } | null | undefined)?.datev : undefined;
-
-const nennen = (liste: readonly string[]) =>
-  liste.length > HOECHSTENS ? `${liste.slice(0, HOECHSTENS).join(", ")} und ${liste.length - HOECHSTENS} weitere` : liste.join(", ");
-
-const ohneJahr = (externalId: string) => externalId.replace(/^\d{4}\//, "");
-
-/**
- * Dieselbe Buchung unter anderem Namen stünde sonst zweimal im Journal: unter einer anderen Quelle (`--quelle` ist frei
- * wählbar) oder mit einem anderen Jahr in der Kennung, wenn bei abweichendem Wirtschaftsjahr ein Teilzeitraum erst im
- * folgenden Kalenderjahr beginnt. Verglichen wird, was gebucht ist: Beleglink und Fall des § 13b können sich unterscheiden.
- */
-async function schonGebuchteAblehnen(tx: Tx, source: string, neu: readonly ExternalJournal[]): Promise<void> {
-  if (neu.length === 0) return;
-  const x = schema.externalImports;
-  const gebucht = await tx
-    .select({ source: x.source, externalId: x.externalId, payload: x.payload })
-    .from(x)
-    .where(
-      and(
-        eq(x.kind, "journal"),
-        inArray(
-          sql`regexp_replace(${x.externalId}, '^[0-9]{4}/', '')`,
-          neu.map((e) => ohneJahr(e.externalId)),
-        ),
-      ),
-    );
-  const inhalt = (externalId: string, { date, lines }: Pick<ExternalJournal, "date" | "lines">) =>
-    importPayloadHash([ohneJahr(externalId), date, lines.map((z) => [z.account, z.debit, z.credit])]);
-  const neue = new Set(neu.map((e) => inhalt(e.externalId, e)));
-  const doppelt = gebucht.filter((r) => neue.has(inhalt(r.externalId, r.payload as unknown as ExternalJournal)));
-  if (doppelt.length === 0) return;
-  const andere = doppelt.find((r) => r.source !== source);
-  const liste = nennen(doppelt.map((r) => r.externalId));
-  throw new ExternalImportError(
-    andere
-      ? `Diese Buchungen stehen schon unter der Quelle „${andere.source}“ im Journal: ${liste}. Ein zweites Mal gebucht, zählten sie doppelt.`
-      : `Diese Buchungen stehen schon mit einem anderen Jahr in der Kennung im Journal: ${liste}. Ein zweites Mal gebucht, zählten sie doppelt. Exportiere ab dem Beginn des Wirtschaftsjahres oder nur den Zeitraum, der noch fehlt.`,
-  );
-}
 
 const RC_CODES: ReadonlySet<string> = new Set(Object.values(REVERSE_CHARGE_IN).map((f) => f.code));
 
@@ -133,18 +94,18 @@ async function steuerAblehnen(tx: Tx, kontenrahmen: Kontenrahmen, neu: readonly 
   const eigeneSteuer = alsKleinunternehmer.filter((e) => e.lines.every((z) => z.taxCode === null || RC_CODES.has(z.taxCode)));
   if (alsKleinunternehmer.length > 0 && eigeneSteuer.length === alsKleinunternehmer.length)
     throw new ExternalImportError(
-      `Als Kleinunternehmer schuldest du die Steuer nach § 13b UStG, aber ohne Vorsteuerabzug. Der Stapel zieht sie als Vorsteuer wieder ab, so übernimmt Haben ihn nicht: ${nennen(eigeneSteuer.map((e) => e.externalId))}. Erfasse diese Rechnungen als Belege.`,
+      `Als Kleinunternehmer schuldest du die Steuer nach § 13b UStG, aber ohne Vorsteuerabzug. Der Stapel zieht sie als Vorsteuer wieder ab, so übernimmt Haben ihn nicht: ${nennen(eigeneSteuer.map(buchungName))}. Erfasse diese Rechnungen als Belege.`,
     );
   if (alsKleinunternehmer.length > 0)
     throw new ExternalImportError(
-      `Laut Firmendaten bist du Kleinunternehmer, der Stapel bucht aber Umsatz- oder Vorsteuer: ${nennen(alsKleinunternehmer.map((e) => e.externalId))}. Bitte zuerst die Firmendaten prüfen.`,
+      `Laut Firmendaten bist du Kleinunternehmer, der Stapel bucht aber Umsatz- oder Vorsteuer: ${nennen(alsKleinunternehmer.map(buchungName))}. Bitte zuerst die Firmendaten prüfen.`,
     );
   const istJahre = new Set<number>();
   for (const jahr of new Set(neu.map((e) => kalenderjahr(e.date)))) if ((await versteuerungForYear(jahr, tx)) === "ist") istJahre.add(jahr);
   const aufZiel = neu.filter((e) => istJahre.has(kalenderjahr(e.date)) && umsatzAufZiel(kontenrahmen, e.lines));
   if (aufZiel.length > 0)
     throw new ExternalImportError(
-      `Bei Ist-Versteuerung lassen sich Umsätze über ein Debitorenkonto nicht übernehmen: ${nennen(aufZiel.map((e) => e.externalId))}. Sie zählen erst mit der Zahlung, und der Stapel sagt nicht, welche Zahlung zu welchem Umsatz gehört. In der Voranmeldung fehlten sie. Gebucht wird nichts; archivieren lässt sich der Export trotzdem.`,
+      `Bei Ist-Versteuerung lassen sich Umsätze über ein Debitorenkonto nicht übernehmen: ${nennen(aufZiel.map(buchungName))}. Sie zählen erst mit der Zahlung, und der Stapel sagt nicht, welche Zahlung zu welchem Umsatz gehört. In der Voranmeldung fehlten sie. Gebucht wird nichts; archivieren lässt sich der Export trotzdem.`,
     );
 }
 
@@ -185,7 +146,7 @@ async function vorAbgeschlossenenAblehnen(tx: Tx, neu: readonly ExternalJournal[
     .orderBy(c.year);
   const letztes = abgeschlossen.at(-1)?.year;
   if (letztes === undefined) return;
-  const davor = neu.filter((_, i) => jahre[i]! <= letztes).map((e) => e.externalId);
+  const davor = neu.filter((_, i) => jahre[i]! <= letztes).map(buchungName);
   throw new ExternalImportError(
     `Das Geschäftsjahr ${nennen(abgeschlossen.map((r) => String(r.year)))} ist schon abgeschlossen. Buchungen in ein früheres Jahr änderten über den Vortrag seine Bilanz: ${nennen(davor)}. Gebucht wird nichts; archivieren lässt sich der Export trotzdem.`,
   );
