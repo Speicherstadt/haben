@@ -110,6 +110,24 @@ describe("BalanceChart: Vergleichskurve (#2539)", () => {
     expect(mit).toContain("-10.000 €");
   });
 
+  it("gibt die Vergleichskurve an die Beschriftung der Grenze weiter", () => {
+    const markup = renderToStaticMarkup(
+      createElement(BalanceChart, {
+        title: "Liquiditätsvorschau",
+        from: "2026-11-20",
+        to: "2026-12-20",
+        start: 1_000_000,
+        points: [punkt("2026-12-05", 900_000)],
+        grenze: { value: 500_000, label: "Mindestbestand" },
+        vergleich: { points: [punkt("2026-12-05", 520_000)], name: "Im Szenario", basis: "Ohne Szenario" },
+      }),
+    );
+    // Über der Linie läge die Beschriftung auf der Vergleichskurve, also steht sie darunter
+    const linie = Number(/y1="([^"]+)"[^>]*class="grenze"/.exec(markup)![1]);
+    const text = Number(/y="([^"]+)"[^>]*class="tick grenze-label"/.exec(markup)![1]);
+    expect(text).toBeGreaterThan(linie);
+  });
+
   it("weicht mit der Beschriftung der Grenze auch der Vergleichskurve aus", () => {
     expect(
       grenzeLabelSeite(

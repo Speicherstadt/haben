@@ -177,6 +177,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Konten und offene Poste
     for (const ueberfaellige of [true, false]) {
       const posten = await offene.offenePostenPosten(k, { ueberfaellige });
       expect(posten.map((p) => [p.betrag, p.richtung])).toEqual([[119_000, "aus"]]);
+      // Ein Szenario verschiebt Zahlungen des Kunden, nicht die Erstattung an ihn (#2539)
+      expect(posten[0]).not.toHaveProperty("kunde");
     }
   }, 30_000);
 

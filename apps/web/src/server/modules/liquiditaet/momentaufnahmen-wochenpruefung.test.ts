@@ -15,9 +15,13 @@ vi.mock(import("./vorschau.ts"), async (importOriginal) => {
 
 describe.skipIf(!testDatabaseUrl)("Momentaufnahmen: Wochenprüfung (Postgres)", () => {
   let sql: postgres.Sql;
+  let runDueMomentaufnahme: typeof import("./index.ts").runDueMomentaufnahme;
+  let liquiditaetsvorschau: typeof import("./vorschau.ts").liquiditaetsvorschau;
 
   beforeAll(async () => {
     sql = await setupTestDb();
+    ({ runDueMomentaufnahme } = await import("./index.ts"));
+    ({ liquiditaetsvorschau } = await import("./vorschau.ts"));
   }, 60_000);
 
   afterAll(async () => {
@@ -26,8 +30,6 @@ describe.skipIf(!testDatabaseUrl)("Momentaufnahmen: Wochenprüfung (Postgres)", 
 
   it("rechnet die Vorschau nur einmal je Woche", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { runDueMomentaufnahme } = await import("./index.ts");
-    const { liquiditaetsvorschau } = await import("./vorschau.ts");
     const [giro] = await sql<
       { id: string }[]
     >`insert into bank_accounts (name, purpose, iban) values ('Giro', 'geschaeft', 'DE02100100100006820101') returning id`;
@@ -35,5 +37,5 @@ describe.skipIf(!testDatabaseUrl)("Momentaufnahmen: Wochenprüfung (Postgres)", 
       values (${giro!.id}, 'g.csv', ${"0".repeat(64)}, 'camt', '2026-11-01', '2026-11-15', 1000000, 1, 0)`;
     for (const tag of ["2026-11-16", "2026-11-16", "2026-11-18", "2026-11-22"]) await runDueMomentaufnahme(tag);
     expect(liquiditaetsvorschau).toHaveBeenCalledTimes(1);
-  });
+  }, 60_000);
 });

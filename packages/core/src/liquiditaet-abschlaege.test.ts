@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { abschlagPosten, type AbschlagEntwurf, type AbschlagPlan, type AbschlagRegeln, type AbschlagZeile } from "./liquiditaet-abschlaege.ts";
+import { ALLE_KUNDEN, verschiebePosten } from "./liquiditaet-szenario.ts";
 
 // Freitag, 20.11.2026
 const HEUTE = "2026-11-20";
@@ -144,6 +145,15 @@ describe("Abschläge aus dem Zahlungsplan", () => {
   it("nennt einen festen Betrag ohne Prozent im Text", () => {
     const zeilen = [{ ...zeile("Anzahlung", 0), share: { kind: "betrag" as const, value: 100_000 }, gross: 119_000, tax: 19_000 }, rest()];
     expect(abschlagPosten(plan(zeilen), regeln()).posten[0]).toMatchObject({ text: "1. Anzahlung · AN-2026-004 · Muster GmbH", betrag: 119_000 });
+  });
+
+  it.each([
+    ["per Lastschrift: bleibt", true, "2026-12-01"],
+    ["per Überweisung: 30 Tage später", false, "2026-12-31"],
+  ])("Szenario „Kunde zahlt später“ (#2539), Abschlag %s", (_, lastschrift, erwartet) => {
+    const zeilen = [zeile("Anzahlung", 30, { status: "entwurf", entwurf: entwurf({ lastschrift }) })];
+    const { posten } = abschlagPosten(plan(zeilen, { kundeId: "k1" }), regeln());
+    expect(verschiebePosten(posten, { kunde: ALLE_KUNDEN, tage: 30 }, null).map((p) => p.datum)).toEqual([erwartet]);
   });
 
   describe("Umsatzsteuer", () => {
