@@ -232,8 +232,8 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
   );
 
   /**
-   * Die Umsatzsteuer der Korrektur, wie ältere Versionen sie gebucht haben: v0.19 teilte die Summe je Satz nach den Erlösen, v0.18
-   * buchte sie ohne KOST1. `teile` je KOST1, Haben minus Soll, zu 19 %.
+   * Die Umsatzsteuer der Korrektur, wie v0.19 sie gebucht hat: die Summe je Satz nach den Erlösen geteilt. `teile` je KOST1, Haben
+   * minus Soll, zu 19 %. Ältere Versionen kennen an Rechnungen keine KOST1.
    */
   const frueherGebucht = (korrekturId: string, teile: Record<string, number>) =>
     u.sql.begin((tx) =>
@@ -248,13 +248,12 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
         }
       }),
     );
-  const FRUEHER: { version: string; alt: Position; neu: Position[]; teile: Record<string, number> }[] = [
-    { version: "v0.19, nur umgehängt", alt: OHNE, neu: NACHGETRAGEN, teile: {} },
-    { version: "v0.19, mit Nachlass", alt: FAST[0]!.ohne, neu: [minus(FAST[0]!.ohne), FAST[0]!.neu], teile: { PV: 95_023, ohne: -95_214 } },
-    { version: "v0.18, mit Nachlass", alt: FAST[0]!.ohne, neu: [minus(FAST[0]!.ohne), FAST[0]!.neu], teile: { ohne: -191 } },
+  const FRUEHER: { name: string; alt: Position; neu: Position[]; teile: Record<string, number> }[] = [
+    { name: "nur umgehängt", alt: OHNE, neu: NACHGETRAGEN, teile: {} },
+    { name: "mit Nachlass", alt: FAST[0]!.ohne, neu: [minus(FAST[0]!.ohne), FAST[0]!.neu], teile: { PV: 95_023, ohne: -95_214 } },
   ];
   it.each(FAELLE.flatMap((fall) => FRUEHER.map((frueher) => ({ ...fall, ...frueher }))))(
-    "$kontenrahmen/$versteuerung, Leistung $leistung: Storno einer Korrektur aus $version",
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Storno einer Korrektur aus v0.19, $name",
     async (fall) => {
       await firma(fall);
       const id = await rechnung([PV, fall.alt, SIEBEN]);

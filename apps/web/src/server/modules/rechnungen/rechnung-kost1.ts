@@ -192,7 +192,7 @@ async function istVonKorrektur(q: Db | Tx, id: string): Promise<boolean> {
 
 /**
  * Wie die Buchung des Belegs die Steuer je KOST1 trägt, wenn er eine Korrektur ist oder eine storniert (invoicePosting): Das Storno
- * gleicht aus, was die Korrektur gebucht hat, auch wenn eine ältere Version die Steuer anders oder gar nicht geteilt hat. Hat die
+ * gleicht aus, was die Korrektur gebucht hat, auch wenn eine ältere Version die Steuer anders geteilt hat. Hat die
  * Korrektur nicht selbst gebucht, etwa beim Bilanzplan, passt die Summe nicht, und es teilt wie jede Rechnung.
  */
 export async function steuerDerKorrektur(
