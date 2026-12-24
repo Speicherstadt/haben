@@ -107,6 +107,8 @@ export interface Verrechnung {
   gesamt: number;
   /** Verrechneter Betrag, positiv */
   betrag: number;
+  /** Tag der Verrechnung bzw. ihrer Aufhebung */
+  date: string;
   position: number;
 }
 
@@ -121,11 +123,11 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
   const result = new Map<string, Verrechnung[]>();
   if (invoiceIds.length === 0) return result;
   const s = schema.invoiceSettlements;
-  const zeilen: { id: string; invoiceId: string; counterInvoiceId: string; amount: number; reversesId: string | null }[] = [];
+  const zeilen: { id: string; date: string; invoiceId: string; counterInvoiceId: string; amount: number; reversesId: string | null }[] = [];
   for (const block of bloecke([...new Set(invoiceIds)]))
     zeilen.push(
       ...(await q
-        .select({ id: s.id, invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount, reversesId: s.reversesId })
+        .select({ id: s.id, date: s.date, invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount, reversesId: s.reversesId })
         .from(s)
         .where(inArray(s.invoiceId, block))),
     );
@@ -150,9 +152,9 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
     gebucht.map((b) => b.id),
   );
   const gegen = await buchungenJe(q, "invoice", [...new Set(offen.map((z) => z.counterInvoiceId))], { mitKostenstellen });
-  const stelle = (id: string) => {
+  const wann = ({ id, date }: { id: string; date: string }) => {
     const buchung = gebucht.find((b) => b.sourceId === id);
-    return buchung ? (position.get(buchung.id) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+    return { date: buchung?.date ?? date, position: (buchung && position.get(buchung.id)) ?? Number.MAX_SAFE_INTEGER };
   };
   for (const z of offen) {
     const gegenbuchungen = gegen.get(z.counterInvoiceId) ?? [];
@@ -169,10 +171,10 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
       zeilen: alle.filter((x) => !offenerPosten(kontenrahmen, x)),
       gesamt,
       betrag: z.amount,
-      position: stelle(z.id),
+      ...wann(z),
     };
     liste.push(v);
-    for (const a of aufhebungen.filter((x) => x.reversesId === z.id)) liste.push({ ...v, id: a.id, hebtAuf: z.id, position: stelle(a.id) });
+    for (const a of aufhebungen.filter((x) => x.reversesId === z.id)) liste.push({ ...v, id: a.id, hebtAuf: z.id, ...wann(a) });
     result.set(z.invoiceId, liste);
   }
   return result;

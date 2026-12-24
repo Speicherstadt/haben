@@ -67,6 +67,7 @@ it.skipIf(!testDatabaseUrl)("verrechnet eine Korrektur mit eindeutig belegter Ko
         {
           id: "verrechnung",
           kontenrahmen: "SKR03",
+          date: "2026-01-02",
           position: 1,
           gesamt: -10_000,
           betrag: 10_000,

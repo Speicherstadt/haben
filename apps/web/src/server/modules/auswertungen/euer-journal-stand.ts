@@ -61,20 +61,13 @@ export function umhaengungGetrennt(z: Zeile): Zeile[] {
   ];
 }
 
-/** Hängt mehr um, als sie mindert */
-const haengtVorAllemUm = (z: Zeile) => (z.kostenanteile ?? []).reduce((summe, t) => summe + Math.abs(t.betrag), 0) > 3 * Math.abs(z.debit - z.credit);
-
-/**
- * `anteile` je Zeile nach deren Kostenstellen, wenn `betrag` ausgeglichen ist. Hängt eine Korrektur vor allem um, zählt das nach
- * dem erstatteten Teil, wie nach einer Verrechnung: Am gerundeten Anteil hinge es an einem Cent, aus 0,01 € von 0,04 € würde ein
- * Viertel. Rechnungen, auch ihr Rest nach Verrechnungen, verteilen sich weiter nach dem Anteil.
- */
-const kostenBei = ({ zeilen, gesamt, umgehaengt }: Rahmen, betrag: number, anteile: readonly number[]): Kostenanteile =>
-  zeilen.map((z, i) => {
-    const teile = gesamt < 0 && !umgehaengt && haengtVorAllemUm(z) ? umhaengungGetrennt(z) : [z];
-    const kosten = teile.map((teil) => euerKostenanteile(teil.kostenanteile, anteile[i]!) ?? saldierterKostenstand(teil.kostenanteile, gesamt, betrag));
-    return kosten.reduce((summe, k) => kostenZusammen(summe, k), undefined) ?? [{ kost1: null, kost2: null, betrag: anteile[i]! }];
-  });
+/** `anteile` je Zeile nach deren Kostenstellen, wenn `betrag` ausgeglichen ist */
+const kostenBei = (rahmen: Rahmen, betrag: number, anteile: readonly number[]): Kostenanteile =>
+  rahmen.zeilen.map(
+    (z, i) =>
+      euerKostenanteile(z.kostenanteile, anteile[i]!) ??
+      saldierterKostenstand(z.kostenanteile, rahmen.gesamt, betrag) ?? [{ kost1: null, kost2: null, betrag: anteile[i]! }],
+  );
 
 /** Anteil an den Zeilen, wenn `betrag` ausgeglichen ist */
 export function standBei(kr: Kontenrahmen, rahmen: Rahmen, betrag: number, herkunft: "importZahlung" | "sonst", mitKosten: boolean): Stand {
