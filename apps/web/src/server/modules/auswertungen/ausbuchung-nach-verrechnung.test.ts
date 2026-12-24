@@ -14,13 +14,15 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer Verrechnung (Postgres, 
   const { beleg, rechnung, korrektur, verrechne, zahle, kennzahlen, nichtFaellig, einnahmen, gesamtumsatz } = neuerSatz(u);
 
   /** 1.000,00 € zu 19 % und 100,00 € zu 7 %; die Korrektur nimmt die zweite Position zurück (#877) */
-  async function ohneNeuenSatz(): Promise<string> {
+  async function ohneNeuenSatz(angaben?: { serviceFrom: string; serviceTo: string }): Promise<string> {
     const id = await beleg(
       [
         { netto: 100_000, satz: 1900 },
         { netto: 10_000, satz: 700 },
       ],
       "2026-09-01",
+      undefined,
+      angaben,
     );
     await zahle(id, 59_500, "2026-09-05");
     await verrechne(id, await beleg([{ netto: -10_000, satz: 700 }], "2026-09-10", id), 10_700);
@@ -53,7 +55,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer Verrechnung (Postgres, 
     // 1.100,00 / 197,00 € minus Skonto 5,95 / 1,07 €
     { name: "neuer Satz 7 %", anlegen: mitNeuemSatz, rest: 129_700, entgelt: 109_405, ust: 19_593 },
     // 1.000,00 / 190,00 € minus Skonto 5,90 / 1,12 €
-    { name: "ohne neuen Satz (#877)", anlegen: ohneNeuenSatz, rest: 119_000, entgelt: 99_410, ust: 18_888 },
+    { name: "ohne neuen Satz (#877)", anlegen: () => ohneNeuenSatz(), rest: 119_000, entgelt: 99_410, ust: 18_888 },
   ];
 
   it.each(FAELLE.flatMap((fall) => (["ist", "soll"] as const).map((versteuerung) => ({ ...fall, versteuerung }))))(
@@ -65,6 +67,18 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer Verrechnung (Postgres, 
       expect(await gemeldet()).toEqual({ entgelt, ust });
       expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: entgelt, vereinnahmteUst: ust });
       expect(await gesamtumsatz()).toBe(entgelt);
+    },
+    60_000,
+  );
+
+  it.each(["SKR03", "SKR04"] as const)(
+    "%s/ist: auch mit Leistungsdatum, dann bucht der Anzahlungsplan die Umsatzsteuer",
+    async (kontenrahmen) => {
+      await firma(u, { kontenrahmen, versteuerung: "ist" });
+      await skontoDannRest(await ohneNeuenSatz({ serviceFrom: "2026-08-01", serviceTo: "2026-08-31" }), 119_000);
+      expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+      expect(await gemeldet()).toEqual({ entgelt: 99_410, ust: 18_888 });
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 99_410, vereinnahmteUst: 18_888 });
     },
     60_000,
   );

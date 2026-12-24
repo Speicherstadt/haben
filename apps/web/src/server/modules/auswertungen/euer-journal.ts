@@ -11,6 +11,7 @@ import { importAnteile } from "./euer-import.ts";
 import { dazu, type EuerLauf, type Verrechnung, wirkung, wirkungVerrechnung, type Ziel } from "./euer-journal-wirkung.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 import { rechnungenVorWechsel } from "./regel-vor-wechsel.ts";
+import { stornosNachVerrechnung } from "../rechnungen/index.ts";
 
 /*
  * EÜR aus dem Journal (#542, Schritt 5b), als Schattenrechnung neben euerForYear. Eine Buchung ohne Forderungen und
@@ -134,7 +135,10 @@ export async function euerAusJournal(
   );
 
   // Was die Zahlungen ausgleichen, gesammelt für alle Rechnungen und Belege des Jahres statt je Posten (#542, Schritt 9)
-  const rechnungIds = [...new Set([...zielVon.values()].flatMap((z) => (z.invoiceId ? [z.invoiceId] : [])))];
+  const ausgeglichen = [...new Set([...zielVon.values()].flatMap((z) => (z.invoiceId ? [z.invoiceId] : [])))];
+  // Die Erstattung auf ein Storno richtet sich nach den Zahlungen auf die Rechnung, auch aus anderen Jahren (#3862)
+  const stornierteVon = new Map([...(await stornosNachVerrechnung(ausgeglichen, q))].map(([storno, { rechnung }]) => [storno, rechnung]));
+  const rechnungIds = [...new Set([...ausgeglichen, ...stornierteVon.values()])];
   // Verrechnungen des Jahres (#274): Sie wirken wie Zahlungen auf beide Belege, auch wenn in dem Jahr keine Zahlung sie ausgleicht
   const verrechnet = await verrechnungenImJahr(q, year);
   const einfacheBelege = [...zielVon.values()].flatMap((z) => (!z.invoiceId && z.documentId ? [z.documentId] : []));
@@ -175,6 +179,7 @@ export async function euerAusJournal(
     gebuchtVon,
     ausgleicheVon,
     verrechnungenVon,
+    stornierteVon,
     nebenbuchVon,
     anlagen,
     anlagenverkaeufe: await anlagenverkaeufe(q, rechnungIds),

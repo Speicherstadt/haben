@@ -296,11 +296,30 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     await beleg([{ netto: -20_000, satz: 1900 }], "2026-09-20", id);
     const ausbuchen = (date: string) => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date });
     await wieFrueher(() => ausbuchen("2026-10-05"));
-    expect(await genannt()).toHaveLength(2);
+    // Ausgebucht sind 1.059,00 €; neu gebucht tragen sie 800,00 € und 100,00 €. Der Abgleich rechnet ohne die offene Korrektur
+    expect(await genannt()).toEqual([
+      { zeitraum: "2026-10", posten: posten("Ausbuchung", 19), journal: 88_992, quelle: 81_650 },
+      { zeitraum: "2026-10", posten: posten("Ausbuchung", 7), journal: 0, quelle: 8_165 },
+    ]);
     const [alteAusbuchung] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
     await u.bank.reverseWriteOff(actor, alteAusbuchung!.id, "2026-11-05");
     await ausbuchen("2026-11-05");
     expect(await genannt()).toEqual([]);
+  }, 60_000);
+
+  it("Ist: Nach dem Storno wird die alte Zahlung genannt, bis sie ganz erstattet ist", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const id = await rechnung();
+    const verrechnung = await verrechne(id, await korrektur(id));
+    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-10", "Auftrag geplatzt");
+    const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
+    await zahle(storno.id, -30_000, "2026-10-12");
+    expect(await genannt()).toHaveLength(2);
+    await zahle(storno.id, -34_850, "2026-10-13");
+    expect(await genannt()).toEqual([]);
+    expect(await kennzahlen(10)).toEqual(NICHTS);
+    expect(await einnahmen()).toEqual({});
   }, 60_000);
 
   it("Ist: alte Zahlung und Ausbuchung auf eine Rechnung mit Leistungsdatum werden nicht genannt, ihre Umsatzsteuer bucht der Anzahlungsplan", async () => {

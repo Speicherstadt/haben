@@ -79,17 +79,38 @@ export async function rechnungKost1Gewichte(
   return auchOhneKost1 || [...gewichte.values()].some((g) => g.some(({ kost1 }) => kost1)) ? gewichte : new Map();
 }
 
+/** Bemessungsgrundlage je Satz und KOST1, wie die Zahlungen auf eine Rechnung sie bei Ist gebucht haben (istZahlungsanteil) */
+async function zahlungsKost1Gewichte(q: Db | Tx, invoiceId: string): Promise<Map<BasisPoints, Kost1Betrag[]>> {
+  const gruppe = await invoicePaymentGroup(invoiceId, q);
+  const rows = await q.execute<{ tax_code: string; kost1: string | null; betrag: string }>(sql`
+    select l.tax_code, l.kost1, sum(l.basis)::bigint as betrag
+      from journal_lines l
+      join journal_entries e on e.id = l.entry_id
+     where l.tax_code is not null and l.basis is not null
+       and ((e.source_type = 'allocation' and e.source_id in (select id from allocations where invoice_id in ${gruppe}))
+         or (e.source_type = 'kasse' and e.source_id in (select id from cash_entries where invoice_id in ${gruppe})))
+     group by l.tax_code, l.kost1`);
+  const gewichte = new Map<BasisPoints, Kost1Betrag[]>();
+  for (const r of rows) {
+    const rate = satzZumErloesSchluessel(r.tax_code);
+    gewichte.set(rate, [...(gewichte.get(rate) ?? []), { kost1: r.kost1, betrag: Number(r.betrag) }]);
+  }
+  return gewichte;
+}
+
 /**
  * Die KOST1-Teile einer Zahlung oder Ausbuchung auf die Rechnung: `anteile` sind ihre Anteile je Satz, `vorher` die bis
  * dahin erfassten (invoiceTaxSharesWithRecorded). Ohne KOST1 an den Erlösen `undefined`, die Buchung bleibt dann wie bisher.
+ * `stornierte`: Die Erstattung auf ein Storno nimmt zurück, was die Zahlungen auf diese Rechnung gebucht haben (zuErstatten).
  */
 export async function rechnungKost1(
   q: Db | Tx,
   invoiceId: string,
   vorher: readonly TaxShare[],
   anteile: readonly TaxShare[],
+  stornierte?: string,
 ): Promise<Kost1JeSatz | undefined> {
-  const gewichte = await rechnungKost1Gewichte(q, invoiceId);
+  const gewichte = stornierte ? await zahlungsKost1Gewichte(q, stornierte) : await rechnungKost1Gewichte(q, invoiceId);
   return gewichte.size === 0 ? undefined : folgeKost1(gewichte, vorher, anteile);
 }
 

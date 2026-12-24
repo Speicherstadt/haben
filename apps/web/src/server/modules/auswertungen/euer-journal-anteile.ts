@@ -35,10 +35,12 @@ const zeilenSchluessel = (z: Zeile) => `${z.account}|${z.taxCode ?? ""}`;
 
 /**
  * Zeilen der Rechnung und je eine leere für jede Zeile der Gegenrechnungen mit einem Steuersatz, den die Rechnung nicht hat:
- * Eine Korrektur berichtigt 19 % auf 7 % (#3862). Erst darauf kann restNachVerrechnungen dieses Entgelt stellen.
+ * Eine Korrektur berichtigt 19 % auf 7 % (#3862). Erst darauf kann restNachVerrechnungen dieses Entgelt stellen. Ob die Rechnung
+ * einen Satz hat, sagen ihre Erlöse: Die Umsatzsteuer dazu bucht bei einem Anzahlungsplan schon die Korrektur auf die Rechnung.
  */
-export function mitNeuenSaetzen(zeilen: Zeile[], verrechnungen: readonly Verrechnung[]): RechnungsZeile[] {
-  const saetze = new Set(zeilen.flatMap((z) => (z.taxCode ? [satzZumErloesSchluessel(z.taxCode)] : [])));
+export function mitNeuenSaetzen(kr: Kontenrahmen, zeilen: Zeile[], verrechnungen: readonly Verrechnung[]): RechnungsZeile[] {
+  const erloese = zeilen.filter((z) => !istEuerSteueranteil(kr, z, "sonst"));
+  const saetze = new Set(erloese.flatMap((z) => (z.taxCode ? [satzZumErloesSchluessel(z.taxCode)] : [])));
   const neu = new Map<string, RechnungsZeile>();
   for (const z of verrechnungen.flatMap((v) => v.zeilen)) {
     if (!z.taxCode || saetze.has(satzZumErloesSchluessel(z.taxCode))) continue;
@@ -56,6 +58,7 @@ export function mitNeuenSaetzen(zeilen: Zeile[], verrechnungen: readonly Verrech
  * Satz gebucht; für sie bleibt der Rest wie damals, sonst änderte sich die EÜR nachträglich und wiche von der Voranmeldung ab.
  */
 function restNachVerrechnungen(
+  kr: Kontenrahmen,
   zeilen: RechnungsZeile[],
   gesamt: number,
   verrechnungen: readonly Verrechnung[],
@@ -64,11 +67,14 @@ function restNachVerrechnungen(
   if (verrechnungen.length === 0 || gesamt === 0) return { zeilen, gesamt };
   const saldo = zeilen.map((z) => z.debit - z.credit);
   const kosten = zeilen.map((z) => z.kostenanteile);
-  const jeZeile = new Map(zeilen.map((z, i) => [zeilenSchluessel(z), i]));
-  // Falls die Gegenrechnung ein anderes Erlöskonto führt: je Steuerschlüssel die Zeile mit dem größten Betrag
+  const gilt = ({ neuerSatz }: RechnungsZeile) => neuerSatz === undefined || gebucht?.some((s) => s.rate === neuerSatz);
+  const jeZeile = new Map(zeilen.flatMap((z, i) => (gilt(z) ? [[zeilenSchluessel(z), i] as const] : [])));
+  // Falls die Gegenrechnung ein anderes Konto führt: je Steuerschlüssel die Erlös- oder die Steuerzeile mit dem größten Betrag
+  const artUndSatz = (rahmen: Kontenrahmen, z: Zeile) => `${z.taxCode && istEuerSteueranteil(rahmen, z, "sonst") ? "steuer" : "entgelt"}|${z.taxCode ?? ""}`;
   const jeSatz = new Map<string, number>();
   zeilen.forEach((z, i) => {
-    const satz = z.taxCode ?? "";
+    if (!gilt(z)) return;
+    const satz = artUndSatz(kr, z);
     const alt = jeSatz.get(satz);
     if (alt === undefined || Math.abs(saldo[i]!) > Math.abs(saldo[alt]!)) jeSatz.set(satz, i);
   });
@@ -80,10 +86,8 @@ function restNachVerrechnungen(
     anteil.forEach((a, i) => {
       if (a === 0) return;
       const quelle = v.zeilen[i]!;
-      const ziel = jeZeile.get(zeilenSchluessel(quelle)) ?? jeSatz.get(quelle.taxCode ?? "");
+      const ziel = jeZeile.get(zeilenSchluessel(quelle)) ?? jeSatz.get(artUndSatz(v.kontenrahmen, quelle));
       if (ziel === undefined) return;
-      const { neuerSatz } = zeilen[ziel]!;
-      if (neuerSatz !== undefined && !gebucht?.some((s) => s.rate === neuerSatz)) return;
       const korrektur = euerKostenanteile(quelle.kostenanteile, a);
       if (korrektur) {
         const bisher = kosten[ziel] ?? [{ kost1: null, kost2: null, betrag: saldo[ziel]! }];
@@ -103,6 +107,21 @@ function restNachVerrechnungen(
 }
 
 type Kostenanteile = (EuerKostenanteil[] | undefined)[];
+
+/**
+ * Der unbezahlte Teil einer stornierten Rechnung, als Verrechnung mit ihrem Storno: `zeilen` der Rechnung ohne das, was ihre
+ * Zahlungen (`anteile`, `kosten`) davon tragen. Vom Storno bleibt so übrig, was zu erstatten ist, mit den Sätzen, die die
+ * Zahlungen hatten (zuErstatten im Bankabgleich, #3862).
+ */
+export function unbezahlterTeil(kr: Kontenrahmen, zeilen: readonly Zeile[], anteile: ReadonlyMap<string, number[]>, kosten?: Rechnungskosten): Verrechnung {
+  const offen = zeilen.map((z, i) => {
+    const saldo = [...anteile.values()].reduce((rest, anteil) => rest - anteil[i]!, z.debit - z.credit);
+    const kostenanteile = [...(kosten?.values() ?? [])].reduce((rest, teil) => kostenZusammen(rest, teil[i], -1), z.kostenanteile);
+    return { ...z, debit: Math.max(saldo, 0), credit: Math.max(-saldo, 0), kostenanteile };
+  });
+  const gesamt = offen.reduce((summe, z) => summe + z.credit - z.debit, 0);
+  return { id: "unbezahlt", kontenrahmen: kr, zeilen: offen, gesamt, betrag: Math.abs(gesamt), position: 0 };
+}
 
 /** Ausgeglichener Betrag einer Rechnung und sein Anteil an ihren Zeilen, je Zeile auch nach Kostenstellen */
 interface Stand {
@@ -148,6 +167,13 @@ function abstand(kr: Kontenrahmen, zeilen: readonly Zeile[], anteile: readonly n
   return [...entgelt].reduce((summe, [satz, betrag]) => summe + Math.abs(betrag - (gebucht.find((g) => g.rate === satz)?.base ?? 0)), 0);
 }
 
+/** Der Stand, der am besten zum gespeicherten Anteil passt; bei Gleichstand und ohne gespeicherten der erste */
+function naechster(kr: Kontenrahmen, zeilen: readonly Zeile[], moeglich: readonly Stand[], gebucht: readonly TaxShare[] | undefined): Stand {
+  if (!gebucht) return moeglich[0]!;
+  const weite = (stand: Stand) => abstand(kr, zeilen, stand.anteile, gebucht);
+  return moeglich.reduce((bester, stand) => (weite(stand) < weite(bester) ? stand : bester));
+}
+
 /**
  * Jede Teilzahlung gegen das bereits Erfasste; eine Gegenbuchung hebt genau ihre ursprünglichen Anteile auf. Verrechnungen
  * wirken wie eine Zahlung ohne Geld: Sie nehmen das Entgelt der Gegenrechnung aus dem Mix, und zwar an ihrer Stelle in der
@@ -156,6 +182,9 @@ function abstand(kr: Kontenrahmen, zeilen: readonly Zeile[], anteile: readonly n
  * Eine Ausbuchung nach einer Verrechnung trägt nur ihren eigenen Anteil am Rest (erfasstVorAusbuchung) oder gleicht auch
  * frühere Zahlungen aus: bei Ist, wenn sie den ganzen Rest ausbucht, und immer, wenn sie vor #3862 gebucht ist. Welches von
  * beidem, sagt ihr gespeicherter Anteil; sonst wiche die nächste Zahlung in der EÜR von der Voranmeldung ab.
+ *
+ * Ebenso eine Erstattung auf ein Storno, dessen Rechnung verrechnet war (`unbezahlt`, unbezahlterTeil): Sie nimmt die Sätze der
+ * Zahlungen zurück, vor #3862 die des Stornos.
  */
 export function rechnungsAnteile(
   kr: Kontenrahmen,
@@ -164,6 +193,7 @@ export function rechnungsAnteile(
   ausgleiche: Buchung[],
   verrechnungen: readonly Verrechnung[] = [],
   kosten?: Rechnungskosten,
+  unbezahlt?: Verrechnung,
 ): Map<string, number[]> {
   const gebucht = new Map<string, Stand>();
   const ausbuchungen = ausgleiche.filter((b) => b.sourceType === "ausbuchung").map((b) => b.id);
@@ -172,7 +202,9 @@ export function rechnungsAnteile(
     ...ausgleiche.map((b) => ({ position: b.position ?? Number.MAX_SAFE_INTEGER, zahlung: b })),
     ...verrechnungen.map((v) => ({ position: v.position, verrechnung: v })),
   ].sort((a, b) => a.position - b.position);
-  const mitKosten = Boolean(kosten && (zeilen.some((z) => z.kostenanteile) || verrechnungen.some((v) => v.zeilen.some((z) => z.kostenanteile))));
+  const mitKosten = Boolean(
+    kosten && [zeilen, ...verrechnungen.map((v) => v.zeilen), unbezahlt?.zeilen ?? []].some((liste) => liste.some((z) => z.kostenanteile)),
+  );
   const leer: Stand = { betrag: 0, anteile: zeilen.map(() => 0), kosten: mitKosten ? zeilen.map(() => undefined) : [] };
   let aktiv: Verrechnung[] = [];
   let erfasst = leer;
@@ -188,14 +220,17 @@ export function rechnungsAnteile(
     const original = b.reversesId ? gebucht.get(b.reversesId) : undefined;
     const anteil = () => {
       if (original) return { ...verrechneStand(leer, original, -1), betrag };
-      const rahmen = restNachVerrechnungen(zeilen, gesamt, aktiv, b.anteile);
-      const stand = (bis: number) => standBei(kr, rahmen, bis, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
+      const standNach = (weg: readonly Verrechnung[]) => (bis: number) =>
+        standBei(kr, restNachVerrechnungen(kr, zeilen, gesamt, weg, b.anteile), bis, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
+      const stand = standNach(aktiv);
       const danach = stand(erfasst.betrag + betrag);
-      const mitAusgleich = verrechneStand(danach, erfasst, -1);
-      if (b.sourceType !== "ausbuchung" || !b.anteile || !verrechnungen.some((v) => v.position < e.position)) return mitAusgleich;
-      const ausgebucht = ausbuchungen.flatMap((id) => gebucht.get(id) ?? []).reduce((summe, teil) => verrechneStand(summe, teil, 1), leer);
-      const fuerSich = verrechneStand(danach, verrechneStand(stand(erfasst.betrag - ausgebucht.betrag), ausgebucht, 1), -1);
-      return abstand(kr, zeilen, fuerSich.anteile, b.anteile) < abstand(kr, zeilen, mitAusgleich.anteile, b.anteile) ? fuerSich : mitAusgleich;
+      const moeglich = [verrechneStand(danach, erfasst, -1)];
+      if (unbezahlt) moeglich.push(verrechneStand(standNach([unbezahlt])(erfasst.betrag + betrag), erfasst, -1));
+      if (b.sourceType === "ausbuchung" && verrechnungen.some((v) => v.position < e.position)) {
+        const ausgebucht = ausbuchungen.flatMap((id) => gebucht.get(id) ?? []).reduce((summe, teil) => verrechneStand(summe, teil, 1), leer);
+        moeglich.push(verrechneStand(danach, verrechneStand(stand(erfasst.betrag - ausgebucht.betrag), ausgebucht, 1), -1));
+      }
+      return naechster(kr, zeilen, moeglich, b.anteile);
     };
     const dieser = anteil();
     gebucht.set(b.id, dieser);

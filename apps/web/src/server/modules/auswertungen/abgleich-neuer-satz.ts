@@ -10,7 +10,7 @@ import {
 } from "@haben/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { invoicePaymentGroups, invoiceTaxReader, invoiceTotalsById, mixeNachVerrechnungen, verrechnungsZeilen } from "../rechnungen/index.ts";
+import { invoicePaymentGroups, invoiceTaxReader, invoiceTotalsById, mixeNachVerrechnungen, paidByTarget, verrechnungsZeilen } from "../rechnungen/index.ts";
 import type { VorgangZeile } from "./abgleich-vorgang.ts";
 
 /*
@@ -24,7 +24,12 @@ import type { VorgangZeile } from "./abgleich-vorgang.ts";
  * gleicht ihn aus, dann ist nichts mehr zu nennen. Eine Ausbuchung des ganzen Rests verschiebt ihn bei Ist nur, denn sie meldet
  * nichts.
  *
- * Rechnungen mit Anzahlungsplan stehen hier nicht: Ihre Steuer bucht der Plan, nicht die Zahlung.
+ * Rechnungen mit Anzahlungsplan stehen hier nicht: Ihre Steuer bucht der Plan, nicht die Zahlung. Auch eine stornierte Rechnung
+ * nicht, deren Zahlungen ganz erstattet sind: Die Erstattung nimmt zurück, was sie erfasst haben, auch den Fehler.
+ *
+ * Grenze: Stand bei einer alten Ausbuchung noch eine zweite Korrektur offen, verteilte sie sich über den Rest danach
+ * (restNachKorrekturen). Der Abgleich nennt sie, rechnet das erwartete Entgelt aber ohne diese Korrektur; aufgehoben und neu
+ * gebucht stimmt es.
  */
 
 interface Ausgleich {
@@ -72,7 +77,7 @@ async function ausgleicheZu(gruppe: string[], q: Db | Tx): Promise<Ausgleich[]> 
   }));
 }
 
-/** Verrechnete Rechnungen, denen eine Gegenrechnung einen neuen Steuersatz bringt, mit dem, was die Prüfung braucht */
+/** Verrechnete Rechnungen mit einem neuen Steuersatz aus der Gegenrechnung, ohne ganz erstattete, mit dem, was die Prüfung braucht */
 async function mitNeuemSatz(q: Db | Tx) {
   const i = schema.invoices;
   const rechnungen = await q
@@ -82,11 +87,18 @@ async function mitNeuemSatz(q: Db | Tx) {
   if (rechnungen.length === 0) return [];
   const ids = rechnungen.map((r) => r.id);
   const gruppen = await invoicePaymentGroups(ids, q);
+  const stornos = await q
+    .select({ id: i.id, rechnung: i.correctsId })
+    .from(i)
+    .where(and(eq(i.status, "final"), eq(i.kind, "storno"), inArray(i.correctsId, ids)));
+  const bezahlt = await paidByTarget("invoice_id", [...new Set([...gruppen.values()].flat()), ...stornos.map((s) => s.id)], q);
   const totals = await invoiceTotalsById(ids, q);
   const zeilen = await verrechnungsZeilen([...new Set([...gruppen.values()].flat())], q);
   const gegen = await invoiceTotalsById([...new Set(zeilen.map((z) => z.counterInvoiceId))], q);
   return rechnungen.flatMap((invoice) => {
     const gruppe = gruppen.get(invoice.id)!;
+    const storno = stornos.find((s) => s.rechnung === invoice.id);
+    if (storno && [...gruppe, storno.id].reduce((summe, id) => summe + (bezahlt.get(id) ?? 0), 0) === 0) return [];
     const eigene = zeilen.filter((z) => gruppe.includes(z.invoiceId));
     const saetze = totals.get(invoice.id)!.taxes.map((t) => t.rate);
     const neu = eigene.some((z) => gegen.get(z.counterInvoiceId)?.taxes.some((t) => !saetze.includes(t.rate)));

@@ -93,7 +93,6 @@ export {
   invoiceVatDate,
   igMinderungVorLieferung,
   invoicePostingMode,
-  managedAdvance,
   korrekturVorStart,
   leistungstag,
   leistungstagDerKette,
@@ -204,7 +203,15 @@ export {
   type InvoiceSettlementInput,
   type SettlementCandidate,
 } from "./verrechnung.ts";
-export { mixeNachVerrechnungen, mixNachKorrekturen, mixNachVerrechnungen, verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-steuermix.ts";
+export {
+  gegenMix,
+  mixeNachVerrechnungen,
+  mixNachKorrekturen,
+  mixNachVerrechnungen,
+  stornosNachVerrechnung,
+  verrechnetJeGegenrechnung,
+  verrechnungsZeilen,
+} from "./verrechnung-steuermix.ts";
 export { NumberFormatError, saveNumberFormats, type NumberFormats } from "./number-formats.ts";
 
 export { documentPaymentList, invoicePaymentList, type InvoicePayment } from "./invoice-payment-history.ts";

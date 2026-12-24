@@ -32,6 +32,18 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung einer Korrektur mit neuem Steuers
       await zahle(id, 129_700, "2026-10-05");
       expect(await kennzahlen(9)).toEqual(BERICHTIGT);
       expect(await kennzahlen(10)).toEqual(NICHTS);
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 110_000, vereinnahmteUst: 19_700 });
+    }, 60_000);
+
+    // Mit Leistungsdatum bucht die Korrektur ihre Umsatzsteuer auf die Rechnung, dort steht der neue Satz schon vor der Verrechnung
+    it(`${kontenrahmen}/soll: auch mit Leistungsdatum teilt die EÜR eine Teilzahlung über beide Sätze`, async () => {
+      await firma(u, { kontenrahmen, versteuerung: "soll" });
+      const id = await rechnung({ serviceFrom: "2026-08-01", serviceTo: "2026-08-31" });
+      await verrechne(id, await korrektur(id));
+      await zahle(id, 64_850, "2026-10-05");
+      expect(await kennzahlen(10)).toEqual(NICHTS);
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 55_000, vereinnahmteUst: 9_850 });
+      expect(await gesamtumsatz()).toBe(55_000);
     }, 60_000);
 
     it(`${kontenrahmen}: Skonto und Forderungsausfall nach der Verrechnung mindern beide Sätze`, async () => {
