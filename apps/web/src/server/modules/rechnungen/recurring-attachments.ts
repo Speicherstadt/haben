@@ -1,5 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
+import { lockFileUse } from "../../db/file-in-use.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { attachStoredToInvoice } from "./attachments.ts";
 import { attachmentStore, type Attachment } from "./attachment-store.ts";
@@ -15,11 +16,12 @@ import { RecurringError } from "./recurring-error.ts";
 
 const t = schema.recurringInvoiceAttachments;
 
-/** Sperrt die Vorlage gegen einen gleichzeitigen Lauf: Dessen neue Rechnung sperrt dieselbe Zeile über den Fremdschlüssel */
-async function lockTemplate(tx: Tx, id: string): Promise<void> {
+/** Sperrt die Vorlage: Anhänge ändern und der Lauf (createRecurringDraft) warten so aufeinander */
+async function lockTemplate(tx: Tx, id: string): Promise<{ updatedAt: Date }> {
   const r = schema.recurringInvoices;
-  const [found] = await tx.select({ id: r.id }).from(r).where(eq(r.id, id)).for("update");
+  const [found] = await tx.select({ updatedAt: r.updatedAt }).from(r).where(eq(r.id, id)).for("update");
   if (!found) throw new RecurringError("Vorlage nicht gefunden.");
+  return found;
 }
 
 /** Beide Arten in einer Tabelle: Dieselbe Datei hängt nur einmal, und die Höchstzahl gilt zusammen, weil alle an eine Rechnung kommen */
@@ -62,14 +64,27 @@ export async function listRecurringAttachments(recurringId: string): Promise<(At
 
 /**
  * Legt den Entwurf eines Termins samt den Anhängen der Vorlage an, in einer Transaktion: Was nur für die nächste Rechnung
- * gilt, verlässt dabei die Vorlage, bleibt aber dort, wenn der Entwurf nicht entsteht. Ab dem Anlegen hält der
- * Fremdschlüssel der Rechnung die Vorlage gesperrt (lockTemplate), bis dahin kann kein Anhang dazukommen und verloren gehen.
+ * gilt, verlässt dabei die Vorlage, bleibt aber dort, wenn der Entwurf nicht entsteht. Der Lauf hat die Vorlage vorher
+ * gelesen und verschickt dazwischen vielleicht noch andere Rechnungen; wurde sie seither geändert, entsteht nichts. Sonst
+ * bekäme etwa der alte Kunde den Anhang, der für den neuen gedacht ist. Gesperrt wird in der Reihenfolge des Hochladens:
+ * Vorlage, Dateien, dann erst die Rechnung mit ihrem Eintrag im Audit-Log; andersherum verklemmten sich beide.
  */
-export async function createRecurringDraft(actor: string, recurringId: string, recurringDate: string, input: DraftInput): Promise<string> {
+export async function createRecurringDraft(
+  actor: string,
+  recurring: { id: string; updatedAt: Date },
+  recurringDate: string,
+  input: DraftInput,
+): Promise<string> {
   return withActor(actor, async (tx) => {
-    const { id } = await insertDraft(tx, input, { recurringId, recurringDate });
-    await attachStoredToInvoice(tx, id, await always.list(recurringId, tx));
-    await tx.delete(t).where(and(eq(t.recurringId, recurringId), eq(t.nextOnly, true)));
+    const { updatedAt } = await lockTemplate(tx, recurring.id);
+    if (updatedAt.getTime() !== recurring.updatedAt.getTime()) {
+      throw new RecurringError("Die Vorlage wurde während des Laufs geändert. Der nächste Lauf holt den Termin nach.");
+    }
+    const attachments = await always.list(recurring.id, tx);
+    for (const sha256 of attachments.map((a) => a.sha256).sort()) await lockFileUse(tx, sha256);
+    const { id } = await insertDraft(tx, input, { recurringId: recurring.id, recurringDate });
+    await attachStoredToInvoice(tx, id, attachments);
+    await tx.delete(t).where(and(eq(t.recurringId, recurring.id), eq(t.nextOnly, true)));
     return id;
   });
 }

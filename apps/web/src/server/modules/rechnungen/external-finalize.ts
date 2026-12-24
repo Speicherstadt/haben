@@ -2,7 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { mitVersandsperre } from "../elster/index.ts";
-import { loadMailSettings } from "../mail/index.ts";
+import { graphSizeProblem, loadMailSettings } from "../mail/index.ts";
+import { listDraftAttachments } from "./attachments.ts";
 import { DRAFT_CHANGED, withDraftVersion } from "./draft-version.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
@@ -42,9 +43,12 @@ const refused = (code: "not_found" | "forbidden" | "unprocessable", message: str
 
 /** Warum die Mail mit der Vorlage nicht gehen könnte (wie in sendInvoiceMailWithTemplate), schon am Entwurf; sonst null */
 async function mailProblem(invoice: Invoice): Promise<string | null> {
-  if (!(await loadMailSettings())) return "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).";
+  const settings = await loadMailSettings();
+  if (!settings) return "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).";
   if (!(await customerEmail(invoice))) return "Der Kunde hat keine E-Mail-Adresse.";
-  return null;
+  if (settings.transport !== "graph") return null;
+  // Das PDF der Rechnung kommt noch dazu; seine Größe steht erst nach dem Festschreiben fest
+  return graphSizeProblem((await listDraftAttachments(invoice.id)).reduce((sum, a) => sum + a.size, 0));
 }
 
 async function sentByMail(id: string): Promise<boolean> {

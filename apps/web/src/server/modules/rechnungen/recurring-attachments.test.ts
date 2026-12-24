@@ -59,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
   const customer = async (name: string, email: string) => {
     const stammdaten = await import("../stammdaten/index.ts");
     const address = { strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE" };
-    return (await stammdaten.createContact(actor, { name, email, ...address, ustId: "", iban: "", leitwegId: "", defaultFormat: null })).id;
+    return (await stammdaten.createContact(actor, { kundennummer: "", name, email, ...address, ustId: "", iban: "", leitwegId: "", defaultFormat: null })).id;
   };
   const smtp = () =>
     mail.saveMailSettings(actor, {

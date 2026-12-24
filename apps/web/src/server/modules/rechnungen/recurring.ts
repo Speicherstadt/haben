@@ -288,7 +288,7 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
     const mandateId = recurring.paymentMethod === "lastschrift" ? await mandateForRun(recurring, date, today, company.bundesland) : null;
     let draftId: string;
     try {
-      draftId = await createRecurringDraft(RECURRING_ACTOR, recurring.id, date, invoiceForDate(recurring, date, contact?.language, skonto, mandateId));
+      draftId = await createRecurringDraft(RECURRING_ACTOR, recurring, date, invoiceForDate(recurring, date, contact?.language, skonto, mandateId));
       result.created++;
     } catch (error) {
       // Gleichzeitiger Lauf hat den Termin schon angelegt

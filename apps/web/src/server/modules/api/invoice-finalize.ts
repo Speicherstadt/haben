@@ -19,7 +19,7 @@ const finalizeRequestSchema = z
     senden: z
       .boolean()
       .default(false)
-      .describe("Nach dem Festschreiben mit der Vorlage an die E-Mail-Adresse des Kunden senden, mit allen Anhängen der Rechnung"),
+      .describe("Nach dem Festschreiben mit der Vorlage an die E-Mail-Adresse des Kunden senden, mit allen Anhängen des Entwurfs"),
   })
   .strict()
   .register(requestSchemas, { id: "InvoiceFinalize" });
@@ -81,7 +81,7 @@ export const INVOICE_FINALIZE_ROUTES: ApiRoute[] = [
     },
     errors: {
       403: "Dem Token fehlt das Recht rechnungen:festschreiben, oder die Rechnung kommt aus einer anderen Quelle",
-      422: "Nicht bereit (Hinweise wie im Editor in issues, auch die Rückfragen zur Kleinunternehmergrenze und zu 0 % auf „Regulär“), nicht „Bereits bezahlt“ und das Token ohne „Auch unbezahlte Entwürfe“, ohne externe Referenz, mit senden ohne E-Mail-Adresse oder E-Mail-Zugang, mit senden für eine stornierte Rechnung, oder während des Festschreibens dreimal in Folge geändert; der Entwurf bleibt unverändert",
+      422: "Nicht bereit (Hinweise wie im Editor in issues, auch die Rückfragen zur Kleinunternehmergrenze und zu 0 % auf „Regulär“), nicht „Bereits bezahlt“ und das Token ohne „Auch unbezahlte Entwürfe“, ohne externe Referenz, mit senden ohne E-Mail-Adresse oder E-Mail-Zugang oder mit Anhängen, die für Microsoft 365 zu groß sind, mit senden für eine stornierte Rechnung, oder während des Festschreibens dreimal in Folge geändert; der Entwurf bleibt unverändert",
     },
     handler: finalizeInvoiceHandler,
   },

@@ -340,7 +340,7 @@ PDF-Dateien hängst du an die gespeicherte Vorlage, in zwei Abschnitten unter de
 - **Anhänge an jeder Rechnung:** bleiben an der Vorlage, etwa AGB oder eine Leistungsbeschreibung.
 - **Anhänge an der nächsten Rechnung:** gelten nur für einen Zeitraum, etwa der Leistungsnachweis des Monats. Die nächste Rechnung nimmt sie mit, danach stehen sie nicht mehr an der Vorlage. Holt Haben mehrere Termine nach, bekommt sie der früheste.
 
-An der Rechnung sind es dann gewöhnliche [Anhänge](#zusätzliche-anhänge), mit dem Festschreiben gesperrt und im Siegel. Versendet Haben sie am Termin, gehen alle mit. Erlaubt sind PDF-Dateien bis 20 MB, zusammen höchstens zehn je Vorlage. Entfernst du einen Anhang an der Vorlage, behalten ihn die schon erzeugten Rechnungen.
+An der Rechnung sind es dann gewöhnliche [Anhänge](#zusätzliche-anhänge), mit dem Festschreiben gesperrt und im Siegel. Versendet Haben sie am Termin, gehen alle mit; sind sie zu groß für den Mailserver, steht der Fehler an der Vorlage, und du versendest die Rechnung von Hand. Erlaubt sind PDF-Dateien bis 20 MB, zusammen höchstens zehn je Vorlage. Entfernst du einen Anhang an der Vorlage, behalten ihn die schon erzeugten Rechnungen.
 
 ## Rechnungsliste und Status
 
@@ -567,5 +567,5 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 - Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift und Rabatte. Anhänge einer Vorlage hängst du nur in Haben an, nicht über die REST-API.
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).
 - Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber (ZRE, OZG-RE). Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
-- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an. Bei wiederkehrenden Rechnungen und beim Versand über die [REST-API](api.md#festschreiben-und-versenden) gehen immer alle mit, eine Auswahl gibt es nur im Formular; Mahnungen gehen ohne die Anhänge der Rechnung.
+- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an. Bei wiederkehrenden Rechnungen und beim Versand über die [REST-API](api.md#festschreiben-und-versenden) gehen immer alle aus dem Entwurf mit, eine Auswahl gibt es nur im Formular; Mahnungen gehen ohne die Anhänge der Rechnung.
 - Vom Fremdsystem zu einer übernommenen Rechnung nur Stornos und Korrekturen mit E-Rechnung, die mindern; nach einer Korrektur kein Storno aus dem Fremdsystem. Zu einer Rechnung vor dem Start nur Minderungen mit E-Rechnung; war sie im alten Programm nur teilweise bezahlt, kennt Haben die Überzahlung nicht: Kläre die Minderung mit der Steuerberatung.

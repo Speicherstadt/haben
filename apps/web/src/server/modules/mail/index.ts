@@ -27,4 +27,5 @@ export {
 export { mailPreferencesSchema, saveMailPreferences, storedGraph } from "./settings.ts";
 export { copyAddress, loadReminderSettings, systemRecipient } from "./owner.ts";
 export { errorCause, logFailure } from "./error-cause.ts";
+export { graphSizeProblem } from "./graph/message.ts";
 export { graphTokenProvider, type TokenProvider } from "./transport-graph.ts";

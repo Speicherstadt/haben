@@ -20,7 +20,7 @@ import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
 import { dunningFilename } from "./dunning.ts";
-import { attachmentsForMail, listInvoiceAttachments } from "./attachments.ts";
+import { attachmentsForMail, listDraftAttachments, listInvoiceAttachments } from "./attachments.ts";
 import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachments.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
@@ -218,12 +218,12 @@ export async function sendInvoiceMail(actor: string, invoiceId: string, input: I
   });
 }
 
-/** Für wiederkehrende Rechnungen: mit der Vorlage an die Adresse des Kunden, ohne Formular und mit allen Zusatzanhängen (#2165); auch für `senden` der REST-API */
+/** Für wiederkehrende Rechnungen: mit der Vorlage an die Adresse des Kunden, ohne Formular und mit den Anhängen aus dem Entwurf (#2165), nicht mit nachgereichten; auch für `senden` der REST-API */
 export async function sendInvoiceMailWithTemplate(actor: string, invoiceId: string) {
-  const { configured, to, subject, body, extraAttachments } = await invoiceMailDraft(invoiceId);
+  const { configured, to, subject, body } = await invoiceMailDraft(invoiceId);
   if (!configured) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
   if (!to) throw new MailError("Der Kunde hat keine E-Mail-Adresse.");
-  return sendInvoiceMail(actor, invoiceId, { to, subject, body, attachmentIds: extraAttachments.map((a) => a.id) });
+  return sendInvoiceMail(actor, invoiceId, { to, subject, body, attachmentIds: (await listDraftAttachments(invoiceId)).map((a) => a.id) });
 }
 
 async function loadDunning(id: string) {
