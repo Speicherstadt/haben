@@ -152,7 +152,12 @@ function JournalWahl({ journal, disabled, onRechnen }: { journal: DatevJournal; 
           Export nur archiviert.
         </span>
       </div>
-      <DatevJournalRechnung journal={journal} disabled={disabled} onRechnen={onRechnen} />
+      <DatevJournalRechnung
+        journal={journal}
+        disabled={disabled}
+        rat="Wähle einen korrigierten Export, oder nimm den Haken weg und archiviere nur."
+        onRechnen={onRechnen}
+      />
     </div>
   );
 }
