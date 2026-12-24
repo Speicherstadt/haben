@@ -11,6 +11,7 @@ import {
   naechsteSchritte,
   naechstenOffenenZiel,
   nextOpenAfter,
+  sprungZiel,
   offenText,
   type Posten,
   restAngebot,
@@ -311,5 +312,24 @@ describe("hatMarktplatzKonto", () => {
   it("ohne Marktplatz gibt es nichts zu fragen", () => {
     expect(hatMarktplatzKonto(konten, "paypal", null)).toBe(false);
     expect(hatMarktplatzKonto(konten, "ebay", undefined)).toBe(false);
+  });
+});
+
+describe("J und K (#1631)", () => {
+  const liste = [{ id: "a" }, { id: "b" }, { id: "p" }, { id: "z" }];
+
+  it("springen vom gewählten Umsatz aus und an den Enden nicht weiter", () => {
+    expect(sprungZiel(liste, 1, 1, "")).toBe("p");
+    expect(sprungZiel(liste, 1, -1, "")).toBe("a");
+    expect(sprungZiel(liste, 3, 1, "")).toBeUndefined();
+    expect(sprungZiel(liste, 0, -1, "")).toBeUndefined();
+  });
+
+  it("gehen von der Zeile mit Fokus aus, wenn der gewählte Umsatz nach dem Buchen fehlt: J wählt sie selbst", () => {
+    expect(sprungZiel(liste, -1, 1, "tx-p")).toBe("p");
+    expect(sprungZiel(liste, -1, -1, "tx-p")).toBe("b");
+    // Ohne Fokus in der Liste wie bisher von vorn
+    expect(sprungZiel(liste, -1, 1, "")).toBe("a");
+    expect(sprungZiel(liste, -1, -1, "")).toBeUndefined();
   });
 });

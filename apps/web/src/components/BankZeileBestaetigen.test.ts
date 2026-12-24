@@ -23,7 +23,10 @@ vi.mock("react", async (original) => ({
     if (ende) lage.aufraeumen.push(ende);
   },
 }));
-vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: async () => {} }) }));
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  useRouter: () => ({ invalidate: async () => {} }),
+}));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: () => async (eingabe: unknown) => {
     lage.gebucht.push(eingabe);
@@ -34,6 +37,7 @@ vi.mock("../server/functions/bank-bestaetigen.ts", () => ({ confirmProposalsFn: 
 vi.mock("../lib/use-action.ts", () => ({
   useAction: () => ({ busy: false, notice: null, setNotice: (m: unknown) => lage.meldungen.push(m), run: (arbeit: () => Promise<unknown>) => arbeit() }),
 }));
+vi.mock("../routes/_app/-bank-zuordnung-aufrufe.ts", () => ({ useZuordnungsAufrufe: () => ({}) }));
 vi.mock("./NoticeBanner.tsx", () => ({ NoticeBanner: () => null }));
 vi.mock("./ConfirmDialog.tsx", () => ({ INPUT_SELECTOR: "input", isDialogOpen: () => false }));
 
@@ -51,6 +55,7 @@ vi.stubGlobal("window", {
 });
 
 const { useBestaetigen, useEnterBestaetigt, UmsatzStatus, ZeileBestaetigen } = await import("./BankBestaetigen.tsx");
+const { useEnterOrdnetZu } = await import("../routes/_app/-bank-zuordnung-zustand.ts");
 type Bestaetigen = ReturnType<typeof useBestaetigen>;
 const mit = (markierbar: string[], bestaetige = vi.fn(), busy = false) => ({ markierbar, bestaetige, busy }) as unknown as Bestaetigen;
 const texte = () => angemeldeteKuerzel.lesen().flatMap((abschnitt) => abschnitt.kuerzel.map((k) => k.text));
@@ -112,6 +117,15 @@ describe("Enter in der Bankliste (#1631)", () => {
     expect(bestaetige).not.toHaveBeenCalled();
   });
 
+  it("ordnet auch im Panel mit gehaltener Taste nicht zu: Sie kommt vom Bestätigen in der Liste", () => {
+    const click = vi.fn();
+    useEnterOrdnetZu({ current: { click } as unknown as HTMLButtonElement });
+    expect(enter("", true).defaultPrevented).toBe(true);
+    expect(click).not.toHaveBeenCalled();
+    enter("");
+    expect(click).toHaveBeenCalledOnce();
+  });
+
   it("steht nicht in der Übersicht, wenn der gewählte Umsatz keinen bestätigbaren Vorschlag hat", () => {
     useEnterBestaetigt(mit(["b9"]), "a7");
     useEnterBestaetigt(mit(["b9"]), undefined);
@@ -127,9 +141,31 @@ describe("Knopf in der Zeile (#1631)", () => {
     expect(knopf("b9", mit(["a7"]))).toBe("");
   });
 
-  it("ist gesperrt, solange eine Buchung läuft", () => {
-    expect(knopf("a7", mit(["a7"]))).not.toContain("disabled");
-    expect(knopf("a7", mit(["a7"], vi.fn(), true))).toContain("disabled");
+  /** Klickt den Knopf ohne Browser: sein `onClick` aus dem gerenderten Element */
+  function klick(b: Bestaetigen, detail: number) {
+    const huelle = ZeileBestaetigen({ id: "a7", b, label: "Erika Beispiel", text: "Erlöse 19 %" }) as {
+      props: { children: { props: Record<string, unknown> } };
+    };
+    (huelle.props.children.props.onClick as (e: { detail: number }) => void)({ detail });
+  }
+
+  it("behält den Fokus, solange eine Buchung läuft, und bucht dann nicht: Sonst träfe das nächste Enter „Zuordnen“ im Panel", () => {
+    const bestaetige = vi.fn();
+    const html = knopf("a7", mit(["a7"], bestaetige, true));
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).not.toMatch(/ disabled/);
+    klick(mit(["a7"], bestaetige, true), 1);
+    expect(bestaetige).not.toHaveBeenCalled();
+  });
+
+  it("nimmt den zweiten Klick eines Doppelklicks nicht an: Der nächste Haken rückt unter den Zeiger", () => {
+    const bestaetige = vi.fn();
+    klick(mit(["a7"], bestaetige), 2);
+    expect(bestaetige).not.toHaveBeenCalled();
+    klick(mit(["a7"], bestaetige), 1);
+    expect(bestaetige).toHaveBeenLastCalledWith("a7", { rollen: false });
+    klick(mit(["a7"], bestaetige), 0);
+    expect(bestaetige).toHaveBeenLastCalledWith("a7", { rollen: true });
   });
 });
 
@@ -142,15 +178,16 @@ describe("Einen Umsatz bestätigen (#1631)", () => {
     // Mit der Markierung vorher aufgerufen: Nur der gebuchte Umsatz fällt heraus
     const nachher = lage.gesetzt.reduce<unknown>((stand, neu) => (typeof neu === "function" ? neu(stand) : neu), new Set(["a7", "b9"]));
     expect(nachher).toEqual(new Set(["a7"]));
-    expect(lage.meldungen).toEqual([{ tone: "ok", text: "Ein Umsatz bestätigt und gebucht." }]);
+    expect(lage.meldungen).toEqual([{ tone: "ok", text: "Ein Umsatz bestätigt und gebucht.", ruhig: true }]);
   });
+});
 
-  it("legt den Fokus auf die Meldung, wenn kein Vorschlag mehr übrig ist, auch nach einem Geldtransit über zwei Zeilen", async () => {
-    await useBestaetigen(umsaetze.slice(0, 1)).bestaetige("a7", { rollen: true });
-    expect(lage.meldungen.at(-1)).toMatchObject({ fokus: true });
-    lage.count = 2;
-    await useBestaetigen(umsaetze.slice(0, 2)).bestaetige("a7", { rollen: true });
-    expect(lage.meldungen.at(-1)).toMatchObject({ text: "2 Umsätze bestätigt und gebucht.", fokus: true });
+describe("Dieselbe Zeile noch einmal (#1631)", () => {
+  it("nimmt die gebuchte Zeile nicht noch einmal an, solange die alte Liste dasteht", async () => {
+    const b = useBestaetigen([{ id: "a7", bestaetigung: { text: "Erlöse 19 %" } }]);
+    await b.bestaetige("a7", { rollen: true });
+    await b.bestaetige("a7", { rollen: true });
+    expect(lage.gebucht).toHaveLength(1);
   });
 });
 

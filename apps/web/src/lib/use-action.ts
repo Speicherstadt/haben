@@ -7,6 +7,8 @@ export type Notice = {
   text: string;
   /** Die Aktion hat ihren Auslöser entfernt: Der Fokus geht auf die Meldung statt an den Anfang der Seite */
   fokus?: true;
+  /** Rollt nicht ins Bild: Das Ergebnis ist schon dort zu sehen, wo man gerade arbeitet, etwa an der Zeile einer langen Liste */
+  ruhig?: true;
 } | null;
 
 /**

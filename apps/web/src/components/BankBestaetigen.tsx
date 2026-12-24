@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { BESTAETIGEN_HOECHSTENS, ersteMarkierbare, markierenText, umschalten } from "../lib/bestaetigen-grenze.ts";
+import { BESTAETIGEN_HOECHSTENS, ersteMarkierbare, fokusNachBuchen, type Gebucht, markierenText, umschalten } from "../lib/bestaetigen-grenze.ts";
 import { useAction } from "../lib/use-action.ts";
 import { confirmProposalsFn } from "../server/functions/bank-bestaetigen.ts";
 import { BANK_BESTAETIGEN_GRUPPE, BANK_MARKIEREN_GRUPPE } from "../lib/tastenkuerzel.ts";
@@ -28,8 +28,7 @@ export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const markierbar = umsaetze.filter((u) => u.bestaetigung).map((u) => u.id);
   const markierbarKey = markierbar.join(",");
-  /** Nach dem Buchen einer Zeile: die Vorschläge ab der nächsten; der erste, der noch dasteht, bekommt den Fokus */
-  const danach = useRef<{ ids: string[]; rollen: boolean } | null>(null);
+  const gebucht = useRef<(Gebucht & { rollen: boolean }) | null>(null);
 
   // Nach dem Buchen oder bei anderem Filter zeigt die Liste andere Umsätze: nichts Unsichtbares bleibt markiert
   // biome-ignore lint/correctness/useExhaustiveDependencies: markierbarKey steht für die Liste der markierbaren Umsätze
@@ -38,11 +37,20 @@ export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
       const behalten = markierbar.filter((id) => prev.has(id));
       return behalten.length === prev.size ? prev : new Set(behalten);
     });
-    const ziel = danach.current;
-    danach.current = null;
-    const naechster = ziel?.ids.find((id) => markierbar.includes(id));
-    if (naechster) document.getElementById(`tx-${naechster}`)?.focus({ preventScroll: !ziel?.rollen });
   }, [markierbarKey]);
+
+  // Nach dem Bestätigen einer Zeile (#1631), sobald neue Liste und Meldung da sind, in welcher Reihenfolge auch immer
+  // biome-ignore lint/correctness/useExhaustiveDependencies: markierbarKey steht für die Liste der markierbaren Umsätze
+  useEffect(() => {
+    const { current } = gebucht;
+    if (!current || !action.notice) return;
+    const aktiv = document.activeElement;
+    const ziel = fokusNachBuchen(current, markierbar, !aktiv || aktiv === document.body ? "body" : aktiv.id);
+    if (ziel === "warten") return;
+    gebucht.current = null;
+    if (ziel === "meldung") action.setNotice({ tone: action.notice.tone, text: action.notice.text, fokus: true });
+    else if (ziel) document.getElementById(`tx-${ziel}`)?.focus({ preventScroll: !current.rollen });
+  }, [markierbarKey, action.notice]);
 
   const toggle = (id: string) => {
     const { markiert, voll } = umschalten(marked, id);
@@ -50,31 +58,25 @@ export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
     if (voll) action.setNotice({ tone: "info", text: `Höchstens ${BESTAETIGEN_HOECHSTENS} Umsätze lassen sich auf einmal bestätigen.` });
   };
 
-  const buche = async (ids: readonly string[]) => {
-    const { count } = await confirmFn({ data: { transactionIds: [...ids] } });
-    setMarked((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
-    return { count, text: count === 1 ? "Ein Umsatz bestätigt und gebucht." : `${count} Umsätze bestätigt und gebucht.` };
-  };
-
-  const confirm = (ids: readonly string[]) =>
+  const confirm = (ids: readonly string[], zeile?: Gebucht & { rollen: boolean }) =>
     action.run(async () => {
-      const { text } = await buche(ids);
+      const { count } = await confirmFn({ data: { transactionIds: [...ids] } });
+      setMarked((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
+      gebucht.current = zeile ?? null;
       await router.invalidate();
-      action.setNotice({ tone: "ok", text });
+      const text = count === 1 ? "Ein Umsatz bestätigt und gebucht." : `${count} Umsätze bestätigt und gebucht.`;
+      action.setNotice({ tone: "ok", text, ...(zeile && { ruhig: true }) });
     });
 
   /**
-   * Ein Umsatz direkt aus seiner Zeile (#1631). Knopf und Vorschlag verschwinden mit dem Buchen: Der Fokus geht zum nächsten
-   * Umsatz mit Vorschlag, ohne einen auf die Meldung. `rollen` nur mit der Tastatur; ein Klick lässt die Liste stehen.
+   * Ein Umsatz direkt aus seiner Zeile (#1631). Knopf und Vorschlag verschwinden mit dem Buchen, der Fokus geht deshalb weiter
+   * (`fokusNachBuchen`). `rollen` nur mit der Tastatur; ein Klick lässt die Liste stehen.
    */
-  const bestaetige = (id: string, { rollen }: { rollen: boolean }) =>
-    action.run(async () => {
-      const { count, text } = await buche([id]);
-      const index = markierbar.indexOf(id);
-      danach.current = { ids: [...markierbar.slice(index + 1), ...markierbar.slice(0, index)], rollen };
-      await router.invalidate();
-      action.setNotice({ tone: "ok", text, ...(markierbar.length <= count && { fokus: true }) });
-    });
+  const bestaetige = (id: string, { rollen }: { rollen: boolean }) => {
+    // Schon gebucht, nur die Liste ist noch die alte
+    if (gebucht.current?.id === id) return;
+    return confirm([id], { id, vorher: markierbar, rollen });
+  };
 
   return {
     markierbar,
@@ -181,9 +183,13 @@ export function ZeileBestaetigen({ id, b, label, text }: { id: string; b: Bestae
         type="button"
         className="btn btn-icon btn-sm"
         aria-label={`Bestätigen: ${label}, ${text}`}
-        disabled={b.busy}
-        // Mit der Tastatur ausgelöst (`detail` 0) rollt die Liste zum nächsten Vorschlag mit
-        onClick={(e) => void b.bestaetige(id, { rollen: e.detail === 0 })}
+        // Nicht `disabled`: Der Knopf verlöre den Fokus, und das nächste Enter träfe „Zuordnen“ im Panel (`useEnterOrdnetZu`)
+        aria-disabled={b.busy || undefined}
+        // `detail` zählt die Klicks an einer Stelle: 0 mit der Tastatur, dann rollt die Liste mit; 2 beim Doppelklick, der sonst
+        // den Haken mitnähme, der gerade unter den Zeiger gerückt ist
+        onClick={(e) => {
+          if (!b.busy && e.detail < 2) void b.bestaetige(id, { rollen: e.detail === 0 });
+        }}
       >
         <Icon name="check" size={16} />
         <ButtonTip>Bestätigen</ButtonTip>

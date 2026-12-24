@@ -140,7 +140,8 @@ export function useEnterOrdnetZu(primaryButton: RefObject<HTMLButtonElement | nu
     zuordnen: (event) => {
       // Auf einem Knopf oder Link löst Enter ihn aus
       if (!primaryButton.current || (event.target as HTMLElement).closest("button, a")) return false;
-      primaryButton.current.click();
+      // Gehalten kommt Enter noch vom Bestätigen in der Liste (#1631)
+      if (!event.repeat) primaryButton.current.click();
     },
   });
 }

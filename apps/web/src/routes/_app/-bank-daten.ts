@@ -259,6 +259,16 @@ export function offenText(anzahl: number): string {
   return `${anzahl} ${anzahl === 1 ? "Umsatz" : "Umsätze"} noch offen`;
 }
 
+/**
+ * Ziel von J (`schritt` 1) und K (−1), vom gewählten Umsatz an Stelle `index` aus. Nach dem Bestätigen in der Liste (#1631) fehlt er
+ * im Filter „Offen“ (−1): Dann zählt die Zeile mit Fokus, und J wählt sie selbst.
+ */
+export function sprungZiel(transactions: readonly { id: string }[], index: number, schritt: 1 | -1, fokusId: string): string | undefined {
+  const fokus = index < 0 ? transactions.findIndex((t) => `tx-${t.id}` === fokusId) : -1;
+  if (fokus >= 0) return transactions[schritt > 0 ? fokus : fokus - 1]?.id;
+  return transactions[index + schritt]?.id;
+}
+
 /** Nächster offener Umsatz nach dem gewählten, am Ende der Liste wieder von vorn; als privat gekennzeichnete zählen wie im Filter „Offen“ nicht */
 export function nextOpenAfter(
   transactions: readonly Pick<Data["transactions"][number], "id" | "open" | "privat">[],

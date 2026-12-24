@@ -17,7 +17,7 @@ import {
   ZeilenMarkierung,
 } from "../../components/BankBestaetigen.tsx";
 import { BankSortierKopf } from "../../components/BankSortierKopf.tsx";
-import { type Data, nextOpenAfter, umsatzGrenzeText, zuordnungsOptionen } from "./-bank-daten.ts";
+import { type Data, nextOpenAfter, sprungZiel, umsatzGrenzeText, zuordnungsOptionen } from "./-bank-daten.ts";
 import { Fortschritt, LeereListe, useNaechsterOffener } from "./-bank-fortschritt.tsx";
 import { AllocationPanel } from "./-bank-zuordnung.tsx";
 import { useFintsZustand } from "../../components/FintsAbruf.tsx";
@@ -118,11 +118,11 @@ export const Route = createFileRoute("/_app/bank")({
 /** J/K springen zum nächsten bzw. vorigen Umsatz */
 function useUmsatzTasten(transactions: Data["transactions"], index: number) {
   const navigate = useNavigate({ from: "/bank" });
-  const jump = (step: number) => {
-    const next = transactions[index + step];
+  const jump = (step: 1 | -1) => {
+    const next = sprungZiel(transactions, index, step, document.activeElement?.id ?? "");
     if (!next) return false;
-    void navigate({ search: (prev) => ({ ...prev, umsatz: next.id }), replace: true });
-    document.getElementById(`tx-${next.id}`)?.focus();
+    void navigate({ search: (prev) => ({ ...prev, umsatz: next }), replace: true });
+    document.getElementById(`tx-${next}`)?.focus();
   };
   useTastenkuerzel(BANK_WECHSEL_GRUPPE, { naechster: () => jump(1), voriger: () => jump(-1) });
 }
@@ -220,7 +220,8 @@ function BankPage() {
 
   const bestaetigen = useBestaetigen(sichtbar);
   useLeertasteMarkiert(bestaetigen);
-  useEnterBestaetigt(bestaetigen, data.laedt ? undefined : data.detail?.transaction.id);
+  // Nur ein Umsatz, den jemand gewählt hat: Nach dem Buchen wählt die Seite sonst den nächsten vor, und Enter buchte ihn gleich mit
+  useEnterBestaetigt(bestaetigen, data.laedt || search.umsatz !== data.detail?.transaction.id ? undefined : search.umsatz);
   useUmsatzTasten(sichtbar, index);
 
   // Derselbe Bereich in beiden Zweigen unten: Mit dem ersten Konto, etwa nach dem Verbinden über FinTS, bleibt er stehen,
@@ -375,7 +376,7 @@ function UmsatzListe({
             nextOpenId={nextOpenAfter(sichtbar, detail.transaction.id)}
             gebuehr={zeilen.find((z) => z.umsatz.id === selectedId)?.gebuehr ?? null}
             naechster={naechster}
-            laedt={data.laedt}
+            laedt={data.laedt || bestaetigen.busy}
           />
         ) : (
           <aside className="card" aria-label="Zuordnung">
