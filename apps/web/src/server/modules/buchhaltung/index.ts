@@ -22,6 +22,7 @@ export {
   updateAsset,
 } from "./assets.ts";
 export { afaPlanFehlerFeld, afaPlanFehlerListe } from "./asset-plan.ts";
+export { sammelpostenAnschaffungen } from "./sammelposten-anschaffungen.ts";
 export { afaSperren } from "./asset-sperre.ts";
 export {
   afaBuchenStand,
