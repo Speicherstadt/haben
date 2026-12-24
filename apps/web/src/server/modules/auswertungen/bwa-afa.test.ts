@@ -183,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
       expect([await abschreibungen(1), await abschreibungen(3), await abschreibungen(4), await abschreibungen(8)]).toEqual([55_000, 60_000, 210_000, 57_571]);
       // Abgang ohne Erlös: der Restbuchwert im Juli als neutraler Aufwand, im Juni nicht
       expect([await wert("neutralAufwand", "monat", 7), await wert("neutralAufwand", "monat", 6)]).toEqual([85_000, 0]);
-      const anlagen = await form01.bwaForm01Anlagen(bwaZeitraum("monat", 2026, 3, WIRTSCHAFTSJAHR_KALENDERJAHR), "abschreibungen");
+      const { anlagen } = await form01.bwaForm01Details(bwaZeitraum("monat", 2026, 3, WIRTSCHAFTSJAHR_KALENDERJAHR), "abschreibungen");
       expect(anlagen.map((a) => [a.name, a.betrag])).toEqual([
         ["Firmenwagen", 50_000],
         ["Drehbank", 5_000],
@@ -197,7 +197,7 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
       expect([vorher, await jahr()]).toEqual([guv.report.jahresergebnis, guv.report.jahresergebnis]);
       expect(guv.report.jahresergebnis).toBeLessThan(0);
       // Gebucht kommt der Restbuchwert aus dem Journal: keine Anlage mehr unter den Konten der Zeile
-      expect(await form01.bwaForm01Anlagen(bwaZeitraum("monat", 2026, 7, WIRTSCHAFTSJAHR_KALENDERJAHR), "neutralAufwand")).toEqual([]);
+      expect((await form01.bwaForm01Details(bwaZeitraum("monat", 2026, 7, WIRTSCHAFTSJAHR_KALENDERJAHR), "neutralAufwand")).anlagen).toEqual([]);
       expect(await wert("neutralAufwand", "monat", 7)).toBe(85_000);
     }, 90_000);
   }
@@ -280,7 +280,7 @@ describe.skipIf(!testDatabaseUrl)("AfA anteilig in der BWA (Postgres, #1635)", (
     await reset("soll", "SKR04", "gmbh");
     await assets.createAsset(actor, kamera as AssetInput);
     const konten = async () =>
-      (await form01.bwaForm01Konten(bwaZeitraum("quartal", 2026, 2, WIRTSCHAFTSJAHR_KALENDERJAHR), "abschreibungen")).map((k) => [k.konto, k.betrag]);
+      (await form01.bwaForm01Details(bwaZeitraum("quartal", 2026, 2, WIRTSCHAFTSJAHR_KALENDERJAHR), "abschreibungen")).konten.map((k) => [k.konto, k.betrag]);
     expect(await konten()).toEqual([["6220", 15_000]]);
     await assets.bookDepreciation(actor, 2026, "2026-12-05");
     expect(await konten()).toEqual([["6220", 15_000]]);

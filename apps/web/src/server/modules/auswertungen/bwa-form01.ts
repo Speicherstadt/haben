@@ -157,12 +157,6 @@ function kontenDerZeile(salden: readonly SaldoMitAnlage[], zeile: Form01Zeile): 
   return [...je.values()].filter((k) => k.betrag !== 0).sort((a, b) => Math.abs(b.betrag) - Math.abs(a.betrag) || a.konto.localeCompare(b.konto));
 }
 
-/** Was in einer Zeile der Form 01 im Zeitraum steht: die Konten mit Saldo, die größten zuerst */
-export async function bwaForm01Konten(zeitraum: Zeitraum, zeile: Form01Zeile, q: Db | Tx = db): Promise<BwaForm01Konto[]> {
-  await refreshOwnAccountNames();
-  return kontenDerZeile(await saldenMitAnlagen(zeitraum, q), zeile);
-}
-
 /** Eine Anlage in einer Zeile der Form 01: ihr Betrag aus dem Anlagenverzeichnis im Zeitraum (#1635) */
 export interface BwaForm01Anlage {
   id: string;
@@ -183,9 +177,14 @@ function anlagenDerZeile(salden: readonly SaldoMitAnlage[], zeile: Form01Zeile):
   return [...je.values()].filter((a) => a.betrag !== 0).sort((a, b) => Math.abs(b.betrag) - Math.abs(a.betrag) || a.name.localeCompare(b.name, "de"));
 }
 
-/** Die Anlagen, deren Beträge aus dem Anlagenverzeichnis in einer Zeile der Form 01 stehen, die größten zuerst */
-export async function bwaForm01Anlagen(zeitraum: Zeitraum, zeile: Form01Zeile, q: Db | Tx = db): Promise<BwaForm01Anlage[]> {
-  return anlagenDerZeile(await saldenMitAnlagen(zeitraum, q), zeile).map(({ id, name, betrag }) => ({ id, name, betrag }));
+/** Was in einer Zeile der Form 01 im Zeitraum steht: die Konten mit Saldo und die Anlagen darin, je die größten zuerst */
+export async function bwaForm01Details(zeitraum: Zeitraum, zeile: Form01Zeile, q: Db | Tx = db): Promise<{ konten: BwaForm01Konto[]; anlagen: BwaForm01Anlage[] }> {
+  await refreshOwnAccountNames(q);
+  const salden = await saldenMitAnlagen(zeitraum, q);
+  return {
+    konten: kontenDerZeile(salden, zeile),
+    anlagen: anlagenDerZeile(salden, zeile).map(({ id, name, betrag }) => ({ id, name, betrag })),
+  };
 }
 
 /**
