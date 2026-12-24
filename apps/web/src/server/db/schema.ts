@@ -4571,7 +4571,7 @@ export const businessPlanValues = pgTable(
       .references(() => businessPlans.id),
     costType: text("cost_type").$type<PlanKostenart>().notNull(),
     source: text("source", { enum: PLAN_HERKUENFTE }).notNull(),
-    /** Dauerbeleg, Vorlage, Anlage oder Darlehen; ohne Fremdschlüssel, damit der Plan nichts davon festhält */
+    /** Dauerbeleg, Vorlage, Anlage oder Darlehen, bei Einmaligem Beleg, Anlage oder Kontakt; ohne Fremdschlüssel, damit der Plan nichts davon festhält */
     sourceId: uuid("source_id"),
     label: text("label").notNull().default(""),
     /** Beträge der Basis je Monat vor dem Regler */

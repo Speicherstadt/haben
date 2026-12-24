@@ -13,7 +13,10 @@ export type PlanHerkunft = (typeof PLAN_HERKUENFTE)[number];
 export interface PlanZeile {
   kostenart: PlanKostenart;
   herkunft: PlanHerkunft;
-  /** Dauerbeleg, Vorlage, Anlage oder Darlehen dahinter; mehrere je Kostenart und Herkunft möglich */
+  /**
+   * Dauerbeleg, Vorlage, Anlage oder Darlehen dahinter; mehrere je Kostenart und Herkunft möglich. Einmaliges aus dem Vorjahr
+   * trägt seinen Beleg, seine Anlage oder den Kontakt, der Rest des Vorjahres null. Von Hand immer null.
+   */
   herkunftId: string | null;
   bezeichnung: string;
   /** Beträge der Basis vor dem Regler, je Monat; null ohne Basis */

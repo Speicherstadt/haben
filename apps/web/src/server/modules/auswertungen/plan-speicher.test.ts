@@ -1,3 +1,4 @@
+import { EventEmitter, once } from "node:events";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -170,5 +171,95 @@ describe.skipIf(!testDatabaseUrl)("Plan speichern (Postgres, #1611)", () => {
   it("lehnt „von Hand“ mit einer Quelle ab, sonst zählten zwei Zeilen zusammen", () => {
     const hand = (herkunftId: string | null) => plan.planSchema.safeParse(eingabe({ zeilen: [zeile({ herkunft: "hand", herkunftId, basis: null })] })).success;
     expect([hand(null), hand(MIETE)]).toEqual([true, false]);
+  });
+
+  const STROM = "38760000-0000-4000-8000-000000000002";
+  const planFuer = (over: Partial<PlanEingabe> = {}, jahr = 2027) => plan.planAnlegen(actor, jahr, eingabe(over));
+
+  it("liest, ändert und löscht nur den eigenen Plan", async () => {
+    await planFuer({ zeilen: [zeile({ kostenart: "kfz" })], regler: 7 }, 2026);
+    const b = await planFuer();
+    expect((await plan.planLaden(2026))!.zeilen).toEqual([zeile({ kostenart: "kfz" })]);
+    await plan.planAendern(actor, b.id, b.version, eingabe({ zeilen: [], regler: 0 }));
+    expect(await plan.planLaden(2026)).toMatchObject({ version: 1, regler: 7, zeilen: [{ kostenart: "kfz" }] });
+    await plan.planLoeschen(actor, b.id, b.version + 1);
+    expect(await plan.planLaden(2026)).toMatchObject({ zeilen: [{ kostenart: "kfz" }] });
+  });
+
+  it("wartet auf eine laufende Speicherung und überschreibt sie nicht", async () => {
+    const { id, version } = await planFuer();
+    const signal = new EventEmitter();
+    const gesperrt = once(signal, "gesperrt");
+    const andere = sql.begin(async (tx) => {
+      await tx`update business_plans set version = version + 1, adjustment = 42 where id = ${id}`;
+      const frei = once(signal, "frei");
+      signal.emit("gesperrt");
+      await frei;
+    });
+    await gesperrt;
+    const eigene = plan.planAendern(actor, id, version, eingabe({ regler: 100 })).then(
+      () => "gespeichert",
+      (e: Error) => e.message,
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    signal.emit("frei");
+    await andere;
+    expect(await eigene).toContain("zwischenzeitlich geändert");
+    expect((await plan.planLaden(2027))!.regler).toBe(42);
+  });
+
+  it("speichert den Grund einer ausgenommenen Zeile, sie zählt nicht", async () => {
+    await planFuer({ zeilen: [zeile({ ausgenommen: "einmalig" })] });
+    expect(await plan.planLaden(2027)).toMatchObject({ zeilen: [{ ausgenommen: "einmalig" }], werte: [] });
+  });
+
+  it.each<[string, Partial<Zeile>]>([
+    ["Bezeichnung", { bezeichnung: "Halle" }],
+    ["Basis", { basis: jeMonat(1) }],
+    ["Grund", { ausgenommen: "einmalig" }],
+  ])("speichert eine Änderung nur an: %s", async (_feld, over) => {
+    const { id, version } = await planFuer({ zeilen: [zeile()] });
+    await plan.planAendern(actor, id, version, eingabe({ zeilen: [zeile(over)] }));
+    expect((await plan.planLaden(2027))!.zeilen).toEqual([zeile(over)]);
+  });
+
+  it("nimmt mehrere Dauerbelege je Kostenart und dieselbe Herkunft in mehreren Kostenarten", async () => {
+    const miete = zeile({ herkunft: "dauerbeleg", herkunftId: MIETE });
+    await planFuer({ zeilen: [miete, { ...miete, herkunftId: STROM }, { ...miete, kostenart: "kfz" }] });
+    expect((await plan.planLaden(2027))!.zeilen).toHaveLength(3);
+  });
+
+  it("nimmt einen Plan ohne Zeilen", async () => {
+    await planFuer({ zeilen: [] });
+    expect(await plan.planLaden(2027)).toMatchObject({ zeilen: [], werte: [] });
+  });
+
+  it.each([
+    ["Beginn", "2027-02-01", "2027-12-31"],
+    ["Ende", "2027-01-01", "2027-11-30"],
+  ])("meldet ein Wirtschaftsjahr mit anderem %s", async (_was, von, bis) => {
+    await planFuer({ zeilen: [] });
+    await sql`update business_plans set period_from = ${von}, period_to = ${bis}`;
+    expect((await plan.planLaden(2027))!.zeitraumGeaendert).toBe(true);
+  });
+
+  it("setzt beim Ändern den Zeitpunkt", async () => {
+    const { id, version } = await planFuer();
+    await sql`update business_plans set updated_at = '2020-01-01'`;
+    await plan.planAendern(actor, id, version, eingabe());
+    const [row] = await sql`select updated_at > '2020-01-02' as neu from business_plans`;
+    expect(row!.neu).toBe(true);
+  });
+
+  it.each<[string, Partial<PlanEingabe>]>([
+    ["Regler über +1.000 %", { regler: 100_001 }],
+    ["Bezeichnung über 200 Zeichen", { zeilen: [zeile({ bezeichnung: "x".repeat(201) })] }],
+    ["leerer Grund", { zeilen: [zeile({ ausgenommen: " " })] }],
+    ["Betrag über der sicheren Ganzzahl", { zeilen: [zeile({ betraege: jeMonat(2 ** 53) })] }],
+    ["mehr als 2000 Zeilen", { zeilen: Array.from({ length: 2001 }, () => zeile()) }],
+  ])("lehnt ab: %s", async (_fall, over) => {
+    const { planSchema } = plan;
+    expect(planSchema.safeParse(eingabe(over)).success).toBe(false);
+    expect(planSchema.safeParse(eingabe()).success).toBe(true);
   });
 });

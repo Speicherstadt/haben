@@ -38,4 +38,9 @@ describe("planWerte (#1611)", () => {
       ["kfz", 800],
     ]);
   });
+
+  it("gibt für einen Monat ohne Betrag keinen Wert zurück", () => {
+    const hand: PlanZeile = { kostenart: "raum", herkunft: "hand", herkunftId: null, bezeichnung: "", basis: null, betraege: [500, null], ausgenommen: null };
+    expect(planWerte([hand], ["2026-11-01", "2026-12-01"])).toEqual([{ kostenart: "raum", monat: "2026-11-01", betrag: 500, herkuenfte: ["hand"] }]);
+  });
 });

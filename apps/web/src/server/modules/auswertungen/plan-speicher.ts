@@ -1,9 +1,11 @@
 import {
+  inBasisPoints,
   inCents,
   PLAN_HERKUENFTE,
   PLAN_KOSTENARTEN,
   planMonate,
   planWerte,
+  wirtschaftsjahr,
   wirtschaftsjahrZu,
   type PlanWertMitHerkunft,
   type PlanZeile,
@@ -15,7 +17,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { today } from "../../today.ts";
-import { loadCompany, wirtschaftsjahrDerFirma, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
+import { loadCompany, wirtschaftsjahrEinstellung, type Company } from "../stammdaten/index.ts";
 
 /*
  * Plan für die BWA speichern (#1611): einer je Wirtschaftsjahr, mit Beträgen je Kostenart, Herkunft und Monat
@@ -26,9 +28,9 @@ export class PlanError extends UserError {}
 
 const GEAENDERT = "Der Plan wurde zwischenzeitlich geändert oder gelöscht. Lade die Seite neu; was du hier noch nicht gespeichert hast, geht dabei verloren.";
 
-const cents = inCents(z.number().int().safe());
+const cents = inCents(z.number().int());
 /** −100 % streicht eine Kostenart, weniger drehte ihr Vorzeichen um */
-const regler = z.number().int().min(-10_000, "Weniger als −100 % geht nicht.").max(100_000, "Mehr als +1.000 % geht nicht.");
+const regler = inBasisPoints(z.number().int().min(-10_000, "Weniger als −100 % geht nicht.").max(100_000, "Mehr als +1.000 % geht nicht."));
 
 const zeileSchema = z
   .object({
@@ -40,7 +42,8 @@ const zeileSchema = z
     betraege: z.array(cents.nullable()),
     ausgenommen: z.string().trim().min(1).max(200).nullable(),
   })
-  .refine((zeile) => zeile.herkunft === "hand" || zeile.betraege.every((betrag) => betrag !== null), "Nur bei Beträgen von Hand darf ein Monat leer sein.");
+  .refine((zeile) => zeile.herkunft === "hand" || zeile.betraege.every((betrag) => betrag !== null), "Nur bei Beträgen von Hand darf ein Monat leer sein.")
+  .refine((zeile) => zeile.herkunft !== "hand" || zeile.herkunftId === null, "Ein Betrag von Hand hat keine Quelle.");
 
 export const planSchema = z.object({
   basis: z.object({ von: z.iso.date(), bis: z.iso.date() }).refine(({ von, bis }) => von <= bis, "Der Zeitraum der Vorbelegung endet vor seinem Beginn."),
@@ -63,10 +66,15 @@ export interface Plan extends z.output<typeof planSchema> {
   zeitraumGeaendert: boolean;
 }
 
-/** Wirtschaftsjahre, für die sich ein Plan anlegen lässt: das letzte, das laufende und das nächste */
-export function planbareJahre(company: Parameters<typeof wirtschaftsjahrEinstellung>[0], heute: string): Wirtschaftsjahr[] {
+type Firma = Pick<Company, "wirtschaftsjahrBeginn" | "foundedOn">;
+
+/** Das Wirtschaftsjahr eines Plans, im Rumpfjahr ab der Gründung; null, wenn es davor endet */
+const planjahr = (company: Firma, jahr: number) => wirtschaftsjahr(jahr, { ...wirtschaftsjahrEinstellung(company), gruendung: company.foundedOn });
+
+/** Wirtschaftsjahre, für die sich ein Plan anlegen lässt: das letzte, das laufende und das nächste, keines vor der Gründung */
+export function planbareJahre(company: Firma, heute: string): Wirtschaftsjahr[] {
   const { jahr } = wirtschaftsjahrZu(heute, wirtschaftsjahrEinstellung(company));
-  return [jahr - 1, jahr, jahr + 1].map((j) => wirtschaftsjahrDerFirma(company, j));
+  return [jahr - 1, jahr, jahr + 1].flatMap((j) => planjahr(company, j) ?? []);
 }
 
 export async function planLaden(jahr: number, q: Db | Tx = db): Promise<Plan | null> {
@@ -75,7 +83,7 @@ export async function planLaden(jahr: number, q: Db | Tx = db): Promise<Plan | n
   const { businessPlanValues: v } = schema;
   const rows = await q.select().from(v).where(eq(v.planId, kopf.id)).orderBy(asc(v.costType), asc(v.source), asc(v.label), asc(v.id));
   const zeitraum = { von: kopf.periodFrom, bis: kopf.periodTo };
-  const heutiges = wirtschaftsjahrDerFirma(await loadCompany(q), jahr);
+  const heutiges = planjahr(await loadCompany(q), jahr);
   const monate = planMonate(zeitraum);
   const zeilen = rows.map(alsZeile);
   return {
@@ -90,7 +98,7 @@ export async function planLaden(jahr: number, q: Db | Tx = db): Promise<Plan | n
     reglerJeKostenart: kopf.adjustments,
     zeilen,
     werte: planWerte(zeilen, monate),
-    zeitraumGeaendert: heutiges.von !== zeitraum.von || heutiges.bis !== zeitraum.bis,
+    zeitraumGeaendert: heutiges?.von !== zeitraum.von || heutiges.bis !== zeitraum.bis,
   };
 }
 
