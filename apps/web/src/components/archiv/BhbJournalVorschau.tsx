@@ -134,6 +134,10 @@ export function JournalZahlen({ ergebnis }: { ergebnis: JournalErgebnis }) {
 const neuText = ({ neu, vorhanden }: JournalErgebnis) =>
   `${neu === 1 ? "Eine neue Buchung" : `${neu} neue Buchungen`}${vorhanden > 0 ? `, ${vorhanden} stehen schon im Journal` : ""}. Noch ist nichts gebucht.`;
 
+/** Die Richtung steht im Wort, der Betrag ohne Vorzeichen */
+export const zahllastName = (zahllast: number) => (zahllast < 0 ? "Erstattung" : "Zahllast");
+export const zahllastText = (zahllast: number) => (zahllast === 0 ? formatEuro(0) : `${zahllastName(zahllast)} ${formatEuro(Math.abs(zahllast))}`);
+
 function SteuerTabelle({ zeilen }: { zeilen: JournalErgebnis["umsatzsteuer"] }) {
   return (
     <ScrollBox label="Umsatzsteuer je Kalenderjahr">
@@ -146,7 +150,7 @@ function SteuerTabelle({ zeilen }: { zeilen: JournalErgebnis["umsatzsteuer"] }) 
             <th className="num">§ 13b EU (Kz 46)</th>
             <th className="num">§ 13b übrige Fälle (Kz 84)</th>
             <th className="num">Vorsteuer</th>
-            <th className="num">Zahllast (−: Erstattung)</th>
+            <th className="num">Zahllast oder Erstattung</th>
           </tr>
         </thead>
         <tbody>
@@ -158,7 +162,7 @@ function SteuerTabelle({ zeilen }: { zeilen: JournalErgebnis["umsatzsteuer"] }) 
               <td className="num">{formatEuro(z.kz46)}</td>
               <td className="num">{formatEuro(z.kz84)}</td>
               <td className="num">{formatEuro(z.vorsteuer)}</td>
-              <td className="num">{formatEuro(z.zahllast)}</td>
+              <td className="num">{zahllastText(z.zahllast)}</td>
             </tr>
           ))}
         </tbody>
