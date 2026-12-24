@@ -175,8 +175,8 @@
 
 // Breite jeder Fußspalte nach ihrem Inhalt, keine schmaler als 25 mm. Passt überall alles, sind sie gleich breit; sonst geben
 // die anderen ab, was sie übrig haben. Reicht der Platz nicht für jede Zeile, wird der Fuß so niedrig wie möglich. Eine IBAN
-// bleibt dabei ganz, solange er nicht höher wird als mit gleich breiten Spalten. Passen nicht einmal die Wörter nebeneinander,
-// wird nur eins getrennt, das auch in gleich breite Spalten nicht passt.
+// bleibt dabei ganz, wenn daneben alle Wörter ganz bleiben und er nicht höher wird als mit gleich breiten Spalten. Passen nicht
+// einmal die Wörter nebeneinander, wird nur eins getrennt, das auch in gleich breite Spalten nicht passt.
 #let spaltenbreiten(spalten, platz, run-style) = {
   let gleich = platz / spalten.len()
   let mindestens = calc.min(25mm.to-absolute(), gleich)
