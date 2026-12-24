@@ -41,6 +41,8 @@ export interface ContactOption {
   defaultFormat: DraftInput["format"] | null;
   leitwegId: string;
   language: "de" | "en";
+  /** Anrede für {anrede} ohne gewählten Ansprechpartner (#3847); fehlt oder leer = „Guten Tag“ */
+  anrede?: string;
   /** Eigenes Zahlungsziel des Kunden (#2585); fehlt oder null = Vorgabe aus den Firmendaten */
   paymentTermDays?: number | null;
   /** Eigenes Skonto des Kunden; null = Vorgabe aus den Firmendaten */

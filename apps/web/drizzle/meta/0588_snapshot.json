@@ -1,5 +1,5 @@
 {
-  "id": "0d31b641-a45d-4bb9-bbce-dc0a11cf826b",
+  "id": "689c9ac5-d9d7-4acf-a9a2-c7f857ce9b28",
   "prevId": "56498e69-27ce-4475-a3b8-4036d503f8ce",
   "version": "7",
   "dialect": "postgresql",
@@ -1581,6 +1581,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "betrieb_id": {
+          "name": "betrieb_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "transfer_ticket": {
           "name": "transfer_ticket",
           "type": "text",
@@ -1673,6 +1679,12 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "betrieb_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
@@ -1711,6 +1723,12 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "betrieb_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
@@ -1721,6 +1739,19 @@
         }
       },
       "foreignKeys": {
+        "annual_submissions_betrieb_id_betriebe_id_fk": {
+          "name": "annual_submissions_betrieb_id_betriebe_id_fk",
+          "tableFrom": "annual_submissions",
+          "tableTo": "betriebe",
+          "columnsFrom": [
+            "betrieb_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "annual_submissions_corrects_fk": {
           "name": "annual_submissions_corrects_fk",
           "tableFrom": "annual_submissions",
@@ -5260,6 +5291,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "steuernummer": {
+          "name": "steuernummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bundesland": {
+          "name": "bundesland",
+          "type": "bundesland",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "w_idnr": {
+          "name": "w_idnr",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -5326,6 +5376,14 @@
         "betriebe_einkunftsart": {
           "name": "betriebe_einkunftsart",
           "value": "\"betriebe\".\"einkunftsart\" is null or \"betriebe\".\"einkunftsart\" in ('gewerbe', 'selbstaendig')"
+        },
+        "betriebe_steuernummer": {
+          "name": "betriebe_steuernummer",
+          "value": "(\"betriebe\".\"steuernummer\" is null) = (\"betriebe\".\"bundesland\" is null) and length(btrim(coalesce(\"betriebe\".\"steuernummer\", 'x'))) between 1 and 20"
+        },
+        "betriebe_w_idnr": {
+          "name": "betriebe_w_idnr",
+          "value": "\"betriebe\".\"w_idnr\" is null or (\"betriebe\".\"w_idnr\" ~ '^DE[0-9]{9}-[0-9]{5}$' and \"betriebe\".\"w_idnr\" !~ '-00000$')"
         }
       },
       "isRLSEnabled": false
@@ -18531,41 +18589,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "mail_from_address": {
-          "name": "mail_from_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "mail_from_name": {
-          "name": "mail_from_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "mail_reply_to": {
-          "name": "mail_reply_to",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "mail_templates": {
-          "name": "mail_templates",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "belegtexte": {
-          "name": "belegtexte",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
         "logo": {
           "name": "logo",
           "type": "bytea",
@@ -26897,12 +26920,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "letterhead_profile_id": {
-          "name": "letterhead_profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -26957,35 +26974,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"text_blocks\".\"standard_fuer\" is not null and \"text_blocks\".\"archived_at\" is null and \"text_blocks\".\"letterhead_profile_id\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "text_blocks_standard_markenprofil": {
-          "name": "text_blocks_standard_markenprofil",
-          "columns": [
-            {
-              "expression": "letterhead_profile_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "standard_fuer",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"text_blocks\".\"letterhead_profile_id\" is not null and \"text_blocks\".\"archived_at\" is null",
+          "where": "\"text_blocks\".\"standard_fuer\" is not null and \"text_blocks\".\"archived_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -27034,19 +27023,6 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "text_blocks_letterhead_profile_id_letterhead_profiles_id_fk": {
-          "name": "text_blocks_letterhead_profile_id_letterhead_profiles_id_fk",
-          "tableFrom": "text_blocks",
-          "tableTo": "letterhead_profiles",
-          "columnsFrom": [
-            "letterhead_profile_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -27064,10 +27040,6 @@
         "text_blocks_standard_passt": {
           "name": "text_blocks_standard_passt",
           "value": "\"text_blocks\".\"standard_fuer\" is null or (\"text_blocks\".\"contact_id\" is null and not (\"text_blocks\".\"standard_fuer\" = 'lieferschein' and \"text_blocks\".\"kind\" = 'kopf'))"
-        },
-        "text_blocks_markenprofil": {
-          "name": "text_blocks_markenprofil",
-          "value": "\"text_blocks\".\"letterhead_profile_id\" is null or \"text_blocks\".\"standard_fuer\" is not null"
         }
       },
       "isRLSEnabled": false

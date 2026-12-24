@@ -138,7 +138,7 @@ export const FELDER = {
     },
   ),
   einrichtung: felder(schema.einrichtung, ["ausgeblendeteBereiche", "fragenAt", "offen"], { id: EINE_ZEILE, updatedAt: GEAENDERT }),
-  // Ab Version 37 (#245) mit allen Markenprofilen, je Profil Logo und Briefpapier als Datei im ZIP; ab 39 mit Absender und Texten
+  // Ab Version 37 (#245) mit allen Markenprofilen, je Profil Logo und Briefpapier als Datei im ZIP; ab 42 mit Absender und Texten
   letterheadProfiles: felder(
     schema.letterheadProfiles,
     [
@@ -194,6 +194,7 @@ export const FELDER = {
       "arbeitskosten",
       "note",
       "sevdeskId",
+      "lexofficeId",
       "archivedAt",
     ],
     { createdAt: ANGELEGT, updatedAt: GEAENDERT },
@@ -224,6 +225,7 @@ export const FELDER = {
       "iban",
       "leitwegId",
       "unsereLieferantennummer",
+      "anrede",
       "defaultFormat",
       "paymentTermDays",
       "skonto",
@@ -247,7 +249,7 @@ export const FELDER = {
     ],
     { version: "Zählt die Fassungen für festgeschriebene Belege dieser Instanz, beginnt neu", createdAt: ANGELEGT, updatedAt: GEAENDERT },
   ),
-  contactPersons: felder(schema.contactPersons, ["id", "contactId", "name", "email", "telefon", "funktion", "anrede", "deactivatedAt"], {
+  contactPersons: felder(schema.contactPersons, ["id", "contactId", "name", "email", "telefon", "funktion", "anrede", "isDefault", "deactivatedAt"], {
     createdBy: ANGELEGT_VON,
     createdAt: ANGELEGT,
   }),

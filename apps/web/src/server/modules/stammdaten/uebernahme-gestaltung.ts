@@ -20,7 +20,7 @@ import { insertImportedLayout } from "./layout-uebernahme.ts";
 import { artFor, type LayoutArt } from "./layouts.ts";
 import { putLogo } from "./logo.ts";
 import { markenAbsenderSchema } from "./markenprofil-versand.ts";
-import { markenprofilSchema } from "./markenprofile.ts";
+import { anzahlMarkenprofile, MAX_MARKENPROFILE, markenprofilSchema } from "./markenprofile.ts";
 import { putFont } from "./schriften.ts";
 import { genannt, UebernahmeError } from "./uebernahme.ts";
 
@@ -58,7 +58,7 @@ const profilSchema = z.object({
   bankverbindungId: z.uuid().nullable().default(null),
 });
 
-/** Absender, E-Mail-Vorlagen und Belegtexte (#245), ab Version 39; was fehlt, bleibt in dieser Instanz, wie es ist */
+/** Absender, E-Mail-Vorlagen und Belegtexte (#245), ab Version 42; was fehlt, bleibt in dieser Instanz, wie es ist */
 const versandSchema = z.object({ ...markenAbsenderSchema.shape, mailTemplates: mailTemplateMapSchema, belegtexte: belegtexteSchema }).partial();
 
 type ProfilDatei = { logo: Uint8Array | null; background: Uint8Array | null };
@@ -106,7 +106,7 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
 
 /**
  * Ein Profil mit seinen Layouts: das Standardprofil ersetzt das dieser Instanz, ein weiteres das gleichen Namens (wie die
- * übrige Gestaltung); sonst kommt es mit seiner Id dazu
+ * übrige Gestaltung); sonst kommt es mit seiner Id dazu, höchstens bis MAX_MARKENPROFILE (#3881)
  */
 async function profilUebernehmen(
   tx: Tx,
@@ -128,6 +128,12 @@ async function profilUebernehmen(
         .set({ name, settings, ...angaben, updatedAt: new Date() })
         .where(eq(profiles.id, vorhanden.id));
       return vorhanden.id;
+    }
+    // In der Transaktion gezählt, damit die Profile derselben Datei mitzählen; ein Abbruch nimmt die ganze Übernahme zurück
+    if ((await anzahlMarkenprofile(tx)) >= MAX_MARKENPROFILE) {
+      throw new UebernahmeError(
+        `Mehr als ${MAX_MARKENPROFILE} Markenprofile gehen nicht. Lösche hier unter Einstellungen › Beleggestaltung zuerst Profile, die du nicht brauchst; übernommen wurde nichts.`,
+      );
     }
     const [row] = await tx
       .insert(profiles)

@@ -112,18 +112,19 @@ export async function einheitenUebernehmen(tx: Tx, units: readonly unknown[]): P
   }
 }
 
-const herkunftSevdesk = z.object({ sevdeskId: z.string().max(100).nullable() });
+// lexofficeId erst ab Formatversion 39 (#1910)
+const herkunftArtikel = z.object({ sevdeskId: z.string().max(100).nullable(), lexofficeId: z.string().max(100).nullable().default(null) });
 
 export async function artikelUebernehmen(tx: Tx, articles: readonly unknown[]): Promise<void> {
   for (const raw of articles) {
     const bezeichnung = `Artikel ${genannt(raw, "description")}`;
     const input = geprueft(articleInputSchema, raw, bezeichnung);
-    const { sevdeskId, archivedAt } = geprueft(herkunftSevdesk.extend(archiviert.shape), raw, bezeichnung);
+    const { sevdeskId, lexofficeId, archivedAt } = geprueft(herkunftArtikel.extend(archiviert.shape), raw, bezeichnung);
     const created = await mitBezeichnung(bezeichnung, () => insertArticle(tx, input));
-    if (sevdeskId || archivedAt) {
+    if (sevdeskId || lexofficeId || archivedAt) {
       await tx
         .update(schema.articles)
-        .set({ sevdeskId, archivedAt: seitDerUebernahme(archivedAt) })
+        .set({ sevdeskId, lexofficeId, archivedAt: seitDerUebernahme(archivedAt) })
         .where(eq(schema.articles.id, created.id));
     }
   }
@@ -195,7 +196,9 @@ export async function kontakteUebernehmen(
     const bezeichnung = `Ansprechpartner ${genannt(raw, "name")}`;
     const { contactId, deactivatedAt } = geprueft(z.object({ contactId: z.uuid(), deactivatedAt: zeitpunkt }), raw, bezeichnung);
     const input = geprueft(contactPersonInputSchema, raw, bezeichnung);
-    const id = await mitBezeichnung(bezeichnung, () => insertContactPerson(tx, actor, contactId, input));
+    // Eine deaktivierte Person ist nie Standard (#3880), auch nicht laut einer veränderten Datei
+    const isDefault = input.isDefault && !deactivatedAt;
+    const id = await mitBezeichnung(bezeichnung, () => insertContactPerson(tx, actor, contactId, { ...input, isDefault }));
     if (deactivatedAt) await tx.update(schema.contactPersons).set({ deactivatedAt: new Date() }).where(eq(schema.contactPersons.id, id));
   }
 }

@@ -106,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   const neuBeginnen = () =>
     leeren(
       sql,
-    )`truncate company, einrichtung, bankverbindungen, contacts, contact_persons, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
+    )`truncate company, einrichtung, bankverbindungen, contacts, contact_versions, contact_persons, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
       custom_fonts, quote_default_attachments, custom_pages, procedure_details, invoice_number_counters, quote_number_counters,
       mail_settings, tags, contact_tags, audit_log, audit_chain cascade`;
 
@@ -129,12 +129,12 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     // Weitere Zahlungskonten (#1887): eins als bevorzugtes des Kunden, eins ohne Kontakt
     await sql`insert into bankverbindungen(id, bezeichnung, iban, bank) values (${NORD}, 'Objekt Nord', 'DE02120300000000202051', 'Deutsche Kreditbank')`;
     await sql`insert into bankverbindungen(bezeichnung, iban) values ('Rücklage', 'DE75512108001245126199')`;
-    await sql`insert into contacts(id, kundennummer, name, adresszusatz, ort, email, kommunikation, debitor_nr, lexoffice_id, bankverbindung_id, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt, external_source, external_id, payment_term_days)
+    await sql`insert into contacts(id, kundennummer, name, adresszusatz, ort, email, kommunikation, debitor_nr, lexoffice_id, bankverbindung_id, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt, external_source, external_id, payment_term_days, anrede)
       values (${KUNDE}, 'K-0041', 'Nordwerk GmbH', 'Abteilung Einkauf', 'Helgoland', 'einkauf@nordwerk.example',
         '[{"art":"email","zweck":"allgemein","wert":"einkauf@nordwerk.example"}]'::jsonb, 10041, 'lx-41', ${NORD}, ${JSON.stringify([LAGER])}::jsonb, 'helgoland',
-        'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711', 30)`;
+        'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711', 30, 'Hallo Nordwerk-Team')`;
     await sql`insert into contacts(id, is_customer, is_supplier, name, archived_at) values (${LIEFERANT}, false, true, 'Altlieferant KG', now())`;
-    await sql`insert into contact_persons(contact_id, name, funktion, anrede, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', 'test-user')`;
+    await sql`insert into contact_persons(contact_id, name, funktion, anrede, is_default, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', true, 'test-user')`;
     // Tags (#2377): einer am Kunden, einer an keinem Kontakt, der fällt beim Übernehmen weg
     await sql`insert into tags(name) values ('Stammkunde'), ('Messe 2026'), ('Unbenutzt')`;
     await sql`insert into contact_tags(contact_id, tag_id) select ${KUNDE}, id from tags where name in ('Stammkunde', 'Messe 2026')`;
@@ -233,9 +233,11 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(
       (
         await sql`select bankverbindung_id, adresszusatz, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt,
-          external_source, external_id, payment_term_days from contacts where id = ${KUNDE}`
+          external_source, external_id, payment_term_days, anrede from contacts where id = ${KUNDE}`
       )[0],
     ).toEqual({
+      // Anrede für {anrede} (#3847)
+      anrede: "Hallo Nordwerk-Team",
       // Zahlungsziel (#2585)
       payment_term_days: 30,
       bankverbindung_id: NORD,
@@ -258,8 +260,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       ["Rücklage", "DE75512108001245126199", ""],
     ]);
     expect(bankverbindungen[0]!.id).toBe(NORD);
-    expect(await sql`select contact_id, name, funktion, anrede, created_by from contact_persons`).toEqual([
-      { contact_id: KUNDE, name: "Jana Peters", funktion: "Einkauf", anrede: "Sehr geehrte Frau Peters", created_by: actor },
+    expect(await sql`select contact_id, name, funktion, anrede, is_default, created_by from contact_persons`).toEqual([
+      { contact_id: KUNDE, name: "Jana Peters", funktion: "Einkauf", anrede: "Sehr geehrte Frau Peters", is_default: true, created_by: actor },
     ]);
     expect((await sql`select contact_id from text_blocks`)[0]!.contact_id).toBe(KUNDE);
     expect(await sql`select number, unit, unit_price, description_en, detail_en from articles`).toEqual([
@@ -709,7 +711,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     ]);
   });
 
-  it("liest eine Datei der Version 38: Markenprofile ohne Absender und Texte nehmen die der Firma (#245)", async () => {
+  it("liest eine Datei der Version 41: Markenprofile ohne Absender und Texte nehmen die der Firma (#245)", async () => {
     await testinstanz();
     await sql`insert into letterhead_profiles(id, name, is_default, settings, mail_from_address) values (${MARKE}, 'Studio', false, '{}', 'hallo@studio.example')`;
     const zip = await exportierenUndNeu();
@@ -718,7 +720,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       ({ mailFromAddress: _a, mailFromName: _n, mailReplyTo: _r, mailTemplates: _t, belegtexte: _b, ...alt }: Zeile) => alt,
     );
     const bausteine = inhalt.textBlocks.map(({ letterheadProfileId: _p, ...alt }: Zeile) => alt);
-    const alt = withChecksum({ ...inhalt, version: 38, letterheadProfiles: profile, textBlocks: bausteine });
+    const alt = withChecksum({ ...inhalt, version: 41, letterheadProfiles: profile, textBlocks: bausteine });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
 
     expect(await sql`select mail_from_address, mail_from_name, mail_reply_to, mail_templates, belegtexte from letterhead_profiles where id = ${MARKE}`).toEqual(
@@ -768,6 +770,70 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow("Markenprofil „Standard“: So heißt hier schon das Standardprofil");
   });
 
+  describe("Höchstzahl der Markenprofile beim Übernehmen (#3881)", () => {
+    const namen = (vorsilbe: string, anzahl: number) => Array.from({ length: anzahl }, (_, i) => `${vorsilbe} ${i + 1}`);
+    const weitere = async () => (await sql`select name from letterhead_profiles where not is_default order by name`).map((zeile) => zeile.name);
+    const anzahl = async () => (await sql`select count(*)::int as n from letterhead_profiles`)[0]!.n;
+    const standardprofile = async () => (await sql`select count(*)::int as n from letterhead_profiles where is_default`)[0]!.n;
+
+    /** Die Datei hat das Standardprofil und `inDatei`; die neue Instanz hat schon das Standardprofil und `inInstanz` */
+    async function dateiFuerInstanz(inDatei: string[], inInstanz: string[]) {
+      await testinstanz();
+      for (const name of inDatei)
+        await sql`insert into letterhead_profiles(name, is_default, settings) values (${name}, false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
+      const zip = await exportierenUndNeu();
+      const stammdaten = await import("../stammdaten/index.ts");
+      for (const name of inInstanz) await stammdaten.markenprofilAnlegen(actor, { name, brand: "", email: "", phone: "", website: "", bankverbindungId: null });
+      return zip;
+    }
+
+    it("übernimmt genau zehn Markenprofile, das Standardprofil von Datei und Instanz zählt einmal", async () => {
+      const zip = await dateiFuerInstanz(namen("Neu", 5), namen("Alt", 4));
+
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+      expect(await anzahl()).toBe(10);
+      expect(await standardprofile()).toBe(1);
+      expect(await weitere()).toEqual([...namen("Alt", 4), ...namen("Neu", 5)]);
+    });
+
+    it("zählt gleichnamige Markenprofile ohne Groß- und Kleinschreibung einmal, weil die Datei sie ersetzt", async () => {
+      const zip = await dateiFuerInstanz(namen("ALT", 9), namen("Alt", 9));
+
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+      expect(await anzahl()).toBe(10);
+      expect(await weitere()).toEqual(namen("ALT", 9));
+    });
+
+    it.each([
+      ["einem elften Markenprofil", namen("Neu", 1)],
+      ["neun weiteren Markenprofilen auf zehn der Instanz (19 wären es)", namen("Neu", 9)],
+      ["acht gleichnamigen und einem neuen Markenprofil (elf wären es)", [...namen("ALT", 8), "Neu 1"]],
+    ])("bricht bei %s ab, und nichts ändert sich", async (_, inDatei) => {
+      const zip = await dateiFuerInstanz(inDatei, namen("Alt", 9));
+
+      await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow(
+        "Mehr als 10 Markenprofile gehen nicht. Lösche hier unter Einstellungen › Beleggestaltung zuerst Profile, die du nicht brauchst; übernommen wurde nichts.",
+      );
+
+      expect(await weitere()).toEqual(namen("Alt", 9));
+      // Was vor den Markenprofilen übernommen wurde, ist mit zurückgenommen
+      expect(await sql`select name from company`).toEqual([]);
+      expect(await sql`select id from beleg_layouts`).toEqual([]);
+      expect(await sql`select filename from custom_fonts`).toEqual([]);
+    });
+
+    it("übernimmt eine Datei nur mit dem Standardprofil auch in eine Instanz, die schon mehr als zehn Profile hat", async () => {
+      const zip = await dateiFuerInstanz([], namen("Alt", 9));
+      await sql`insert into letterhead_profiles(name, is_default, settings) values ('Alt 10', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
+
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+      expect(await anzahl()).toBe(11);
+    });
+  });
+
   it("liest eine Datei der Version 36: Logo und Briefpapier daneben gehören zum Standardprofil (#245)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
@@ -783,6 +849,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const [standard] = await sql`select logo, brand from letterhead_profiles where is_default`;
     expect(standard).toEqual({ logo: Buffer.from(PNG), brand: "" });
     expect((await sql`select letterhead_profile_id from contacts where id = ${KUNDE}`)[0]!.letterhead_profile_id).toBeNull();
+  });
+
+  it("übernimmt die Herkunft eines Artikels aus Lexware Office; eine Datei der Version 38 hat keine (#1910)", async () => {
+    await testinstanz();
+    await sql`update articles set lexoffice_id = 'lx-art-7'`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select lexoffice_id from articles`).toEqual([{ lexoffice_id: "lx-art-7" }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const articles = inhalt.articles.map(({ lexofficeId: _l, ...alt }: Zeile) => alt);
+    const alt = withChecksum({ ...inhalt, version: 38, articles });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select number, lexoffice_id from articles`).toEqual([{ number: "L-1", lexoffice_id: null }]);
   });
 
   it("übernimmt alles oder nichts und nennt den Eintrag, der nicht passt", async () => {
@@ -895,6 +976,17 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const alt = withChecksum({ ...inhalt, version: 34, contacts: kontakte });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select payment_term_days from contacts where id = ${KUNDE}`).toEqual([{ payment_term_days: null }]);
+  });
+
+  it("liest eine Datei der Version 40: Kontakte ohne Anrede bekommen eine leere (#3847)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.contacts).toContainEqual(expect.objectContaining({ anrede: "Hallo Nordwerk-Team" }));
+    const kontakte = inhalt.contacts.map(({ anrede: _anrede, ...rest }: Record<string, unknown>) => rest);
+    const alt = withChecksum({ ...inhalt, version: 40, contacts: kontakte });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select anrede from contacts where id = ${KUNDE}`).toEqual([{ anrede: "" }]);
   });
 
   it("liest eine Datei der Version 30: Kontakte ohne externe Referenz bekommen keine (#3500)", async () => {
@@ -1093,6 +1185,29 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const alt = withChecksum({ ...inhalt, version, contactPersons: personen });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select name, anrede from contact_persons`).toEqual([{ name: "Jana Peters", anrede: "" }]);
+  });
+
+  it("liest eine Datei der Version 39: Ansprechpartner ohne Angabe zum Standard sind keiner (#3880)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    expect(inhalt.contactPersons).toContainEqual(expect.objectContaining({ name: "Jana Peters", isDefault: true }));
+    const personen = inhalt.contactPersons.map(({ isDefault: _s, ...person }: Zeile) => person);
+    const alt = withChecksum({ ...inhalt, version: 39, contactPersons: personen });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, is_default from contact_persons`).toEqual([{ name: "Jana Peters", is_default: false }]);
+  });
+
+  it("übernimmt eine deaktivierte Person nie als Standard, auch wenn die Datei das behauptet (#3880)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const personen = inhalt.contactPersons.map((person: Zeile) => ({ ...person, deactivatedAt: "2026-12-01T08:00:00.000Z" }));
+    const datei = withChecksum({ ...inhalt, contactPersons: personen });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(datei)) }), HEUTE);
+    expect(await sql`select name, is_default, deactivated_at is not null as deaktiviert from contact_persons`).toEqual([
+      { name: "Jana Peters", is_default: false, deaktiviert: true },
+    ]);
   });
 
   it("lehnt ein verändertes oder beschädigtes ZIP ab, bevor es etwas schreibt", async () => {
