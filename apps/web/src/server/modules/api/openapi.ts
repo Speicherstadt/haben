@@ -131,7 +131,7 @@ function buildDocument() {
     externalDocs: { description: "Dokumentation", url: DOCS },
     servers: [{ url: "/api/v1" }],
     tags: [
-      { name: "Kontakte", description: "Kunden; versioniert, nicht löschbar" },
+      { name: "Kontakte", description: "Kunden; versioniert, über die API nicht löschbar" },
       { name: "Tags", description: "Tags zum Ordnen und Filtern lesen; umbenannt, zusammengeführt und gelöscht wird in Haben" },
       {
         name: "Lastschriftmandate",

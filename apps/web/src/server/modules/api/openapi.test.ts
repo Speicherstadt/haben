@@ -208,12 +208,14 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(contact.required).toEqual(["name"]);
   });
 
-  it("nennt 409 mit existingId, wenn die externe Referenz eine stornierte Rechnung trifft (#1315)", () => {
+  it("eine stornierte Rechnung gibt ihre externe Referenz frei: neue Rechnung mit 201, kein 409, der Zähler bleibt intern (#1315)", () => {
     for (const path of ["/rechnungen", "/angebote/{id}/rechnung", "/auftragsbestaetigungen/{id}/rechnung"]) {
       const responses = (doc.paths[path] as { post: { responses: Record<string, { description: string }> } }).post.responses;
       expect(responses["200"]!.description, path).toMatch(/nicht stornierte Rechnung/);
-      expect(responses["409"]!.description, path).toMatch(/Referenz ist storniert.*existingId/);
+      expect(responses["409"]?.description ?? "", path).not.toMatch(/storniert/);
     }
+    expect((doc.paths["/rechnungen"] as { post: { responses: object } }).post.responses).not.toHaveProperty("409");
+    expect(JSON.stringify(doc)).not.toMatch(/externalSequence|external_sequence/);
   });
 
   it("beschreibt den Beleg-Upload als multipart/form-data mit genau einer Datei", () => {

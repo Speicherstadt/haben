@@ -71,4 +71,11 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // behält ihre, in einer neuen Instanz also keine (companySchema in stammdaten/company.ts, die Felder sind optional).
 // 39: Herkunft aus dem Umzug aus Lexware Office am Artikel (lexofficeId, #1910). Eine ältere Datei hat keine; ihre Artikel
 // bekommen keine (herkunftArtikel in stammdaten/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 39;
+// 40: Standard-Ansprechpartner am Kontakt (isDefault, #3880). Eine ältere Datei hat keinen; ihre Kontakte bekommen keinen
+// (contactPersonInputSchema in stammdaten/contact-persons.ts).
+// 41: Anrede am Kontakt (anrede, #3847). Eine ältere Datei hat keine; ihre Kontakte bekommen eine leere (contactSchema in
+// stammdaten/contact-input.ts, das Feld ist optional).
+// 42: Absender, E-Mail-Vorlagen und Belegtexte am Markenprofil und das Markenprofil am Standard-Textbaustein (#245). Eine ältere
+// Datei hat sie nicht: Neue Profile nehmen dann Absender und Texte der Firma, vorhandene behalten ihre (profilSchema in
+// stammdaten/uebernahme-gestaltung.ts, die Felder sind optional); ihre Standards gelten für alle Marken.
+export const SETTINGS_EXPORT_VERSION = 42;

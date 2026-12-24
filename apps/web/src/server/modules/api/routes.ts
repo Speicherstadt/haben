@@ -141,7 +141,8 @@ export const API_ROUTES: ApiRoute[] = [
     scope: "rechnungen:lesen",
     tag: "Rechnungen",
     summary: "Rechnungen auflisten",
-    description: "Entwürfe zuerst, dann nach Nummer absteigend. Mit externalSource und externalId die Rechnung zu einer Bestellung finden.",
+    description:
+      "Entwürfe zuerst, dann nach Nummer absteigend. Mit externalSource und externalId die Rechnung zu einer Bestellung finden, nach einem Storno die jüngste.",
     query: invoiceQuerySchema,
     responses: { 200: { schema: "InvoiceList", description: "Eine Seite Rechnungen" } },
     handler: listInvoicesHandler,
@@ -154,13 +155,15 @@ export const API_ROUTES: ApiRoute[] = [
     summary: "Rechnungsentwurf anlegen",
     description:
       "Legt einen Entwurf an; festgeschrieben wird in Haben. Nicht angegebene Felder nehmen die Vorgaben aus den Firmendaten, Format und Sprache die des Kontakts. " +
-      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück, eine stornierte als 409.",
+      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück; ist sie storniert, entsteht eine neue mit derselben Referenz.",
     requestBody: "InvoiceDraftCreate",
     responses: {
       201: { schema: "Invoice", description: "Entwurf angelegt; Location zeigt auf ihn" },
       200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine nicht stornierte Rechnung, sie bleibt unverändert" },
     },
-    errors: { 409: "Die Rechnung zur externen Referenz ist storniert; existingId nennt sie" },
+    errors: {
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt oder ein Gesamtrabatt über der Summe der Positionen (issues nennt discount)",
+    },
     handler: createInvoiceHandler,
   },
   ...NUMBERING_ROUTES,
@@ -196,7 +199,7 @@ export const API_ROUTES: ApiRoute[] = [
     responses: { 200: { schema: "Invoice", description: "Der geänderte Entwurf" } },
     errors: {
       409: "Die Rechnung ist festgeschrieben oder die Belegart lässt sich nur in Haben ändern",
-      422: "Ungültige Eingabe (z. B. unbekannter Kontakt oder lines bei einem Entwurf mit Kostenstellen)",
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, lines bei einem Entwurf mit Kostenstellen oder ein Gesamtrabatt über der Summe der Positionen, auch wenn nur lines kleiner wird (issues nennt discount)",
     },
     handler: updateInvoiceHandler,
   },
