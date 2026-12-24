@@ -174,7 +174,7 @@ export function readExportFiles(
     }
   }
   // Auch mit Jahr im Namen (EXTF_Buchungsstapel_2025.csv), wenn ein Stapel je Jahr aufgeteilt wurde
-  const datev = uniqueFile(files, (name) => /^extf_(.*_)?buchungsstapel(_.*)?\.csv$/.test(name), "EXTF-Buchungsstapel")!;
+  const datev = uniqueFile(files, isStackName, "EXTF-Buchungsstapel")!;
   const bb = uniqueFile(files, (name) => name.startsWith("bb_") && name.endsWith(".csv"), "BB Standardexport", true);
   const zips = files.filter((file) => isReceiptZip(file.name));
   const receipts = [...folders.values(), ...zips.map((zip) => zip.bytes)];
@@ -188,6 +188,8 @@ export function readExportFiles(
   const ignored = files.filter((file) => !used.has(file)).map((file) => baseName(file.name));
   return { datev: datev.bytes, datevName: baseName(datev.name), bb: bb?.bytes ?? null, receipts: receipts[0] ?? null, ignored };
 }
+
+const isStackName = (name: string) => name.startsWith("extf_") && name.endsWith(".csv") && /_buchungsstapel(_|\.csv$)/.test(name);
 
 const isReceiptZip = (name: string) => name.toLowerCase().endsWith("belege.zip");
 
