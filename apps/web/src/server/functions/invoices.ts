@@ -280,7 +280,7 @@ export const reverseInvoiceSettlementFn = createServerFn({ method: "POST" })
 
 export const saveInvoiceDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  // basis und gezeigt: nur beim Speichern direkt vor dem Festschreiben (draft-version.ts, advance-deductions.ts)
+  // basis: nur beim Speichern direkt vor dem Festschreiben (draft-version.ts); gezeigt auch vor der Entwurfs-PDF (advance-deductions.ts)
   .validator(z.object({ id: z.uuid().nullable(), draft: draftSchema, basis: draftVersionSchema.optional(), gezeigt: gezeigterAbzugSchema.optional() }))
   .handler(async ({ data, context }) => {
     const { basis, draft, gezeigt, id } = data;

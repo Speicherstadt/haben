@@ -24,8 +24,9 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
   const draft = () => draftInput(editor);
 
   /**
-   * `basis` und `gezeigt` nur direkt vor dem Festschreiben: Hat ein anderer Tab den Entwurf geändert, überschreibt es ihn
-   * nicht (draft-version.ts), und hat er einen gewählten Abschlag berichtigt, zieht es keinen ungesehenen Betrag ab (#3861)
+   * `basis` nur direkt vor dem Festschreiben: Hat ein anderer Tab den Entwurf geändert, überschreibt es ihn nicht
+   * (draft-version.ts). `gezeigt` auch vor der Entwurfs-PDF: Hat er einen gewählten Abschlag berichtigt, zieht es keinen
+   * Betrag ab, den das Formular nicht zeigt (#3861)
    */
   async function persist(basis?: string, gezeigt?: GezeigterAbzug[]): Promise<string> {
     // Ein Anhang, der noch hochlädt, führt den Stand nur weiter, wenn ihn dazwischen kein Speichern ändert
@@ -65,7 +66,7 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
     if (!pruefe()) return;
     void run(async () => {
       const saving = dirty || id === null;
-      const savedId = saving ? await persist() : id;
+      const savedId = saving ? await persist(undefined, gezeigterAbzug(editor)) : id;
       await downloadFrom(`/api/entwurf/${quote ? "angebot" : "rechnung"}/${savedId}?download`, quote ? "Angebot-Entwurf.pdf" : "Rechnung-Entwurf.pdf");
       if (initialId === null) {
         await openSaved(savedId);
@@ -90,6 +91,8 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
 
   return { deleteNow, draft, finalizeNow, finalizeSaved, onDraftPdf, onFinalize, onSave, copySource, prepareCopy };
 }
+
+const gezeigterAbzug = (editor: InvoiceEditorFigures): GezeigterAbzug[] => editor.deducted.flatMap((a) => a.rates);
 
 /**
  * Festschreiben, bei Rechnungen mit den Rückfragen zur Kleinunternehmergrenze und zu 0 % auf „Regulär“. Festgeschrieben wird nur der Stand, den das
@@ -131,8 +134,7 @@ function useInvoiceEditorFinalize(
         return;
       }
       const basis = id === null ? undefined : (shownVersion.current ?? undefined);
-      const gezeigterAbzug = editor.deducted.flatMap((a) => a.rates);
-      const savedId = dirty || id === null || basis === undefined ? await persist(basis, gezeigterAbzug) : id;
+      const savedId = dirty || id === null || basis === undefined ? await persist(basis, gezeigterAbzug(editor)) : id;
       // Der Stand des bestätigten Dialogs, auch für die Rückfrage zur Umsatzgrenze; ein Anhang danach ändert ihn nicht mehr
       const version = shownVersion.current!;
       if (quote) {

@@ -197,7 +197,7 @@ export interface DeductionOptions {
 }
 
 /**
- * Beträge je Abschlag und Satz, die das Formular abzieht; nur beim Speichern direkt vor dem Festschreiben. Der Stand des
+ * Beträge je Abschlag und Satz, die das Formular abzieht; beim Speichern vor dem Festschreiben und der PDF. Der Stand des
  * Entwurfs (draft-version.ts) kennt bloß gespeicherte Abschläge, im Formular kann schon ein weiterer gewählt sein (#3861)
  */
 export type GezeigterAbzug = Pick<TaxBreakdown, "rate" | "base" | "tax">;

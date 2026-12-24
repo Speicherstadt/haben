@@ -175,6 +175,13 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigter Abschlagsre
     ]);
   }, 60_000);
 
+  it("bemerkt vor dem Festschreiben auch einen berichtigten Steuersatz bei gleichem Netto", async () => {
+    const a = await abschlag([zu19(100_000)]);
+    const gezeigt = (await u.invoices.openAbschlaege()).flatMap((o) => o.rates);
+    await korrektur(u, a.id, [zu19(-100_000), zu7(100_000)], { datum: "2026-09-10" });
+    await expect(u.invoices.createDraft(actor, schlussInput([a.id]), {}, { gezeigt })).rejects.toThrow(/zwischenzeitlich geändert/);
+  }, 60_000);
+
   it.each(["einzelunternehmen", "gmbh"] as const)(
     "sperrt Korrekturen am abgezogenen Abschlag (%s)",
     async (rechtsform) => {

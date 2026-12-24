@@ -150,6 +150,21 @@ describe("Festschreiben mit dem Stand, den der Editor zeigt (draft-version.ts)",
     expect(saveInvoiceDraft).toHaveBeenLastCalledWith({ data: expect.not.objectContaining({ gezeigt: rates }) });
   });
 
+  it("nennt die gezeigten Abzüge schon beim Speichern vor der Entwurfs-PDF: Scheitert sie, lädt die Seite nicht neu", async () => {
+    const rates = [{ rate: 1900, base: 100_000, tax: 19_000 }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Die PDF ließ sich nicht erzeugen.", { status: 409 })),
+    );
+    const { persist, stand, fertig } = useOffen({ dirty: true, deducted: [{ id: "a1", rates }] });
+    persist.onDraftPdf();
+    await expect(fertig()).rejects.toThrow(/PDF/);
+    vi.unstubAllGlobals();
+    // Ab hier gilt das Formular als gespeichert, „Festschreiben“ schickt nur noch den Stand
+    expect(stand.current).toBe("gespeichert");
+    expect(saveInvoiceDraft).toHaveBeenCalledWith({ data: expect.objectContaining({ gezeigt: rates }) });
+  });
+
   it("wartet auf einen laufenden Anhang und nimmt dessen Stand", async () => {
     const upload = spaeter();
     const { persist, stand, fertig } = useOffen({ anhang: upload.promise });
