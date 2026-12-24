@@ -10,7 +10,7 @@ import { Field } from "./Field.tsx";
 import { LineAmount } from "./LineCell.tsx";
 import { duplizierenAktionen, lineLayoutActions, PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
-import { ZeroHint, zeroHintId } from "./LineErrors.tsx";
+import { ConfirmationHint, confirmationHintId, confirmationOverrun, ZeroHint, zeroHintId } from "./LineErrors.tsx";
 import { Select } from "./Select.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
@@ -42,6 +42,7 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
   const { editor, line, index, nummer, griff } = props;
   const { editable, quote, updateLine } = editor;
   const zelle = zellenFehler(editor, line);
+  const overrun = confirmationOverrun(editor, line);
   return (
     <div className={quote && line.kind ? `line-row with-discount line-${line.kind}` : "line-row with-discount"} data-line-key={line.key}>
       {/* Griff und Nummer (wie die Spalte „Pos.“ auf dem Blatt: 3, im Angebot 1a, gegliedert 2.1, #2259) vorn, ⋯ und Mülleimer
@@ -70,9 +71,11 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
         grossPrices={editor.grossPrices}
         fixedRate={editor.fixedRate}
         mitRabatt
+        mengeHinweisId={overrun ? confirmationHintId(line.key) : undefined}
         update={(patch) => updateLine(line.key, patch)}
       />
       {nullPosition(editor.parsed[index]!) && <ZeroHint lineKey={line.key} />}
+      {overrun && <ConfirmationHint lineKey={line.key} {...overrun} />}
     </div>
   );
 }
@@ -90,6 +93,7 @@ export function LineZahlen({
   fixedRate,
   mitRabatt,
   preisHinweisId,
+  mengeHinweisId,
   update,
 }: {
   line: LineState;
@@ -104,6 +108,8 @@ export function LineZahlen({
   mitRabatt: boolean;
   /** Id eines Hinweises zum Einzelpreis unter der Position */
   preisHinweisId?: string | undefined;
+  /** Id eines Hinweises zur Menge unter der Position */
+  mengeHinweisId?: string | undefined;
   update: (patch: Partial<LineState>) => void;
 }) {
   return (
@@ -115,6 +121,7 @@ export function LineZahlen({
         unit={line.unit}
         units={units}
         error={zelle("menge")}
+        describedBy={mengeHinweisId}
         onQuantity={(quantity) => update({ quantity })}
         onUnit={(unit) => update({ unit })}
       />

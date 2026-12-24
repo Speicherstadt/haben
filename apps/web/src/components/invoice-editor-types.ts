@@ -189,6 +189,8 @@ type GespeicherterEntwurf = {
   replaces?: { id: string; number: string | null; leistungstag?: string } | null;
   /** Entwurf einer Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen (#2079) */
   correctionBasis?: TaxBreakdown[] | null;
+  /** Entwurf zur Auftragsbestätigung: je Position bestätigt und auf den übrigen Rechnungen und Entwürfen berechnet (#3845) */
+  confirmationFrame?: { position: number; unit: string; confirmed: number; others: number }[];
 };
 
 export type InvoiceEditorProps = {

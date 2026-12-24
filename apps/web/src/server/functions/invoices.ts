@@ -2,6 +2,7 @@ import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
+  confirmationFrame,
   correctionDetails,
   correctionSelectionSchema,
   invoiceIdsByText,
@@ -249,6 +250,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       serviceEntries: context.user.role === "inhaber" ? await serviceEntriesOfInvoice(data) : [],
       ...(await abschlagLinks(data)),
       kontext: await invoiceEditorContext(result.invoice.status),
+      confirmationFrame: await confirmationFrame(data),
     };
   });
 

@@ -38,6 +38,7 @@ function InvoicePage() {
             corrects: data.corrects,
             replaces: data.replaces,
             correctionBasis: data.correctionBasis,
+            confirmationFrame: data.confirmationFrame,
           }}
           kind={invoice.kind}
           initial={draftInitial(data, invoice)}
