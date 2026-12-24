@@ -110,19 +110,33 @@ const inhalt = ({ date, raw }: Buchung) =>
 
 /**
  * Ein archivierter Beleg derselben Kennung muss dieselbe Buchung sein, sonst fiele der neue beim Import still weg.
- * Möglich ist das bei abweichendem Wirtschaftsjahr, wenn zwei Exporte im selben Kalenderjahr beginnen.
+ * Möglich ist das bei abweichendem Wirtschaftsjahr, wenn zwei Exporte im selben Kalenderjahr beginnen. Beginnt dort ein
+ * Teilzeitraum erst im folgenden Kalenderjahr, trägt umgekehrt dieselbe Buchung eine andere Kennung und läge doppelt.
  */
 async function kennungenPruefen(preview: BuchhaltungsbutlerPreview): Promise<void> {
   const v = schema.lexofficeVouchers;
   const neu = new Map(preview.vouchers.map(({ voucher }) => [voucher.lexofficeId, voucher]));
-  const bekannt = await db
+  const ohneJahr = (id: string) => id.replace(/^booking\/\d{4}\//, "");
+  const archiviert = await db
     .select({ id: v.lexofficeId, date: v.date, gross: v.gross })
     .from(v)
-    .where(inArray(v.lexofficeId, [...neu.keys()]));
-  const andere = bekannt
-    .filter((alt) => alt.date !== neu.get(alt.id)!.date || alt.gross !== neu.get(alt.id)!.gross)
-    .map((alt) => alt.id.replace("booking/", ""));
+    .where(and(eq(v.source, "buchhaltungsbutler"), inArray(sql`regexp_replace(${v.lexofficeId}, '^booking/[0-9]{4}/', '')`, [...neu.keys()].map(ohneJahr))));
+  const bekannt = archiviert.filter((alt) => neu.has(alt.id));
+  const bekannteIds = new Set(bekannt.map((alt) => alt.id));
+  const beleg = (id: string, { date, gross }: { date: string; gross: number }) => `${ohneJahr(id)} ${date} ${gross}`;
+  const fehlende = new Set([...neu].filter(([id]) => !bekannteIds.has(id)).map(([id, voucher]) => beleg(id, voucher)));
+  const doppelt = archiviert.filter((alt) => !neu.has(alt.id) && fehlende.has(beleg(alt.id, alt)));
+  if (doppelt.length > 0)
+    throw new ArchiveError(
+      `Diese Belege liegen schon mit einem anderen Jahr in der Kennung im Archiv: ${kennungen(doppelt)}. Exportiere ab dem Beginn des Wirtschaftsjahres oder nur den Zeitraum, der noch fehlt.`,
+    );
+  const andere = bekannt.filter((alt) => alt.date !== neu.get(alt.id)!.date || alt.gross !== neu.get(alt.id)!.gross);
   if (andere.length === 0) return;
-  const mehr = andere.length > 5 ? ` und ${andere.length - 5} weitere` : "";
-  throw new ArchiveError(`Unter diesen Buchungsnummern liegen im Archiv schon Belege mit anderem Datum oder Betrag: ${andere.slice(0, 5).join(", ")}${mehr}.`);
+  throw new ArchiveError(`Unter diesen Buchungsnummern liegen im Archiv schon Belege mit anderem Datum oder Betrag: ${kennungen(andere)}.`);
+}
+
+/** Höchstens fünf Kennungen, der Rest als Anzahl */
+function kennungen(belege: readonly { id: string }[]): string {
+  const ids = belege.map(({ id }) => id.replace("booking/", ""));
+  return `${ids.slice(0, 5).join(", ")}${ids.length > 5 ? ` und ${ids.length - 5} weitere` : ""}`;
 }
