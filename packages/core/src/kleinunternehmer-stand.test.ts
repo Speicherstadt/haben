@@ -7,6 +7,7 @@ import {
   kleinunternehmerBeimBezug,
   kleinunternehmerNachWechsel,
   kleinunternehmerImMonat,
+  kleinunternehmerImZeitraum,
   kleinunternehmerVerlauf,
   type KleinunternehmerStand,
   regelbesteuertVorWechsel,
@@ -27,6 +28,17 @@ describe("Kleinunternehmer-Stand aus dem Protokoll (#276)", () => {
     expect(kleinunternehmerAm(stand, "2026-10-14")).toBe(true);
     expect(kleinunternehmerAm(stand, "2026-10-15")).toBe(false);
     expect(kleinunternehmerAm({ aenderungen: [], aktuell: true }, "2026-05-01")).toBe(true);
+  });
+
+  it.each([
+    ["2026-01-01", "2026-10-14", "ganz"],
+    ["2026-01-01", "2026-10-15", "teils"],
+    ["2026-10-14", "2026-10-14", "ganz"],
+    ["2026-10-14", "2026-10-31", "teils"],
+    ["2026-10-15", "2026-10-15", "nein"],
+    ["2026-11-01", "2026-11-30", "nein"],
+  ] as const)("im Zeitraum %s bis %s: %s", (von, bis, erwartet) => {
+    expect(kleinunternehmerImZeitraum(stand, { von, bis })).toBe(erwartet);
   });
 
   it("liest den Stand am Ende des Monats", () => {
