@@ -52,7 +52,7 @@ Mit dem Haken **Auch ins Journal buchen** zeigt Haben, bevor etwas geschrieben w
 - je Kalenderjahr die **Umsatzsteuer**: Umsätze, § 13b, Vorsteuer und Zahllast,
 - Hinweise, etwa auf fehlende Anfangsbestände.
 
-Vergleiche die Zahlen mit den Auswertungen in BuchhaltungsButler. Danach legt **Archivieren und buchen** die Belege ins Archiv und die Buchungen ins [Journal](buchhaltung.md#die-seite-buchungen); jede Buchung mit Beleg verlinkt ihr Original.
+Vergleiche das Ergebnis mit dem Jahresabschluss oder der EÜR, die Bilanzsumme mit der Bilanz und die Umsatzsteuer mit der Umsatzsteuererklärung. Danach legt **Archivieren und buchen** die Belege ins Archiv und die Buchungen ins [Journal](buchhaltung.md#die-seite-buchungen); jede Buchung mit Beleg verlinkt ihr Original.
 
 **Rechnungen, für die du die Steuer schuldest ([§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger)):** Für jede wählst du den Fall:
 
@@ -62,7 +62,9 @@ Vergleiche die Zahlen mit den Auswertungen in BuchhaltungsButler. Danach legt **
 
 Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn über die Buchungsnummer mit der Rechnung. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du mit **Zahlen berechnen** neu.
 
-**Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Ein neuer Import mit anderer Auswahl wird abgelehnt.
+**Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Ein neuer Import mit anderer Auswahl wird abgelehnt; einen Fehler korrigierst du mit einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen).
+
+**Bank:** Rufe Umsätze erst ab dem Tag nach dem letzten gebuchten ab ([Stichtag](umzug.md#stichtag)). Ältere stehen schon im Journal, und jede Zuordnung im Bankabgleich buchte sie noch einmal.
 
 **Schon archiviert?** Lade den Export noch einmal hoch, auch einen neu heruntergeladenen, und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
 
@@ -77,9 +79,10 @@ Haben bucht nichts und nennt den Grund, wenn
 - er Saldenvorträge enthält (Konten 9000 bis 9009): Exportiere ohne sie. Anfangsbestände bucht in GmbH und UG die [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug), Folgejahre trägt Haben selbst vor,
 - seine Belegdaten über mehr als 20 Jahre reichen, meist wegen eines Tippfehlers im Jahr,
 - ein Steuerschlüssel nicht eindeutig ist oder ein Grundstücksgeschäft meint (521 und 522, Kz 73/74),
-- eine Buchung sich [nicht übernehmen lässt](belegimport.md#datev-buchungsstapel-buchen), etwa mit Generalumkehr, Kostenstelle, fremder Währung, Betrag 0 oder einem Personenkonto mit mehr als fünf Stellen.
-
-Den Haken setzen kann, wer in Haben buchen darf (Rolle Inhaber).
+- eine Buchung sich [nicht übernehmen lässt](belegimport.md#datev-buchungsstapel-buchen), etwa mit Generalumkehr, Kostenstelle, fremder Währung, Betrag 0 oder einem Personenkonto mit mehr als fünf Stellen,
+- im Einzelunternehmen oder in der GbR ein Erfolgskonto [keine Zeile in der EÜR](belegimport.md#zahlungen-journal-und-eür) hat,
+- die Kasse nach dem Buchen im Minus stünde,
+- der Export mehr als 10.000 Buchungen hat: Exportiere je Jahr und buche das älteste zuerst.
 
 ## Was Haben übernimmt
 
@@ -109,7 +112,7 @@ Ein erneuter Import überspringt bereits vorhandene Belege und Originalexporte. 
 - **Keine Zahlungshistorie:** Der Export liefert keine verlässlichen Einzelzahlungen. Der Status lautet deshalb „archiviert“; bezahlte oder offene Beträge werden nicht geschätzt.
 - **Keine Rechnungspositionen:** Die Exporte enthalten Kopfdaten und Kontierungen, aber keine vollständigen Positionen wie Artikel, Menge und Einzelpreis.
 - **Keine vollständigen Kontakte:** Den Stamm „Debitoren/Kreditoren“ (`EXTF_DebKred_Stamm_….csv`) übernimmst du bei Bedarf über den [CSV-Import der Kontakte](csv-import.md#kontakte-aus-datev).
-- **Keine Umsatzsteuer je Monat:** Die Summen des DATEV-Buchungsstapels gelten für das ganze Jahr, und ohne Einzelzahlungen lässt sich bei Ist-Versteuerung die Zahlungsperiode nicht rekonstruieren. Vergleiche historische Steuerwerte mit den Originalauswertungen und den ELSTER-Protokollen.
+- **Im Archiv keine Umsatzsteuer je Monat:** Die Summen des DATEV-Buchungsstapels gelten für das ganze Jahr, und ohne Einzelzahlungen lässt sich bei Ist-Versteuerung die Zahlungsperiode nicht rekonstruieren. Vergleiche historische Steuerwerte mit den Originalauswertungen und den ELSTER-Protokollen.
 
 Ergänze je Geschäftsjahr noch den Datenexport für die Betriebsprüfung, ELSTER-Protokolle und Kontoauszüge unter [Exporte ablegen](umzug.md#schritt-4-exporte-ablegen) und vergleiche im Abgleich je Jahr Buchungen, Dateien und Summen mit BuchhaltungsButler.
 

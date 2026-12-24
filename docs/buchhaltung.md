@@ -520,14 +520,14 @@ Unter **Buchungen** steht das Journal je Monat, neueste zuerst. Jede Buchung ist
 
 Aufgeklappt zeigt jede Buchung alle Zeilen mit Soll, Haben und Steuerschlüssel. Filtern lässt sich nach Text, Herkunft und dem Anfang der Kontonummer.
 
-Ein Klick auf die Herkunft öffnet den Vorgang, bei „Bank“ den Umsatz im [Bankabgleich](bank.md), bei „Pauschale“ und „Arbeitszimmer“ die Pauschalen des Jahres, bei „Import“ den Beleg im Archiv, wenn die Buchung auf einen [verweist](belegimport.md#paketformat). Bei der Steuerberatung stehen „Bank“, „Anlage“, „Fahrzeug“ und „Import“ nur als Text, weil sie diese Seiten nicht öffnen kann.
+Ein Klick auf die Herkunft öffnet den Vorgang, bei „Bank“ den Umsatz im [Bankabgleich](bank.md), bei „Pauschale“ und „Arbeitszimmer“ die Pauschalen des Jahres, bei „Import“ den Beleg im Archiv, wenn die Buchung auf einen [verweist](belegimport.md#paketformat) oder [aus BuchhaltungsButler](buchhaltungsbutler.md#ins-journal-buchen) mit Beleg kommt. Bei der Steuerberatung stehen „Bank“, „Anlage“, „Fahrzeug“ und „Import“ nur als Text, weil sie diese Seiten nicht öffnen kann.
 
 Der Weg zurück geht auch; ein Klick auf „Buchung vom …“ öffnet die Buchung im Journal:
 
 - Eine festgeschriebene Rechnung nennt unter **Angaben** bei **Im Journal** ihre Buchungen.
 - Ein gebuchter Beleg nennt hinter „Im Journal:“ seine Buchung und die der [Vorsteuerfreigabe](umsatzsteuer.md#vorsteuer-kz-66) bzw. der [Zahlung zum Beleg](buchhaltung-buchungssaetze.md#zahlung-zum-beleg).
 - Eine Zuordnung im Bankabgleich nennt ihre Buchung unter **Zugeordnet**.
-- Ein übernommener Beleg im Archiv nennt bei **Im Journal** die Buchungen, die mit `beleg` auf ihn [verweisen](belegimport.md#paketformat).
+- Ein übernommener Beleg im Archiv nennt bei **Im Journal** die Buchungen, die mit `beleg` auf ihn [verweisen](belegimport.md#paketformat) oder aus demselben Export von BuchhaltungsButler kommen.
 
 Gegenbuchungen, etwa nach der Aufhebung einer Zuordnung oder dem Storno eines Belegs, stehen daneben als „Gegenbuchung vom …“. Eine Bankzahlung führt von der Rechnung und vom gebuchten Beleg unter **Zahlungen** auf ihren Umsatz, dort steht ihre Buchung.
 

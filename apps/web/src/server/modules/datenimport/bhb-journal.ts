@@ -19,7 +19,7 @@ import { ExternalImportError } from "./external-validation.ts";
  * Import rechnet Haben ihn neu und bucht nur, wenn er noch stimmt.
  */
 
-/** Quellname im Journal, derselbe wie `--quelle` in docs/buchhaltungsbutler.md */
+/** Quellname im Journal, derselbe wie `--quelle` in docs/belegimport.md */
 export const BHB_QUELLE = "BuchhaltungsButler";
 
 export type BhbFaelle = Record<string, ReverseChargeIn>;
