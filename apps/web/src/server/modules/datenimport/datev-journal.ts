@@ -23,7 +23,7 @@ export const journalFaelleSchema = z.record(z.string().max(200), z.enum(Object.k
 export type JournalFaelle = z.output<typeof journalFaelleSchema>;
 
 /** Was gebucht werden soll; `eingaben` bestimmt den Inhalt eindeutig, etwa die Prüfsummen der Dateien */
-export interface JournalAuswahl extends Pick<PaketOptionen, "ausArchiv" | "vortragWeglassen"> {
+export interface JournalAuswahl extends Pick<PaketOptionen, "ausArchiv" | "vortragWeglassen" | "vorjahrImArchiv"> {
   teile: StapelTeil[];
   eingaben: readonly unknown[];
   hinweise?: (pakete: DatevPakete) => string[];
@@ -79,10 +79,16 @@ export async function journalBuchenVorbereiten(auswahl: JournalAuswahl, { faelle
 const veraltet = () => new ExternalImportError("Dateien, Auswahl oder Bücher haben sich seit der Vorschau geändert. Bitte die Vorschau noch einmal berechnen.");
 
 /** Der Fall einer schon gebuchten Buchung gilt weiter, auch wenn der Vorschlag anders lautet; eine andere Angabe lehnt der Import ab */
-async function paketeMitFaellen({ teile, hinweise, ausArchiv, vortragWeglassen }: JournalAuswahl, faelle: JournalFaelle) {
+async function paketeMitFaellen({ teile, hinweise, ausArchiv, vortragWeglassen, vorjahrImArchiv }: JournalAuswahl, faelle: JournalFaelle) {
   const { kontenrahmen: firma } = await loadCompany();
   const gebucht = await gebuchteFaelle([...new Set(teile.map((t) => t.quelle))]);
-  const ergebnis = datevPakete(teile, { rc: { buchungen: { ...Object.fromEntries(gebucht), ...faelle } }, firma, ausArchiv, vortragWeglassen });
+  const ergebnis = datevPakete(teile, {
+    rc: { buchungen: { ...Object.fromEntries(gebucht), ...faelle } },
+    firma,
+    ausArchiv,
+    vortragWeglassen,
+    vorjahrImArchiv,
+  });
   const namen = kennungNamen(teile);
   const name = (externalId: string) => namen.get(externalId) ?? externalId;
   return {

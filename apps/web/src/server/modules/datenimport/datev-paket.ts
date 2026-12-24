@@ -54,6 +54,7 @@ export interface PaketOptionen {
   firma?: Kontenrahmen;
   ausArchiv?: boolean;
   vortragWeglassen?: (b: DatevStack["bookings"][number]) => boolean;
+  vorjahrImArchiv?: (b: DatevStack["bookings"][number]) => boolean;
 }
 
 export interface DatevPakete extends Omit<DatevJournal, "entries"> {

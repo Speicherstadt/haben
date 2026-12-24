@@ -214,7 +214,8 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv ins Journal buche
 
     it("im Folgejahr trägt Haben vor, mit mitgewähltem oder gebuchtem Vorjahr", async () => {
       await ablegen(datei("2024.csv", kleinesJahr(2024), { jahr: 2024 }), datei("2025.csv", [vortrag(2025), ...kleinesJahr(2025)], { jahr: 2025 }));
-      expect((await vorschau([2025])).probleme).toHaveLength(1);
+      const nur2025 = await journal.archivJournalVorschau(actor, [2025], {});
+      expect(nur2025.probleme).toMatchObject([{ grund: expect.stringMatching(/^Saldenvortrag/), abhilfe: expect.stringMatching(/^Wähle das Vorjahr dazu/) }]);
       expect((await vorschau([2024])).ergebnis!.hinweise.join()).not.toContain("nicht gebucht");
       const beide = await vorschau([2024, 2025]);
       await buchen([2024]);
