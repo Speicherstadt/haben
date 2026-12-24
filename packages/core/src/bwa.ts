@@ -2,11 +2,12 @@ import type { AfaVerteilung } from "./bwa-afa.ts";
 import { kostenartOf, type Kostenart } from "./bwa-kostenart.ts";
 import { imZeitraum, type Zeitraum } from "./bwa-zeitraum.ts";
 import { EUER_LABELS, type EuerLineKey } from "./euer.ts";
+import { istImportGeldkonto } from "./external-settlements.ts";
 import { euerZuordnung, type EuerKontoBetrag, type EuerKontoZeile } from "./journal-euer.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { roundHalfAwayFromZero } from "./money.ts";
 import { PAUSCHALE_KONTEN, PAUSCHALE_LABEL, type PauschaleArt } from "./pauschalen.ts";
-import { EXPENSE_CATEGORIES, type ExpenseCategory, type Kontenrahmen } from "./posting.ts";
+import { ACCOUNTS, EXPENSE_CATEGORIES, type ExpenseCategory, type Kontenrahmen } from "./posting.ts";
 import { istEuUstKonto } from "./ust-verrechnung.ts";
 
 /*
@@ -217,25 +218,22 @@ export interface BwaQuelle {
 
 /**
  * Das Konto, in dessen Kontenblatt die BWA eine Buchung ohne Rechnung und Beleg zeigt (#1635): bei Lohn- und
- * Umsatzsteuerzahlungen das Gegenkonto der Bank (Verbindlichkeiten aus Lohn, Umsatzsteuer-Vorauszahlung), sonst das erste
- * Konto ohne Wirkung in der EÜR, meist das Geldkonto, und ohne beides null. Nie ein Kategorienkonto: Die EÜR rechnet ein
+ * Umsatzsteuerzahlungen das Gegenkonto der Bank (Verbindlichkeiten aus Lohn, Umsatzsteuer-Vorauszahlung), sonst das Geldkonto,
+ * ohne Geldkonto das erste Konto ohne Wirkung in der EÜR, und ohne beides null. Nie ein Kategorienkonto: Die EÜR rechnet ein
  * eigenes Konto auf seine Elternkategorie um (#270), deren Kontenblatt zeigt die Buchung dann nicht.
  */
 export function kontenblattKonto(kontenrahmen: Kontenrahmen, zeilen: readonly { account: string }[], herkunft?: string): string | null {
-  // Eine Pauschale steht im Kontenblatt ihres Aufwandskontos, nicht im Gegenkonto der Privateinlage: Seit #2391 hat das
-  // Arbeitszimmer eine eigene Kategorie, damit wirkt sein Konto in der EÜR und der Rückfall unten fände nur noch 1890
+  // Eine Pauschale steht im Kontenblatt ihres Aufwandskontos, nicht im Gegenkonto der Privateinlage. An der Wirkung in der EÜR
+  // ist es nicht zu erkennen: Das Konto des Arbeitszimmers hat eine (#2391), das der Homeoffice-Pauschale keine
   if (herkunft === "pauschale" || herkunft === "pauschaleArbeitszimmer") {
-    const aufwand = zeilen.find((z) => {
-      const zuordnung = euerZuordnung(kontenrahmen, z.account);
-      return zuordnung?.startsWith("pauschale:") || zuordnung?.startsWith("ausgabe:");
-    });
-    if (aufwand) return aufwand.account;
+    return zeilen.find((z) => z.account !== ACCOUNTS[kontenrahmen].privateinlagen)?.account ?? null;
   }
   const zahlung = zeilen.find((z) => {
     const zuordnung = euerZuordnung(kontenrahmen, z.account);
     return zuordnung === "personal" || zuordnung === "ustZahlung";
   });
-  return (zahlung ?? zeilen.find((z) => euerZuordnung(kontenrahmen, z.account) === null))?.account ?? null;
+  const ohneWirkung = zeilen.filter((z) => euerZuordnung(kontenrahmen, z.account) === null);
+  return (zahlung ?? ohneWirkung.find((z) => istImportGeldkonto(kontenrahmen, z.account)) ?? ohneWirkung[0])?.account ?? null;
 }
 
 /** Was eine Buchung in der EÜR bewirkt, mit ihrem Datum: die Eingabe der Form 43 */
