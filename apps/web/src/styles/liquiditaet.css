@@ -6,7 +6,7 @@
 .liq-szenario-wahl { display: grid; grid-template-columns: minmax(0, 240px) 112px; gap: 12px; align-items: start; }
 .liq-im-szenario { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
 .liq-table .liq-tief > th, .liq-table .liq-tief > td { background: var(--warn-soft); }
-.liq-umschalter { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.liq-umschalter { display: inline-flex; align-items: center; gap: 4px; }
 .liq-umschalter .small { margin-left: 4px; }
 .liq-ohne, .liq-unter { padding-left: 20px; }
 .liq-unter { margin-top: 4px; font-size: 13px; }
@@ -35,8 +35,9 @@
   .liq-table > :is(tbody, tfoot) > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
   .liq-ohne-posten > :is([data-label="Eingänge"], [data-label="Ausgänge"]), .liq-ohne-posten:not(.liq-tief) > [data-label="Tiefster Stand"] { display: none; }
   .liq-ohne-posten > [data-label="Tiefster Stand"] { grid-column: 3; }
-  /* Eine Zeile, ohne die Spalten zu verbreitern: Sie reicht unter das Ende */
-  .liq-unter { width: 0; white-space: nowrap; }
+  /* Verbreitert die Spalten nicht: Der Tag bricht unter den Status um, statt unter das Ende zu reichen */
+  .liq-unter { contain: inline-size; }
+  .liq-unter .status { flex-wrap: wrap; gap: 0 12px; }
   .liq-tief { background: var(--warn-soft); }
   .liq-table > tbody > tr.liq-aufgeklappt { display: block; padding: 0 0 12px 20px; }
   .liq-table > tbody > tr.liq-aufgeklappt > td { display: block; }

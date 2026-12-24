@@ -78,4 +78,4 @@ Ohne Eingabe zeigt die Suche die zuletzt geöffneten Kontakte, Rechnungen, Angeb
 
 ## Steuerberatung
 
-Der [Zugang für die Steuerberatung](steuerberatung.md) findet nur, was er auch sonst lesen darf: die Seiten seiner Navigation, festgeschriebene Rechnungen, alle Belege (auch ungebuchte), Buchungen und Sachkonten. Kontakte, Angebote, Lieferscheine, Rechnungsentwürfe, Bankumsätze, Mitarbeiter und das Umzugsarchiv erscheinen nicht, auch nicht unter „Zuletzt angesehen“, und von den Aktionen bekommt er nur **Tastenkürzel anzeigen**.
+Der [Zugang für die Steuerberatung](steuerberatung.md) findet nur, was er auch sonst lesen darf: die Seiten seiner Navigation und die unter Auswertungen, festgeschriebene Rechnungen, alle Belege (auch ungebuchte), Buchungen und Sachkonten. Kontakte, Angebote, Lieferscheine, Rechnungsentwürfe, Bankumsätze, Mitarbeiter und das Umzugsarchiv erscheinen nicht, auch nicht unter „Zuletzt angesehen“, und von den Aktionen bekommt er nur **Tastenkürzel anzeigen**.

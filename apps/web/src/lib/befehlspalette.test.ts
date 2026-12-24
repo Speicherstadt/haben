@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildPageSection, buildRemoteSections, statusMessage } from "./befehlspalette.ts";
 import { NAV_GROUPS, sichtbareNavSeiten } from "./navigation.ts";
@@ -92,6 +93,13 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     postfachDocuments: { hits: [], more: false },
     archive: { hits: [], more: false },
   };
+
+  it("kennt jede Seite unter Auswertungen", () => {
+    const routen = readdirSync(new URL("../routes/_app", import.meta.url)).flatMap((datei) => /^auswertungen_\.([a-z-]+)\.tsx$/.exec(datei)?.[1] ?? []);
+    const alle = sichtbareNavSeiten({ inhaber: true, modus: null, gesellschaft: false, bilanz: false, hatMitarbeiter: false, eigeneSeiten: [] });
+    expect(routen.length).toBeGreaterThan(0);
+    expect(alle.map((s) => s.to)).toEqual(expect.arrayContaining(routen.map((r) => `/auswertungen/${r}`)));
+  });
 
   it("findet die Seiten unter Auswertungen nach Namen und Fachwort, auch für die Steuerberatung", () => {
     const rolle = { modus: null, gesellschaft: false, bilanz: false, hatMitarbeiter: false, eigeneSeiten: [] } as const;

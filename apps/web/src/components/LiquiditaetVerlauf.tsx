@@ -22,9 +22,9 @@ import { Status, Trait } from "./Status.tsx";
 
 /*
  * Tabelle der Liquiditätsvorschau (#1381): je Woche bzw. Monat Anfang, Eingänge, Ausgänge, Ende und tiefster Stand; der
- * Zeitraum mit dem Tiefpunkt ist hervorgehoben, der erste unter dem Mindestbestand trägt einen Status. Ein Zeitraum klappt seine Posten auf, mit Sicherheit und Link zur Quelle.
- * Die Tabelle trägt alles, was die Kurve zeigt, damit die Seite ohne Diagramm bedienbar ist. Am Handy stehen die Beträge je
- * Zeitraum mit ihrem Namen (data-label) untereinander statt in Spalten (liquiditaet.css).
+ * Zeitraum mit dem Tiefpunkt ist hervorgehoben, der erste unter dem Mindestbestand trägt einen Status. Ein Zeitraum klappt
+ * seine Posten auf, mit Sicherheit und Link zur Quelle. Die Tabelle trägt alles, was die Kurve zeigt, damit die Seite ohne
+ * Diagramm bedienbar ist. Am Handy stehen die Beträge unter ihrem Namen (data-label) statt in Spalten (liquiditaet.css).
  */
 
 const kurz = (datum: string) => formatDate(datum).slice(0, 6);
