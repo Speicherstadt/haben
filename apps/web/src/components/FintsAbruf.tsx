@@ -128,11 +128,9 @@ export function alleGrund(connections: readonly Verbindung[], { verbinden, offen
   return sobald && sperrSatz(["Alle abrufen"], sobald);
 }
 
-type Ausstehend = { ids: readonly string[]; seit: string }; // seit: Beginn von „Alle abrufen“, später Geholtes fehlt nicht
 /** Banken, die nach „Alle abrufen“ noch fehlen (#3863); nach abgelehntem Zugang („fehler“) könnte noch ein Versuch ihn sperren */
-export function nichtAbgerufen({ ids, seit }: Ausstehend, connections: readonly Verbindung[]): string | null {
-  const offen = connections.filter((c) => ids.includes(c.id) && (c.lastSyncAt ?? "") < seit);
-  const fehlen = offen.filter((c) => c.status !== "fehler" && c.accounts.some((a) => !a.ohneAbruf));
+export function nichtAbgerufen(ids: readonly string[], connections: readonly Verbindung[]): string | null {
+  const fehlen = connections.filter((c) => ids.includes(c.id) && c.status !== "fehler" && c.accounts.some((a) => !a.ohneAbruf));
   if (fehlen.length === 0) return null;
   const namen = new Intl.ListFormat("de").format(fehlen.map((c) => nameImGrund(c, connections)));
   return `${namen} noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.`;
@@ -268,7 +266,8 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
   const grundId = useId();
   const [meldungen, setMeldungen] = useState<Meldung[]>([]);
   const [trennt, setTrennt] = useState<Verbindung | null>(null);
-  const [ausstehend, setAusstehend] = useState<Ausstehend>({ ids: [], seit: "" });
+  /** Verbindungen, die „Alle abrufen“ nicht zu Ende abgerufen hat, weil es an einem Schritt der Bank anhielt */
+  const [ausstehend, setAusstehend] = useState<readonly string[]>([]);
   const gesperrt = busy !== null || offen !== null || alleLaeuft;
   const alle = alleGrund(fints.connections, z);
   const fehlen = gesperrt || verbinden ? null : nichtAbgerufen(ausstehend, fints.connections);
@@ -289,7 +288,7 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
     await router.invalidate({ sync: true });
     setOffen(null);
     if (fuer === "neu") setVerbinden(false);
-    if (s.ok) setAusstehend((a) => ({ ...a, ids: a.ids.filter((id) => id !== s.verbindungId) }));
+    if (s.ok) setAusstehend((ids) => ids.filter((id) => id !== s.verbindungId));
     setMeldungen(meldungenAus(s));
   }
 
@@ -316,9 +315,9 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
 
   /** Ruft die Banken nacheinander ab, bis eine auf einen Schritt wartet; die übrigen nennt danach der Hinweis im Bereich */
   async function alleAbrufen() {
-    setAusstehend({ ids: fints.connections.map((c) => c.id), seit: new Date().toISOString() });
+    setAusstehend(fints.connections.map((c) => c.id));
     for (const c of fints.connections) if (await abrufen(c)) return;
-    setAusstehend({ ids: [], seit: "" });
+    setAusstehend([]);
   }
 
   const trennen = (id: string) =>
