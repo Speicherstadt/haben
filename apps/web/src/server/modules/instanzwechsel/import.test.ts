@@ -1041,13 +1041,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select name, anrede from contact_persons`).toEqual([{ name: "Jana Peters", anrede: "" }]);
   });
 
-  it("liest eine Datei der Version 37: Ansprechpartner ohne Angabe zum Standard sind keiner (#3880)", async () => {
+  it("liest eine Datei der Version 38: Ansprechpartner ohne Angabe zum Standard sind keiner (#3880)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contactPersons).toContainEqual(expect.objectContaining({ name: "Jana Peters", isDefault: true }));
     const personen = inhalt.contactPersons.map(({ isDefault: _s, ...person }: Zeile) => person);
-    const alt = withChecksum({ ...inhalt, version: 37, contactPersons: personen });
+    const alt = withChecksum({ ...inhalt, version: 38, contactPersons: personen });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select name, is_default from contact_persons`).toEqual([{ name: "Jana Peters", is_default: false }]);
   });

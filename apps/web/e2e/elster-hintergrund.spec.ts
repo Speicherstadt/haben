@@ -67,10 +67,11 @@ const gesendete = () =>
   );
 
 /**
- * Ein Server, der endete, während ERiC eine freie Nachricht echt sendete: Der Auftrag läuft laut Datenbank noch. Echt senden
- * lässt sich hier nicht, der simulierte Client lehnt es ab.
+ * Eine freie Nachricht, nach deren echtem Senden der Server endete: Der Auftrag läuft laut Datenbank noch. Mit `ergebnis`
+ * antwortete ERiC stattdessen, aber der Ausgang ist zu klären (#3825). Echt senden lässt sich hier nicht, der simulierte
+ * Client lehnt es ab.
  */
-async function serverBeimSendenBeendet(betreff: string) {
+async function beimSendenBeendet(betreff: string, ergebnis: { ok: boolean; code: number; message: string; transferTicket: string | null } | null = null) {
   // Wie in playwright.config.ts; crypto.ts prüft beim Laden die ganze Umgebung
   Object.assign(process.env, {
     DATABASE_URL: databaseUrlFuer(DURCHLAUF),
@@ -82,8 +83,9 @@ async function serverBeimSendenBeendet(betreff: string) {
   const daten = { topic: "nachricht", betreff, text: "Bitte um Rückruf.", figures: null };
   const stand = encrypt(new TextEncoder().encode(JSON.stringify({ art: "nachricht", xml: "<Elster/>", daten })));
   await mitDatenbank(
-    (sql) => sql`insert into elster_jobs (id, key, operation, status, lock_key, title, handed_over_at, ciphertext)
-      values (gen_random_uuid(), ${betreff}, 'send', 'running', 'haben.nachricht.nachricht', ${`Nachricht „${betreff}“`}, now(), ${stand})`,
+    (sql) => sql`insert into elster_jobs (id, key, operation, status, result, lock_key, title, handed_over_at, ciphertext)
+      values (gen_random_uuid(), ${betreff}, 'send', ${ergebnis ? "unknown" : "running"}, ${ergebnis ? sql.json(ergebnis) : null},
+        'haben.nachricht.nachricht', ${`Nachricht „${betreff}“`}, now(), ${stand})`,
   );
 }
 
@@ -165,7 +167,7 @@ test("eine unklare Übermittlung klären: nicht angekommen gibt frei, angekommen
   const hinweis = page.getByRole("alert").filter({ hasText: /Übermittlung vom .* Uhr unklar\./ });
   const dialog = page.getByRole("dialog", { name: "Unklare Übermittlung klären" });
 
-  await serverBeimSendenBeendet("Fristverlängerung");
+  await beimSendenBeendet("Fristverlängerung");
   const formular = await nachrichtAusfuellen(page, "Fristverlängerung");
   await expect(hinweis).toBeVisible();
   await expect(formular.getByText("Echt senden geht erst, wenn die unklare Übermittlung geklärt ist.")).toBeVisible();
@@ -185,7 +187,7 @@ test("eine unklare Übermittlung klären: nicht angekommen gibt frei, angekommen
   const abgebrochen = { betreff: "Fristverlängerung", ok: false, message: "Nicht angekommen: Telefonat am 2.11., nichts eingegangen" };
   expect(await gesendete()).toEqual([abgebrochen]);
 
-  await serverBeimSendenBeendet("Adresse geändert");
+  await beimSendenBeendet("Adresse geändert");
   await nachrichtAusfuellen(page, "Etwas anderes");
   await hinweis.getByRole("button", { name: "Klären" }).click();
   await dialog.getByRole("radio", { name: "Beim Finanzamt angekommen" }).check();
@@ -202,4 +204,37 @@ test("eine unklare Übermittlung klären: nicht angekommen gibt frei, angekommen
   expect(nein).toMatchObject({ clarification: "not_received", note: "Telefonat am 2.11., nichts eingegangen" });
   expect(ja).toMatchObject({ clarification: "received", note: "Telefonat am 3.11., liegt vor", name: nein?.name });
   expect(nein?.name).toBeTruthy();
+});
+
+test("ohne Bestätigung von ELSTER und ohne gespeichertes Protokoll: Grund, Ticket und Auswahl stimmen (#3825)", async () => {
+  const hinweis = page.getByRole("alert").filter({ hasText: /Übermittlung vom / });
+  const dialog = page.getByRole("dialog", { name: "Unklare Übermittlung klären" });
+  const angekommen = dialog.getByRole("radio", { name: "Beim Finanzamt angekommen" });
+  const nachweis = dialog.getByRole("textbox", { name: "Nachweis" });
+
+  // ERiC endete ohne Antwort: Haben weiß es nicht und wählt nichts vor
+  await beimSendenBeendet("Zeitgrenze", { ok: false, code: 610101283, message: "Zeitüberschreitung", transferTicket: null });
+  await nachrichtAusfuellen(page, "Zeitgrenze");
+  await expect(hinweis).toContainText("ERiC endete, ohne dass ELSTER den Eingang bestätigte.");
+  await hinweis.getByRole("button", { name: "Klären" }).click();
+  await expect(dialog).toContainText("ERiC endete, ohne dass ELSTER den Eingang bestätigte. Abfragen lässt sich das bei ELSTER nicht");
+  await expect(angekommen).not.toBeChecked();
+  await expect(nachweis).toHaveValue("");
+  await dialog.getByRole("radio", { name: "Nicht angekommen" }).check();
+  await nachweis.fill("Telefonat am 4.11., nichts eingegangen");
+  await dialog.getByRole("button", { name: "Senden wieder freigeben" }).click();
+  await expect(hinweis).toHaveCount(0);
+
+  // ELSTER hat sie angenommen: Ein Klick trägt sie mit dem Transferticket nach
+  await beimSendenBeendet("Ohne Protokoll", { ok: true, code: 0, message: "OK", transferTicket: "eh-ticket-3825" });
+  await nachrichtAusfuellen(page, "Ohne Protokoll");
+  await expect(hinweis).toContainText("ELSTER hat sie angenommen, Haben konnte das aber nicht speichern.");
+  await hinweis.getByRole("button", { name: "Klären" }).click();
+  const nachtragen = page.getByRole("dialog", { name: "Übermittlung nachtragen" });
+  await expect(nachtragen.getByRole("textbox", { name: "Nachweis" })).toHaveValue("Transferticket eh-ticket-3825");
+  // Freigeben ließe sie doppelt hinausgehen
+  await expect(nachtragen.getByRole("radio")).toHaveCount(0);
+  await nachtragen.getByRole("button", { name: "Als übermittelt vermerken" }).click();
+  await expect(hinweis).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Verlauf" }).getByText("Ticket eh-ticket-3825")).toBeVisible();
 });

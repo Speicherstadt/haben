@@ -1,11 +1,12 @@
 import { AUFLADUNG, DIRECT_BOOKING_TEXT, UEBERZAHLUNG, ueberzahlungLabel, WRITE_OFF_KINDS } from "@haben/core";
-import { and, asc, eq, getTableColumns, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { bankAccountIncludedSql, bankDuplicateConfirmedSql, bankNeutralizedSql, bankOpenAmountSql } from "../../db/bank-open.ts";
+import { and, asc, eq, getTableColumns, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { bankAccountArchivedSql, bankDuplicateConfirmedSql, bankNeutralizedSql, bankOpenAmountSql } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { allocationNotes } from "../bank/index.ts";
 import { loadFile } from "../../storage.ts";
 import { csv, iso, money } from "./csv.ts";
 import { bankImportFiles, importsOfYear } from "./export-bankimporte.ts";
+import { kontoauszugFiles } from "./export-kontoauszuege.ts";
 import { safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { groupBy } from "./group-by.ts";
@@ -43,7 +44,7 @@ function bankTransactionsForYear(year: number) {
       and(
         gte(schema.bankTransactions.bookingDate, yearStart(year)),
         lte(schema.bankTransactions.bookingDate, yearEnd(year)),
-        bankAccountIncludedSql("bank_account_id"),
+        bankAccountArchivedSql("bank_account_id"),
       ),
     )
     .orderBy(asc(schema.bankTransactions.bookingDate), asc(schema.bankTransactions.createdAt), asc(schema.bankTransactions.id));
@@ -59,8 +60,8 @@ export async function* bankFiles(
   documentPaths: Map<string, string>,
   problems: string[] = [],
 ): AsyncGenerator<ArchiveFile, Account[]> {
-  // Ein ausgeschlossenes Konto (#462) gehört nicht zu dieser Firma und fehlt im Archiv
-  const accounts = await db.select().from(schema.bankAccounts).where(isNull(schema.bankAccounts.excludedAt)).orderBy(asc(schema.bankAccounts.iban));
+  // Ein ausgeschlossenes Konto (#462) fehlt im Archiv, außer ein Umsatz war schon zugeordnet, verrechnet oder ausgebucht (#580)
+  const accounts = await db.select().from(schema.bankAccounts).where(bankAccountArchivedSql("bank_accounts.id")).orderBy(asc(schema.bankAccounts.iban));
   const accountById = new Map(accounts.map((a) => [a.id, a]));
   const transactions = await bankTransactionsForYear(year);
   const transactionById = new Map<string, Transaction>(transactions.map((t) => [t.id, t]));
@@ -96,6 +97,7 @@ export async function* bankFiles(
   const writeOffs = await writeOffsFile(year, invoiceNumbers, documentPaths);
   if (writeOffs) yield writeOffs;
   yield* bankImportFiles(year, imports, accountById);
+  yield* kontoauszugFiles(year, problems);
   return accounts;
 }
 

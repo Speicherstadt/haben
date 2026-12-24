@@ -1,22 +1,25 @@
 import type { ElsterResult } from "@haben/elster";
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import { encrypt } from "../../crypto.ts";
+import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { decrypt, encrypt } from "../../crypto.ts";
 import { isReadOnly, withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { laufenderAuftrag, verwaisteAbschliessen } from "./auftrag.ts";
+import { type ElsterAntwort, laufenderAuftrag, UnklarError, verwaisteAbschliessen } from "./auftrag.ts";
 import type { ElsterVorgang } from "./elster-gateway.ts";
 
 /*
- * Unklare Echtübermittlungen (#2941). Endet der Server, nachdem ERiC die Daten bekommen hat, weiß niemand, ob ELSTER sie
- * hat. Abfragen lässt sich das nicht: Das Transferticket entsteht erst beim Übermitteln und ging mit der Antwort verloren
- * (ERiC-Entwicklerhandbuch 45.2.6.0, Kap. 6.2.5), eine Statusabfrage gibt es nur für ElsterBereitstellung (Kap. 9.15.1).
+ * Unklare Echtübermittlungen (#2941). Endet der Server oder ERiC ohne Antwort (#3825), nachdem ERiC die Daten bekommen
+ * hat, weiß niemand, ob ELSTER sie hat. Abfragen lässt sich das nicht: Das Transferticket entsteht erst beim Übermitteln und
+ * ging mit der Antwort verloren (ERiC-Entwicklerhandbuch 45.2.6.0, Kap. 6.2.5), eine Statusabfrage gibt es nur für
+ * ElsterBereitstellung (Kap. 9.15.1).
  *
  * - Vor der Übergabe an ERiC speichert das Gateway verschlüsselt am Auftrag, was gesendet wird: Danach steht der
  *   Entwurf vielleicht auf anderen Zahlen, und festgeschrieben werden muss, was beim Finanzamt liegt.
  * - Bis zur Klärung lehnt die Sendesperre der Abgabe jedes echte Senden und jeden Vermerk ab; Prüfen und Testen gehen.
  * - Der Nutzer fragt nach und klärt (klaerung.ts): angekommen schreibt den gespeicherten Stand fest, nicht angekommen gibt
  *   das Senden frei.
+ * - Hat ELSTER die Daten angenommen, aber das Protokoll ließ sich nicht speichern, gilt dasselbe. Transferticket und
+ *   Protokoll-PDF bleiben am Auftrag, und „angekommen“ trägt sie nach; „nicht angekommen“ gibt es dann nicht.
  */
 
 /** Ein Versuch, wie ihn das Protokoll einer Abgabe festhält */
@@ -63,6 +66,19 @@ export interface Sendestand {
   art: AbgabeName;
   xml: string;
   daten: unknown;
+  /** Was ERiC geantwortet hat, für das Protokoll nach der Klärung; das PDF in Base64. Fehlt nach einem Neustart */
+  beleg?: { responseXml: string; serverResponseXml: string; pdf: string | null };
+}
+
+const verschluesselt = (stand: Sendestand) => encrypt(new TextEncoder().encode(JSON.stringify(stand)));
+
+/** Der gespeicherte Stand; null, wenn er sich nicht lesen lässt, etwa nach einer Wiederherstellung ohne den alten HABEN_ENCRYPTION_KEY */
+export function sendestandLesen(ciphertext: Uint8Array): Sendestand | null {
+  try {
+    return JSON.parse(new TextDecoder().decode(decrypt(ciphertext))) as Sendestand;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -75,7 +91,7 @@ export async function sendestandSpeichern(actor: string, sperre: string, titel: 
   await withActor(actor, (tx) =>
     tx
       .update(schema.elsterJobs)
-      .set({ lockKey: sperre, title: titel, handedOverAt: new Date(), ciphertext: encrypt(new TextEncoder().encode(JSON.stringify(stand))) })
+      .set({ lockKey: sperre, title: titel, handedOverAt: new Date(), ciphertext: verschluesselt(stand) })
       .where(eq(schema.elsterJobs.id, id)),
   );
 }
@@ -87,16 +103,57 @@ export async function sendestandSpeichern(actor: string, sperre: string, titel: 
 export async function sendestandErledigt(tx: Tx, result: ElsterResult): Promise<void> {
   const id = laufenderAuftrag();
   if (!id) return;
-  const { ok, code, message, transferTicket = null } = result;
-  await tx.update(schema.elsterJobs).set({ result: { ok, code, message, transferTicket }, ciphertext: null }).where(eq(schema.elsterJobs.id, id));
+  await tx
+    .update(schema.elsterJobs)
+    .set({ result: antwort(result), ciphertext: null })
+    .where(eq(schema.elsterJobs.id, id));
 }
+
+const antwort = ({ ok, code, message, transferTicket }: ElsterResult): ElsterAntwort => ({ ok, code, message, transferTicket: transferTicket ?? null });
+
+/** Sperrt die Abgabe, bis der Nutzer sie klärt, und bewahrt auf, was ERiC geantwortet hat */
+function zuKlaeren(message: string, result: ElsterResult, stand: Sendestand, cause?: unknown): UnklarError {
+  const { responseXml, serverResponseXml, pdf } = result;
+  const beleg = { responseXml, serverResponseXml, pdf: pdf ? Buffer.from(pdf).toString("base64") : null };
+  return new UnklarError({ message, result: antwort(result), ciphertext: verschluesselt({ ...stand, beleg }) }, { cause });
+}
+
+/** ERiC bekam die Daten, bestätigt hat ELSTER sie nicht */
+export const ohneBestaetigung = (result: ElsterResult, stand: Sendestand) =>
+  zuKlaeren(
+    `Eine Bestätigung von ELSTER fehlt: ${result.message.replace(/[.\s]+$/, "")}. Ob ELSTER die Daten erhalten hat, ist unbekannt. Frag beim Empfänger nach, bevor du erneut sendest.`,
+    result,
+    stand,
+  );
+
+/** ELSTER hat die Daten, das Protokoll ließ sich nicht speichern */
+export const nichtGespeichert = (result: ElsterResult, stand: Sendestand, cause: unknown) =>
+  zuKlaeren(
+    `ELSTER hat die Daten angenommen (Transferticket ${result.transferTicket ?? "unbekannt"}), Haben konnte das aber nicht speichern. Bitte nicht erneut senden: Lade die Seite neu und kläre die Übermittlung an der Abgabe.`,
+    result,
+    stand,
+    cause,
+  );
 
 /** Was die Oberfläche an der Abgabe zeigt */
 export interface UnklareUebermittlung {
   id: string;
   titel: string;
   am: Date;
+  /** neustart: Der Server endete beim Senden; ohne-bestaetigung: ERiC; nicht-gespeichert: ELSTER hat sie angenommen */
+  grund: "neustart" | "ohne-bestaetigung" | "nicht-gespeichert";
+  transferTicket: string | null;
+  /** Hat ELSTER sie angenommen und Haben kann sie nachtragen, bleibt nur das: Freigegeben ginge sie sicher doppelt hinaus */
+  nurNachtragen: boolean;
 }
+
+const grundLaut = (result: ElsterAntwort | null): UnklareUebermittlung["grund"] => {
+  if (!result) return "neustart";
+  return result.ok ? "nicht-gespeichert" : "ohne-bestaetigung";
+};
+
+/** ELSTER hat die Daten angenommen, und Haben kann den gesendeten Stand noch festschreiben */
+export const nurNachtragen = (result: ElsterAntwort | null, ciphertext: Uint8Array | null) => Boolean(result?.ok && ciphertext && sendestandLesen(ciphertext));
 
 /** Bedingung für Aufträge, die noch jemand klären muss */
 export const ungeklaert = and(eq(schema.elsterJobs.status, "unknown"), isNull(schema.elsterJobs.acknowledgedAt));
@@ -110,12 +167,21 @@ export async function unklareUebermittlungen<K extends string>(sperren: Record<K
   if (!isReadOnly()) await verwaisteAbschliessen({ sendesperren });
   const j = schema.elsterJobs;
   const rows = await db
-    .select({ id: j.id, sperre: j.lockKey, titel: j.title, am: j.handedOverAt })
+    .select({ id: j.id, sperre: j.lockKey, titel: j.title, am: j.handedOverAt, result: j.result, ciphertext: j.ciphertext })
     .from(j)
     .where(and(inArray(j.lockKey, sendesperren), ungeklaert));
   const unter = (sperre: string) => {
     const row = rows.find((r) => r.sperre === sperre);
-    return row ? { id: row.id, titel: row.titel ?? "", am: row.am! } : null;
+    if (!row) return null;
+    const result = row.result as ElsterAntwort | null;
+    return {
+      id: row.id,
+      titel: row.titel ?? "",
+      am: row.am!,
+      grund: grundLaut(result),
+      transferTicket: result?.transferTicket ?? null,
+      nurNachtragen: nurNachtragen(result, row.ciphertext),
+    };
   };
   return Object.fromEntries(Object.entries<string>(sperren).map(([k, sperre]) => [k, unter(sperre)])) as Record<K, UnklareUebermittlung | null>;
 }
@@ -124,11 +190,26 @@ export const unklareUebermittlung = async (sperre: string): Promise<UnklareUeber
 
 const zeitpunkt = (am: Date) => `${am.toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium", timeStyle: "short" })} Uhr`;
 
-/** Lehnt das echte Senden und Vermerken ab, solange eine frühere Übermittlung derselben Abgabe unklar ist */
+/**
+ * Lehnt das echte Senden und Vermerken ab, solange eine frühere Übermittlung derselben Abgabe unklar ist; unter der Sendesperre
+ * aufrufen. Dort zählt auch ein laufender Auftrag, den ERiC bekam und zu dem kein Protokoll steht: Er endete eben unklar und
+ * speichert das gerade, oder er läuft noch und verlor nur die Verbindung, die seine Sperre hielt.
+ */
 export async function unklareAblehnen(sperre: string): Promise<void> {
-  const unklar = await unklareUebermittlung(sperre);
-  if (!unklar) return;
-  throw new UserError(
-    `Ob die Übermittlung vom ${zeitpunkt(unklar.am)} (${unklar.titel}) angekommen ist, ist unklar. Kläre das zuerst an der Abgabe; lade dafür die Seite neu.`,
-  );
+  if (!isReadOnly()) await verwaisteAbschliessen({ sendesperren: [sperre] });
+  const j = schema.elsterJobs;
+  const ohneAntwort = and(eq(j.status, "running"), isNotNull(j.handedOverAt), isNull(j.result));
+  // Eine Abfrage für beides: Sonst könnte ein Auftrag dazwischen unklar enden und keiner der zwei auffallen
+  const [offen] = await db
+    .select({ titel: j.title, am: j.handedOverAt, result: j.result })
+    .from(j)
+    .where(and(eq(j.lockKey, sperre), or(ungeklaert, ohneAntwort)))
+    .limit(1);
+  if (!offen?.am) return;
+  const uebermittlung = `die Übermittlung vom ${zeitpunkt(offen.am)} (${offen.titel ?? ""})`;
+  const stand =
+    grundLaut(offen.result as ElsterAntwort | null) === "nicht-gespeichert"
+      ? `ELSTER hat ${uebermittlung} angenommen, Haben konnte das aber nicht speichern.`
+      : `Ob ${uebermittlung} angekommen ist, ist unklar.`;
+  throw new UserError(`${stand} Kläre das zuerst an der Abgabe; lade dafür die Seite neu.`);
 }
