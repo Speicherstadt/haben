@@ -96,6 +96,15 @@ async function gebuchterZugang(tx: Tx, asset: Asset): Promise<string | null> {
   return zugang?.id ?? null;
 }
 
+/** Übernommene Anlagen, die bookOpening mit einer eigenen Buchung gegen 9000 eröffnet hat */
+export function eroeffneteAnlagen(tx: Tx): Promise<Pick<Asset, "name" | "acquisitionDate" | "account">[]> {
+  const [a, e] = [schema.assets, schema.journalEntries];
+  return tx
+    .select({ name: a.name, acquisitionDate: a.acquisitionDate, account: a.account })
+    .from(a)
+    .innerJoin(e, and(eq(e.id, a.openingEntryId), eq(e.sourceType, "asset")));
+}
+
 /**
  * Eröffnungsbuchung einer übernommenen Anlage bei ihrer ersten AfA (Anlagekonto an Saldenvortrag). Mit Restbuchwert 0 €
  * (voll abgeschrieben, weiter privat genutzt) gibt es nichts zu eröffnen: Eine Buchung ohne Zeilen lehnt die
