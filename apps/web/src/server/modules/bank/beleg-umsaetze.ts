@@ -1,6 +1,7 @@
-import { type BelegUmsaetze, belegUmsaetze, documentOpen, type OwnAccount, suggestDirectBooking } from "@haben/core";
+import { type BelegUmsaetze, belegUmsaetze, documentOpen, type OpenItem, type OwnAccount, suggestDirectBooking, suggestMatches } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
+import { ustvaOpenItems } from "../umsatzsteuer/index.ts";
 import { ownAccounts } from "./accounts.ts";
 import { documentPayees, ibanDecisions, payeeIbans } from "./document-payees.ts";
 import { referenzGegenbuchungen } from "./geldtransit-referenz.ts";
@@ -34,10 +35,13 @@ interface UmsatzAmBeleg {
 const KEINE: BelegUmsaetze<UmsatzAmBeleg> = { treffer: [], belegdatum: null };
 
 /**
- * Ganz offene Umsätze, die zu einem noch nicht gebuchten Beleg passen (#3876), nur lesend. Was der Bankabgleich einem
- * gebuchten Beleg oder einer Rechnung vorschlägt oder als Geldtransit erkennt, fehlt: Sonst widersprächen sich die Seiten.
+ * Ganz offene Umsätze, die zu einem noch nicht gebuchten Beleg passen (#3876), nur lesend. Was im
+ * Bankabgleich mindestens so gut zu etwas anderem passt oder ohne Beleg gebucht wird, fehlt: Sonst widersprächen sich die Seiten.
  */
-export async function umsaetzeZumBeleg(eingaben: BelegEingaben): Promise<BelegUmsaetze<UmsatzAmBeleg>> {
+export async function umsaetzeZumBeleg(
+  eingaben: BelegEingaben,
+  { ohnePrivatkonten = eingaben.payment !== "bank" } = {},
+): Promise<BelegUmsaetze<UmsatzAmBeleg>> {
   const { id, payment } = eingaben;
   const [doc] = await db.select({ status: schema.documents.status }).from(schema.documents).where(eq(schema.documents.id, id));
   const open = documentOpen(eingaben.gross, 0);
@@ -47,26 +51,27 @@ export async function umsaetzeZumBeleg(eingaben: BelegEingaben): Promise<BelegUm
   const offene = (await offeneMitBetrag([open])).filter((umsatz) => {
     const konto = konten.get(umsatz.bankAccountId);
     // Vom privaten Konto bezahlt ist privat bezahlt, kein Widerspruch zur Angabe
-    return konto && (payment === "bank" || konto.purpose !== "privat");
+    return konto && !(ohnePrivatkonten && konto.purpose === "privat");
   });
   if (offene.length === 0) return KEINE;
-  const transit = await alsGeldtransit(offene, own);
-  const vergeben = await vorschlagsverteilung(await openItems(), own)(offene);
+  const beleg: OpenItem = {
+    type: "document",
+    id,
+    number: eingaben.invoiceNumber,
+    date: eingaben.documentDate,
+    dueDate: eingaben.dueDate,
+    open,
+    partyName: eingaben.supplierName,
+    partyIbans: await ibansDesLieferanten(id, eingaben.supplierContactId),
+  };
+  const [direkt, gebucht] = [await ohnePosten(offene, own), await punkteImBankabgleich(offene, own)];
+  const frei = offene.filter((umsatz) => {
+    if (direkt.has(umsatz.id)) return false;
+    // Bei Gleichstand gilt der Bankabgleich; nennt der Umsatz diesen Beleg, zählt ein Teilbetrag auf einen anderen nicht
+    return (suggestMatches(umsatz, [beleg], 1)[0]?.score ?? 0) > (gebucht.get(umsatz.id) ?? 0);
+  });
   // Vergleicht mit dem ganzen Umsatz: Ein Rest nach einer Teilzuordnung zählt nicht
-  const { treffer, belegdatum } = belegUmsaetze(
-    {
-      type: "document",
-      id,
-      number: eingaben.invoiceNumber,
-      date: eingaben.documentDate,
-      dueDate: eingaben.dueDate,
-      open,
-      partyName: eingaben.supplierName,
-      partyIbans: await ibansDesLieferanten(id, eingaben.supplierContactId),
-    },
-    offene.filter((umsatz) => !transit.has(umsatz.id) && !vergeben.get(umsatz.id)?.length),
-    payment,
-  );
+  const { treffer, belegdatum } = belegUmsaetze(beleg, frei, payment);
   return {
     belegdatum,
     treffer: treffer.map(({ umsatz, ...rest }) => ({
@@ -83,7 +88,7 @@ export async function umsaetzeZumBeleg(eingaben: BelegEingaben): Promise<BelegUm
   };
 }
 
-/** Für die Steuerberatung: Sie ändert nichts im Formular, deshalb zählt nur der gespeicherte Beleg, nie ein Betrag aus der Anfrage */
+/** Für die Steuerberatung: Sie ändert nichts im Formular, deshalb zählt nur der gespeicherte Beleg, nie ein Betrag aus der Anfrage. Umsätze privater Konten fehlen immer */
 export async function umsaetzeZumGespeichertenBeleg(id: string): Promise<BelegUmsaetze<UmsatzAmBeleg>> {
   const d = schema.documents;
   const [doc] = await db
@@ -102,20 +107,35 @@ export async function umsaetzeZumGespeichertenBeleg(id: string): Promise<BelegUm
   const { documentDate } = doc ?? {};
   // Fremdwährung wie im Formular: Sie kommt mit Kursdifferenz an
   if (!doc || !documentDate || doc.currency !== "EUR") return KEINE;
-  return umsaetzeZumBeleg({ ...doc, id, documentDate });
+  return umsaetzeZumBeleg({ ...doc, id, documentDate }, { ohnePrivatkonten: true });
+}
+
+type Offene = Awaited<ReturnType<typeof offeneMitBetrag>>;
+
+/** Punkte des besten offenen Postens je Umsatz: gebuchter Beleg, Rechnung oder Voranmeldung, verteilt wie im Bankabgleich */
+async function punkteImBankabgleich(umsaetze: Offene, own: OwnAccount[]): Promise<Map<string, number>> {
+  const [posten, voranmeldungen] = await Promise.all([openItems(), ustvaOpenItems()]);
+  const verteilt = await vorschlagsverteilung(posten, own)(umsaetze);
+  return new Map(
+    umsaetze.map((umsatz) => {
+      const vorschlaege = [...(verteilt.get(umsatz.id) ?? []), ...suggestMatches(umsatz, voranmeldungen, 1)];
+      return [umsatz.id, Math.max(0, ...vorschlaege.map(({ score }) => score))];
+    }),
+  );
 }
 
 /**
- * Was der Bankabgleich als Geldtransit vorschlägt. Nach der Gegenbuchung sucht `geldtransitVorschlag` je Umsatz, deshalb nur,
- * wo der Vorschlag von ihr abhängt: Ein Einkauf mit PayPal ist ohne sie eine Zahlung, zu der ein Beleg fehlt.
+ * Was der Bankabgleich ohne Beleg vorschlägt: Geldtransit, Privatentnahme, Umsatzsteuer auf dem Steuerkonto. Nach der
+ * Gegenbuchung sucht `geldtransitVorschlag` je Umsatz, deshalb nur, wo der Vorschlag von ihr abhängt: Ein Einkauf mit PayPal
+ * ist ohne sie eine Zahlung, zu der ein Beleg fehlt.
  */
-async function alsGeldtransit(umsaetze: Awaited<ReturnType<typeof offeneMitBetrag>>, own: OwnAccount[]): Promise<Set<string>> {
+async function ohnePosten(umsaetze: Offene, own: OwnAccount[]): Promise<Set<string>> {
   const ids = new Set((await referenzGegenbuchungen(umsaetze, own)).keys());
   for (const umsatz of umsaetze) {
-    const konto = own.find((k) => k.id === umsatz.bankAccountId);
-    const direkt = konto && suggestDirectBooking(umsatz, konto, own);
-    if (ids.has(umsatz.id) || direkt?.kind !== "geldtransit") continue;
-    if (!direkt.requiresCounterpart || (await geldtransitVorschlag(umsatz, konto!, own)).direct) ids.add(umsatz.id);
+    const konto = own.find((k) => k.id === umsatz.bankAccountId)!;
+    const direkt = suggestDirectBooking(umsatz, konto, own);
+    if (ids.has(umsatz.id) || !direkt) continue;
+    if (!direkt.requiresCounterpart || (await geldtransitVorschlag(umsatz, konto, own)).direct) ids.add(umsatz.id);
   }
   return ids;
 }

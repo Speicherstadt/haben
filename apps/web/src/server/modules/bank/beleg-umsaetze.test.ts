@@ -132,6 +132,13 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     expect(await gefunden(id)).toEqual([frei]);
   });
 
+  it("überlässt den Umsatz bei Gleichstand dem gebuchten Beleg", async () => {
+    const id = await beleg();
+    await beleg({ nummer: "F-1999", buchen: true });
+    await umsatz({ name: "Fachbuch Musterstadt" });
+    expect(await gefunden(id)).toEqual([]);
+  });
+
   it("lässt zugeordnete Umsätze und Geldtransit weg", async () => {
     const id = await beleg();
     const gebucht = await beleg({ nummer: "F-1999", buchen: true });

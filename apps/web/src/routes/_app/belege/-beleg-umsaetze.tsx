@@ -122,7 +122,7 @@ export function UmsatzHinweis({
           ? einer
             ? "Passender Bankumsatz"
             : "Passende Bankumsätze"
-          : `Auf dem Geschäftskonto gibt es dazu ${einer ? "einen Umsatz" : `${treffer.length} Umsätze`}. Stimmt die Bezahlung?`}
+          : `Auf dem Geschäftskonto gibt es dazu ${einer ? "einen Umsatz" : "mehrere Umsätze"}. Stimmt die Bezahlung?`}
       </p>
       <ul>
         {treffer.map((t) => (

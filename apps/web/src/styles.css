@@ -2761,6 +2761,7 @@ button.fund-eintrag { cursor: pointer; }
 /* Knopf, der wie ein Link aussieht (z. B. „per E-Mail“ in Listen), mit demselben Strich wie Links (#3395) */
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration-line: var(--link-decoration); text-decoration-color: var(--link-decoration-color); cursor: pointer; }
 .link-button:hover { color: var(--link-hover); }
+.beleg-umsaetze .link-button:disabled { color: inherit; text-decoration-line: none; cursor: default; }
 .banner .link-button:hover { color: inherit; }
 
 /* Zwischenüberschrift in Formularen (Fieldset-Legenden), gleiche Rolle überall gleich groß */
