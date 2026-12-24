@@ -243,6 +243,13 @@ describe("DATEV-Buchungsstapel als Journal", () => {
     ]);
   });
 
+  it("lässt den Fall des § 13b offen, wenn die Kennung wie eine Eigenschaft von Object heißt", () => {
+    const s = stapel([{ betrag: "75,00", konto: "1200", gegen: "4964", bu: "501" }]);
+    const bookings = s.bookings.map((b) => ({ ...b, raw: { ...b.raw, "Buchungs GUID": "constructor" } }));
+    const j = datevJournal({ ...s, bookings }, { kontenrahmen: "SKR03", rc: { buchungen: {}, schluessel: {} } });
+    expect(j).toMatchObject({ entries: [], rc: [{ externalId: "constructor", fall: null }], probleme: [] });
+  });
+
   it("lehnt einen Stapel in einem anderen Kontenrahmen ab", () => {
     expect(datevJournal(stapel([{ betrag: "1,00", konto: "1800", gegen: "6815" }], "04"), { kontenrahmen: "SKR03" }).probleme).toEqual([
       "Der Stapel ist im Kontenrahmen SKR04, eingestellt ist SKR03.",
