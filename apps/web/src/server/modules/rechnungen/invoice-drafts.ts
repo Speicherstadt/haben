@@ -2,6 +2,7 @@ import {
   computeInvoice,
   discountColumns,
   discountFromColumns,
+  documentDiscountProblem,
   invoiceDueDate,
   invoiceEditProblem,
   sortSkonto,
@@ -309,6 +310,9 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
       factoring: apiAenderung || proposed.factoring === undefined ? draft.factoring : proposed.factoring,
       lines: positionen?.filter((line) => !line.deductionOf).map(lineInputOf) ?? proposed.lines,
     };
+    // Die API hat den Gesamtrabatt an Positionen geprüft, die sie vor der Sperre gelesen hat
+    const discountProblem = positionen && documentDiscountProblem(input.lines, input.discount);
+    if (discountProblem) throw new InvoiceError(`${discountProblem}.`, { felder: ["discount"] });
     // Nur ein neuer Kunde wird geprüft: ein Kontakt, der inzwischen kein Kunde mehr ist, bleibt an der Rechnung
     if (input.contactId !== draft.contactId) {
       const entriesProblem = await customerChangeProblem(tx, id, input.contactId);

@@ -13,7 +13,7 @@ import {
 } from "../rechnungen/index.ts";
 import { getContact } from "../stammdaten/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
-import { fail, noContent, notFound, ok, validate, type ApiRequest, type ApiResult, type Issue } from "./http.ts";
+import { fail, issuesOnlyAt, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
 import { deliveryAddressOf } from "./schemas.ts";
@@ -179,9 +179,8 @@ const UI_ONLY_FIELDS = ["discount", "paymentPlan"];
 function validatePatched(merged: Record<string, unknown>) {
   const input = validate(quoteDraftSchema, merged);
   if (!("failure" in input)) return input;
-  const issues = (input.failure.body as { error: { issues?: Issue[] } }).error.issues ?? [];
-  const uiOnly = issues.filter((issue) => UI_ONLY_FIELDS.some((field) => issue.path === field || issue.path.startsWith(`${field}.`)));
-  if (uiOnly.length === 0 || uiOnly.length < issues.length) return input;
+  const uiOnly = issuesOnlyAt(input.failure, UI_ONLY_FIELDS);
+  if (!uiOnly) return input;
   const reasons = uiOnly.map((issue) => issue.message).join("; ");
   return {
     failure: fail("conflict", `Gesamtrabatt oder Zahlungsplan passen nicht zu den Positionen (${reasons}); sie lassen sich nur in Haben ändern.`, {
