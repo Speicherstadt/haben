@@ -151,6 +151,8 @@ describe("Arbeitsanteil einer Position (#3620)", () => {
     expect(fehler("  ")).toBe("Arbeitsanteil fehlt.");
     for (const falsch of ["abc", "0", "101 %", "-5,00"]) expect(fehler(falsch)).toBe("Arbeitsanteil muss ein Prozentsatz bis 100 % oder ein Betrag sein.");
     expect(fehler("95,01")).toBe("Der Arbeitsanteil ist höher als der Einzelpreis.");
+    // Fehlt der Einzelpreis, meldet nur er etwas
+    expect(positionsFehler(teils({ arbeitsanteil: "24,00", unitPrice: "" })).arbeitsanteil).toBeNull();
   });
 
   it("übernimmt die Vorgabe des Artikels und rechnet einen Betrag wie den Preis in die Preisart des Belegs um", () => {

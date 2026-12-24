@@ -102,6 +102,32 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     expect((await editorArticles())[0]?.discounts).toEqual([rabatte[2]]);
   });
 
+  it("rechnet einen festen Arbeitsanteil mit um, wenn der Artikel mit dem Preis die Preisart wechselt (#3620)", async () => {
+    const { withActor } = await import("../../db/actor.ts");
+    const { applyArticleUpdateImport } = await import("./csv-import.ts");
+    const betrag = (value: number) => ({ kind: "betrag" as const, value });
+    const artikel = { description: "Rauchwarnmelder mit Montage", unit: "Stk.", unitPrice: 4760, priceIncludesTax: true, taxRate: 1900 as const };
+    const { id } = await articles.createArticle(actor, { ...artikel, arbeitskosten: true, arbeitsanteil: betrag(2856) });
+    const anteil = async () => (await sql`select arbeitsanteil_betrag::int as betrag from articles where id = ${id}`)[0]!.betrag;
+    const importiere = (input: object) =>
+      withActor(actor, (tx) => applyArticleUpdateImport(tx, [{ line: 2, title: "Rauchwarnmelder", status: "geaendert", value: { id, input }, message: "" }]));
+
+    // 60 % von 47,60 € brutto sind auch 60 % von 40,00 € netto
+    await importiere({ unitPrice: 4000, priceIncludesTax: false });
+    expect(await anteil()).toBe(2400);
+    await articles.patchArticle(actor, id, { unitPrice: 4760, priceIncludesTax: true });
+    expect(await anteil()).toBe(2856);
+    // Dieselbe Preisart, nur die Preisart ohne Preis oder ein eigener Anteil: nichts umzurechnen
+    await articles.patchArticle(actor, id, { unitPrice: 5000, priceIncludesTax: true });
+    expect(await anteil()).toBe(2856);
+    await articles.patchArticle(actor, id, { priceIncludesTax: false });
+    expect(await anteil()).toBe(2856);
+    await articles.patchArticle(actor, id, { unitPrice: 5950, priceIncludesTax: true, arbeitsanteil: betrag(3000) });
+    expect(await anteil()).toBe(3000);
+    // Der Import nennt den Artikel, an dem er scheitert
+    await expect(importiere({ unitPrice: 2999 })).rejects.toThrow("Zeile 2, Rauchwarnmelder: Der Arbeitsanteil ist höher als der Einzelpreis.");
+  });
+
   it("trägt den Arbeitsanteil als Vorgabe in den Belegeditor und hält ihn zum Kennzeichen und zum Preis passend (#3620)", async () => {
     const { withActor } = await import("../../db/actor.ts");
     const { articleOptions, editorArticles } = await import("./editor-context.ts");

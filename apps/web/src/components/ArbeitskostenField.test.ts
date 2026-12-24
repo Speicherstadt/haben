@@ -22,6 +22,14 @@ describe("Kosten nach § 35a EStG an der Position (#3620)", () => {
     expect(feld(teils)).toContain('value="60 %"');
   });
 
+  it("nennt am Feld, dass ein Betrag je Einheit gilt, anders als beim Rabatt daneben", () => {
+    const hinweis = "Prozent oder Betrag je Einheit";
+    const html = zelle({ arbeitskosten: true, arbeitsanteil: "" });
+    const id = feld(html)!.match(/aria-describedby="([^"]+)"/)![1]!;
+    expect(html).toContain(`<span id="${id}" class="field-hint">${hinweis}</span>`);
+    expect(zelle({ arbeitskosten: true })).not.toContain(hinweis);
+  });
+
   it("meldet einen Fehler am Feld für den Anteil, nicht an der Auswahl", () => {
     const html = zelle({ arbeitskosten: true, arbeitsanteil: "" }, "Arbeitsanteil fehlt.");
     expect(html.match(/aria-invalid="true"/g)).toHaveLength(1);
