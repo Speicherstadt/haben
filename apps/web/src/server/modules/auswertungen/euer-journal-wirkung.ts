@@ -189,8 +189,15 @@ async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string,
   const herkunft: EuerHerkunft =
     typ === "document" && l.anlagen.has(id) ? "anlage" : typ === "invoice" && l.anlagenverkaeufe.has(id) ? "anlagenverkauf" : "sonst";
   const kosten: Rechnungskosten | undefined = l.mitKostenstellen ? new Map() : undefined;
-  const wieGezahlt = stornierte !== undefined && l.korrekturVon.get(stornierte)?.zahlungenMelden === false;
-  const umstaende = { verrechnungen, kosten, unbezahlt, wieGezahlt, korrektur: l.korrekturVon.get(id) };
+  const mitBeidem = stornierte ? l.korrekturVon.get(stornierte) : undefined;
+  const umstaende = {
+    verrechnungen,
+    kosten,
+    unbezahlt,
+    wieGezahlt: mitBeidem?.zahlungenMelden === false,
+    korrektur: l.korrekturVon.get(id),
+    stornoDazu: mitBeidem !== undefined,
+  };
   const u: Ursprung = {
     kontenrahmen,
     zeilen,

@@ -210,28 +210,27 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
       expect(await gemeldet()).toEqual({ einnahmenSteuerpflichtig: 100_000, vereinnahmteUst: 19_000 });
     });
 
-    it("der Monat der Verrechnung zeigt die Berichtigung, Summe und Gewinn bleiben", async () => {
-      await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
-      await verrechnetNachAusfall();
-      const { euerAusJournal } = await import("./euer-journal.ts");
-      const { monate, summe } = await euerAusJournal(2026);
-      expect(monate[8]!.zeilen).toMatchObject({ einnahmenSteuerpflichtig: 50_463, vereinnahmteUst: 9_037 });
-      expect(monate[10]!.zeilen).toMatchObject({ einnahmenSteuerpflichtig: -463, vereinnahmteUst: 463 });
-      expect(Object.values(summe.zeilen).reduce((s, betrag) => s + betrag, 0)).toBe(59_500);
-      expect((await u.reports.euerForYear(2026)).gewinn).toBe(59_500);
-      // Die Auswertung nach Kostenstellen führt zur Buchung der Verrechnung
-      const { kostenstellenEuer } = await import("./kostenstellen-euer.ts");
-      const { db } = await import("../../db/index.ts");
-      const november = await kostenstellenEuer("2026-11-01", "2026-11-30", "kost1", db);
-      const [buchung] = await u.sql`select e.id, e.description from journal_entries e join invoice_settlements s on s.id = e.source_id where s.amount > 0`;
-      expect(november.map(({ konto, betrag }) => [konto, betrag])).toEqual([
-        ["8400", 4_125],
-        ["1776", 784],
-        ["8300", -4_588],
-        ["1771", -321],
-      ]);
-      expect(november.every((z) => z.buchungId === buchung!.id && z.text === buchung!.description && z.belegId === null)).toBe(true);
-    });
+    it.each([OHNE_LEISTUNGSDATUM, { name: "mit Leistungsdatum", angaben: LEISTUNG }])(
+      "$name: der Monat der Verrechnung zeigt die Berichtigung, Summe und Gewinn bleiben",
+      async ({ angaben }) => {
+        await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+        await verrechnetNachAusfall(angaben);
+        const { euerAusJournal } = await import("./euer-journal.ts");
+        const { monate, summe } = await euerAusJournal(2026);
+        expect(monate[8]!.zeilen).toMatchObject({ einnahmenSteuerpflichtig: 50_463, vereinnahmteUst: 9_037 });
+        expect(monate[10]!.zeilen).toMatchObject({ einnahmenSteuerpflichtig: -463, vereinnahmteUst: 463 });
+        expect(Object.values(summe.zeilen).reduce((s, betrag) => s + betrag, 0)).toBe(59_500);
+        expect((await u.reports.euerForYear(2026)).gewinn).toBe(59_500);
+        // Die Auswertung nach Kostenstellen führt zur Buchung der Verrechnung
+        const { kostenstellenEuer } = await import("./kostenstellen-euer.ts");
+        const { db } = await import("../../db/index.ts");
+        const november = await kostenstellenEuer("2026-11-01", "2026-11-30", "kost1", db);
+        const [buchung] = await u.sql`select e.id, e.description from journal_entries e join invoice_settlements s on s.id = e.source_id where s.amount > 0`;
+        expect(november).toHaveLength(4);
+        expect(Object.fromEntries(november.map(({ konto, betrag }) => [konto, betrag]))).toEqual({ 8400: 4_125, 1776: 784, 8300: -4_588, 1771: -321 });
+        expect(november.every((z) => z.buchungId === buchung!.id && z.text === buchung!.description && z.belegId === null)).toBe(true);
+      },
+    );
   });
 
   describe("Zahlungen von früher, anders gespeichert als heute gerechnet", () => {

@@ -8,6 +8,7 @@ import {
   naechster,
   standBei,
   standWieGebucht,
+  steuerJeSchluessel,
   verrechneStand,
   vorlagenFuer,
   type Kostenanteile,
@@ -145,6 +146,22 @@ interface Umstaende {
   wieGezahlt?: boolean;
   /** Eine Rechnung mit Korrektur und Ausbuchung (korrekturUndAusbuchungJe) */
   korrektur?: KorrekturUndAusbuchung | undefined;
+  /** Das Storno einer solchen Rechnung */
+  stornoDazu?: boolean;
+}
+
+/** Was nach Verrechnungen von der Rechnung bleibt, und das Erfasste (`stand`) an denselben Zeilen */
+interface Sicht {
+  rest: (weg: readonly Verrechnung[], traegt?: (satz: BasisPoints) => boolean) => Rahmen;
+  stand: (stand: Stand) => Stand;
+}
+
+/** Mit jeder Steuerzeile für sich oder je Steuerschlüssel mit einer (steuerJeSchluessel) */
+function sichten(kr: Kontenrahmen, zeilen: RechnungsZeile[], gesamt: number): { jeZeile: Sicht; jeSchluessel: Sicht } {
+  const jeZeile: Sicht = { rest: (weg, traegt = () => true) => restNachVerrechnungen(kr, zeilen, gesamt, weg, traegt), stand: (stand) => stand };
+  const { rahmen, stand } = steuerJeSchluessel(kr, zeilen);
+  const gegenrechnung = (v: Verrechnung) => ({ ...v, zeilen: steuerJeSchluessel(v.kontenrahmen, v.zeilen).rahmen(v).zeilen });
+  return { jeZeile, jeSchluessel: { rest: (weg, traegt) => rahmen(jeZeile.rest(weg.map(gegenrechnung), traegt)), stand } };
 }
 
 /** Ein Ausgleich oder eine Verrechnung in der Reihenfolge der Buchungen; `id` ist bei einer Verrechnung ihre Zeile in invoice_settlements */
@@ -187,7 +204,7 @@ export function rechnungsAnteile(
   zeilen: Zeile[],
   gesamt: number,
   ausgleiche: Buchung[],
-  { verrechnungen = [], kosten, unbezahlt, wieGezahlt = false, korrektur }: Umstaende = {},
+  { verrechnungen = [], kosten, unbezahlt, wieGezahlt = false, korrektur, stornoDazu = false }: Umstaende = {},
 ): Map<string, number[]> {
   const mitKosten = Boolean(
     kosten && [zeilen, ...verrechnungen.map((v) => v.zeilen), unbezahlt?.(Infinity).zeilen ?? []].some((liste) => liste.some((z) => z.kostenanteile)),
@@ -201,10 +218,10 @@ export function rechnungsAnteile(
   // let: die Berichtigung, die seit der letzten Buchung gilt; die nächste zählt nur den Unterschied dazu.
   let berichtigt = leer;
 
-  const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean) => {
+  const { jeZeile, jeSchluessel } = sichten(kr, zeilen, gesamt);
+  const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean, sicht: Sicht) => {
     const betrag = -offenerSaldo(b);
-    const restOhne = (weg: readonly Verrechnung[]) =>
-      restNachVerrechnungen(kr, zeilen, gesamt, weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
+    const restOhne = (weg: readonly Verrechnung[]) => sicht.rest(weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
     const standNach = (rest: Rahmen) => standBei(kr, rest, erfasst.betrag + betrag, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
     const rest = restOhne(aktiv);
     const gezahlt = unbezahlt ? restOhne([unbezahlt(position)]) : undefined;
@@ -212,7 +229,7 @@ export function rechnungsAnteile(
     const moeglich = [standNach(rest)];
     // Passen beide je Steuersatz, gilt die Zahlung: Dann weicht nur die Kostenstelle ab. Ohne gespeicherten Anteil gilt das Storno.
     if (gezahlt) moeglich[b.anteile ? "unshift" : "push"](standNach(gezahlt));
-    const vorlagen = vorlagenFuer(rest, { zeilen, gesamt }, erfasst);
+    const vorlagen = vorlagenFuer(rest, sicht.rest([]), erfasst);
     const nachBuchung = wieGebucht ? standWieGebucht(kr, vorlagen, erfasst, betrag, b.anteile) : undefined;
     if (nachBuchung) moeglich.push(nachBuchung);
     const eigen = naechster(
@@ -227,8 +244,8 @@ export function rechnungsAnteile(
     return { ...eigen, kosten: kostenNachVorlagen(vorlagen, betrag, eigen.anteile) };
   };
   /** Was dem Erfassten zum Rest fehlt, wenn die Rechnung bei Soll erledigt ist */
-  const fehlbetrag = (): Stand => {
-    const rest = restNachVerrechnungen(kr, zeilen, gesamt, jeGegenrechnung(aktiv), () => true);
+  const fehlbetrag = (sicht: Sicht): Stand => {
+    const rest = sicht.rest(jeGegenrechnung(aktiv));
     return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", mitKosten), erfasst, -1) : leer;
   };
 
@@ -237,9 +254,12 @@ export function rechnungsAnteile(
     if (verrechnung) aktiv = hebtAuf ? aktiv.filter((a) => a.id !== hebtAuf) : [...aktiv, verrechnung];
     const original = hebtAuf ? eigene.get(hebtAuf) : undefined;
     const mitBeidem = korrektur !== undefined && position >= korrektur.ab;
-    const eigen = original ? verrechneStand(leer, original, -1) : zahlung ? eigenerAnteil(zahlung, position, mitBeidem) : leer;
-    erfasst = verrechneStand(erfasst, eigen, 1);
-    const noetig = mitBeidem && !korrektur.zahlungenMelden ? fehlbetrag() : leer;
+    // Davor bleibt jede Steuerzeile für sich, sonst verschöbe die Ausbuchung Cents früherer Zahlungen
+    const sicht = mitBeidem || stornoDazu ? jeSchluessel : jeZeile;
+    erfasst = sicht.stand(erfasst);
+    const eigen = original ? verrechneStand(leer, original, -1) : zahlung ? eigenerAnteil(zahlung, position, mitBeidem, sicht) : leer;
+    erfasst = sicht.stand(verrechneStand(erfasst, eigen, 1));
+    const noetig = mitBeidem && !korrektur.zahlungenMelden ? fehlbetrag(sicht) : leer;
     const berichtigung = verrechneStand(noetig, berichtigt, -1);
     berichtigt = noetig;
     eigene.set(id, eigen);

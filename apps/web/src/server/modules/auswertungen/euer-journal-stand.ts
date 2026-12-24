@@ -1,4 +1,5 @@
 import {
+  ACCOUNTS,
   euerKostenanteile,
   istEuerSteueranteil,
   saldierterKostenstand,
@@ -63,6 +64,42 @@ export const verrechneStand = (a: Stand, b: Stand, vorzeichen: 1 | -1): Stand =>
   anteile: a.anteile.map((v, i) => v + vorzeichen * b.anteile[i]!),
   kosten: a.kosten.map((k, i) => kostenZusammen(k, b.kosten[i], vorzeichen)),
 });
+
+/**
+ * Stellt die Umsatzsteuer je Steuerschlüssel auf eine Zeile, die übrigen bleiben leer stehen. Mit Leistungsdatum steht sie zuerst
+ * auf „nicht fällig“, und jede Umbuchung hängt der Rechnung weitere Steuerzeilen an. Einzeln verteilt, trüge eine Ausbuchung
+ * Steuer einer Kostenstelle, die eine Korrektur zurückgenommen hat, und jede spätere Umbuchung änderte die Anteile davor (#3907).
+ */
+export function steuerJeSchluessel(kr: Kontenrahmen, zeilen: readonly Zeile[]) {
+  const nichtFaellig = new Set<string>(Object.values(ACCOUNTS[kr].ustNichtFaellig));
+  // Möglichst auf dem Konto der fälligen Umsatzsteuer, das der Kontennachweis dann nennt
+  const ziel = new Map<string, number>();
+  const istSteuer = zeilen.map((z) => Boolean(z.taxCode) && istEuerSteueranteil(kr, z, "sonst"));
+  zeilen.forEach((z, i) => {
+    const bisher = ziel.get(z.taxCode ?? "");
+    if (istSteuer[i] && (bisher === undefined || nichtFaellig.has(zeilen[bisher]!.account))) ziel.set(z.taxCode ?? "", i);
+  });
+  /** Je Zeile die Zeilen, die auf ihr zusammenkommen; keine, wenn sie selbst auf einer anderen steht */
+  const quellen = zeilen.map((_, i) => zeilen.flatMap((z, q) => ((istSteuer[q] ? ziel.get(z.taxCode ?? "") : q) === i ? [q] : [])));
+  const summe = (werte: readonly number[]) => quellen.map((q) => q.reduce((s, i) => s + werte[i]!, 0));
+  const kosten = (werte: Kostenanteile): Kostenanteile =>
+    quellen.map((q) => (q.length > 0 ? q.reduce<Kostenanteile[number]>((s, i) => kostenZusammen(s, werte[i]), undefined) : []));
+
+  return {
+    stand: (s: Stand): Stand => ({ betrag: s.betrag, anteile: summe(s.anteile), kosten: s.kosten.length > 0 ? kosten(s.kosten) : [] }),
+    rahmen: (r: Rahmen): Rahmen => {
+      const saldo = r.zeilen.map((z) => z.debit - z.credit);
+      const jeKost = kosten(r.zeilen.map((z, i) => z.kostenanteile ?? [{ kost1: null, kost2: null, betrag: saldo[i]! }]));
+      const zeilenNeu = summe(saldo).map((betrag, i) => ({
+        ...r.zeilen[i]!,
+        debit: Math.max(betrag, 0),
+        credit: Math.max(-betrag, 0),
+        kostenanteile: quellen[i]!.some((q) => r.zeilen[q]!.kostenanteile) ? jeKost[i] : undefined,
+      }));
+      return { zeilen: zeilenNeu, gesamt: r.gesamt };
+    },
+  };
+}
 
 const satzDer = (z: Zeile) => (z.taxCode ? satzZumErloesSchluessel(z.taxCode) : 0);
 
