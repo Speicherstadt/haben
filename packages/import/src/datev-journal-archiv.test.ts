@@ -92,6 +92,11 @@ describe("Generalumkehr im DATEV-Stapel", () => {
     expect(b).toEqual({ "1200": 11_900, "4930": -10_000, "1576": -1_900 });
   });
 
+  it("schickt aus dem Archiv nicht in ein anderes Jahr: Die aufgehobene Buchung trägt denselben Tag", () => {
+    const [problem] = datevJournal(stapel([storno("G")]), { ...SKR03, ausArchiv: true }).probleme;
+    expect(problem!.abhilfe).toBe("Lass dieses Jahr im Archiv und buche erst die Jahre danach.");
+  });
+
   it("ohne die aufgehobene Buchung, oder zweimal für dieselbe, ist sie ein Problem", () => {
     const fehlt = "Generalumkehr, aber die aufgehobene Buchung fehlt in der Auswahl.";
     expect(gruende(stapel([storno("G")]))).toEqual([fehlt]);
