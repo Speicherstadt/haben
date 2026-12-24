@@ -130,7 +130,7 @@ export const API_ROUTES: ApiRoute[] = [
       "externalSource und externalId setzen oder ersetzen die Referenz, beide null entfernen sie.",
     requestBody: "ContactPatch",
     responses: { 200: { schema: "Contact", description: "Der geänderte Kontakt" } },
-    errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn" },
+    errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn. Oder der Kontakt wurde während des Aufrufs mehrmals geändert" },
     handler: updateContactHandler,
   },
   ...TAG_ROUTES,
