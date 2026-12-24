@@ -89,6 +89,8 @@ test("Liquidität: der Bereich für die Ansage des Szenarios steht schon vor der
   const ansage = page.locator(".liq-kurve > [aria-live=polite]");
   await expect(ansage).toHaveCount(1);
   await expect(ansage).toBeEmpty();
+  // Bei neuen Tagen den ganzen Satz ansagen, nicht nur die Zahl
+  await expect(ansage).toHaveAttribute("aria-atomic", "true");
 });
 
 for (const modus of ["hell", "dunkel"]) {

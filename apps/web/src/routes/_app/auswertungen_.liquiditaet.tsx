@@ -106,8 +106,8 @@ function LiquiditaetPage() {
       <section className="card liq-kurve" aria-labelledby="liq-kurve-titel">
         <h2 id="liq-kurve-titel">Kontostand je Tag</h2>
         <SzenarioWahl kunden={kunden} kunde={suche.szenario} tage={tage} onChange={(s) => neu({ szenario: s?.kunde, tage: s?.tage })} />
-        {/* Steht immer da: Eine Live-Region sagt nur an, was sich in ihr ändert */}
-        <div aria-live="polite">
+        {/* Steht immer da: Eine Live-Region sagt nur an, was sich in ihr ändert; aria-atomic: den ganzen Satz, nicht nur die neue Zahl */}
+        <div aria-live="polite" aria-atomic="true">
           {szenario && suche.szenario && (
             <SzenarioHinweis name={szenarioKunde(kunden, suche.szenario)} tage={tage} bis={vorschau.bis} nachDemEnde={szenario.nachDemEnde} />
           )}
