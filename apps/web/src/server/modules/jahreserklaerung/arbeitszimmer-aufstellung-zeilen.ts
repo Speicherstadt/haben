@@ -82,11 +82,13 @@ export interface Zuordnung {
  * sagt es, statt dass sie still die erste Gruppe übernimmt (#3000).
  *
  * Bei selbst geschuldeter Steuer trägt die Zeile immer das Netto. Mehrere Sätze derselben Kostenstelle können nach § 13b UStG
- * in einer Zeile stehen (`sammleAufwandszeilen`), dann gehören ihr die Gruppen zusammen.
+ * in einer Zeile stehen (`sammleAufwandszeilen`), dann gehören ihr die Gruppen zusammen. Stehen zwei Sätze mit demselben
+ * Netto in zwei Zeilen, bekommt jede eine Gruppe (`gleicheDavor` zählt die Zeilen davor): Welche, ist gleich, denn die
+ * Steuer steht nicht in der Zeile, sie kommt erst auf dem Blatt dazu.
  */
-export function betraegeDerZeile(
+function betraegeDerZeile(
   beleg: Beleg,
-  zeile: { taxCode: string | null; kost1: string | null; kost2: string | null; betrieblich: number; selbstGeschuldet: boolean },
+  zeile: Pick<Journalzeile, "taxCode" | "kost1" | "kost2"> & { betrieblich: number; selbstGeschuldet: boolean; gleicheDavor: number },
   allein: boolean,
 ): Zuordnung {
   const satz = satzAusSchluessel(zeile.taxCode);
@@ -114,7 +116,7 @@ export function betraegeDerZeile(
   // Gibt es einen genauen Treffer, entscheidet er: Die Zeile trägt den Betrag dieser Gruppe centgenau, eine zweite liegt
   // nur im Spielraum daneben. Bleiben zwei genaue oder zwei ungenaue Treffer, entscheidet nichts mehr.
   const genau = kandidaten.filter((g) => gebucht(g) === betrag);
-  const eindeutig = genau.length === 1 ? genau[0] : kandidaten.length === 1 ? kandidaten[0] : undefined;
+  const eindeutig = genau.length === 1 ? genau[0] : kandidaten.length === 1 ? kandidaten[0] : zeile.selbstGeschuldet ? genau[zeile.gleicheDavor] : undefined;
   if (eindeutig) return { betraege: eindeutig, beschreibung: eindeutig.beschreibung, offen: false, ohnePosition: false };
   const beschreibung = kandidaten.length > 1 ? kandidaten[0]!.beschreibung : "";
   return { betraege: OHNE, beschreibung, offen: kandidaten.length > 1, ohnePosition: kandidaten.length === 0 };
@@ -137,11 +139,14 @@ export function aufwandszeilen(kr: Kontenrahmen, zeilen: readonly Journalzeile[]
   const selbstGeschuldet = mitSelbstGeschuldeterSteuer(zeilen);
   const steuerzeile = selbstGeschuldeteSteuerzeilen(kr, zeilen);
   const aufwand = zeilen.flatMap((zeile, index) => (KONTEN.includes(zeile.account) && !steuerzeile[index] ? [{ zeile, index }] : []));
+  const betrag = (zeile: Journalzeile) => zeile.debit - zeile.credit;
   return aufwand.map(({ zeile, index }) => {
-    const linie = zeile.debit - zeile.credit;
-    const allein = aufwand.filter((a) => a.zeile.entryId === zeile.entryId).length === 1;
     const { taxCode, kost1, kost2, account: konto } = zeile;
-    return { index, konto, linie, zuordnung: beleg ? betraegeDerZeile(beleg, { taxCode, kost1, kost2, betrieblich: linie, selbstGeschuldet }, allein) : null };
+    const linie = betrag(zeile);
+    const derBuchung = aufwand.filter((a) => a.zeile.entryId === zeile.entryId);
+    const gleicheDavor = derBuchung.filter((a) => a.index < index && a.zeile.kost1 === kost1 && a.zeile.kost2 === kost2 && betrag(a.zeile) === linie).length;
+    const angaben = { taxCode, kost1, kost2, betrieblich: linie, selbstGeschuldet, gleicheDavor };
+    return { index, konto, linie, zuordnung: beleg ? betraegeDerZeile(beleg, angaben, derBuchung.length === 1) : null };
   });
 }
 

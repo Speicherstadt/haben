@@ -59,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: selbst gesch
   }
   interface Angaben {
     positionen: readonly Position[];
-    art?: "eu" | "drittland" | "bau" | "ig_erwerb";
+    art?: "eu" | "ig_erwerb";
     /** Abziehbare Vorsteuer in Basispunkten, `null` ist der volle Abzug */
     anteil?: number | null;
     payment?: "bank" | "privat";
@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: selbst gesch
     const saetze = [...new Set(positionen.map((p) => p.taxRate ?? 1900))];
     await documents.updateDocument(actor, id, {
       supplierName: "Malerbetrieb Muster",
-      supplierUstId: art === "drittland" || art === "bau" ? "" : "ATU12345678",
+      supplierUstId: "ATU12345678",
       invoiceNumber: `AZ-${nr}`,
       documentDate: "2026-02-10",
       dueDate: null,
@@ -123,7 +123,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: selbst gesch
   async function blatt(jahr: number, wo: "bezahlt" | "ohneZahlung" = "bezahlt") {
     const b = (await aufstellung.arbeitszimmerAufstellungJahr(jahr))!;
     const bezahlt = b.halbjahre.flatMap((h) => h.monate.flatMap((m) => m.zeilen));
-    const hinweise = b.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR") || h.includes("keiner Position des Belegs"));
+    const hinweise = b.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR") || h.includes("Position des Belegs"));
     expect({ betrieblich: bezahlt.reduce((s, z) => s + z.betrieblich, 0), hinweise }).toEqual({
       betrieblich: (await annual.euerYear(jahr)).figures.arbeitszimmer ?? 0,
       hinweise: [],
@@ -141,7 +141,16 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: selbst gesch
     { was: "Leistung aus der EU, voller Abzug", kr: "SKR03", angaben: { positionen: eine, anteil: null }, zeilen: ganz, vorsteuer: 19_000 },
     { was: "Leistung aus der EU, halber Abzug", kr: "SKR04", angaben: { positionen: eine, anteil: 5_000 }, zeilen: ganz, vorsteuer: 9_500 },
     { was: "Leistung aus der EU, Kleinunternehmer", kr: "SKR03", klein: true, angaben: { positionen: eine, anteil: null }, zeilen: ganz, vorsteuer: 0 },
-    { was: "Leistung aus dem Drittland", kr: "SKR04", angaben: { positionen: eine, art: "drittland" }, zeilen: ganz, vorsteuer: 0 },
+    {
+      was: "19 % und 7 % mit demselben Netto",
+      kr: "SKR04",
+      angaben: { positionen: [{ net: 50_000 }, { net: 50_000, taxRate: 700 }] },
+      zeilen: [
+        [50_000, 9_500, 0, 50_000],
+        [50_000, 3_500, 0, 50_000],
+      ],
+      vorsteuer: 0,
+    },
     { was: "innergemeinschaftlicher Erwerb ohne Abzug", kr: "SKR03", angaben: { positionen: eine, art: "ig_erwerb" }, zeilen: ganz, vorsteuer: 0 },
     {
       was: "innergemeinschaftlicher Erwerb zu 7 %, halber Abzug",
@@ -210,7 +219,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: selbst gesch
       await firma(rahmen);
       await zahle(await beleg(angaben), 100_000, "2026-03-15");
       const b = await blatt(2026);
-      expect({ ...b, zeilen: b.zeilen.sort((x, y) => y[0]! - x[0]!) }).toEqual({ zeilen, vorsteuer });
+      expect({ ...b, zeilen: b.zeilen.sort((x, y) => y[0]! - x[0]! || y[1]! - x[1]!) }).toEqual({ zeilen, vorsteuer });
     },
     60_000,
   );
