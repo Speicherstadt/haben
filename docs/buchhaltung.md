@@ -357,9 +357,9 @@ Zahlungen, Skonto, Forderungsausfall und Kursdifferenzen einer Rechnung teilen n
 
 Gibt eine Korrektur Umsatz ohne Kostenstelle eine KOST1 (oder umgekehrt), bucht sie auf beiden Seiten die Umsatzsteuer auf den jeweiligen Erlös, auch wenn sie zusammen null ist. Nimmt sie zum Beispiel 100,00 € zu 19 % ohne Kostenstelle zurück, berechnet sie bei `LEHRE` neu und mindert zugleich eine Position zu 7 %, stehen zu 19 % −19,00 € ohne Kostenstelle und 19,00 € bei `LEHRE`.
 
-- **Von einer KOST1 auf eine andere** geht das nicht: Haben lehnt die Korrektur beim Festschreiben ab, weil ein DATEV-Satz nur eine KOST1 trägt.
+- **Zwei verschiedene KOST1** in einer Korrektur, etwa von `PV` auf `LEHRE`, lehnt Haben beim Festschreiben ab, wenn sie im selben DATEV-Satz stünden; er trägt nur eine.
 - **Bilanzierung mit Leistungsdatum:** Nur die fällige Umsatzsteuer trägt die KOST1, „Umsatzsteuer nicht fällig“ nicht.
-- **Ältere Versionen** haben die Umsatzsteuer dabei gelassen, wo sie war. Diese Buchungen ändert Haben nicht.
+- **Ältere Versionen** haben die Umsatzsteuer dabei gelassen, wo sie war, oder ungenau verteilt. Diese Buchungen ändert Haben nicht.
 
 Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht die Umsatzsteuer am Ende bei den KOST1, die bleiben:
 
