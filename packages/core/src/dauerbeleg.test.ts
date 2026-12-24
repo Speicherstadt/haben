@@ -280,6 +280,11 @@ describe("Dauerbelege: Prüfung der Vorlage", () => {
         ],
       }),
     ).toContain("Jeder Steuersatz nur einmal je Kategorie.");
+    // Ein eigenes Konto steht für sich: neben seiner Kategorie und neben einem anderen Konto, aber nicht doppelt (#3673)
+    const amKonto = (...konten: (string | null)[]) =>
+      dauerbelegProbleme({ ...vorlage, amounts: konten.map((ownAccountId) => ({ taxRate: 1900, net: 100, tax: 19, category: "telefon", ownAccountId })) });
+    expect(amKonto(null, "mobilfunk", "festnetz")).toEqual([]);
+    expect(amKonto("mobilfunk", "mobilfunk")).toEqual(["Jeder Steuersatz nur einmal je Kategorie."]);
     // Eine Entnahmezeile steht neben der betrieblichen Zeile mit demselben Satz (#1975)
     expect(
       dauerbelegProbleme({
