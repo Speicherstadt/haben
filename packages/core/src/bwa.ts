@@ -303,6 +303,12 @@ export function form43(anteile: readonly Form43Anteil[], zeitraum: Zeitraum): Fo
     w[a.zeile] += a.betrag;
     if (a.euerZeile === "nichtAbziehbar") w.nichtAbziehbar += a.betrag;
   }
+  return form43Summen(w);
+}
+
+/** Rechnet die Summen der Form 43 aus ihren Zeilen, für Ist und Plan (#1611) gleich */
+export function form43Summen(zeilen: Readonly<Form43Werte>): Form43Werte {
+  const w = { ...zeilen };
   const summe = (zeilen: ReadonlySet<Form43Zeile>) => [...zeilen].reduce((s, z) => s + w[z], 0);
   w.summeErloese = w.erloese + w.sonstigeErloese;
   w.summeEinnahmen = summe(EINNAHMEN);
@@ -312,6 +318,9 @@ export function form43(anteile: readonly Form43Anteil[], zeitraum: Zeitraum): Fo
   w.gewinnEuer = w.ergebnis + w.nichtAbziehbar;
   return w;
 }
+
+/** „Ergebnis ohne Umsatzsteuer“ der Form 43: Erlöse minus Kosten, Buchwert der Abgänge und Zinsen, für Ist und Plan */
+export const ergebnisOhneUst = (w: Readonly<Form43Werte>): Cents => w.summeErloese - w.summeKosten - w.buchwertAnlagenabgang - w.sonstigeAufwendungen;
 
 /**
  * Abweichung zum Vergleich in Cent und in Basispunkten des Vergleichsbetrags. Ohne Prozent, wenn der Vergleich 0 ist oder
