@@ -268,4 +268,25 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     await ausbuchen("forderungsausfall", id, undefined, "2026-11-05");
     expect(await gemeldet()).toEqual({ kz81: 47_849, tax81: 9_092, kz86: 2_392, tax86: 167 });
   }, 60_000);
+
+  it.each(ARTEN)(
+    "$kontenrahmen/$versteuerung, $leistungsdatum: Ein Skonto von früher und die Zahlung danach aufheben und neu buchen berichtigt",
+    async ({ kontenrahmen, versteuerung, angaben }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000, angaben });
+      await altesSkonto(id);
+      await verrechne(id, korrekturId, 5_350);
+      const rest = 124_350 - TEILZAHLUNG - SKONTO;
+      const transactionId = await zahle(id, rest, "2026-10-08");
+      const [skonto] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
+      const [zahlung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+      await u.bank.reverseAllocation(actor, zahlung!.id, "2026-10-08");
+      await u.bank.reverseWriteOff(actor, skonto!.id, "2026-10-20");
+      await ausbuchen("skonto", id, SKONTO, "2026-10-20");
+      await u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: id, amount: rest });
+      expect(await gemeldet()).toEqual(NACH_SKONTO);
+      expect(await nichtFaellig()).toEqual(LEER);
+    },
+    60_000,
+  );
 });
