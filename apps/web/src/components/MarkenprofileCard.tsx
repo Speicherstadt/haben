@@ -2,7 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Dispatch, type FormEvent, type SetStateAction, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
-import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import { emailFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { createMarkenprofil, deleteMarkenprofil, setStandardMarkenprofil, updateMarkenprofil } from "../server/functions/markenprofile.ts";
 import { AddButton } from "./AddButton.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -59,7 +59,7 @@ export function MarkenprofileCard({
   const [eingabe, setEingabe] = useState<Eingabe>(LEER);
   const { form, error, check } = useSubmitCheck({
     name: eingabe.name.trim() === "" ? "Gib einen Namen ein, etwa den der Marke." : null,
-    email: eingabe.email.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eingabe.email.trim()) ? "Keine gültige E-Mail-Adresse." : null,
+    email: emailFehler(eingabe.email),
   });
   const standard = profile.find((p) => p.isDefault);
   const aktuell = profile.find((p) => p.id === gewaehlt) ?? standard;

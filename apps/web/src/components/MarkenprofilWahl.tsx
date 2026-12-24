@@ -27,7 +27,7 @@ export function MarkenprofilWahl({
   style?: React.CSSProperties;
 }) {
   return (
-    <Field label="Markenprofil" hint={hint} style={style}>
+    <Field label="Markenprofil" hint={hint} announceHint style={style}>
       {(control) => (
         <Select
           {...control}

@@ -4,7 +4,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { hatAbsender } from "../lib/marken-versand.ts";
 import { useAction } from "../lib/use-action.ts";
-import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import { emailFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { sendMarkenTestMail } from "../server/functions/mail.ts";
 import { saveMarkenAbsender } from "../server/functions/markenprofile.ts";
 import { Field } from "./Field.tsx";
@@ -51,8 +51,6 @@ const HINWEISE = {
     antwort: "Leer: Adresse aus „Antworten, Ablage und Erinnerungen“. Fehlt auch sie, gehen Antworten an den Betreiber",
   },
 };
-
-const adresseProblem = (wert: string) => (wert.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wert.trim()) ? "Keine gültige E-Mail-Adresse." : null);
 
 const einleitung = (zugang: Zugang) =>
   zugang.managed
@@ -193,7 +191,7 @@ function AbsenderFormular({ row, firma, onDone }: { row: Zeile; firma: Zugang; o
   const save = useServerFn(saveMarkenAbsender);
   const { busy, notice, run } = useAction();
   const [eingabe, setEingabe] = useState<Absender>({ mailFromAddress: row.mailFromAddress, mailFromName: row.mailFromName, mailReplyTo: row.mailReplyTo });
-  const { form, error, check } = useSubmitCheck({ adresse: adresseProblem(eingabe.mailFromAddress), antwort: adresseProblem(eingabe.mailReplyTo) });
+  const { form, error, check } = useSubmitCheck({ adresse: emailFehler(eingabe.mailFromAddress), antwort: emailFehler(eingabe.mailReplyTo) });
   const hinweis = HINWEISE[firma.managed ? "instanz" : "eigen"];
   const setze = (feld: keyof Absender) => (event: { target: { value: string } }) => setEingabe((e) => ({ ...e, [feld]: event.target.value }));
 

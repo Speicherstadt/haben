@@ -176,7 +176,7 @@ test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil,
   await expect(adresse).toHaveAttribute("placeholder", "rechnung@mustermann.example");
   await adresse.fill("hallo");
   await formular.getByRole("button", { name: "Speichern" }).click();
-  await expect(adresse).toHaveAccessibleDescription(/Keine gültige E-Mail-Adresse/);
+  await expect(adresse).toHaveAccessibleDescription(/Trag eine gültige E-Mail-Adresse ein/);
   await adresse.fill("hallo@studio.example");
   await formular.getByLabel("Absendername").fill("Muster Studio");
   expect(await axeVerstoesse(page)).toEqual([]);
