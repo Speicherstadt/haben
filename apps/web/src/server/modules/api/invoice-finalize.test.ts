@@ -162,6 +162,40 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     expect(sent[0]!.html).not.toMatch(/zahlbar bis zum|payable by/);
   });
 
+  it("mit senden gehen alle Anhänge des Entwurfs mit, das Versandprotokoll nennt sie (#2165)", async () => {
+    const mail = await import("../mail/mail.ts");
+    const sent: { attachments?: { filename: string }[] }[] = [];
+    mail.setMailTransportForTests(() => ({
+      sendMail: async (message) => {
+        sent.push(message as (typeof sent)[number]);
+        return {};
+      },
+    }));
+    await mail.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "test",
+      password: "testpasswort",
+      fromAddress: "rechnung@example.com",
+      reminderTo: "inhaber@example.com",
+      remindersEnabled: false,
+      reminderDays: [],
+    });
+    await sql`update contacts set email='kunde@example.com', kommunikation='[{"art":"email","zweck":"allgemein","wert":"kunde@example.com"}]' where id=${contactId}`;
+    const invoice = await draft("ebay", "2165");
+    for (const name of ["Leistungsnachweis.pdf", "Pruefbericht.pdf"]) {
+      await rechnungen.addInvoiceAttachment(actor, invoice.id, { bytes: new TextEncoder().encode(`%PDF-1.4\n% ${name}\n%%EOF\n`), filename: name });
+    }
+    const { token } = await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor);
+    const response = await post(token, invoice.id, { senden: true });
+    const body = await response.json();
+    expect(body).toMatchObject({ status: "final", versand: { status: "gesendet" } });
+    const names = [`Rechnung-${body.number}-Testfirma.pdf`, "Leistungsnachweis.pdf", "Pruefbericht.pdf"];
+    expect(sent.map((m) => m.attachments?.map((a) => a.filename))).toEqual([names]);
+    expect((await rechnungen.mailsForInvoice(invoice.id)).map((m) => m.attachments)).toEqual([names]);
+  });
+
   it("auch unbezahlte Entwürfe nur mit dem Schalter am Token; ohne das Recht bleibt er aus (#1918)", async () => {
     await draft("ebay", "0");
     const offen = (externalId: string) => draft("ebay", externalId, "de", { paymentMethod: "ueberweisung", paidVia: null, paidOn: null, paymentTermDays: 14 });

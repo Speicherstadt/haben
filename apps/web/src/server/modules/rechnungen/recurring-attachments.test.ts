@@ -1,0 +1,229 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
+
+/** Kleinste Datei, die Haben am Inhalt als PDF erkennt; der Text macht jede Datei eindeutig */
+const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postgres, #2165)", () => {
+  let recurring: typeof import("./recurring.ts");
+  let templates: typeof import("./recurring-attachments.ts");
+  let attachments: typeof import("./attachments.ts");
+  let invoices: typeof import("./index.ts");
+  let invoiceMail: typeof import("./invoice-mail.ts");
+  let mail: typeof import("../mail/mail.ts");
+  let storage: typeof import("../../storage.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  const sent: { attachments?: { filename: string }[] }[] = [];
+  let contactId: string;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    recurring = await import("./recurring.ts");
+    templates = await import("./recurring-attachments.ts");
+    attachments = await import("./attachments.ts");
+    invoices = await import("./index.ts");
+    invoiceMail = await import("./invoice-mail.ts");
+    mail = await import("../mail/mail.ts");
+    storage = await import("../../storage.ts");
+    mail.setMailTransportForTests(() => ({
+      sendMail: async (message) => {
+        sent.push(message as (typeof sent)[number]);
+        return {};
+      },
+    }));
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    sent.length = 0;
+    await leeren(sql)`truncate mail_log, mail_settings, journal_lines, journal_entries, invoice_attachments, invoice_lines, invoices,
+      recurring_invoice_attachments, recurring_invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456',
+              '198/113/10010', 'DE123456789', 'BY', 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
+    const stammdaten = await import("../stammdaten/index.ts");
+    const contact = await stammdaten.createContact(actor, {
+      kundennummer: "10001",
+      name: "Nordwerk Software GmbH",
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "buchhaltung@nordwerk.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    contactId = contact.id;
+  });
+
+  const template = (overrides: Partial<import("./recurring.ts").RecurringInput> = {}) =>
+    recurring.createRecurring(actor, {
+      name: "Wartung Nordwerk",
+      active: true,
+      contactId,
+      format: "zugferd",
+      paymentTermDays: 14,
+      note: "",
+      taxTreatment: "regulaer",
+      exemptionReason: "",
+      lines: [{ description: "Wartung {monat}", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
+      recurrence: "P1M",
+      nextDate: "2026-09-30",
+      endDate: null,
+      servicePeriod: "laufend",
+      mode: "entwurf",
+      ...overrides,
+    });
+  const always = (id: string, name: string) => templates.addRecurringAttachment(actor, id, { bytes: pdf(name), filename: `${name}.pdf` });
+  const once = (id: string, name: string) => templates.addNextInvoiceAttachment(actor, id, { bytes: pdf(name), filename: `${name}.pdf` });
+  const onTemplate = async (id: string) => (await templates.listRecurringAttachments(id)).map((a) => [a.filename, a.nextOnly]);
+  /** Anhänge der erzeugten Rechnungen, je Termin */
+  const onInvoices = async (id: string) => {
+    const rows = await sql<{ id: string; date: string }[]>`select id, recurring_date::text as date from invoices where recurring_id = ${id} order by 2`;
+    return Promise.all(rows.map(async (row) => [row.date, (await attachments.listInvoiceAttachments(row.id)).map((a) => a.filename)]));
+  };
+  const stored = (name: string) => storage.loadFile(storage.sha256Of(pdf(name)));
+
+  it("hängt PDFs an die Vorlage, dieselbe Datei nur einmal, mit Audit; Entfernen nimmt die ungenutzte Datei mit", async () => {
+    const { id } = await template();
+    const agb = await always(id, "AGB");
+    await once(id, "Nachweis");
+    expect(await once(id, "AGB")).toEqual({ id: agb.id, duplicate: true });
+    expect(await onTemplate(id)).toEqual([
+      ["AGB.pdf", false],
+      ["Nachweis.pdf", true],
+    ]);
+    expect((await templates.loadRecurringAttachment(agb.id))?.filename).toBe("AGB.pdf");
+
+    await templates.removeRecurringAttachment(actor, id, agb.id);
+    expect(await onTemplate(id)).toEqual([["Nachweis.pdf", true]]);
+    await expect(stored("AGB")).rejects.toThrow();
+    expect(await templates.loadRecurringAttachment(agb.id)).toBeNull();
+    const audit = await sql`select action, actor from audit_log where table_name = 'recurring_invoice_attachments' and row_id = ${agb.id} order by id`;
+    expect(audit.map((a) => ({ ...a }))).toEqual([
+      { action: "INSERT", actor },
+      { action: "DELETE", actor },
+    ]);
+  });
+
+  it("lehnt andere Formate, fremde Vorlagen und den elften Anhang ab, beide Arten zusammen gezählt", async () => {
+    const { id } = await template();
+    const other = await template({ name: "Hosting" });
+    await expect(templates.addRecurringAttachment(actor, id, { bytes: PNG, filename: "bild.png" })).rejects.toThrow(/PDF/);
+    await expect(always("00000000-0000-4000-8000-000000000000", "AGB")).rejects.toThrow("Vorlage nicht gefunden.");
+    const { id: first } = await always(id, "Datei 0");
+    await expect(templates.removeRecurringAttachment(actor, other.id, first)).rejects.toThrow("Anhang nicht gefunden.");
+    for (let i = 1; i < MAX_INVOICE_ATTACHMENTS; i++) await (i % 2 ? once : always)(id, `Datei ${i}`);
+    await expect(always(id, "Datei 11")).rejects.toThrow("Höchstens 10 Anhänge je Vorlage.");
+    await expect(once(id, "Datei 11")).rejects.toThrow("Höchstens 10 Anhänge je Vorlage.");
+  });
+
+  it("zwei Zeiträume: Gleichbleibendes geht mit jeder Rechnung, der Anhang des Zeitraums nur mit der ersten, festgeschrieben und versiegelt", async () => {
+    await mail.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "max",
+      password: "geheim",
+      fromAddress: "rechnung@testfirma.example",
+      reminderTo: "max@testfirma.example",
+      remindersEnabled: false,
+      reminderDays: [],
+    });
+    const { id } = await template({ mode: "festschreiben", sendByMail: true });
+    await always(id, "AGB");
+    await once(id, "Nachweis September");
+
+    expect(await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).toMatchObject({ created: 1, finalized: 1, mailed: 1, errors: [] });
+    expect(await onTemplate(id)).toEqual([["AGB.pdf", false]]);
+    expect(await recurring.runDueRecurring("2026-10-30", kleinunternehmerStand)).toMatchObject({ created: 1, finalized: 1, mailed: 1, errors: [] });
+
+    expect(await onInvoices(id)).toEqual([
+      ["2026-09-30", ["AGB.pdf", "Nachweis September.pdf"]],
+      ["2026-10-30", ["AGB.pdf"]],
+    ]);
+    const mailed = [
+      ["Rechnung-2026-001-Testfirma.pdf", "AGB.pdf", "Nachweis September.pdf"],
+      ["Rechnung-2026-002-Testfirma.pdf", "AGB.pdf"],
+    ];
+    expect(sent.map((m) => m.attachments?.map((a) => a.filename))).toEqual(mailed);
+    const rows = await sql<{ id: string }[]>`select id from invoices order by number`;
+    const log = await Promise.all(rows.map(async (row) => (await invoiceMail.mailsForInvoice(row.id)).map((m) => m.attachments)));
+    expect(log).toEqual(mailed.map((names) => [names]));
+
+    // Mit der Rechnung gesperrt und im Siegel
+    await expect(sql`delete from invoice_attachments where invoice_id = ${rows[0]!.id}`).rejects.toThrow();
+    const [seal] = await sql`select count(*)::int as n from invoice_attachments a join invoices i on i.id = a.invoice_id where i.locked_at is not null`;
+    expect(seal!.n).toBe(3);
+    const { checkIntegrity } = await import("../auswertungen/index.ts");
+    expect((await checkIntegrity("2026-12-31")).problems.filter((p) => p.tabelle === "invoices")).toEqual([]);
+  });
+
+  it("holt drei Termine nach: Der Anhang des Zeitraums hängt nur an der ersten Rechnung", async () => {
+    const { id } = await template();
+    await always(id, "AGB");
+    await once(id, "Nachweis");
+    expect(await recurring.runDueRecurring("2026-11-30", kleinunternehmerStand)).toMatchObject({ created: 3, errors: [] });
+    expect(await onInvoices(id)).toEqual([
+      ["2026-09-30", ["AGB.pdf", "Nachweis.pdf"]],
+      ["2026-10-30", ["AGB.pdf"]],
+      ["2026-11-30", ["AGB.pdf"]],
+    ]);
+  });
+
+  it("zwei Läufe zugleich hängen jede Datei einmal an", async () => {
+    const { id } = await template();
+    await always(id, "AGB");
+    await once(id, "Nachweis");
+    await Promise.all([1, 2].map(() => recurring.runDueRecurring("2026-10-30", kleinunternehmerStand)));
+    expect(await onInvoices(id)).toEqual([
+      ["2026-09-30", ["AGB.pdf", "Nachweis.pdf"]],
+      ["2026-10-30", ["AGB.pdf"]],
+    ]);
+  });
+
+  it("entsteht keine Rechnung, bleibt der Anhang des Zeitraums an der Vorlage", async () => {
+    const { id } = await template({ paymentMethod: "lastschrift" });
+    await once(id, "Nachweis");
+    expect((await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).errors[0]).toMatch(/Kein gültiges Lastschriftmandat/);
+    expect(await onTemplate(id)).toEqual([["Nachweis.pdf", true]]);
+  });
+
+  it("Entfernen an der Vorlage oder am Entwurf lässt die Datei der anderen Seite stehen", async () => {
+    const { id } = await template();
+    const { id: agb } = await always(id, "AGB");
+    await always(id, "Leistungsbeschreibung");
+    await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand);
+    const [draft] = await sql<{ id: string }[]>`select id from invoices`;
+
+    await templates.removeRecurringAttachment(actor, id, agb);
+    expect(await onInvoices(id)).toEqual([["2026-09-30", ["AGB.pdf", "Leistungsbeschreibung.pdf"]]]);
+    expect((await stored("AGB")).length).toBeGreaterThan(0);
+
+    await invoices.deleteDraft(actor, draft!.id);
+    await expect(stored("AGB")).rejects.toThrow();
+    expect((await stored("Leistungsbeschreibung")).length).toBeGreaterThan(0);
+  });
+
+  it("Vorlage löschen nimmt ihre Anhänge mit, die Datei nur, wenn sie sonst niemand nutzt", async () => {
+    const { id } = await template();
+    const other = await template({ name: "Hosting" });
+    await always(id, "AGB");
+    await once(id, "Nachweis");
+    await always(other.id, "AGB");
+    expect(await recurring.deleteRecurring(actor, id)).toBe(true);
+    expect(await onTemplate(id)).toEqual([]);
+    await expect(stored("Nachweis")).rejects.toThrow();
+    expect((await stored("AGB")).length).toBeGreaterThan(0);
+  });
+});
