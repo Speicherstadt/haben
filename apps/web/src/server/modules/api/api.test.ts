@@ -782,6 +782,15 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect((await list("externalSource=etsy")).data.map((row) => row.id).sort()).toEqual([first.id, second.id].sort());
     }, 30_000);
 
+    it("weist Steuerzeichen und Überlänge in der Suche nach der Referenz mit 400 ab, sonstige Sonderzeichen finden nichts (#1315)", async () => {
+      const t = await token(["rechnungen:lesen"]);
+      const status = async (query: string) => [query, (await call(t, "GET", `/rechnungen?${query}`)).status];
+      for (const query of ["externalId=%00", "externalSource=etsy&externalId=4711%00", "externalId=47%0A11", `externalId=${"x".repeat(101)}`])
+        expect(await status(query)).toEqual([query, 400]);
+      for (const query of ["externalId=%F0%9F%98%80", "externalId='%20or%20''='", "externalId=%25", "externalSource=%00"])
+        expect(await status(query)).toEqual([query, 200]);
+    });
+
     it("der Zähler bleibt intern: keine Antwort nennt ihn, keine Eingabe nimmt ihn an (#1315)", async () => {
       const t = await token(["rechnungen:entwuerfe", "rechnungen:lesen", "kontakte:schreiben"]);
       const ref = { externalSource: "etsy", externalId: "intern" };
