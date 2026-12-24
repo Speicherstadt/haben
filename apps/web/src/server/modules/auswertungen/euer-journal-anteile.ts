@@ -111,8 +111,10 @@ interface Umstaende {
   verrechnungen?: readonly Verrechnung[];
   /** Bekommt je Buchung die Anteile nach Kostenstellen */
   kosten?: Rechnungskosten | undefined;
-  /** Ein Storno, dessen Rechnung verrechnet war (unbezahlterTeil) */
+  /** Ein Storno, dessen Rechnung verrechnet war (unbezahlterTeil), oder bei Soll eine Korrektur und eine Ausbuchung hatte */
   unbezahlt?: Verrechnung | undefined;
+  /** Zweiteres: Die Erstattung nimmt die Sätze der Zahlungen zurück, gleich was gespeichert ist */
+  wieGezahlt?: boolean;
   /** Eine Rechnung mit Korrektur und Ausbuchung (korrekturUndAusbuchungJe) */
   korrektur?: KorrekturUndAusbuchung | undefined;
 }
@@ -132,46 +134,44 @@ const inReihenfolge = (ausgleiche: readonly Buchung[], verrechnungen: readonly V
     ...verrechnungen.map((v) => ({ id: v.id, hebtAuf: v.hebtAuf ?? null, position: v.position, verrechnung: v })),
   ].sort((a, b) => a.position - b.position);
 
-/** Was ein Ereignis ausgleicht (`eigen`) und was es an den Ereignissen davor berichtigt (rechnungsAnteile, Soll) */
-interface Gebucht {
-  eigen: Stand;
-  berichtigung: Stand;
-  /** Skonto und Forderungsausfall: In der EÜR zählt davon nur die Berichtigung */
-  ausbuchung: boolean;
-}
-
 /**
  * Was jede Buchung zu einer Rechnung in der EÜR bewirkt, als Anteil an deren Zeilen. Jede Teilzahlung zählt gegen das bereits
  * Erfasste; eine Gegenbuchung hebt genau ihre ursprünglichen Anteile auf. Verrechnungen wirken wie eine Zahlung ohne Geld: Sie
  * nehmen das Entgelt der Gegenrechnung aus dem Mix, und zwar an ihrer Stelle in der Reihenfolge der Buchungen — eine Zahlung
  * davor verteilt sich über die volle Rechnung, eine danach über den Rest (#877).
  *
- * Hat die Rechnung eine Korrektur und eine Ausbuchung (`korrektur`), zählen Ausbuchung und Zahlungen danach, wie sie gebucht sind
- * (#3907): Die Ausbuchung trägt dann nur die Sätze, die nach der Korrektur übrig sind, auch wenn noch nichts verrechnet ist, und
- * der gespeicherte Anteil steht auch in der Voranmeldung.
+ * Sobald die Rechnung eine Korrektur und eine Ausbuchung hat (`korrektur`), zählen Ausbuchungen und Zahlungen, wie sie gebucht
+ * sind (#3907): Die Ausbuchung trägt dann nur die Sätze, die nach der Korrektur übrig sind, auch wenn noch nichts verrechnet ist,
+ * und der gespeicherte Anteil steht auch in der Voranmeldung.
  *
  * Bei Soll meldet die Voranmeldung Rechnung, Korrektur und Ausbuchung, nicht die Zahlungen. Tragen Zahlungen von vor der
- * Verrechnung noch die Sätze der vollen Rechnung, wichen die Einnahmen davon ab. Die Buchung, die die Rechnung erledigt, holt den
- * Unterschied deshalb nach: Entgelt gegen Umsatzsteuer, zusammen null. Er zählt an ihrem Tag, damit ein früheres Jahr bleibt, wie
- * es war; eine Aufhebung nimmt ihn an ihrem eigenen Tag zurück. Bei Ist melden die Zahlungen, die EÜR folgt ihnen ohne Berichtigung.
+ * Verrechnung noch die Sätze der vollen Rechnung, wichen die Einnahmen davon ab. Solange die Rechnung erledigt ist, gilt deshalb
+ * eine Berichtigung: Entgelt gegen Umsatzsteuer, zusammen null. Sie zählt am Tag der Buchung, die die Rechnung erledigt, damit ein
+ * früheres Jahr bleibt, wie es war, und fällt am Tag der Aufhebung weg, die sie wieder öffnet. Bei Ist melden die Zahlungen, die
+ * EÜR folgt ihnen ohne Berichtigung.
  *
  * Eine Erstattung auf ein Storno, dessen Rechnung verrechnet war (`unbezahlt`, unbezahlterTeil), nimmt die Sätze der Zahlungen
- * zurück, vor #3862 die des Stornos. Welches von beidem, sagt ihr gespeicherter Anteil.
+ * zurück, vor #3862 die des Stornos. Welches von beidem, sagt ihr gespeicherter Anteil. Mit Korrektur und Ausbuchung sind es bei
+ * Soll immer die der Zahlungen (`wieGezahlt`): Die Voranmeldung meldet die Erstattung nicht, und am Ende bleibt keine Einnahme.
  */
 export function rechnungsAnteile(
   kr: Kontenrahmen,
   zeilen: Zeile[],
   gesamt: number,
   ausgleiche: Buchung[],
-  { verrechnungen = [], kosten, unbezahlt, korrektur }: Umstaende = {},
+  { verrechnungen = [], kosten, unbezahlt, wieGezahlt = false, korrektur }: Umstaende = {},
 ): Map<string, number[]> {
   const mitKosten = Boolean(
     kosten && [zeilen, ...verrechnungen.map((v) => v.zeilen), unbezahlt?.zeilen ?? []].some((liste) => liste.some((z) => z.kostenanteile)),
   );
   const leer: Stand = { betrag: 0, anteile: zeilen.map(() => 0), kosten: mitKosten ? zeilen.map(() => undefined) : [] };
-  const gebucht = new Map<string, Gebucht>();
+  /** Was jede Buchung selbst ausgleicht, ohne Berichtigung; genau das nimmt ihre Aufhebung zurück */
+  const eigene = new Map<string, Stand>();
+  const wirkungen = new Map<string, Stand>();
   let aktiv: Verrechnung[] = [];
   let erfasst = leer;
+  // let: die Berichtigung, die seit der letzten Buchung gilt; die nächste zählt nur den Unterschied dazu.
+  let berichtigt = leer;
 
   const eigenerAnteil = (b: Buchung, wieGebucht: boolean) => {
     const betrag = -offenerSaldo(b);
@@ -179,9 +179,11 @@ export function rechnungsAnteile(
       restNachVerrechnungen(kr, zeilen, gesamt, weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
     const standNach = (rest: Rahmen) => standBei(kr, rest, erfasst.betrag + betrag, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
     const rest = restOhne(aktiv);
+    const gezahlt = unbezahlt ? restOhne([unbezahlt]) : undefined;
+    if (wieGezahlt && gezahlt?.gesamt) return verrechneStand(standNach(gezahlt), erfasst, -1);
     const moeglich = [standNach(rest)];
     // Passen beide je Steuersatz, gilt die Zahlung: Dann weicht nur die Kostenstelle ab. Ohne gespeicherten Anteil gilt das Storno.
-    if (unbezahlt) moeglich[b.anteile ? "unshift" : "push"](standNach(restOhne([unbezahlt])));
+    if (gezahlt) moeglich[b.anteile ? "unshift" : "push"](standNach(gezahlt));
     const nachBuchung = wieGebucht ? standWieGebucht(kr, { rest, voll: { zeilen, gesamt } }, erfasst, betrag, b.anteile) : undefined;
     if (nachBuchung) moeglich.push(nachBuchung);
     return naechster(
@@ -191,32 +193,27 @@ export function rechnungsAnteile(
       b.anteile,
     );
   };
-  /** Was `stand` zum Rest fehlt, sobald die Rechnung bei Soll erledigt ist */
-  const fehlbetrag = (stand: Stand): Stand => {
-    if (!korrektur || korrektur.zahlungenMelden) return leer;
+  /** Was dem Erfassten zum Rest fehlt, wenn die Rechnung bei Soll erledigt ist */
+  const fehlbetrag = (): Stand => {
     const rest = restNachVerrechnungen(kr, zeilen, gesamt, aktiv, () => true);
-    return stand.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", mitKosten), stand, -1) : leer;
+    return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", mitKosten), erfasst, -1) : leer;
   };
 
   for (const { id, hebtAuf, position, zahlung, verrechnung } of inReihenfolge(ausgleiche, verrechnungen)) {
     // Eine Aufhebung gibt das Entgelt ab ihrer Stelle zurück; Zahlungen davor bleiben beim damaligen Rest
     if (verrechnung) aktiv = hebtAuf ? aktiv.filter((a) => a.id !== hebtAuf) : [...aktiv, verrechnung];
-    const original = hebtAuf ? gebucht.get(hebtAuf) : undefined;
-    const nachKorrektur = korrektur !== undefined && position >= korrektur.ab;
-    const ausbuchung = Boolean(zahlung && istAusbuchung(zahlung.kontenrahmen, zahlung.zeilen));
-    const ausgebucht = [...gebucht.values()].reduce((summe, g) => summe + (g.ausbuchung ? g.eigen.betrag : 0), 0);
-    const eigen = original
-      ? verrechneStand(leer, original.eigen, -1)
-      : zahlung
-        ? eigenerAnteil(zahlung, nachKorrektur && (ausbuchung || ausgebucht !== 0))
-        : leer;
-    const zurueck = original ? verrechneStand(leer, original.berichtigung, -1) : leer;
-    const stand = verrechneStand(verrechneStand(erfasst, eigen, 1), zurueck, 1);
-    const fehlt = nachKorrektur && ausgebucht + (ausbuchung ? eigen.betrag : 0) !== 0 ? fehlbetrag(stand) : leer;
-    erfasst = verrechneStand(stand, fehlt, 1);
-    gebucht.set(id, { eigen, berichtigung: verrechneStand(zurueck, fehlt, 1), ausbuchung });
+    const original = hebtAuf ? eigene.get(hebtAuf) : undefined;
+    const mitBeidem = korrektur !== undefined && position >= korrektur.ab;
+    const eigen = original ? verrechneStand(leer, original, -1) : zahlung ? eigenerAnteil(zahlung, mitBeidem) : leer;
+    erfasst = verrechneStand(erfasst, eigen, 1);
+    const noetig = mitBeidem && !korrektur.zahlungenMelden ? fehlbetrag() : leer;
+    const berichtigung = verrechneStand(noetig, berichtigt, -1);
+    berichtigt = noetig;
+    eigene.set(id, eigen);
+    // Von Skonto und Forderungsausfall zählt nur die Berichtigung
+    const ausbuchung = zahlung && istAusbuchung(zahlung.kontenrahmen, zahlung.zeilen);
+    wirkungen.set(id, ausbuchung ? berichtigung : verrechneStand(eigen, berichtigung, 1));
   }
-  const wirkung = ({ eigen, berichtigung, ausbuchung }: Gebucht) => (ausbuchung ? berichtigung : verrechneStand(eigen, berichtigung, 1));
-  if (mitKosten) for (const [id, g] of gebucht) kosten!.set(id, wirkung(g).kosten);
-  return new Map([...gebucht].map(([id, g]) => [id, wirkung(g).anteile]));
+  if (mitKosten) for (const [id, w] of wirkungen) kosten!.set(id, w.kosten);
+  return new Map([...wirkungen].map(([id, w]) => [id, w.anteile]));
 }

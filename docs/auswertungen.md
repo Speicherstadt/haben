@@ -110,7 +110,7 @@ Wohin Einnahmen ohne gesonderte Umsatzsteuer gehören ([Amtliche Anleitung EÜR 
 
 ### Korrektur und Skonto zu einer Rechnung
 
-Hat eine Rechnung eine Korrektur und dazu ein Skonto oder einen Forderungsausfall, teilt die EÜR ihre Einnahmen so auf Netto und Umsatzsteuer auf wie die Voranmeldung:
+Hat eine Rechnung eine Korrektur und dazu ein Skonto oder einen Forderungsausfall, auch einen wieder aufgehobenen, teilt die EÜR ihre Einnahmen so auf Netto und Umsatzsteuer auf wie die Voranmeldung:
 
 - **Ist:** Die Voranmeldung meldet die Zahlungen, die EÜR teilt jede genauso auf.
 - **Soll:** Die Voranmeldung meldet Rechnung, Korrektur und [Ausbuchung](rechnungen-korrigieren.md#ausbuchen). Eine Zahlung vor der [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) ist dagegen noch nach der ganzen Rechnung aufgeteilt, auch auf die zurückgenommene Position. Den Unterschied berichtigt Haben an dem Tag, an dem die Rechnung erledigt ist, etwa durch die Verrechnung. Liegt er in einem späteren Jahr als die Zahlung, bleibt das Jahr der Zahlung, wie es war.

@@ -1,5 +1,5 @@
 import { istAusbuchung, type Kontenrahmen, type TaxShare } from "@haben/core";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { anhaengen, BLOCK, bloecke, buchungen, buchungenJe, offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
@@ -175,9 +175,9 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
   return result;
 }
 
-/** Eine Rechnung, zu der es eine Korrektur und einen Skonto oder Forderungsausfall gibt (#3907) */
+/** Eine Rechnung, zu der es eine Korrektur und einen Skonto oder Forderungsausfall gibt, auch einen aufgehobenen (#3907) */
 export interface KorrekturUndAusbuchung {
-  /** Position der ersten Korrektur im Audit-Log: Was davor gebucht ist, rechnet wie ohne sie */
+  /** Ab dieser Position im Audit-Log gibt es beides; was davor gebucht ist, rechnet wie ohne, damit es bleibt, wie es war */
   ab: number;
   /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlung vor Leistung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
   zahlungenMelden: boolean;
@@ -185,10 +185,16 @@ export interface KorrekturUndAusbuchung {
 
 /** Je Rechnung mit Ausbuchung unter `ausgleiche`, ab wann sie eine Korrektur hat; ohne gebuchte Korrektur fehlt sie */
 export async function korrekturUndAusbuchungJe(q: Db | Tx, ausgleiche: ReadonlyMap<string, Buchung[]>): Promise<Map<string, KorrekturUndAusbuchung>> {
-  const ids = [...ausgleiche].filter(([, liste]) => liste.some((b) => istAusbuchung(b.kontenrahmen, b.zeilen))).map(([id]) => id);
+  /** Je Rechnung die Position ihrer ersten Ausbuchung */
+  const ausgebucht = new Map(
+    [...ausgleiche].flatMap(([id, liste]) => {
+      const erste = liste.find((b) => istAusbuchung(b.kontenrahmen, b.zeilen));
+      return erste ? [[id, erste.position ?? Infinity] as const] : [];
+    }),
+  );
   const { invoices: i, journalEntries: e } = schema;
   const korrekturen = new Map<string, string[]>();
-  for (const block of bloecke(ids))
+  for (const block of bloecke([...ausgebucht.keys()]))
     for (const r of await q
       .select({ rechnung: i.correctsId, buchung: e.id })
       .from(i)
@@ -200,8 +206,21 @@ export async function korrekturUndAusbuchungJe(q: Db | Tx, ausgleiche: ReadonlyM
   const result = new Map<string, KorrekturUndAusbuchung>();
   for (const block of bloecke([...korrekturen.keys()]))
     for (const r of await q.select({ id: i.id, issueDate: i.issueDate, correctsId: i.correctsId }).from(i).where(inArray(i.id, block))) {
-      const ab = Math.min(...korrekturen.get(r.id)!.map((id) => position.get(id) ?? Infinity));
-      result.set(r.id, { ab, zahlungenMelden: await taxes.paymentsReportVat(r) });
+      const korrigiert = Math.min(...korrekturen.get(r.id)!.map((id) => position.get(id) ?? Infinity));
+      result.set(r.id, { ab: Math.max(korrigiert, ausgebucht.get(r.id)!), zahlungenMelden: await taxes.paymentsReportVat(r) });
     }
+  return result;
+}
+
+/** Stornos unter `ids`, zu deren Rechnung es Skonto oder Forderungsausfall gab, je Storno diese Rechnung */
+export async function stornosNachAusbuchung(q: Db | Tx, ids: string[]): Promise<Map<string, string>> {
+  const { invoices: i, writeOffs: w } = schema;
+  const result = new Map<string, string>();
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .select({ id: i.id, rechnung: i.correctsId })
+      .from(i)
+      .where(and(inArray(i.id, block), eq(i.kind, "storno"), inArray(i.correctsId, q.select({ id: w.invoiceId }).from(w).where(isNotNull(w.invoiceId))))))
+      result.set(r.id, r.rechnung!);
   return result;
 }

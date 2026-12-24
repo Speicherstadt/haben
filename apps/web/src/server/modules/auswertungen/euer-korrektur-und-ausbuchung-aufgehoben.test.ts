@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { testDatabaseUrl } from "../../test-db.ts";
+import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
+import { neuerSatz } from "./test-neuer-satz.ts";
+import { zweiSaetze } from "./test-zwei-saetze.ts";
+
+/*
+ * Korrektur und Ausbuchung zu einer Rechnung (#3907), wenn danach Ausbuchung oder Verrechnung aufgehoben oder die Rechnung
+ * storniert wird: Die EÜR nennt am Ende weiter, was die Voranmeldung meldet.
+ */
+describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrechnung (Postgres, #3907)", () => {
+  const u = umgebung();
+  const { rechnung, korrektur, ausbuchen, hebeAusbuchungAuf, verrechne, zahle, gemeldet, einnahmen } = zweiSaetze(u);
+  const VERSTEUERUNG = ["soll", "ist"] as const;
+
+  it.each(VERSTEUERUNG)("%s: Ausbuchung aufgehoben und der Rest bezahlt, dann Verrechnung aufgehoben und neu gebucht", async (versteuerung) => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung });
+    const id = await rechnung();
+    await zahle(id, 59_500, "2026-09-05");
+    const korrekturId = await korrektur(id);
+    await ausbuchen("forderungsausfall", id, 59_500, "2026-10-05");
+    const verrechnung = await verrechne(id, korrekturId, 10_700, "2026-10-06");
+    await hebeAusbuchungAuf("2026-10-07");
+    await zahle(id, 59_500, "2026-10-20");
+    expect(await einnahmen()).toEqual(await gemeldet());
+    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-11-02", "falsches Datum");
+    await verrechne(id, korrekturId, 10_700, "2026-11-03");
+    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 100_000, vereinnahmteUst: 19_000 });
+    expect(await gemeldet()).toEqual({ einnahmenSteuerpflichtig: 100_000, vereinnahmteUst: 19_000 });
+  });
+
+  it.each(VERSTEUERUNG)("%s: Ausbuchung nach der Zahlung aufgehoben, die Korrektur teils verrechnet, teils erstattet", async (versteuerung) => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung });
+    const id = await rechnung();
+    const korrekturId = await korrektur(id);
+    await ausbuchen("forderungsausfall", id, 5_000, "2026-10-05");
+    await zahle(id, 124_700, "2026-10-06");
+    await hebeAusbuchungAuf("2026-10-07");
+    await verrechne(id, korrekturId, 5_000, "2026-10-08");
+    await zahle(korrekturId, -5_700, "2026-10-09");
+    if (versteuerung === "soll") expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 100_000, vereinnahmteUst: 19_000 });
+    expect(await einnahmen()).toEqual(await gemeldet());
+  });
+
+  // Mit 50,00 € bleibt nach der Korrektur ein Rest zu 7 %, und die Ausbuchung trägt beide Sätze
+  it.each([10_000, 5_000])("Soll: Ausbuchung aufgehoben, Rechnung mit Korrektur über %i Cent storniert und erstattet: keine Einnahmen", async (netto) => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await rechnung();
+    await korrektur(id, "2026-09-10", netto);
+    await ausbuchen("forderungsausfall", id, 59_500, "2026-10-05");
+    await zahle(id, 70_200, "2026-10-06");
+    await hebeAusbuchungAuf("2026-10-07");
+    const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
+    await zahle(storno.id, -30_000, "2026-10-12");
+    await zahle(storno.id, -40_200, "2026-10-13");
+    expect(await einnahmen()).toEqual({});
+  });
+
+  describe("Korrektur mit neuem Steuersatz (1.309,00 € zu 19 %, 100,00 € davon berichtigt auf 7 %)", () => {
+    const neu = neuerSatz(u);
+
+    it.each(VERSTEUERUNG.flatMap((versteuerung) => (["SKR03", "SKR04"] as const).map((kontenrahmen) => ({ versteuerung, kontenrahmen }))))(
+      "$kontenrahmen/$versteuerung: Skonto vor und nach der aufgehobenen Verrechnung",
+      async ({ versteuerung, kontenrahmen }) => {
+        await firma(u, { kontenrahmen, versteuerung });
+        const id = await neu.rechnung();
+        const korrekturId = await neu.korrektur(id);
+        const verrechnung = await verrechne(id, korrekturId, 1_200);
+        await zahle(id, 50_000, "2026-09-16");
+        await ausbuchen("skonto", id, 5_000, "2026-09-17");
+        await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-09-18", "wird erstattet");
+        await zahle(korrekturId, -1_200, "2026-09-19");
+        await ausbuchen("skonto", id, 10_000, "2026-09-20");
+        await zahle(id, 65_900, "2026-10-06");
+        expect(await gemeldet()).toEqual({ einnahmenSteuerpflichtig: 97_395, vereinnahmteUst: 17_305 });
+        expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 97_395, vereinnahmteUst: 17_305 });
+      },
+    );
+  });
+});

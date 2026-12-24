@@ -90,7 +90,7 @@ export interface EuerLauf {
   ausgleicheVon: Map<string, Buchung[]>;
   verrechnungenVon: Map<string, RechnungsVerrechnung[]>;
   korrekturVon: Map<string, KorrekturUndAusbuchung>;
-  /** Je Storno, dessen Rechnung verrechnet war, diese Rechnung (stornosNachVerrechnung) */
+  /** Je Storno, dessen Rechnung verrechnet war oder bei Soll eine Korrektur und eine Ausbuchung hatte, diese Rechnung */
   stornierteVon: Map<string, string>;
   nebenbuchVon: Map<string, BelegNebenbuch>;
   anlagen: Set<string>;
@@ -173,7 +173,8 @@ async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string,
   const herkunft: EuerHerkunft =
     typ === "document" && l.anlagen.has(id) ? "anlage" : typ === "invoice" && l.anlagenverkaeufe.has(id) ? "anlagenverkauf" : "sonst";
   const kosten: Rechnungskosten | undefined = l.mitKostenstellen ? new Map() : undefined;
-  const umstaende = { verrechnungen, kosten, unbezahlt, korrektur: l.korrekturVon.get(id) };
+  const wieGezahlt = stornierte !== undefined && l.korrekturVon.get(stornierte)?.zahlungenMelden === false;
+  const umstaende = { verrechnungen, kosten, unbezahlt, wieGezahlt, korrektur: l.korrekturVon.get(id) };
   const u: Ursprung = {
     kontenrahmen,
     zeilen,

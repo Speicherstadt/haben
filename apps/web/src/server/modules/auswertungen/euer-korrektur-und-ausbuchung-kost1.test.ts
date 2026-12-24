@@ -70,23 +70,40 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
     await verrechne(id, korrektur, 10_700, "2026-11-02");
   }
 
+  /** 595,00 € bezahlt und verrechnet: Die Zahlung trägt noch 7 %, für die nach der Korrektur nichts mehr offen ist */
+  async function teilzahlungVerrechnet(positionen: Position[]) {
+    const id = await beleg(positionen, "2026-09-01");
+    await zahle(id, 59_500, "2026-09-05");
+    await verrechne(id, await beleg(ZU_7, "2026-09-10", id), 10_700);
+    return id;
+  }
+
+  async function skontoNachVerrechnung(positionen: Position[]) {
+    const id = await teilzahlungVerrechnet(positionen);
+    await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, amount: 3_570, date: "2026-10-05" });
+    await zahle(id, 55_930, "2026-10-06");
+  }
+
+  async function ausfallNachVerrechnung(positionen: Position[]) {
+    const id = await teilzahlungVerrechnet(positionen);
+    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, amount: 59_500, date: "2026-10-05" });
+  }
+
+  /** `zu7Ist`: Bei Ist zählt die Teilzahlung wie gemeldet, 45,88 € und 3,21 € zu 7 %, bis eine Zahlung sie berichtigt */
+  const FAELLE = [
+    { fall: "Skonto, verrechnet, Rest bezahlt", ablauf: skontoVorVerrechnung, brutto: 115_430, zu7Ist: 0 },
+    { fall: "Rest fällt aus, dann verrechnet", ablauf: verrechnetNachAusfall, brutto: 59_500, zu7Ist: 4_909 },
+    { fall: "verrechnet, Skonto, Rest bezahlt", ablauf: skontoNachVerrechnung, brutto: 115_430, zu7Ist: 0 },
+    { fall: "verrechnet, dann fällt der Rest aus", ablauf: ausfallNachVerrechnung, brutto: 59_500, zu7Ist: 4_909 },
+  ];
+
   it.each(
     (["SKR03", "SKR04"] as const).flatMap((kontenrahmen) =>
       Object.keys(POSITIONEN).flatMap((name) => [
-        // 1.154,30 €, alles zu 19 %
-        { kontenrahmen, name, fall: "Skonto, verrechnet, Rest bezahlt", ablauf: skontoVorVerrechnung, versteuerung: "soll" as const, brutto: 115_430, zu7: 0 },
-        { kontenrahmen, name, fall: "Skonto, verrechnet, Rest bezahlt", ablauf: skontoVorVerrechnung, versteuerung: "ist" as const, brutto: 115_430, zu7: 0 },
-        { kontenrahmen, name, fall: "Rest fällt aus, dann verrechnet", ablauf: verrechnetNachAusfall, versteuerung: "soll" as const, brutto: 59_500, zu7: 0 },
-        // Bei Ist zählt die Teilzahlung wie gemeldet: 45,88 € und 3,21 € zu 7 %
-        {
-          kontenrahmen,
-          name,
-          fall: "Rest fällt aus, dann verrechnet",
-          ablauf: verrechnetNachAusfall,
-          versteuerung: "ist" as const,
-          brutto: 59_500,
-          zu7: 4_909,
-        },
+        ...FAELLE.flatMap(({ zu7Ist, ...fall }) => [
+          { kontenrahmen, name, ...fall, versteuerung: "soll" as const, zu7: 0 },
+          { kontenrahmen, name, ...fall, versteuerung: "ist" as const, zu7: zu7Ist },
+        ]),
       ]),
     ),
   )("$kontenrahmen/$versteuerung, $name: $fall", async ({ kontenrahmen, name, ablauf, versteuerung, brutto, zu7 }) => {

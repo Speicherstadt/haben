@@ -66,11 +66,22 @@ export const verrechneStand = (a: Stand, b: Stand, vorzeichen: 1 | -1): Stand =>
 
 const satzDer = (z: Zeile) => (z.taxCode ? satzZumErloesSchluessel(z.taxCode) : 0);
 
+/** Zeilen mit dem, was `stand` davon trägt */
+const alsRahmen = (zeilen: readonly Zeile[], stand: Stand): Rahmen => ({
+  zeilen: zeilen.map((z, i) => ({
+    ...z,
+    debit: Math.max(stand.anteile[i]!, 0),
+    credit: Math.max(-stand.anteile[i]!, 0),
+    kostenanteile: stand.kosten[i],
+  })),
+  gesamt: stand.betrag,
+});
+
 /**
  * Der Stand nach einem Ausgleich, der so zählt, wie er gebucht ist: `erfasst` und dazu sein gespeicherter Anteil, je Satz das
  * Entgelt auf den Erlöszeilen und die Steuer auf den Steuerzeilen, nach deren Beträgen im `rest`. Ein Satz, den der Rest nicht
- * mehr hat, verteilt sich wie in der vollen Rechnung (`voll`). Nichts, wenn der Anteil nicht den Betrag ergibt oder keine Zeile
- * seinen Satz trägt.
+ * mehr hat, verteilt sich wie in der vollen Rechnung (`voll`), und fehlt er auch dort, wie bisher erfasst; ebenso seine
+ * Kostenstellen. Nichts, wenn der Anteil nicht den Betrag ergibt oder keine Zeile seinen Satz trägt.
  */
 export function standWieGebucht(
   kr: Kontenrahmen,
@@ -84,6 +95,7 @@ export function standWieGebucht(
     const teil = zeilen.flatMap((z, i) => (satzDer(z) === satz && istEuerSteueranteil(kr, z, "sonst") === steuer ? [{ z, i }] : []));
     return { teil, gesamt: teil.reduce((summe, { z }) => summe + z.credit - z.debit, 0) };
   };
+  const vorlagen = [rest, voll, alsRahmen(voll.zeilen, erfasst)];
   const anteile = [...erfasst.anteile];
   for (const { rate, base, tax } of gebucht)
     for (const [steuer, ziel] of [
@@ -91,7 +103,7 @@ export function standWieGebucht(
       [true, tax],
     ] as const) {
       if (ziel === 0) continue;
-      const { teil, gesamt } = [rest, voll].map((rahmen) => gruppe(rahmen, rate, steuer)).find((g) => g.gesamt !== 0) ?? { teil: [], gesamt: 0 };
+      const { teil, gesamt } = vorlagen.map((rahmen) => gruppe(rahmen, rate, steuer)).find((g) => g.gesamt !== 0) ?? { teil: [], gesamt: 0 };
       if (gesamt === 0) return undefined;
       const verteilt = zahlungsStand(
         kr,
@@ -104,7 +116,14 @@ export function standWieGebucht(
       });
     }
   const danach = erfasst.betrag + betrag;
-  return { betrag: danach, anteile, kosten: erfasst.kosten.length > 0 ? kostenBei(rest, danach, anteile) : [] };
+  if (erfasst.kosten.length === 0) return { betrag: danach, anteile, kosten: [] };
+  const kosten = anteile.map((anteil, i) => {
+    const [ausRest, ...sonst] = vorlagen.map(({ zeilen }) => euerKostenanteile(zeilen[i]!.kostenanteile, anteil));
+    // Heben sich die Kostenstellen einer Zeile im Rest auf, kommt zu deren Verschiebung, was die Zeile noch trägt
+    const verschoben = saldierterKostenstand(rest.zeilen[i]!.kostenanteile, rest.gesamt, danach);
+    return ausRest ?? kostenZusammen(verschoben, sonst.find(Boolean) ?? [{ kost1: null, kost2: null, betrag: anteil }]);
+  });
+  return { betrag: danach, anteile, kosten };
 }
 
 /** Wie weit der Anteil je Steuersatz vom gespeicherten abweicht, am Entgelt gemessen */

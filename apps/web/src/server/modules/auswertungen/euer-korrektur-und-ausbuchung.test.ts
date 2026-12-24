@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
-import { neuerSatz } from "./test-neuer-satz.ts";
+import { LEISTUNG, zweiSaetze } from "./test-zwei-saetze.ts";
 
 /*
  * Skonto oder Forderungsausfall neben einer Korrektur (#3907): Die EÜR teilt die Einnahmen so in Entgelt und Umsatzsteuer auf wie
- * die Voranmeldung. Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % (1.297,00 €), die Korrektur nimmt die zweite Position
- * zurück (−107,00 €).
+ * die Voranmeldung. Aufhebungen und Storno in euer-korrektur-und-ausbuchung-aufgehoben.test.ts.
  */
 
-const LEISTUNG = { serviceFrom: "2026-08-01", serviceTo: "2026-08-31" };
 const OHNE_LEISTUNGSDATUM = { name: "ohne Leistungsdatum", angaben: undefined };
 const RAHMEN = (["SKR03", "SKR04"] as const).flatMap((kontenrahmen) =>
   [OHNE_LEISTUNGSDATUM, { name: "mit Leistungsdatum", angaben: LEISTUNG }].map((leistung) => ({ kontenrahmen, ...leistung })),
@@ -17,21 +15,7 @@ const RAHMEN = (["SKR03", "SKR04"] as const).flatMap((kontenrahmen) =>
 
 describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres, #3907)", () => {
   const u = umgebung();
-  const { beleg, verrechne, zahle, voranmeldung, einnahmen } = neuerSatz(u);
-
-  const rechnung = (angaben?: typeof LEISTUNG, datum = "2026-09-01") =>
-    beleg(
-      [
-        { netto: 100_000, satz: 1900 },
-        { netto: 10_000, satz: 700 },
-      ],
-      datum,
-      undefined,
-      angaben,
-    );
-  const korrektur = (id: string, datum = "2026-09-10", netto = 10_000) => beleg([{ netto: -netto, satz: 700 }], datum, id);
-  const ausbuchen = (kind: "skonto" | "forderungsausfall", invoiceId: string, amount: number, date: string) =>
-    u.bank.writeOff(actor, { kind, invoiceId, amount, date });
+  const { rechnung, korrektur, ausbuchen, hebeAusbuchungAuf, verrechne, zahle, gemeldet, einnahmen } = zweiSaetze(u);
 
   /** Skonto 35,70 € bei offener Korrektur, danach verrechnet und der Rest bezahlt */
   async function skontoVorVerrechnung(angaben?: typeof LEISTUNG) {
@@ -97,13 +81,6 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
     await zahle(id, 115_644, "2026-10-06");
   }
 
-  /** Entgelt und Umsatzsteuer aus den Voranmeldungen August bis Dezember */
-  async function gemeldet() {
-    const monate = await Promise.all([8, 9, 10, 11, 12].map(voranmeldung));
-    const summe = (key: "kz81" | "kz86" | "tax81" | "tax86") => monate.reduce((s, m) => s + m[key], 0);
-    return { einnahmenSteuerpflichtig: summe("kz81") + summe("kz86"), vereinnahmteUst: summe("tax81") + summe("tax86") };
-  }
-
   // `ist: null`: Der Betrag hängt daran, wie die Zahlung gebucht ist (#3906); es zählt nur, dass die EÜR ihn übernimmt
   const FAELLE = [
     // 1.000,00 € / 190,00 € minus Skonto 30,00 € / 5,70 €
@@ -144,10 +121,6 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
       const korrekturId = await korrektur(id, "2025-11-20");
       await ausbuchen("forderungsausfall", id, 59_500, "2025-12-05");
       return { id, korrekturId };
-    }
-    async function hebeAusbuchungAuf(date: string) {
-      const [row] = await u.sql<{ id: string }[]>`select id from write_offs where reverses_id is null`;
-      await u.bank.reverseWriteOff(actor, row!.id, date);
     }
     const GEZAHLT = { einnahmenSteuerpflichtig: 50_463, vereinnahmteUst: 9_037 };
 
