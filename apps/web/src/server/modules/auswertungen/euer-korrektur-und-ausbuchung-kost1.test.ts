@@ -131,12 +131,16 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
     expect(await jeKost1()).toEqual(erwartet);
   });
 
-  it("Ist: Ein früher auch zu 7 % gespeicherter Anteil bleibt bei der Kostenstelle, deren Position die Korrektur zurücknimmt", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    await skontoVorVerrechnung(POSITIONEN["je Satz eine Kostenstelle"]!);
-    await speichereAnteile(u, UEBER_ALLES);
-    expect(await jeKost1()).toEqual({ A: 105_907, B: 9_523 });
-  });
+  it.each(LEISTUNGEN)(
+    "$kontenrahmen/Ist $leistung: Ein früher auch zu 7 % gespeicherter Anteil bleibt bei seiner Kostenstelle",
+    async ({ kontenrahmen, ab }) => {
+      await firma(u, { kontenrahmen, versteuerung: "ist" });
+      leistungAb = ab;
+      await skontoVorVerrechnung(POSITIONEN["je Satz eine Kostenstelle"]!);
+      await speichereAnteile(u, UEBER_ALLES);
+      expect(await jeKost1()).toEqual({ A: 105_907, B: 9_523 });
+    },
+  );
 
   it.each((["SKR03", "SKR04"] as const).flatMap((kontenrahmen) => (["soll", "ist"] as const).map((versteuerung) => ({ kontenrahmen, versteuerung }))))(
     "$kontenrahmen/$versteuerung: Steht die Korrektur auf einer anderen Kostenstelle, behalten beide den bezahlten Anteil",

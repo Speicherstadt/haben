@@ -159,9 +159,16 @@ interface Sicht {
 /** Mit jeder Steuerzeile für sich oder je Steuerschlüssel mit einer (steuerJeSchluessel) */
 function sichten(kr: Kontenrahmen, zeilen: RechnungsZeile[], gesamt: number): { jeZeile: Sicht; jeSchluessel: Sicht } {
   const jeZeile: Sicht = { rest: (weg, traegt = () => true) => restNachVerrechnungen(kr, zeilen, gesamt, weg, traegt), stand: (stand) => stand };
-  const { rahmen, stand } = steuerJeSchluessel(kr, zeilen);
-  const gegenrechnung = (v: Verrechnung) => ({ ...v, zeilen: steuerJeSchluessel(v.kontenrahmen, v.zeilen).rahmen(v).zeilen });
-  return { jeZeile, jeSchluessel: { rest: (weg, traegt) => rahmen(jeZeile.rest(weg.map(gegenrechnung), traegt)), stand } };
+  const { zeilen: zusammen, besetzt, stand } = steuerJeSchluessel(kr, zeilen);
+  const jeSchluessel: Sicht = {
+    rest: (weg, traegt = () => true) => {
+      const ohneLeere = besetzt.map((i) => zusammen[i]!);
+      const rest = restNachVerrechnungen(kr, ohneLeere, gesamt, weg, traegt);
+      return { ...rest, zeilen: zusammen.map((z, i) => rest.zeilen[besetzt.indexOf(i)] ?? z) };
+    },
+    stand,
+  };
+  return { jeZeile, jeSchluessel };
 }
 
 /** Ein Ausgleich oder eine Verrechnung in der Reihenfolge der Buchungen; `id` ist bei einer Verrechnung ihre Zeile in invoice_settlements */

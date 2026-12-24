@@ -72,12 +72,13 @@ export const verrechneStand = (a: Stand, b: Stand, vorzeichen: 1 | -1): Stand =>
  */
 export function steuerJeSchluessel(kr: Kontenrahmen, zeilen: readonly Zeile[]) {
   const nichtFaellig = new Set<string>(Object.values(ACCOUNTS[kr].ustNichtFaellig));
-  // Möglichst auf dem Konto der fälligen Umsatzsteuer, das der Kontennachweis dann nennt
-  const ziel = new Map<string, number>();
   const istSteuer = zeilen.map((z) => Boolean(z.taxCode) && istEuerSteueranteil(kr, z, "sonst"));
+  // Möglichst auf dem Konto der fälligen Umsatzsteuer, das der Kontennachweis dann nennt; eine leere Zeile verdrängt keine andere
+  const ziel = new Map<string, number>();
   zeilen.forEach((z, i) => {
     const bisher = ziel.get(z.taxCode ?? "");
-    if (istSteuer[i] && (bisher === undefined || nichtFaellig.has(zeilen[bisher]!.account))) ziel.set(z.taxCode ?? "", i);
+    const besser = bisher === undefined || (nichtFaellig.has(zeilen[bisher]!.account) && z.debit !== z.credit);
+    if (istSteuer[i] && besser) ziel.set(z.taxCode ?? "", i);
   });
   /** Je Zeile die Zeilen, die auf ihr zusammenkommen; keine, wenn sie selbst auf einer anderen steht */
   const quellen = zeilen.map((_, i) => zeilen.flatMap((z, q) => ((istSteuer[q] ? ziel.get(z.taxCode ?? "") : q) === i ? [q] : [])));
@@ -85,19 +86,18 @@ export function steuerJeSchluessel(kr: Kontenrahmen, zeilen: readonly Zeile[]) {
   const kosten = (werte: Kostenanteile): Kostenanteile =>
     quellen.map((q) => (q.length > 0 ? q.reduce<Kostenanteile[number]>((s, i) => kostenZusammen(s, werte[i]), undefined) : []));
 
+  const saldo = zeilen.map((z) => z.debit - z.credit);
+  const kostenJeZeile = kosten(zeilen.map((z, i) => z.kostenanteile ?? [{ kost1: null, kost2: null, betrag: saldo[i]! }]));
   return {
+    zeilen: summe(saldo).map((betrag, i) => ({
+      ...zeilen[i]!,
+      debit: Math.max(betrag, 0),
+      credit: Math.max(-betrag, 0),
+      kostenanteile: kostenJeZeile[i],
+    })),
+    /** Stellen der Zeilen, die nicht auf einer anderen stehen */
+    besetzt: quellen.flatMap((q, i) => (q.length > 0 ? [i] : [])),
     stand: (s: Stand): Stand => ({ betrag: s.betrag, anteile: summe(s.anteile), kosten: s.kosten.length > 0 ? kosten(s.kosten) : [] }),
-    rahmen: (r: Rahmen): Rahmen => {
-      const saldo = r.zeilen.map((z) => z.debit - z.credit);
-      const jeKost = kosten(r.zeilen.map((z, i) => z.kostenanteile ?? [{ kost1: null, kost2: null, betrag: saldo[i]! }]));
-      const zeilenNeu = summe(saldo).map((betrag, i) => ({
-        ...r.zeilen[i]!,
-        debit: Math.max(betrag, 0),
-        credit: Math.max(-betrag, 0),
-        kostenanteile: quellen[i]!.some((q) => r.zeilen[q]!.kostenanteile) ? jeKost[i] : undefined,
-      }));
-      return { zeilen: zeilenNeu, gesamt: r.gesamt };
-    },
   };
 }
 
