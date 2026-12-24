@@ -28,6 +28,19 @@ it("behält die Kostenstellen, auch wenn sie sich zusammen aufheben oder nur ein
   expect(mitFaelligerUst([ust("1766", 60, ["A", 60]), ust("1776", -60, ["B", -60])])).toEqual([ust("1776", 0, ["A", 60], ["B", -60])]);
 });
 
+it("trennt je KOST1 nach KOST2", () => {
+  const mitKost2 = (konto: string, ...kosten: [string | null, number][]): EuerKontoBetrag => ({
+    ...ust(
+      konto,
+      kosten.reduce((summe, [, teil]) => summe + teil, 0),
+    ),
+    kostenanteile: kosten.map(([kost2, betrag]) => ({ kost1: "A", kost2, betrag })),
+  });
+  expect(mitFaelligerUst([mitKost2("1766", ["X", 60], ["Y", 40]), mitKost2("1776", ["X", 10], [null, 5])])).toEqual([
+    mitKost2("1776", ["X", 70], ["Y", 40], [null, 5]),
+  ]);
+});
+
 it("trennt die Kontenrahmen: Rechnung im alten, Umbuchung mit der Zahlung im neuen", () => {
   const skr04 = (konto: string, betrag: number): EuerKontoBetrag => ({ ...ust(konto, betrag), kontenrahmen: "SKR04" });
   expect(mitFaelligerUst([ust("1766", 190), skr04("3816", -190), skr04("3806", 190)])).toEqual([ust("1776", 190)]);
