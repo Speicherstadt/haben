@@ -68,12 +68,12 @@ export type KleinunternehmerImZeitraum = "ganz" | "teils" | "nein";
 
 /** Eingeschaltet gilt der Status ab dem 1. Januar, auch wenn er später gespeichert ist (kleinunternehmerFuerLeistungstag) */
 export function kleinunternehmerImZeitraum(stand: KleinunternehmerStand, { von, bis }: { von: string; bis: string }): KleinunternehmerImZeitraum {
-  const wechsel = kleinunternehmerVerlauf(stand).flatMap((a) => (a.von === null ? [] : [a.von, `${a.von.slice(0, 4)}-01-01`]));
-  // Zwischen diesen Tagen ändert sich nichts
-  const tage = [von, ...wechsel.filter((tag) => tag > von && tag <= bis)];
-  const status = tage.map((tag) => kleinunternehmerAm(stand, tag) || kleinunternehmerFuerLeistungstag(stand, tag));
-  if (status.every(Boolean)) return "ganz";
-  return status.some(Boolean) ? "teils" : "nein";
+  const abschnitte = kleinunternehmerVerlauf(stand).reduce<KleinunternehmerAbschnitt[]>(
+    (davor, a) => ab(davor, a.von && a.value ? `${a.von.slice(0, 4)}-01-01` : a.von, a.value),
+    [],
+  );
+  if (abschnitte.some((a) => a.von !== null && a.von > von && a.von <= bis)) return "teils";
+  return standIn(abschnitte, von).value ? "ganz" : "nein";
 }
 
 /** Status am Ende des Tages */

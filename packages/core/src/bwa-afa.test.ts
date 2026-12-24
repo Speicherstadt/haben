@@ -252,6 +252,9 @@ describe("Hinweis auf die anteilige AfA (#1635)", () => {
     expect(anlagenPosten(gwg)).not.toEqual([]);
     expect(afaAnteiligIn([gwg, digital], maerz)).toBe(false);
     expect(afaAnteiligIn([gwg, anlage({})], maerz)).toBe(true);
+    // Elektrofahrzeug: im ersten Jahr ganz im Monat der Anschaffung, danach gleichmäßig
+    expect(afaAnteiligIn([anlage({ method: "elektro", acquisitionDate: "2026-03-10" })], maerz)).toBe(false);
+    expect(afaAnteiligIn([anlage({ method: "elektro", acquisitionDate: "2025-03-10" })], maerz)).toBe(true);
   });
 
   it("Anschaffung nach dem Jahr: keine Monate, keine Posten", () => {
