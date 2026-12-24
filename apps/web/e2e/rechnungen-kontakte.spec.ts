@@ -2128,7 +2128,7 @@ test("Kontakt löschen: mit Rückfrage und nur, solange nichts darauf verweist, 
     await bestaetigen(page, "Löschen");
     await page.waitForURL(/\/kontakte$/);
     await expect(page.getByRole("link", { name: "Doppelwerk Nord GmbH" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Doppelwerk GmbH", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Doppelwerk GmbH/ })).toHaveCount(0);
 
     // Kommt ein Entwurf dazu, während die Seite offen ist, sagt die Meldung, was am Kontakt hängt
     await go(`/kontakte/${benutzt}`);

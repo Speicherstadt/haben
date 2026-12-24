@@ -106,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   const neuBeginnen = () =>
     leeren(
       sql,
-    )`truncate company, einrichtung, bankverbindungen, contacts, contact_persons, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
+    )`truncate company, einrichtung, bankverbindungen, contacts, contact_versions, contact_persons, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
       custom_fonts, quote_default_attachments, custom_pages, procedure_details, invoice_number_counters, quote_number_counters,
       mail_settings, tags, contact_tags, audit_log, audit_chain cascade`;
 

@@ -31,7 +31,9 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate company, einrichtung, mail_settings, bankverbindungen, contacts, contact_persons, text_blocks, articles, units, own_accounts,
+    await leeren(
+      sql,
+    )`truncate company, einrichtung, mail_settings, bankverbindungen, contacts, contact_versions, contact_persons, text_blocks, articles, units, own_accounts,
       beleg_layouts, letterhead_profiles, custom_fonts, quote_default_attachments, custom_pages, procedure_details cascade`;
   });
 

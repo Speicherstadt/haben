@@ -1,6 +1,8 @@
 import { getTableName } from "drizzle-orm";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { userMessage } from "../../errors.ts";
+import { pdfText } from "../rechnungen/test-pdf-text.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
@@ -27,7 +29,8 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate invoices, quotes, documents, sepa_mandates, service_entries, articles, text_blocks, store_connections, tags,
+    await leeren(sql)`truncate invoices, quotes, documents, sepa_mandates, service_entries, order_confirmations, delivery_note_drafts,
+      recurring_invoices, recurring_documents, articles, text_blocks, store_connections, tags,
       inbox_outgoing, ustid_bestaetigungen, datev_personenkonten, contact_persons, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name) values (1, 'Testfirma')`;
     const rows = await sql<{ id: string }[]>`insert into contacts (name, is_customer, is_supplier, debitor_nr) values
@@ -84,6 +87,15 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
     expect(await maengel("contact_versions", versionen[0]!.id)).toEqual([]);
   });
 
+  it("zählt die Versionen weiter, wenn die Einstellungen einer anderen Instanz den gelöschten Kontakt erneut mitbringen", async () => {
+    const { withActor } = await import("../../db/actor.ts");
+    const { kontakteUebernehmen } = await import("./uebernahme.ts");
+    const umzug = { lieferantennummer: null, lexofficeId: null, sevdeskId: null, fastbillId: null, archivedAt: null };
+    await loeschen.deleteContact(actor, doppelt);
+    await withActor(actor, (tx) => kontakteUebernehmen(tx, actor, [{ ...kunde, id: doppelt, ...umzug }], []));
+    expect((await contacts.getContact(doppelt))?.versions.map((version) => version.version)).toEqual([2, 1]);
+  });
+
   it("vergibt die Debitorennummer nicht von selbst neu, der verbleibende Kontakt darf sie aber bekommen", async () => {
     const { naechstePersonenkonten } = await import("./personenkonten-vergabe.ts");
     await loeschen.deleteContact(actor, doppelt);
@@ -95,6 +107,41 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
   const verweise: [string, string, (id: string) => Promise<unknown>][] = [
     ["ein Rechnungsentwurf", "Rechnungen", (id) => sql`insert into invoices (contact_id, issue_date, due_date) values (${id}, '2026-01-10', '2026-01-24')`],
     ["ein Angebotsentwurf", "Angebote", (id) => sql`insert into quotes (contact_id, issue_date, valid_until) values (${id}, '2026-01-10', '2026-01-24')`],
+    [
+      "eine Auftragsbestätigung",
+      "Auftragsbestätigungen",
+      (id) => sql`insert into order_confirmations (contact_id, number, number_year, number_counter, issue_date, document, pdf)
+        values (${id}, 'AB-1', 2026, 1, '2026-01-10', '{}', ${Buffer.from("%PDF")})`,
+    ],
+    [
+      "ein Lieferscheinentwurf",
+      "Lieferscheine",
+      (id) => sql`insert into delivery_note_drafts (contact_id, issue_date, delivery_date, lines) values (${id}, '2026-01-10', '2026-01-10', '[]')`,
+    ],
+    [
+      "eine wiederkehrende Rechnung",
+      "wiederkehrende Rechnungen",
+      (id) => sql`insert into recurring_invoices (contact_id, name, lines, recurrence, anchor_day, next_date)
+        values (${id}, 'Wartung', '[]', 'P1M', 1, '2026-02-01')`,
+    ],
+    [
+      "ein Beleg",
+      "Belege",
+      (id) =>
+        sql`insert into documents (supplier_contact_id, filename, mime_type, sha256, size) values (${id}, 'a.pdf', 'application/pdf', ${"a".repeat(64)}, 1)`,
+    ],
+    [
+      "ein Dauerbeleg",
+      "Dauerbelege",
+      (id) => sql`insert into recurring_documents (status, supplier_contact_id, name, supplier_name, amounts, recurrence, anchor_day, next_date)
+        values ('pausiert', ${id}, 'Miete', 'Nordwerk', '[]', 'P1M', 1, '2026-02-01')`,
+    ],
+    [
+      "ein Rabatt an einem Artikel",
+      "Rabatte an Artikeln",
+      (id) => sql`with artikel as (insert into articles (description, unit, unit_price, tax_rate) values ('Wartung', 'Stk.', 10000, 1900) returning id)
+        insert into article_discounts (article_id, contact_id, discount_percent) select id, ${id}, 500 from artikel`,
+    ],
     [
       "ein Mandat",
       "SEPA-Mandate",
@@ -130,7 +177,9 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
     await verweise[0]![2](doppelt);
     await verweise[1]![2](doppelt);
     await sql`insert into contact_persons (contact_id, name, created_by) values (${doppelt}, 'Mara Beispiel', 'x')`;
-    await expect(loeschen.deleteContact(actor, doppelt)).rejects.toThrow(/verweisen: Rechnungen, Angebote\.$/);
+    const fehler = await loeschen.deleteContact(actor, doppelt).catch((error: unknown) => error);
+    // Als Meldung für den Nutzer, nicht als „Interner Fehler“
+    expect(userMessage(fehler)).toMatch(/verweisen: Rechnungen, Angebote\.$/);
     expect(await sql`select 1 from contact_persons`).toHaveLength(1);
   });
 
@@ -208,7 +257,9 @@ describe.skipIf(!testDatabaseUrl)("Kontakte löschen (Postgres, #3830)", () => {
     for await (const datei of kontaktFiles(2026)) dateien.set(datei.path, Buffer.from(datei.content as Uint8Array).toString());
     expect(dateien.get("stammdaten/ustid-bestaetigungen.csv")).toContain("Nordwerk Wien GmbH");
     const { ustIdBestaetigungPdf } = await import("./ustid-bestaetigung-pdf.ts");
-    expect(await ustIdBestaetigungPdf(antwort!.id, "2026-12-24")).not.toBeNull();
+    const pdf = await ustIdBestaetigungPdf(antwort!.id, "2026-12-24");
+    // Ohne pdftotext prüft nur das Jahresarchiv den Namen
+    expect(pdfText(pdf!.pdf) ?? "Nordwerk Wien GmbH").toContain("Nordwerk Wien GmbH");
     expect(await maengel("ustid_bestaetigungen", antwort!.id)).toEqual([]);
   });
 });
