@@ -87,6 +87,7 @@ const kontext = {
   numberCounters: {},
   numberFormat: "RE-{JJJJ}-{NNN}",
   numberRunning: false,
+  numberMonthly: false,
   numberPerCustomer: false,
   bundesland: "BW",
   kleinunternehmer: false,

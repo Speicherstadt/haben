@@ -59,4 +59,5 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (#3610). Eine ältere Datei hat sie nicht; die Firma behält ihre, in einer neuen Instanz also die Vorgabe (formateSchema
 // in rechnungen/uebernahme.ts).
 // 33: Eigene Belegtexte je Slug und Sprache (#3630). Ältere Dateien überführen Zahlungssatz und Angebotsschlusssatz.
-export const SETTINGS_EXPORT_VERSION = 33;
+// 34: Monatlicher Zähler für Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine (#3632). Ältere Dateien starten ihn ausgeschaltet.
+export const SETTINGS_EXPORT_VERSION = 34;

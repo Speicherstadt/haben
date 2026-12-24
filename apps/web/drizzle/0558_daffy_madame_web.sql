@@ -1,0 +1,1 @@
+ALTER TABLE "company" ADD COLUMN "invoice_counter_monthly" boolean DEFAULT false NOT NULL;
