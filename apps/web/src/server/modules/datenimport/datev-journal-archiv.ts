@@ -66,7 +66,10 @@ async function auswahl(gewaehlt: number[]): Promise<JournalAuswahl> {
   const beginnMonat = company.wirtschaftsjahrBeginn;
   const jahrVon = (date: string) => wirtschaftsjahrNummer(date, beginnMonat);
   // Vor dem Laden: Ein großes Archiv passte sonst ganz in den Speicher, nur um abgelehnt zu werden
-  anzahlPruefen((await stapelTage()).reduce((summe, { date, n }) => (jahre.includes(jahrVon(date)) ? summe + n : summe), 0), true);
+  anzahlPruefen(
+    (await stapelTage()).reduce((summe, { date, n }) => (jahre.includes(jahrVon(date)) ? summe + n : summe), 0),
+    true,
+  );
   const dateien = await archivStapel(beginnMonat, jahre);
   const vorhanden = new Set(dateien.flatMap((d) => d.stack.bookings.map((b) => jahrVon(b.date))));
   const fehlt = jahre.filter((j) => !vorhanden.has(j));
