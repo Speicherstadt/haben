@@ -17,7 +17,7 @@ import { bankverbindungProblem } from "./bankverbindungen.ts";
 import { insertImportedLayout } from "./layout-uebernahme.ts";
 import { artFor, type LayoutArt } from "./layouts.ts";
 import { putLogo } from "./logo.ts";
-import { markenprofilSchema } from "./markenprofile.ts";
+import { anzahlMarkenprofile, MAX_MARKENPROFILE, markenprofilSchema } from "./markenprofile.ts";
 import { putFont } from "./schriften.ts";
 import { genannt, UebernahmeError } from "./uebernahme.ts";
 
@@ -99,7 +99,7 @@ export async function gestaltungUebernehmen(tx: Tx, gestaltung: Gestaltung): Pro
 
 /**
  * Ein Profil mit seinen Layouts: das Standardprofil ersetzt das dieser Instanz, ein weiteres das gleichen Namens (wie die
- * übrige Gestaltung); sonst kommt es mit seiner Id dazu
+ * übrige Gestaltung); sonst kommt es mit seiner Id dazu, höchstens bis MAX_MARKENPROFILE (#3881)
  */
 async function profilUebernehmen(tx: Tx, profil: z.infer<typeof profilSchema>, arten: ReadonlyMap<string, LayoutArt>): Promise<string> {
   const settings = einstellungen(profil, arten);
@@ -116,6 +116,12 @@ async function profilUebernehmen(tx: Tx, profil: z.infer<typeof profilSchema>, a
         .set({ name, settings, ...kontakt, updatedAt: new Date() })
         .where(eq(profiles.id, vorhanden.id));
       return vorhanden.id;
+    }
+    // In der Transaktion gezählt, damit die Profile derselben Datei mitzählen; ein Abbruch nimmt die ganze Übernahme zurück
+    if ((await anzahlMarkenprofile(tx)) >= MAX_MARKENPROFILE) {
+      throw new UebernahmeError(
+        `Mehr als ${MAX_MARKENPROFILE} Markenprofile gehen nicht. Lösche hier unter Einstellungen › Beleggestaltung zuerst Profile, die du nicht brauchst; übernommen wurde nichts.`,
+      );
     }
     const [row] = await tx
       .insert(profiles)

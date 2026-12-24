@@ -25,7 +25,7 @@ import {
   type Company,
   type RateFields,
 } from "../stammdaten/index.ts";
-import { deductionLinesFor, deductionProblems } from "./advance-deductions.ts";
+import { allLines } from "./advance-deductions.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { attachmentFiles, removeFiles, unusedFiles } from "./attachments.ts";
 import { bankverbindungFuerEntwurf } from "./beleg-bankverbindung.ts";
@@ -34,6 +34,7 @@ import { draftRate, MAX_EURO_CENTS } from "./draft-rate.ts";
 import { assertDraftVersion, draftVersion } from "./draft-version.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
 import { factoringPaymentProblem, factoringSchema } from "./factoring.ts";
+import { withExternalSequence } from "./external-sequence.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { replacementQuote } from "./invoice-replacement.ts";
 import { correctionBasis, correctionTaxes, euroTaxes, storeInvoiceTaxes, type CorrectionBasis } from "./invoice-taxes.ts";
@@ -110,18 +111,6 @@ async function storeLines(
   await tx.delete(schema.invoiceLines).where(eq(schema.invoiceLines.invoiceId, invoiceId));
   if (lines.length > 0) await tx.insert(schema.invoiceLines).values(lineRows(invoiceId, lines, lineNets, invoice.orderConfirmationId !== null));
   await storeInvoiceTaxes(tx, invoiceId, taxes);
-}
-
-/** Positionen einer Rechnung samt Abzügen bei der Schlussrechnung; die Abschläge geprüft in der Transaktion, die speichert */
-async function allLines(tx: Tx, invoiceId: string | null, input: DraftInput): Promise<LineInput[]> {
-  const positionen = await positionenMitVorgabe(tx, input);
-  if (input.variant !== "schluss") return positionen;
-  const { problems, chosen } = await deductionProblems(invoiceId, input, tx);
-  if (problems.length > 0) throw new InvoiceError(`${problems.join(", ")}.`);
-  return [
-    ...positionen,
-    ...deductionLinesFor(chosen, input.language ?? "de", input.taxTreatment ?? "regulaer", effectivePriceMode(input), input.currency ?? "EUR"),
-  ];
 }
 
 /**
@@ -263,9 +252,10 @@ export async function insertDraft(tx: Tx, draft: DraftInput, extra: DraftExtra =
     : await entwurfsBankverbindung(tx, values, input.bankverbindungId, null);
   const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, values, input.letterheadProfileId, null, extra.correctsId);
   await pruefeKostenstellenDesEntwurfs(tx, input, lines, extra.correctsId ?? input.replacesInvoiceId ?? null);
+  const columns = await withExternalSequence(tx, extra);
   const [invoice] = await tx
     .insert(schema.invoices)
-    .values({ ...values, ...extra, bankverbindungId, letterheadProfileId, replacesInvoiceId: input.replacesInvoiceId ?? null })
+    .values({ ...values, ...columns, bankverbindungId, letterheadProfileId, replacesInvoiceId: input.replacesInvoiceId ?? null })
     .returning();
   await storeLines(tx, invoice!, lines, calculation, taxes);
   await syncQuoteBilling(tx, [invoice!.quoteId]);
