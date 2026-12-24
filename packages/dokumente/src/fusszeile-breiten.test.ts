@@ -353,6 +353,13 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     const fuss = spalten(rechnung(undefined, optionen(texte, { font: "plex-serif" })), ["A1", "A2", "A3", "A4"]);
     pruefeSatz(fuss);
     expect(fuss[2]!.woerter.map((wort) => wort.text)).toContain("www.muster.example");
+    const mitHttps = spalten(rechnung(undefined, optionen([...texte.slice(0, 2), texte[2]!.replace("www.", "https://"), texte[3]!], { font: "plex-serif" })), [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+    ]);
+    expect(mitHttps[2]!.woerter.map((wort) => wort.text)).toContain("https://muster.example");
   });
 
   it("hält auch eine IBAN mitten in einer Zeile zusammen, wenn der Fuß dadurch nicht höher wird", () => {
@@ -366,6 +373,34 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     expect(zeilen(fuss[1]!)).toContain(`IBAN: ${IBAN}`);
     expect(zeilen(fuss[2]!).join("\n")).toContain(IBAN);
     expect(hoehe(fuss.map(zeilen))).toBe(4);
+  });
+
+  it("hält nur die IBAN zusammen und trennt kein Wort davor oder dahinter", () => {
+    const text = "Bitte immer die Rechnungsnummer und die Kundennummer angeben";
+    const bank = (spalte: string, seller: Partial<Seller>) => {
+      const texte = [`EINS\n${text}\n{steuernummer}`, `ZWEI\n${spalte}`, `DREI\n${text}, sonst dauert die Zuordnung`];
+      const fuss = spalten(rechnung(undefined, optionen(texte), { ...sampleSeller, ...seller }), ["EINS", "ZWEI", "DREI"]);
+      pruefeSatz(fuss);
+      return zeilen(fuss[1]!).join("\n");
+    };
+    // Diese IBAN endet auf eine volle Vierergruppe, das nächste Wort sieht aus wie ihr Ende
+    const at = "AT61 1904 3002 3457 3201";
+    expect(bank("IBAN {iban} {bank}", { iban: "AT611904300234573201", bank: "Raiffeisenbank Tirol" })).toMatch(
+      new RegExp(`IBAN ${at}\\sRaiffeisenbank\\sTirol`),
+    );
+    expect(bank("{iban} {bic}XXX", { iban: "AT611904300234573201", bic: "BTVAAT22" })).toMatch(new RegExp(`${at}\\sBTVAAT22XXX`));
+    expect(bank("Bank für Sozialwirtschaft BIC {bic} IBAN {iban}", { bic: "BFSWDE33" })).toMatch(new RegExp(`BIC BFSWDE33\\sIBAN ${IBAN}`));
+  });
+
+  it("macht den Fuß auch neben einer langen Webadresse nicht höher als mit gleich breiten Spalten", () => {
+    const texte = [
+      "A1\nIBAN {iban}\nBIC {bic}\n{bank}",
+      "A2\nSteuernummer {steuernummer}\nhttps://www.mustermann-consulting.example/kontakt/rechnungen/zahlungsbedingungen",
+    ];
+    const fuss = spalten(rechnung({ id: "modern" }, optionen(texte, { legalPosition: "spalte" }), gmbhSeller), ["A1", "A2", "Sitz"]);
+    pruefeSatz(fuss);
+    expect(hoehe(fuss.map(zeilen))).toBeLessThanOrEqual(5);
+    expect(zeilen(fuss[0]!)).toContain(`IBAN ${IBAN}`);
   });
 
   /** Zeilen je Spalte im Fuß einer GmbH mit den Standardspalten und den Registerangaben als vierter */
