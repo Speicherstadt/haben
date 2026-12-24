@@ -84,9 +84,9 @@ export function kost1Korrektur(u: Umgebung) {
   /** Haben-Saldo je KOST1, ohne Gruppen auf null */
   async function jeKost1(konto: "ust" | "ustNichtFaellig") {
     const konten = Object.values(ACCOUNTS[u.kr][konto]);
-    const rows = await u.sql<{ kost1: string | null; saldo: number }[]>`
-      select kost1, sum(credit - debit)::int as saldo from journal_lines where account in ${u.sql(konten)} group by kost1 having sum(credit - debit) <> 0`;
-    return Object.fromEntries(rows.map((r) => [r.kost1 ?? "ohne", r.saldo]));
+    const rows = await u.sql<{ kost1: string | null; saldo: string }[]>`
+      select kost1, sum(credit - debit)::bigint as saldo from journal_lines where account in ${u.sql(konten)} group by kost1 having sum(credit - debit) <> 0`;
+    return Object.fromEntries(rows.map((r) => [r.kost1 ?? "ohne", Number(r.saldo)]));
   }
 
   const steuer = async () => ({ faellig: await jeKost1("ust"), nichtFaellig: await jeKost1("ustNichtFaellig") });

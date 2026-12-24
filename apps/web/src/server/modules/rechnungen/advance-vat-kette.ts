@@ -1,4 +1,4 @@
-import type { InvoiceTotals } from "@haben/core";
+import type { AdvanceVatChange, InvoiceTotals } from "@haben/core";
 import { inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
@@ -41,6 +41,8 @@ export interface Kette {
   korrekturen: Invoice[];
   /** Die Leistung zählt als ausgeführt: Versteuert ist das Entgelt, nicht die Zahlungen (nur Soll) */
   ausgefuehrt: boolean;
+  /** Bis zur Rückzahlung gehaltene Steuer (advanceVatSchedule, „held“) */
+  gehalten: AdvanceVatChange[];
   neu?: NeuerBeleg;
 }
 

@@ -43,9 +43,39 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
       const id = await rechnung();
       await zahle(id, 130_900, "2026-09-05");
       const korrekturId = await korrektur(id);
-      // Bis zur Rückzahlung bleibt die Steuer auf „LEHRE“ stehen, wo die Korrektur sie wegnimmt (§ 17 Abs. 2 Nr. 3 UStG)
+      // Bis zur Rückzahlung bleibt die Steuer auf „LEHRE“ stehen, wo die Korrektur sie wegnimmt (§ 17 Abs. 1 Satz 1 UStG, UStAE 17.1 Abs. 2 Satz 3)
       expect((await steuer()).faellig).toEqual({ PV: 19_000, LEHRE: 1_900 });
       await zahle(korrekturId, -11_900, "2026-10-05");
+      await allesBeiPv();
+    },
+    60_000,
+  );
+
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Rest bezahlt, solange die Korrektur noch offen ist",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 59_500, "2026-09-05");
+      const korrekturId = await korrektur(id);
+      await zahle(id, 59_500, "2026-10-05");
+      await verrechne(id, korrekturId, 11_900);
+      await allesBeiPv();
+    },
+    60_000,
+  );
+
+  // 1.250,00 € bezahlt, offen sind 59,00 €: So viel wird verrechnet, die übrigen 60,00 € bekommt der Kunde zurück
+  it.each(FAELLE.flatMap((fall) => [true, false].map((erstVerrechnet) => ({ ...fall, erstVerrechnet }))))(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Korrektur teils verrechnet, teils erstattet (erst verrechnet: $erstVerrechnet)",
+    async ({ erstVerrechnet, ...fall }) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 125_000, "2026-09-05");
+      const korrekturId = await korrektur(id);
+      if (erstVerrechnet) await verrechne(id, korrekturId, 5_900);
+      await zahle(korrekturId, -6_000, "2026-10-05");
+      if (!erstVerrechnet) await verrechne(id, korrekturId, 5_900);
       await allesBeiPv();
     },
     60_000,

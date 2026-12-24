@@ -11,28 +11,27 @@ import {
   type BasisPoints,
   type Kontenrahmen,
   type Kost1Betrag,
+  kost1AlsGewichte,
+  kost1Anteile,
+  kost1Geteilt,
+  kost1WieRest,
   type Kost1JeSatz,
+  kost1Negiert,
   kost1Summe,
   nachKost1,
   paidTaxShares,
   type TaxShare,
 } from "@haben/core";
-import { sql } from "drizzle-orm";
-import type { Db, Tx } from "../../db/index.ts";
+import { eq, sql } from "drizzle-orm";
+import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoicePaymentGroup } from "./advance-payment-group.ts";
 import { family } from "./advance-vat-kette.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
-import { gebuchteAusbuchungen, gebuchteZahlungen, nichtFaelligJeKost1, satzZumErloesSchluessel } from "./kost1-gebucht.ts";
+import { gebuchteAusbuchungen, gebuchteUmbuchungen, gebuchteZahlungen, satzZumErloesSchluessel } from "./kost1-gebucht.ts";
 import { hatKorrektur, offeneKorrekturen } from "./offene-korrekturen.ts";
 import { verrechnetJeGegenrechnung, verrechnungsZeilen } from "./verrechnung-steuermix.ts";
 
 type Gewichte = Map<BasisPoints, Kost1Betrag[]>;
-
-/** Erlöse und Umsatzsteuer eines Belegs je Satz und KOST1 */
-export interface Kost1Gewichte {
-  entgelt: Gewichte;
-  steuer: Gewichte;
-}
 
 /**
  * Die Erlöse der Rechnung je Satz und KOST1, wie ihre eigene Buchung sie trägt: Zeilen auf Erlös- und Anlagenabgangskonten
@@ -69,7 +68,7 @@ export const steuerNachErloesen = (taxes: readonly TaxShare[], erloese: Readonly
  * Mit `samtOffenen` gelten auch die offenen Korrekturen als verrechnet, für eine Ausbuchung: Sie bucht nur aus, was danach
  * bleibt (ausbuchbarerRest).
  */
-export async function gewichteNachVerrechnungen(q: Db | Tx, invoiceId: string, samtOffenen = false): Promise<Kost1Gewichte> {
+export async function gewichteNachVerrechnungen(q: Db | Tx, invoiceId: string, samtOffenen = false): Promise<{ entgelt: Gewichte; steuer: Gewichte }> {
   const weg = verrechnetJeGegenrechnung(await verrechnungsZeilen(await invoicePaymentGroup(invoiceId, q), q));
   if (samtOffenen) for (const { id, open } of await offeneKorrekturen(invoiceId, q)) weg.set(id, (weg.get(id) ?? 0) - open);
   const totals = await invoiceTotalsById([invoiceId, ...weg.keys()], q);
@@ -110,17 +109,12 @@ export async function rechnungKost1Gewichte(
   return auchOhneKost1 || traegtKost1(gewichte) ? gewichte : new Map();
 }
 
-/** Der gebuchte Stand als Gewicht, etwa für die Erstattung nach einem Storno */
-export function alsGewichte(stand: Kost1JeSatz): Kost1Gewichte {
-  const feld = (name: "base" | "tax"): Gewichte => new Map([...stand].map(([rate, teile]) => [rate, teile.map((t) => ({ kost1: t.kost1, betrag: t[name] }))]));
-  return { entgelt: feld("base"), steuer: feld("tax") };
-}
-
 /**
  * Die KOST1-Teile einer Zahlung auf die Rechnung: `anteile` sind ihre Anteile je Satz, `vorher` die bis dahin erfassten
  * (invoiceTaxSharesWithRecorded). Ohne KOST1 an den Erlösen `undefined`, die Buchung bleibt dann wie bisher.
  * Nach einer Korrektur rechnet die Zahlung gegen das, was frühere Zahlungen und Ausbuchungen je KOST1 gebucht haben (#3909): Mit
- * ihr steht bei jeder Kostenstelle die Steuer auf das Entgelt, das ihr nach der Verrechnung bleibt.
+ * ihr steht bei jeder Kostenstelle die Steuer auf das Entgelt, das ihr nach der Verrechnung bleibt. Erledigt sie den Rest von
+ * Rechnung und Korrekturen zusammen, auch als Erstattung oder vor der Verrechnung, trägt sie genau, was je KOST1 offen ist.
  * `stornierte`: Die Erstattung auf ein Storno nimmt zurück, was die Zahlungen auf diese Rechnung gebucht haben (zuErstatten).
  */
 export async function rechnungKost1(
@@ -131,22 +125,23 @@ export async function rechnungKost1(
   stornierte?: string,
 ): Promise<Kost1JeSatz | undefined> {
   if (stornierte) {
-    const { entgelt, steuer } = alsGewichte(await gebuchteZahlungen(q, await invoicePaymentGroup(stornierte, q)));
+    const { entgelt, steuer } = kost1AlsGewichte(await gebuchteZahlungen(q, await invoicePaymentGroup(stornierte, q)));
     return entgelt.size === 0 ? undefined : folgeKost1(entgelt, vorher, anteile, { steuerGewichte: steuer });
   }
   const { entgelt, steuer } = await gewichteNachVerrechnungen(q, invoiceId);
   if (!traegtKost1(entgelt)) return undefined;
+  const korrigiert = await korrigierteRechnungen(q, invoiceId);
+  if (!korrigiert) return folgeKost1(entgelt, vorher, anteile);
   const gruppe = await invoicePaymentGroup(invoiceId, q);
-  if (!(await hatKorrektur(gruppe, q))) return folgeKost1(entgelt, vorher, anteile);
   const gebucht = kost1Summe(await gebuchteZahlungen(q, gruppe), await gebuchteAusbuchungen(q, sql`invoice_id in ${gruppe}`));
-  return folgeKost1(entgelt, vorher, anteile, { steuerGewichte: steuer, gebucht });
+  const eigene = folgeKost1(entgelt, vorher, anteile, { steuerGewichte: steuer, gebucht });
+  return new Map([...eigene, ...kost1WieRest(anteile, await offenJeKost1(q, korrigiert), entgelt)]);
 }
 
 /**
  * Die KOST1-Teile eines Skontos oder Forderungsausfalls, sonst wie rechnungKost1. Nach einer Korrektur, verrechnet oder offen,
  * trägt eine Ausbuchung nur ihren Anteil an dem, was danach bleibt; Zahlungen gleicht sie nicht aus, frühere Ausbuchungen
  * schon, wie bei den Sätzen (erfasstVorAusbuchung). `ganzerRest`: Bei Ist räumt sie „Umsatzsteuer nicht fällig“ je KOST1 ganz.
- * Steht dort nicht genau ihre Steuer (die Schlussrechnung hat sie schon fällig gemacht), bleibt es bei ihrem Anteil.
  */
 export async function ausbuchungKost1(
   q: Db | Tx,
@@ -155,50 +150,37 @@ export async function ausbuchungKost1(
   anteile: readonly TaxShare[],
   ganzerRest: boolean,
 ): Promise<Kost1JeSatz | undefined> {
-  const gruppe = await invoicePaymentGroup(invoiceId, q);
-  if (!(await hatKorrektur(gruppe, q))) return rechnungKost1(q, invoiceId, vorher, anteile);
+  const gruppe = await korrigierteRechnungen(q, invoiceId);
+  if (!gruppe) return rechnungKost1(q, invoiceId, vorher, anteile);
   const { entgelt, steuer } = await gewichteNachVerrechnungen(q, invoiceId, true);
   if (!traegtKost1(entgelt)) return undefined;
   const gebucht = await gebuchteAusbuchungen(q, sql`invoice_id in ${gruppe}`);
-  const eigene = folgeKost1(entgelt, anteileAus(gebucht), anteile, { steuerGewichte: steuer, gebucht });
-  return ganzerRest ? new Map([...eigene, ...(await restNichtFaellig(q, gruppe, anteile))]) : eigene;
+  const eigene = folgeKost1(entgelt, kost1Anteile(gebucht), anteile, { steuerGewichte: steuer, gebucht });
+  return ganzerRest ? new Map([...eigene, ...kost1WieRest(anteile, await offenJeKost1(q, gruppe), entgelt)]) : eigene;
 }
 
-/** Die Anteile geteilt wie „Umsatzsteuer nicht fällig“ der Rechnungen samt Korrekturen, je Satz nur, wenn dort genau ihre Steuer steht */
-async function restNichtFaellig(q: Db | Tx, gruppe: readonly string[], anteile: readonly TaxShare[]): Promise<Kost1JeSatz> {
-  const belege = (await Promise.all(gruppe.map((id) => family(id, q)))).flat();
-  const offen = await nichtFaelligJeKost1(
-    q,
-    belege.map((beleg) => beleg.id),
-  );
-  const summen = new Map(anteileAus(offen).map(({ rate, tax }) => [rate, tax]));
-  const { steuer } = alsGewichte(offen);
-  return geteilt(
-    anteile.filter(({ rate, tax }) => tax !== 0 && summen.get(rate) === tax),
-    { entgelt: steuer, steuer },
-  );
+/** Die Rechnung des Belegs samt denen, die sie ersetzt; ohne Korrektur undefined, dann bucht jede Folgebuchung wie bisher */
+async function korrigierteRechnungen(q: Db | Tx, invoiceId: string): Promise<string[] | undefined> {
+  const [beleg] = await q.select({ correctsId: schema.invoices.correctsId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
+  const rechnungen = await invoicePaymentGroup(beleg?.correctsId ?? invoiceId, q);
+  return (await hatKorrektur(rechnungen, q)) ? rechnungen : undefined;
 }
 
-/** Anteile je Satz nach Entgelt und Steuer je KOST1 geteilt */
-export const geteilt = (anteile: readonly TaxShare[], { entgelt, steuer }: Kost1Gewichte): Kost1JeSatz =>
-  kost1Summe(
-    ...anteile.map(
-      ({ rate, base, tax }) =>
-        new Map([
-          [
-            rate,
-            [
-              ...nachKost1(base, entgelt.get(rate) ?? []).map((t) => ({ kost1: t.kost1, base: t.betrag, tax: 0 })),
-              ...nachKost1(tax, steuer.get(rate) ?? []).map((t) => ({ kost1: t.kost1, base: 0, tax: t.betrag })),
-            ],
-          ],
-        ]),
-    ),
+/** Was von den Rechnungen samt ihren Korrekturen und Stornos je KOST1 weder ausgebucht noch als bezahlt gemeldet ist (Ist) */
+async function offenJeKost1(q: Db | Tx, rechnungen: readonly string[]): Promise<Kost1JeSatz> {
+  const ketten = await Promise.all(rechnungen.map((id) => family(id, q)));
+  const ids = [...new Set(ketten.flat().map((beleg) => beleg.id))];
+  const totals = await invoiceTotalsById(ids, q);
+  const gebucht = await Promise.all(
+    ids.map(async (id) => {
+      const { taxes } = totals.get(id)!;
+      const entgelt = await buchungsErloese(q, id);
+      return kost1Geteilt(taxes, { entgelt, steuer: steuerNachErloesen(taxes, entgelt) });
+    }),
   );
-
-/** Anteile je Satz ohne ihre Teilung nach KOST1 */
-export const anteileAus = (stand: Kost1JeSatz): TaxShare[] =>
-  [...stand].map(([rate, teile]) => ({ rate, base: teile.reduce((s, t) => s + t.base, 0), tax: teile.reduce((s, t) => s + t.tax, 0) }));
+  const erledigt = [await gebuchteAusbuchungen(q, sql`invoice_id in ${ids}`), await gebuchteZahlungen(q, ids), await gebuchteUmbuchungen(q, ids)];
+  return kost1Summe(...gebucht, ...erledigt.map((stand) => kost1Negiert(stand)!));
+}
 
 /**
  * Die Erlöse je Satz und KOST1 aus den Positionen, wie die Buchung der Rechnung sie trägt: für die Zeit, bevor sie im

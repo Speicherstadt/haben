@@ -3,14 +3,16 @@ import { ACCOUNTS } from "./kontenplan.ts";
 import { istSteuerkonto } from "./steuerkonten.ts";
 import {
   folgeKost1,
+  type Kost1Betrag,
+  kost1Geteilt,
+  type Kost1JeSatz,
   kost1Negiert,
   kost1Summe,
+  kost1WieRest,
   kost1Zuwachs,
   nachKost1,
   steuerzeilen,
   summeJeKost1,
-  type Kost1Betrag,
-  type Kost1JeSatz,
 } from "./steuer-kost1.ts";
 
 const summe = (teile: readonly Kost1Betrag[]) => teile.reduce((s, t) => s + t.betrag, 0);
@@ -334,5 +336,72 @@ describe("kost1Summe", () => {
         [700, []],
       ]),
     );
+  });
+});
+
+describe("kost1Geteilt", () => {
+  it("teilt Entgelt und Steuer nach je eigenen Gewichten", () => {
+    // 1.000,00 € und 100,00 € netto, ein Skonto hat die Steuer bei LEHRE schon ganz gemindert
+    const gewichte = {
+      entgelt: new Map([
+        [
+          1900,
+          [
+            { kost1: "PV", betrag: 100_000 },
+            { kost1: "LEHRE", betrag: 10_000 },
+          ],
+        ],
+      ]),
+      steuer: new Map([[1900, [{ kost1: "PV", betrag: 19_000 }]]]),
+    };
+    expect(kost1Geteilt([{ rate: 1900, base: 1_100, tax: 209 }], gewichte)).toEqual(
+      new Map([
+        [
+          1900,
+          [
+            { kost1: "LEHRE", base: 100, tax: 0 },
+            { kost1: "PV", base: 1_000, tax: 209 },
+          ],
+        ],
+      ]),
+    );
+  });
+
+  it("lässt einen Satz ohne Gewichte ganz ohne KOST1 stehen", () => {
+    expect(kost1Geteilt([{ rate: 700, base: 100, tax: 7 }], { entgelt: new Map(), steuer: new Map() })).toEqual(
+      new Map([[700, [{ kost1: null, base: 100, tax: 7 }]]]),
+    );
+  });
+});
+
+describe("kost1WieRest", () => {
+  // Bezahlt ist zu viel bei LEHRE (18,14 €) und zu wenig bei PV: Die Erstattung über 9,58 € gleicht beides aus
+  const rest = new Map([
+    [
+      1900,
+      [
+        { kost1: "PV", base: 4_507, tax: 856 },
+        { kost1: "LEHRE", base: -9_549, tax: -1_814 },
+      ],
+    ],
+  ]);
+  const anteil = { rate: 1900 as const, base: -5_042, tax: -958 };
+
+  it("teilt den Anteil, der den Rest genau erledigt, wie dieser steht", () => {
+    expect(kost1WieRest([anteil], rest)).toEqual(rest);
+  });
+
+  it("nennt keinen Satz, dessen Entgelt oder Steuer um einen Cent abweicht oder der im Rest fehlt", () => {
+    expect(kost1WieRest([{ ...anteil, base: -5_041 }], rest)).toEqual(new Map());
+    expect(kost1WieRest([{ ...anteil, tax: -957 }], rest)).toEqual(new Map());
+    expect(kost1WieRest([{ rate: 700, base: 0, tax: 0 }], rest)).toEqual(new Map());
+  });
+
+  it("nimmt einen Rest mit Beträgen ohne KOST1 nur, wenn auch ein Erlös keine trägt", () => {
+    const alt = new Map([[1900, [{ kost1: null, base: 1_000, tax: 190 }]]]);
+    const summe = [{ rate: 1900 as const, base: 1_000, tax: 190 }];
+    const pv = { kost1: "PV", betrag: 100_000 };
+    expect(kost1WieRest(summe, alt, new Map([[1900, [pv]]]))).toEqual(new Map());
+    expect(kost1WieRest(summe, alt, new Map([[1900, [pv, { kost1: null, betrag: 10_000 }]]]))).toEqual(alt);
   });
 });

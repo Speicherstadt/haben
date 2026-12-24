@@ -103,8 +103,8 @@ export async function kennzahlenJeKost1(period: VatPeriod, versteuerung: Versteu
 /**
  * Die Erlöse je KOST1 der Rechnungen, zu denen Buchungen des Zeitraums gehören, je Rechnung einmal geladen: damit teilt
  * bemessungNachSteuerteilen die Bemessung von Zeilen ohne KOST1 und ohne Steuerzeile (Skonto und Ausfall steuerfreier und
- * Zahlungen ohne KOST1), mit denselben Gewichten wie die Steuerzeilen der Ausbuchung (rechnungKost1Gewichte). Nur Rechnungen mit
- * einer Zeile ohne KOST1, die einen Steuerschlüssel trägt. Ohne Steuerzeile ist der Satz immer 0 (satzZumErloesSchluessel),
+ * Zahlungen ohne KOST1), nach den Erlösen, die ihre Verrechnungen lassen (rechnungKost1Gewichte). Nur Rechnungen mit einer
+ * Zeile ohne KOST1, die einen Steuerschlüssel trägt. Ohne Steuerzeile ist der Satz immer 0 (satzZumErloesSchluessel),
  * deshalb zählen nur die Erlöse zu 0 %: Die Erlöse zu 19 % und 7 % haben Steuerzeilen und teilen sich selbst.
  */
 async function erloeseDerRechnungen(buchungen: readonly Buchung[], q: Db | Tx): Promise<Map<string, Kost1Betrag[]>> {

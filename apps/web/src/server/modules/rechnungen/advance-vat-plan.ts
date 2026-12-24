@@ -216,7 +216,7 @@ async function planPerformance(
 }
 
 async function refundPlan(
-  { original, korrekturen, totals, ...kette }: Kette,
+  { original, korrekturen, totals, ...belege }: Omit<Kette, "ausgefuehrt" | "gehalten">,
   events: AdvanceBalanceEvent[],
   taxes: ReturnType<typeof invoiceTaxReader>,
 ): Promise<ManagedAdvancePlan> {
@@ -235,7 +235,7 @@ async function refundPlan(
     changes: held,
     postingChanges: held,
     balanceChanges: [],
-    kette: { original, korrekturen: posted, totals, ...kette },
+    kette: { ...belege, original, korrekturen: posted, totals, ausgefuehrt: true, gehalten: held },
   };
 }
 
@@ -258,7 +258,7 @@ export async function loadAdvanceVatPlan(
   const total = totals.get(original.id)!.taxes;
   const korrekturen = corrections.filter((invoice) => invoice.kind !== "rechnung" && !ausAltenBuechern(invoice));
   const belege = { original, invoices, totals, korrekturen, neu };
-  if (refundOnly(original)) return refundPlan({ ...belege, ausgefuehrt: true }, events, taxes);
+  if (refundOnly(original)) return refundPlan(belege, events, taxes);
   const { company, transitionYear, transitionStart } = await bilanzWechsel(q, previewYear);
   const transition =
     !!transitionYear &&
@@ -297,7 +297,11 @@ export async function loadAdvanceVatPlan(
     original,
     kind: "advance",
     invoiceIds: new Set(invoices.map((i) => i.id)),
-    kette: { ...belege, ausgefuehrt: performance.vat.reduce((n, event) => n + (event.performance ?? 0), 0) > 0 },
+    kette: {
+      ...belege,
+      ausgefuehrt: performance.vat.reduce((n, event) => n + (event.performance ?? 0), 0) > 0,
+      gehalten: advanceVatSchedule(total, [...events, ...performance.vat], "held"),
+    },
     changes,
     postingChanges: special ? advanceVatDifference(normalWriteOffs, changes) : changes,
     ...(transition ? { transitionYear: transitionYear!, transitionStart } : {}),

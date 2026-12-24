@@ -1,7 +1,6 @@
 // Umsatzsteuer der Folgebuchungen einer Rechnung je Satz und KOST1, wie sie im Journal steht (#3909)
 
 import {
-  ACCOUNTS,
   type BasisPoints,
   bemessungNachSteuerteilen,
   istSteuerkonto,
@@ -70,13 +69,13 @@ export async function gebuchteZahlungen(q: Db | Tx, invoiceIds: readonly string[
 }
 
 /**
- * Was die Steuerumbuchungen einer Rechnung mit Anzahlungsplan gemeldet haben (steuerUmbuchungen). Von der eigenen Buchung der
+ * Was die Steuerumbuchungen von Rechnungen mit Anzahlungsplan gemeldet haben (steuerUmbuchungen). Von der eigenen Buchung der
  * Rechnung mit derselben Herkunft unterscheidet sie nur ihr Buchungstext.
  */
-export async function gebuchteUmbuchungen(q: Db | Tx, originalId: string): Promise<Kost1JeSatz> {
+export async function gebuchteUmbuchungen(q: Db | Tx, invoiceIds: readonly string[]): Promise<Kost1JeSatz> {
   const alle = await buchungen(
     q,
-    sql`e.source_type = 'invoice' and e.source_id = ${originalId}
+    sql`e.source_type = 'invoice' and e.source_id in ${invoiceIds}
       and (starts_with(e.description, 'Umsatzsteuer Anzahlung ') or starts_with(e.description, 'Umsatzsteuer bis zur Rückzahlung '))`,
   );
   return kost1Summe(...alle.flatMap(meldezeilen));
@@ -100,22 +99,5 @@ export async function gebuchteAusbuchungen(q: Db | Tx, writeOffs: SQL): Promise<
         return jeSatz({ ...z, kontenrahmen }, istSteuerkonto(kontenrahmen, z.account) ? { base: 0, tax: betrag } : { base: betrag, tax: 0 });
       });
     }),
-  );
-}
-
-/** Was von den Rechnungen auf „Umsatzsteuer nicht fällig“ steht, alle ihre Buchungen zusammen (nur Steuer) */
-export async function nichtFaelligJeKost1(q: Db | Tx, invoiceIds: readonly string[]): Promise<Kost1JeSatz> {
-  const alle = await buchungen(
-    q,
-    sql`(e.source_type = 'invoice' and e.source_id in ${invoiceIds})
-      or (e.source_type = 'allocation' and e.source_id in (select id from allocations where invoice_id in ${invoiceIds}))
-      or (e.source_type = 'kasse' and e.source_id in (select id from cash_entries where invoice_id in ${invoiceIds}))
-      or (e.source_type = 'ausbuchung' and e.source_id in (select id from write_offs where invoice_id in ${invoiceIds}))`,
-  );
-  return kost1Summe(
-    ...alle
-      .flat()
-      .filter((z) => Object.values<string>(ACCOUNTS[z.kontenrahmen].ustNichtFaellig).includes(z.account))
-      .map((z) => jeSatz(z, { base: 0, tax: z.credit - z.debit })),
   );
 }

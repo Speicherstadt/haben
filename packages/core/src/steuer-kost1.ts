@@ -153,21 +153,54 @@ export const kost1Negiert = (kost1: Kost1JeSatz | undefined): Kost1JeSatz | unde
  * nimmt davon anteilig weg, der letzte genau den Rest: Das Zwischenkonto endet je KOST1 bei null. Sätze ohne Gewichte oder
  * ohne jede KOST1 fehlen im Ergebnis und buchen wie ohne Kostenstelle.
  */
-export function teileNachGewichten(
+export const teileNachGewichten = (
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
   anteile: readonly Pick<TaxShare, "rate" | "base" | "tax">[],
-): Kost1JeSatz {
-  const ergebnis = new Map<BasisPoints, Kost1Teil[]>();
-  for (const { rate, base, tax } of anteile) {
-    const g = gewichte.get(rate);
-    if (!g?.some(({ kost1 }) => kost1)) continue;
-    const teile = new Map<string | null, Kost1Teil>();
-    for (const feld of ["base", "tax"] as const) {
-      for (const { kost1, betrag } of nachKost1(feld === "base" ? base : tax, g)) {
-        teile.set(kost1, { ...(teile.get(kost1) ?? { kost1, base: 0, tax: 0 }), [feld]: betrag });
-      }
-    }
-    ergebnis.set(rate, [...teile.values()]);
-  }
-  return ergebnis;
+): Kost1JeSatz =>
+  kost1Geteilt(
+    anteile.filter(({ rate }) => gewichte.get(rate)?.some(({ kost1 }) => kost1)),
+    { entgelt: gewichte, steuer: gewichte },
+  );
+
+/** Erlöse und Umsatzsteuer je Satz und KOST1 als Gewichte */
+export interface Kost1Gewichte {
+  entgelt: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>;
+  steuer: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>;
+}
+
+/** Anteile nach Entgelt und Steuer je KOST1 geteilt, je Satz höchstens einer; ein Satz ohne Gewichte bleibt ganz ohne KOST1 */
+export const kost1Geteilt = (anteile: readonly TaxShare[], { entgelt, steuer }: Kost1Gewichte): Kost1JeSatz =>
+  new Map(
+    anteile.map(({ rate, base, tax }) => [
+      rate,
+      teileJeKost1([
+        ...nachKost1(base, entgelt.get(rate) ?? []).map((t) => ({ kost1: t.kost1, base: t.betrag, tax: 0 })),
+        ...nachKost1(tax, steuer.get(rate) ?? []).map((t) => ({ kost1: t.kost1, base: 0, tax: t.betrag })),
+      ]),
+    ]),
+  );
+
+/** Ein gebuchter Stand als Gewichte, etwa für die Erstattung nach einem Storno */
+export function kost1AlsGewichte(stand: Kost1JeSatz): Kost1Gewichte {
+  const feld = (name: "base" | "tax") => new Map([...stand].map(([rate, teile]) => [rate, teile.map((t) => ({ kost1: t.kost1, betrag: t[name] }))]));
+  return { entgelt: feld("base"), steuer: feld("tax") };
+}
+
+/** Die Anteile eines Stands je Satz, ohne ihre Teilung nach KOST1 */
+export const kost1Anteile = (stand: Kost1JeSatz): TaxShare[] =>
+  [...stand].map(([rate, teile]) => ({ rate, base: teile.reduce((s, t) => s + t.base, 0), tax: teile.reduce((s, t) => s + t.tax, 0) }));
+
+/**
+ * Die Anteile, die je Satz genau die Summe von `rest` treffen, so geteilt wie dort; die übrigen Sätze fehlen im Ergebnis. Damit
+ * trägt die letzte Buchung je KOST1, was dort noch offen ist (#3909). Mit `gewichte` fehlt auch ein Satz, dessen Rest Beträge
+ * ohne KOST1 nennt, obwohl jeder Erlös eine trägt: Sie stehen aus der Zeit bis v0.18 da.
+ */
+export function kost1WieRest(anteile: readonly TaxShare[], rest: Kost1JeSatz, gewichte?: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Kost1JeSatz {
+  const summen = new Map(kost1Anteile(rest).map((summe) => [summe.rate, summe]));
+  const zuordenbar = (rate: BasisPoints) => !gewichte || rest.get(rate)!.every(({ kost1 }) => kost1) || gewichte.get(rate)?.some(({ kost1 }) => !kost1);
+  return new Map(
+    anteile
+      .filter(({ rate, base, tax }) => summen.get(rate)?.base === base && summen.get(rate)?.tax === tax && zuordenbar(rate))
+      .map(({ rate }) => [rate, rest.get(rate)!]),
+  );
 }
