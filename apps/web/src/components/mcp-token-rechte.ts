@@ -219,7 +219,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     label: "Kontoauszüge hochladen",
     kurz: "Kontoauszüge",
     zeilenLabel: "Kontoauszüge: Hochladen",
-    hint: "Lädt Kontoauszüge als Entwurf hoch; Festschreiben und Stornieren bleiben in Haben.",
+    hint: "Lädt Kontoauszüge als Entwurf ohne Umsätze hoch und liest keine Umsätze; Festschreiben und Stornieren bleiben in Haben.",
   },
   {
     scope: "webhooks:verwalten",

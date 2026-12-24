@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auszugName, auszugVorauswahl, saldenHinweise, vorgaengerEnde } from "./kontoauszug.ts";
+import { auszugName, auszugVorauswahl, auszugVorschlagHinweis, saldenHinweise, vorgaengerEnde } from "./kontoauszug.ts";
 
 const auszug = (id: string, periodFrom: string, periodTo: string, closingBalance: number, cancelledAt: string | null = null) => ({
   id,
@@ -43,5 +43,17 @@ describe("auszugVorauswahl (#3867)", () => {
 
   it("Entwurf mit Umsätzen: der gespeicherte Stand", () => {
     expect([imZeitraum, daneben].map((k) => auszugVorauswahl({ transactionIds: ["u2"] }, k))).toEqual([false, true]);
+  });
+});
+
+describe("auszugVorschlagHinweis (#3867)", () => {
+  it("Entwurf ohne Umsätze mit Vorauswahl: sagt, dass sie noch nicht gespeichert ist", () => {
+    expect(auszugVorschlagHinweis({ transactionIds: [] }, 3)).toBe("Vorschlag aus dem Zeitraum, noch nicht gespeichert.");
+  });
+
+  it("neuer Auszug, Entwurf mit Umsätzen oder nichts gewählt: kein Hinweis", () => {
+    expect([auszugVorschlagHinweis(null, 3), auszugVorschlagHinweis({ transactionIds: ["u1"] }, 3), auszugVorschlagHinweis({ transactionIds: [] }, 0)]).toEqual(
+      [null, null, null],
+    );
   });
 });

@@ -13,14 +13,14 @@ Adresse und Token stehen wie in den [Beispielen der REST-API](api.md#beispiele) 
 
 ```sh
 curl -s -X POST "$HABEN/kontoauszuege" -H "Authorization: Bearer $TOKEN" \
-  -F "datei=@Kontoauszug_2027_03.pdf" -F "iban=DE89370400440532013000" \
-  -F "periodFrom=2027-03-01" -F "periodTo=2027-03-31" \
-  -F "number=3/2027" -F "openingBalance=100000" -F "closingBalance=214410"
+  -F "datei=@Kontoauszug_2026_11.pdf" -F "iban=DE89370400440532013000" \
+  -F "periodFrom=2026-11-01" -F "periodTo=2026-11-30" \
+  -F "number=11/2026" -F "openingBalance=100000" -F "closingBalance=214410"
 ```
 
 - **Datei:** eine je Anfrage im Feld `datei`, PDF, JPEG oder PNG, höchstens 20 MB. Haben erkennt den Typ am Inhalt und liest aus der Datei nichts: Ein anderes Format ergibt `415`, eine leere Datei `400`, eine zu große `413`.
 - **Konto:** `iban` nennt das Konto in Haben, mit oder ohne Leerzeichen. Für ein Konto ohne IBAN nimmst du `bankAccountId`, die Kennung hinter `konto=` in der Adresse der Seite **Kontoauszüge**; nur eines von beiden. Ein unbekanntes oder [ausgeschlossenes](bank.md#fremdes-konto-ausschließen) Konto ergibt `404`.
-- **Angaben:** `periodFrom` und `periodTo` als Datum (`2027-03-31`), der letzte Tag nicht in der Zukunft (`422`). `number` sowie `openingBalance` und `closingBalance` in ganzen Cent sind freiwillig.
+- **Angaben:** `periodFrom` und `periodTo` als Datum (`2026-11-30`) zwischen 2000 und 2100, der letzte Tag nicht in der Zukunft (`422`). `number` sowie `openingBalance` und `closingBalance` in ganzen Cent sind freiwillig.
 - **Umsätze:** Der Entwurf beginnt ohne Umsätze. Öffnest du ihn in Haben mit **Bearbeiten …**, sind die Umsätze im Zeitraum vorgewählt, auch die erst später abgerufenen; mit **Als Entwurf speichern** stehen sie auf dem Auszug, danach schreibst du ihn fest.
 - **Wiederholen:** Dieselbe Datei noch einmal legt nichts an und gibt den vorhandenen Auszug unverändert mit `200` zurück, auch mit anderen Angaben und auch, wenn er inzwischen festgeschrieben ist. Liegt sie an einem anderen Konto, kommt `409` mit `existingId`. Ein stornierter oder in Haben gelöschter Auszug zählt nicht: Seine Datei legt einen neuen Entwurf an.
 - **Antwort:** `201` mit `id`, Konto, Datei (`filename`, `mimeType`, `sha256`), den Angaben, `locked` und `url`, der Adresse der Kontoauszüge dieses Kontos in Haben.

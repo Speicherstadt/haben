@@ -217,7 +217,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/kontoauszuege (Postgres, #38
     expect(await fehler({ bankAccountId: konto })).toEqual([400, "validation_failed", "iban"]);
     expect(await fehler({}, ["iban"])).toEqual([400, "validation_failed", "iban"]);
     expect(await fehler({ transactionIds: "00000000-0000-4000-8000-000000000000" })).toEqual([400, "validation_failed", ""]);
-    expect(await fehler({ periodFrom: "2999-01-01", periodTo: "2999-01-31" })).toEqual([422, "unprocessable", "Der Zeitraum endet in der Zukunft."]);
+    expect(await fehler({ periodFrom: "2099-01-01", periodTo: "2099-01-31" })).toEqual([422, "unprocessable", "Der Zeitraum endet in der Zukunft."]);
     expect(await auszuege()).toHaveLength(0);
   });
 

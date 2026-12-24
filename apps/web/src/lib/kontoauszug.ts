@@ -30,6 +30,11 @@ export function auszugVorauswahl(auszug: { transactionIds: readonly string[] } |
   return auszug && auszug.transactionIds.length > 0 ? auszug.transactionIds.includes(kandidat.id) : kandidat.vorgewaehlt;
 }
 
+/** Satz unter der Auswahl, solange die Vorauswahl an einem Entwurf ohne Umsätze nur ein Vorschlag ist; null sonst */
+export function auszugVorschlagHinweis(auszug: { transactionIds: readonly string[] } | null, gewaehlt: number): string | null {
+  return auszug && auszug.transactionIds.length === 0 && gewaehlt > 0 ? "Vorschlag aus dem Zeitraum, noch nicht gespeichert." : null;
+}
+
 const mitVorzeichen = (cent: number) => `${cent > 0 ? "+" : "−"}${formatEuro(Math.abs(cent))}`;
 
 /** Sätze zur Saldenprüfung; leer, wenn alles aufgeht oder Angaben fehlen */

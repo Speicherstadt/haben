@@ -25,14 +25,21 @@ const uploadSchema = z
     datei: z
       .file({ error: "Die Datei fehlt: bitte im Feld datei mitschicken." })
       .describe(`Der Kontoauszug als PDF, JPEG oder PNG, höchstens ${MAX_DOCUMENT_MB} MB; Haben erkennt den Typ am Inhalt und liest aus der Datei nichts`),
-    iban: z.string().trim().min(1).max(50).optional().describe("IBAN des Kontos in Haben, mit oder ohne Leerzeichen; statt dessen bankAccountId"),
+    iban: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50)
+      .regex(/^[A-Za-z0-9 ]+$/, "Die IBAN besteht aus Buchstaben und Ziffern.")
+      .optional()
+      .describe("IBAN des Kontos in Haben, mit oder ohne Leerzeichen; statt dessen bankAccountId"),
     bankAccountId: z
       .uuid()
       .optional()
       .describe("Kennung des Kontos in Haben, für Konten ohne IBAN; sie steht in der Adresse von Bank › Kontoauszüge hinter konto="),
     periodFrom: isoDate.describe("Erster Tag des Auszugs"),
     periodTo: isoDate.describe("Letzter Tag des Auszugs; nicht in der Zukunft"),
-    number: z.string().optional().describe("Nummer des Auszugs, wie die Bank sie nennt, etwa 3/2027; höchstens 100 Zeichen"),
+    number: z.string().optional().describe("Nummer des Auszugs, wie die Bank sie nennt, etwa 11/2026; höchstens 100 Zeichen"),
     openingBalance: saldo("Anfangssaldo"),
     closingBalance: saldo("Endsaldo"),
   })

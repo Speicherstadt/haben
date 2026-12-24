@@ -7,7 +7,7 @@ import { Field } from "../../components/Field.tsx";
 import { FilePicker } from "../../components/FilePicker.tsx";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import { errorMessage } from "../../lib/format.ts";
-import { auszugVorauswahl, saldenHinweise, vorgaengerEnde } from "../../lib/kontoauszug.ts";
+import { auszugVorauswahl, auszugVorschlagHinweis, saldenHinweise, vorgaengerEnde } from "../../lib/kontoauszug.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { auszugAendernFn, auszugAnlegenFn, getAuszugKandidaten } from "../../server/functions/bank-auszuege.ts";
 import { type Kandidat, UmsatzAuswahl } from "./-bank-auszug-auswahl.tsx";
@@ -158,6 +158,7 @@ export function AuszugDialog({
         <div role="status" className="small">
           {kandidaten &&
             `${ausgewaehlt.length} ${ausgewaehlt.length === 1 ? "Umsatz" : "Umsätze"} gewählt, Summe ${formatEuro(ausgewaehlt.reduce((summe, k) => summe + k.amount, 0))}. `}
+          {kandidaten && auszugVorschlagHinweis(auszug, ausgewaehlt.length)}
           {hinweise.length > 0 && <div className="banner banner-warn">{hinweise.join(" ")}</div>}
         </div>
         {(fehler ?? ladeFehler) && (

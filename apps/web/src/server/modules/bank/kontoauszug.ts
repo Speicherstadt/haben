@@ -1,6 +1,7 @@
 import { auszugKandidatenZeitraum, inCents } from "@haben/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { datumImBereich } from "../../../lib/jahre.ts";
 import { removeFiles } from "../../datei-entfernen.ts";
 import { withActor } from "../../db/actor.ts";
 import { fileInUse, lockFileUse } from "../../db/file-in-use.ts";
@@ -19,9 +20,16 @@ import { BankError } from "./bank-error.ts";
 const betrag = inCents(z.number().int().min(-100_000_000_000).max(100_000_000_000)).nullable();
 
 const angaben = {
-  periodFrom: z.iso.date(),
-  periodTo: z.iso.date(),
-  number: z.string().trim().max(100, "Die Auszugsnummer hat höchstens 100 Zeichen.").default(""),
+  // In den Jahren, die Haben kennt: PostgreSQL lehnt das Jahr 0000 ab, und mit einem Jahr wie 0001 lädt der Dialog keine Umsätze
+  periodFrom: datumImBereich(),
+  periodTo: datumImBereich(),
+  number: z
+    .string()
+    .trim()
+    .max(100, "Die Auszugsnummer hat höchstens 100 Zeichen.")
+    // PostgreSQL nimmt in text kein NUL an
+    .regex(/^\P{Cc}*$/u, "Die Auszugsnummer enthält Steuerzeichen.")
+    .default(""),
   openingBalance: betrag,
   closingBalance: betrag,
   transactionIds: z.array(z.uuid()).max(5000),
