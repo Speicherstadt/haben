@@ -170,11 +170,9 @@ async function aufbauen(t: Umgebung) {
   t.mcp = await import("./index.ts");
   t.server = await import("./server.ts");
   t.bank = await import("../bank/index.ts");
-  const { setEnableBankingClientFactory } = await import("../bank/eb-zugang.ts");
   const { EnableBankingClient } = await import("@haben/import");
-  setEnableBankingClientFactory((options) => new EnableBankingClient({ ...options, fetch: eb.fetchFn }));
-  const { setVividClientFactory } = await import("../bank/vivid-abruf.ts");
-  setVividClientFactory(() => vivid.client);
+  t.bank.setEnableBankingClientFactory((options) => new EnableBankingClient({ ...options, fetch: eb.fetchFn }));
+  t.bank.setVividClientFactory(() => vivid.client);
 }
 
 /** Stand vor jedem Test: leere Bankdaten, Banken antworten wieder */
