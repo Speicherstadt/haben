@@ -88,6 +88,10 @@ export async function attachVoucherFiles(tx: Tx, voucherId: string, files: Legac
   return angehaengt;
 }
 
+/** Ein PDF bis 20 MB, wie beim Nachreichen von Hand (attachOrderPdf); alles andere gilt als fehlendes PDF */
+export const isPdfFile = (bytes: Uint8Array) =>
+  bytes.byteLength > 0 && bytes.byteLength <= 20 * 1024 * 1024 && Buffer.from(bytes.subarray(0, 5)).equals(Buffer.from("%PDF-"));
+
 /** Derselbe Auftragsdokumentbestand für Anbieterabruf und lokale Originalpakete. */
 export async function storeLegacyOrder(
   tx: Tx,
@@ -104,7 +108,7 @@ export async function storeLegacyOrder(
   const origin =
     source === "import" || source === "papierkram-export"
       ? "import"
-      : source === "fastbill" || source === "moco" || source === "papierkram"
+      : source === "fastbill" || source === "moco" || source === "papierkram" || source === "lexoffice"
         ? source
         : "sevdesk";
   return { id: row.id, files: await attachOrderFiles(tx, row.id, files, origin) };

@@ -5,6 +5,7 @@ export {
   LEX_VOUCHER_LIST_TYPES,
   LEX_SALES_DOCUMENT_TYPES,
   LEX_BOOKKEEPING_VOUCHER_TYPES,
+  LEX_ORDER_DOCUMENT_TYPES,
   type LexPage,
   type LexProfile,
   type LexPostingCategory,
@@ -14,6 +15,7 @@ export {
   type LexVoucherListType,
   type LexSalesDocumentType,
   type LexBookkeepingVoucherType,
+  type LexOrderDocumentType,
   type LexVoucherListItem,
   type LexSalesDocument,
   type LexVoucher,
@@ -37,3 +39,4 @@ export {
   type LegacyVoucher,
   type LegacyVoucherType,
 } from "./map.ts";
+export { lexOrderExternalId, mapOrderDocument, type LexMappedOrder } from "./auftrag.ts";

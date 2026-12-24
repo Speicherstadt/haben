@@ -16,6 +16,7 @@
  *   artikel.json             alle Artikel, auch archivierte (in jedem Teil)
  *   belege/<id>.json         je Beleg die Antworten der Web-Oberfläche und die Liste seiner Dateien; auch je
  *                            Buchung ohne Beleg (direkt auf einen Bankumsatz gebucht) mit den Bankumsätzen dazu
+ *                            und je Angebot, Auftragsbestätigung und Lieferschein
  *   dateien/<id>/<name>      Original-PDF bzw. E-Rechnungs-XML
  */
 {
@@ -25,13 +26,15 @@
   // Die Hilfen sind const-Ausdrücke, keine function-Deklarationen: In der Konsole läuft das Skript im lockeren Modus, und dort
   // würden Deklarationen in einem Block als Globale auf der Seite landen und gleichnamige der Seite überschreiben
   const FORMAT = "haben-lexware-web";
-  const VERSION = 3;
+  const VERSION = 4;
   const PART_LIMIT = 50 * 1024 * 1024;
   const PAUSE_MS = 150;
   const MAX_RETRIES = 5;
   /** Gleichzeitige Abfragen bei den Bankumsätzen: es sind oft Tausende, nacheinander dauerte das eine halbe Stunde */
   const PARALLEL = 4;
   const SALES_TYPES = ["Invoice", "CreditNote", "DownPaymentInvoice"];
+  /** Auftragsdokumente: Sie buchen nichts, Haben legt sie unter Archiv › Auftragsdokumente ab */
+  const ORDER_TYPES = ["Quotation", "OrderConfirmation", "DeliveryNote"];
   const BOOKKEEPING_TYPES = ["SalesInvoice", "SalesCreditNote", "PurchaseInvoice", "PurchaseCreditNote"];
   const NO_FILE = [204, 400, 404, 406];
 
@@ -151,20 +154,11 @@
   const omittedKind = (item) => {
     if (item.billingStatus === "draft") return "drafts";
     if (
-      (item.entityType === "salesvoucher" && SALES_TYPES.includes(item.entitySubType)) ||
+      (item.entityType === "salesvoucher" && (SALES_TYPES.includes(item.entitySubType) || ORDER_TYPES.includes(item.entitySubType))) ||
       (item.entityType === "bookkeepingvoucher" && BOOKKEEPING_TYPES.includes(item.entitySubType))
     )
       return null;
-    switch (item.entitySubType) {
-      case "Quotation":
-        return "quotations";
-      case "OrderConfirmation":
-        return "orderConfirmations";
-      case "DeliveryNote":
-        return "deliveryNotes";
-      default:
-        return "other";
-    }
+    return "other";
   };
 
   /** Zählt Vorgänge erst nach beiden Listen, damit auch überlappende Seiten sie nur einmal beitragen. */
@@ -180,6 +174,7 @@
       }
     }
     const items = [];
+    // Die drei Zähler der Auftragsdokumente bleiben für das Format des Manifests, seit Version 4 immer 0
     const omitted = { drafts: 0, quotations: 0, orderConfirmations: 0, deliveryNotes: 0, other: 0 };
     for (const item of byId.values()) {
       const kind = omittedKind(item);
@@ -192,9 +187,21 @@
   /** Bankumsätze, die einem Beleg aus der Belegliste zugeordnet sind, mit der Zahl der Zuordnungen */
   const assigned = new Map();
 
+  /** Dokument und PDF aus dem Rechnungsmodul; abgeschlossene Dokumente kommen mit 423 */
+  const salesVoucher = async (id) => {
+    const document = await json(`/papyrus-rest/vouchers/sales-voucher/${id}`, {}, [200, 423]);
+    const pdf = await file(`/salesdocgen/salesdocgen-rest/document/v100/salesVoucherPdf/${id}`);
+    return { document, files: pdf ? [{ role: "pdf", ...pdf }] : [] };
+  };
+
   /** Antworten und Dateien eines Belegs */
   const voucher = async (item) => {
     const id = encodeURIComponent(item.entityId);
+    if (ORDER_TYPES.includes(item.entitySubType)) {
+      // Ohne Zahlungen und Kategorien: die Belegansicht (voucherDetails) braucht Haben hier nicht
+      const { document, files } = await salesVoucher(id);
+      return { entry: { list: item, details: {}, document }, files };
+    }
     const type = encodeURIComponent(item.entitySubType);
     const details = await json(`/grld-rest/voucherservice/1/v100/voucherDetails/${type}/${id}`);
     for (const line of details.paymentListItems ?? []) {
@@ -202,10 +209,8 @@
     }
     const files = [];
     if (item.entityType === "salesvoucher") {
-      const document = await json(`/papyrus-rest/vouchers/sales-voucher/${id}`, {}, [200, 423]);
-      const pdf = await file(`/salesdocgen/salesdocgen-rest/document/v100/salesVoucherPdf/${id}`);
-      if (pdf) files.push({ role: "pdf", ...pdf });
-      return { entry: { list: item, details, document }, files };
+      const sales = await salesVoucher(id);
+      return { entry: { list: item, details, document: sales.document }, files: sales.files };
     }
     const capsa = await json(`/capsa/capsa-rest/vouchers/v1/vouchers/${id}`);
     const hasImages = (capsa.voucherImages ?? details.voucherImages ?? []).length > 0;

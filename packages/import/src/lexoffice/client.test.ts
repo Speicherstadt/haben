@@ -276,6 +276,34 @@ describe("Dateien", () => {
     expect(calls.map((c) => c.url.pathname)).toEqual(["/v1/invoices/inv1/file", "/v1/invoices/inv1/document", "/v1/files/doc-1"]);
   });
 
+  it("Auftragsdokumente: Detail und PDF je Art unter ihrem eigenen Pfad (#1911)", async () => {
+    const { client, calls } = setup((url) =>
+      url.pathname.endsWith("/file") ? new Response(pdf, { headers: { "content-type": "application/pdf" } }) : json(fixture("quotation.json")),
+    );
+    expect((await client.orderDocument("quotation", "q1")).voucherNumber).toBe("AG0001");
+    await client.orderDocument("orderconfirmation", "o1");
+    await client.orderDocument("deliverynote", "d1");
+    expect(await client.orderDocumentPdf("deliverynote", "d1")).toEqual({ bytes: pdf, mimeType: "application/pdf", filename: null });
+    expect(calls.map((c) => c.url.pathname)).toEqual([
+      "/v1/quotations/q1",
+      "/v1/order-confirmations/o1",
+      "/v1/delivery-notes/d1",
+      "/v1/delivery-notes/d1/file",
+    ]);
+  });
+
+  it("Auftragsdokument: /file 404 → /document + /files/{id}, ohne beides null", async () => {
+    const rendered = setup((url) => {
+      if (url.pathname.endsWith("/file")) return json({ message: "Not Found" }, 404);
+      if (url.pathname.endsWith("/document")) return json({ documentFileId: "doc-9" });
+      return new Response(pdf, { headers: { "content-type": "application/pdf" } });
+    });
+    expect(await rendered.client.orderDocumentPdf("quotation", "q1")).toMatchObject({ bytes: pdf });
+    expect(rendered.calls.map((c) => c.url.pathname)).toEqual(["/v1/quotations/q1/file", "/v1/quotations/q1/document", "/v1/files/doc-9"]);
+    const missing = setup(() => json({ message: "Not Found" }, 404));
+    await expect(missing.client.orderDocumentPdf("orderconfirmation", "o1")).resolves.toBeNull();
+  });
+
   it("kein PDF vorhanden → null", async () => {
     const { client } = setup(() => json({ message: "Not Found" }, 404));
     await expect(client.salesDocumentPdf("downpaymentinvoice", "d1")).resolves.toBeNull();

@@ -12,6 +12,7 @@ type Item = ReturnType<typeof item>;
 async function backup(active: Item[], archived: Item[], largePdfId?: string) {
   const browser = fakeBrowser();
   const detailIds: string[] = [];
+  const documentIds: string[] = [];
   const fetch = async (path: string) => {
     const url = new URL(path, "https://app.lexware.de");
     const id = url.pathname.split("/").at(-1)!;
@@ -26,7 +27,10 @@ async function backup(active: Item[], archived: Item[], largePdfId?: string) {
       detailIds.push(id);
       return Response.json({});
     }
-    if (url.pathname.startsWith("/papyrus-rest/vouchers/sales-voucher/")) return Response.json({});
+    if (url.pathname.startsWith("/papyrus-rest/vouchers/sales-voucher/")) {
+      documentIds.push(id);
+      return Response.json({});
+    }
     if (url.pathname.startsWith("/salesdocgen/")) {
       // Ein großer Anhang löst die echte Teilgrenze aus, ohne Konstanten im Skript zu ersetzen.
       const bytes = id === largePdfId ? new Uint8Array(50 * 1024 * 1024) : pdf;
@@ -48,11 +52,11 @@ async function backup(active: Item[], archived: Item[], largePdfId?: string) {
       vouchers: Object.keys(entries).filter((name) => name.startsWith("belege/")),
     };
   });
-  return { detailIds, parts };
+  return { detailIds, documentIds, parts };
 }
 
 describe("Lexware-Sicherung: bewusst weggelassene Vorgänge", () => {
-  it("zählt jeden Vorgang einmal und schreibt dieselben Gesamtzahlen in jeden Teil", async () => {
+  it("zählt nur Entwürfe und sonstige Vorgänge, jeden einmal, und schreibt dieselben Gesamtzahlen in jeden Teil", async () => {
     const firstInvoice = item("rechnung-1", "Invoice");
     const quote = item("angebot", "Quotation");
     const order = item("auftrag", "OrderConfirmation");
@@ -64,19 +68,24 @@ describe("Lexware-Sicherung: bewusst weggelassene Vorgänge", () => {
       order,
       other,
       item("entwurf-angebot", "Quotation", "draft"),
-      ...Array.from({ length: 494 }, (_, index) => item(`angebot-${index}`, "Quotation")),
+      ...Array.from({ length: 494 }, (_, index) => item(`sonstiges-${index}`, "UnbekannterVorgang")),
       item("entwurf-rechnung", "Invoice", "draft"),
       delivery,
     ];
     const archived = [quote, order, delivery, firstInvoice, item("rechnung-2", "Invoice")];
 
-    const { detailIds, parts } = await backup(active, archived, "rechnung-2");
+    const { detailIds, documentIds, parts } = await backup(active, archived, "rechnung-2");
 
+    // Auftragsdokumente kommen seit Version 4 mit (#1911), ohne die Belegansicht; ihre Entwürfe bleiben draußen
     expect(detailIds).toEqual(["rechnung-1", "rechnung-2"]);
-    const omitted = { drafts: 2, quotations: 495, orderConfirmations: 1, deliveryNotes: 1, other: 1 };
+    expect(documentIds).toEqual(["rechnung-1", "angebot", "auftrag", "lieferschein", "rechnung-2"]);
+    const omitted = { drafts: 2, quotations: 0, orderConfirmations: 0, deliveryNotes: 0, other: 495 };
     expect(parts).toEqual([
-      { manifest: expect.objectContaining({ version: 3, part: 1, vouchers: 1, failed: [], omitted }), vouchers: ["belege/rechnung-1.json"] },
-      { manifest: expect.objectContaining({ version: 3, part: 2, vouchers: 1, failed: [], omitted }), vouchers: ["belege/rechnung-2.json"] },
+      {
+        manifest: expect.objectContaining({ version: 4, part: 1, vouchers: 4, failed: [], omitted }),
+        vouchers: ["belege/rechnung-1.json", "belege/angebot.json", "belege/auftrag.json", "belege/lieferschein.json"],
+      },
+      { manifest: expect.objectContaining({ version: 4, part: 2, vouchers: 1, failed: [], omitted }), vouchers: ["belege/rechnung-2.json"] },
     ]);
   });
 

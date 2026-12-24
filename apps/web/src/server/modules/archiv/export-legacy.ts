@@ -39,8 +39,13 @@ const LEGACY_TYPE_LABELS: Record<string, string> = {
 };
 
 /** Ordner der Auftragsdokumente im Export; lokale Pakete liegen unter sevdesk/. */
-const orderFolder = (source: string) => (source === "fastbill" || source === "moco" || source === "papierkram" ? source : "sevdesk");
-const orderLabels: Record<string, string> = { fastbill: "FastBill-Angebot", moco: "MOCO-Angebot", papierkram: "Papierkram-Angebot" };
+const orderFolder = (source: string) => (source === "fastbill" || source === "moco" || source === "papierkram" || source === "lexoffice" ? source : "sevdesk");
+const orderLabels: Record<string, string> = {
+  fastbill: "FastBill-Angebot",
+  moco: "MOCO-Angebot",
+  papierkram: "Papierkram-Angebot",
+  lexoffice: "Auftragsdokument aus Lexware Office",
+};
 const orderLabel = (source: string) => orderLabels[source] ?? "sevdesk-Auftragsdokument";
 
 /** Auftragskopien bleiben im Export von steuerwirksamen Altbelegen getrennt. */

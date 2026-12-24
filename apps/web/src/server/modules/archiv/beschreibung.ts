@@ -117,7 +117,11 @@ export function indexXml(info: IndexInfo & { tabellen: Tabelle[] }): string {
  * haben ein fremdes Format, die index.xml beschreibt sie nicht. Anhänge unter anhaenge/ sind immer PDF; die anhaenge.csv
  * dort schreibt Haben selbst.
  */
-const ORIGINALE = [/^lexoffice\/(originale|belege)\//, /^(sevdesk|fastbill|moco|papierkram)\/auftraege\//, /^belege\/(?!belege\.csv$|verrechnungen\.csv$)/];
+const ORIGINALE = [
+  /^lexoffice\/(originale|belege)\//,
+  /^(sevdesk|fastbill|moco|papierkram|lexoffice)\/auftraege\//,
+  /^belege\/(?!belege\.csv$|verrechnungen\.csv$)/,
+];
 
 const istEigeneCsv = (path: string) => path.endsWith(".csv") && !ORIGINALE.some((muster) => muster.test(path));
 

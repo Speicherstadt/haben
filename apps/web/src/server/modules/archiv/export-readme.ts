@@ -143,6 +143,8 @@ lexoffice/               Nur bei übernommenem Altbestand: Rechnungen und Belege
                          ELSTER-Protokolle, Kontoauszüge, Finanzberichte der
                          App-Stores, Sonstiges wie die Dateiablage aus sevDesk).
                          Belege aus sevDesk tragen in belege.csv die Tags (Spalte Tags).
+                         Bei Umzug aus Lexware Office außerdem Angebote, Auftragsbestätigungen
+                         und Lieferscheine (auftraege.csv, auftraege/).
 sevdesk/                 Nur bei Umzug aus sevDesk: Angebote, Auftragsbestätigungen und
                          Lieferscheine (auftraege.csv, mit Spalte Tags), Mahnungen,
                          Voranmeldungen, der Verlauf der Objekte im Jahr mit Notizen und
