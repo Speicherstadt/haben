@@ -75,7 +75,7 @@ Ausnahme sind direkt gebuchte Zeilen ohne offenen Posten (privat bezahlt, Kasse,
 
 Ein Beleg ohne Zahlung steht ohne Datum im Block „Ohne Zahlung“ und zählt in keine Summe; das Blatt erscheint auch dann, wenn das Jahr nur solche Belege oder nur eine Pauschale hat. Ein Belegstorno (offener Posten null) zählt gar nicht.
 
-Zahlt jemand denselben Beleg in Raten über mehrere Kalenderjahre, führt jedes Jahresblatt den Stand des vorigen fort: Die Blätter ergeben zusammen den Beleg und jedes für sich die Anlage EÜR.
+Zahlt jemand denselben Beleg in Raten über mehrere Kalenderjahre, führt jedes Jahresblatt den Stand des vorigen fort: Die Blätter ergeben zusammen in jeder Spalte den Beleg und jedes für sich die Anlage EÜR.
 
 Die Spalten je Zeile sind **Zahlungsdatum**, **ID**, **Buchung**, **Betr. netto**, **USt betr.**, **Betr. brutto**, **Privat brutto** und **Gesamt**. „USt betr.“ ist die Umsatzsteuer auf den betrieblichen Anteil, nicht der abziehbare Teil; „Betr. brutto“ ist Netto plus USt, „Privat brutto“ die Entnahme brutto, „Gesamt“ beides zusammen.
 

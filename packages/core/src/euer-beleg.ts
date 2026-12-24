@@ -241,7 +241,7 @@ function documentTarget(p: DocumentPayment, paid: Cents): DocumentEuerEffect {
   return { expenses, vorsteuer, bewirtungNichtAbziehbar, geschenkeNichtAbziehbar, privateUst };
 }
 
-/** Teilabzüge mit Zahlstand werden kumuliert gerundet; alte 100-/0-%-Wege rechnen weiter je Zahlung. */
+/** Mit Zahlstand (`paidBefore`) kumuliert gerundet, ohne ihn der Anteil von `paid` für sich */
 export function documentEuer(p: DocumentPayment, paid: Cents): DocumentEuerEffect {
   if (p.effect) return p.effect;
   if (p.paidBefore === undefined) return documentTarget(p, paid);

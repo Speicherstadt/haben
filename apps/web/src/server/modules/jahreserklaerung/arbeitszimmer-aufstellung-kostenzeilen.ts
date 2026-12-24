@@ -1,5 +1,6 @@
 import {
   istOffenerPostenKonto,
+  kalenderjahr,
   kalenderjahrZeitraum,
   zahlungsAnteil,
   type AufstellungBelegQuelle,
@@ -21,6 +22,7 @@ import {
   istVorsteuerzeile,
   quelleFuerDokument,
   quelleOhneDokument,
+  wieInDerEuer,
   type Anzeige,
   type Zuordnung,
 } from "./arbeitszimmer-aufstellung-zeilen.ts";
@@ -68,6 +70,8 @@ interface Sammler {
 /** Die aus dem Journal gelesenen Beziehungen, die die Schritte gemeinsam brauchen */
 interface Bestand {
   ereignisse: readonly Ereignis[];
+  /** Zahlungen früherer Jahre auf Belege, die im Jahr weiterbezahlt werden (fruehereZahlungen) */
+  fruehere: readonly Ereignis[];
   zeilenVonEreignis: ReadonlyMap<string, Journalzeile[]>;
   buchungenVonDoc: ReadonlyMap<string, Dokumentbuchung[]>;
   belegMetadaten: ReadonlyMap<string, Beleg>;
@@ -113,38 +117,25 @@ function zeileBauen(sammler: Sammler, args: ZeilenAngaben): AufstellungZeile {
 }
 
 /**
- * Anteile der Arbeitszimmer-Zeilen an einer Zahlung, zusammen genau der Betrag der Anlage EÜR: Sie rundet Zeilen, die sich
- * nur in der Kostenstelle unterscheiden, als eine und Belege mit Privatanteil über das Nebenbuch. Der Rest geht auf die größte.
+ * Zahlungen eines Belegs von der ersten an, je mit ihrem Betrag und dem davor bezahlten, beide mit dem Vorzeichen des offenen
+ * Postens. Zahlungen in der Kasse und der Zahltag eines privat bezahlten Belegs (#2147) stehen nicht in der Historie, ihr
+ * Betrag kommt aus ihrer Buchung.
  */
-function wieInDerEuer(zeilen: readonly { index: number; linie: number; anteil: number }[], euer: number): Map<number, number> {
-  const rest = euer - zeilen.reduce((summe, z) => summe + z.anteil, 0);
-  const groesste = zeilen.reduce((best, z) => (Math.abs(z.linie) > Math.abs(best.linie) ? z : best));
-  return new Map(zeilen.map((z) => [z.index, z === groesste ? z.anteil + rest : z.anteil]));
-}
-
-/**
- * Zahlungen eines Belegs im Jahr, je mit ihrem Betrag und dem davor bezahlten, beide mit dem Vorzeichen des offenen Postens.
- * `vorher` ist der Stand aus früheren Jahren. Zahlungen in der Kasse und der Zahltag eines privat bezahlten Belegs (#2147)
- * stehen nicht in der Historie, ihr Betrag kommt aus ihrer Buchung.
- */
-function zahlungenImJahr({ ereignisse, zeilenVonEreignis, historie, jahresbeginn }: Bestand, docId: string) {
-  const alle = historie.get(docId) ?? [];
-  const bezahlt = new Map(alle.map((z) => [z.id, z.paid]));
-  const vorher = alle.filter((z) => z.date < jahresbeginn).reduce((summe, z) => summe - z.paid, 0);
+function zahlungenVon({ ereignisse, fruehere, zeilenVonEreignis, historie }: Bestand, docId: string) {
+  const bezahlt = new Map((historie.get(docId) ?? []).map((z) => [z.id, z.paid]));
   const ausBuchung = (ev: Ereignis) =>
     (zeilenVonEreignis.get(ev.id) ?? []).filter((z) => istOffenerPostenKonto(ev.kontenrahmen, z.account)).reduce((summe, z) => summe + z.debit - z.credit, 0);
-  const zahlungen = ereignisse
+  const zahlungen = [...fruehere, ...ereignisse]
     .filter((ev) => ev.documentId === docId && (ev.sourceType !== "ausbuchung" || bezahlt.has(ev.sourceId)))
     .sort((a, b) => a.date.localeCompare(b.date) || a.reihenfolge - b.reihenfolge)
     .map((ereignis) => ({ ereignis, betrag: -(bezahlt.get(ereignis.sourceId) ?? ausBuchung(ereignis)) }));
-  return { vorher, zahlungen: zahlungen.map((z, i) => ({ ...z, bisher: zahlungen.slice(0, i).reduce((summe, davor) => summe + davor.betrag, vorher) })) };
+  return zahlungen.map((z, i) => ({ ...z, bisher: zahlungen.slice(0, i).reduce((summe, davor) => summe + davor.betrag, 0) }));
 }
 
 /** 1. Ziel-Belege (offener Posten): je Zahlungsereignis und Arbeitszimmer-Journalzeile eine Zeile am Ereignistag */
 function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<string>, hatEreignis: Set<string>): void {
   const { buchungenVonDoc, belegMetadaten } = bestand;
   for (const docId of zielIds) {
-    const { vorher, zahlungen } = zahlungenImJahr(bestand, docId);
     const buchungen = buchungenVonDoc.get(docId) ?? [];
     if (buchungen.length === 0) continue;
     const alleZeilen = buchungen.flatMap((b) => b.zeilen);
@@ -159,16 +150,17 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
     const verteilzeilen = zwischenkontoAlsVorsteuer(kr, alleZeilen) as unknown as Journalzeile[];
     const azJeBuchung = new Map<string, number>();
     for (const z of alleZeilen) if (KONTEN.includes(z.account)) azJeBuchung.set(z.entryId, (azJeBuchung.get(z.entryId) ?? 0) + 1);
-    // Kumulierter Anteil je Journalzeile (Index in `verteilzeilen`), ab dem Stand der früheren Jahre: So ergeben die
-    // Blätter zusammen den Beleg
-    const kumuliert = zahlungsAnteil(kr, verteilzeilen as EuerJournalZeile[], gesamt, vorher).map((z) => z.debit - z.credit);
+    // Kumulierter Anteil je Journalzeile (Index in `verteilzeilen`) ab der ersten Zahlung, auch aus früheren Jahren: So
+    // ergeben die Blätter zusammen in jeder Spalte den Beleg. Auf das Blatt kommen nur die Zahlungen des Jahres.
+    const kumuliert = verteilzeilen.map(() => 0);
 
-    for (const { ereignis: ev, betrag, bisher } of zahlungen) {
+    for (const { ereignis: ev, betrag, bisher } of zahlungenVon(bestand, docId)) {
       if (betrag === 0) continue;
       const anteilZeilen = zahlungsAnteil(kr, verteilzeilen as EuerJournalZeile[], gesamt, betrag, bisher);
+      const imJahr = ev.date >= bestand.jahresbeginn;
       // Vorsteuer aus den gebuchten Vorsteuerzeilen der Belegbuchung, anteilig zum Ereignis (Blocker 3.2)
       for (const [i, vz] of verteilzeilen.entries()) {
-        if (!istVorsteuerzeile(kr, vz)) continue;
+        if (!imJahr || !istVorsteuerzeile(kr, vz)) continue;
         const anteil = anteilZeilen[i]!;
         sammler.vorsteuerBetraege.push(anteil.debit - anteil.credit);
       }
@@ -177,13 +169,14 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
           KONTEN.includes(z.account) ? [{ index, linie: z.debit - z.credit, anteil: anteilZeilen[index]!.debit - anteilZeilen[index]!.credit }] : [],
         ),
         ev.arbeitszimmer,
+        verteilzeilen.length,
       );
       for (const [i, share] of anteile) {
         const line = verteilzeilen[i]!;
         const bisherZeile = kumuliert[i]!;
         const danachZeile = bisherZeile + share;
         kumuliert[i] = danachZeile;
-        if (share === 0) continue;
+        if (share === 0 || !imJahr) continue;
         const linie = line.debit - line.credit;
         const allein = (azJeBuchung.get(line.entryId) ?? 0) === 1;
         const zuordnung = beleg ? betraegeDerZeile(beleg, { taxCode: line.taxCode, kost1: line.kost1, kost2: line.kost2, betrieblich: linie }, allein) : null;
@@ -202,7 +195,7 @@ function zielBelege(sammler: Sammler, bestand: Bestand, zielIds: ReadonlySet<str
           }),
         );
       }
-      hatEreignis.add(docId);
+      if (imJahr) hatEreignis.add(docId);
     }
   }
 }
@@ -290,19 +283,8 @@ function ohneZahlungBelege(
   }
 }
 
-/**
- * Die Zeilen der Aufstellung aus dem Journal (#3538): Ereignisse und ihr Betrag aus dem EÜR-Lauf, je Beleg nach
- * `zahlungsAnteil` auf die Journalzeilen verteilt, die Vorsteuer aus den gebuchten Vorsteuerzeilen der Buchungen und die
- * Belege ohne Zahlung.
- * Pauschalenbuchungen zählen nicht als Aufwand.
- */
-export async function kostenzeilen(year: number, q: Db | Tx): Promise<KostenzeilenErgebnis> {
-  const e = schema.journalEntries;
-  const l = schema.journalLines;
-  const zeitraum = kalenderjahrZeitraum(year);
-  const naechstesJahr = kalenderjahrZeitraum(year + 1);
-
-  // Ereignisse aus dem EÜR-Lauf: Zahlungen, Verrechnungen und direkt gebuchte Zeilen mit Wirkung auf das Arbeitszimmer
+/** Ereignisse eines Jahres aus dem EÜR-Lauf: Zahlungen, Verrechnungen und direkt gebuchte Zeilen mit Wirkung auf das Arbeitszimmer */
+async function ereignisseDesJahres(year: number, q: Db | Tx): Promise<Ereignis[]> {
   const ereignisse: Ereignis[] = [];
   await euerAusJournal(year, q, false, (b, wirkung) => {
     const az = wirkung.zeilen["ausgabe:arbeitszimmer"] ?? 0;
@@ -329,10 +311,38 @@ export async function kostenzeilen(year: number, q: Db | Tx): Promise<Kostenzeil
       reihenfolge: ereignisse.length,
     });
   });
+  return ereignisse;
+}
 
-  // Zeilen aller Ereignisbuchungen und aller Ziel-Belege
-  const ereignisIds = [...new Set(ereignisse.filter((ev) => ev.sourceType !== "verrechnung").map((ev) => ev.id))];
-  const zeilenVonEreignis = await ereignisZeilen(ereignisIds, q);
+/**
+ * Zahlungen aus früheren Jahren auf Arbeitszimmer-Belege, die im Jahr weiterbezahlt werden, mit ihrem Betrag aus der EÜR
+ * jener Jahre. Ohne solche Raten, dem Normalfall, kostet das keinen weiteren EÜR-Lauf.
+ */
+async function fruehereZahlungen({ historie, buchungenVonDoc, jahresbeginn }: Pick<Bestand, "historie" | "buchungenVonDoc" | "jahresbeginn">, q: Db | Tx) {
+  const jahre = new Set<number>();
+  for (const [docId, zahlungen] of historie) {
+    if (!(buchungenVonDoc.get(docId) ?? []).some((b) => b.zeilen.some((z) => KONTEN.includes(z.account)))) continue;
+    for (const z of zahlungen) if (z.date < jahresbeginn) jahre.add(kalenderjahr(z.date));
+  }
+  const result: Ereignis[] = [];
+  for (const jahr of [...jahre].sort((a, b) => a - b))
+    result.push(...(await ereignisseDesJahres(jahr, q)).filter((ev) => ev.documentId !== null && historie.has(ev.documentId)));
+  return result;
+}
+
+/**
+ * Die Zeilen der Aufstellung aus dem Journal (#3538): Ereignisse und ihr Betrag aus dem EÜR-Lauf, je Beleg nach
+ * `zahlungsAnteil` auf die Journalzeilen verteilt, die Vorsteuer aus den gebuchten Vorsteuerzeilen der Buchungen und die
+ * Belege ohne Zahlung.
+ * Pauschalenbuchungen zählen nicht als Aufwand.
+ */
+export async function kostenzeilen(year: number, q: Db | Tx): Promise<KostenzeilenErgebnis> {
+  const e = schema.journalEntries;
+  const l = schema.journalLines;
+  const zeitraum = kalenderjahrZeitraum(year);
+  const naechstesJahr = kalenderjahrZeitraum(year + 1);
+
+  const ereignisse = await ereignisseDesJahres(year, q);
 
   // Kandidaten für Belege: Ziele der Ereignisse, direkt gebuchte Dokumente und Belegbuchungen des Jahres (für „ohne Zahlung“)
   const zielIds = new Set(ereignisse.flatMap((ev) => (ev.documentId === null ? [] : [ev.documentId])));
@@ -350,9 +360,13 @@ export async function kostenzeilen(year: number, q: Db | Tx): Promise<Kostenzeil
   const buchungenVonDoc = await dokumentBuchungen(kandidaten, q);
   const belegMetadaten = await belege(kandidaten, q);
   const historie = await belegZahlungsHistorie(q, [...zielIds]);
+  const jahresbeginn = zeitraum.von;
+  const fruehere = await fruehereZahlungen({ historie, buchungenVonDoc, jahresbeginn }, q);
+  const ereignisIds = [...new Set([...fruehere, ...ereignisse].filter((ev) => ev.sourceType !== "verrechnung").map((ev) => ev.id))];
+  const zeilenVonEreignis = await ereignisZeilen(ereignisIds, q);
 
   const sammler: Sammler = { kostenInJahr: [], ohneZahlungListe: [], offen: [], ohnePosition: [], quellen: new Map(), vorsteuerBetraege: [] };
-  const bestand: Bestand = { ereignisse, zeilenVonEreignis, buchungenVonDoc, belegMetadaten, historie, jahresbeginn: zeitraum.von };
+  const bestand: Bestand = { ereignisse, fruehere, zeilenVonEreignis, buchungenVonDoc, belegMetadaten, historie, jahresbeginn };
   const hatEreignis = new Set<string>();
   const direktAlsDokument = new Set<string>();
   zielBelege(sammler, bestand, zielIds, hatEreignis);

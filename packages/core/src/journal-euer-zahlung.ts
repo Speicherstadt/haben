@@ -33,9 +33,8 @@ export function kontenAnteilig(
   zeilen: readonly EuerJournalZeile[],
   herkunft: EuerHerkunft,
   betraege: Partial<Record<EuerKontoZeile, Cents>>,
-  kleinunternehmer = false,
 ): EuerKontoBetrag[] {
-  const voll = euerAusZeilen(kontenrahmen, zeilen, herkunft, leereEuerAusJournal(true), kleinunternehmer).konten ?? [];
+  const voll = euerAusZeilen(kontenrahmen, zeilen, herkunft, leereEuerAusJournal(true)).konten ?? [];
   return (Object.entries(betraege) as [EuerKontoZeile, Cents][]).flatMap(([zeile, betrag]) => {
     const konten = voll.filter((k) => k.zeile === zeile);
     const gesamt = konten.reduce((s, k) => s + k.betrag, 0);
