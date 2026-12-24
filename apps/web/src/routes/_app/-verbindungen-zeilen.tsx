@@ -2,9 +2,7 @@ import { PAYMENT_PROVIDERS } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { AUSSCHLUSS_HINWEIS, ausschlussMenuePunkt } from "../../components/BankKontoAusschliessen.tsx";
-import { ButtonTip } from "../../components/ButtonTip.tsx";
 import { quelleText } from "../../components/ExterneQuelle.tsx";
-import { Icon } from "../../components/Icon.tsx";
 import { stichtagText } from "../../components/ImportKonflikt.tsx";
 import { amazonMenuePunkt } from "../../components/AmazonAbruf.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
@@ -13,6 +11,7 @@ import { RHYTHMUS_LABELS } from "../../components/ZahlungsdienstleisterFormular.
 import type { KartenStatus, Kontokarte } from "../../lib/kontenkarten.ts";
 import { abrufZugang } from "../../lib/kontenkarten-store.ts";
 import { ibanKurz, nachDringlichkeit, statusOhneKonto, WAHL_OFFEN } from "../../lib/verbindungen.ts";
+import { AbrufSymbol } from "./-abruf-symbol.tsx";
 import { type KontoAbruf, LoesungKnopf, type Zugang } from "./-bank-abruf.tsx";
 import type { Data } from "./-bank-daten.ts";
 
@@ -321,17 +320,13 @@ function VerbindungsZeile({
           {/* Abruf und `⋯` zusammen: am Handy rechts neben dem Namen, der Knopf zum Status unten (bank.css) */}
           <span className="verbindung-symbole">
             {abrufbar && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon"
-                aria-label={`${zeile.name} jetzt abrufen`}
-                aria-describedby={geht?.grund ? beschreibung : undefined}
-                disabled={!geht?.geht || abruf.laeuft(abrufbar)}
+              <AbrufSymbol
+                name={zeile.name}
+                laeuft={abruf.laeuft(abrufbar)}
+                gesperrt={!geht?.geht}
+                grundId={geht?.grund ? beschreibung : undefined}
                 onClick={() => void abruf.abrufen(abrufbar)}
-              >
-                <Icon name="refresh" size={16} />
-                <ButtonTip>{abruf.laeuft(abrufbar) ? "Rufe ab …" : "Jetzt abrufen"}</ButtonTip>
-              </button>
+              />
             )}
             {menue.length > 0 && <MoreActionsMenu label={`Weitere Aktionen für ${zeile.name}`} items={menue} ghost schwebend />}
           </span>

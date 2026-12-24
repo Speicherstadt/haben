@@ -595,6 +595,7 @@ test("FinTS im Dialog „Wie verbinden?“ ist gesperrt, solange eine Zeile „R
     await abrufKnopf(zeile("Testbank")).click();
     await expect(abrufKnopf(zeile("Testbank"))).toBeDisabled();
     await expect(abrufKnopf(zeile("Testbank"))).toHaveText("Rufe ab …");
+    await expect(abrufKnopf(zeile("Testbank"))).toHaveAccessibleDescription("Rufe ab …");
     await fintsWahl(grund);
   } finally {
     loslassen();

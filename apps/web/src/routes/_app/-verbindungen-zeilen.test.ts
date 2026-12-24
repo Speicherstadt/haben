@@ -98,7 +98,7 @@ describe("Verbindungen ohne Kontostand und Dateiimport", () => {
 
 describe("Zeile einer FinTS-Bank, solange „Alle abrufen“ läuft (#3863)", () => {
   const verbindung = { id: "f-1", bankName: "Testbank" };
-  const html = (kontoId: string | null, gesperrt: boolean) =>
+  const html = (kontoId: string | null, gesperrt: boolean, laeuft = false) =>
     renderToStaticMarkup(
       createElement(VerbindungsGruppe, {
         titel: "Banken",
@@ -120,7 +120,7 @@ describe("Zeile einer FinTS-Bank, solange „Alle abrufen“ läuft (#3863)", ()
         ],
         abruf: {
           abrufbar: () => ({ geht: !gesperrt, grund: null }),
-          laeuft: () => false,
+          laeuft: () => laeuft,
           zugangGesperrt: () => gesperrt,
           finde: () => ({ fints: verbindung }),
           fints: { grund: () => (gesperrt ? { id: "grund", text: "Erst „Alle abrufen“." } : null) },
@@ -131,6 +131,13 @@ describe("Zeile einer FinTS-Bank, solange „Alle abrufen“ läuft (#3863)", ()
     );
   /** Öffnender Tag des Knopfs mit diesem Text */
   const knopf = (seitenHtml: string, text: string) => new RegExp(`<button[^>]*>(?=${text}</button>)`).exec(seitenHtml)?.[0];
+
+  it("Das Symbol zum Abrufen behält seinen Namen und sagt Screenreadern, dass der Abruf läuft", () => {
+    const symbol = (laeuft: boolean) => /<button[^>]*aria-label="Testbank Girokonto jetzt abrufen"[^>]*>/.exec(html(null, false, laeuft))?.[0];
+    expect(symbol(true)).toContain('aria-description="Rufe ab …"');
+    expect(symbol(false)).toBeDefined();
+    expect(symbol(false)).not.toContain("aria-description");
+  });
 
   it.each([
     ["Testbank Girokonto", null],
