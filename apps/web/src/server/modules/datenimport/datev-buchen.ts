@@ -1,4 +1,13 @@
-import { IST_NACH_ZAHLUNG, istForderungskonto, kalenderjahr, kennzahlenDerZeile, periodLabel, type JournalZeile, type Kontenrahmen } from "@haben/core";
+import {
+  IST_NACH_ZAHLUNG,
+  istForderungskonto,
+  kalenderjahr,
+  kennzahlenDerZeile,
+  periodLabel,
+  REVERSE_CHARGE_IN,
+  type JournalZeile,
+  type Kontenrahmen,
+} from "@haben/core";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
@@ -73,14 +82,22 @@ async function andereQuelleAblehnen(tx: Tx, source: string, neu: readonly Extern
   );
 }
 
+const RC_CODES: ReadonlySet<string> = new Set(Object.values(REVERSE_CHARGE_IN).map((f) => f.code));
+
 /**
  * Ist-Versteuerung (§ 20 UStG): Ein Verkauf auf Ziel zählt erst mit der Zahlung, und zwar mit der Bemessungsgrundlage an der
  * Zahlung (kennzahlenAusJournalJeGruppe in @haben/core). Die Zahlungen des Stapels nennen keine, der Umsatz käme nie in Kz 81
- * oder 86. Kleinunternehmer (§ 19 UStG) weisen keine Umsatzsteuer aus und ziehen keine Vorsteuer ab.
+ * oder 86. Kleinunternehmer (§ 19 UStG) weisen keine Umsatzsteuer aus und ziehen keine Vorsteuer ab; die Steuer nach § 13b
+ * schulden sie trotzdem (Abs. 5).
  */
 async function steuerAblehnen(tx: Tx, kontenrahmen: Kontenrahmen, neu: readonly ExternalJournal[]): Promise<void> {
   const kleinunternehmerAm = await kleinunternehmerHistory(tx);
   const alsKleinunternehmer = neu.filter((e) => kleinunternehmerAm(e.date) && e.lines.some((z) => z.taxCode !== null));
+  const eigeneSteuer = alsKleinunternehmer.filter((e) => e.lines.every((z) => z.taxCode === null || RC_CODES.has(z.taxCode)));
+  if (alsKleinunternehmer.length > 0 && eigeneSteuer.length === alsKleinunternehmer.length)
+    throw new ExternalImportError(
+      `Als Kleinunternehmer schuldest du die Steuer nach § 13b UStG, aber ohne Vorsteuerabzug. Der Stapel zieht sie als Vorsteuer wieder ab, so übernimmt Haben ihn nicht: ${nennen(eigeneSteuer.map((e) => e.externalId))}. Erfasse diese Rechnungen als Belege.`,
+    );
   if (alsKleinunternehmer.length > 0)
     throw new ExternalImportError(
       `Laut Firmendaten bist du Kleinunternehmer, der Stapel bucht aber Umsatz- oder Vorsteuer: ${nennen(alsKleinunternehmer.map((e) => e.externalId))}. Bitte zuerst die Firmendaten prüfen.`,
