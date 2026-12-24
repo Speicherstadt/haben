@@ -34,11 +34,11 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel nach dem Umhängen einer Kostens
     return u.invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
   }
 
-  /** Haben-Saldo des Erlöskontos je Kostenstelle, ohne Nullen */
-  function jeKostenstelle(erloes: string, zeilen: Buchungszeile[]) {
+  /** Haben-Saldo eines Kontos je Kostenstelle, ohne Nullen */
+  function jeKostenstelle(gesucht: string, zeilen: Buchungszeile[]) {
     const summen = new Map<string, number>();
     for (const { konto, kost, betrag } of zeilen) {
-      if (konto === erloes) summen.set(`${konto} ${kost}`, (summen.get(`${konto} ${kost}`) ?? 0) + betrag);
+      if (konto === gesucht) summen.set(`${konto} ${kost}`, (summen.get(`${konto} ${kost}`) ?? 0) + betrag);
     }
     return Object.fromEntries([...summen].filter(([, betrag]) => betrag !== 0).sort());
   }
@@ -105,6 +105,43 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel nach dem Umhängen einer Kostens
       await u.invoices.cancelInvoice(actor, id, "2026-10-12");
       expect(jeKostenstelle(erloes, await journal(dimension))).toEqual({});
       expect(jeKostenstelle(erloes, await stapel(dimension))).toEqual({});
+    },
+    60_000,
+  );
+
+  it.each([
+    { kontenrahmen: "SKR03", gwg: "0480", werbung: "4600" },
+    { kontenrahmen: "SKR04", gwg: "0670", werbung: "6600" },
+  ] as const)(
+    "Eingangsbeleg mit Hardware ohne und Erstattung mit Kostenstelle, $kontenrahmen",
+    async ({ kontenrahmen, gwg, werbung }) => {
+      await firma(u, { kontenrahmen, versteuerung: "soll" });
+      const documents = await import("../belege/index.ts");
+      const { id } = await documents.uploadDocument(actor, {
+        bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 39, 91, kontenrahmen === "SKR03" ? 3 : 4]),
+        filename: "hardware.jpg",
+      });
+      const position = { taxRate: 1900 as const, assetNumber: null };
+      await documents.updateDocument(actor, id, {
+        supplierName: "Muster GmbH",
+        supplierUstId: "",
+        invoiceNumber: "ER-1",
+        documentDate: "2026-05-04",
+        dueDate: null,
+        payment: "bank",
+        note: "",
+        asset: null,
+        amounts: [],
+        positions: [
+          { ...position, category: "hardware", net: 50_000, description: "Monitor" },
+          { ...position, category: "werbung", taxRate: 0, net: -40_000, description: "Erstattung", kost1Id: await kostenstelle("kost1") },
+        ],
+      });
+      await documents.bookDocument(actor, id);
+
+      const zeilen = await stapel("kost1");
+      expect(jeKostenstelle(gwg, zeilen)).toEqual({ [`${gwg} ohne`]: -50_000 });
+      expect(jeKostenstelle(werbung, zeilen)).toEqual({ [`${werbung} PV`]: 40_000 });
     },
     60_000,
   );
