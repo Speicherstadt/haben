@@ -93,6 +93,20 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     archive: { hits: [], more: false },
   };
 
+  it("findet die Seiten unter Auswertungen nach Namen und Fachwort, auch für die Steuerberatung", () => {
+    const rolle = { modus: null, gesellschaft: false, bilanz: false, hatMitarbeiter: false, eigeneSeiten: [] } as const;
+    for (const inhaber of [true, false]) {
+      const alle = sichtbareNavSeiten({ ...rolle, inhaber });
+      const ziele = (suche: string) => buildPageSection(alle, suche)?.items.map((item) => (item.kind === "page" ? item.page.to : null));
+      for (const suche of ["Liquidität", "liquid", "Mindestbestand", "Kontostand"]) expect(ziele(suche), suche).toEqual(["/auswertungen/liquiditaet"]);
+      for (const suche of ["BWA", "betriebswirtschaftliche"]) expect(ziele(suche), suche).toEqual(["/auswertungen/bwa"]);
+      expect(ziele("Umsatz je Kunde")).toEqual(["/auswertungen/kunden"]);
+      // Die Seite des Menüs bleibt vorn
+      expect(ziele("Auswertungen")).toEqual(["/auswertungen", "/auswertungen/bwa", "/auswertungen/kunden", "/auswertungen/liquiditaet"]);
+    }
+    expect(buildPageSection(sichtbareNavSeiten({ ...rolle, inhaber: true, ausgeblendet: ["/auswertungen"] }), "Liquidität")).toBeNull();
+  });
+
   it("filtert Seiten nach Suchbegriff und begrenzt ohne Suchbegriff auf 5", () => {
     expect(buildPageSection(seiten, "")?.items).toHaveLength(5);
     expect(buildPageSection(seiten, "")?.items[0]).toMatchObject({ title: "Übersicht", meta: "" });

@@ -144,3 +144,31 @@ describe("Abschlag, Skonto und Nachzahlung in der Liquiditätsliste", () => {
     expect(html("inhaber")).toContain('<a href="/abschluss/$jahr">Gewerbesteuer 2025, Nachzahlung laut Steuerberechnung</a>');
   });
 });
+
+describe("Mindestbestand in der Tabelle der Vorschau", () => {
+  const miete = (datum: string) =>
+    ({ datum, betrag: 4000_00, richtung: "aus", text: "Miete", quelle: { art: "dauerbeleg", id: "m" }, sicherheit: "erwartet" }) as const;
+  // 10.000 €, ab 08.12. 6.000 €, ab 15.12. 2.000 €
+  const fallend = liquiditaetsVorschau({ heute: "2026-12-01", horizont: "4w", start: 10_000_00, posten: [miete("2026-12-08"), miete("2026-12-15")] });
+  const markiert = (mindestbestand: number | null | undefined) => {
+    const html = renderToStaticMarkup(createElement(LiquiditaetVerlauf, { vorschau: fallend, offen: undefined, rolle: "inhaber", mindestbestand }));
+    return html
+      .split("<tr")
+      .flatMap((tr) =>
+        tr.includes("Unter Mindestbestand") ? [`${/\d\d\.\d\d\.–\d\d\.\d\d\./.exec(tr)?.[0]} ${/am \d\d\.\d\d\.(?=<\/span>)/.exec(tr)?.[0]}`] : [],
+      );
+  };
+
+  it("markiert nur den ersten Zeitraum darunter und nennt den Tag", () => {
+    expect(markiert(7000_00)).toEqual(["07.12.–13.12. am 08.12."]);
+    expect(markiert(5000_00)).toEqual(["14.12.–20.12. am 15.12."]);
+  });
+
+  it("auch heute schon darunter: der erste Zeitraum", () => {
+    expect(markiert(20_000_00)).toEqual(["01.12.–06.12. am 01.12."]);
+  });
+
+  it("markiert nichts, wenn der Stand darüber bleibt oder es keinen Mindestbestand gibt", () => {
+    for (const m of [2000_00, 0, null, undefined]) expect(markiert(m)).toEqual([]);
+  });
+});

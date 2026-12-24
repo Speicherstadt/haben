@@ -90,6 +90,33 @@ test("Liquidität am Handy: Horizont und Schalter stehen ganz im Bild", async ({
   }
 });
 
+test("Liquidität am Handy: Der Verlauf und seine Posten passen ins Bild, nichts liegt hinter dem Rand", async ({ page }) => {
+  await page.setViewportSize(HANDY);
+  await gehe(page, "/auswertungen/liquiditaet?horizont=12m");
+  await page.locator(".liq-table a[aria-expanded]").first().click();
+  await expect(page.locator(".liq-posten")).toBeVisible();
+  for (const tabelle of [".liq-table", ".liq-posten"]) {
+    const { inhalt, platz } = await page.locator(tabelle).evaluate((t) => ({ inhalt: t.scrollWidth, platz: t.clientWidth }));
+    expect(inhalt, tabelle).toBeLessThanOrEqual(platz);
+  }
+  // Statt der Spaltenköpfe nennt jeder Betrag, was er ist
+  const beschriftung = await page.locator(".liq-table > tfoot td:visible").evaluateAll((zellen) => zellen.map((z) => getComputedStyle(z, "::before").content));
+  expect(beschriftung).toEqual(['"Eingänge"', '"Ausgänge"', '"Ende"', '"Tiefster Stand"']);
+  expect(await axeVerstoesse(page)).toEqual([]);
+});
+
+test("Liquidität: Die Schnellsuche findet die Seite über „Mindestbestand“", async ({ page }) => {
+  await gehe(page, "/");
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox").fill("Mindestbestand");
+  await dialog
+    .getByRole("group", { name: "Seiten" })
+    .getByRole("option", { name: /Liquidität/ })
+    .click();
+  await expect(page).toHaveURL(/\/auswertungen\/liquiditaet$/);
+});
+
 // Der Mindestbestand gehört zu den Daten, die „mit-daten“ teilt: Brach der Test ab, bevor er ihn entfernte, entfernt ihn
 // afterAll. In der Gruppe läuft es nur im Worker dieser Tests, nicht in einem, der die übrigen Tests der Datei nahm; die Tests
 // der Gruppe laufen nacheinander, weil jeder den Mindestbestand ändert.
@@ -130,6 +157,9 @@ test.describe("Mindestbestand", () => {
         .filter({ hasText: /^Kontostand unterschreitet Mindestbestand am \d\d\.\d\d\.\d{4}\. Erwartet .+ unter dem Mindestbestand von 10\.000\.000,00/ }),
     ).toBeVisible();
     await expect(page.locator(".chart .grenze")).toHaveCount(1);
+    // Die Tabelle markiert den ersten Zeitraum darunter, nur diesen
+    await expect(page.locator(".liq-table").getByText("Unter Mindestbestand")).toHaveCount(1);
+    await expect(page.locator(".liq-table > tbody > tr").first()).toContainText(/Unter Mindestbestand am \d\d\.\d\d\./);
     // barrierefreiheit.spec.ts sieht die Seite ohne Mindestbestand; Hinweis und Linie nur hier
     expect(await axeVerstoesse(page)).toEqual([]);
 
