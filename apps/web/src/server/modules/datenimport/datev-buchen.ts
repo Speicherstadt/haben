@@ -1,0 +1,114 @@
+import { IST_NACH_ZAHLUNG, istForderungskonto, kalenderjahr, kennzahlenDerZeile, periodLabel, type JournalZeile, type Kontenrahmen } from "@haben/core";
+import { and, eq, inArray, ne } from "drizzle-orm";
+import { withActor } from "../../db/actor.ts";
+import { schema, type Tx } from "../../db/index.ts";
+import { periodReported } from "../buchhaltung/index.ts";
+import { kleinunternehmerHistory, versteuerungForYear } from "../stammdaten/index.ts";
+import { importInTx, importPayloadHash, lockSource, type ExternalImportResult } from "./external-import.ts";
+import type { ExternalImport, ExternalJournal } from "./external-schema.ts";
+import { ExternalImportError, validateExternalImport } from "./external-validation.ts";
+
+/*
+ * Buchungen aus einem DATEV-Stapel ins Journal, für Oberfläche und Befehlszeile gleich: Was die Voranmeldung falsch
+ * machte oder schon gemeldet ist, lehnt Haben ab. Geprüft werden nur neue Buchungen, damit ein zweiter Lauf derselben Datei
+ * nach dem Abschluss des Jahres weiter „schon übernommen“ meldet.
+ */
+
+/** So viele Buchungen oder Zeiträume nennt eine Meldung */
+const HOECHSTENS = 5;
+
+type GeprueftesPaket = Awaited<ReturnType<typeof validateExternalImport>>;
+
+const ohneOriginale = () => Promise.reject(new ExternalImportError("Ein DATEV-Stapel enthält keine Originale."));
+
+export const datevPaketPruefen = (paket: ExternalImport): Promise<GeprueftesPaket> => validateExternalImport(paket, ohneOriginale);
+
+export async function runDatevImport(actor: string, paket: ExternalImport): Promise<ExternalImportResult> {
+  const geprueft = await datevPaketPruefen(paket);
+  return withActor(actor, (tx) => bucheDatevPaket(tx, geprueft));
+}
+
+export async function bucheDatevPaket(tx: Tx, geprueft: GeprueftesPaket): Promise<ExternalImportResult> {
+  const { parsed } = geprueft;
+  await lockSource(tx, parsed.source);
+  const buchungen = parsed.entries.filter((e) => e.kind === "journal");
+  const bekannt = await tx
+    .select({ externalId: schema.externalImports.externalId })
+    .from(schema.externalImports)
+    .where(and(eq(schema.externalImports.source, parsed.source), eq(schema.externalImports.kind, "journal")));
+  const ids = new Set(bekannt.map((r) => r.externalId));
+  const neu = buchungen.filter((e) => !ids.has(e.externalId));
+  await andereQuelleAblehnen(tx, parsed.source, neu);
+  await steuerAblehnen(tx, parsed.kontenrahmen, neu);
+  await gemeldeteAblehnen(tx, neu);
+  return importInTx(tx, geprueft);
+}
+
+const nennen = (liste: readonly string[]) =>
+  liste.length > HOECHSTENS ? `${liste.slice(0, HOECHSTENS).join(", ")} und ${liste.length - HOECHSTENS} weitere` : liste.join(", ");
+
+/** Dieselbe Buchung unter einem anderen Quellnamen (`--quelle` ist frei wählbar) stünde sonst zweimal im Journal */
+async function andereQuelleAblehnen(tx: Tx, source: string, neu: readonly ExternalJournal[]): Promise<void> {
+  if (neu.length === 0) return;
+  const x = schema.externalImports;
+  const rows = await tx
+    .select({ source: x.source, externalId: x.externalId, payload: x.payload })
+    .from(x)
+    .where(
+      and(
+        ne(x.source, source),
+        eq(x.kind, "journal"),
+        inArray(
+          x.externalId,
+          neu.map((e) => e.externalId),
+        ),
+      ),
+    );
+  const kennung = (e: { date?: unknown; evidence?: unknown }) => importPayloadHash([e.date, e.evidence]);
+  const neue = new Map(neu.map((e) => [e.externalId, kennung(e)]));
+  const doppelt = rows.filter((r) => neue.get(r.externalId) === kennung(r.payload));
+  if (doppelt.length === 0) return;
+  throw new ExternalImportError(
+    `Diese Buchungen stehen schon unter der Quelle „${doppelt[0]!.source}“ im Journal: ${nennen(doppelt.map((r) => r.externalId))}. Ein zweites Mal gebucht, zählten sie doppelt.`,
+  );
+}
+
+/**
+ * Ist-Versteuerung (§ 20 UStG): Ein Verkauf auf Ziel zählt erst mit der Zahlung, und zwar mit der Bemessungsgrundlage an der
+ * Zahlung (kennzahlenAusJournalJeGruppe in @haben/core). Die Zahlungen des Stapels nennen keine, der Umsatz käme nie in Kz 81
+ * oder 86. Kleinunternehmer (§ 19 UStG) weisen keine Umsatzsteuer aus und ziehen keine Vorsteuer ab.
+ */
+async function steuerAblehnen(tx: Tx, kontenrahmen: Kontenrahmen, neu: readonly ExternalJournal[]): Promise<void> {
+  const kleinunternehmerAm = await kleinunternehmerHistory(tx);
+  const alsKleinunternehmer = neu.filter((e) => kleinunternehmerAm(e.date) && e.lines.some((z) => z.taxCode !== null));
+  if (alsKleinunternehmer.length > 0)
+    throw new ExternalImportError(
+      `Laut Firmendaten bist du Kleinunternehmer, der Stapel bucht aber Umsatz- oder Vorsteuer: ${nennen(alsKleinunternehmer.map((e) => e.externalId))}. Bitte zuerst die Firmendaten prüfen.`,
+    );
+  const istJahre = new Set<number>();
+  for (const jahr of new Set(neu.map((e) => kalenderjahr(e.date)))) if ((await versteuerungForYear(jahr, tx)) === "ist") istJahre.add(jahr);
+  const aufZiel = neu.filter((e) => istJahre.has(kalenderjahr(e.date)) && umsatzAufZiel(kontenrahmen, e.lines));
+  if (aufZiel.length > 0)
+    throw new ExternalImportError(
+      `Bei Ist-Versteuerung lassen sich Umsätze über ein Debitorenkonto nicht übernehmen: ${nennen(aufZiel.map((e) => e.externalId))}. Sie zählen erst mit der Zahlung, und der Stapel sagt nicht, welche Zahlung zu welchem Umsatz gehört. In der Voranmeldung fehlten sie. Gebucht wird nichts; archivieren lässt sich der Export trotzdem.`,
+    );
+}
+
+function umsatzAufZiel(kontenrahmen: Kontenrahmen, zeilen: readonly JournalZeile[]): boolean {
+  return (
+    zeilen.some((z) => istForderungskonto(kontenrahmen, z.account)) &&
+    zeilen.some((z) => z.basis == null && kennzahlenDerZeile(kontenrahmen, z).some(({ feld }) => IST_NACH_ZAHLUNG.has(feld)))
+  );
+}
+
+/** Eine gesendete oder vermerkte Meldung und ein abgeschlossenes Jahr änderten sich nachträglich, ohne dass es jemand merkt */
+async function gemeldeteAblehnen(tx: Tx, neu: readonly ExternalJournal[]): Promise<void> {
+  const monate = [...new Set(neu.map((e) => e.date.slice(0, 7)))].sort();
+  const gemeldet: string[] = [];
+  for (const monat of monate) if (await periodReported(tx, `${monat}-01`)) gemeldet.push(monat);
+  if (gemeldet.length === 0) return;
+  const namen = gemeldet.map((m) => periodLabel({ year: kalenderjahr(`${m}-01`), month: Number(m.slice(5, 7)) }));
+  throw new ExternalImportError(
+    `In Haben schon gemeldet oder abgeschlossen: ${nennen(namen)}. Dorthin bucht der Import nichts mehr, sonst wichen die Bücher von der Meldung ab.`,
+  );
+}

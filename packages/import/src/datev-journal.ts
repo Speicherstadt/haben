@@ -5,6 +5,7 @@ import type { DatevSteuersatz } from "./datev-automatikkonten.ts";
 import { stapelJeWirtschaftsjahr } from "./datev-mehrjahr.ts";
 import { datevZeilen } from "./datev-steuer.ts";
 import type { DatevBooking, DatevStack } from "./datev.ts";
+import { type DatevRcBuchung, datevRcBuchung, type DatevRcFall, rcFallMoeglich } from "./datev-rc.ts";
 
 /*
  * Ein DATEV-Buchungsstapel als Buchungen fürs Journal (`kind: "journal"` des JSON-Eingangs, docs/belegimport.md): je Zeile
@@ -12,14 +13,11 @@ import type { DatevBooking, DatevStack } from "./datev.ts";
  * Steuerschlüssel, aus dem die Voranmeldung ihre Kennzahl nimmt (journal-kennzahlen.ts in @haben/core).
  */
 
-/** § 13b als Leistungsempfänger: Leistung eines Unternehmers aus dem übrigen EU-Gebiet (Kz 46/47) oder ein anderer Fall (Kz 84/85) */
-export type DatevRcFall = "eu" | "drittland";
-
 export interface DatevJournalOptionen {
   kontenrahmen: Kontenrahmen;
   /**
-   * Fall je Buchung (externalId), § 13b-Schlüssel (ohne führende Nullen) oder Automatikkonto, in dieser Reihenfolge. Der
-   * Schlüssel allein legt den Fall nicht fest: BuchhaltungsButler bucht mit 94 Leistungen aus Frankreich wie aus China.
+   * Fall je Buchung (externalId), § 13b-Schlüssel (ohne führende Nullen) oder Automatikkonto, in dieser Reihenfolge; sonst
+   * gilt der Vorschlag aus dem Stapel (datev-rc.ts).
    */
   rc?: { buchungen?: Record<string, DatevRcFall>; schluessel?: Record<string, DatevRcFall>; konten?: Record<string, DatevRcFall> };
 }
@@ -44,7 +42,9 @@ export interface DatevJournalBuchung {
 }
 
 export interface DatevJournal {
+  /** Ohne die Buchungen nach § 13b, deren Fall noch offen ist */
   entries: DatevJournalBuchung[];
+  rc: DatevRcBuchung[];
   /** Was sich nicht buchen lässt, je Buchung; nicht leer heißt: nichts übernehmen */
   probleme: string[];
 }
@@ -56,10 +56,11 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
   const { kontenrahmen } = optionen;
   const probleme: string[] = [];
   if (stack.header.kontenrahmen && stack.header.kontenrahmen !== kontenrahmen) {
-    return { entries: [], probleme: [`Der Stapel ist im Kontenrahmen ${stack.header.kontenrahmen}, eingestellt ist ${kontenrahmen}.`] };
+    return { entries: [], rc: [], probleme: [`Der Stapel ist im Kontenrahmen ${stack.header.kontenrahmen}, eingestellt ist ${kontenrahmen}.`] };
   }
   const jahrVon = new Map(stapelJeWirtschaftsjahr(stack).flatMap((s) => s.bookings.map((b) => [b, s.jahr] as const)));
   const entries: DatevJournalBuchung[] = [];
+  const rcBuchungen: DatevRcBuchung[] = [];
   const ids = new Set<string>();
   for (const b of stack.bookings) {
     const externalId = externalIdOf(b, jahrVon.get(b)!);
@@ -85,14 +86,14 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
       continue;
     }
     // Bemessungsgrundlage des § 13b; mit Automatik auf beiden Seiten trägt jede Seite ihren eigenen Satz
-    const rc = zeilen.find((z) => z.satz?.art === "13b" && !z.steuer);
-    const key = buKey(b);
-    const fall = rc ? (optionen.rc?.buchungen?.[externalId] ?? (key ? optionen.rc?.schluessel?.[key] : optionen.rc?.konten?.[rc.account])) : undefined;
-    if (rc && !fall) {
-      const womit = key ? `Schlüssel ${key}` : `Automatikkonto ${rc.account}`;
-      probleme.push(`${wo}: § 13b mit ${womit}; ob EU (Kz 46/47) oder Drittland (Kz 84/85), steht nicht im Stapel. Bitte angeben.`);
+    const rcKonto = zeilen.find((z) => z.satz?.art === "13b" && !z.steuer)?.account;
+    const rc = rcKonto === undefined ? null : mitFall(datevRcBuchung(b, externalId, rcKonto), optionen.rc);
+    if (rc && !rcFallMoeglich(rc)) {
+      probleme.push(`${wo}: ${rcWomit(rc)} steht für einen anderen Tatbestand des § 13b als Kz 46/47 oder 84/85; den übernimmt der Import nicht.`);
       continue;
     }
+    if (rc) rcBuchungen.push(rc);
+    if (rc && !rc.fall) continue;
     entries.push({
       kind: "journal",
       externalId,
@@ -105,7 +106,7 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
           debit: Math.max(z.saldo, 0),
           credit: Math.max(-z.saldo, 0),
           // Bemessungsgrundlage und Steuerzeilen: Bei § 13b entscheidet der Schlüssel an der Steuer zwischen Kz 47 und 85
-          taxCode: z.satz ? steuerschluessel(z.satz, fall) : null,
+          taxCode: z.satz ? steuerschluessel(z.satz, rc?.fall) : null,
         })),
       evidence: {
         // Ohne Zeile: Ein neuer Export mit einer Buchung davor ließe die Buchung sonst als verändert gelten
@@ -114,8 +115,15 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
       },
     });
   }
-  return { entries, probleme };
+  return { entries, rc: rcBuchungen, probleme };
 }
+
+const mitFall = (b: Omit<DatevRcBuchung, "fall">, angaben: DatevJournalOptionen["rc"]): DatevRcBuchung => ({
+  ...b,
+  fall: angaben?.buchungen?.[b.externalId] ?? (b.womit.art === "schluessel" ? angaben?.schluessel : angaben?.konten)?.[b.womit.wert] ?? b.vorschlag,
+});
+
+export const rcWomit = ({ womit }: Pick<DatevRcBuchung, "womit">) => `${womit.art === "schluessel" ? "Schlüssel" : "Automatikkonto"} ${womit.wert}`;
 
 function nichtUebernehmbar(b: DatevBooking): string | null {
   if (b.amount === 0) return "Betrag 0.";
@@ -126,8 +134,6 @@ function nichtUebernehmbar(b: DatevBooking): string | null {
   return null;
 }
 
-const buKey = (b: DatevBooking) => b.buKey.trim().replace(/^0+/, "");
-
 /** Buchungsnummer aus der Beleginfo (BuchhaltungsButler), sonst die Buchungs-GUID, sonst die Zeile im Stapel */
 function externalIdOf(b: DatevBooking, jahr: number): string {
   const nummer = datevInfo(b.raw).Buchungsnummer?.trim();
@@ -136,7 +142,7 @@ function externalIdOf(b: DatevBooking, jahr: number): string {
   return guid ? guid : `${jahr}/zeile-${b.row}`;
 }
 
-function steuerschluessel(satz: DatevSteuersatz, fall: DatevRcFall | undefined): DatevSteuercode {
+function steuerschluessel(satz: DatevSteuersatz, fall: DatevRcFall | null | undefined): DatevSteuercode {
   // datev-steuerschluessel.ts kennt nur 19 und 7 %
   const voll = satz.rate === 1900;
   if (satz.art === "ust") return voll ? "USt19" : "USt7";

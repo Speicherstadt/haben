@@ -21,7 +21,8 @@ export {
 export { stapelJeWirtschaftsjahr, type DatevJahresstapel } from "./datev-mehrjahr.ts";
 export { datevSachkontenSalden, datevSalden, hasOpeningBalances, type DatevSaldenBooking, type DatevSaldo } from "./datev-salden.ts";
 export { datevSteuerHinweise } from "./datev-steuer.ts";
-export { datevJournal, type DatevJournal, type DatevJournalBuchung, type DatevRcFall } from "./datev-journal.ts";
+export { datevJournal, rcWomit, type DatevJournal, type DatevJournalBuchung } from "./datev-journal.ts";
+export type { DatevRcBuchung, DatevRcFall } from "./datev-rc.ts";
 export { buildDatevBuchungsstapel, DATEV_AUTOMATIC_ACCOUNTS, splitEntry, type DatevExportEntry } from "./datev-export.ts";
 export { datevSteuerstapel } from "./datev-export-steuer.ts";
 export { aufSammelkreditor, type PersonenkontoBezug, personenkontenEinsetzen } from "./datev-personenkonten.ts";

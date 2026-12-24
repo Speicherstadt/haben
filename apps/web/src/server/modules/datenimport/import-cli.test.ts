@@ -4,10 +4,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const pdf = Buffer.from("%PDF-1.4\n%%EOF");
 const hash = createHash("sha256").update(pdf).digest("hex");
+// Jeder Lauf startet einen eigenen Prozess (spawnSync unten, bis 20 s), manche Tests zwei
+vi.setConfig({ testTimeout: 45_000 });
+
 let directory: string;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "haben-import-vorschau-"));
@@ -129,13 +132,21 @@ async function datevVorschau(rc: string[], bis = "20251231", weitere: string[][]
   );
 }
 
-it("bucht einen DATEV-Stapel im Prüflauf ohne Originale, § 13b erst mit Fall", async () => {
+it("nimmt für § 13b den Vorschlag aus dem Schlüssel, --rc geht vor", async () => {
   const ohne = await datevVorschau([]);
-  expect(ohne.status).toBe(1);
-  expect(ohne.stderr).toContain("Buchung 2025/zeile-4 (Zeile 4): § 13b mit Schlüssel 511");
+  expect(ohne.status, ohne.stderr).toBe(0);
+  expect(JSON.parse(ohne.stdout)).toMatchObject({ entries: 2, reverseCharge: { "2025/zeile-4": "drittland" }, targetNotChanged: true });
   const mit = await datevVorschau(["--rc", "511=eu"]);
+  expect(JSON.parse(mit.stdout)).toMatchObject({ entries: 2, reverseCharge: { "2025/zeile-4": "eu" } });
+});
+
+it("verlangt den Fall des § 13b, wo der Stapel keinen nahelegt", async () => {
+  const offen = ["18,00", "H", "1200", "4964", "94", "1703", "Software", "17032025"];
+  const ohne = await datevVorschau([], "20251231", [offen]);
+  expect(ohne.status).toBe(1);
+  expect(ohne.stderr).toContain("Buchung 2025/zeile-5: § 13b mit Schlüssel 94; EU (Kz 46/47) oder Drittland (Kz 84/85) mit --rc angeben.");
+  const mit = await datevVorschau(["--rc", "94=eu"], "20251231", [offen]);
   expect(mit.status, mit.stderr).toBe(0);
-  expect(JSON.parse(mit.stdout)).toMatchObject({ entries: 2, targetNotChanged: true });
 });
 
 it("nennt im Prüflauf eines Stapels über zwei Jahre die Buchungen je Jahr", async () => {
