@@ -81,6 +81,19 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrec
     expect([await einnahmen(2025), await einnahmen(2026)]).toEqual([vorher, {}]);
   });
 
+  it("soll: Verrechnung nach dem Skonto im neuen Jahr aufgehoben: die Berichtigung fällt 2026 weg", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await rechnung(undefined, "2025-11-01");
+    await zahle(id, 115_000, "2025-11-20");
+    const verrechnung = await verrechne(id, await korrektur(id, "2025-11-25"), 10_700, "2025-12-20");
+    await ausbuchen("skonto", id, 4_000, "2025-12-21");
+    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-01-15", "doch erstattet");
+    expect([await einnahmen(2025), await einnahmen(2026)]).toEqual([
+      { einnahmenSteuerpflichtig: 96_639, vereinnahmteUst: 18_361 },
+      { einnahmenSteuerpflichtig: 894, vereinnahmteUst: -894 },
+    ]);
+  });
+
   // Skonto auf 1.190,00 € zu 19 % und 57,00 € zu 7 %: 190,00 € − 6,21 € Umsatzsteuer, vor und nach dem neuen Datum
   it.each(["SKR03", "SKR04"] as const)("%s/soll: teils verrechnet, teils erstattet, Verrechnung mit früherem Datum neu gebucht", async (kontenrahmen) => {
     await firma(u, { kontenrahmen, versteuerung: "soll" });
