@@ -29,7 +29,7 @@ Nach der Kündigung kommst du nicht mehr an Rechnungen, Belege und Buchungen in 
 
 Bei Belegen, Auftragsdokumenten und DATEV-Buchungen stehen die Filter und das gewählte Jahr in der Adresse. Ohne Jahreswahl öffnet Haben das jüngste Archivjahr. Gibt es keine Treffer, öffnet **Filter zurücksetzen** die ungefilterte Liste desselben Jahres.
 
-Der Altbestand bleibt von deiner laufenden Buchhaltung getrennt: Er fließt nicht in Bankabgleich, Voranmeldung und Auswertungen von Haben ein. Die einzige Ausnahme sind offene Posten, die du in [Schritt 3](#schritt-3-offene-posten-übernehmen) ausdrücklich übernimmst.
+Der Altbestand bleibt von deiner laufenden Buchhaltung getrennt: Er fließt nicht in Bankabgleich, Voranmeldung und Auswertungen von Haben ein. Ausnahmen sind offene Posten, die du in [Schritt 3](#schritt-3-offene-posten-übernehmen) ausdrücklich übernimmst, und Buchungen, die du [aus BuchhaltungsButler](buchhaltungsbutler.md#ins-journal-buchen) oder über den [JSON-Eingang](belegimport.md) ins Journal übernimmst.
 
 > [!WARNING]
 > Kündige erst, wenn der Abgleich für jedes Jahr aufgeht. Wie weit der Abruf je Programm gegen echte Konten geprüft ist, steht auf der Seite des Programms.
