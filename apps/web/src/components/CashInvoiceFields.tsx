@@ -131,7 +131,7 @@ function RestAlsSkonto(props: { rest: Cents; offeneKorrektur: boolean; checked: 
   if (props.offeneKorrektur) {
     return (
       <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
-        Eine offene Korrektur mindert den Rest; als Skonto ausbuchen geht er erst, wenn sie verrechnet ist. Verrechne sie zuerst an der Rechnung und trage
+        Eine offene Korrektur mindert den Rest; als Skonto ausbuchen geht er hier erst, wenn sie verrechnet ist. Verrechne sie zuerst an der Rechnung und trage
         danach hier die Bareinnahme ein.
       </p>
     );
