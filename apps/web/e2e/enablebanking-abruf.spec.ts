@@ -11,10 +11,10 @@ import { gehe, mitServerAufrufen } from "./warten.ts";
 
 /**
  * Kontoabruf über Enable Banking (#2099) in eigener, leerer Datenbank (Projekt „enablebanking-abruf“, e2e/durchlaeufe.ts):
- * Zugang speichern, bei der Bank ablehnen und freigeben, danach „Jetzt abrufen“ an jeder Stelle, an der es das gibt (Zeile
- * unter Verbindungen, Seitenkopf der Bankseite, „Alle abrufen“ an beiden Orten), ohne dass etwas doppelt ankommt; ein Konto
- * mit Umsätzen aus einer Datei, eine widerrufene Zustimmung und Trennen. Die API baut enablebanking-attrappe.ts nach. Die Wahl
- * unter mehreren Konten prüft eb-kontenwahl.spec.ts.
+ * Zugang speichern, bei der Bank ablehnen und freigeben, danach „Jetzt abrufen“ an der Zeile unter Verbindungen und im
+ * Seitenkopf der Bankseite sowie „Alle abrufen“ an beiden Orten, ohne dass etwas doppelt ankommt (den Knopf am Status
+ * „Veraltet“ prüfen die Tests nicht); ein Konto mit Umsätzen aus einer Datei, eine widerrufene Zustimmung und Trennen. Die API
+ * baut enablebanking-attrappe.ts nach. Die Wahl unter mehreren Konten prüft eb-kontenwahl.spec.ts.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -235,7 +235,7 @@ test("Zeile unter Verbindungen: nennt Bank, Weg und IBAN; „Jetzt abrufen“ le
   expect(await umsaetzeInHaben(GIRO)).toEqual(gebucht(MIETE, RECHNUNG, OHNE_REFERENZ));
 });
 
-test("Bankseite: „Jetzt abrufen“ im Seitenkopf holt den inzwischen gebuchten Umsatz genau einmal, ⋯ führt nur zur Verbindung", async () => {
+test("Bankseite: „Jetzt abrufen“ im Seitenkopf holt den inzwischen gebuchten Umsatz genau einmal, ⋯ bietet weder Abruf noch Dateiimport und führt zur Verbindung", async () => {
   await bankseite("Testbank Girokonto …9890");
   await expect(kopf().getByRole("button", { name: "Datei importieren" })).toHaveCount(0);
   VORGEMERKT.vorgemerkt = false;
@@ -337,7 +337,7 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   await hinweis.getByRole("button", { name: "Neu anmelden" }).click();
   await beiDerBank("Freigeben", "ok");
   await expect(meldung("Testbank verbunden, 1 neue Umsätze.")).toBeVisible();
-  // Ab dem Stand des letzten Abrufs, nicht ab dem ersten Tag; das Konto hat in der neuen Sitzung eine andere Kennung
+  // Sieben Tage vor dem gespeicherten Stand (oben drei Tage zurückgesetzt), nicht ab dem ersten Tag; das Konto hat in der neuen Sitzung eine andere Kennung
   expect(api.anfragen).toEqual(["POST /auth", "POST /sessions", "DELETE /sessions Testbank", ...abrufVon("giro", tag(-10), 2)]);
   expect(api.sitzungen().map((s) => s.id)).not.toContain(bisherige.id);
   expect(await umsaetzeInHaben(GIRO)).toEqual(gebucht(MIETE, RECHNUNG, OHNE_REFERENZ, neu, VORGEMERKT));
