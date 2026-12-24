@@ -102,8 +102,9 @@ const nachCode = (spalte: Column) => sql`${spalte} collate "C"`;
  * Haben vor Soll: Eine Umbuchung zwischen „Umsatzsteuer“ und „nicht fällig“ hat zwei gleich hohe Zeilen, deren Konten in SKR03
  * und SKR04 umgekehrt liegen. Danach das höhere Konto: Bei Erlösen und Steuer gehört es in beiden Rahmen zum höheren Satz, der
  * auch in den Nebenbüchern vorn steht (paidTaxShares). Zeilen, die in allen Spalten gleich sind, sind austauschbar, ohne die ID.
+ * Wer Journalzeilen selbst lädt und mit zahlungsAnteil aufteilt, sortiert ebenso, sonst liegt der Cent woanders als in der EÜR.
  */
-const zeilenfolge = (l: typeof schema.journalLines) => [
+export const zeilenfolge = (l: typeof schema.journalLines) => [
   asc(sql`${l.debit} > 0`),
   desc(nachCode(l.account)),
   asc(nachCode(l.taxCode)),

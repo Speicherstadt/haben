@@ -211,11 +211,23 @@ describe.skipIf(!testDatabaseUrl)("EÜR unabhängig von der Reihenfolge der Jour
     60_000,
   );
 
+  /** Ersetzt die Zeilen der einzigen Buchung: Konto, Soll, Haben, Steuerschlüssel, KOST1, KOST2, Gruppierung */
+  async function ersetzeZeilen(zeilen: readonly (readonly [string, number, number, string | null, string | null, string | null, number | null])[]) {
+    await u.sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const [entry] = await tx`select id from journal_entries`;
+      await tx`delete from journal_lines`;
+      for (const [account, debit, credit, taxCode, kost1, kost2, gruppierung] of zeilen)
+        await tx`insert into journal_lines (entry_id, account, debit, credit, tax_code, kost1, kost2, euer_gruppierung)
+          values (${entry!.id}, ${account}, ${debit}, ${credit}, ${taxCode}, ${kost1}, ${kost2}, ${gruppierung})`;
+    });
+  }
+
   // Je zwei Zeilen, die sich nur in einem Merkmal unterscheiden; bei der Gruppierung entscheidet es, welche Gruppe vorn steht
   it("lädt Zeilen, die sich nur in einem Merkmal unterscheiden, immer gleich", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
     await rechnung([{ netto: 10_000, satz: 1900, kost1Id: null }], "2026-03-01");
-    const zeilen = [
+    await ersetzeZeilen([
       ["8400", 0, 100, "USt19", null, null, null],
       ["8300", 0, 100, "USt19", null, null, null],
       ["8300", 0, 100, "USt7", null, null, null],
@@ -230,15 +242,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR unabhängig von der Reihenfolge der Jour
       ["8200", 0, 50, null, "B", null, 0],
       ["8200", 0, 100, null, "A", null, 1],
       ["8200", 0, 80, null, "B", null, 1],
-    ] as const;
-    await u.sql.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      const [entry] = await tx`select id from journal_entries`;
-      await tx`delete from journal_lines`;
-      for (const [account, debit, credit, taxCode, kost1, kost2, gruppierung] of zeilen)
-        await tx`insert into journal_lines (entry_id, account, debit, credit, tax_code, kost1, kost2, euer_gruppierung)
-          values (${entry!.id}, ${account}, ${debit}, ${credit}, ${taxCode}, ${kost1}, ${kost2}, ${gruppierung})`;
-    });
+    ]);
     const { buchungen } = await import("./euer-journal-buchungen.ts");
     const { db } = await import("../../db/index.ts");
     const geladen: unknown[][] = [];
@@ -249,6 +253,20 @@ describe.skipIf(!testDatabaseUrl)("EÜR unabhängig von der Reihenfolge der Jour
     // Zwölf Zeilen: Die vier der Gruppierung ergeben zwei
     expect(geladen[0]).toHaveLength(12);
     expect(geladen).toEqual(ORDNUNGEN.map(() => geladen[0]));
+  });
+
+  // Unter en_US.utf8 (Standard der Images und der CI) stünde „A_1“ vor „AB“. Mit Sortierregel C beweist der Test nichts
+  it("ordnet Kostenstellen nach Zeichencode, nicht nach der Sortierregel der Datenbank", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    await rechnung([{ netto: 10_000, satz: 1900, kost1Id: null }], "2026-03-01");
+    await ersetzeZeilen([
+      ["8400", 0, 100, "USt19", "A_1", null, null],
+      ["8400", 0, 100, "USt19", "AB", null, null],
+    ]);
+    const { buchungen } = await import("./euer-journal-buchungen.ts");
+    const { db } = await import("../../db/index.ts");
+    const zeilen = (await buchungen(db, undefined, true))[0]!.zeilen;
+    expect(zeilen.map((z) => z.kostenanteile![0]!.kost1)).toEqual(["AB", "A_1"]);
   });
 
   async function beleg(kontenrahmen: Kontenrahmen) {
