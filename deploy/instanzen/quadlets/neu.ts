@@ -11,7 +11,20 @@ import { APP_ROLLE, base64, CREATEUSER, einrichtungscode, hex, zuFirmen } from "
 import { caddyBlock, domainImCaddy, netzFuer } from "../proxy.ts";
 import { type NeuAngaben, pruefeAngaben } from "../pruefen.ts";
 import { neuesteVersion } from "../version.ts";
-import { BACKUP_ENV, bilder, dateiErsetzen, einheit, ENV, OHNE_FINTS, quadletDir, quadletInstanzen, timerDatei, timerDir } from "./ablage.ts";
+import {
+  BACKUP_ENV,
+  bilder,
+  caddyDatei,
+  caddyDerBasis,
+  dateiErsetzen,
+  einheit,
+  ENV,
+  OHNE_FINTS,
+  quadletDir,
+  quadletInstanzen,
+  timerDatei,
+  timerDir,
+} from "./ablage.ts";
 import { bilderLaden, namen, podman, pruefePodman, secretAnlegen, systemctl, unitsEinlesen, warnenOhneLinger } from "./podman.ts";
 import { proxyEintragen, proxyStarten, pruefeCaddy } from "./proxy.ts";
 import { rohSetzen } from "./umgebungsdatei.ts";
@@ -84,6 +97,10 @@ async function pruefeBasis(k: Kontext, a: NeuAngaben): Promise<void> {
   if (existsSync(dir)) abbrechen(`${dir} gibt es schon; nichts geändert.`);
   const andere = (await quadletInstanzen(k.basis)).find((i) => i.env.get("DOMAIN") === a.domain);
   if (andere) abbrechen(`Die Domain ${a.domain} gehört schon zur Instanz ${andere.name}.`);
+  if (!a.eigenerProxy && (await caddyDerBasis(k)) === null)
+    abbrechen(
+      `Der gemeinsame Caddy (${caddyDatei(k)}) gehört zu einer anderen Basis; nichts angelegt. Dort anlegen oder mit --eigener-proxy den Block selbst eintragen.`,
+    );
   const site = await domainImCaddy(k, a.domain, a.name);
   if (site) abbrechen(`Für ${a.domain} steht schon ein Eintrag im gemeinsamen Caddy (${site}); nichts angelegt.`);
   if (!a.eigenerProxy) await pruefeCaddy(k);

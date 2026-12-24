@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Instanz, instanzen } from "../instanzen.ts";
 import { abbrechen, type Kontext } from "../kontext.ts";
+import { proxyDir } from "../proxy.ts";
 import { rohWerte } from "./umgebungsdatei.ts";
 
 /** Einstellungen der App; HABEN_INSTANZ darin ordnet das Verzeichnis diesem Werkzeug zu */
@@ -27,6 +28,16 @@ export const timerDir = (k: Kontext) => join(konfiguration(k), "systemd", "user"
 export const containerDatei = (k: Kontext, name: string, dienst: Dienst) => join(quadletDir(k), `${einheit(name, dienst)}.container`);
 export const timerDatei = (k: Kontext, name: string) => join(timerDir(k), `${einheit(name, "backup")}.timer`);
 
+/** Die Unit des gemeinsamen Caddy; ihr Name ist je Benutzer nur einmal frei, auch bei mehreren Basen */
+export const caddyDatei = (k: Kontext) => join(quadletDir(k), "haben-proxy-caddy.container");
+
+/** Der Text dieser Unit; null, wenn sie das Caddyfile einer anderen Basis einhängt, undefined, wenn es sie nicht gibt */
+export async function caddyDerBasis(k: Kontext): Promise<string | null | undefined> {
+  if (!existsSync(caddyDatei(k))) return undefined;
+  const text = await readFile(caddyDatei(k), "utf8");
+  return text.includes(`\nVolume=${proxyDir(k)}/Caddyfile:`) ? text : null;
+}
+
 /** Nach Namen sortiert, wie instanzen() für Compose */
 export async function quadletInstanzen(basis: string): Promise<Instanz[]> {
   const eintraege = existsSync(basis) ? (await readdir(basis)).filter((n) => !n.startsWith(".")).sort() : [];
@@ -45,12 +56,11 @@ export async function quadletInstanzen(basis: string): Promise<Instanz[]> {
  * Compose oder Quadlets gilt für die ganze Basis: Ein gemeinsamer Caddy kann nicht zugleich in Netzen von Docker und
  * Podman hängen. undefined, solange es unter der Basis weder Instanz noch Caddy gibt.
  */
-export async function betriebsart(basis: string): Promise<"compose" | "quadlets" | undefined> {
-  const proxy = join(basis, "proxy");
-  if ((await quadletInstanzen(basis)).length > 0) return "quadlets";
-  // Vor dem Caddyfile: Neben Instanzen mit Compose kann in proxy/ auch ein eigener Caddy mit anderer Compose-Datei liegen
-  if (existsSync(join(proxy, "compose.yml")) || (await instanzen(basis)).length > 0) return "compose";
-  return existsSync(join(proxy, "Caddyfile")) ? "quadlets" : undefined;
+export async function betriebsart(k: Kontext): Promise<"compose" | "quadlets" | undefined> {
+  if ((await quadletInstanzen(k.basis)).length > 0) return "quadlets";
+  if (existsSync(join(proxyDir(k), "compose.yml")) || (await instanzen(k.basis)).length > 0) return "compose";
+  // Nicht am Caddyfile erkennen: In proxy/ kann auch ein eigener Caddy mit anderer Compose-Datei liegen
+  return (await caddyDerBasis(k)) ? "quadlets" : undefined;
 }
 
 export async function instanzMit(k: Kontext, name: string): Promise<Instanz> {

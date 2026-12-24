@@ -298,7 +298,7 @@ export async function main(args: string[], a: Abhaengigkeiten): Promise<number> 
       aus: werte.json ? a.fehler : a.aus,
       json: werte.json ? (wert) => a.aus(JSON.stringify({ schema: 1, ...wert })) : undefined,
     };
-    const art = await quadlets.betriebsart(k.basis);
+    const art = await quadlets.betriebsart(k);
     const mitQuadlets = art === "quadlets" || (art === undefined && werte.quadlets === true);
     if (befehl === "neu") {
       if (werte.quadlets && !mitQuadlets) abbrechen(`Unter ${k.basis} laufen Instanzen mit Docker Compose; für Quadlets eine andere --basis nehmen.`);

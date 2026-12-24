@@ -10,15 +10,13 @@ import { abbrechen, type Kontext } from "../kontext.ts";
 import { caddyDateien, netzFuer, proxyDir } from "../proxy.ts";
 import { pruefeName } from "../pruefen.ts";
 import { CADDY_IMAGE } from "../version.ts";
-import { dateiErsetzen, imageAus, quadletDir } from "./ablage.ts";
+import { caddyDatei, caddyDerBasis, dateiErsetzen, imageAus, quadletDir } from "./ablage.ts";
 import { bilderLaden, namen, podman, systemctl, unitsEinlesen } from "./podman.ts";
 import { lauf } from "./zustand.ts";
 
 const CADDY = "haben-proxy-caddy";
 const LOGS = `journalctl --user -u ${CADDY}`;
 export const CADDY_VOLL = `docker.io/library/${CADDY_IMAGE}`;
-
-export const caddyDatei = (k: Kontext) => join(quadletDir(k), `${CADDY}.container`);
 
 export function caddyUnit(dir: string, netze: string[], image: string): string {
   return `# Gemeinsamer Caddy für alle Instanzen von Haben, geschrieben von haben-instanzen.ts
@@ -49,9 +47,15 @@ async function netze(k: Kontext): Promise<string[]> {
   return sites.map((d) => netzFuer(d.slice(0, -".caddy".length))).filter((n) => existsSync(join(quadletDir(k), `${n}.network`)));
 }
 
-/** Das Image in der Unit des Caddy, undefined ohne gemeinsamen Caddy */
+/** Das Image in der Unit des Caddy, undefined ohne gemeinsamen Caddy dieser Basis */
 export async function caddyImage(k: Kontext): Promise<string | undefined> {
-  return existsSync(caddyDatei(k)) ? imageAus(await readFile(caddyDatei(k), "utf8")) : undefined;
+  return imageAus((await caddyDerBasis(k)) ?? "");
+}
+
+/** Tauscht in der vorhandenen Unit nur Image und Netze der Instanzen, der Rest bleibt (etwa ein von Hand geänderter Port) */
+function unitAnpassen(text: string, netze: string[], image: string): string {
+  const zeilen = text.split("\n").filter((z) => !/^Network=haben-proxy-[a-z0-9-]+\.network$/.test(z));
+  return zeilen.flatMap((z) => (z.startsWith("Image=") ? [`Image=${image}`, ...netze.map((n) => `Network=${n}.network`)] : [z])).join("\n");
 }
 
 /** Die Unit gibt es je Benutzer nur einmal: Eine zweite Basis nähme den Instanzen der ersten ihren Caddy */
@@ -63,7 +67,10 @@ export async function pruefeCaddy(k: Kontext): Promise<void> {
 
 async function unitSchreiben(k: Kontext, image?: string): Promise<string[]> {
   const liste = await netze(k);
-  await dateiErsetzen(caddyDatei(k), caddyUnit(proxyDir(k), liste, image ?? (await caddyImage(k)) ?? CADDY_VOLL));
+  const vorhanden = await caddyDerBasis(k);
+  if (vorhanden === null) abbrechen(`${caddyDatei(k)} gehört zu einer anderen Basis; die Unit bleibt, wie sie ist.`);
+  const neu = image ?? (await caddyImage(k)) ?? CADDY_VOLL;
+  await dateiErsetzen(caddyDatei(k), vorhanden === undefined ? caddyUnit(proxyDir(k), liste, neu) : unitAnpassen(vorhanden, liste, neu));
   return liste;
 }
 
@@ -114,17 +121,24 @@ export async function proxyEntfernen(k: Kontext, name: string): Promise<void> {
   const amCaddy = existsSync(eintrag);
   if (!amCaddy && !existsSync(unit) && !(await namen(k, "network")).has(netz))
     abbrechen(`Weder ein Eintrag im gemeinsamen Caddy noch das Netz ${netz}: ${name} ist schon entfernt.`);
+  const inhalt = amCaddy ? await readFile(eintrag, "utf8") : "";
   await rm(eintrag, { force: true });
   await rm(unit, { force: true });
-  if (amCaddy) await unitSchreiben(k);
-  await unitsEinlesen(k);
-  if (amCaddy && (await lauf(k, CADDY)) === "laeuft") {
-    if ((await neuLesen(k)).code !== 0) abbrechen(`Der gemeinsame Caddy hat sites/ nicht neu eingelesen; siehe: ${LOGS}. Danach erneut: entfernen ${name}`);
-    await podman(k, ["network", "disconnect", netz, CADDY]);
+  try {
+    if (amCaddy) await unitSchreiben(k);
+    await unitsEinlesen(k);
+    if (amCaddy && (await lauf(k, CADDY)) === "laeuft") {
+      if ((await neuLesen(k)).code !== 0) abbrechen(`Der gemeinsame Caddy hat sites/ nicht neu eingelesen; siehe: ${LOGS}. Danach erneut: entfernen ${name}`);
+      await podman(k, ["network", "disconnect", netz, CADDY]);
+    }
+  } catch (error) {
+    // Am Eintrag erkennt entfernen beim nächsten Mal, dass der Caddy noch in diesem Netz hängt
+    if (amCaddy) await writeFile(eintrag, inhalt);
+    throw error;
   }
   await systemctl(k, ["stop", `${netz}-network`]);
   if ((await namen(k, "network")).has(netz) && (await podman(k, ["network", "rm", netz])).code !== 0)
-    abbrechen(`Das Netz ${netz} ließ sich nicht entfernen; hängt noch ein eigener Proxy darin? Danach erneut: entfernen ${name}`);
+    abbrechen(`Das Netz ${netz} ließ sich nicht entfernen; hängt noch ein eigener Proxy darin? Danach: podman network rm ${netz}`);
   k.aus(`${name}: ${amCaddy ? "Eintrag im gemeinsamen Caddy und " : ""}Netz ${netz} entfernt.`);
 }
 
