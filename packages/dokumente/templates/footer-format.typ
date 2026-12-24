@@ -38,7 +38,34 @@
   marken
 }
 
+// Das breiteste Stück einer Zeile, das nicht umbrechen soll: ein Wort, mit `iban` auch eine IBAN samt „IBAN“ davor. Gemessen
+// mit den echten Leerzeichen, ein geschütztes ist in manchen Schriften schmaler.
+#let iban-muster = regex("(?:IBAN:? )?[A-Z]{2}\\d{2}(?: [0-9A-Z]{4})+(?: [0-9A-Z]{1,3})?")
+#let laengstes-stueck(laeufe, run-style, iban: false) = {
+  let inhalt = laeufe.map(run => run.text).join("")
+  let je-zeichen = laeufe.map(run => run.text.clusters().map(_ => run)).flatten()
+  // Ein kombinierendes Zeichen hinter einem Leerzeichen gehört zu ihm, im einzelnen Wort zählt es für sich: darum begrenzt wie in
+  // footer-wrap
+  let von(i) = calc.min(i, je-zeichen.len())
+  let breite(anfang, zeichen) = schnitt-breite(zeichen, je-zeichen.slice(von(anfang), von(anfang + zeichen.len())), run-style)
+  let stelle = 0
+  let laengstes = 0pt
+  for wort in inhalt.split(" ") {
+    let zeichen = wort.clusters()
+    laengstes = calc.max(laengstes, breite(stelle, zeichen))
+    stelle += zeichen.len() + 1
+  }
+  if iban {
+    for treffer in inhalt.matches(iban-muster) {
+      laengstes = calc.max(laengstes, breite(inhalt.slice(0, treffer.start).clusters().len(), treffer.text.clusters()))
+    }
+  }
+  laengstes
+}
+
 #let footer-wrap(runs, breite, run-style) = {
+  // Passt jedes Wort, braucht es keine Umbruchstellen. Das spart viel Zeit, wenn der Fuß viele Breiten probiert (#1649).
+  if laengstes-stueck(runs, run-style) <= breite { return runs.map(run => run-style(run, run.text)).join() }
   let je-zeichen = runs.map(run => run.text.clusters().map(_ => run)).flatten()
   let marken = ()
   let wortanfang = 0
@@ -74,7 +101,7 @@
 #let zeilenbreite(laeufe, run-style) = measure(laeufe.map(run => run-style(run, text(run.text))).join()).width
 
 // Die Beschriftung bekommt höchstens die Hälfte der Spalte, außer die Werte brauchen ihre nicht
-#let footer-layout-col(zeilen, breite, run-style) = context {
+#let footer-layout-col(zeilen, breite, run-style) = {
   let normal(runs) = footer-wrap(runs, breite, run-style)
   let labels = zeilen.filter(zeile => "label" in zeile)
   if labels.len() == 0 {
@@ -94,31 +121,6 @@
     }).flatten()
     grid(columns: (label-breite, wert-breite), column-gutter: abstand, row-gutter: 0.45em, align: top + left, ..zellen)
   }
-}
-
-// Das breiteste Stück einer Zeile, das nicht umbrechen soll: ein Wort, mit `iban` auch eine IBAN samt „IBAN“ davor. Gemessen
-// mit den echten Leerzeichen, ein geschütztes ist in manchen Schriften schmaler.
-#let iban-muster = regex("(?:IBAN:? )?[A-Z]{2}\\d{2}(?: [0-9A-Z]{4})+(?: [0-9A-Z]{1,3})?")
-#let laengstes-stueck(laeufe, run-style, iban: false) = {
-  let inhalt = laeufe.map(run => run.text).join("")
-  let je-zeichen = laeufe.map(run => run.text.clusters().map(_ => run)).flatten()
-  // Ein kombinierendes Zeichen hinter einem Leerzeichen gehört zu ihm, im einzelnen Wort zählt es für sich: darum begrenzt wie in
-  // footer-wrap
-  let von(i) = calc.min(i, je-zeichen.len())
-  let breite(anfang, zeichen) = schnitt-breite(zeichen, je-zeichen.slice(von(anfang), von(anfang + zeichen.len())), run-style)
-  let stelle = 0
-  let laengstes = 0pt
-  for wort in inhalt.split(" ") {
-    let zeichen = wort.clusters()
-    laengstes = calc.max(laengstes, breite(stelle, zeichen))
-    stelle += zeichen.len() + 1
-  }
-  if iban {
-    for treffer in inhalt.matches(iban-muster) {
-      laengstes = calc.max(laengstes, breite(inhalt.slice(0, treffer.start).clusters().len(), treffer.text.clusters()))
-    }
-  }
-  laengstes
 }
 
 // Wie breit eine Fußspalte sein müsste (#1649): damit kein Wort getrennt wird, damit auch keine IBAN umbricht, damit keine Zeile
@@ -153,26 +155,44 @@
   mit(klein)
 }
 
+// Macht den Fuß so niedrig, wie der Platz es zulässt: Die höchste Spalte bekommt immer wieder gerade so viel Breite, dass sie eine
+// Zeile niedriger wird. Reicht der Rest dafür nicht mehr, ist Schluss.
+#let niedrigster-fuss(breiten, platz, hoehe) = {
+  let hoehen = breiten.enumerate().map(((i, breite)) => hoehe(i, breite))
+  while true {
+    let i = hoehen.position(h => h == calc.max(..hoehen))
+    let niedriger(breite) = hoehe(i, breite) < hoehen.at(i) - 0.1pt
+    let (klein, gross) = (breiten.at(i), breiten.at(i) + platz - breiten.sum())
+    if not niedriger(gross) { return (breiten: breiten, hoehe: hoehen.at(i)) }
+    while gross - klein > 1pt {
+      let mitte = (klein + gross) / 2
+      if niedriger(mitte) { gross = mitte } else { klein = mitte }
+    }
+    breiten.at(i) = gross
+    hoehen.at(i) = hoehe(i, gross)
+  }
+}
+
 // Breite jeder Fußspalte nach ihrem Inhalt, keine schmaler als 25 mm. Passt überall alles, sind sie gleich breit; sonst geben
-// die anderen ab, was sie übrig haben. Reicht der Platz nicht für jede Zeile, gewinnt die Verteilung mit dem niedrigsten Fuß,
-// bei gleicher Höhe die mit ganzer IBAN. Ein Wort wird nur getrennt, wenn nicht einmal die Wörter nebeneinander passen.
+// die anderen ab, was sie übrig haben. Reicht der Platz nicht für jede Zeile, wird der Fuß so niedrig wie möglich. Eine IBAN
+// bleibt dabei ganz, solange er nicht höher wird als mit gleich breiten Spalten. Passen nicht einmal die Wörter nebeneinander,
+// wird nur eins getrennt, das auch in gleich breite Spalten nicht passt.
 #let spaltenbreiten(spalten, platz, run-style) = {
-  let mindestens = calc.min(25mm.to-absolute(), platz / spalten.len())
+  let gleich = platz / spalten.len()
+  let mindestens = calc.min(25mm.to-absolute(), gleich)
   let bedarf = spalten.map(zeilen => spaltenbedarf(zeilen, run-style))
   let (wort, iban, zeile) = ("wort", "iban", "zeile").map(art => bedarf.map(b => calc.max(mindestens, b.at(art))))
-  let offen = spalten.map(_ => platz)
-  if wort.sum() > platz { return gleichmaessig(platz, spalten.map(_ => mindestens), wort) }
-  if zeile.sum() <= platz { return gleichmaessig(platz, zeile, offen) }
-  let hoehe(breiten) = calc.max(..spalten.zip(breiten).map(((zeilen, b)) => measure(block(width: b, footer-layout-col(zeilen, b, run-style))).height))
-  let beste = none
-  for unten in (iban, wort).filter(unten => unten.sum() <= platz) {
-    for oben in (zeile, offen) {
-      let breiten = gleichmaessig(platz, unten, oben)
-      let h = hoehe(breiten)
-      if beste == none or h < beste.hoehe - 0.1pt { beste = (hoehe: h, breiten: breiten) }
-    }
+  if zeile.sum() <= platz { return gleichmaessig(platz, zeile, spalten.map(_ => platz)) }
+  let hoehe(i, breite) = measure(block(width: breite, footer-layout-col(spalten.at(i), breite, run-style))).height
+  let verteilen(unten) = {
+    let fuss = niedrigster-fuss(unten, platz, hoehe)
+    (..fuss, breiten: gleichmaessig(platz, fuss.breiten, fuss.breiten.zip(zeile).map(((breite, z)) => calc.max(breite, z))))
   }
-  beste.breiten
+  if iban.sum() <= platz {
+    let fuss = verteilen(iban)
+    if fuss.hoehe <= calc.max(..range(spalten.len()).map(i => hoehe(i, gleich))) + 0.1pt { return fuss.breiten }
+  }
+  verteilen(if wort.sum() <= platz { wort } else { wort.map(breite => calc.min(breite, gleich)) }).breiten
 }
 
 // Die Spalten des Fußes nebeneinander: eigene (footerRows, footerFormatted) oder die automatischen (footer), dazu die

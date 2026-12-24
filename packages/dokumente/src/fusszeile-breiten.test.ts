@@ -166,7 +166,7 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
         expect(zeilen(fuss[1]!)).toEqual(["BANK", `Geschäftskonto Commerzbank, IBAN ${IBAN}`]);
       });
 
-      it("GmbH mit drei Spalten und den Registerangaben als vierter: kein Wort getrennt, keine Spalte unter der Mindestbreite", () => {
+      it("GmbH mit drei Spalten und den Registerangaben als vierter: kein Wort getrennt, die IBAN in einer Zeile", () => {
         const fuss = spalten(
           setzen(
             layout,
@@ -180,7 +180,7 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
         );
         pruefeSatz(fuss);
         expect(zeilen(fuss[0]!)).toContain("rechnung@mustermann.example");
-        expect(zeilen(fuss[2]!)).toContain("Steuernummer 13/345/67890");
+        expect(zeilen(fuss[1]!)).toContain(`IBAN ${IBAN}`);
         expect(fuss[3]!.woerter.map((wort) => wort.text)).toContain("Charlottenburg,");
       });
 
@@ -300,17 +300,65 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     expect(zeilen(fuss[0]!)).toEqual(["Umsatzsteuer-Identnummer: DE123456789"]);
   });
 
-  it("macht den Fuß einer GmbH nicht höher, um die IBAN zusammenzuhalten", () => {
-    // Gleich breit wären es fünf Zeilen, mit ganzer IBAN sieben: „HRB 123456 B“ und die Geschäftsführung brächen öfter um
+  /** Zeilen je Spalte im Fuß einer GmbH mit den Standardspalten und den Registerangaben als vierter */
+  const gmbhFuss = (seller: Seller, font: LetterheadOptions["font"]) => {
     const eigene = DEFAULT_FOOTER_COLUMNS.map((spalte) => spalte.replace("{firma}", "FIRMA"));
-    const fuss = spalten(rechnung({ id: "modern" }, optionen(eigene, { legalPosition: "spalte" }), gmbhSeller), [
+    const fuss = spalten(rechnung({ id: "modern" }, optionen(eigene, { legalPosition: "spalte", font }), seller), [
       "FIRMA",
       "Commerzbank",
       "Steuernummer",
       "Sitz",
     ]);
     pruefeSatz(fuss);
-    expect(Math.max(...fuss.map((spalte) => zeilen(spalte).length))).toBe(5);
+    return fuss.map(zeilen);
+  };
+  const hoehe = (fuss: string[][]) => Math.max(...fuss.map((spalte) => spalte.length));
+
+  it("macht den Fuß einer GmbH nicht höher als mit gleich breiten Spalten, auch neben einer langen E-Mail-Adresse", () => {
+    const email = "buchhaltung@mustermann-gartenbau.example";
+    const fuss = gmbhFuss({ ...gmbhSeller, email }, "plex-sans");
+    expect(fuss[0]).toContain(email);
+    expect(hoehe(fuss)).toBe(5);
+  });
+
+  it("trennt keine IBAN, nur damit der Fuß niedriger wird als mit gleich breiten Spalten", () => {
+    // In dieser Schrift ginge es mit vier Zeilen, dann bräche die IBAN um
+    const fuss = gmbhFuss(gmbhSeller, "source-sans");
+    expect(fuss[1]).toContain(`IBAN ${IBAN}`);
+    expect(hoehe(fuss)).toBe(5);
+  });
+
+  it("hält eine IBAN nur zusammen, wenn der Fuß dadurch nicht höher wird", () => {
+    const fuss = (text: string) =>
+      spalten(rechnung(undefined, optionen([`EINS\n${text}`, "ZWEI\nIBAN {iban}", `DREI\n${text}`, `VIER\n${text}`])), ["EINS", "ZWEI", "DREI", "VIER"]).map(
+        zeilen,
+      );
+    const kurz = fuss("Bitte geben Sie bei jeder Zahlung immer die");
+    expect([hoehe(kurz), kurz[1]]).toEqual([3, ["ZWEI", `IBAN ${IBAN}`]]);
+    const lang = fuss("Bitte geben Sie bei jeder Zahlung immer die Rechnungsnummer");
+    expect([hoehe(lang), lang[1]!.length]).toEqual([3, 3]);
+  });
+
+  it("Passen nicht einmal die Wörter nebeneinander, bleibt der Fuß trotzdem niedrig", () => {
+    const web = "https://www.mustermann-consulting.example/kontakt/rechnungen";
+    const agb = "Es gelten unsere Allgemeinen Geschäftsbedingungen, zuletzt geändert am 1. Januar 2026, einsehbar auf unserer Website";
+    const seller = { ...sampleSeller, email: "buchhaltung@mustermann-gartenbau.example" };
+    const spaltenTexte = ["EINS\n{strasse}\n{plz} {ort}", `ZWEI\n{telefon}\n${web}`, "DREI\n{bank}\nIBAN {iban}\n{email}", `VIER\n{steuernummer}\n${agb}`];
+    const fuss = spalten(rechnung(undefined, optionen(spaltenTexte), seller), ["EINS", "ZWEI", "DREI", "VIER"]);
+    pruefeSatz(fuss);
+    expect(hoehe(fuss.map(zeilen))).toBeLessThanOrEqual(6);
+    expect(zeilen(fuss[0]!)).toEqual(["EINS", "Lindenstraße 12", "10969 Berlin"]);
+  });
+
+  it("setzt den Beleg auch, wenn eine Spalte erst mit ihrer ganzen Zeile niedriger wird", () => {
+    const text = "Bitte geben Sie bei jeder Zahlung immer";
+    const fuss = spalten(rechnung(undefined, optionen([`EINS\n${text}`, "ZWEI\nGeschäftskonto Commerzbank, IBAN {iban}", `DREI\n${text}`])), [
+      "EINS",
+      "ZWEI",
+      "DREI",
+    ]);
+    pruefeSatz(fuss);
+    expect(zeilen(fuss[1]!)).toEqual(["ZWEI", `Geschäftskonto Commerzbank, IBAN ${IBAN}`]);
   });
 
   it("setzt den Beleg auch, wenn auf ein Leerzeichen ein kombinierendes Zeichen folgt", () => {
