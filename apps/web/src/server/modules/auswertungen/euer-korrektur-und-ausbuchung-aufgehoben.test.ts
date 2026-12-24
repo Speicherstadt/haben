@@ -42,6 +42,30 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrec
     expect(await einnahmen()).toEqual(await gemeldet());
   });
 
+  // Die Berichtigung bei Soll entsteht 2026 und darf mit der Aufhebung nicht in das Jahr der ersten Zahlung rutschen
+  it.each(VERSTEUERUNG)("%s: Zuordnung aus dem Vorjahr zum Tag der Zahlung aufgehoben: im Vorjahr keine Einnahmen", async (versteuerung) => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung });
+    const id = await rechnung(undefined, "2025-11-01");
+    const umsatz = await zahle(id, 115_000, "2025-12-12");
+    const korrekturId = await korrektur(id, "2026-01-05");
+    await verrechne(id, korrekturId, 10_700, "2026-01-10");
+    await ausbuchen("skonto", id, 4_000, "2026-01-15");
+    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${umsatz} and reverses_id is null`;
+    await u.bank.reverseAllocation(actor, zuordnung!.id, "2025-12-12");
+    expect([await einnahmen(2025), await einnahmen(2026)]).toEqual([{}, {}]);
+  });
+
+  it.each(VERSTEUERUNG)("%s: 2026 bezahlt, Skonto danach zum Vorjahr gebucht: im Vorjahr keine Einnahmen", async (versteuerung) => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung });
+    const id = await rechnung(undefined, "2025-11-01");
+    const korrekturId = await korrektur(id, "2025-11-10");
+    await zahle(id, 115_000, "2026-01-05");
+    await verrechne(id, korrekturId, 10_700, "2026-01-10");
+    await ausbuchen("skonto", id, 4_000, "2025-12-15");
+    expect(await einnahmen(2025)).toEqual({});
+    expect(await einnahmen(2026)).toMatchObject(versteuerung === "soll" ? { einnahmenSteuerpflichtig: 96_639, vereinnahmteUst: 18_361 } : {});
+  });
+
   // Mit 50,00 € bleibt nach der Korrektur ein Rest zu 7 %, und die Ausbuchung trägt beide Sätze
   it.each([10_000, 5_000])("Soll: Ausbuchung aufgehoben, Rechnung mit Korrektur über %i Cent storniert und erstattet: keine Einnahmen", async (netto) => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });

@@ -67,6 +67,7 @@ const buchung = (id: string, position: number, betrag: number, konto = "1200", r
 const verrechnung = (id: string, position: number, betrag: number, korrektur: Zeile[]): Verrechnung => ({
   id,
   gegen: "korrektur",
+  date: "2026-01-03",
   position,
   kontenrahmen: "SKR03",
   zeilen: korrektur,

@@ -151,14 +151,17 @@ export function dazu(nach: EuerAusJournal, von: EuerAusJournal, vorzeichen: 1 | 
 
 /** Der unbezahlte Teil der stornierten `rechnung`, wie er an einer Position im Audit-Log war; ohne ihre Zahlungen nichts */
 function unbezahltBei(l: EuerLauf, id: string, rechnung: Ursprung, kontenrahmen: Kontenrahmen): ((position: number) => RechnungsVerrechnung) | undefined {
-  const { anteile } = rechnung;
-  if (!anteile?.size) return undefined;
-  const stelle = new Map([...(l.ausgleicheVon.get(id) ?? []), ...(l.verrechnungenVon.get(id) ?? [])].map((e) => [e.id, e.position ?? 0]));
-  return (position) =>
-    imKontenrahmen(
-      kontenrahmen,
-      unbezahlterTeil(rechnung, anteile, (buchung) => stelle.get(buchung)! < position),
-    );
+  if (!rechnung.anteile?.size) return undefined;
+  const { kontenrahmen: kr, zeilen, gesamt } = rechnung;
+  const verrechnungen = (l.verrechnungenVon.get(id) ?? []).map((v) => imKontenrahmen(kr, v));
+  // Was erst nach der Erstattung gebucht ist, ändert sie nicht mehr
+  return (position) => {
+    const davor = <T extends { position?: number }>(liste: readonly T[]) => liste.filter((e) => (e.position ?? 0) < position);
+    const kosten: Rechnungskosten | undefined = rechnung.kosten && new Map();
+    const umstaende = { verrechnungen: davor(verrechnungen), kosten, korrektur: l.korrekturVon.get(id) };
+    const anteile = rechnungsAnteile(kr, zeilen, gesamt, davor(l.ausgleicheVon.get(id) ?? []), umstaende);
+    return imKontenrahmen(kontenrahmen, unbezahlterTeil({ ...rechnung, kosten }, anteile));
+  };
 }
 
 /**
