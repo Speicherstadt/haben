@@ -1,3 +1,4 @@
+import { inCents } from "@haben/core";
 import { z } from "zod";
 import { auszugAnlegenSchema, auszugDateiProblem, auszugEinliefern, auszugKonto, auszugMitKonto } from "../bank/index.ts";
 import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
@@ -54,11 +55,11 @@ export const bankStatementSchema = z
     periodFrom: isoDate,
     periodTo: isoDate,
     number: z.string().describe("Nummer des Auszugs; leer ohne Nummer"),
-    openingBalance: z.number().int().nullable().describe(`Anfangssaldo. ${CENTS}`),
-    closingBalance: z.number().int().nullable().describe(`Endsaldo. ${CENTS}`),
+    openingBalance: inCents(z.number().int()).nullable().describe(`Anfangssaldo. ${CENTS}`),
+    closingBalance: inCents(z.number().int()).nullable().describe(`Endsaldo. ${CENTS}`),
     locked: z.boolean().describe("false: Entwurf; true: in Haben festgeschrieben"),
     createdAt: timestamp,
-    url: z.string().describe("Die Kontoauszüge dieses Kontos in Haben; dort werden Umsätze gewählt und der Auszug festgeschrieben"),
+    url: z.url().describe("Die Kontoauszüge dieses Kontos in Haben; dort werden Umsätze gewählt und der Auszug festgeschrieben"),
   })
   .register(responseSchemas, { id: "BankStatement" });
 
@@ -77,11 +78,11 @@ async function statementOut(id: string, baseUrl: string): Promise<z.output<typeo
 async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   const input = validate(uploadSchema, request.body);
   if ("failure" in input) return input.failure;
-  const { datei, iban, bankAccountId, openingBalance, closingBalance, ...zeitraum } = input.data;
+  const { datei, iban, bankAccountId, openingBalance, closingBalance, ...eingabe } = input.data;
   const konto = await auszugKonto(iban !== undefined ? { iban } : { bankAccountId: bankAccountId! });
   if (!konto) return notFound(ACCOUNT_NOT_FOUND);
   const angaben = validate(auszugAnlegenSchema, {
-    ...zeitraum,
+    ...eingabe,
     bankAccountId: konto.id,
     openingBalance: cents(openingBalance),
     closingBalance: cents(closingBalance),
@@ -111,7 +112,7 @@ export const STATEMENT_ROUTES: ApiRoute[] = [
     summary: "Kontoauszug hochladen",
     description:
       "Legt den Kontoauszug der Bank als Entwurf an, wie das Hochladen unter Bank › Kontoauszüge, mit denselben Prüfungen. Der Entwurf beginnt ohne Umsätze: " +
-      "Haben schlägt sie beim Öffnen vor, auch die erst später abgerufenen. Umsätze wählen, Festschreiben, Stornieren, Ändern und Löschen gehen nur in Haben. " +
+      "Öffnest du ihn in Haben, sind die Umsätze im Zeitraum vorgewählt, auch die erst später abgerufenen; gespeichert sind sie erst mit dem Speichern dort. Umsätze wählen, Festschreiben, Stornieren, Ändern und Löschen gehen nur in Haben. " +
       "Dieselbe Datei noch einmal gibt den vorhandenen Auszug unverändert mit 200 zurück, auch wenn er inzwischen festgeschrieben ist; " +
       "ein storniertes Exemplar zählt nicht.",
     requestBody: "BankStatementUpload",

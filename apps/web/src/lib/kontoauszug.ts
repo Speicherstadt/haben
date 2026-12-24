@@ -21,6 +21,15 @@ export function vorgaengerEnde<T extends Zeitraum & { id: string; closingBalance
   return davor?.closingBalance ?? null;
 }
 
+/**
+ * Ob ein Umsatz angehakt ist, solange die Person ihn nicht selbst an- oder abgewählt hat: am neuen Auszug die Vorauswahl
+ * aus dem Zeitraum, am Entwurf der gespeicherte Stand. Ein Entwurf ohne Umsätze, wie ihn die REST-API anlegt (#3867),
+ * bekommt die Vorauswahl wie ein neuer; so sind auch die Umsätze dabei, die erst nach dem Hochladen abgerufen wurden.
+ */
+export function auszugVorauswahl(auszug: { transactionIds: readonly string[] } | null, kandidat: { id: string; vorgewaehlt: boolean }): boolean {
+  return auszug && auszug.transactionIds.length > 0 ? auszug.transactionIds.includes(kandidat.id) : kandidat.vorgewaehlt;
+}
+
 const mitVorzeichen = (cent: number) => `${cent > 0 ? "+" : "−"}${formatEuro(Math.abs(cent))}`;
 
 /** Sätze zur Saldenprüfung; leer, wenn alles aufgeht oder Angaben fehlen */
