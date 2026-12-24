@@ -1,5 +1,5 @@
 {
-  "id": "d1d9e6f8-8016-4ac3-a918-9f7a36659874",
+  "id": "575f7580-a42e-419d-b687-ff254e0f40ea",
   "prevId": "7a47c90d-00dc-4be2-a349-bbe1dcb6bb30",
   "version": "7",
   "dialect": "postgresql",
@@ -2323,12 +2323,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "lexoffice_id": {
-          "name": "lexoffice_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -2390,13 +2384,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "sevdesk_id"
-          ]
-        },
-        "articles_lexoffice_id_unique": {
-          "name": "articles_lexoffice_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "lexoffice_id"
           ]
         }
       },
@@ -5561,6 +5548,18 @@
           "notNull": true,
           "default": 1
         },
+        "erste_voranmeldung": {
+          "name": "erste_voranmeldung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "erste_jahreserklaerung": {
+          "name": "erste_jahreserklaerung",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "ohne_vorsteuerabzug": {
           "name": "ohne_vorsteuerabzug",
           "type": "boolean",
@@ -5916,6 +5915,14 @@
         "company_wirtschaftsjahr_beginn": {
           "name": "company_wirtschaftsjahr_beginn",
           "value": "\"company\".\"wirtschaftsjahr_beginn\" between 1 and 12"
+        },
+        "company_erste_voranmeldung": {
+          "name": "company_erste_voranmeldung",
+          "value": "\"company\".\"erste_voranmeldung\" ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'"
+        },
+        "company_erste_jahreserklaerung": {
+          "name": "company_erste_jahreserklaerung",
+          "value": "\"company\".\"erste_jahreserklaerung\" between 2000 and 2099"
         },
         "company_mindestbestand": {
           "name": "company_mindestbestand",

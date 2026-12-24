@@ -112,7 +112,7 @@ export async function einheitenUebernehmen(tx: Tx, units: readonly unknown[]): P
   }
 }
 
-// lexofficeId erst ab Formatversion 38 (#1910)
+// lexofficeId erst ab Formatversion 39 (#1910)
 const herkunftArtikel = z.object({ sevdeskId: z.string().max(100).nullable(), lexofficeId: z.string().max(100).nullable().default(null) });
 
 export async function artikelUebernehmen(tx: Tx, articles: readonly unknown[]): Promise<void> {
