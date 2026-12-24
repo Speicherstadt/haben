@@ -108,6 +108,8 @@ const umsaetze = (store: string) =>
     ...(await sql`select t.bank_reference as ref, t.amount from bank_transactions t join bank_accounts a on a.id = t.bank_account_id
       where a.provider = ${store} order by t.booking_date, t.bank_reference`),
   ]);
+/** Je Zugang der letzte Abruf; jeder gelungene setzt ihn neu, auch einer ohne Anfrage */
+const letzteAbrufe = () => mitDatenbank(async (sql) => [...(await sql`select store, last_sync_at from store_connections order by store`)]);
 const berichte = (store: string) => mitDatenbank(async (sql) => (await sql`select part from store_reports where store = ${store}`).length);
 
 const abschnitt = () => page.locator("details", { has: page.getByRole("heading", { name: "Google Play und App Store" }) });
@@ -232,9 +234,11 @@ for (const s of STORES) {
 
   test(`${name}: Der nächste Monatsbericht kommt dazu, der erste nicht noch einmal`, async () => {
     s.neuerBericht();
-    await abrufen(name, `1 neue Berichte im Archiv. 1 neue Umsätze in ${name}.`);
+    const gefragt = await abrufen(name, `1 neue Berichte im Archiv. 1 neue Umsätze in ${name}.`);
+    expect(gefragt).toEqual(store === "googleplay" ? erwarteteAnfragen.googleplay(3, [VORMONAT]) : erwarteteAnfragen.appstore([VORMONAT]));
     expect(await umsaetze(store)).toEqual([erster, zweiter]);
-    await abrufen(name, `Keine neuen Berichte. 0 neue Umsätze in ${name}.`);
+    const nochmal = await abrufen(name, `Keine neuen Berichte. 0 neue Umsätze in ${name}.`);
+    expect(nochmal).toEqual(store === "googleplay" ? erwarteteAnfragen.googleplay(3, []) : []);
     expect(await umsaetze(store)).toEqual([erster, zweiter]);
     expect(await berichte(store)).toBe(2);
   });
@@ -243,9 +247,13 @@ for (const s of STORES) {
 test("Alle abrufen unter Verbindungen fragt die Stores nicht, sie haben am Konto keinen Abruf", async () => {
   await gehe(page, "/einstellungen?bereich=bank");
   await expect(abschnitt().locator("summary")).toContainText("Google Play verbunden · App Store verbunden");
+  // Der App Store hätte hier nichts zu fragen, beide Monate liegen schon im Archiv: Einen Abruf zeigt nur seine Zeit am Zugang
+  const vorher = await letzteAbrufe();
+  expect(vorher).toHaveLength(2);
   anfragen.length = 0;
   await mitServerAufrufen(page, () => page.getByRole("button", { name: "Alle abrufen" }).click(), { keinerNoetig: true });
   expect(anfragen).toEqual([]);
+  expect(await letzteAbrufe()).toEqual(vorher);
 });
 
 test("App Store: Zugang entfernen und ab demselben Monat neu eintragen legt nichts doppelt an, Google Play bleibt verbunden", async () => {

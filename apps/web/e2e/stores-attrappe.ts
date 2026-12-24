@@ -156,7 +156,10 @@ function googleSpeicher(url: URL, anmeldung: string): Antwort {
     const namen = [...bucket.keys()].filter((name) => name.startsWith(url.searchParams.get("prefix") ?? "")).sort();
     const seite = Number(url.searchParams.get("pageToken") ?? 0);
     const items = namen.slice(seite, seite + 1).map((name) => ({ name, size: String(bucket.get(name)!.length) }));
-    return { status: 200, inhalt: { items, ...(seite + 1 < namen.length ? { nextPageToken: String(seite + 1) } : {}) } };
+    // Annahme, nicht am Original geprüft: Cloud Storage nennt nextPageToken nur, wenn `fields` es anfragt oder fehlt. Haben
+    // fragt es ausdrücklich an (googleplay.ts); ließe es das weg, endete die Liste hier nach der ersten Seite
+    const weiter = seite + 1 < namen.length && (url.searchParams.get("fields") ?? "nextPageToken").includes("nextPageToken");
+    return { status: 200, inhalt: { items, ...(weiter ? { nextPageToken: String(seite + 1) } : {}) } };
   }
   const datei = bucket.get(decodeURIComponent(url.pathname.slice(liste.length + 1)));
   if (!datei || url.searchParams.get("alt") !== "media") return fehler(404, "No such object");
