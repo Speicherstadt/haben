@@ -101,7 +101,7 @@ function ZustimmungsSeite() {
             <li>Buchen, Festschreiben, Versenden und Senden an ELSTER bleiben bei dir in Haben.</li>
             <li>Jeder Aufruf steht unter Einstellungen › KI-Assistenten und API; dort kannst du die Verbindung jederzeit widerrufen.</li>
           </ul>
-          {!ansicht.fresh && <p>Zum Zulassen melde dich bitte erneut an; danach kommst du hierher zurück.</p>}
+          {!ansicht.fresh && <p>Zum Zulassen melde dich bitte erneut an; danach kommst du hierher zurück und kannst auch Entwürfe erlauben.</p>}
           <div className="actions">
             <button type="button" className="btn" onClick={() => void entscheiden(false)} disabled={busy}>
               Ablehnen
@@ -140,7 +140,7 @@ function ZustimmungsSeite() {
 function ZusatzRechte({ entwuerfe, busy, onEntwuerfe }: { entwuerfe: boolean; busy: boolean; onEntwuerfe: (an: boolean) => void }) {
   return (
     <fieldset className="fieldset-plain">
-      <legend>Zusätzlich erlauben</legend>
+      <legend className="legende-leise">Zusätzlich erlauben</legend>
       <div className="checkbox-hinted">
         <label className="checkbox">
           <input
