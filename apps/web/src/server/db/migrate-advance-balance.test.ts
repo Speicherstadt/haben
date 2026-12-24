@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       // PostgreSQL-Text umfasst auch Zeitstempel, Binärdaten, Hash-Kette und die gespeicherten Siegelspalten.
       const snapshot = async () => ({
         company:
-          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'extraction_retry_minutes'-'extraction_retry_attempts'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'belegtexte'-'liquiditaet_lohn'-'liquiditaet_zahlungsverhalten'-'weee_nummer'-'delivery_note_number_format'-'order_confirmation_number_format'-'order_confirmation_counter_running'-'delivery_note_counter_running'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg'-'wirtschaftsjahr_beginn'-'sphaeren'-'mehrere_betriebe'-'datev_sammelkreditor'-'namenszusatz')::text as bytes from company c order by id`,
+          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'extraction_retry_minutes'-'extraction_retry_attempts'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'belegtexte'-'liquiditaet_lohn'-'liquiditaet_zahlungsverhalten'-'weee_nummer'-'delivery_note_number_format'-'order_confirmation_number_format'-'order_confirmation_counter_running'-'delivery_note_counter_running'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg'-'wirtschaftsjahr_beginn'-'sphaeren'-'mehrere_betriebe'-'datev_sammelkreditor'-'namenszusatz'-'erste_voranmeldung'-'erste_jahreserklaerung')::text as bytes from company c order by id`,
         invoice:
           await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id')::text as bytes from invoices i order by id`,
         invoiceLines:
@@ -107,8 +107,8 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       expect(await sql`select zahlungssatz, schlusssatz_angebot from company where id=1`).toEqual([{ zahlungssatz: "", schlusssatz_angebot: "" }]);
       // Altbestand ohne Tag des Wechsels zur Regelbesteuerung (Migration 0456, #2772)
       expect(await sql`select regelbesteuerung_ab from company where id=1`).toEqual([{ regelbesteuerung_ab: null }]);
-      expect(await sql`select wirtschaftsjahr_beginn, sphaeren, mehrere_betriebe from company where id=1`).toEqual([
-        { wirtschaftsjahr_beginn: 1, sphaeren: false, mehrere_betriebe: false },
+      expect(await sql`select wirtschaftsjahr_beginn, sphaeren, mehrere_betriebe, erste_voranmeldung, erste_jahreserklaerung from company where id=1`).toEqual([
+        { wirtschaftsjahr_beginn: 1, sphaeren: false, mehrere_betriebe: false, erste_voranmeldung: null, erste_jahreserklaerung: null },
       ]);
       // Altbestand mit den Nummern der Auftragsbestätigungen und Lieferscheine wie bisher (Migration 0548, #3610)
       expect(

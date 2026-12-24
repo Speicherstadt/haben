@@ -1,5 +1,5 @@
 {
-  "id": "57557d67-d17e-4694-93d0-87bad3c62b86",
+  "id": "7a47c90d-00dc-4be2-a349-bbe1dcb6bb30",
   "prevId": "affedd47-9ac7-4ba9-bcd5-4ffffd09e6f1",
   "version": "7",
   "dialect": "postgresql",
@@ -3212,6 +3212,13 @@
           "notNull": true,
           "default": false
         },
+        "open_by_default": {
+          "name": "open_by_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3221,6 +3228,22 @@
         }
       },
       "indexes": {
+        "bank_accounts_one_default": {
+          "name": "bank_accounts_one_default",
+          "columns": [
+            {
+              "expression": "open_by_default",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"bank_accounts\".\"open_by_default\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "bank_accounts_card_clearing": {
           "name": "bank_accounts_card_clearing",
           "columns": [
@@ -3299,6 +3322,10 @@
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
           "value": "not \"bank_accounts\".\"auto_fee_booking_enabled\" or (\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not distinct from 'paypal')"
+        },
+        "bank_accounts_open_by_default": {
+          "name": "bank_accounts_open_by_default",
+          "value": "not \"bank_accounts\".\"open_by_default\" or (\"bank_accounts\".\"closed_on\" is null and \"bank_accounts\".\"excluded_at\" is null)"
         },
         "bank_accounts_purpose": {
           "name": "bank_accounts_purpose",
@@ -6388,13 +6415,6 @@
         },
         "unsere_lieferantennummer": {
           "name": "unsere_lieferantennummer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "anrede": {
-          "name": "anrede",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

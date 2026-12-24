@@ -69,4 +69,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // Eine ältere Datei hat nur das Standardprofil mit Logo und Briefpapier daneben (logo, background); ihre Kontakte nutzen es.
 // 38: Erste Voranmeldung und erste Jahreserklärung aus Haben in den Firmendaten (#3662). Eine ältere Datei hat sie nicht; die Firma
 // behält ihre, in einer neuen Instanz also keine (companySchema in stammdaten/company.ts, die Felder sind optional).
-export const SETTINGS_EXPORT_VERSION = 38;
+// 39: Anrede am Kontakt (anrede, #3847). Eine ältere Datei hat keine; ihre Kontakte bekommen eine leere (contactSchema in
+// stammdaten/contact-input.ts, das Feld ist optional).
+export const SETTINGS_EXPORT_VERSION = 39;

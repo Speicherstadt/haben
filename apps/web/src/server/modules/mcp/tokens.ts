@@ -50,6 +50,7 @@ export const TOKEN_SCOPES = [
   "lieferscheine:entwuerfe",
   "belege:lesen",
   "belege:anlegen",
+  "belege:dateien",
   "belege:bearbeiten",
   "belege:buchen",
   "anlagen:lesen",
@@ -86,6 +87,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "lieferscheine:entwuerfe": "API: Lieferscheine lesen, Entwürfe anlegen, ändern und löschen",
   "belege:lesen": "API: Belege lesen",
   "belege:anlegen": "API: Belege lesen und hochladen (landen als „Zu prüfen“)",
+  "belege:dateien": "API: Belege lesen und ihre Dateien herunterladen, wie sie hochgeladen wurden",
   "belege:bearbeiten": "API: Belege lesen und ungebuchte Belege ändern (Lieferant, Datum, Positionen, Steuer); bucht nichts",
   "belege:buchen":
     "API: Belege lesen, die Buchungsvorschau mit Konten lesen und Belege ohne Klick in Haben buchen, mit denselben Prüfungen; Storno bleibt in Haben",
@@ -112,6 +114,7 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "auftragsbestaetigungen:anlegen": "auftragsbestaetigungen:lesen",
   "lieferscheine:entwuerfe": "lieferscheine:lesen",
   "belege:anlegen": "belege:lesen",
+  "belege:dateien": "belege:lesen",
   "belege:bearbeiten": "belege:lesen",
   "belege:buchen": "belege:lesen",
   "artikel:schreiben": "artikel:lesen",

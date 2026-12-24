@@ -845,13 +845,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select payment_term_days from contacts where id = ${KUNDE}`).toEqual([{ payment_term_days: null }]);
   });
 
-  it("liest eine Datei der Version 37: Kontakte ohne Anrede bekommen eine leere (#3847)", async () => {
+  it("liest eine Datei der Version 38: Kontakte ohne Anrede bekommen eine leere (#3847)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contacts).toContainEqual(expect.objectContaining({ anrede: "Hallo Nordwerk-Team" }));
     const kontakte = inhalt.contacts.map(({ anrede: _anrede, ...rest }: Record<string, unknown>) => rest);
-    const alt = withChecksum({ ...inhalt, version: 37, contacts: kontakte });
+    const alt = withChecksum({ ...inhalt, version: 38, contacts: kontakte });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select anrede from contacts where id = ${KUNDE}`).toEqual([{ anrede: "" }]);
   });
