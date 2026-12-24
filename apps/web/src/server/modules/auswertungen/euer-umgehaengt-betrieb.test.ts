@@ -351,6 +351,22 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     },
   );
 
+  // Genau gerechnet wären es je 0,01 € mehr bei „LEHRE“; Zahlen vergangener Jahre sollen sich dafür nicht verschieben
+  it("Rechnung mit Abzug angezahlt: verteilt sich wie bisher", async () => {
+    await firma(u, SKR03_IST);
+    const id = await beleg([position(100_000, 1900, "LEHRE"), position(-90_000, 1900), position(50_000, 700, "PV")], "2026-09-01");
+    await zahle(id, 20_000, "2026-09-12");
+    expect(await entgelt()).toEqual({ PV: -12_231, LEHRE: 30_580 });
+  });
+
+  it("Korrektur, die mehr mindert als umhängt, zum Teil erstattet: verteilt sich wie bisher", async () => {
+    await firma(u, SKR03_IST);
+    const { id } = await umgehaengt(false);
+    const korrektur = await beleg([position(-10_000, 1900), position(4_000, 1900, "LEHRE")], "2026-09-11", id);
+    await zahle(korrektur, -574, "2026-09-12");
+    expect(await entgelt()).toEqual({ PV: -803, LEHRE: 321 });
+  });
+
   it.each([SKR03_IST, SKR04_SOLL])(
     "$kontenrahmen/$versteuerung: Rechnung mit Abzug ohne Korrektur, angezahlt, storniert, erstattet",
     async ({ kontenrahmen, versteuerung }) => {
