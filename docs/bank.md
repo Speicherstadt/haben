@@ -152,7 +152,7 @@ Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen. Beim Lesen gilt au
 1. Bei deiner Bank die Umsätze in einem [unterstützten Format](#unterstützte-formate) exportieren.
 2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen. Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (bis 50 Dateien auf einmal, bis 20 MB je Datei). Unter **Alle Konten** fragt **Datei importieren …** zuerst nach dem Konto.
     - Eine gespeicherte [Spaltenzuordnung](bank-spaltenzuordnung.md) gilt für dieses Konto.
-    - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab; eine Kreditkarte ohne IBAN nimmt die [easybank-Datei](#easybank-kreditkarte-excel) trotzdem an. Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
+    - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab; eine Kreditkarte ohne IBAN nimmt die [easybank-Datei](#easybank-kreditkarte-excel) an und übernimmt deren IBAN. Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
 3. Haben meldet je Datei „… neue Umsätze für …“ und wie viele schon vorhanden waren, dazu Hinweise und eine eventuelle Lücke. Kennt Haben die Bank nicht, ordnest du die Spalten einmal zu ([Andere Banken](bank-spaltenzuordnung.md)).
 4. Links die offenen Umsätze durchgehen, rechts zuordnen.
 
@@ -196,7 +196,7 @@ Jede Karte bekommt ein eigenes Verrechnungskonto (SKR03 1361 bis 1369, SKR04 146
 
 #### easybank-Kreditkarte (Excel)
 
-Den Excel-Export `Umsätze.xlsx` importierst du mit **Datei importieren** an der Kreditkarte; ein Konto legt Haben aus ihm nicht an. Trägt die Karte die IBAN aus der Datei, erkennt Haben den Einzug auf dem Girokonto als [Geldtransit](#kreditkarte); ohne IBAN wählst du die Gegenbuchung selbst. Trägt die Karte eine andere IBAN oder ein anderes Konto die IBAN aus der Datei, lehnt Haben sie ab.
+Den Excel-Export `Umsätze.xlsx` importierst du mit **Datei importieren** an der Kreditkarte; ein Konto legt Haben aus ihm nicht an. Eine Karte ohne IBAN übernimmt beim ersten Import die IBAN aus der Datei; danach lässt sie sich nicht mehr ändern. Mit ihr erkennt Haben den Einzug auf dem Girokonto als [Geldtransit](#kreditkarte). Trägt die Karte eine andere IBAN oder ein anderes Konto die IBAN aus der Datei, lehnt Haben die Datei ab. Stimmt die Prüfziffer nicht, importiert Haben mit einem Hinweis, die Karte bleibt ohne IBAN und du wählst die Gegenbuchung selbst.
 
 - **Datum:** Als Buchungsdatum und Wertstellung gilt das Belegdatum (erste Spalte „Buchungsdatum“), auch in der EÜR.
 - **Vorgemerkt** sind auch Umsätze mit dem Status „noch nicht abgerechnet“.
