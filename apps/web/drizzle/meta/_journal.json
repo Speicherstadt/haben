@@ -4114,8 +4114,15 @@
     {
       "idx": 587,
       "version": "7",
-      "when": 1798099308665,
-      "tag": "0587_kontakte_loeschbar",
+      "when": 1798098682994,
+      "tag": "0587_bank_ausschliessen_aufgehoben_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 588,
+      "version": "7",
+      "when": 1798101322951,
+      "tag": "0588_kontakte_loeschbar",
       "breakpoints": true
     }
   ]
