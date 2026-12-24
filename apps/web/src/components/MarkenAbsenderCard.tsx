@@ -10,7 +10,6 @@ import { saveMarkenAbsender } from "../server/functions/markenprofile.ts";
 import { Field } from "./Field.tsx";
 import type { MarkenprofilOption } from "./MarkenprofilWahl.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { ScrollTable } from "./ScrollTable.tsx";
 import { Trait } from "./Status.tsx";
 
 interface Absender {
@@ -142,7 +141,7 @@ function AbsenderTabelle({
   onTest: (row: Zeile) => void;
 }) {
   return (
-    <ScrollTable className="report-table">
+    <table className="report-table stack-table">
       <thead>
         <tr>
           <th scope="col">Profil</th>
@@ -181,7 +180,7 @@ function AbsenderTabelle({
           </tr>
         ))}
       </tbody>
-    </ScrollTable>
+    </table>
   );
 }
 

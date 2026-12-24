@@ -59,8 +59,10 @@ export function BelegtexteCard({
       {BELEGTEXT_VORLAGEN.map((eintrag) => (
         <section className="belegtext-eintrag" key={eintrag.slug} aria-labelledby={`belegtext-${eintrag.slug}`}>
           <header className="belegtext-kopf">
-            <h3 id={`belegtext-${eintrag.slug}`}>{eintrag.label}</h3>
-            {marke?.belegtexte[eintrag.slug] && <Trait>Eigener Text</Trait>}
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 8px" }}>
+              <h3 id={`belegtext-${eintrag.slug}`}>{eintrag.label}</h3>
+              {marke?.belegtexte[eintrag.slug] && <Trait>Eigener Text</Trait>}
+            </div>
             <code className="belegtext-slug">{eintrag.slug}</code>
           </header>
           <div className="belegtext-sprachen">
