@@ -44,10 +44,13 @@ test("BuchhaltungsButler: Export buchen, § 13b ändern, Beleg und Jahresergebni
   await expect(jahre.getByRole("row", { name: /^2025 300,00/ })).toBeVisible();
   const steuer = card.getByRole("table", { name: "Umsatzsteuer je Kalenderjahr" });
   await expect(steuer.getByRole("row", { name: /^2025 500,00.*200,00.*0,00/ })).toBeVisible();
+  await expect(steuer.getByRole("row", { name: /^2024 .*Zahllast 171,00/ })).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
 
   await card.getByRole("button", { name: "Archivieren und buchen" }).click();
   await expect(page.getByRole("dialog")).toContainText("Löschen oder ändern lassen sie sich danach nicht mehr");
+  await expect(page.getByRole("dialog")).toContainText(/Zahllast Umsatzsteuer 2024\s*171,00/);
+  await expect(page.getByRole("dialog")).toContainText(/Zahllast Umsatzsteuer 2025\s*95,00/);
   await bestaetigen(page, "Archivieren und buchen");
   await expect(card.getByText(/8 Buchungen stehen neu im/)).toBeVisible({ timeout: 60_000 });
 

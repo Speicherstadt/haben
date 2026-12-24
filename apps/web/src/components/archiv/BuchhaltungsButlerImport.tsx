@@ -14,7 +14,7 @@ import { Icon } from "../Icon.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
-import { type JournalErgebnis, type JournalVorschau, JournalZahlen, RcFaelleTabelle } from "./BhbJournalVorschau.tsx";
+import { type JournalErgebnis, type JournalVorschau, JournalZahlen, RcFaelleTabelle, zahllastName } from "./BhbJournalVorschau.tsx";
 
 type MigrationData = Awaited<ReturnType<typeof getMigration>>;
 type ImportRow = NonNullable<MigrationData["bbImport"]>;
@@ -255,6 +255,11 @@ function Rueckfrage(props: { open: boolean; preview: Preview | null; ergebnis: J
         { label: "PDFs", value: String(preview.files) },
         { label: "Buchungen", value: String(preview.bookings) },
         ...(ergebnis?.jahre ?? []).map((j) => ({ label: `Ergebnis ${j.jahr}`, value: formatEuro(j.ergebnis), strong: true })),
+        ...(ergebnis?.umsatzsteuer ?? []).map((z) => ({
+          label: `${zahllastName(z.zahllast)} Umsatzsteuer ${z.jahr}`,
+          value: formatEuro(Math.abs(z.zahllast)),
+          strong: true,
+        })),
       ]
     : [];
   return (
