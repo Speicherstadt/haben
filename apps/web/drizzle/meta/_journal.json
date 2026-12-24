@@ -4075,6 +4075,13 @@
       "when": 1798066499602,
       "tag": "0581_bank_standardkonto",
       "breakpoints": true
+    },
+    {
+      "idx": 582,
+      "version": "7",
+      "when": 1798070218392,
+      "tag": "0582_erste_meldungen",
+      "breakpoints": true
     }
   ]
 }
