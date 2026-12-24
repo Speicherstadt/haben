@@ -68,6 +68,7 @@ export * from "./gewerbesteuer.ts";
 export * from "./koerperschaft.ts";
 export * from "./ausschuettung.ts";
 export * from "./matching.ts";
+export * from "./matching-referenz.ts";
 export * from "./beleg-platzhalter.ts";
 export * from "./placeholders.ts";
 export * from "./ustva-posten.ts";

@@ -1,6 +1,7 @@
 import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
+  CURRENCY_CODE,
   CUSTOM_RATE_MAX,
   EXPENSE_CATEGORY_KEYS,
   MAX_BELEG_POSITIONEN,
@@ -31,7 +32,7 @@ const zeile = z
     category: z.enum(EXPENSE_CATEGORY_KEYS).nullable().describe("Kategorie, z. B. software; null, solange nicht zugeordnet (dann nicht buchbar)"),
     description: z.string().trim().max(200).default("").describe("Freie Beschreibung der Position"),
     taxRate: satz,
-    net: betrag.describe(`Netto in Euro; ${CENTS}`),
+    net: betrag.describe(`Netto in der Währung des Belegs, bei Fremdwährung also nicht in Euro (dann mit currency); ${CENTS}`),
   })
   .strict();
 
@@ -42,7 +43,7 @@ const satzangabe = z
     tax: betrag
       .optional()
       .describe(
-        `Steuer laut Rechnung für den Satz; ohne Angabe rechnet Haben sie mit lines aus dem Netto der Positionen, ohne lines bleibt die gespeicherte. Mit reverseCharge rechnet Haben sie immer selbst und lehnt eine andere ab; ${CENTS}`,
+        `Steuer laut Rechnung für den Satz in der Währung des Belegs (bei Fremdwährung mit currency); ohne Angabe rechnet Haben sie mit lines aus dem Netto der Positionen, ohne lines bleibt die gespeicherte. Mit reverseCharge rechnet Haben sie immer selbst und lehnt eine andere ab; ${CENTS}`,
       ),
     vorsteuerAnteil: anteil.nullable().optional().describe("Abziehbarer Anteil des Satzes; null erbt den Anteil des Belegs"),
   })
@@ -73,6 +74,15 @@ export const documentPatchSchema = z
       .describe(
         "Steuer schuldest du selbst (§ 13b UStG: eu, drittland, bau; ig_erwerb); null ohne. Der Wechsel zwischen mit und ohne ändert den Zahlbetrag und geht nur zusammen mit lines",
       ),
+    currency: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(CURRENCY_CODE, "Währung als dreistelliger Code, z. B. USD")
+      .optional()
+      .describe(
+        "Währung des Belegs. An einem Beleg in Fremdwährung Pflicht neben lines oder einer Steuer in amounts, denn diese Beträge gelten darin. Ein Wechsel geht nur zusammen mit lines, außer der Beleg hat noch keine Beträge. Den Kurs ermittelt Haben: USt-Umrechnungskurs des Monats; ein in Haben eingetragener eigener bleibt, außer beim Wechsel",
+      ),
     vorsteuerAnteil: anteil.nullable().optional().describe("Abziehbarer Anteil am ganzen Beleg in Basispunkten; null = Vorgabe aus den Firmendaten"),
     erstattetBezahltes: z
       .boolean()
@@ -84,10 +94,13 @@ export const documentPatchSchema = z
       .boolean()
       .optional()
       .describe(
-        "Nur bei reverseCharge eu mit Leistungszeitraum über mehrere Monate: Teilleistungen je Monat. Ohne Angabe bleibt der Wert, solange er gilt, sonst fällt er weg wie im Formular",
+        "Nur in Euro und bei reverseCharge eu mit Leistungszeitraum über mehrere Monate: Teilleistungen je Monat. Ohne Angabe bleibt der Wert, solange er gilt, sonst fällt er weg wie im Formular",
       ),
     note: z.string().max(2000).optional(),
-    statedGross: betrag.nullable().optional().describe(`Gesamt laut Beleg, nur zum Abgleich mit den Positionen vor dem Buchen; null ohne; ${CENTS}`),
+    statedGross: betrag
+      .nullable()
+      .optional()
+      .describe(`Gesamt laut Beleg in der Währung des Belegs, nur zum Abgleich mit den Positionen vor dem Buchen; null ohne; ${CENTS}`),
     asset: z
       .object({
         name: z.string().trim().min(1, "Bezeichnung der Anlage fehlt").max(200),
@@ -155,7 +168,7 @@ export const documentBookingPreviewSchema = z
       .string()
       .nullable()
       .describe(
-        "Warum es keine Vorschau gibt; dann ist entries leer: Der Beleg lässt sich so nicht buchen, oder er ist in Fremdwährung oder mit Durchschnittssatz § 24 und die Vorschau steht nur in Haben",
+        "Warum es keine Vorschau gibt; dann ist entries leer: Der Beleg lässt sich so nicht buchen, der Kurs einer Fremdwährung fehlt noch, oder er hat einen Durchschnittssatz § 24 und die Vorschau steht nur in Haben",
       ),
     chartOfAccounts: z.enum(["SKR03", "SKR04"]).nullable().describe("Kontenrahmen der Konten in entries"),
     entries: z.array(

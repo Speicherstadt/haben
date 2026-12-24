@@ -57,8 +57,9 @@ export function AllocationPanel({
   );
   const fokusNach = useFokusImPanel();
   const vonHand = useVonHandAktionen(z, fokusNach);
+  const ueberReferenz = detail.direct?.counterpart?.ueberReferenz === true;
   // Ein Vorschlag mit eigenem Knopf steht allein da; die übrigen Wege stehen an dessen Pfeil
-  const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed));
+  const vorschlag = Boolean(detail.lastschrift || detail.dauerbelege.some((d) => !d.selfAssessed) || ueberReferenz);
   const wege = useWege(z, vorschlag, fokusNach);
   // Auf einem privaten Konto ohne Buchungsart bleibt nur die Kennzeichnung: „Zuordnen", „Direkt buchen" und „Aufteilen"
   // wären beim selben Umsatz eine zweite Aussage zum selben Vorgang — sie gelten erst, wenn die Kennzeichnung aufgehoben
@@ -79,6 +80,8 @@ export function AllocationPanel({
   // Ein Formular mit eigenem Hauptknopf steht allein da
   const zuordnen = tx.open !== 0 && !wege.allein && !vonHand.offen;
   const beleg = linkedDocument(z, wege.nurVorschlag);
+  // Der Geldtransit über die Referenz braucht keinen Beleg, also auch keinen leeren Platz dafür
+  const belegPlatz = tx.open !== 0 && mode === "other" && !(wege.nurVorschlag && ueberReferenz);
   const punkte = [
     ...wege.punkte,
     ...(naechster ? [{ key: "naechster", icon: "chevron-right" as const, label: "Nächsten offenen", trenner: true, onSelect: naechster }] : []),
@@ -116,7 +119,7 @@ export function AllocationPanel({
         )}
         {vonHand.bereich}
       </div>
-      {(beleg || (tx.open !== 0 && mode === "other")) && <DocumentThumbnail key={beleg?.ziel.id} preview={beleg} />}
+      {(beleg || belegPlatz) && <DocumentThumbnail key={beleg?.ziel.id} preview={beleg} />}
     </aside>
   );
 }
@@ -179,14 +182,16 @@ function Stand({ z }: { z: Zuordnung }) {
 }
 
 /**
- * Lastschrift, Dauerbelege und der beste Treffer oder der Vorschlag ohne Rechnung. `mitKnopf`: Vorschläge mit eigenem Knopf
- * (Lastschrift, Dauerbeleg) weichen, sobald jemand anders zuordnet; alles andere bleibt stehen.
+ * Lastschrift, Dauerbelege, Geldtransit über die Referenz und der beste Treffer oder der Vorschlag ohne Rechnung. `mitKnopf`:
+ * Vorschläge mit eigenem Knopf (die ersten drei) weichen, sobald jemand anders zuordnet; alles andere bleibt stehen.
  */
 function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenuItem[]; mitKnopf: boolean }) {
   const { tx, busy, aufrufe, runAndAdvance, wahl } = z;
   const { direct } = z.detail;
   const lastschrift = mitKnopf ? z.detail.lastschrift : null;
   const dauerbelege = mitKnopf ? z.detail.dauerbelege : [];
+  const ueberReferenz = direct?.counterpart?.ueberReferenz === true;
+  const transitAllein = mitKnopf && ueberReferenz;
   return (
     <>
       <LastschriftVorschlag
@@ -216,17 +221,27 @@ function Vorschlaege({ z, punkte, mitKnopf }: { z: Zuordnung; punkte: ActionMenu
         }
       />
       {wahl.mode === "best" && wahl.best && <BesterTreffer best={wahl.best} gegenpartei={tx.counterpartyName} />}
-      {wahl.mode === "direct" && direct && (
+      {direct && (wahl.mode === "direct" || transitAllein) && (
         <DirektVorschlagKarte
           direct={direct}
+          aktion={transitAllein ? (knopf) => <HauptAktion punkte={punkte}>{knopf}</HauptAktion> : undefined}
           directKinds={z.optionen.directKinds}
           busy={busy}
           partners={direct.counterpart && (z.detail.privatKonto || direct.counterpart.privat) ? z.gbrPartners : null}
           onTransit={(counterpart, partnerNumber) =>
-            void z.run(() =>
-              aufrufe.transferFn({
-                data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber, note: wahl.note },
-              }),
+            void runAndAdvance(
+              () =>
+                aufrufe.transferFn({
+                  data: {
+                    transactionId: tx.id,
+                    counterpartId: counterpart.id,
+                    payoutIds: counterpart.payoutIds,
+                    partnerNumber,
+                    // Nur „Direkt buchen“ zeigt das Feld; was dort stand, bucht der Vorschlag daneben nicht unbemerkt mit
+                    note: wahl.mode === "direct" ? wahl.note : undefined,
+                  },
+                }),
+              ueberReferenz,
             )
           }
         />

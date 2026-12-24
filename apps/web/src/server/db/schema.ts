@@ -4034,7 +4034,10 @@ export const bankTransactions = pgTable(
     purpose: text("purpose").notNull().default(""),
     type: text("type"),
     bankReference: text("bank_reference"),
-    /** Kennung der Überweisung (EndToEndId), soweit die Datei sie nennt; ordnet Überweisungen aus Haben ihrem Beleg zu */
+    /**
+     * Kennung der Überweisung (EndToEndId), soweit die Datei sie nennt; ordnet Überweisungen aus Haben ihrem Beleg zu. Im Konto
+     * eines Zahlungsdienstleisters die Kennung, unter der die Bank den Umsatz führt (PayPal: `bank_reference_id`, #1949).
+     */
     endToEndId: text("end_to_end_id"),
     dedupHash: text("dedup_hash").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
