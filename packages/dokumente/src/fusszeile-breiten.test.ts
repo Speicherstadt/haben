@@ -6,6 +6,7 @@ import {
   type EingebautesLayout,
   layoutOptionen,
   layoutPflichtangaben,
+  LETTERHEAD_FONTS,
   type LetterheadOptions,
   wertErlaubt,
 } from "@haben/core";
@@ -165,7 +166,7 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
         expect(zeilen(fuss[1]!)).toEqual(["BANK", `Geschäftskonto Commerzbank, IBAN ${IBAN}`]);
       });
 
-      it("GmbH mit drei Spalten und den Registerangaben als vierter: kein Wort getrennt, die IBAN in einer Zeile", () => {
+      it("GmbH mit drei Spalten und den Registerangaben als vierter: kein Wort getrennt, keine Spalte unter der Mindestbreite", () => {
         const fuss = spalten(
           setzen(
             layout,
@@ -179,7 +180,7 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
         );
         pruefeSatz(fuss);
         expect(zeilen(fuss[0]!)).toContain("rechnung@mustermann.example");
-        expect(zeilen(fuss[1]!)).toContain(`IBAN ${IBAN}`);
+        expect(zeilen(fuss[2]!)).toContain("Steuernummer 13/345/67890");
         expect(fuss[3]!.woerter.map((wort) => wort.text)).toContain("Charlottenburg,");
       });
 
@@ -243,5 +244,77 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
       pruefeSatz(fuss);
       expect(zeilen(fuss[1]!)).toEqual(["ZWEI", `Geschäftskonto IBAN ${IBAN}`]);
     });
+  });
+
+  // Der Platz reicht nicht für jede Zeile, die IBAN bekommt genau, was sie braucht: Hier zeigt sich, ob richtig gemessen wird
+  it.each(Object.keys(LETTERHEAD_FONTS) as (keyof typeof LETTERHEAD_FONTS)[])("hält die IBAN in einer Zeile, Schrift %s", (font) => {
+    const lang = "Bitte immer die Rechnungsnummer und die Kundennummer angeben";
+    const fuss = spalten(rechnung(undefined, optionen([`EINS\n${lang}`, `ZWEI\n${lang}\nIBAN {iban}`, `DREI\n${lang}`, "VIER\n{steuernummer}"], { font })), [
+      "EINS",
+      "ZWEI",
+      "DREI",
+      "VIER",
+    ]);
+    pruefeSatz(fuss);
+    expect(zeilen(fuss[1]!).at(-1)).toBe(`IBAN ${IBAN}`);
+  });
+
+  // Eine von vier Spalten braucht genau die Breite ihres längsten Worts, die übrigen füllen sich mit Text
+  const LANG = "Bitte immer die Rechnungsnummer und die Kundennummer angeben, sonst dauert die Zuordnung";
+  const voll = (spalte: string, weitere: Partial<LetterheadOptions> = {}, seller: Seller = sampleSeller) =>
+    zeilen(
+      spalten(rechnung(undefined, optionen([`EINS\n${LANG}`, `ZWEI\n${spalte}`, `DREI\n${LANG}`, `VIER\n${LANG}\n{steuernummer}`], weitere), seller), [
+        "EINS",
+        "ZWEI",
+        "DREI",
+        "VIER",
+      ])[1]!,
+    );
+
+  it("hält auch eine ausländische IBAN zusammen", () => {
+    expect(voll(`${LANG}\nIBAN {iban}`, {}, { ...sampleSeller, iban: "AT611904300234573201" }).at(-1)).toBe("IBAN AT61 1904 3002 3457 3201");
+  });
+
+  it("misst ein ausgezeichnetes Wort in seinem Schnitt, wenn nur die Wörter passen", () => {
+    expect(voll(`${LANG}\n*{email}*`, {}, { ...sampleSeller, email: "buchhaltung@mustermannco.example" }).at(-1)).toBe("buchhaltung@mustermannco.example");
+  });
+
+  it("„Werte bündig“: hält Wert und Beschriftung ganz, wenn nur die Wörter passen", () => {
+    expect(voll("E-Mail: | Landschaftsgärtnermeisterbetrieb", { footerAlignValues: true })).toEqual(["ZWEI", "E-Mail: Landschaftsgärtnermeisterbetrieb"]);
+    expect(voll("Umsatzsteuer-Identnummer: | {ustid}", { footerAlignValues: true })).toEqual(["ZWEI", "Umsatzsteuer-Identnummer: DE123456789"]);
+    expect(voll(`Rechnungsanschrift: | ${LANG}`, { footerAlignValues: true })[1]).toMatch(/^Rechnungsanschrift: Bitte/);
+  });
+
+  it("„Werte bündig“: Eine lange Beschriftung lässt keinen Platz leer, den die IBAN braucht", () => {
+    const fuss = spalten(
+      rechnung(
+        { id: "klar", optionen: { fassung: "standard" } },
+        optionen(["Umsatzsteuer-Identnummer: | {ustid}", "Bank: | {bank}\nIBAN: | {iban}\nBIC: | {bic}", "Tel.: | {telefon}\nE-Mail: | {email}"], {
+          footerAlignValues: true,
+        }),
+      ),
+      ["Umsatzsteuer-Identnummer:", "Bank:", "Tel.:"],
+    );
+    pruefeSatz(fuss);
+    expect(zeilen(fuss[1]!)).toContain(`IBAN: ${IBAN}`);
+    expect(zeilen(fuss[0]!)).toEqual(["Umsatzsteuer-Identnummer: DE123456789"]);
+  });
+
+  it("macht den Fuß einer GmbH nicht höher, um die IBAN zusammenzuhalten", () => {
+    // Gleich breit wären es fünf Zeilen, mit ganzer IBAN sieben: „HRB 123456 B“ und die Geschäftsführung brächen öfter um
+    const eigene = DEFAULT_FOOTER_COLUMNS.map((spalte) => spalte.replace("{firma}", "FIRMA"));
+    const fuss = spalten(rechnung({ id: "modern" }, optionen(eigene, { legalPosition: "spalte" }), gmbhSeller), [
+      "FIRMA",
+      "Commerzbank",
+      "Steuernummer",
+      "Sitz",
+    ]);
+    pruefeSatz(fuss);
+    expect(Math.max(...fuss.map((spalte) => zeilen(spalte).length))).toBe(5);
+  });
+
+  it("setzt den Beleg auch, wenn auf ein Leerzeichen ein kombinierendes Zeichen folgt", () => {
+    const name = "Erika \u0301Mustermann";
+    expect(() => renderInvoicePdf({ ...sampleDocument(), seller: { ...gmbhSeller, name } })).not.toThrow();
   });
 });
