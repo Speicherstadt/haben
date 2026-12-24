@@ -131,10 +131,13 @@ Eine offene Rechnung aus dem Vorjahr kann im übernommenen Journal nur als Salde
 | Vortrag | Zahlung in der EÜR |
 | --- | --- |
 | Forderung netto an 9000 und dazu die Umsatzsteuer, 19 % oder 7 % des Nettobetrags | netto in Zeile 15, Umsatzsteuer in Zeile 17 |
-| Forderung brutto, mit mehreren Steuersätzen oder steuerfreiem Teil | zählt nicht, mit Hinweis |
+| Forderung brutto oder ohne Umsatzsteuer (auch bei Kleinunternehmern), mit mehreren Steuersätzen oder steuerfreiem Teil | zählt nicht, mit Hinweis |
 | Verbindlichkeit | zählt nicht, mit Hinweis |
 
-Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür); im Einzelunternehmen und in der GbR zeigt der Abgleich dazu den Betrag als Abweichung. Prüfe mit deiner Steuerberatung zwei Fälle, die Haben am Vortrag nicht erkennt: Der Verkauf einer Anlage gehört in Zeile 19, und ein Erlös, den du schon selbst nachgebucht hast, zählt mit der Zahlung doppelt.
+Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür); im Einzelunternehmen und in der GbR zeigt der Abgleich dazu den Betrag als Abweichung.
+
+- **Erlös schon nachgebucht:** Bucht das Journal im selben Jahr Erlöse gegen den Saldenvortrag, warnt ein Hinweis. Sind es dieselben Rechnungen, zählen sie doppelt, bis eine Gegenbuchung im Datenimport die Erlöse zurücknimmt.
+- **Verkauf einer Anlage:** Er gehört in Zeile 19. Am Vortrag ist das nicht zu erkennen, Haben zählt ihn in Zeile 15.
 
 ## Gesamtumsatz nach § 19 UStG
 
