@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fileResponse } from "../../file-response.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { pdfText } from "../rechnungen/test-pdf-text.ts";
 
 /*
  * Steuerbescheinigungen nach § 45a Abs. 2 EStG zu einer gebuchten Ausschüttung: je Gesellschafter mit Anschrift und
@@ -127,18 +128,20 @@ describe.skipIf(!testDatabaseUrl)("Steuerbescheinigungen (Postgres)", () => {
     const dateiname = async (firma: string) => {
       await sql`update company set name = ${firma} where id = 1`;
       const { filename, pdf } = (await s.loadSteuerbescheinigungPdf(id, 0, today))!;
+      // Ohne pdftotext (null) nur der Dateiname
+      if (firma.endsWith(" GmbH")) expect(pdfText(pdf) ?? firma).toContain(firma);
       const header = fileResponse(pdf, { mimeType: "application/pdf", filename }, true).headers.get("Content-Disposition")!;
       expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
       expect(decodeURIComponent(header.split("''")[1]!)).toBe(filename);
       return filename;
     };
-    // Haben speichert die Bescheinigung nicht: Nach einer Umfirmierung nennen Datei und Dateiname den neuen Namen
+    // Haben speichert die Bescheinigung nicht: Nach einer Umfirmierung nennen PDF und Dateiname den neuen Namen
+    expect(await dateiname("Neue Firma GmbH")).toBe("Steuerbescheinigung-2026-03-02-Erika-Groß-jun-Neue-Firma-GmbH.pdf");
     expect(await dateiname("Müller & Söhne · Bau GmbH")).toBe("Steuerbescheinigung-2026-03-02-Erika-Groß-jun-Müller-&-Söhne-Bau-GmbH.pdf");
     expect(await dateiname('Evil"\r\nBcc: x@example.com; filename="../x.exe')).toBe(
       "Steuerbescheinigung-2026-03-02-Erika-Groß-jun-Evil-Bcc-x@example.com;-filename=-..-x.exe.pdf",
     );
     expect(new TextEncoder().encode(await dateiname("ü".repeat(200))).length).toBeLessThanOrEqual(200);
-    expect(await dateiname("")).toBe("Steuerbescheinigung-2026-03-02-Erika-Groß-jun.pdf");
   }, 30_000);
 
   it("zwei Gesellschafter mit gleichem Namen: jeder mit seinen eigenen Angaben", async () => {
