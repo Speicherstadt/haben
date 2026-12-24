@@ -7,7 +7,7 @@ import { Field } from "../../components/Field.tsx";
 import { FilePicker } from "../../components/FilePicker.tsx";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import { errorMessage } from "../../lib/format.ts";
-import { saldenHinweise, vorgaengerEnde } from "../../lib/kontoauszug.ts";
+import { auszugVorauswahl, auszugVorschlagHinweis, saldenHinweise, vorgaengerEnde } from "../../lib/kontoauszug.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { auszugAendernFn, auszugAnlegenFn, getAuszugKandidaten } from "../../server/functions/bank-auszuege.ts";
 import { type Kandidat, UmsatzAuswahl } from "./-bank-auszug-auswahl.tsx";
@@ -69,7 +69,7 @@ export function AuszugDialog({
   const [busy, setBusy] = useState(false);
   const [mitDatei, setMitDatei] = useState(false);
   const { kandidaten, fehler: ladeFehler, laedt } = useKandidaten(konto.id, von, bis, auszug?.id ?? null);
-  const gewaehlt = (k: Kandidat) => wahl.get(k.id) ?? (auszug ? auszug.transactionIds.includes(k.id) : k.vorgewaehlt);
+  const gewaehlt = (k: Kandidat) => wahl.get(k.id) ?? auszugVorauswahl(auszug, k);
   const ausgewaehlt = (kandidaten ?? []).filter(gewaehlt);
   const [anfangCent, endeCent] = [saldo(anfang), saldo(ende)];
   const hinweise = kandidaten
@@ -158,6 +158,7 @@ export function AuszugDialog({
         <div role="status" className="small">
           {kandidaten &&
             `${ausgewaehlt.length} ${ausgewaehlt.length === 1 ? "Umsatz" : "Umsätze"} gewählt, Summe ${formatEuro(ausgewaehlt.reduce((summe, k) => summe + k.amount, 0))}. `}
+          {kandidaten && auszugVorschlagHinweis(auszug, kandidaten.filter((k) => k.vorgewaehlt && !wahl.has(k.id)).length)}
           {hinweise.length > 0 && <div className="banner banner-warn">{hinweise.join(" ")}</div>}
         </div>
         {(fehler ?? ladeFehler) && (

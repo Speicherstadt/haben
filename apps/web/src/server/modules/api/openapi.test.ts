@@ -282,6 +282,27 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(belege.encoding.datei!.contentType).toMatch(/image\/jpeg/);
   });
 
+  it("beschreibt den Kontoauszug als Upload mit eigenem Recht, ohne weitere Routen (#3867)", () => {
+    type Op = {
+      security: unknown;
+      requestBody: { content: Record<string, { schema: { $ref: string }; encoding: Record<string, { contentType: string }> }> };
+      responses: Record<string, { content?: Record<string, { schema: { $ref: string } }> }>;
+    };
+    const pfad = (doc.paths as Record<string, Record<string, Op>>)["/kontoauszuege"]!;
+    expect(Object.keys(pfad)).toEqual(["post"]);
+    expect(Object.keys(doc.paths).filter((path) => path.startsWith("/kontoauszuege"))).toEqual(["/kontoauszuege"]);
+    expect(pfad.post!.security).toEqual([{ token: ["kontoauszuege:anlegen"] }]);
+    const multipart = pfad.post!.requestBody.content["multipart/form-data"]!;
+    expect(multipart.schema.$ref).toBe("#/components/schemas/BankStatementUpload");
+    expect(multipart.encoding).toEqual({ datei: { contentType: "application/pdf, image/jpeg, image/png" } });
+    expect(Object.keys(pfad.post!.responses)).toEqual(expect.arrayContaining(["200", "201", "400", "403", "404", "409", "413", "415", "422"]));
+    expect(pfad.post!.responses["201"]!.content!["application/json"]!.schema.$ref).toBe("#/components/schemas/BankStatement");
+    const upload = doc.components.schemas.BankStatementUpload as { additionalProperties: boolean; required: string[]; properties: object };
+    expect(upload.additionalProperties).toBe(false);
+    expect(upload.required).toEqual(["datei", "periodFrom", "periodTo"]);
+    expect(Object.keys(upload.properties)).toEqual(["datei", "iban", "bankAccountId", "periodFrom", "periodTo", "number", "openingBalance", "closingBalance"]);
+  });
+
   it("beschreibt das PDF festgeschriebener Rechnungen und Angebote als Datei mit dem Lese-Recht (#2427)", () => {
     type Op = { security: unknown; responses: Record<string, { content?: Record<string, unknown> }> };
     const paths = doc.paths as Record<string, Record<string, Op>>;
