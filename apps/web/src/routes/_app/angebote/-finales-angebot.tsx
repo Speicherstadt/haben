@@ -131,7 +131,7 @@ export function FinalQuote({ data }: { data: Detail }) {
   );
 }
 
-/** Rechnungen, die zu dem Angebot gehören, mit der Summe der Abschläge */
+/** Rechnungen, die zu dem Angebot gehören, mit der Summe der Abschläge nach ihren Korrekturen */
 function BillingCard({ billing, gross, currency }: { billing: Detail["billing"]; gross: number; currency: string }) {
   const finalAbschlaege = abschlaegeOf(billing);
   return (
@@ -154,7 +154,7 @@ function BillingCard({ billing, gross, currency }: { billing: Detail["billing"];
         <p className="small muted" style={{ margin: 0 }}>
           Abgerechnet in Abschlägen:{" "}
           {formatCurrency(
-            finalAbschlaege.reduce((s, b) => s + b.gross, 0),
+            finalAbschlaege.reduce((s, b) => s + b.rest, 0),
             currency,
           )}{" "}
           von {formatCurrency(gross, currency)}

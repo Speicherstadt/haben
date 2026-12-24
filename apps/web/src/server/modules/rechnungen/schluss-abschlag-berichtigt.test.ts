@@ -1,4 +1,4 @@
-import { ACCOUNTS } from "@haben/core";
+import { ACCOUNTS, finalAbschlaege } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import {
@@ -72,6 +72,7 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigter Abschlagsre
     async (stand) => {
       await firma(u, stand);
       const a = await berichtigtUndBezahlt([zu19(100_000), zu7(10_000)], [zu7(-5_000)]);
+      expect(await computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz81: 100_000, tax81: 19_000, kz86: 5_000, tax86: 350 });
       const s = await fest((await schlussEntwurf([a.id])).id);
       expect(await abzuege(s.id)).toEqual([
         [1900, -100_000],
@@ -132,18 +133,27 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigter Abschlagsre
     expect((await fest(s.id)).gross).toBe(232_650);
   }, 60_000);
 
-  it("sperrt Korrekturen der Abschlagsrechnung, solange die Schlussrechnung sie abzieht", async () => {
-    const a = await abschlag([zu19(100_000), zu7(10_000)]);
-    const vorher = await korrekturEntwurf(u, a.id, [zu7(-5_000)], { datum: "2026-10-06" });
-    const s = await fest((await schlussEntwurf([a.id])).id);
-    await expect(u.invoices.createCorrection(actor, a.id, "2026-10-06")).rejects.toThrow(/Storniere zuerst die Schlussrechnung/);
-    await expect(fest(vorher.id)).rejects.toThrow(/Storniere zuerst die Schlussrechnung/);
+  it.each(["einzelunternehmen", "gmbh"] as const)(
+    "sperrt Korrekturen am abgezogenen Abschlag (%s)",
+    async (rechtsform) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist", rechtsform });
+      const a = await abschlag([zu19(100_000), zu7(10_000)]);
+      const vorher = await korrekturEntwurf(u, a.id, [zu7(-5_000)], { datum: "2026-10-06" });
+      const s = await fest((await schlussEntwurf([a.id])).id);
+      await expect(u.invoices.createCorrection(actor, a.id, "2026-10-06")).rejects.toThrow(/Storniere zuerst die Schlussrechnung/);
+      await expect(fest(vorher.id)).rejects.toThrow(/Storniere zuerst die Schlussrechnung/);
 
-    // Nach dem Storno zählt die Korrektur für die nächste Schlussrechnung
-    await u.invoices.cancelInvoice(actor, s.id, "2026-10-07");
-    await fest(vorher.id);
-    expect((await schlussEntwurf([a.id])).gross).toBe(232_650);
-  }, 60_000);
+      // Nach dem Storno zählt die Korrektur für die nächste Schlussrechnung
+      await u.invoices.cancelInvoice(actor, s.id, "2026-10-07");
+      await fest(vorher.id);
+      const neu = await schlussEntwurf([a.id]);
+      expect(neu.gross).toBe(232_650);
+      // Die GmbH hat die Leistung schon gebucht, ihr Ersatz darf keine Beträge ändern (advance-procedure.ts, #750)
+      if (rechtsform === "gmbh") await expect(fest(neu.id)).rejects.toThrow(/Korrektur ist vor einem Ersatz fachlich zu klären/);
+      else expect((await fest(neu.id)).gross).toBe(232_650);
+    },
+    60_000,
+  );
 
   it("bietet eine vollständig berichtigte Abschlagsrechnung nicht mehr zum Abzug an", async () => {
     const a = await abschlag([zu19(100_000)]);
@@ -154,6 +164,36 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigter Abschlagsre
     expect(await veraltet(s.id)).toBe(true);
     await expect(fest(s.id)).rejects.toThrow(/Abschlagsrechnung 2026-001 ist vollständig berichtigt/);
     await expect(schlussEntwurf([a.id])).rejects.toThrow(/Abschlagsrechnung 2026-001 ist vollständig berichtigt/);
+  }, 60_000);
+
+  it("lässt eine vollständig berichtigte Abschlagsrechnung auch beim Angebot weg", async () => {
+    const angebot = async () => {
+      const { contactId, lines } = draftInput(u, [zu19(300_000)], {});
+      const kopf = { issueDate: "2026-08-01", validUntil: "2026-12-31", serviceFrom: null, serviceTo: null, intro: "", note: "" };
+      const entwurf = await u.invoices.createQuoteDraft(actor, { ...kopf, contactId, lines });
+      return (await u.invoices.finalizeQuote(actor, entwurf.id)).id;
+    };
+    const abschlagZu = async (quoteId: string, minderung: number) => {
+      const input = { ...draftInput(u, [zu19(100_000)], { datum: "2026-09-01" }), serviceFrom: null, variant: "abschlag" as const, quoteId };
+      const a = await fest((await u.invoices.createDraft(actor, input)).id);
+      await zahle(a.id, 119_000, "2026-09-05");
+      await korrektur(u, a.id, [zu19(-minderung)], { datum: "2026-09-10" });
+      return a.id;
+    };
+    const abschlaege = async (quoteId: string) => finalAbschlaege((await u.invoices.getQuote(quoteId))!.billing).map((b) => [b.id, b.rest]);
+
+    // Die Schlussrechnung verlangt nur den Abschlag, von dem etwas übrig ist
+    const mitZwei = await angebot();
+    await abschlagZu(mitZwei, 100_000);
+    const teils = await abschlagZu(mitZwei, 20_000);
+    expect(await abschlaege(mitZwei)).toEqual([[teils, 95_200]]);
+    expect((await fest((await u.invoices.quoteToInvoice(actor, mitZwei, "2026-10-05", "schluss")).id)).gross).toBe(357_000 - 95_200);
+
+    // Ohne einen solchen Abschlag rechnet eine Rechnung das ganze Angebot ab
+    const mitEiner = await angebot();
+    await abschlagZu(mitEiner, 100_000);
+    expect(await abschlaege(mitEiner)).toEqual([]);
+    expect((await fest((await u.invoices.quoteToInvoice(actor, mitEiner, "2026-10-05")).id)).gross).toBe(357_000);
   }, 60_000);
 
   /** Erlöse je Konto und Kostenstelle, ohne ausgeglichene */

@@ -182,7 +182,7 @@ type GespeicherterEntwurf = {
   /** Stand des geladenen Entwurfs (draft-version.ts); festgeschrieben wird nur er oder der zuletzt hier gespeicherte */
   version: string | null;
   issues: string[];
-  /** Schlussrechnung: Eine abgezogene Abschlagsrechnung ist seit dem Speichern berichtigt (#3861) */
+  /** Schlussrechnung: Eine abgezogene Abschlagsrechnung ist seit dem Speichern berichtigt, storniert oder anderswo abgezogen (#3861) */
   abzugVeraltet?: boolean;
   corrects?: { number: string | null; issueDate: string; finalInvoiceGross?: number | null; buyer?: { kundennummer?: string } | null } | null;
   /** Die frühere Rechnung, deren Leistung dieser Ersatz mit demselben Bezug abrechnet. */
