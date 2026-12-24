@@ -27,8 +27,15 @@ const contacts = [
   { id: "lang", taxTreatment: null, taxExemption: null, paymentTermDays: 60 },
   { id: "englisch", taxTreatment: null, taxExemption: null, language: "en" as const },
 ];
-const person = (id: string, contactId: string, deactivated = false) => ({ id, contactId, name: id, anrede: "", deactivated });
-const contactPersons = [person("mara", "bau"), person("weg", "bau", true), person("eins", "ohne"), person("zwei", "ohne")];
+const person = (id: string, contactId: string, deactivated = false, isDefault = false) => ({ id, contactId, name: id, anrede: "", isDefault, deactivated });
+const contactPersons = [
+  person("mara", "bau"),
+  person("weg", "bau", true),
+  person("eins", "ohne"),
+  person("zwei", "ohne"),
+  person("nord", "std"),
+  person("chefin", "std", false, true),
+];
 const articles = [{ number: "W-100", description: "Wartung", detail: "", descriptionEn: "Maintenance", detailEn: "" }];
 
 /** Eine Vorlage mit Formular- und Positionsstand; `hook()` rendert neu, wie React nach jedem Update */
@@ -216,6 +223,12 @@ describe("Vorlage: Ansprechpartner beim Kundenwechsel (#3465)", () => {
     hook().chooseContact("bau");
     hook().chooseContact("gerade-angelegt", { taxTreatment: null, taxExemption: null });
     expect(ansprechpartner()).toBe("");
+  });
+
+  it("der Standard des Kunden ist gleich gewählt, wie in Rechnung und Angebot (#3880)", () => {
+    const { hook, ansprechpartner } = vorlage(false);
+    hook().chooseContact("std");
+    expect(ansprechpartner()).toBe("chefin");
   });
 
   it("derselbe Kunde noch einmal gewählt ändert die Auswahl nicht", () => {

@@ -1,7 +1,7 @@
 import { type BillingPreview, billingPreview, kontaktSteuerFelder, mitFestemSatz, type OffeneLeistung, SERVICE_UNIT, zahlungsVorgabe } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { einzigerAnsprechpartner, lieferVorgabe } from "../../../lib/invoice.ts";
+import { lieferVorgabe, vorgewaehlterAnsprechpartner } from "../../../lib/invoice.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { assertCustomer, type DraftInput, insertDraft, newDraftDefaults } from "../rechnungen/index.ts";
@@ -68,7 +68,7 @@ export async function previewBilling(input: BillingInput): Promise<BillingPrevie
   return billingPreview(await openEntries(db, billingSchema.parse(input), false));
 }
 
-/** Vorgaben des Kunden für den Entwurf und sein einziger aktiver Ansprechpartner */
+/** Vorgaben des Kunden für den Entwurf und sein vorgewählter Ansprechpartner */
 async function customerDefaults(tx: Tx, contactId: string) {
   // Vorgaben des Kunden wie im Rechnungseditor (chooseContact), bei Angebot und API: Format (mit Leitweg-ID XRechnung), Sprache, Zahlungsziel (#2585) und Skonto,
   // die Lieferanschrift aus der Vorgabe (#913), die Umsatzsteuer (#2512)
@@ -85,16 +85,17 @@ async function customerDefaults(tx: Tx, contactId: string) {
     })
     .from(schema.contacts)
     .where(eq(schema.contacts.id, contactId));
-  // Der einzige aktive Ansprechpartner ist gleich gewählt, nach derselben Regel wie im Editor (#1335)
+  // Der Standard-Ansprechpartner oder der einzige aktive ist gleich gewählt, nach derselben Regel wie im Editor (#1335, #3880)
   const personen = await tx
     .select({
       id: schema.contactPersons.id,
       contactId: schema.contactPersons.contactId,
+      isDefault: schema.contactPersons.isDefault,
       deactivated: sql<boolean>`${schema.contactPersons.deactivatedAt} is not null`,
     })
     .from(schema.contactPersons)
     .where(eq(schema.contactPersons.contactId, contactId));
-  return { contact, contactPersonId: einzigerAnsprechpartner(personen, contactId) || null };
+  return { contact, contactPersonId: vorgewaehlterAnsprechpartner(personen, contactId) || null };
 }
 
 /*

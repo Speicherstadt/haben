@@ -7,7 +7,7 @@ import { type FormState, RecurringDetails } from "./RecurringFormParts.tsx";
 // Die Kundenauswahl braucht den Router; hier geht es nur um das Feld daneben
 vi.mock("./ContactCombobox.tsx", () => ({ ContactCombobox: () => null }));
 
-const person = { id: "p1", contactId: "k1", name: "Erika Muster", anrede: "", deactivated: true };
+const person = { id: "p1", contactId: "k1", name: "Erika Muster", anrede: "", isDefault: false, deactivated: true };
 
 describe("Ansprechpartner im Entwurf", () => {
   it("nennt eine gewählte, inzwischen deaktivierte Person auch im geschlossenen Feld so (#355, vorher im nativen select)", () => {

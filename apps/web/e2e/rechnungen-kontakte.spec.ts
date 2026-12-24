@@ -2183,6 +2183,54 @@ test("Ansprechpartner löschen: mit Rückfrage und nur ohne Angebot und Rechnung
   }
 });
 
+test("Kontakt löschen: mit Rückfrage und nur, solange nichts darauf verweist, sonst bleibt Archivieren (#3830)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  let doppelt = "";
+  let benutzt = "";
+  const kopf = page.locator(".page-head");
+  const loeschen = kopf.getByRole("button", { name: "Löschen", exact: true });
+  const entwurfFuer = (tx: postgres.TransactionSql, id: string) =>
+    tx`insert into invoices (contact_id, issue_date, due_date) values (${id}, ${`${YEAR}-01-10`}, ${`${YEAR}-01-24`})`;
+  try {
+    await alsE2e(sql, async (tx) => {
+      const rows = await tx`insert into contacts (name, is_customer) values ('Doppelwerk GmbH', true), ('Doppelwerk Nord GmbH', true) returning id`;
+      [doppelt, benutzt] = rows.map((row) => row.id as string) as [string, string];
+      await tx`insert into contact_persons (contact_id, name, created_by) values (${doppelt}, 'Erika Muster', 'e2e')`;
+    });
+    await go(`/kontakte/${doppelt}`);
+    await loeschen.click();
+    const dialog = page.getByRole("dialog", { name: "Kontakt „Doppelwerk GmbH“ löschen?" });
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(loeschen).toBeFocused();
+    // Ungespeichertes im Formular hält das Löschen nicht auf
+    await page.getByLabel("Name oder Firma").fill("Doppelwerk Süd GmbH");
+    await loeschen.click();
+    await bestaetigen(page, "Löschen");
+    await page.waitForURL(/\/kontakte$/);
+    await expect(page.getByRole("link", { name: "Doppelwerk Nord GmbH" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Doppelwerk GmbH/ })).toHaveCount(0);
+
+    // Kommt ein Entwurf dazu, während die Seite offen ist, sagt die Meldung, was am Kontakt hängt
+    await go(`/kontakte/${benutzt}`);
+    await expect(loeschen).toBeVisible();
+    await alsE2e(sql, (tx) => entwurfFuer(tx, benutzt));
+    await loeschen.click();
+    await bestaetigen(page, "Löschen");
+    const meldung = page.getByText("„Doppelwerk Nord GmbH“ lässt sich nur archivieren, denn darauf verweisen: Rechnungen.");
+    await expect(meldung).toBeVisible();
+    await expect(loeschen).toHaveCount(0);
+    await expect(page.locator(":focus")).toContainText("lässt sich nur archivieren");
+    await expect(kopf.getByRole("button", { name: "Archivieren" })).toBeVisible();
+  } finally {
+    await alsE2e(sql, async (tx) => {
+      await tx`delete from invoices where contact_id = ${benutzt || null}`;
+      await tx`delete from contact_persons where contact_id in (select id from contacts where name like 'Doppelwerk%')`;
+      await tx`delete from contacts where name like 'Doppelwerk%'`;
+    });
+    await sql.end();
+  }
+});
+
 test("Sammelkontakt: im Kontaktformular setzen, bleibt nach dem Speichern, gilt nur für Kunden (#3442)", async () => {
   await gehe(page, "/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Webshop-Kunden Beispiel");

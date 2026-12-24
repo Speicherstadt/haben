@@ -33,6 +33,7 @@ import { draftRate, MAX_EURO_CENTS } from "./draft-rate.ts";
 import { assertDraftVersion, draftVersion } from "./draft-version.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
 import { factoringPaymentProblem, factoringSchema } from "./factoring.ts";
+import { withExternalSequence } from "./external-sequence.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { replacementQuote } from "./invoice-replacement.ts";
 import { correctionBasis, correctionTaxes, euroTaxes, storeInvoiceTaxes, type CorrectionBasis } from "./invoice-taxes.ts";
@@ -262,9 +263,10 @@ export async function insertDraft(tx: Tx, draft: DraftInput, extra: DraftExtra =
     : await entwurfsBankverbindung(tx, values, input.bankverbindungId, null);
   const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, values, input.letterheadProfileId, null, extra.correctsId);
   await pruefeKostenstellenDesEntwurfs(tx, input, lines, extra.correctsId ?? input.replacesInvoiceId ?? null);
+  const columns = await withExternalSequence(tx, extra);
   const [invoice] = await tx
     .insert(schema.invoices)
-    .values({ ...values, ...extra, bankverbindungId, letterheadProfileId, replacesInvoiceId: input.replacesInvoiceId ?? null })
+    .values({ ...values, ...columns, bankverbindungId, letterheadProfileId, replacesInvoiceId: input.replacesInvoiceId ?? null })
     .returning();
   await storeLines(tx, invoice!, lines, calculation, taxes);
   await syncQuoteBilling(tx, [invoice!.quoteId]);

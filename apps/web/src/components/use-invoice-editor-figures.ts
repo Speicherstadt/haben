@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import { einzigerAnsprechpartner, steuerBeiKundenwechsel } from "../lib/invoice.ts";
+import { steuerBeiKundenwechsel, vorgewaehlterAnsprechpartner } from "../lib/invoice.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
 import type { SavedContact } from "./ContactForm.tsx";
 import { steuerVorgabeHinweis } from "./ContactSteuerVorgabe.tsx";
@@ -151,8 +151,8 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
   /** saved: gerade im Dialog angelegt, steht also noch nicht in contacts */
   function chooseContact(value: string, saved?: SavedContact) {
     touch(setContactId)(value);
-    // Ein Ansprechpartner gehört zu genau einem Kunden; hat der neue genau einen aktiven, ist er gleich gewählt (#1335)
-    if (value !== contactId) setContactPersonId(einzigerAnsprechpartner(contactPersons, value));
+    // Ein Ansprechpartner gehört zu genau einem Kunden; der Standard des neuen oder sein einziger aktiver ist gleich gewählt (#1335, #3880)
+    if (value !== contactId) setContactPersonId(vorgewaehlterAnsprechpartner(contactPersons, value));
     const chosen = saved ?? contacts.find((c) => c.id === value);
     // Bevorzugtes Zahlungskonto des Kunden, sonst der Standard (#1887), wie kontaktBankverbindung im Server
     if (value !== contactId) {

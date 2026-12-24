@@ -151,7 +151,7 @@ const draftApiFields = {
 
 const referenceFields = {
   externalSource: externalReferenceSchema.shape.externalSource.describe("Plattform des Vorgangs, z. B. etsy oder ebay; nur zusammen mit externalId"),
-  externalId: externalReferenceSchema.shape.externalId.describe("Bestellnummer auf der Plattform; mit externalSource eindeutig"),
+  externalId: externalReferenceSchema.shape.externalId.describe("Bestellnummer auf der Plattform; mit externalSource höchstens eine nicht stornierte Rechnung"),
 };
 
 /** Jedes Feld optional: Anlegen nimmt Vorgaben, Ändern lässt Ungenanntes stehen */
@@ -286,7 +286,9 @@ export const invoiceQuerySchema = z
     kind: z.enum(["rechnung", "storno", "korrektur"]).optional(),
     contactId: z.uuid().optional(),
     externalSource: z.string().trim().min(1).max(40).optional().describe("Nur Rechnungen dieser Plattform"),
-    externalId: z.string().trim().min(1).max(100).optional().describe("Mit externalSource: die Rechnung zu dieser Bestellung"),
+    externalId: externalReferenceSchema.shape.externalId
+      .optional()
+      .describe("Mit externalSource: die Rechnung zu dieser Bestellung, nach einem Storno die jüngste"),
     recurringId: z.uuid().optional().describe("Nur Rechnungen aus dieser Vorlage"),
     ...pageQuery,
   })
