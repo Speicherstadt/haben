@@ -154,10 +154,11 @@ export async function steuerUmbuchungen(
   const balanceDescription =
     kind === "rechnung" && variant === null && advanceType === null ? `Erlösabgrenzung Rechnung ${number}` : `Bilanzierung Anzahlung ${number}`;
   for (const change of balanceChanges) {
-    const problem = datevKostenstellenProblem(books, { ...change, description: balanceDescription });
-    const buchungen = problem ? await abgrenzungenEinzeln(tx, originalId, change, balanceDescription) : [change];
-    if (problem && !buchungen.length) throw new InvoiceError(problem);
-    postings.push(...buchungen.map((buchung) => ({ ...buchung, description: balanceDescription, sourceType: "invoice" as const, sourceId: originalId })));
+    for (const buchung of await abgrenzungenEinzeln(tx, originalId, change, balanceDescription)) {
+      const problem = datevKostenstellenProblem(books, { ...buchung, description: balanceDescription });
+      if (problem) throw new InvoiceError(problem);
+      postings.push({ ...buchung, description: balanceDescription, sourceType: "invoice", sourceId: originalId });
+    }
   }
   return { books, postings };
 }

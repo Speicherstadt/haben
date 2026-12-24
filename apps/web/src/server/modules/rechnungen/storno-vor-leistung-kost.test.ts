@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     return vorhanden?.id ?? createCostCenter(actor, { dimension, code, name: code });
   }
 
-  async function beleg(dimension: Dimension, datum: string, zeilen: Position[], correctsId?: string) {
+  async function beleg(dimension: Dimension, datum: string, zeilen: Position[], correctsId?: string, replacesInvoiceId?: string) {
     const input = draftInput(u, zeilen, { datum });
     const lines = [];
     for (const [i, line] of input.lines.entries()) {
@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     }
     const draft = await u.invoices.createDraft(
       actor,
-      { ...input, serviceFrom: "2026-11-20", lines },
+      { ...input, serviceFrom: "2026-11-20", lines, ...(replacesInvoiceId ? { replacesInvoiceId } : {}) },
       ...(correctsId ? [{ kind: "korrektur" as const, correctsId }] : []),
     );
     return u.invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
@@ -76,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     (await u.sql`select 1 from journal_entries where description like 'Erlösabgrenzung Rechnung%' and date = '2026-11-20'`).length;
 
   /** Nach dem Storno: im Journal je Kostenstelle nichts übrig, im Stapel ebenso */
-  async function allesZurueck(dimension: Dimension, kontenrahmen: "SKR03" | "SKR04") {
+  async function allesZurueck(dimension: Dimension, kontenrahmen: "SKR03" | "SKR04", kennungen = ["ohne", "PV", "LEHRE"]) {
     const { erloese, forderungen, erhalteneAnzahlungen } = ACCOUNTS[kontenrahmen];
     const ohneSteuer: string[] = [erloese[1900], erloese[700], forderungen, erhalteneAnzahlungen];
     const jeKost = (zeilen: Buchungszeile[]) =>
@@ -90,8 +90,8 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     expect(jeKonto(gebucht)).toEqual({});
     const stapel = await datevStapel(dimension);
     expect(jeKonto(stapel)).toEqual({});
-    expect(jeKost(stapel.filter(({ konto }) => konto !== forderungen))).toEqual({});
-    expect(new Set(stapel.map(({ kost }) => kost))).toEqual(new Set(["ohne", "PV", "LEHRE"]));
+    expect(jeKost(stapel)).toEqual({});
+    expect(new Set(stapel.map(({ kost }) => kost))).toEqual(new Set(kennungen));
   }
 
   const minderung = { rechnung: [{ netto: 100_000, satz: 1900, kost: "PV" }], korrekturen: [[{ netto: -30_000, satz: 1900, kost: "LEHRE" }]] } satisfies Fall;
@@ -153,20 +153,62 @@ describe.skipIf(!testDatabaseUrl)("Storno vor der Leistung mit Kostenstellen (Po
     expect(salden(stapel, ({ konto }) => konto)).toEqual(salden(await journal("kost1"), ({ konto }) => konto));
   }, 60_000);
 
-  it("bleibt bei einer gemeinsamen Buchung, wenn sie in DATEV-Sätze passt", async () => {
+  it.each([
+    { kontenrahmen: "SKR03", versteuerung: "soll" },
+    { kontenrahmen: "SKR04", versteuerung: "ist" },
+  ] as const)(
+    "Zahlung und Storno am Leistungstag, $kontenrahmen/$versteuerung: die Zahlung wird zur erhaltenen Anzahlung",
+    async (art) => {
+      await firma(u, { ...art, rechtsform: "gmbh" });
+      const id = await rechnungMitKorrekturen("kost1", minderung.rechnung, minderung.korrekturen);
+      const transactionId = await umsatz(u, 11_900, "2026-11-20");
+      await u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: id, amount: 11_900 });
+
+      await u.invoices.cancelInvoice(actor, id, "2026-11-20");
+
+      const { erloese, erhalteneAnzahlungen } = ACCOUNTS[art.kontenrahmen];
+      const konten: string[] = [erloese[1900], erhalteneAnzahlungen];
+      const gebucht = (await journal("kost1")).filter(({ konto }) => konten.includes(konto));
+      expect(salden(gebucht, ({ konto, kost }) => `${konto} ${kost}`)).toEqual({ [`${erhalteneAnzahlungen} ohne`]: 10_000 });
+    },
+    60_000,
+  );
+
+  it.each(["SKR03", "SKR04"] as const)(
+    "%s: auch wenn eine gemeinsame Buchung ginge, bleibt im DATEV-Stapel nichts bei einer Kostenstelle",
+    async (kontenrahmen) => {
+      await firma(u, { kontenrahmen, versteuerung: "soll", rechtsform: "gmbh" });
+      const id = await rechnungMitKorrekturen("kost1", [{ netto: 400_000, satz: 1900 }], [[{ netto: -100_000, satz: 1900, kost: "PV" }]]);
+
+      await u.invoices.cancelInvoice(actor, id, "2026-10-12");
+
+      await allesZurueck("kost1", kontenrahmen, ["ohne", "PV"]);
+    },
+    60_000,
+  );
+
+  it("ohne Kostenstellen bleibt es bei einer gemeinsamen Buchung", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
-    const id = await rechnungMitKorrekturen("kost1", minderung.rechnung, [[{ netto: -10_000, satz: 1900, kost: "LEHRE" }]]);
+    const id = await rechnungMitKorrekturen("kost1", [{ netto: 100_000, satz: 1900 }], [[{ netto: -10_000, satz: 1900 }]]);
 
     await u.invoices.cancelInvoice(actor, id, "2026-10-12");
 
     expect(await abgrenzungen()).toBe(3);
-    const { erloese } = ACCOUNTS.SKR03;
-    expect(
-      salden(
-        (await journal("kost1")).filter(({ konto }) => konto === erloese[1900]),
-        ({ kost }) => kost,
-      ),
-    ).toEqual({});
+    await allesZurueck("kost1", "SKR03", ["ohne"]);
+  }, 60_000);
+
+  it("nimmt nach einem Rechnungsaustausch nur zurück, was noch gebucht ist", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
+    const { id } = await beleg("kost1", "2026-09-01", minderung.rechnung);
+    await u.invoices.cancelInvoice(actor, id, "2026-09-05");
+    const ersatz = await beleg("kost1", "2026-09-06", minderung.rechnung, undefined, id);
+    await beleg("kost1", "2026-09-10", minderung.korrekturen[0]!, ersatz.id);
+    const vorher = await abgrenzungen();
+
+    await u.invoices.cancelInvoice(actor, ersatz.id, "2026-10-12");
+
+    expect(await abgrenzungen()).toBe(vorher + 2);
+    await allesZurueck("kost1", "SKR03");
   }, 60_000);
 
   it("eine Korrektur, die für sich nicht in DATEV-Sätze passt, lehnt Haben weiter ab", async () => {

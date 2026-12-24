@@ -352,7 +352,7 @@ Bei [Pauschalen](pauschalen.md#buchung-und-storno) steht nur KOST1 zur Wahl.
 
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
-Das Storno einer Rechnung mit Korrekturen hält das bei GmbH und UG vor der Leistung nicht auf: Haben nimmt dann jede Buchung einzeln zurück.
+Ein Storno scheitert daran nicht: Rechnung und Korrekturen nimmt Haben einzeln zurück.
 
 Bei [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem) wählst du KOST1 und KOST2 beim Übernehmen einmal für die ganze Rechnung.
 
