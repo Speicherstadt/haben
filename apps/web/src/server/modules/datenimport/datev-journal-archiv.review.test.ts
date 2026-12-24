@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -6,6 +7,7 @@ import { datevStapel, kleinesJahr, KONTEN, type StapelZeile } from "./datev-test
 
 const actor = "test-user";
 const k = KONTEN.SKR03;
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** Angriffe auf das Buchen aus dem Archiv: Inhalte von außen, gleichzeitige Läufe, große Bestände */
 describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv: feindliche Eingaben (Postgres)", () => {
@@ -86,6 +88,38 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv: feindliche Einga
     await eingang.runExternalImport(actor, fremdesPaket({ datev: { belegfeld1: 4711 } }), keinOriginal);
     await ablegen(kleinesJahr(2025));
     expect(await buchen([2025])).toMatchObject({ neu: 5 });
+  });
+
+  it("zwei gleichzeitige Läufe buchen einen Stapel einmal", async () => {
+    await ablegen(kleinesJahr(2025));
+    const { pruefwert } = (await vorschau([2025])).ergebnis!;
+    const laeufe = await Promise.allSettled([1, 2, 3].map(() => journal.archivJournalBuchen(actor, [2025], { faelle: {}, pruefwert })));
+    expect(laeufe.filter((l) => l.status === "fulfilled")).toHaveLength(1);
+    for (const l of laeufe) if (l.status === "rejected") expect(String(l.reason)).toMatch(/seit der Vorschau geändert/);
+    expect((await sql`select count(*)::int as n from journal_entries`)[0]!.n).toBe(5);
+  });
+
+  it("zwei Läufe über dieselben Quellen in anderer Reihenfolge blockieren sich nicht gegenseitig", async () => {
+    const datei = (zeile: StapelZeile, jahr: number) =>
+      new TextDecoder()
+        .decode(datevStapel([zeile], { jahr }))
+        .replace("KOST1 - Kostenstelle", "Beleginfo - Art 1")
+        .replace("Buchungs GUID", "Beleginfo - Inhalt 1");
+    // Die Reihenfolge der Quellen folgt aus den Prüfsummen: je Jahr eine Datei mit Buchungsnummer (BuchhaltungsButler) und eine ohne
+    const paar = (jahr: number, nummerZuerst: boolean) => {
+      const gebuehr = kleinesJahr(jahr)[4]!;
+      const mit = datei({ ...gebuehr, kost: "Buchungsnummer", guid: "1" }, jahr);
+      for (let i = 1; ; i++) {
+        const ohne = datei({ ...gebuehr, text: `Gebühr ${i}` }, jahr);
+        if (sha256(mit) < sha256(ohne) === nummerZuerst) return [new File([mit], `${jahr}-mit.csv`), new File([ohne], `${jahr}-ohne.csv`)];
+      }
+    };
+    await hochladen(paar(2024, true));
+    await hochladen(paar(2025, false));
+    for (let runde = 0; runde < 3; runde++) {
+      const laeufe = await Promise.allSettled([vorschau([2024]), vorschau([2025])]);
+      expect(laeufe.map((l) => (l.status === "rejected" ? String(l.reason?.cause ?? l.reason) : "ok"))).toEqual(["ok", "ok"]);
+    }
   });
 
   it.each([
