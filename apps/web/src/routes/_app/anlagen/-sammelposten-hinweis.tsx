@@ -3,7 +3,7 @@ import { type SammelpostenMischung, sammelpostenMischungText } from "../../../li
 
 /** Sammelposten und andere Abschreibung im selben Wirtschaftsjahr (#3923), mit mehreren Betrieben je Betrieb; sperrt nichts */
 export function SammelpostenHinweis({ mischungen }: { mischungen: readonly SammelpostenMischung[] }) {
-  const texte = mischungen.map(sammelpostenMischungText);
+  const texte = mischungen.map((m) => sammelpostenMischungText(m));
   if (texte.length === 0) return null;
   return (
     <div className="banner banner-info" role="status">

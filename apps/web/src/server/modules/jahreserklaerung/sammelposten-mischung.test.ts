@@ -93,6 +93,13 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten und GWG im selben Wirtschaftsjah
     return { id, name: `Beleg Technikhaus T-${lauf}` };
   }
 
+  /** Stellt gebuchte Daten auf einen Stand um, den die Oberfläche nicht mehr erzeugt: ohne Trigger und Fremdschlüssel, nur in dieser Transaktion */
+  const umstellen = (aenderung: (tx: postgres.TransactionSql) => PromiseLike<unknown>) =>
+    sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await aenderung(tx);
+    });
+
   const gemischt = async (year = 2025) => (await mischung.sammelpostenMischungImJahr(year)).map((m) => [m.sammelposten, m.anders]);
   const hinweise = (issues: readonly { tone: string; text: string }[]) => issues.filter((i) => i.text.includes("Sammelposten"));
 
@@ -107,8 +114,9 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten und GWG im selben Wirtschaftsjah
     const { euer, est } = await annual.annualOverview(2025, "2026-02-10");
     const [hinweis, ...weitere] = hinweise(euer.issues);
     expect(weitere).toEqual([]);
-    expect(hinweis).toMatchObject({ tone: "hinweis", link: "/anlagen" });
-    expect(hinweis!.text).toContain("Im Sammelposten: „Schreibtisch“. Anders abgesetzt: „Monitor“.");
+    // Der Link führt zu den Anlagen des erklärten Jahres, nicht des laufenden
+    expect(hinweis).toMatchObject({ tone: "hinweis", link: "/anlagen", jahr: 2025 });
+    expect(hinweis!.text).toContain("Im Sammelposten (über fünf Jahre verteilt): „Schreibtisch“. Anders abgesetzt: „Monitor“.");
     // Bei der EÜR steht er dort und nicht noch einmal bei der Einkommensteuer
     expect(hinweise(est!.issues)).toEqual([]);
   });
@@ -147,7 +155,7 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten und GWG im selben Wirtschaftsjah
     expect([await gemischt(2024), await gemischt(2025), await gemischt(2026)]).toEqual([[], [[["Schreibtisch"], ["Monitor"]]], []]);
     // GmbH und UG haben keine Anlage EÜR: Der Hinweis steht bei der Körperschaftsteuer
     const stand = await kapg.kapgErklaerungen(2025, "2026-02-10");
-    expect(hinweise(stand!.kst.issues)).toMatchObject([{ tone: "hinweis", link: "/anlagen" }]);
+    expect(hinweise(stand!.kst.issues)).toMatchObject([{ tone: "hinweis", link: "/anlagen", jahr: 2025 }]);
     expect(hinweise(stand!.gewst.issues)).toEqual([]);
   });
 
@@ -197,6 +205,14 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten und GWG im selben Wirtschaftsjah
     expect(await gemischt()).toEqual([[["Schreibtisch"], ["Regal"]]]);
   });
 
+  it("was im Sammelposten steht, zählt mit jedem Netto: Die Wahl ist dort schon getroffen", async () => {
+    await reset({ kleinunternehmer: true });
+    // Angelegt mit 280 € in den Grenzen, ohne 19 % Umsatzsteuer darunter (235,29 €)
+    await anlage("Stehlampe", "sammelposten", 28_000);
+    await anlage("Monitor", "gwg", 71_400);
+    expect(await gemischt()).toEqual([[["Stehlampe"], ["Monitor"]]]);
+  });
+
   it("nach einem Investitionsabzugsbetrag zählen die geminderten Kosten (§ 7g Abs. 2 Satz 3 EStG)", async () => {
     await reset();
     await anlage("Schreibtisch", "sammelposten", 60_000);
@@ -237,11 +253,36 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten und GWG im selben Wirtschaftsjah
       const [altbeleg] =
         await sql`insert into lexoffice_vouchers (lexoffice_id, import_id, type, direction, date, status, net, tax, gross, taxes, categories, raw)
         values (${alt.id}, ${lauf!.id}, 'purchaseinvoice', 'ausgabe', '2024-12-15', 'open', 60000, 11400, 71400, '[]', '[]', '{}') returning id`;
+      const nurAltesJahr = [[[["Schreibtisch"], [alt.name]]], []];
       // Wie nach legacy-open-uebernahme.ts: gebucht am 01.01., das Belegdatum liegt davor
-      await sql`alter table documents disable trigger user`;
-      await sql`update documents set document_date = '2024-12-15', lexoffice_voucher_id = ${altbeleg!.id} where id = ${alt.id}`;
-      await sql`alter table documents enable trigger user`;
-      expect([await gemischt(2024), await gemischt(2025)]).toEqual([[[["Schreibtisch"], [alt.name]]], []]);
+      await umstellen((tx) => tx`update documents set document_date = '2024-12-15', lexoffice_voucher_id = ${altbeleg!.id} where id = ${alt.id}`);
+      expect([await gemischt(2024), await gemischt(2025)]).toEqual(nurAltesJahr);
+      // Steckt der Posten schon in der Eröffnung, gibt es keine eigene Buchung
+      await umstellen(async (tx) => {
+        await tx`delete from journal_lines where entry_id in (select id from journal_entries where source_type = 'document' and source_id = ${alt.id})`;
+        await tx`delete from journal_entries where source_type = 'document' and source_id = ${alt.id}`;
+      });
+      expect([await gemischt(2024), await gemischt(2025)]).toEqual(nurAltesJahr);
+    });
+
+    it("sonst zählt der Tag der Buchung, auch wenn das Belegdatum im nächsten Jahr liegt", async () => {
+      await reset();
+      await anlage("Schreibtisch", "sammelposten", 60_000, "2024-04-10");
+      await anlage("Regal", "sammelposten", 60_000);
+      const { id, name } = await beleg([{ net: 60_000 }], null, "2024-12-20");
+      await umstellen((tx) => tx`update documents set document_date = '2025-01-10' where id = ${id}`);
+      expect([await gemischt(2024), await gemischt(2025)]).toEqual([[[["Schreibtisch"], [name]]], []]);
+    });
+
+    it("Altbestand ohne gespeicherte Positionen: Die Kategorie am Beleg zählt", async () => {
+      await reset();
+      await anlage("Schreibtisch", "sammelposten", 60_000);
+      const { id, name } = await beleg([{ net: 60_000 }]);
+      await umstellen(async (tx) => {
+        await tx`delete from document_splits where document_id = ${id}`;
+        await tx`update documents set category = 'hardware' where id = ${id}`;
+      });
+      expect(await gemischt()).toEqual([[["Schreibtisch"], [name]]]);
     });
   });
 
@@ -265,8 +306,8 @@ describe.skipIf(!testDatabaseUrl)("Sammelposten und GWG im selben Wirtschaftsjah
     const { euer } = await annual.annualOverview(2025, "2026-02-10");
     const je = new Map(euer.betriebe!.map((b) => [b.betrieb.id, hinweise(b.issues)]));
     expect(je.get(lehre.id)).toEqual([]);
-    expect(je.get(beratung.id)).toMatchObject([{ tone: "hinweis" }]);
-    expect(je.get(beratung.id)![0]!.text).toMatch(/^Betrieb „Beratung“: Im Sammelposten: „Schreibtisch“\. Anders abgesetzt: „Stuhl“\./);
+    expect(je.get(beratung.id)).toMatchObject([{ tone: "hinweis", jahr: 2025 }]);
+    expect(je.get(beratung.id)![0]!.text).toMatch(/^Betrieb „Beratung“: .*: „Schreibtisch“\. Anders abgesetzt: „Stuhl“\./);
     expect(hinweise(euer.issues)).toEqual(je.get(beratung.id));
   });
 

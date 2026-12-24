@@ -24,9 +24,9 @@ export async function sammelpostenMischungImJahr(year: number, q: Db | Tx = db):
   return sammelpostenMischungen(await mitBetrieb(anschaffungen, company, q));
 }
 
-/** Hinweise einer Erklärung; sie sperren nichts */
-export const sammelpostenHinweise = (mischungen: readonly SammelpostenMischung[]): (Issue & { link: "/anlagen"; bereich?: undefined })[] =>
-  mischungen.map((m) => ({ tone: "hinweis", text: sammelpostenMischungText(m), link: "/anlagen" }));
+/** Hinweise einer Erklärung für `year`; sie sperren nichts */
+export const sammelpostenHinweise = (mischungen: readonly SammelpostenMischung[], year: number): (Issue & { link: "/anlagen"; bereich?: undefined })[] =>
+  mischungen.map((m) => ({ tone: "hinweis", text: sammelpostenMischungText(m, { gekuerzt: true }), link: "/anlagen", jahr: year }));
 
 /**
  * Positionen der Kategorie „Hardware (GWG bis 800 € netto)“ über 250 € netto, gebucht im Wirtschaftsjahr und nicht storniert.

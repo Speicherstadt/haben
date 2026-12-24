@@ -41,6 +41,8 @@ export interface KapgHinweis {
   bereich?: "firma";
   /** Feld der Firmendaten, in das der Link springt */
   feld?: CompanyField;
+  /** Jahr für den Link zu den Anlagen (`Issue.jahr`) */
+  jahr?: number;
   /** Sperrt nur, weil das Jahr noch läuft (`Issue.laufend`) */
   laufend?: true;
 }
@@ -116,7 +118,7 @@ function issuesFor(form: KapgForm, year: number, g: Grundlagen): KapgHinweis[] {
   if (g.iabOffen) issues.push({ tone: "fehler", text: "Offene IAB-Prüfungen oder abgelaufene Restbeträge sind zu klären." });
   if (!g.steuern) issues.push({ tone: "fehler", text: "Hebesatz und Verlustvorträge fehlen; sie stehen beim Jahresabschluss.", link: "/abschluss" });
   if (form === "kst" && g.erklaerung.anteilseigner.length === 0) issues.push({ tone: "fehler", text: "Die Anteilseigner fehlen.", link: "#kapg-angaben" });
-  if (form === "kst") issues.push(...sammelpostenHinweise(g.sammelpostenMischung));
+  if (form === "kst") issues.push(...sammelpostenHinweise(g.sammelpostenMischung, year));
   if (!g.closed) issues.push({ tone: "hinweis", text: `Echt senden lässt sich die Erklärung erst, wenn ${year} abgeschlossen ist.`, link: "/abschluss" });
   return issues;
 }

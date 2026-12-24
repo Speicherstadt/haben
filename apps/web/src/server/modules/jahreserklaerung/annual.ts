@@ -168,7 +168,7 @@ export async function annualOverview(year: number, today: string) {
         ...(bilanz || modus.jeBetrieb ? [] : taetigkeitIssues(company)),
         ...betriebeAusIssues,
         ...euerIssues(euer, { vermerkt: euerVermerk !== null }),
-        ...sammelpostenHinweise(mischungen),
+        ...sammelpostenHinweise(mischungen, year),
         ...abweichungHinweis("euer", euerZeilen, euerVermerk),
       ],
       sent: euerStand.sent,
@@ -191,7 +191,7 @@ export async function annualOverview(year: number, today: string) {
           issues: [
             ...estGewinnIssues(company, steuergewinn, year, today, betriebe !== null),
             // Ohne Anlage EÜR steht der Hinweis hier
-            ...(bilanz ? sammelpostenHinweise(mischungen) : []),
+            ...(bilanz ? sammelpostenHinweise(mischungen, year) : []),
             ...(jeBetrieb?.zuordnung.betriebe.filter((b) => betriebe?.some((s) => s.betrieb.id === b.id)).flatMap(einkunftsartIssues) ?? []),
           ],
         } satisfies EstGewinn)

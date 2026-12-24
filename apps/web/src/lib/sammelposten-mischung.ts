@@ -36,17 +36,19 @@ export function sammelpostenMischungen(anschaffungen: readonly Anschaffung[]): S
     .filter((m) => m.sammelposten.length > 0 && m.anders.length > 0);
 }
 
-/** Bis sechs Namen alle, sonst fünf und die Zahl der übrigen, wie lange Listen (DESIGN.md) */
-function aufzaehlung(liste: readonly string[]): string {
-  const gezeigt = liste.length > 6 ? liste.slice(0, 5) : liste;
-  const rest = liste.length - gezeigt.length;
-  return `${gezeigt.map((name) => `„${name}“`).join(", ")}${rest > 0 ? ` und ${rest} weitere` : ""}`;
-}
+const aufzaehlung = (liste: readonly string[]) => liste.map((name) => `„${name}“`).join(", ");
 
-export function sammelpostenMischungText({ betrieb, sammelposten, anders }: SammelpostenMischung): string {
+/** Bis sechs Namen alle, sonst fünf und die Zahl der übrigen */
+const gekuerzteAufzaehlung = (liste: readonly string[]) =>
+  liste.length > 6 ? `${aufzaehlung(liste.slice(0, 5))} und ${liste.length - 5} weitere` : aufzaehlung(liste);
+
+/** Text des Hinweises; `gekuerzt` für die Jahreserklärung, die auf die Anlagen mit allen Namen verweist */
+export function sammelpostenMischungText({ betrieb, sammelposten, anders }: SammelpostenMischung, { gekuerzt = false } = {}): string {
+  const liste = gekuerzt ? gekuerzteAufzaehlung : aufzaehlung;
   return (
-    `${betrieb ? `Betrieb „${betrieb.name}“: ` : ""}Im Sammelposten: ${aufzaehlung(sammelposten)}. Anders abgesetzt: ${aufzaehlung(anders)}. ` +
-    "Ein Sammelposten gilt für alles aus dem Wirtschaftsjahr, was über 250 € bis 1.000 € netto kostet und allein nutzbar ist " +
-    "(§ 6 Abs. 2a Satz 5 EStG). Ob das hier zutrifft, im Zweifel mit der Steuerberatung abstimmen."
+    `${betrieb ? `Betrieb „${betrieb.name}“: ` : ""}Die Abschreibungen des Jahres passen vielleicht nicht zusammen: ` +
+    `Im Sammelposten (über fünf Jahre verteilt): ${liste(sammelposten)}. Anders abgesetzt: ${liste(anders)}. ` +
+    "Ein Sammelposten gilt für alles aus dem Wirtschaftsjahr, was über 250\u00a0€ bis 1.000\u00a0€ netto kostet und allein nutzbar ist " +
+    "(§\u00a06 Abs.\u00a02a Satz\u00a05 EStG). Im Zweifel mit der Steuerberatung abstimmen."
   );
 }

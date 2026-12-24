@@ -27,10 +27,11 @@ export async function sammelpostenAnschaffungen(year: number, q: Db | Tx = db): 
     imJahr.map((asset) => asset.id),
     q,
   );
+  const nettoFuer = nettoNachMinderung(q, company);
   const passt = async (asset: Asset) => {
     if (asset.method === "sammelposten") return true;
     const kosten = asset.cost - (minderungen.get(asset.id) ?? 0);
-    return wertgrenzenIssues("sammelposten", await nettoNachMinderung(q, company, asset, kosten)).length === 0;
+    return wertgrenzenIssues("sammelposten", await nettoFuer(asset, kosten)).length === 0;
   };
   const passend = await Promise.all(imJahr.map(passt));
   return imJahr.filter((_, i) => passend[i]);

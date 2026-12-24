@@ -39,7 +39,10 @@ export async function euerBetriebeStand(
             ...firmaIssues,
             ...betriebIssues(betrieb),
             ...euerIssues(data, { vermerkt: submitted !== null }),
-            ...sammelpostenHinweise(mischungen.filter((m) => m.betrieb?.id === betrieb.id)),
+            ...sammelpostenHinweise(
+              mischungen.filter((m) => m.betrieb?.id === betrieb.id),
+              year,
+            ),
             ...abweichungHinweis("euer", erklaert, submitted),
           ],
           sent,

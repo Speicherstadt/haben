@@ -26,6 +26,8 @@ export interface Issue {
   laufend?: true;
   /** Zeitraum der Umsatzsteuer für den Link („2025-Q4“); ohne Angabe leitet /umsatzsteuer auf den laufenden Zeitraum um */
   zeitraum?: string;
+  /** Jahr für den Link zu den Anlagen; ohne Angabe öffnet /anlagen das laufende */
+  jahr?: number;
 }
 
 export interface IssueOptions {
