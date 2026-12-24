@@ -15,7 +15,7 @@ Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo
 | sevDesk | REST-API, ohne sie ein Skript im Browser, oder Export „Buchungsdaten & Belegbilder“ | [Umzug aus sevDesk](sevdesk.md) |
 | FastBill | API, dazu zwei Skripte im Browser | [Umzug aus FastBill](fastbill.md) |
 | MOCO | API, nur Rechnungen, Angebote, Kontakte, Zeiten und wiederkehrende Zusatzleistungen | [Umzug aus MOCO](moco.md) |
-| BuchhaltungsButler | Exportdateien mit Testlauf | [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md) |
+| BuchhaltungsButler | Exportdateien mit Testlauf, auf Wunsch auch als Buchungen im Journal | [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md) |
 | Accountable | DATEV-Export mit Originaldokumenten | [Umzug aus Accountable](accountable.md) |
 | WISO EÜR & Kasse | Buchungs-CSV, Listen per CSV-Import | [Umzug aus WISO](wiso.md) |
 | Papierkram | Jahres-ZIP (CSV, PDFs; optional Zeiten, Artikel, Kontoumsätze) oder API (Kontakte, Belege, Angebote, Kontoumsätze) | [Umzug aus Papierkram](papierkram.md) |

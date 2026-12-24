@@ -33,7 +33,7 @@ Der Befehl nutzt die Umgebungsvariablen der Installation. Zugangsdaten gehören 
 
 ## DATEV-Buchungsstapel buchen
 
-Statt eines Pakets nimmt der Befehl auch einen DATEV-Buchungsstapel (`EXTF_Buchungsstapel.csv`) und bucht jede Zeile als Buchung ins Journal, die Steuer abgeteilt wie in DATEV. So steht etwa ein Jahr aus BuchhaltungsButler als echte Buchungen in Haben, mit Jahresabschluss und Voranmeldung aus dem Journal; die Belege dazu übernimmt der [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md) ins Archiv.
+Statt eines Pakets nimmt der Befehl auch einen DATEV-Buchungsstapel (`EXTF_Buchungsstapel.csv`) und bucht jede Zeile als Buchung ins Journal, die Steuer abgeteilt wie in DATEV. So steht etwa ein Jahr aus BuchhaltungsButler als echte Buchungen in Haben, mit Jahresabschluss und Voranmeldung aus dem Journal; ohne Kommandozeile geht das im [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md#ins-journal-buchen), der auch die Belege archiviert. Beide Wege vergeben dieselben Kennungen; mit `--quelle BuchhaltungsButler` bucht der zweite nichts doppelt und die Buchungen verlinken ihre Belege aus dem Archiv.
 
 ```sh
 bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_2025.csv --quelle BuchhaltungsButler --kontenrahmen SKR03 --rc 2025/799=eu --akteur migration:bhb
