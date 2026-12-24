@@ -68,6 +68,7 @@ export * from "./ebilanz.ts";
 export * from "./gewerbesteuer.ts";
 export * from "./koerperschaft.ts";
 export * from "./ausschuettung.ts";
+export * from "./beleg-umsatz.ts";
 export * from "./matching.ts";
 export * from "./matching-referenz.ts";
 export * from "./beleg-platzhalter.ts";

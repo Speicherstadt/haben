@@ -197,7 +197,7 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(create.additionalProperties).toBe(false);
     expect(create.required).toEqual(["lines"]);
     expect(create.properties).toHaveProperty("externalSource");
-    expect(create.properties).not.toHaveProperty("variant");
+    expect(create.properties).not.toHaveProperty("advanceType");
     const patch = doc.components.schemas.InvoiceDraftPatch as { properties: Record<string, unknown> };
     expect(patch.properties).not.toHaveProperty("externalId");
     const position = doc.components.schemas.InvoiceLineInput as { additionalProperties: boolean; properties: Record<string, unknown> };

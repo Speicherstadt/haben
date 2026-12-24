@@ -104,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Entwurf ändert sich während des P
     const response = await waehrend(id, async () => rechnungen.updateDraft(actor, id, await editor({ variant: "schluss", deducts: [abschlag.id] })), {
       note: "Danke",
     });
-    expect(response).toMatchObject({ status: 409, json: { error: { code: "conflict", message: expect.stringContaining("Schlussrechnung") } } });
+    expect(response).toMatchObject({ status: 200, json: { note: "Danke", variant: "schluss", deducts: [abschlag.id], net: 150_000 } });
     const [row] = await sql`select variant, status, net from invoices where id = ${id}`;
     expect(row).toEqual({ variant: "schluss", status: "draft", net: 150_000 });
   }, 15_000);
