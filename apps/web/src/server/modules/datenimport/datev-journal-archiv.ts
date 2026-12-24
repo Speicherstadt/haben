@@ -7,7 +7,7 @@ import { activeOpenings, ledgerRange } from "../buchhaltung/index.ts";
 import { type Company, loadCompany } from "../stammdaten/index.ts";
 import { BHB_QUELLE } from "./bhb-journal.ts";
 import { type JournalAuswahl, journalBuchenVorbereiten, type JournalFaelle, journalVorschau } from "./datev-journal.ts";
-import type { DatevPakete, StapelTeil } from "./datev-paket.ts";
+import { anzahlPruefen, type DatevPakete, type StapelTeil } from "./datev-paket.ts";
 import { ExternalImportError } from "./external-validation.ts";
 
 /*
@@ -64,8 +64,10 @@ async function auswahl(gewaehlt: number[]): Promise<JournalAuswahl> {
   const jahre = [...new Set(gewaehlt)].sort((a, b) => a - b);
   const company = await loadCompany();
   const beginnMonat = company.wirtschaftsjahrBeginn;
-  const dateien = await archivStapel(beginnMonat, jahre);
   const jahrVon = (date: string) => wirtschaftsjahrNummer(date, beginnMonat);
+  // Vor dem Laden: Ein großes Archiv passte sonst ganz in den Speicher, nur um abgelehnt zu werden
+  anzahlPruefen((await stapelTage()).reduce((summe, { date, n }) => (jahre.includes(jahrVon(date)) ? summe + n : summe), 0), true);
+  const dateien = await archivStapel(beginnMonat, jahre);
   const vorhanden = new Set(dateien.flatMap((d) => d.stack.bookings.map((b) => jahrVon(b.date))));
   const fehlt = jahre.filter((j) => !vorhanden.has(j));
   if (jahre.length === 0 || fehlt.length > 0) throw new ExternalImportError(`Für ${fehlt.join(", ") || "die Auswahl"} liegt kein Buchungsstapel im Archiv.`);

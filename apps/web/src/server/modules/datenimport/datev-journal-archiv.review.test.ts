@@ -133,4 +133,13 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv: feindliche Einga
     expect(await verweise()).toEqual([]);
     expect(performance.now() - start).toBeLessThan(3_000);
   });
+
+  it("mehr als 10.000 Buchungen lehnt Haben ab, ohne sie zu laden", async () => {
+    await ablegen(kleinesJahr(2025));
+    await sql`insert into datev_bookings (file_id, row, date, amount, side, account, contra_account, raw)
+      select f.id, 100 + i, '2025-05-05', 100, 'H', '1200', '4930', jsonb_build_object('Text', repeat(md5(i::text), 60)) from archive_files f, generate_series(1, 100000) i`;
+    const vorher = process.memoryUsage().rss;
+    await expect(vorschau([2025])).rejects.toThrow(/mehr als 10\.000 Buchungen/);
+    expect(process.memoryUsage().rss - vorher).toBeLessThan(300_000_000);
+  });
 });
