@@ -27,7 +27,7 @@ export const CONTACT_REFERENCES: { label: string; columns: PgColumn[] }[] = [
   { label: "Altbestand", columns: [schema.legacyOrderDocuments.contactId, schema.legacyDunnings.contactId, schema.lexofficeVouchers.contactId] },
 ];
 
-/** Verweise in JSON, ohne Fremdschlüssel: die Store-Gesellschaft einer App-Store-Anbindung und der Kunde einer Rechnung aus der REST-API, die noch wartet */
+/** Verweise in JSON, ohne Fremdschlüssel: die Store-Gesellschaft einer App-Store-Anbindung und der Kunde einer Ausgangsrechnung, die noch zum Übernehmen wartet */
 const jsonReferences = (id: string): { label: string; found: SQL }[] => {
   const { inboxOutgoing, storeConnections } = schema;
   return [
@@ -77,6 +77,17 @@ export const contactNameOf = (contactId: PgColumn): SQL<string> => {
   return sql<string>`coalesce((select c.name from ${schema.contacts} c where c.id = ${reference}),
     (select v.data ->> 'name' from ${schema.contactVersions} v where v.contact_id = ${reference} order by v.version desc limit 1))`;
 };
+
+/** Gelöschte Kontakte aus sevDesk mit dem Stand ihrer letzten Version, der zuletzt geänderte am Ende; Altdaten nennen sie nur über die Kennung */
+export async function listDeletedSevdeskContacts() {
+  return db.execute<{ id: string; sevdeskId: string; name: string; kundennummer: string | null }>(sql`
+    select id, "sevdeskId", name, kundennummer from (
+      select distinct on (v.contact_id) v.contact_id as id, v.data ->> 'sevdesk_id' as "sevdeskId", v.data ->> 'name' as name,
+        v.data ->> 'kundennummer' as kundennummer, v.created_at
+      from ${schema.contactVersions} v where not exists (select 1 from ${schema.contacts} c where c.id = v.contact_id)
+      order by v.contact_id, v.version desc) letzte
+    where "sevdeskId" is not null order by created_at, id`);
+}
 
 /** IDs aller gelöschten Kontakte und Ansprechpartner aus dem Audit-Log, damit der Abgleich per CardDAV sie als entfernt meldet */
 export async function listDeletedContactIds(): Promise<string[]> {

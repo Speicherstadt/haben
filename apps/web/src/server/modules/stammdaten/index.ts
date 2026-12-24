@@ -246,7 +246,7 @@ export {
   type UstIdBestaetigungsZustand,
 } from "./ustid-bestaetigung.ts";
 export { ustIdBestaetigungPdf } from "./ustid-bestaetigung-pdf.ts";
-export { contactNameOf, contactUsage, deleteContact, listDeletedContactIds } from "./contact-loeschen.ts";
+export { contactNameOf, contactUsage, deleteContact, listDeletedContactIds, listDeletedSevdeskContacts } from "./contact-loeschen.ts";
 export {
   ansprechpartnerSnapshot,
   ContactPersonError,
