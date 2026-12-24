@@ -97,33 +97,55 @@ export const kost1Kennung = (teil: Kost1Teil, anzahlTeile: number, satzIndex: nu
  * buchen wie ohne Kostenstelle. Über alle Folgebuchungen ergibt das je KOST1 genau die Steuer der ursprünglichen Buchung.
  * `steuerGewichte`: die Steuer je Satz und KOST1, wenn sie schon gebucht ist und auf den Cent zurückgeht (Erstattung nach einem
  * Storno, #3862); aus dem gerundeten Entgelt gerechnet läge sie einen Cent daneben.
+ * `gebucht`: was von `vorher` je KOST1 im Journal steht. Haben sich die Gewichte seitdem geändert (verrechnete Korrektur einer
+ * Kostenstelle), trägt die Buchung je KOST1 den Unterschied; nach den heutigen Gewichten gerechnet bliebe er stehen (#3909).
+ * Was `gebucht` nicht nennt, zählt nach den Gewichten, auch Gebuchtes ohne KOST1, wenn jeder Erlös eine trägt: Bis v0.18 stand
+ * an Steuerzeilen keine.
  */
 export function folgeKost1(
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
   vorher: readonly TaxShare[],
   anteile: readonly TaxShare[],
-  steuerGewichte = gewichte,
+  { steuerGewichte = gewichte, gebucht }: { steuerGewichte?: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>; gebucht?: Kost1JeSatz } = {},
 ): Map<BasisPoints, Kost1Teil[]> {
   const ergebnis = new Map<BasisPoints, Kost1Teil[]>();
   for (const { rate, base, tax } of anteile) {
     const g = gewichte.get(rate);
     if (!g?.some(({ kost1 }) => kost1)) continue;
-    const summe = (feld: "base" | "tax") => vorher.filter((v) => v.rate === rate).reduce((s, v) => s + v[feld], 0);
-    const teile = new Map<string | null, Kost1Teil>();
-    const teil = (kost1: string | null) => teile.get(kost1) ?? { kost1, base: 0, tax: 0 };
-    for (const feld of ["base", "tax"] as const) {
-      const vor = summe(feld);
+    const ohneKost1 = g.some(({ kost1 }) => !kost1);
+    const schon = (gebucht?.get(rate) ?? []).filter(({ kost1 }) => kost1 || ohneKost1);
+    const zuwachs = (feld: "base" | "tax", betrag: Cents): Kost1Teil[] => {
+      const vor = vorher.filter((v) => v.rate === rate).reduce((s, v) => s + v[feld], 0);
+      const offen = vor - schon.reduce((s, t) => s + t[feld], 0);
       const jeKost1 = feld === "base" ? g : (steuerGewichte.get(rate) ?? g);
-      for (const z of kost1Zuwachs(jeKost1, vor, vor + (feld === "base" ? base : tax))) teile.set(z.kost1, { ...teil(z.kost1), [feld]: z.betrag });
-    }
-    ergebnis.set(rate, [...teile.values()]);
+      return kost1Zuwachs(jeKost1, offen, vor + betrag).map((z) => ({ kost1: z.kost1, base: 0, tax: 0, [feld]: z.betrag }));
+    };
+    ergebnis.set(rate, teileJeKost1([...zuwachs("base", base), ...zuwachs("tax", tax), ...teileNegiert(schon)]));
   }
   return ergebnis;
 }
 
+const teileNegiert = (teile: readonly Kost1Teil[]) => teile.map((t) => ({ kost1: t.kost1, base: -t.base, tax: -t.tax }));
+
+/** Teile je KOST1 zusammengefasst, in der Reihenfolge des ersten Auftretens und ohne die leeren */
+function teileJeKost1(teile: readonly Kost1Teil[]): Kost1Teil[] {
+  const jeKost1 = new Map<string | null, Kost1Teil>();
+  for (const { kost1, base, tax } of teile) {
+    const bisher = jeKost1.get(kost1) ?? { kost1, base: 0, tax: 0 };
+    jeKost1.set(kost1, { kost1, base: bisher.base + base, tax: bisher.tax + tax });
+  }
+  return [...jeKost1.values()].filter((t) => t.base !== 0 || t.tax !== 0);
+}
+
+/** Stände je Satz und KOST1 zusammengezählt */
+export function kost1Summe(...staende: readonly Kost1JeSatz[]): Kost1JeSatz {
+  const saetze = new Set(staende.flatMap((stand) => [...stand.keys()]));
+  return new Map([...saetze].map((rate) => [rate, teileJeKost1(staende.flatMap((stand) => stand.get(rate) ?? []))]));
+}
+
 /** Die Teile mit umgekehrtem Vorzeichen, für die Gegenseite eines Anteils (Minderung statt Zahlung) */
 export const kost1Negiert = (kost1: Kost1JeSatz | undefined): Kost1JeSatz | undefined =>
-  kost1 && new Map([...kost1].map(([rate, teile]) => [rate, teile.map((t) => ({ kost1: t.kost1, base: -t.base, tax: -t.tax }))]));
+  kost1 && new Map([...kost1].map(([rate, teile]) => [rate, teileNegiert(teile)]));
 
 /**
  * Die Teile einer Folgebuchung auf einen Beleg (Ausgleich, Freigabe, #484): Bemessungsgrundlage und Steuer des Anteils werden

@@ -1,0 +1,190 @@
+import { parseDatevBuchungsstapel } from "@haben/import";
+import { describe, expect, it } from "vitest";
+import { testDatabaseUrl } from "../../test-db.ts";
+import { FAELLE, kost1Korrektur, LEHRE, minus, PV } from "./test-kost1-korrektur.ts";
+import { umgebung } from "./test-korrektur-ausbuchung.ts";
+
+/*
+ * Umsatzsteuer je KOST1 und je Betrieb, wenn eine Korrektur die Position einer Kostenstelle zurücknimmt (#3909): Danach steht
+ * sie ganz bei der Kostenstelle, die bleibt, auch wenn der Kunde vorher schon einen Teil bezahlt hat.
+ */
+
+describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Erstattung (Postgres, #3909)", () => {
+  const u = umgebung();
+  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt } = kost1Korrektur(u);
+
+  const NUR_PV = { faellig: { PV: 19_000 }, nichtFaellig: {} };
+  const JE_BETRIEB = { PV: [100_000, 19_000], LEHRE: [0, 0], zusammen: [100_000, 19_000] };
+
+  async function allesBeiPv() {
+    expect(await steuer()).toEqual(NUR_PV);
+    expect(await kennzahlen()).toEqual(JE_BETRIEB);
+    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 100_000, vereinnahmteUst: 19_000 });
+    expect(await genannt()).toEqual([]);
+  }
+
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Teilzahlung vor der Verrechnung (Beispiel aus dem Issue)",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 59_500, "2026-09-05");
+      await verrechne(id, await korrektur(id), 11_900);
+      await zahle(id, 59_500, "2026-10-05");
+      await allesBeiPv();
+    },
+    60_000,
+  );
+
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: voll bezahlt, dann die Korrektur erstattet",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 130_900, "2026-09-05");
+      const korrekturId = await korrektur(id);
+      // Bis zur Rückzahlung bleibt die Steuer auf „LEHRE“ stehen, wo die Korrektur sie wegnimmt (§ 17 Abs. 2 Nr. 3 UStG)
+      expect((await steuer()).faellig).toEqual({ PV: 19_000, LEHRE: 1_900 });
+      await zahle(korrekturId, -11_900, "2026-10-05");
+      await allesBeiPv();
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
+    "$versteuerung, Leistung $leistung: Verrechnung in zwei Teilen, dazwischen Zahlungen",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 33_333, "2026-09-05");
+      const korrekturId = await korrektur(id);
+      await verrechne(id, korrekturId, 5_000);
+      await zahle(id, 25_001, "2026-09-20");
+      await verrechne(id, korrekturId, 6_900);
+      await zahle(id, 60_666, "2026-10-05");
+      await allesBeiPv();
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
+    "$versteuerung, Leistung $leistung: Verrechnung aufgehoben, dann beide Beträge bezahlt",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 59_500, "2026-09-05");
+      const korrekturId = await korrektur(id);
+      const verrechnung = await verrechne(id, korrekturId, 11_900);
+      await zahle(id, 59_500, "2026-10-05");
+      const { reverseInvoiceSettlement } = await import("../rechnungen/verrechnung.ts");
+      await reverseInvoiceSettlement("test-user", verrechnung, "2026-10-10", "Der Kunde will die 119,00 € erstattet");
+      await zahle(id, 11_900, "2026-11-05");
+      await zahle(korrekturId, -11_900, "2026-11-06");
+      await allesBeiPv();
+    },
+    60_000,
+  );
+
+  // Die Position zu 7 % fällt ganz weg: Zu diesem Satz bleibt kein Entgelt, nach dem sich die Rücknahme teilen ließe
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03" && f.leistung === null))(
+    "$versteuerung: zwei Sätze, die Korrektur nimmt die Position zu 7 % zurück",
+    async (fall) => {
+      await firma(fall);
+      const lehre = { ...LEHRE, satz: 700 as const };
+      const id = await rechnung([PV, lehre]);
+      await zahle(id, 59_500, "2026-09-05");
+      await verrechne(id, await korrektur(id, [minus(lehre)]), 10_700);
+      await zahle(id, 59_500, "2026-10-05");
+      await allesBeiPv();
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
+    "$versteuerung, Leistung $leistung: Position ohne KOST1 zurückgenommen",
+    async (fall) => {
+      await firma(fall);
+      const ohne = { netto: 10_000, satz: 1900 as const };
+      const id = await rechnung([PV, ohne]);
+      await zahle(id, 59_500, "2026-09-05");
+      await verrechne(id, await korrektur(id, [minus(ohne)]), 11_900);
+      await zahle(id, 59_500, "2026-10-05");
+      expect(await steuer()).toEqual(NUR_PV);
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
+    "$versteuerung, Leistung $leistung: von zwei Korrekturen ist erst eine erstattet",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 130_900, "2026-09-05");
+      const lehre = await korrektur(id);
+      const pv = await korrektur(id, [{ ...PV, netto: -5_000 }]);
+      await zahle(lehre, -11_900, "2026-10-05");
+      expect((await steuer()).faellig).toEqual({ PV: 19_000 });
+      await zahle(pv, -5_950, "2026-11-05");
+      expect(await steuer()).toEqual({ faellig: { PV: 18_050 }, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
+  // Vor der Leistung versteuert auch Soll die Zahlungen, am Leistungstag den Rest (§ 13 Abs. 1 Nr. 1 Buchst. a UStG)
+  it.each(["ist", "soll"] as const)(
+    "%s: beide Zahlungen vor der Leistung",
+    async (versteuerung) => {
+      await firma({ kontenrahmen: "SKR03", versteuerung, leistung: "2026-12-01" });
+      const id = await rechnung();
+      await zahle(id, 59_500, "2026-09-05");
+      const korrekturId = await korrektur(id);
+      await zahle(id, 20_000, "2026-09-20");
+      await verrechne(id, korrekturId, 11_900);
+      await zahle(id, 39_500, "2026-10-05");
+      await allesBeiPv();
+    },
+    60_000,
+  );
+
+  it.each(["ist", "soll"] as const)(
+    "%s: die Korrektur gehört zur Ersatzrechnung, die erste Zahlung zur ersetzten",
+    async (versteuerung) => {
+      await firma({ kontenrahmen: "SKR04", versteuerung, leistung: "2026-09-01" });
+      const ersetzt = await rechnung();
+      await zahle(ersetzt, 59_500, "2026-09-05");
+      await u.invoices.cancelInvoice("test-user", ersetzt, "2026-09-06");
+      const id = await beleg([PV, LEHRE], "2026-09-07", undefined, ersetzt);
+      await verrechne(id, await korrektur(id), 11_900);
+      await zahle(id, 59_500, "2026-10-05");
+      expect(await steuer()).toEqual(NUR_PV);
+    },
+    60_000,
+  );
+
+  it("DATEV bekommt die Steuer der ausgleichenden Zahlung in einem Satz", async () => {
+    await firma({ kontenrahmen: "SKR03", versteuerung: "ist", leistung: null });
+    await u.sql`update company set datev_berater_nr = '29098', datev_mandant_nr = '55003'`;
+    const id = await rechnung();
+    await zahle(id, 59_500, "2026-09-05");
+    await verrechne(id, await korrektur(id), 11_900);
+    await zahle(id, 59_500, "2026-10-05");
+    expect((await steuer()).faellig).toEqual({ PV: 19_000 });
+    const { datevExport } = await import("./datev-export.ts");
+    const { bookings } = parseDatevBuchungsstapel((await datevExport(2026)).bytes);
+    const umbuchungen = bookings.filter((b) => [b.account, b.contraAccount].sort().join() === "1766,1776");
+    expect(umbuchungen.map((b) => b.amount)).toEqual([9_500, 9_500]);
+  }, 60_000);
+
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
+    "$versteuerung, Leistung $leistung: ohne Korrektur teilt jede Zahlung wie bisher nach den Erlösen",
+    async (fall) => {
+      await firma(fall);
+      const id = await beleg([PV, LEHRE], "2026-09-01");
+      await zahle(id, 59_500, "2026-09-05");
+      if (fall.versteuerung === "ist") expect(await steuer()).toEqual({ faellig: { PV: 8_636, LEHRE: 864 }, nichtFaellig: { PV: 10_364, LEHRE: 1_036 } });
+      await zahle(id, 71_400, "2026-10-05");
+      expect(await steuer()).toEqual({ faellig: { PV: 19_000, LEHRE: 1_900 }, nichtFaellig: {} });
+    },
+    60_000,
+  );
+});

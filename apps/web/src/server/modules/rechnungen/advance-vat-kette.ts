@@ -31,6 +31,19 @@ export interface NeuerBeleg {
   lines: InvoiceLine[];
 }
 
+/** Kette des Originals im Plan (ManagedAdvancePlan), aus der sich die KOST1 der Umbuchungen ergibt (umbuchungKost1, #3909) */
+export interface Kette {
+  original: Invoice;
+  /** Alle Belege, auch Ersatzrechnungen und Papierstornos: Auf jedem können Zahlungen stehen */
+  invoices: Invoice[];
+  totals: Map<string, InvoiceTotals>;
+  /** Die Stornos und Korrekturen, die der Plan zählt */
+  korrekturen: Invoice[];
+  /** Die Leistung zählt als ausgeführt: Versteuert ist das Entgelt, nicht die Zahlungen (nur Soll) */
+  ausgefuehrt: boolean;
+  neu?: NeuerBeleg;
+}
+
 /** Die Kette des Originals mit ihren Steuerzeilen, samt dem neuen Beleg, wenn er zu ihr gehört */
 export async function kette(originalId: string, q: Db | Tx, neu: NeuerBeleg | undefined) {
   const invoices = await family(originalId, q);

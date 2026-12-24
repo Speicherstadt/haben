@@ -31,7 +31,7 @@ import {
   invoicePostingMode,
   lockInvoice,
   paymentsReportVat,
-  rechnungKost1,
+  ausbuchungKost1,
   unbilledAdvanceRequest,
   zeilenZurRechnung,
 } from "../rechnungen/index.ts";
@@ -217,7 +217,7 @@ async function rechnungAusbuchen(
     nurEigenerAnteil,
   );
   const taxShares = vorgegebeneAnteile ?? berechnet;
-  const kost1 = await rechnungKost1(tx, invoice.id, recorded, taxShares);
+  const kost1 = await ausbuchungKost1(tx, invoice.id, recorded, taxShares, !nurEigenerAnteil);
   const lines = await zeilenZurRechnung(
     tx,
     invoice,

@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNTS } from "./kontenplan.ts";
 import { istSteuerkonto } from "./steuerkonten.ts";
-import { folgeKost1, kost1Zuwachs, nachKost1, steuerzeilen, summeJeKost1, type Kost1Betrag } from "./steuer-kost1.ts";
+import {
+  folgeKost1,
+  kost1Negiert,
+  kost1Summe,
+  kost1Zuwachs,
+  nachKost1,
+  steuerzeilen,
+  summeJeKost1,
+  type Kost1Betrag,
+  type Kost1JeSatz,
+} from "./steuer-kost1.ts";
 
 const summe = (teile: readonly Kost1Betrag[]) => teile.reduce((s, t) => s + t.betrag, 0);
 
@@ -192,9 +202,137 @@ describe("folgeKost1", () => {
         ],
       ],
     ] as const);
-    expect(folgeKost1(entgelt, [], [anteil], steuer).get(1900)).toEqual([
+    expect(folgeKost1(entgelt, [], [anteil], { steuerGewichte: steuer }).get(1900)).toEqual([
       { kost1: "A", base: -100, tax: -20 },
       { kost1: "B", base: -100, tax: -18 },
     ]);
+  });
+});
+
+/** Rechnung über 1.000 € „PV“ und 100 € „LEHRE“, 595 € sind bezahlt; die Korrektur nimmt „LEHRE“ zurück (Beispiel aus #3909) */
+describe("folgeKost1 gegen den gebuchten Stand (#3909)", () => {
+  const nurPv = new Map([
+    [
+      1900,
+      [
+        { kost1: "PV", betrag: 100_000 },
+        { kost1: "LEHRE", betrag: 10_000 },
+        { kost1: "LEHRE", betrag: -10_000 },
+      ],
+    ],
+  ] as const);
+  const haelfte = { rate: 1900, base: 50_000, tax: 9_500 } as const;
+
+  it("trägt je KOST1 den Unterschied zu dem, was nach der Korrektur bleibt", () => {
+    const gebucht: Kost1JeSatz = new Map([
+      [
+        1900,
+        [
+          { kost1: "PV", base: 45_455, tax: 8_636 },
+          { kost1: "LEHRE", base: 4_545, tax: 864 },
+        ],
+      ],
+    ]);
+    expect(folgeKost1(nurPv, [haelfte], [haelfte], { gebucht }).get(1900)).toEqual([
+      { kost1: "PV", base: 54_545, tax: 10_364 },
+      { kost1: "LEHRE", base: -4_545, tax: -864 },
+    ]);
+  });
+
+  it("lässt Gebuchtes ohne KOST1 stehen, wenn jeder Erlös eine trägt", () => {
+    const gebucht: Kost1JeSatz = new Map([[1900, [{ kost1: null, base: 50_000, tax: 9_500 }]]]);
+    expect(folgeKost1(nurPv, [haelfte], [haelfte], { gebucht }).get(1900)).toEqual([{ kost1: "PV", base: 50_000, tax: 9_500 }]);
+  });
+
+  it("nimmt Gebuchtes ohne KOST1 zurück, wenn auch ein Erlös keine trägt", () => {
+    const erloese = new Map([
+      [
+        1900,
+        [
+          { kost1: "PV", betrag: 100_000 },
+          { kost1: null, betrag: 10_000 },
+          { kost1: null, betrag: -10_000 },
+        ],
+      ],
+    ] as const);
+    const gebucht: Kost1JeSatz = new Map([
+      [
+        1900,
+        [
+          { kost1: "PV", base: 45_455, tax: 8_636 },
+          { kost1: null, base: 4_545, tax: 864 },
+        ],
+      ],
+    ]);
+    expect(folgeKost1(erloese, [haelfte], [haelfte], { gebucht }).get(1900)).toEqual([
+      { kost1: "PV", base: 54_545, tax: 10_364 },
+      { kost1: null, base: -4_545, tax: -864 },
+    ]);
+  });
+
+  // Feste Folge statt Zufall: Beträge und Gewichte aus einem linearen Generator, bei jedem Lauf dieselben
+  it("endet nach jeder Folge von Zahlungen und Korrekturen auf den Cent beim heutigen Entgelt", () => {
+    const zahl = (n: number, bis: number) => (n * 48_271) % bis;
+    for (const lauf of Array.from({ length: 200 }, (_, i) => i + 1)) {
+      const kostenstellen = ["A", "B", "C"].slice(0, 2 + (lauf % 2));
+      const buchungen = [1, 2, 3, 4].map((n) => {
+        const base = zahl(lauf * n + 7, 9_973) - 2_000;
+        return { rate: 1900 as const, base, tax: Math.round(base * 0.19) };
+      });
+      const gewichteNach = (n: number) =>
+        new Map([[1900 as const, kostenstellen.map((kost1, i) => ({ kost1, betrag: 1 + zahl(lauf * (i + 2) + n * 31, 8_191) }))]]);
+      const gebucht: Kost1JeSatz[] = [];
+      for (const [n, buchung] of buchungen.entries()) {
+        const teile = folgeKost1(gewichteNach(n), buchungen.slice(0, n), [buchung], { gebucht: kost1Summe(...gebucht) });
+        for (const feld of ["base", "tax"] as const) expect((teile.get(1900) ?? []).reduce((s, t) => s + t[feld], 0)).toBe(buchung[feld]);
+        gebucht.push(teile);
+      }
+      for (const feld of ["base", "tax"] as const) {
+        const gesamt = buchungen.reduce((s, b) => s + b[feld], 0);
+        const jeKost1 = new Map(
+          kost1Summe(...gebucht)
+            .get(1900)!
+            .map((t) => [t.kost1, t[feld]]),
+        );
+        for (const { kost1, betrag } of nachKost1(gesamt, gewichteNach(3).get(1900)!)) expect(jeKost1.get(kost1) ?? 0).toBe(betrag);
+      }
+    }
+  });
+});
+
+describe("kost1Summe", () => {
+  const stand: Kost1JeSatz = new Map([
+    [
+      1900,
+      [
+        { kost1: "A", base: 100, tax: 19 },
+        { kost1: null, base: 50, tax: 10 },
+      ],
+    ],
+    [700, [{ kost1: "A", base: 100, tax: 7 }]],
+  ]);
+
+  it("zählt je Satz und KOST1 zusammen", () => {
+    expect(kost1Summe(stand, new Map([[1900, [{ kost1: "A", base: -40, tax: -8 }]]]))).toEqual(
+      new Map([
+        [
+          1900,
+          [
+            { kost1: "A", base: 60, tax: 11 },
+            { kost1: null, base: 50, tax: 10 },
+          ],
+        ],
+        [700, [{ kost1: "A", base: 100, tax: 7 }]],
+      ]),
+    );
+  });
+
+  it("lässt leere Teile weg", () => {
+    expect(kost1Summe(stand, kost1Negiert(stand)!)).toEqual(
+      new Map([
+        [1900, []],
+        [700, []],
+      ]),
+    );
   });
 });
