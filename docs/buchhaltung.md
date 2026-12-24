@@ -357,9 +357,8 @@ Zahlungen, Skonto, Forderungsausfall und Kursdifferenzen einer Rechnung teilen n
 
 Nimmt eine Korrektur die Position einer KOST1 zurück, steht die Umsatzsteuer am Ende bei den KOST1, die bleiben:
 
-- **Ist:** Hat der Kunde vorher schon etwas bezahlt, gleicht die nächste Zahlung nach der [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) das je KOST1 aus, spätestens die letzte Zahlung oder Erstattung. Dabei kann ein Teil negativ sein. Kommt keine mehr, bleiben die früheren verteilt, wie sie gebucht sind.
-- **Soll:** Schon die Korrektur nimmt die Umsatzsteuer bei ihrer KOST1 zurück. Für Zahlungen vor der Leistung gilt bis zur Leistung dasselbe wie bei Ist.
-- **Rückzahlung:** Umsatzsteuer, die erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung) wegfällt, steht bis dahin bei der KOST1 der Korrektur.
+- **Ist:** Hat der Kunde vor der [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) schon etwas bezahlt, gleicht die nächste Zahlung danach das je KOST1 aus, spätestens die letzte Zahlung oder Erstattung. Dabei kann ein Teil negativ sein. Kommt keine mehr, bleiben die früheren verteilt, wie sie gebucht sind.
+- **Soll:** Schon die Korrektur nimmt die Umsatzsteuer bei ihrer KOST1 zurück. Bei Zahlungen vor der Leistung stimmt die Aufteilung spätestens mit der Leistung. Umsatzsteuer, die erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung) wegfällt, steht bis dahin bei der KOST1 der Korrektur.
 - **Skonto vor der Korrektur:** Was es bei der zurückgenommenen KOST1 gemindert hat, bleibt dort stehen, bis eine weitere Ausbuchung es ausgleicht.
 
 Bei Belegen teilen die Umbuchungen vom [Zwischenkonto](umsatzsteuer.md#vorsteuer-kz-66) (zum Leistungsdatum, bei Erstattung oder Verrechnung einer Gutschrift) und die Steuer nach § 13b im Verhältnis des Zwischenkontos je KOST1; das Skonto ebenso, solange dort Vorsteuer steht, sonst im Verhältnis der gebuchten Vorsteuer je KOST1.

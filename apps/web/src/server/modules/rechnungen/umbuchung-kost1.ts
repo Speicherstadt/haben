@@ -106,9 +106,10 @@ async function gehalten(q: Db | Tx, kette: Kette): Promise<Kost1JeSatz> {
 }
 
 /**
- * Was die Umbuchungen je KOST1 zusammen gemeldet haben sollen: vor der Leistung und bei Ist die Zahlungen, danach die Erlöse der
- * Rechnung samt Korrekturen und die bis zur Rückzahlung gehaltene Steuer, beides nach den Ausbuchungen. Ist alles bezahlt, sind
- * es auch bei Ist die Erlöse: Eine Zahlung kann vor der Verrechnung gekommen sein und noch nach den alten geteilt sein.
+ * Was die Umbuchungen je KOST1 zusammen gemeldet haben sollen: bei Ist und solange keine Leistung gebucht ist die Zahlungen, sonst
+ * die Erlöse der Rechnung samt Korrekturen und die bis zur Rückzahlung gehaltene Steuer, beides nach den Ausbuchungen. Soll bucht
+ * die Leistung schon beim Festschreiben zum Leistungsdatum voraus. Ist alles bezahlt, sind es auch bei Ist die Erlöse: Eine
+ * Zahlung kann vor der Verrechnung gekommen sein und noch nach den alten geteilt sein.
  * Sonderumsätze mit eigener Rechnung im Plan (ManagedAdvancePlan.postingChanges) sind Anzahlungen und tragen keine KOST1.
  */
 async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: readonly Kost1JeSatz[]): Promise<Kost1JeSatz> {

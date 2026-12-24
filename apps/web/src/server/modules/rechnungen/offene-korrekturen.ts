@@ -8,7 +8,7 @@ const festgeschrieben = (invoiceIds: readonly string[]) =>
 
 /**
  * Festgeschriebene Korrekturen einer Rechnung mit offenem Rest (ein Guthaben des Kunden, also negativ): die eine Stelle für
- * Skonto nach Korrekturen im Bankabgleich (#1398), das Ausbuchen danach (#2136) und dessen KOST1 (#3909). Eine Korrektur
+ * Skonto nach Korrekturen im Bankabgleich (#1398) und das Ausbuchen danach (#2136). Eine Korrektur
  * korrigiert immer die Rechnung selbst; storniert wird sie nur mit ihr, und eine stornierte Rechnung lässt sich nicht mehr ausbuchen.
  */
 export async function offeneKorrekturen(invoiceId: string, q: Db | Tx = db): Promise<{ id: string; open: number }[]> {
