@@ -84,8 +84,10 @@ export async function startConnection(
     throw new BankError(`Die Verbindung konnte nicht gestartet werden: ${fehlertext(error)}`);
   }
   await withActor(actor, async (tx) => {
-    // Abgebrochene Versuche aufräumen
-    await tx.delete(schema.bankConnections).where(eq(schema.bankConnections.status, "wartet"));
+    // Abgebrochene Versuche aufräumen, gesperrt nach `id` wie in fruehereVersucheErsetzen: Kommt einer davon gerade zurück, wartet eine Seite auf die andere
+    const { id, status } = schema.bankConnections;
+    const wartend = await tx.select({ id }).from(schema.bankConnections).where(eq(status, "wartet")).orderBy(id).for("update");
+    for (const w of wartend) await tx.delete(schema.bankConnections).where(eq(id, w.id));
     await tx
       .insert(schema.bankConnections)
       .values({ aspspName: bank.name, aspspCountry: bank.country, psuType, state, validUntil, fetchFrom: input.fetchFrom ?? null });

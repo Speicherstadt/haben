@@ -127,7 +127,7 @@ function sitzungVon({ ciphertext }: Zustimmung): string[] {
  * Aufrufer sie nach der Transaktion auch bei Enable Banking beendet.
  */
 export async function fruehereVersucheErsetzen(tx: Tx, z: Zustimmung, ersetzte: readonly Zustimmung["status"][]): Promise<string[]> {
-  // Auch laufende Versuche sperren, in fester Reihenfolge: Enden zwei gleichzeitig, wartet der zweite hier und sieht dann das Ergebnis des ersten
+  // Auch laufende Versuche sperren, nach `id` wie startConnection: Enden zwei gleichzeitig, wartet der zweite hier und sieht dann das Ergebnis des ersten
   const versuche = await tx
     .select()
     .from(schema.bankConnections)
