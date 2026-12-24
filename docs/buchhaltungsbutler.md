@@ -46,43 +46,12 @@ Im Buchungsstapel steht das Belegdatum ohne Jahr. Haben nimmt es aus der Reihenf
 
 ## Ins Journal buchen
 
-Mit dem Haken **Auch ins Journal buchen** zeigt Haben, bevor etwas geschrieben wird:
+Mit dem Haken **Auch ins Journal buchen** zeigt Haben vor dem Schreiben Ergebnis, Bilanzsumme und Umsatzsteuer je Jahr. **Archivieren und buchen** legt danach die Belege ins Archiv und die Buchungen ins Journal; jede Buchung mit Beleg verlinkt ihr Original. Vorschau, Fälle nach § 13b und Grenzen sind dieselben wie bei jedem [DATEV-Buchungsstapel](datev-stapel-buchen.md). Bei BuchhaltungsButler gilt dazu:
 
-- je Geschäftsjahr das **Ergebnis** und die Bilanzsumme (Aktiva und Passiva),
-- je Kalenderjahr die **Umsatzsteuer**: Umsätze, § 13b, Vorsteuer und Zahllast,
-- Hinweise, etwa auf fehlende Anfangsbestände.
-
-Vergleiche das Ergebnis mit dem Jahresabschluss oder der EÜR, die Bilanzsumme mit der Bilanz und die Umsatzsteuer mit der Umsatzsteuererklärung. Danach legt **Archivieren und buchen** die Belege ins Archiv und die Buchungen ins [Journal](buchhaltung.md#die-seite-buchungen); jede Buchung mit Beleg verlinkt ihr Original.
-
-**Rechnungen, für die du die Steuer schuldest ([§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger)):** Für jede wählst du den Fall:
-
-- **EU-Dienstleistung** (Kz 46/47): Der Anbieter sitzt in einem anderen EU-Land, etwa bei Software oder Werbung.
-- **Drittland** (Kz 84/85): Der Anbieter sitzt außerhalb der EU, oder er liefert aus dem EU-Ausland Ware und baut sie hier ein.
-- **Bau und andere Fälle** (Kz 84/85): Der Anbieter sitzt in Deutschland, etwa bei Bauleistungen oder Gebäudereinigung.
-
-Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn über die Buchungsnummer mit der Rechnung. Bis du etwas anderes wählst, steht dort „Vorschlag, bitte prüfen“. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du mit **Zahlen berechnen** neu.
-
-**Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Weicht ein neuer Export davon ab, etwa mit anderer Auswahl, lehnt Haben ihn ab; einen Fehler korrigierst du mit einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen).
-
-**Bank:** Rufe Umsätze erst ab dem Tag nach dem letzten gebuchten ab ([Stichtag](umzug.md#stichtag)). Ältere stehen schon im Journal, und jede Zuordnung im Bankabgleich buchte sie noch einmal.
-
-**Schon archiviert?** Lade den Export noch einmal hoch, auch einen neu heruntergeladenen, und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
-
-**Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Den Buchungen fehlt dann das Original; lade den Export mit Belegen später genauso hoch, Haben bucht dabei nichts doppelt.
-
-Haben bucht nichts und nennt den Grund, wenn
-
-- bei **Ist-Versteuerung** Umsätze über Debitorenkonten laufen: Der Export sagt nicht, welche Zahlung zu welchem Umsatz gehört, und in der Voranmeldung fehlte der Umsatz,
-- eine Buchung in einen gemeldeten Monat, ein abgeschlossenes Jahr oder ein Jahr davor fällt; ältere Jahre änderten über den Vortrag die abgeschlossene Bilanz,
-- du Kleinunternehmer bist, der Export aber Umsatz- oder Vorsteuer bucht; das gilt auch für § 13b, dessen Steuer du ohne Vorsteuerabzug schuldest,
-- er Umsatzsteuer für die Zeit vom 01.07. bis 31.12.2020 bucht, in der 16 und 5 % galten: Archiviere dieses Jahr nur,
-- er Saldenvorträge enthält (Konten 9000 bis 9009): Exportiere ohne sie. Anfangsbestände bucht in GmbH und UG die [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug), Folgejahre trägt Haben selbst vor,
-- seine Belegdaten über mehr als 20 Jahre reichen, meist wegen eines Tippfehlers im Jahr,
-- ein Steuerschlüssel nicht eindeutig ist oder ein Grundstücksgeschäft meint (521 und 522, Kz 73/74),
-- eine Buchung sich [nicht übernehmen lässt](belegimport.md#datev-buchungsstapel-buchen), etwa mit Generalumkehr, Kostenstelle, fremder Währung, Betrag 0 oder einem Personenkonto mit mehr als fünf Stellen,
-- im Einzelunternehmen oder in der GbR ein Erfolgskonto [keine Zeile in der EÜR](belegimport.md#zahlungen-journal-und-eür) hat,
-- die Kasse nach dem Buchen im Minus stünde,
-- der Export mehr als 10.000 Buchungen hat: Exportiere je Jahr und buche das älteste zuerst.
+- **Schon archiviert?** Buche die Jahre unter **Archiv › DATEV-Buchungen**, oder lade den Export noch einmal hoch, auch einen neu heruntergeladenen, und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
+- **Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Lade den Export mit Belegen später genauso hoch, Haben bucht dabei nichts doppelt.
+- **Vor dem Archivieren** lehnt Haben beim Hochladen auch Saldenvorträge, Kostenstellen und Buchungen mit Betrag 0 ab: Exportiere ohne sie.
+- **Mehr als 10.000 Buchungen:** Exportiere je Jahr und buche das älteste zuerst.
 
 ## Was Haben übernimmt
 

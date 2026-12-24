@@ -75,6 +75,7 @@ export const nav: Nav = [
           ["papierkram", "Papierkram"],
         ],
       },
+      ["datev-stapel-buchen", "DATEV-Stapel buchen"],
       ["csv-import", "CSV-Import"],
       ["belegimport", "JSON-Eingang für Umzüge"],
     ],
