@@ -69,6 +69,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // Eine ältere Datei hat nur das Standardprofil mit Logo und Briefpapier daneben (logo, background); ihre Kontakte nutzen es.
 // 38: Erste Voranmeldung und erste Jahreserklärung aus Haben in den Firmendaten (#3662). Eine ältere Datei hat sie nicht; die Firma
 // behält ihre, in einer neuen Instanz also keine (companySchema in stammdaten/company.ts, die Felder sind optional).
-// 39: Standard-Ansprechpartner am Kontakt (isDefault, #3880). Eine ältere Datei hat keinen; ihre Kontakte bekommen keinen
+// 39: Herkunft aus dem Umzug aus Lexware Office am Artikel (lexofficeId, #1910). Eine ältere Datei hat keine; ihre Artikel
+// bekommen keine (herkunftArtikel in stammdaten/uebernahme.ts).
+// 40: Standard-Ansprechpartner am Kontakt (isDefault, #3880). Eine ältere Datei hat keinen; ihre Kontakte bekommen keinen
 // (contactPersonInputSchema in stammdaten/contact-persons.ts).
-export const SETTINGS_EXPORT_VERSION = 39;
+export const SETTINGS_EXPORT_VERSION = 40;

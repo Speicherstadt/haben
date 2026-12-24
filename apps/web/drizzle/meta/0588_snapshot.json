@@ -1,5 +1,5 @@
 {
-  "id": "c4773922-db51-47b8-881e-47dece4cf3e0",
+  "id": "689c9ac5-d9d7-4acf-a9a2-c7f857ce9b28",
   "prevId": "56498e69-27ce-4475-a3b8-4036d503f8ce",
   "version": "7",
   "dialect": "postgresql",
@@ -1581,6 +1581,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "betrieb_id": {
+          "name": "betrieb_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "transfer_ticket": {
           "name": "transfer_ticket",
           "type": "text",
@@ -1673,6 +1679,12 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "betrieb_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
@@ -1711,6 +1723,12 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "betrieb_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
@@ -1721,6 +1739,19 @@
         }
       },
       "foreignKeys": {
+        "annual_submissions_betrieb_id_betriebe_id_fk": {
+          "name": "annual_submissions_betrieb_id_betriebe_id_fk",
+          "tableFrom": "annual_submissions",
+          "tableTo": "betriebe",
+          "columnsFrom": [
+            "betrieb_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "annual_submissions_corrects_fk": {
           "name": "annual_submissions_corrects_fk",
           "tableFrom": "annual_submissions",
@@ -5260,6 +5291,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "steuernummer": {
+          "name": "steuernummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bundesland": {
+          "name": "bundesland",
+          "type": "bundesland",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "w_idnr": {
+          "name": "w_idnr",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -5326,6 +5376,14 @@
         "betriebe_einkunftsart": {
           "name": "betriebe_einkunftsart",
           "value": "\"betriebe\".\"einkunftsart\" is null or \"betriebe\".\"einkunftsart\" in ('gewerbe', 'selbstaendig')"
+        },
+        "betriebe_steuernummer": {
+          "name": "betriebe_steuernummer",
+          "value": "(\"betriebe\".\"steuernummer\" is null) = (\"betriebe\".\"bundesland\" is null) and length(btrim(coalesce(\"betriebe\".\"steuernummer\", 'x'))) between 1 and 20"
+        },
+        "betriebe_w_idnr": {
+          "name": "betriebe_w_idnr",
+          "value": "\"betriebe\".\"w_idnr\" is null or (\"betriebe\".\"w_idnr\" ~ '^DE[0-9]{9}-[0-9]{5}$' and \"betriebe\".\"w_idnr\" !~ '-00000$')"
         }
       },
       "isRLSEnabled": false
@@ -6316,13 +6374,6 @@
           "notNull": true,
           "default": "''"
         },
-        "is_default": {
-          "name": "is_default",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "deactivated_at": {
           "name": "deactivated_at",
           "type": "timestamp with time zone",
@@ -6418,22 +6469,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "contact_persons_default": {
-          "name": "contact_persons_default",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"contact_persons\".\"is_default\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -6455,10 +6490,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "contact_persons_default_active": {
-          "name": "contact_persons_default_active",
-          "value": "not \"contact_persons\".\"is_default\" or \"contact_persons\".\"deactivated_at\" is null"
-        },
         "contact_persons_name": {
           "name": "contact_persons_name",
           "value": "length(btrim(\"contact_persons\".\"name\")) > 0"
