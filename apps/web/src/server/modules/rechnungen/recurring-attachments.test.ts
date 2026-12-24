@@ -99,6 +99,30 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     const rows = await sql<{ id: string; date: string }[]>`select id, recurring_date::text as date from invoices where recurring_id = ${id} order by 2`;
     return Promise.all(rows.map(async (row) => [row.date, (await attachments.listInvoiceAttachments(row.id)).map((a) => a.filename)]));
   };
+  /**
+   * Eine zweite Verbindung nimmt sich `lock`, dann startet `work`. Erst wenn es auf die Sperre wartet, läuft `meanwhile`, und
+   * die zweite Verbindung gibt frei
+   */
+  async function during<T>(
+    lock: (tx: postgres.ReservedSql) => Promise<unknown>,
+    work: () => Promise<T>,
+    meanwhile: (tx: postgres.ReservedSql) => Promise<unknown> = async () => {},
+  ): Promise<T> {
+    const holder = await sql.reserve();
+    const waiting = async () => (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length;
+    try {
+      await holder`begin`;
+      await lock(holder);
+      const working = work();
+      await expect.poll(waiting, { timeout: 5_000 }).toBeGreaterThan(0);
+      await meanwhile(holder);
+      await holder`commit`;
+      return await working;
+    } finally {
+      await holder`rollback`.catch(() => undefined);
+      holder.release();
+    }
+  }
   const stored = (name: string) => storage.loadFile(storage.sha256Of(pdf(name)));
 
   it("hängt PDFs an die Vorlage, dieselbe Datei nur einmal, mit Audit; Entfernen nimmt die ungenutzte Datei mit", async () => {
@@ -158,10 +182,10 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     const log = await Promise.all(rows.map(async (row) => (await invoiceMail.mailsForInvoice(row.id)).map((m) => m.attachments)));
     expect(log).toEqual(mailed.map((names) => [names]));
 
-    // Mit der Rechnung gesperrt und im Siegel
-    await expect(sql`delete from invoice_attachments where invoice_id = ${rows[0]!.id}`).rejects.toThrow();
-    const [seal] = await sql`select count(*)::int as n from invoice_attachments a join invoices i on i.id = a.invoice_id where i.locked_at is not null`;
-    expect(seal!.n).toBe(3);
+    // Mit der Rechnung gesperrt; dass sie im Siegel stehen, prüft checkIntegrity
+    await expect(sql`delete from invoice_attachments where invoice_id = ${rows[0]!.id}`).rejects.toThrow(/festgeschrieben/);
+    const [locked] = await sql`select count(*)::int as n from invoice_attachments a join invoices i on i.id = a.invoice_id where i.locked_at is not null`;
+    expect(locked!.n).toBe(3);
     const { checkIntegrity } = await import("../auswertungen/index.ts");
     expect((await checkIntegrity("2026-12-31")).problems.filter((p) => p.tabelle === "invoices")).toEqual([]);
   });
@@ -223,30 +247,50 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     const other = await template({ name: "Hosting", nextDate: "2026-12-31" });
     await always(id, "AGB");
     const key = `haben-datei:${storage.sha256Of(pdf("AGB"))}`;
-    const uploading = await sql.reserve();
-    try {
+    const run = await during(
       // Wie beim Hochladen: erst die Sperre auf die Datei, dann die Zeile mit ihrem Eintrag im Audit-Log
-      await uploading`begin`;
-      await uploading`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-      const run = recurring.runDueRecurring("2026-09-30", kleinunternehmerStand);
-      await expect
-        .poll(
-          async () =>
-            (
-              await sql`select 1 from pg_locks where locktype = 'advisory' and not granted
-                and database = (select oid from pg_database where datname = current_database())`
-            ).length,
-          { timeout: 5_000 },
-        )
-        .toBe(1);
-      await uploading`update recurring_invoices set note = 'AGB dabei' where id = ${other.id}`;
-      await uploading`commit`;
-      expect(await run).toMatchObject({ created: 1, errors: [] });
-    } finally {
-      await uploading`rollback`.catch(() => undefined);
-      uploading.release();
-    }
+      (tx) => tx`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+      () => recurring.runDueRecurring("2026-09-30", kleinunternehmerStand),
+      (tx) => tx`update recurring_invoices set note = 'AGB dabei' where id = ${other.id}`,
+    );
+    expect(run).toMatchObject({ created: 1, errors: [] });
     expect(await onInvoices(id)).toEqual([["2026-09-30", ["AGB.pdf"]]]);
+  });
+
+  it("was während des Wartens an die Vorlage kommt, hängt an der Rechnung und geht nicht verloren", async () => {
+    const { id } = await template();
+    const other = await template({ name: "Hosting", nextDate: "2026-12-31" });
+    await once(other.id, "Nachweis");
+    const run = await during(
+      (tx) => tx`select 1 from recurring_invoices where id = ${id} for update`,
+      () => recurring.runDueRecurring("2026-09-30", kleinunternehmerStand),
+      (tx) => tx`insert into recurring_invoice_attachments (recurring_id, next_only, filename, mime_type, sha256, size)
+        select ${id}, next_only, filename, mime_type, sha256, size from recurring_invoice_attachments where recurring_id = ${other.id}`,
+    );
+    expect(run).toMatchObject({ created: 1, errors: [] });
+    expect(await onInvoices(id)).toEqual([["2026-09-30", ["Nachweis.pdf"]]]);
+    expect(await onTemplate(id)).toEqual([]);
+  });
+
+  it("Hochladen wartet, solange eine neue Rechnung die Vorlage über ihren Fremdschlüssel hält", async () => {
+    const { id } = await template();
+    const added = await during(
+      (tx) => tx`select 1 from recurring_invoices where id = ${id} for key share`,
+      () => once(id, "Nachweis"),
+    );
+    expect(added.duplicate).toBe(false);
+  });
+
+  it("scheitert erst das Anlegen des Entwurfs, bleibt der Anhang des Zeitraums an der Vorlage", async () => {
+    const { id } = await template();
+    await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand);
+    await once(id, "Nachweis Oktober");
+    const saved = (await recurring.getRecurring(id))!.recurring;
+    const input = recurring.invoiceForDate(saved, "2026-09-30", "de", [], null);
+    // Den Termin gibt es schon, der eindeutige Index lehnt ab
+    await expect(templates.createRecurringDraft(actor, saved, "2026-09-30", input)).rejects.toThrow();
+    expect(await onTemplate(id)).toEqual([["Nachweis Oktober.pdf", true]]);
+    expect(await onInvoices(id)).toEqual([["2026-09-30", []]]);
   });
 
   it("entsteht keine Rechnung, bleibt der Anhang des Zeitraums an der Vorlage", async () => {

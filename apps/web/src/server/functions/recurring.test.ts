@@ -24,7 +24,7 @@ vi.mock("../modules/rechnungen/index.ts", () => ({
   deleteRecurring: vi.fn(),
   getRecurring: async () => ({ recurring: { id: "vorlage-1" }, invoices: [] }),
   listRecurring: vi.fn(),
-  listRecurringAttachments: async () => [],
+  listRecurringAttachments: async () => [{ id: "anhang-1", filename: "AGB.pdf", size: 1000, sha256: "ab", createdAt: new Date(), nextOnly: true }],
   recurringInputSchema: z.unknown(),
   runDueRecurring: vi.fn(),
   updateRecurring: vi.fn(),
@@ -47,5 +47,10 @@ describe("Daten für das Formular der Vorlage (#3826)", () => {
     const daten = await laden();
     expect(daten.articles).toEqual(artikel);
     expect(daten.contacts[0]).toMatchObject({ id: "kunde-1", language: "en" });
+  });
+
+  it("nennen die Anhänge der Vorlage, ohne den Hash der Datei (#2165)", async () => {
+    const { attachments } = await getRecurringDetail({ data: "vorlage-1" });
+    expect(attachments).toEqual([{ id: "anhang-1", filename: "AGB.pdf", size: 1000, nextOnly: true }]);
   });
 });
