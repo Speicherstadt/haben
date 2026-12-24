@@ -13,6 +13,7 @@ import {
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { datevKostenstellenProblem, openBooks, post, type Posting } from "../buchhaltung/index.ts";
+import { abgrenzungenEinzeln } from "./abgrenzung-ruecknahme.ts";
 import { loadAdvanceVatPlan, ausAltenBuechern, refundOnly, type ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { rechnungKost1Gewichte } from "./rechnung-kost1.ts";
@@ -152,10 +153,11 @@ export async function steuerUmbuchungen(
   const { kind, variant, advanceType, number } = after.original;
   const balanceDescription =
     kind === "rechnung" && variant === null && advanceType === null ? `Erlösabgrenzung Rechnung ${number}` : `Bilanzierung Anzahlung ${number}`;
-  for (const { date, lines } of balanceChanges) {
-    const problem = datevKostenstellenProblem(books, { date, lines, description: balanceDescription });
-    if (problem) throw new InvoiceError(problem);
-    postings.push({ date, description: balanceDescription, sourceType: "invoice", sourceId: originalId, lines });
+  for (const change of balanceChanges) {
+    const problem = datevKostenstellenProblem(books, { ...change, description: balanceDescription });
+    const buchungen = problem ? await abgrenzungenEinzeln(tx, originalId, change, balanceDescription) : [change];
+    if (problem && !buchungen.length) throw new InvoiceError(problem);
+    postings.push(...buchungen.map((buchung) => ({ ...buchung, description: balanceDescription, sourceType: "invoice" as const, sourceId: originalId })));
   }
   return { books, postings };
 }
