@@ -265,6 +265,20 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
     60_000,
   );
 
+  // Sonst passte die Buchung des Stornos nicht zu seinen Summen
+  it("hat bei Bilanzierung der Anzahlungsplan die Korrektur gebucht, gibt es für ihr Storno nichts zu spiegeln", async () => {
+    const { db } = await import("../../db/index.ts");
+    const { steuerDerKorrektur } = await import("../rechnungen/rechnung-kost1.ts");
+    await firma({ kontenrahmen: "SKR04", versteuerung: "soll", leistung: "2026-09-01" });
+    await u.sql`update company set rechtsform = 'gmbh', mehrere_betriebe = false`;
+    const id = await korrektur(await rechnung([PV, OHNE, SIEBEN]), NACHGETRAGEN);
+    const taxes = [
+      { rate: 1900 as const, base: 0, tax: 0 },
+      { rate: 700 as const, base: 5_000, tax: 350 },
+    ];
+    expect(await steuerDerKorrektur(db, { kind: "storno" }, { id, kind: "korrektur", correctsId: null }, taxes)).toBeUndefined();
+  }, 60_000);
+
   it.each(FAELLE.filter((f) => f.versteuerung === "ist"))(
     "$kontenrahmen/ist, Leistung $leistung: Zahlung nach einer Korrektur aus v0.19",
     async (fall) => {
