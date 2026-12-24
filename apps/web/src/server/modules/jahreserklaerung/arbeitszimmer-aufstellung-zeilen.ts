@@ -9,7 +9,7 @@ import {
   type Kontenrahmen,
 } from "@haben/core";
 import type { Journalzeile } from "./arbeitszimmer-aufstellung-abfragen.ts";
-import type { Beleg, Betraege } from "./arbeitszimmer-belege.ts";
+import type { Beleg, Betraege, Gruppe } from "./arbeitszimmer-belege.ts";
 import { ersteBeschreibung } from "./arbeitszimmer-buchungstext.ts";
 
 /*
@@ -58,12 +58,24 @@ export function zusammen(gruppen: readonly (Betraege & { beschreibung: string })
   return { netto: summe("netto"), steuer: summe("steuer"), privat: summe("privat"), beschreibung: ersteBeschreibung(gruppen.map((g) => g.beschreibung)) };
 }
 
-/** Der Betrag einer Zeile: `offen` heißt, zwei Gruppen tragen denselben Betrag (#3000); `ohnePosition`, keine Gruppe bildet ihn mit Netto und Steuer */
+const betragDer = (zeile: Journalzeile): number => zeile.debit - zeile.credit;
+
+/**
+ * Der Betrag einer Zeile, im Vorzeichen der Zeile: `offen` heißt, zwei Gruppen tragen denselben Betrag (#3000);
+ * `ohnePosition`, keine Gruppe bildet ihn mit Netto und Steuer
+ */
 export interface Zuordnung {
   betraege: Betraege;
   beschreibung: string;
   offen: boolean;
   ohnePosition: boolean;
+}
+
+/** Die Gruppe zu einer Zeile. Trägt die Zeile ihren Betrag umgedreht (Storno), dreht sie alle Beträge mit. */
+function gefunden(gruppe: Betraege & { beschreibung: string }, gebucht: number, linie: number): Zuordnung {
+  const { netto, steuer, privat, beschreibung } = gruppe;
+  const betraege = gebucht * linie < 0 ? { netto: 0 - netto, steuer: 0 - steuer, privat: 0 - privat } : { netto, steuer, privat };
+  return { betraege, beschreibung, offen: false, ohnePosition: false };
 }
 
 /**
@@ -80,46 +92,52 @@ export interface Zuordnung {
  * genau, oder genau eine liegt im Cent-Spielraum. Zwei Gruppen mit demselben Betrag (etwa 19 % und 0 % nebeneinander unter
  * `keineVSt`) lassen sich aus dem Journal nicht auseinanderhalten; dann trägt die Zeile keinen dieser Beträge und das Blatt
  * sagt es, statt dass sie still die erste Gruppe übernimmt (#3000).
- *
- * Bei selbst geschuldeter Steuer trägt die Zeile immer das Netto. Mehrere Sätze derselben Kostenstelle können nach § 13b UStG
- * in einer Zeile stehen (`sammleAufwandszeilen`), dann gehören ihr die Gruppen zusammen. Stehen zwei Sätze mit demselben
- * Netto in zwei Zeilen, bekommt jede eine Gruppe (`gleicheDavor` zählt die Zeilen davor): Welche, ist gleich, denn die
- * Steuer steht nicht in der Zeile, sie kommt erst auf dem Blatt dazu.
  */
-function betraegeDerZeile(
-  beleg: Beleg,
-  zeile: Pick<Journalzeile, "taxCode" | "kost1" | "kost2"> & { betrieblich: number; selbstGeschuldet: boolean; gleicheDavor: number },
-  allein: boolean,
-): Zuordnung {
+function betraegeDerZeile(beleg: Beleg, zeile: Journalzeile, buchung: readonly Journalzeile[], selbstGeschuldet: boolean): Zuordnung {
   const satz = satzAusSchluessel(zeile.taxCode);
-  const betrag = Math.abs(zeile.betrieblich);
-  if (allein) {
+  const linie = betragDer(zeile);
+  const betrag = Math.abs(linie);
+  if (buchung.length === 1) {
     // Ein Cent Spiel wie unten, weil die Steuer je Satz gerundet wird
     const erwartet = zeile.taxCode === "keineVSt" ? beleg.ganz.netto + beleg.ganz.steuer : beleg.ganz.netto;
     const satzPasst = satz === null || beleg.gruppen.some((g) => g.satz === satz);
-    if (satzPasst && Math.abs(Math.abs(erwartet) - betrag) <= 1)
-      return { betraege: beleg.ganz, beschreibung: beleg.ganz.beschreibung, offen: false, ohnePosition: false };
+    if (satzPasst && Math.abs(Math.abs(erwartet) - betrag) <= 1) return gefunden(beleg.ganz, erwartet, linie);
     return { betraege: OHNE, beschreibung: "", offen: false, ohnePosition: true };
   }
   const eigene = beleg.gruppen.filter((g) => g.kost1 === zeile.kost1 && g.kost2 === zeile.kost2);
   if (satz !== null) {
     // Der Satz im Schlüssel benennt die Gruppe; nennt er zwei, ist auch das kein Beleg für eine davon
     const treffer = eigene.filter((g) => g.satz === satz);
-    if (treffer.length === 1) return { betraege: treffer[0]!, beschreibung: treffer[0]!.beschreibung, offen: false, ohnePosition: false };
+    if (treffer.length === 1) return gefunden(treffer[0]!, treffer[0]!.netto, linie);
     return { betraege: OHNE, beschreibung: "", offen: treffer.length > 1, ohnePosition: treffer.length === 0 };
   }
-  const gebucht = (g: Betraege) => Math.abs(zeile.selbstGeschuldet ? g.netto : g.netto + g.steuer);
+  if (selbstGeschuldet) return zuordnungAmNetto(beleg, eigene, zeile, buchung);
+  const gebucht = (g: Betraege) => g.netto + g.steuer;
   // Ein Cent Spiel, weil die Steuer je Satz gerundet wird
-  const passend = (gruppen: readonly (Betraege & { beschreibung: string })[]) => gruppen.filter((g) => Math.abs(gebucht(g) - betrag) <= 1);
-  const einzeln = passend(eigene);
-  const kandidaten = einzeln.length === 0 && zeile.selbstGeschuldet ? passend([zusammen(eigene)]) : einzeln;
+  const kandidaten = eigene.filter((g) => Math.abs(Math.abs(gebucht(g)) - betrag) <= 1);
   // Gibt es einen genauen Treffer, entscheidet er: Die Zeile trägt den Betrag dieser Gruppe centgenau, eine zweite liegt
   // nur im Spielraum daneben. Bleiben zwei genaue oder zwei ungenaue Treffer, entscheidet nichts mehr.
-  const genau = kandidaten.filter((g) => gebucht(g) === betrag);
-  const eindeutig = genau.length === 1 ? genau[0] : kandidaten.length === 1 ? kandidaten[0] : zeile.selbstGeschuldet ? genau[zeile.gleicheDavor] : undefined;
-  if (eindeutig) return { betraege: eindeutig, beschreibung: eindeutig.beschreibung, offen: false, ohnePosition: false };
+  const genau = kandidaten.filter((g) => Math.abs(gebucht(g)) === betrag);
+  const eindeutig = genau.length === 1 ? genau[0] : kandidaten.length === 1 ? kandidaten[0] : undefined;
+  if (eindeutig) return gefunden(eindeutig, gebucht(eindeutig), linie);
   const beschreibung = kandidaten.length > 1 ? kandidaten[0]!.beschreibung : "";
   return { betraege: OHNE, beschreibung, offen: kandidaten.length > 1, ohnePosition: kandidaten.length === 0 };
+}
+
+/**
+ * Die Beträge einer Zeile bei selbst geschuldeter Steuer: Sie trägt das Netto, der Schlüssel nach § 13b UStG nennt keinen
+ * Satz. Der einzigen Zeile einer Kostenstelle gehören alle ihre Gruppen, neben einer zweiten Kategorie bucht das Journal
+ * mehrere Sätze so (`sammleAufwandszeilen`). Sonst hat jede Gruppe ihre Zeile, erkannt am Netto mit Vorzeichen. Haben zwei
+ * Sätze dasselbe Netto, bekommt jede Zeile eine: Welche, ist gleich, denn die Steuer kommt erst auf dem Blatt dazu.
+ */
+function zuordnungAmNetto(beleg: Beleg, eigene: readonly Gruppe[], zeile: Journalzeile, buchung: readonly Journalzeile[]): Zuordnung {
+  const linie = betragDer(zeile);
+  const geschwister = buchung.filter((z) => z.kost1 === zeile.kost1 && z.kost2 === zeile.kost2);
+  // Ein Storno dreht die Zeilen der Buchung um, nicht die Positionen des Belegs; das zeigt die Summe der Buchung
+  const gedreht = buchung.reduce((summe, z) => summe + betragDer(z), 0) * beleg.ganz.netto < 0;
+  const treffer = (geschwister.length === 1 ? [zusammen(eigene)] : eigene).filter((g) => g.netto === (gedreht ? -linie : linie));
+  const gruppe = treffer[geschwister.filter((z) => betragDer(z) === linie).indexOf(zeile)];
+  return gruppe ? gefunden(gruppe, gruppe.netto, linie) : { betraege: OHNE, beschreibung: "", offen: false, ohnePosition: true };
 }
 
 /** Eine Buchungszeile mit Aufwand für das Arbeitszimmer: ihr Platz in den Zeilen des Belegs und was der Beleg zu ihr nennt */
@@ -139,14 +157,10 @@ export function aufwandszeilen(kr: Kontenrahmen, zeilen: readonly Journalzeile[]
   const selbstGeschuldet = mitSelbstGeschuldeterSteuer(zeilen);
   const steuerzeile = selbstGeschuldeteSteuerzeilen(kr, zeilen);
   const aufwand = zeilen.flatMap((zeile, index) => (KONTEN.includes(zeile.account) && !steuerzeile[index] ? [{ zeile, index }] : []));
-  const betrag = (zeile: Journalzeile) => zeile.debit - zeile.credit;
   return aufwand.map(({ zeile, index }) => {
-    const { taxCode, kost1, kost2, account: konto } = zeile;
-    const linie = betrag(zeile);
-    const derBuchung = aufwand.filter((a) => a.zeile.entryId === zeile.entryId);
-    const gleicheDavor = derBuchung.filter((a) => a.index < index && a.zeile.kost1 === kost1 && a.zeile.kost2 === kost2 && betrag(a.zeile) === linie).length;
-    const angaben = { taxCode, kost1, kost2, betrieblich: linie, selbstGeschuldet, gleicheDavor };
-    return { index, konto, linie, zuordnung: beleg ? betraegeDerZeile(beleg, angaben, derBuchung.length === 1) : null };
+    const buchung = aufwand.flatMap((a) => (a.zeile.entryId === zeile.entryId ? [a.zeile] : []));
+    const zuordnung = beleg ? betraegeDerZeile(beleg, zeile, buchung, selbstGeschuldet) : null;
+    return { index, konto: zeile.account, linie: betragDer(zeile), zuordnung };
   });
 }
 
@@ -187,10 +201,9 @@ export function anzeigeFuerTeil(zuordnung: Zuordnung | null, linie: number, bish
   if (!zuordnung) return { netto: anteilBetrieblich, steuer: 0, brutto: anteilBetrieblich, privat: 0 };
   if (zuordnung.ohnePosition) return { netto: 0, steuer: 0, brutto: 0, privat: 0 };
   if (zuordnung.offen) return { netto: 0, steuer: 0, brutto: anteilBetrieblich, privat: 0 };
-  const vorzeichen = Math.sign(linie) || 1;
-  const netto = anteilig(vorzeichen * Math.abs(zuordnung.betraege.netto), linie, bisher, danach);
-  const steuer = anteilig(vorzeichen * Math.abs(zuordnung.betraege.steuer), linie, bisher, danach);
-  const privat = anteilig(vorzeichen * Math.abs(zuordnung.betraege.privat), linie, bisher, danach);
+  const netto = anteilig(zuordnung.betraege.netto, linie, bisher, danach);
+  const steuer = anteilig(zuordnung.betraege.steuer, linie, bisher, danach);
+  const privat = anteilig(zuordnung.betraege.privat, linie, bisher, danach);
   return { netto, steuer, brutto: netto + steuer, privat };
 }
 
@@ -199,10 +212,7 @@ export function anzeigeVoll(zuordnung: Zuordnung | null, betrieblich: number): A
   if (!zuordnung) return { netto: betrieblich, steuer: 0, brutto: betrieblich, privat: 0 };
   if (zuordnung.ohnePosition) return { netto: 0, steuer: 0, brutto: 0, privat: 0 };
   if (zuordnung.offen) return { netto: 0, steuer: 0, brutto: betrieblich, privat: 0 };
-  const vorzeichen = Math.sign(betrieblich) || 1;
-  const netto = vorzeichen * Math.abs(zuordnung.betraege.netto);
-  const steuer = vorzeichen * Math.abs(zuordnung.betraege.steuer);
-  const privat = vorzeichen * Math.abs(zuordnung.betraege.privat);
+  const { netto, steuer, privat } = zuordnung.betraege;
   return { netto, steuer, brutto: netto + steuer, privat };
 }
 
