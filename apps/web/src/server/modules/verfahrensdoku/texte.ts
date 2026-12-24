@@ -56,6 +56,7 @@ function bank(s: InstanzStand): string[] {
   if (s.bankkonten.length === 0) return ["Es ist kein Bankkonto angelegt."];
   return [
     "Kontoumsätze kommen aus importierten Kontoauszugsdateien (deren SHA-256 Haben festhält) oder aus dem Kontoabruf über Enable Banking, FinTS oder die Vivid Business API und sind ab dem Import unveränderlich. Jeder Umsatz wird einer Rechnung, einem Beleg oder einer Buchung ohne Beleg zugeordnet; aufgehobene Zuordnungen bleiben als Gegenzeile erhalten.",
+    "Kontoauszüge können zusätzlich als Datei zu ihren Umsätzen hochgeladen werden; festgeschrieben sind sie samt Datei und Umsätzen gesperrt und versiegelt, ein Fehler wird nur durch Storno aufgehoben.",
     s.bankabruf.length || s.fintsabruf.length || s.vividabruf.length ? "" : "Ein Kontoabruf über Enable Banking, FinTS oder Vivid ist nicht eingerichtet.",
     automatischeZuordnung(s),
     automatischeGebuehren(s),

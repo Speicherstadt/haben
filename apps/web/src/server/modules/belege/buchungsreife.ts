@@ -48,6 +48,7 @@ import type { Document, DocumentAmount } from "./documents.ts";
 type DocumentMitZustand = Document & { inVorlage?: boolean };
 import { abrechnungBetragIssues, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
 import { einfuhrumsatzsteuerProbleme } from "./buchungsreife-einfuhr.ts";
+import { anlageDerKontierung, anlagenDesBelegs, anlagenZuordnungIssues } from "./anlagen-des-belegs.ts";
 import { type Belegposition, belegKategorie, ganzPrivat, istEntnahme } from "./positionen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
@@ -112,8 +113,10 @@ export function bookingIssues(
 function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: readonly Belegposition[], rechtsform?: Rechtsform): BookingIssue[] {
   const anPositionen = (texts: string[]) => texts.map((text): BookingIssue => ({ text, feld: "positions" }));
   if (positionen.length === 0 || positionen.some((p) => p.category === null)) return anPositionen(["Kategorie fehlt"]);
-  if (doc.abrechnung) return anPositionen(abrechnungKontierung(amounts, positionen, rechtsform));
-  const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
+  if (doc.abrechnung) return anPositionen(abrechnungKontierung(amounts, positionen, rechtsform, doc.furtherAssets));
+  const eine = einzigeKontierung(positionen, (p) =>
+    JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null, anlageDerKontierung(doc, p)]),
+  );
   if (!eine && !ganzPrivat(positionen)) return splitBookingIssues(doc, amounts, positionen, rechtsform);
   const issues: string[] = [];
   // Eine Entnahme gibt es nur im Einzelunternehmen; in GmbH und UG ist privat Genutztes Arbeitslohn oder verdeckte
@@ -259,15 +262,28 @@ export function bookingIssueList(
     // In Fremdwährung ohne Kurs stehen die Euro-Beträge noch auf 0: Betrag und AfA prüft erst die Buchung mit Kurs
     else if (foreign && !doc.exchangeRate) return issues;
     else if (net <= 0) amFeld("positions", "Gutschriften zu Anlagen werden nicht unterstützt");
-    else if (doc.documentDate) {
+    else {
+      amFeld("positions", ...anlagenZuordnungIssues(doc, positionen));
+      if (!doc.documentDate) return issues;
       // Am Tag, an dem Haben die Anlage anschafft: beim Erwerb mit später Rechnung nicht das Belegdatum (#2139)
       const tag = buchungstag ?? belegBuchungstag(doc);
       if (assetDateIssue(tag))
         amFeld("documentDate", `Die Anlage käme am ${datumDeutsch(tag)} ins Verzeichnis, möglich ist es bis zum ${datumDeutsch(LETZTES_ANLAGEDATUM)}`);
-      else amFeld("asset", ...assetIssues(documentScheduleAsset(doc.asset, tag, net)));
+      else amFeld("asset", ...anlagenIssues(doc, positionen, net, tag));
     }
   }
   return issues;
+}
+
+/** Je Anlage, was gegen ihre Abschreibung spricht (GWG-Grenze, Nutzungsdauer); mit mehreren steht der Name davor (#1469) */
+function anlagenIssues(doc: Document, positionen: readonly Belegposition[], belegNetto: Cents, tag: string): string[] {
+  const anlagen = anlagenDesBelegs(doc, positionen).filter((a) => a.positionen.length > 0);
+  return anlagen.flatMap(({ asset, positionen: eigene }) => {
+    // Eine Abrechnung über einen Zeitraum bucht die Differenz, nicht ihre Positionen (#3005)
+    const net = doc.abrechnung ? belegNetto : eigene.reduce((s, p) => s + p.net, 0);
+    const issues = assetIssues(documentScheduleAsset(asset, tag, net));
+    return doc.furtherAssets?.length ? issues.map((issue) => `„${asset.name}“: ${issue}`) : issues;
+  });
 }
 
 /**
@@ -338,7 +354,8 @@ export async function pruefeBuchungsreife(
   const amFeld = (feld: keyof DocumentInput, ...texts: string[]) => issues.push(...texts.map((text) => ({ text, feld })));
   const category = belegKategorie(positionen);
   const vollerAbzug = wirksameBetraege.every((a) => a.vorsteuerAnteil === VOLLER_ABZUG);
-  if (category === "anlage" && doc.asset?.method === "elektro" && !elektroAvailable(company.rechtsform)) amFeld("asset", ELEKTRO_NUR_EINZELUNTERNEHMEN);
+  if (anlagenDesBelegs(doc, positionen).some((a) => a.asset.method === "elektro") && !elektroAvailable(company.rechtsform))
+    amFeld("asset", ELEKTRO_NUR_EINZELUNTERNEHMEN);
   amFeld("reverseCharge", ...igErwerbFirmaIssues(doc, category, company, vollerAbzug));
   issues.push(...einfuhrumsatzsteuerProbleme(doc, amounts, positionen, vollerAbzug));
   // Gutschrift, die bereits Bezahltes erstattet (#786): nur an einer Gutschrift und nur im noch nicht gemeldeten Zeitraum
