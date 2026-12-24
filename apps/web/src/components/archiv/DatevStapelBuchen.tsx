@@ -82,6 +82,7 @@ export function DatevStapelBuchen({ stand }: { stand: Stand }) {
       <DatevJournalRechnung
         journal={journal}
         disabled={busy}
+        rat="Wähle oben die betroffenen Jahre ab, oder berechne neu, wenn es behoben ist."
         onRechnen={() => {
           // Der Grund, aus dem das Buchen scheiterte, gilt nur für die alten Zahlen
           if (journal.rechneNeu()) buchen.setNotice(null);

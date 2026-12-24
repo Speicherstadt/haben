@@ -4,7 +4,14 @@ import { type JournalErgebnis, JournalZahlen, ProblemeTabelle, RcFaelleTabelle, 
 import type { DatevJournal } from "./use-datev-journal.ts";
 
 /** Schritt „Buchen“ vor der Rückfrage: Fälle des § 13b, Probleme und Zahlen, für jede Quelle eines DATEV-Stapels gleich */
-export function DatevJournalRechnung({ journal, disabled, onRechnen }: { journal: DatevJournal; disabled: boolean; onRechnen: () => void }) {
+export function DatevJournalRechnung(props: {
+  journal: DatevJournal;
+  disabled: boolean;
+  /** Was bei Problemen als Nächstes zu tun ist */
+  rat: string;
+  onRechnen: () => void;
+}) {
+  const { journal, disabled, rat, onRechnen } = props;
   const { vorschau, ergebnis, action, offen } = journal;
   const probleme = vorschau?.probleme ?? [];
   // Auch nach einem Fehler beim ersten Rechnen, sonst bliebe nur, von vorn zu beginnen
@@ -30,7 +37,7 @@ export function DatevJournalRechnung({ journal, disabled, onRechnen }: { journal
       {zuRechnen && (
         <div className="stack">
           <p className="small" role="status" style={{ margin: 0 }}>
-            {probleme.length > 0 ? problemText(vorschau!.problemeGesamt) : offen > 0 ? offenText(offen) : "Bitte die Zahlen neu berechnen, bevor du buchst."}
+            {probleme.length > 0 ? `${problemText(vorschau!.problemeGesamt)} ${rat}` : offen > 0 ? offenText(offen) : "Bitte die Zahlen neu berechnen, bevor du buchst."}
           </p>
           <div className="actions">
             <button type="button" className="btn" disabled={disabled} onClick={onRechnen}>
@@ -50,8 +57,7 @@ export function DatevJournalRechnung({ journal, disabled, onRechnen }: { journal
 }
 
 const offenText = (offen: number) => `Bei ${offen === 1 ? "einer Rechnung" : `${offen} Rechnungen`} gibt es keinen Vorschlag. Bitte wähle dort den Fall.`;
-const problemText = (n: number) =>
-  `${n === 1 ? "Ein Punkt verhindert" : `${n} Punkte verhindern`} das Buchen, gebucht ist nichts. Berechne neu, wenn das behoben ist.`;
+const problemText = (n: number) => `${n === 1 ? "Ein Punkt verhindert" : `${n} Punkte verhindern`} das Buchen, gebucht ist nichts.`;
 
 /** Ergebnis und Umsatzsteuer für die Rückfrage */
 export const journalFakten = (ergebnis: JournalErgebnis | null) => [
