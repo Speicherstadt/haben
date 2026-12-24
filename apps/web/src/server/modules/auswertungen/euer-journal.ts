@@ -3,8 +3,8 @@ import { isKapitalgesellschaft, leereEuerAusJournal, type EuerAusJournal, type K
 import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
-import { ausgleichsBuchungenJe, verrechnungenJeRechnung } from "./euer-journal-ausgleiche.ts";
-import { bloecke, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerrechnung } from "./euer-journal-buchungen.ts";
+import { ausgleichsBuchungenJe, korrekturUndAusbuchungJe, verrechnungenJeRechnung } from "./euer-journal-ausgleiche.ts";
+import { bloecke, type Buchung, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerrechnung } from "./euer-journal-buchungen.ts";
 import { belegNebenbuecher } from "./euer-journal-nebenbuch.ts";
 import { belegZahlungsHistorie } from "./euer-belegzahlungen.ts";
 import { importAnteile } from "./euer-import.ts";
@@ -18,16 +18,19 @@ import { stornosNachVerrechnung } from "../rechnungen/index.ts";
  * Verbindlichkeiten (Bank, Kasse, privat bezahlt, Pauschale, AfA) zählt mit ihrem Datum nach ihren Konten. Eine Rechnung
  * bzw. ein Beleg auf Ziel zählt erst mit der Zahlung: Jede Zahlung, Bareinnahme oder Kursdifferenz wird anteilig auf die
  * Zeilen der Buchung verteilt, die sie ausgleicht (zahlungsAnteil). Welche das ist, sagt die Zuordnung im Nebenbuch.
- * Skonto und Forderungsausfall wirken nicht, die EÜR zählt nur, was gezahlt wird.
+ * Skonto und Forderungsausfall wirken nicht, die EÜR zählt nur, was gezahlt wird. Zu einer Rechnung mit Korrektur
+ * berichtigen sie und die Verrechnung nur die Aufteilung auf Entgelt und Umsatzsteuer (rechnungsAnteile, #3907).
  */
 
-/** Rechnung bzw. Beleg, den eine Zahlung, Ausbuchung oder Bareinnahme ausgleicht, je Herkunft der Buchung */
-async function ziele(q: Db | Tx, ids: string[]): Promise<Map<string, Ziel>> {
+/** Rechnung bzw. Beleg, den eine Zahlung, Ausbuchung, Bareinnahme oder Verrechnung mit einer Korrektur ausgleicht, je Herkunft der Buchung */
+async function ziele(q: Db | Tx, jahr: readonly Buchung[]): Promise<Map<string, Ziel>> {
+  const ids = jahr.filter((b) => ["allocation", "ausbuchung", "kasse", "verrechnung"].includes(b.sourceType)).map((b) => b.sourceId);
   const result = new Map<string, Ziel>();
   if (ids.length === 0) return result;
   const a = schema.allocations;
   const w = schema.writeOffs;
   const c = schema.cashEntries;
+  const s = schema.invoiceSettlements;
   for (const block of bloecke(ids)) {
     for (const r of await q
       .select({ id: a.id, invoiceId: a.invoiceId, documentId: a.documentId, loanId: a.loanId, kategorie: a.category })
@@ -36,6 +39,7 @@ async function ziele(q: Db | Tx, ids: string[]): Promise<Map<string, Ziel>> {
       result.set(r.id, r);
     for (const r of await q.select({ id: w.id, invoiceId: w.invoiceId, documentId: w.documentId }).from(w).where(inArray(w.id, block))) result.set(r.id, r);
     for (const r of await q.select({ id: c.id, invoiceId: c.invoiceId, documentId: c.documentId }).from(c).where(inArray(c.id, block))) result.set(r.id, r);
+    for (const r of await q.select({ id: s.id, invoiceId: s.invoiceId }).from(s).where(inArray(s.id, block))) result.set(r.id, { ...r, documentId: null });
   }
   return result;
 }
@@ -84,6 +88,19 @@ async function anlagenverkaeufe(q: Db | Tx, ids: string[]): Promise<Set<string>>
       .select({ id: i.id })
       .from(i)
       .where(and(inArray(i.id, block), sql`(${i.taxDetails} ->> 'assetDisposal')::boolean`)))
+      result.add(r.id);
+  return result;
+}
+
+/** Belege der Kategorie Anlage */
+async function anlagenBelege(q: Db | Tx, ids: string[]): Promise<Set<string>> {
+  const result = new Set<string>();
+  const d = schema.documents;
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .select({ id: d.id })
+      .from(d)
+      .where(and(inArray(d.id, block), sql`${belegKategorieSql(d.id, d.category)} = 'anlage'`)))
       result.add(r.id);
   return result;
 }
@@ -138,10 +155,7 @@ export async function euerAusJournal(
   // Vorauszahlung für Dezember bzw. das vierte Quartal vom 1. bis 10. Januar im Vorjahr (euer-jahreswechsel.ts)
   const jahr = await imEuerJahr(year, buchungenImJahr, q, mitKostenstellen);
   const importiert = await importAnteile(q, jahr, mitKostenstellen);
-  const zielVon = await ziele(
-    q,
-    jahr.filter((b) => b.sourceType === "allocation" || b.sourceType === "ausbuchung" || b.sourceType === "kasse").map((b) => b.sourceId),
-  );
+  const zielVon = await ziele(q, jahr);
   // Getrennt gebuchte Zahlung eines bar oder privat bezahlten Belegs (#2147): Quelle ist der Beleg selbst
   for (const b of jahr) if (b.sourceType === "belegzahlung") zielVon.set(b.sourceId, { invoiceId: null, documentId: b.sourceId });
   const anlageDarlehen = await darlehenFuerAnlagen(q, zielVon);
@@ -169,15 +183,6 @@ export async function euerAusJournal(
     .filter(([, posten]) => posten.some((buchung) => buchung.zeilen.some((z) => z.kostenanteile)))
     .map(([id]) => id);
   const belegHistorie = mitKostenstellen && belegeMitKosten.length > 0 ? await belegZahlungsHistorie(q, belegeMitKosten) : undefined;
-  const anlagen = new Set<string>();
-  // Belege der Kategorie Anlage: ausgeglichene und direkt gebuchte (privat oder bar bezahlt)
-  const anlageKandidaten = [...new Set([...belegIds, ...jahr.filter((b) => b.sourceType === "document").map((b) => b.sourceId)])];
-  for (const block of bloecke(anlageKandidaten))
-    for (const r of await q
-      .select({ id: schema.documents.id })
-      .from(schema.documents)
-      .where(and(inArray(schema.documents.id, block), sql`${belegKategorieSql(schema.documents.id, schema.documents.category)} = 'anlage'`)))
-      anlagen.add(r.id);
   const lauf: EuerLauf = {
     year,
     q,
@@ -188,9 +193,11 @@ export async function euerAusJournal(
     gebuchtVon,
     ausgleicheVon,
     verrechnungenVon,
+    korrekturVon: await korrekturUndAusbuchungJe(q, ausgleicheVon),
     stornierteVon,
     nebenbuchVon,
-    anlagen,
+    // Ausgeglichene und direkt gebuchte (privat oder bar bezahlt)
+    anlagen: await anlagenBelege(q, [...new Set([...belegIds, ...jahr.filter((b) => b.sourceType === "document").map((b) => b.sourceId)])]),
     anlagenverkaeufe: await anlagenverkaeufe(q, rechnungIds),
     // Nur in einem Jahr mit Monaten als Kleinunternehmer: Zeilen 15 bis 17 statt 12 (Anleitung zur Anlage EÜR 2026, Zeile 12)
     regelVorWechsel: kuMonate.some(Boolean) ? await rechnungenVorWechsel(rechnungIds, year, q) : new Set(),

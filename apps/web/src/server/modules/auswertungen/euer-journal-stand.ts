@@ -1,0 +1,126 @@
+import {
+  euerKostenanteile,
+  istEuerSteueranteil,
+  saldierterKostenstand,
+  zahlungsStand,
+  type BasisPoints,
+  type EuerKostenanteil,
+  type Kontenrahmen,
+  type TaxShare,
+} from "@haben/core";
+import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
+import type { Zeile } from "./euer-journal-buchungen.ts";
+
+/*
+ * Wie viel von einer Rechnung ausgeglichen ist und wie sich das auf ihre Zeilen verteilt: das Rechenwerk für die Anteile je
+ * Zahlung (rechnungsAnteile in euer-journal-anteile.ts).
+ */
+
+export type Kostenanteile = (EuerKostenanteil[] | undefined)[];
+
+/** Ausgeglichener Betrag einer Rechnung und sein Anteil an ihren Zeilen, je Zeile auch nach Kostenstellen */
+export interface Stand {
+  betrag: number;
+  anteile: number[];
+  kosten: Kostenanteile;
+}
+
+/** Zeilen einer Rechnung ohne ihren offenen Posten und dieser selbst */
+export interface Rahmen {
+  zeilen: Zeile[];
+  gesamt: number;
+}
+
+export function kostenZusammen(a: EuerKostenanteil[] | undefined, b: EuerKostenanteil[] | undefined, vorzeichen: 1 | -1 = 1) {
+  if (!a && !b) return undefined;
+  const gruppen = new Map<string, EuerKostenanteil>();
+  const add = (teil: EuerKostenanteil, faktor: number) => {
+    const key = JSON.stringify([teil.kost1, teil.kost2]);
+    gruppen.set(key, { ...teil, betrag: (gruppen.get(key)?.betrag ?? 0) + faktor * teil.betrag });
+  };
+  for (const teil of a ?? []) add(teil, 1);
+  for (const teil of b ?? []) add(teil, vorzeichen);
+  return [...gruppen.values()];
+}
+
+/** `anteile` je Zeile nach deren Kostenstellen, wenn `betrag` ausgeglichen ist */
+const kostenBei = (rahmen: Rahmen, betrag: number, anteile: readonly number[]): Kostenanteile =>
+  rahmen.zeilen.map(
+    (z, i) =>
+      euerKostenanteile(z.kostenanteile, anteile[i]!) ??
+      saldierterKostenstand(z.kostenanteile, rahmen.gesamt, betrag) ?? [{ kost1: null, kost2: null, betrag: anteile[i]! }],
+  );
+
+/** Anteil an den Zeilen, wenn `betrag` ausgeglichen ist */
+export function standBei(kr: Kontenrahmen, rahmen: Rahmen, betrag: number, herkunft: "importZahlung" | "sonst", mitKosten: boolean): Stand {
+  const anteile = zahlungsStand(kr, rahmen.zeilen, rahmen.gesamt, betrag, herkunft);
+  return { betrag, anteile, kosten: mitKosten ? kostenBei(rahmen, betrag, anteile) : [] };
+}
+
+/** `a` plus oder minus `b`; die Länge gibt `a` vor */
+export const verrechneStand = (a: Stand, b: Stand, vorzeichen: 1 | -1): Stand => ({
+  betrag: a.betrag + vorzeichen * b.betrag,
+  anteile: a.anteile.map((v, i) => v + vorzeichen * b.anteile[i]!),
+  kosten: a.kosten.map((k, i) => kostenZusammen(k, b.kosten[i], vorzeichen)),
+});
+
+const satzDer = (z: Zeile) => (z.taxCode ? satzZumErloesSchluessel(z.taxCode) : 0);
+
+/**
+ * Der Stand nach einem Ausgleich, der so zählt, wie er gebucht ist: `erfasst` und dazu sein gespeicherter Anteil, je Satz das
+ * Entgelt auf den Erlöszeilen und die Steuer auf den Steuerzeilen, nach deren Beträgen im `rest`. Ein Satz, den der Rest nicht
+ * mehr hat, verteilt sich wie in der vollen Rechnung (`voll`). Nichts, wenn der Anteil nicht den Betrag ergibt oder keine Zeile
+ * seinen Satz trägt.
+ */
+export function standWieGebucht(
+  kr: Kontenrahmen,
+  { rest, voll }: { rest: Rahmen; voll: Rahmen },
+  erfasst: Stand,
+  betrag: number,
+  gebucht: readonly TaxShare[] | undefined,
+): Stand | undefined {
+  if (!gebucht || gebucht.reduce((summe, s) => summe + s.base + s.tax, 0) !== betrag) return undefined;
+  const gruppe = ({ zeilen }: Rahmen, satz: BasisPoints, steuer: boolean) => {
+    const teil = zeilen.flatMap((z, i) => (satzDer(z) === satz && istEuerSteueranteil(kr, z, "sonst") === steuer ? [{ z, i }] : []));
+    return { teil, gesamt: teil.reduce((summe, { z }) => summe + z.credit - z.debit, 0) };
+  };
+  const anteile = [...erfasst.anteile];
+  for (const { rate, base, tax } of gebucht)
+    for (const [steuer, ziel] of [
+      [false, base],
+      [true, tax],
+    ] as const) {
+      if (ziel === 0) continue;
+      const { teil, gesamt } = [rest, voll].map((rahmen) => gruppe(rahmen, rate, steuer)).find((g) => g.gesamt !== 0) ?? { teil: [], gesamt: 0 };
+      if (gesamt === 0) return undefined;
+      const verteilt = zahlungsStand(
+        kr,
+        teil.map(({ z }) => z),
+        gesamt,
+        ziel,
+      );
+      teil.forEach(({ i }, k) => {
+        anteile[i] = anteile[i]! + verteilt[k]!;
+      });
+    }
+  const danach = erfasst.betrag + betrag;
+  return { betrag: danach, anteile, kosten: erfasst.kosten.length > 0 ? kostenBei(rest, danach, anteile) : [] };
+}
+
+/** Wie weit der Anteil je Steuersatz vom gespeicherten abweicht, am Entgelt gemessen */
+function abstand(kr: Kontenrahmen, zeilen: readonly Zeile[], anteile: readonly number[], gebucht: readonly TaxShare[]): number {
+  const entgelt = new Map<BasisPoints, number>();
+  zeilen.forEach((z, i) => {
+    if (!z.taxCode || istEuerSteueranteil(kr, z, "sonst")) return;
+    const satz = satzDer(z);
+    entgelt.set(satz, (entgelt.get(satz) ?? 0) - anteile[i]!);
+  });
+  return [...entgelt].reduce((summe, [satz, betrag]) => summe + Math.abs(betrag - (gebucht.find((g) => g.rate === satz)?.base ?? 0)), 0);
+}
+
+/** Der Stand, der am besten zum gespeicherten Anteil passt; bei Gleichstand und ohne gespeicherten der erste */
+export function naechster(kr: Kontenrahmen, zeilen: readonly Zeile[], moeglich: readonly Stand[], gebucht: readonly TaxShare[] | undefined): Stand {
+  if (!gebucht) return moeglich[0]!;
+  const weite = (stand: Stand) => abstand(kr, zeilen, stand.anteile, gebucht);
+  return moeglich.reduce((bester, stand) => (weite(stand) < weite(bester) ? stand : bester));
+}

@@ -1,6 +1,7 @@
-import type { Kontenrahmen, TaxShare } from "@haben/core";
-import { and, eq, inArray } from "drizzle-orm";
+import { istAusbuchung, type Kontenrahmen, type TaxShare } from "@haben/core";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { anhaengen, BLOCK, bloecke, buchungen, buchungenJe, offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 
 /** Je Rechnung ihre Ausgleiche, je Ausgleich seinen gespeicherten Anteil an dieser Rechnung */
@@ -171,5 +172,36 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
     for (const a of aufhebungen.filter((x) => x.reversesId === z.id)) liste.push({ ...v, id: a.id, hebtAuf: z.id, position: stelle(a.id) });
     result.set(z.invoiceId, liste);
   }
+  return result;
+}
+
+/** Eine Rechnung, zu der es eine Korrektur und einen Skonto oder Forderungsausfall gibt (#3907) */
+export interface KorrekturUndAusbuchung {
+  /** Position der ersten Korrektur im Audit-Log: Was davor gebucht ist, rechnet wie ohne sie */
+  ab: number;
+  /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlung vor Leistung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
+  zahlungenMelden: boolean;
+}
+
+/** Je Rechnung mit Ausbuchung unter `ausgleiche`, ab wann sie eine Korrektur hat; ohne gebuchte Korrektur fehlt sie */
+export async function korrekturUndAusbuchungJe(q: Db | Tx, ausgleiche: ReadonlyMap<string, Buchung[]>): Promise<Map<string, KorrekturUndAusbuchung>> {
+  const ids = [...ausgleiche].filter(([, liste]) => liste.some((b) => istAusbuchung(b.kontenrahmen, b.zeilen))).map(([id]) => id);
+  const { invoices: i, journalEntries: e } = schema;
+  const korrekturen = new Map<string, string[]>();
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .select({ rechnung: i.correctsId, buchung: e.id })
+      .from(i)
+      .innerJoin(e, and(eq(e.sourceType, "invoice"), eq(e.sourceId, i.id), isNull(e.reversesId)))
+      .where(and(inArray(i.correctsId, block), eq(i.kind, "korrektur"), eq(i.status, "final"))))
+      anhaengen(korrekturen, r.rechnung!, r.buchung);
+  const position = await positionen(q, [...korrekturen.values()].flat());
+  const taxes = invoiceTaxReader(q);
+  const result = new Map<string, KorrekturUndAusbuchung>();
+  for (const block of bloecke([...korrekturen.keys()]))
+    for (const r of await q.select({ id: i.id, issueDate: i.issueDate, correctsId: i.correctsId }).from(i).where(inArray(i.id, block))) {
+      const ab = Math.min(...korrekturen.get(r.id)!.map((id) => position.get(id) ?? Infinity));
+      result.set(r.id, { ab, zahlungenMelden: await taxes.paymentsReportVat(r) });
+    }
   return result;
 }

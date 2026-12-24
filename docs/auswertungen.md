@@ -94,7 +94,7 @@ Eine Erstattung aus der Voranmeldung für Dezember, Zahlungen ohne Bezug auf ein
 
 ### Bruttomethode
 
-Wie in der Anlage EÜR ist die vereinnahmte Umsatzsteuer eine Betriebseinnahme. Gezahlte Vorsteuer und die an das Finanzamt gezahlte Umsatzsteuer sind Betriebsausgaben, eine Erstattung vom Finanzamt ist wieder Einnahme. Ob du Ist- oder Soll-Versteuerung eingestellt hast, ändert an der EÜR nichts; das betrifft nur die [Umsatzsteuer-Voranmeldung](umsatzsteuer.md). Nicht abziehbare Steuer gehört zum Aufwand oder zu den Anschaffungskosten; nur der [abziehbare Anteil](belege.md#anteiliger-vorsteuerabzug) steht unter den Vorsteuerbeträgen.
+Wie in der Anlage EÜR ist die vereinnahmte Umsatzsteuer eine Betriebseinnahme. Gezahlte Vorsteuer und die an das Finanzamt gezahlte Umsatzsteuer sind Betriebsausgaben, eine Erstattung vom Finanzamt ist wieder Einnahme. Ob du Ist- oder Soll-Versteuerung eingestellt hast, ändert am Gewinn nichts; das betrifft nur die [Umsatzsteuer-Voranmeldung](umsatzsteuer.md) und bei [Korrektur und Skonto](#korrektur-und-skonto-zu-einer-rechnung) die Aufteilung der Einnahmen. Nicht abziehbare Steuer gehört zum Aufwand oder zu den Anschaffungskosten; nur der [abziehbare Anteil](belege.md#anteiliger-vorsteuerabzug) steht unter den Vorsteuerbeträgen.
 
 Die Tabelle „Einnahmen-Überschuss-Rechnung“ zeigt Betriebseinnahmen, Betriebsausgaben (je Belegkategorie und Pauschale eine Zeile, bei der Bewirtung nur der abziehbare Teil von 70 %, ohne nicht abziehbare Geschenke) und Gewinn bzw. Verlust, jeweils nur Zeilen mit Betrag. Darunter stehen nachrichtlich die nicht abziehbaren 30 % der Bewirtung, die nicht abziehbaren Geschenke über 50 € (mit Umsatzsteuer) und die nicht abziehbare Gewerbesteuer samt Nebenleistungen; Gewinn und Summen ändern sich dadurch nicht. Belege ohne gültige Kategorie landen unter „Sonstiger Aufwand“; welche Kategorie auf welches Konto geht, steht in [Buchhaltung in Haben](buchhaltung.md#kontenrahmen).
 
@@ -107,6 +107,23 @@ Wohin Einnahmen ohne gesonderte Umsatzsteuer gehören ([Amtliche Anleitung EÜR 
 | Regelbesteuerung: umsatzsteuerfrei, nicht steuerbar, Reverse Charge | 16 |
 | Leistung aus einem Jahr vor dem Wechsel zur Kleinunternehmerregelung, auch wenn du sie danach als Kleinunternehmer bezahlt bekommst | 15 und 17, ohne Umsatzsteuer 16 |
 | Verkauf oder Entnahme einer Anlage | 19 |
+
+### Korrektur und Skonto zu einer Rechnung
+
+Hat eine Rechnung eine Korrektur und dazu ein Skonto oder einen Forderungsausfall, teilt die EÜR ihre Einnahmen so auf Entgelt und Umsatzsteuer auf wie die Voranmeldung:
+
+- **Ist:** wie die gemeldeten Zahlungen.
+- **Soll:** wie Rechnung, Korrektur und Ausbuchung zusammen. Eine Zahlung vor der [Verrechnung](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) trägt noch die Steuersätze der ganzen Rechnung. Den Unterschied berichtigt Haben an dem Tag, an dem die Rechnung erledigt ist, etwa durch die Verrechnung. Das Jahr der Zahlung bleibt, wie es war.
+
+Beispiel bei Soll: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto, darauf 595,00 € bezahlt. Eine Korrektur nimmt die 100,00 € zurück, der Rest von 595,00 € fällt aus.
+
+| | Entgelt | Umsatzsteuer |
+| --- | --- | --- |
+| Zahlung von 595,00 € | 504,63 € | 90,37 € |
+| Berichtigung am Tag der Verrechnung | −4,63 € | 4,63 € |
+| Einnahmen wie in der Voranmeldung | 500,00 € | 95,00 € |
+
+Die Summe der Einnahmen und der Gewinn ändern sich dadurch nicht.
 
 ### Steuerkonten im übernommenen Journal
 
