@@ -186,6 +186,16 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
 ];
 
+/**
+ * Seiten unter einem Menüpunkt, die nicht im Menü stehen: Die Schnellsuche findet sie nach Namen und Fachwörtern, solange
+ * ihr Menüpunkt sichtbar ist
+ */
+const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords: string }[] = [
+  { unter: "/auswertungen", to: "/auswertungen/bwa", label: "BWA", keywords: "Betriebswirtschaftliche Auswertung Kostenarten Betriebsergebnis" },
+  { unter: "/auswertungen", to: "/auswertungen/kunden", label: "Kunden", keywords: "Umsatz je Kunde" },
+  { unter: "/auswertungen", to: "/auswertungen/liquiditaet", label: "Liquidität", keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario" },
+];
+
 /** Navigation der Steuerberatung: nur lesen */
 export const STEUERBERATUNG_NAV: readonly NavGroup[] = [
   {
@@ -265,6 +275,11 @@ export function sichtbareNavSeiten({
       if (!navLinkSichtbar(link, { gesellschaft, bilanz, gbr, hatMitarbeiter, ausgeblendet: inhaber ? ausgeblendet : [] })) continue;
       seiten.push({ key: link.to, label: link.label, group: group.label, icon: link.icon, to: link.to, hinweis: group.hinweis });
     }
+  }
+  // Nach den Menüpunkten: Ohne Eingabe zeigt die Suche nur die ersten
+  for (const { unter, ...unterseite } of UNTERSEITEN) {
+    const menuepunkt = seiten.find((s) => s.to === unter);
+    if (menuepunkt) seiten.push({ ...unterseite, key: unterseite.to, group: menuepunkt.label, icon: menuepunkt.icon });
   }
   for (const seite of eigeneSeiten) {
     if (inhaber || vomBetreiber(seite)) seiten.push({ key: `seite-${seite.id}`, label: seite.name, group: "Eigene Seiten", ...eigeneSeiteZiel(seite, modus) });

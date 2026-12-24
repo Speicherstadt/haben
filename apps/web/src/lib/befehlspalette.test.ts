@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildPageSection, buildRemoteSections, statusMessage } from "./befehlspalette.ts";
 import { NAV_GROUPS, sichtbareNavSeiten } from "./navigation.ts";
@@ -92,6 +93,27 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     postfachDocuments: { hits: [], more: false },
     archive: { hits: [], more: false },
   };
+
+  it("kennt jede Seite unter Auswertungen", () => {
+    const routen = readdirSync(new URL("../routes/_app", import.meta.url)).flatMap((datei) => /^auswertungen_\.([a-z-]+)\.tsx$/.exec(datei)?.[1] ?? []);
+    const alle = sichtbareNavSeiten({ inhaber: true, modus: null, gesellschaft: false, bilanz: false, hatMitarbeiter: false, eigeneSeiten: [] });
+    expect(routen.length).toBeGreaterThan(0);
+    expect(alle.map((s) => s.to)).toEqual(expect.arrayContaining(routen.map((r) => `/auswertungen/${r}`)));
+  });
+
+  it("findet die Seiten unter Auswertungen nach Namen und Fachwort, auch für die Steuerberatung", () => {
+    const rolle = { modus: null, gesellschaft: false, bilanz: false, hatMitarbeiter: false, eigeneSeiten: [] } as const;
+    for (const inhaber of [true, false]) {
+      const alle = sichtbareNavSeiten({ ...rolle, inhaber });
+      const ziele = (suche: string) => buildPageSection(alle, suche)?.items.map((item) => (item.kind === "page" ? item.page.to : null));
+      for (const suche of ["Liquidität", "liquid", "Mindestbestand", "Kontostand"]) expect(ziele(suche), suche).toEqual(["/auswertungen/liquiditaet"]);
+      for (const suche of ["BWA", "betriebswirtschaftliche"]) expect(ziele(suche), suche).toEqual(["/auswertungen/bwa"]);
+      expect(ziele("Umsatz je Kunde")).toEqual(["/auswertungen/kunden"]);
+      // Die Seite des Menüs bleibt vorn
+      expect(ziele("Auswertungen")).toEqual(["/auswertungen", "/auswertungen/bwa", "/auswertungen/kunden", "/auswertungen/liquiditaet"]);
+    }
+    expect(buildPageSection(sichtbareNavSeiten({ ...rolle, inhaber: true, ausgeblendet: ["/auswertungen"] }), "Liquidität")).toBeNull();
+  });
 
   it("filtert Seiten nach Suchbegriff und begrenzt ohne Suchbegriff auf 5", () => {
     expect(buildPageSection(seiten, "")?.items).toHaveLength(5);
