@@ -208,7 +208,7 @@ function McpBereichZeile({
             <span className="token-matrix-bereich">{MCP_BEREICH.label}</span>
             <span className="small muted">
               Für Claude Code, Claude Desktop oder lokale Modelle. „Entwürfe“ liest auch, legt Rechnungen und Angebote als Entwurf an und ändert die selbst
-              angelegten. Den Abruf der Bankumsätze erlaubst du unter „Weitere Rechte“.
+              angelegten. Den Bankabruf erlaubst du weiter unten einzeln.
             </span>
             <div className="field-hint" id={hinweisId} aria-live="polite">
               {hinweis}

@@ -158,23 +158,25 @@ function ZusatzRechte({
   return (
     <fieldset className="fieldset-plain">
       <legend className="legende-leise">Zusätzlich erlauben</legend>
-      {ZUSATZRECHTE.map(({ scope, label, hint }) => (
-        <div className="checkbox-hinted" key={scope}>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={gewaehlt.includes(scope)}
-              disabled={busy}
-              onChange={(event) => onChange(event.target.checked ? [...gewaehlt, scope] : gewaehlt.filter((g) => g !== scope))}
-              aria-describedby={`${basisId}-${scope}`}
-            />
-            {label}
-          </label>
-          <span className="field-hint" id={`${basisId}-${scope}`}>
-            {hint}
-          </span>
-        </div>
-      ))}
+      <div className="stack" style={{ gap: 12 }}>
+        {ZUSATZRECHTE.map(({ scope, label, hint }) => (
+          <div className="checkbox-hinted" key={scope}>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={gewaehlt.includes(scope)}
+                disabled={busy}
+                onChange={(event) => onChange(event.target.checked ? [...gewaehlt, scope] : gewaehlt.filter((g) => g !== scope))}
+                aria-describedby={`${basisId}-${scope}`}
+              />
+              {label}
+            </label>
+            <span className="field-hint" id={`${basisId}-${scope}`}>
+              {hint}
+            </span>
+          </div>
+        ))}
+      </div>
     </fieldset>
   );
 }
