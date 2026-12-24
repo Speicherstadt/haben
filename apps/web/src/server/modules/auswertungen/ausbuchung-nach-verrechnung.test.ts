@@ -166,4 +166,19 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer Verrechnung (Postgres, 
     },
     60_000,
   );
+
+  // Bei einer Anzahlung vor Leistung melden auch bei Soll die Zahlungen die Umsatzsteuer: Der Ausfall gleicht wie bei Ist alles
+  // aus. Bezahlt sind 550,00 € zu 19 %; vom berichtigten Entgelt bleiben 450,00 € zu 19 % und 100,00 € zu 7 %.
+  it("Soll, Anzahlung vor Leistung: der Forderungsausfall trägt, was vom berichtigten Entgelt noch fehlt", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await rechnung({ variant: "abschlag", advanceType: "anzahlung" });
+    await zahle(id, 65_450, "2026-09-05");
+    await verrechne(id, await korrektur(id));
+    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-10-05" });
+    const [ausfall] = await u.sql<{ taxShares: { rate: number }[] }[]>`select tax_shares as "taxShares" from write_offs`;
+    expect(ausfall!.taxShares.toSorted((x, y) => y.rate - x.rate)).toEqual([
+      { rate: 1900, base: 45_000, tax: 8_550 },
+      { rate: 700, base: 10_000, tax: 700 },
+    ]);
+  }, 60_000);
 });

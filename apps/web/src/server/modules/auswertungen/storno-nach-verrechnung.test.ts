@@ -96,20 +96,27 @@ describe.skipIf(!testDatabaseUrl)("Storno und Erstattung nach einer aufgehobenen
     await allesNull();
   }, 60_000);
 
-  it("Ist: Eine Erstattung von früher, über das Storno verteilt, bleibt in der EÜR wie gebucht", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const storno = await ohneZweitePosition();
-    await zahle(storno, -59_500, "2026-10-12");
-    // Der Anteil von 595,00 € an der ganzen Rechnung über 1.297,00 €, wie bis #3862 gebucht
-    const frueher = [
-      { rate: 1900, base: -45_875, tax: -8_716 },
-      { rate: 700, base: -4_588, tax: -321 },
-    ];
-    await u.sql.begin(async (tx) => {
-      await tx`alter table allocations disable trigger user`;
-      await tx`update allocations set tax_shares = ${JSON.stringify(frueher)}::text::jsonb where invoice_id = ${storno}`;
-      await tx`alter table allocations enable trigger user`;
-    });
-    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 50_000 - 50_463, vereinnahmteUst: 9_500 - 9_037 });
-  }, 60_000);
+  // Der Anteil von 595,00 € an der ganzen Rechnung über 1.297,00 €, wie bis #3862 gebucht
+  const FRUEHER = [
+    { rate: 1900, base: -45_875, tax: -8_716 },
+    { rate: 700, base: -4_588, tax: -321 },
+  ];
+  it.each([
+    { name: "mit gespeichertem Anteil", anteil: JSON.stringify(FRUEHER) },
+    { name: "ohne gespeicherten Anteil", anteil: null },
+  ])(
+    "Ist: Eine Erstattung von früher, über das Storno verteilt, bleibt in der EÜR wie gebucht ($name)",
+    async ({ anteil }) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const storno = await ohneZweitePosition();
+      await zahle(storno, -59_500, "2026-10-12");
+      await u.sql.begin(async (tx) => {
+        await tx`alter table allocations disable trigger user`;
+        await tx`update allocations set tax_shares = ${anteil}::text::jsonb where invoice_id = ${storno}`;
+        await tx`alter table allocations enable trigger user`;
+      });
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 50_000 - 50_463, vereinnahmteUst: 9_500 - 9_037 });
+    },
+    60_000,
+  );
 });

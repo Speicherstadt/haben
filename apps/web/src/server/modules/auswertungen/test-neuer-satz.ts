@@ -12,7 +12,7 @@ export const NICHTS = { kz81: 0, tax81: 0, kz86: 0, tax86: 0 };
 /** Der ganze Rest von 1.297,00 € */
 export const BERICHTIGT = { kz81: 100_000, tax81: 19_000, kz86: 10_000, tax86: 700 };
 
-type Angaben = { serviceFrom?: string; serviceTo?: string; variant?: "abschlag"; advanceType?: "teilleistung"; replacesInvoiceId?: string };
+type Angaben = { serviceFrom?: string; serviceTo?: string; variant?: "abschlag"; advanceType?: "teilleistung" | "anzahlung"; replacesInvoiceId?: string };
 
 export function neuerSatz(u: Umgebung) {
   /** Festgeschriebener Beleg ohne Leistungsdatum: Zahlung und Ausbuchung buchen die Umsatzsteuer selbst, ohne Anzahlungsplan */

@@ -111,16 +111,21 @@ type Kostenanteile = (EuerKostenanteil[] | undefined)[];
 /**
  * Der unbezahlte Teil einer stornierten Rechnung, als Verrechnung mit ihrem Storno: `zeilen` der Rechnung ohne das, was ihre
  * Zahlungen (`anteile`, `kosten`) davon tragen. Vom Storno bleibt so übrig, was zu erstatten ist, mit den Sätzen, die die
- * Zahlungen hatten (zuErstatten im Bankabgleich, #3862).
+ * Zahlungen hatten (zuErstatten im Bankabgleich, #3862). Zählt die EÜR je Kostenstelle, steht eine Zeile ohne mit ihrem
+ * ganzen Saldo dort, sonst bliebe nach der Erstattung je Kostenstelle ein Rest.
  */
-export function unbezahlterTeil(kr: Kontenrahmen, zeilen: readonly Zeile[], anteile: ReadonlyMap<string, number[]>, kosten?: Rechnungskosten): Verrechnung {
+export function unbezahlterTeil(
+  { kontenrahmen, zeilen, kosten }: { kontenrahmen: Kontenrahmen; zeilen: readonly Zeile[]; kosten?: Rechnungskosten | undefined },
+  anteile: ReadonlyMap<string, number[]>,
+): Verrechnung {
   const offen = zeilen.map((z, i) => {
     const saldo = [...anteile.values()].reduce((rest, anteil) => rest - anteil[i]!, z.debit - z.credit);
-    const kostenanteile = [...(kosten?.values() ?? [])].reduce((rest, teil) => kostenZusammen(rest, teil[i], -1), z.kostenanteile);
+    const alle = z.kostenanteile ?? (kosten?.size ? [{ kost1: null, kost2: null, betrag: z.debit - z.credit }] : undefined);
+    const kostenanteile = [...(kosten?.values() ?? [])].reduce((rest, teil) => kostenZusammen(rest, teil[i], -1), alle);
     return { ...z, debit: Math.max(saldo, 0), credit: Math.max(-saldo, 0), kostenanteile };
   });
   const gesamt = offen.reduce((summe, z) => summe + z.credit - z.debit, 0);
-  return { id: "unbezahlt", kontenrahmen: kr, zeilen: offen, gesamt, betrag: Math.abs(gesamt), position: 0 };
+  return { id: "unbezahlt", kontenrahmen, zeilen: offen, gesamt, betrag: Math.abs(gesamt), position: 0 };
 }
 
 /** Ausgeglichener Betrag einer Rechnung und sein Anteil an ihren Zeilen, je Zeile auch nach Kostenstellen */
@@ -225,7 +230,11 @@ export function rechnungsAnteile(
       const stand = standNach(aktiv);
       const danach = stand(erfasst.betrag + betrag);
       const moeglich = [verrechneStand(danach, erfasst, -1)];
-      if (unbezahlt) moeglich.push(verrechneStand(standNach([unbezahlt])(erfasst.betrag + betrag), erfasst, -1));
+      if (unbezahlt) {
+        const zurueck = verrechneStand(standNach([unbezahlt])(erfasst.betrag + betrag), erfasst, -1);
+        // Passen beide je Steuersatz, gilt die Zahlung: Dann weicht nur die Kostenstelle ab. Ohne gespeicherten Anteil gilt das Storno.
+        moeglich[b.anteile ? "unshift" : "push"](zurueck);
+      }
       if (b.sourceType === "ausbuchung" && verrechnungen.some((v) => v.position < e.position)) {
         const ausgebucht = ausbuchungen.flatMap((id) => gebucht.get(id) ?? []).reduce((summe, teil) => verrechneStand(summe, teil, 1), leer);
         moeglich.push(verrechneStand(danach, verrechneStand(stand(erfasst.betrag - ausgebucht.betrag), ausgebucht, 1), -1));

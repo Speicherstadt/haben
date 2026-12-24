@@ -110,9 +110,9 @@ Die Verrechnung trägt keine eigene Umsatzsteuer: Die Minderung hängt an der Ko
 
 **Zahlung nach der Verrechnung:** Haben teilt sie nach den Steuersätzen auf, die nach der Korrektur gelten, auch nach einem Satz, den erst die Korrektur einführt. Beispiel bei Ist: Rechnung über 1.000,00 € und 100,00 € netto zu 19 %, die Korrektur stellt die zweite Position auf 7 % um. Die Restzahlung von 1.297,00 € meldet 1.000,00 € zu 19 % und 100,00 € zu 7 % (§ 13 Abs. 1 Nr. 1 Buchst. b, § 14c Abs. 1 Satz 2 mit § 17 Abs. 1 UStG, UStAE 14c.1 Abs. 5).
 
-Hebst du die Verrechnung auf, stornierst die Rechnung und erstattest das Geld, nimmt die Erstattung dieselben Sätze zurück (§ 17 Abs. 2 Nr. 3 UStG).
-
 Ältere Versionen haben eine solche Zahlung ohne den neuen Satz gebucht, bei Soll ein Skonto oder einen Forderungsausfall. Haben ändert diese Buchungen nicht von selbst. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt sie, bis eine weitere Zahlung den Fehler ausgleicht; der Monat der alten Zahlung bleibt auch dann falsch. Zum Berichtigen hebst du alle Zahlungen und Ausbuchungen seit der Verrechnung auf und buchst sie in derselben Reihenfolge neu:
 
 - **Zahlung über die Bank:** [Zuordnung aufheben](bank.md#zuordnung-aufheben) mit dem Tag der Zahlung und neu zuordnen. Hast du die Voranmeldung dieses Monats schon gesendet, berichtigst du sie ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)).
 - **Bareinnahme oder einzelne Ausbuchung:** im [Kassenbuch](kasse.md) stornieren bzw. unter **Ausbuchungen** aufheben und mit dem heutigen Datum neu buchen. Haben bucht die Rücknahme heute; mit dem alten Datum stünde der Betrag im alten Monat doppelt.
+
+**Storno nach der Verrechnung:** Hebst du die Verrechnung auf, stornierst die Rechnung und erstattest das Geld, nimmt die Erstattung dieselben Sätze zurück, die die Zahlung hatte (§ 17 Abs. 2 Nr. 3 UStG).

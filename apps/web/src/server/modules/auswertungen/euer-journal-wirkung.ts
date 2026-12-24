@@ -16,7 +16,7 @@ import {
 } from "@haben/core";
 import type { Db, Tx } from "../../db/index.ts";
 import type { Verrechnung as RechnungsVerrechnung } from "./euer-journal-ausgleiche.ts";
-import { type Buchung, offenerPosten, ohneVorgetrageneUst, type Zeile, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
+import { type Buchung, imKontenrahmen, offenerPosten, ohneVorgetrageneUst, type Zeile, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
 import { belegTeilzahlung, nachbauHinweis, uebernommeneZeilen, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
 import { mitNeuenSaetzen, offenerSaldo as offen, rechnungsAnteile, type Rechnungskosten, unbezahlterTeil } from "./euer-journal-anteile.ts";
 import type { importAnteile } from "./euer-import.ts";
@@ -159,14 +159,14 @@ async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string,
   if (vorhanden) return vorhanden;
   const gebucht = (l.gebuchtVon[typ].get(id) ?? []).filter((b) => !ohneStorno || b.reversesId === null);
   const kontenrahmen = gebucht[0]?.kontenrahmen ?? kr;
-  const alle = gebucht.flatMap((b) => b.zeilen);
+  const alle = gebucht.flatMap((b) => imKontenrahmen(kontenrahmen, b).zeilen);
   const istUebernommen = gebucht.length === 0 || alle.some((z) => z.account === ACCOUNTS[kontenrahmen].saldenvortrag);
   // Aus Lexoffice übernommen: verteilt wird auf die Zeilen, die Haben gebucht hätte
   const ersatz = istUebernommen ? await uebernommeneZeilen(l.q, typ, id, kontenrahmen) : null;
-  const verrechnungen = (typ === "invoice" && l.verrechnungenVon.get(id)) || [];
+  const verrechnungen = ((typ === "invoice" && l.verrechnungenVon.get(id)) || []).map((v) => imKontenrahmen(kontenrahmen, v));
   const stornierte = typ === "invoice" ? l.stornierteVon.get(id) : undefined;
   const rechnung = stornierte ? await ursprungVon(l, typ, stornierte, kontenrahmen) : undefined;
-  const unbezahlt = rechnung?.anteile?.size ? unbezahlterTeil(rechnung.kontenrahmen, rechnung.zeilen, rechnung.anteile, rechnung.kosten) : undefined;
+  const unbezahlt = rechnung?.anteile?.size ? imKontenrahmen(kontenrahmen, unbezahlterTeil(rechnung, rechnung.anteile)) : undefined;
   const zeilen = mitNeuenSaetzen(kontenrahmen, ersatz?.zeilen ?? zwischenkontoAlsVorsteuer(kontenrahmen, alle), unbezahlt ? [unbezahlt] : verrechnungen);
   const gesamt = ersatz ? ersatz.gesamt : alle.filter((z) => offenerPosten(kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
   const herkunft: EuerHerkunft =
