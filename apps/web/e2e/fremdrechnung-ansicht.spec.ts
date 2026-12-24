@@ -112,7 +112,9 @@ test("„Öffnen“ zeigt die gewählte Datei immer als PDF, auch wenn der Brows
   await formularOeffnen(page);
   await page.locator("input[type=file]").setInputFiles({ name: "FA-12.pdf", mimeType: "text/html", buffer: await fremdesPdf(page, "FA-12") });
   await geladen();
-  const adresse = (await spalte().getByRole("link", { name: /Öffnen/ }).getAttribute("href"))!;
+  const adresse = (await spalte()
+    .getByRole("link", { name: /Öffnen/ })
+    .getAttribute("href"))!;
   expect(await page.evaluate(async (url) => (await (await fetch(url)).blob()).type, adresse)).toBe("application/pdf");
 });
 
