@@ -63,13 +63,13 @@ describe.skipIf(!testDatabaseUrl)("Externe Referenz und Storno an den drei Endpu
     return (await rechnungen.finalizeQuote(actor, (await rechnungen.createQuoteDraft(actor, draft)).id)).id;
   }
 
-  /** Wartet, bis eine andere Verbindung an einer Sperre hängt */
-  async function untilBlocked() {
+  /** Wartet, bis so viele andere Verbindungen an einer Sperre hängen */
+  async function untilBlocked(count = 1) {
     for (const deadline = Date.now() + 10_000; Date.now() < deadline; await pause(20)) {
       const [row] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
-      if (row!.n > 0) return;
+      if (row!.n >= count) return;
     }
-    throw new Error("Keine Anfrage wartet auf die Sperre");
+    throw new Error(`Weniger als ${count} Verbindungen warten auf eine Sperre`);
   }
 
   const ENDPOINTS = ["/rechnungen", "/angebote", "/auftragsbestaetigungen"];
@@ -142,6 +142,36 @@ describe.skipIf(!testDatabaseUrl)("Externe Referenz und Storno an den drei Endpu
   );
 
   it.each(ENDPOINTS)(
+    "%s: ist der gleichzeitig angelegte Entwurf beim Nachlesen schon gelöscht, entsteht genau eine neue Rechnung",
+    async (kind) => {
+      const { path, body } = await callFor(kind);
+      const audit = async () => (await sql`select count(*)::int as n from audit_log where table_name = 'invoices' and action = 'INSERT'`)[0]!.n;
+      const before = await audit();
+      let answer: ReturnType<typeof post> | undefined;
+      let removal: Promise<unknown> | undefined;
+      await sql.begin(async (tx) => {
+        await tx`insert into invoices (external_source, external_id, contact_id, issue_date, due_date, net, tax, gross)
+          values (${reference.externalSource}, ${reference.externalId}, ${contactId}, ${today}, ${today}, 0, 0, 0)`;
+        answer = post(path, body);
+        await untilBlocked();
+        // Steht in der Schlange vor dem Nachlesen der Anfrage: erst ihr Treffer am Index, dann das Löschen, dann die Suche
+        removal = sql.begin(async (other) => {
+          await other`lock table invoices in access exclusive mode`;
+          await other`delete from invoices where external_id = ${reference.externalId}`;
+        });
+        await untilBlocked(2);
+      });
+      await removal;
+      const { status, json } = await answer!;
+      expect([status, json.listStatus], JSON.stringify(json.error)).toEqual([201, "entwurf"]);
+      expect(await sql`select id, external_sequence from invoices`).toEqual([{ id: json.id, external_sequence: 0 }]);
+      expect((await audit()) - before).toBe(2);
+      expect(await sql`select count(*)::int as n from invoice_lines`).toEqual([{ n: 1 }]);
+    },
+    30_000,
+  );
+
+  it.each(ENDPOINTS)(
     "%s: wird die Rechnung nach der Suche und vor der Antwort storniert, kommt nicht die stornierte mit 200",
     async (kind) => {
       const { path, body } = await callFor(kind);
@@ -193,5 +223,20 @@ describe("Aufruf von vorn, wenn die Rechnung zur Referenz inzwischen storniert i
     const attempt = vi.fn(async () => (attempt.mock.calls.length < 2 ? null : { status: 201 }));
     expect(await repeatWhenCancelled(attempt)(request)).toEqual({ status: 201 });
     expect(attempt).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Ein Fehler, der nicht vom Index der externen Referenz kommt (#1315)", () => {
+  it.each([
+    ["ein anderer eindeutiger Index", Object.assign(new Error("doppelt"), { cause: { code: "23505", constraint_name: "invoices_number_unique" } })],
+    ["ein anderer Fehler am selben Namen", Object.assign(new Error("Prüfung"), { cause: { code: "23514", constraint_name: "invoices_external_ref" } })],
+    ["ein Fehler ohne Ursache", new Error("kaputt")],
+  ])("%s wird weitergegeben und nicht wiederholt", async (_, error) => {
+    const { repeatWhenCancelled } = await import("./reference-answer.ts");
+    const attempt = vi.fn(async () => {
+      throw error;
+    });
+    await expect(repeatWhenCancelled(attempt)({} as import("./http.ts").ApiRequest)).rejects.toBe(error);
+    expect(attempt).toHaveBeenCalledTimes(1);
   });
 });
