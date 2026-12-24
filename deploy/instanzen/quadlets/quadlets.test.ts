@@ -1,0 +1,228 @@
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { laufArgumente } from "./loeschen.ts";
+import { umgebung } from "./test-podman.ts";
+import { rohSetzen, rohWerte } from "./umgebungsdatei.ts";
+
+let t: ReturnType<typeof umgebung>;
+beforeEach(() => {
+  t = umgebung();
+});
+afterEach(() => t.aufraeumen());
+
+const neu = (name = "firma1", ...mehr: string[]) => t.lauf("neu", name, `${name}.example.de`, "--quadlets", "--version", "9.0.0", ...mehr);
+const stelle = (anfang: string) => t.aufrufe.findIndex((a) => a.startsWith(anfang));
+
+describe("neu --quadlets", () => {
+  it("legt Units, Einstellungen und Secrets an und startet Datenbank, Rolle, App und Timer der Reihe nach", async () => {
+    const r = await neu();
+    expect(r).toMatchObject({ status: 0, stderr: "" });
+    expect(r.stdout).toContain("Einrichtungscode: abcd-efgh");
+    const reihe = [
+      "systemctl --user daemon-reload",
+      "systemctl --user start haben-firma1-db",
+      "podman exec -i haben-firma1-db createuser",
+      "systemctl --user start haben-firma1-app",
+    ];
+    expect(reihe.map(stelle)).toEqual(reihe.map(stelle).toSorted((a, b) => a - b));
+    expect(reihe.map(stelle)).not.toContain(-1);
+    expect(t.aufrufe).toContain("systemctl --user enable --now haben-firma1-backup.timer");
+    expect(existsSync(join(t.dir, ".config/systemd/user/haben-firma1-backup.timer"))).toBe(true);
+    expect(rohWerte(t.env("firma1")).get("BETTER_AUTH_URL")).toBe("https://firma1.example.de");
+    expect(statSync(join(t.basis, "firma1", "haben.env")).mode & 0o777).toBe(0o600);
+  });
+
+  it("hält Geheimnisse aus Dateien und Argumenten heraus", async () => {
+    await neu("firma1", "--sso", "--oidc-issuer", "https://auth.example.de", "--oidc-client-id", "haben", "--oidc-client-secret-stdin");
+    expect(t.z.secrets.get("haben-firma1-oidc-client-secret")).toBe("clientsecret-geheim");
+    expect(t.z.secrets.size).toBe(7);
+    const passwort = /haben_app:(\w+)@haben-firma1-db/.exec(t.z.secrets.get("haben-firma1-database-url") ?? "")?.[1];
+    expect(t.eingaben.get("haben-firma1-db")).toBe(`${passwort}\n${passwort}\n`);
+    const instanz = join(t.basis, "firma1");
+    const text = [...t.dateien().map((d) => join(t.units, d)), ...readdirSync(instanz).map((d) => join(instanz, d))]
+      .map((d) => readFileSync(d, "utf8"))
+      .join("\n");
+    for (const wert of [...t.z.secrets.values(), passwort ?? "?"]) {
+      expect(text).not.toContain(wert);
+      expect(t.aufrufe.join("\n")).not.toContain(wert);
+    }
+    expect(t.unit("haben-firma1-app")).toMatch(/^Secret=haben-firma1-oidc-client-secret,/m);
+  });
+
+  it("übernimmt die Härtung der Vorlage und lässt keinen Namen der einzelnen Installation stehen", async () => {
+    await neu();
+    const app = t.unit("haben-firma1-app");
+    for (const zeile of ["ReadOnly=true", "DropCapability=ALL", "NoNewPrivileges=true", "Image=docker.io/tristanteu/haben:9.0.0"])
+      expect(app.split("\n")).toContain(zeile);
+    expect(app).toMatch(/^Secret=haben-firma1-migration-database-url,/m);
+    expect(app).toContain("target=haben-smtp");
+    for (const datei of t.dateien().filter((d) => d.includes("firma1"))) {
+      const text = readFileSync(join(t.units, datei), "utf8");
+      const aktiv = text.split("\n").filter((z) => !z.startsWith("#"));
+      expect(aktiv.join("\n")).not.toMatch(/AutoUpdate|:latest|%h/);
+      expect(aktiv.filter((z) => /[=\s]haben-(?!firma1|proxy-firma1)/.test(z))).toEqual([]);
+      if (datei.endsWith(".network")) expect(text).toContain("Options=isolate=strict");
+    }
+  });
+
+  it("blendet die FinTS-Nummer des Images aus, solange keine eigene angegeben ist", async () => {
+    await neu();
+    await neu("firma2", "--fints-produkt-id", "ABC123");
+    expect(t.unit("haben-firma1-app")).toContain(`Volume=${t.basis}/firma1/ohne-fints:/app/fints-produkt-id:ro,Z`);
+    expect(t.unit("haben-firma2-app")).not.toContain("ohne-fints");
+  });
+
+  it("hängt den laufenden Caddy ohne Neustart in das Netz der zweiten Instanz", async () => {
+    await neu();
+    t.aufrufe.length = 0;
+    expect((await t.lauf("neu", "firma2", "firma2.example.de", "--version", "9.0.0")).status).toBe(0);
+    expect(t.aufrufe).toContain("podman network connect haben-proxy-firma2 haben-proxy-caddy");
+    expect(t.aufrufe.filter((a) => /restart haben-proxy-caddy/.test(a))).toEqual([]);
+    expect(t.unit("haben-proxy-caddy")).toMatch(/^Network=haben-proxy-firma1\.network\nNetwork=haben-proxy-firma2\.network$/m);
+  });
+
+  it("räumt alles Eigene weg, wenn ein Secret scheitert", async () => {
+    t.z.kaputt.add("podman secret create --env=true haben-firma1-encryption-key");
+    expect((await neu()).status).toBe(1);
+    expect([t.dateien(), readdirSync(t.basis), [...t.z.secrets]]).toEqual([[], [], []]);
+  });
+
+  it("nennt nach einem gescheiterten Start die Schritte von Hand und behält die Schlüssel", async () => {
+    t.z.kaputt.add("systemctl --user start haben-firma1-db");
+    const r = await neu();
+    expect(r.stderr).toContain("systemctl --user start haben-firma1-app");
+    expect(t.z.secrets.has("haben-firma1-encryption-key")).toBe(true);
+  });
+
+  it.each(["app", "x-db", "proxy-x"])("lehnt den Namen %s ab", async (name) => {
+    expect((await neu(name)).status).toBe(1);
+    expect(t.dateien()).toEqual([]);
+  });
+
+  it("überschreibt nichts Vorhandenes und verlangt Podman 5", async () => {
+    t.z.volumes.add("haben-firma1-belege");
+    expect((await neu()).stderr).toContain("haben-firma1-belege");
+    t.z.podman = "4.9.3";
+    expect((await neu("firma2")).stderr).toContain("Podman 5.0");
+    expect(t.dateien()).toEqual([]);
+  });
+
+  it("mischt Compose und Quadlets nicht unter einer Basis", async () => {
+    t.schreiben(join(t.basis, "alt", "compose.yml"), "");
+    t.schreiben(join(t.basis, "alt", ".env"), "COMPOSE_PROJECT_NAME=haben-alt\n");
+    expect((await neu()).stderr).toContain("Docker Compose");
+    expect(t.dateien()).toEqual([]);
+  });
+});
+
+describe("Betrieb", () => {
+  beforeEach(async () => {
+    await neu();
+    await neu("firma2");
+    t.aufrufe.length = 0;
+  });
+
+  it("sichert vor dem Update mit der alten Version und startet dann die neue", async () => {
+    expect((await t.lauf("update", "firma1", "--version", "9.1.0")).status).toBe(0);
+    expect(t.beimBackup).toEqual(["docker.io/tristanteu/haben:9.0.0"]);
+    for (const d of ["app", "db", "backup"]) expect(t.unit(`haben-firma1-${d}`)).toMatch(/^Image=\S+:9\.1\.0$/m);
+    expect(t.unit("haben-firma2-app")).toContain(":9.0.0");
+    expect(t.z.versionen.get("firma1")).toBe("9.1.0");
+  });
+
+  it("aktualisiert nicht ohne Backup, nicht ohne Image und nicht auf eine ältere Version", async () => {
+    const vorher = t.unit("haben-firma1-app");
+    t.z.kaputt.add("systemctl --user start haben-firma1-backup");
+    expect((await t.lauf("update", "--version", "9.1.0")).stderr).toContain("Sicherung vor dem Update fehlgeschlagen");
+    t.z.kaputt = new Set(["podman image exists", "podman pull"]);
+    expect((await t.lauf("update", "--version", "9.1.0")).status).toBe(1);
+    // Zurückgeschriebene Units wieder einlesen, sonst gelten sie für systemd als geändert
+    expect(t.aufrufe.at(-1)).toBe("systemctl --user daemon-reload");
+    t.z.kaputt.clear();
+    expect((await t.lauf("update", "--version", "8.0.0")).stderr).toContain("älter");
+    expect(t.unit("haben-firma1-app")).toBe(vorher);
+    expect(t.aufrufe.filter((a) => /restart/.test(a))).toEqual([]);
+  });
+
+  it("hält einen gestoppten Dienst mit Fehlercode für gestoppt, einen abgestürzten nicht", async () => {
+    t.z.zustand.set("haben-firma1-app", "ActiveState=failed\nSubState=failed\nNRestarts=0");
+    t.z.zustand.set("haben-firma2-app", "ActiveState=failed\nSubState=failed\nNRestarts=4");
+    const { instanzen } = JSON.parse((await t.lauf("status", "--json")).stdout);
+    expect(instanzen.map((i: { zustand: string }) => i.zustand)).toEqual(["gestoppt", "neustart"]);
+  });
+
+  it("schreibt die Liste für Firma wechseln ohne Anführungszeichen und startet die Apps neu", async () => {
+    expect((await t.lauf("firmen")).status).toBe(0);
+    for (const f of ["firma1", "firma2"]) {
+      expect(rohWerte(t.env(f)).get("HABEN_FIRMEN")).toBe("firma1|https://firma1.example.de;firma2|https://firma2.example.de");
+      expect(t.aufrufe).toContain(`systemctl --user restart haben-${f}-app`);
+    }
+  });
+
+  it("ändert die Uhrzeit des Backups nur im Timer", async () => {
+    expect((await t.lauf("backup-zeit", "firma1", "02:40")).status).toBe(0);
+    expect(readFileSync(join(t.dir, ".config/systemd/user/haben-firma1-backup.timer"), "utf8")).toContain("OnCalendar=*-*-* 02:40:00");
+    expect(t.aufrufe).toEqual(["systemctl --user daemon-reload", "systemctl --user try-restart haben-firma1-backup.timer"]);
+  });
+
+  it("sperrt und entsperrt über haben.env", async () => {
+    expect((await t.lauf("sperren", "firma1")).stdout).toContain("nur lesbar");
+    expect(rohWerte(t.env("firma1")).get("HABEN_READONLY")).toBe("true");
+    expect((await t.lauf("entsperren", "firma1")).stdout).toContain("wieder beschreibbar");
+  });
+
+  it("löscht nicht ohne geprüften Export und nimmt keinen Export mit nicht eingelesenen Units", async () => {
+    await t.lauf("sperren", "firma1");
+    expect((await t.lauf("loeschen", "firma1", "--ja")).stderr).toContain("Kein gültiger Vollexport");
+    t.z.aenderung = true;
+    expect((await t.lauf("export", "firma1", join(t.dir, "export"))).stderr).toContain("nicht eingelesen");
+    expect(t.z.volumes.has("haben-firma1-db")).toBe(true);
+    expect(t.aufrufe.filter((a) => / (rm|stop|disable) /.test(a))).toEqual([]);
+  });
+
+  it("löscht nach Sperren und Export alles außer Backup und dessen Passwort, ohne den Caddy anzuhalten", async () => {
+    const ziel = join(t.dir, "export");
+    t.z.volumes.add("haben-firma2-backups");
+    expect((await t.lauf("entfernen", "firma2")).stderr).toContain("gibt es noch");
+    await t.lauf("sperren", "firma2");
+    expect((await t.lauf("export", "firma2", ziel)).stdout).toContain("geprüft");
+    t.aufrufe.length = 0;
+    expect((await t.lauf("loeschen", "firma2", "--ja")).status).toBe(0);
+    expect([...t.z.volumes].filter((v) => v.includes("firma2") && !v.includes("backup"))).toEqual([]);
+    expect(t.z.volumes.has("haben-firma2-backups")).toBe(true);
+    expect([...t.z.secrets.keys()].filter((s) => s.includes("firma2"))).toEqual(["haben-firma2-restic-password"]);
+    expect(t.dateien().filter((d) => d.includes("firma2"))).toEqual([]);
+    expect(existsSync(join(t.basis, "firma2"))).toBe(false);
+    expect(t.unit("haben-proxy-caddy")).not.toContain("firma2");
+    expect(t.aufrufe.filter((a) => /(stop|restart) .*haben-proxy-caddy/.test(a))).toEqual([]);
+    expect(t.z.dienste.has("haben-firma1-app")).toBe(true);
+  });
+
+  it("löscht nicht, wenn sich nach dem Export etwas geändert hat oder fremde Dateien daliegen", async () => {
+    await t.lauf("sperren", "firma2");
+    await t.lauf("export", "firma2", join(t.dir, "export"));
+    const env = join(t.basis, "firma2", "haben.env");
+    t.schreiben(join(t.basis, "firma2", "notizen.txt"), "wichtig");
+    expect((await t.lauf("loeschen", "firma2", "--ja")).stderr).toContain("Weitere Dateien");
+    rmSync(join(t.basis, "firma2", "notizen.txt"));
+    writeFileSync(env, `${readFileSync(env, "utf8")}NEU=1\n`);
+    expect((await t.lauf("loeschen", "firma2", "--ja")).status).toBe(1);
+    expect(t.z.volumes.has("haben-firma2-db")).toBe(true);
+  });
+
+  it("kennt portal nicht", async () => {
+    expect((await t.lauf("portal")).stderr).toContain("nur mit Compose");
+  });
+});
+
+it("gibt dem Export Schlüssel, Einstellungen und Belege der App mit", () => {
+  const unit = "Volume=haben-a-belege.volume:/b\n# Secret=aus\nSecret=haben-a-x,type=env,target=X\nEnvironmentFile=/h/haben.env\n";
+  expect(laufArgumente(unit, "a").join(" ")).toBe("--network haben-a -v haben-a-belege:/b --secret haben-a-x,type=env,target=X --env-file /h/haben.env");
+});
+
+it("liest und schreibt haben.env wie podman: Anführungszeichen und # gehören zum Wert", () => {
+  const text = rohSetzen('# A=beispiel\nB="x" # y\n', "A", "Nord & Süd");
+  expect(Object.fromEntries(rohWerte(text))).toEqual({ A: "Nord & Süd", B: '"x" # y' });
+  expect(() => rohSetzen("", "A", "x\nB=1")).toThrow();
+});
