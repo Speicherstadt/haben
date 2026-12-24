@@ -32,19 +32,20 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
 
   const position = (netto: number, satz: Zeile["satz"], name?: Name): Zeile => ({ netto, satz, ...(name ? { kost1Id: kost1.get(name)! } : {}) });
 
-  /** Rechnung und Korrektur; mit `leistungAb` steht die Umsatzsteuer zuerst auf „nicht fällig“ */
-  async function umgehaengt(leistungAb: string | null) {
-    const angaben = leistungAb ? { serviceFrom: leistungAb } : {};
-    const id = await beleg([position(100_000, 1900, "PV"), position(10_000, 1900), position(10_000, 700, "PV")], "2026-09-01", undefined, angaben);
-    const umhaengung = [position(-10_000, 1900), position(10_000, 1900, "LEHRE"), position(-5_000, 700, "PV")];
-    return { id, korrektur: await beleg(umhaengung, "2026-09-10", id, angaben) };
+  /** Rechnung und Korrektur; mit Leistungsdatum steht die Umsatzsteuer zuerst auf „nicht fällig“ */
+  async function umgehaengt(mitLeistung: boolean, { jahr = 2026, neu = 10_000, gemindert = 5_000 } = {}) {
+    const angaben = mitLeistung ? { serviceFrom: `${jahr}-09-01` } : {};
+    const rechnung = [position(100_000, 1900, "PV"), position(10_000, 1900), position(10_000, 700, "PV")];
+    const id = await beleg(rechnung, `${jahr}-09-01`, undefined, angaben);
+    const umhaengung = [position(-10_000, 1900), position(neu, 1900, "LEHRE"), position(-gemindert, 700, "PV")];
+    return { id, korrektur: await beleg(umhaengung, `${jahr}-09-10`, id, angaben) };
   }
   type Belege = Awaited<ReturnType<typeof umgehaengt>>;
 
-  /** Entgelt und Umsatzsteuer der Einnahmen 2026 je Betrieb */
-  async function jeBetrieb() {
+  /** Entgelt und Umsatzsteuer der Einnahmen je Betrieb */
+  async function jeBetrieb(jahr = 2026) {
     const { euerJeBetrieb } = await import("./betriebe-euer.ts");
-    const { je } = (await euerJeBetrieb(2026))!;
+    const { je } = (await euerJeBetrieb(jahr))!;
     const werte = (name: Name) => {
       const zeilen = je.get(betrieb.get(name)!)!.euer.einnahmen;
       const betrag = (key: string) => zeilen.find((z) => z.key === key)?.amount ?? 0;
@@ -52,6 +53,13 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     };
     return { PV: werte("PV"), LEHRE: werte("LEHRE") };
   }
+  const entgelt = async (jahr?: number) => {
+    const { PV, LEHRE } = await jeBetrieb(jahr);
+    return { PV: PV.entgelt, LEHRE: LEHRE.entgelt };
+  };
+  const hebeAuf = (verrechnung: string, date: string) => u.invoices.reverseInvoiceSettlement(actor, verrechnung, date, "doch erstattet");
+  const bucheAus = (id: string, kind: "skonto" | "forderungsausfall", amount: number, date: string) =>
+    u.bank.writeOff(actor, { kind, invoiceId: id, amount, date });
 
   /** Umsatzsteuer im Journal mit der KOST1 „LEHRE“ */
   async function gebuchteSteuer() {
@@ -62,10 +70,10 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
   }
 
   const FAELLE = [
-    { kontenrahmen: "SKR03", versteuerung: "ist", leistung: "ohne Leistungsdatum", ab: null },
-    { kontenrahmen: "SKR04", versteuerung: "soll", leistung: "ohne Leistungsdatum", ab: null },
-    { kontenrahmen: "SKR04", versteuerung: "ist", leistung: "mit Leistungsdatum", ab: "2026-09-01" },
-    { kontenrahmen: "SKR03", versteuerung: "soll", leistung: "mit Leistungsdatum", ab: "2026-09-01" },
+    { kontenrahmen: "SKR03", versteuerung: "ist", leistung: "ohne Leistungsdatum", mitLeistung: false },
+    { kontenrahmen: "SKR04", versteuerung: "soll", leistung: "ohne Leistungsdatum", mitLeistung: false },
+    { kontenrahmen: "SKR04", versteuerung: "ist", leistung: "mit Leistungsdatum", mitLeistung: true },
+    { kontenrahmen: "SKR03", versteuerung: "soll", leistung: "mit Leistungsdatum", mitLeistung: true },
   ] as const;
 
   const ABLAEUFE: { ablauf: string; buche: (belege: Belege) => Promise<unknown> }[] = [
@@ -109,39 +117,163 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
       },
     },
   ];
+  const [SKR03_IST, SKR04_SOLL] = FAELLE;
 
   it.each(FAELLE.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf }))))(
     "$kontenrahmen/$versteuerung $leistung: $ablauf",
-    async ({ kontenrahmen, versteuerung, ab, buche }) => {
+    async ({ kontenrahmen, versteuerung, mitLeistung, buche }) => {
       await firma(u, { kontenrahmen, versteuerung });
-      await buche(await umgehaengt(ab));
+      await buche(await umgehaengt(mitLeistung));
       expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 115_000, vereinnahmteUst: 21_250 });
       const steuer = await gebuchteSteuer();
       expect(await jeBetrieb()).toEqual({ PV: { entgelt: 105_000, steuer: 21_250 - steuer }, LEHRE: { entgelt: 10_000, steuer } });
     },
   );
 
-  // Von 1.362,50 € kommen 1.352,50 € an: zu 19 % 1.091,93 € und 207,47 €, zu 7 % 49,63 € und 3,47 €
-  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: verrechnet, 10,00 € Skonto, Rest bezahlt", async ({ kontenrahmen, versteuerung, ab }) => {
+  // Von 1.362,50 € kommen 1.352,50 € an: zu 19 % 1.091,93 € und 207,47 €, zu 7 % 49,63 € und 3,47 €; „LEHRE“ 100,00 € · 1.352,50 / 1.362,50
+  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: verrechnet, 10,00 € Skonto, Rest bezahlt", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
     await firma(u, { kontenrahmen, versteuerung });
-    const { id, korrektur } = await umgehaengt(ab);
+    const { id, korrektur } = await umgehaengt(mitLeistung);
     await verrechne(id, korrektur, 5_350);
-    await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, amount: 1_000, date: "2026-10-05" });
+    await bucheAus(id, "skonto", 1_000, "2026-10-05");
     await zahle(id, 135_250, "2026-10-06");
-    const { PV, LEHRE } = await jeBetrieb();
-    expect([PV.entgelt, LEHRE.entgelt]).toEqual([104_229, 9_927]);
+    expect(await entgelt()).toEqual({ PV: 104_229, LEHRE: 9_927 });
     expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 114_156, vereinnahmteUst: 21_094 });
+    const { PV, LEHRE } = await jeBetrieb();
     expect(PV.steuer + LEHRE.steuer).toBe(21_094);
   });
 
-  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: Verrechnung aufgehoben und nachgezahlt", async ({ kontenrahmen, versteuerung, ab }) => {
+  // Der Umsatz zieht am Tag der Verrechnung um, auch ins neue Jahr. Die Zahlung davor verteilt sich noch auf die ganze Rechnung:
+  // von 1.362,50 € zu 19 % 1.058,44 €, zu 7 % 96,22 €
+  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: 2025 bezahlt, 2026 verrechnet", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
     await firma(u, { kontenrahmen, versteuerung });
-    const { id, korrektur } = await umgehaengt(ab);
+    const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
+    await zahle(id, 136_250, "2025-12-12");
+    await verrechne(id, korrektur, 5_350, "2026-01-10");
+    expect(await entgelt(2025)).toEqual({ PV: 115_466, LEHRE: 0 });
+    expect(await entgelt(2026)).toEqual({ PV: -10_000, LEHRE: 10_000 });
+    expect(await einnahmen()).toEqual({});
+  });
+
+  // Bei Soll berichtigt die Verrechnung auch Entgelt und Umsatzsteuer (#3907), bei Ist nicht
+  it.each([
+    { ...SKR03_IST, gesamt: 114_622 },
+    { ...SKR04_SOLL, gesamt: 114_156 },
+  ])("$kontenrahmen/$versteuerung: 10,00 € Skonto, bezahlt, dann verrechnet", async ({ kontenrahmen, versteuerung, mitLeistung, gesamt }) => {
+    await firma(u, { kontenrahmen, versteuerung });
+    const { id, korrektur } = await umgehaengt(mitLeistung);
+    await bucheAus(id, "skonto", 1_000, "2026-09-12");
+    await zahle(id, 135_250, "2026-09-12");
+    await verrechne(id, korrektur, 5_350);
+    expect(await entgelt()).toEqual({ PV: gesamt - 9_927, LEHRE: 9_927 });
+  });
+
+  // 0,01 € weniger bei „LEHRE“: Die 19 % ergeben nur fast null, gerundet auf die Hälfte wäre es alles oder nichts
+  it.each([SKR03_IST, SKR04_SOLL])(
+    "$kontenrahmen/$versteuerung: fast gleicher Betrag, in zwei Hälften verrechnet",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung, { neu: 9_999, gemindert: 5_001 });
+      await verrechne(id, korrektur, 2_676);
+      await verrechne(id, korrektur, 2_676);
+      await zahle(id, 136_248, "2026-10-05");
+      expect(await entgelt()).toEqual({ PV: 104_999, LEHRE: 9_999 });
+    },
+  );
+
+  // Die 3,50 € Steuer der Korrektur werden je Teil gerundet, 0,88 € und 2,63 €: Vom Entgelt geht 0,01 € weniger ab
+  it.each([SKR03_IST, SKR04_SOLL])(
+    "$kontenrahmen/$versteuerung: fast gleicher Betrag, zu einem Viertel erstattet",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung, { neu: 9_999, gemindert: 5_001 });
+      await zahle(korrektur, -1_338, "2026-09-14");
+      await verrechne(id, korrektur, 4_014);
+      await zahle(id, 137_586, "2026-10-05");
+      expect(await einnahmen()).toMatchObject({ einnahmenSteuerpflichtig: 114_999 });
+    expect(await entgelt()).toEqual({ PV: 105_000, LEHRE: 9_999 });
+    },
+  );
+
+  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: Verrechnung aufgehoben und nachgezahlt", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+    await firma(u, { kontenrahmen, versteuerung });
+    const { id, korrektur } = await umgehaengt(mitLeistung);
     const verrechnung = await verrechne(id, korrektur, 5_350);
     await zahle(id, 136_250, "2026-10-05");
-    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-10", "doch erstattet");
+    await hebeAuf(verrechnung, "2026-10-10");
     await zahle(id, 5_350, "2026-10-11");
-    const { PV, LEHRE } = await jeBetrieb();
-    expect([PV.entgelt, LEHRE.entgelt]).toEqual([120_000, 0]);
+    expect(await entgelt()).toEqual({ PV: 120_000, LEHRE: 0 });
+  });
+
+  // Zugeflossen sind 1.309,00 €; „LEHRE“ hat über beide Belege nur 100,00 € Umsatz
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung $leistung: 2025 aufgehoben und erstattet, 2026 nachgezahlt",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
+      const verrechnung = await verrechne(id, korrektur, 5_350, "2025-09-15");
+      await zahle(id, 136_250, "2025-10-05");
+      await hebeAuf(verrechnung, "2025-12-10");
+      await zahle(korrektur, -5_350, "2025-12-12");
+      await zahle(id, 5_350, "2026-01-10");
+      expect(await entgelt(2025)).toEqual({ PV: 100_000, LEHRE: 10_000 });
+      expect(await entgelt(2026)).toEqual({ PV: 5_000, LEHRE: 0 });
+    },
+  );
+
+  // Bei Soll zählt die EÜR wie die Voranmeldung: Von den 53,50 € sind nach der ganzen Rechnung 45,34 € Entgelt
+  it.each([
+    { ...SKR03_IST, gesamt: 110_000 },
+    { ...SKR04_SOLL, gesamt: 110_466 },
+  ])("$kontenrahmen/$versteuerung: aufgehoben und erstattet, der Rest fällt aus", async ({ kontenrahmen, versteuerung, mitLeistung, gesamt }) => {
+    await firma(u, { kontenrahmen, versteuerung });
+    const { id, korrektur } = await umgehaengt(mitLeistung);
+    const verrechnung = await verrechne(id, korrektur, 5_350);
+    await zahle(id, 136_250, "2026-10-05");
+    await hebeAuf(verrechnung, "2026-10-10");
+    await zahle(korrektur, -5_350, "2026-10-12");
+    await bucheAus(id, "forderungsausfall", 5_350, "2026-10-20");
+    expect(await entgelt()).toEqual({ PV: gesamt - 10_000, LEHRE: 10_000 });
+  });
+
+  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: nie bezahlt, keine Einnahme je Betrieb", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+    await firma(u, { kontenrahmen, versteuerung });
+    const { id, korrektur } = await umgehaengt(mitLeistung);
+    await bucheAus(id, "forderungsausfall", 60_000, "2026-09-12");
+    await verrechne(id, korrektur, 5_350);
+    await bucheAus(id, "forderungsausfall", 76_250, "2026-10-08");
+    expect(await einnahmen()).toEqual({});
+    expect(await jeBetrieb()).toEqual({ PV: { entgelt: 0, steuer: 0 }, LEHRE: { entgelt: 0, steuer: 0 } });
+  });
+
+  // Das Storno der Korrektur fordert zurück, was von ihr schon erstattet oder verrechnet war
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung $leistung: Korrektur zum Teil erstattet, dann alles storniert",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung);
+      const verrechnung = await verrechne(id, korrektur, 3_350);
+      await zahle(id, 138_250, "2026-10-05");
+      await zahle(korrektur, -2_000, "2026-10-06");
+      await hebeAuf(verrechnung, "2026-10-10");
+      const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-12");
+      const [zurueck] = await u.sql<{ id: string }[]>`select id from invoices where corrects_id = ${korrektur} and kind = 'storno'`;
+      await zahle(storno.id, -138_250, "2026-10-20");
+      await zahle(zurueck!.id, 2_000, "2026-10-21");
+      expect(await einnahmen()).toEqual({});
+      expect(await jeBetrieb()).toEqual({ PV: { entgelt: 0, steuer: 0 }, LEHRE: { entgelt: 0, steuer: 0 } });
+    },
+  );
+
+  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: aufgehoben, storniert und erstattet", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+    await firma(u, { kontenrahmen, versteuerung });
+    const { id, korrektur } = await umgehaengt(mitLeistung);
+    const verrechnung = await verrechne(id, korrektur, 5_350);
+    await zahle(id, 136_250, "2026-10-05");
+    await hebeAuf(verrechnung, "2026-10-10");
+    const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-12");
+    await zahle(storno.id, -136_250, "2026-10-20");
+    expect(await einnahmen()).toEqual({});
+    expect(await jeBetrieb()).toEqual({ PV: { entgelt: 0, steuer: 0 }, LEHRE: { entgelt: 0, steuer: 0 } });
   });
 });

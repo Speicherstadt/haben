@@ -328,9 +328,13 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   )
     return summe;
   // Skonto und Forderungsausfall wirken nicht, eine Verrechnung ist kein Zufluss. Hat die Rechnung eine Korrektur und eine
-  // Ausbuchung, berichtigen sie aber deren Einnahmen auf Entgelt und Umsatzsteuer (rechnungsAnteile, #3907)
-  if (istAusbuchung(kr, b.zeilen) || (b.sourceType === "verrechnung" && ziel?.invoiceId))
-    return ziel?.invoiceId && l.korrekturVon.has(ziel.invoiceId) ? wirkungAufRechnung(l, b, ziel.invoiceId, summe) : summe;
+  // Ausbuchung, berichtigen sie aber deren Einnahmen auf Entgelt und Umsatzsteuer, und eine Verrechnung verschiebt sie zwischen
+  // Kostenstellen, wenn die Korrektur das tut (rechnungsAnteile, #3907)
+  const verrechnet = b.sourceType === "verrechnung" && Boolean(ziel?.invoiceId);
+  if (istAusbuchung(kr, b.zeilen) || verrechnet) {
+    const berichtigt = ziel?.invoiceId && (l.korrekturVon.has(ziel.invoiceId) || (verrechnet && l.mitKostenstellen));
+    return berichtigt ? wirkungAufRechnung(l, b, ziel.invoiceId!, summe) : summe;
+  }
   // Umbuchung der Steuersalden auf die Verrechnungskonten, etwa im Abschluss der Kanzlei (#2647): Es fließt kein Geld
   // (§ 11 EStG). Hier und nicht in euerAusZeilen: Der Anteil einer Zahlung an einer Verbindlichkeit auf 1780 sähe genauso aus.
   if (istUstVerrechnung(kr, b.zeilen) && !istUstAufrechnung(kr, b.zeilen)) return summe;
