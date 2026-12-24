@@ -82,7 +82,8 @@ const zusammen = (shares: readonly TaxShare[]) =>
 
 /**
  * Bis zur Rückzahlung gehaltene Steuer (heldUntilRefund in anzahlung-steuer.ts, dort die Quellen) je KOST1: Sie steht dort, wo die
- * gekennzeichneten Korrekturen das Entgelt mindern, je Korrektur nach dem Teil, der noch nicht erstattet oder verrechnet ist.
+ * gekennzeichneten Korrekturen das Entgelt mindern, je Korrektur nach dem Teil, der noch nicht erstattet oder verrechnet ist. Zu
+ * einem Satz, dessen Korrekturen alle erledigt sind, zählen sie ganz: Der Plan hält je Satz nach allen Minderungen zusammen.
  */
 async function gehalten(q: Db | Tx, kette: Kette): Promise<Kost1JeSatz> {
   const gekennzeichnet = kette.korrekturen.filter((k) => k.reductionRule === "rueckgewaehr");
@@ -91,13 +92,17 @@ async function gehalten(q: Db | Tx, kette: Kette): Promise<Kost1JeSatz> {
     gekennzeichnet.map((k) => k.id),
     q,
   );
+  const ganz: Kost1JeSatz[] = [];
   const offen: Kost1JeSatz[] = [];
   for (const korrektur of gekennzeichnet) {
     const totals = kette.totals.get(korrektur.id)!;
     const rest = paidTaxShares(totals, totals.gross - (bezahlt.get(korrektur.id) ?? 0));
-    offen.push(kost1Geteilt(rest, kost1AlsGewichte(await eigeneErloese(q, kette, korrektur))));
+    const eigene = await eigeneErloese(q, kette, korrektur);
+    ganz.push(eigene);
+    offen.push(kost1Geteilt(rest, kost1AlsGewichte(eigene)));
   }
-  return kost1Geteilt(zusammen(kette.gehalten.flatMap((change) => change.shares)), kost1AlsGewichte(kost1Summe(...offen)));
+  const gewichte = new Map([...kost1Summe(...ganz), ...[...kost1Summe(...offen)].filter(([, teile]) => teile.length > 0)]);
+  return kost1Geteilt(zusammen(kette.gehalten.flatMap((change) => change.shares)), kost1AlsGewichte(gewichte));
 }
 
 /**

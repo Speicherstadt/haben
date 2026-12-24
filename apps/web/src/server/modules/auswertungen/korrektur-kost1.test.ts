@@ -227,6 +227,25 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     60_000,
   );
 
+  // Überzahlt ist erst nach der zweiten Korrektur; Haben hält die Steuer dann nach beiden Korrekturen, auch zu 7 %
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04" && f.versteuerung === "soll"))(
+    "$versteuerung, Leistung $leistung: gehaltene Steuer steht bei der KOST1, auch wenn die Korrektur ihres Satzes verrechnet ist",
+    async (fall) => {
+      await firma(fall);
+      const lehre = { netto: 60_000, satz: 700 as const, kost1: "LEHRE" as const };
+      const id = await rechnung([PV, lehre]);
+      await zahle(id, 80_000, "2026-09-05");
+      await verrechne(id, await korrektur(id, [minus(lehre)]), 64_200);
+      const zweite = await korrektur(id, [{ ...PV, netto: -80_000 }]);
+      const { faellig, nichtFaellig } = await steuer();
+      expect({ ...faellig, ...nichtFaellig }).not.toHaveProperty("ohne");
+      await zahle(zweite, -56_200, "2026-10-05");
+      await verrechne(id, zweite, 39_000);
+      expect(await steuer()).toEqual({ faellig: { PV: 3_800 }, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
   // Vor der Leistung versteuert auch Soll die Zahlungen, am Leistungstag den Rest (§ 13 Abs. 1 Nr. 1 Buchst. a UStG)
   it.each(["ist", "soll"] as const)(
     "%s: beide Zahlungen vor der Leistung",
