@@ -2,7 +2,7 @@ import { abschluss, einzelunternehmenHinzurechnungen, gewinnermittlungImJahr, ia
 import { sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { iabEuerWerte, ledgerRange, listAssets, pendingLeasedVehicles, planFehler, saldenliste } from "../buchhaltung/index.ts";
+import { iabEuerWerte, ledgerRange, listAssets, pendingLeasedVehicles, planProbleme, saldenliste } from "../buchhaltung/index.ts";
 import { bilanzUebergangsgewinn } from "../gewinnermittlung/index.ts";
 import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 
@@ -33,7 +33,7 @@ export async function einzelBilanzgewinn(year: number, q?: Db | Tx): Promise<Ein
     offeneIabReste: iab.offeneIabReste,
     offeneIabPruefungen: iab.offeneIabPruefungen,
     pendingAssets: assets.filter((a) => a.pending).length,
-    planProbleme: planFehler(assets),
+    ...planProbleme(assets),
     pendingVehicles: await pendingLeasedVehicles(year, q),
     fpl: {
       "fpl.netIncome": report.jahresergebnis,
@@ -56,7 +56,7 @@ interface EinzelBilanzgewinn {
   offeneIabReste: number;
   offeneIabPruefungen: number;
   pendingAssets: number;
-  planProbleme: string[];
+  planProbleme?: string[];
   pendingVehicles: number;
   fpl: Record<string, number>;
 }

@@ -1,4 +1,4 @@
-import { AssetError, depreciationSchedule, wirtschaftsjahrNummer, type ScheduleAsset, type ScheduleYear } from "@haben/core";
+import { AssetError, assetDateIssue, depreciationSchedule, wirtschaftsjahrNummer, type ScheduleAsset, type ScheduleYear } from "@haben/core";
 import type { Asset } from "./assets.ts";
 
 /** Plan einer Anlage; `beginnMonat` ist der Beginn des Wirtschaftsjahres der Firma (#2880), die Jahre im Plan Wirtschaftsjahre */
@@ -32,8 +32,11 @@ function planOf(asset: Asset, untilYear: number, { beginnMonat, tax = false, her
     );
     return { schedule, problem: null };
   } catch (error) {
-    if (error instanceof AssetError) return { schedule: [] as ScheduleYear[], problem: error.message };
-    throw error;
+    // Vor #3804 vertippte Tage (etwa im Jahr 9999) kann der Kalender nicht rechnen
+    const zuSpaet = error instanceof RangeError ? (assetDateIssue(asset.acquisitionDate) ?? assetDateIssue(asset.openingDate)) : null;
+    const problem = error instanceof AssetError ? error.message : zuSpaet;
+    if (problem === null) throw error;
+    return { schedule: [] as ScheduleYear[], problem };
   }
 }
 
@@ -62,3 +65,9 @@ export function planProblemImJahr(asset: Asset, year: number, optionen: PlanOpti
 /** Je Anlage mit nicht berechenbarem Plan Name und Grund */
 export const planFehler = (assets: readonly { name: string; planProblem: string | null }[]): string[] =>
   assets.flatMap((a) => (a.planProblem ? [`„${a.name}“: ${a.planProblem}`] : []));
+
+/** Feld der Anlage EÜR und des Bilanzgewinns; ohne Fehler fehlt es, gespeicherte Stände bleiben gleich */
+export function planProbleme(assets: Parameters<typeof planFehler>[0]): { planProbleme?: string[] } {
+  const probleme = planFehler(assets);
+  return probleme.length > 0 ? { planProbleme: probleme } : {};
+}

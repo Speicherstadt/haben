@@ -24,7 +24,7 @@ export function euerIssues(data: EuerYear, { vermerkt = false, gewstMitWerten = 
       aktion: "afa-buchen",
     });
   }
-  if (data.planProbleme.length > 0) issues.push({ tone: "fehler", text: planFehlerText(data.planProbleme), link: "/anlagen" });
+  if (data.planProbleme) issues.push({ tone: "fehler", text: planFehlerText(data.planProbleme), link: "/anlagen" });
   // Siehe ustIssues: der Vermerk „außerhalb von Haben abgegeben“ ersetzt die Meldung über Habens leere Daten
   if (data.offeneIabReste > 0)
     issues.push({ tone: "fehler", text: "Offene Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren.", link: "/anlagen" });
