@@ -19,8 +19,9 @@ import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { loadCostCenterCodes, type CostCenterCodes } from "../kostenstellen/index.ts";
 import { afaPlanFehlerListe } from "./asset-plan.ts";
+import { afaSperren } from "./asset-sperre.ts";
 import { kleinunternehmerByYear, kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
-import { afaBuchbarAb, afaJahrHaeltAuf, type Asset, AssetUserError, canBookYear, yearPlan } from "./assets.ts";
+import { afaBuchbarAb, type Asset, AssetUserError, canBookYear, yearPlan } from "./assets.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { afaPlanFehlerText } from "../../../lib/offene-afa.ts";
 import { stapelOpeningCovering } from "./eroeffnung.ts";
@@ -39,7 +40,7 @@ type YearPlan = ReturnType<typeof yearPlan>;
 
 /**
  * Was im Jahr zu buchen ist, Anlagen mit nicht berechenbarem Plan, und Anlagen mit ungebuchten früheren Jahren (für die
- * Meldung), soweit sie aufhalten (afaJahrHaeltAuf). Auch frühere Jahre mit ihrem Kleinunternehmer-Status: Beim Fahrrad hängt
+ * Meldung), soweit sie aufhalten (afaSperren). Auch frühere Jahre mit ihrem Kleinunternehmer-Status: Beim Fahrrad hängt
  * allein an der Umsatzsteuer, ob dort etwas zu buchen war (#530).
  */
 async function todoOfYear(
@@ -55,6 +56,7 @@ async function todoOfYear(
   const beginnMonat = books.wirtschaftsjahrBeginn;
   const missing: string[] = [];
   const mitFehler: { name: string; afaPlanFehler: string | null }[] = [];
+  const sperren = afaSperren(tx, books);
   const todo: { asset: Asset; plan: YearPlan }[] = [];
   for (const asset of assets) {
     const minderung = minderungen.get(asset.id) ?? 0;
@@ -62,7 +64,7 @@ async function todoOfYear(
     const earlier: number[] = [];
     for (let y = start; y < year; y++) {
       const offen = yearPlan(asset, y, beginnMonat, kleinunternehmer(y), tax, minderung).hasWork && !done.has(`${asset.id}|${y}`);
-      if (offen && (await afaJahrHaeltAuf(tx, books, asset, y))) earlier.push(y);
+      if (offen && (await sperren.haeltAuf(asset, y))) earlier.push(y);
     }
     if (earlier.length > 0) missing.push(`${asset.name} (${earlier.join(", ")})`);
     const plan = yearPlan(asset, year, beginnMonat, kleinunternehmer(year), tax, minderung);

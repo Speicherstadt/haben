@@ -22,8 +22,11 @@ export {
   updateAsset,
 } from "./assets.ts";
 export { afaPlanFehlerFeld, afaPlanFehlerListe } from "./asset-plan.ts";
+export { afaSperren } from "./asset-sperre.ts";
 export {
   afaBuchenStand,
+  afaNichtMehrBuchbar,
+  afaVorWechselOffen,
   depreciationForEuer,
   iabAnlagenGewinn,
   iabAnlagenUeberleitungen,

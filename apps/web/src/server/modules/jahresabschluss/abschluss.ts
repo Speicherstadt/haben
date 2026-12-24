@@ -12,7 +12,15 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
-import { accountName, ledgerRangeDerFirma, iabAnlagenUeberleitungen, offeneAfa, afaPlanFehlerListe, saldenliste } from "../buchhaltung/index.ts";
+import {
+  accountName,
+  ledgerRangeDerFirma,
+  iabAnlagenUeberleitungen,
+  afaNichtMehrBuchbar,
+  offeneAfa,
+  afaPlanFehlerListe,
+  saldenliste,
+} from "../buchhaltung/index.ts";
 import { afaPlanFehlerText } from "../../../lib/offene-afa.ts";
 import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { lohnAbschlussHinweise } from "./abschluss-lohn.ts";
@@ -60,6 +68,13 @@ async function openWork(year: number, wj: Wirtschaftsjahr, q: Db | Tx, land: Bun
   const issues: AbschlussHinweis[] = [];
   if (pendingAssets > 0)
     issues.push({ tone: "fehler", text: `AfA ${year} fehlt für ${pendingAssets === 1 ? "eine Anlage" : `${pendingAssets} Anlagen`}.`, afa: true });
+  // Kein Fehler: Buchen lässt sich das nicht mehr, der Abschluss wäre auf Dauer gesperrt
+  const luecken = await afaNichtMehrBuchbar(year, q);
+  if (luecken.length > 0)
+    issues.push({
+      tone: "hinweis",
+      text: `AfA früherer Jahre ist nicht gebucht und lässt sich nicht mehr buchen: ${luecken.join(", ")}. Das Anlagekonto steht zu hoch; kläre die Korrektur mit der Steuerberatung.`,
+    });
   // Mit den Steuerplänen der Überleitung: An ihnen hängt die Körperschaftsteuer (iabAnlagenGewinn)
   const mitSteuerplan = [...new Set([...afaPlanFehler, ...afaPlanFehlerListe(await iabAnlagenUeberleitungen(year, q))])];
   if (mitSteuerplan.length > 0) issues.push({ tone: "fehler", text: afaPlanFehlerText(mitSteuerplan) });

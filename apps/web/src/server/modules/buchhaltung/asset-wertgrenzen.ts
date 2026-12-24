@@ -16,37 +16,43 @@ interface GrenzAnlage {
 }
 
 /**
- * Meldungen zur Grenze für `betrag` einer Anlage ohne Beleg: ihre Anschaffungskosten, nach einem IAB die geminderten (§ 7g
+ * Prüft die Grenze an Anlagen ohne Beleg: für `betrag`, die Anschaffungskosten, nach einem IAB die geminderten (§ 7g
  * Abs. 2 Satz 3 EStG). Ohne Vorsteuerabzug reicht es, wenn der Betrag selbst oder der Betrag ohne 19 % Umsatzsteuer in die
- * Grenzen passt: Ob er sie enthält, weiß Haben dort nicht.
+ * Grenzen passt: Ob er sie enthält, weiß Haben dort nicht. Die Stammdaten dazu lädt eine Prüfung höchstens einmal.
  */
-export async function wertgrenzenDerAnlage(q: Db | Tx, company: Company, anlage: GrenzAnlage, betrag: Cents): Promise<string[]> {
-  const issues = wertgrenzenIssues(anlage.method, betrag);
-  if (issues.length === 0 || (await mitVorsteuerabzug(q, company, anlage))) return issues;
-  return wertgrenzenIssues(anlage.method, Math.round((betrag * 100) / 119));
+export function wertgrenzenPruefer(q: Db | Tx, company: Company) {
+  const geladen: { stammdaten?: ReturnType<typeof vorsteuerStammdaten> } = {};
+  return async (anlage: GrenzAnlage, betrag: Cents): Promise<string[]> => {
+    const issues = wertgrenzenIssues(anlage.method, betrag);
+    if (issues.length === 0) return issues;
+    geladen.stammdaten ??= vorsteuerStammdaten(q, company);
+    const mitAbzug = await geladen.stammdaten;
+    return mitAbzug(anlage) ? issues : wertgrenzenIssues(anlage.method, Math.round((betrag * 100) / 119));
+  };
 }
+
+export const wertgrenzenDerAnlage = (q: Db | Tx, company: Company, anlage: GrenzAnlage, betrag: Cents): Promise<string[]> =>
+  wertgrenzenPruefer(q, company)(anlage, betrag);
 
 /** Vorsteuerabzug am Anschaffungstag: nie als Kleinunternehmer, sonst nach dem Betrieb der KOST1, ohne sie dem Rückfall (#484) */
-async function mitVorsteuerabzug(q: Db | Tx, company: Company, { acquisitionDate, kost1Id = null }: GrenzAnlage): Promise<boolean> {
-  const kleinunternehmer = (await kleinunternehmerHistory(q))(acquisitionDate);
-  const betrieb = betriebeAktiv(company) ? await betriebDerKost1(q, kost1Id) : null;
-  return vorsteuerVorgabe({ kleinunternehmer, ohneVorsteuerabzug: company.ohneVorsteuerabzug }, betrieb) !== 0;
-}
-
-async function betriebDerKost1(q: Db | Tx, kost1Id: string | null): Promise<PositionBetrieb | null> {
+async function vorsteuerStammdaten(q: Db | Tx, company: Company) {
+  const kleinunternehmer = await kleinunternehmerHistory(q);
+  const betriebe = betriebeAktiv(company) ? await listBetriebe(q) : null;
   const cc = schema.costCenters;
-  const zuordnung = new Map(
-    kost1Id ? (await q.select({ id: cc.id, betriebId: cc.betriebId }).from(cc).where(eq(cc.id, kost1Id))).map((k) => [k.id, k.betriebId]) : [],
-  );
-  const position = { kost1Id };
-  return ordneBetriebeZu([position], zuordnung, await listBetriebe(q)).get(position) ?? null;
+  const zuordnung = new Map((betriebe ? await q.select({ id: cc.id, betriebId: cc.betriebId }).from(cc) : []).map((k) => [k.id, k.betriebId]));
+  return ({ acquisitionDate, kost1Id = null }: GrenzAnlage): boolean => {
+    const position = { kost1Id };
+    const betrieb: PositionBetrieb | null = betriebe ? (ordneBetriebeZu([position], zuordnung, betriebe).get(position) ?? null) : null;
+    return vorsteuerVorgabe({ kleinunternehmer: kleinunternehmer(acquisitionDate), ohneVorsteuerabzug: company.ohneVorsteuerabzug }, betrieb) !== 0;
+  };
 }
 
 /** Netto der Anlage am Beleg wie beim Buchen (anlagenIssues): bei mehreren Anlagen ihre Positionen, sonst der Beleg */
 export async function belegNetto(q: Db | Tx, documentId: string, assetNumber: number): Promise<Cents> {
   const d = schema.documents;
-  const [doc] = await q.select({ net: d.net, weitere: d.furtherAssets, abrechnung: d.abrechnung }).from(d).where(eq(d.id, documentId));
-  if (!doc!.weitere?.length || doc!.abrechnung) return doc!.net;
+  const [doc] = await q.select({ net: d.net, weitere: d.furtherAssets }).from(d).where(eq(d.id, documentId));
+  // Eine Abrechnung hat höchstens eine Anlage (abrechnungKontierung), dort zählt also der Beleg
+  if (!doc!.weitere?.length) return doc!.net;
   const s = schema.documentSplits;
   const positionen = await q
     .select({ net: s.net })

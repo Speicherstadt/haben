@@ -25,8 +25,6 @@ import { withActor } from "../../db/actor.ts";
 export { bookDepreciation } from "./assets-buchen.ts";
 import { elektroIssues, methodValues, switchToLinearProblem } from "./asset-methoden.ts";
 import { wertgrenzenDerAnlage } from "./asset-wertgrenzen.ts";
-import { datumGesperrt } from "./ledger.ts";
-import { activeOpenings } from "./eroeffnung.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
 import { privateUseIssues, privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
 import { documentInputVat, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
@@ -333,20 +331,6 @@ export async function deleteAsset(actor: string, id: string): Promise<void> {
     }
     await tx.delete(schema.assets).where(eq(schema.assets.id, id));
   });
-}
-
-/**
- * Ob offene AfA bzw. Privatnutzung der Anlage in diesem Wirtschaftsjahr die späteren Jahre aufhält (bookDepreciation und
- * afaBuchenStand). Ein Jahr, das keine Buchung mehr annimmt (abgeschlossen, vor der Eröffnung beim Wechsel zur Bilanz), tut
- * das nicht; offen angezeigt bleibt es. Steht aber noch die Eröffnungsbuchung der Anlage aus, doch: bookOpening buchte sie
- * sonst auf den gesperrten Tag.
- */
-export async function afaJahrHaeltAuf(q: Db | Tx, company: Company, asset: Asset, year: number): Promise<boolean> {
-  const { bis } = wirtschaftsjahr(year, { beginnMonat: company.wirtschaftsjahrBeginn })!;
-  if ((await datumGesperrt(q, company, bis)) === null) return true;
-  if (!asset.openingDate || asset.openingEntryId || !asset.openingBookValue) return false;
-  // In der Eröffnung aus dem DATEV-Stapel steht die Anlage schon (stapelOpeningCovering), dann bucht bookOpening nichts
-  return !(await activeOpenings(q)).some((o) => o.ausStapel && o.date > asset.acquisitionDate);
 }
 
 /** Ab wann sich die AfA eines Wirtschaftsjahres buchen lässt: ab dem Ersten seines letzten Monats (#2880) */
