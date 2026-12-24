@@ -1,4 +1,5 @@
 import {
+  AUFLADUNG,
   aufKontoAngeboten,
   directBookingLabel,
   direktMitKostenstelle,
@@ -143,13 +144,17 @@ export function bestaetigungFuer(
   return { input: { kind, transactionId, amount, ...kost1Id }, text: directBookingLabel(kind, rechtsform) + zusatz };
 }
 
+/** Null auch beim Geldtransit, dessen Gegenbuchung erst die Detailansicht sucht: Das Gelernte buchte den Aufwand ein zweites Mal */
 function buchungsartText(
   art: DirectSuggestion | undefined,
   rechtsform: Parameters<typeof directBookingLabel>[1],
   kontenrahmen: Parameters<typeof kategorieAnzeige>[1],
 ): string | null {
-  if (!art) return null;
-  if (art.kind === "kategorie" || art.kind === "aufladung") return art.kategorie ? kategorieAnzeige(art.kategorie, kontenrahmen) : null;
+  if (!art || art.requiresCounterpart) return null;
+  const kategorie = art.kategorie ? kategorieAnzeige(art.kategorie, kontenrahmen) : null;
+  // Eine Aufladung hat keine Vorsteuer, die Kategorie allein sähe wie eine gewöhnliche Ausgabe aus (#1369)
+  if (art.kind === "aufladung") return kategorie ? `${AUFLADUNG.text}: ${kategorie}` : AUFLADUNG.text;
+  if (art.kind === "kategorie") return kategorie;
   return directBookingLabel(art.kind, rechtsform);
 }
 
@@ -240,7 +245,7 @@ export async function mitHinweisen(
       bestaetigung,
       suggestion: match ? { type: match.item.type, number: match.item.number, partyName: match.item.partyName } : null,
       /** Worum es im Vorschlag ohne Rechnung und Beleg geht, auch wenn er sich nicht ohne Weiteres bestätigen lässt */
-      buchungsart: hasSuggestion && !match ? buchungsartText(direct && !direct.requiresCounterpart ? direct : gelerntErlaubt, rechtsform, kontenrahmen) : null,
+      buchungsart: hasSuggestion && !match ? buchungsartText(direct ?? gelerntErlaubt, rechtsform, kontenrahmen) : null,
       hint: hasSuggestion
         ? ("vorschlag" as const)
         : row.open !== row.amount

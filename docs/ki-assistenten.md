@@ -153,8 +153,8 @@ Der Entwurf ist derselbe wie aus der [REST-API](api.md): Besteuerung, Zahlungszi
 
 Mit dem Recht `haben:bankabruf` kommt `bankumsaetze_abrufen` dazu. Es holt neue Umsätze wie **Jetzt abrufen** unter [Bank](bank.md), für die Verbindung eines Kontos oder nacheinander für alle Banken, PayPal, Stripe und eBay; Etsy, Amazon, Google Play und App Store nicht. Danach laufen wie nach jedem Abruf die [automatische Zuordnung](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen) und das [Buchen der PayPal-Gebühren](bank-zahlungsdienstleister.md#paypal-gebühren-automatisch-buchen), wenn du sie eingeschaltet hast.
 
-- **TAN und Anmeldung bleiben in Haben:** Verlangt die Bank eine TAN, ist die Zustimmung abgelaufen oder der Zugang abgelehnt, sagt der Assistent das und nennt den Link. Bis du es in Haben erledigt hast, fragt er diese Bank nicht noch einmal. Ist in Haben gerade eine TAN-Abfrage offen, ruft er über FinTS nichts ab, damit sie gültig bleibt.
-- **Abstand:** Je Verbindung liegen mindestens zehn Minuten zwischen zwei Abrufen, auch nach einem gescheiterten, weil Banken die Zahl der Abrufe am Tag begrenzen. Mit **Jetzt abrufen** geht es sofort.
+- **TAN und Anmeldung bleiben in Haben:** Verlangt die Bank eine TAN, ist die Zustimmung abgelaufen oder der Zugang abgelehnt, sagt der Assistent das und nennt den Link. Bis du es in Haben erledigt hast, fragt er diese Bank nicht noch einmal. Läuft in Haben über FinTS gerade ein Abruf, eine Einrichtung oder eine TAN-Abfrage, ruft er dort nichts ab, nach einer abgebrochenen TAN-Abfrage erst wieder nach zehn Minuten.
+- **Abstand:** Je Verbindung liegen mindestens zehn Minuten zwischen zwei Abrufen, auch nach einem gescheiterten. Über Enable Banking ruft er nach drei Abrufen in 24 Stunden nicht mehr ab: Ohne dich sind nur vier erlaubt (Art. 36 Abs. 5 Buchst. b der Delegierten Verordnung (EU) 2018/389), und einen braucht der tägliche Abruf. Mit **Jetzt abrufen** geht es jederzeit.
 
 ### Voranmeldungen aus Lexware Office vergleichen
 

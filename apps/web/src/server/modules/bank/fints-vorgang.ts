@@ -34,11 +34,25 @@ interface Vorgang {
 }
 
 const vorgaenge = new Map<string, Vorgang>();
-/** Fortsetzungen, die gerade mit der Bank sprechen; ihre Kennung ist schon verbraucht */
-const inFortsetzung = new Set<string>();
+/** Schritte, die gerade mit einer Bank sprechen */
+const imGespraech = new Set<symbol>();
+/** Abgebrochene TAN-Abfragen und bis wann sie gegolten hätten: In der App der Bank wartet die Freigabe womöglich noch */
+const abgebrochen = new Map<string, number>();
 
 function aufraeumen(jetzt: number) {
   for (const [id, v] of vorgaenge) if (v.bis <= jetzt) vorgaenge.delete(id);
+  for (const [id, bis] of abgebrochen) if (bis <= jetzt) abgebrochen.delete(id);
+}
+
+/** Führt einen Schritt mit der Bank aus; bis er fertig ist, gilt `vorgangOffen` */
+export async function imDialog<T>(schritt: () => Promise<T>): Promise<T> {
+  const kennung = Symbol("FinTS-Dialog");
+  imGespraech.add(kennung);
+  try {
+    return await schritt();
+  } finally {
+    imGespraech.delete(kennung);
+  }
 }
 
 /** Merkt sich die Fortsetzung und gibt die Kennung für den Browser zurück */
@@ -61,23 +75,24 @@ export async function vorgangFortsetzen(actor: string, id: string, eingabe: Fint
   // Vor dem Verbrauchen: Ohne Konto bleibt der Vorgang offen, und die Person wählt noch einmal
   if (vorgang.art === "konten" && !eingabe.konten?.length) throw new BankError("Wähle mindestens ein Konto.");
   vorgaenge.delete(id);
-  inFortsetzung.add(id);
-  try {
-    return await vorgang.weiter(eingabe);
-  } finally {
-    inFortsetzung.delete(id);
-  }
+  return imDialog(() => vorgang.weiter(eingabe));
 }
 
-/** Ist eine Person gerade mitten in einem Schritt mit der Bank? Ein Abruf ohne sie hält dann still (#3886) */
+/**
+ * Spricht Haben gerade mit einer Bank, oder wartet eine auf die Person? Der Abruf eines KI-Assistenten hält dann still
+ * (#3886): Eine zweite Anmeldung zählte bei falscher PIN als weiterer Fehlversuch und forderte womöglich eine zweite TAN an.
+ */
 export function vorgangOffen(jetzt = Date.now()): boolean {
   aufraeumen(jetzt);
-  return vorgaenge.size > 0 || inFortsetzung.size > 0;
+  return vorgaenge.size + imGespraech.size + abgebrochen.size > 0;
 }
 
 /** Bricht einen Vorgang ab, etwa wenn die Person das Formular schließt */
 export function vorgangVerwerfen(actor: string, id: string): void {
-  if (vorgaenge.get(id)?.actor === actor) vorgaenge.delete(id);
+  const vorgang = vorgaenge.get(id);
+  if (vorgang?.actor !== actor) return;
+  vorgaenge.delete(id);
+  if (vorgang.art === "tan") abgebrochen.set(id, vorgang.bis);
 }
 
 /**
