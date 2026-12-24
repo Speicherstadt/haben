@@ -1,5 +1,5 @@
 import { unzipSync } from "fflate";
-import { type EntpackBudget, EntpackGrenzeError, unzipBegrenzt } from "../entpack-grenze.ts";
+import { type EntpackBudget, entpackBudget, EntpackGrenzeError, unzipBegrenzt } from "../entpack-grenze.ts";
 import { decodeText } from "../decode.ts";
 import { parseCsv } from "../csv.ts";
 import type { BuchhaltungsbutlerFile, BuchhaltungsbutlerRow } from "./types.ts";
@@ -145,7 +145,11 @@ function attribute(attributes: string, name: string): string | null {
  * Belege als Ordner „Belege“ oder als innere Belege.zip, beides auch unter einem Ordner um alles. Mit `ohneBelege` darf der
  * Stapel allein kommen: Zum Buchen genügt er, zum Archivieren der Belege nicht.
  */
-export function readExportFiles(parts: ExportPart[], budget?: EntpackBudget, ohneBelege = false): ExportFiles {
+export function readExportFiles(
+  parts: ExportPart[],
+  budget: EntpackBudget = entpackBudget(parts.reduce((sum, part) => sum + part.bytes.length, 0)),
+  ohneBelege = false,
+): ExportFiles {
   const files: ExportPart[] = [];
   // Belege je Ordner „Belege“, nach dem Pfad des Ordners
   const folders = new Map<string, Record<string, Uint8Array>>();

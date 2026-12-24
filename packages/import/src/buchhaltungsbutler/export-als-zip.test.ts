@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zipSync } from "fflate";
+import { readExportFiles } from "./export-files.ts";
 import { previewBuchhaltungsbutlerExport } from "./parse.ts";
 
 // Der ganze Export als eine ZIP, wie heruntergeladen: Buchungsstapel und Ordner Belege oder innere Belege.zip
@@ -107,5 +108,14 @@ describe("BuchhaltungsButler-Export als eine ZIP", () => {
     const inhalt = { ...STAPEL, "fuell.bin": nullen, "Belege.zip": zipSync({ "gross.pdf": nullen }) };
     expect(() => vorschau(inhalt)).toThrow(/entpackt viel größer/);
     expect(() => vorschau({ ...STAPEL, "Belege/a.pdf": nullen, "Belege/b.pdf": nullen })).toThrow(/entpackt viel größer/);
+  });
+
+  it("zählt mehrere Teile auch ohne übergebenes Budget zusammen", () => {
+    const nullen = new Uint8Array(40 * 1024 ** 2);
+    const parts = [
+      { name: "a.zip", bytes: zipSync({ ...STAPEL, "a.bin": nullen }) },
+      { name: "b.zip", bytes: zipSync({ "b.bin": nullen }) },
+    ];
+    expect(() => readExportFiles(parts, undefined, true)).toThrow(/entpackt viel größer/);
   });
 });
