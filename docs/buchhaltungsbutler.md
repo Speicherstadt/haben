@@ -50,7 +50,7 @@ Mit dem Haken **Auch ins Journal buchen** zeigt Haben vor dem Schreiben Ergebnis
 
 - **Schon archiviert?** Buche die Jahre unter **Archiv › DATEV-Buchungen**, oder lade den Export noch einmal hoch, auch einen neu heruntergeladenen, und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
 - **Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Lade den Export mit Belegen später genauso hoch, Haben bucht dabei nichts doppelt.
-- **Vor dem Archivieren** lehnt Haben beim Hochladen auch Saldenvorträge, Kostenstellen und Buchungen mit Betrag 0 ab: Exportiere ohne sie.
+- **Saldenvorträge, Kostenstellen, Betrag 0:** Mit dem Haken bucht Haben einen Export mit solchen Buchungen nicht. Exportiere ohne sie, oder archiviere ohne Haken und buche danach unter **Archiv › DATEV-Buchungen**.
 - **Mehr als 10.000 Buchungen:** Exportiere je Jahr und buche das älteste zuerst.
 
 ## Was Haben übernimmt
