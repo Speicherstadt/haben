@@ -338,7 +338,9 @@ export async function abgleichJahr(year: number, today: string, q: Db | Tx = db,
       quelle: b.rechnung,
       gegen: "laut Rechnung",
     });
-  for (const v of [...(await vorgangZeilen(year, q)), ...(await verrechneteSteuerumbuchungen(year, q))])
+  const steuerumbuchungen = await verrechneteSteuerumbuchungen(year, q);
+  hinweise.push(...new Set(steuerumbuchungen.flatMap((v) => v.hinweis ?? [])));
+  for (const v of [...(await vorgangZeilen(year, q)), ...steuerumbuchungen])
     zeilen.push({
       bereich: "beleg",
       zeitraum: v.zeitraum,

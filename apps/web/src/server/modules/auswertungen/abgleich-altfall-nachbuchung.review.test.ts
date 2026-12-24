@@ -11,25 +11,25 @@ import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
 describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verrechnungen (Postgres)", () => {
   const u = umgebung();
   const b = bausteine(u);
-  const verprobung = async () => {
+  const verprobung = async (jahr = 2026) => {
     const { abgleichJahr, abweichungen } = await import("./abgleich.ts");
-    return abweichungen((await abgleichJahr(2026, "2026-12-23", undefined, new Map())).zeilen).map(
+    return abweichungen((await abgleichJahr(jahr, "2026-12-23", undefined, new Map())).zeilen).map(
       (z) => `${z.zeitraum} ${z.posten}: ${z.journal} statt ${z.quelle}`,
     );
   };
-  async function skonti(anzahl: number, betrag: number, rechtsform: "einzelunternehmen" | "gmbh" = "einzelunternehmen") {
+  async function skonti(anzahl: number, betrag: number, rechtsform: "einzelunternehmen" | "gmbh" = "einzelunternehmen", jahr = 2025) {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform });
     const id = await b.rechnung(
       [
         { netto: 100_000, satz: 1900 },
         { netto: 10_000, satz: 700 },
       ],
-      { datum: "2025-01-10" },
+      { datum: `${jahr}-01-10` },
     );
-    const korrektur = await b.korrigieren(id, 700, 10_000, "2025-02-10");
+    const korrektur = await b.korrigieren(id, 700, 10_000, `${jahr}-02-10`);
     for (let i = 0; i < anzahl; i++)
-      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, date: `2025-${String(3 + i).padStart(2, "0")}-05`, amount: betrag });
-    await b.abschliessen(2025);
+      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, date: `${jahr}-${String(3 + i).padStart(2, "0")}-05`, amount: betrag });
+    await b.abschliessen(jahr);
     return { id, korrektur };
   }
   const monat = (m: string) => b.salden(`2026-${m}-01`, `2026-${m}-28`);
@@ -43,10 +43,14 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verre
       const { id, korrektur } = await skonti(anzahl, betrag);
       const v = await b.verrechnen(id, korrektur, 10_700, "2026-01-15");
       expect.soft(await verprobung(), "nach der Verrechnung").toEqual([]);
+      // Die Korrektur war schon 2025 da, die Skonti minderten also nur das Entgelt zu 19 %; erklärt ist 2025 anders, je Skonto
+      // zwei Sätze. Daran ändert auch das Aufheben der Verrechnung nichts.
+      expect.soft((await verprobung(2025)).length, "2025 nach der Verrechnung").toBe(2 * anzahl);
       const januar = await monat("01");
       const { reverseInvoiceSettlement } = await import("../rechnungen/verrechnung.ts");
       await reverseInvoiceSettlement(actor, v, "2026-02-15");
       expect.soft(await verprobung(), "nach dem Aufheben").toEqual([]);
+      expect.soft((await verprobung(2025)).length, "2025 nach dem Aufheben").toBe(2 * anzahl);
       expect.soft((await monat("01")).ust19, "Januar 19 %").toBe(januar.ust19);
     });
     it(`${anzahl} zu ${betrag}: zwei Korrekturen, die zweite im Februar verrechnet`, { timeout: 60_000 }, async () => {
@@ -81,6 +85,15 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verre
       expect.soft((await b.salden()).ust7).toBe(0);
     });
   }
+
+  it("Teilverrechnungen in zwei Jahren: genannt bleibt nur das Jahr des Skontos", { timeout: 60_000 }, async () => {
+    const { id, korrektur } = await skonti(1, 2_380, "einzelunternehmen", 2024);
+    await b.verrechnen(id, korrektur, 5_000, "2025-01-15");
+    await b.abschliessen(2025);
+    await b.verrechnen(id, korrektur, 5_700, "2026-01-15");
+    expect((await verprobung(2024)).length).toBe(2);
+    expect([...(await verprobung(2025)), ...(await verprobung(2026))]).toEqual([]);
+  });
 
   for (const rechtsform of ["einzelunternehmen", "gmbh"] as const)
     it(`Teilverrechnung aufheben und neu verrechnen (${rechtsform}): jeder Unterschied bleibt in seinem Monat`, { timeout: 60_000 }, async () => {

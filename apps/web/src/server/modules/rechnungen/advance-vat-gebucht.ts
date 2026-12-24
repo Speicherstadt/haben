@@ -53,15 +53,19 @@ async function umbuchungen(original: Original, texte: Record<string, string>, q:
     .orderBy(asc(e.date), asc(e.createdAt), asc(l.id));
 }
 
-/** Aus Lexoffice übernommene Rechnungen stehen gegen den Saldenvortrag; ihr Plan ist nicht vollständig gebucht. */
-export async function hatVerrechnung(original: Original, q: Db | Tx): Promise<boolean> {
-  if (original.lexofficeVoucherId) return false;
+/** Tage der Verrechnungen und ihrer Aufhebungen */
+export async function verrechnungstage(original: Original, q: Db | Tx): Promise<Set<string>> {
   const kette = await family(original.id, q);
   const zeilen = await verrechnungsZeilen(
     kette.map((beleg) => beleg.id),
     q,
   );
-  return zeilen.length > 0;
+  return new Set(zeilen.map(({ date }) => date));
+}
+
+/** Aus Lexoffice übernommene Rechnungen stehen gegen den Saldenvortrag; ihr Plan ist nicht vollständig gebucht. */
+export async function hatVerrechnung(original: Original, q: Db | Tx): Promise<boolean> {
+  return !original.lexofficeVoucherId && (await verrechnungstage(original, q)).size > 0;
 }
 
 /** Die gebuchten Anteile je Tag, wie postingChanges: Umsatzsteuerkonto nennt den Satz, die Forderung trägt den Anteil zu 0 %. */

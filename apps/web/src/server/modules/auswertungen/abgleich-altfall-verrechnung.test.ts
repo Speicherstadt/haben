@@ -17,9 +17,9 @@ vi.mock("../rechnungen/verrechnung-steuermix.ts", async (original) => {
 
 /*
  * Altfall aus #3820: Eine Zahlung nach einer Verrechnung ist noch mit dem alten Mix gebucht. Der Abgleich nennt ihn, die
- * nächste Änderung an der Rechnung berichtigt ihn mit, danach nennt der Abgleich nichts mehr. Ohne Änderung bucht Haben
- * nichts um. Rechnung 1.000,00 € zu 19 % und 100,00 € zu 7 %; die 7-%-Position kommt zurück und ist verrechnet, offen
- * bleiben 1.190,00 €.
+ * nächste Änderung an der Rechnung berichtigt ihn mit, danach nennt der Abgleich nichts mehr; nur eine Zahlung im
+ * abgeschlossenen Jahr nennt er weiter. Ohne Änderung bucht Haben nichts um. Rechnung 1.000,00 € zu 19 % und 100,00 € zu
+ * 7 %; die 7-%-Position kommt zurück und ist verrechnet, offen bleiben 1.190,00 €.
  */
 describe.skipIf(!testDatabaseUrl)("Altfall: Zahlung nach Verrechnung mit dem alten Mix gebucht (Postgres)", () => {
   const u = umgebung();
@@ -194,7 +194,8 @@ describe.skipIf(!testDatabaseUrl)("Altfall: Zahlung nach Verrechnung mit dem alt
         await abschliessen(2025);
         await schlussrechnung(id);
         expect(await salden()).toMatchObject({ ust19: 57_000, anzahlungen: 0 });
-        expect(await befunde(2025)).toEqual([]);
+        // Die Steuer gehört ins Jahr der Zahlung (§ 16 Abs. 1 UStG): 2025 bleibt falsch erklärt
+        expect(await befunde(2025)).toEqual(altfall("2025-03"));
         expect(await befunde(2026)).toEqual([]);
       });
 
@@ -210,7 +211,26 @@ describe.skipIf(!testDatabaseUrl)("Altfall: Zahlung nach Verrechnung mit dem alt
       // 390,00 € brutto zu 19 %: 62,27 €; die Berichtigung aus 2025 bleibt im März
       expect(await salden("2026-06-01")).toMatchObject({ ust19: 6_227, ust7: 0 });
       expect((await salden("2026-01-01")).ust19 - maerz.ust19).toBe(6_227);
+      // 500,00 € brutto zu 19 %: 79,83 €
+      expect(await befunde(2025)).toEqual([
+        ["2025-03", 1900, 7_324, 7_983],
+        ["2025-03", 700, 270, 0],
+      ]);
       expect(await befunde(2026)).toEqual([]);
+    });
+
+    it("nennt nach der Berichtigung im offenen Jahr einmal, was für die alte Erklärung zu klären ist", { timeout: 60_000 }, async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const id = await verrechneteRechnung({ jahr: 2025 });
+      await altZahlung(id, { betrag: 50_000, datum: "2025-03-05" });
+      await abschliessen(2025);
+      const { abgleichJahr } = await import("./abgleich.ts");
+      const hinweise = async (jahr: number) =>
+        (await abgleichJahr(jahr, "2026-12-23", undefined, new Map())).hinweise.filter((h) => h.includes("§ 16 Abs. 1 UStG"));
+      expect(await hinweise(2025)).toEqual([]);
+      await zahlen(id, 30_000, "2026-03-05");
+      expect(await hinweise(2025)).toEqual([expect.stringMatching(/Umsatzsteuererklärung 2025.*nicht zusätzlich in der neuen Voranmeldung/)]);
+      expect(await hinweise(2026)).toEqual([]);
     });
   });
 
