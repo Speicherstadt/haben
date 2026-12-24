@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
-/* PATCH /rechnungen/{id} und /angebote/{id}, während jemand denselben Entwurf in Haben ändert (#3967) */
+/* PATCH an Rechnung, Angebot (#3967) und Lieferschein (#3989), während jemand denselben Entwurf in Haben ändert */
 
 describe.skipIf(!testDatabaseUrl)("REST-API: Entwurf ändert sich während des PATCH (Postgres, #3967)", () => {
   type Rechnungen = typeof import("../rechnungen/index.ts");
@@ -46,12 +46,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Entwurf ändert sich während des P
       expect(row!.n).toBe(n);
     }, 5_000);
 
+  const TABELLE = { rechnungen: "invoices", angebote: "quotes", lieferscheine: "delivery_note_drafts" };
+
   /** Der PATCH liest den Entwurf und wartet; davor in der Schlange steht `inHaben` und schreibt zuerst */
-  async function waehrend(id: string, inHaben: () => Promise<unknown>, body: Record<string, unknown>, art: "rechnungen" | "angebote" = "rechnungen") {
+  async function waehrend(id: string, inHaben: () => Promise<unknown>, body: Record<string, unknown>, art: keyof typeof TABELLE = "rechnungen") {
     let mensch!: Promise<unknown>;
     let patch!: ReturnType<typeof call>;
     await sql.begin(async (tx) => {
-      await tx`select id from ${tx(art === "angebote" ? "quotes" : "invoices")} where id = ${id} for update`;
+      await tx`select id from ${tx(TABELLE[art])} where id = ${id} for update`;
       mensch = inHaben();
       await wartende(1);
       patch = call("PATCH", `/${art}/${id}`, body);
@@ -77,13 +79,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Entwurf ändert sich während des P
   beforeEach(async () => {
     mcpServer.resetRateLimitForTests();
     await leeren(sql)`truncate mcp_calls, mcp_tokens, journal_lines, journal_entries, quote_lines, quotes, quote_number_counters,
+      delivery_notes, delivery_note_drafts, delivery_note_number_counters, order_confirmations, order_confirmation_number_counters,
       invoice_lines, invoice_taxes, invoices, invoice_number_counters,
       contact_versions, contacts, articles, units, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
     await mcp.setMcpEnabled(actor, true);
-    const scopes = ["rechnungen:entwuerfe" as const, "angebote:entwuerfe" as const, "kontakte:schreiben" as const];
+    const scopes = ["rechnungen:entwuerfe" as const, "angebote:entwuerfe" as const, "lieferscheine:entwuerfe" as const, "kontakte:schreiben" as const];
     t = (await mcp.createMcpToken({ name: "Auftragsverwaltung", days: 30, scopes }, new Date(), actor)).token;
     contactId = (await call("POST", "/kontakte", { name: "Beispiel GmbH", strasse: "Hafenweg 3", plz: "20457", ort: "Hamburg", email: "b@beispiel.example" }))
       .json.id;
@@ -199,6 +202,71 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Entwurf ändert sich während des P
         await tx`update quotes set intro = ${intro} where id = ${id}`;
       });
       expect(await patch).toMatchObject({ status: 200, json: { note: "Danke", intro } });
+    }, 15_000);
+  });
+
+  describe("Lieferschein (#3989)", () => {
+    const stueck = (description: string, quantity: number) => ({ description, quantity, unit: "Stk." });
+    const angaben = () => ({ issueDate: today, deliveryDate: today, note: "", deliveryAddress: null, contactId, recipient: null });
+
+    /** Freier Entwurf über 1 Stück */
+    async function frei() {
+      const response = await call("POST", "/lieferscheine", { contactId, issueDate: today, deliveryDate: today, lines: [stueck("Leihgerät", 1000)] });
+      expect(response.status, JSON.stringify(response.json)).toBe(201);
+      return response.json.id as string;
+    }
+
+    /** Entwurf über alle 20 Stück einer Auftragsbestätigung */
+    async function zurBestaetigung() {
+      const input = rechnungen.directConfirmationSchema.parse({
+        contactId,
+        issueDate: today,
+        lines: [{ ...stueck("Bausatz", 20_000), unitPrice: 2500, taxRate: 1900 }],
+      });
+      const { confirmation } = await rechnungen.createOrderConfirmation(actor, input, today, { id: crypto.randomUUID() });
+      const response = await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id });
+      expect(response.status, JSON.stringify(response.json)).toBe(201);
+      return response.json.id as string;
+    }
+
+    it("behält Positionen und Lieferdatum, die jemand in Haben geändert hat", async () => {
+      const id = await frei();
+      const inHaben = { ...angaben(), deliveryDate: "2030-01-15", lines: [stueck("Vorführgerät", 5000)] };
+      const response = await waehrend(id, () => rechnungen.updateFreeDeliveryNoteDraft(actor, id, inHaben), { note: "Danke" }, "lieferscheine");
+      expect(response).toMatchObject({ status: 200, json: { note: "Danke", deliveryDate: "2030-01-15", lines: [stueck("Vorführgerät", 5000)] } });
+    }, 15_000);
+
+    it("behält zur Auftragsbestätigung die Menge aus Haben", async () => {
+      const id = await zurBestaetigung();
+      const inHaben = { issueDate: today, deliveryDate: "2030-01-15", note: "", lines: [{ position: 1, quantity: 3000 }] };
+      const response = await waehrend(id, () => rechnungen.updateDeliveryNoteDraft(actor, id, inHaben), { note: "Danke" }, "lieferscheine");
+      expect(response).toMatchObject({ status: 200, json: { note: "Danke", deliveryDate: "2030-01-15", lines: [{ position: 1, quantity: 3000 }] } });
+    }, 15_000);
+
+    it("ändert nichts mehr, wenn jemand den Lieferschein inzwischen festgeschrieben hat", async () => {
+      const id = await frei();
+      const response = await waehrend(id, () => rechnungen.finalizeDeliveryNote(actor, id), { note: "Danke" }, "lieferscheine");
+      expect(response).toMatchObject({ status: 409, json: { error: { code: "conflict", message: expect.stringContaining("festgeschrieben") } } });
+      expect((await rechnungen.getDeliveryNote(id))!.note).not.toBe("Danke");
+    }, 15_000);
+
+    it("meldet 404, wenn jemand den Entwurf inzwischen gelöscht hat", async () => {
+      const id = await frei();
+      const response = await waehrend(id, () => rechnungen.deleteDeliveryNoteDraft(actor, id), { note: "Danke" }, "lieferscheine");
+      expect(response).toMatchObject({ status: 404, json: { error: { code: "not_found" } } });
+    }, 15_000);
+
+    it("bemerkt auch eine Änderung, während der Aufruf den Entwurf noch liest", async () => {
+      const id = await zurBestaetigung();
+      let patch!: ReturnType<typeof call>;
+      await sql.begin(async (tx) => {
+        // Der PATCH hat den Entwurf gelesen und wartet auf die Bestätigung
+        await tx`lock table order_confirmations in access exclusive mode`;
+        patch = call("PATCH", `/lieferscheine/${id}`, { note: "Danke" });
+        await wartende(1);
+        await tx`update delivery_note_drafts set delivery_date = '2030-01-15' where id = ${id}`;
+      });
+      expect(await patch).toMatchObject({ status: 200, json: { note: "Danke", deliveryDate: "2030-01-15" } });
     }, 15_000);
   });
 });
