@@ -194,7 +194,7 @@ export const API_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Rechnungsentwurf ändern",
     description:
-      "Nur solange Entwurf. Nur die genannten Felder ändern sich. lines ersetzt alle Positionen und gibt ihnen die Kostenstellen, die der Entwurf vorgibt; hat eine Position andere oder eine archivierte, geht das nur in Haben. Ohne lines bleiben die Zuordnungen, außer das Markenprofil oder variant wechselt. Die externe Referenz bleibt.",
+      "Nur solange Entwurf. Nur die genannten Felder ändern sich. lines ersetzt alle Positionen und gibt ihnen die Kostenstellen, die der Entwurf vorgibt; hat eine Position andere oder eine archivierte, geht das nur in Haben. Eine Ersatzrechnung (replacesInvoiceId) hat immer die der ersetzten. Ohne lines bleiben die Zuordnungen, außer das Markenprofil, variant oder replacesInvoiceId wechselt. Die externe Referenz bleibt.",
     requestBody: "InvoiceDraftPatch",
     responses: { 200: { schema: "Invoice", description: "Der geänderte Entwurf" } },
     errors: {

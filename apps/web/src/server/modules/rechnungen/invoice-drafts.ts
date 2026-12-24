@@ -287,7 +287,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     await assertDraftVersion(tx, "rechnung", id, basis, (message) => new InvoiceError(message));
     const apiAenderung = apiPositionen !== undefined;
     const replacesInvoiceId = proposed.replacesInvoiceId === undefined ? draft.replacesInvoiceId : proposed.replacesInvoiceId;
-    if (apiPositionen === "ersetzen" && !replacesInvoiceId && (await hatEigeneKostenstellen(tx, draft))) {
+    if (apiPositionen === "ersetzen" && !replacesInvoiceId && !draft.replacesInvoiceId && (await hatEigeneKostenstellen(tx, draft))) {
       throw new InvoiceError("Die REST-API überträgt keine Kostenstellen. Bearbeite die Positionen dieses Entwurfs in Haben.");
     }
     await assertQuotesLocked(tx, quoteIds, [id, replacesInvoiceId], [proposed.quoteId]);

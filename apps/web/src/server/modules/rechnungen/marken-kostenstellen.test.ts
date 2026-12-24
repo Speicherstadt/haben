@@ -166,30 +166,39 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen des Markenprofils in Rechnungen
     expect([liste.get(rechnung.id), liste.get(storno.id), liste.get(anStandard.id)]).toEqual([studio, studio, null]);
   });
 
-  it("wird die Kostenstelle archiviert, während ein Angebot mit Auswahl zur Rechnung wird, warten beide nicht aufeinander", async () => {
-    const angebot = await rechnungen.createQuoteDraft(actor, {
-      ...(await rechnungen.newQuoteDefaults("2026-09-05")),
-      contactId,
-      lines: [
-        { ...line, kind: null },
-        { ...line, kind: "optional" },
-      ],
-    });
-    await rechnungen.finalizeQuote(actor, angebot.id);
-    const { rechnung } = await sql.begin(async (tx) => {
-      await tx`select id from cost_centers where id = ${kostStudio} for update`;
-      const [{ pid }] = await tx<[{ pid: number }]>`select pg_backend_pid() as pid`;
-      const laeuft = rechnungen.quoteToInvoice(actor, angebot.id, "2026-09-10", null, { choices: [2] });
-      laeuft.catch(() => {});
-      await expect.poll(async () => (await sql`select 1 from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`).length).toBe(1);
-      await tx`update cost_centers set archived_at = now() where id = ${kostStudio}`;
-      return { rechnung: laeuft };
-    });
-    expect(await positionen((await rechnung).id)).toEqual([
-      [null, teamStudio],
-      [null, teamStudio],
-    ]);
-  });
+  it.each([
+    ["mit dem Profil des Angebots", null],
+    ["nach dessen Löschen mit dem des Kunden", "Verlag"],
+  ])(
+    "wird die Kostenstelle archiviert, während ein Angebot mit Auswahl zur Rechnung wird, warten beide nicht aufeinander: %s",
+    async (_fall, angebotsprofil) => {
+      const letterheadProfileId = angebotsprofil ? await stammdaten.markenprofilAnlegen(actor, { ...profil(kostProjekt, null), name: angebotsprofil }) : studio;
+      const angebot = await rechnungen.createQuoteDraft(actor, {
+        ...(await rechnungen.newQuoteDefaults("2026-09-05")),
+        contactId,
+        letterheadProfileId,
+        lines: [
+          { ...line, kind: null },
+          { ...line, kind: "optional" },
+        ],
+      });
+      await rechnungen.finalizeQuote(actor, angebot.id);
+      if (angebotsprofil) await stammdaten.markenprofilLoeschen(actor, letterheadProfileId);
+      const { rechnung } = await sql.begin(async (tx) => {
+        await tx`select id from cost_centers where id = ${kostStudio} for update`;
+        const [{ pid }] = await tx<[{ pid: number }]>`select pg_backend_pid() as pid`;
+        const laeuft = rechnungen.quoteToInvoice(actor, angebot.id, "2026-09-10", null, { choices: [2] });
+        laeuft.catch(() => {});
+        await expect.poll(async () => (await sql`select 1 from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`).length).toBe(1);
+        await tx`update cost_centers set archived_at = now() where id = ${kostStudio}`;
+        return { rechnung: laeuft };
+      });
+      expect(await positionen((await rechnung).id)).toEqual([
+        [null, teamStudio],
+        [null, teamStudio],
+      ]);
+    },
+  );
 
   it("die Rechnung aus einem Angebot bekommt die des Angebotsprofils", async () => {
     const entwurf = await rechnungen.createQuoteDraft(actor, {

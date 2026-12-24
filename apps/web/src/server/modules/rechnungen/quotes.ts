@@ -24,6 +24,7 @@ import {
   sellerIssues,
   withCustomLayout,
   type Company,
+  kontaktMarkenprofil,
 } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -265,7 +266,8 @@ export async function quoteToInvoice(
     if (variant === null && finalAbschlaege(await quoteBilling(id, null, tx)).length > 0) {
       throw new QuoteError("Zum Angebot gibt es Abschlagsrechnungen; die Schlussrechnung bitte in Haben erstellen.");
     }
-    const letterheadProfileId = await uebernommenesMarkenprofil(tx, locked);
+    const uebernommen = await uebernommenesMarkenprofil(tx, locked);
+    const letterheadProfileId = uebernommen === undefined ? await kontaktMarkenprofil(tx, locked.contactId) : uebernommen;
     // Auswahl des Kunden zuerst festhalten: Rechnung, Abschläge und Auftragsbestätigung beruhen auf ihr
     if (options.choices) {
       await markenKostenstellenSperren(tx, letterheadProfileId);

@@ -81,8 +81,8 @@ export async function mitMarkenKostenstellen(tx: Tx, input: DraftInput, profil: 
 
 /**
  * Ändert die API Kunde und damit Markenprofil oder die Rechnungsart, wechseln die Kostenstellen mit, wie im Editor.
- * `bisher` ist der gespeicherte Entwurf, `neuesProfil` das Profil danach. Wird der Entwurf erst jetzt zur Ersatzrechnung,
- * zählt nur noch die Zuordnung der ersetzten.
+ * `bisher` ist der gespeicherte Entwurf, `neuesProfil` das Profil danach. Kommt oder geht der Bezug auf eine ersetzte
+ * Rechnung, gehört die bisherige Zuordnung nicht mehr dazu, und der Entwurf bekommt sie wie ein neuer.
  */
 export async function kostenstellenNachApiAenderung(
   tx: Tx,
@@ -90,16 +90,12 @@ export async function kostenstellenNachApiAenderung(
   bisher: Pick<Invoice, "letterheadProfileId" | "variant" | "advanceType" | "replacesInvoiceId">,
   neuesProfil: string | null,
 ): Promise<DraftInput> {
-  const { replacesInvoiceId } = input;
-  if (replacesInvoiceId) {
+  const ersetzt = input.replacesInvoiceId ?? null;
+  if (ersetzt !== bisher.replacesInvoiceId) {
     const lines = input.lines.map((line) => ({ ...line, kost1Id: undefined, kost2Id: undefined }));
-    const neuVerknuepft = replacesInvoiceId !== bisher.replacesInvoiceId;
-    return mitKostenstellenDerErsetzten(
-      tx,
-      neuVerknuepft ? { ...input, defaultKost1Id: undefined, defaultKost2Id: undefined, lines } : input,
-      replacesInvoiceId,
-    );
+    return mitMarkenKostenstellen(tx, { ...input, defaultKost1Id: undefined, defaultKost2Id: undefined, lines }, neuesProfil);
   }
+  if (ersetzt) return mitKostenstellenDerErsetzten(tx, input, ersetzt);
   const rechnung = { defaultKost1Id: input.defaultKost1Id ?? null, defaultKost2Id: input.defaultKost2Id ?? null, lines: input.lines };
   const vorher = await kostenstellenFuer(tx, bisher.letterheadProfileId, bisher);
   return { ...input, ...kostenNachWechsel(rechnung, vorher, await kostenstellenFuer(tx, neuesProfil, input)) };

@@ -194,6 +194,45 @@ describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)",
     expect((await festschreiben(ersatz)).status).toBe("final");
   });
 
+  it("eine Ersatzrechnung nimmt beim Verknüpfen auch eine archivierte an und wechselt mit dem Bezug auf eine andere Rechnung", async () => {
+    const amProjekt = await storniert({}, (id) => sql`update invoice_lines set kost1_id = ${kostProjekt}, kost2_id = null where invoice_id = ${id}`);
+    const amStudio = await storniert();
+    await kostenstellen.setCostCenterArchived(actor, kostProjekt, true);
+    const ersatz = await entwurf(studioKunde, { issueDate: "2026-09-03", replacesInvoiceId: amStudio });
+    expect((await senden("PATCH", `rechnungen/${ersatz}`, { replacesInvoiceId: amProjekt })).status).toBe(200);
+    expect((await stand(ersatz)).positionen).toEqual([[kostProjekt, null]]);
+    expect((await festschreiben(ersatz)).status).toBe("final");
+  });
+
+  it("entfernt die API den Bezug wieder, gelten die des Markenprofils statt der fremden, auch mit lines im selben Aufruf", async () => {
+    const STUDIO = [kostStudio, teamStudio];
+    const fremde = await storniert({}, (id) => sql`update invoice_lines set kost1_id = ${kostProjekt}, kost2_id = null where invoice_id = ${id}`);
+    await kostenstellen.setCostCenterArchived(actor, kostProjekt, true);
+    const id = await entwurf(studioKunde, { issueDate: "2026-09-03" });
+    for (const ohneBezug of [{ replacesInvoiceId: null }, { replacesInvoiceId: null, lines: [line, line] }]) {
+      expect((await senden("PATCH", `rechnungen/${id}`, { replacesInvoiceId: fremde })).status).toBe(200);
+      expect((await stand(id)).positionen).toEqual([[kostProjekt, null]]);
+      expect((await senden("PATCH", `rechnungen/${id}`, ohneBezug)).status).toBe(200);
+      expect(await stand(id)).toEqual({ vorgabe: STUDIO, positionen: (ohneBezug.lines ?? [line]).map(() => STUDIO) });
+    }
+  });
+
+  it("eine zusätzliche Position der Ersatzrechnung bekommt die Kostenstellen der ersten", async () => {
+    const original = await storniert({}, (id) => sql`update invoice_lines set kost1_id = ${kostProjekt} where invoice_id = ${id}`);
+    const lines = [60_000, 40_000].map((unitPrice) => ({ ...line, unitPrice }));
+    const ersatz = await entwurf(studioKunde, { issueDate: "2026-09-03", replacesInvoiceId: original, lines });
+    expect((await stand(ersatz)).positionen).toEqual(lines.map(() => [kostProjekt, teamStudio]));
+    expect((await festschreiben(ersatz)).status).toBe("final");
+  });
+
+  it("der Abzug einer Schlussrechnung trägt keine und sperrt lines nicht", async () => {
+    const anzahlung = await entwurf(studioKunde, { issueDate: "2026-09-01", variant: "abschlag", lines: [{ ...line, unitPrice: 30_000 }] });
+    await festschreiben(anzahlung);
+    const schluss = await entwurf(studioKunde, { issueDate: "2026-09-05", serviceFrom: "2026-09-05", variant: "schluss", deducts: [anzahlung] });
+    expect((await senden("PATCH", `rechnungen/${schluss}`, { lines: [{ ...line, description: "Beratung" }] })).status).toBe(200);
+    expect((await stand(schluss)).positionen).toEqual([[kostStudio, teamStudio], OHNE]);
+  });
+
   it("„Ohne Kostenstelle“ an einer Vorlage sperrt lines wie eine gewählte: Der nächste Lauf nähme sonst die der Marke", async () => {
     const vorlage = (lines: import("../rechnungen/index.ts").RecurringInput["lines"]) =>
       rechnungen.createRecurring(actor, {
@@ -213,8 +252,13 @@ describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)",
         mode: "entwurf",
       });
     const position = { ...line, unit: "Psch." as const, taxRate: 1900 as const };
-    const [bewusstOhne, wieProfil] = [await vorlage([{ ...position, kost1Id: null }]), await vorlage([position])];
-    expect((await senden("PATCH", `rechnungen/wiederkehrend/${bewusstOhne.id}`, { lines: [line] })).status).toBe(422);
-    expect((await senden("PATCH", `rechnungen/wiederkehrend/${wieProfil.id}`, { lines: [line] })).status).toBe(200);
+    for (const [wahl, status] of [
+      [{ kost1Id: null }, 422],
+      [{ kost2Id: null }, 422],
+      [{}, 200],
+    ] as const) {
+      const { id } = await vorlage([{ ...position, ...wahl }]);
+      expect((await senden("PATCH", `rechnungen/wiederkehrend/${id}`, { lines: [line] })).status).toBe(status);
+    }
   });
 });
