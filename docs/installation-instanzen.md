@@ -272,9 +272,9 @@ HABEN_FIRMEN='Studio Nord|https://nord.example.de|haben-nord-inhaber|#1D4ED8;Wer
 ```
 
 - **Gruppe:** `OIDC_GROUP_INHABER` der jeweiligen Instanz, jede nur einmal. Gruppen brauchen `OIDC_ONLY=true`, sonst startet die App nicht. Einträge ohne Gruppe sieht wie bisher jeder Inhaber.
-- **Alle Gruppen:** Der Anmeldedienst muss jeder Instanz auch die Gruppen der anderen Firmen nennen. Bei Microsoft Entra ID mit App-Rollen legst du dafür in jeder App-Registrierung die Inhaber-Rollen aller Firmen an.
+- **Alle Gruppen:** Der Anmeldedienst muss jeder Instanz auch die Gruppen der anderen Firmen nennen. Bei Microsoft Entra ID mit App-Rollen legst du dafür in jeder App-Registrierung die Inhaber-Rollen aller Firmen an und weist sie dort den Inhabern der jeweiligen Firma zu ([Einrichtung der Rollen](installation-sso.md#scopes-und-andere-anbieter)).
 - **Farbe (optional):** `#RRGGBB` für die Kachel vor dem Namen.
-- **Entzug:** Haben prüft die Gruppen bei jeder Anmeldung und danach alle 15 Minuten. Wer aus einer Gruppe genommen wird, sieht die Firma spätestens nach dieser Prüfung beim nächsten Seitenwechsel nicht mehr.
+- **Entzug:** Haben prüft die Gruppen bei jeder Anmeldung und nach 15 Minuten beim nächsten Seitenwechsel neu. Wer aus einer Gruppe genommen wurde, sieht die Firma danach nicht mehr.
 - **Datenschutz:** An der Sitzung stehen nur die Adressen der eigenen Firmen, keine Gruppen; die übrigen Firmen schickt der Server nicht an den Browser.
 
 ## Firmenportal
@@ -287,7 +287,7 @@ Einrichten:
 
 1. **Client beim Anmeldedienst:** ein eigener vertraulicher Client wie für eine Instanz ([Authelia konfigurieren](installation-sso.md#authelia-konfigurieren)), mit `client_id: haben-firmenportal` und `redirect_uris: [https://firmenportal.example.de/callback]`. Bietet der Anmeldedienst eine Abmeldung an, trägst du zusätzlich `https://firmenportal.example.de/?abgemeldet=dienst` als Rückweg nach dem Abmelden ein (Keycloak: „Valid post logout redirect URIs“).
 2. **Firmenportal starten:** Mit dem [Werkzeug](#mit-dem-werkzeug) übernimmt `portal firmenportal.example.de --oidc-issuer … --oidc-client-id haben-firmenportal --oidc-client-secret-stdin` diesen und den nächsten Schritt; danach genügt `portal` ohne Angaben. Von Hand kopierst du `deploy/firmenportal/compose.yml` und `deploy/firmenportal/firmenportal.env.example` (als `.env`) in ein eigenes Verzeichnis, legst daneben ein Verzeichnis `logos/` an (auch ohne Logos), trägst die Werte ein und startest mit `docker compose up -d`. Es lauscht auf `127.0.0.1:3010`; dein Reverse Proxy leitet die Adresse des Firmenportals dorthin.
-3. **In jeder Instanz:** `HABEN_FIRMENPORTAL_URL=https://firmenportal.example.de` in die `.env` und die App neu starten. Ohne `OIDC_ONLY=true` lehnt Haben das beim Start ab. `HABEN_FIRMEN` darf daneben stehen, am besten [mit Gruppen](#mit-sso-je-person); eine Liste ohne Gruppen sähe jeder Inhaber, deshalb leert `portal` sie.
+3. **In jeder Instanz:** `HABEN_FIRMENPORTAL_URL=https://firmenportal.example.de` in die `.env` und die App neu starten. Ohne `OIDC_ONLY=true` lehnt Haben das beim Start ab. `HABEN_FIRMEN` darf daneben stehen, am besten [mit Gruppen](#mit-sso-je-person); eine Firma ohne Gruppe sähe jeder Inhaber, deshalb leert `portal` jede Liste, in der ein Eintrag keine Gruppe hat.
 
 ```dotenv
 PORTAL_FIRMEN='Studio Nord|https://nord.example.de|haben-nord-inhaber|#1D4ED8|nord.png;Werkstatt Süd|https://werkstatt.example.de|haben-werkstatt-inhaber'

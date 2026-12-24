@@ -155,7 +155,7 @@ Bei einer **neuen Instanz** zeigt `/setup` nur **Mit Authelia einrichten**, ohne
 Danach:
 
 - **Neue Konten:** Jedes Konto mit genau einer passenden Gruppe entsteht automatisch bei der ersten Anmeldung, ohne Einladung. Mehrere Inhaber sind möglich.
-- **Abgewiesen** wird, wer keiner oder beiden Haben-Gruppen angehört oder einen fehlenden oder ungültigen Gruppen-Claim hat (erwartet ist ein Array aus Zeichenketten); andere Gruppen spielen keine Rolle.
+- **Abgewiesen** wird, wer keiner oder beiden Haben-Gruppen angehört oder einen fehlenden oder ungültigen Gruppen-Claim hat (erwartet ist ein Array aus Zeichenketten); andere Gruppen spielen für den Zugang keine Rolle (sie zählen nur für [Firma wechseln mit SSO](installation-instanzen.md#mit-sso-je-person)).
 - **Rolle:** Bei **jeder** Anmeldung bestimmt Haben sie neu. Ändert sie sich (Beförderung oder Herabstufung), enden alle bisherigen Sitzungen dieses Kontos. Wird eine bekannte Identität wegen ihrer Gruppen abgewiesen, enden ihre SSO-Sitzungen ebenfalls.
 - **Sperren:** Lokale Sperren gibt es im SSO-Modus nicht; den Zugang regelt die Gruppenzuordnung.
 

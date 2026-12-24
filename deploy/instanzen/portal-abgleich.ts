@@ -207,8 +207,8 @@ async function schreiben(dateien: Datei[]): Promise<void> {
 
 /**
  * Die geänderten .env-Dateien der Instanzen: mit SSO die Adresse des Firmenportals und HABEN_FIRMEN leer, außer jeder
- * Eintrag nennt eine Gruppe (#3918; ohne Gruppe sähe jeder Inhaber die Firma, anders als im Firmenportal); ohne SSO die Adresse wieder heraus, die das Werkzeug gesetzt hat (die App lehnt sie
- * ohne OIDC_ONLY ab)
+ * Eintrag nennt eine Gruppe (#3918; ohne Gruppe sähe jeder Inhaber die Firma, anders als im Firmenportal); ohne SSO die
+ * Adresse wieder heraus, die das Werkzeug gesetzt hat (die App lehnt sie ohne OIDC_ONLY ab)
  */
 async function instanzDateien(liste: Eintrag[], ohneSso: Instanz[], portalUrl: string, geleert: string[]): Promise<{ i: Instanz; datei: Datei }[]> {
   const dateien: { i: Instanz; datei: Datei }[] = [];

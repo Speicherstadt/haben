@@ -298,7 +298,7 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
       });
   it("die Regeln der Rollleisten nehmen die Schriftfarbe mit 55 % Deckkraft", () => {
     expect(block('.combobox-popup [role="listbox"]')["scrollbar-color"]).toBe("color-mix(in srgb, var(--ink) 55%, transparent) transparent");
-    expect(block(".nav-body, .firma-liste")["scrollbar-color"]).toBe("color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent");
+    expect(block(".nav-body, .firma-liste, .firma-dropdown-menue")["scrollbar-color"]).toBe("color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent");
   });
 
   it("die Regeln der getönten Flächen mischen mit denselben Anteilen wie der Test", () => {

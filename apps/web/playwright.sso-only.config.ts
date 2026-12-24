@@ -120,7 +120,7 @@ export default defineConfig({
               E2E_APP_DATABASE_URL: process.env.E2E_APP_DATABASE_URL ? zweiteDatenbank(process.env.E2E_APP_DATABASE_URL) : "",
               E2E_SERVER_COMMAND: "bun e2e/sso-production-server.ts",
               SSO_E2E_PORT: "3222",
-              SSO_E2E_INNEN_PORT: "3223",
+              SSO_E2E_UPSTREAM_PORT: "3223",
               BETTER_AUTH_URL: ZWEITE,
               PORT: "3223",
               OIDC_GROUP_INHABER: "haben-sued-inhaber",

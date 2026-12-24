@@ -9,7 +9,7 @@ import { mitVorab } from "./vorab.ts";
  * (playwright.sso-only.config.ts, #3918) nennt eigene Ports
  */
 const AUSSEN = Number(process.env.SSO_E2E_PORT ?? 3218);
-const INNEN = Number(process.env.SSO_E2E_INNEN_PORT ?? 3219);
+const INNEN = Number(process.env.SSO_E2E_UPSTREAM_PORT ?? 3219);
 const befehl = process.env.SSO_E2E_SERVER_COMMAND!;
 // exec: kill() trifft den Server selbst, nicht nur die Shell
 const child = spawn("sh", ["-c", `exec ${befehl}`], { env: mitVorab(befehl, { ...process.env, PORT: String(INNEN) }), stdio: "inherit" });
