@@ -15,7 +15,7 @@ import {
   periodRange,
   type Kontenrahmen,
 } from "@haben/core";
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { ownAccountName, ownAccountNames, refreshOwnAccountNames } from "../eigene-konten/index.ts";
@@ -158,12 +158,33 @@ function importBelegVerweis() {
   return { buchung, beleg, verweis };
 }
 
-/** Archivbeleg je Zeile in external_imports, für Buchungen mit Herkunft „Import“ */
+/**
+ * Buchung aus dem Stapel von BuchhaltungsButler und ihr Beleg aus demselben Export: Das Archiv führt ihn als
+ * `booking/<Jahr>/<Buchungsnummer>` (parse.ts in @haben/import), die Buchung als `<Jahr>/<Buchungsnummer>`. Gelesen statt
+ * gespeichert, damit die Reihenfolge von Archivieren und Buchen egal ist und der Payload-Hash früherer Importe gilt.
+ */
+function bbBelegVerweis() {
+  const buchung = alias(schema.externalImports, "bb_buchung");
+  const beleg = alias(schema.lexofficeVouchers, "bb_beleg");
+  const verweis = and(
+    eq(buchung.kind, "journal"),
+    sql`${buchung.payload}->'evidence'->'beleginfo'->>'Buchungsnummer' <> ''`,
+    eq(beleg.source, "buchhaltungsbutler"),
+    eq(beleg.lexofficeId, sql`'booking/' || ${buchung.externalId}`),
+  );
+  return { buchung, beleg, verweis };
+}
+
+/** Archivbeleg je Zeile in external_imports, für Buchungen mit Herkunft „Import“; ein ausdrücklicher Verweis geht vor */
 async function importArchivbelege(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const { buchung, beleg, verweis } = importBelegVerweis();
-  const rows = await db.select({ id: buchung.id, voucherId: beleg.voucherId }).from(buchung).innerJoin(beleg, verweis).where(inArray(buchung.id, ids));
-  return new Map(rows.flatMap((r) => (r.voucherId ? [[r.id, r.voucherId] as const] : [])));
+  const bb = bbBelegVerweis();
+  const [ausStapel, ausPaket] = await Promise.all([
+    db.select({ id: bb.buchung.id, voucherId: bb.beleg.id }).from(bb.buchung).innerJoin(bb.beleg, bb.verweis).where(inArray(bb.buchung.id, ids)),
+    db.select({ id: buchung.id, voucherId: beleg.voucherId }).from(buchung).innerJoin(beleg, verweis).where(inArray(buchung.id, ids)),
+  ]);
+  return new Map([...ausStapel, ...ausPaket].flatMap((r) => (r.voucherId ? [[r.id, r.voucherId] as const] : [])));
 }
 
 /**
@@ -212,12 +233,19 @@ type JournalSourceType = (typeof schema.journalEntries.$inferSelect)["sourceType
 export async function buchungenZumArchivbeleg(voucherId: string): Promise<BuchungVerweis[]> {
   const e = schema.journalEntries;
   const { buchung, beleg, verweis } = importBelegVerweis();
+  const bb = bbBelegVerweis();
   const rows = await db
     .select({ id: e.id, date: e.date, reversesId: e.reversesId })
-    .from(buchung)
-    .innerJoin(beleg, verweis)
-    .innerJoin(e, and(eq(e.sourceType, "import"), eq(e.sourceId, buchung.id)))
-    .where(eq(beleg.voucherId, voucherId))
+    .from(e)
+    .where(
+      and(
+        eq(e.sourceType, "import"),
+        or(
+          inArray(e.sourceId, db.select({ id: buchung.id }).from(buchung).innerJoin(beleg, verweis).where(eq(beleg.voucherId, voucherId))),
+          inArray(e.sourceId, db.select({ id: bb.buchung.id }).from(bb.buchung).innerJoin(bb.beleg, bb.verweis).where(eq(bb.beleg.id, voucherId))),
+        ),
+      ),
+    )
     .orderBy(asc(e.date), asc(e.createdAt));
   return rows.map((r) => ({ id: r.id, date: r.date, reversal: r.reversesId !== null }));
 }
