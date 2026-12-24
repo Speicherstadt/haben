@@ -131,6 +131,27 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     await expect(importiere({ unitPrice: 2999 })).rejects.toThrow("Zeile 2, Rauchwarnmelder: Der Arbeitsanteil ist höher als der Einzelpreis.");
   });
 
+  it.each([
+    ["anderer Steuersatz", [4760, true, 1900, 2856], { unitPrice: 4000, priceIncludesTax: false, taxRate: 700 }, 2400],
+    ["künftig ohne Steuer", [4760, true, 1900, 2856], { unitPrice: 4000, priceIncludesTax: false, taxRate: 0 }, 2400],
+    ["ganzer Preis, anderer Steuersatz", [4760, true, 1900, 4760], { unitPrice: 4000, priceIncludesTax: false, taxRate: 700 }, 4000],
+    ["ganzer Preis, gerundeter Bruttopreis", [3361, false, 1900, 3361], { unitPrice: 3999, priceIncludesTax: true }, 3999],
+    ["neuer Preis in neuer Preisart", [4000, false, 1900, 2400], { unitPrice: 4200, priceIncludesTax: true }, 2520],
+    ["Preis von einem Cent", [4000, false, 1900, 100], { unitPrice: 1, priceIncludesTax: true }, 1],
+  ] as const)("hält den festen Arbeitsanteil beim Wechsel der Preisart im Verhältnis zum Preis: %s (#3620)", async (_, vorher, patch, erwartet) => {
+    const [unitPrice, priceIncludesTax, taxRate, value] = vorher;
+    const artikel = { description: "Rauchwarnmelder mit Montage", unit: "Stk.", unitPrice, priceIncludesTax, taxRate };
+    const { id } = await articles.createArticle(actor, { ...artikel, arbeitskosten: true, arbeitsanteil: { kind: "betrag", value } });
+    await articles.patchArticle(actor, id, patch);
+    expect(await articles.getArticle(id)).toMatchObject({ arbeitsanteilBetrag: erwartet, arbeitsanteilProzent: null });
+  });
+
+  it("nennt den Grund, wenn der neue Preis null ist und ein fester Arbeitsanteil bliebe (#3620)", async () => {
+    const artikel = { description: "Rauchwarnmelder mit Montage", unit: "Stk.", unitPrice: 4000, priceIncludesTax: false, taxRate: 1900 as const };
+    const { id } = await articles.createArticle(actor, { ...artikel, arbeitskosten: true, arbeitsanteil: { kind: "betrag", value: 2400 } });
+    await expect(articles.patchArticle(actor, id, { unitPrice: 0, priceIncludesTax: true })).rejects.toThrow("Der Arbeitsanteil ist höher als der Einzelpreis.");
+  });
+
   it("trägt den Arbeitsanteil als Vorgabe in den Belegeditor und hält ihn zum Kennzeichen und zum Preis passend (#3620)", async () => {
     const { withActor } = await import("../../db/actor.ts");
     const { articleOptions, editorArticles } = await import("./editor-context.ts");
