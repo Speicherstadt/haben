@@ -5406,7 +5406,7 @@ export type LexofficeImportProgress = {
   /** sevDesk: Artikel aus GET /Part, in diesem Lauf neu angelegt, mit vorhandenen verknüpft und schon früher übernommen */
   sevdeskArticles?: { imported: number; linked: number; known: number };
   /** Lexware Office: archivierte, schon vorhandene und Auftragsdokumente ohne PDF (#1911) */
-  lexofficeOrders?: { imported: number; known: number; withoutPdf: number };
+  lexofficeOrders?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt: number };
   /** Lexware Office: Artikel dieses Laufs im Artikelkatalog (#1910) */
   lexofficeArticles?: { imported: number; linked: number; known: number };
   /** sevDesk: Dateistand der Belege dieses Laufs nach den Zuständen in legacy_file_states (#345) */

@@ -42,7 +42,7 @@ Unter **Archiv › Belege** öffnest du die PDFs und Bilder übernommener Belege
 
 Sie liegen nach dem Umzug unter **Archiv › Auftragsdokumente** mit Status, Kontakt, Positionen, Beträgen und PDF; ein Lieferschein hat keine Beträge. Sie buchen nichts und zählen nicht zum Abgleich. Entwürfe bleiben draußen. Ein neuer Abruf oder eine neue Sicherung legt nichts doppelt an und versucht ein fehlendes PDF noch einmal; sonst reichst du es auf der Detailseite nach. Hat sich das Dokument in Lexware Office seit der Archivierung geändert, hängt Haben das PDF nicht an und nennt es bei den offenen Punkten.
 
-- **Public API:** Ein API-Schlüssel aus der Zeit, bevor Lexware Office Angebote über die API anbot, darf sie nicht lesen. Der Abruf läuft dann durch und nennt das bei den offenen Punkten; mit einem neuen Schlüssel holt der nächste Abruf sie nach.
+- **Public API:** Ein API-Schlüssel aus der Zeit, bevor Lexware Office Angebote über die API anbot, darf sie nicht lesen. Der Abruf läuft dann durch, archiviert Auftragsbestätigungen und Lieferscheine und nennt die Angebote bei den offenen Punkten; mit einem neuen Schlüssel holt der nächste Abruf sie nach.
 - **Sicherung aus der Web-Oberfläche:** Eine Sicherung, die ein Skript aus Haben bis Version 0.19.1 erstellt hat, enthält sie nicht. Kopiere das Skript neu und lass es noch einmal laufen.
 
 Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Eigene Auftragsnummer** ein ([Bestellnummer, Auftrag und Lieferschein](rechnungen.md#bestellnummer-auftrag-und-lieferschein)).

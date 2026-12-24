@@ -10,8 +10,8 @@ import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
-import { attachOrderFiles, istPdfDatei, storeLegacyOrder, type LegacyOriginalFile } from "./legacy-store.ts";
-import { LexofficeError, progressMessage, schluesselSortiert } from "./umzug-gemeinsam.ts";
+import { attachOrderFiles, isPdfFile, storeLegacyOrder, type LegacyOriginalFile } from "./legacy-store.ts";
+import { LexofficeError, progressMessage, sortedKeys } from "./umzug-gemeinsam.ts";
 import type { Save } from "./umzug-lauf.ts";
 
 /*
@@ -31,12 +31,16 @@ const endsRun = (error: unknown, signal: AbortSignal) =>
   signal.aborted || (error instanceof Error && error.name === "AbortError") || (error instanceof LexofficeApiError && error.status === 401);
 
 /**
- * 403 betrifft alle Auftragsdokumente, nicht den Lauf: Ein Schlüssel aus der Zeit vor dem Angebots-Endpunkt darf sie nicht
- * lesen (developers.lexware.io, Quotations Endpoint), Belege und Rechnungen aber schon.
+ * 403 betrifft eine Art von Auftragsdokumenten, nicht den Lauf: Ein Schlüssel aus der Zeit vor dem Angebots-Endpunkt darf
+ * Angebote nicht lesen (developers.lexware.io, Quotations Endpoint), die übrigen Arten, Belege und Rechnungen aber schon.
  */
 const forbidden = (error: unknown) => error instanceof LexofficeApiError && error.status === 403;
-const KEIN_ZUGRIFF =
-  "Der API-Schlüssel darf Angebote, Auftragsbestätigungen und Lieferscheine nicht lesen. Lege in Lexware Office einen neuen Schlüssel an und starte den Abruf erneut.";
+const TYPE_LABELS: Record<LexOrderDocumentType, string> = {
+  quotation: "Angebote",
+  orderconfirmation: "Auftragsbestätigungen",
+  deliverynote: "Lieferscheine",
+};
+const noAccess = (what: string) => `Der API-Schlüssel darf ${what} nicht lesen. Lege in Lexware Office einen neuen Schlüssel an und starte den Abruf erneut.`;
 
 export async function importLexofficeOrders(
   actor: string,
@@ -48,6 +52,8 @@ export async function importLexofficeOrders(
 ): Promise<void> {
   const result = { imported: 0, known: 0, withoutPdf: 0, pdfNachgeholt: 0 };
   progress.lexofficeOrders = result;
+  // Arten, die der Schlüssel nicht lesen darf: ein offener Punkt je Art, danach keine Anfrage mehr für sie
+  const blocked = new Set<LexOrderDocumentType>();
   try {
     for await (const listed of client.voucherList([...LEX_ORDER_DOCUMENT_TYPES])) {
       signal.throwIfAborted();
@@ -56,6 +62,7 @@ export async function importLexofficeOrders(
         progress.ignored = { drafts: (progress.ignored?.drafts ?? 0) + 1 };
         continue;
       }
+      if (blocked.has(listed.voucherType)) continue;
       const item: Item = { id: listed.id, type: listed.voucherType, number: listed.voucherNumber ?? "" };
       try {
         const outcome = await importOrder(actor, importId, client, item);
@@ -64,12 +71,8 @@ export async function importLexofficeOrders(
         if (outcome === "withoutPdf") result.withoutPdf += 1;
         if (outcome === "pdfNachgeholt") result.pdfNachgeholt += 1;
       } catch (error) {
-        if (endsRun(error, signal) || forbidden(error)) throw error;
-        progress.failed.push({
-          lexofficeId: lexOrderExternalId(item.type, item.id),
-          number: item.number,
-          message: `Auftragsdokument nicht übernommen: ${progressMessage(error)}`,
-        });
+        if (endsRun(error, signal)) throw error;
+        progress.failed.push(forbidden(error) ? blockedType(blocked, item.type) : notImported(item, error));
       }
       await save();
     }
@@ -78,15 +81,29 @@ export async function importLexofficeOrders(
     progress.failed.push({
       lexofficeId: "lexoffice/auftragsdokumente",
       number: "Auftragsdokumente",
-      message: forbidden(error) ? KEIN_ZUGRIFF : progressMessage(error),
+      message: forbidden(error) ? noAccess("Angebote, Auftragsbestätigungen und Lieferscheine") : progressMessage(error),
     });
   }
   await save(true);
 }
 
+type Failed = LexofficeImportProgress["failed"][number];
+
+const notImported = (item: Item, error: unknown): Failed => ({
+  lexofficeId: lexOrderExternalId(item.type, item.id),
+  number: item.number,
+  message: `Auftragsdokument nicht übernommen: ${progressMessage(error)}`,
+});
+
+/** Merkt die Art als gesperrt und nennt sie als einen offenen Punkt */
+function blockedType(blocked: Set<LexOrderDocumentType>, type: LexOrderDocumentType): Failed {
+  blocked.add(type);
+  return { lexofficeId: `lexoffice/${type}`, number: TYPE_LABELS[type], message: noAccess(TYPE_LABELS[type]) };
+}
+
 async function pdfOf(client: LexofficeSource, item: Item, number: string): Promise<LegacyOriginalFile[]> {
   const download = await client.orderDocumentPdf(item.type, item.id);
-  if (!download || !istPdfDatei(download.bytes)) return [];
+  if (!download || !isPdfFile(download.bytes)) return [];
   return [{ role: "pdf", sourceFileId: null, filename: download.filename ?? `${number || item.id}.pdf`, mimeType: "application/pdf", bytes: download.bytes }];
 }
 
@@ -113,8 +130,8 @@ async function importOrder(actor: string, importId: string, client: LexofficeSou
 }
 
 /** Was das PDF zeigt, in fester Form; der Status darf seit der Archivierung weiter sein (etwa von open zu accepted) */
-const inhalt = (d: Record<string, unknown>) =>
-  JSON.stringify(schluesselSortiert(JSON.parse(JSON.stringify([d.voucherNumber, d.voucherDate, d.totalPrice, d.lineItems, d.address]))));
+const printedContent = (d: Record<string, unknown>) =>
+  JSON.stringify(sortedKeys(JSON.parse(JSON.stringify([d.voucherNumber, d.voucherDate, d.totalPrice, d.lineItems, d.address]))));
 
 /**
  * Fehlt einem archivierten Dokument das PDF, versucht der nächste Lauf es erneut, wie bei FastBill (#1541). Dokumente mit
@@ -130,7 +147,7 @@ async function retryPdf(actor: string, client: LexofficeSource, item: Item, know
   if (file) return false;
   const files = await pdfOf(client, item, item.number);
   if (files.length === 0) return false;
-  if (inhalt(known.raw) !== inhalt(await client.orderDocument(item.type, item.id)))
+  if (printedContent(known.raw) !== printedContent(await client.orderDocument(item.type, item.id)))
     throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. PDF nach Prüfung von Hand nachreichen.");
   return (await withActor(actor, (tx) => attachOrderFiles(tx, known.id, files, "lexoffice"))) > 0;
 }

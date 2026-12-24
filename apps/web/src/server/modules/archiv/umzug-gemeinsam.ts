@@ -15,12 +15,12 @@ export function fallbackName(voucher: Pick<LegacyVoucher, "number" | "lexofficeI
 }
 
 /** Derselbe Wert mit sortierten Schlüsseln: jsonb gibt sie in anderer Reihenfolge zurück als die Quelle, ein Vergleich über JSON.stringify braucht eine feste */
-export function schluesselSortiert(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(schluesselSortiert);
+export function sortedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortedKeys);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.keys(value)
       .sort()
-      .map((key) => [key, schluesselSortiert((value as Record<string, unknown>)[key])]),
+      .map((key) => [key, sortedKeys((value as Record<string, unknown>)[key])]),
   );
 }

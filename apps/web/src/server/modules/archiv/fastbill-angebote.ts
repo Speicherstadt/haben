@@ -4,10 +4,10 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import type { LegacyOriginalFile } from "./legacy-store.ts";
-import { istPdfDatei, storeLegacyOrder } from "./legacy-store.ts";
+import { isPdfFile, storeLegacyOrder } from "./legacy-store.ts";
 import { storeFile } from "../../storage.ts";
 import { FastbillError } from "./fastbill-zugang.ts";
-import { progressMessage, schluesselSortiert } from "./umzug-gemeinsam.ts";
+import { progressMessage, sortedKeys } from "./umzug-gemeinsam.ts";
 
 /*
  * Angebote aus FastBill als Auftragsdokumente im Archiv (legacy_order_documents, source fastbill), wie die aus sevDesk:
@@ -57,7 +57,7 @@ export async function importFastbillEstimates(
       }
       try {
         const download = raw.DOCUMENT_URL ? await client.document(raw.DOCUMENT_URL) : null;
-        const pdf = download && istPdfDatei(download.bytes) ? download : null;
+        const pdf = download && isPdfFile(download.bytes) ? download : null;
         const files: LegacyOriginalFile[] = pdf
           ? [{ role: "pdf", sourceFileId: null, filename: pdf.filename ?? `${mapped.number}.pdf`, mimeType: pdf.mimeType, bytes: pdf.bytes }]
           : [];
@@ -103,7 +103,7 @@ async function retryPdf(
   if (sameEstimate(order.archived) !== sameEstimate(order.current))
     throw new FastbillError("Angebot seit der Archivierung in FastBill geändert. PDF nach Prüfung von Hand nachreichen.");
   const download = await client.document(documentUrl);
-  if (!download || !istPdfDatei(download.bytes)) return false;
+  if (!download || !isPdfFile(download.bytes)) return false;
   await withActor(actor, async (tx) =>
     tx
       .insert(schema.legacyOrderFiles)
@@ -123,5 +123,5 @@ async function retryPdf(
 /** Vergleichsform eines Angebots ohne Status */
 function sameEstimate(raw: Record<string, unknown>): string {
   const { STATE: _, ...rest } = raw;
-  return JSON.stringify(schluesselSortiert(rest));
+  return JSON.stringify(sortedKeys(rest));
 }

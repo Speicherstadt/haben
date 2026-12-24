@@ -6,7 +6,7 @@ import { db, schema } from "../../db/index.ts";
 import { textebeneAnfrage } from "../../db/volltext.ts";
 import { UserError } from "../../errors.ts";
 import { loadFile, storeFile } from "../../storage.ts";
-import { istPdfDatei, storeLegacyOrder } from "./legacy-store.ts";
+import { isPdfFile, storeLegacyOrder } from "./legacy-store.ts";
 import { archivPdfIds } from "./search.ts";
 import { yearEnd, yearStart } from "./jahr.ts";
 
@@ -159,7 +159,8 @@ export async function orderDocumentDetail(id: string) {
     ? items
         .filter((p): p is Record<string, unknown> => Boolean(p) && typeof p === "object")
         .map((p, index) => ({
-          id: text(p.id ?? p.ESTIMATE_ITEM_ID) || String(index),
+          // Bei Lexware Office ist id die Kennung des Artikels, derselbe in zwei Positionen trüge sie doppelt
+          id: (fields.source === "lexoffice" ? "" : text(p.id ?? p.ESTIMATE_ITEM_ID)) || String(index),
           name: text(p.name ?? p.DESCRIPTION),
           quantity: text(p.quantity ?? p.QUANTITY),
           price: text(fields.source === "papierkram" && raw.gross === true ? p.price_gross : (p.price ?? p.UNIT_PRICE ?? record(p.unitPrice).netAmount)),
@@ -187,7 +188,7 @@ export async function orderDocumentFile(id: string) {
 
 /** Anhängen statt Ersetzen: auch manuell nachgereichte Original-PDFs bleiben als eigener Stand erhalten. */
 export async function attachOrderPdf(actor: string, orderId: string, file: { bytes: Uint8Array; filename: string }) {
-  if (!istPdfDatei(file.bytes)) throw new OrderArchiveError("Bitte eine PDF-Datei mit höchstens 20 MB auswählen.");
+  if (!isPdfFile(file.bytes)) throw new OrderArchiveError("Bitte eine PDF-Datei mit höchstens 20 MB auswählen.");
   const [document] = await db
     .select({ id: schema.legacyOrderDocuments.id })
     .from(schema.legacyOrderDocuments)

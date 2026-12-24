@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 // Form nach developers.lexware.io (Quotations, Order Confirmations, Delivery Notes, Voucherlist); Namen und Beträge erfunden
 const fixture = (name: string): Record<string, unknown> =>
@@ -38,6 +38,10 @@ interface Lage {
   lieferscheinPdf?: boolean;
   /** Der Lieferschein wurde in Lexware Office geändert */
   lieferschein?: Record<string, unknown>;
+  /** Der Schlüssel darf nur die Angebote nicht lesen (403 auf /quotations) */
+  angeboteVerboten?: boolean;
+  /** Das erste Angebot in anderer Form */
+  angebot?: Record<string, unknown>;
 }
 
 /** Nachgebaute Public API: ein Angebot, eine Auftragsbestätigung (PDF erst über /document), ein Lieferschein, ein Entwurf */
@@ -60,7 +64,8 @@ function fakeApi(lage: Lage, calls: string[]) {
             ];
       return json({ content, first: true, last: true, totalPages: 1, totalElements: content.length, number: 0, size: 250, numberOfElements: content.length });
     }
-    if (path === `/quotations/${QUOTATION.id}`) return json(QUOTATION);
+    if (lage.angeboteVerboten && path.startsWith("/quotations/")) return json({ message: "Forbidden" }, 403);
+    if (path === `/quotations/${QUOTATION.id}`) return json(lage.angebot ?? QUOTATION);
     if (path === `/quotations/${QUOTATION.id}/file`) return pdf("Angebot_AG0001.pdf");
     if (path === `/quotations/${BROKEN.id}`) return lage.kaputt ? json({ message: "kaputt" }, 500) : json(BROKEN);
     if (path === `/quotations/${BROKEN.id}/file`) return pdf("Angebot_AG0002.pdf");
@@ -228,5 +233,28 @@ describe.skipIf(!testDatabaseUrl)("Auftragsdokumente aus Lexware Office ins Arch
 
   it("ein ungültiger Schlüssel (401) beendet den Lauf", async () => {
     await expect(run({ liste: 401 })).rejects.toBeInstanceOf(importPkg.LexofficeApiError);
+  });
+
+  it("darf der Schlüssel nur die Angebote nicht lesen (403), kommen Auftragsbestätigung und Lieferschein trotzdem ins Archiv", async () => {
+    await leeren(sql)`truncate legacy_order_files, legacy_order_documents cascade`;
+    const { progress, calls } = await run({ angeboteVerboten: true });
+    expect((await documents()).map((r) => r.number)).toEqual(["AB0003", "LS0007"]);
+    expect(progress.lexofficeOrders).toEqual({ imported: 2, known: 0, withoutPdf: 1, pdfNachgeholt: 0 });
+    // Ein offener Punkt für die Art, nicht je Angebot; nach dem ersten 403 fragt der Lauf kein Angebot mehr an
+    expect(progress.failed).toEqual([
+      { lexofficeId: "lexoffice/quotation", number: "Angebote", message: expect.stringMatching(/darf Angebote nicht lesen.*neuen Schlüssel/) },
+    ]);
+    expect(calls.filter((path) => path.startsWith("/quotations/"))).toHaveLength(1);
+  });
+
+  it("derselbe Artikel in zwei Positionen: jede Position hat in der Detailansicht ihre eigene Kennung", async () => {
+    await leeren(sql)`truncate legacy_order_files, legacy_order_documents cascade`;
+    // lineItems[].id ist bei Lexware Office die Kennung des Artikels, nicht der Zeile (developers.lexware.io, Quotations)
+    const [position] = QUOTATION.lineItems as Record<string, unknown>[];
+    await run({ angebot: { ...QUOTATION, lineItems: [position, { ...position, name: "Einrichtung, zweiter Standort" }] } });
+    const [row] = await sql`select id from legacy_order_documents where number = 'AG0001'`;
+    const { positions } = (await orders.orderDocumentDetail(row!.id as string))!.document;
+    expect(positions.map((p) => p.name)).toEqual(["Einrichtung", "Einrichtung, zweiter Standort"]);
+    expect(new Set(positions.map((p) => p.id)).size).toBe(2);
   });
 });

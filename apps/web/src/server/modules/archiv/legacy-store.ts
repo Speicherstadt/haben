@@ -89,7 +89,7 @@ export async function attachVoucherFiles(tx: Tx, voucherId: string, files: Legac
 }
 
 /** Ein PDF bis 20 MB, wie beim Nachreichen von Hand (attachOrderPdf); alles andere gilt als fehlendes PDF */
-export const istPdfDatei = (bytes: Uint8Array) =>
+export const isPdfFile = (bytes: Uint8Array) =>
   bytes.byteLength > 0 && bytes.byteLength <= 20 * 1024 * 1024 && Buffer.from(bytes.subarray(0, 5)).equals(Buffer.from("%PDF-"));
 
 /** Derselbe Auftragsdokumentbestand für Anbieterabruf und lokale Originalpakete. */
