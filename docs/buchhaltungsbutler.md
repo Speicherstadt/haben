@@ -75,6 +75,7 @@ Haben bucht nichts und nennt den Grund, wenn
 - du Kleinunternehmer bist, der Export aber Umsatz- oder Vorsteuer bucht; das gilt auch für § 13b, dessen Steuer du ohne Vorsteuerabzug schuldest,
 - er Umsatzsteuer für die Zeit vom 01.07. bis 31.12.2020 bucht, in der 16 und 5 % galten: Archiviere dieses Jahr nur,
 - er Saldenvorträge enthält (Konten 9000 bis 9009): Exportiere ohne sie. Anfangsbestände bucht in GmbH und UG die [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug), Folgejahre trägt Haben selbst vor,
+- seine Belegdaten über mehr als 20 Jahre reichen, meist wegen eines Tippfehlers im Jahr,
 - ein Steuerschlüssel nicht eindeutig ist oder ein Grundstücksgeschäft meint (521 und 522, Kz 73/74),
 - eine Buchung sich [nicht übernehmen lässt](belegimport.md#datev-buchungsstapel-buchen), etwa mit Generalumkehr, Kostenstelle, fremder Währung, Betrag 0 oder einem Personenkonto mit mehr als fünf Stellen.
 
