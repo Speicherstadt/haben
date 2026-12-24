@@ -209,7 +209,13 @@ export async function mitHinweisen(
     // Konto des Dienstleisters und buchte den Aufwand hier ein zweites Mal. Ein Privatkonto gegenüber bleibt in der Detailansicht
     const gegen = ueberReferenz.get(row.id);
     if (gegen && aufKontoAngeboten("geldtransit", gegen.konto.purpose))
-      return { ...row, suggestion: null, buchungsart: null, bestaetigung: geldtransitBestaetigung(row.id, gegen.gegenbuchung.id, gegen.konto), hint: "vorschlag" as const };
+      return {
+        ...row,
+        suggestion: null,
+        buchungsart: null,
+        bestaetigung: geldtransitBestaetigung(row.id, gegen.gegenbuchung.id, gegen.konto),
+        hint: "vorschlag" as const,
+      };
     const current = own.find((account) => account.id === row.bankAccountId);
     const konto = konten.find((k) => k.id === row.bankAccountId);
     const purpose = konto?.purpose ?? "geschaeft";

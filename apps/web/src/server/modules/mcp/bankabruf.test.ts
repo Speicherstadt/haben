@@ -4,6 +4,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
+import { fakeEnableBanking, fakeStripe, fakeVivid, IBAN_EB } from "./test-bankabruf.ts";
 
 /*
  * Bankabruf über den KI-Assistenten (#3886, Stufe 2) gegen eine nachgebaute FinTS-Bank und ein nachgebautes Enable Banking:
@@ -13,48 +14,6 @@ import { today } from "../../today.ts";
 const PRODUKT = "HABENTESTPRODUKT01";
 const ACTOR = "test-user";
 const IBAN_FINTS = "DE02120300000000202051";
-const IBAN_EB = "DE12500105170648489890";
-
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-
-/** Enable Banking mit einem Konto; `status` lässt den Umsatzabruf scheitern */
-function fakeEnableBanking() {
-  const zustand = { status: 200, abrufe: 0, state: "" };
-  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const { pathname } = new URL(String(input));
-    if (pathname === "/aspsps")
-      return json({ aspsps: [{ name: "Beispielbank", country: "DE", maximum_consent_validity: 90 * 86400, psu_types: ["business"] }] });
-    if (pathname === "/auth") {
-      zustand.state = (JSON.parse(String(init?.body)) as { state: string }).state;
-      return json({ url: "https://bank.example/login", authorization_id: "a1" });
-    }
-    if (pathname === "/sessions")
-      return json({
-        session_id: "sess-1",
-        access: { valid_until: new Date(Date.now() + 80 * 86_400_000).toISOString() },
-        accounts: [{ uid: "uid-1", account_id: { iban: IBAN_EB }, identification_hash: "hash-1", name: "Geschäftskonto", currency: "EUR" }],
-      });
-    if (pathname.endsWith("/balances"))
-      return json({ balances: [{ balance_amount: { currency: "EUR", amount: "250.00" }, balance_type: "CLBD", reference_date: today() }] });
-    if (pathname.endsWith("/transactions")) {
-      zustand.abrufe++;
-      if (zustand.status !== 200) return json({ message: "abgelehnt" }, zustand.status);
-      const umsatz = {
-        entry_reference: "e1",
-        transaction_amount: { currency: "EUR", amount: "250.00" },
-        credit_debit_indicator: "CRDT",
-        status: "BOOK",
-        booking_date: today(),
-        value_date: today(),
-        debtor: { name: "Nordwerk Software GmbH" },
-        remittance_information: ["Rechnung RE-2026-0007"],
-      };
-      return json({ transactions: [umsatz], continuation_key: null });
-    }
-    return json({ message: "unbekannt" }, 404);
-  }) as typeof fetch;
-  return { fetchFn, zustand };
-}
 
 describe.skipIf(!testDatabaseUrl)("KI-Assistent: Bankabruf (Postgres, #3886)", () => {
   let mcp: typeof import("./index.ts");
@@ -64,6 +23,7 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Bankabruf (Postgres, #3886)", (
   let testbank: FintsTestbank;
   const umsaetze: Record<string, FintsTestbankUmsatz[]> = { [IBAN_FINTS]: [] };
   const eb = fakeEnableBanking();
+  const vivid = fakeVivid();
   let bearer: string;
 
   type Scope = import("./index.ts").TokenScope;
@@ -91,6 +51,8 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Bankabruf (Postgres, #3886)", (
     const { setEnableBankingClientFactory } = await import("../bank/eb-zugang.ts");
     const { EnableBankingClient } = await import("@haben/import");
     setEnableBankingClientFactory((options) => new EnableBankingClient({ ...options, fetch: eb.fetchFn }));
+    const { setVividClientFactory } = await import("../bank/vivid-abruf.ts");
+    setVividClientFactory(() => vivid.client);
   }, 30_000);
 
   afterAll(async () => {
@@ -102,8 +64,11 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Bankabruf (Postgres, #3886)", (
     server.resetRateLimitForTests();
     Object.assign(testbank.zustand, { scaBeiAnmeldung: false, scaBeiUmsaetzen: false, freigegeben: false, nichtErreichbar: false });
     Object.assign(eb.zustand, { status: 200, abrufe: 0 });
+    Object.assign(vivid.zustand, { abgelehnt: false, abrufe: 0 });
     umsaetze[IBAN_FINTS] = [{ tag: today(), betrag: "100,00", name: "Muster GmbH", zweck: "Rechnung RE-2026-0042", ref: "A1" }];
-    await leeren(sql)`truncate mcp_calls, mcp_tokens, abruf_laeufe, allocations, bank_transactions, bank_imports, bank_connections, fints_connections,
+    await leeren(
+      sql,
+    )`truncate mcp_calls, mcp_tokens, abruf_laeufe, allocations, bank_transactions, bank_imports, bank_connections, fints_connections, vivid_connections, psp_connections,
       bank_accounts, journal_lines, journal_entries, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY')`;
@@ -157,6 +122,8 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Bankabruf (Postgres, #3886)", (
   async function gesternAbgerufen() {
     await sql`update fints_connections set last_sync_at = now() - interval '1 day'`;
     await sql`update bank_connections set last_sync_at = now() - interval '1 day'`;
+    await sql`update vivid_connections set last_sync_at = now() - interval '1 day'`;
+    await sql`update psp_connections set last_sync_at = now() - interval '1 day'`;
     await leeren(sql)`truncate abruf_laeufe`;
     eb.zustand.abrufe = 0;
   }
@@ -300,6 +267,43 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Bankabruf (Postgres, #3886)", (
     const { abrufe } = eb.zustand;
     expect(await eine()).toMatchObject({ abgerufen: false, meldung: expect.stringContaining("„Neu anmelden“") });
     expect(eb.zustand.abrufe).toBe(abrufe);
+  });
+
+  it("Vivid: ruft ab wie „Jetzt abrufen“ und versucht es mit einem abgelehnten Schlüssel nicht weiter", async () => {
+    await bank.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_testschluessel" });
+    const vonHand = await zeilen();
+    expect(vonHand).toHaveLength(1);
+    await leeren(sql)`truncate bank_transactions, bank_imports cascade`;
+    await gesternAbgerufen();
+    expect(await eine()).toMatchObject({ verbindung: "Vivid", weg: "Vivid Business API", abgerufen: true, neu: 1, meldung: "1 neuer Umsatz." });
+    expect(await zeilen()).toEqual(vonHand);
+
+    await gesternAbgerufen();
+    vivid.zustand.abgelehnt = true;
+    expect(await eine()).toMatchObject({ abgerufen: false, neu: 0 });
+    await gesternAbgerufen();
+    const { abrufe } = vivid.zustand;
+    expect(await eine()).toMatchObject({ abgerufen: false, meldung: expect.stringContaining("neuen") });
+    expect(vivid.zustand.abrufe).toBe(abrufe);
+  });
+
+  it("Zahlungsdienstleister: ruft Stripe ab und nennt den Grund, wenn der Anbieter den Schlüssel ablehnt", async () => {
+    const psp = await import("../zahlungsdienstleister/index.ts");
+    const stripe = fakeStripe();
+    psp.setStripeClientFactory(() => stripe.client);
+    await psp.speichereVerbindung(ACTOR, { provider: "stripe", name: "Stripe", eingabe: { apiKey: "rk_live_abcdefghijklmnop" }, fetchFrom: "2019-01-01" });
+    const erst = await eine();
+    expect(erst).toMatchObject({ verbindung: "Stripe", weg: "Zahlungsdienstleister", abgerufen: true });
+    expect(await sql`select count(*)::int as n from bank_transactions`).toEqual([{ n: erst.neu }]);
+    expect(erst.neu).toBeGreaterThan(0);
+
+    await gesternAbgerufen();
+    stripe.zustand.abgelehnt = true;
+    const { abgerufen, neu, meldung } = await eine();
+    expect({ abgerufen, neu }).toEqual({ abgerufen: false, neu: 0 });
+    // Dieselbe Meldung, die Haben an der Verbindung zeigt
+    expect(await sql`select last_error from psp_connections`).toEqual([{ last_error: meldung }]);
+    expect(meldung).toContain("401");
   });
 
   it("ruft ohne kontoId alle Verbindungen ab, FinTS zuletzt, mit kontoId nur die eine; ein Fehler hält die übrigen nicht auf", async () => {

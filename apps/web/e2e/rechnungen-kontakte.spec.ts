@@ -1395,6 +1395,12 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
     .locator(".field-hint[aria-live]");
   await leerOhneAbstand(folge);
   await rechte.getByText("Weitere Rechte").click();
+  // Ebenso der Bankabruf eines Assistenten (#3886): Er liest mit, ohne ihn steht die Zeile wieder auf „Aus“
+  const bankabruf = rechte.getByRole("checkbox", { name: /haben:bankabruf/ });
+  await bankabruf.check();
+  await expect(mcp.getByRole("button", { name: "Lesen" })).toHaveAttribute("aria-pressed", "true");
+  await bankabruf.uncheck();
+  await expect(mcp.getByRole("button", { name: "Aus" })).toHaveAttribute("aria-pressed", "true");
   const buchen = rechte.getByRole("checkbox", { name: /belege:buchen/ });
   await buchen.focus();
   await hinweisErscheint(folge, () => page.keyboard.press("Space"), /^„Belege buchen“ schließt das Lesen unter „Belege“ ein\. .* entfernen\.$/, [belege]);
@@ -1719,6 +1725,10 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
   const entwuerfe = zustimmung.getByRole("checkbox", { name: "Entwürfe für Rechnungen und Angebote anlegen" });
   await expect(entwuerfe).not.toBeChecked();
   await entwuerfe.check();
+  // Ebenso der Bankabruf, mit eigenem Haken (#3886)
+  const bankabruf = zustimmung.getByRole("checkbox", { name: "Bankumsätze abrufen" });
+  await expect(bankabruf).not.toBeChecked();
+  await bankabruf.check();
   expect(await axeVerstoesse(page)).toEqual([]);
   await page.getByRole("button", { name: "Zulassen" }).click();
   await expect.poll(() => rueckweg).toContain("code=");
@@ -1736,7 +1746,8 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
       data: { jsonrpc: "2.0", id: 1, method, params },
     });
   const werkzeuge = () => mcp("tools/list", {});
-  expect((await werkzeuge()).status()).toBe(200);
+  const liste = (await (await werkzeuge()).json()) as { result: { tools: { name: string }[] } };
+  expect(liste.result.tools.map((t) => t.name)).toEqual(expect.arrayContaining(["rechnung_entwurf_anlegen", "bankumsaetze_abrufen"]));
 
   // Rechnung und Angebot nennen im Editor den Assistenten; wieder gelöscht, ändert der Test keine Nummern (#3885)
   const entwurfAnlegen = async (name: string) => {

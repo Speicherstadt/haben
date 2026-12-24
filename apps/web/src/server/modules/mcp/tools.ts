@@ -16,7 +16,6 @@ import { LOHN_TOOLS } from "./lohn.ts";
 import { SV_MELDUNGEN_TOOLS } from "./sv-meldungen.ts";
 import { KONTAKTE_TOOLS } from "./kontakte.ts";
 import { liquiditaet, liquiditaetInput } from "./liquiditaet.ts";
-import { limitSchema, offsetSchema } from "./seite.ts";
 import { McpError } from "./tokens.ts";
 import { lieferschein, lieferscheinInput, lieferscheine, lieferscheineInput } from "./lieferscheine.ts";
 import { ustidBestaetigungen, ustidBestaetigungenInput } from "./ustid-bestaetigungen.ts";

@@ -21,7 +21,12 @@ export { fintsAbrufen, fintsAbrufenOhneTan, runDueFintsSyncs } from "./fints-abr
 export { fintsConfigured } from "./fints-produkt.ts";
 export { listVividConnections, removeVividConnection, vividVerbinden, vividVerbindenSchema } from "./vivid.ts";
 export { runDueVividSyncs, vividAbrufen } from "./vivid-abruf.ts";
-export { type FintsSchritt, vorgangFortsetzen as fintsFortsetzen, vorgangOffen as fintsVorgangOffen, vorgangVerwerfen as fintsVerwerfen } from "./fints-vorgang.ts";
+export {
+  type FintsSchritt,
+  vorgangFortsetzen as fintsFortsetzen,
+  vorgangOffen as fintsVorgangOffen,
+  vorgangVerwerfen as fintsVerwerfen,
+} from "./fints-vorgang.ts";
 export { BankError, KontoWaehlenError } from "./bank-error.ts";
 export {
   auszugAendern,

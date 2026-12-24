@@ -131,8 +131,7 @@ async function geradeAbgerufen({ id, letzterAbruf }: Verbindung): Promise<boolea
 async function lauf(verbindung: Verbindung, actor: string): Promise<{ abgerufen: boolean; neu: number; meldung: string; hinweise: string[] }> {
   const ohne = (meldung: string) => ({ abgerufen: false, neu: 0, meldung, hinweise: [] });
   if (verbindung.wartet) return ohne(verbindung.wartet);
-  if (await geradeAbgerufen(verbindung))
-    return ohne(`Der letzte Abruf ist keine ${ABSTAND_MINUTEN} Minuten her. Früher geht es in Haben mit „Jetzt abrufen“.`);
+  if (await geradeAbgerufen(verbindung)) return ohne(`Der letzte Abruf ist keine ${ABSTAND_MINUTEN} Minuten her. Früher geht es in Haben mit „Jetzt abrufen“.`);
   try {
     const { neu, fehler, hinweise } = await verbindung.abrufen(actor);
     return { abgerufen: fehler === null, neu, meldung: fehler ?? `${neu} ${neu === 1 ? "neuer Umsatz" : "neue Umsätze"}.`, hinweise };
@@ -143,6 +142,7 @@ async function lauf(verbindung: Verbindung, actor: string): Promise<{ abgerufen:
 }
 
 /** Zwei Aufrufe zugleich kämen beide am Mindestabstand vorbei */
+// let: gilt für den ganzen Prozess, nicht für einen Aufruf
 let laeuft = false;
 
 async function einzeln<T>(abruf: () => Promise<T>): Promise<T> {

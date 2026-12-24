@@ -35,7 +35,7 @@ interface Vorgang {
 
 const vorgaenge = new Map<string, Vorgang>();
 /** Fortsetzungen, die gerade mit der Bank sprechen; ihre Kennung ist schon verbraucht */
-let fortsetzungen = 0;
+const inFortsetzung = new Set<string>();
 
 function aufraeumen(jetzt: number) {
   for (const [id, v] of vorgaenge) if (v.bis <= jetzt) vorgaenge.delete(id);
@@ -61,18 +61,18 @@ export async function vorgangFortsetzen(actor: string, id: string, eingabe: Fint
   // Vor dem Verbrauchen: Ohne Konto bleibt der Vorgang offen, und die Person wählt noch einmal
   if (vorgang.art === "konten" && !eingabe.konten?.length) throw new BankError("Wähle mindestens ein Konto.");
   vorgaenge.delete(id);
-  fortsetzungen++;
+  inFortsetzung.add(id);
   try {
     return await vorgang.weiter(eingabe);
   } finally {
-    fortsetzungen--;
+    inFortsetzung.delete(id);
   }
 }
 
 /** Ist eine Person gerade mitten in einem Schritt mit der Bank? Ein Abruf ohne sie hält dann still (#3886) */
 export function vorgangOffen(jetzt = Date.now()): boolean {
   aufraeumen(jetzt);
-  return vorgaenge.size > 0 || fortsetzungen > 0;
+  return vorgaenge.size > 0 || inFortsetzung.size > 0;
 }
 
 /** Bricht einen Vorgang ab, etwa wenn die Person das Formular schließt */
