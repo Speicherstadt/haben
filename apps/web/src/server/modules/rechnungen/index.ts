@@ -29,7 +29,7 @@ export {
 } from "./quote-default-attachments.ts";
 export { fetchBaseRate } from "./base-rate.ts";
 export { texteNachKundenwechsel } from "./beleg-markenprofil.ts";
-export { withDraftVersion } from "./draft-version.ts";
+export { draftChangedSince, withDraftVersion } from "./draft-version.ts";
 export { invoiceWithVersion, quoteWithVersion } from "./entwurf-mit-stand.ts";
 export {
   confirmationFromQuoteSchema,

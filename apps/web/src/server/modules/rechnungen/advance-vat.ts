@@ -162,7 +162,7 @@ export async function steuerUmbuchungen(
 
 /**
  * Persistenz von Zahlung, Ausbuchung und Festschreibung: dieselbe Nebenbuchrechnung vor und nach der Änderung.
- * Keine Rückrechnung aus Kontenrollen und keine zweite Formel. Die Rechnungssperre hält beide Stände zusammen;
+ * Keine Rückrechnung aus Kontenrollen (Ausnahme: kettenErloese) und keine zweite Formel. Die Rechnungssperre hält beide Stände zusammen;
  * bei einem Fehler rollen Quelldatensatz, normale Buchung und Steuerumbuchung gemeinsam zurück.
  */
 export async function withAdvanceVatChange<T>(

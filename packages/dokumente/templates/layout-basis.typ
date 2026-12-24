@@ -3,7 +3,7 @@
 // sys.inputs.data (Feldvertrag v1, packages/dokumente/src/layout-schema.ts). Hier wird nichts berechnet.
 
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
-#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar, zellentext, nummernfeld
+#import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile
 #import "barrierefreiheit.typ": logo-bild, titel-h1
@@ -50,16 +50,6 @@
 #let oben = 20mm
 #let satzbreite = 210mm - links - rechts
 
-#let footer-col(lines, breite) = {
-  set text(size: 7pt, fill: muted)
-  set par(leading: 0.45em)
-  context lines.map(zeile => umbrechbar(zeile, breite)).join(linebreak())
-}
-#let footer-col-formatted(lines, breite) = {
-  set text(size: 7pt, fill: muted)
-  set par(leading: 0.45em)
-  context lines.map(runs => footer-wrap(runs, breite, run-style)).join(linebreak())
-}
 // Unter den Spalten nur noch, wenn ein Layout es so will (legal-unten); die Basis setzt die Zeile im Fuß selbst (legal-zeile)
 #let legal-foot = none
 
@@ -84,26 +74,10 @@
 // Fuß: Spalten aus d.footer (oder d.footerFormatted), darunter die Angaben nach § 35a GmbHG; leer, wenn das Briefpapier ihn trägt
 #let fuss(linie: true, linie-farbe: rule) = if d.footer.len() == 0 { none } else {
   let legal-als-zeile = legal != none and look.at("legalPosition", default: "layout") == "zeile"
-  let legal-zeilen = if legal == none or legal-als-zeile { () } else { legal.split(" · ") }
-  let spalten = d.footer.len() + if legal-zeilen.len() > 0 { 1 } else { 0 }
-  let breite = (satzbreite - 6mm * (spalten - 1)) / spalten
   set block(spacing: 0pt)
   if linie { line(length: 100%, stroke: 0.4pt + linie-farbe) }
   v(3mm)
-  grid(
-    columns: range(spalten).map(_ => 1fr),
-    column-gutter: 6mm,
-    // Mit look.footerAlign „unten“ stehen die letzten Zeilen auf einer Linie (#2046)
-    align: if look.at("footerAlign", default: "oben") == "unten" { bottom } else { top },
-    ..if d.at("footerRows", default: none) != none { d.footerRows.map(zeilen => {
-      set text(size: 7pt, fill: muted)
-      set par(leading: 0.45em)
-      footer-layout-col(zeilen, breite, run-style)
-    }) } else if d.at("footerFormatted", default: none) != none {
-      d.footerFormatted.map(zeilen => footer-col-formatted(zeilen, breite))
-    } else { d.footer.map(zeilen => footer-col(zeilen, breite)) },
-    ..if legal-zeilen.len() > 0 { (footer-col(legal-zeilen, breite),) },
-  )
+  fussspalten(d, satzbreite, muted, run-style, register: if legal == none or legal-als-zeile { () } else { legal.split(" · ") })
   if legal-als-zeile { legal-zeile(linie: linie, linie-farbe: linie-farbe) }
 }
 
