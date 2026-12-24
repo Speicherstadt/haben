@@ -1,6 +1,7 @@
 import { PAYMENT_PROVIDERS } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { AUSSCHLUSS_HINWEIS, ausschlussMenuePunkt } from "../../components/BankKontoAusschliessen.tsx";
 import { quelleText } from "../../components/ExterneQuelle.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { stichtagText } from "../../components/ImportKonflikt.tsx";
@@ -40,6 +41,8 @@ export type Zeile = {
   status: KartenStatus | null;
   zugang: Zugang | null;
   fehler: string | null;
+  /** Das Konto, das „Bank“ beim Öffnen zeigt */
+  standard?: boolean;
 };
 
 /** Zeit aus der leisen Zeile der Karte („FinTS · heute 06:00“ → „heute 06:00“) */
@@ -92,6 +95,7 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
         status: k.status,
         zugang: k.zugang,
         fehler: k.fehler,
+        standard: konto?.openByDefault ?? false,
       };
     });
   const ohne = (ids: (string | null)[]) => !ids.some((id) => id !== null && mitKarte.has(id));
@@ -162,6 +166,7 @@ export function zeilenMenue(
     quelleFreigeben,
     ausschliessen,
     stilllegen,
+    standard,
     kannQuelle,
     istBank,
     amazon,
@@ -169,8 +174,10 @@ export function zeilenMenue(
     abruf: KontoAbruf;
     nameUndZweck: (id: string) => void;
     quelleFreigeben: (id: string) => void;
-    ausschliessen: (id: string) => void;
+    ausschliessen: ((id: string) => void) | null;
     stilllegen: (id: string) => void;
+    /** Standardkonto wählen oder zurücknehmen; null, solange es nur ein Konto gibt */
+    standard: ((id: string, an: boolean) => void) | null;
     kannQuelle: boolean;
     istBank: boolean;
     /** Amazon-Konten bekommen einen Menüpunkt für den SP-API-Abruf (#1947) */
@@ -186,6 +193,10 @@ export function zeilenMenue(
   const grund = (mitTrennen: boolean) => (f && abruf.fints.grund(f, mitTrennen) ? grundId(f, zeile, abruf) : undefined);
   if (id && amazon?.konten.has(id)) items.push(amazonMenuePunkt(amazon));
   if (id) items.push({ key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(id) });
+  if (id && standard) {
+    const an = zeile.standard ?? false;
+    items.push({ key: "standard", label: "Beim Öffnen von Bank zeigen", checked: an, onSelect: () => standard(id, !an) });
+  }
   if (z?.art === "enablebanking" && abruf.finde(z).eb?.kontenwahl)
     items.push({ key: "waehlen", label: "Konten wählen …", disabled: abruf.eb.gesperrt, onSelect: () => abruf.kontenWaehlen(z) });
   // Zugang und Trennen eines Stores liegen in seinem Abschnitt, nicht an der Zeile des Kontos (#2900)
@@ -196,7 +207,7 @@ export function zeilenMenue(
   }
   if (id && kannQuelle) items.push({ key: "quelle", label: "Externe Quelle hinzufügen …", onSelect: () => quelleFreigeben(id) });
   if (id) items.push({ key: "stilllegen", label: "Konto stilllegen …", onSelect: () => stilllegen(id) });
-  if (id && istBank) items.push({ key: "ausschliessen", label: "Gehört nicht zu dieser Firma …", onSelect: () => ausschliessen(id) });
+  if (id && istBank) items.push(ausschlussMenuePunkt(id, zeile.key, ausschliessen));
   if (z && z.art !== "store") {
     const trennt = (f && abruf.fints.laeuft(f) === "trennen") || false;
     const label = z.art === "psp" ? "Verbindung entfernen" : trennt ? "Trenne …" : "Trennen";
@@ -234,6 +245,7 @@ function VerbindungsZeile({
   // Der Grund nennt auch „Trennen“, wenn es gesperrt ist; ihn liest jeder gesperrte Knopf der Zeile
   const grund = f ? (abruf.fints.grund(f, true) ?? abruf.fints.grund(f)) : null;
   const beschreibung = f && grund ? grundId(f, zeile, abruf) : undefined;
+  const ausschlussGrund = menue.find((item) => item.key === "ausschliessen")?.beschreibung;
   const status: ReactNode = zeile.status ? (
     <Status
       tone={zeile.status.tone}
@@ -257,6 +269,7 @@ function VerbindungsZeile({
               {zeile.name}
             </button>
             <div className="verbindung-kennung">{zeile.kennung}</div>
+            {zeile.standard && <div className="verbindung-kennung">Wird beim Öffnen von Bank gezeigt</div>}
           </div>
         </div>
       </td>
@@ -265,6 +278,11 @@ function VerbindungsZeile({
         {grund && (
           <span id={beschreibung} className="verbindung-grund">
             {grund.text}
+          </span>
+        )}
+        {ausschlussGrund && (
+          <span id={ausschlussGrund} className="verbindung-grund">
+            {AUSSCHLUSS_HINWEIS}
           </span>
         )}
       </td>
