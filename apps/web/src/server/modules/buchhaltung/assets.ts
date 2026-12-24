@@ -26,6 +26,8 @@ import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
 export { bookDepreciation } from "./assets-buchen.ts";
 import { elektroIssues, methodValues, switchToLinearProblem } from "./asset-methoden.ts";
+import { wertgrenzenDerAnlage } from "./asset-wertgrenzen.ts";
+import { datumGesperrt } from "./ledger.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
 import { privateUseIssues, privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
 import { documentInputVat, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
@@ -235,7 +237,8 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
   const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
   if (openingIssue) throw new AssetUserError(openingIssue);
   const plan = scheduleInput({ ...values, openingEntryId: null } as Asset, { beginnMonat: company.wirtschaftsjahrBeginn });
-  const issues = [...assetIssues(plan), ...elektroIssues(values, company.rechtsform), ...privateUseIssues(values)];
+  const grenzen = await wertgrenzenDerAnlage(tx, company, values, values.cost);
+  const issues = [...assetIssues(plan), ...grenzen, ...elektroIssues(values, company.rechtsform), ...privateUseIssues(values)];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
   const [created] = await tx.insert(schema.assets).values(values).returning();
   return created!;
@@ -348,6 +351,15 @@ export async function deleteAsset(actor: string, id: string): Promise<void> {
     }
     await tx.delete(schema.assets).where(eq(schema.assets.id, id));
   });
+}
+
+/**
+ * Ob das Wirtschaftsjahr keine Buchung mehr annimmt, etwa abgeschlossen oder vor der Eröffnung beim Wechsel zur Bilanz.
+ * Offene AfA darin sperrt die späteren Jahre nicht (bookDepreciation und afaBuchenStand); offen angezeigt bleibt sie.
+ */
+export async function afaJahrGesperrt(q: Db | Tx, company: Company, year: number): Promise<boolean> {
+  const { bis } = wirtschaftsjahr(year, { beginnMonat: company.wirtschaftsjahrBeginn })!;
+  return (await datumGesperrt(q, company, bis)) !== null;
 }
 
 /** Ab wann sich die AfA eines Wirtschaftsjahres buchen lässt: ab dem Ersten seines letzten Monats (#2880) */

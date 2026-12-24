@@ -1,9 +1,9 @@
 import { iabAnlagenueberleitung, nutztHandelsplan, wirtschaftsjahrNummer, wirtschaftsjahrZu, type EuerDepreciation, type EuerWithdrawals } from "@haben/core";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
+import { type Company, loadCompany, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { withdrawalForYear } from "./asset-entnahme.ts";
 import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
-import { bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
+import { afaJahrGesperrt, bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import type { AfaBuchenStand } from "../../../lib/offene-afa.ts";
 import { listLeasedVehicles, pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
@@ -121,30 +121,33 @@ export async function afaBuchenStand(
   const offen = anlagen.filter((a) => a.pending);
   const offeneFahrzeuge = fahrzeuge.filter((v) => v.pending).map((v) => v.name);
   const etwasOffen = offen.length + offeneFahrzeuge.length > 0;
-  const { beginnMonat } = wirtschaftsjahrEinstellung(await loadCompany(q));
+  const company = await loadCompany(q);
+  const { beginnMonat } = wirtschaftsjahrEinstellung(company);
   return {
     jahr: year,
     anlagen: offen.length,
     summe: offen.reduce((s, a) => s + (a.year?.depreciation ?? 0) + (a.year?.specialDepreciation ?? 0), 0),
     restbuchwert: offen.reduce((s, a) => s + (a.year?.disposal ?? 0), 0),
     fahrzeuge: offeneFahrzeuge,
-    buchbar: etwasOffen && canBookYear(year, today, beginnMonat) && !(await fruehereJahreOffen(year, anlagen, fahrzeuge, beginnMonat, q)),
+    buchbar: etwasOffen && canBookYear(year, today, beginnMonat) && !(await fruehereJahreOffen(year, anlagen, fahrzeuge, company, q)),
   };
 }
 
 /**
  * Ob in einem Jahr vor `year` noch AfA oder Privatnutzung offen ist, ab dem ersten Jahr einer Anlage bzw. eines Fahrzeugs.
  * Dieselbe Bedingung wie die Meldung „Zuerst … früherer Jahre buchen“ in bookDepreciation (todoOfYear, vehiclesTodo):
- * `pending` aus listAssets und listLeasedVehicles ist Arbeit im Jahr, die nicht gebucht ist.
+ * `pending` aus listAssets und listLeasedVehicles ist Arbeit im Jahr, die nicht gebucht ist; AfA in gesperrten Jahren
+ * zählt nicht (afaJahrGesperrt).
  */
-async function fruehereJahreOffen(year: number, anlagen: Anlagen, fahrzeuge: Fahrzeuge, beginnMonat: number, q: Db | Tx): Promise<boolean> {
+async function fruehereJahreOffen(year: number, anlagen: Anlagen, fahrzeuge: Fahrzeuge, company: Company, q: Db | Tx): Promise<boolean> {
+  const beginnMonat = company.wirtschaftsjahrBeginn;
   // Erstes Wirtschaftsjahr einer Anlage bzw. eines Fahrzeugs (#2880)
   const jahr = (datum: string) => wirtschaftsjahrNummer(datum, beginnMonat);
   const erstesJahr = Math.min(year, ...anlagen.map((a) => jahr(a.openingDate ?? a.acquisitionDate)), ...fahrzeuge.map((v) => jahr(v.leaseStart)));
   // Vom Vorjahr rückwärts bis zum ersten Jahr; die Abfragen nacheinander, damit das erste offene Jahr den Rest spart
   for (const y of Array.from({ length: year - erstesJahr }, (_, i) => year - 1 - i)) {
     const { anlagen: a, fahrzeuge: f } = await offeneAfa(y, q);
-    if (a + f > 0) return true;
+    if (f > 0 || (a > 0 && !(await afaJahrGesperrt(q, company, y)))) return true;
   }
   return false;
 }

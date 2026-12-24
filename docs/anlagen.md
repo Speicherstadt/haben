@@ -46,7 +46,10 @@ Die Vorschläge folgen der amtlichen AfA-Tabelle. Du kannst Abschreibung und Nut
 | Geringwertiges Wirtschaftsgut | Allein nutzbar und bis 800 € netto: du darfst es voll im Jahr der Anschaffung absetzen, ein Wahlrecht (§ 6 Abs. 2 EStG). Konten 0480 / 0670, AfA 4855 / 6260. |
 | Sammelposten | Allein nutzbar und von 250,01 € bis 1.000 € netto: du darfst es gleichmäßig verteilen, je ein Fünftel im Anschaffungsjahr und in den vier folgenden Jahren, ein Wahlrecht (§ 6 Abs. 2a EStG). Ein Abgang ändert daran nichts. Konten 0485 / 0675, AfA 4862 / 6264. |
 
-GWG und Sammelposten prüft Haben gegen die Grenzen. Maßgeblich ist der Nettobetrag, auch wenn die Anschaffungskosten die Vorsteuer enthalten (ohne Vorsteuerabzug).
+GWG und Sammelposten prüft Haben gegen die Grenzen, wenn die Anlage entsteht. Maßgeblich ist der Nettobetrag, auch wenn die Anschaffungskosten die Vorsteuer enthalten (ohne Vorsteuerabzug); abgeschrieben werden die vollen Kosten.
+
+- **Aus einem Beleg:** Es zählt das Netto seiner Positionen.
+- **Ohne Beleg** (Übernahme, CSV, sevDesk) und ohne Vorsteuerabzug: Es reicht, wenn der Betrag selbst oder der Betrag ohne 19 % Umsatzsteuer in den Grenzen liegt. Ohne Vorsteuerabzug heißt: am Anschaffungstag Kleinunternehmer, oder die Firma bzw. der Betrieb der Kostenstelle zieht keine Vorsteuer.
 
 Kleine Anschaffungen bis 800 € netto kannst du weiter mit der Kategorie **Hardware (GWG bis 800 € netto)** als Ausgabe buchen, ohne Eintrag im Anlagenverzeichnis.
 
@@ -213,7 +216,7 @@ Solange nichts gebucht ist, lässt sich eine übernommene Anlage ändern und lö
 
 ## AfA buchen
 
-**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres, dazu die Privatnutzung [gemieteter und geleaster Fahrzeuge](#gemietete-und-geleaste-fahrzeuge). Das geht ab dem letzten Monat des Wirtschaftsjahres, im Kalenderjahr also ab dem 1. Dezember, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Die Rückfrage nennt die Zahl der Anlagen, die Summe der AfA und, bei Abgängen im Jahr, deren Restbuchwert. Denselben Knopf hat der Fehler zur fehlenden AfA auf der [Jahreserklärung](jahreserklaerung.md) und im [Jahresabschluss](gmbh-abschluss.md#fehlende-afa-mit-dem-abschluss-buchen), der sie auch mitbuchen kann. Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
+**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres, dazu die Privatnutzung [gemieteter und geleaster Fahrzeuge](#gemietete-und-geleaste-fahrzeuge). Das geht ab dem letzten Monat des Wirtschaftsjahres, im Kalenderjahr also ab dem 1. Dezember, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Ausgenommen sind Jahre, die sich nicht mehr buchen lassen (abgeschlossen oder vor der Eröffnung beim Wechsel zur Bilanz): Die AfA bleibt dort als offen stehen. Die Rückfrage nennt die Zahl der Anlagen, die Summe der AfA und, bei Abgängen im Jahr, deren Restbuchwert. Denselben Knopf hat der Fehler zur fehlenden AfA auf der [Jahreserklärung](jahreserklaerung.md) und im [Jahresabschluss](gmbh-abschluss.md#fehlende-afa-mit-dem-abschluss-buchen), der sie auch mitbuchen kann. Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
 
 ```
 4832 Abschreibungen auf Kfz   6.000,00   an  0320 Pkw   6.000,00

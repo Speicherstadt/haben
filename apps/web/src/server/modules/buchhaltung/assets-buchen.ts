@@ -19,7 +19,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { loadCostCenterCodes, type CostCenterCodes } from "../kostenstellen/index.ts";
 import { kleinunternehmerByYear, kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
-import { afaBuchbarAb, type Asset, AssetUserError, canBookYear, yearPlan } from "./assets.ts";
+import { afaBuchbarAb, afaJahrGesperrt, type Asset, AssetUserError, canBookYear, yearPlan } from "./assets.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { stapelOpeningCovering } from "./eroeffnung.ts";
 import { iabHerabsetzungen } from "./iab.ts";
@@ -36,7 +36,8 @@ type Books = Awaited<ReturnType<typeof openBooks>>;
 type YearPlan = ReturnType<typeof yearPlan>;
 
 /**
- * Was im Jahr zu buchen ist, und Anlagen mit ungebuchten früheren Jahren (für die Meldung). Auch frühere Jahre mit ihrem
+ * Was im Jahr zu buchen ist, und Anlagen mit ungebuchten früheren Jahren (für die Meldung), ohne die gesperrten
+ * (afaJahrGesperrt). Auch frühere Jahre mit ihrem
  * Kleinunternehmer-Status: Beim Fahrrad hängt allein an der Umsatzsteuer, ob dort etwas zu buchen war (#530).
  */
 function todoOfYear(
@@ -47,6 +48,7 @@ function todoOfYear(
   tax: boolean,
   minderungen: Map<string, number>,
   beginnMonat: number,
+  gesperrt: ReadonlySet<number>,
 ) {
   const missing: string[] = [];
   const todo: { asset: Asset; plan: YearPlan }[] = [];
@@ -55,12 +57,20 @@ function todoOfYear(
     const start = wirtschaftsjahrNummer(asset.openingDate ?? asset.acquisitionDate, beginnMonat);
     const earlier: number[] = [];
     for (let y = start; y < year; y++)
-      if (yearPlan(asset, y, beginnMonat, kleinunternehmer(y), tax, minderung).hasWork && !done.has(`${asset.id}|${y}`)) earlier.push(y);
+      if (!gesperrt.has(y) && yearPlan(asset, y, beginnMonat, kleinunternehmer(y), tax, minderung).hasWork && !done.has(`${asset.id}|${y}`)) earlier.push(y);
     if (earlier.length > 0) missing.push(`${asset.name} (${earlier.join(", ")})`);
     const plan = yearPlan(asset, year, beginnMonat, kleinunternehmer(year), tax, minderung);
     if (plan.hasWork && !done.has(`${asset.id}|${year}`)) todo.push({ asset, plan });
   }
   return { missing, todo };
+}
+
+/** Die gesperrten Jahre (afaJahrGesperrt) vor `year`, ab dem ersten Jahr einer Anlage */
+async function gesperrteJahre(tx: Tx, books: Books, assets: Asset[], year: number): Promise<Set<number>> {
+  const erstes = Math.min(year, ...assets.map((a) => wirtschaftsjahrNummer(a.openingDate ?? a.acquisitionDate, books.wirtschaftsjahrBeginn)));
+  const gesperrt = new Set<number>();
+  for (const y of Array.from({ length: year - erstes }, (_, i) => erstes + i)) if (await afaJahrGesperrt(tx, books, y)) gesperrt.add(y);
+  return gesperrt;
 }
 
 /**
@@ -235,7 +245,8 @@ export async function bookDepreciationInTx(
         tx,
       )
     : new Map<string, number>();
-  const { missing, todo } = todoOfYear(assets, done, year, kleinunternehmer, tax, minderungen, books.wirtschaftsjahrBeginn);
+  const gesperrt = await gesperrteJahre(tx, books, assets, year);
+  const { missing, todo } = todoOfYear(assets, done, year, kleinunternehmer, tax, minderungen, books.wirtschaftsjahrBeginn, gesperrt);
   const vehicles = await vehiclesTodo(tx, year, kleinunternehmer(year));
   missing.push(...vehicles.missing);
   // Ein Fahrzeug aus der Zeit vor Haben braucht „In Haben ab“ statt früherer Jahre (#3085)
