@@ -17,6 +17,7 @@ export {
   DatevParseError,
   RANGES,
 } from "./datev.ts";
+export { stapelJeWirtschaftsjahr, type DatevJahresstapel } from "./datev-mehrjahr.ts";
 export { datevSachkontenSalden, datevSalden, hasOpeningBalances, type DatevSaldenBooking, type DatevSaldo } from "./datev-salden.ts";
 export { datevSteuerHinweise } from "./datev-steuer.ts";
 export { datevJournal, type DatevJournal, type DatevJournalBuchung, type DatevRcFall } from "./datev-journal.ts";

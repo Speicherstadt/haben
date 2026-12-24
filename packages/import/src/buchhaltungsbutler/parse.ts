@@ -1,6 +1,7 @@
 import { type BasisPoints, taxIncluded } from "@haben/core";
 import { AUTOMATIC, BU_RATES, parseDatevBuchungsstapel, shortAccount, type Kontenrahmen } from "../datev.ts";
 import { parseDate, parseGermanRate } from "../text.ts";
+import { stapelJeWirtschaftsjahr } from "../datev-mehrjahr.ts";
 import type { LegacyVoucher } from "../lexoffice/map.ts";
 import { joinRows } from "./datev-info.ts";
 import { directionOf, type DirectionMapping } from "./direction.ts";
@@ -14,7 +15,7 @@ export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Konten
   // Ein Budget für alle Teile und die Belege.zip darin zusammen
   const budget = entpackBudget(parts.reduce((sum, part) => sum + part.bytes.length, 0));
   const files = readExportFiles(parts, budget);
-  const stack = parseDatevBuchungsstapel(files.datev);
+  const stack = parseDatevBuchungsstapel(files.datev, { mehrereJahre: true });
   const rows = joinRows(files.bb ? readBbRows(files.bb) : null, stack.bookings);
   const archive = readReceiptFiles(files.receipts, budget);
   const withReceipt = rows.filter((row) => row.info.url !== "" || row.info.guid !== "");
@@ -27,10 +28,19 @@ export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Konten
   const stray = unused.find((file) => !elsewhere.has(file.filename));
   if (stray) throw new BuchhaltungsbutlerError(`Belege.zip: Datei „${stray.filename}“ gehört zu keiner Buchung mit Beleg-URL im DATEV-Export.`);
   const skipped = unused.length;
-  // Kein Buchungsjahr: Jahr aus dem Kopf der importierten Datei
-  const year = Number((stack.header.dateFrom ?? stack.header.fiscalYearStart).slice(0, 4));
+  const jahresstapel = stapelJeWirtschaftsjahr(stack);
+  const jahrVon = new Map(jahresstapel.flatMap((s) => s.bookings.map((b) => [b, s.jahr] as const)));
   // Nur Belege mit PDF: Buchungen ohne Beleg stehen vollständig im DATEV-Buchungsstapel, aus dem auch der Jahresabgleich rechnet
-  const vouchers = withReceipt.map((row) => mapVoucher(row, directionOf(row, skr), receiptsByBooking.get(row.info.bookingId)!, year, skr));
+  const mapped = withReceipt.map((row) => {
+    const year = jahrVon.get(row.datev)!;
+    return { year, item: mapVoucher(row, directionOf(row, skr), receiptsByBooking.get(row.info.bookingId)!, year, skr) };
+  });
+  const vouchers = mapped.map(({ item }) => item);
+  const jahre = jahresstapel.map(({ jahr, dateFrom, dateTo, bookings }) => {
+    const items = mapped.filter((m) => m.year === jahr).map((m) => m.item);
+    const withoutReceipt = bookings.length - items.length;
+    return { year: jahr, dateFrom, dateTo, bookings: bookings.length, vouchers: items.length, files: fileCount(items), withoutReceipt };
+  });
   const warnings: string[] = [];
   if (skipped > 0) warnings.push(`${skipped} Dateien in Belege.zip gehören laut document.xml zu Buchungen außerhalb dieses Stapels und bleiben weg.`);
   const withoutNumber = vouchers.filter((item) => !item.voucher.number).length;
@@ -38,17 +48,20 @@ export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Konten
   const withoutContact = vouchers.filter((item) => !item.voucher.contactName).length;
   if (withoutContact > 0) warnings.push(`${withoutContact} Belege haben keine Gegenpartei im Export.`);
   return {
-    year,
+    year: jahre[0]!.year,
+    jahre,
     dateFrom: stack.header.dateFrom,
     dateTo: stack.header.dateTo,
     bookings: rows.length,
     vouchers,
-    files: vouchers.reduce((sum, item) => sum + item.files.length, 0),
+    files: fileCount(vouchers),
     withoutReceipt: rows.length - withReceipt.length,
     multipleFiles: vouchers.filter((item) => item.files.length > 1).length,
     warnings,
   };
 }
+
+const fileCount = (items: BuchhaltungsbutlerVoucher[]) => items.reduce((sum, item) => sum + item.files.length, 0);
 
 function mapVoucher(
   row: BuchhaltungsbutlerJoinedRow,

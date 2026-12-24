@@ -39,8 +39,21 @@ export interface BuchhaltungsbutlerVoucher {
   neutral: boolean;
 }
 
-export interface BuchhaltungsbutlerPreview {
+/** Zahlen eines Wirtschaftsjahres im Export */
+export interface BuchhaltungsbutlerJahr {
   year: number;
+  dateFrom: string | null;
+  dateTo: string | null;
+  bookings: number;
+  vouchers: number;
+  files: number;
+  withoutReceipt: number;
+}
+
+export interface BuchhaltungsbutlerPreview {
+  /** Erstes Jahr; alle stehen in `jahre` */
+  year: number;
+  jahre: BuchhaltungsbutlerJahr[];
   dateFrom: string | null;
   dateTo: string | null;
   bookings: number;

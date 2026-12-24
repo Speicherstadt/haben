@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { kalenderjahr } from "@haben/core";
 import { closeDatabase } from "../../db/index.ts";
 import { userMessage } from "../../errors.ts";
 import { datevPaket } from "./datev-paket.ts";
@@ -9,6 +10,13 @@ import { externalImportSchema, runExternalImport, validateExternalImport } from 
 const AUFRUF = `Aufruf: bun src/server/modules/datenimport/import-cli.ts --akteur migration:quelle [--anwenden]
   --paket bestand.json [--originale /pfad]
   --datev EXTF_Buchungsstapel.csv --quelle Name [--kontenrahmen SKR03] [--rc 511=drittland --rc konto:3125=drittland --rc 2026/840=eu]`;
+
+/** Zur Kontrolle eines Stapels über mehrere Jahre, in dem Haben das Jahr aus der Reihenfolge der Zeilen nimmt */
+function entriesPerYear(entries: readonly { date: string }[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { date } of entries) counts[kalenderjahr(date)] = (counts[kalenderjahr(date)] ?? 0) + 1;
+  return counts;
+}
 
 /** Lokaler Betreiberimport; dieselbe Transaktion und dieselben Sperren wie die Geschäftslogik. */
 const { values } = parseArgs({
@@ -40,6 +48,7 @@ try {
       JSON.stringify({
         structureAndOriginalHashesChecked: true,
         entries: input.entries.length,
+        entriesPerYear: entriesPerYear(input.entries),
         settlements: (input.settlements?.length ?? 0) + input.entries.filter((e) => e.kind === "journal" && e.settles).length,
         targetNotChanged: true,
         note: "Zielbestand und Buchungsregeln werden beim Anwenden in einer Transaktion geprüft.",

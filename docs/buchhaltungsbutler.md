@@ -11,7 +11,7 @@ Der Umzug aus BuchhaltungsButler läuft über **Einstellungen › Import › Buc
 
 ## Exporte
 
-Je Geschäftsjahr brauchst du:
+Du brauchst, je Geschäftsjahr oder für mehrere zusammen:
 
 - den **DATEV-Buchungsstapel** als `EXTF_Buchungsstapel.csv` (auch `EXTF_Buchungsstapel_2025.csv`),
 - die **Belegdateien** als `Belege.zip`, unverändert samt `document.xml`,
@@ -30,13 +30,17 @@ In BuchhaltungsButler findest du den Export unter **Abschluss › Buchungssätze
 
 Der Testlauf bricht ab, wenn beispielsweise:
 
-- der Buchungsstapel mehr als ein Geschäftsjahr umfasst und das Belegdatum ohne Jahr steht, wie bei einem Export über mehrere Jahre aus BuchhaltungsButler: Exportiere je Geschäftsjahr einen eigenen Zeitraum,
+- bei einem Export über mehrere Jahre das Jahr einer Buchung nicht feststeht (siehe unten),
 - Buchungsnummern fehlen oder doppelt sind,
 - BB- und DATEV-Export bei Betrag, Datum, Konten oder Steuerschlüssel abweichen,
 - ein PDF fehlt, kein PDF-Signaturheader hat oder zu keiner Buchung mit Beleg-URL gehört,
 - die Kontenrichtung einer Buchung nicht eindeutig ist.
 
 Erst ein fehlerfreier Testlauf lässt den Import zu.
+
+### Mehrere Jahre in einem Export
+
+Im Buchungsstapel steht das Belegdatum ohne Jahr. Haben nimmt es aus der Reihenfolge der Zeilen und zeigt im Testlauf die Zahlen je Geschäftsjahr. Das gilt nur, wenn die Jahreswechsel zum Zeitraum des Exports passen und in jedem Jahr mindestens eine Zeile mit **Datum Zuord. Steuerperiode** das Jahr bestätigt. Sonst bricht der Testlauf ab und nennt den Grund; exportiere dann je Geschäftsjahr einen eigenen Zeitraum.
 
 ## Was Haben übernimmt
 
@@ -58,7 +62,7 @@ Die Summen aus dem Buchungsstapel sind eine [Näherung nach Kontenklassen](umzug
 
 **Kontenrahmen, Rechtsform und Versteuerungsart kommen aus den Firmendaten in Haben.** Vorhandene Kontakte werden nur verknüpft, wenn der Name genau und ohne Mehrdeutigkeit übereinstimmt; neue Kontaktdatensätze entstehen aus den Belegdaten nicht.
 
-Ein erneuter Import überspringt bereits vorhandene Belege und Originalexporte. Einen sich mit einem anderen DATEV-Stapel überschneidenden Zeitraum kannst du nicht doppelt einlesen.
+Ein erneuter Import überspringt bereits vorhandene Belege und Originalexporte. Einen sich mit einem anderen DATEV-Stapel überschneidenden Zeitraum kannst du nicht doppelt einlesen: Liegt ein Jahr schon im Archiv, exportiere nur die folgenden.
 
 ## Grenzen
 

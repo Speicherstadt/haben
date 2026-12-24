@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { formatDateTime } from "../../lib/format.ts";
+import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { importBuchhaltungsbutler, previewBuchhaltungsbutlerImport, type getMigration } from "../../server/functions/archive.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
@@ -9,6 +9,7 @@ import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
 import { Icon } from "../Icon.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
+import { ScrollBox } from "../ScrollTable.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type MigrationData = Awaited<ReturnType<typeof getMigration>>;
@@ -104,7 +105,7 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
         facts={
           preview
             ? [
-                { label: "Geschäftsjahr", value: String(preview.year) },
+                { label: jahrLabel(preview), value: jahreText(preview) },
                 { label: "Belege", value: String(preview.vouchers) },
                 { label: "PDFs", value: String(preview.files) },
                 { label: "Buchungen", value: String(preview.bookings) },
@@ -120,13 +121,16 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
   );
 }
 
+const jahrLabel = ({ jahre }: Preview) => (jahre.length > 1 ? "Geschäftsjahre" : "Geschäftsjahr");
+const jahreText = ({ jahre }: Preview) => jahre.map((j) => j.year).join(", ");
+
 function PreviewFacts({ preview }: { preview: Preview }) {
   return (
     <div className="stack" aria-live="polite">
       <div className="progress-facts">
         <div>
-          <span className="small muted">Geschäftsjahr</span>
-          <strong>{preview.year}</strong>
+          <span className="small muted">{jahrLabel(preview)}</span>
+          <strong>{jahreText(preview)}</strong>
         </div>
         <div>
           <span className="small muted">Buchungen</span>
@@ -145,6 +149,7 @@ function PreviewFacts({ preview }: { preview: Preview }) {
           <strong>{preview.withoutReceipt}</strong>
         </div>
       </div>
+      {preview.jahre.length > 1 && <JahreTabelle jahre={preview.jahre} />}
       <div className="banner banner-ok" role="status">
         Testlauf ohne Fehler: Alle Buchungsnummern, Beträge, Konten und PDF-Zuordnungen stimmen überein.
       </div>
@@ -154,6 +159,37 @@ function PreviewFacts({ preview }: { preview: Preview }) {
         </div>
       ))}
     </div>
+  );
+}
+
+function JahreTabelle({ jahre }: { jahre: Preview["jahre"] }) {
+  return (
+    <ScrollBox label="Export je Geschäftsjahr">
+      <table className="data-table" aria-label="Export je Geschäftsjahr">
+        <thead>
+          <tr>
+            <th>Jahr</th>
+            <th>Zeitraum</th>
+            <th className="num">Buchungen</th>
+            <th className="num">Belege</th>
+            <th className="num">PDFs</th>
+            <th className="num">Ohne Beleg</th>
+          </tr>
+        </thead>
+        <tbody>
+          {jahre.map((j) => (
+            <tr key={j.year}>
+              <td>{j.year}</td>
+              <td>{j.dateFrom && j.dateTo ? `${formatDate(j.dateFrom)} – ${formatDate(j.dateTo)}` : ""}</td>
+              <td className="num">{j.bookings}</td>
+              <td className="num">{j.vouchers}</td>
+              <td className="num">{j.files}</td>
+              <td className="num">{j.withoutReceipt}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollBox>
   );
 }
 

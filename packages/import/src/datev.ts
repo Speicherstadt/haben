@@ -1,7 +1,8 @@
 import { decodeText } from "./decode.ts";
 import type { BasisPoints, Cents } from "@haben/core";
 import { parseGermanAmount, parseGermanRate } from "./text.ts";
-import { compactDate, resolveDate, timestamp } from "./datev-datum.ts";
+import { compactDate, timestamp } from "./datev-datum.ts";
+import { belegdatumLeser } from "./datev-mehrjahr.ts";
 
 /** Die Datei ist kein DATEV-Buchungsstapel oder ist beschädigt. */
 export class DatevParseError extends Error {
@@ -222,7 +223,6 @@ const CONTRA_COLUMN = ["Gegenkonto (ohne BU-Schlüssel)", "Gegenkonto"];
 /** Pflichtspalten, je mit alternativen Namen; die erste steht in der Fehlermeldung. */
 const REQUIRED = [AMOUNT_COLUMN, ["Soll/Haben-Kennzeichen"], ["Konto"], CONTRA_COLUMN, ["Belegdatum"]];
 
-/** Liest einen DATEV-Buchungsstapel (EXTF, Formatkategorie 21, Version 7xx), etwa aus Lexoffice. */
 /** Leser je Spalte des Buchungsstapels, nach den normalisierten Spaltenüberschriften */
 function columnReaders(names: string[]) {
   const col = (...candidates: string[]) => {
@@ -236,6 +236,7 @@ function columnReaders(names: string[]) {
   const contraOf = col(...CONTRA_COLUMN);
   const buKeyOf = col("BU-Schlüssel");
   const dateOf = col("Belegdatum");
+  const taxPeriodOf = col("Datum Zuord. Steuerperiode");
   const voucher1Of = col("Belegfeld 1");
   const voucher2Of = col("Belegfeld 2");
   const textOf = col("Buchungstext");
@@ -244,13 +245,37 @@ function columnReaders(names: string[]) {
   const kost2Of = col("KOST2 - Kostenstelle");
   const vatIdOf = col("EU-Land u. UStID", "EU-Mitgliedstaat u. UStID (Bestimmung)", "EU-Land u. UStID (Bestimmung)");
   const taxRateOf = col("EU-Steuersatz", "EU-Steuersatz (Bestimmung)");
-  return { amountOf, sideOf, currencyOf, accountOf, contraOf, buKeyOf, dateOf, voucher1Of, voucher2Of, textOf, linkOf, kost1Of, kost2Of, vatIdOf, taxRateOf };
+  return {
+    amountOf,
+    sideOf,
+    currencyOf,
+    accountOf,
+    contraOf,
+    buKeyOf,
+    dateOf,
+    taxPeriodOf,
+    voucher1Of,
+    voucher2Of,
+    textOf,
+    linkOf,
+    kost1Of,
+    kost2Of,
+    vatIdOf,
+    taxRateOf,
+  };
 }
 
 type ColumnReaders = ReturnType<typeof columnReaders>;
 
-/** Eine Buchungszeile; wirft bei Fehlern, sammelt Warnungen */
-function parseBooking(fields: string[], line: number, titles: string[], c: ColumnReaders, header: DatevHeader, warnings: string[]): DatevBooking {
+/** Eine Buchungszeile; wirft bei Fehlern, sammelt Warnungen. `dateOf` liefert ihr Belegdatum. */
+function parseBooking(
+  { line, fields }: Line,
+  titles: string[],
+  c: ColumnReaders,
+  currency: string,
+  dateOf: (where: string) => string,
+  warnings: string[],
+): DatevBooking {
   const where = `Zeile ${line}`;
   if (fields.length > titles.length) {
     warnings.push(`${where}: ${fields.length} Felder, aber nur ${titles.length} Spaltenüberschriften.`);
@@ -292,11 +317,11 @@ function parseBooking(fields: string[], line: number, titles: string[], c: Colum
     row: line,
     amount,
     side,
-    currency: c.currencyOf(fields) || header.currency,
+    currency: c.currencyOf(fields) || currency,
     account,
     contraAccount,
     buKey: c.buKeyOf(fields),
-    date: resolveDate(c.dateOf(fields), header, where, warnings),
+    date: dateOf(where),
     voucherField1: c.voucher1Of(fields),
     voucherField2: c.voucher2Of(fields),
     text: c.textOf(fields),
@@ -309,7 +334,12 @@ function parseBooking(fields: string[], line: number, titles: string[], c: Colum
   };
 }
 
-export function parseDatevBuchungsstapel(bytes: Uint8Array): DatevStack {
+/**
+ * Liest einen DATEV-Buchungsstapel (EXTF, Formatkategorie 21, Version 7xx), etwa aus Lexoffice. `mehrereJahre`: Der
+ * Aufrufer kommt mit mehreren Wirtschaftsjahren in einem Stapel zurecht (stapelJeWirtschaftsjahr); sonst lehnt der Leser sie
+ * ab, wenn das Belegdatum ohne Jahr steht.
+ */
+export function parseDatevBuchungsstapel(bytes: Uint8Array, { mehrereJahre = false } = {}): DatevStack {
   const lines = splitLines(stripBom(decodeText(bytes)));
   const first = lines[0];
   if (!first || !/^(EXTF|DTVF)$/.test((first.fields[0] ?? "").trim())) {
@@ -332,11 +362,10 @@ export function parseDatevBuchungsstapel(bytes: Uint8Array): DatevStack {
   }
   const c = columnReaders(names);
 
-  const bookings: DatevBooking[] = [];
-  for (const { line, fields } of lines.slice(2)) {
-    if (fields.every((f) => f.trim() === "")) continue;
-    bookings.push(parseBooking(fields, line, titles, c, header, warnings));
-  }
+  const rows = lines.slice(2).filter(({ fields }) => fields.some((f) => f.trim() !== ""));
+  const angaben = rows.map(({ line, fields }) => ({ line, datum: c.dateOf(fields), steuerperiode: c.taxPeriodOf(fields) }));
+  const dateOf = belegdatumLeser(angaben, header, mehrereJahre, warnings);
+  const bookings = rows.map((row, i) => parseBooking(row, titles, c, header.currency, (where) => dateOf(i, where), warnings));
   return { header, bookings, warnings };
 }
 

@@ -40,6 +40,7 @@ vi.mock("@haben/import", async (original) => ({
   ...(await original<typeof import("@haben/import")>()),
   previewBuchhaltungsbutlerExport: () => ({
     year: 2026,
+    jahre: [{ year: 2026, dateFrom: null, dateTo: null, bookings: 0, vouchers: 0, files: 0, withoutReceipt: 0 }],
     dateFrom: null,
     dateTo: null,
     bookings: 0,
