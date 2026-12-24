@@ -76,7 +76,8 @@ function nachbau(dir: string, basis: string, units: string) {
     const app = /^haben-(.+)-app$/.exec(name)?.[1];
     if (app) {
       z.versionen.set(app, image(name).split(":").at(-1) ?? "");
-      z.gesperrt.set(app, /^HABEN_READONLY=true$/m.test(umgebungVon(app)));
+      const env = /^EnvironmentFile=(\S+)$/m.exec(text)?.[1] ?? "";
+      z.gesperrt.set(app, /^HABEN_READONLY=true$/m.test(readFileSync(env, "utf8")));
     }
     if (name.endsWith("-backup")) beimBackup.push(image(name.replace(/backup$/, "app")));
   }

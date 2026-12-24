@@ -58,13 +58,6 @@ function unitAnpassen(text: string, netze: string[], image: string): string {
   return zeilen.flatMap((z) => (z.startsWith("Image=") ? [`Image=${image}`, ...netze.map((n) => `Network=${n}.network`)] : [z])).join("\n");
 }
 
-/** Die Unit gibt es je Benutzer nur einmal: Eine zweite Basis nähme den Instanzen der ersten ihren Caddy */
-export async function pruefeCaddy(k: Kontext): Promise<void> {
-  const datei = caddyDatei(k);
-  if (existsSync(datei) && !(await readFile(datei, "utf8")).includes(`Volume=${proxyDir(k)}/Caddyfile:`))
-    abbrechen(`Der gemeinsame Caddy (${datei}) gehört zu einer anderen Basis; deren --basis oder --eigener-proxy nehmen. Nichts angelegt.`);
-}
-
 async function unitSchreiben(k: Kontext, image?: string): Promise<string[]> {
   const liste = await netze(k);
   const vorhanden = await caddyDerBasis(k);

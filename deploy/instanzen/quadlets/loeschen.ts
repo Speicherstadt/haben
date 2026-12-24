@@ -131,7 +131,9 @@ export async function loeschen(k: Kontext, angaben: string[], bestaetigt: boolea
   const timer = `${einheit(name, "backup")}.timer`;
   const dienste = ["app", "backup", "db"].map((d) => einheit(name, d));
   if ((await systemctl(k, ["disable", "--now", timer])).code !== 0 || (await systemctl(k, ["stop", ...dienste])).code !== 0)
-    abbrechen(`${name}: Die Dienste ließen sich nicht stoppen. Daten und Dateien bleiben.`);
+    abbrechen(
+      `${name}: Die Dienste ließen sich nicht stoppen. Daten und Dateien bleiben. Läuft die Instanz weiter, das Backup wieder einschalten: systemctl --user enable --now ${timer}`,
+    );
   const volumes = await namen(k, "volume");
   const daten = DATEN.map((v) => einheit(name, v)).filter((v) => volumes.has(v));
   if ((await podman(k, ["volume", "rm", ...daten])).code !== 0)

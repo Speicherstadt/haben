@@ -26,7 +26,7 @@ import {
   timerDir,
 } from "./ablage.ts";
 import { bilderLaden, namen, podman, pruefePodman, secretAnlegen, systemctl, unitsEinlesen, warnenOhneLinger } from "./podman.ts";
-import { proxyEintragen, proxyStarten, pruefeCaddy } from "./proxy.ts";
+import { proxyEintragen, proxyStarten } from "./proxy.ts";
 import { rohSetzen } from "./umgebungsdatei.ts";
 import { type Units, umbenennen, unitsFuer } from "./vorlagen.ts";
 import { logs, wartenAufApp } from "./zustand.ts";
@@ -103,7 +103,6 @@ async function pruefeBasis(k: Kontext, a: NeuAngaben): Promise<void> {
     );
   const site = await domainImCaddy(k, a.domain, a.name);
   if (site) abbrechen(`Für ${a.domain} steht schon ein Eintrag im gemeinsamen Caddy (${site}); nichts angelegt.`);
-  if (!a.eigenerProxy) await pruefeCaddy(k);
 }
 
 /** Nichts überschreiben, vor allem keine Volumes und Schlüssel einer anderen oder gelöschten Instanz */
@@ -148,7 +147,7 @@ async function anlegen(k: Kontext, a: NeuAngaben, dir: string, units: Units, sec
       if (!(await secretAnlegen(k, einheit(a.name, name), wert))) abbrechen(`Das Secret ${einheit(a.name, name)} ließ sich nicht anlegen; nichts angelegt.`);
       angelegt.push(einheit(a.name, name));
     }
-    for (const [datei, text] of dateien) await writeFile(datei, text);
+    for (const [datei, text] of dateien) await dateiErsetzen(datei, text);
     await rename(neu, dir);
   } catch (error) {
     await zurueck();
