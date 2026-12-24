@@ -2,7 +2,7 @@ import { designWithDefaults } from "@haben/core";
 import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { type Kostenvorgabe, OHNE_KOSTENSTELLEN } from "../../../lib/marken-kostenstellen.ts";
+import { OHNE_KOSTENSTELLEN, type ProfilKostenstellen } from "../../../lib/marken-kostenstellen.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { bankverbindungProblem } from "./bankverbindungen.ts";
@@ -95,6 +95,12 @@ const kost1 = alias(schema.costCenters, "profil_kost1");
 const kost2 = alias(schema.costCenters, "profil_kost2");
 const vorgabeKost1 = and(eq(kost1.id, profiles.defaultKost1Id), isNull(kost1.archivedAt));
 const vorgabeKost2 = and(eq(kost2.id, profiles.defaultKost2Id), isNull(kost2.archivedAt));
+const PROFIL_KOSTENSTELLEN = {
+  defaultKost1Id: kost1.id,
+  defaultKost2Id: kost2.id,
+  gewaehlteKost1Id: profiles.defaultKost1Id,
+  gewaehlteKost2Id: profiles.defaultKost2Id,
+};
 
 /** Profile für den Editor von Rechnung und Angebot: Auswahl, Gestaltung des Panels, Logo und Kostenstellen; das Standardprofil zuerst */
 export async function markenprofileFuerEditor(q: Db | Tx = db) {
@@ -106,8 +112,7 @@ export async function markenprofileFuerEditor(q: Db | Tx = db) {
       settings: profiles.settings,
       logo: profiles.logoSha256,
       bankverbindungId: profiles.bankverbindungId,
-      defaultKost1Id: kost1.id,
-      defaultKost2Id: kost2.id,
+      ...PROFIL_KOSTENSTELLEN,
     })
     .from(profiles)
     .leftJoin(kost1, vorgabeKost1)
@@ -117,13 +122,8 @@ export async function markenprofileFuerEditor(q: Db | Tx = db) {
 }
 
 /** Kostenstellen, die das Markenprofil neuen Rechnungspositionen vorgibt; ohne Angabe die des Standardprofils */
-export async function markenprofilKostenstellen(q: Db | Tx, profil: string | null | undefined): Promise<Kostenvorgabe> {
-  const [row] = await q
-    .select({ defaultKost1Id: kost1.id, defaultKost2Id: kost2.id })
-    .from(profiles)
-    .leftJoin(kost1, vorgabeKost1)
-    .leftJoin(kost2, vorgabeKost2)
-    .where(profilBedingung(profil));
+export async function markenprofilKostenstellen(q: Db | Tx, profil: string | null | undefined): Promise<ProfilKostenstellen> {
+  const [row] = await q.select(PROFIL_KOSTENSTELLEN).from(profiles).leftJoin(kost1, vorgabeKost1).leftJoin(kost2, vorgabeKost2).where(profilBedingung(profil));
   return row ?? OHNE_KOSTENSTELLEN;
 }
 

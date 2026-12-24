@@ -53,6 +53,7 @@ function NewInvoicePage() {
             .map((a) => a.id),
         }
       : (withContact ?? draft);
-  const initial = { ...start, ...kostenstellenDesProfils(kontext.markenprofile, withContact?.letterheadProfileId) };
+  const { defaultKost1Id, defaultKost2Id } = kostenstellenDesProfils(kontext.markenprofile, withContact?.letterheadProfileId);
+  const initial = { ...start, defaultKost1Id, defaultKost2Id };
   return <InvoiceEditor key={abschlag ? abschlag.id : (withContact?.contactId ?? "neu")} kontext={kontext} kind="rechnung" initial={initial} />;
 }

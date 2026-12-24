@@ -21,7 +21,7 @@ import {
 import { land } from "../lib/land.ts";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler, updateEditorLine } from "../lib/editor-lines.ts";
-import { type Kostenvorgabe, kostenstellenDesProfils } from "../lib/marken-kostenstellen.ts";
+import { type Kostenvorgabe, kostenstellenDesProfils, type ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -92,7 +92,7 @@ type RecurringFormProps = {
   articles: ArticleOption[];
   kostenstellen: readonly KostenstellenWahlwert[];
   /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
-  markenprofile?: readonly (MarkenprofilOption & Kostenvorgabe)[];
+  markenprofile?: readonly (MarkenprofilOption & ProfilKostenstellen)[];
   kleinunternehmer: boolean;
   busy: boolean;
   run: Aktion;

@@ -286,10 +286,10 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     const draft = await lockDraft(tx, id);
     await assertDraftVersion(tx, "rechnung", id, basis, (message) => new InvoiceError(message));
     const apiAenderung = apiPositionen !== undefined;
-    if (apiPositionen === "ersetzen" && (await hatEigeneKostenstellen(tx, draft))) {
+    const replacesInvoiceId = proposed.replacesInvoiceId === undefined ? draft.replacesInvoiceId : proposed.replacesInvoiceId;
+    if (apiPositionen === "ersetzen" && !replacesInvoiceId && (await hatEigeneKostenstellen(tx, draft))) {
       throw new InvoiceError("Die REST-API überträgt keine Kostenstellen. Bearbeite die Positionen dieses Entwurfs in Haben.");
     }
-    const replacesInvoiceId = proposed.replacesInvoiceId === undefined ? draft.replacesInvoiceId : proposed.replacesInvoiceId;
     await assertQuotesLocked(tx, quoteIds, [id, replacesInvoiceId], [proposed.quoteId]);
     const quoteId = await lockDraftReferences(tx, { ...proposed, replacesInvoiceId }, id, draft.kind);
     const positionen =
@@ -341,7 +341,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     // Abschlag zu einer Zeile des Zahlungsplans: nur solange es ein Abschlag zu diesem Angebot bleibt
     const keepsPlanRow = values.variant === "abschlag" && values.quoteId === draft.quoteId;
     const bankverbindungId = await entwurfsBankverbindung(tx, values, input.bankverbindungId, draft);
-    await pruefeKostenstellenDesEntwurfs(tx, input, lines, id);
+    await pruefeKostenstellenDesEntwurfs(tx, input, lines, (apiAenderung && replacesInvoiceId) || id);
     const [updated] = await tx
       .update(schema.invoices)
       .set({ ...values, bankverbindungId, letterheadProfileId, replacesInvoiceId, ...(keepsPlanRow ? {} : { paymentPlanRow: null }) })

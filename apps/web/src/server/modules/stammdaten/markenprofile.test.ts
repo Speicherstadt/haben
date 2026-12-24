@@ -197,14 +197,15 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
     const imEditor = async () => (await markenprofile.markenprofileFuerEditor()).find((p) => p.id === id);
     expect(await gespeichert()).toMatchObject(beide);
     expect(await imEditor()).toMatchObject(beide);
-    expect(await markenprofile.markenprofilKostenstellen(db, id)).toEqual(beide);
-    expect(await markenprofile.markenprofilKostenstellen(db, null)).toEqual(keine);
+    expect(await markenprofile.markenprofilKostenstellen(db, id)).toEqual({ ...beide, gewaehlteKost1Id: kost1, gewaehlteKost2Id: kost2 });
+    expect(await markenprofile.markenprofilKostenstellen(db, null)).toEqual({ ...keine, gewaehlteKost1Id: null, gewaehlteKost2Id: null });
 
     await setCostCenterArchived(actor, kost2, true);
     await markenprofile.markenprofilAendern(actor, id, profil({ ...beide, phone: "" }));
     expect(await gespeichert()).toMatchObject(beide);
-    expect(await imEditor()).toMatchObject({ defaultKost1Id: kost1, defaultKost2Id: null });
-    expect(await markenprofile.markenprofilKostenstellen(db, id)).toEqual({ defaultKost1Id: kost1, defaultKost2Id: null });
+    const archiviert = { defaultKost1Id: kost1, defaultKost2Id: null, gewaehlteKost1Id: kost1, gewaehlteKost2Id: kost2 };
+    expect(await imEditor()).toMatchObject(archiviert);
+    expect(await markenprofile.markenprofilKostenstellen(db, id)).toEqual(archiviert);
     // Ein Formular von vor den Feldern nennt sie nicht und ändert sie nicht
     await markenprofile.markenprofilAendern(actor, id, profil());
     expect(await gespeichert()).toMatchObject(beide);

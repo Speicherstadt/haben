@@ -139,6 +139,58 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen des Markenprofils in Rechnungen
     expect(Object.fromEntries(zeilen.map(({ kost1, betrag }) => [kost1 ?? "ohne", betrag]))).toEqual(erwartet);
   });
 
+  it("eine neue Schlussrechnung nach einem Storno nennt die Rechnung, deren Kostenstellen sie übernehmen muss", async () => {
+    await sql`update company set rechtsform = 'gmbh'`;
+    await stammdaten.markenprofilAendern(actor, studio, profil(null, null));
+    const anzahlung = await rechnungen.createDraft(actor, await eingabe({ variant: "abschlag", lines: [{ ...line, unitPrice: 30_000 }] }));
+    await rechnungen.finalizeInvoice(actor, anzahlung.id, kleinunternehmerStand);
+    const schluss = async () => rechnungen.createDraft(actor, await eingabe({ variant: "schluss", deducts: [anzahlung.id], serviceFrom: "2026-09-05" }));
+    const alt = await rechnungen.finalizeInvoice(actor, (await schluss()).id, kleinunternehmerStand);
+    await rechnungen.cancelInvoice(actor, alt.id, "2026-09-06");
+    await stammdaten.markenprofilAendern(actor, studio, profil(kostStudio, null));
+    const neu = await schluss();
+    await expect(rechnungen.finalizeInvoice(actor, neu.id, kleinunternehmerStand)).rejects.toThrow(`denselben Kostenstellen zu wie in ${alt.number}`);
+  });
+
+  it("die Rechnungsliste nennt das Profil, auch festgeschrieben und am Storno; eine Korrektur bekommt keine neue Vorgabe", async () => {
+    const rechnung = await rechnungen.createDraft(actor, await eingabe());
+    await rechnungen.finalizeInvoice(actor, rechnung.id, kleinunternehmerStand);
+    await stammdaten.markenprofilAendern(actor, studio, profil(kostProjekt, teamNord));
+    const korrektur = await rechnungen.createCorrection(actor, rechnung.id, "2026-09-06");
+    expect([await vorgabe(korrektur.id), await positionen(korrektur.id)]).toEqual([OHNE, [[kostStudio, teamStudio]]]);
+    await rechnungen.deleteDraft(actor, korrektur.id);
+    const storno = await rechnungen.cancelInvoice(actor, rechnung.id, "2026-09-07");
+    const anStandard = await rechnungen.createDraft(actor, await eingabe({ letterheadProfileId: null }));
+    // null zählt der Filter zum Standardprofil (lib/rechnungsliste.ts)
+    const liste = new Map((await rechnungen.listInvoices("2026-09-10")).map((r) => [r.id, r.markenprofil]));
+    expect([liste.get(rechnung.id), liste.get(storno.id), liste.get(anStandard.id)]).toEqual([studio, studio, null]);
+  });
+
+  it("wird die Kostenstelle archiviert, während ein Angebot mit Auswahl zur Rechnung wird, warten beide nicht aufeinander", async () => {
+    const angebot = await rechnungen.createQuoteDraft(actor, {
+      ...(await rechnungen.newQuoteDefaults("2026-09-05")),
+      contactId,
+      lines: [
+        { ...line, kind: null },
+        { ...line, kind: "optional" },
+      ],
+    });
+    await rechnungen.finalizeQuote(actor, angebot.id);
+    const { rechnung } = await sql.begin(async (tx) => {
+      await tx`select id from cost_centers where id = ${kostStudio} for update`;
+      const [{ pid }] = await tx<[{ pid: number }]>`select pg_backend_pid() as pid`;
+      const laeuft = rechnungen.quoteToInvoice(actor, angebot.id, "2026-09-10", null, { choices: [2] });
+      laeuft.catch(() => {});
+      await expect.poll(async () => (await sql`select 1 from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`).length).toBe(1);
+      await tx`update cost_centers set archived_at = now() where id = ${kostStudio}`;
+      return { rechnung: laeuft };
+    });
+    expect(await positionen((await rechnung).id)).toEqual([
+      [null, teamStudio],
+      [null, teamStudio],
+    ]);
+  });
+
   it("die Rechnung aus einem Angebot bekommt die des Angebotsprofils", async () => {
     const entwurf = await rechnungen.createQuoteDraft(actor, {
       ...(await rechnungen.newQuoteDefaults("2026-09-05")),

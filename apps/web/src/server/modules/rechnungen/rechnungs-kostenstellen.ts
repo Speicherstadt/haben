@@ -200,7 +200,9 @@ export async function pruefeErsatzKostenstellen(
       ? { kurs: original.exchangeRate, original: (await invoiceDocumentTotals(original.id, tx)).taxes }
       : undefined;
   if (zugeordneteErloese(altePositionen, originalSummen, altWaehrung) !== zugeordneteErloese(positionen, summen, waehrung)) {
-    throw new InvoiceError("Die Erlöse je Kostenstelle müssen beim Rechnungsaustausch unverändert bleiben.");
+    // In einer Ersatzrechnung stehen sie fest; eine neue Schlussrechnung findet die vorige erst beim Festschreiben
+    const tun = original.variant === "schluss" ? ` Ordne die Positionen denselben Kostenstellen zu wie in ${original.number}.` : "";
+    throw new InvoiceError(`Die Erlöse je Kostenstelle müssen beim Rechnungsaustausch unverändert bleiben.${tun}`);
   }
 }
 

@@ -1,10 +1,12 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /**
  * Kostenstellen des Markenprofils (#245) über die REST-API, die selbst keine kennt: Der Entwurf bekommt sie mit dem Kunden,
- * neue Positionen auch, eine Anzahlung keine, und nur eine eigene Zuordnung aus Haben sperrt `lines`
+ * neue Positionen auch, eine Anzahlung keine, eine Ersatzrechnung die der ersetzten, und nur eine eigene Zuordnung aus Haben
+ * sperrt `lines`
  */
 describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)", () => {
   let api: typeof import("./index.ts");
@@ -12,9 +14,11 @@ describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)",
   let schemas: typeof import("./contacts-schemas.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
   let kostenstellen: typeof import("../kostenstellen/index.ts");
+  let rechnungen: typeof import("../rechnungen/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let token: string;
+  let studio: string;
   let studioKunde: string;
   let firmenKunde: string;
   let kostStudio: string;
@@ -29,33 +33,36 @@ describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)",
     schemas = await import("./contacts-schemas.ts");
     stammdaten = await import("../stammdaten/index.ts");
     kostenstellen = await import("../kostenstellen/index.ts");
+    rechnungen = await import("../rechnungen/index.ts");
   }, 30_000);
   afterAll(async () => {
     await sql?.end();
   });
+  const profil = (defaultKost1Id: string | null, defaultKost2Id: string | null) => ({
+    name: "Studio",
+    brand: "",
+    email: "",
+    phone: "",
+    website: "",
+    bankverbindungId: null,
+    defaultKost1Id,
+    defaultKost2Id,
+  });
   beforeEach(async () => {
     await leeren(sql)`truncate mcp_calls, mcp_tokens, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices,
-      invoice_number_counters, contact_versions, contacts, letterhead_profiles, cost_centers, company cascade`;
+      invoice_number_counters, contact_versions, contacts, recurring_invoices, letterhead_profiles, cost_centers, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
     kostStudio = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "STUDIO", name: "Marke Studio" });
     kostProjekt = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "PROJEKT", name: "Projekt" });
     teamStudio = await kostenstellen.createCostCenter(actor, { dimension: "kost2", code: "TEAM_S", name: "Team Studio" });
-    const studio = await stammdaten.markenprofilAnlegen(actor, {
-      name: "Studio",
-      brand: "",
-      email: "",
-      phone: "",
-      website: "",
-      bankverbindungId: null,
-      defaultKost1Id: kostStudio,
-      defaultKost2Id: teamStudio,
-    });
-    studioKunde = (await stammdaten.createContact(actor, { ...schemas.CONTACT_DEFAULTS, name: "Kunde Studio GmbH", letterheadProfileId: studio })).id;
-    firmenKunde = (await stammdaten.createContact(actor, { ...schemas.CONTACT_DEFAULTS, name: "Kunde Firma GmbH" })).id;
+    studio = await stammdaten.markenprofilAnlegen(actor, profil(kostStudio, teamStudio));
+    const anschrift = { ...schemas.CONTACT_DEFAULTS, strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE" };
+    studioKunde = (await stammdaten.createContact(actor, { ...anschrift, name: "Kunde Studio GmbH", letterheadProfileId: studio })).id;
+    firmenKunde = (await stammdaten.createContact(actor, { ...anschrift, name: "Kunde Firma GmbH" })).id;
     await mcp.setMcpEnabled(actor, true);
-    token = (await mcp.createMcpToken({ name: "Shop", days: 30, scopes: ["rechnungen:entwuerfe"] }, new Date(), actor)).token;
+    token = (await mcp.createMcpToken({ name: "Shop", days: 30, scopes: ["rechnungen:entwuerfe", "rechnungen:vorlagen-bearbeiten"] }, new Date(), actor)).token;
   });
 
   async function senden(method: "POST" | "PATCH", pfad: string, body: Record<string, unknown>) {
@@ -76,10 +83,19 @@ describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)",
     positionen: [...(await sql`select kost1_id, kost2_id from invoice_lines where invoice_id = ${id} order by position`.values())],
   });
   const OHNE = [null, null];
-  async function entwurf(contactId: string) {
-    const { status, json } = await senden("POST", "rechnungen", { contactId, lines: [line] });
-    expect(status).toBe(201);
+  async function entwurf(contactId: string, extra: Record<string, unknown> = {}) {
+    const { status, json } = await senden("POST", "rechnungen", { contactId, lines: [line], ...extra });
+    expect([status, json.error?.message]).toEqual([201, undefined]);
     return json.id;
+  }
+  const festschreiben = (id: string) => rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
+  /** Festgeschrieben und storniert, wie vor jedem Rechnungsaustausch */
+  async function storniert(extra: Record<string, unknown> = {}, vorher: (id: string) => Promise<unknown> = async () => {}) {
+    const id = await entwurf(studioKunde, { issueDate: "2026-09-01", ...extra });
+    await vorher(id);
+    await festschreiben(id);
+    await rechnungen.cancelInvoice(actor, id, "2026-09-02");
+    return id;
   }
 
   it("Anlegen, neue Positionen und ein anderer Kunde: Die Kostenstellen folgen dem Markenprofil", async () => {
@@ -136,5 +152,69 @@ describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)",
     });
     expect((await patch.laeuft).status).toBe(422);
     expect(await stand(id)).toEqual({ vorgabe: [kostStudio, teamStudio], positionen: [[kostStudio, teamStudio]] });
+  });
+
+  it("beim Kundenwechsel weicht auch eine inzwischen archivierte Kostenstelle der bisherigen Marke", async () => {
+    const id = await entwurf(studioKunde);
+    await kostenstellen.setCostCenterArchived(actor, kostStudio, true);
+    expect((await senden("PATCH", `rechnungen/${id}`, { note: "Danke" })).status).toBe(200);
+    expect(await stand(id)).toEqual({ vorgabe: [kostStudio, teamStudio], positionen: [[kostStudio, teamStudio]] });
+    expect((await senden("PATCH", `rechnungen/${id}`, { contactId: firmenKunde })).status).toBe(200);
+    expect(await stand(id)).toEqual({ vorgabe: OHNE, positionen: [OHNE] });
+  });
+
+  it("eine Ersatzrechnung trägt die Kostenstellen der ersetzten je Position, auch archivierte, und lässt sich festschreiben", async () => {
+    const original = await storniert(
+      { lines: [line, line] },
+      (id) => sql`update invoice_lines set kost1_id = ${kostProjekt}, kost2_id = null where invoice_id = ${id} and position = 2`,
+    );
+    await stammdaten.markenprofilAendern(actor, studio, profil(null, null));
+    await kostenstellen.setCostCenterArchived(actor, kostProjekt, true);
+    const wieOriginal = {
+      vorgabe: [kostStudio, teamStudio],
+      positionen: [
+        [kostStudio, teamStudio],
+        [kostProjekt, null],
+      ],
+    };
+    const ersatz = await entwurf(studioKunde, { issueDate: "2026-09-03", lines: [line, line], replacesInvoiceId: original });
+    expect(await stand(ersatz)).toEqual(wieOriginal);
+    expect((await senden("PATCH", `rechnungen/${ersatz}`, { lines: [{ ...line, description: "Beratung" }, line] })).status).toBe(200);
+    expect(await stand(ersatz)).toEqual(wieOriginal);
+    expect((await festschreiben(ersatz)).status).toBe("final");
+  });
+
+  it("wird ein Entwurf nachträglich zur Ersatzrechnung, bekommt er die der ersetzten statt der heutigen des Profils", async () => {
+    await stammdaten.markenprofilAendern(actor, studio, profil(null, null));
+    const original = await storniert();
+    await stammdaten.markenprofilAendern(actor, studio, profil(kostStudio, teamStudio));
+    const ersatz = await entwurf(studioKunde, { issueDate: "2026-09-03" });
+    expect((await senden("PATCH", `rechnungen/${ersatz}`, { replacesInvoiceId: original })).status).toBe(200);
+    expect(await stand(ersatz)).toEqual({ vorgabe: OHNE, positionen: [OHNE] });
+    expect((await festschreiben(ersatz)).status).toBe("final");
+  });
+
+  it("„Ohne Kostenstelle“ an einer Vorlage sperrt lines wie eine gewählte: Der nächste Lauf nähme sonst die der Marke", async () => {
+    const vorlage = (lines: import("../rechnungen/index.ts").RecurringInput["lines"]) =>
+      rechnungen.createRecurring(actor, {
+        name: "Wartung",
+        active: false,
+        contactId: studioKunde,
+        format: "zugferd",
+        paymentTermDays: 14,
+        note: "",
+        taxTreatment: "regulaer",
+        exemptionReason: "",
+        lines,
+        recurrence: "P1M",
+        nextDate: "2026-09-30",
+        endDate: null,
+        servicePeriod: "laufend",
+        mode: "entwurf",
+      });
+    const position = { ...line, unit: "Psch." as const, taxRate: 1900 as const };
+    const [bewusstOhne, wieProfil] = [await vorlage([{ ...position, kost1Id: null }]), await vorlage([position])];
+    expect((await senden("PATCH", `rechnungen/wiederkehrend/${bewusstOhne.id}`, { lines: [line] })).status).toBe(422);
+    expect((await senden("PATCH", `rechnungen/wiederkehrend/${wieProfil.id}`, { lines: [line] })).status).toBe(200);
   });
 });
