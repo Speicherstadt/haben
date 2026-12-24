@@ -23,7 +23,7 @@ import {
 import { TokenAnlegen } from "./McpTokenAnlegen.tsx";
 
 /** Kurzstatus des zugeklappten Abschnitts „Weitere Rechte“ ohne aktives Recht */
-const UEBERSICHT = "Bankabruf, Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
+const UEBERSICHT = "Bankabruf, Festschreiben, Mahnen, Vorlagen, Bank-Import, Webhooks und mehr";
 
 describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
   test("jeder Scope aus TOKEN_SCOPES ist genau einmal in der Oberfläche abgebildet", () => {
@@ -63,7 +63,11 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     // Eine OAuth-Verbindung speichert beide Rechte; die Zeile nennt das Lesen nicht doppelt
     expect(rechteZeile(["haben:lesen"])).toBe("KI-Assistent (MCP): Lesen");
     expect(rechteZeile(["haben:lesen", "haben:entwuerfe"])).toBe("KI-Assistent (MCP): Entwürfe");
-    expect(rechteZeile(["haben:lesen", "haben:bankabruf"])).toBe("KI-Assistent (MCP): Bankabruf");
+    // Der Bankabruf schließt es ein, sein Name sagt das aber nicht (#3886)
+    expect(rechteZeile(["haben:lesen", "haben:bankabruf"])).toBe("KI-Assistent (MCP): Lesen, Bankabruf");
+    expect(rechteZeile(["haben:bankabruf"])).toBe("KI-Assistent (MCP): Lesen, Bankabruf");
+    expect(rechteZeile(["haben:lesen", "haben:entwuerfe", "haben:bankabruf"])).toBe("KI-Assistent (MCP): Entwürfe, Bankabruf");
+    expect(rechteZeile(["belege:lesen", "haben:bankabruf"])).toBe("KI-Assistent (MCP): Lesen, Bankabruf · Belege: Lesen");
     expect(rechteZeile(["haben:lesen", "rechnungen:lesen"])).toBe("KI-Assistent (MCP): Lesen · Rechnungen: Lesen");
 
     const lesen = setzeBereichStufe(standard, kontakte, "kontakte:lesen");

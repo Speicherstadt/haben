@@ -74,7 +74,7 @@ Ein Connector gilt für claude.ai im Browser, Claude Desktop und die Handy-App z
 
 1. In Haben den Zugang für KI-Assistenten einschalten (siehe oben). Solange er aus ist, gibt es den OAuth-Weg nicht: Alle seine Adressen antworten mit 404.
 2. In claude.ai unter **Einstellungen › Connectors › Benutzerdefinierten Connector hinzufügen** einen Namen und die Adresse `https://haben.example.de/api/mcp` eintragen. Client-ID und Secret bleiben leer.
-3. **Verbinden** öffnet Haben. Haben zeigt, wohin es danach zurückgeht und wie sich der Assistent nennt; den Namen wählt er selbst. Soll er Entwürfe anlegen, setzt du den Haken **Entwürfe für Rechnungen und Angebote anlegen**, für den Bankabruf **Bankumsätze abrufen**; beide sind immer erst aus. **Zulassen** schließt die Einrichtung ab.
+3. **Verbinden** öffnet Haben. Haben zeigt, wohin es danach zurückgeht und wie sich der Assistent nennt; den Namen wählt er selbst. Soll er Entwürfe anlegen, setzt du den Haken **Entwürfe für Rechnungen und Angebote anlegen**, für den Bankabruf **Bankabruf starten**; beide sind immer erst aus. **Zulassen** schließt die Einrichtung ab.
 
 Zulassen geht nur innerhalb von fünf Minuten nach der Anmeldung. Ist deine Sitzung älter, meldest du dich mit **Erneut anmelden** neu an und kommst zurück. Im [SSO-Modus](installation-sso.md) entscheidet der Anbieter, ob er bei der neuen Anmeldung wieder nach dem Passwort fragt.
 

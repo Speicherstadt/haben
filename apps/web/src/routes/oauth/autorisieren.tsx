@@ -141,7 +141,11 @@ function ZustimmungsSeite() {
 
 const ZUSATZRECHTE: readonly { scope: OAuthExtraScope; label: string; hint: string }[] = [
   { scope: "haben:entwuerfe", label: "Entwürfe für Rechnungen und Angebote anlegen", hint: "Ändern kann er nur Entwürfe, die er selbst angelegt hat." },
-  { scope: "haben:bankabruf", label: "Bankumsätze abrufen", hint: "Verlangt die Bank eine TAN, gibst du sie in Haben ein." },
+  {
+    scope: "haben:bankabruf",
+    label: "Bankabruf starten",
+    hint: "Holt neue Umsätze wie „Jetzt abrufen“ unter Bank. TANs gibst du nur in Haben ein. Umsätze, die schon in Haben stehen, liest er auch ohne diesen Haken.",
+  },
 ];
 
 /** Was die Verbindung über das Lesen hinaus darf, jedes Recht einzeln */

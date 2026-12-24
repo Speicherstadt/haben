@@ -1394,7 +1394,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
     .filter({ has: page.getByRole("group", { name: "Belege" }) })
     .locator(".field-hint[aria-live]");
   await leerOhneAbstand(folge);
-  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
   // Ebenso der Bankabruf eines Assistenten (#3886): Er liest mit, ohne ihn steht die Zeile wieder auf „Aus“
   const bankabruf = rechte.getByRole("checkbox", { name: /haben:bankabruf/ });
   await bankabruf.check();
@@ -1520,7 +1520,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await go("/einstellungen?bereich=ki");
   await form.getByLabel("Name").fill("Shop-Festschreiben");
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
-  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
   await form.getByLabel("Quelle des Dienstes").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
@@ -1532,7 +1532,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await go("/einstellungen?bereich=ki");
   await form.getByLabel("Name").fill("Shop-Abo");
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
-  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
   const unbezahlt = form.getByRole("checkbox", { name: /Auch unbezahlte Entwürfe festschreiben/ });
   await expect(unbezahlt).toHaveCount(0);
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
@@ -1560,7 +1560,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await go("/einstellungen?bereich=ki");
   await form.getByLabel("Name").fill("Shop-Mahnen");
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
-  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
   await rechte.getByRole("checkbox", { name: /rechnungen:mahnen/ }).check();
   await expect(unbezahlt).toHaveCount(0);
   // Mit beiden Rechten eine Quelle für beide, unter dem Festschreiben samt Haken; ohne Festschreiben wandert sie zum Mahnen
@@ -1592,7 +1592,7 @@ test("Adressbuch per CardDAV (#3554): Token als Passwort, Karten lesen, nichts s
   const rechte = form.getByRole("group", { name: "Rechte" });
   await form.getByLabel("Name").fill("Adressbuch Handy");
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
-  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
   await rechte.getByRole("checkbox", { name: /adressbuch:lesen/ }).check();
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const token = await page.getByLabel(/Token für „Adressbuch Handy“/).inputValue();
@@ -1726,7 +1726,7 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
   await expect(entwuerfe).not.toBeChecked();
   await entwuerfe.check();
   // Ebenso der Bankabruf, mit eigenem Haken (#3886)
-  const bankabruf = zustimmung.getByRole("checkbox", { name: "Bankumsätze abrufen" });
+  const bankabruf = zustimmung.getByRole("checkbox", { name: "Bankabruf starten" });
   await expect(bankabruf).not.toBeChecked();
   await bankabruf.check();
   expect(await axeVerstoesse(page)).toEqual([]);
@@ -1775,7 +1775,7 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
   await go("/einstellungen?bereich=ki");
   const verbindung = page.getByRole("region", { name: "API-Tokens" }).locator(".history-row", { hasText: "Claude E2E" });
   await expect(verbindung).toContainText("OAuth-Verbindung");
-  await expect(verbindung).toContainText("KI-Assistent (MCP): Entwürfe");
+  await expect(verbindung).toContainText("KI-Assistent (MCP): Entwürfe, Bankabruf");
   await verbindung.getByRole("button", { name: "Widerrufen" }).click();
   await expect(page.getByRole("dialog")).toContainText("Verbindung „Claude E2E“ widerrufen?");
   await bestaetigen(page, "Widerrufen");
