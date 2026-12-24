@@ -1,4 +1,6 @@
 import {
+  arbeitsanteilSchema,
+  arbeitskostenImBeleg,
   computeInvoice,
   correctionCalculation,
   DEFAULT_OPTIONS,
@@ -114,6 +116,8 @@ export const documentPreviewSchema = z.object({
         kind: z.enum(QUOTE_LINE_KINDS).nullable().default(null),
         /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712) */
         arbeitskosten: z.boolean().default(false),
+        /** Nur dieser Teil der Position (#3620) */
+        arbeitsanteil: z.nullable(arbeitsanteilSchema).default(null),
         /** Überschrift, Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084) */
         heading: z.string().max(LINE_DESCRIPTION_MAX).default(""),
         textAfter: z.string().max(LINE_DETAIL_MAX).default(""),
@@ -225,7 +229,7 @@ function invoiceDocument(
       net: lineNets[index]!,
       ...(line.discount ? { discount: line.discount } : {}),
       ...(line.deductionOf ? { deductionOf: line.deductionOf } : {}),
-      ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
+      ...arbeitskostenImBeleg(line),
       ...lineLayoutOf(line),
     })),
     totals,
@@ -275,7 +279,7 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
       net: calc.lineNets[index]!,
       ...(line.discount ? { discount: line.discount } : {}),
       ...(line.kind ? { kind: line.kind } : {}),
-      ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
+      ...arbeitskostenImBeleg(line),
       ...lineLayoutOf(line),
     })),
     totals: calc.totals,

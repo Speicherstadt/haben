@@ -1,8 +1,8 @@
-import { INVOICE_PAYMENT_METHODS, PRICE_MODES, TAX_TREATMENT_KEYS, inBasisPoints, inCents, inMillis } from "@haben/core";
+import { arbeitsanteilSchema, INVOICE_PAYMENT_METHODS, PRICE_MODES, TAX_TREATMENT_KEYS, inBasisPoints, inCents, inMillis } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
 import { paymentsSchema } from "./zahlungen-schema.ts";
-import { draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
+import { arbeitsanteilIssues, draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
 
 /*
  * Schemas der REST-API: Eingaben, Antworten und Fehler. Die Eingaben bauen auf den Schemas der Module auf (contactSchema in
@@ -76,6 +76,9 @@ const draftFields = draftSchema.shape;
 // Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828)
 const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, kost1Id: true, kost2Id: true }).shape;
 
+export const ARBEITSANTEIL =
+  "Nur dieser Teil ist Arbeit (§ 35a EStG): prozent in Basispunkten (6000 = 60 %) oder betrag in Cent je Einheit, höchstens der Einzelpreis; nur mit arbeitskosten true. null = die ganze Position";
+
 export const lineInputSchema = z
   .object({
     ...lineFields,
@@ -91,6 +94,7 @@ export const lineInputSchema = z
     arbeitskosten: lineFields.arbeitskosten.describe(
       "Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); ihr Anteil steht dann unter den Summen und im XML. Fehlt = nein",
     ),
+    arbeitsanteil: lineFields.arbeitsanteil.describe(ARBEITSANTEIL),
     heading: lineFields.heading.describe("Überschrift als eigene Zeile über der Position im PDF; leer = keine"),
     textAfter: lineFields.textAfter.describe("Textzeile nach der Position im PDF, ohne Menge und Preis, im XML ein Hinweis (BT-22); leer = keine"),
     subtotalAfter: lineFields.subtotalAfter.describe("Zwischensumme nach der Position im PDF: Beträge seit der vorigen. Fehlt = nein"),
@@ -146,7 +150,7 @@ const draftApiFields = {
   currency: draftFields.currency.describe("Währung als dreistelliger Code, Vorgabe EUR"),
   exchangeRate: draftFields.exchangeRate.describe("1 EUR = Kurs, z. B. 1,0812; leer = USt-Umrechnungskurs des Leistungsmonats"),
   exchangeRateDate: draftFields.exchangeRateDate,
-  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200),
+  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues),
 };
 
 const referenceFields = {
@@ -191,6 +195,7 @@ const lineSchema = z.object({
   taxRate: inBasisPoints(z.number().int()).describe("Basispunkte"),
   net: inCents(z.number().int()).describe("Zeilennetto in Cent"),
   arbeitskosten: z.boolean().describe("Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG)"),
+  arbeitsanteil: z.nullable(arbeitsanteilSchema).describe(ARBEITSANTEIL),
   heading: z.string().describe("Überschrift über der Position im PDF; leer = keine"),
   textAfter: z.string().describe("Textzeile nach der Position im PDF, ohne Menge und Preis; leer = keine"),
   subtotalAfter: z.boolean().describe("Zwischensumme nach der Position im PDF"),

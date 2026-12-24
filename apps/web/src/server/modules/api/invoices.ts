@@ -1,4 +1,4 @@
-import { invoiceDueDate, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
+import { arbeitskostenFelder, invoiceDueDate, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import type { z } from "zod";
 import {
   createDraftForReference,
@@ -89,7 +89,7 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
     exchangeRate: invoice.exchangeRate,
     tax: invoice.tax,
     lines: lines.map(
-      ({
+      ({ position, description, detail, itemNumber, quantity, unit, unitPrice, taxRate, net, heading, textAfter, subtotalAfter, hidePrice, ...kosten }) => ({
         position,
         description,
         detail,
@@ -99,22 +99,7 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
         unitPrice,
         taxRate,
         net,
-        arbeitskosten,
-        heading,
-        textAfter,
-        subtotalAfter,
-        hidePrice,
-      }) => ({
-        position,
-        description,
-        detail,
-        itemNumber,
-        quantity,
-        unit,
-        unitPrice,
-        taxRate,
-        net,
-        arbeitskosten,
+        ...arbeitskostenFelder(kosten),
         heading,
         textAfter: textAfter ?? "",
         subtotalAfter,

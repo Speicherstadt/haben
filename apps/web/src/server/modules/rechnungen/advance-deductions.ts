@@ -1,4 +1,5 @@
 import {
+  arbeitskostenFelder,
   arbeitskostenAnteil,
   discountFromColumns,
   outgoingTaxDetailConflict,
@@ -202,6 +203,8 @@ export async function deductedRefs(lines: readonly { deductionOf?: string | null
       discountPercent: schema.invoiceLines.discountPercent,
       discountAmount: schema.invoiceLines.discountAmount,
       arbeitskosten: schema.invoiceLines.arbeitskosten,
+      arbeitsanteilProzent: schema.invoiceLines.arbeitsanteilProzent,
+      arbeitsanteilBetrag: schema.invoiceLines.arbeitsanteilBetrag,
       deductionOf: schema.invoiceLines.deductionOf,
     })
     .from(schema.invoiceLines)
@@ -209,7 +212,9 @@ export async function deductedRefs(lines: readonly { deductionOf?: string | null
   return ids
     .flatMap((id) => rows.filter((r) => r.id === id))
     .map((r) => {
-      const eigene = positionen.filter((p) => p.invoiceId === r.id).map((p) => ({ ...p, discount: discountFromColumns(p.discountPercent, p.discountAmount) }));
+      const eigene = positionen
+        .filter((p) => p.invoiceId === r.id)
+        .map((p) => ({ ...p, ...arbeitskostenFelder(p), discount: discountFromColumns(p.discountPercent, p.discountAmount) }));
       const arbeitskosten = arbeitskostenAnteil(eigene, r.priceMode, discountFromColumns(r.discountPercent, r.discountAmount));
       return { number: r.number ?? "", issueDate: r.issueDate, ...(arbeitskosten !== null ? { arbeitskosten } : {}) };
     });

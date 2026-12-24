@@ -1,4 +1,15 @@
-import { computeInvoice, documentDiscountProblem, formatEuro, lineAmount, lineDiscountProblem, outgoingTaxIssues, treatmentIssues, UNITS } from "@haben/core";
+import {
+  arbeitsanteilProblem,
+  arbeitskostenImBeleg,
+  computeInvoice,
+  documentDiscountProblem,
+  formatEuro,
+  lineAmount,
+  lineDiscountProblem,
+  outgoingTaxIssues,
+  treatmentIssues,
+  UNITS,
+} from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { buildNumberedConfirmationPdf, companyFilename, type NumberedConfirmationDocument } from "@haben/dokumente";
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
@@ -65,7 +76,7 @@ function checkLines(input: DirectInput) {
   const absoluteSum = input.lines.reduce((sum, line) => sum + Math.abs(lineAmount(line.quantity, line.unitPrice)), 0);
   if (absoluteSum > 2_000_000_000) throw new OrderConfirmationError(`Die Zeilenbeträge dürfen zusammen höchstens ${formatEuro(2_000_000_000)} betragen.`);
   for (const [index, line] of input.lines.entries()) {
-    const problem = lineDiscountProblem(line);
+    const problem = lineDiscountProblem(line) ?? arbeitsanteilProblem(line);
     if (problem) throw new OrderConfirmationError(`Position ${index + 1}: ${problem}.`);
   }
   const problem = documentDiscountProblem(input.lines, input.discount);
@@ -131,7 +142,7 @@ async function directContent(tx: Tx, company: Company, standard: { kopf: string;
       taxRate: line.taxRate,
       net: lineNets[index]!,
       ...(line.discount ? { discount: line.discount } : {}),
-      ...(line.arbeitskosten ? { arbeitskosten: true } : {}),
+      ...arbeitskostenImBeleg(line),
       ...lineLayoutOf(line),
     })),
     ...(input.discount ? { discount: input.discount } : {}),

@@ -1,10 +1,17 @@
-import { type Discount, parseEuro, parseQuantity } from "@haben/core";
+import { type Arbeitsanteil, type Discount, parseEuro, parseQuantity } from "@haben/core";
 import type { ReactNode } from "react";
-import { emptyLine, type LineState, nullPosition, type PositionsFeld, type PositionsKostenstellen, toLineState } from "../lib/editor-lines.ts";
+import {
+  emptyLine,
+  type LineState,
+  nullPosition,
+  parseArbeitskosten,
+  type PositionsFeld,
+  type PositionsKostenstellen,
+  toLineState,
+} from "../lib/editor-lines.ts";
 import type { RabattHinweis } from "../lib/serien-artikel.ts";
-import { LineArbeitskosten } from "./ArbeitskostenField.tsx";
+import { ArbeitskostenZelle } from "./ArbeitskostenField.tsx";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
-import { Field } from "./Field.tsx";
 import { LineZahlen } from "./InvoiceEditorLineRow.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
 import { ItemNumberField, LineNameField } from "./LineFields.tsx";
@@ -29,6 +36,8 @@ export type RecurringLine = PositionsKostenstellen & {
   taxRate: Rate;
   /** § 35a EStG (#712); fehlt bei Vorlagen von vor dem Feld */
   arbeitskosten?: boolean;
+  /** Teil davon (#3620); fehlt bei Vorlagen von vor dem Feld */
+  arbeitsanteil?: Arbeitsanteil | null;
   /** Überschrift, Textzeile (#1210), Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084); fehlen bei Vorlagen von vor den Feldern */
   heading?: string;
   textAfter?: string;
@@ -44,6 +53,7 @@ export const newLine = (last: LineState | undefined): LineState => emptyLine(las
 export type ParsedLine = RecurringLine & {
   itemNumber: string;
   arbeitskosten: boolean;
+  arbeitsanteil: Arbeitsanteil | null;
   heading: string;
   textAfter: string;
   subtotalAfter: boolean;
@@ -56,6 +66,7 @@ export type ParsedLine = RecurringLine & {
 export function parseLine(line: LineState, special: boolean): ParsedLine {
   const quantity = parseQuantity(line.quantity);
   const unitPrice = parseEuro(line.unitPrice);
+  const { fehler: anteilFehler, ...kosten } = parseArbeitskosten(line);
   return {
     description: line.description.trim(),
     detail: line.detail.trim(),
@@ -64,14 +75,14 @@ export function parseLine(line: LineState, special: boolean): ParsedLine {
     unit: line.unit,
     unitPrice: unitPrice ?? 0,
     taxRate: special ? (0 as Rate) : line.taxRate,
-    arbeitskosten: line.arbeitskosten,
+    ...kosten,
     heading: line.heading?.trim() ?? "",
     textAfter: line.textAfter?.trim() ?? "",
     subtotalAfter: line.subtotalAfter,
     hidePrice: line.hidePrice,
     ...(line.kost1Id === undefined ? {} : { kost1Id: line.kost1Id }),
     ...(line.kost2Id === undefined ? {} : { kost2Id: line.kost2Id }),
-    valid: quantity !== null && quantity > 0 && unitPrice !== null && line.description.trim() !== "",
+    valid: quantity !== null && quantity > 0 && unitPrice !== null && line.description.trim() !== "" && anteilFehler === null,
   };
 }
 
@@ -153,13 +164,7 @@ export function RecurringLineRow(props: RowProps) {
             onInput={(description) => update({ description })}
             onPick={catalog.onPick}
           />
-          {props.arbeitskosten && (
-            <Field className="line-cell" label="§ 35a EStG">
-              {(control) => (
-                <LineArbeitskosten control={control} nummer={nummer} value={line.arbeitskosten} onChange={(arbeitskosten) => update({ arbeitskosten })} />
-              )}
-            </Field>
-          )}
+          {props.arbeitskosten && <ArbeitskostenZelle nummer={nummer} line={line} error={meldung("arbeitsanteil")} onChange={update} />}
           <div className="line-unter-name">
             <LineDetailField lineNumber={nummer} value={line.detail} onChange={(detail) => update({ detail })} />
           </div>

@@ -1,4 +1,5 @@
 import {
+  arbeitskostenFelder,
   addDays,
   countsInTotal,
   discountFromColumns,
@@ -214,6 +215,20 @@ function abschlagPosition(
   };
 }
 
+/** Position eines Angebots für die Rechnung daraus und für seine Kopie */
+const uebernommenePosition = (line: QuoteLine) => ({
+  description: line.description,
+  detail: line.detail,
+  itemNumber: line.itemNumber,
+  quantity: line.quantity,
+  unit: line.unit as UnitLabel,
+  unitPrice: line.unitPrice,
+  taxRate: line.taxRate as 1900 | 700 | 0,
+  ...lineDiscountOf(line),
+  ...arbeitskostenFelder(line),
+  ...lineLayout(line),
+});
+
 /**
  * Rechnungsentwurf aus dem Angebot: Kunde, Positionen, Leistungszeitraum und Umsatzsteuer übernommen,
  * Datum heute, Zahlungsziel, Skonto und Format wie bei neuen Rechnungen. Das Angebot gilt damit als angenommen.
@@ -269,21 +284,7 @@ export async function quoteToInvoice(
     // Die Person des Angebots geht in die Rechnung über, solange sie noch aktiv ist; sonst wählt man in der Rechnung neu
     const contactPersonId =
       locked.contactPersonId && (await contactPersonProblem(tx, locked.contactId, locked.contactPersonId)) === null ? locked.contactPersonId : null;
-    const invoiceLines: DraftInput["lines"] = [
-      ...lines.map((line) => ({
-        description: line.description,
-        detail: line.detail,
-        itemNumber: line.itemNumber,
-        quantity: line.quantity,
-        unit: line.unit as UnitLabel,
-        unitPrice: line.unitPrice,
-        taxRate: line.taxRate as 1900 | 700 | 0,
-        ...lineDiscountOf(line),
-        arbeitskosten: line.arbeitskosten,
-        ...lineLayout(line),
-      })),
-      ...(options.extraLines ?? []),
-    ];
+    const invoiceLines: DraftInput["lines"] = [...lines.map(uebernommenePosition), ...(options.extraLines ?? [])];
     // Zusatzzeilen der API (#2432) wie draftSchema prüfen (höchstens 200 Positionen, Gesamtrabatt); ohne sie hat finalizeQuote schon geprüft
     if (options.extraLines?.length && variant !== "abschlag") {
       if (invoiceLines.length > 200) throw new InvoiceError("Höchstens 200 Positionen je Rechnung, mit den Positionen des Angebots.");
@@ -366,19 +367,7 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
-    lines: lines.map((line) => ({
-      description: line.description,
-      detail: line.detail,
-      itemNumber: line.itemNumber,
-      quantity: line.quantity,
-      unit: line.unit as UnitLabel,
-      unitPrice: line.unitPrice,
-      taxRate: line.taxRate as 1900 | 700 | 0,
-      kind: line.kind,
-      ...lineDiscountOf(line),
-      arbeitskosten: line.arbeitskosten,
-      ...lineLayout(line),
-    })),
+    lines: lines.map((line) => ({ ...uebernommenePosition(line), kind: line.kind })),
   };
   const parsed = quoteDraftSchema.parse(input);
   return withActor(actor, async (tx) => {

@@ -1,6 +1,6 @@
 import { parseEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
-import { emptyLine, insertCatalogLine, lineWithArticle, type LineState, type ParsedLine } from "../lib/editor-lines.ts";
+import { emptyLine, insertCatalogLine, lineWithArticle, type LineState, parseArbeitskosten, type ParsedLine } from "../lib/editor-lines.ts";
 import { saveArticle } from "../server/functions/articles.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { InvoiceEditorFigures } from "./use-invoice-editor-figures.ts";
@@ -23,6 +23,7 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
   /** Neuer Artikel aus der Trefferliste: vorgefüllt mit dem getippten Text und dem, was in der Position schon steht */
   function openNewArticle(line: LineState, description: string) {
     const price = parseEuro(line.unitPrice);
+    const { arbeitskosten, arbeitsanteil } = parseArbeitskosten(line);
     setNewArticle({
       lineKey: line.key,
       prefill: {
@@ -32,7 +33,8 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
         unit: line.unit,
         taxRate: fixedRate === null ? line.taxRate : 1900,
         priceIncludesTax: grossPrices,
-        arbeitskosten: line.arbeitskosten,
+        arbeitskosten,
+        arbeitsanteil,
         ...(price === null ? {} : { unitPrice: price }),
       },
     });
@@ -53,6 +55,7 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
             taxRate: p.taxRate,
             priceIncludesTax: grossPrices,
             arbeitskosten: p.arbeitskosten,
+            arbeitsanteil: p.arbeitsanteil,
           },
         },
       });

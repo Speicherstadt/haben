@@ -8,6 +8,7 @@ import {
   planTemplateSchema,
   withDunningSalutation,
   keineKontaktVorgabe,
+  discountFromColumns,
 } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -112,12 +113,17 @@ export async function einheitenUebernehmen(tx: Tx, units: readonly unknown[]): P
   }
 }
 
+/** Die Datei führt den Arbeitsanteil (#3620) in seinen zwei Spalten; Dateien vor Version 39 haben sie nicht */
+const arbeitsanteilAusDatei = z
+  .object({ arbeitsanteilProzent: z.number().nullable().default(null), arbeitsanteilBetrag: z.number().nullable().default(null) })
+  .transform(({ arbeitsanteilProzent, arbeitsanteilBetrag }) => discountFromColumns(arbeitsanteilProzent, arbeitsanteilBetrag));
+
 const herkunftSevdesk = z.object({ sevdeskId: z.string().max(100).nullable() });
 
 export async function artikelUebernehmen(tx: Tx, articles: readonly unknown[]): Promise<void> {
   for (const raw of articles) {
     const bezeichnung = `Artikel ${genannt(raw, "description")}`;
-    const input = geprueft(articleInputSchema, raw, bezeichnung);
+    const input = geprueft(articleInputSchema, { ...(raw as object), arbeitsanteil: geprueft(arbeitsanteilAusDatei, raw, bezeichnung) }, bezeichnung);
     const { sevdeskId, archivedAt } = geprueft(herkunftSevdesk.extend(archiviert.shape), raw, bezeichnung);
     const created = await mitBezeichnung(bezeichnung, () => insertArticle(tx, input));
     if (sevdeskId || archivedAt) {

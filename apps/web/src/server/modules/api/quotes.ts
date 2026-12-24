@@ -1,4 +1,4 @@
-import { mitFestemSatz } from "@haben/core";
+import { arbeitskostenFelder, mitFestemSatz } from "@haben/core";
 import type { z } from "zod";
 import {
   createQuoteDraft,
@@ -83,11 +83,11 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, baseUrl: stri
         taxRate,
         net,
         kind,
-        arbeitskosten,
         heading,
         textAfter,
         subtotalAfter,
         hidePrice,
+        ...kosten
       }) => ({
         position,
         description,
@@ -99,7 +99,7 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, baseUrl: stri
         taxRate,
         net,
         kind,
-        arbeitskosten,
+        ...arbeitskostenFelder(kosten),
         heading,
         textAfter: textAfter ?? "",
         subtotalAfter,

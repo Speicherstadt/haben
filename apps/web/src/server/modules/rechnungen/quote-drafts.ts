@@ -1,4 +1,4 @@
-import { addDays, discountColumns, QUOTE_VALID_DAYS, type PriceMode, type TaxTreatment, type UnitLabel } from "@haben/core";
+import { arbeitsanteilColumns, addDays, discountColumns, QUOTE_VALID_DAYS, type PriceMode, type TaxTreatment, type UnitLabel } from "@haben/core";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { contactPersonProblem, contactRoleProblem, loadCompany, standardTexte } from "../stammdaten/index.ts";
@@ -39,6 +39,7 @@ function lineRows(quoteId: string, input: QuoteDraftInput) {
     ...discountColumns(line.discount),
     kind: line.kind ?? null,
     arbeitskosten: line.arbeitskosten ?? false,
+    ...arbeitsanteilColumns(line.arbeitsanteil),
     ...lineLayout(line),
   }));
 }

@@ -1,6 +1,6 @@
 import { inCents, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
 import { z } from "zod";
-import { externalReferenceSchema, quoteDraftSchema } from "../rechnungen/index.ts";
+import { arbeitsanteilIssues, externalReferenceSchema, quoteDraftSchema } from "../rechnungen/index.ts";
 import { CENTS, invoiceSchema, isoDate, lineInputSchema, optional, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
 
 /*
@@ -62,7 +62,7 @@ const quoteDraftApiFields = {
     .describe(
       "Währung des Angebots als ISO-4217-Code, z. B. CHF, Vorgabe EUR; Beträge und Zahlungsplan in dieser Währung. Das Angebot trägt keinen Kurs, die Rechnung daraus nimmt den USt-Umrechnungskurs des Leistungsmonats. In Fremdwährung nimmt es einen Zahlungsplan nur ohne deutsche Umsatzsteuer an",
     ),
-  lines: z.array(quoteLineInputSchema).min(1, "Mindestens eine Position").max(200),
+  lines: z.array(quoteLineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues),
 };
 
 export const quoteDraftCreateSchema = z

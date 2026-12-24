@@ -579,7 +579,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       });
     });
 
-    it("liest und schreibt den Arbeitsanteil je Position und am Artikel und lehnt einen unpassenden mit 422 ab (#3620)", async () => {
+    it("liest und schreibt den Arbeitsanteil je Position und am Artikel und lehnt einen unpassenden ab (#3620)", async () => {
       const t = await token(["rechnungen:entwuerfe", "artikel:schreiben"]);
       const anteil = { kind: "betrag", value: 2_400 };
       const teils = {
@@ -596,8 +596,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(invoice.lines.map((l) => l.arbeitsanteil)).toEqual([anteil, null]);
       const patched = schemas.invoiceSchema.parse((await call(t, "PATCH", `/rechnungen/${invoice.id}`, { note: "Danke" })).json);
       expect(patched.lines.map((l) => l.arbeitsanteil)).toEqual([anteil, null]);
-      expect((await call(t, "POST", "/rechnungen", draft({ lines: [{ ...teils, unitPrice: 2_399 }] }))).status).toBe(422);
-      expect((await call(t, "POST", "/rechnungen", draft({ lines: [{ ...teils, arbeitskosten: false }] }))).status).toBe(422);
+      expect((await call(t, "POST", "/rechnungen", draft({ lines: [{ ...teils, unitPrice: 2_399 }] }))).status).toBe(400);
+      expect((await call(t, "POST", "/rechnungen", draft({ lines: [{ ...teils, arbeitskosten: false }] }))).status).toBe(400);
 
       const artikel = { description: "Rauchwarnmelder", unit: "Stk.", unitPrice: 4_000, taxRate: 1900, arbeitskosten: true, arbeitsanteil: anteil };
       const angelegt = await call(t, "POST", "/artikel", artikel);

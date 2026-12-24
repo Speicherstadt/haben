@@ -4082,6 +4082,13 @@
       "when": 1798070218392,
       "tag": "0582_erste_meldungen",
       "breakpoints": true
+    },
+    {
+      "idx": 583,
+      "version": "7",
+      "when": 1798091783955,
+      "tag": "0583_arbeitsanteil",
+      "breakpoints": true
     }
   ]
 }

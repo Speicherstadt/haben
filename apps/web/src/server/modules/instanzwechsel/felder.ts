@@ -173,6 +173,8 @@ export const FELDER = {
       "taxRate",
       "priceIncludesTax",
       "arbeitskosten",
+      "arbeitsanteilProzent",
+      "arbeitsanteilBetrag",
       "note",
       "sevdeskId",
       "archivedAt",

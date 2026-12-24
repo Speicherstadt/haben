@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatCurrency, formatQuantityWithUnit } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Accordion, useAbschnitteHalten } from "../../../components/Accordion.tsx";
@@ -92,6 +93,10 @@ export function QuotePositions({ quote }: { quote: NonNullable<NewConfirmation["
 
 /** Positionen der direkten Bestätigung, gebaut wie in Rechnung und Serie (LinesCard) */
 export function ConfirmationLines({ form, direct }: { form: ConfirmationFormState; direct: NonNullable<NewConfirmation["direct"]> }) {
+  // Kennzeichen und Arbeitsanteil bringt der Artikel mit. Einmal gezeigt, bleibt die Auswahl stehen, auch auf „Material“.
+  const gekennzeichnet = form.lines.some((line) => line.arbeitskosten);
+  const [mitKosten, setMitKosten] = useState(gekennzeichnet);
+  if (gekennzeichnet && !mitKosten) setMitKosten(true);
   return (
     <LinesCard
       duplizieren
@@ -112,7 +117,7 @@ export function ConfirmationLines({ form, direct }: { form: ConfirmationFormStat
         platzhalter: BESTAETIGUNG_PLATZHALTER,
         platzhalterNamen: BELEG_NAMEN,
       }}
-      arbeitskosten={false}
+      arbeitskosten={mitKosten}
       summe="Gesamtbetrag"
     />
   );

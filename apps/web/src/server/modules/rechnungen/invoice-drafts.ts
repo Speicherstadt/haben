@@ -1,4 +1,6 @@
 import {
+  arbeitsanteilColumns,
+  arbeitskostenFelder,
   computeInvoice,
   discountColumns,
   discountFromColumns,
@@ -65,6 +67,7 @@ function lineRows(invoiceId: string, lines: LineInput[], lineNets: number[], wit
     kost2Id: line.kost2Id ?? null,
     ...discountColumns(line.discount),
     arbeitskosten: line.arbeitskosten ?? false,
+    ...arbeitsanteilColumns(line.arbeitsanteil),
     ...lineLayout(line),
     // Nur eine Rechnung zur Bestätigung behält den Bezug; Kopie, Storno und Korrektur übernehmen die Zeile ohne ihn
     confirmationPosition: withConfirmation ? (line.confirmationPosition ?? null) : null,
@@ -92,7 +95,7 @@ export const lineInputOf = (line: InvoiceLine): LineInput => ({
   kost1Id: line.kost1Id,
   kost2Id: line.kost2Id,
   discount: discountFromColumns(line.discountPercent, line.discountAmount),
-  arbeitskosten: line.arbeitskosten,
+  ...arbeitskostenFelder(line),
   ...lineLayout(line),
   confirmationPosition: line.confirmationPosition,
 });

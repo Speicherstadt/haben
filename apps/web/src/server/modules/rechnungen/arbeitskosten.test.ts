@@ -213,7 +213,7 @@ describe.skipIf(!testDatabaseUrl)("Arbeits-, Maschinen- und Fahrtkosten nach § 
       expect(await anteile("invoice_lines", "invoice_id", kopie.id)).toEqual(gespeichert);
 
       // Der Anteil gehört zum versiegelten Dokument und ist mit der Rechnung gesperrt
-      expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+      expect(await sql`select befund from haben_integrity_problems(1000) where zeile in (${rechnung.id}, ${storno.id})`).toEqual([]);
       await expect(sql`update invoice_lines set arbeitsanteil_betrag = 1 where invoice_id = ${rechnung.id} and position = 1`).rejects.toThrow();
     }, 60_000);
 

@@ -1,5 +1,7 @@
 // Positionen im Editor von Rechnung und Angebot: Eingabestand je Zeile und seine Prüfung (InvoiceEditor.tsx)
 import {
+  type Arbeitsanteil,
+  arbeitsanteilProblem,
   convertPrice,
   DISCOUNT_AMOUNT_MAX,
   type Cents,
@@ -42,6 +44,8 @@ export interface LineState extends PositionsKostenstellen {
   kind: QuoteLineKind | null;
   /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712), aus dem Artikel vorbelegt */
   arbeitskosten: boolean;
+  /** Teil davon wie eingegeben, „60 %“ oder „24,00“ je Einheit (#3620); null = die ganze Position, "" = Feld offen und noch leer */
+  arbeitsanteil: string | null;
   /** Überschrift über der Position (#2084); null = keine, "" = Feld offen und noch leer */
   heading: string | null;
   /** Textzeile nach der Position (#1210); null = keine, "" = Feld offen und noch leer */
@@ -73,6 +77,12 @@ export function articleDiscount(
   return { discountPerUnit, discount: discountForQuantity(quantity, discountPerUnit) };
 }
 
+/** Vorgabe des Artikels fürs Feld; ein Betrag wechselt die Preisart wie der Einzelpreis */
+function articleArbeitsanteil({ arbeitsanteil, taxRate }: ArticleOption, from: PriceMode, to: PriceMode): string | null {
+  if (!arbeitsanteil) return null;
+  return discountInput(arbeitsanteil.kind === "betrag" ? { kind: "betrag", value: convertPrice(arbeitsanteil.value, taxRate, from, to) } : arbeitsanteil);
+}
+
 /** Beide Wege in den Katalog übernehmen die Werte nur beim Einfügen. Ohne Umsatzsteuer bleibt die Preisart des Artikels. */
 export function lineWithArticle(
   line: LineState,
@@ -93,6 +103,7 @@ export function lineWithArticle(
     unitPrice: formatDecimal(convertPrice(article.unitPrice, article.taxRate, from, mode ?? from)),
     taxRate: fixedRate ?? (article.taxRate as LineState["taxRate"]),
     arbeitskosten: article.arbeitskosten,
+    arbeitsanteil: articleArbeitsanteil(article, from, mode ?? from),
     ...articleDiscount(article, contactId, line.quantity, mode),
   };
 }
@@ -197,6 +208,7 @@ export function toLineState(line: EditorLine): LineState {
     discount: discountInput(line.discount),
     kind: line.kind ?? null,
     arbeitskosten: line.arbeitskosten ?? false,
+    arbeitsanteil: line.arbeitsanteil ? discountInput(line.arbeitsanteil) : null,
     heading: line.heading ? line.heading : null,
     textAfter: line.textAfter ? line.textAfter : null,
     subtotalAfter: line.subtotalAfter ?? false,
@@ -218,6 +230,7 @@ export const emptyLine = (unit: string, taxRate: 1900 | 700 | 0): LineState => (
   discount: "",
   kind: null,
   arbeitskosten: false,
+  arbeitsanteil: null,
   heading: null,
   textAfter: null,
   subtotalAfter: false,
@@ -231,6 +244,7 @@ export type ParsedLine = InvoiceLineInput &
     discount: Discount | null;
     kind: QuoteLineKind | null;
     arbeitskosten: boolean;
+    arbeitsanteil: Arbeitsanteil | null;
     heading: string;
     textAfter: string;
     subtotalAfter: boolean;
@@ -246,10 +260,24 @@ export function parseEditorDiscount(text: string, negative: boolean) {
   return negative && discount !== "ungültig" ? negateDiscount(discount) : discount;
 }
 
+/** Kennzeichen und Arbeitsanteil einer Position; ohne „Teils Arbeit“ gilt der Text im Feld nicht. fehler: was am Feld zu melden ist */
+export function parseArbeitskosten({ arbeitskosten, arbeitsanteil: text, unitPrice }: Pick<LineState, "arbeitskosten" | "arbeitsanteil" | "unitPrice">) {
+  if (!arbeitskosten || text === null) return { arbeitskosten, arbeitsanteil: null, fehler: null };
+  // Liest sich wie ein Rabatt: „60 %“ oder „24,00“
+  const anteil = parseDiscount(text);
+  if (anteil === null) return { arbeitskosten, arbeitsanteil: null, fehler: "Arbeitsanteil fehlt." };
+  if (anteil === "ungültig") return { arbeitskosten, arbeitsanteil: null, fehler: "Arbeitsanteil muss ein Prozentsatz bis 100 % oder ein Betrag sein." };
+  const preis = parseEuro(unitPrice);
+  // Ohne lesbaren Einzelpreis meldet nur dessen Feld etwas
+  const problem = preis === null ? null : arbeitsanteilProblem({ unitPrice: preis, arbeitskosten, arbeitsanteil: anteil });
+  return { arbeitskosten, arbeitsanteil: anteil, fehler: problem && `${problem}.` };
+}
+
 export function parseLine(line: LineState): ParsedLine {
   const quantity = parseQuantity(line.quantity);
   const unitPrice = parseEuro(line.unitPrice);
   const discount = parseEditorDiscount(line.discount, (unitPrice ?? 0) < 0);
+  const { fehler: anteilFehler, ...kosten } = parseArbeitskosten(line);
   const parsed = {
     description: line.description.trim(),
     detail: line.detail.trim(),
@@ -262,7 +290,7 @@ export function parseLine(line: LineState): ParsedLine {
     ...(line.kost2Id === undefined ? {} : { kost2Id: line.kost2Id }),
     discount: discount === "ungültig" ? null : discount,
     kind: line.kind,
-    arbeitskosten: line.arbeitskosten,
+    ...kosten,
     heading: line.heading?.trim() ?? "",
     textAfter: line.textAfter?.trim() ?? "",
     subtotalAfter: line.subtotalAfter,
@@ -273,19 +301,21 @@ export function parseLine(line: LineState): ParsedLine {
   return {
     ...parsed,
     discountError,
-    valid: quantity !== null && quantity > 0 && unitPrice !== null && line.description.trim() !== "" && !discountError,
+    valid: quantity !== null && quantity > 0 && unitPrice !== null && line.description.trim() !== "" && !discountError && anteilFehler === null,
   };
 }
 
 /** Felder einer Position mit eigener Prüfung, in der Reihenfolge der Tabelle */
-export const POSITIONS_FELDER = ["bezeichnung", "menge", "einzelpreis", "rabatt"] as const;
+export const POSITIONS_FELDER = ["bezeichnung", "arbeitsanteil", "menge", "einzelpreis", "rabatt"] as const;
 export type PositionsFeld = (typeof POSITIONS_FELDER)[number];
 
 /** Schlüssel eines Felds der Position für useSubmitCheck */
 export const positionsSchluessel = (key: number, feld: PositionsFeld) => `pos-${key}-${feld}`;
 
-/** Was die Fehler einer Position braucht; ohne Rabatt (Serienrechnung) bleibt sein Fehler null */
-type PositionsEingabe = Pick<LineState, "description" | "quantity" | "unitPrice"> & { discount?: string };
+/** Was die Fehler einer Position braucht; ohne Rabatt (Serienrechnung) und ohne Arbeitsanteil bleibt deren Fehler null */
+type PositionsEingabe = Pick<LineState, "description" | "quantity" | "unitPrice"> & { discount?: string } & Partial<
+    Pick<LineState, "arbeitskosten" | "arbeitsanteil">
+  >;
 
 // Meldungen nennen das Feld mit dem Namen über ihm und sagen knapp, was fehlt oder nicht stimmt; ohne Anrede und ohne
 // Beispiel, die Felder zeigen die Form schon (#355)
@@ -331,6 +361,7 @@ function rabattFehler(line: PositionsEingabe & { discount: string }): string | n
 export function positionsFehler(line: PositionsEingabe): Record<PositionsFeld, string | null> {
   return {
     bezeichnung: bezeichnungFehler(line.description),
+    arbeitsanteil: parseArbeitskosten({ arbeitskosten: false, arbeitsanteil: null, ...line }).fehler,
     menge: mengeFehler(line.quantity),
     einzelpreis: einzelpreisFehler(line.unitPrice),
     rabatt: line.discount === undefined ? null : rabattFehler({ ...line, discount: line.discount }),
