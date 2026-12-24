@@ -141,7 +141,9 @@ async function zurBank(bank: string, ab?: string) {
 /** Klickt auf der Seite der Bank und wartet, bis sie zu Haben zurückgeleitet hat */
 async function beiDerBank(wahl: "Freigeben" | "Ablehnen", ergebnis: "ok" | "fehler") {
   await page.getByRole("link", { name: wahl }).click();
-  await page.waitForURL(new RegExp(`/bank\\?.*abruf=${ergebnis}`));
+  await page.waitForURL(/\/bank\?.*abruf=/);
+  // Bei einem anderen Ergebnis steht der Grund in der Adresse
+  expect(page.url()).toContain(`abruf=${ergebnis}`);
 }
 
 /** Das Menü `⋯` bietet weder einen Abruf noch einen Dateiimport an; andere Punkte dürfen dazukommen */
@@ -198,6 +200,9 @@ test("Lehnt die Bank die Freigabe ab, steht der Grund an der Verbindung, und Hab
 test("Freigabe mit Rückleitung: legt das Konto an und holt ab dem gewählten Tag alle gebuchten Umsätze", async () => {
   api.anfragen.length = 0;
   await zurBank("Testbank", AB);
+  // Eine Rückleitung mit fremdem `state` nimmt Haben nicht an, und sie verbraucht die eigene nicht
+  const fremd = await page.request.get(`/api/bank/callback?${new URLSearchParams({ state: "fremd", code: "fremd" })}`, { maxRedirects: 0 });
+  expect(new URL(fremd.headers().location!, page.url()).searchParams.get("meldung")).toContain("Unbekannte, abgelaufene oder schon verwendete Freigabe.");
   await beiDerBank("Freigeben", "ok");
   await expect(meldung("Testbank verbunden, 3 neue Umsätze. Neu angelegt: Testbank Girokonto …9890.")).toBeVisible();
   // Vier Umsätze liegen im Zeitraum, einer davon ist nur vorgemerkt
@@ -307,6 +312,10 @@ for (const { ort, oeffnen, knopf } of [
 
 test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach geht der Abruf weiter, ohne etwas doppelt anzulegen", async () => {
   const bisherige = api.sitzungen().find((s) => s.bank === "Testbank")!;
+  // Der letzte Abruf liegt drei Tage zurück: Von heute aus gerechnet begänne der nächste sonst am selben Tag
+  await mitDatenbank(
+    (sql) => sql`update bank_connections set accounts = jsonb_set(accounts, '{0,syncedTo}', to_jsonb(${tag(-3)}::text)) where aspsp_name = 'Testbank'`,
+  );
   api.widerrufen("Testbank");
   await bankseite("Testbank Girokonto …9890");
   const abgelehnt = "Abruf fehlgeschlagen: Zugriff abgelehnt: Session is expired. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.";
@@ -315,6 +324,9 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   await zuVerbindungen();
   await expect(zeile("Testbank Girokonto …9890").locator(".spalte-status")).toHaveText("Abgelaufen");
   await expect(zeile("Testbank Girokonto …9890").getByRole("button", { name: "Testbank Girokonto …9890 jetzt abrufen" })).toBeDisabled();
+  // „Alle abrufen“ lässt die abgelaufene Verbindung aus; sie käme nach der Zweitbank, und ihre Ablehnung ersetzte deren Meldung
+  await mitServerAufrufen(page, () => page.getByRole("button", { name: "Alle abrufen" }).click());
+  await expect(meldung("Zweitbank: 0 neue Umsätze.")).toBeVisible();
 
   await bankseite("Testbank Girokonto …9890");
   const hinweis = page.locator(".konto-hinweis");
@@ -326,7 +338,7 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   await beiDerBank("Freigeben", "ok");
   await expect(meldung("Testbank verbunden, 1 neue Umsätze.")).toBeVisible();
   // Ab dem Stand des letzten Abrufs, nicht ab dem ersten Tag; das Konto hat in der neuen Sitzung eine andere Kennung
-  expect(api.anfragen).toEqual(["POST /auth", "POST /sessions", "DELETE /sessions Testbank", ...abrufVon("giro", tag(-7), 2)]);
+  expect(api.anfragen).toEqual(["POST /auth", "POST /sessions", "DELETE /sessions Testbank", ...abrufVon("giro", tag(-10), 2)]);
   expect(api.sitzungen().map((s) => s.id)).not.toContain(bisherige.id);
   expect(await umsaetzeInHaben(GIRO)).toEqual(gebucht(MIETE, RECHNUNG, OHNE_REFERENZ, neu, VORGEMERKT));
   await zuVerbindungen();
