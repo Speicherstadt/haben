@@ -92,7 +92,7 @@ test("Laptop: angeheftet folgt das Blatt dem Formular, bleibt ohne Termin stehen
     await expect(blatt(page)).toContainText("Pflege Juni 2099");
     // Die Vorschau hat nichts angelegt, und der Termin steht noch aus
     await expect(page.getByText("Noch keine. Die erste entsteht am 30.06.2099.")).toBeVisible();
-    await expect(termin).toHaveValue(JUNI);
+    await expect(termin).toHaveValue("30.06.2099");
     // Am schmalsten Handy stehen Vorschau, Speichern und ⋯ in einer Zeile
     await page.setViewportSize({ width: 320, height: 640 });
     const knoepfe = page.locator(".main > .page-head .editor-actions").getByRole("button").filter({ visible: true });
