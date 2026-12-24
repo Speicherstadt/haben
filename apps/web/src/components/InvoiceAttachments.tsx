@@ -276,7 +276,7 @@ function AnhangListe({
 function Meldungen({ messages }: { messages: Message[] }) {
   if (messages.length === 0) return null;
   return (
-    <ul className="upload-messages" role="status">
+    <ul className="upload-messages" aria-live="polite">
       {messages.map((m, i) => (
         <li key={i} className={`banner banner-${m.tone}`}>
           {m.text}
