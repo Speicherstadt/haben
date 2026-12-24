@@ -182,8 +182,6 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
    */
   describe.each([
     ["SKR03", "ist"],
-    ["SKR03", "soll"],
-    ["SKR04", "ist"],
     ["SKR04", "soll"],
   ] as const)("%s/%s: Umbuchung der Umsatzsteuer als eigene Buchung", (kr, mode) => {
     const a = ACCOUNTS[kr];

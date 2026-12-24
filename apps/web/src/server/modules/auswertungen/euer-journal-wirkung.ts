@@ -38,10 +38,10 @@ export interface Ziel {
 }
 
 /**
- * Ob die Steuerkonten einer importierten Buchung zählen wie bei einer Zahlung: wenn Geld fließt oder wenn sie zwischen Steuerkonten
- * umbucht, etwa die Kanzlei von „nicht fällig“ (SKR03 1760, SKR04 3810) auf „Umsatzsteuer 19 %“ (1776, 3806). Dann zählen beide
- * Seiten und heben sich auf, denn die Steuer steht schon mit der Zahlung in der EÜR (§ 11 Abs. 1 Satz 1 EStG, Anleitung zur Anlage
- * EÜR 2026, Zeile 17). Sonst zählte nur das Konto, das Haben auch selbst bebucht, und die Steuer damit doppelt.
+ * Ob die Steuerkonten einer importierten Buchung zählen wie bei einer Zahlung: wenn Geld fließt oder wenn in Soll und Haben je ein
+ * Konto steht, das bei einer Zahlung als Steuer zählt, etwa bei der Umbuchung von „nicht fällig“ (SKR03 1760, SKR04 3810) auf
+ * „Umsatzsteuer 19 %“ (1776, 3806). Dann zählen beide Seiten und heben sich auf, denn die Steuer steht schon mit der Zahlung in der
+ * EÜR (§ 11 Abs. 1 Satz 1 EStG, Anleitung zur Anlage EÜR 2026, Zeile 17). Sonst zählte nur 1776/3806 und die Steuer damit doppelt.
  */
 const steuerWieBeiZahlung = ({ kontenrahmen: kr, zeilen }: Buchung): boolean => {
   const geld = zeilen.reduce((saldo, z) => saldo + (istImportGeldkonto(kr, z.account) ? z.debit - z.credit : 0), 0);
