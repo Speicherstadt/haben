@@ -89,6 +89,12 @@ describe("Vorschau in der Vorlage", () => {
     expect(blatt.props).toEqual([]);
   });
 
+  it("setzt am Tag von „Letzte Rechnung bis“ noch das Blatt, denn der Lauf legt die Rechnung noch an", () => {
+    const html = formular(vorlage({ endDate: "2026-12-31" }));
+    expect(html).toContain("data-blatt");
+    expect(html).not.toContain("entsteht keine Rechnung mehr");
+  });
+
   it("nennt über dem Blatt den Termin, solange er stimmt", () => {
     expect(formular(vorlage())).toContain("Rechnung am 31.12.2026");
     expect(formular(vorlage({ nextDate: "" }))).toMatch(/>Nächste Rechnung</);
