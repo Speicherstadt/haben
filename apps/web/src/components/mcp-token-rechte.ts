@@ -340,9 +340,7 @@ export function rechteZaehlerText(anzahl: number): string {
 }
 
 const KURZ_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
-  [MCP_SCOPE, "KI-Assistent (MCP)"],
-  ["haben:entwuerfe", "KI-Assistent (MCP): Entwürfe"],
-  ...REST_BEREICHE.flatMap((bereich) =>
+  ...[MCP_BEREICH, ...REST_BEREICHE].flatMap((bereich) =>
     bereich.stufen
       .filter((stufe): stufe is BereichStufe & { value: TokenScope } => stufe.value !== "aus")
       .map((stufe): [string, string] => [stufe.value, `${bereich.kurz ?? bereich.label}: ${stufe.label}`]),
@@ -353,4 +351,13 @@ const KURZ_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
 /** Kompakte Darstellung eines Rechts in der Liste bestehender Tokens ohne wiederholtes „API:“ */
 export function kurzLabelFuerScope(scope: string): string {
   return KURZ_LABELS.get(scope) ?? scope;
+}
+
+/** Rechte eines Tokens in einer Zeile. Eine OAuth-Verbindung speichert das Lesen neben dem Recht, das es einschließt; genannt wird nur dieses */
+export function rechteZeile(scopes: readonly string[]): string {
+  const mehrAlsLesen = scopes.some((scope) => scope !== MCP_SCOPE && scope.startsWith("haben:"));
+  return scopes
+    .filter((scope) => scope !== MCP_SCOPE || !mehrAlsLesen)
+    .map(kurzLabelFuerScope)
+    .join(" · ");
 }

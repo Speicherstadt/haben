@@ -995,6 +995,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 /* Fieldset als Abschnitt ohne Browser-Rahmen; die Legende ist seine Überschrift */
 .fieldset-plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .fieldset-plain > legend { padding: 0; margin-bottom: 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
+/* Neben einer Warnung, die schwerer wiegen muss (Zustimmungsseite für KI-Assistenten) */
+.fieldset-plain > .legende-leise { font-weight: 500; }
 /* Wiederholte Gruppe in einem Formular (Anteilseigner, Vertrag): Fläche statt Trennlinie */
 .sub-group { padding: 16px; border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--ground); }
 .sub-group-title { font-size: 14px; font-weight: 500; color: var(--ink); }
@@ -1397,7 +1399,7 @@ section.elster-zu { gap: 4px; }
 /* Die Marke steht hier auf der Karte, nicht auf der Navigation: Schriftfarbe der Seite, ohne Abstände und Wachsen der Navigation */
 .auth-card .brand, .auth-card .brand:hover { color: var(--ink); padding: 0; flex: none; }
 .auth-card h1 { font-size: 24px; }
-.auth-card p { margin: 0; }
+.auth-card p { margin: 0; overflow-wrap: anywhere; }
 .auth-card ul { margin: 0; padding-left: 20px; }
 /* Betreiber der Instanz unter der Anmeldung (#949): Name, darunter die Links nebeneinander, am Handy umbrechend */
 .betreiber-anmeldung { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }

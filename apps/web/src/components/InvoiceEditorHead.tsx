@@ -97,7 +97,10 @@ function AssistantDraftBanner({ assistant }: { assistant: string }) {
   return (
     <div className="banner banner-info" role="status" id="assistant-draft">
       <Icon name="info" />
-      <span>Diesen Entwurf hat der KI-Assistent „{assistant}“ angelegt. Prüfe vor dem Festschreiben Kunde, Positionen, Preise und Texte.</span>
+      {/* Den Namen wählt der Client: bis 80 Zeichen, auch ohne Leerzeichen */}
+      <span style={{ overflowWrap: "anywhere" }}>
+        Diesen Entwurf hat der KI-Assistent „{assistant}“ angelegt. Prüfe vor dem Festschreiben Kunde, Positionen, Preise und Texte.
+      </span>
     </div>
   );
 }

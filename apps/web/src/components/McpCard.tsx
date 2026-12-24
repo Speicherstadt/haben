@@ -7,7 +7,7 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { createMcpTokenFn, reactivateMcpTokenFn, revokeMcpTokenFn, setMcpEnabledFn, type getMcpSettings } from "../server/functions/mcp.ts";
 import { Field } from "./Field.tsx";
-import { kurzLabelFuerScope } from "./mcp-token-rechte.ts";
+import { rechteZeile } from "./mcp-token-rechte.ts";
 import { TokenAnlegen, type NeuesTokenEingabe } from "./McpTokenAnlegen.tsx";
 import { Status, type StatusLook } from "./Status.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
@@ -124,14 +124,7 @@ export function McpCard({ data }: { data: Data }) {
             </p>
           ) : (
             data.tokens.map((token) => (
-              <TokenZeile
-                key={token.id}
-                token={token}
-                label={kurzLabelFuerScope}
-                busy={busy}
-                onTakeOver={() => setTakingOver(token)}
-                onRevoke={() => setRevoking(token)}
-              />
+              <TokenZeile key={token.id} token={token} busy={busy} onTakeOver={() => setTakingOver(token)} onRevoke={() => setRevoking(token)} />
             ))
           )}
           <TokenAnlegen quellen={data.quellen} busy={busy} onCreate={onCreate} />
@@ -234,19 +227,7 @@ function NeuesToken({
 
 type Token = Data["tokens"][number];
 
-function TokenZeile({
-  token,
-  label,
-  busy,
-  onTakeOver,
-  onRevoke,
-}: {
-  token: Token;
-  label: (scope: string) => string;
-  busy: boolean;
-  onTakeOver: () => void;
-  onRevoke: () => void;
-}) {
+function TokenZeile({ token, busy, onTakeOver, onRevoke }: { token: Token; busy: boolean; onTakeOver: () => void; onRevoke: () => void }) {
   return (
     <div className="history-row">
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -270,7 +251,7 @@ function TokenZeile({
         {token.status === "unbestaetigt" && (
           <span className="small muted">Gilt erst wieder, wenn der Verantwortliche sich angemeldet hat oder jemand den Token übernimmt.</span>
         )}
-        <span className="small muted">Rechte: {token.scopes.map(label).join(" · ")}</span>
+        <span className="small muted">Rechte: {rechteZeile(token.scopes)}</span>
         {token.finalizeSource && (
           <span className="small muted">
             Nur für Rechnungen der Quelle <span className="mono">{token.finalizeSource}</span>
@@ -294,12 +275,17 @@ function TokenZeile({
 
 /** Protokoll der letzten Aufrufe ohne Inhalte */
 function LetzteAufrufe({ tools, calls }: { tools: Data["tools"]; calls: Data["calls"] }) {
+  const titel = (nurLesen: boolean) =>
+    tools
+      .filter((t) => t.nurLesen === nurLesen)
+      .map((t) => t.title)
+      .join(", ");
   return (
     <section className="card" aria-labelledby="mcp-log-heading">
       <h2 id="mcp-log-heading">Letzte Aufrufe</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Welcher Zugang wann welches Werkzeug oder welchen Endpunkt der API benutzt hat, ohne Inhalte; Haben hebt das 90 Tage auf. KI-Assistenten werden
-        angeboten: {tools.map((t) => t.title).join(", ")}.
+        angeboten: {titel(true)}. Nur mit eigenem Recht: {titel(false)}.
       </p>
       {calls.length === 0 ? (
         <p className="small muted" style={{ margin: 0 }}>
