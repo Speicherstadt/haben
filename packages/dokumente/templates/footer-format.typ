@@ -41,7 +41,9 @@
 // Das breiteste Stück einer Zeile, das nicht umbrechen soll: ein Wort, mit `iban` auch eine IBAN samt „IBAN“ davor. Gemessen
 // mit den echten Leerzeichen, ein geschütztes ist in manchen Schriften schmaler. Die Wortgrenzen halten eine BIC davor und den
 // Banknamen dahinter heraus; die letzte kurze Gruppe endet auf eine Ziffer, „BIC“ gehört nicht dazu.
-#let iban-muster = regex("(?:\\bIBAN:? )?\\b[A-Z]{2}\\d{2}(?: [0-9A-Z]{4}\\b)+(?: [0-9A-Z]{0,2}\\d\\b)?")
+#let iban-muster-text = "(?:\\bIBAN:? )?\\b[A-Z]{2}\\d{2}(?: [0-9A-Z]{4}\\b)+(?: [0-9A-Z]{0,2}\\d\\b)?"
+#let iban-muster = regex(iban-muster-text)
+#let iban-mit-anhang = regex("[^ ]*(?:" + iban-muster-text + ")[^ ]*")
 #let laengstes-stueck(laeufe, run-style, iban: false) = {
   let inhalt = laeufe.map(run => run.text).join("")
   let je-zeichen = laeufe.map(run => run.text.clusters().map(_ => run)).flatten()
@@ -57,7 +59,8 @@
     stelle += zeichen.len() + 1
   }
   if iban {
-    for treffer in inhalt.matches(iban-muster) {
+    // Satzzeichen direkt an der IBAN brechen nicht ab und zählen darum mit
+    for treffer in inhalt.matches(iban-mit-anhang) {
       laengstes = calc.max(laengstes, breite(inhalt.slice(0, treffer.start).clusters().len(), treffer.text.clusters()))
     }
   }

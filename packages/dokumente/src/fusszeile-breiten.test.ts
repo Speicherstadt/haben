@@ -488,6 +488,14 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     expect(zeilen(fuss[0]!).join(" ")).toBe(`A1 IBAN ${IBAN}`);
   });
 
+  it.each(["(IBAN {iban})", "IBAN {iban}."])("misst Satzzeichen an der IBAN mit: %s", (text) => {
+    const agb = "Es gelten unsere Allgemeinen Geschäftsbedingungen, zuletzt geändert am 1. Januar 2026";
+    const eigene = [`A1\n${agb}`, `A2\n${agb}`, `A3\n${agb}`, `Z\n${text}`];
+    const fuss = spalten(rechnung(undefined, optionen(eigene)), ["A1", "A2", "A3", "Z"]);
+    pruefeSatz(fuss);
+    expect(zeilen(fuss[3]!)).toEqual(["Z", text.replace("{iban}", IBAN)]);
+  });
+
   it("trennt keine BIC, deren Anfang wie eine Vierergruppe der IBAN aussieht", () => {
     const fuss = knapp(
       [
