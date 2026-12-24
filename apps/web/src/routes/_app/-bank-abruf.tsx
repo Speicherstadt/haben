@@ -159,7 +159,8 @@ export function konflikteVon(data: Pick<Data, "sync">, kontoId: string) {
 
 /**
  * Knopf, der den Status eines Kontos löst; null ohne Status. „Klären“ öffnet den Dialog des Konflikts, „Datei importieren“
- * die Dateiauswahl für dieses Konto, „Zur Store-Verbindung“ bzw. „Zur Verbindung“ die von App Store, Google Play, Etsy oder Amazon (#2900, #3138)
+ * die Dateiauswahl für dieses Konto, „Zur Store-Verbindung“ bzw. „Zur Verbindung“ die von App Store, Google Play, Etsy oder Amazon (#2900, #3138),
+ * „Abruf einrichten“ den Abschnitt des Stores (#3940)
  */
 export function LoesungKnopf({
   karte,
@@ -169,7 +170,7 @@ export function LoesungKnopf({
   klein = false,
   beschreibung,
 }: {
-  karte: Pick<Kontokarte, "id" | "name" | "status" | "zugang">;
+  karte: Pick<Kontokarte, "id" | "name" | "status" | "zugang" | "ohneDatei" | "einrichten">;
   data: AbrufDaten;
   abruf: KontoAbruf;
   dateiFuer?: (kontoId: string) => void;
@@ -189,7 +190,8 @@ export function LoesungKnopf({
   }
   const z = karte.zugang;
   const onClick = () => {
-    if (loesung.art === "store" && z) void navigate(verbindungsZiel(z.verbindungId));
+    if (loesung.art === "einrichten" && karte.einrichten) void navigate(verbindungsZiel(karte.einrichten));
+    else if (loesung.art === "store" && z) void navigate(verbindungsZiel(z.verbindungId));
     else if (loesung.art === "datei" || !z) dateiFuer?.(karte.id);
     else if (loesung.art === "abrufen") void abruf.abrufen(z);
     else if (loesung.art === "waehlen") abruf.kontenWaehlen(z);

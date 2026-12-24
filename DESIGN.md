@@ -398,7 +398,7 @@ Eine leere Liste, die man von Hand füllt, nennt kurz, was hier entsteht:
 
 - Hat der Seitenkopf einen Knopf zum Anlegen, steht derselbe Knopf noch einmal im Leerzustand, nur für den, der ihn im Kopf sieht, und nicht, wenn ein Filter (Rolle, Archiv, Suche) die Liste leert; Jahr und Monat zählen nicht als Filter.
 - Hat der Kopf keinen, nennt der Satz den Ort (Formular, Karte, Tab oder Link); bei den Belegen kommt für den Inhaber ohne Postfach der Knopf „Postfach für Belege einrichten“ dazu.
-- Ausnahme Bank: Ohne Konto hat der Kopf keine Aktion. Der Leerzustand verlinkt zum Hinzufügen eines Kontos auf Einstellungen › Bank; „Datei importieren“ steht mit einem Konto ohne automatischen Abruf im Kopf.
+- Ausnahme Bank: Ohne Konto hat der Kopf keine Aktion. Der Leerzustand verlinkt zum Hinzufügen eines Kontos auf Einstellungen › Bank; „Datei importieren“ steht mit einem Konto ohne automatischen Abruf im Kopf; nimmt Haben für den Anbieter keine Datei an, steht dort, was stattdessen geht („Abruf einrichten“, „Verbindung bearbeiten“, „Umsatz eintragen …“).
 
 ### Filter über Listen
 

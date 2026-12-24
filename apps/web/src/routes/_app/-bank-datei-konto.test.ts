@@ -17,9 +17,10 @@ vi.mock("../../lib/use-neu-aus-adresse.ts", () => ({
 }));
 
 const karte = (id: string, zugang: Kontokarte["zugang"] = null) => ({ id, name: id, zugang }) as Kontokarte;
+const store = { ...karte("appstore"), ohneDatei: true };
 const bank = karte("fints", { art: "fints", verbindungId: "v" });
 const datei = karte("datei");
-const karten = { karten: [bank, datei] } as Parameters<typeof useImportAusAdresse>[0]["karten"];
+const karten = { karten: [bank, datei, store] } as Parameters<typeof useImportAusAdresse>[0]["karten"];
 
 /** Nur der Hook, wie ihn die Bankseite ohne „Alle Konten“ aufruft */
 function Seite({ gezeigt }: { gezeigt: Kontokarte }) {
@@ -47,7 +48,11 @@ describe("Datei importieren mit Kontowahl", () => {
   });
 
   it("bietet kein Konto mit eigenem Abruf an", () => {
-    expect(dateiKonten([bank, datei]).map((k) => k.id)).toEqual(["datei"]);
+    expect(dateiKonten([bank, datei, store]).map((k) => k.id)).toEqual(["datei"]);
+  });
+
+  it("fragt an einem Konto ohne Dateiimport nach dem Konto (#3940)", () => {
+    expect(fokussiert(store)).toEqual([]);
   });
 
   it("fokussiert am Konto ohne Abruf seinen Import", () => {

@@ -153,3 +153,31 @@ describe("Zeile einer FinTS-Bank, solange „Alle abrufen“ läuft (#3863)", ()
     expect(frei).not.toContain("aria-describedby");
   });
 });
+
+describe("Verbindungen: Unterzeile der Zahlungsdienstleister (#3940)", () => {
+  const zeile = (provider: string, teil: { ohneDatei?: boolean; einrichten?: string | null; zugang?: object | null } = {}) =>
+    zeilenDerGruppe(
+      {
+        ...seite("aktiv"),
+        accounts: [{ id: "k", provider, iban: null }],
+        karten: {
+          karten: [
+            { id: "k", name: "Konto", gruppe: "zahlungsdienstleister", quelle: "Noch kein Import", zugang: null, ohneDatei: false, einrichten: null, ...teil },
+          ],
+        },
+      } as unknown as Seite,
+      "zahlungsdienstleister",
+    )[0]!;
+
+  it.each([
+    ["googleplay", "Google Play"],
+    ["appstore", "App Store"],
+  ])("%s ohne Zugang: nicht „Datei“, sondern der fehlende Abruf", (provider, name) => {
+    expect(zeile(provider, { ohneDatei: true, einrichten: provider })).toMatchObject({ kennung: `${name} · Abruf nicht eingerichtet`, einrichten: provider });
+  });
+
+  it("SumUp nennt nur den Anbieter, PayPal weiter „Datei“", () => {
+    expect(zeile("sumup", { ohneDatei: true }).kennung).toBe("SumUp");
+    expect(zeile("paypal").kennung).toBe("PayPal · Datei");
+  });
+});

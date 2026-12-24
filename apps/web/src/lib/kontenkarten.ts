@@ -1,4 +1,5 @@
 import { daysUntil, formatDate, formatDayMonth, formatTime } from "./format.ts";
+import { istStore, ohneDateiImport } from "./psp-wege.ts";
 
 /*
  * Stand der Karten auf der Bankseite (#1951): je Konto Saldo, offene Umsätze, Weg und Zeit des letzten Abrufs oder Imports
@@ -46,6 +47,8 @@ export type KontoEingabe = {
   id: string;
   name: string;
   purpose: string;
+  /** Anbieter eines Zahlungsdienstleisters */
+  provider?: string | null;
   openCount: number;
   /** Anfangsbestand plus Umsätze: beim Dienstleister und beim Bankkonto ohne Salden im Auszug (#2503, #2735) */
   providerBalance: number | null;
@@ -78,6 +81,10 @@ export type Kontokarte = {
   zugang: { art: ZugangArt; verbindungId: string } | null;
   /** Fehler des letzten Abrufs im Wortlaut, für den Hinweis zum gewählten Konto */
   fehler: string | null;
+  /** Haben nimmt für das Konto keine Datei an, mit und ohne Zugang (#3940) */
+  ohneDatei: boolean;
+  /** Google Play oder App Store ohne Zugang: der Anbieter, dessen Abruf unter Einstellungen › Bank noch einzurichten ist */
+  einrichten: string | null;
 };
 
 export type Kontenkarten = {
@@ -167,6 +174,7 @@ export function kontenkarten(input: {
     const zahlungsdienstleister = account.purpose === "zahlungsdienstleister";
     // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
     const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
+    const anbieter = zahlungsdienstleister ? (account.provider ?? null) : null;
     return {
       id: account.id,
       name: account.name,
@@ -186,6 +194,8 @@ export function kontenkarten(input: {
       status: account.closedOn ? null : kartenStatus(zugang, konflikte, stand, input.jetzt),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
+      ohneDatei: anbieter !== null && ohneDateiImport(anbieter),
+      einrichten: anbieter !== null && istStore(anbieter) && !zugang && !account.closedOn ? anbieter : null,
     };
   });
   const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));
