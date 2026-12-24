@@ -23,6 +23,7 @@ import {
   updateDauerbeleg,
   vorlageAusBeleg,
 } from "../modules/belege/index.ts";
+import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
 import { sha256Of } from "../storage.ts";
@@ -34,11 +35,17 @@ const categoryOptions = (kontenrahmen: Kontenrahmen) =>
   kategorienMit("dauerbeleg").map((value): { value: string; label: string } => ({ value, label: kategorieMitKonto(kontenrahmen, value) }));
 
 async function formContext() {
-  const [company, suppliers, kostenstellen] = await Promise.all([loadCompany(), listContactChoices("lieferant"), kostenstellenZurWahl()]);
+  const [company, suppliers, kostenstellen, { accounts: ownAccounts }] = await Promise.all([
+    loadCompany(),
+    listContactChoices("lieferant"),
+    kostenstellenZurWahl(),
+    ownAccountsOverview(),
+  ]);
   return {
     suppliers,
     kostenstellen,
     categories: categoryOptions(company.kontenrahmen),
+    ownAccounts,
     kleinunternehmer: company.kleinunternehmer,
     today: today(),
   };

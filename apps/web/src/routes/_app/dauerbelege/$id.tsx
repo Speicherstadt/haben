@@ -7,6 +7,7 @@ import { DauerbelegForm } from "../../../components/DauerbelegForm.tsx";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { type DauerbelegValues, dauerbelegFormData, zeitraumText } from "../../../lib/dauerbeleg.ts";
+import { ohneFremdeKonten } from "../../../lib/dauerbeleg-werte.ts";
 import { formatDate, formatDateTime, formatSize } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getDauerbelegDetail, pruefeVorlagegrundlagen, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
@@ -27,7 +28,7 @@ const STATUS_TEXT = {
 } as const;
 
 function DauerbelegDetailPage() {
-  const { vorlage, belege, sevdesk, suppliers, categories, kostenstellen, kleinunternehmer } = Route.useLoaderData();
+  const { vorlage, belege, sevdesk, suppliers, categories, ownAccounts, kostenstellen, kleinunternehmer } = Route.useLoaderData();
   const { rechtsform } = Route.useRouteContext();
   const router = useRouter();
   const save = useServerFn(saveDauerbeleg);
@@ -37,7 +38,7 @@ function DauerbelegDetailPage() {
   // nach (#1805). Beenden stoppt die Vorlage, fortsetzen geht danach wieder (#3111)
   const [dirty, setDirty] = useState(false);
 
-  const initial = dauerbelegWerte(vorlage);
+  const initial = dauerbelegWerte({ vorlage, ownAccounts });
 
   const vertrag =
     vorlage.sha256 && vorlage.filename && vorlage.size !== null
@@ -135,7 +136,7 @@ function DauerbelegDetailPage() {
           // Mit Millisekunden: String(Date) endet bei der Sekunde, zwei Aktionen in derselben Sekunde ließen das Formular stehen
           key={vorlage.updatedAt.toISOString()}
           initial={initial}
-          stammdaten={{ suppliers, categories, kostenstellen, kleinunternehmer, rechtsform }}
+          stammdaten={{ suppliers, categories, ownAccounts, kostenstellen, kleinunternehmer, rechtsform }}
           vorlage={{ isNew: false, withoutFile: !vorlage.sha256, vertrag, laeuft: vorlage.status === "aktiv" }}
           busy={busy}
           run={run}
@@ -161,7 +162,7 @@ function DauerbelegDetailPage() {
 }
 
 /** Anfangswerte des Dauerbeleg-Formulars aus der geladenen Vorlage */
-function dauerbelegWerte(vorlage: Awaited<ReturnType<typeof getDauerbelegDetail>>["vorlage"]): DauerbelegValues {
+function dauerbelegWerte({ vorlage, ownAccounts }: Pick<Awaited<ReturnType<typeof getDauerbelegDetail>>, "vorlage" | "ownAccounts">): DauerbelegValues {
   return {
     name: vorlage.name,
     supplierName: vorlage.supplierName,
@@ -169,7 +170,10 @@ function dauerbelegWerte(vorlage: Awaited<ReturnType<typeof getDauerbelegDetail>
     supplierContactId: vorlage.supplierContactId,
     reference: vorlage.reference,
     payment: vorlage.payment,
-    amounts: vorlage.amounts.map((a) => ({ ...a, taxRate: a.taxRate as 1900 | 700 | 0 })),
+    amounts: ohneFremdeKonten(
+      vorlage.amounts.map((a) => ({ ...a, taxRate: a.taxRate as 1900 | 700 | 0 })),
+      ownAccounts,
+    ),
     taxShown: vorlage.taxShown,
     kleinbetrag: vorlage.kleinbetrag,
     note: vorlage.note,

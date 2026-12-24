@@ -148,7 +148,9 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 | Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
 
-Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Jeder Steuersatz ist je Kategorie einmal möglich. Ein Privatanteil gehört zu seiner Position, so haben etwa Miete und Arbeitszimmer je einen nach Fläche zum selben Satz. **Position hinzufügen** übernimmt die Kategorie der letzten Position mit einem Satz, den es dort noch nicht gibt. Ist dort jeder Satz vergeben, wählst du die Kategorie an der neuen Position.
+Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Wie [am Beleg](#kategorien) stehen deine [eigenen Konten](buchhaltung.md#eigene-konten) in der Auswahl direkt unter ihrer Kategorie, etwa „Mobilfunk (4926)“ unter „Telefon (4920)“; die Belege zu den Terminen übernehmen das Konto.
+
+Jeder Steuersatz ist je Kategorie und je eigenem Konto einmal möglich: Telefon und Mobilfunk dürfen beide 19 % tragen. Ein Privatanteil gehört zu seiner Position, so haben etwa Miete und Arbeitszimmer je einen nach Fläche zum selben Satz. **Position hinzufügen** übernimmt Kategorie und eigenes Konto der letzten Position mit einem Satz, den es dort noch nicht gibt. Ist dort jeder Satz vergeben, wählst du die Kategorie an der neuen Position.
 
 Eine **Beschreibung** ist optional und steht am Termin-Beleg an der Position; wie die [Jahresaufstellung für den Steuerberater](pauschalen.md#jahresaufstellung-für-den-steuerberater) sie verwendet, steht dort. Die Beschreibung gilt für künftig erzeugte Termin-Belege; eine nachträglich am Dauerbeleg eingetragene Beschreibung tragen schon erzeugte Termin-Belege nicht an der Position, sie stehen unter dem Namen des Dauerbelegs, bis du sie im [Beleg](#beträge) änderst.
 

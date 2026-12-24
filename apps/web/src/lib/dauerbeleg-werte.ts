@@ -14,6 +14,8 @@ export interface DauerbelegValues {
     net: number;
     tax: number;
     category: string;
+    /** Eigenes Sachkonto zur Kategorie (#3673); ohne gilt das Konto der Kategorie */
+    ownAccountId?: string | null;
     description?: string;
     kost1Id?: string | null;
     kost2Id?: string | null;
@@ -65,4 +67,17 @@ export function leererDauerbeleg(today: string): DauerbelegValues {
     endDate: null,
     dueDays: 0,
   };
+}
+
+/**
+ * Positionen fürs Formular ohne eigene Konten, die nicht zum Kontenrahmen der Firma gehören (#3673): Ein Konto gilt nur in
+ * seinem Kontenrahmen. Nach einem Wechsel bleibt die Kategorie, wie beim Lauf (`mitEigenenKonten`), und das neue Konto wählt
+ * man selbst; `konten` sind die der Firma, auch archivierte.
+ */
+export function ohneFremdeKonten(amounts: DauerbelegValues["amounts"], konten: readonly { id: string }[]): DauerbelegValues["amounts"] {
+  return amounts.map((zeile) => {
+    if (zeile.ownAccountId == null || konten.some((k) => k.id === zeile.ownAccountId)) return zeile;
+    const { ownAccountId: _fremd, ...rest } = zeile;
+    return rest;
+  });
 }

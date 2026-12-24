@@ -12,7 +12,6 @@ import {
   kategorienDerVorlage,
   naechsteTermine,
   neuePosition,
-  ohneFremdeKonten,
   ohneSteuerausweis,
   ohneSteuerausweisBeimLaden,
   steuerausweisZurueck,
@@ -25,6 +24,7 @@ import {
   zeilenAusVorlage,
   zeitraumText,
 } from "./dauerbeleg.ts";
+import { ohneFremdeKonten } from "./dauerbeleg-werte.ts";
 
 /* Beträge einer Dauerbeleg-Vorlage beim Speichern (#1975): Was das Formular schickt, entscheidet, welche Positionen der
  * nächste Beleg bucht. Telefon 30,00 € + 5,70 € und eine Privatentnahme 10,00 € + 1,90 € je Monat. */

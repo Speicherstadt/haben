@@ -5,7 +5,7 @@ import { flaecheAusAllocation, type FlaecheText } from "./flaeche.ts";
 export type BetragsSatz = BasisPoints;
 
 /** Eine Zeile unter „Beträge je Steuersatz“ am Beleg; die Beträge als Text, wie eingetippt */
-export interface Betragszeile extends Pick<DauerbelegBetrag, "kost1Id" | "kost2Id"> {
+export interface Betragszeile extends Pick<DauerbelegBetrag, "ownAccountId" | "kost1Id" | "kost2Id"> {
   key: number;
   taxRate: BetragsSatz;
   net: string;
@@ -116,7 +116,7 @@ export function betragszeileGespeichert(key: number, taxRate: BetragsSatz, net: 
  */
 export function betragszeileAusVorlage(
   key: number,
-  a: Pick<DauerbelegBetrag, "kost1Id" | "kost2Id"> & {
+  a: Pick<DauerbelegBetrag, "ownAccountId" | "kost1Id" | "kost2Id"> & {
     taxRate: BetragsSatz;
     net: Cents;
     tax: Cents;
@@ -140,6 +140,7 @@ export function betragszeileAusVorlage(
     ...zeile,
     ...(a.category === undefined ? {} : { category: a.category }),
     ...(a.description === undefined ? {} : { description: a.description }),
+    ...(a.ownAccountId == null ? {} : { ownAccountId: a.ownAccountId }),
     ...(a.kost1Id == null ? {} : { kost1Id: a.kost1Id }),
     ...(a.kost2Id == null ? {} : { kost2Id: a.kost2Id }),
     ...(a.key === undefined ? {} : { zeilenKey: a.key }),
