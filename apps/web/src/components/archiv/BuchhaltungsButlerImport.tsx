@@ -250,8 +250,8 @@ function Rueckfrage(props: { open: boolean; preview: Preview | null; ergebnis: J
       <p>Die Originalexporte, Belege und PDFs werden unveränderlich archiviert. Bereits vorhandene Dateien und Belege werden übersprungen.</p>
       {ergebnis && (
         <p>
-          Die Buchungen werden festgeschrieben. Löschen oder ändern lassen sie sich danach nicht mehr, auch der Fall des § 13b steht dann fest; ein neuer Import mit
-          anderer Auswahl wird abgelehnt.
+          Die Buchungen werden festgeschrieben. Löschen oder ändern lassen sie sich danach nicht mehr, auch der Fall des § 13b steht dann fest; ein neuer Import
+          mit anderer Auswahl wird abgelehnt.
         </p>
       )}
     </ConfirmDialog>
