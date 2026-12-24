@@ -161,6 +161,9 @@ export const API_ROUTES: ApiRoute[] = [
       201: { schema: "Invoice", description: "Entwurf angelegt; Location zeigt auf ihn" },
       200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine nicht stornierte Rechnung, sie bleibt unverändert" },
     },
+    errors: {
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt oder ein Gesamtrabatt über der Summe der Positionen (issues nennt discount)",
+    },
     handler: createInvoiceHandler,
   },
   ...NUMBERING_ROUTES,
@@ -196,7 +199,7 @@ export const API_ROUTES: ApiRoute[] = [
     responses: { 200: { schema: "Invoice", description: "Der geänderte Entwurf" } },
     errors: {
       409: "Die Rechnung ist festgeschrieben oder die Belegart lässt sich nur in Haben ändern",
-      422: "Ungültige Eingabe (z. B. unbekannter Kontakt oder lines bei einem Entwurf mit Kostenstellen)",
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, lines bei einem Entwurf mit Kostenstellen oder ein Gesamtrabatt über der Summe der Positionen, auch wenn nur lines kleiner wird (issues nennt discount)",
     },
     handler: updateInvoiceHandler,
   },
