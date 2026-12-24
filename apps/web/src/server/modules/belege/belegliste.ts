@@ -122,7 +122,7 @@ export async function belegliste(auswahl: BelegAuswahl, kontenrahmen: Kontenrahm
   const gezeigt = treffer.slice(0, BELEGLISTE_GRENZE);
   const dubletten = await moeglicheDubletten(gezeigt.map((d) => d.id));
   return {
-    // Den SHA-256 braucht nur die REST-API; an den Browser geht er nicht
+    // Den SHA-256 braucht nur die REST-API; hier machte er die Antwort bei 500 Zeilen um rund 40 KB größer
     documents: gezeigt.map(({ sha256: _sha256, ...d }) => ({ ...d, dublette: dubletten.get(d.id) ?? null })),
     /** Die Suche, nach der der Server gefiltert hat; leer, wenn er alle Belege des Filters schickt */
     suche,

@@ -614,7 +614,7 @@ Die Antwort ist der Beleg mit `url`, dem Link auf seine Seite in Haben, und `iss
 }
 ```
 
-**Kein Beleg doppelt.** `externalSource` (Kleinbuchstaben, Ziffern, `.`, `-`, `_`, etwa `archiv`) und `externalId` (die Kennung dort) gibt es nur zusammen; zusammen sind sie eindeutig, auch bei gleichzeitigen Anfragen. Wie beim Upload prüft Haben den Inhalt der Datei (SHA-256): Dieselbe Datei legt über Upload und API keinen zweiten Beleg an.
+**Kein Beleg doppelt.** `externalSource` (Kleinbuchstaben, Ziffern, `.`, `-`, `_`, etwa `archiv`) und `externalId` (die Kennung dort) gibt es nur zusammen; zusammen sind sie eindeutig, auch bei gleichzeitigen Anfragen. Wie beim Upload prüft Haben den Inhalt der Datei (SHA-256): Dieselbe Datei legt über Upload und API keinen zweiten Beleg an; Belege aus einem Dauerbeleg zählen dabei nicht.
 
 | Anfrage | Antwort |
 | --- | --- |
