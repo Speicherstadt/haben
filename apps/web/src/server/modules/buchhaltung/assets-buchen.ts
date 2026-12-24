@@ -14,7 +14,7 @@ import {
   wirtschaftsjahr,
   wirtschaftsjahrNummer,
 } from "@haben/core";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { loadCostCenterCodes, type CostCenterCodes } from "../kostenstellen/index.ts";
@@ -75,6 +75,27 @@ async function todoOfYear(
   return { missing, mitFehler, todo };
 }
 
+/** Anschaffung der Anlage in einem gebuchten DATEV-Stapel: Ihr Konto trägt den Bestand dann schon, eine Eröffnung verdoppelte ihn */
+async function gebuchterZugang(tx: Tx, asset: Asset): Promise<string | null> {
+  const [e, z, x] = [schema.journalEntries, schema.journalLines, schema.externalImports];
+  const [zugang] = await tx
+    .select({ id: e.id })
+    .from(e)
+    .innerJoin(z, eq(z.entryId, e.id))
+    .innerJoin(x, eq(x.entryId, e.id))
+    .where(
+      and(
+        eq(e.date, asset.acquisitionDate),
+        eq(z.account, asset.account),
+        gt(z.debit, 0),
+        lt(e.date, asset.openingDate!),
+        sql`${x.payload}->'evidence' ? 'datev'`,
+      ),
+    )
+    .limit(1);
+  return zugang?.id ?? null;
+}
+
 /**
  * Eröffnungsbuchung einer übernommenen Anlage bei ihrer ersten AfA (Anlagekonto an Saldenvortrag). Mit Restbuchwert 0 €
  * (voll abgeschrieben, weiter privat genutzt) gibt es nichts zu eröffnen: Eine Buchung ohne Zeilen lehnt die
@@ -87,6 +108,7 @@ async function bookOpening(tx: Tx, books: Books, asset: Asset): Promise<void> {
   const covering = await stapelOpeningCovering(tx, asset.acquisitionDate);
   const openingEntryId =
     covering?.id ??
+    (await gebuchterZugang(tx, asset)) ??
     (await post(tx, books, {
       date: asset.openingDate,
       description: `Eröffnung Anlage · ${asset.name}`,
