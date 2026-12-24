@@ -67,6 +67,7 @@ for (const [name, groesse] of [
     await page.setViewportSize(groesse);
     await gehe(page, "/auswertungen/liquiditaet?szenario=alle&tage=30");
     const tage = page.getByLabel("Tage später");
+    await tage.evaluate((feld) => window.scrollTo(0, feld.getBoundingClientRect().top + scrollY - 200));
     // Erst nach der Eingabe messen: Der Browser rückt das Feld beim Fokussieren selbst unter dem stehenden Kopf hervor
     await tage.fill("60");
     const vorher = await page.evaluate(() => scrollY);

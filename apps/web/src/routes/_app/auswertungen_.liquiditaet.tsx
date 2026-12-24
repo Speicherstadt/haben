@@ -65,7 +65,7 @@ function LiquiditaetPage() {
   const skonto = suche.skonto ?? false;
   const tage = suche.tage ?? SZENARIO_TAGE_STANDARD;
   const mit = szenario?.vorschau ?? null;
-  const neu = (s: Partial<Suche>) => navigate({ search: { ...suche, zeitraum: undefined, ...s } });
+  const neu = (s: Partial<Suche>) => navigate({ search: { ...suche, zeitraum: undefined, ...s }, resetScroll: false });
 
   return (
     <>
@@ -106,9 +106,12 @@ function LiquiditaetPage() {
       <section className="card liq-kurve" aria-labelledby="liq-kurve-titel">
         <h2 id="liq-kurve-titel">Kontostand je Tag</h2>
         <SzenarioWahl kunden={kunden} kunde={suche.szenario} tage={tage} onChange={(s) => neu({ szenario: s?.kunde, tage: s?.tage })} />
-        {szenario && suche.szenario && (
-          <SzenarioHinweis name={szenarioKunde(kunden, suche.szenario)} tage={tage} bis={vorschau.bis} nachDemEnde={szenario.nachDemEnde} />
-        )}
+        {/* Steht immer da: Eine Live-Region sagt nur an, was sich in ihr ändert */}
+        <div aria-live="polite">
+          {szenario && suche.szenario && (
+            <SzenarioHinweis name={szenarioKunde(kunden, suche.szenario)} tage={tage} bis={vorschau.bis} nachDemEnde={szenario.nachDemEnde} />
+          )}
+        </div>
         <BalanceChart
           title="Liquiditätsvorschau"
           from={vorschau.heute}

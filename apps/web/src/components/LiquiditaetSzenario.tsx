@@ -61,7 +61,7 @@ export function SzenarioWahl({
           />
         )}
       </Field>
-      {kunde && <TageFeld key={tage} tage={tage} onChange={(neu) => onChange({ kunde, tage: neu })} />}
+      {kunde && <TageFeld tage={tage} onChange={(neu) => onChange({ kunde, tage: neu })} />}
     </div>
   );
 }
@@ -70,6 +70,13 @@ export function SzenarioWahl({
 function TageFeld({ tage, onChange }: { tage: number; onChange: (tage: number) => void }) {
   const [text, setText] = useState(String(tage));
   const [error, setError] = useState<string | null>(null);
+  const [stand, setStand] = useState(tage);
+  // Neue Tage aus der Adresse, auch über „Zurück“: angleichen statt mit key neu aufbauen, sonst ginge der Fokus verloren
+  if (stand !== tage) {
+    setStand(tage);
+    setText(String(tage));
+    setError(null);
+  }
   const uebernehmen = () => {
     const neu = szenarioTage(text);
     setError(neu === null ? `Ganze Zahl von 1 bis ${SZENARIO_TAGE_MAX}` : null);
@@ -104,7 +111,7 @@ function TageFeld({ tage, onChange }: { tage: number; onChange: (tage: number) =
 export function SzenarioHinweis({ name, tage, bis, nachDemEnde }: { name: string; tage: number; bis: string; nachDemEnde: NachDemEnde }) {
   const { anzahl, betrag } = nachDemEnde;
   return (
-    <p className="small" role="status">
+    <p className="small">
       Szenario: {name}, Zahlung {tage} {tage === 1 ? "Tag" : "Tage"} später.
       {anzahl > 0 &&
         ` ${anzahl === 1 ? "Ein Eingang" : `${anzahl} Eingänge`} über ${formatEuro(betrag)} ${anzahl === 1 ? "kommt" : "kommen"} dadurch erst nach dem ${formatDate(bis)} und ${anzahl === 1 ? "fehlt" : "fehlen"} im Stand am Ende.`}

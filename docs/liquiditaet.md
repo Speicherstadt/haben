@@ -55,9 +55,9 @@ Lastschriften, Erstattungen und Kunden mit weniger als drei bezahlten Rechnungen
 
 ## Szenario: Kunde zahlt später
 
-Unter **Szenario: Kunde zahlt später** wählst du über der Kurve einen Kunden oder alle und dazu die Tage, 1 bis 365 (Vorschlag 14, 30 oder 60). Die Tage kommen auf den Termin der Vorschau obendrauf, auch auf den erwarteten Zahltag aus dem [Zahlungsverhalten](#zahlungsverhalten); fällt der neue Termin auf ein Wochenende oder einen Feiertag, gilt der nächste Werktag. Verschoben werden offene und wiederkehrende Rechnungen und Abschläge, Lastschriften nicht. Bei Istversteuerung wandert die Umsatzsteuer mit, bei Sollversteuerung bleibt sie.
+Unter **Szenario: Kunde zahlt später** wählst du über der Kurve einen Kunden oder alle und dazu die Tage, 1 bis 365 (Vorschlag 14, 30 oder 60). Die Tage kommen auf den Termin der Vorschau obendrauf, auch auf den erwarteten Zahltag aus dem [Zahlungsverhalten](#zahlungsverhalten); fällt der neue Termin auf ein Wochenende oder einen Feiertag, gilt der nächste Werktag. Verschoben werden offene und wiederkehrende Rechnungen und Abschläge, Lastschriften nicht. Bei Istversteuerung wandert die Umsatzsteuer mit, bei Sollversteuerung bleibt sie, außer bei Abschlägen: Dort wandert sie höchstens bis zum Ende der Leistung.
 
-Die Kurve zeigt beide Verläufe, Tiefpunkt und Stand am Ende stehen ohne und mit Szenario untereinander, die Tabelle zeigt den Verlauf im Szenario. Rutscht ein Eingang über das Ende des Horizonts hinaus, steht die Summe über der Kurve.
+Die Kurve zeigt beide Verläufe, Tiefpunkt und Stand am Ende stehen ohne und mit Szenario untereinander, die Tabelle zeigt den Verlauf im Szenario. Rutscht ein Eingang über das Ende des Horizonts hinaus, steht die Summe über der Kurve. Der Stand am Ende sinkt um weniger, wenn mit dem Eingang auch Umsatzsteuer hinter das Ende rutscht.
 
 Haben speichert das Szenario nicht: Es steht in der Adresse, ein Link öffnet dieselbe Ansicht. Die Warnung vor dem [Mindestbestand](#mindestbestand) in der Übersicht und der Fristen-Mail rechnet immer ohne Szenario.
 

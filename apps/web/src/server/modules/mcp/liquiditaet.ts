@@ -43,7 +43,7 @@ export const liquiditaetInput = {
     .union([z.literal(ALLE_KUNDEN), z.uuid()])
     .optional()
     .describe(
-      `Szenario „Kunde zahlt später“: ID des Kontakts oder „${ALLE_KUNDEN}“ für alle Kunden. Das Ergebnis steht unter „szenario“, alle übrigen Angaben bleiben ohne Szenario`,
+      `Szenario „Kunde zahlt später“: ID des Kontakts (steht im Link von „kontakte“) oder „${ALLE_KUNDEN}“ für alle Kunden. Das Ergebnis steht unter „szenario“, alle übrigen Angaben bleiben ohne Szenario`,
     ),
   tage: z
     .number()
