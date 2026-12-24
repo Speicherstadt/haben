@@ -328,8 +328,8 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   )
     return summe;
   // Skonto und Forderungsausfall wirken nicht, eine Verrechnung ist kein Zufluss. Hat die Rechnung eine Korrektur und eine
-  // Ausbuchung, berichtigen sie aber deren Einnahmen auf Entgelt und Umsatzsteuer, und eine Verrechnung verschiebt sie zwischen
-  // Kostenstellen, wenn die Korrektur das tut (rechnungsAnteile, #3907)
+  // Ausbuchung, berichtigen sie aber deren Einnahmen auf Entgelt und Umsatzsteuer. Auch ohne Ausbuchung verschiebt eine
+  // Verrechnung Einnahmen zwischen Kostenstellen, wenn die Korrektur Umsatz umhängt (rechnungsAnteile, #3907)
   const verrechnet = b.sourceType === "verrechnung" && Boolean(ziel?.invoiceId);
   if (istAusbuchung(kr, b.zeilen) || verrechnet) {
     const berichtigt = ziel?.invoiceId && (l.korrekturVon.has(ziel.invoiceId) || (verrechnet && l.mitKostenstellen));

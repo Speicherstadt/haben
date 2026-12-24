@@ -191,7 +191,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
       await verrechne(id, korrektur, 4_014);
       await zahle(id, 137_586, "2026-10-05");
       expect(await einnahmen()).toMatchObject({ einnahmenSteuerpflichtig: 114_999 });
-    expect(await entgelt()).toEqual({ PV: 105_000, LEHRE: 9_999 });
+      expect(await entgelt()).toEqual({ PV: 105_000, LEHRE: 9_999 });
     },
   );
 
