@@ -8,7 +8,7 @@ import { dialog, seitenansicht, vorschauKnopf, WCAG } from "./gestaltung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
-import { gehe } from "./warten.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /*
  * Vorschau der nächsten Rechnung in der Vorlage (#3829): dieselbe Hülle wie im Rechnungseditor (vorschau.spec.ts), das Blatt
@@ -19,6 +19,8 @@ import { gehe } from "./warten.ts";
 test.use({ storageState: SESSION });
 
 const NEU = "/rechnungen/wiederkehrend/neu";
+/** Weit voraus: An einem erreichten Termin legte der stündliche Lauf eine Rechnung an, und die Vorlage ließe sich nicht löschen */
+const [MAI, JUNI] = ["2099-05-31", "2099-06-30"];
 const blatt = (page: Page) => page.getByLabel("Vorschau der nächsten Rechnung", { exact: true });
 
 /** Neue Vorlage mit gewähltem Modus der Vorschau; ohne ihn heftet der Grundbestand sie an */
@@ -26,7 +28,7 @@ async function neueVorlage(page: Page, viewport: { width: number; height: number
   await page.setViewportSize(viewport);
   await page.addInitScript((wert) => localStorage.setItem("haben-vorschau", wert), modus);
   await gehe(page, NEU);
-  await page.getByLabel("Nächste Rechnung am").fill("2027-05-31");
+  await page.getByLabel("Nächste Rechnung am").fill(MAI);
   await bezeichnungFeld(page, 1).fill("Wartung {monat} {jahr}");
   await page.getByLabel("Einzelpreis netto Position 1 in Euro").fill("450,00");
 }
@@ -40,8 +42,8 @@ test("Laptop: die Überblendung zeigt die nächste Rechnung mit ersetzten Platzh
   await neueVorlage(page, LAPTOP, "ueberblendung");
   await expect(seitenansicht(page)).toHaveCount(0);
   await vorschauKnopf(page).click();
-  await expect(blatt(page)).toContainText("Wartung Mai 2027");
-  await expect(blatt(page)).toContainText("31.05.2027");
+  await expect(blatt(page)).toContainText("Wartung Mai 2099");
+  await expect(blatt(page)).toContainText("31.05.2099");
   await expect(blatt(page)).toContainText("[Kunde wählen]");
   await expect(blatt(page)).toContainText("ENTWURF");
   await expect(blatt(page).getByRole("img").first()).toBeVisible();
@@ -57,7 +59,7 @@ test("Laptop: die Überblendung zeigt die nächste Rechnung mit ersetzten Platzh
 test("Laptop: angeheftet folgt das Blatt dem Formular, bleibt ohne Termin stehen und übersteht das Speichern", async ({ page }) => {
   await neueVorlage(page, LAPTOP, "angeheftet");
   await kundeWaehlen(page);
-  await expect(blatt(page)).toContainText("Wartung Mai 2027");
+  await expect(blatt(page)).toContainText("Wartung Mai 2099");
   await expect(blatt(page)).not.toContainText("[Kunde wählen]");
 
   // Neben der Vorschau ist für die Seitenspalte kein Platz: Die Karte „Nächste Rechnung“ steht unter dem Formular
@@ -69,26 +71,28 @@ test("Laptop: angeheftet folgt das Blatt dem Formular, bleibt ohne Termin stehen
   const termin = page.getByLabel("Nächste Rechnung am");
   await termin.fill("");
   await expect(seitenansicht(page)).toContainText("Das Blatt zeigt den letzten vollständigen Stand");
-  await expect(blatt(page)).toContainText("Wartung Mai 2027");
-  await termin.fill("2027-06-30");
-  await expect(blatt(page)).toContainText("Wartung Juni 2027");
+  await expect(blatt(page)).toContainText("Wartung Mai 2099");
+  await termin.fill(JUNI);
+  await expect(blatt(page)).toContainText("Wartung Juni 2099");
   await expect(seitenansicht(page)).not.toContainText("Das Blatt zeigt den letzten vollständigen Stand");
 
   await page.getByLabel("Name der Vorlage", { exact: true }).fill("Serie Vorschau");
   await page.getByRole("button", { name: "Vorlage anlegen", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/wiederkehrend\/[0-9a-f-]{36}$/);
+  const url = page.url();
   try {
-    await expect(blatt(page)).toContainText("Wartung Juni 2027");
+    await warteAufSeite(page);
+    await expect(blatt(page)).toContainText("Wartung Juni 2099");
     // Speichern baut das Formular neu auf; der Knopf im Seitenkopf und die angeheftete Vorschau bleiben
     await bezeichnungFeld(page, 1).fill("Pflege {monat} {jahr}");
-    await expect(blatt(page)).toContainText("Pflege Juni 2027");
+    await expect(blatt(page)).toContainText("Pflege Juni 2099");
     await page.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(page.getByText("Gespeichert.")).toBeVisible();
     await expect(seitenansicht(page)).toBeVisible();
-    await expect(blatt(page)).toContainText("Pflege Juni 2027");
+    await expect(blatt(page)).toContainText("Pflege Juni 2099");
     // Die Vorschau hat nichts angelegt, und der Termin steht noch aus
-    await expect(page.getByText("Noch keine. Die erste entsteht am 30.06.2027.")).toBeVisible();
-    await expect(termin).toHaveValue("2027-06-30");
+    await expect(page.getByText("Noch keine. Die erste entsteht am 30.06.2099.")).toBeVisible();
+    await expect(termin).toHaveValue(JUNI);
     // Am schmalsten Handy stehen Vorschau, Speichern und ⋯ in einer Zeile
     await page.setViewportSize({ width: 320, height: 640 });
     const knoepfe = page.locator(".main > .page-head .editor-actions").getByRole("button").filter({ visible: true });
@@ -96,6 +100,8 @@ test("Laptop: angeheftet folgt das Blatt dem Formular, bleibt ohne Termin stehen
     const oben = await knoepfe.evaluateAll((alle) => alle.map((knopf) => Math.round(knopf.getBoundingClientRect().top)));
     expect(new Set(oben).size, `Oberkanten ${oben.join(", ")}`).toBe(1);
   } finally {
+    // Neu geladen: Nach einem Fehlschlag steht vielleicht noch ein Menü offen
+    await gehe(page, url);
     await kopfAktion(page, "Vorlage löschen");
     await bestaetigen(page, "Vorlage löschen");
     await page.waitForURL(/\/rechnungen\/wiederkehrend$/);
@@ -105,7 +111,7 @@ test("Laptop: angeheftet folgt das Blatt dem Formular, bleibt ohne Termin stehen
 test("Lastschrift ohne Mandat: Die Vorschau nennt denselben Grund wie der Lauf", async ({ page }) => {
   await neueVorlage(page, LAPTOP, "angeheftet");
   await kundeWaehlen(page);
-  await expect(blatt(page)).toContainText("Wartung Mai 2027");
+  await expect(blatt(page)).toContainText("Wartung Mai 2099");
   await editorAbschnittOeffnen(page, "Zahlung");
   await pickOption(page.getByLabel("Zahlungsart", { exact: true }), "SEPA-Lastschrift");
   const meldung = blatt(page).getByRole("status").filter({ hasText: "Kein gültiges Lastschriftmandat" });
@@ -122,7 +128,7 @@ test("Handy: Vorschau steht neben Speichern im Kopf und öffnet über die ganze 
   expect(vorschau!.y).toBe(anlegen!.y);
   expect(vorschau!.x).toBeLessThan(anlegen!.x);
   await vorschauKnopf(page).click();
-  await expect(blatt(page)).toContainText("Wartung Mai 2027");
+  await expect(blatt(page)).toContainText("Wartung Mai 2099");
   expect((await dialog(page).boundingBox())!.width).toBe(HANDY.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   expect(await axe(page)).toEqual([]);

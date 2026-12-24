@@ -117,15 +117,16 @@ describe.skipIf(!testDatabaseUrl)("Vorschau der nächsten Rechnung einer Vorlage
     return sheetText(asDraft(pdfData({ ...doc, number: t.draft.mark }), t) as unknown as SheetData);
   };
 
-  const mandat = (id = contactId) =>
+  const mandat = (id = contactId, patch: { reference?: string; signedOn?: string } = {}, today = "2026-08-02") =>
     stammdaten.createMandate(
       actor,
       id,
       {
         ...{ reference: "KD-7-01", signedOn: "2026-08-01", scheme: "CORE", firstSequence: "FRST" },
         ...{ debtorName: "Nordwerk Software GmbH", debtorIban: "DE02120300000000202051" },
+        ...patch,
       },
-      "2026-08-02",
+      today,
     );
 
   it("zeigt den nächsten Termin mit ersetzten Platzhaltern, Ansprechpartner und „ENTWURF“ statt einer Nummer", async () => {
@@ -195,8 +196,6 @@ describe.skipIf(!testDatabaseUrl)("Vorschau der nächsten Rechnung einer Vorlage
     const text = zeilen(blatt);
     expect(text).toContain("KD-7-01");
     expect(text).toContain("DRAFT");
-    // Eingezogen wird der volle Betrag: kein Skonto trotz Vorgabe am Kunden
-    expect(text).not.toContain("2 %");
   });
 
   const ohneSteuer = [{ ...wartung, taxRate: 0 as const }];
@@ -205,8 +204,8 @@ describe.skipIf(!testDatabaseUrl)("Vorschau der nächsten Rechnung einer Vorlage
     ["steuerfrei", { taxTreatment: "steuerfrei", taxDetails: heilbehandlung, lines: ohneSteuer }, "§ 4 Nr. 14 Buchst. a UStG"],
     ["mit Reverse Charge", { taxTreatment: "reverse_charge", lines: ohneSteuer }, "Reverse Charge"],
     ["als Kleinunternehmer", { taxTreatment: "kleinunternehmer", lines: ohneSteuer }, "§ 19"],
-    // 03.10.2026 ist Feiertag und Samstag, fällig wird die Rechnung am Montag
-    ["mit Fälligkeit am Feiertag", { paymentTermDays: 3 }, "05.10.2026"],
+    // 06.01.2027 ist nur in einigen Ländern Feiertag, die Firma sitzt in Bayern
+    ["mit Fälligkeit am Feiertag des Bundeslands", { paymentTermDays: 98 }, "07.01.2027"],
     ["im Wochenabstand", { recurrence: "P2W", servicePeriod: "vorher" }, "16.09.2026"],
   ] as const)("zeigt %s dasselbe wie der Entwurf des Laufs", async (_fall, patch, erwartet) => {
     const form = vorlage(patch as Partial<import("./recurring.ts").RecurringInput>);
@@ -237,6 +236,44 @@ describe.skipIf(!testDatabaseUrl)("Vorschau der nächsten Rechnung einer Vorlage
     await expect(vorschau(form)).rejects.toThrow(meldung);
     await recurring.createRecurring(actor, form);
     expect((await recurring.runDueRecurring(TERMIN, kleinunternehmerStand)).errors).toEqual([`Wartung Nordwerk: ${meldung}`]);
+  });
+
+  it("speichert bei Lastschrift kein Skonto, auch wenn der Kunde eines hat", async () => {
+    contactId = (
+      await stammdaten.createContact(actor, { ...kunde, kundennummer: "K-9", name: "Harbour Ltd", language: "en", skonto: [{ days: 7, percent: 200 }] })
+    ).id;
+    await mandat(contactId);
+    // Gegenstück: Per Überweisung steht das Skonto da
+    expect(zeilen(await vorschau(vorlage({ contactPersonId: null })))).toContain("2% cash discount");
+    const einzug = vorlage({ contactPersonId: null, paymentMethod: "lastschrift" });
+    expect(zeilen(await vorschau(einzug))).not.toContain("cash discount");
+    const { id } = await recurring.createRecurring(actor, einzug);
+    await recurring.runDueRecurring(TERMIN, kleinunternehmerStand);
+    const rechnungen = await sql`select payment_method, skonto from invoices where recurring_id = ${id}`;
+    expect([...rechnungen]).toEqual([{ payment_method: "lastschrift", skonto: [] }]);
+  });
+
+  it("nimmt bei nachgeholten Terminen je das Mandat, das an der Fälligkeit gilt", async () => {
+    const alt = await mandat();
+    await stammdaten.revokeMandate(actor, alt, { revokedOn: "2026-10-20", reason: "" });
+    const neu = await mandat(contactId, { reference: "KD-7-02", signedOn: "2026-10-21" }, "2026-10-30");
+    const { id } = await recurring.createRecurring(actor, vorlage({ contactPersonId: null, paymentMethod: "lastschrift" }));
+    // Fällig am 14.10. (altes Mandat) und am 13.11.2026 (neues Mandat)
+    expect(await recurring.runDueRecurring("2026-10-30", kleinunternehmerStand)).toMatchObject({ created: 2, errors: [] });
+    const rechnungen = await sql`select recurring_date::text as termin, sepa_mandate_id as mandat from invoices where recurring_id = ${id} order by 1`;
+    expect([...rechnungen]).toEqual([
+      { termin: "2026-09-30", mandat: alt },
+      { termin: "2026-10-30", mandat: neu },
+    ]);
+  });
+
+  it("lehnt ein Mandat ab, das vor der Fälligkeit endet, auch wenn es heute noch gilt", async () => {
+    await stammdaten.revokeMandate(actor, await mandat(), { revokedOn: "2026-10-10", reason: "" });
+    const form = vorlage({ paymentMethod: "lastschrift" });
+    const meldung = "Kein gültiges Lastschriftmandat für Nordwerk Software GmbH am 14.10.2026";
+    await expect(vorschau(form)).rejects.toThrow(meldung);
+    await recurring.createRecurring(actor, form);
+    expect(await recurring.runDueRecurring(TERMIN, kleinunternehmerStand)).toMatchObject({ created: 0, errors: [`Wartung Nordwerk: ${meldung}`] });
   });
 
   it("geht schon, bevor Kunde und Positionen feststehen, auch mit Lastschrift", async () => {
