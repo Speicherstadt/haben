@@ -45,7 +45,8 @@ export function BelegUmsaetze({
           rolle={rolle}
           gesperrt={veraltet}
           onUebernehmen={f.fieldsDisabled ? undefined : uebernehmen}
-          onZuordnen={f.fieldsDisabled ? undefined : onZuordnen}
+          // Beim Buchen bleibt der Knopf stehen (das fieldset sperrt ihn), damit nach einem Fehler der Fokus zu ihm zurückfindet
+          onZuordnen={f.readOnly || f.running ? undefined : onZuordnen}
           gbr={data.gbrPartners !== null}
         />
       )}

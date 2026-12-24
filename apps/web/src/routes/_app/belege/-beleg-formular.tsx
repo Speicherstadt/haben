@@ -138,7 +138,7 @@ export function DocumentForm({
           </p>
         ) : (
           <p>
-            Der Beleg wird gebucht und festgeschrieben{aktionen.umsatz && ", der Bankumsatz ihm zugeordnet"}. Danach ist er nicht mehr änderbar
+            Der Beleg wird gebucht und festgeschrieben{aktionen.umsatz && ", der Bankumsatz ihm zugeordnet"}. Danach ist der Beleg nicht mehr änderbar
             {aktionen.umsatz && "; die Zuordnung hebst du im Bankabgleich wieder auf"}.
           </p>
         )}

@@ -128,6 +128,12 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     });
   });
 
+  it("kennzeichnet den Umsatz eines privaten Kontos: Dort fehlt „Buchen und zuordnen“ in der GbR", async () => {
+    const id = await beleg();
+    await umsatz({ auf: await konto("Privatkonto", "DE44500105175407324931", "privat") });
+    expect((await frage(id)).treffer.map((t) => [t.umsatz.konto, t.umsatz.privat])).toEqual([["Privatkonto", true]]);
+  });
+
   it("folgt den Eingaben, nicht dem gespeicherten Beleg: Betrag, Kontakt und Bezahlung", async () => {
     const id = await beleg();
     const [kontakt] = await sql`insert into contacts (name, iban) values ('Fachbuch Musterstadt', 'DE12500105170648489890') returning id`;

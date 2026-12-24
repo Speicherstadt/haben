@@ -206,6 +206,21 @@ test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
   await kontrasteInThemes(page, [kiIbanBeleg, umsatzBeleg]);
 });
 
+test("Buchen und zuordnen scheitert: Der Fokus steht wieder auf dem Knopf (#3876)", async () => {
+  await go(umsatzBeleg);
+  const knopf = page.locator(".beleg-umsaetze").getByRole("button", { name: /^Buchen und zuordnen/ });
+  await expect(knopf).toBeEnabled();
+  await knopf.press("Enter");
+  const rueckfrage = page.getByRole("dialog", { name: "Beleg buchen?" });
+  await expect(rueckfrage).toBeVisible();
+  // Ohne Verbindung zum Server
+  await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await rueckfrage.getByRole("button", { name: "Buchen und zuordnen" }).press("Enter");
+  await expect(page.locator(".banner-danger")).toBeVisible();
+  await page.unroute("**/*");
+  await expect(knopf).toBeFocused();
+});
+
 test("Buchen und zuordnen: Rückfrage nennt den Umsatz, danach ist der Beleg gebucht und bezahlt (#3876)", async () => {
   await go(umsatzBeleg);
   const hinweis = page.locator(".beleg-umsaetze");
