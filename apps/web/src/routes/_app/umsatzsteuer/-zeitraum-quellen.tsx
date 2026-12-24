@@ -75,7 +75,7 @@ export function SourcesTable({ id, kind, rows }: { id: string; kind: "revenue" |
                     Bareinnahme · {row.customer}
                   </Link>
                 ) : "transactionId" in row && row.transactionId ? (
-                  <Link to="/bank" search={{ umsatz: row.transactionId }}>
+                  <Link to="/bank" search={{ umsatz: row.transactionId, konto: "alle", filter: "alle" }}>
                     Direkt gebucht · {row.customer}
                   </Link>
                 ) : "invoiceId" in row ? (
