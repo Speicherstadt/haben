@@ -90,6 +90,19 @@ function useZeilenZiel(abruf: ReturnType<typeof useKontoAbruf>, setDialog: (dial
   return { onName, einrichten };
 }
 
+/**
+ * Ob „Stores und Marktplätze“ da steht: mit einer Verbindung oder einmal angesprungen. Ohne Verbindung bleibt die Karte auch
+ * stehen, wenn das Zuklappen den Anker entfernt, damit die Eingaben der Ersteinrichtung erhalten bleiben (#3940)
+ */
+function useWeitereSichtbar(data: Daten, anker: string): boolean {
+  const angesprungen = ["stores", "etsy", "amazon"].includes(anker);
+  const [war, setWar] = useState(false);
+  useEffect(() => {
+    if (angesprungen) setWar(true);
+  }, [angesprungen]);
+  return war || angesprungen || data.stores.connections.length > 0 || data.etsy.configured || data.amazon.configured;
+}
+
 export function VerbindungenBereich({ data, search }: { data: Daten; search: VerbindungenSuche }) {
   const anker = useLocation({ select: (l) => l.hash });
   const navigate = useNavigate({ from: "/einstellungen" });
@@ -135,7 +148,7 @@ export function VerbindungenBereich({ data, search }: { data: Daten; search: Ver
   const gruppe = { data, abruf, menue, onName };
   const bankWeg = (weg: "enablebanking" | "fints") => (weg === "enablebanking" ? setConnecting(true) : fintsZustand.neuVerbinden());
   const vividSichtbar = data.vivid.connections.length > 0 || anker === "vivid";
-  const weitereSichtbar = data.stores.connections.length > 0 || data.etsy.configured || data.amazon.configured || ["stores", "etsy", "amazon"].includes(anker);
+  const weitereSichtbar = useWeitereSichtbar(data, anker);
 
   return (
     <>
@@ -332,15 +345,20 @@ function StoresUndMarktplaetze({
   const [offen, setOffen] = useState({ stores: storeFehler, etsy: Boolean(etsy.lastError), amazon: false });
   // Die Rückleitung von Etsy und Links mit Anker (`#etsy`, `#stores`, `#amazon`) klappen ihren Abschnitt auf; erst im Browser, der Server kennt den Anker nicht
   const anker = useLocation({ select: (l) => l.hash });
+  // Ohne Verbindung bleibt ein einmal angesprungener Abschnitt stehen, damit die Eingaben der Ersteinrichtung erhalten bleiben
+  const [angesprungen, setAngesprungen] = useState<readonly string[]>([]);
   useEffect(() => {
-    if (anker === "etsy" || anker === "stores" || anker === "amazon") setOffen((o) => ({ ...o, [anker]: true }));
+    if (anker !== "etsy" && anker !== "stores" && anker !== "amazon") return;
+    setOffen((o) => ({ ...o, [anker]: true }));
+    setAngesprungen((a) => [...a, anker]);
   }, [anker]);
-  // Beim Zuklappen entfernt Haben den Anker des Abschnitts: Beim nächsten Klick auf „Zur Store-Verbindung“ bzw. „Zur Verbindung“ muss
-  // er sich wieder ändern, sonst bliebe der Abschnitt zu. Ohne Verbindung hält er die Ersteinrichtung samt Eingaben sichtbar.
-  const zuklappen = (id: "stores" | "etsy" | "amazon", verbunden: boolean) => (neu: boolean) => {
+  // Beim Zuklappen entfernt Haben den Anker des Abschnitts: Beim nächsten Klick auf „Zur Store-Verbindung“, „Zur Verbindung“ bzw.
+  // „Abruf einrichten“ muss er sich wieder ändern, sonst bliebe der Abschnitt zu (#3940)
+  const zuklappen = (id: "stores" | "etsy" | "amazon") => (neu: boolean) => {
     setOffen((o) => ({ ...o, [id]: neu }));
-    if (!neu && anker === id && verbunden) void navigate({ to: ".", search: true, hash: "", replace: true, resetScroll: false });
+    if (!neu && anker === id) void navigate({ to: ".", search: true, hash: "", replace: true, resetScroll: false });
   };
+  const sichtbar = (id: "stores" | "etsy" | "amazon", verbunden: boolean) => verbunden || anker === id || angesprungen.includes(id);
   const storesKurz = [
     `Google Play ${store("googleplay") ? "verbunden" : "nicht verbunden"}`,
     `App Store ${store("appstore") ? "verbunden" : "nicht verbunden"}`,
@@ -348,35 +366,29 @@ function StoresUndMarktplaetze({
   return (
     <section className="card verbindungen-weitere" aria-labelledby="weitere-heading">
       <h2 id="weitere-heading">Stores und Marktplätze</h2>
-      {(stores.connections.length > 0 || anker === "stores") && (
-        <EinklappAbschnitt
-          id="stores"
-          titel="Google Play und App Store"
-          kurz={storesKurz}
-          offen={offen.stores}
-          onOffen={zuklappen("stores", stores.connections.length > 0)}
-        >
+      {sichtbar("stores", stores.connections.length > 0) && (
+        <EinklappAbschnitt id="stores" titel="Google Play und App Store" kurz={storesKurz} offen={offen.stores} onOffen={zuklappen("stores")}>
           <StoreReportsCard connections={stores.connections} contacts={stores.contacts} />
         </EinklappAbschnitt>
       )}
-      {(etsy.configured || anker === "etsy") && (
+      {sichtbar("etsy", etsy.configured) && (
         <EinklappAbschnitt
           id="etsy"
           titel="Etsy Payments"
           kurz={etsy.connected ? `verbunden mit ${etsy.shopName || "dem Shop"}` : "nicht verbunden"}
           offen={offen.etsy}
-          onOffen={zuklappen("etsy", etsy.configured)}
+          onOffen={zuklappen("etsy")}
         >
           <EtsyPaymentsCard data={etsy} />
         </EinklappAbschnitt>
       )}
-      {(amazon.configured || anker === "amazon") && (
+      {sichtbar("amazon", amazon.configured) && (
         <EinklappAbschnitt
           id="amazon"
           titel="Amazon-Abrechnungen"
           kurz={amazon.configured ? `verbunden (Client-ID …${amazon.keyHint})` : "nicht verbunden"}
           offen={offen.amazon}
-          onOffen={zuklappen("amazon", amazon.configured)}
+          onOffen={zuklappen("amazon")}
         >
           <AmazonSpApiCard data={amazon} abruf={abruf} meldungen={meldungen} onCloseMeldungen={onCloseMeldungen} />
         </EinklappAbschnitt>

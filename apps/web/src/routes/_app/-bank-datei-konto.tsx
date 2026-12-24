@@ -51,7 +51,8 @@ function KontoWahlDialog({ konten, onWahl, onClose }: { konten: readonly Kontoka
 
 /**
  * Dialog mit der Kontowahl und „Umsätze importieren“ aus der Schnellsuche: am gewählten Konto der Fokus auf seinen Import,
- * unter „Alle Konten“ oder bei einem Konto ohne „Datei importieren“ die Kontowahl
+ * unter „Alle Konten“ oder bei einem Konto ohne „Datei importieren“ die Kontowahl. Nimmt kein Konto Dateien an, der Fokus
+ * auf den ersten Knopf im Seitenkopf (#3940)
  */
 export function useImportAusAdresse(
   data: Pick<Data, "karten" | "allAccounts">,
@@ -63,7 +64,7 @@ export function useImportAusAdresse(
   const oeffnen = konten.length > 0 ? () => setOffen(true) : null;
   useNeuAusAdresse(() => {
     if (oeffnen && (data.allAccounts || (karte && !nimmtDatei(karte)))) oeffnen();
-    else document.getElementById("bank-datei-import")?.focus();
+    else (document.getElementById("bank-datei-import") ?? document.querySelector<HTMLElement>(".konto-aktionen button"))?.focus();
   }, offen);
   return {
     oeffnen,

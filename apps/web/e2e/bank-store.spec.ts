@@ -197,6 +197,28 @@ test("Store-, Etsy- und Amazon-Konto: kein „Veraltet“ nach gelungenem Abruf,
     await expect(page.getByRole("region", { name: "Google Play und App Store" })).toBeVisible();
   });
 
+  await test.step("Von Hand zugeklappt: Name und „⋯ › Abruf einrichten“ öffnen den Abschnitt wieder, die Eingaben bleiben", async () => {
+    await aufgeklappt(details);
+    await details.getByLabel("Cloud-Storage-URI").fill("gs://entwurf");
+    const zuklappen = async () => {
+      await details.locator("summary").click();
+      await expect(details).toHaveJSProperty("open", false);
+    };
+    await zuklappen();
+    await zeile("Google Play").getByRole("button", { name: "Google Play", exact: true }).click();
+    await aufgeklappt(details);
+    await zuklappen();
+    await zeile("App Store").getByRole("button", { name: "Weitere Aktionen für App Store" }).click();
+    await page.getByRole("menuitem", { name: "Abruf einrichten" }).click();
+    await aufgeklappt(details);
+    await expect(details.getByLabel("Cloud-Storage-URI")).toHaveValue("gs://entwurf");
+  });
+
+  await test.step("„Umsätze importieren“ ohne Konto mit Dateiimport: Fokus auf dem Knopf im Seitenkopf", async () => {
+    await gehe(page, `/bank?konto=${konten.appstore}&neu=1`);
+    await expect(stand.getByRole("button", { name: "Abruf einrichten" })).toBeFocused();
+  });
+
   await storesVerbinden();
 
   await test.step("Alle Konten: nur Google Play und SumUp brauchen die Person, App Store nicht", async () => {
@@ -232,6 +254,10 @@ test("Store-, Etsy- und Amazon-Konto: kein „Veraltet“ nach gelungenem Abruf,
     await expect(hinweis).toContainText("Trag neue Umsätze von Hand ein.");
     await expect(dateiKnopf).toHaveCount(0);
     await expect(stand.getByRole("button", { name: "Umsatz eintragen …" })).toBeVisible();
+    await hinweis.getByRole("button", { name: "Umsatz eintragen …" }).click();
+    const dialog = page.getByRole("dialog", { name: "Umsatz eintragen" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
   });
 
   await test.step("Verbindungen: Store-Konten ohne Abruf am Konto, Google Play mit dem Knopf zur Store-Verbindung", async () => {
@@ -242,6 +268,17 @@ test("Store-, Etsy- und Amazon-Konto: kein „Veraltet“ nach gelungenem Abruf,
     await expect(zeile("App Store")).not.toContainText("Veraltet");
     for (const store of ["App Store", "Google Play"]) await expect(page.getByRole("button", { name: `${store} jetzt abrufen` })).toHaveCount(0);
     await expect(zeile("SumUp")).toContainText("Veraltet");
+  });
+
+  await test.step("SumUp mit externer Quelle: weder von Hand noch Datei, der Hinweis nennt die Quelle", async () => {
+    const { schema, withActor } = await datenbank();
+    await withActor("system:bank-store-e2e", async (tx) => {
+      await tx.insert(schema.importSources).values({ bankAccountId: konten.sumup, provider: "e2e-dienst", externalAccountId: "e2e", accountKind: "psp" });
+    });
+    await gehe(page, `/bank?konto=${konten.sumup}`);
+    await expect(hinweis).toContainText("Die Umsätze liefert eine externe Quelle. Prüfe den Dienst.");
+    await expect(hinweis.getByRole("button")).toHaveCount(0);
+    await gehe(page, "/einstellungen?bereich=bank");
   });
 
   await test.step("Auch nach dem Zuklappen öffnet die Schaltfläche die Store-Verbindung wieder", async () => {

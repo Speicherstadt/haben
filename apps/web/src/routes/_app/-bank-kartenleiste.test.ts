@@ -28,6 +28,7 @@ const karte = (k: Partial<Kontokarte> = {}): Kontokarte => ({
   fehler: null,
   ohneDatei: false,
   einrichten: null,
+  externeQuelle: false,
   ...k,
 });
 const abruf = (a: Partial<KontoAbruf> = {}) =>

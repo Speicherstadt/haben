@@ -49,6 +49,8 @@ export type KontoEingabe = {
   purpose: string;
   /** Anbieter eines Zahlungsdienstleisters */
   provider?: string | null;
+  /** Ältestes Konto eines Stores: das, in das der Abruf schreibt */
+  createdAt?: Date | string;
   openCount: number;
   /** Anfangsbestand plus Umsätze: beim Dienstleister und beim Bankkonto ohne Salden im Auszug (#2503, #2735) */
   providerBalance: number | null;
@@ -83,8 +85,10 @@ export type Kontokarte = {
   fehler: string | null;
   /** Haben nimmt für das Konto keine Datei an, mit und ohne Zugang (#3940) */
   ohneDatei: boolean;
-  /** Google Play oder App Store ohne Zugang: der Anbieter, dessen Abruf unter Einstellungen › Bank noch einzurichten ist */
+  /** Google Play oder App Store ohne Verbindung: der Anbieter, dessen Abruf unter Einstellungen › Bank noch einzurichten ist */
   einrichten: string | null;
+  /** Die Umsätze liefert eine externe Quelle (import_sources) */
+  externeQuelle: boolean;
 };
 
 export type Kontenkarten = {
@@ -153,6 +157,20 @@ const summeSalden = (karten: readonly Kontokarte[], accounts: readonly KontoEing
     : karten.reduce((summe, k) => summe + (k.saldo ?? 0), 0);
 
 /**
+ * Der Anbieter, dessen Abruf sich an diesem Konto noch einrichten lässt: nur Google Play und App Store, solange keine
+ * Verbindung besteht, und nur am ältesten Konto des Stores, weil der Abruf dorthin schreibt (stores/import.ts)
+ */
+function einzurichten(account: KontoEingabe, accounts: readonly KontoEingabe[], zugaenge: readonly KontoZugang[]): string | null {
+  const anbieter = account.purpose === "zahlungsdienstleister" ? account.provider : null;
+  if (!anbieter || !istStore(anbieter) || account.closedOn) return null;
+  if (zugaenge.some((z) => z.art === "store" && z.verbindungId === anbieter)) return null;
+  const [aeltestes] = accounts
+    .filter((a) => a.purpose === "zahlungsdienstleister" && a.provider === anbieter)
+    .sort((a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime());
+  return aeltestes?.id === account.id ? anbieter : null;
+}
+
+/**
  * Karten aller Konten, Banken vor Zahlungsdienstleistern, innerhalb der Gruppe in der Reihenfolge der Eingabe, stillgelegte
  * (#2899) zuletzt. Ein stillgelegtes Konto bleibt als Karte wählbar, damit seine Umsätze erreichbar sind, hat aber weder
  * Status noch Verbindung: Es wird nicht mehr abgerufen.
@@ -162,6 +180,8 @@ export function kontenkarten(input: {
   zugaenge: readonly KontoZugang[];
   /** Offene Konflikte im Abruf, je einer mit seinem Konto */
   konflikte: readonly { bankAccountId: string }[];
+  /** Konten mit externer Quelle */
+  externe?: readonly string[];
   jetzt: Date;
 }): Kontenkarten {
   const karten = input.accounts.map((account): Kontokarte => {
@@ -175,6 +195,7 @@ export function kontenkarten(input: {
     // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
     const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
     const anbieter = zahlungsdienstleister ? (account.provider ?? null) : null;
+    const externeQuelle = input.externe?.includes(account.id) ?? false;
     return {
       id: account.id,
       name: account.name,
@@ -195,7 +216,8 @@ export function kontenkarten(input: {
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
       ohneDatei: anbieter !== null && ohneDateiImport(anbieter),
-      einrichten: anbieter !== null && istStore(anbieter) && !zugang && !account.closedOn ? anbieter : null,
+      einrichten: externeQuelle ? null : einzurichten(account, input.accounts, input.zugaenge),
+      externeQuelle,
     };
   });
   const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));

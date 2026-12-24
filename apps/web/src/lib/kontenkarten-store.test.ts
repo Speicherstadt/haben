@@ -123,10 +123,10 @@ describe.each(STORES)("Konto von $label ohne Zugang (#3940)", ({ store }) => {
 describe("Zahlungsdienstleister-Konto ohne Verbindung (#2900, #3940)", () => {
   const karteVon = (provider: string) => kontenkarten({ accounts: [konto("k1", provider, vor(8))], zugaenge: [], konflikte: [], jetzt: JETZT }).karten[0]!;
 
-  it("SumUp hat keinen Import: „Veraltet“ ohne Knopf, neue Umsätze von Hand", () => {
+  it("SumUp hat keinen Import: „Veraltet“ führt zum Eintragen von Hand", () => {
     const k = karteVon("sumup");
     expect(k).toMatchObject({ ohneDatei: true, einrichten: null, status: { text: "Veraltet" } });
-    expect(loesungFuer(k)).toBeNull();
+    expect(loesungFuer(k)).toEqual({ art: "von-hand", label: "Umsatz eintragen …" });
     expect(hinweisText(k)).toBe("Der letzte Stand ist vom 06.12. Trag neue Umsätze von Hand ein.");
   });
 
@@ -143,6 +143,45 @@ describe("Zahlungsdienstleister-Konto ohne Verbindung (#2900, #3940)", () => {
     const { karten } = kontenkarten({ accounts, zugaenge: storeZugaenge(verbindungen, accounts), konflikte: [], jetzt: JETZT });
     expect(karten[0]!.status?.text).toBe("Veraltet");
     expect(loesungFuer(karten[0]!)?.art).toBe("einrichten");
+  });
+});
+
+describe.each(STORES)("Zweites Konto von $label (#3940)", ({ store, label }) => {
+  const accounts = [konto("neu", store, vor(8), { createdAt: vor(10) }), konto("alt", store, vor(8), { createdAt: vor(100) })];
+  const karten = (verbunden: boolean, liste = accounts) => {
+    const verbindungen = verbunden ? [{ store, label, lastSyncAt: vor(1), lastError: null }] : [];
+    const { karten } = kontenkarten({ accounts: liste, zugaenge: storeZugaenge(verbindungen, liste), konflikte: [], jetzt: JETZT });
+    return Object.fromEntries(karten.map((k) => [k.id, k]));
+  };
+
+  it("ohne Verbindung richtet nur das älteste Konto den Abruf ein", () => {
+    expect(karten(false).alt!.einrichten).toBe(store);
+    expect(karten(false).neu).toMatchObject({ einrichten: null, ohneDatei: true });
+  });
+
+  it("mit Verbindung richtet keines etwas ein, das zweite verhält sich wie SumUp", () => {
+    const k = karten(true);
+    expect(k.alt!.einrichten).toBeNull();
+    expect(k.neu!.einrichten).toBeNull();
+    expect(loesungFuer(k.neu!)?.art).toBe("von-hand");
+    expect(hinweisText(k.neu!)).toBe("Der letzte Stand ist vom 06.12. Trag neue Umsätze von Hand ein.");
+  });
+
+  it("richtet am zweiten auch nichts ein, wenn das älteste stillgelegt ist: Der Abruf schriebe weiter dorthin", () => {
+    const liste = [accounts[0]!, { ...accounts[1]!, closedOn: "2026-12-01" }];
+    expect(karten(false, liste).neu!.einrichten).toBeNull();
+    expect(karten(true, liste).neu!.einrichten).toBeNull();
+  });
+});
+
+describe("Konto mit externer Quelle (#3940)", () => {
+  it.each(["googleplay", "appstore", "sumup", "paypal"])("%s: weder von Hand noch einrichten, der Hinweis nennt die Quelle", (provider) => {
+    // Letzter Import von Hand: Die Quelle zählt, nicht das Format
+    const accounts = [konto("k1", provider, vor(8), { lastImport: { format: "hand", createdAt: vor(8), closingBalance: null } })];
+    const { karten } = kontenkarten({ accounts, zugaenge: [], konflikte: [], externe: ["k1"], jetzt: JETZT });
+    expect(karten[0]).toMatchObject({ externeQuelle: true, einrichten: null, status: { text: "Veraltet" } });
+    expect(loesungFuer(karten[0]!)).toBeNull();
+    expect(hinweisText(karten[0]!)).toBe("Der letzte Stand ist vom 06.12. Die Umsätze liefert eine externe Quelle. Prüfe den Dienst.");
   });
 });
 

@@ -44,6 +44,7 @@ export type Zeile = {
   /** Wie bei der Karte des Kontos (lib/kontenkarten.ts, #3940) */
   ohneDatei?: boolean;
   einrichten?: string | null;
+  externeQuelle?: boolean;
   /** Das Konto, das „Bank“ beim Öffnen zeigt */
   standard?: boolean;
 };
@@ -102,6 +103,7 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
         fehler: k.fehler,
         ohneDatei: k.ohneDatei,
         einrichten: k.einrichten,
+        externeQuelle: k.externeQuelle,
         standard: konto?.openByDefault ?? false,
       };
     });
@@ -249,6 +251,7 @@ function VerbindungsZeile({
                 zugang: z,
                 ohneDatei: zeile.ohneDatei ?? false,
                 einrichten: zeile.einrichten ?? null,
+                externeQuelle: zeile.externeQuelle ?? false,
               }}
               data={data}
               abruf={abruf}

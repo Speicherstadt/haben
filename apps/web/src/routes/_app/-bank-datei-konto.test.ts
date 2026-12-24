@@ -23,8 +23,8 @@ const datei = karte("datei");
 const karten = { karten: [bank, datei, store] } as Parameters<typeof useImportAusAdresse>[0]["karten"];
 
 /** Nur der Hook, wie ihn die Bankseite ohne „Alle Konten“ aufruft */
-function Seite({ gezeigt }: { gezeigt: Kontokarte }) {
-  useImportAusAdresse({ karten, allAccounts: false }, gezeigt, () => {});
+function Seite({ gezeigt, konten }: { gezeigt: Kontokarte; konten?: Kontokarte[] }) {
+  useImportAusAdresse({ karten: konten ? { ...karten, karten: konten } : karten, allAccounts: false }, gezeigt, () => {});
   return null;
 }
 
@@ -36,6 +36,7 @@ function fokussiert(gezeigt: Kontokarte): string[] {
       ids.push(id);
       return null;
     },
+    querySelector: () => null,
   });
   renderToStaticMarkup(createElement(Seite, { gezeigt }));
   aus.oeffnen();
@@ -53,6 +54,14 @@ describe("Datei importieren mit Kontowahl", () => {
 
   it("fragt an einem Konto ohne Dateiimport nach dem Konto (#3940)", () => {
     expect(fokussiert(store)).toEqual([]);
+  });
+
+  it("fokussiert ohne jedes Konto mit Dateiimport den ersten Knopf im Seitenkopf (#3940)", () => {
+    const focus = vi.fn();
+    vi.stubGlobal("document", { getElementById: () => null, querySelector: (s: string) => (s === ".konto-aktionen button" ? { focus } : null) });
+    renderToStaticMarkup(createElement(Seite, { gezeigt: store, konten: [store] }));
+    aus.oeffnen();
+    expect(focus).toHaveBeenCalledOnce();
   });
 
   it("fokussiert am Konto ohne Abruf seinen Import", () => {

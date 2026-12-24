@@ -7,6 +7,7 @@ import {
   callbackUrl,
   cutoverDates,
   enableBankingConfigured,
+  externalSources,
   fintsConfigured,
   listConnections,
   listFintsConnections,
@@ -60,7 +61,7 @@ function bankZugaenge(connections: Awaited<ReturnType<typeof listConnections>>, 
 
 /** Stand des Kontoabrufs für die Bankseite und daraus die Karten aller Konten */
 export async function abrufUndKarten(accounts: readonly Konto[]) {
-  const [connections, fintsConnections, konflikte, zahlungsdienstleister, stores, etsy, amazon] = await Promise.all([
+  const [connections, fintsConnections, konflikte, zahlungsdienstleister, stores, etsy, amazon, quellen] = await Promise.all([
     listConnections(),
     listFintsConnections(),
     openConflicts(),
@@ -68,6 +69,7 @@ export async function abrufUndKarten(accounts: readonly Konto[]) {
     storeConnectionsSummary(),
     etsyAbrufStand(),
     loadAmazonZeitplan(),
+    externalSources(),
   ]);
   const jetzt = new Date();
   const zugaenge = [
@@ -89,7 +91,7 @@ export async function abrufUndKarten(accounts: readonly Konto[]) {
     fints: { configured: fintsConfigured(), connections: fintsConnections },
     /** Verbindungen zu Zahlungsdienstleistern mit Abruf (#1729), für die Aktionen am gewählten Konto und die Einrichtung */
     zahlungsdienstleister,
-    karten: kontenkarten({ accounts, zugaenge, konflikte, jetzt }),
+    karten: kontenkarten({ accounts, zugaenge, konflikte, externe: quellen.map((q) => q.accountId), jetzt }),
   };
 }
 
