@@ -1,9 +1,7 @@
-import { ACCOUNTS } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, PV } from "./test-kost1-korrektur.ts";
-import { tamper } from "./test-anhaengbar.ts";
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
 /*
@@ -13,7 +11,7 @@ import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Erstattung (Postgres, #3909)", () => {
   const u = umgebung();
-  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt } = kost1Korrektur(u);
+  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt, ohneKost1WieV018 } = kost1Korrektur(u);
 
   const NUR_PV = { faellig: { PV: 19_000 }, nichtFaellig: {} };
   const JE_BETRIEB = { PV: [100_000, 19_000], LEHRE: [0, 0], zusammen: [100_000, 19_000] };
@@ -162,6 +160,60 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     60_000,
   );
 
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Rest bezahlt, solange die Korrektur mit einem Teil ohne KOST1 offen ist",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 59_500, "2026-09-05");
+      const korrekturId = await korrektur(id, [minus(LEHRE), { netto: 2_000, satz: 1900 }]);
+      await zahle(id, 61_880, "2026-10-05");
+      await verrechne(id, korrekturId, 9_520);
+      expect(await steuer()).toEqual({ faellig: { PV: 19_000, ohne: 380 }, nichtFaellig: {} });
+    },
+    60_000,
+  );
+
+  // Rechnung über 1.000,00 € ganz ohne KOST1; die Korrektur setzt 900,00 € davon bei „PV“ neu an (−119,00 €)
+  it.each(
+    FAELLE.filter((f) => f.kontenrahmen === "SKR04").flatMap((fall) =>
+      (["erst verrechnet", "erst bezahlt", "angezahlt", "erstattet"] as const).map((art) => ({ ...fall, art })),
+    ),
+  )(
+    "$versteuerung, Leistung $leistung, $art: erst die Korrektur trägt eine KOST1",
+    async ({ art, ...fall }) => {
+      await firma(fall);
+      const ohne = { netto: 100_000, satz: 1900 as const };
+      const id = await rechnung([ohne]);
+      if (art === "angezahlt") await zahle(id, 59_500, "2026-09-05");
+      if (art === "erstattet") await zahle(id, 119_000, "2026-09-05");
+      const korrekturId = await korrektur(id, [minus(ohne), { ...PV, netto: 90_000 }]);
+      if (art === "erst verrechnet" || art === "angezahlt") await verrechne(id, korrekturId, 11_900);
+      if (art === "erstattet") await zahle(korrekturId, -11_900, "2026-10-05");
+      else await zahle(id, art === "angezahlt" ? 47_600 : 107_100, "2026-10-05");
+      if (art === "erst bezahlt") await verrechne(id, korrekturId, 11_900);
+      expect(await steuer()).toEqual({ faellig: { PV: 17_100 }, nichtFaellig: {} });
+      expect((await kennzahlen()).PV).toEqual([90_000, 17_100]);
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03" && f.versteuerung === "ist"))(
+    "$versteuerung, Leistung $leistung: schon eine Teilzahlung folgt der umgehängten Kostenstelle",
+    async (fall) => {
+      await firma(fall);
+      const ohne = { netto: 10_000, satz: 1900 as const };
+      const sieben = { netto: 10_000, satz: 700 as const, kost1: "PV" as const };
+      const id = await rechnung([PV, ohne, sieben]);
+      await verrechne(id, await korrektur(id, [minus(ohne), LEHRE, { ...sieben, netto: -5_000 }]), 5_350);
+      await zahle(id, 68_125, "2026-10-05");
+      const { faellig } = await steuer();
+      expect(faellig.ohne ?? 0).toBe(0);
+      expect(Math.abs(faellig.LEHRE! - 950)).toBeLessThanOrEqual(1);
+    },
+    60_000,
+  );
+
   // Zu 19 % hebt sich die Korrektur auf; die Zahlung folgt trotzdem der neuen Kostenstelle
   it.each(FAELLE.filter((f) => f.versteuerung === "ist"))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Kostenstelle zu 19 % nachgetragen, zu 7 % gemindert",
@@ -195,15 +247,14 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     60_000,
   );
 
-  // Bis v0.18 trugen Umsatzsteuerzeilen keine KOST1: Die erste Zahlung bleibt so stehen, die zweite gehört ganz „PV“
+  // Die erste Zahlung bleibt stehen, wie v0.18 sie gebucht hat, die zweite gehört ganz „PV“
   it.each(FAELLE.filter((f) => f.versteuerung === "ist"))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: erste Zahlung aus v0.18 ohne KOST1",
     async (fall) => {
       await firma(fall);
       const id = await rechnung();
       await zahle(id, 59_500, "2026-09-05");
-      const konten = [...Object.values(ACCOUNTS[u.kr].ust), ...Object.values(ACCOUNTS[u.kr].ustNichtFaellig)];
-      await u.sql.begin((tx) => tamper(tx, () => tx`update journal_lines set kost1 = null where account in ${tx(konten)}`));
+      await ohneKost1WieV018();
       await verrechne(id, await korrektur(id), 11_900);
       await zahle(id, 59_500, "2026-10-05");
       expect((await steuer()).faellig).toEqual({ ohne: 9_500, PV: 9_500 });

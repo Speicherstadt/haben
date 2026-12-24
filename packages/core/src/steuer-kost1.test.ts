@@ -407,6 +407,7 @@ describe("kost1WieRest", () => {
     expect(kost1WieRest([{ ...anteil, tax: -955 }], rest)).toEqual(new Map());
     expect(kost1WieRest([{ rate: 700, base: 0, tax: 0 }], rest)).toEqual(new Map());
     expect(kost1WieRest([{ rate: 700, base: 1, tax: 0 }], new Map([[700, []]]))).toEqual(new Map());
+    expect(kost1WieRest([{ rate: 700, base: 0, tax: 0 }], new Map([[700, []]]))).toEqual(new Map([[700, []]]));
   });
 
   it("nimmt einen Rest mit Beträgen ohne KOST1 nur, wenn auch ein Erlös keine trägt", () => {

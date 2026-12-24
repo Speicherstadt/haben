@@ -10,11 +10,22 @@ import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kasse und Aufheben (Postgres, #3909)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, genannt } = kost1Korrektur(u);
+  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, genannt, ohneKost1WieV018 } = kost1Korrektur(u);
   const NICHTS = { faellig: {}, nichtFaellig: {} };
 
   const skonto = (invoiceId: string, amount: number, date: string) => u.bank.writeOff(actor, { kind: "skonto", invoiceId, amount, date });
   const ausfall = (invoiceId: string, date: string) => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId, date });
+
+  /** Rechnung und Korrektur stornieren und beide Stornos erstatten, das der Rechnung zuerst oder zuletzt */
+  async function stornieren(id: string, rechnungZuerst: boolean) {
+    await u.invoices.cancelInvoice(actor, id, "2026-10-10");
+    const stornos = await u.sql<{ id: string; bezahlt: number }[]>`
+      select s.id, sum(a.amount)::int as bezahlt from invoices s join allocations a on a.invoice_id = s.corrects_id
+      where s.kind = 'storno' group by s.id order by s.corrects_id = ${id} desc`;
+    const [erstes, zweites] = rechnungZuerst ? stornos : stornos.toReversed();
+    await zahle(erstes!.id, -erstes!.bezahlt, "2026-10-12");
+    await zahle(zweites!.id, -zweites!.bezahlt, "2026-10-13");
+  }
 
   /** Rechnung, Teilzahlung von 595,00 € und verrechnete Korrektur; offen bleiben 595,00 € */
   async function angezahlt(fall: Fall) {
@@ -245,6 +256,56 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
       const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
       await zahle(storno.id, -59_500, "2026-10-12");
       expect(await steuer()).toEqual(NICHTS);
+    },
+    60_000,
+  );
+
+  // Die Erstattung der Korrektur gleicht beide Kostenstellen aus; die Erstattung auf das Storno nimmt auch das zurück
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst }))))(
+    "$versteuerung, Leistung $leistung, Rechnung zuerst $rechnungZuerst: Storno einer Rechnung, deren Korrektur erstattet ist",
+    async ({ rechnungZuerst, ...fall }) => {
+      await firma(fall);
+      const mitSkonto = await rechnung();
+      const offen = await korrektur(mitSkonto);
+      await skonto(mitSkonto, 11_900, "2026-10-01");
+      await zahle(mitSkonto, 59_500, "2026-10-02");
+      const [zeile] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${mitSkonto}`;
+      await u.bank.reverseWriteOff(actor, zeile!.id, "2026-10-03");
+      await zahle(offen, -11_900, "2026-10-04");
+      await stornieren(mitSkonto, rechnungZuerst);
+      expect(await steuer()).toEqual(NICHTS);
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst }))))(
+    "$versteuerung, Leistung $leistung, Rechnung zuerst $rechnungZuerst: Storno nach teils verrechneter, teils erstatteter Korrektur",
+    async ({ rechnungZuerst, ...fall }) => {
+      await firma(fall);
+      const id = await rechnung();
+      await zahle(id, 125_000, "2026-09-05");
+      const korrekturId = await korrektur(id);
+      const verrechnung = await verrechne(id, korrekturId, 5_900);
+      await zahle(korrekturId, -6_000, "2026-10-04");
+      await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-05", "Auftrag geplatzt");
+      await stornieren(id, rechnungZuerst);
+      expect(await steuer()).toEqual(NICHTS);
+    },
+    60_000,
+  );
+
+  // Die erste Zahlung bleibt stehen, wie v0.18 sie gebucht hat; der Ausfall gehört ganz „PV“
+  it.each([null, "2026-09-01"])(
+    "ist, Leistung %s: erste Zahlung aus v0.18 ohne KOST1, danach fällt der Rest aus",
+    async (leistung) => {
+      await firma({ kontenrahmen: "SKR04", versteuerung: "ist", leistung });
+      const id = await rechnung();
+      await zahle(id, 59_500, "2026-09-05");
+      await ohneKost1WieV018();
+      await verrechne(id, await korrektur(id), 11_900);
+      await ausfall(id, "2026-10-05");
+      // Auch die Rechnung steht ohne KOST1 da: 209,00 € minus 95,00 €; „LEHRE“ nimmt die Korrektur zurück, „PV“ der Ausfall
+      expect(await steuer()).toEqual({ faellig: { ohne: 9_500 }, nichtFaellig: { ohne: 11_400, LEHRE: -1_900, PV: -9_500 } });
     },
     60_000,
   );

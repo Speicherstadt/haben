@@ -22,7 +22,7 @@ import { advancePayments } from "./advance-payments.ts";
 import type { Kette } from "./advance-vat-kette.ts";
 import type { ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { gebuchteAusbuchungen, gebuchteUmbuchungen } from "./kost1-gebucht.ts";
-import { ausbuchungKost1, erloeseJeKost1, gewichteNachVerrechnungen, vonKorrektur } from "./rechnung-kost1.ts";
+import { ausbuchungKost1, erloeseJeKost1, gewichteNachVerrechnungen, traegtKost1, vonKorrektur } from "./rechnung-kost1.ts";
 import { nettoErloesPositionen } from "./rechnungs-kostenstellen.ts";
 import { paidByTarget } from "./zahlungsstand.ts";
 
@@ -130,12 +130,13 @@ async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: 
  * fehlt. Passt die Summe nicht (Umbuchungen vor einer Berichtigung des Plans, Ausbuchungen zu 0 %), bleibt es bei den Erlösen.
  */
 export async function umbuchungKost1(q: Db | Tx, plan: ManagedAdvancePlan, gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Promise<Teilung> {
-  if (gewichte.size === 0) return () => undefined;
   const { kette, original } = plan;
-  if (!kette?.korrekturen.some((k) => k.kind === "korrektur")) return (stand, shares) => folgeKost1(gewichte, stand, shares);
+  if (!kette?.korrekturen.some((k) => k.kind === "korrektur"))
+    return gewichte.size === 0 ? () => undefined : (stand, shares) => folgeKost1(gewichte, stand, shares);
   const belege = await Promise.all([kette.original, ...kette.korrekturen].map((beleg) => eigeneErloese(q, kette, beleg)));
+  if (!belege.some(traegtKost1)) return () => undefined;
   const fertig = await ziel(q, plan, kette, belege);
-  const zuordenbar = mitErloesOhneKost1(gewichte, belege);
+  const zuordenbar = mitErloesOhneKost1(gewichte.size === 0 ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
   const gebucht = [await gebuchteUmbuchungen(q, [original.id])];
   return (stand, shares) => {
     const fehlt = kost1Summe(fertig, ...gebucht.map(minus));

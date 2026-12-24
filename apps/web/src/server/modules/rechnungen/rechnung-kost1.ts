@@ -89,7 +89,8 @@ export async function gewichteNachVerrechnungen(q: Db | Tx, invoiceId: string, a
   return { entgelt, steuer };
 }
 
-const traegtKost1 = (gewichte: Gewichte) => [...gewichte.values()].some((g) => g.some(({ kost1 }) => kost1));
+export const traegtKost1 = (jeSatz: ReadonlyMap<BasisPoints, readonly { kost1: string | null }[]>) =>
+  [...jeSatz.values()].some((teile) => teile.some(({ kost1 }) => kost1));
 
 /**
  * Die Gewichte der Folgebuchungen auf die Rechnung: ihre Erlöse je Satz und KOST1 nach ihren Verrechnungen (gewichteNachVerrechnungen).
@@ -109,11 +110,12 @@ export async function rechnungKost1Gewichte(
 
 /**
  * Die KOST1-Teile einer Zahlung auf die Rechnung: `anteile` sind ihre Anteile je Satz, `vorher` die bis dahin erfassten
- * (invoiceTaxSharesWithRecorded). Ohne KOST1 an den Erlösen `undefined`, die Buchung bleibt dann wie bisher.
+ * (invoiceTaxSharesWithRecorded). Ohne KOST1 an den Erlösen von Rechnung und Korrekturen `undefined`, dann bucht sie wie bisher.
  * Nach einer Korrektur rechnet die Zahlung gegen das, was frühere Zahlungen und Ausbuchungen je KOST1 gebucht haben (#3909): Mit
  * ihr steht bei jeder Kostenstelle die Steuer auf das Entgelt, das ihr nach der Verrechnung bleibt. Erledigt sie den Rest von
  * Rechnung und Korrekturen zusammen, auch als Erstattung oder vor der Verrechnung, trägt sie genau, was je KOST1 offen ist.
- * `stornierte`: Die Erstattung auf ein Storno nimmt zurück, was die Zahlungen auf diese Rechnung gebucht haben (zuErstatten).
+ * `stornierte`: Die Erstattung auf ein Storno nimmt zurück, was die Zahlungen auf diese Rechnung gebucht haben (zuErstatten), nach
+ * einer Korrektur die letzte ebenso den ganzen Rest: Eine Erstattung der Korrektur kann beide Kostenstellen ausgeglichen haben.
  */
 export async function rechnungKost1(
   q: Db | Tx,
@@ -124,13 +126,16 @@ export async function rechnungKost1(
 ): Promise<Kost1JeSatz | undefined> {
   if (stornierte) {
     const { entgelt, steuer } = kost1AlsGewichte(await gebuchteZahlungen(q, await invoicePaymentGroup(stornierte, q)));
-    return entgelt.size === 0 ? undefined : folgeKost1(entgelt, vorher, anteile, { steuerGewichte: steuer });
+    if (entgelt.size === 0) return undefined;
+    const teile = folgeKost1(entgelt, vorher, anteile, { steuerGewichte: steuer });
+    const rechnungen = await korrigierteRechnungen(q, invoiceId);
+    return rechnungen ? new Map([...teile, ...kost1WieRest(anteile, (await offenJeKost1(q, rechnungen)).rest, entgelt)]) : teile;
   }
   const { entgelt, steuer } = await gewichteNachVerrechnungen(q, invoiceId);
-  if (!traegtKost1(entgelt)) return undefined;
   const korrigiert = await korrigierteRechnungen(q, invoiceId);
-  if (!korrigiert) return folgeKost1(entgelt, vorher, anteile);
+  if (!korrigiert) return traegtKost1(entgelt) ? folgeKost1(entgelt, vorher, anteile) : undefined;
   const { rest, belege } = await offenJeKost1(q, korrigiert);
+  if (!belege.some(traegtKost1)) return undefined;
   const gewichte = mitErloesOhneKost1(entgelt, belege);
   const gruppe = await invoicePaymentGroup(invoiceId, q);
   const gebucht = kost1Summe(await gebuchteZahlungen(q, gruppe), await gebuchteAusbuchungen(q, sql`invoice_id in ${gruppe}`));
@@ -158,17 +163,16 @@ export async function ausbuchungKost1(
   const mitRest = (alle: Gewichte, rest: Gewichte): Gewichte => new Map([...alle, ...[...rest].filter(([rate]) => bleibt(rate))]);
   const [entgelt, steuer] = [mitRest(davor.entgelt, danach.entgelt), mitRest(davor.steuer, danach.steuer)];
   if (!traegtKost1(entgelt)) return undefined;
-  const { rest, belege } = await offenJeKost1(q, gruppe);
-  const gewichte = mitErloesOhneKost1(entgelt, belege);
   const gebucht = await gebuchteAusbuchungen(q, sql`invoice_id in ${gruppe}`);
-  const eigene = folgeKost1(gewichte, kost1Anteile(gebucht), anteile, { steuerGewichte: steuer, gebucht });
-  return ganzerRest ? new Map([...eigene, ...kost1WieRest(anteile, rest, gewichte)]) : eigene;
+  const eigene = folgeKost1(entgelt, kost1Anteile(gebucht), anteile, { steuerGewichte: steuer, gebucht });
+  return ganzerRest ? new Map([...eigene, ...kost1WieRest(anteile, (await offenJeKost1(q, gruppe)).rest, entgelt)]) : eigene;
 }
 
 /** Die Rechnung des Belegs samt denen, die sie ersetzt; ohne Korrektur undefined, dann bucht jede Folgebuchung wie bisher */
 async function korrigierteRechnungen(q: Db | Tx, invoiceId: string): Promise<string[] | undefined> {
   const [beleg] = await q.select({ correctsId: schema.invoices.correctsId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
-  const rechnungen = await invoicePaymentGroup(beleg?.correctsId ?? invoiceId, q);
+  if (beleg?.correctsId) return korrigierteRechnungen(q, beleg.correctsId);
+  const rechnungen = await invoicePaymentGroup(invoiceId, q);
   return (await korrekturenVon(rechnungen, q)).length > 0 ? rechnungen : undefined;
 }
 

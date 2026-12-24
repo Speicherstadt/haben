@@ -1,6 +1,7 @@
 import { ACCOUNTS, type Kontenrahmen } from "@haben/core";
 import { beforeAll, beforeEach } from "vitest";
 import { leeren } from "../../test-db.ts";
+import { tamper } from "./test-anhaengbar.ts";
 import { actor, firma as setzeFirma, type Umgebung, type Zeile } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "./test-neuer-satz.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
@@ -91,6 +92,12 @@ export function kost1Korrektur(u: Umgebung) {
 
   const steuer = async () => ({ faellig: await jeKost1("ust"), nichtFaellig: await jeKost1("ustNichtFaellig") });
 
+  /** Bis v0.18 trugen Umsatzsteuerzeilen keine KOST1: nimmt sie den schon gebuchten */
+  async function ohneKost1WieV018() {
+    const konten = [...Object.values(ACCOUNTS[u.kr].ust), ...Object.values(ACCOUNTS[u.kr].ustNichtFaellig)];
+    await u.sql.begin((tx) => tamper(tx, () => tx`update journal_lines set kost1 = null where account in ${tx(konten)}`));
+  }
+
   /** Kz 81 und 86 aus September bis Dezember 2026: je Betrieb aus dem Bericht und zusammen aus der Voranmeldung */
   async function kennzahlen() {
     const { betriebeUmsatzsteuer } = await import("./betriebe-umsatzsteuer.ts");
@@ -106,5 +113,5 @@ export function kost1Korrektur(u: Umgebung) {
     return summe;
   }
 
-  return { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt };
+  return { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt, ohneKost1WieV018 };
 }
