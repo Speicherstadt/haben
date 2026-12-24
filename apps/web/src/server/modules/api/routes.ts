@@ -266,7 +266,7 @@ export const API_ROUTES: ApiRoute[] = [
     requestBody: "QuoteDraftPatch",
     responses: { 200: { schema: "Quote", description: "Der geänderte Entwurf" } },
     errors: {
-      409: "Das Angebot ist festgeschrieben, oder Gesamtrabatt bzw. Zahlungsplan aus Haben passen nicht zu den neuen Positionen",
+      409: "Das Angebot ist festgeschrieben, oder Gesamtrabatt bzw. Zahlungsplan aus Haben passen nicht zu den neuen Positionen, oder der Entwurf wurde während des Aufrufs mehrmals geändert",
       422: "Den Kontakt gibt es nicht, oder er ist kein Kunde",
     },
     handler: updateQuoteHandler,
