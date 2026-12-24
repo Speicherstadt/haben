@@ -1,4 +1,3 @@
-import { guvArt, type Kontenrahmen } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
@@ -7,7 +6,7 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 /*
  * Hängt eine Korrektur Erlös von einer Kostenstelle auf keine um oder umgekehrt, stand er im DATEV-Stapel weiter bei der alten
- * (#3991). Verglichen wird der Stapel je Erfolgskonto und Kostenstelle mit dem Journal, vor und nach dem Storno.
+ * (#3991). Verglichen wird der Erlös je Kostenstelle im Stapel mit dem Journal, vor und nach dem Storno.
  */
 
 type Position = { netto: number; satz: 1900 | 700; kost?: "PV" };
@@ -35,11 +34,11 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel nach dem Umhängen einer Kostens
     return u.invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
   }
 
-  /** Haben-Saldo je Erfolgskonto und Kostenstelle, ohne Nullen */
-  function jeKostenstelle(kr: Kontenrahmen, zeilen: Buchungszeile[]) {
+  /** Haben-Saldo des Erlöskontos je Kostenstelle, ohne Nullen */
+  function jeKostenstelle(erloes: string, zeilen: Buchungszeile[]) {
     const summen = new Map<string, number>();
     for (const { konto, kost, betrag } of zeilen) {
-      if (guvArt(kr, konto) !== null) summen.set(`${konto} ${kost}`, (summen.get(`${konto} ${kost}`) ?? 0) + betrag);
+      if (konto === erloes) summen.set(`${konto} ${kost}`, (summen.get(`${konto} ${kost}`) ?? 0) + betrag);
     }
     return Object.fromEntries([...summen].filter(([, betrag]) => betrag !== 0).sort());
   }
@@ -47,11 +46,15 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel nach dem Umhängen einer Kostens
   const journal = (dimension: Dimension) =>
     u.sql<Buchungszeile[]>`select account as konto, coalesce(${u.sql(dimension)}, 'ohne') as kost, (credit - debit)::int as betrag from journal_lines`;
 
-  /** Die Kennung eines DATEV-Satzes gilt für Konto und Gegenkonto */
-  async function stapel(dimension: Dimension): Promise<Buchungszeile[]> {
+  async function saetze() {
     await u.sql`update company set datev_berater_nr = '29098', datev_mandant_nr = '55003'`;
     const { datevExport } = await import("./datev-export.ts");
-    return parseDatevBuchungsstapel((await datevExport(2026)).bytes).bookings.flatMap((satz) => {
+    return parseDatevBuchungsstapel((await datevExport(2026)).bytes).bookings;
+  }
+
+  /** Die Kennung eines DATEV-Satzes gilt für Konto und Gegenkonto */
+  async function stapel(dimension: Dimension): Promise<Buchungszeile[]> {
+    return (await saetze()).flatMap((satz) => {
       const kost = (dimension === "kost1" ? satz.costCenter1 : satz.costCenter2) || "ohne";
       const betrag = satz.side === "S" ? satz.amount : -satz.amount;
       return [
@@ -96,13 +99,35 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel nach dem Umhängen einer Kostens
       await beleg(dimension, "2026-09-10", korrektur, id);
 
       const erwartet = { [`${erloes} ${ergebnis}`]: 90_000 };
-      expect(jeKostenstelle(art.kontenrahmen, await journal(dimension))).toEqual(erwartet);
-      expect(jeKostenstelle(art.kontenrahmen, await stapel(dimension))).toEqual(erwartet);
+      expect(jeKostenstelle(erloes, await journal(dimension))).toEqual(erwartet);
+      expect(jeKostenstelle(erloes, await stapel(dimension))).toEqual(erwartet);
 
       await u.invoices.cancelInvoice(actor, id, "2026-10-12");
-      expect(jeKostenstelle(art.kontenrahmen, await journal(dimension))).toEqual({});
-      expect(jeKostenstelle(art.kontenrahmen, await stapel(dimension))).toEqual({});
+      expect(jeKostenstelle(erloes, await journal(dimension))).toEqual({});
+      expect(jeKostenstelle(erloes, await stapel(dimension))).toEqual({});
     },
     60_000,
   );
+
+  it("Abschreibung eines GWG mit Kostenstelle bleibt ein Satz: Das GWG-Konto ist dort Bestand, nicht Aufwand", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const { bookDepreciation, createAsset } = await import("../buchhaltung/index.ts");
+    await createAsset(actor, {
+      name: "Monitor",
+      kind: "edv",
+      method: "gwg",
+      acquisitionDate: "2026-01-01",
+      cost: 50_000,
+      usefulLifeMonths: null,
+      openingDate: "2026-01-01",
+      openingBookValue: 50_000,
+      disposalDate: null,
+      note: "",
+      kost1Id: await kostenstelle("kost1"),
+    });
+    await bookDepreciation(actor, 2026, "2026-12-05");
+
+    const abschreibung = (await saetze()).filter((satz) => satz.costCenter1);
+    expect(abschreibung.map((satz) => [satz.account, satz.contraAccount, satz.amount, satz.costCenter1])).toEqual([["4855", "0480", 50_000, "PV"]]);
+  }, 60_000);
 });

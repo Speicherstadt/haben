@@ -1,11 +1,10 @@
 /**
- * DATEV-Buchungsstapel (EXTF, Formatkategorie 21, Version 13) aus dem Journal von Haben, für die
- * Steuerberatung. Jede Buchung mit mehreren Zeilen wird in Buchungssätze Konto an Gegenkonto
- * zerlegt; die Summe je Konto bleibt exakt wie in den übergebenen Zeilen, außer bei der Bruttozeile
- * (datev-brutto.ts, #2347) und beim Verrechnungskonto, über das eine Umlage (#3680) und Sätze mit einer Kennung nur auf
- * einer Seite (#3991) laufen: Es bekommt zusätzlich gleich viel Soll und Haben. Auf DATEV-Automatikkonten setzt der
- * Export den BU-Schlüssel 40 (Aufhebung der Automatik), weil die Umsatzsteuer schon als eigene
- * Zeile im Journal steht und DATEV sie sonst ein zweites Mal herausrechnen würde.
+ * DATEV-Buchungsstapel (EXTF, Formatkategorie 21, Version 13) aus dem Journal von Haben, für die Steuerberatung. Jede
+ * Buchung mit mehreren Zeilen wird in Buchungssätze Konto an Gegenkonto zerlegt; die Summe je Konto bleibt exakt wie in
+ * den übergebenen Zeilen, außer bei der Bruttozeile (datev-brutto.ts, #2347) und beim Verrechnungskonto, über das eine
+ * Umlage (#3680) und Sätze mit einer Kennung nur auf einer Seite (#3991) laufen: Es bekommt zusätzlich gleich viel Soll
+ * und Haben. Auf DATEV-Automatikkonten setzt der Export den BU-Schlüssel 40 (Aufhebung der Automatik), weil die
+ * Umsatzsteuer schon als eigene Zeile im Journal steht und DATEV sie sonst ein zweites Mal herausrechnen würde.
  */
 
 import { ACCOUNTS, voucherField, type Cents } from "@haben/core";
@@ -35,6 +34,8 @@ export interface DatevExportEntry {
   locked: boolean;
   /** Direkt als sonstiger betrieblicher Ertrag gebucht: Bruttozeile mit Steuerschlüssel (#2347) */
   sonstigerErtrag?: boolean;
+  /** Abschreibung oder Abgang einer Anlage */
+  anlage?: boolean;
 }
 
 export interface DatevExportHeader {
@@ -158,11 +159,10 @@ export function splitEntry(entry: DatevExportEntry, kontenrahmen: DatevExportHea
     const debit = debits[d]!;
     const credit = credits[c]!;
     const amount = Math.min(debit.rest, credit.rest);
+    const satz = (soll: Satzseite, haben: Satzseite) => buchungssatz(entry, kontenrahmen, soll, haben, amount);
     // Zuerst als ein Satz: Zwei verschiedene Kennungen lehnt er ab, auch wenn die andere Dimension geteilt werden müsste.
-    const satz = buchungssatz(entry, kontenrahmen, debit, credit, amount);
-    if (bekaemeFremdeKennung(kontenrahmen, debit, credit)) {
-      rows.push(buchungssatz(entry, kontenrahmen, debit, verrechnung, amount), buchungssatz(entry, kontenrahmen, verrechnung, credit, amount));
-    } else rows.push(satz);
+    const gemeinsam = satz(debit, credit);
+    rows.push(...(bekaemeFremdeKennung(kontenrahmen, entry, debit, credit) ? [satz(debit, verrechnung), satz(verrechnung, credit)] : [gemeinsam]));
     debit.rest -= amount;
     credit.rest -= amount;
     if (debit.rest === 0) d++;

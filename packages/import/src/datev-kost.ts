@@ -1,5 +1,5 @@
-import { guvArt, type Kontenrahmen } from "@haben/core";
-import type { DatevExportLine } from "./datev-export.ts";
+import { EXPENSE_CATEGORIES, guvArt, type Kontenrahmen } from "@haben/core";
+import type { DatevExportEntry, DatevExportLine } from "./datev-export.ts";
 
 /*
  * KOST1 und KOST2 im DATEV-Buchungssatz: je ein Feld für Konto und Gegenkonto zusammen (Buchungsstapel, Felder 37 und 38).
@@ -26,10 +26,12 @@ export function kostenstellencode(
 }
 
 /**
- * Ob ein Erfolgskonto ohne Kennung im gemeinsamen Satz die der anderen Seite bekäme (#3991). Bei Bestandskonten wie
- * Forderung, Bank und Steuer schadet das nicht: Je Kostenstelle zählen nur Aufwand und Ertrag.
+ * Ob ein Aufwands- oder Ertragskonto ohne Kennung im gemeinsamen Satz die der anderen Seite bekäme (#3991). Bei
+ * Forderung, Bank und Steuer schadet das nicht, sie zählen je Kostenstelle nicht. „Hardware“ steht auf dem GWG-Konto und
+ * zählt dort als Aufwand wie in der Auswertung je Kostenstelle, außer in den Buchungen einer Anlage: Dort ist es Bestand.
  */
-export function bekaemeFremdeKennung(kontenrahmen: Kontenrahmen, soll: Seite, haben: Seite): boolean {
-  const fremd = (ohne: Seite, mit: Seite) => guvArt(kontenrahmen, ohne.account) !== null && ((!ohne.kost1 && !!mit.kost1) || (!ohne.kost2 && !!mit.kost2));
+export function bekaemeFremdeKennung(kontenrahmen: Kontenrahmen, { anlage }: DatevExportEntry, soll: Seite, haben: Seite): boolean {
+  const zaehlt = ({ account }: Seite) => guvArt(kontenrahmen, account) !== null || (!anlage && account === EXPENSE_CATEGORIES.hardware[kontenrahmen]);
+  const fremd = (ohne: Seite, mit: Seite) => zaehlt(ohne) && ((!ohne.kost1 && !!mit.kost1) || (!ohne.kost2 && !!mit.kost2));
   return fremd(soll, haben) || fremd(haben, soll);
 }

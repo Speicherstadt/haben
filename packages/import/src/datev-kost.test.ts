@@ -1,4 +1,4 @@
-import { ACCOUNTS, guvArt, invoicePosting, type Kontenrahmen, totalsFromTaxes } from "@haben/core";
+import { ACCOUNTS, documentSplitPosting, invoicePosting, type Kontenrahmen, totalsFromTaxes } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { type DatevBookingRow, type DatevExportEntry, type DatevExportLine, splitEntry } from "./datev-export.ts";
 
@@ -13,8 +13,8 @@ type Dimension = (typeof DIMENSIONEN)[number];
 const FAELLE = RAHMEN.flatMap((kr) => DIMENSIONEN.map((dimension) => ({ kr, dimension })));
 
 const KONTEN = {
-  SKR03: { gebuehr: "4970", werbung: "4600", ware: "3400" },
-  SKR04: { gebuehr: "6855", werbung: "6600", ware: "5400" },
+  SKR03: { gebuehr: "4970", werbung: "4600", ware: "3200", gwg: "0480", afaGwg: "4855" },
+  SKR04: { gebuehr: "6855", werbung: "6600", ware: "5200", gwg: "0670", afaGwg: "6260" },
 } as const;
 
 const soll = (account: string, betrag: number, kost: Partial<DatevExportLine> = {}): DatevExportLine => ({ account, debit: betrag, credit: 0, ...kost });
@@ -33,11 +33,17 @@ const gegenbuchung = (entry: DatevExportEntry): DatevExportEntry => ({
   lines: entry.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })),
 });
 
-/** Soll minus Haben je Erfolgskonto und Kennung, ohne Nullen */
+/** Die Bestandskonten dieser Tests: Welche Kostenstelle dort steht, zählt keine Auswertung */
+const bestandskonten = (kr: Kontenrahmen): string[] => {
+  const { forderungen, verbindlichkeiten, bank, ust, verrechnung } = ACCOUNTS[kr];
+  return [forderungen, verbindlichkeiten, bank, ust[1900], ust[700], verrechnung];
+};
+
+/** Soll minus Haben je Konto und Kennung, ohne Bestandskonten und Nullen */
 function jeKostenstelle(kr: Kontenrahmen, zeilen: { account: string; code: string | null | undefined; betrag: number }[]) {
   const summen = new Map<string, number>();
   for (const { account, code, betrag } of zeilen) {
-    if (guvArt(kr, account) === null) continue;
+    if (bestandskonten(kr).includes(account)) continue;
     const key = `${account} ${code || "ohne"}`;
     summen.set(key, (summen.get(key) ?? 0) + betrag);
   }
@@ -125,11 +131,37 @@ describe("Kostenstelle nur auf einer Seite eines DATEV-Satzes", () => {
     ]);
   });
 
+  /** 595,00 € zu 19 % ohne Kostenstelle, −85,60 € zu 7 % für Werbung auf `PV`, ohne Vorsteuerabzug */
+  const belegMitGutschrift = (kr: Kontenrahmen, dimension: Dimension, category: "wareneinkauf" | "hardware") => {
+    const saetze = [
+      { rate: 1900, base: 50_000, tax: 9_500 },
+      { rate: 700, base: -8_000, tax: -560 },
+    ];
+    const positionen = [
+      { category, taxRate: 1900, net: 50_000, tax: 9_500 },
+      { category: "werbung" as const, taxRate: 700, net: -8_000, tax: -560, [dimension]: "PV" },
+    ];
+    return buchung(documentSplitPosting(totalsFromTaxes(saetze), positionen, kr, "einzelunternehmen", "bank", false));
+  };
+
   it.each(FAELLE)("Eingangsbeleg mit einer Gutschriftposition auf eigener Kostenstelle, ohne Vorsteuer, $kr $dimension", ({ kr, dimension }) => {
     const { ware, werbung } = KONTEN[kr];
-    const beleg = buchung([soll(ware, 50_000), haben(werbung, 8_000, { [dimension]: "PV" }), haben(ACCOUNTS[kr].verbindlichkeiten, 42_000)]);
-    expect(imStapel(kr, dimension, [beleg])).toEqual({ [`${ware} ohne`]: 50_000, [`${werbung} PV`]: -8_000 });
+    const beleg = belegMitGutschrift(kr, dimension, "wareneinkauf");
+    expect(imStapel(kr, dimension, [beleg])).toEqual({ [`${ware} ohne`]: 59_500, [`${werbung} PV`]: -8_560 });
     expect(imStapel(kr, dimension, [beleg, gegenbuchung(beleg)])).toEqual({});
+  });
+
+  it.each(FAELLE)("„Hardware“ zählt je Kostenstelle als Aufwand, obwohl das GWG-Konto ein Bestandskonto ist, $kr $dimension", ({ kr, dimension }) => {
+    const { gwg, werbung } = KONTEN[kr];
+    const beleg = belegMitGutschrift(kr, dimension, "hardware");
+    expect(imStapel(kr, dimension, [beleg])).toEqual({ [`${gwg} ohne`]: 59_500, [`${werbung} PV`]: -8_560 });
+    expect(imStapel(kr, dimension, [beleg, gegenbuchung(beleg)])).toEqual({});
+  });
+
+  it.each(RAHMEN)("Abschreibung eines GWG mit Kostenstelle bleibt ein Satz (%s)", (kr) => {
+    const { gwg, afaGwg } = KONTEN[kr];
+    const afa = buchung([soll(afaGwg, 50_000, { kost1: "PV" }), haben(gwg, 50_000)], { anlage: true });
+    expect(splitEntry(afa, kr).map(kurz)).toEqual([[afaGwg, gwg, 50_000, "PV", ""]]);
   });
 
   it.each(FAELLE)("Rechnung ohne Umsatzsteuer mit einer Minusposition ohne Kostenstelle, $kr $dimension", ({ kr, dimension }) => {
@@ -142,6 +174,31 @@ describe("Kostenstelle nur auf einer Seite eines DATEV-Satzes", () => {
     const erloes = ACCOUNTS[kr].erloeseSonder.kleinunternehmer;
     expect(imStapel(kr, dimension, [rechnung])).toEqual({ [`${erloes} PV`]: -100_000, [`${erloes} ohne`]: 10_000 });
     expect(imStapel(kr, dimension, [rechnung, gegenbuchung(rechnung)])).toEqual({});
+  });
+
+  it.each(FAELLE)("Rechnung mit Umsatzsteuer und großer Minusposition ohne Kostenstelle, $kr $dimension", ({ kr, dimension }) => {
+    const totals = totalsFromTaxes([{ rate: 1900, base: 40_000, tax: 7_600 }]);
+    const positionen = [
+      { taxRate: 1900, net: 100_000, [dimension]: "PV" },
+      { taxRate: 1900, net: -60_000 },
+    ];
+    const rechnung = buchung(invoicePosting(totals, kr, "soll", "regulaer", false, positionen));
+    const erloes = ACCOUNTS[kr].erloese[1900];
+    expect(imStapel(kr, dimension, [rechnung])).toEqual({ [`${erloes} PV`]: -100_000, [`${erloes} ohne`]: 60_000 });
+  });
+
+  it.each(FAELLE)("Schlussrechnung mit Anzahlung in einem anderen Steuersatz, $kr $dimension", ({ kr, dimension }) => {
+    const totals = totalsFromTaxes([
+      { rate: 700, base: 50_000, tax: 3_500 },
+      { rate: 1900, base: -10_000, tax: -1_900 },
+    ]);
+    const positionen = [
+      { taxRate: 700, net: 50_000, [dimension]: "PV" },
+      { taxRate: 1900, net: -10_000, deductionOf: "anzahlung" },
+    ];
+    const rechnung = buchung(invoicePosting(totals, kr, "soll", "regulaer", false, positionen));
+    const { erloese } = ACCOUNTS[kr];
+    expect(imStapel(kr, dimension, [rechnung])).toEqual({ [`${erloese[700]} PV`]: -50_000, [`${erloese[1900]} ohne`]: 10_000 });
   });
 
   it.each(RAHMEN)("gleiche KOST1, aber KOST2 nur auf einer Seite (%s)", (kr) => {
