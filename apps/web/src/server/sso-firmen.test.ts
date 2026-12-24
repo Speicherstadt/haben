@@ -86,6 +86,23 @@ describe.skipIf(!testDatabaseUrl)("Firmen je Sitzung im SSO-Modus (Postgres)", (
     expect(await sichtbar(await anmelden("wechsel", ["haben-inhaber", "west-inhaber"]))).toEqual([WEST, LAGER]);
   });
 
+  it("nennt eine entzogene Firma nach der nächsten Prüfung in keiner Antwort mehr, auch nicht in der Liste der Sitzungen", async () => {
+    await anmelden("entzug", ["haben-inhaber", "sued-inhaber"]);
+    // Die alte Sitzung ist über ihre 15 Minuten hinaus, ihre Zeile bleibt bis expires_at (7 Tage)
+    await database`update session set sso_expires_at = now() - interval '1 hour' where user_id = (select id from "user" where email = 'entzug@example.de')`;
+    const cookie = await anmelden("entzug", ["haben-inhaber"]);
+    expect(await sichtbar(cookie)).toEqual([LAGER]);
+    const sitzungen = await request("/list-sessions", cookie);
+    expect(sitzungen.status).toBe(200);
+    expect(await sitzungen.text()).not.toContain("https://sued.example.de");
+  });
+
+  it("nimmt eine entzogene Firma mit der nächsten Prüfung auch aus den übrigen Sitzungen der Person", async () => {
+    const zweitesGeraet = await anmelden("geraete", ["haben-inhaber", "sued-inhaber"]);
+    await anmelden("geraete", ["haben-inhaber"]);
+    expect(await sichtbar(zweitesGeraet)).toEqual([LAGER]);
+  });
+
   it("merkt sich für die Steuerberatung keine Firma, auch wenn sie in einer Inhaber-Gruppe ist", async () => {
     const cookie = await anmelden("kanzlei", ["haben-steuerberatung", "sued-inhaber"]);
     const [zeile] = await database`select sso_role, sso_companies from session s join "user" u on u.id = s.user_id where u.email = 'kanzlei@example.de'`;
