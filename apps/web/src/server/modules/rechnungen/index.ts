@@ -28,7 +28,8 @@ export {
   removeQuoteDefaultAttachment,
 } from "./quote-default-attachments.ts";
 export { fetchBaseRate } from "./base-rate.ts";
-export { withDraftVersion } from "./draft-version.ts";
+export { texteNachKundenwechsel } from "./beleg-markenprofil.ts";
+export { draftChangedSince, withDraftVersion } from "./draft-version.ts";
 export { invoiceWithVersion, quoteWithVersion } from "./entwurf-mit-stand.ts";
 export {
   confirmationFromQuoteSchema,
@@ -120,7 +121,7 @@ export { unbilledAdvanceRequest } from "./advance-invoice.ts";
 export { InvoiceError } from "./invoice-error.ts";
 export { UmsatzgrenzeError, type UmsatzStand } from "./umsatzgrenze.ts";
 export { NullsatzError } from "./nullsatz.ts";
-export { abschlagLinks, anzahlungsAbzuege, openAbschlaege } from "./advance-deductions.ts";
+export { abschlagLinks, anzahlungsAbzuege, deductedRefs, deductionIds, openAbschlaege } from "./advance-deductions.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
 export { correctionDetails } from "./correction-remainder.ts";
@@ -172,7 +173,7 @@ export { QuoteError } from "./quote-error.ts";
 export { findQuoteIdByReference, getQuote, invoiceEditorQuotes, listQuotes, quoteStatus, type QuoteListStatus } from "./quotes-read.ts";
 export { copyQuote, finalizeQuote, loadQuotePdf, quoteIssues, quoteToInvoice } from "./quotes.ts";
 export { LineDetailError } from "./quote-line-details.ts";
-export { ConfirmationInvoiceError, confirmationToInvoice, invoicedByPosition, quoteBilledProblem } from "./confirmation-invoice.ts";
+export { ConfirmationInvoiceError, confirmationFrame, confirmationToInvoice, invoicedByPosition, quoteBilledProblem } from "./confirmation-invoice.ts";
 export { confirmationInvoiceOfQuote, quoteOfInvoice } from "./quote-billing.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";

@@ -128,7 +128,7 @@ export function RecurringDetails({
         {markenprofile.length > 1 && (
           <Field
             label="Markenprofil"
-            hint="Gestaltung, Logo, Kontaktangaben und Zahlungskonto der Rechnungen. „Wie beim Kunden“ folgt dem Profil am Kontakt, auch wenn es sich ändert."
+            hint="Gestaltung, Logo, Kontaktangaben, Zahlungskonto, Texte und E-Mail-Absender der Rechnungen. „Wie beim Kunden“ folgt dem Profil am Kontakt, auch wenn es sich ändert."
             className="ek-halb"
           >
             {(control) => (

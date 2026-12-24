@@ -130,6 +130,7 @@ export {
   vorlageWerteAusBeleg,
   type VorlageAusBeleg,
 } from "./vorlage-aus-beleg.ts";
+export { belegMitUmsatzSchema, bookDocumentWithTransaction } from "./beleg-zuordnen.ts";
 export {
   bookAndAllocateDauerbeleg,
   bookAndAllocateSchema,

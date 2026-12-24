@@ -150,8 +150,8 @@ type EditorKontext = {
   /** Artikelkatalog zum Einfügen von Positionen */
   articles: ArticleOption[];
   kostenstellen?: readonly KostenstellenWahlwert[];
-  /** Kopf- und Fußtexte zum Einfügen */
-  textBlocks: TextBlockOption[];
+  /** Kopf- und Fußtexte zum Einfügen, mit Belegart und Markenprofil, für die sie Standard sind (#245, lib/standard-texte.ts) */
+  textBlocks: (TextBlockOption & { standardFuer: string | null; letterheadProfileId: string | null })[];
   /** Eigene Einheiten (#748) neben den festen */
   units: readonly string[];
   /** Offene Abschlagsrechnungen für die Schlussrechnung */
@@ -189,6 +189,8 @@ type GespeicherterEntwurf = {
   replaces?: { id: string; number: string | null; leistungstag?: string } | null;
   /** Entwurf einer Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen (#2079) */
   correctionBasis?: TaxBreakdown[] | null;
+  /** Entwurf zur Auftragsbestätigung: je Position bestätigt und auf den übrigen Rechnungen und Entwürfen berechnet (#3845) */
+  confirmationFrame?: { position: number; unit: string; confirmed: number; others: number }[];
 };
 
 export type InvoiceEditorProps = {

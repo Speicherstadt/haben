@@ -130,7 +130,7 @@ export const API_ROUTES: ApiRoute[] = [
       "externalSource und externalId setzen oder ersetzen die Referenz, beide null entfernen sie.",
     requestBody: "ContactPatch",
     responses: { 200: { schema: "Contact", description: "Der geänderte Kontakt" } },
-    errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn" },
+    errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn. Oder der Kontakt wurde während des Aufrufs mehrmals geändert" },
     handler: updateContactHandler,
   },
   ...TAG_ROUTES,
@@ -154,12 +154,15 @@ export const API_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Rechnungsentwurf anlegen",
     description:
-      "Legt einen Entwurf an; festgeschrieben wird in Haben. Nicht angegebene Felder nehmen die Vorgaben aus den Firmendaten, Format und Sprache die des Kontakts. " +
+      "Legt einen Entwurf an, mit variant auch als Abschlags- oder Schlussrechnung; festgeschrieben wird in Haben. Nicht angegebene Felder nehmen die Vorgaben aus den Firmendaten, Format und Sprache die des Kontakts. " +
       "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück; ist sie storniert, entsteht eine neue mit derselben Referenz.",
     requestBody: "InvoiceDraftCreate",
     responses: {
       201: { schema: "Invoice", description: "Entwurf angelegt; Location zeigt auf ihn" },
       200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine nicht stornierte Rechnung, sie bleibt unverändert" },
+    },
+    errors: {
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, ein Gesamtrabatt über der Summe der Positionen (issues nennt discount) oder Abschläge, die sich nicht abziehen lassen oder bei schluss fehlen (deducts)",
     },
     handler: createInvoiceHandler,
   },
@@ -195,8 +198,8 @@ export const API_ROUTES: ApiRoute[] = [
     requestBody: "InvoiceDraftPatch",
     responses: { 200: { schema: "Invoice", description: "Der geänderte Entwurf" } },
     errors: {
-      409: "Die Rechnung ist festgeschrieben oder die Belegart lässt sich nur in Haben ändern",
-      422: "Ungültige Eingabe (z. B. unbekannter Kontakt oder lines bei einem Entwurf mit Kostenstellen)",
+      409: "Die Rechnung ist festgeschrieben, ein Storno, eine Korrektur oder gehört zu einem Angebot oder einer Auftragsbestätigung, oder der Entwurf wurde während des Aufrufs mehrmals geändert",
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, lines bei einem Entwurf mit Kostenstellen oder ein Gesamtrabatt über der Summe der Positionen, auch wenn nur lines kleiner wird (issues nennt discount); ebenso Abschläge, die sich nicht abziehen lassen oder bei schluss fehlen (deducts)",
     },
     handler: updateInvoiceHandler,
   },
@@ -263,7 +266,7 @@ export const API_ROUTES: ApiRoute[] = [
     requestBody: "QuoteDraftPatch",
     responses: { 200: { schema: "Quote", description: "Der geänderte Entwurf" } },
     errors: {
-      409: "Das Angebot ist festgeschrieben, oder Gesamtrabatt bzw. Zahlungsplan aus Haben passen nicht zu den neuen Positionen",
+      409: "Das Angebot ist festgeschrieben, oder Gesamtrabatt bzw. Zahlungsplan aus Haben passen nicht zu den neuen Positionen, oder der Entwurf wurde während des Aufrufs mehrmals geändert",
       422: "Den Kontakt gibt es nicht, oder er ist kein Kunde",
     },
     handler: updateQuoteHandler,
