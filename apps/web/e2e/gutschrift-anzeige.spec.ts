@@ -135,6 +135,13 @@ test("Liste, Vorschaufenster, Schnellsuche und Kontaktverlauf nennen sie Gutschr
   await page.getByRole("link", { name: new RegExp(CUSTOMERS[0]!.name) }).click();
   await expect(page.getByRole("link", { name: new RegExp(`${GUTSCHRIFT}.*Gutschrift|Gutschrift.*${GUTSCHRIFT}`) })).toBeVisible();
   await expect(page.getByRole("link", { name: new RegExp(`${RECHNUNG}.*Rechnung|Rechnung.*${RECHNUNG}`) })).toBeVisible();
+  // Am Handy ohne die Spalte „Art“
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.getByRole("link", { name: new RegExp(GUTSCHRIFT) }).getByText("· Gutschrift")).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(RECHNUNG) })).not.toContainText("Gutschrift");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.setViewportSize(desktop);
 });
 
 test("Mahnung: Seite, Einleitung und Rückfrage nennen die Gutschrift", async () => {

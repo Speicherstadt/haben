@@ -63,10 +63,13 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung vom Typ 380 mit art: gutschrift wi
     expect(row).toEqual({ document_type: "gutschrift", issue_date: p.issueDate, due_date: p.issueDate, payment_term_days: 0 });
   });
 
-  it("andere USt-IdNr. des Verkäufers: Der Hinweis über dem Formular fragt nach der Gutschrift", async () => {
+  // Den Haken setzt der Nutzer auch erst im Formular; ein Hinweis mit „Rechnung“ darüber passte dann nicht mehr
+  it("andere USt-IdNr. des Verkäufers: Der Hinweis über dem Formular passt zu beiden Belegarten", async () => {
     await sql`update company set ust_id = 'DE999999999'`;
-    expect((await vorschlag("389")).warnings.join()).toContain("Ist es wirklich deine Gutschrift?");
-    expect((await vorschlag("380")).warnings.join()).toContain("Ist es wirklich deine Gutschrift?");
+    for (const p of [await vorschlag("389"), await vorschlag("380"), await vorschlag("380", {})]) {
+      expect(p.warnings.join()).toContain("in den Firmendaten steht eine andere. Gehört sie wirklich zu deiner Firma?");
+      expect(p.warnings.join()).not.toMatch(/(?<!E-)Rechnung|Gutschrift/);
+    }
   });
 
   it("ohne die Angabe entscheidet der Typ der Datei, und eine Minderung (Typ 381) macht die Angabe nicht zur Gutschrift", async () => {

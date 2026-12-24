@@ -177,7 +177,11 @@ function Entries({ rows, label }: { rows: ContactHistoryRow[]; label: string }) 
       </div>
       {rows.map((row) => (
         <EntryLink key={row.id} row={row}>
-          <div className="small">{formatDate(row.date)}</div>
+          <div className="small">
+            {formatDate(row.date)}
+            {/* Am Handy fehlt die Spalte „Art“, eine Gutschrift (#3744) steht dort neben dem Datum */}
+            {row.kind === "rechnung" && row.documentType && <span className="contact-entry-art"> · {entryKind(row, kontenrahmen)}</span>}
+          </div>
           <div className="mono small ellipsis">{entryNumber(row)}</div>
           <div className="small ellipsis">{entryKind(row, kontenrahmen)}</div>
           <div className={row.counts ? "num" : "num muted"}>{formatEuro(row.net)}</div>

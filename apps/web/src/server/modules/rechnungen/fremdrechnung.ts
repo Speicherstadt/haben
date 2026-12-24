@@ -300,24 +300,24 @@ async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben, an
   if (read === "unlesbar") return { ...empty, warnings: ["Die E-Rechnung in der Datei lässt sich nicht lesen; die Angaben bitte von Hand eintragen."] };
   if (!read) return { ...empty, warnings: ["Die Datei enthält keine E-Rechnung; die Angaben bitte von Hand eintragen."] };
   const { invoice, source } = read;
+  // Die Hinweise sprechen von der Datei: Den Haken „Gutschrift“ setzt der Nutzer auch erst im Formular darunter (#3744)
   const warnings: string[] = [];
   // Typcode 389: Der Kunde hat die Gutschrift ausgestellt (§ 14 Abs. 2 Satz 5 UStG); sie wird wie eine Rechnung gebucht.
   // Viele Programme schreiben sie als Typ 380, dann sagt es die Angabe (#3744); Storno und Korrektur meint sie nicht
   const ausgestellt = invoice.typeCode === SELF_BILLED_INVOICE || (angegeben === "gutschrift" && !isCancellation(invoice));
   const art: ForeignArt = ausgestellt ? "gutschrift" : "rechnung";
-  const { wort, mehrzahl } = belegartWorte(art);
   const company = await loadCompany();
   const sellerUst = invoice.seller.vatId?.replace(/\s/g, "").toUpperCase();
   if (sellerUst && company.ustId && sellerUst !== company.ustId.replace(/\s/g, "").toUpperCase())
-    warnings.push(`Die ${wort} nennt die USt-IdNr. ${sellerUst}, in den Firmendaten steht eine andere. Ist es wirklich deine ${wort}?`);
+    warnings.push(`Die Datei nennt die USt-IdNr. ${sellerUst}, in den Firmendaten steht eine andere. Gehört sie wirklich zu deiner Firma?`);
   const minderung = await minderungVorschlag(invoice, company, startInHaben);
   if (minderung.warning) warnings.push(minderung.warning);
-  if (invoice.currency !== "EUR") warnings.push(`Die ${wort} lautet auf ${invoice.currency}; Haben übernimmt hier nur ${mehrzahl} in Euro.`);
+  if (invoice.currency !== "EUR") warnings.push(`Die Datei lautet auf ${invoice.currency}; Haben übernimmt hier nur Beträge in Euro.`);
   if (invoice.typeCode === PREPAYMENT) warnings.push(PREPAYMENT_TEXT);
   const taxes = groupByRate(invoice.taxes.map((t) => ({ rate: t.rate, net: t.base, tax: t.tax })));
   if (invoice.taxes.some((tax) => tax.category === "O") && invoice.taxes.some((tax) => tax.category !== "O")) {
     warnings.push(
-      `Kategorie O darf nach EN 16931 nicht mit anderen Steuerkategorien kombiniert werden (BR-O-11 bis BR-O-14). Lass dir dafür eine eigene ${wort} ausstellen.`,
+      "Kategorie O darf nach EN 16931 nicht mit anderen Steuerkategorien kombiniert werden (BR-O-11 bis BR-O-14). Dafür ist ein eigener Beleg nötig.",
     );
   }
   const buyerName = invoice.buyer?.name?.trim() ?? null;
