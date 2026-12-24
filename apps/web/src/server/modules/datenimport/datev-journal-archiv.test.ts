@@ -222,6 +222,31 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv ins Journal buche
       expect(danach.ergebnis!.jahre).toEqual([beide.ergebnis!.jahre[1]]);
     });
 
+    it("bei abweichendem Wirtschaftsjahr zählen Eröffnung und Vorjahr ab dessen erstem Tag", async () => {
+      await firma({ beginn: 7, kr: "SKR04" });
+      const { bank, buero } = KONTEN.SKR04;
+      const jahr = (ab: number, bestand: string): StapelZeile[] => [
+        { ...vortrag(ab), betrag: bestand, konto: bank, datum: `${ab}-07-01` },
+        { ...kleinesJahr(ab, "SKR04")[1]!, gegen: buero, datum: `${ab}-08-01` },
+      ];
+      await ablegen(
+        datei("WJ25.csv", jahr(2024, "500,00"), { jahr: 2025, beginn: "20240701", bis: "20250630", kr: "SKR04" }),
+        datei("WJ26.csv", jahr(2025, "381,00"), { jahr: 2026, beginn: "20250701", bis: "20260630", kr: "SKR04" }),
+      );
+      expect((await vorschau([2025, 2026])).probleme).toHaveLength(1);
+      const lines = [
+        { account: bank, debit: 50_000, credit: 0 },
+        { account: "9000", debit: 0, credit: 50_000 },
+      ];
+      await manuell.createManualEntry(actor, { kind: "eroeffnung", date: "2024-07-01", description: "Eröffnung", lines }, "2026-12-24");
+      // Bank 500 − 119 = 381 und Vorsteuer 19, im Folgejahr noch einmal −119 und +19
+      const jahre = [
+        { jahr: 2025, ergebnis: -10_000, aktiva: 40_000 },
+        { jahr: 2026, ergebnis: -10_000, aktiva: 30_000 },
+      ];
+      expect(await buchen([2025, 2026])).toMatchObject({ neu: 2, jahre });
+    });
+
     it("im Einzelunternehmen kennt die EÜR keinen Vortrag", async () => {
       await firma({ rechtsform: "einzelunternehmen" });
       expect(await gruende([vortrag(2025), ...kleinesJahr(2025)])).toEqual([]);
