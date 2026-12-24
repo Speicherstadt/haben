@@ -319,6 +319,21 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
     );
   });
 
+  it("Rechnungsaustausch: Ein Ersatz ohne Gesamtrabatt trüge andere Beträge als die heutige Buchung", async () => {
+    const original = await beleg(gegenlaeufig);
+    expect(await erloese()).toEqual({ "19 % LEHRE": 90_000, "19 % ohne": -90_000, "7 % PV": 9_000 });
+    await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
+    const { id } = await entwurf(gegenlaeufig.with(2, { netto: 9_000, satz: 700, kost1: "PV" }), {
+      discount: null,
+      datum: "2026-10-13",
+      leistung: "2026-09-01",
+      replacesInvoiceId: original.id,
+    });
+    await expect(u.invoices.finalizeInvoice(actor, id, kleinunternehmerStand)).rejects.toThrow(
+      "Die Erlöse je Kostenstelle müssen beim Rechnungsaustausch unverändert bleiben.",
+    );
+  });
+
   it("Schlussrechnung einer GmbH nach Anzahlung: Abzug und Rest ergeben je Kostenstelle den Erlös nach Rabatt", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
     const anzahlung = await beleg([{ netto: 100, satz: 1900 }], { discount: null, variant: "abschlag", advanceType: "anzahlung" });
