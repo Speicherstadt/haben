@@ -87,7 +87,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `uebersicht` | aktuelle Voranmeldung mit Zahllast und Fälligkeit, offene und überfällige Rechnungen, Umsatz netto im Monat und im Vormonat (Erlöskonten nach Buchungsdatum wie die Übersicht), Belege zu prüfen, Bankumsätze ohne Zuordnung, ausstehende AfA, Einspruchsfristen, ELSTER-Zertifikat, nächste Fristen |
 | `fristen` | offene Steuerfristen, auf Wunsch auch Erledigtes der letzten 60 Tage |
 | `offene_posten` | offene Forderungen und Verbindlichkeiten mit Summen und Tagen über Fälligkeit |
-| `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten samt Link zur Quelle; `skonto` nimmt Verbindlichkeiten zum Skonto-Termin |
+| `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten samt Link zur Quelle; `skonto` nimmt Verbindlichkeiten zum Skonto-Termin, `szenario` und `tage` rechnen daneben, dass [ein Kunde später zahlt](liquiditaet.md#szenario-kunde-zahlt-später) |
 | `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe |
 | `rechnungen` | Ausgangsrechnungen, filterbar nach Status, Jahr und Kunde oder Rechnungsnummer |
 | `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde, Auftragsbestätigung oder Rechnung |
@@ -104,7 +104,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `lohn` | [Lohnabrechnung](lohn.md) eines Monats: Stand je Mitarbeiter ohne Beträge, für die ganze Firma die [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) mit Frist, Stand und Gesamtbetrag und die Summe der offenen Lohnverbindlichkeiten von heute; eine Abgabe in Mein ELSTER kennt Haben nicht |
 | `sv_meldungen` | [Beitragsnachweise und Meldungen](lohn.md#sv-meldeportal) für Minijobs eines Monats oder Jahres mit Frist und dem Vermerk „im Portal abgegeben“, ohne Beträge und Formularfelder |
 | `euer` | Einnahmen-Überschuss-Rechnung eines Jahres mit Monatswerten; mit `betrieb` (Name oder id, bei eingeschalteten [Betrieben](buchhaltung.md#mehrere-betriebe)) die Zeilen dieses Betriebs ohne Monatswerte und, was ohne Zuordnung beim ersten Betrieb steht |
-| `jahreserklaerung` | Stand von Umsatzsteuererklärung und Anlage EÜR mit Hinweisen, im Einzelunternehmen der Gewinn für die Einkommensteuer |
+| `jahreserklaerung` | Stand von Umsatzsteuererklärung und Anlage EÜR mit Hinweisen, im Einzelunternehmen der Gewinn für die Einkommensteuer, mit mehreren Betrieben je Betrieb |
 | `archiv_auftragsdokumente` | aus sevDesk, FastBill, MOCO oder lokalen Paketen archivierte Angebote, Auftragsbestätigungen und Lieferscheine eines Jahres, filterbar nach Art und Nummer oder Kontakt, siehe [Umzug aus sevDesk](sevdesk.md#angebote-auftragsbestätigungen-und-lieferscheine) und [Umzug aus FastBill](fastbill.md#angebote) und [Umzug aus MOCO](moco.md) |
 | `archiv_auftragsdokument` | ein archiviertes Auftragsdokument mit Positionen und Dateien |
 | `lexoffice_abgleich` | Umzug aus Lexware Office: Verbindung, letzter Abruf mit fehlgeschlagenen Belegen, je Jahr die Prüfungen, Summen, Steuerarten und die nachgerechnete Umsatzsteuer je Monat |

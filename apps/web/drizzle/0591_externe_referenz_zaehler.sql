@@ -1,12 +1,14 @@
--- Belegart einer übernommenen Ausgangsrechnung (#3744): „gutschrift“ hat der Kunde im Gutschriftverfahren ausgestellt.
--- Festgeschriebene Rechnungen, auch vorher übernommene Gutschriften, behalten NULL; ihre Siegel bleiben in ihrem Format
--- (docs/entwicklung.md, Versiegelte Tabellen ändern).
+-- Zähler neben der externen Referenz (#1315): Nach dem Storno trägt eine neue Rechnung dieselbe Referenz mit dem nächsten
+-- Zähler. Vorhandene Rechnungen haben 0 aus dem Standardwert, ohne dass ihre Zeilen neu geschrieben werden; ihre Siegel
+-- behalten Format und Inhalt. Der eindeutige Index wechselt in derselben Transaktion:
+-- Solange jeder Zähler 0 ist, lehnt er dieselben Paare ab wie vorher. Zeilen ohne Referenz (NULL) erfasst er wie bisher nicht.
 SELECT set_config('haben.actor', 'system:migration', true);
 --> statement-breakpoint
 SELECT haben_migration_begin();
 --> statement-breakpoint
-ALTER TABLE "invoices" ADD COLUMN "document_type" text;--> statement-breakpoint
-ALTER TABLE "invoices" ADD CONSTRAINT "invoices_document_type" CHECK ("invoices"."document_type" is null or ("invoices"."document_type" = 'gutschrift' and "invoices"."kind" = 'rechnung' and "invoices"."variant" is null));
+DROP INDEX "invoices_external_ref";--> statement-breakpoint
+ALTER TABLE "invoices" ADD COLUMN "external_sequence" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "invoices_external_ref" ON "invoices" USING btree ("external_source","external_id","external_sequence");
 --> statement-breakpoint
 -- Neue Spalte an invoices: Format 8 liest sie, mit denselben Teilen wie Format 7 (0574)
 DO $$

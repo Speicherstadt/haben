@@ -186,6 +186,11 @@ export function SendMailForm({
       noValidate
       aria-label={`${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`}
     >
+      {state.draft.absender && (
+        <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
+          Absender: {state.draft.absender}
+        </p>
+      )}
       <EmpfaengerFeld to={state.to} onTo={state.setTo} quelle={state.draft.empfaengerQuelle} vorbelegt={Boolean(state.draft.to)} error={fehler("to")} />
       <TemplateChoice choices={state.draft.templates} subject={state.subject} body={state.body} setSubject={state.setSubject} setBody={state.setBody} />
       <Field label="Betreff" error={fehler("subject")}>

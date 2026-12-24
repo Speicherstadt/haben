@@ -42,7 +42,7 @@ describe("Vorschlagstexte der Mahnung zu einer Gutschrift", () => {
 
 describe("E-Mail-Vorlage der Mahnung zu einer Gutschrift", () => {
   it("nimmt im Standardtext die Gutschrift", () => {
-    const { subject, body } = resolveMailTemplate(null, "mahnung-2", "de", "gutschrift");
+    const { subject, body } = resolveMailTemplate(null, "mahnung-2", "de", null, "gutschrift");
     expect(subject).toBe("{stufe} zur Gutschrift {nummer}");
     expect(body).toContain("unsere {stufe} zur Gutschrift {nummer} vom {datum}");
     expect(body).not.toContain("Rechnung");
@@ -50,13 +50,20 @@ describe("E-Mail-Vorlage der Mahnung zu einer Gutschrift", () => {
 
   it("lässt eine eigene Vorlage, wie sie ist, auch wenn nur ein Feld eigen ist", () => {
     const eigene = { "mahnung:de": { subject: "Offen: Rechnung {nummer}", body: "" } };
-    const [standard] = mailTemplateChoices(eigene, [], "mahnung-1", "de", "gutschrift");
+    const [standard] = mailTemplateChoices(eigene, [], "mahnung-1", "de", null, "gutschrift");
     expect(standard!.subject).toBe("Offen: Rechnung {nummer}");
+    expect(standard!.body).toContain("zur Gutschrift {nummer}");
+  });
+
+  it("lässt auch die Vorlage des Markenprofils (#245), wie sie ist; was dort fehlt, nennt die Gutschrift", () => {
+    const marke = { "mahnung-1:de": { subject: "Studio: Rechnung {nummer}", body: "" } };
+    const [standard] = mailTemplateChoices(null, [], "mahnung-1", "de", marke, "gutschrift");
+    expect(standard!.subject).toBe("Studio: Rechnung {nummer}");
     expect(standard!.body).toContain("zur Gutschrift {nummer}");
   });
 
   it("bleibt bei einer Rechnung und in den Vorlagen für Rechnungen wie bisher", () => {
     expect(resolveMailTemplate(null, "mahnung-1", "de").subject).toBe("{stufe} zur Rechnung {nummer}");
-    expect(resolveMailTemplate(null, "rechnung", "de", "gutschrift")).toEqual(resolveMailTemplate(null, "rechnung", "de"));
+    expect(resolveMailTemplate(null, "rechnung", "de", null, "gutschrift")).toEqual(resolveMailTemplate(null, "rechnung", "de"));
   });
 });
