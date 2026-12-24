@@ -71,6 +71,15 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     return id;
   }
 
+  /** Gebuchter Beleg F-1999 über 856,00 € */
+  async function grosserBeleg() {
+    const id = await beleg({ nummer: "F-1999", datum: "2026-10-01" });
+    await sql`update document_amounts set net = 80000, tax = 5600 where document_id = ${id}`;
+    await sql`update document_splits set net = 80000, tax = 5600 where document_id = ${id}`;
+    await sql`update documents set net = 80000, tax = 5600, gross = 85600 where id = ${id}`;
+    await documents.bookDocument(actor, id);
+  }
+
   const frage = async (id: string, rest: Partial<BelegEingaben> = {}) =>
     bank.umsaetzeZumBeleg({
       id,
@@ -232,14 +241,36 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     ["bleibt, wenn sie auch diesen Beleg nennt", "Fachbuch Musterstadt", "2026-12-05", "Rechnung F-2001, offen noch F-1999", true],
   ])("eine Zahlung, die einen gebuchten Beleg über mehr nennt, %s", async (_fall, name, am, zweck, bleibt) => {
     const id = await beleg();
-    const gross = await beleg({ nummer: "F-1999", datum: "2026-10-01" });
-    await sql`update document_amounts set net = 80000, tax = 5600 where document_id = ${gross}`;
-    await sql`update document_splits set net = 80000, tax = 5600 where document_id = ${gross}`;
-    await sql`update documents set net = 80000, tax = 5600, gross = 85600 where id = ${gross}`;
-    await documents.bookDocument(actor, gross);
+    await grosserBeleg();
     const u = await umsatz({ name, am, zweck });
     expect((await abgleich(u)).posten).toEqual(["document:F-1999"]);
     expect(await gefunden(id)).toEqual(bleibt ? [u] : []);
+  });
+
+  it("lässt die Rate auch weg, wenn davor ein gleich hoher gebuchter Beleg steht", async () => {
+    const id = await beleg();
+    await grosserBeleg();
+    await beleg({ nummer: "F-1998", datum: "2026-09-01", buchen: true });
+    const u = await umsatz({ name: "Fachbuch Musterstadt", zweck: "Rate 2 zu Rechnung F-1999" });
+    expect((await abgleich(u)).posten).toEqual(["document:F-1998", "document:F-1999"]);
+    expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("vergleicht mit dem besten von mehreren gebuchten Belegen", async () => {
+    const id = await beleg();
+    await beleg({ nummer: "F-1997", datum: "2026-08-01", buchen: true });
+    await beleg({ nummer: "F-1998", buchen: true });
+    const u = await umsatz({ name: "Fachbuch Musterstadt" });
+    expect((await abgleich(u)).posten).toEqual(["document:F-1998", "document:F-1997"]);
+    expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("zeigt die Miete, deren Zweck nur nebenbei Monat und USt einer offenen Voranmeldung nennt", async () => {
+    const id = await beleg();
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 11, 'sent', 0, 0, 0, 85600, now())`;
+    const u = await umsatz({ name: "Fachbuch Musterstadt", zweck: "Miete 11/2026 zzgl. USt" });
+    expect((await abgleich(u)).posten[0]).toMatch(/^ustva/);
+    expect(await gefunden(id)).toEqual([u]);
   });
 
   it("zeigt keine Überweisung auf das eigene Privatkonto, die der Bankabgleich als Privatentnahme vorschlägt", async () => {
