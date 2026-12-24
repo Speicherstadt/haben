@@ -2297,6 +2297,15 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .belegdaten-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .beleg-bezahlung { display: flex; flex-direction: column; gap: 8px; }
 .belegdaten-grid > * { grid-column: 1 / -1; min-width: 0; }
+/* Passende Bankumsätze unter „Bezahlung“ (#3876); leer bleibt die Live-Region ohne Platz im Raster */
+.beleg-umsaetze { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.beleg-umsaetze:empty { position: absolute; }
+.beleg-umsaetze p { margin: 0; }
+.beleg-umsaetze-titel { font-weight: 500; }
+.beleg-umsaetze ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.beleg-umsaetze li { overflow-wrap: anywhere; }
+.beleg-umsaetze li > .field-hint { display: block; }
+.beleg-umsaetze-betrag { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .belegdaten-grid[data-breite="breit"] > :is(.bd-lieferant, .beleg-leistung, .beleg-bezahlung) { grid-column: span 4; }
 .belegdaten-grid[data-breite="breit"] > .bd-nummer { grid-column: span 2; }
 .belegdaten-grid[data-breite="breit"] > :is(.bd-datum, .bd-faellig) { grid-column: 1 / span 2; }
