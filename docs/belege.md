@@ -74,7 +74,7 @@ Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen
 | E-Mail | Anhänge aus einem eigenen Postfach, siehe [Belege per E-Mail](#belege-per-e-mail). |
 | REST-API | Eigene Werkzeuge, Dokumentenarchive und Skripte schicken Belege mit einem API-Token, siehe [Belege aus der REST-API](#belege-aus-der-rest-api). |
 
-Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg.
+Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg. Nur den Vertrag eines [Dauerbelegs](#dauerbelege) kannst du zusätzlich als eigenen Beleg hochladen.
 
 Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und Fotos liest die [KI](#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist; der Beleg zeigt solange „Wartet auf Auslesung“, dann „Wird ausgelesen“. Ohne E-Rechnung und ohne KI füllst du die Felder von Hand aus. Bei jedem Weg prüft Haben auch, ob es eine [eigene Ausgangsrechnung oder eine erhaltene Gutschrift](#eigene-ausgangsrechnung-erkennen) ist.
 
@@ -125,7 +125,7 @@ Sonst gilt alles wie oben. Ein vorgegebener SMTP-Zugang lässt die gespeicherte 
 
 ## Belege aus der REST-API
 
-Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv wie [Paperless-ngx](api.md#paperless-ngx), oder holt ein Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt) sie aus Kundenportalen, liefert es sie mit einem API-Token über die REST-API. Sie landen als „Zu prüfen“ in der Liste, ausgelesen wie beim Hochladen; gebucht wird nichts. Einrichtung und Beispiele stehen unter [REST-API › Belege](api.md#belege). Ein Token mit eigenen Rechten kann ungebuchte Belege auch ändern und buchen, mit denselben Prüfungen wie hier ([Belege ändern und buchen](api-buchen.md)).
+Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv wie [Paperless-ngx](api.md#paperless-ngx), oder holt ein Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt) sie aus Kundenportalen, liefert es sie mit einem API-Token über die REST-API. Sie landen als „Zu prüfen“ in der Liste, ausgelesen wie beim Hochladen; gebucht wird nichts. Einrichtung und Beispiele stehen unter [REST-API › Belege](api.md#belege). Ein Token mit eigenen Rechten kann ungebuchte Belege auch ändern und buchen, mit denselben Prüfungen wie hier ([Belege ändern und buchen](api-buchen.md)), eines mit dem Recht `belege:dateien` die Dateien aller Belege [herunterladen](api.md#datei-herunterladen).
 
 ## Dauerbelege
 

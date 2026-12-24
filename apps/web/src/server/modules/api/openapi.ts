@@ -103,9 +103,9 @@ function operation(route: ApiRoute) {
       status,
       schema
         ? { description, content: { "application/json": { schema: { $ref: REF(schema) } } } }
-        : // Eine Datei als Body: der Medientyp ohne Schema, wie die Beispiele zu Dateien im Media Type Object von OpenAPI 3.1
+        : // Eine Datei als Body: die Medientypen ohne Schema, wie die Beispiele zu Dateien im Media Type Object von OpenAPI 3.1
           mediaType
-          ? { description, content: { [mediaType]: {} } }
+          ? { description, content: Object.fromEntries([mediaType].flat().map((type) => [type, {}])) }
           : { description },
     ]),
   );
@@ -150,7 +150,8 @@ function buildDocument() {
       { name: "Lieferscheine", description: "Lieferscheine zu Auftragsbestätigungen lesen, Entwürfe anlegen, ändern und löschen" },
       {
         name: "Belege",
-        description: "Eingangsbelege hochladen und ihren Stand lesen; mit eigenen Rechten ungebuchte Belege ändern und buchen, Storno bleibt in Haben",
+        description:
+          "Eingangsbelege hochladen und ihren Stand lesen; mit eigenen Rechten ihre Dateien herunterladen, ungebuchte Belege ändern und buchen, Storno bleibt in Haben",
       },
       { name: "Anlagen", description: "Anlagenverzeichnis mit AfA, Restbuchwert und Beleg lesen; angelegt und abgeschrieben wird in Haben" },
       { name: "Artikel", description: "Katalogartikel lesen, anlegen und ändern" },

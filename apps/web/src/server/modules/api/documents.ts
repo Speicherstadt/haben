@@ -48,7 +48,7 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
     kostenstellen: Awaited<ReturnType<typeof kostenstellenDerPositionen>>;
   };
 
-const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
+export const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
 const location = (id: string) => `/api/v1/belege/${id}`;
 
 const backgroundWork = new Set<Promise<void>>();
@@ -69,6 +69,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSumm
     id: row.id,
     filename: row.filename,
     mimeType: row.mimeType,
+    sha256: row.sha256,
     status: row.status,
     abgelegtAm: row.abgelegtAm?.toISOString() ?? null,
     abgelegtGrund: row.abgelegtGrund,
