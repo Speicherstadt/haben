@@ -8,9 +8,10 @@ import {
   type JournalZeile,
   type Kontenrahmen,
 } from "@haben/core";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
+import { lockCash } from "../bank/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { kleinunternehmerHistory, versteuerungForYear } from "../stammdaten/index.ts";
 import { importInTx, importPayloadHash, lockSource, type ExternalImportResult } from "./external-import.ts";
@@ -47,6 +48,11 @@ export async function bucheDatevPaket(tx: Tx, geprueft: GeprueftesPaket): Promis
     .where(and(eq(schema.externalImports.source, parsed.source), eq(schema.externalImports.kind, "journal")));
   const ids = new Set(bekannt.map((r) => r.externalId));
   const neu = buchungen.filter((e) => !ids.has(e.externalId));
+  if (neu.length > 0) {
+    // Sperren wie importInTx, aber schon vor den Prüfungen: Danach kommt keine Meldung und keine Firmenangabe mehr dazwischen
+    await lockCash(tx);
+    await tx.execute(sql`select haben_lock_audit_chain()`);
+  }
   await andereQuelleAblehnen(tx, parsed.source, neu);
   await steuerAblehnen(tx, parsed.kontenrahmen, neu);
   await gemeldeteAblehnen(tx, neu);
