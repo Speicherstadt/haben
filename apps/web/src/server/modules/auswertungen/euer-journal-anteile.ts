@@ -213,10 +213,13 @@ function fehlbetrag(kr: Kontenrahmen, sicht: Sicht, erfasst: Stand, aktiv: reado
   return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", leer.kosten.length > 0), erfasst, -1) : leer;
 }
 
-/** Was die Verrechnungen `aktiv` nur auf andere Kostenstellen hängen, so weit die Rechnung bezahlt ist; je Zeile zusammen null */
+/**
+ * Was die Verrechnungen `aktiv` nur auf andere Kostenstellen hängen, so weit die Rechnung bezahlt ist; je Zeile zusammen null.
+ * Nach Datum kann mehr bezahlt als offen sein, wenn die Verrechnung vor die Aufhebung einer Zahlung datiert ist.
+ */
 function umgehaengt(sicht: Sicht, bezahlt: number, aktiv: readonly Verrechnung[], leer: Stand): Stand {
   const rest = sicht.rest(jeGegenrechnung(aktiv));
-  return { ...leer, kosten: leer.kosten.map((_, i) => saldierterKostenstand(rest.umgehaengt?.[i], rest.gesamt, bezahlt) ?? []) };
+  return { ...leer, kosten: leer.kosten.map((_, i) => saldierterKostenstand(rest.umgehaengt?.[i], rest.gesamt, Math.min(bezahlt, rest.gesamt)) ?? []) };
 }
 
 /** Eine Rechnung nach den Ereignissen bis zu einem Tag: das Erfasste, davon bezahlt, und die Verrechnungen, die dann gelten */

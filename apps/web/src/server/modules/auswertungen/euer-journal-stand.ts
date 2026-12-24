@@ -61,6 +61,15 @@ export function umhaengungGetrennt(z: Zeile): Zeile[] {
   ];
 }
 
+/** Hängt mehr um, als sie mindert */
+const haengtVorAllemUm = (z: Zeile) => (z.kostenanteile ?? []).reduce((summe, t) => summe + Math.abs(t.betrag), 0) > 3 * Math.abs(z.debit - z.credit);
+
+/**
+ * Die Zeilen einer Korrektur, wenn sie erstattet wird. Hängt eine vor allem um, zählt das nach dem erstatteten Teil, wie bei einer
+ * Verrechnung: Nach dem gerundeten Anteil der Zeile hinge es an einem Cent, und Erstattung und Verrechnung gingen nicht auf.
+ */
+export const zeilenDerKorrektur = (zeilen: readonly Zeile[]): Zeile[] => zeilen.flatMap((z) => (haengtVorAllemUm(z) ? umhaengungGetrennt(z) : [z]));
+
 /** `anteile` je Zeile nach deren Kostenstellen, wenn `betrag` ausgeglichen ist */
 const kostenBei = (rahmen: Rahmen, betrag: number, anteile: readonly number[]): Kostenanteile =>
   rahmen.zeilen.map(

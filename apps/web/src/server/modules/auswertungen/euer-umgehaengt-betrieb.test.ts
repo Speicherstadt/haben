@@ -182,6 +182,21 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     },
   );
 
+  // Nach Datum gibt es 2025 beides: die ganze Zahlung von 1.416,00 € und die Verrechnung. „LEHRE“ bekommt trotzdem nur 100,00 €
+  it.each([SKR03_IST, SKR04_SOLL])(
+    "$kontenrahmen/$versteuerung: Zahlung 2026 aufgehoben, danach zum Dezember 2025 verrechnet",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
+      const umsatz = await zahle(id, 141_600, "2025-12-12");
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${umsatz} and reverses_id is null`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-01-10");
+      await verrechne(id, korrektur, 5_350, "2025-12-20");
+      expect(await entgelt(2025)).toEqual({ PV: 110_000, LEHRE: 10_000 });
+      expect(await entgelt(2026)).toEqual({ PV: -110_000, LEHRE: -10_000 });
+    },
+  );
+
   it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: zwei Korrekturen hängen je einen Teil um", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
     await firma(u, { kontenrahmen, versteuerung });
     const angaben = mitLeistung ? { serviceFrom: "2026-09-01" } : {};
@@ -232,6 +247,21 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
       await verrechne(id, korrektur, 2_676);
       await zahle(id, 136_248, "2026-10-05");
       expect(await entgelt()).toEqual({ PV: 104_999, LEHRE: 9_999 });
+    },
+  );
+
+  // Erstattung und Verrechnung hängen zusammen genau die 99,99 € um, in jeder Reihenfolge. Die 0,01 € Minderung rundet jede für
+  // sich, deshalb hat die ganze Firma 1.149,99 € Entgelt statt 1.149,98 €
+  it.each(FAELLE.flatMap((fall) => [true, false].map((erstErstattet) => ({ ...fall, erstErstattet }))))(
+    "$kontenrahmen/$versteuerung $leistung: fast gleicher Betrag, ein Viertel erstattet und der Rest verrechnet, erst erstattet: $erstErstattet",
+    async ({ kontenrahmen, versteuerung, mitLeistung, erstErstattet }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung, { neu: 9_999, gemindert: 5_001 });
+      if (erstErstattet) await zahle(korrektur, -1_338, "2026-09-08");
+      await verrechne(id, korrektur, 4_014);
+      if (!erstErstattet) await zahle(korrektur, -1_338, "2026-09-18");
+      await zahle(id, 137_586, "2026-10-05");
+      expect(await entgelt()).toEqual({ PV: 105_000, LEHRE: 9_999 });
     },
   );
 

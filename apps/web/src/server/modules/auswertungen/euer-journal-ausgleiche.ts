@@ -1,5 +1,5 @@
 import { istAusbuchung, type Kontenrahmen, type TaxShare } from "@haben/core";
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { anhaengen, BLOCK, bloecke, buchungen, buchungenJe, offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
@@ -214,6 +214,20 @@ export async function korrekturUndAusbuchungJe(q: Db | Tx, ausgleiche: ReadonlyM
       const korrigiert = Math.min(...korrekturen.get(r.id)!.map((id) => position.get(id) ?? Infinity));
       result.set(r.id, { ab: Math.max(korrigiert, ausgebucht.get(r.id)!), zahlungenMelden: await taxes.paymentsReportVat(r) });
     }
+  return result;
+}
+
+/** Rechnungskorrekturen unter `ids` und die Stornos von Korrekturen */
+export async function rechnungskorrekturen(q: Db | Tx, ids: string[]): Promise<Set<string>> {
+  const i = schema.invoices;
+  const result = new Set<string>();
+  const korrekturen = q.select({ id: i.id }).from(i).where(eq(i.kind, "korrektur"));
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .select({ id: i.id })
+      .from(i)
+      .where(and(inArray(i.id, block), or(eq(i.kind, "korrektur"), inArray(i.correctsId, korrekturen)))))
+      result.add(r.id);
   return result;
 }
 

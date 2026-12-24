@@ -3,7 +3,13 @@ import { isKapitalgesellschaft, leereEuerAusJournal, type EuerAusJournal, type K
 import { and, asc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
-import { ausgleichsBuchungenJe, korrekturUndAusbuchungJe, stornosNachAusbuchung, verrechnungenJeRechnung } from "./euer-journal-ausgleiche.ts";
+import {
+  ausgleichsBuchungenJe,
+  korrekturUndAusbuchungJe,
+  rechnungskorrekturen,
+  stornosNachAusbuchung,
+  verrechnungenJeRechnung,
+} from "./euer-journal-ausgleiche.ts";
 import { bloecke, type Buchung, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerrechnung } from "./euer-journal-buchungen.ts";
 import { belegNebenbuecher } from "./euer-journal-nebenbuch.ts";
 import { belegZahlungsHistorie } from "./euer-belegzahlungen.ts";
@@ -197,6 +203,7 @@ export async function euerAusJournal(
     verrechnungenVon,
     korrekturVon,
     stornierteVon: new Map([...nachVerrechnung, ...[...nachAusbuchung].filter(([, rechnung]) => korrekturVon.get(rechnung)?.zahlungenMelden === false)]),
+    rechnungskorrekturen: mitKostenstellen ? await rechnungskorrekturen(q, rechnungIds) : new Set(),
     nebenbuchVon,
     // Ausgeglichene und direkt gebuchte (privat oder bar bezahlt)
     anlagen: await anlagenBelege(q, [...new Set([...belegIds, ...jahr.filter((b) => b.sourceType === "document").map((b) => b.sourceId)])]),

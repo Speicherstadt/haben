@@ -19,6 +19,7 @@ import type { KorrekturUndAusbuchung, Verrechnung as RechnungsVerrechnung } from
 import { type Buchung, imKontenrahmen, offenerPosten, ohneVorgetrageneUst, type Zeile, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
 import { belegTeilzahlung, nachbauHinweis, uebernommeneZeilen, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
 import { mitNeuenSaetzen, offenerSaldo as offen, rechnungsAnteile, type Rechnungskosten, unbezahlterTeil } from "./euer-journal-anteile.ts";
+import { zeilenDerKorrektur } from "./euer-journal-stand.ts";
 import type { importAnteile } from "./euer-import.ts";
 import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 import { belegKostenwirkungen } from "./euer-beleg-kosten.ts";
@@ -92,6 +93,8 @@ export interface EuerLauf {
   korrekturVon: Map<string, KorrekturUndAusbuchung>;
   /** Je Storno, dessen Rechnung verrechnet war oder bei Soll eine Korrektur und eine Ausbuchung hatte, diese Rechnung */
   stornierteVon: Map<string, string>;
+  /** Mit Kostenstellen: Korrekturen und deren Stornos (zeilenDerKorrektur) */
+  rechnungskorrekturen: Set<string>;
   nebenbuchVon: Map<string, BelegNebenbuch>;
   anlagen: Set<string>;
   /** Rechnungen mit „Verkauf aus dem Anlagevermögen“ (#2022) */
@@ -183,9 +186,10 @@ async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string,
   const stornierte = typ === "invoice" ? l.stornierteVon.get(id) : undefined;
   const rechnung = stornierte ? await ursprungVon(l, typ, stornierte, kontenrahmen) : undefined;
   const unbezahlt = rechnung && stornierte ? unbezahltBei(l, stornierte, rechnung, kontenrahmen) : undefined;
+  const eigene = ersatz?.zeilen ?? zwischenkontoAlsVorsteuer(kontenrahmen, alle);
   const zeilen = mitNeuenSaetzen(
     kontenrahmen,
-    ersatz?.zeilen ?? zwischenkontoAlsVorsteuer(kontenrahmen, alle),
+    typ === "invoice" && l.rechnungskorrekturen.has(id) ? zeilenDerKorrektur(eigene) : eigene,
     unbezahlt ? [unbezahlt(Infinity)] : verrechnungen,
   );
   const gesamt = ersatz ? ersatz.gesamt : alle.filter((z) => offenerPosten(kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
