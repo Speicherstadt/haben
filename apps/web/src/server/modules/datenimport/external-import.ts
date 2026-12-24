@@ -6,7 +6,7 @@ import { schema, type Tx } from "../../db/index.ts";
 import { storeLegacyOrder, storeLegacyVoucher } from "../archiv/index.ts";
 import { addImportedCashEntries, lockCash, type ImportedCashEntry } from "../bank/index.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
-import type { ExternalImport, ExternalInvoice, ExternalQuote } from "./external-schema.ts";
+import type { ExternalImport, ExternalImportEntry, ExternalInvoice, ExternalQuote } from "./external-schema.ts";
 import { checkBelegLinks, ExternalImportError, validateExternalImport } from "./external-validation.ts";
 import { ohneEuerZeileAblehnen } from "./external-ohne-zeile.ts";
 import { prepareExternalSettlements, storeExternalSettlements } from "./external-settlement-store.ts";
@@ -27,6 +27,11 @@ export function importPayloadHash(value: unknown): string {
     .update(JSON.stringify(canonical(value)))
     .digest("hex");
 }
+
+export type UebernommenerVorgang = Pick<typeof schema.externalImports.$inferSelect, "payloadHash" | "payload">;
+
+export const entryHash = ({ version, kontenrahmen }: { version: number; kontenrahmen: string }, entry: ExternalImportEntry) =>
+  importPayloadHash({ version, kontenrahmen, entry });
 
 export interface ExternalImportResult {
   created: number;
@@ -123,85 +128,101 @@ export async function runExternalImport(
   input: ExternalImport,
   fileForHash: (hash: string) => Promise<Uint8Array>,
 ): Promise<ExternalImportResult> {
-  const { parsed, files } = await validateExternalImport(input, fileForHash);
-  return withActor(actor, async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`external-import:${parsed.source}`}, 0))`);
-    await lockCash(tx);
-    const company = await openBooks(tx);
-    if (company.kontenrahmen !== parsed.kontenrahmen) throw new ExternalImportError("Paket und Firma verwenden unterschiedliche Kontenrahmen.");
-    const previous = await tx.select().from(schema.externalImports).where(eq(schema.externalImports.source, parsed.source));
-    const known = new Map(previous.map((r) => [`${r.kind}:${r.externalId}`, r]));
-    checkBelegLinks(parsed.entries, new Set(previous.flatMap((r) => (r.kind === "invoice" ? [r.externalId] : []))));
-    const neu = parsed.entries.filter((e) => !known.has(`${e.kind}:${e.externalId}`));
-    if (!isKapitalgesellschaft(company.rechtsform)) await ohneEuerZeileAblehnen(tx, company.kontenrahmen, neu);
-    const settlements = await prepareExternalSettlements(tx, parsed.source, company.kontenrahmen, parsed, previous);
-    if (neu.some((e) => e.kind === "journal")) {
-      const [taken] = await tx.execute<{ id: string }>(sql`select v.id from external_imports o
+  const validated = await validateExternalImport(input, fileForHash);
+  return withActor(actor, (tx) => importInTx(tx, validated));
+}
+
+/** Ein Lauf je Quelle; wer vor importInTx liest, was schon übernommen ist, nimmt die Sperre selbst */
+export const lockSource = (tx: Tx, source: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`external-import:${source}`}, 0))`);
+
+const alsVeraendertAblehnen = (entry: ExternalImportEntry): boolean => {
+  throw new ExternalImportError(`Quellvorgang ${entry.externalId} ist verändert; der importierte Stand bleibt unverändert.`);
+};
+
+/**
+ * Übernimmt ein geprüftes Paket in der Transaktion des Aufrufers. `trotzdemGleich` entscheidet über einen schon übernommenen
+ * Vorgang mit anderer Prüfsumme: Er gilt als vorhanden, oder die Funktion wirft den Grund.
+ */
+export async function importInTx(
+  tx: Tx,
+  { parsed, files }: Awaited<ReturnType<typeof validateExternalImport>>,
+  trotzdemGleich: (entry: ExternalImportEntry, alt: UebernommenerVorgang) => boolean = alsVeraendertAblehnen,
+): Promise<ExternalImportResult> {
+  await lockSource(tx, parsed.source);
+  await lockCash(tx);
+  const company = await openBooks(tx);
+  if (company.kontenrahmen !== parsed.kontenrahmen) throw new ExternalImportError("Paket und Firma verwenden unterschiedliche Kontenrahmen.");
+  const previous = await tx.select().from(schema.externalImports).where(eq(schema.externalImports.source, parsed.source));
+  const known = new Map(previous.map((r) => [`${r.kind}:${r.externalId}`, r]));
+  checkBelegLinks(parsed.entries, new Set(previous.flatMap((r) => (r.kind === "invoice" ? [r.externalId] : []))));
+  const neu = parsed.entries.filter((e) => !known.has(`${e.kind}:${e.externalId}`));
+  if (!isKapitalgesellschaft(company.rechtsform)) await ohneEuerZeileAblehnen(tx, company.kontenrahmen, neu);
+  const settlements = await prepareExternalSettlements(tx, parsed.source, company.kontenrahmen, parsed, previous);
+  if (neu.some((e) => e.kind === "journal")) {
+    const [taken] = await tx.execute<{ id: string }>(sql`select v.id from external_imports o
         join lexoffice_vouchers v on v.id=o.voucher_id where o.source=${parsed.source}
         and (exists (select 1 from invoices i where i.lexoffice_voucher_id=v.id)
           or exists (select 1 from documents d where d.lexoffice_voucher_id=v.id)) limit 1`);
-      if (taken) throw new ExternalImportError("Offene Posten dieser Quelle sind schon nativ übernommen. Originaljournal vor weiteren Buchungen abgleichen.");
+    if (taken) throw new ExternalImportError("Offene Posten dieser Quelle sind schon nativ übernommen. Originaljournal vor weiteren Buchungen abgleichen.");
+  }
+  const result: ExternalImportResult = { created: 0, duplicates: 0, settlements: { created: 0, duplicates: 0 }, items: [] };
+  const cash: ImportedCashEntry[] = [];
+  let importId: string | undefined;
+  for (const entry of parsed.entries) {
+    const hash = entryHash(parsed, entry);
+    const old = known.get(`${entry.kind}:${entry.externalId}`);
+    if (old) {
+      if (old.payloadHash !== hash && !trotzdemGleich(entry, old)) alsVeraendertAblehnen(entry);
+      result.duplicates++;
+      result.items.push({ kind: entry.kind, externalId: entry.externalId, id: (old.voucherId ?? old.orderDocumentId ?? old.entryId)! });
+      continue;
     }
-    const result: ExternalImportResult = { created: 0, duplicates: 0, settlements: { created: 0, duplicates: 0 }, items: [] };
-    const cash: ImportedCashEntry[] = [];
-    let importId: string | undefined;
-    for (const entry of parsed.entries) {
-      const hash = importPayloadHash({ version: parsed.version, kontenrahmen: parsed.kontenrahmen, entry });
-      const old = known.get(`${entry.kind}:${entry.externalId}`);
-      if (old) {
-        if (old.payloadHash !== hash)
-          throw new ExternalImportError(`Quellvorgang ${entry.externalId} ist verändert; der importierte Stand bleibt unverändert.`);
-        result.duplicates++;
-        result.items.push({ kind: entry.kind, externalId: entry.externalId, id: (old.voucherId ?? old.orderDocumentId ?? old.entryId)! });
-        continue;
-      }
-      if (!importId) {
-        const [row] = await tx
-          .insert(schema.lexofficeImports)
-          .values({
-            source: "import",
-            status: "fertig",
-            finishedAt: new Date(),
-            progress: { phase: "fertig", contacts: 0, contactsLinked: 0, listed: parsed.entries.length, imported: 0, skipped: 0, files: 0, failed: [] },
-          })
-          .returning({ id: schema.lexofficeImports.id });
-        importId = row!.id;
-      }
-      const id = randomUUID();
-      let target: { voucherId?: string; orderDocumentId?: string; entryId?: string };
-      if (entry.kind === "journal") {
-        const entryId = await post(tx, company, { date: entry.date, description: entry.description, sourceType: "import", sourceId: id, lines: entry.lines });
-        target = { entryId };
-        const amount = entry.lines.filter((l) => l.account === ACCOUNTS[company.kontenrahmen].kasse).reduce((n, l) => n + l.debit - l.credit, 0);
-        if (amount !== 0) cash.push({ date: entry.date, amount, text: entry.description, journalEntryId: entryId });
-      } else {
-        target = await storeOriginal(tx, parsed.source, entry, importId, files.get(entry.pdfSha256)!);
-      }
-      await tx
-        .insert(schema.externalImports)
-        .values({ id, source: parsed.source, externalId: entry.externalId, kind: entry.kind, payloadHash: hash, ...target, payload: entry });
-      result.created++;
-      result.items.push({ kind: entry.kind, externalId: entry.externalId, id: (target.voucherId ?? target.orderDocumentId ?? target.entryId)! });
-    }
-    const createdSettlements = await storeExternalSettlements(tx, parsed.source, settlements);
-    result.settlements = { created: createdSettlements, duplicates: settlements.size - createdSettlements };
-    await addImportedCashEntries(tx, cash);
-    if (importId)
-      await tx
-        .update(schema.lexofficeImports)
-        .set({
-          progress: {
-            phase: "fertig",
-            contacts: 0,
-            contactsLinked: 0,
-            listed: parsed.entries.length,
-            imported: result.created,
-            skipped: result.duplicates,
-            files: result.items.filter((i) => i.kind !== "journal" && !known.has(`${i.kind}:${i.externalId}`)).length,
-            failed: [],
-          },
+    if (!importId) {
+      const [row] = await tx
+        .insert(schema.lexofficeImports)
+        .values({
+          source: "import",
+          status: "fertig",
+          finishedAt: new Date(),
+          progress: { phase: "fertig", contacts: 0, contactsLinked: 0, listed: parsed.entries.length, imported: 0, skipped: 0, files: 0, failed: [] },
         })
-        .where(eq(schema.lexofficeImports.id, importId));
-    return result;
-  });
+        .returning({ id: schema.lexofficeImports.id });
+      importId = row!.id;
+    }
+    const id = randomUUID();
+    let target: { voucherId?: string; orderDocumentId?: string; entryId?: string };
+    if (entry.kind === "journal") {
+      const entryId = await post(tx, company, { date: entry.date, description: entry.description, sourceType: "import", sourceId: id, lines: entry.lines });
+      target = { entryId };
+      const amount = entry.lines.filter((l) => l.account === ACCOUNTS[company.kontenrahmen].kasse).reduce((n, l) => n + l.debit - l.credit, 0);
+      if (amount !== 0) cash.push({ date: entry.date, amount, text: entry.description, journalEntryId: entryId });
+    } else {
+      target = await storeOriginal(tx, parsed.source, entry, importId, files.get(entry.pdfSha256)!);
+    }
+    await tx
+      .insert(schema.externalImports)
+      .values({ id, source: parsed.source, externalId: entry.externalId, kind: entry.kind, payloadHash: hash, ...target, payload: entry });
+    result.created++;
+    result.items.push({ kind: entry.kind, externalId: entry.externalId, id: (target.voucherId ?? target.orderDocumentId ?? target.entryId)! });
+  }
+  const createdSettlements = await storeExternalSettlements(tx, parsed.source, settlements);
+  result.settlements = { created: createdSettlements, duplicates: settlements.size - createdSettlements };
+  await addImportedCashEntries(tx, cash);
+  if (importId)
+    await tx
+      .update(schema.lexofficeImports)
+      .set({
+        progress: {
+          phase: "fertig",
+          contacts: 0,
+          contactsLinked: 0,
+          listed: parsed.entries.length,
+          imported: result.created,
+          skipped: result.duplicates,
+          files: result.items.filter((i) => i.kind !== "journal" && !known.has(`${i.kind}:${i.externalId}`)).length,
+          failed: [],
+        },
+      })
+      .where(eq(schema.lexofficeImports.id, importId));
+  return result;
 }

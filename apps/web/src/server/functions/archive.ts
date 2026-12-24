@@ -1,3 +1,4 @@
+import { archivJournalStand } from "../modules/datenimport/index.ts";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -45,13 +46,13 @@ import {
   latestFastbillImport,
 } from "../modules/archiv/index.ts";
 import { latestMocoImport, latestPapierkramExportImport, mocoConnectionStatus, papierkramMigration } from "../modules/archiv/index.ts";
-import { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
+import { latestBuchhaltungsbutlerImport } from "../modules/archiv/index.ts";
 import { latestSevdeskExportImport, openingBalanceOverview } from "../modules/archiv/index.ts";
 import { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "../modules/archiv/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { archivQuoteWork } from "../modules/archiv/index.ts";
 import { UserError } from "../errors.ts";
-import { type FormDatei, formDateien, readOneByOne } from "../teil-upload.ts";
+import { formDateien } from "../teil-upload.ts";
 import { detailId, yearSchema } from "./schemas.ts";
 
 /** Stichtag der Übernahme offener Posten; geprüft wird er im Modul (takeoverCutoffIssue) */
@@ -186,25 +187,6 @@ export const cancelSevdeskImport = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid() }))
   .handler(async ({ data }) => ({ cancelled: cancelSevdesk(data.id) }));
 
-function bbFiles(input: unknown): { files: FormDatei[] } {
-  if (!(input instanceof FormData)) throw new UserError("FormData erwartet");
-  const files = formDateien(input, "files");
-  if (files.length === 0) throw new UserError("Keine Datei ausgewählt.");
-  if (files.length > 3) throw new UserError("Höchstens datenexport.zip, BB_Buchungsstapel.csv und EXTF_Buchungsstapel.csv auswählen.");
-  if (files.some((f) => f.size > MAX_BB_EXPORT_SIZE)) throw new UserError("Eine Datei ist größer als 500 MB.");
-  return { files };
-}
-
-export const previewBuchhaltungsbutlerImport = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(bbFiles)
-  .handler(async ({ data }) => bbSummary(await previewBbExport(await readOneByOne(data.files))));
-
-export const importBuchhaltungsbutler = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(bbFiles)
-  .handler(async ({ data, context }) => startBuchhaltungsbutlerImport(context.user.id, await readOneByOne(data.files)));
-
 function wisoFile(input: unknown): { file: File } {
   if (!(input instanceof FormData)) throw new UserError("FormData erwartet");
   const file = input.get("file");
@@ -315,8 +297,13 @@ export const getDatevBookings = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ data }) => {
-    const [bookings, totals, abschluss] = await Promise.all([listDatevBookings(data), accountTotals(data.year), datevAbschluss(data.year)]);
-    return { ...bookings, totals, abschluss };
+    const [bookings, totals, abschluss, journalStand] = await Promise.all([
+      listDatevBookings(data),
+      accountTotals(data.year),
+      datevAbschluss(data.year),
+      archivJournalStand(),
+    ]);
+    return { ...bookings, totals, abschluss, journalStand };
   });
 
 export const takeOverOpenItem = createServerFn({ method: "POST" })

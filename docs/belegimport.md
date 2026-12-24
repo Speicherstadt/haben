@@ -2,7 +2,7 @@
 title: "JSON-Eingang für Umzüge"
 description: >-
   Für Betreiber: einen vorbereiteten Bestand aus einem anderen Programm als JSON-Paket mit
-  Originalbelegen und Buchungen per Kommandozeile übernehmen, mit Prüflauf und Herkunft.
+  Originalbelegen und Buchungen oder einen DATEV-Buchungsstapel per Kommandozeile übernehmen, mit Prüflauf und Herkunft.
 ---
 
 # JSON-Eingang für Umzüge
@@ -29,7 +29,30 @@ Was danach in Haben steht:
 5. Den [Beginn der Fristen](fristen.md#beginn-nach-einem-umzug) einstellen, damit im alten Programm abgegebene Voranmeldungen und Erklärungen nicht als überfällig erscheinen. Voranmeldungen eines Jahres, dessen Umsatzsteuererklärung du aus Haben abgibst, trotzdem einzeln mit [Abgabe vermerken](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) erfassen, sonst fehlen sie im [Vorauszahlungssoll](jahreserklaerung.md#umsatzsteuererklärung); steht ihre Zahlung im übernommenen Journal, mit dem Haken [Schon außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt).
 6. Die Bank erst ab dem Tag nach dem [Stichtag](umzug.md#stichtag) abrufen (**Umsätze abrufen ab**) und ältere Umsätze auch nicht als Datei hochladen: Sie sind im alten Programm gebucht, mit Buchungen im Paket auch im Journal, und jede Zuordnung im Bankabgleich buchte sie noch einmal. Die Kontoauszüge bis zum Stichtag als PDF [ablegen](umzug.md#schritt-4-exporte-ablegen). Bucht das Paket das Bankkonto, dessen Endsaldo im [Kontenblatt](buchhaltung.md#die-seite-konten) gegen den letzten Auszug prüfen; der Kontostand vom Jahresanfang steckt darin nur, wenn ihn das Paket bucht, in GmbH und UG auch, wenn ihn die [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) bucht oder ein Vorjahr in Haben ihn vorträgt.
 
-Der Befehl nutzt die Umgebungsvariablen der Installation. Zugangsdaten gehören in die geschützte Betriebskonfiguration, nicht in den Befehlsverlauf. Originale liegen als `<sha256>.pdf` im Ordner `--originale`, je PDF höchstens 20 MiB, je Paket zusammen höchstens 128 MiB; größere Bestände teilst du auf mehrere Pakete auf. Abgeschlossene Jahre und Festschreibungen gelten auch beim Import.
+Der Befehl nutzt die Umgebungsvariablen der Installation. Zugangsdaten gehören in die geschützte Betriebskonfiguration, nicht in den Befehlsverlauf. Originale liegen als `<sha256>.pdf` im Ordner `--originale` (nur nötig, wenn das Paket welche enthält), je PDF höchstens 20 MiB, je Paket zusammen höchstens 128 MiB; größere Bestände teilst du auf mehrere Pakete auf. Abgeschlossene Jahre und Festschreibungen gelten auch beim Import.
+
+## DATEV-Buchungsstapel buchen
+
+In der Oberfläche geht das für jeden Stapel [ohne Kommandozeile](datev-stapel-buchen.md), mit Vorschau der Zahlen. Für Betreiber nimmt auch der Befehl statt eines Pakets einen Stapel (`EXTF_Buchungsstapel.csv`). Mit `--quelle BuchhaltungsButler` vergibt er dieselben Kennungen wie der [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md#ins-journal-buchen).
+
+```sh
+bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_2025.csv --quelle BuchhaltungsButler --kontenrahmen SKR03 --rc 2025/799=eu --akteur migration:bhb
+```
+
+- Ein Stapel je Geschäftsjahr, in Reihenfolge der Jahre, oder ein Stapel aus BuchhaltungsButler [über mehrere Jahre](buchhaltungsbutler.md#mehrere-jahre-in-einem-export); der Prüflauf nennt die Buchungen je Jahr (`entriesPerYear`). Den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) ins Folgejahr rechnet Haben aus dem Journal. Die Bestände zu Beginn des ersten Jahres bucht in GmbH und UG die Eröffnungsbuchung.
+- `--kontenrahmen` nur, wenn der Stapel keinen nennt; beim Anwenden muss er zu den Firmendaten passen.
+- **[§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger):** Haben schlägt den Fall aus dem Stapel vor; vergleiche ihn mit den Rechnungen (`reverseCharge` im Prüflauf).
+
+    | Fall | Steuerschlüssel | Automatikkonto SKR03 (SKR04) |
+    | --- | --- | --- |
+    | `eu`, Dienstleistung aus der EU (Kz 46/47) | 506, 507; 91 und 94 mit „Sachverhalt L+L“ 7 | 3113, 3123 (5913, 5923) |
+    | `drittland` (Kz 84/85) | 511, 512 | 3115, 3125, 3126 (5915, 5925, 5926) |
+    | `bau`, Bauleistung und übrige Fälle (Kz 84/85) | 526, 527 und die übrigen von 516 bis 572 | 3110, 3120, 3121 (5910, 5920, 5921) |
+
+    `--rc` ändert ihn je Steuerschlüssel (`511=eu`), je Automatikkonto (`konto:3125=eu`) oder je Buchung (`2026/402=bau`, Jahr und Buchungsnummer); die Buchung geht vor. Gibt es keinen Vorschlag, etwa bei 501, ist `--rc` nötig. Grundstücksgeschäfte (521 und 522, Kz 73/74) lehnt der Befehl auch mit `--rc` ab.
+
+- Es gelten dieselben [Grenzen](datev-stapel-buchen.md#was-haben-nicht-bucht) wie in der Oberfläche. Dazu lehnt der Befehl Kostenstellen, Betrag 0 und jeden Saldenvortrag ab, weil sich die Datei noch neu exportieren lässt.
+- Kennung einer Buchung ist Jahr und Buchungsnummer aus der Beleginfo, sonst die Buchungs-GUID, sonst die Zeile; ein zweiter Lauf legt nichts doppelt an, auch wenn inzwischen Beleglinks dazukamen. Weicht eine gebuchte Buchung sonst ab, lehnt der Befehl den Stapel ab. Beleginfo und Belegfelder bleiben im Importdatensatz der Buchung erhalten.
 
 ## Zahlungen, Journal und EÜR
 

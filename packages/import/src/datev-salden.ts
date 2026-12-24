@@ -1,4 +1,4 @@
-import { ACCOUNTS, type Cents } from "@haben/core";
+import { type Cents, sammelkontoFuerSaldo } from "@haben/core";
 import { datevSachkonto, isPersonenkonto, type Kontenrahmen } from "./datev.ts";
 import { datevZeilen, type DatevSteuerBooking, type DatevZeile } from "./datev-steuer.ts";
 
@@ -13,30 +13,6 @@ export interface DatevSaldo {
   account: string;
   /** Soll − Haben */
   saldo: Cents;
-}
-
-/**
- * Sonstige Vermögensgegenstände und sonstige Verbindlichkeiten für Personenkonten mit Gegensaldo. Quelle: DATEV-Kontenrahmen
- * SKR 03 und SKR 04, gültig für 2026 (Art.-Nr. 11174 und 11175), Klasse 9 „Personenkonten“: Debitoren mit Sollsaldo
- * Forderungen aus Lieferungen und Leistungen, mit Habensaldo sonstige Verbindlichkeiten; Kreditoren mit Habensaldo
- * Verbindlichkeiten aus Lieferungen und Leistungen, mit Sollsaldo sonstige Vermögensgegenstände. Verrechnen ist nicht
- * erlaubt (§ 246 Abs. 2 Satz 1 HGB).
- */
-const SONSTIGE: Record<Kontenrahmen, { vermoegen: string; verbindlichkeiten: string }> = {
-  SKR03: { vermoegen: "1500", verbindlichkeiten: "1700" },
-  SKR04: { vermoegen: "1300", verbindlichkeiten: "3500" },
-};
-
-/**
- * Sammelkonto eines Personenkontos nach seinem Saldo. Debitor oder Kreditor nach der ersten Ziffer (Kontenrahmen 2026,
- * Klasse 9: 10000–69999 Debitoren, 70000–99999 Kreditoren bei vierstelligen Sachkonten). DATEV-Format, Buchungsstapel
- * (developer.datev.de, Feld Konto): „Die Personenkontenlänge darf nur 1 Stelle länger sein als die definierte
- * Sachkontennummernlänge“, Sachkontenlänge 4 bis 8 in der Kopfzeile; die erste Ziffer bestimmt die Art also bei jeder Länge.
- */
-function sammelkonto(kontenrahmen: Kontenrahmen, person: NonNullable<DatevZeile["person"]>, saldo: Cents): string {
-  const a = ACCOUNTS[kontenrahmen];
-  if (person === "debitor") return saldo > 0 ? a.forderungen : SONSTIGE[kontenrahmen].verbindlichkeiten;
-  return saldo < 0 ? a.verbindlichkeiten : SONSTIGE[kontenrahmen].vermoegen;
 }
 
 function summen(bookings: readonly DatevSaldenBooking[], kontenrahmen: Kontenrahmen) {
@@ -64,7 +40,7 @@ export function datevSachkontenSalden(bookings: readonly DatevSaldenBooking[], k
 
 /**
  * Salden je Sachkonto (Soll − Haben), die Steuer wie DATEV (datev-steuer.ts). Personenkonten saldiert Haben je Konto und
- * nimmt sie dann nach ihrem Saldo auf die Sammelkonten (sammelkonto). Weil ein offener Posten aus dem Vorjahr im Jahr
+ * nimmt sie dann nach ihrem Saldo auf die Sammelkonten (sammelkontoFuerSaldo). Weil ein offener Posten aus dem Vorjahr im Jahr
  * ausgleicht, gehen die Buchungen der Vorjahre (`vorjahre`) in die Personenkonten mit ein: Die Sammelkonten stehen dann mit
  * dem Saldo zum Jahresende da, die Sachkonten nur mit dem des Jahres (Vortrag mit datevSachkontenSalden).
  */
@@ -73,7 +49,7 @@ export function datevSalden(bookings: readonly DatevSaldenBooking[], kontenrahme
   const { personen } = summen([...vorjahre, ...bookings], kontenrahmen);
   for (const { saldo, person } of personen.values()) {
     if (saldo === 0) continue;
-    const konto = sammelkonto(kontenrahmen, person, saldo);
+    const konto = sammelkontoFuerSaldo(kontenrahmen, person, saldo);
     sachkonten.set(konto, (sachkonten.get(konto) ?? 0) + saldo);
   }
   return sortiert(sachkonten);

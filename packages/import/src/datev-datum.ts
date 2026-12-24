@@ -1,3 +1,4 @@
+import { addDays, stichtagVerschoben } from "@haben/core";
 import { DatevParseError, type DatevHeader } from "./datev.ts";
 
 /* Daten im DATEV-Format: Kopfzeile (JJJJMMTT, Zeitstempel) und Belegdatum (TTMM bzw. TTMMJJJJ) */
@@ -29,11 +30,24 @@ export function timestamp(value: string): string | null {
 }
 
 /**
+ * Zeitraum des Kopfes, wenn er über das Wirtschaftsjahr ab „WJ-Beginn“ hinausreicht, sonst null. DATEV verlangt je Stapel
+ * ein Wirtschaftsjahr (DATEV-Format, Buchungsstapel, Kopfzeile „Datum vom“/„Datum bis“); BuchhaltungsButler exportiert
+ * trotzdem mehrere Jahre in einem Stapel; das Jahr eines Belegdatums TTMM steht dann nur fest, wenn belegdatenMitJahr es findet.
+ */
+export function ueberWirtschaftsjahr(header: DatevHeader): string | null {
+  const { dateFrom, dateTo, fiscalYearStart } = header;
+  if (!dateTo) return null;
+  const ende = stichtagVerschoben(addDays(fiscalYearStart, -1), 1);
+  return dateTo > ende ? `${dateFrom ?? fiscalYearStart} bis ${dateTo}` : null;
+}
+
+/**
  * Belegdatum "DDMM" (führende Null darf fehlen) oder "DDMMYYYY". Das Jahr ergibt sich aus dem
  * Wirtschaftsjahr: Monate vor dem Beginnmonat gehören ins folgende Kalenderjahr. Liegt das Datum
- * außerhalb von Datum vom/bis, gilt das andere Kalenderjahr des Zeitraums, sonst Warnung.
+ * außerhalb von Datum vom/bis, gilt das andere Kalenderjahr des Zeitraums, sonst Warnung. `grund`: warum das Jahr in
+ * einem Stapel über mehrere Wirtschaftsjahre nicht feststeht.
  */
-export function resolveDate(value: string, header: DatevHeader, where: string, warnings: string[]): string {
+export function resolveDate(value: string, header: DatevHeader, where: string, warnings: string[], grund = ""): string {
   const v = value.trim();
   const full = /^(\d{2})(\d{2})(\d{4})$/.exec(v);
   if (full) {
@@ -42,6 +56,12 @@ export function resolveDate(value: string, header: DatevHeader, where: string, w
     return date;
   }
   if (!/^\d{3,4}$/.test(v)) throw new DatevParseError(`${where}: ungültiges Belegdatum „${v}“.`);
+  const ueber = ueberWirtschaftsjahr(header);
+  if (ueber) {
+    throw new DatevParseError(
+      `${where}: Belegdatum „${v}“ ohne Jahr, aber der Stapel reicht von ${ueber}; ein Buchungsstapel umfasst nur ein Wirtschaftsjahr${grund && `, und das Jahr steht nicht fest: ${grund}`}. Bitte je Wirtschaftsjahr einen Stapel exportieren oder ihn aufteilen.`,
+    );
+  }
   const ddmm = v.padStart(4, "0");
   const day = Number(ddmm.slice(0, 2));
   const month = Number(ddmm.slice(2));

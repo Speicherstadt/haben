@@ -15,7 +15,7 @@ Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo
 | sevDesk | REST-API, ohne sie ein Skript im Browser, oder Export „Buchungsdaten & Belegbilder“ | [Umzug aus sevDesk](sevdesk.md) |
 | FastBill | API, dazu zwei Skripte im Browser | [Umzug aus FastBill](fastbill.md) |
 | MOCO | API, nur Rechnungen, Angebote, Kontakte, Zeiten und wiederkehrende Zusatzleistungen | [Umzug aus MOCO](moco.md) |
-| BuchhaltungsButler | Exportdateien mit Testlauf | [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md) |
+| BuchhaltungsButler | Exportdateien mit Testlauf, auf Wunsch auch als Buchungen im Journal | [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md) |
 | Accountable | DATEV-Export mit Originaldokumenten | [Umzug aus Accountable](accountable.md) |
 | WISO EÜR & Kasse | Buchungs-CSV, Listen per CSV-Import | [Umzug aus WISO](wiso.md) |
 | Papierkram | Jahres-ZIP (CSV, PDFs; optional Zeiten, Artikel, Kontoumsätze) oder API (Kontakte, Belege, Angebote, Kontoumsätze) | [Umzug aus Papierkram](papierkram.md) |
@@ -29,7 +29,7 @@ Nach der Kündigung kommst du nicht mehr an Rechnungen, Belege und Buchungen in 
 
 Bei Belegen, Auftragsdokumenten und DATEV-Buchungen stehen die Filter und das gewählte Jahr in der Adresse. Ohne Jahreswahl öffnet Haben das jüngste Archivjahr. Gibt es keine Treffer, öffnet **Filter zurücksetzen** die ungefilterte Liste desselben Jahres.
 
-Der Altbestand bleibt von deiner laufenden Buchhaltung getrennt: Er fließt nicht in Bankabgleich, Voranmeldung und Auswertungen von Haben ein. Die einzige Ausnahme sind offene Posten, die du in [Schritt 3](#schritt-3-offene-posten-übernehmen) ausdrücklich übernimmst.
+Der Altbestand bleibt von deiner laufenden Buchhaltung getrennt: Er fließt nicht in Bankabgleich, Voranmeldung und Auswertungen von Haben ein. Ausnahmen sind offene Posten, die du in [Schritt 3](#schritt-3-offene-posten-übernehmen) ausdrücklich übernimmst, und Buchungen, die du [aus einem DATEV-Stapel](datev-stapel-buchen.md) oder über den [JSON-Eingang](belegimport.md) ins Journal übernimmst.
 
 > [!WARNING]
 > Kündige erst, wenn der Abgleich für jedes Jahr aufgeht. Wie weit der Abruf je Programm gegen echte Konten geprüft ist, steht auf der Seite des Programms.
@@ -207,6 +207,7 @@ Haben erkennt einen Buchungsstapel am Inhalt: DATEV-Format EXTF (oder DTVF), For
 - **Fehler** wie ein negativer Umsatz, ein fehlendes Konto oder ein unmögliches Datum lehnen die ganze Datei ab, mit Zeilennummer.
 - **Ein Zeitraum nur einmal:** Liegt eine schon eingelesene Buchung im Zeitraum des neuen Stapels, lehnt Haben ihn ab. Herausnehmen lässt sich ein Stapel nicht.
 - **Ein Jahr aus der Kanzlei:** DATEV liefert ein Jahr als viele Stapel, die sich überschneiden. Lade sie in einem Upload hoch. Steht dieselbe Buchung in zwei Stapeln, lehnt Haben ab, außer der Upload enthält ihren Storno per Generalumkehr.
+- **Auch in deine Bücher:** Archivierte Stapel kannst du je Geschäftsjahr [ins Journal buchen](datev-stapel-buchen.md).
 - **ZIP aus DATEV:** Haben packt sie aus und legt jeden Stapel mit dem Jahr aus seiner Kopfzeile ab. Jede andere ZIP liegt unverändert im Archiv.
 
 Unter **DATEV-Buchungen** siehst du die Zeilen je Jahr, durchsuchbar nach Text, Belegfeld und Konto, mit den Filtern „Nur ohne passenden Beleg“ und „Aufladung ohne Bezug“ (Aufladungen eines Guthabens ohne Belegnummer, [Bank](bank.md#aufladung-eines-guthabens)). Ein Belegfeld ohne Ziffer gilt nicht als Belegnummer. Wo eine Steuerautomatik greift, sind die Beträge brutto. Ein [KI-Assistent](ki-assistenten.md#voranmeldungen-aus-lexware-office-vergleichen) liest Salden und Buchungen ebenfalls.

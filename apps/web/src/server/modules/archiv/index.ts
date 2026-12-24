@@ -18,6 +18,8 @@ export {
   MAX_ARCHIVE_SIZE,
   type ArchiveKind,
 } from "./archive.ts";
+export { postenSchluessel, uebernommenePosten } from "./datev-posten.ts";
+export { archivStapel, stapelTage } from "./datev-stapel.ts";
 export { datevAbschluss, type DatevAbschluss, type DatevVortrag } from "./datev-abschluss.ts";
 export { archivSearchParts, searchArchive, type ArchiveHit } from "./search.ts";
 export { backupArchive, exportFilename, exportYear, exportYears } from "./export.ts";
@@ -83,7 +85,14 @@ export { archiveKorrekturVorStart } from "./korrektur-vor-start.ts";
 export { importFastbillTimes, previewFastbillTimes } from "./fastbill-zeiten.ts";
 export { importMocoTimes, previewMocoTimes } from "./moco-zeiten.ts";
 export { fastbillUsage } from "./fastbill-anfragen.ts";
-export { bbSummary, latestBuchhaltungsbutlerImport, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutlerImport } from "./buchhaltungsbutler.ts";
+export {
+  bbStapel,
+  bbSummary,
+  latestBuchhaltungsbutlerImport,
+  previewBbExport,
+  startBuchhaltungsbutlerImport,
+} from "./buchhaltungsbutler.ts";
+export { MAX_BB_EXPORT_SIZE } from "./buchhaltungsbutler-ablage.ts";
 export { latestWisoImport, MAX_WISO_CSV_SIZE, previewWisoCsv, startWisoImport, wisoSummary } from "./wiso.ts";
 export {
   latestPapierkramExportImport,

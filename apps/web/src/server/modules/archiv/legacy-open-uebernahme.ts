@@ -13,6 +13,8 @@ import { referencedInvoice } from "./legacy-gutschrift-bezug.ts";
 import { sourceLabel } from "./legacy-open-gruende.ts";
 import { takeoverPositions, type PositionedVoucher, type PositionsProblem } from "./legacy-open-positionen.ts";
 import { vorsteuerDerUebernahme, type VorsteuerMeldung } from "./legacy-open-vorsteuer.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { gebuchtePosten, POSTEN_IM_STAPEL, postenSchluessel } from "./datev-posten.ts";
 import type { OpenLegacyItem } from "./legacy-open.ts";
 
 /*
@@ -63,6 +65,7 @@ async function lockedCovering(tx: Tx, voucher: LegacyVoucher, cutoff: TakeoverCu
     if (!voucher.dueDate) throw new TakeoverError("Fälligkeit fehlt im Original; vor der nativen Übernahme klären.");
   }
   const covering = await stapelOpeningCovering(tx, voucher.date);
+  if ((await gebuchtePosten(tx, (await loadCompany(tx)).kontenrahmen)).has(postenSchluessel(voucher))) throw new TakeoverError(`${POSTEN_IM_STAPEL}.`);
   const current = await legacyTakeoverCutoff(cutoff.fixed ? null : cutoff.date, tx);
   if (current.date !== cutoff.date) throw new TakeoverError("Der Stichtag hat sich inzwischen geändert. Bitte die Seite neu laden.");
   return covering;

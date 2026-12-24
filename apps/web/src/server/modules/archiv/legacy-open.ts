@@ -7,6 +7,7 @@ import { openStateAt } from "./legacy-open-stand.ts";
 import { takeoverPositions } from "./legacy-open-positionen.ts";
 import { nonDeductible, sevdeskAccountCategoriesFor } from "./sevdesk-kategorie.ts";
 import { blockerFor, LISTED_TYPES, SALES } from "./legacy-open-gruende.ts";
+import { gebuchtePosten, POSTEN_IM_STAPEL, postenSchluessel } from "./datev-posten.ts";
 import { takeOver } from "./legacy-open-uebernahme.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
@@ -164,6 +165,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     where i.kind='invoice' and exists (select 1 from external_imports j where j.source=i.source and j.kind='journal')`)
     ).map((r) => r.id),
   );
+  const gebucht = await gebuchtePosten(db, company.kontenrahmen);
   const items: OpenLegacyItem[] = candidates.map(({ voucher: v, state, takenOver }) => ({
     id: v.id,
     source: v.source,
@@ -182,6 +184,7 @@ async function itemsAt(cutoff: string): Promise<OpenLegacyItem[]> {
     paidAfter: v.date <= cutoff ? state.paidAfter : 0,
     takenOver,
     blocker:
+      (!takenOver && gebucht.has(postenSchluessel(v)) ? POSTEN_IM_STAPEL : null) ??
       blockerFor(v, {
         state,
         cutoff,

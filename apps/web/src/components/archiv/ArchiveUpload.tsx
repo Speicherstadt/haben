@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../../lib/format.ts";
@@ -18,6 +18,7 @@ export function ArchiveUpload({ kinds }: { kinds: Kind[] }) {
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [mitBuchungen, setMitBuchungen] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -25,12 +26,14 @@ export function ArchiveUpload({ kinds }: { kinds: Kind[] }) {
     if (files.length === 0) return;
     setBusy(true);
     setMessages([]);
+    setMitBuchungen(false);
     try {
       const form = new FormData();
       for (const file of files) form.append("files", file);
       form.append("kind", kind);
       form.append("year", year);
       const results = await upload({ data: form });
+      setMitBuchungen(results.some((r) => r.bookings));
       setMessages(
         results.flatMap((r): Message[] =>
           r.error
@@ -100,6 +103,14 @@ export function ArchiveUpload({ kinds }: { kinds: Kind[] }) {
             </li>
           ))}
         </ul>
+      )}
+      {mitBuchungen && (
+        <p className="small" style={{ margin: 0 }}>
+          Sollen die Buchungen auch in deinen Büchern stehen?{" "}
+          <Link to="/archiv" search={{ ansicht: "buchungen" }}>
+            Stapel ins Journal buchen
+          </Link>
+        </p>
       )}
     </form>
   );

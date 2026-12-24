@@ -1,5 +1,5 @@
 import { sevObjectKey, sevObjectKeyOfVoucher } from "@haben/import";
-import { asc, between, eq, getTableColumns, inArray } from "drizzle-orm";
+import { asc, between, eq, getTableColumns, inArray, or, sql } from "drizzle-orm";
 import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { db, schema } from "../../db/index.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
@@ -329,12 +329,12 @@ async function datevBookingsFile(year: number): Promise<ArchiveFile | null> {
   };
 }
 
-/** Originalexporte des Jahres aus den Quellen */
+/** Originalexporte des Jahres aus den Quellen; eine Datei über mehrere Jahre (`meta.jahre`) liegt in jedem davon */
 async function* originalFiles(year: number, problems: string[], usedPaths: Set<string>): AsyncGenerator<ArchiveFile> {
   const originals = await db
     .select()
     .from(schema.archiveFiles)
-    .where(eq(schema.archiveFiles.year, year))
+    .where(or(eq(schema.archiveFiles.year, year), sql`${schema.archiveFiles.meta} -> 'jahre' @> to_jsonb(${year}::int)`))
     .orderBy(asc(schema.archiveFiles.kind), asc(schema.archiveFiles.filename));
   for (const file of originals) {
     const ext = /\.([A-Za-z0-9]{1,5})$/.exec(file.filename)?.[1]?.toLowerCase() ?? EXTENSIONS[file.mimeType] ?? "bin";

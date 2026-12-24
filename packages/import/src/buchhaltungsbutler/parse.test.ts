@@ -213,7 +213,7 @@ describe("BuchhaltungsButler-Export", () => {
     const outer = zipSync(Object.fromEntries(parts.map((part) => [part.name, part.bytes])));
     const files = readExportFiles([{ name: "datenexport.zip", bytes: outer }]);
     expect(new TextDecoder().decode(files.datev)).toContain("EXTF");
-    expect(new TextDecoder().decode(files.bb)).toContain("Buchungsnummer");
+    expect(new TextDecoder().decode(files.bb!)).toContain("Buchungsnummer");
   });
 
   it("bricht bei Abweichungen zwischen BB und DATEV ab", () => {

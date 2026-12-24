@@ -4,10 +4,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const pdf = Buffer.from("%PDF-1.4\n%%EOF");
 const hash = createHash("sha256").update(pdf).digest("hex");
+// Jeder Lauf startet einen eigenen Prozess (spawnSync unten, bis 20 s), manche Tests zwei
+vi.setConfig({ testTimeout: 45_000 });
+
 let directory: string;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "haben-import-vorschau-"));
@@ -79,4 +82,76 @@ it("meldet einen unausgeglichenen Stapelsatz vor der Übernahme", async () => {
   ]);
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("nicht ausgeglichen");
+});
+
+async function datevVorschau(rc: string[], bis = "20251231", weitere: string[][] = []) {
+  const kopf = Array.from({ length: 30 }, () => "");
+  Object.assign(kopf, {
+    0: "EXTF",
+    1: "700",
+    2: "21",
+    3: "Buchungsstapel",
+    4: "12",
+    12: "20250101",
+    13: "4",
+    14: "20250101",
+    15: bis,
+    21: "EUR",
+    26: "03",
+  });
+  const zeilen = [
+    kopf,
+    [
+      "Umsatz (ohne Soll/Haben-Kz)",
+      "Soll/Haben-Kennzeichen",
+      "Konto",
+      "Gegenkonto (ohne BU-Schlüssel)",
+      "BU-Schlüssel",
+      "Belegdatum",
+      "Buchungstext",
+      "Datum Zuord. Steuerperiode",
+    ],
+  ];
+  zeilen.push(["119,00", "H", "1200", "4930", "9", "1503", "Bürobedarf"], ["18,00", "H", "1200", "4964", "511", "1603", "Software", "16032025"], ...weitere);
+  const filename = join(directory, "EXTF_Buchungsstapel.csv");
+  await writeFile(filename, zeilen.map((z) => z.map((f) => `"${f}"`).join(";")).join("\r\n"));
+  return spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./import-cli.ts", import.meta.url)), "--datev", filename, "--quelle", "BuchhaltungsButler", "--akteur", "migration:test", ...rc],
+    {
+      encoding: "utf8",
+      timeout: 20_000,
+      env: {
+        ...process.env,
+        DATABASE_URL: "postgres://test:test@127.0.0.1:1/nicht_erreichbar",
+        BETTER_AUTH_SECRET: "x".repeat(32),
+        BETTER_AUTH_URL: "http://localhost:3000",
+        HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+      },
+    },
+  );
+}
+
+it("nimmt für § 13b den Vorschlag aus dem Schlüssel, --rc geht vor", async () => {
+  const ohne = await datevVorschau([]);
+  expect(ohne.status, ohne.stderr).toBe(0);
+  expect(JSON.parse(ohne.stdout)).toMatchObject({ entries: 2, reverseCharge: { "2025/zeile-4": "drittland" }, targetNotChanged: true });
+  const mit = await datevVorschau(["--rc", "511=eu"]);
+  expect(JSON.parse(mit.stdout)).toMatchObject({ entries: 2, reverseCharge: { "2025/zeile-4": "eu" } });
+});
+
+it("verlangt den Fall des § 13b, wo der Stapel keinen nahelegt", async () => {
+  const offen = ["18,00", "H", "1200", "4964", "94", "1703", "Software", "17032025"];
+  const ohne = await datevVorschau([], "20251231", [offen]);
+  expect(ohne.status).toBe(1);
+  expect(ohne.stderr).toContain("Buchung 2025/zeile-5: § 13b mit Schlüssel 94; eu (Kz 46/47), drittland oder bau (Kz 84/85) mit --rc angeben.");
+  const mit = await datevVorschau(["--rc", "94=eu"], "20251231", [offen]);
+  expect(mit.status, mit.stderr).toBe(0);
+});
+
+it("nennt im Prüflauf eines Stapels über zwei Jahre die Buchungen je Jahr", async () => {
+  const zweites = ["11,90", "H", "1200", "4930", "9", "0201", "Bürobedarf", "02012026"];
+  const lauf = await datevVorschau(["--rc", "511=eu"], "20261231", [zweites]);
+  expect(lauf.status, lauf.stderr).toBe(0);
+  expect(JSON.parse(lauf.stdout)).toMatchObject({ entries: 3, entriesPerYear: { "2025": 2, "2026": 1 } });
 });
