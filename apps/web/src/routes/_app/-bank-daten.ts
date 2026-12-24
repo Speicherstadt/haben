@@ -260,12 +260,13 @@ export function offenText(anzahl: number): string {
 }
 
 /**
- * Ziel von J (`schritt` 1) und K (−1), vom gewählten Umsatz an Stelle `index` aus. Nach dem Bestätigen in der Liste (#1631) fehlt er
- * im Filter „Offen“ (−1): Dann zählt die Zeile mit Fokus, und J wählt sie selbst.
+ * Ziel von J (`schritt` 1) und K (−1), vom gewählten Umsatz an Stelle `index` aus. Steht der Fokus auf einer anderen Zeile, zählt
+ * sie, und J wählt sie selbst: Nach dem Bestätigen in der Liste (#1631) steht er schon auf dem nächsten Vorschlag, der gebuchte
+ * Umsatz fehlt im Filter „Offen“ (−1) oder liegt weiter weg.
  */
 export function sprungZiel(transactions: readonly { id: string }[], index: number, schritt: 1 | -1, fokusId: string): string | undefined {
-  const fokus = index < 0 ? transactions.findIndex((t) => `tx-${t.id}` === fokusId) : -1;
-  if (fokus >= 0) return transactions[schritt > 0 ? fokus : fokus - 1]?.id;
+  const fokus = transactions.findIndex((t) => `tx-${t.id}` === fokusId);
+  if (fokus >= 0 && fokus !== index) return transactions[schritt > 0 ? fokus : fokus - 1]?.id;
   return transactions[index + schritt]?.id;
 }
 

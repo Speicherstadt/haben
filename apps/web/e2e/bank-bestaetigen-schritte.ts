@@ -156,6 +156,7 @@ export async function zeileBestaetigen(page: Page, actor: string) {
   await page.keyboard.press("Enter");
   await server.wartet();
   await expect(knopf("Wartung sieben")).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("complementary", { name: "Zuordnung" })).toHaveAttribute("aria-busy", "true");
   await page.keyboard.press("Enter");
   await expect(knopf("Wartung sieben")).toBeFocused();
   await server.freigeben();
@@ -163,15 +164,21 @@ export async function zeileBestaetigen(page: Page, actor: string) {
   await expect(link("Wartung eins")).toBeFocused();
   await expect(page.locator(".tx-row")).toHaveCount(2);
 
+  // Ohne gewählten Umsatz zeigt das Panel nur eine Vorauswahl. Nach ihrem Haken wählt das nächste Enter den nachgerückten erst aus
+  await gehe(page, "/bank");
+  await expect(link("Wartung eins")).toContainClass("selected");
+  await abgearbeitet(page);
+  await knopf("Wartung eins").click();
+  await expect(zeile("Wartung eins")).toHaveCount(0);
+  await expect(link("Wartung sechs")).toBeFocused();
+  await gewaehlt("Wartung sechs");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/[?&]umsatz=/);
+  await abgearbeitet(page);
+  await expect(knopf("Wartung sechs")).toBeVisible();
+
   // Nach dem letzten Vorschlag steht der Fokus auf der Meldung statt am Anfang der Seite
-  for (const [zweck, danach] of [
-    ["Wartung eins", link("Wartung sechs")],
-    ["Wartung sechs", gebucht],
-  ] as const) {
-    await page.keyboard.press("Enter");
-    await gewaehlt(zweck);
-    await page.keyboard.press("Enter");
-    await expect(zeile(zweck)).toHaveCount(0);
-    await expect(danach).toBeFocused();
-  }
+  await page.keyboard.press("Enter");
+  await expect(zeile("Wartung sechs")).toHaveCount(0);
+  await expect(gebucht).toBeFocused();
 }

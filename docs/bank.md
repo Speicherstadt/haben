@@ -322,7 +322,7 @@ Die Spaltenköpfe sortieren die Liste; ohne Auswahl steht der neueste Umsatz obe
 
 ### Vorschläge bestätigen
 
-Bei Umsätzen mit bestätigbarem Vorschlag nennt die Spalte Status, was gebucht würde („Rechnung R-2026-001“, „Erlöse 19 %“). Einen einzelnen bestätigst du direkt in der Liste: Klicke auf den Haken am Ende der Zeile, oder drücke **Enter**, wenn der Umsatz gewählt ist und seine Zeile den Fokus hat. Auf einer anderen Zeile wählt **Enter** den Umsatz erst aus. Danach steht der Fokus auf dem nächsten Umsatz mit Vorschlag, nach dem letzten auf der Meldung.
+Bei Umsätzen mit bestätigbarem Vorschlag nennt die Spalte Status, was gebucht würde („Rechnung R-2026-001“, „Erlöse 19 %“). Einen einzelnen bestätigst du direkt in der Liste: Klicke auf den Haken am Ende der Zeile, oder drücke **Enter**, wenn der Umsatz gewählt ist und seine Zeile den Fokus hat. Auf einer anderen Zeile wählt **Enter** den Umsatz erst aus, auch auf der, die Haben beim Öffnen vorauswählt. Danach steht der Fokus auf dem nächsten Umsatz mit Vorschlag, nach dem letzten auf der Meldung.
 
 Mehrere bestätigst du in einem Schritt:
 

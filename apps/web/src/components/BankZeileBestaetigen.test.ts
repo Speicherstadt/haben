@@ -42,9 +42,12 @@ vi.mock("./NoticeBanner.tsx", () => ({ NoticeBanner: () => null }));
 vi.mock("./ConfirmDialog.tsx", () => ({ INPUT_SELECTOR: "input", isDialogOpen: () => false }));
 
 class Attrappe {
-  constructor(readonly id = "") {}
-  closest() {
-    return null;
+  constructor(
+    readonly id = "",
+    readonly art = "",
+  ) {}
+  closest(selektor: string) {
+    return this.art && selektor.split(", ").includes(this.art) ? this : null;
   }
 }
 const hoerer: ((event: KeyboardEvent) => void)[] = [];
@@ -60,7 +63,7 @@ type Bestaetigen = ReturnType<typeof useBestaetigen>;
 const mit = (markierbar: string[], bestaetige = vi.fn(), busy = false) => ({ markierbar, bestaetige, busy }) as unknown as Bestaetigen;
 const texte = () => angemeldeteKuerzel.lesen().flatMap((abschnitt) => abschnitt.kuerzel.map((k) => k.text));
 
-function enter(id: string, repeat = false) {
+function enter(id: string, repeat = false, art = "") {
   const event = {
     key: "Enter",
     repeat,
@@ -68,7 +71,7 @@ function enter(id: string, repeat = false) {
     metaKey: false,
     altKey: false,
     shiftKey: false,
-    target: new Attrappe(id),
+    target: new Attrappe(id, art),
     defaultPrevented: false,
     preventDefault() {
       event.defaultPrevented = true;
@@ -124,6 +127,13 @@ describe("Enter in der Bankliste (#1631)", () => {
     expect(click).not.toHaveBeenCalled();
     enter("");
     expect(click).toHaveBeenCalledOnce();
+  });
+
+  it("ordnet im Panel nicht zu, solange der Fokus nach dem letzten Vorschlag auf der Meldung steht", () => {
+    const click = vi.fn();
+    useEnterOrdnetZu({ current: { click } as unknown as HTMLButtonElement });
+    expect(enter("", false, ".banner[tabindex]").defaultPrevented).toBe(false);
+    expect(click).not.toHaveBeenCalled();
   });
 
   it("steht nicht in der Übersicht, wenn der gewählte Umsatz keinen bestätigbaren Vorschlag hat", () => {

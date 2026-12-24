@@ -48,7 +48,7 @@ export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
     const ziel = fokusNachBuchen(current, markierbar, !aktiv || aktiv === document.body ? "body" : aktiv.id);
     if (ziel === "warten") return;
     gebucht.current = null;
-    if (ziel === "meldung") action.setNotice({ tone: action.notice.tone, text: action.notice.text, fokus: true });
+    if (ziel === "meldung") action.setNotice({ tone: action.notice.tone, text: action.notice.text, fokus: true, ...(!current.rollen && { ruhig: true }) });
     else if (ziel) document.getElementById(`tx-${ziel}`)?.focus({ preventScroll: !current.rollen });
   }, [markierbarKey, action.notice]);
 

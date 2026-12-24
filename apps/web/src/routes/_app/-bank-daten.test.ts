@@ -325,6 +325,14 @@ describe("J und K (#1631)", () => {
     expect(sprungZiel(liste, 0, -1, "")).toBeUndefined();
   });
 
+  it("gehen von der Zeile mit Fokus aus, wenn sie nicht die gewählte ist: Nach dem Buchen liegt der nächste Vorschlag woanders", () => {
+    // Im Filter „Alle“ bleibt der gebuchte Umsatz in der Liste; dazwischen liegt einer ohne Vorschlag
+    expect(sprungZiel(liste, 0, 1, "tx-p")).toBe("p");
+    // Nach dem letzten geht es vorn weiter
+    expect(sprungZiel(liste, 3, 1, "tx-a")).toBe("a");
+    expect(sprungZiel(liste, 1, 1, "tx-b")).toBe("p");
+  });
+
   it("gehen von der Zeile mit Fokus aus, wenn der gewählte Umsatz nach dem Buchen fehlt: J wählt sie selbst", () => {
     expect(sprungZiel(liste, -1, 1, "tx-p")).toBe("p");
     expect(sprungZiel(liste, -1, -1, "tx-p")).toBe("b");
