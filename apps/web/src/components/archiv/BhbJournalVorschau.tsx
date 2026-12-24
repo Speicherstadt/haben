@@ -137,7 +137,7 @@ function SteuerTabelle({ zeilen }: { zeilen: JournalErgebnis["umsatzsteuer"] }) 
             <th>Kalenderjahr</th>
             <th className="num">Umsatz 19 % (Kz 81)</th>
             <th className="num">Umsatz 7 % (Kz 86)</th>
-            <th className="num">§ 13b EU-Dienstleistung (Kz 46)</th>
+            <th className="num">§ 13b EU (Kz 46)</th>
             <th className="num">§ 13b übrige Fälle (Kz 84)</th>
             <th className="num">Vorsteuer</th>
             <th className="num">Zahllast (−: Erstattung)</th>
