@@ -103,9 +103,21 @@ describe("neu --quadlets", () => {
   it("überschreibt nichts Vorhandenes und verlangt Podman 5", async () => {
     t.z.volumes.add("haben-firma1-belege");
     expect((await neu()).stderr).toContain("haben-firma1-belege");
+    t.z.volumes.clear();
+    t.schreiben(join(t.units, "haben-firma1-db.container"), "von Hand");
+    expect((await neu()).stderr).toContain("haben-firma1-db.container gibt es schon");
+    expect(t.unit("haben-firma1-db")).toBe("von Hand");
+    rmSync(join(t.units, "haben-firma1-db.container"));
     t.z.podman = "4.9.3";
     expect((await neu("firma2")).stderr).toContain("Podman 5.0");
     expect(t.dateien()).toEqual([]);
+  });
+
+  it("vergibt eine Domain nur einmal", async () => {
+    await neu("firma1", "--eigener-proxy");
+    const r = await t.lauf("neu", "firma2", "firma1.example.de", "--version", "9.0.0", "--eigener-proxy");
+    expect(r.stderr).toContain("gehört schon zur Instanz firma1");
+    expect(existsSync(join(t.basis, "firma2"))).toBe(false);
   });
 
   it("bindet mit --nicht-starten die zweite Instanz über einen Neustart des Caddy an", async () => {
@@ -247,6 +259,10 @@ describe("Betrieb", () => {
   });
 
   it("sperrt und entsperrt über haben.env", async () => {
+    t.z.versionen.set("firma1", "8.9.9");
+    expect((await t.lauf("sperren", "firma1")).stderr).toContain("stimmen nicht überein");
+    expect(rohWerte(t.env("firma1")).get("HABEN_READONLY")).toBeUndefined();
+    t.z.versionen.set("firma1", "9.0.0");
     expect((await t.lauf("sperren", "firma1")).stdout).toContain("nur lesbar");
     expect(rohWerte(t.env("firma1")).get("HABEN_READONLY")).toBe("true");
     expect((await t.lauf("entsperren", "firma1")).stdout).toContain("wieder beschreibbar");
@@ -310,6 +326,84 @@ describe("Betrieb", () => {
     t.z.volumes.delete("haben-firma2-db");
     expect((await t.lauf("entfernen", "firma2")).status).toBe(0);
     expect(t.unit("haben-proxy-caddy")).not.toContain("firma2");
+  });
+
+  /** Sperrt und exportiert firma2; danach nähme loeschen den Export an */
+  async function exportiert(): Promise<void> {
+    await t.lauf("sperren", "firma2");
+    expect((await t.lauf("export", "firma2", join(t.dir, "export"))).status).toBe(0);
+    t.aufrufe.length = 0;
+  }
+  /** Nichts von firma2 ist weg: Volumes, Einstellungen, Units und Schlüssel */
+  function allesDa(): void {
+    expect([...t.z.volumes]).toEqual(expect.arrayContaining(["haben-firma2-db", "haben-firma2-belege"]));
+    expect(existsSync(join(t.basis, "firma2", "haben.env"))).toBe(true);
+    expect(t.dateien()).toContain("haben-firma2-db.container");
+    expect(t.z.secrets.has("haben-firma2-encryption-key")).toBe(true);
+  }
+
+  it.each<[string, () => unknown, string]>([
+    ["eine gestoppte Datenbank", () => t.z.dienste.delete("haben-firma2-db"), "müssen laufen"],
+    ["fremde Belege", () => (t.z.belege = "haben-firma1-belege"), "nicht eindeutig"],
+    ["eine fremde Datenbank", () => t.z.secrets.set("haben-firma2-database-url", "postgres://a:b@haben-firma1-db:5432/haben"), "Datenbank dieser Instanz"],
+    ["ein anderes Image unter demselben Tag", () => t.z.versionen.set("firma2", "8.9.9"), "stimmen nicht überein"],
+  ])("exportiert und löscht nicht, wenn die Quelle nicht stimmt: %s", async (_, aendern, meldung) => {
+    await exportiert();
+    aendern();
+    expect((await t.lauf("export", "firma2", join(t.dir, "zweiter"))).stderr).toContain(meldung);
+    expect((await t.lauf("loeschen", "firma2", "--ja")).stderr).toContain(meldung);
+    expect(t.aufrufe.filter((a) => /^podman (run|volume rm)|systemctl --user (stop|disable)/.test(a))).toEqual([]);
+    allesDa();
+  });
+
+  it("erkennt den Export einer beschreibbaren Instanz nicht an, auch nicht nach dem Entsperren", async () => {
+    expect((await t.lauf("export", "firma2", join(t.dir, "offen"))).stderr).toContain("erst sperren");
+    expect((await t.lauf("loeschen", "firma2", "--ja")).stderr).toContain("Kein gültiger Vollexport");
+    await exportiert();
+    expect((await t.lauf("loeschen", "firma2")).stderr).toContain("--ja");
+    await t.lauf("entsperren", "firma2");
+    expect(existsSync(join(t.basis, "firma2", ".export.json"))).toBe(false);
+    expect((await t.lauf("loeschen", "firma2", "--ja")).stderr).toContain("Kein gültiger Vollexport");
+    allesDa();
+  });
+
+  it("erkennt einen gescheiterten Export nicht an und schreibt in kein gefülltes Verzeichnis", async () => {
+    await t.lauf("sperren", "firma2");
+    t.schreiben(join(t.dir, "voll", "datei"), "x");
+    expect((await t.lauf("export", "firma2", join(t.dir, "voll"))).stderr).toContain("leeres Exportverzeichnis");
+    t.z.kaputt.add("podman run");
+    expect((await t.lauf("export", "firma2", join(t.dir, "export"))).stderr).toContain("Vollexport fehlgeschlagen");
+    expect((await t.lauf("loeschen", "firma2", "--ja")).stderr).toContain("Kein gültiger Vollexport");
+    allesDa();
+  });
+
+  it.each(["systemctl --user stop haben-firma2-app", "podman volume rm"])("behält alles, wenn beim Löschen %s scheitert", async (befehl) => {
+    await exportiert();
+    t.z.kaputt.add(befehl);
+    expect((await t.lauf("loeschen", "firma2", "--ja")).status).toBe(1);
+    allesDa();
+  });
+
+  it("überspringt beim Update gestoppte Instanzen und hält bei der ersten kranken App an", async () => {
+    t.z.dienste.delete("haben-firma1-app");
+    expect((await t.lauf("update", "firma1", "--version", "9.1.0")).stdout).toContain("gestoppt, übersprungen");
+    expect(t.unit("haben-firma1-app")).toContain(":9.0.0");
+    t.z.dienste.add("haben-firma1-app");
+    t.z.kaputt.add("podman healthcheck run haben-firma1-app");
+    expect((await t.lauf("update", "--version", "9.1.0")).stderr).toContain("nicht gesund");
+    expect(t.aufrufe.indexOf("systemctl --user daemon-reload")).toBeLessThan(stelle("systemctl --user restart haben-firma1-db"));
+    expect(t.aufrufe.indexOf("systemctl --user daemon-reload")).toBeGreaterThan(-1);
+    expect(t.unit("haben-firma2-app")).toContain(":9.0.0");
+  });
+
+  it("aktualisiert nicht, wenn die laufende Version unbekannt oder der Zustand nicht lesbar ist", async () => {
+    const pfad = join(t.units, "haben-firma1-app.container");
+    t.schreiben(pfad, t.unit("haben-firma1-app").replace(":9.0.0", ":latest"));
+    t.z.kaputt.add("podman exec haben-firma1-app haben status");
+    expect((await t.lauf("update", "--version", "9.1.0")).stderr).toContain("unbekannt");
+    t.z.kaputt = new Set(["systemctl --user show haben-firma1-app"]);
+    expect((await t.lauf("update", "--version", "9.1.0")).stderr).toContain("meldet einen Fehler");
+    expect(t.beimBackup).toEqual([]);
   });
 
   it("holt mit entfernen nach, was am Caddy scheiterte", async () => {

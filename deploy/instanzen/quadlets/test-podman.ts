@@ -41,6 +41,8 @@ const zustand = () => ({
   versionen: new Map<string, string>(),
   /** Stand von HABEN_READONLY je Instanz beim letzten Start der App; eine geänderte haben.env wirkt erst nach dem Neustart */
   gesperrt: new Map<string, boolean>(),
+  /** Volume der Belege im Container der App statt des eigenen */
+  belege: undefined as string | undefined,
   /** Befehle, die scheitern: Anfang der Zeile */
   kaputt: new Set<string>(),
   aenderung: false,
@@ -121,7 +123,7 @@ function nachbau(dir: string, basis: string, units: string) {
         ? ok(
             rest
               .slice(2)
-              .map((n) => `id-${n} ${n.replace(/app$/, "belege")}:/var/lib/haben/belege ${n}:/var/lib/postgresql/data`)
+              .map((n) => `id-${n} ${z.belege ?? n.replace(/app$/, "belege")}:/var/lib/haben/belege ${n}:/var/lib/postgresql/data`)
               .join("\n"),
           )
         : ok(`sha-${z.versionen.get(/^haben-(.+)-app$/.exec(rest.at(-1) ?? "")?.[1] ?? "")}\n`);
