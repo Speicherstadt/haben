@@ -4079,8 +4079,50 @@
     {
       "idx": 582,
       "version": "7",
-      "when": 1798070213189,
-      "tag": "0582_annual_submissions_betrieb",
+      "when": 1798070218392,
+      "tag": "0582_erste_meldungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 583,
+      "version": "7",
+      "when": 1798090892347,
+      "tag": "0583_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 584,
+      "version": "7",
+      "when": 1798090900458,
+      "tag": "0584_bank_kontoauszuege_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 585,
+      "version": "7",
+      "when": 1798096868362,
+      "tag": "0585_mehrere_anlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 586,
+      "version": "7",
+      "when": 1798096878197,
+      "tag": "0586_mehrere_anlagen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 587,
+      "version": "7",
+      "when": 1798098682994,
+      "tag": "0587_bank_ausschliessen_aufgehoben_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 588,
+      "version": "7",
+      "when": 1798100616261,
+      "tag": "0588_annual_submissions_betrieb",
       "breakpoints": true
     }
   ]

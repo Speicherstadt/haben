@@ -11,7 +11,7 @@ Wirtschaftsgüter, die länger als ein Jahr im Betrieb bleiben und mehr als 800 
 
 ## So gehst du vor
 
-1. **Neue Anschaffung:** Lade die Rechnung als [Beleg](belege.md) hoch und wähle die Kategorie **Anlagegut (wird abgeschrieben)**. Gib Bezeichnung, Art, Abschreibung und gegebenenfalls die Nutzungsdauer an und buche den Beleg. Dabei entsteht die Anlage im Verzeichnis.
+1. **Neue Anschaffung:** Lade die Rechnung als [Beleg](belege.md) hoch und wähle die Kategorie **Anlagegut (wird abgeschrieben)**. Gib Bezeichnung, Art, Abschreibung und gegebenenfalls die Nutzungsdauer an und buche den Beleg. Dabei entsteht die Anlage im Verzeichnis, auf Wunsch [je Gerät eine](#mehrere-anlagegüter-auf-einer-rechnung).
 2. **Anlage aus Lexoffice oder einer anderen Buchhaltung:** Unter **Anlagen › Anlage übernehmen** trägst du sie mit dem Restbuchwert zum Vortag ein (siehe [Übernahme](#übernahme-aus-einer-anderen-buchhaltung)). Viele auf einmal übernimmst du unter **Einstellungen › Import** (**Was importieren?** „Anlagen“) aus einer Liste ([CSV-Import](csv-import.md#anlagen)). Aus sevDesk holt Haben das Anlagenverzeichnis selbst ([Umzug aus sevDesk](sevdesk.md#schritt-4-anlagen-übernehmen)).
 3. **Zum Jahresende:** Ab dem 1. Dezember buchst du unter **Anlagen** mit **AfA … buchen** die Abschreibungen des Jahres. Die Übersicht erinnert daran („Abschreibung (AfA) … buchen“).
 
@@ -151,12 +151,32 @@ Beim Buchen eines Belegs mit der Kategorie **Anlagegut** bucht Haben den Nettobe
 - **Kaufpreis:** ist keine Ausgabe; er wirkt nur über die AfA.
 - **Innergemeinschaftlicher Erwerb:** Es gelten die [Grenzen der Belege aus dem Ausland](belege-ausland.md#grenzen).
 
-Die Anlage übernimmt Datum und Betrag vom Beleg. Art und Anlagekonto stehen damit fest.
+Die Anlage übernimmt Datum und Betrag vom Beleg, bei [mehreren Anlagegütern](#mehrere-anlagegüter-auf-einer-rechnung) den Betrag ihrer Positionen. Art und Anlagekonto stehen damit fest.
 
 - **Bis zur ersten gebuchten AfA** kannst du auf der Seite der Anlage noch Abschreibung (außer GWG und Sammelposten), Nutzungsdauer, degressiven Satz und Erinnerungswert ändern; bei degressiver AfA nimmt Haben zuerst den Höchstsatz.
 - **Verknüpft:** Von der Anlage führt ein Link zum Beleg und umgekehrt.
 
 Gutschriften zu Anlagen, etwa ein nachträglicher Rabatt, werden nicht unterstützt.
+
+### Mehrere Anlagegüter auf einer Rechnung
+
+Jedes Gerät, das für sich bewertet wird, ist ein eigenes Wirtschaftsgut mit eigener AfA und eigenem Abgang. Stehen zwei Notebooks auf einer Rechnung, erfasst du je Gerät eine Position mit der Kategorie **Anlagegut** und klickst unter den Positionen auf **Auf mehrere Anlagegüter aufteilen**. Jede Position wird damit ein Anlagegut mit eigenen Angaben.
+
+- **Zubehör zuordnen:** Unter der Position legst du bei **Gehört zu** fest, zu welchem Anlagegut sie zählt, etwa der Arbeitsspeicher zum ersten Notebook. **Weiteres Anlagegut** legt eines für diese Position an.
+- **Bezeichnung:** Lässt du sie leer, nimmt Haben den Text der ersten zugeordneten Position, ohne Text den Lieferanten. Schreib bei gleichen Geräten die Seriennummer dazu, etwa „Notebook 14 Zoll, SN 4711“, sonst heißen beide Anlagen gleich.
+- **Anschaffungskosten:** Die Summe der zugeordneten Positionen, dazu ihr Teil der nicht abziehbaren Vorsteuer ([§ 9b Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Die GWG-Grenze prüft Haben je Anlagegut; ob es [allein nutzbar](#art-und-abschreibung) ist, entscheidest du ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)).
+- **Gemeinsamer Versand:** Gehört er zu mehreren Geräten, teilst du ihn von Hand auf Positionen auf und ordnest jede ihrem Gerät zu.
+- **Entfernen:** Die Positionen eines entfernten Anlageguts gehören danach zum ersten.
+
+Beispiel: Notebook A für 1.200,00 € mit Arbeitsspeicher für 100,00 € und Notebook B für 1.200,00 € ergeben zwei Anlagen über 1.300,00 € und 1.200,00 €, zusammen 2.500,00 € netto und 475,00 € Vorsteuer. Der Beleg bleibt einer, mit einem offenen Posten und einer Zahlung.
+
+Grenzen:
+
+- **Nur ein Anlagegut je Beleg** geht bei innergemeinschaftlichem Erwerb, in Fremdwährung und bei einer [Abrechnung über einen Zeitraum](belege.md#abrechnung-über-einen-zeitraum); dort bucht Haben alle Positionen zusammen.
+- **Anschaffungsdatum:** Alle Anlagegüter eines Belegs haben dasselbe, in der Regel das Belegdatum. Einen eigenen Liefertag je Gerät ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html)) kannst du nicht erfassen.
+- **Kostenstelle:** Die Positionen eines Anlageguts brauchen dieselbe.
+- **Rabatt auf die ganze Rechnung:** Du verteilst ihn anteilig auf die Positionen; eine Position mit Minus lässt sich nicht buchen.
+- **Andere Kategorien** auf derselben Rechnung, etwa Verbrauchsmaterial, erfasst du als eigenen Beleg.
 
 <a id="übernahme-aus-lexoffice"></a>
 ## Übernahme aus einer anderen Buchhaltung
@@ -239,7 +259,7 @@ Im Einzelunternehmen und in der GbR; in GmbH und UG wäre es eine verdeckte Gewi
 | Feld | Bedeutung |
 |---|---|
 | Entnahmewert netto | Was der Gegenstand zum Zeitpunkt der Entnahme im Einkauf kosten würde ([§ 10 Abs. 4 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html), UStAE 10.6 Abs. 1). Für die EÜR gilt der Teilwert ([§ 6 Abs. 1 Nr. 4 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__6.html)), bei gebrauchten beweglichen Gegenständen in der Regel derselbe Betrag. |
-| Beim Kauf Vorsteuer gezogen | Auch bei teilweisem Abzug. Vorbelegt aus dem Anschaffungsbeleg, bei übernommenen Anlagen aus. |
+| Beim Kauf Vorsteuer gezogen | Auch bei teilweisem Abzug. Vorbelegt aus dem Anschaffungsbeleg, bei [mehreren Anlagegütern](#mehrere-anlagegüter-auf-einer-rechnung) aus den Positionen der Anlage, bei übernommenen Anlagen aus. |
 
 Die **Umsatzsteuer** fällt im Monat der Entnahme an, bei Ist- und Soll-Versteuerung gleich ([§ 13 Abs. 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html): Sie entsteht mit Ablauf des Voranmeldungszeitraums, in dem entnommen wird):
 

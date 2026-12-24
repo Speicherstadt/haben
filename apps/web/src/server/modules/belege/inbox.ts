@@ -8,7 +8,7 @@ import { uploadDocument } from "./documents.ts";
 import { ablegenAusgang } from "./inbox-ausgang.ts";
 import { senderAllowed } from "./inbox-absender.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
-import { clean, errorText, isBeleg, settle } from "./inbox-danach.ts";
+import { clean, errorText, isBeleg, settle, singleLine } from "./inbox-danach.ts";
 import { env } from "../../env.ts";
 import { type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
 import { type InboxConnection, InboxError, type MailHead } from "./inbox-imap.ts";
@@ -344,7 +344,8 @@ export async function fetchInbox(actor: string, background?: (work: Promise<void
   }
   // Ein Mail, die sich nicht verschieben oder löschen ließ, hält den Abruf nicht an; der Fehler steht danach in lastError
   const settleError = problems[0] ? `${problems[0]}${problems.length > 1 ? ` (und ${problems.length - 1} weitere)` : ""}` : null;
-  const reason = error ?? settleError;
+  const problem = error ?? settleError;
+  const reason = problem && singleLine(problem);
   if (managed && reason) logFailure("Belegpostfach der Instanz", reason);
   const lastError = managed && reason ? "Bitte die Konfiguration des Belegpostfachs und die Ordner prüfen. Details stehen im Server-Log." : reason;
   const status = { lastRunAt: new Date(), lastRejected: result.rejected, lastError };

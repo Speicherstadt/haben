@@ -55,8 +55,8 @@ function ustIdAufgaben(ungueltig: { contactId: string; kontakt: string; nummer: 
 function voranmeldungStand(data: UebersichtDaten) {
   const sent = data.current?.status === "sent";
   const vatRequired = !data.kleinunternehmer && !data.exempt;
-  // Vor dem ersten Buchungsmonat ist nichts fällig (wie bei den Fristen); ein gespeicherter Entwurf zeigt, dass es dennoch bearbeitet wird
-  const vorStart = data.current === null && periodKey(lastMonthOfPeriod(data.period)) < data.ersterBuchungsmonat;
+  // Vor der ersten Voranmeldung aus Haben ist nichts fällig (wie bei den Fristen); ein gespeicherter Entwurf zeigt, dass es dennoch bearbeitet wird
+  const vorStart = data.current === null && periodKey(lastMonthOfPeriod(data.period)) < data.voranmeldungenAb;
   // Steuerkonto: reicht der Stand für die Zahllast, die das Finanzamt per Lastschrift einzieht?
   const zahllast = data.current?.status === "sent" ? data.current.kz83 : vorStart ? 0 : data.computedKz83;
   const taxAccount = data.invoices.bank.find((a) => a.purpose === "steuer");

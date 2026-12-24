@@ -25,6 +25,7 @@ Was festgeschrieben ist, lässt sich nicht mehr ändern oder löschen, auch nich
 | --- | --- |
 | Buchungen, Rechnungen, Belege, Voranmeldungen | Ab dem Festschreiben weder änderbar noch löschbar, samt Positionen, Steuerzeilen und Beträgen. Eine Buchung ist festgeschrieben, sobald sie entsteht, und Soll muss gleich Haben sein |
 | Bankumsätze, Zuordnungen, Kassenbuch, Pauschalen, AfA, Übermittlungen an ELSTER, Änderungsprotokoll | Nur anhängen: eine Korrektur ist eine neue Gegenzeile |
+| Kontoauszüge als Datei | Ab dem Festschreiben weder änderbar noch löschbar, samt Datei und Umsätzen; Korrektur nur per Storno |
 | Kontakte | Nicht löschbar; jede Änderung legt eine neue Version an |
 | Angebote | Nach dem Festschreiben nur noch Antwort des Kunden und Verweis auf die Rechnung änderbar |
 | Nummernkreise | Der Zähler kann nicht sinken |
@@ -44,7 +45,7 @@ Haben hält außerdem fest, welche Version von Haben und PostgreSQL wann im Eins
 Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreiber, Wiederherstellung eines Backups), kommt an ihnen vorbei. Damit das auffällt:
 
 - **Hash-Kette:** Jeder Eintrag im Änderungsprotokoll trägt eine lückenlose Nummer und den Hash seines Vorgängers. Wird ein Eintrag geändert oder gelöscht, bricht die Kette.
-- **Siegel:** Beim Festschreiben bekommt jede Buchung, Rechnung (samt PDF und Anhängen), jeder Beleg, jede Voranmeldung, jedes Angebot, jede Lohnabrechnung und jede gebuchte Anlage ein Siegel: Haben hält ihre Daten als Dokument fest und den Hash darüber. Zeilen in Kassenbuch, Zuordnungen, Pauschalen, AfA und gebuchter Privatnutzung gemieteter oder geleaster Fahrzeuge bekommen es schon beim Anlegen. Siegel aus Versionen vor dem Dokument behalten ihren Hash; das Update legte zu jedem den Text ab, über den er ging, und vermerkte das im Protokoll.
+- **Siegel:** Beim Festschreiben bekommt jede Buchung, Rechnung (samt PDF und Anhängen), jeder Beleg, jede Voranmeldung, jedes Angebot, jede Lohnabrechnung, jede gebuchte Anlage und jeder festgeschriebene Kontoauszug ein Siegel: Haben hält ihre Daten als Dokument fest und den Hash darüber. Zeilen in Kassenbuch, Zuordnungen, Pauschalen, AfA und gebuchter Privatnutzung gemieteter oder geleaster Fahrzeuge und Stornos von Kontoauszügen bekommen es schon beim Anlegen. Siegel aus Versionen vor dem Dokument behalten ihren Hash; das Update legte zu jedem den Text ab, über den er ging, und vermerkte das im Protokoll.
 - **Dateien:** Belege und andere Dateien liegen unter ihrem Hash im Dateisystem, mit [`STORAGE_ENCRYPTION_KEY`](installation-konfiguration.md#belegdateien-verschlüsseln) verschlüsselt unter einem daraus abgeleiteten Namen ([Dateiablage](architektur.md#dateiablage)). Einmal am Tag liest Haben jede Datei und vergleicht sie mit ihrem Hash. Nach den GoBD genügt die Ablage im Dateisystem der Unveränderbarkeit nur mit zusätzlichen Maßnahmen (BMF-Schreiben vom 28.11.2019, Rz. 110); die Prüfung macht eine gelöschte oder veränderte Datei sichtbar, zurück holt sie nur ein [Backup](installation-backup.md).
 - **Bestand:** Für die Zeit vor dem Update, mit dem Haben Kette und Siegel einführte, bezeugt die Kette nichts; ein Eintrag im Protokoll weist darauf hin.
 
@@ -391,7 +392,7 @@ Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
 - Darlehenszinsen und -gebühren, Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
 - Skonto, Forderungsausfall und andere Ausbuchungen;
 - Abschreibung und Abgang einer Anlage ohne KOST1;
-- Löhne und manuelle Buchungen;
+- Löhne und manuelle Buchungen ohne KOST1;
 - Korrekturen aus einem Fremdsystem zu Rechnungen vor dem Start.
 
 Abschreibungen folgen der KOST1 der [Anlage](anlagen.md#so-gehst-du-vor). Wähle sie vor der ersten Abschreibung, danach ist sie fest.
@@ -403,6 +404,16 @@ Schaltest du Sphären aus, verschwinden die Zuordnungen in den Einstellungen und
 Unter **Auswertungen › Sphären** stehen Ertrag, Aufwand und Ergebnis je Sphäre nach Buchungsdatum, getrennt davon der Sammelposten, Kennungen ohne Sphäre und Buchungen ohne KOST1. Zusammen ergeben sie das Ergebnis der GuV im selben Zeitraum. Von jeder Zeile gelangst du zu den Buchungen. Der Kontenrahmen SKR42 ist noch nicht verfügbar.
 
 Wählst du **Gesamtes Jahr**, zeigt der Bericht einen Hinweis, wenn der Saldo des Sammelpostens von null abweicht. Über **Buchungen des Sammelpostens ansehen** prüfst du, welche Kosten du zum Jahresende noch auf die Sphären verteilen musst. Haben bucht nichts automatisch um und sperrt den Abschluss nicht.
+
+#### Kosten des Sammelpostens umlegen
+
+Öffne im Jahresbericht den **Sammelposten**. Ist das Buchungsdatum offen, wählst du als Inhaber unter **Kosten umlegen** die noch nicht verteilten Aufwandszeilen der aktuellen Seite aus. Dazu zählen auch Gutschriften. Stornierte Zeilen, Gegenbuchungen und künftige Buchungen stehen nicht zur Wahl.
+
+Wähle nur Kosten mit demselben Schlüssel. Gib je Zielkostenstelle den Anteil in Prozent ein. Bei 200 € Verwaltungskosten ergeben 70 % für den ideellen Bereich und 30 % für den Zweckbetrieb 140 € und 60 €.
+
+Mit **Umlage prüfen** siehst du die Verteilung und das Buchungsdatum. Erst **Umlage buchen** schreibt je ausgewählter Zeile eine Umbuchung fest, im laufenden Wirtschaftsjahr zum heutigen Tag, sonst zum letzten Tag des offenen Wirtschaftsjahrs. Sachkonto, KOST2 und Gesamtergebnis bleiben gleich.
+
+Im Journal kannst du die Umlage stornieren und die Kosten danach erneut verteilen. Wenn du den ursprünglichen Beleg stornierst, storniere auch die Umlage. Wie die Umbuchung im DATEV-Export aussieht, steht unter [Exporte](exporte.md#umlage-des-sammelpostens).
 
 ### Mehrere Betriebe
 
@@ -520,7 +531,7 @@ Gegenbuchungen, etwa nach der Aufhebung einer Zuordnung oder dem Storno eines Be
 
 Gebucht wird über Rechnungen, Belege, Bank, Kasse, Anlagen, Pauschalen, Ausbuchungen und Lohnabrechnungen; mit [manuellen Buchungen](#manuelle-und-freie-buchungen); in einer GmbH oder UG zusätzlich mit der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) und [Ausschüttungen](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug). Ein Klick auf eine Kontonummer öffnet das Kontenblatt des Monats.
 
-Hat ein Konto aus **Bank** ein eigenes [Sachkonto](bank.md#sachkonto), ein Verrechnungskonto oder die [Kreditkartenabrechnung](bank.md#kreditkarte), steht sein Name hinter der Bezeichnung, etwa „1201 Bank (Rücklage)“: in Buchungen, Saldenliste, Kontenblatt, bei der manuellen Buchung und in der Schnellsuche, nach dem Umbenennen auch an alten Buchungen. Die Bank 1200 bzw. 1800, CSV und DATEV-Export bleiben ohne Namen.
+Hat ein Konto aus **Bank** ein eigenes [Sachkonto](bank.md#sachkonto), ein Verrechnungskonto oder die [Kreditkartenabrechnung](bank.md#kreditkarte), steht sein Name hinter der Bezeichnung, etwa „1201 Bank (Rücklage)“: in Buchungen, Saldenliste, Kontenblatt, bei der manuellen Buchung und in der Schnellsuche, nach dem Umbenennen auch an alten Buchungen. Die Bank 1200 bzw. 1800, CSV und DATEV-Export bleiben ohne Namen. Ein [ausgeschlossenes Konto](bank.md#fremdes-konto-ausschließen) behält seinen Namen, wenn aufgehobene Buchungen von ihm im Journal stehen.
 
 ## Manuelle und freie Buchungen
 
