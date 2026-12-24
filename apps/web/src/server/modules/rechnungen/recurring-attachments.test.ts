@@ -49,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     sent.length = 0;
     whileSending = null;
     await leeren(sql)`truncate mail_log, mail_settings, journal_lines, journal_entries, invoice_attachments, invoice_lines, invoices,
-      recurring_invoice_attachments, recurring_invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
+      recurring_invoice_attachments, recurring_invoices, quote_default_attachments, invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456',
               '198/113/10010', 'DE123456789', 'BY', 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
@@ -114,6 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
       await holder`begin`;
       await lock(holder);
       const working = work();
+      working.catch(() => undefined); // gemeldet wird er unten, auch wenn vorher schon etwas anderes scheitert
       await expect.poll(waiting, { timeout: 5_000 }).toBeGreaterThan(0);
       await meanwhile(holder);
       await holder`commit`;
@@ -228,18 +229,62 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     };
     const customers = () => sql<{ contactId: string }[]>`select contact_id as "contactId" from invoices where recurring_id = ${id}`;
 
-    const run = await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand);
-    expect(run).toMatchObject({
-      created: 1,
-      mailed: 1,
-      errors: ["B wird umgestellt: Die Vorlage wurde während des Laufs geändert. Der nächste Lauf holt den Termin nach."],
-    });
-    expect(await customers()).toEqual([]);
-    expect(await onTemplate(id)).toEqual([["Nachweis Südhof.pdf", true]]);
-
-    expect(await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).toMatchObject({ created: 1, errors: [] });
+    expect(await recurring.runDueRecurring("2026-09-30", kleinunternehmerStand)).toMatchObject({ created: 2, mailed: 1, errors: [] });
     expect((await customers()).map((r) => r.contactId)).toEqual([newCustomer]);
     expect(await onInvoices(id)).toEqual([["2026-09-30", ["Nachweis Südhof.pdf"]]]);
+    expect(await onTemplate(id)).toEqual([]);
+  });
+
+  it("speichert jemand die Vorlage zwischen zwei nachgeholten Terminen, bleibt der Hinweis auf die nicht gesendete Rechnung stehen", async () => {
+    await smtp();
+    const input = { mode: "festschreiben" as const, sendByMail: true };
+    const { id } = await template(input);
+    whileSending = async () => {
+      whileSending = null;
+      await recurring.updateRecurring(actor, id, templateInput({ ...input, note: "Neuer Hinweis" }));
+      throw new Error("Postfach voll");
+    };
+    expect(await recurring.runDueRecurring("2026-10-30", kleinunternehmerStand)).toMatchObject({ created: 2, finalized: 2, mailed: 1 });
+    const saved = (await recurring.getRecurring(id))!.recurring;
+    expect(saved.lastError).toMatch(/^Rechnung vom 2026-09-30 festgeschrieben, E-Mail nicht gesendet/);
+    expect(saved.nextDate).toBe("2026-11-30");
+    const notes = await sql<{ note: string }[]>`select note from invoices where recurring_id = ${id} order by recurring_date`;
+    expect(notes.map((r) => r.note)).toEqual(["", "Neuer Hinweis"]);
+  });
+
+  it("pausiert jemand die Vorlage zwischen zwei Terminen, entsteht keine weitere Rechnung, und der Hinweis bleibt", async () => {
+    await smtp();
+    const input = { mode: "festschreiben" as const, sendByMail: true };
+    const { id } = await template(input);
+    whileSending = async () => {
+      await recurring.updateRecurring(actor, id, templateInput({ ...input, active: false }));
+      throw new Error("Postfach voll");
+    };
+    expect(await recurring.runDueRecurring("2026-10-30", kleinunternehmerStand)).toMatchObject({ created: 1, finalized: 1, mailed: 0 });
+    const saved = (await recurring.getRecurring(id))!.recurring;
+    expect(saved).toMatchObject({ active: false, lastError: expect.stringMatching(/^Rechnung vom 2026-09-30 festgeschrieben, E-Mail nicht gesendet/) });
+    expect((await onInvoices(id)).map(([date]) => date)).toEqual(["2026-09-30"]);
+  });
+
+  it("ein neues Angebot mit derselben Datei als Standardanhang verklemmt sich nicht mit dem Lauf", async () => {
+    const quoteDefaults = await import("./quote-default-attachments.ts");
+    const { quoteDraftSchema } = await import("./quote-draft-schema.ts");
+    const { createQuoteDraft } = await import("./quote-drafts.ts");
+    const { id } = await template();
+    await always(id, "AGB");
+    await quoteDefaults.addQuoteDefaultAttachment(actor, { bytes: pdf("AGB"), filename: "AGB.pdf" });
+    const key = `haben-datei:${storage.sha256Of(pdf("AGB"))}`;
+    const quote = await during(
+      (tx) => tx`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+      () =>
+        createQuoteDraft(
+          actor,
+          quoteDraftSchema.parse({ contactId, issueDate: "2026-09-30", validUntil: "2026-10-30", serviceFrom: null, serviceTo: null, note: "", lines: [] }),
+        ),
+      // Wie der Lauf: Er hält die Datei und schreibt dann in die Audit-Kette
+      (tx) => tx`update recurring_invoices set note = 'läuft' where id = ${id}`,
+    );
+    expect(quote.id).toBeTruthy();
   });
 
   it("wartet der Lauf auf eine Datei, die gerade jemand hochlädt, verklemmen sich beide nicht", async () => {
