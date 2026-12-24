@@ -112,18 +112,19 @@ export async function einheitenUebernehmen(tx: Tx, units: readonly unknown[]): P
   }
 }
 
-const herkunftSevdesk = z.object({ sevdeskId: z.string().max(100).nullable() });
+// lexofficeId erst ab Formatversion 39 (#1910)
+const herkunftArtikel = z.object({ sevdeskId: z.string().max(100).nullable(), lexofficeId: z.string().max(100).nullable().default(null) });
 
 export async function artikelUebernehmen(tx: Tx, articles: readonly unknown[]): Promise<void> {
   for (const raw of articles) {
     const bezeichnung = `Artikel ${genannt(raw, "description")}`;
     const input = geprueft(articleInputSchema, raw, bezeichnung);
-    const { sevdeskId, archivedAt } = geprueft(herkunftSevdesk.extend(archiviert.shape), raw, bezeichnung);
+    const { sevdeskId, lexofficeId, archivedAt } = geprueft(herkunftArtikel.extend(archiviert.shape), raw, bezeichnung);
     const created = await mitBezeichnung(bezeichnung, () => insertArticle(tx, input));
-    if (sevdeskId || archivedAt) {
+    if (sevdeskId || lexofficeId || archivedAt) {
       await tx
         .update(schema.articles)
-        .set({ sevdeskId, archivedAt: seitDerUebernahme(archivedAt) })
+        .set({ sevdeskId, lexofficeId, archivedAt: seitDerUebernahme(archivedAt) })
         .where(eq(schema.articles.id, created.id));
     }
   }

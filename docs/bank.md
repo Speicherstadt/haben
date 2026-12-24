@@ -1,7 +1,7 @@
 ---
 title: "Bankimport und Abgleich: Umsätze automatisch zuordnen"
 description: >-
-  Kontoumsätze über Enable Banking oder FinTS abrufen oder als Datei (CAMT oder CSV) importieren und
+  Kontoumsätze über Enable Banking oder FinTS abrufen oder als Datei (etwa CAMT oder CSV) importieren und
   Rechnungen, Belegen oder Buchungen zuordnen – mit Vorschlägen.
 ---
 
@@ -130,6 +130,7 @@ Ein Konto hat höchstens eine Quelle: Mit Bank-, Etsy-, PayPal- oder Stripe-Abru
 | C24-CSV | `Transaktionen.csv` je Konto oder Pocket; Konto vorher anlegen | nein | nein |
 | Consorsbank-CSV | Konto vorher anlegen | nein | aus dem Kopfblock |
 | Volks- und Raiffeisenbank (CSV) | – | ja | aus der Spalte „Saldo nach Buchung“, wenn sie lückenlos aufgeht |
+| easybank-Kreditkarte (Excel, `Umsätze.xlsx`) | nur in eine [Kreditkarte](#easybank-kreditkarte-excel) | ja | Endsaldo aus Verfügungsrahmen und Kreditrahmen |
 | Deutsche Bank, Norisbank und Postbank (CSV) | Norisbank: **Finanzübersicht**, Konto, Drei-Punkte-Menü, **Als CSV exportieren**; Export bis Anfang 2024: Konto vorher anlegen; noch ältere über die [Spaltenzuordnung](bank-spaltenzuordnung.md) | ja (bis Anfang 2024 nein) | Anfangs- und Endstand, wenn die Summe aufgeht |
 | CAMT.053 (XML) | nur der Tagesauszug; CAMT.052 und CAMT.054 lehnt Haben ab | ja | Anfangs- und Endsaldo des Auszugs |
 | PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon | Export des Anbieters in das Konto des [Zahlungsdienstleisters](bank-zahlungsdienstleister.md) | nein | Anfangsbestand plus Umsätze |
@@ -148,16 +149,16 @@ Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen. Beim Lesen gilt au
 
 ## So gehst du vor
 
-1. Bei deiner Bank die Umsätze als CSV oder CAMT.053 exportieren.
+1. Bei deiner Bank die Umsätze in einem [unterstützten Format](#unterstützte-formate) exportieren.
 2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen. Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (bis 50 Dateien auf einmal, bis 20 MB je Datei). Unter **Alle Konten** fragt **Datei importieren …** zuerst nach dem Konto.
     - Eine gespeicherte [Spaltenzuordnung](bank-spaltenzuordnung.md) gilt für dieses Konto.
-    - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab. Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
+    - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab; eine Kreditkarte ohne IBAN nimmt die [easybank-Datei](#easybank-kreditkarte-excel) an und übernimmt deren IBAN. Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
 3. Haben meldet je Datei „… neue Umsätze für …“ und wie viele schon vorhanden waren, dazu Hinweise und eine eventuelle Lücke. Kennt Haben die Bank nicht, ordnest du die Spalten einmal zu ([Andere Banken](bank-spaltenzuordnung.md)).
 4. Links die offenen Umsätze durchgehen, rechts zuordnen.
 
 ### Name und Zweck
 
-**⋯ › Name und Zweck …** beim gewählten Konto oder an der Zeile unter **Verbindungen** ändert Name, Zweck und bis zur ersten Buchung das [Sachkonto](#sachkonto), bei einer [Kreditkarte](#kreditkarte) die letzten vier Ziffern, beim Zahlungsdienstleister auch den [Anfangsbestand](bank-zahlungsdienstleister.md), bei einem Bankkonto ohne Salden im Auszug [seinen](bank-von-hand.md#anfangsbestand). Der Name ist nur Anzeige: Spätere Importe findet Haben weiter über die IBAN, bei einer Kreditkarte ohne IBAN über das gewählte Konto.
+**⋯ › Name und Zweck …** beim gewählten Konto oder an der Zeile unter **Verbindungen** ändert Name, Zweck und bis zur ersten Buchung das [Sachkonto](#sachkonto), bei einer [Kreditkarte](#kreditkarte) die letzten vier Ziffern (eine noch fehlende IBAN trägst du hier einmal nach), beim Zahlungsdienstleister auch den [Anfangsbestand](bank-zahlungsdienstleister.md), bei einem Bankkonto ohne Salden im Auszug [seinen](bank-von-hand.md#anfangsbestand). Der Name ist nur Anzeige: Spätere Importe findet Haben weiter über die IBAN, bei einer Kreditkarte ohne IBAN über das gewählte Konto.
 
 Der Zweck sagt Haben, wofür ein Konto dient, etwa ein Steuerkonto, auf das du die Umsatzsteuer zurücklegst:
 
@@ -183,15 +184,26 @@ Ohne eigene Wahl bucht Haben alle Bankkonten außer den privaten und den [Kredit
 
 ### Kreditkarte
 
-Eine Firmenkreditkarte, deren Umsätze gesammelt vom Girokonto abgebucht werden, legst du mit **Konto ohne Abruf anlegen** und dem Zweck **Kreditkarte** an. Eine IBAN braucht sie nicht; die letzten vier Ziffern sind freiwillig, die ganze Kartennummer speichert Haben nicht. Die Umsätze kommen per [Datei](#so-gehst-du-vor) oder [von Hand](bank-von-hand.md).
+Eine Firmenkreditkarte, deren Umsätze gesammelt vom Girokonto abgebucht werden, legst du mit **Konto ohne Abruf anlegen** und dem Zweck **Kreditkarte** an. Eine IBAN braucht sie nicht; du kannst sie beim Anlegen oder einmal später unter [Name und Zweck](#name-und-zweck) eintragen. Die letzten vier Ziffern sind freiwillig, die ganze Kartennummer speichert Haben nicht. Die Umsätze kommen per [Datei](#so-gehst-du-vor) oder [von Hand](bank-von-hand.md).
 
 Jede Karte bekommt ein eigenes Verrechnungskonto (SKR03 1361 bis 1369, SKR04 1461 bis 1469, gemeinsam mit den Zahlungsdienstleistern). Für höchstens eine Karte kannst du stattdessen die **Kreditkartenabrechnung** wählen, SKR03 1730 bzw. SKR04 3610 (DATEV-Kontenrahmen [SKR03](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=10) und [SKR04](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=12)). Ob ein Konto eine Kreditkarte ist und worauf sie bucht, änderst du nur, solange kein Umsatz zugeordnet ist und es keinen Anfangsbestand hat; eine Karte ohne IBAN bleibt immer eine Kreditkarte. Solange eine Karte darauf bucht, lehnt die [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) das Konto ab, außer in der Eröffnung.
 
-- **Ausgabe mit der Karte:** wie jeder Umsatz zuordnen. In der EÜR zählt sie mit dem Buchungsdatum des Kartenumsatzes, nicht erst mit der Abrechnung ([§ 11 Abs. 2 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Bucht die Karte einen Einkauf vom Dezember erst im Januar, zählt er im neuen Jahr.
+- **Ausgabe mit der Karte:** wie jeder Umsatz zuordnen. In der EÜR zählt sie mit dem Buchungsdatum des Kartenumsatzes, nicht erst mit der Abrechnung ([§ 11 Abs. 2 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Bucht die Karte einen Einkauf vom Dezember erst im Januar, zählt er im neuen Jahr; beim [easybank-Import](#easybank-kreditkarte-excel) gilt stattdessen das Belegdatum.
 - **Sammelabbuchung:** Die Abbuchung vom Bankkonto und der Eingang auf der Karte sind ein [Geldtransit](#vorschläge-ohne-rechnung-und-geldtransit), auch ohne Gegen-IBAN; so zählt die Abbuchung nicht ein zweites Mal. Fehlt der Eingang im Export, erfasst du ihn auf der Karte [von Hand](bank-von-hand.md).
 - **Beide Seiten in einem Schritt:** bei gleichem Betrag und höchstens fünf Tagen Abstand. Nennt die Karte etwa „Ausgleich Kreditkarte“ oder „Zahlung/Überweisung erhalten“ und das Bankkonto „Kreditkarte“ oder „Kartenabrechnung“, schlägt Haben das Paar am Umsatz unter **Direkt buchen** vor, nicht zum gemeinsamen Bestätigen in der Liste. Sonst wählst du die Gegenbuchung unter **Geldtransit mit eigenem Konto**.
 - **Jede Seite einzeln:** Passen Betrag oder Abstand nicht, buchst du jede Seite unter [**Direkt buchen**](#direkt-buchen) als **Geldtransit (eigenes Konto)**.
 - **Bilanz:** Ein Sollsaldo ist eine Forderung, ein Habensaldo eine Verbindlichkeit.
+
+#### easybank-Kreditkarte (Excel)
+
+Den Excel-Export `Umsätze.xlsx` importierst du mit **Datei importieren** an der Kreditkarte; ein Konto legt Haben aus ihm nicht an. Eine Karte ohne IBAN übernimmt beim ersten Import die IBAN aus der Datei und sagt das; danach lässt sie sich nicht mehr ändern. Mit ihr erkennt Haben den Einzug auf dem Girokonto als [Geldtransit](#kreditkarte). Trägt die Karte eine andere IBAN oder ein anderes Konto die IBAN aus der Datei, lehnt Haben die Datei ab. Stimmt die Prüfziffer nicht, importiert Haben mit einem Hinweis, die Karte bleibt ohne IBAN und du wählst die Gegenbuchung selbst.
+
+- **Datum:** Als Buchungsdatum und Wertstellung gilt das Belegdatum (erste Spalte „Buchungsdatum“), auch in der EÜR.
+- **Vorgemerkt** sind auch Umsätze mit dem Status „noch nicht abgerechnet“.
+- **Zeitraum beim Export:** Ende heute, Anfang vor dem ältesten vorgemerkten Umsatz. Die Datei nennt ihn nicht.
+- **Kontostand:** Verfügungsrahmen minus Kreditrahmen, ohne die vorgemerkten Umsätze, zum Datum „Stand“. Fehlt eine Vormerkung im Export, stimmt er nicht.
+- **Zinsen und Gebühren,** die nicht als Umsatz in der Datei stehen, erfasst du [von Hand](bank-von-hand.md).
+- **Guthaben** über den Kreditrahmen hinaus: Ob der Verfügungsrahmen es enthält, ist nicht belegt; prüfe dann den Kontostand.
 
 ### Privates Konto: Geschäftsvorfälle gegen Entnahme und Einlage
 

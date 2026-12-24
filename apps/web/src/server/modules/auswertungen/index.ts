@@ -74,4 +74,4 @@ export { betriebeUstZahlungen, ustZahlungenZumEinfrieren, type BetriebeUstZahlun
 export { sphaerenBericht } from "./sphaeren-bericht.ts";
 export { kundenBericht, zahlungsdauern, type KundenBericht, type KundenZeile } from "./kunden.ts";
 export { euerAusJournal, type EuerJournal } from "./euer-journal.ts";
-export { offenerPosten, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
+export { offenerPosten, zeilenfolge, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
