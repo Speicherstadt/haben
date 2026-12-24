@@ -359,6 +359,14 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     expect(await entgelt()).toEqual({ PV: -12_231, LEHRE: 30_580 });
   });
 
+  // Nach dem gerundeten Anteil (0,17 € von 0,50 €) wären es 33,83 €
+  it("Korrektur mit 0,50 € Unterschied zu einem Drittel erstattet: ein Drittel zieht um", async () => {
+    await firma(u, SKR03_IST);
+    const { korrektur } = await umgehaengt(false, { neu: 9_950 });
+    await zahle(korrektur, -1_803, "2026-09-14");
+    expect((await entgelt()).LEHRE).toBe(3_317);
+  });
+
   it("Korrektur, die mehr mindert als umhängt, zum Teil erstattet: verteilt sich wie bisher", async () => {
     await firma(u, SKR03_IST);
     const { id } = await umgehaengt(false);
