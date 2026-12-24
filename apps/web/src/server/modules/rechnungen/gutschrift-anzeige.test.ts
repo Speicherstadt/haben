@@ -202,6 +202,10 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
     const faellig = { dueDate: "2026-09-01" };
     await expect(uebernehmen("gutschrift", faellig)).rejects.toThrow("Das Fälligkeitsdatum liegt vor dem Gutschriftdatum.");
     await expect(uebernehmen("rechnung", faellig)).rejects.toThrow("Das Fälligkeitsdatum liegt vor dem Rechnungsdatum.");
+    await sql`update company set rechtsform = 'gmbh', sphaeren = true`;
+    await expect(uebernehmen("gutschrift")).rejects.toThrow("Gutschrift ohne Sphäre");
+    await expect(uebernehmen("rechnung")).rejects.toThrow("Rechnung ohne Sphäre");
+    await sql`update company set sphaeren = false`;
     await uebernehmen("gutschrift");
     await uebernehmen("rechnung");
     await expect(uebernehmen("gutschrift")).rejects.toThrow("Die Nummer der Gutschrift GS-2026-12 gibt es in Haben schon.");
@@ -255,6 +259,7 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Gutschrift heißt Gutschrift (Po
     };
     expect(await mahne(1, false, true)).toContain("der zu dieser Gutschrift passt (Nummer der Gutschrift oder offener Betrag)");
     expect(await mahne(1, false)).toBeNull();
+    expect((await sql`select intro from dunnings where invoice_id = ${id}`)[0]!.intro).toContain("Für die folgende Gutschrift");
     expect(await mahne(2, false)).toBeNull();
     expect(await mahne(1, true)).toMatch(/^Zu dieser Gutschrift gibt es schon die /);
     await sql`insert into write_offs (kind, invoice_id, date, amount) values ('forderungsausfall', ${id}, '2026-11-01', 11900)`;

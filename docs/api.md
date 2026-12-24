@@ -391,7 +391,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 - **Angaben** (optional, JSON im Feld `angaben`) füllen das Formular für ein PDF ohne E-Rechnung vor:
 
     - `number`, `issueDate`, `dueDate`, `serviceFrom`, `serviceTo`, `contactId`, `taxTreatment`; `contactId` darf auch ein [Sammelkontakt](rechnungen.md#sammelkontakt-für-privatkunden) sein (`isSammelkontakt` bei `/kontakte`, nur für Kunden);
-    - `art: "gutschrift"`, wenn der Kunde die Rechnung als [Gutschrift](rechnungen.md#erhaltene-gutschrift) ausgestellt hat; eine E-Rechnung vom Typ 389 erkennt Haben auch ohne die Angabe;
+    - `art: "gutschrift"`, wenn der Kunde die Rechnung als [Gutschrift](rechnungen.md#erhaltene-gutschrift) ausgestellt hat; eine E-Rechnung vom Typ 389 erkennt Haben auch ohne die Angabe, bei anderen Rechnungstypen zählt sie;
     - `buyerContact` mit `name`, `ustId`, `strasse`, `plz`, `ort`, `land`, `email`: Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers;
     - `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal;
     - für den Bankabgleich `buyerOrderReference` (Bestellnummer, BT-13) und `sellerOrderReference` (Auftragsnummer, BT-14) mit höchstens 100 Zeichen und `paymentReference` (Verwendungszweck, BT-83) mit höchstens 140;

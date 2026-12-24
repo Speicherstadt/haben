@@ -868,7 +868,7 @@ for (const { art, nummer, titel, heisst } of [
     await expect(page.getByRole("button", { name: "Buchen", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Rückgängig" })).toHaveCount(0);
     expect(await axeVerstoesse(page)).toEqual([]);
-    await hinweis.getByRole("link", { name: "Zur Rechnung" }).click();
+    await hinweis.getByRole("link", { name: `Zur ${heisst}` }).click();
     await expect(page.getByRole("heading", { name: `${heisst} ${nummer}` })).toBeVisible();
   });
 }

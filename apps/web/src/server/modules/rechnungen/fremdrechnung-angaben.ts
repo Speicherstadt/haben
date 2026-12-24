@@ -123,7 +123,7 @@ function abweichungen(xml: ForeignInvoiceProposal, angaben: ForeignInvoiceAngabe
  * Abweichungen stehen als Hinweise da. Was die E-Rechnung nicht nennt, füllen die Angaben: Bestell-, Auftragsnummer und
  * Verwendungszweck (#2554), die Fälligkeit (BT-9 ist nach EN 16931 optional; `ohneFaelligkeit`: Haben hat sie nur
  * errechnet), den Leistungszeitraum (BT-72, BG-14), bei Soll entscheidend für den Monat der Steuer (§ 13 Abs. 1 Nr. 1 a
- * UStG), den Kunden, wenn keiner zur Datei passt, und den Verkauf aus dem Anlagevermögen (#2873).
+ * UStG), den Kunden, wenn keiner zur Datei passt, den Verkauf aus dem Anlagevermögen (#2873) und die Gutschrift.
  */
 export function mitAngaben(
   proposal: ForeignInvoiceProposal,
@@ -135,9 +135,13 @@ export function mitAngaben(
   if (proposal.from !== null) {
     const ohneZeitraum = proposal.serviceFrom === null && proposal.serviceTo === null;
     const { referenzen, hinweise } = referenzenMitAngaben(proposal, angaben);
+    // Viele Programme schreiben auch Gutschriften als Typ 380; ohne die Angabe hieße der Beleg nach dem Übernehmen Rechnung (#3744)
+    const minderung = proposal.korrigiert !== null || proposal.vorStart !== null;
+    const art = angaben.art === "gutschrift" && !minderung ? angaben.art : proposal.art;
     return {
       ...proposal,
       ...referenzen,
+      art,
       dueDate: ohneFaelligkeit ? (angaben.dueDate ?? proposal.dueDate) : proposal.dueDate,
       serviceFrom: ohneZeitraum ? (angaben.serviceFrom ?? null) : proposal.serviceFrom,
       serviceTo: ohneZeitraum ? (angaben.serviceTo ?? null) : proposal.serviceTo,
@@ -145,7 +149,7 @@ export function mitAngaben(
       assetDisposal: angaben.assetDisposal ?? proposal.assetDisposal,
       // Eine E-Rechnung nennt keine Anschrift (BT-44/BT-48); die Angaben ergänzen sie für den Dialog
       buyerContact: proposal.buyerContact || angaben.buyerContact ? { ...proposal.buyerContact, ...angaben.buyerContact } : null,
-      warnings: [...proposal.warnings, ...abweichungen(proposal, angaben, ohneFaelligkeit), ...hinweise],
+      warnings: [...proposal.warnings, ...abweichungen({ ...proposal, art }, angaben, ohneFaelligkeit), ...hinweise],
     };
   }
   return {

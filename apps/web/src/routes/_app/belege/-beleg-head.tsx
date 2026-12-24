@@ -1,3 +1,4 @@
+import { belegartWorte } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type RefObject, useRef } from "react";
 import { ActionBar } from "../../../components/ActionBar.tsx";
@@ -158,7 +159,7 @@ export function belegMenuItems(
   const rechnung = data.rechnungId;
   return [
     ...(assetId ? [{ key: "anlage", label: "Zur Anlage", onSelect: () => zurAnlage(assetId) }] : []),
-    ...(rechnung ? [{ key: "rechnung", label: "Zur Rechnung", onSelect: () => zurRechnung(rechnung) }] : []),
+    ...(rechnung ? [{ key: "rechnung", label: `Zur ${belegartWorte(data.rechnungDocumentType).wort}`, onSelect: () => zurRechnung(rechnung) }] : []),
     {
       key: "original",
       label: "Original herunterladen",
