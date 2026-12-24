@@ -32,8 +32,13 @@ export const datevFelder = (b: DatevBooking): string =>
     b.euTaxRate ?? "",
   ].join("\u0000");
 
+const umgekehrt = (b: DatevBooking): DatevBooking => ({ ...b, side: b.side === "S" ? "H" : "S" });
+
 /** datevFelder der Buchung, die dieser Storno aufhebt */
-export const stornierteFelder = (b: DatevBooking): string => datevFelder({ ...b, side: b.side === "S" ? "H" : "S" });
+export const stornierteFelder = (b: DatevBooking): string => datevFelder(umgekehrt(b));
+
+/** Soll/Haben zu tauschen ist dasselbe wie Konto und Gegenkonto zu tauschen; so schreibt es etwa Haben selbst (datev-export.ts) */
+const imSoll = (b: DatevBooking): DatevBooking => (b.side === "S" ? b : { ...b, side: "S", account: b.contraAccount, contraAccount: b.account });
 
 /** Je Storno die Buchung, die er aufhebt, jede höchstens einmal; null, wenn keine passt */
 export function generalumkehrOriginale(bookings: readonly DatevBooking[]): Map<DatevBooking, DatevBooking | null> {
@@ -42,9 +47,10 @@ export function generalumkehrOriginale(bookings: readonly DatevBooking[]): Map<D
   if (stornos.length === 0) return new Map();
   for (const b of bookings) {
     if (istGeneralumkehr(b)) continue;
-    const gleiche = originale.get(datevFelder(b));
+    const felder = datevFelder(imSoll(b));
+    const gleiche = originale.get(felder);
     if (gleiche) gleiche.push(b);
-    else originale.set(datevFelder(b), [b]);
+    else originale.set(felder, [b]);
   }
-  return new Map(stornos.map((b) => [b, originale.get(stornierteFelder(b))?.shift() ?? null]));
+  return new Map(stornos.map((b) => [b, originale.get(datevFelder(imSoll(umgekehrt(b))))?.shift() ?? null]));
 }
