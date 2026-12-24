@@ -106,7 +106,8 @@ export async function kartenIbanUebernehmen(tx: Tx, statement: ParsedStatement, 
     return { ...statement, warnings: [...statement.warnings, hinweis] };
   }
   await tx.update(schema.bankAccounts).set({ iban }).where(eq(schema.bankAccounts.id, account.id));
-  return statement;
+  const hinweis = `Die IBAN ${iban} aus der Datei steht jetzt in der Karte ${account.name} und lässt sich nicht mehr ändern.`;
+  return { ...statement, warnings: [...statement.warnings, hinweis] };
 }
 
 /** Die Karte mit der IBAN der Datei; anders als bei einem Kontoauszug legt Haben kein Konto an, es wäre ein Geschäftskonto (#3864) */
