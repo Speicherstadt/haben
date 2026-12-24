@@ -31,6 +31,7 @@ export {
   updateImportedArticle,
   updateArticle,
   type Article,
+  type ArticleInput,
 } from "./articles.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {
@@ -197,7 +198,7 @@ export {
   withCustomLayout,
 } from "./layouts.ts";
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
-export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
+export { CustomerNumberError, customerNumbering, highestCustomerNumber, saveCustomerNumbering } from "./customer-numbers.ts";
 export {
   naechstePersonenkonten,
   personenkontoBelegtVon,

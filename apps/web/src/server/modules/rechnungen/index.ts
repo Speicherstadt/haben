@@ -78,9 +78,9 @@ export {
   draftInputOf,
   externalInvoiceSources,
   externalReferenceSchema,
-  findInvoiceByReference,
   type ExternalReference,
 } from "./external-reference.ts";
+export { activeInvoiceByReference, findInvoiceByReference, latestInvoiceIds } from "./external-sequence.ts";
 export { rebuildInvoiceLines, type RebuiltInvoice } from "./positionen-nachbilden.ts";
 export { createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
 export { copyInvoice } from "./rechnung-kopieren.ts";

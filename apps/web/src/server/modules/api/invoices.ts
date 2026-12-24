@@ -1,8 +1,9 @@
 import { invoiceDueDate, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import type { z } from "zod";
 import {
+  activeInvoiceByReference,
   createDraftForReference,
-  findInvoiceByReference,
+  latestInvoiceIds,
   createDraft,
   deleteDraft,
   draftInputOf,
@@ -19,6 +20,7 @@ import {
 import { getContact, listMandates, loadCompany, type Contact } from "../stammdaten/index.ts";
 import { fail, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
+import { repeatWhenCancelled } from "./reference-answer.ts";
 import { deliveryAddressOf, draftCreateSchema, draftPatchSchema, invoiceQuerySchema, type invoiceSchema, type invoiceSummarySchema } from "./schemas.ts";
 
 /*
@@ -153,20 +155,14 @@ export function respondCreated(id: string, request: ApiRequest): Promise<ApiResu
 }
 
 /**
- * Antwort, wenn die externe Referenz schon eine Rechnung trägt, für jeden Weg, der mit Referenz anlegt (Entwurf, aus dem
- * Angebot, zur Auftragsbestätigung), auch wenn eine gleichzeitige Anfrage gewonnen hat: die Rechnung unverändert mit 200.
- * Ist sie storniert, 409 (#1315), sonst hielte ein Shop die stornierte Rechnung für die zur Bestellung. Storniert heißt wie
- * in der Rechnungsliste: Es gibt ein festgeschriebenes Storno; eine Korrektur hebt die Rechnung nicht auf.
+ * Antwort, wenn für die externe Referenz schon eine Rechnung gilt (activeInvoiceByReference), für jeden Weg, der mit Referenz
+ * anlegt (Entwurf, aus dem Angebot, zur Auftragsbestätigung), auch wenn eine gleichzeitige Anfrage gewonnen hat: die Rechnung
+ * unverändert mit 200. null, wenn sie seit der Suche storniert ist; dann beginnt der Aufruf von vorn (repeatWhenCancelled).
  */
-export async function respondToReference(id: string, request: ApiRequest): Promise<ApiResult> {
+export async function respondToReference(id: string, request: ApiRequest): Promise<ApiResult | null> {
   const body = await invoiceBody(id, request);
   if (!body) return notFound(INVOICE_NOT_FOUND);
-  if (body.listStatus !== "storniert") return ok(body, 200, location(id));
-  return fail(
-    "conflict",
-    `Die Rechnung ${body.number} (ID ${id}) zu dieser externen Referenz ist storniert; die Referenz bleibt bei ihr. Eine neue Rechnung legst du ohne die Referenz an; ersetzt sie die stornierte unverändert, nennt sie diese in replacesInvoiceId.`,
-    { existingId: id },
-  );
+  return body.listStatus === "storniert" ? null : ok(body, 200, location(id));
 }
 
 /** Unbekannter Kontakt als 422; ob er Kunde ist, prüft das Modul beim Schreiben */
@@ -223,13 +219,15 @@ export async function listInvoicesHandler(request: ApiRequest): Promise<ApiResul
   // Zod nimmt die UUID auch in Großbuchstaben an, Postgres liefert sie klein
   const contactId = query.data.contactId?.toLowerCase();
   const recurringId = query.data.recurringId?.toLowerCase();
+  // Eine Referenz tragen nach einem Storno mehrere Rechnungen (#1315); gesucht ist die jüngste, unabhängig von den übrigen Filtern
+  const latest = externalId ? await latestInvoiceIds(externalId) : null;
   const rows = (await listInvoices(request.today)).filter(
     (row) =>
       (!status || row.status === status) &&
       (!kind || row.kind === kind) &&
       (!contactId || row.contactId === contactId) &&
       (!externalSource || row.externalSource === externalSource) &&
-      (!externalId || row.externalId === externalId) &&
+      (!latest || latest.has(row.id)) &&
       (!recurringId || row.recurringId === recurringId),
   );
   return ok({ data: rows.slice(offset, offset + limit).map((row) => summaryOut(row, request.baseUrl)), total: rows.length, limit, offset });
@@ -241,10 +239,12 @@ export async function getInvoiceHandler(request: ApiRequest): Promise<ApiResult>
 
 /**
  * Neuer Entwurf mit den Vorgaben der Oberfläche (Zahlungsziel, Skonto, Format, Steuer des Kunden oder aus den Firmendaten). Mit externer
- * Referenz idempotent: gibt es sie schon, kommt diese Rechnung unverändert mit 200 zurück statt eines Duplikats, eine
- * stornierte als 409 (respondToReference).
+ * Referenz idempotent: gibt es sie schon, kommt diese Rechnung unverändert mit 200 zurück statt eines Duplikats; ist sie
+ * storniert, entsteht eine neue.
  */
-export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResult> {
+export const createInvoiceHandler = repeatWhenCancelled(createInvoice);
+
+async function createInvoice(request: ApiRequest): Promise<ApiResult | null> {
   const shape = validate(draftCreateSchema, request.body);
   if ("failure" in shape) return shape.failure;
   const problem = await contactProblem(shape.data.contactId);
@@ -263,7 +263,7 @@ export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResu
   if (steuer) input.data.lines = mitFestemSatz(input.data.lines, input.data.taxTreatment);
   const reference =
     shape.data.externalSource && shape.data.externalId ? { externalSource: shape.data.externalSource, externalId: shape.data.externalId } : null;
-  const existing = reference && (await findInvoiceByReference(reference));
+  const existing = reference && (await activeInvoiceByReference(reference));
   if (existing) return respondToReference(existing.id, request);
   const directDebit = await lastschriftProblem(input.data);
   if (directDebit) return directDebit;

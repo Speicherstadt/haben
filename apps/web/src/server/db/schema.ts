@@ -708,6 +708,8 @@ export const annualSubmissions = pgTable(
     code: integer("code").notNull(),
     message: text("message").notNull(),
     correctsId: uuid("corrects_id"),
+    /** Anlage EÜR eines Betriebs (#484); null: gemeinsame Abgabe ohne eingeschaltete Betriebe oder aus der Zeit davor */
+    betriebId: uuid("betrieb_id").references(() => betriebe.id, { onDelete: "restrict" }),
     transferTicket: text("transfer_ticket"),
     /** Abgabe außerhalb von Haben: Tag laut Übermittlungsprotokoll und Begründung */
     filedOn: date("filed_on", { mode: "string" }),
@@ -721,12 +723,13 @@ export const annualSubmissions = pgTable(
   },
   (t) => [
     index("annual_submissions_form_year").on(t.form, t.year),
-    // Je Erklärung und Jahr eine Erstabgabe, je erfolgreich übermitteltem Stand eine Berichtigung.
-    uniqueIndex("annual_submissions_sent").on(t.form, t.year).where(sql`${t.kind} = 'send' and ${t.ok} and ${t.correctsId} is null`),
+    // Je Erklärung, Jahr und Betrieb eine Erstabgabe, je erfolgreich übermitteltem Stand eine Berichtigung.
+    // NULLS NOT DISTINCT an beiden Indizes ergänzt die Migration von Hand: drizzle kennt es an Indexen nicht (wie bei invoices_number_counter).
+    uniqueIndex("annual_submissions_sent").on(t.form, t.year, t.betriebId).where(sql`${t.kind} = 'send' and ${t.ok} and ${t.correctsId} is null`),
     uniqueIndex("annual_submissions_correction").on(t.correctsId).where(sql`${t.kind} = 'send' and ${t.ok} and ${t.correctsId} is not null`),
     foreignKey({ name: "annual_submissions_corrects_fk", columns: [t.correctsId], foreignColumns: [t.id] }),
-    // Je Erklärung und Jahr höchstens ein Vermerk auf eine Abgabe außerhalb von Haben
-    uniqueIndex("annual_submissions_vermerk").on(t.form, t.year).where(sql`${t.kind} = 'vermerk'`),
+    // Je Erklärung, Jahr und Betrieb höchstens ein Vermerk auf eine Abgabe außerhalb von Haben
+    uniqueIndex("annual_submissions_vermerk").on(t.form, t.year, t.betriebId).where(sql`${t.kind} = 'vermerk'`),
   ],
 );
 
@@ -1503,6 +1506,8 @@ export const contacts = pgTable(
     leitwegId: text("leitweg_id").notNull().default(""),
     /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711); steht auf der Rechnung, im XML als BT-29 */
     unsereLieferantennummer: text("unsere_lieferantennummer").notNull().default(""),
+    /** Anrede für {anrede} in den Texten des Belegs ohne gewählten Ansprechpartner (#3847), frei wie an der Person; leer = „Guten Tag“ */
+    anrede: text("anrede").notNull().default(""),
     defaultFormat: invoiceFormatEnum("default_format"),
     /** Zahlungsziel neuer Rechnungen an diesen Kunden in Tagen (#2585); null = Vorgabe aus den Firmendaten, 0 = fällig am Rechnungsdatum */
     paymentTermDays: smallint("payment_term_days"),
@@ -1624,6 +1629,11 @@ export const betriebe = pgTable(
     isFallback: boolean("is_fallback").notNull().default(false),
     /** Vorsteuerabzug des Betriebs (§ 15 Abs. 2 und 4 UStG): null wie die Firmendaten, true ohne, false mit Abzug */
     ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug"),
+    /** Eigene Steuernummer des Betriebs im Landesformat wie bei der Firma, mit ihrem Bundesland; null: die der Firma (Vorsatz der Anlage EÜR) */
+    steuernummer: text("steuernummer"),
+    bundesland: bundeslandEnum("bundesland"),
+    /** Wirtschafts-Identifikationsnummer mit Unterscheidungsmerkmal (`DE123456788-00001`), wenn sie bekannt ist */
+    wIdnr: text("w_idnr"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1631,6 +1641,11 @@ export const betriebe = pgTable(
   (t) => [
     check("betriebe_name", sql`length(btrim(${t.name})) between 1 and 80`),
     check("betriebe_einkunftsart", sql`${t.einkunftsart} is null or ${t.einkunftsart} in ('gewerbe', 'selbstaendig')`),
+    check(
+      "betriebe_steuernummer",
+      sql`(${t.steuernummer} is null) = (${t.bundesland} is null) and length(btrim(coalesce(${t.steuernummer}, 'x'))) between 1 and 20`,
+    ),
+    check("betriebe_w_idnr", sql`${t.wIdnr} is null or (${t.wIdnr} ~ '^DE[0-9]{9}-[0-9]{5}$' and ${t.wIdnr} !~ '-00000$')`),
     uniqueIndex("betriebe_name_key").on(sql`lower(btrim(${t.name}))`),
     uniqueIndex("betriebe_is_fallback_key").on(t.isFallback).where(sql`${t.isFallback}`),
   ],
@@ -1762,6 +1777,8 @@ export const contactPersons = pgTable(
     funktion: text("funktion").notNull().default(""),
     /** Persönliche Anrede für {anrede} in den Texten des Belegs (#3129), frei, etwa „Sehr geehrte Frau Muster“; leer = „Guten Tag“ */
     anrede: text("anrede").notNull().default(""),
+    /** Standard-Ansprechpartner (#3880): neue Rechnungen und Angebote wählen ihn vor. Höchstens einer je Kontakt, und nur eine aktive Person */
+    isDefault: boolean("is_default").notNull().default(false),
     deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
     /** Wer angelegt hat (Benutzer-ID wie im Audit-Log) */
     createdBy: text("created_by").notNull(),
@@ -1774,6 +1791,8 @@ export const contactPersons = pgTable(
     index("contact_persons_name_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.name)} gin_trgm_ops`),
     index("contact_persons_email_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.email)} gin_trgm_ops`),
     index("contact_persons_contact").on(t.contactId),
+    uniqueIndex("contact_persons_default").on(t.contactId).where(sql`${t.isDefault}`),
+    check("contact_persons_default_active", sql`not ${t.isDefault} or ${t.deactivatedAt} is null`),
     check("contact_persons_name", sql`length(btrim(${t.name})) > 0`),
   ],
 );
@@ -2108,11 +2127,16 @@ export const invoices = pgTable(
     lexofficeVoucherId: uuid("lexoffice_voucher_id").unique(),
     /**
      * Vorgang außerhalb von Haben, aus dem ein Entwurf über die REST-API entstanden ist (#199): Plattform, etwa „etsy“,
-     * und deren Bestellnummer. Zusammen eindeutig, damit derselbe Vorgang nicht doppelt angelegt wird. Fließt wie jede
-     * Spalte ab dem Festschreiben ins Siegel ein und ist danach gesperrt.
+     * und deren Bestellnummer. Mit externalSequence eindeutig, damit derselbe Vorgang nicht doppelt angelegt wird. Fließt
+     * wie jede Spalte ab dem Festschreiben ins Siegel ein und ist danach gesperrt.
      */
     externalSource: text("external_source"),
     externalId: text("external_id"),
+    /**
+     * Folgekennung zur externen Referenz (#1315): 0 für die erste Rechnung, je Storno zählt die nächste mit derselben
+     * Referenz eins weiter (external-sequence.ts). Nur intern, die REST-API nennt sie nicht.
+     */
+    externalSequence: integer("external_sequence").notNull().default(0),
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2134,7 +2158,7 @@ export const invoices = pgTable(
     check("invoices_lastschrift_mandat", sql`(${t.paymentMethod} = 'lastschrift') = (${t.sepaMandateId} is not null)`),
     // Externe Referenz nur vollständig: Plattform und Bestellnummer zusammen
     check("invoices_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
-    uniqueIndex("invoices_external_ref").on(t.externalSource, t.externalId),
+    uniqueIndex("invoices_external_ref").on(t.externalSource, t.externalId, t.externalSequence),
     check("invoices_final_has_number", sql`${t.status} = 'draft' or (${t.number} is not null and ${t.lockedAt} is not null)`),
     check("invoices_variant_kind", sql`${t.variant} is null or ${t.kind} = 'rechnung'`),
     check("invoices_advance_type", sql`${t.advanceType} is null or (${t.variant} = 'abschlag' and ${t.advanceType} in ('anzahlung', 'teilleistung'))`),
@@ -2848,6 +2872,8 @@ export const articles = pgTable(
     note: text("note").notNull().default(""),
     /** Herkunft aus dem sevDesk-Abruf (GET /Part); ein neuer Abruf legt den Artikel nicht noch einmal an */
     sevdeskId: text("sevdesk_id").unique(),
+    /** Herkunft aus dem Umzug aus Lexware Office (#1910); ein neuer Abruf legt den Artikel nicht noch einmal an */
+    lexofficeId: text("lexoffice_id").unique(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -5379,6 +5405,8 @@ export type LexofficeImportProgress = {
   papierkramEstimates?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt: number };
   /** sevDesk: Artikel aus GET /Part, in diesem Lauf neu angelegt, mit vorhandenen verknüpft und schon früher übernommen */
   sevdeskArticles?: { imported: number; linked: number; known: number };
+  /** Lexware Office: Artikel dieses Laufs im Artikelkatalog (#1910) */
+  lexofficeArticles?: { imported: number; linked: number; known: number };
   /** sevDesk: Dateistand der Belege dieses Laufs nach den Zuständen in legacy_file_states (#345) */
   sevdeskFiles?: { ohneDatei: number; abrufFehlgeschlagen: number; anhangFehlt: number; nachgeladen: number };
   /** sevDesk: Bankumsätze aller Konten ins Archiv (legacy_bank_transactions), neu und schon früher abgerufen (#472) */

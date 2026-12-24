@@ -7,7 +7,7 @@ import { ContactError } from "./contact-feldpruefung.ts";
 /*
  * Kontakte löschen (#3830): nur, solange nichts auf den Kontakt verweist, sonst bleibt das Archivieren. Ansprechpartner
  * und Tags gehen mit. Stehen bleiben die Versionen (contact_versions) und die Antworten des BZSt (ustid_bestaetigungen):
- * Beide Tabellen sind nur anhängbar und haben deshalb keinen Fremdschlüssel auf contacts (Migration 0588).
+ * Beide Tabellen sind nur anhängbar und haben deshalb keinen Fremdschlüssel auf contacts (Migration 0594).
  */
 
 /** Was auf einen Kontakt verweisen kann, mit dem Namen für die Meldung; ein Test vergleicht die Spalten mit den Fremdschlüsseln */
