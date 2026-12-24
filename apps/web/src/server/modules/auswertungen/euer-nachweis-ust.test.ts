@@ -1,12 +1,14 @@
 import { ACCOUNTS } from "@haben/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { actor, firma, rechnung, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
+import { actor, draftInput, firma, rechnung, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
+import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 /*
- * Kontennachweis der vereinnahmten Umsatzsteuer bei einer Rechnung mit Leistungsdatum: Haben bucht ihre Steuer zuerst auf „nicht
- * fällig“ und bucht sie eigens um, bei Ist mit jeder Zahlung, bei Soll mit der Leistung. Im Nachweis steht der bezahlte Teil auf dem
- * Konto der fälligen Steuer, einmal und mit der Zahlung, in der BWA (Form 43) und je Kostenstelle nach EÜR-Datum.
+ * Kontennachweis der vereinnahmten Umsatzsteuer bei einer Rechnung mit Leistungsdatum und bei einer Anzahlungsrechnung: Haben bucht
+ * ihre Steuer zuerst auf „nicht fällig“ und bucht sie eigens um, bei Ist und bei Anzahlungen mit jeder Zahlung, bei Soll sonst mit der
+ * Leistung. Im Nachweis steht der bezahlte Teil auf dem Konto der fälligen Steuer, einmal und mit der Zahlung, in der BWA (Form 43)
+ * und je Kostenstelle nach EÜR-Datum.
  */
 describe.skipIf(!testDatabaseUrl)("Kontennachweis der vereinnahmten Umsatzsteuer (Postgres)", () => {
   const u = umgebung();
@@ -73,6 +75,18 @@ describe.skipIf(!testDatabaseUrl)("Kontennachweis der vereinnahmten Umsatzsteuer
       await zahle(id, 116_620, "2026-10-01");
       await u.bank.writeOff(actor, { invoiceId: id, kind: "skonto", date: "2026-10-01", amount: 2_380 });
       expect((await nachweis(2026)).bwa).toEqual([[ust[1900], 18_620]]);
+    }, 60_000);
+
+    it("Anzahlungsrechnung, zur Hälfte bezahlt: die Hälfte der Steuer auf der fälligen Steuer", async () => {
+      const entwurf = await u.invoices.createDraft(actor, {
+        ...draftInput(u, [{ netto: 100_000, satz: 1900 }], {}),
+        serviceFrom: null,
+        variant: "abschlag",
+        advanceType: "anzahlung",
+      });
+      const { id } = await u.invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+      await zahle(id, 59_500, "2026-10-01");
+      expect(await nachweis(2026)).toEqual({ bwa: [[ust[1900], 9_500]], jeKostenstelle: [["2026-10-01", ust[1900], 9_500]] });
     }, 60_000);
   });
 });

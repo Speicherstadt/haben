@@ -2,7 +2,10 @@ import { euerKostenanteile, saldierterKostenstand } from "./euer-kostenanteile.t
 import type { EuerKontoBetrag } from "./journal-euer.ts";
 import { ACCOUNTS } from "./kontenplan.ts";
 
-/** Das Konto der fälligen Umsatzsteuer für „Umsatzsteuer nicht fällig“, sonst das Konto selbst */
+/**
+ * Das Konto der fälligen Umsatzsteuer für „Umsatzsteuer nicht fällig“ zu 19 % und 7 %, sonst das Konto selbst, auch ein Sammelkonto
+ * aus einem Import (SKR03 1760, SKR04 3810), das keinen Satz nennt
+ */
 function faelligesKonto({ kontenrahmen, konto }: EuerKontoBetrag): string {
   const { ust, ustNichtFaellig } = ACCOUNTS[kontenrahmen];
   if (konto === ustNichtFaellig[1900]) return ust[1900];
