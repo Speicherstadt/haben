@@ -58,21 +58,24 @@ export async function planVorschlagen(
   const basis = planBasis(vorjahr, heute, await beginnDerBuchungen(q));
   if (!basis) return { basis: null, zeilen: [], andereGewinnermittlung: false };
   const teile = teileNachGewinnermittlung(company, basis);
-  const ist = (await Promise.all(teile.map(({ art, ...zeitraum }) => (art === "bilanz" ? istForm01 : istForm43)(zeitraum, q)))).flat();
+  const betraege = (await Promise.all(teile.map(({ art, ...zeitraum }) => (art === "bilanz" ? istForm01 : istForm43)(zeitraum, q)))).flat();
+  // Einmal über alle Teile: Wer ohne Kontakt derselbe ist, zeigt erst der Vergleich aller Vorgänge
+  const partner = await partnerJeQuelle(betraege, q);
+  const ist = betraege.map(({ quelle, ...i }): PlanIst => ({ ...i, partner: partner(quelle) }));
   const imPlanjahr = gewinnermittlungImZeitraum(company, planjahr.von, planjahr.bis);
   return { basis, zeilen: planVorbelegung(ist, { ...vorgaben, basis, jahr: planjahr }), andereGewinnermittlung: teile.some((t) => t.art !== imPlanjahr) };
 }
 
 /**
  * Tag der ersten Buchung; davor weiß Haben nichts, auch wenn es die Firma schon gab. Saldenvorträge und das
- * Anlagenverzeichnis zählen nicht: Eine übernommene Anlage bucht Eröffnung und AfA auch vor dem ersten Beleg.
+ * Anlagenverzeichnis samt Leasingwagen zählen nicht: Eröffnung, AfA und Privatnutzung stehen auch vor dem ersten Beleg.
  */
 async function beginnDerBuchungen(q: Db | Tx): Promise<string | null> {
   const e = schema.journalEntries;
   const [erste] = await q
     .select({ datum: sql<string | null>`min(${e.date})::text` })
     .from(e)
-    .where(notInArray(e.sourceType, ["eroeffnung", "asset"]));
+    .where(notInArray(e.sourceType, ["eroeffnung", "asset", "fahrzeug"]));
   return erste?.datum ?? null;
 }
 
@@ -88,46 +91,54 @@ function teileNachGewinnermittlung(company: Company, zeitraum: Zeitraum): (Zeitr
   ];
 }
 
+interface Quelle {
+  rechnungId: string | null;
+  belegId: string | null;
+}
+
+const OHNE_QUELLE: Quelle = { rechnungId: null, belegId: null };
+
+/** Ein Istbetrag, bevor sein Geschäftspartner feststeht */
+type IstBetrag = Omit<PlanIst, "partner"> & { quelle: Quelle };
+
 /** Die Beträge der Form 43 nach Zufluss und Abfluss, ohne Umsatzsteuer */
-async function istForm43(zeitraum: Zeitraum, q: Db | Tx): Promise<PlanIst[]> {
+async function istForm43(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {
   const treffer = (await anteile([zeitraum], q)).filter((a) => imZeitraum(zeitraum, a.datum)).sort((a, b) => a.datum.localeCompare(b.datum));
-  const partner = await partnerJeQuelle(treffer, q);
   return treffer.flatMap((a) => {
     const kostenart = planKostenartForm43(a);
     if (!kostenart) return [];
     const { anlage } = a.quelle;
     const restbuchwert = a.euerZeile === "restbuchwert" && anlage ? { restbuchwert: alsPartner(anlage) } : {};
-    return [{ kostenart, datum: a.datum, betrag: a.betrag, partner: partner(a.quelle), ...restbuchwert }];
+    return [{ kostenart, datum: a.datum, betrag: a.betrag, quelle: a.quelle, ...restbuchwert }];
   });
 }
 
 /** Die Beträge der Form 01 je Buchung statt als Saldo, die AfA wie dort anteilig aus dem Anlagenverzeichnis */
-async function istForm01(zeitraum: Zeitraum, q: Db | Tx): Promise<PlanIst[]> {
+async function istForm01(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {
   const jahre = jahreVon(zeitraum, wirtschaftsjahrEinstellung(await loadCompany(q)));
   const [buchungen, anlagen] = [await buchungszeilen(zeitraum, q), await anlagenSalden(await anlagenFuerBwa(jahre, q), q)];
-  const partner = await partnerJeQuelle(buchungen, q);
   const betrag = (kontenrahmen: Kontenrahmen, account: string, saldo: number) => {
     // Bilanzkonten und Ergebnisverwendung zeigt die Form 01 nicht
     const kostenart = form01Zeile(kontenrahmen, account) && kostenartOf(kontenrahmen, account);
     // Bestandsveränderungen ergibt erst die Inventur
     return kostenart && kostenart !== "bestandsveraenderungen" ? { kostenart, betrag: form01Betrag(form01KostenartZeile(kostenart), saldo) } : null;
   };
-  const ausBuchungen = buchungen.flatMap((b): PlanIst[] => {
+  const ausBuchungen = buchungen.flatMap((b): IstBetrag[] => {
     const ist = betrag(b.kontenrahmen, b.account, b.saldo);
     return ist
       ? [
           {
             ...ist,
             datum: b.datum,
-            partner: partner(b.quelle),
+            quelle: b.quelle,
             ...(ist.kostenart === "neutralAufwand" && b.anlage ? { restbuchwert: alsPartner(b.anlage) } : {}),
           },
         ]
       : [];
   });
-  const ausAnlagen = anlagen.flatMap((s): PlanIst[] => {
+  const ausAnlagen = anlagen.flatMap((s): IstBetrag[] => {
     const ist = imZeitraum(zeitraum, s.datum) ? betrag(s.kontenrahmen, s.account, s.saldo) : null;
-    return ist ? [{ ...ist, datum: s.datum, partner: null, ...(ist.kostenart === "neutralAufwand" ? { restbuchwert: alsPartner(s.anlage) } : {}) }] : [];
+    return ist ? [{ ...ist, datum: s.datum, quelle: OHNE_QUELLE, ...(ist.kostenart === "neutralAufwand" ? { restbuchwert: alsPartner(s.anlage) } : {}) }] : [];
   });
   return [...ausBuchungen, ...ausAnlagen];
 }
@@ -161,11 +172,6 @@ async function buchungszeilen(zeitraum: Zeitraum, q: Db | Tx) {
     quelle: { rechnungId: r.rechnungId, belegId: r.belegId },
     anlage: r.anlageId !== null && r.anlageName !== null ? { id: r.anlageId, name: r.anlageName } : null,
   }));
-}
-
-interface Quelle {
-  rechnungId: string | null;
-  belegId: string | null;
 }
 
 const alsPartner = ({ id, name }: { id: string; name: string }): PlanPartner => ({ schluessel: id, id, name });

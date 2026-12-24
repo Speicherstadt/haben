@@ -48,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
   async function reset(versteuerung: "ist" | "soll", kontenrahmen: "SKR03" | "SKR04", rechtsform = "einzelunternehmen") {
     await leeren(
       sql,
-    )`truncate accounting_transitions, year_closings, business_plan_values, business_plans, own_accounts, document_settlements, asset_depreciations, assets, pauschalen, allocations, bank_transactions, bank_imports,
+    )`truncate leased_vehicles, accounting_transitions, year_closings, business_plan_values, business_plans, own_accounts, document_settlements, asset_depreciations, assets, pauschalen, allocations, bank_transactions, bank_imports,
       bank_accounts, cash_entries, write_offs, journal_lines, journal_entries, document_splits, document_amounts, documents, invoice_lines, invoices,
       invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen, rechtsform)
@@ -255,6 +255,42 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
     expect(await einmalig()).toEqual([]);
   });
 
+  async function wechselZurBilanz2027() {
+    await sql`insert into year_closings (year) values (2026)`;
+    const { bilanzEntwurf, bilanzFestschreiben } = await import("../gewinnermittlung/index.ts");
+    const einstieg = { year: 2027, kind: "wechsel" } as const;
+    const { stand } = await bilanzEntwurf(einstieg, uhr.heute);
+    await bilanzFestschreiben(actor, { ...einstieg, stand, balances: [], corrections: [], bestaetigt: true }, uhr.heute);
+  }
+
+  it("Wechsel zur Bilanz in der Basis: Zwei Lieferanten ohne Kontakt bleiben zwei, auch über die Teile", async () => {
+    await reset("soll", "SKR03");
+    uhr.heute = "2027-07-01";
+    await beleg("2026-08-05", 60_000, "Messe Nord", "werbung");
+    await wechselZurBilanz2027();
+    await beleg("2027-03-05", 50_000, "Druckerei Süd", "werbung");
+    const { zeilen } = await auswertungen.planVorschlagen(2028, VORGABEN);
+    expect(kurz(zeilen)).toEqual(["werbeReise Druckerei Süd einmalig 50000", "werbeReise Messe Nord einmalig 60000"]);
+  });
+
+  it("die Privatnutzung eines Leasingwagens ist kein Beginn: Der Vorschlag bleibt nach dem Buchen derselbe", async () => {
+    await reset("ist", "SKR03");
+    const { createLeasedVehicle } = await import("../buchhaltung/leased-vehicles.ts");
+    await createLeasedVehicle(actor, {
+      ...{ name: "Leasingwagen", listPrice: 8_000_000, drive: "elektro", rate: 25, vat: true },
+      ...{ leaseStart: "2026-01-01", openingDate: null, leaseEnd: null, note: "" },
+    });
+    for (const monat of ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"])
+      await beleg(`${monat}-03`, 80_000, "Hafen Immobilien", "miete");
+    const pruefen = async () => {
+      const { basis, zeilen } = await auswertungen.planVorschlagen(2027, VORGABEN);
+      expect([basis?.von, ...kurz(zeilen).filter((z) => z.startsWith("raum"))]).toEqual(["2026-07-01", "raum – laufend 960000"]);
+    };
+    await pruefen();
+    await assets.bookDepreciation(actor, 2026, uhr.heute);
+    await pruefen();
+  });
+
   /** Buchung am Formular vorbei, für Herkünfte, die sonst nur aus einem Import oder einer Fremdwährung entstehen */
   async function buchung(
     date: string,
@@ -313,11 +349,7 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
     await reset("soll", "SKR03");
     uhr.heute = "2027-07-01";
     await beleg("2026-08-05", 60_000, "Hafen Immobilien", "miete");
-    await sql`insert into year_closings (year) values (2026)`;
-    const { bilanzEntwurf, bilanzFestschreiben } = await import("../gewinnermittlung/index.ts");
-    const einstieg = { year: 2027, kind: "wechsel" } as const;
-    const { stand } = await bilanzEntwurf(einstieg, uhr.heute);
-    await bilanzFestschreiben(actor, { ...einstieg, stand, balances: [], corrections: [], bestaetigt: true }, uhr.heute);
+    await wechselZurBilanz2027();
     await beleg("2027-03-05", 60_000, "Hafen Immobilien", "miete");
     const { basis, zeilen, andereGewinnermittlung } = await auswertungen.planVorschlagen(2028, VORGABEN);
     expect(basis).toEqual({ von: "2026-08-01", bis: "2027-06-30", art: "letzteMonate" });
