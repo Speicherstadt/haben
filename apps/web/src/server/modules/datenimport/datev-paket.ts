@@ -1,12 +1,13 @@
-import { DatevParseError, datevJournal, type DatevRcBuchung, type DatevRcFall, parseDatevBuchungsstapel, rcWomit } from "@haben/import";
+import { istReverseChargeIn, type ReverseChargeIn } from "@haben/core";
+import { DatevParseError, datevJournal, type DatevRcBuchung, parseDatevBuchungsstapel, rcWomit } from "@haben/import";
 import type { ExternalImport } from "./external-schema.ts";
 import { ExternalImportError } from "./external-validation.ts";
 
 /** Fall des § 13b je Buchung (externalId), je Schlüssel und je Automatikkonto, in dieser Reihenfolge; sonst gilt der Vorschlag */
 export interface RcFaelle {
-  buchungen?: Record<string, DatevRcFall>;
-  schluessel?: Record<string, DatevRcFall>;
-  konten?: Record<string, DatevRcFall>;
+  buchungen?: Record<string, ReverseChargeIn>;
+  schluessel?: Record<string, ReverseChargeIn>;
+  konten?: Record<string, ReverseChargeIn>;
 }
 
 export interface DatevPaket {
@@ -44,7 +45,7 @@ const gekuerzt = (probleme: readonly string[]) =>
 export function offeneRcFaelleAblehnen(rc: readonly DatevRcBuchung[]): void {
   const offen = rc.filter((b) => !b.fall);
   if (offen.length === 0) return;
-  const zeilen = offen.map((b) => `Buchung ${b.externalId}: § 13b mit ${rcWomit(b)}; EU (Kz 46/47) oder Drittland (Kz 84/85) mit --rc angeben.`);
+  const zeilen = offen.map((b) => `Buchung ${b.externalId}: § 13b mit ${rcWomit(b)}; eu (Kz 46/47), drittland oder bau (Kz 84/85) mit --rc angeben.`);
   throw new ExternalImportError(`Der Stapel legt nicht jeden Fall des § 13b nahe:\n${gekuerzt(zeilen)}`);
 }
 
@@ -59,13 +60,13 @@ function stapelLesen(bytes: Uint8Array) {
 
 /** `--rc` der Befehlszeile: je Schlüssel (`511=drittland`), je Automatikkonto (`konto:3125=drittland`) oder je Buchung (`2026/840=eu`) */
 export function rcAngaben(angaben: readonly string[]): RcFaelle {
-  const schluessel: Record<string, DatevRcFall> = {};
-  const buchungen: Record<string, DatevRcFall> = {};
-  const konten: Record<string, DatevRcFall> = {};
+  const schluessel: Record<string, ReverseChargeIn> = {};
+  const buchungen: Record<string, ReverseChargeIn> = {};
+  const konten: Record<string, ReverseChargeIn> = {};
   for (const angabe of angaben.flatMap((a) => a.split(","))) {
     const [ziel, fall] = angabe.trim().split("=");
-    if (!ziel || (fall !== "eu" && fall !== "drittland"))
-      throw new ExternalImportError(`--rc „${angabe}“: erwartet Schlüssel, konto:Konto oder Jahr/Buchung, dann =eu oder =drittland.`);
+    if (!ziel || !istReverseChargeIn(fall))
+      throw new ExternalImportError(`--rc „${angabe}“: erwartet Schlüssel, konto:Konto oder Jahr/Buchung, dann =eu, =drittland oder =bau.`);
     if (ziel.startsWith("konto:")) konten[ziel.slice(6)] = fall;
     else if (ziel.includes("/")) buchungen[ziel] = fall;
     else schluessel[ziel.replace(/^0+/, "")] = fall;

@@ -1,4 +1,5 @@
-import type { DatevRcBuchung, DatevRcFall, ExportPart } from "@haben/import";
+import { REVERSE_CHARGE_IN, type ReverseChargeIn } from "@haben/core";
+import type { DatevRcBuchung, ExportPart } from "@haben/import";
 import { and, eq, TransactionRollbackError } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -21,7 +22,7 @@ import { ExternalImportError } from "./external-validation.ts";
 /** Quellname im Journal, derselbe wie `--quelle` in docs/buchhaltungsbutler.md */
 export const BHB_QUELLE = "BuchhaltungsButler";
 
-export type BhbFaelle = Record<string, DatevRcFall>;
+export type BhbFaelle = Record<string, ReverseChargeIn>;
 
 /** Buchung nach § 13b; `gebucht`: steht schon im Journal, der Fall lässt sich nicht mehr ändern */
 export type BhbRcBuchung = DatevRcBuchung & { gebucht: boolean };
@@ -79,7 +80,7 @@ async function stapelMitFaellen(parts: ExportPart[], faelle: BhbFaelle) {
   return { paket, rc: rc.map((b) => ({ ...b, gebucht: gebucht.has(b.externalId) })) };
 }
 
-async function gebuchteFaelle(): Promise<Map<string, DatevRcFall>> {
+async function gebuchteFaelle(): Promise<Map<string, ReverseChargeIn>> {
   const x = schema.externalImports;
   const rows = await db
     .select({ externalId: x.externalId, payload: x.payload })
@@ -88,7 +89,7 @@ async function gebuchteFaelle(): Promise<Map<string, DatevRcFall>> {
   return new Map(
     rows.flatMap(({ externalId, payload }) => {
       const codes = new Set((payload.lines as { taxCode: string | null }[]).map((z) => z.taxCode));
-      const fall = codes.has("RC13bEU") ? "eu" : codes.has("RC13bDrittland") ? "drittland" : null;
+      const fall = (Object.keys(REVERSE_CHARGE_IN) as ReverseChargeIn[]).find((f) => codes.has(REVERSE_CHARGE_IN[f].code));
       return fall ? [[externalId, fall] as const] : [];
     }),
   );

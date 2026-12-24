@@ -144,7 +144,7 @@ it("verlangt den Fall des § 13b, wo der Stapel keinen nahelegt", async () => {
   const offen = ["18,00", "H", "1200", "4964", "94", "1703", "Software", "17032025"];
   const ohne = await datevVorschau([], "20251231", [offen]);
   expect(ohne.status).toBe(1);
-  expect(ohne.stderr).toContain("Buchung 2025/zeile-5: § 13b mit Schlüssel 94; EU (Kz 46/47) oder Drittland (Kz 84/85) mit --rc angeben.");
+  expect(ohne.stderr).toContain("Buchung 2025/zeile-5: § 13b mit Schlüssel 94; eu (Kz 46/47), drittland oder bau (Kz 84/85) mit --rc angeben.");
   const mit = await datevVorschau(["--rc", "94=eu"], "20251231", [offen]);
   expect(mit.status, mit.stderr).toBe(0);
 });

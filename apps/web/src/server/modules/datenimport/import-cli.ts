@@ -10,7 +10,7 @@ import { externalImportSchema, runExternalImport, validateExternalImport } from 
 
 const AUFRUF = `Aufruf: bun src/server/modules/datenimport/import-cli.ts --akteur migration:quelle [--anwenden]
   --paket bestand.json [--originale /pfad]
-  --datev EXTF_Buchungsstapel.csv --quelle Name [--kontenrahmen SKR03] [--rc 94=eu --rc konto:3125=drittland --rc 2026/840=eu]
+  --datev EXTF_Buchungsstapel.csv --quelle Name [--kontenrahmen SKR03] [--rc 94=eu --rc konto:3125=drittland --rc 2026/840=bau]
   § 13b: ohne --rc gilt der Vorschlag aus Schlüssel, Automatikkonto und Sachverhalt L+L`;
 
 /** Zur Kontrolle eines Stapels über mehrere Jahre, in dem Haben das Jahr aus der Reihenfolge der Zeilen nimmt */

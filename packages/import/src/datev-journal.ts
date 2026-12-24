@@ -1,11 +1,11 @@
-import { personenkontoRolle } from "@haben/core";
+import { personenkontoRolle, REVERSE_CHARGE_IN, type ReverseChargeIn } from "@haben/core";
 import { datevInfo } from "./buchhaltungsbutler/datev-info.ts";
 import type { Kontenrahmen } from "./datev-konten.ts";
 import type { DatevSteuersatz } from "./datev-automatikkonten.ts";
 import { stapelJeWirtschaftsjahr } from "./datev-mehrjahr.ts";
 import { datevZeilen } from "./datev-steuer.ts";
 import type { DatevBooking, DatevStack } from "./datev.ts";
-import { type DatevRcBuchung, datevRcBuchung, type DatevRcFall, rcFallMoeglich } from "./datev-rc.ts";
+import { type DatevRcBuchung, datevRcBuchung, rcGrundstueck } from "./datev-rc.ts";
 
 /*
  * Ein DATEV-Buchungsstapel als Buchungen fürs Journal (`kind: "journal"` des JSON-Eingangs, docs/belegimport.md): je Zeile
@@ -19,7 +19,7 @@ export interface DatevJournalOptionen {
    * Fall je Buchung (externalId), § 13b-Schlüssel (ohne führende Nullen) oder Automatikkonto, in dieser Reihenfolge; sonst
    * gilt der Vorschlag aus dem Stapel (datev-rc.ts).
    */
-  rc?: { buchungen?: Record<string, DatevRcFall>; schluessel?: Record<string, DatevRcFall>; konten?: Record<string, DatevRcFall> };
+  rc?: { buchungen?: Record<string, ReverseChargeIn>; schluessel?: Record<string, ReverseChargeIn>; konten?: Record<string, ReverseChargeIn> };
 }
 
 export interface DatevJournalZeile {
@@ -30,7 +30,7 @@ export interface DatevJournalZeile {
 }
 
 /** Steuerschlüssel des Journals (journal-kennzahlen.ts), die ein DATEV-Stapel ergibt */
-export type DatevSteuercode = "USt19" | "USt7" | "VSt19" | "VSt7" | "IGE19" | "IGE7" | "RC13bEU" | "RC13bDrittland";
+export type DatevSteuercode = "USt19" | "USt7" | "VSt19" | "VSt7" | "IGE19" | "IGE7" | (typeof REVERSE_CHARGE_IN)[ReverseChargeIn]["code"];
 
 export interface DatevJournalBuchung {
   kind: "journal";
@@ -88,8 +88,8 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
     // Bemessungsgrundlage des § 13b; mit Automatik auf beiden Seiten trägt jede Seite ihren eigenen Satz
     const rcKonto = zeilen.find((z) => z.satz?.art === "13b" && !z.steuer)?.account;
     const rc = rcKonto === undefined ? null : mitFall(datevRcBuchung(b, externalId, rcKonto), optionen.rc);
-    if (rc && !rcFallMoeglich(rc)) {
-      probleme.push(`${wo}: ${rcWomit(rc)} steht für einen anderen Tatbestand des § 13b als Kz 46/47 oder 84/85; den übernimmt der Import nicht.`);
+    if (rc && rcGrundstueck(rc)) {
+      probleme.push(`${wo}: ${rcWomit(rc)} steht für Umsätze nach dem Grunderwerbsteuergesetz (§ 13b Abs. 2 Nr. 3 UStG, Kz 73/74); die bucht Haben nicht.`);
       continue;
     }
     if (rc) rcBuchungen.push(rc);
@@ -142,11 +142,12 @@ function externalIdOf(b: DatevBooking, jahr: number): string {
   return guid ? guid : `${jahr}/zeile-${b.row}`;
 }
 
-function steuerschluessel(satz: DatevSteuersatz, fall: DatevRcFall | null | undefined): DatevSteuercode {
+function steuerschluessel(satz: DatevSteuersatz, fall: ReverseChargeIn | null | undefined): DatevSteuercode {
   // datev-steuerschluessel.ts kennt nur 19 und 7 %
   const voll = satz.rate === 1900;
   if (satz.art === "ust") return voll ? "USt19" : "USt7";
   if (satz.art === "vorsteuer") return voll ? "VSt19" : "VSt7";
   if (satz.art === "ige") return voll ? "IGE19" : "IGE7";
-  return fall === "eu" ? "RC13bEU" : "RC13bDrittland";
+  // Buchungen ohne Fall sind vorher ausgesondert
+  return REVERSE_CHARGE_IN[fall!].code;
 }
