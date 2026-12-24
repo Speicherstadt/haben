@@ -2,7 +2,7 @@
 .vertraege-karte { container-type: inline-size; }
 .vertraege-table :is(td.vertrag-naechster, td.vertrag-ende) { white-space: nowrap; }
 .vertraege-table .vertrag-jahr { color: var(--muted); font-size: 13px; font-weight: 400; }
-@container (min-width: 600px) {
+@container (min-width: 650px) {
   /* 12px mehr Abstand zum rechtsbündigen Betrag und vor dem Status (DESIGN.md, Status) */
   .vertraege-table :is(.vertrag-naechster, .vertrag-jahr, .vertrag-ende) { padding-left: 20px; }
   /* Gleich breite Spalten, damit beide Listen untereinander fluchten */
@@ -12,7 +12,7 @@
 .vertrag-ende .status { min-height: 38px; vertical-align: baseline; }
 /* In schmalen Karten (Handy, Tablet neben der Seitenleiste) je Vertrag drei Zeilen: links Name, Intervall und nächster
    Termin, rechts der Betrag je Monat, je Termin und das Ende. Eine Beschriftung steht nur, wo der Wert sie braucht */
-@container (max-width: 599px) {
+@container (max-width: 649px) {
   .vertraege-table, .vertraege-table :is(tbody, tfoot) { display: block; }
   .vertraege-table thead { display: none; }
   .vertraege-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: first baseline; padding: 8px 0; border-top: 1px solid var(--line); }
