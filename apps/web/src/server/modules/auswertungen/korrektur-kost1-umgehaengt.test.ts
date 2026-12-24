@@ -13,7 +13,7 @@ import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1 um (Postgres)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt } = kost1Korrektur(u);
+  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt } = kost1Korrektur(u);
 
   const NACHHER = { PV: 19_350, LEHRE: 1_900 };
   const JE_BETRIEB = { PV: [105_000, 19_350], LEHRE: [10_000, 1_900], zusammen: [115_000, 21_250] };
@@ -161,6 +161,72 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
       const tage = await u.sql`select distinct e.date::text as tag from journal_entries e join journal_lines l on l.entry_id = e.id
         where l.account in ${u.sql(Object.values(ACCOUNTS[u.kr].ust))}`;
       expect(tage.map(({ tag }) => tag)).toEqual(["2026-10-01"]);
+    },
+    60_000,
+  );
+
+  /** Tage, an denen Umsatzsteuer zu 19 % für LEHRE gebucht ist, fällig oder nicht */
+  async function tageLehre() {
+    const konten = [ACCOUNTS[u.kr].ust[1900], ACCOUNTS[u.kr].ustNichtFaellig[1900]];
+    const tage = await u.sql`select distinct e.date::text as tag from journal_entries e join journal_lines l on l.entry_id = e.id
+      where l.kost1 = 'LEHRE' and l.account in ${u.sql(konten)}`;
+    return tage.map(({ tag }) => tag);
+  }
+
+  it.each(FAELLE.filter((f) => f.versteuerung === "soll" && f.leistung))(
+    "$kontenrahmen: Rücklastschrift vor der Korrektur erfasst, aber später datiert: umgehängt wird am Tag der Korrektur",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, OHNE, SIEBEN]);
+      await zahle(id, 141_600, "2026-09-05");
+      const [zahlung] = await u.sql<{ id: string }[]>`select id from allocations where invoice_id = ${id}`;
+      await u.bank.reverseAllocation(actor, zahlung!.id, "2026-10-06");
+      await korrektur(id, NACHGETRAGEN);
+      expect(await tageLehre()).toEqual(["2026-09-10"]);
+    },
+    60_000,
+  );
+
+  it.each(FAELLE.filter((f) => f.versteuerung === "soll" && f.leistung))(
+    "$kontenrahmen: von zwei Korrekturen hängt jede nur an ihrem Tag um",
+    async (fall) => {
+      await firma(fall);
+      const gross: Position = { ...OHNE, netto: 100_000 };
+      const id = await rechnung([OHNE, gross, SIEBEN]);
+      await korrektur(id, [minus(OHNE), { ...OHNE, netto: 9_000, kost1: "PV" }]);
+      await beleg([minus(gross), { ...gross, kost1: "LEHRE" }, { ...SIEBEN, netto: -5_000 }], "2026-09-15", id);
+      expect(await tageLehre()).toEqual(["2026-09-15"]);
+    },
+    60_000,
+  );
+
+  // 1.000,00 €, davon 300,00 € angezahlt: Es bleiben 420,00 € ohne Kostenstelle und 280,00 € PV. Statt 300,00 € ohne Kostenstelle
+  // berechnet die Korrektur 290,01 € bei LEHRE (55,10 €); ohne bleiben 79,80 € plus 57,00 € der Anzahlung minus 57,00 €
+  it.each(FAELLE.filter((f) => f.leistung).flatMap((fall) => (["einzelunternehmen", "gmbh"] as const).map((rechtsform) => ({ ...fall, rechtsform }))))(
+    "$kontenrahmen/$versteuerung, $rechtsform: Korrektur einer Schlussrechnung nach Anzahlung",
+    async (fall) => {
+      await firma(fall);
+      await u.sql`update company set rechtsform = ${fall.rechtsform}, mehrere_betriebe = false`;
+      const anzahlung = await beleg([{ netto: 30_000, satz: 1900 }], "2026-09-01", undefined, {
+        variant: "abschlag",
+        advanceType: "anzahlung",
+        serviceFrom: null,
+      });
+      await zahle(anzahlung, 35_700, "2026-09-05");
+      const leistung = { serviceFrom: "2026-09-08" };
+      const positionen: Position[] = [
+        { netto: 60_000, satz: 1900 },
+        { netto: 40_000, satz: 1900, kost1: "PV" },
+      ];
+      const schluss = await beleg(positionen, "2026-09-08", undefined, { ...leistung, variant: "schluss", deducts: [anzahlung] });
+      const umgehaengt: Position[] = [
+        { netto: -30_000, satz: 1900 },
+        { netto: 29_001, satz: 1900, kost1: "LEHRE" },
+      ];
+      await beleg(umgehaengt, "2026-09-10", schluss, leistung);
+      const { faellig, nichtFaellig } = await steuer();
+      const zusammen = (kost1: string) => (faellig[kost1] ?? 0) + (nichtFaellig[kost1] ?? 0);
+      expect({ ohne: zusammen("ohne"), PV: zusammen("PV"), LEHRE: zusammen("LEHRE") }).toEqual({ ohne: 7_980, PV: 5_320, LEHRE: 5_510 });
     },
     60_000,
   );

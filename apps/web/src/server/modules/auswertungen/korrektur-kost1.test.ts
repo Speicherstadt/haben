@@ -321,7 +321,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
       const ersetzt = await rechnung();
       await zahle(ersetzt, 59_500, "2026-09-05");
       await u.invoices.cancelInvoice("test-user", ersetzt, "2026-09-06");
-      const id = await beleg([PV, LEHRE], "2026-09-07", undefined, ersetzt);
+      const id = await beleg([PV, LEHRE], "2026-09-07", undefined, { replacesInvoiceId: ersetzt });
       await verrechne(id, await korrektur(id), 11_900);
       await zahle(id, 59_500, "2026-10-05");
       expect(await steuer()).toEqual(NUR_PV);

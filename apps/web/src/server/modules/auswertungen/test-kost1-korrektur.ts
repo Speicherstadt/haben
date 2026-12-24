@@ -56,12 +56,14 @@ export function kost1Korrektur(u: Umgebung) {
     await setzeFirma(u, { kontenrahmen, versteuerung });
   }
 
-  async function beleg(positionen: Position[], issueDate: string, correctsId?: string, replacesInvoiceId?: string): Promise<string> {
+  /** Weitere Angaben am Entwurf, etwa eine ersetzte Rechnung oder die abgezogenen Anzahlungen */
+  type Angaben = Partial<Parameters<typeof u.invoices.createDraft>[1]>;
+
+  async function beleg(positionen: Position[], issueDate: string, correctsId?: string, angaben: Angaben = {}): Promise<string> {
     const draft = await u.invoices.createDraft(
       actor,
       {
         contactId: u.contactId,
-        ...(replacesInvoiceId ? { replacesInvoiceId } : {}),
         issueDate,
         serviceFrom: einstellung.leistung,
         serviceTo: null,
@@ -76,6 +78,7 @@ export function kost1Korrektur(u: Umgebung) {
           taxRate: p.satz,
           kost1Id: p.kost1 ? kost1Id.get(p.kost1)! : null,
         })),
+        ...angaben,
       },
       correctsId ? { kind: "korrektur", correctsId } : {},
     );
