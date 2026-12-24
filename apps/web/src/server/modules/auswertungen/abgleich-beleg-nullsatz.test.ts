@@ -140,7 +140,9 @@ describe.skipIf(!testDatabaseUrl)("Abgleich Rechnung gegen Buchung zu 0 % (Postg
 
     // Eine Umbuchung, die auf den Forderungen doch einen Betrag bucht, ist keine mehr
     await verfaelsche((tx) => tx`update journal_lines set debit = 10000 where entry_id = ${umbuchung} and tax_code = 'USt0'`);
-    expect(await genannt("beleg"), "Umbuchung mit Betrag auf den Forderungen").toContainEqual([NETTO, -10_000, 150_000]);
+    expect(await genannt("beleg"), "Umbuchung mit Betrag im Soll der Forderungen").toContainEqual([NETTO, -10_000, 150_000]);
+    await verfaelsche((tx) => tx`update journal_lines set debit = 0, credit = 10000 where entry_id = ${umbuchung} and tax_code = 'USt0'`);
+    expect(await genannt("beleg"), "Umbuchung mit Betrag im Haben der Forderungen").toContainEqual([NETTO, 10_000, 150_000]);
   });
 
   it.each(["SKR03", "SKR04"] as const)("%s: meldet die Buchung einer stornierten Rechnung nur zu 0 % ohne ihre Beträge", async (kontenrahmen) => {

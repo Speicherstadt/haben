@@ -28,8 +28,8 @@ export interface BelegZeile {
  * Reine Umbuchung zwischen „Umsatzsteuer“ und „nicht fällig“: Steuer, die eine Korrektur erst mit der Rückzahlung mindert
  * (#853, advance-vat.ts), keine Buchung der Rechnung selbst. Den Anteil ohne Steuer meldet darin eine Zeile auf den
  * Forderungen ohne Betrag, nur mit Bemessungsgrundlage (istZahlungsanteil, #3908); bei einer Minderung nur zu 0 % ist sie die
- * einzige. Die Buchung der Rechnung selbst trägt nie eine Bemessungsgrundlage: Fehlen ihr die Beträge oder die Zeilen, ist sie
- * verfälscht und wird verglichen.
+ * einzige. Die Buchung der Rechnung selbst trägt nie eine Bemessungsgrundlage: Stehen ihre Forderung und ihre Erlöse ohne
+ * Betrag da oder fehlen alle Zeilen, ist sie verfälscht und wird verglichen.
  */
 function reineSteuerumbuchung(
   zeilen: readonly { account: string; debit: Cents; credit: Cents; basis: Cents | null }[],
