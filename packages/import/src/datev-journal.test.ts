@@ -13,6 +13,8 @@ interface Zeile {
   bu?: string;
   datum?: string;
   nummer?: string;
+  gegenpartei?: string;
+  sachverhalt?: string;
 }
 
 function stapel(zeilen: Zeile[], skr = "03"): ReturnType<typeof parseDatevBuchungsstapel> {
@@ -41,6 +43,9 @@ function stapel(zeilen: Zeile[], skr = "03"): ReturnType<typeof parseDatevBuchun
     "Buchungstext",
     "Beleginfo - Art 1",
     "Beleginfo - Inhalt 1",
+    "Beleginfo - Art 2",
+    "Beleginfo - Inhalt 2",
+    "Sachverhalt L+L",
   ];
   const rows = zeilen.map((z) => [
     z.betrag,
@@ -53,6 +58,9 @@ function stapel(zeilen: Zeile[], skr = "03"): ReturnType<typeof parseDatevBuchun
     "Text",
     z.nummer ? "Buchungsnummer" : "",
     z.nummer ?? "",
+    z.gegenpartei ? "Gegenpartei" : "",
+    z.gegenpartei ?? "",
+    z.sachverhalt ?? "",
   ]);
   const text = [kopf, titel, ...rows].map((r) => r.map((f) => `"${f}"`).join(";")).join("\r\n");
   return parseDatevBuchungsstapel(new TextEncoder().encode(text));
@@ -86,25 +94,57 @@ describe("DATEV-Buchungsstapel als Journal", () => {
     expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz81: 100_000, tax81: 19_000 });
   });
 
-  it("§ 13b nur mit angegebenem Fall, je Schlüssel oder je Buchung", () => {
+  it.each([
+    ["506", undefined, "eu"],
+    ["507", undefined, "eu"],
+    ["0506", undefined, "eu"],
+    ["511", undefined, "drittland"],
+    ["512", undefined, "drittland"],
+    ["5511", undefined, "drittland"],
+    ["94", "7", "eu"],
+    ["91", "7", "eu"],
+    ["94", "3", null],
+    ["94", undefined, null],
+    ["501", "7", null],
+    ["502", undefined, null],
+  ])("schlägt den Fall des § 13b vor: Schlüssel %s, Sachverhalt %s → %s", (bu, sachverhalt, vorschlag) => {
+    const j = datevJournal(stapel([{ betrag: "100,00", konto: "1200", gegen: "4964", bu, sachverhalt, nummer: "1", gegenpartei: "Cloudwerk" }]), {
+      kontenrahmen: "SKR03",
+    });
+    expect(j.probleme).toEqual([]);
+    expect(j.rc).toEqual([expect.objectContaining({ externalId: "2025/1", amount: 10_000, gegenpartei: "Cloudwerk", vorschlag, fall: vorschlag })]);
+    // Offen heißt: noch keine Buchung
+    expect(j.entries).toHaveLength(vorschlag ? 1 : 0);
+  });
+
+  it("eine Angabe je Buchung geht vor der je Schlüssel und beide vor dem Vorschlag", () => {
     const s = stapel([
       { betrag: "100,00", konto: "1200", gegen: "4964", bu: "511", nummer: "1" },
       { betrag: "50,00", konto: "1200", gegen: "4964", bu: "94", nummer: "2" },
-    ]);
-    expect(datevJournal(s, { kontenrahmen: "SKR03" }).probleme).toEqual([
-      expect.stringMatching(/^Buchung 2025\/1 \(Zeile 3\): § 13b mit Schlüssel 511/),
-      expect.stringMatching(/^Buchung 2025\/2 \(Zeile 4\): § 13b mit Schlüssel 94/),
     ]);
     const j = datevJournal(s, { kontenrahmen: "SKR03", rc: { schluessel: { "511": "eu", "94": "eu" }, buchungen: { "2025/2": "drittland" } } });
     expect(j.probleme).toEqual([]);
     expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz46: 10_000, kz47: 1_900, kz84: 5_000, kz85: 950, kz67: 2_850 });
   });
 
-  it("§ 13b über ein Automatikkonto ohne Schlüssel: Fall je Konto", () => {
-    const s = stapel([{ betrag: "100,00", konto: "1200", gegen: "3125", nummer: "3" }]);
-    expect(datevJournal(s, { kontenrahmen: "SKR03" }).probleme).toEqual([expect.stringContaining("§ 13b mit Automatikkonto 3125")]);
-    const j = datevJournal(s, { kontenrahmen: "SKR03", rc: { konten: { "3125": "drittland" } } });
-    expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz84: 10_000, kz85: 1_900, kz67: 1_900 });
+  it.each([
+    ["SKR03", "03", "1200", "3125"],
+    ["SKR04", "04", "1800", "5925"],
+  ] as const)("§ 13b über ein Automatikkonto ohne Schlüssel (%s)", (kontenrahmen, skr, bank, konto) => {
+    const s = stapel([{ betrag: "100,00", konto: bank, gegen: konto, nummer: "3" }], skr);
+    const j = datevJournal(s, { kontenrahmen });
+    expect(j.rc).toMatchObject([{ womit: { art: "konto", wert: konto }, vorschlag: "drittland" }]);
+    expect(kennzahlenAusJournal(kontenrahmen, "soll", zeilenOhneNull(j))).toMatchObject({ kz84: 10_000, kz85: 1_900, kz67: 1_900 });
+    const eu = datevJournal(s, { kontenrahmen, rc: { konten: { [konto]: "eu" } } });
+    expect(kennzahlenAusJournal(kontenrahmen, "soll", zeilenOhneNull(eu))).toMatchObject({ kz46: 10_000, kz47: 1_900 });
+  });
+
+  // Etwa Umsätze nach dem Grunderwerbsteuergesetz (Kz 73/74): als EU oder Drittland stünden sie in der falschen Kennzahl
+  it.each(["516", "521", "522", "526"])("lehnt Schlüssel %s für einen anderen Tatbestand des § 13b ab, auch mit Angabe", (bu) => {
+    const s = stapel([{ betrag: "100,00", konto: "1200", gegen: "4964", bu, nummer: "1" }]);
+    const j = datevJournal(s, { kontenrahmen: "SKR03", rc: { schluessel: { [bu]: "drittland" } } });
+    expect(j.entries).toEqual([]);
+    expect(j.probleme).toEqual([expect.stringContaining(`Buchung 2025/1 (Zeile 3): Schlüssel ${bu} steht für einen anderen Tatbestand des § 13b`)]);
   });
 
   // Umbuchung zwischen zwei Erlöskonten mit Automatik (8400 mit 19 %, 8300 mit 7 %): DATEV teilt auf beiden Seiten ab, jede
