@@ -106,7 +106,9 @@ describe.skipIf(!testDatabaseUrl)("Review #2360: Ausbuchen nach Korrektur, Randf
       const [a, b] = await beide;
       const [f, w] = reihenfolge === "festschreiben zuerst" ? [a, b] : [b, a];
       expect(w.status).toBe("fulfilled");
-      expect(f.status).toBe(reihenfolge === "festschreiben zuerst" ? "fulfilled" : "rejected");
+      // Mit Grund: Auch eine Verklemmung lehnt ab, dann hätte das Festschreiben die Rechnung zu spät gesperrt
+      if (reihenfolge === "festschreiben zuerst") expect(f.status).toBe("fulfilled");
+      else expect(f).toMatchObject({ status: "rejected", reason: { message: expect.stringContaining("als Skonto oder Forderungsausfall ausgebucht") } });
       expect(await gebuchteAnteile(u, r.id).then((x) => x.amount)).toBe(reihenfolge === "festschreiben zuerst" ? 10_710 : 11_900);
       await pruefeInvarianten(u, r.id);
     },

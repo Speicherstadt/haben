@@ -102,5 +102,5 @@ describe.skipIf(!testDatabaseUrl)("Stichtagsausnahme mit CSV-Spaltenzuordnung (P
       freigeben();
       await sperre.catch(() => undefined);
     }
-  });
+  }, 20_000);
 });

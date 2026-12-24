@@ -220,6 +220,41 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung zweier Belege ohne Zahlung (Postg
     expect(await verrechnung.openAmount(rechnung)).toBe(5_900);
   }, 30_000);
 
+  it.each(["Rechnung", "Gutschrift"])(
+    "sperrt jeden der beiden Belege (%s): eine gleichzeitige Verrechnung mit einem dritten Beleg überzahlt den Rest nicht",
+    async (seite) => {
+      await firma();
+      const rechnung = await beleg("2026-08-10", 10_000, 1_900); // 119,00 EUR
+      const gutschrift = await beleg("2026-08-12", -10_000, -1_900); // -119,00 EUR
+      // Die andere Transaktion verrechnet nur diesen einen Beleg, mit einem dritten; den zweiten hält sie nicht
+      const [gehalten, vorzeichen] = seite === "Rechnung" ? ([rechnung, -1] as const) : ([gutschrift, 1] as const);
+      const dritter = await beleg("2026-08-11", vorzeichen * 10_000, vorzeichen * 1_900);
+      const { abgelehnt } = await sql.begin(async (tx) => {
+        const [sperre] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid from documents where id = ${gehalten} for update`;
+        const abgelehnt = expect(
+          verrechnung.settleDocuments(actor, {
+            documentId: rechnung,
+            counterDocumentId: gutschrift,
+            amount: 10_000,
+            date: "2026-08-12",
+            note: "Gutschrift",
+          }),
+        ).rejects.toThrow(/Mehr als 59,00\s€ lassen sich nicht verrechnen/);
+        const wartende = () => sql`select pid from pg_stat_activity where ${sperre!.pid} = any(pg_blocking_pids(pid))`;
+        await expect.poll(wartende, { timeout: 5000 }).toHaveLength(1);
+        await tx`select set_config('haben.actor', ${actor}, true)`;
+        const settlementId = randomUUID();
+        await tx`insert into document_settlements (document_id, counter_document_id, settlement_id, date, amount, note, created_by)
+                 values (${gehalten}, ${dritter}, ${settlementId}, '2026-08-12', ${vorzeichen * 6000}, 'Parallel', ${actor}),
+                        (${dritter}, ${gehalten}, ${settlementId}, '2026-08-12', ${vorzeichen * -6000}, 'Parallel', ${actor})`;
+        return { abgelehnt };
+      });
+      await abgelehnt;
+      expect(await verrechnung.openAmount(gehalten)).toBe(vorzeichen * -5_900);
+    },
+    30_000,
+  );
+
   it("verrechnet keine Belege verschiedener Lieferanten", async () => {
     await firma();
     const rechnung = await beleg("2026-09-10", 10_000, 1_900);
