@@ -263,25 +263,66 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       expect(await jahr(2026)).toEqual({ gewinn: 5_950, ustJeMonat: [[11, 950]] });
     });
 
-    /* Von diesen Umbuchungen kennt die EÜR nur eine Seite. Es fließt kein Geld, also bleibt es bei den 59,50 € aus der Zahlung. */
+    /*
+     * Aufzuteilende Vorsteuer (SKR03 1566, SKR04 1416) hat keine Zeile in der EÜR, erst die Umbuchung bringt den abziehbaren Teil hinein.
+     * Gezahlt sind 119,00 €, alles Betriebsausgabe (§ 11 Abs. 2 Satz 1 EStG), gleich, wie die Kanzlei die 19,00 € aufteilt.
+     */
+    it.each([
+      ["voll abziehbar", 1_900],
+      ["zu 10,00 € abziehbar, 9,00 € Aufwand", 1_000],
+    ])("Aufzuteilende Vorsteuer aus einem bezahlten Einkauf (%s): Ausgabe bleibt 119,00 €", async (_, abziehbar) => {
+      await reset(kr, mode);
+      const aufzuteilen = kr === "SKR03" ? "1566" : "1416";
+      await importieren(kr, [
+        buchung("einkauf", "2026-05-04", [
+          { account: a.nebenkostenGeldverkehr, debit: 10_000, credit: 0 },
+          { account: aufzuteilen, debit: 1_900, credit: 0 },
+          { account: a.bank, debit: 0, credit: 11_900 },
+        ]),
+        buchung("abziehbar", "2026-12-31", satz(a.vorsteuer[1900], aufzuteilen, abziehbar)),
+        ...(abziehbar < 1_900 ? [buchung("nicht-abziehbar", "2026-12-31", satz(a.nebenkostenGeldverkehr, aufzuteilen, 1_900 - abziehbar))] : []),
+      ]);
+      expect((await jahr(2026)).gewinn).toBe(-11_900);
+    });
+
+    it("Unrichtig ausgewiesene Steuer (Kz 69) umgebucht und dem Kunden erstattet: Es bleiben 100,00 €", async () => {
+      await reset(kr, mode);
+      const kz69 = kr === "SKR03" ? "1783" : "3851";
+      await importieren(kr, [
+        buchung("verkauf", "2026-05-04", [
+          { account: a.bank, debit: 11_900, credit: 0 },
+          { account: a.erloese[1900], debit: 0, credit: 10_000 },
+          { account: a.ust[1900], debit: 0, credit: 1_900 },
+        ]),
+        buchung("umbuchung", "2026-06-30", satz(a.ust[1900], kz69, 1_900)),
+        buchung("erstattung", "2026-07-15", satz(kz69, a.bank, 1_900)),
+      ]);
+      expect(await jahr(2026)).toEqual({
+        gewinn: 10_000,
+        ustJeMonat: [
+          [5, 1_900],
+          [6, -1_900],
+        ],
+      });
+    });
+
+    /* Es fließt kein Geld, also zählt auch keine Seite allein. */
     it.each(
       kr === "SKR03"
         ? [
-            ["nicht fällig auf unrichtig ausgewiesen (Kz 69)", nichtFaellig, "1783"],
-            ["Umsatzsteuer 19 % auf unrichtig ausgewiesen (Kz 69)", "1776", "1783"],
+            ["Nicht fällige auf unrichtig ausgewiesene Steuer (Kz 69)", nichtFaellig, "1783"],
             ["Berichtigung nach § 15a UStG", "1556", "1576"],
-            ["aufzuteilende Vorsteuer", "1560", "1576"],
+            ["Berichtigung nach § 15a UStG aus Vorsteuer nach § 13b", "1577", "1557"],
           ]
         : [
-            ["nicht fällig auf unrichtig ausgewiesen (Kz 69)", nichtFaellig, "3851"],
-            ["Umsatzsteuer 19 % auf unrichtig ausgewiesen (Kz 69)", "3806", "3851"],
+            ["Nicht fällige auf unrichtig ausgewiesene Steuer (Kz 69)", nichtFaellig, "3851"],
             ["Berichtigung nach § 15a UStG", "1396", "1406"],
-            ["aufzuteilende Vorsteuer", "1410", "1406"],
+            ["Berichtigung nach § 15a UStG aus Vorsteuer nach § 13b", "1407", "1397"],
           ],
     )("%s: Die Umbuchung ändert den Gewinn nicht", async (_, soll, haben) => {
       await reset(kr, mode);
-      await importieren(kr, [rechnungMitSteuerAuf(nichtFaellig), rate("zahlung", "2026-11-02"), buchung("steuer", "2026-12-31", satz(soll, haben, 950))]);
-      expect(await jahr(2026)).toEqual({ gewinn: 5_950, ustJeMonat: [[11, 950]] });
+      await importieren(kr, [buchung("steuer", "2026-12-31", satz(soll, haben, 1_900))]);
+      expect((await jahr(2026)).gewinn).toBe(0);
     });
 
     it("BWA (Form 43) und ihr Kontennachweis nennen die Steuer einmal", async () => {

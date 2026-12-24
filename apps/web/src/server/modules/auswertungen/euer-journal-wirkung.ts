@@ -1,10 +1,10 @@
 import {
   ACCOUNTS,
   euerAusZeilen,
+  euerZuordnung,
   isExternalSettlementPayment,
   istAusbuchung,
   istDatevSteuerkonto,
-  istEuerSteueranteil,
   istUstAufrechnung,
   istUstVerrechnung,
   kontenAnteilig,
@@ -38,22 +38,21 @@ export interface Ziel {
 }
 
 /**
- * Umbuchung zwischen Umsatz- und Vorsteuerkonten eines importierten Journals, von der die EÜR nur eine Seite kennt, etwa von
- * „Umsatzsteuer 19 %“ auf „unrichtig ausgewiesen“ (SKR03 1783, SKR04 3851). Kennt sie beide, heben sie sich ohnehin auf.
+ * Ob in einer importierten Buchung jedes Umsatz- und Vorsteuerkonto zählt, auch ohne Geldkonto: Die Steuer eines Verkaufs über
+ * Geldtransit gehört zur Einnahme, und bei der Umbuchung von „nicht fällig“ (SKR03 1760, SKR04 3810) auf „Umsatzsteuer 19 %“ (1776,
+ * 3806) heben sich beide Seiten auf, denn die Steuer steht schon mit der Zahlung in der EÜR (§ 11 Abs. 1 Satz 1 EStG, Anleitung zur
+ * Anlage EÜR 2026, Zeile 17). Ausgenommen sind Umbuchungen zwischen Steuerkonten, von denen eines keine Zeile in der EÜR hat, etwa
+ * aufzuteilende Vorsteuer (1566, 1416) auf Vorsteuer: Dort bringt erst die Umbuchung die Steuer in die EÜR.
  */
-const istEinseitigeSteuerumbuchung = ({ sourceType, kontenrahmen: kr, zeilen }: Buchung): boolean =>
-  sourceType === "import" &&
-  zeilen.every((z) => istDatevSteuerkonto(kr, z.account)) &&
-  zeilen.reduce((saldo, z) => saldo + (istEuerSteueranteil(kr, z, "importZahlung") ? z.debit - z.credit : 0), 0) !== 0;
+const jedesSteuerkontoZaehlt = ({ kontenrahmen: kr, zeilen }: Buchung): boolean =>
+  !zeilen.every((z) => istDatevSteuerkonto(kr, z.account)) || zeilen.every((z) => euerZuordnung(kr, z.account, "importZahlung", false, z.taxCode) !== null);
 
 /**
  * Herkunft einer Buchung in der EÜR: Pauschale, Anlage (auch ein Beleg der Kategorie Anlage ohne offenen Posten, etwa privat
- * bezahlt; sein GWG-Konto ist Anlagevermögen, #1397), Zahlung auf ein Darlehen für Anlagevermögen oder sonst. In einer importierten
- * Buchung zählen alle Steuerkonten, auch ohne Geldkonto: Die Steuer eines Verkaufs über Geldtransit gehört zur Einnahme, und bei
- * der Umbuchung von „nicht fällig“ (SKR03 1760, SKR04 3810) auf „Umsatzsteuer 19 %“ (1776, 3806) heben sich beide Seiten auf.
+ * bezahlt; sein GWG-Konto ist Anlagevermögen, #1397), Zahlung auf ein Darlehen für Anlagevermögen oder sonst
  */
 const herkunftVon = (b: Buchung, ziel: Ziel | undefined, anlageDarlehen: ReadonlySet<string>, anlagen: ReadonlySet<string>): EuerHerkunft => {
-  if (b.sourceType === "import") return "importZahlung";
+  if (b.sourceType === "import" && jedesSteuerkontoZaehlt(b)) return "importZahlung";
   if (b.sourceType === "allocation" && (ziel?.kategorie === "kartenCashback" || ziel?.kategorie === "sonstigeErtraege")) return ziel.kategorie;
   if (b.sourceType === "pauschaleArbeitszimmer" || b.sourceType === "pauschale") return b.sourceType;
   if (b.sourceType === "asset" || b.sourceType === "fahrzeug") return "asset";
@@ -299,8 +298,6 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   // Umbuchung der Steuersalden auf die Verrechnungskonten, etwa im Abschluss der Kanzlei (#2647): Es fließt kein Geld
   // (§ 11 EStG). Hier und nicht in euerAusZeilen: Der Anteil einer Zahlung an einer Verbindlichkeit auf 1780 sähe genauso aus.
   if (istUstVerrechnung(kr, b.zeilen) && !istUstAufrechnung(kr, b.zeilen)) return summe;
-  // Auch hier fließt kein Geld: Die Steuer steht schon mit der Zahlung in der EÜR (Anleitung zur Anlage EÜR 2026, Zeile 17)
-  if (istEinseitigeSteuerumbuchung(b)) return summe;
   // Der bestätigte Zahlungsbezug gilt auch über Geldtransit oder ein Privatkonto für beide Seiten der Steuerumbuchung.
   const herkunft = importAnteil ? "importZahlung" : herkunftVon(b, ziel, l.anlageDarlehen, l.anlagen);
   // Eigene Zeilen der Buchung (Kursdifferenz, Umbuchung der Umsatzsteuer, die sich aufhebt) nach ihren Konten
