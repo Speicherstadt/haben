@@ -81,6 +81,7 @@ async function auswahl(gewaehlt: number[]): Promise<JournalAuswahl> {
     eingaben: [jahre, dateien.map((d) => d.sha256)],
     ausArchiv: true,
     vortragWeglassen: (b) => traegtVor.has(jahrVon(b.date)),
+    vorjahrImArchiv: (b) => ungebucht.includes(jahrVon(b.date) - 1),
     hinweise: (pakete) => [...ohneVorjahr(company, jahre.at(-1)!, ungebucht), ...hinweise(company, pakete, jahrVon)],
   };
 }

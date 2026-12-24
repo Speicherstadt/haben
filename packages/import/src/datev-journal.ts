@@ -35,6 +35,8 @@ export interface DatevJournalOptionen {
   archivdatei?: { datei: string; sha256: string };
   /** Ob der Saldenvortrag wegbleibt, weil Haben selbst vorträgt; sonst ist er ein Problem */
   vortragWeglassen?: (b: DatevBooking) => boolean;
+  /** Ob das Vorjahr ungebucht im Archiv liegt: Dazugewählt trägt Haben daraus vor, eine Eröffnung sperrte es */
+  vorjahrImArchiv?: (b: DatevBooking) => boolean;
 }
 
 export interface DatevJournalZeile {
@@ -92,7 +94,9 @@ export function datevJournal(stack: DatevStack, optionen: DatevJournalOptionen):
     if (vortrag && optionen.vortragWeglassen?.(b)) journal.ausgelassen.push({ art: "vortrag", buchung: b });
     else if (b.amount === 0 && optionen.ausArchiv) journal.ausgelassen.push({ art: "betrag0", buchung: b });
     else {
-      const ergebnis = vortrag ? VORTRAG : eineBuchung(b, stack.header.accountLength, { externalId, original: originale.get(b), kennungen, optionen });
+      const ergebnis = vortrag
+        ? vortragHindernis(optionen.vorjahrImArchiv?.(b) ?? false)
+        : eineBuchung(b, stack.header.accountLength, { externalId, original: originale.get(b), kennungen, optionen });
       if ("grund" in ergebnis) journal.probleme.push(problemZu(b, externalId, ergebnis.grund, ergebnis.abhilfe));
       else {
         if (ergebnis.rc) journal.rc.push(ergebnis.rc);
@@ -117,10 +121,12 @@ const NUR_ARCHIV = "Lass dieses Jahr im Archiv und buche erst die Jahre danach."
 /** Einen archivierten Stapel ersetzt kein neuer Export: Das Archiv lehnt überschneidende Zeiträume ab */
 const neuExportieren = (ausArchiv: boolean, rat: string) => (ausArchiv ? NUR_ARCHIV : rat);
 
-const VORTRAG: Hindernis = {
+const vortragHindernis = (vorjahrImArchiv: boolean): Hindernis => ({
   grund: "Saldenvortrag; den bucht die Eröffnung in Haben.",
-  abhilfe: "Buche die Anfangsbestände zuerst unter Buchungen mit „Buchung erfassen › Eröffnungsbuchung“, in den Folgejahren trägt Haben selbst vor.",
-};
+  abhilfe: vorjahrImArchiv
+    ? "Wähle das Vorjahr dazu, es liegt schon im Archiv; dann trägt Haben die Bestände selbst vor."
+    : "Buche die Anfangsbestände zuerst unter Buchungen mit „Buchung erfassen › Eröffnungsbuchung“, in den Folgejahren trägt Haben selbst vor.",
+});
 
 /** Eine Zeile des Stapels als Buchung; ohne `entry`, solange der Fall des § 13b offen ist */
 function eineBuchung(
