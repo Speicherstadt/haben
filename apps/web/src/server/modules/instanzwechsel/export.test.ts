@@ -31,7 +31,9 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate company, einrichtung, mail_settings, bankverbindungen, contacts, contact_persons, text_blocks, articles, units, own_accounts,
+    await leeren(
+      sql,
+    )`truncate company, einrichtung, mail_settings, bankverbindungen, contacts, contact_versions, contact_persons, text_blocks, articles, units, own_accounts,
       beleg_layouts, letterhead_profiles, custom_fonts, quote_default_attachments, custom_pages, procedure_details cascade`;
   });
 
@@ -79,7 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     await testinstanz();
     const export_ = await datei();
 
-    expect(export_).toMatchObject({ format: "haben-einstellungen", version: 41, exportedAt: "2026-12-20T10:00:00.000Z" });
+    expect(export_).toMatchObject({ format: "haben-einstellungen", version: 42, exportedAt: "2026-12-20T10:00:00.000Z" });
     expect(export_.company).toMatchObject({
       name: "Muster Design",
       steuernummer: "231/815/08150",

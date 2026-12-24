@@ -19,7 +19,7 @@ Hier steht je Tabelle ihr Zweck und ihr Schutz. Die Spalten stehen in `apps/web/
 | gesperrt ab Festschreibung | `UPDATE` und `DELETE` abgelehnt, sobald `locked_at` gesetzt ist; versiegelt | `journal_entries`, `invoices`, `documents`, `vat_returns`, `quotes`, `payslips` |
 | gesperrt mit … | Abhängige Zeilen: Einfügen, Ändern und Löschen abgelehnt, wenn der Kopf festgeschrieben ist; Teil seines Siegels | `journal_lines`, `invoice_lines`, `invoice_taxes`, `document_amounts`, `document_splits` |
 | nur anhängen | `UPDATE` und `DELETE` immer abgelehnt; Korrektur per Gegenzeile; manche mit eigenem Siegel | `audit_log`, `seals`, `bank_transactions`, `allocations`, `cash_entries`, `vat_return_submissions` |
-| versioniert, nicht löschbar | Löschen abgelehnt, jede Änderung als neue Version | `contacts` mit `contact_versions` |
+| versioniert | jede Änderung als neue Version; löschbar, solange nichts darauf verweist (Fremdschlüssel), die Versionen bleiben | `contacts` mit `contact_versions` |
 | teilweise fest | Einzelne Spalten ab einem Ereignis fest | `company` (Kontenrahmen, Versteuerung, Rechtsform ab der ersten Buchung; Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss), `assets` (ab der ersten AfA), Nummernkreise (Zähler darf nicht sinken) |
 | Audit | Änderbar, jede Änderung im Audit-Log | Einstellungen, Artikel, Vorlagen |
 | ohne Audit | Abgeleitete Daten oder Zugangsdaten | Sitzungen, Protokolle der API-Aufrufe |
@@ -35,12 +35,12 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `kleinunternehmer_changes` | [Kleinunternehmer-Verlauf](architektur.md#firmendaten-und-steuerstatus) mit Stand, Tag der Umstellung oder angegebenem Tag und Kettenposition der Firmendaten | nur anhängen über den Trigger auf `company`, Audit, kein `TRUNCATE` |
 | `einrichtung` | [Fragen zur Einrichtung](einrichtung.md#fragen-zur-einrichtung): ausgeblendete Menüpunkte (Pfad) und Funktionen, wann die Fragen zuletzt durchgegangen sind und ob Rechtsform oder Kleinunternehmer mit „weiß ich nicht“ offen sind | Audit, kein `TRUNCATE` |
 | `elster_certificates` | ELSTER-Zertifikatsdatei, verschlüsselt | Audit ohne Chiffrat und PIN |
-| `contacts` | Kunden und Lieferanten, mit Herkunft aus Lexoffice und externer Referenz eines Dienstes (`external_source`, `external_id`, zusammen eindeutig) | nicht löschbar, versioniert, Audit |
-| `contact_versions` | Stand eines Kontakts je Version | nur anhängen, Audit |
+| `contacts` | Kunden und Lieferanten, mit Herkunft aus Lexoffice und externer Referenz eines Dienstes (`external_source`, `external_id`, zusammen eindeutig) | versioniert, löschbar, solange nichts darauf verweist, Audit, kein `TRUNCATE` |
+| `contact_versions` | Stand eines Kontakts je Version, auch nach dessen Löschen (ohne Fremdschlüssel) | nur anhängen, Audit |
 | `tags` | Tags (#2377): Name bis 40 Zeichen ohne Komma, eindeutig ohne Rücksicht auf Groß- und Kleinschreibung | löschbar, Audit, kein `TRUNCATE` |
 | `contact_tags` | Zuordnung eines Tags zu einem Kontakt, nicht Teil der Kontaktversion | löschbar, Audit, kein `TRUNCATE` |
 | `bankverbindungen` | Weitere Zahlungskonten für Rechnungen und Angebote: Bezeichnung, IBAN (eindeutig), BIC, Bank, Kontoinhaber | löschbar, Audit |
-| `contact_persons` | Ansprechpartner eines Kontakts, höchstens ein aktiver davon Standard für neue Belege (eindeutiger Teilindex, `CHECK`) | löschbar, solange kein Angebot und keine Rechnung auf die Person zeigt (Fremdschlüssel), Audit, kein `TRUNCATE` |
+| `contact_persons` | Ansprechpartner eines Kontakts, höchstens ein aktiver davon Standard für neue Belege (eindeutiger Teilindex, `CHECK`) | löschbar, solange kein Angebot, keine Rechnung und keine Vorlage einer wiederkehrenden Rechnung auf die Person zeigt (Fremdschlüssel), Audit, kein `TRUNCATE` |
 | `sepa_mandates` | SEPA-Lastschriftmandate eines Kunden: Mandatsreferenz (eindeutig ohne Rücksicht auf Groß- und Kleinschreibung), Datum der Unterschrift, CORE oder B2B, Sequenz des ersten Einzugs aus Haben, letzter Einzug vor Haben, Kontoinhaber, IBAN, BIC | nur anhängen, Audit |
 | `sepa_mandate_files` | Unterschriebenes Mandat als PDF im Dokumentenspeicher (SHA-256) | nur anhängen, Audit |
 | `sepa_mandate_revocations` | Widerruf eines Mandats mit Tag und Grund | nur anhängen, Audit |
@@ -50,7 +50,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `bank_accounts` | Bankkonten, über die IBAN zugeordnet; Kreditkarten auch ohne IBAN | [Ausschließen](bank.md#fremdes-konto-ausschließen) prüft ein Trigger, nach `closed_on` (stillgelegt) kein Umsatz mehr und nie zugleich ausgeschlossen, Verrechnungs- und Sachkonto fest ab dem ersten zugeordneten Umsatz oder Anfangsbestand, höchstens ein Konto beim Öffnen gezeigt (`open_by_default`, nie stillgelegt oder ausgeschlossen), Audit |
 | `beleg_layouts` | Eigene Belegvorlagen: Name, Art, Typst-Quelltext, SHA-256, Version des Feldvertrags, Pakete und `approved_sha256` (Freigabe der Pakete für genau diesen Quelltext) | Audit mit Quelltext |
 | `custom_fonts` | Eigene Schriften für eigene Layouts: Familie und Schnitt aus der Datei, Dateiname, Datei, SHA-256 (eindeutig), `embedding_restricted` | Audit ohne Schriftdaten (mit SHA-256), kein `TRUNCATE` |
-| `letterhead_profiles` | [Markenprofile](beleggestaltung.md#markenprofile): Name, Gestaltung als JSON, Logo (PNG oder JPEG) und Briefpapier (PNG, JPEG oder geprüftes PDF) mit SHA-256, Marke, E-Mail, Telefon, Website und Zahlungskonto; Kontakte, Entwürfe von Rechnung und Angebot und Serienrechnungen verweisen darauf (`letterhead_profile_id`, gelöscht `NULL` = Standardprofil) | höchstens ein Standardprofil, Akzentfarbe nur `#RRGGBB`, festgeschriebene Rechnungen und Angebote ohne Verweis (das Profil steht im Verkäufer), Audit ohne Bilddaten (mit SHA-256) |
+| `letterhead_profiles` | [Markenprofile](beleggestaltung.md#markenprofile): Name, Gestaltung als JSON, Logo (PNG oder JPEG) und Briefpapier (PNG, JPEG oder geprüftes PDF) mit SHA-256, Marke, E-Mail, Telefon, Website, Zahlungskonto, Absender und Vorlagen der E-Mails (als JSON) und Belegtexte je Slug und Sprache; leer gilt die Firma. Kontakte, Entwürfe von Rechnung und Angebot und Serienrechnungen verweisen darauf (`letterhead_profile_id`, gelöscht `NULL` = Standardprofil) | höchstens ein Standardprofil, Akzentfarbe nur `#RRGGBB`, festgeschriebene Rechnungen und Angebote ohne Verweis (das Profil steht im Verkäufer), Audit ohne Bilddaten (mit SHA-256) |
 | `custom_pages` | [Eigene Seiten](eigene-seiten.md): Name, Adresse, Position und Öffnen im Rahmen, im neuen oder im selben Tab | Audit |
 | `procedure_details` | [Angaben zum Betrieb](verfahrensdokumentation.md#angaben-zum-betrieb) für die Verfahrensdokumentation (Verantwortliche, Ort der Aufbewahrung, Papierbelege, Betrieb des Servers, Datensicherung, Ablage von Schlüsseln, Ergänzungen) | Audit, kein `TRUNCATE` |
 | `exchange_rates` | Umsatzsteuer-Umrechnungskurse (§ 16 Abs. 6 UStG) je Währung und Monat, vom BMF abgerufen oder von Hand eingetragen | Audit |
@@ -60,7 +60,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | Tabelle | Zweck | Schutz |
 | --- | --- | --- |
 | `invoices` | Ausgangsrechnungen, Stornos und Korrekturen mit PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`), XML, SHA-256 und umsatzsteuerlicher Behandlung | gesperrt ab Festschreibung, Audit ohne PDF/XML |
-| `recurring_invoices` | Vorlagen für wiederkehrende Rechnungen: Positionen, Intervall als Dauer nach ISO 8601, nächster Termin, Modus (Entwurf oder festschreiben), Zahlungsart | Audit |
+| `recurring_invoices` | Vorlagen für wiederkehrende Rechnungen: Positionen, Intervall als Dauer nach ISO 8601, nächster Termin, Modus (Entwurf oder festschreiben), Zahlungsart, Ansprechpartner des Kunden | Audit |
 | `dunnings` | Zahlungserinnerungen und Mahnungen mit Stufe, Frist, Gebühr, Pauschale, Zinsen und PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`) | nur anhängen, Audit mit SHA-256 statt PDF |
 | `invoice_lines` | Positionen einer Rechnung: Bezeichnung, optionaler mehrzeiliger Text, Artikelnummer, Einzelpreis wie eingegeben, Positionsrabatt wie eingegeben, Zeilennetto nach Rabatt, Kennzeichen Arbeits-, Maschinen- und Fahrtkosten, Gliederung | gesperrt mit der Rechnung, Audit |
 | `invoice_taxes` | Netto und Umsatzsteuer je Steuersatz, beim Speichern des Entwurfs berechnet, bei einer Korrektur beim Festschreiben noch einmal aus dem Gesamtstand, beim Storno die negierten Werte des stornierten Belegs | gesperrt mit der Rechnung, Audit |
@@ -88,7 +88,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `articles` | Artikel und Leistungen zum Einfügen in Rechnungen, Angebote und direkte Auftragsbestätigungen: Bezeichnung, optionaler mehrzeiliger Text, beides optional auf Englisch, Preis netto oder brutto, Steuersatz, Vorgabe `arbeitskosten` (§ 35a EStG), archivierbar | änderbar, Audit |
 | `article_discounts` | Je Artikel und Kunde ein Rabatt in Basispunkten oder Cent je Einheit | änderbar, Audit, kein `TRUNCATE` |
 | `units` | Eigene Mengeneinheiten: Bezeichnung und Code nach UN/ECE Rec. 20/21 für BT-130, archivierbar | Löschen und Ändern von Bezeichnung und Code gesperrt, Audit |
-| `text_blocks` | Textbausteine: Kopf- oder Fußtext zum Einfügen in Rechnungen, Angebote und wiederkehrende Rechnungen, optional einem Kunden zugeordnet oder als Standard einer Belegart, archivierbar und löschbar | änderbar, Audit |
+| `text_blocks` | Textbausteine: Kopf- oder Fußtext zum Einfügen in Rechnungen, Angebote und wiederkehrende Rechnungen, optional einem Kunden zugeordnet oder als Standard einer Belegart, für alle Marken oder ein Markenprofil, archivierbar und löschbar | änderbar, Audit |
 
 ## Buchhaltung, Bank und Umsatzsteuer
 

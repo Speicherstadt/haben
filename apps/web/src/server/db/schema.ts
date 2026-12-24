@@ -1749,9 +1749,8 @@ export const contactVersions = pgTable(
   "contact_versions",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
-    contactId: uuid("contact_id")
-      .notNull()
-      .references(() => contacts.id),
+    /** Ohne Fremdschlüssel: Die Zeile bleibt, wenn der Kontakt gelöscht wird (#3830) */
+    contactId: uuid("contact_id").notNull(),
     version: integer("version").notNull(),
     data: jsonb("data").$type<Record<string, string | number | null>>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1761,7 +1760,7 @@ export const contactVersions = pgTable(
 
 /**
  * Ansprechpartner eines Kontakts (#424): Name, E-Mail, Telefon und Funktion. Änderbar (ein Tippfehler); löschbar, solange
- * kein Angebot und keine Rechnung auf die Person zeigt (#3832), sonst wird sie deaktiviert. Im Entwurf von Rechnung und Angebot wählbar; beim Festschreiben steht der
+ * kein Angebot, keine Rechnung und keine Vorlage auf die Person zeigt (#3832, #3465), sonst wird sie deaktiviert. Im Entwurf von Rechnung und Angebot wählbar; beim Festschreiben steht der
  * Stand als `ansprechpartner` im Käufer des Belegs, spätere Änderungen an der Person berühren ihn nicht.
  */
 export const contactPersons = pgTable(
@@ -1923,9 +1922,8 @@ export const ustidBestaetigungen = pgTable(
   "ustid_bestaetigungen",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    contactId: uuid("contact_id")
-      .notNull()
-      .references(() => contacts.id),
+    /** Ohne Fremdschlüssel: Die Zeile bleibt, wenn der Kontakt gelöscht wird (#3830) */
+    contactId: uuid("contact_id").notNull(),
     art: text("art", { enum: ["einfach", "qualifiziert"] }).notNull(),
     /** Gesendet: eigene und angefragte USt-IdNr., bei qualifizierter Abfrage Name und Anschrift (Straße und PLZ optional) */
     anfragendeUstid: text("anfragende_ustid").notNull(),
@@ -2783,6 +2781,14 @@ export const letterheadProfiles = pgTable(
     website: text("website").notNull().default(""),
     /** Zahlungskonto der Marke (#1887); null = das aus den Firmendaten. Ein Konto am Kontakt oder Beleg geht vor */
     bankverbindungId: uuid("bankverbindung_id").references(() => bankverbindungen.id, { onDelete: "set null" }),
+    /** Absender der E-Mails mit Belegen der Marke, über den Zugang aus mail_settings; leer = der von dort */
+    mailFromAddress: text("mail_from_address").notNull().default(""),
+    mailFromName: text("mail_from_name").notNull().default(""),
+    mailReplyTo: text("mail_reply_to").notNull().default(""),
+    /** Vorlagen der E-Mails wie mail_settings.templates; was fehlt, kommt von dort */
+    mailTemplates: jsonb("mail_templates").$type<MailTemplates>().notNull().default({}),
+    /** Belegtexte wie company.belegtexte (#3630); was fehlt, kommt aus den Firmendaten */
+    belegtexte: jsonb("belegtexte").$type<Record<string, Partial<Record<"de" | "en", string>>>>().notNull().default({}),
     /** Logo, PNG oder JPEG; bleibt wie alle Binärdaten aus dem Änderungsprotokoll */
     logo: bytea("logo"),
     logoFormat: text("logo_format", { enum: ["png", "jpg"] }),
@@ -2932,9 +2938,11 @@ export const textBlocks = pgTable(
     contactId: uuid("contact_id").references(() => contacts.id),
     /**
      * Standard für diese Belegart (#1494), bei der Mahnung für eine Stufe (#1678): füllt neue Belege vor, Kopftext die
-     * Einleitung, Fußtext den Hinweis bzw. Schlusstext. Höchstens ein aktiver Baustein je Belegart und Art; null = kein Standard
+     * Einleitung, Fußtext den Hinweis bzw. Schlusstext. Höchstens ein aktiver Baustein je Belegart, Art und Markenprofil; null = kein Standard
      */
     standardFuer: text("standard_fuer", { enum: textBlockStandards }),
+    /** Standard nur für Belege dieses Markenprofils (#245), vor dem für alle; null = für alle. Vor dem Löschen des Profils gelöst (markenprofilLoeschen) */
+    letterheadProfileId: uuid("letterhead_profile_id").references(() => letterheadProfiles.id),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2951,7 +2959,13 @@ export const textBlocks = pgTable(
       "text_blocks_standard_passt",
       sql`${t.standardFuer} is null or (${t.contactId} is null and not (${t.standardFuer} = 'lieferschein' and ${t.kind} = 'kopf'))`,
     ),
-    uniqueIndex("text_blocks_standard").on(t.standardFuer, t.kind).where(sql`${t.standardFuer} is not null and ${t.archivedAt} is null`),
+    check("text_blocks_markenprofil", sql`${t.letterheadProfileId} is null or ${t.standardFuer} is not null`),
+    uniqueIndex("text_blocks_standard")
+      .on(t.standardFuer, t.kind)
+      .where(sql`${t.standardFuer} is not null and ${t.archivedAt} is null and ${t.letterheadProfileId} is null`),
+    uniqueIndex("text_blocks_standard_markenprofil")
+      .on(t.letterheadProfileId, t.standardFuer, t.kind)
+      .where(sql`${t.letterheadProfileId} is not null and ${t.archivedAt} is null`),
     index("text_blocks_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("text_blocks_text_trgm_idx").using("gin", sql`haben_unaccent(${t.text}) gin_trgm_ops`),
   ],
@@ -6264,6 +6278,8 @@ export const recurringInvoices = pgTable(
       .references(() => contacts.id),
     /** Markenprofil der erzeugten Rechnungen (#245); null = das des Kontakts bzw. das Standardprofil */
     letterheadProfileId: uuid("letterhead_profile_id").references(() => letterheadProfiles.id, { onDelete: "set null" }),
+    /** Ansprechpartner des Kunden auf den erzeugten Rechnungen (#3465); null = keiner. Ohne `onDelete`: gewählt ist er nur deaktivierbar */
+    contactPersonId: uuid("contact_person_id").references(() => contactPersons.id),
     format: invoiceFormatEnum("format").notNull().default("zugferd"),
     paymentTermDays: smallint("payment_term_days").notNull().default(14),
     /** Einleitung über den Positionen; Platzhalter wie bei den Positionen */

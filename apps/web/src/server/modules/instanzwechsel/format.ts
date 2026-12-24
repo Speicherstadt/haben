@@ -75,4 +75,7 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (contactPersonInputSchema in stammdaten/contact-persons.ts).
 // 41: Anrede am Kontakt (anrede, #3847). Eine ältere Datei hat keine; ihre Kontakte bekommen eine leere (contactSchema in
 // stammdaten/contact-input.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 41;
+// 42: Absender, E-Mail-Vorlagen und Belegtexte am Markenprofil und das Markenprofil am Standard-Textbaustein (#245). Eine ältere
+// Datei hat sie nicht: Neue Profile nehmen dann Absender und Texte der Firma, vorhandene behalten ihre (profilSchema in
+// stammdaten/uebernahme-gestaltung.ts, die Felder sind optional); ihre Standards gelten für alle Marken.
+export const SETTINGS_EXPORT_VERSION = 42;

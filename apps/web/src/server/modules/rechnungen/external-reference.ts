@@ -118,7 +118,7 @@ export function draftInputOf(invoice: Invoice, lines: InvoiceLine[]): DraftInput
     currency: invoice.currency,
     exchangeRate: invoice.exchangeRate && !istTabellenkurs(invoice.exchangeRateSource) ? formatExchangeRate(invoice.exchangeRate) : null,
     exchangeRateDate: istTabellenkurs(invoice.exchangeRateSource) ? null : invoice.exchangeRateDate,
-    // Rabatte bleiben, wenn die API nur andere Felder ändert; die API selbst setzt keine
+    // Rabatte bleiben, wenn die API nur andere Felder ändert; Positionsrabatte setzt sie nicht
     discount: discountFromColumns(invoice.discountPercent, invoice.discountAmount),
     lines: lines.filter((line) => !line.deductionOf).map(lineInputOf),
   };
