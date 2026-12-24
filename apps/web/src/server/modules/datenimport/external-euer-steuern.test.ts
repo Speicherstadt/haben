@@ -240,6 +240,50 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       expect(await jahr(2026)).toEqual({ gewinn: 4_950, ustJeMonat: [[11, 950]] });
     });
 
+    /*
+     * Auch ohne Geldkonto zählt die Steuer auf dem Sammelkonto mit der Einnahme, die spätere Umbuchung ändert nichts mehr: 59,50 € sind
+     * vereinnahmt (§ 11 Abs. 1 Satz 1 EStG), 9,50 € davon Umsatzsteuer; bei der unentgeltlichen Wertabgabe zählt sie mit ihrer
+     * Entstehung (Anleitung zur Anlage EÜR 2026, Zeile 17).
+     */
+    it.each([
+      ["Verkauf über Geldtransit", a.geldtransit, a.erloese[1900], nichtFaellig],
+      ["Verkauf auf ein privates Konto", a.privatentnahmen, a.erloese[1900], nichtFaellig],
+      ["Schlussrechnung aus einer Anzahlung", a.erhalteneAnzahlungen, a.erloese[1900], nichtFaellig],
+      ["Unentgeltliche Wertabgabe", a.privatentnahmen, kr === "SKR03" ? "8910" : "4620", kr === "SKR03" ? "1770" : "3800"],
+    ])("%s ohne Geldkonto: Die Steuer zählt mit der Einnahme, nicht mit der Umbuchung", async (_, gegenkonto, erloes, sammelkonto) => {
+      await reset(kr, mode);
+      await importieren(kr, [
+        buchung("einnahme", "2026-11-02", [
+          { account: gegenkonto, debit: 5_950, credit: 0 },
+          { account: erloes, debit: 0, credit: 5_000 },
+          { account: sammelkonto, debit: 0, credit: 950 },
+        ]),
+        buchung("umbuchung", "2026-12-31", satz(sammelkonto, a.ust[1900], 950)),
+      ]);
+      expect(await jahr(2026)).toEqual({ gewinn: 5_950, ustJeMonat: [[11, 950]] });
+    });
+
+    /* Von diesen Umbuchungen kennt die EÜR nur eine Seite. Es fließt kein Geld, also bleibt es bei den 59,50 € aus der Zahlung. */
+    it.each(
+      kr === "SKR03"
+        ? [
+            ["nicht fällig auf unrichtig ausgewiesen (Kz 69)", nichtFaellig, "1783"],
+            ["Umsatzsteuer 19 % auf unrichtig ausgewiesen (Kz 69)", "1776", "1783"],
+            ["Berichtigung nach § 15a UStG", "1556", "1576"],
+            ["aufzuteilende Vorsteuer", "1560", "1576"],
+          ]
+        : [
+            ["nicht fällig auf unrichtig ausgewiesen (Kz 69)", nichtFaellig, "3851"],
+            ["Umsatzsteuer 19 % auf unrichtig ausgewiesen (Kz 69)", "3806", "3851"],
+            ["Berichtigung nach § 15a UStG", "1396", "1406"],
+            ["aufzuteilende Vorsteuer", "1410", "1406"],
+          ],
+    )("%s: Die Umbuchung ändert den Gewinn nicht", async (_, soll, haben) => {
+      await reset(kr, mode);
+      await importieren(kr, [rechnungMitSteuerAuf(nichtFaellig), rate("zahlung", "2026-11-02"), buchung("steuer", "2026-12-31", satz(soll, haben, 950))]);
+      expect(await jahr(2026)).toEqual({ gewinn: 5_950, ustJeMonat: [[11, 950]] });
+    });
+
     it("BWA (Form 43) und ihr Kontennachweis nennen die Steuer einmal", async () => {
       await reset(kr, mode);
       await importieren(kr, [rechnungMitSteuerAuf(nichtFaellig), rate("zahlung", "2026-11-02"), umbuchung("umbuchung", "2026-11-30")]);
