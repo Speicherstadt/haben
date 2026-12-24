@@ -59,6 +59,7 @@ test("DATEV-Stapel: ins Archiv legen, Probleme sehen, § 13b wählen und buchen"
   await card.getByRole("button", { name: "Ins Journal buchen" }).click();
   await expect(page.getByRole("dialog")).toContainText("Löschen oder ändern lassen sie sich danach nicht mehr");
   await expect(page.getByRole("dialog")).toContainText(/Ergebnis 2024\s*690,00/);
+  await expect(page.getByRole("dialog")).toContainText(/§ 13b, unveränderte Vorschläge\s*1/);
   await bestaetigen(page, "Ins Journal buchen");
   await expect(card.getByRole("status").filter({ hasText: "10 Buchungen stehen neu im" })).toBeFocused({ timeout: 60_000 });
   await expect(card.getByLabel(/^2025: 5 Buchungen, gebucht/)).toBeDisabled();
