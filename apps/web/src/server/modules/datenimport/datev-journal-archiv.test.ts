@@ -326,7 +326,10 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv ins Journal buche
           values ('l1', 'l1.pdf', 'application/pdf', 1, 10000, 1900, 11900, '2025-02-10', ${lieferant})`;
       });
       await ablegen(datei("2025.csv", [{ ...kleinesJahr(2025)[1]!, konto: k.kreditor }], { jahr: 2025 }));
-      await expect(vorschau([2025])).rejects.toThrow(/schon einzeln übernommen: L-1/);
+      const meldung = await vorschau([2025]).catch((e: Error) => e.message);
+      expect(meldung).toMatch(/schon einzeln übernommen: L-1/);
+      // Einen Beleg aus dem alten Programm storniert Haben nicht, und eine Stornorechnung minderte Umsatz und Steuer
+      expect(meldung).not.toMatch(/stornier/i);
     });
 
     it("verlinkt über den Beleglink, wenn der Umzug den Beleg mit derselben GUID abgelegt hat", async () => {

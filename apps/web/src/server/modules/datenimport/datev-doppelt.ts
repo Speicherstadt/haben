@@ -96,6 +96,6 @@ export async function uebernommeneAblehnen(tx: Tx, kontenrahmen: Kontenrahmen, n
   const doppelt = (await uebernommenePosten(tx)).filter((p) => gebucht.has(postenSchluessel(p)));
   if (doppelt.length === 0) return;
   throw new ExternalImportError(
-    `Offene Posten aus diesen Jahren sind schon einzeln übernommen: ${nennen(doppelt.map((p) => p.number || `Beleg vom ${p.date}`))}. Mit dem Stapel stünden sie doppelt in Forderungen oder Verbindlichkeiten. Lass diese Jahre im Archiv oder storniere die Übernahme zuerst.`,
+    `Offene Posten aus diesen Jahren sind schon einzeln übernommen: ${nennen(doppelt.map((p) => p.number || `Beleg vom ${p.date}`))}. Mit dem Stapel stünden sie doppelt in Forderungen oder Verbindlichkeiten. Lass diese Jahre im Archiv.`,
   );
 }
