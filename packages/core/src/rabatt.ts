@@ -164,18 +164,21 @@ export function splitDocumentDiscount(lines: RateLine[], discount: Discount | nu
   return new Map(rates.map((rate, i) => [rate, shares[i]!]));
 }
 
-/** Anteil des Gesamtrabatts am Betrag einer rabattierbaren Position, als Bruch */
-export interface Rabattanteil {
-  abzug: number;
-  von: number;
+/** Anteil des Gesamtrabatts an einer rabattierbaren Position: amount / basis */
+export interface DocumentDiscountShare {
+  amount: number;
+  basis: number;
 }
 
-/** Der Gesamtrabatt trifft jede rabattierbare Position gleich, auch über mehrere Steuersätze (splitDocumentDiscount). */
-export function gesamtrabattAnteil(lines: RateLine[], discount: Discount | null | undefined): Rabattanteil | undefined {
+/**
+ * Der Gesamtrabatt trifft jede rabattierbare Position gleich, auch über mehrere Steuersätze (splitDocumentDiscount). Er
+ * mindert das Entgelt (§ 10 Abs. 1 Satz 2 UStG) und den Umsatzerlös (§ 277 Abs. 1 HGB); für Kostenstellen gibt es keine Vorgabe.
+ */
+export function documentDiscountShare(lines: RateLine[], discount: Discount | null | undefined): DocumentDiscountShare | undefined {
   if (!discount) return undefined;
-  if (discount.kind === "prozent") return { abzug: discount.value, von: 10_000 };
-  const von = [...discountBasis(lines).values()].reduce((summe, basis) => summe + basis, 0);
-  return von === 0 ? undefined : { abzug: discount.value, von };
+  if (discount.kind === "prozent") return { amount: discount.value, basis: 10_000 };
+  const basis = [...discountBasis(lines).values()].reduce((sum, amount) => sum + amount, 0);
+  return basis === 0 ? undefined : { amount: discount.value, basis };
 }
 
 /**

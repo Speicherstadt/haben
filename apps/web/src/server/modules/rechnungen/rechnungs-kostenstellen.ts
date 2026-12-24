@@ -1,12 +1,12 @@
 import {
   discountFromColumns,
-  gesamtrabattAnteil,
+  documentDiscountShare,
   invoiceRevenueShares,
   schlussErloesPositionen,
+  type DocumentDiscountShare,
   type Erloeswaehrung,
   type InvoiceRevenuePosition,
   type InvoiceTotals,
-  type Rabattanteil,
 } from "@haben/core";
 import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
@@ -24,7 +24,7 @@ const zeilen = schema.invoiceLines;
 export async function kostenstellenErloesPositionen(
   tx: Db | Tx,
   positionen: readonly (Pick<InvoiceLine, "taxRate" | "net"> & Partial<Pick<InvoiceLine, "deductionOf">> & CostCenterAssignment)[],
-  rabatt?: Rabattanteil,
+  discount?: DocumentDiscountShare,
   neueNettos?: readonly number[],
 ): Promise<InvoiceRevenuePosition[] | undefined> {
   if (!positionen.some(({ kost1Id, kost2Id }) => kost1Id || kost2Id)) return;
@@ -33,13 +33,13 @@ export async function kostenstellenErloesPositionen(
     taxRate: line.taxRate,
     net: neueNettos?.[i] ?? line.net,
     deductionOf: line.deductionOf,
-    rabatt,
+    discount,
     ...codes(line, { allowArchived: true }),
   }));
 }
 
 const belegrabatt = (beleg: Invoice, lines: readonly InvoiceLine[]) =>
-  gesamtrabattAnteil(
+  documentDiscountShare(
     lines.map((line) => ({ ...line, discount: discountFromColumns(line.discountPercent, line.discountAmount) })),
     discountFromColumns(beleg.discountPercent, beleg.discountAmount),
   );
@@ -163,15 +163,20 @@ export async function kettenErloese(
   }
   if (!abweichend.size) return ergebnis;
   const buchungen = await gebuchteErloese(q, originalId);
-  /** Jede Buchung gehört zu einem Beleg: Von zwei gleichen Korrekturen kann nur die ältere noch wie früher gebucht sein. */
-  const entnimmBuchung = (erloese: InvoiceRevenuePosition[]) => {
-    const i = buchungen.indexOf(erloesKennung(erloese));
-    return i !== -1 && buchungen.splice(i, 1).length > 0;
+  /**
+   * Jede Buchung gehört zu einem Beleg. Auch wer nur eine Verteilung kennt, nimmt seine heraus: Sonst gälte sie als
+   * frühere Buchung einer späteren Korrektur, deren Beträge ihr zufällig gleichen.
+   */
+  const istWieFrueherGebucht = (heute: InvoiceRevenuePosition[], frueher: InvoiceRevenuePosition[] | undefined) => {
+    const [heutige, fruehere] = [heute, frueher].map((erloese) => erloese && erloesKennung(erloese));
+    const i = buchungen.findIndex((buchung) => buchung === heutige || buchung === fruehere);
+    return i !== -1 && buchungen.splice(i, 1)[0] === fruehere;
   };
   const wieFrueher = new Set<string>();
   for (const { id, kind, correctsId } of belege.toSorted((a, b) => Number(a.lockedAt ?? Infinity) - Number(b.lockedAt ?? Infinity))) {
+    const heute = ergebnis.get(id);
     const frueher = abweichend.get(id);
-    if (!frueher || !(kind === "storno" ? wieFrueher.has(correctsId!) : entnimmBuchung(frueher))) continue;
+    if (!heute || !(kind === "storno" ? wieFrueher.has(correctsId!) : istWieFrueherGebucht(heute, frueher)) || !frueher) continue;
     wieFrueher.add(id);
     ergebnis.set(id, frueher);
   }

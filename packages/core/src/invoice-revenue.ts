@@ -1,7 +1,7 @@
 import { foreignToEuro } from "./currency.ts";
 import type { TaxBreakdown } from "./invoice.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
-import { distribute, type Rabattanteil } from "./rabatt.ts";
+import { distribute, type DocumentDiscountShare } from "./rabatt.ts";
 
 type Kostenstellen = { kost1?: string | null; kost2?: string | null };
 export type KostenstellenBetrag = Kostenstellen & { betrag: Cents };
@@ -11,8 +11,8 @@ export interface InvoiceRevenuePosition extends Kostenstellen {
   taxRate: BasisPoints;
   net: Cents;
   deductionOf?: string | null;
-  /** Gesamtrabatt des Belegs (gesamtrabattAnteil); fehlt er, folgt der Abzug allein dem Verhältnis der Positionen */
-  rabatt?: Rabattanteil | undefined;
+  /** Gesamtrabatt des Belegs (documentDiscountShare); fehlt er, folgt der Abzug allein dem Verhältnis der Positionen */
+  discount?: DocumentDiscountShare | undefined;
 }
 
 export interface Erloeswaehrung {
@@ -23,12 +23,12 @@ export interface Erloeswaehrung {
 interface Kostenstellenerloes extends Kostenstellen {
   net: Cents;
   rabattbasis: Cents;
-  rabatt?: Rabattanteil | undefined;
+  discount?: DocumentDiscountShare | undefined;
 }
 
 function gruppiere(positionen: readonly InvoiceRevenuePosition[]) {
   const saetze = new Map<BasisPoints, Map<string, Kostenstellenerloes>>();
-  for (const { taxRate, net, deductionOf, rabatt, kost1, kost2 } of positionen) {
+  for (const { taxRate, net, deductionOf, discount, kost1, kost2 } of positionen) {
     const teile = saetze.get(taxRate) ?? new Map<string, Kostenstellenerloes>();
     saetze.set(taxRate, teile);
     const key = JSON.stringify([kost1 ?? null, kost2 ?? null]);
@@ -37,7 +37,7 @@ function gruppiere(positionen: readonly InvoiceRevenuePosition[]) {
     teil.net += net;
     if (deductionOf) continue;
     teil.rabattbasis += net;
-    teil.rabatt = rabatt;
+    teil.discount = discount;
   }
   return saetze;
 }
@@ -76,9 +76,9 @@ function verteileGleichgerichtet(ziel: Cents, grundlagen: Cents[]): Cents[] {
  */
 function verteileGesamtrabatt(gesamt: Cents, gruppen: readonly Kostenstellenerloes[]): Cents[] {
   const grundlagen = gruppen.map((teil) => teil.rabattbasis);
-  const anteil = gruppen.find((teil) => teil.rabatt)?.rabatt;
+  const anteil = gruppen.find((teil) => teil.discount)?.discount;
   if (!anteil || !(grundlagen.some((basis) => basis > 0) && grundlagen.some((basis) => basis < 0))) return verteileErloesabzug(gesamt, grundlagen);
-  const abzuege = grundlagen.map((basis) => roundHalfAwayFromZero((basis * anteil.abzug) / anteil.von));
+  const abzuege = grundlagen.map((basis) => roundHalfAwayFromZero((basis * anteil.amount) / anteil.basis));
   const rest = gesamt - abzuege.reduce((summe, abzug) => summe + abzug, 0);
   const groesste = grundlagen.reduce((best, basis, i) => (Math.abs(basis) > Math.abs(grundlagen[best]!) ? i : best), 0);
   return abzuege.map((abzug, i) => (i === groesste ? abzug + rest : abzug));

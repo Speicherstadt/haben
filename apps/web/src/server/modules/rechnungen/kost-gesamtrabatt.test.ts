@@ -244,6 +244,27 @@ describe.skipIf(!testDatabaseUrl)("Gesamtrabatt je Kostenstelle bei gegenläufig
       expect(await erloese()).toEqual({});
     });
 
+    it.each([
+      { erste: "mit", betrag: 100_000, pv: 5_000, discount: zehnProzent },
+      { erste: "ohne", betrag: 90_000, pv: 4_500, discount: null },
+    ])("Zwei Korrekturen, die erste $erste Gesamtrabatt: Die zweite gilt nicht als früher gebucht, nur weil ihr die erste gleicht", async (k) => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll", rechtsform: "gmbh" });
+      const original = await beleg([
+        { netto: 200_000, satz: 1900 },
+        { netto: 20_000, satz: 700, kost1: "PV" },
+      ]);
+      const korrektur = (betrag: number, pv: number): Position[] => [
+        { netto: -betrag, satz: 1900 },
+        { netto: betrag, satz: 1900, kost1: "LEHRE" },
+        { netto: -pv, satz: 700, kost1: "PV" },
+      ];
+      await beleg(korrektur(k.betrag, k.pv), { datum: "2026-09-10", discount: k.discount }, original.id);
+      await beleg(korrektur(90_000, 5_000), { datum: "2026-09-11" }, original.id);
+      expect(await erloese()).toEqual({ "19 % LEHRE": 171_000, "19 % ohne": 9_000, "7 % PV": 9_000 });
+      await u.invoices.cancelInvoice(actor, original.id, "2026-10-12");
+      expect(await erloese()).toEqual({});
+    });
+
     it("Storno vor der Leistung nimmt die vordatierten Erlöse so zurück, wie sie gebucht sind", async () => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform: "gmbh" });
       const spaeter = async (zeilen: Position[], datum: string, correctsId?: string) => {

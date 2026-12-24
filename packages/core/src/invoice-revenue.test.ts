@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { invoiceRevenueShares, schlussErloesPositionen, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
 import { computeInvoice } from "./invoice.ts";
-import { discountedLineAmount, gesamtrabattAnteil, type Discount } from "./rabatt.ts";
+import { discountedLineAmount, documentDiscountShare, type Discount } from "./rabatt.ts";
 
 describe("Kostenstellenanteile einer Schlussrechnung", () => {
   it("erhält einen Abzug zu einem Satz ohne Leistungsposition ohne Kostenstelle (#2521)", () => {
@@ -24,12 +24,12 @@ describe("Kostenstellenanteile einer Schlussrechnung", () => {
   });
 
   it("zieht den Gesamtrabatt auch dann je Position ab, wenn sich die Leistungen eines Satzes aufheben", () => {
-    const rabatt = { abzug: 1_000, von: 10_000 };
+    const discount = { amount: 1_000, basis: 10_000 };
     const teile = schlussErloesPositionen(
       [
-        { taxRate: 1900, net: -100_000, rabatt },
-        { taxRate: 1900, net: 100_000, kost1: "LEHRE", rabatt },
-        { taxRate: 700, net: 50_000, kost1: "PV", rabatt },
+        { taxRate: 1900, net: -100_000, discount },
+        { taxRate: 1900, net: 100_000, kost1: "LEHRE", discount },
+        { taxRate: 700, net: 50_000, kost1: "PV", discount },
         { taxRate: 700, net: -20_000, deductionOf: "abschlag" },
       ],
       [
@@ -53,8 +53,14 @@ type Zeile = { netto: number; satz: 1900 | 700 | 0; kost1?: string; kost2?: stri
 function erloese(zeilen: Zeile[], discount: Discount | null, { priceMode = "netto" as "netto" | "brutto", kurs = "" } = {}) {
   const lines = zeilen.map(({ netto, satz }) => ({ quantity: 1000, unitPrice: netto, taxRate: satz }));
   const { lineNets, totals } = computeInvoice(lines, priceMode, discount);
-  const rabatt = gesamtrabattAnteil(lines, discount);
-  const positionen: InvoiceRevenuePosition[] = zeilen.map(({ satz, kost1, kost2 }, i) => ({ taxRate: satz, net: lineNets[i]!, kost1, kost2, rabatt }));
+  const anteil = documentDiscountShare(lines, discount);
+  const positionen: InvoiceRevenuePosition[] = zeilen.map(({ satz, kost1, kost2 }, i) => ({
+    taxRate: satz,
+    net: lineNets[i]!,
+    kost1,
+    kost2,
+    discount: anteil,
+  }));
   const euro = kurs ? totals.taxes.map(({ rate, base, tax }) => ({ rate, base: Math.round(base / Number(kurs)), tax: Math.round(tax / Number(kurs)) })) : null;
   const teile = invoiceRevenueShares(positionen, euro ?? totals.taxes, euro ? { kurs, original: totals.taxes } : undefined);
   return {
@@ -191,8 +197,8 @@ describe("Gesamtrabatt ohne gegenläufige Kostenstellen eines Satzes", () => {
         : { kind: "betrag", value: vorzeichen * (1 + zufall(Math.abs(summe))) };
       const { lineNets, totals } = computeInvoice(lines, zufall(2) ? "netto" : "brutto", discount);
       const ohne = lines.map(({ taxRate }, i): InvoiceRevenuePosition => ({ taxRate, net: lineNets[i]!, kost1: ["A", "B", null][zufall(3)] }));
-      const rabatt = gesamtrabattAnteil(lines, discount);
-      const mit = ohne.map((position) => ({ ...position, rabatt }));
+      const anteil = documentDiscountShare(lines, discount);
+      const mit = ohne.map((position) => ({ ...position, discount: anteil }));
       expect(invoiceRevenueShares(mit, totals.taxes)).toEqual(invoiceRevenueShares(ohne, totals.taxes));
     }
   });
