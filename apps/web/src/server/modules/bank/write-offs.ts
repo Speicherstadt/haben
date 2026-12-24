@@ -30,6 +30,7 @@ import {
   invoiceTotalsById,
   invoicePostingMode,
   lockInvoice,
+  paymentsReportVat,
   rechnungKost1,
   unbilledAdvanceRequest,
   zeilenZurRechnung,
@@ -206,8 +207,8 @@ async function rechnungAusbuchen(
   }
   const versteuerung = await invoicePostingMode(invoice, tx);
   // Bei Ist meldet nur eine Zahlung den Unterschied früherer Zahlungen zum Rest nach einer Verrechnung: Ein Teil lässt ihn für
-  // die nächste übrig, erst die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“.
-  const nurEigenerAnteil = versteuerung === "soll" || amount !== rest;
+  // die nächste übrig, erst die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“. Bei Soll meldet ihn niemand nach.
+  const nurEigenerAnteil = amount !== rest || !(await paymentsReportVat(invoice, tx));
   const { shares: berechnet, recorded } = await invoiceTaxSharesWithRecorded(
     tx,
     invoice.id,

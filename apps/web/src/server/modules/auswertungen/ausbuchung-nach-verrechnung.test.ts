@@ -83,6 +83,21 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer Verrechnung (Postgres, 
     60_000,
   );
 
+  it.each([
+    { fall: "ohne Leistungsdatum", angaben: undefined },
+    { fall: "mit Leistungsdatum", angaben: { serviceFrom: "2026-08-01", serviceTo: "2026-08-31" } },
+  ])(
+    "Soll, $fall: Der Forderungsausfall des ganzen Rests trägt nur den Satz, der nach der Korrektur bleibt",
+    async ({ angaben }) => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+      const id = await ohneNeuenSatz(angaben);
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" });
+      // Offen sind 1.190,00 € − 595,00 €; zu 7 % ist nach der Korrektur nichts mehr offen
+      expect(await u.sql`select tax_shares from write_offs where invoice_id = ${id}`).toEqual([{ tax_shares: [{ rate: 1900, base: 50_000, tax: 9_500 }] }]);
+    },
+    60_000,
+  );
+
   it("Ist: das Skonto aufgehoben und der Rest ganz bezahlt ergibt die volle Umsatzsteuer", async () => {
     await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
     const id = await mitNeuemSatz();

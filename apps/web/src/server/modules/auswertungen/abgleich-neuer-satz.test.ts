@@ -322,13 +322,37 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     expect(await einnahmen()).toEqual({});
   }, 60_000);
 
-  it("Ist: alte Zahlung und Ausbuchung auf eine Rechnung mit Leistungsdatum werden nicht genannt, ihre Umsatzsteuer bucht der Anzahlungsplan", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+  /** Mit Leistungsdatum: Die Umsatzsteuer bucht der Anzahlungsplan aus den Anteilen der Zahlungen und Ausbuchungen */
+  async function mitLeistungsdatum(): Promise<string> {
     const id = await rechnung({ serviceFrom: "2026-08-01", serviceTo: "2026-08-31" });
     await verrechne(id, await korrektur(id));
-    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
-    await wieFrueher(() => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" }));
+    return id;
+  }
+
+  it("Ist: die alte Zahlung auf eine Rechnung mit Leistungsdatum wird genannt, bis sie neu zugeordnet ist", async () => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
+    const id = await mitLeistungsdatum();
+    const transactionId = await wieFrueher(() => zahle(id, 129_700, "2026-10-05"));
+    expect(await genannt()).toEqual([
+      { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 108_992, quelle: 100_000 },
+      { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 10_000 },
+    ]);
+    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+    await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-05");
+    await u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: id, amount: 129_700 });
     expect((await genannt()).filter((z) => z.posten.includes("nach der Verrechnung"))).toEqual([]);
+  }, 60_000);
+
+  it("Soll: mit Leistungsdatum wird der alte Forderungsausfall genannt, nicht die Zahlung davor", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await mitLeistungsdatum();
+    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+    expect(await genannt()).toEqual([]);
+    await wieFrueher(() => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" }));
+    expect(await genannt()).toEqual([
+      { zeitraum: "2026-11", posten: posten("Ausbuchung", 19), journal: 54_496, quelle: 50_000 },
+      { zeitraum: "2026-11", posten: posten("Ausbuchung", 7), journal: 0, quelle: 5_000 },
+    ]);
   }, 60_000);
 
   it("Ist: ein Anteil, der zu einer anderen Rechnung gerechnet ist, zählt weder in der EÜR noch im Abgleich", async () => {

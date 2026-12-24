@@ -24,8 +24,11 @@ import type { VorgangZeile } from "./abgleich-vorgang.ts";
  * gleicht ihn aus, dann ist nichts mehr zu nennen. Eine Ausbuchung des ganzen Rests verschiebt ihn bei Ist nur, denn sie meldet
  * nichts.
  *
- * Rechnungen mit Anzahlungsplan stehen hier nicht: Ihre Steuer bucht der Plan, nicht die Zahlung. Auch eine stornierte Rechnung
- * nicht, deren Zahlungen ganz erstattet sind: Die Erstattung nimmt zurück, was sie erfasst haben, auch den Fehler.
+ * Mit Leistungsdatum bucht der Anzahlungsplan die Steuer, aus denselben gespeicherten Anteilen. Fehlt dort der neue Satz, passt
+ * seine Buchung zum Plan, aber nicht zur Korrektur; auch das steht hier.
+ *
+ * Eine stornierte Rechnung, deren Zahlungen ganz erstattet sind, steht hier nicht: Die Erstattung nimmt zurück, was sie erfasst
+ * haben, auch den Fehler.
  *
  * Grenze: Stand bei einer alten Ausbuchung noch eine zweite Korrektur offen, verteilte sie sich über den Rest danach
  * (restNachKorrekturen). Der Abgleich nennt sie, rechnet das erwartete Entgelt aber ohne diese Korrektur; aufgehoben und neu
@@ -156,8 +159,7 @@ export async function zahlungenOhneNeuenSatz(year: number, q: Db | Tx): Promise<
   const taxes = invoiceTaxReader(q);
   const result: VorgangZeile[] = [];
   for (const { invoice, gruppe, totals, mixe } of await mitNeuemSatz(q)) {
-    if (await taxes.managedAdvance(invoice)) continue;
-    const ist = (await taxes.paymentPostingMode(invoice)) === "ist";
+    const ist = await taxes.paymentsReportVat(invoice);
     const alle = await ausgleicheZu(gruppe, q);
     const aufgehoben = new Set(alle.flatMap((a) => (a.hebtAuf ? [a.id, a.hebtAuf] : [])));
     const meldend = fehlerJe(alle, totals, mixe, ist).filter((g) => g.ausgleich.zahlung === ist && !aufgehoben.has(g.ausgleich.id));
