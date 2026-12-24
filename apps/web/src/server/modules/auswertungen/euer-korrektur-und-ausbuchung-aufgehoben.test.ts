@@ -110,6 +110,25 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrec
     expect([await einnahmen(2025), await einnahmen(2026)]).toEqual([vorher, {}]);
   });
 
+  // Erst das Skonto von 2026 löst eine Berichtigung aus, nicht die Erstattung, auch wenn sie danach und mit Datum 2025 zugeordnet ist
+  it("soll: Erstattung der Korrektur nachträglich mit Datum vor dem Skonto zugeordnet: 2025 zählt nur sie selbst", async () => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    const id = await rechnung(undefined, "2025-11-01");
+    await zahle(id, 110_000, "2025-11-20");
+    const rest = await zahle(id, 14_700, "2025-11-21");
+    const korrekturId = await korrektur(id, "2025-11-25");
+    await verrechne(id, korrekturId, 5_000, "2025-12-05");
+    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${rest} and reverses_id is null`;
+    await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-01-10");
+    await ausbuchen("skonto", id, 4_000, "2026-01-15");
+    const vorher = await einnahmen(2025);
+    await zahle(korrekturId, -5_700, "2025-12-12");
+    expect(await einnahmen(2025)).toEqual({
+      einnahmenSteuerpflichtig: vorher.einnahmenSteuerpflichtig! - 5_327,
+      vereinnahmteUst: vorher.vereinnahmteUst! - 373,
+    });
+  });
+
   // Mit 50,00 € bleibt nach der Korrektur ein Rest zu 7 %, und die Ausbuchung trägt beide Sätze
   it.each([10_000, 5_000])("Soll: Ausbuchung aufgehoben, Rechnung mit Korrektur über %i Cent storniert und erstattet: keine Einnahmen", async (netto) => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });

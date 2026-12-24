@@ -9,7 +9,15 @@ import { FAELLE, SKR03_IST, SKR04_SOLL, umgehaengtJeBetrieb } from "./test-umgeh
  */
 describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung über den Jahreswechsel (Postgres)", { timeout: 60_000 }, () => {
   const u = umgebung();
-  const { beleg, verrechne, zahle, einnahmen, position, umgehaengt, entgelt, hebeAuf, hebeZahlungAuf } = umgehaengtJeBetrieb(u);
+  const { beleg, verrechne, zahle, einnahmen, position, umgehaengt, entgelt, hebeAuf, hebeZahlungAuf, bucheAus } = umgehaengtJeBetrieb(u);
+
+  /** 1.000,00 € „PV“ und 500,00 € „LEHRE“; die Korrektur hängt davon 400,00 € um und erlässt den Rest. Danach die erste Zahlung */
+  async function halbBezahlt(betrag = 83_300) {
+    const id = await beleg([position(100_000, 1900, "PV"), position(50_000, 1900, "LEHRE")], "2025-09-01");
+    await verrechne(id, await beleg([position(-50_000, 1900, "LEHRE"), position(40_000, 1900)], "2025-09-10", id), 11_900, "2025-09-15");
+    await zahle(id, betrag, "2025-10-05");
+    return id;
+  }
 
   // Der Umsatz zieht am Tag der Verrechnung um, auch ins neue Jahr. Die Zahlung davor verteilt sich noch auf die ganze Rechnung:
   // von 1.362,50 € zu 19 % 1.058,44 €, zu 7 % 96,22 €
@@ -98,6 +106,37 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung über d
     },
   );
 
+  // Der Rest fällt aus oder eine Zahlung wird aufgehoben: Es zieht nur um, was dazu gehört, auch wenn nach der zweiten Korrektur
+  // weniger offen ist als bei der Zahlung
+  it.each([SKR03_IST, SKR04_SOLL])(
+    "$kontenrahmen/$versteuerung: umgehängt, halb bezahlt, im neuen Jahr zum Teil erlassen, der Rest fällt aus",
+    async ({ kontenrahmen, versteuerung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const id = await halbBezahlt();
+      await verrechne(id, await beleg([position(-50_000, 1900, "PV")], "2026-01-10", id), 59_500, "2026-01-12");
+      await bucheAus(id, "forderungsausfall", 23_800, "2026-01-20");
+      expect([await entgelt(2025), await entgelt(2026)]).toEqual([
+        { PV: 70_000, LEHRE: 0 },
+        { PV: 0, LEHRE: 0 },
+      ]);
+    },
+  );
+
+  it.each([SKR03_IST, SKR04_SOLL])(
+    "$kontenrahmen/$versteuerung: umgehängt, in Teilen bezahlt, im neuen Jahr zum Teil erlassen und eine Zahlung aufgehoben",
+    async ({ kontenrahmen, versteuerung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const id = await halbBezahlt(41_650);
+      const umsatz = await zahle(id, 41_650, "2025-10-06");
+      await verrechne(id, await beleg([position(-50_000, 1900, "PV")], "2026-01-10", id), 59_500, "2026-01-12");
+      await hebeZahlungAuf(umsatz, "2026-01-20");
+      expect([await entgelt(2025), await entgelt(2026)]).toEqual([
+        { PV: 70_000, LEHRE: 0 },
+        { PV: -35_000, LEHRE: 0 },
+      ]);
+    },
+  );
+
   // Nach Datum ist die Korrektur Ende 2025 verrechnet und erstattet; „LEHRE“ hat trotzdem nur 100,00 € Umsatz
   it.each(FAELLE)(
     "$kontenrahmen/$versteuerung $leistung: Korrektur 2025 erstattet, ihre Verrechnung erst 2026 aufgehoben",
@@ -113,6 +152,22 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung über d
         { PV: 100_000, LEHRE: 10_000 },
         { PV: 5_000, LEHRE: 0 },
       ]);
+    },
+  );
+
+  it.each([SKR03_IST, SKR04_SOLL])(
+    "$kontenrahmen/$versteuerung: teils verrechnet, teils erstattet, die Verrechnung 2026 aufgehoben und mit früherem Datum neu gebucht",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
+      const verrechnung = await verrechne(id, korrektur, 2_000, "2025-09-15");
+      await zahle(id, 139_600, "2025-10-05");
+      await zahle(korrektur, -3_350, "2025-10-06");
+      const vorher = await entgelt(2025);
+      expect(vorher).toEqual({ PV: 105_000, LEHRE: 10_000 });
+      await hebeAuf(verrechnung, "2026-01-10");
+      await verrechne(id, korrektur, 2_000, "2025-09-12");
+      expect([await entgelt(2025), await entgelt(2026)]).toEqual([vorher, { PV: 0, LEHRE: 0 }]);
     },
   );
 
