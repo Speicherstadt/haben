@@ -30,15 +30,17 @@ export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Konten
   if (stray) throw new BuchhaltungsbutlerError(`Belege.zip: Datei „${stray.filename}“ gehört zu keiner Buchung mit Beleg-URL im DATEV-Export.`);
   const skipped = unused.length;
   const jahresstapel = stapelJeWirtschaftsjahr(stack);
-  const jahrVon = new Map(jahresstapel.flatMap((s) => s.bookings.map((b) => [b, s.jahr] as const)));
+  const stapelVon = new Map(jahresstapel.flatMap((s) => s.bookings.map((b) => [b, s] as const)));
   // Nur Belege mit PDF: Buchungen ohne Beleg stehen vollständig im DATEV-Buchungsstapel, aus dem auch der Jahresabgleich rechnet
   const mapped = withReceipt.map((row) => {
-    const year = jahrVon.get(row.datev)!;
-    return { year, item: mapVoucher(row, directionOf(row, skr), receiptsByBooking.get(row.info.bookingId)!, year, skr) };
+    const stapel = stapelVon.get(row.datev)!;
+    return { stapel, item: mapVoucher(row, directionOf(row, skr), receiptsByBooking.get(row.info.bookingId)!, stapel.jahr, skr) };
   });
   const vouchers = mapped.map(({ item }) => item);
-  const jahre = jahresstapel.map(({ jahr, dateFrom, dateTo, bookings }) => {
-    const items = mapped.filter((m) => m.year === jahr).map((m) => m.item);
+  const jahre = jahresstapel.map((stapel) => {
+    const { jahr, dateFrom, dateTo, bookings } = stapel;
+    // Nicht nach `jahr`: Bei abweichendem Wirtschaftsjahr können zwei Stapel im selben Kalenderjahr beginnen
+    const items = mapped.filter((m) => m.stapel === stapel).map((m) => m.item);
     const withoutReceipt = bookings.length - items.length;
     return { year: jahr, dateFrom, dateTo, bookings: bookings.length, vouchers: items.length, files: fileCount(items), withoutReceipt };
   });

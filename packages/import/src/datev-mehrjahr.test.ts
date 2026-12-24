@@ -78,6 +78,31 @@ describe("Belegdatum ohne Jahr in einem Stapel über mehrere Jahre", () => {
     ]);
   });
 
+  it("zählt jeden Beleg einmal, wenn zwei Wirtschaftsjahre im selben Kalenderjahr beginnen, und lässt keine Kennung doppelt zu", () => {
+    const zeilen = [
+      { datum: "0102", nummer: "1", periode: "01022025", beleg: true },
+      { datum: "0109", nummer: "2", beleg: true },
+      { datum: "0103", nummer: "3", periode: "01032026", beleg: true },
+    ];
+    const datei = (z: Zeile[]) => stapel(z, "20250101", "20260630", "20240701");
+    const pdf = new TextEncoder().encode("%PDF-1.4");
+    const zip = (z: Zeile[]) => [
+      { name: "export.zip", bytes: zipSync({ "EXTF_Buchungsstapel.csv": datei(z), "Belege/1.pdf": pdf, "Belege/2.pdf": pdf, "Belege/3.pdf": pdf }) },
+    ];
+    const p = previewBuchhaltungsbutlerExport(zip(zeilen), "SKR03");
+    expect(p.jahre.map((j) => [j.dateFrom, j.bookings, j.vouchers, j.withoutReceipt])).toEqual([
+      ["2025-01-01", 1, 1, 0],
+      ["2025-07-01", 2, 2, 0],
+    ]);
+    const kennungen = ["2025/1", "2025/2", "2025/3"];
+    expect(p.vouchers.map((v) => v.voucher.lexofficeId)).toEqual(kennungen.map((k) => `booking/${k}`));
+    expect(datevJournal(lesen(datei(zeilen)), { kontenrahmen: "SKR03" }).entries.map((e) => e.externalId)).toEqual(kennungen);
+
+    const doppelt = zeilen.map((z) => (z.nummer === "3" ? { ...z, nummer: "1" } : z));
+    expect(() => previewBuchhaltungsbutlerExport(zip(doppelt), "SKR03")).toThrow(/Buchungsnummer 1 ist doppelt/);
+    expect(datevJournal(lesen(datei(doppelt)), { kontenrahmen: "SKR03" }).probleme).toEqual([expect.stringContaining("2025/1")]);
+  });
+
   it.each<[string, Zeile[], RegExp]>([
     ["einen Stapel ohne Jahreswechsel in den Zeilen", ERSTES, /1 statt 2 Kalenderjahre/],
     ["mehr Rücksprünge als Jahreswechsel", [...ERSTES, ...ZWEITES, { datum: "0101", nummer: "6" }], /3 statt 2 Kalenderjahre/],
