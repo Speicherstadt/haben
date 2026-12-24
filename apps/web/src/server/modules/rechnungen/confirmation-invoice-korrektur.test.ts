@@ -268,4 +268,56 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung: Korrekture
     await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
     expect((await berechnet(confirmation.id)).final).toEqual({ 1: 5_000 });
   });
+
+  it("„Position zurück, neue dazu“ ist eine Preiskorrektur; nur was nicht neu berechnet wird, ist zurückgenommen (#3845)", async () => {
+    for (const [neu, erwartet] of [
+      [10_000, 10_000],
+      [4_000, 4_000],
+    ] as const) {
+      const confirmation = await bestaetigung({ lines: [lines[0]!] });
+      const rechnung = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+      await rechnungen.finalizeInvoice(actor, rechnung.id, kleinunternehmerStand);
+      const korrektur = await rechnungen.createCorrection(actor, rechnung.id, heute);
+      const input = await leererEntwurf(korrektur.id);
+      const zurueck = input.lines[0]!;
+      await rechnungen.updateDraft(actor, korrektur.id, {
+        ...input,
+        lines: [zurueck, { ...zurueck, quantity: neu, unitPrice: 20_000, confirmationPosition: null }],
+      });
+      await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+      expect((await berechnet(confirmation.id)).final).toEqual({ 1: erwartet });
+    }
+  });
+
+  it("zurück und neu bei festem Gesamtrabatt: die neue Zeile gehört nicht zur Grundlage der Rücknahme (#3845)", async () => {
+    const confirmation = await bestaetigung({ lines: [lines[0]!], discount: { kind: "betrag", value: 10_000 } });
+    const rechnung = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+    await rechnungen.finalizeInvoice(actor, rechnung.id, kleinunternehmerStand);
+    const korrektur = await rechnungen.createCorrection(actor, rechnung.id, heute);
+    const input = await leererEntwurf(korrektur.id);
+    const zurueck = input.lines[0]!;
+    await rechnungen.updateDraft(actor, korrektur.id, {
+      ...input,
+      lines: [zurueck, { ...zurueck, quantity: 4_000, unitPrice: 20_000, confirmationPosition: null }],
+    });
+    await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+    expect((await berechnet(confirmation.id)).final).toEqual({ 1: 4_000 });
+  });
+
+  it("eine neue Zeile ersetzt zuerst die gleichnamige zurückgenommene Zeile ohne Bezug (#3845)", async () => {
+    const confirmation = await bestaetigung({ lines: [lines[0]!] });
+    const rechnung = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+    const vorlage = await leererEntwurf(rechnung.id);
+    const zusatz = { ...vorlage.lines[0]!, quantity: 2_000, confirmationPosition: null };
+    await rechnungen.updateDraft(actor, rechnung.id, { ...vorlage, lines: [vorlage.lines[0]!, zusatz] });
+    await rechnungen.finalizeInvoice(actor, rechnung.id, kleinunternehmerStand);
+    const korrektur = await rechnungen.createCorrection(actor, rechnung.id, heute);
+    const input = await leererEntwurf(korrektur.id);
+    await rechnungen.updateDraft(actor, korrektur.id, {
+      ...input,
+      lines: [...input.lines, { ...input.lines[1]!, unitPrice: 20_000, confirmationPosition: null }],
+    });
+    await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+    expect((await berechnet(confirmation.id)).final).toEqual({ 1: 0 });
+  });
 });
