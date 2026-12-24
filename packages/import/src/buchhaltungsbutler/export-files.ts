@@ -1,3 +1,4 @@
+import { unzipSync } from "fflate";
 import { type EntpackBudget, EntpackGrenzeError, unzipBegrenzt } from "../entpack-grenze.ts";
 import { decodeText } from "../decode.ts";
 import { parseCsv } from "../csv.ts";
@@ -15,7 +16,10 @@ export interface ExportFiles {
   datevName: string;
   /** BB Standardexport; ohne ihn kommen die Belegdaten aus den Beleginfo-Feldern des Buchungsstapels */
   bb: Uint8Array | null;
-  receipts: Uint8Array;
+  /** Belege.zip, oder die schon entpackten Dateien des Ordners „Belege“ nach Pfad */
+  receipts: Uint8Array | Record<string, Uint8Array>;
+  /** Dateien, die Haben nicht liest, etwa der Stamm der Debitoren und Kreditoren */
+  ignored: string[];
 }
 
 const REQUIRED_BB_COLUMNS = [
@@ -62,12 +66,12 @@ export interface ReceiptArchive {
  * Eine Datei kann an mehreren Buchungen hängen und liegt trotzdem nur einmal im ZIP.
  */
 /** `budget`: dasselbe wie für readExportFiles, wenn Belege.zip aus einem Export-ZIP kommt (entpack-grenze.ts) */
-export function readReceiptFiles(bytes: Uint8Array, budget?: EntpackBudget): ReceiptArchive {
+export function readReceiptFiles(source: ExportFiles["receipts"], budget?: EntpackBudget): ReceiptArchive {
   const byName = new Map<string, BuchhaltungsbutlerFile>();
   const byBooking = new Map<string, BuchhaltungsbutlerFile[]>();
   const byGuid = new Map<string, string[]>();
-  for (const [path, content] of Object.entries(unzip(bytes, "Belege.zip", budget))) {
-    if (path.endsWith("/") || path.split("/").includes("__MACOSX") || baseName(path).startsWith("._")) continue;
+  for (const [path, content] of Object.entries(source instanceof Uint8Array ? unzip(source, "Belege.zip", budget) : source)) {
+    if (path.endsWith("/") || isMetadata(path)) continue;
     // macOS und Google Drive schreiben Umlaute zerlegt (NFD), der Buchungsstapel zusammengesetzt (NFC)
     const filename = baseName(path).normalize("NFC");
     if (isBediManifest(filename, content)) {
@@ -136,26 +140,73 @@ function attribute(attributes: string, name: string): string | null {
   });
 }
 
+/**
+ * Der Export als einzelne Dateien oder in einer .zip, wie BuchhaltungsButler sie liefert: Buchungsstapel und daneben die
+ * Belege als Ordner „Belege“ oder als innere Belege.zip, beides auch unter einem Ordner um alles.
+ */
 export function readExportFiles(parts: ExportPart[], budget?: EntpackBudget): ExportFiles {
   const files: ExportPart[] = [];
+  // Belege je Ordner „Belege“, nach dem Pfad des Ordners
+  const folders = new Map<string, Record<string, Uint8Array>>();
   for (const part of parts) {
-    const lower = part.name.toLowerCase();
-    if (lower.endsWith(".zip") && !lower.endsWith("belege.zip")) {
-      for (const [name, bytes] of Object.entries(unzip(part.bytes, part.name, budget))) {
-        // Ordnereinträge und Metadaten von macOS (__MACOSX/, ._Datei) sind keine Exportdateien
-        if (name.endsWith("/") || name.split("/").includes("__MACOSX") || baseName(name).startsWith("._")) continue;
+    if (!isExportZip(part)) {
+      files.push(part);
+      continue;
+    }
+    for (const [name, bytes] of Object.entries(unzip(part.bytes, part.name, budget))) {
+      if (isMetadata(name)) continue;
+      const folder = /^(?:[^/]+\/)?belege\//i.exec(name)?.[0];
+      if (folder) {
+        const key = `${part.name}: ${folder}`;
+        const entries = folders.get(key) ?? {};
+        entries[name] = bytes;
+        folders.set(key, entries);
+      } else if (/\.(pdf|xml)$/i.test(name)) {
+        throw new BuchhaltungsbutlerError(`${part.name}: „${name}“ liegt außerhalb des Ordners „Belege“.`);
+      } else if (!name.endsWith("/")) {
         files.push({ name, bytes });
       }
-    } else {
-      files.push(part);
     }
   }
   // Auch mit Jahr im Namen (EXTF_Buchungsstapel_2025.csv), wenn ein Stapel je Jahr aufgeteilt wurde
   const datev = uniqueFile(files, (name) => /^extf_(.*_)?buchungsstapel(_.*)?\.csv$/.test(name), "EXTF-Buchungsstapel")!;
   const bb = uniqueFile(files, (name) => name.startsWith("bb_") && name.endsWith(".csv"), "BB Standardexport", true);
-  const receipts = uniqueFile(files, (name) => name.endsWith("belege.zip"), "Belege.zip")!;
-  return { datev: datev.bytes, datevName: baseName(datev.name), bb: bb?.bytes ?? null, receipts: receipts.bytes };
+  const zips = files.filter((file) => isReceiptZip(file.name));
+  const receipts = [...folders.values(), ...zips.map((zip) => zip.bytes)];
+  if (receipts.length !== 1) {
+    const found = [...folders.keys(), ...zips.map((zip) => zip.name)];
+    throw new BuchhaltungsbutlerError(
+      `Belege: erwartet genau einen Ordner „Belege“ oder eine Belege.zip, gefunden ${found.length}${found.length > 0 ? ` (${found.join(", ")})` : ""}.`,
+    );
+  }
+  const used = new Set([datev, bb, ...zips]);
+  const ignored = files.filter((file) => !used.has(file)).map((file) => baseName(file.name));
+  return { datev: datev.bytes, datevName: baseName(datev.name), bb: bb?.bytes ?? null, receipts: receipts[0]!, ignored };
 }
+
+const isReceiptZip = (name: string) => name.toLowerCase().endsWith("belege.zip");
+
+/** Heißt eine .zip auf …belege.zip, entscheidet der Inhalt: Der ganze Export enthält eine CSV, die Belege nie. */
+function isExportZip(part: ExportPart): boolean {
+  if (!part.name.toLowerCase().endsWith(".zip")) return false;
+  if (!isReceiptZip(part.name)) return true;
+  const names: string[] = [];
+  try {
+    // Nur das Verzeichnis lesen, nichts entpacken
+    unzipSync(part.bytes, {
+      filter: ({ name }) => {
+        names.push(name);
+        return false;
+      },
+    });
+  } catch {
+    // Ein kaputtes ZIP meldet readReceiptFiles
+  }
+  return names.some((name) => !isMetadata(name) && /^(extf|bb)_.*\.csv$/i.test(baseName(name)));
+}
+
+/** Metadaten von macOS (__MACOSX/, ._Datei, .DS_Store) */
+const isMetadata = (path: string) => path.split("/").includes("__MACOSX") || baseName(path).startsWith("._") || baseName(path) === ".DS_Store";
 
 function uniqueFile(parts: ExportPart[], matches: (name: string) => boolean, label: string, optional = false): ExportPart | null {
   // Nach dem Dateinamen ohne Ordner, auch wenn die .zip einen Ordner enthält
@@ -167,7 +218,13 @@ function uniqueFile(parts: ExportPart[], matches: (name: string) => boolean, lab
 
 function unzip(bytes: Uint8Array, name: string, budget?: EntpackBudget): Record<string, Uint8Array> {
   try {
-    return unzipBegrenzt(bytes, budget);
+    const entries: Record<string, Uint8Array> = {};
+    for (const [path, content] of Object.entries(unzipBegrenzt(bytes, budget))) {
+      const readable = utf8Name(path);
+      if (Object.hasOwn(entries, readable)) throw new Error(`„${readable}“ steht zweimal darin`);
+      entries[readable] = content;
+    }
+    return entries;
   } catch (error) {
     if (error instanceof EntpackGrenzeError) throw new BuchhaltungsbutlerError(`${name}: ${error.message}`);
     throw new BuchhaltungsbutlerError(`${name}: ZIP-Datei kann nicht gelesen werden (${error instanceof Error ? error.message : String(error)}).`);
@@ -175,3 +232,17 @@ function unzip(bytes: Uint8Array, name: string, budget?: EntpackBudget): Record<
 }
 
 const baseName = (path: string) => path.split("/").pop() ?? path;
+
+/**
+ * macOS packt Namen in UTF-8, ohne es im ZIP zu vermerken; fflate liest sie dann als Latin-1 („Ã¼“ statt „ü“). Ergeben die
+ * Zeichen als Bytes gültiges UTF-8, gilt das.
+ */
+function utf8Name(name: string): string {
+  const codes = Array.from(name, (c) => c.codePointAt(0)!);
+  if (codes.every((c) => c < 0x80) || codes.some((c) => c > 0xff)) return name;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(codes));
+  } catch {
+    return name;
+  }
+}

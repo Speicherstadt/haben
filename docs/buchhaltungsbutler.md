@@ -11,13 +11,13 @@ Der Umzug aus BuchhaltungsButler läuft über **Einstellungen › Import › Buc
 
 ## Exporte
 
-Du brauchst, je Geschäftsjahr oder für mehrere zusammen:
+Lade die ZIP-Datei des DATEV-Exports so hoch, wie du sie heruntergeladen hast, auch wenn sie mehrere Geschäftsjahre umfasst. Haben braucht daraus:
 
 - den **DATEV-Buchungsstapel** als `EXTF_Buchungsstapel.csv` (auch `EXTF_Buchungsstapel_2025.csv`),
-- die **Belegdateien** als `Belege.zip`, unverändert samt `document.xml`,
+- die **Belegdateien** als Ordner `Belege` oder als `Belege.zip`, unverändert samt `document.xml`,
 - wenn vorhanden, den **BB Standardexport** als `BB_Buchungsstapel.csv`; ohne ihn gilt das Rechnungsdatum als Leistungsdatum und der Buchungstext als Bemerkung.
 
-Diese Dateien kannst du getrennt auswählen. Alternativ verwendest du `datenexport.zip`, das den BB Standardexport und `Belege.zip` enthält, zusammen mit dem separaten EXTF-Buchungsstapel. Liegt der EXTF-Buchungsstapel ebenfalls in einer .zip, legt Haben ihn beim Import zusätzlich als eigene DATEV-Datei unter **Originaldateien** ab; die hochgeladene .zip bleibt unverändert erhalten.
+Du kannst die Dateien auch getrennt auswählen, oder `datenexport.zip` mit BB Standardexport und `Belege.zip` zusammen mit dem separaten EXTF-Buchungsstapel. Liegt der EXTF-Buchungsstapel in einer .zip, legt Haben ihn beim Import zusätzlich als eigene DATEV-Datei unter **Originaldateien** ab; die hochgeladene .zip bleibt unverändert erhalten.
 
 In BuchhaltungsButler findest du den Export unter **Abschluss › Buchungssätze und Belege exportieren**. Wähle den Zeitraum und aktiviere **Belege anhängen**. Der [BuchhaltungsButler-Hilfeartikel zum Export](https://wissen.buchhaltungsbutler.de/hc/de/articles/11445407988637-Buchungss%C3%A4tze-und-Belegbilder-in-unterschiedlichen-Formaten-exportieren) beschreibt die Formate.
 
@@ -31,6 +31,7 @@ In BuchhaltungsButler findest du den Export unter **Abschluss › Buchungssätze
 Der Testlauf bricht ab, wenn beispielsweise:
 
 - bei einem Export über mehrere Jahre das Jahr einer Buchung nicht feststeht (siehe unten),
+- Belege doppelt vorliegen, etwa als Ordner `Belege` und als `Belege.zip`,
 - Buchungsnummern fehlen oder doppelt sind,
 - BB- und DATEV-Export bei Betrag, Datum, Konten oder Steuerschlüssel abweichen,
 - ein PDF fehlt, kein PDF-Signaturheader hat oder zu keiner Buchung mit Beleg-URL gehört,
