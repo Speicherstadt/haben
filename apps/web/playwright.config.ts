@@ -28,6 +28,7 @@ import {
   mitAbhaengigkeiten,
   SEVDESK_PORT,
   specDatei,
+  STORES_PORT,
   STRIPE_PORT,
   VIVID_PORT,
 } from "./e2e/durchlaeufe.ts";
@@ -48,9 +49,14 @@ const gewaehlt = (projekt: Projekt) => !imTeil || imTeil.includes(projekt);
 
 const chromium = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
 
-/** Adressen der nachgebauten APIs von Etsy und Amazon */
+/** Adressen der nachgebauten APIs von Google Play, App Store Connect, Etsy und Amazon */
 function storesUndMarktplaetze(durchlauf?: Durchlauf): Record<string, string> {
   return {
+    // Google Play und App Store Connect (#2099) in stores-abruf.spec.ts; jeder Server zeigt dorthin, damit kein Test Google
+    // oder Apple fragt
+    GOOGLE_PLAY_TOKEN_URL: `http://127.0.0.1:${STORES_PORT}/token`,
+    GOOGLE_PLAY_STORAGE_URL: `http://127.0.0.1:${STORES_PORT}`,
+    APP_STORE_CONNECT_URL: `http://127.0.0.1:${STORES_PORT}`,
     // Etsy Payments (#1133) nur im Durchlauf „etsy-abruf“ gegen die nachgebaute API; sonst die echten Adressen, die ohne
     // gespeicherten Zugang nie gefragt werden
     ...(durchlauf === "etsy-abruf"

@@ -151,6 +151,8 @@ export const DURCHLAEUFE = {
   "fremdrechnung-ansicht": 104,
   // „Zu übernehmen“: eigener Server, mit den Tests in fremdrechnung lag das Projekt über der Grenze der Dauer (e2e/dauern.ts)
   "fremdrechnung-eingang": 105,
+  // Google Play und App Store (#2099): Finanzberichte von den nachgebauten APIs auf STORES_PORT
+  "stores-abruf": 106,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -348,6 +350,9 @@ export const AMAZON_PORT = PORT + 52;
 
 /** Platzhalter für FINTS_PRODUKT_ID im Durchlauf „fints-abruf“; eine echte Registrierungsnummer steht nie im Repository */
 export const FINTS_PRODUKT_E2E = "HABENE2ETESTPRODUKT";
+
+/** Nachgebaute APIs von Google Play und App Store Connect in stores-abruf.spec.ts (e2e/stores-attrappe.ts); jeder Server zeigt dorthin */
+export const STORES_PORT = PORT + 107;
 
 /** Nachgebaute Paketquelle für eigene Layouts in layouts.spec.ts (LAYOUTS_PACKAGES_URL) */
 export const LAYOUT_PAKETE_PORT = PORT + 10;
