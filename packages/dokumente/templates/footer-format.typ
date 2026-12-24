@@ -39,8 +39,9 @@
 }
 
 // Das breiteste Stück einer Zeile, das nicht umbrechen soll: ein Wort, mit `iban` auch eine IBAN samt „IBAN“ davor. Gemessen
-// mit den echten Leerzeichen, ein geschütztes ist in manchen Schriften schmaler.
-#let iban-muster = regex("(?:IBAN:? )?[A-Z]{2}\\d{2}(?: [0-9A-Z]{4})+(?: [0-9A-Z]{1,3})?")
+// mit den echten Leerzeichen, ein geschütztes ist in manchen Schriften schmaler. Die Wortgrenzen halten eine BIC davor und den
+// Banknamen dahinter heraus; die letzte kurze Gruppe endet auf eine Ziffer, „BIC“ gehört nicht dazu.
+#let iban-muster = regex("(?:\\bIBAN:? )?\\b[A-Z]{2}\\d{2}(?: [0-9A-Z]{4}\\b)+(?: [0-9A-Z]{0,2}\\d\\b)?")
 #let laengstes-stueck(laeufe, run-style, iban: false) = {
   let inhalt = laeufe.map(run => run.text).join("")
   let je-zeichen = laeufe.map(run => run.text.clusters().map(_ => run)).flatten()
@@ -182,10 +183,10 @@
   inhalt
 }
 
-// Breite jeder Fußspalte nach ihrem Inhalt, keine schmaler als 25 mm, und die gesetzten Spalten dazu. Passt überall alles, sind sie
-// gleich breit; sonst geben die anderen ab, was sie übrig haben. Reicht der Platz nicht für jede Zeile, wird der Fuß so niedrig wie
-// möglich. Eine IBAN bleibt dabei ganz, wenn daneben alle Wörter ganz bleiben und er nicht höher wird als mit gleich breiten Spalten. Passen nicht
-// einmal die Wörter nebeneinander, wird nur eins getrennt, das auch in gleich breite Spalten nicht passt.
+// Breite jeder Fußspalte nach ihrem Inhalt, keine schmaler als 25 mm, und die gesetzten Spalten dazu. Passt überall alles, sind
+// sie gleich breit; sonst geben die anderen ab, was sie übrig haben. Reicht der Platz nicht für jede Zeile, wird der Fuß so
+// niedrig wie möglich und nie höher als mit gleich breiten Spalten. Solange das geht, bleiben alle Wörter und jede IBAN ganz,
+// sonst alle Wörter, sonst möglichst das, was auch in gleich breiten Spalten ganz bliebe.
 #let spalten-setzen(spalten, platz, run-style) = {
   let gleich = platz / spalten.len()
   let mindestens = calc.min(25mm.to-absolute(), gleich)
@@ -196,16 +197,17 @@
   let gesetzt(breiten, spalte) = (breiten: breiten, spalten: breiten.enumerate().map(((i, breite)) => spalte(i, breite)))
   if zeile.sum() <= platz { return gesetzt(gleichmaessig(platz, zeile, spalten.map(_ => platz)), frei) }
   let hoehe(spalte) = (i, breite) => measure(block(width: breite, spalte(i, breite))).height
-  let verteilen(unten, spalte) = {
+  let bisher = calc.max(..range(spalten.len()).map(i => hoehe(frei)(i, gleich))) + 0.1pt
+  let hoechstens-gleich(breiten) = breiten.map(breite => calc.min(breite, gleich))
+  let ganz-bei-gleich = iban.zip(hoechstens-gleich(wort)).map(((i, w)) => if i <= gleich { i } else { w })
+  let stufen = ((iban, mit-iban), (wort, frei), (ganz-bei-gleich, mit-iban), (hoechstens-gleich(wort), frei))
+  for (nummer, (unten, spalte)) in stufen.enumerate() {
+    if unten.sum() > platz { continue }
     let fuss = niedrigster-fuss(unten, platz, hoehe(spalte))
-    let breiten = gleichmaessig(platz, fuss.breiten, fuss.breiten.zip(zeile).map(((breite, z)) => calc.max(breite, z)))
-    (hoehe: fuss.hoehe, ..gesetzt(breiten, spalte))
+    if fuss.hoehe <= bisher or nummer == stufen.len() - 1 {
+      return gesetzt(gleichmaessig(platz, fuss.breiten, fuss.breiten.zip(zeile).map(((breite, z)) => calc.max(breite, z))), spalte)
+    }
   }
-  if iban.sum() <= platz {
-    let fuss = verteilen(iban, mit-iban)
-    if fuss.hoehe <= calc.max(..range(spalten.len()).map(i => hoehe(frei)(i, gleich))) + 0.1pt { return fuss }
-  }
-  verteilen(if wort.sum() <= platz { wort } else { wort.map(breite => calc.min(breite, gleich)) }, frei)
 }
 
 // Die Spalten des Fußes nebeneinander: eigene (footerRows, footerFormatted) oder die automatischen (footer), dazu die
@@ -223,7 +225,7 @@
   if register.len() > 0 { spalten.push(register.map(schlicht)) }
   let luecke = 6mm
   // Typst trennt Webadressen von sich aus. Eine, die passt, bleibt ganz; die übrigen haben ihre Umbruchstellen aus footer-wrap.
-  show regex("(?:https?://|www\\.)[^\\s\u{200B}]+"): box
+  show regex("(?:https?://|www\\.)\\S+"): box
   context {
     let fuss = spalten-setzen(spalten, (breite - luecke * (spalten.len() - 1)).to-absolute(), run-style)
     grid(

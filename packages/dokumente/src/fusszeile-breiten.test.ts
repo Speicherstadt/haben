@@ -440,16 +440,80 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     expect([hoehe(lang), lang[1]!.length]).toEqual([3, 3]);
   });
 
-  it("eine IBAN mitten in einer Zeile macht den Fuß nicht höher als mit gleich breiten Spalten", () => {
-    const texte = [
-      "A1\nHandwerksbetrieb seit 1987\nSteuernummer beim Finanzamt: {steuernummer}\nRegistergericht: Charlottenburg, HRB 123456 B",
-      "A2\nEingetragen beim Amtsgericht: Charlottenburg, HRB 123456 B\nRegistergericht: HRB 1234\nUmsatzsteuer-Identifikationsnummer: {ustid}",
-      "A3\nTel.: {telefon}\nSitz der Gesellschaft: Berlin\nRegistergericht: HRB 1234\nTelefon im Büro: {telefon}",
-      "A4\nUSt-IdNr.: {ustid}\nBitte überweisen Sie auf folgendes Konto: {iban}\nHandwerksbetrieb seit 1987\nIBAN: {iban}",
-    ];
-    const fuss = spalten(rechnung(undefined, optionen(texte, { font: "inter" })), ["A1", "A2", "A3", "A4"]);
+  // Beispiele aus einem Vergleich mit zufälligen Fußzeilen
+  const RAIFFEISEN = { iban: "AT611904300234573201", bank: "Raiffeisenbank Tirol", bic: "BTVAAT22" };
+  const knapp = (texte: string[], font: LetterheadOptions["font"], seller: Partial<Seller> = {}, footerAlignValues = false) => {
+    const eigene = texte.map((text, i) => `A${i + 1}\n${text}`);
+    const fuss = spalten(
+      rechnung(undefined, optionen(eigene, { font, footerAlignValues }), { ...sampleSeller, ...seller }),
+      texte.map((_, i) => `A${i + 1}`),
+    );
     pruefeSatz(fuss);
-    expect(hoehe(fuss.map(zeilen))).toBe(8);
+    return fuss.map(zeilen);
+  };
+
+  it("eine IBAN mitten in einer Zeile macht den Fuß nicht höher als mit gleich breiten Spalten", () => {
+    const fuss = knapp(
+      [
+        "Geschäftsführung: | Erika Mustermann, Max Mustermann\nE-Mail: | info@muster.example",
+        "Geschäftsführung: | Erika Mustermann\nWeb: | www.mustermann-gartenbau.example",
+        "Telefon im Büro: | {telefon}\n{firma}\n{bank}, {iban} {bic}",
+      ],
+      "inter",
+      {},
+      true,
+    );
+    expect(hoehe(fuss)).toBe(5);
+  });
+
+  it("hält neben einer zu langen Webadresse eine IBAN ganz, die auch in gleich breite Spalten passt", () => {
+    const fuss = knapp(
+      [
+        "Tel.: {telefon}\nhttps://www.mustermann-consulting.example/kontakt/rechnungen",
+        "Umsatzsteuer-Identnummer: {ustid}\nBIC der Bank: {bic}",
+        "{bank}, {iban} {bic}\nwww.mustermann-consulting.example/agb",
+      ],
+      "figtree",
+      RAIFFEISEN,
+    );
+    expect(fuss[2]!.join("\n")).toContain("AT61 1904 3002 3457 3201");
+  });
+
+  it("schiebt eine IBAN, die nicht in ihre Spalte passt, nicht in die Nachbarspalte", () => {
+    // Mit den Registerangaben fünf Spalten, die übrigen sind voll: Keine wird breiter als ein Fünftel
+    const voll = "W".repeat(60);
+    const texte = ["A1\nIBAN {iban}", `A2\n${voll}`, `A3\n${voll}`, `A4\n${voll}\n{steuernummer}`];
+    const fuss = spalten(rechnung({ id: "modern" }, optionen(texte, { legalPosition: "spalte" }), gmbhSeller), ["A1", "A2", "A3", "A4", "Sitz"]);
+    pruefeSatz(fuss);
+    expect(zeilen(fuss[0]!).join(" ")).toBe(`A1 IBAN ${IBAN}`);
+  });
+
+  it("trennt keine BIC, deren Anfang wie eine Vierergruppe der IBAN aussieht", () => {
+    const fuss = knapp(
+      [
+        "Geschäftsführung: | Erika Mustermann\nUmsatzsteuer-Identifikationsnummer: | {ustid}\nE-Mail: | {email}\nSitz der Gesellschaft: | Berlin",
+        "Bank: | {bank}",
+        "Sitz der Gesellschaft: | Berlin\n{bank}, {iban} {bic}\n{firma}",
+      ],
+      "inter",
+      RAIFFEISEN,
+      true,
+    );
+    expect(fuss[2]!.join(" ").split(" ")).toContain("BTVAAT22");
+  });
+
+  it("zählt „BIC“ hinter der IBAN nicht als ihr Ende", () => {
+    const fuss = knapp(
+      [
+        "Bank: {bank}\nBIC der Bank: {bic}",
+        "St.-Nr.: {steuernummer}\nKreditinstitut: Sparkasse Musterstadt-Umland",
+        "{strasse}\nIBAN {iban} BIC {bic}\nBIC der Bank: {bic}",
+        "www.mustermann-consulting.example/agb\nIBAN {iban} BIC {bic}\nUmsatzsteuer-Identifikationsnummer: {ustid}",
+      ],
+      "plex-serif",
+      RAIFFEISEN,
+    );
+    expect(hoehe(fuss)).toBe(5);
   });
 
   it("Passen nicht einmal die Wörter nebeneinander, bleibt der Fuß trotzdem niedrig", () => {
