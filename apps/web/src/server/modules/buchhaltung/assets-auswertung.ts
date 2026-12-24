@@ -202,8 +202,10 @@ export async function afaVorWechselOffen(year: number, q: Db | Tx = db): Promise
 }
 
 /**
- * AfA früherer Jahre, die nie gebucht wurde und sich nicht mehr buchen lässt, je Anlage mit ihren Jahren: Ihr Anlagekonto
- * steht dann höher als das Verzeichnis. Jahre, die in der Eröffnung aus dem DATEV-Stapel stehen, zählen nicht.
+ * AfA bzw. Privatnutzung früherer Jahre, die nie gebucht wurde und sich nicht mehr buchen lässt, je Anlage mit ihren Jahren.
+ * Das Anlagekonto kann dann höher stehen als das Verzeichnis, muss aber nicht: Eine Eröffnungsbilanz kann den richtigen
+ * Buchwert schon tragen, und die Privatnutzung berührt es nicht. Jahre, die in der Eröffnung aus dem DATEV-Stapel stehen,
+ * zählen nicht.
  */
 export async function afaNichtMehrBuchbar(year: number, q: Db | Tx = db): Promise<string[]> {
   const company = await loadCompany(q);

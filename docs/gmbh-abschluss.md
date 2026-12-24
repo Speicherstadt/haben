@@ -103,7 +103,7 @@ Unter **Offene Punkte** stehen:
 
 - die sperrenden Fehler, mit „Vor dem Abschluss:“ davor;
 - fehlende AfA, die der Abschluss [mitbucht](#fehlende-afa-mit-dem-abschluss-buchen); sie sperrt nicht;
-- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht.
+- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht. Ebenso erscheinen AfA und Privatnutzung früherer Jahre, die sich [nicht mehr buchen lassen](anlagen.md#afa-buchen).
 
 <a id="fehlende-afa-mit-dem-abschluss-buchen"></a>**Fehlende AfA:** Lässt sich das Jahr schon buchen ([ab dem letzten Monat des Wirtschaftsjahres, kein früheres Jahr zuerst zu buchen](anlagen.md#afa-buchen)), steht unter **Offene Punkte** derselbe Knopf **AfA … buchen** wie unter Anlagen, sonst ein Link dorthin.
 

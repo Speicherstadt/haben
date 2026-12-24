@@ -73,7 +73,7 @@ async function openWork(year: number, wj: Wirtschaftsjahr, q: Db | Tx, land: Bun
   if (luecken.length > 0)
     issues.push({
       tone: "hinweis",
-      text: `AfA früherer Jahre ist nicht gebucht und lässt sich nicht mehr buchen: ${luecken.join(", ")}. Das Anlagekonto steht zu hoch; kläre die Korrektur mit der Steuerberatung.`,
+      text: `AfA bzw. Privatnutzung früherer Jahre ist nicht gebucht und lässt sich nicht mehr buchen: ${luecken.join(", ")}. Prüfe mit der Steuerberatung, ob das Anlagekonto deshalb zu hoch ist.`,
     });
   // Mit den Steuerplänen der Überleitung: An ihnen hängt die Körperschaftsteuer (iabAnlagenGewinn)
   const mitSteuerplan = [...new Set([...afaPlanFehler, ...afaPlanFehlerListe(await iabAnlagenUeberleitungen(year, q))])];

@@ -286,6 +286,24 @@ describe.skipIf(!testDatabaseUrl)("GWG und Sammelposten ohne Vorsteuerabzug (Pos
     await expect(assets.updateAsset(actor, anlage.id, { name: "Regal", acquisitionDate: "2026-02-01" })).rejects.toThrow("Sammelposten nur");
   });
 
+  it("eine geänderte Methode oder geänderte Kosten prüfen die Grenze neu", async () => {
+    await reset();
+    const linear = await assets.createAsset(actor, { ...uebernahme("gwg", 500_000), method: "linear", usefulLifeMonths: 60 });
+    await expect(assets.updateAsset(actor, linear.id, { name: "Monitor", method: "gwg", usefulLifeMonths: null })).rejects.toThrow("800");
+    const gwg = await assets.createAsset(actor, uebernahme("gwg", 70_000));
+    await expect(assets.updateAsset(actor, gwg.id, { name: "Monitor", cost: 500_000, openingBookValue: 500_000 })).rejects.toThrow("800");
+  });
+
+  it("eine KOST1 in einen Betrieb mit Vorsteuerabzug prüft die Grenze neu", async () => {
+    await reset({ kleinunternehmer: false, mehrereBetriebe: true });
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, ohne_vorsteuerabzug, created_by) values ('Lehre', 'selbstaendig', true, true, 'test')`;
+    const [kost] = await sql<{ id: string }[]>`with pv as (insert into betriebe (name, einkunftsart, is_fallback, ohne_vorsteuerabzug, created_by)
+      values ('PV', 'gewerbe', false, false, 'test') returning id)
+      insert into cost_centers (dimension, code, name, betrieb_id, created_by) select 'kost1', 'KPV', 'PV', id, 'test' from pv returning id`;
+    const anlage = await assets.createAsset(actor, uebernahme("sammelposten", 107_100));
+    await expect(assets.updateAsset(actor, anlage.id, { name: "Monitor", kost1Id: kost!.id })).rejects.toThrow("Sammelposten nur");
+  });
+
   it("Firma ohne Vorsteuerabzug (steuerfreie Umsätze) nimmt 1.071 € brutto ohne Beleg", async () => {
     await reset({ kleinunternehmer: false });
     await sql`update company set ohne_vorsteuerabzug = true`;

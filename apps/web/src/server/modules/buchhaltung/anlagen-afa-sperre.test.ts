@@ -41,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Offene AfA früherer und gesperrter Jahre (Po
   async function reset(rechtsform: "einzelunternehmen" | "gmbh" | "ug" = "einzelunternehmen", kleinunternehmer = false) {
     await leeren(
       sql,
-    )`truncate audit_log, audit_chain, kleinunternehmer_changes, accounting_transitions, year_closings, asset_depreciations, assets, journal_lines, journal_entries, betriebe, company cascade`;
+    )`truncate audit_log, audit_chain, kleinunternehmer_changes, accounting_transitions, year_closings, asset_depreciations, assets, leased_vehicle_years, leased_vehicles, journal_lines, journal_entries, betriebe, company cascade`;
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, rechtsform, kleinunternehmer)
       values (1, 'Testfirma', 'ist', 'SKR03', 'BY', ${rechtsform}, ${kleinunternehmer})`;
   }
@@ -173,20 +173,46 @@ describe.skipIf(!testDatabaseUrl)("Offene AfA früherer und gesperrter Jahre (Po
     expect(await hindernisse()).toEqual([]);
   });
 
+  it("vor dem Wechsel zur Bilanz hält ein Fahrzeug im offenen Jahr auf, im gesperrten nicht", async () => {
+    await reset();
+    await sql`insert into leased_vehicles (name, list_price, drive, rate, vat, lease_start, lease_end)
+      values ('Leasing', 4000000, 'verbrenner', 100, true, '2025-03-01', '2025-12-31')`;
+    const privatnutzung = async () => (await hindernisse()).filter((h) => h.includes("Privatnutzung"));
+    expect(await privatnutzung()).toEqual(["Für 2025 ist die AfA bzw. Privatnutzung noch nicht gebucht."]);
+    await schliessen(2025);
+    expect(await privatnutzung()).toEqual([]);
+  });
+
+  const hinweis = (anlagen: string) => ({
+    tone: "hinweis",
+    text: `AfA bzw. Privatnutzung früherer Jahre ist nicht gebucht und lässt sich nicht mehr buchen: ${anlagen}. Prüfe mit der Steuerberatung, ob das Anlagekonto deshalb zu hoch ist.`,
+  });
+
   it("der Jahresabschluss weist auf nie gebuchte AfA gesperrter Jahre hin und lässt sich abschließen", async () => {
     await reset("gmbh");
     await altesGwg("2025-03-01");
+    // Solange sich 2025 buchen lässt, gehört es nicht in den Hinweis
+    expect(await auswertung.afaNichtMehrBuchbar(2026)).toEqual([]);
     await schliessen(2025);
-    const stand = await abschluss.jahresabschluss(2026, "2027-02-01");
-    expect(stand).toMatchObject({
-      issues: [
-        {
-          tone: "hinweis",
-          text: "AfA früherer Jahre ist nicht gebucht und lässt sich nicht mehr buchen: Monitor (2025). Das Anlagekonto steht zu hoch; kläre die Korrektur mit der Steuerberatung.",
-        },
-      ],
-    });
+    expect(await abschluss.jahresabschluss(2026, "2027-02-01")).toMatchObject({ issues: [hinweis("Monitor (2025)")] });
     await abschluss.closeYear(actor, 2026, "2027-02-01");
+  });
+
+  it("der Hinweis nennt auch ein Jahr, in dem nur die Privatnutzung offen ist", async () => {
+    await reset("gmbh");
+    // Voll abgeschrieben, weiter privat genutzt
+    await uebernommen("Wagen", 0, "2022-01-01", "kfz", { listPrice: 4_000_000, drive: "verbrenner", rate: 100, vat: true });
+    await schliessen(2025);
+    expect(await abschluss.jahresabschluss(2026, "2027-02-01")).toMatchObject({ issues: expect.arrayContaining([hinweis("Wagen (2025)")]) });
+  });
+
+  it("die Sperre der Firmendaten nennt einen Planfehler nicht mehr, wenn das Vorjahr abgeschlossen ist", async () => {
+    await reset("ug");
+    await linear("Kaputt", null);
+    const { settingsLocks } = await import("../auswertungen/settings-guard.ts");
+    expect((await settingsLocks("2027-01-04")).versteuerung).toContain("Kaputt");
+    await schliessen(2026);
+    expect((await settingsLocks("2027-01-04")).versteuerung).toBeNull();
   });
 
   it("kein Hinweis für Jahre, die in der Eröffnung aus dem Stapel stehen", async () => {
