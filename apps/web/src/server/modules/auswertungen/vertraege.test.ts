@@ -163,10 +163,11 @@ describe.skipIf(!testDatabaseUrl)("Auswertungen › Verträge (Postgres)", () =>
   it("Kleinunternehmer sehen Ausgaben brutto, mit Regelbesteuerung netto", async () => {
     await dauerbeleg("Software", { amounts: [software] });
     await sql`update company set kleinunternehmer = true`;
-    const ausgabe = async (heute: string) => (await vertraege.vertragsBericht(heute)).ausgaben[0]!.betrag;
-    expect(await ausgabe(HEUTE)).toBe(58_31);
+    // Der Wechsel gilt ab dem echten Tag des Testlaufs, der Bericht deshalb für einen Tag weit danach
+    const ausgabe = async () => (await vertraege.vertragsBericht("2099-12-31")).ausgaben[0]!.betrag;
+    expect(await ausgabe()).toBe(58_31);
     await sql`update company set kleinunternehmer = false`;
-    expect(await ausgabe(HEUTE)).toBe(49_00);
+    expect(await ausgabe()).toBe(49_00);
   });
 
   it("ohne Vorsteuerabzug nach den Firmendaten oder ohne Steuerausweis zählt der Bruttobetrag", async () => {
