@@ -1,0 +1,71 @@
+import { formatEuro } from "@haben/core";
+import { NoticeBanner } from "../NoticeBanner.tsx";
+import { type JournalErgebnis, JournalZahlen, ProblemeTabelle, RcFaelleTabelle, zahllastName } from "./DatevJournalVorschau.tsx";
+import type { DatevJournal } from "./use-datev-journal.ts";
+
+/** Schritt „Buchen“ vor der Rückfrage: Fälle des § 13b, Probleme und Zahlen, für jede Quelle eines DATEV-Stapels gleich */
+export function DatevJournalRechnung({ journal, disabled, onRechnen }: { journal: DatevJournal; disabled: boolean; onRechnen: () => void }) {
+  const { vorschau, ergebnis, action, offen } = journal;
+  const probleme = vorschau?.probleme ?? [];
+  // Auch nach einem Fehler beim ersten Rechnen, sonst bliebe nur, von vorn zu beginnen
+  const zuRechnen = journal.aktiv && !ergebnis && (vorschau !== null || !action.busy);
+  return (
+    <div className="stack" ref={journal.pruefung.form}>
+      {action.busy && (
+        <p className="small muted" role="status" style={{ margin: 0 }}>
+          Haben rechnet die Zahlen aus. Bei vielen Buchungen dauert das etwas.
+        </p>
+      )}
+      {probleme.length > 0 && <ProblemeTabelle probleme={probleme} gesamt={vorschau!.problemeGesamt} fokus={journal.fokus} />}
+      {vorschau && vorschau.rc.length > 0 && (
+        <RcFaelleTabelle
+          fokus={journal.fokus && !ergebnis && probleme.length === 0}
+          rc={vorschau.rc}
+          faelle={journal.faelle}
+          disabled={disabled}
+          fehler={journal.pruefung.error}
+          onChange={journal.setFall}
+        />
+      )}
+      {zuRechnen && (
+        <div className="stack">
+          <p className="small" role="status" style={{ margin: 0 }}>
+            {probleme.length > 0 ? problemText(vorschau!.problemeGesamt) : offen > 0 ? offenText(offen) : "Bitte die Zahlen neu berechnen, bevor du buchst."}
+          </p>
+          <div className="actions">
+            <button type="button" className="btn" disabled={disabled} onClick={onRechnen}>
+              Zahlen berechnen
+            </button>
+          </div>
+        </div>
+      )}
+      <NoticeBanner notice={action.notice} />
+      {/* Immer im Dokument, sonst sagen Screenreader den Wechsel oft nicht an */}
+      <p className="visually-hidden" role="status">
+        {ergebnis && !action.busy ? "Die Zahlen sind berechnet." : ""}
+      </p>
+      {ergebnis && <JournalZahlen ergebnis={ergebnis} fokus={journal.fokus} />}
+    </div>
+  );
+}
+
+const offenText = (offen: number) => `Bei ${offen === 1 ? "einer Rechnung" : `${offen} Rechnungen`} gibt es keinen Vorschlag. Bitte wähle dort den Fall.`;
+const problemText = (n: number) =>
+  `${n === 1 ? "Ein Punkt verhindert" : `${n} Punkte verhindern`} das Buchen, gebucht ist nichts. Berechne neu, wenn das behoben ist.`;
+
+/** Ergebnis und Umsatzsteuer für die Rückfrage */
+export const journalFakten = (ergebnis: JournalErgebnis | null) => [
+  ...(ergebnis?.jahre ?? []).map((j) => ({ label: `Ergebnis ${j.jahr}`, value: formatEuro(j.ergebnis), strong: true })),
+  ...(ergebnis?.umsatzsteuer ?? []).map((z) => ({
+    label: `${zahllastName(z.zahllast)} Umsatzsteuer ${z.jahr}`,
+    value: formatEuro(Math.abs(z.zahllast)),
+    strong: true,
+  })),
+];
+
+export const Festgeschrieben = () => (
+  <p>
+    Die Buchungen werden festgeschrieben. Löschen oder ändern lassen sie sich danach nicht mehr, auch der Fall des § 13b steht dann fest; ein neuer Import mit
+    anderer Auswahl wird abgelehnt.
+  </p>
+);

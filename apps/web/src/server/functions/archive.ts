@@ -1,3 +1,4 @@
+import { archivJournalStand } from "../modules/datenimport/index.ts";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -296,8 +297,13 @@ export const getDatevBookings = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ data }) => {
-    const [bookings, totals, abschluss] = await Promise.all([listDatevBookings(data), accountTotals(data.year), datevAbschluss(data.year)]);
-    return { ...bookings, totals, abschluss };
+    const [bookings, totals, abschluss, journalStand] = await Promise.all([
+      listDatevBookings(data),
+      accountTotals(data.year),
+      datevAbschluss(data.year),
+      archivJournalStand(),
+    ]);
+    return { ...bookings, totals, abschluss, journalStand };
   });
 
 export const takeOverOpenItem = createServerFn({ method: "POST" })

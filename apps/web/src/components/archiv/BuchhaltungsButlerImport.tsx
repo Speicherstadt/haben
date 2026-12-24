@@ -1,11 +1,10 @@
-import { formatEuro, type ReverseChargeIn } from "@haben/core";
+import type { ReverseChargeIn } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
-import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import type { getMigration } from "../../server/functions/archive.ts";
 import { importBuchhaltungsbutler, previewBuchhaltungsbutlerImport, previewBuchhaltungsbutlerJournal } from "../../server/functions/buchhaltungsbutler.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
@@ -15,7 +14,9 @@ import { Icon } from "../Icon.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
-import { type JournalErgebnis, type JournalVorschau, JournalZahlen, RcFaelleTabelle, zahllastName } from "./BhbJournalVorschau.tsx";
+import { DatevJournalRechnung, Festgeschrieben, journalFakten } from "./DatevJournalRechnung.tsx";
+import type { JournalErgebnis } from "./DatevJournalVorschau.tsx";
+import { type DatevJournal, useDatevJournal } from "./use-datev-journal.ts";
 
 type MigrationData = Awaited<ReturnType<typeof getMigration>>;
 type ImportRow = NonNullable<MigrationData["bbImport"]>;
@@ -29,65 +30,6 @@ function formData(files: File[], journal?: { faelle: Record<string, ReverseCharg
   return data;
 }
 
-/** Vorschau des Buchens: probeweise gebucht auf dem Server, nach jeder geänderten Auswahl neu zu rechnen */
-function useJournal(files: File[]) {
-  const vorschauFn = useServerFn(previewBuchhaltungsbutlerJournal);
-  const action = useAction();
-  const [buchen, setBuchen] = useState(false);
-  const [vorschau, setVorschau] = useState<JournalVorschau | null>(null);
-  const [faelle, setFaelle] = useState<Record<string, ReverseChargeIn>>({});
-  // Die Zahlen gelten nur für die Auswahl, mit der sie gerechnet sind
-  const [veraltet, setVeraltet] = useState(false);
-  const [ueberKnopf, setUeberKnopf] = useState(false);
-  const offen = vorschau?.rc.filter((b) => !b.fall && !faelle[b.externalId]).map((b) => b.externalId) ?? [];
-  const pruefung = useSubmitCheck(Object.fromEntries(offen.map((id) => [id, "Wähle den Fall."])));
-
-  const rechne = () =>
-    action.run(async () => {
-      setVorschau(await vorschauFn({ data: formData(files, { faelle, pruefwert: null }) }));
-      setVeraltet(false);
-    });
-  function zuruecksetzen() {
-    setBuchen(false);
-    setVorschau(null);
-    setFaelle({});
-    setVeraltet(false);
-    action.setNotice(null);
-  }
-  function waehle(an: boolean) {
-    if (!an) return zuruecksetzen();
-    setBuchen(true);
-    setUeberKnopf(false);
-    void rechne();
-  }
-  /** Über den Knopf: erst, wenn jeder Fall gewählt ist, sonst lüde der Browser den ganzen Export umsonst hoch */
-  function rechneNeu(): boolean {
-    if (!pruefung.check()) return false;
-    setUeberKnopf(true);
-    void rechne();
-    return true;
-  }
-  function setFall(id: string, fall: ReverseChargeIn) {
-    setFaelle((alt) => ({ ...alt, [id]: fall }));
-    setVeraltet(true);
-  }
-  return {
-    buchen,
-    waehle,
-    vorschau,
-    ergebnis: veraltet ? null : (vorschau?.ergebnis ?? null),
-    faelle,
-    setFall,
-    offen: offen.length,
-    pruefung,
-    rechneNeu,
-    ueberKnopf,
-    veralten: () => setVeraltet(true),
-    zuruecksetzen,
-    action,
-  };
-}
-
 export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | null }) {
   const router = useRouter();
   const previewFn = useServerFn(previewBuchhaltungsbutlerImport);
@@ -98,7 +40,8 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
   const [preview, setPreview] = useState<Preview | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const journal = useJournal(files);
+  const vorschauFn = useServerFn(previewBuchhaltungsbutlerJournal);
+  const journal = useDatevJournal((faelle) => vorschauFn({ data: formData(files, { faelle, pruefwert: null }) }));
   const { ergebnis } = journal;
   const busy = previewAction.busy || importAction.busy || journal.action.busy;
   useFokusNachSperre(busy);
@@ -175,7 +118,7 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
           }}
         />
       )}
-      {preview && (journal.buchen ? ergebnis : !preview.ohneBelege) && (
+      {preview && (journal.aktiv ? ergebnis : !preview.ohneBelege) && (
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)} disabled={busy}>
             {importAction.busy ? "Importiere …" : ergebnis ? "Archivieren und buchen" : "Diese Daten importieren"}
@@ -190,20 +133,17 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
   );
 }
 
-function JournalWahl({ journal, disabled, onRechnen }: { journal: ReturnType<typeof useJournal>; disabled: boolean; onRechnen: () => void }) {
-  const { vorschau, ergebnis, action, offen } = journal;
-  // Auch nach einem Fehler beim ersten Rechnen, sonst bliebe nur, den Haken neu zu setzen
-  const zuRechnen = journal.buchen && !ergebnis && (vorschau !== null || !action.busy);
+function JournalWahl({ journal, disabled, onRechnen }: { journal: DatevJournal; disabled: boolean; onRechnen: () => void }) {
   return (
-    <div className="stack" ref={journal.pruefung.form}>
+    <div className="stack">
       <div className="checkbox-hinted">
         <label className="checkbox">
           <input
             type="checkbox"
-            checked={journal.buchen}
+            checked={journal.aktiv}
             disabled={disabled}
             aria-describedby="bb-journal-hint"
-            onChange={(event) => journal.waehle(event.target.checked)}
+            onChange={(event) => (event.target.checked ? journal.starte() : journal.zuruecksetzen())}
           />
           Auch ins Journal buchen
         </label>
@@ -212,37 +152,10 @@ function JournalWahl({ journal, disabled, onRechnen }: { journal: ReturnType<typ
           Export nur archiviert.
         </span>
       </div>
-      {action.busy && (
-        <p className="small muted" role="status" style={{ margin: 0 }}>
-          Haben rechnet die Zahlen aus. Bei vielen Buchungen dauert das etwas.
-        </p>
-      )}
-      {vorschau && vorschau.rc.length > 0 && (
-        <RcFaelleTabelle rc={vorschau.rc} faelle={journal.faelle} disabled={disabled} fehler={journal.pruefung.error} onChange={journal.setFall} />
-      )}
-      {zuRechnen && (
-        <div className="stack">
-          <p className="small" role="status" style={{ margin: 0 }}>
-            {offen > 0 ? offenText(offen) : "Bitte die Zahlen neu berechnen, bevor du buchst."}
-          </p>
-          <div className="actions">
-            <button type="button" className="btn" disabled={disabled} onClick={onRechnen}>
-              Zahlen berechnen
-            </button>
-          </div>
-        </div>
-      )}
-      <NoticeBanner notice={action.notice} />
-      {/* Immer im Dokument, sonst sagen Screenreader den Wechsel oft nicht an */}
-      <p className="visually-hidden" role="status">
-        {ergebnis && !action.busy ? "Die Zahlen sind berechnet." : ""}
-      </p>
-      {ergebnis && <JournalZahlen ergebnis={ergebnis} fokus={journal.ueberKnopf} />}
+      <DatevJournalRechnung journal={journal} disabled={disabled} onRechnen={onRechnen} />
     </div>
   );
 }
-
-const offenText = (offen: number) => `Bei ${offen === 1 ? "einer Rechnung" : `${offen} Rechnungen`} gibt es keinen Vorschlag. Bitte wähle dort den Fall.`;
 
 function Fertig({ result }: { result: Result }) {
   const meldung = useRef<HTMLDivElement>(null);
@@ -274,12 +187,7 @@ function Rueckfrage(props: { open: boolean; preview: Preview | null; ergebnis: J
         { label: "Belege", value: String(preview.vouchers) },
         { label: "PDFs", value: String(preview.files) },
         { label: "Buchungen", value: String(preview.bookings) },
-        ...(ergebnis?.jahre ?? []).map((j) => ({ label: `Ergebnis ${j.jahr}`, value: formatEuro(j.ergebnis), strong: true })),
-        ...(ergebnis?.umsatzsteuer ?? []).map((z) => ({
-          label: `${zahllastName(z.zahllast)} Umsatzsteuer ${z.jahr}`,
-          value: formatEuro(Math.abs(z.zahllast)),
-          strong: true,
-        })),
+        ...journalFakten(ergebnis),
       ]
     : [];
   return (
@@ -293,12 +201,7 @@ function Rueckfrage(props: { open: boolean; preview: Preview | null; ergebnis: J
       onClose={onClose}
     >
       <p>Die Originalexporte, Belege und PDFs werden unveränderlich archiviert. Bereits vorhandene Dateien und Belege werden übersprungen.</p>
-      {ergebnis && (
-        <p>
-          Die Buchungen werden festgeschrieben. Löschen oder ändern lassen sie sich danach nicht mehr, auch der Fall des § 13b steht dann fest; ein neuer Import
-          mit anderer Auswahl wird abgelehnt.
-        </p>
-      )}
+      {ergebnis && <Festgeschrieben />}
     </ConfirmDialog>
   );
 }
