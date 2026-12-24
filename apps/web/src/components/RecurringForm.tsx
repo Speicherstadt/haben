@@ -21,6 +21,7 @@ import {
 import { land } from "../lib/land.ts";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler, updateEditorLine } from "../lib/editor-lines.ts";
+import { formatDate } from "../lib/format.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -148,7 +149,7 @@ export function RecurringForm({
   });
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
-  const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, blatt } = vorlageStand(v, lines, kleinunternehmer);
+  const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, lines, kleinunternehmer);
   const { form, error, check } = useSubmitCheck(fehler);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -161,7 +162,12 @@ export function RecurringForm({
   }
 
   return (
-    <PreviewLayout preview={preview} label="Vorschau" caption="Nächste Rechnung" sheet={<RecurringSheet werte={blatt} parsed={parsed} />}>
+    <PreviewLayout
+      preview={preview}
+      label="Vorschau"
+      caption={termin ? `Rechnung am ${formatDate(v.nextDate)}` : "Nächste Rechnung"}
+      sheet={<RecurringSheet werte={termin && werte} parsed={parsed} beendetAm={beendetAm} />}
+    >
       <div className="editor-grid serie-grid">
         <form ref={form} id={RECURRING_FORM_ID} className="stack" onSubmit={submit} noValidate>
           {/* Gesperrt, solange gespeichert wird: Danach baut die Seite das Formular mit dem neuen `updatedAt` im `key` neu auf,
@@ -240,11 +246,12 @@ function vorlageStand(v: FormState, lines: LineState[], kleinunternehmer: boolea
   const { recurrence, schedule, fehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
   const valid = parsed.length > 0 && parsed.every((l) => l.valid) && Object.values(fehler).every((e) => e === null);
   const werte = recurrence === null ? null : vorlageWerte(v, { recurrence, parsed, taxNote, grossPrices });
-  // Steht erst mit Termin, Intervall und Zahlungsziel: Daraus entstehen Datum, Leistungszeitraum und Fälligkeit
-  const termin = fehler.term ? null : schedule;
-  // Nach „Letzte Rechnung bis“ legt der Lauf nichts mehr an, dann zeigt auch die Vorschau keine Rechnung (#3829)
-  const blatt = termin && !fehler.endDate ? werte : null;
-  return { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, blatt };
+  // Steht erst mit Termin, Intervall und Zahlungsziel: Daraus entstehen Datum, Leistungszeitraum und Fälligkeit. Nach
+  // „Letzte Rechnung bis“ legt der Lauf nichts mehr an, dann gibt es keine nächste Rechnung (#3829)
+  const termin = fehler.term || fehler.endDate ? null : schedule;
+  /** „Letzte Rechnung bis“, wenn der nächste Termin dahinter liegt, wie nach dem letzten Lauf */
+  const beendetAm = fehler.endDate && isRecurringCalendarDate(v.endDate) ? v.endDate : null;
+  return { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm };
 }
 
 /** Was beim Speichern übergeben wird: Text zu Zahlen, und nur, was zur Umsatzsteuer und zum Modus passt */

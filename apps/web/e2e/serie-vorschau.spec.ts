@@ -61,6 +61,7 @@ test("Laptop: angeheftet folgt das Blatt dem Formular, bleibt ohne Termin stehen
   await kundeWaehlen(page);
   await expect(blatt(page)).toContainText("Wartung Mai 2099");
   await expect(blatt(page)).not.toContainText("[Kunde wählen]");
+  expect(await axe(page)).toEqual([]);
 
   // Neben der Vorschau ist für die Seitenspalte kein Platz: Die Karte „Nächste Rechnung“ steht unter dem Formular
   const formular = (await page.locator("#recurring-form").boundingBox())!;
@@ -75,6 +76,16 @@ test("Laptop: angeheftet folgt das Blatt dem Formular, bleibt ohne Termin stehen
   await termin.fill(JUNI);
   await expect(blatt(page)).toContainText("Wartung Juni 2099");
   await expect(seitenansicht(page)).not.toContainText("Das Blatt zeigt den letzten vollständigen Stand");
+  await expect(seitenansicht(page)).toContainText("Rechnung am 30.06.2099");
+
+  // Liegt der Termin hinter dem Ende, entsteht nichts mehr: kein Blatt und keine Karte, bis das Ende wieder passt
+  const ende = page.getByLabel("Letzte Rechnung bis (optional)");
+  await ende.fill(MAI);
+  await expect(seitenansicht(page)).toContainText("Nach dem 31.05.2099 entsteht keine Rechnung mehr.");
+  await expect(blatt(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Nächste Rechnung", exact: true })).toHaveCount(0);
+  await ende.fill("");
+  await expect(blatt(page)).toContainText("Wartung Juni 2099");
 
   await page.getByLabel("Name der Vorlage", { exact: true }).fill("Serie Vorschau");
   await page.getByRole("button", { name: "Vorlage anlegen", exact: true }).click();
@@ -97,8 +108,10 @@ test("Laptop: angeheftet folgt das Blatt dem Formular, bleibt ohne Termin stehen
     await page.setViewportSize({ width: 320, height: 640 });
     const knoepfe = page.locator(".main > .page-head .editor-actions").getByRole("button").filter({ visible: true });
     await expect(knoepfe).toHaveCount(3);
-    const oben = await knoepfe.evaluateAll((alle) => alle.map((knopf) => Math.round(knopf.getBoundingClientRect().top)));
-    expect(new Set(oben).size, `Oberkanten ${oben.join(", ")}`).toBe(1);
+    const lage = await knoepfe.evaluateAll((alle) => alle.map((knopf) => knopf.getBoundingClientRect()).map(({ top, width }) => ({ top, width })));
+    expect(new Set(lage.map(({ top }) => Math.round(top))).size, JSON.stringify(lage)).toBe(1);
+    // Speichern ist die Hauptaktion und nicht schmaler als die Vorschau
+    expect(Math.abs(lage[0]!.width - lage[1]!.width), JSON.stringify(lage)).toBeLessThanOrEqual(1);
   } finally {
     // Neu geladen: Nach einem Fehlschlag steht vielleicht noch ein Menü offen
     await gehe(page, url);
@@ -127,6 +140,7 @@ test("Handy: Vorschau steht neben Speichern im Kopf und öffnet über die ganze 
   ]);
   expect(vorschau!.y).toBe(anlegen!.y);
   expect(vorschau!.x).toBeLessThan(anlegen!.x);
+  expect(Math.abs(vorschau!.width - anlegen!.width)).toBeLessThanOrEqual(1);
   await vorschauKnopf(page).click();
   await expect(blatt(page)).toContainText("Wartung Mai 2099");
   expect((await dialog(page).boundingBox())!.width).toBe(HANDY.width);

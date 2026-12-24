@@ -2639,9 +2639,11 @@ fieldset.card > legend + * { clear: both; }
   .doc-nav > .btn:last-child { justify-self: end; }
   /* Beleg-Editoren ohne Aktionsleiste (neue Auftragsbestätigung, Serie): höchstens zwei gleich breite Knöpfe je Zeile (#357) */
   .page-head .editor-actions { flex-wrap: wrap; overflow: visible; }
-  .page-head .editor-actions > .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 4px 8px; white-space: normal; text-align: center; line-height: 1.2; }
+  .page-head .editor-actions > .btn,
+  .page-head .editor-actions > .split-btn-solo > .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 4px 8px; white-space: normal; text-align: center; line-height: 1.2; }
   /* Gespeicherte Serie: Vorschau, Speichern und ⋯ passen auch bei 320 px in eine Zeile, statt ⋯ allein darunter (#3829) */
-  .page-head .editor-actions:has(> .split-btn-solo):has(> .more-actions-menu) > .btn { flex-basis: auto; }
+  .page-head .editor-actions:has(> .split-btn-solo):has(> .more-actions-menu) > .btn,
+  .page-head .editor-actions:has(> .more-actions-menu) > .split-btn-solo > .btn { flex-basis: 0; }
   /* Kacheln: zwei Spalten, kleinere Zahlen, letzte allein über die volle Breite */
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .kpi-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }

@@ -73,12 +73,25 @@ describe("Vorschau in der Vorlage", () => {
     ["Termin", { nextDate: "" }],
     ["Intervall", { recurrence: "P0M" }],
     ["Zahlungsziel", { paymentTermDays: 121 }],
-    // Nach „Letzte Rechnung bis“ legt der Lauf nichts mehr an
-    ["Ende", { endDate: "2026-12-30" }],
+    ["Ende", { endDate: "0000-01-01" }],
   ])("sagt ohne gültigen Wert für %s, was fehlt, statt ein falsches Blatt zu setzen", (_feld, patch) => {
     const html = formular(vorlage(patch));
     expect(html).toContain("Das Blatt erscheint, sobald Termine, Intervall und Zahlungsziel stimmen.");
     expect(blatt.props).toEqual([]);
+  });
+
+  // Nach dem letzten Termin steht „Nächste Rechnung am“ hinter dem Ende (recurring-schedule.ts): kein Eingabefehler
+  it("sagt bei einer beendeten Vorlage, dass keine Rechnung mehr entsteht, auch ohne die Karte „Nächste Rechnung“", () => {
+    const html = formular(vorlage({ endDate: "2026-12-30" }));
+    expect(html).toContain("Nach dem 30.12.2026 entsteht keine Rechnung mehr.");
+    expect(html).not.toContain("Das Blatt erscheint, sobald");
+    expect(html).not.toContain('aria-label="Nächste Rechnung"');
+    expect(blatt.props).toEqual([]);
+  });
+
+  it("nennt über dem Blatt den Termin, solange er stimmt", () => {
+    expect(formular(vorlage())).toContain("Rechnung am 31.12.2026");
+    expect(formular(vorlage({ nextDate: "" }))).toMatch(/>Nächste Rechnung</);
   });
 
   it("nennt die Karte „Nächste Rechnung“ nicht mehr „Vorschau“, damit es nur eine gibt", () => {
