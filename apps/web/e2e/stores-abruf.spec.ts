@@ -19,9 +19,11 @@ import { aufgeklappt, gehe, mitServerAufrufen } from "./warten.ts";
 
 test.describe.configure({ mode: "serial" });
 
-/** Der Monat vor „Berichte ab Monat“, der erste abgerufene und der, dessen Bericht erst später kommt */
+/** Sein Bericht kommt erst später dazu */
 const VORMONAT = monatPlus(currentDay().slice(0, 7), -1);
+/** „Berichte ab Monat“, der erste abgerufene */
 const ERSTER = monatPlus(VORMONAT, -1);
+/** Liegt vor „Berichte ab Monat“: Haben darf ihn nicht abrufen */
 const DAVOR = monatPlus(VORMONAT, -2);
 
 const STORES = [

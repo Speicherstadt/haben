@@ -75,7 +75,10 @@ function googleBericht(monat: string, vorgaenge: [art: string, betrag: string][]
 const APPLE_SPALTEN =
   "Transaction Date,Settlement Date,Apple Identifier,SKU,Title,Developer Name,Product Type Identifier,Country of Sale,Quantity,Partner Share,Extended Partner Share,Partner Share Currency,Customer Price,Customer Currency,Sale or Return,Promo Code,Order Type,Region";
 
-/** Letzter Samstag eines Monats: Apples Fiskalperiode endet daran, die nächste beginnt am Sonntag danach */
+/**
+ * Vereinfacht: Im Nachbau endet jede Fiskalperiode am letzten Samstag des Monats, die nächste beginnt am Sonntag danach. Bei
+ * Apple endet sie manchmal erst am ersten Samstag des Folgemonats, etwa die für Oktober 2025 am 01.11. (appstore.ts)
+ */
 function letzterSamstag(monat: string): Date {
   const letzter = new Date(`${monatPlus(monat, 1)}-01T00:00:00Z`);
   letzter.setUTCDate(letzter.getUTCDate() - 1);
