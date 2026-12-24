@@ -20,6 +20,7 @@ import {
 import { getContact, listMandates, loadCompany, type Contact } from "../stammdaten/index.ts";
 import { fail, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
+import { repeatWhenCancelled } from "./reference-answer.ts";
 import { deliveryAddressOf, draftCreateSchema, draftPatchSchema, invoiceQuerySchema, type invoiceSchema, type invoiceSummarySchema } from "./schemas.ts";
 
 /*
@@ -156,10 +157,12 @@ export function respondCreated(id: string, request: ApiRequest): Promise<ApiResu
 /**
  * Antwort, wenn für die externe Referenz schon eine Rechnung gilt (activeInvoiceByReference), für jeden Weg, der mit Referenz
  * anlegt (Entwurf, aus dem Angebot, zur Auftragsbestätigung), auch wenn eine gleichzeitige Anfrage gewonnen hat: die Rechnung
- * unverändert mit 200.
+ * unverändert mit 200. null, wenn sie seit der Suche storniert ist; dann beginnt der Aufruf von vorn (repeatWhenCancelled).
  */
-export function respondToReference(id: string, request: ApiRequest): Promise<ApiResult> {
-  return respondWith(id, request, 200, location(id));
+export async function respondToReference(id: string, request: ApiRequest): Promise<ApiResult | null> {
+  const body = await invoiceBody(id, request);
+  if (!body) return notFound(INVOICE_NOT_FOUND);
+  return body.listStatus === "storniert" ? null : ok(body, 200, location(id));
 }
 
 /** Unbekannter Kontakt als 422; ob er Kunde ist, prüft das Modul beim Schreiben */
@@ -239,7 +242,9 @@ export async function getInvoiceHandler(request: ApiRequest): Promise<ApiResult>
  * Referenz idempotent: gibt es sie schon, kommt diese Rechnung unverändert mit 200 zurück statt eines Duplikats; ist sie
  * storniert, entsteht eine neue.
  */
-export async function createInvoiceHandler(request: ApiRequest): Promise<ApiResult> {
+export const createInvoiceHandler = repeatWhenCancelled(createInvoice);
+
+async function createInvoice(request: ApiRequest): Promise<ApiResult | null> {
   const shape = validate(draftCreateSchema, request.body);
   if ("failure" in shape) return shape.failure;
   const problem = await contactProblem(shape.data.contactId);

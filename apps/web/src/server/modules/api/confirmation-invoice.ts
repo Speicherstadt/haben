@@ -13,6 +13,7 @@ import {
 } from "../rechnungen/index.ts";
 import { fail, notFound, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { respondCreated, respondToReference } from "./invoices.ts";
+import { repeatWhenCancelled } from "./reference-answer.ts";
 import type { ApiRoute } from "./routes.ts";
 import { requestSchemas } from "./schemas.ts";
 
@@ -69,7 +70,7 @@ const createSchema = z
   })
   .register(requestSchemas, { id: "OrderConfirmationInvoiceCreate" });
 
-async function create(request: ApiRequest): Promise<ApiResult> {
+async function create(request: ApiRequest): Promise<ApiResult | null> {
   const parsed = validate(createSchema, request.body);
   if ("failure" in parsed) return parsed.failure;
   const { externalSource, externalId, paymentMethod, paidVia, paidOn, ...options } = parsed.data;
@@ -115,6 +116,6 @@ export const CONFIRMATION_INVOICE_ROUTES: ApiRoute[] = [
       409: "Nichts mehr zu berechnen, das Angebot der Bestätigung wird schon am Angebot (Rechnung aus Angebot, Abschlag, Schlussrechnung) oder über eine andere Auftragsbestätigung desselben Angebots abgerechnet, oder ein fester Rabatt passt nicht zu einer Teilmenge",
       422: "quantities oder lineDetails nennt eine Position außerhalb der Bestätigung bzw. dieser Rechnung, eine Position zweimal oder macht ihren Text zu lang (issues nennt das Feld)",
     },
-    handler: create,
+    handler: repeatWhenCancelled(create),
   },
 ];

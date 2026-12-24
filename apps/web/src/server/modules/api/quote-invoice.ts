@@ -4,6 +4,7 @@ import { activeInvoiceByReference, draftSchema, externalReferenceSchema, getQuot
 import { isUniqueViolation } from "../../errors.ts";
 import { fail, notFound, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { respondCreated, respondToReference } from "./invoices.ts";
+import { repeatWhenCancelled } from "./reference-answer.ts";
 import type { ApiRoute } from "./routes.ts";
 import { lineInputSchema, requestSchemas } from "./schemas.ts";
 
@@ -58,7 +59,7 @@ const quoteInvoiceCreateSchema = z
   })
   .register(requestSchemas, { id: "QuoteInvoiceCreate" });
 
-async function createInvoiceFromQuoteHandler(request: ApiRequest): Promise<ApiResult> {
+async function createInvoiceFromQuote(request: ApiRequest): Promise<ApiResult | null> {
   const parsed = validate(quoteInvoiceCreateSchema, request.body);
   if ("failure" in parsed) return parsed.failure;
   const { choices, lines, lineDetails, deliveryAddress, externalSource, externalId } = parsed.data;
@@ -107,6 +108,6 @@ export const QUOTE_INVOICE_ROUTES: ApiRoute[] = [
       409: "Das Angebot ist Entwurf, abgelehnt, durch eine neue Revision ersetzt oder schon abgerechnet, zu einer seiner Auftragsbestätigungen gibt es schon eine Rechnung, oder es hat festgeschriebene Abschläge (dann die Schlussrechnung in Haben)",
       422: "Die Auswahl passt nicht zu den Positionen des Angebots, oder mit den Zusatzzeilen wären es mehr als 200 Positionen oder der Gesamtrabatt läge über der Summe, oder lineDetails nennt eine Position außerhalb des Auftrags oder macht ihren Text zu lang (issues nennt das Feld)",
     },
-    handler: createInvoiceFromQuoteHandler,
+    handler: repeatWhenCancelled(createInvoiceFromQuote),
   },
 ];
