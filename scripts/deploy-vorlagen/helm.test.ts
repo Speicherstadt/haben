@@ -420,6 +420,33 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
       ]);
     });
 
+    test("nur mit eigener Freigabe wartet die interne Datenbank auf den Schlüssel der App (#3450)", () => {
+      const normal = container(finde(liste(), "StatefulSet", "haben-db").spec.template.spec, "db");
+      expect(normal.securityContext?.privileged).toBeFalsy();
+      expect(variable(normal, "HABEN_DB_LOCK")).toBeUndefined();
+      const postgresql = { ...(basis.postgresql as object), unlockSecret: "db-entsperren" };
+      expect(rendern({ ...basis, postgresql }).stderr).toContain("networkPolicy.enabled");
+      expect(rendern({ ...extern, postgresql: { enabled: false, unlockSecret: "db-entsperren" } }).stderr).toContain("postgresql.enabled");
+
+      const alle = manifeste({ ...mitRichtlinie, postgresql, restore: { enabled: false } });
+      const pod = finde(alle, "StatefulSet", "haben-db").spec.template.spec;
+      const db = container(pod, "db");
+      expect(db.securityContext?.privileged).toBe(true);
+      expect.soft(db).toMatchObject({ readinessProbe: { exec: { command: ["haben-db-bereit"] } } });
+      expect.soft(pod.volumes.find((v) => v.name === "entsperren")).toMatchObject({ secret: { secretName: "db-entsperren" } });
+      expect.soft(finde(alle, "Service", "haben-db").spec).toMatchObject({
+        ports: expect.arrayContaining([expect.objectContaining({ port: 5433, targetPort: "entsperren" })]),
+      });
+      expect(db).toMatchObject({ ports: expect.arrayContaining([expect.objectContaining({ name: "entsperren", containerPort: 5433 })]) });
+      expect(variable(db, "HABEN_DB_LOCK")?.value).toBe("true");
+      expect(db.volumeMounts).toContainEqual({ name: "entsperren", mountPath: "/run/haben-db", readOnly: true });
+      expect(db.startupProbe).toMatchObject({ exec: { command: ["haben-db-bereit"] } });
+      const regel = richtlinie(alle, "haben-db").spec.ingress.find((r) => r.ports.some((p) => p.port === 5433));
+      expect(regel?.from).toHaveLength(1);
+      expect(passt(regel?.from[0]?.podSelector, labels(alle, "Deployment", "haben"))).toBe(true);
+      expect(regel?.from[0]?.podSelector?.matchLabels["app.kubernetes.io/component"]).toBe("app");
+    });
+
     test("lässt nur App und Wiederherstellen derselben Installation an die Datenbank", () => {
       const alle = manifeste(mitRichtlinie);
       const db = richtlinie(alle, "haben-db");

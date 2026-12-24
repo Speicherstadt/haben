@@ -4072,15 +4072,43 @@
     {
       "idx": 581,
       "version": "7",
-      "when": 1798067580906,
-      "tag": "0581_mehrere_anlagen",
+      "when": 1798066499602,
+      "tag": "0581_bank_standardkonto",
       "breakpoints": true
     },
     {
       "idx": 582,
       "version": "7",
-      "when": 1798067592998,
-      "tag": "0582_mehrere_anlagen_trigger",
+      "when": 1798070218392,
+      "tag": "0582_erste_meldungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 583,
+      "version": "7",
+      "when": 1798090892347,
+      "tag": "0583_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 584,
+      "version": "7",
+      "when": 1798090900458,
+      "tag": "0584_bank_kontoauszuege_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 585,
+      "version": "7",
+      "when": 1798096868362,
+      "tag": "0585_mehrere_anlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 586,
+      "version": "7",
+      "when": 1798096878197,
+      "tag": "0586_mehrere_anlagen_trigger",
       "breakpoints": true
     }
   ]

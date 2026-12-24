@@ -14,6 +14,8 @@ Unter **Personal › Lohn** legst du Mitarbeiter an, rechnest jeden Monat ab und
 - führt das Lohnkonto je Mitarbeiter und Jahr,
 - übermittelt die [Lohnsteuer-Anmeldung](#lohnsteuer-anmeldung) über ELSTER und erstellt die [Lohnsteuerbescheinigung](#lohnsteuerbescheinigung).
 
+Den Stand der Abrechnungen, Anmeldungen und Meldungen liest auch ein KI-Assistent, über die Werkzeuge `lohn` und `sv_meldungen` ([KI-Assistenten](ki-assistenten.md#datenschutz)).
+
 > [!IMPORTANT]
 > Haben übermittelt nicht an die Sozialversicherung. Beitragsnachweise und Meldungen für Minijobs gibst du selbst im SV-Meldeportal ab; Haben liefert die Werte dafür Feld für Feld. Die [Lohnsteuerbescheinigung](#lohnsteuerbescheinigung) übermittelst du ab 2026 in Mein ELSTER.
 

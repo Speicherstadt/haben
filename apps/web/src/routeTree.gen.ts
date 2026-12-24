@@ -62,6 +62,7 @@ import { Route as AppAuftragsbestaetigungenNeuRouteImport } from './routes/_app/
 import { Route as AppAuswertungenBwaRouteImport } from './routes/_app/auswertungen_.bwa'
 import { Route as AppAuswertungenKundenRouteImport } from './routes/_app/auswertungen_.kunden'
 import { Route as AppAuswertungenLiquiditaetRouteImport } from './routes/_app/auswertungen_.liquiditaet'
+import { Route as AppBankAuszuegeRouteImport } from './routes/_app/bank_.auszuege'
 import { Route as AppBankVerbindungenRouteImport } from './routes/_app/bank_.verbindungen'
 import { Route as AppBelegeIndexRouteImport } from './routes/_app/belege/index'
 import { Route as AppBelegeIdRouteImport } from './routes/_app/belege/$id'
@@ -98,6 +99,7 @@ import { Route as ApiAuftragsbestaetigungIdRouteImport } from './routes/api/auft
 import { Route as ApiAuswertungenJahrRouteImport } from './routes/api/auswertungen/$jahr'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBankCallbackRouteImport } from './routes/api/bank/callback'
+import { Route as ApiBankauszugIdRouteImport } from './routes/api/bankauszug/$id'
 import { Route as ApiBankbelegIdRouteImport } from './routes/api/bankbeleg/$id'
 import { Route as ApiBelegIdRouteImport } from './routes/api/beleg/$id'
 import { Route as ApiBelegeTeilenRouteImport } from './routes/api/belege/teilen'
@@ -433,6 +435,11 @@ const AppAuswertungenLiquiditaetRoute =
     path: '/auswertungen/liquiditaet',
     getParentRoute: () => AppRoute,
   } as any)
+const AppBankAuszuegeRoute = AppBankAuszuegeRouteImport.update({
+  id: '/bank_/auszuege',
+  path: '/bank/auszuege',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppBankVerbindungenRoute = AppBankVerbindungenRouteImport.update({
   id: '/bank_/verbindungen',
   path: '/bank/verbindungen',
@@ -615,6 +622,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 const ApiBankCallbackRoute = ApiBankCallbackRouteImport.update({
   id: '/api/bank/callback',
   path: '/api/bank/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBankauszugIdRoute = ApiBankauszugIdRouteImport.update({
+  id: '/api/bankauszug/$id',
+  path: '/api/bankauszug/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBankbelegIdRoute = ApiBankbelegIdRouteImport.update({
@@ -1001,6 +1013,7 @@ export interface FileRoutesByFullPath {
   '/auswertungen/bwa': typeof AppAuswertungenBwaRoute
   '/auswertungen/kunden': typeof AppAuswertungenKundenRoute
   '/auswertungen/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/bank/auszuege': typeof AppBankAuszuegeRoute
   '/bank/verbindungen': typeof AppBankVerbindungenRoute
   '/belege/$id': typeof AppBelegeIdRoute
   '/buchungen/neu': typeof AppBuchungenNeuRoute
@@ -1026,6 +1039,7 @@ export interface FileRoutesByFullPath {
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
+  '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
   '/api/bankbeleg/$id': typeof ApiBankbelegIdRoute
   '/api/beleg/$id': typeof ApiBelegIdRoute
   '/api/belege/teilen': typeof ApiBelegeTeilenRoute
@@ -1154,6 +1168,7 @@ export interface FileRoutesByTo {
   '/auswertungen/bwa': typeof AppAuswertungenBwaRoute
   '/auswertungen/kunden': typeof AppAuswertungenKundenRoute
   '/auswertungen/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/bank/auszuege': typeof AppBankAuszuegeRoute
   '/bank/verbindungen': typeof AppBankVerbindungenRoute
   '/belege/$id': typeof AppBelegeIdRoute
   '/buchungen/neu': typeof AppBuchungenNeuRoute
@@ -1179,6 +1194,7 @@ export interface FileRoutesByTo {
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
+  '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
   '/api/bankbeleg/$id': typeof ApiBankbelegIdRoute
   '/api/beleg/$id': typeof ApiBelegIdRoute
   '/api/belege/teilen': typeof ApiBelegeTeilenRoute
@@ -1309,6 +1325,7 @@ export interface FileRoutesById {
   '/_app/auswertungen_/bwa': typeof AppAuswertungenBwaRoute
   '/_app/auswertungen_/kunden': typeof AppAuswertungenKundenRoute
   '/_app/auswertungen_/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/_app/bank_/auszuege': typeof AppBankAuszuegeRoute
   '/_app/bank_/verbindungen': typeof AppBankVerbindungenRoute
   '/_app/belege/$id': typeof AppBelegeIdRoute
   '/_app/buchungen/neu': typeof AppBuchungenNeuRoute
@@ -1334,6 +1351,7 @@ export interface FileRoutesById {
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
+  '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
   '/api/bankbeleg/$id': typeof ApiBankbelegIdRoute
   '/api/beleg/$id': typeof ApiBelegIdRoute
   '/api/belege/teilen': typeof ApiBelegeTeilenRoute
@@ -1464,6 +1482,7 @@ export interface FileRouteTypes {
     | '/auswertungen/bwa'
     | '/auswertungen/kunden'
     | '/auswertungen/liquiditaet'
+    | '/bank/auszuege'
     | '/bank/verbindungen'
     | '/belege/$id'
     | '/buchungen/neu'
@@ -1489,6 +1508,7 @@ export interface FileRouteTypes {
     | '/api/auswertungen/$jahr'
     | '/api/auth/$'
     | '/api/bank/callback'
+    | '/api/bankauszug/$id'
     | '/api/bankbeleg/$id'
     | '/api/beleg/$id'
     | '/api/belege/teilen'
@@ -1617,6 +1637,7 @@ export interface FileRouteTypes {
     | '/auswertungen/bwa'
     | '/auswertungen/kunden'
     | '/auswertungen/liquiditaet'
+    | '/bank/auszuege'
     | '/bank/verbindungen'
     | '/belege/$id'
     | '/buchungen/neu'
@@ -1642,6 +1663,7 @@ export interface FileRouteTypes {
     | '/api/auswertungen/$jahr'
     | '/api/auth/$'
     | '/api/bank/callback'
+    | '/api/bankauszug/$id'
     | '/api/bankbeleg/$id'
     | '/api/beleg/$id'
     | '/api/belege/teilen'
@@ -1771,6 +1793,7 @@ export interface FileRouteTypes {
     | '/_app/auswertungen_/bwa'
     | '/_app/auswertungen_/kunden'
     | '/_app/auswertungen_/liquiditaet'
+    | '/_app/bank_/auszuege'
     | '/_app/bank_/verbindungen'
     | '/_app/belege/$id'
     | '/_app/buchungen/neu'
@@ -1796,6 +1819,7 @@ export interface FileRouteTypes {
     | '/api/auswertungen/$jahr'
     | '/api/auth/$'
     | '/api/bank/callback'
+    | '/api/bankauszug/$id'
     | '/api/bankbeleg/$id'
     | '/api/beleg/$id'
     | '/api/belege/teilen'
@@ -1906,6 +1930,7 @@ export interface RootRouteChildren {
   ApiAuswertungenJahrRoute: typeof ApiAuswertungenJahrRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiBankCallbackRoute: typeof ApiBankCallbackRoute
+  ApiBankauszugIdRoute: typeof ApiBankauszugIdRoute
   ApiBankbelegIdRoute: typeof ApiBankbelegIdRoute
   ApiBelegIdRoute: typeof ApiBelegIdRoute
   ApiBelegeTeilenRoute: typeof ApiBelegeTeilenRoute
@@ -2328,6 +2353,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuswertungenLiquiditaetRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/bank_/auszuege': {
+      id: '/_app/bank_/auszuege'
+      path: '/bank/auszuege'
+      fullPath: '/bank/auszuege'
+      preLoaderRoute: typeof AppBankAuszuegeRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/bank_/verbindungen': {
       id: '/_app/bank_/verbindungen'
       path: '/bank/verbindungen'
@@ -2578,6 +2610,13 @@ declare module '@tanstack/react-router' {
       path: '/api/bank/callback'
       fullPath: '/api/bank/callback'
       preLoaderRoute: typeof ApiBankCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/bankauszug/$id': {
+      id: '/api/bankauszug/$id'
+      path: '/api/bankauszug/$id'
+      fullPath: '/api/bankauszug/$id'
+      preLoaderRoute: typeof ApiBankauszugIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/bankbeleg/$id': {
@@ -3052,6 +3091,7 @@ interface AppRouteChildren {
   AppAuswertungenBwaRoute: typeof AppAuswertungenBwaRoute
   AppAuswertungenKundenRoute: typeof AppAuswertungenKundenRoute
   AppAuswertungenLiquiditaetRoute: typeof AppAuswertungenLiquiditaetRoute
+  AppBankAuszuegeRoute: typeof AppBankAuszuegeRoute
   AppBankVerbindungenRoute: typeof AppBankVerbindungenRoute
   AppBelegeIdRoute: typeof AppBelegeIdRoute
   AppBuchungenNeuRoute: typeof AppBuchungenNeuRoute
@@ -3132,6 +3172,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuswertungenBwaRoute: AppAuswertungenBwaRoute,
   AppAuswertungenKundenRoute: AppAuswertungenKundenRoute,
   AppAuswertungenLiquiditaetRoute: AppAuswertungenLiquiditaetRoute,
+  AppBankAuszuegeRoute: AppBankAuszuegeRoute,
   AppBankVerbindungenRoute: AppBankVerbindungenRoute,
   AppBelegeIdRoute: AppBelegeIdRoute,
   AppBuchungenNeuRoute: AppBuchungenNeuRoute,
@@ -3232,6 +3273,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuswertungenJahrRoute: ApiAuswertungenJahrRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiBankCallbackRoute: ApiBankCallbackRoute,
+  ApiBankauszugIdRoute: ApiBankauszugIdRoute,
   ApiBankbelegIdRoute: ApiBankbelegIdRoute,
   ApiBelegIdRoute: ApiBelegIdRoute,
   ApiBelegeTeilenRoute: ApiBelegeTeilenRoute,

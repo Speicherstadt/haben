@@ -74,7 +74,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     // documents Format 2 mit dem Merker abrechnung (0497, #3080), Format 3 mit abgelegt_am/abgelegt_grund (0519, #3298),
     // Format 4 mit document_splits.vorsteuer_anteil (0541, #484), Format 5 mit paid_at (0554, #3625),
     // Format 6 mit extraction_attempt/extraction_retry_at (0556, #3627),
-    // Format 7 mit further_assets und document_splits.asset_number (0581, #1469); assets Format 2 mit document_asset_number (0581, #1469);
+    // Format 7 mit further_assets und document_splits.asset_number (0585, #1469); assets Format 2 mit document_asset_number (0585, #1469);
     // asset_depreciations und leased_vehicle_years Format 2 mit haben_wirtschaftsjahr (0491, #2880);
     // vat_returns Format 2 mit Kz 64 (0495, #3144), Format 3 mit Kz 87 (0535, #3407);
     // quotes Format 2 mit revision/replaces_quote_id (0543, #1570), Format 3 mit Textzeilen (0571, #1210),
@@ -102,10 +102,16 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     async (art) => aufbauen(art),
   );
 
-  it.each(["document_cancellations", "payslips", "payslip_cancellations", "quotes", "assets", "leased_vehicle_years"])(
-    "baut %s aus dem Dokument wieder auf",
-    async (art) => aufbauen(art),
-  );
+  it.each([
+    "document_cancellations",
+    "payslips",
+    "payslip_cancellations",
+    "quotes",
+    "assets",
+    "leased_vehicle_years",
+    "bank_statements",
+    "bank_statement_cancellations",
+  ])("baut %s aus dem Dokument wieder auf", async (art) => aufbauen(art));
 
   /**
    * Die Zeile aus dem Dokument (mit den PDFs aus seal_contents) gleicht der in der Tabelle, Spalte für Spalte, ebenso jede
@@ -495,6 +501,7 @@ function fremdschluessel(kind: string, id: string): Record<string, string> {
     vat_return_filings: "vat_return_id",
     quote_lines: "quote_id",
     quote_attachments: "quote_id",
+    bank_statement_transactions: "statement_id",
   };
   return { [spalte[kind]!]: id };
 }
