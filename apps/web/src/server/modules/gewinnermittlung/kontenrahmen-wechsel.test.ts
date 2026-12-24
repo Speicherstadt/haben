@@ -86,6 +86,56 @@ describe.skipIf(!testDatabaseUrl)("Bilanzbeginn nach einem Wechsel des Kontenrah
     expect(e.frueher).toEqual({ kontenrahmen: "SKR03", balances: [{ account: "1360", saldo: 100_000, name: "Geldtransit" }] });
   });
 
+  it.each([
+    ["Kontostand 0 ist bekannt", [0], null, false],
+    ["zwei Banken auf einem Sachkonto", [1_234, 100], 1_334, false],
+    ["ein Kontostand fehlt", [null, 1_234], 500, true],
+  ] as const)("Geldkonto, %s: Vorschlag und Liste", async (_, staende, vorschlag, genannt) => {
+    await buchen("2024-12-30", ACCOUNTS.SKR03.bank, ACCOUNTS.SKR03.privateinlagen, 700);
+    await rahmen("SKR04");
+    await buchen("2025-12-30", ACCOUNTS.SKR04.bank, ACCOUNTS.SKR04.privateinlagen, 500);
+    for (const [i, stand] of staende.entries()) {
+      const [bank] = await sql`insert into bank_accounts (name, iban) values (${`Bank ${i}`}, ${`DE0212030000000020205${i}`}) returning id`;
+      if (stand !== null)
+        await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to, opening_balance)
+          values (${bank!.id}, 'Muster.xml', ${`muster${i}`}, 'camt053', 0, 0, '2025-12-01', '2025-12-31', ${stand})`;
+    }
+    const e = await entwurf();
+    expect(e.balances.find((r) => r.account === ACCOUNTS.SKR04.bank)?.saldo ?? null).toBe(vorschlag);
+    expect(e.frueher?.balances.map((r) => [r.account, r.saldo]) ?? []).toEqual(genannt ? [[ACCOUNTS.SKR03.bank, 700]] : []);
+    expect(e.hinweise.some((h) => h.startsWith("Bank 0: "))).toBe(genannt);
+  });
+
+  it.each([
+    ["SKR03", "SKR04", ["0880", "1892", "9000"]],
+    ["SKR04", "SKR03", ["2010", "9000"]],
+  ] as const)("%s → %s: Kapital, Privates, Vortrag und das Bilanzjahr selbst stehen in keiner Liste", async (alt, neu, ohne) => {
+    await rahmen(alt);
+    for (const konto of ohne) await buchen("2025-12-30", ACCOUNTS[alt].geldtransit, konto, 100);
+    const summe = ohne.length * 100;
+    expect((await entwurf()).balances.map((r) => [r.account, r.saldo])).toEqual([[ACCOUNTS[alt].geldtransit, summe]]);
+
+    await rahmen(neu);
+    await buchen("2026-01-05", ACCOUNTS[neu].geldtransit, ACCOUNTS[neu].privateinlagen, 5_000);
+    const e = await entwurf();
+    expect(e.balances).toEqual([]);
+    expect(e.frueher?.balances.map((r) => [r.account, r.saldo])).toEqual([[ACCOUNTS[alt].geldtransit, summe]]);
+  });
+
+  it("private und ausgeschlossene Bankkonten ändern weder Vorschlag noch Liste", async () => {
+    await buchen("2025-12-30", ACCOUNTS.SKR03.bank, ACCOUNTS.SKR03.privateinlagen, 700);
+    await rahmen("SKR04");
+    const konten = await sql`insert into bank_accounts (name, iban, purpose) values
+      ('Privat', 'DE02120300000000202051', 'privat'), ('Ausgeschlossen', 'DE02120300000000202052', 'geschaeft') returning id`;
+    for (const { id } of konten)
+      await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to, opening_balance)
+        values (${id}, 'Muster.xml', ${id}, 'camt053', 0, 0, '2025-12-01', '2025-12-31', 999)`;
+    await sql`update bank_accounts set excluded_at = now() where name = 'Ausgeschlossen'`;
+    const e = await entwurf();
+    expect(e.balances).toEqual([]);
+    expect(e.frueher?.balances.map((r) => [r.account, r.saldo])).toEqual([[ACCOUNTS.SKR03.bank, 700]]);
+  });
+
   it("Bestände beider Kontenrahmen: der heutige im Entwurf, der frühere daneben", async () => {
     await sql`update company set kontenrahmen = 'SKR04'`;
     await buchen("2024-12-30", ACCOUNTS.SKR04.geldtransit, ACCOUNTS.SKR04.privateinlagen, 30_000);

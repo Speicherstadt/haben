@@ -77,7 +77,7 @@ export function BilanzbeginnEntwurf({ entwurf, onReset }: { entwurf: Entwurf; on
               {entwurf.frueher && (
                 <li>
                   Bestände aus {entwurf.frueher.kontenrahmen} sind nicht übernommen. Trage sie auf dem passenden Konto in {entwurf.company.kontenrahmen} ein
-                  oder zähle sie zum vorhandenen Bestand dazu, und ergänze nötige Übergangskorrekturen. Bei Bankkonten zählt nur der Kontoauszug.
+                  oder zähle sie zum vorhandenen Bestand dazu, und passe die Übergangskorrekturen an. Bei Bankkonten zählt nur der Kontoauszug.
                   <dl className="facts" style={{ gridTemplateColumns: "minmax(0, 1fr) auto", maxWidth: 520, marginTop: 4 }}>
                     {entwurf.frueher.balances.map((r) => (
                       <Fragment key={r.account}>
