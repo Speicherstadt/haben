@@ -334,6 +334,80 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     ).rejects.toThrow(/noch keine Rechnungen/);
   });
 
+  it("Angriff: Ein älteres Token mit der Quelle „ki-assistent“ schreibt Entwürfe des Assistenten weder fest noch mahnt es sie", async () => {
+    const { token: t } = await token(["haben:entwuerfe"]);
+    const { id } = await ok(t, "rechnung_entwurf_anlegen", rechnung({ datum: "2026-10-01", leistungVon: "2026-09-01", leistungBis: "2026-09-30" }));
+    // Vor #3885 durfte ein Dienst seine Quelle so nennen; ein solches Token gibt es nur noch aus dieser Zeit
+    const { token: alt, id: altId } = await token(["rechnungen:lesen"], "Alter Dienst");
+    await sql`update mcp_tokens set scopes = '{rechnungen:festschreiben,rechnungen:mahnen}', finalize_source = 'ki-assistent', finalize_unpaid = true
+               where id = ${altId}`;
+    expect((await rest(alt, "POST", `/rechnungen/${id}/festschreiben`, {})).status).toBe(403);
+    expect((await rechnungen.getInvoice(id))!.invoice).toMatchObject({ status: "draft", number: null });
+    await rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
+    expect((await rest(alt, "POST", `/rechnungen/${id}/mahnungen`, { level: 1 })).status).toBe(403);
+    expect(await anzahl("dunnings")).toBe(0);
+  });
+
+  it("öffnet auch Belege, die ein Dienst früher mit der Quelle „ki-assistent“ und eigener Nummer angelegt hat", async () => {
+    expect(await mcp.assistantName({ externalSource: "ki-assistent", externalId: "bestellung-4711" })).toBeNull();
+  });
+
+  it("übernimmt Bruttopreise, 7 %, Beschreibung und Artikelnummer wie die REST-API und nennt sie in Euro und Prozent", async () => {
+    const { token: ki } = await token(["haben:entwuerfe"]);
+    const { token: shop } = await token(["rechnungen:entwuerfe"], "Shop");
+    const buch = { bezeichnung: "Fachbuch", beschreibung: "2. Auflage", artikelnummer: "B-7", menge: 2, einheit: "Stk.", einzelpreis: 10.7, steuersatz: 7 };
+    const entwurf = await ok(ki, "rechnung_entwurf_anlegen", rechnung({ preise: "brutto", positionen: [buch] }));
+    expect(entwurf).toMatchObject({
+      preise: "brutto",
+      waehrung: "EUR",
+      positionen: [{ bezeichnung: "Fachbuch", menge: 2, einheit: "Stk.", einzelpreis: 10.7, steuersatz: 7, netto: 20 }],
+      summen: { netto: 20, umsatzsteuer: 1.4, brutto: 21.4 },
+      summenWaehrung: "EUR",
+    });
+    const vergleich = await rest(shop, "POST", "/rechnungen", {
+      contactId,
+      issueDate: "2026-12-22",
+      serviceFrom: "2026-12-01",
+      serviceTo: "2026-12-20",
+      priceMode: "brutto",
+      lines: [{ description: "Fachbuch", detail: "2. Auflage", itemNumber: "B-7", quantity: 2000, unit: "Stk.", unitPrice: 1070, taxRate: 700 }],
+    });
+    expect(await gespeichert("invoices", entwurf.id)).toEqual(await gespeichert("invoices", vergleich.json.id));
+  });
+
+  it("sagt bei Fremdwährung, dass Rechnungssummen in Euro stehen und Angebotssummen in der Währung des Angebots", async () => {
+    const { token: t } = await token(["haben:entwuerfe"]);
+    const { id } = await ok(t, "rechnung_entwurf_anlegen", rechnung());
+    await sql`update invoices set currency = 'CHF', exchange_rate = 0.5, exchange_rate_source = 'manuell', exchange_rate_date = '2026-12-01' where id = ${id}`;
+    expect(await ok(t, "rechnung_entwurf_aendern", { id, fusstext: "Vielen Dank" })).toMatchObject({
+      waehrung: "CHF",
+      positionen: [{ einzelpreis: 95.5, netto: 716.25 }],
+      summen: { netto: 1432.5 },
+      summenWaehrung: "EUR",
+    });
+    const angebot = await ok(t, "angebot_entwurf_anlegen", rechnung());
+    await sql`update quotes set currency = 'CHF' where id = ${angebot.id}`;
+    expect(await ok(t, "angebot_entwurf_aendern", { id: angebot.id, fusstext: "Vielen Dank" })).toMatchObject({
+      waehrung: "CHF",
+      summen: { netto: 716.25 },
+      summenWaehrung: "CHF",
+    });
+  });
+
+  it("sagt, wenn ein Gesamtrabatt aus Haben nicht zu neuen Positionen passt und sich nur dort ändern lässt", async () => {
+    const { token: t } = await token(["haben:entwuerfe"]);
+    for (const [art, table] of [
+      ["rechnung", "invoices"],
+      ["angebot", "quotes"],
+    ] as const) {
+      const { id } = await ok(t, `${art}_entwurf_anlegen`, rechnung());
+      await sql`update ${sql(table)} set discount_amount = 50000 where id = ${id}`;
+      const { fehler } = await call(t, `${art}_entwurf_aendern`, { id, positionen: [{ ...position, menge: 1 }] });
+      expect(fehler, art).toMatch(/Gesamtrabatt.*nur in Haben ändern\.$/);
+      expect(fehler, art).not.toContain("discount");
+    }
+  });
+
   it("lehnt falsche und unbekannte Angaben mit dem Feldnamen ab und legt nichts an", async () => {
     const { token: t } = await token(["haben:entwuerfe"]);
     const faelle: [Record<string, unknown>, RegExp][] = [
@@ -390,5 +464,15 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
       { artikelnummer: "W-1", bezeichnung: "Wartungspauschale", beschreibung: null, einheit: "Psch.", einzelpreis: 120.5, preis: "netto", steuersatz: 19 },
     ]);
     expect(JSON.stringify(artikel)).not.toContain("Einkauf");
+    await stammdaten.createArticle(actor, {
+      number: "B-7",
+      description: "Fachbuch",
+      unit: "Stk.",
+      unitPrice: 1070,
+      taxRate: 700,
+      priceIncludesTax: true,
+      note: "",
+    });
+    expect((await ok(t, "artikel", { suche: "B-7" })).artikel).toMatchObject([{ einzelpreis: 10.7, preis: "brutto", steuersatz: 7 }]);
   });
 });

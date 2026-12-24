@@ -1738,19 +1738,28 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
   const werkzeuge = () => mcp("tools/list", {});
   expect((await werkzeuge()).status()).toBe(200);
 
-  // Der Entwurf nennt im Editor den Assistenten; wieder gelöscht, ändert der Test keine Nummern (#3885)
-  const angelegt = await mcp("tools/call", {
-    name: "rechnung_entwurf_anlegen",
-    arguments: { kennung: "e2e-wartung", positionen: [{ bezeichnung: "Wartung", menge: 1.5, einheit: "Std.", einzelpreis: 80 }] },
-  });
-  const antwort = (await angelegt.json()) as { result: { content: { text: string }[] } };
-  const entwurf = JSON.parse(antwort.result.content[0]!.text) as { id: string; link: string };
+  // Rechnung und Angebot nennen im Editor den Assistenten; wieder gelöscht, ändert der Test keine Nummern (#3885)
+  const entwurfAnlegen = async (name: string) => {
+    const positionen = [{ bezeichnung: "Wartung", menge: 1.5, einheit: "Std.", einzelpreis: 80 }];
+    const angelegt = await mcp("tools/call", { name, arguments: { kennung: "e2e-wartung", positionen } });
+    const antwort = (await angelegt.json()) as { result: { content: { text: string }[] } };
+    return JSON.parse(antwort.result.content[0]!.text) as { id: string; link: string };
+  };
+  const vomAssistenten = page.getByRole("status").filter({ hasText: "Diesen Entwurf hat der KI-Assistent „Claude E2E“ angelegt." });
+  const entwurf = await entwurfAnlegen("rechnung_entwurf_anlegen");
   expect(new URL(entwurf.link).pathname).toBe(`/rechnungen/${entwurf.id}`);
   await go(`/rechnungen/${entwurf.id}`);
-  await expect(page.getByRole("status").filter({ hasText: "Diesen Entwurf hat der KI-Assistent „Claude E2E“ angelegt." })).toBeVisible();
+  await expect(vomAssistenten).toBeVisible();
   await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/rechnungen$/);
+  const angebot = await entwurfAnlegen("angebot_entwurf_anlegen");
+  expect(new URL(angebot.link).pathname).toBe(`/angebote/${angebot.id}`);
+  await go(`/angebote/${angebot.id}`);
+  await expect(vomAssistenten).toBeVisible();
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/angebote$/);
 
   await go("/einstellungen?bereich=ki");
   const verbindung = page.getByRole("region", { name: "API-Tokens" }).locator(".history-row", { hasText: "Claude E2E" });

@@ -142,7 +142,7 @@ Mit dem Recht `haben:entwuerfe` kommen vier Werkzeuge dazu, für Aufträge wie �
 Der Entwurf ist derselbe wie aus der [REST-API](api.md): Besteuerung, Zahlungsziel, Skonto und Format kommen vom Kunden oder aus den Firmendaten. Die Antwort nennt die Summen, was bis zum Festschreiben noch fehlt, und den Link auf den Entwurf. Was die Werkzeuge nicht kennen, etwa Rabatt, Währung oder Zahlungsart, stellst du im Editor ein.
 
 - **Nichts doppelt:** Der Assistent gibt jedem Entwurf eine Kennung. Wiederholt er den Aufruf, etwa nach einem Verbindungsabbruch, bekommt er den vorhandenen Entwurf zurück.
-- **Nur eigene Entwürfe:** Ein Zugang ändert nur, was er selbst angelegt hat. Nach einem neuen Token oder einer neuen Verbindung änderst du ältere Entwürfe in Haben.
+- **Nur eigene Entwürfe:** Ein Zugang ändert nur, was er selbst angelegt hat, auch wenn du den Entwurf danach überarbeitet hast. Nach einem neuen Token oder einer neuen Verbindung änderst du ältere Entwürfe in Haben.
 - **Kundenwechsel:** Setzt der Assistent beim Ändern einen anderen Kunden, bleiben Besteuerung, Zahlungsziel und Format wie vorher. Mit einem neuen Entwurf gelten die Vorgaben des neuen Kunden.
 
 ### Voranmeldungen aus Lexware Office vergleichen
