@@ -1,6 +1,7 @@
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { tamper } from "./test-anhaengbar.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, PV } from "./test-kost1-korrektur.ts";
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -11,7 +12,10 @@ import { umgebung } from "./test-korrektur-ausbuchung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Erstattung (Postgres, #3909)", () => {
   const u = umgebung();
-  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt, ohneKost1WieV018 } = kost1Korrektur(u);
+  const { firma, beleg, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, einnahmen, genannt, steuerkonten } = kost1Korrektur(u);
+
+  /** Nur auf `main` zwischen #2826 und #3380 (Dezember 2026) trugen Erlöse eine KOST1 und Umsatzsteuerzeilen noch keine: nimmt sie den schon gebuchten */
+  const ohneKost1AnSteuer = () => u.sql.begin((tx) => tamper(tx, () => tx`update journal_lines set kost1 = null where account in ${tx(steuerkonten())}`));
 
   const NUR_PV = { faellig: { PV: 19_000 }, nichtFaellig: {} };
   const JE_BETRIEB = { PV: [100_000, 19_000], LEHRE: [0, 0], zusammen: [100_000, 19_000] };
@@ -144,7 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     60_000,
   );
 
-  // Nur die Korrektur hat eine Position ohne KOST1: Ihr Betrag ist kein Altbestand aus v0.18
+  // Nur die Korrektur hat eine Position ohne KOST1: Ihr Betrag ist kein Altbestand
   it.each(FAELLE.flatMap((fall) => [true, false].map((verrechnet) => ({ ...fall, verrechnet }))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, verrechnet $verrechnet: Korrektur gibt einen Teil ohne KOST1 zurück",
     async ({ verrechnet, ...fall }) => {
@@ -247,14 +251,14 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     60_000,
   );
 
-  // Die erste Zahlung bleibt stehen, wie v0.18 sie gebucht hat, die zweite gehört ganz „PV“
+  // Die erste Zahlung bleibt stehen, wie sie ohne KOST1 gebucht ist, die zweite gehört ganz „PV“
   it.each(FAELLE.filter((f) => f.versteuerung === "ist"))(
-    "$kontenrahmen/$versteuerung, Leistung $leistung: erste Zahlung aus v0.18 ohne KOST1",
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Umsatzsteuer der ersten Zahlung ohne KOST1",
     async (fall) => {
       await firma(fall);
       const id = await rechnung();
       await zahle(id, 59_500, "2026-09-05");
-      await ohneKost1WieV018();
+      await ohneKost1AnSteuer();
       await verrechne(id, await korrektur(id), 11_900);
       await zahle(id, 59_500, "2026-10-05");
       expect((await steuer()).faellig).toEqual({ ohne: 9_500, PV: 9_500 });

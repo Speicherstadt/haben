@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { tamper } from "./test-anhaengbar.ts";
 import { FAELLE, type Fall, kost1Korrektur, minus, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -10,7 +11,10 @@ import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kasse und Aufheben (Postgres, #3909)", () => {
   const u = umgebung();
-  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, genannt, ohneKost1WieV018 } = kost1Korrektur(u);
+  const { firma, rechnung, korrektur, verrechne, zahle, steuer, kennzahlen, genannt, steuerkonten } = kost1Korrektur(u);
+
+  /** Nur auf `main` zwischen #2826 und #3380 (Dezember 2026) trugen Erlöse eine KOST1 und Umsatzsteuerzeilen noch keine: nimmt sie den schon gebuchten */
+  const ohneKost1AnSteuer = () => u.sql.begin((tx) => tamper(tx, () => tx`update journal_lines set kost1 = null where account in ${tx(steuerkonten())}`));
   const NICHTS = { faellig: {}, nichtFaellig: {} };
 
   const skonto = (invoiceId: string, amount: number, date: string) => u.bank.writeOff(actor, { kind: "skonto", invoiceId, amount, date });
@@ -294,12 +298,12 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it("ist, ohne Leistungsdatum: Storno räumt auch, was v0.18 bei der Erstattung der Korrektur ohne KOST1 gebucht hat", async () => {
+  it("ist, ohne Leistungsdatum: Storno räumt auch, was die Erstattung der Korrektur ohne KOST1 gebucht hat", async () => {
     await firma({ kontenrahmen: "SKR04", versteuerung: "ist", leistung: null });
     const id = await rechnung();
     const korrekturId = await korrektur(id);
     await zahle(korrekturId, -5_000, "2026-09-12");
-    await ohneKost1WieV018();
+    await ohneKost1AnSteuer();
     const verrechnung = await verrechne(id, korrekturId, 6_900);
     await zahle(id, 124_000, "2026-10-01");
     await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-05", "Auftrag geplatzt");
@@ -307,14 +311,14 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     expect((await steuer()).faellig).toEqual({});
   }, 60_000);
 
-  // Die erste Zahlung bleibt stehen, wie v0.18 sie gebucht hat; der Ausfall gehört ganz „PV“
+  // Die erste Zahlung bleibt stehen, wie sie ohne KOST1 gebucht ist; der Ausfall gehört ganz „PV“
   it.each([null, "2026-09-01"])(
-    "ist, Leistung %s: erste Zahlung aus v0.18 ohne KOST1, danach fällt der Rest aus",
+    "ist, Leistung %s: Umsatzsteuer der ersten Zahlung ohne KOST1, danach fällt der Rest aus",
     async (leistung) => {
       await firma({ kontenrahmen: "SKR04", versteuerung: "ist", leistung });
       const id = await rechnung();
       await zahle(id, 59_500, "2026-09-05");
-      await ohneKost1WieV018();
+      await ohneKost1AnSteuer();
       await verrechne(id, await korrektur(id), 11_900);
       await ausfall(id, "2026-10-05");
       // Auch die Rechnung steht ohne KOST1 da: 209,00 € minus 95,00 €; „LEHRE“ nimmt die Korrektur zurück, „PV“ der Ausfall

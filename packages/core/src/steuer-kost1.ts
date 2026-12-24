@@ -112,8 +112,8 @@ export const kost1Kennung = (teil: Kost1Teil, anzahlTeile: number, satzIndex: nu
  * Storno, #3862); aus dem gerundeten Entgelt gerechnet läge sie einen Cent daneben.
  * `gebucht`: was von `vorher` je KOST1 im Journal steht. Haben sich die Gewichte seitdem geändert (verrechnete Korrektur einer
  * Kostenstelle), trägt die Buchung je KOST1 den Unterschied; nach den heutigen Gewichten gerechnet bliebe er stehen (#3909).
- * Was `gebucht` nicht nennt, zählt nach den Gewichten, auch Gebuchtes ohne KOST1, wenn jeder Erlös eine trägt: Bis v0.18 stand
- * an Steuerzeilen keine.
+ * Was `gebucht` nicht nennt, zählt nach den Gewichten, auch Gebuchtes ohne KOST1, wenn jeder Erlös eine trägt: Das gibt
+ * es nur aus der Zeit auf `main` zwischen #2826 und #3380, in keinem Release.
  */
 export function folgeKost1(
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
@@ -206,7 +206,7 @@ export const kost1DesBelegs = (taxes: readonly TaxShare[], erloese: ReadonlyMap<
 
 /**
  * Die Gewichte, zu jedem Satz mit einem Erlös ohne KOST1 in `belege` um „ohne KOST1“ mit Betrag 0 ergänzt. So halten folgeKost1
- * und kost1WieRest Beträge ohne KOST1 nicht für Altbestand bis v0.18, wenn nur die Korrektur eine Position ohne KOST1 hat.
+ * und kost1WieRest Beträge ohne KOST1 nicht für Altbestand (folgeKost1), wenn nur die Korrektur eine Position ohne KOST1 hat.
  */
 export const mitErloesOhneKost1 = (
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
@@ -233,7 +233,7 @@ const RUNDUNG: Cents = 2;
  * Die Anteile, die je Satz die Summe von `rest` treffen, so geteilt wie dort; die übrigen Sätze fehlen im Ergebnis. Damit trägt
  * die letzte Buchung je KOST1, was dort noch offen ist (#3909). Fehlen durch Rundung ein, zwei Cent, trägt sie der größte Teil,
  * damit ihretwegen nicht der ganze Rest je KOST1 stehen bleibt. Mit `gewichte` fehlt auch ein Satz, dessen Rest Beträge ohne
- * KOST1 nennt, obwohl jeder Erlös eine trägt: Sie stehen aus der Zeit bis v0.18 da.
+ * KOST1 nennt, obwohl jeder Erlös eine trägt: Das ist Altbestand (folgeKost1).
  */
 export function kost1WieRest(anteile: readonly TaxShare[], rest: Kost1JeSatz, gewichte?: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Kost1JeSatz {
   const summen = new Map(kost1Anteile(rest).map((summe) => [summe.rate, summe]));
