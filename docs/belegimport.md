@@ -43,13 +43,14 @@ bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_202
 - `--kontenrahmen` nur, wenn der Stapel keinen nennt; beim Anwenden muss er zu den Firmendaten passen.
 - **[§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger):** Haben schlägt den Fall aus dem Stapel vor; vergleiche ihn mit den Rechnungen (`reverseCharge` im Prüflauf).
 
-  | Fall | Steuerschlüssel | Automatikkonto SKR03 (SKR04) |
-  | --- | --- | --- |
-  | `eu`, Dienstleistung aus der EU (Kz 46/47) | 506, 507; 91 und 94 mit „Sachverhalt L+L“ 7 | 3113, 3123 (5913, 5923) |
-  | `drittland` (Kz 84/85) | 511, 512 | 3115, 3125, 3126 (5915, 5925, 5926) |
-  | `bau`, Bauleistung und übrige Fälle (Kz 84/85) | 526, 527 und die übrigen von 516 bis 572 | 3110, 3120, 3121 (5910, 5920, 5921) |
+    | Fall | Steuerschlüssel | Automatikkonto SKR03 (SKR04) |
+    | --- | --- | --- |
+    | `eu`, Dienstleistung aus der EU (Kz 46/47) | 506, 507; 91 und 94 mit „Sachverhalt L+L“ 7 | 3113, 3123 (5913, 5923) |
+    | `drittland` (Kz 84/85) | 511, 512 | 3115, 3125, 3126 (5915, 5925, 5926) |
+    | `bau`, Bauleistung und übrige Fälle (Kz 84/85) | 526, 527 und die übrigen von 516 bis 572 | 3110, 3120, 3121 (5910, 5920, 5921) |
 
-  `--rc` ändert ihn je Steuerschlüssel (`511=eu`), je Automatikkonto (`konto:3125=eu`) oder je Buchung (`2026/402=bau`, Jahr und Buchungsnummer); die Buchung geht vor. Gibt es keinen Vorschlag, etwa bei 501, ist `--rc` nötig. Grundstücksgeschäfte (521 und 522, Kz 73/74) lehnt der Befehl auch mit `--rc` ab.
+    `--rc` ändert ihn je Steuerschlüssel (`511=eu`), je Automatikkonto (`konto:3125=eu`) oder je Buchung (`2026/402=bau`, Jahr und Buchungsnummer); die Buchung geht vor. Gibt es keinen Vorschlag, etwa bei 501, ist `--rc` nötig. Grundstücksgeschäfte (521 und 522, Kz 73/74) lehnt der Befehl auch mit `--rc` ab.
+
 - Umsatzsteuer vom 01.07. bis 31.12.2020 (16 und 5 %) lehnt der Befehl ab, er rechnet nur mit 19 und 7 %.
 - Bei Ist-Versteuerung lehnt der Befehl Umsätze über Debitorenkonten ab: Der Stapel ordnet Zahlungen keinem Umsatz zu, in der Voranmeldung fehlte er. Auch in gemeldete Monate bucht er nichts.
 - Steht im Stapel eine Buchung mit unbekanntem oder nicht eindeutigem Steuerschlüssel, Generalumkehr, Kostenstelle, Personenkonto mit mehr als fünf Stellen, anderer Währung als Euro oder Betrag 0, übernimmt der Befehl nichts und nennt die Buchung.
