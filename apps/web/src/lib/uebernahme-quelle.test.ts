@@ -10,9 +10,10 @@ vi.mock("../server/functions/fremdrechnung.ts", () => server);
 
 const { uebernahmeQuelle } = await import("./uebernahme-quelle.ts");
 
-const file = new File(["%PDF"], "a.pdf", { type: "application/pdf" });
 const angaben = { ok: true, seiten: 2, groessen: [{ breite: 595, hoehe: 842 }] };
 let ende: AbortController;
+// Je Test eine neue Datei: Schon hochgeladene merkt sich das Modul
+let file: File;
 const quelle = (mitSuche = true) => uebernahmeQuelle(file, () => {}, ende.signal, mitSuche);
 
 describe("Quelle der Seitenansicht beim Übernehmen (#3753)", () => {
@@ -24,6 +25,7 @@ describe("Quelle der Seitenansicht beim Übernehmen (#3753)", () => {
     server.getUebernahmeSeitentext.mockReset();
     server.sucheInUebernahmeDatei.mockReset();
     ende = new AbortController();
+    file = new File(["%PDF"], "a.pdf", { type: "application/pdf" });
   });
   afterEach(() => {
     ende.abort();
@@ -66,6 +68,15 @@ describe("Quelle der Seitenansicht beim Übernehmen (#3753)", () => {
     for (const seite of [1, 2, 3]) q.imageUrl(seite, 600);
     await vi.advanceTimersByTimeAsync(0);
     expect(server.uebernahmeDateiDa).toHaveBeenCalledTimes(1);
+    expect(server.merkeUebernahmeDatei).toHaveBeenCalledTimes(2);
+  });
+
+  it("die zweite Ansicht derselben Datei lädt nichts hoch, solange der Server sie hat", async () => {
+    await quelle().info();
+    expect(await quelle().info()).toEqual({ pages: 2, sizes: [{ width: 595, height: 842 }] });
+    expect(server.merkeUebernahmeDatei).toHaveBeenCalledTimes(1);
+    server.uebernahmeDateiDa.mockResolvedValue(false);
+    await quelle().info();
     expect(server.merkeUebernahmeDatei).toHaveBeenCalledTimes(2);
   });
 

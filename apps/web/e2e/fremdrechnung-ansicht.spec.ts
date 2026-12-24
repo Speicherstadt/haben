@@ -144,6 +144,21 @@ test("Am Handy (375 × 812) öffnet und schließt „Beleg“ das PDF, ohne Eing
     await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("FA-2");
     await expect(page.getByLabel("Netto 1 (€)")).toHaveValue("100,00");
     await axeHellUndDunkel("Handy, Karte", "section[aria-labelledby=fremdrechnung-heading]");
+
+    // Bei offener Kundenliste gilt der Rollabstand nicht (DESIGN.md, Auswahllisten)
+    // 800 px: Die Leiste steht noch, die Kundenliste ist kein Blatt mehr
+    await page.setViewportSize({ width: 800, height: 812 });
+    const rollabstand = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom);
+    expect(await rollabstand()).toBe("80px");
+    await page.getByRole("combobox", { name: "Kunde", exact: true }).click();
+    await expect(page.locator(".combobox-popup:popover-open")).toBeVisible();
+    expect(await rollabstand()).toBe("0px");
+    await page.keyboard.press("Escape");
+
+    // Über die Breite der Leiste hinweg geht der Fokus auf den Knopf im Kartenkopf (WCAG 2.4.3)
+    await karte().getByRole("button", { name: "Beleg" }).focus();
+    await page.setViewportSize({ width: 900, height: 812 });
+    await expect(karte().getByRole("button", { name: "Vorschau", exact: true })).toBeFocused();
   } finally {
     await page.setViewportSize({ width: 1280, height: 720 });
   }
@@ -179,6 +194,24 @@ test("Zwei offene Karten: nur die erste heftet ihr PDF an, die zweite hat „Vor
   await expect(blatt).toContainText("FA-6.pdf");
   await geladen(blatt);
   await blatt.getByRole("button", { name: "Schließen" }).click();
+  await expect(spalte()).toHaveCount(1);
+});
+
+test("Zwei offene Karten: die Reihe behält ihre angeheftete Vorschau beim nächsten Eintrag", async () => {
+  await imPostfachAblegen("FA-8");
+  await gehe(page, "/rechnungen");
+  await page.getByRole("region", { name: "Zu übernehmen" }).getByRole("button", { name: "Alle übernehmen" }).click();
+  await geladen();
+  const erste = (await spalte().textContent())!.match(/Rechnung-FA-\d+\.pdf/)![0];
+  await angaben(erste.slice("Rechnung-".length, -".pdf".length));
+  await page.getByRole("button", { name: "Ausgangsrechnung hochladen" }).click();
+  await page.locator("input[type=file]").setInputFiles({ name: "FA-9.pdf", mimeType: "application/pdf", buffer: await fremdesPdf(page, "FA-9") });
+  const reihe = page.locator("section.form-card").filter({ hasNot: page.locator("input[type=file]") });
+  await reihe.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(reihe).not.toContainText(erste);
+  await expect(spalte()).toContainText(/Rechnung-FA-\d+\.pdf/);
+  await expect(spalte()).not.toContainText(erste);
   await expect(spalte()).toHaveCount(1);
 });
 

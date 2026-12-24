@@ -12,6 +12,9 @@ import { BILDBREITEN, SUCHE_HOECHSTENS, uebernahmeseiteUrl } from "./belegseiten
 const NACHFRAGEN_MS = 5 * 60_000;
 const KEINE_TREFFER = { hits: [], truncated: false };
 
+/** Schon hochgeladene Dateien: Jede neue Ansicht (Spalte, „Vergrößern“, „Beleg“) fragt nur, ob der Server sie noch hat */
+const hochgeladen = new WeakMap<File, Awaited<ReturnType<typeof merkeUebernahmeDatei>>>();
+
 type Groesse = { width: number; height: number };
 
 export function uebernahmeQuelle(
@@ -27,8 +30,16 @@ export function uebernahmeQuelle(
     const form = new FormData();
     form.set("file", datei);
     const antwort = await merkeUebernahmeDatei({ data: form });
+    if (antwort.angaben.ok) hochgeladen.set(datei, antwort);
     kennung = antwort.datei;
     return antwort.angaben;
+  }
+  /** Die Angaben der Datei; hochgeladen wird nur, was der Server nicht (mehr) hat */
+  async function angabenZurDatei() {
+    const bekannt = hochgeladen.get(datei);
+    if (!bekannt || !(await uebernahmeDateiDa({ data: { datei: bekannt.datei } }))) return merke();
+    kennung = bekannt.datei;
+    return bekannt.angaben;
   }
   /** Fehlt die Datei auf dem Server, einmal neu schicken und noch einmal fragen */
   async function mitDatei<T>(frage: () => Promise<T | "fehlt">): Promise<T | null> {
@@ -61,7 +72,7 @@ export function uebernahmeQuelle(
 
   return {
     info: async () => {
-      const info = seitenInfo(await merke().catch(() => ({ ok: false as const, grund: "stoerung" as const })));
+      const info = seitenInfo(await angabenZurDatei().catch(() => ({ ok: false as const, grund: "stoerung" as const })));
       groessen.splice(0, groessen.length, ...info.sizes);
       gemessen(info);
       return info;

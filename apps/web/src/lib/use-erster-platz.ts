@@ -1,8 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 /*
- * Sind „Ausgangsrechnung hochladen“ und „Zu übernehmen“ zugleich offen, heftet nur die zuerst geöffnete Datei neben ihr
- * Formular (#3753); zwei Spalten mit PDF nebeneinander ließen für die Formulare keinen Platz.
+ * Sind „Ausgangsrechnung hochladen“ und „Zu übernehmen“ zugleich offen, heftet nur die Karte, die zuerst eine Datei zeigte,
+ * sie neben ihr Formular (#3753); zwei Spalten mit PDF nebeneinander ließen für die Formulare keinen Platz.
  */
 const reihe: symbol[] = [];
 const horcher = new Set<() => void>();

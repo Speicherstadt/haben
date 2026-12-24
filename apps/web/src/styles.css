@@ -960,7 +960,7 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 @media (max-width: 860px) {
   .uebernahme-kopf > .actions { display: none; }
   /* `--action-bar-height` misst nur Leisten direkt unter <main>; diese steht in der Karte und darf trotzdem kein Feld verdecken */
-  html:has(.form-card > .action-bar) { scroll-padding-bottom: 80px; }
+  html:has(.form-card > .action-bar):not(:has(.combobox-popup:popover-open, .split-menu)) { scroll-padding-bottom: 80px; }
 }
 .form-section { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; border: 0; border-top: 1px solid var(--line); margin: 0; min-width: 0; }
 .form-section:first-child, .form-card-head + .form-section { border-top: 0; }

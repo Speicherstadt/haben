@@ -9,6 +9,7 @@ import { ForeignCancellationForm } from "./ForeignCancellationForm.tsx";
 import { ForeignCorrectionForm } from "./ForeignCorrectionForm.tsx";
 import { ForeignCorrectionBeforeStartForm } from "./ForeignCorrectionBeforeStartForm.tsx";
 import { ForeignInvoiceForm } from "./ForeignInvoiceForm.tsx";
+import { useErsterPlatz } from "../lib/use-erster-platz.ts";
 import { FehlerBanner } from "./ForeignInvoiceParts.tsx";
 import { UebernahmeAnsicht, useUebernahmeVorschau } from "./UebernahmeVorschau.tsx";
 
@@ -22,32 +23,41 @@ export function ForeignInvoiceImport({
   onClose,
   onAdopted,
   vorgabe,
+  platz,
 }: {
   onClose: () => void;
   /** Statt zur Rechnung zu springen: etwa zur nächsten wartenden Rechnung unter „Zu übernehmen“ */
   onAdopted?: () => void;
   /** Eine wartende Datei aus Postfach oder REST-API; `quelle` sagt, wie sie kam, etwa „Per E-Mail von Webshop“ */
   vorgabe?: { file: File; data: Read; postfach: string; quelle: string };
+  /** Ob diese Karte ihr PDF neben das Formular heftet; ohne Angabe entscheidet sie selbst (lib/use-erster-platz.ts) */
+  platz?: boolean;
 }) {
   const [read, setRead] = useState<{ file: File; data: Read } | null>(vorgabe ?? null);
   const [error, setError] = useState<string | null>(null);
   // Nach dem Ablegen im Archiv gibt es nichts mehr zu wählen
   const [abgelegt, setAbgelegt] = useState(false);
+  // Einmal mit Datei, behält die Karte ihren Platz, auch während die nächste Datei gelesen wird
+  const [belegt, setBelegt] = useState(false);
 
   async function choose(file: File | null) {
     setRead(null);
     setError(null);
-    if (!file) return;
+    if (!file) return setBelegt(false);
     const form = new FormData();
     form.set("file", file);
     try {
       setRead({ file, data: await readForeignInvoice({ data: form }) });
+      setBelegt(true);
     } catch (e) {
+      setBelegt(false);
       setError(e instanceof Error ? e.message : "Die Datei lässt sich nicht lesen.");
     }
   }
 
-  const preview = useUebernahmeVorschau(read !== null);
+  // Die Karte „Zu übernehmen“ hält ihren Platz selbst: Dieses Formular beginnt dort je Eintrag neu
+  const eigener = useErsterPlatz(vorgabe === undefined && belegt);
+  const preview = useUebernahmeVorschau(platz ?? eigener);
 
   return (
     <PreviewLayout

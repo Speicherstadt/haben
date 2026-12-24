@@ -13,6 +13,11 @@ import { FundBoxen, FundListe, FundSchalter, type FundZeigen, useSpaltenAnsicht 
 import { Icon } from "./Icon.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 
+/** Die Datei beim Übernehmen kommt aus dem Browser (blob:), dort hängt kein Parameter an */
+function herunterladen(quelle: Belegquelle, url: string) {
+  return quelle.art === "datei" ? { url, filename: quelle.datei.name } : { url: `${url}?download` };
+}
+
 /** Woran der Viewer erkennt, dass er neu bauen muss */
 function schluesselVon(quelle: Belegquelle): string {
   if (quelle.art === "pdf") return `pdf:${quelle.archiv ?? "beleg"}:${quelle.belegId}`;
@@ -158,8 +163,7 @@ function useViewer(quelle: Belegquelle, datei: string, onWort: WortKlick | undef
     const neu = createPdfViewer(element, {
       source: quelleFuer(quelle, setInfo, ende.signal, !imSpalte(element)),
       labels: quelle.art === "bild" ? { ...ANSICHT_TEXTE, pageImage: () => quelle.alt } : ANSICHT_TEXTE,
-      // Die Datei beim Übernehmen kommt aus dem Browser (blob:), dort hängt kein Parameter an
-      download: quelle.art === "datei" ? { url: datei, filename: quelle.datei.name } : { url: `${datei}?download` },
+      download: herunterladen(quelle, datei),
       maxPages: SEITEN_HOECHSTENS,
       toolbar: false,
       describeError: ansichtFehlerText,
