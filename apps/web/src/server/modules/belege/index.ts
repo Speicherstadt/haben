@@ -141,11 +141,13 @@ export {
   belegSeitenbild,
   belegSeitentext,
   belegSuche,
+  dateiSeiten,
   ersteSeite,
-  type Seitentext,
   schliesseBelegseiten,
+  type Seitentext,
   vorschaubild,
 } from "./belegseiten.ts";
+export { seitenbildAntwort } from "./seitenbild-antwort.ts";
 export { belegFundstellen } from "./fundstellen.ts";
 export { belegBezahltMelden } from "./webhook-bezahlt.ts";
 export { belegMitVersionAendern } from "./beleg-aendern.ts";

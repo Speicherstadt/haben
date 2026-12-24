@@ -54,6 +54,7 @@ export function eingabeAusStand(doc: Document, amounts: readonly DocumentAmount[
     averageTaxRateApplies: doc.averageTaxRateApplies,
     reverseCharge: doc.reverseCharge,
     asset: doc.asset,
+    furtherAssets: doc.furtherAssets ?? [],
     currency: doc.currency,
     exchangeRate: eigenerKurs(doc),
     exchangeRateDate: doc.exchangeRateDate,
@@ -79,6 +80,7 @@ export function eingabeAusStand(doc: Document, amounts: readonly DocumentAmount[
       description: p.description,
       parentId: p.parentId ?? null,
       allocation: p.allocation ?? null,
+      assetNumber: p.assetNumber ?? null,
     })),
   } satisfies Record<Exclude<keyof DocumentInput, OhneStand>, unknown>;
 }
@@ -113,6 +115,7 @@ export function positionenStand(positionen: readonly Belegposition[], fremd: boo
     p.description,
     p.parentId ?? null,
     p.allocation ?? null,
+    p.assetNumber ?? null,
   ]);
   return JSON.stringify(zeilen);
 }

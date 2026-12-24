@@ -4100,8 +4100,22 @@
     {
       "idx": 585,
       "version": "7",
-      "when": 1798097548156,
-      "tag": "0585_easybank_dubletten",
+      "when": 1798096868362,
+      "tag": "0585_mehrere_anlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 586,
+      "version": "7",
+      "when": 1798096878197,
+      "tag": "0586_mehrere_anlagen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 587,
+      "version": "7",
+      "when": 1798098830143,
+      "tag": "0587_easybank_dubletten",
       "breakpoints": true
     }
   ]

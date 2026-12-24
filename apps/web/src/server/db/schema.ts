@@ -3335,6 +3335,9 @@ export const extractionKey = pgTable(
   (t) => [check("extraction_key_single_row", sql`${t.id} = 1`)],
 );
 
+/** Angaben zu einer Anlage, die beim Buchen eines Belegs entsteht */
+export type DocumentAsset = { name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null };
+
 /**
  * Belege (Eingangsrechnungen, Quittungen). Die Datei liegt im Dateisystem unter ihrem SHA-256;
  * Beträge in Cent, Gutschriften negativ. Beim Buchen gesperrt.
@@ -3415,7 +3418,12 @@ export const documents = pgTable(
       betrag: Cents;
     }>(),
     /** Bei Kategorie „anlage“: Angaben für die Anlage, die beim Buchen entsteht */
-    asset: jsonb("asset").$type<{ name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null }>(),
+    asset: jsonb("asset").$type<DocumentAsset>(),
+    /**
+     * Weitere Anlagen desselben Belegs (#1469), in der Reihenfolge ihrer Nummern ab 2; `asset` ist die erste. Welche
+     * Position zu welcher gehört, steht in document_splits.asset_number. Ohne Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    furtherAssets: jsonb("further_assets").$type<DocumentAsset[]>(),
     /** Beim Buchen festgehalten: false ohne Vorsteuerabzug (Kleinunternehmer, Firmenvorgabe oder am Beleg), dann ist die Steuer Teil des Aufwands */
     vorsteuerAbzug: boolean("vorsteuer_abzug").notNull().default(true),
     /**
@@ -3628,8 +3636,14 @@ export const documentSplits = pgTable(
      * Standardwert, damit ältere Siegel gültig bleiben.
      */
     vorsteuerAnteil: smallint("vorsteuer_anteil").$type<BasisPoints>(),
+    /**
+     * Nur an einer Position „anlage“ (#1469): die Nummer der Anlage des Belegs, zu der sie gehört (1 = documents.asset, ab 2
+     * documents.further_assets); null = die erste. Ohne Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    assetNumber: smallint("asset_number"),
   },
   (t) => [
+    check("document_splits_asset_number", sql`${t.assetNumber} is null or (${t.assetNumber} >= 1 and ${t.category} is not distinct from 'anlage')`),
     uniqueIndex("document_splits_position").on(t.documentId, t.position),
     index("document_splits_description_trgm_idx").using("gin", sql`haben_unaccent(${t.description}) gin_trgm_ops`),
     uniqueIndex("document_splits_parent_id").on(t.parentId),
@@ -6038,9 +6052,10 @@ export const assets = pgTable(
     linearFromYear: smallint("linear_from_year"),
     /** Erinnerungswert von 1 € bis zum Abgang */
     memoValue: boolean("memo_value").notNull().default(false),
-    documentId: uuid("document_id")
-      .unique()
-      .references(() => documents.id),
+    /** Beleg, aus dem die Anlage beim Buchen entstand; mehrere Anlagen können aus einem Beleg kommen (#1469) */
+    documentId: uuid("document_id").references(() => documents.id),
+    /** Welches Anlagegut des Belegs, wie `document_splits.asset_number`; null = das einzige eines Belegs von vor #1469 */
+    documentAssetNumber: smallint("document_asset_number"),
     /** Übernahme: Buchwert zum Stichtag; gebucht als Eröffnung gegen den Saldenvortrag */
     openingDate: date("opening_date", { mode: "string" }),
     openingBookValue: bigint("opening_book_value", { mode: "number" }).$type<Cents>(),
@@ -6071,6 +6086,8 @@ export const assets = pgTable(
     check("assets_linear_from_year", sql`${t.linearFromYear} is null or ${t.method} = 'degressiv'`),
     check("assets_elektro_kfz", sql`${t.method} <> 'elektro' or ${t.kind} = 'kfz'`),
     foreignKey({ name: "assets_opening_entry_fk", columns: [t.openingEntryId], foreignColumns: [journalEntries.id] }),
+    check("assets_document_asset_number", sql`${t.documentAssetNumber} is null or (${t.documentId} is not null and ${t.documentAssetNumber} >= 1)`),
+    uniqueIndex("assets_document_asset_number_key").on(t.documentId, sql`coalesce(${t.documentAssetNumber}, 1)`),
     index("assets_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
     index("assets_account_trgm_idx").using("gin", sql`haben_unaccent(${t.account}) gin_trgm_ops`),
     index("assets_note_trgm_idx").using("gin", sql`haben_unaccent(${t.note}) gin_trgm_ops`),

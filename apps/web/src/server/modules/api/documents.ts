@@ -17,7 +17,7 @@ import {
   type DocumentReference,
 } from "../belege/index.ts";
 import { type DocumentKind, sniff } from "../../storage.ts";
-import { assetIdOfDocument } from "../buchhaltung/index.ts";
+import { assetsOfDocument } from "../buchhaltung/index.ts";
 import { CostCenterCodeError } from "../kostenstellen/index.ts";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { fail, fileProblemFailure, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
@@ -42,7 +42,7 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
   Awaited<ReturnType<typeof documentCancellation>> & {
     company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">;
     inVorlage: boolean;
-    assetId: string | null;
+    assets: { id: string }[];
     betriebe: Awaited<ReturnType<typeof betriebeDerPositionen>>;
     ohneSphaere: string | null;
     kostenstellen: Awaited<ReturnType<typeof kostenstellenDerPositionen>>;
@@ -92,7 +92,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSumm
 }
 
 function documentOut(
-  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, betriebe, ohneSphaere, assetId, kostenstellen }: Loaded,
+  { document, amounts, positionen, cancellation, reentryId, company, inVorlage, betriebe, ohneSphaere, assets, kostenstellen }: Loaded,
   request: ApiRequest,
 ): z.output<typeof documentSchema> {
   // Vorlagegrundlagen (#3298) haben keine Buchungspositionen: Kategorie und Zeilen bleiben leer, die Splits nur gespeichert
@@ -144,12 +144,15 @@ function documentOut(
           tax: position.tax,
           originalNet: position.originalNet ?? null,
           vorsteuerAnteil: position.vorsteuerAnteil ?? null,
+          assetNumber: position.assetNumber ?? null,
         })),
     issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe, ohneSphaere }),
     replacedById: reentryId,
     replacesId: document.replacesDocumentId,
     asset: document.asset,
-    assetId,
+    furtherAssets: document.furtherAssets ?? [],
+    assetId: assets[0]?.id ?? null,
+    assetIds: assets.map((a) => a.id),
     updatedAt: document.updatedAt.toISOString(),
     version: belegVersion(document),
   };
@@ -168,7 +171,7 @@ async function load(id: string): Promise<Loaded | null> {
     betriebe: await betriebeDerPositionen(db, loaded.positionen, company),
     ohneSphaere: await belegOhneSphaere(db, company, loaded.positionen),
     kostenstellen: await kostenstellenDerPositionen(db, loaded.positionen, false),
-    assetId: await assetIdOfDocument(id),
+    assets: await assetsOfDocument(id),
   };
 }
 

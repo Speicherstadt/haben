@@ -9,7 +9,7 @@ description: >-
 Ein Programm, das Belege vorbereitet und prüfen lässt, ändert und bucht sie damit in Haben. Jeder Schritt geht durch dieselben Funktionen wie in der Oberfläche, mit denselben Prüfungen und Sperren; im Änderungsprotokoll steht das Token als Akteur. Jedes Recht vergibst du eigens ([Einrichten](api.md#einrichten)). Adresse und Token stehen wie in den [Beispielen der REST-API](api.md#beispiele) in `HABEN` und `TOKEN`.
 
 1. **Lesen:** `GET /belege/{id}` liefert den Beleg mit `version`, `issues` und den Positionen in `lines`.
-2. **Ändern** (`belege:bearbeiten`): `PATCH /belege/{id}` mit `version` und nur den Feldern, die sich ändern. `lines` ersetzt alle Positionen (Kategorie, Beschreibung, Satz, Netto in Cent der Belegwährung), `amounts` setzt je Satz die Steuer laut Rechnung und den abziehbaren Anteil. Die Antwort trägt die neue `version`.
+2. **Ändern** (`belege:bearbeiten`): `PATCH /belege/{id}` mit `version` und nur den Feldern, die sich ändern. `lines` ersetzt alle Positionen (Kategorie, Beschreibung, Satz, Netto in Cent der Belegwährung), `amounts` setzt je Satz die Steuer laut Rechnung und den abziehbaren Anteil. Bei [mehreren Anlagegütern](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung) stehen die weiteren in `furtherAssets`, `assetNumber` je Position ordnet sie zu (1 = `asset`, ab 2 `furtherAssets`). Die Antwort trägt die neue `version`.
 3. **Vorschau** (`belege:buchen`): `GET /belege/{id}/buchungsvorschau` zeigt wie „So wird gebucht“ die Buchungszeilen zum gespeicherten Stand (`entries`) oder in `problem`, warum es so nicht geht, dazu mögliche Dubletten (`duplicates`).
 4. **Buchen** (`belege:buchen`): `POST /belege/{id}/buchen` mit der `version`, zu der du die Vorschau geprüft hast.
 
