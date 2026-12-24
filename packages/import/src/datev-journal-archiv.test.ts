@@ -77,6 +77,21 @@ describe("Generalumkehr im DATEV-Stapel", () => {
     ).toBe(0);
   });
 
+  it("hebt die Buchung auch auf, wenn Konto und Gegenkonto getauscht sind statt Soll und Haben", () => {
+    // So schreibt Haben den Storno selbst (datev-export.ts); 119 € H 1200 an 4930 ist dasselbe wie 119 € S 4930 an 1200
+    const j = datevJournal(
+      stapel([
+        ["119,00", "H", "1200", "4930", "9"],
+        ["119,00", "H", "4930", "1200", "9", "", "1"],
+      ]),
+      SKR03,
+    );
+    expect(j.probleme).toEqual([]);
+    const [a, b] = j.entries.map((e) => Object.fromEntries(e.lines.map((z) => [z.account, z.debit - z.credit])));
+    expect(a).toEqual({ "1200": -11_900, "4930": 10_000, "1576": 1_900 });
+    expect(b).toEqual({ "1200": 11_900, "4930": -10_000, "1576": -1_900 });
+  });
+
   it("ohne die aufgehobene Buchung, oder zweimal für dieselbe, ist sie ein Problem", () => {
     const fehlt = "Generalumkehr, aber die aufgehobene Buchung fehlt in der Auswahl.";
     expect(gruende(stapel([storno("G")]))).toEqual([fehlt]);
