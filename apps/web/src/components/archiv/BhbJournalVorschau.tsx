@@ -1,8 +1,10 @@
 import { formatEuro, type ReverseChargeIn } from "@haben/core";
+import { useEffect, useId, useRef } from "react";
 import { formatDate } from "../../lib/format.ts";
 import type { previewBuchhaltungsbutlerJournal } from "../../server/functions/buchhaltungsbutler.ts";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { Select } from "../Select.tsx";
+import { Status } from "../Status.tsx";
 
 export type JournalVorschau = Awaited<ReturnType<typeof previewBuchhaltungsbutlerJournal>>;
 export type JournalErgebnis = NonNullable<JournalVorschau["ergebnis"]>;
@@ -24,9 +26,10 @@ export function RcFaelleTabelle(props: {
   rc: RcBuchung[];
   faelle: Record<string, ReverseChargeIn>;
   disabled: boolean;
+  fehler: (id: string) => string | undefined;
   onChange: (id: string, fall: ReverseChargeIn) => void;
 }) {
-  const { rc, faelle, disabled, onChange } = props;
+  const { rc, faelle, disabled, fehler, onChange } = props;
   const sortiert = [...rc].sort((a, b) => Number(a.vorschlag !== null) - Number(b.vorschlag !== null) || a.date.localeCompare(b.date));
   return (
     <section className="stack" aria-labelledby="bhb-rc-heading">
@@ -70,13 +73,12 @@ export function RcFaelleTabelle(props: {
                   {b.gebucht ? (
                     `${b.fall ? FALL[b.fall].label : ""}, gebucht`
                   ) : (
-                    <Select
-                      label={`Fall für Buchung ${b.externalId}`}
-                      options={FAELLE}
-                      value={faelle[b.externalId] ?? b.vorschlag}
-                      placeholder="Bitte wählen"
+                    <FallWahl
+                      buchung={b}
+                      gewaehlt={faelle[b.externalId]}
+                      fehler={fehler(b.externalId)}
                       disabled={disabled}
-                      onChange={(wert) => onChange(b.externalId, wert as ReverseChargeIn)}
+                      onChange={(fall) => onChange(b.externalId, fall)}
                     />
                   )}
                 </td>
@@ -89,10 +91,54 @@ export function RcFaelleTabelle(props: {
   );
 }
 
-export function JournalZahlen({ ergebnis }: { ergebnis: JournalErgebnis }) {
+function FallWahl(props: {
+  buchung: RcBuchung;
+  gewaehlt: ReverseChargeIn | undefined;
+  fehler: string | undefined;
+  disabled: boolean;
+  onChange: (fall: ReverseChargeIn) => void;
+}) {
+  const { buchung, gewaehlt, fehler, disabled, onChange } = props;
+  const notiz = useId();
+  const nurVorschlag = !gewaehlt && buchung.vorschlag !== null;
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <Select
+        label={`Fall für Buchung ${buchung.externalId}`}
+        options={FAELLE}
+        value={gewaehlt ?? buchung.vorschlag}
+        placeholder="Bitte wählen"
+        disabled={disabled}
+        aria-invalid={fehler ? true : undefined}
+        aria-describedby={fehler || nurVorschlag ? notiz : undefined}
+        onChange={(wert) => onChange(wert as ReverseChargeIn)}
+      />
+      {fehler ? (
+        <span id={notiz} className="field-error">
+          {fehler}
+        </span>
+      ) : (
+        nurVorschlag && (
+          <span id={notiz}>
+            <Status tone="info" emphasis="notice">
+              Vorschlag, bitte prüfen
+            </Status>
+          </span>
+        )
+      )}
+    </div>
+  );
+}
+
+/** `fokus`: Der Knopf, der gerechnet hat, ist weg; der Fokus geht auf die Überschrift der Zahlen */
+export function JournalZahlen({ ergebnis, fokus }: { ergebnis: JournalErgebnis; fokus: boolean }) {
+  const ueberschrift = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (fokus) ueberschrift.current?.focus();
+  }, [fokus]);
   return (
     <section className="stack" aria-labelledby="bhb-zahlen-heading">
-      <h3 id="bhb-zahlen-heading" style={{ margin: 0 }}>
+      <h3 id="bhb-zahlen-heading" ref={ueberschrift} tabIndex={-1} style={{ margin: 0 }}>
         So stehen die Bücher danach
       </h3>
       <p className="small muted" style={{ margin: 0 }}>
