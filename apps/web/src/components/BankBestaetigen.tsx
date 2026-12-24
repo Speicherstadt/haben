@@ -1,18 +1,21 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { BESTAETIGEN_HOECHSTENS, ersteMarkierbare, markierenText, umschalten } from "../lib/bestaetigen-grenze.ts";
 import { useAction } from "../lib/use-action.ts";
 import { confirmProposalsFn } from "../server/functions/bank-bestaetigen.ts";
-import { BANK_MARKIEREN_GRUPPE } from "../lib/tastenkuerzel.ts";
+import { BANK_BESTAETIGEN_GRUPPE, BANK_MARKIEREN_GRUPPE } from "../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
+import { restOffen, TransactionStatus } from "./BankStatus.tsx";
+import { ButtonTip } from "./ButtonTip.tsx";
+import { Icon } from "./Icon.tsx";
 import { Status } from "./Status.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 
 /*
  * Vorschläge der Bankliste bestätigen (#1440, Stufe 2): Umsätze mit einem Vorschlag lassen sich markieren und gemeinsam
- * bestätigen; der Server berechnet den Vorschlag neu und bucht alles oder nichts (server/modules/bank/bestaetigen.ts).
- * Haben bucht dabei nie von selbst: Gebucht wird erst mit dem Klick.
+ * bestätigen, einer allein auch direkt in seiner Zeile (#1631). Der Server berechnet den Vorschlag neu und bucht alles oder
+ * nichts (server/modules/bank/bestaetigen.ts). Haben bucht dabei nie von selbst: Gebucht wird erst mit dem Klick oder Enter.
  */
 
 export type MitVorschlag = { id: string; bestaetigung: { text: string } | null };
@@ -25,6 +28,8 @@ export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const markierbar = umsaetze.filter((u) => u.bestaetigung).map((u) => u.id);
   const markierbarKey = markierbar.join(",");
+  /** Nach dem Buchen einer Zeile: die Vorschläge ab der nächsten; der erste, der noch dasteht, bekommt den Fokus */
+  const danach = useRef<{ ids: string[]; rollen: boolean } | null>(null);
 
   // Nach dem Buchen oder bei anderem Filter zeigt die Liste andere Umsätze: nichts Unsichtbares bleibt markiert
   // biome-ignore lint/correctness/useExhaustiveDependencies: markierbarKey steht für die Liste der markierbaren Umsätze
@@ -33,6 +38,10 @@ export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
       const behalten = markierbar.filter((id) => prev.has(id));
       return behalten.length === prev.size ? prev : new Set(behalten);
     });
+    const ziel = danach.current;
+    danach.current = null;
+    const naechster = ziel?.ids.find((id) => markierbar.includes(id));
+    if (naechster) document.getElementById(`tx-${naechster}`)?.focus({ preventScroll: !ziel?.rollen });
   }, [markierbarKey]);
 
   const toggle = (id: string) => {
@@ -41,12 +50,30 @@ export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
     if (voll) action.setNotice({ tone: "info", text: `Höchstens ${BESTAETIGEN_HOECHSTENS} Umsätze lassen sich auf einmal bestätigen.` });
   };
 
+  const buche = async (ids: readonly string[]) => {
+    const { count } = await confirmFn({ data: { transactionIds: [...ids] } });
+    setMarked((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
+    return { count, text: count === 1 ? "Ein Umsatz bestätigt und gebucht." : `${count} Umsätze bestätigt und gebucht.` };
+  };
+
   const confirm = (ids: readonly string[]) =>
     action.run(async () => {
-      const result = await confirmFn({ data: { transactionIds: [...ids] } });
-      setMarked(new Set());
+      const { text } = await buche(ids);
       await router.invalidate();
-      action.setNotice({ tone: "ok", text: result.count === 1 ? "Ein Umsatz bestätigt und gebucht." : `${result.count} Umsätze bestätigt und gebucht.` });
+      action.setNotice({ tone: "ok", text });
+    });
+
+  /**
+   * Ein Umsatz direkt aus seiner Zeile (#1631). Knopf und Vorschlag verschwinden mit dem Buchen: Der Fokus geht zum nächsten
+   * Umsatz mit Vorschlag, ohne einen auf die Meldung. `rollen` nur mit der Tastatur; ein Klick lässt die Liste stehen.
+   */
+  const bestaetige = (id: string, { rollen }: { rollen: boolean }) =>
+    action.run(async () => {
+      const { count, text } = await buche([id]);
+      const index = markierbar.indexOf(id);
+      danach.current = { ids: [...markierbar.slice(index + 1), ...markierbar.slice(0, index)], rollen };
+      await router.invalidate();
+      action.setNotice({ tone: "ok", text, ...(markierbar.length <= count && { fokus: true }) });
     });
 
   return {
@@ -56,6 +83,7 @@ export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
     /** Höchstens so viele, wie der Server auf einmal bucht: sonst scheitert der Klick erst beim Bestätigen */
     setAlle: (an: boolean) => setMarked(new Set(an ? ersteMarkierbare(markierbar) : [])),
     confirm,
+    bestaetige,
     busy: action.busy,
     notice: action.notice,
   };
@@ -104,12 +132,25 @@ export function ListenKopf({ b, children }: { b: Bestaetigen; children: ReactNod
   );
 }
 
-/** Status einer Zeile mit Vorschlag: nennt gleich, was vorgeschlagen ist („Rechnung 2026-003“) */
-export function VorschlagText({ text }: { text: string }) {
+type StatusUmsatz = Parameters<typeof TransactionStatus>[0]["tx"] & { amount: number; bestaetigung: { text: string } | null; automatisch: boolean };
+
+/** Status einer Zeile: Ein Vorschlag nennt gleich, was gebucht wird („Rechnung 2026-003“), und am aufgeteilten Umsatz den Rest */
+export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
+  if (!tx.bestaetigung)
+    return (
+      <>
+        <TransactionStatus tx={tx} />
+        {tx.automatisch && (
+          <span className="small muted" style={{ display: "block" }}>
+            automatisch zugeordnet
+          </span>
+        )}
+      </>
+    );
   return (
-    <Status tone="info" emphasis="notice">
+    <Status tone="info" emphasis="notice" detail={tx.open === tx.amount ? null : restOffen(tx.open)}>
       <span className="visually-hidden">Vorschlag: </span>
-      {text}
+      {tx.bestaetigung.text}
     </Status>
   );
 }
@@ -128,6 +169,43 @@ export function ZeilenMarkierung({ id, b, label }: { id: string; b: Bestaetigen;
         disabled={b.busy}
       />
     </span>
+  );
+}
+
+/** Knopf am Ende einer Zeile: bestätigt ihren Vorschlag, dieselbe Buchung wie über die Markierung (#1631) */
+export function ZeileBestaetigen({ id, b, label, text }: { id: string; b: Bestaetigen; label: string; text: string }) {
+  if (!b.markierbar.includes(id)) return null;
+  return (
+    <span className="tx-bestaetigen">
+      <button
+        type="button"
+        className="btn btn-icon btn-sm"
+        aria-label={`Bestätigen: ${label}, ${text}`}
+        disabled={b.busy}
+        // Mit der Tastatur ausgelöst (`detail` 0) rollt die Liste zum nächsten Vorschlag mit
+        onClick={(e) => void b.bestaetige(id, { rollen: e.detail === 0 })}
+      >
+        <Icon name="check" size={16} />
+        <ButtonTip>Bestätigen</ButtonTip>
+      </button>
+    </span>
+  );
+}
+
+/**
+ * Enter bestätigt den Vorschlag des gewählten Umsatzes, wenn seine Zeile den Fokus hat (#1631). Auf jeder anderen Zeile bleibt
+ * Enter der Link und wählt sie: Gebucht wird nur, was im Panel schon zu sehen war, und nie mit gehaltener Taste.
+ */
+export function useEnterBestaetigt(b: Bestaetigen, gewaehlt: string | undefined) {
+  useTastenkuerzel(
+    BANK_BESTAETIGEN_GRUPPE,
+    {
+      bestaetigen: (event) => {
+        if (!gewaehlt || (event.target as HTMLElement).id !== `tx-${gewaehlt}`) return false;
+        if (!event.repeat && !b.busy) void b.bestaetige(gewaehlt, { rollen: true });
+      },
+    },
+    { aktiv: !!gewaehlt && b.markierbar.includes(gewaehlt) },
   );
 }
 

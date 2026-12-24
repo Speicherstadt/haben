@@ -322,10 +322,16 @@ Die Spaltenköpfe sortieren die Liste; ohne Auswahl steht der neueste Umsatz obe
 
 ### Vorschläge bestätigen
 
-Bei Umsätzen mit bestätigbarem Vorschlag nennt die Spalte Status, was gebucht würde („Rechnung R-2026-001“, „Erlöse 19 %“). Mehrere davon bestätigst du in einem Schritt:
+Bei Umsätzen mit bestätigbarem Vorschlag nennt die Spalte Status, was gebucht würde („Rechnung R-2026-001“, „Erlöse 19 %“). Einen einzelnen bestätigst du direkt in der Liste: Klicke auf den Haken am Ende der Zeile, oder drücke **Enter**, wenn der Umsatz gewählt ist und seine Zeile den Fokus hat. Auf einer anderen Zeile wählt **Enter** den Umsatz erst aus. Danach steht der Fokus auf dem nächsten Umsatz mit Vorschlag.
+
+Mehrere bestätigst du in einem Schritt:
 
 1. Markiere die Umsätze mit dem Markierfeld vor der Zeile; die Leertaste markiert den Umsatz mit dem Fokus. Das Markierfeld im Spaltenkopf setzt alle Haken, höchstens 200 auf einmal.
 2. Klicke auf **… bestätigen** (etwa **3 bestätigen**), das dann statt der Spaltenköpfe dasteht. Haben bucht alle markierten Umsätze so, als hättest du jeden einzeln gebucht, und zwar alle oder keinen; geht bei einem etwas schief, nennt die Meldung ihn.
+
+Ist ein Teil des Umsatzes schon zugeordnet, bucht das Bestätigen nur den Rest; die Zeile nennt ihn („noch 40,00 € offen“).
+
+Umsätze ohne bestätigbaren Vorschlag haben weder Markierfeld noch Haken: Haben weiß dort nicht, was zu buchen wäre. Beleg oder Kategorie wählst du in der Detailansicht ([Zuordnen](#zuordnen)).
 
 Bestätigen lässt sich ein Vorschlag nur, wenn er ohne Rückfrage buchbar ist:
 
@@ -444,7 +450,7 @@ Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehob
 3. **Betrag** prüfen. Vorbelegt ist der kleinere Wert aus offenem Umsatz und offenem Posten.
 4. **Zuordnen** klicken. Ist der Umsatz damit ganz zugeordnet, springt die Auswahl zum nächsten offenen Umsatz.
 
-Tastatur: **Enter** ordnet zu, solange der Fokus nicht in einem Eingabefeld, auf einem Knopf oder Link liegt. **J** springt zum nächsten, **K** zum vorigen Umsatz.
+Tastatur: **Enter** ordnet zu, solange der Fokus nicht in einem Eingabefeld, auf einem Knopf oder Link liegt. **J** springt zum nächsten, **K** zum vorigen Umsatz. Auf der Zeile des gewählten Umsatzes bestätigt **Enter** seinen Vorschlag ([Vorschläge bestätigen](#vorschläge-bestätigen)).
 
 Unter **Zugeordnet** führt „Buchung vom …“ zur Buchung im [Journal](buchhaltung.md#die-seite-buchungen); das Auge **Vorschau** zeigt den Beleg bzw. das PDF der Rechnung.
 

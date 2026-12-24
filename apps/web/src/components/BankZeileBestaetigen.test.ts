@@ -50,7 +50,7 @@ vi.stubGlobal("window", {
   removeEventListener: (_art: string, fn: (event: KeyboardEvent) => void) => hoerer.splice(hoerer.indexOf(fn), 1),
 });
 
-const { useBestaetigen, useEnterBestaetigt, VorschlagText, ZeileBestaetigen } = await import("./BankBestaetigen.tsx");
+const { useBestaetigen, useEnterBestaetigt, UmsatzStatus, ZeileBestaetigen } = await import("./BankBestaetigen.tsx");
 type Bestaetigen = ReturnType<typeof useBestaetigen>;
 const mit = (markierbar: string[], bestaetige = vi.fn(), busy = false) => ({ markierbar, bestaetige, busy }) as unknown as Bestaetigen;
 const texte = () => angemeldeteKuerzel.lesen().flatMap((abschnitt) => abschnitt.kuerzel.map((k) => k.text));
@@ -155,7 +155,10 @@ describe("Einen Umsatz bestätigen (#1631)", () => {
 });
 
 describe("Vorschlag an einem aufgeteilten Umsatz (#1631)", () => {
-  const status = (amount: number, open: number) => renderToStaticMarkup(createElement(VorschlagText, { tx: { amount, open }, text: "Beleg ER-7" }));
+  const status = (amount: number, open: number) =>
+    renderToStaticMarkup(
+      createElement(UmsatzStatus, { tx: { amount, open, hint: "vorschlag", suggestion: null, automatisch: false, bestaetigung: { text: "Beleg ER-7" } } }),
+    );
 
   it("nennt den Rest, den das Bestätigen bucht, wenn ein Teil schon zugeordnet ist", () => {
     expect(status(-100_00, -40_00).replace(/\s/g, " ")).toContain("noch 40,00 € offen");

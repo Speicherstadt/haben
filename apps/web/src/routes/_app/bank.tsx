@@ -2,13 +2,20 @@ import { tabTitel } from "../../lib/tab-titel.ts";
 import { Link, createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod/mini";
-import { TransactionStatus } from "../../components/BankStatus.tsx";
 import { UmsatzBetrag, useGebuehrZeilen } from "../../components/BankGebuehr.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { getBankOverview, getBankTransaction } from "../../server/functions/bank.ts";
 import { BANK_WECHSEL_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
-import { ListenKopf, useBestaetigen, useLeertasteMarkiert, VorschlagText, ZeilenMarkierung } from "../../components/BankBestaetigen.tsx";
+import {
+  ListenKopf,
+  useBestaetigen,
+  useEnterBestaetigt,
+  useLeertasteMarkiert,
+  UmsatzStatus,
+  ZeileBestaetigen,
+  ZeilenMarkierung,
+} from "../../components/BankBestaetigen.tsx";
 import { BankSortierKopf } from "../../components/BankSortierKopf.tsx";
 import { type Data, nextOpenAfter, umsatzGrenzeText, zuordnungsOptionen } from "./-bank-daten.ts";
 import { Fortschritt, LeereListe, useNaechsterOffener } from "./-bank-fortschritt.tsx";
@@ -213,6 +220,7 @@ function BankPage() {
 
   const bestaetigen = useBestaetigen(sichtbar);
   useLeertasteMarkiert(bestaetigen);
+  useEnterBestaetigt(bestaetigen, data.laedt ? undefined : data.detail?.transaction.id);
   useUmsatzTasten(sichtbar, index);
 
   // Derselbe Bereich in beiden Zweigen unten: Mit dem ersten Konto, etwa nach dem Verbinden über FinTS, bleibt er stehen,
@@ -346,20 +354,10 @@ function UmsatzListe({
               </span>
               <UmsatzBetrag betrag={tx.amount} gebuehr={gebuehr?.amount ?? null} />
               <span>
-                {tx.bestaetigung ? (
-                  <VorschlagText text={tx.bestaetigung.text} />
-                ) : (
-                  <>
-                    <TransactionStatus tx={tx} />
-                    {tx.automatisch && (
-                      <span className="small muted" style={{ display: "block" }}>
-                        automatisch zugeordnet
-                      </span>
-                    )}
-                  </>
-                )}
+                <UmsatzStatus tx={tx} />
               </span>
             </Link>
+            {tx.bestaetigung && <ZeileBestaetigen id={tx.id} b={bestaetigen} label={tx.counterpartyName || "Umsatz"} text={tx.bestaetigung.text} />}
           </div>
         ))}
         {data.grenze && (

@@ -76,6 +76,20 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 .tx-row > .tx-name { font-weight: 500; }
 .tx-row > .tx-zweck { font-size: 13px; }
 
+/* Knopf „Bestätigen“ am Ende der Zeile (#1631): eine eigene Spalte, nur in Listen mit bestätigbaren Vorschlägen. Sie reicht
+   in den Innenabstand der Karte und nimmt den Texten so 28px. Stehen Gegenpartei und Zweck nebeneinander, gibt sie der Zweck
+   her: Beide sind dann gleich breit statt 4 zu 5 */
+.card.tx-karte:has(.tx-check) .tx-wrap { grid-template-columns: calc(var(--card-pad) + var(--check-spalte)) minmax(0, 1fr) 44px; }
+.card.tx-karte:has(.tx-check) .tx-wrap .tx-cols { padding-right: 4px; }
+.card.tx-karte:has(.tx-check) .tx-kopf > :last-child { grid-column: 2; }
+.card.tx-karte:has(.tx-check) .tx-kopf > .tx-confirm-bar { grid-column: 2 / -1; }
+.tx-bestaetigen { grid-column: 3; grid-row: 1; align-self: center; }
+/* Mit Rahmen, sonst liest sich der Haken wie „erledigt“; mit der Maus niedriger als die Zeile, damit die Knöpfe nicht aneinanderstoßen */
+@media (pointer: fine) { .tx-bestaetigen > .btn { width: 32px; min-height: 28px; } }
+@container (min-width: 901px) {
+  .card.tx-karte:has(.tx-check) .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr) 104px 156px; }
+}
+
 /* Liste und Panel; das Panel bleibt beim Rollen der Liste stehen und rollt in sich, wenn es höher ist als das Fenster */
 .bank-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
 /* Eine kurze Liste reicht so weit hinunter wie das Panel */
