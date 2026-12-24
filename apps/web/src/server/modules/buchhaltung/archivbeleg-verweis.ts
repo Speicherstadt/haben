@@ -53,7 +53,8 @@ const datev = sql`${x.payload}->'evidence'->'datev'`;
 const guid = sql<string | null>`lower(substring(${datev}->>'beleglink' from '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'))`;
 /** Wie datevNormalisierteNummer im Archiv und der Index lexoffice_vouchers_number_normalized */
 const normalisiert = (nummer: SQL) => sql`regexp_replace(lower(regexp_replace(${nummer}, '\\s+', '', 'g')), '^0+(?=.)', '')`;
-const nachGuid = sql`(${guid} is not null and ${v.source} in ('accountable', 'sevdesk-export') and lower(${v.raw}->>'guid') = ${guid})`;
+const mitGuid = sql`${v.source} in ('accountable', 'sevdesk-export')`;
+const nachGuid = sql`(${guid} is not null and ${mitGuid} and lower(${v.raw}->>'guid') = ${guid})`;
 const nachNummer = sql`(${guid} is null and ${datev}->>'belegfeld1' ~ '[0-9]' and ${v.number} <> '' and ${normalisiert(sql`${v.number}`)} = ${normalisiert(sql`${datev}->>'belegfeld1'`)})`;
 const ausArchivstapel = sql`${x.kind} = 'journal' and ${x.payload}->'evidence' ? 'archiv'`;
 
@@ -62,18 +63,22 @@ const ausArchivstapel = sql`${x.kind} = 'journal' and ${x.payload}->'evidence' ?
  * Eine Nummer vergeben auch andere Anbieter, deshalb muss sie einmalig sein und dazu Betrag oder Datum stimmen; sonst kein Link.
  */
 async function ausStapel(ids: string[]) {
-  const rows = await db
-    .select({
-      id: x.id,
-      voucherId: v.id,
-      passt: sql<boolean>`(${guid} is not null or abs(${v.gross}) = (${x.payload}->'evidence'->'archiv'->>'betrag')::bigint or ${v.date}::text = ${x.payload}->>'date')`,
-    })
-    .from(x)
-    .innerJoin(v, sql`(${nachGuid} or ${nachNummer})`)
-    .where(and(inArray(x.id, ids), ausArchivstapel));
-  const anzahl = new Map<string, number>();
-  for (const { id } of rows) anzahl.set(id, (anzahl.get(id) ?? 0) + 1);
-  return rows.filter((r) => r.passt && anzahl.get(r.id) === 1);
+  // Erst die Belege je Schlüssel zusammenfassen, dann verbinden: Buchungen mal Belege wären bei großen Beständen Minuten
+  const belege = (schluessel: SQL, gesucht: SQL, nur: SQL) => sql`
+    select ${schluessel} as schluessel, (array_agg(${v.id}))[1] as id, min(abs(${v.gross}))::text as betrag, min(${v.date})::text as datum
+    from ${v} where ${nur} and ${schluessel} in (select ${gesucht} from buchung) group by 1 having count(*) = 1`;
+  return db.execute<{ id: string; voucherId: string }>(sql`
+    with buchung as materialized (
+      select ${x.id} as id, ${guid} as guid, ${x.payload}->'evidence'->'archiv'->>'betrag' as betrag, ${x.payload}->>'date' as datum,
+        case when ${guid} is null and ${datev}->>'belegfeld1' ~ '[0-9]' then ${normalisiert(sql`${datev}->>'belegfeld1'`)} end as nummer
+      from ${x} where ${and(inArray(x.id, ids), ausArchivstapel)}
+    )
+    select b.id, v.id as "voucherId" from buchung b
+      join (${belege(sql`lower(${v.raw}->>'guid')`, sql`guid`, mitGuid)}) v on v.schluessel = b.guid
+    union all
+    select b.id, v.id from buchung b
+      join (${belege(normalisiert(sql`${v.number}`), sql`nummer`, sql`${v.number} <> ''`)}) v
+        on v.schluessel = b.nummer and (v.betrag = b.betrag or v.datum = b.datum)`);
 }
 
 /** Archivbeleg je Zeile in external_imports; ein ausdrücklicher Verweis geht vor */
