@@ -258,8 +258,8 @@ function Rueckfrage(props: { open: boolean; preview: Preview | null; ergebnis: J
   );
 }
 
-const jahrLabel = ({ jahre }: Preview) => (jahre.length > 1 ? "Geschäftsjahre" : "Geschäftsjahr");
-const jahreText = ({ jahre }: Preview) => jahre.map((j) => j.year).join(", ");
+const jahrLabel = ({ jahre }: Preview) => (new Set(jahre.map((j) => j.year)).size > 1 ? "Geschäftsjahre" : "Geschäftsjahr");
+const jahreText = ({ jahre }: Preview) => [...new Set(jahre.map((j) => j.year))].join(", ");
 
 function PreviewFacts({ preview }: { preview: Preview }) {
   return (
@@ -322,7 +322,7 @@ function JahreTabelle({ jahre }: { jahre: Preview["jahre"] }) {
         </thead>
         <tbody>
           {jahre.map((j) => (
-            <tr key={j.year}>
+            <tr key={j.dateFrom}>
               <td>{j.year}</td>
               <td>{j.dateFrom && j.dateTo ? `${formatDate(j.dateFrom)} – ${formatDate(j.dateTo)}` : ""}</td>
               <td className="num">{j.bookings}</td>
