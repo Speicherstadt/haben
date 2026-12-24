@@ -157,6 +157,8 @@ export const DURCHLAEUFE = {
   "stores-abruf": 107,
   // Kontoabruf über Enable Banking (#2099): nur dieser Server fragt die nachgebaute API auf EB_ABRUF_PORT; 108 gehört STORES_PORT
   "enablebanking-abruf": 109,
+  // BuchhaltungsButler-Export buchen: Rechtsform GmbH und zwei gebuchte Jahre, deshalb nicht in bb-import
+  "bb-journal": 111,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
