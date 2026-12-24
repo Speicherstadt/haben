@@ -169,16 +169,20 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     expect((await checkIntegrity("2026-12-31")).problems.filter((p) => p.tabelle === "invoices")).toEqual([]);
   });
 
-  it("holt drei Termine nach: Der Anhang des Zeitraums hängt nur an der ersten Rechnung", async () => {
+  it("holt drei Termine nach: Der Anhang des Zeitraums hängt nur an der ersten Rechnung, der einer anderen Vorlage bleibt", async () => {
     const { id } = await template();
     await always(id, "AGB");
     await once(id, "Nachweis");
+    const later = await template({ name: "Hosting", nextDate: "2026-12-31" });
+    await once(later.id, "Nachweis Hosting");
     expect(await recurring.runDueRecurring("2026-11-30", kleinunternehmerStand)).toMatchObject({ created: 3, errors: [] });
     expect(await onInvoices(id)).toEqual([
       ["2026-09-30", ["AGB.pdf", "Nachweis.pdf"]],
       ["2026-10-30", ["AGB.pdf"]],
       ["2026-11-30", ["AGB.pdf"]],
     ]);
+    // Eine andere Vorlage, die noch nicht dran ist, behält ihren
+    expect(await onTemplate(later.id)).toEqual([["Nachweis Hosting.pdf", true]]);
   });
 
   it("zwei Läufe zugleich hängen jede Datei einmal an", async () => {
