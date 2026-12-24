@@ -347,7 +347,7 @@ test("BWA: Abschreibungen anteilig aus dem Anlagenverzeichnis, mit Hinweis und L
   expect(Math.abs(breiten.zeile - breiten.inhalt)).toBeLessThanOrEqual(1);
 
   // Wird nur der Inhalt breiter und der Rahmen nicht, nimmt er trotzdem den Fokus an (ScrollTable.tsx)
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 900 });
   const rahmen = page.locator(".table-scroll").filter({ hasText: "Buchwert Anfang" });
   await expect(rahmen).not.toHaveAttribute("tabindex");
   await rahmen.evaluate((el) => {
