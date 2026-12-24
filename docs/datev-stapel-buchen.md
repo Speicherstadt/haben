@@ -38,7 +38,7 @@ Haben bucht alle gewählten Jahre oder nichts, sonst stimmten Ergebnis und Umsat
 
 | Im Stapel | Warum | Was du tun kannst |
 | --- | --- | --- |
-| Steuerschlüssel unbekannt oder nicht eindeutig | Die Steuer steht nicht fest | Steuerberatung fragen |
+| Steuerschlüssel unbekannt oder nicht eindeutig | Die Steuer steht nicht fest | Vor dem Archivieren die Steuerberatung fragen und neu exportieren lassen, sonst Jahr nur archivieren |
 | § 13b bei Grundstücken (521, 522) | Kz 73/74 meldet Haben nicht | Jahr nur archivieren |
 | Steuer vom 01.07. bis 31.12.2020 | Es galten 16 und 5 %, Haben rechnet mit 19 und 7 % | Jahr nur archivieren |
 | Andere Währung als Euro, Personenkonto mit mehr als fünf Stellen, anderer Kontenrahmen als in den Firmendaten | Haben kennt sie nicht | Vor dem Archivieren passend exportieren lassen |
