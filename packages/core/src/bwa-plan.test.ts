@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ergebnisOhneUst, FORM43, form43, form43Anteile } from "./bwa.ts";
-import { FORM01 } from "./bwa-form01.ts";
+import { ergebnisOhneUst, FORM43, FORM43_ZEILEN, form43, form43Anteile, form43KostenartZeile } from "./bwa.ts";
+import { FORM01, FORM01_ZEILEN, form01, form01Betrag, form01KostenartZeile } from "./bwa-form01.ts";
+import { kostenartOf } from "./bwa-kostenart.ts";
 import {
   istPlanbar,
   PLAN_KOSTENARTEN,
@@ -102,14 +103,51 @@ describe("Plan in den Zeilen der BWA", () => {
     }
   });
 
+  it.each([
+    ["SKR03", "4990", "2890"],
+    ["SKR04", "6970", "6980"],
+  ] as const)("%s: kalkulatorische Kosten und ihre Verrechnung heben sich im Plan auf wie im Ist", (kontenrahmen, kosten, verrechnet) => {
+    const salden = [
+      { kontenrahmen, account: kosten, saldo: 120_000 },
+      { kontenrahmen, account: verrechnet, saldo: -120_000 },
+    ];
+    const plan = salden.flatMap(({ account, saldo }) => {
+      const kostenart = PLAN_KOSTENARTEN.find((k) => k === kostenartOf(kontenrahmen, account));
+      return kostenart ? [wert(kostenart, "2026-02-01", form01Betrag(form01KostenartZeile(kostenart), saldo))] : [];
+    });
+    expect(form01(salden).vorlaeufigesErgebnis).toBe(0);
+    expect(planForm01(plan, februar).vorlaeufigesErgebnis).toBe(0);
+    expect(ergebnisOhneUst(planForm43(plan, februar))).toBe(0);
+  });
+
   it("im Rumpfjahr zählt der Monat der Gründung", () => {
     expect(planForm01([wert("erloese", "2026-10-01", 500)], { von: "2026-10-15", bis: "2026-12-31" }).umsatzerloese).toBe(500);
   });
 
   it("Umsatzsteuer und Überleitung sind nicht geplant", () => {
     const nicht = FORM43.filter((d) => !istPlanbar("form43", d.key)).map((d) => d.key);
-    expect(nicht).toEqual(["umsatzsteuer", "ustErstattung", "summeEinnahmen", "vorsteuer", "ustZahlung", "summeAusgaben", "nichtAbziehbar", "gewinnEuer"]);
+    const steuer = ["vorsteuer", "ustZahlung", "summeAusgaben", "ergebnis", "nichtAbziehbar", "gewinnEuer"];
+    expect(nicht).toEqual(["umsatzsteuer", "ustErstattung", "summeEinnahmen", "buchwertAnlagenabgang", ...steuer]);
     expect(istPlanbar("form01", "bestandsveraenderungen")).toBe(false);
+  });
+
+  it("planbar ist genau, was eine Kostenart des Plans erreicht", () => {
+    const zeilen43 = new Set(PLAN_KOSTENARTEN.map(form43KostenartZeile));
+    const zeilen01 = new Set(PLAN_KOSTENARTEN.map(form01KostenartZeile));
+    expect(FORM43_ZEILEN.filter((z) => istPlanbar("form43", z))).toEqual(FORM43_ZEILEN.filter((z) => zeilen43.has(z)));
+    expect(FORM01_ZEILEN.filter((z) => istPlanbar("form01", z))).toEqual(FORM01_ZEILEN.filter((z) => zeilen01.has(z)));
+  });
+
+  it("das Ergebnis mit Umsatzsteuer ist nicht geplant, sonst wäre die Umsatzsteuer eine Abweichung vom Plan", () => {
+    // Ist genau wie geplant: 1.000 € Erlöse netto, dazu 190 € vereinnahmte Umsatzsteuer
+    const quelle = { buchungId: "b", sourceType: "invoice", sourceId: "s", rechnungId: null, belegId: null, konto: null, buchungsdatum: "2026-02-10" };
+    const zeilen = { einnahmenSteuerpflichtig: 100_000, vereinnahmteUst: 19_000 };
+    const posten = { datum: "2026-02-10", kontenrahmen: "SKR03" as const, zeilen, quelle };
+    const ist = form43(form43Anteile({ ...posten, bewirtungNichtAbziehbar: 0, geschenkeNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0 }), februar);
+    const soll = planForm43([wert("erloese", "2026-02-01", 100_000)], februar);
+    const abweichend = FORM43.filter((d) => istPlanbar("form43", d.key) && ist[d.key] !== soll[d.key]).map((d) => d.key);
+    expect(abweichend).toEqual([]);
+    expect(ergebnisOhneUst(ist)).toBe(ergebnisOhneUst(soll));
   });
 
   it("Ergebnis ohne Umsatzsteuer lässt im Ist Umsatz- und Vorsteuer weg", () => {
