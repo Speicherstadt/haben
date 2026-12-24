@@ -8,7 +8,7 @@ import {
   type JournalZeile,
   type Kontenrahmen,
 } from "@haben/core";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { lockCash } from "../bank/index.ts";
@@ -53,7 +53,7 @@ export async function bucheDatevPaket(tx: Tx, geprueft: GeprueftesPaket): Promis
     await lockCash(tx);
     await tx.execute(sql`select haben_lock_audit_chain()`);
   }
-  await andereQuelleAblehnen(tx, parsed.source, neu);
+  await schonGebuchteAblehnen(tx, parsed.source, neu);
   await steuerAblehnen(tx, parsed.kontenrahmen, neu);
   await gemeldeteAblehnen(tx, neu);
   return importInTx(tx, geprueft);
@@ -62,29 +62,39 @@ export async function bucheDatevPaket(tx: Tx, geprueft: GeprueftesPaket): Promis
 const nennen = (liste: readonly string[]) =>
   liste.length > HOECHSTENS ? `${liste.slice(0, HOECHSTENS).join(", ")} und ${liste.length - HOECHSTENS} weitere` : liste.join(", ");
 
-/** Dieselbe Buchung unter einem anderen Quellnamen (`--quelle` ist frei wählbar) stünde sonst zweimal im Journal */
-async function andereQuelleAblehnen(tx: Tx, source: string, neu: readonly ExternalJournal[]): Promise<void> {
+const ohneJahr = (externalId: string) => externalId.replace(/^\d{4}\//, "");
+
+/**
+ * Dieselbe Buchung unter anderem Namen stünde sonst zweimal im Journal: unter einer anderen Quelle (`--quelle` ist frei
+ * wählbar) oder mit einem anderen Jahr in der Kennung, wenn bei abweichendem Wirtschaftsjahr ein Teilzeitraum erst im
+ * folgenden Kalenderjahr beginnt. Verglichen wird, was gebucht ist: Beleglink und Fall des § 13b können sich unterscheiden.
+ */
+async function schonGebuchteAblehnen(tx: Tx, source: string, neu: readonly ExternalJournal[]): Promise<void> {
   if (neu.length === 0) return;
   const x = schema.externalImports;
-  const rows = await tx
+  const gebucht = await tx
     .select({ source: x.source, externalId: x.externalId, payload: x.payload })
     .from(x)
     .where(
       and(
-        ne(x.source, source),
         eq(x.kind, "journal"),
         inArray(
-          x.externalId,
-          neu.map((e) => e.externalId),
+          sql`regexp_replace(${x.externalId}, '^[0-9]{4}/', '')`,
+          neu.map((e) => ohneJahr(e.externalId)),
         ),
       ),
     );
-  const kennung = (e: { date?: unknown; evidence?: unknown }) => importPayloadHash([e.date, e.evidence]);
-  const neue = new Map(neu.map((e) => [e.externalId, kennung(e)]));
-  const doppelt = rows.filter((r) => neue.get(r.externalId) === kennung(r.payload));
+  const inhalt = (externalId: string, { date, lines }: Pick<ExternalJournal, "date" | "lines">) =>
+    importPayloadHash([ohneJahr(externalId), date, lines.map((z) => [z.account, z.debit, z.credit])]);
+  const neue = new Set(neu.map((e) => inhalt(e.externalId, e)));
+  const doppelt = gebucht.filter((r) => neue.has(inhalt(r.externalId, r.payload as unknown as ExternalJournal)));
   if (doppelt.length === 0) return;
+  const andere = doppelt.find((r) => r.source !== source);
+  const liste = nennen(doppelt.map((r) => r.externalId));
   throw new ExternalImportError(
-    `Diese Buchungen stehen schon unter der Quelle „${doppelt[0]!.source}“ im Journal: ${nennen(doppelt.map((r) => r.externalId))}. Ein zweites Mal gebucht, zählten sie doppelt.`,
+    andere
+      ? `Diese Buchungen stehen schon unter der Quelle „${andere.source}“ im Journal: ${liste}. Ein zweites Mal gebucht, zählten sie doppelt.`
+      : `Diese Buchungen stehen schon mit einem anderen Jahr in der Kennung im Journal: ${liste}. Ein zweites Mal gebucht, zählten sie doppelt. Exportiere ab dem Beginn des Wirtschaftsjahres oder nur den Zeitraum, der noch fehlt.`,
   );
 }
 
