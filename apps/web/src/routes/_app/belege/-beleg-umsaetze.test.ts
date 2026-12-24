@@ -58,7 +58,7 @@ describe("Hinweis auf passende Bankumsätze", () => {
   it("fragt bei privat und bar, ob die Bezahlung stimmt", () => {
     expect(text({ payment: "privat" })).toContain("Auf dem Geschäftskonto gibt es dazu einen Umsatz. Stimmt die Bezahlung?");
     const zwei = { treffer: [treffer("u1"), treffer("u2")], belegdatum: null };
-    expect(text({ payment: "kasse", umsaetze: zwei })).toContain("gibt es dazu 2 Umsätze.");
+    expect(text({ payment: "kasse", umsaetze: zwei })).toContain("gibt es dazu mehrere Umsätze. Stimmt");
     expect(text({ umsaetze: zwei })).toContain("Passende Bankumsätze");
   });
 

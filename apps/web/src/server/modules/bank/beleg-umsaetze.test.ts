@@ -85,6 +85,12 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     });
   const gefunden = async (id: string, rest: Partial<BelegEingaben> = {}) => (await frage(id, rest)).treffer.map((t) => t.umsatz.id);
 
+  /** Was der Bankabgleich zum selben Umsatz vorschlägt */
+  const abgleich = async (id: string) => {
+    const detail = (await bank.transactionDetail(id))!;
+    return { direkt: detail.direct?.kind ?? null, posten: detail.suggestions.map((s) => s.item.type + ":" + s.item.number) };
+  };
+
   it("zeigt im Beispiel den Umsatz mit Konto und fragt nach dem Jahr", async () => {
     const id = await beleg();
     const zahlung = await umsatz();
@@ -177,6 +183,10 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     const id = await beleg({ datum: "2023-12-03" });
     const zahlung = await umsatz();
     expect(await bank.umsaetzeZumGespeichertenBeleg(id)).toMatchObject({ belegdatum: "2026-12-03", treffer: [{ umsatz: { id: zahlung } }] });
+    // Umsätze auf privaten Konten gehen sie nichts an, auch wenn „vom Geschäftskonto bezahlt“ dasteht
+    const privat = await umsatz({ name: "Fachbuch Musterstadt", auf: await konto("Privatkonto", "DE44500105175407324931", "privat") });
+    expect(await gefunden(id)).toContain(privat);
+    expect((await bank.umsaetzeZumGespeichertenBeleg(id)).treffer.map((t) => t.umsatz.id)).toEqual([zahlung]);
     await sql`update documents set currency = 'USD', exchange_rate = '1.1' where id = ${id}`;
     expect((await bank.umsaetzeZumGespeichertenBeleg(id)).treffer).toEqual([]);
     expect((await bank.umsaetzeZumGespeichertenBeleg(crypto.randomUUID())).treffer).toEqual([]);
@@ -193,5 +203,87 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     await umsatz();
     expect(await gefunden(await beleg({ nummer: "F-2002" }), { gross: 0 })).toEqual([]);
     expect(await gefunden(await beleg({ buchen: true }))).toEqual([]);
+  });
+
+  it("zeigt den Umsatz, der genau diesen Beleg nennt, auch wenn er als Teilbetrag zu einem gebuchten passt", async () => {
+    const [kontakt] = await sql`insert into contacts (name, iban) values ('Fachbuch Musterstadt', 'DE12500105170648489890') returning id`;
+    const id = await beleg();
+    const gross = await beleg({ nummer: "F-1999" });
+    await sql`update documents set supplier_contact_id = ${kontakt!.id} where id = ${gross}`;
+    await sql`update document_amounts set net = 80000, tax = 5600 where document_id = ${gross}`;
+    await sql`update documents set net = 80000, tax = 5600, gross = 85600 where id = ${gross}`;
+    await sql`update document_splits set net = 80000, tax = 5600 where document_id = ${gross}`;
+    await documents.bookDocument(actor, gross);
+    const zahlung = await umsatz({ name: "Fachbuch Musterstadt", iban: "DE12500105170648489890", zweck: "Rechnung F-2001" });
+    expect((await abgleich(zahlung)).posten).toEqual(["document:F-1999"]);
+    expect(await gefunden(id, { supplierContactId: String(kontakt!.id) })).toEqual([zahlung]);
+  });
+
+  it("zeigt keine Überweisung auf das eigene Privatkonto, die der Bankabgleich als Privatentnahme vorschlägt", async () => {
+    const id = await beleg();
+    await konto("Privatkonto", "DE44500105175407324931", "privat");
+    const u = await umsatz({ name: "Erika Beispiel", iban: "DE44500105175407324931" });
+    expect((await abgleich(u)).direkt).toBe("privat");
+    expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("zeigt keine Umsatzsteuer-Zahlung, die der Bankabgleich der Voranmeldung zuordnet", async () => {
+    const id = await beleg();
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 10, 'sent', 0, 0, 0, 8560, now())`;
+    const u = await umsatz({ name: "Finanzamt Regensburg", zweck: "USt 10/2026" });
+    expect((await abgleich(u)).posten[0]).toMatch(/^ustva/);
+    expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("§ 13b: Die Steuerberatung sucht wie das Formular mit dem Netto", async () => {
+    const id = await beleg();
+    await sql`update documents set reverse_charge = 'eu', gross = net where id = ${id}`;
+    const u = await umsatz({ betrag: -8000 });
+    expect((await bank.umsaetzeZumGespeichertenBeleg(id)).treffer.map((t) => t.umsatz.id)).toEqual([u]);
+  });
+
+  it("PayPal mit Referenz, der Einkauf im PayPal-Konto bleibt, die Lastschrift der Bank fehlt", async () => {
+    const id = await beleg();
+    const paypal = await konto("PayPal", null, "zahlungsdienstleister", "paypal");
+    const referenz = "1049876543210";
+    await umsatz({ name: "PayPal Europe S.a.r.l. et Cie S.C.A", referenz });
+    await umsatz({ betrag: 8560, name: "Bankgutschrift", auf: paypal, referenz });
+    const einkauf = await umsatz({ name: "Fachbuch Musterstadt", auf: paypal });
+    expect(await gefunden(id)).toEqual([einkauf]);
+  });
+
+  it("zeigt am gebuchten, privat bezahlten Beleg nichts, obwohl der Umsatz frei ist", async () => {
+    const id = await beleg();
+    await sql`update documents set payment = 'privat' where id = ${id}`;
+    await documents.bookDocument(actor, id);
+    await umsatz({ name: "Fachbuch Musterstadt" });
+    expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("vergleicht das Datum auch mit der Fälligkeit aus dem Formular", async () => {
+    const id = await beleg();
+    await umsatz();
+    const [treffer] = (await frage(id, { documentDate: "2026-10-20", dueDate: "2026-12-04" })).treffer;
+    expect(treffer?.gruende).toEqual(["Betrag stimmt exakt", "Datum passt (± 5 Tage)"]);
+  });
+
+  it("erkennt die Rechnungsnummer aus dem Formular im Verwendungszweck, auch bei privat", async () => {
+    const id = await beleg();
+    const u = await umsatz({ zweck: "Rechnung F-2077" });
+    expect(await gefunden(id, { payment: "privat" })).toEqual([]);
+    expect(await gefunden(id, { payment: "privat", invoiceNumber: "F-2077" })).toEqual([u]);
+  });
+
+  it("wertet die abweichende IBAN der E-Rechnung erst nach der Entscheidung für sie", async () => {
+    const [kontakt] = await sql`insert into contacts (name, iban) values ('Fachbuch Musterstadt', 'DE12500105170648489890') returning id`;
+    const id = await beleg();
+    const andere = "DE02100100100006820101";
+    await sql`update documents set extracted_by = 'xrechnung', extraction = ${JSON.stringify({ iban: andere })}::text::jsonb, supplier_contact_id = ${kontakt!.id} where id = ${id}`;
+    const u = await umsatz({ iban: andere });
+    const eingaben = { payment: "privat" as const, supplierContactId: String(kontakt!.id) };
+    expect(await gefunden(id, eingaben)).toEqual([]);
+    await sql`insert into document_iban_decisions (document_id, kontakt_iban, rechnungs_iban, wahl, decided_by)
+      values (${id}, 'DE12500105170648489890', ${andere}, 'e-rechnung', 'test-user')`;
+    expect(await gefunden(id, eingaben)).toEqual([u]);
   });
 });
