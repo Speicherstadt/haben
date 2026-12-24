@@ -13,6 +13,7 @@ import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
 import { INVOICE_DUNNING_ROUTES } from "./invoice-dunning.ts";
 import { MANDATE_ROUTES } from "./mandate.ts";
+import { NUMBERING_ROUTES } from "./nummernkreise.ts";
 import { TAG_ROUTES } from "./tags.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
@@ -47,6 +48,8 @@ export interface ApiRoute {
   /** Pfad unter /api/v1 in der Schreibweise von OpenAPI, Parameter wie {id} oder {anhangId} (immer eine UUID) */
   path: string;
   scope: TokenScope;
+  /** Rechte, die für diesen Endpunkt statt scope genügen */
+  alternativeScopes?: readonly TokenScope[];
   summary: string;
   description?: string;
   tag:
@@ -75,6 +78,9 @@ export interface ApiRoute {
   errors?: Record<number, string>;
   handler: Handler;
 }
+
+/** Rechte eines Endpunkts; eines davon genügt */
+export const routeScopes = (route: ApiRoute): TokenScope[] => [route.scope, ...(route.alternativeScopes ?? [])];
 
 export const API_ROUTES: ApiRoute[] = [
   {
@@ -157,6 +163,7 @@ export const API_ROUTES: ApiRoute[] = [
     errors: { 409: "Die Rechnung zur externen Referenz ist storniert; existingId nennt sie" },
     handler: createInvoiceHandler,
   },
+  ...NUMBERING_ROUTES,
   ...RECURRING_INVOICE_ROUTES,
   ...QUOTE_INVOICE_ROUTES,
   ...INVOICE_FINALIZE_ROUTES,
