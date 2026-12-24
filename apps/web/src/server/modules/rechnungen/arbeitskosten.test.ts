@@ -217,6 +217,21 @@ describe.skipIf(!testDatabaseUrl)("Arbeits-, Maschinen- und Fahrtkosten nach § 
       await expect(sql`update invoice_lines set arbeitsanteil_betrag = 1 where invoice_id = ${rechnung.id} and position = 1`).rejects.toThrow();
     }, 60_000);
 
+    it.each(["invoice_lines", "quote_lines"] as const)("%s: die Datenbank hält den Anteil auch ohne die Anwendung in seinen Grenzen", async (table) => {
+      await (table === "invoice_lines" ? entwurf([teils]) : invoices.createQuoteDraft(actor, angebotsEntwurf([teils])));
+      for (const [kennzeichen, prozentWert, betragWert] of [
+        [true, 0, null],
+        [true, 10_001, null],
+        [true, null, 0],
+        [true, 1, 1],
+        [false, 1, null],
+        [false, null, 1],
+      ] as const)
+        await expect(
+          sql`update ${sql(table)} set arbeitskosten = ${kennzeichen}, arbeitsanteil_prozent = ${prozentWert}, arbeitsanteil_betrag = ${betragWert}`,
+        ).rejects.toThrow(/arbeitsanteil/);
+    });
+
     it("Angebot, Kopie, Auftragsbestätigung und die Rechnungen daraus behalten den Anteil, auch bei einer Teilmenge", async () => {
       const angebot = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, angebotsEntwurf([teils]))).id);
       expect(await anteile("quote_lines", "quote_id", angebot.id)).toEqual([[null, 2400]]);

@@ -241,6 +241,36 @@ test("§ 35a EStG: Artikel mit Arbeitskosten setzt den Haken, die Vorschau nennt
   await expect(page).toHaveURL(/\/rechnungen(?:\?.*)?$/);
 });
 
+test("§ 35a EStG: Artikel mit „Teils Arbeit“ bringt seinen Anteil ins Angebot, auch nach dem Laden (#3620)", async () => {
+  await go("/artikel");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();
+  const form = page.getByRole("form", { name: "Neuer Artikel" });
+  await form.getByLabel("Bezeichnung").fill("Funkmelder mit Montage");
+  await form.getByLabel("Preis (€)").fill("40,00");
+  await form.getByLabel("Kosten für § 35a EStG").selectOption("teils");
+  await form.getByLabel("Arbeitsanteil").fill("24,00");
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Artikel angelegt." })).toBeVisible();
+
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  await artikelInPosition(page, 1, "Funkmelder mit Montage");
+  const kosten = page.getByLabel("Kosten der Position 1 für § 35a EStG", { exact: true });
+  const anteil = page.getByLabel("Arbeitsanteil Position 1, Prozent oder Betrag je Einheit");
+  await expect(kosten).toHaveText("Teils Arbeit");
+  await expect(anteil).toHaveValue("24,00");
+  await expect(page.getByLabel("Vorschau des Angebots")).toContainText("Fahrtkosten von 28,56 €");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/angebote\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await warteAufHydrierung(page);
+  await expect(kosten).toHaveText("Teils Arbeit");
+  await expect(anteil).toHaveValue("24,00");
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await expect(page).toHaveURL(/\/angebote(?:\?.*)?$/);
+});
+
 test("Gliederung: Überschrift, ausgeblendeter Preis und Zwischensumme über das Menü der Position, entfernen am Mülleimer, in Vorschau und nach dem Laden (#2084)", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page);

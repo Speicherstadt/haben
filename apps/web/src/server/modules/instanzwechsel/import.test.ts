@@ -795,13 +795,16 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select description, arbeitskosten from articles`).toEqual([{ description: "Jahreslizenz", arbeitskosten: false }]);
   });
 
-  it("überträgt den Arbeitsanteil eines Artikels (#3620)", async () => {
+  it.each([
+    [6000, null],
+    [null, 100],
+  ])("überträgt den Arbeitsanteil eines Artikels: Prozent %s, Betrag %s (#3620)", async (prozent, betrag) => {
     await testinstanz();
-    await sql`update articles set arbeitskosten = true, arbeitsanteil_prozent = 6000`;
+    await sql`update articles set arbeitskosten = true, arbeitsanteil_prozent = ${prozent}, arbeitsanteil_betrag = ${betrag}`;
     const zip = await exportierenUndNeu();
     await instanzwechsel.importSettings(actor, zip, HEUTE);
-    expect(await sql`select arbeitskosten, arbeitsanteil_prozent, arbeitsanteil_betrag from articles`).toEqual([
-      { arbeitskosten: true, arbeitsanteil_prozent: 6000, arbeitsanteil_betrag: null },
+    expect(await sql`select arbeitskosten, arbeitsanteil_prozent, arbeitsanteil_betrag::int from articles`).toEqual([
+      { arbeitskosten: true, arbeitsanteil_prozent: prozent, arbeitsanteil_betrag: betrag },
     ]);
   });
 
