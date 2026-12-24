@@ -164,6 +164,20 @@ export function splitDocumentDiscount(lines: RateLine[], discount: Discount | nu
   return new Map(rates.map((rate, i) => [rate, shares[i]!]));
 }
 
+/** Anteil des Gesamtrabatts am Betrag einer rabattierbaren Position, als Bruch */
+export interface Rabattanteil {
+  abzug: number;
+  von: number;
+}
+
+/** Der Gesamtrabatt trifft jede rabattierbare Position gleich, auch über mehrere Steuersätze (splitDocumentDiscount). */
+export function gesamtrabattAnteil(lines: RateLine[], discount: Discount | null | undefined): Rabattanteil | undefined {
+  if (!discount) return undefined;
+  if (discount.kind === "prozent") return { abzug: discount.value, von: 10_000 };
+  const von = [...discountBasis(lines).values()].reduce((summe, basis) => summe + basis, 0);
+  return von === 0 ? undefined : { abzug: discount.value, von };
+}
+
 /**
  * Rabatt der ausgewählten Leistungen in Rechnungsreihenfolge (#3229). Die Aufteilung je Satz muss erhalten
  * bleiben (§ 14 Abs. 4 Nr. 7 und 8 UStG). Innerhalb eines Satzes nimmt Haben den Zuwachs des gerundeten Anteils.
