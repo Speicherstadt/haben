@@ -124,6 +124,17 @@ describe("Beträge des Belegs zu einer Arbeitszimmer-Zeile", () => {
     });
   });
 
+  it.each([
+    { was: "Rechnung mit Vorsteuerabzug", zeilen: [zeile("4288", -10_000, "VSt19"), zeile("4288", -5_000, "VSt7")] },
+    { was: "Rechnung ohne Vorsteuerabzug", zeilen: [zeile("4288", -11_900, "keineVSt"), zeile("4288", -5_350, "keineVSt")] },
+    { was: "Erwerb", zeilen: [zeile("4288", -10_000, "IGE19"), zeile("4288", -5_000, "IGE7")] },
+  ])("dreht die Stornobuchung netto, USt und Entnahme um: $was", ({ zeilen }) => {
+    expect(blatt([gruppe(1900, 10_000, 1_900, null, null, 2_380), gruppe(700, 5_000, 350)], zeilen)).toEqual([
+      [-10_000, -1_900, -2_380],
+      [-5_000, -350, 0],
+    ]);
+  });
+
   it("rät das Blatt bei einer Rechnung mit Umsatzsteuer nicht: zwei Positionen mit demselben Betrag, ein Betrag über zwei Sätze", () => {
     const ohneAbzug = (soll: number, kost1: string | null = null) => zeile("4288", soll, "keineVSt", kost1);
     expect(blatt([gruppe(1900, 10_000, 1_900), gruppe(0, 11_900, 0)], [ohneAbzug(11_900), ohneAbzug(11_900)])).toEqual([null, null]);
