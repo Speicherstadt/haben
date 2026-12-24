@@ -158,7 +158,7 @@ export function AuszugDialog({
         <div role="status" className="small">
           {kandidaten &&
             `${ausgewaehlt.length} ${ausgewaehlt.length === 1 ? "Umsatz" : "Umsätze"} gewählt, Summe ${formatEuro(ausgewaehlt.reduce((summe, k) => summe + k.amount, 0))}. `}
-          {kandidaten && auszugVorschlagHinweis(auszug, ausgewaehlt.length)}
+          {kandidaten && auszugVorschlagHinweis(auszug, kandidaten.filter((k) => k.vorgewaehlt && !wahl.has(k.id)).length)}
           {hinweise.length > 0 && <div className="banner banner-warn">{hinweise.join(" ")}</div>}
         </div>
         {(fehler ?? ladeFehler) && (

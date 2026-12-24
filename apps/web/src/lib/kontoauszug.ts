@@ -30,9 +30,12 @@ export function auszugVorauswahl(auszug: { transactionIds: readonly string[] } |
   return auszug && auszug.transactionIds.length > 0 ? auszug.transactionIds.includes(kandidat.id) : kandidat.vorgewaehlt;
 }
 
-/** Satz unter der Auswahl, solange die Vorauswahl an einem Entwurf ohne Umsätze nur ein Vorschlag ist; null sonst */
-export function auszugVorschlagHinweis(auszug: { transactionIds: readonly string[] } | null, gewaehlt: number): string | null {
-  return auszug && auszug.transactionIds.length === 0 && gewaehlt > 0 ? "Vorschlag aus dem Zeitraum, noch nicht gespeichert." : null;
+/**
+ * Satz unter der Auswahl, solange an einem Entwurf ohne Umsätze noch Umsätze angehakt sind, die Haben vorgewählt und die
+ * Person nicht selbst an- oder abgewählt hat (`vorgeschlagen`); null sonst
+ */
+export function auszugVorschlagHinweis(auszug: { transactionIds: readonly string[] } | null, vorgeschlagen: number): string | null {
+  return auszug && auszug.transactionIds.length === 0 && vorgeschlagen > 0 ? "Vorschlag aus dem Zeitraum, noch nicht gespeichert." : null;
 }
 
 const mitVorzeichen = (cent: number) => `${cent > 0 ? "+" : "−"}${formatEuro(Math.abs(cent))}`;

@@ -30,7 +30,8 @@ const uploadSchema = z
       .trim()
       .min(1)
       .max(50)
-      .regex(/^[A-Za-z0-9 ]+$/, "Die IBAN besteht aus Buchstaben und Ziffern.")
+      // Leerraum jeder Art zwischen den Blöcken, auch geschützter aus Kopieren und Einfügen; normalizeIban nimmt ihn heraus
+      .regex(/^[A-Za-z0-9\s]*$/, "Die IBAN besteht aus Buchstaben und Ziffern.")
       .optional()
       .describe("IBAN des Kontos in Haben, mit oder ohne Leerzeichen; statt dessen bankAccountId"),
     bankAccountId: z
