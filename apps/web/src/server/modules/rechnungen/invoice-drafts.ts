@@ -221,8 +221,8 @@ export async function assertCustomer(tx: Tx, contactId: string | null | undefine
 /** Mit dem Stand des Entwurfs (draft-version.ts), wie updateDraft */
 export async function createDraft(actor: string, input: DraftInput, extra: DraftExtra = {}) {
   return withActor(actor, async (tx) => {
-    // Storno, Korrektur und der Lauf einer Vorlage übernehmen den Kunden; gewählt wird er nur bei einer neuen Rechnung
-    if (!extra.correctsId && !extra.recurringId) await assertCustomer(tx, input.contactId);
+    // Storno und Korrektur übernehmen den Kunden; gewählt wird er nur bei einer neuen Rechnung
+    if (!extra.correctsId) await assertCustomer(tx, input.contactId);
     const invoice = await insertDraft(tx, input, extra);
     return { ...invoice, version: (await draftVersion(tx, "rechnung", invoice.id))! };
   });

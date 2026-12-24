@@ -218,12 +218,12 @@ export async function sendInvoiceMail(actor: string, invoiceId: string, input: I
   });
 }
 
-/** Für wiederkehrende Rechnungen: mit der Vorlage an die Adresse des Kunden, ohne Formular und ohne Zusatzanhänge */
+/** Für wiederkehrende Rechnungen: mit der Vorlage an die Adresse des Kunden, ohne Formular und mit allen Zusatzanhängen (#2165); auch für `senden` der REST-API */
 export async function sendInvoiceMailWithTemplate(actor: string, invoiceId: string) {
-  const draft = await invoiceMailDraft(invoiceId);
-  if (!draft.configured) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
-  if (!draft.to) throw new MailError("Der Kunde hat keine E-Mail-Adresse.");
-  return sendInvoiceMail(actor, invoiceId, { to: draft.to, subject: draft.subject, body: draft.body });
+  const { configured, to, subject, body, extraAttachments } = await invoiceMailDraft(invoiceId);
+  if (!configured) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
+  if (!to) throw new MailError("Der Kunde hat keine E-Mail-Adresse.");
+  return sendInvoiceMail(actor, invoiceId, { to, subject, body, attachmentIds: extraAttachments.map((a) => a.id) });
 }
 
 async function loadDunning(id: string) {

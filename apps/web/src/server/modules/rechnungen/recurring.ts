@@ -1,4 +1,4 @@
-import { reportInternalError, isUniqueViolation, UserError, userMessage } from "../../errors.ts";
+import { reportInternalError, isUniqueViolation, userMessage } from "../../errors.ts";
 import {
   invoiceDueDate,
   invoiceRecurrenceDueDate,
@@ -20,21 +20,20 @@ import { planRecurringRun } from "./recurring-schedule.ts";
 import { recurringInputSchema, type recurringPatchSchema, type RecurringInput } from "./recurring-schema.ts";
 import { contactRoleProblem, loadCompany, markenprofilProblem, validMandateOn, type Company } from "../stammdaten/index.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
-import { createDraft } from "./invoice-drafts.ts";
+import { removeFiles, unusedFiles } from "./attachment-store.ts";
 import { finalizeInvoice } from "./invoice-finalize.ts";
 import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
+import { createRecurringDraft, recurringAttachmentFiles } from "./recurring-attachments.ts";
+import { RecurringConflict, RecurringError } from "./recurring-error.ts";
 import { MailError } from "../mail/index.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
 
 export { invoiceForDate } from "./recurring-invoice-for-date.ts";
+export { RecurringConflict, RecurringError } from "./recurring-error.ts";
 export { recurringInputSchema, type RecurringInput } from "./recurring-schema.ts";
 
 export type RecurringInvoice = typeof schema.recurringInvoices.$inferSelect;
-
-export class RecurringError extends UserError {}
-
-export class RecurringConflict extends RecurringError {}
 
 /** Wer die Rechnungen eines Laufs im Audit-Log angelegt hat */
 export const RECURRING_ACTOR = "system:wiederkehrend";
@@ -222,19 +221,23 @@ export async function importRecurringPaused(tx: Tx, input: ImportedRecurring): P
 
 /** Löschen nur, solange keine Rechnung daraus entstanden ist; sonst deaktivieren */
 export async function deleteRecurring(actor: string, id: string): Promise<boolean> {
-  return withActor(actor, async (tx) => {
+  const unused = await withActor(actor, async (tx) => {
     // Der Fremdschlüssel sperrt dieselbe Zeile beim Anlegen einer Rechnung.
     const [previous] = await tx
       .select({ id: schema.recurringInvoices.id })
       .from(schema.recurringInvoices)
       .where(eq(schema.recurringInvoices.id, id))
       .for("update");
-    if (!previous) return false;
+    if (!previous) return null;
     const [used] = await tx.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.recurringId, id)).limit(1);
     if (used) throw new RecurringConflict("Aus der Vorlage sind schon Rechnungen entstanden. Deaktiviere sie stattdessen.");
+    const files = await recurringAttachmentFiles(tx, id);
     await tx.delete(schema.recurringInvoices).where(eq(schema.recurringInvoices.id, id));
-    return true;
+    return unusedFiles(tx, files);
   });
+  if (!unused) return false;
+  await removeFiles(unused);
+  return true;
 }
 
 /**
@@ -285,11 +288,7 @@ async function runOne(recurring: RecurringInvoice, today: string, umsatzStand: U
     const mandateId = recurring.paymentMethod === "lastschrift" ? await mandateForRun(recurring, date, today, company.bundesland) : null;
     let draftId: string;
     try {
-      const draft = await createDraft(RECURRING_ACTOR, invoiceForDate(recurring, date, contact?.language, skonto, mandateId), {
-        recurringId: recurring.id,
-        recurringDate: date,
-      });
-      draftId = draft.id;
+      draftId = await createRecurringDraft(RECURRING_ACTOR, recurring.id, date, invoiceForDate(recurring, date, contact?.language, skonto, mandateId));
       result.created++;
     } catch (error) {
       // Gleichzeitiger Lauf hat den Termin schon angelegt

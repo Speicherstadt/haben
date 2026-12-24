@@ -28,7 +28,7 @@ import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { ContactChoice } from "./ContactCombobox.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
-import { RecurringAbschnitte, RECURRING_ABSCHNITT_ID, RECURRING_FELDER } from "./RecurringAbschnitte.tsx";
+import { type RecurringAnhaenge, RecurringAbschnitte, RECURRING_ABSCHNITT_ID, RECURRING_FELDER } from "./RecurringAbschnitte.tsx";
 import { type FormState, RecurringDetails, RecurringPreview, RecurringSchedule } from "./RecurringFormParts.tsx";
 import { type LineState, lineState, type ParsedLine, parseLine, type RecurringLine } from "./RecurringLines.tsx";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
@@ -95,6 +95,8 @@ type RecurringFormProps = {
   erfolg?: string;
   /** In der Spalte neben dem Formular, unter der nächsten Rechnung: erzeugte Rechnungen, Herkunft aus dem Umzug */
   seite?: ReactNode;
+  /** Anhänge der gespeicherten Vorlage; an einer neuen gibt es sie noch nicht */
+  anhaenge?: RecurringAnhaenge;
   onSubmit: (values: RecurringValues) => Promise<unknown>;
 };
 
@@ -115,6 +117,7 @@ export function RecurringForm({
   run,
   erfolg,
   seite,
+  anhaenge,
   onSubmit,
 }: RecurringFormProps) {
   const [v, setV] = useState<FormState>(() => formState(initial));
@@ -198,6 +201,7 @@ export function RecurringForm({
             abschnitt={abschnitte.abschnitt}
             arbeitskosten={arbeitskosten}
             setArbeitskosten={setArbeitskosten}
+            anhaenge={anhaenge}
             kostenstellen={<SerienKostenstellen kostenstellen={kostenstellen} lines={lines} setLines={setLines} grouped={v.groupedNumbering} />}
           />
         </fieldset>

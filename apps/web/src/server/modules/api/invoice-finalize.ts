@@ -16,7 +16,10 @@ import { invoiceSchema, requestSchemas, responseSchemas } from "./schemas.ts";
 
 const finalizeRequestSchema = z
   .object({
-    senden: z.boolean().default(false).describe("Nach dem Festschreiben mit der Vorlage an die E-Mail-Adresse des Kunden senden"),
+    senden: z
+      .boolean()
+      .default(false)
+      .describe("Nach dem Festschreiben mit der Vorlage an die E-Mail-Adresse des Kunden senden, mit allen Anhängen der Rechnung"),
   })
   .strict()
   .register(requestSchemas, { id: "InvoiceFinalize" });

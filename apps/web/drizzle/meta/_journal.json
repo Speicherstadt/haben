@@ -4117,6 +4117,20 @@
       "when": 1798098682994,
       "tag": "0587_bank_ausschliessen_aufgehoben_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 588,
+      "version": "7",
+      "when": 1798103981131,
+      "tag": "0588_wiederkehrend_anhaenge",
+      "breakpoints": true
+    },
+    {
+      "idx": 589,
+      "version": "7",
+      "when": 1798104026085,
+      "tag": "0589_wiederkehrend_anhaenge_trigger",
+      "breakpoints": true
     }
   ]
 }

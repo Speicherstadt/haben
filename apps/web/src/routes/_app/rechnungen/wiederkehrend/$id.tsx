@@ -19,7 +19,8 @@ export const Route = createFileRoute("/_app/rechnungen/wiederkehrend/$id")({
 });
 
 function RecurringDetailPage() {
-  const { recurring, invoices, contacts, textBlocks, units, articles, defaults, sevdesk, fastbill, moco, kostenstellen, markenprofile } = Route.useLoaderData();
+  const { recurring, attachments, invoices, contacts, textBlocks, units, articles, defaults, sevdesk, fastbill, moco, kostenstellen, markenprofile } =
+    Route.useLoaderData();
   const router = useRouter();
   const navigate = useNavigate();
   const save = useServerFn(saveRecurring);
@@ -108,6 +109,7 @@ function RecurringDetailPage() {
         busy={busy}
         run={run}
         erfolg="Gespeichert."
+        anhaenge={{ id: recurring.id, dateien: attachments }}
         onSubmit={async (values) => {
           await save({ data: { id: recurring.id, recurring: values } });
           await router.invalidate({ sync: true });

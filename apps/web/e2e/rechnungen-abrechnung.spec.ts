@@ -419,12 +419,10 @@ test("Wiederkehrende Rechnung: Anhänge für jede und für die nächste Rechnung
   const name = page.getByLabel("Name der Vorlage", { exact: true });
   await name.fill("Wartung mit zwei Anhängen");
   const jede = await editorAbschnittOeffnen(page, "Anhänge an jeder Rechnung");
-  await jede
-    .getByLabel("PDF für jede Rechnung auswählen")
-    .setInputFiles([{ name: "AGB.pdf", mimeType: "application/pdf", buffer: attachmentPdf("AGB Serie") }]);
+  await jede.getByLabel("PDF-Anhänge auswählen").setInputFiles([{ name: "AGB.pdf", mimeType: "application/pdf", buffer: attachmentPdf("AGB Serie") }]);
   await expect(jede.getByText("AGB.pdf: angehängt.")).toBeVisible();
   const naechste = await editorAbschnittOeffnen(page, "Anhänge an der nächsten Rechnung");
-  const auswahl = naechste.getByLabel("PDF für die nächste Rechnung auswählen");
+  const auswahl = naechste.getByLabel("PDF-Anhänge auswählen");
   await auswahl.setInputFiles([
     { name: "Nachweis.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Nachweis Serie") },
     { name: "falsch.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Falsch Serie") },
