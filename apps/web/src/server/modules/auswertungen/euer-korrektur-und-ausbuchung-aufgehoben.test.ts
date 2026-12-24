@@ -56,6 +56,18 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrec
     expect(await einnahmen()).toEqual({});
   });
 
+  // Ohne Korrektur teilt die Erstattung sich nach dem Storno auf. Nach den Zahlungen wären es 47,12 € / 8,44 €
+  it.each(VERSTEUERUNG)("%s: Ohne Korrektur ändert ein aufgehobenes Skonto die Erstattung auf ein Storno nicht", async (versteuerung) => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung });
+    const id = await rechnung();
+    await ausbuchen("skonto", id, 5_000, "2026-09-03");
+    await zahle(id, 12_345, "2026-09-05");
+    await hebeAusbuchungAuf("2026-09-07");
+    const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
+    await zahle(storno.id, -6_789, "2026-10-12");
+    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 4_711, vereinnahmteUst: 845 });
+  });
+
   describe("Korrektur mit neuem Steuersatz (1.309,00 € zu 19 %, 100,00 € davon berichtigt auf 7 %)", () => {
     const neu = neuerSatz(u);
 
