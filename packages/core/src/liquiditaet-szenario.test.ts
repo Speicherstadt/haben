@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LiquiditaetsPosten } from "./liquiditaet.ts";
-import { ALLE_KUNDEN, szenarioKunden, verschiebePosten } from "./liquiditaet-szenario.ts";
+import { ALLE_KUNDEN, nachDemEnde, szenarioKunden, verschiebePosten } from "./liquiditaet-szenario.ts";
 
 const eingang = (rest: Partial<LiquiditaetsPosten>): LiquiditaetsPosten => ({
   datum: "2026-11-30",
@@ -57,5 +57,16 @@ describe("Szenario „Kunde zahlt N Tage später“", () => {
       { id: "b", name: "Älter GmbH" },
       { id: "a", name: "Nordwerk" },
     ]);
+  });
+
+  it("nennt nur Eingänge, die erst das Szenario über das Ende schiebt; der letzte Tag zählt noch mit", () => {
+    const amEnde = eingang({ datum: "2026-11-27", betrag: 5_000 });
+    const schonDanach = eingang({ datum: "2027-02-01", betrag: 7_000 });
+    const posten = [nordwerk, amEnde, schonDanach, miete];
+    // 27.11. + 30 Tage fällt auf Sonntag, 27.12., also Montag, 28.12.; 30.11. + 30 Tage ist der 30.12.
+    const verschoben = verschiebePosten(posten, { kunde: "a", tage: 30 }, "BY");
+    expect(nachDemEnde(posten, verschoben, "2026-12-28")).toEqual({ anzahl: 1, betrag: 119_000 });
+    expect(nachDemEnde(posten, verschoben, "2026-12-27")).toEqual({ anzahl: 2, betrag: 124_000 });
+    expect(nachDemEnde(posten, verschoben, "2026-12-30")).toEqual({ anzahl: 0, betrag: 0 });
   });
 });

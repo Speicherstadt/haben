@@ -146,7 +146,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Verbindlichkeiten zum S
     const posten = bericht.vorschau.zeitraeume.flatMap((z) => z.posten).find((p) => p.quelle.id === id);
     expect(posten).toMatchObject({ datum: "2026-09-22", betrag: 21_132, skonto: { faellig: "2026-09-29", abzug: 431 } });
     const { liquiditaet } = await import("../mcp/liquiditaet.ts");
-    const mcp = await liquiditaet({ horizont: "13w", ueberfaellige: true, skonto: true, limit: 200, offset: 0 }, HEUTE, (pfad) => pfad);
+    const mcp = await liquiditaet({ horizont: "13w", ueberfaellige: true, skonto: true, tage: 30, limit: 200, offset: 0 }, HEUTE, (pfad) => pfad);
     expect(mcp.posten.find((p) => p.link === `/belege/${id}`)).toMatchObject({
       betrag: 211.32,
       skonto: { faelligkeit: "2026-09-29", prozent: 2, abzug: 4.31 },

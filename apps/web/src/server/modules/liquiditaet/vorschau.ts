@@ -1,10 +1,12 @@
 import {
   liquiditaetsVorschau,
+  nachDemEnde,
   szenarioKunden,
   verschiebePosten,
   type Cents,
   type Horizont,
   type LiquiditaetsPosten,
+  type NachDemEnde,
   type Szenario,
   type Vorschau,
 } from "@haben/core";
@@ -25,7 +27,7 @@ export type { LohnSchalter };
 export interface LiquiditaetsBericht {
   vorschau: Vorschau;
   /** Dieselbe Vorschau mit dem gewählten Szenario (#2539); null ohne */
-  szenario: Vorschau | null;
+  szenario: { vorschau: Vorschau; nachDemEnde: NachDemEnde } | null;
   /** Kunden mit Eingängen, die ein Szenario verschieben kann */
   kunden: { id: string; name: string }[];
   konten: Kontostaende;
@@ -77,9 +79,10 @@ export async function liquiditaetsvorschau(
   const umsatzsteuer = await ladeUmsatzsteuer(k);
   const rechne = (p: readonly LiquiditaetsPosten[]) => liquiditaetsVorschau({ heute, horizont, start: konten.bestand, posten: [...p, ...umsatzsteuer(p)] });
   const vorschau = rechne(posten);
+  const verschoben = szenario ? verschiebePosten(posten, szenario, k.bundesland) : null;
   return {
     vorschau,
-    szenario: szenario ? rechne(verschiebePosten(posten, szenario, k.bundesland)) : null,
+    szenario: verschoben ? { vorschau: rechne(verschoben), nachDemEnde: nachDemEnde(posten, verschoben, vorschau.bis) } : null,
     kunden: szenarioKunden(vorschau.zeitraeume.flatMap((z) => z.posten)),
     konten,
     mindestbestand: k.mindestbestand,

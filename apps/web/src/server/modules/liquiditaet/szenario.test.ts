@@ -70,10 +70,15 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Szenario (Postgres)", (
       ["umsatzsteuer", "2026-12-10", "aus", 19_000, "Umsatzsteuer November 2026"],
     ]);
     // 30.11. + 45 Tage = Donnerstag, 14.01.2027
-    expect(kurz(mit.szenario!).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([
+    expect(kurz(mit.szenario!.vorschau).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([
       ["rechnung", "2027-01-14", "ein", 119_000, ""],
       ["umsatzsteuer", ustAm, "aus", 19_000, ustText],
     ]);
-    expect(mit.szenario!.ende).toBe(ohne.vorschau.ende);
+    expect(mit.szenario!.vorschau.ende).toBe(ohne.vorschau.ende);
+    expect(mit.szenario!.nachDemEnde).toEqual({ anzahl: 0, betrag: 0 });
+
+    // Vier Wochen enden am 17.12.2026: Der Eingang fällt heraus, und die Vorschau nennt ihn
+    const kurzfristig = await liquiditaet.liquiditaetsvorschau("2026-11-20", "4w", { szenario: { kunde: contactId, tage: 45 } });
+    expect(kurzfristig.szenario!.nachDemEnde).toEqual({ anzahl: 1, betrag: 119_000 });
   });
 });

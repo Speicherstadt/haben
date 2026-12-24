@@ -1,5 +1,6 @@
 import { addDays, naechsterWerktag } from "./holidays.ts";
 import type { LiquiditaetsPosten } from "./liquiditaet.ts";
+import type { Cents } from "./money.ts";
 import type { Bundesland } from "./steuernummer.ts";
 
 /*
@@ -12,6 +13,7 @@ import type { Bundesland } from "./steuernummer.ts";
 export const SZENARIO_TAGE_MAX = 365;
 /** Vorschläge der Seite */
 export const SZENARIO_TAGE = [14, 30, 60] as const;
+export const SZENARIO_TAGE_STANDARD = 30;
 
 export interface Szenario {
   /** ID des Kontakts oder alle Kunden */
@@ -38,4 +40,16 @@ export function verschiebePosten(posten: readonly LiquiditaetsPosten[], { kunde,
 /** Kunden mit verschiebbaren Posten, für die Auswahl, nach Namen */
 export function szenarioKunden(posten: readonly LiquiditaetsPosten[]): { id: string; name: string }[] {
   return [...new Map(posten.flatMap((p) => (p.kunde ? [[p.kunde.id, p.kunde] as const] : []))).values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+/** Eingänge, die das Szenario über das Ende des Horizonts hinaus verschiebt: Sie fehlen im Stand am Ende */
+export interface NachDemEnde {
+  anzahl: number;
+  betrag: Cents;
+}
+
+/** `verschoben` sind dieselben Posten in derselben Reihenfolge, wie `verschiebePosten` sie liefert */
+export function nachDemEnde(posten: readonly LiquiditaetsPosten[], verschoben: readonly LiquiditaetsPosten[], bis: string): NachDemEnde {
+  const hinaus = posten.filter((p, i) => p.datum <= bis && verschoben[i]!.datum > bis);
+  return { anzahl: hinaus.length, betrag: hinaus.reduce((summe, p) => summe + p.betrag, 0) };
 }
