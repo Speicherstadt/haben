@@ -78,14 +78,29 @@ const alsRahmen = (zeilen: readonly Zeile[], stand: Stand): Rahmen => ({
 });
 
 /**
+ * Wonach sich ein gebuchter Anteil auf die Zeilen und deren Kostenstellen verteilt: nach dem Rest der Rechnung. Was der nicht
+ * mehr hat, verteilt sich wie in der vollen Rechnung, und fehlt es auch dort, wie bisher erfasst.
+ */
+type Vorlagen = [rest: Rahmen, voll: Rahmen, erfasst: Rahmen];
+export const vorlagenFuer = (rest: Rahmen, voll: Rahmen, erfasst: Stand): Vorlagen => [rest, voll, alsRahmen(voll.zeilen, erfasst)];
+
+/** Die Kostenstellen zu `anteile`, wenn `betrag` ausgeglichen ist; anders als bei kostenBei ergeben sie immer den Anteil */
+export const kostenNachVorlagen = (vorlagen: Vorlagen, betrag: number, anteile: readonly number[]): Kostenanteile =>
+  anteile.map((anteil, i) => {
+    const [ausRest, ...sonst] = vorlagen.map(({ zeilen }) => euerKostenanteile(zeilen[i]!.kostenanteile, anteil));
+    // Heben sich die Kostenstellen einer Zeile im Rest auf, kommt zu deren Verschiebung, was die Zeile noch trägt
+    const verschoben = saldierterKostenstand(vorlagen[0].zeilen[i]!.kostenanteile, vorlagen[0].gesamt, betrag);
+    return ausRest ?? kostenZusammen(verschoben, sonst.find(Boolean) ?? [{ kost1: null, kost2: null, betrag: anteil }]);
+  });
+
+/**
  * Der Stand nach einem Ausgleich, der so zählt, wie er gebucht ist: `erfasst` und dazu sein gespeicherter Anteil, je Satz das
- * Entgelt auf den Erlöszeilen und die Steuer auf den Steuerzeilen, nach deren Beträgen im `rest`. Ein Satz, den der Rest nicht
- * mehr hat, verteilt sich wie in der vollen Rechnung (`voll`), und fehlt er auch dort, wie bisher erfasst; ebenso seine
- * Kostenstellen. Nichts, wenn der Anteil nicht den Betrag ergibt oder keine Zeile seinen Satz trägt.
+ * Entgelt auf den Erlöszeilen und die Steuer auf den Steuerzeilen, nach deren Beträgen in den `vorlagen`. Nichts, wenn der
+ * Anteil nicht den Betrag ergibt oder keine Zeile seinen Satz trägt.
  */
 export function standWieGebucht(
   kr: Kontenrahmen,
-  { rest, voll }: { rest: Rahmen; voll: Rahmen },
+  vorlagen: Vorlagen,
   erfasst: Stand,
   betrag: number,
   gebucht: readonly TaxShare[] | undefined,
@@ -95,7 +110,6 @@ export function standWieGebucht(
     const teil = zeilen.flatMap((z, i) => (satzDer(z) === satz && istEuerSteueranteil(kr, z, "sonst") === steuer ? [{ z, i }] : []));
     return { teil, gesamt: teil.reduce((summe, { z }) => summe + z.credit - z.debit, 0) };
   };
-  const vorlagen = [rest, voll, alsRahmen(voll.zeilen, erfasst)];
   const anteile = [...erfasst.anteile];
   for (const { rate, base, tax } of gebucht)
     for (const [steuer, ziel] of [
@@ -116,14 +130,7 @@ export function standWieGebucht(
       });
     }
   const danach = erfasst.betrag + betrag;
-  if (erfasst.kosten.length === 0) return { betrag: danach, anteile, kosten: [] };
-  const kosten = anteile.map((anteil, i) => {
-    const [ausRest, ...sonst] = vorlagen.map(({ zeilen }) => euerKostenanteile(zeilen[i]!.kostenanteile, anteil));
-    // Heben sich die Kostenstellen einer Zeile im Rest auf, kommt zu deren Verschiebung, was die Zeile noch trägt
-    const verschoben = saldierterKostenstand(rest.zeilen[i]!.kostenanteile, rest.gesamt, danach);
-    return ausRest ?? kostenZusammen(verschoben, sonst.find(Boolean) ?? [{ kost1: null, kost2: null, betrag: anteil }]);
-  });
-  return { betrag: danach, anteile, kosten };
+  return { betrag: danach, anteile, kosten: erfasst.kosten.length > 0 ? kostenNachVorlagen(vorlagen, danach, anteile) : [] };
 }
 
 /** Wie weit der Anteil je Steuersatz vom gespeicherten abweicht, am Entgelt gemessen */

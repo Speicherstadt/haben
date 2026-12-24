@@ -98,6 +98,8 @@ export interface Verrechnung {
   id: string;
   /** Bei einer Aufhebung die Zeile der Verrechnung, die sie aufhebt; ab ihrer Position mindert jene den Mix nicht mehr */
   hebtAuf?: string;
+  /** Die Gegenrechnung */
+  gegen?: string;
   kontenrahmen: Kontenrahmen;
   /** Zeilen der Gegenrechnung ohne ihren offenen Posten */
   zeilen: Zeile[];
@@ -162,6 +164,7 @@ export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], 
     const liste = result.get(z.invoiceId) ?? [];
     const v: Verrechnung = {
       id: z.id,
+      gegen: z.counterInvoiceId,
       kontenrahmen,
       zeilen: alle.filter((x) => !offenerPosten(kontenrahmen, x)),
       gesamt,

@@ -68,6 +68,22 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrec
     expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 4_711, vereinnahmteUst: 845 });
   });
 
+  it("Soll: Wird eine Zahlung nach dem Storno im neuen Jahr aufgehoben, bleibt das Jahr der Erstattung, wie es war", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await rechnung(undefined, "2025-09-01");
+    await zahle(id, 20_000, "2025-09-05");
+    await korrektur(id, "2025-09-10", 5_000);
+    await ausbuchen("forderungsausfall", id, 59_500, "2025-10-05");
+    await zahle(id, 50_200, "2025-10-06");
+    await hebeAusbuchungAuf("2025-10-08");
+    const storno = await u.invoices.cancelInvoice(actor, id, "2025-10-10");
+    await zahle(storno.id, -10_000, "2025-10-12");
+    const vorher = await einnahmen(2025);
+    const [zahlung] = await u.sql<{ id: string }[]>`select id from allocations where amount = 50200`;
+    await u.bank.reverseAllocation(actor, zahlung!.id, "2026-02-01");
+    expect(await einnahmen(2025)).toEqual(vorher);
+  });
+
   describe("Korrektur mit neuem Steuersatz (1.309,00 € zu 19 %, 100,00 € davon berichtigt auf 7 %)", () => {
     const neu = neuerSatz(u);
 

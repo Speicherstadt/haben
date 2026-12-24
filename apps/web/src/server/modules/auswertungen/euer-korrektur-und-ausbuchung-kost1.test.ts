@@ -115,4 +115,56 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
     expect(Object.values(await einnahmen()).reduce((summe, betrag) => summe + betrag, 0)).toBe(brutto);
     expect(await jeKost1()).toEqual(erwartet);
   });
+
+  it.each((["SKR03", "SKR04"] as const).flatMap((kontenrahmen) => (["soll", "ist"] as const).map((versteuerung) => ({ kontenrahmen, versteuerung }))))(
+    "$kontenrahmen/$versteuerung: Steht die Korrektur auf einer anderen Kostenstelle, behalten beide den bezahlten Anteil",
+    async ({ kontenrahmen, versteuerung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const id = await beleg(POSITIONEN["je Satz eine Kostenstelle"]!, "2026-09-01");
+      await zahle(id, 59_500, "2026-09-05");
+      await verrechne(id, await beleg([{ netto: -10_000, satz: 700, kost1: "C" }], "2026-09-10", id), 10_700);
+      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, amount: 3_570, date: "2026-10-05" });
+      await zahle(id, 55_930, "2026-10-06");
+      // 107,00 € minus 3 % Skonto
+      expect(await jeKost1()).toEqual({ A: 115_430, B: 10_379, C: -10_379 });
+    },
+  );
+
+  describe("Die Korrektur nimmt eine von zwei Positionen mit demselben Satz zurück", () => {
+    const A: Position = { netto: 60_000, satz: 1900, kost1: "A" };
+    const B: Position = { netto: 40_000, satz: 1900, kost1: "B" };
+    const C: Position = { netto: 10_000, satz: 700, kost1: "C" };
+
+    /** 595,00 € bezahlt, B zurückgenommen und verrechnet, dann `ausbuchung`; gibt den offenen Rest zurück */
+    async function bisZurAusbuchung(positionen: Position[], kind: "skonto" | "forderungsausfall", ausbuchung: number) {
+      const id = await beleg(positionen, "2026-09-01");
+      await zahle(id, 59_500, "2026-09-05");
+      await verrechne(id, await beleg([{ ...B, netto: -B.netto }], "2026-09-10", id), 47_600);
+      await u.bank.writeOff(actor, { kind, invoiceId: id, amount: ausbuchung, date: "2026-10-05" });
+      return id;
+    }
+
+    it.each((["SKR03", "SKR04"] as const).flatMap((kontenrahmen) => (["soll", "ist"] as const).map((versteuerung) => ({ kontenrahmen, versteuerung }))))(
+      "$kontenrahmen/$versteuerung: Nach Skonto und Restzahlung bleibt dort nichts stehen",
+      async ({ kontenrahmen, versteuerung }) => {
+        await firma(u, { kontenrahmen, versteuerung });
+        await zahle(await bisZurAusbuchung([A, B, C], "skonto", 3_570), 19_030, "2026-10-06");
+        // 714,00 € und 107,00 € minus Skonto 31,04 € und 4,66 €
+        expect(await jeKost1()).toEqual({ A: 68_296, C: 10_234 });
+      },
+    );
+
+    it.each(["soll", "ist"] as const)("%s: ebenso, wenn die Rechnung nur diesen Satz hat", async (versteuerung) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung });
+      await zahle(await bisZurAusbuchung([A, B], "skonto", 3_570), 8_330, "2026-10-06");
+      expect(await jeKost1()).toEqual({ A: 67_830 });
+    });
+
+    it("Soll: ebenso, wenn der ganze Rest ausfällt", async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+      await bisZurAusbuchung([A, B, C], "forderungsausfall", 22_600);
+      // 714,00 € minus Ausfall 165,16 € / 31,38 € und 107,00 € minus 27,53 € / 1,93 €
+      expect(await jeKost1()).toEqual({ A: 51_746, C: 7_754 });
+    });
+  });
 });

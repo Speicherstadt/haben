@@ -15,7 +15,7 @@ const RAHMEN = (["SKR03", "SKR04"] as const).flatMap((kontenrahmen) =>
 
 describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres, #3907)", () => {
   const u = umgebung();
-  const { rechnung, korrektur, ausbuchen, hebeAusbuchungAuf, verrechne, zahle, gemeldet, einnahmen } = zweiSaetze(u);
+  const { beleg, rechnung, korrektur, ausbuchen, hebeAusbuchungAuf, verrechne, zahle, gemeldet, einnahmen } = zweiSaetze(u);
 
   /** Skonto 35,70 € bei offener Korrektur, danach verrechnet und der Rest bezahlt */
   async function skontoVorVerrechnung(angaben?: typeof LEISTUNG) {
@@ -110,6 +110,27 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
     },
     60_000,
   );
+
+  // Einzeln gerundet wären die Verrechnungen 18,61 € und 26,61 € netto, zusammen sind es 45,21 €
+  it("Soll: Eine in zwei Teilen verrechnete Korrektur weicht auch gerundet nicht ab", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const id = await beleg(
+      [
+        { netto: 58_115, satz: 700 },
+        { netto: 100_623, satz: 1900 },
+      ],
+      "2026-09-01",
+    );
+    await ausbuchen("skonto", id, 15_697, "2026-09-03");
+    await zahle(id, 57_422, "2026-09-05");
+    const korrekturId = await beleg([{ netto: -13_633, satz: 1900 }], "2026-09-10", id);
+    await zahle(id, 103_425, "2026-09-12");
+    await verrechne(id, korrekturId, 2_214, "2026-10-07");
+    await verrechne(id, korrekturId, 3_166, "2026-10-16");
+    await zahle(korrekturId, -10_843, "2026-10-28");
+    expect(await gemeldet()).toEqual({ einnahmenSteuerpflichtig: 131_409, vereinnahmteUst: 18_595 });
+    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 131_409, vereinnahmteUst: 18_595 });
+  });
 
   describe("Zeitpunkt und Aufhebung", () => {
     const VERSTEUERUNG = ["soll", "ist"] as const;

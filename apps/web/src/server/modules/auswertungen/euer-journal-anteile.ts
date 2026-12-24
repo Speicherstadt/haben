@@ -2,7 +2,18 @@ import { euerKostenanteile, istAusbuchung, istEuerSteueranteil, zahlungsStand, t
 import { satzZumErloesSchluessel } from "../rechnungen/index.ts";
 import type { KorrekturUndAusbuchung, Verrechnung } from "./euer-journal-ausgleiche.ts";
 import { offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
-import { kostenZusammen, naechster, standBei, standWieGebucht, verrechneStand, type Kostenanteile, type Rahmen, type Stand } from "./euer-journal-stand.ts";
+import {
+  kostenNachVorlagen,
+  kostenZusammen,
+  naechster,
+  standBei,
+  standWieGebucht,
+  verrechneStand,
+  vorlagenFuer,
+  type Kostenanteile,
+  type Rahmen,
+  type Stand,
+} from "./euer-journal-stand.ts";
 
 export const offenerSaldo = (b: Buchung) => b.zeilen.filter((z) => offenerPosten(b.kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
 
@@ -86,20 +97,34 @@ function restNachVerrechnungen(
   };
 }
 
+/** Mehrere Verrechnungen mit derselben Gegenrechnung als eine: einzeln gerundet wiche ihre Summe um einen Cent ab */
+function jeGegenrechnung(verrechnungen: readonly Verrechnung[]): Verrechnung[] {
+  const je = new Map<string, Verrechnung>();
+  for (const v of verrechnungen) {
+    const gegen = v.gegen ?? v.id;
+    je.set(gegen, { ...v, betrag: (je.get(gegen)?.betrag ?? 0) + v.betrag });
+  }
+  return [...je.values()];
+}
+
 /**
  * Der unbezahlte Teil einer stornierten Rechnung, als Verrechnung mit ihrem Storno: `zeilen` der Rechnung ohne das, was ihre
  * Zahlungen (`anteile`, `kosten`) davon tragen. Vom Storno bleibt so übrig, was zu erstatten ist, mit den Sätzen, die die
  * Zahlungen hatten (zuErstatten im Bankabgleich, #3862). Zählt die EÜR je Kostenstelle, steht eine Zeile ohne mit ihrem
- * ganzen Saldo dort, sonst bliebe nach der Erstattung je Kostenstelle ein Rest.
+ * ganzen Saldo dort, sonst bliebe nach der Erstattung je Kostenstelle ein Rest. `zaehlt` wählt die Buchungen: Was erst nach der
+ * Erstattung gebucht ist, ändert sie nicht mehr.
  */
 export function unbezahlterTeil(
   { kontenrahmen, zeilen, kosten }: { kontenrahmen: Kontenrahmen; zeilen: readonly Zeile[]; kosten?: Rechnungskosten | undefined },
   anteile: ReadonlyMap<string, number[]>,
+  zaehlt: (buchungId: string) => boolean = () => true,
 ): Verrechnung {
+  const gezahlt = [...anteile].flatMap(([id, anteil]) => (zaehlt(id) ? [anteil] : []));
+  const gezahlteKosten = [...(kosten ?? [])].flatMap(([id, teil]) => (zaehlt(id) ? [teil] : []));
   const offen = zeilen.map((z, i) => {
-    const saldo = [...anteile.values()].reduce((rest, anteil) => rest - anteil[i]!, z.debit - z.credit);
+    const saldo = gezahlt.reduce((rest, anteil) => rest - anteil[i]!, z.debit - z.credit);
     const alle = z.kostenanteile ?? (kosten?.size ? [{ kost1: null, kost2: null, betrag: z.debit - z.credit }] : undefined);
-    const kostenanteile = [...(kosten?.values() ?? [])].reduce((rest, teil) => kostenZusammen(rest, teil[i], -1), alle);
+    const kostenanteile = gezahlteKosten.reduce((rest, teil) => kostenZusammen(rest, teil[i], -1), alle);
     return { ...z, debit: Math.max(saldo, 0), credit: Math.max(-saldo, 0), kostenanteile };
   });
   const gesamt = offen.reduce((summe, z) => summe + z.credit - z.debit, 0);
@@ -111,8 +136,11 @@ interface Umstaende {
   verrechnungen?: readonly Verrechnung[];
   /** Bekommt je Buchung die Anteile nach Kostenstellen */
   kosten?: Rechnungskosten | undefined;
-  /** Ein Storno, dessen Rechnung verrechnet war (unbezahlterTeil), oder bei Soll eine Korrektur und eine Ausbuchung hatte */
-  unbezahlt?: Verrechnung | undefined;
+  /**
+   * Ein Storno, dessen Rechnung verrechnet war, oder bei Soll eine Korrektur und eine Ausbuchung hatte: deren unbezahlter Teil
+   * (unbezahlterTeil), wie er an einer Position im Audit-Log war
+   */
+  unbezahlt?: ((position: number) => Verrechnung) | undefined;
   /** Zweiteres: Die Erstattung nimmt die Sätze der Zahlungen zurück, gleich was gespeichert ist */
   wieGezahlt?: boolean;
   /** Eine Rechnung mit Korrektur und Ausbuchung (korrekturUndAusbuchungJe) */
@@ -162,7 +190,7 @@ export function rechnungsAnteile(
   { verrechnungen = [], kosten, unbezahlt, wieGezahlt = false, korrektur }: Umstaende = {},
 ): Map<string, number[]> {
   const mitKosten = Boolean(
-    kosten && [zeilen, ...verrechnungen.map((v) => v.zeilen), unbezahlt?.zeilen ?? []].some((liste) => liste.some((z) => z.kostenanteile)),
+    kosten && [zeilen, ...verrechnungen.map((v) => v.zeilen), unbezahlt?.(Infinity).zeilen ?? []].some((liste) => liste.some((z) => z.kostenanteile)),
   );
   const leer: Stand = { betrag: 0, anteile: zeilen.map(() => 0), kosten: mitKosten ? zeilen.map(() => undefined) : [] };
   /** Was jede Buchung selbst ausgleicht, ohne Berichtigung; genau das nimmt ihre Aufhebung zurück */
@@ -173,29 +201,34 @@ export function rechnungsAnteile(
   // let: die Berichtigung, die seit der letzten Buchung gilt; die nächste zählt nur den Unterschied dazu.
   let berichtigt = leer;
 
-  const eigenerAnteil = (b: Buchung, wieGebucht: boolean) => {
+  const eigenerAnteil = (b: Buchung, position: number, wieGebucht: boolean) => {
     const betrag = -offenerSaldo(b);
     const restOhne = (weg: readonly Verrechnung[]) =>
       restNachVerrechnungen(kr, zeilen, gesamt, weg, (satz) => Boolean(b.anteile?.some((s) => s.rate === satz)));
     const standNach = (rest: Rahmen) => standBei(kr, rest, erfasst.betrag + betrag, b.sourceType === "import" ? "importZahlung" : "sonst", mitKosten);
     const rest = restOhne(aktiv);
-    const gezahlt = unbezahlt ? restOhne([unbezahlt]) : undefined;
+    const gezahlt = unbezahlt ? restOhne([unbezahlt(position)]) : undefined;
     if (wieGezahlt && gezahlt?.gesamt) return verrechneStand(standNach(gezahlt), erfasst, -1);
     const moeglich = [standNach(rest)];
     // Passen beide je Steuersatz, gilt die Zahlung: Dann weicht nur die Kostenstelle ab. Ohne gespeicherten Anteil gilt das Storno.
     if (gezahlt) moeglich[b.anteile ? "unshift" : "push"](standNach(gezahlt));
-    const nachBuchung = wieGebucht ? standWieGebucht(kr, { rest, voll: { zeilen, gesamt } }, erfasst, betrag, b.anteile) : undefined;
+    const vorlagen = vorlagenFuer(rest, { zeilen, gesamt }, erfasst);
+    const nachBuchung = wieGebucht ? standWieGebucht(kr, vorlagen, erfasst, betrag, b.anteile) : undefined;
     if (nachBuchung) moeglich.push(nachBuchung);
-    return naechster(
+    const eigen = naechster(
       kr,
       zeilen,
       moeglich.map((stand) => verrechneStand(stand, erfasst, -1)),
       b.anteile,
     );
+    if (!mitKosten || !wieGebucht || !istAusbuchung(b.kontenrahmen, b.zeilen)) return eigen;
+    // Stehen Zahlungen noch bei der Kostenstelle einer zurückgenommenen Position, verschiebt sie die nächste Zahlung oder die
+    // Berichtigung. Eine Ausbuchung nähme die Verschiebung auf sich, und dort zählt sie nicht.
+    return { ...eigen, kosten: kostenNachVorlagen(vorlagen, betrag, eigen.anteile) };
   };
   /** Was dem Erfassten zum Rest fehlt, wenn die Rechnung bei Soll erledigt ist */
   const fehlbetrag = (): Stand => {
-    const rest = restNachVerrechnungen(kr, zeilen, gesamt, aktiv, () => true);
+    const rest = restNachVerrechnungen(kr, zeilen, gesamt, jeGegenrechnung(aktiv), () => true);
     return erfasst.betrag === rest.gesamt ? verrechneStand(standBei(kr, rest, rest.gesamt, "sonst", mitKosten), erfasst, -1) : leer;
   };
 
@@ -204,7 +237,7 @@ export function rechnungsAnteile(
     if (verrechnung) aktiv = hebtAuf ? aktiv.filter((a) => a.id !== hebtAuf) : [...aktiv, verrechnung];
     const original = hebtAuf ? eigene.get(hebtAuf) : undefined;
     const mitBeidem = korrektur !== undefined && position >= korrektur.ab;
-    const eigen = original ? verrechneStand(leer, original, -1) : zahlung ? eigenerAnteil(zahlung, mitBeidem) : leer;
+    const eigen = original ? verrechneStand(leer, original, -1) : zahlung ? eigenerAnteil(zahlung, position, mitBeidem) : leer;
     erfasst = verrechneStand(erfasst, eigen, 1);
     const noetig = mitBeidem && !korrektur.zahlungenMelden ? fehlbetrag() : leer;
     const berichtigung = verrechneStand(noetig, berichtigt, -1);

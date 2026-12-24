@@ -149,6 +149,18 @@ export function dazu(nach: EuerAusJournal, von: EuerAusJournal, vorzeichen: 1 | 
     }
 }
 
+/** Der unbezahlte Teil der stornierten `rechnung`, wie er an einer Position im Audit-Log war; ohne ihre Zahlungen nichts */
+function unbezahltBei(l: EuerLauf, id: string, rechnung: Ursprung, kontenrahmen: Kontenrahmen): ((position: number) => RechnungsVerrechnung) | undefined {
+  const { anteile } = rechnung;
+  if (!anteile?.size) return undefined;
+  const stelle = new Map([...(l.ausgleicheVon.get(id) ?? []), ...(l.verrechnungenVon.get(id) ?? [])].map((e) => [e.id, e.position ?? 0]));
+  return (position) =>
+    imKontenrahmen(
+      kontenrahmen,
+      unbezahlterTeil(rechnung, anteile, (buchung) => stelle.get(buchung)! < position),
+    );
+}
+
 /**
  * Rechnung bzw. Beleg, den eine Zahlung ausgleicht, einmal je Lauf aufbereitet. `ohneStorno`: nur die Buchung selbst, ohne
  * ihre Gegenbuchung; so wirkt die getrennte Zahlung eines bar oder privat bezahlten Belegs (#2147) wie dessen frühere eine
@@ -167,8 +179,12 @@ async function ursprungVon(l: EuerLauf, typ: "invoice" | "document", id: string,
   const verrechnungen = ((typ === "invoice" && l.verrechnungenVon.get(id)) || []).map((v) => imKontenrahmen(kontenrahmen, v));
   const stornierte = typ === "invoice" ? l.stornierteVon.get(id) : undefined;
   const rechnung = stornierte ? await ursprungVon(l, typ, stornierte, kontenrahmen) : undefined;
-  const unbezahlt = rechnung?.anteile?.size ? imKontenrahmen(kontenrahmen, unbezahlterTeil(rechnung, rechnung.anteile)) : undefined;
-  const zeilen = mitNeuenSaetzen(kontenrahmen, ersatz?.zeilen ?? zwischenkontoAlsVorsteuer(kontenrahmen, alle), unbezahlt ? [unbezahlt] : verrechnungen);
+  const unbezahlt = rechnung && stornierte ? unbezahltBei(l, stornierte, rechnung, kontenrahmen) : undefined;
+  const zeilen = mitNeuenSaetzen(
+    kontenrahmen,
+    ersatz?.zeilen ?? zwischenkontoAlsVorsteuer(kontenrahmen, alle),
+    unbezahlt ? [unbezahlt(Infinity)] : verrechnungen,
+  );
   const gesamt = ersatz ? ersatz.gesamt : alle.filter((z) => offenerPosten(kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
   const herkunft: EuerHerkunft =
     typ === "document" && l.anlagen.has(id) ? "anlage" : typ === "invoice" && l.anlagenverkaeufe.has(id) ? "anlagenverkauf" : "sonst";
