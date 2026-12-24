@@ -237,7 +237,7 @@ export function fintsAbrufen(actor: string, id: string, today = todayInGermany()
 
 /** Abruf auf Wunsch, aber ohne jemanden vor dem Browser (KI-Assistent, #3886): eine nötige TAN endet wie im Hintergrund mit dem Status „tan“ */
 export async function fintsAbrufenOhneTan(actor: string, id: string, today = todayInGermany()): Promise<Extract<FintsSchritt, { art: "fertig" }>> {
-  const schritt = await abrufStarten(actor, id, today, false, "hand");
+  const schritt = await imDialog(() => abrufStarten(actor, id, today, false, "hand"));
   if (schritt.art !== "fertig") throw new Error("Der Abruf ohne TAN endete mit einer Rückfrage der Bank");
   return schritt;
 }

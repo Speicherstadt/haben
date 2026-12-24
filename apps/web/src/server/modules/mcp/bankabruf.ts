@@ -3,7 +3,7 @@ import { reportInternalError, userMessage } from "../../errors.ts";
 import {
   fintsAbrufenOhneTan,
   fintsVorgangOffen,
-  listAccounts,
+  kontenOhneAbruf,
   listConnections,
   listFintsConnections,
   listVividConnections,
@@ -146,7 +146,7 @@ async function zuFrueh({ id, letzterAbruf, hoechstensAmTag }: Verbindung): Promi
   if (zeiten.some((zeit) => jetzt - zeit < ABSTAND_MINUTEN * 60_000))
     return `Der letzte Abruf ist keine ${ABSTAND_MINUTEN} Minuten her. Früher geht es in Haben mit „Jetzt abrufen“.`;
   if (hoechstensAmTag && anlaeufe.length >= hoechstensAmTag)
-    return `In den letzten 24 Stunden gab es schon ${anlaeufe.length} Abrufe, und Banken begrenzen sie. Weitere startest du in Haben mit „Jetzt abrufen“.`;
+    return `In den letzten 24 Stunden gab es schon ${anlaeufe.length} Abrufe, und Banken begrenzen sie. Weitere kannst du in Haben mit „Jetzt abrufen“ versuchen.`;
   return null;
 }
 
@@ -183,12 +183,11 @@ async function einzeln<T>(abruf: () => Promise<T>): Promise<T> {
 }
 
 async function bankumsaetzeAbrufen(kontoId: string | undefined, actor: string) {
-  // Ohne ausgeschlossene Konten, die auch bankumsaetze_ohne_zuordnung nicht nennt, und ohne stillgelegte, die kein Abruf mehr holt
-  const abrufbar = new Set((await listAccounts()).filter((konto) => !konto.closedOn).map((konto) => konto.id));
+  const ohneAbruf = await kontenOhneAbruf();
   // Reihenfolge wie „Alle abrufen“: FinTS zuletzt
   const verbindungen = (await Promise.all([enableBanking(), vivid(), zahlungsdienstleister(), fints()])).flat();
   const alle = verbindungen.flatMap((v) => {
-    const konten = v.konten.filter((k) => abrufbar.has(k.id));
+    const konten = v.konten.filter((k) => !ohneAbruf.has(k.id));
     return konten.length === 0 && v.konten.length > 0 ? [] : [{ ...v, konten }];
   });
   const gewaehlt = kontoId ? alle.filter((v) => v.konten.some((k) => k.id === kontoId)) : alle;
