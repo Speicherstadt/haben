@@ -213,8 +213,9 @@ export function JournalZahlen({ ergebnis, fokus }: { ergebnis: JournalErgebnis; 
         So stehen die Bücher danach
       </h3>
       <p className="small muted" style={{ margin: 0 }}>
-        {ergebnis.neu === 0 ? "Alle Buchungen stehen schon im Journal, es kommt keine dazu." : neuText(ergebnis)} Vergleiche vor dem Buchen das Ergebnis mit dem
-        Jahresabschluss oder der EÜR, Aktiva und Passiva mit der Bilanz und die Umsatzsteuer mit der Umsatzsteuererklärung.
+        {ergebnis.neu === 0
+          ? "Alle Buchungen stehen schon im Journal, es kommt keine dazu."
+          : `${neuText(ergebnis)} Vergleiche vor dem Buchen das Ergebnis mit dem Jahresabschluss oder der EÜR, Aktiva und Passiva mit der Bilanz und die Umsatzsteuer mit der Umsatzsteuererklärung.`}
       </p>
       <ScrollBox label="Ergebnis je Geschäftsjahr">
         <table className="data-table" aria-label="Ergebnis je Geschäftsjahr">
