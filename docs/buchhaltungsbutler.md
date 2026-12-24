@@ -73,7 +73,7 @@ Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschl
 Haben bucht nichts und nennt den Grund, wenn
 
 - bei **Ist-Versteuerung** Umsätze über Debitorenkonten laufen: Der Export sagt nicht, welche Zahlung zu welchem Umsatz gehört, und in der Voranmeldung fehlte der Umsatz,
-- eine Buchung in ein abgeschlossenes Jahr oder einen gemeldeten Monat fällt,
+- eine Buchung in einen gemeldeten Monat, ein abgeschlossenes Jahr oder ein Jahr davor fällt; ältere Jahre änderten über den Vortrag die abgeschlossene Bilanz,
 - du Kleinunternehmer bist, der Export aber Umsatz- oder Vorsteuer bucht; das gilt auch für § 13b, dessen Steuer du ohne Vorsteuerabzug schuldest,
 - er Umsatzsteuer für die Zeit vom 01.07. bis 31.12.2020 bucht, in der 16 und 5 % galten: Archiviere dieses Jahr nur,
 - er Saldenvorträge enthält (Konten 9000 bis 9009): Exportiere ohne sie. Anfangsbestände bucht in GmbH und UG die [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug), Folgejahre trägt Haben selbst vor,

@@ -7,13 +7,14 @@ import {
   REVERSE_CHARGE_IN,
   type JournalZeile,
   type Kontenrahmen,
+  wirtschaftsjahrZu,
 } from "@haben/core";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { lockCash } from "../bank/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
-import { kleinunternehmerHistory, versteuerungForYear } from "../stammdaten/index.ts";
+import { kleinunternehmerHistory, loadCompany, versteuerungForYear, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { entryHash, importInTx, importPayloadHash, lockSource, type ExternalImportResult, type UebernommenerVorgang } from "./external-import.ts";
 import type { ExternalImport, ExternalImportEntry, ExternalJournal } from "./external-schema.ts";
 import { ExternalImportError, validateExternalImport } from "./external-validation.ts";
@@ -56,6 +57,7 @@ export async function bucheDatevPaket(tx: Tx, geprueft: GeprueftesPaket): Promis
   await schonGebuchteAblehnen(tx, parsed.source, neu);
   await steuerAblehnen(tx, parsed.kontenrahmen, neu);
   await gemeldeteAblehnen(tx, neu);
+  await vorAbgeschlossenenAblehnen(tx, neu);
   return importInTx(tx, geprueft, (entry, alt) => gleichBisAufBeleglink(parsed, entry, alt));
 }
 
@@ -162,5 +164,29 @@ async function gemeldeteAblehnen(tx: Tx, neu: readonly ExternalJournal[]): Promi
   const namen = gemeldet.map((m) => periodLabel({ year: kalenderjahr(`${m}-01`), month: Number(m.slice(5, 7)) }));
   throw new ExternalImportError(
     `In Haben schon gemeldet oder abgeschlossen: ${nennen(namen)}. Dorthin bucht der Import nichts mehr, sonst wichen die Bücher von der Meldung ab.`,
+  );
+}
+
+/** Der Vortrag aus den Vorjahren steht in der festgeschriebenen Bilanz: Eine Buchung in ein früheres Jahr änderte sie */
+async function vorAbgeschlossenenAblehnen(tx: Tx, neu: readonly ExternalJournal[]): Promise<void> {
+  if (neu.length === 0) return;
+  const einstellung = wirtschaftsjahrEinstellung(await loadCompany(tx));
+  const jahre = neu.map((e) => wirtschaftsjahrZu(e.date, einstellung).jahr);
+  const c = schema.yearClosings;
+  const abgeschlossen = await tx
+    .select({ year: c.year })
+    .from(c)
+    .where(
+      gte(
+        c.year,
+        jahre.reduce((a, b) => Math.min(a, b)),
+      ),
+    )
+    .orderBy(c.year);
+  const letztes = abgeschlossen.at(-1)?.year;
+  if (letztes === undefined) return;
+  const davor = neu.filter((_, i) => jahre[i]! <= letztes).map((e) => e.externalId);
+  throw new ExternalImportError(
+    `Das Geschäftsjahr ${nennen(abgeschlossen.map((r) => String(r.year)))} ist schon abgeschlossen. Buchungen in ein früheres Jahr änderten über den Vortrag seine Bilanz: ${nennen(davor)}. Gebucht wird nichts; archivieren lässt sich der Export trotzdem.`,
   );
 }
