@@ -887,6 +887,26 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       expect(beendet(ab)).toHaveLength(1);
     });
 
+    it("sperrt sich nicht mit einem neuen Versuch, der die wartenden verwirft, während einer von ihnen zurückkommt", async () => {
+      const { sperrtest } = await import("../../testdaten/test-banksperren.ts");
+      // Die Zeilen liegen umgekehrt zu ihrer id: Wer sie sperrt, wie sie liegen, kommt von der anderen Seite. Ohne das Aufräumen
+      // davor nähme Postgres Lücken früherer Fälle, in beliebiger Reihenfolge
+      await sql`vacuum full bank_connections`;
+      const [zuletzt, mitte, zuerst] = ["3", "2", "1"].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+      for (const id of [zuletzt, mitte, zuerst]) await verbindungAnlegen({ id, status: "wartet", lastError: null, state: `wartet-${id}` });
+      const ergebnisse = await sperrtest(sql).gleichzeitig(
+        (halter) => halter`select id from bank_connections where id = ${mitte!} for update`,
+        () => sync.completeConnection(ACTOR, { state: `wartet-${zuerst}`, error: "access_denied", errorDescription: ABGELEHNT }),
+        () => starten(),
+      );
+      expect(ergebnisse).toEqual([]);
+      expect(await zeilen()).toEqual([[zuerst, "fehler", ABGELEHNT]]);
+      // Es wartet nur noch der neue Versuch
+      const wartend = await sql`select id from bank_connections where status = 'wartet'`;
+      expect(wartend).toHaveLength(1);
+      expect([zuletzt, mitte]).not.toContain(wartend[0]!.id);
+    });
+
     it("hinterlässt nach zwei gleichzeitig gelungenen Versuchen nur eine Verbindung", async () => {
       await ablehnen();
       const ab = api.calls.length;
