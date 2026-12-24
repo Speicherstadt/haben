@@ -106,6 +106,7 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 | Fehler an der Verbindung, nur ein Konto steht | Die Bank lehnt den Zeitraum für dieses Konto ab, etwa weil er zu lang ist. Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](#datei-und-abruf-mischen)); der nächste Abruf beginnt nach dem letzten Umsatz der Datei. |
 | Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. |
 | **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. |
+| **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Die Freigabe bei der Bank hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. Die Zeile verschwindet, sobald eine Freigabe bei derselben Bank mit derselben Kontoart gelingt; ein weiterer Fehlversuch ersetzt sie. |
 
 ### FinTS und Vivid
 
