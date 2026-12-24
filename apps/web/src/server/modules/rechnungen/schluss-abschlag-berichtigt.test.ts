@@ -126,12 +126,33 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigter Abschlagsre
     expect(await veraltet(s.id)).toBe(false);
     await korrektur(u, a.id, [zu7(-5_000)], { datum: "2026-09-10" });
     expect(await veraltet(s.id)).toBe(true);
-    expect(await u.invoices.finalizeIssues(s.id)).toEqual([expect.stringMatching(/Abschlagsrechnung 2026-001 .*berichtigt.*neu speichern/)]);
+    expect(await u.invoices.finalizeIssues(s.id)).toEqual([expect.stringMatching(/Abschlagsrechnung 2026-001 .*berichtigt. Speichere den Entwurf neu/)]);
     await expect(fest(s.id)).rejects.toThrow(/berichtigt/);
     await u.invoices.updateDraft(actor, s.id, schlussInput([a.id]));
     expect(await veraltet(s.id)).toBe(false);
     expect(await u.invoices.finalizeIssues(s.id)).toEqual([]);
     expect((await fest(s.id)).gross).toBe(232_650);
+  }, 60_000);
+
+  it("schreibt nach einer Korrektur in einem anderen Tab keinen Betrag fest, den das offene Formular nicht zeigt", async () => {
+    const a = await abschlag([zu19(100_000), zu7(10_000)]);
+    const geoeffnet = await schlussEntwurf([a.id]);
+    await korrekturEntwurf(u, a.id, [zu7(-1_000)], { datum: "2026-09-10" });
+    expect((await u.invoices.invoiceWithVersion(geoeffnet.id))!.version).toBe(geoeffnet.version);
+    await korrektur(u, a.id, [zu7(-5_000)], { datum: "2026-09-10" });
+
+    // „Festschreiben“ speichert ungespeicherte Änderungen zuerst; beide Aufrufe nennen den Stand, den das Formular zeigt
+    const { id, version } = geoeffnet;
+    await expect(u.invoices.updateDraft(actor, id, schlussInput([a.id]), version)).rejects.toThrow(/zwischenzeitlich geändert. Lade die Seite neu/);
+    await expect(u.invoices.finalizeInvoice(actor, id, kleinunternehmerStand, undefined, version)).rejects.toThrow(/zwischenzeitlich geändert/);
+    expect(await abzuege(id)).toEqual([
+      [1900, -100_000],
+      [700, -10_000],
+    ]);
+
+    const neu = (await u.invoices.invoiceWithVersion(id))!.version!;
+    const gespeichert = await u.invoices.updateDraft(actor, id, schlussInput([a.id]), neu);
+    expect((await u.invoices.finalizeInvoice(actor, id, kleinunternehmerStand, undefined, gespeichert.version)).gross).toBe(232_650);
   }, 60_000);
 
   it.each(["einzelunternehmen", "gmbh"] as const)(

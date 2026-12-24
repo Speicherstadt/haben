@@ -252,7 +252,7 @@ export async function storedDeductionProblems(invoice: Invoice, lines: readonly 
   const { contactId, taxTreatment, taxDetails, currency } = invoice;
   const { problems, chosen } = await deductionProblems(invoice.id, { contactId, deducts: deductionIds(lines), taxTreatment, taxDetails, currency }, q);
   const veraltet = veralteteAbzuege(invoice, lines, chosen).map(
-    (a) => `Abschlagsrechnung ${a.number} ist inzwischen berichtigt; bitte den Entwurf neu speichern, damit er den verbliebenen Betrag abzieht`,
+    (a) => `Abschlagsrechnung ${a.number} ist inzwischen berichtigt. Speichere den Entwurf neu, damit er den verbliebenen Betrag abzieht`,
   );
   return [...problems, ...veraltet];
 }

@@ -1,4 +1,5 @@
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
@@ -34,6 +35,14 @@ function kopf(entwurf: Entwurf) {
   return { speichernGesperrt: /<button[^>]*disabled=""[^>]*>Speichern</.test(html), html };
 }
 
+const stand: { dirty: boolean; geaendert: boolean; version: string | null }[] = [];
+
+function Zustand({ entwurf }: { entwurf: Entwurf }) {
+  const { dirty, geaendert, shownVersion } = useInvoiceEditorState({ kind: "rechnung", initial, kontext, entwurf } as unknown as InvoiceEditorProps);
+  stand.push({ dirty, geaendert, version: shownVersion.current });
+  return null;
+}
+
 describe("Kopf eines gespeicherten Entwurfs", () => {
   it("lässt nach einer Korrektur der Abschlagsrechnung gleich speichern und nennt den Grund (#3861)", () => {
     const { speichernGesperrt, html } = kopf({ id: "schluss", version: "1", issues: [meldung], abzugVeraltet: true });
@@ -45,5 +54,22 @@ describe("Kopf eines gespeicherten Entwurfs", () => {
     const { speichernGesperrt, html } = kopf({ id: "schluss", version: "1", issues: [], abzugVeraltet: false });
     expect(html).toContain(">Speichern<");
     expect(speichernGesperrt).toBe(true);
+  });
+
+  it("gibt „Speichern“ auch frei, wenn die Korrektur erst beim Nachladen im Hintergrund ankommt (#3861)", async () => {
+    const document = { activeElement: null, addEventListener: () => {}, removeEventListener: () => {} };
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("window", { event: undefined, document, addEventListener: () => {}, removeEventListener: () => {} });
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const container = { nodeType: 1, nodeName: "DIV", tagName: "DIV", addEventListener: () => {}, ownerDocument: { addEventListener: () => {} } };
+    const root = createRoot(container as unknown as HTMLElement);
+    const lade = (version: string, abzugVeraltet: boolean) =>
+      act(async () => root.render(createElement(Zustand, { entwurf: { id: "schluss", version, issues: [], abzugVeraltet } })));
+    await lade("vorher", false);
+    expect(stand.at(-1)).toEqual({ dirty: false, geaendert: false, version: "vorher" });
+    // Das Formular zeigt jetzt den verbliebenen Betrag, „Festschreiben“ prüft gegen diesen Stand (draft-version.ts)
+    await lade("mit Korrektur", true);
+    expect(stand.at(-1)).toEqual({ dirty: true, geaendert: false, version: "mit Korrektur" });
+    vi.unstubAllGlobals();
   });
 });
