@@ -198,7 +198,7 @@ export const API_ROUTES: ApiRoute[] = [
     requestBody: "InvoiceDraftPatch",
     responses: { 200: { schema: "Invoice", description: "Der geänderte Entwurf" } },
     errors: {
-      409: "Die Rechnung ist festgeschrieben oder die Belegart lässt sich nur in Haben ändern",
+      409: "Die Rechnung ist festgeschrieben, die Belegart lässt sich nur in Haben ändern oder der Entwurf wurde während des Aufrufs mehrmals geändert",
       422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, lines bei einem Entwurf mit Kostenstellen oder ein Gesamtrabatt über der Summe der Positionen, auch wenn nur lines kleiner wird (issues nennt discount)",
     },
     handler: updateInvoiceHandler,

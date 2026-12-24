@@ -6,6 +6,7 @@ import {
   latestInvoiceIds,
   createDraft,
   deleteDraft,
+  draftChangedSince,
   draftInputOf,
   draftSchema,
   getInvoice,
@@ -15,11 +16,13 @@ import {
   rechnungZahlungen,
   texteNachKundenwechsel,
   updateDraft,
+  withDraftVersion,
   type Invoice,
   type InvoiceLine,
   type Zahlungszeile,
 } from "../rechnungen/index.ts";
 import { getContact, listMandates, loadCompany, type Contact } from "../stammdaten/index.ts";
+import { repeatWhenDraftChanged } from "./draft-changed.ts";
 import { fail, issuesOnlyAt, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
 import { repeatWhenCancelled } from "./reference-answer.ts";
@@ -295,11 +298,13 @@ async function createInvoice(request: ApiRequest): Promise<ApiResult | null> {
 }
 
 /** Ändert nur die genannten Felder eines Entwurfs; lines ersetzt alle Positionen */
-export async function updateInvoiceHandler(request: ApiRequest): Promise<ApiResult> {
+export const updateInvoiceHandler = repeatWhenDraftChanged(updateInvoice);
+
+async function updateInvoice(request: ApiRequest): Promise<ApiResult | null> {
   const shape = validate(draftPatchSchema, request.body);
   if ("failure" in shape) return shape.failure;
-  const found = await getInvoice(request.params.id!);
-  if (!found) return notFound(INVOICE_NOT_FOUND);
+  const { version, result: found } = await withDraftVersion("rechnung", request.params.id!, () => getInvoice(request.params.id!));
+  if (!found || !version) return notFound(INVOICE_NOT_FOUND);
   const { invoice, lines } = found;
   if (invoice.status !== "draft") return fail("conflict", LOCKED);
   if (invoice.kind !== "rechnung" || invoice.variant || (invoice.quoteId && !invoice.replacesInvoiceId) || invoice.orderConfirmationId) {
@@ -331,9 +336,9 @@ export async function updateInvoiceHandler(request: ApiRequest): Promise<ApiResu
   const problem = (await contactProblem(input.data.contactId)) ?? (await lastschriftProblem(input.data));
   if (problem) return problem;
   try {
-    await updateDraft(request.actor, invoice.id, input.data, undefined, "lines" in body ? "ersetzen" : "beibehalten");
+    await updateDraft(request.actor, invoice.id, input.data, version, "lines" in body ? "ersetzen" : "beibehalten");
   } catch (error) {
-    // Seit dem Lesen geändert: Der Rabatt passt nicht mehr zu den Positionen, die jetzt im Entwurf stehen
+    if (await draftChangedSince("rechnung", invoice.id, version)) return null;
     if (!(error instanceof InvoiceError) || error.felder.length === 0) throw error;
     return fail("unprocessable", error.message, { issues: error.felder.map((path) => ({ path, message: error.message })) });
   }
