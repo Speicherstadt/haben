@@ -2466,7 +2466,7 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 .buchungszeilen tfoot > tr > * { border-top: 1px solid var(--line); font-weight: 600; }
 .buchungszeilen .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Während neu gerechnet wird, steht das alte Ergebnis blass da */
-.so-wird-gebucht-inhalt .veraltet { opacity: 0.55; transition: opacity var(--fade); }
+.so-wird-gebucht-inhalt .veraltet, .beleg-umsaetze.veraltet { opacity: 0.55; transition: opacity var(--fade); }
 .positionen-karte > p { margin: 0; }
 /* Karten des Mahnungseditors: Sätze zwischen den Feldern, den Abstand setzt .stack */
 .dunning-card > p { margin: 0; }

@@ -47,6 +47,8 @@ describe("Hinweis auf passende Bankumsätze", () => {
     const html = text({ umsaetze, onUebernehmen: () => {} });
     expect(html).toContain("Umsatz vom 05.12.2026. Ist das Belegdatum der 03.12.2026 statt 03.12.2023?");
     expect(html).toContain("übernehmen</button>");
+    expect(html).not.toContain("disabled");
+    expect(text({ umsaetze, gesperrt: true, onUebernehmen: () => {} })).toMatch(/<button[^>]* disabled/);
     const beratung = text({ umsaetze, rolle: "steuerberatung" });
     expect(beratung).toContain("Ist das Belegdatum der 03.12.2026");
     expect(beratung).not.toContain("<button");

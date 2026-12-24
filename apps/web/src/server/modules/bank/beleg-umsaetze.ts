@@ -1,8 +1,10 @@
-import { type BelegUmsaetze, belegUmsaetze, documentOpen, suggestDirectBooking } from "@haben/core";
+import { type BelegUmsaetze, belegUmsaetze, documentOpen, type OwnAccount, suggestDirectBooking } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { ownAccounts } from "./accounts.ts";
 import { documentPayees, ibanDecisions, payeeIbans } from "./document-payees.ts";
+import { referenzGegenbuchungen } from "./geldtransit-referenz.ts";
+import { geldtransitVorschlag } from "./geldtransit-vorschlag.ts";
 import { openItems } from "./offene-posten.ts";
 import { offeneMitBetrag } from "./transaction-list.ts";
 import { vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
@@ -44,13 +46,13 @@ export async function umsaetzeZumBeleg(eingaben: BelegEingaben): Promise<BelegUm
   const konten = new Map(own.map((konto) => [konto.id, konto]));
   const offene = (await offeneMitBetrag([open])).filter((umsatz) => {
     const konto = konten.get(umsatz.bankAccountId);
-    if (!konto || umsatz.open !== umsatz.amount) return false;
     // Vom privaten Konto bezahlt ist privat bezahlt, kein Widerspruch zur Angabe
-    if (payment !== "bank" && konto.purpose === "privat") return false;
-    return suggestDirectBooking(umsatz, konto, own)?.kind !== "geldtransit";
+    return konto && (payment === "bank" || konto.purpose !== "privat");
   });
   if (offene.length === 0) return KEINE;
+  const transit = await alsGeldtransit(offene, own);
   const vergeben = await vorschlagsverteilung(await openItems(), own)(offene);
+  // Vergleicht mit dem ganzen Umsatz: Ein Rest nach einer Teilzuordnung zählt nicht
   const { treffer, belegdatum } = belegUmsaetze(
     {
       type: "document",
@@ -62,7 +64,7 @@ export async function umsaetzeZumBeleg(eingaben: BelegEingaben): Promise<BelegUm
       partyName: eingaben.supplierName,
       partyIbans: await ibansDesLieferanten(id, eingaben.supplierContactId),
     },
-    offene.filter((umsatz) => !vergeben.get(umsatz.id)?.length),
+    offene.filter((umsatz) => !transit.has(umsatz.id) && !vergeben.get(umsatz.id)?.length),
     payment,
   );
   return {
@@ -79,6 +81,43 @@ export async function umsaetzeZumBeleg(eingaben: BelegEingaben): Promise<BelegUm
       },
     })),
   };
+}
+
+/** Für die Steuerberatung: Sie ändert nichts im Formular, deshalb zählt nur der gespeicherte Beleg, nie ein Betrag aus der Anfrage */
+export async function umsaetzeZumGespeichertenBeleg(id: string): Promise<BelegUmsaetze<UmsatzAmBeleg>> {
+  const d = schema.documents;
+  const [doc] = await db
+    .select({
+      supplierName: d.supplierName,
+      supplierContactId: d.supplierContactId,
+      invoiceNumber: d.invoiceNumber,
+      documentDate: d.documentDate,
+      dueDate: d.dueDate,
+      gross: d.gross,
+      payment: d.payment,
+      currency: d.currency,
+    })
+    .from(d)
+    .where(eq(d.id, id));
+  const { documentDate } = doc ?? {};
+  // Fremdwährung wie im Formular: Sie kommt mit Kursdifferenz an
+  if (!doc || !documentDate || doc.currency !== "EUR") return KEINE;
+  return umsaetzeZumBeleg({ ...doc, id, documentDate });
+}
+
+/**
+ * Was der Bankabgleich als Geldtransit vorschlägt. Nach der Gegenbuchung sucht `geldtransitVorschlag` je Umsatz, deshalb nur,
+ * wo der Vorschlag von ihr abhängt: Ein Einkauf mit PayPal ist ohne sie eine Zahlung, zu der ein Beleg fehlt.
+ */
+async function alsGeldtransit(umsaetze: Awaited<ReturnType<typeof offeneMitBetrag>>, own: OwnAccount[]): Promise<Set<string>> {
+  const ids = new Set((await referenzGegenbuchungen(umsaetze, own)).keys());
+  for (const umsatz of umsaetze) {
+    const konto = own.find((k) => k.id === umsatz.bankAccountId);
+    const direkt = konto && suggestDirectBooking(umsatz, konto, own);
+    if (ids.has(umsatz.id) || direkt?.kind !== "geldtransit") continue;
+    if (!direkt.requiresCounterpart || (await geldtransitVorschlag(umsatz, konto!, own)).direct) ids.add(umsatz.id);
+  }
+  return ids;
 }
 
 /** Wie im Bankabgleich (`payeeIbans`), mit dem Kontakt aus dem Formular statt dem gespeicherten */

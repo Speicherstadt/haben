@@ -31,19 +31,19 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     giro = await konto("Girokonto", "DE02120300000000202051");
   });
 
-  async function konto(name: string, iban: string, purpose = "geschaeft") {
-    const [row] = await sql`insert into bank_accounts (name, iban, purpose) values (${name}, ${iban}, ${purpose}) returning id`;
+  async function konto(name: string, iban: string | null, purpose = "geschaeft", provider: string | null = null) {
+    const [row] = await sql`insert into bank_accounts (name, iban, purpose, provider) values (${name}, ${iban}, ${purpose}, ${provider}) returning id`;
     return String(row!.id);
   }
 
-  type Umsatz = { am?: string; betrag?: number; name?: string; zweck?: string; iban?: string | null; auf?: string };
-  async function umsatz({ am = "2026-12-05", betrag = -8560, name = "Kartenzahlung Marktplatz", zweck = "", iban = null, auf = giro }: Umsatz = {}) {
+  type Umsatz = { am?: string; betrag?: number; name?: string; zweck?: string; iban?: string | null; auf?: string; referenz?: string };
+  async function umsatz({ am = "2026-12-05", betrag = -8560, name = "Kartenzahlung Marktplatz", zweck = "", iban = null, auf = giro, referenz }: Umsatz = {}) {
     const schluessel = crypto.randomUUID();
     const [quelle] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
       values (${auf}, 'a.csv', ${schluessel.replaceAll("-", "").repeat(2)}, 'swan', 1, 0) returning id`;
     const [row] =
-      await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, counterparty_iban, purpose, dedup_hash)
-      values (${auf}, ${quelle!.id}, ${am}, ${betrag}, ${name}, ${iban}, ${zweck}, ${schluessel}) returning id`;
+      await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, counterparty_iban, purpose, dedup_hash, end_to_end_id)
+      values (${auf}, ${quelle!.id}, ${am}, ${betrag}, ${name}, ${iban}, ${zweck}, ${schluessel}, ${referenz ?? null}) returning id`;
     return String(row!.id);
   }
 
@@ -135,6 +135,51 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     await konto("Tagesgeld", tagesgeld);
     await umsatz({ name: "Testfirma", iban: tagesgeld });
     expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("lässt einen teilweise zugeordneten Umsatz weg, auch wenn sein Rest genau passt", async () => {
+    const id = await beleg();
+    const gebucht = await beleg({ nummer: "F-1999", buchen: true });
+    const teilweise = await umsatz({ betrag: -17120 });
+    await bank.allocate(actor, { kind: "document", transactionId: teilweise, documentId: gebucht, amount: -8560 });
+    expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("lässt eine mögliche und eine bestätigte Dublette weg", async () => {
+    const id = await beleg();
+    const original = await umsatz();
+    const doppelt = await umsatz();
+    const [verdacht] = await sql`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${doppelt}, ${original}) returning id`;
+    expect(await gefunden(id)).toEqual([original]);
+    await bank.decideDuplicate(actor, { id: String(verdacht!.id), decision: "duplicate", requestId: crypto.randomUUID() });
+    expect(await gefunden(id)).toEqual([original]);
+  });
+
+  it("zeigt den Einkauf mit PayPal, solange es keine Gegenbuchung gibt, wie der Bankabgleich", async () => {
+    const id = await beleg();
+    const paypal = await konto("PayPal", null, "zahlungsdienstleister", "paypal");
+    const einkauf = await umsatz({ name: "PayPal Europe S.a.r.l. et Cie S.C.A" });
+    expect(await gefunden(id)).toEqual([einkauf]);
+    await umsatz({ betrag: 8560, name: "Bankgutschrift", auf: paypal });
+    expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("lässt Geldtransit über die gemeinsame Referenz weg (#1949)", async () => {
+    const id = await beleg();
+    const paypal = await konto("PayPal", null, "zahlungsdienstleister", "paypal");
+    const referenz = "1049876543210";
+    await umsatz({ name: "PayPal Europe S.a.r.l. et Cie S.C.A", referenz });
+    await umsatz({ betrag: 8560, name: "Bankgutschrift", auf: paypal, referenz });
+    expect(await gefunden(id, { gross: -8560 })).toEqual([]);
+  });
+
+  it("nimmt für die Steuerberatung nur den gespeicherten Beleg", async () => {
+    const id = await beleg({ datum: "2023-12-03" });
+    const zahlung = await umsatz();
+    expect(await bank.umsaetzeZumGespeichertenBeleg(id)).toMatchObject({ belegdatum: "2026-12-03", treffer: [{ umsatz: { id: zahlung } }] });
+    await sql`update documents set currency = 'USD', exchange_rate = '1.1' where id = ${id}`;
+    expect((await bank.umsaetzeZumGespeichertenBeleg(id)).treffer).toEqual([]);
+    expect((await bank.umsaetzeZumGespeichertenBeleg(crypto.randomUUID())).treffer).toEqual([]);
   });
 
   it("zeigt bei privat bezahlten Belegen keinen Umsatz des privaten Kontos", async () => {

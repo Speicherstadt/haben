@@ -17,7 +17,7 @@ type Treffer = Umsaetze["treffer"][number];
 type Eingaben = Parameters<typeof getBelegUmsaetze>[0]["data"];
 
 export function BelegUmsaetze({ f, data }: { f: DocumentFormState; data: Detail }) {
-  const umsaetze = useUmsaetze(umsatzEingaben(f, data));
+  const { stand, veraltet } = useUmsaetze(umsatzEingaben(f, data));
   // Am ungebuchten Beleg sind die Felder nur für die Steuerberatung schreibgeschützt; die Bank sieht sie nicht
   const rolle = f.readOnly ? "steuerberatung" : "inhaber";
   const uebernehmen = (datum: string) => {
@@ -27,13 +27,14 @@ export function BelegUmsaetze({ f, data }: { f: DocumentFormState; data: Detail 
   };
   return (
     // Die Live-Region steht immer da: Sie sagt nur an, was sich danach in ihr ändert
-    <div className="beleg-umsaetze" aria-live="polite">
-      {umsaetze && umsaetze.treffer.length > 0 && (
+    <div className={veraltet ? "beleg-umsaetze veraltet" : "beleg-umsaetze"} aria-live="polite" aria-busy={veraltet || undefined}>
+      {stand && stand.umsaetze.treffer.length > 0 && (
         <UmsatzHinweis
-          umsaetze={umsaetze}
-          payment={f.payment}
-          documentDate={f.documentDate}
+          umsaetze={stand.umsaetze}
+          payment={stand.eingaben.payment}
+          documentDate={stand.eingaben.documentDate}
           rolle={rolle}
+          gesperrt={veraltet}
           onUebernehmen={f.fieldsDisabled ? undefined : uebernehmen}
         />
       )}
@@ -59,10 +60,20 @@ export function umsatzEingaben(f: DocumentFormState, data: Detail): Eingaben | n
   };
 }
 
-/** Fragt beim Öffnen sofort, danach kurz nach der letzten Eingabe; ein Fehler blendet den Hinweis nur aus */
-function useUmsaetze(eingaben: Eingaben | null): Umsaetze | null {
+/** Die Umsätze mit den Eingaben, für die sie gelten */
+interface Stand {
+  schluessel: string;
+  eingaben: Eingaben;
+  umsaetze: Umsaetze;
+}
+
+/**
+ * Fragt beim Öffnen sofort, danach kurz nach der letzten Eingabe; ein Fehler blendet den Hinweis nur aus. Bis zur Antwort bleibt
+ * der vorige Stand als `veraltet` stehen, sonst spränge das Formular beim Tippen
+ */
+function useUmsaetze(eingaben: Eingaben | null): { stand: Stand | null; veraltet: boolean } {
   const laden = useServerFn(getBelegUmsaetze);
-  const [stand, setStand] = useState<{ schluessel: string; umsaetze: Umsaetze } | null>(null);
+  const [stand, setStand] = useState<Stand | null>(null);
   const schluessel = eingaben && JSON.stringify(eingaben);
   const gefragt = useRef(false);
   useEffect(() => {
@@ -70,10 +81,11 @@ function useUmsaetze(eingaben: Eingaben | null): Umsaetze | null {
     const wartezeit = gefragt.current ? 400 : 0;
     // let: ob diese Anfrage noch die letzte ist, wenn die Antwort kommt
     let gilt = true;
-    const setze = (umsaetze: Umsaetze) => gilt && setStand({ schluessel, umsaetze });
+    const gefragte = JSON.parse(schluessel) as Eingaben;
+    const setze = (umsaetze: Umsaetze) => gilt && setStand({ schluessel, eingaben: gefragte, umsaetze });
     const warten = setTimeout(() => {
       gefragt.current = true;
-      laden({ data: JSON.parse(schluessel) as Eingaben })
+      laden({ data: gefragte })
         .then(setze)
         .catch(() => setze({ treffer: [], belegdatum: null }));
     }, wartezeit);
@@ -82,8 +94,8 @@ function useUmsaetze(eingaben: Eingaben | null): Umsaetze | null {
       clearTimeout(warten);
     };
   }, [laden, schluessel]);
-  // Ein Treffer zu anderen Eingaben wäre falsch, bis die Antwort da ist
-  return stand?.schluessel === schluessel ? stand!.umsaetze : null;
+  if (!schluessel || !stand) return { stand: null, veraltet: false };
+  return { stand, veraltet: stand.schluessel !== schluessel };
 }
 
 export function UmsatzHinweis({
@@ -91,12 +103,15 @@ export function UmsatzHinweis({
   payment,
   documentDate,
   rolle,
+  gesperrt = false,
   onUebernehmen,
 }: {
   umsaetze: Umsaetze;
   payment: DocumentFormState["payment"];
   documentDate: string;
   rolle: string;
+  /** Solange neu gesucht wird, gilt die Frage nach dem Jahr womöglich nicht mehr */
+  gesperrt?: boolean;
   onUebernehmen?: ((datum: string) => void) | undefined;
 }) {
   const einer = treffer.length === 1;
@@ -129,7 +144,7 @@ export function UmsatzHinweis({
           {onUebernehmen && (
             <>
               {" "}
-              <button type="button" className="link-button" onClick={() => onUebernehmen(belegdatum)}>
+              <button type="button" className="link-button" disabled={gesperrt} onClick={() => onUebernehmen(belegdatum)}>
                 übernehmen
               </button>
             </>
