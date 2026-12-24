@@ -247,6 +247,26 @@ test("Storno und Korrektur zeigen das PDF", async () => {
   }
 });
 
+test("Zwei offene Karten: ausgeblendet bleibt ausgeblendet, auch wenn die erste Karte schließt", async () => {
+  await imPostfachAblegen("FA-10");
+  await gehe(page, "/rechnungen");
+  await page.getByRole("button", { name: "Ausgangsrechnung hochladen" }).click();
+  await page.locator("input[type=file]").setInputFiles({ name: "FA-11.pdf", mimeType: "application/pdf", buffer: await fremdesPdf(page, "FA-11") });
+  await expect(spalte()).toContainText("FA-11.pdf");
+  await page.getByRole("region", { name: "Zu übernehmen" }).getByRole("button", { name: "Übernehmen FA-10" }).click();
+  const zweite = page.locator("section.form-card").filter({ hasNot: page.locator("input[type=file]") });
+  await expect(zweite.getByRole("button", { name: "Vorschau", exact: true })).toBeVisible();
+  await spalte().getByRole("button", { name: "Ausblenden" }).click();
+  await expect(spalte()).toHaveCount(0);
+  const erste = page.locator("section.form-card").filter({ has: page.locator("input[type=file]") });
+  await erste.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(erste).toHaveCount(0);
+  // Die zweite Karte rückt auf den ersten Platz: Erst wenn das gezeichnet ist, sagt die leere Spalte etwas aus
+  await page.waitForTimeout(500);
+  await expect(spalte()).toHaveCount(0);
+  await expect(zweite.getByRole("button", { name: "Vorschau", exact: true })).toBeVisible();
+});
+
 test("Keine Seitenfehler im ganzen Durchlauf", () => {
   expect(pageErrors).toEqual([]);
 });
