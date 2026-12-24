@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { formatEuro, type ReverseChargeIn } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -13,14 +13,14 @@ import { Icon } from "../Icon.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
-import { type JournalErgebnis, type JournalVorschau, JournalZahlen, type RcFall, RcFaelleTabelle } from "./BhbJournalVorschau.tsx";
+import { type JournalErgebnis, type JournalVorschau, JournalZahlen, RcFaelleTabelle } from "./BhbJournalVorschau.tsx";
 
 type MigrationData = Awaited<ReturnType<typeof getMigration>>;
 type ImportRow = NonNullable<MigrationData["bbImport"]>;
 type Preview = Awaited<ReturnType<typeof previewBuchhaltungsbutlerImport>>;
 type Result = Awaited<ReturnType<typeof importBuchhaltungsbutler>>;
 
-function formData(files: File[], journal?: { faelle: Record<string, RcFall>; pruefwert: string | null }) {
+function formData(files: File[], journal?: { faelle: Record<string, ReverseChargeIn>; pruefwert: string | null }) {
   const data = new FormData();
   for (const file of files) data.append("files", file);
   if (journal) data.append("journal", JSON.stringify(journal));
@@ -33,7 +33,7 @@ function useJournal(files: File[]) {
   const action = useAction();
   const [buchen, setBuchen] = useState(false);
   const [vorschau, setVorschau] = useState<JournalVorschau | null>(null);
-  const [faelle, setFaelle] = useState<Record<string, RcFall>>({});
+  const [faelle, setFaelle] = useState<Record<string, ReverseChargeIn>>({});
   // Die Zahlen gelten nur für die Auswahl, mit der sie gerechnet sind
   const [veraltet, setVeraltet] = useState(false);
 
@@ -54,7 +54,7 @@ function useJournal(files: File[]) {
     setBuchen(true);
     void rechne();
   }
-  function setFall(id: string, fall: RcFall) {
+  function setFall(id: string, fall: ReverseChargeIn) {
     setFaelle((alt) => ({ ...alt, [id]: fall }));
     setVeraltet(true);
   }
@@ -250,8 +250,8 @@ function Rueckfrage(props: { open: boolean; preview: Preview | null; ergebnis: J
       <p>Die Originalexporte, Belege und PDFs werden unveränderlich archiviert. Bereits vorhandene Dateien und Belege werden übersprungen.</p>
       {ergebnis && (
         <p>
-          Die Buchungen werden festgeschrieben. Löschen oder ändern lassen sie sich danach nicht mehr, auch deine Auswahl EU oder Drittland nicht; ein neuer
-          Import mit anderer Auswahl wird abgelehnt.
+          Die Buchungen werden festgeschrieben. Löschen oder ändern lassen sie sich danach nicht mehr, auch der Fall des § 13b steht dann fest; ein neuer Import mit
+          anderer Auswahl wird abgelehnt.
         </p>
       )}
     </ConfirmDialog>

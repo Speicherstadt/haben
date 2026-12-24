@@ -54,7 +54,13 @@ Mit dem Haken **Auch ins Journal buchen** zeigt Haben, bevor etwas geschrieben w
 
 Vergleiche die Zahlen mit den Auswertungen in BuchhaltungsButler. Danach legt **Archivieren und buchen** die Belege ins Archiv und die Buchungen ins [Journal](buchhaltung.md#die-seite-buchungen); jede Buchung mit Beleg verlinkt ihr Original.
 
-**Rechnungen aus dem Ausland ([§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger)):** Für jede wählst du **EU** (Kz 46/47) oder **Drittland** (Kz 84/85). Haben schlägt den Fall aus dem Steuerschlüssel vor (506 und 507 EU, 511 und 512 Drittland). Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Es zählt, wo der Anbieter sitzt, der die Rechnung geschrieben hat. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du mit **Zahlen berechnen** neu.
+**Rechnungen, für die du die Steuer schuldest ([§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger)):** Für jede wählst du den Fall:
+
+- **EU-Dienstleistung** (Kz 46/47): Der Anbieter sitzt in einem anderen EU-Land, etwa bei Software oder Werbung.
+- **Drittland** (Kz 84/85): Der Anbieter sitzt außerhalb der EU, oder er liefert aus dem EU-Ausland Ware und baut sie hier ein.
+- **Bau und andere Fälle** (Kz 84/85): Der Anbieter sitzt in Deutschland, etwa bei Bauleistungen oder Gebäudereinigung.
+
+Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn über die Buchungsnummer mit der Rechnung. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du mit **Zahlen berechnen** neu.
 
 **Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Ein neuer Import mit anderer Auswahl wird abgelehnt.
 
@@ -67,7 +73,7 @@ Haben bucht nichts und nennt den Grund, wenn
 - bei **Ist-Versteuerung** Umsätze über Debitorenkonten laufen: Der Export sagt nicht, welche Zahlung zu welchem Umsatz gehört, und in der Voranmeldung fehlte der Umsatz,
 - eine Buchung in ein abgeschlossenes Jahr oder einen gemeldeten Monat fällt,
 - du laut Firmendaten Kleinunternehmer bist, der Export aber Umsatz- oder Vorsteuer bucht,
-- ein Steuerschlüssel nicht eindeutig ist oder einen § 13b-Fall mit anderen Kennzahlen meint, etwa Bauleistungen.
+- ein Steuerschlüssel nicht eindeutig ist oder ein Grundstücksgeschäft meint (521 und 522, Kz 73/74).
 
 Den Haken setzen kann, wer in Haben buchen darf (Rolle Inhaber).
 

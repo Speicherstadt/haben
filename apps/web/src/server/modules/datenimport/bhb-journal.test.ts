@@ -83,8 +83,8 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: archivieren und buchen (P
         { jahr: 2025, ergebnis: 34_000 },
       ],
       umsatzsteuer: [
-        { jahr: 2024, umsatz19: 100_000, umsatzsteuer: 19_000, eu: 0, drittland: 20_000, drittlandSteuer: 3_800, vorsteuer: 5_700, zahllast: 17_100 },
-        { jahr: 2025, umsatz19: 50_000, umsatzsteuer: 9_500, eu: 10_000, euSteuer: 1_900, drittland: 6_000, drittlandSteuer: 1_140, zahllast: 9_500 },
+        { jahr: 2024, umsatz19: 100_000, umsatzsteuer: 19_000, kz46: 0, kz84: 20_000, kz85: 3_800, vorsteuer: 5_700, zahllast: 17_100 },
+        { jahr: 2025, umsatz19: 50_000, umsatzsteuer: 9_500, kz46: 10_000, kz47: 1_900, kz84: 6_000, kz85: 1_140, zahllast: 9_500 },
       ],
     });
     for (const j of ergebnis!.jahre) expect(j.aktiva).toBe(j.passiva);
@@ -134,7 +134,7 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: archivieren und buchen (P
     const alt = (await bhb.bhbJournalVorschau(actor, parts, {})).ergebnis!;
     const faelle = { "2025/7": "eu" } as const;
     const neu = (await bhb.bhbJournalVorschau(actor, parts, faelle)).ergebnis!;
-    expect(neu.umsatzsteuer[1]).toMatchObject({ eu: 16_000, euSteuer: 3_040, drittland: 0, drittlandSteuer: 0, zahllast: 9_500 });
+    expect(neu.umsatzsteuer[1]).toMatchObject({ kz46: 16_000, kz47: 3_040, kz84: 0, kz85: 0, zahllast: 9_500 });
     const vorher = await anzahl();
     const andereDatei = bhbExport("SKR03", bhbZeilen("SKR03").slice(0, -1));
     await expect(bhb.bhbImportMitJournal(actor, parts, { faelle, pruefwert: alt.pruefwert })).rejects.toThrow(/seit der Vorschau geändert/);
@@ -150,6 +150,17 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: archivieren und buchen (P
     expect(rc.find((b) => b.externalId === "2025/7")).toMatchObject({ vorschlag: "drittland", fall: "eu", gebucht: true });
     expect(ergebnis).toMatchObject({ neu: 0, vorhanden: 7 });
     await expect(bhb.bhbJournalVorschau(actor, parts, { "2025/7": "drittland" })).rejects.toThrow(/2025\/7 ist verändert/);
+  });
+
+  it("Bauleistung im Inland: wählbar, in Kz 84/85 mit eigenem Schlüssel, und beim zweiten Lauf als gebucht erkannt", async () => {
+    await firma();
+    const parts = bhbExport("SKR03", [{ nr: 1, datum: "2025-05-20", betrag: "1000,00", gegen: "4964", bu: "94", gegenpartei: "Baubetrieb" }]);
+    expect((await bhb.bhbJournalVorschau(actor, parts, {})).ergebnis).toBeNull();
+    const { journal } = await importieren(parts, { "2025/1": "bau" });
+    expect(journal.umsatzsteuer).toMatchObject([{ kz46: 0, kz84: 100_000, kz85: 19_000, zahllast: 0 }]);
+    expect(await sql`select distinct tax_code from journal_lines where tax_code is not null`).toEqual([{ tax_code: "RC13bInland" }]);
+    expect(await bhb.bhbJournalVorschau(actor, parts, {})).toMatchObject({ rc: [{ fall: "bau", gebucht: true }], ergebnis: { neu: 0, vorhanden: 1 } });
+    expect(await befehlszeile(parts, "BuchhaltungsButler", ["94=bau"])).toMatchObject({ created: 0, duplicates: 1 });
   });
 
   it("ohne Vorschlag muss eine Person den Fall wählen", async () => {

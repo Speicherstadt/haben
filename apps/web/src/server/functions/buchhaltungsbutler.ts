@@ -1,3 +1,4 @@
+import { REVERSE_CHARGE_IN, type ReverseChargeIn } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { geprueft, UserError } from "../errors.ts";
@@ -6,7 +7,7 @@ import { bbSummary, MAX_BB_EXPORT_SIZE, previewBbExport, startBuchhaltungsbutler
 import { bhbImportMitJournal, bhbJournalVorschau } from "../modules/datenimport/index.ts";
 import { type FormDatei, formDateien, readOneByOne } from "../teil-upload.ts";
 
-const faelleSchema = z.record(z.string().max(200), z.enum(["eu", "drittland"]));
+const faelleSchema = z.record(z.string().max(200), z.enum(Object.keys(REVERSE_CHARGE_IN) as ReverseChargeIn[]));
 
 /** Was im Formular neben den Dateien steht: Fälle des § 13b je Buchung und, beim Buchen, der Prüfwert der bestätigten Vorschau */
 const journalSchema = z.object({ faelle: faelleSchema, pruefwert: z.string().max(200).nullable() });

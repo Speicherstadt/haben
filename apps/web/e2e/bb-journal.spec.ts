@@ -29,13 +29,14 @@ test("BuchhaltungsButler: Export buchen, § 13b ändern, Beleg und Jahresergebni
   await card.getByLabel("Auch ins Journal buchen").check();
   const faelle = card.getByRole("table", { name: "Fälle nach § 13b" });
   await expect(faelle.getByRole("row")).toHaveCount(5, { timeout: 30_000 });
+  await expect(faelle.getByRole("row", { name: /^2025\/8 .*Sprachdienst Beispiel/ })).toBeVisible();
   await expect(card.getByText("Bei einer Rechnung gibt es keinen Vorschlag.", { exact: false })).toBeVisible();
   await expect(card.getByRole("button", { name: "Archivieren und buchen" })).toHaveCount(0);
-  await pickOption(faelle.getByRole("combobox", { name: "Fall für Buchung 2025/8" }), "EU (Kz 46/47)");
+  await pickOption(faelle.getByRole("combobox", { name: "Fall für Buchung 2025/8" }), "EU-Dienstleistung (Kz 46/47)");
   // Der Vorschlag aus Schlüssel 511 stimmt nicht: Der Anbieter sitzt in Irland
   const irland = faelle.getByRole("combobox", { name: "Fall für Buchung 2025/7" });
   await expect(irland).toContainText("Drittland");
-  await pickOption(irland, "EU (Kz 46/47)");
+  await pickOption(irland, "EU-Dienstleistung (Kz 46/47)");
   await card.getByRole("button", { name: "Zahlen berechnen" }).click();
 
   const jahre = card.getByRole("table", { name: "Ergebnis je Geschäftsjahr" });
@@ -70,7 +71,7 @@ test("BuchhaltungsButler: Export buchen, § 13b ändern, Beleg und Jahresergebni
   await expect(card.getByRole("button", { name: "Diese Daten importieren" })).toHaveCount(0);
   await card.getByLabel("Auch ins Journal buchen").check();
   await expect(card.getByText(/Alle Buchungen stehen schon im Journal/)).toBeVisible({ timeout: 30_000 });
-  await expect(faelle.getByText("EU (Kz 46/47), gebucht")).toHaveCount(3);
+  await expect(faelle.getByText("EU-Dienstleistung (Kz 46/47), gebucht")).toHaveCount(3);
 
   await gehe(page, "/buchungen?jahr=2025&monat=3");
   const buchung = page.getByRole("row", { name: /Buchung 7/ }).first();

@@ -1,14 +1,12 @@
+import type { ReverseChargeIn } from "@haben/core";
 import { datevInfo } from "./buchhaltungsbutler/datev-info.ts";
 import type { DatevBooking } from "./datev.ts";
 
 /*
- * Fall des § 13b UStG hinter einer Buchung des DATEV-Stapels. Schlüssel 506/507, 511/512 und die Automatikkonten legen ihn
- * nahe (DATEV, Steuerschlüssel-Tabelle SKR03/SKR04, Dok.-Nr. 0907055, Fassung 2023), sicher ist er nicht: In echten Stapeln
- * steht ein irischer Anbieter unter 511. Deshalb ist er ein Vorschlag, den eine Person ändern kann.
+ * Fall des § 13b UStG hinter einer Buchung des DATEV-Stapels, aus dem Steuerschlüssel (DATEV, Steuerschlüssel-Tabelle
+ * SKR03/SKR04, Dok.-Nr. 0907049, Fassung 2023) oder dem Automatikkonto. Sicher ist er nicht: In echten Stapeln steht ein
+ * irischer Anbieter unter 511. Deshalb ist er ein Vorschlag, den eine Person ändern kann.
  */
-
-/** § 13b als Leistungsempfänger: Leistung eines Unternehmers aus dem übrigen EU-Gebiet (Kz 46/47) oder ein anderer Fall (Kz 84/85) */
-export type DatevRcFall = "eu" | "drittland";
 
 /** Eine Buchung nach § 13b mit dem, woran man den Fall erkennt */
 export interface DatevRcBuchung {
@@ -19,18 +17,42 @@ export interface DatevRcBuchung {
   text: string;
   /** Steuerschlüssel, oder das Automatikkonto, wenn die Buchung keinen trägt */
   womit: { art: "schluessel" | "konto"; wert: string };
-  vorschlag: DatevRcFall | null;
+  vorschlag: ReverseChargeIn | null;
   /** Fall, mit dem gebucht wird: angegeben, sonst der Vorschlag */
-  fall: DatevRcFall | null;
+  fall: ReverseChargeIn | null;
 }
 
-/** 94 und 91 gelten für jeden Tatbestand, 501/502 lassen den Fall offen */
-const OHNE_FALL = new Set(["94", "91", "501", "502"]);
+/** 94 und 91 gelten für jeden Tatbestand; zusammen mit „Sachverhalt L+L“ nennt der Stapel ihn doch */
+const ALLE_FAELLE = new Set(["94", "91"]);
 
-const FALL_JE_SCHLUESSEL: Record<string, DatevRcFall> = { "506": "eu", "507": "eu", "511": "drittland", "512": "drittland" };
+/**
+ * Je Schlüssel mit 19 % und mit 7 %. 526/527 steht für Bauleistungen; die übrigen ohne eigenen Fall in Haben gehen wie sie
+ * in Kz 84/85 (USt 1 A) und bekommen deren Code. 501/502 lassen den Fall offen.
+ */
+const FALL_JE_SCHLUESSEL: Record<string, ReverseChargeIn> = {
+  "506": "eu",
+  "507": "eu",
+  "511": "drittland",
+  "512": "drittland",
+  ...Object.fromEntries(
+    ["516", "526", "531", "536", "541", "546", "551", "556", "561", "566", "571"].flatMap((k) => [k, String(Number(k) + 1)]).map((k) => [k, "bau"]),
+  ),
+};
 
-/** „Leistungen eines im Ausland ansässigen Unternehmers“ mit 19 %, im SKR03 und im SKR04 */
-const FALL_JE_KONTO: Record<string, DatevRcFall> = { "3125": "drittland", "5925": "drittland" };
+/** Nr. 3, Umsätze nach dem Grunderwerbsteuergesetz: Kz 73/74, die Haben nicht bucht */
+const GRUNDSTUECK = new Set(["521", "522"]);
+
+/**
+ * Konten mit 7 und 19 % nach ihrer Bezeichnung (DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026, Art.-Nr. 11174 und
+ * 11175): Bauleistungen eines im Inland, sonstige Leistungen eines im anderen EU-Land, Leistungen eines im Ausland
+ * ansässigen Unternehmers. 3151 und 5951 (Skonti) nennen keinen Fall.
+ */
+const KONTEN: Record<ReverseChargeIn, string> = {
+  bau: "3110 3120 3121 5910 5920 5921",
+  eu: "3113 3123 5913 5923",
+  drittland: "3115 3125 3126 5915 5925 5926",
+};
+const FALL_JE_KONTO = new Map(Object.entries(KONTEN).flatMap(([fall, konten]) => konten.split(" ").map((k) => [k, fall as ReverseChargeIn] as const)));
 
 /**
  * „Sachverhalt L+L“ 7 = sonstige Leistung eines EU-Unternehmers. BuchhaltungsButler nennt damit den Fall neben 94/91. Die
@@ -47,7 +69,7 @@ const steuerschluesselVon = (b: DatevBooking) => {
 
 export function datevRcBuchung(b: DatevBooking, externalId: string, konto: string): Omit<DatevRcBuchung, "fall"> {
   const key = steuerschluesselVon(b);
-  const sachverhaltEu = OHNE_FALL.has(key) && !key.startsWith("50") && (b.raw["Sachverhalt L+L"] ?? "").trim() === SACHVERHALT_EU;
+  const sachverhaltEu = ALLE_FAELLE.has(key) && (b.raw["Sachverhalt L+L"] ?? "").trim() === SACHVERHALT_EU;
   return {
     externalId,
     date: b.date,
@@ -55,14 +77,9 @@ export function datevRcBuchung(b: DatevBooking, externalId: string, konto: strin
     gegenpartei: datevInfo(b.raw).Gegenpartei?.trim() ?? "",
     text: b.text.trim(),
     womit: key ? { art: "schluessel", wert: key } : { art: "konto", wert: konto },
-    vorschlag: (key ? (sachverhaltEu ? "eu" : FALL_JE_SCHLUESSEL[key]) : FALL_JE_KONTO[konto]) ?? null,
+    vorschlag: (key ? (sachverhaltEu ? "eu" : FALL_JE_SCHLUESSEL[key]) : FALL_JE_KONTO.get(konto)) ?? null,
   };
 }
 
-/**
- * Lässt sich der Tatbestand als „eu“ oder „drittland“ buchen? Die übrigen Schlüssel (516 bis 572, etwa Umsätze nach dem
- * Grunderwerbsteuergesetz mit Kz 73/74) meinen andere Tatbestände; mit einem der beiden Fälle stünden sie in der falschen Kennzahl.
- */
-export function rcFallMoeglich({ womit }: Pick<DatevRcBuchung, "womit">): boolean {
-  return womit.art === "konto" || OHNE_FALL.has(womit.wert) || womit.wert in FALL_JE_SCHLUESSEL;
-}
+/** Umsätze nach dem Grunderwerbsteuergesetz: Mit jedem Fall, den Haben bucht, stünden sie in der falschen Kennzahl */
+export const rcGrundstueck = ({ womit }: Pick<DatevRcBuchung, "womit">): boolean => womit.art === "schluessel" && GRUNDSTUECK.has(womit.wert);

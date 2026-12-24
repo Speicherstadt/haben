@@ -41,7 +41,15 @@ bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_202
 
 - Ein Stapel je Geschäftsjahr, in Reihenfolge der Jahre, oder ein Stapel aus BuchhaltungsButler [über mehrere Jahre](buchhaltungsbutler.md#mehrere-jahre-in-einem-export); der Prüflauf nennt die Buchungen je Jahr (`entriesPerYear`). Den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) ins Folgejahr rechnet Haben aus dem Journal. Saldenvorträge (9000 bis 9009) im Stapel lehnt der Befehl ab; die Bestände zu Beginn des ersten Jahres bucht in GmbH und UG die Eröffnungsbuchung.
 - `--kontenrahmen` nur, wenn der Stapel keinen nennt; beim Anwenden muss er zu den Firmendaten passen.
-- **[§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger):** Aus dem Stapel schlägt Haben vor, ob eine Leistung aus dem EU-Ausland (Kz 46/47, `eu`) oder ein anderer Fall (Kz 84/85, `drittland`) vorliegt: 506 und 507 gelten als `eu`, 511, 512 und das Automatikkonto 3125 (SKR04 5925) als `drittland`, 91 und 94 mit „Sachverhalt L+L“ 7 als `eu`. Der Prüflauf nennt den Fall je Buchung (`reverseCharge`); vergleiche ihn mit den Rechnungen. `--rc` ändert ihn je Steuerschlüssel (`511=eu`), je Automatikkonto (`konto:3125=eu`) oder je Buchung (`2026/402=eu`, Jahr und Buchungsnummer); die Buchung geht vor. Gibt es keinen Vorschlag, etwa bei 501, ist `--rc` nötig. Schlüssel für § 13b-Fälle mit anderen Kennzahlen, etwa 521, lehnt der Befehl auch mit `--rc` ab.
+- **[§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger):** Haben schlägt den Fall aus dem Stapel vor; vergleiche ihn mit den Rechnungen (`reverseCharge` im Prüflauf).
+
+  | Fall | Steuerschlüssel | Automatikkonto SKR03 (SKR04) |
+  | --- | --- | --- |
+  | `eu`, Dienstleistung aus der EU (Kz 46/47) | 506, 507; 91 und 94 mit „Sachverhalt L+L“ 7 | 3113, 3123 (5913, 5923) |
+  | `drittland` (Kz 84/85) | 511, 512 | 3115, 3125, 3126 (5915, 5925, 5926) |
+  | `bau`, Bauleistung und übrige Fälle (Kz 84/85) | 526, 527 und die übrigen von 516 bis 572 | 3110, 3120, 3121 (5910, 5920, 5921) |
+
+  `--rc` ändert ihn je Steuerschlüssel (`511=eu`), je Automatikkonto (`konto:3125=eu`) oder je Buchung (`2026/402=bau`, Jahr und Buchungsnummer); die Buchung geht vor. Gibt es keinen Vorschlag, etwa bei 501, ist `--rc` nötig. Grundstücksgeschäfte (521 und 522, Kz 73/74) lehnt der Befehl auch mit `--rc` ab.
 - Bei Ist-Versteuerung lehnt der Befehl Umsätze über Debitorenkonten ab: Der Stapel ordnet Zahlungen keinem Umsatz zu, in der Voranmeldung fehlte er. Auch in gemeldete Monate bucht er nichts.
 - Steht im Stapel eine Buchung mit unbekanntem oder nicht eindeutigem Steuerschlüssel, Generalumkehr, Kostenstelle, Personenkonto mit mehr als fünf Stellen, anderer Währung als Euro oder Betrag 0, übernimmt der Befehl nichts und nennt die Buchung.
 - Kennung einer Buchung ist Jahr und Buchungsnummer aus der Beleginfo, sonst die Buchungs-GUID, sonst die Zeile; ein zweiter Lauf legt nichts doppelt an. Beleginfo und Belegfelder bleiben im Importdatensatz der Buchung erhalten.

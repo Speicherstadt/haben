@@ -35,11 +35,11 @@ export interface UmsatzsteuerZahlen {
   umsatz19: Cents;
   umsatz7: Cents;
   umsatzsteuer: Cents;
-  /** § 13b als Leistungsempfänger: Kz 46/47 und 84/85 */
-  eu: Cents;
-  euSteuer: Cents;
-  drittland: Cents;
-  drittlandSteuer: Cents;
+  /** § 13b als Leistungsempfänger: 46/47 sonstige Leistungen aus der EU, 84/85 alle übrigen Fälle */
+  kz46: Cents;
+  kz47: Cents;
+  kz84: Cents;
+  kz85: Cents;
   vorsteuer: Cents;
   /** Zahllast (positiv) oder Erstattung (negativ) aus der gebuchten Steuer, ohne die Rundung der Voranmeldung */
   zahllast: Cents;
@@ -100,10 +100,10 @@ function steuerzahlen(jahr: number, quartale: readonly VatFigures[]): Umsatzsteu
     umsatz19: summe((f) => f.kz81),
     umsatz7: summe((f) => f.kz86),
     umsatzsteuer: summe((f) => f.tax81 + f.tax86),
-    eu: summe((f) => f.kz46),
-    euSteuer: summe((f) => f.kz47),
-    drittland: summe((f) => f.kz84),
-    drittlandSteuer: summe((f) => f.kz85),
+    kz46: summe((f) => f.kz46),
+    kz47: summe((f) => f.kz47),
+    kz84: summe((f) => f.kz84),
+    kz85: summe((f) => f.kz85),
     vorsteuer: summe((f) => f.kz66 + f.kz67 + f.kz61 + f.kz62),
     zahllast: summe(kz83WieGebucht),
   };

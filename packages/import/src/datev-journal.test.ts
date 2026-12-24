@@ -139,12 +139,38 @@ describe("DATEV-Buchungsstapel als Journal", () => {
     expect(kennzahlenAusJournal(kontenrahmen, "soll", zeilenOhneNull(eu))).toMatchObject({ kz46: 10_000, kz47: 1_900 });
   });
 
-  // Etwa Umsätze nach dem Grunderwerbsteuergesetz (Kz 73/74): als EU oder Drittland stünden sie in der falschen Kennzahl
-  it.each(["516", "521", "522", "526"])("lehnt Schlüssel %s für einen anderen Tatbestand des § 13b ab, auch mit Angabe", (bu) => {
+  // Nr. 3 des § 13b Abs. 2 (Umsätze nach dem Grunderwerbsteuergesetz) hat eigene Kennzahlen (Kz 73/74), die Haben nicht bucht
+  it.each(["521", "522"])("lehnt Schlüssel %s ab, auch mit Angabe", (bu) => {
     const s = stapel([{ betrag: "100,00", konto: "1200", gegen: "4964", bu, nummer: "1" }]);
     const j = datevJournal(s, { kontenrahmen: "SKR03", rc: { schluessel: { [bu]: "drittland" } } });
     expect(j.entries).toEqual([]);
-    expect(j.probleme).toEqual([expect.stringContaining(`Buchung 2025/1 (Zeile 3): Schlüssel ${bu} steht für einen anderen Tatbestand des § 13b`)]);
+    expect(j.probleme).toEqual([expect.stringMatching(new RegExp(`^Buchung 2025/1 \\(Zeile 3\\): Schlüssel ${bu} .*Grunderwerbsteuergesetz.*Kz 73/74`))]);
+  });
+
+  it.each("516 526 531 536 541 546 551 556 561 566 571".split(" "))("bucht Schlüssel %s und den ermäßigten in Kz 84/85, nicht als Drittland", (bu) => {
+    const [voll, ermaessigt] = [bu, String(Number(bu) + 1)];
+    const zeile = { betrag: "100,00", konto: "1200", gegen: "4964" };
+    const j = datevJournal(
+      stapel([
+        { ...zeile, bu: voll, nummer: "1" },
+        { ...zeile, bu: ermaessigt, nummer: "2" },
+      ]),
+      { kontenrahmen: "SKR03" },
+    );
+    expect(j.probleme).toEqual([]);
+    expect(j.rc.map((b) => b.fall)).toEqual(["bau", "bau"]);
+    expect(new Set(j.entries.flatMap((e) => e.lines.flatMap((z) => z.taxCode ?? [])))).toEqual(new Set(["RC13bInland"]));
+    expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz46: 0, kz84: 20_000, kz85: 2_600, kz67: 2_600 });
+  });
+
+  // Bezeichnungen der Konten: DATEV-Kontenrahmen SKR 03 und SKR 04, gültig für 2026 (Art.-Nr. 11174 und 11175)
+  it.each([
+    ["SKR03", "03", "1200", { "3110": "bau", "3120": "bau", "3113": "eu", "3123": "eu", "3115": "drittland", "3126": "drittland", "3151": null }],
+    ["SKR04", "04", "1800", { "5910": "bau", "5921": "bau", "5913": "eu", "5923": "eu", "5915": "drittland", "5925": "drittland", "5951": null }],
+  ] as const)("schlägt den Fall nach dem Automatikkonto vor (%s)", (kontenrahmen, skr, bank, konten) => {
+    const zeilen = Object.keys(konten).map((gegen) => ({ betrag: "100,00", konto: bank, gegen, nummer: gegen }));
+    const j = datevJournal(stapel(zeilen, skr), { kontenrahmen });
+    expect(Object.fromEntries(j.rc.map((b) => [b.womit.wert, b.vorschlag]))).toEqual(konten);
   });
 
   // Umbuchung zwischen zwei Erlöskonten mit Automatik (8400 mit 19 %, 8300 mit 7 %): DATEV teilt auf beiden Seiten ab, jede
