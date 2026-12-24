@@ -109,6 +109,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
     expect(stored.graph_auth).toBe("certificate");
     expect(stored.graph_thumbprint).toMatch(/^[0-9a-f]{64}$/);
     expect(crypto.decrypt(stored.ciphertext).toString("utf8")).toContain("BEGIN PRIVATE KEY");
+    expect(Buffer.from(stored.ciphertext).toString("utf8")).not.toContain("PRIVATE KEY");
     const audit = await auditText();
     expect(audit).not.toContain("PRIVATE KEY");
     expect(audit).toContain(stored.graph_thumbprint);
