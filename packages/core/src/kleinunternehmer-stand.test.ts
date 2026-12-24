@@ -41,6 +41,22 @@ describe("Kleinunternehmer-Stand aus dem Protokoll (#276)", () => {
     expect(kleinunternehmerImZeitraum(stand, { von, bis })).toBe(erwartet);
   });
 
+  it.each([
+    ["2025-12-01", "2025-12-31", "nein"],
+    ["2026-01-01", "2026-01-31", "ganz"],
+    ["2026-01-01", "2026-12-31", "ganz"],
+    ["2025-12-01", "2026-01-31", "teils"],
+  ] as const)("am 05.01. eingeschaltet gilt § 19 ab dem 1. Januar: %s bis %s: %s", (von, bis, erwartet) => {
+    const eingeschaltet = {
+      aenderungen: [
+        { date: "2025-03-01", value: false },
+        { date: "2026-01-05", value: true },
+      ],
+      aktuell: true,
+    };
+    expect(kleinunternehmerImZeitraum(eingeschaltet, { von, bis })).toBe(erwartet);
+  });
+
   it("liest den Stand am Ende des Monats", () => {
     expect(kleinunternehmerImMonat(stand, "2026-09-03")).toBe(true);
     expect(kleinunternehmerImMonat(stand, "2026-10-01")).toBe(false);
