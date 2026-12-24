@@ -8,6 +8,8 @@ import type { BelegEingaben } from "./beleg-umsaetze.ts";
 describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, #3876)", () => {
   let bank: typeof import("./index.ts");
   let documents: typeof import("../belege/index.ts");
+  let invoices: typeof import("../rechnungen/index.ts");
+  let kleinunternehmerStand: typeof import("../auswertungen/index.ts").kleinunternehmerStand;
   let sql: postgres.Sql;
   let giro: string;
   const actor = "test-user";
@@ -16,6 +18,8 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     sql = await setupTestDb();
     bank = await import("./index.ts");
     documents = await import("../belege/index.ts");
+    invoices = await import("../rechnungen/index.ts");
+    ({ kleinunternehmerStand } = await import("../auswertungen/index.ts"));
   }, 30_000);
 
   afterAll(async () => {
@@ -287,6 +291,27 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
     const u = await umsatz({ name: "Finanzamt Regensburg", zweck: "USt 10/2026" });
     expect((await abgleich(u)).posten[0]).toMatch(/^ustva/);
     expect(await gefunden(id)).toEqual([]);
+  });
+
+  it("zeigt die Erstattung an der Gutschrift, auch wenn eine eigene Rechnung dieselbe Nummer trägt", async () => {
+    const id = await beleg();
+    const [kunde] = await sql`insert into contacts (name, strasse, plz, ort) values ('Kunde GmbH', 'Kundenweg 2', '10115', 'Berlin') returning id`;
+    const draft = await invoices.createDraft(actor, {
+      ...{
+        contactId: String(kunde!.id),
+        issueDate: "2026-11-02",
+        serviceFrom: "2026-11-02",
+        serviceTo: null,
+        paymentTermDays: 14,
+        format: "zugferd",
+        note: "",
+      },
+      lines: [{ description: "Schulung", quantity: 1000, unit: "Psch.", unitPrice: 80_000, taxRate: 700 }],
+    });
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const eingang = await umsatz({ betrag: 8560, name: "Fachbuch Musterstadt", zweck: `Erstattung zu Rechnung ${rechnung.number}` });
+    expect((await abgleich(eingang)).posten).toEqual([`invoice:${rechnung.number}`]);
+    expect(await gefunden(id, { gross: -8560 })).toEqual([eingang]);
   });
 
   it("§ 13b: Die Steuerberatung sucht wie das Formular mit dem Netto", async () => {
