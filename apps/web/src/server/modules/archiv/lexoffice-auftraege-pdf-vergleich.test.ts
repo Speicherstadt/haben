@@ -97,7 +97,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsdokumente aus Lexware Office: Verglei
     await sql?.end();
   });
 
-  // Befund 1: introduction, remark und expirationDate stehen auf dem PDF (developers.lexware.io, Quotations Properties:
+  // introduction, remark und expirationDate stehen auf dem PDF (developers.lexware.io, Quotations Properties:
   // „An introductory text / header“, „A closing text note“, „The instant of time when the quotation will expire“)
   it.each([
     ["die Einleitung", { introduction: "Neues Angebot nach unserem Telefonat:" }],
@@ -115,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsdokumente aus Lexware Office: Verglei
     ]);
   });
 
-  // Befund 2: docs/lexoffice.md schickt nach dem Abruf über die API zum Skript („Bei Umzug per API: Buchungen ohne Beleg
+  // docs/lexoffice.md schickt nach dem Abruf über die API zum Skript („Bei Umzug per API: Buchungen ohne Beleg
   // mit dem Skript nachgeholt“) und verspricht: „Ein neuer Abruf oder eine neue Sicherung … versucht ein fehlendes PDF noch einmal“
   it("holt das fehlende PDF aus der Sicherung nach, wenn das unveränderte Angebot zuvor über die API archiviert wurde", async () => {
     expect((await lauf(api(false))).lexofficeOrders).toMatchObject({ imported: 1, withoutPdf: 1 });
