@@ -154,6 +154,48 @@ describe("neu --quadlets", () => {
   });
 });
 
+describe("Der gemeinsame Caddy", () => {
+  const andereBasis = (...args: string[]) => t.lauf(...args, "--basis", join(t.dir, "zweite"));
+
+  it("bleibt bei seiner Basis, eine zweite Basis braucht --eigener-proxy", async () => {
+    await neu();
+    const vorher = t.unit("haben-proxy-caddy");
+    t.aufrufe.length = 0;
+    const zweite = ["neu", "firma2", "firma2.example.de", "--quadlets", "--version", "9.0.0"];
+    const r = await andereBasis(...zweite);
+    expect(t.unit("haben-proxy-caddy")).toBe(vorher);
+    expect(t.aufrufe).not.toContain("systemctl --user restart haben-proxy-caddy");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("--eigener-proxy");
+    expect(t.dateien().filter((d) => d.includes("firma2"))).toEqual([]);
+    expect((await andereBasis(...zweite, "--nicht-starten", "--eigener-proxy")).status).toBe(0);
+    expect((await andereBasis("update", "--caddy")).stderr).toContain("Keinen gemeinsamen Caddy");
+    expect(t.unit("haben-proxy-caddy")).toBe(vorher);
+  });
+
+  it("behält von Hand geänderte Zeilen seiner Unit, wenn eine Instanz dazukommt", async () => {
+    await neu();
+    const pfad = join(t.units, "haben-proxy-caddy.container");
+    t.schreiben(pfad, t.unit("haben-proxy-caddy").replace("PublishPort=80:80", "PublishPort=8080:80\nNetwork=eigenes.network"));
+    await neu("firma2");
+    const unit = t.unit("haben-proxy-caddy").split("\n");
+    expect(unit).toContain("PublishPort=8080:80");
+    expect(unit).not.toContain("PublishPort=80:80");
+    expect(unit.filter((z) => z.startsWith("Network=")).sort()).toEqual([
+      "Network=eigenes.network",
+      "Network=haben-proxy-firma1.network",
+      "Network=haben-proxy-firma2.network",
+    ]);
+  });
+
+  it("macht aus einem eigenen Caddyfile in proxy/ vor der ersten Instanz keine Basis mit Quadlets", async () => {
+    t.schreiben(join(t.basis, "proxy", "Caddyfile"), "");
+    await t.lauf("neu", "firma1", "firma1.example.de", "--version", "9.0.0", "--eigener-proxy");
+    expect(t.aufrufe.filter((a) => /^(podman|systemctl)/.test(a))).toEqual([]);
+    expect(t.dateien()).toEqual([]);
+  });
+});
+
 describe("Betrieb", () => {
   beforeEach(async () => {
     await neu();
@@ -270,6 +312,21 @@ describe("Betrieb", () => {
     expect(t.unit("haben-proxy-caddy")).not.toContain("firma2");
   });
 
+  it("holt mit entfernen nach, was am Caddy scheiterte", async () => {
+    await t.lauf("sperren", "firma2");
+    await t.lauf("export", "firma2", join(t.dir, "export"));
+    const reload = "podman exec haben-proxy-caddy caddy reload";
+    t.z.kaputt.add(reload);
+    expect((await t.lauf("loeschen", "firma2", "--ja")).stderr).toContain("entfernen firma2");
+    t.z.kaputt.clear();
+    t.aufrufe.length = 0;
+    expect(await t.lauf("entfernen", "firma2")).toMatchObject({ status: 0, stderr: "" });
+    expect(t.aufrufe.some((a) => a.startsWith(reload))).toBe(true);
+    expect([...t.z.caddyNetze]).toEqual(["haben-proxy-firma1"]);
+    expect(t.z.netze.has("haben-proxy-firma2")).toBe(false);
+    expect(readdirSync(join(t.basis, "proxy", "sites"))).toEqual(["firma1.caddy"]);
+  });
+
   it("löscht nicht, wenn sich nach dem Export etwas geändert hat oder fremde Dateien daliegen", async () => {
     await t.lauf("sperren", "firma2");
     await t.lauf("export", "firma2", join(t.dir, "export"));
@@ -285,6 +342,19 @@ describe("Betrieb", () => {
   it("kennt portal nicht", async () => {
     expect((await t.lauf("portal")).stderr).toContain("nur mit Compose");
   });
+});
+
+it("nennt nach dem Löschen der letzten Instanz mit eigenem Proxy einen Befehl, der das Netz wirklich entfernt", async () => {
+  await neu("firma1", "--eigener-proxy");
+  await t.lauf("sperren", "firma1");
+  await t.lauf("export", "firma1", join(t.dir, "export"));
+  // Der eigene Proxy hängt noch im Netz
+  t.z.kaputt.add("podman network rm haben-proxy-firma1");
+  const r = await t.lauf("loeschen", "firma1", "--ja");
+  expect(r.stderr).toContain("Die Instanz ist gelöscht");
+  expect(r.stderr).toContain("Danach: podman network rm haben-proxy-firma1");
+  // Ohne Instanz und Caddy ist die Basis leer, entfernen spräche dort mit Docker
+  expect(r.stderr).not.toContain("entfernen firma1");
 });
 
 it("gibt dem Export Schlüssel, Einstellungen und Belege der App mit", () => {

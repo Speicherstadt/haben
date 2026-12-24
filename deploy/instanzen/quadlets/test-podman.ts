@@ -39,6 +39,8 @@ const zustand = () => ({
   zustand: new Map<string, string>(),
   /** Version der App im laufenden Container je Instanz; gesetzt beim Start aus der Unit */
   versionen: new Map<string, string>(),
+  /** Stand von HABEN_READONLY je Instanz beim letzten Start der App; eine geänderte haben.env wirkt erst nach dem Neustart */
+  gesperrt: new Map<string, boolean>(),
   /** Befehle, die scheitern: Anfang der Zeile */
   kaputt: new Set<string>(),
   aenderung: false,
@@ -70,7 +72,10 @@ function nachbau(dir: string, basis: string, units: string) {
     for (const n of netze) z.netze.add(n);
     if (name === "haben-proxy-caddy") z.caddyNetze = new Set(netze);
     const app = /^haben-(.+)-app$/.exec(name)?.[1];
-    if (app) z.versionen.set(app, image(name).split(":").at(-1) ?? "");
+    if (app) {
+      z.versionen.set(app, image(name).split(":").at(-1) ?? "");
+      z.gesperrt.set(app, /^HABEN_READONLY=true$/m.test(umgebungVon(app)));
+    }
     if (name.endsWith("-backup")) beimBackup.push(image(name.replace(/backup$/, "app")));
   }
 
@@ -87,9 +92,8 @@ function nachbau(dir: string, basis: string, units: string) {
   }
 
   function haben(name: string, args: string[]): Ergebnis {
-    const env = umgebungVon(name);
     if (args[0] === "printenv") return ok(`${args[1] === "DATABASE_URL" ? z.secrets.get(`haben-${name}-database-url`) : ""}\n`);
-    return ok(JSON.stringify({ version: z.versionen.get(name), readonly: /^HABEN_READONLY=true$/m.test(env), summary: {} }));
+    return ok(JSON.stringify({ version: z.versionen.get(name), readonly: z.gesperrt.get(name), summary: {} }));
   }
 
   function podmanExec(args: string[], eingabe?: string): Ergebnis {
@@ -107,6 +111,8 @@ function nachbau(dir: string, basis: string, units: string) {
     if (a === "secret" && b === "create") return z.secrets.set(rest[1] ?? "", env[rest[2] ?? ""] ?? "") && ok();
     if (a === "secret" && b === "rm") return rest.forEach((s) => void z.secrets.delete(s)) ?? ok();
     if (b === "ls") return ok([...(a === "secret" ? z.secrets.keys() : (mengen[a] ?? []))].join("\n"));
+    // Ohne -f lehnt Podman ein Netz ab, in dem noch ein Container hängt
+    if (a === "network" && b === "rm" && rest.some((n) => z.caddyNetze.has(n))) return fehler();
     if (b === "rm") return rest.every((n) => mengen[a]?.delete(n)) ? ok() : fehler();
     if (b === "connect") return z.caddyNetze.add(rest[0] ?? "") && ok();
     if (b === "disconnect") return z.caddyNetze.delete(rest[0] ?? "") ? ok() : fehler();
