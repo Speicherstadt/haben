@@ -123,6 +123,9 @@ export interface EditorMarkenprofil {
   logo: string | null;
   /** Zahlungskonto des Profils; null = das aus den Firmendaten */
   bankverbindungId: string | null;
+  /** Für neue Rechnungspositionen (lib/marken-kostenstellen.ts); null = keine */
+  defaultKost1Id: string | null;
+  defaultKost2Id: string | null;
 }
 
 /** Stammdaten aus editorContext, bei Rechnungen ergänzt um Nummernstand, Abschläge und Angebote. */

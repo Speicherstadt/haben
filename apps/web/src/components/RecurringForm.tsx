@@ -21,6 +21,7 @@ import {
 import { land } from "../lib/land.ts";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler, updateEditorLine } from "../lib/editor-lines.ts";
+import { type Kostenvorgabe, kostenstellenDesProfils } from "../lib/marken-kostenstellen.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -80,7 +81,7 @@ type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolea
 type RecurringFormProps = {
   initial: RecurringValues;
   /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
-  contacts: (ContactChoice & VorlageVorgaben)[];
+  contacts: (ContactChoice & VorlageVorgaben & { letterheadProfileId?: string | null })[];
   /** Ansprechpartner aller Kunden (#3465) */
   contactPersons: ContactPersonOption[];
   /** Kopf- und Fußtexte zum Einfügen */
@@ -91,7 +92,7 @@ type RecurringFormProps = {
   articles: ArticleOption[];
   kostenstellen: readonly KostenstellenWahlwert[];
   /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
-  markenprofile?: readonly MarkenprofilOption[];
+  markenprofile?: readonly (MarkenprofilOption & Kostenvorgabe)[];
   kleinunternehmer: boolean;
   busy: boolean;
   run: Aktion;
@@ -114,7 +115,7 @@ export function RecurringForm({
   units = [],
   articles,
   kostenstellen,
-  markenprofile,
+  markenprofile = [],
   kleinunternehmer,
   busy,
   run,
@@ -143,14 +144,7 @@ export function RecurringForm({
   });
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
-  /** Nur 0 % je Position, ohne Auswahl */
-  const zeroRateOnly = fixedRate(v.taxTreatment) === 0;
-  /** Bruttopreise nur mit Steuerausweis */
-  const grossPrices = TAX_TREATMENTS[v.taxTreatment].showsVat && v.priceMode === "brutto";
-  const parsed = lines.map((line) => parseLine(line, zeroRateOnly));
-  const taxNote = v.taxTreatment === "steuerfrei" ? (section4Note(v.taxDetails?.exemption) ?? v.exemptionReason) : v.exemptionReason;
-  const { recurrence, schedule, fehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
-  const valid = parsed.length > 0 && parsed.every((l) => l.valid) && Object.values(fehler).every((e) => e === null);
+  const { fehler, grossPrices, parsed, recurrence, schedule, taxNote, valid, zeroRateOnly } = vorlageStand(v, lines, kleinunternehmer);
   const { form, error, check } = useSubmitCheck(fehler);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -177,7 +171,7 @@ export function RecurringForm({
             onChooseContact={chooseContact}
             onCreateContact={setNewContactName}
             contactPersons={contactPersons}
-            {...(markenprofile ? { markenprofile } : {})}
+            markenprofile={markenprofile}
           />
           <RecurringSchedule v={v} set={set} error={error} intervalProblem={fehler.recurrence ?? null} />
           <RecurringLinesCard
@@ -201,7 +195,15 @@ export function RecurringForm({
             abschnitt={abschnitte.abschnitt}
             arbeitskosten={arbeitskosten}
             setArbeitskosten={setArbeitskosten}
-            kostenstellen={<SerienKostenstellen kostenstellen={kostenstellen} lines={lines} setLines={setLines} grouped={v.groupedNumbering} />}
+            kostenstellen={
+              <SerienKostenstellen
+                kostenstellen={kostenstellen}
+                lines={lines}
+                setLines={setLines}
+                grouped={v.groupedNumbering}
+                vorgabe={kostenstellenDesProfils(markenprofile, v.letterheadProfileId || contacts.find((c) => c.id === v.contactId)?.letterheadProfileId)}
+              />
+            }
           />
         </fieldset>
       </form>
@@ -229,6 +231,19 @@ export function RecurringForm({
   );
 }
 
+/** Was sich aus den Eingaben ergibt: gelesene Positionen, Termine und Fehler */
+function vorlageStand(v: FormState, lines: LineState[], kleinunternehmer: boolean) {
+  /** Nur 0 % je Position, ohne Auswahl */
+  const zeroRateOnly = fixedRate(v.taxTreatment) === 0;
+  /** Bruttopreise nur mit Steuerausweis */
+  const grossPrices = TAX_TREATMENTS[v.taxTreatment].showsVat && v.priceMode === "brutto";
+  const parsed = lines.map((line) => parseLine(line, zeroRateOnly));
+  const taxNote = v.taxTreatment === "steuerfrei" ? (section4Note(v.taxDetails?.exemption) ?? v.exemptionReason) : v.exemptionReason;
+  const { recurrence, schedule, fehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
+  const valid = parsed.length > 0 && parsed.every((l) => l.valid) && Object.values(fehler).every((e) => e === null);
+  return { fehler, grossPrices, parsed, recurrence, schedule, taxNote, valid, zeroRateOnly };
+}
+
 /** Was beim Speichern übergeben wird: Text zu Zahlen, und nur, was zur Umsatzsteuer und zum Modus passt */
 function vorlageWerte(
   v: FormState,
@@ -250,20 +265,27 @@ function vorlageWerte(
   };
 }
 
-/** Je Position wie auf der Rechnung, ohne Vorgabe für die ganze Vorlage. */
+/**
+ * Je Position wie auf der Rechnung. Eine ohne eigene Wahl zeigt die Kostenstellen des Markenprofils (#245) und bekommt sie
+ * bei jedem Lauf; „Ohne Kostenstelle“ hält fest, dass sie keine haben soll.
+ */
 function SerienKostenstellen({
   kostenstellen,
   lines,
   setLines,
   grouped,
+  vorgabe,
 }: {
   kostenstellen: readonly KostenstellenWahlwert[];
   lines: readonly LineState[];
   setLines: Dispatch<SetStateAction<LineState[]>>;
   grouped: boolean;
+  /** Kostenstellen des Markenprofils */
+  vorgabe: Kostenvorgabe;
 }) {
   const [offen, setOffen] = useState<boolean | null>(null);
-  const zugeordnet = lines.filter((line) => line.kost1Id || line.kost2Id).length;
+  const kost = ({ kost1Id = vorgabe.defaultKost1Id, kost2Id = vorgabe.defaultKost2Id }: LineState) => ({ kost1Id, kost2Id });
+  const zugeordnet = lines.map(kost).filter(({ kost1Id, kost2Id }) => kost1Id || kost2Id).length;
   if (offen === null && zugeordnet === 0 && !kostenstellen.some((k) => !k.archivedAt)) return null;
   const nummern = groupedQuoteLineNumbers(lines, grouped);
   return (
@@ -285,7 +307,7 @@ function SerienKostenstellen({
                 kostenstellen={kostenstellen}
                 dimension={dimension}
                 label={`${dimension.toUpperCase()} Position ${nummern[i]}`}
-                value={zeile[feld] ?? ""}
+                value={kost(zeile)[feld] ?? ""}
                 onChange={(id) => setLines((prev) => prev.map((line) => (line.key === zeile.key ? updateEditorLine(line, { [feld]: id || null }) : line)))}
               />
             );

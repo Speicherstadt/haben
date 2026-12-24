@@ -194,12 +194,12 @@ export const API_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Rechnungsentwurf ändern",
     description:
-      "Nur solange Entwurf. Nur die genannten Felder ändern sich. lines ersetzt alle Positionen, sofern Rechnung und Positionen keine Kostenstellenzuordnung haben. Ohne lines bleiben die Zuordnungen erhalten. Die externe Referenz bleibt.",
+      "Nur solange Entwurf. Nur die genannten Felder ändern sich. lines ersetzt alle Positionen und gibt ihnen die Kostenstellen, die der Entwurf vorgibt; hat eine Position andere, geht das nur in Haben. Ohne lines bleiben die Zuordnungen erhalten. Die externe Referenz bleibt.",
     requestBody: "InvoiceDraftPatch",
     responses: { 200: { schema: "Invoice", description: "Der geänderte Entwurf" } },
     errors: {
       409: "Die Rechnung ist festgeschrieben, ein Storno, eine Korrektur oder gehört zu einem Angebot oder einer Auftragsbestätigung, oder der Entwurf wurde während des Aufrufs mehrmals geändert",
-      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, lines bei einem Entwurf mit Kostenstellen oder ein Gesamtrabatt über der Summe der Positionen, auch wenn nur lines kleiner wird (issues nennt discount); ebenso Abschläge, die sich nicht abziehen lassen oder bei schluss fehlen (deducts)",
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, lines bei Positionen mit eigenen Kostenstellen oder ein Gesamtrabatt über der Summe der Positionen, auch wenn nur lines kleiner wird (issues nennt discount); ebenso Abschläge, die sich nicht abziehen lassen oder bei schluss fehlen (deducts)",
     },
     handler: updateInvoiceHandler,
   },

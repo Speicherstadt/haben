@@ -7,7 +7,7 @@ import {
   type InvoiceRevenuePosition,
   type InvoiceTotals,
 } from "@haben/core";
-import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { prepareCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import type { DraftInput, LineInput } from "./draft-schema.ts";
@@ -180,15 +180,6 @@ export async function kettenErloese(
     ergebnis.set(id, frueher);
   }
   return ergebnis;
-}
-
-export async function hatRechnungskostenstellen(tx: Tx, rechnungId: string): Promise<boolean> {
-  const [zuordnung] = await tx
-    .select({ id: zeilen.id })
-    .from(zeilen)
-    .where(and(eq(zeilen.invoiceId, rechnungId), or(isNotNull(zeilen.kost1Id), isNotNull(zeilen.kost2Id))))
-    .limit(1);
-  return Boolean(zuordnung);
 }
 
 /** Die Buchung eines reinen Belegaustauschs stellt den aufgehobenen Erlös wieder her. */
