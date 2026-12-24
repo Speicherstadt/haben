@@ -261,10 +261,9 @@ test("Zwei offene Karten: ausgeblendet bleibt ausgeblendet, auch wenn die erste 
   const erste = page.locator("section.form-card").filter({ has: page.locator("input[type=file]") });
   await erste.getByRole("button", { name: "Abbrechen" }).click();
   await expect(erste).toHaveCount(0);
-  // Die zweite Karte rückt auf den ersten Platz: Erst wenn das gezeichnet ist, sagt die leere Spalte etwas aus
-  await page.waitForTimeout(500);
+  // Den Pfeil zum Anheften hat die zweite Karte erst auf dem ersten Platz
+  await expect(zweite.getByRole("button", { name: "Weitere Vorschau-Optionen" })).toBeVisible();
   await expect(spalte()).toHaveCount(0);
-  await expect(zweite.getByRole("button", { name: "Vorschau", exact: true })).toBeVisible();
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {
