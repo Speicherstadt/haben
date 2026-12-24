@@ -34,7 +34,11 @@ export async function bucheUndOrdneZuIn(
   { pruefen, ganz = false, buchen }: { pruefen: (doc: Beleg | undefined) => void; ganz?: boolean; buchen?: BelegBuchenOptionen },
 ): Promise<void> {
   // Sperren wie bei jeder Zuordnung: erst der Umsatz, dann der Beleg, beides vor dem ersten Schreiben (Audit-Kette)
-  await tx.select({ id: schema.bankTransactions.id }).from(schema.bankTransactions).where(eq(schema.bankTransactions.id, transactionId)).for("update");
+  const [umsatz] = await tx
+    .select({ amount: schema.bankTransactions.amount })
+    .from(schema.bankTransactions)
+    .where(eq(schema.bankTransactions.id, transactionId))
+    .for("update");
   const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId)).for("update");
   pruefen(doc);
   if (!doc) throw new DocumentError("Beleg nicht gefunden.");
@@ -47,6 +51,10 @@ export async function bucheUndOrdneZuIn(
   }
   const amount = documentOpen(doc.gross, 0);
   await allocateIn(tx, { kind: "document", transactionId, documentId, amount, partnerNumber, offen: ganz ? amount : undefined });
+  // `offen` vergleicht nur den Rest, der auch nach einer Teilzuordnung passen kann; wirft, also wird alles zurückgerollt
+  if (ganz && umsatz?.amount !== amount) {
+    throw new DocumentError("Der Umsatz ist nicht mehr ganz offen. Gebucht wurde nichts. Lade die Seite neu und prüfe den Umsatz.");
+  }
 }
 
 export const belegMitUmsatzSchema = z.object({

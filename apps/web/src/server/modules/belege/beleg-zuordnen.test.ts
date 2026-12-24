@@ -140,6 +140,15 @@ describe.skipIf(!testDatabaseUrl)("Beleg buchen und dem Bankumsatz zuordnen (Pos
       expect(await buecher()).toEqual(vorher);
     });
 
+    it("wenn der Umsatz zum Teil zugeordnet ist und der offene Rest genau dem Beleg entspricht", async () => {
+      const [anderer, id, zahlung] = [await beleg("F-1999"), await beleg(), await umsatz({ betrag: -17_120 })];
+      await documents.bookDocument(actor, anderer);
+      await bank.allocate(actor, { kind: "document", transactionId: zahlung, documentId: anderer, amount: -8560 });
+      const vorher = await buecher();
+      await expect(klick(id, zahlung)).rejects.toThrow("Der Umsatz ist nicht mehr ganz offen");
+      expect(await buecher()).toEqual(vorher);
+    });
+
     it.each([
       ["der Betrag des Umsatzes abweicht", { betrag: -8561 }, "Der offene Betrag hat sich inzwischen geändert"],
       ["der Umsatz ein Eingang ist", { betrag: 8560 }, "geändert|Vorzeichen"],
