@@ -295,7 +295,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     if (iab !== undefined && (next.cost !== asset.cost || next.acquisitionDate !== asset.acquisitionDate || next.openingDate !== asset.openingDate)) {
       throw new AssetUserError("Anschaffungskosten, Anschaffungsdatum und Eröffnungswert sind durch die IAB-Zuordnung gebunden.");
     }
-    await validateUpdatedAsset(tx, next, company, booked, iab);
+    await validateUpdatedAsset(tx, asset, next, company, booked, iab);
     const { id: _id, createdAt: _createdAt, ...values } = next;
     const [updated] = await tx
       .update(schema.assets)

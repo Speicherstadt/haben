@@ -261,8 +261,64 @@ describe.skipIf(!testDatabaseUrl)("GWG und Sammelposten ohne Vorsteuerabzug (Pos
 
   it("IAB mit zwei Anlagen an einem Beleg: es zählt das Netto der Anlage, nicht des Belegs", async () => {
     await reset();
-    const id = await entwurf("sammelposten", 90_000);
     const position = (net: number, assetNumber: number) => ({ category: "anlage", taxRate: 1900, net, assetNumber });
+    const alle = await belegMit({
+      asset: { name: "Automat", kind: "sonstiges", method: "linear", usefulLifeMonths: 60 },
+      furtherAssets: [pool],
+      positions: [position(500_000, 1), position(90_000, 2)],
+    });
+    // 900 € netto, 1.071 € brutto; nach 100 € Herabsetzung 900 € × 971 / 1.071 = 815,97 € netto. Mit dem Netto des Belegs wären es 5.347 €
+    await expect(zuordnen(alle.find((x) => x.name === "Pool")!.id, 10_000)).resolves.toMatchObject({ herabsetzung: 10_000 });
+  });
+
+  /** Bis Ende 2025 Kleinunternehmer, seit 2026 Regelbesteuerung */
+  const regelbesteuertAb2026 = () =>
+    sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test:Wechsel', true)`;
+      await tx`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-01-01'`;
+    });
+
+  it("nach dem Einschalten des Vorsteuerabzugs prüft nur eine Änderung an Methode, Kosten, Tag oder KOST1 die Grenze neu", async () => {
+    await reset();
+    const anlage = await assets.createAsset(actor, uebernahme("sammelposten", 107_100));
+    await regelbesteuertAb2026();
+    await expect(assets.updateAsset(actor, anlage.id, { name: "Regal groß", cost: 107_100 })).resolves.toMatchObject({ name: "Regal groß" });
+    await expect(assets.updateAsset(actor, anlage.id, { name: "Regal", acquisitionDate: "2026-02-01" })).rejects.toThrow("Sammelposten nur");
+  });
+
+  it("Firma ohne Vorsteuerabzug (steuerfreie Umsätze) nimmt 1.071 € brutto ohne Beleg", async () => {
+    await reset({ kleinunternehmer: false });
+    await sql`update company set ohne_vorsteuerabzug = true`;
+    await expect(assets.createAsset(actor, uebernahme("sammelposten", 107_100))).resolves.toMatchObject({ cost: 107_100 });
+  });
+
+  it("es zählt der Kleinunternehmer-Stand am Anschaffungstag, nicht der heutige", async () => {
+    await reset();
+    await regelbesteuertAb2026();
+    const alt = { ...uebernahme("sammelposten", 107_100), acquisitionDate: "2025-03-01", openingDate: "2026-01-01", openingBookValue: 85_680 };
+    await expect(assets.createAsset(actor, alt)).resolves.toMatchObject({ cost: 107_100 });
+    await expect(assets.createAsset(actor, uebernahme("sammelposten", 107_100))).rejects.toThrow("Sammelposten nur");
+  });
+
+  it("ausgeschaltete Betriebe zählen nicht, es gilt der Vorsteuerabzug der Firma", async () => {
+    await reset({ kleinunternehmer: false });
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, ohne_vorsteuerabzug, created_by) values ('Lehre', 'selbstaendig', true, true, 'test')`;
+    await expect(assets.createAsset(actor, uebernahme("sammelposten", 107_100))).rejects.toThrow("Sammelposten nur");
+  });
+
+  it("Umbenennen nach dem Einschalten des Vorsteuerabzugs geht: aus dem Beleg und schon gebucht", async () => {
+    await reset({ kleinunternehmer: false });
+    await sql`update company set ohne_vorsteuerabzug = true`;
+    const beleg = await gebucht("gwg", 75_600);
+    const gebuchte = await assets.createAsset(actor, uebernahme("sammelposten", 107_100));
+    await assets.bookDepreciation(actor, 2026, "2026-12-31");
+    await sql`update company set ohne_vorsteuerabzug = false`;
+    for (const { id } of [beleg, gebuchte]) await expect(assets.updateAsset(actor, id, { name: "Neu" })).resolves.toMatchObject({ name: "Neu" });
+  });
+
+  /** Bucht einen Beleg mit eigenen Angaben und gibt seine Anlagen zurück */
+  async function belegMit(rest: Record<string, unknown>) {
+    const id = await entwurf("sammelposten", 90_000);
     const { document } = (await documents.getDocument(id))!;
     await documents.updateDocument(
       actor,
@@ -277,15 +333,37 @@ describe.skipIf(!testDatabaseUrl)("GWG und Sammelposten ohne Vorsteuerabzug (Pos
         note: "",
         privateShare: 0,
         reverseCharge: null,
-        asset: { name: "Automat", kind: "sonstiges", method: "linear", usefulLifeMonths: 60 },
-        furtherAssets: [{ name: "Pool", kind: "sonstiges", method: "sammelposten", usefulLifeMonths: null }],
         amounts: [],
-        positions: [position(500_000, 1), position(90_000, 2)],
+        ...rest,
       } as never),
     );
     await documents.bookDocument(actor, id);
-    const pool = (await assets.listAssets(2026)).find((a) => a.name === "Pool")!;
-    // 900 € netto, 1.071 € brutto; nach 100 € Herabsetzung 900 € × 971 / 1.071 = 815,97 € netto. Mit dem Netto des Belegs wären es 5.347 €
-    await expect(zuordnen(pool.id, 10_000)).resolves.toMatchObject({ herabsetzung: 10_000 });
+    return (await assets.listAssets(2026)).filter((a) => a.documentId === id);
+  }
+  const pool = { name: "Pool", kind: "sonstiges", method: "sammelposten", usefulLifeMonths: null };
+
+  it("IAB an einer Anlage aus einer Abrechnung: es zählt das Netto der Abrechnung", async () => {
+    await reset();
+    const [anlage] = await belegMit({
+      abrechnung: { aufwand: 119_000, zahlungen: [71_400], saldo: 47_600, kostensumme: 119_000, betrag: 47_600 },
+      positions: [{ category: "anlage", taxRate: 1900, net: 100_000, description: "" }],
+      asset: pool,
+    });
+    // Gebucht 400 € netto, 476 € brutto; nach 200 € Herabsetzung 276/476 von 400 € = 231,93 € netto
+    expect(anlage!.cost).toBe(47_600);
+    await expect(zuordnen(anlage!.id, 20_000)).rejects.toThrow("Sammelposten nur");
+  });
+
+  it("IAB an der ersten von zwei Anlagen, deren Position keine Nummer trägt", async () => {
+    await reset();
+    const alle = await belegMit({
+      positions: [
+        { category: "anlage", taxRate: 1900, net: 90_000, description: "" },
+        { category: "anlage", taxRate: 1900, net: 500_000, description: "", assetNumber: 2 },
+      ],
+      asset: pool,
+      furtherAssets: [{ name: "Automat", kind: "sonstiges", method: "linear", usefulLifeMonths: 60 }],
+    });
+    await expect(zuordnen(alle.find((a) => a.name === "Pool")!.id, 10_000)).resolves.toMatchObject({ herabsetzung: 10_000 });
   });
 });

@@ -35,7 +35,7 @@ function pruefeGrenze({ acquisitionDate, openingDate }: Asset): void {
   if (openingIssue) throw new AssetUserError(`Erster Tag in Haben: ${openingIssue}`);
 }
 
-export async function validateUpdatedAsset(tx: Tx, next: Asset, company: Company, booked: boolean, iab: number | undefined) {
+export async function validateUpdatedAsset(tx: Tx, vorher: Asset, next: Asset, company: Company, booked: boolean, iab: number | undefined) {
   const { rechtsform, wirtschaftsjahrBeginn: beginnMonat } = company;
   // Gebucht oder aus einem Beleg sind beide Tage gesperrt und gelten, wie sie gespeichert sind (#3804)
   if (!booked && next.documentId === null) pruefeGrenze(next);
@@ -59,7 +59,9 @@ export async function validateUpdatedAsset(tx: Tx, next: Asset, company: Company
   const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
   const useIssues = booked ? [] : privateUseIssues(next, await privateUseAcquisitionDate(tx, next));
   // Mit Beleg stehen Methode und Kosten fest und sind beim Buchen geprüft: Umbenennen und Abgang gehen immer (#3922)
-  const grenzen = !booked && next.documentId === null ? await wertgrenzenDerAnlage(tx, company, next, bookInput.cost) : [];
+  // Ohne Änderung daran bleibt die Entscheidung vom Anlegen, auch wenn sich der Vorsteuerabzug inzwischen geändert hat
+  const neuZuPruefen = (["method", "cost", "acquisitionDate", "kost1Id"] as const).some((feld) => next[feld] !== vorher[feld]);
+  const grenzen = !booked && next.documentId === null && neuZuPruefen ? await wertgrenzenDerAnlage(tx, company, next, bookInput.cost) : [];
   const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...grenzen, ...elektroIssues(next, rechtsform), ...useIssues];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
 }
