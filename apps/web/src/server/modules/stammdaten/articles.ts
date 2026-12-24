@@ -1,9 +1,11 @@
 import { UserError } from "../../errors.ts";
 import {
+  type Arbeitsanteil,
   arbeitsanteilColumns,
   arbeitsanteilProblem,
   arbeitsanteilSchema,
   arbeitskostenFelder,
+  convertPrice,
   type Discount,
   discountColumns,
   discountFromColumns,
@@ -92,12 +94,24 @@ export async function createArticle(actor: string, input: ArticleInput, discount
   });
 }
 
+/**
+ * Bisheriger Arbeitsanteil: Wechselt mit dem Preis die Preisart, wechselt ein Betrag sie mit und bleibt derselbe Teil des
+ * Preises. Bei gleicher Zahl bleibt auch er stehen, dann war nur die Preisart falsch.
+ */
+function bisherigerAnteil(values: z.output<typeof articlePatchSchema>, before: Article): Arbeitsanteil | null {
+  const { arbeitsanteil } = arbeitskostenFelder(before);
+  const { unitPrice = before.unitPrice, priceIncludesTax = before.priceIncludesTax } = values;
+  if (arbeitsanteil?.kind !== "betrag" || unitPrice === before.unitPrice) return arbeitsanteil;
+  const preisart = (brutto: boolean) => (brutto ? "brutto" : "netto");
+  const value = convertPrice(arbeitsanteil.value, values.taxRate ?? before.taxRate, preisart(before.priceIncludesTax), preisart(priceIncludesTax));
+  return { kind: "betrag", value };
+}
+
 /** Spalten für Kennzeichen und Arbeitsanteil nach der Änderung. Der Anteil muss auch zu einem neuen Preis passen. */
 function kostenColumns(values: z.output<typeof articlePatchSchema>, before?: Article) {
-  const bisher = before ? arbeitskostenFelder(before) : { arbeitskosten: false, arbeitsanteil: null };
-  const arbeitskosten = values.arbeitskosten ?? bisher.arbeitskosten;
+  const arbeitskosten = values.arbeitskosten ?? before?.arbeitskosten ?? false;
   // Das Kennzeichen abzuschalten nimmt den bisherigen Anteil mit
-  const arbeitsanteil = values.arbeitsanteil === undefined && arbeitskosten ? bisher.arbeitsanteil : values.arbeitsanteil;
+  const arbeitsanteil = values.arbeitsanteil === undefined && arbeitskosten && before ? bisherigerAnteil(values, before) : values.arbeitsanteil;
   const problem = arbeitsanteilProblem({ unitPrice: values.unitPrice ?? before?.unitPrice ?? 0, arbeitskosten, arbeitsanteil });
   if (problem) throw new ArticleError(`${problem}.`);
   return { arbeitskosten, ...arbeitsanteilColumns(arbeitsanteil) };

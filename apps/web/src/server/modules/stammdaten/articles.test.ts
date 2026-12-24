@@ -117,11 +117,14 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     expect(await anteil()).toBe(2400);
     await articles.patchArticle(actor, id, { unitPrice: 4760, priceIncludesTax: true });
     expect(await anteil()).toBe(2856);
-    // Dieselbe Preisart, nur die Preisart ohne Preis oder ein eigener Anteil: nichts umzurechnen
+    // Dieselbe Preisart, nur die Preisart bei gleicher Zahl oder ein eigener Anteil: nichts umzurechnen
     await articles.patchArticle(actor, id, { unitPrice: 5000, priceIncludesTax: true });
     expect(await anteil()).toBe(2856);
     await articles.patchArticle(actor, id, { priceIncludesTax: false });
     expect(await anteil()).toBe(2856);
+    await importiere({ unitPrice: 5000, priceIncludesTax: true });
+    expect(await anteil()).toBe(2856);
+    await articles.patchArticle(actor, id, { priceIncludesTax: false });
     await articles.patchArticle(actor, id, { unitPrice: 5950, priceIncludesTax: true, arbeitsanteil: betrag(3000) });
     expect(await anteil()).toBe(3000);
     // Der Import nennt den Artikel, an dem er scheitert

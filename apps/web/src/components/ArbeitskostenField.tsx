@@ -73,7 +73,7 @@ export function ArbeitskostenZelle({
   const wahl = kostenWahl(line);
   const teils = wahl === "teils";
   return (
-    <Field className="line-cell" label="§ 35a EStG" error={error}>
+    <Field className="line-cell" label="§ 35a EStG" hint={teils && "Prozent oder Betrag je Einheit"} error={error}>
       {({ id, ...meldung }) => (
         <span
           className={teils ? "combo-field combo-anteil" : undefined}

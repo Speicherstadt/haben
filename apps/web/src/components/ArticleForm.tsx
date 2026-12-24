@@ -19,9 +19,7 @@ import { Field } from "./Field.tsx";
 type Article = Awaited<ReturnType<typeof getArticles>>[number];
 
 /** Vorbelegung eines neuen Artikels, wenn er aus einer Position entsteht */
-export type ArticlePrefill = Partial<
-  Pick<Article, "description" | "detail" | "number" | "unit" | "unitPrice" | "taxRate" | "priceIncludesTax" | "arbeitskosten">
-> & { arbeitsanteil?: Arbeitsanteil | null };
+export type ArticlePrefill = Partial<Pick<Article, "description" | "detail" | "number" | "unit" | "unitPrice" | "taxRate" | "priceIncludesTax"> & Kosten>;
 
 const RATES = [
   [1900, "19 %"],
@@ -79,7 +77,8 @@ export function ArticleForm({
   const price = parseEuro(priceText);
   const { discounts, errors } = parseArticleDiscounts(rows, price);
   const [kosten, setKosten] = useState<Kosten>(() => {
-    const { arbeitskosten = false, arbeitsanteil = null } = article ? arbeitskostenFelder(article) : (prefill ?? {});
+    if (!article) return { arbeitskosten: prefill?.arbeitskosten ?? false, arbeitsanteil: prefill?.arbeitsanteil ?? null };
+    const { arbeitskosten, arbeitsanteil } = arbeitskostenFelder(article);
     return { arbeitskosten, arbeitsanteil: arbeitsanteil && discountInput(arbeitsanteil) };
   });
   const { fehler: anteilFehler, ...kostenWerte } = parseArbeitskosten({ ...kosten, unitPrice: priceText });

@@ -34,7 +34,9 @@ describe("Kosten nach § 35a EStG an der Position (#3620)", () => {
     const html = zelle({ arbeitskosten: true, arbeitsanteil: "" }, "Arbeitsanteil fehlt.");
     expect(html.match(/aria-invalid="true"/g)).toHaveLength(1);
     expect(feld(html)).toContain('aria-invalid="true"');
-    const id = feld(html)!.match(/aria-describedby="([^"]+)"/)![1]!;
+    const [id] = feld(html)!
+      .match(/aria-describedby="([^"]+)"/)![1]!
+      .split(" ");
     expect(html).toContain(`<span id="${id}" class="field-error">Arbeitsanteil fehlt.</span>`);
   });
 

@@ -172,7 +172,7 @@ In Rechnung, Angebot, Auftragsbestätigung und Serie hat eine Position keine Fl�
 - **Textzeile:** Sie steht ohne eigene Linie unter den Feldern ihrer Position, weil sie zu ihr gehört und mit ihr wandert: ein mehrzeiliges Feld wie die Beschreibung (`LineText`), mit dem Namen „Textzeile“ darüber und dem Mülleimer am Ende dieser Zeile in der Flucht der übrigen. An einer Alternative rückt sie mit ein.
 - **Abstand:** Vor jeder Linie stehen 32 px, doppelt so viel wie zwischen den Feldern einer Position. So ist ohne Fläche klar, was zusammengehört. Eine Linie über den Knöpfen unter der letzten Position schließt die Liste ab.
 - **Fluchten:** Art.-Nr., „Position hinzufügen“ und die Überschrift „Positionen“ stehen an der Kante der Karte, die Punkte des Griffs und das „+“ der leisen Knöpfe auf derselben Kante. Mülleimer, Summen und Netto/Brutto stehen am rechten Rand.
-- **Felder:** vorn Art.-Nr. und Bezeichnung (Platzhalter „Position 1“), darunter die Beschreibung, dahinter Menge mit Einheit in einem Rahmen (`ComboField`), Einzelpreis, USt, Rabatt und Betrag.
+- **Felder:** vorn Art.-Nr. und Bezeichnung (Platzhalter „Position 1“), darunter die Beschreibung, dahinter Menge mit Einheit in einem Rahmen (`ComboField`; ebenso „Teils Arbeit“ nach § 35a EStG mit seinem Anteil), Einzelpreis, USt, Rabatt und Betrag.
   - Jedes Feld nennt seinen Namen darüber, in jeder Breite, wie im Beleg. Einen Spaltenkopf gibt es nicht.
   - Platzhalter stehen in `--muted`, ohne Deckkraft.
   - Der Name über dem Preis nennt, wofür er gilt („Einzelpreis netto“ bzw. „brutto“), der Name für Screenreader ebenso.
