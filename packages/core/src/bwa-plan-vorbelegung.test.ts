@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planVorbelegung, type PlanIst, type PlanVorgaben } from "./bwa-plan-vorbelegung.ts";
+import { planBasis, planVorbelegung, type PlanIst, type PlanVorgaben } from "./bwa-plan-vorbelegung.ts";
 import type { PlanKostenart } from "./bwa-plan.ts";
 
 /* Vorbelegung des Plans (#1611). Alle Beträge und Namen sind erfunden. */
@@ -130,5 +130,23 @@ describe("Einmaliges", () => {
       ["neutralAufwand", null, "", "Betriebs- oder periodenfremd", 8_000],
       ["neutralErtrag", null, "", "Betriebs- oder periodenfremd", 300_000],
     ]);
+  });
+});
+
+describe("Basis der Vorbelegung", () => {
+  const VORJAHR = { von: "2025-01-01", bis: "2025-12-31" };
+  const LETZTE = { von: "2025-05-01", bis: "2026-04-30", art: "letzteMonate" };
+
+  it.each([
+    ["volles Vorjahr", VORJAHR, "2026-05-10", "2024-03-15", { ...VORJAHR, art: "vorjahr" }],
+    ["Beginn mitten im ersten Monat des Vorjahres", VORJAHR, "2026-05-10", "2025-01-20", { ...VORJAHR, art: "vorjahr" }],
+    ["Vorjahr erst ab Februar belegt", VORJAHR, "2026-05-10", "2025-02-01", LETZTE],
+    ["Vorjahr läuft noch, auch am letzten Tag", { von: "2025-06-01", bis: "2026-05-31" }, "2026-05-31", "2020-01-01", LETZTE],
+    ["Vorjahr ist ein Rumpfjahr", { von: "2025-10-01", bis: "2025-12-31" }, "2026-05-10", "2020-01-01", LETZTE],
+    ["kein Vorjahr", null, "2026-05-10", "2026-02-11", { von: "2026-02-01", bis: "2026-04-30", art: "letzteMonate" }],
+    ["im ersten Monat", null, "2026-05-10", "2026-05-02", null],
+    ["ohne Buchung", VORJAHR, "2026-05-10", null, null],
+  ])("%s", (_, vorjahr, heute, beginn, erwartet) => {
+    expect(planBasis(vorjahr, heute, beginn)).toEqual(erwartet);
   });
 });

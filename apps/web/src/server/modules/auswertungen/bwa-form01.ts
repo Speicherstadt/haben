@@ -48,7 +48,7 @@ interface KontoSaldo extends Form01Saldo {
 }
 
 /** Konten der regelmäßigen AfA (AfA, Kfz, GWG, Sammelposten) je Kontenrahmen; SKR04 4855 etwa ist dort ein Restbuchwert */
-function regelmaessigeAfa(): SQL {
+export function regelmaessigeAfa(): SQL {
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const konten = (kr: Kontenrahmen) => {
@@ -99,7 +99,7 @@ interface AnlagenSaldo extends KontoSaldo {
  * Buchung der Restbuchwert am Abgangstag. Sonder-AfA, Privatnutzung und Entnahme gibt es nur im Einzelunternehmen (Form 43):
  * GmbH und UG rechnen handelsrechtlich (assets-bwa.ts).
  */
-async function anlagenSalden(anlagen: readonly BwaAnlagenJahr[], q: Db | Tx): Promise<AnlagenSaldo[]> {
+export async function anlagenSalden(anlagen: readonly BwaAnlagenJahr[], q: Db | Tx): Promise<AnlagenSaldo[]> {
   const kontenrahmen = (await loadCompany(q)).kontenrahmen;
   const e = schema.journalEntries;
   const l = schema.journalLines;

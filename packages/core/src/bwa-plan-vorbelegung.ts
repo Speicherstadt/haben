@@ -1,6 +1,7 @@
-import { planJahreswert, planMonate, verteilePlan, type PlanKostenart } from "./bwa-plan.ts";
+import { PLAN_KOSTENARTEN, planJahreswert, planMonate, verteilePlan, type PlanKostenart } from "./bwa-plan.ts";
 import type { PlanZeile } from "./bwa-plan-zeilen.ts";
 import type { Zeitraum } from "./bwa-zeitraum.ts";
+import { addDays } from "./holidays.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 
 /*
@@ -37,6 +38,21 @@ export interface PlanVorgaben {
   reglerJeKostenart: Partial<Record<PlanKostenart, BasisPoints>>;
 }
 
+/**
+ * Woraus vorbelegt wird: das Vorjahr, wenn es vorbei und voll belegt ist, sonst die letzten zwölf vollen Monate, höchstens ab
+ * `beginn` (Gründung oder erste Buchung). null, wenn es noch keinen vollen Monat gibt.
+ */
+export function planBasis(vorjahr: Zeitraum | null, heute: string, beginn: string | null): (Zeitraum & { art: "vorjahr" | "letzteMonate" }) | null {
+  if (beginn === null) return null;
+  const ersterMonat = `${beginn.slice(0, 7)}-01`;
+  if (vorjahr && vorjahr.bis < heute && planMonate(vorjahr).length === 12 && ersterMonat <= vorjahr.von)
+    return { von: vorjahr.von, bis: vorjahr.bis, art: "vorjahr" };
+  const monatsanfang = `${heute.slice(0, 7)}-01`;
+  const vorEinemJahr = `${String(Number(heute.slice(0, 4)) - 1).padStart(4, "0")}${heute.slice(4, 7)}-01`;
+  const von = ersterMonat > vorEinemJahr ? ersterMonat : vorEinemJahr;
+  return von < monatsanfang ? { von, bis: addDays(monatsanfang, -1), art: "letzteMonate" } : null;
+}
+
 /** Ab diesem Anteil an der Kostenart gilt ein Partner mit Buchungen in nur einem Monat als einmalig (25 %) */
 const AUSREISSER: BasisPoints = 2_500;
 
@@ -53,10 +69,12 @@ const jeSchluessel = <T>(werte: readonly T[], schluessel: (wert: T) => string): 
 /** Die Planzeilen „wie im Vorjahr“ und daneben, was daraus einmalig war */
 export function planVorbelegung(ist: readonly PlanIst[], vorgaben: PlanVorgaben): PlanZeile[] {
   const inBasis = ist.filter((i) => i.datum >= vorgaben.basis.von && i.datum <= vorgaben.basis.bis);
-  return [...jeSchluessel(inBasis, (i) => i.kostenart).values()].flatMap((posten) => {
+  const jeKostenart = jeSchluessel(inBasis, (i) => i.kostenart);
+  return PLAN_KOSTENARTEN.flatMap((kostenart) => {
+    const posten = jeKostenart.get(kostenart) ?? [];
+    if (posten.length === 0) return [];
     const { einmalig, rest } = trenneEinmaliges(posten);
     const zeile = (teil: readonly PlanIst[], herkunft: Pick<PlanZeile, "herkunftId" | "bezeichnung" | "ausgenommen">, voll: boolean): PlanZeile[] => {
-      const kostenart = posten[0]!.kostenart;
       const basis = basisJeMonat(teil, vorgaben, voll);
       const jahreswert = planJahreswert(summe(basis), vorgaben.reglerJeKostenart[kostenart] ?? vorgaben.regler);
       const betraege = verteilePlan(jahreswert, voll && vorgaben.verteilung === "gleichmaessig" ? basis.map(() => 0) : basis);
