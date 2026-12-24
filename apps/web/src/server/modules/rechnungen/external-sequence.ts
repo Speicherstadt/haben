@@ -35,9 +35,10 @@ export async function activeInvoiceByReference(reference: ExternalReference): Pr
 }
 
 /**
- * Referenz und Zähler für einen neuen Entwurf, an der einen Stelle, durch die jeder Entwurf läuft (insertDraft). Gilt die
- * jüngste Rechnung noch, bleibt es bei ihrem Zähler: Der eindeutige Index invoices_external_ref lehnt den Entwurf dann ab,
- * ebenso den zweiten von zwei gleichzeitigen, die nach dem Storno denselben nächsten Zähler nehmen.
+ * Referenz und Zähler für einen neuen Entwurf (insertDraft). Gilt die jüngste Rechnung noch, bleibt es bei ihrem Zähler: Der
+ * eindeutige Index invoices_external_ref lehnt den Entwurf dann ab, ebenso den zweiten von zwei gleichzeitigen, die nach dem
+ * Storno denselben nächsten Zähler nehmen. Übernommene Rechnungen (rechnung-uebernehmen.ts) legen ihre Zeile selbst an, mit
+ * dem Zähler 0.
  */
 export async function withExternalSequence<T extends Partial<Pick<Invoice, "externalSource" | "externalId">>>(tx: Tx, extra: T) {
   const { externalSource, externalId } = extra;
