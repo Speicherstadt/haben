@@ -872,12 +872,13 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
 
-  // Bar kassiert bei offener Korrektur: Die Kasse bucht den Rest nicht als Skonto aus, ihr Hinweis beginnt mit der Bareinnahme
+  // Bar kassiert bei offener Korrektur: Die Kasse bucht den Rest nicht als Skonto aus, ihr Hinweis schickt zuerst zur Verrechnung
   await go(`/kasse?rechnung=${new URL(rechnungUrl).pathname.split("/").pop()}`);
   const bar = page.getByRole("form", { name: "Kassenbuchung eintragen" });
   await expect(bar.getByLabel("Betrag (€)")).toHaveValue("119,00");
   await bar.getByLabel("Betrag (€)").fill("90,00");
-  await expect(bar).toContainText("Trage hier nur die Bareinnahme ein, verrechne danach an der Rechnung die Korrektur");
+  const hinweis = "Verrechne sie zuerst an der Rechnung und trage danach hier die Bareinnahme ein.";
+  await expect(bar).toContainText(hinweis);
   await expect(bar.getByRole("checkbox", { name: /als Skonto ausbuchen/ })).toHaveCount(0);
 
   // Zurück auf die Rechnung: der Rest steht bei 119,00 EUR, die Verrechnung fehlt noch
@@ -900,6 +901,13 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
   await expect(karte).toContainText(/offen sind noch\s*95,20\s*€/);
   await expect(karte).toContainText("Korrektur TE-1");
   await expect(karte).toContainText(/23,80\s*€/);
+
+  // Verrechnet: In der Kasse ist das Häkchen für Skonto wieder da, der Hinweis ist weg
+  await go(`/kasse?rechnung=${new URL(rechnungUrl).pathname.split("/").pop()}`);
+  await expect(bar.getByLabel("Betrag (€)")).toHaveValue("95,20");
+  await bar.getByLabel("Betrag (€)").fill("90,00");
+  await expect(bar.getByRole("checkbox", { name: /Rest von\s*5,20\s*€ als Skonto ausbuchen/ })).toBeVisible();
+  await expect(bar).not.toContainText(hinweis);
 
   // Die Buchung der Verrechnung führt im Journal auf die Rechnung, nicht auf die Bank (#877)
   await go("/buchungen");

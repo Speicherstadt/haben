@@ -126,13 +126,13 @@ export function CashInvoiceFields({
   );
 }
 
-/** Rest als Skonto ausbuchen; bei offener Korrektur stattdessen ein Hinweis */
+/** Rest als Skonto ausbuchen; bei offener Korrektur stattdessen der Hinweis, sie zuerst zu verrechnen */
 function RestAlsSkonto(props: { rest: Cents; offeneKorrektur: boolean; checked: boolean; onChange: (checked: boolean) => void }) {
   if (props.offeneKorrektur) {
     return (
       <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
-        Eine offene Korrektur mindert den Rest; als Skonto ausbuchen geht er hier nicht. Trage hier nur die Bareinnahme ein, verrechne danach an der Rechnung
-        die Korrektur und buche dort den Rest als „Skonto gewährt“ aus.
+        Eine offene Korrektur mindert den Rest; als Skonto ausbuchen geht er erst, wenn sie verrechnet ist. Verrechne sie zuerst an der Rechnung und trage
+        danach hier die Bareinnahme ein.
       </p>
     );
   }
