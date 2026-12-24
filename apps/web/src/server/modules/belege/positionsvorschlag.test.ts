@@ -258,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
       ["Maus", "buero"],
     ]);
     expect(documents.bookingIssues(neu.document, neu.amounts, today(), neu.positionen)).toContain(
-      "Anlagegüter lassen sich nicht aufteilen; erfasse sie als eigenen Beleg",
+      "Anlagegüter lassen sich nicht neben anderen Kategorien buchen; erfasse sie als eigenen Beleg",
     );
   });
 

@@ -73,14 +73,16 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     // Format 7 mit dem Markenprofil des Entwurfs (0574, #245);
     // documents Format 2 mit dem Merker abrechnung (0497, #3080), Format 3 mit abgelegt_am/abgelegt_grund (0519, #3298),
     // Format 4 mit document_splits.vorsteuer_anteil (0541, #484), Format 5 mit paid_at (0554, #3625),
-    // Format 6 mit extraction_attempt/extraction_retry_at (0556, #3627);
+    // Format 6 mit extraction_attempt/extraction_retry_at (0556, #3627),
+    // Format 7 mit further_assets und document_splits.asset_number (0585, #1469); assets Format 2 mit document_asset_number (0585, #1469);
     // asset_depreciations und leased_vehicle_years Format 2 mit haben_wirtschaftsjahr (0491, #2880);
     // vat_returns Format 2 mit Kz 64 (0495, #3144), Format 3 mit Kz 87 (0535, #3407);
     // quotes Format 2 mit revision/replaces_quote_id (0543, #1570), Format 3 mit Textzeilen (0571, #1210),
     // Format 4 mit dem Markenprofil des Entwurfs (0574, #245)
     expect(arten.filter((a) => a.format !== 1)).toEqual([
       { table_name: "asset_depreciations", format: 2 },
-      { table_name: "documents", format: 6 },
+      { table_name: "assets", format: 2 },
+      { table_name: "documents", format: 7 },
       { table_name: "invoices", format: 7 },
       { table_name: "leased_vehicle_years", format: 2 },
       { table_name: "quotes", format: 4 },
@@ -384,7 +386,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
       // Die AfA nimmt von ihrer Anlage nur die Werte bis zu ihrem Jahr auf
       ...["account", "acquisition_date", "cost", "created_at", "degressive_rate", "document_id", "kind", "kost1_id", "kost2_id"]
         .concat(["memo_value", "method", "name", "note", "opening_book_value", "opening_date", "opening_entry_id", "private_use"])
-        .concat(["updated_at", "useful_life_months"])
+        .concat(["updated_at", "useful_life_months", "document_asset_number"])
         .map((s) => ({ art: "asset_depreciations", spalte: `assets.${s}` })),
       ...NICHT_IM_DOKUMENT.assets!.map((s) => ({ art: "assets", spalte: `assets.${s}` })),
       ...FAHRZEUG_NICHT_IM_DOKUMENT.map((s) => ({ art: "leased_vehicle_years", spalte: `leased_vehicles.${s}` })),
