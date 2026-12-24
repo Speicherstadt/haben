@@ -300,6 +300,45 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     expect(zeilen(fuss[0]!)).toEqual(["Umsatzsteuer-Identnummer: DE123456789"]);
   });
 
+  it("„Werte bündig“: Neben einer langen Beschriftung passt der längste Wert genau und bleibt ganz", () => {
+    const fuss = spalten(
+      rechnung(
+        undefined,
+        optionen(
+          [
+            "A1\nBitte überweisen Sie auf folgendes Konto: | {iban}\nUSt-IdNr.: | {ustid}",
+            "A2\nEingetragen beim Amtsgericht unter der Nummer: | HRB 1234\nWeb: | www.muster.example",
+          ],
+          { footerAlignValues: true },
+        ),
+      ),
+      ["A1", "A2"],
+    );
+    pruefeSatz(fuss);
+    expect(zeilen(fuss[1]!)).toContain("Web: www.muster.example");
+  });
+
+  it("„Werte bündig“: Eine Beschriftung aus mehreren Wörtern darf umbrechen, damit die IBAN ganz bleibt", () => {
+    const fuss = spalten(
+      rechnung(
+        undefined,
+        optionen(
+          [
+            "A1\nIBAN: | {iban}\nBIC: | {bic}",
+            "A2\nWeb: | www.muster.example\nWeb: | www.muster.example\nUSt-IdNr.: | {ustid}\nEingetragen beim Amtsgericht: | HRB 1234",
+            "A3\nSitz der Gesellschaft: | Berlin\nUmsatzsteuer-Identnummer: | {ustid}",
+          ],
+          { footerAlignValues: true },
+        ),
+      ),
+      ["A1", "A2", "A3"],
+    );
+    pruefeSatz(fuss);
+    expect(zeilen(fuss[0]!)).toEqual(["A1", `IBAN: ${IBAN}`, "BIC: COBADEFFXXX"]);
+    expect(zeilen(fuss[1]!)).toContain("Web: www.muster.example");
+    expect(zeilen(fuss[2]!)).toContain("Umsatzsteuer-Identnummer: DE123456789");
+  });
+
   /** Zeilen je Spalte im Fuß einer GmbH mit den Standardspalten und den Registerangaben als vierter */
   const gmbhFuss = (seller: Seller, font: LetterheadOptions["font"]) => {
     const eigene = DEFAULT_FOOTER_COLUMNS.map((spalte) => spalte.replace("{firma}", "FIRMA"));
