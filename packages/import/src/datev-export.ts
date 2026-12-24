@@ -1,12 +1,14 @@
 /**
  * DATEV-Buchungsstapel (EXTF, Formatkategorie 21, Version 13) aus dem Journal von Haben, für die
  * Steuerberatung. Jede Buchung mit mehreren Zeilen wird in Buchungssätze Konto an Gegenkonto
- * zerlegt; die Summe je Konto bleibt exakt wie im Journal. Auf DATEV-Automatikkonten setzt der
+ * zerlegt; die Summe je Konto bleibt exakt wie in den übergebenen Zeilen, außer bei der Bruttozeile
+ * (datev-brutto.ts, #2347) und beim Verrechnungskonto einer Umlage (#3680), das zusätzlich gleich viel
+ * Soll und Haben bekommt. Auf DATEV-Automatikkonten setzt der
  * Export den BU-Schlüssel 40 (Aufhebung der Automatik), weil die Umsatzsteuer schon als eigene
  * Zeile im Journal steht und DATEV sie sonst ein zweites Mal herausrechnen würde.
  */
 
-import { voucherField, type Cents } from "@haben/core";
+import { ACCOUNTS, voucherField, type Cents } from "@haben/core";
 import { bruttoZeilen } from "./datev-brutto.ts";
 
 export interface DatevExportLine {
@@ -119,6 +121,13 @@ export function splitEntry(entry: DatevExportEntry, kontenrahmen: DatevExportHea
   const sumDebit = debits.reduce((s, l) => s + l.rest, 0);
   const sumCredit = credits.reduce((s, l) => s + l.rest, 0);
   if (sumDebit !== sumCredit) throw new Error(`Buchung „${entry.description}“ ist nicht ausgeglichen (${sumDebit} ≠ ${sumCredit}).`);
+  // Reine Kostenstellenumlage (#3680): Ein DATEV-Satz hat nur eine KOST1. Über das Verrechnungskonto
+  // bekommt jede Seite ihre eigene Kennung. Das Konto gleicht sich innerhalb der Buchung aus, auch beim Storno.
+  if (new Set(lines.map((l) => l.kost1)).size > 1 && lines.every((l) => l.kost1 && l.account === lines[0]!.account && l.kost2 === lines[0]!.kost2)) {
+    return lines.flatMap((l) =>
+      splitEntry({ ...entry, lines: [l, { account: ACCOUNTS[kontenrahmen].verrechnung, debit: l.credit, credit: l.debit }] }, kontenrahmen),
+    );
+  }
   // Gleiche Beträge mit verschiedenen Kennungen müssen beim Probeexport und beim späteren Export gleich gepaart werden.
   const reihenfolge = (a: (typeof debits)[number], b: (typeof debits)[number]) =>
     b.rest - a.rest || (a.kost1 ?? "").localeCompare(b.kost1 ?? "") || (a.kost2 ?? "").localeCompare(b.kost2 ?? "");

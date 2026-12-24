@@ -1,3 +1,4 @@
+import { parseExchangeRate } from "@haben/core";
 import type { z } from "zod";
 import {
   belegKategorie,
@@ -47,7 +48,7 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
     kostenstellen: Awaited<ReturnType<typeof kostenstellenDerPositionen>>;
   };
 
-const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
+export const DOCUMENT_NOT_FOUND = "Beleg nicht gefunden.";
 const location = (id: string) => `/api/v1/belege/${id}`;
 
 const backgroundWork = new Set<Promise<void>>();
@@ -68,6 +69,7 @@ function summaryOut(row: ListRow, baseUrl: string): z.output<typeof documentSumm
     id: row.id,
     filename: row.filename,
     mimeType: row.mimeType,
+    sha256: row.sha256,
     status: row.status,
     abgelegtAm: row.abgelegtAm?.toISOString() ?? null,
     abgelegtGrund: row.abgelegtGrund,
@@ -115,11 +117,21 @@ function documentOut(
     teilleistungen13b: document.teilleistungen13b,
     note: document.note,
     statedGross: document.statedGross,
+    exchangeRate: document.exchangeRate === null ? null : parseExchangeRate(document.exchangeRate),
+    exchangeRateSource: document.exchangeRateSource,
+    exchangeRateDate: document.exchangeRateDate,
     net: document.net,
     tax: document.tax,
     vorsteuerAnteil: document.vorsteuerAnteil,
     vorsteuerAbzug: document.vorsteuerAbzug,
-    amounts: amounts.map(({ taxRate, net, tax, vorsteuerAnteil }) => ({ taxRate, net, tax, vorsteuerAnteil })),
+    amounts: amounts.map(({ taxRate, net, tax, originalNet, originalTax, vorsteuerAnteil }) => ({
+      taxRate,
+      net,
+      tax,
+      originalNet,
+      originalTax,
+      vorsteuerAnteil,
+    })),
     lines: vorlagegrundlage
       ? []
       : positionen.map((position) => ({
@@ -130,6 +142,7 @@ function documentOut(
           taxRate: position.taxRate,
           net: position.net,
           tax: position.tax,
+          originalNet: position.originalNet ?? null,
           vorsteuerAnteil: position.vorsteuerAnteil ?? null,
         })),
     issues: document.lockedAt ? [] : bookingIssues({ ...document, inVorlage }, amounts, request.today, positionen, { ...company, betriebe, ohneSphaere }),

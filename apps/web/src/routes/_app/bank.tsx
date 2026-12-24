@@ -47,6 +47,8 @@ const searchSchema = z.object({
   /** Nur Zugänge oder nur Abgänge, nur Umsätze mit Duplikatsverdacht (#2589) */
   bewegung: z.optional(z.enum(["zugang", "abgang"])),
   dublette: z.optional(z.literal(true)),
+  /** Nur Umsätze, die auf keinem Kontoauszug stehen (#2546) */
+  ohneauszug: z.optional(z.literal(true)),
   /** Ergebnis der Rückleitung von der Bank */
   abruf: z.optional(z.enum(["ok", "fehler"])),
   meldung: z.optional(z.string().check(z.maxLength(500))),
@@ -71,6 +73,7 @@ export const Route = createFileRoute("/_app/bank")({
     bis: search.bis,
     bewegung: search.bewegung,
     dublette: search.dublette,
+    ohneauszug: search.ohneauszug,
     rechnung: search.rechnung,
     beleg: search.beleg,
   }),
@@ -90,6 +93,7 @@ export const Route = createFileRoute("/_app/bank")({
           bis: deps.bis,
           bewegung: deps.bewegung,
           dublette: deps.dublette,
+          ohneauszug: deps.ohneauszug,
           rechnung: deps.rechnung,
           beleg: deps.beleg,
         },
@@ -200,6 +204,7 @@ function BankPage() {
       dateiAlle: dateiWahl.oeffnen,
       nameUndZweck: setNameFuer,
       vonHand,
+      zuAuszuegen: (id) => void navigate({ to: "/bank/auszuege", search: { konto: id } }),
       zuVerbindungen,
       zuStore: (verbindungId) => void navigate(verbindungsZiel(verbindungId)),
       hatVerbindungen,

@@ -4086,8 +4086,22 @@
     {
       "idx": 583,
       "version": "7",
-      "when": 1798091208354,
-      "tag": "0583_easybank_dubletten",
+      "when": 1798090892347,
+      "tag": "0583_bank_kontoauszuege",
+      "breakpoints": true
+    },
+    {
+      "idx": 584,
+      "version": "7",
+      "when": 1798090900458,
+      "tag": "0584_bank_kontoauszuege_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 585,
+      "version": "7",
+      "when": 1798097548156,
+      "tag": "0585_easybank_dubletten",
       "breakpoints": true
     }
   ]
