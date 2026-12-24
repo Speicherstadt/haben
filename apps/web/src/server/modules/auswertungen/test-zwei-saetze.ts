@@ -42,3 +42,17 @@ export function zweiSaetze(u: Umgebung) {
 
   return { ...umgebung, rechnung, korrektur, ausbuchen, hebeAusbuchungAuf, gemeldet };
 }
+
+/** 1.154,30 € über die ganze Rechnung verteilt, auch auf die 7 %, die nach der Verrechnung nicht mehr offen sind */
+export const UEBER_ALLES = [
+  { rate: 1900, base: 88_997, tax: 16_910 },
+  { rate: 700, base: 8_900, tax: 623 },
+];
+
+/** Speichert `anteile` an jeder Zahlung, als wäre sie früher so aufgeteilt worden */
+export const speichereAnteile = ({ sql }: Umgebung, anteile: typeof UEBER_ALLES) =>
+  sql.begin(async (tx) => {
+    await tx`alter table allocations disable trigger user`;
+    await tx`update allocations set tax_shares = ${JSON.stringify(anteile)}::text::jsonb`;
+    await tx`alter table allocations enable trigger user`;
+  });

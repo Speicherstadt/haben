@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
-import { LEISTUNG, zweiSaetze } from "./test-zwei-saetze.ts";
+import { LEISTUNG, speichereAnteile, UEBER_ALLES, zweiSaetze } from "./test-zwei-saetze.ts";
 
 /*
  * Skonto oder Forderungsausfall neben einer Korrektur (#3907): Die EÜR teilt die Einnahmen so in Entgelt und Umsatzsteuer auf wie
@@ -235,18 +235,6 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
   });
 
   describe("Zahlungen von früher, anders gespeichert als heute gerechnet", () => {
-    const speichere = (anteile: readonly { rate: number; base: number; tax: number }[]) =>
-      u.sql.begin(async (tx) => {
-        await tx`alter table allocations disable trigger user`;
-        await tx`update allocations set tax_shares = ${JSON.stringify(anteile)}::text::jsonb`;
-        await tx`alter table allocations enable trigger user`;
-      });
-    /** 1.154,30 € über die ganze Rechnung verteilt, auch auf die 7 %, die nach der Verrechnung nicht mehr offen sind */
-    const UEBER_ALLES = [
-      { rate: 1900, base: 88_997, tax: 16_910 },
-      { rate: 700, base: 8_900, tax: 623 },
-    ];
-
     it.each([
       { versteuerung: "ist", name: "zählt die Zahlung, wie sie gebucht ist", anteile: UEBER_ALLES, entgelt: 97_897, ust: 17_533 },
       { versteuerung: "soll", name: "berichtigt die Zahlung sich selbst", anteile: UEBER_ALLES, entgelt: 97_000, ust: 18_430 },
@@ -254,7 +242,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
     ] as const)("$versteuerung: nach Skonto und Verrechnung $name", async ({ versteuerung, anteile, entgelt, ust }) => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung });
       await skontoVorVerrechnung();
-      await speichere(anteile);
+      await speichereAnteile(u, anteile);
       expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: entgelt, vereinnahmteUst: ust });
     });
 
@@ -263,7 +251,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
       const id = await rechnung(undefined, "2025-11-03");
       await ausbuchen("skonto", id, 2_000, "2025-11-05");
       await zahle(id, 122_350, "2025-11-06");
-      await speichere([{ rate: 1900, base: 102_815, tax: 19_535 }]);
+      await speichereAnteile(u, [{ rate: 1900, base: 102_815, tax: 19_535 }]);
       const vorher = await einnahmen(2025);
       await verrechne(id, await korrektur(id, "2026-01-10", 5_000), 5_350, "2026-01-15");
       expect(await einnahmen(2025)).toEqual(vorher);
