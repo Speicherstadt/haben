@@ -1,6 +1,6 @@
 import { formatEuro } from "@haben/core";
 import { NoticeBanner } from "../NoticeBanner.tsx";
-import { type JournalErgebnis, JournalZahlen, ProblemeTabelle, RcFaelleTabelle, zahllastName } from "./DatevJournalVorschau.tsx";
+import { JournalZahlen, ProblemeTabelle, RcFaelleTabelle, zahllastName } from "./DatevJournalVorschau.tsx";
 import type { DatevJournal } from "./use-datev-journal.ts";
 
 /** Schritt „Buchen“ vor der Rückfrage: Fälle des § 13b, Probleme und Zahlen, für jede Quelle eines DATEV-Stapels gleich */
@@ -63,14 +63,19 @@ export function DatevJournalRechnung(props: {
 const offenText = (offen: number) => `Bei ${offen === 1 ? "einer Rechnung" : `${offen} Rechnungen`} gibt es keinen Vorschlag. Bitte wähle dort den Fall.`;
 const problemText = (n: number) => `${n === 1 ? "Ein Punkt verhindert" : `${n} Punkte verhindern`} das Buchen, gebucht ist nichts.`;
 
-/** Ergebnis und Umsatzsteuer für die Rückfrage */
-export const journalFakten = (ergebnis: JournalErgebnis | null) => [
+/** Buchungen nach § 13b, bei denen der Vorschlag ohne eigene Wahl gilt */
+const nurVorgeschlagen = ({ vorschau, faelle }: Pick<DatevJournal, "vorschau" | "faelle">) =>
+  vorschau?.rc.filter((b) => !b.gebucht && !faelle[b.externalId]).length ?? 0;
+
+/** Ergebnis und Umsatzsteuer für die Rückfrage, dazu was Haben beim § 13b nur vorgeschlagen hat */
+export const journalFakten = ({ ergebnis, ...journal }: Pick<DatevJournal, "ergebnis" | "vorschau" | "faelle">) => [
   ...(ergebnis?.jahre ?? []).map((j) => ({ label: `Ergebnis ${j.jahr}`, value: formatEuro(j.ergebnis), strong: true })),
   ...(ergebnis?.umsatzsteuer ?? []).map((z) => ({
     label: `${zahllastName(z.zahllast)} Umsatzsteuer ${z.jahr}`,
     value: formatEuro(Math.abs(z.zahllast)),
     strong: true,
   })),
+  ...(ergebnis && nurVorgeschlagen(journal) > 0 ? [{ label: "§ 13b, unveränderte Vorschläge", value: String(nurVorgeschlagen(journal)) }] : []),
 ];
 
 export const Festgeschrieben = () => (

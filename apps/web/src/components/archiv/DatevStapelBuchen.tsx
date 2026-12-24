@@ -105,7 +105,7 @@ export function DatevStapelBuchen({ stand }: { stand: Stand }) {
         facts={[
           { label: jahre.length > 1 ? "Geschäftsjahre" : "Geschäftsjahr", value: jahre.join(", ") },
           { label: "Neue Buchungen", value: String(ergebnis?.neu ?? 0) },
-          ...journalFakten(ergebnis),
+          ...journalFakten(journal),
         ]}
         onConfirm={() => void onBuchen()}
         onClose={() => setRueckfrage(false)}
