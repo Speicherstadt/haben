@@ -121,6 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigter Abschlagsre
 
   it("schreibt einen Entwurf erst fest, wenn er nach der Korrektur neu gespeichert ist", async () => {
     const a = await abschlag([zu19(100_000), zu7(10_000)]);
+    expect(await u.invoices.abschlagLinks(a.id)).toMatchObject({ abziehbar: true });
     const s = await schlussEntwurf([a.id]);
     expect(await veraltet(s.id)).toBe(false);
     await korrektur(u, a.id, [zu7(-5_000)], { datum: "2026-09-10" });
@@ -161,6 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung nach berichtigter Abschlagsre
     await zahle(a.id, 119_000, "2026-09-05");
     await korrektur(u, a.id, [zu19(-100_000)], { datum: "2026-09-10" });
     expect(await u.invoices.openAbschlaege()).toEqual([]);
+    expect(await u.invoices.abschlagLinks(a.id)).toMatchObject({ abziehbar: false });
     expect(await veraltet(s.id)).toBe(true);
     await expect(fest(s.id)).rejects.toThrow(/Abschlagsrechnung 2026-001 ist vollständig berichtigt/);
     await expect(schlussEntwurf([a.id])).rejects.toThrow(/Abschlagsrechnung 2026-001 ist vollständig berichtigt/);

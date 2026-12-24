@@ -1,5 +1,5 @@
 import {
-  arbeitskostenAnteil,
+  arbeitskostenAnteilGesamt,
   discountFromColumns,
   outgoingTaxDetailConflict,
   type PriceMode,
@@ -128,7 +128,10 @@ export function deductionLinesFor(
   );
 }
 
-/** Für die Detailseite: welche Abschläge eine Schlussrechnung abzieht und wo eine Abschlagsrechnung abgezogen ist */
+/**
+ * Für die Detailseite: welche Abschläge eine Schlussrechnung abzieht, wo eine Abschlagsrechnung abgezogen ist und ob nach
+ * ihren Korrekturen etwas abzuziehen bleibt (#3861)
+ */
 export async function abschlagLinks(invoiceId: string) {
   const deducts = await db
     .selectDistinct({ id: schema.invoices.id, number: schema.invoices.number })
@@ -140,7 +143,8 @@ export async function abschlagLinks(invoiceId: string) {
     .from(schema.invoiceLines)
     .innerJoin(schema.invoices, eq(schema.invoices.id, schema.invoiceLines.invoiceId))
     .where(and(eq(schema.invoiceLines.deductionOf, invoiceId), eq(schema.invoices.kind, "rechnung"), sql`${schema.invoices.id} not in (${cancelledIds})`));
-  return { deducts, deductedIn };
+  const stand = (await correctionBases(db, [invoiceId])).get(invoiceId)!;
+  return { deducts, deductedIn, abziehbar: abzug(stand.document).rates.length > 0 };
 }
 
 /** Prüft die gewählten Abschlagsrechnungen; leere Liste = in Ordnung */
@@ -266,17 +270,19 @@ export async function deductedRefs(lines: readonly { deductionOf?: string | null
         belege.map((r) => r.id),
       ),
     );
-  const anteil = (r: (typeof belege)[number]) => {
-    const eigene = positionen.filter((p) => p.invoiceId === r.id).map((p) => ({ ...p, discount: discountFromColumns(p.discountPercent, p.discountAmount) }));
-    return arbeitskostenAnteil(eigene, r.priceMode, discountFromColumns(r.discountPercent, r.discountAmount));
-  };
+  const beleg = (r: (typeof belege)[number]) => ({
+    lines: positionen.filter((p) => p.invoiceId === r.id).map((p) => ({ ...p, discount: discountFromColumns(p.discountPercent, p.discountAmount) })),
+    priceMode: r.priceMode,
+    discount: discountFromColumns(r.discountPercent, r.discountAmount),
+  });
   return ids
     .flatMap((id) => belege.filter((r) => r.id === id))
     .map((r) => {
-      const eigener = anteil(r);
-      if (eigener === null) return { number: r.number ?? "", issueDate: r.issueDate };
-      const arbeitskosten = belege.filter((k) => k.correctsId === r.id).reduce((summe, k) => summe + (anteil(k) ?? 0), eigener);
-      return { number: r.number ?? "", issueDate: r.issueDate, arbeitskosten };
+      const ref = { number: r.number ?? "", issueDate: r.issueDate };
+      const original = beleg(r);
+      if (arbeitskostenAnteilGesamt([original]) === null) return ref;
+      const korrekturen = belege.filter((k) => k.correctsId === r.id).map(beleg);
+      return { ...ref, arbeitskosten: arbeitskostenAnteilGesamt([original, ...korrekturen])! };
     });
 }
 
