@@ -42,7 +42,7 @@ Haben bucht alle gewählten Jahre oder nichts, sonst stimmten Ergebnis und Umsat
 | § 13b bei Grundstücken (521, 522) | Kz 73/74 meldet Haben nicht | Jahr nur archivieren |
 | Steuer vom 01.07. bis 31.12.2020 | Es galten 16 und 5 %, Haben rechnet mit 19 und 7 % | Jahr nur archivieren |
 | Andere Währung als Euro, Personenkonto mit mehr als fünf Stellen, anderer Kontenrahmen als in den Firmendaten | Haben kennt sie nicht | Vor dem Archivieren passend exportieren lassen |
-| Generalumkehr | Gebucht wird sie als Gegenbuchung, wenn die aufgehobene Buchung in der Auswahl steht | Jahr mit der ursprünglichen Buchung dazunehmen |
+| Generalumkehr ohne die aufgehobene Buchung | Als Gegenbuchung bucht Haben sie nur, wenn im selben Jahr eine Buchung mit gleichem Datum, Betrag, Beleg und Text steht | Jahr nur archivieren |
 | Saldenvorträge (9000 bis 9009) im ersten Jahr | Sonst stünden sie mit der Eröffnung doppelt | In GmbH und UG zuerst die [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) erfassen; danach und in Folgejahren lässt Haben sie weg |
 
 Ein archivierter Stapel lässt sich nicht gegen einen korrigierten tauschen. Bleibt ein Jahr deshalb im Archiv, beginnen GmbH und UG in Haben mit der [Eröffnung aus dem DATEV-Stapel](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) im Jahr danach.
