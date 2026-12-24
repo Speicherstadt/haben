@@ -80,6 +80,7 @@ nav:
           - Accountable: accountable.md
           - WISO EÜR & Kasse: wiso.md
           - Papierkram: papierkram.md
+      - DATEV-Stapel buchen: datev-stapel-buchen.md
       - CSV-Import: csv-import.md
       - JSON-Eingang für Umzüge: belegimport.md
   - Verkauf:

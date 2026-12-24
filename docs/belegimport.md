@@ -33,13 +33,13 @@ Der Befehl nutzt die Umgebungsvariablen der Installation. Zugangsdaten gehören 
 
 ## DATEV-Buchungsstapel buchen
 
-Statt eines Pakets nimmt der Befehl auch einen DATEV-Buchungsstapel (`EXTF_Buchungsstapel.csv`) und bucht jede Zeile als Buchung ins Journal, die Steuer abgeteilt wie in DATEV. So steht etwa ein Jahr aus BuchhaltungsButler als echte Buchungen in Haben, mit Jahresabschluss und Voranmeldung aus dem Journal; ohne Kommandozeile geht das im [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md#ins-journal-buchen), der auch die Belege archiviert. Beide Wege vergeben dieselben Kennungen; mit `--quelle BuchhaltungsButler` bucht der zweite nichts doppelt und die Buchungen verlinken ihre Belege aus dem Archiv.
+In der Oberfläche geht das für jeden Stapel [ohne Kommandozeile](datev-stapel-buchen.md), mit Vorschau der Zahlen. Für Betreiber nimmt auch der Befehl statt eines Pakets einen Stapel (`EXTF_Buchungsstapel.csv`). Mit `--quelle BuchhaltungsButler` vergibt er dieselben Kennungen wie der [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md#ins-journal-buchen).
 
 ```sh
 bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_2025.csv --quelle BuchhaltungsButler --kontenrahmen SKR03 --rc 2025/799=eu --akteur migration:bhb
 ```
 
-- Ein Stapel je Geschäftsjahr, in Reihenfolge der Jahre, oder ein Stapel aus BuchhaltungsButler [über mehrere Jahre](buchhaltungsbutler.md#mehrere-jahre-in-einem-export); der Prüflauf nennt die Buchungen je Jahr (`entriesPerYear`). Den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) ins Folgejahr rechnet Haben aus dem Journal. Saldenvorträge (9000 bis 9009) im Stapel lehnt der Befehl ab; die Bestände zu Beginn des ersten Jahres bucht in GmbH und UG die Eröffnungsbuchung.
+- Ein Stapel je Geschäftsjahr, in Reihenfolge der Jahre, oder ein Stapel aus BuchhaltungsButler [über mehrere Jahre](buchhaltungsbutler.md#mehrere-jahre-in-einem-export); der Prüflauf nennt die Buchungen je Jahr (`entriesPerYear`). Den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) ins Folgejahr rechnet Haben aus dem Journal. Die Bestände zu Beginn des ersten Jahres bucht in GmbH und UG die Eröffnungsbuchung.
 - `--kontenrahmen` nur, wenn der Stapel keinen nennt; beim Anwenden muss er zu den Firmendaten passen.
 - **[§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger):** Haben schlägt den Fall aus dem Stapel vor; vergleiche ihn mit den Rechnungen (`reverseCharge` im Prüflauf).
 
@@ -51,9 +51,7 @@ bun src/server/modules/datenimport/import-cli.ts --datev EXTF_Buchungsstapel_202
 
     `--rc` ändert ihn je Steuerschlüssel (`511=eu`), je Automatikkonto (`konto:3125=eu`) oder je Buchung (`2026/402=bau`, Jahr und Buchungsnummer); die Buchung geht vor. Gibt es keinen Vorschlag, etwa bei 501, ist `--rc` nötig. Grundstücksgeschäfte (521 und 522, Kz 73/74) lehnt der Befehl auch mit `--rc` ab.
 
-- Umsatzsteuer vom 01.07. bis 31.12.2020 (16 und 5 %) lehnt der Befehl ab, er rechnet nur mit 19 und 7 %.
-- Bei Ist-Versteuerung lehnt der Befehl Umsätze über Debitorenkonten ab: Der Stapel ordnet Zahlungen keinem Umsatz zu, in der Voranmeldung fehlte er. Auch in gemeldete Monate, abgeschlossene Jahre und Jahre davor bucht er nichts.
-- Steht im Stapel eine Buchung mit unbekanntem oder nicht eindeutigem Steuerschlüssel, Generalumkehr, Kostenstelle, Personenkonto mit mehr als fünf Stellen, anderer Währung als Euro oder Betrag 0, übernimmt der Befehl nichts und nennt die Buchung.
+- Es gelten dieselben [Grenzen](datev-stapel-buchen.md#was-haben-nicht-bucht) wie in der Oberfläche. Dazu lehnt der Befehl Kostenstellen, Betrag 0 und jeden Saldenvortrag ab, weil sich die Datei noch neu exportieren lässt.
 - Kennung einer Buchung ist Jahr und Buchungsnummer aus der Beleginfo, sonst die Buchungs-GUID, sonst die Zeile; ein zweiter Lauf legt nichts doppelt an, auch wenn inzwischen Beleglinks dazukamen. Weicht eine gebuchte Buchung sonst ab, lehnt der Befehl den Stapel ab. Beleginfo und Belegfelder bleiben im Importdatensatz der Buchung erhalten.
 
 ## Zahlungen, Journal und EÜR
