@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { type ExternalReference, KI_ASSISTENT_QUELLE } from "../rechnungen/index.ts";
 
@@ -24,6 +24,7 @@ export const createdByAssistant = (reference: StoredReference, tokenId: string) 
 export async function assistantName(reference: StoredReference): Promise<string | null> {
   const tokenId = assistantTokenId(reference);
   if (!tokenId) return null;
-  const [token] = await db.select({ name: schema.mcpTokens.name }).from(schema.mcpTokens).where(eq(schema.mcpTokens.id, tokenId));
+  // Als Text verglichen: Ein Dienst kann die Quelle früher selbst benutzt haben, mit einer Bestellnummer statt der UUID
+  const [token] = await db.select({ name: schema.mcpTokens.name }).from(schema.mcpTokens).where(sql`${schema.mcpTokens.id}::text = ${tokenId}`);
   return token?.name ?? null;
 }

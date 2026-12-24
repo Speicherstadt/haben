@@ -28,6 +28,8 @@ interface Beleg {
   /** Der gespeicherte Beleg, um zu prüfen, ob der Zugang ihn ändern darf */
   lade: (id: string) => Promise<GespeicherterBeleg | undefined>;
   offenePunkte: (id: string) => Promise<string[]>;
+  /** Rechnungen führen ihre Summen bei Fremdwährung in Euro, Angebote in der Währung des Angebots */
+  summenWaehrung: (waehrung: string) => string;
   pfad: string;
   nichtGefunden: string;
   festgeschrieben: string;
@@ -37,6 +39,7 @@ const RECHNUNG: Beleg = {
   handler: { anlegen: createInvoiceHandler, aendern: updateInvoiceHandler },
   lade: async (id) => (await getInvoice(id))?.invoice,
   offenePunkte: finalizeIssues,
+  summenWaehrung: () => "EUR",
   pfad: "/rechnungen",
   nichtGefunden: "Rechnung nicht gefunden.",
   festgeschrieben: "Die Rechnung ist festgeschrieben und lässt sich nicht mehr ändern. Korrigieren geht nur in Haben, per Storno",
@@ -46,6 +49,7 @@ const ANGEBOT: Beleg = {
   handler: { anlegen: createQuoteHandler, aendern: updateQuoteHandler },
   lade: async (id) => (await getQuote(id))?.quote,
   offenePunkte: quoteIssues,
+  summenWaehrung: (waehrung) => waehrung,
   pfad: "/angebote",
   nichtGefunden: "Angebot nicht gefunden.",
   festgeschrieben: "Das Angebot ist festgeschrieben und lässt sich nicht mehr ändern. Eine neue Fassung entsteht in Haben",
@@ -72,8 +76,10 @@ type Antwort = z.output<typeof invoiceSchema> | z.output<typeof quoteSchema>;
 /** Der Beleg aus der Antwort des Handlers; eine Ablehnung wird zur Meldung an den Assistenten, mit seinen Feldnamen */
 function belegAus(result: ApiResult): Antwort {
   if (result instanceof Response || result.status >= 400) {
-    const { error } = (result as { body: z.output<typeof errorSchema> }).body;
-    throw new McpError(error.issues?.map(({ path, message }) => (path ? `${feldName(path)}: ${message}` : message)).join("; ") ?? error.message);
+    const { code, message, issues } = (result as { body: z.output<typeof errorSchema> }).body.error;
+    if (code === "validation_failed" && issues) throw new McpError(issues.map((i) => (i.path ? `${feldName(i.path)}: ${i.message}` : i.message)).join("; "));
+    // Fachlich abgelehnt wegen eines Felds, das die Werkzeuge nicht kennen, etwa ein Gesamtrabatt des Inhabers
+    throw new McpError(code === "unprocessable" && issues ? `${message} Das lässt sich nur in Haben ändern.` : message);
   }
   return result.body as Antwort;
 }
@@ -102,6 +108,7 @@ async function ergebnis(art: Beleg, beleg: Antwort, extra: Record<string, unknow
       netto: euro(line.net),
     })),
     summen: { netto: euro(beleg.net), umsatzsteuer: euro(beleg.tax), brutto: euro(beleg.gross) },
+    summenWaehrung: art.summenWaehrung(beleg.currency),
     offenePunkte: entwurf ? await art.offenePunkte(beleg.id) : [],
     link: beleg.url,
   };

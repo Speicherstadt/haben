@@ -5,7 +5,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { externalInvoiceSources } from "../rechnungen/index.ts";
+import { externalInvoiceSources, KI_ASSISTENT_QUELLE } from "../rechnungen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
 /*
@@ -351,7 +351,8 @@ async function accessForToken(token: string, now: Date): Promise<McpAccess | nul
     tokenId: row.id,
     clientName: row.name,
     scopes: row.scopes.filter((s): s is TokenScope => (TOKEN_SCOPES as readonly string[]).includes(s)),
-    finalizeSource: row.finalizeSource,
+    // Neue Tokens bekommen die Quelle nicht; eines von vor der Reservierung (#3885) schriebe sonst Entwürfe des Assistenten fest
+    finalizeSource: row.finalizeSource === KI_ASSISTENT_QUELLE ? null : row.finalizeSource,
     finalizeUnpaid: row.finalizeUnpaid,
   };
 }
