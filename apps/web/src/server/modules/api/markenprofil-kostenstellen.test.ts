@@ -234,7 +234,7 @@ describe.skipIf(!testDatabaseUrl)("API: Kostenstellen des Markenprofils (#245)",
   });
 
   it("„Ohne Kostenstelle“ an einer Vorlage sperrt lines wie eine gewählte: Der nächste Lauf nähme sonst die der Marke", async () => {
-    const vorlage = (lines: import("../rechnungen/index.ts").RecurringInput["lines"]) =>
+    const vorlage = (lines: Parameters<typeof rechnungen.createRecurring>[1]["lines"]) =>
       rechnungen.createRecurring(actor, {
         name: "Wartung",
         active: false,
