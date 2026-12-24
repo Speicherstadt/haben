@@ -91,7 +91,11 @@ Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite **Rest ausb
 
 **Offene Korrektur:** Steht eine festgeschriebene Korrektur noch offen (nicht erstattet, nicht verrechnet), lässt sich höchstens der offene Betrag abzüglich der Korrektur ausbuchen, denn die Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 und Abs. 2 Nr. 1 UStG). Beispiel: Rechnung 119,00 €, offene Korrektur −11,90 €, ausbuchbar 107,10 €; **Rest ausbuchen** zeigt dann „Nach Korrekturen“. Danach verrechnest du Rechnung und Korrektur. Gleicht die Korrektur den Rest ganz aus, verrechnest du nur. Den Fall im Bankabgleich beschreibt [Rest ausbuchen im Bankabgleich](bank.md#rest-ausbuchen-skonto-und-forderungsausfall).
 
-Bei mehreren Steuersätzen verteilt sich die Ausbuchung nach dem Rest, der nach der Korrektur bleibt, auch wenn der Kunde vor der Korrektur schon einen Teil bezahlt hat. Beispiel: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto, 595,00 € bezahlt, danach eine Korrektur von −50,00 € zu 7 %. 2 % Skonto auf 1.243,50 € (24,87 €) mindern 20,00 € zu 19 % und 1,00 € zu 7 %. Die Teilzahlung selbst ist noch nach der vollen Rechnung verteilt; bei Ist gleicht das erst die nächste Zahlung aus, nicht das Skonto.
+Bei mehreren Steuersätzen verteilt sich die Ausbuchung nach den Entgelten, die nach der Korrektur übrig sind, auch wenn der Kunde vor der Korrektur schon einen Teil bezahlt hat. Beispiel: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto, 595,00 € bezahlt, danach eine Korrektur von −50,00 € netto zu 7 %. 2 % Skonto auf 1.243,50 € sind 24,87 €: 20,00 € und 3,80 € Umsatzsteuer zu 19 %, 1,00 € und 0,07 € Umsatzsteuer zu 7 %.
+
+Bei Ist steht die Teilzahlung in der Voranmeldung noch nach der vollen Rechnung aufgeteilt. Das gleicht erst die nächste Zahlung nach der Verrechnung aus; buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
+
+Ältere Versionen haben eine solche Ausbuchung nach einer Teilzahlung falsch auf die Steuersätze verteilt. Haben ändert sie nicht von selbst, und der Abgleich nennt sie nicht. Zum Berichtigen hebst du sie und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu, wie unter [Verrechnen ohne Zahlung](#verrechnen-ohne-zahlung) beschrieben.
 
 ## Verrechnen ohne Zahlung
 
