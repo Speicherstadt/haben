@@ -37,7 +37,11 @@ export function DatevJournalRechnung(props: {
       {zuRechnen && (
         <div className="stack">
           <p className="small" role="status" style={{ margin: 0 }}>
-            {probleme.length > 0 ? `${problemText(vorschau!.problemeGesamt)} ${rat}` : offen > 0 ? offenText(offen) : "Bitte die Zahlen neu berechnen, bevor du buchst."}
+            {probleme.length > 0
+              ? `${problemText(vorschau!.problemeGesamt)} ${rat}`
+              : offen > 0
+                ? offenText(offen)
+                : "Bitte die Zahlen neu berechnen, bevor du buchst."}
           </p>
           <div className="actions">
             <button type="button" className="btn" disabled={disabled} onClick={onRechnen}>
