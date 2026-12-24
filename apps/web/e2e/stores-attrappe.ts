@@ -126,7 +126,7 @@ export function googleBerichtAblegen(monat: string, vorgaenge: Parameters<typeof
   bucket.set(`earnings/earnings_${monat.replace("-", "")}_1234567890-1.zip`, googleBericht(monat, vorgaenge));
 }
 
-/** Apples Fiskaljahr beginnt im Oktober des Vorjahres: Der Bericht für Oktober heißt 01 des nächsten Jahres */
+/** Apples Periode 01 ist der Oktober des Vorjahres: Der Bericht für Oktober 2025 heißt 2026-01 */
 export function appleBerichtAblegen(monat: string, vorgaenge: Parameters<typeof appleBericht>[1]): void {
   finanzberichte.set(monatPlus(monat, 3), appleBericht(monat, vorgaenge));
 }
