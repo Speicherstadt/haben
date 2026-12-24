@@ -8,12 +8,16 @@ export type JournalVorschau = Awaited<ReturnType<typeof previewBuchhaltungsbutle
 export type JournalErgebnis = NonNullable<JournalVorschau["ergebnis"]>;
 type RcBuchung = JournalVorschau["rc"][number];
 
-const FALL_LABEL: Record<ReverseChargeIn, string> = {
-  eu: "EU-Dienstleistung (Kz 46/47)",
-  drittland: "Drittland (Kz 84/85)",
-  bau: "Bau und andere Fälle (Kz 84/85)",
+const FALL: Record<ReverseChargeIn, { label: string; kz: string; satz: string }> = {
+  eu: { label: "EU-Dienstleistung", kz: "Kz 46/47", satz: "Der Anbieter sitzt in einem anderen EU-Land, etwa bei Software oder Werbung." },
+  drittland: {
+    label: "Drittland",
+    kz: "Kz 84/85",
+    satz: "Der Anbieter sitzt außerhalb der EU, oder er liefert aus dem EU-Ausland Ware und baut sie hier ein.",
+  },
+  bau: { label: "Bau und andere Fälle", kz: "Kz 84/85", satz: "Der Anbieter sitzt in Deutschland, etwa bei Bauleistungen oder Gebäudereinigung." },
 };
-const FAELLE = Object.entries(FALL_LABEL).map(([value, label]) => ({ value, label }));
+const FAELLE = Object.entries(FALL).map(([value, { label, satz }]) => ({ value, label, description: satz }));
 
 /** Fälle des § 13b zum Prüfen, die ohne Vorschlag zuerst */
 export function RcFaelleTabelle(props: {
@@ -31,12 +35,14 @@ export function RcFaelleTabelle(props: {
       </h3>
       <p className="small muted" style={{ margin: 0 }}>
         Entscheidend ist, wo der Anbieter sitzt, der die Rechnung geschrieben hat, und was er geliefert hat. Der Vorschlag kommt aus dem Steuerschlüssel oder
-        dem Konto und kann falsch sein: Vergleiche ihn mit der Rechnung.
+        dem Konto und kann falsch sein: Vergleiche ihn mit der Rechnung. „Kz“ ist die Kennzahl in deiner Umsatzsteuer-Voranmeldung.
       </p>
       <ul className="small muted" style={{ margin: 0 }}>
-        <li>EU-Dienstleistung: Der Anbieter sitzt in einem anderen EU-Land, etwa Software oder Werbung.</li>
-        <li>Drittland: Der Anbieter sitzt außerhalb der EU, oder er liefert aus dem EU-Ausland Ware und baut sie hier ein.</li>
-        <li>Bau und andere Fälle: Der Anbieter sitzt in Deutschland, etwa bei Bauleistungen oder Gebäudereinigung.</li>
+        {Object.values(FALL).map(({ label, kz, satz }) => (
+          <li key={label}>
+            {label} ({kz}): {satz}
+          </li>
+        ))}
       </ul>
       <ScrollBox label="Fälle nach § 13b">
         <table className="data-table stack-table" aria-label="Fälle nach § 13b">
@@ -46,7 +52,7 @@ export function RcFaelleTabelle(props: {
               <th>Datum</th>
               <th>Anbieter</th>
               <th className="num">Betrag</th>
-              <th>Schlüssel</th>
+              <th>Steuerschlüssel</th>
               <th>Fall</th>
             </tr>
           </thead>
@@ -59,10 +65,10 @@ export function RcFaelleTabelle(props: {
                 <td data-label="Betrag" className="num">
                   {formatEuro(b.amount)}
                 </td>
-                <td data-label="Schlüssel">{b.womit.art === "konto" ? `Konto ${b.womit.wert}` : b.womit.wert}</td>
+                <td data-label="Steuerschlüssel">{b.womit.art === "konto" ? `Konto ${b.womit.wert}` : b.womit.wert}</td>
                 <td data-label="Fall">
                   {b.gebucht ? (
-                    `${b.fall ? FALL_LABEL[b.fall] : ""}, gebucht`
+                    `${b.fall ? FALL[b.fall].label : ""}, gebucht`
                   ) : (
                     <Select
                       label={`Fall für Buchung ${b.externalId}`}
@@ -90,8 +96,8 @@ export function JournalZahlen({ ergebnis }: { ergebnis: JournalErgebnis }) {
         So stehen die Bücher danach
       </h3>
       <p className="small muted" style={{ margin: 0 }}>
-        {ergebnis.neu === 0 ? "Alle Buchungen stehen schon im Journal, es kommt keine dazu." : neuText(ergebnis)} Vergleiche die Zahlen mit den Auswertungen in
-        BuchhaltungsButler.
+        {ergebnis.neu === 0 ? "Alle Buchungen stehen schon im Journal, es kommt keine dazu." : neuText(ergebnis)} Vergleiche vor dem Buchen das Ergebnis mit dem
+        Jahresabschluss oder der EÜR, Aktiva und Passiva mit der Bilanz und die Umsatzsteuer mit der Umsatzsteuererklärung.
       </p>
       <ScrollBox label="Ergebnis je Geschäftsjahr">
         <table className="data-table" aria-label="Ergebnis je Geschäftsjahr">
