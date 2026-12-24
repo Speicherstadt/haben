@@ -98,6 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
     lieferant: string,
     category: "miete" | "werbung" | "bewirtung" | "versicherung",
     payment: "privat" | "bank" = "privat",
+    supplierContactId: string | null = null,
   ) {
     zaehler.beleg++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, zaehler.beleg % 256, Math.floor(zaehler.beleg / 256), 16]);
@@ -106,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
       actor,
       id,
       mitKontierung({
-        ...{ supplierName: lieferant, supplierUstId: "", invoiceNumber: `P${zaehler.beleg}`, documentDate: datum, dueDate: null },
+        ...{ supplierName: lieferant, supplierUstId: "", supplierContactId, invoiceNumber: `P${zaehler.beleg}`, documentDate: datum, dueDate: null },
         ...{ category, payment, note: "", privateShare: 0, reverseCharge: null },
         amounts: [{ taxRate: 1900, net: netto, tax: Math.round(netto * 0.19) }],
       }),
@@ -219,6 +220,39 @@ describe.skipIf(!testDatabaseUrl)("Vorbelegung des Plans (Postgres, #1611)", () 
     await buche("2026-05-02", "6930", "3510", 5_000);
     const { zeilen } = await auswertungen.planVorschlagen(2027, VORGABEN);
     expect(kurz(zeilen)).toEqual(["neutralAufwand – einmalig 5000", "zinsaufwand – laufend 4000"]);
+  });
+
+  it("Buchungen aus dem Anlagenverzeichnis sind kein Beginn: Der Vorschlag bleibt nach dem Buchen der AfA derselbe", async () => {
+    await reset("ist", "SKR03");
+    await assets.createAsset(actor, { ...maschine, openingDate: "2025-02-01", openingBookValue: 595_000, disposalDate: null } as unknown as AssetInput);
+    for (const monat of ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"])
+      await beleg(`${monat}-03`, 80_000, "Hafen Immobilien", "miete");
+    const pruefen = async () => {
+      const { basis, zeilen } = await auswertungen.planVorschlagen(2027, VORGABEN);
+      expect(basis).toEqual({ von: "2026-07-01", bis: "2027-01-31", art: "letzteMonate" });
+      expect(kurz(zeilen).filter((z) => z.startsWith("raum"))).toEqual(["raum – laufend 960000"]);
+    };
+    await pruefen();
+    for (const jahr of [2025, 2026]) await assets.bookDepreciation(actor, jahr, uhr.heute);
+    await pruefen();
+  });
+
+  it("derselbe Lieferant mit und ohne Kontakt zählt als einer, wie in „Warum?“", async () => {
+    await reset("ist", "SKR03");
+    for (const monat of ["01", "03", "05", "07", "09", "11"]) await beleg(`2026-${monat}-04`, 10_000, `Plakat ${monat}`, "werbung");
+    await beleg("2026-01-05", 80_000, "Messe Nord", "werbung");
+    // Der Kontakt entsteht erst danach; der gebuchte Beleg bleibt, wie er ist
+    const { id } = await contacts.createContact(actor, {
+      ...{ kundennummer: "", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE", email: "a@b.example", ustId: "", iban: "", leitwegId: "" },
+      ...{ name: "Messe Nord", isSupplier: true, defaultFormat: null },
+    });
+    await beleg("2026-01-06", 5_000, "Messe Nord", "werbung", "privat", id);
+    const einmalig = async () =>
+      (await auswertungen.planVorschlagen(2027, VORGABEN)).zeilen.filter((z) => z.ausgenommen).map((z) => [z.herkunftId, z.bezeichnung, jahreswert(z)]);
+    expect(await einmalig()).toEqual([[id, "Messe Nord", 85_000]]);
+    // Ein zweiter Monat, also nichts Einmaliges mehr
+    await beleg("2026-06-05", 40_000, "Messe Nord", "werbung", "privat", id);
+    expect(await einmalig()).toEqual([]);
   });
 
   /** Buchung am Formular vorbei, für Herkünfte, die sonst nur aus einem Import oder einer Fremdwährung entstehen */

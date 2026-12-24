@@ -2,6 +2,7 @@ import {
   gewinnermittlungImZeitraum,
   jahreVon,
   kostenartOf,
+  lieferantGruppen,
   form01Betrag,
   form01KostenartZeile,
   form01Zeile,
@@ -20,14 +21,14 @@ import {
   type PlanZeile,
   type Zeitraum,
 } from "@haben/core";
-import { and, eq, gte, lte, ne, not, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { anlagenFuerBwa } from "../buchhaltung/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { loadCompany, wirtschaftsjahrEinstellung, type Company } from "../stammdaten/index.ts";
-import { angabeZu, quellenAngaben } from "./bwa-angaben.ts";
-import { anlagenSalden, regelmaessigeAfa } from "./bwa-form01.ts";
+import { quellenAngaben } from "./bwa-angaben.ts";
+import { anlagenSalden, buchungenDerForm01 } from "./bwa-form01.ts";
 import { anteile } from "./bwa.ts";
 import { planbareJahre, PlanError } from "./plan-speicher.ts";
 
@@ -62,13 +63,16 @@ export async function planVorschlagen(
   return { basis, zeilen: planVorbelegung(ist, { ...vorgaben, basis, jahr: planjahr }), andereGewinnermittlung: teile.some((t) => t.art !== imPlanjahr) };
 }
 
-/** Tag der ersten Buchung; davor weiß Haben nichts, auch wenn es die Firma schon gab. Saldenvorträge sind kein Ist */
+/**
+ * Tag der ersten Buchung; davor weiß Haben nichts, auch wenn es die Firma schon gab. Saldenvorträge und das
+ * Anlagenverzeichnis zählen nicht: Eine übernommene Anlage bucht Eröffnung und AfA auch vor dem ersten Beleg.
+ */
 async function beginnDerBuchungen(q: Db | Tx): Promise<string | null> {
   const e = schema.journalEntries;
   const [erste] = await q
     .select({ datum: sql<string | null>`min(${e.date})::text` })
     .from(e)
-    .where(ne(e.sourceType, "eroeffnung"));
+    .where(notInArray(e.sourceType, ["eroeffnung", "asset"]));
   return erste?.datum ?? null;
 }
 
@@ -146,7 +150,7 @@ async function buchungszeilen(zeitraum: Zeitraum, q: Db | Tx) {
     .leftJoin(z, and(eq(e.sourceType, "allocation"), eq(z.id, e.sourceId)))
     .leftJoin(w, and(eq(e.sourceType, "ausbuchung"), eq(w.id, e.sourceId)))
     .leftJoin(a, and(eq(e.sourceType, "asset"), eq(a.id, e.sourceId)))
-    .where(and(gte(e.date, zeitraum.von), lte(e.date, zeitraum.bis), ne(e.sourceType, "eroeffnung"), not(regelmaessigeAfa())))
+    .where(buchungenDerForm01(zeitraum))
     .orderBy(e.date, e.createdAt, l.id);
   const eigene = { SKR03: await loadOwnAccountParents("SKR03", q), SKR04: await loadOwnAccountParents("SKR04", q) };
   return rows.map((r) => ({
@@ -159,19 +163,28 @@ async function buchungszeilen(zeitraum: Zeitraum, q: Db | Tx) {
   }));
 }
 
+interface Quelle {
+  rechnungId: string | null;
+  belegId: string | null;
+}
+
 const alsPartner = ({ id, name }: { id: string; name: string }): PlanPartner => ({ schluessel: id, id, name });
 
-/** Kunde bzw. Lieferant einer Buchung: der Kontakt, ohne ihn der Name am Beleg, vertreten durch dessen ersten Vorgang */
-async function partnerJeQuelle<T extends { quelle: { rechnungId: string | null; belegId: string | null } }>(treffer: readonly T[], q: Db | Tx) {
+/**
+ * Kunde bzw. Lieferant einer Buchung, zusammengefasst wie in „Warum?“ (lieferantGruppen, #1514), mit und ohne Kontakt. Die
+ * Gruppe trägt den Kontakt mit seinem jüngsten Namen, ohne ihn ihren ersten Vorgang.
+ */
+async function partnerJeQuelle(treffer: readonly { quelle: Quelle }[], q: Db | Tx) {
   const angaben = await quellenAngaben(treffer, q);
-  const jeName = new Map<string, PlanPartner>();
-  return (quelle: T["quelle"]): PlanPartner | null => {
-    const kontakt = angabeZu(angaben, quelle)?.kontakt;
-    if (!kontakt?.name) return null;
-    if (kontakt.id) return { schluessel: kontakt.id, id: kontakt.id, name: kontakt.name };
-    const schluessel = kontakt.name.trim().toLowerCase();
-    const partner = jeName.get(schluessel) ?? { schluessel, id: (quelle.rechnungId ?? quelle.belegId)!, name: kontakt.name };
-    jeName.set(schluessel, partner);
-    return partner;
-  };
+  const vorgang = ({ rechnungId, belegId }: Quelle) => [rechnungId, belegId].find((id) => id !== null && angaben.has(id)) ?? null;
+  const vorgaenge = [...new Set(treffer.map((t) => vorgang(t.quelle)))].flatMap((id) => (id ? [{ id, kontakt: angaben.get(id)!.kontakt }] : []));
+  const gruppen = lieferantGruppen(vorgaenge.map(({ kontakt: k }) => ({ kontaktId: k.id, ustIds: k.ustIds ?? [], namen: [k.name, ...(k.namen ?? [])] })));
+  const gruppeVon = new Map(vorgaenge.map(({ id }, i) => [id, gruppen[i] ?? null]));
+  const partner = new Map<string, PlanPartner>();
+  for (const { id, kontakt } of vorgaenge) {
+    const schluessel = gruppeVon.get(id);
+    if (schluessel && kontakt.name && (kontakt.id || !partner.has(schluessel)))
+      partner.set(schluessel, { schluessel, id: kontakt.id ?? id, name: kontakt.name });
+  }
+  return (quelle: Quelle): PlanPartner | null => partner.get(gruppeVon.get(vorgang(quelle) ?? "") ?? "") ?? null;
 }

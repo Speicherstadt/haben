@@ -48,7 +48,7 @@ interface KontoSaldo extends Form01Saldo {
 }
 
 /** Konten der regelmäßigen AfA (AfA, Kfz, GWG, Sammelposten) je Kontenrahmen; SKR04 4855 etwa ist dort ein Restbuchwert */
-export function regelmaessigeAfa(): SQL {
+function regelmaessigeAfa(): SQL {
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const konten = (kr: Kontenrahmen) => {
@@ -58,7 +58,16 @@ export function regelmaessigeAfa(): SQL {
   return and(eq(e.sourceType, "asset"), or(konten("SKR03"), konten("SKR04")))!;
 }
 
-/** Salden aller Konten im Zeitraum, beide Grenzen eingeschlossen, ohne die regelmäßige AfA aus dem Anlagenverzeichnis */
+/**
+ * Was in der Form 01 zählt: Buchungen im Zeitraum, beide Grenzen eingeschlossen, ohne die regelmäßige AfA aus dem
+ * Anlagenverzeichnis und ohne Saldenvorträge aus der Vorbuchhaltung (Herkunft „eroeffnung“), wie in der Saldenliste (ledger.ts)
+ */
+export function buchungenDerForm01(zeitraum: Zeitraum): SQL {
+  const e = schema.journalEntries;
+  return and(gte(e.date, zeitraum.von), lte(e.date, zeitraum.bis), ne(e.sourceType, "eroeffnung"), not(regelmaessigeAfa()))!;
+}
+
+/** Salden aller Konten im Zeitraum */
 async function salden(zeitraum: Zeitraum, q: Db | Tx): Promise<KontoSaldo[]> {
   const e = schema.journalEntries;
   const l = schema.journalLines;
@@ -69,8 +78,7 @@ async function salden(zeitraum: Zeitraum, q: Db | Tx): Promise<KontoSaldo[]> {
     .innerJoin(e, eq(l.entryId, e.id))
     // Restbuchwert und Entnahme einer Anlage: im Drilldown und im Nachweis auch nach dem Buchen mit ihrem Namen
     .leftJoin(a, and(eq(e.sourceType, "asset"), eq(a.id, e.sourceId)))
-    // Herkunft „eroeffnung“: Saldenvorträge aus der Vorbuchhaltung, wie in der Saldenliste (ledger.ts)
-    .where(and(gte(e.date, zeitraum.von), lte(e.date, zeitraum.bis), ne(e.sourceType, "eroeffnung"), not(regelmaessigeAfa())))
+    .where(buchungenDerForm01(zeitraum))
     .groupBy(e.kontenrahmen, l.account, a.id, a.name);
   const eigene = { SKR03: await loadOwnAccountParents("SKR03", q), SKR04: await loadOwnAccountParents("SKR04", q) };
   return rows

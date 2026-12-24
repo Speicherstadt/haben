@@ -2,7 +2,7 @@ import { PLAN_KOSTENARTEN, planJahreswert, planMonate, verteilePlan, type PlanKo
 import type { PlanZeile } from "./bwa-plan-zeilen.ts";
 import type { Zeitraum } from "./bwa-zeitraum.ts";
 import { addDays } from "./holidays.ts";
-import type { BasisPoints, Cents } from "./money.ts";
+import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
 
 /*
  * Vorbelegung eines Plans aus dem Ist (#1611): je Kostenart eine Zeile aus dem Vorjahr oder den letzten zwölf Monaten.
@@ -62,7 +62,13 @@ const summe = (betraege: readonly Cents[]) => betraege.reduce((s, b) => s + b, 0
 
 const jeSchluessel = <T>(werte: readonly T[], schluessel: (wert: T) => string): Map<string, T[]> => {
   const gruppen = new Map<string, T[]>();
-  for (const wert of werte) gruppen.set(schluessel(wert), [...(gruppen.get(schluessel(wert)) ?? []), wert]);
+  for (const wert of werte) {
+    const key = schluessel(wert);
+    const gruppe = gruppen.get(key);
+    // Anhängen statt kopieren: Eine Kostenart hat leicht Zehntausende Buchungen
+    if (gruppe) gruppe.push(wert);
+    else gruppen.set(key, [wert]);
+  }
   return gruppen;
 };
 
@@ -73,7 +79,7 @@ export function planVorbelegung(ist: readonly PlanIst[], vorgaben: PlanVorgaben)
   return PLAN_KOSTENARTEN.flatMap((kostenart) => {
     const posten = jeKostenart.get(kostenart) ?? [];
     if (posten.length === 0) return [];
-    const { einmalig, rest } = trenneEinmaliges(posten);
+    const { einmalig, rest } = trenneEinmaliges(posten, planMonate(vorgaben.basis).length);
     const zeile = (teil: readonly PlanIst[], herkunft: Pick<PlanZeile, "herkunftId" | "bezeichnung" | "ausgenommen">, voll: boolean): PlanZeile[] => {
       const basis = basisJeMonat(teil, vorgaben, voll);
       const jahreswert = planJahreswert(summe(basis), vorgaben.reglerJeKostenart[kostenart] ?? vorgaben.regler);
@@ -96,7 +102,7 @@ interface Einmaliges {
 }
 
 /** Trennt die Posten einer Kostenart nach festen Regeln in Einmaliges und den Rest */
-function trenneEinmaliges(posten: readonly PlanIst[]): { einmalig: Einmaliges[]; rest: PlanIst[] } {
+function trenneEinmaliges(posten: readonly PlanIst[], monateDerBasis: number): { einmalig: Einmaliges[]; rest: PlanIst[] } {
   const abgaenge = [
     ...jeSchluessel(
       posten.filter((p) => p.restbuchwert),
@@ -121,6 +127,8 @@ function trenneEinmaliges(posten: readonly PlanIst[]): { einmalig: Einmaliges[];
   const erstattungen = jePartner.filter((teil) => summe(teil.map((p) => p.betrag)) < 0);
   const kosten = summe(uebrige.map((p) => p.betrag)) - summe(erstattungen.flat().map((p) => p.betrag));
   const ausreisser = jePartner.filter((teil) => {
+    // In einem einzigen Monat kommt jeder nur einmal vor
+    if (monateDerBasis === 1) return false;
     const betrag = summe(teil.map((p) => p.betrag));
     return betrag * 10_000 > kosten * AUSREISSER && betrag > 0 && monateMitBetrag(teil) === 1;
   });
@@ -134,9 +142,9 @@ function trenneEinmaliges(posten: readonly PlanIst[]): { einmalig: Einmaliges[];
   return { einmalig, rest: uebrige.filter((p) => !raus.has(p)) };
 }
 
-/** Zahl der Monate, in denen nach Stornos etwas übrig bleibt */
+/** Zahl der Monate, in denen nach Stornos etwas übrig bleibt; ein Skonto oder eine Gutschrift später ist kein weiterer */
 const monateMitBetrag = (posten: readonly PlanIst[]) =>
-  [...jeSchluessel(posten, (p) => p.datum.slice(0, 7)).values()].filter((teil) => summe(teil.map((p) => p.betrag)) !== 0).length;
+  [...jeSchluessel(posten, (p) => p.datum.slice(0, 7)).values()].filter((teil) => summe(teil.map((p) => p.betrag)) > 0).length;
 
 /**
  * Die Basis in den Monaten des Planjahres, je Kalendermonat. Hat die Basis weniger als zwölf Monate (nach der Gründung), bekommt
@@ -145,6 +153,6 @@ const monateMitBetrag = (posten: readonly PlanIst[]) =>
 function basisJeMonat(posten: readonly PlanIst[], { basis, jahr }: PlanVorgaben, voll: boolean): Cents[] {
   const jeMonat = new Map(planMonate(basis).map((monat) => [monat.slice(5, 7), 0]));
   for (const p of posten) jeMonat.set(p.datum.slice(5, 7), (jeMonat.get(p.datum.slice(5, 7)) ?? 0) + p.betrag);
-  const durchschnitt = voll ? Math.round(summe([...jeMonat.values()]) / jeMonat.size) : 0;
+  const durchschnitt = voll ? roundHalfAwayFromZero(summe([...jeMonat.values()]) / jeMonat.size) : 0;
   return planMonate(jahr).map((monat) => jeMonat.get(monat.slice(5, 7)) ?? durchschnitt);
 }

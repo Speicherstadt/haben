@@ -62,6 +62,17 @@ describe("Vorbelegung aus dem Ist", () => {
     expect(zeilen[1]!.basis).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 90_000, 0, 0]);
   });
 
+  it("Basis aus einem einzigen Monat: Nichts gilt als einmalig, nur weil es noch keinen zweiten Monat gibt", () => {
+    const basis = { von: "2026-11-01", bis: "2026-11-30" };
+    expect(kurz([ist("raum", "2026-11-03", 80_000, "Hafen Immobilien")], { basis })).toEqual([["raum", "", null, 960_000]]);
+  });
+
+  it("80.000 Buchungen einer Kostenart rechnet er in Sekundenbruchteilen, die Laufzeit wächst nicht mit dem Quadrat", () => {
+    // Quadratisch wären es rund 30 Sekunden, weit über der Zeitgrenze eines Tests
+    const posten = Array.from({ length: 80_000 }, (_, i) => ist("erloese", `2026-${monate[i % 12]}-15`, 100, "Kunde"));
+    expect(kurz(posten)).toEqual([["erloese", "", null, 8_000_000]]);
+  });
+
   it("Rumpfjahr als Planjahr nimmt nur seine Monate", () => {
     const [zeile] = planVorbelegung(jedenMonat("raum", 40_000), { ...VORGABEN, jahr: { von: "2027-10-01", bis: "2027-12-31" } });
     expect(zeile!.betraege).toEqual([40_000, 40_000, 40_000]);
@@ -94,6 +105,11 @@ describe("Einmaliges", () => {
   it("nach einem Storno im selben Monat zählt nur der andere Monat", () => {
     const posten = [ist("raum", "2026-02-01", 70_000, "Lager"), ist("raum", "2026-03-01", 9_000, "Lager"), ist("raum", "2026-03-02", -9_000, "Lager")];
     expect(kurz([...jedenMonat("raum", 10_000), ...posten])[1]).toEqual(["raum", "Lager", AUSREISSER, 70_000]);
+  });
+
+  it("Skonto im Folgemonat macht aus einer einmaligen Ausgabe keine laufende", () => {
+    const messe = [ist("werbeReise", "2026-05-28", 90_000, "Messe"), ist("werbeReise", "2026-06-05", -1_800, "Messe")];
+    expect(kurz([...jedenMonat("werbeReise", 10_000), ...messe])[1]).toEqual(["werbeReise", "Messe", AUSREISSER, 88_200]);
   });
 
   it("Erstattung: übers Jahr negativ beim selben Partner; mindert die Kostenart nicht", () => {
