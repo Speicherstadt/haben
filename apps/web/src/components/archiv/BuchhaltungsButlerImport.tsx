@@ -1,9 +1,11 @@
-import { useRouter } from "@tanstack/react-router";
+import { formatEuro } from "@haben/core";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
-import { importBuchhaltungsbutler, previewBuchhaltungsbutlerImport, type getMigration } from "../../server/functions/archive.ts";
+import type { getMigration } from "../../server/functions/archive.ts";
+import { importBuchhaltungsbutler, previewBuchhaltungsbutlerImport, previewBuchhaltungsbutlerJournal } from "../../server/functions/buchhaltungsbutler.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
@@ -11,10 +13,66 @@ import { Icon } from "../Icon.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
+import { type JournalErgebnis, type JournalVorschau, JournalZahlen, type RcFall, RcFaelleTabelle } from "./BhbJournalVorschau.tsx";
 
 type MigrationData = Awaited<ReturnType<typeof getMigration>>;
 type ImportRow = NonNullable<MigrationData["bbImport"]>;
 type Preview = Awaited<ReturnType<typeof previewBuchhaltungsbutlerImport>>;
+type Result = Awaited<ReturnType<typeof importBuchhaltungsbutler>>;
+
+function formData(files: File[], journal?: { faelle: Record<string, RcFall>; pruefwert: string | null }) {
+  const data = new FormData();
+  for (const file of files) data.append("files", file);
+  if (journal) data.append("journal", JSON.stringify(journal));
+  return data;
+}
+
+/** Vorschau des Buchens: probeweise gebucht auf dem Server, nach jeder geänderten Auswahl neu zu rechnen */
+function useJournal(files: File[]) {
+  const vorschauFn = useServerFn(previewBuchhaltungsbutlerJournal);
+  const action = useAction();
+  const [buchen, setBuchen] = useState(false);
+  const [vorschau, setVorschau] = useState<JournalVorschau | null>(null);
+  const [faelle, setFaelle] = useState<Record<string, RcFall>>({});
+  // Die Zahlen gelten nur für die Auswahl, mit der sie gerechnet sind
+  const [veraltet, setVeraltet] = useState(false);
+
+  const rechne = () =>
+    action.run(async () => {
+      setVorschau(await vorschauFn({ data: formData(files, { faelle, pruefwert: null }) }));
+      setVeraltet(false);
+    });
+  function zuruecksetzen() {
+    setBuchen(false);
+    setVorschau(null);
+    setFaelle({});
+    setVeraltet(false);
+    action.setNotice(null);
+  }
+  function waehle(an: boolean) {
+    if (!an) return zuruecksetzen();
+    setBuchen(true);
+    void rechne();
+  }
+  function setFall(id: string, fall: RcFall) {
+    setFaelle((alt) => ({ ...alt, [id]: fall }));
+    setVeraltet(true);
+  }
+  const offen = vorschau?.rc.filter((b) => !b.fall && !faelle[b.externalId]).length ?? 0;
+  return {
+    buchen,
+    waehle,
+    vorschau,
+    ergebnis: veraltet ? null : (vorschau?.ergebnis ?? null),
+    faelle,
+    setFall,
+    offen,
+    rechne,
+    veralten: () => setVeraltet(true),
+    zuruecksetzen,
+    action,
+  };
+}
 
 export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | null }) {
   const router = useRouter();
@@ -24,27 +82,29 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
   const importAction = useAction();
   const [files, setFiles] = useState<File[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [result, setResult] = useState<Preview | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
   const [confirming, setConfirming] = useState(false);
-
-  function formData() {
-    const data = new FormData();
-    for (const file of files) data.append("files", file);
-    return data;
-  }
+  const journal = useJournal(files);
+  const { ergebnis } = journal;
+  const busy = previewAction.busy || importAction.busy || journal.action.busy;
 
   function onPreview(event: FormEvent) {
     event.preventDefault();
-    void previewAction.run(async () => setPreview(await previewFn({ data: formData() })));
+    journal.zuruecksetzen();
+    void previewAction.run(async () => setPreview(await previewFn({ data: formData(files) })));
   }
 
-  const onImport = () =>
-    importAction.run(async () => {
-      setResult(await importFn({ data: formData() }));
+  async function onImport() {
+    const ok = await importAction.run(async () => {
+      setResult(await importFn({ data: formData(files, ergebnis ? { faelle: journal.faelle, pruefwert: ergebnis.pruefwert } : undefined) }));
       setConfirming(false);
       setPreview(null);
+      journal.zuruecksetzen();
       await router.invalidate();
     });
+    // Haben kann die Bücher seit der Vorschau geändert vorfinden: erst neu rechnen, dann noch einmal
+    if (!ok) journal.veralten();
+  }
 
   const done = result || (initial?.status === "fertig" ? initial : null);
   return (
@@ -72,53 +132,129 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
                 setFiles(Array.from(event.target.files ?? []));
                 setPreview(null);
                 setResult(null);
+                journal.zuruecksetzen();
               }}
             />
           )}
         </Field>
         <div className="actions">
-          <button type="submit" className="btn" disabled={files.length === 0 || previewAction.busy || importAction.busy}>
+          <button type="submit" className="btn" disabled={files.length === 0 || busy}>
             {previewAction.busy ? "Prüfe Export …" : "Testlauf starten"}
           </button>
         </div>
       </form>
       <NoticeBanner notice={previewAction.notice} />
       {preview && <PreviewFacts preview={preview} />}
-      {preview && (
+      {preview && <JournalWahl journal={journal} disabled={busy} />}
+      {preview && (journal.buchen ? ergebnis : !preview.ohneBelege) && (
         <div className="actions">
-          <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)} disabled={importAction.busy}>
-            {importAction.busy ? "Importiere …" : "Diese Daten importieren"}
+          <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)} disabled={busy}>
+            {importAction.busy ? "Importiere …" : ergebnis ? "Archivieren und buchen" : "Diese Daten importieren"}
           </button>
         </div>
       )}
       <NoticeBanner notice={importAction.notice} />
-      {result && (
-        <div className="banner banner-ok" role="status">
-          Import abgeschlossen: {result.vouchers} Belege und {result.files} PDFs aus {result.bookings} Buchungen übernommen.
+      {result && <Fertig result={result} />}
+      {!result && initial && <LastImport run={initial} />}
+      <Rueckfrage open={confirming} preview={preview} ergebnis={ergebnis} onConfirm={() => void onImport()} onClose={() => setConfirming(false)} />
+    </section>
+  );
+}
+
+function JournalWahl({ journal, disabled }: { journal: ReturnType<typeof useJournal>; disabled: boolean }) {
+  const { vorschau, ergebnis, action, offen } = journal;
+  const zuRechnen = vorschau !== null && !ergebnis;
+  return (
+    <div className="stack">
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={journal.buchen}
+            disabled={disabled}
+            aria-describedby="bb-journal-hint"
+            onChange={(event) => journal.waehle(event.target.checked)}
+          />
+          Auch ins Journal buchen
+        </label>
+        <span id="bb-journal-hint" className="field-hint">
+          Damit stehen die Jahre in deinen Büchern, mit Jahresergebnis und Umsatzsteuer. Vorher siehst du die Zahlen. Ohne Haken wird der Export nur archiviert.
+        </span>
+      </div>
+      {action.busy && (
+        <p className="small muted" role="status" style={{ margin: 0 }}>
+          Haben rechnet die Zahlen aus. Bei vielen Buchungen dauert das etwas.
+        </p>
+      )}
+      {vorschau && vorschau.rc.length > 0 && <RcFaelleTabelle rc={vorschau.rc} faelle={journal.faelle} disabled={disabled} onChange={journal.setFall} />}
+      {zuRechnen && (
+        <div className="stack">
+          <p className="small" role="status" style={{ margin: 0 }}>
+            {offen > 0 ? offenText(offen) : "Bitte die Zahlen neu berechnen, bevor du buchst."}
+          </p>
+          <div className="actions">
+            <button type="button" className="btn" disabled={disabled} onClick={() => void journal.rechne()}>
+              Zahlen berechnen
+            </button>
+          </div>
         </div>
       )}
-      {!result && initial && <LastImport run={initial} />}
-      <ConfirmDialog
-        open={confirming}
-        title="BuchhaltungsButler-Daten unveränderlich importieren?"
-        confirmLabel="Import starten"
-        danger
-        facts={
-          preview
-            ? [
-                { label: jahrLabel(preview), value: jahreText(preview) },
-                { label: "Belege", value: String(preview.vouchers) },
-                { label: "PDFs", value: String(preview.files) },
-                { label: "Buchungen", value: String(preview.bookings) },
-              ]
-            : []
-        }
-        onConfirm={() => void onImport()}
-        onClose={() => setConfirming(false)}
-      >
-        <p>Die Originalexporte, Belege und PDFs werden unveränderlich archiviert. Bereits vorhandene Dateien und Belege werden übersprungen.</p>
-      </ConfirmDialog>
-    </section>
+      <NoticeBanner notice={action.notice} />
+      {ergebnis && <JournalZahlen ergebnis={ergebnis} />}
+    </div>
+  );
+}
+
+const offenText = (offen: number) => `Bei ${offen === 1 ? "einer Rechnung" : `${offen} Rechnungen`} gibt es keinen Vorschlag. Bitte wähle dort den Fall.`;
+
+function Fertig({ result }: { result: Result }) {
+  const archiviert = result.ohneBelege
+    ? `Import abgeschlossen: Buchungsstapel mit ${result.bookings} Buchungen archiviert, ohne Belege.`
+    : `Import abgeschlossen: ${result.vouchers} Belege und ${result.files} PDFs aus ${result.bookings} Buchungen übernommen.`;
+  return (
+    <div className="banner banner-ok" role="status">
+      <span>
+        {archiviert}
+        {result.journal && (
+          <>
+            {" "}
+            {result.journal.neu} Buchungen stehen neu im <Link to="/buchungen">Journal</Link>.
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function Rueckfrage(props: { open: boolean; preview: Preview | null; ergebnis: JournalErgebnis | null; onConfirm: () => void; onClose: () => void }) {
+  const { open, preview, ergebnis, onConfirm, onClose } = props;
+  const facts = preview
+    ? [
+        { label: jahrLabel(preview), value: jahreText(preview) },
+        { label: "Belege", value: String(preview.vouchers) },
+        { label: "PDFs", value: String(preview.files) },
+        { label: "Buchungen", value: String(preview.bookings) },
+        ...(ergebnis?.jahre ?? []).map((j) => ({ label: `Ergebnis ${j.jahr}`, value: formatEuro(j.ergebnis), strong: true })),
+      ]
+    : [];
+  return (
+    <ConfirmDialog
+      open={open}
+      title={ergebnis ? "BuchhaltungsButler-Daten archivieren und buchen?" : "BuchhaltungsButler-Daten unveränderlich importieren?"}
+      confirmLabel={ergebnis ? "Archivieren und buchen" : "Import starten"}
+      danger
+      facts={facts}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    >
+      <p>Die Originalexporte, Belege und PDFs werden unveränderlich archiviert. Bereits vorhandene Dateien und Belege werden übersprungen.</p>
+      {ergebnis && (
+        <p>
+          Die Buchungen werden festgeschrieben. Löschen oder ändern lassen sie sich danach nicht mehr, auch deine Auswahl EU oder Drittland nicht; ein neuer
+          Import mit anderer Auswahl wird abgelehnt.
+        </p>
+      )}
+    </ConfirmDialog>
   );
 }
 
@@ -151,9 +287,16 @@ function PreviewFacts({ preview }: { preview: Preview }) {
         </div>
       </div>
       {preview.jahre.length > 1 && <JahreTabelle jahre={preview.jahre} />}
-      <div className="banner banner-ok" role="status">
-        Testlauf ohne Fehler: Alle Buchungsnummern, Beträge, Konten und PDF-Zuordnungen stimmen überein.
-      </div>
+      {preview.ohneBelege ? (
+        <div className="banner banner-warn" role="status">
+          Buchungsstapel ohne Fehler gelesen, aber es sind keine Belege dabei. Buchen kannst du ihn trotzdem; deine Buchungen haben dann kein Original im
+          Archiv. Besser ist die ZIP-Datei mit Belegen, du kannst sie auch später noch hochladen.
+        </div>
+      ) : (
+        <div className="banner banner-ok" role="status">
+          Testlauf ohne Fehler: Alle Buchungsnummern, Beträge, Konten und PDF-Zuordnungen stimmen überein.
+        </div>
+      )}
       {preview.warnings.map((warning) => (
         <div className="banner banner-info" role="status" key={warning}>
           {warning}

@@ -1,13 +1,13 @@
 ---
 title: "Umzug aus BuchhaltungsButler mit PDF-Belegen"
 description: >-
-  Buchungen, Belege und PDFs aus BuchhaltungsButler in Haben archivieren: Exporte, Testlauf,
-  Zuordnung, Grenzen und Abgleich je Geschäftsjahr.
+  Belege und PDFs aus BuchhaltungsButler in Haben archivieren und die Buchungen ins Journal
+  übernehmen: Exporte, Testlauf, Vorschau, § 13b, Grenzen und Abgleich je Geschäftsjahr.
 ---
 
 # Umzug aus BuchhaltungsButler
 
-Der Umzug aus BuchhaltungsButler läuft über **Einstellungen › Import › BuchhaltungsButler**. Haben liest die Exportdateien direkt ein – ein API-Zugang ist nicht nötig. Der Altbestand wird unveränderlich archiviert und nicht als neue, zu prüfende Belege in die laufende Buchhaltung gestellt. Was für jeden Umzug gilt (Stichtag, Exporte, Abgleich je Jahr, Checkliste vor der Kündigung), steht unter [Umzug nach Haben](umzug.md).
+Der Umzug aus BuchhaltungsButler läuft über **Einstellungen › Import › BuchhaltungsButler**. Haben liest die Exportdateien direkt ein – ein API-Zugang ist nicht nötig. Den Altbestand archiviert Haben unveränderlich. Auf Wunsch bucht es die Jahre auch [ins Journal](#ins-journal-buchen), mit Jahresergebnis und Umsatzsteuer. Was für jeden Umzug gilt (Stichtag, Exporte, Abgleich je Jahr, Checkliste vor der Kündigung), steht unter [Umzug nach Haben](umzug.md).
 
 ## Exporte
 
@@ -26,7 +26,8 @@ In BuchhaltungsButler findest du den Export unter **Abschluss › Buchungssätze
 1. Wähle die Exportdateien aus.
 2. Starte den **Testlauf**. Er schreibt nichts in die Datenbank.
 3. Prüfe Jahr, Anzahl der Buchungen, Belege und PDFs sowie etwaige Hinweise.
-4. Bestätige anschließend **Diese Daten importieren**.
+4. Setze den Haken **Auch ins Journal buchen**, wenn du die Jahre in deinen Büchern haben willst ([so geht es weiter](#ins-journal-buchen)).
+5. Bestätige **Diese Daten importieren** oder **Archivieren und buchen**.
 
 Der Testlauf bricht ab, wenn beispielsweise:
 
@@ -42,6 +43,33 @@ Erst ein fehlerfreier Testlauf lässt den Import zu.
 ### Mehrere Jahre in einem Export
 
 Im Buchungsstapel steht das Belegdatum ohne Jahr. Haben nimmt es aus der Reihenfolge der Zeilen und zeigt im Testlauf die Zahlen je Geschäftsjahr. Das gilt nur, wenn die Jahreswechsel zum Zeitraum des Exports passen und in jedem Jahr mindestens eine Zeile mit **Datum Zuord. Steuerperiode** das Jahr bestätigt. Sonst bricht der Testlauf ab und nennt den Grund; exportiere dann je Geschäftsjahr einen eigenen Zeitraum.
+
+## Ins Journal buchen
+
+Mit dem Haken **Auch ins Journal buchen** zeigt Haben, bevor etwas geschrieben wird:
+
+- je Geschäftsjahr das **Ergebnis** und die Bilanzsumme (Aktiva und Passiva),
+- je Kalenderjahr die **Umsatzsteuer**: Umsätze, § 13b, Vorsteuer und Zahllast,
+- Hinweise, etwa auf fehlende Anfangsbestände.
+
+Vergleiche die Zahlen mit den Auswertungen in BuchhaltungsButler. Danach legt **Archivieren und buchen** die Belege ins Archiv und die Buchungen ins [Journal](buchhaltung.md#die-seite-buchungen); jede Buchung mit Beleg verlinkt ihr Original.
+
+**Rechnungen aus dem Ausland ([§ 13b](umsatzsteuer.md#-13b-als-leistungsempfänger)):** Für jede wählst du **EU** (Kz 46/47) oder **Drittland** (Kz 84/85). Haben schlägt den Fall aus dem Steuerschlüssel vor (506 und 507 EU, 511 und 512 Drittland). Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Es zählt, wo der Anbieter sitzt, der die Rechnung geschrieben hat. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du mit **Zahlen berechnen** neu.
+
+**Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Ein neuer Import mit anderer Auswahl wird abgelehnt.
+
+**Schon archiviert?** Lade denselben Export noch einmal hoch und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
+
+**Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Den Buchungen fehlt dann das Original; du kannst den Export mit Belegen später nachreichen.
+
+Haben bucht nichts und nennt den Grund, wenn
+
+- bei **Ist-Versteuerung** Umsätze über Debitorenkonten laufen: Der Export sagt nicht, welche Zahlung zu welchem Umsatz gehört, und in der Voranmeldung fehlte der Umsatz,
+- eine Buchung in ein abgeschlossenes Jahr oder einen gemeldeten Monat fällt,
+- du laut Firmendaten Kleinunternehmer bist, der Export aber Umsatz- oder Vorsteuer bucht,
+- ein Steuerschlüssel nicht eindeutig ist oder einen § 13b-Fall mit anderen Kennzahlen meint, etwa Bauleistungen.
+
+Den Haken setzen kann, wer in Haben buchen darf (Rolle Inhaber).
 
 ## Was Haben übernimmt
 
@@ -67,7 +95,7 @@ Ein erneuter Import überspringt bereits vorhandene Belege und Originalexporte. 
 
 ## Grenzen
 
-- **Keine aktiven Neubuchungen:** Die Altbelege erzeugen keine neuen Buchungen, Zahlungen, offenen Posten oder ELSTER-Meldungen. Den Buchungsstapel kann der Betreiber [als Buchungen ins Journal übernehmen](belegimport.md#datev-buchungsstapel-buchen).
+- **Keine offenen Posten und Meldungen:** Der Import erzeugt keine offenen Posten und keine ELSTER-Meldungen.
 - **Keine Zahlungshistorie:** Der Export liefert keine verlässlichen Einzelzahlungen. Der Status lautet deshalb „archiviert“; bezahlte oder offene Beträge werden nicht geschätzt.
 - **Keine Rechnungspositionen:** Die Exporte enthalten Kopfdaten und Kontierungen, aber keine vollständigen Positionen wie Artikel, Menge und Einzelpreis.
 - **Keine vollständigen Kontakte:** Den Stamm „Debitoren/Kreditoren“ (`EXTF_DebKred_Stamm_….csv`) übernimmst du bei Bedarf über den [CSV-Import der Kontakte](csv-import.md#kontakte-aus-datev).
