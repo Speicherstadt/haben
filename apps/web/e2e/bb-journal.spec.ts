@@ -32,12 +32,42 @@ test("BuchhaltungsButler: Export buchen, § 13b ändern, Beleg und Jahresergebni
   await expect(faelle.getByRole("row", { name: /^2025\/8 .*Sprachdienst Beispiel/ })).toBeVisible();
   await expect(card.getByText("Bei einer Rechnung gibt es keinen Vorschlag.", { exact: false })).toBeVisible();
   await expect(card.getByRole("button", { name: "Archivieren und buchen" })).toHaveCount(0);
-  await pickOption(faelle.getByRole("combobox", { name: "Fall für Buchung 2025/8" }), "EU-Dienstleistung");
+  const vorschlaege = faelle.getByText("Vorschlag, bitte prüfen");
+  await expect(vorschlaege).toHaveCount(3);
+
+  // Offener Fall: Fehler am Feld, und der Export geht nicht noch einmal hoch
+  const rechnen = card.getByRole("button", { name: "Zahlen berechnen" });
+  const sprachdienst = faelle.getByRole("combobox", { name: "Fall für Buchung 2025/8" });
+  let gesendet = 0;
+  page.on("request", (anfrage) => {
+    if (anfrage.method() === "POST" && anfrage.url().includes("/_serverFn/")) gesendet++;
+  });
+  await rechnen.click();
+  await expect(sprachdienst).toBeFocused();
+  await expect(sprachdienst).toHaveAttribute("aria-invalid", "true");
+  await expect(sprachdienst).toHaveAccessibleDescription(/Wähle den Fall\./);
+  await expect(rechnen).toBeEnabled();
+  expect(gesendet).toBe(0);
+  await pickOption(sprachdienst, "EU-Dienstleistung");
+  await expect(faelle.getByText("Wähle den Fall.")).toHaveCount(0);
   // Der Vorschlag aus Schlüssel 511 stimmt nicht: Der Anbieter sitzt in Irland
   const irland = faelle.getByRole("combobox", { name: "Fall für Buchung 2025/7" });
   await expect(irland).toContainText("Drittland");
+  await expect(irland).toHaveAccessibleDescription(/Vorschlag, bitte prüfen/);
   await pickOption(irland, "EU-Dienstleistung");
-  await card.getByRole("button", { name: "Zahlen berechnen" }).click();
+  await expect(irland).not.toHaveAccessibleDescription(/Vorschlag/);
+  await expect(vorschlaege).toHaveCount(2);
+
+  // Scheitert das Rechnen, bleiben Knopf und Auswahl für einen zweiten Versuch
+  await page.route("**/_serverFn/**", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await rechnen.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(rechnen).toBeFocused();
+  await expect(irland).toContainText("EU-Dienstleistung");
+  await page.unroute("**/_serverFn/**");
+  await rechnen.click();
+  await expect(card.getByRole("heading", { name: "So stehen die Bücher danach" })).toBeFocused({ timeout: 30_000 });
+  await expect(card.getByRole("alert")).toHaveCount(0);
 
   const jahre = card.getByRole("table", { name: "Ergebnis je Geschäftsjahr" });
   await expect(jahre.getByRole("row", { name: /^2024 700,00/ })).toBeVisible({ timeout: 30_000 });
@@ -53,6 +83,7 @@ test("BuchhaltungsButler: Export buchen, § 13b ändern, Beleg und Jahresergebni
   await expect(page.getByRole("dialog")).toContainText(/Zahllast Umsatzsteuer 2025\s*95,00/);
   await bestaetigen(page, "Archivieren und buchen");
   await expect(card.getByText(/8 Buchungen stehen neu im/)).toBeVisible({ timeout: 60_000 });
+  await expect(card.getByRole("status").filter({ hasText: "8 Buchungen stehen neu im" })).toBeFocused();
 
   // Neu heruntergeladen, also mit anderem Zeitstempel. Mehrere Dateien gehen in Teilen hoch; die gewählten Fälle müssen auch dann mitkommen
   const stapel = { name: "EXTF_Buchungsstapel.csv", mimeType: "text/csv", buffer: Buffer.from(bhbStapel("SKR03", zeilen, "20260701170000000")) };

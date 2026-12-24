@@ -60,7 +60,7 @@ Vergleiche das Ergebnis mit dem Jahresabschluss oder der EÜR, die Bilanzsumme m
 - **Drittland** (Kz 84/85): Der Anbieter sitzt außerhalb der EU, oder er liefert aus dem EU-Ausland Ware und baut sie hier ein.
 - **Bau und andere Fälle** (Kz 84/85): Der Anbieter sitzt in Deutschland, etwa bei Bauleistungen oder Gebäudereinigung.
 
-Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn über die Buchungsnummer mit der Rechnung. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du mit **Zahlen berechnen** neu.
+Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn über die Buchungsnummer mit der Rechnung. Bis du etwas anderes wählst, steht dort „Vorschlag, bitte prüfen“. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du mit **Zahlen berechnen** neu.
 
 **Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Weicht ein neuer Export davon ab, etwa mit anderer Auswahl, lehnt Haben ihn ab; einen Fehler korrigierst du mit einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen).
 
