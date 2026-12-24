@@ -108,7 +108,8 @@
     zeilen.map(zeile => normal(zeile.runs)).join(linebreak())
   } else {
     let abstand = (0.5em).to-absolute()
-    let wert = calc.max(..labels.map(zeile => zeilenbreite(zeile.runs, run-style)))
+    // Ohne die kleine Zugabe gälte der breiteste Wert durch Rundung als zu breit und bekäme Umbruchstellen
+    let wert = calc.max(..labels.map(zeile => zeilenbreite(zeile.runs, run-style))) + 0.01pt
     let label-breite = calc.min(
       calc.max((breite - abstand) / 2, breite - abstand - wert),
       calc.max(..labels.map(zeile => zeilenbreite(zeile.label, run-style))),
@@ -127,15 +128,17 @@
 // umbricht. Der halbe Punkt fängt Rundung auf, sonst gälte ein genau passendes Wort als zu breit.
 #let spaltenbedarf(zeilen, run-style) = {
   let breite(laeufe) = zeilenbreite(laeufe, run-style)
-  let buendig = zeilen.filter(zeile => "label" in zeile)
-  let label = calc.max(0pt, ..buendig.map(zeile => breite(zeile.label)))
-  let abstand = (0.5em).to-absolute()
-  // Damit die Beschriftung ganz bleibt, braucht sie neben sich den Wert oder noch einmal ihre eigene Breite (footer-layout-col)
-  let daneben = calc.min(label, calc.max(0pt, ..buendig.map(zeile => breite(zeile.runs))))
-  let bedarf(messen) = 0.5pt + calc.max(0pt, ..zeilen.map(zeile => {
-    let wert = messen(zeile.runs)
-    if "label" in zeile { label + abstand + calc.max(daneben, wert) } else { wert }
-  }))
+  let (buendig, frei) = (zeilen.filter(zeile => "label" in zeile), zeilen.filter(zeile => "label" not in zeile))
+  let (labels, werte) = (buendig.map(zeile => zeile.label), buendig.map(zeile => zeile.runs))
+  let groesstes(texte, messen) = calc.max(0pt, ..texte.map(messen))
+  let (label, wert) = (groesstes(labels, breite), groesstes(werte, breite))
+  let abstand = if buendig.len() > 0 { (0.5em).to-absolute() } else { 0pt }
+  // Wie footer-layout-col teilt: Ein Stück passt, wenn die andere Seite ganz daneben steht oder die halbe Spalte dafür reicht. Eine
+  // Beschriftung aus mehreren Wörtern zählt darum nur mit ihrem längsten Wort, sie darf umbrechen.
+  let bedarf(messen) = {
+    let (l, w) = (groesstes(labels, messen), groesstes(werte, messen))
+    0.5pt + calc.max(groesstes(frei.map(zeile => zeile.runs), messen), abstand + calc.max(l + calc.min(l, wert), w + calc.min(w, label)))
+  }
   (
     wort: bedarf(laeufe => laengstes-stueck(laeufe, run-style)),
     iban: bedarf(laeufe => laengstes-stueck(laeufe, run-style, iban: true)),
