@@ -2305,6 +2305,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .beleg-umsaetze ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .beleg-umsaetze li { overflow-wrap: anywhere; }
 .beleg-umsaetze li > .field-hint { display: block; }
+.beleg-umsaetze li > .btn { margin-top: 8px; }
 .beleg-umsaetze-betrag { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .belegdaten-grid[data-breite="breit"] > :is(.bd-lieferant, .beleg-leistung, .beleg-bezahlung) { grid-column: span 4; }
 .belegdaten-grid[data-breite="breit"] > .bd-nummer { grid-column: span 2; }

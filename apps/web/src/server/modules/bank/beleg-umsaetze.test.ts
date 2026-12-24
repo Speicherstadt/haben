@@ -111,7 +111,15 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
       belegdatum: "2026-12-03",
       treffer: [
         {
-          umsatz: { id: zahlung, bookingDate: "2026-12-05", amount: -8560, counterpartyName: "Kartenzahlung Marktplatz", kontoId: giro, konto: "Girokonto" },
+          umsatz: {
+            id: zahlung,
+            bookingDate: "2026-12-05",
+            amount: -8560,
+            counterpartyName: "Kartenzahlung Marktplatz",
+            kontoId: giro,
+            konto: "Girokonto",
+            privat: false,
+          },
           gruende: ["Betrag stimmt exakt"],
           nurBetrag: true,
           tage: 1098,
