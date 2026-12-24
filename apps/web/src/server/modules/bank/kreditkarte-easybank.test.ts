@@ -57,9 +57,25 @@ describe.skipIf(!testDatabaseUrl)("easybank-Kreditkarte aus Excel (Postgres, #38
     expect(await u.sql`select 1 from bank_transactions`).toHaveLength(0);
   });
 
-  it("nimmt in eine gewählte Karte ohne IBAN an und lässt deren IBAN leer", async () => {
+  it("gibt einer Karte ohne IBAN die IBAN der ersten Datei; danach lehnt sie eine andere ab", async () => {
     const k = await karte(u, {});
     expect(await importieren(u, k.id)).toMatchObject({ accountId: k.id, added: 4 });
+    const [konto] = await u.sql`select iban from bank_accounts where id = ${k.id}`;
+    expect(konto).toEqual({ iban: IBAN });
+    const fremd = "DE02120300000000202051";
+    await expect(importieren(u, k.id, { felder: { IBAN: fremd } })).rejects.toThrow(`Die Datei gehört zum Konto ${fremd}, nicht zu easybank Karte.`);
+    expect(await importieren(u)).toMatchObject({ accountId: k.id, added: 0, skipped: 4 });
+  });
+
+  // Die Beispieldatei aus dem Issue nennt eine IBAN mit falscher Prüfziffer: Sie wird gelesen, aber nicht übernommen
+  it("übernimmt eine IBAN mit falscher Prüfziffer nicht und sagt das", async () => {
+    const k = await karte(u, {});
+    const falsch = "DE00201306001000000001";
+    const ergebnis = await importieren(u, k.id, { felder: { IBAN: falsch } });
+    expect(ergebnis.added).toBe(4);
+    expect(ergebnis.warnings).toContain(
+      `Die Prüfziffer der IBAN ${falsch} aus der Datei stimmt nicht. Haben hat sie nicht in die Karte easybank Karte übernommen.`,
+    );
     const [konto] = await u.sql`select iban from bank_accounts where id = ${k.id}`;
     expect(konto).toEqual({ iban: null });
   });
