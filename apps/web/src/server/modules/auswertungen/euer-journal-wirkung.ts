@@ -20,7 +20,7 @@ import type { Verrechnung as RechnungsVerrechnung } from "./euer-journal-ausglei
 import { type Buchung, offenerPosten, ohneVorgetrageneUst, type Zeile, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
 import { belegTeilzahlung, nachbauHinweis, uebernommeneZeilen, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
 import { offenerSaldo as offen, rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
-import type { importAnteile } from "./euer-import.ts";
+import type { ImportAnteil } from "./euer-import.ts";
 import { belegKostenwirkungen } from "./euer-beleg-kosten.ts";
 import type { BelegZahlungsEreignis } from "./euer-belegzahlungen.ts";
 
@@ -84,7 +84,7 @@ export interface EuerLauf {
   year: number;
   q: Db | Tx;
   kuMonate: boolean[];
-  importiert: Awaited<ReturnType<typeof importAnteile>>;
+  importiert: ReadonlyMap<string, ImportAnteil>;
   zielVon: Map<string, Ziel>;
   anlageDarlehen: Set<string>;
   gebuchtVon: { invoice: Map<string, Buchung[]>; document: Map<string, Buchung[]> };
@@ -266,6 +266,13 @@ function zahlungsWirkungen(l: EuerLauf, u: Ursprung, historie: readonly BelegZah
 /** Eine Zahlung auf einen Beleg; außerhalb der Historie (Kasse, Zahltag eines privat bezahlten Belegs, #2147) steht sie für sich */
 const belegzahlung = (l: EuerLauf, u: Ursprung, id: string, paid: number): EuerAusJournal => u.zahlungen?.get(id) ?? belegStand(l, u, paid);
 
+/** Zahlung auf einen offenen Posten aus dem Import: anteilig dessen Zeilen, dazu der Hinweis, wenn der Posten keine erkennen lässt */
+function importZahlung(l: EuerLauf, summe: EuerAusJournal, a: ImportAnteil, herkunft: EuerHerkunft, kleinunternehmer: boolean | undefined): EuerAusJournal {
+  if (a.hinweis) summe.importHinweise = new Map(summe.importHinweise).set(a.hinweis.text, a.hinweis.zeile);
+  const zeilen = alsZeilen(a.zeilen, a.anteil, a.kosten);
+  return euerAusZeilen(a.kontenrahmen, zeilen, herkunft, summe, kleinunternehmer, l.nachKontoart, a.kosten !== undefined);
+}
+
 /** Was eine Buchung in der EÜR bewirkt */
 export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> {
   const summe = leereEuerAusJournal(l.mitKonten);
@@ -308,18 +315,7 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
     ),
     umkehr ? -1 : 1,
   );
-  if (importAnteil) {
-    euerAusZeilen(
-      importAnteil.kontenrahmen,
-      alsZeilen(importAnteil.zeilen, importAnteil.anteil, importAnteil.kosten),
-      herkunft,
-      summe,
-      kleinunternehmer,
-      l.nachKontoart,
-      importAnteil.kosten !== undefined,
-    );
-    return summe;
-  }
+  if (importAnteil) return importZahlung(l, summe, importAnteil, herkunft, kleinunternehmer);
   if (!hatOffenenPosten || ausgeglichen === 0) return summe;
   const typ = ziel?.invoiceId ? "invoice" : ziel?.documentId ? "document" : null;
   const zielId = ziel?.invoiceId ?? ziel?.documentId;

@@ -124,6 +124,18 @@ Bei den folgenden Konten lässt sich der Zahlungspartner aus der Kontonummer all
 
 Die Konten für die Abführung an andere Länder (1729 und 1754 bzw. 3799 und 3854) fallen nicht unter diese Zuordnung. Eine [Berichtigung in der Voranmeldung](umsatzsteuer.md#berichtigung-nach--15a-kz-64) trägst du weiterhin von Hand ein.
 
+### Saldenvortrag im übernommenen Journal
+
+Eine offene Rechnung aus dem Vorjahr kann im übernommenen Journal nur als Saldenvortrag stehen (Konten 9000 bis 9009). Ihre Zahlung gehört ganz in das Jahr, in dem sie eingeht ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Ob Haben sie zählt, hängt davon ab, was der Vortrag nennt:
+
+| Vortrag | Zahlung in der EÜR |
+| --- | --- |
+| Forderung netto an 9000 und dazu die Umsatzsteuer, 19 % oder 7 % des Nettobetrags | netto in Zeile 15, Umsatzsteuer in Zeile 17 |
+| Forderung brutto, mit mehreren Steuersätzen oder steuerfreiem Teil | zählt nicht, mit Hinweis |
+| Verbindlichkeit | zählt nicht, mit Hinweis |
+
+Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür); im Einzelunternehmen und in der GbR zeigt der Abgleich dazu den Betrag als Abweichung. Prüfe mit deiner Steuerberatung zwei Fälle, die Haben am Vortrag nicht erkennt: Der Verkauf einer Anlage gehört in Zeile 19, und ein Erlös, den du schon selbst nachgebucht hast, zählt mit der Zahlung doppelt.
+
 ## Gesamtumsatz nach § 19 UStG
 
 Ab 2025 zeigt eine eigene Karte die Zählgrundlage nach [§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html): vereinnahmte Nettoentgelte mit dem tatsächlichen Zahlungstag, unabhängig von Ist- oder Soll-Versteuerung. Teilzahlungen und Anzahlungen zählen beim Eingang, auch vor der Rechnung; die spätere Rechnung zählt nicht noch einmal.
