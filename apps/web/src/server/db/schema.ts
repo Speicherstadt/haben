@@ -1,4 +1,4 @@
-import type { Uebergangskorrektur, Allocation, Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
+import type { AufnahmeWoche, Uebergangskorrektur, Allocation, Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -4637,6 +4637,34 @@ export const allocationFiles = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("allocation_files_unique").on(t.allocationId, t.sha256), index("allocation_files_sha256").on(t.sha256)],
+);
+
+/**
+ * Wöchentliche Momentaufnahme der Liquiditätsvorschau über 13 Wochen (#2539) für den Rückblick: nur Summen, keine Namen
+ * und keine Einzelposten. Wird nie geändert und nach zwei Jahren gelöscht.
+ */
+export const liquiditySnapshots = pgTable(
+  "liquidity_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Tag der Aufnahme */
+    date: date("date", { mode: "string" }).notNull(),
+    /** Montag ihrer Woche; je Woche eine Aufnahme */
+    week: date("week", { mode: "string" }).notNull(),
+    /** Kontostand zu Beginn, Summe der Konten in `accountIds` */
+    startBalance: bigint("start_balance", { mode: "number" }).$type<Cents>().notNull(),
+    /** Konten im Startstand; ohne Fremdschlüssel, damit die Aufnahme kein Konto festhält */
+    accountIds: jsonb("account_ids").$type<string[]>().notNull(),
+    /** Erwarteter Tagesendstand je Kalendertag ab `date` */
+    dailyBalances: bigint("daily_balances", { mode: "number" }).$type<Cents>().array().notNull(),
+    /** Summe je Quelle und Woche */
+    weeks: jsonb("weeks").$type<AufnahmeWoche[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("liquidity_snapshots_week").on(t.week),
+    check("liquidity_snapshots_week_of_date", sql`${t.week} = ${t.date} - (extract(isodow from ${t.date})::int - 1)`),
+  ],
 );
 
 /**

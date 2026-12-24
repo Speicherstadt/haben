@@ -183,6 +183,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `iab_zuordnungen` | Zuordnung eines IAB zu einer Anlage mit Hinzurechnung und Herabsetzung | Audit, Sperre gegen `TRUNCATE` |
 | `leased_vehicles` | Gemietete und geleaste Fahrzeuge mit Privatnutzung: Bezeichnung, Listenpreis, Antrieb, Satz, Umsatzsteuer ja oder nein, Leasing ab und bis, In Haben ab, Notiz | nach der ersten Buchung Grundlagen, Beginn und „In Haben ab“ fest, das Ende nur in ein noch nicht gebuchtes Jahr, nicht löschbar; Audit, TRUNCATE gesperrt |
 | `leased_vehicle_years` | Gebuchte Privatnutzung je Fahrzeug und Jahr (Entnahme, Umsatzsteuer) mit Verweis auf die Buchung des ersten Monats | nur anhängen, versiegelt, Audit, TRUNCATE gesperrt |
+| `liquidity_snapshots` | Wöchentliche [Momentaufnahme](liquiditaet.md#momentaufnahmen) der Liquiditätsvorschau (#2539): Montag der Woche (eindeutig), Startstand, IDs der Konten darin, Stand je Tag, Summe je Quelle und Woche | nicht änderbar, nach zwei Jahren gelöscht, Audit, `TRUNCATE` gesperrt |
 
 ## Lohn
 

@@ -4124,6 +4124,20 @@
       "when": 1798100616261,
       "tag": "0588_annual_submissions_betrieb",
       "breakpoints": true
+    },
+    {
+      "idx": 589,
+      "version": "7",
+      "when": 1798106605888,
+      "tag": "0589_liquiditaet_momentaufnahmen",
+      "breakpoints": true
+    },
+    {
+      "idx": 590,
+      "version": "7",
+      "when": 1798106624385,
+      "tag": "0590_liquiditaet_momentaufnahmen_trigger",
+      "breakpoints": true
     }
   ]
 }
