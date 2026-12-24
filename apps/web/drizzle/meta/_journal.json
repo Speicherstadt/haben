@@ -4166,6 +4166,34 @@
       "when": 1798116700580,
       "tag": "0594_kontakte_loeschbar",
       "breakpoints": true
+    },
+    {
+      "idx": 595,
+      "version": "7",
+      "when": 1798120359429,
+      "tag": "0595_ansprechpartner_serienrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 596,
+      "version": "7",
+      "when": 1798122354589,
+      "tag": "0596_markenprofile_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 597,
+      "version": "7",
+      "when": 1798123758846,
+      "tag": "0597_liquiditaet_momentaufnahmen",
+      "breakpoints": true
+    },
+    {
+      "idx": 598,
+      "version": "7",
+      "when": 1798123771112,
+      "tag": "0598_liquiditaet_momentaufnahmen_trigger",
+      "breakpoints": true
     }
   ]
 }

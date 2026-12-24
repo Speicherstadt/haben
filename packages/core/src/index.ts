@@ -110,6 +110,7 @@ export * from "./liquiditaet-abschlaege.ts";
 export * from "./liquiditaet-darlehen.ts";
 export * from "./liquiditaet-lohn.ts";
 export * from "./liquiditaet-lohnabgaben.ts";
+export * from "./liquiditaet-momentaufnahme.ts";
 export * from "./liquiditaet-nachzahlung.ts";
 export * from "./liquiditaet-steuern.ts";
 export * from "./liquiditaet-skonto.ts";
