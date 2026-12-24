@@ -21,7 +21,10 @@ export {
 export { stapelJeWirtschaftsjahr, type DatevJahresstapel } from "./datev-mehrjahr.ts";
 export { datevSachkontenSalden, datevSalden, hasOpeningBalances, type DatevSaldenBooking, type DatevSaldo } from "./datev-salden.ts";
 export { datevSteuerHinweise } from "./datev-steuer.ts";
-export { datevJournal, rcWomit, type DatevJournal, type DatevJournalBuchung } from "./datev-journal.ts";
+export { datevJournal, datevKennungen, rcWomit, type DatevJournal, type DatevJournalBuchung } from "./datev-journal.ts";
+export { type DatevProblem, problemText } from "./datev-journal-problem.ts";
+export { datevFelder, generalumkehrOriginale, istGeneralumkehr, stornierteFelder } from "./datev-generalumkehr.ts";
+export { datevBuchungAusArchiv } from "./datev-archiv.ts";
 export type { DatevRcBuchung } from "./datev-rc.ts";
 export { buildDatevBuchungsstapel, DATEV_AUTOMATIC_ACCOUNTS, splitEntry, type DatevExportEntry } from "./datev-export.ts";
 export { datevSteuerstapel } from "./datev-export-steuer.ts";
@@ -53,3 +56,4 @@ export * from "./buchhaltungsbutler/index.ts";
 export * from "./wiso/index.ts";
 export * from "./papierkram-export/index.ts";
 export * from "./ebay-api/index.ts";
+export { datevInfo } from "./buchhaltungsbutler/datev-info.ts";

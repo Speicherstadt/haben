@@ -51,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: archivieren und buchen (P
       await sql`select (select count(*)::int from journal_entries) as journal, (select count(*)::int from external_imports) as import,
       (select count(*)::int from lexoffice_vouchers) as belege, (select count(*)::int from archive_files) as archiv`
     )[0];
-  const importieren = async (parts = bhbExport("SKR03"), faelle: import("./bhb-journal.ts").BhbFaelle = {}) => {
+  const importieren = async (parts = bhbExport("SKR03"), faelle: import("./datev-journal.ts").JournalFaelle = {}) => {
     const { ergebnis } = await bhb.bhbJournalVorschau(actor, parts, faelle);
     return bhb.bhbImportMitJournal(actor, parts, { faelle, pruefwert: ergebnis!.pruefwert });
   };

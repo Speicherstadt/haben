@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { zipSync } from "fflate";
 import { previewBuchhaltungsbutlerExport } from "./buchhaltungsbutler/index.ts";
 import { datevJournal } from "./datev-journal.ts";
+import { problemText } from "./datev-journal-problem.ts";
 import { stapelJeWirtschaftsjahr } from "./datev-mehrjahr.ts";
 import { parseDatevBuchungsstapel } from "./datev.ts";
 
@@ -100,7 +101,7 @@ describe("Belegdatum ohne Jahr in einem Stapel über mehrere Jahre", () => {
 
     const doppelt = zeilen.map((z) => (z.nummer === "3" ? { ...z, nummer: "1" } : z));
     expect(() => previewBuchhaltungsbutlerExport(zip(doppelt), "SKR03")).toThrow(/Buchungsnummer 1 ist doppelt/);
-    expect(datevJournal(lesen(datei(doppelt)), { kontenrahmen: "SKR03" }).probleme).toEqual([expect.stringContaining("2025/1")]);
+    expect(datevJournal(lesen(datei(doppelt)), { kontenrahmen: "SKR03" }).probleme.map(problemText)).toEqual([expect.stringContaining("2025/1")]);
   });
 
   it.each<[string, Zeile[], RegExp]>([

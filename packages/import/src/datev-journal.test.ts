@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { abschluss, kennzahlenAusJournal } from "@haben/core";
 import { datevJournal } from "./datev-journal.ts";
+import { type DatevProblem, problemText } from "./datev-journal-problem.ts";
 import { parseDatevBuchungsstapel } from "./datev.ts";
 
 // DATEV-Buchungsstapel als Buchungen fürs Journal; die Beträge sind erfunden
@@ -66,12 +67,13 @@ function stapel(zeilen: Zeile[], skr = "03", jahr = "2025"): ReturnType<typeof p
   return parseDatevBuchungsstapel(new TextEncoder().encode(text));
 }
 
+const texte = ({ probleme }: { probleme: DatevProblem[] }) => probleme.map(problemText);
 const zeilenOhneNull = (j: ReturnType<typeof datevJournal>) => j.entries.map((e) => e.lines);
 
 describe("DATEV-Buchungsstapel als Journal", () => {
   it("teilt die Vorsteuer ab und trägt den Schlüssel an der Bemessungsgrundlage", () => {
     const j = datevJournal(stapel([{ betrag: "119,00", konto: "1200", gegen: "4930", bu: "9", nummer: "12" }]), { kontenrahmen: "SKR03" });
-    expect(j.probleme).toEqual([]);
+    expect(texte(j)).toEqual([]);
     expect(j.entries[0]).toMatchObject({
       externalId: "2025/12",
       date: "2025-03-15",
@@ -111,7 +113,7 @@ describe("DATEV-Buchungsstapel als Journal", () => {
     const j = datevJournal(stapel([{ betrag: "100,00", konto: "1200", gegen: "4964", bu, sachverhalt, nummer: "1", gegenpartei: "Cloudwerk" }]), {
       kontenrahmen: "SKR03",
     });
-    expect(j.probleme).toEqual([]);
+    expect(texte(j)).toEqual([]);
     expect(j.rc).toEqual([expect.objectContaining({ externalId: "2025/1", amount: 10_000, gegenpartei: "Cloudwerk", vorschlag, fall: vorschlag })]);
     // Offen heißt: noch keine Buchung
     expect(j.entries).toHaveLength(vorschlag ? 1 : 0);
@@ -123,7 +125,7 @@ describe("DATEV-Buchungsstapel als Journal", () => {
       { betrag: "50,00", konto: "1200", gegen: "4964", bu: "94", nummer: "2" },
     ]);
     const j = datevJournal(s, { kontenrahmen: "SKR03", rc: { schluessel: { "511": "eu", "94": "eu" }, buchungen: { "2025/2": "drittland" } } });
-    expect(j.probleme).toEqual([]);
+    expect(texte(j)).toEqual([]);
     expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz46: 10_000, kz47: 1_900, kz84: 5_000, kz85: 950, kz67: 2_850 });
   });
 
@@ -144,7 +146,7 @@ describe("DATEV-Buchungsstapel als Journal", () => {
     const s = stapel([{ betrag: "100,00", konto: "1200", gegen: "4964", bu, nummer: "1" }]);
     const j = datevJournal(s, { kontenrahmen: "SKR03", rc: { schluessel: { [bu]: "drittland" } } });
     expect(j.entries).toEqual([]);
-    expect(j.probleme).toEqual([expect.stringMatching(new RegExp(`^Buchung 2025/1 \\(Zeile 3\\): Schlüssel ${bu} .*Grunderwerbsteuergesetz.*Kz 73/74`))]);
+    expect(texte(j)).toEqual([expect.stringMatching(new RegExp(`^Buchung 2025/1 \\(Zeile 3\\): Schlüssel ${bu} .*Grunderwerbsteuergesetz.*Kz 73/74`))]);
   });
 
   it.each("516 526 531 536 541 546 551 556 561 566 571".split(" "))("bucht Schlüssel %s und den ermäßigten in Kz 84/85, nicht als Drittland", (bu) => {
@@ -157,7 +159,7 @@ describe("DATEV-Buchungsstapel als Journal", () => {
       ]),
       { kontenrahmen: "SKR03" },
     );
-    expect(j.probleme).toEqual([]);
+    expect(texte(j)).toEqual([]);
     expect(j.rc.map((b) => b.fall)).toEqual(["bau", "bau"]);
     expect(new Set(j.entries.flatMap((e) => e.lines.flatMap((z) => z.taxCode ?? [])))).toEqual(new Set(["RC13bInland"]));
     expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz46: 0, kz84: 20_000, kz85: 2_600, kz67: 2_600 });
@@ -186,23 +188,23 @@ describe("DATEV-Buchungsstapel als Journal", () => {
       "2020",
     );
     const j = datevJournal(s, { kontenrahmen: "SKR03" });
-    expect(j.probleme).toEqual([
+    expect(texte(j)).toEqual([
       expect.stringMatching(/^Buchung 2020\/2 \(Zeile 4\): .*16 und 5 %.*§ 28/),
       expect.stringMatching(/^Buchung 2020\/3 \(Zeile 5\)/),
     ]);
     // Rechnung vom Januar 2021 über eine Leistung im Dezember 2020
     const januar = stapel([{ betrag: "119,00", ...zeile, datum: "0501", nummer: "4" }], "03", "2021");
     januar.bookings[0]!.raw.Leistungsdatum = "15122020";
-    expect(datevJournal(januar, { kontenrahmen: "SKR03" }).probleme).toEqual([expect.stringMatching(/^Buchung 2021\/4/)]);
+    expect(texte(datevJournal(januar, { kontenrahmen: "SKR03" }))).toEqual([expect.stringMatching(/^Buchung 2021\/4/)]);
     const ohneSteuer = stapel([{ betrag: "119,00", konto: "1200", gegen: "1360", datum: "0110", nummer: "1" }], "03", "2020");
-    expect(datevJournal(ohneSteuer, { kontenrahmen: "SKR03" }).probleme).toEqual([]);
+    expect(texte(datevJournal(ohneSteuer, { kontenrahmen: "SKR03" }))).toEqual([]);
   });
 
   // Umbuchung zwischen zwei Erlöskonten mit Automatik (8400 mit 19 %, 8300 mit 7 %): DATEV teilt auf beiden Seiten ab, jede
   // Bemessungsgrundlage gehört in die Kennzahl ihres Satzes. 119,00 brutto zu 19 % = 100,00 netto; 119,00 zu 7 % = 111,21 netto.
   it("Automatik auf beiden Seiten: jede Bemessungsgrundlage mit ihrem eigenen Steuerschlüssel", () => {
     const j = datevJournal(stapel([{ betrag: "119,00", sh: "S", konto: "8400", gegen: "8300", nummer: "7" }]), { kontenrahmen: "SKR03" });
-    expect(j.probleme).toEqual([]);
+    expect(texte(j)).toEqual([]);
     expect(kennzahlenAusJournal("SKR03", "soll", zeilenOhneNull(j))).toMatchObject({ kz81: -10_000, tax81: -1_900, kz86: 11_121, tax86: 779 });
   });
 
@@ -237,7 +239,7 @@ describe("DATEV-Buchungsstapel als Journal", () => {
       ]),
       { kontenrahmen: "SKR03" },
     );
-    expect(j.probleme).toEqual([
+    expect(texte(j)).toEqual([
       "Buchung 2025/1 (Zeile 3): Saldenvortrag; den bucht die Eröffnung in Haben.",
       "Buchung 2025/2 (Zeile 4): Steuer nicht eindeutig (Steuerschlüssel 7777).",
     ]);
@@ -251,7 +253,7 @@ describe("DATEV-Buchungsstapel als Journal", () => {
   });
 
   it("lehnt einen Stapel in einem anderen Kontenrahmen ab", () => {
-    expect(datevJournal(stapel([{ betrag: "1,00", konto: "1800", gegen: "6815" }], "04"), { kontenrahmen: "SKR03" }).probleme).toEqual([
+    expect(texte(datevJournal(stapel([{ betrag: "1,00", konto: "1800", gegen: "6815" }], "04"), { kontenrahmen: "SKR03" }))).toEqual([
       "Der Stapel ist im Kontenrahmen SKR04, eingestellt ist SKR03.",
     ]);
   });
