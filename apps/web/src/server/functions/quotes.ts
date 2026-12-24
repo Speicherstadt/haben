@@ -2,6 +2,7 @@ import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { listImportedQuotes } from "../modules/archiv/index.ts";
+import { assistantName } from "../modules/mcp/index.ts";
 import { editorContext } from "../modules/stammdaten/index.ts";
 import {
   abschlagFromPlan,
@@ -66,6 +67,7 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
       quote: { ...quote, hasPdf: pdf !== null || quote.pdfSha256 !== null },
       listStatus: quoteStatus(quote, today()),
       issues: draft ? await quoteIssues(data) : [],
+      assistant: await assistantName(quote),
       mails: draft ? [] : await mailsForQuote(data),
       plan: draft ? null : await quotePlanOverview(data, today()),
       orderConfirmations: draft ? [] : await orderConfirmationsForQuote(data),

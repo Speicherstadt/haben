@@ -3,10 +3,12 @@
  * API-Tokens aus dem Modul mcp und einer OpenAPI-Beschreibung unter /api/v1/openapi.json. Festschreiben (samt Buchung)
  * und Versenden nur für Entwürfe einer externen Quelle mit dem Recht rechnungen:festschreiben (invoice-finalize.ts, #1918),
  * Mahnen nur für Rechnungen derselben Quelle mit rechnungen:mahnen (invoice-dunning.ts, #3562);
- * Belege ändern und buchen nur mit eigenen Rechten und Versionsprüfung (belege-bearbeiten.ts, #439).
+ * Belege ändern und buchen nur mit eigenen Rechten und Versionsprüfung (belege-bearbeiten.ts, #439). Über dieselben
+ * Handler legen KI-Assistenten Entwürfe an (ki-entwuerfe.ts, #3885).
  *
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
+export { ENTWURF_TOOLS } from "./ki-entwuerfe.ts";
 export { openApiDocument } from "./openapi.ts";
 export { API_PREFIX, handleApiRequest } from "./router.ts";

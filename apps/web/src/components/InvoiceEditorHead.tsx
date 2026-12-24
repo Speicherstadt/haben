@@ -16,6 +16,7 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
   const {
     replaces,
     alreadyPaid,
+    assistant,
     busy,
     customerNumberIssue,
     dirty,
@@ -86,7 +87,18 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
       <LetterIssuesBanner issues={letterIssues} />
       <NoticeBanner notice={notice} />
       {replaces && <InvoiceReplacementNotice reference={replaces} />}
+      {assistant && <AssistantDraftBanner assistant={assistant} />}
     </>
+  );
+}
+
+/** Woher der Entwurf kommt (#3885): Festgeschrieben wird er erst, wenn der Inhaber ihn geprüft hat */
+function AssistantDraftBanner({ assistant }: { assistant: string }) {
+  return (
+    <div className="banner banner-info" role="status" id="assistant-draft">
+      <Icon name="info" />
+      <span>Diesen Entwurf hat der KI-Assistent „{assistant}“ angelegt. Prüfe vor dem Festschreiben Kunde, Positionen, Preise und Texte.</span>
+    </div>
   );
 }
 

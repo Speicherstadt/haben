@@ -55,6 +55,12 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     expect(bereichStufe(ohneMcp, MCP_BEREICH)).toBe("aus");
     expect(ohneMcp.size).toBe(0);
 
+    // „Entwürfe“ ersetzt das Lesen, das es einschließt (#3885)
+    const entwuerfe = setzeBereichStufe(standard, MCP_BEREICH, "haben:entwuerfe");
+    expect([...entwuerfe]).toEqual(["haben:entwuerfe"]);
+    expect(hasScope([...entwuerfe], "haben:lesen")).toBe(true);
+    expect(kurzLabelFuerScope("haben:entwuerfe")).toBe("KI-Assistent (MCP): Entwürfe");
+
     const lesen = setzeBereichStufe(standard, kontakte, "kontakte:lesen");
     expect(bereichStufe(lesen, kontakte)).toBe("kontakte:lesen");
     expect([...lesen]).toEqual(["haben:lesen", "kontakte:lesen"]);

@@ -1715,6 +1715,10 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
   await expect(zustimmung).toContainText("Ein KI-Assistent möchte deine Buchhaltung in Haben lesen. Er nennt sich „Claude E2E“.");
   await expect(zustimmung).toContainText("Nur zulassen, wenn du diese Verbindung gerade selbst eingerichtet hast.");
   await expect(zustimmung).toContainText("127.0.0.1:9");
+  // Mehr als lesen darf der Assistent nur mit dem Haken, und der ist erst aus (#3885)
+  const entwuerfe = zustimmung.getByRole("checkbox", { name: "Entwürfe für Rechnungen und Angebote anlegen" });
+  await expect(entwuerfe).not.toBeChecked();
+  await entwuerfe.check();
   expect(await axeVerstoesse(page)).toEqual([]);
   await page.getByRole("button", { name: "Zulassen" }).click();
   await expect.poll(() => rueckweg).toContain("code=");
@@ -1726,16 +1730,32 @@ test("Connector per OAuth (#96): registrieren, im Browser zustimmen, lesen und i
   });
   expect(tokens.status()).toBe(200);
   const { access_token } = (await tokens.json()) as { access_token: string };
-  const werkzeuge = () =>
+  const mcp = (method: string, params: Record<string, unknown>) =>
     page.request.post("/api/mcp", {
       headers: { Authorization: `Bearer ${access_token}`, Accept: "application/json, text/event-stream" },
-      data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+      data: { jsonrpc: "2.0", id: 1, method, params },
     });
+  const werkzeuge = () => mcp("tools/list", {});
   expect((await werkzeuge()).status()).toBe(200);
+
+  // Der Entwurf nennt im Editor den Assistenten; wieder gelöscht, ändert der Test keine Nummern (#3885)
+  const angelegt = await mcp("tools/call", {
+    name: "rechnung_entwurf_anlegen",
+    arguments: { kennung: "e2e-wartung", positionen: [{ bezeichnung: "Wartung", menge: 1.5, einheit: "Std.", einzelpreis: 80 }] },
+  });
+  const antwort = (await angelegt.json()) as { result: { content: { text: string }[] } };
+  const entwurf = JSON.parse(antwort.result.content[0]!.text) as { id: string; link: string };
+  expect(new URL(entwurf.link).pathname).toBe(`/rechnungen/${entwurf.id}`);
+  await go(`/rechnungen/${entwurf.id}`);
+  await expect(page.getByRole("status").filter({ hasText: "Diesen Entwurf hat der KI-Assistent „Claude E2E“ angelegt." })).toBeVisible();
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/rechnungen$/);
 
   await go("/einstellungen?bereich=ki");
   const verbindung = page.getByRole("region", { name: "API-Tokens" }).locator(".history-row", { hasText: "Claude E2E" });
   await expect(verbindung).toContainText("OAuth-Verbindung");
+  await expect(verbindung).toContainText("KI-Assistent (MCP): Entwürfe");
   await verbindung.getByRole("button", { name: "Widerrufen" }).click();
   await expect(page.getByRole("dialog")).toContainText("Verbindung „Claude E2E“ widerrufen?");
   await bestaetigen(page, "Widerrufen");

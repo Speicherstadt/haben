@@ -79,6 +79,7 @@ export {
   draftInputOf,
   externalInvoiceSources,
   externalReferenceSchema,
+  KI_ASSISTENT_QUELLE,
   type ExternalReference,
 } from "./external-reference.ts";
 export { activeInvoiceByReference, findInvoiceByReference, latestInvoiceIds } from "./external-sequence.ts";

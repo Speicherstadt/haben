@@ -1,5 +1,5 @@
 import { discountFromColumns, formatExchangeRate, istTabellenkurs } from "@haben/core";
-import { asc, isNotNull } from "drizzle-orm";
+import { and, asc, isNotNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -18,6 +18,12 @@ import type { Invoice, InvoiceLine } from "./invoices.ts";
  * storniert, entsteht mit derselben Referenz eine neue (external-sequence.ts).
  */
 
+/**
+ * Quelle der Entwürfe, die ein KI-Assistent über MCP anlegt (#3885). Nur seine Werkzeuge vergeben sie: Ein Programm an der
+ * REST-API gäbe seinen Entwurf sonst als den eines Assistenten aus, und dieser dürfte ihn ändern.
+ */
+export const KI_ASSISTENT_QUELLE = "ki-assistent";
+
 export const externalReferenceSchema = z.object({
   /** Plattform in Kleinbuchstaben, z. B. etsy, ebay, shopify */
   externalSource: z
@@ -25,7 +31,8 @@ export const externalReferenceSchema = z.object({
     .trim()
     .min(1)
     .max(40)
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy"),
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy")
+    .refine((source) => source !== KI_ASSISTENT_QUELLE, `„${KI_ASSISTENT_QUELLE}“ ist reserviert für Entwürfe des KI-Assistenten`),
   /** Bestell- oder Vorgangsnummer auf der Plattform */
   externalId: z
     .string()
@@ -37,12 +44,15 @@ export const externalReferenceSchema = z.object({
 
 export type ExternalReference = z.infer<typeof externalReferenceSchema>;
 
-/** Alle Quellen, aus denen schon Rechnungen kommen, für die Wahl beim Recht rechnungen:festschreiben (#1918) */
+/**
+ * Alle Quellen, aus denen schon Rechnungen kommen, für die Wahl beim Recht rechnungen:festschreiben (#1918). Die Entwürfe
+ * des KI-Assistenten fehlen: Kein Token schreibt sie ohne Klick fest oder mahnt sie, das entscheidet der Inhaber in Haben.
+ */
 export async function externalInvoiceSources(): Promise<string[]> {
   const rows = await db
     .selectDistinct({ source: schema.invoices.externalSource })
     .from(schema.invoices)
-    .where(isNotNull(schema.invoices.externalSource))
+    .where(and(isNotNull(schema.invoices.externalSource), ne(schema.invoices.externalSource, KI_ASSISTENT_QUELLE)))
     .orderBy(asc(schema.invoices.externalSource));
   return rows.flatMap((row) => (row.source ? [row.source] : []));
 }

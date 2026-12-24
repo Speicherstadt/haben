@@ -30,14 +30,19 @@ export interface RestBereich {
   stufen: readonly BereichStufe[];
 }
 
-/** MCP-Zugang als einheitliche Aus-|Lesen-Zeile, getrennt von den REST-API-Bereichen (#3585) */
+/** MCP-Zugang als eine Zeile, getrennt von den REST-API-Bereichen (#3585) */
 export const MCP_BEREICH: RestBereich = {
   id: "mcp",
-  label: "Buchhaltung lesen",
+  label: "Buchhaltung",
   kurz: "KI-Assistent (MCP)",
   stufen: [
     { value: "aus", label: "Aus", name: "Kein Zugriff für KI-Assistenten über MCP" },
     { value: MCP_SCOPE, label: "Lesen", name: "KI-Assistent (MCP): Buchhaltung lesen (haben:lesen)" },
+    {
+      value: "haben:entwuerfe",
+      label: "Entwürfe",
+      name: "KI-Assistent (MCP): Buchhaltung lesen, Entwürfe für Rechnungen und Angebote anlegen und die selbst angelegten ändern (haben:entwuerfe)",
+    },
   ],
 };
 
@@ -328,6 +333,7 @@ export function rechteZaehlerText(anzahl: number): string {
 
 const KURZ_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
   [MCP_SCOPE, "KI-Assistent (MCP)"],
+  ["haben:entwuerfe", "KI-Assistent (MCP): Entwürfe"],
   ...REST_BEREICHE.flatMap((bereich) =>
     bereich.stufen
       .filter((stufe): stufe is BereichStufe & { value: TokenScope } => stufe.value !== "aus")

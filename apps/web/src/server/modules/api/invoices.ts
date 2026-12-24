@@ -293,7 +293,8 @@ async function createInvoice(request: ApiRequest): Promise<ApiResult | null> {
   const deductsProblem = deductsWithoutSchluss(input.data);
   if (deductsProblem) return deductsProblem;
   const reference =
-    shape.data.externalSource && shape.data.externalId ? { externalSource: shape.data.externalSource, externalId: shape.data.externalId } : null;
+    request.reference ??
+    (shape.data.externalSource && shape.data.externalId ? { externalSource: shape.data.externalSource, externalId: shape.data.externalId } : null);
   const existing = reference && (await activeInvoiceByReference(reference));
   if (existing) return respondToReference(existing.id, request);
   // Erst nach der Referenz: Eine Wiederholung nennt Abschläge, die ihre Schlussrechnung inzwischen abzieht

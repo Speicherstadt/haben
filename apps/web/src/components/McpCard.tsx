@@ -149,8 +149,8 @@ function McpIntro() {
     <>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Mit dem Model Context Protocol fragt ein KI-Assistent wie Claude Code, Claude Desktop oder ein lokales Modell deine Buchhaltung im Gespräch ab, etwa
-        „Welche Rechnungen sind überfällig?“ oder „Wie viel Umsatzsteuer zahle ich im Oktober?“. Der Zugang kann nur lesen: Buchen, Festschreiben und Senden an
-        ELSTER machst du weiter selbst in Haben.
+        „Welche Rechnungen sind überfällig?“ oder „Wie viel Umsatzsteuer zahle ich im Oktober?“. Ab Werk liest er nur. Mit dem Recht „Entwürfe“ legt er auch
+        Rechnungen und Angebote als Entwurf an. Festschreiben, Versenden, Buchen und Senden an ELSTER machst du weiter selbst in Haben.
       </p>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Über die REST-API legen eigene Werkzeuge und Automationen Kontakte und Rechnungsentwürfe an, etwa aus Bestellungen bei Etsy oder eBay, und liefern
@@ -199,7 +199,7 @@ function NeuesToken({
       <Field label={<>Token für „{created.name}“ (wird nur jetzt angezeigt)</>}>
         {(control) => <input {...control} readOnly className="mono" value={created.token} onFocus={(e) => e.currentTarget.select()} />}
       </Field>
-      {created.scopes.includes("haben:lesen") && (
+      {created.scopes.some((scope) => scope.startsWith("haben:")) && (
         <>
           <Field label="In Claude Code eintragen">
             {(control) => <textarea {...control} readOnly className="mono" rows={3} value={command} onFocus={(e) => e.currentTarget.select()} />}
@@ -211,7 +211,7 @@ function NeuesToken({
           </div>
         </>
       )}
-      {created.scopes.some((scope) => scope !== "haben:lesen" && scope !== "adressbuch:lesen") && (
+      {created.scopes.some((scope) => !scope.startsWith("haben:") && scope !== "adressbuch:lesen") && (
         <p className="small muted" style={{ margin: 0 }}>
           Für die REST-API: Adresse <span className="mono">{apiBase}</span>, Header{" "}
           <span className="mono">Authorization: Bearer {created.token.slice(0, 7)}…</span>.

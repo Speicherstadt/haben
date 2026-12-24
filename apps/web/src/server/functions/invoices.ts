@@ -1,4 +1,5 @@
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
+import { assistantName } from "../modules/mcp/index.ts";
 import { previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
@@ -207,6 +208,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       version,
       invoice: withoutFiles(result.invoice),
       ...(await replacementReferences(result)),
+      assistant: await assistantName(result.invoice),
       issues,
       ...(context.user.role === "inhaber" ? await correctionDetails(result.invoice) : { correctionBasis: null, correctionRemainder: null }),
       leistungsmonat,
