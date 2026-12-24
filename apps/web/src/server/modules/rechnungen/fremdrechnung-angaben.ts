@@ -8,8 +8,8 @@ import { fremdReferenzAngaben, referenzenMitAngaben } from "./fremdrechnung-refe
 /*
  * Angaben, die ein Fremdsystem mit einer Ausgangsrechnung über die REST-API mitschickt (#297). Sie füllen das Formular zum
  * Übernehmen vor; gebucht wird erst, wenn der Nutzer es bestätigt, mit denselben Prüfungen wie beim Upload. Steckt in der Datei
- * eine E-Rechnung, gilt sie, und jede Abweichung der Angaben steht als Hinweis da (#104). Ein Storno kommt nur aus der
- * E-Rechnung, ohne Angaben.
+ * eine E-Rechnung, gilt sie, und jede Abweichung der Angaben steht als Hinweis da (#104). Nur `art: "gutschrift"` zählt auch
+ * bei einer E-Rechnung vom Typ 380 (#3744). Ein Storno kommt nur aus der E-Rechnung, ohne Angaben.
  */
 
 const cents = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
