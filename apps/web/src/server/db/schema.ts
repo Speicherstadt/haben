@@ -3729,6 +3729,11 @@ export const bankAccounts = pgTable(
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
     /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
     autoFeeBookingEnabled: boolean("auto_fee_booking_enabled").notNull().default(false),
+    /**
+     * Konto, das „Bank“ beim Öffnen ohne Konto in der Adresse zeigt (standardkonto.ts); höchstens eines je Installation,
+     * sonst gilt „Alle Konten“. Nie ein stillgelegtes oder ausgeschlossenes (Check unten)
+     */
+    openByDefault: boolean("open_by_default").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -3737,6 +3742,8 @@ export const bankAccounts = pgTable(
       "bank_accounts_auto_fee_booking",
       sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,
     ),
+    check("bank_accounts_open_by_default", sql`not ${t.openByDefault} or (${t.closedOn} is null and ${t.excludedAt} is null)`),
+    uniqueIndex("bank_accounts_one_default").on(t.openByDefault).where(sql`${t.openByDefault}`),
     check("bank_accounts_purpose", sql`${t.purpose} in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'kreditkarte', 'zahlungsdienstleister')`),
     // Zahlungsdienstleister: Anbieter, keine IBAN, Verrechnungskonto oder Bank-Sachkonto. Kreditkarte: Verrechnungskonto oder
     // Kreditkartenabrechnung, IBAN freiwillig. Alle anderen: IBAN, weder Anbieter noch eines der Kartenkonten
