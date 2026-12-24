@@ -27,6 +27,19 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
   let sql: postgres.Sql;
   let contactId: string;
   const actor = "test-user";
+  const kunde = {
+    kundennummer: "10001",
+    name: "Nordwerk Software GmbH",
+    strasse: "Hafenstraße 5",
+    plz: "20457",
+    ort: "Hamburg",
+    land: "DE",
+    email: "kunde@example.com",
+    ustId: "",
+    iban: "",
+    leitwegId: "",
+    defaultFormat: null,
+  };
 
   beforeAll(async () => {
     sql = await setupTestDb({ echtePdf: true });
@@ -46,19 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 14)`;
-    const contact = await contacts.createContact(actor, {
-      kundennummer: "10001",
-      name: "Nordwerk Software GmbH",
-      strasse: "Hafenstraße 5",
-      plz: "20457",
-      ort: "Hamburg",
-      land: "DE",
-      email: "kunde@example.com",
-      ustId: "",
-      iban: "",
-      leitwegId: "",
-      defaultFormat: null,
-    });
+    const contact = await contacts.createContact(actor, kunde);
     contactId = contact.id;
   });
 
@@ -172,9 +173,7 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
   // Anrede am Kontakt (#3847): gilt nur, wenn am Beleg keine Person gewählt ist
   it("löst {anrede} beim Festschreiben ohne Person nach dem Kontakt auf; der Beleg behält sie, PDF-Daten und XML nennen sie nur im Text", async () => {
     const people = await import("../stammdaten/contact-persons.ts");
-    const [kunde] = await sql`select name, strasse, plz, ort, land from contacts where id = ${contactId}`;
-    const stammdaten = { ...kunde, kundennummer: "", ustId: "", iban: "", leitwegId: "", defaultFormat: null } as Parameters<typeof contacts.updateContact>[2];
-    await contacts.updateContact(actor, contactId, { ...stammdaten, anrede: "Sehr geehrte Frau Muster" });
+    await contacts.updateContact(actor, contactId, { ...kunde, anrede: "Sehr geehrte Frau Muster" });
     const jonas = await people.createContactPerson(actor, contactId, { name: "Jonas Beispiel" });
     const festschreiben = async (contactPersonId: string | null, intro: string) => {
       const entwurf = await invoices.createDraft(actor, {
@@ -211,7 +210,7 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
     expect((await quotes.finalizeQuote(actor, angebot.id)).intro).toBe("Sehr geehrte Frau Muster, gerne bieten wir an:");
 
     // Geleert gilt wieder der neutrale Standard; die festgeschriebene Rechnung bleibt, wie sie ist
-    await contacts.updateContact(actor, contactId, { ...stammdaten, anrede: "" });
+    await contacts.updateContact(actor, contactId, { ...kunde, anrede: "" });
     const danach = await festschreiben(null, "{anrede}, vielen Dank.");
     expect(danach.intro).toBe("Guten Tag, vielen Dank.");
     expect(danach.buyer).not.toHaveProperty("anrede");
@@ -250,8 +249,7 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
     "Auftragsbestätigung nennt Name und Anrede des Kontakts von heute: Anrede $fall (#3847)",
     async ({ damals, heute, person, erwartet }) => {
       const people = await import("../stammdaten/contact-persons.ts");
-      const { contact } = (await contacts.getContact(contactId))!;
-      await contacts.updateContact(actor, contactId, { ...contact, name: "Erika Muster", anrede: damals });
+      await contacts.updateContact(actor, contactId, { ...kunde, name: "Erika Muster", anrede: damals });
       const entwurf = await invoices.createQuoteDraft(actor, {
         contactId,
         contactPersonId: person ? await people.createContactPerson(actor, contactId, { name: "Jonas Beispiel", anrede: person }) : null,
@@ -266,7 +264,7 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
       const angebot = await invoices.finalizeQuote(actor, entwurf.id);
       await invoices.setQuoteDecision(actor, angebot.id, "angenommen");
       await sql`update quotes set decided_at = '2026-11-03T10:00:00+01:00' where id = ${angebot.id}`;
-      await contacts.updateContact(actor, contactId, { ...contact, name: "Erika Beispiel", anrede: heute });
+      await contacts.updateContact(actor, contactId, { ...kunde, name: "Erika Beispiel", anrede: heute });
 
       const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: angebot.id }, "2026-11-04", { id: crypto.randomUUID() });
       const [beleg] =
