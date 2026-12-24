@@ -1,5 +1,6 @@
 import { FORM43, form43KostenartZeile, form43Summen, type Form43Werte } from "./bwa.ts";
 import { FORM01, form01KostenartZeile, form01Summen, type Form01Werte } from "./bwa-form01.ts";
+import type { BwaForm } from "./bwa-kennzahlen.ts";
 import type { Kostenart } from "./bwa-kostenart.ts";
 import type { Zeitraum } from "./bwa-zeitraum.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
@@ -12,8 +13,8 @@ import { distribute } from "./rabatt.ts";
  */
 
 /**
- * Was sich planen lässt: alle Kostenarten außer den Bestandsveränderungen, die erst die Inventur am Jahresende ergibt, und den
- * verrechneten kalkulatorischen Kosten, die nur die kalkulatorischen Kosten wieder ausgleichen
+ * Was sich planen lässt: alle Kostenarten außer den Bestandsveränderungen, die erst die Inventur am Jahresende ergibt. Die
+ * verrechneten kalkulatorischen Kosten gehören dazu: Ihr Gegenstück steht bei den sonstigen Kosten und zählte sonst allein.
  */
 export const PLAN_KOSTENARTEN = [
   "erloese",
@@ -35,8 +36,9 @@ export const PLAN_KOSTENARTEN = [
   "zinsertrag",
   "neutralAufwand",
   "neutralErtrag",
+  "kalkulatorisch",
   "ertragsteuern",
-] as const satisfies readonly Exclude<Kostenart, "bestandsveraenderungen" | "kalkulatorisch">[];
+] as const satisfies readonly Exclude<Kostenart, "bestandsveraenderungen">[];
 
 export type PlanKostenart = (typeof PLAN_KOSTENARTEN)[number];
 
@@ -77,25 +79,30 @@ export function verteilePlan(jahreswert: Cents, basisJeMonat: readonly Cents[]):
   return distribute(jahreswert, saisonal ? [...basisJeMonat] : basisJeMonat.map(() => 1));
 }
 
-/** Zeilen der Form 43, die der Plan nicht kennt: Die Umsatzsteuer folgt aus den Umsätzen, die Überleitung aus der EÜR */
+/**
+ * Zeilen der Form 43, die der Plan nicht kennt: Die Umsatzsteuer folgt aus den Umsätzen, die Überleitung aus der EÜR, und der
+ * Buchwert der Abgänge hat keine Kostenart. „ergebnis“ enthält im Ist die Umsatzsteuer; dafür gibt es `ergebnisOhneUst`.
+ */
 const NICHT_GEPLANT_43 = [
   "umsatzsteuer",
   "ustErstattung",
   "summeEinnahmen",
+  "buchwertAnlagenabgang",
   "vorsteuer",
   "ustZahlung",
   "summeAusgaben",
+  "ergebnis",
   "nichtAbziehbar",
   "gewinnEuer",
 ] as const;
 
-const NICHT_GEPLANT: Record<"form43" | "form01", ReadonlySet<string>> = {
+const NICHT_GEPLANT: Record<BwaForm, ReadonlySet<string>> = {
   form43: new Set(NICHT_GEPLANT_43),
-  form01: new Set(["bestandsveraenderungen", "besondereKosten", "kalkulatorisch", "unbesetzt"]),
+  form01: new Set(["bestandsveraenderungen", "besondereKosten", "unbesetzt"]),
 };
 
 /** Ob die Zeile einer Form einen Planbetrag haben kann; sonst steht im Vergleich „nicht geplant“ */
-export const istPlanbar = (form: "form43" | "form01", zeile: string): boolean => !NICHT_GEPLANT[form].has(zeile);
+export const istPlanbar = (form: BwaForm, zeile: string): boolean => !NICHT_GEPLANT[form].has(zeile);
 
 /** Summe der Planwerte im Zeitraum je Zeile; `leer` hat für jede Zeile der Form 0 */
 function jeZeile<W extends Record<string, Cents>>(leer: W, werte: readonly PlanWert[], { von, bis }: Zeitraum, zeileVon: (k: PlanKostenart) => keyof W): W {
@@ -114,7 +121,9 @@ function jeZeile<W extends Record<string, Cents>>(leer: W, werte: readonly PlanW
  */
 export function planForm43(werte: readonly PlanWert[], zeitraum: Zeitraum): Form43Werte {
   const leer = Object.fromEntries(FORM43.map((d) => [d.key, 0])) as Form43Werte;
-  return form43Summen(jeZeile(leer, werte, zeitraum, form43KostenartZeile));
+  // Form 01 zeigt die verrechneten kalkulatorischen Kosten als Ertrag, Form 43 mindert mit ihnen die verschiedenen Kosten
+  const werte43 = werte.map((w) => (w.kostenart === "kalkulatorisch" ? { ...w, betrag: -w.betrag } : w));
+  return form43Summen(jeZeile(leer, werte43, zeitraum, form43KostenartZeile));
 }
 
 /** Der Plan in den Zeilen der Form 01 */
