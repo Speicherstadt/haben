@@ -14,6 +14,27 @@ import { gehe } from "./warten.ts";
 
 test.use({ storageState: SESSION });
 
+/** Paare von Texten im Element, deren Zeilen sich überdecken */
+function ueberlagerteTexte(element: Element): string[] {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const texte: { text: string; box: DOMRect }[] = [];
+  while (walker.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(walker.currentNode);
+    for (const box of range.getClientRects()) if (box.width > 1) texte.push({ text: walker.currentNode.textContent ?? "", box });
+  }
+  return texte.flatMap((a, i) =>
+    texte
+      .slice(i + 1)
+      .filter(
+        (b) =>
+          Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+          Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 4,
+      )
+      .map((b) => `${a.text} | ${b.text}`),
+  );
+}
+
 test("Liquidität: Horizont umschalten, Zeitraum aufklappen, Posten bis zur Quelle", async ({ page }) => {
   await gehe(page, "/auswertungen");
   await page.locator(".page-head").getByRole("link", { name: "Liquidität" }).click();
@@ -160,6 +181,18 @@ test.describe("Mindestbestand", () => {
     // Die Tabelle markiert den ersten Zeitraum darunter, nur diesen
     await expect(page.locator(".liq-table").getByText("Unter Mindestbestand")).toHaveCount(1);
     await expect(page.locator(".liq-table > tbody > tr").first()).toContainText(/Unter Mindestbestand am \d\d\.\d\d\./);
+    // Am Handy steht der Status neben dem Ende, das mit Szenario eine Zeile mehr hat: Nichts liegt übereinander oder hinter dem Rand
+    for (const width of [HANDY.width, 320]) {
+      await page.setViewportSize({ width, height: HANDY.height });
+      await gehe(page, "/auswertungen/liquiditaet?horizont=12m&szenario=alle&tage=60");
+      const erste = page.locator(".liq-table > tbody > tr").filter({ hasText: "Unter Mindestbestand" });
+      await expect(erste.locator('[data-label="Ende"]')).toContainText("ohne Szenario");
+      expect(await erste.evaluate(ueberlagerteTexte), `${width} px`).toEqual([]);
+      const { inhalt, platz } = await page.locator(".liq-table").evaluate((t) => ({ inhalt: t.scrollWidth, platz: t.clientWidth }));
+      expect(inhalt, `${width} px`).toBeLessThanOrEqual(platz);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await gehe(page, "/auswertungen/liquiditaet");
     // barrierefreiheit.spec.ts sieht die Seite ohne Mindestbestand; Hinweis und Linie nur hier
     expect(await axeVerstoesse(page)).toEqual([]);
 
