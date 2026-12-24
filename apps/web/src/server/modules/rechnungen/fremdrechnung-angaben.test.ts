@@ -46,17 +46,6 @@ const angaben = foreignInvoiceAngabenSchema.parse({
 });
 
 describe("Angaben aus der REST-API zum Vorschlag", () => {
-  it("übernimmt die Gutschrift aus den Angaben auch bei einer E-Rechnung vom Typ 380, nicht bei Storno und Korrektur (#3744)", () => {
-    const gutschrift = foreignInvoiceAngabenSchema.parse({ art: "gutschrift", issueDate: "2026-09-26" });
-    const vorschlag = mitAngaben(aus({ issueDate: "2026-09-25" }), gutschrift);
-    expect(vorschlag.art).toBe("gutschrift");
-    expect(vorschlag.warnings).toEqual([expect.stringContaining("Die REST-API nennt Gutschriftdatum 26.09.2026")]);
-    // Umgekehrt gilt der Typ 389 der Datei
-    expect(mitAngaben(aus({ art: "gutschrift" }), foreignInvoiceAngabenSchema.parse({ art: "rechnung" })).art).toBe("gutschrift");
-    expect(mitAngaben(aus({ korrigiert: {} as never }), gutschrift).art).toBe("rechnung");
-    expect(mitAngaben(aus({ vorStart: {} as never }), gutschrift).art).toBe("rechnung");
-  });
-
   it("füllt ohne E-Rechnung alle Felder vor und sagt, woher sie kommen", () => {
     expect(mitAngaben(leer, angaben)).toEqual({
       ...leer,

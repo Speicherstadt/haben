@@ -18,6 +18,7 @@ import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsyst
 import { assertAdoptable } from "./fremdrechnung-pruefung.ts";
 import { minderungVorschlag, type MinderungVorschlag } from "./fremdminderung-vorschlag.ts";
 import type { StartInHaben } from "./fremdkorrektur-vor-start.ts";
+import { isCancellation } from "./fremdstorno-pruefung.ts";
 import { foreignInvoiceAngabenSchema, mitAngaben, type FremderKunde } from "./fremdrechnung-angaben.ts";
 import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, type FremdReferenzen } from "./fremdrechnung-referenzen.ts";
 import { groupByRate, RATES, rebuild } from "./fremdrechnung-steuer.ts";
@@ -267,13 +268,13 @@ export async function proposalOfRead(read: ForeignRead, angaben: Record<string, 
   const { kost1, kost2, ...rest } = geparst ?? {};
   const gueltig = geparst ? rest : null;
   const invoice = read && read !== "unlesbar" ? read.invoice : null;
-  const datei = await proposalOfFile(read, startInHaben);
+  const datei = await proposalOfFile(read, startInHaben, gueltig?.art);
   const taxTreatment = invoice ? await behandlungNachAngaben(invoice, datei, gueltig) : datei.taxTreatment;
   const vorschlag = mitAngaben({ ...datei, taxTreatment }, gueltig, { ohneFaelligkeit: invoice !== null && !invoice.dueDate });
   return mitKostenstellen(vorschlag, { kost1, kost2 });
 }
 
-async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
+async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben, angegeben?: ForeignArt): Promise<ForeignInvoiceProposal> {
   const empty: ForeignInvoiceProposal = {
     from: null,
     number: "",
@@ -300,8 +301,10 @@ async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben): P
   if (!read) return { ...empty, warnings: ["Die Datei enthält keine E-Rechnung; die Angaben bitte von Hand eintragen."] };
   const { invoice, source } = read;
   const warnings: string[] = [];
-  // Typcode 389: Der Kunde hat die Gutschrift ausgestellt (§ 14 Abs. 2 Satz 5 UStG); sie wird wie eine Rechnung gebucht
-  const art: ForeignArt = invoice.typeCode === SELF_BILLED_INVOICE ? "gutschrift" : "rechnung";
+  // Typcode 389: Der Kunde hat die Gutschrift ausgestellt (§ 14 Abs. 2 Satz 5 UStG); sie wird wie eine Rechnung gebucht.
+  // Viele Programme schreiben sie als Typ 380, dann sagt es die Angabe (#3744); Storno und Korrektur meint sie nicht
+  const ausgestellt = invoice.typeCode === SELF_BILLED_INVOICE || (angegeben === "gutschrift" && !isCancellation(invoice));
+  const art: ForeignArt = ausgestellt ? "gutschrift" : "rechnung";
   const { wort, mehrzahl } = belegartWorte(art);
   const company = await loadCompany();
   const sellerUst = invoice.seller.vatId?.replace(/\s/g, "").toUpperCase();
