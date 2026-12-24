@@ -127,15 +127,15 @@ export function bwaKumuliertText(z: Zeitraum): string {
  * Ein ganzes Jahr ist „2027“.
  */
 export function bwaZeitraumText({ von, bis }: Zeitraum, kurz = false): string {
-  const [vj, vm, vt] = teile(von);
-  const [bj, bm, bt] = teile(bis);
-  const ganzeMonate = vt === 1 && bt === tageImMonat(bj, bm);
-  if (ganzeMonate && vj === bj) {
+  const [vj, vm] = teile(von);
+  const [bj, bm] = teile(bis);
+  const ganz = ganzeMonate({ von, bis });
+  if (ganz && vj === bj) {
     if (vm === 1 && bm === 12) return String(vj);
     if (vm === bm) return kurz ? `${kurzerMonat(vm)} ${vj}` : `${MONTHS[vm - 1]} ${vj}`;
     if ((vm - 1) % 3 === 0 && bm === vm + 2) return kurz ? `Q${(vm + 2) / 3}/${vj}` : `${(vm + 2) / 3}. Quartal ${vj}`;
   }
-  if (kurz && ganzeMonate) return monatsspanne({ von, bis });
+  if (kurz && ganz) return monatsspanne({ von, bis });
   if (kurz && vj === bj) return `${datumText(von).slice(0, 6)}–${datumText(bis)}`;
   return `${datumText(von)}–${datumText(bis)}`;
 }

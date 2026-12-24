@@ -68,7 +68,7 @@ export function BwaWarum({ warum, zeitraum, vergleich, rolle }: { warum: Warum; 
       {warum.teile.length === 0 && warum.uebrige === null ? (
         <p className="muted">Keine Abweichung zum Vergleich.</p>
       ) : (
-        <ScrollBox label="Abweichung nach Kontakt oder Anlage">
+        <ScrollBox label={warum.mitAnlagen ? "Abweichung nach Kontakt oder Anlage" : "Abweichung nach Kontakt"}>
           <table className="report-table">
             <caption className="visually-hidden">
               Abweichung {zeitraum} zu {vergleich} nach {warum.mitAnlagen ? "Kontakt oder Anlage" : "Kontakt"}

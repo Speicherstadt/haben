@@ -80,11 +80,11 @@ function mitTagen(z: Zeitraum): string {
   return text === tage ? tage : `${text} (${tage})`;
 }
 
-/** Kleinunternehmer versteuern nicht: Statt Ist oder Soll steht der Status, beim Wechsel im Zeitraum beides */
+/** Bei Kleinunternehmern steht der Status statt Ist oder Soll. Beim Wechsel im Zeitraum ohne Ist oder Soll: `versteuerung` gilt nur für das letzte Jahr */
 function versteuerungText({ versteuerung, kleinunternehmer }: Pick<BwaExport, "versteuerung" | "kleinunternehmer">): string {
-  const regel = versteuerung === "soll" ? "Soll (vereinbarte Entgelte)" : "Ist (vereinnahmte Entgelte)";
-  if (kleinunternehmer === "nein") return regel;
-  return kleinunternehmer === "ganz" ? KLEINUNTERNEHMER : `teils ${KLEINUNTERNEHMER}, teils ${regel}`;
+  if (kleinunternehmer === "ganz") return KLEINUNTERNEHMER;
+  if (kleinunternehmer === "teils") return `zeitweise ${KLEINUNTERNEHMER}, sonst Regelbesteuerung`;
+  return versteuerung === "soll" ? "Soll (vereinbarte Entgelte)" : "Ist (vereinnahmte Entgelte)";
 }
 
 /** Kopf der Datei: je Angabe Bezeichnung und Wert */
