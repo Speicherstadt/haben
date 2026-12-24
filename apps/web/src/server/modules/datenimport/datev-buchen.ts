@@ -15,7 +15,7 @@ import { schema, type Tx } from "../../db/index.ts";
 import { lockCash } from "../bank/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { kleinunternehmerHistory, loadCompany, versteuerungForYear, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
-import { schonGebuchteAblehnen, uebernommeneAblehnen } from "./datev-doppelt.ts";
+import { eroeffneteAnlagenAblehnen, schonGebuchteAblehnen, uebernommeneAblehnen } from "./datev-doppelt.ts";
 import { buchungName, nennen } from "./datev-name.ts";
 import { entryHash, importInTx, lockSource, type ExternalImportResult, type UebernommenerVorgang } from "./external-import.ts";
 import type { ExternalImport, ExternalImportEntry, ExternalJournal } from "./external-schema.ts";
@@ -55,6 +55,7 @@ export async function bucheDatevPaket(tx: Tx, geprueft: GeprueftesPaket): Promis
   }
   await schonGebuchteAblehnen(tx, parsed.source, buchungen, neu);
   await uebernommeneAblehnen(tx, parsed.kontenrahmen, neu);
+  await eroeffneteAnlagenAblehnen(tx, neu);
   await steuerAblehnen(tx, parsed.kontenrahmen, neu);
   await gemeldeteAblehnen(tx, neu);
   await vorAbgeschlossenenAblehnen(tx, neu);

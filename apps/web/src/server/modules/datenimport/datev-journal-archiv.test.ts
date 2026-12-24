@@ -269,10 +269,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv ins Journal buche
     await expect(vorschau([2025])).rejects.toThrow(/Die Bücher beginnen am 01\.01\.2026 mit der Eröffnung/);
   });
 
-  it("eine übernommene Anlage aus einem gebuchten Jahr steht nicht noch einmal gegen 9000 im Journal", async () => {
-    const kauf: StapelZeile = { betrag: "1200,00", konto: k.bank, gegen: "0320", datum: "2024-02-01", text: "Transporter" };
-    await ablegen(datei("2024.csv", [kauf], { jahr: 2024 }));
-    await buchen([2024]);
+  const transporterMitAfa = async () => {
     const anlage = await anlagen.createAsset(actor, {
       name: "Transporter",
       kind: "kfz",
@@ -287,9 +284,28 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Stapel aus dem Archiv ins Journal buche
       privateUse: null,
     });
     await anlagen.bookDepreciation(actor, 2025, "2026-12-24");
+    return anlage;
+  };
+
+  it("eine übernommene Anlage aus einem gebuchten Jahr steht nicht noch einmal gegen 9000 im Journal", async () => {
+    const kauf: StapelZeile = { betrag: "1200,00", konto: k.bank, gegen: "0320", datum: "2024-02-01", text: "Transporter" };
+    await ablegen(datei("2024.csv", [kauf], { jahr: 2024 }));
+    await buchen([2024]);
+    const anlage = await transporterMitAfa();
     const [{ entryId } = { entryId: null }] = await sql`select entry_id as "entryId" from external_imports`;
     expect((await sql`select opening_entry_id from assets where id = ${anlage.id}`)[0]!.opening_entry_id).toBe(entryId);
     expect(await sql`select 1 from journal_lines where account = '9000'`).toHaveLength(0);
+  });
+
+  it("bucht den Kauf einer Anlage nicht, die Haben schon mit dem Restbuchwert eröffnet hat, aber den einer anderen", async () => {
+    await transporterMitAfa();
+    const kauf: StapelZeile = { betrag: "1200,00", konto: k.bank, gegen: "0410", datum: "2024-02-01", text: "Kauf" };
+    await ablegen(datei("Schreibtisch.csv", [kauf], { jahr: 2024 }));
+    expect((await vorschau([2024])).ergebnis).toMatchObject({ neu: 1 });
+    await firma();
+    await transporterMitAfa();
+    await ablegen(datei("Transporter.csv", [{ ...kauf, gegen: "0320" }], { jahr: 2024 }));
+    await expect(vorschau([2024])).rejects.toThrow(/schon mit dem Restbuchwert eröffnet: Transporter/);
   });
 
   describe("offene Posten", () => {

@@ -1,6 +1,7 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { postenSchluessel, uebernommenePosten } from "../archiv/index.ts";
+import { eroeffneteAnlagen } from "../buchhaltung/index.ts";
 import { istForderungskonto, istOffenerPostenKonto, type Kontenrahmen } from "@haben/core";
 import { buchungName, nennen } from "./datev-name.ts";
 import { importPayloadHash } from "./external-import.ts";
@@ -97,5 +98,15 @@ export async function uebernommeneAblehnen(tx: Tx, kontenrahmen: Kontenrahmen, n
   if (doppelt.length === 0) return;
   throw new ExternalImportError(
     `Offene Posten aus diesen Jahren sind schon einzeln übernommen: ${nennen(doppelt.map((p) => p.number || `Beleg vom ${p.date}`))}. Mit dem Stapel stünden sie doppelt in Forderungen oder Verbindlichkeiten. Lass diese Jahre im Archiv.`,
+  );
+}
+
+/** Eine übernommene Anlage steht seit ihrer ersten AfA mit dem Restbuchwert gegen 9000 im Journal; ihr Kauf verdoppelte den Bestand */
+export async function eroeffneteAnlagenAblehnen(tx: Tx, neu: readonly ExternalJournal[]): Promise<void> {
+  const kaeufe = new Set(neu.flatMap((e) => e.lines.filter((z) => z.debit > 0).map((z) => `${e.date}|${z.account}`)));
+  const doppelt = (await eroeffneteAnlagen(tx)).filter((a) => kaeufe.has(`${a.acquisitionDate}|${a.account}`));
+  if (doppelt.length === 0) return;
+  throw new ExternalImportError(
+    `Anlagen aus diesen Jahren sind in Haben schon mit dem Restbuchwert eröffnet: ${nennen(doppelt.map((a) => a.name))}. Mit dem Stapel stünden sie doppelt auf dem Anlagekonto. Lass diese Jahre im Archiv.`,
   );
 }

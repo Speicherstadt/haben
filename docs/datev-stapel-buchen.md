@@ -56,6 +56,7 @@ Außerdem bucht Haben nichts, wenn
 - eine Buchung vor der Eröffnung in Haben liegt,
 - du Kleinunternehmer bist, der Stapel aber Umsatz- oder Vorsteuer bucht; das gilt auch für § 13b, dessen Steuer du ohne Vorsteuerabzug schuldest,
 - [offene Posten](umzug.md#schritt-3-offene-posten-übernehmen) desselben Jahres schon einzeln übernommen sind und der Stapel sie ebenfalls enthält; umgekehrt sperrt ein gebuchter Stapel ihre Übernahme,
+- eine Anlage aus dem Stapel in Haben schon [mit dem Restbuchwert übernommen](anlagen.md#übernahme-aus-einer-anderen-buchhaltung) und ihre erste AfA gebucht ist,
 - im Einzelunternehmen oder in der GbR ein Erfolgskonto [keine Zeile in der EÜR](belegimport.md#zahlungen-journal-und-eür) hat,
 - die Kasse nach dem Buchen im Minus stünde,
 - die Auswahl mehr als 10.000 Buchungen oder 20 Jahre umfasst.
