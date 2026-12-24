@@ -80,8 +80,9 @@ export async function umsaetzeZumBeleg(
     if (direkt.has(umsatz.id)) return false;
     const hier = suggestMatches(umsatz, [beleg], 1);
     const dort = gebucht.get(umsatz.id) ?? [];
-    // Eine Rate, die einen gebuchten Beleg nennt, gehört dorthin, auch wenn ihr Betrag hier genau passt
-    if (nennt(dort) && !nennt(hier)) return false;
+    // Eine Rate, die einen gebuchten Beleg nennt, gehört dorthin, auch wenn ihr Betrag hier genau passt. Eine Voranmeldung
+    // gilt schon mit „USt“ und Monat im Zweck als genannt, das reicht nicht
+    if (nennt(dort.filter(({ item }) => item.type === "document")) && !nennt(hier)) return false;
     // Bei Gleichstand gilt der Bankabgleich; nennt der Umsatz diesen Beleg, zählt ein Teilbetrag auf einen anderen nicht
     return hoechstePunkte(hier) > hoechstePunkte(dort);
   });

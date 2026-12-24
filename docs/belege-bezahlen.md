@@ -41,7 +41,7 @@ Steht die Zahlung schon auf dem Konto, zeigt Haben sie am ungebuchten Beleg unte
 - Der Hinweis folgt den Eingaben, auch vor dem Speichern. Zugeordnet wird nichts; das machst du nach dem Buchen im Bankabgleich.
 - **Falsches Jahr:** Passt genau ein Umsatz, aber erst mit einem anderen Jahr im Belegdatum (Zahlung vom selben Tag bis 60 Tage danach), fragt Haben danach. **übernehmen** ändert das Belegdatum im Formular.
 - **Privat oder bar bezahlt:** Der Hinweis erscheint nur, wenn außer Betrag und Datum noch Name, IBAN oder Rechnungsnummer passt, und nicht für Umsätze auf einem privaten Konto.
-- Es fehlen Umsätze, die im Bankabgleich mindestens so gut zu einem gebuchten Beleg, einer Rechnung oder einer Voranmeldung passen, dazu Dubletten, Geldtransit und Überweisungen auf dein Privatkonto. Teilzahlungen, Skonto, Sammelzahlungen und Belege in Fremdwährung zeigt erst der Bankabgleich.
+- Es fehlen Umsätze, die im Bankabgleich mindestens so gut zu einem gebuchten Beleg, einer Rechnung oder einer Voranmeldung passen oder nur einen gebuchten Beleg nennen, dazu Dubletten, Geldtransit und Überweisungen auf dein Privatkonto. Teilzahlungen, Skonto, Sammelzahlungen und Belege in Fremdwährung zeigt erst der Bankabgleich.
 
 ### Zahlungen am gebuchten Beleg
 
