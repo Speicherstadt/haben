@@ -258,7 +258,7 @@ export async function archiveProblems(q: Db | Tx, items: readonly ArchiveItem[])
 }
 
 /** Zeiträume der schon übernommenen Stapel vergleichen, nicht nur einzelne Buchungstage; die Meldung oder null */
-async function datevOverlap(q: Db | Tx, filename: string, from: string, to: string): Promise<string | null> {
+export async function datevOverlap(q: Db | Tx, filename: string, from: string, to: string): Promise<string | null> {
   const fileFrom = sql<string>`${schema.archiveFiles.meta} ->> 'dateFrom'`;
   const [overlap] = await q
     .select({ filename: schema.archiveFiles.filename, from: fileFrom, to: sql<string>`${schema.archiveFiles.meta} ->> 'dateTo'` })

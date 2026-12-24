@@ -12,13 +12,12 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { isUniqueViolation, UserError } from "../../errors.ts";
-import { sha256Of, storeFile } from "../../storage.ts";
+import { storeFile } from "../../storage.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { addArchiveFile, BB_ORIGINAL_NOTE, MAX_ARCHIVE_SIZE } from "./archive.ts";
+import { bbAblage, bbOriginaleAblegen } from "./buchhaltungsbutler-ablage.ts";
 import { finish, latestImportFor, refreshImportRuns, runningUploadsFor } from "./umzug-lauf.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 
-export const MAX_BB_EXPORT_SIZE = 500 * 1024 * 1024;
 const SOURCE = "buchhaltungsbutler" as const;
 const running = runningUploadsFor(SOURCE);
 
@@ -33,11 +32,14 @@ function gelesen<T>(lesen: () => T): T {
   }
 }
 
-/** Der Buchungsstapel darf hier ohne Belege kommen; ob das reicht, entscheidet, wer importiert */
-export async function previewBbExport(parts: ExportPart[]) {
+/** Liest den Export und prüft ihn gegen das Archiv. Er darf hier ohne Belege kommen; ob das reicht, entscheidet, wer importiert */
+async function exportPruefen(parts: ExportPart[]) {
   const company = await loadCompany();
-  return gelesen(() => previewBuchhaltungsbutlerExport(parts, company.kontenrahmen, { ohneBelege: true }));
+  const preview = gelesen(() => previewBuchhaltungsbutlerExport(parts, company.kontenrahmen, { ohneBelege: true }));
+  return { preview, ablage: await bbAblage(parts, preview) };
 }
+
+export const previewBbExport = async (parts: ExportPart[]) => (await exportPruefen(parts)).preview;
 
 /** Der Buchungsstapel im Export, auch aus einer ZIP */
 export const bbStapel = (parts: ExportPart[]): Uint8Array => gelesen(() => readExportFiles(parts, undefined, true)).datev;
@@ -48,7 +50,7 @@ export const latestBuchhaltungsbutlerImport = () => latestImportFor("buchhaltung
 export async function startBuchhaltungsbutlerImport(actor: string, parts: ExportPart[], { ohneBelege = false } = {}) {
   if ((await latestBuchhaltungsbutlerImport())?.status === "laeuft") throw new BuchhaltungsbutlerImportError("Ein BuchhaltungsButler-Import läuft bereits.");
   await refreshImportRuns();
-  const preview = await previewBbExport(parts);
+  const { preview, ablage } = await exportPruefen(parts);
   if (preview.ohneBelege && !ohneBelege)
     throw new BuchhaltungsbutlerImportError("Ohne Belege gibt es nichts zu archivieren: ZIP-Datei mit Belegen oder die Belege.zip dazu auswählen.");
   const progress: LexofficeImportProgress = {
@@ -70,11 +72,7 @@ export async function startBuchhaltungsbutlerImport(actor: string, parts: Export
   const importId = run!.id;
   running.add(importId);
   try {
-    progress.datevFileIds = await archiveOriginals(
-      actor,
-      parts,
-      preview.jahre.map((j) => j.year),
-    );
+    progress.datevFileIds = await bbOriginaleAblegen(actor, ablage);
     const linkedContacts = new Set<string>();
     for (const item of preview.vouchers) {
       const imported = await importVoucher(actor, importId, item, linkedContacts);
@@ -111,28 +109,6 @@ export function bbSummary(preview: BuchhaltungsbutlerPreview) {
     ohneBelege: preview.ohneBelege,
     warnings: preview.warnings,
   };
-}
-
-/**
- * Legt die hochgeladenen Dateien unverändert ab und den erkannten DATEV-Buchungsstapel als DATEV-Datei, auch wenn er
- * aus einer .zip kommt. Liefert die Archivdatei des Stapels, auch eine schon vorhandene (gleiche Prüfsumme).
- */
-async function archiveOriginals(actor: string, parts: ExportPart[], jahre: number[]): Promise<string[]> {
-  const stack = readExportFiles(parts, undefined, true);
-  const year = jahre[0]!;
-  const stackSha = sha256Of(stack.datev);
-  const existingId = async (sha256: string) =>
-    (await db.select({ id: schema.archiveFiles.id }).from(schema.archiveFiles).where(eq(schema.archiveFiles.sha256, sha256)))[0]?.id;
-  for (const part of parts) {
-    const sha256 = sha256Of(part.bytes);
-    // Der Stapel selbst folgt unten als DATEV-Datei
-    if (sha256 === stackSha || (await existingId(sha256))) continue;
-    await addArchiveFile(actor, { bytes: part.bytes, filename: part.name, kind: "sonstiges", year, jahre, note: BB_ORIGINAL_NOTE }, MAX_BB_EXPORT_SIZE);
-  }
-  const existing = await existingId(stackSha);
-  if (existing) return [existing];
-  const added = await addArchiveFile(actor, { bytes: stack.datev, filename: stack.datevName, kind: "datev", year, note: BB_ORIGINAL_NOTE }, MAX_ARCHIVE_SIZE);
-  return [added.id];
 }
 
 async function importVoucher(actor: string, importId: string, item: BuchhaltungsbutlerVoucher, linkedContacts: Set<string>): Promise<boolean> {

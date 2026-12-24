@@ -51,8 +51,8 @@ test("BuchhaltungsButler: Export buchen, § 13b ändern, Beleg und Jahresergebni
   await bestaetigen(page, "Archivieren und buchen");
   await expect(card.getByText(/8 Buchungen stehen neu im/)).toBeVisible({ timeout: 60_000 });
 
-  // Mehrere Dateien gehen in Teilen hoch; die gewählten Fälle müssen auch dann mitkommen
-  const stapel = { name: "EXTF_Buchungsstapel.csv", mimeType: "text/csv", buffer: Buffer.from(bhbStapel("SKR03", zeilen)) };
+  // Neu heruntergeladen, also mit anderem Zeitstempel. Mehrere Dateien gehen in Teilen hoch; die gewählten Fälle müssen auch dann mitkommen
+  const stapel = { name: "EXTF_Buchungsstapel.csv", mimeType: "text/csv", buffer: Buffer.from(bhbStapel("SKR03", zeilen, "20260701170000000")) };
   const belege = zeilen.filter((z) => !z.ohneBeleg).map((z) => [`Belege/${z.nr}.pdf`, textPdf([`Rechnung ${z.gegenpartei}`])] as const);
   const zip = { name: "Belege.zip", mimeType: "application/zip", buffer: Buffer.from(zipSync(Object.fromEntries(belege))) };
   await card.getByLabel("BuchhaltungsButler-Exporte").setInputFiles([stapel, zip]);
