@@ -1,0 +1,230 @@
+import {
+  DEFAULT_FOOTER_COLUMNS,
+  DEFAULT_OPTIONS,
+  dunningAmounts,
+  EINGEBAUTE_LAYOUTS,
+  type EingebautesLayout,
+  layoutOptionen,
+  layoutPflichtangaben,
+  type LetterheadOptions,
+  wertErlaubt,
+} from "@haben/core";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { buildDunningPdf } from "./dunning.ts";
+import { renderInvoicePdf } from "./pdf.ts";
+import { gmbhSeller, sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
+import type { Letterhead, Seller } from "./types.ts";
+
+/*
+ * Breite der Fußspalten nach ihrem Inhalt (#1649) in jedem eingebauten Layout und jeder Fassung mit Fuß unten, Rechnung und
+ * Mahnung. Gemessen an der Lage der Wörter im PDF (pdftotext -bbox).
+ */
+
+interface Wort {
+  text: string;
+  links: number;
+  rechts: number;
+  oben: number;
+}
+
+function woerter(pdf: Uint8Array): Wort[] | null {
+  const dir = mkdtempSync(join(tmpdir(), "haben-fuss-breiten-"));
+  try {
+    writeFileSync(join(dir, "beleg.pdf"), pdf);
+    const html = execFileSync("pdftotext", ["-bbox", "-l", "1", join(dir, "beleg.pdf"), "-"], { encoding: "utf8" });
+    return [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)</g)].map((m) => ({
+      links: Number(m[1]),
+      oben: Number(m[2]),
+      rechts: Number(m[3]),
+      text: m[4]!,
+    }));
+  } catch {
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const hatPdftotext = woerter(renderInvoicePdf(sampleDocument())) !== null;
+
+const PT = 72 / 25.4;
+const LINKS = 25 * PT;
+const RECHTS = 190 * PT;
+const LUECKE = 6 * PT;
+const IBAN = "DE89 3704 0044 0532 0130 00";
+
+function kombinationen(layout: EingebautesLayout): Record<string, string>[] {
+  let ergebnis: Record<string, string>[] = [{}];
+  for (const option of layout.optionen) {
+    ergebnis = ergebnis.flatMap((bisher) => {
+      const erlaubt = option.werte.filter((wert) => wertErlaubt(wert, bisher));
+      return erlaubt.length === 0 ? [bisher] : erlaubt.map((wert) => ({ ...bisher, [option.id]: wert.id }));
+    });
+  }
+  return ergebnis;
+}
+
+// In der Randspalte von Elegant und Atelier stehen die Spalten untereinander, dort gibt es nichts zu verteilen
+const FASSUNGEN: [string, NonNullable<Letterhead["layout"]>][] = EINGEBAUTE_LAYOUTS.flatMap((layout) =>
+  kombinationen(layout)
+    .map((wahl) => layoutOptionen(layout, wahl))
+    .filter((optionen) => layoutPflichtangaben(layout, optionen) !== "rand")
+    .map((optionen): [string, NonNullable<Letterhead["layout"]>] => [`${layout.id} ${JSON.stringify(optionen)}`, { id: layout.id, optionen }]),
+);
+
+type Setzen = (layout: Letterhead["layout"], options: LetterheadOptions, seller?: Seller) => Uint8Array;
+
+const rechnung: Setzen = (layout, options, seller = sampleSeller) => renderInvoicePdf({ ...sampleDocument(), seller, ...(layout ? { layout } : {}), options });
+
+const mahnung: Setzen = (layout, options, seller = sampleSeller) =>
+  buildDunningPdf({
+    level: 2,
+    date: "2026-10-16",
+    dueDate: "2026-10-26",
+    seller,
+    buyer: sampleBuyer,
+    invoice: { number: "2026-034", issueDate: "2026-09-02", dueDate: "2026-09-16" },
+    amounts: dunningAmounts({ open: 1_740_958, dueDate: "2026-09-16", date: "2026-10-16", fee: 5_000, flatFee: true, interestRate: 1_027 }),
+    intro: "leider haben wir keinen Zahlungseingang erhalten.",
+    closing: "Sollten Sie bereits gezahlt haben, ist dieses Schreiben gegenstandslos.",
+    ...(layout ? { layout } : {}),
+    options,
+  });
+
+const BELEGE: [string, Setzen][] = [
+  ["Rechnung", rechnung],
+  ["Mahnung", mahnung],
+];
+
+const optionen = (footerColumns: readonly string[], weitere: Partial<LetterheadOptions> = {}): LetterheadOptions => ({
+  ...DEFAULT_OPTIONS,
+  footerColumns: [...footerColumns],
+  footerCustom: true,
+  ...weitere,
+});
+
+/** Die Wörter des Fußes je Spalte; `marken` sind die ersten Wörter der Spalten, die alle auf einer Zeile stehen */
+function spalten(pdf: Uint8Array, marken: string[]): { start: number; woerter: Wort[] }[] {
+  const alle = woerter(pdf)!;
+  const erste = marken.map((marke) => {
+    const treffer = alle.filter((wort) => wort.text === marke).sort((a, b) => b.oben - a.oben)[0];
+    expect(treffer, `„${marke}“ steht im Fuß`).toBeDefined();
+    return treffer!;
+  });
+  for (const marke of erste) expect(marke.oben).toBeCloseTo(erste[0]!.oben, 0);
+  const fuss = alle.filter((wort) => wort.oben >= erste[0]!.oben - 1);
+  return erste.map(({ links }, i) => ({
+    start: links,
+    woerter: fuss.filter((wort) => wort.links >= links - 1 && wort.links < (erste[i + 1]?.links ?? Infinity) - 1),
+  }));
+}
+
+/** Kein Text über die Satzbreite, keiner in der Lücke zur nächsten Spalte, keine Spalte schmaler als 25 mm */
+function pruefeSatz(fuss: ReturnType<typeof spalten>) {
+  expect(fuss[0]!.start, "erste Spalte an der Fluchtlinie").toBeCloseTo(LINKS, 0);
+  fuss.forEach((spalte, i) => {
+    const ende = i + 1 < fuss.length ? fuss[i + 1]!.start - LUECKE : RECHTS;
+    expect(ende - spalte.start, `Breite von Spalte ${i + 1}`).toBeGreaterThanOrEqual(25 * PT - 1);
+    expect(
+      spalte.woerter.filter((wort) => wort.rechts > ende + 1).map((wort) => wort.text),
+      `über den Rand von Spalte ${i + 1}`,
+    ).toEqual([]);
+  });
+}
+
+/** Die Zeilen einer Spalte von oben nach unten, ohne Umbruchstellen (U+200B) */
+function zeilen(spalte: { woerter: Wort[] }): string[] {
+  const reihen: Wort[][] = [];
+  for (const wort of spalte.woerter.toSorted((a, b) => a.oben - b.oben || a.links - b.links)) {
+    const reihe = reihen.at(-1);
+    if (reihe && Math.abs(reihe[0]!.oben - wort.oben) < 2) reihe.push(wort);
+    else reihen.push([wort]);
+  }
+  return reihen.map((reihe) =>
+    reihe
+      .toSorted((a, b) => a.links - b.links)
+      .map((wort) => wort.text)
+      .join(" "),
+  );
+}
+
+describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", () => {
+  describe.each(BELEGE)("%s", (_art, setzen) => {
+    describe.each(FASSUNGEN)("%s", (_name, layout) => {
+      it("kurze Kontaktspalte, lange Bankspalte: Die Zeile mit der IBAN bricht nicht um", () => {
+        const fuss = spalten(setzen(layout, optionen(["KONTAKT\n{telefon}", "BANK\nGeschäftskonto {bank}, IBAN {iban}", "STEUER\n{steuernummer}"])), [
+          "KONTAKT",
+          "BANK",
+          "STEUER",
+        ]);
+        pruefeSatz(fuss);
+        expect(zeilen(fuss[1]!)).toEqual(["BANK", `Geschäftskonto Commerzbank, IBAN ${IBAN}`]);
+      });
+
+      it("GmbH mit drei Spalten und den Registerangaben als vierter: kein Wort getrennt, die IBAN in einer Zeile", () => {
+        const fuss = spalten(
+          setzen(
+            layout,
+            optionen(
+              DEFAULT_FOOTER_COLUMNS.map((spalte, i) => `S${i + 1}\n${spalte}`),
+              { legalPosition: "spalte" },
+            ),
+            gmbhSeller,
+          ),
+          ["S1", "S2", "S3", "Sitz"],
+        );
+        pruefeSatz(fuss);
+        expect(zeilen(fuss[0]!)).toContain("rechnung@mustermann.example");
+        expect(zeilen(fuss[1]!)).toContain(`IBAN ${IBAN}`);
+        expect(fuss[3]!.woerter.map((wort) => wort.text)).toContain("Charlottenburg,");
+      });
+
+      it("passt jede Zeile in gleich breite Spalten, bleiben sie gleich breit", () => {
+        const fuss = spalten(setzen(layout, optionen(["EINS\n{telefon}", "ZWEI\n{bic}", "DREI\n{steuernummer}"])), ["EINS", "ZWEI", "DREI"]);
+        pruefeSatz(fuss);
+        const schritt = (RECHTS - LINKS + LUECKE) / 3;
+        expect(fuss[1]!.start - fuss[0]!.start).toBeCloseTo(schritt, 0);
+        expect(fuss[2]!.start - fuss[1]!.start).toBeCloseTo(schritt, 0);
+      });
+
+      it("ein Wort, breiter als das ganze Blatt, lässt den anderen Spalten ihre Mindestbreite und ihre Wörter", () => {
+        const fuss = spalten(setzen(layout, optionen(["EINS", `ZWEI\n${"W".repeat(120)}`, "DREI\nBetriebshaftpflichtversicherung", "VIER\n{steuernummer}"])), [
+          "EINS",
+          "ZWEI",
+          "DREI",
+          "VIER",
+        ]);
+        pruefeSatz(fuss);
+        expect(zeilen(fuss[2]!)).toEqual(["DREI", "Betriebshaftpflichtversicherung"]);
+        expect(zeilen(fuss[1]!).slice(1).join("")).toBe("W".repeat(120));
+      });
+    });
+
+    it("„Werte bündig“: Beschriftung und Wert zählen zusammen, die IBAN bricht nicht um", () => {
+      const fuss = spalten(
+        setzen(
+          { id: "klar", optionen: { fassung: "standard" } },
+          optionen(["KONTAKT", "BANK\nBankverbindung: | {iban}\nBIC: | {bic}", "STEUER\n{steuernummer}", "WEITER"], { footerAlignValues: true }),
+        ),
+        ["KONTAKT", "BANK", "STEUER", "WEITER"],
+      );
+      pruefeSatz(fuss);
+      expect(zeilen(fuss[1]!)).toEqual(["BANK", `Bankverbindung: ${IBAN}`, "BIC: COBADEFFXXX"]);
+    });
+
+    it("misst ausgezeichneten Text in seinem Schnitt", () => {
+      const fuss = spalten(setzen(undefined, optionen(["EINS", "ZWEI\n*Geschäftskonto IBAN {iban}*", "DREI", "VIER\n{steuernummer}"])), [
+        "EINS",
+        "ZWEI",
+        "DREI",
+        "VIER",
+      ]);
+      pruefeSatz(fuss);
+      expect(zeilen(fuss[1]!)).toEqual(["ZWEI", `Geschäftskonto IBAN ${IBAN}`]);
+    });
+  });
+});
