@@ -315,8 +315,12 @@ export function form43(anteile: readonly Form43Anteil[], zeitraum: Zeitraum): Fo
   return w;
 }
 
-/** Abweichung zum Vergleich in Cent und in Basispunkten des Vergleichsbetrags; ohne Prozent, wenn der Vergleich 0 ist */
+/**
+ * Abweichung zum Vergleich in Cent und in Basispunkten des Vergleichsbetrags. Ohne Prozent, wenn der Vergleich 0 ist oder
+ * das Vorzeichen wechselt (#1611): „+150 %“ von −1.000 € auf 500 € sagt nichts.
+ */
 export function abweichung(betrag: Cents, vergleich: Cents): { betrag: Cents; prozent: BasisPoints | null } {
   const differenz = betrag - vergleich;
-  return { betrag: differenz, prozent: vergleich === 0 ? null : roundHalfAwayFromZero((differenz * 10_000) / Math.abs(vergleich)) };
+  const ohneProzent = vergleich === 0 || Math.sign(betrag) === -Math.sign(vergleich);
+  return { betrag: differenz, prozent: ohneProzent ? null : roundHalfAwayFromZero((differenz * 10_000) / Math.abs(vergleich)) };
 }
