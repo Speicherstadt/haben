@@ -57,13 +57,13 @@ Grenzen:
 
 ## Export
 
-**CSV** und **PDF** (A4 quer) im Kopf laden genau die gezeigte Auswertung herunter, auch für die Steuerberatung: Kopf mit Firma, Versteuerung (oder „Kleinunternehmer“), Zeitraum, Vergleich und Stand, Kennzahlen und Tabelle, den Kontennachweis je Zeile mit Konten und Beträgen (Abschreibungen und Restbuchwerte je Anlage) und am Ende die Hinweise. Die Zahlen sind vorläufig; was später gebucht wird, ändert sie.
+**CSV** und **PDF** (A4 quer) im Kopf laden genau die gezeigte Auswertung herunter, auch für die Steuerberatung: Kopf mit Firma, Versteuerung (oder „Kleinunternehmer“), Zeitraum, Vergleich und Stand, Kennzahlen und Tabelle, den Kontennachweis je Zeile mit Konten und Beträgen (was aus dem Anlagenverzeichnis kommt, je Anlage) und am Ende die Hinweise. Die Zahlen sind vorläufig; was später gebucht wird, ändert sie.
 
 Die CSV hat das [CSV-Format der Exporte](exporte.md#csv-format), Prozente stehen als Zahl mit zwei Nachkommastellen. Die Datei heißt nach Zeitraum und Betrieb, etwa `BWA-2026-Q1-Muster-GmbH.csv`.
 
 ## Abschreibungen
 
-Die Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) verteilt die BWA auf die Monate, vor und nach dem Buchen gleich, auch im Vergleich und in Bilanzjahren. Hat eine Anlage im Zeitraum oder Vergleich einen Monatsanteil, steht darüber „Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende.“
+Die Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) verteilt die BWA auf die Monate, vor und nach dem Buchen gleich, auch im Vergleich und in Bilanzjahren. Hat eine Anlage in einer Spalte, auch der kumulierten, einen Monatsanteil, steht darüber „Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende.“
 
 - Linear und degressiv: je Monat ein Zwölftel ab dem Monat der Anschaffung, bis zum Ende der Nutzungsdauer, im Jahr des Abgangs bis zum Abgangsmonat.
 - GWG, Computer und Software und Elektrofahrzeuge im ersten Jahr: alles im Monat der Anschaffung. Elektrofahrzeuge ab dem zweiten Jahr: gleichmäßig auf die Monate, im Jahr des Abgangs bis zum Abgangsmonat.
@@ -89,6 +89,6 @@ Konten der Ergebnisverwendung fehlen wie in der GuV. Ein Erfolgskonto, das im Ko
 
 Über ein ganzes Jahr ist das vorläufige Ergebnis der Jahresüberschuss bzw. Jahresfehlbetrag der [GuV im Jahresabschluss](gmbh-abschluss.md), solange nichts unter „Kontenklasse unbesetzt“ steht (die GuV führt solche Konten als nicht zugeordnet). Vorläufig ist es, weil Abschlussbuchungen (Rückstellungen, Abgrenzungen) erst gebucht zählen; was davon noch fehlt, fehlt auch hier. Die [Abschreibungen](#abschreibungen) stehen schon vor dem Buchen anteilig darin.
 
-Ein Klick auf eine Zeile zeigt ihre Konten mit Betrag und die Anlagen mit Abschreibung oder Restbuchwert, ohne „Warum?“; die Kontonummer öffnet das Kontenblatt für den Zeitraum der BWA.
+Ein Klick auf eine Zeile zeigt ihre Konten mit Betrag und die Anlagen mit ihrem Betrag darin, ohne „Warum?“; die Kontonummer öffnet das Kontenblatt für den Zeitraum der BWA.
 
 Beim [Wechsel von EÜR zur Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) darf ein Zeitraum nicht beide Verfahren umfassen. Ein Vergleich mit einem anders ermittelten Vorjahr entfällt mit Hinweis; die Jahre bleiben einzeln auswertbar.
