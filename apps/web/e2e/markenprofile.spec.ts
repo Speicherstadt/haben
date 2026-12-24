@@ -71,7 +71,7 @@ async function belegtextAnlegen(page: Page) {
   await texte.getByRole("button", { name: "Text bearbeiten: Stornorechnung" }).click();
   const dialog = page.getByRole("dialog", { name: `Stornorechnung · ${NAME}` });
   await expect(dialog.getByRole("button", { name: "Deutsch auf Text für alle Marken zurücksetzen" })).toBeDisabled();
-  await dialog.getByLabel("Deutsch", { exact: true }).fill("Das Studio hebt die Rechnung auf.");
+  await dialog.getByRole("textbox", { name: "Deutsch", exact: true }).fill("Das Studio hebt die Rechnung auf.");
   await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern und schließen" }).click());
   await expect(texte).toContainText("Das Studio hebt die Rechnung auf.");
   await expect(texte.getByText("Eigener Text")).toHaveCount(1);
