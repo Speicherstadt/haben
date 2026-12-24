@@ -131,7 +131,7 @@ Der Endpunkt ist zustandslos (Streamable HTTP mit JSON-Antworten, nur POST): `au
 
 Die REST-API unter `/api/v1` ([REST-API](api.md)) nimmt dieselben Tokens. `routes/api/v1/$.ts` reicht jede Anfrage an `handleApiRequest` (`server/modules/api/`). Welche Endpunkte es gibt, steht in einer Tabelle (`routes.ts`): Methode, Pfad, nötiges Recht, Handler und was die Beschreibung über sie sagt.
 
-Der Router ordnet den Pfad zu, prüft Token (`authenticateMcp`), Rate (dasselbe Fenster wie MCP) und Recht (`hasScope`, schreiben schließt lesen ein), liest den JSON-Body und ruft den Handler; jeder Aufruf landet ohne Inhalte in `mcp_calls`, Änderungen stehen mit dem Akteur `api:<Token-ID>:<Name des Tokens>` im Audit-Log.
+Der Router ordnet den Pfad zu, prüft Token (`authenticateMcp`), Rate (dasselbe Fenster wie MCP) und Recht (`hasScope`, schreiben schließt lesen ein; nennt ein Endpunkt `alternativeScopes`, genügt eines der Rechte), liest den JSON-Body und ruft den Handler; jeder Aufruf landet ohne Inhalte in `mcp_calls`, Änderungen stehen mit dem Akteur `api:<Token-ID>:<Name des Tokens>` im Audit-Log.
 
 Der Name allein ist nicht eindeutig (frei wählbar, nach Widerruf und Neuanlage oft gleich); die ID (UUID aus `mcp_tokens`, feste Länge, vorn) macht den Akteur eindeutig und führt im selben Audit-Log über `token_events` zu Anlage, Verantwortlichem und Widerruf des Tokens. Einträge von vor dieser Änderung tragen `api:<Name des Tokens>` und bleiben so, denn das Audit-Log ist eine Hash-Kette.
 

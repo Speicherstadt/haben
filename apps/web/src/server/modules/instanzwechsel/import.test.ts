@@ -714,6 +714,70 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow("Markenprofil „Standard“: So heißt hier schon das Standardprofil");
   });
 
+  describe("Höchstzahl der Markenprofile beim Übernehmen (#3881)", () => {
+    const namen = (vorsilbe: string, anzahl: number) => Array.from({ length: anzahl }, (_, i) => `${vorsilbe} ${i + 1}`);
+    const weitere = async () => (await sql`select name from letterhead_profiles where not is_default order by name`).map((zeile) => zeile.name);
+    const anzahl = async () => (await sql`select count(*)::int as n from letterhead_profiles`)[0]!.n;
+    const standardprofile = async () => (await sql`select count(*)::int as n from letterhead_profiles where is_default`)[0]!.n;
+
+    /** Die Datei hat das Standardprofil und `inDatei`; die neue Instanz hat schon das Standardprofil und `inInstanz` */
+    async function dateiFuerInstanz(inDatei: string[], inInstanz: string[]) {
+      await testinstanz();
+      for (const name of inDatei)
+        await sql`insert into letterhead_profiles(name, is_default, settings) values (${name}, false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
+      const zip = await exportierenUndNeu();
+      const stammdaten = await import("../stammdaten/index.ts");
+      for (const name of inInstanz) await stammdaten.markenprofilAnlegen(actor, { name, brand: "", email: "", phone: "", website: "", bankverbindungId: null });
+      return zip;
+    }
+
+    it("übernimmt genau zehn Markenprofile, das Standardprofil von Datei und Instanz zählt einmal", async () => {
+      const zip = await dateiFuerInstanz(namen("Neu", 5), namen("Alt", 4));
+
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+      expect(await anzahl()).toBe(10);
+      expect(await standardprofile()).toBe(1);
+      expect(await weitere()).toEqual([...namen("Alt", 4), ...namen("Neu", 5)]);
+    });
+
+    it("zählt gleichnamige Markenprofile ohne Groß- und Kleinschreibung einmal, weil die Datei sie ersetzt", async () => {
+      const zip = await dateiFuerInstanz(namen("ALT", 9), namen("Alt", 9));
+
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+      expect(await anzahl()).toBe(10);
+      expect(await weitere()).toEqual(namen("ALT", 9));
+    });
+
+    it.each([
+      ["einem elften Markenprofil", namen("Neu", 1)],
+      ["neun weiteren Markenprofilen auf zehn der Instanz (19 wären es)", namen("Neu", 9)],
+      ["acht gleichnamigen und einem neuen Markenprofil (elf wären es)", [...namen("ALT", 8), "Neu 1"]],
+    ])("bricht bei %s ab, und nichts ändert sich", async (_, inDatei) => {
+      const zip = await dateiFuerInstanz(inDatei, namen("Alt", 9));
+
+      await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow(
+        "Mehr als 10 Markenprofile gehen nicht. Lösche hier unter Einstellungen › Beleggestaltung zuerst Profile, die du nicht brauchst; übernommen wurde nichts.",
+      );
+
+      expect(await weitere()).toEqual(namen("Alt", 9));
+      // Was vor den Markenprofilen übernommen wurde, ist mit zurückgenommen
+      expect(await sql`select name from company`).toEqual([]);
+      expect(await sql`select id from beleg_layouts`).toEqual([]);
+      expect(await sql`select filename from custom_fonts`).toEqual([]);
+    });
+
+    it("übernimmt eine Datei nur mit dem Standardprofil auch in eine Instanz, die schon mehr als zehn Profile hat", async () => {
+      const zip = await dateiFuerInstanz([], namen("Alt", 9));
+      await sql`insert into letterhead_profiles(name, is_default, settings) values ('Alt 10', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
+
+      await instanzwechsel.importSettings(actor, zip, HEUTE);
+
+      expect(await anzahl()).toBe(11);
+    });
+  });
+
   it("liest eine Datei der Version 36: Logo und Briefpapier daneben gehören zum Standardprofil (#245)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
@@ -729,6 +793,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const [standard] = await sql`select logo, brand from letterhead_profiles where is_default`;
     expect(standard).toEqual({ logo: Buffer.from(PNG), brand: "" });
     expect((await sql`select letterhead_profile_id from contacts where id = ${KUNDE}`)[0]!.letterhead_profile_id).toBeNull();
+  });
+
+  it("übernimmt die Herkunft eines Artikels aus Lexware Office; eine Datei der Version 38 hat keine (#1910)", async () => {
+    await testinstanz();
+    await sql`update articles set lexoffice_id = 'lx-art-7'`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select lexoffice_id from articles`).toEqual([{ lexoffice_id: "lx-art-7" }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const articles = inhalt.articles.map(({ lexofficeId: _l, ...alt }: Zeile) => alt);
+    const alt = withChecksum({ ...inhalt, version: 38, articles });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select number, lexoffice_id from articles`).toEqual([{ number: "L-1", lexoffice_id: null }]);
   });
 
   it("übernimmt alles oder nichts und nennt den Eintrag, der nicht passt", async () => {
