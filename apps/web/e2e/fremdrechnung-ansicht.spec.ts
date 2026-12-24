@@ -108,6 +108,14 @@ test("Nach der Wahl steht das PDF neben dem Formular, bevor etwas gebucht ist", 
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("FA-1");
 });
 
+test("„Öffnen“ zeigt die gewählte Datei immer als PDF, auch wenn der Browser sie anders einordnet", async () => {
+  await formularOeffnen(page);
+  await page.locator("input[type=file]").setInputFiles({ name: "FA-12.pdf", mimeType: "text/html", buffer: await fremdesPdf(page, "FA-12") });
+  await geladen();
+  const adresse = (await spalte().getByRole("link", { name: /Öffnen/ }).getAttribute("href"))!;
+  expect(await page.evaluate(async (url) => (await (await fetch(url)).blob()).type, adresse)).toBe("application/pdf");
+});
+
 test("Ausgeblendet steht „Vorschau“ neben der Überschrift und bekommt den Fokus", async () => {
   await formularOeffnen(page);
   await datei(page, "FA-7.pdf", await fremdesPdf(page, "FA-7"));
