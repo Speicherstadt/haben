@@ -74,7 +74,7 @@ Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen
 | E-Mail | Anhänge aus einem eigenen Postfach, siehe [Belege per E-Mail](#belege-per-e-mail). |
 | REST-API | Eigene Werkzeuge, Dokumentenarchive und Skripte schicken Belege mit einem API-Token, siehe [Belege aus der REST-API](#belege-aus-der-rest-api). |
 
-Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg.
+Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg. Nur den Vertrag eines [Dauerbelegs](#dauerbelege) kannst du zusätzlich als eigenen Beleg hochladen.
 
 Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und Fotos liest die [KI](#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist; der Beleg zeigt solange „Wartet auf Auslesung“, dann „Wird ausgelesen“. Ohne E-Rechnung und ohne KI füllst du die Felder von Hand aus. Bei jedem Weg prüft Haben auch, ob es eine [eigene Ausgangsrechnung oder eine erhaltene Gutschrift](#eigene-ausgangsrechnung-erkennen) ist.
 

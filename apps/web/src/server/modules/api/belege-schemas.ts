@@ -65,7 +65,7 @@ const documentSummaryShape = {
   sha256: z
     .string()
     .describe(
-      "SHA-256 der Datei (hex); erkennt eine schon geladene Datei. Keine Kennung: Eine Neuerfassung und Belege aus einem Dauerbeleg teilen sich eine Datei",
+      "SHA-256 der Datei (hex); erkennt eine schon geladene Datei. Keine Kennung: Eine Neuerfassung und Belege aus einem Dauerbeleg können dieselbe Datei haben",
     ),
   status: z
     .enum(["neu", "gebucht", "wartend"])

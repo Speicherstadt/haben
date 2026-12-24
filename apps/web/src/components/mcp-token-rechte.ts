@@ -236,7 +236,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     zeilenLabel: "Belege: Herunterladen",
     liest: "belege:lesen",
     gruppe: "Belege",
-    hint: "Lädt die Dateien aller Belege herunter, wie sie hochgeladen wurden, auch gebuchter und stornierter; ändert nichts.",
+    hint: "Liest Belege und lädt ihre Dateien herunter, wie sie hochgeladen wurden, auch von gebuchten und stornierten; ändert nichts.",
   },
   {
     scope: "belege:bearbeiten",

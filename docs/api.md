@@ -655,7 +655,7 @@ curl -sf -o beleg.pdf "$HABEN/belege/0c9a…/datei" -H "Authorization: Bearer $T
 
 - **Antwort:** `200` als Download unter dem `filename` des Belegs. Den `Content-Type` erkennt Haben am Inhalt: PDF, JPEG, PNG, WebP, HEIC oder `application/xml`; eine übernommene Datei aus einem alten Programm in einem anderen Format kommt als `application/octet-stream`.
 - **Jeder Beleg:** auch gebuchte, stornierte und abgelegte. Am Beleg ändert der Abruf nichts.
-- **Nur Neues laden:** `sha256` steht schon in `GET /belege` und `GET /belege/{id}`. Kennt dein Werkzeug den Wert, hat es die Datei schon. Als Kennung des Belegs taugt er nicht: Eine [Neuerfassung](belege.md#stornieren-und-neu-erfassen) nach dem Storno und die Belege eines Dauerbelegs haben dieselbe Datei.
+- **Nur Neues laden:** `sha256` steht schon in `GET /belege` und `GET /belege/{id}`. Kennt dein Werkzeug den Wert, hat es die Datei schon. Als Kennung des Belegs taugt er nicht: Eine [Neuerfassung](belege.md#stornieren-und-neu-erfassen) nach dem Storno und die Belege eines Dauerbelegs können dieselbe Datei haben.
 
 ### Kostenstelle beim Hochladen
 
@@ -765,7 +765,7 @@ Die Antwort (`201`):
 - Der Zugang ist standardmäßig aus. Tokens laufen nach 30, 90 oder 365 Tagen ab und lassen sich einzeln widerrufen. Gespeichert ist nur ihr SHA-256-Hash.
 - Jedes Token hat nur die Rechte, die du ihm gibst. Keines kann stornieren oder etwas an ELSTER schicken, und keines sieht Zertifikat, Passwörter, API-Schlüssel oder Steuer-ID. Gebucht wird über die API nur beim [Festschreiben](#festschreiben-und-versenden) mit `rechnungen:festschreiben`, das von Hand angelegte Entwürfe nicht anfasst, und beim [Buchen von Belegen](api-buchen.md) mit `belege:buchen`, nur mit der gelesenen `version`.
     - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand, nicht `GET /rechnungen`.
-    - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen; `belege:bearbeiten` ändert ungebuchte Belege und bucht nichts. Dateien von Belegen gibt nur `belege:dateien` heraus.
+    - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen; `belege:bearbeiten` ändert ungebuchte Belege und bucht nichts. Dateien von Belegen gibt nur `belege:dateien` heraus, mit allem, was darin steht.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
     - `uebersicht:lesen` liest nur, was die [Übersicht](api-uebersicht.md) nennt, keine PDFs und keine einzelnen Bankumsätze.
     - Die Mandate eines Kunden mit Kontoinhaber und IBAN liest nur `mandate:lesen` oder `mandate:schreiben`; das PDF einer Rechnung per Lastschrift (`rechnungen:lesen`) nennt die IBAN ihres Mandats. Kein Token ändert oder löscht ein Mandat.
