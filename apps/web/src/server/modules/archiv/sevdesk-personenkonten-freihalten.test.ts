@@ -114,17 +114,17 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Personenkonten gelöschter Kontakte f
   });
 
   it("wartet beim Eintragen von Hand auf einen Umzug, der die Nummer gerade freihält", async () => {
-    let hand: Promise<void> | undefined;
-    await sql.begin(async (umzug) => {
+    const { hand } = await sql.begin(async (umzug) => {
       const [sperre] = await umzug<{ pid: number }[]>`select pg_backend_pid() as pid from company where id = 1 for update`;
       await umzug`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('kreditor', 70020, 'sevdesk', 'Später KG')`;
       // Die Erwartung hängt vor dem Commit an der Ablehnung: Sie kann schon kommen, bevor der Test weiterläuft
-      hand = expect(contacts.createContact(actor, input("Gleichzeitig GmbH", { kreditorNr: 70020 }))).rejects.toThrow("Kreditor 70020 ist freigehalten");
+      const hand = expect(contacts.createContact(actor, input("Gleichzeitig GmbH", { kreditorNr: 70020 }))).rejects.toThrow("Kreditor 70020 ist freigehalten");
       const wartende = () => sql`select pid from pg_stat_activity where ${sperre!.pid} = any(pg_blocking_pids(pid))`;
       await expect.poll(wartende, { timeout: 5000 }).toHaveLength(1);
+      return { hand };
     });
     await hand;
-  });
+  }, 20_000);
 
   it("lässt die Tabelle nur anhängen", async () => {
     await expect(sql`delete from reserved_ledger_accounts`).rejects.toThrow();
