@@ -14,6 +14,7 @@ import {
   invoiceWriteOffPosting,
   WRITE_OFF_KINDS,
   invoiceOpen,
+  mitAllenSaetzen,
   type PostingLine,
   type TaxShare,
   inCents,
@@ -206,17 +207,13 @@ async function rechnungAusbuchen(
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }
   const versteuerung = await invoicePostingMode(invoice, tx);
-  // Bei Ist meldet nur eine Zahlung den Unterschied früherer Zahlungen zum Rest nach einer Verrechnung: Ein Teil lässt ihn für
-  // die nächste übrig, erst die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“. Bei Soll meldet ihn niemand nach.
+  // Bei Ist meldet nur eine Zahlung den Unterschied früherer Zahlungen zum Rest nach einer Korrektur, verrechnet oder offen
+  // (#3906): Ein Teil lässt ihn für die nächste übrig, erst die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“.
+  // Bei Soll meldet ihn niemand nach.
   const nurEigenerAnteil = amount !== rest || !(await paymentsReportVat(invoice, tx));
-  const { shares: berechnet, recorded } = await invoiceTaxSharesWithRecorded(
-    tx,
-    invoice.id,
-    vorgegebeneAnteile ? totals : await restNachKorrekturen(tx, invoice.id, totals, korrekturen),
-    amount,
-    nurEigenerAnteil,
-  );
-  const taxShares = vorgegebeneAnteile ?? berechnet;
+  const nachKorrekturen = vorgegebeneAnteile ? totals : await restNachKorrekturen(tx, invoice.id, totals, korrekturen);
+  const { shares: berechnet, recorded } = await invoiceTaxSharesWithRecorded(tx, invoice.id, totals, amount, { nachKorrekturen, nurEigenerAnteil });
+  const taxShares = vorgegebeneAnteile ?? (korrekturen.length > 0 ? mitAllenSaetzen(totals, berechnet) : berechnet);
   const kost1 = await rechnungKost1(tx, invoice.id, recorded, taxShares);
   const lines = await zeilenZurRechnung(
     tx,

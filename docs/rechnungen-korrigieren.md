@@ -91,6 +91,8 @@ Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite **Rest ausb
 
 **Offene Korrektur:** Steht eine festgeschriebene Korrektur noch offen (nicht erstattet, nicht verrechnet), lässt sich höchstens der offene Betrag abzüglich der Korrektur ausbuchen, denn die Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 und Abs. 2 Nr. 1 UStG). Beispiel: Rechnung 119,00 €, offene Korrektur −11,90 €, ausbuchbar 107,10 €; **Rest ausbuchen** zeigt dann „Nach Korrekturen“. Danach verrechnest du Rechnung und Korrektur. Gleicht die Korrektur den Rest ganz aus, verrechnest du nur. Den Fall im Bankabgleich beschreibt [Rest ausbuchen im Bankabgleich](bank.md#rest-ausbuchen-skonto-und-forderungsausfall).
 
+Bei mehreren Steuersätzen verteilt sich die Ausbuchung nach dem Rest, der nach der Korrektur bleibt, auch wenn der Kunde vor der Korrektur schon einen Teil bezahlt hat. Beispiel: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto, 595,00 € bezahlt, danach eine Korrektur von −50,00 € zu 7 %. 2 % Skonto auf 1.243,50 € (24,87 €) mindern 20,00 € zu 19 % und 1,00 € zu 7 %. Die Teilzahlung selbst ist noch nach der vollen Rechnung verteilt; bei Ist gleicht das erst die nächste Zahlung aus, nicht das Skonto.
+
 ## Verrechnen ohne Zahlung
 
 Eine offene Rechnung und eine offene Korrektur zu ihr gleichst du ohne Geldfluss gegeneinander aus: im Abschnitt **Verrechnung** mit **Mit der Korrektur verrechnen**, mit Korrektur, Datum, Betrag und Grund. Offen ist danach nur der Rest der Rechnung, die Korrektur ist erledigt.
