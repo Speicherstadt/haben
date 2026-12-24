@@ -24,7 +24,7 @@ import {
   zeilenAusVorlage,
   zeitraumText,
 } from "./dauerbeleg.ts";
-import { ohneFremdeKonten } from "./dauerbeleg-werte.ts";
+import { kontenDerVorlage, ohneFremdeKonten } from "./dauerbeleg-werte.ts";
 
 /* Beträge einer Dauerbeleg-Vorlage beim Speichern (#1975): Was das Formular schickt, entscheidet, welche Positionen der
  * nächste Beleg bucht. Telefon 30,00 € + 5,70 € und eine Privatentnahme 10,00 € + 1,90 € je Monat. */
@@ -870,5 +870,15 @@ describe("Eigene Konten an den Positionen (#3673)", () => {
     expect(fremd).toEqual({ taxRate: 1900, net: 100, tax: 19, category: "telefon" });
     expect(eigen).toEqual(amounts[1]);
     expect(ohne).toEqual(amounts[2]);
+  });
+
+  it("stehen in der Liste mit Nummer und Name, jedes einmal; ohne eigenes Konto nichts", () => {
+    const konten = [
+      { id: FESTNETZ, account: "4921", name: "Festnetz" },
+      { id: MOBILFUNK, account: "4926", name: "Mobilfunk" },
+    ];
+    expect(kontenDerVorlage([{ ownAccountId: MOBILFUNK }, {}, { ownAccountId: MOBILFUNK }, { ownAccountId: null }], konten)).toBe("4926 Mobilfunk");
+    expect(kontenDerVorlage([{ ownAccountId: MOBILFUNK }, { ownAccountId: FESTNETZ }], konten)).toBe("4921 Festnetz, 4926 Mobilfunk");
+    expect(kontenDerVorlage([{}], konten)).toBe("");
   });
 });

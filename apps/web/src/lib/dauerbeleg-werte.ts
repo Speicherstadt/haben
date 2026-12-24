@@ -70,14 +70,28 @@ export function leererDauerbeleg(today: string): DauerbelegValues {
 }
 
 /**
- * Positionen fürs Formular ohne eigene Konten, die nicht zum Kontenrahmen der Firma gehören (#3673): Ein Konto gilt nur in
- * seinem Kontenrahmen. Nach einem Wechsel bleibt die Kategorie, wie beim Lauf (`mitEigenenKonten`), und das neue Konto wählt
- * man selbst; `konten` sind die der Firma, auch archivierte.
+ * Ob eine Position ein eigenes Konto aus einem anderen Kontenrahmen als dem der Firma trägt (#3673): Ein Konto gilt nur in
+ * seinem. `konten` sind die der Firma, auch archivierte.
  */
+export const mitFremdemKonto = (zeile: { ownAccountId?: string | null }, konten: readonly { id: string }[]): boolean =>
+  zeile.ownAccountId != null && !konten.some((k) => k.id === zeile.ownAccountId);
+
+/** Positionen fürs Formular ohne fremde Konten: Die Kategorie bleibt, wie beim Lauf (`mitEigenenKonten`), das neue Konto wählt man selbst */
 export function ohneFremdeKonten(amounts: DauerbelegValues["amounts"], konten: readonly { id: string }[]): DauerbelegValues["amounts"] {
   return amounts.map((zeile) => {
-    if (zeile.ownAccountId == null || konten.some((k) => k.id === zeile.ownAccountId)) return zeile;
+    if (!mitFremdemKonto(zeile, konten)) return zeile;
     const { ownAccountId: _fremd, ...rest } = zeile;
     return rest;
   });
+}
+
+/** Eigene Konten der Positionen als „Nummer Name“, wie sie die Belegliste unter der Kategorie zeigt (#3673) */
+export function kontenDerVorlage(
+  amounts: readonly { ownAccountId?: string | null }[],
+  konten: readonly { id: string; account: string; name: string }[],
+): string {
+  return konten
+    .filter((k) => amounts.some((a) => a.ownAccountId === k.id))
+    .map((k) => `${k.account} ${k.name}`)
+    .join(", ");
 }

@@ -4,10 +4,11 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { DauerbelegForm } from "../../../components/DauerbelegForm.tsx";
+import { Icon } from "../../../components/Icon.tsx";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { type DauerbelegValues, dauerbelegFormData, zeitraumText } from "../../../lib/dauerbeleg.ts";
-import { ohneFremdeKonten } from "../../../lib/dauerbeleg-werte.ts";
+import { mitFremdemKonto, ohneFremdeKonten } from "../../../lib/dauerbeleg-werte.ts";
 import { formatDate, formatDateTime, formatSize } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getDauerbelegDetail, pruefeVorlagegrundlagen, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
@@ -99,6 +100,15 @@ function DauerbelegDetailPage() {
         </div>
       )}
       <NoticeBanner notice={notice} />
+      {vorlage.status !== "beendet" && vorlage.amounts.some((a) => mitFremdemKonto(a, ownAccounts)) && (
+        <div className="banner" role="status">
+          <Icon name="alert" />
+          <span>
+            Ein eigenes Konto dieses Dauerbelegs gehört zu einem anderen Kontenrahmen. Es gilt nur noch die Kategorie. Wähle an der Position ein neues Konto
+            oder fasse Positionen mit gleicher Kategorie und gleichem Satz zusammen.
+          </span>
+        </div>
+      )}
       <p className="small" style={{ margin: 0 }}>
         {STATUS_TEXT[vorlage.status]}
       </p>

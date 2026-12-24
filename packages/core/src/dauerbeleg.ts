@@ -60,8 +60,26 @@ export interface DauerbelegBetrag {
   allocation?: Allocation | null;
 }
 
+/** Eigenes Konto und Kostenstellen einer Zeile; sie gehen unverändert vom Formular über die Vorlage zum Beleg */
+export type DauerbelegKontierung = Pick<DauerbelegBetrag, "ownAccountId" | "kost1Id" | "kost2Id">;
+
+/**
+ * Nur die gesetzten Angaben: Eine Zeile ohne eigenes Konto und Kostenstelle bleibt, wie sie vor #2521 und #3673 aussah. Die
+ * Felder 37 und 38 des DATEV-Buchungsstapels führen KOST1 und KOST2 getrennt.
+ * https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch
+ */
+export const dauerbelegKontierung = ({
+  ownAccountId,
+  kost1Id,
+  kost2Id,
+}: DauerbelegKontierung): { ownAccountId?: string; kost1Id?: string; kost2Id?: string } => ({
+  ...(ownAccountId == null ? {} : { ownAccountId }),
+  ...(kost1Id == null ? {} : { kost1Id }),
+  ...(kost2Id == null ? {} : { kost2Id }),
+});
+
 /** Eine Position der Vorlage, wie der erzeugte Beleg sie als Zeile bekommt (#1975) */
-export interface DauerbelegPosition extends Pick<DauerbelegBetrag, "ownAccountId" | "kost1Id" | "kost2Id"> {
+export interface DauerbelegPosition extends DauerbelegKontierung {
   category: ExpenseCategory;
   description: string;
   taxRate: BasisPoints;
@@ -113,11 +131,7 @@ function alsPositionen(zeilen: readonly DauerbelegBetrag[]): DauerbelegPosition[
       taxRate: a.taxRate,
       net: a.net,
       tax: a.tax,
-      ...(a.ownAccountId == null ? {} : { ownAccountId: a.ownAccountId }),
-      // Die Felder 37 und 38 des DATEV-Buchungsstapels führen KOST1 und KOST2 getrennt.
-      // https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch
-      ...(a.kost1Id == null ? {} : { kost1Id: a.kost1Id }),
-      ...(a.kost2Id == null ? {} : { kost2Id: a.kost2Id }),
+      ...dauerbelegKontierung(a),
       ...(parentId === undefined ? {} : { parentId }),
       ...(a.allocation ? { allocation: a.allocation } : {}),
     };
@@ -234,7 +248,7 @@ export function dauerbelegProbleme(vorlage: {
   const jeKategorie = vorlage.amounts.map((a) =>
     a.category === PRIVATENTNAHME && a.parentKey ? `${a.category}|${a.parentKey}` : `${dauerbelegKonto(a)}|${a.taxRate}`,
   );
-  if (new Set(jeKategorie).size !== jeKategorie.length) probleme.push("Jeder Steuersatz nur einmal je Kategorie.");
+  if (new Set(jeKategorie).size !== jeKategorie.length) probleme.push("Jeder Steuersatz nur einmal je Kategorie oder eigenem Konto.");
   // Ein Beleg lässt die Einfuhrumsatzsteuer neben anderen Positionen zu (#3648); eine Vorlage nicht: Ein Bescheid oder Sammelbeleg des
   // Zolls wiederholt sich nicht Monat für Monat, und die Vorlage soll nicht mehr können als nötig
   const betrieblich = vorlage.amounts.filter((a) => a.category !== PRIVATENTNAHME);

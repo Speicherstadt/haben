@@ -141,6 +141,14 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit eigenem Konto (Postgres, #3673
     expect(await positionenAm(id, "2026-09-30")).toMatchObject([{ own_account_id: own }]);
   });
 
+  it("löscht kein Konto, das nur noch in einem beendeten Dauerbeleg steht: Er lässt sich fortsetzen", async () => {
+    const own = await reset();
+    const { id } = await dauer.createDauerbeleg(actor, vorlage([zeile(own)]), vertrag());
+    await dauer.setDauerbelegStatus(actor, id, "beenden", "2026-08-01");
+    await expect(konten.deleteOwnAccount(actor, own)).rejects.toThrow("steht im Dauerbeleg „Telefonvertrag“");
+    expect(await konten.listOwnAccounts()).toHaveLength(1);
+  });
+
   it("löscht kein Konto, das eine Vorlage nutzt, auch keine pausierte; nach dem Abwählen geht es", async () => {
     const own = await reset();
     const { id } = await dauer.createDauerbeleg(actor, vorlage([zeile(null, { net: 3_000, tax: 570 }), zeile(own)]), vertrag());
@@ -151,6 +159,14 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit eigenem Konto (Postgres, #3673
     expect(await konten.listOwnAccounts()).toHaveLength(0);
   });
 
+  /** Kehrt zurück, sobald eine andere Verbindung an einer Sperre steht */
+  const jemandWartet = () =>
+    expect
+      .poll(async () => (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length, {
+        timeout: 10_000,
+      })
+      .toBeGreaterThan(0);
+
   it("wartet auf ein gleichzeitiges Löschen des Kontos, statt eine Vorlage mit einem gelöschten Konto zu speichern", async () => {
     const own = await reset();
     const { speichern } = await sql.begin(async (tx) => {
@@ -159,15 +175,26 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg mit eigenem Konto (Postgres, #3673
       const angelegt = dauer.createDauerbeleg(actor, vorlage([zeile(own)]), vertrag());
       const speichern = expect(angelegt).rejects.toThrow("Konto nicht gefunden.");
       // Erst abschließen, wenn das Speichern an der Sperre des Kontos steht
-      await expect
-        .poll(async () => (await sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length, {
-          timeout: 10_000,
-        })
-        .toBeGreaterThan(0);
+      await jemandWartet();
       return { speichern };
     });
     await speichern;
     expect(await dauer.listDauerbelege()).toHaveLength(0);
+  });
+
+  it("der Lauf wartet auf ein gleichzeitiges Archivieren des Kontos, ohne sich mit ihm zu verklemmen", async () => {
+    const own = await reset();
+    const { id } = await dauer.createDauerbeleg(actor, vorlage([zeile(own)]), vertrag());
+    const { ergebnis } = await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`select id from own_accounts where id = ${own} for update`;
+      const ergebnis = lauf.runDueDauerbelege("2026-08-31");
+      await jemandWartet();
+      await tx`update own_accounts set archived_at = now() where id = ${own}`;
+      return { ergebnis };
+    });
+    expect(await ergebnis).toEqual({ created: 1, errors: [] });
+    expect(await positionenAm(id, "2026-08-31")).toMatchObject([{ own_account_id: own }]);
   });
 
   it("nach einem Wechsel des Kontenrahmens entsteht der Beleg mit der Kategorie, ohne das alte Konto", async () => {

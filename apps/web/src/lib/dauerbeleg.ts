@@ -1,6 +1,8 @@
 import {
   type Allocation,
   dauerbelegKonto,
+  dauerbelegKontierung,
+  type DauerbelegKontierung,
   dauerbelegText,
   flaechenTeile,
   formatDecimal,
@@ -54,7 +56,7 @@ export type VorlagenBetrag = DauerbelegValues["amounts"][number];
  */
 export function vorlagenBetraege(
   betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
-  zeilen: readonly (Pick<VorlagenBetrag, "ownAccountId" | "kost1Id" | "kost2Id"> & {
+  zeilen: readonly (DauerbelegKontierung & {
     category?: string | null;
     description?: string;
     zeilenKey?: string;
@@ -75,14 +77,12 @@ export function vorlagenBetraege(
   kost2Id?: string;
 }[] {
   const gespeichert = betraege.map((betrag, i) => {
-    const { category, description, zeilenKey, allocation, ownAccountId, kost1Id, kost2Id } = zeilen[i]!;
+    const { category, description, zeilenKey, allocation } = zeilen[i]!;
     return {
       ...betrag,
       category: category ?? "",
       description: description ?? "",
-      ...(ownAccountId == null ? {} : { ownAccountId }),
-      ...(kost1Id == null ? {} : { kost1Id }),
-      ...(kost2Id == null ? {} : { kost2Id }),
+      ...dauerbelegKontierung(zeilen[i]!),
       ...(zeilenKey ? { key: zeilenKey } : {}),
       ...(allocation ? { allocation } : {}),
     };
@@ -223,7 +223,7 @@ export function zeilenAusVorlage(amounts: readonly VorlagenBetrag[]): VorlagenBe
  */
 export function formularBetraege(
   betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
-  zeilen: readonly (Pick<VorlagenBetrag, "ownAccountId" | "kost1Id" | "kost2Id"> & {
+  zeilen: readonly (DauerbelegKontierung & {
     category?: string | null;
     description?: string;
     zeilenKey?: string;

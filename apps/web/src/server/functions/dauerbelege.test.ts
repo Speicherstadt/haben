@@ -40,6 +40,7 @@ vi.mock("../modules/stammdaten/index.ts", () => ({
 }));
 // formContext holt seit #2825 auch die Kostenstellen; der Baustein zieht die Konfiguration (AUTH_SECRET) beim Laden
 vi.mock("../modules/kostenstellen/index.ts", () => ({ kostenstellenZurWahl: vi.fn(async () => []) }));
+vi.mock("../modules/eigene-konten/index.ts", () => ({ ownAccountsOverview: vi.fn(async () => ({ accounts: [] })) }));
 vi.mock("../modules/belege/index.ts", async () => {
   const { z } = await import("zod");
   return {

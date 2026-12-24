@@ -53,7 +53,12 @@ async function formContext() {
 
 export const getDauerbelegList = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => ({ items: await listDauerbelege(), categories: categoryOptions((await loadCompany()).kontenrahmen), today: today() }));
+  .handler(async () => ({
+    items: await listDauerbelege(),
+    categories: categoryOptions((await loadCompany()).kontenrahmen),
+    ownAccounts: (await ownAccountsOverview()).accounts,
+    today: today(),
+  }));
 
 /**
  * Angaben fürs Formular; mit `beleg` die Vorbelegung aus einem Beleg (#3298), ungültige oder unpassende id → keine.

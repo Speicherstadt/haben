@@ -84,6 +84,7 @@ const detail = (v: Vorlage) => ({
   sevdesk: null,
   suppliers: [],
   categories: [],
+  ownAccounts: [],
   kleinunternehmer: false,
   today: "2026-12-16",
 });
@@ -146,6 +147,7 @@ describe("Vertragszeitraum im Seitenkopf und in der Liste (#3274)", () => {
   it("Liste zeigt den Vertragszeitraum der Vorlage", () => {
     state.data = {
       items: [{ vorlage: vorlage({ status: "aktiv" }), belege: 2, zuPruefen: 0 }],
+      ownAccounts: [],
       categories: [{ value: "miete", label: "Miete" }],
       today: "2026-12-16",
     };
