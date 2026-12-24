@@ -221,4 +221,37 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung über d
       expect.soft(await entgelt(2026)).toEqual({ PV: -33_333, LEHRE: -16_667 });
     },
   );
+
+  // Nach Datum ist die Korrektur Ende 2025 zweimal erstattet und dazu verrechnet. Mehr als alles nimmt das der Verrechnung nicht
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung $leistung: Erstattung 2025 doppelt zugeordnet, die erste 2026 aufgehoben",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
+      const verrechnung = await verrechne(id, korrektur, 5_350, "2025-09-15");
+      await zahle(id, 136_250, "2025-10-05");
+      await hebeAuf(verrechnung, "2026-01-10");
+      await hebeZahlungAuf(await zahle(korrektur, -5_350, "2025-12-12"), "2026-01-15");
+      await zahle(korrektur, -5_350, "2025-12-14");
+      expect([await entgelt(2025), await entgelt(2026)]).toEqual([
+        { PV: 85_000, LEHRE: 20_000 },
+        { PV: 15_000, LEHRE: -10_000 },
+      ]);
+    },
+  );
+
+  // Beide Erstattungen zählen zusammen: Nach Datum bleibt Ende 2025 von der Verrechnung nichts
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung $leistung: Korrektur 2025 in zwei Teilen erstattet, ihre Verrechnung erst 2026 aufgehoben",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung, { jahr: 2025 });
+      const verrechnung = await verrechne(id, korrektur, 5_350, "2025-09-15");
+      await zahle(id, 136_250, "2025-10-05");
+      await hebeAuf(verrechnung, "2026-01-10");
+      await zahle(korrektur, -2_000, "2025-12-12");
+      await zahle(korrektur, -3_350, "2025-12-14");
+      expect([(await entgelt(2025)).LEHRE, (await entgelt(2026)).LEHRE]).toEqual([10_000, 0]);
+    },
+  );
 });
