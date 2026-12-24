@@ -184,10 +184,11 @@ Ein Rechnungsentwurf kann in `replacesInvoiceId` eine frühere festgeschriebene 
 
 Ein Rechnungsentwurf kann eine externe Referenz tragen: `externalSource` ist die Plattform (Kleinbuchstaben, Ziffern, `.`, `-`, `_`, etwa `etsy` oder `ebay`), `externalId` die Bestellnummer dort. Beide gibt es nur zusammen, und zu jeder Referenz gibt es höchstens eine Rechnung, die nicht storniert ist.
 
-- **Kein Duplikat:** Schickt ein Workflow dieselbe Bestellung ein zweites Mal, legt Haben nichts an, sondern antwortet mit `200` und der vorhandenen Rechnung, unverändert. Neu angelegt heißt `201`. Das gilt auch, wenn zwei Anfragen gleichzeitig kommen.
-- **Rechnung zur Bestellung finden:** `GET /rechnungen?externalSource=etsy&externalId=3141592653` liefert die jüngste Rechnung mit dieser Referenz, auch wenn sie storniert ist. Ältere, stornierte findest du mit `externalSource` allein; jede Rechnung nennt ihre `externalId`.
+- **Kein Duplikat:** Schickt ein Workflow dieselbe Bestellung ein zweites Mal, legt Haben nichts an, solange die Rechnung nicht storniert ist, sondern antwortet mit `200` und der vorhandenen Rechnung, unverändert. Neu angelegt heißt `201`. Das gilt auch, wenn zwei Anfragen gleichzeitig kommen.
+- **Rechnung zur Bestellung finden:** `GET /rechnungen?externalSource=etsy&externalId=3141592653` liefert die jüngste Rechnung mit dieser Referenz, auch wenn sie storniert ist. Filter wie `status` gelten für diese eine: Ist sie ein Entwurf, liefert `status=final` nichts. Ältere, stornierte findest du mit `externalSource` allein; jede Rechnung nennt ihre `externalId`.
 - **Die Referenz gehört zum Vorgang:** Sie lässt sich nach dem Anlegen nicht ändern. Wird der Entwurf gelöscht, ist sie wieder frei. Nach dem Festschreiben ist sie Teil der Rechnung, gesperrt und versiegelt wie die übrigen Felder ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Bestellung liefert dann weiter diese Rechnung, solange sie nicht storniert ist. Ein Storno trägt keine Referenz.
 - **Nach einem Storno:** Ist die Rechnung zur Referenz storniert, legt derselbe Aufruf eine neue Rechnung mit derselben Referenz an (`201`), ab dann kommt diese mit `200`. Schick eine Bestellung also nicht mehr, wenn du sie nach dem Storno nicht neu berechnen willst. Bei einer nur korrigierten Rechnung bleibt es bei `200`.
+- **Ersatzrechnung aus Haben:** Hast du sie schon mit **Ersatzrechnung erstellen** angelegt ([Rechnungen korrigieren](rechnungen-korrigieren.md)), schick die Bestellung nicht mehr. Die Ersatzrechnung trägt die Referenz nicht, und die API legt eine zweite Rechnung an.
 - **Ersatz nennen:** Ersetzt die neue Rechnung die stornierte unverändert (derselbe Kunde, dieselbe Leistung, dieselben Beträge je Steuersatz), nennst du die stornierte zusätzlich in `replacesInvoiceId` ([Rechnungsaustausch](#rechnungsaustausch)).
 
 ## Externe Referenz am Kontakt
@@ -321,7 +322,7 @@ Eine Verrechnung steht an der Rechnung und an ihrer Korrektur. Jede neue Zeile m
 
 1. Neue Bestellungen von der Plattform holen (Trigger oder Zeitplan).
 2. `GET /kontakte?q=<E-Mail>`; ist `total` 0, den Kontakt mit `POST /kontakte` anlegen.
-3. `POST /rechnungen` mit `contactId`, `externalSource`, `externalId` und den Positionen. Läuft der Abruf doppelt, kommt `200` mit der vorhandenen Rechnung statt eines Duplikats.
+3. `POST /rechnungen` mit `contactId`, `externalSource`, `externalId` und den Positionen. Läuft der Abruf doppelt, kommt `200` mit der vorhandenen Rechnung statt eines Duplikats. Stornierte Bestellungen schickst du nicht mehr: Derselbe Aufruf legt dann eine [neue Rechnung](#externe-referenz-eine-rechnung-je-bestellung) an, und ein Dienst, der Schritt 4 selbst erledigt, schreibt sie fest und versendet sie.
 4. In Haben die Entwürfe prüfen und festschreiben, dann wie gewohnt versenden. Oder der Dienst entscheidet selbst: Ist die Bestellung bezahlt (oder das Token darf auch [unbezahlte Entwürfe](#unbezahlte-entwürfe) festschreiben), ruft er mit einem eigenen Token `POST /rechnungen/{id}/festschreiben` mit `{"senden": true}` auf ([Festschreiben und versenden](#festschreiben-und-versenden)).
 
 ## Festschreiben und versenden

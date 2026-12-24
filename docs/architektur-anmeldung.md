@@ -143,7 +143,7 @@ Die externe Referenz eines Entwurfs (`invoices.external_source`, `external_id`) 
 
 Eine stornierte Rechnung behält ihre Referenz. Der Index geht deshalb auch über den Zähler `external_sequence`: Die erste Rechnung hat 0, eine neue mit derselben Referenz bekommt den nächsten, aber nur, wenn die vorige storniert ist (`external-sequence.ts`). Der Zähler bleibt intern; wer nach der Referenz sucht, bekommt die Rechnung mit dem höchsten.
 
-Die drei Spalten sind gewöhnliche Spalten der versiegelten Tabelle: Das Siegel einer ab jetzt festgeschriebenen Rechnung schließt sie ein (es nimmt beim Festschreiben alle Spalten), ältere Siegel behalten ihre Spaltenliste und bleiben gültig.
+Die drei Spalten sind gewöhnliche Spalten der versiegelten Tabelle: Das Siegel einer ab jetzt festgeschriebenen Rechnung schließt sie ein (den Zähler seit Format 8), ältere Siegel behalten ihre Spaltenliste und bleiben gültig; an ihren Zeilen erwartet die Prüfung den Zähler 0.
 
 Belege aus der API (`POST /api/v1/belege`, multipart/form-data mit eigener Grenze je Endpunkt statt der 1 MB für JSON) gehen durch `uploadDocument` wie ein Upload in Haben: dieselbe Prüfung der Datei (`documentFileProblem`), Ablage unter dem SHA-256, E-Rechnung lesen oder KI-Auslesung im Hintergrund, Status `neu`.
 
