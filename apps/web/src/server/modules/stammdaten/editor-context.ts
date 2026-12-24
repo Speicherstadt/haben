@@ -40,6 +40,18 @@ export const activeUnitLabels = (units: Unit[]) => units.filter((unit) => !unit.
 export const kontaktFuerRolle = <T extends { iban: unknown; debitorNr: unknown; kreditorNr: unknown }>(contact: T, role: string): T =>
   role === "vertrieb" ? { ...contact, iban: null, debitorNr: null, kreditorNr: null } : contact;
 
+/** Textbausteine zum Einfügen, mit „Standard für“ und Markenprofil (#245): Beim Wechsel des Profils wechseln unveränderte Texte mit */
+const textBlockOptions = (blocks: Awaited<ReturnType<typeof listTextBlocks>>) =>
+  blocks.map(({ id, name, kind, text, contactId, standardFuer, letterheadProfileId }) => ({
+    id,
+    name,
+    kind,
+    text,
+    contactId,
+    standardFuer,
+    letterheadProfileId,
+  }));
+
 /** Gemeinsame Daten für den Rechnungs- und den Angebotseditor, mit der letzten vergebenen Nummer je Jahr */
 /** `role` „vertrieb“ (#607): nur Kunden, ohne ihre Bankdaten und Nummern aus der Buchhaltung */
 export async function editorContext(kind: "rechnung" | "angebot", status: "draft" | "final", role = "inhaber") {
@@ -95,7 +107,7 @@ export async function editorContext(kind: "rechnung" | "angebot", status: "draft
     /** Markenprofile (#245); die Auswahl im Editor erst ab dem zweiten */
     markenprofile,
     articles,
-    textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
+    textBlocks: textBlockOptions(textBlocks),
     /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
     units: activeUnitLabels(units),
     company: {

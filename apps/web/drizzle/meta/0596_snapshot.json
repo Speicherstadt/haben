@@ -1,5 +1,5 @@
 {
-  "id": "cb558cd8-280c-472f-ad8b-387de6c8bc0d",
+  "id": "1ce23a29-c2e5-4b86-9740-56a5853de08f",
   "prevId": "4d355308-c50b-4806-a5cd-21cddde3b624",
   "version": "7",
   "dialect": "postgresql",
@@ -14194,7 +14194,7 @@
       "checkConstraints": {
         "invitations_role": {
           "name": "invitations_role",
-          "value": "\"invitations\".\"role\" in ('steuerberatung', 'vertrieb')"
+          "value": "\"invitations\".\"role\" = 'steuerberatung'"
         }
       },
       "isRLSEnabled": false
@@ -18634,6 +18634,41 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "mail_from_address": {
+          "name": "mail_from_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mail_from_name": {
+          "name": "mail_from_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mail_reply_to": {
+          "name": "mail_reply_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mail_templates": {
+          "name": "mail_templates",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "belegtexte": {
+          "name": "belegtexte",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         "logo": {
           "name": "logo",
@@ -26368,7 +26403,7 @@
       "checkConstraints": {
         "sso_roles_role": {
           "name": "sso_roles_role",
-          "value": "\"sso_roles\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
+          "value": "\"sso_roles\".\"role\" in ('inhaber', 'steuerberatung')"
         }
       },
       "isRLSEnabled": false
@@ -26985,6 +27020,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "letterhead_profile_id": {
+          "name": "letterhead_profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -27039,7 +27080,35 @@
             }
           ],
           "isUnique": true,
-          "where": "\"text_blocks\".\"standard_fuer\" is not null and \"text_blocks\".\"archived_at\" is null",
+          "where": "\"text_blocks\".\"standard_fuer\" is not null and \"text_blocks\".\"archived_at\" is null and \"text_blocks\".\"letterhead_profile_id\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "text_blocks_standard_markenprofil": {
+          "name": "text_blocks_standard_markenprofil",
+          "columns": [
+            {
+              "expression": "letterhead_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "standard_fuer",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"text_blocks\".\"letterhead_profile_id\" is not null and \"text_blocks\".\"archived_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -27088,6 +27157,19 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "text_blocks_letterhead_profile_id_letterhead_profiles_id_fk": {
+          "name": "text_blocks_letterhead_profile_id_letterhead_profiles_id_fk",
+          "tableFrom": "text_blocks",
+          "tableTo": "letterhead_profiles",
+          "columnsFrom": [
+            "letterhead_profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -27105,6 +27187,10 @@
         "text_blocks_standard_passt": {
           "name": "text_blocks_standard_passt",
           "value": "\"text_blocks\".\"standard_fuer\" is null or (\"text_blocks\".\"contact_id\" is null and not (\"text_blocks\".\"standard_fuer\" = 'lieferschein' and \"text_blocks\".\"kind\" = 'kopf'))"
+        },
+        "text_blocks_markenprofil": {
+          "name": "text_blocks_markenprofil",
+          "value": "\"text_blocks\".\"letterhead_profile_id\" is null or \"text_blocks\".\"standard_fuer\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -27427,7 +27513,7 @@
       "checkConstraints": {
         "user_role": {
           "name": "user_role",
-          "value": "\"user\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
+          "value": "\"user\".\"role\" in ('inhaber', 'steuerberatung')"
         }
       },
       "isRLSEnabled": false

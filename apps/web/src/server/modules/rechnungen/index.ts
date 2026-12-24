@@ -29,6 +29,7 @@ export {
   removeQuoteDefaultAttachment,
 } from "./quote-default-attachments.ts";
 export { fetchBaseRate } from "./base-rate.ts";
+export { texteNachKundenwechsel } from "./beleg-markenprofil.ts";
 export { withDraftVersion } from "./draft-version.ts";
 export { invoiceWithVersion, quoteWithVersion } from "./entwurf-mit-stand.ts";
 export {
@@ -121,7 +122,7 @@ export { unbilledAdvanceRequest } from "./advance-invoice.ts";
 export { InvoiceError } from "./invoice-error.ts";
 export { UmsatzgrenzeError, type UmsatzStand } from "./umsatzgrenze.ts";
 export { NullsatzError } from "./nullsatz.ts";
-export { abschlagLinks, anzahlungsAbzuege, openAbschlaege } from "./advance-deductions.ts";
+export { abschlagLinks, anzahlungsAbzuege, deductedRefs, deductionIds, openAbschlaege } from "./advance-deductions.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
 export { correctionDetails } from "./correction-remainder.ts";
