@@ -103,10 +103,12 @@ describe.skipIf(!testDatabaseUrl)("Review #2360: Ausbuchen nach Korrektur, Randf
       const erst = reihenfolge === "festschreiben zuerst" ? fest() : aus();
       await warte(500);
       const dann = reihenfolge === "festschreiben zuerst" ? aus() : fest();
+      // Vor dem Freigeben: Die Ablehnung kann schon kommen, bevor der Test weiterläuft
+      const beide = Promise.allSettled([erst, dann]);
       await warte(500);
       freigeben();
       await sperre;
-      const [a, b] = await Promise.allSettled([erst, dann]);
+      const [a, b] = await beide;
       const [f, w] = reihenfolge === "festschreiben zuerst" ? [a, b] : [b, a];
       expect(w.status).toBe("fulfilled");
       expect(f.status).toBe(reihenfolge === "festschreiben zuerst" ? "fulfilled" : "rejected");

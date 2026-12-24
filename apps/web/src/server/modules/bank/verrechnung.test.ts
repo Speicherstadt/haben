@@ -185,8 +185,8 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung zweier Belege ohne Zahlung (Postg
     await firma();
     const rechnung = await beleg("2026-08-10", 10_000, 1_900); // 119,00 EUR
     const gutschrift = await beleg("2026-08-12", -10_000, -1_900); // -119,00 EUR
-    // Eigene Verbindung, weil der Testpool nur eine hat: sie hält die Zeile gesperrt und bucht, während die
-    // Verrechnung schon läuft — wie ein zweiter Aufruf, der denselben Rest gelesen hat.
+    // Eine eigene Verbindung hält die Zeile gesperrt und bucht, während die Verrechnung schon läuft — wie ein zweiter
+    // Aufruf, der denselben Rest gelesen hat.
     const sperre = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     try {
       let haelt!: () => void;
@@ -213,20 +213,23 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung zweier Belege ohne Zahlung (Postg
       });
       await haeltSperre;
 
-      const laeuft = verrechnung.settleDocuments(actor, {
-        documentId: rechnung,
-        counterDocumentId: gutschrift,
-        amount: 10_000,
-        date: "2026-08-12",
-        note: "Gutschrift",
-      });
+      // Mit Sperre liest sie erst nach der parallelen Buchung: 119,00 − 60,00 = 59,00, also zu wenig für 100,00. Die
+      // Erwartung hängt vor dem Freigeben an der Ablehnung: Sie kann schon kommen, bevor der Test weiterläuft
+      const abgelehnt = expect(
+        verrechnung.settleDocuments(actor, {
+          documentId: rechnung,
+          counterDocumentId: gutschrift,
+          amount: 10_000,
+          date: "2026-08-12",
+          note: "Gutschrift",
+        }),
+      ).rejects.toThrow(/nicht verrechnen/);
       // Zeit, in der die Verrechnung ohne Sperre den alten Rest lesen und anschließend einfügen würde
       await new Promise((resolve) => setTimeout(resolve, 400));
       freigeben();
       await halter;
 
-      // Mit Sperre liest sie erst nach der parallelen Buchung: 119,00 − 60,00 = 59,00, also zu wenig für 100,00
-      await expect(laeuft).rejects.toThrow(/nicht verrechnen/);
+      await abgelehnt;
       expect(await verrechnung.openAmount(rechnung)).toBe(5_900);
     } finally {
       await sperre.end({ timeout: 5 });
