@@ -67,11 +67,12 @@ function zugang(a: NeuAngaben): Zugang {
 
 /**
  * Zusätzlich zu pruefeName: Container, Netze und der Name im Netz des Caddy teilen sich hier den Raum haben-<name>-…,
- * die Instanz firma1-app hieße im Netz wie der Container der App von firma1
+ * die Instanz firma1-app hieße im Netz wie der Container der App von firma1. Ebenso Secrets: haben-firma1-system-smtp
+ * gehörte firma1 und firma1-system, haben-firma1-migration-database-url firma1 und firma1-migration
  */
 export function pruefeQuadletName(name: string): void {
-  if (/(^|-)(app|db|backup|caddy)$/.test(name) || name.startsWith("proxy-"))
-    abbrechen(`Mit Quadlets darf der Name nicht mit proxy- beginnen und nicht app, db, backup oder caddy heißen oder darauf enden: ${name}`);
+  if (/(^|-)(app|db|backup|caddy|migration|system)$/.test(name) || name.startsWith("proxy-"))
+    abbrechen(`Mit Quadlets darf der Name nicht mit proxy- beginnen und nicht app, db, backup, caddy, migration oder system heißen oder darauf enden: ${name}`);
 }
 
 /** Verzeichnis und Domain gehören noch keiner Instanz dieser Basis */
