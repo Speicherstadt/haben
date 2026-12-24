@@ -56,6 +56,8 @@ export * from "./bwa-warum.ts";
 export * from "./bwa-afa.ts";
 export * from "./bwa-plan.ts";
 export * from "./bwa-plan-zeilen.ts";
+export * from "./bwa-plan-kostenart.ts";
+export * from "./bwa-plan-vorbelegung.ts";
 export * from "./bwa-nachweis.ts";
 export * from "./bwa-export.ts";
 export * from "./wirtschaftsjahr.ts";
