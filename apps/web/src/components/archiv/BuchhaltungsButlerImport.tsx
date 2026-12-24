@@ -15,7 +15,6 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 import { DatevJournalRechnung, Festgeschrieben, journalFakten } from "./DatevJournalRechnung.tsx";
-import type { JournalErgebnis } from "./DatevJournalVorschau.tsx";
 import { type DatevJournal, useDatevJournal } from "./use-datev-journal.ts";
 
 type MigrationData = Awaited<ReturnType<typeof getMigration>>;
@@ -128,7 +127,7 @@ export function BuchhaltungsButlerImport({ initial }: { initial: ImportRow | nul
       <NoticeBanner notice={importAction.notice} />
       {result && <Fertig result={result} />}
       {!result && initial && <LastImport run={initial} />}
-      <Rueckfrage open={confirming} preview={preview} ergebnis={ergebnis} onConfirm={() => void onImport()} onClose={() => setConfirming(false)} />
+      <Rueckfrage open={confirming} preview={preview} journal={journal} onConfirm={() => void onImport()} onClose={() => setConfirming(false)} />
     </section>
   );
 }
@@ -184,15 +183,16 @@ function Fertig({ result }: { result: Result }) {
   );
 }
 
-function Rueckfrage(props: { open: boolean; preview: Preview | null; ergebnis: JournalErgebnis | null; onConfirm: () => void; onClose: () => void }) {
-  const { open, preview, ergebnis, onConfirm, onClose } = props;
+function Rueckfrage(props: { open: boolean; preview: Preview | null; journal: DatevJournal; onConfirm: () => void; onClose: () => void }) {
+  const { open, preview, journal, onConfirm, onClose } = props;
+  const { ergebnis } = journal;
   const facts = preview
     ? [
         { label: jahrLabel(preview), value: jahreText(preview) },
         { label: "Belege", value: String(preview.vouchers) },
         { label: "PDFs", value: String(preview.files) },
         { label: "Buchungen", value: String(preview.bookings) },
-        ...journalFakten(ergebnis),
+        ...journalFakten(journal),
       ]
     : [];
   return (
