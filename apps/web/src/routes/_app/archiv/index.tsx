@@ -10,7 +10,8 @@ import { EXACT_SEARCH, LegacyVouchers } from "../../../components/archiv/LegacyV
 import { OrderDocuments } from "../../../components/archiv/OrderDocuments.tsx";
 import { getDatevBookings, getLegacyVouchers, getMigration, getOrderDocuments } from "../../../server/functions/archive.ts";
 import { getLegacyVatReports } from "../../../server/functions/sevdesk-voranmeldungen.ts";
-import styles from "../../../styles/archiv.css?url";
+import archiveStyles from "../../../styles/archiv.css?url";
+import reportStyles from "../../../styles/auswertungen.css?url";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 
 const searchSchema = z.object({
@@ -70,7 +71,10 @@ export const Route = createFileRoute("/_app/archiv/")({
     }
     return { view, year, years, migration } as const;
   },
-  head: () => ({ meta: [{ title: tabTitel("Archiv") }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: () => ({
+    meta: [{ title: tabTitel("Archiv") }],
+    links: [reportStyles, archiveStyles].map((href) => ({ rel: "stylesheet", href })),
+  }),
   component: ArchivePage,
 });
 
