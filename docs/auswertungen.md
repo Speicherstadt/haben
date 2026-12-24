@@ -114,6 +114,8 @@ Wohin Einnahmen ohne gesonderte Umsatzsteuer gehören ([Amtliche Anleitung EÜR 
 
 Eine Kundenzahlung auf „Umsatzsteuer“ (SKR03 1770, SKR04 3800) zählt zur vereinnahmten Umsatzsteuer, auch bei im Inland steuerpflichtigen EU-Lieferungen. Rückzahlungen an Kunden mindern jeweils den ursprünglichen Einnahmeposten.
 
+Bucht eine Kanzlei die Steuer von „nicht fällig“ (SKR03 1760, SKR04 3810) auf „Umsatzsteuer 19 %“ (SKR03 1776, SKR04 3806) um, ändert das die EÜR nicht, auch nicht im Folgejahr: Die Steuer zählt mit der Zahlung des Kunden ([Anleitung zur Anlage EÜR 2026, Zeile 17](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3)).
+
 Bei den folgenden Konten lässt sich der Zahlungspartner aus der Kontonummer allein nicht erkennen. Haben zeigt die Annahme an der betroffenen EÜR-Zeile, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür). Prüfe Anlass und Zahlungspartner am Beleg mit deiner Steuerberatung.
 
 | Fall | [SKR03](https://download.datev-shop.de/Gi9BwAwOqa5BR27mLwzWxA4Hzmw7JzTZ/12057#page=5) | [SKR04](https://download.datev-shop.de/MNCYtcVlKlAY2gMZzpefsLr0e9XFskQb/12058#page=4) | Annahme in der [Anlage EÜR 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3) |

@@ -175,4 +175,91 @@ describe.skipIf(!testDatabaseUrl)("Steueranteile importierter Teilzahlungen in d
       expect(euer.monthly.einnahmen[10]).toBe(5_000);
     });
   }
+
+  /*
+   * Die Kanzlei bucht die Steuer eigens vom Sammelkonto „nicht fällig“ auf „Umsatzsteuer 19 %“ um. Dabei fließt kein Geld: Die Steuer
+   * zählt im Zeitpunkt der Vereinnahmung (Anleitung zur Anlage EÜR 2026, Zeile 17), bei Ist wie bei Soll, gleich, wann umgebucht wird.
+   */
+  describe.each([
+    ["SKR03", "ist"],
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("%s/%s: Umbuchung der Umsatzsteuer als eigene Buchung", (kr, mode) => {
+    const a = ACCOUNTS[kr];
+    const nichtFaellig = kr === "SKR03" ? "1760" : "3810";
+    const rechnungMitSteuerAuf = (konto: string) =>
+      buchung("rechnung", "2026-10-01", [
+        { account: a.forderungen, debit: 11_900, credit: 0 },
+        { account: a.erloese[1900], debit: 0, credit: 10_000 },
+        { account: konto, debit: 0, credit: 1_900 },
+      ]);
+    const rate = (id: string, date: string) => buchung(id, date, satz(a.bank, a.forderungen, 5_950), "rechnung");
+    const umbuchung = (id: string, date: string) => buchung(id, date, satz(nichtFaellig, a.ust[1900], 950));
+
+    /** Gewinn und vereinnahmte Umsatzsteuer je Monat, ohne Monate mit 0; die Gegenprobe nach der DATEV-Formel stimmt */
+    async function jahr(year: number) {
+      const { euerAusJournal } = await import("../auswertungen/euer-journal.ts");
+      const { abweichungen, euerAbgleich } = await import("../auswertungen/abgleich.ts");
+      expect(abweichungen((await euerAbgleich(year)).zeilen)).toEqual([]);
+      const monate = (await euerAusJournal(year)).monate.map((m, i) => [i + 1, m.zeilen.vereinnahmteUst ?? 0]);
+      return { gewinn: (await reports.euerForYear(year)).gewinn, ustJeMonat: monate.filter(([, betrag]) => betrag !== 0) };
+    }
+
+    it.each([
+      ["vor der Zahlung", "2026-10-31"],
+      ["am Zahlungstag", "2026-11-02"],
+      ["später im selben Jahr", "2026-12-31"],
+      ["im Folgejahr", "2027-01-31"],
+    ])("%s: Die Steuer zählt einmal, im Monat der Zahlung", async (_, date) => {
+      await reset(kr, mode);
+      await importieren(kr, [rechnungMitSteuerAuf(nichtFaellig), rate("zahlung", "2026-11-02"), umbuchung("umbuchung", date)]);
+      expect(await jahr(2026)).toEqual({ gewinn: 5_950, ustJeMonat: [[11, 950]] });
+      expect(await jahr(2027)).toEqual({ gewinn: 0, ustJeMonat: [] });
+    });
+
+    it("zwei Raten in zwei Jahren, beide erst im Januar umgebucht: jede zählt in ihrem Jahr", async () => {
+      await reset(kr, mode);
+      await importieren(kr, [
+        rechnungMitSteuerAuf(nichtFaellig),
+        rate("rate-1", "2026-12-30"),
+        rate("rate-2", "2027-01-15"),
+        umbuchung("umbuchung-1", "2027-01-31"),
+        umbuchung("umbuchung-2", "2027-01-31"),
+      ]);
+      expect(await jahr(2026)).toEqual({ gewinn: 5_950, ustJeMonat: [[12, 950]] });
+      expect(await jahr(2027)).toEqual({ gewinn: 5_950, ustJeMonat: [[1, 950]] });
+    });
+
+    it("Umbuchung in einer Sammelbuchung ohne Geld: Die Steuer zählt einmal, das Übrige wie sonst", async () => {
+      await reset(kr, mode);
+      const privatBezahlt = satz(a.nebenkostenGeldverkehr, a.privateinlagen, 1_000);
+      await importieren(kr, [
+        rechnungMitSteuerAuf(nichtFaellig),
+        rate("zahlung", "2026-11-02"),
+        buchung("sammelbuchung", "2026-11-30", [...satz(nichtFaellig, a.ust[1900], 950), ...privatBezahlt]),
+      ]);
+      expect(await jahr(2026)).toEqual({ gewinn: 4_950, ustJeMonat: [[11, 950]] });
+    });
+
+    it("BWA (Form 43) und ihr Kontennachweis nennen die Steuer einmal", async () => {
+      await reset(kr, mode);
+      await importieren(kr, [rechnungMitSteuerAuf(nichtFaellig), rate("zahlung", "2026-11-02"), umbuchung("umbuchung", "2026-11-30")]);
+      const bwa = await reports.bwaExport({ zeitraum: { von: "2026-11-01", bis: "2026-11-30" }, vergleich: "keiner", leer: false }, "2027-01-01");
+      expect(bwa.zeilen.find((z) => z.key === "umsatzsteuer")?.betrag).toBe(950);
+      expect(bwa.nachweis.find((z) => z.key === "umsatzsteuer")?.posten.reduce((summe, p) => summe + p.betrag, 0)).toBe(950);
+    });
+
+    it("Umbuchung auf die Steuer eines anderen EU-Landes ändert die Zeile, nicht den Gewinn", async () => {
+      await reset(kr, mode);
+      const eu = kr === "SKR03" ? "1767" : "3817";
+      await importieren(kr, [rechnungMitSteuerAuf(a.ust[1900]), rate("zahlung", "2026-11-02"), buchung("umbuchung", "2026-12-31", satz(a.ust[1900], eu, 950))]);
+      expect((await jahr(2026)).gewinn).toBe(5_950);
+      const { einnahmen } = await reports.euerForYear(2026);
+      expect(einnahmen.filter((z) => z.amount !== 0).map((z) => [z.key, z.amount])).toEqual([
+        ["einnahmenSteuerpflichtig", 5_000],
+        ["einnahmenSteuerfrei", 950],
+      ]);
+    });
+  });
 });

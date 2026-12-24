@@ -2,6 +2,7 @@ import {
   ACCOUNTS,
   euerAusZeilen,
   isExternalSettlementPayment,
+  istEuerSteueranteil,
   istImportGeldkonto,
   istAusbuchung,
   istUstAufrechnung,
@@ -37,12 +38,23 @@ export interface Ziel {
 }
 
 /**
+ * Ob die Steuerkonten einer importierten Buchung zählen wie bei einer Zahlung: wenn Geld fließt oder wenn sie zwischen Steuerkonten
+ * umbucht, etwa die Kanzlei von „nicht fällig“ (SKR03 1760, SKR04 3810) auf „Umsatzsteuer 19 %“ (1776, 3806). Dann zählen beide
+ * Seiten und heben sich auf, denn die Steuer steht schon mit der Zahlung in der EÜR (§ 11 Abs. 1 Satz 1 EStG, Anleitung zur Anlage
+ * EÜR 2026, Zeile 17). Sonst zählte nur das Konto, das Haben auch selbst bebucht, und die Steuer damit doppelt.
+ */
+const steuerWieBeiZahlung = ({ kontenrahmen: kr, zeilen }: Buchung): boolean => {
+  const geld = zeilen.reduce((saldo, z) => saldo + (istImportGeldkonto(kr, z.account) ? z.debit - z.credit : 0), 0);
+  const steuer = zeilen.filter((z) => istEuerSteueranteil(kr, z, "importZahlung"));
+  return geld !== 0 || (steuer.some((z) => z.debit > 0) && steuer.some((z) => z.credit > 0));
+};
+
+/**
  * Herkunft einer Buchung in der EÜR: Pauschale, Anlage (auch ein Beleg der Kategorie Anlage ohne offenen Posten, etwa privat
  * bezahlt; sein GWG-Konto ist Anlagevermögen, #1397), Zahlung auf ein Darlehen für Anlagevermögen oder sonst
  */
 const herkunftVon = (b: Buchung, ziel: Ziel | undefined, anlageDarlehen: ReadonlySet<string>, anlagen: ReadonlySet<string>): EuerHerkunft => {
-  if (b.sourceType === "import" && b.zeilen.reduce((saldo, z) => saldo + (istImportGeldkonto(b.kontenrahmen, z.account) ? z.debit - z.credit : 0), 0) !== 0)
-    return "importZahlung";
+  if (b.sourceType === "import" && steuerWieBeiZahlung(b)) return "importZahlung";
   if (b.sourceType === "allocation" && (ziel?.kategorie === "kartenCashback" || ziel?.kategorie === "sonstigeErtraege")) return ziel.kategorie;
   if (b.sourceType === "pauschaleArbeitszimmer" || b.sourceType === "pauschale") return b.sourceType;
   if (b.sourceType === "asset" || b.sourceType === "fahrzeug") return "asset";
