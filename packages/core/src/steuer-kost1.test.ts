@@ -394,10 +394,19 @@ describe("kost1WieRest", () => {
     expect(kost1WieRest([anteil], rest)).toEqual(rest);
   });
 
-  it("nennt keinen Satz, dessen Entgelt oder Steuer um einen Cent abweicht oder der im Rest fehlt", () => {
-    expect(kost1WieRest([{ ...anteil, base: -5_041 }], rest)).toEqual(new Map());
-    expect(kost1WieRest([{ ...anteil, tax: -957 }], rest)).toEqual(new Map());
+  it("gibt ein, zwei Cent aus Rundung dem größten Teil, die Summe bleibt die des Anteils", () => {
+    const teile = kost1WieRest([{ ...anteil, base: -5_043, tax: -956 }], rest).get(1900);
+    expect(teile).toEqual([
+      { kost1: "PV", base: 4_507, tax: 856 },
+      { kost1: "LEHRE", base: -9_550, tax: -1_812 },
+    ]);
+  });
+
+  it("nennt keinen Satz, dessen Entgelt oder Steuer weiter abweicht oder der im Rest fehlt", () => {
+    expect(kost1WieRest([{ ...anteil, base: -5_039 }], rest)).toEqual(new Map());
+    expect(kost1WieRest([{ ...anteil, tax: -955 }], rest)).toEqual(new Map());
     expect(kost1WieRest([{ rate: 700, base: 0, tax: 0 }], rest)).toEqual(new Map());
+    expect(kost1WieRest([{ rate: 700, base: 1, tax: 0 }], new Map([[700, []]]))).toEqual(new Map());
   });
 
   it("nimmt einen Rest mit Beträgen ohne KOST1 nur, wenn auch ein Erlös keine trägt", () => {

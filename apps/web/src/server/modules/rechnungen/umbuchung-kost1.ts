@@ -121,7 +121,7 @@ async function ziel(q: Db | Tx, plan: ManagedAdvancePlan, kette: Kette, belege: 
 /**
  * Wie sich die Umbuchungen auf KOST1 verteilen: ohne Korrektur nach den Erlösen der Rechnung (folgeKost1). Mit Korrektur stimmen
  * deren Anteile nicht mehr mit den früheren Umbuchungen überein; die letzte Umbuchung je Satz trägt darum je KOST1, was zum Ziel
- * fehlt. Geht die Summe nicht auf (Umbuchungen vor einer Berichtigung des Plans, Ausbuchungen zu 0 %), bleibt es bei den Erlösen.
+ * fehlt. Passt die Summe nicht (Umbuchungen vor einer Berichtigung des Plans, Ausbuchungen zu 0 %), bleibt es bei den Erlösen.
  */
 export async function umbuchungKost1(q: Db | Tx, plan: ManagedAdvancePlan, gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Promise<Teilung> {
   if (gewichte.size === 0) return () => undefined;

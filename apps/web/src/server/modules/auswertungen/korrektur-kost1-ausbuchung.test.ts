@@ -140,6 +140,24 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
+  // Zwei Skonti, zwei Korrekturen und zwei Zahlungen, jede für sich gerundet: Je Satz bleibt ein Cent, je KOST1 nicht mehr
+  it("ist, ohne Leistungsdatum: ein Cent aus Rundung hält nicht den ganzen Rest je KOST1 fest", async () => {
+    await firma({ kontenrahmen: "SKR03", versteuerung: "ist", leistung: null });
+    const pv = { netto: 21_853, satz: 700 as const, kost1: "PV" as const };
+    const lehre = { netto: 91_667, satz: 700 as const, kost1: "LEHRE" as const };
+    const id = await rechnung([pv, lehre]);
+    const korrekturen = [await korrektur(id, [minus(lehre)]), await korrektur(id, [{ ...pv, netto: -9_321 }])];
+    await skonto(id, 704, "2026-10-03");
+    await skonto(id, 1_225, "2026-10-04");
+    await zahle(id, 21_025, "2026-10-05");
+    await zahle(id, 7_639, "2026-10-06");
+    await verrechne(id, korrekturen[0]!, 90_873);
+    await zahle(korrekturen[0]!, -7_210, "2026-11-20");
+    await zahle(korrekturen[1]!, -9_973, "2026-11-20");
+    const reste = Object.values((await steuer()).nichtFaellig);
+    expect(Math.max(0, ...reste.map(Math.abs))).toBeLessThanOrEqual(1);
+  }, 60_000);
+
   it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
     "$versteuerung, Leistung $leistung: aufgehobenes Skonto und aufgehobene Zahlung hinterlassen nichts",
     async (fall) => {

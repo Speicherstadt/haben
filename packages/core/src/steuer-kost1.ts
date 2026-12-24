@@ -226,17 +226,26 @@ export function kost1AlsGewichte(stand: Kost1JeSatz): Kost1Gewichte {
 export const kost1Anteile = (stand: Kost1JeSatz): TaxShare[] =>
   [...stand].map(([rate, teile]) => ({ rate, base: teile.reduce((s, t) => s + t.base, 0), tax: teile.reduce((s, t) => s + t.tax, 0) }));
 
+/** So weit weicht der Rest eines Satzes durch Rundung ab, wenn Skonto, Korrektur und Zahlung je für sich gerundet sind */
+const RUNDUNG: Cents = 2;
+
 /**
- * Die Anteile, die je Satz genau die Summe von `rest` treffen, so geteilt wie dort; die übrigen Sätze fehlen im Ergebnis. Damit
- * trägt die letzte Buchung je KOST1, was dort noch offen ist (#3909). Mit `gewichte` fehlt auch ein Satz, dessen Rest Beträge
- * ohne KOST1 nennt, obwohl jeder Erlös eine trägt: Sie stehen aus der Zeit bis v0.18 da.
+ * Die Anteile, die je Satz die Summe von `rest` treffen, so geteilt wie dort; die übrigen Sätze fehlen im Ergebnis. Damit trägt
+ * die letzte Buchung je KOST1, was dort noch offen ist (#3909). Fehlen durch Rundung ein, zwei Cent, trägt sie der größte Teil,
+ * damit ihretwegen nicht der ganze Rest je KOST1 stehen bleibt. Mit `gewichte` fehlt auch ein Satz, dessen Rest Beträge ohne
+ * KOST1 nennt, obwohl jeder Erlös eine trägt: Sie stehen aus der Zeit bis v0.18 da.
  */
 export function kost1WieRest(anteile: readonly TaxShare[], rest: Kost1JeSatz, gewichte?: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>): Kost1JeSatz {
   const summen = new Map(kost1Anteile(rest).map((summe) => [summe.rate, summe]));
   const zuordenbar = (rate: BasisPoints) => !gewichte || rest.get(rate)!.every(({ kost1 }) => kost1) || gewichte.get(rate)?.some(({ kost1 }) => !kost1);
   return new Map(
-    anteile
-      .filter(({ rate, base, tax }) => summen.get(rate)?.base === base && summen.get(rate)?.tax === tax && zuordenbar(rate))
-      .map(({ rate }) => [rate, rest.get(rate)!]),
+    anteile.flatMap(({ rate, base, tax }) => {
+      const summe = summen.get(rate);
+      if (!summe || Math.abs(base - summe.base) > RUNDUNG || Math.abs(tax - summe.tax) > RUNDUNG || !zuordenbar(rate)) return [];
+      const teile = rest.get(rate)!;
+      const [groesster] = teile.toSorted((a, b) => Math.abs(b.base) - Math.abs(a.base));
+      if (!groesster) return base === 0 && tax === 0 ? [[rate, []]] : [];
+      return [[rate, teileJeKost1([...teile, { kost1: groesster.kost1, base: base - summe.base, tax: tax - summe.tax }])]];
+    }),
   );
 }
