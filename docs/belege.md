@@ -50,7 +50,7 @@ Bei einem ausgelesenen Beleg (E-Rechnung oder KI) steht an Rechnungsnummer, Bele
     - Darunter klappst du Seltenes auf: Unter **Steuer und Währung** liegen **USt-IdNr. des Lieferanten**, **Teilleistungen je Monat** (§ 13b), **Währung** und der [abziehbare Anteil der Vorsteuer](#anteiliger-vorsteuerabzug). Der Abschnitt klappt von selbst auf, wenn eines davon gebraucht wird. Unter **Notiz** steht dein eigener Text zum Beleg.
 5. **Buchen**, dann im Dialog **Buchen und weiter** oder **Buchen** (siehe [Belege nacheinander prüfen](#belege-nacheinander-prüfen)). Ungespeicherte Änderungen werden vorher gespeichert. Danach steht am Beleg „Gebucht …“ mit Links auf seine Buchungen im [Journal](buchhaltung.md#die-seite-buchungen).
 
-**Speichern** und **Buchen** stehen im Seitenkopf, am Handy in der Leiste unten. Mit **Speichern** sicherst du Zwischenstände, ohne zu buchen. Fehlt vor dem Buchen etwas, springt Haben zum ersten Feld, das es braucht. Hat ein anderer Tab oder ein Programm über die API den Beleg inzwischen geändert und hat dein Formular keine ungespeicherten Änderungen, bucht Haben nicht und bittet dich, die Seite neu zu laden. Das Menü **⋯** hinter **Buchen** bietet **Zur Anlage**, **Original herunterladen**, **Beleg duplizieren**, **Mit KI neu auslesen** und **Löschen**.
+**Speichern** und **Buchen** stehen im Seitenkopf, am Handy in der Leiste unten. Mit **Speichern** sicherst du Zwischenstände, ohne zu buchen. Fehlt vor dem Buchen etwas, springt Haben zum ersten Feld, das es braucht. Hat ein anderer Tab oder ein Programm über die API den Beleg inzwischen geändert und hat dein Formular keine ungespeicherten Änderungen, bucht Haben nicht und bittet dich, die Seite neu zu laden. Das Menü **⋯** hinter **Buchen** bietet **Zur Anlage** (bei [mehreren Anlagegütern](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung) je eines mit Namen), **Original herunterladen**, **Beleg duplizieren**, **Mit KI neu auslesen** und **Löschen**.
 
 Den **Lieferanten** wählst du so:
 
@@ -74,7 +74,7 @@ Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen
 | E-Mail | Anhänge aus einem eigenen Postfach, siehe [Belege per E-Mail](#belege-per-e-mail). |
 | REST-API | Eigene Werkzeuge, Dokumentenarchive und Skripte schicken Belege mit einem API-Token, siehe [Belege aus der REST-API](#belege-aus-der-rest-api). |
 
-Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg.
+Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Nach dem Hochladen meldet Haben je Datei „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder den Grund der Ablehnung. Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg. Nur den Vertrag eines [Dauerbelegs](#dauerbelege) kannst du zusätzlich als eigenen Beleg hochladen.
 
 Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und Fotos liest die [KI](#ki-auslesung) im Hintergrund, wenn sie eingerichtet ist; der Beleg zeigt solange „Wartet auf Auslesung“, dann „Wird ausgelesen“. Ohne E-Rechnung und ohne KI füllst du die Felder von Hand aus. Bei jedem Weg prüft Haben auch, ob es eine [eigene Ausgangsrechnung oder eine erhaltene Gutschrift](#eigene-ausgangsrechnung-erkennen) ist.
 
@@ -82,13 +82,15 @@ Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und 
 
 Unter **Einstellungen › E-Mail › Belege per E-Mail** trägst du ein Postfach ein, aus dem Haben Rechnungen abholt: über IMAP mit Server, Port, Verschlüsselung, Benutzername und Passwort oder aus [Microsoft 365](#postfach-in-microsoft-365), dazu den Ordner für Eingangsrechnungen. Am besten nimmst du eine eigene Adresse wie `belege@…` oder einen Ordner mit Filterregel, in den du Rechnungen weiterleitest.
 
+Ist der [IMAP-Zugang in der Instanz vorgegeben](installation-konfiguration.md#e-mail-zugang-der-instanz), hat er Vorrang vor dem gespeicherten Zugang. Du kannst direkt **Jetzt abrufen** und die Abrufregeln ändern. Den Eingangsordner wählst du selbst, sofern der Betreiber ihn nicht festgelegt hat.
+
 - **Anbieter:** Für Gmail, GMX, web.de, Posteo und mailbox.org sind Server und Port vorbelegt; Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP.
-- **Sicherheit:** Das Passwort speichert Haben verschlüsselt, die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
+- **Sicherheit:** Ein hier eingegebenes Passwort speichert Haben verschlüsselt. Bei einem vorgegebenen Zugang liest Haben das Passwort aus der Umgebung oder einer Datei. Die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
 - **Abruf:** stündlich, solange **Stündlich abrufen** an ist, oder sofort mit **Jetzt abrufen**, je Lauf höchstens 50 Mails je Ordner. Haben holt jede ungelesene Mail mit möglichem Beleg und legt ihre Anhänge wie beim Hochladen als Belege ab, mit Absender und Betreff als Notiz. Eingebettete Bilder wie Logos lässt es aus; Dateien wie Word oder ZIP und Mails über 60 MB überspringt es mit Grund im Abrufprotokoll.
 - **Mails ohne möglichen Beleg** bleiben ungelesen und unverändert im Postfach, auch von freigegebenen Absendern: Mails ohne Anhang oder nur mit eingebetteten Bildern, Office-Dokumenten, Archiven wie ZIP, Kalendereinträgen oder Signaturen. Haben erkennt das am Aufbau der Mail, ohne sie zu laden, und nennt ihre Zahl nur in der Meldung von **Jetzt abrufen**; sie zählen nicht zu den 50 je Lauf. Jeder andere Anhang gilt als möglicher Beleg, auch einer mit unbekanntem Typ.
 - **Freigegebene Absender** (optional): Adressen oder Domains. Mails anderer Absender bleiben ungelesen im Postfach, Haben zählt sie nur. So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
 - **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos, Rechnungskorrekturen und Gutschriften (Typ 389), die ein Fremdsystem wie ein Shop schickt. Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
-- **Nach dem Abruf:** **Als gelesen markieren** (Standard), **In einen Ordner verschieben** (der Zielordner muss es schon geben) oder **Löschen**. Gelöscht wird eine Mail nur, wenn jeder Anhang in Haben liegt, sonst bleibt sie als gelesen im Ordner, ebenso eine Mail, deren Verarbeitung scheitert.
+- **Nach dem Abruf:** **Als gelesen markieren** (Standard), **In einen Ordner verschieben** (der Zielordner muss es schon geben), **Löschen** oder [**Unverändert lassen**](#mails-unverändert-lassen). Gelöscht wird eine Mail nur, wenn jeder Anhang in Haben liegt, sonst bleibt sie als gelesen im Ordner. Eine Mail, deren Verarbeitung scheitert, wird als gelesen markiert, außer mit **Unverändert lassen**.
 
 Ein Hauptpostfach geht auch ohne Absenderliste. Dann holt Haben jede Mail mit möglichem Beleg, auch von neuen Lieferanten, aber ebenso Bewerbungen oder private Fotos, beim ersten Abruf auch alte ungelesene Mails. Ihre Anhänge werden Belege und gehen mit eingerichteter [KI-Auslesung](#ki-auslesung) an deren Anbieter; Absender und Betreff bleiben im Abrufprotokoll, auch wenn du den Beleg löschst. Was laut KI kein Beleg ist, zeigt die Liste unter [„Kein Beleg?“](#anhänge-die-kein-beleg-sind).
 
@@ -97,7 +99,17 @@ Haben prüft nicht, ob ein Absender echt ist (SPF, DKIM): Die Freigabe hält Fre
 > [!WARNING]
 > Mit **Löschen** sind Mailtext und Original weg. Stehen im Mailtext ergänzende Angaben, etwa abweichende Zahlungskonditionen, musst du die Mail aufbewahren ([BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 121). Wähle für solche Mails **In einen Ordner verschieben**.
 
-Eine abgeholte Mail legt Haben kein zweites Mal ab, auch wenn du sie wieder als ungelesen markierst. Eine Mail, deren Verarbeitung gescheitert ist, holt es nach, wenn du sie auf ungelesen setzt. Schlägt der ganze Abruf fehl, etwa wegen eines falschen Passworts, steht der Fehler in den Einstellungen und auf der Belegseite.
+Eine abgeholte Mail legt Haben kein zweites Mal ab, auch wenn du sie wieder als ungelesen markierst. Eine Mail, deren Verarbeitung gescheitert ist, holt es nach, wenn du sie auf ungelesen setzt. Schlägt der ganze Abruf fehl, etwa wegen eines falschen Passworts, steht der Fehler in den Einstellungen und auf der Belegseite. Bei einem vorgegebenen Zugang steht dort nur ein Hinweis, die Ursache im [Server-Log](installation-konfiguration.md#e-mail-zugang-der-instanz).
+
+### Mails unverändert lassen
+
+Mit **Unverändert lassen** bleibt jede Mail ungelesen in ihrem Ordner. Das passt, wenn du dasselbe Postfach auch am Handy oder im Mailprogramm liest und neue Mails dort weiter als neu sehen willst.
+
+- **Nur ungelesene Mails:** Liest du eine Mail, bevor Haben sie abgeholt hat, fehlt ihr Beleg. Setz sie dann wieder auf ungelesen.
+- **Abgeholte Mails** erkennt Haben beim nächsten Abruf an ihrer Kennung (Message-ID) und holt sie nicht noch einmal. Sie zählen nicht zu den 50 je Lauf. Die seltenen Mails ohne Kennung lädt Haben jedes Mal neu, um sie zu erkennen; angelegt wird nichts doppelt.
+- **Gescheiterte Mails** versucht Haben bei jedem Abruf erneut, solange sie ungelesen sind, aber erst nach den neuen.
+
+Wählst du später etwas anderes, gilt das auch für die Mails, die noch ungelesen im Ordner liegen: Mit **Löschen** löscht Haben dann auch früher abgeholte.
 
 ### Postfach in Microsoft 365
 
@@ -109,11 +121,11 @@ Microsoft 365 nimmt keine Anmeldung per IMAP mit Passwort mehr an ([Microsoft](h
 - **Löschen** legt die Mail in „Gelöschte Elemente“.
 - **Mails ohne möglichen Beleg:** Haben prüft die Typen der Anhänge wie bei IMAP. Ein PDF, das nur „inline“ an der Mail hängt (manche Mailprogramme schicken es so), zählt Microsoft 365 nicht als Anhang; solche Mails bleiben ungelesen liegen.
 
-Sonst gilt alles wie oben. Stellst du den Versand später auf SMTP um, bricht der Abruf mit einer Meldung ab, bis du das Postfach wieder auf IMAP stellst oder den Versand zurück.
+Sonst gilt alles wie oben. Ein vorgegebener SMTP-Zugang lässt die gespeicherte Microsoft-Anmeldung für den Abruf bestehen. Stellst du den Versand in der Oberfläche auf SMTP um, bricht der Abruf mit einer Meldung ab, bis du das Postfach wieder auf IMAP stellst oder den Versand zurück.
 
 ## Belege aus der REST-API
 
-Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv wie [Paperless-ngx](api.md#paperless-ngx), oder holt ein Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt) sie aus Kundenportalen, liefert es sie mit einem API-Token über die REST-API. Sie landen als „Zu prüfen“ in der Liste, ausgelesen wie beim Hochladen; gebucht wird nichts. Einrichtung und Beispiele stehen unter [REST-API › Belege](api.md#belege). Ein Token mit eigenen Rechten kann ungebuchte Belege auch ändern und buchen, mit denselben Prüfungen wie hier ([Belege ändern und buchen](api-buchen.md)).
+Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv wie [Paperless-ngx](api.md#paperless-ngx), oder holt ein Werkzeug wie [Abgeholt](https://github.com/Speicherstadt/abgeholt) sie aus Kundenportalen, liefert es sie mit einem API-Token über die REST-API. Sie landen als „Zu prüfen“ in der Liste, ausgelesen wie beim Hochladen; gebucht wird nichts. Einrichtung und Beispiele stehen unter [REST-API › Belege](api.md#belege). Ein Token mit eigenen Rechten kann ungebuchte Belege auch ändern und buchen, mit denselben Prüfungen wie hier ([Belege ändern und buchen](api-buchen.md)), eines mit dem Recht `belege:dateien` die Dateien aller Belege [herunterladen](api.md#datei-herunterladen).
 
 ## Dauerbelege
 
@@ -404,7 +416,7 @@ Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum 
 - Teurere buchst du mit der Kategorie **Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)**: brutto, ohne Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)). Sie mindern den Gewinn nicht ([§ 4 Abs. 5 Satz 1 Nr. 1 EStG](https://www.gesetze-im-internet.de/estg/__4.html)); die Anlage EÜR führt sie nur in der Spalte „nicht abziehbar“ ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), [Jahreserklärung](jahreserklaerung.md#anlage-eür)). Was dabei nicht geht, steht unter [Grenzen](#grenzen).
 - Früher als Privatentnahme gebuchte Geschenke bleiben so: Der Gewinn ist derselbe.
 
-Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen eine Anlage im Verzeichnis an, die über die Nutzungsdauer abgeschrieben wird. Das Formular fragt dann nach Bezeichnung, Art, Abschreibung und Nutzungsdauer. Mehr unter [Anlagen und AfA](anlagen.md).
+Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen eine Anlage im Verzeichnis an, die über die Nutzungsdauer abgeschrieben wird. Das Formular fragt dann nach Bezeichnung, Art, Abschreibung und Nutzungsdauer. Stehen mehrere Geräte auf der Rechnung, [teilst du sie auf](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung), dann entsteht je Gerät eine Anlage. Mehr unter [Anlagen und AfA](anlagen.md).
 
 > [!IMPORTANT]
 > Kategorien und Konten sind ein Vorschlag für typische Freiberufler-Ausgaben. Gleiche sie vor dem Echtbetrieb mit deiner Steuerberatung ab, besonders Hardware (GWG-Grenze) und Reisekosten.
@@ -685,7 +697,7 @@ Nicht stornieren lassen sich:
 | Fall | Was stattdessen |
 | --- | --- |
 | Es bleibt eine separate Ausbuchung ohne zugehörige Bankzuordnung offen | Erst die Ausbuchung im [Bankabgleich](bank.md) aufheben, dann stornieren. |
-| Anlagegut | Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben. Erfasse den Abgang im [Anlagenverzeichnis](anlagen.md). |
+| Anlagegut | Die Anlage bliebe im Verzeichnis und würde weiter abgeschrieben, bei mehreren jede. Erfasse den Abgang im [Anlagenverzeichnis](anlagen.md). |
 | Beim Umzug als offener Posten übernommen (aus Lexware Office, sevDesk, FastBill, BuchhaltungsButler, Accountable oder über den [JSON-Eingang](belegimport.md)) | Er ist im bisherigen Programm gebucht, mit Vorsteuerabzug auch angemeldet; korrigiere den Beleg dort. |
 | Das Jahr des Stornos oder der Zahlung ist abgeschlossen (GmbH, UG) | In ein abgeschlossenes Jahr bucht Haben nichts mehr. Korrigiere den Vorgang mit einer Buchung im offenen Jahr, etwa einer Direktbuchung auf die betroffene Kategorie. |
 | Der Kontenrahmen wurde seit dem Buchen gewechselt | Die Kontonummern bedeuten im neuen Rahmen etwas anderes. |
@@ -732,7 +744,7 @@ Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück
 
 - § 13b, innergemeinschaftlicher Erwerb und Fremdwährung haben eigene Grenzen, siehe [Belege aus dem Ausland › Grenzen](belege-ausland.md#grenzen).
 - Höchstens ein [eigener Steuersatz](#eigener-steuersatz) je Beleg, bis 25 %, nicht bei § 13b, Erwerb, Fremdwährung oder Einfuhrumsatzsteuer. Ausgangsrechnungen, Kassenbuch, Direktbuchung und Dauerbelege bleiben bei 19, 7 und 0 %; vor dem 1. Juli 2020 bietet Haben nur diese an.
-- Mehrere Kategorien auf einem Beleg nur auf die festen Kategorien, nicht auf frei gewählte Sachkonten, und nur in Euro mit deutscher Umsatzsteuer oder § 13b: nicht mit innergemeinschaftlichem Erwerb, Fremdwährung oder Anlagegut. Solche Teile erfasst du als eigenen Beleg. Die Steuerbehandlung gilt für den ganzen Beleg, nicht je Position.
+- Mehrere Kategorien auf einem Beleg nur auf die festen Kategorien, nicht auf frei gewählte Sachkonten, und nur in Euro mit deutscher Umsatzsteuer oder § 13b: nicht mit innergemeinschaftlichem Erwerb oder Fremdwährung und kein Anlagegut neben anderen Kategorien. Solche Teile erfasst du als eigenen Beleg. Mehrere Anlagegüter auf einem Beleg [gehen](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung). Die Steuerbehandlung gilt für den ganzen Beleg, nicht je Position.
 - Nicht abziehbare Geschenke: auf demselben Beleg zum selben Steuersatz über 0 % keine andere Position mit Vorsteuerabzug außer einer Privatentnahme; kein § 13b oder innergemeinschaftlicher Erwerb, keine Pauschalsteuer nach [§ 37b EStG](https://www.gesetze-im-internet.de/estg/__37b.html).
 - Die Kategorie Hardware ist für geringwertige Wirtschaftsgüter gedacht; was über mehrere Jahre abgeschrieben wird, buchst du als **Anlagegut** (siehe [Anlagen und AfA](anlagen.md)).
 - HEIC-Fotos werden abgelegt, aber weder in der Vorschau angezeigt noch von der KI gelesen.

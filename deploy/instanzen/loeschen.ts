@@ -10,7 +10,7 @@ import { einzelneInstanz, konfiguration, NACHWEIS } from "./sperren.ts";
 import { exportPruefen } from "./vollexport.ts";
 
 const DATEIEN = new Set(["compose.yml", "compose.override.yml", ".env", NACHWEIS]);
-const DATEN = ["db", "belege", "eric", "eric-log", "caddy"];
+const DATEN = ["db", "belege", "backup-export", "eric", "eric-log", "caddy"];
 
 /** down -v würde auch das lokale restic-Repository löschen. Nur eigene, bekannte Volumes einzeln entfernen. */
 async function datenVolumes(k: Kontext, i: Instanz): Promise<string[]> {

@@ -1,6 +1,9 @@
 import { eq, sql } from "drizzle-orm";
+import { runReadOnly } from "../../db/actor.ts";
+import { bankAccountArchivedSql } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
+import { chainHead, datevBackup } from "../auswertungen/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { abgegebeneFeststellung, euerYear, gbrReport, mitGewerbesteuer } from "../jahreserklaerung/index.ts";
 import { procedureMarkdown } from "../verfahrensdoku/index.ts";
@@ -80,7 +83,7 @@ export async function exportYears(now = new Date()): Promise<number[]> {
     ) belege
     union select extract(year from coalesce(document_date, (uploaded_at at time zone 'Europe/Berlin')::date))::int from documents
     union select extract(year from date)::int from (select date from journal_entries union all select date from gbr_special_items) as buchungen
-    union select extract(year from booking_date)::int from bank_transactions where bank_account_id not in (select id from bank_accounts where excluded_at is not null)
+    union select extract(year from booking_date)::int from bank_transactions where ${bankAccountArchivedSql("bank_account_id")}
     union select year::int from vat_returns
     union select year::int from gbr_shares
     union select year::int from annual_submissions where form = 'gewst' and kind in ('vermerk','send') and ok and figures ? 'gbrGewerbesteuer'
@@ -148,4 +151,43 @@ async function* yearFiles(year: number, now: Date, problems: string[]): AsyncGen
   if (problems.length > 0) {
     yield { path: "FEHLER.txt", content: encoder.encode(`Beim Erstellen des Archivs fehlten Dateien:\n\n${problems.join("\n")}\n`), compress: true };
   }
+}
+
+/** Auch das Lesen jedes ZIP-Stücks bleibt im Nur-Lese-Kontext. Anders als beim Download zählt ein Archiv mit FEHLER.txt nicht als Sicherung. */
+export async function* backupArchive(year: number, now = new Date()): AsyncGenerator<Uint8Array> {
+  const zip = zipArchive(backupFiles(year, now), now);
+  try {
+    for (;;) {
+      const part = await runReadOnly(() => zip.next());
+      if (part.done) return;
+      yield part.value;
+    }
+  } finally {
+    await runReadOnly(() => zip.return(undefined));
+  }
+}
+
+async function* backupFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> {
+  const vorher = (await chainHead())?.seq ?? 0;
+  const { bytes, hinweise } = await datevBackup(year, now);
+  const path = "datev/EXTF_Buchungsstapel.csv";
+  const problems: string[] = [];
+  const files = yearFiles(year, now, problems);
+  for await (const file of withIndex(withProcedure(files, now), year)) {
+    if (file.path === "LIESMICH.txt" && file.content instanceof Uint8Array) {
+      const anhang = encoder.encode(["", path, ...hinweise, ""].join("\n"));
+      yield { ...file, content: Buffer.concat([file.content, anhang]) };
+    } else yield file;
+  }
+  if (problems.length) throw new Error("Unvollständiges Jahresarchiv.");
+  // Journal und DATEV lesen nacheinander, bei abweichendem Wirtschaftsjahr auch für verschiedene Zeiträume.
+  // Jede neue Buchung erscheint im Änderungsprotokoll. Kein ZIP mit zwei unterschiedlichen Ständen ausliefern.
+  const [neu] = await db
+    .select({ seq: schema.auditLog.seq })
+    .from(schema.auditLog)
+    .where(sql`${schema.auditLog.seq} > ${vorher} and ${schema.auditLog.tableName} = 'journal_entries'`)
+    .limit(1);
+  if (neu) throw new Error("Während des Exports haben sich Buchungen geändert.");
+  // EXTF hat zwei Kopfzeilen und einen anderen Zeichensatz, gehört also nicht in die index.xml der CSV-Tabellen.
+  yield { path, content: bytes, compress: true };
 }
