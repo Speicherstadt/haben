@@ -1,4 +1,14 @@
-import { type BelegUmsaetze, belegUmsaetze, documentOpen, type OpenItem, type OwnAccount, suggestDirectBooking, suggestMatches } from "@haben/core";
+import {
+  type BelegUmsaetze,
+  belegUmsaetze,
+  documentOpen,
+  nenntPosten,
+  type OpenItem,
+  type OwnAccount,
+  suggestDirectBooking,
+  suggestMatches,
+  type Suggestion,
+} from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { ustvaOpenItems } from "../umsatzsteuer/index.ts";
@@ -36,7 +46,8 @@ const KEINE: BelegUmsaetze<UmsatzAmBeleg> = { treffer: [], belegdatum: null };
 
 /**
  * Ganz offene Umsätze, die zu einem noch nicht gebuchten Beleg passen (#3876), nur lesend. Was im
- * Bankabgleich mindestens so gut zu etwas anderem passt oder ohne Beleg gebucht wird, fehlt: Sonst widersprächen sich die Seiten.
+ * Bankabgleich mindestens so gut zu etwas anderem passt oder dort Geldtransit, Privatentnahme oder Umsatzsteuer ist, fehlt:
+ * Sonst widersprächen sich die Seiten.
  */
 export async function umsaetzeZumBeleg(
   eingaben: BelegEingaben,
@@ -64,11 +75,15 @@ export async function umsaetzeZumBeleg(
     partyName: eingaben.supplierName,
     partyIbans: await ibansDesLieferanten(id, eingaben.supplierContactId),
   };
-  const [direkt, gebucht] = [await ohnePosten(offene, own), await punkteImBankabgleich(offene, own)];
+  const [direkt, gebucht] = [await ohnePosten(offene, own), await vorschlaegeImBankabgleich(offene, own)];
   const frei = offene.filter((umsatz) => {
     if (direkt.has(umsatz.id)) return false;
+    const hier = suggestMatches(umsatz, [beleg], 1);
+    const dort = gebucht.get(umsatz.id) ?? [];
+    // Eine Rate, die einen gebuchten Beleg nennt, gehört dorthin, auch wenn ihr Betrag hier genau passt
+    if (nennt(dort) && !nennt(hier)) return false;
     // Bei Gleichstand gilt der Bankabgleich; nennt der Umsatz diesen Beleg, zählt ein Teilbetrag auf einen anderen nicht
-    return (suggestMatches(umsatz, [beleg], 1)[0]?.score ?? 0) > (gebucht.get(umsatz.id) ?? 0);
+    return hoechstePunkte(hier) > hoechstePunkte(dort);
   });
   // Vergleicht mit dem ganzen Umsatz: Ein Rest nach einer Teilzuordnung zählt nicht
   const { treffer, belegdatum } = belegUmsaetze(beleg, frei, payment);
@@ -112,16 +127,14 @@ export async function umsaetzeZumGespeichertenBeleg(id: string): Promise<BelegUm
 
 type Offene = Awaited<ReturnType<typeof offeneMitBetrag>>;
 
-/** Punkte des besten offenen Postens je Umsatz: gebuchter Beleg, Rechnung oder Voranmeldung, verteilt wie im Bankabgleich */
-async function punkteImBankabgleich(umsaetze: Offene, own: OwnAccount[]): Promise<Map<string, number>> {
+const nennt = (vorschlaege: Suggestion[]) => vorschlaege.some(({ reasons }) => reasons.some(nenntPosten));
+const hoechstePunkte = (vorschlaege: Suggestion[]) => Math.max(0, ...vorschlaege.map(({ score }) => score));
+
+/** Offene Posten je Umsatz: gebuchte Belege, Rechnungen und Voranmeldungen, verteilt wie im Bankabgleich */
+async function vorschlaegeImBankabgleich(umsaetze: Offene, own: OwnAccount[]): Promise<Map<string, Suggestion[]>> {
   const [posten, voranmeldungen] = await Promise.all([openItems(), ustvaOpenItems()]);
   const verteilt = await vorschlagsverteilung(posten, own)(umsaetze);
-  return new Map(
-    umsaetze.map((umsatz) => {
-      const vorschlaege = [...(verteilt.get(umsatz.id) ?? []), ...suggestMatches(umsatz, voranmeldungen, 1)];
-      return [umsatz.id, Math.max(0, ...vorschlaege.map(({ score }) => score))];
-    }),
-  );
+  return new Map(umsaetze.map((umsatz) => [umsatz.id, [...(verteilt.get(umsatz.id) ?? []), ...suggestMatches(umsatz, voranmeldungen, 1)]]));
 }
 
 /**

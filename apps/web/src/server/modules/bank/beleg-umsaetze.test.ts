@@ -227,18 +227,19 @@ describe.skipIf(!testDatabaseUrl)("Bankumsätze am ungebuchten Beleg (Postgres, 
   });
 
   it.each([
-    ["passt nur der Betrag", "Kartenzahlung Marktplatz", "2026-12-20"],
-    ["passen auch Name und Datum", "Fachbuch Musterstadt", "2026-12-05"],
-  ])("lässt die Rate weg, die einen gebuchten Beleg nennt; am ungebuchten %s", async (_fall, name, am) => {
+    ["fehlt, auch wenn nur dort die Nummer passt", "Kartenzahlung Marktplatz", "2026-12-20", "Rate 2 zu Rechnung F-1999", false],
+    ["fehlt, auch wenn hier Name und Datum passen", "Fachbuch Musterstadt", "2026-12-05", "Rate 2 zu Rechnung F-1999", false],
+    ["bleibt, wenn sie auch diesen Beleg nennt", "Fachbuch Musterstadt", "2026-12-05", "Rechnung F-2001, offen noch F-1999", true],
+  ])("eine Zahlung, die einen gebuchten Beleg über mehr nennt, %s", async (_fall, name, am, zweck, bleibt) => {
     const id = await beleg();
     const gross = await beleg({ nummer: "F-1999", datum: "2026-10-01" });
     await sql`update document_amounts set net = 80000, tax = 5600 where document_id = ${gross}`;
     await sql`update document_splits set net = 80000, tax = 5600 where document_id = ${gross}`;
     await sql`update documents set net = 80000, tax = 5600, gross = 85600 where id = ${gross}`;
     await documents.bookDocument(actor, gross);
-    const u = await umsatz({ name, am, zweck: "Rate 2 zu Rechnung F-1999" });
+    const u = await umsatz({ name, am, zweck });
     expect((await abgleich(u)).posten).toEqual(["document:F-1999"]);
-    expect(await gefunden(id)).toEqual([]);
+    expect(await gefunden(id)).toEqual(bleibt ? [u] : []);
   });
 
   it("zeigt keine Überweisung auf das eigene Privatkonto, die der Bankabgleich als Privatentnahme vorschlägt", async () => {
