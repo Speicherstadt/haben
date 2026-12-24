@@ -180,6 +180,8 @@ export function kontenkarten(input: {
   zugaenge: readonly KontoZugang[];
   /** Offene Konflikte im Abruf, je einer mit seinem Konto */
   konflikte: readonly { bankAccountId: string }[];
+  /** Auch die stillgelegten, wenn `accounts` sie auslässt: Der Store-Abruf schreibt trotzdem in sein ältestes Konto */
+  alleKonten?: readonly KontoEingabe[];
   /** Konten mit externer Quelle */
   externe?: readonly string[];
   jetzt: Date;
@@ -216,7 +218,7 @@ export function kontenkarten(input: {
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
       fehler: zugang?.fehler ?? null,
       ohneDatei: anbieter !== null && ohneDateiImport(anbieter),
-      einrichten: externeQuelle ? null : einzurichten(account, input.accounts, input.zugaenge),
+      einrichten: externeQuelle ? null : einzurichten(account, input.alleKonten ?? input.accounts, input.zugaenge),
       externeQuelle,
     };
   });
