@@ -96,6 +96,14 @@ describe("BuchhaltungsButler-Export als eine ZIP", () => {
     expect(previewBuchhaltungsbutlerExport([{ name: "export.zip", bytes: zipSync({ ...STAPEL, ...imOrdner("Belege") }) }], "SKR03").ohneBelege).toBe(false);
   });
 
+  it("prüft lange Dateinamen in linearer Zeit", () => {
+    const name = `extf_${"buchungsstapel_".repeat(4000)}`;
+    const parts = Array.from({ length: 20 }, (_, i) => ({ name: `${name}${i}`, bytes: PDF }));
+    const start = performance.now();
+    expect(() => readExportFiles(parts, undefined, true)).toThrow(/EXTF-Buchungsstapel: erwartet genau eine Datei, gefunden 0/);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("nennt Dateien, die es nicht liest", () => {
     expect(vorschau({ ...STAPEL, ...imOrdner("Belege"), "EXTF_DebKred_Stamm.csv": PDF }).warnings).toContain(
       "Aus dem Export nicht gelesen: EXTF_DebKred_Stamm.csv.",
