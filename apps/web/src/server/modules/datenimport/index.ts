@@ -8,4 +8,5 @@
 export { CsvImportError, csvImportOptionsSchema, previewCsvImport, runCsvImport, type CsvImportOptions, type CsvImportPreview } from "./csv-import.ts";
 export { runExternalImport, type ExternalImportResult } from "./external-import.ts";
 export { ExternalImportError, validateExternalImport } from "./external-validation.ts";
+export { bhbImportMitJournal, bhbJournalVorschau, type BhbFaelle, type BhbJournalVorschau, type BhbRcBuchung } from "./bhb-journal.ts";
 export { externalImportSchema, type ExternalImport } from "./external-schema.ts";

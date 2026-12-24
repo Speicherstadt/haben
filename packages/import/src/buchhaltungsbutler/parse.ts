@@ -11,14 +11,15 @@ import { assignReceipts } from "./receipts.ts";
 import type { BuchhaltungsbutlerJoinedRow, BuchhaltungsbutlerPreview, BuchhaltungsbutlerVoucher } from "./types.ts";
 import { BuchhaltungsbutlerError } from "./types.ts";
 
-export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Kontenrahmen): BuchhaltungsbutlerPreview {
+/** `ohneBelege`: Der Stapel darf ohne Belege kommen, alle Buchungen gelten dann als „ohne Beleg“ */
+export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Kontenrahmen, { ohneBelege = false } = {}): BuchhaltungsbutlerPreview {
   // Ein Budget für alle Teile und die Belege.zip darin zusammen
   const budget = entpackBudget(parts.reduce((sum, part) => sum + part.bytes.length, 0));
-  const files = readExportFiles(parts, budget);
+  const files = readExportFiles(parts, budget, ohneBelege);
   const stack = parseDatevBuchungsstapel(files.datev, { mehrereJahre: true });
   const rows = joinRows(files.bb ? readBbRows(files.bb) : null, stack.bookings);
-  const archive = readReceiptFiles(files.receipts, budget);
-  const withReceipt = rows.filter((row) => row.info.url !== "" || row.info.guid !== "");
+  const archive = readReceiptFiles(files.receipts ?? {}, budget);
+  const withReceipt = files.receipts ? rows.filter((row) => row.info.url !== "" || row.info.guid !== "") : [];
   const receiptsByBooking = assignReceipts(withReceipt, archive);
   const used = new Set([...receiptsByBooking.values()].flat());
   // document.xml nennt auch Belege zu Buchungen außerhalb dieses Stapels, etwa des anderen Jahres eines aufgeteilten Exports
@@ -58,6 +59,7 @@ export function previewBuchhaltungsbutlerExport(parts: ExportPart[], skr: Konten
     files: fileCount(vouchers),
     withoutReceipt: rows.length - withReceipt.length,
     multipleFiles: vouchers.filter((item) => item.files.length > 1).length,
+    ohneBelege: files.receipts === null,
     warnings,
   };
 }

@@ -87,6 +87,14 @@ describe("BuchhaltungsButler-Export als eine ZIP", () => {
     expect(preview.vouchers[0]!.files.map((f) => f.filename)).toEqual([name]);
   });
 
+  it("liest den Buchungsstapel allein nur, wenn die Belege fehlen dürfen", () => {
+    const parts = [{ name: "EXTF_Buchungsstapel.csv", bytes: stapel() }];
+    expect(() => previewBuchhaltungsbutlerExport(parts, "SKR03")).toThrow(/Belege: erwartet genau.*gefunden 0/);
+    const preview = previewBuchhaltungsbutlerExport(parts, "SKR03", { ohneBelege: true });
+    expect(preview).toMatchObject({ ohneBelege: true, bookings: 2, withoutReceipt: 2, files: 0, vouchers: [] });
+    expect(previewBuchhaltungsbutlerExport([{ name: "export.zip", bytes: zipSync({ ...STAPEL, ...imOrdner("Belege") }) }], "SKR03").ohneBelege).toBe(false);
+  });
+
   it("nennt Dateien, die es nicht liest", () => {
     expect(vorschau({ ...STAPEL, ...imOrdner("Belege"), "EXTF_DebKred_Stamm.csv": PDF }).warnings).toContain(
       "Aus dem Export nicht gelesen: EXTF_DebKred_Stamm.csv.",

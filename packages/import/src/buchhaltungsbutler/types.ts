@@ -61,6 +61,8 @@ export interface BuchhaltungsbutlerPreview {
   files: number;
   withoutReceipt: number;
   multipleFiles: number;
+  /** Der Export enthält weder Ordner „Belege“ noch Belege.zip */
+  ohneBelege: boolean;
   warnings: string[];
 }
 
