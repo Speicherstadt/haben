@@ -14,8 +14,8 @@ import { schema, type Tx } from "../../db/index.ts";
 import { lockCash } from "../bank/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { kleinunternehmerHistory, versteuerungForYear } from "../stammdaten/index.ts";
-import { importInTx, importPayloadHash, lockSource, type ExternalImportResult } from "./external-import.ts";
-import type { ExternalImport, ExternalJournal } from "./external-schema.ts";
+import { entryHash, importInTx, importPayloadHash, lockSource, type ExternalImportResult, type UebernommenerVorgang } from "./external-import.ts";
+import type { ExternalImport, ExternalImportEntry, ExternalJournal } from "./external-schema.ts";
 import { ExternalImportError, validateExternalImport } from "./external-validation.ts";
 
 /*
@@ -56,8 +56,27 @@ export async function bucheDatevPaket(tx: Tx, geprueft: GeprueftesPaket): Promis
   await schonGebuchteAblehnen(tx, parsed.source, neu);
   await steuerAblehnen(tx, parsed.kontenrahmen, neu);
   await gemeldeteAblehnen(tx, neu);
-  return importInTx(tx, geprueft);
+  return importInTx(tx, geprueft, (entry, alt) => gleichBisAufBeleglink(parsed, entry, alt));
 }
+
+/**
+ * Der Beleglink kommt dazu, wenn jemand erst ohne und später mit Belegen exportiert; an der Buchung ändert er nichts. Mit dem
+ * Beleglink von damals muss die gespeicherte Prüfsumme wieder herauskommen.
+ */
+function gleichBisAufBeleglink(paket: ExternalImport, entry: ExternalImportEntry, alt: UebernommenerVorgang): boolean {
+  const neu = datevEvidenz(entry);
+  const gebucht = datevEvidenz(alt.payload as unknown as ExternalImportEntry);
+  if (neu && gebucht) {
+    const wieGebucht = { ...entry, evidence: { ...entry.evidence, datev: { ...neu, beleglink: gebucht.beleglink } } } as ExternalImportEntry;
+    if (entryHash(paket, wieGebucht) === alt.payloadHash) return true;
+  }
+  throw new ExternalImportError(
+    `Buchung ${entry.externalId} ist endgültig gebucht und weicht von diesem Export ab, etwa bei Betrag, Konto oder Fall des § 13b. Haben ändert sie nicht mehr. Stimmt die Buchung nicht, korrigiere sie mit einer manuellen Buchung.`,
+  );
+}
+
+const datevEvidenz = (entry: ExternalImportEntry) =>
+  entry.kind === "journal" ? (entry.evidence as { datev?: Record<string, unknown> } | null | undefined)?.datev : undefined;
 
 const nennen = (liste: readonly string[]) =>
   liste.length > HOECHSTENS ? `${liste.slice(0, HOECHSTENS).join(", ")} und ${liste.length - HOECHSTENS} weitere` : liste.join(", ");

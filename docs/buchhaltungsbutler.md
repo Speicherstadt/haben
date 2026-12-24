@@ -62,13 +62,13 @@ Vergleiche das Ergebnis mit dem Jahresabschluss oder der EÜR, die Bilanzsumme m
 
 Haben schlägt den Fall aus dem Steuerschlüssel oder dem Konto vor. Der Vorschlag kann falsch sein, etwa bei einem irischen Anbieter unter 511: Vergleiche ihn über die Buchungsnummer mit der Rechnung. Ohne Vorschlag musst du wählen. Nach einer Änderung rechnest du mit **Zahlen berechnen** neu.
 
-**Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Ein neuer Import mit anderer Auswahl wird abgelehnt; einen Fehler korrigierst du mit einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen).
+**Endgültig:** Die Buchungen werden festgeschrieben, samt deiner Auswahl bei § 13b. Weicht ein neuer Export davon ab, etwa mit anderer Auswahl, lehnt Haben ihn ab; einen Fehler korrigierst du mit einer [manuellen Buchung](buchhaltung.md#manuelle-und-freie-buchungen).
 
 **Bank:** Rufe Umsätze erst ab dem Tag nach dem letzten gebuchten ab ([Stichtag](umzug.md#stichtag)). Ältere stehen schon im Journal, und jede Zuordnung im Bankabgleich buchte sie noch einmal.
 
 **Schon archiviert?** Lade den Export noch einmal hoch, auch einen neu heruntergeladenen, und setze den Haken. Haben überspringt, was schon im Archiv oder im Journal steht. Ebenso, wenn das Buchen nach dem Archivieren scheitert: Die Belege bleiben im Archiv, gebucht ist dann nichts.
 
-**Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Den Buchungen fehlt dann das Original; reiche den Export mit Belegen später nach, ohne den Haken.
+**Ohne Belege:** Zum Buchen reicht auch `EXTF_Buchungsstapel.csv` allein. Den Buchungen fehlt dann das Original; lade den Export mit Belegen später genauso hoch, Haben bucht dabei nichts doppelt.
 
 Haben bucht nichts und nennt den Grund, wenn
 

@@ -28,7 +28,9 @@ export function importPayloadHash(value: unknown): string {
     .digest("hex");
 }
 
-const entryHash = ({ version, kontenrahmen }: { version: number; kontenrahmen: string }, entry: ExternalImportEntry) =>
+export type UebernommenerVorgang = Pick<typeof schema.externalImports.$inferSelect, "payloadHash" | "payload">;
+
+export const entryHash = ({ version, kontenrahmen }: { version: number; kontenrahmen: string }, entry: ExternalImportEntry) =>
   importPayloadHash({ version, kontenrahmen, entry });
 
 export interface ExternalImportResult {
@@ -133,8 +135,19 @@ export async function runExternalImport(
 /** Ein Lauf je Quelle; wer vor importInTx liest, was schon übernommen ist, nimmt die Sperre selbst */
 export const lockSource = (tx: Tx, source: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`external-import:${source}`}, 0))`);
 
-/** Übernimmt ein geprüftes Paket in der Transaktion des Aufrufers */
-export async function importInTx(tx: Tx, { parsed, files }: Awaited<ReturnType<typeof validateExternalImport>>): Promise<ExternalImportResult> {
+const alsVeraendertAblehnen = (entry: ExternalImportEntry): boolean => {
+  throw new ExternalImportError(`Quellvorgang ${entry.externalId} ist verändert; der importierte Stand bleibt unverändert.`);
+};
+
+/**
+ * Übernimmt ein geprüftes Paket in der Transaktion des Aufrufers. `trotzdemGleich` entscheidet über einen schon übernommenen
+ * Vorgang mit anderer Prüfsumme: Er gilt als vorhanden, oder die Funktion wirft den Grund.
+ */
+export async function importInTx(
+  tx: Tx,
+  { parsed, files }: Awaited<ReturnType<typeof validateExternalImport>>,
+  trotzdemGleich: (entry: ExternalImportEntry, alt: UebernommenerVorgang) => boolean = alsVeraendertAblehnen,
+): Promise<ExternalImportResult> {
   await lockSource(tx, parsed.source);
   await lockCash(tx);
   const company = await openBooks(tx);
@@ -159,7 +172,7 @@ export async function importInTx(tx: Tx, { parsed, files }: Awaited<ReturnType<t
     const hash = entryHash(parsed, entry);
     const old = known.get(`${entry.kind}:${entry.externalId}`);
     if (old) {
-      if (old.payloadHash !== hash) throw new ExternalImportError(`Quellvorgang ${entry.externalId} ist verändert; der importierte Stand bleibt unverändert.`);
+      if (old.payloadHash !== hash && !trotzdemGleich(entry, old)) alsVeraendertAblehnen(entry);
       result.duplicates++;
       result.items.push({ kind: entry.kind, externalId: entry.externalId, id: (old.voucherId ?? old.orderDocumentId ?? old.entryId)! });
       continue;

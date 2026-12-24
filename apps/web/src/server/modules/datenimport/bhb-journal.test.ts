@@ -149,7 +149,9 @@ describe.skipIf(!testDatabaseUrl)("BuchhaltungsButler: archivieren und buchen (P
     const { rc, ergebnis } = await bhb.bhbJournalVorschau(actor, parts, {});
     expect(rc.find((b) => b.externalId === "2025/7")).toMatchObject({ vorschlag: "drittland", fall: "eu", gebucht: true });
     expect(ergebnis).toMatchObject({ neu: 0, vorhanden: 7 });
-    await expect(bhb.bhbJournalVorschau(actor, parts, { "2025/7": "drittland" })).rejects.toThrow(/2025\/7 ist verändert/);
+    await expect(bhb.bhbJournalVorschau(actor, parts, { "2025/7": "drittland" })).rejects.toThrow(
+      /2025\/7 ist endgültig gebucht und weicht von diesem Export ab/,
+    );
   });
 
   it("Bauleistung im Inland: wählbar, in Kz 84/85 mit eigenem Schlüssel, und beim zweiten Lauf als gebucht erkannt", async () => {
