@@ -120,19 +120,22 @@ describe("Grund am gesperrten „Alle abrufen“ (#3863)", () => {
 });
 
 describe("Satz zu den Banken, die nach „Alle abrufen“ fehlen (#3863)", () => {
+  const fehlt = (ids: string[], connections: Verbindung[]) => nichtAbgerufen({ ids, seit: "2026-12-23T08:00:00.000Z" }, connections);
+
   it("nennt sie in der Reihenfolge der Zeilen", () => {
-    expect(nichtAbgerufen(["a"], [zweitbank, giro])).toBe("Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
-    expect(nichtAbgerufen(["a", "c"], [zweitbank, giro])).toBe("Zweitbank und Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+    expect(fehlt(["a"], [zweitbank, giro])).toBe("Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
+    expect(fehlt(["a", "c"], [zweitbank, giro])).toBe("Zweitbank und Testbank noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.");
   });
 
-  it("schweigt, wenn keine fehlt oder die fehlende inzwischen getrennt ist oder den Zugang abgelehnt hat", () => {
-    expect(nichtAbgerufen([], [zweitbank, giro])).toBeNull();
-    expect(nichtAbgerufen(["a"], [zweitbank])).toBeNull();
-    expect(nichtAbgerufen(["a"], [zweitbank, { ...giro, status: "fehler" }])).toBeNull();
+  it("schweigt, wenn keine fehlt oder die fehlende inzwischen getrennt oder abgerufen ist oder den Zugang abgelehnt hat", () => {
+    expect(fehlt([], [zweitbank, giro])).toBeNull();
+    expect(fehlt(["a"], [zweitbank])).toBeNull();
+    expect(fehlt(["a"], [zweitbank, { ...giro, lastSyncAt: "2026-12-23T08:00:01.000Z" }])).toBeNull();
+    expect(fehlt(["a"], [zweitbank, { ...giro, status: "fehler" }])).toBeNull();
   });
 
   it("unterscheidet zwei Banken mit demselben Namen an der Endung der IBAN", () => {
-    expect(nichtAbgerufen(["a", "b", "c"], [zweiterZugang, zweitbank, giro])).toBe(
+    expect(fehlt(["a", "b", "c"], [zweiterZugang, zweitbank, giro])).toBe(
       "Testbank …3001, Zweitbank und Testbank …2051 noch nicht abgerufen. Hole sie mit „Jetzt abrufen“.",
     );
   });
