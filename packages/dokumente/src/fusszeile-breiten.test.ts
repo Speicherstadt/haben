@@ -153,6 +153,9 @@ function zeilen(spalte: { woerter: Wort[] }): string[] {
   );
 }
 
+/** So viele Zeilen hat die höchste Spalte */
+const hoehe = (fuss: string[][]) => Math.max(...fuss.map((spalte) => spalte.length));
+
 describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", () => {
   describe.each(BELEGE)("%s", (_art, setzen) => {
     describe.each(FASSUNGEN)("%s", (_name, layout) => {
@@ -339,6 +342,32 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     expect(zeilen(fuss[2]!)).toContain("Umsatzsteuer-Identnummer: DE123456789");
   });
 
+  it("trennt eine Webadresse nicht, die in ihre Spalte passt", () => {
+    // Typst bricht Wörter mit „www.“ von sich aus um
+    const texte = [
+      "A1\nBIC: {bic}\nGeschäftsführung: Erika Mustermann\nWeb: www.mustermann-gartenbau.example\nKreditinstitut: {bank}",
+      "A2\nKreditinstitut: Sparkasse Musterstadt-Umland\n{strasse}",
+      "A3\nBitte immer die Rechnungsnummer angeben\nWeb: www.muster.example",
+      "A4\nTel.: {telefon}\nUmsatzsteuer-Identnummer: {ustid}\nBIC: {bic}\nBankverbindung: {iban}",
+    ];
+    const fuss = spalten(rechnung(undefined, optionen(texte, { font: "plex-serif" })), ["A1", "A2", "A3", "A4"]);
+    pruefeSatz(fuss);
+    expect(fuss[2]!.woerter.map((wort) => wort.text)).toContain("www.muster.example");
+  });
+
+  it("hält auch eine IBAN mitten in einer Zeile zusammen, wenn der Fuß dadurch nicht höher wird", () => {
+    const texte = [
+      "A1\nBank: {bank}\nKreditinstitut: {bank}",
+      "A2\nIBAN: {iban}\nBIC der Bank: {bic}",
+      "A3\nE-Mail: {email}\nBitte überweisen Sie auf folgendes Konto: {iban}",
+    ];
+    const fuss = spalten(rechnung(undefined, optionen(texte, { font: "libre-franklin" })), ["A1", "A2", "A3"]);
+    pruefeSatz(fuss);
+    expect(zeilen(fuss[1]!)).toContain(`IBAN: ${IBAN}`);
+    expect(zeilen(fuss[2]!).join("\n")).toContain(IBAN);
+    expect(hoehe(fuss.map(zeilen))).toBe(4);
+  });
+
   /** Zeilen je Spalte im Fuß einer GmbH mit den Standardspalten und den Registerangaben als vierter */
   const gmbhFuss = (seller: Seller, font: LetterheadOptions["font"]) => {
     const eigene = DEFAULT_FOOTER_COLUMNS.map((spalte) => spalte.replace("{firma}", "FIRMA"));
@@ -351,8 +380,6 @@ describe.skipIf(!hatPdftotext)("Fußzeile: Spalten nach Inhalt breit (#1649)", (
     pruefeSatz(fuss);
     return fuss.map(zeilen);
   };
-  const hoehe = (fuss: string[][]) => Math.max(...fuss.map((spalte) => spalte.length));
-
   it("macht den Fuß einer GmbH nicht höher als mit gleich breiten Spalten, auch neben einer langen E-Mail-Adresse", () => {
     const email = "buchhaltung@mustermann-gartenbau.example";
     const fuss = gmbhFuss({ ...gmbhSeller, email }, "plex-sans");
