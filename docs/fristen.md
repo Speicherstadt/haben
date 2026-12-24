@@ -55,7 +55,7 @@ Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldunge
 | Feld | Beispiel | Wirkung |
 | --- | --- | --- |
 | Erste Voranmeldung aus Haben | November 2026 | Frühere Voranmeldungen sind nicht fällig. Ein Quartal zählt, wenn sein letzter Monat nicht davor liegt, die Sondervorauszahlung, wenn sie zum Termin einer Voranmeldung ab diesem Monat fällig ist |
-| Erste Jahreserklärung aus Haben | 2025 | Erklärungen und E-Bilanz für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe. Vor dem Jahr, in dem das erste Wirtschaftsjahr endet (ab Gründungsdatum oder früherer erster Buchung), zählt nur die Umsatzsteuererklärung |
+| Erste Jahreserklärung aus Haben | 2025 | Erklärungen und E-Bilanz für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe. Mit Gründungsdatum zählt vor dem Jahr, in dem das erste Wirtschaftsjahr endet (ab Gründung oder früherer erster Buchung), nur die Umsatzsteuererklärung |
 
 - **Auch anderswo:** Beide Angaben gelten für Übersicht, E-Mail und Kalender-Abo, die erste Voranmeldung auch dafür, welchen Zeitraum **Umsatzsteuer** öffnet und ab welchem überfälligen Zeitraum die [Liquiditätsvorschau](liquiditaet.md) rechnet. Eine noch nicht fällige Zahlung für einen Zeitraum davor steht dort bis zum Tag ihrer Fälligkeit. Die Sondervorauszahlung steht dort unabhängig davon, die Nachzahlung der Umsatzsteuer für Vorjahre vor der Abgabe der Erklärung erst, wenn [keine Voranmeldung des Jahres fehlt](liquiditaet.md#nachzahlung-der-vorjahre).
 - **Sichtbar:** Die Seite **Fristen** nennt den eingestellten Beginn und verlinkt die Einstellung.
