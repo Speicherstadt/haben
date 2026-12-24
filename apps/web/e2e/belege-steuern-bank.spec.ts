@@ -1407,11 +1407,14 @@ test("Direkt buchen als sonstiger betrieblicher Ertrag mit 7 % (#2347)", async (
     .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
     .setInputFiles([{ name: "schulung.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
   await expect(page.getByText(/schulung\.csv: 1 neue Ums/)).toBeVisible({ timeout: 30_000 });
-  // Die Seite steht nach den Abschnitten davor auf einem anderen Konto
+  // Die Seite öffnet unter „Alle Konten“
   await page
     .getByRole("navigation", { name: "Konten" })
     .getByRole("link", { name: /^Girokonto/ })
     .click();
+  // Erst nach dem Wechsel: Sonst trifft der Klick den Umsatz noch unter „Alle Konten“, und nach dem Buchen zeigt das Panel einen anderen
+  await expect(page.getByRole("navigation", { name: "Konten" }).locator('[aria-current="page"]')).toContainText("Girokonto");
+  await warteAufSeite(page);
   const umsatz = page.getByRole("region", { name: "Umsätze", exact: true }).getByRole("link", { name: /Schulung nebenbei 2347/ });
   await umsatz.click();
   await expect(page).toHaveURL(/[?&]umsatz=[0-9a-f-]{36}/);
