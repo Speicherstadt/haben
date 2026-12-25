@@ -227,4 +227,15 @@ describe.skipIf(!testDatabaseUrl)("Lastschriftdatei pain.008 aus fälligen Rechn
     await expect(sql`update sepa_direct_debits set xml = '' where id = ${file!.id}`).rejects.toThrow();
     await expect(sql`delete from sepa_direct_debit_items`).rejects.toThrow();
   });
+
+  it("Stornierte Rechnung steht nicht mehr zum Einzug und kommt in keine Datei", async () => {
+    const contactId = await customer("Nordwerk Software GmbH");
+    const storniert = await invoice(contactId, await mandate(contactId, "KD-1042-01"), "2026-11-02");
+    const faellig = async () => (await bank.directDebitCandidates(today)).map((c) => c.invoiceId);
+    expect(await faellig()).toEqual([storniert.id]);
+    await invoices.cancelInvoice(actor, storniert.id, today);
+    expect(await faellig()).toEqual([]);
+    await expect(bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [storniert.id] }, now)).rejects.toThrow();
+    expect(await sql`select 1 from sepa_direct_debits`).toHaveLength(0);
+  });
 });

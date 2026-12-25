@@ -14,7 +14,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { findMandates, lastCollections, loadCompany, type Mandate } from "../stammdaten/index.ts";
-import { invoicePayments } from "../rechnungen/index.ts";
+import { cancelledIds, invoicePayments } from "../rechnungen/index.ts";
 import { BankError } from "./bank-error.ts";
 import { invoicesWithPendingDirectDebit } from "./lastschrift-abgleich.ts";
 
@@ -99,7 +99,7 @@ async function candidatesWithMandates(today: string, q: Db | Tx): Promise<Candid
       dueDate: schema.invoices.dueDate,
       buyer: schema.invoices.buyer,
       mandateId: schema.invoices.sepaMandateId,
-      cancelled: sql<boolean>`exists (select 1 from invoices s where s.kind = 'storno' and s.status = 'final' and s.corrects_id = ${schema.invoices.id})`,
+      cancelled: sql<boolean>`${schema.invoices.id} in (${cancelledIds})`,
     })
     .from(schema.invoices)
     .where(and(eq(schema.invoices.status, "final"), eq(schema.invoices.paymentMethod, "lastschrift")))
