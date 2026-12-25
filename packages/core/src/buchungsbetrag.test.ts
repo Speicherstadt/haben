@@ -22,9 +22,42 @@ describe("buchungsbetrag", () => {
     }
   });
 
-  it("nimmt bei § 13b die selbst geschuldete Steuer und die Vorsteuer daraus aus dem Betrag", () => {
-    const beleg = { ...totals, gross: totals.net };
-    expect(buchungsbetrag("SKR03", documentPosting(beleg, "software", "SKR03", "einzelunternehmen", "bank", true, undefined, 0, "eu"))).toBe(145_000);
+  // 1.000 € netto, 190 € selbst geschuldete Steuer: gezahlt wird netto, gleich wie viel davon als Vorsteuer abziehbar ist
+  it.each(["SKR03", "SKR04"] as const)("%s: § 13b und Erwerb zeigen den gezahlten Betrag, auch ohne vollen Vorsteuerabzug", (kontenrahmen) => {
+    const netto = computeInvoiceTotals([{ quantity: 1000, unitPrice: 100_000, taxRate: 1900 }]);
+    const beleg = { ...netto, gross: netto.net };
+    for (const art of ["eu", "ig_erwerb"] as const)
+      for (const [abzug, privat] of [
+        [true, 0],
+        [5000, 0],
+        [false, 0],
+        [true, 20],
+      ] as const) {
+        const lines = documentPosting(beleg, "software", kontenrahmen, "einzelunternehmen", "bank", abzug, undefined, privat, art);
+        expect(buchungsbetrag(kontenrahmen, lines), `${art}, Abzug ${abzug}, privat ${privat} %`).toBe(100_000);
+        expect(buchungsbetrag(kontenrahmen, gegenbuchung(lines))).toBe(100_000);
+      }
+  });
+
+  it("nimmt bei Ist nur dieselbe Steuer heraus, die von „nicht fällig“ auf fällig geht, je Satz", () => {
+    // 1.000 € zu 19 % und −200 € zu 7 %: 976 € brutto
+    const gemischt = computeInvoiceTotals([
+      { quantity: 1000, unitPrice: 100_000, taxRate: 1900 },
+      { quantity: 1000, unitPrice: -20_000, taxRate: 700 },
+    ]);
+    expect(buchungsbetrag("SKR03", invoicePaymentPosting(gemischt, gemischt.gross, "SKR03", "ist"))).toBe(97_600);
+  });
+
+  it.each([
+    ["SKR03", { bank: "1200", vorsteuer: "1576", ust: "1776", kapital: "0800", vorauszahlung: "1789" }],
+    ["SKR04", { bank: "1800", vorsteuer: "1406", ust: "3806", kapital: "2900", vorauszahlung: "3840" }],
+  ] as const)("%s: Eröffnung und Abschluss mit Steuerkonten auf beiden Seiten zählen voll", (kontenrahmen, k) => {
+    const soll = (account: string, debit: number) => ({ account, debit, credit: 0 });
+    const haben = (account: string, credit: number) => ({ account, debit: 0, credit });
+    const eroeffnung = [soll(k.bank, 1_000_000), soll(k.vorsteuer, 50_000), haben(k.ust, 80_000), haben(k.kapital, 970_000)];
+    expect(buchungsbetrag(kontenrahmen, eroeffnung)).toBe(1_050_000);
+    const abschluss = [soll(k.ust, 190_000), haben(k.vorsteuer, 40_000), haben(k.vorauszahlung, 150_000)];
+    expect(buchungsbetrag(kontenrahmen, abschluss)).toBe(190_000);
   });
 
   it("zählt eine Umbuchung nur zwischen Steuerkonten voll", () => {
