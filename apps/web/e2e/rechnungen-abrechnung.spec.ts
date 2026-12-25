@@ -894,18 +894,18 @@ test("Zahlungserinnerung vorbereiten lassen: am Kunden einschalten, freigeben, g
     await sql.end();
   }
   await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Ansehen und senden" }).click();
+  await page.locator(".banner", { hasText: "1 wartet auf deine Freigabe" }).getByRole("link", { name: "Ansehen" }).click();
   await expect(vorbereitet).toContainText("buchhaltung@kaiwerk.example");
   await expect(vorbereitet).toContainText("595,00");
   expect(await axeVerstoesse(page)).toEqual([]);
 
   await vorbereitet.getByRole("button", { name: "Eine Zahlungserinnerung senden" }).click();
-  await expect(page.getByRole("dialog")).toContainText("ohne Gebühr und Zinsen");
+  await expect(page.getByRole("dialog")).toContainText("buchhaltung@kaiwerk.example");
   await bestaetigen(page, "Senden");
   // Der Mailserver aus „Zugang einrichten“ ist nicht erreichbar: Die Erinnerung bleibt liegen, eine zweite entsteht nicht
   const gescheitert = page.getByRole("region", { name: "Nicht gesendet (1)" });
   await expect(gescheitert).toContainText("Kaiwerk Logistik GmbH");
-  await gescheitert.getByRole("button", { name: "Eine Zahlungserinnerung senden" }).click();
+  await gescheitert.getByRole("button", { name: "Eine Zahlungserinnerung erneut senden" }).click();
   await bestaetigen(page, "Senden");
   await expect(gescheitert).toBeVisible();
   await expect(page.getByText("Keine Zahlungserinnerung gesendet. 1 nicht gesendet.").first()).toBeVisible();
