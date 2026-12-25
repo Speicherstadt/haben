@@ -197,9 +197,11 @@ Regelmäßig heißt: Rechnungen in mindestens drei verschiedenen Kalendermonaten
 - Bei zwei Rechnungen im Jahr entscheidet der Tag: 20.07.2025, 15.01.2026 und 10.07.2026 sind regelmäßig, mit dem 05.07.2025 statt des 20.07. nicht.
 - Wer 2024 jeden Monat eine Rechnung bekam und danach nur noch eine am 20.11.2025, ist nicht mehr regelmäßig. 2026 steht er deshalb nicht als eingeschlafen in der Tabelle.
 
-Es zählen festgeschriebene Rechnungen, auch Abschlags- und Schlussrechnungen; Entwürfe, Stornos und Korrekturen zählen nicht. Eine stornierte Rechnung zählt ab dem Tag des Stornos nicht mehr; ein vergangener Zeitraum behält so seinen Status, außer eine Ersatzrechnung kommt später dazu. Eine [Ersatzrechnung](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) zählt mit dem Datum der ursprünglichen Rechnung.
+Es zählen festgeschriebene Rechnungen, auch Abschlags- und Schlussrechnungen; Entwürfe, Stornos und Korrekturen zählen nicht. Eine stornierte Rechnung zählt ab dem Tag des Stornos nicht mehr; ein vergangener Zeitraum behält so seinen Status, außer eine Ersatzrechnung kommt später dazu. Eine [Ersatzrechnung](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) zählt mit dem Datum der ursprünglichen Rechnung, oder mit ihrem eigenen, wenn es früher ist.
 
 Im Seitenkopf stellst du ein, nach wie vielen Monaten ohne Rechnung ein Kunde als eingeschlafen gilt; vorgegeben sind drei. Gerechnet wird bis heute, bei einem vergangenen Zeitraum bis zu seinem letzten Tag. Beispiel: Rechnungen am 15. Januar, 15. Februar und 15. März, dann keine mehr. Bis zum 15. Juni ist der Kunde nicht eingeschlafen, ab dem 16. Juni schon. Eingeschlafene Kunden stehen auch ohne Rechnung im Zeitraum in der Tabelle.
+
+Eine Rechnung mit künftigem Datum gehört sofort zum Umsatz ihres Zeitraums, für den Status zählt sie erst ab ihrem Tag. Hat der Kunde bis heute keine andere, zählt sie schon vorher: Wer im Juli nur eine Rechnung vom 20. Dezember hat, ist im laufenden Jahr neu, und das Datum der letzten Rechnung ist der 20. Dezember.
 
 Rechnungen aus dem [Archiv](umzug.md) einer früheren Software zählen hier nicht, außer übernommenen [offenen Posten](umzug.md#schritt-3-offene-posten-übernehmen). Nach einem Umzug kann ein alter Kunde deshalb zunächst als neu erscheinen.
 
