@@ -1,6 +1,6 @@
 {
-  "id": "4433229d-17cf-4d1f-8de6-49f97bbef7f9",
-  "prevId": "e8149e7f-3215-4e7e-8ade-7e78fefa151f",
+  "id": "9ed114e5-c6bb-4524-808f-a92aad42a92a",
+  "prevId": "e99bd513-fda8-4c53-9065-a068f9356346",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4495,6 +4495,101 @@
           "value": "\"bank_opening_balances\".\"kind\" in ('confirmed', 'set')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.bank_pending_transactions": {
+      "name": "bank_pending_transactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bank_account_id": {
+          "name": "bank_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_date": {
+          "name": "booking_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pending_counterparty_name": {
+          "name": "pending_counterparty_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "pending_counterparty_iban": {
+          "name": "pending_counterparty_iban",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pending_purpose": {
+          "name": "pending_purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bank_pending_transactions_account": {
+          "name": "bank_pending_transactions_account",
+          "columns": [
+            {
+              "expression": "bank_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "bank_pending_transactions_bank_account_id_bank_accounts_id_fk": {
+          "name": "bank_pending_transactions_bank_account_id_bank_accounts_id_fk",
+          "tableFrom": "bank_pending_transactions",
+          "columnsFrom": [
+            "bank_account_id"
+          ],
+          "tableTo": "bank_accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.bank_private_marks": {
@@ -24377,47 +24472,6 @@
           "value": "(\"quotes\".\"revision\" is null) = (\"quotes\".\"replaces_quote_id\" is null) and coalesce(\"quotes\".\"revision\" >= 2, true)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.recurring_document_dismissals": {
-      "name": "recurring_document_dismissals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "counterparty": {
-          "name": "counterparty",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "recurring_document_dismissals_counterparty_unique": {
-          "name": "recurring_document_dismissals_counterparty_unique",
-          "columns": [
-            "counterparty"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.recurring_documents": {

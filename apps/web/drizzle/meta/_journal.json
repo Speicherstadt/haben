@@ -4373,15 +4373,29 @@
     {
       "idx": 624,
       "version": "7",
-      "when": 1798238540853,
-      "tag": "0624_dauerbeleg_vorschlag",
+      "when": 1798238211842,
+      "tag": "0624_vorgemerkte_umsaetze",
       "breakpoints": true
     },
     {
       "idx": 625,
       "version": "7",
-      "when": 1798238547917,
-      "tag": "0625_dauerbeleg_vorschlag_trigger",
+      "when": 1798238223785,
+      "tag": "0625_vorgemerkte_umsaetze_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 626,
+      "version": "7",
+      "when": 1798241477295,
+      "tag": "0626_dauerbeleg_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 627,
+      "version": "7",
+      "when": 1798241484483,
+      "tag": "0627_dauerbeleg_vorschlag_trigger",
       "breakpoints": true
     }
   ]
