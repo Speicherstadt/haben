@@ -78,6 +78,7 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
     // Das Formular zeigt beim Ändern, was gewählt war, nicht noch einmal die Vorlage
     expect((await u.rechnungen.scheduleDraft(u.rechnung, jetzt))?.planned).toEqual({
       ...nachricht,
+      id: expect.any(String),
       subject: "Neuer Betreff",
       time: { date: "2026-05-13", hour: 14 },
       ansprechpartnerCopy: false,

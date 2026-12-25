@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
 import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx";
-import { focusScheduledMail, isOpen, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
+import { focusOpenMail, isOpen, OPEN_MAIL_ID, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
@@ -77,7 +77,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
             onDone={mailDone}
             onBack={() => {
               setMailing(null);
-              focusScheduledMail();
+              focusOpenMail();
             }}
             onCancelled={setMailNotice}
           />
@@ -182,7 +182,7 @@ function MailKarte({
         <SendMailForm kind="rechnung" art={invoice.documentType} id={invoice.id} onDone={onDone} onBack={onBack} />
       ) : isOpen(scheduledMail) ? null : (
         <div className="actions">
-          <button type="button" className={primaer ? "btn btn-primary" : "btn"} onClick={onSend}>
+          <button type="button" id={OPEN_MAIL_ID} className={primaer ? "btn btn-primary" : "btn"} onClick={onSend}>
             {versendet(data.mails) ? "Erneut senden" : `${titleOf(invoice)} senden`}
           </button>
         </div>

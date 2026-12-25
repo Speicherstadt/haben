@@ -9,7 +9,7 @@ import { QuoteChoices } from "../../../components/QuoteChoices.tsx";
 import { QuotePlan } from "../../../components/QuotePlan.tsx";
 import { QuoteStatus } from "../../../components/QuoteStatus.tsx";
 import { QuoteHead } from "./-angebot-kopf.tsx";
-import { focusScheduledMail, isOpen, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
+import { focusOpenMail, isOpen, OPEN_MAIL_ID, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -213,7 +213,15 @@ function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails
         </p>
       )}
       <NoticeBanner notice={mailNotice} />
-      {scheduledMail && !mailing && <ScheduledMailEntry kind="angebot" id={quote.id} scheduled={scheduledMail} onEdit={openForm} onCancelled={setMailNotice} />}
+      {scheduledMail && !mailing && (
+        <ScheduledMailEntry
+          kind="angebot"
+          id={quote.id}
+          scheduled={scheduledMail}
+          onEdit={quote.replacedBy ? undefined : openForm}
+          onCancelled={setMailNotice}
+        />
+      )}
       {quote.replacedBy ? (
         // Nur die jüngste Fassung geht hinaus (#1570); der Server sperrt den Versand ebenso
         <p className="small muted" style={{ margin: 0 }}>
@@ -231,12 +239,12 @@ function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails
           }}
           onBack={() => {
             setMailing(false);
-            focusScheduledMail();
+            focusOpenMail();
           }}
         />
       ) : isOpen(scheduledMail) ? null : (
         <div className="actions">
-          <button type="button" className="btn" onClick={openForm}>
+          <button type="button" id={OPEN_MAIL_ID} className="btn" onClick={openForm}>
             {mails.some((m) => m.ok) ? "Erneut senden" : "Angebot senden"}
           </button>
         </div>

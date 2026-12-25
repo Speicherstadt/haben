@@ -18,11 +18,14 @@ import { verkaufMiddleware } from "../middleware.ts";
 
 const target = z.object({ kind: z.enum(["rechnung", "mahnung", "angebot"]), id: z.uuid() });
 
+/** Der geplante Versand, den das Formular beim Öffnen zeigte (#4062) */
+const plannedId = z.uuid().nullable().default(null);
+
 /** Rechnung und Angebot kennen Zusatzanhänge zur Auswahl, die Mahnung nicht */
 const outgoing = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("rechnung"), id: z.uuid(), mail: invoiceMailSchema }),
+  z.object({ kind: z.literal("rechnung"), id: z.uuid(), mail: invoiceMailSchema, plannedId }),
   z.object({ kind: z.literal("mahnung"), id: z.uuid(), mail: outgoingMailSchema }),
-  z.object({ kind: z.literal("angebot"), id: z.uuid(), mail: invoiceMailSchema }),
+  z.object({ kind: z.literal("angebot"), id: z.uuid(), mail: invoiceMailSchema, plannedId }),
 ]);
 
 /** Planen lassen sich Rechnung und Angebot, keine Mahnung (#4062) */
@@ -51,9 +54,9 @@ export const sendDocumentMail = createServerFn({ method: "POST" })
   .handler(({ data, context }) => {
     nurAngebot(context.user.role, data.kind);
     return data.kind === "rechnung"
-      ? sendInvoiceMail(context.user.id, data.id, data.mail)
+      ? sendInvoiceMail(context.user.id, data.id, data.mail, data.plannedId)
       : data.kind === "angebot"
-        ? sendQuoteMail(context.user.id, data.id, data.mail)
+        ? sendQuoteMail(context.user.id, data.id, data.mail, data.plannedId)
         : sendDunningMail(context.user.id, data.id, data.mail);
   });
 
@@ -69,10 +72,10 @@ export const getScheduleDraft = createServerFn({ method: "GET" })
 /** Plant den Versand oder ändert den geplanten; `hour` ist die volle Stunde in Berliner Zeit */
 export const planDocumentMail = createServerFn({ method: "POST" })
   .middleware([verkaufMiddleware])
-  .validator(plannable.extend({ mail: invoiceMailSchema, date: z.iso.date(), hour: z.number().int().min(0).max(23) }))
-  .handler(async ({ data: { kind, id, mail, date, hour }, context }) => {
+  .validator(plannable.extend({ mail: invoiceMailSchema, plannedId, date: z.iso.date(), hour: z.number().int().min(0).max(23) }))
+  .handler(async ({ data: { kind, id, mail, ...time }, context }) => {
     nurAngebot(context.user.role, kind);
-    await planMail(context.user.id, { kind, id }, mail, { date, hour });
+    await planMail(context.user.id, { kind, id }, mail, time);
   });
 
 export const cancelPlannedMail = createServerFn({ method: "POST" })

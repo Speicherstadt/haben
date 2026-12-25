@@ -142,13 +142,14 @@ function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, sta
     if (prepared.error) return prepared.error;
     const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
     const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
+    const plannedId = state.schedule?.planned?.id ?? null;
     if (kind !== "mahnung" && sendTime) {
-      await plan({ data: { kind, id, mail: mitAnhaengen, ...sendTime } });
+      await plan({ data: { kind, id, mail: mitAnhaengen, plannedId, ...sendTime } });
       await onDone("Versand geplant.");
       return null;
     }
-    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen } });
-    if (!result.ok) return `Nicht gesendet: ${result.error}`;
+    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen, plannedId } });
+    if (!result.ok) return `${result.unresolved ? "Ungeklärt" : "Nicht gesendet"}: ${result.error}`;
     await onDone(`An ${state.to} gesendet.`);
     return null;
   }
@@ -158,13 +159,11 @@ function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, sta
     if (!check()) return;
     setBusy(true);
     setSubmitError(null);
-    try {
-      setSubmitError(await submit());
-    } catch (e) {
-      setSubmitError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    const problem = await submit().catch(errorMessage);
+    // Auch was scheitert, steht im Protokoll und kann den geplanten Versand geändert haben
+    if (problem) void state.router.invalidate();
+    setSubmitError(problem);
+    setBusy(false);
   }
 
   return { form, fehler, busy, error: submitError ?? state.loadError, onSubmit };

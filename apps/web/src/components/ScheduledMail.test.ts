@@ -51,6 +51,19 @@ describe("Geplanter Versand am Beleg (#4062)", () => {
     expect(entfallen).not.toContain("<button");
   });
 
+  it("lässt sich das Dokument nicht mehr senden, bleibt nur Verwerfen", () => {
+    const eintrag = createElement(ScheduledMailEntry, {
+      kind: "angebot",
+      id: "a",
+      scheduled: mail({ status: "unresolved", note: "Ungeklärt." }),
+      onEdit: undefined,
+      onCancelled: () => {},
+    });
+    const ersetzt = renderToStaticMarkup(eintrag);
+    expect(ersetzt).toContain(">Verwerfen</button>");
+    expect(ersetzt).not.toContain("Neu senden");
+  });
+
   it("ersetzt den Knopf zum Senden nur, solange etwas offen ist", () => {
     expect([mail(), mail({ status: "sending" }), mail({ status: "failed" }), mail({ status: "unresolved" })].every(isOpen)).toBe(true);
     expect(isOpen(mail({ status: "dropped" }))).toBe(false);

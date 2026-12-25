@@ -51,10 +51,11 @@ export function SendTimeFields({
 /** Solange einer geplant, unterwegs oder gescheitert ist, ersetzt sein Eintrag den Knopf zum Senden */
 export const isOpen = (scheduled: ScheduledMail | null): scheduled is ScheduledMail => scheduled !== null && scheduled.status !== "dropped";
 
-const EDIT_ID = "scheduled-mail-edit";
+/** Kennung des Knopfs, der das Versandformular öffnet: am geplanten Eintrag oder, ohne einen, darunter; es gibt immer nur einen */
+export const OPEN_MAIL_ID = "open-mail-form";
 
 /** Nach dem Schließen des Formulars kehrt der Fokus auf den Knopf zurück, der es geöffnet hat */
-export const focusScheduledMail = () => requestAnimationFrame(() => document.getElementById(EDIT_ID)?.focus());
+export const focusOpenMail = () => requestAnimationFrame(() => document.getElementById(OPEN_MAIL_ID)?.focus());
 
 /** Lädt den Stand nach, solange die geplante E-Mail gerade hinausgeht */
 function useReloadWhileSending(sending: boolean) {
@@ -102,7 +103,8 @@ export function ScheduledMailEntry({
   readOnly?: boolean;
   /** Erneut zu senden ist der nächste Schritt am Beleg */
   primary?: boolean;
-  onEdit: () => void;
+  /** Fehlt, wenn sich das Dokument nicht mehr senden lässt */
+  onEdit: (() => void) | undefined;
   onCancelled: (notice: Notice) => void;
 }) {
   const router = useRouter();
@@ -156,9 +158,11 @@ export function ScheduledMailEntry({
           <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(true)} aria-label={withdraw.label}>
             {withdraw.button}
           </button>
-          <button type="button" id={EDIT_ID} className={unsent && primary ? "btn btn-primary" : "btn"} disabled={busy} onClick={onEdit}>
-            {unsent ? "Neu senden" : "Ändern"}
-          </button>
+          {onEdit && (
+            <button type="button" id={OPEN_MAIL_ID} className={unsent && primary ? "btn btn-primary" : "btn"} disabled={busy} onClick={onEdit}>
+              {unsent ? "Neu senden" : "Ändern"}
+            </button>
+          )}
         </div>
       )}
       <ConfirmDialog

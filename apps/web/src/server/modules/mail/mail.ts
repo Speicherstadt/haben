@@ -5,13 +5,14 @@ import { markenversand, type MarkenAbsender } from "../stammdaten/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { env } from "../../env.ts";
 import { errorCause, logFailure } from "./error-cause.ts";
-import { MailError } from "./errors.ts";
+import { MailError, MailUnresolvedError } from "./errors.ts";
 import { loadReminderSettings, systemRecipient } from "./owner.ts";
 import { loadMailSettings } from "./settings.ts";
 import { ablegen, CHECK_INSTANCE, zusammensetzen } from "./ablage.ts";
 import { type Sender, type OutgoingMail, transportFor } from "./transport.ts";
+import { mayHaveArrived } from "./unresolved.ts";
 
-export { MailError } from "./errors.ts";
+export { MailError, MailUnresolvedError } from "./errors.ts";
 export {
   deleteMailSettings,
   loadMailSettings,
@@ -80,7 +81,9 @@ export function mitAbsender<S extends Pick<Sender, "fromAddress" | "fromName" | 
   };
 }
 
-type Versand = { error: string | null; sentFolder: string | null; sentFolderError: string | null };
+type Versand = { error: string | null; unresolved: boolean; sentFolder: string | null; sentFolderError: string | null };
+
+const MAYBE_ACCEPTED = "Der Mailserver kann die E-Mail trotzdem schon angenommen haben.";
 
 /** Eine Antwort des SMTP-Servers kann Teile eines Zugangs aus der Umgebung enthalten. Sie käme in Protokoll und Oberfläche. */
 function sendError(settings: Sender, error: unknown): string {
@@ -104,14 +107,16 @@ async function versenden(settings: Sender, mail: OutgoingMail): Promise<Versand>
   try {
     if (!ablage) {
       await transportFor(settings).sendMail(mail);
-      return { error: null, sentFolder: null, sentFolderError: null };
+      return { error: null, unresolved: false, sentFolder: null, sentFolderError: null };
     }
     const { raw, envelope } = await zusammensetzen(mail);
     await transportFor(settings).sendMail({ ...mail, raw, envelope });
     const sentFolderError = await ablegen(settings, raw);
-    return { error: null, sentFolder: sentFolderError ? null : settings.sentFolder, sentFolderError };
+    return { error: null, unresolved: false, sentFolder: sentFolderError ? null : settings.sentFolder, sentFolderError };
   } catch (e) {
-    return { error: sendError(settings, e), sentFolder: null, sentFolderError: null };
+    const unresolved = mayHaveArrived(e);
+    const error = sendError(settings, e);
+    return { error: unresolved ? `${error.replace(/[.\s]*$/, ".")} ${MAYBE_ACCEPTED}` : error, unresolved, sentFolder: null, sentFolderError: null };
   }
 }
 
@@ -130,28 +135,12 @@ async function senderFor(message: Message): Promise<Sender | null> {
   return { system, transport: "smtp", fromAddress, fromName: "Haben", replyTo: "" };
 }
 
-/** Sendet und protokolliert; Fehler des Servers kommen als Ergebnis zurück, nicht als Ausnahme, ebenso eine gescheiterte Ablage */
-export async function send(actor: string, message: Message): Promise<{ ok: boolean; error: string | null; sentFolderError: string | null }> {
-  const settings = await senderFor(message);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
-  // Nur lesen: loadCompany legt die Zeile an und schriebe so beim Versand ins Änderungsprotokoll
-  const [company] = await db.select({ name: schema.company.name }).from(schema.company).where(eq(schema.company.id, 1));
-  const { error, sentFolder, sentFolderError } = await versenden(settings, {
-    from: { name: senderName(settings.fromName, company?.name ?? ""), address: settings.fromAddress },
-    to: message.to,
-    ...(message.cc ? { cc: message.cc } : {}),
-    ...(message.bcc ? { bcc: message.bcc } : {}),
-    ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
-    subject: message.subject,
-    text: message.text,
-    html: message.html,
-    ...(message.attachments ? { attachments: message.attachments } : {}),
-  });
+async function protokollieren(actor: string, message: Message, transport: Sender["transport"], { error, sentFolder, sentFolderError }: Versand) {
   await withActor(actor, async (tx) => {
     if (error === null && message.kind === "rechnung" && message.invoiceId) await melden(tx, "rechnung.versendet", message.invoiceId);
     await tx.insert(schema.mailLog).values({
       kind: message.kind,
-      transport: settings.transport,
+      transport,
       recipient: message.to,
       subject: message.subject,
       ok: error === null,
@@ -167,7 +156,38 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
       attachments: (message.attachments ?? []).map((a) => a.filename),
     });
   });
-  return { ok: error === null, error, sentFolderError };
+}
+
+/**
+ * Sendet und protokolliert; Fehler des Servers kommen als Ergebnis zurück, nicht als Ausnahme, ebenso eine gescheiterte Ablage.
+ * `unresolved` heißt: nicht bestätigt, aber vielleicht trotzdem hinausgegangen. Scheitert erst das Protokoll, wirft es eine
+ * `MailUnresolvedError`; bei jeder anderen Ausnahme ging nichts hinaus.
+ */
+export async function send(actor: string, message: Message): Promise<{ ok: boolean; error: string | null; unresolved?: true; sentFolderError: string | null }> {
+  const settings = await senderFor(message);
+  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
+  // Nur lesen: loadCompany legt die Zeile an und schriebe so beim Versand ins Änderungsprotokoll
+  const [company] = await db.select({ name: schema.company.name }).from(schema.company).where(eq(schema.company.id, 1));
+  const versand = await versenden(settings, {
+    from: { name: senderName(settings.fromName, company?.name ?? ""), address: settings.fromAddress },
+    to: message.to,
+    ...(message.cc ? { cc: message.cc } : {}),
+    ...(message.bcc ? { bcc: message.bcc } : {}),
+    ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    ...(message.attachments ? { attachments: message.attachments } : {}),
+  });
+  const { error, unresolved, sentFolderError } = versand;
+  await protokollieren(actor, message, settings.transport, versand).catch((cause: unknown) => {
+    if (error !== null && !unresolved) throw cause;
+    logFailure("E-Mail-Protokoll", errorCause(cause));
+    throw new MailUnresolvedError(
+      "Die E-Mail ist wahrscheinlich hinausgegangen, aber Haben konnte sie nicht ins Protokoll eintragen. Die Ursache steht im Server-Log.",
+    );
+  });
+  return { ok: error === null, error, ...(unresolved ? { unresolved } : {}), sentFolderError };
 }
 
 export const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

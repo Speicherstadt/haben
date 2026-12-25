@@ -153,9 +153,9 @@ export async function assertMailable({ kind, id }: MailDocument, attachmentIds: 
   await (kind === "rechnung" ? attachmentsForMail(id, attachmentIds) : quoteAttachmentsForMail(id, attachmentIds));
 }
 
-/** Versand von Hand; einen geplanten Versand derselben Rechnung löst er ab (#4062) */
-export const sendInvoiceMail = (actor: string, invoiceId: string, input: InvoiceMail) =>
-  sendByHand(actor, { kind: "rechnung", id: invoiceId }, () => deliverInvoiceMail(actor, invoiceId, input));
+/** Versand von Hand; einen geplanten Versand derselben Rechnung löst er ab (#4062). `plannedId`: der, den das Formular zeigte */
+export const sendInvoiceMail = (actor: string, invoiceId: string, input: InvoiceMail, plannedId: string | null = null) =>
+  sendByHand(actor, { kind: "rechnung", id: invoiceId }, plannedId, () => deliverInvoiceMail(actor, invoiceId, input));
 
 /** Versand mit PDF (und bei XRechnung XML) und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
 export async function deliverInvoiceMail(actor: string, invoiceId: string, input: InvoiceMail) {
@@ -301,9 +301,9 @@ export async function quoteMailDraft(quoteId: string, senderName = "") {
   };
 }
 
-/** Versand von Hand; einen geplanten Versand desselben Angebots löst er ab (#4062) */
-export const sendQuoteMail = (actor: string, quoteId: string, input: InvoiceMail) =>
-  sendByHand(actor, { kind: "angebot", id: quoteId }, () => deliverQuoteMail(actor, quoteId, input));
+/** Versand von Hand; einen geplanten Versand desselben Angebots löst er ab (#4062). `plannedId`: der, den das Formular zeigte */
+export const sendQuoteMail = (actor: string, quoteId: string, input: InvoiceMail, plannedId: string | null = null) =>
+  sendByHand(actor, { kind: "angebot", id: quoteId }, plannedId, () => deliverQuoteMail(actor, quoteId, input));
 
 /** Versand mit dem PDF und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
 export async function deliverQuoteMail(actor: string, quoteId: string, input: InvoiceMail) {

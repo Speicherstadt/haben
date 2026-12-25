@@ -42,6 +42,32 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand: Ausfälle und Überschneid
     expect(u.sent.map((s) => s.subject).sort()).toEqual(["Ihre Rechnung", "Von Hand"]);
   });
 
+  it("während ein Lauf sendet storniert und gerade von Hand gesendet, trägt der Lauf den zweiten nicht als entfallen ein", async () => {
+    const zuerst = await angebot();
+    await planen(zuerst);
+    await planen(u.rechnung, { date: "2026-05-20", hour: 14 });
+    let weiter = () => {};
+    let versand: Promise<unknown> | undefined;
+    u.beimSenden = async () => {
+      await u.rechnungen.cancelInvoice(actor, u.rechnung.id, "2026-05-12");
+      const begonnen = new Promise<void>((begonnen) => {
+        u.beimSenden = () => {
+          begonnen();
+          return new Promise<void>((resolve) => {
+            weiter = resolve;
+          });
+        };
+      });
+      versand = vonHand();
+      await begonnen;
+    };
+    expect(await lauf()).toEqual({ sent: 1, dropped: 0, errors: [] });
+    expect(await stand()).toMatchObject({ status: "sending" });
+    weiter();
+    await versand;
+    expect(await stand()).toMatchObject({ status: "dropped", note: "Schon vorher gesendet." });
+  });
+
   it("von Hand gesendet, aber das Protokoll scheitert: Der Termin sendet nicht noch einmal, und Haben meldet den Versand als ungeklärt", async () => {
     await planen();
     await protokollScheitert();

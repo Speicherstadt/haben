@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MailError } from "../errors.ts";
+import { MailError, MailUnresolvedError } from "../errors.ts";
 import type { OutgoingMail } from "../transport.ts";
 import { createGraphTransport } from "./send.ts";
 
@@ -106,6 +106,16 @@ describe("Versand über Microsoft Graph (gemocktes fetch)", () => {
     const server = setup([failure(500, "InternalServerError"), accepted()]);
     expect(await reason(server.transport.sendMail(mail))).toContain("HTTP 500");
     expect(server.calls).toHaveLength(1);
+  });
+
+  it("meldet nach einem Netzfehler oder einem anderen 5xx den Ausgang als ungeklärt, nach einer Ablehnung nicht", async () => {
+    const error = (response: Response | Error) =>
+      setup([response, response, response])
+        .transport.sendMail(mail)
+        .catch((e: unknown) => e);
+    expect(await error(new Error("The operation was aborted due to timeout"))).toBeInstanceOf(MailUnresolvedError);
+    expect(await error(failure(500, "InternalServerError"))).toBeInstanceOf(MailUnresolvedError);
+    for (const status of [400, 403, 429, 503]) expect(await error(failure(status, "Abgelehnt"))).not.toBeInstanceOf(MailUnresolvedError);
   });
 
   it.each([

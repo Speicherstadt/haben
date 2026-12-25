@@ -2,8 +2,7 @@ import { type Bundesland, berlinDateHour, sendTimeLabel, suggestedSendTime } fro
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { UserError } from "../../errors.ts";
-import { MailError } from "../mail/index.ts";
+import { MailError, MailUnresolvedError } from "../mail/index.ts";
 import { replacedByNumber } from "./quote-revision.ts";
 
 /*
@@ -29,21 +28,28 @@ export const documentOf = (row: Pick<Row, "invoiceId" | "quoteId">): MailDocumen
 /** Nicht hinausgegangen oder ungeklärt: steht unter „Zu erledigen“ und lässt sich neu senden oder verwerfen */
 const UNSENT = ["failed", "unresolved"] as const;
 /** Wartet auf den Termin oder auf den Nutzer, niemand sendet gerade */
-export const WAITING = ["planned", ...UNSENT] as const;
+const WAITING = ["planned", ...UNSENT] as const;
 const OPEN = [...WAITING, "sending"] as const;
+/** Sicher nicht hinausgegangen: Ist das Dokument überholt, ist nichts mehr zu tun. Ein ungeklärter Versand bleibt dagegen ungeklärt */
+export const DROPPABLE: Row["status"][] = ["planned", "failed"];
 
 /** Der Mailserver kann die Nachricht schon haben; Haben sendet sie deshalb nicht von selbst noch einmal */
 export const UNRESOLVED_NOTE = "Der Versand wurde unterbrochen. Ob die E-Mail hinausging, ist ungeklärt; frag nach, bevor du sie noch einmal sendest.";
 const SENDING = "Die geplante E-Mail wird gerade gesendet. Lade die Seite gleich neu.";
+const OUTDATED = "Die geplante E-Mail ist schon gesendet, abgebrochen oder entfallen. Lade die Seite neu, bevor du noch einmal sendest.";
 
-/** Der offene Eintrag des Dokuments, gesperrt bis zum Ende der Transaktion; wirft, wenn ihn gerade jemand sendet */
-export async function lockOpen(tx: Tx, doc: MailDocument): Promise<Row | null> {
+/**
+ * Der offene Eintrag des Dokuments, gesperrt bis zum Ende der Transaktion; wirft, wenn ihn gerade jemand sendet. `plannedId` nennt den,
+ * den das Formular beim Öffnen zeigte: Ging er inzwischen hinaus, schickte es sonst eine zweite E-Mail.
+ */
+export async function lockOpen(tx: Tx, doc: MailDocument, plannedId: string | null = null): Promise<Row | null> {
   const [row] = await tx
     .select()
     .from(mails)
     .where(and(eq(column(doc), doc.id), inArray(mails.status, [...OPEN])))
     .for("update");
   if (row?.status === "sending") throw new MailError(SENDING);
+  if (plannedId && row?.id !== plannedId) throw new MailError(OUTDATED);
   return row ?? null;
 }
 
@@ -77,7 +83,7 @@ export async function scheduledMailOf(doc: MailDocument, now = new Date()) {
     .orderBy(desc(mails.createdAt))
     .limit(1);
   if (!row || row.status === "sent" || row.status === "cancelled") return null;
-  const reason = row.status === "sending" || row.status === "dropped" ? null : await dropReason(doc);
+  const reason = DROPPABLE.includes(row.status) ? await dropReason(doc) : null;
   return {
     status: reason ? ("dropped" as const) : row.status,
     note: reason ?? row.note,
@@ -104,6 +110,7 @@ export async function scheduleDraft(doc: MailDocument, now = new Date()) {
   return {
     suggestion,
     planned: {
+      id: row.id,
       // Nach einem gescheiterten Versand wählt das Formular keinen Termin vor: Wer neu sendet, meint meist sofort
       time: row.status === "planned" ? berlinDateHour(row.sendAt) : null,
       to: row.recipient,
@@ -137,22 +144,27 @@ export async function settle(actor: string, id: string, status: Row["status"], n
 
 /**
  * Versand von Hand: übernimmt zuerst einen geplanten, damit nicht beide senden. Gelingt der Versand, entfällt der geplante mit einem
- * Vermerk, eine Meldung über einen gescheiterten ist erledigt. Lehnt Haben oder der Mailserver ab, steht der Eintrag wieder da wie
- * zuvor; bei jedem anderen Fehler kann die E-Mail schon hinaus sein.
+ * Vermerk, eine Meldung über einen gescheiterten ist erledigt. Ging sicher nichts hinaus, steht der Eintrag wieder da wie zuvor.
  */
-export async function sendByHand<T extends { ok: boolean }>(actor: string, doc: MailDocument, deliver: () => Promise<T>): Promise<T> {
+export async function sendByHand<T extends { ok: boolean; unresolved?: true }>(
+  actor: string,
+  doc: MailDocument,
+  plannedId: string | null,
+  deliver: () => Promise<T>,
+): Promise<T> {
   const held = await withActor(actor, async (tx) => {
-    const row = await lockOpen(tx, doc);
+    const row = await lockOpen(tx, doc, plannedId);
     if (row) await tx.update(mails).set({ status: "sending", note: null, updatedAt: new Date() }).where(eq(mails.id, row.id));
     return row;
   });
   if (!held) return deliver();
-  const restore = () => settle(actor, held.id, held.status, held.note);
+  const notSent = (unresolved: boolean) =>
+    unresolved ? settle(actor, held.id, "unresolved", UNRESOLVED_NOTE) : settle(actor, held.id, held.status, held.note);
   const result = await deliver().catch(async (error: unknown) => {
-    await (error instanceof UserError ? restore() : settle(actor, held.id, "unresolved", UNRESOLVED_NOTE));
+    await notSent(error instanceof MailUnresolvedError);
     throw error;
   });
-  if (!result.ok) await restore();
+  if (!result.ok) await notSent(result.unresolved === true);
   else if (held.status === "planned") await settle(actor, held.id, "dropped", "Schon vorher gesendet.");
   else await settle(actor, held.id, "cancelled", null);
   return result;

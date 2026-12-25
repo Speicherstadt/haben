@@ -3,9 +3,9 @@ import { and, eq, inArray, lt, lte, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { MailError } from "../mail/index.ts";
+import { errorCause, logFailure, MailError, MailUnresolvedError } from "../mail/index.ts";
 import { assertMailable, deliverInvoiceMail, deliverQuoteMail, type InvoiceMail, invoiceMailSchema } from "./invoice-mail.ts";
-import { documentColumns, documentOf, dropReason, lockOpen, type MailDocument, settle, UNRESOLVED_NOTE, WAITING } from "./scheduled-mail.ts";
+import { documentColumns, documentOf, DROPPABLE, dropReason, lockOpen, type MailDocument, settle, UNRESOLVED_NOTE } from "./scheduled-mail.ts";
 
 /* Versand planen und zum Termin senden (#4062). Der Stand je Dokument steht in scheduled-mail.ts. */
 
@@ -18,13 +18,14 @@ const CATCH_UP_MS = 24 * 3_600_000;
 const INTERRUPTED_MS = 15 * 60_000;
 
 const TOO_LATE = "Haben ist zum Termin nicht gelaufen, und der ist mehr als einen Tag vorbei.";
+const NOT_COMPOSED = "Haben konnte die E-Mail nicht zusammenstellen. Die Ursache steht im Server-Log.";
 
 /** Plant den Versand oder ändert den geplanten. Geprüft wird jetzt alles, was sonst erst zum Termin auffiele */
 export async function planMail(
   actor: string,
   doc: MailDocument,
   input: InvoiceMail,
-  { date, hour }: { date: string; hour: number },
+  { date, hour, plannedId = null }: { date: string; hour: number; plannedId?: string | null },
   now = new Date(),
 ): Promise<void> {
   const mail = invoiceMailSchema.parse(input);
@@ -46,7 +47,7 @@ export async function planMail(
   await withActor(actor, async (tx) => {
     // Zwei gleichzeitige Klicks legen so nacheinander an und ändern, statt am eindeutigen Index zu scheitern
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`haben:scheduled-mail:${doc.id}`}, 0))`);
-    const open = await lockOpen(tx, doc);
+    const open = await lockOpen(tx, doc, plannedId);
     if (open) await tx.update(mails).set(values).where(eq(mails.id, open.id));
     else await tx.insert(mails).values({ ...values, ...documentColumns(doc) });
   });
@@ -80,7 +81,7 @@ async function drop(entry: typeof mails.$inferSelect, now: Date): Promise<boolea
   return dropped.length > 0;
 }
 
-/** Lehnen Mailserver oder Anwendung ab, steht der Grund am Eintrag. Jeder andere Fehler steht im Log, und der Versand gilt als ungeklärt */
+/** Ging sicher nichts hinaus, steht der Grund am Eintrag; sonst gilt der Versand als ungeklärt */
 async function deliver(row: typeof mails.$inferSelect): Promise<Outcome> {
   const doc = documentOf(row);
   const mail = {
@@ -93,12 +94,14 @@ async function deliver(row: typeof mails.$inferSelect): Promise<Outcome> {
   };
   try {
     const send = doc.kind === "rechnung" ? deliverInvoiceMail : deliverQuoteMail;
-    const { ok, error } = await send(SCHEDULED_MAIL_ACTOR, doc.id, mail);
+    const { ok, error, unresolved } = await send(SCHEDULED_MAIL_ACTOR, doc.id, mail);
+    if (unresolved) return { status: "unresolved", note: UNRESOLVED_NOTE };
     return ok ? { status: "sent", note: null } : { status: "failed", note: error || "Der Mailserver hat die E-Mail nicht angenommen." };
   } catch (error) {
+    if (error instanceof MailUnresolvedError) return { status: "unresolved", note: UNRESOLVED_NOTE };
     if (error instanceof UserError) return { status: "failed", note: error.message };
-    console.error("Geplanter Versand", error);
-    return { status: "unresolved", note: UNRESOLVED_NOTE };
+    logFailure(`Geplanter Versand ${row.id}`, errorCause(error));
+    return { status: "failed", note: NOT_COMPOSED };
   }
 }
 
@@ -110,9 +113,12 @@ async function handle(row: typeof mails.$inferSelect, now: Date): Promise<Outcom
   return deliver(row);
 }
 
+const failure = (id: string, status: "failed" | "unresolved") => `Geplanter Versand ${id}: ${status === "failed" ? "nicht gesendet" : "ungeklärt"}`;
+
 /**
  * Sendet fällige E-Mails und trägt ein, was entfällt. Überholte Dokumente entfallen schon vor ihrem Termin, damit der Vermerk nicht
  * davon abhängt, ob jemand das Dokument öffnet. Was scheitert, wiederholt Haben nicht: Der Mailserver kann die Nachricht schon haben.
+ * `errors` steht im Server-Log und nennt deshalb nur den Ausgang; der Grund mit der Antwort des Mailservers steht am Dokument.
  */
 export async function runDueScheduledMails(now = new Date()): Promise<{ sent: number; dropped: number; errors: string[] }> {
   const interrupted = await withActor(SCHEDULED_MAIL_ACTOR, (tx) =>
@@ -122,12 +128,8 @@ export async function runDueScheduledMails(now = new Date()): Promise<{ sent: nu
       .where(and(eq(mails.status, "sending"), lt(mails.updatedAt, new Date(now.getTime() - INTERRUPTED_MS))))
       .returning({ id: mails.id }),
   );
-  const open = await db
-    .select()
-    .from(mails)
-    .where(inArray(mails.status, [...WAITING]))
-    .orderBy(mails.sendAt, mails.createdAt);
-  const result = { sent: 0, dropped: 0, errors: interrupted.map(({ id }) => `Geplanter Versand ${id}: ${UNRESOLVED_NOTE}`) };
+  const open = await db.select().from(mails).where(inArray(mails.status, DROPPABLE)).orderBy(mails.sendAt, mails.createdAt);
+  const result = { sent: 0, dropped: 0, errors: interrupted.map(({ id }) => failure(id, "unresolved")) };
   for (const entry of open) {
     // Was scheiterte oder noch nicht fällig ist, entfällt höchstens; übernommen und gesendet wird nur, was fällig ist
     if (entry.status !== "planned" || entry.sendAt > now) {
@@ -139,7 +141,7 @@ export async function runDueScheduledMails(now = new Date()): Promise<{ sent: nu
     const { status, note } = await handle(row, now);
     await settle(SCHEDULED_MAIL_ACTOR, row.id, status, note, now);
     if (status === "sent" || status === "dropped") result[status]++;
-    else result.errors.push(`Geplanter Versand ${row.id}: ${note}`);
+    else result.errors.push(failure(row.id, status));
   }
   return result;
 }
