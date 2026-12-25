@@ -92,6 +92,13 @@ function waehrungVon(element: DocumentElement, waehrungen: Waehrungen): string |
   return code === undefined || code.length > 3 ? undefined : waehrungszeichen(code);
 }
 
+/** Erst die Teile kürzen: Ein Ausschnitt aus dem ganzen Pfad hielte unter Bun je Zeile die volle Länge im Speicher */
+const gekuerzterPfad = (teile: string[]): string =>
+  teile
+    .map((teil) => teil.slice(0, MAX_NAME))
+    .join(" › ")
+    .slice(0, MAX_NAME);
+
 /** Zeilen eines Elements ohne Kinder: sein Wert und seine Attribute. `pfad` benennt, was keine Nummer hat */
 function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrungen): ERechnungZeile[] {
   const waehrung = waehrungVon(element, waehrungen);
@@ -99,7 +106,7 @@ function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrun
   const steuerschema = element.name === "ID" && pfad.at(-1) === "TaxScheme";
   const typ = element.name === "TypeCode" || element.name === "DocumentTypeCode";
   const artName = steuerschema || (typ && element.value === "VAT") ? "Steuerart" : typ ? "Art der Unterlage" : undefined;
-  const name = (element.term && btName(element.term)) || artName || [...pfad, element.name].join(" › ").slice(0, MAX_NAME);
+  const name = (element.term && btName(element.term)) || artName || gekuerzterPfad([...pfad, element.name]);
   const zeilen: ERechnungZeile[] = [];
   const zusatz: string[] = waehrung ? [waehrung] : [];
   for (const [attribut, wert] of Object.entries(element.attributes)) {

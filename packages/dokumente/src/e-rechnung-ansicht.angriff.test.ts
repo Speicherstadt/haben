@@ -32,6 +32,19 @@ describe("Angriff: E-Rechnung legt die Ansicht lahm", () => {
     expect(ansehen(xml).groesse).toBeLessThan(2_000_000);
   });
 
+  it("ein Elementname in Megabyte-Länge belegt nicht je Zeile Speicher", () => {
+    const name = "n".repeat(100_000);
+    const dokument = readEInvoiceDocument(rechnung(`<${name}>${"<a>1</a>".repeat(6000)}</${name}>`));
+    const belegt = () => {
+      (globalThis as { Bun?: { gc: (sofort: boolean) => void } }).Bun?.gc(true);
+      return process.memoryUsage().heapUsed;
+    };
+    const vorher = belegt();
+    const ansicht = eRechnungAnsicht(dokument);
+    expect(belegt() - vorher).toBeLessThan(200_000_000);
+    expect(ansicht.gekuerzt).toBe(true);
+  }, 60_000);
+
   it("ein langer Währungscode wird nicht hinter jedem Betrag wiederholt", () => {
     const xml = rechnung(`<InvoiceCurrencyCode>${"x".repeat(10_000)}</InvoiceCurrencyCode>${summen("<GrandTotalAmount>1</GrandTotalAmount>".repeat(2000))}`);
     expect(xml.length).toBeLessThan(100_000);
