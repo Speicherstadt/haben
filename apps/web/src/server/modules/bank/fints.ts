@@ -10,7 +10,7 @@ import { fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, imDialog, mitTan, vorgangMerken } from "./fints-vorgang.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
-import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, nichtMehrAbgerufen } from "./konto-uebernahme.ts";
+import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, nichtMehrAbgerufen, verbindungenSperren } from "./konto-uebernahme.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
@@ -193,8 +193,8 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
   const bankName = (info.bpd?.bankName || `Bank ${v.zugang.blz}`).slice(0, 100);
   const neu: string[] = [];
   const { id, accounts, beenden, abgewaehlt } = await withActor(v.actor, async (tx) => {
-    // Gesperrt vor dem ersten Schreiben: Ein neues Konto nimmt die Hash-Kette, auf die sonst ein endender Abruf mit der Zeile wartet
-    const alle = await tx.select().from(schema.fintsConnections).orderBy(schema.fintsConnections.id).for("update");
+    await verbindungenSperren(tx);
+    const alle = await tx.select().from(schema.fintsConnections);
     const accounts: BankConnectionAccount[] = [];
     for (const konto of gewaehlt) {
       const iban = ibanVon(konto);

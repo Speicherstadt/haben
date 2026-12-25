@@ -4,6 +4,7 @@ import { type FintsTestbank, startFintsTestbank } from "@haben/import/fints-test
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import { abrufLaeuft } from "./abruf-sperre.ts";
 import { verbindenMitAllen } from "./test-eb-wahl.ts";
 
@@ -43,6 +44,8 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
   let fintsBank: FintsTestbank;
   const eb = tor();
   const vivid = tor();
+  /** Konten, die Enable Banking und Vivid melden */
+  const ibans = { eb: [IBAN_EB, IBAN_EB_2], vivid: [IBAN_VIVID] };
 
   const ebFetch = (async (input: RequestInfo | URL) => {
     const { pathname } = new URL(String(input));
@@ -58,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
         currency: "EUR",
       });
       const access = { valid_until: new Date(Date.now() + 80 * 86_400_000).toISOString() };
-      return json({ session_id: "sess-1", access, accounts: [konto(1, IBAN_EB), konto(2, IBAN_EB_2)] });
+      return json({ session_id: "sess-1", access, accounts: ibans.eb.map((iban, i) => konto(i + 1, iban)) });
     }
     if (pathname.endsWith("/balances")) return json({ balances: [] });
     await eb.durch();
@@ -69,7 +72,13 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
     ping: async () => {},
     accounts: async () => {
       await vivid.durch();
-      return [{ id: "v1", name: "Hauptkonto", currency: "EUR", state: "active", account_details: [{ iban: IBAN_VIVID, bic: null, type: "local" }] }];
+      return ibans.vivid.map((iban, i) => ({
+        id: `v${i + 1}`,
+        name: "Hauptkonto",
+        currency: "EUR",
+        state: "active",
+        account_details: [{ iban, bic: null, type: "local" }],
+      }));
     },
     transactions: async () => [],
   };
@@ -78,10 +87,15 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
   const laeufe = async (id: string) => (await sql`select ausloeser from abruf_laeufe where verbindung_id = ${id} order by ausloeser`).map((l) => l.ausloeser);
   const anmeldungen = () => fintsBank.zustand.anfragen.filter((a) => a.segmente.includes("HKIDN")).length;
 
-  async function mitEnableBanking(uids?: string[]) {
+  /** Anmeldung bei Enable Banking bis zur Rückleitung der Bank */
+  async function rueckleitungEb() {
     await bank.startConnection(ACTOR, { aspspName: "Beispielbank", country: "DE", psuType: "business" });
     const { state } = await eineZeile(sql`select state from bank_connections`);
-    const rueckleitung = await bank.completeConnection(ACTOR, { state, code: "code-1" });
+    return () => bank.completeConnection(ACTOR, { state, code: "code-1" });
+  }
+
+  async function mitEnableBanking(uids?: string[]) {
+    const rueckleitung = await (await rueckleitungEb())();
     await (uids ? bank.chooseConnectionAccounts(ACTOR, rueckleitung.connectionId, uids) : verbindenMitAllen(ACTOR, rueckleitung));
     await sql`update bank_connections set last_sync_at = now() - ${TAG_SPAETER}::interval`;
     await leeren(sql)`truncate abruf_laeufe`;
@@ -136,7 +150,8 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
   });
 
   beforeEach(async () => {
-    Object.assign(fintsBank.zustand, { scaBeiUmsaetzen: false, freigegeben: false });
+    Object.assign(fintsBank.zustand, { pins: ["12345"], scaBeiUmsaetzen: false, freigegeben: false });
+    Object.assign(ibans, { eb: [IBAN_EB, IBAN_EB_2], vivid: [IBAN_VIVID] });
     await leeren(sql)`truncate bank_connections, vivid_connections, fints_connections, abruf_laeufe, bank_transactions, bank_imports, bank_accounts cascade`;
   });
 
@@ -332,6 +347,36 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
     });
     vivid.freigeben();
     expect(await zeitplan).toMatchObject({ synced: 1, errors: [] });
+  });
+
+  // Jeder Weg nimmt der FinTS-Verbindung ihr Konto; ein Schreiben davor hält schon die Hash-Kette
+  it.each([
+    {
+      weg: "Vivid verbinden",
+      konten: { vivid: [IBAN_VIVID, IBAN_FINTS] },
+      vorbereiten: async () => () => bank.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_testschluessel" }),
+    },
+    {
+      weg: "Konten wählen bei Enable Banking",
+      konten: { eb: [IBAN_EB, IBAN_FINTS] },
+      vorbereiten: async () => {
+        const { connectionId } = await (await rueckleitungEb())();
+        return () => bank.chooseConnectionAccounts(ACTOR, connectionId, ["uid-1", "uid-2"]);
+      },
+    },
+    { weg: "Rückleitung mit einem Konto bei Enable Banking", konten: { eb: [IBAN_FINTS] }, vorbereiten: rueckleitungEb },
+  ])("$weg verklemmt sich nicht mit einem endenden FinTS-Abruf", async ({ konten, vorbereiten }) => {
+    const id = await mitFints();
+    Object.assign(ibans, konten);
+    const uebernehmen = await vorbereiten();
+    fintsBank.zustand.scaBeiUmsaetzen = true;
+    const tan = await bank.fintsAbrufen(ACTOR, id);
+    if (tan.art !== "tan") throw new Error("TAN erwartet");
+    // Abgelehnt speichert der Abruf keine Umsätze: Sein erster Zugriff auf die Zeile ist der Abschluss
+    Object.assign(fintsBank.zustand, { pins: [], freigegeben: true });
+    const zeile = (halter: postgres.TransactionSql) => halter`select id from fints_connections for update`;
+    expect(await sperrtest(sql).gleichzeitig(zeile, () => bank.fintsFortsetzen(ACTOR, tan.vorgang, {}), uebernehmen)).toEqual([]);
+    expect(await eineZeile(sql`select accounts, status from fints_connections`)).toEqual({ accounts: [], status: "fehler" });
   });
 
   it("Verschiedene Verbindungen blockieren sich nicht", async () => {
