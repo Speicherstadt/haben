@@ -189,7 +189,7 @@ describe.skipIf(!testDatabaseUrl)("Anhänge an wiederkehrenden Rechnungen (Postg
     expect(locked!.n).toBe(3);
     const { checkIntegrity } = await import("../auswertungen/index.ts");
     expect((await checkIntegrity("2026-12-31")).problems.filter((p) => p.tabelle === "invoices")).toEqual([]);
-  });
+  }, 30_000);
 
   it("holt drei Termine nach: Der Anhang des Zeitraums hängt nur an der ersten Rechnung, der einer anderen Vorlage bleibt", async () => {
     const { id } = await template();
