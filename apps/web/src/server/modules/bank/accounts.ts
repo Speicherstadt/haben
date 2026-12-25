@@ -50,6 +50,11 @@ export const accountSchema = z
       ctx.addIssue({ code: "custom", path: ["cardLast4"], message: "Kartenziffern gehören nur zu einer Kreditkarte." });
   });
 
+/** Ohne Steuerkonto braucht die Übersicht nicht zu rechnen, ob es die Zahllast deckt */
+export async function hatSteuerkonto(): Promise<boolean> {
+  return (await db.$count(schema.bankAccounts, and(eq(schema.bankAccounts.purpose, "steuer"), isNull(schema.bankAccounts.excludedAt)))) > 0;
+}
+
 export async function listAccounts() {
   const accounts = await db.select().from(schema.bankAccounts).where(isNull(schema.bankAccounts.excludedAt)).orderBy(asc(schema.bankAccounts.name));
   return Promise.all(

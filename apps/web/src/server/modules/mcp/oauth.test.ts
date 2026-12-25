@@ -267,26 +267,28 @@ describe.skipIf(!testDatabaseUrl)("OAuth für Connectors (Postgres)", () => {
     expect(event).toMatchObject({ action: "verbunden", actor });
   });
 
-  it("Angriff: Nennt der Client haben:entwuerfe in scope, bekommt er es nur mit dem Haken des Inhabers", async () => {
-    const { ENTWURF_TOOLS } = await import("../api/index.ts");
+  it("Angriff: Nennt der Client haben:entwuerfe oder haben:bankabruf in scope, bekommt er es nur mit dem Haken des Inhabers", async () => {
+    const schreibende = [...(await import("../api/index.ts")).ENTWURF_TOOLS, ...mcp.BANKABRUF_TOOLS];
     /** Verbindet mit Code und Refresh-Token; gibt die Rechte der Antworten und die schreibenden Werkzeuge zurück */
     async function verbinde(extra: import("./oauth.ts").OAuthExtraScope[]) {
       const { body: client } = await register({ redirect_uris: [CLAUDE], token_endpoint_auth_method: "none" });
       const client_id = client.client_id!;
       const { verifier, challenge } = pkce();
-      const code = await approve(client_id, challenge, "xyz", extra, "haben:lesen haben:entwuerfe rechnungen:festschreiben");
+      const code = await approve(client_id, challenge, "xyz", extra, "haben:lesen haben:entwuerfe haben:bankabruf rechnungen:festschreiben");
       const erst = await token({ grant_type: "authorization_code", code, code_verifier: verifier, client_id });
       const dann = await token({ grant_type: "refresh_token", refresh_token: String(erst.body.refresh_token), client_id });
-      const liste = (await (await rpc(String(dann.body.access_token), ENTWURF_TOOLS)).json()) as { result: { tools: { name: string }[] } };
-      const schreibend = liste.result.tools.filter(({ name }) => ENTWURF_TOOLS.some((tool) => tool.name === name)).length;
+      const liste = (await (await rpc(String(dann.body.access_token), schreibende)).json()) as { result: { tools: { name: string }[] } };
+      const schreibend = liste.result.tools.filter(({ name }) => schreibende.some((tool) => tool.name === name)).length;
       return { rechte: [erst.body.scope, dann.body.scope], schreibend, gespeichert: (await mcp.listMcpTokens())[0]!.scopes };
     }
     expect(await verbinde([])).toEqual({ rechte: ["haben:lesen", "haben:lesen"], schreibend: 0, gespeichert: ["haben:lesen"] });
     const beide = "haben:lesen haben:entwuerfe";
     expect(await verbinde(["haben:entwuerfe"])).toEqual({ rechte: [beide, beide], schreibend: 4, gespeichert: ["haben:lesen", "haben:entwuerfe"] });
+    const abruf = "haben:lesen haben:bankabruf";
+    expect(await verbinde(["haben:bankabruf"])).toEqual({ rechte: [abruf, abruf], schreibend: 1, gespeichert: ["haben:lesen", "haben:bankabruf"] });
     // Ein Client erfährt, dass es das Recht gibt; der Hinweis bei 401 nennt weiter nur das Lesen
-    expect(mcp.authorizationServerMetadata()).toMatchObject({ scopes_supported: ["haben:lesen", "haben:entwuerfe"] });
-    expect((await rpc("hba_unbekannt")).headers.get("www-authenticate")).not.toContain("entwuerfe");
+    expect(mcp.authorizationServerMetadata()).toMatchObject({ scopes_supported: ["haben:lesen", "haben:entwuerfe", "haben:bankabruf"] });
+    expect((await rpc("hba_unbekannt")).headers.get("www-authenticate")).not.toMatch(/entwuerfe|bankabruf/);
   });
 
   it("rotiert das Refresh-Token und beendet die Verbindung, wenn ein altes wiederkommt", async () => {

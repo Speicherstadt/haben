@@ -76,7 +76,7 @@ export {
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
 export { kommunikationSchema } from "./kommunikation.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
-export { activeUnitLabels, articleOptions, editorArticles, editorContext, kontaktFuerRolle } from "./editor-context.ts";
+export { activeUnitLabels, articleOptions, editorArticles, editorContext, gestaltungFuerEditor, kontaktFuerRolle } from "./editor-context.ts";
 export {
   bankverbindungAuswahl,
   bankverbindungNachIban,
@@ -278,6 +278,16 @@ export {
   type ContactPersonInput,
 } from "./contact-persons.ts";
 export {
+  contactNoteTextSchema,
+  createContactNote,
+  deleteContactNote,
+  importLegacyContactNotes,
+  listContactNotes,
+  updateContactNote,
+  type ContactNote,
+  type LegacyContactNote,
+} from "./contact-notes.ts";
+export {
   deliveryAddressSchema,
   lieferanschriftenSchema,
   setLieferanschriften,
@@ -312,6 +322,7 @@ export {
   einrichtungUebernehmen,
   firmaErgaenzen,
   kontakteUebernehmen,
+  notizenUebernehmen,
   textbausteineUebernehmen,
   alteStandardEinleitungen,
 } from "./uebernahme.ts";

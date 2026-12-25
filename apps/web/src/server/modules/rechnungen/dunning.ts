@@ -33,7 +33,7 @@ import { type DocumentPreview, renderPreview, withDesign } from "./document-prev
 import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { listInvoices } from "./invoices.ts";
 import { importedDunnings, type ImportedDunning } from "./mahnung-altbestand.ts";
-import { loadDesign, loadLetterhead, logoInfo, markenprofilFuerBeleg, withCustomLayout } from "../stammdaten/index.ts";
+import { gestaltungFuerEditor, loadLetterhead, markenprofilFuerBeleg, withCustomLayout } from "../stammdaten/index.ts";
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 export class DunningError extends UserError {}
@@ -163,12 +163,11 @@ export async function dunningDraft(invoiceId: string, today: string) {
   if (!found) return null;
   const invoice = assertOpen(found);
   const profil = await profilDerRechnung(invoiceId);
-  const [{ dunning }, [last], imported, design, logo, [beleg]] = await Promise.all([
+  const [{ dunning }, [last], imported, gestaltung, [beleg]] = await Promise.all([
     loadCompany(),
     dunningsFor([invoiceId]),
     importedDunnings([invoiceId]),
-    loadDesign(db, profil),
-    logoInfo(profil),
+    gestaltungFuerEditor(profil),
     db.select({ buyer: schema.invoices.buyer, contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
   ]);
   const level = nextLevel(last, imported.get(invoiceId));
@@ -192,8 +191,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
     baseRate: dunning.baseRate,
     texts: await mahnTexte(profil, invoice.documentType),
     /** Für Vorschau und Gestaltung, wie im Rechnungseditor: die des Markenprofils der Rechnung (#245) */
-    design,
-    logo: logo?.sha256 ?? null,
+    ...gestaltung,
     profil,
   };
 }

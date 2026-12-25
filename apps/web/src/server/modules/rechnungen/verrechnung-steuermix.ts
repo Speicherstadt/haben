@@ -33,11 +33,14 @@ export function verrechnetJeGegenrechnung(zeilen: readonly { counterInvoiceId: s
 }
 
 /** Verrechnungszeilen der Rechnungen in der Reihenfolge, in der sie entstanden sind (die Gegenzeile einer Aufhebung danach) */
-export async function verrechnungsZeilen(ids: readonly string[], q: Db | Tx): Promise<{ invoiceId: string; counterInvoiceId: string; amount: number }[]> {
+export async function verrechnungsZeilen(
+  ids: readonly string[],
+  q: Db | Tx,
+): Promise<{ invoiceId: string; counterInvoiceId: string; amount: number; date: string }[]> {
   if (ids.length === 0) return [];
   const s = schema.invoiceSettlements;
   return q
-    .select({ invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount })
+    .select({ invoiceId: s.invoiceId, counterInvoiceId: s.counterInvoiceId, amount: s.amount, date: s.date })
     .from(s)
     .where(inArray(s.invoiceId, [...ids]))
     .orderBy(asc(s.createdAt), asc(s.id));

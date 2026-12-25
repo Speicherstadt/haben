@@ -218,6 +218,11 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
             "Entwürfe vom KI-Assistenten: Ein Token mit haben:entwuerfe legt Entwürfe für Rechnungen und Angebote an und ändert nur die, die es selbst angelegt hat. Nummer, Buchung und Versand gibt es erst, wenn der Inhaber den Entwurf in Haben festschreibt; der Entwurf nennt den Assistenten.",
           ]
         : []),
+      ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("haben:bankabruf"))
+        ? [
+            "Bankabruf vom KI-Assistenten: Ein Token mit haben:bankabruf startet denselben Abruf wie „Jetzt abrufen“ unter Bank. Selbst ordnet es nichts zu und bucht nichts; sind die automatische Zuordnung von Zahlungseingängen und Rücklastschriften oder das automatische Buchen der PayPal-Gebühren eingeschaltet, laufen sie danach wie nach jedem Abruf. TANs und Zugangsdaten gibt nur der Inhaber in Haben ein. Jeder Abruf steht im Abrufprotokoll und mit dem Token als Akteur im Änderungsprotokoll.",
+          ]
+        : []),
       ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:festschreiben"))
         ? [
             "Festschreiben über die API: Ein Token mit rechnungen:festschreiben schreibt Entwürfe seiner einen Quelle ohne Klick fest, auf demselben Weg wie von Hand (Nummer, PDF, E-Rechnung, Buchung) und mit denselben Prüfungen; Abschlags- und Schlussrechnung, Storno und Korrektur bleiben in Haben. Unbezahlte Entwürfe nur, wenn ein Inhaber das beim Anlegen des Tokens erlaubt hat. Quelle und Freigabe lassen sich danach nicht ändern; die Freigabe steht mit Konto und Zeitpunkt im Änderungsprotokoll („unbezahlt-freigegeben“), ihr Ende mit dem Widerruf des Tokens.",
@@ -260,7 +265,7 @@ function sicherung(s: InstanzStand): string[] {
   const b = s.backup;
   if (b.state === "keins") return ["Haben kennt keinen Lauf des Backup-Containers; wie gesichert wird, steht in den Angaben oben."];
   return [
-    `Der Backup-Container sichert Datenbank und Belege täglich, verschlüsselt mit restic${b.target ? ` nach ${b.target.repository}` : ""}, und spielt regelmäßig die letzte Sicherung probeweise in eine Wegwerf-Datenbank ein; dabei werden Hash-Kette und Siegel geprüft und einige Belege mit ihrer Prüfsumme verglichen. ${b.lastBackup ? `Letzte Sicherung: ${zeit(b.lastBackup.at)}${b.lastBackup.snapshot ? ` (Snapshot ${b.lastBackup.snapshot})` : ""}.` : "Noch keine Sicherung lief erfolgreich."}`,
+    `Der Backup-Container sichert Datenbank und Belege täglich, verschlüsselt mit restic${b.target ? ` nach ${b.target.repository}` : ""}, und spielt regelmäßig die letzte Sicherung probeweise in eine Wegwerf-Datenbank ein; dabei werden Hash-Kette und Siegel geprüft, die Prüfwerte älterer Sicherungen mit der laufenden Datenbank und einige Belege mit ihrer Prüfsumme verglichen. ${b.lastBackup ? `Letzte Sicherung: ${zeit(b.lastBackup.at)}${b.lastBackup.snapshot ? ` (Snapshot ${b.lastBackup.snapshot})` : ""}.` : "Noch keine Sicherung lief erfolgreich."}`,
     b.lastCheck
       ? `Letzter bestandener Test-Restore: ${zeit(b.lastCheck.at)}${b.lastCheck.message ? `, ${b.lastCheck.message}` : ""}.`
       : "Ein Test-Restore ist noch nicht bestanden.",

@@ -94,6 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer Verrechnung (Postgres, 
       await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date: "2026-11-05" });
       // Offen sind 1.190,00 € − 595,00 €; zu 7 % ist nach der Korrektur nichts mehr offen
       expect(await u.sql`select tax_shares from write_offs where invoice_id = ${id}`).toEqual([{ tax_shares: [{ rate: 1900, base: 50_000, tax: 9_500 }] }]);
+      expect(await kennzahlen(11)).toEqual({ ...NICHTS, kz81: -50_000, tax81: -9_500 });
     },
     60_000,
   );

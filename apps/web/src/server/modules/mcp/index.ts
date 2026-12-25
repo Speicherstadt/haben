@@ -17,8 +17,6 @@ export {
   mcpEnabled,
   McpError,
   mcpTokenInputSchema,
-  recentMcpCalls,
-  recordMcpCall,
   revokeMcpToken,
   reactivateMcpToken,
   setMcpEnabled,
@@ -29,7 +27,9 @@ export {
   type McpAccess,
   type TokenScope,
 } from "./tokens.ts";
+export { recentMcpCalls, recordMcpCall } from "./aufrufe.ts";
 export { assistantName, assistantReference, createdByAssistant } from "./entwurf-herkunft.ts";
+export { BANKABRUF_TOOLS } from "./bankabruf.ts";
 export { MCP_TOOLS } from "./tools.ts";
 export { euro, link, type McpWriteTool, writeTool, type WriteToolContext } from "./werkzeug.ts";
 export {
@@ -45,5 +45,6 @@ export {
   protectedResourceMetadata,
   resetOAuthStateForTests,
   type AuthorizeParams,
+  type OAuthExtraScope,
   type ConsentOwner,
 } from "./oauth.ts";

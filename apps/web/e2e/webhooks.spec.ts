@@ -53,6 +53,7 @@ test("Webhook anlegen, signiert testen, pausieren und löschen", async ({ page }
 
   await form.getByLabel("Wofür (optional)").fill("E2E-Empfänger");
   await form.getByRole("checkbox", { name: /rechnung\.bezahlt/ }).check();
+  await sitzungAuffrischen();
   await form.getByRole("button", { name: "Webhook anlegen" }).click();
   const secret = await karte.getByLabel(/Secret für/).inputValue();
   expect(secret).toMatch(/^whsec_/);
@@ -94,7 +95,7 @@ test("Ein über die API angelegter Webhook steht mit dem Namen seines Tokens da"
   await tokenForm.getByLabel("Name").fill("n8n-E2E");
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
-  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
   await rechte.getByRole("checkbox", { name: /webhooks:verwalten/ }).check();
   await sitzungAuffrischen();
   await tokenForm.getByRole("button", { name: "Token anlegen" }).click();

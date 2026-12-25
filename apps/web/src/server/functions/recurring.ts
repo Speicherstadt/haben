@@ -46,7 +46,7 @@ async function formContext() {
     articles,
     kostenstellen,
     /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
-    markenprofile: markenprofile.map(({ design: _design, logo: _logo, ...profil }) => profil),
+    markenprofile: markenprofile.map(({ design: _design, logo: _logo, background: _background, ...profil }) => profil),
     /** Ansprechpartner aller Kunden (#3465); das Formular filtert nach dem gewählten */
     contactPersons,
     textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
