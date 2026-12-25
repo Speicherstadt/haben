@@ -1,5 +1,5 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { formatEuro, offeneZahllast, periodKey, periodLabel } from "@haben/core";
+import { formatEuro, offeneZahllast, periodKey, periodLabel, periodsLabel } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { daysUntil, formatDate, formatDateTime, formatLongDate, relativeDays } from "../../lib/format.ts";
 import { EricHinweis } from "../../components/EricHinweis.tsx";
@@ -54,13 +54,15 @@ function ustIdAufgaben(ungueltig: { contactId: string; kontakt: string; nummer: 
 /** Stand der Voranmeldung des Zeitraums und des Steuerkontos für die Übersicht */
 function voranmeldungStand(data: UebersichtDaten) {
   const vatRequired = !data.kleinunternehmer && !data.exempt;
-  // Abgegebene Voranmeldungen: was je Posten noch offen ist; der Zeitraum ohne Abgabe nach den Buchungen, abzüglich
+  // Abgegebene Voranmeldungen: was je Posten noch offen ist; Zeiträume ohne Abgabe nach den Buchungen, abzüglich
   // schon eingezogener Lastschriften ohne Bezug (dann ist der Kontostand bereits um sie gesunken). Vor der ersten
   // Voranmeldung aus Haben ist nichts fällig (wie bei den Fristen); ein gespeicherter Entwurf zeigt, dass es dennoch bearbeitet wird
   const {
     abgegeben: sent,
     vorStart,
     offen: zahllastOffen,
+    zeitraumOffen,
+    fruehereOffen,
   } = offeneZahllast({
     posten: data.vatOpen,
     zeitraum: data.period,
@@ -69,7 +71,16 @@ function voranmeldungStand(data: UebersichtDaten) {
     berechnet: data.computedKz83,
     angemeldet: data.vatAngemeldet,
     gezahlt: data.vatPaid,
+    fruehere: data.vatFruehere,
   });
+  // Zeiträume, aus denen die offene Zahllast besteht, nach Fälligkeit; eine Berichtigung hat denselben Zeitraum
+  const offeneZeitraeume = [
+    ...data.vatOpen.filter((p) => p.offen > 0),
+    ...fruehereOffen,
+    ...(zeitraumOffen > 0 ? [{ ...data.period, faellig: data.dueDate }] : []),
+  ]
+    .sort((a, b) => a.faellig.localeCompare(b.faellig))
+    .filter((p, i, alle) => alle.findIndex((q) => periodKey(q) === periodKey(p)) === i);
   // Steuerkonto: reicht der Stand für die Zahllast, die das Finanzamt per Lastschrift einzieht?
   const zahllast = data.current?.status === "sent" ? data.current.kz83 : vorStart ? 0 : data.computedKz83;
   const taxAccount = data.invoices.bank.find((a) => a.purpose === "steuer");
@@ -80,20 +91,26 @@ function voranmeldungStand(data: UebersichtDaten) {
   // Nach der Frist sagen Aufgabe und Kennzahl „überfällig“ wie die Seite der Voranmeldung, nicht nur über die Farbe. Eine
   // offene Berichtigung nicht: Der Zeitraum ist schon fristgerecht abgegeben (wie bei den Fristen, abgegebeneZeitraeume)
   const ueberfaellig = !sent && vatRequired && !vorStart && !data.current?.berichtigt && daysUntil(data.dueDate) < 0;
-  return { sent, vatRequired, vorStart, ueberfaellig, zahllast, periodOpen, showVatPeriod, zahllastOffen, taxAccount, taxShortfall };
+  return {
+    sent,
+    vatRequired,
+    vorStart,
+    ueberfaellig,
+    zahllast,
+    periodOpen,
+    showVatPeriod,
+    zahllastOffen,
+    fruehereOffen,
+    offeneZeitraeume,
+    taxAccount,
+    taxShortfall,
+  };
 }
 
 /** Umsatzsteuer: die Voranmeldung des Zeitraums, unbezahlte Voranmeldungen und ein zu knappes Steuerkonto */
 function umsatzsteuerAufgaben(
   data: UebersichtDaten,
-  {
-    sent,
-    vatRequired,
-    vorStart,
-    ueberfaellig,
-    taxAccount,
-    taxShortfall,
-  }: { sent: boolean; vatRequired: boolean; vorStart: boolean; ueberfaellig: boolean; taxAccount: Konto | undefined; taxShortfall: number },
+  { sent, vatRequired, vorStart, ueberfaellig, fruehereOffen, offeneZeitraeume, taxAccount, taxShortfall }: ReturnType<typeof voranmeldungStand>,
 ): Todo[] {
   const todos: Todo[] = [];
   if (!sent && vatRequired && !vorStart) {
@@ -123,9 +140,10 @@ function umsatzsteuerAufgaben(
       // Vor dem Start enthält der Fehlbetrag nur offene Voranmeldungen früherer Zeiträume, nicht den der Seite
       detail: vorStart
         ? `Es fehlen ${formatEuro(taxShortfall)} für offene Voranmeldungen`
-        : `Es fehlen ${formatEuro(taxShortfall)} für ${periodLabel(data.period)}, fällig ${formatLongDate(data.dueDate)}`,
-      // Platzt die Lastschrift, gilt die Steuer nicht als am Fälligkeitstag entrichtet (§ 224 Abs. 2 Nr. 3 AO): Säumniszuschläge (§ 240 AO)
-      frist: vorStart ? undefined : data.dueDate,
+        : `Es fehlen ${formatEuro(taxShortfall)} für ${periodsLabel(offeneZeitraeume)}, ${offeneZeitraeume.length > 1 ? "zuerst " : ""}fällig ${formatLongDate(offeneZeitraeume[0]!.faellig)}`,
+      // Platzt die Lastschrift, gilt die Steuer nicht als am Fälligkeitstag entrichtet (§ 224 Abs. 2 Nr. 3 AO): Säumniszuschläge (§ 240 AO).
+      // Abgegebene, nicht bezahlte Voranmeldungen haben oben ihre eigene Aufgabe mit Frist
+      frist: vorStart ? undefined : (fruehereOffen[0]?.faellig ?? data.dueDate),
       action: "Zur Bank",
       tone: "warn",
       to: "/bank",
@@ -253,7 +271,8 @@ function OverviewPage() {
   const { user, einrichtung } = Route.useRouteContext();
   const jetzt = new Date();
   const key = periodKey(data.period);
-  const { sent, vatRequired, vorStart, ueberfaellig, zahllast, periodOpen, showVatPeriod, zahllastOffen, taxAccount, taxShortfall } = voranmeldungStand(data);
+  const stand = voranmeldungStand(data);
+  const { sent, vatRequired, vorStart, ueberfaellig, zahllast, periodOpen, showVatPeriod, zahllastOffen, taxAccount, taxShortfall } = stand;
 
   const schreiben = useBereichAktiv("rechnungserstellung");
   const mahnwesen = useBereichAktiv("mahnwesen");
@@ -261,7 +280,7 @@ function OverviewPage() {
   const todos: Todo[] = [...einrichtungsAufgaben(einrichtung), ...ustIdAufgaben(data.ustIdUngueltig)];
   todos.push(
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
-    ...umsatzsteuerAufgaben(data, { sent, vatRequired, vorStart, ueberfaellig, taxAccount, taxShortfall }),
+    ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
     ...bankAufgaben(data),
   );

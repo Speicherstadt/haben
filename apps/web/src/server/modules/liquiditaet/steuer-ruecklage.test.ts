@@ -1,6 +1,8 @@
+import { addDays, kalenderjahr } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { ACTOR, dkbCsv, firma, kunde } from "./test-liquiditaet.ts";
 
@@ -107,12 +109,12 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
         await betrieb(zeitraum, dauerfrist);
         const r = (await bericht(HEUTE))!;
         const monatlich = zeitraum === "monatlich";
-        const ust = monatlich ? oktober : 95_000;
+        // Monatlich ist auch der September abgelaufen und nicht abgegeben
+        const ust = monatlich ? 95_000 + oktober : 95_000;
         expect(r.umsatzsteuer).toEqual({
           betrag: ust,
           bis: { year: 2026, month: monatlich ? 10 : 9 },
-          // Der September ist abgelaufen und nicht abgegeben
-          fehlen: monatlich ? [{ year: 2026, month: 9 }] : [],
+          ohneVoranmeldung: monatlich ? [{ year: 2026, month: 9 }] : [],
           laufendAb: { year: 2026, month: monatlich ? 11 : 10 },
           befreitBis: null,
           befreit: false,
@@ -129,15 +131,16 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       // Abgabe jetzt: Vor dem Stichtag der offenen Posten (Migration 0138) wäre sie Altbestand
       const [abgabe] = await sql<{ id: string }[]>`insert into vat_returns (year, month, kz83, status, source, sent_at, locked_at)
         values (2026, 9, 95000, 'sent', 'manuell', now(), now()) returning id`;
-      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: 95_000 + oktober, fehlen: [] });
+      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: 95_000 + oktober, ohneVoranmeldung: [] });
 
       const transactionId = await umsatz("2026-10-12", "Finanzamt Regensburg", -95_000);
       await bank.allocate(ACTOR, { kind: "ustva", transactionId, amount: -95_000, vatReturnId: abgabe!.id });
-      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: oktober, fehlen: [] });
+      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: oktober, ohneVoranmeldung: [] });
     }, 30_000);
 
     it("Berichtigung im Entwurf: Die schon abgegebene Voranmeldung zählt nicht noch einmal", async () => {
       await betrieb("monatlich", false);
+      await sql`update company set erste_voranmeldung = '2026-10'`;
       const [abgabe] = await sql<{ id: string }[]>`insert into vat_returns (year, month, kz83, status, source, sent_at, locked_at)
         values (2026, 10, ${oktober - 7_600}, 'sent', 'manuell', now(), now()) returning id`;
       expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(oktober - 7_600);
@@ -172,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
 
     it("vergleicht mit Steuer- und Rücklagekonten; Geschäfts- und Privatkonto zählen nicht", async () => {
       await rechnung(await kunde(stammdaten), 1_000_000, "2026-02-02", "2026-02-16");
-      // 30 % von 11.900 € sind 3.570 €; die Umsatzsteuer vom Februar ist vor Oktober und steht als fehlend daneben
+      // 30 % von 11.900 € sind 3.570 €, dazu 1.900 € Umsatzsteuer vom Februar, für den die Voranmeldung noch fehlt
       await konto("Steuern", "steuer", 200_000);
       await konto("Tagesgeld", "ruecklage", 100_000, "2026-11-10");
       await konto("Privat", "privat", 900_000);
@@ -182,9 +185,9 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
           { name: "Steuern", stand: 200_000, datum: "2026-11-18" },
           { name: "Tagesgeld", stand: 100_000, datum: "2026-11-10" },
         ],
-        ergebnis: { bedarf: 357_000, fehlt: 57_000 },
+        ergebnis: { bedarf: 547_000, fehlt: 247_000 },
       });
-      await konto("Notgroschen", "ruecklage", 57_000);
+      await konto("Notgroschen", "ruecklage", 247_000);
       expect((await bericht(HEUTE))!.ergebnis!.fehlt).toBe(0);
     }, 30_000);
 
@@ -255,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       await sql`update company set kleinunternehmer = false`;
       await rechnung(await kunde(stammdaten), 100_000, "2026-10-05", "2026-10-19");
       expect((await umsatzsteuer.ladeZahllast(HEUTE)).computedKz83).toBe(19_000);
-      expect((await bericht(HEUTE))!.umsatzsteuer).toEqual({ betrag: 0, bis: null, fehlen: [], laufendAb: null, befreitBis: null, befreit: true });
+      expect((await bericht(HEUTE))!.umsatzsteuer).toEqual({ betrag: 0, bis: null, ohneVoranmeldung: [], laufendAb: null, befreitBis: null, befreit: true });
     });
 
     it("ab diesem Jahr befreit: Der Dezember des Vorjahres zählt noch, ohne offenen Betrag nennt die Karte keinen Zeitraum", async () => {
@@ -265,7 +268,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       expect((await bericht("2027-01-08"))!.umsatzsteuer).toEqual({
         betrag: 19_000,
         bis: { year: 2026, month: 12 },
-        fehlen: [],
+        ohneVoranmeldung: [],
         laufendAb: null,
         befreitBis: null,
         befreit: true,
@@ -332,6 +335,65 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(33_000);
     });
 
+    it("Zahlung ohne Bezug: erst der August, dann der September, der Oktober erst nach seinem Ende", async () => {
+      await sql`update company set versteuerung = 'soll'`;
+      const contactId = await kunde(stammdaten);
+      for (const [datum, netto] of [
+        ["2026-08-03", 100_000],
+        ["2026-09-07", 500_000],
+        ["2026-10-05", 200_000],
+      ] as const)
+        await rechnung(contactId, netto, datum, null);
+      const stand = async () => (await bericht(HEUTE))!.umsatzsteuer;
+      expect(await stand()).toMatchObject({ betrag: 19_000 + 95_000 + 38_000, ohneVoranmeldung: [8, 9].map((month) => ({ year: 2026, month })) });
+      const zahlen = async (datum: string, cent: number) =>
+        bank.allocate(ACTOR, { kind: "ustVorauszahlung", transactionId: await umsatz(datum, "Finanzamt Regensburg", -cent), amount: -cent });
+      // Im September war nur der August abgelaufen: Die 10 € zu viel mindern nichts
+      await zahlen("2026-09-10", 20_000);
+      expect((await stand()).betrag).toBe(95_000 + 38_000);
+      await zahlen("2026-11-10", 100_000);
+      expect((await stand()).betrag).toBe(33_000);
+    }, 30_000);
+
+    describe("Sondervorauszahlung", () => {
+      const anmelden = (jahr: number, betrag: number | null) =>
+        sql`insert into vat_extensions (year, active, sondervorauszahlung) values (${jahr}, true, ${betrag})`;
+      const zeilen = async (heute: string) => (await bericht(heute))!.sondervorauszahlungen;
+
+      it("angemeldet zählt sie, bis sie gezahlt ist", async () => {
+        await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich')`;
+        // Der erste Bankumsatz liegt vor dem Termin, sonst gälte sie als schon früher gezahlt
+        await umsatz("2026-01-12", "Nordwerk", 1_000);
+        await anmelden(2026, 90_000);
+        expect(await zeilen("2026-02-05")).toEqual([{ jahr: 2026, betrag: 90_000 }]);
+        expect((await bericht("2026-02-05"))!.ergebnis!.bedarf).toBe(90_000);
+        const transactionId = await umsatz("2026-02-10", "Finanzamt Regensburg", -90_000);
+        await bank.allocate(ACTOR, { kind: "sondervorauszahlung", transactionId, amount: -90_000 });
+        expect(await zeilen("2026-02-12")).toEqual([]);
+      }, 30_000);
+
+      it("nur geschätzt oder vierteljährlich zählt sie nicht", async () => {
+        await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich'), (2027, 1, 'vierteljaehrlich')`;
+        await umsatz("2026-01-12", "Nordwerk", 1_000);
+        await anmelden(2026, null);
+        await anmelden(2027, 90_000);
+        expect(await zeilen(HEUTE)).toEqual([]);
+        await sql`update vat_frequencies set frequency = 'monatlich' where year = 2027`;
+        expect(await zeilen(HEUTE)).toEqual([{ jahr: 2027, betrag: 90_000 }]);
+      }, 30_000);
+
+      it("als Kleinunternehmer zählt sie nicht", async () => {
+        // Der Wechsel gilt ab dem Tag des Speicherns
+        const morgen = addDays(today(), 1);
+        const jahr = kalenderjahr(morgen);
+        await umsatz("2026-01-12", "Nordwerk", 1_000);
+        await anmelden(jahr, 90_000);
+        expect(await zeilen(morgen)).toEqual([{ jahr, betrag: 90_000 }]);
+        await sql`update company set kleinunternehmer = true`;
+        expect(await zeilen(morgen)).toEqual([]);
+      }, 30_000);
+    });
+
     it("ein Konto ohne bekannten Stand: Die übrigen zählen weiter", async () => {
       await konto("Steuern", "steuer", null);
       await konto("Tagesgeld", "ruecklage", 100_000);
@@ -358,7 +420,9 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
 
   it("rechnet die Umsatzsteuer wie die Übersicht", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "soll" });
-    await rechnung(await kunde(stammdaten), 200_000, "2026-10-05", null);
+    const contactId = await kunde(stammdaten);
+    await rechnung(contactId, 500_000, "2026-09-07", null);
+    await rechnung(contactId, 200_000, "2026-10-05", null);
     const { offeneZahllast } = await import("@haben/core");
     const uebersicht = await umsatzsteuer.ladeZahllast(HEUTE);
     const { offen } = offeneZahllast({
@@ -369,8 +433,10 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       berechnet: uebersicht.computedKz83,
       angemeldet: uebersicht.angemeldet,
       gezahlt: uebersicht.vatPaid,
+      fruehere: uebersicht.fruehere,
     });
-    expect(offen).toBe(38_000);
+    expect(uebersicht.fruehere).toEqual([{ year: 2026, month: 9, faellig: "2026-10-12", berechnet: 95_000, gezahlt: 0 }]);
+    expect(offen).toBe(133_000);
     expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(offen);
   }, 30_000);
 });

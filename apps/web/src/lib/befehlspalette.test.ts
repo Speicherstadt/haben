@@ -119,6 +119,12 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     expect(buildPageSection(sichtbareNavSeiten({ ...rolle, inhaber: true, ausgeblendet: ["/auswertungen"] }), "Liquidität")).toBeNull();
   });
 
+  it.each([{ gesellschaft: true }, { gesellschaft: false, gbr: true }])("findet die Steuer-Rücklage nur im Einzelunternehmen (%o)", (rechtsform) => {
+    const alle = sichtbareNavSeiten({ ...rechtsform, inhaber: true, modus: null, bilanz: false, hatMitarbeiter: false, eigeneSeiten: [] });
+    for (const suche of ["Steuer-Rücklage", "Steuerrücklage", "zurücklegen"]) expect(buildPageSection(alle, suche), suche).toBeNull();
+    expect(buildPageSection(alle, "Mindestbestand")?.items).toHaveLength(1);
+  });
+
   it("filtert Seiten nach Suchbegriff und begrenzt ohne Suchbegriff auf 5", () => {
     expect(buildPageSection(seiten, "")?.items).toHaveLength(5);
     expect(buildPageSection(seiten, "")?.items[0]).toMatchObject({ title: "Übersicht", meta: "" });

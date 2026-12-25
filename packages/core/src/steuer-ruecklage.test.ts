@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { steuerRuecklage } from "./steuer-ruecklage.ts";
 
 /** Beispiel aus docs/liquiditaet.md: 30 % von 40.000 €, 3 × 2.000 € gezahlt, 1.900 € Umsatzsteuer, 7.000 € auf den Konten */
-const BEISPIEL = { gewinn: 4_000_000, satz: 3_000, gezahlt: 600_000, umsatzsteuer: 190_000, vorhanden: 700_000 };
+const BEISPIEL = { gewinn: 4_000_000, satz: 3_000, gezahlt: 600_000, umsatzsteuer: 190_000, sondervorauszahlung: 0, vorhanden: 700_000 };
 
 describe("steuerRuecklage", () => {
   it("rechnet Anteil vom Gewinn minus Vorauszahlungen plus Umsatzsteuer gegen den Kontostand", () => {
@@ -13,6 +13,10 @@ describe("steuerRuecklage", () => {
     expect(steuerRuecklage({ ...BEISPIEL, vorhanden: 790_000 }).fehlt).toBe(0);
     expect(steuerRuecklage({ ...BEISPIEL, vorhanden: 789_999 }).fehlt).toBe(1);
     expect(steuerRuecklage({ ...BEISPIEL, vorhanden: 2_000_000 }).fehlt).toBe(0);
+  });
+
+  it("eine angemeldete Sondervorauszahlung kommt dazu", () => {
+    expect(steuerRuecklage({ ...BEISPIEL, sondervorauszahlung: 30_000 })).toMatchObject({ einkommensteuer: 600_000, bedarf: 820_000, fehlt: 120_000 });
   });
 
   it("ein überzogenes Konto vergrößert, was fehlt", () => {
