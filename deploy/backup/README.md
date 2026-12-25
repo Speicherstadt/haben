@@ -19,7 +19,7 @@ Backup für [Haben](https://github.com/Speicherstadt/haben), die selbst gehostet
 | --- | --- |
 | (keiner) | Zeitplan: `backup.sh` täglich um `BACKUP_TIME` |
 | `backup.sh` | Ein Backup jetzt; alle `RESTORE_CHECK_DAYS` Tage (Standard 7) folgt ein Test-Restore |
-| `restore-check.sh` / `restore-check.sh <id>` | Test-Restore jetzt: in eine Wegwerf-Datenbank einspielen, Hash-Kette, Siegel, Prüfwerte älterer Stände und eine Stichprobe der Dateien prüfen, nichts ersetzen. [Wenn der Vergleich abweicht](https://haben.app/installation-backup.html#wenn-der-vergleich-abweicht) |
+| `restore-check.sh` / `restore-check.sh <id>` | Test-Restore jetzt: in eine Wegwerf-Datenbank einspielen, Hash-Kette, Siegel, Prüfwerte älterer Stände und eine Stichprobe der Dateien prüfen, nichts ersetzen. [Wenn der Vergleich abweicht](https://haben.app/installation-backup.html#wenn-der-vergleich-abweicht). Damit frühere Prüfwerte erhalten bleiben: [Ziel gegen Löschen schützen](https://haben.app/installation-backup.html#ziel-gegen-löschen-schützen) |
 | `restore.sh` | Verfügbare Stände anzeigen |
 | `restore.sh latest` / `restore.sh <id>` | Datenbank und Belege ersetzen (App vorher stoppen, `/belege` schreibbar einhängen, bei verschlüsselten Belegen ihren `STORAGE_ENCRYPTION_KEY` mitgeben) |
 | `backup-gesund` | Healthcheck: ungesund, wenn der letzte Lauf fehlschlug oder seit zwei Tagen keiner durchlief |

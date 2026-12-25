@@ -270,10 +270,12 @@ Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) macht der Backup
 - Er liest einen Teil der Daten im Repository (`restic check`, `RESTORE_CHECK_SUBSET`, Standard `5%`).
 - Er spielt das neue Backup in eine Wegwerf-Datenbank ein und prüft darin Hash-Kette und Siegel wie **Kette prüfen**.
 - Er vergleicht darin den letzten Eintrag mit der laufenden Datenbank.
-- Er vergleicht den [Prüfwert](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) jedes älteren Stands mit der laufenden Datenbank. Dafür liegt in jedem Stand die Datei `pruefwert.txt` mit Nummer und Hash des letzten Eintrags; eingespielt wird der ältere Stand nicht. Das Ergebnis nennt, mit wie vielen Ständen seit wann er verglichen hat. Stände von vor der Einführung der Datei zählt es als „ohne Prüfwert“. Fehlt sie in einem jüngeren, schlägt der Test-Restore fehl.
+- Er vergleicht den [Prüfwert](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) jedes älteren Stands mit der laufenden Datenbank. Dafür liegt in jedem Stand die Datei `pruefwert.txt` mit Nummer und Hash des letzten Eintrags; eingespielt wird der ältere Stand nicht. Fehlt die Datei in einem jüngeren Stand, obwohl ältere sie haben, schlägt der Test-Restore fehl.
 - Er prüft zufällige Dateien gegen ihre Prüfsumme (`RESTORE_CHECK_FILES`, Standard 20). Verschlüsselte Belege entschlüsselt er dafür mit demselben `STORAGE_ENCRYPTION_KEY` wie die App ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)); eine Datei, die die App so nicht öffnen würde, lässt ihn scheitern.
 
-`RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch. Das Ergebnis steht in der App.
+`RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch.
+
+Das Ergebnis steht in der App und nennt, mit wie vielen älteren Ständen seit wann er verglichen hat. Stände von vor der Einführung der Datei zählt es als „ohne Prüfwert“. Beim ersten Lauf nach dem Update hat noch kein älterer Stand die Datei. Dann steht dort statt der Anzahl „noch kein älterer Stand mit Prüfwert“, und der Vergleich beginnt mit dem nächsten Test-Restore.
 
 Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der Datenbank. Von Hand: `docker compose exec backup restore-check.sh` bzw. mit den Quadlets `podman run` wie unten unter Wiederherstellen, mit `restore-check.sh` statt `restore.sh latest`, `/belege` nur lesend und bei verschlüsselten Belegen `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY`.
 
