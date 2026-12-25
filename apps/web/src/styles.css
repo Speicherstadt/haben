@@ -1206,6 +1206,8 @@ section.elster-zu { gap: 4px; }
 .multi-combobox-pills { display: contents; }
 /* Einstellungen › Stammdaten: je Tag eine Zeile wie in den anderen Karten der Einstellungen */
 .tags-card-list { margin: 0; padding: 0; list-style: none; }
+/* Verrechnungen am Beleg und an der Rechnung: Zeilen in der Flucht der Karte, ohne Punkte und Einzug */
+.plain-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 /* Nur ⋯ in der Zeile: Es bleibt auch am Handy rechts neben dem Tag, statt wie Knöpfe die Zeile zu füllen */
 .tags-card-list > .history-row { flex-wrap: nowrap; }
 .tags-card-list > .history-row > .actions { width: auto; flex: none; }

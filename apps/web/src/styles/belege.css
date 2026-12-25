@@ -14,6 +14,3 @@
 @media (max-width: 760px) {
   .dublette-merkmal { --datum: -12px; }
 }
-
-/* Verrechnungen am Beleg und an der Rechnung: Zeilen in der Flucht der Karte, ohne Punkte und Einzug */
-.plain-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
