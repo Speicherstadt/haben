@@ -133,6 +133,36 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge zum Privatkonto beim Zahlungsdien
     expect(direct.counterpart ?? null).toBeNull();
   });
 
+  it.each([
+    ["zahlungsdienstleister", 1],
+    ["privat", 0],
+  ] as const)("%s: Zur Abbuchung auf dem Geschäftskonto stehen %i Gegenbuchungen zur freien Wahl", async (purpose, anzahl) => {
+    await firma();
+    const { accountId: giro } = await bank.importStatement(actor, dkbCsv([["08.10.26", PAYPAL, "Guthaben", "-50,00"]], GIRO), null);
+    const konto = await paypal(purpose, "2026-10-07,,Bank Deposit to PP Account,Completed,EUR,50.00,0.00,50.00,AUFLADUNG-2");
+    // Zwischen Geschäfts- und Privatkonto gibt es keinen Geldtransit, dort bucht die Abbuchung als „Privat“
+    expect(await bank.freieGegenbuchungen(await umsatz(giro, -50_00))).toHaveLength(anzahl);
+    expect(await bank.freieGegenbuchungen(await umsatz(konto, 50_00))).toHaveLength(anzahl);
+  });
+
+  it.each([
+    ["zahlungsdienstleister", "geldtransit"],
+    ["privat", "privat"],
+  ] as const)("%s: Nennt die Bank PayPal nur über die Referenz, schlägt Haben „%s“ vor", async (purpose, kind) => {
+    await firma();
+    const auszug = dkbCsv([["08.10.26", "Softwarehaus Beispiel", "Einkauf EREF: 1000000000011", "-23,80"]], GIRO);
+    const { accountId: giro } = await bank.importStatement(actor, auszug, null);
+    const vorschlag = async () => (await bank.transactionDetail(await umsatz(giro, -23_80)))!.direct;
+    const konto = await paypal(purpose);
+    expect(await vorschlag()).toBeNull();
+    // Die Referenz der Lastschrift liefert nur der Abruf über die API, keine Datei
+    const [abruf] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto}, 'abruf', 'abruf-1', 'paypal', 1, 0) returning id`;
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, end_to_end_id, dedup_hash)
+      values (${konto}, ${abruf!.id}, '2026-10-07', 2380, '', 'Bank Deposit to PP Account', '1000000000011', 'aufladung-3')`;
+    expect(await vorschlag()).toMatchObject({ kind });
+  });
+
   it.each(["googleplay", "appstore"] as const)("%s: kein Privatkonto, denn dort gibt es nur Erlöse des Betriebs und keinen Import", async (provider) => {
     await firma();
     const { id } = await bank.createProviderAccount(actor, { name: "Store", provider });
