@@ -4359,8 +4359,22 @@
     {
       "idx": 622,
       "version": "7",
-      "when": 1798232970142,
-      "tag": "0622_angebot_nachfassen",
+      "when": 1798231057360,
+      "tag": "0622_bank_privatkonto_dienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 623,
+      "version": "7",
+      "when": 1798231063155,
+      "tag": "0623_bank_dienstleister_ausschliessen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 624,
+      "version": "7",
+      "when": 1798233472483,
+      "tag": "0624_angebot_nachfassen",
       "breakpoints": true
     }
   ]
