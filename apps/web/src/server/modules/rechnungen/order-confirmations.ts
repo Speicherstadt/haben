@@ -1,4 +1,15 @@
-import { computeInvoice, documentDiscountProblem, formatEuro, lineAmount, lineDiscountProblem, outgoingTaxIssues, treatmentIssues, UNITS } from "@haben/core";
+import {
+  computeInvoice,
+  documentDiscountProblem,
+  formatEuro,
+  inMillis,
+  LINE_QUANTITY_MAX,
+  lineAmount,
+  lineDiscountProblem,
+  outgoingTaxIssues,
+  treatmentIssues,
+  UNITS,
+} from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { buildNumberedConfirmationPdf, companyFilename, type NumberedConfirmationDocument } from "@haben/dokumente";
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
@@ -24,6 +35,8 @@ import { invoiceDraftLineSchema } from "./draft-line.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, draftSeller, lineLayoutOf } from "./invoice-document.ts";
+import { confirmedQuantities, selectionProblem, type SelectedQuantity } from "./confirmation-selection.ts";
+import { orderLines } from "./quote-calculation.ts";
 import { acceptedQuote, confirmationQuoteDocument } from "./order-documents.ts";
 import { documentReferences } from "./order-references.ts";
 import { peekDocumentNumber, takeDocumentNumber } from "./number-counter.ts";
@@ -51,7 +64,22 @@ export const directConfirmationSchema = z.strictObject({
   discount: fields.discount,
 });
 
-export const confirmationFromQuoteSchema = z.strictObject({ issueDate: issueDate.optional(), quoteId: z.uuid() });
+const selectedQuantitySchema = z.strictObject({
+  position: z.int().min(1).max(200).describe("Nummer der Position im Angebot"),
+  quantity: inMillis(z.int().min(1).max(LINE_QUANTITY_MAX)).describe("Bestätigte Menge in Tausendsteln: 1 Stück = 1000"),
+});
+export const confirmationFromQuoteSchema = z.strictObject({
+  issueDate: issueDate.optional(),
+  quoteId: z.uuid(),
+  lines: z
+    .array(selectedQuantitySchema)
+    .min(1, "Mindestens eine Position bestätigen.")
+    .max(200)
+    .optional()
+    .describe("Nur diese Positionen mit dieser Menge; fehlt = alle gewählten in voller Menge"),
+  buyerOrderReference: z.string().trim().max(100, "Höchstens 100 Zeichen").optional().describe("Bestellnummer des Kunden (BT-13); fehlt = die des Angebots"),
+});
+type FromQuoteInput = z.output<typeof confirmationFromQuoteSchema>;
 export const orderConfirmationInputSchema = z.union([directConfirmationSchema, confirmationFromQuoteSchema]);
 type OrderConfirmationInput = z.output<typeof orderConfirmationInputSchema>;
 type DirectInput = z.output<typeof directConfirmationSchema>;
@@ -139,8 +167,8 @@ async function directContent(tx: Tx, company: Company, standard: { kopf: string;
   };
 }
 
-async function quoteContent(tx: Tx, company: Company, quoteId: string, issueDate: string, selection?: number[]) {
-  const accepted = await acceptedQuote(quoteId, tx);
+async function quoteContent(tx: Tx, company: Company, input: FromQuoteInput, issueDate: string, selection?: number[]) {
+  const accepted = await acceptedQuote(input.quoteId, tx);
   const decidedOn = germanToday(accepted.quote.decidedAt);
   if (issueDate < decidedOn) {
     throw new OrderConfirmationError(`Das Belegdatum liegt vor der Annahme des Angebots am ${formatDate(decidedOn)}. Wähle den Tag der Annahme oder später.`);
@@ -148,8 +176,25 @@ async function quoteContent(tx: Tx, company: Company, quoteId: string, issueDate
   if (selection && selection.join(",") !== accepted.choices.join(",")) {
     throw new OrderConfirmationError("Die Auswahl des Angebots hat sich geändert. Lade das Formular neu.");
   }
-  const { number, issueDate: quoteDate, validUntil: _validUntil, ...content } = await confirmationQuoteDocument(tx, accepted, company);
-  return { contactId: accepted.quote.contactId, content: { ...content, quoteReference: { number, issueDate: quoteDate } } satisfies ConfirmationContent };
+  const ordered = orderLines(accepted.lines, accepted.choices);
+  const quantities: SelectedQuantity[] | undefined = input.lines;
+  const problem = quantities && selectionProblem(ordered, quantities, accepted.quote);
+  if (problem) throw new OrderConfirmationError(problem);
+  const quote = input.buyerOrderReference === undefined ? accepted.quote : { ...accepted.quote, buyerOrderReference: input.buyerOrderReference };
+  const {
+    number,
+    issueDate: quoteDate,
+    validUntil: _validUntil,
+    ...content
+  } = await confirmationQuoteDocument(tx, { ...accepted, quote }, company, quantities);
+  // Die Zeilen folgen der Reihenfolge des Angebots, also in derselben Reihenfolge wie die bestätigten Positionen
+  const confirmed = new Set(quantities?.map((q) => q.position));
+  const quotePositions = ordered.filter((line) => !quantities || confirmed.has(line.position)).map((line) => line.position);
+  return {
+    contactId: accepted.quote.contactId,
+    content: { ...content, quoteReference: { number, issueDate: quoteDate } } satisfies ConfirmationContent,
+    quotePositions,
+  };
 }
 
 const table = schema.orderConfirmations;
@@ -204,10 +249,14 @@ export async function createOrderConfirmationInTransaction(
   const company = await loadCompany(tx);
   const issues = sellerIssues(company, false);
   if (issues.length > 0) throw new OrderConfirmationError(`Firmendaten: ${issues.join(" · ")}.`);
-  const { content, contactId } =
+  const { content, contactId, quotePositions } =
     "quoteId" in input
-      ? await quoteContent(tx, company, input.quoteId, issueDate, "reference" in key ? undefined : key.selection)
-      : { content: await directContent(tx, company, await standardTexte("auftragsbestaetigung", null, tx), input), contactId: input.contactId };
+      ? await quoteContent(tx, company, input, issueDate, "reference" in key ? undefined : key.selection)
+      : {
+          content: await directContent(tx, company, await standardTexte("auftragsbestaetigung", null, tx), input),
+          contactId: input.contactId,
+          quotePositions: undefined,
+        };
   if (content.lines.length === 0) throw new OrderConfirmationError("Keine Positionen bestätigt.");
   if (content.totals.gross < 0) throw new OrderConfirmationError("Die Auftragssumme darf nicht negativ sein.");
 
@@ -232,7 +281,8 @@ export async function createOrderConfirmationInTransaction(
       issueDate,
       contactId,
       quoteId,
-      document,
+      // Erst gespeichert, nicht gedruckt: Die Vorlage bekommt nur die Felder des Vertrags
+      document: quotePositions ? { ...document, lines: document.lines.map((line, i) => ({ ...line, quotePosition: quotePositions[i]! })) } : document,
       pdfSha256,
     })
     .returning(summaryColumns);
@@ -258,13 +308,24 @@ export async function confirmationQuotePreview(id: string) {
   const accepted = await acceptedQuote(id);
   const { quote, choices } = accepted;
   const doc = await confirmationQuoteDocument(db, accepted, await loadCompany());
+  // Wie im Beleg, dazu die Position im Angebot und was davon schon bestätigt ist
+  const ordered = orderLines(accepted.lines, choices);
+  const confirmed = await confirmedQuantities(id);
   return {
     id,
     number: quote.number,
     customer: doc.buyer.name,
     currency: doc.currency ?? "EUR",
     gross: doc.totals.gross,
-    lines: doc.lines,
+    lines: doc.lines.map((line, i) => {
+      const quotePosition = ordered[i]!.position;
+      return { ...line, quotePosition, confirmed: confirmed.get(quotePosition) ?? 0, fixedDiscount: ordered[i]!.discountAmount !== null };
+    }),
+    priceMode: doc.priceMode ?? "netto",
+    discount: doc.discount ?? null,
+    buyerOrderReference: quote.buyerOrderReference,
+    // Feste Beträge des Zahlungsplans gelten für den ganzen Auftrag (quote-document.ts)
+    planOnlyComplete: quote.paymentPlanInConfirmation && quote.paymentPlan.some((row) => row.share.kind === "betrag"),
     selection: choices,
     decidedOn: germanToday(quote.decidedAt),
     existing: await orderConfirmationsForQuote(id),

@@ -1,0 +1,126 @@
+import { alternativeMain, formatEuro, keepLayout, lineAmount, type QuoteLineKind } from "@haben/core";
+import { asc, eq } from "drizzle-orm";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import type { Quote, QuoteLine } from "./quote-draft-schema.ts";
+
+/*
+ * Auftragsbestätigung aus dem Angebot mit ausgewählten Positionen und Teilmengen (#3182). Jede Zeile einer solchen
+ * Bestätigung merkt sich in `quotePosition`, aus welcher Position des Angebots sie stammt; daraus folgt, was schon
+ * bestätigt ist und ob sich zwei Bestätigungen überschneiden.
+ */
+
+/** Position des Angebots (Positionsnummer im Angebot) mit der bestätigten Menge in Tausendsteln */
+export interface SelectedQuantity {
+  position: number;
+  quantity: number;
+}
+
+const ROW_LIMIT = 2_000_000_000;
+
+/** Teilmenge: nicht jede Position des Auftrags in genau ihrer Menge */
+export function isPartial(order: QuoteLine[], selection: SelectedQuantity[]): boolean {
+  const chosen = new Map(selection.map((s) => [s.position, s.quantity]));
+  return order.some((line) => chosen.get(line.position) !== line.quantity);
+}
+
+/** Was an der Auswahl nicht geht, sonst null. `order` sind die Positionen nach der Auswahl des Kunden */
+export function selectionProblem(order: QuoteLine[], selection: SelectedQuantity[], quote: Pick<Quote, "discountAmount">): string | null {
+  const byPosition = new Map(order.map((line) => [line.position, line]));
+  const seen = new Set<number>();
+  for (const { position, quantity } of selection) {
+    const line = byPosition.get(position);
+    if (!line) return `Position ${position} gehört nicht zum angenommenen Angebot.`;
+    if (seen.has(position)) return `Position ${position} steht zweimal in der Bestätigung.`;
+    seen.add(position);
+    // Ein fester Rabatt gilt für die ganze Menge; wie bei der Rechnung zur Bestätigung (#2828)
+    if (line.discountAmount !== null && quantity !== line.quantity) {
+      return `Position ${position} hat einen festen Rabatt; sie lässt sich nur mit der ganzen Menge bestätigen.`;
+    }
+  }
+  if (quote.discountAmount !== null && isPartial(order, selection)) {
+    return "Das Angebot hat einen festen Gesamtrabatt; es lässt sich nur mit allen Positionen und Mengen bestätigen.";
+  }
+  const sum = selection.reduce((total, s) => total + Math.abs(lineAmount(s.quantity, byPosition.get(s.position)!.unitPrice)), 0);
+  return sum > ROW_LIMIT ? `Die Zeilenbeträge dürfen zusammen höchstens ${formatEuro(ROW_LIMIT)} betragen.` : null;
+}
+
+/** Die ausgewählten Positionen mit ihrer Menge; Überschrift und Zwischensumme einer abgewählten gehen weiter (#2084) */
+export function selectedLines(order: QuoteLine[], selection: SelectedQuantity[]): QuoteLine[] {
+  const chosen = new Map(selection.map((s) => [s.position, s.quantity]));
+  return keepLayout(order, (line) => chosen.has(line.position)).map((line) => ({ ...line, quantity: chosen.get(line.position)! }));
+}
+
+interface ConfirmedLine {
+  quotePosition?: number;
+  description: string;
+  unit: string;
+  unitPrice: number;
+  quantity: number;
+}
+
+interface QuotedLine {
+  position: number;
+  kind: QuoteLineKind | null;
+  description: string;
+  unit: string;
+  unitPrice: number;
+  quantity: number;
+}
+
+/**
+ * Position im Angebot je Zeile einer Bestätigung. Bestätigungen von vor #3182 nennen sie nicht; ihre Zeilen übernehmen
+ * Bezeichnung, Einheit und Preis unverändert aus dem Angebot, darüber werden sie zugeordnet, jede Position höchstens einmal.
+ */
+function quotePositions(lines: ConfirmedLine[], quoted: QuotedLine[]): (number | undefined)[] {
+  const used = new Set(lines.flatMap((line) => line.quotePosition ?? []));
+  return lines.map((line) => {
+    if (line.quotePosition !== undefined) return line.quotePosition;
+    const match = quoted.find((q) => !used.has(q.position) && q.description === line.description && q.unit === line.unit && q.unitPrice === line.unitPrice);
+    if (match) used.add(match.position);
+    return match?.position;
+  });
+}
+
+/** Positionen des Angebots und, je Bestätigung dazu, die bestätigten Mengen je Position */
+export async function confirmedByQuote(quoteId: string, q: Db | Tx = db) {
+  const lines = schema.quoteLines;
+  const table = schema.orderConfirmations;
+  const quoted = await q.select().from(lines).where(eq(lines.quoteId, quoteId)).orderBy(asc(lines.position));
+  const rows = await q.select({ id: table.id, document: table.document }).from(table).where(eq(table.quoteId, quoteId));
+  const confirmations = rows.map(({ id, document }) => {
+    const positions = quotePositions(document.lines, quoted);
+    const confirmed = document.lines.flatMap((line, i) => (positions[i] === undefined ? [] : [{ position: positions[i], quantity: line.quantity }]));
+    return { id, lines: confirmed };
+  });
+  return { quoted, confirmations };
+}
+
+/** Bestätigte Menge je Position des Angebots über alle seine Bestätigungen */
+export async function confirmedQuantities(quoteId: string, q: Db | Tx = db): Promise<Map<number, number>> {
+  const { confirmations } = await confirmedByQuote(quoteId, q);
+  const sums = new Map<number, number>();
+  for (const { position, quantity } of confirmations.flatMap((c) => c.lines)) sums.set(position, (sums.get(position) ?? 0) + quantity);
+  return sums;
+}
+
+/**
+ * Welche der `others` sich nicht neben `confirmationId` abrechnen lassen: Zusammen bestätigten sie an einer Position mehr,
+ * als angeboten ist, sie sind dann Fassungen derselben Bestellung. Eine Alternative zählt wie ihre Hauptposition, anteilig
+ * an ihrer angebotenen Menge. Bestätigen sie zusammen höchstens das Angebot, sind es Teilaufträge.
+ */
+export async function overlappingConfirmations(quoteId: string, confirmationId: string, others: string[], q: Db | Tx = db): Promise<string[]> {
+  if (others.length === 0) return [];
+  const { quoted, confirmations } = await confirmedByQuote(quoteId, q);
+  const byPosition = new Map(quoted.map((line) => [line.position, line]));
+  const group = (position: number) => (byPosition.get(position)?.kind === "alternative" ? (alternativeMain(quoted, position) ?? position) : position);
+  const shares = (id: string) =>
+    (confirmations.find((c) => c.id === id)?.lines ?? []).map((l) => ({
+      group: group(l.position),
+      share: l.quantity / (byPosition.get(l.position)?.quantity ?? l.quantity),
+    }));
+  const own = shares(confirmationId);
+  const all = [...own, ...others.flatMap(shares)];
+  // Toleranz für Anteile wie 1/3 + 2/3
+  const exceeded = new Set(own.map((s) => s.group).filter((g) => all.filter((s) => s.group === g).reduce((sum, s) => sum + s.share, 0) > 1 + 1e-9));
+  return others.filter((id) => shares(id).some((s) => exceeded.has(s.group)));
+}

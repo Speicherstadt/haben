@@ -512,7 +512,7 @@ Für eine aktive Vorlage meldet Haben `409 Conflict`. Beim Ersetzen der `lines` 
 
 ## Angebote
 
-`GET /angebote` listet alle Angebote, Entwürfe zuerst, dann nach Nummer absteigend; `status` (`draft` oder `final`), `contactId` und `number` grenzen die Liste ein. Mit `number` prüft etwa eine Auftragsverwaltung die Angebotsnummer an einem Auftrag. Eine Revision hat ihre eigene Nummer (`AN-2026-004 Rev. 2`); `number` vergleicht genau und findet mit der Nummer der ersten Fassung nur diese. `GET /angebote/{id}` liefert das Angebot mit Positionen.
+`GET /angebote` listet alle Angebote, Entwürfe zuerst, dann nach Nummer absteigend; `status` (`draft` oder `final`), `contactId` und `number` grenzen die Liste ein. Mit `number` prüft etwa eine Auftragsverwaltung die Angebotsnummer an einem Auftrag. Eine Revision hat ihre eigene Nummer (`AN-2026-004 Rev. 2`); `number` vergleicht genau und findet mit der Nummer der ersten Fassung nur diese. `GET /angebote/{id}` liefert das Angebot mit Positionen; `lines[].confirmed` nennt die Menge, die Auftragsbestätigungen schon bestätigen.
 
 `listStatus` ist der Stand wie in der Angebotsliste: `entwurf`, `offen`, `abgelaufen` (nach `validUntil`), `angenommen`, `abgelehnt`, `ersetzt`, sobald eine [neue Revision](angebote.md#neue-revision) festgeschrieben ist, oder `abgerechnet`, sobald es eine nicht stornierte Rechnung über das ganze Angebot gibt, also die Rechnung aus dem Angebot oder die Schlussrechnung (`invoiceId`, `invoiceNumber`, auch als Entwurf). Abschlagsrechnungen zählen dabei nicht: Nach einem Abschlag bleibt das Angebot `angenommen` und `invoiceId` leer.
 
@@ -548,15 +548,18 @@ Den Entwurf änderst du in Haben. Festgeschrieben und versendet wird er wie jede
 
 `POST /auftragsbestaetigungen` legt eine festgeschriebene Auftragsbestätigung mit eigener Nummer und PDF an. Pflicht sind `externalSource` und `externalId` im Format der [externen Referenz](#externe-referenz-eine-rechnung-je-bestellung): die Plattform in Kleinbuchstaben, Ziffern, `.`, `-` und `_` (höchstens 40 Zeichen), die Bestellnummer bis 100 Zeichen. Für einen Auftrag ohne Angebot sende die ID eines vorhandenen Kunden als `contactId` und die Positionen als `lines`. Rabatte gehen als `lines[].discount` und `discount`, je `{ "kind": "prozent", "value": 1000 }` (Basispunkte) oder `{ "kind": "betrag", "value": 5000 }` (Cent), gerechnet wie im [Editor](rechnungen.md#rabatte). Mit `buyerOrderReference` kannst du die Bestellnummer zusätzlich auf das PDF setzen.
 
-Wenn Haben die bestätigte Auswahl eines angenommenen Angebots übernehmen soll, sende `quoteId` statt `contactId` und `lines`; Lieferanschrift und Rabatte kommen dann aus dem Angebot. Das optionale `issueDate` ist ohne Angabe das heutige Datum.
+Wenn Haben die bestätigte Auswahl eines angenommenen Angebots übernehmen soll, sende `quoteId` statt `contactId`; Lieferanschrift und Rabatte kommen dann aus dem Angebot. Das optionale `issueDate` ist ohne Angabe das heutige Datum. Für [einzelne Positionen oder Teilmengen](angebote.md#positionen-und-teilmengen-bestätigen) sende dazu:
 
-Ein unbekanntes Feld, etwa `deliveryAddress`, lehnt Haben mit `400` ab. Mit `422` antwortet es, wenn das Angebot nicht angenommen ist, `issueDate` vor dem Tag der Annahme liegt oder in den Firmendaten eine Angabe für den Beleg fehlt.
+- `lines`: je Position `{ "position": 1, "quantity": 5000 }`, `position` wie bei `GET /angebote/{id}`, `quantity` in Tausendsteln. Fehlende Positionen kommen nicht auf die Bestätigung; ohne `lines` alle gewählten in voller Menge.
+- `buyerOrderReference`: die Bestellnummer dieser Bestätigung; ohne Angabe die des Angebots.
+
+Ein unbekanntes Feld, etwa `deliveryAddress`, lehnt Haben mit `400` ab. Mit `422` antwortet es, wenn das Angebot nicht angenommen ist, `issueDate` vor dem Tag der Annahme liegt, `lines` eine unbekannte, nicht gewählte oder doppelte Position nennt, ein fester Rabatt nicht zur Teilmenge passt oder in den Firmendaten eine Angabe für den Beleg fehlt.
 
 Beim ersten Aufruf kommt `201 Created`, bei späteren und parallelen Aufrufen für dieselbe Referenz `200 OK` mit der vorhandenen, unveränderten Bestätigung. Beide Antworten liefern `Location`, die Bestätigungsnummer, `pdfUrl` und `url`, die Seite der Bestätigung in Haben.
 
 Mit `GET /auftragsbestaetigungen?externalSource=testshop&externalId=TEST-001` findest du die Bestätigung zur Bestellung. `net` und `gross` stehen in der Währung der Bestätigung, `currency` nennt sie (Vorgabe `EUR`). `GET /auftragsbestaetigungen/{id}` liest ihre Angaben mit Einleitung (`intro`), Schlusstext (`note`), Bestellnummer des Kunden (`buyerOrderReference`) und Leistungszeitraum, dazu:
 
-- je Position unter `lines` Artikelnummer (`itemNumber`), Netto (`net`) und die Mengen: bestätigt (`confirmed`), geliefert (`delivered`), in Lieferschein-Entwürfen (`inDrafts`), offen (`open`), berechnet (`invoiced`, festgeschriebene, nicht stornierte Rechnungen zur Bestätigung, abzüglich der [zurückgenommenen Mengen](angebote.md#rechnungen-zur-auftragsbestätigung)) und in Rechnungsentwürfen (`invoicedInDrafts`);
+- je Position unter `lines` die Position im Angebot (`quotePosition`, `null` ohne Angebot und bei älteren Bestätigungen), Artikelnummer (`itemNumber`), Netto (`net`) und die Mengen: bestätigt (`confirmed`), geliefert (`delivered`), in Lieferschein-Entwürfen (`inDrafts`), offen (`open`), berechnet (`invoiced`, festgeschriebene, nicht stornierte Rechnungen zur Bestätigung, abzüglich der [zurückgenommenen Mengen](angebote.md#rechnungen-zur-auftragsbestätigung)) und in Rechnungsentwürfen (`invoicedInDrafts`);
 - unter `references` das Angebot, alle nicht stornierten Rechnungen zur Bestätigung und zum Angebot (`invoices`, auch Abschläge und Entwürfe) und die Lieferscheine.
 
 Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert noch ersetzt sind; ein Korrekturentwurf zählt nicht zusätzlich als Entwurf. Rufe das gespeicherte PDF unter `pdfUrl` mit demselben oder einem Token mit Leserecht ab. Der Download hat den Medientyp `application/pdf`.
@@ -572,7 +575,7 @@ Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert no
 - `note`: der Fußtext unter den Summen; fehlt das Feld, verweist er auf die Auftragsbestätigung.
 - `externalSource` und `externalId`: je Rechnung eine eigene Referenz. Gibt es sie schon, kommt diese Rechnung mit `200` unverändert zurück; ist sie [storniert](#externe-referenz-eine-rechnung-je-bestellung), entsteht eine neue.
 
-Ist nichts mehr zu berechnen, wird das Angebot der Bestätigung schon am Angebot oder über eine andere Auftragsbestätigung desselben Angebots abgerechnet oder passt ein fester Rabatt nicht zur Teilmenge, antwortet Haben mit `409`. Eine Position, die nicht zur Bestätigung gehört (in `lineDetails`: nicht auf dieser Rechnung steht), eine doppelte Position in `quantities` und ein zu langer Text ergeben `422` mit dem Feld in `issues`. Mehr als bestätigt ist erlaubt.
+Ist nichts mehr zu berechnen, wird das Angebot der Bestätigung schon am Angebot oder über eine [sich überschneidende Auftragsbestätigung](angebote.md#rechnungen-zur-auftragsbestätigung) abgerechnet oder passt ein fester Rabatt nicht zur Teilmenge, antwortet Haben mit `409`. Eine Position, die nicht zur Bestätigung gehört (in `lineDetails`: nicht auf dieser Rechnung steht), eine doppelte Position in `quantities` und ein zu langer Text ergeben `422` mit dem Feld in `issues`. Mehr als bestätigt ist erlaubt.
 
 Den Entwurf änderst du nur in Haben; `PATCH /rechnungen/{id}` antwortet darauf mit `409`. Festgeschrieben und versendet wird er wie jeder Entwurf aus der API: in Haben, mit externer Referenz auch über [Festschreiben und versenden](#festschreiben-und-versenden).
 

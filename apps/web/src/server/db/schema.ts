@@ -2472,6 +2472,11 @@ export const quotes = pgTable(
   ],
 );
 
+/** Gespeicherte Bestätigung; `quotePosition` je Zeile aus dem Angebot (#3182), fehlt ohne Angebot und bei älteren */
+export type StoredConfirmation = Omit<NumberedConfirmationDocument, "lines"> & {
+  lines: (NumberedConfirmationDocument["lines"][number] & { quotePosition?: number })[];
+};
+
 /**
  * Festgeschriebene Auftragsbestätigung (#1572): eigene Nummer im Nummernkreis (#3610), das PDF und der Stand der Daten, aus dem es
  * erzeugt wurde. Nur anhängbar; externe Referenz für Wiederholungen aus der REST-API.
@@ -2488,7 +2493,7 @@ export const orderConfirmations = pgTable(
     quoteId: uuid("quote_id").references(() => quotes.id),
     externalSource: text("external_source"),
     externalId: text("external_id"),
-    document: jsonb("document").$type<NumberedConfirmationDocument>().notNull(),
+    document: jsonb("document").$type<StoredConfirmation>().notNull(),
     /** Nur bei Zeilen aus der Zeit vor #2835; seither liegt das PDF im Dokumentenspeicher unter `pdfSha256` */
     pdf: bytea("pdf"),
     pdfSha256: text("pdf_sha256"),

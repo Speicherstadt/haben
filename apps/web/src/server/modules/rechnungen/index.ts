@@ -45,6 +45,7 @@ export {
   orderConfirmationInputSchema,
   orderConfirmationsForQuote,
 } from "./order-confirmations.ts";
+export { confirmedQuantities } from "./confirmation-selection.ts";
 export { footerPreview } from "./fuss-vorschau.ts";
 export { runDueBaseRate } from "./base-rate-job.ts";
 export {

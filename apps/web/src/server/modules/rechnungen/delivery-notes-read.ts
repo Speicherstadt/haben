@@ -347,6 +347,7 @@ export async function confirmationDeliveryState(confirmationId: string) {
     },
     lines: order.map((line) => ({
       position: line.position,
+      quotePosition: line.quotePosition ?? null,
       description: line.description,
       itemNumber: line.itemNumber ?? "",
       unit: line.unit,
