@@ -445,7 +445,7 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}/);
 
   // Festgeschrieben hängt der Stundennachweis als PDF an, gesperrt wie die Rechnung (#417); die Wahl beim Versand prüft
-  // der Test „Anhänge an der Rechnung“, den Nachweis darin stundennachweis.test.ts
+  // der Test „Anhänge an der Rechnung“ in rechnungen-abrechnung.spec.ts, den Nachweis darin stundennachweis.test.ts
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
