@@ -1791,7 +1791,10 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-zahlen { display: grid; grid-template-columns: minmax(132px, 1.3fr) minmax(96px, 1fr) minmax(84px, 0.7fr) minmax(80px, 0.8fr) minmax(96px, 1fr); gap: 8px; align-items: center; }
 /* Zwei Felder in einem Rahmen (ComboField), etwa Menge und Einheit: Die innere Kante teilen sie, das Feld mit Fokus liegt oben */
 .combo-field { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-.combo-field > :first-child { border-radius: var(--control-radius) 0 0 var(--control-radius); }
+.combo-field > :first-child, .combo-field > .select:first-child > .select-button { border-radius: var(--control-radius) 0 0 var(--control-radius); }
+/* § 35a EStG „Teils Arbeit“ (#3620) am Handy: vorn die Auswahl, hinten der Anteil. Breit und mittel gilt die Regel für die
+   Einheit unten; dort bleibt der Auswahl genug für ihr Wort */
+.combo-field.combo-anteil { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 /* Einheit als `Select`: Rahmen und Fokus trägt sein Knopf (#355) */
 .combo-field > :last-child, .combo-field > .select:last-child > .select-button { border-left-width: 0; border-radius: 0 var(--control-radius) var(--control-radius) 0; }
 .combo-field > .select:has(> .select-button:focus-visible) { z-index: 1; }

@@ -68,16 +68,15 @@ export function BackupCard({ status }: { status: Status }) {
         </div>
       )}
       {failed.map(({ kind, run }) => (
-        <div key={kind} className="banner banner-danger" role="alert" style={{ overflowWrap: "anywhere" }}>
+        <div key={kind} className="banner banner-danger banner-aktion" role="alert" style={{ overflowWrap: "anywhere" }}>
           <span>
             {ART[kind]} am {formatDateTime(run.at)} fehlgeschlagen{run.message ? `: ${run.message}` : "."}
-            {vergleichWeichtAb(run) && (
-              <>
-                {" "}
-                <NewTabLink href={VERGLEICH_DOCS}>Was du tust</NewTabLink>
-              </>
-            )}
           </span>
+          {vergleichWeichtAb(run) && (
+            <NewTabLink className="btn btn-sm" href={VERGLEICH_DOCS}>
+              Anleitung
+            </NewTabLink>
+          )}
         </div>
       ))}
       {jahresarchiveFehlen(lastBackup) && (
@@ -89,7 +88,7 @@ export function BackupCard({ status }: { status: Status }) {
         </div>
       )}
       {state !== "keins" && (
-        <dl className="small" style={{ margin: 0, display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 16px" }}>
+        <dl className="small" style={{ margin: 0, display: "grid", gridTemplateColumns: "fit-content(40%) minmax(0, 1fr)", gap: "4px 16px" }}>
           <dt className="muted">Speicherort</dt>
           <dd style={{ margin: 0, overflowWrap: "anywhere" }}>
             {target ? (
@@ -108,7 +107,7 @@ export function BackupCard({ status }: { status: Status }) {
           </dd>
           <dt className="muted">Herkunft des Ziels</dt>
           <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{herkunftText(target)}</dd>
-          <dt className="muted">Letztes Backup</dt>
+          <dt className="muted">Letztes erfolgreiches Backup</dt>
           <dd style={{ margin: 0 }}>
             {lastBackup ? (
               <>
@@ -120,7 +119,7 @@ export function BackupCard({ status }: { status: Status }) {
               "–"
             )}
           </dd>
-          <dt className="muted">Letzter Test-Restore</dt>
+          <dt className="muted">Letzter erfolgreicher Test-Restore</dt>
           <dd style={{ margin: 0, overflowWrap: "anywhere" }}>
             {lastCheck ? `${formatDateTime(lastCheck.at)} · ${lastCheck.message}` : "Noch keiner, läuft einmal pro Woche nach dem Backup"}
           </dd>
