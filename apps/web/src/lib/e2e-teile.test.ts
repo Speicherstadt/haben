@@ -55,7 +55,7 @@ describe("E2E-Teile", () => {
 
   it("belegt über E2E_PORT nicht mehr Ports, als Skill checks parallelen Agenten zuteilt", () => {
     // Agenten nehmen 4100, 4300, … und verlassen sich auf die Zahl im Skill. Abstand 116 bis 123 träfe ab dem Standard 3100
-    // die festen Ports der SSO-Specs (3216 bis 3223, playwright.sso-only.config.ts)
+    // die festen Ports der SSO-Specs (3216 bis 3223, playwright.sso-only.config.ts), ab 200 den nächsten Agenten
     const skill = readFileSync(new URL("../../../../.agents/skills/checks/SKILL.md", import.meta.url), "utf8");
     const bis = Number(skill.match(/`E2E_PORT` belegt bis zu (\d+) Ports darüber/)?.[1]);
     const nachgebaut = Object.entries(durchlaeufe).flatMap(([name, port]) =>
@@ -64,6 +64,7 @@ describe("E2E-Teile", () => {
     expect(nachgebaut.length).toBeGreaterThan(0);
     const belegt = [...Object.values(DURCHLAEUFE), ...nachgebaut];
     expect(Math.max(...belegt)).toBe(bis);
+    expect(bis).toBeLessThan(200);
     expect(belegt.filter((abstand) => abstand >= 116 && abstand <= 123)).toEqual([]);
   });
 
