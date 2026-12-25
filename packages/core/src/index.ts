@@ -177,6 +177,7 @@ export * from "./telefon.ts";
 export * from "./kommunikation.ts";
 export * from "./accent.ts";
 export * from "./footer-template.ts";
+export * from "./briefpapier-raender.ts";
 export * from "./footer-legal.ts";
 export * from "./units.ts";
 export * from "./letterhead-design.ts";

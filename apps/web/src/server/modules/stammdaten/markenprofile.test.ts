@@ -71,6 +71,22 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
     expect(liste[1]).toMatchObject({ id, brand: "Muster Studio", email: "hallo@studio.example", accent: "#0055AA", logo: null });
   });
 
+  it("Ränder neben dem Briefpapier gelten je Profil, der Editor kennt das Briefpapier (#665)", async () => {
+    const id = await markenprofile.markenprofilAnlegen(actor, profil());
+    const { saveBackground } = await import("./background.ts");
+    const papier = new Uint8Array(readFileSync(new URL("./test-fixtures/briefpapier-a4.pdf", import.meta.url)));
+    await saveBackground(actor, papier, false, id);
+    await letterhead.saveDesign(actor, { backgroundMarginRight: 55 }, id);
+
+    expect((await letterhead.loadLetterhead(db, id)).options).toMatchObject({ backgroundMarginLeft: null, backgroundMarginRight: 55 });
+    expect((await letterhead.loadLetterhead()).options).toMatchObject({ backgroundMarginLeft: null, backgroundMarginRight: null });
+    const editor = await markenprofile.markenprofileFuerEditor();
+    expect(editor.map((p) => [p.name, p.background !== null, p.design.backgroundMarginRight])).toEqual([
+      ["Standard", false, null],
+      ["Studio", true, 55],
+    ]);
+  });
+
   it("legt ohne gespeicherte Gestaltung zuerst das Standardprofil an", async () => {
     await markenprofile.markenprofilAnlegen(actor, profil());
 

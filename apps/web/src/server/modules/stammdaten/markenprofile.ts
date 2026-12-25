@@ -111,6 +111,7 @@ export async function markenprofileFuerEditor(q: Db | Tx = db) {
       isDefault: profiles.isDefault,
       settings: profiles.settings,
       logo: profiles.logoSha256,
+      background: profiles.backgroundSha256,
       bankverbindungId: profiles.bankverbindungId,
       ...PROFIL_KOSTENSTELLEN,
     })

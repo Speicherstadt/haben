@@ -15,7 +15,7 @@
 #logo()
 #anschrift()
 #if form == "kasten" { infoblock(rahmen: kasten) } else {
-  place(top + left, dx: 125mm - links, dy: info-oben - oben - 1.4mm, box(width: 210mm - rechts - 125mm, {
+  place(top + left, dx: spiegel.info-links - links, dy: info-oben - oben - 1.4mm, box(width: spiegel.info-breite, {
     set text(size: 8.3pt)
     info-tabelle(info-rechts, stroke: gitter)
   }))

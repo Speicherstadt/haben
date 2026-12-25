@@ -8,6 +8,7 @@ import {
   letterheadDesignInputSchema,
   type LetterheadDesign,
   type LetterheadDesignInput,
+  raenderFehler,
 } from "@haben/core";
 import type { Letterhead } from "@haben/dokumente";
 import { eq, sql } from "drizzle-orm";
@@ -23,6 +24,8 @@ const profiles = schema.letterheadProfiles;
 export class AccentColorError extends UserError {}
 
 export class FooterError extends UserError {}
+
+export class BriefpapierRandError extends UserError {}
 
 async function footerIssues(tx: Db | Tx, design: LetterheadDesign): Promise<string[]> {
   const columns = activeFooterColumns(design);
@@ -65,6 +68,14 @@ async function checkFooter(tx: Tx, changes: LetterheadDesignInput, profil: strin
     const issues = await footerIssues(tx, next);
     if (issues.length > 0) throw new FooterError(issues.join(" "));
   } else if (changes.layoutOptions) await checkLayoutSwitch(tx, current, next);
+}
+
+/** Ränder neben dem Briefpapier (#665): Beide zusammen müssen dem Inhalt genug Breite lassen, auch wenn die Eingabe nur einen nennt */
+async function checkRaender(tx: Tx, changes: LetterheadDesignInput, profil: string | null): Promise<void> {
+  if (!("backgroundMarginLeft" in changes) && !("backgroundMarginRight" in changes)) return;
+  const { links, rechts } = raenderFehler({ ...(await loadDesign(tx, profil)), ...changes });
+  const fehler = [links && `Rand links: ${links}`, rechts && `Rand rechts: ${rechts}`].filter(Boolean);
+  if (fehler.length > 0) throw new BriefpapierRandError(fehler.join(" "));
 }
 
 /** Ohne gespeichertes Profil gelten die Vorgaben; Einstellungen, die eine ältere Zeile nicht kennt, ebenso */
@@ -121,6 +132,7 @@ export async function saveDesign(actor: string, input: LetterheadDesignInput, pr
     await lockFooter(tx);
     const id = profil ? await profilZumSchreiben(tx, profil) : null;
     await checkFooter(tx, changes, id);
+    await checkRaender(tx, changes, id);
     // In der Datenbank zusammenführen: Lesen und danach Schreiben ließe zwei gleichzeitige Änderungen sich überschreiben.
     // Optionen je Layout zusammenführen: Die Wahl für Atelier überschreibt nicht die für Elegant
     const settings = optionen
