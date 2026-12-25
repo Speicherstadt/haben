@@ -1,0 +1,313 @@
+import type { PlanZeile } from "@haben/core";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
+import type { DauerbelegInput } from "../belege/dauerbelege.ts";
+import type { AssetInput } from "../buchhaltung/assets.ts";
+import type { RecurringInput } from "../rechnungen/recurring.ts";
+import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
+
+const uhr = vi.hoisted(() => ({ heute: "2027-01-20" }));
+vi.mock("../../today.ts", () => ({ today: () => uhr.heute }));
+
+/*
+ * Bekanntes im Plan (#1611): Dauerbelege, wiederkehrende Rechnungen, AfA und Darlehenszinsen ersetzen ihre Beträge des
+ * Vorjahres. Alle Daten sind erfunden.
+ */
+describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)", () => {
+  let sql: postgres.Sql;
+  let auswertungen: typeof import("./index.ts");
+  let bank: typeof import("../bank/index.ts");
+  let documents: typeof import("../belege/documents.ts");
+  let dauer: typeof import("../belege/dauerbelege.ts");
+  let lauf: typeof import("../belege/dauerbelege-lauf.ts");
+  let assets: typeof import("../buchhaltung/assets.ts");
+  let rechnungen: typeof import("../rechnungen/index.ts");
+  let recurring: typeof import("../rechnungen/recurring.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
+  const actor = "test-user";
+  const VORGABEN = { verteilung: "saisonal", regler: 0, reglerJeKostenart: {} } as const;
+  const MONATE = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
+  const zaehler = { beleg: 0 };
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    auswertungen = await import("./index.ts");
+    bank = await import("../bank/index.ts");
+    documents = await import("../belege/documents.ts");
+    dauer = await import("../belege/dauerbelege.ts");
+    lauf = await import("../belege/dauerbelege-lauf.ts");
+    assets = await import("../buchhaltung/assets.ts");
+    rechnungen = await import("../rechnungen/index.ts");
+    recurring = await import("../rechnungen/recurring.ts");
+    contacts = await import("../stammdaten/contacts.ts");
+  }, 60_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(() => {
+    uhr.heute = "2027-01-20";
+  });
+
+  async function reset({ versteuerung = "ist", kontenrahmen = "SKR03", rechtsform = "einzelunternehmen", kleinunternehmer = false, beginn = 1 } = {}) {
+    await leeren(
+      sql,
+    )`truncate business_plan_values, business_plans, accounting_transitions, year_closings, own_accounts, document_settlements, asset_depreciations, assets, allocations, loans,
+      bank_transactions, bank_imports, bank_accounts, write_offs, journal_lines, journal_entries, document_splits, document_amounts, documents,
+      recurring_documents, invoice_lines, invoices, recurring_invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
+                                   rechtsform, kleinunternehmer, wirtschaftsjahr_beginn)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010', 'DE123456789', 'BY',
+              'DE89370400440532013000', ${versteuerung}, ${kontenrahmen}, ${rechtsform}, ${kleinunternehmer}, ${beginn})`;
+  }
+
+  const datei = (inhalt: string) => ({ bytes: new TextEncoder().encode(`%PDF-1.4\n% ${inhalt}\n%%EOF\n`), filename: `${inhalt}.pdf` });
+
+  const vertrag = (extra: Partial<DauerbelegInput> = {}) =>
+    dauer.createDauerbeleg(
+      actor,
+      {
+        ...{ name: "Büromiete", supplierName: "Hafen Immobilien", payment: "privat", taxShown: true, recurrence: "P1M", nextDate: "2026-10-03", endDate: null },
+        amounts: [{ taxRate: 1900, net: 82_050, tax: 15_590, category: "miete" }],
+        ...extra,
+      } as DauerbelegInput,
+      datei("Mietvertrag"),
+    );
+
+  /** Der Lauf legt die Belege bis heute an, danach sind alle gebucht */
+  async function laufUndBuchen() {
+    await lauf.runDueDauerbelege(uhr.heute);
+    for (const { id } of await sql`select id from documents where status = 'neu' order by document_date`) await documents.bookDocument(actor, id as string);
+  }
+
+  async function beleg(datum: string, netto: number, lieferant: string, category: "miete" | "werbung" = "miete") {
+    const { id } = await documents.uploadDocument(actor, datei(`Beleg ${++zaehler.beleg}`));
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        ...{ supplierName: lieferant, supplierUstId: "", supplierContactId: null, invoiceNumber: `P${zaehler.beleg}`, documentDate: datum, dueDate: null },
+        ...{ category, payment: "privat", note: "", privateShare: 0, reverseCharge: null },
+        amounts: [{ taxRate: 1900, net: netto, tax: Math.round(netto * 0.19) }],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+  }
+
+  async function umsatz(datum: string, betrag: number) {
+    const [konto] = await sql`insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE12120300001234567890')
+      on conflict (iban) do update set name = excluded.name returning id`;
+    const schluessel = crypto.randomUUID();
+    const [quelle] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto!.id}, 'a.csv', ${schluessel.replaceAll("-", "").repeat(2)}, 'swan', 1, 0) returning id`;
+    const [tx] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      values (${konto!.id}, ${quelle!.id}, ${datum}, ${betrag}, 'Testbank', 'Zahlung', ${schluessel}) returning id`;
+    return tx!.id as string;
+  }
+
+  async function wartung(extra: Partial<RecurringInput> = {}) {
+    const { id: contactId } = await contacts.createContact(actor, {
+      ...{ kundennummer: "", name: "Nordwerk", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE", email: "a@b.example" },
+      ...{ ustId: "", iban: "", leitwegId: "", defaultFormat: null },
+    });
+    return recurring.createRecurring(actor, {
+      ...{ name: "Wartung", active: true, contactId, format: "zugferd", paymentTermDays: 14, note: "", taxTreatment: "regulaer", exemptionReason: "" },
+      lines: [{ description: "Wartung", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
+      ...{ recurrence: "P3M", nextDate: "2026-03-10", endDate: null, servicePeriod: "keiner", mode: "entwurf" },
+      ...extra,
+    } as RecurringInput);
+  }
+
+  /** Rechnungen der Vorlagen bis heute, festgeschrieben und am Rechnungstag bezahlt */
+  async function rechnungslauf() {
+    await recurring.runDueRecurring(uhr.heute, kleinunternehmerStand);
+    for (const r of await sql`select id, issue_date::text as datum, gross from invoices where status = 'draft' order by issue_date`) {
+      await rechnungen.finalizeInvoice(actor, r.id as string, kleinunternehmerStand);
+      await bank.allocate(actor, {
+        kind: "invoice",
+        transactionId: await umsatz(r.datum as string, Number(r.gross)),
+        invoiceId: r.id as string,
+        amount: Number(r.gross),
+      });
+    }
+  }
+
+  async function darlehen(openingBalance = 9_000_000) {
+    const loanId = await bank.createLoan(actor, {
+      ...{ name: "Hausbank", lender: "bank", term: "bis5", purpose: "betrieb", openingBalance, openingDate: "2025-12-31" },
+    });
+    for (const [monat, zins] of [
+      ["10", 9_000],
+      ["11", 8_000],
+      ["12", 8_000],
+    ] as const) {
+      const transactionId = await umsatz(`2026-${monat}-15`, -50_000 - zins);
+      await bank.allocateSplit(actor, {
+        transactionId,
+        parts: [
+          { kind: "darlehen", amount: -50_000, darlehen: { loanId, part: "tilgung" } },
+          { kind: "darlehen", amount: -zins, darlehen: { loanId, part: "zins" } },
+        ],
+      });
+    }
+    return loanId;
+  }
+
+  const anlage = (extra: Record<string, unknown> = {}) =>
+    assets.createAsset(actor, {
+      ...{ name: "Drehbank", kind: "sonstiges", acquisitionDate: "2026-07-10", cost: 600_000, method: "linear", usefulLifeMonths: 120, note: "" },
+      ...{ openingDate: null, openingBookValue: null, disposalDate: null, disposalWithdrawal: null },
+      ...extra,
+    } as unknown as AssetInput);
+
+  const summe = (betraege: readonly (number | null)[]) => betraege.reduce<number>((s, b) => s + (b ?? 0), 0);
+  const kurz = (zeilen: readonly PlanZeile[]) =>
+    zeilen.map((z) => [z.kostenart, z.herkunft, z.bezeichnung, z.ausgenommen, summe(z.betraege)].filter((x) => x !== null && x !== "").join(" "));
+  const vorschlag = async (jahr = 2027) => (await auswertungen.planVorschlagen(jahr, VORGABEN)).zeilen;
+
+  for (const [kontenrahmen, versteuerung, rechtsform] of [
+    ["SKR03", "ist", "einzelunternehmen"],
+    ["SKR04", "soll", "einzelunternehmen"],
+    ["SKR03", "soll", "gmbh"],
+    ["SKR04", "ist", "gmbh"],
+  ] as const) {
+    it(`alle vier Quellen ersetzen ihr Vorjahr, auch Belege von vor der Vorlage (${rechtsform}, ${kontenrahmen}, ${versteuerung})`, async () => {
+      await reset({ kontenrahmen, versteuerung, rechtsform });
+      for (const monat of MONATE.slice(0, 9)) await beleg(`2026-${monat}-03`, 80_000, "Hafen Immobilien");
+      for (const monat of MONATE) await beleg(`2026-${monat}-20`, 5_000, "Lagerbox");
+      const { id: vertragId } = await vertrag();
+      await laufUndBuchen();
+      const { id: vorlageId } = await wartung();
+      await rechnungslauf();
+      const loanId = await darlehen();
+      const drehbank = await anlage();
+      const zeilen = await vorschlag();
+      expect(kurz(zeilen)).toEqual([
+        "erloese wiederkehrend Wartung 200000",
+        "raum vorjahr 60000",
+        "raum dauerbeleg Büromiete 984600",
+        "abschreibungen afa Drehbank 60000",
+        "zinsaufwand darlehen Hausbank 96000",
+      ]);
+      expect(zeilen.map((z) => z.herkunftId)).toEqual([vorlageId, null, vertragId, (drehbank as { id: string }).id, loanId]);
+      expect(zeilen.find((z) => z.herkunft === "afa")!.betraege).toEqual(MONATE.map(() => 5_000));
+      // In der EÜR kommt das Geld 14 Tage später, am 24. des Rechnungsmonats
+      expect(zeilen[0]!.betraege.flatMap((b, i) => (b ? [i + 1] : []))).toEqual([3, 6, 9, 12]);
+      // Der Vorschlag lässt sich so speichern und nach dem Buchen der AfA bleibt er gleich
+      await assets.bookDepreciation(actor, 2026, uhr.heute);
+      expect(await vorschlag()).toEqual(zeilen);
+      await auswertungen.planAnlegen(actor, 2027, { ...VORGABEN, basis: { von: "2026-01-01", bis: "2026-12-31" }, zeilen });
+      expect(kurz((await auswertungen.planLaden(2027))!.zeilen).sort()).toEqual(kurz(zeilen).sort());
+    }, 90_000);
+  }
+
+  it("beendete und pausierte Vorlagen, getilgtes Darlehen und verkaufte Anlage: das Vorjahr mit Grund, zählt nicht", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox");
+    await vertrag({ nextDate: "2026-07-03", endDate: "2026-12-31" });
+    const pausiert = await vertrag({ name: "Stellplatz", supplierName: "Parkhaus", nextDate: "2026-07-03" });
+    await laufUndBuchen();
+    await sql`update recurring_documents set status = 'pausiert' where id = ${pausiert.id}`;
+    const vorlage = await wartung();
+    await rechnungslauf();
+    await sql`update recurring_invoices set active = false where id = ${vorlage.id}`;
+    await darlehen(150_000);
+    await anlage({ acquisitionDate: "2025-01-10", openingDate: "2026-01-01", openingBookValue: 540_000, disposalDate: "2026-07-15" });
+    const zeilen = await vorschlag();
+    expect(kurz(zeilen.filter((z) => z.ausgenommen && z.herkunft !== "vorjahr")).sort()).toEqual([
+      "abschreibungen afa Drehbank Anlage abgeschrieben oder ausgeschieden 35000",
+      "erloese wiederkehrend Wartung Wiederkehrende Rechnung beendet oder pausiert 200000",
+      "raum dauerbeleg Büromiete Dauerbeleg beendet 492300",
+      "zinsaufwand darlehen Hausbank Darlehen getilgt 25000",
+    ]);
+    // Der Termin im Januar liegt vor der Pause und hat seinen Beleg
+    expect(kurz(zeilen.filter((z) => z.bezeichnung === "Stellplatz"))).toEqual(["raum dauerbeleg Stellplatz 82050"]);
+  });
+
+  it("GWG und Computer kommen jedes Jahr neu: Sie bleiben beim Vorjahr", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox");
+    await anlage({ name: "Bürostuhl", cost: 60_000, method: "gwg", usefulLifeMonths: null });
+    await anlage({ name: "Laptop", kind: "edv", cost: 150_000, method: "digital", usefulLifeMonths: null });
+    expect(kurz((await vorschlag()).filter((z) => z.kostenart === "abschreibungen"))).toEqual(["abschreibungen vorjahr 210000"]);
+  });
+
+  it("Fälligkeit in der EÜR, Belegdatum in der Bilanz; privat bezahlt zählt immer der Beleg", async () => {
+    const jeMonat = async (rechtsform: string, payment: "bank" | "privat") => {
+      await reset({ rechtsform });
+      await beleg("2026-01-05", 1_000, "Lagerbox");
+      await vertrag({ payment, nextDate: "2027-12-15", dueDays: 30, recurrence: "P1Y", startDate: "2020-12-15" });
+      return (await vorschlag()).find((z) => z.herkunft === "dauerbeleg")!.betraege.flatMap((b, i) => (b ? [i + 1] : []));
+    };
+    expect(await jeMonat("einzelunternehmen", "bank")).toEqual([1]);
+    expect(await jeMonat("einzelunternehmen", "privat")).toEqual([12]);
+    expect(await jeMonat("gmbh", "bank")).toEqual([12]);
+  });
+
+  it("Leistungszeitraum: in der Bilanz zählt sein Ende, in der EÜR das Zahlungsziel", async () => {
+    const jeMonat = async (rechtsform: string) => {
+      await reset({ rechtsform, versteuerung: "soll" });
+      await beleg("2026-01-05", 1_000, "Lagerbox");
+      await wartung({ nextDate: "2027-02-20", servicePeriod: "vorher" });
+      return (await vorschlag()).find((z) => z.herkunft === "wiederkehrend")!.betraege.flatMap((b, i) => (b ? [i + 1] : []));
+    };
+    expect(await jeMonat("gmbh")).toEqual([1, 4, 7, 10]);
+    expect(await jeMonat("einzelunternehmen")).toEqual([3, 6, 9, 12]);
+  });
+
+  it("Aufwand wie gebucht: ohne Vorsteuerabzug brutto, Privatanteil und Umsatzsteuer nicht, eigenes Konto nach seiner Kategorie", async () => {
+    const jahreswerte = async (kleinunternehmer: boolean, extra: Partial<DauerbelegInput>) => {
+      await reset({ kleinunternehmer });
+      await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+      await vertrag({ nextDate: "2027-05-03", recurrence: "P1Y", ...extra });
+      return kurz((await vorschlag()).filter((z) => z.herkunft === "dauerbeleg"));
+    };
+    expect(await jahreswerte(true, {})).toEqual(["raum dauerbeleg Büromiete 97640"]);
+    expect(await jahreswerte(false, { taxShown: false, amounts: [{ taxRate: 0, net: 97_640, tax: 0, category: "miete" }] })).toEqual([
+      "raum dauerbeleg Büromiete 97640",
+    ]);
+    const key = crypto.randomUUID();
+    const geteilt: DauerbelegInput["amounts"] = [
+      { taxRate: 1900, net: 6_000, tax: 1_140, category: "miete", key },
+      { taxRate: 1900, net: 4_000, tax: 760, category: "privatentnahme", parentKey: key },
+      { taxRate: 0, net: 1_500, tax: 0, category: "hardware" },
+      { taxRate: 0, net: 700, tax: 0, category: "bewirtung" },
+    ];
+    expect(await jahreswerte(false, { amounts: geteilt })).toEqual([
+      "raum dauerbeleg Büromiete 6000",
+      "werbeReise dauerbeleg Büromiete 700",
+      "abschreibungen dauerbeleg Büromiete 1500",
+    ]);
+
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { createOwnAccount } = await import("../eigene-konten/index.ts");
+    const ownAccountId = await createOwnAccount(actor, { account: "4999", name: "Lagerfläche", parentCategory: "miete" });
+    await vertrag({ nextDate: "2027-05-03", recurrence: "P1Y", amounts: [{ taxRate: 0, net: 9_000, tax: 0, category: "miete", ownAccountId }] });
+    expect(kurz((await vorschlag()).filter((z) => z.herkunft === "dauerbeleg"))).toEqual(["raum dauerbeleg Büromiete 9000"]);
+  });
+
+  it("ein Storno gehört zur Vorlage seiner Rechnung und bleibt nicht als negativer Rest stehen", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await wartung({ nextDate: "2026-02-10", recurrence: "P1M" });
+    await recurring.runDueRecurring("2026-03-20", kleinunternehmerStand);
+    const entwuerfe = await sql`select id from invoices order by issue_date`;
+    for (const { id } of entwuerfe) await rechnungen.finalizeInvoice(actor, id as string, kleinunternehmerStand);
+    await rechnungen.cancelInvoice(actor, entwuerfe[0]!.id as string, "2026-03-20");
+    await sql`update recurring_invoices set next_date = '2027-02-10'`;
+    expect((await vorschlag()).filter((z) => z.kostenart === "erloese").map((z) => z.herkunft)).toEqual(["wiederkehrend"]);
+  });
+
+  it("abweichendes Wirtschaftsjahr: Der Vertrag zählt in seinen Monaten des Wirtschaftsjahres", async () => {
+    await reset({ rechtsform: "gmbh", beginn: 7 });
+    uhr.heute = "2026-08-10";
+    for (const monat of ["2025-07", "2025-10", "2026-01", "2026-04"]) await beleg(`${monat}-05`, 1_000, "Lagerbox");
+    await vertrag({ nextDate: "2027-01-03", recurrence: "P3M" });
+    const zeile = (await vorschlag()).find((z) => z.herkunft === "dauerbeleg")!;
+    // Juli 2026 bis Juni 2027: Januar ist der siebte Monat
+    expect(zeile.betraege).toEqual([0, 0, 0, 0, 0, 0, 82_050, 0, 0, 82_050, 0, 0]);
+  });
+});

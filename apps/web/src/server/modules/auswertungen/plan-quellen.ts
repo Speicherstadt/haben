@@ -1,0 +1,223 @@
+import {
+  abziehbarerAnteil,
+  abziehbareSteuer,
+  addDays,
+  computeInvoiceTotals,
+  darlehensZinsen,
+  dauerbelegFaellig,
+  dauerbelegPositionen,
+  EXPENSE_CATEGORIES,
+  imZeitraum,
+  invoicePosting,
+  invoiceRecurrenceDueDate,
+  invoiceRecurrenceSchedule,
+  kostenartOf,
+  leistungsdatum,
+  vorlagenTermine,
+  type Cents,
+  type ExpenseCategory,
+  type Kontenrahmen,
+  type PlanIst,
+  type PlanKostenart,
+  type PlanQuelle,
+  type PlanQuellePosten,
+  type Zeitraum,
+} from "@haben/core";
+import { and, asc, eq, isNotNull, notInArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { schema, type Db, type Tx } from "../../db/index.ts";
+import { darlehenZahlungen } from "../bank/index.ts";
+import { kleinunternehmerHistory, type Company } from "../stammdaten/index.ts";
+import type { QuellenAngabe } from "./bwa-angaben.ts";
+
+/*
+ * Was Haben für das Planjahr schon kennt (#1611): Dauerbelege, wiederkehrende Rechnungen, AfA und Darlehenszinsen, in den
+ * Kostenarten und Monaten der BWA. In EÜR-Jahren zählt der Tag der Fälligkeit, in Bilanzjahren der Tag des Belegs bzw. der
+ * Leistung. Was davon schon im Ist der Basis steckt, erkennt planVorbelegung über `quelleVon`.
+ */
+
+/** Woher ein Istbetrag stammt; die Zuordnung führt zum Darlehen */
+export interface IstQuelle {
+  rechnungId: string | null;
+  belegId: string | null;
+  zuordnungId: string | null;
+  anlageId: string | null;
+}
+
+type IstMitQuelle = Omit<PlanIst, "partner" | "quelle"> & { quelle: IstQuelle };
+
+export interface QuellenVorgaben {
+  /** Das Wirtschaftsjahr, das geplant wird, und wie sein Gewinn ermittelt wird */
+  jahr: Zeitraum;
+  art: "euer" | "bilanz";
+  heute: string;
+  company: Company;
+  /** Istbeträge des Planjahres; für die AfA, die auch ohne Buchung schon in der BWA steht */
+  imPlanjahr: readonly IstMitQuelle[];
+}
+
+/** Eine Quelle, bevor ihr Geschäftspartner feststeht; `kontakt` nur bei Vorlagen */
+type Quelle = Omit<PlanQuelle, "partner"> & { kontakt?: QuellenAngabe["kontakt"] };
+
+export async function bekannteQuellen(v: QuellenVorgaben, q: Db | Tx) {
+  const [dauerbelege, wiederkehrende, anlagen, darlehen] = [
+    await ausDauerbelegen(v, q),
+    await ausVorlagen(v, q),
+    await ausAnlagen(v, q),
+    await ausDarlehen(v, q),
+  ];
+  return {
+    quellen: [...dauerbelege.quellen, ...wiederkehrende.quellen, ...anlagen, ...darlehen.quellen],
+    /** Dauerbeleg, Vorlage, Anlage oder Darlehen hinter einem Istbetrag */
+    quelleVon: ({ kostenart, quelle }: Pick<IstMitQuelle, "kostenart" | "quelle">): string | null =>
+      dauerbelege.vorlageVon.get(quelle.belegId ?? "") ??
+      wiederkehrende.vorlageVon.get(quelle.rechnungId ?? "") ??
+      darlehen.darlehenVon.get(quelle.zuordnungId ?? "") ??
+      (kostenart === "abschreibungen" && anlagen.some((a) => a.id === quelle.anlageId) ? quelle.anlageId : null),
+  };
+}
+
+/** Kostenart eines Erfolgskontos, wie die BWA sie zeigt; null für Bilanzkonten und die Bestandsveränderungen, die niemand plant */
+function planKostenart(kontenrahmen: Kontenrahmen, konto: string): PlanKostenart | null {
+  const kostenart = kostenartOf(kontenrahmen, konto);
+  return kostenart === "bestandsveraenderungen" ? null : kostenart;
+}
+
+/** Ein Zeitraum, der alle Termine umfasst, deren Tag noch ins Jahr fallen kann: Zahlungsziel und Leistungszeitraum verschieben ihn */
+const weit = ({ von, bis }: Zeitraum): Zeitraum => ({ von: addDays(von, -500), bis: addDays(bis, 500) });
+
+interface Vorlage {
+  nextDate: string;
+  recurrence: string;
+  anchorDay: number;
+  endDate: string | null;
+  /** Legt weiter Belege bzw. Rechnungen an; sonst zählen nur die Termine vor dem nächsten */
+  aktiv: boolean;
+}
+
+/** Tage im Planjahr je Termin; `tag` macht aus dem Termin Fälligkeit oder Leistung. `alle` rechnet über das Ende hinaus */
+function tageImJahr(vorlage: Vorlage, ab: string, jahr: Zeitraum, tag: (termin: string) => string | null) {
+  const { endDate, aktiv, nextDate } = vorlage;
+  const alle = vorlagenTermine(vorlage, ab, weit(jahr)).flatMap((termin) => {
+    const datum = tag(termin);
+    return datum && imZeitraum(jahr, datum) ? [{ termin, datum }] : [];
+  });
+  const gilt = (termin: string) => (endDate === null || termin <= endDate) && (aktiv || termin < nextDate);
+  return { termine: alle.map((t) => t.datum), geltende: alle.filter((t) => gilt(t.termin)) };
+}
+
+/** Der früheste bekannte Termin einer Vorlage */
+const frueheste = (tage: readonly (string | null | undefined)[], nextDate: string) => tage.reduce<string>((min, t) => (t && t < min ? t : min), nextDate);
+
+const jeKostenart = (betraege: readonly { kostenart: PlanKostenart | null; betrag: Cents }[], datum: string): PlanQuellePosten[] =>
+  betraege.flatMap(({ kostenart, betrag }) => (kostenart && betrag !== 0 ? [{ kostenart, datum, betrag }] : []));
+
+/**
+ * Aufwand eines Dauerbelegs je Termin nach Kostenart: Netto und die nicht abziehbare Steuer jeder Position, wie der Beleg bucht.
+ * Entnahme und Einfuhrumsatzsteuer haben keine Kostenart; ein eigenes Konto zählt bei seiner Kategorie, die an der Position steht.
+ */
+async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) {
+  const { recurringDocuments: r, documents: d } = schema;
+  const vorlagen = await q.select().from(r).orderBy(asc(r.name), asc(r.id));
+  const belege = await q.select({ id: d.id, vorlage: d.recurringDocumentId, datum: d.documentDate }).from(d).where(isNotNull(d.recurringDocumentId));
+  const kleinunternehmer = await kleinunternehmerHistory(q);
+  const kostenart = (kategorie: ExpenseCategory) =>
+    // Sofort abgeschriebene Hardware steht in der BWA der EÜR bei den Abschreibungen (form43Zeile)
+    art === "euer" && kategorie === "hardware"
+      ? ("abschreibungen" as const)
+      : planKostenart(company.kontenrahmen, EXPENSE_CATEGORIES[kategorie][company.kontenrahmen]);
+
+  const quellen = vorlagen.map((v): Quelle => {
+    const ab = frueheste([v.startDate, ...belege.filter((b) => b.vorlage === v.id).map((b) => b.datum)], v.nextDate);
+    const faellig = (termin: string) => (art === "euer" && v.payment === "bank" ? dauerbelegFaellig(termin, v.dueDays) : termin);
+    const { termine, geltende } = tageImJahr({ ...v, aktiv: v.status === "aktiv" }, ab, jahr, faellig);
+    const aufwand = (termin: string) => {
+      const mitVorsteuer = v.taxShown || v.kleinbetrag;
+      const anteil = mitVorsteuer ? abziehbarerAnteil({ kleinunternehmer: kleinunternehmer(termin), ohneVorsteuerabzug: company.ohneVorsteuerabzug }, null) : 0;
+      return dauerbelegPositionen(v).map((p) => ({ kostenart: kostenart(p.category), betrag: p.net + p.tax - abziehbareSteuer(p.tax, anteil) }));
+    };
+    const beendet = v.status !== "aktiv" || (v.endDate !== null && v.endDate < jahr.von);
+    return {
+      ...{ herkunft: "dauerbeleg", id: v.id, bezeichnung: v.name, termine },
+      posten: geltende.flatMap(({ termin, datum }) => jeKostenart(aufwand(termin), datum)),
+      ende: beendet ? `Dauerbeleg ${v.status === "pausiert" ? "pausiert" : "beendet"}` : null,
+      kontakt: { id: v.supplierContactId, name: v.supplierName, ustIds: [v.supplierUstId] },
+    };
+  });
+  return { quellen, vorlageVon: new Map(belege.map((b) => [b.id, b.vorlage!])) };
+}
+
+/** Erlöse der wiederkehrenden Rechnungen je Termin, auf den Konten, auf die ihre Rechnung bucht */
+async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) {
+  const { recurringInvoices: r, invoices: i, contacts: c } = schema;
+  const original = alias(i, "original");
+  const vorlagen = await q.select({ v: r, kunde: c.name }).from(r).innerJoin(c, eq(c.id, r.contactId)).orderBy(asc(r.name), asc(r.id));
+  // Storno und Korrektur gehören zur Vorlage ihrer Rechnung
+  const vorlage = sql<string | null>`coalesce(${i.recurringId}, ${original.recurringId})`;
+  const rechnungen = await q
+    .select({ id: i.id, vorlage, datum: i.issueDate })
+    .from(i)
+    .leftJoin(original, eq(original.id, i.correctsId))
+    .where(isNotNull(vorlage));
+
+  const quellen = vorlagen.map(({ v, kunde }): Quelle => {
+    const ab = frueheste(
+      rechnungen.filter((x) => x.vorlage === v.id).map((x) => x.datum),
+      v.nextDate,
+    );
+    const tag = (termin: string) => {
+      if (art === "euer") return invoiceRecurrenceDueDate(termin, v.paymentTermDays, company.bundesland);
+      const leistung = invoiceRecurrenceSchedule(termin, v.recurrence, v.servicePeriod, v.anchorDay)?.period;
+      return leistungsdatum({ belegdatum: termin, leistungVon: leistung?.from, leistungBis: leistung?.to });
+    };
+    const { termine, geltende } = tageImJahr({ ...v, aktiv: v.active }, ab, jahr, tag);
+    // Nur die Erfolgskonten zählen, deshalb ist die Versteuerung gleich
+    const erloese = invoicePosting(computeInvoiceTotals(v.lines, v.priceMode), company.kontenrahmen, "soll", v.taxTreatment).map((zeile) => ({
+      kostenart: planKostenart(company.kontenrahmen, zeile.account),
+      betrag: zeile.credit - zeile.debit,
+    }));
+    return {
+      ...{ herkunft: "wiederkehrend", id: v.id, bezeichnung: v.name, termine },
+      posten: geltende.flatMap(({ datum }) => jeKostenart(erloese, datum)),
+      ende: !v.active || (v.endDate !== null && v.endDate < jahr.von) ? "Wiederkehrende Rechnung beendet oder pausiert" : null,
+      kontakt: { id: v.contactId, name: kunde },
+    };
+  });
+  return { quellen, vorlageVon: new Map(rechnungen.map((x) => [x.id, x.vorlage!])) };
+}
+
+/**
+ * AfA je Anlage, wie die BWA sie im Planjahr zeigt. Was im Jahr der Anschaffung ganz abgeschrieben wird (GWG, Computer und
+ * Software), kommt jedes Jahr neu und bleibt deshalb beim Vorjahr.
+ */
+async function ausAnlagen({ jahr, imPlanjahr }: QuellenVorgaben, q: Db | Tx): Promise<Quelle[]> {
+  const a = schema.assets;
+  const anlagen = await q
+    .select({ id: a.id, name: a.name })
+    .from(a)
+    .where(notInArray(a.method, ["gwg", "digital"]))
+    .orderBy(asc(a.acquisitionDate), asc(a.name), asc(a.id));
+  return anlagen.map(({ id, name }) => ({
+    ...{ herkunft: "afa", id, bezeichnung: name, termine: [], ende: "Anlage abgeschrieben oder ausgeschieden" },
+    posten: imPlanjahr
+      .filter((i) => i.kostenart === "abschreibungen" && i.quelle.anlageId === id && imZeitraum(jahr, i.datum))
+      .map(({ kostenart, datum, betrag }) => ({ kostenart, datum, betrag })),
+  }));
+}
+
+/** Zinsen je Darlehen, fortgeschrieben wie in der Liquiditätsvorschau; Gebühren bleiben beim Vorjahr */
+async function ausDarlehen({ jahr, heute, company }: QuellenVorgaben, q: Db | Tx) {
+  const z = schema.allocations;
+  const zuordnungen = await q
+    .select({ id: z.id, darlehen: z.loanId })
+    .from(z)
+    .where(and(isNotNull(z.loanId), eq(z.loanPart, "zins")));
+  const quellen = (await darlehenZahlungen(q)).map((darlehen): Quelle => {
+    const { posten, getilgt } = darlehensZinsen({ darlehen, heute, jahr, bundesland: company.bundesland });
+    return {
+      ...{ herkunft: "darlehen", id: darlehen.id, bezeichnung: darlehen.name, termine: [], ende: getilgt ? "Darlehen getilgt" : null },
+      posten: posten.map((p) => ({ kostenart: "zinsaufwand", ...p })),
+    };
+  });
+  return { quellen, darlehenVon: new Map(zuordnungen.map((x) => [x.id, x.darlehen!])) };
+}

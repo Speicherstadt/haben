@@ -1,3 +1,4 @@
+import { imZeitraum, type Zeitraum } from "./bwa-zeitraum.ts";
 import type { DarlehenTeil } from "./darlehen.ts";
 import { addDays, freieTageInFolge, naechsterWerktag } from "./holidays.ts";
 import type { LiquiditaetsPosten } from "./liquiditaet.ts";
@@ -149,6 +150,32 @@ function fortschreiben(liste: readonly Abbuchung[], rahmen: Rahmen, rest = Numbe
   return termine;
 }
 
+/** Tilgungen und Zinsen bis `bis`, je für sich fortgeschrieben; `schluss` ist der Tag der letzten Tilgung, wenn sie den Bestand auf 0 bringt */
+function stroeme(input: Rahmen & { darlehen: DarlehenVerlauf }) {
+  const { bestand, zahlungen } = input.darlehen;
+  const tilgung = fortschreiben(abbuchungen(zahlungen, "tilgung"), input, bestand);
+  const getilgt = tilgung.reduce((s, t) => s + t.betrag, 0) === bestand;
+  const schluss = getilgt ? (tilgung.at(-1)?.datum ?? null) : null;
+  const zins = fortschreiben(abbuchungen(zahlungen, "zins"), input).filter((t) => schluss === null || t.datum <= schluss);
+  return { tilgung, zins, schluss };
+}
+
+/**
+ * Zinsen eines Darlehens im Jahr für den Plan (#1611): die gezahlten, danach wie zuletzt gezahlt nach denselben Regeln wie in der
+ * Vorschau; ein Termin vor heute ohne Zahlung zählt seit der ersten Rate mit. `getilgt`: Das Darlehen ist zurückgezahlt oder
+ * ist es vor dem Jahr, es kommt also nichts mehr.
+ */
+export function darlehensZinsen(input: Pick<Rahmen, "heute" | "bundesland"> & { darlehen: DarlehenVerlauf; jahr: Zeitraum }): {
+  posten: { datum: string; betrag: Cents }[];
+  getilgt: boolean;
+} {
+  const { darlehen, jahr } = input;
+  const offen = darlehen.bestand > 0;
+  const { zins, schluss } = offen ? stroeme({ ...input, bis: jahr.bis, bankdatenAb: darlehen.zahlungen[0]?.datum ?? null }) : { zins: [], schluss: null };
+  const posten = [...abbuchungen(darlehen.zahlungen, "zins"), ...zins].filter((z) => imZeitraum(jahr, z.datum)).map(({ datum, betrag }) => ({ datum, betrag }));
+  return { posten, getilgt: !offen || (schluss !== null && schluss < jahr.von) };
+}
+
 /**
  * Künftige und überfällige Raten eines Darlehens bis `bis` (einschließlich), dazu ein Hinweis, wenn Haben die Rate nicht
  * kennt. Regeln oben im Kopf der Datei.
@@ -156,15 +183,9 @@ function fortschreiben(liste: readonly Abbuchung[], rahmen: Rahmen, rest = Numbe
 export function darlehensPosten(input: Rahmen & { darlehen: DarlehenVerlauf }): { posten: LiquiditaetsPosten[]; hinweis: string | null } {
   const { darlehen } = input;
   if (darlehen.bestand <= 0) return { posten: [], hinweis: null };
-  const tilgungen = abbuchungen(darlehen.zahlungen, "tilgung");
-  const zinsen = abbuchungen(darlehen.zahlungen, "zins");
-  if (tilgungen.length === 0 && zinsen.length === 0) {
+  if ((["tilgung", "zins"] as const).every((teil) => abbuchungen(darlehen.zahlungen, teil).length === 0))
     return { posten: [], hinweis: `Für das Darlehen „${darlehen.name}“ ist noch keine Rate zugeordnet; sie fehlt in der Vorschau.` };
-  }
-  const tilgung = fortschreiben(tilgungen, input, darlehen.bestand);
-  const getilgt = tilgung.reduce((s, t) => s + t.betrag, 0) === darlehen.bestand;
-  const schluss = getilgt ? tilgung.at(-1)!.datum : null;
-  const zins = fortschreiben(zinsen, input).filter((t) => schluss === null || t.datum <= schluss);
+  const { tilgung, zins, schluss } = stroeme(input);
 
   const tage = new Map<string, { betrag: Cents; geschaetzt: boolean }>();
   for (const t of [...tilgung, ...zins]) {

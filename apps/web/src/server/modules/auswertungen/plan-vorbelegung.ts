@@ -27,14 +27,16 @@ import { today } from "../../today.ts";
 import { anlagenFuerBwa } from "../buchhaltung/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
 import { loadCompany, wirtschaftsjahrEinstellung, type Company } from "../stammdaten/index.ts";
-import { quellenAngaben } from "./bwa-angaben.ts";
+import { quellenAngaben, type QuellenAngabe } from "./bwa-angaben.ts";
 import { anlagenSalden, buchungenDerForm01 } from "./bwa-form01.ts";
 import { anteile } from "./bwa.ts";
+import { bekannteQuellen, type IstQuelle } from "./plan-quellen.ts";
 import { planbareJahre, PlanError } from "./plan-speicher.ts";
 
 /*
  * Vorbelegung eines Plans aus dem Ist (#1611): dieselben Beträge wie in der BWA, je Buchung mit Geschäftspartner. In
- * EÜR-Jahren nach Zufluss und Abfluss, in Bilanzjahren periodengerecht. Rechnet nur; gespeichert wird mit planAnlegen.
+ * EÜR-Jahren nach Zufluss und Abfluss, in Bilanzjahren periodengerecht. Dauerbelege, wiederkehrende Rechnungen, AfA und
+ * Darlehenszinsen des Planjahres kommen aus plan-quellen.ts. Rechnet nur; gespeichert wird mit planAnlegen.
  */
 
 export interface PlanVorschlag {
@@ -58,12 +60,30 @@ export async function planVorschlagen(
   const basis = planBasis(vorjahr, heute, await beginnDerBuchungen(q));
   if (!basis) return { basis: null, zeilen: [], andereGewinnermittlung: false };
   const teile = teileNachGewinnermittlung(company, basis);
-  const betraege = (await Promise.all(teile.map(({ art, ...zeitraum }) => (art === "bilanz" ? istForm01 : istForm43)(zeitraum, q)))).flat();
-  // Einmal über alle Teile: Wer ohne Kontakt derselbe ist, zeigt erst der Vergleich aller Vorgänge
-  const partner = await partnerJeQuelle(betraege, q);
-  const ist = betraege.map(({ quelle, ...i }): PlanIst => ({ ...i, partner: partner(quelle) }));
-  const imPlanjahr = gewinnermittlungImZeitraum(company, planjahr.von, planjahr.bis);
-  return { basis, zeilen: planVorbelegung(ist, { ...vorgaben, basis, jahr: planjahr }), andereGewinnermittlung: teile.some((t) => t.art !== imPlanjahr) };
+  // Gewechselt wird zum Beginn eines Wirtschaftsjahres: Das Planjahr hat nur einen Teil
+  const { art } = teileNachGewinnermittlung(company, planjahr)[0]!;
+  const istBetraege = (teil: Zeitraum & { art: Gewinnermittlung }) => (teil.art === "bilanz" ? istForm01 : istForm43)({ von: teil.von, bis: teil.bis }, q);
+  const betraege = (await Promise.all(teile.map(istBetraege))).flat();
+  const bekannt = await bekannteQuellen(
+    { jahr: planjahr, art, heute, company, imPlanjahr: await istBetraege({ von: planjahr.von, bis: planjahr.bis, art }) },
+    q,
+  );
+  // Einmal über alle Teile und die Vorlagen: Wer ohne Kontakt derselbe ist, zeigt erst der Vergleich aller Vorgänge
+  const { partner, schluesselDer } = await partnerJeQuelle(betraege, bekannt.quellen, q);
+  const ist = betraege.map(
+    ({ quelle, ...i }): PlanIst => ({
+      ...i,
+      partner: partner(quelle),
+      quelle: bekannt.quelleVon({ ...i, quelle }),
+      vorgang: quelle.rechnungId ?? quelle.belegId,
+    }),
+  );
+  const quellen = bekannt.quellen.map((v) => ({ ...v, partner: schluesselDer(v.id) }));
+  return {
+    basis,
+    zeilen: planVorbelegung(ist, { ...vorgaben, basis, jahr: planjahr }, quellen),
+    andereGewinnermittlung: teile.some((t) => t.art !== art),
+  };
 }
 
 /**
@@ -80,7 +100,7 @@ async function beginnDerBuchungen(q: Db | Tx): Promise<string | null> {
 }
 
 /** Der Zeitraum, geteilt am Wechsel zwischen EÜR und Bilanz; er liegt immer an einem Monatsanfang */
-function teileNachGewinnermittlung(company: Company, zeitraum: Zeitraum): (Zeitraum & { art: "euer" | "bilanz" })[] {
+function teileNachGewinnermittlung(company: Company, zeitraum: Zeitraum): (Zeitraum & { art: Gewinnermittlung })[] {
   const ganz = gewinnermittlungImZeitraum(company, zeitraum.von, zeitraum.bis);
   if (ganz) return [{ von: zeitraum.von, bis: zeitraum.bis, art: ganz }];
   const wechsel = planMonate(zeitraum).find((monat, i) => i > 0 && gewinnermittlungImZeitraum(company, addDays(monat, -1), monat) === null);
@@ -91,15 +111,10 @@ function teileNachGewinnermittlung(company: Company, zeitraum: Zeitraum): (Zeitr
   ];
 }
 
-interface Quelle {
-  rechnungId: string | null;
-  belegId: string | null;
-}
-
-const OHNE_QUELLE: Quelle = { rechnungId: null, belegId: null };
+type Gewinnermittlung = "euer" | "bilanz";
 
 /** Ein Istbetrag, bevor sein Geschäftspartner feststeht */
-type IstBetrag = Omit<PlanIst, "partner"> & { quelle: Quelle };
+type IstBetrag = Omit<PlanIst, "partner" | "quelle" | "vorgang"> & { quelle: IstQuelle };
 
 /** Die Beträge der Form 43 nach Zufluss und Abfluss, ohne Umsatzsteuer */
 async function istForm43(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {
@@ -107,9 +122,10 @@ async function istForm43(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {
   return treffer.flatMap((a) => {
     const kostenart = planKostenartForm43(a);
     if (!kostenart) return [];
-    const { anlage } = a.quelle;
+    const { anlage, rechnungId, belegId, sourceType, sourceId } = a.quelle;
+    const quelle = { rechnungId, belegId, zuordnungId: sourceType === "allocation" ? sourceId : null, anlageId: anlage?.id ?? null };
     const restbuchwert = a.euerZeile === "restbuchwert" && anlage ? { restbuchwert: alsPartner(anlage) } : {};
-    return [{ kostenart, datum: a.datum, betrag: a.betrag, quelle: a.quelle, ...restbuchwert }];
+    return [{ kostenart, datum: a.datum, betrag: a.betrag, quelle, ...restbuchwert }];
   });
 }
 
@@ -138,7 +154,16 @@ async function istForm01(zeitraum: Zeitraum, q: Db | Tx): Promise<IstBetrag[]> {
   });
   const ausAnlagen = anlagen.flatMap((s): IstBetrag[] => {
     const ist = imZeitraum(zeitraum, s.datum) ? betrag(s.kontenrahmen, s.account, s.saldo) : null;
-    return ist ? [{ ...ist, datum: s.datum, quelle: OHNE_QUELLE, ...(ist.kostenart === "neutralAufwand" ? { restbuchwert: alsPartner(s.anlage) } : {}) }] : [];
+    return ist
+      ? [
+          {
+            ...ist,
+            datum: s.datum,
+            quelle: { rechnungId: null, belegId: null, zuordnungId: null, anlageId: s.anlage.id },
+            ...(ist.kostenart === "neutralAufwand" ? { restbuchwert: alsPartner(s.anlage) } : {}),
+          },
+        ]
+      : [];
   });
   return [...ausBuchungen, ...ausAnlagen];
 }
@@ -154,7 +179,7 @@ async function buchungszeilen(zeitraum: Zeitraum, q: Db | Tx) {
       belegId: sql<
         string | null
       >`case when ${e.sourceType} in ('document', 'freigabe', 'belegzahlung') then ${e.sourceId} else coalesce(${z.documentId}, ${w.documentId}) end`,
-      ...{ anlageId: a.id, anlageName: a.name },
+      ...{ zuordnungId: z.id, anlageId: a.id, anlageName: a.name },
     })
     .from(l)
     .innerJoin(e, eq(l.entryId, e.id))
@@ -169,28 +194,34 @@ async function buchungszeilen(zeitraum: Zeitraum, q: Db | Tx) {
     kontenrahmen: r.kontenrahmen,
     account: resolveOwnAccount(r.kontenrahmen, r.account, eigene[r.kontenrahmen]),
     saldo: Number(r.saldo),
-    quelle: { rechnungId: r.rechnungId, belegId: r.belegId },
+    quelle: { rechnungId: r.rechnungId, belegId: r.belegId, zuordnungId: r.zuordnungId, anlageId: r.anlageId },
     anlage: r.anlageId !== null && r.anlageName !== null ? { id: r.anlageId, name: r.anlageName } : null,
   }));
 }
 
 const alsPartner = ({ id, name }: { id: string; name: string }): PlanPartner => ({ schluessel: id, id, name });
 
+type Verweis = Pick<IstQuelle, "rechnungId" | "belegId">;
+
 /**
- * Kunde bzw. Lieferant einer Buchung, zusammengefasst wie in „Warum?“ (lieferantGruppen, #1514), mit und ohne Kontakt. Die
- * Gruppe trägt den Kontakt mit seinem jüngsten Namen, ohne ihn ihren ersten Vorgang.
+ * Kunde bzw. Lieferant einer Buchung und einer Vorlage, zusammengefasst wie in „Warum?“ (lieferantGruppen, #1514), mit und ohne
+ * Kontakt. Die Gruppe trägt den Kontakt mit seinem jüngsten Namen, ohne ihn ihren ersten Vorgang.
  */
-async function partnerJeQuelle(treffer: readonly { quelle: Quelle }[], q: Db | Tx) {
+async function partnerJeQuelle(treffer: readonly { quelle: Verweis }[], vorlagen: readonly { id: string; kontakt?: QuellenAngabe["kontakt"] }[], q: Db | Tx) {
   const angaben = await quellenAngaben(treffer, q);
-  const vorgang = ({ rechnungId, belegId }: Quelle) => [rechnungId, belegId].find((id) => id !== null && angaben.has(id)) ?? null;
+  const vorgang = ({ rechnungId, belegId }: Verweis) => [rechnungId, belegId].find((id) => id !== null && angaben.has(id)) ?? null;
   const vorgaenge = [...new Set(treffer.map((t) => vorgang(t.quelle)))].flatMap((id) => (id ? [{ id, kontakt: angaben.get(id)!.kontakt }] : []));
-  const gruppen = lieferantGruppen(vorgaenge.map(({ kontakt: k }) => ({ kontaktId: k.id, ustIds: k.ustIds ?? [], namen: [k.name, ...(k.namen ?? [])] })));
-  const gruppeVon = new Map(vorgaenge.map(({ id }, i) => [id, gruppen[i] ?? null]));
+  const alle = [...vorgaenge, ...vorlagen.flatMap(({ id, kontakt }) => (kontakt ? [{ id, kontakt }] : []))];
+  const gruppen = lieferantGruppen(alle.map(({ kontakt: k }) => ({ kontaktId: k.id, ustIds: k.ustIds ?? [], namen: [k.name, ...(k.namen ?? [])] })));
+  const gruppeVon = new Map(alle.map(({ id }, i) => [id, gruppen[i] ?? null]));
   const partner = new Map<string, PlanPartner>();
   for (const { id, kontakt } of vorgaenge) {
     const schluessel = gruppeVon.get(id);
     if (schluessel && kontakt.name && (kontakt.id || !partner.has(schluessel)))
       partner.set(schluessel, { schluessel, id: kontakt.id ?? id, name: kontakt.name });
   }
-  return (quelle: Quelle): PlanPartner | null => partner.get(gruppeVon.get(vorgang(quelle) ?? "") ?? "") ?? null;
+  return {
+    partner: (quelle: Verweis): PlanPartner | null => partner.get(gruppeVon.get(vorgang(quelle) ?? "") ?? "") ?? null,
+    schluesselDer: (vorlageId: string) => gruppeVon.get(vorlageId) ?? null,
+  };
 }
