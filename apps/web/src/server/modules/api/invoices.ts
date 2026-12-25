@@ -45,6 +45,7 @@ function summaryOut(row: ListRow, baseUrl: string): Summary {
   return {
     id: row.id,
     kind: row.kind,
+    documentType: row.documentType,
     status: row.status,
     listStatus: row.listStatus,
     number: row.number,

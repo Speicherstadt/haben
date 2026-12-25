@@ -393,7 +393,8 @@ Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOS
 
 Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
 
-- Darlehenszinsen und -gebühren, Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
+- Darlehenszinsen und -gebühren ohne KOST1 ([Darlehen](bank-steuern-darlehen.md#darlehen));
+- Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
 - Skonto, Forderungsausfall und andere Ausbuchungen;
 - Abschreibung und Abgang einer Anlage ohne KOST1;
 - Löhne und manuelle Buchungen ohne KOST1;
@@ -435,7 +436,7 @@ Am Betrieb trägst du über **Bearbeiten** im Abschnitt **Eigene Steuernummer un
 
 Wie Haben beide in der Anlage EÜR übermittelt, steht unter [Mehrere Betriebe](jahreserklaerung.md#mehrere-betriebe). Die Steuernummer am Betrieb hat kein Gültigkeitsjahr: Haben setzt sie auch für Jahre ein, bevor das Finanzamt sie vergeben hat. Gibst du ein solches Jahr ab, prüfe vorher, unter welcher Steuernummer der Betrieb damals geführt wurde.
 
-Belege ohne KOST1 und Positionen mit einer KOST1 ohne Betrieb gehören zum Betrieb für Buchungen ohne KOST1. Eine Position ohne KOST1 bekommt ganz den Vorsteuerabzug dieses Betriebs; gemeinsam genutzte Kosten teilst du auf Positionen mit den KOST1 beider Betriebe auf. Die Einstellung wirkt beim Buchen und in der Vorsteuervorschau des Belegs; die Liquiditätsvorschau der Dauerbelege rechnet weiter mit den Firmendaten. Ein Beleg mit Positionen in mehreren Betrieben teilt seine Vorsteuer je Position, siehe [Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug).
+Belege ohne KOST1 und Positionen mit einer KOST1 ohne Betrieb gehören zum Betrieb für Buchungen ohne KOST1. Eine Position ohne KOST1 bekommt ganz den Vorsteuerabzug dieses Betriebs; gemeinsam genutzte Kosten teilst du auf Positionen mit den KOST1 beider Betriebe auf. Die Einstellung wirkt beim Buchen, in der Vorsteuervorschau des Belegs und unter [Verträge](auswertungen.md#verträge); die Liquiditätsvorschau der Dauerbelege rechnet weiter mit den Firmendaten. Ein Beleg mit Positionen in mehreren Betrieben teilt seine Vorsteuer je Position, siehe [Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug).
 
 Für den [Investitionsabzugsbetrag](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) gilt § 7g EStG je Betrieb.
 
@@ -623,7 +624,7 @@ Ein Klick auf ein Konto öffnet das **Kontenblatt**. Es zeigt:
 
 Über ein Quartal oder Jahr kommt eine Zwischensumme je Monat dazu. Gegenkonten und Herkunft sind verlinkt, die Herkunft wie im Journal. Aus der [BWA](bwa.md#bwa-für-gmbh-und-ug) öffnet das Kontenblatt einen Zeitraum von–bis innerhalb eines Jahres; die Eröffnung reicht dann bis zum Tag vor „von“, und blättern geht erst nach der Wahl eines anderen Zeitraums.
 
-Beides gibt es über „CSV“ als Datei, im selben Format wie die übrigen Exporte (Semikolon, Dezimalkomma, UTF-8 mit BOM), etwa für die Steuerberatung oder zum Abgleich mit Lexoffice.
+Beides gibt es über „CSV“ als Datei, im selben Format wie die übrigen Exporte (Semikolon, Dezimalkomma, UTF-8 mit BOM), etwa für die Steuerberatung oder zum Abgleich mit Lexoffice. Die Dateien heißen nach Zeitraum und Betrieb, etwa `Saldenliste-2026-Q1-Muster-GmbH.csv`, beim Kontenblatt mit dem Konto davor: `Kontenblatt-1200-2026-03-Muster-GmbH.csv`. Der Zeitraum im Namen richtet sich nach dem Kalender, auch bei einem abweichenden Wirtschaftsjahr: Beginnt es im Oktober, heißt das erste Quartal des Wirtschaftsjahres 2025/26 `2025-Q4`.
 
 Die CSV der Saldenliste ist zugleich die **Summen- und Saldenliste**: Nach Konto, Bezeichnung, Kontenklasse, Eröffnung, Soll und Haben im Zeitraum, Saldo und S/H folgen der EB-Wert (Saldenvortrag und Eröffnungsbuchungen, nur bei Bilanzierung) und die Verkehrszahlen ab Jahresbeginn bis zum Ende des Zeitraums (Soll kumuliert, Haben kumuliert), ohne den EB-Wert.
 

@@ -33,6 +33,7 @@ import { Route as AppPauschalenRouteImport } from './routes/_app/pauschalen'
 import { Route as AppSteuerberatungRouteImport } from './routes/_app/steuerberatung'
 import { Route as AppSvMeldeportalRouteImport } from './routes/_app/sv-meldeportal'
 import { Route as AppUeberweisungenRouteImport } from './routes/_app/ueberweisungen'
+import { Route as AppZugangRouteImport } from './routes/_app/zugang'
 import { Route as ApiBelegvorlagenRouteImport } from './routes/api/belegvorlagen'
 import { Route as ApiBriefpapierRouteImport } from './routes/api/briefpapier'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
@@ -62,6 +63,7 @@ import { Route as AppAuftragsbestaetigungenNeuRouteImport } from './routes/_app/
 import { Route as AppAuswertungenBwaRouteImport } from './routes/_app/auswertungen_.bwa'
 import { Route as AppAuswertungenKundenRouteImport } from './routes/_app/auswertungen_.kunden'
 import { Route as AppAuswertungenLiquiditaetRouteImport } from './routes/_app/auswertungen_.liquiditaet'
+import { Route as AppAuswertungenVertraegeRouteImport } from './routes/_app/auswertungen_.vertraege'
 import { Route as AppBankAuszuegeRouteImport } from './routes/_app/bank_.auszuege'
 import { Route as AppBankVerbindungenRouteImport } from './routes/_app/bank_.verbindungen'
 import { Route as AppBelegeIndexRouteImport } from './routes/_app/belege/index'
@@ -286,6 +288,11 @@ const AppUeberweisungenRoute = AppUeberweisungenRouteImport.update({
   path: '/ueberweisungen',
   getParentRoute: () => AppRoute,
 } as any)
+const AppZugangRoute = AppZugangRouteImport.update({
+  id: '/zugang',
+  path: '/zugang',
+  getParentRoute: () => AppRoute,
+} as any)
 const ApiBelegvorlagenRoute = ApiBelegvorlagenRouteImport.update({
   id: '/api/belegvorlagen',
   path: '/api/belegvorlagen',
@@ -434,6 +441,12 @@ const AppAuswertungenLiquiditaetRoute =
   AppAuswertungenLiquiditaetRouteImport.update({
     id: '/auswertungen_/liquiditaet',
     path: '/auswertungen/liquiditaet',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppAuswertungenVertraegeRoute =
+  AppAuswertungenVertraegeRouteImport.update({
+    id: '/auswertungen_/vertraege',
+    path: '/auswertungen/vertraege',
     getParentRoute: () => AppRoute,
   } as any)
 const AppBankAuszuegeRoute = AppBankAuszuegeRouteImport.update({
@@ -997,6 +1010,7 @@ export interface FileRoutesByFullPath {
   '/steuerberatung': typeof AppSteuerberatungRoute
   '/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/ueberweisungen': typeof AppUeberweisungenRoute
+  '/zugang': typeof AppZugangRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1020,6 +1034,7 @@ export interface FileRoutesByFullPath {
   '/auswertungen/bwa': typeof AppAuswertungenBwaRoute
   '/auswertungen/kunden': typeof AppAuswertungenKundenRoute
   '/auswertungen/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/auswertungen/vertraege': typeof AppAuswertungenVertraegeRoute
   '/bank/auszuege': typeof AppBankAuszuegeRoute
   '/bank/verbindungen': typeof AppBankVerbindungenRoute
   '/belege/$id': typeof AppBelegeIdRoute
@@ -1152,6 +1167,7 @@ export interface FileRoutesByTo {
   '/steuerberatung': typeof AppSteuerberatungRoute
   '/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/ueberweisungen': typeof AppUeberweisungenRoute
+  '/zugang': typeof AppZugangRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1176,6 +1192,7 @@ export interface FileRoutesByTo {
   '/auswertungen/bwa': typeof AppAuswertungenBwaRoute
   '/auswertungen/kunden': typeof AppAuswertungenKundenRoute
   '/auswertungen/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/auswertungen/vertraege': typeof AppAuswertungenVertraegeRoute
   '/bank/auszuege': typeof AppBankAuszuegeRoute
   '/bank/verbindungen': typeof AppBankVerbindungenRoute
   '/belege/$id': typeof AppBelegeIdRoute
@@ -1310,6 +1327,7 @@ export interface FileRoutesById {
   '/_app/steuerberatung': typeof AppSteuerberatungRoute
   '/_app/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/_app/ueberweisungen': typeof AppUeberweisungenRoute
+  '/_app/zugang': typeof AppZugangRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1334,6 +1352,7 @@ export interface FileRoutesById {
   '/_app/auswertungen_/bwa': typeof AppAuswertungenBwaRoute
   '/_app/auswertungen_/kunden': typeof AppAuswertungenKundenRoute
   '/_app/auswertungen_/liquiditaet': typeof AppAuswertungenLiquiditaetRoute
+  '/_app/auswertungen_/vertraege': typeof AppAuswertungenVertraegeRoute
   '/_app/bank_/auszuege': typeof AppBankAuszuegeRoute
   '/_app/bank_/verbindungen': typeof AppBankVerbindungenRoute
   '/_app/belege/$id': typeof AppBelegeIdRoute
@@ -1469,6 +1488,7 @@ export interface FileRouteTypes {
     | '/steuerberatung'
     | '/sv-meldeportal'
     | '/ueberweisungen'
+    | '/zugang'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -1492,6 +1512,7 @@ export interface FileRouteTypes {
     | '/auswertungen/bwa'
     | '/auswertungen/kunden'
     | '/auswertungen/liquiditaet'
+    | '/auswertungen/vertraege'
     | '/bank/auszuege'
     | '/bank/verbindungen'
     | '/belege/$id'
@@ -1624,6 +1645,7 @@ export interface FileRouteTypes {
     | '/steuerberatung'
     | '/sv-meldeportal'
     | '/ueberweisungen'
+    | '/zugang'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -1648,6 +1670,7 @@ export interface FileRouteTypes {
     | '/auswertungen/bwa'
     | '/auswertungen/kunden'
     | '/auswertungen/liquiditaet'
+    | '/auswertungen/vertraege'
     | '/bank/auszuege'
     | '/bank/verbindungen'
     | '/belege/$id'
@@ -1781,6 +1804,7 @@ export interface FileRouteTypes {
     | '/_app/steuerberatung'
     | '/_app/sv-meldeportal'
     | '/_app/ueberweisungen'
+    | '/_app/zugang'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -1805,6 +1829,7 @@ export interface FileRouteTypes {
     | '/_app/auswertungen_/bwa'
     | '/_app/auswertungen_/kunden'
     | '/_app/auswertungen_/liquiditaet'
+    | '/_app/auswertungen_/vertraege'
     | '/_app/bank_/auszuege'
     | '/_app/bank_/verbindungen'
     | '/_app/belege/$id'
@@ -2164,6 +2189,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUeberweisungenRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/zugang': {
+      id: '/_app/zugang'
+      path: '/zugang'
+      fullPath: '/zugang'
+      preLoaderRoute: typeof AppZugangRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/api/belegvorlagen': {
       id: '/api/belegvorlagen'
       path: '/api/belegvorlagen'
@@ -2365,6 +2397,13 @@ declare module '@tanstack/react-router' {
       path: '/auswertungen/liquiditaet'
       fullPath: '/auswertungen/liquiditaet'
       preLoaderRoute: typeof AppAuswertungenLiquiditaetRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/auswertungen_/vertraege': {
+      id: '/_app/auswertungen_/vertraege'
+      path: '/auswertungen/vertraege'
+      fullPath: '/auswertungen/vertraege'
+      preLoaderRoute: typeof AppAuswertungenVertraegeRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/bank_/auszuege': {
@@ -3101,6 +3140,7 @@ interface AppRouteChildren {
   AppSteuerberatungRoute: typeof AppSteuerberatungRoute
   AppSvMeldeportalRoute: typeof AppSvMeldeportalRoute
   AppUeberweisungenRoute: typeof AppUeberweisungenRoute
+  AppZugangRoute: typeof AppZugangRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAbschlussJahrRoute: typeof AppAbschlussJahrRoute
   AppAngeboteIdRoute: typeof AppAngeboteIdRoute
@@ -3112,6 +3152,7 @@ interface AppRouteChildren {
   AppAuswertungenBwaRoute: typeof AppAuswertungenBwaRoute
   AppAuswertungenKundenRoute: typeof AppAuswertungenKundenRoute
   AppAuswertungenLiquiditaetRoute: typeof AppAuswertungenLiquiditaetRoute
+  AppAuswertungenVertraegeRoute: typeof AppAuswertungenVertraegeRoute
   AppBankAuszuegeRoute: typeof AppBankAuszuegeRoute
   AppBankVerbindungenRoute: typeof AppBankVerbindungenRoute
   AppBelegeIdRoute: typeof AppBelegeIdRoute
@@ -3182,6 +3223,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSteuerberatungRoute: AppSteuerberatungRoute,
   AppSvMeldeportalRoute: AppSvMeldeportalRoute,
   AppUeberweisungenRoute: AppUeberweisungenRoute,
+  AppZugangRoute: AppZugangRoute,
   AppIndexRoute: AppIndexRoute,
   AppAbschlussJahrRoute: AppAbschlussJahrRoute,
   AppAngeboteIdRoute: AppAngeboteIdRoute,
@@ -3193,6 +3235,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuswertungenBwaRoute: AppAuswertungenBwaRoute,
   AppAuswertungenKundenRoute: AppAuswertungenKundenRoute,
   AppAuswertungenLiquiditaetRoute: AppAuswertungenLiquiditaetRoute,
+  AppAuswertungenVertraegeRoute: AppAuswertungenVertraegeRoute,
   AppBankAuszuegeRoute: AppBankAuszuegeRoute,
   AppBankVerbindungenRoute: AppBankVerbindungenRoute,
   AppBelegeIdRoute: AppBelegeIdRoute,

@@ -512,6 +512,7 @@
   summen-stil: "linie",
   haengend: auto,
 ) = {
+  let titel = d.at("invoiceLabels", default: (number: "Rechnung", date: "Rechnungsdatum"))
   if d.salutation != "" { d.salutation + parbreak() }
   zellenbloecke(d.introBlocks, footer-wrap, run-style)
   v(3mm)
@@ -522,7 +523,7 @@
     stroke: stroke,
     fill: fill,
     inset: (x: 1.6mm, y: 2.2mm),
-    table.header(kopf[Rechnung], kopf[Rechnungsdatum], kopf[Fällig seit], kopf[Offen]),
+    table.header(kopf(titel.number), kopf(titel.date), kopf[Fällig seit], kopf[Offen]),
     ..d.invoices.map(i => (zellentext(i.number), i.date, i.due, i.open)).flatten()
   )
   v(3mm)

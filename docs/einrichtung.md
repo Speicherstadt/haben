@@ -76,7 +76,7 @@ Unter **Einstellungen › Sicherheit › Passwort ändern** gibst du dein bisher
 
 ## Anmeldung mit Authenticator-App
 
-Unter **Einstellungen › Sicherheit › Authenticator-App** kannst du deine Passwort-Anmeldung mit einem zusätzlichen sechsstelligen Code absichern, solange die Anmeldung mit Passwort für deinen Zugang offen ist. Mit Passkey meldest du dich weiterhin ohne zusätzlichen Code an. Für die Steuerberatung steht dieselbe Karte auf ihrer Startseite. Im SSO-Modus verwaltet der Anmeldedienst die zusätzlichen Faktoren.
+Unter **Einstellungen › Sicherheit › Authenticator-App** kannst du deine Passwort-Anmeldung mit einem zusätzlichen sechsstelligen Code absichern, solange die Anmeldung mit Passwort für deinen Zugang offen ist. Mit Passkey meldest du dich weiterhin ohne zusätzlichen Code an. Für die Steuerberatung steht dieselbe Karte auf ihrer Startseite, für [Angebote und Rechnungen](steuerberatung.md#angebote-und-rechnungen) unter **Mein Zugang**. Im SSO-Modus verwaltet der Anmeldedienst die zusätzlichen Faktoren.
 
 1. **Authenticator einrichten** wählen und dein Passwort bestätigen.
 2. Den QR-Code mit einer Authenticator-App scannen oder den Einrichtungsschlüssel von Hand eintragen.
@@ -154,7 +154,7 @@ Voranmeldungen für Zeiträume vor dem [eingestellten Beginn](fristen.md#beginn-
 
 ## Zugang für die Steuerberatung
 
-Deine Steuerberatung bekommt auf Wunsch einen eigenen Zugang, der nur lesen kann; die Einladung erzeugst du unter **Einstellungen › Sicherheit › Zugänge**, siehe [Zugang für die Steuerberatung](steuerberatung.md).
+Deine Steuerberatung bekommt auf Wunsch einen eigenen Zugang, der nur lesen kann; die Einladung erzeugst du unter **Einstellungen › Sicherheit › Zugänge**, siehe [Zugang für die Steuerberatung](steuerberatung.md). Ebenso lädst du Mitarbeiter ein, die nur [Angebote und Rechnungsentwürfe](steuerberatung.md#angebote-und-rechnungen) bearbeiten.
 
 ## Einstellungen und Darstellung
 
@@ -219,7 +219,7 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
 | Standard-Texte | Kopf- und Fußtext neuer Rechnungen und Angebote, Einleitung und Schluss von Mahnungen je Stufe und die Texte von Auftragsbestätigung und Lieferschein legst du als [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) unter **Textbausteine** fest, etwa eine Anrede oder „Für die erbrachten Leistungen berechne ich Ihnen:“. Bei [sichtbaren Textbausteinen](#bereiche-ausblenden) verweisen die Firmendaten dorthin. |
 | Versteuerung | Ist oder Soll, siehe unten |
 | Kleinunternehmer nach § 19 UStG | Haken setzen, wenn du die Kleinunternehmerregelung nutzt, siehe unten |
-| Gründungsdatum | Datum der tatsächlichen Aufnahme deiner unternehmerischen Tätigkeit, siehe [Kleinunternehmer](#kleinunternehmer) und [Sondervorauszahlung](umsatzsteuer.md#dauerfristverlängerung). War eine GmbH oder UG als Vorgesellschaft schon ab der Beurkundung nach außen tätig, der Tag der Beurkundung: Ab dann ist die Vorgesellschaft steuerpflichtig (H 1.1 KStH, Beginn der Steuerpflicht) |
+| Gründungsdatum | Datum der tatsächlichen Aufnahme deiner unternehmerischen Tätigkeit, siehe [Kleinunternehmer](#kleinunternehmer), [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) und [Sondervorauszahlung](umsatzsteuer.md#dauerfristverlängerung). War eine GmbH oder UG als Vorgesellschaft schon ab der Beurkundung nach außen tätig, der Tag der Beurkundung: Ab dann ist die Vorgesellschaft steuerpflichtig (H 1.1 KStH, Beginn der Steuerpflicht) |
 | Erste Voranmeldung aus Haben, Erste Jahreserklärung aus Haben | Freiwillig, nach einem Umzug: ab wann du selbst abgibst, siehe [Beginn der Fristen](fristen.md#beginn-nach-einem-umzug) |
 | Beginn des Wirtschaftsjahres | Nur GmbH und UG: erster Monat des Wirtschaftsjahres, Vorgabe Januar; nur vor der ersten Buchung wählbar, siehe [Wirtschaftsjahr](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
 | Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG) | Haken nur, wenn alle Umsätze den Vorsteuerabzug ausschließen, siehe unten |

@@ -18,6 +18,7 @@ const platzhalter = {
 };
 for (const [name, wert] of Object.entries(platzhalter)) process.env[name] ??= wert;
 const { zeilenDerGruppe, VerbindungsGruppe } = await import("./-verbindungen-zeilen.tsx");
+const { zeilenMenue } = await import("./-verbindungen-menue.ts");
 type Seite = Parameters<typeof zeilenDerGruppe>[0];
 
 /** Eine Zustimmung bei Enable Banking ohne Konto in Haben, so wie listConnections sie liefert */
@@ -93,5 +94,113 @@ describe("Verbindungen ohne Kontostand und Dateiimport", () => {
     expect(html).toContain("Testbank");
     expect(html).not.toContain("Saldo");
     expect(html).not.toContain("importieren");
+  });
+});
+
+describe("Zeile einer FinTS-Bank, solange „Alle abrufen“ läuft (#3863)", () => {
+  const verbindung = { id: "f-1", bankName: "Testbank" };
+  const html = (kontoId: string | null, gesperrt: boolean, laeuft = false) =>
+    renderToStaticMarkup(
+      createElement(VerbindungsGruppe, {
+        titel: "Banken",
+        hinzufuegen: null,
+        leer: "",
+        data: seite("aktiv"),
+        zeilen: [
+          {
+            key: "zeile",
+            name: "Testbank Girokonto",
+            kontoId,
+            kennung: "FinTS",
+            abruf: "",
+            offen: 0,
+            status: { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null },
+            zugang: { art: "fints", verbindungId: "f-1" },
+            fehler: null,
+          },
+        ],
+        abruf: {
+          abrufbar: () => ({ geht: !gesperrt, grund: null }),
+          laeuft: () => laeuft,
+          zugangGesperrt: () => gesperrt,
+          finde: () => ({ fints: verbindung }),
+          fints: { grund: () => (gesperrt ? { id: "grund", text: "Erst „Alle abrufen“." } : null) },
+        } as unknown as Parameters<typeof VerbindungsGruppe>[0]["abruf"],
+        menue: () => [],
+        onName: () => {},
+      }),
+    );
+  /** Öffnender Tag des Knopfs mit diesem Text */
+  const knopf = (seitenHtml: string, text: string) => new RegExp(`<button[^>]*>(?=${text}</button>)`).exec(seitenHtml)?.[0];
+
+  it("Das Symbol zum Abrufen behält seinen Namen und sagt Screenreadern, dass der Abruf läuft", () => {
+    const symbol = (laeuft: boolean) => /<button[^>]*aria-label="Testbank Girokonto jetzt abrufen"[^>]*>/.exec(html(null, false, laeuft))?.[0];
+    expect(symbol(true)).toContain('aria-description="Rufe ab …"');
+    expect(symbol(false)).toBeDefined();
+    expect(symbol(false)).not.toContain("aria-description");
+  });
+
+  it.each([
+    ["Testbank Girokonto", null],
+    ["Testbank Girokonto", "konto"],
+    ["Zugang ändern", null],
+  ])("„%s“ ist gesperrt und zeigt auf den Grund (Konto %s)", (text, kontoId) => {
+    const gesperrt = html(kontoId, true);
+    expect(gesperrt).toContain('<span id="grund-zeile" class="verbindung-grund">Erst „Alle abrufen“.</span>');
+    expect(knopf(gesperrt, text)).toMatch(/disabled="".*aria-describedby="grund-zeile"|aria-describedby="grund-zeile".*disabled=""/);
+    const frei = knopf(html(kontoId, false), text);
+    expect(frei).toBeDefined();
+    expect(frei).not.toContain("disabled");
+    expect(frei).not.toContain("aria-describedby");
+  });
+});
+
+describe("Verbindungen: Unterzeile der Zahlungsdienstleister (#3940)", () => {
+  const zeile = (provider: string, teil: { ohneDatei?: boolean; einrichten?: string | null; zugang?: object | null } = {}) =>
+    zeilenDerGruppe(
+      {
+        ...seite("aktiv"),
+        accounts: [{ id: "k", provider, iban: null }],
+        karten: {
+          karten: [
+            { id: "k", name: "Konto", gruppe: "zahlungsdienstleister", quelle: "Noch kein Import", zugang: null, ohneDatei: false, einrichten: null, ...teil },
+          ],
+        },
+      } as unknown as Seite,
+      "zahlungsdienstleister",
+    )[0]!;
+
+  it.each([
+    ["googleplay", "Google Play"],
+    ["appstore", "App Store"],
+  ])("%s ohne Zugang: nicht „Datei“, sondern der fehlende Abruf", (provider, name) => {
+    expect(zeile(provider, { ohneDatei: true, einrichten: provider })).toMatchObject({ kennung: `${name} · Abruf nicht eingerichtet`, einrichten: provider });
+  });
+
+  it("SumUp nennt nur den Anbieter, PayPal weiter „Datei“", () => {
+    expect(zeile("sumup", { ohneDatei: true }).kennung).toBe("SumUp");
+    expect(zeile("paypal").kennung).toBe("PayPal · Datei");
+  });
+});
+
+describe("Verbindungen: „⋯ › Abruf einrichten“ (#3940)", () => {
+  const menue = (einrichten: string | null) => {
+    const gerufen = vi.fn();
+    const items = zeilenMenue(
+      { key: "k", name: "Google Play", kontoId: "k", kennung: "", abruf: "", offen: 0, status: null, zugang: null, fehler: null, einrichten },
+      { einrichten: gerufen, standard: null, ausschliessen: null, kannQuelle: false, istBank: false } as unknown as Parameters<typeof zeilenMenue>[1],
+    );
+    return { item: items.find((i) => i.key === "einrichten"), gerufen };
+  };
+
+  it("führt zum Abschnitt des Stores", () => {
+    const { item, gerufen } = menue("googleplay");
+    expect(item?.label).toBe("Abruf einrichten");
+    item?.onSelect?.();
+    expect(gerufen).toHaveBeenCalledWith("googleplay");
+  });
+
+  it("fehlt, wo es nichts einzurichten gibt", () => {
+    expect(menue(null).item).toBeUndefined();
   });
 });
