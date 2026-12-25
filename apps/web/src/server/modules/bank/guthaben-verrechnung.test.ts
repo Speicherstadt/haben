@@ -49,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     expect(await u.bank.openAmount(rechnung)).toBe(0);
     expect(await rest(await beleg("2026-02-15", 25_21, 4_79), guthaben)).toBe(60_00);
     // Verbindlichkeit an das Aufwandskonto der Aufladung, brutto und ohne Vorsteuer
-    expect(await buchungen()).toEqual([`${konten.verbindlichkeit}/3000/0/`, `${konten.telefon}/0/3000/keineVSt`]);
+    expect(await buchungen()).toEqual([`${konten.verbindlichkeit}/3000/0/`, `${konten.telefon}/0/3000/`]);
 
     const vorher = await u.reports.euerForYear(2025);
     expect([ausgabe(vorher, "ausgabe:telefon"), ausgabe(vorher, "vorsteuer")]).toEqual([90_00, 0]);
@@ -119,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     ]);
     expect(zeilen[0]).toMatchObject({ counterAllocationId: guthaben, topUpDate: "2025-11-10", topUpCounterparty: "Funknetz Mobil", topUpAmount: -90_00 });
     // Die Gegenbuchung dreht beide Zeilen um, das alte Jahr bleibt unverändert
-    expect(await buchungen()).toEqual(["1600/3000/0/", "4920/0/3000/keineVSt", "4920/3000/0/keineVSt", "1600/0/3000/"]);
+    expect(await buchungen()).toEqual(["1600/3000/0/", "4920/0/3000/", "4920/3000/0/", "1600/0/3000/"]);
     expect(summeAusgaben(await u.reports.euerForYear(2025))).toBe(90_00);
     expect(summeAusgaben(await u.reports.euerForYear(2026))).toBe(0);
     await expect(u.bank.reverseSettlement(actor, id, "2026-01-08")).rejects.toThrow(/bereits aufgehoben/);
@@ -241,14 +241,15 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     expect(await u.bank.openAmount(rechnung)).toBe(0);
   });
 
-  it("nimmt den privaten Teil einer Rechnung aus dem Aufwand", async () => {
+  it("nimmt den privaten Teil einer Rechnung erst mit der Verrechnung aus dem Aufwand", async () => {
     await firma(u);
-    const guthaben = await aufladung(u, "2026-03-02", 119_00);
+    const guthaben = await aufladung(u, "2025-12-02", 119_00);
     // 100,00 € netto + 19,00 €, zur Hälfte privat: Aufwand 50,00 €, Vorsteuer 9,50 €, Entnahme 59,50 €
     const rechnung = await beleg("2026-04-01", 100_00, 19_00, { privateShare: 50 });
     await verrechne(u, rechnung, guthaben, 119_00, "2026-04-01");
+    expect(summeAusgaben(await u.reports.euerForYear(2025))).toBe(119_00);
     const euer = await u.reports.euerForYear(2026);
-    expect([ausgabe(euer, "ausgabe:telefon"), ausgabe(euer, "vorsteuer")]).toEqual([50_00, 9_50]);
+    expect([ausgabe(euer, "ausgabe:telefon"), ausgabe(euer, "vorsteuer")]).toEqual([50_00 - 119_00, 9_50]);
     await keineAbweichung(u, 2026, 4);
   });
 
@@ -287,6 +288,34 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     await keineAbweichung(u, 2026, 1);
   });
 
+  // Vor der Ausführung verrechnet: Dieselbe Buchung zieht auch die geparkte Steuer nach § 13b um (#2181)
+  it.each([
+    ["SKR03", "ist", false],
+    ["SKR04", "soll", false],
+    ["SKR03", "ist", true],
+  ] as const)(
+    "§ 13b mit späterer Leistung in %s bei %s, Kleinunternehmer %s: Aufwand einmal, auch nach dem Aufheben",
+    async (kontenrahmen, versteuerung, ku) => {
+      await firma(u, kontenrahmen, versteuerung, ku);
+      const guthaben = await aufladung(u, "2026-04-01", 80_00, "telefon", "Beispiel Cloud Ltd.");
+      const leistung = { serviceFrom: "2026-06-01", serviceTo: "2026-06-30" };
+      const rechnung = await beleg("2026-05-01", 60_00, 0, { supplierName: "Beispiel Cloud Ltd.", category: "software", reverseCharge: "eu", ...leistung });
+      const { id } = await verrechne(u, rechnung, guthaben, 60_00, "2026-05-01");
+
+      const euer = await u.reports.euerForYear(2026);
+      expect([ausgabe(euer, "ausgabe:telefon"), ausgabe(euer, "ausgabe:software"), summeAusgaben(euer)]).toEqual([20_00, 60_00, 80_00]);
+      expect(euer.einnahmen.filter((zeile) => zeile.amount !== 0)).toEqual([]);
+      expect(await u.figures.computeVatFigures({ year: 2026, month: 5 })).toMatchObject({ kz46: 60_00, kz47: 11_40, kz67: ku ? 0 : 11_40 });
+      await keineAbweichung(u, 2026, 5);
+
+      await u.bank.reverseSettlement(actor, id, "2026-05-02");
+      const danach = await u.reports.euerForYear(2026);
+      expect([ausgabe(danach, "ausgabe:telefon"), ausgabe(danach, "ausgabe:software"), summeAusgaben(danach)]).toEqual([80_00, 0, 80_00]);
+      expect(danach.einnahmen.filter((einnahme) => einnahme.amount !== 0)).toEqual([]);
+      await keineAbweichung(u, 2026, 5);
+    },
+  );
+
   it("sperrt die Aufladung: zwei Verrechnungen zugleich verbrauchen den Rest nur einmal", async () => {
     await firma(u);
     const guthaben = await aufladung(u, "2026-03-02", 40_00);
@@ -297,17 +326,20 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     expect(await u.sql`select sum(amount)::int as n from document_settlements`).toEqual([{ n: -30_00 }]);
   });
 
-  it("steht mit Belegnummer und ohne Steuerschlüssel im DATEV-Stapel", async () => {
+  it.each([
+    ["19 %", 25_21, 4_79, {}],
+    ["§ 13b mit späterer Leistung", 30_00, 0, { reverseCharge: "eu", serviceFrom: "2026-06-01", serviceTo: "2026-06-30" }],
+  ] as const)("steht mit Belegnummer und ohne Steuerschlüssel im DATEV-Stapel: %s", async (_, netto, steuer, mehr) => {
     await firma(u);
     const guthaben = await aufladung(u, "2026-03-02", 90_00);
-    const rechnung = await beleg("2026-04-01", 25_21, 4_79);
+    const rechnung = await beleg("2026-04-01", netto, steuer, mehr);
     await verrechne(u, rechnung, guthaben, 30_00, "2026-04-01");
     const [nummer] = await u.sql<{ n: string }[]>`select invoice_number as n from documents where id = ${rechnung}`;
 
     const { datevExport } = await import("../auswertungen/datev-export.ts");
     const stapel = parseDatevBuchungsstapel((await datevExport(2026)).bytes);
-    const zeile = stapel.bookings.find((z) => z.text.startsWith("Verrechnung Guthaben"));
-    expect(zeile).toMatchObject({ amount: 30_00, voucherField1: nummer!.n, buKey: "" });
+    const zeile = stapel.bookings.find((z) => z.text.startsWith("Verrechnung Guthaben") && z.contraAccount === "4920");
+    expect(zeile).toMatchObject({ account: "1600", side: "S", amount: 30_00, voucherField1: nummer!.n, buKey: "" });
     // Nicht als Aufladung zu lesen: daran erkennt das Archiv deren Zeile (#1356)
     expect(zeile!.text.startsWith("Aufladung Guthaben")).toBe(false);
   });

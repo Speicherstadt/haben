@@ -430,6 +430,11 @@ describe("guthabenVerrechnungPosting", () => {
       for (const { value } of ausgaben) {
         const verrechnung = guthabenVerrechnungPosting(-119_01, value, kontenrahmen);
         expect(balanced(verrechnung), value).toBe(true);
+        // In einer Buchung mit § 13b zählte eine Zeile mit keineVSt als nicht abziehbare Steuer und fehlte in der EÜR
+        expect(
+          verrechnung.map((l) => l.taxCode),
+          value,
+        ).toEqual([null, null]);
         const salden = new Map<string, number>();
         for (const l of [...aufladungPosting({ kategorie: value, steuersatz: 0 }, -119_01, kontenrahmen), ...verrechnung]) {
           salden.set(l.account, (salden.get(l.account) ?? 0) + l.debit - l.credit);

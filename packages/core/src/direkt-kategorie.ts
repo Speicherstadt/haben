@@ -318,10 +318,13 @@ export function aufladungPosting(angabe: KategorieAngabe, amount: Cents, kontenr
  */
 export function guthabenVerrechnungPosting(amount: Cents, kategorie: DirektKategorie, kontenrahmen: Kontenrahmen): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
-  // Die Aufladung rückwärts, mit der Verbindlichkeit an Stelle der Bank
-  return aufladungPosting({ kategorie, steuersatz: 0 }, -amount, kontenrahmen).map((zeile) =>
-    zeile.account === accounts.bank ? { ...zeile, account: accounts.verbindlichkeiten } : zeile,
-  );
+  // Die Aufladung rückwärts, mit der Verbindlichkeit an Stelle der Bank. Ohne ihren Schlüssel keineVSt: Vor der Ausführung
+  // zieht dieselbe Buchung auch die Steuer nach § 13b um, und dort hieße er „nicht abziehbare Steuer“ (journal-euer.ts)
+  return aufladungPosting({ kategorie, steuersatz: 0 }, -amount, kontenrahmen).map((zeile) => ({
+    ...zeile,
+    account: zeile.account === accounts.bank ? accounts.verbindlichkeiten : zeile.account,
+    taxCode: null,
+  }));
 }
 
 /** Wie `kategorieText`, nur für die Oberfläche: Ausgaben mit der Nummer des Kontos („Telefon (6805)“, #1438); der Buchungstext bleibt bei `kategorieText` */
