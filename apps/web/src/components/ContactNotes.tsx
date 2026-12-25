@@ -38,18 +38,22 @@ export function ContactNotes({ contactId, notes }: { contactId: string; notes: C
   const [text, setText] = useState("");
   const [aendern, setAendern] = useState<ContactNoteRow | null>(null);
   const [loeschen, setLoeschen] = useState<ContactNoteRow | null>(null);
+  // Der Formulardialog verschwindet aus dem Dokument, ohne den Fokus zurückzugeben: zurück auf „Ändern“ (WCAG 2.4.3)
+  const ausloeser = useRef<HTMLButtonElement>(null);
   // Erst nach dem Laden im Browser: Der Server kennt den Anker nicht
   useEffect(() => {
     if (hash === NOTIZEN_ANKER) setOffen(true);
   }, [hash]);
 
-  function anlegen() {
+  function anlegen(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     void run(async () => {
       await save({ data: { contactId, text } });
       setText("");
       // sync: erst die neue Liste, dann gibt busy die Knöpfe frei
       await router.invalidate({ sync: true });
-    }, "Notiz gespeichert.");
+      // Der gesperrte Knopf hat den Fokus verloren, er geht auf die Meldung
+    }).then((ok) => ok && setNotice({ tone: "ok", text: "Notiz gespeichert.", fokus: true }));
   }
 
   function entfernen(note: ContactNoteRow) {
@@ -58,6 +62,11 @@ export function ContactNotes({ contactId, notes }: { contactId: string; notes: C
       await router.invalidate({ sync: true });
       // Die Zeile mit dem Knopf ist weg, der Fokus geht auf die Meldung
     }).then((ok) => ok && setNotice({ tone: "ok", text: "Notiz gelöscht.", fokus: true }));
+  }
+
+  function aendernZu() {
+    setAendern(null);
+    requestAnimationFrame(() => ausloeser.current?.focus());
   }
 
   return (
@@ -86,13 +95,24 @@ export function ContactNotes({ contactId, notes }: { contactId: string; notes: C
               noun="Notizen"
               title="Notizen"
               renderItem={(note) => (
-                <NotizZeile key={note.id} note={note} busy={busy} onAendern={() => setAendern(note)} onLoeschen={() => setLoeschen(note)} />
+                <NotizZeile
+                  key={note.id}
+                  note={note}
+                  busy={busy}
+                  onAendern={(knopf) => {
+                    ausloeser.current = knopf;
+                    setAendern(note);
+                  }}
+                  onLoeschen={() => setLoeschen(note)}
+                />
               )}
             />
           </div>
         )}
       </div>
-      <NotizDialog key={aendern?.id ?? "zu"} contactId={contactId} note={aendern} onClose={() => setAendern(null)} />
+      <FormDialog open={aendern !== null} title="Notiz ändern" onClose={aendernZu}>
+        {aendern && <NotizFormular key={aendern.id} contactId={contactId} note={aendern} onClose={aendernZu} />}
+      </FormDialog>
       <ConfirmDialog
         open={loeschen !== null}
         title="Notiz löschen?"
@@ -113,7 +133,17 @@ function zusammenfassung(notes: ContactNoteRow[]): string {
 }
 
 /** Eine Notiz: Zeit und Autor, darunter der Text mit seinen Umbrüchen */
-function NotizZeile({ note, busy, onAendern, onLoeschen }: { note: ContactNoteRow; busy: boolean; onAendern: () => void; onLoeschen: () => void }) {
+function NotizZeile({
+  note,
+  busy,
+  onAendern,
+  onLoeschen,
+}: {
+  note: ContactNoteRow;
+  busy: boolean;
+  onAendern: (knopf: HTMLButtonElement) => void;
+  onLoeschen: () => void;
+}) {
   const wann = formatDateTime(note.createdAt);
   return (
     <div className="history-row stack" style={{ alignItems: "stretch", gap: 4 }}>
@@ -123,7 +153,13 @@ function NotizZeile({ note, busy, onAendern, onLoeschen }: { note: ContactNoteRo
       </span>
       <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note.text}</p>
       <div className="actions" style={{ marginTop: 4 }}>
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={onAendern} aria-label={`Notiz vom ${wann} ändern`}>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={busy}
+          onClick={(event) => onAendern(event.currentTarget)}
+          aria-label={`Notiz vom ${wann} ändern`}
+        >
           Ändern
         </button>
         <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={onLoeschen} aria-label={`Notiz vom ${wann} löschen`}>
@@ -135,36 +171,32 @@ function NotizZeile({ note, busy, onAendern, onLoeschen }: { note: ContactNoteRo
 }
 
 /** Ändern im Dialog: Die Zeile kann selbst in einem Dialog stehen („Alle 24 Notizen“), ein Formular darin wäre verschachtelt */
-function NotizDialog({ contactId, note, onClose }: { contactId: string; note: ContactNoteRow | null; onClose: () => void }) {
+function NotizFormular({ contactId, note, onClose }: { contactId: string; note: ContactNoteRow; onClose: () => void }) {
   const router = useRouter();
   const save = useServerFn(saveContactNote);
   const { busy, notice, run } = useAction();
-  const feld = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(note.text);
   function speichern(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!note || !feld.current) return;
-    const text = feld.current.value;
     void run(async () => {
       await save({ data: { contactId, id: note.id, text } });
       await router.invalidate({ sync: true });
     }).then((ok) => ok && onClose());
   }
   return (
-    <FormDialog open={note !== null} title="Notiz ändern" onClose={onClose}>
-      <form noValidate className="stack" onSubmit={nachPruefung(speichern)}>
-        <NoticeBanner notice={notice} />
-        <Field label="Notiz">
-          {(control) => <textarea {...control} ref={feld} name="text" required rows={8} maxLength={MAX_LENGTH} defaultValue={note?.text} />}
-        </Field>
-        <div className="actions">
-          <button type="button" className="btn" disabled={busy} onClick={onClose}>
-            Abbrechen
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            Speichern
-          </button>
-        </div>
-      </form>
-    </FormDialog>
+    <form noValidate className="stack" onSubmit={nachPruefung(speichern)}>
+      <NoticeBanner notice={notice} />
+      <Field label="Notiz">
+        {(control) => <textarea {...control} name="text" required rows={8} maxLength={MAX_LENGTH} value={text} onChange={(e) => setText(e.target.value)} />}
+      </Field>
+      <div className="actions">
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>
+          Abbrechen
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          Speichern
+        </button>
+      </div>
+    </form>
   );
 }
