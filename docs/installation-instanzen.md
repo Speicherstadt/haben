@@ -273,7 +273,7 @@ HABEN_FIRMEN='Studio Nord|https://nord.example.de|haben-nord-inhaber|#1D4ED8;Wer
 
 - **Gruppe:** `OIDC_GROUP_INHABER` der jeweiligen Instanz, ohne Leerzeichen und jede nur einmal. Gruppen brauchen `OIDC_ONLY=true`, sonst startet die App nicht. Einträge ohne Gruppe sieht jeder Inhaber.
 - **Alle Gruppen:** Der Anmeldedienst muss jeder Instanz auch die Gruppen der anderen Firmen nennen. Bei Microsoft Entra ID mit App-Rollen legst du dafür in jeder App-Registrierung die Inhaber-Rollen aller Firmen an und weist sie dort den Inhabern der jeweiligen Firma zu ([Einrichtung der Rollen](installation-sso.md#scopes-und-andere-anbieter)).
-- **Farbe (optional):** `#RRGGBB` für die Kachel vor dem Namen.
+- **Farbe (optional):** `#RRGGBB` für die Kachel vor dem Namen. Hilft, wenn Firmen mit demselben Buchstaben anfangen.
 - **Änderungen** an Gruppen und neue Firmen in der Liste wirken bei der nächsten Anmeldung sofort, sonst mit der nächsten Prüfung nach 15 Minuten ([Höchstens 15 Minuten alte Berechtigungen](installation-sso.md#höchstens-15-minuten-alte-berechtigungen)).
 - **Datenschutz:** An der Sitzung stehen nur die Adressen der eigenen Firmen, keine Gruppen; die übrigen Firmen schickt der Server nicht an den Browser.
 
