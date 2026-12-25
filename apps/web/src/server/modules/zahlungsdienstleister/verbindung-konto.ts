@@ -64,15 +64,29 @@ export async function ohneFremdeQuelle(adapter: PspAdapter, bankAccountId: strin
   }
 }
 
+/** Ein ausgeschlossenes Konto nimmt nichts an, ein stillgelegtes (#2899) nur, wenn die Verbindung es schon nutzt (`bisher`) */
+function nochNutzbar(konto: Pick<typeof schema.bankAccounts.$inferSelect, "id" | "name" | "excludedAt" | "closedOn">, bisher: string | null) {
+  if (konto.excludedAt) throw new ZahlungsdienstleisterError(`Das Konto ${konto.name} ist ausgeschlossen; wähle ein anderes.`, { felder: ["bankAccountId"] });
+  if (konto.closedOn && konto.id !== bisher)
+    throw new ZahlungsdienstleisterError(`Das Konto ${konto.name} ist stillgelegt; wähle ein anderes.`, { felder: ["bankAccountId"] });
+}
+
+/**
+ * Beim Speichern noch einmal, mit Sperre: Während der Anbieter den Zugang prüft, kann jemand das Konto ausschließen (#2864) oder
+ * stilllegen. Beides sperrt dieselbe Zeile; der Ausschluss sieht danach die Verbindung.
+ */
+export async function kontoSperren(tx: Tx, bankAccountId: string, bisher: string | null) {
+  const [konto] = await tx.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.id, bankAccountId)).for("update");
+  if (konto) nochNutzbar(konto, bisher);
+}
+
 /** Das gewählte Konto muss eines des Anbieters sein, auch ein privates (#2864), frei, weder ausgeschlossen noch stillgelegt (#2899) */
 export async function gewaehltesKonto(bankAccountId: string, provider: string, id: string | null, bisher: string | null) {
   const [konto] = await db.select().from(schema.bankAccounts).where(eq(schema.bankAccounts.id, bankAccountId));
   if (konto?.provider !== provider) {
     throw new ZahlungsdienstleisterError("Das Konto gehört nicht zu diesem Zahlungsdienstleister.", { felder: ["bankAccountId"] });
   }
-  if (konto.excludedAt) throw new ZahlungsdienstleisterError(`Das Konto ${konto.name} ist ausgeschlossen; wähle ein anderes.`, { felder: ["bankAccountId"] });
-  if (konto.closedOn && konto.id !== bisher)
-    throw new ZahlungsdienstleisterError(`Das Konto ${konto.name} ist stillgelegt; wähle ein anderes.`, { felder: ["bankAccountId"] });
+  nochNutzbar(konto, bisher);
   const [andere] = await db
     .select({ name: schema.pspConnections.name })
     .from(schema.pspConnections)

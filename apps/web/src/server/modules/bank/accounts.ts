@@ -2,7 +2,7 @@
 
 import { abrufZielBehalten } from "./abruf-bindung.ts";
 import { BankError } from "./bank-error.ts";
-import { AMAZON_MARKETPLACES, gruppiereGebuehren, isValidIban, type OwnAccount, PAYMENT_PROVIDER_KEYS } from "@haben/core";
+import { alsPrivatkontoMoeglich, AMAZON_MARKETPLACES, gruppiereGebuehren, isValidIban, type OwnAccount, PAYMENT_PROVIDER_KEYS } from "@haben/core";
 import { and, asc, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -181,6 +181,8 @@ function neuerZweck(account: typeof schema.bankAccounts.$inferSelect, gewuenscht
   const purpose = gewuenscht ?? account.purpose;
   if (account.provider && purpose !== "zahlungsdienstleister" && purpose !== "privat")
     throw new BankError("Ein Konto bei einem Zahlungsdienstleister ist entweder Zahlungsdienstleister oder Privatkonto.");
+  if (account.provider && purpose === "privat" && !alsPrivatkontoMoeglich(account.provider))
+    throw new BankError(`Das Konto ${account.name} bleibt betrieblich: Beim App Store und bei Google Play laufen nur Erlöse des Betriebs.`);
   if (!account.provider && purpose === "zahlungsdienstleister")
     throw new BankError("Aus einem Bankkonto wird kein Zahlungsdienstleister; leg dafür ein eigenes Konto an.");
   return purpose;

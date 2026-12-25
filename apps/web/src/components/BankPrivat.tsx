@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { Notice } from "../lib/use-action.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 
@@ -33,12 +34,13 @@ export function PrivatUmsatz({ busy, notice, onAufheben }: { busy: boolean; noti
 
 /** Angebot an einem offenen Umsatz des privaten Kontos, ihn aus den offenen Posten zu nehmen */
 export function PrivatKennzeichnen({ busy, onKennzeichnen }: { busy: boolean; onKennzeichnen: () => void }) {
+  const hinweis = useId();
   return (
     <div className="actions">
-      <button type="button" className="btn" disabled={busy} onClick={onKennzeichnen}>
+      <button type="button" className="btn" disabled={busy} onClick={onKennzeichnen} aria-describedby={hinweis}>
         Privat, kein Betriebsvorgang
       </button>
-      <span className="small muted">
+      <span className="small muted" id={hinweis}>
         Nur für rein private Umsätze: Haben bucht nichts und nimmt ihn aus den offenen Posten. Betriebliche ordnest du unten zu.
       </span>
     </div>

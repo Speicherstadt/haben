@@ -189,7 +189,7 @@ export type Part =
   | { kind: "document"; documentId: string; amount: number; sammel: true };
 
 export const PRIVAT_NICHT_BUCHBAR =
-  "Auf einem privaten Konto ergeben Kontoführung, Zinserträge, Privat, Geldtransit und Überzahlung keinen Geschäftsvorfall; diese Buchung ist dort nicht möglich.";
+  "Auf einem privaten Konto ergeben Zinserträge, Privat, Geldtransit und Überzahlung keinen Geschäftsvorfall, bei einem Bankkonto auch die Kontoführung nicht; diese Buchung ist dort nicht möglich.";
 
 /** Eine Aufladung gibt es nur im Einzelunternehmen (#1356); in GmbH und UG ist die Zahlung eine Forderung, kein Aufwand */
 const AUFLADUNG_NICHT_BUCHBAR =

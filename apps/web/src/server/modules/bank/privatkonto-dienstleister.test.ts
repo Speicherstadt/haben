@@ -170,6 +170,20 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto bei einem Zahlungsdienstleister (
     await expect(zweck(zweites, "privat")).rejects.toThrow(/Anfangsbestand/);
   });
 
+  it("hält den Zweck eines gebuchten Privatkontos auch in der Datenbank fest", async () => {
+    const paypal = await stand();
+    await zweck(paypal, "privat");
+    await bank.allocate(actor, { kind: "gebuehren", transactionId: await umsatz(paypal, -2_61), amount: -2_61 });
+    await expect(zweck(paypal, "zahlungsdienstleister")).rejects.toThrow(/neues Konto beim selben Anbieter/);
+    // Ohne Nummer im Verrechnungskonto änderte sich keine der Spalten, an denen das Sachkonto sonst hängt
+    for (const nummer of [null, 1])
+      await expect(sql`update bank_accounts set purpose = 'zahlungsdienstleister', ledger_index = ${nummer} where id = ${paypal}`).rejects.toThrow(
+        /Sachkonto ist fest/,
+      );
+    await bank.updateAccount(actor, { id: paypal, name: "PayPal gemischt", purpose: "privat" });
+    expect(await konto(paypal)).toMatchObject({ name: "PayPal gemischt", purpose: "privat" });
+  });
+
   it("der Weg mit schon gebuchten Umsätzen: aufheben, ausschließen, neues Privatkonto, dieselbe Datei noch einmal", async () => {
     const alt = await stand();
     const gebuehr = await umsatz(alt, -2_61);

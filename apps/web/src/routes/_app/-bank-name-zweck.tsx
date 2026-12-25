@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { AMAZON_MARKETPLACES, compactIban, ibanProblem, PAYMENT_PROVIDERS } from "@haben/core";
+import { alsPrivatkontoMoeglich, AMAZON_MARKETPLACES, compactIban, ibanProblem, PAYMENT_PROVIDERS } from "@haben/core";
 import { type FormEvent, useState } from "react";
 import { IbanInput } from "../../components/IbanInput.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
@@ -100,7 +100,9 @@ export function NameUndZweckDialog({
         <Field label="Name des Kontos" error={error("name")}>
           {(control) => <input {...control} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />}
         </Field>
-        {beimAnbieter && <ZweckBeimAnbieterFeld wert={purpose} purposes={purposes} onChange={setPurpose} fest={account.geldkontoFest} />}
+        {account.provider && alsPrivatkontoMoeglich(account.provider) && (
+          <ZweckBeimAnbieterFeld wert={purpose} onChange={setPurpose} fest={account.geldkontoFest} />
+        )}
         {!beimAnbieter && !zweckFest && <ZweckFeld wert={purpose} purposes={purposes} onChange={setPurpose} />}
         {zweckFest && <IbanNachtragenFeld wert={iban} onChange={setIban} error={error("iban")} />}
         {karte && (
@@ -160,19 +162,19 @@ type Zweckwahl = {
 };
 
 /** Zweck eines Kontos bei einem Zahlungsdienstleister (#2864): betrieblich oder Privatkonto, fest ab der ersten Buchung */
-function ZweckBeimAnbieterFeld({ purposes, fest, ...wahl }: Zweckwahl & { fest: boolean }) {
+function ZweckBeimAnbieterFeld({ fest, ...wahl }: Omit<Zweckwahl, "purposes"> & { fest: boolean }) {
   return (
     <ZweckFeld
       {...wahl}
       purposes={[
-        { value: "zahlungsdienstleister", label: "Zahlungsdienstleister (Guthaben gehört zum Betrieb)" },
-        ...purposes.filter((p) => p.value === "privat"),
+        { value: "zahlungsdienstleister", label: "Zahlungsdienstleister" },
+        { value: "privat", label: "Privatkonto" },
       ]}
       fest={fest}
       hint={
         fest
-          ? "Fest, weil ein Umsatz des Kontos gebucht ist oder es einen Anfangsbestand hat."
-          : "Nutzt du das Konto auch privat, wähle Privatkonto: Haben führt dann kein Guthaben und bucht nichts von selbst. Fest ab der ersten Buchung oder mit Anfangsbestand."
+          ? "Fest, weil schon einmal ein Umsatz des Kontos zugeordnet war oder es einen Anfangsbestand hat."
+          : "Nutzt du das Konto auch privat, wähle Privatkonto: Haben führt dann kein Guthaben und bucht nichts von selbst. Fest ab der ersten Zuordnung oder mit Anfangsbestand."
       }
     />
   );

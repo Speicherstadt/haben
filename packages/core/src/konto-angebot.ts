@@ -38,6 +38,14 @@ const gesperrt = (wert: string) => (PRIVAT_NICHT_ANGEBOTEN as readonly string[])
  */
 const PRIVAT_BEIM_DIENSTLEISTER = ["gebuehren", "geldverkehr"] as const;
 
+/** Auf den Konten der App Stores laufen nur Erlöse des Betriebs, und sie haben keinen Import: kein Privatkonto (#2864) */
+const NUR_BETRIEBLICH = ["googleplay", "appstore"] as const;
+
+/** Ob ein Konto bei diesem Zahlungsdienstleister auch ein Privatkonto sein kann */
+export function alsPrivatkontoMoeglich(provider: string): boolean {
+  return !(NUR_BETRIEBLICH as readonly string[]).includes(provider);
+}
+
 /** Zweck des Kontos und ob es bei einem Zahlungsdienstleister liegt (`bank_accounts.provider`) */
 export type KontoArt = { purpose: AccountPurpose; provider?: string | null };
 

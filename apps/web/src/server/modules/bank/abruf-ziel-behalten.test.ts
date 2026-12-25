@@ -1,4 +1,5 @@
 import { generateKeyPairSync } from "node:crypto";
+import { PayPalClient } from "@haben/import";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, testDatabaseUrl } from "../../test-db.ts";
 import { bankreferenzUmgebung, gutschrift, KENNUNGEN, type Umgebung, zahlung } from "../zahlungsdienstleister/test-bankreferenz.ts";
@@ -63,6 +64,24 @@ describe.skipIf(!testDatabaseUrl)("Konto mit Abruf ausschließen oder privat ste
     expect((await psp.verbindungenUebersicht()).konten).toEqual([]);
   });
 
+  it("PayPal: Wird das gewählte Konto ausgeschlossen oder stillgelegt, während der Anbieter den Zugang prüft, entsteht keine Verbindung", async () => {
+    const neu = { provider: "paypal", name: "PayPal", eingabe: { clientId: "AaBbCcDdEeFf1234", clientSecret: "geheim-geheim-geheim" } } as const;
+    for (const [aendern, grund] of [
+      [(id: string) => u.bank.excludeAccount(u.actor, id), /ausgeschlossen/],
+      [(id: string) => u.bank.closeAccount(u.actor, { id, closedOn: "2026-10-31" }), /stillgelegt/],
+    ] as const) {
+      const { id } = await u.bank.createProviderAccount(u.actor, { name: "PayPal", provider: "paypal" });
+      const antworten = (async (input: string | URL | Request) => {
+        if (new URL(String(input)).pathname === "/v1/oauth2/token") return Response.json({ access_token: "token", expires_in: 3600 });
+        await aendern(id);
+        return Response.json({ account_id: "BEISPIELHAENDLER1" });
+      }) as typeof fetch;
+      psp.setPayPalClientFactory((options) => new PayPalClient({ ...options, fetch: antworten, sleep: async () => {} }));
+      await expect(psp.speichereVerbindung(u.actor, { ...neu, bankAccountId: id, fetchFrom: "2026-10-01" })).rejects.toThrow(grund);
+      expect((await psp.verbindungenUebersicht()).verbindungen).toEqual([]);
+    }
+  });
+
   /** Je Anbieter ohne gewähltes Konto: verbinden und wieder trennen */
   const ohneKontowahl = [
     [
@@ -98,7 +117,9 @@ describe.skipIf(!testDatabaseUrl)("Konto mit Abruf ausschließen oder privat ste
     const trennen = await verbinden();
 
     await expect(u.bank.excludeAccount(u.actor, erstes.id)).rejects.toThrow(`In dieses Konto schreibt der Abruf von ${name}.`);
-    await expect(zweck(erstes.id, "privat")).rejects.toThrow(`schreibt der Abruf von ${name}. Entferne zuerst die Verbindung`);
+    // Ein Store-Konto wird auch ohne Verbindung kein Privatkonto
+    const grund = provider === "etsy" ? `schreibt der Abruf von ${name}. Entferne zuerst die Verbindung` : "bleibt betrieblich";
+    await expect(zweck(erstes.id, "privat")).rejects.toThrow(grund);
     await u.bank.excludeAccount(u.actor, zweites.id);
 
     // Umgekehrt: Ein älteres Konto nähme dem Abruf beim Wiederaufnehmen das Ziel weg

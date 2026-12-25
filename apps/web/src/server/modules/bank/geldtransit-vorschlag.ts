@@ -64,8 +64,9 @@ async function teileZumEingang(tx: Umsatz, konto: OwnAccount): Promise<TransferC
 /** Gegenbuchung über Betrag und Datum */
 async function gegenbuchung(tx: Umsatz, direct: DirectSuggestion, account: OwnAccount, accounts: OwnAccount[]): Promise<TransferCounterpart | null> {
   const { counterAccountId } = direct;
-  // Auszahlung vom Dienstleister: Gegenbuchung auf einem Bankkonto, dort mit dem Namen des Dienstleisters
-  const targets = counterAccountId ? [counterAccountId] : accounts.filter((a) => a.purpose !== "zahlungsdienstleister").map((a) => a.id);
+  // Auszahlung vom Dienstleister: Gegenbuchung auf einem Bankkonto, dort mit dem Namen des Dienstleisters. Ein Privatkonto bei
+  // einem anderen (#2864) ist keins: Seine Umsätze nennen keine IBAN, jeder mit dem Gegenbetrag passte sonst
+  const targets = counterAccountId ? [counterAccountId] : accounts.filter((a) => !a.provider).map((a) => a.id);
   const key = account.purpose === "zahlungsdienstleister" ? payoutKey(tx.bankReference) : null;
   if (key) return eingangZurTeilauszahlung(tx, key, account, targets);
   if (direct.kartenausgleich) {

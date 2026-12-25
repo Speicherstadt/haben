@@ -17,7 +17,7 @@ type Konto = Geldkontowahl & { id: string; name: string; purpose: string; provid
 
 /**
  * Ob das Geldkonto fest ist: Ein Umsatz ist zugeordnet (also gebucht) oder es gibt einen Anfangsbestand. Dieselbe Prüfung
- * macht der Trigger bank_accounts_geldkonto_fest (0423) ein zweites Mal.
+ * macht der Trigger bank_accounts_geldkonto_fest ein zweites Mal.
  */
 export async function geldkontoFest(tx: Pick<Tx, "execute">, accountId: string): Promise<boolean> {
   const rows = await tx.execute<{ fest: boolean }>(sql`
