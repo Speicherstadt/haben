@@ -3,6 +3,7 @@ import { z } from "zod";
 import { openInvitation } from "../anmeldung.ts";
 import { openPasswordLink } from "../passwort-link.ts";
 import { env } from "../env.ts";
+import { requireFreshLogin } from "../frische-anmeldung.ts";
 import { archivJahre } from "../modules/archiv/index.ts";
 import {
   allowPasswordLogin,
@@ -52,7 +53,7 @@ export const createInvitationFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(invitationInputSchema)
   .handler(async ({ data, context }) => {
-    await requireFreshForOwner(context.user.signedInAt, { role: data.role });
+    requireFreshLogin(context.user.signedInAt, "Einladungen erzeugst du");
     const { token, expiresAt } = await createInvitation(context.user.id, data);
     return { url: `${baseUrl()}/einladung/${token}`, expiresAt };
   });
@@ -72,6 +73,7 @@ export const createPasswordLinkFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(userIdSchema)
   .handler(async ({ data, context }) => {
+    requireFreshLogin(context.user.signedInAt, "Links für ein neues Passwort erzeugst du");
     const { token, expiresAt } = await createPasswordLink(context.user.id, data);
     return { url: `${baseUrl()}/passwort-neu/${token}`, expiresAt };
   });
@@ -92,7 +94,7 @@ export const changeAccountFn = createServerFn({ method: "POST" })
   .validator(accountAction)
   .handler(async ({ data, context }) => {
     const run = { sperren: lockAccount, entsperren: unlockAccount, entfernen: removeAccount, passwortErlauben: allowPasswordLogin }[data.action];
-    await requireFreshForOwner(context.user.signedInAt, { userId: data.userId });
+    await requireFreshForOwner(context.user.signedInAt, data.userId);
     await run(context.user.id, data.userId);
     return { ok: true };
   });
