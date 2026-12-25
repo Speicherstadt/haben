@@ -219,6 +219,20 @@ CREATE FUNCTION ${funktion}(integer) RETURNS TABLE (tabelle text, befund text)
       expect(lauf.stderr).toContain("pruefwert.txt im Stand aaaa0001 vom 24.12.2026 enthält keinen Prüfwert.");
     });
 
+    it("liest einen Stand noch einmal, wenn das Repository beim ersten Versuch gesperrt war", () => {
+      const s = standMitKette();
+      weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-24T03:15:00+01:00", pruefwert: datei(kette[2]) });
+      const gesperrt = join(s.bin, "gesperrt");
+      writeFileSync(gesperrt, "");
+      // restic dump wartet nicht auf eine fremde Sperre (Exit 11), restic ls mit --retry-lock schon
+      programm(
+        s.bin,
+        "backup-datei",
+        `#!/bin/sh\n[ ! -e "${gesperrt}" ] || { rm "${gesperrt}"; echo "unable to create lock in backend" >&2; exit 11; }\nexec restic dump "$BACKUP_SNAPSHOT" "$1"\n`,
+      );
+      expect(zusammenfassung(pruefen(s))).toMatch(/ und 1 älteren Stand seit 24\.12\.2026$/);
+    });
+
     it("schlägt fehl, wenn sich ein Stand nicht lesen lässt, statt ihn als Stand ohne Prüfwert zu zählen", () => {
       const s = standMitKette();
       weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-24T03:15:00+01:00", pruefwert: datei(kette[2]) });

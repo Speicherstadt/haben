@@ -76,6 +76,16 @@ describe("BackupCard: ältere Stände weichen ab (#858)", () => {
       expect(gescheitert(message), message).toContain(anleitung);
   });
 
+  it("erkennt den Fall auch, wenn das Backup-Image andere Zeilen davor und dahinter meldet", () => {
+    const davor = "HINT: Rebuild all objects in this database that use the default collation.";
+    const danach = "Stand prüfen hat einen Fehler gemeldet (Snapshot 4f2a9c1e).";
+    for (const message of [
+      "Die laufende Hash-Kette passt nicht zu 1 von 9 älteren Ständen: 7c1f0b3e vom 20.12.2026 (Eintrag Nr. 4655 fehlt).",
+      "Dem geprüften Stand fehlt der Prüfwert, ältere Stände haben ihn.",
+    ])
+      expect(gescheitert(`${davor} ${message} ${danach}`), message).toContain(anleitung);
+  });
+
   it("ohne Abweichung steht der Link nicht da", () => {
     expect(gescheitert("Der Dump aus Snapshot 4f2a9c1e ließ sich nicht einspielen.")).not.toContain(anleitung);
     expect(render(ok)).not.toContain(anleitung);
