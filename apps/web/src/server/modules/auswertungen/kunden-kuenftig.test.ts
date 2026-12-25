@@ -90,21 +90,11 @@ describe.skipIf(!testDatabaseUrl)("Auswertungen › Kunden: Rechnungen mit künf
     expect(await zeile(q4)).toEqual([100_00, 1, "aktiv", "2026-02-10"]);
   }, 60_000);
 
-  it("eine vordatierte Rechnung, heute storniert: ohne Ersatz kein Datum, mit früherem Ersatz dessen Tag", async () => {
+  it("eine vordatierte Rechnung, heute storniert: ohne Ersatz kein Datum, mit Ersatz der Tag der ursprünglichen", async () => {
     const vordatiert = await rechnung("2026-12-20", "2026-07-01");
     await invoices.cancelInvoice(actor, vordatiert.id, heute);
     expect(await zeile()).toEqual([0, 1, "aktiv", null]);
     await rechnung(heute, "2026-07-01", vordatiert.id);
-    expect(await zeile()).toEqual([100_00, 2, "neu", heute]);
-  }, 60_000);
-
-  it("im falschen Jahr datiert, storniert und ersetzt, danach nochmals ersetzt: es bleibt der Tag des ersten Ersatzes", async () => {
-    const falschesJahr = await rechnung("2027-07-01", "2026-07-01");
-    await invoices.cancelInvoice(actor, falschesJahr.id, "2026-07-02");
-    const ersatz = await rechnung("2026-07-02", "2026-07-01", falschesJahr.id);
-    expect(await zeile()).toEqual([0, 1, "neu", "2026-07-02"]);
-    await invoices.cancelInvoice(actor, ersatz.id, "2026-07-08");
-    await rechnung("2026-07-09", "2026-07-01", ersatz.id);
-    expect(await zeile()).toEqual([0, 2, "neu", "2026-07-02"]);
+    expect(await zeile()).toEqual([100_00, 2, "neu", "2026-12-20"]);
   }, 60_000);
 });

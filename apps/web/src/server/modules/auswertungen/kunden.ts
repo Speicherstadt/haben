@@ -156,19 +156,18 @@ async function ersetzteRechnungen(q: Db | Tx): Promise<Map<string, string>> {
 /**
  * Die Tage für den Status, wie sie am Stichtag galten. Stornos und Korrekturen sind kein Zeichen, dass der Kunde noch kauft.
  * Eine Ersatzrechnung ist nur ein neuer Beleg für dieselbe Leistung: Es zählt der Tag der ursprünglichen, wie bei der
- * Zahlungsdauer. War die ursprüngliche vordatiert und der Ersatz früher, zählt der frühere Tag. Eine stornierte Rechnung
- * fehlt erst ab dem Tag ihres Stornos; so bleibt ein vergangener Zeitraum, wie er war, außer eine Ersatzrechnung kommt
- * später dazu.
+ * Zahlungsdauer. Eine stornierte Rechnung fehlt erst ab dem Tag ihres Stornos; so
+ * bleibt ein vergangener Zeitraum, wie er war, außer eine Ersatzrechnung kommt später dazu.
  */
 function rechnungstage(festgeschrieben: readonly Rechnung[], ersetzt: ReadonlyMap<string, string>, stichtag: string) {
-  const jeId = new Map(festgeschrieben.map((i) => [i.id, i]));
+  const tage = new Map(festgeschrieben.map((i) => [i.id, i.issueDate]));
   const storniert = new Set(festgeschrieben.flatMap((i) => (i.kind === "storno" && i.correctsId && i.issueDate <= stichtag ? [i.correctsId] : [])));
-  const tag = ({ id, issueDate }: Rechnung): string => {
-    const vorher = jeId.get(ersetzt.get(id) ?? "");
-    const frueher = vorher && tag(vorher);
-    return frueher && frueher < issueDate ? frueher : issueDate;
+  const ursprung = (id: string): string => {
+    const vorher = ersetzt.get(id);
+    return vorher ? ursprung(vorher) : id;
   };
-  return (rechnungen: readonly Rechnung[]) => rechnungen.filter((i) => i.kind === "rechnung" && !storniert.has(i.id)).map(tag);
+  return (rechnungen: readonly Rechnung[]) =>
+    rechnungen.filter((i) => i.kind === "rechnung" && !storniert.has(i.id)).map((i) => tage.get(ursprung(i.id)) ?? i.issueDate);
 }
 
 /**
