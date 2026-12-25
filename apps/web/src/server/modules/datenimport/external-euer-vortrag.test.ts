@@ -212,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
       expect(await jahr(2026)).toEqual({ ...bezahlt, hinweise: [expect.stringContaining(forderung)] });
       // Mit einer zweiten Rechnung, deren Vortrag die Umsatzsteuer nennt, und zu viel nachgebuchtem Erlös stehen beide Hinweise an derselben Zeile
       const zweite = [{ ...vortrag, externalId: "vortrag-2" }, zahlung("zahlung-2", "2026-03-02", 11_900, "vortrag-2")];
-      await importieren(kr, mode, [bruttovortrag, bezahlung, ...zweite, erloes("erloes", "2026-02-02", 500_000)]);
+      await importieren(kr, mode, [bruttovortrag, bezahlung, ...zweite, erloes("erloes", "2026-02-03", 500_000)]);
       expect((await jahr(2026)).hinweise).toHaveLength(2);
       expect(await notizen()).toEqual([["einnahmenSteuerpflichtig", expect.stringMatching(new RegExp(`${forderung}.*${nichtVerrechnet}`))]]);
     });
