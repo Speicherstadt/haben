@@ -188,7 +188,11 @@ Der erste zutreffende Status gilt:
 | Wiederkehrend | Bekommt regelmäßig Rechnungen |
 | Aktiv | Alle übrigen mit einer Rechnung, einem Storno oder einer Korrektur im Zeitraum |
 
-Regelmäßig heißt: Rechnungen in mindestens drei verschiedenen Kalendermonaten der zwölf Monate bis zur letzten Rechnung. Wer nur jährlich oder halbjährlich eine Rechnung bekommt, schläft deshalb nie ein. Dasselbe gilt für einen Kunden, der 2024 monatlich Rechnungen bekam und danach nur noch eine im November 2025: In den zwölf Monaten bis dahin liegen nur zwei Monate mit Rechnungen.
+Regelmäßig heißt: Rechnungen in mindestens drei verschiedenen Kalendermonaten der zwölf Monate bis zur letzten Rechnung. Daraus folgt:
+
+- Wer nur einmal im Jahr eine Rechnung bekommt, schläft nie ein.
+- Bei zwei Rechnungen im Jahr entscheidet der Tag: 20.07.2025, 15.01.2026 und 10.07.2026 sind regelmäßig, mit dem 05.07.2025 statt des 20.07. nicht.
+- Wer 2024 jeden Monat eine Rechnung bekam und danach nur noch eine am 20.11.2025, ist nicht mehr regelmäßig. 2026 steht er deshalb nicht als eingeschlafen in der Tabelle.
 
 Es zählen festgeschriebene Rechnungen, auch Abschlags- und Schlussrechnungen; Entwürfe, Stornos und Korrekturen zählen nicht. Eine stornierte Rechnung zählt ab dem Tag des Stornos nicht mehr; ein vergangener Zeitraum behält so seinen Status. Eine [Ersatzrechnung](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen) zählt mit dem Datum der ursprünglichen Rechnung.
 

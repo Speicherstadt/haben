@@ -63,8 +63,11 @@ describe("Status eines Kunden", () => {
 
   it("wer nie regelmäßig Rechnungen bekam, schläft nicht ein", () => {
     expect(status(["2024-03-01", "2025-03-01"])).toBe("aktiv");
-    expect(status(["2024-06-01", "2024-12-01", "2025-06-01"])).toBe("aktiv");
-    // Früher monatlich, zuletzt einmal im November 2025: In den zwölf Monaten bis dahin liegen nur zwei Monate mit Rechnungen
+  });
+
+  it("Grenzfälle aus der Doku: zwei Rechnungen im Jahr je nach Tag, früher monatlich und dann nur noch eine", () => {
+    expect(status(["2025-07-20", "2026-01-15", "2026-07-10"], jahr2026, "2026-07-10")).toBe("wiederkehrend");
+    expect(status(["2025-07-05", "2026-01-15", "2026-07-10"], jahr2026, "2026-07-10")).toBe("aktiv");
     const monatlich2024 = Array.from({ length: 12 }, (_, i) => `2024-${String(i + 1).padStart(2, "0")}-20`);
     expect(status([...monatlich2024, "2025-11-20"])).toBe("aktiv");
   });
