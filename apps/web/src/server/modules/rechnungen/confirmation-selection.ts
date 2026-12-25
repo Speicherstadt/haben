@@ -73,23 +73,31 @@ interface QuotedLine {
 const sameContent = (a: Omit<QuotedLine, "position" | "kind">, b: Omit<QuotedLine, "position" | "kind">) =>
   a.description === b.description && a.unit === b.unit && a.unitPrice === b.unitPrice && a.quantity === b.quantity;
 
+/** Feste Position ohne Alternative: stand auf jeder Bestätigung von vor #3182 */
+const alwaysConfirmed = (quoted: QuotedLine[], line: QuotedLine) =>
+  !line.kind && !quoted.some((other) => other.kind === "alternative" && alternativeMain(quoted, other.position) === line.position);
+
 /**
  * Position im Angebot je Zeile einer Bestätigung. Bestätigungen von vor #3182 nennen sie nicht und werden über den Inhalt
- * zugeordnet, jede Position höchstens einmal, feste vor optionalen und alternativen. Passen mehr Positionen des Angebots als
- * Zeilen der Bestätigung, ist die Zuordnung nur eine Anzeige (`ambiguous`).
+ * zugeordnet, jede Position höchstens einmal, immer bestätigte zuerst. Bleiben nach ihnen Zeilen übrig und passen mehr
+ * Positionen als Zeilen, ist die Zuordnung nur eine Anzeige (`ambiguous`).
  */
 function quotePositions(lines: ConfirmedLine[], quoted: QuotedLine[]): { positions: (number | undefined)[]; ambiguous: boolean } {
   const used = new Set(lines.flatMap((line) => line.quotePosition ?? []));
-  const preferred = [...quoted].sort((a, b) => Number(Boolean(a.kind)) - Number(Boolean(b.kind)));
+  const rank = (line: QuotedLine) => (alwaysConfirmed(quoted, line) ? 0 : line.kind ? 2 : 1);
+  const preferred = [...quoted].sort((a, b) => rank(a) - rank(b));
   const positions = lines.map((line) => {
     if (line.quotePosition !== undefined) return line.quotePosition;
     const match = preferred.find((q) => !used.has(q.position) && sameContent(q, line));
     if (match) used.add(match.position);
     return match?.position;
   });
-  const ambiguous = lines.some(
-    (line) => line.quotePosition === undefined && quoted.filter((q) => sameContent(q, line)).length > lines.filter((other) => sameContent(other, line)).length,
-  );
+  const ambiguous = lines.some((line) => {
+    if (line.quotePosition !== undefined) return false;
+    const matches = quoted.filter((q) => sameContent(q, line));
+    const count = lines.filter((other) => sameContent(other, line)).length;
+    return matches.length > count && count > matches.filter((q) => alwaysConfirmed(quoted, q)).length;
+  });
   return { positions, ambiguous };
 }
 

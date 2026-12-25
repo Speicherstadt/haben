@@ -323,6 +323,36 @@ describe.skipIf(!testDatabaseUrl)("Teilmengen in der Auftragsbestätigung (Postg
     await expect(rechnungen.confirmationToInvoice(actor, neu.id, heute)).rejects.toThrow("gibt es schon");
   });
 
+  /** Kopie ohne quotePosition, wie vor #3182; die neue Fassung bleibt daneben unberechnet */
+  async function aeltereKopie(id: string) {
+    const document = await dokument(id);
+    const lines = document.lines.map(({ quotePosition: _, ...line }: { quotePosition?: number }) => line);
+    const [row] = await sql`insert into order_confirmations (number, number_year, number_counter, issue_date, contact_id, quote_id, document, pdf_sha256)
+      select 'AB-ALT', number_year, 999, issue_date, contact_id, quote_id, ${JSON.stringify({ ...document, lines })}::text::jsonb, pdf_sha256
+      from order_confirmations where id = ${id} returning id`;
+    return row!.id as string;
+  }
+
+  async function nachbestellt(lines: Record<string, unknown>[], vorher: number[], nachher: number[], position: number) {
+    const quote = await angebot(lines, {}, vorher);
+    const alt = await aeltereKopie((await bestaetigen(quote.id)).id);
+    await rechnungen.setQuoteDecision(actor, quote.id, "angenommen", nachher);
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    const neu = await bestaetigen(quote.id, { lines: [{ position, quantity: lines[position - 1]!.quantity }] });
+    await rechnungen.confirmationToInvoice(actor, alt, heute);
+    return rechnungen.confirmationToInvoice(actor, neu.id, heute);
+  }
+
+  it("eine feste Position ohne Alternative ist in älteren Bestätigungen sicher zugeordnet", async () => {
+    const lines = [einrichtung, { ...einrichtung, kind: "optional" }, { ...lizenz, kind: "optional" }];
+    await expect(nachbestellt(lines, [], [3], 3)).resolves.toBeDefined();
+  });
+
+  it("zwei gleichlautende optionale Positionen bleiben mehrdeutig und sperren", async () => {
+    const optional = { ...einrichtung, kind: "optional" };
+    await expect(nachbestellt([lizenz, optional, optional], [3], [2, 3], 2)).rejects.toThrow("gibt es schon");
+  });
+
   it("nennt im Formular die Nummern wie auf dem Angebot", async () => {
     const quote = await angebot([lizenz, { ...lizenz, kind: "alternative" }, einrichtung]);
     expect((await confirmations.confirmationQuotePreview(quote.id)).lines.map((l) => [l.quotePosition, l.number])).toEqual([
