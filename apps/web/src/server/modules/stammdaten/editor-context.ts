@@ -1,4 +1,4 @@
-import { circleKey, legalInfo } from "@haben/core";
+import { arbeitskostenFelder, circleKey, legalInfo } from "@haben/core";
 import { legalLine } from "@haben/dokumente";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
@@ -19,7 +19,7 @@ import { listUnits, type Unit } from "./units.ts";
 
 /** Artikel für die Auswahl in den Positionen: in Editoren von Rechnung und Angebot und im freien Lieferschein (#390) */
 export const articleOptions = (articles: Article[]) =>
-  articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, arbeitskosten }) => ({
+  articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, requiredFields, ...kosten }) => ({
     id,
     number,
     description,
@@ -30,7 +30,8 @@ export const articleOptions = (articles: Article[]) =>
     unitPrice,
     taxRate,
     priceIncludesTax,
-    arbeitskosten,
+    ...arbeitskostenFelder(kosten),
+    requiredFields,
   }));
 
 /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
@@ -142,18 +143,5 @@ export async function editorContext(kind: "rechnung" | "angebot", status: "draft
 /** Katalog für Rechnung, Angebot und direkte Auftragsbestätigung, ohne interne Notizen. */
 export async function editorArticles() {
   const articles = await listCatalogArticles();
-  return articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, arbeitskosten, discounts }) => ({
-    id,
-    number,
-    description,
-    detail,
-    descriptionEn,
-    detailEn,
-    unit,
-    unitPrice,
-    taxRate,
-    priceIncludesTax,
-    arbeitskosten,
-    discounts: discounts.filter((d) => !d.inactiveName),
-  }));
+  return articleOptions(articles).map((option, i) => ({ ...option, discounts: articles[i]!.discounts.filter((d) => !d.inactiveName) }));
 }

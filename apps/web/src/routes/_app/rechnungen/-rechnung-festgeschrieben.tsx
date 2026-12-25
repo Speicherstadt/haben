@@ -1,11 +1,11 @@
-import { belegartWorte, DUNNING_LEVELS, formatEuro, positionNumbers, type DunningLevel } from "@haben/core";
-import { Link, useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
+import { belegartWorte, formatEuro, positionNumbers } from "@haben/core";
+import { useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
 import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
-import { formatDate, formatDateTime } from "../../../lib/format.ts";
+import { formatDateTime } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
@@ -22,7 +22,7 @@ import { Korrekturen } from "./-rechnung-korrekturen.tsx";
 import { RechnungKopf } from "./-rechnung-kopf.tsx";
 import { RechnungAngaben } from "./-rechnung-angaben.tsx";
 import { RechnungWeiteres } from "./-rechnung-weiteres.tsx";
-import { NewTabLink } from "../../../components/NewTabLink.tsx";
+import { Mahnverlauf } from "./-rechnung-mahnungen.tsx";
 
 const route = getRouteApi("/_app/rechnungen/$id");
 
@@ -51,7 +51,9 @@ export function FinalInvoice({ data }: { data: Detail }) {
   const cancelled = correctedBy.find((c) => c.kind === "storno" && c.status === "final");
   const canAmend = inhaber && invoice.kind === "rechnung" && !cancelled;
   // Die Steuerberatung hat keinen nächsten Schritt: Sie sendet und mahnt nicht
-  const schritt = inhaber ? naechsterSchritt({ listStatus: data.listStatus, beimKunden: beimKunden(data), mahnwesen: mahnwesen && !invoice.factoring }) : null;
+  const schritt = inhaber
+    ? naechsterSchritt({ listStatus: data.listStatus, beimKunden: beimKunden(data), mahnwesen: mahnwesen && !invoice.factoring && !data.dunningHold })
+    : null;
 
   return (
     <>
@@ -229,58 +231,6 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
         onCancel={() => setConfirming(true)}
         onCorrect={onCorrect}
       />
-    </section>
-  );
-}
-
-function Mahnverlauf({
-  data,
-  inhaber,
-  mahnwesen,
-  primaer,
-  mailingId,
-  onMail,
-  onMailDone,
-}: {
-  data: Detail;
-  inhaber: boolean;
-  mahnwesen: boolean;
-  /** Mahnen ist der nächste Schritt: der Knopf ist die Hauptaktion */
-  primaer: boolean;
-  mailingId: string | undefined;
-  onMail: (id: string) => void;
-  onMailDone: (message: string) => void;
-}) {
-  if (data.dunnings.length === 0 && !(mahnwesen && data.overdue)) return null;
-  return (
-    <section className="card" aria-labelledby="dunning-heading">
-      <h2 id="dunning-heading">Mahnungen</h2>
-      {data.dunnings.map((d) => (
-        <div key={d.id} className="history-row">
-          <NewTabLink href={`/api/mahnung/${d.id}`}>
-            {DUNNING_LEVELS[d.level as DunningLevel].label} vom {formatDate(d.date)}
-          </NewTabLink>
-          <span className="small muted">
-            {formatEuro(d.total)} bis {formatDate(d.dueDate)}{" "}
-            {inhaber && mahnwesen && (
-              <button type="button" className="link-button" onClick={() => onMail(d.id)}>
-                per E-Mail
-              </button>
-            )}
-          </span>
-        </div>
-      ))}
-      {mahnwesen && mailingId && <SendMailForm key={mailingId} kind="mahnung" id={mailingId} onDone={onMailDone} />}
-      {inhaber && mahnwesen && data.overdue && data.invoice.factoring && (
-        <p className="small muted">Die Forderung ist abgetreten. Kläre die Mahnung mit dem Zahlungsempfänger.</p>
-      )}
-      {inhaber && mahnwesen && data.overdue && !data.invoice.factoring && (
-        <div className="actions">
-          <Link to="/rechnungen/mahnwesen/$id" params={{ id: data.invoice.id }} className={primaer ? "btn btn-primary" : "btn"}>
-            {data.dunnings.length === 0 ? "Zahlungserinnerung erstellen" : "Nächste Mahnstufe"}
-          </Link>
-        </div>
-      )}
     </section>
   );
 }

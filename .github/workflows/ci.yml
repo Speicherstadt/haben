@@ -690,6 +690,8 @@ jobs:
           docker tag haben:ci "tristanteu/haben:$version"
           for i in db backup; do docker pull -q "tristanteu/haben-$i:latest"; docker tag "tristanteu/haben-$i:latest" "tristanteu/haben-$i:$version"; done
           docker tag haben-firmenportal:ci tristanteu/haben:latest
+          # Auf manchen Runnern war 443 schon belegt: zeigen, von wem, bevor der gemeinsame Caddy ihn braucht
+          sudo ss -Hatunp '( sport = :80 or sport = :443 )'
           bun deploy/instanzen/haben-instanzen.ts neu firma1 firma1.haben.test --version "$version"
           bilder="$(cd "$HABEN_INSTANZEN/firma1" && docker compose --profile '*' config --images)"
           test -z "$(echo "$bilder" | grep -E ':latest$|^caddy:2$')"
