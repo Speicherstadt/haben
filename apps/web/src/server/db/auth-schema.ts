@@ -30,7 +30,10 @@ export const user = pgTable(
     passwordLoginDisabledAt: timestamp("password_login_disabled_at", { withTimezone: true }),
   },
   // Genau ein Inhaber, auch bei zwei gleichzeitigen Einrichtungen
-  (t) => [uniqueIndex("user_inhaber_single").on(t.role).where(sql`${t.role} = 'inhaber'`), check("user_role", sql`${t.role} in ('inhaber', 'steuerberatung')`)],
+  (t) => [
+    uniqueIndex("user_inhaber_single").on(t.role).where(sql`${t.role} = 'inhaber'`),
+    check("user_role", sql`${t.role} in ('inhaber', 'steuerberatung', 'vertrieb')`),
+  ],
 );
 
 export const session = pgTable(
@@ -46,6 +49,8 @@ export const session = pgTable(
     ssoRole: text("sso_role", { enum: ROLLEN }),
     ssoCheckedAt: timestamp("sso_checked_at", { withTimezone: true }),
     ssoExpiresAt: timestamp("sso_expires_at", { withTimezone: true }),
+    /** SSO-Modus: Adressen der Firmen aus HABEN_FIRMEN, in deren Gruppe der Inhaber bei dieser Prüfung war (#3918); keine Gruppen, keine übrigen Firmen */
+    ssoCompanies: text("sso_companies").array(),
     /** Standardmodus: Art der Anmeldung dieser Sitzung (`loginMethod` in server/anmeldung.ts); „Nur mit Passkey anmelden“ schaltet nur eine per Passkey eröffnete ein (#2280) */
     loginMethod: text("login_method"),
     /** Bestätigte Anmeldung durch Passkey oder Passwort mit zweitem Faktor, niemals aus der Anfrage. */
@@ -130,7 +135,7 @@ export const passkey = pgTable(
 );
 
 /**
- * Einladungen für weitere Zugänge (Steuerberatung). Der Link enthält ein zufälliges Token, gespeichert ist nur sein
+ * Einladungen für weitere Zugänge (Steuerberatung, Verkauf). Der Link enthält ein zufälliges Token, gespeichert ist nur sein
  * SHA-256; einmal einlösbar und nur bis expires_at. Audit-Log per Trigger.
  */
 export const invitations = pgTable(
@@ -151,7 +156,7 @@ export const invitations = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   // Über eine Einladung entsteht nie ein zweiter Inhaber
-  (t) => [check("invitations_role", sql`${t.role} = 'steuerberatung'`)],
+  (t) => [check("invitations_role", sql`${t.role} in ('steuerberatung', 'vertrieb')`)],
 );
 
 /**
@@ -218,7 +223,7 @@ export const ssoRoles = pgTable(
     role: text("role", { enum: ROLLEN }),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.issuer] }), check("sso_roles_role", sql`${t.role} in ('inhaber', 'steuerberatung')`)],
+  (t) => [primaryKey({ columns: [t.userId, t.issuer] }), check("sso_roles_role", sql`${t.role} in ('inhaber', 'steuerberatung', 'vertrieb')`)],
 );
 
 /** Ausdrückliche Übernahmen bestehender Konten durch den Betreiber (Kommandozeile), nur anhängen, Audit-Log per Trigger */

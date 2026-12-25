@@ -31,6 +31,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["rechnung", details.rechnung],
     ["mahnwesen", "/rechnungen/mahnwesen"],
     ["wiederkehrend", "/rechnungen/wiederkehrend"],
+    ["freigeben", "/rechnungen/freigeben"],
     ["lastschriften", "/lastschriften"],
     ["artikel", "/artikel"],
     ["leistungen", "/leistungen"],
@@ -72,6 +73,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["auswertungen", "/auswertungen"],
     ["bwa", `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`],
     ["liquiditaet", "/auswertungen/liquiditaet?horizont=12m"],
+    ["vertraege", "/auswertungen/vertraege"],
     ["kunden", `/auswertungen/kunden?jahr=${YEAR}`],
     ["kontakte", "/kontakte"],
     ["kontakt", details.kontakt],
@@ -96,6 +98,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["einstellungen-seiten", "/einstellungen?bereich=seiten"],
     ["einstellungen-sicherheit", "/einstellungen?bereich=sicherheit"],
     ["steuerberatung", "/steuerberatung"],
+    ["zugang", "/zugang"],
     ["passwort-neu", "/passwort-neu/ungueltig"],
     ["sso-erneuern", "/sso/erneuern?v=123e4567-e89b-42d3-a456-426614174000"],
     ["eigene-seite", details.eigeneSeite],
@@ -395,6 +398,7 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
     `/konten/1200?jahr=${YEAR}`,
     `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`,
     "/auswertungen/liquiditaet?horizont=12m",
+    "/auswertungen/vertraege",
     "/einstellungen?bereich=rechnungen",
   ];
   for (const viewport of [

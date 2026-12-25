@@ -3,6 +3,7 @@ import type {
   PaymentPlanRow,
   PlanTemplate,
   FinalizedCircleRef,
+  InvoiceDocumentType,
   Bundesland,
   KleinunternehmerStand,
   PriceMode,
@@ -16,6 +17,7 @@ import type {
 import type { ReactNode, RefObject } from "react";
 import type { useAction } from "../lib/use-action.ts";
 import type { EditorLine } from "../lib/editor-lines.ts";
+import type { ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { KIND_TITLE } from "../lib/invoice.ts";
 import type { OwnTaxNumbers } from "./InvoiceEditorHinweise.tsx";
@@ -112,8 +114,8 @@ export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObje
  */
 export type LieferscheinBezug = { contactId: string; kundeGespeichert: boolean; nummerVorschlagen: (nummer: string) => void };
 
-/** Markenprofil für Auswahl, Gestaltung und Logo im Editor (#245) */
-export interface EditorMarkenprofil {
+/** Markenprofil für Auswahl, Gestaltung, Logo und Kostenstellen neuer Positionen im Editor (#245) */
+export interface EditorMarkenprofil extends ProfilKostenstellen {
   id: string;
   name: string;
   isDefault: boolean;
@@ -138,6 +140,8 @@ type EditorKontext = {
   numberFormat: string;
   /** Zähler läuft über den Jahreswechsel weiter (#328) */
   numberRunning: boolean;
+  /** Rechnungszähler beginnt je Monat neu (#3632) */
+  numberMonthly: boolean;
   /** Zähler kreist je Kunde (#1426): die Vorschau folgt dem Kreis des gewählten Kontakts */
   numberPerCustomer: boolean;
   /** Zuletzt festgeschriebene Rechnung je Kreis (#713), Schlüssel wie bei numberCounters */
@@ -186,9 +190,17 @@ type GespeicherterEntwurf = {
   issues: string[];
   /** Name des KI-Assistenten, der den Entwurf angelegt hat (#3885) */
   assistant?: string | null;
-  corrects?: { number: string | null; issueDate: string; finalInvoiceGross?: number | null; buyer?: { kundennummer?: string } | null } | null;
+  /** Schlussrechnung: Eine abgezogene Abschlagsrechnung ist seit dem Speichern berichtigt, storniert oder anderswo abgezogen (#3861) */
+  abzugVeraltet?: boolean;
+  corrects?: {
+    number: string | null;
+    issueDate: string;
+    documentType?: InvoiceDocumentType | null;
+    finalInvoiceGross?: number | null;
+    buyer?: { kundennummer?: string } | null;
+  } | null;
   /** Die frühere Rechnung, deren Leistung dieser Ersatz mit demselben Bezug abrechnet. */
-  replaces?: { id: string; number: string | null; leistungstag?: string } | null;
+  replaces?: { id: string; number: string | null; documentType: InvoiceDocumentType | null; leistungstag?: string } | null;
   /** Entwurf einer Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen (#2079) */
   correctionBasis?: TaxBreakdown[] | null;
   /** Entwurf zur Auftragsbestätigung: je Position bestätigt und auf den übrigen Rechnungen und Entwürfen berechnet (#3845) */

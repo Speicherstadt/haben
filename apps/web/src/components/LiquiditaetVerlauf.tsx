@@ -6,6 +6,7 @@ import {
   formatEuro,
   formatPercent,
   quellePfad,
+  unterschreitung,
   wirkung,
   type LiquiditaetsPosten,
   type Vorschau,
@@ -21,8 +22,9 @@ import { Status, Trait } from "./Status.tsx";
 
 /*
  * Tabelle der Liquiditätsvorschau (#1381): je Woche bzw. Monat Anfang, Eingänge, Ausgänge, Ende und tiefster Stand; der
- * Zeitraum mit dem Tiefpunkt ist hervorgehoben. Ein Zeitraum klappt seine Posten auf, mit Sicherheit und Link zur Quelle.
- * Die Tabelle trägt alles, was die Kurve zeigt, damit die Seite ohne Diagramm bedienbar ist.
+ * Zeitraum mit dem Tiefpunkt ist hervorgehoben, der erste unter dem Mindestbestand trägt einen Status. Ein Zeitraum klappt
+ * seine Posten auf, mit Sicherheit und Link zur Quelle. Die Tabelle trägt alles, was die Kurve zeigt, damit die Seite ohne
+ * Diagramm bedienbar ist. Am Handy stehen die Beträge unter ihrem Namen (data-label) statt in Spalten (liquiditaet.css).
  */
 
 const kurz = (datum: string) => formatDate(datum).slice(0, 6);
@@ -146,7 +148,7 @@ function PostenListe({ zeitraum, raster, rolle }: { zeitraum: ZeitraumStand; ras
                 </>
               )}
             </td>
-            <td className="num">
+            <td className="num liq-betrag">
               <Betrag cent={wirkung(p)} />
             </td>
           </tr>
@@ -169,12 +171,14 @@ interface ZeitraumProps {
   raster: "woche" | "monat";
   offen: boolean;
   tiefpunkt: boolean;
+  /** Tag, an dem der Stand zum ersten Mal unter dem Mindestbestand liegt; undefined in allen anderen Zeiträumen */
+  unterMindestbestand: string | undefined;
 }
 
-function ZeitraumZeile({ z, endeOhne, raster, offen, tiefpunkt }: ZeitraumProps) {
+function ZeitraumZeile({ z, endeOhne, raster, offen, tiefpunkt, unterMindestbestand }: ZeitraumProps) {
   const text = zeitraumText(z, raster);
   return (
-    <tr className={tiefpunkt ? "liq-tief" : undefined}>
+    <tr className={[tiefpunkt && "liq-tief", z.posten.length === 0 && "liq-ohne-posten"].filter(Boolean).join(" ") || undefined}>
       <th scope="row">
         {z.posten.length > 0 ? (
           <Link
@@ -191,17 +195,28 @@ function ZeitraumZeile({ z, endeOhne, raster, offen, tiefpunkt }: ZeitraumProps)
         ) : (
           <span className="liq-ohne">{text}</span>
         )}
+        {unterMindestbestand && (
+          <div className="liq-unter">
+            <Status tone="warn" emphasis="notice" inline detail={`erstmals am ${kurz(unterMindestbestand)}`}>
+              Unter Mindestbestand
+            </Status>
+          </div>
+        )}
       </th>
-      <td className="num">
+      <td className="num" data-label="Anfang">
         <Betrag cent={z.anfang} />
       </td>
-      <td className="num">{z.eingaenge === 0 ? "–" : formatEuro(z.eingaenge)}</td>
-      <td className="num">{z.ausgaenge === 0 ? "–" : formatEuro(-z.ausgaenge)}</td>
-      <td className="num">
+      <td className="num" data-label="Eingänge">
+        {z.eingaenge === 0 ? "–" : formatEuro(z.eingaenge)}
+      </td>
+      <td className="num" data-label="Ausgänge">
+        {z.ausgaenge === 0 ? "–" : formatEuro(-z.ausgaenge)}
+      </td>
+      <td className="num" data-label="Ende">
         <Betrag cent={z.ende} />
         <OhneSzenario cent={endeOhne} mit={z.ende} />
       </td>
-      <td className="num">
+      <td className="num" data-label="Tiefster Stand">
         {tiefpunkt && <Trait>Tiefpunkt</Trait>} <Betrag cent={z.tiefpunkt.stand} />
         <div className="small muted">am {kurz(z.tiefpunkt.datum)}</div>
       </td>
@@ -215,14 +230,18 @@ export function LiquiditaetVerlauf({
   ohneSzenario,
   offen,
   rolle,
+  mindestbestand = null,
 }: {
   vorschau: Vorschau;
   ohneSzenario?: Vorschau | undefined;
   offen: string | undefined;
   rolle: string;
+  /** null: nichts markieren */
+  mindestbestand?: number | null | undefined;
 }) {
   const raster = HORIZONTE[vorschau.horizont].raster;
   const tief = vorschau.zeitraeume.find((z) => z.von <= vorschau.tiefpunkt.datum && vorschau.tiefpunkt.datum <= z.bis);
+  const darunter = mindestbestand === null ? undefined : unterschreitung(vorschau, mindestbestand)?.datum;
   return (
     <ScrollTable className="report-table liq-table">
       <caption className="visually-hidden">Liquiditätsvorschau {HORIZONTE[vorschau.horizont].label}</caption>
@@ -255,6 +274,7 @@ export function LiquiditaetVerlauf({
             raster={raster}
             offen={offen === z.von}
             tiefpunkt={z === tief}
+            unterMindestbestand={darunter && z.von <= darunter && darunter <= z.bis ? darunter : undefined}
             rolle={rolle}
           />
         ))}
@@ -262,16 +282,20 @@ export function LiquiditaetVerlauf({
       <tfoot>
         <tr>
           <th scope="row">Gesamt</th>
-          <td className="num">
+          <td className="num" data-label="Anfang">
             <Betrag cent={vorschau.start} />
           </td>
-          <td className="num">{formatEuro(vorschau.eingaenge)}</td>
-          <td className="num">{formatEuro(-vorschau.ausgaenge)}</td>
-          <td className="num">
+          <td className="num" data-label="Eingänge">
+            {formatEuro(vorschau.eingaenge)}
+          </td>
+          <td className="num" data-label="Ausgänge">
+            {formatEuro(-vorschau.ausgaenge)}
+          </td>
+          <td className="num" data-label="Ende">
             <Betrag cent={vorschau.ende} />
             <OhneSzenario cent={ohneSzenario?.ende} mit={vorschau.ende} />
           </td>
-          <td className="num">
+          <td className="num" data-label="Tiefster Stand">
             <Betrag cent={vorschau.tiefpunkt.stand} />
           </td>
         </tr>

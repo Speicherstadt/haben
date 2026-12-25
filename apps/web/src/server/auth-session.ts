@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { accountState, loginMethod, recordLogin } from "./anmeldung.ts";
 import { authDatabase, authTransaction } from "./auth-transaction.ts";
 import { schema } from "./db/index.ts";
+import { isRolle } from "../lib/rollen.ts";
 import { confirmSsoSession } from "./sso-callback.ts";
 
 const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
@@ -29,7 +30,16 @@ export function sessionHooks(sso: boolean): SessionHooks {
           ctx?.path === "/passkey/verify-authentication" || ctx?.path === "/two-factor/verify-totp" || ctx?.path === "/two-factor/verify-backup-code";
         // Art der Anmeldung (#2280): „Nur mit Passkey anmelden“ schaltet nur eine per Passkey eröffnete Sitzung ein
         return {
-          data: { ...session, oidcIssuer: null, ssoRole: null, ssoCheckedAt: null, ssoExpiresAt: null, twoFactorVerified, loginMethod: loginMethod(ctx?.path) },
+          data: {
+            ...session,
+            oidcIssuer: null,
+            ssoRole: null,
+            ssoCheckedAt: null,
+            ssoExpiresAt: null,
+            ssoCompanies: null,
+            twoFactorVerified,
+            loginMethod: loginMethod(ctx?.path),
+          },
         };
       },
       // Jede Anmeldung steht im Audit-Log, mit der wirksamen Rolle und Art
@@ -41,7 +51,7 @@ export function sessionHooks(sso: boolean): SessionHooks {
           if (user?.enabled && !(session as { twoFactorVerified?: boolean }).twoFactorVerified) return;
         }
         const role = sso ? (session as { ssoRole?: string }).ssoRole : (await accountState(session.userId, authDatabase()))?.role;
-        if (role === "inhaber" || role === "steuerberatung") await recordLogin(session.userId, role, loginMethod(ctx?.path), authTransaction());
+        if (isRolle(role)) await recordLogin(session.userId, role, loginMethod(ctx?.path), authTransaction());
       },
     },
   };
