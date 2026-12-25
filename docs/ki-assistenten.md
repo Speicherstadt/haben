@@ -18,7 +18,7 @@ Was der Assistent über die Werkzeuge liest, geht an den Anbieter des Modells. B
 - Der Zugang ist standardmäßig aus und wird ausdrücklich eingeschaltet.
 - Kein Werkzeug gibt ELSTER-Zertifikat, PIN, Passwörter, API-Schlüssel oder die Steuer-ID heraus.
 - `kontakte` gibt Name und Anschrift deiner Kunden und Lieferanten heraus, auch von Privatpersonen. E-Mail, Telefon, IBAN und Ansprechpartner liefert es nicht.
-- `kunden` nennt deine Kunden mit Namen, auch Privatpersonen, dazu je Kunde Umsatz, Status, letzte Rechnung, Zahlungsdauer, Mahnungen und ausgebuchte Beträge.
+- `kunden` nennt deine Kunden mit Namen, auch Privatpersonen, dazu je Kunde Umsatz mit Anteil und Vorjahr, Zahl der Rechnungen, Status, letzte Rechnung, Zahlungsdauer, Mahnungen, ausgebuchte Beträge und den Link zum Kontakt.
 - `lohn`, `sv_meldungen`, `fristen` und `uebersicht` nennen deine Mitarbeiter mit Namen:
     - `lohn` gibt je Mitarbeiter Name, Personalnummer und den Stand der Abrechnung heraus, `sv_meldungen`, `fristen` und `uebersicht` im Titel einer Meldung zur Sozialversicherung den Namen und Beginn oder Ende der Beschäftigung.
     - Beträge je Mitarbeiter, Steuer-ID, Versicherungsnummer, Geburtsdatum, Anschrift, IBAN, Krankenkasse, Steuerklasse, Kirchensteuermerkmal und Kinder geben `lohn` und `sv_meldungen` nicht heraus.
