@@ -29,18 +29,18 @@ Im Abschnitt **Anlage** kannst du eingerichtete Kostenstellen für KOST1 und KOS
 | Sonstige Betriebs- und Geschäftsausstattung | linear, Nutzungsdauer aus der Tabelle suchen oder eintragen | 0490 / 0690 | 4830 / 6220 |
 | Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot) | linear, Nutzungsdauer aus der Tabelle suchen oder eintragen | 0380 / 0560 | 4832 / 6222 |
 
-Die Vorschläge für Fahrzeuge und Büromöbel stehen so in der amtlichen AfA-Tabelle; das eine Jahr für Computer folgt dem BMF-Schreiben vom 22.02.2022. Du kannst Abschreibung und Nutzungsdauer ändern.
+Die Vorschläge für Fahrzeuge und Büromöbel stehen so in der amtlichen AfA-Tabelle; für Computer gilt sie [seit 2021 nicht mehr](#nutzungsdauer-aus-der-afa-tabelle). Du kannst Abschreibung und Nutzungsdauer ändern.
 
 ### Nutzungsdauer aus der AfA-Tabelle
 
-Unter **Nutzungsdauer in Jahren** kannst du in der Anlage und im Beleg die amtliche Tabelle durchsuchen: Tipp bei **Eintrag in der AfA-Tabelle** das Wirtschaftsgut ein, etwa „Regal“ oder „Drucker“, und wähle einen Treffer.
+Unter **Nutzungsdauer in Jahren** kannst du in der Anlage und im Beleg die amtliche Tabelle durchsuchen: Tipp bei **Eintrag in der AfA-Tabelle** das Wirtschaftsgut ein, etwa „Regal“ oder „Anhänger“, und wähle einen Treffer.
 
 - **Leeres Feld oder Vorschlag:** Haben trägt die Jahre der Tabelle ein. Du kannst sie ändern.
-- **Eigener Wert:** bleibt stehen. Unter der Suche steht, was die Tabelle sagt; mit **übernehmen** trägst du es ein.
-- **Computer und Zubehör:** Die Tabelle nennt 3 Jahre. Seit dem BMF-Schreiben vom 22.02.2022 darfst du sie auch in einem Jahr abschreiben, mit der Abschreibung **Computer und Software (Nutzungsdauer 1 Jahr)**.
+- **Eigener Wert:** bleibt stehen, wenn du ihn eingetippt hast. Unter der Suche steht, was die Tabelle sagt; mit **übernehmen** trägst du es ein.
+- **Computer und Zubehör:** Die 3 Jahre der Tabelle gelten nur für Wirtschaftsjahre bis 2020 ([BMF-Schreiben vom 22.02.2022](https://betriebs-berater.ruw.de/news/media/2/BMF-22.2.22-15571.pdf), Rz. 8). Haben trägt sie nicht ein. Nimm die Abschreibung **Computer und Software (Nutzungsdauer 1 Jahr)**; eine längere Nutzungsdauer trägst du selbst ein.
 - **Mehrere Treffer:** Ein Wort wie „Regal“ steht nicht in der Tabelle, Haben ordnet es passenden Einträgen zu. Wähle den, der zum Einsatz passt: Büro, Laden oder Lager.
 
-Quelle ist die [AfA-Tabelle für die allgemein verwendbaren Anlagegüter](https://www.bundesfinanzministerium.de/Content/DE/Standardartikel/Themen/Steuern/Weitere_Steuerthemen/Betriebspruefung/AfA-Tabellen/Ergaenzende-AfA-Tabellen/AfA-Tabelle_AV.pdf?__blob=publicationFile) (BMF-Schreiben vom 15.12.2000, BStBl I 2000, 1532; für Anschaffungen ab 2001, Stand Dezember 2026). Sie ist in Haben enthalten, die Suche fragt nichts im Internet ab. Es fehlen die Abschnitte 1 und 2 (Hallen, Hofbefestigungen, Zäune), weil Haben nur bewegliche Wirtschaftsgüter führt. Steht dein Wirtschaftsgut auch in der AfA-Tabelle deiner Branche, gilt deren Wert; diese Tabellen kennt Haben nicht.
+Quelle ist die [AfA-Tabelle für die allgemein verwendbaren Anlagegüter](https://www.bundesfinanzministerium.de/Content/DE/Standardartikel/Themen/Steuern/Weitere_Steuerthemen/Betriebspruefung/AfA-Tabellen/Ergaenzende-AfA-Tabellen/AfA-Tabelle_AV.pdf?__blob=publicationFile) (BMF-Schreiben vom 15.12.2000, BStBl I 2000, 1532; für Anschaffungen ab 2001, Stand Dezember 2026). Sie ist in Haben enthalten, die Suche fragt nichts im Internet ab. Es fehlen die Abschnitte 1 und 2 mit Gebäuden und Grundstückseinrichtungen. Wirtschaftsgüter daraus, etwa Bierzelte oder Zäune, schlägst du in der verlinkten Tabelle nach. Steht dein Wirtschaftsgut auch in der AfA-Tabelle deiner Branche, gilt deren Wert; diese Tabellen kennt Haben nicht.
 
 **Sonstige Transportmittel** sind bewegliche Transportmittel, die kein Pkw oder Lkw sind, etwa Anhänger, Lastenräder, Boote oder Gabelstapler:
 

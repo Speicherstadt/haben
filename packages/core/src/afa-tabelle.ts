@@ -19,7 +19,11 @@ export interface AfaEintrag {
 
 const eintrag = (nr: string, name: string, jahre: number, ...stichworte: string[]): AfaEintrag => ({ nr, name, jahre, stichworte });
 
-/** Computer und Zubehör: Dafür gilt daneben die Nutzungsdauer von einem Jahr (BMF-Schreiben vom 22.02.2022, BStBl I 2022, 187) */
+/**
+ * Computer und Zubehör: Die 3 Jahre gelten letztmals für Wirtschaftsjahre, die vor dem 1.1.2021 enden (BMF-Schreiben vom
+ * 22.02.2022, IV C 3 - S 2190/21/10002 :025, BStBl I 2022, 187, Rz. 8). Seither gilt nach Rz. 1 die Nutzungsdauer von einem
+ * Jahr, die Haben als Abschreibung „digital“ führt. Die Position bleibt in der Liste, damit die Suche darauf hinweist.
+ */
 export const AFA_NR_COMPUTER = "6.14.3.2";
 
 export const AFA_TABELLE: readonly AfaEintrag[] = [
@@ -63,7 +67,7 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
   eintrag("3.4.4.2", "Aufzüge, Winden, Arbeitsbühnen, Hebebühnen, Gerüste, Hublifte, mobil", 11),
   eintrag("3.5", "Hochregallager", 15),
   eintrag("3.6", "Transportcontainer, Baucontainer, Bürocontainer und Wohncontainer", 10),
-  eintrag("3.7", "Ladeneinbauten, Gaststätteneinbauten, Schaufensteranlagen", 8),
+  eintrag("3.7", "Ladeneinbauten, Gaststätteneinbauten, Schaufensteranlagen", 8, "Schaufenstereinbauten"),
   eintrag("3.8", "Lichtreklame", 9, "Leuchtreklame"),
   eintrag("3.9", "Schaukästen, Vitrinen", 9),
   eintrag("3.10.1", "Brückenwaagen", 20),
@@ -75,13 +79,13 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
   eintrag("3.10.7", "Sprinkleranlagen", 20),
   // 4 Fahrzeuge
   eintrag("4.1", "Schienenfahrzeuge", 25, "Hochgeschwindigkeitszüge", "Kesselwagen", "Lokomotiven", "Loren", "Spezialwagen", "Waggons", "Gelenkwagen"),
-  eintrag("4.2.1", "Personenkraftwagen und Kombiwagen", 6, "Pkw", "Auto"),
+  eintrag("4.2.1", "Personenkraftwagen und Kombiwagen", 6, "Pkw", "Auto", "Kleinbus"),
   eintrag("4.2.2", "Motorräder, Motorroller, Fahrräder und Ähnliches", 7, "E-Bike", "Ebike", "Pedelec", "Lastenrad"),
   eintrag("4.2.3", "Lastkraftwagen, Sattelschlepper, Kipper", 9, "Lkw"),
   eintrag("4.2.4", "Traktoren und Schlepper", 12, "Bulldog"),
   eintrag("4.2.5", "Kleintraktoren", 8),
   eintrag("4.2.6", "Anhänger, Auflieger, Wechselaufbauten", 11),
-  eintrag("4.2.7", "Omnibusse", 9, "Reiseomnibusse", "Bus"),
+  eintrag("4.2.7", "Omnibusse", 9, "Reiseomnibusse"),
   eintrag("4.2.8.1", "Feuerwehrfahrzeuge", 10),
   eintrag("4.2.8.2", "Rettungsfahrzeuge und Krankentransportfahrzeuge", 6),
   eintrag("4.2.9", "Wohnmobile, Wohnwagen", 8),
@@ -113,7 +117,7 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
   eintrag("5.12", "Stauchmaschinen", 10),
   eintrag("5.13", "Stampfer und Rüttelplatten", 11),
   eintrag("5.14.1", "Sägen aller Art, stationär", 14),
-  eintrag("5.14.2", "Sägen aller Art, mobil", 8),
+  eintrag("5.14.2", "Sägen aller Art, mobil", 8, "Kettensäge", "Motorsäge"),
   eintrag("5.15.1", "Trennmaschinen, stationär", 10),
   eintrag("5.15.2", "Trennmaschinen, mobil", 7),
   eintrag("5.16", "Sandstrahlgebläse", 9),
@@ -169,7 +173,8 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
     "Laptops",
     "PC",
     "Tablet",
-    "Monitor",
+    // Zubehör nach dem BMF-Schreiben vom 22.02.2022, Rz. 2 und 3
+    ...["Monitor", "Beamer", "Lautsprecher", "Tastatur", "Maus", "Headset", "Webcam", "Plotter", "Festplatte", "Dockingstation"],
   ),
   eintrag(
     "6.14.4",
@@ -184,13 +189,14 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
     "Kameras",
     "Monitore",
     "Kassettenrecorder",
+    "Cassettenrecorder",
     "Fotogeräte",
     "Filmgeräte",
     "Videogeräte",
   ),
   eintrag("6.14.5", "Beschallungsanlagen", 9),
   eintrag("6.14.6", "Präsentationsgeräte, Datensichtgeräte", 8, "Leinwände", "Overhead-Projektoren", "Beamer"),
-  eintrag("6.14.7", "Registrierkassen", 6),
+  eintrag("6.14.7", "Registrierkassen", 6, "Kasse"),
   eintrag("6.14.8", "Schreibmaschinen", 9),
   eintrag("6.14.9.1", "Zeichengeräte, elektronisch", 8),
   eintrag("6.14.9.2", "Zeichengeräte, mechanisch", 14),
@@ -209,7 +215,7 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
   eintrag("6.19.4.1", "Teppiche, normale", 8),
   eintrag("6.19.4.2", "Teppiche, hochwertige (über 500 €/m²)", 15),
   eintrag("6.19.5", "Kunstwerke (ohne Werke anerkannter Künstler)", 15),
-  eintrag("6.19.6", "Obstwaagen, Gemüsewaagen, Fleischwaagen und Ähnliches", 11),
+  eintrag("6.19.6", "Obstwaagen, Gemüsewaagen, Fleischwaagen und Ähnliches", 11, "Waage"),
   eintrag("6.19.7", "Rohrpostanlagen", 10),
   // 7 Sonstige Anlagegüter
   eintrag("7.1", "Betonkleinmischer", 6, "Betonmischer"),
