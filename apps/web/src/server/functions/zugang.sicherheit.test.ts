@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeTestCertificate } from "../modules/mail/graph/zertifikat-testhilfe.ts";
 import { cookieOf } from "../sso-test-provider.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { mitRumpf, type ServerFn, serverFnAufrufen } from "../test-server-fn.ts";
@@ -52,6 +53,7 @@ const SMTP_WIE_GESPEICHERT = { ...SMTP, password: "" };
 const GUID = "11111111-2222-3333-4444-555555555555";
 const GRAPH = { transport: "graph", graphTenantId: GUID, graphClientId: GUID, graphAuth: "secret", graphMailbox: "", clientSecret: "eins", ...EMPFANG };
 const GRAPH_WIE_GESPEICHERT = { ...GRAPH, clientSecret: "" };
+const zertifikat = makeTestCertificate();
 
 describe.skipIf(!testDatabaseUrl)("Einladungen, Links, Tokens, Ziele und Inhaber nur mit frischer Anmeldung (Postgres)", () => {
   let sql: postgres.Sql;
@@ -188,6 +190,7 @@ describe.skipIf(!testDatabaseUrl)("Einladungen, Links, Tokens, Ziele und Inhaber
     ["SMTP: anderer IMAP-Server", "saveMail", SMTP, { ...SMTP_WIE_GESPEICHERT, imapHost: "imap.example.net" }],
     ["Wechsel zu Microsoft 365", "saveMail", SMTP, GRAPH],
     ["Microsoft 365: anderer Tenant", "saveMail", GRAPH, { ...GRAPH_WIE_GESPEICHERT, graphTenantId: "fremd.example" }],
+    ["Microsoft 365: andere Anwendungs-ID", "saveMail", GRAPH, { ...GRAPH_WIE_GESPEICHERT, graphClientId: "66666666-7777-8888-9999-000000000000" }],
     ["Microsoft 365: neues Secret", "saveMail", GRAPH, { ...GRAPH, clientSecret: "zwei" }],
     ["Microsoft 365: anderes Postfach", "saveMail", GRAPH, { ...GRAPH_WIE_GESPEICHERT, graphMailbox: "fremd@example.de" }],
     ["Microsoft 365: Absender als Postfach", "saveMail", GRAPH, { ...GRAPH_WIE_GESPEICHERT, fromAddress: "fremd@example.de" }],
@@ -220,6 +223,17 @@ describe.skipIf(!testDatabaseUrl)("Einladungen, Links, Tokens, Ziele und Inhaber
     expect((await alsErika(speichern, gespeichert)).error).toBeUndefined();
     await angemeldetVor(60);
     expect((await alsErika(fn, data)).error).toBeUndefined();
+  });
+
+  it.skipIf(!zertifikat)("Microsoft 365: neues Zertifikat nur mit frischer Anmeldung", async () => {
+    const mitZertifikat = { ...GRAPH_WIE_GESPEICHERT, graphAuth: "certificate" };
+    const fingerabdruck = async () => (await sql`select graph_thumbprint as f from mail_settings`)[0]!.f;
+    expect((await alsErika("saveMail", { ...mitZertifikat, ...zertifikat })).error).toBeUndefined();
+    const vorher = await fingerabdruck();
+    await angemeldetVor(6);
+    expect((await alsErika("saveMail", mitZertifikat)).error).toBeUndefined();
+    expect((await alsErika("saveMail", { ...mitZertifikat, ...makeTestCertificate() })).error?.message).toMatch(NEU_ANMELDEN);
+    expect(await fingerabdruck()).toBe(vorher);
   });
 
   it("Webhook pausieren geht auch mit einer alten Sitzung", async () => {
