@@ -7,7 +7,7 @@ description: >-
 
 # Exporte
 
-Unter **Einstellungen › Export** lädst du die Buchungen als DATEV-Buchungsstapel für die Steuerberatung und das Jahresarchiv als ZIP für die Aufbewahrung herunter. Die EÜR als CSV steht unter [Auswertungen](auswertungen.md#eür-als-csv).
+Unter **Einstellungen › Export** lädst du die Buchungen als DATEV-Buchungsstapel für die Steuerberatung und das Jahresarchiv als ZIP für die Aufbewahrung herunter. Die EÜR als CSV steht unter [Auswertungen](auswertungen.md#eür-als-csv), einzelne Rechnungen als ZIP lädst du über der [Rechnungsliste](rechnungen.md#rechnungsliste-und-status).
 
 ## DATEV-Export für die Steuerberatung
 

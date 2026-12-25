@@ -6,15 +6,17 @@ import { Field } from "./Field.tsx";
 /**
  * Filter über einer Liste (DESIGN.md › Filter über Listen): eine Zeile mit Suchfeld, Chips für Zustände, weiteren
  * Filtern und rechts dem Zähler. `role="search"` macht sie zum Orientierungspunkt; der Zähler ist eine Statusmeldung,
- * damit ein Screenreader nach dem Tippen hört, wie viele Einträge noch passen.
+ * damit ein Screenreader nach dem Tippen hört, wie viele Einträge noch passen. `aktion` gilt für alle gezeigten Einträge
+ * und steht neben ihrer Zahl, etwa „Als ZIP herunterladen (14)“ (`ListeAlsZip`).
  */
-export function FilterLeiste({ label, zaehler, children }: { label: string; zaehler: string; children: ReactNode }) {
+export function FilterLeiste({ label, zaehler, aktion, children }: { label: string; zaehler: string; aktion?: ReactNode; children: ReactNode }) {
   return (
     <div className="filter-leiste" role="search" aria-label={label}>
       {children}
       <p className="filter-zaehler" role="status">
         {zaehler}
       </p>
+      {aktion}
     </div>
   );
 }

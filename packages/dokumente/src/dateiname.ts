@@ -41,7 +41,7 @@ const companyPart = (company: string) =>
  * Rechtsform und Umlauten; ohne ihn endet der Name mit `stem`. Ist der ganze Name länger als MAX_BYTES, wird der
  * Betrieb gekürzt.
  */
-export function companyFilename(stem: string, company: string | null | undefined, extension: "pdf" | "xml" | "csv"): string {
+export function companyFilename(stem: string, company: string | null | undefined, extension: "pdf" | "xml" | "csv" | "zip"): string {
   const max = MAX_BYTES - byteLength(`.${extension}`);
   const start = cutToBytes(fileSafe(stem), max);
   const suffix = cutToBytes(companyPart(company ?? ""), max - byteLength(`${start}-`));

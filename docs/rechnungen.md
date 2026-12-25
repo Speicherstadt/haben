@@ -360,6 +360,13 @@ Rechts in jeder Zeile lädt **PDF herunterladen** das PDF, **Drucken** öffnet e
 
 Wähle ein Jahr, Quartal, einen Monat oder einen eigenen **Zeitraum** nach Rechnungsdatum. Bei Entwürfen zählt das eingetragene Datum. **Offen** umfasst auch teilbezahlte und überfällige Rechnungen. Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) zeigt die Auswahl **Alle Markenprofile** auf Wunsch nur die Rechnungen eines Profils; Rechnungen ohne Profil zählen zum Standardprofil, festgeschriebene eines gelöschten stehen nur unter allen. Die Zahl bei **Überfällig** berücksichtigt Zeitraum, Suche und Markenprofil. **Erledigt** zeigt bezahlte, ausgebuchte und stornierte Rechnungen. Stornorechnungen und Korrekturen siehst du nur unter **Alle**. Beim Neuladen, Zurückgehen und Teilen der Adresse bleiben die Filter erhalten. **Filter zurücksetzen** löscht auch die Suche.
 
+**Als ZIP herunterladen (14)** über der Liste packt alle Rechnungen, die der Filter gerade zeigt, etwa die eines Kunden aus einem Quartal:
+
+- je Rechnung das PDF, bei XRechnung dazu das XML, etwa `2026-04-14_RE-2026-0034-Müller-GmbH.pdf`. Gleiche Namen bekommen `-2`, `-3` angehängt.
+- `rechnungen.csv` mit Nummer, Datum, Name, Netto, Steuer, Brutto (in Euro) und dem Dateinamen. Hat eine Rechnung kein PDF, steht dort **keine Datei**, lässt es sich nicht lesen, **Datei nicht lesbar**.
+
+Entwürfe zählen nicht mit und fehlen in der ZIP. Eine ZIP fasst höchstens 500 Rechnungen; zeigt der Filter mehr, wähle einen kleineren Zeitraum. Alles eines Jahres für die Aufbewahrung enthält das [Jahresarchiv](exporte.md#jahresexport).
+
 Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen im Kassenbuch ab.
 
 | Status | Bedeutung | Darunter |
