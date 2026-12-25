@@ -542,6 +542,47 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(dialog).toBeHidden();
 });
 
+test("Nach dem Wechsel des Kontos importiert Haben, was der Dialog zeigt: ohne „Vorzeichen umkehren“ der Karte (#521)", async () => {
+  await go("/bank");
+  // Mit Haken in die Karte importiert; die Datei gehört aber zum anderen Konto und schreibt Ausgänge mit Minus
+  await page.locator('input[type=file][aria-label="Kontoauszugsdateien"]').setInputFiles([
+    {
+      name: "falsches-konto.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("Datum;Betrag;Zweck;Filiale\n22.01.2026;-20,00;Werkzeug;7\n23.01.2026;35,00;Pfand;7\n"),
+    },
+  ]);
+  await page.getByRole("button", { name: "Spalten zuordnen" }).click({ timeout: 30_000 });
+  const dialog = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  const konto = dialog.getByLabel("Konto", { exact: true });
+  const umkehren = dialog.getByLabel("Vorzeichen umkehren");
+  await konto.selectOption({ label: "Karte mit Richtung" });
+  await umkehren.check();
+  await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("falsches-konto.csv: 2 neue Umsätze für Karte mit Richtung.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  await konto.selectOption({ label: "Karte mit Richtung" });
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toBeVisible();
+  await expect(umkehren).toBeChecked();
+  await konto.selectOption({ label: "Konto ohne Format" });
+  await expect(umkehren).not.toBeChecked();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Werkzeug" })).toContainText("-20,00 €");
+  await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("falsches-konto.csv: 2 neue Umsätze für Konto ohne Format. Spaltenzuordnung für Konto ohne Format gespeichert.")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Konten" })
+    .getByRole("link", { name: /^Konto ohne Format/ })
+    .click();
+  // Erst wenn die Umsätze der Karte weg sind, gehört die Zeile zum neuen Konto
+  await expect(page.locator(".tx-row", { hasText: "Papierhaus Muster GmbH" })).toHaveCount(0);
+  await expect(page.locator(".tx-row", { hasText: "Werkzeug" })).toContainText("\u221220,00 €");
+  await expect(page.locator(".tx-row", { hasText: "Pfand" })).toContainText("35,00 €");
+  await expect(page.locator(".tx-row", { hasText: "Pfand" })).not.toContainText("\u2212");
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
   await ohneAxeVerstoesse(page, ["/bank"]);
 });

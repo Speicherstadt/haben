@@ -7,6 +7,7 @@ import {
   bankMappingProblem,
   changesDuplicateDetection,
   changesSign,
+  initialMapping,
   parseMappedStatement,
   readBankCsv,
   sameMapping,
@@ -267,6 +268,15 @@ describe("„Soll/Haben-Kennzeichen“ heißt auch das Feld im DATEV-Buchungssta
     expect(offen(file, zugeordnet)).toBeNull();
   });
 
+  it("liest eine schon gespeicherte Zuordnung mit dieser Spalte als Richtung wie bisher, ohne Hinweis", () => {
+    const file = auszug("Soll/Haben-Kennzeichen");
+    const gespeichert = zuordnung(file, { amount: 1, direction: 2 });
+    const start = initialMapping(file.records, gespeichert);
+    expect(start).toEqual({ headerRow: 0, mapping: gespeichert, saved: true });
+    expect(betraege(file, start.mapping)).toEqual([-100, 200]);
+    expect(offen(file, start.mapping)).toBeNull();
+  });
+
   it("nennt die Spalte nicht, wenn das Vorzeichen am Betrag schon dasselbe sagt", () => {
     expect(offen(auszug("Soll/Haben-Kennzeichen", "01.10.2026;-1,00;S\n02.10.2026;2,00;H\n"))).toBeNull();
     expect(offen(auszug("Soll/Haben-Kennzeichen", "01.10.2026;-1,00;S\n02.10.2026;2,00;S\n"))).toBe("Soll/Haben-Kennzeichen");
@@ -322,6 +332,9 @@ describe("„Soll/Haben-Kennzeichen“ heißt auch das Feld im DATEV-Buchungssta
   it("sieht nur Zeilen unter der Kopfzeile an", () => {
     const kopfblock = read("Konto;4711;\nUmsätze;-3,00;H\nDatum;Betrag;Soll/Haben-Kennzeichen\n01.10.2026;-1,00;S\n02.10.2026;2,00;H\n");
     expect(offen(kopfblock, suggestBankMapping(kopfblock.records, 2), 2)).toBeNull();
+    // Ein Wert nur im Kopfblock macht die leere Spalte nicht zu einer mit Angaben
+    const leer = read("Konto;4711;S\nDatum;Betrag;Soll/Haben-Kennzeichen\n01.10.2026;1,00;\n");
+    expect(offen(leer, suggestBankMapping(leer.records, 1), 1)).toBeNull();
   });
 });
 
