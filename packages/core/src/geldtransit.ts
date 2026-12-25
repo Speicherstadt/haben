@@ -13,8 +13,12 @@ import type { Cents } from "./money.ts";
  */
 const EINGANG_AUF_KARTE = /ausgleich kreditkarte|kreditkartenausgleich|zahlung\/überweisung erhalten/i;
 
-/** Text der Abbuchung auf dem Bankkonto: Er nennt die Kreditkarte oder die Kartenabrechnung */
-const ABBUCHUNG_VOM_BANKKONTO = /kreditkarte|kartenabrechnung/i;
+/**
+ * Text der Abbuchung auf dem Bankkonto: Er nennt die Kreditkarte, die Kartenabrechnung oder die Kartenmarke direkt vor
+ * „Abrechnung“ („MASTERCARD Abrechnung …“, Beispiel der Grenke Bank in #521; Visa steht im Beispiel der DKB ebenso neben
+ * der Abrechnung). Die Marke allein steht auch an Zahlungen im Laden, „Abrechnung“ allein an Strom und Gehalt.
+ */
+const ABBUCHUNG_VOM_BANKKONTO = /kreditkarte|kartenabrechnung|\b(?:mastercard|visa)[\s-]+abrechnung\b/i;
 
 /** Gegenpartei und Verwendungszweck eines Umsatzes */
 interface Umsatztext {
