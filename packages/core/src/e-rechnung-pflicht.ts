@@ -1,13 +1,14 @@
 import { leistungsdatum } from "./leistungsdatum.ts";
 import type { Cents } from "./money.ts";
-import type { VatTerritory } from "./vat-territories.ts";
+import { type VatTerritory, vatTerritory } from "./vat-territories.ts";
 
 /*
  * Kann für eine Eingangsrechnung, die keine E-Rechnung ist, eine nötig sein (#4058)? Nur für einen Hinweis: Ob der
  * Lieferant die Übergangsregel nutzen darf, weiß Haben nicht, und Buchung und Vorsteuer ändern sich nicht.
  *
  * Quellen: § 14 Abs. 2 Satz 2 Nr. 1 und § 27 Abs. 38 UStG, §§ 33 und 34a UStDV, BMF-Schreiben vom 15.10.2024 (Rn. 12 bis
- * 23, 55 bis 65) und vom 15.10.2026 (Rn. 2), Fragen und Antworten des BMF zur E-Rechnung (Fragen 4, 11 und 12b).
+ * 23, 55 bis 65) in der Fassung vom 15.10.2025, das Kleinunternehmer ausnimmt, und vom 15.10.2026 (Rn. 2), Fragen und
+ * Antworten des BMF zur E-Rechnung (Fragen 4, 11 und 12b).
  */
 
 /**
@@ -26,7 +27,7 @@ export interface EingangsrechnungOhneFormat {
   brutto: Cents | null;
   steuerAusgewiesen: boolean;
   /** `land` null: kein Kontakt gewählt */
-  lieferant: { land: string | null; vatTerritory: VatTerritory | null; ustId: string; eInvoiceExemption: EInvoiceExemption | null };
+  lieferant: { land: string | null; plz: string; vatTerritory: VatTerritory | null; ustId: string; eInvoiceExemption: EInvoiceExemption | null };
 }
 
 /** 2027 zählt die Umsatzgrenze der Übergangsregel von 800.000 €, danach bleiben nur die Ausnahmen */
@@ -36,8 +37,10 @@ export type ERechnungStufe = "umsatzgrenze" | "ausnahmen";
 const KLEINBETRAG: Cents = 25_000;
 
 /** Ansässig im Inland: laut Kontakt, ohne ihn nur dann nicht, wenn die USt-IdNr. aus einem anderen Land ist */
-function imInland({ land, vatTerritory, ustId }: EingangsrechnungOhneFormat["lieferant"]): boolean {
-  if (land !== null) return land === "DE" && vatTerritory === null;
+function imInland(lieferant: EingangsrechnungOhneFormat["lieferant"]): boolean {
+  const { land, plz, ustId } = lieferant;
+  // Helgoland und Büsingen sind kein Inland (§ 1 Abs. 2 UStG)
+  if (land !== null) return land === "DE" && vatTerritory(land, plz, lieferant.vatTerritory) === null;
   return ustId === "" || ustId.startsWith("DE");
 }
 

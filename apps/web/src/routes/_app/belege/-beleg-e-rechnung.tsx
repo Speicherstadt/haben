@@ -23,6 +23,7 @@ type Eingaben = Pick<
   | "foreign"
   | "euroGross"
   | "belegBetrag"
+  | "abrechnung"
   | "supplierContactId"
   | "supplierUstId"
 >;
@@ -37,16 +38,19 @@ export function eRechnungStufeAmBeleg(
   inland: string = land.inland,
 ): ERechnungStufe | null {
   if (inland !== "DE" || f.locked || data.eRechnung || data.dauerbeleg || data.zustand === "abgelegt" || data.zustand === "in_vorlage") return null;
+  // Maßgeblich ist der Gesamtbetrag der Rechnung (Rn. 23), bei einer Abrechnung über einen Zeitraum nicht die Differenz
+  const betrag = f.abrechnung ? f.abrechnung.kostensumme : f.belegBetrag;
   const kontakt = data.suppliers.find((s) => s.id === f.supplierContactId);
   return eRechnungHinweis({
     belegdatum: f.documentDate,
     leistungVon: f.serviceFrom || null,
     leistungBis: f.serviceTo || null,
-    brutto: f.foreign ? f.euroGross : f.belegBetrag,
+    brutto: f.foreign ? f.euroGross : betrag,
     // Bei § 13b und Erwerb rechnet Haben die Steuer selbst aus, ausgewiesen ist keine
     steuerAusgewiesen: !f.reverseCharge && f.parsed.some((p) => p.tax !== 0),
     lieferant: {
       land: kontakt?.land ?? null,
+      plz: kontakt?.plz ?? "",
       vatTerritory: kontakt?.vatTerritory ?? null,
       ustId: f.supplierUstId.trim().toUpperCase(),
       eInvoiceExemption: kontakt?.eInvoiceExemption ?? null,
@@ -54,20 +58,21 @@ export function eRechnungStufeAmBeleg(
   });
 }
 
-const AUSNAHME: Record<ERechnungStufe, string> = {
-  umsatzgrenze: "Ohne E-Rechnung geht es 2027 noch, wenn dein Lieferant 2026 höchstens 800.000\u00a0€ Umsatz hatte oder Kleinunternehmer ist.",
-  ausnahmen: "Ohne E-Rechnung geht es ab 2028 noch, wenn dein Lieferant Kleinunternehmer ist.",
+const WAS_TUN: Record<ERechnungStufe, string> = {
+  umsatzgrenze:
+    "2027 geht es noch ohne, wenn dein Lieferant 2026 höchstens 800.000\u00a0€ Umsatz hatte. Vermerke das dann am Kontakt unter „Weitere Angaben“, sonst bitte ihn um eine E-Rechnung.",
+  ausnahmen: "Bitte deinen Lieferanten um eine E-Rechnung.",
 };
 
-/** Der Hinweis über dem Formular; ohne Stufe rendert die Komponente nichts */
-export function ERechnungHinweis({ stufe }: { stufe: ERechnungStufe | null }) {
+/** Der Hinweis über dem Formular; ohne Stufe rendert die Komponente nichts. `vorsteuer`: Die Firma zieht Vorsteuer ab */
+export function ERechnungHinweis({ stufe, vorsteuer }: { stufe: ERechnungStufe | null; vorsteuer: boolean }) {
   if (!stufe) return null;
   return (
     <div className="banner" role="status">
       <Icon name="alert" />
       <span>
-        Für diese Rechnung kann eine E-Rechnung nötig sein. Fehlt sie, ist der Vorsteuerabzug unsicher. {AUSNAHME[stufe]} Vermerke das dann am Lieferanten unter
-        „Weitere Angaben“, sonst bitte ihn um eine E-Rechnung. Buchen kannst du trotzdem. <NewTabLink href={E_RECHNUNG_DOCS}>Mehr dazu</NewTabLink>
+        Für diese Rechnung kann eine E-Rechnung nötig sein.{vorsteuer && " Fehlt sie, ist der Vorsteuerabzug unsicher."} {WAS_TUN[stufe]} Buchen kannst du
+        trotzdem. <NewTabLink href={E_RECHNUNG_DOCS}>Mehr dazu</NewTabLink>
       </span>
     </div>
   );

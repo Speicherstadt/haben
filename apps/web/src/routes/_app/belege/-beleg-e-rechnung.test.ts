@@ -19,10 +19,13 @@ const eingaben = {
   foreign: false,
   euroGross: null,
   belegBetrag: 238_000,
+  abrechnung: null,
   supplierContactId: ID,
   supplierUstId: "",
 } as unknown as Eingaben;
-const lieferant = (patch: object = {}) => [{ id: ID, name: "Bürobedarf Schmidt KG", land: "DE", vatTerritory: null, eInvoiceExemption: null, ...patch }];
+const lieferant = (patch: object = {}) => [
+  { id: ID, name: "Bürobedarf Schmidt KG", land: "DE", plz: "93053", vatTerritory: null, eInvoiceExemption: null, ...patch },
+];
 const daten = { eRechnung: false, zustand: "pruefen", suppliers: lieferant(), dauerbeleg: null } as unknown as Daten;
 const stufe = (f: object = {}, d: object = {}, inland = "DE") => eRechnungStufeAmBeleg({ ...eingaben, ...f }, { ...daten, ...d }, inland);
 
@@ -39,6 +42,12 @@ describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
   it("rechnet Fremdwährung in Euro", () => {
     expect(stufe({ foreign: true, belegBetrag: 26_000, euroGross: 24_000 })).toBeNull();
     expect(stufe({ foreign: true, belegBetrag: 24_000, euroGross: 26_000 })).toBe("umsatzgrenze");
+  });
+
+  it("misst eine Abrechnung über einen Zeitraum an den Kosten, nicht an der Nachzahlung oder dem Guthaben", () => {
+    expect(stufe({ belegBetrag: 10_000, abrechnung: { kostensumme: 120_000 } })).toBe("umsatzgrenze");
+    expect(stufe({ belegBetrag: -10_000, abrechnung: { kostensumme: 120_000 } })).toBe("umsatzgrenze");
+    expect(stufe({ belegBetrag: 10_000, abrechnung: { kostensumme: 25_000 } })).toBeNull();
   });
 
   it("schweigt ohne ausgewiesene Steuer, auch wenn Haben sie bei § 13b selbst rechnet", () => {
@@ -68,11 +77,15 @@ describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
   });
 
   it("nennt 2027 die Umsatzgrenze, ab 2028 nicht mehr, und beides nur als Möglichkeit", () => {
-    const text = (s: "umsatzgrenze" | "ausnahmen" | null) => renderToStaticMarkup(createElement(ERechnungHinweis, { stufe: s }));
+    const text = (s: "umsatzgrenze" | "ausnahmen" | null, vorsteuer = true) => renderToStaticMarkup(createElement(ERechnungHinweis, { stufe: s, vorsteuer }));
     expect(text(null)).toBe("");
     expect(text("umsatzgrenze")).toContain("kann eine E-Rechnung nötig sein");
     expect(text("umsatzgrenze")).toContain("800.000\u00a0€");
     expect(text("ausnahmen")).toContain("kann eine E-Rechnung nötig sein");
     expect(text("ausnahmen")).not.toContain("800.000\u00a0€");
+    // Ein Kleinunternehmer weist keine Steuer aus, an diesen Belegen ist er keine Erklärung (§ 34a UStDV)
+    expect(text("ausnahmen")).not.toContain("Kleinunternehmer");
+    expect(text("ausnahmen")).toContain("Vorsteuerabzug");
+    expect(text("ausnahmen", false)).not.toContain("Vorsteuer");
   });
 });

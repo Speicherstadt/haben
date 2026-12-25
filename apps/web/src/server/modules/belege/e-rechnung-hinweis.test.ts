@@ -2,7 +2,7 @@ import { computeInvoiceTotals } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { istERechnung } from "./auslesung-merker.ts";
+import { dateiIstERechnung, istERechnung } from "./auslesung-merker.ts";
 import { mitKontierung } from "./test-kontierung.ts";
 
 /*
@@ -98,6 +98,15 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
         expect(document).toMatchObject({ extractedBy: "ki", invoiceNumber: nummer });
         expect(istERechnung(document)).toBe(true);
       }
+      // Storniert und neu erfasst: dieselbe Datei
+      const { cancelDocument, reenterDocument } = await import("./cancellation.ts");
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-04-01T10:00:00Z") });
+      await documents.bookDocument(actor, id);
+      await cancelDocument(actor, id, { reason: "Falsche Kategorie" }, "2027-04-01");
+      const neu = await reenterDocument(actor, id);
+      const { document } = (await documents.getDocument(neu))!;
+      expect(document.extraction).toBeNull();
+      expect(await dateiIstERechnung(document)).toBe(true);
     } finally {
       ai.enabled = false;
     }

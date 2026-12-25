@@ -1,4 +1,5 @@
-import type { schema } from "../../db/index.ts";
+import { and, eq, ne } from "drizzle-orm";
+import { db, schema } from "../../db/index.ts";
 
 /** Schlüssel in `documents.extraction` für den Zeitpunkt der Auslesung (ISO 8601); ältere Auslesungen haben ihn nicht */
 export const EXTRACTED_AT = "extractedAt";
@@ -15,4 +16,18 @@ export const E_RECHNUNG = "eRechnung";
 /** Hat Haben die Datei als E-Rechnung erkannt? Eine XML-Datei zählt auch dann, wenn sie sich nicht lesen ließ */
 export function istERechnung(doc: Pick<typeof schema.documents.$inferSelect, "extractedBy" | "mimeType" | "extraction">): boolean {
   return doc.extractedBy === "zugferd" || doc.extractedBy === "xrechnung" || doc.mimeType === "application/xml" || doc.extraction?.[E_RECHNUNG] === true;
+}
+
+/**
+ * Wie istERechnung, nach „Neu erfassen“ auch über den stornierten Beleg mit derselben Datei. Die Neuerfassung bekommt den
+ * Merker nicht selbst: Mit gesetzter `extraction` gälte sie als neu ausgelesen (ki-iban-abgleich.ts).
+ */
+export async function dateiIstERechnung(doc: Pick<typeof schema.documents.$inferSelect, "id" | "sha256" | "extractedBy" | "mimeType" | "extraction">) {
+  if (istERechnung(doc)) return true;
+  const { id, extractedBy, mimeType, extraction, sha256 } = schema.documents;
+  const gleiche = await db
+    .select({ extractedBy, mimeType, extraction })
+    .from(schema.documents)
+    .where(and(eq(sha256, doc.sha256), ne(id, doc.id)));
+  return gleiche.some(istERechnung);
 }

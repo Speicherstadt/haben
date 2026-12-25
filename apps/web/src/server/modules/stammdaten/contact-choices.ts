@@ -66,7 +66,7 @@ export async function listContactChoices(role: ContactRole): Promise<ContactChoi
 
 /** Lieferanten zur Auswahl am Beleg, dazu Ansässigkeit und Vermerk für den Hinweis zur E-Rechnung (#4058) */
 export async function listSupplierChoicesWithEInvoice() {
-  return choices("lieferant", (c) => ({ land: c.land, vatTerritory: c.vatTerritory, eInvoiceExemption: c.eInvoiceExemption }));
+  return choices("lieferant", (c) => ({ land: c.land, plz: c.plz, vatTerritory: c.vatTerritory, eInvoiceExemption: c.eInvoiceExemption }));
 }
 
 /**

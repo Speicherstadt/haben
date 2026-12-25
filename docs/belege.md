@@ -245,7 +245,7 @@ Am offenen Beleg steht deshalb der Hinweis „Für diese Rechnung kann eine E-Re
 - Haben hat in der Datei keine E-Rechnung erkannt,
 - Belegdatum und Leistung liegen ab dem 1.1.2027,
 - der Lieferant sitzt in Deutschland (ohne gewählten Kontakt zählt die USt-IdNr.),
-- die Rechnung weist Umsatzsteuer aus und beträgt mehr als 250 € brutto,
+- die Rechnung weist Umsatzsteuer aus und beträgt mehr als 250 € brutto (bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) zählen die Kosten, nicht die Differenz),
 - am Lieferanten ist nichts anderes vermerkt.
 
 Speichern, Buchen, Vorsteuer und Voranmeldung ändern sich nicht. Darf der Lieferant ohne E-Rechnung abrechnen, vermerke es am Kontakt unter **Weitere Angaben › E-Rechnung von diesem Lieferanten**:
@@ -255,9 +255,11 @@ Speichern, Buchen, Vorsteuer und Voranmeldung ändern sich nicht. Darf der Liefe
 | darf 2027 noch sonstige Rechnungen schicken | an Belegen mit Datum bis 31.12.2027 |
 | Kleinunternehmer | an allen Belegen ([§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html)) |
 
-Sonst bitte ihn um eine E-Rechnung: Bezieht sie sich eindeutig auf die erste Rechnung, wirkt die Berichtigung zurück. Das Finanzamt beanstandet den Vorsteuerabzug auch nicht, wenn du nach dem, was du weißt, von der Übergangsregel ausgehen durftest ([Fragen und Antworten des BMF](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), Frage 12b). Stimm dich im Zweifel mit deiner Steuerberatung ab.
+Ein Kleinunternehmer weist keine Umsatzsteuer aus; steht sie trotzdem auf seiner Rechnung, ist sie [keine Vorsteuer](#beträge). Frag ihn dann, ob er noch Kleinunternehmer ist.
 
-Einige Ausnahmen erkennt Haben nicht, der Hinweis steht dann zu Unrecht da: Fahrausweise, Bescheide über öffentliche Abgaben (bis 30.6.2030) und vereinbarte EDI-Verfahren (bis Ende 2027). Umgekehrt fehlt er an Belegen aus einem [Dauerbeleg](#dauerbelege) und bei Leistungen bis Ende 2026, für die die Rechnung erst nach dem 30.6.2027 kommt.
+Sonst bitte ihn um eine E-Rechnung: Bezieht sie sich eindeutig auf die erste Rechnung, wirkt die Berichtigung zurück. Ohne sie kann der Abzug möglich bleiben, wenn sich die Voraussetzungen aus der vorhandenen Rechnung und weiteren Unterlagen sicher nachweisen lassen. Das Finanzamt beanstandet den Vorsteuerabzug auch nicht, wenn du nach dem, was du weißt, von der Übergangsregel ausgehen durftest ([Fragen und Antworten des BMF](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), Frage 12b). Stimm dich im Zweifel mit deiner Steuerberatung ab.
+
+Einige Ausnahmen erkennt Haben nicht, der Hinweis steht dann zu Unrecht da: Fahrausweise, Bescheide über öffentliche Abgaben (bis 30.6.2030) und vereinbarte EDI-Verfahren (bis Ende 2027). Umgekehrt fehlt er an Belegen aus einem [Dauerbeleg](#dauerbelege) und bei Leistungen bis Ende 2026, für die die Rechnung erst nach dem 30.6.2027 kommt. Auch ein altes oder unvollständiges ZUGFeRD-Format (1.0, MINIMUM, BASIC WL) zählt hier als E-Rechnung, obwohl es keine im Sinne des Gesetzes ist.
 
 ## KI-Auslesung
 

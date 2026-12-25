@@ -8,7 +8,7 @@ const beleg: EingangsrechnungOhneFormat = {
   leistungBis: null,
   brutto: 238_000,
   steuerAusgewiesen: true,
-  lieferant: { land: "DE", vatTerritory: null, ustId: "", eInvoiceExemption: null },
+  lieferant: { land: "DE", plz: "93053", vatTerritory: null, ustId: "", eInvoiceExemption: null },
 };
 const lieferant = (patch: Partial<EingangsrechnungOhneFormat["lieferant"]>) => ({ ...beleg, lieferant: { ...beleg.lieferant, ...patch } });
 
@@ -53,6 +53,9 @@ describe("Kann für eine Eingangsrechnung eine E-Rechnung nötig sein? (§ 14 Ab
     expect(eRechnungHinweis(lieferant({ land: "AT" }))).toBeNull();
     // Helgoland und Büsingen sind kein Inland (§ 1 Abs. 2 UStG)
     expect(eRechnungHinweis(lieferant({ vatTerritory: "helgoland" }))).toBeNull();
+    // Auch ohne bestätigtes Gebiet, an der PLZ
+    expect(eRechnungHinweis(lieferant({ plz: "27498" }))).toBeNull();
+    expect(eRechnungHinweis(lieferant({ plz: "78266" }))).toBeNull();
     expect(eRechnungHinweis(lieferant({ land: null, ustId: "ATU12345678" }))).toBeNull();
     expect(eRechnungHinweis(lieferant({ land: null, ustId: "DE123456789" }))).toBe("umsatzgrenze");
     expect(eRechnungHinweis(lieferant({ land: null }))).toBe("umsatzgrenze");
