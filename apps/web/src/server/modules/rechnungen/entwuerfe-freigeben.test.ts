@@ -337,7 +337,8 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
 
     it("ein unerwarteter Fehler bei einem Entwurf verwirft das Ergebnis der übrigen nicht", async () => {
       const id = await entwurf("1");
-      const [{ version } = { version: "" }] = await pruefe([id]);
+      const [{ version } = { version: "" }, kaputt] = await pruefe([id, "keine-uuid"]);
+      expect(kaputt).toEqual({ id: "keine-uuid", version: "", grund: expect.stringMatching(/Fehler/), mailGrund: null });
       const optionen = { ...LAUF, senden: false, umsatzStand: kleinunternehmerStand };
       const ergebnis = await freigabe.gibEntwuerfeFrei(
         actor,

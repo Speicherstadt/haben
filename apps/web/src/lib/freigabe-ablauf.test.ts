@@ -86,17 +86,32 @@ describe("E-Mails nachsenden", () => {
   });
 });
 
+describe("Abbruch beim Nachsenden", () => {
+  it("ist kein Erfolg, auch wenn bis dahin jede E-Mail hinausging", async () => {
+    const aufruf = async ({ ids }: { ids: string[] }) => {
+      if (ids[0] === "5") throw new Error("Failed to fetch");
+      return ids.map((id) => fertig(id, { versand: { status: "schon_gesendet" } as Freigabe["versand"] }));
+    };
+    const ergebnis = await nachsenden({ lauf: LAUF, ids: ["0", "1", "2", "3", "4", "5"], aufruf, steuerung: steuerung() });
+    expect(ergebnis.gelungen).toBe(false);
+    expect(ergebnis.meldung).toContain("Bestätigt ist bis dahin: 5 von 6 per E-Mail gesendet.");
+  });
+});
+
 describe("Neu laden nach einem Ablauf", () => {
   it("lädt neu und lässt die Meldung, wie sie ist", async () => {
     const laden = vi.fn(async () => {});
-    expect(await neuLaden("3 Rechnungen festgeschrieben.", async () => ({}), laden)).toBe("3 Rechnungen festgeschrieben.");
+    expect(await neuLaden("3 Rechnungen festgeschrieben.", async () => ({}), laden)).toEqual({ geladen: true, meldung: "3 Rechnungen festgeschrieben." });
     expect(laden).toHaveBeenCalledTimes(1);
   });
 
   it("lässt die Seite ohne Verbindung stehen: Die Fehlerseite ersetzte sonst die Meldung, was schon festgeschrieben ist", async () => {
     const laden = vi.fn(async () => {});
     const abgerissen = async () => Promise.reject(new Error("Failed to fetch"));
-    expect(await neuLaden("Abgebrochen: Grund.", abgerissen, laden)).toBe("Abgebrochen: Grund. Lade die Seite neu, sobald die Verbindung wieder steht.");
+    expect(await neuLaden("Abgebrochen: Grund.", abgerissen, laden)).toEqual({
+      geladen: false,
+      meldung: "Abgebrochen: Grund. Die Angaben unten ließen sich nicht neu laden. Lade die Seite neu, sobald die Verbindung wieder steht.",
+    });
     expect(laden).not.toHaveBeenCalled();
   });
 });
