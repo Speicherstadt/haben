@@ -15,7 +15,7 @@ const PLATZ = <span className="btn-icon" aria-hidden="true" />;
 
 /** Die Arten für eine Zeile: Was schon eine andere hat, steht gesperrt am Ende */
 export function artenZurWahl(eigene: ReferenzFeld, benutzt: readonly ReferenzFeld[]): SelectOption[] {
-  const option = ({ feld, titel, bt, hinweis }: ReferenzArt): SelectOption => ({ value: feld, label: titel, description: `${hinweis} (${bt})` });
+  const option = ({ feld, titel, bt, hinweis }: ReferenzArt): SelectOption => ({ value: feld, label: titel, description: `${bt} · ${hinweis}` });
   const vergeben = ({ feld }: ReferenzArt) => feld !== eigene && benutzt.includes(feld);
   return [
     ...REFERENZ_ARTEN.filter((art) => !vergeben(art)).map(option),

@@ -61,7 +61,7 @@ describe("Knöpfe und Felder der Zeilen", () => {
     const wahl = artenZurWahl("projectReference", ["contractReference", "projectReference"]);
     expect(wahl.map((art) => art.value).slice(0, 2)).toEqual(["buyerOrderReference", "projectReference"]);
     expect(wahl.filter((art) => art.disabledReason)).toEqual([wahl.at(-1)]);
-    expect(wahl.at(-1)).toMatchObject({ value: "contractReference", description: expect.stringMatching(/Vertrag.*\(BT-12\)$/) });
+    expect(wahl.at(-1)).toMatchObject({ value: "contractReference", description: expect.stringMatching(/^BT-12 · .*Vertrag/) });
   });
 
   it("nur am Abrechnungsobjekt steht das Kennungsschema, ein unbekannter Code mit seinem Kürzel", () => {
