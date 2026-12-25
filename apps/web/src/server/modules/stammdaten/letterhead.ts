@@ -39,10 +39,6 @@ async function footerIssues(tx: Db | Tx, design: LetterheadDesign): Promise<stri
 }
 
 /**
- * Ein Wechsel des Layouts oder der Fassung, der die Pflichtangaben erst zur eigenen Spalte macht, prüft die Fußzeile
- * wie ein Speichern; sonst stünden neben 4 eigenen Spalten 5 auf dem Blatt (#1651)
- */
-/**
  * Wer die Fußzeile prüft und danach schreibt, nimmt zuerst diese Sperre: Sonst lesen zwei gleichzeitige Änderungen denselben
  * Stand, jede geht für sich, und zusammengeführt stünden 5 Spalten auf dem Blatt
  */
@@ -50,6 +46,10 @@ export async function lockFooter(tx: Tx): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.fusszeile'))`);
 }
 
+/**
+ * Ein Wechsel des Layouts oder der Fassung, der die Pflichtangaben erst zur eigenen Spalte macht, prüft die Fußzeile
+ * wie ein Speichern; sonst stünden neben 4 eigenen Spalten 5 auf dem Blatt (#1651)
+ */
 export async function checkLayoutSwitch(tx: Db | Tx, current: LetterheadDesign, next: LetterheadDesign): Promise<void> {
   if (!legalAsColumn(next) || legalAsColumn(current)) return;
   const issues = await footerIssues(tx, next);

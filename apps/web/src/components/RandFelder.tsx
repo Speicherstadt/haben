@@ -56,7 +56,13 @@ export function RandFelder({
     <div className="rand-felder">
       <div className="rand-felder-paar">
         {FELDER.map(({ seite, key, label }) => (
-          <Field key={key} label={label} hint={`Leer: ${LAYOUT_RAENDER[seite]}`} error={error(seite)} describedBy={layoutHintId("backgroundMargins", hint)}>
+          <Field
+            key={key}
+            label={label}
+            hint={`Leer gelten ${LAYOUT_RAENDER[seite]} mm`}
+            error={error(seite)}
+            describedBy={layoutHintId("backgroundMargins", hint)}
+          >
             {(control) => (
               <input
                 {...control}

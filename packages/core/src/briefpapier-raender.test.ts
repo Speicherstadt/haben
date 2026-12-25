@@ -43,7 +43,14 @@ describe("Ränder neben dem Briefpapier (#665)", () => {
     expect(gueltig(wahl(null, 55))).toBe(true);
     expect(gueltig({ backgroundMarginRight: 55.5 })).toBe(false);
     expect(gueltig({ backgroundMarginRight: "55" })).toBe(false);
-    expect(gueltig({ backgroundMarginRight: 211 })).toBe(false);
+    expect(gueltig({ backgroundMarginRight: -1 })).toBe(false);
+    expect(gueltig({ backgroundMarginRight: 1000 })).toBe(false);
+  });
+
+  it("breiter als das Blatt: Die Eingabe nimmt es beim Tippen an, gespeichert wird es nicht", () => {
+    expect(letterheadDesignInputSchema.safeParse(wahl(null, 211)).success).toBe(true);
+    expect(raenderFehler(wahl(null, 211)).rechts).toContain("höchstens 60 mm");
+    expect(briefpapierRaender(wahl(null, 211))).toBeNull();
   });
 
   it("nennt die Belegarten, deren Layout die Angaben in eine Randspalte setzt", () => {

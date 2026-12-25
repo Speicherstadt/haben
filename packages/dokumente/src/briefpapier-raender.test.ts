@@ -1,7 +1,6 @@
 import {
   DEFAULT_OPTIONS,
   EINGEBAUTE_LAYOUTS,
-  type InvoiceLanguage,
   layoutVarianten,
   type LetterheadOptions,
   orderRateAmounts,
@@ -15,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { dunningPdfData } from "./dunning.ts";
+import type { Language } from "./i18n.ts";
 import { BEISPIEL_PNG, musterMahnung, musterRechnung } from "./layout-beispiele.ts";
 import { confirmationPdfData, deliveryNotePdfData } from "./order.ts";
 import { pdfData, renderJob, templateInputs } from "./pdf.ts";
@@ -99,7 +99,7 @@ const briefkopf = (options: Partial<LetterheadOptions>, layout?: Letterhead["lay
 });
 
 /** Voller Beleg: Rabatte, Artikelnummern, langer Text, hoher Betrag, GiroCode, Pflichtangaben der GmbH und zwei Seiten */
-function volleRechnung(lh: Letterhead, language: InvoiceLanguage = "de") {
+function volleRechnung(lh: Letterhead, language: Language = "de") {
   const positionen = Array.from({ length: 4 }, () => discountLines).flat();
   const doc = sampleDocument({ lines: [...positionen, { ...discountLines[0]!, unitPrice: 1_234_567 }], discount: { kind: "prozent", value: 500 } });
   const lines = doc.lines.map((line, i) => ({

@@ -16,6 +16,7 @@ const RAND_MIN = 10;
 /** So breit wie der Brief neben der Randspalte von Elegant und Atelier; schmaler blieben neben Menge und Beträgen keine lesbaren Zeilen */
 const INHALT_MIN = 125;
 const RAENDER_MAX = BLATTBREITE - INHALT_MIN;
+const RAND_MAX = RAENDER_MAX - RAND_MIN;
 
 export interface BriefpapierRaender {
   links: number;
@@ -31,10 +32,16 @@ const zuBreit = (seite: string, hoechstens: number) =>
 /** Warum sich die Ränder nicht verwenden lassen, je Seite; null = in Ordnung. Reicht die Breite nicht, meldet es der größere Rand */
 export function raenderFehler(wahl: RandWahl): { links: string | null; rechts: string | null } {
   const { links, rechts } = mitVorgaben(wahl);
-  const einzeln = (rand: number, seite: string) => (rand < RAND_MIN ? zuKlein : rand > RAENDER_MAX - RAND_MIN ? zuBreit(seite, RAENDER_MAX - RAND_MIN) : null);
-  const fehler = { links: einzeln(links, "Links"), rechts: einzeln(rechts, "Rechts") };
+  const fehler = { links: einzelnerFehler("Links", links, rechts), rechts: einzelnerFehler("Rechts", rechts, links) };
   if (fehler.links || fehler.rechts || links + rechts <= RAENDER_MAX) return fehler;
   return links > rechts ? { links: zuBreit("Links", RAENDER_MAX - rechts), rechts: null } : { links: null, rechts: zuBreit("Rechts", RAENDER_MAX - links) };
+}
+
+/** Was ein Rand für sich nicht darf; die Meldung nennt, was neben dem anderen geht, solange der selbst zulässig ist */
+function einzelnerFehler(seite: string, rand: number, anderer: number): string | null {
+  if (rand < RAND_MIN) return zuKlein;
+  if (rand <= RAND_MAX) return null;
+  return zuBreit(seite, anderer >= RAND_MIN && anderer <= RAND_MAX ? RAENDER_MAX - anderer : RAND_MAX);
 }
 
 const mitVorgaben = (wahl: RandWahl): BriefpapierRaender => ({
