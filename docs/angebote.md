@@ -220,15 +220,22 @@ Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auft
 
 1. Wähle den **Kunden** und hake die Lieferscheine an, höchstens 50. An einem Lieferschein öffnet **Rechnung erstellen** denselben Dialog, mit ihm als Auswahl.
 2. **Rechnungsentwurf anlegen** übernimmt Mengen und Texte aus den Lieferscheinen und Preis, Rabatt und Steuersatz aus der Auftragsbestätigung. Ohne Bestätigung kommen Preis, Steuersatz und Kundenrabatt aus dem Artikel mit derselben Nummer und Einheit. Passt keiner eindeutig oder lautet die Rechnung nicht auf Euro, stehen 0,00 € und, bei regulärer Umsatzsteuer, 19 % da; prüfe beides.
-3. Prüfe den Entwurf und schreib ihn fest. Zahlungskonto und Ansprechpartner kommen aus dem Angebot, wenn sie für alle gewählten Lieferscheine gelten, sonst vom Kunden. Der Leistungszeitraum reicht vom ersten bis zum letzten Lieferdatum. Bei Soll-Versteuerung zählt die ganze Rechnung im Monat des letzten Tags; rechne Lieferungen aus mehreren Monaten dann [je Monat](umsatzsteuer.md#leistungstag-bei-soll-versteuerung) ab.
+3. Prüfe den Entwurf und schreib ihn fest. Zahlungskonto und Ansprechpartner kommen aus dem Angebot, wenn sie für alle gewählten Lieferscheine gelten, sonst vom Kunden. Der Leistungszeitraum reicht vom ersten bis zum letzten Lieferdatum.
 
 - **Auf der Rechnung** steht unter jeder Position ihr Lieferschein mit Nummer und Lieferdatum, im PDF und in der E-Rechnung (Beschreibung der Position, BT-154). Das Feld [Lieferscheinnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein) nimmt nur eine Nummer auf und bleibt bei mehreren leer; Bestell- und Auftragsnummer stehen nur da, wenn sie für alle gelten.
 - **Zur Wahl** stehen festgeschriebene Lieferscheine an Kunden aus den Kontakten, die weder storniert noch ersetzt sind und noch auf keiner Rechnung stehen, auch auf keinem Entwurf. Einer aus einer Rechnung gehört schon zu ihr. Ist die Menge schon über die Auftragsbestätigung oder ihr Angebot berechnet, fehlt er ebenfalls.
 - **Einmal abgerechnet** lässt sich ein Lieferschein weder noch einmal berechnen noch stornieren oder korrigieren. Er ist wieder frei, wenn du den Entwurf löschst, alle seine Positionen herausnimmst (passe dann auch Fußtext und Leistungszeitraum an) oder die Rechnung stornierst.
-- **Lieferschein falsch, Rechnung schon festgeschrieben:** Storniere die Rechnung, korrigiere den Lieferschein und rechne den neuen ab. **Ersatzrechnung erstellen** geht dann nicht, weil der alte Lieferschein nicht mehr gilt. Es geht auch nicht, wenn du die Lieferung nach dem Storno schon über die Auftragsbestätigung neu berechnet hast; einen offenen Rest rechnest du dort ab.
+- **Lieferschein falsch, Rechnung schon festgeschrieben:** Storniere die Rechnung, korrigiere den Lieferschein und rechne den neuen ab. **Ersatzrechnung erstellen** geht dann nicht, weil der alte Lieferschein nicht mehr gilt. Es geht auch nicht, wenn du die Lieferung nach dem Storno schon über die Auftragsbestätigung neu berechnet hast, ebenso umgekehrt für eine stornierte Rechnung zur Auftragsbestätigung, deren Lieferung inzwischen aus einem Lieferschein berechnet ist; einen offenen Rest rechnest du an der Auftragsbestätigung ab.
 - Nennt eine Rechnung an denselben Kunden die Nummer nur im Feld Lieferscheinnummer, von Hand oder über die API, fehlt der Lieferschein in der Auswahl; stornieren und korrigieren lässt er sich weiter. Ob eine dort eingetragene Nummer stimmt oder schon abgerechnet ist, prüft Haben nicht.
-- **Getrennt abrechnen** musst du, wenn sich Währung, Preisart, Umsatzsteuer, Sprache oder Gesamtrabatt der Bestätigungen unterscheiden, und Bestätigungen mit Gesamtrabatt getrennt von Lieferscheinen ohne Bestätigung. Bei festem Gesamtrabatt, oder wenn ein Lieferschein eine Position mit festem Rabattbetrag nicht mit der ganzen Menge enthält, geht es nur [an der Bestätigung](#rechnungen-zur-auftragsbestätigung).
+- Bei festem Gesamtrabatt, oder wenn ein Lieferschein eine Position mit festem Rabattbetrag nicht mit der ganzen Menge enthält, geht es nur [an der Bestätigung](#rechnungen-zur-auftragsbestätigung).
 - An der Auftragsbestätigung zählen die Mengen als berechnet. Die Lieferscheine selbst bleiben unverändert.
+
+**Getrennt abrechnen** musst du Lieferscheine
+
+- deren Bestätigungen sich in Währung, Preisart, Umsatzsteuer, Sprache oder Gesamtrabatt unterscheiden;
+- ohne Bestätigung neben einer mit Gesamtrabatt oder mit einer anderen Umsatzsteuer, als beim Kunden [vorgegeben](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden) ist;
+- mit verschiedenen [Markenprofilen](beleggestaltung.md#markenprofile);
+- bei [Soll-Versteuerung](umsatzsteuer.md#leistungstag-bei-soll-versteuerung) aus verschiedenen [Voranmeldungszeiträumen](umsatzsteuer.md#voranmeldungszeitraum), ohne Voranmeldung aus verschiedenen Jahren: Die Steuer entsteht mit Ablauf des Zeitraums, in dem du lieferst ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Als Kleinunternehmer entfällt das.
 
 ### Rechnungen zur Auftragsbestätigung
 

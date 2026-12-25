@@ -1,9 +1,6 @@
 /** So viele Lieferscheine nimmt eine Rechnung auf (#3546): Ihre Nummern passen in den Fußtext, die Auswahl bleibt überschaubar */
 export const LIEFERSCHEINE_JE_RECHNUNG = 50;
 
-/** Liegen die Lieferdaten in mehreren Monaten? Bei Soll-Versteuerung zählt die ganze Rechnung im letzten */
-export const mehrereMonate = (notes: readonly { deliveryDate: string }[]) => new Set(notes.map((note) => note.deliveryDate.slice(0, 7))).size > 1;
-
 /** Warum aus der Auswahl kein Entwurf wird, sonst null */
 export function auswahlFehler(anzahl: number): string | null {
   if (anzahl === 0) return "Wähle mindestens einen Lieferschein.";

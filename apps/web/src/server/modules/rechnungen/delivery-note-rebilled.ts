@@ -4,7 +4,7 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoicedByPosition } from "./confirmation-invoiced.ts";
 import { noteIdsOf } from "./delivery-note-billed.ts";
 import { deliveredByConfirmation } from "./delivery-notes.ts";
-import { billedDuring } from "./predecessors.ts";
+import { billedDuring, momentOf } from "./predecessors.ts";
 
 /*
  * Lieferscheine, deren Rechnung storniert ist und deren Lieferung seitdem über die Auftragsbestätigung neu berechnet wurde
@@ -20,9 +20,8 @@ async function lastBilled(q: Db | Tx, noteIds: string[]): Promise<{ from: number
   const l = schema.invoiceLines;
   const inv = schema.invoices;
   const storno = alias(inv, "storno");
-  const ms = (column: typeof inv.createdAt | typeof storno.createdAt) => sql<number>`floor(extract(epoch from ${column}) * 1000)::float8`;
   const rows = await q
-    .selectDistinctOn([l.deliveryNoteId], { from: ms(inv.createdAt), to: ms(storno.createdAt) })
+    .selectDistinctOn([l.deliveryNoteId], { from: momentOf(sql`${inv.createdAt}`), to: momentOf(sql`${storno.createdAt}`) })
     .from(l)
     .innerJoin(inv, eq(inv.id, l.invoiceId))
     .innerJoin(storno, eq(storno.correctsId, inv.id))
@@ -32,7 +31,7 @@ async function lastBilled(q: Db | Tx, noteIds: string[]): Promise<{ from: number
 }
 
 /** Rechnungen, die (oder deren Vorgänger) neben der stornierten galten: Sie stehen für andere Lieferungen */
-async function billedAlongside(q: Db | Tx, invoiceIds: string[], period: { from: number; to: number }): Promise<Set<string>> {
+export async function billedAlongside(q: Db | Tx, invoiceIds: string[], period: { from: number; to: number }): Promise<Set<string>> {
   if (invoiceIds.length === 0) return new Set();
   const inv = schema.invoices;
   const rows = await q

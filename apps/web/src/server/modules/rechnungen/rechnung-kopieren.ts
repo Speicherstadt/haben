@@ -38,8 +38,8 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
       ? { lines: vorlage.lines.map((line) => ({ ...line, deliveryNoteId: null })), despatchAdviceReference: "" }
       : {};
   return withActor(actor, async (tx) => {
-    // Vor den Lieferscheinen: Sonst berechnete die Bestätigung dieselbe Lieferung gleichzeitig
-    if (replacement && lines.some((line) => line.deliveryNoteId)) await lockConfirmationBilling(tx);
+    // Sonst berechnete die Bestätigung oder ein Lieferschein dieselbe Lieferung gleichzeitig
+    if (replacement && (invoice.orderConfirmationId || lines.some((line) => line.deliveryNoteId))) await lockConfirmationBilling(tx);
     await assertCustomer(tx, invoice.contactId);
     const personActive = (await contactPersonProblem(tx, invoice.contactId, invoice.contactPersonId)) === null;
     const input = draftSchema.parse({

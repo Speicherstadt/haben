@@ -1,4 +1,4 @@
-import { convertPrice, formatQuantity, kontaktSteuerFelder, mitFestemSatz, parseDiscount, type UnitLabel, zahlungsVorgabe } from "@haben/core";
+import { convertPrice, formatQuantity, kontaktSteuerFelder, mitFestemSatz, parseDiscount, section4Note, type UnitLabel, zahlungsVorgabe } from "@haben/core";
 import { type InvoiceFormat, texts } from "@haben/dokumente";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { articleDiscount } from "../../../lib/editor-lines.ts";
@@ -7,12 +7,13 @@ import { vorgewaehlterAnsprechpartner } from "../../../lib/invoice.ts";
 import { LIEFERSCHEINE_JE_RECHNUNG } from "../../../lib/lieferscheine-abrechnen.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
-import { contactPersonProblem, loadCompany, standardTexte } from "../stammdaten/index.ts";
+import { contactPersonProblem, loadCompany, markenprofilFuerBeleg, standardTexte } from "../stammdaten/index.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import { quoteBilledProblem } from "./confirmation-invoice.ts";
 import { overlappingConfirmations } from "./confirmation-selection.ts";
 import { type BillingNote, billingProblems, notesById } from "./delivery-note-billable.ts";
+import { assertSamePeriod } from "./delivery-note-periods.ts";
 import { lockConfirmationBilling, lockDeliveryNotes } from "./delivery-note-billed.ts";
 import type { DraftInput, LineInput } from "./draft-schema.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -78,6 +79,17 @@ async function agreedOf(tx: Tx, quotes: (Quote | undefined)[], hasFree: boolean,
   };
 }
 
+/** Steuerfelder eines Lieferscheins ohne Bestätigung, wie an einer neuen Rechnung an diesen Kunden */
+const freeTax = (contact: Contact, company: { kleinunternehmer: boolean }): Pick<Terms, "taxTreatment" | "taxDetails" | "exemptionReason"> => ({
+  taxTreatment: company.kleinunternehmer ? "kleinunternehmer" : "regulaer",
+  taxDetails: null,
+  exemptionReason: "",
+  ...kontaktSteuerFelder(contact, company.kleinunternehmer),
+});
+
+/** Behandlung und Vorschrift nach § 4 UStG; der übrige Text des Hinweises ändert die Steuer nicht */
+const taxKey = (tax: Pick<Terms, "taxTreatment" | "taxDetails">) => `${tax.taxTreatment} ${section4Note(tax.taxDetails?.exemption) ?? ""}`;
+
 function termsOf(
   confirmations: Confirmation[],
   quotes: (Quote | undefined)[],
@@ -87,10 +99,7 @@ function termsOf(
 ): Terms {
   if (confirmations.length === 0) {
     return {
-      taxTreatment: company.kleinunternehmer ? "kleinunternehmer" : "regulaer",
-      taxDetails: null,
-      exemptionReason: "",
-      ...kontaktSteuerFelder(contact, company.kleinunternehmer),
+      ...freeTax(contact, company),
       priceMode: "netto",
       language: contact.language,
       currency: "EUR",
@@ -125,6 +134,11 @@ function termsOf(
   // Ein Gesamtrabatt minderte auch die Positionen freier Lieferscheine
   if (terms.discount && hasFree) {
     throw new InvoiceError(`Die Auftragsbestätigung ${first!.number} hat einen Gesamtrabatt. Rechne Lieferscheine ohne Auftragsbestätigung getrennt ab.`);
+  }
+  if (hasFree && taxKey(terms) !== taxKey(freeTax(contact, company))) {
+    throw new InvoiceError(
+      `Für Lieferscheine ohne Auftragsbestätigung gilt bei diesem Kunden eine andere Umsatzsteuer als in der Auftragsbestätigung ${first!.number}. Rechne sie getrennt ab.`,
+    );
   }
   return terms;
 }
@@ -242,10 +256,17 @@ async function lockedConfirmations(tx: Tx, notes: BillingNote[]): Promise<Confir
   return ids.map((id) => rows.find((row) => row.id === id)!);
 }
 
-/** Das Markenprofil der Lieferscheine, wenn alle dasselbe haben und es das noch gibt, sonst das des Kunden */
+/** Das gemeinsame Markenprofil der Lieferscheine; gibt es das Profil nicht mehr, das des Kunden */
 async function profileOf(tx: Tx, notes: BillingNote[], contact: Contact): Promise<string | null> {
-  const seller = notes[0]!.document.seller;
-  if (common(notes.map((note) => note.document.seller.profil?.id ?? null)) === undefined) return contact.letterheadProfileId;
+  const [first, ...others] = notes;
+  const { seller } = first!.document;
+  // Lieferscheine aus der Zeit vor dem ersten Profil nennen keins, für sie gilt das Standardprofil
+  const standard = (await markenprofilFuerBeleg(tx, null))?.id;
+  const profileId = (note: BillingNote) => note.document.seller.profil?.id ?? standard;
+  const other = others.find((note) => profileId(note) !== profileId(first!));
+  if (other) {
+    throw new InvoiceError(`Die Lieferscheine ${first!.number} und ${other.number} haben verschiedene Markenprofile. Rechne sie getrennt ab.`);
+  }
   const profile = await uebernommenesMarkenprofil(tx, { letterheadProfileId: null, seller });
   return profile === undefined ? contact.letterheadProfileId : profile;
 }
@@ -292,6 +313,8 @@ export async function deliveryNotesToInvoice(actor: string, noteIds: string[], t
     const free = notes.filter((note) => !note.confirmationId);
     const quotes = await quotesOf(tx, confirmations);
     const terms = termsOf(confirmations, quotes, free.length > 0, contact!, company);
+    // Ohne Steuer nach § 19 UStG ist auch kein Zeitraum zu wahren
+    if (terms.taxTreatment !== "kleinunternehmer") await assertSamePeriod(tx, notes);
     const article = await articlesFor(tx, free, contactId);
     const lines = notes.flatMap((note) => {
       const confirmation = confirmations.find((c) => c.id === note.confirmationId);

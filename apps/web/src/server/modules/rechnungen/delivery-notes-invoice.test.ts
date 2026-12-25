@@ -39,6 +39,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
     ).id;
   const SG = { description: "Steuergerät SG-200", itemNumber: "SG-200", quantity: 10_000, unit: "Stk." as const, unitPrice: 25_000, taxRate: 1900 as const };
   const KABEL = { description: "Sensorkabel", quantity: 40_000, unit: "Stk." as const, unitPrice: 1_290, taxRate: 1900 as const };
+  const PROFIL = { brand: "", email: "", phone: "", website: "", bankverbindungId: null, defaultKost1Id: null, defaultKost2Id: null };
   const bestaetigung = async (lines: unknown[], extra: Record<string, unknown> = {}) =>
     (
       await confirmations.createOrderConfirmation(
@@ -243,6 +244,51 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
     await r.cancelInvoice(actor, lieferung.id, heute);
     await ersatz(bestaetigt.id);
     await expect(ersatz(lieferung.id)).rejects.toThrow(`Lieferschein ${ls.number} ist seit dem Storno`);
+  }, 30_000);
+
+  it("Ersatz der Rechnung zur Bestätigung: nicht, wenn deren Lieferung seit dem Storno aus dem Lieferschein berechnet ist", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+    const erste = await fest((await r.confirmationToInvoice(actor, a.id, heute)).id);
+    await r.cancelInvoice(actor, erste.id, heute);
+    // Ersatz ohne Bezug zur Bestätigung, wie ihn die REST-API anlegt: Ihn hält erst das Festschreiben auf
+    const { draftInputOf } = await import("./external-reference.ts");
+    const { invoice, lines } = (await r.getInvoice(erste.id))!;
+    const ohneBezug = await r.createDraft(actor, { ...draftInputOf(invoice, lines), issueDate: heute, replacesInvoiceId: erste.id });
+    const entwurf = await abrechnen(ls.id);
+    const ersatz = () => r.copyInvoice(actor, erste.id, heute, { replacement: true });
+    await expect(ersatz()).rejects.toThrow("Die Lieferung ist seit dem Storno schon über einen Lieferschein auf einem Rechnungsentwurf berechnet");
+    const zweite = await fest(entwurf.id);
+    const meldung = `Die Lieferung ist seit dem Storno schon über einen Lieferschein auf Rechnung ${zweite.number} berechnet`;
+    await expect(ersatz()).rejects.toThrow(meldung);
+    await expect(fest(ohneBezug.id)).rejects.toThrow(meldung);
+    expect(Object.fromEntries((await r.invoicedByPosition(db, a.id)).final)).toEqual({ 1: 10_000 });
+    // Nach dem Storno der Rechnung aus dem Lieferschein geht der Ersatz wieder
+    await r.cancelInvoice(actor, zweite.id, heute);
+    await r.deleteDraft(actor, ohneBezug.id);
+    expect(await fest((await ersatz()).id)).toMatchObject({ net: 250_000 });
+  }, 30_000);
+
+  it("Ersatz der Rechnung zur Bestätigung: geht neben dem, was schon neben dem Original berechnet war, und neben Mehrlieferungen", async () => {
+    const ersatz = async (id: string) => fest((await r.copyInvoice(actor, id, heute, { replacement: true })).id);
+    // Im Voraus mehr als bestätigt berechnet: Der Lieferschein war da schon abgerechnet
+    const a = await bestaetigung([SG]);
+    const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    await fest((await abrechnen(ls1.id)).id);
+    const entwurf = await r.confirmationToInvoice(actor, a.id, heute);
+    await speichern(entwurf.id, (input) => ({ ...input, lines: input.lines.map((l) => ({ ...l, quantity: 8_000 })) }));
+    const voraus = await fest(entwurf.id);
+    await r.cancelInvoice(actor, voraus.id, heute);
+    expect(await ersatz(voraus.id)).toMatchObject({ net: 200_000 });
+
+    // Zwei Stück mehr geliefert als bestätigt und aus ihrem Lieferschein berechnet
+    const b = await bestaetigung([SG]);
+    await geliefert(b.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+    const erste = await fest((await r.confirmationToInvoice(actor, b.id, heute)).id);
+    await r.cancelInvoice(actor, erste.id, heute);
+    const mehr = await geliefert(b.id, "2026-10-12", [{ position: 1, quantity: 2_000 }]);
+    await fest((await abrechnen(mehr.id)).id);
+    expect(await ersatz(erste.id)).toMatchObject({ net: 250_000 });
   }, 30_000);
 
   it("zwei gleichzeitige Aufrufe: nur einer bekommt den Lieferschein", async () => {
@@ -532,6 +578,97 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
     const rabatt = await bestaetigung([{ ...SG, discount: { kind: "betrag", value: 5_000 } }]);
     const lsR = await geliefert(rabatt.id, "2026-10-05", [{ position: 1, quantity: 1_000 }]);
     await expect(abrechnen(lsR.id)).rejects.toThrow("hat einen festen Rabatt");
+  });
+
+  it("freier Lieferschein neben einer Bestätigung mit § 13b: getrennt, außer der Kunde hat dieselbe Vorgabe", async () => {
+    await sql`update contacts set ust_id = 'DE811115368' where id = ${contactId}`;
+    const a = await bestaetigung([{ ...SG, taxRate: 0 }], { taxTreatment: "bauleistung_13b" });
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const ohne = await frei();
+    await expect(abrechnen(ls.id, ohne.id)).rejects.toThrow(
+      `Für Lieferscheine ohne Auftragsbestätigung gilt bei diesem Kunden eine andere Umsatzsteuer als in der Auftragsbestätigung ${a.number}. Rechne sie getrennt ab.`,
+    );
+    await sql`update contacts set tax_treatment = 'bauleistung_13b' where id = ${contactId}`;
+    expect(await abrechnen(ls.id, ohne.id)).toMatchObject({ taxTreatment: "bauleistung_13b" });
+  });
+
+  it("freier Lieferschein neben einer Bestätigung mit anderer Befreiung nach § 4 UStG: getrennt", async () => {
+    const befreit = (number: string) => ({ exemption: { number, letter: null }, ancillary: null, foreignPlace: null, assetDisposal: false });
+    const a = await bestaetigung([{ ...SG, taxRate: 0 }], { taxTreatment: "steuerfrei", taxDetails: befreit("21") });
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const ohne = await frei();
+    const vorgabe = (number: string) =>
+      sql`update contacts set tax_treatment = 'steuerfrei', tax_exemption = jsonb_build_object('number', ${number}::text) where id = ${contactId}`;
+    await vorgabe("22");
+    await expect(abrechnen(ls.id, ohne.id)).rejects.toThrow("eine andere Umsatzsteuer");
+    await vorgabe("21");
+    expect(await abrechnen(ls.id, ohne.id)).toMatchObject({ taxTreatment: "steuerfrei" });
+  });
+
+  describe("Lieferungen in verschiedenen Voranmeldungszeiträumen (§ 13 Abs. 1 Nr. 1 UStG)", () => {
+    const am = (deliveryDate: string) => frei({ deliveryDate });
+    const zeitraum = (frequency: string) => sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, ${frequency})
+      on conflict (year, from_month) do update set frequency = excluded.frequency`;
+    beforeEach(async () => {
+      await sql`delete from vat_frequencies`;
+    });
+
+    it("Ist: gehen zusammen", async () => {
+      await sql`update company set versteuerung = 'ist'`;
+      expect(await abrechnen((await am("2026-09-30")).id, (await am("2026-10-01")).id)).toMatchObject({ serviceFrom: "2026-09-30", serviceTo: "2026-10-01" });
+    });
+
+    it.each([
+      { frequency: "monatlich", zusammen: ["2026-10-01", "2026-10-30"], getrennt: "2026-09-30", namen: "September 2026 und Oktober 2026" },
+      { frequency: "vierteljaehrlich", zusammen: ["2026-07-01", "2026-09-30"], getrennt: "2026-10-01", namen: "3. Quartal 2026 und 4. Quartal 2026" },
+      { frequency: "keine", zusammen: ["2026-01-02", "2026-10-30"], getrennt: "2025-12-31", namen: "2025 und 2026" },
+    ])("Soll, $frequency: nur im selben Zeitraum", async ({ frequency, zusammen, getrennt, namen }) => {
+      await sql`update company set versteuerung = 'soll'`;
+      await sql`insert into vat_frequencies (year, from_month, frequency) values (2025, 1, 'keine')`;
+      await zeitraum(frequency);
+      const [erster, letzter, anderer] = [await am(zusammen[0]!), await am(zusammen[1]!), await am(getrennt)];
+      const [frueher, spaeter] = getrennt < zusammen[0]! ? [anderer, erster] : [erster, anderer];
+      await expect(abrechnen(erster.id, letzter.id, anderer.id)).rejects.toThrow(
+        `Die Lieferscheine ${frueher.number} und ${spaeter.number} gehören bei Soll-Versteuerung in verschiedene Voranmeldungszeiträume (${namen}). Rechne sie getrennt ab.`,
+      );
+      expect(await abrechnen(erster.id, letzter.id)).toMatchObject({ status: "draft" });
+    });
+
+    it("Soll als Kleinunternehmer: gehen zusammen, es entsteht keine Steuer", async () => {
+      await sql`update company set versteuerung = 'soll', kleinunternehmer = true`;
+      expect(await abrechnen((await am("2026-09-30")).id, (await am("2026-10-01")).id)).toMatchObject({ taxTreatment: "kleinunternehmer" });
+    });
+  });
+
+  it("verschiedene Markenprofile: getrennt", async () => {
+    const stammdaten = await import("../stammdaten/index.ts");
+    const studio = await stammdaten.markenprofilAnlegen(actor, { ...PROFIL, name: "Studio" });
+    const angebot = await r.createQuoteDraft(actor, {
+      ...(await r.newQuoteDefaults("2026-10-01")),
+      contactId,
+      letterheadProfileId: studio,
+      lines: [{ ...SG, kind: null }],
+    });
+    const quote = await r.finalizeQuote(actor, angebot.id);
+    await r.setQuoteDecision(actor, quote.id, "angenommen");
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, heute, { id: crypto.randomUUID() });
+    const marke = await geliefert(confirmation.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const standard = await frei();
+    await expect(abrechnen(marke.id, standard.id)).rejects.toThrow(
+      `Die Lieferscheine ${marke.number} und ${standard.number} haben verschiedene Markenprofile. Rechne sie getrennt ab.`,
+    );
+    expect(await abrechnen(marke.id)).toMatchObject({ letterheadProfileId: studio });
+    const [vorgabe] = await sql`select id from letterhead_profiles where is_default`;
+    expect(await abrechnen(standard.id)).toMatchObject({ letterheadProfileId: vorgabe!.id });
+  });
+
+  it("Lieferschein aus der Zeit vor dem ersten Markenprofil gilt als Standardprofil", async () => {
+    const stammdaten = await import("../stammdaten/index.ts");
+    const vorher = await frei();
+    await stammdaten.markenprofilAnlegen(actor, { ...PROFIL, name: "Studio" });
+    const nachher = await frei();
+    expect(await abrechnen(vorher.id, nachher.id)).toMatchObject({ status: "draft" });
   });
 
   it("ein Lieferschein aus einer Rechnung ist schon berechnet, einer mit seiner Nummer auf einer Rechnung auch", async () => {

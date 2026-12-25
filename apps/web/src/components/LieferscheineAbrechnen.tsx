@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { errorMessage, formatDate } from "../lib/format.ts";
-import { abrechenbareKunden, auswahlFehler, LIEFERSCHEINE_JE_RECHNUNG, mehrereMonate } from "../lib/lieferscheine-abrechnen.ts";
+import { abrechenbareKunden, auswahlFehler, LIEFERSCHEINE_JE_RECHNUNG } from "../lib/lieferscheine-abrechnen.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { billDeliveryNotes, getBillableDeliveryNotes } from "../server/functions/delivery-notes.ts";
 import { Field } from "./Field.tsx";
@@ -154,11 +154,6 @@ function LieferscheinListe({ notes, gewaehlt, setGewaehlt }: { notes: Notes; gew
           </span>
         </label>
       ))}
-      {/* Steht immer da, nur der Text kommt dazu: So sagt ihn ein Screenreader an */}
-      <p className="small muted" role="status" style={{ margin: 0 }}>
-        {mehrereMonate(notes.filter((note) => gewaehlt.has(note.id))) &&
-          "Die Lieferungen liegen in mehreren Monaten. Bei Soll-Versteuerung zählt die ganze Rechnung im letzten: Rechne dann je Monat ab."}
-      </p>
     </fieldset>
   );
 }
