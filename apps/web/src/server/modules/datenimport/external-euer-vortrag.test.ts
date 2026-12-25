@@ -195,13 +195,60 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
       expect(await jahr(2027)).toEqual(bezahlt);
     });
 
-    it("Erfolgssummen vom Tag eines noch offenen Vortrags bekommen keine Meldung", async () => {
-      await importieren(kr, mode, [vortrag, erloes("summe", "2026-01-01", 500_000)]);
-      expect(await jahr(2026)).toEqual({ gewinn: 500_000, einnahmen: { einnahmenSteuerpflichtig: 500_000 }, abweichungen: [], hinweise: [] });
+    const amVortragstag = { ...nachgebucht, date: "2026-01-01" };
+    const ganz = zahlung("zahlung", "2026-02-02", 11_900, "vortrag");
+    const zweite = { ...bruttovortrag, externalId: "vortrag-2" };
+    const zweiteBezahlt = zahlung("zahlung-2", "2026-03-02", 11_900, "vortrag-2");
+
+    it.each([
+      ["Erlös und Steuer, bezahlt", [amVortragstag, ganz], 11_900, 23_800],
+      ["der Erlös, bezahlt", [erloes("nach", "2026-01-01", 10_000), ganz], 11_900, 21_900],
+      ["der Erlös, die Steuer später umgebucht, bezahlt", [erloes("nach", "2026-01-01", 10_000), ganz, umbuchung("2026-02-28")], 11_900, 21_900],
+      ["Erlös und Steuer, zur Hälfte bezahlt", [amVortragstag, zahlung("rate", "2026-02-02", 5_950, "vortrag")], 5_950, 17_850],
+      ["Erlös und Steuer, noch offen", [amVortragstag], 0, 11_900],
+      ["Erfolgssummen, bezahlt", [erloes("summe", "2026-01-01", 500_000), ganz], 501_900, 511_900],
+      ["Erfolgssummen, noch offen", [erloes("summe", "2026-01-01", 500_000)], 490_000, 500_000],
+    ])(
+      "Am Tag des Vortrags gebucht (%s): Nachbuchung und Erfolgssumme sehen gleich aus, beides zählt, der Abgleich meldet es",
+      async (_, weitere, formel, gezaehlt) => {
+        await importieren(kr, mode, [vortrag, ...weitere]);
+        const { gewinn, abweichungen, hinweise } = await jahr(2026);
+        expect([gewinn, abweichungen, hinweise]).toEqual([gezaehlt, abweichung(formel, gezaehlt), [expect.stringContaining(nichtVerrechnet)]]);
+      },
+    );
+
+    it("Am Tag des Vortrags nachgebucht, erst im Folgejahr bezahlt: Der Abgleich meldet das Jahr der Nachbuchung", async () => {
+      await importieren(kr, mode, [vortrag, amVortragstag, zahlung("zahlung", "2027-02-02", 11_900, "vortrag")]);
+      const { gewinn, abweichungen } = await jahr(2026);
+      expect([gewinn, abweichungen]).toEqual([11_900, abweichung(0, 11_900)]);
+      expect(await jahr(2027)).toEqual(bezahlt);
     });
 
-    it("Erfolgssummen vom Tag des Vortrags sind keine Nachbuchung: Die Zahlung zählt daneben ganz, mit Hinweis", async () => {
-      await importieren(kr, mode, [vortrag, erloes("summe", "2026-01-01", 500_000), zahlung("zahlung", "2026-02-02", 11_900, "vortrag")]);
+    it("Am Tag des Vortrags nachgebucht und später zurückgenommen: Die Rechnung zählt einmal, der Abgleich stimmt", async () => {
+      await importieren(kr, mode, [vortrag, amVortragstag, ganz, zurueck]);
+      const { gewinn, abweichungen } = await jahr(2026);
+      expect([gewinn, abweichungen]).toEqual([11_900, []]);
+    });
+
+    // Sonst höbe der Abzug für den Vortragstag die Abweichung der Zahlung auf, die in der EÜR fehlt
+    it.each([
+      ["brutto vorgetragen und bezahlt", [bruttovortrag, ganz], 511_900, 500_000],
+      ["Zahlung ohne Zahlungsbezug", [vortrag, zahlung("zahlung", "2026-02-02", 11_900)], 511_900, 500_000],
+      ["daneben eine Rechnung brutto vorgetragen, beide bezahlt", [vortrag, ganz, zweite, zweiteBezahlt], 523_800, 511_900],
+    ])("Erfolgssummen vom Tag des Vortrags verdecken keine Zahlung, die nicht zählt (%s)", async (_, weitere, formel, gezaehlt) => {
+      await importieren(kr, mode, [...weitere, erloes("summe", "2026-01-01", 500_000)]);
+      const { gewinn, abweichungen } = await jahr(2026);
+      expect([gewinn, abweichungen]).toEqual([gezaehlt, abweichung(formel, gezaehlt)]);
+    });
+
+    it("Erfolgssummen vom Tag des Vortrags, die Rechnung im Folgejahr bezahlt und nachgebucht: Das Folgejahr stimmt ohne Meldung", async () => {
+      const spaeter = [zahlung("zahlung", "2027-02-02", 11_900, "vortrag"), { ...nachgebucht, date: "2027-02-02" }];
+      await importieren(kr, mode, [vortrag, erloes("summe", "2026-01-01", 500_000), ...spaeter]);
+      expect(await jahr(2027)).toEqual(bezahlt);
+    });
+
+    it("Erfolgssummen vor dem Tag des Vortrags können keine Nachbuchung sein: Beides zählt, der Abgleich stimmt", async () => {
+      await importieren(kr, mode, [{ ...vortrag, date: "2026-01-31" }, erloes("summe", "2026-01-30", 500_000), ganz]);
       const { gewinn, abweichungen, hinweise } = await jahr(2026);
       expect([gewinn, abweichungen, hinweise]).toEqual([511_900, [], [expect.stringContaining(nichtVerrechnet)]]);
     });

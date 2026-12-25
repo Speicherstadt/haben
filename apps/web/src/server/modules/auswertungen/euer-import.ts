@@ -31,6 +31,8 @@ export interface ImportAnteil {
   hinweis?: VortragsHinweis;
   /** Was die Gegenprobe weglässt: durchlaufende Posten einer vorgetragenen Rechnung und nachgebuchte Erlöse aus Vorträgen */
   ohneGegenprobe?: Cents;
+  /** Erlöse vom Tag des Vortrags, die eine vorgetragene Rechnung doppelt zählen können */
+  vomVortragstag?: Cents;
 }
 
 /** Zahlung des Jahres auf eine vorgetragene Forderung; `erkannt`: Der Vortrag nennt die Rechnung, ihre Zahlung zählt */
@@ -56,7 +58,7 @@ function vortragsposten(b: Buchung): Vortragsposten {
  * Nachbuchungen eines Jahres, die zu vorgetragenen Rechnungen gehören können, ob bezahlt oder nicht: Die Gegenprobe folgt dem Geld und
  * lässt sie weg. Vorträge und Nachbuchungen früherer Jahre zählen mit, damit keine Rechnung zweimal angerechnet wird.
  */
-function nachgebuchteVortraege(gegenVortrag: readonly Buchung[], jahr: number, eroeffnung: string): Cents {
+function nachgebuchteVortraege(gegenVortrag: readonly Buchung[], jahr: number): Cents {
   // let: noch nicht nachgebuchte Vorträge, Jahr für Jahr
   let offen: Vortragsposten[] = [];
   // let: was im letzten Jahr davon nachgebucht ist
@@ -64,7 +66,7 @@ function nachgebuchteVortraege(gegenVortrag: readonly Buchung[], jahr: number, e
   for (const j of [...new Set([...gegenVortrag.map((b) => kalenderjahr(b.date)), jahr])].filter((x) => x <= jahr).sort((a, b) => a - b)) {
     const imJahr = gegenVortrag.filter((b) => kalenderjahr(b.date) === j);
     const vortraege = imJahr.filter(istForderungsvortrag).map(vortragsposten);
-    const ergebnis = verrechneNachbuchungen(imJahr.filter((b) => b.date > eroeffnung).map(nachgebucht), [...offen, ...vortraege]);
+    const ergebnis = verrechneNachbuchungen(imJahr.map(nachgebucht), [...offen, ...vortraege]);
     offen = ergebnis.rest;
     verrechnet = ergebnis.verrechnet;
   }
@@ -74,7 +76,7 @@ function nachgebuchteVortraege(gegenVortrag: readonly Buchung[], jahr: number, e
 /**
  * Zieht von den Zahlungen eines Jahres auf vorgetragene Rechnungen ab, was das Journal im selben Jahr nachgebucht hat, die älteste
  * Zahlung zuerst: So zählt jede Rechnung einmal, ob die Kanzlei sie nachbucht oder nicht. Erlöse bis zum Tag des Vortrags gehören als
- * Erfolgssummen zur Eröffnung, von ihnen geht nichts ab.
+ * Erfolgssummen zur Eröffnung, von ihnen geht nichts ab. Am Tag selbst können es auch Nachbuchungen sein: `vomVortragstag` hält fest, wie viel.
  *
  * Der Hinweis nennt, was nicht aufgeht: Nachbuchungen für Rechnungen, die in diesem Jahr nicht bezahlt sind, und Erlöse, die neben einer
  * gezählten Zahlung übrig bleiben.
@@ -103,10 +105,16 @@ async function nachbuchungenAbziehen(q: Db | Tx, result: Map<string, ImportAntei
     const a = result.get(id)!;
     result.set(id, { ...a, anteil: anteilOhneNachbuchung(a.kontenrahmen, a.zeilen, a.anteil, rest[i]!) });
   }
-  const ausVortraegen = nachgebuchteVortraege(gegenVortrag, kalenderjahr(letzte.date), eroeffnung);
+  const jahr = kalenderjahr(letzte.date);
+  const abVortragstag = gegenVortrag.filter((b) => b.date >= eroeffnung);
+  const ausVortraegen = nachgebuchteVortraege(
+    abVortragstag.filter((b) => b.date > eroeffnung || istForderungsvortrag(b)),
+    jahr,
+  );
+  const vomVortragstag = jahr === kalenderjahr(eroeffnung) ? nachgebuchteVortraege(abVortragstag, jahr) - ausVortraegen : 0;
   const unklar = offen.brutto + offen.netto !== 0 || spaeter.length < nachbuchungen.length;
-  const hinweis = ausVortraegen !== verrechnet || (unklar && erkannt.length > 0) ? VORTRAG_NACHGEBUCHT : undefined;
-  result.set(letzte.id, { kontenrahmen: letzte.kontenrahmen, zeilen: [], anteil: [], hinweis, ohneGegenprobe: ausVortraegen });
+  const hinweis = ausVortraegen !== verrechnet || vomVortragstag !== 0 || (unklar && erkannt.length > 0) ? VORTRAG_NACHGEBUCHT : undefined;
+  result.set(letzte.id, { kontenrahmen: letzte.kontenrahmen, zeilen: [], anteil: [], hinweis, ohneGegenprobe: ausVortraegen, vomVortragstag });
 }
 
 /** Zeilen, nach denen die Zahlung auf eine nur vorgetragene Rechnung zählt */

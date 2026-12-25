@@ -133,7 +133,7 @@ export function dazu(nach: EuerAusJournal, von: EuerAusJournal, vorzeichen: 1 | 
   for (const [key, betrag] of Object.entries(von.zeilen) as [keyof EuerAusJournal["zeilen"], number][])
     nach.zeilen[key] = (nach.zeilen[key] ?? 0) + vorzeichen * betrag;
   if (von.anlagenverkauf) nach.anlagenverkauf = (nach.anlagenverkauf ?? 0) + vorzeichen * von.anlagenverkauf;
-  if (von.importOhneGegenprobe) nach.importOhneGegenprobe = (nach.importOhneGegenprobe ?? 0) + vorzeichen * von.importOhneGegenprobe;
+  for (const key of ["importOhneGegenprobe", "importVomVortragstag"] as const) if (von[key]) nach[key] = (nach[key] ?? 0) + vorzeichen * von[key];
   if (von.importEuUst) nach.importEuUst = (nach.importEuUst ?? 0) + vorzeichen * von.importEuUst;
   if (von.importKuAbzuege) nach.importKuAbzuege = (nach.importKuAbzuege ?? 0) + vorzeichen * von.importKuAbzuege;
   nach.bewirtungNichtAbziehbar += vorzeichen * von.bewirtungNichtAbziehbar;
@@ -272,6 +272,7 @@ const belegzahlung = (l: EuerLauf, u: Ursprung, id: string, paid: number): EuerA
 function importZahlung(l: EuerLauf, summe: EuerAusJournal, a: ImportAnteil, herkunft: EuerHerkunft, kleinunternehmer: boolean | undefined): EuerAusJournal {
   if (a.hinweis) summe.importHinweise = new Map(summe.importHinweise).set(a.hinweis.text, a.hinweis.zeile);
   if (a.ohneGegenprobe) summe.importOhneGegenprobe = (summe.importOhneGegenprobe ?? 0) + a.ohneGegenprobe;
+  if (a.vomVortragstag) summe.importVomVortragstag = (summe.importVomVortragstag ?? 0) + a.vomVortragstag;
   const zeilen = alsZeilen(a.zeilen, a.anteil, a.kosten);
   return euerAusZeilen(a.kontenrahmen, zeilen, herkunft, summe, kleinunternehmer, l.nachKontoart, a.kosten !== undefined);
 }

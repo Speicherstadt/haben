@@ -205,6 +205,6 @@ export function anteilOhneNachbuchung(kr: Kontenrahmen, zeilen: readonly Betrags
 }
 
 export const VORTRAG_NACHGEBUCHT: VortragsHinweis = {
-  text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, die Haben nicht oder nur zum Teil mit den Zahlungen dieses Jahres auf vorgetragene Rechnungen verrechnen konnte. Ist eine dieser Rechnungen in diesem Jahr nicht bezahlt, nimm ihren Erlös samt Umsatzsteuer mit einer Gegenbuchung im selben Jahr im Datenimport zurück. Sind es Erfolgssummen, kläre mit deiner Steuerberatung, ob sie die Zahlungen schon enthalten: Nach dem Tag des Vortrags gebuchte Summen ersetzen die Zahlungen, frühere zählen zusätzlich.",
+  text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, die Haben nicht oder nur zum Teil mit den Zahlungen dieses Jahres auf vorgetragene Rechnungen verrechnen konnte. Ist eine dieser Rechnungen in diesem Jahr nicht bezahlt oder ihr Erlös am Tag des Vortrags gebucht, nimm den Erlös samt Umsatzsteuer mit einer Gegenbuchung im selben Jahr im Datenimport zurück. Sind es Erfolgssummen, kläre mit deiner Steuerberatung, ob sie die Zahlungen schon enthalten: Nach dem Tag des Vortrags gebuchte Summen ersetzen die Zahlungen, bis zu diesem Tag gebuchte zählen zusätzlich.",
   zeile: "einnahmenSteuerpflichtig",
 };
