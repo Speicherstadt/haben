@@ -92,7 +92,9 @@ export { activeInvoiceByReference, findInvoiceByReference, latestInvoiceIds } fr
 export { rebuildInvoiceLines, type RebuiltInvoice } from "./positionen-nachbilden.ts";
 export { createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
 export { copyInvoice } from "./rechnung-kopieren.ts";
-export { rechnungKost1, rechnungKost1Gewichte, satzZumErloesSchluessel } from "./rechnung-kost1.ts";
+export { satzZumErloesSchluessel } from "./kost1-gebucht.ts";
+export { offeneKorrekturen } from "./offene-korrekturen.ts";
+export { ausbuchungKost1, rechnungKost1, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
 export { correctionBasis, invoiceDocumentTotals, invoiceTotalsById, storeInvoiceTaxes } from "./invoice-taxes.ts";
 export {
   invoiceTaxReader,
@@ -113,7 +115,7 @@ export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";
 export { istNachgebucht, lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
 export { advancePayments } from "./advance-payments.ts";
 export { gebuchteSteueranteile, hatVerrechnung } from "./advance-vat-gebucht.ts";
-export { advanceVatPlans } from "./advance-vat-plan.ts";
+export { advanceVatPlans, refundOnly } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
 export {
