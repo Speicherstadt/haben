@@ -9,7 +9,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { today } from "../../today.ts";
 import { openBooks } from "../buchhaltung/index.ts";
-import { ansprechpartnerSnapshot, type Company, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
+import { ansprechpartnerSnapshot, type Company, type Contact, loadCompany, loadUnitCodes, lockContacts, sellerIssues } from "../stammdaten/index.ts";
 import { advanceCurrencyIssue } from "./advance-currency.ts";
 import { deductedRefs, deductionExcess, deductionIds, storedDeductionProblems } from "./advance-deductions.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
@@ -189,6 +189,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   // Vor dem Kurs unten: Der schreibt selbst in den Entwurf
   await assertDraftVersion(tx, "rechnung", id, version, (message) => new InvoiceError(message));
   await assertQuotesLocked(tx, quoteIds, [id, invoice.correctsId]);
+  await lockContacts(tx, [invoice.contactId], "key share");
   // Inzwischen veröffentlichten Kurs übernehmen, bevor geprüft wird
   if (await applyRateToDraft(tx, invoice)) invoice = await lockDraft(tx, id);
   // Nur bereits festgeschriebene Altabschläge behalten ihr Verfahren; offene Altentwürfe erhalten die neue Vorgabe.

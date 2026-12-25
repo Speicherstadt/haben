@@ -1,7 +1,8 @@
 import { PERSONENKONTO_LABEL, type PersonenkontoRolle } from "@haben/core";
 import type { PlannedRow } from "@haben/import";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { lockContacts } from "./contact-sperre.ts";
 
 /*
  * Freigehaltene Personenkonten (Refs #2315): Debitoren und Kreditoren gelöschter Kontakte aus einem Umzug. Kein Kontakt in
@@ -42,14 +43,8 @@ export const reservedOwner = (r: ReservedLedgerAccount) =>
  * noch auf Belege, die gerade zu einem der Kontakte entstehen.
  */
 export async function lockLedgerAccounts(tx: Tx, contactIds: readonly string[] = []): Promise<void> {
-  const { company, contacts } = schema;
-  if (contactIds.length > 0)
-    await tx
-      .select({ id: contacts.id })
-      .from(contacts)
-      .where(inArray(contacts.id, [...contactIds]))
-      .orderBy(asc(contacts.id))
-      .for("update");
+  const { company } = schema;
+  await lockContacts(tx, contactIds, "update");
   await tx.select({ id: company.id }).from(company).where(eq(company.id, 1)).for("update");
 }
 

@@ -12,12 +12,13 @@ import {
   wirtschaftsjahrZu,
 } from "@haben/core";
 import { aufSammelkreditor, buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ledgerRange } from "../buchhaltung/index.ts";
 import {
   type Company,
   loadCompany,
+  lockContacts,
   lockLedgerAccounts,
   personenkontoKey,
   sammelkreditorFreihalten,
@@ -298,11 +299,9 @@ async function festschreiben(
     );
   }
   await withActor(exporteur.id, async (tx) => {
-    const { contacts } = schema;
+    // Der Fremdschlüssel sperrt die Kontakte erst je Zeile, ab der zweiten mit gehaltener Audit-Kette (#4049)
     const contactIds = [...new Set(neu.map((n) => n.contactId))];
-    // Der Fremdschlüssel sperrt die Kontakte erst je Zeile, ab der zweiten mit gehaltener Audit-Kette. Deshalb vorher alle, wie
-    // bei der Vergabe nach ihrer id (lockLedgerAccounts), sonst verklemmt sich eine gleichzeitige Änderung daran (#4049)
-    await tx.select({ id: contacts.id }).from(contacts).where(inArray(contacts.id, contactIds)).orderBy(asc(contacts.id)).for("key share");
+    await lockContacts(tx, contactIds, "key share");
     await tx
       .insert(schema.datevPersonenkonten)
       .values(neu.map((n) => ({ contactId: n.contactId, rolle: n.rolle, nummer: n.nummer, jahr: year })))

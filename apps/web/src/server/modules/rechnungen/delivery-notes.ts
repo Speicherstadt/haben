@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { deliveryAddressSchema, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
+import { deliveryAddressSchema, loadLetterhead, lockContacts, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
 import { lockDeliveryNotes } from "./delivery-note-billed.ts";
 import { activeDeliveryNote, changeableNote } from "./delivery-note-changes.ts";
 import { vorhandenZurReferenz } from "./delivery-note-reference.ts";
@@ -349,6 +349,8 @@ export async function finalizeDeliveryNote(
     const withoutQuantity = draft.orderConfirmationId ? undefined : draft.lines.find((line) => line.quantity <= 0);
     if (withoutQuantity) throw new DeliveryNoteError(`Position ${withoutQuantity.position} hat keine Menge. Trag eine Menge über 0 ein oder entferne sie.`);
     if (content.lines.length === 0) throw new DeliveryNoteError("Mindestens eine Position mit Menge eintragen.");
+    const { contactId } = confirmation ?? draft;
+    await lockContacts(tx, [contactId], "key share");
     const numbered = await peekDocumentNumber(tx, "lieferschein", draft.issueDate, content.buyer.kundennummer);
     const { number, numberYear, numberCounter } = numbered;
     const document = { ...content, number };
@@ -366,7 +368,7 @@ export async function finalizeDeliveryNote(
       numberYear,
       numberCounter,
       issueDate: draft.issueDate,
-      contactId: confirmation ? confirmation.contactId : draft.contactId,
+      contactId,
       orderConfirmationId: confirmation?.id ?? null,
       invoiceId: draft.invoiceId,
       replacesId: draft.replacesId,

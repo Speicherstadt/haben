@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { setContactIbanIfEmpty } from "../stammdaten/index.ts";
+import { lockContacts, setContactIbanIfEmpty } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
 import { documentPayees, ibanDecisions } from "./document-payees.ts";
 
@@ -56,6 +56,7 @@ export async function decideDocumentIban(actor: string, documentId: string, inpu
       throw new BankError("In den Kontakt kommt eine IBAN nur, wenn er noch keine hat.");
     }
     if (parsed.auchInKontakt && !doc.contactId) throw new BankError("Am Beleg hängt kein Kontakt, in den die IBAN kommen könnte.");
+    if (parsed.auchInKontakt) await lockContacts(tx, [doc.contactId], "no key update");
     const check = await documentIbanCheck(documentId, tx);
     const seen = parsed.kontaktIban === null ? null : compactIban(parsed.kontaktIban);
     const matches =
