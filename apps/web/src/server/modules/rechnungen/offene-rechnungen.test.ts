@@ -17,7 +17,7 @@ vi.mock("@haben/dokumente", async (importOriginal) => {
   };
 });
 
-type Gesendet = { to: string; subject: string; text: string; attachments?: { filename: string }[] };
+type Gesendet = { from: { name: string; address: string }; to: string; bcc?: string; subject: string; text: string; attachments?: { filename: string }[] };
 
 const HEUTE = "2026-10-15";
 
@@ -26,6 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
   let versand: typeof import("./offene-rechnungen-mail.ts");
   let invoices: typeof import("./index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
   let bank: typeof import("../bank/index.ts");
   let mail: typeof import("../mail/mail.ts");
   let sql: postgres.Sql;
@@ -41,6 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     versand = await import("./offene-rechnungen-mail.ts");
     invoices = await import("./index.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    stammdaten = await import("../stammdaten/index.ts");
     bank = await import("../bank/index.ts");
     mail = await import("../mail/mail.ts");
     mail.setMailTransportForTests(() => {
@@ -114,7 +116,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     postfachVoll = false;
     await leeren(sql)`truncate mail_log, mail_settings, dunnings, write_offs, allocations, bank_manual_entries, bank_transactions, bank_imports, bank_accounts,
       journal_lines, journal_entries, invoice_lines, invoices, recurring_invoices, invoice_number_counters, contact_versions, contacts, company,
-      letterhead_profiles cascade`;
+      letterhead_profiles, bankverbindungen cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456',
               '198/113/10010', 'DE123456789', 'BY', 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
@@ -257,7 +259,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     );
   });
 
-  it("setzt das PDF mit heutigen Angaben des Kunden, seiner Sprache, seinem Konto und seinem Markenprofil", async () => {
+  it("setzt das PDF mit heutigen Angaben des Kunden, seiner Sprache und seinem Markenprofil", async () => {
     await rechnung(100_000);
     const { pdf, filename } = (await offene.offeneRechnungenPdf(kunde, HEUTE))!;
     expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
@@ -284,6 +286,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
       ]);
     const vorher = await stand();
 
+    expect(await versand.uebersichtGesendet(kunde)).toBe(false);
     const entwurfMail = (await versand.offeneRechnungenMailDraft(kunde, "Max Muster", HEUTE))!;
     expect(entwurfMail).toMatchObject({
       to: "buchhaltung@nordwerk.example",
@@ -309,6 +312,7 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     const [protokoll] = await sql`select kind, contact_id, invoice_id, dunning_id, recipient, ok, attachments from mail_log`;
     expect(protokoll).toEqual({ kind: "uebersicht", contact_id: kunde, invoice_id: null, dunning_id: null, recipient: to, ok: true, attachments: dateien });
     expect(await versand.mailsForContact(kunde)).toMatchObject([{ recipient: to, subject, ok: true, attachments: dateien }]);
+    expect(await versand.uebersichtGesendet(kunde)).toBe(true);
     expect((await mail.lastMails())[0]).toMatchObject({ kind: "uebersicht" });
     expect(await invoices.mailsForInvoice(zweite.id)).toEqual([]);
   });
@@ -327,12 +331,66 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     expect(await sql`select id from mail_log`).toEqual([]);
   });
 
+  it("sendet am nächsten Tag nicht mit dem Text von gestern", async () => {
+    await rechnung(100_000);
+    const { to, subject, body, stand } = (await versand.offeneRechnungenMailDraft(kunde, "", HEUTE))!;
+    await expect(versand.sendOffeneRechnungenMail(actor, kunde, { to, subject, body, stand }, "2026-10-16")).rejects.toThrow(/seit dem Öffnen geändert/);
+    expect(gesendet).toEqual([]);
+  });
+
+  it("geht unter dem Absender der Marke des Kunden an seine Buchhaltung, mit Kopie an die Marke und den Pflichtangaben der GmbH", async () => {
+    await sql`update company set name = 'Testfirma GmbH', rechtsform = 'gmbh', sitz = 'Regensburg', registergericht = 'Amtsgericht Regensburg',
+      registernummer = 'HRB 12345', geschaeftsfuehrer = '["Max Muster"]'`;
+    const marke = { name: "Studio", brand: "Muster Studio", email: "kontakt@studio.example", phone: "", website: "", bankverbindungId: null };
+    const studio = await stammdaten.markenprofilAnlegen(actor, marke);
+    await stammdaten.markenAbsenderSpeichern(actor, studio, { mailFromAddress: "hallo@studio.example", mailFromName: "Muster Studio", mailReplyTo: "" });
+    const adressen = [
+      { art: "email", zweck: "e-rechnung", wert: "xrechnung@nordwerk.example" },
+      { art: "email", zweck: "buchhaltung", wert: "zahlungen@nordwerk.example" },
+    ];
+    await sql`update contacts set letterhead_profile_id = ${studio}, kommunikation = ${JSON.stringify(adressen)}::text::jsonb where id = ${kunde}`;
+    await rechnung(100_000);
+    const { to, subject, body, stand, absender } = (await versand.offeneRechnungenMailDraft(kunde, "", HEUTE))!;
+    expect({ to, absender }).toEqual({ to: "zahlungen@nordwerk.example", absender: "Muster Studio <hallo@studio.example>" });
+    await versand.sendOffeneRechnungenMail(actor, kunde, { to, subject, body, stand, copyToMe: true }, HEUTE);
+    expect(gesendet).toMatchObject([{ from: { name: "Muster Studio", address: "hallo@studio.example" }, bcc: "hallo@studio.example" }]);
+    expect(gesendet[0]!.text).toContain("HRB 12345");
+  });
+
+  it("schreibt in der Sprache des Kunden und nennt je Währung einen Betrag und die Zahl der offenen Rechnungen", async () => {
+    await sql`update contacts set language = 'en', land = 'US' where id = ${kunde}`;
+    const ohneSteuer = { taxTreatment: "drittland", lines: [{ description: "Review", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 0 }] };
+    await rechnung(0, ohneSteuer);
+    await rechnung(0, { ...ohneSteuer, currency: "USD", exchangeRate: "1,16", exchangeRateDate: "2026-09-01" });
+    await sql`update mail_settings set templates = ${JSON.stringify({ "uebersicht:en": { subject: "{anzahl} open for {kunde}", body: "" } })}::text::jsonb`;
+    const { subject, body } = (await versand.offeneRechnungenMailDraft(kunde, "", HEUTE))!;
+    expect(body.replaceAll("\u00a0", " ")).toContain("The total amount due is €1,000.00 and USD 1,000.00.");
+    expect(subject).toBe("2 open for Nordwerk Software GmbH");
+  });
+
   it("hält einen gescheiterten Versand mit Grund im Protokoll fest", async () => {
     await rechnung(100_000);
     const { to, subject, body, stand } = (await versand.offeneRechnungenMailDraft(kunde, "", HEUTE))!;
     postfachVoll = true;
     expect(await versand.sendOffeneRechnungenMail(actor, kunde, { to, subject, body, stand }, HEUTE)).toMatchObject({ ok: false });
     expect(await versand.mailsForContact(kunde)).toMatchObject([{ ok: false, error: expect.stringContaining("Postfach voll") }]);
+  });
+
+  it("nennt das Konto, das auf der Rechnung steht, auch wenn Firma und Kontakt heute ein anderes haben", async () => {
+    const [objekt] = await sql<{ id: string }[]>`insert into bankverbindungen (bezeichnung, iban) values ('Objekt', 'DE02120300000000202051') returning id`;
+    await rechnung(100_000, { bankverbindungId: objekt!.id });
+    const blatt = async () => {
+      await offene.offeneRechnungenPdf(kunde, HEUTE);
+      return offeneRechnungenPdfData(gesetzt.blaetter.at(-1)!);
+    };
+    const eines = await blatt();
+    expect(eines.notes[0]).toContain("DE02 1203 0000 0000 2020 51");
+    expect(JSON.stringify(eines)).not.toContain("DE89");
+
+    await rechnung(50_000);
+    const zwei = await blatt();
+    expect(zwei.rows.map((r) => r.hints.join(" "))).toEqual([expect.stringContaining("DE02 1203"), expect.stringContaining("DE89 3704")]);
+    expect(zwei.notes[0]).toContain("das bei der Rechnung genannte Konto");
   });
 
   it("nennt den Zahlungsempfänger einer abgetretenen Rechnung und das Konto nur für die eigenen", async () => {

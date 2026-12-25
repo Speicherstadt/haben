@@ -73,6 +73,8 @@ export {
   type OffeneRechnungenDocument,
   offeneRechnungenFilename,
   offeneRechnungenPdfData,
+  type Zahlkonto,
+  zeilenHinweise,
 } from "./offene-rechnungen.ts";
 export { buildHinterlegungPdf, hinterlegungPdfData } from "./hinterlegung.ts";
 export { buildUstidBestaetigungPdf, ustidBestaetigungPdfData, type UstidBestaetigungDocument } from "./ustid-bestaetigung.ts";

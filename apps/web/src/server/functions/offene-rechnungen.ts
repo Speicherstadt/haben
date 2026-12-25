@@ -1,3 +1,4 @@
+import { zeilenHinweise } from "@haben/dokumente";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { mailsForContact, offeneRechnungen } from "../modules/rechnungen/index.ts";
@@ -15,7 +16,10 @@ export const getOffeneRechnungen = createServerFn({ method: "GET" })
     const { contact, rechnungen, summen } = uebersicht;
     return {
       contact: { id: contact.id, name: contact.name },
-      rechnungen: rechnungen.map(({ factoring: _factoring, datei: _datei, ...zeile }) => zeile),
+      rechnungen: rechnungen.map((r) => {
+        const { factoring: _factoring, datei: _datei, konto: _konto, ...zeile } = r;
+        return { ...zeile, hinweise: zeilenHinweise(r, "de") };
+      }),
       summen,
       mails,
     };

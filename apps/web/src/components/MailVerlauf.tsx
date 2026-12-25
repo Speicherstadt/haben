@@ -1,6 +1,7 @@
 import { formatDateTime } from "../lib/format.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
 import { OutcomeStatus } from "./Status.tsx";
+import { TrimmedList } from "./TrimmedList.tsx";
 
 interface Versand {
   id: string;
@@ -22,7 +23,7 @@ export function MailVerlauf<T extends Versand>({ mails, titel }: { mails: T[]; t
       </p>
     );
   }
-  return mails.map((m) => (
+  const zeile = (m: T) => (
     <div key={m.id} className="history-row">
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         {titel(m)} an {m.recipient}
@@ -36,5 +37,6 @@ export function MailVerlauf<T extends Versand>({ mails, titel }: { mails: T[]; t
       </div>
       <OutcomeStatus ok={m.ok}>{m.ok ? "Gesendet" : "Fehlgeschlagen"}</OutcomeStatus>
     </div>
-  ));
+  );
+  return <TrimmedList items={mails} noun="E-Mails" title="Bisherige E-Mails" renderItem={zeile} />;
 }

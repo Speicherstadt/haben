@@ -2,12 +2,15 @@ import { formatCurrency } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { MailVerlauf } from "../../../components/MailVerlauf.tsx";
+import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
+import { Status } from "../../../components/Status.tsx";
 import { TrimmedList } from "../../../components/TrimmedList.tsx";
-import { formatDate } from "../../../lib/format.ts";
+import { daysUntil, formatDate, relativeDays } from "../../../lib/format.ts";
 import { invoiceTitle } from "../../../lib/invoice.ts";
 import { tabTitel } from "../../../lib/tab-titel.ts";
+import type { Notice } from "../../../lib/use-action.ts";
 import { getOffeneRechnungen } from "../../../server/functions/offene-rechnungen.ts";
 
 /*
@@ -58,10 +61,41 @@ function OffeneRechnungenPage() {
         </div>
       ) : (
         <section className="card" aria-label="Offene Rechnungen">
-          <p style={{ margin: 0 }}>Für {contact.name} ist keine Rechnung offen.</p>
+          <p style={{ margin: 0 }}>
+            Für {contact.name} ist keine Rechnung offen.{" "}
+            <Link to="/kontakte/$id" params={{ id: contact.id }}>
+              Zum Kontakt
+            </Link>
+          </p>
           {mails.length > 0 && <MailVerlauf mails={mails} titel={() => "Übersicht"} />}
         </section>
       )}
+    </>
+  );
+}
+
+/** Unter der Bezeichnung: Fälligkeit oder Bezug, dazu dieselben Hinweise wie auf dem Blatt */
+function Zeilenangaben({ zeile: r }: { zeile: Uebersicht["rechnungen"][number] }) {
+  return (
+    <>
+      {r.ueberfaellig ? (
+        <div className="small">
+          <Status tone="warn" emphasis="urgent" inline detail={relativeDays(daysUntil(r.dueDate))}>
+            Überfällig
+          </Status>
+        </div>
+      ) : (
+        r.kind === "rechnung" && (
+          <span className="small muted" style={{ display: "block" }}>
+            fällig {formatDate(r.dueDate)}
+          </span>
+        )
+      )}
+      {r.hinweise.map((hinweis) => (
+        <span key={hinweis} className="small muted" style={{ display: "block" }}>
+          {hinweis}
+        </span>
+      ))}
     </>
   );
 }
@@ -81,9 +115,7 @@ function OffenKarte({ data: { rechnungen, summen } }: { data: Uebersicht }) {
               <Link to="/rechnungen/$id" params={{ id: r.id }}>
                 {invoiceTitle(r.kind, r.variant, r.documentType)} {r.number}
               </Link>
-              <span className="small muted" style={{ display: "block" }}>
-                {r.kind === "rechnung" ? `fällig ${formatDate(r.dueDate)}${r.ueberfaellig ? " · überfällig" : ""}` : `zu ${r.zuRechnung ?? "–"}`}
-              </span>
+              <Zeilenangaben zeile={r} />
             </div>
             <span className="amount">{formatCurrency(r.open, r.currency)}</span>
           </div>
@@ -108,7 +140,8 @@ function OffenKarte({ data: { rechnungen, summen } }: { data: Uebersicht }) {
 /** Versand mit Protokoll. Das Formular steht gleich da: Dafür öffnet man die Seite */
 function VersandKarte({ contactId, mails }: { contactId: string; mails: Uebersicht["mails"] }) {
   const router = useRouter();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [erneut, setErneut] = useState(false);
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
@@ -118,11 +151,16 @@ function VersandKarte({ contactId, mails }: { contactId: string; mails: Uebersic
       <MailVerlauf mails={mails} titel={() => "Übersicht"} />
       {notice ? (
         <>
-          <div className="banner banner-ok" role="status">
-            {notice}
-          </div>
+          <NoticeBanner notice={notice} />
           <div className="actions">
-            <button type="button" className="btn" onClick={() => setNotice(null)}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setNotice(null);
+                setErneut(true);
+              }}
+            >
               Erneut senden
             </button>
           </div>
@@ -131,8 +169,10 @@ function VersandKarte({ contactId, mails }: { contactId: string; mails: Uebersic
         <SendMailForm
           kind="uebersicht"
           id={contactId}
-          onDone={(message) => {
-            setNotice(message);
+          fokus={erneut}
+          onDone={(text) => {
+            // Das Formular samt Knopf verschwindet: Der Fokus geht auf die Meldung
+            setNotice({ tone: "ok", text, fokus: true });
             void router.invalidate();
           }}
         />

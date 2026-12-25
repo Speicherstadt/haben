@@ -46,6 +46,12 @@ const doc = (rechnungen: OffeneRechnung[], felder: Partial<OffeneRechnungenDocum
   ...felder,
 });
 
+const factoring = { name: "Muster Factoring GmbH", iban: "DE02120300000000202051", accountHolder: "Muster Bank AG", notice: "Abgetreten." };
+const objektkonto = { iban: "DE02120300000000202051", bic: "BYLADEM1001", bank: "Musterbank", kontoinhaber: "Muster Alt GmbH" };
+/** Der Satz, der um Überweisung bittet */
+const zahlsatz = (rechnungen: OffeneRechnung[], felder: Partial<OffeneRechnungenDocument> = {}) =>
+  offeneRechnungenPdfData(doc(rechnungen, felder)).notes.find((n) => n.includes("überweisen"));
+
 const glatt = (text: string) => text.replaceAll("\u00a0", " ");
 
 describe("Übersicht offener Rechnungen (#4060)", () => {
@@ -86,13 +92,14 @@ describe("Übersicht offener Rechnungen (#4060)", () => {
       { label: "Rechnung 2026-038", hints: ["Guthaben aus einer Überzahlung"], paid: "120,00 €", open: "-20,00 €" },
     ]);
     expect(glatt(data.totals[0]!.value)).toBe("480,00 €");
+    // Storno einer schon erstatteten Korrektur: Den Betrag schuldet der Kunde wieder
+    const wieder = rechnung({ kind: "storno", number: "2026-040", gross: 11_900, open: 11_900, zuRechnung: "2026-036" });
+    expect(offeneRechnungenPdfData(doc([rechnung(), wieder])).rows[1]!.hints).toEqual(["zu 2026-036"]);
   });
 
   it("bittet nur um Überweisung, wo überwiesen werden soll: nicht bei Lastschrift, Bezahltem, Abtretung und Guthaben", () => {
-    const zahlsatz = (rechnungen: OffeneRechnung[], felder: Partial<OffeneRechnungenDocument> = {}) =>
-      offeneRechnungenPdfData(doc(rechnungen, felder)).notes.find((n) => n.includes("überweisen"));
     expect(zahlsatz([rechnung()])).toBe(
-      "Bitte überweisen Sie offene Beträge auf das Konto IBAN DE89 3704 0044 0532 0130 00 (BIC COBADEFFXXX) und geben Sie die Rechnungsnummer an.",
+      "Bitte überweisen Sie offene Beträge, soweit bei der Rechnung nichts anderes steht, auf das Konto IBAN DE89 3704 0044 0532 0130 00 (BIC COBADEFFXXX) und geben Sie die Rechnungsnummer an.",
     );
     expect(zahlsatz([rechnung()], { seller: { ...sampleSeller, kontoinhaber: "Max Muster" } })).toContain("Kontoinhaber: Max Muster");
     const { iban: _iban, bic: _bic, ...ohneKonto } = sampleSeller;
@@ -100,13 +107,36 @@ describe("Übersicht offener Rechnungen (#4060)", () => {
     expect(zahlsatz([rechnung({ paymentMethod: "lastschrift" })])).toBeUndefined();
     expect(zahlsatz([rechnung({ paymentMethod: "bereits_bezahlt" })])).toBeUndefined();
     expect(zahlsatz([rechnung({ gross: 10_000, open: 10_000 }), rechnung({ kind: "korrektur", gross: -20_000, open: -20_000 })])).toBeUndefined();
-
-    const factoring = { name: "Muster Factoring GmbH", iban: "DE02120300000000202051", accountHolder: "Muster Bank AG", notice: "Abgetreten." };
-    const abgetreten = offeneRechnungenPdfData(doc([rechnung({ factoring })]));
-    expect(abgetreten.rows[0]!.hints).toEqual(["Zahlungsempfänger: Muster Factoring GmbH, Kontoinhaber: Muster Bank AG, IBAN DE02 1203 0000 0000 2020 51"]);
-    expect(abgetreten.notes.join(" ")).not.toContain("DE89");
     expect(offeneRechnungenPdfData(doc([rechnung({ paymentMethod: "lastschrift" })])).rows[0]!.hints).toEqual(["laut Rechnung per Lastschrift"]);
     expect(offeneRechnungenPdfData(doc([rechnung({ paymentMethod: "bereits_bezahlt" })])).rows[0]!.hints).toEqual(["laut Rechnung bereits bezahlt"]);
+  });
+
+  it("nennt bei nur abgetretenen Rechnungen den Zahlungsempfänger und nirgends das eigene Konto, auch nicht in der Fußzeile", () => {
+    const abgetreten = offeneRechnungenPdfData(doc([rechnung({ factoring })]));
+    expect(abgetreten.rows[0]!.hints).toEqual(["Zahlungsempfänger: Muster Factoring GmbH, Kontoinhaber: Muster Bank AG, IBAN DE02 1203 0000 0000 2020 51"]);
+    expect(JSON.stringify(abgetreten)).not.toContain("DE89");
+    expect(JSON.stringify(offeneRechnungenPdfData(doc([rechnung({ paymentMethod: "bereits_bezahlt" })])))).not.toContain("DE89");
+    // Ist daneben etwas an uns zu überweisen, steht unser Konto da
+    expect(offeneRechnungenPdfData(doc([rechnung({ factoring }), rechnung()])).footer.join(" ")).toContain("DE89 3704 0044 0532 0130 00");
+  });
+
+  it("nennt das Konto, das auf den Rechnungen steht, und bei mehreren je Rechnung ihres", () => {
+    const eines = offeneRechnungenPdfData(doc([rechnung({ konto: objektkonto }), rechnung({ number: "2026-035", konto: objektkonto })]));
+    expect(eines.notes[0]).toContain("auf das Konto IBAN DE02 1203 0000 0000 2020 51 (BIC BYLADEM1001, Kontoinhaber: Muster Alt GmbH)");
+    expect(eines.rows.flatMap((r) => r.hints)).toEqual([]);
+    expect(eines.footer.join(" ")).toContain("DE02 1203 0000 0000 2020 51");
+    expect(JSON.stringify(eines)).not.toContain("DE89");
+
+    const mehrere = offeneRechnungenPdfData(
+      doc([rechnung({ konto: objektkonto }), rechnung({ number: "2026-035" }), rechnung({ number: "2026-036", factoring })]),
+    );
+    expect(mehrere.notes[0]).toBe("Bitte überweisen Sie offene Beträge auf das bei der Rechnung genannte Konto und geben Sie die Rechnungsnummer an.");
+    expect(mehrere.rows.map((r) => r.hints[0])).toEqual([
+      "Konto: IBAN DE02 1203 0000 0000 2020 51 (BIC BYLADEM1001, Kontoinhaber: Muster Alt GmbH)",
+      "Konto: IBAN DE89 3704 0044 0532 0130 00 (BIC COBADEFFXXX)",
+      expect.stringContaining("Muster Factoring GmbH"),
+    ]);
+    expect(mehrere.footer.join(" ")).not.toContain("IBAN");
   });
 
   it("ist auf Englisch vollständig englisch", () => {

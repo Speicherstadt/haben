@@ -79,7 +79,7 @@ export {
   sendQuoteMail,
 } from "./invoice-mail.ts";
 export { hatOffeneRechnungen, offeneRechnungen, offeneRechnungenPdf } from "./offene-rechnungen.ts";
-export { mailsForContact, offeneRechnungenMailDraft, sendOffeneRechnungenMail, uebersichtMailSchema } from "./offene-rechnungen-mail.ts";
+export { mailsForContact, offeneRechnungenMailDraft, sendOffeneRechnungenMail, uebersichtGesendet, uebersichtMailSchema } from "./offene-rechnungen-mail.ts";
 export {
   createDraftForReference,
   draftInputOf,

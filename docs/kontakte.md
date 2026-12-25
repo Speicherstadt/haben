@@ -181,7 +181,7 @@ Deutsche Nummern bestätigt das BZSt nicht. Mit `HABEN_EVATR=off` ([Umgebungsvar
 
 - **Rechnung schreiben** öffnet einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Zahlungsziel, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der vorausgewählte [Ansprechpartner](#ansprechpartner), die [Lieferanschrift](#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer.
 - **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
-- **Offene Rechnungen senden** schickt dem Kunden [alle offenen auf einem Blatt](rechnungen-zahlung.md#offene-rechnungen-senden); der Knopf steht dort, solange eine Rechnung offen ist.
+- **Offene Rechnungen senden** schickt dem Kunden [alle offenen auf einem Blatt](rechnungen-zahlung.md#offene-rechnungen-senden); der Knopf steht dort, solange eine Rechnung offen ist, auch wenn **Rechnungen schreiben** ausgeschaltet ist.
 
 Unter dem Formular zeigt die Detailseite, was mit dem Kontakt gelaufen ist:
 

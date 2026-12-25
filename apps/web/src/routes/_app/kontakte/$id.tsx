@@ -118,7 +118,7 @@ function ContactPage() {
 
 /** Seitenkopf: Name, Tags und was man vom Kontakt aus tut */
 function ContactHead({ busy, run, setNotice }: Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice">) {
-  const { contact, deletable, offeneRechnungen, tags, service } = Route.useLoaderData();
+  const { contact, deletable, offeneRechnungen, uebersichtVerschickt, tags, service } = Route.useLoaderData();
   const router = useRouter();
   const archive = useServerFn(archiveContact);
   const schreiben = useBereichAktiv("rechnungserstellung");
@@ -139,9 +139,9 @@ function ContactHead({ busy, run, setNotice }: Pick<ReturnType<typeof useAction>
             Zeiteinträge{service.openMinutes > 0 && ` · ${formatDuration(service.openMinutes)} offen`}
           </Link>
         )}
-        {offeneRechnungen && (
+        {(offeneRechnungen || uebersichtVerschickt) && (
           <Link to="/kontakte/$id/offene-rechnungen" params={{ id: contact.id }} className="btn">
-            Offene Rechnungen senden
+            {offeneRechnungen ? "Offene Rechnungen senden" : "Gesendete Übersichten"}
           </Link>
         )}
         {schreiben && (

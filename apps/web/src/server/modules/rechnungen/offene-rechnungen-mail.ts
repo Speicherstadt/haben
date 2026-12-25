@@ -96,6 +96,11 @@ export async function sendOffeneRechnungenMail(actor: string, contactId: string,
   });
 }
 
+/** Ob dieser Kunde schon eine Übersicht bekam: Dann führt der Kontakt zum Protokoll, auch wenn nichts mehr offen ist */
+export async function uebersichtGesendet(contactId: string): Promise<boolean> {
+  return (await db.$count(schema.mailLog, eq(schema.mailLog.contactId, contactId))) > 0;
+}
+
 /** Versand der Übersicht an diesen Kunden, neueste zuerst */
 export async function mailsForContact(contactId: string) {
   return db

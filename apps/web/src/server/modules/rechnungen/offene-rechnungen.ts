@@ -5,6 +5,8 @@ import {
   type OffeneRechnung,
   type OffeneRechnungenDocument,
   offeneRechnungenFilename,
+  type Seller,
+  type Zahlkonto,
 } from "@haben/dokumente";
 import { eq, inArray, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
@@ -67,6 +69,13 @@ async function belegangaben(ids: string[]) {
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/** Das Konto, wie es auf der Rechnung steht; ohne eigenen Eintrag lautet es auf den damaligen Firmennamen (wie withCurrentSeller) */
+function kontoDerRechnung(seller: Seller | null): Zahlkonto | null {
+  if (!seller?.iban) return null;
+  const { iban, bic, bank, name } = seller;
+  return { iban, kontoinhaber: seller.kontoinhaber?.trim() || name, ...(bic ? { bic } : {}), ...(bank ? { bank } : {}) };
+}
+
 /** Stand der offenen Rechnungen heute; null ohne den Kontakt, leere Liste ohne offene Beträge */
 export async function offeneRechnungen(contactId: string, today = serverToday()): Promise<OffeneRechnungenUebersicht | null> {
   const [contact] = await db.select().from(schema.contacts).where(eq(schema.contacts.id, contactId));
@@ -94,6 +103,7 @@ export async function offeneRechnungen(contactId: string, today = serverToday())
         ueberfaellig: zeile.listStatus === "ueberfaellig",
         zuRechnung: zeile.correctsNumber,
         paymentMethod,
+        konto: kontoDerRechnung(seller),
         ...(factoring ? { factoring } : {}),
         datei: hatPdf ? { kind, variant, documentType, language, format, seller } : null,
       };
@@ -117,7 +127,7 @@ export async function offeneRechnungenZumSenden(contactId: string, today = serve
   return uebersicht;
 }
 
-/** Das Blatt mit den heutigen Angaben von Firma und Kunde, im Markenprofil und mit dem Zahlungskonto des Kontakts */
+/** Das Blatt mit den heutigen Angaben von Firma und Kunde im Markenprofil; das Zahlungskonto kommt aus den Rechnungen */
 export async function uebersichtBlatt({ heute, contact, rechnungen, summen }: OffeneRechnungenUebersicht): Promise<{ pdf: Uint8Array; filename: string }> {
   const letterhead = await mitEingebautemLayout("rechnung", await loadLetterhead(db, contact.letterheadProfileId));
   const seller = await draftSeller(db, await loadCompany(), {

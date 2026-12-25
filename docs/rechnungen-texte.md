@@ -131,4 +131,6 @@ So setzt du einen ein:
 | `{stufe}`, `{frist}` | Mahnstufe und neue Zahlungsfrist (nur Mahnungen) | E-Mail |
 | `{anzahl}` | Anzahl der offenen Rechnungen (nur Übersicht offener Rechnungen) | E-Mail |
 
+Die Vorlage der Übersicht offener Rechnungen kennt nur `{datum}`, `{betrag}`, `{anzahl}`, `{kunde}`, `{firma}`, `{marke}` und `{absender}`.
+
 Beispiel: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban}.“ Mit `{anrede}, vielen Dank für Ihren Auftrag.` beginnt die Einleitung für Frau Muster mit „Sehr geehrte Frau Muster, vielen Dank für Ihren Auftrag.“ Wechselst du im Entwurf den Ansprechpartner, wechselt die Anrede mit. In wiederkehrenden Rechnungen gilt die Person aus der Vorlage, ohne sie die Anrede am Kontakt. Kopien und die Rechnung aus einem Angebot übernehmen die Platzhalter, nicht die Werte. [Wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) haben zusätzlich eigene.

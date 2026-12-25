@@ -107,6 +107,29 @@ function versandDaten(kind: Kind, id: string, state: ReturnType<typeof useMailFo
   return { kind, id, mail: { ...mail, attachmentIds } };
 }
 
+/** Statt des Formulars: solange der Entwurf lädt, wenn er nicht kam oder ohne E-Mail-Zugang */
+function NochKeinFormular({ geladen, error }: { geladen: boolean; error: string | null }) {
+  if (geladen)
+    return (
+      <p className="small" style={{ margin: 0 }}>
+        Für den Versand fehlt noch der E-Mail-Zugang:{" "}
+        <Link to="/einstellungen" search={{ bereich: "email" }}>
+          Einstellungen › E-Mail
+        </Link>
+        .
+      </p>
+    );
+  return error ? (
+    <div className="banner banner-danger" role="alert">
+      {error}
+    </div>
+  ) : (
+    <p className="small muted" style={{ margin: 0 }}>
+      Lädt …
+    </p>
+  );
+}
+
 /**
  * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Übersicht offener Rechnungen per E-Mail. Empfänger,
  * Betreff und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache
@@ -116,6 +139,7 @@ export function SendMailForm({
   kind,
   art,
   id,
+  fokus = false,
   onDone,
 }: {
   kind: Kind;
@@ -123,6 +147,8 @@ export function SendMailForm({
   art?: Belegart;
   /** Beleg, bei der Übersicht der Kontakt */
   id: string;
+  /** Das Formular löst einen Knopf ab, der den Fokus hatte („Erneut senden“): Er geht dann ins Feld „An“ */
+  fokus?: boolean;
   onDone: (message: string) => void;
 }) {
   const send = useServerFn(sendDocumentMail);
@@ -167,28 +193,7 @@ export function SendMailForm({
     }
   }
 
-  if (!state.draft) {
-    return error ? (
-      <div className="banner banner-danger" role="alert">
-        {error}
-      </div>
-    ) : (
-      <p className="small muted" style={{ margin: 0 }}>
-        Lädt …
-      </p>
-    );
-  }
-  if (!state.draft.configured) {
-    return (
-      <p className="small" style={{ margin: 0 }}>
-        Für den Versand fehlt noch der E-Mail-Zugang:{" "}
-        <Link to="/einstellungen" search={{ bereich: "email" }}>
-          Einstellungen › E-Mail
-        </Link>
-        .
-      </p>
-    );
-  }
+  if (!state.draft?.configured) return <NochKeinFormular geladen={state.draft !== null} error={error} />;
 
   return (
     <form
@@ -204,7 +209,14 @@ export function SendMailForm({
           Absender: {state.draft.absender}
         </p>
       )}
-      <EmpfaengerFeld to={state.to} onTo={state.setTo} quelle={state.draft.empfaengerQuelle} vorbelegt={Boolean(state.draft.to)} error={fehler("to")} />
+      <EmpfaengerFeld
+        to={state.to}
+        onTo={state.setTo}
+        quelle={state.draft.empfaengerQuelle}
+        vorbelegt={Boolean(state.draft.to)}
+        fokus={fokus}
+        error={fehler("to")}
+      />
       <TemplateChoice choices={state.draft.templates} subject={state.subject} body={state.body} setSubject={state.setSubject} setBody={state.setBody} />
       <Field label="Betreff" error={fehler("subject")}>
         {(control) => <input {...control} value={state.subject} onChange={(e) => state.setSubject(e.target.value)} required />}
@@ -302,6 +314,7 @@ function EmpfaengerFeld({
   onTo,
   quelle,
   vorbelegt,
+  fokus,
   error,
 }: {
   to: string;
@@ -309,12 +322,13 @@ function EmpfaengerFeld({
   quelle: string;
   /** Der Entwurf hatte schon eine Adresse; sonst steht der Hinweis zum Nachtragen */
   vorbelegt: boolean;
+  fokus: boolean;
   error: string | null | undefined;
 }) {
   return (
     <>
       <Field label="An" error={error}>
-        {(control) => <input {...control} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
+        {(control) => <input {...control} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" autoFocus={fokus} required />}
       </Field>
       {quelle && (
         <p className="small muted" style={{ margin: "-4px 0 0" }}>
