@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { testfirma } from "../auswertungen/test-automatik.ts";
+import { testfirma, testkunde, testrechnung } from "../auswertungen/test-automatik.ts";
 
 /*
  * Umbuchungen zwischen eigenen Konten ohne Klick (#4057, Stufe 1): nur mit dem Haken an beiden Konten und der IBAN des
@@ -56,11 +56,11 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
 
   beforeEach(() => firma());
 
-  async function umsatz(kontoId: string, tag: string, amount: number, iban: string | null, currency = "EUR"): Promise<string> {
+  async function umsatz(kontoId: string, tag: string, amount: number, iban: string | null, currency = "EUR", q: postgres.Sql | postgres.TransactionSql = sql) {
     seq += 1;
-    const [abruf] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+    const [abruf] = await q<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
       values (${kontoId}, 'umsatz.csv', ${String(seq).padStart(64, "0")}, 'swan', 1, 0) returning id`;
-    const [row] = await sql<{ id: string }[]>`
+    const [row] = await q<{ id: string }[]>`
       insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, counterparty_iban, purpose, dedup_hash)
       values (${kontoId}, ${abruf!.id}, ${tag}, ${amount}, ${currency}, 'Testfirma', ${iban}, 'Steuerrücklage', ${`h${seq}`}) returning id`;
     return row!.id;
@@ -189,6 +189,73 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
     expect(laeufe.flatMap((lauf) => lauf.fehler)).toEqual([]);
     expect(laeufe.reduce((summe, lauf) => summe + lauf.gebucht, 0)).toBe(2);
     expect(await sql`select id from allocations`).toHaveLength(2);
+  });
+
+  it.each<[string, (tx: postgres.TransactionSql) => Promise<unknown>]>([
+    ["verliert ein Konto den Haken", (tx) => tx`update bank_accounts set auto_transfer_enabled = false where id = ${steuer}`],
+    ["kommt ein zweiter Zugang dazu", (tx) => umsatz(steuer, "2026-10-03", 50_000, GESCHAEFT, "EUR", tx)],
+  ])(
+    "%s zwischen Auswahl und Buchung, bleibt es ein Vorschlag",
+    async (_was, aendern) => {
+      await abgang("2026-10-01");
+      await zugang("2026-10-02");
+      const { lauf } = await sql.begin(async (tx) => {
+        // Hält die Buchung an, nachdem die Automatik das Paar ausgewählt hat
+        const [sperre] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid from bank_accounts where id = ${steuer} for update`;
+        const lauf = auto.automatischZuordnen();
+        const wartende = () => sql`select pid from pg_stat_activity where ${sperre!.pid} = any(pg_blocking_pids(pid))`;
+        await expect.poll(wartende, { timeout: 10_000 }).toHaveLength(1);
+        await aendern(tx);
+        return { lauf };
+      });
+      expect(await lauf).toEqual(NICHTS);
+      expect(await zugeordnet()).toEqual([]);
+    },
+    30_000,
+  );
+
+  it("nicht bei offenem Dublettenverdacht an einer Seite", async () => {
+    await abgang("2026-10-01");
+    const verdaechtig = await zugang("2026-10-02");
+    const anderer = await umsatz(steuer, "2026-08-02", 777, null);
+    await sql`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${verdaechtig}, ${anderer})`;
+    expect(await auto.automatischZuordnen()).toEqual(NICHTS);
+  });
+
+  it("nicht, wenn eine offene Rechnung denselben Betrag hat: Der Zugang könnte ihre Zahlung sein", async () => {
+    await testrechnung(await testkunde());
+    await abgang("2026-10-01", { betrag: 59_500 });
+    await zugang("2026-10-02", { betrag: 59_500 });
+    expect(await auto.automatischZuordnen()).toEqual(NICHTS);
+    expect(await zugeordnet()).toEqual([]);
+  });
+
+  it("lässt Paare vor der Eröffnung still offen: Dorthin lässt sich nie buchen", async () => {
+    const { createManualEntry } = await import("../buchhaltung/index.ts");
+    await sql`update company set rechtsform = 'gmbh'`;
+    const lines = [
+      { account: "1200", debit: 100, credit: 0 },
+      { account: "9000", debit: 0, credit: 100 },
+    ];
+    await createManualEntry(actor, { kind: "eroeffnung", date: "2026-01-01", description: "Eröffnungsbilanz", lines }, "2026-12-01");
+    await abgang("2025-12-30");
+    await zugang("2026-01-02");
+    expect(await auto.automatischZuordnen()).toEqual(NICHTS);
+  });
+
+  it("nennt in einer Fehlermeldung, um welche Umbuchung es geht", async () => {
+    await abgang("2026-10-01");
+    await zugang("2026-10-02");
+    // Wie eine Sperre, die erst die Buchung selbst merkt
+    await sql.unsafe(`create function test_sperre() returns trigger language plpgsql as $$ begin raise exception 'gesperrt'; end $$;
+      create trigger test_sperre before insert on allocations for each row execute function test_sperre()`);
+    try {
+      const { gebucht, fehler } = await auto.automatischZuordnen();
+      expect(gebucht).toBe(0);
+      expect(fehler).toEqual([expect.stringMatching(/^Automatische Zuordnung \(Umbuchung Testfirma vom 01\.10\.2026\): /)]);
+    } finally {
+      await sql.unsafe("drop trigger test_sperre on allocations; drop function test_sperre()");
+    }
   });
 
   it("steht als „automatisch zugeordnet“ in der Liste und mit eigenem Akteur im Änderungsprotokoll", async () => {

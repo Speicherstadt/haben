@@ -1,19 +1,24 @@
 // Umbuchungen zwischen eigenen Konten ohne Klick als Geldtransit buchen (#4057), wenn beide Konten es eingeschaltet haben
 
+import { eindeutigeGegenbuchung } from "@haben/core";
 import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { BESTAETIGEN_HOECHSTENS } from "../../../lib/bestaetigen-grenze.ts";
+import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
-import { periodReported } from "../buchhaltung/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
+import { datumGesperrt, periodReported } from "../buchhaltung/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { ownAccounts } from "./accounts.ts";
 import { type AutoLauf, zeitraumGemeldet } from "./auto-meldungen.ts";
+import { zugeordnet } from "./auto-umsaetze.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
 import { externeHerkunft } from "./externe-herkunft.ts";
 import { openItems } from "./offene-posten.ts";
 import { lockTransactions } from "./payment-booking.ts";
 import { listTransactions } from "./transaction-list.ts";
 import { allocateTransferIn } from "./transfers.ts";
+import { offeneUebertragsKandidaten } from "./uebertrag-kandidaten.ts";
 import { mitHinweisen } from "./umsatzauswahl.ts";
 
 /** Eingeschaltet, weder stillgelegt noch ausgeschlossen, wie bei den Zahlungseingängen (auto-zuordnung.ts) */
@@ -24,6 +29,7 @@ interface Seite {
   id: string;
   bankAccountId: string;
   bookingDate: string;
+  amount: number;
   counterpartyName: string;
 }
 
@@ -46,6 +52,7 @@ async function moeglichePaare(): Promise<Paar[]> {
     id: t.id,
     bankAccountId: t.bankAccountId,
     bookingDate: t.bookingDate,
+    amount: t.amount,
     counterpartyName: t.counterpartyName,
   });
   const nieZugeordnet = (t: typeof ab | typeof zu) =>
@@ -68,7 +75,10 @@ async function moeglichePaare(): Promise<Paar[]> {
     .orderBy(asc(ab.bookingDate), asc(ab.id), asc(zu.id));
 }
 
-/** Die Paare, die auch die Liste auf beiden Seiten genau so vorschlägt: ganz offen, ohne Dublettenverdacht, ohne zweite Möglichkeit */
+/**
+ * Die Paare, die auch die Liste auf beiden Seiten genau so vorschlägt: ganz offen, ohne Dublettenverdacht, ohne zweite
+ * Möglichkeit, weder als Umbuchung noch als Zahlung eines offenen Postens über denselben Betrag
+ */
 async function vorgeschlagen(paare: readonly Paar[]): Promise<Paar[]> {
   const ids = [...new Set(paare.flatMap(({ abgang, zugang }) => [abgang.id, zugang.id]))];
   const konten = [...new Set(paare.flatMap(({ abgang, zugang }) => [abgang.bankAccountId, zugang.bankAccountId]))];
@@ -89,15 +99,24 @@ async function vorgeschlagen(paare: readonly Paar[]): Promise<Paar[]> {
   );
 }
 
+/** Ob das Paar noch das einzige ist: Seit dem Vorschlag kann ein Import einen zweiten Umsatz gebracht haben */
+async function nochEindeutig(tx: Tx, { abgang, zugang }: Paar, konten: readonly { id: string; iban: string | null }[]): Promise<boolean> {
+  const [von, bis] = [abgang.bookingDate, zugang.bookingDate].toSorted();
+  const vorrat = await offeneUebertragsKandidaten([abgang.amount, zugang.amount], von!, bis!, tx);
+  const selbst = vorrat.find((umsatz) => umsatz.id === abgang.id);
+  return selbst !== undefined && eindeutigeGegenbuchung(selbst, (id) => konten.find((k) => k.id === id)?.iban, vorrat)?.id === zugang.id;
+}
+
 /**
- * Bucht beide Seiten wie „Beide Seiten als Geldtransit buchen“; false, wenn eine inzwischen zugeordnet ist oder ein Konto den
- * Haken nicht mehr hat. Die Sperre an den Konten, vor der an den Umsätzen wie beim Import, hält es bis zur Buchung so.
+ * Bucht beide Seiten wie „Beide Seiten als Geldtransit buchen“; false, wenn eine inzwischen zugeordnet ist, ein weiterer Umsatz
+ * in Frage kommt oder ein Konto den Haken nicht mehr hat. Die Sperre an den Konten, vor der an den Umsätzen wie beim Import,
+ * hält es bis zur Buchung so.
  */
 function paarBuchen({ abgang, zugang }: Paar): Promise<boolean> {
   return withActor(AUTO_ZUORDNUNG_ACTOR, async (tx) => {
     const a = schema.bankAccounts;
     const konten = await tx
-      .select({ id: a.id })
+      .select({ id: a.id, iban: a.iban })
       .from(a)
       .where(and(inArray(a.id, [abgang.bankAccountId, zugang.bankAccountId]), mitAutomatik(a)))
       .orderBy(asc(a.id))
@@ -105,8 +124,7 @@ function paarBuchen({ abgang, zugang }: Paar): Promise<boolean> {
     if (konten.length !== 2) return false;
     const ids = [abgang.id, zugang.id];
     await lockTransactions(tx, ids);
-    const [vorhanden] = await tx.select({ id: schema.allocations.id }).from(schema.allocations).where(inArray(schema.allocations.transactionId, ids)).limit(1);
-    if (vorhanden) return false;
+    if ((await zugeordnet(ids, tx)) || !(await nochEindeutig(tx, { abgang, zugang }, konten))) return false;
     await allocateTransferIn(tx, { transactionId: abgang.id, counterpartId: zugang.id });
     return true;
   });
@@ -118,14 +136,23 @@ async function schonGemeldet({ abgang, zugang }: Paar): Promise<Seite | null> {
   return (await periodReported(db, zugang.bookingDate)) ? zugang : null;
 }
 
+/** Vor der Eröffnung oder nach einem Wechsel des Kontenrahmens: Dorthin bucht auch niemand von Hand, also ohne Meldung */
+async function unbuchbar({ abgang, zugang }: Paar): Promise<boolean> {
+  const firma = await loadCompany();
+  return (await datumGesperrt(db, firma, abgang.bookingDate)) !== null || (await datumGesperrt(db, firma, zugang.bookingDate)) !== null;
+}
+
 async function umbuchungBuchen(paar: Paar): Promise<AutoLauf> {
   const gemeldet = await schonGemeldet(paar);
   if (gemeldet) return { gebucht: 0, meldungen: [zeitraumGemeldet(gemeldet)] };
+  if (await unbuchbar(paar)) return { gebucht: 0, meldungen: [] };
   try {
     return { gebucht: (await paarBuchen(paar)) ? 2 : 0, meldungen: [] };
   } catch (error) {
-    const text = `Automatische Zuordnung (Umbuchung): ${error instanceof Error ? error.message : "Unbekannter Fehler"}`;
-    return { gebucht: 0, meldungen: [{ umsatzId: paar.abgang.id, text }] };
+    const { id, counterpartyName, bookingDate } = paar.abgang;
+    const umbuchung = `${counterpartyName || "ohne Gegenpartei"} vom ${formatDate(bookingDate)}`;
+    const text = `Automatische Zuordnung (Umbuchung ${umbuchung}): ${error instanceof Error ? error.message : "Unbekannter Fehler"}`;
+    return { gebucht: 0, meldungen: [{ umsatzId: id, text }] };
   }
 }
 

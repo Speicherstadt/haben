@@ -390,7 +390,7 @@ Von zwei offenen Zahlungen derselben Rechnung zählt die ältere, auch auf einem
 
 An einem Bankkonto bucht derselbe Haken auch eindeutige [Rücklastschriften](#rücklastschrift-automatisch-zuordnen).
 
-Alles andere bleibt ein Vorschlag für dich, außer [Umbuchungen zwischen deinen Konten](#umbuchungen-automatisch-zuordnen) mit eigenem Haken, also auch Belege, [Dauerbelege](#dauerbelege-noch-zu-prüfen) und Buchungen ohne Rechnung. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt: Sonst änderte jeder, der Nummer und Betrag einer Rechnung kennt, die Stammdaten des Kunden.
+Alles andere bleibt ein Vorschlag für dich, also auch Belege, [Dauerbelege](#dauerbelege-noch-zu-prüfen) und Buchungen ohne Rechnung. Nur [Umbuchungen zwischen deinen Konten](#umbuchungen-automatisch-zuordnen) haben einen eigenen Haken. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt: Sonst änderte jeder, der Nummer und Betrag einer Rechnung kennt, die Stammdaten des Kunden.
 
 In der Liste steht unter dem Verwendungszweck **automatisch zugeordnet**, ebenso an der Zuordnung in den Details; im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) trägt sie den Akteur `system:bank-zuordnung`, das Ein- und Ausschalten den Namen dessen, der es getan hat. [Aufheben](#zuordnung-aufheben) geht wie bei jeder Zuordnung; einen aufgehobenen Umsatz ordnet Haben nicht noch einmal von selbst zu. Ist die Rechnung damit bezahlt, meldet Haben [`rechnung.bezahlt`](webhooks.md) wie nach einer Zuordnung von Hand.
 
@@ -401,7 +401,8 @@ In der Liste steht unter dem Verwendungszweck **automatisch zugeordnet**, ebenso
 - ein Abgang und ein Zugang in Euro über denselben Betrag, höchstens fünf Tage auseinander, beide noch ganz offen und nie zugeordnet gewesen;
 - jede Seite nennt die IBAN des anderen Kontos;
 - kein anderer Umsatz kommt als Gegenbuchung in Frage: Zwei gleich hohe Umbuchungen in denselben Tagen bleiben Vorschläge;
-- kein Umsatz stammt von einer externen Quelle über die REST-API, und keiner liegt in einem schon gemeldeten Zeitraum.
+- keine offene Rechnung und kein offener Beleg hat denselben Betrag und passt als [Vorschlag](#vorschläge);
+- kein Umsatz steht unter [Dublettenverdacht](#dubletten) oder stammt von einer [externen Quelle](#externe-quelle) über die REST-API, keiner liegt in einem schon gemeldeten Zeitraum, und keines der beiden Konten ist [stillgelegt](#konto-stilllegen).
 
 Zeitpunkt, Kennzeichen, Änderungsprotokoll und Aufheben sind wie bei den Zahlungseingängen.
 

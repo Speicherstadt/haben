@@ -51,8 +51,9 @@ export function UmbuchungenFeld({ checked, onChange }: { checked: boolean; onCha
       </label>
       <span id="auto-umbuchungen-hinweis" className="field-hint">
         Wirkt nur, wenn auch das andere Konto diesen Haken hat. Haben bucht dann beide Seiten ohne Klick als Geldtransit: gleicher Betrag in Euro, höchstens
-        fünf Tage auseinander, und jede Seite nennt die IBAN des anderen Kontos. Kommen zwei Umbuchungen in Frage oder ist ein Zeitraum schon gemeldet, bleibt
-        es ein Vorschlag, ebenso bei Umsätzen aus einer externen Quelle der REST-API. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
+        fünf Tage auseinander, und jede Seite nennt die IBAN des anderen Kontos. Kommen zwei Umbuchungen oder ein offener Posten über denselben Betrag in Frage
+        oder ist ein Zeitraum schon gemeldet, bleibt es ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen eines
+        der Konten. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
       </span>
     </div>
   );

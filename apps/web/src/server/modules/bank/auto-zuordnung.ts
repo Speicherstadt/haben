@@ -179,7 +179,7 @@ async function rechnungenZuordnen(kontoIds: readonly string[]): Promise<AutoLauf
       gebucht.push(await bestaetigeVorschlaege(AUTO_ZUORDNUNG_ACTOR, [id], { nur: auswahl.nur, buchung: { ibanAmKontakt: false } }));
     } catch (error) {
       // Hat ein anderer Lauf oder eine Person den Umsatz inzwischen zugeordnet, ist nichts schiefgegangen
-      if (await zugeordnet(id)) continue;
+      if (await zugeordnet([id])) continue;
       liegengeblieben.add(item.id);
       meldungen.push({ umsatzId: id, text: `Automatische Zuordnung: ${error instanceof Error ? error.message : "Unbekannter Fehler"}` });
     }
