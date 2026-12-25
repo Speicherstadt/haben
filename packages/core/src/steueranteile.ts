@@ -73,16 +73,26 @@ export function ohneSteueranteile(totals: InvoiceTotals, weggenommen: readonly T
 }
 
 /**
- * Was vor einer Ausbuchung nach einer Verrechnung als erfasst gilt, für settlementTaxShares, wenn sie nur ihren eigenen Anteil
- * trägt. Hat die Korrektur den Mix geändert (`rest`), tragen Zahlungen davor noch die Sätze der vollen Rechnung. Umsatzsteuer
- * meldet bei Soll nur die Ausbuchung, bei Ist nur die Zahlung: Holte die Ausbuchung den Unterschied nach, minderte sie bei
- * Soll das falsche Entgelt (§ 17 Abs. 2 Nr. 1 UStG), bei Ist meldete ihn niemand mehr. Darum zählen Zahlungen mit ihrem
- * Anteil am Rest, Ausbuchungen wie gebucht.
+ * Was vor einer Ausbuchung nach einer Korrektur als erfasst gilt, verrechnet (#3862) oder noch offen (#3906), für
+ * settlementTaxShares, wenn sie nur ihren eigenen Anteil trägt. Hat die Korrektur den Mix geändert (`rest`), tragen Zahlungen
+ * davor noch die Sätze der vollen Rechnung. Umsatzsteuer meldet bei Soll nur die Ausbuchung, bei Ist nur die Zahlung: Holte die
+ * Ausbuchung den Unterschied nach, minderte sie bei Soll das falsche Entgelt (§ 17 Abs. 2 Nr. 1 UStG), bei Ist meldete ihn
+ * niemand mehr. Darum zählen Zahlungen mit ihrem Anteil am Rest, Ausbuchungen wie gebucht.
  */
 export function erfasstVorAusbuchung(rest: InvoiceTotals, bisher: readonly { zahlung: boolean; amount: Cents; shares: TaxShare[] }[]): TaxShare[] {
   const bezahlt = bisher.filter((b) => b.zahlung).reduce((sum, b) => sum + b.amount, 0);
   return [...paidTaxShares(rest, bezahlt), ...bisher.filter((b) => !b.zahlung).flatMap((b) => b.shares)];
 }
+
+/**
+ * Der Anteil einer Ausbuchung bei offener Korrektur mit allen Sätzen der Rechnung, fehlende mit null: Nimmt die Korrektur einen
+ * Satz ganz zurück, trägt die Ausbuchung ihn nicht. Ohne die Zeile hielte recordedTaxShares den Anteil vor der Verrechnung für
+ * unpassend; Voranmeldung, Anzahlungsplan und nächste Zahlung rechneten ihn über die volle Rechnung neu.
+ */
+export const mitAllenSaetzen = (totals: InvoiceTotals, anteile: readonly TaxShare[]): TaxShare[] => [
+  ...anteile,
+  ...totals.taxes.filter((t) => !anteile.some((a) => a.rate === t.rate)).map((t) => ({ rate: t.rate, base: 0, tax: 0 })),
+];
 
 /** Ob eine Verrechnung den Mix geändert hat: `mix` trägt andere Sätze oder Beträge als die Rechnung */
 export const andererMix = (totals: InvoiceTotals, mix: InvoiceTotals): boolean =>
