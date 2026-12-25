@@ -655,6 +655,7 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
 
     it.each([
       { weg: "„Neu anmelden“", ziel: {}, konten: [giro], status: "aktiv" },
+      { weg: "„Neu anmelden“ mit Wahl unter mehreren Konten", ziel: {}, konten: [giro, tagesgeld], status: "wahl" },
       { weg: "„Bank hinzufügen“", ziel: { fetchFrom: tag(today(), -30) }, konten: [giro], status: "aktiv" },
       { weg: "„Bank hinzufügen“ mit Wahl unter mehreren Konten", ziel: { fetchFrom: tag(today(), -30) }, konten: [giro, tagesgeld], status: "wahl" },
     ])("verschwindet mit der nächsten gelungenen Freigabe über $weg", async ({ ziel, konten, status }) => {
@@ -756,6 +757,28 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       expect(beendet(ab)).toEqual([]);
     });
 
+    it("verwirft beim neuen Versuch einen wartenden auch bei einer anderen Bank", async () => {
+      await starten({ aspspName: "Zweitbank" });
+      await starten();
+      expect((await sql`select aspsp_name from bank_connections`).map((c) => c.aspsp_name)).toEqual(["Testbank"]);
+    });
+
+    it("lässt Verbindungen mit anderem Status unberührt, auch ohne Konto", async () => {
+      for (const status of ["aktiv", "abgelaufen", "widerrufen"] as const) await verbindungAnlegen({ status });
+      const andere = await zeilen();
+      await ablehnen();
+      const neu = await freigeben([giro]);
+      expect(await zeilen()).toEqual([[neu.connectionId, "aktiv", null], ...andere]);
+    });
+
+    it("lässt Banken mit ähnlichem Namen unberührt", async () => {
+      for (const aspspName of ["testbank", "Testbank ", "Testbank Nord"]) await verbindungAnlegen({ aspspName });
+      const aehnliche = await zeilen();
+      await ablehnen();
+      const neu = await freigeben([giro]);
+      expect(await zeilen()).toEqual([[neu.connectionId, "aktiv", null], ...aehnliche]);
+    });
+
     it("beendet die Sitzung eines ersetzten Fehlversuchs genau einmal bei Enable Banking, nach Fehlschlag und nach Erfolg; ohne Sitzung fragt Haben nicht", async () => {
       await ablehnen();
       let ab = api.calls.length;
@@ -772,6 +795,23 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       const neu = await freigeben([giro]);
       expect(beendet(ab)).toEqual([zweite]);
       expect(await zeilen()).toEqual([[neu.connectionId, "aktiv", null]]);
+    });
+
+    it("beendet die Sitzungen aller ersetzten Fehlversuche, auch wenn Enable Banking die erste ablehnt", async () => {
+      const { encrypt } = await import("../../crypto.ts");
+      const alte = ["alt-1", "alt-2", "alt-3"];
+      for (const sitzung of alte) await verbindungAnlegen({ ciphertext: encrypt(Buffer.from(sitzung, "utf8")) });
+      const beendete: string[] = [];
+      await mitApi(
+        async (pfad, method) => {
+          if (method !== "DELETE") return undefined;
+          return beendete.push(pfad.split("/").pop()!) === 1 ? json({ message: "gestört" }, 500) : undefined;
+        },
+        async () => {
+          expect(await freigeben([giro])).toMatchObject({ ok: true });
+        },
+      );
+      expect(beendete.sort()).toEqual(alte);
     });
 
     it("verbindet auch, wenn Enable Banking das Beenden der alten Sitzung ablehnt, wie beim Trennen", async () => {
@@ -829,6 +869,41 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       expect(beendet(ab)).toEqual([]);
     });
 
+    it("bleibt samt Sitzung stehen, wenn das Speichern des neuen Fehlversuchs scheitert", async () => {
+      const { connectionId } = await freigeben([karte]);
+      const state = await starten();
+      const ab = api.calls.length;
+      await sql`alter table bank_connections add constraint nicht_speicherbar check (last_error <> 'nicht speicherbar')`;
+      try {
+        await expect(sync.completeConnection(ACTOR, { state, error: "access_denied", errorDescription: "nicht speicherbar" })).rejects.toThrow();
+      } finally {
+        await sql`alter table bank_connections drop constraint nicht_speicherbar`;
+      }
+      expect(await zeilen()).toEqual([[connectionId, "fehler", OHNE_KONTO]]);
+      expect(beendet(ab)).toEqual([]);
+    });
+
+    it("weicht dem neuen Fehlversuch in einem Schritt: Solange er speichert, steht nur der alte da", async () => {
+      const { sperrtest } = await import("../../testdaten/test-banksperren.ts");
+      const alt = await ablehnen();
+      const state = await starten();
+      let waehrenddessen: unknown;
+      let neu: { connectionId: string } | undefined;
+      const ergebnisse = await sperrtest(sql).gleichzeitig(
+        (halter) => halter`select id from bank_connections where id = ${alt.connectionId} for update`,
+        async () => {
+          neu = await sync.completeConnection(ACTOR, { state, error: "access_denied", errorDescription: "Zeit abgelaufen." });
+        },
+        async () => {
+          waehrenddessen = await zeilen();
+        },
+        { zweiterWartet: false },
+      );
+      expect(ergebnisse).toEqual([]);
+      expect(waehrenddessen).toEqual([[alt.connectionId, "fehler", ABGELEHNT]]);
+      expect(await zeilen()).toEqual([[neu!.connectionId, "fehler", "Zeit abgelaufen."]]);
+    });
+
     it("bleibt stehen, wenn ein neuer Versuch den laufenden vor dessen Abschluss verworfen hat", async () => {
       const { connectionId } = await ablehnen();
       const state = await starten();
@@ -846,7 +921,7 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       expect(await zeilen()).toEqual([[connectionId, "fehler", ABGELEHNT]]);
     });
 
-    /** Zwei Versuche, beide schon bei der Bank; `konten` gibt sie dem ersten und dem zweiten frei. Beide speichern gleichzeitig */
+    /** Zwei Versuche speichern gleichzeitig; `erste` und `zweite` sind die Konten, die die Bank dem ersten und dem zweiten freigibt */
     async function gleichzeitigZurueck(erste: Konto[], zweite: Konto[]) {
       const { sperrtest } = await import("../../testdaten/test-banksperren.ts");
       const states = ["gleichzeitig-1", "gleichzeitig-2"];
@@ -887,7 +962,7 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       expect(beendet(ab)).toHaveLength(1);
     });
 
-    it("sperrt sich nicht mit einem neuen Versuch, der die wartenden verwirft, während einer von ihnen zurückkommt", async () => {
+    it("verklemmt sich nicht mit einem neuen Versuch, der die wartenden verwirft, während einer von ihnen zurückkommt", async () => {
       const { sperrtest } = await import("../../testdaten/test-banksperren.ts");
       // Die Zeilen liegen umgekehrt zu ihrer id: Wer sie sperrt, wie sie liegen, kommt von der anderen Seite. Ohne das Aufräumen
       // davor nähme Postgres Lücken früherer Fälle, in beliebiger Reihenfolge
@@ -905,6 +980,27 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       const wartend = await sql`select id from bank_connections where status = 'wartet'`;
       expect(wartend).toHaveLength(1);
       expect([zuletzt, mitte]).not.toContain(wartend[0]!.id);
+    });
+
+    it("verklemmt sich nicht mit einem neuen Versuch, wenn währenddessen ein weiterer dazukommt und gleich scheitert", async () => {
+      const { sperrtest } = await import("../../testdaten/test-banksperren.ts");
+      const [spaeter, wartet] = ["1", "2"].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+      await verbindungAnlegen({ id: wartet, status: "wartet", lastError: null, state: "wartet" });
+      const ergebnisse = await sperrtest(sql).gleichzeitig(
+        (halter) => halter`select id from bank_connections where id = ${wartet!} for update`,
+        () => starten(),
+        async () => {
+          // Diese Zeile sieht der neue Versuch beim Sperren noch nicht; löschte er danach alle wartenden, träfe er auf sie
+          await verbindungAnlegen({ id: spaeter, status: "wartet", lastError: null, state: "spaeter" });
+          await sync.completeConnection(ACTOR, { state: "spaeter", error: "access_denied", errorDescription: ABGELEHNT });
+        },
+      );
+      expect(ergebnisse).toEqual([]);
+      expect(await zeilen()).toEqual([[spaeter, "fehler", ABGELEHNT]]);
+      // Es wartet nur noch der neue Versuch
+      const wartend = await sql`select id from bank_connections where status = 'wartet'`;
+      expect(wartend).toHaveLength(1);
+      expect(wartend[0]!.id).not.toBe(wartet);
     });
 
     it("hinterlässt nach zwei gleichzeitig gelungenen Versuchen nur eine Verbindung", async () => {
