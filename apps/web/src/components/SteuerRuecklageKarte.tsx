@@ -135,7 +135,7 @@ function Konten({ bericht, fehlt, rolle }: { bericht: SteuerRuecklageBericht; fe
 
 /** Was die Schätzung nicht weiß, das Wichtigste zuerst */
 export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe, umsatzsteuer, konten, ergebnis }: SteuerRuecklageBericht): string[] {
-  const { fehlen, bis, laufendAb, befreit } = umsatzsteuer;
+  const { fehlen, bis, laufendAb, befreitBis, befreit } = umsatzsteuer;
   return [
     ...(fehlen.length > 0
       ? [
@@ -144,6 +144,9 @@ export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe
       : []),
     ...(laufendAb ? [`Die Umsatzsteuer ab ${periodLabel(laufendAb)} ist noch nicht eingerechnet, weil der Zeitraum noch läuft.`] : []),
     ...(befreit ? ["Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier."] : []),
+    ...(befreitBis
+      ? [`Bis ${periodLabel(befreitBis)} warst du von der Voranmeldung befreit: Diese Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier.`]
+      : []),
     ...(keineVorauszahlungen && gezahlt === 0
       ? [`Nach deinen Angaben sind keine Vorauszahlungen festgesetzt. Die ganze Einkommensteuer für ${jahr} kommt dann auf einmal mit dem Bescheid.`]
       : []),
@@ -183,14 +186,18 @@ export function ruecklageSatzEingabe(wert: string): { satz: BasisPoints | null; 
   return { satz, fehler: null };
 }
 
+function ergebnisText({ bedarf, fehlt }: Ruecklage): string {
+  if (fehlt === null) return `Zurückzulegen: ${formatEuro(bedarf)}`;
+  return fehlt > 0 ? `Es fehlen ${formatEuro(fehlt)}` : "Gedeckt";
+}
+
 /** Meldung nach dem Speichern mit dem Ergebnis: Es steht über dem Feld, am Handy außer Sicht und ohne Ansage */
 export function ruecklageMeldung(satz: BasisPoints | null, bericht: SteuerRuecklageBericht): string {
   if (satz === null) return "Prozentsatz entfernt.";
   const { ergebnis } = bericht;
   if (!ergebnis) return "Prozentsatz gespeichert.";
-  if (ergebnis.fehlt === null) return `Prozentsatz gespeichert. Zurückzulegen: ${formatEuro(ergebnis.bedarf)}.`;
   const ohne = ohneZeitraeume(bericht);
-  return `Prozentsatz gespeichert. ${ergebnis.fehlt > 0 ? `Es fehlen ${formatEuro(ergebnis.fehlt)}` : "Gedeckt"}${ohne ? `, ${ohne}` : ""}.`;
+  return `Prozentsatz gespeichert. ${ergebnisText(ergebnis)}${ohne ? `, ${ohne}` : ""}.`;
 }
 
 function SatzForm({ bericht }: { bericht: SteuerRuecklageBericht }) {

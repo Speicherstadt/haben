@@ -114,6 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
           // Der September ist abgelaufen und nicht abgegeben
           fehlen: monatlich ? [{ year: 2026, month: 9 }] : [],
           laufendAb: { year: 2026, month: monatlich ? 11 : 10 },
+          befreitBis: null,
           befreit: false,
         });
         // Eingegangen sind 17.000 € netto; die EÜR zählt die 3.230 € Umsatzsteuer darauf als Einnahme
@@ -254,7 +255,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       await sql`update company set kleinunternehmer = false`;
       await rechnung(await kunde(stammdaten), 100_000, "2026-10-05", "2026-10-19");
       expect((await umsatzsteuer.ladeZahllast(HEUTE)).computedKz83).toBe(19_000);
-      expect((await bericht(HEUTE))!.umsatzsteuer).toEqual({ betrag: 0, bis: null, fehlen: [], laufendAb: null, befreit: true });
+      expect((await bericht(HEUTE))!.umsatzsteuer).toEqual({ betrag: 0, bis: null, fehlen: [], laufendAb: null, befreitBis: null, befreit: true });
     });
 
     it("ab diesem Jahr befreit: Der Dezember des Vorjahres zählt noch, ohne offenen Betrag nennt die Karte keinen Zeitraum", async () => {
@@ -266,6 +267,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
         bis: { year: 2026, month: 12 },
         fehlen: [],
         laufendAb: null,
+        befreitBis: null,
         befreit: true,
       });
     }, 30_000);
@@ -286,9 +288,31 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       expect((await bericht("2027-01-20"))!.umsatzsteuer).toMatchObject({ befreit: false, laufendAb: { year: 2027, month: 1 } });
     });
 
-    it("ab Juli wieder vierteljährlich: Im August läuft das 3. Quartal", async () => {
+    it("ab Juli wieder vierteljährlich: Im August läuft das 3. Quartal, bis Juni kommt die Umsatzsteuer mit der Jahreserklärung", async () => {
       await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'keine'), (2026, 7, 'vierteljaehrlich')`;
-      expect((await bericht("2026-08-15"))!.umsatzsteuer).toMatchObject({ befreit: false, laufendAb: { year: 2026, month: 7 } });
+      expect((await bericht("2026-08-15"))!.umsatzsteuer).toMatchObject({
+        befreit: false,
+        befreitBis: { year: 2026, month: 6 },
+        laufendAb: { year: 2026, month: 7 },
+      });
+    });
+
+    // Buchungen im Oktober: 380 €. Ohne Entwurf nach der Abgabe verrechnet Haben beides im selben Zeitraum
+    it.each([
+      ["noch offen: zählt nicht als Schuld", 0, 38_000],
+      ["zum Teil eingegangen: zählt mit diesem Teil", 20_000, 58_000],
+      ["ganz eingegangen: ist zurückzuzahlen", 50_000, 88_000],
+    ])("Berichtigung einer Erstattung über 500 € im Entwurf, %s", async (_, eingegangen, offen) => {
+      await sql`update company set versteuerung = 'soll'`;
+      await rechnung(await kunde(stammdaten), 200_000, "2026-10-05", null);
+      const [abgabe] = await sql<{ id: string }[]>`insert into vat_returns (year, month, kz83, status, source, sent_at, locked_at)
+        values (2026, 10, -50000, 'sent', 'manuell', now(), now()) returning id`;
+      if (eingegangen > 0) {
+        const transactionId = await umsatz("2026-11-10", "Finanzamt Regensburg", eingegangen);
+        await bank.allocate(ACTOR, { kind: "ustva", transactionId, amount: eingegangen, vatReturnId: abgabe!.id });
+      }
+      await umsatzsteuer.createCorrection(ACTOR, { year: 2026, month: 10 });
+      expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(offen);
     });
 
     it("Zeitraum vor der ersten Voranmeldung aus Haben steckt nicht im Betrag", async () => {

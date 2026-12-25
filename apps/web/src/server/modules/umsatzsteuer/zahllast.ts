@@ -3,6 +3,7 @@ import {
   frequencyAt,
   latestEndedPeriod,
   lastMonthOfPeriod,
+  monthsFrom,
   monthsOfPeriod,
   offeneZahllast,
   parsePeriodKey,
@@ -38,13 +39,18 @@ export async function ladeZahllast(heute: string) {
   const { end } = periodRange(period);
   const laufend = filingPeriodOfMonth(monat, frequencyAt(settings, monat));
   const entwurf = returns.find((r) => r.status === "draft");
+  const berichtigt = entwurf && returns.find((r) => r.id === entwurf.correctsId);
+  const offeneErstattung = posten.filter((p) => p.year === period.year && p.month === period.month).reduce((s, p) => s + Math.min(0, p.offen), 0);
   return {
     period,
     current: entwurf ?? returns[0] ?? null,
     /** Zahllast aus den Buchungen, solange keine Anmeldung gespeichert ist */
     computedKz83: computed.kz83,
-    /** Zahllast der zuletzt abgegebenen Voranmeldung, solange ein Entwurf sie berichtigt; sonst 0 */
-    angemeldet: (entwurf && returns.find((r) => r.id === entwurf.correctsId)?.kz83) ?? 0,
+    /**
+     * Zahllast der zuletzt abgegebenen Voranmeldung, solange ein Entwurf sie berichtigt; sonst 0. Eine Erstattung nur, soweit
+     * sie eingegangen ist: Den Rest verrechnet die Berichtigung im selben Zeitraum
+     */
+    angemeldet: berichtigt ? berichtigt.kz83 - offeneErstattung : 0,
     /** Offene Zahllast und Erstattungen abgegebener Voranmeldungen (offene Posten) */
     posten: posten.filter((p) => p.offen !== 0),
     /**
@@ -59,6 +65,10 @@ export async function ladeZahllast(heute: string) {
     kleinunternehmer: company.kleinunternehmer,
     /** Erster Monat des laufenden Voranmeldungszeitraums; null, wenn befreit */
     laufendAb: laufend && monthsOfPeriod(laufend)[0]!,
+    /** Letzter befreiter Monat des Jahres vor `laufendAb`, wenn die Befreiung unterjährig endete */
+    befreitBis:
+      (laufend && monthsFrom({ year: monat.year, month: 1 }, monthsOfPeriod(laufend)[0]!.month - 1).findLast((m) => frequencyAt(settings, m) === "keine")) ??
+      null,
     /** Im laufenden Monat von der Voranmeldung befreit (§ 18 Abs. 2 Satz 3 UStG), nicht als Kleinunternehmer ohne Umsatzsteuer */
     befreit: !company.kleinunternehmer && frequencyAt(settings, monat) === "keine",
   };
@@ -72,6 +82,8 @@ export interface OffeneUmsatzsteuer {
   fehlen: VatPeriod[];
   /** Erster Monat des laufenden Zeitraums, noch nicht im Betrag; null ohne Voranmeldung und für Kleinunternehmer */
   laufendAb: VatPeriod | null;
+  /** Bis zu diesem Monat war das laufende Jahr befreit, danach nicht mehr; sonst null */
+  befreitBis: VatPeriod | null;
   /** Von der Voranmeldung befreit: Die Umsatzsteuer kommt erst mit der Jahreserklärung (§ 18 Abs. 4 UStG) */
   befreit: boolean;
 }
@@ -95,6 +107,7 @@ export async function offeneUmsatzsteuer(heute: string): Promise<OffeneUmsatzste
     bis: stand.exempt || vorStart || (stand.befreit && offen === 0) ? null : lastMonthOfPeriod(stand.period),
     fehlen: offene.filter((p) => !imBetrag(p)),
     laufendAb: stand.kleinunternehmer ? null : stand.laufendAb,
+    befreitBis: stand.kleinunternehmer ? null : stand.befreitBis,
     befreit: stand.befreit,
   };
 }

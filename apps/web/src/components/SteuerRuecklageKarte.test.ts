@@ -12,7 +12,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => createElement("a", { href: to }, children),
 }));
 
-const UMSATZSTEUER = { betrag: 190_000, bis: { year: 2026, month: 10 }, fehlen: [], laufendAb: { year: 2026, month: 11 }, befreit: false };
+const UMSATZSTEUER = { betrag: 190_000, bis: { year: 2026, month: 10 }, fehlen: [], laufendAb: { year: 2026, month: 11 }, befreitBis: null, befreit: false };
 
 /** 30 % von 40.000 €, 6.000 € gezahlt, 1.900 € Umsatzsteuer: 7.900 € zurückzulegen */
 function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBericht {
@@ -119,6 +119,12 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
     expect(ohne).not.toContain(gewerbesteuer);
   });
 
+  it("nennt die befreiten Monate vor dem laufenden Zeitraum", () => {
+    expect(ruecklageHinweise(bericht({ umsatzsteuer: { ...UMSATZSTEUER, befreitBis: { year: 2026, month: 6 } } }))).toContain(
+      "Bis Juni 2026 warst du von der Voranmeldung befreit: Diese Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier.",
+    );
+  });
+
   it("mehr vorausgezahlt als der Anteil: erklärt die 0 €", () => {
     const satz = "Du hast mehr vorausgezahlt als deinen Anteil vom Gewinn. Die Umsatzsteuer mindert das nicht.";
     expect(ruecklageHinweise(bericht({ gezahlt: 1_300_000 }))).toContain(satz);
@@ -126,7 +132,7 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
   });
 
   it("nennt die Befreiung von der Voranmeldung und Konten ohne Stand", () => {
-    const umsatzsteuer = { betrag: 0, bis: null, fehlen: [], laufendAb: null, befreit: true };
+    const umsatzsteuer = { betrag: 0, bis: null, fehlen: [], laufendAb: null, befreitBis: null, befreit: true };
     expect(text({ umsatzsteuer })).toContain("Offene Umsatzsteuer 0,00 €");
     const hinweise = ruecklageHinweise(bericht({ umsatzsteuer, konten: [{ id: "s", name: "Steuerkonto", stand: null, datum: null }] }));
     expect(hinweise).toContain("Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier.");
@@ -146,6 +152,10 @@ describe("Steuer-Rücklage: Meldung nach dem Speichern (#1629)", () => {
 
   it("ohne Kontostand, was zurückzulegen ist; ohne Prozentsatz, dass er weg ist", () => {
     expect(ruecklageMeldung(3_000, bericht({ konten: [], vorhanden: null }))).toBe("Prozentsatz gespeichert. Zurückzulegen: 7.900,00\u00a0€.");
+    const umsatzsteuer = { ...UMSATZSTEUER, fehlen: [{ year: 2026, month: 9 }] };
+    expect(ruecklageMeldung(3_000, bericht({ konten: [], vorhanden: null, umsatzsteuer }))).toBe(
+      "Prozentsatz gespeichert. Zurückzulegen: 7.900,00\u00a0€, ohne die Umsatzsteuer für September 2026.",
+    );
     expect(ruecklageMeldung(null, bericht({ satz: null }))).toBe("Prozentsatz entfernt.");
   });
 });

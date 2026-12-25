@@ -13,7 +13,7 @@ export interface ZahllastStand {
   voranmeldungenAb: string;
   /** Zahllast des Zeitraums aus den Buchungen (Kz 83) */
   berechnet: Cents;
-  /** Davon schon angemeldet, wenn der Entwurf eine abgegebene Voranmeldung berichtigt (§ 153 AO): Das steht in `posten` */
+  /** Davon schon angemeldet, wenn der Entwurf eine abgegebene Voranmeldung berichtigt (§ 153 AO): Das steht in `posten`. Negativ bei einer Erstattung, die schon eingegangen ist */
   angemeldet?: Cents;
   /** Nach seinem Ende schon gezahlt, ohne Bezug auf eine Voranmeldung */
   gezahlt: Cents;
