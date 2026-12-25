@@ -1327,6 +1327,23 @@ export const cashEntries = pgTable(
   ],
 );
 
+/** Datei zu einer Einlage, Entnahme, Abhebung oder Einzahlung (#3377), etwa der unterschriebene Eigenbeleg. Nur anhängen; die Kassenzeile bleibt unberührt. */
+export const cashEntryFiles = pgTable(
+  "cash_entry_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cashEntryId: uuid("cash_entry_id")
+      .notNull()
+      .references(() => cashEntries.id),
+    filename: text("filename").notNull(),
+    sha256: text("sha256").notNull(),
+    mimeType: text("mime_type").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("cash_entry_files_unique").on(t.cashEntryId, t.sha256), index("cash_entry_files_sha256").on(t.sha256)],
+);
+
 /**
  * Jede Änderung mit altem und neuem Wert, per Trigger befüllt, nur anhängen. Jeder Eintrag ist mit seinem
  * Vorgänger verkettet: row_hash = SHA-256(prev_hash || Inhalt), berechnet vom Trigger in der Datenbank.
@@ -2472,6 +2489,11 @@ export const quotes = pgTable(
   ],
 );
 
+/** Gespeicherte Bestätigung; `quotePosition` je Zeile aus dem Angebot (#3182), fehlt ohne Angebot und bei älteren */
+export type StoredConfirmation = Omit<NumberedConfirmationDocument, "lines"> & {
+  lines: (NumberedConfirmationDocument["lines"][number] & { quotePosition?: number })[];
+};
+
 /**
  * Festgeschriebene Auftragsbestätigung (#1572): eigene Nummer im Nummernkreis (#3610), das PDF und der Stand der Daten, aus dem es
  * erzeugt wurde. Nur anhängbar; externe Referenz für Wiederholungen aus der REST-API.
@@ -2488,7 +2510,7 @@ export const orderConfirmations = pgTable(
     quoteId: uuid("quote_id").references(() => quotes.id),
     externalSource: text("external_source"),
     externalId: text("external_id"),
-    document: jsonb("document").$type<NumberedConfirmationDocument>().notNull(),
+    document: jsonb("document").$type<StoredConfirmation>().notNull(),
     /** Nur bei Zeilen aus der Zeit vor #2835; seither liegt das PDF im Dokumentenspeicher unter `pdfSha256` */
     pdf: bytea("pdf"),
     pdfSha256: text("pdf_sha256"),
@@ -4519,7 +4541,7 @@ export const allocationKindEnum = pgEnum("allocation_kind", [
 /**
  * Darlehen, die das Unternehmen aufgenommen hat (packages/core/src/darlehen.ts): Geber und Restlaufzeit bestimmen das
  * Konto, der Zweck das Zinskonto. Ein laufendes Darlehen bringt seine Restschuld zum Stichtag mit. Nach der ersten
- * Zuordnung sind die Grundlagen fest (Trigger), nur der Name bleibt änderbar.
+ * Zuordnung sind die Grundlagen fest (Trigger); Name und Kostenstellen bleiben änderbar.
  */
 export const loans = pgTable(
   "loans",
@@ -4532,6 +4554,9 @@ export const loans = pgTable(
     /** Restschuld eines übernommenen Darlehens am Stichtag; 0 bei einem neuen */
     openingBalance: bigint("opening_balance", { mode: "number" }).$type<Cents>().notNull().default(0),
     openingDate: date("opening_date", { mode: "string" }),
+    /** Vorgabe beim Direktbuchen (#3672); wie beim Namen auch nach Zahlungen änderbar */
+    defaultKost1Id: uuid("default_kost1_id").references(() => costCenters.id),
+    defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("loans_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`)],
@@ -6645,7 +6670,7 @@ export const mcpTokens = pgTable("mcp_tokens", {
   prefix: text("prefix").notNull(),
   /** Rechte des Tokens, TOKEN_SCOPES in modules/mcp/tokens.ts: haben:lesen für MCP, kontakte:…, rechnungen:… und belege:… für die REST-API */
   scopes: text("scopes").array().notNull(),
-  /** Mit rechnungen:festschreiben: die externe Quelle (invoices.external_source), deren Entwürfe das Token festschreiben darf (#1918) */
+  /** Für die Rechte aus QUELLEN_RECHTE: die externe Quelle (external_source), für deren Belege sie gelten (#1918, #3646) */
   finalizeSource: text("finalize_source"),
   /** Schalter zu finalize_source: Das Token schreibt auch Entwürfe fest, die nicht „Bereits bezahlt“ sind (Überweisung, Lastschrift) */
   finalizeUnpaid: boolean("finalize_unpaid").notNull().default(false),
