@@ -1,0 +1,144 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/* Beleg und Eigenbeleg zu Einlage, Entnahme und Geldtransit der Kasse (#3377) */
+
+describe.skipIf(!testDatabaseUrl)("Belege zur Kassenzeile (Postgres, #3377)", () => {
+  let cash: typeof import("./index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  const today = "2026-10-04";
+  const pdf = (text: string, filename = "Automatenbeleg.pdf") => ({ filename, bytes: new TextEncoder().encode(`%PDF-1.4\n${text}\n%%EOF`) });
+  const foto = { filename: "beleg.jpg", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]) };
+  const einlage = { kind: "einlage", date: "2026-10-01", amount: 50_000 } as const;
+  const dateien = async () => (await cash.cashBook(2026)).entries.map((e) => e.files.map((f) => f.filename));
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    cash = await import("./index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate cash_entry_files, cash_entries, journal_lines, journal_entries, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'SKR03')`;
+  });
+
+  it.each(["einlage", "entnahme", "abhebung", "einzahlung"] as const)(
+    "%s: Datei beim Eintragen und später, die versiegelte Zeile bleibt gleich",
+    async (kind) => {
+      await cash.createCashEntry(actor, einlage, today);
+      const { id } = await cash.createCashEntry(actor, { kind, date: "2026-10-02", amount: 10_000 }, today, pdf("sofort"));
+      const zeile = () => sql`select * from cash_entries where id = ${id}`;
+      const siegel = () => sql`select * from seals where row_id = ${id}`;
+      const [vorher, siegelVorher] = [await zeile(), await siegel()];
+      expect(siegelVorher).toHaveLength(1);
+      await cash.addCashEntryFile(actor, id, foto);
+      expect(await dateien()).toEqual([[], ["Automatenbeleg.pdf", "beleg.jpg"]]);
+      expect(await zeile()).toEqual(vorher);
+      expect(await siegel()).toEqual(siegelVorher);
+    },
+  );
+
+  it("legt die Datei mit Prüfsumme und Typ ab, protokolliert sie und lässt sie nicht ersetzen oder löschen", async () => {
+    const { id } = await cash.createCashEntry(actor, einlage, today);
+    await cash.addCashEntryFile(actor, id, { ...foto, filename: "../ordner/beleg.jpg" });
+    const [zeile] = await sql`select * from cash_entry_files`;
+    const { sha256Of, loadFile } = await import("../../storage.ts");
+    expect(zeile).toMatchObject({
+      cash_entry_id: id,
+      filename: "beleg.jpg",
+      sha256: sha256Of(foto.bytes),
+      mime_type: "image/jpeg",
+      size: foto.bytes.byteLength,
+    });
+    expect(new Uint8Array(await loadFile(zeile!.sha256))).toEqual(foto.bytes);
+    expect(await cash.cashEntryFile(zeile!.id)).toEqual({ filename: "beleg.jpg", sha256: zeile!.sha256, mimeType: "image/jpeg" });
+    expect(await sql`select actor from audit_log where table_name = 'cash_entry_files' and row_id = ${zeile!.id}`).toMatchObject([{ actor }]);
+    await expect(sql`update cash_entry_files set filename = 'anders.jpg'`).rejects.toThrow();
+    await expect(sql`delete from cash_entry_files`).rejects.toThrow();
+    await expect(sql`truncate cash_entry_files`).rejects.toThrow();
+  });
+
+  it("lehnt dieselbe Datei an derselben Zeile, andere Formate und leere Dateien ab", async () => {
+    const { id } = await cash.createCashEntry(actor, einlage, today, pdf("a"));
+    await expect(cash.addCashEntryFile(actor, id, pdf("a", "anderer-name.pdf"))).rejects.toThrow(/hängt schon/);
+    await expect(cash.addCashEntryFile(actor, id, { filename: "x.svg", bytes: new TextEncoder().encode("<svg onload='x'/>") })).rejects.toThrow(
+      /PDF, JPEG und PNG/,
+    );
+    await expect(cash.addCashEntryFile(actor, id, { filename: "x.pdf", bytes: new Uint8Array() })).rejects.toThrow(/leer/);
+    expect(await dateien()).toEqual([["Automatenbeleg.pdf"]]);
+  });
+
+  it("mit unzulässiger Datei entsteht auch keine Kassenzeile", async () => {
+    await expect(cash.createCashEntry(actor, einlage, today, { filename: "x.txt", bytes: new TextEncoder().encode("Text") })).rejects.toThrow(
+      /PDF, JPEG und PNG/,
+    );
+    expect(await sql`select id from cash_entries`).toHaveLength(0);
+  });
+
+  it("nimmt nach dem Storno nichts mehr an, auch nicht an der Gegenzeile; Angehängtes bleibt", async () => {
+    const { id } = await cash.createCashEntry(actor, einlage, today, pdf("a"));
+    const storno = await cash.reverseCashEntry(actor, id, today);
+    for (const zeile of [id, storno.id]) {
+      await expect(cash.addCashEntryFile(actor, zeile, foto)).rejects.toThrow(/nicht storniert/);
+      expect(await cash.cashVoucherFile(zeile, today)).toBeNull();
+    }
+    expect(await dateien()).toEqual([["Automatenbeleg.pdf"], []]);
+  });
+
+  it("nur Einlage, Entnahme, Abhebung und Einzahlung nehmen eine Datei und haben einen Eigenbeleg", async () => {
+    const { id } = await cash.createCashIncome(
+      actor,
+      { date: "2026-10-01", amount: 1_070, text: "Buchstand", steuer: { behandlung: "regulaer", steuersatz: 700 } },
+      today,
+    );
+    await expect(cash.addCashEntryFile(actor, id, foto)).rejects.toThrow(/Einlage, Entnahme/);
+    await expect(cash.addCashEntryFile(actor, crypto.randomUUID(), foto)).rejects.toThrow(/Einlage, Entnahme/);
+    expect(await cash.cashVoucherFile(id, today)).toBeNull();
+    expect(await cash.cashVoucherFile(crypto.randomUUID(), today)).toBeNull();
+  });
+
+  it("Eigenbeleg: PDF mit Nummer und Betrieb im Namen", async () => {
+    const { id } = await cash.createCashEntry(actor, einlage, today);
+    const beleg = await cash.cashVoucherFile(id, today);
+    expect(beleg?.filename).toBe("Eigenbeleg-Kasse-1-Testfirma.pdf");
+    expect(Buffer.from(beleg!.pdf.slice(0, 5)).toString()).toBe("%PDF-");
+  });
+
+  it("Kassenbuch: CSV nennt, ob ein Beleg vorliegt", async () => {
+    await cash.createCashEntry(actor, einlage, today, foto);
+    await cash.createCashEntry(actor, { kind: "entnahme", date: "2026-10-02", amount: 1_000 }, today);
+    await cash.createCashIncome(actor, { date: "2026-10-03", amount: 1_070, text: "Stand", steuer: { behandlung: "regulaer", steuersatz: 700 } }, today);
+    const [kopf, , ...zeilen] = (await cash.cashBookCsv(2026)).trim().split("\r\n");
+    const spalte = kopf!.split(";").indexOf('"Beleg liegt vor"');
+    expect(zeilen.map((z) => z.split(";")[spalte])).toEqual(['"ja"', '"nein"', '""']);
+  });
+
+  it("Jahresarchiv: Dateien liegen unter der laufenden Nummer, eine unlesbare hält es nicht auf", async () => {
+    const { bookingFiles } = await import("../archiv/export-bookings.ts");
+    await cash.createCashEntry(actor, { ...einlage, date: "2025-12-30" }, today, pdf("Vorjahr"));
+    const { id } = await cash.createCashEntry(actor, einlage, today, pdf("a", "Beleg Müller.pdf"));
+    await cash.addCashEntryFile(actor, id, pdf("b", "Beleg Müller.pdf"));
+    await cash.addCashEntryFile(actor, id, foto);
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      await tx`insert into cash_entry_files (cash_entry_id, filename, sha256, mime_type, size) values (${id}, 'weg.pdf', ${"0".repeat(64)}, 'application/pdf', 1)`;
+    });
+    const probleme: string[] = [];
+    const archiv = new Map<string, Uint8Array>();
+    for await (const f of bookingFiles(2026, false, probleme, today)) archiv.set(f.path, f.content as Uint8Array);
+    expect([...archiv.keys()].filter((p) => p.startsWith("kasse/belege/"))).toEqual([
+      "kasse/belege/2/Beleg-Mueller.pdf",
+      "kasse/belege/2/Beleg-Mueller-2.pdf",
+      "kasse/belege/2/beleg.jpg",
+    ]);
+    expect(archiv.get("kasse/belege/2/beleg.jpg")).toEqual(foto.bytes);
+    expect(probleme).toEqual(["Kasse Nr. 2: Datei weg.pdf nicht lesbar."]);
+  });
+});

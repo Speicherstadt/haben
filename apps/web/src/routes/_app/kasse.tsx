@@ -6,7 +6,6 @@ import {
   cashBookTotals,
   CASH_BOOKINGS,
   cashBookingLabel,
-  cashEntryLabel,
   formatEuro,
   isKapitalgesellschaft,
   kleinunternehmerImMonat,
@@ -19,18 +18,18 @@ import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-r
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { z } from "zod/mini";
-import { errorMessage, formatDate } from "../../lib/format.ts";
+import { errorMessage } from "../../lib/format.ts";
 import { BareinnahmeFelder, bareinnahmeWahl } from "../../components/BareinnahmeFelder.tsx";
 import { CashInvoiceFields } from "../../components/CashInvoiceFields.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import type { Notice } from "../../lib/use-action.ts";
 import type { BankKostenwahl } from "./-bank-kostenstellen.tsx";
 import { KasseKostenstellen } from "./-kasse-kostenstellen.tsx";
+import { BelegFeld } from "./-kasse-beleg.tsx";
 import { kindHint, type Mode } from "./-kasse-hinweis.ts";
+import { KassenListe } from "./-kasse-liste.tsx";
 import { NotizFeld } from "./-kasse-notiz.tsx";
-import { KassenzeileText } from "./-kasse-zeile.tsx";
-import { createCashEntryFn, createCashIncomeFn, createCashInvoiceEntryFn, getCashBook, reverseCashEntryFn } from "../../server/functions/cash.ts";
-import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { createCashEntryFn, createCashIncomeFn, createCashInvoiceEntryFn, getCashBook } from "../../server/functions/cash.ts";
 import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { Field } from "../../components/Field.tsx";
 import { Select } from "../../components/Select.tsx";
@@ -144,7 +143,7 @@ function CashPage() {
       <div className="stack" style={{ gap: 16 }}>
         <CashForm data={data} onNotice={setNotice} />
         <NoticeBanner notice={notice} />
-        <CashList data={data} onNotice={setNotice} />
+        <KassenListe data={data} rolle={Route.useRouteContext().user.role} onNotice={setNotice} />
       </div>
     </>
   );
@@ -212,7 +211,11 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
       return `Nr. ${result.number} gebucht: Bareinnahme über ${formatEuro(amount)}, ${bareinnahmeText(steuer)}.`;
     }
     if (kind !== "rechnung") {
-      const result = await create({ data: { kind, date, amount, text, partnerNumber: Number(values.get("partnerNumber")) || undefined } });
+      const upload = new FormData();
+      upload.set("angaben", JSON.stringify({ kind, date, amount, text, partnerNumber: Number(values.get("partnerNumber")) || undefined }));
+      const file = values.get("file");
+      if (file instanceof File && file.name) upload.set("file", file);
+      const result = await create({ data: upload });
       return `Nr. ${result.number} gebucht: ${cashBookingLabel(kind, data.rechtsform)} über ${formatEuro(amount)}.`;
     }
     const invoiceId = String(values.get("invoiceId") ?? "");
@@ -297,6 +300,7 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
         {kind === "einnahme" && <BareinnahmeFelder kleinunternehmer={kleinunternehmer} value={steuer} onChange={setSteuer} />}
         {kind === "einnahme" && kostenstellen}
         <NotizFeld kind={kind} rechtsform={data.rechtsform} key={kind === "einnahme" ? "notiz" : "text"} />
+        {kind !== "einnahme" && kind !== "rechnung" && <BelegFeld key={`beleg-${round}`} />}
       </div>
       <p id={hintId} className="small muted" style={{ margin: 0 }}>
         {kindHint(kind, data.rechtsform)}
@@ -307,91 +311,5 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
         </button>
       </div>
     </form>
-  );
-}
-
-function CashList({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
-  const rolle = Route.useRouteContext().user.role;
-  const router = useRouter();
-  const reverse = useServerFn(reverseCashEntryFn);
-  const [confirming, setConfirming] = useState<(typeof data.entries)[number] | null>(null);
-
-  async function reverseNow(id: string) {
-    try {
-      const result = await reverse({ data: id });
-      await router.invalidate();
-      onNotice({ tone: "ok", text: `Storniert mit Nr. ${result.number}.` });
-    } catch (error) {
-      onNotice({ tone: "danger", text: errorMessage(error) });
-    }
-  }
-
-  return (
-    <section className="card" aria-label="Kassenbuch">
-      <ConfirmDialog
-        open={confirming !== null}
-        title="Eintrag in der Kasse stornieren?"
-        facts={
-          confirming
-            ? [
-                { label: "Nummer", value: String(confirming.number) },
-                { label: "Text", value: confirming.text },
-                { label: "Betrag", value: `${confirming.amount > 0 ? "+" : ""}${formatEuro(confirming.amount)}`, strong: true },
-              ]
-            : undefined
-        }
-        confirmLabel="Stornieren"
-        danger
-        onConfirm={() => confirming && void reverseNow(confirming.id)}
-        onClose={() => setConfirming(null)}
-      >
-        <p>Haben schreibt eine Gegenzeile mit neuer Nummer und heutigem Datum und bucht gegen.</p>
-      </ConfirmDialog>
-      {data.entries.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>
-          Keine Einträge im gewählten Zeitraum; Bareinnahmen und Barausgaben trägst du oben im Formular „Eintragen“ ein.
-        </p>
-      ) : (
-        <div className="table">
-          <div className="table-row head cash-cols">
-            <div>Nr.</div>
-            <div>Datum</div>
-            <div>Text</div>
-            <div className="num">Betrag</div>
-            <div className="num">Bestand</div>
-            <div />
-          </div>
-          {data.entries.map((e) => (
-            <div key={e.id} className="table-row cash-cols">
-              <div className="mono small muted">{e.number}</div>
-              <div className="small muted">{formatDate(e.date)}</div>
-              <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                <KassenzeileText zeile={e} rolle={rolle} />
-                <span className="small muted" style={{ display: "block" }}>
-                  {cashEntryLabel(e.kind, data.rechtsform)}
-                  {e.partnerName && ` · ${e.partnerNumber} ${e.partnerName}`}
-                  {e.invoiceNumber && ` ${e.invoiceNumber}`}
-                  {e.taxTreatment && e.taxRate !== null && ` · ${bareinnahmeText({ behandlung: e.taxTreatment, steuersatz: e.taxRate })}`}
-                  {e.recordedOn !== e.date && ` · erfasst am ${formatDate(e.recordedOn)}`}
-                  {e.reversed && " · storniert"}
-                </span>
-              </div>
-              <div className="num" style={{ fontWeight: 600, color: e.amount < 0 ? "var(--ink)" : "var(--accent-ink)" }}>
-                {e.amount > 0 ? "+" : ""}
-                {formatEuro(e.amount)}
-              </div>
-              <div className="num muted">{formatEuro(e.balance)}</div>
-              <div style={{ justifySelf: "end" }}>
-                {e.kind !== "beleg" && e.kind !== "import" && !e.reversesId && !e.reversed && (
-                  <button type="button" className="btn btn-sm" onClick={() => setConfirming(e)} aria-label={`Nr. ${e.number} stornieren`}>
-                    Stornieren
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   );
 }

@@ -25,6 +25,13 @@ const taxLines = (e: CashBookReportEntry): string[] => {
   return e.taxNote ? [e.taxNote] : [];
 };
 
+/** Nummer von Beleg oder Rechnung, sonst ob ein Beleg vorliegt (#3377) */
+const referenceText = (e: CashBookReportEntry): string => {
+  if (e.reference) return printableText(e.reference);
+  if (e.evidence === null) return "";
+  return e.evidence ? "Beleg liegt vor" : "ohne Beleg";
+};
+
 const NOTES = [
   "Sortiert nach Datum. Die Nummer folgt der Reihenfolge, in der die Zeilen erfasst wurden. Mit dem Erfassen ist eine Zeile festgeschrieben. „Erfasst am“ ist bei übernommenen Kassenbewegungen der Tag der Übernahme.",
   "Einnahmen und Ausgaben sind alle Bewegungen von Bargeld, auch Einlagen, Entnahmen und Geld von oder zur Bank. Ein Storno steht als Gegenzeile auf der anderen Seite.",
@@ -58,7 +65,7 @@ export function cashBookPdfData(report: CashBookReport) {
       recordedOn: formatDate(e.recordedOn),
       label: e.label,
       text: [printableText(e.text), ...(e.partner ? [printableText(e.partner)] : []), ...(e.reversed ? ["storniert"] : [])],
-      reference: printableText(e.reference),
+      reference: referenceText(e),
       contraAccounts: [...e.contraAccounts],
       taxes: taxLines(e),
       income: e.amount > 0 ? amountText(e.amount) : "",
