@@ -24,7 +24,7 @@ describe.skipIf(!testDatabaseUrl)("Kontennachweis der vereinnahmten Umsatzsteuer
     const { db } = await import("../../db/index.ts");
     const zeitraum = { von: `${jahr}-01-01`, bis: `${jahr}-12-31` };
     const bwa = await bwaExport({ zeitraum, vergleich: "keiner", leer: false }, `${jahr + 1}-01-31`);
-    const jeKostenstelle = await kostenstellenEuer(zeitraum.von, zeitraum.bis, "kost1", db);
+    const jeKostenstelle = await kostenstellenEuer(zeitraum.von, zeitraum.bis, db);
     return {
       bwa: (bwa.nachweis.find((z) => z.key === "umsatzsteuer")?.posten ?? []).map((p) => [p.konto, p.betrag]),
       jeKostenstelle: jeKostenstelle

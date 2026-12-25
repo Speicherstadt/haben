@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { formatEuro } from "@haben/core";
+import { belegartWorte, formatEuro } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { EntwurfLoeschenDialog, entwurfLoeschenPunkt, useEntwurfLoeschen, Zeilen
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
 import { isoDatum, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
 import { FILTER_NAME, filterRechnungen, RECHNUNGSFILTER } from "../../../lib/rechnungsliste.ts";
+import { FreigabeHinweis } from "../../../components/FreigabeHinweis.tsx";
 import { ForeignInvoiceImport } from "../../../components/ForeignInvoiceImport.tsx";
 import { PostfachAusgang } from "../../../components/PostfachAusgang.tsx";
 import { InvoiceTabs } from "../../../components/InvoiceTabs.tsx";
@@ -68,10 +69,26 @@ function rechnungMenue(invoice: Zeile, duplizieren: ((id: string) => void) | nul
   ];
 }
 
+/** Die Stände als Filter, „Überfällig“ mit Anzahl */
+function StandFilter({ ueberfaellig }: { ueberfaellig: number }) {
+  return (
+    <nav aria-label="Filter" className="chip-row">
+      {[undefined, ...RECHNUNGSFILTER].map((gruppe) => (
+        <Link key={gruppe ?? "alle"} to="/rechnungen" search={(prev) => ({ ...prev, status: gruppe })} activeOptions={{ exact: true }} className="chip">
+          {gruppe ? FILTER_NAME[gruppe] : "Alle"}
+          {gruppe === "ueberfaellig" && ` · ${ueberfaellig}`}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function InvoicesPage() {
   const invoices = Route.useLoaderData();
   const rolle = Route.useRouteContext().user.role;
   const inhaber = rolle === "inhaber";
+  // „vertrieb“ legt Entwürfe an und löscht sie; Import, Postfach, Wiederkehrend und Mahnwesen bleiben beim Inhaber (#607)
+  const eigenesMenue = rolle !== "steuerberatung";
   const { suche, status, von, bis, uebernehmen } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche, status, von, bis }, replace: true, resetScroll: false }));
@@ -106,14 +123,16 @@ function InvoicesPage() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">{menueGruppe("/rechnungen", inhaber)}</div>
+          <div className="eyebrow">{menueGruppe("/rechnungen", eigenesMenue)}</div>
           <h1>Rechnungen</h1>
         </div>
-        {inhaber && (
+        {eigenesMenue && (
           <div className="actions">
-            <button type="button" className="btn" onClick={() => setImporting(true)}>
-              Ausgangsrechnung hochladen
-            </button>
+            {inhaber && (
+              <button type="button" className="btn" onClick={() => setImporting(true)}>
+                Ausgangsrechnung hochladen
+              </button>
+            )}
             {schreiben && (
               <Link to="/rechnungen/neu" className="btn btn-primary">
                 Neue Rechnung
@@ -127,6 +146,7 @@ function InvoicesPage() {
       {inhaber && importing && <ForeignInvoiceImport onClose={() => setImporting(false)} />}
       {inhaber && <PostfachAusgang eingehend={uebernehmen} />}
       <NoticeBanner notice={notice} />
+      {inhaber && <FreigabeHinweis rechnungen={invoices} />}
       {invoices.length > 0 && (
         <FilterLeiste label="Rechnungen filtern" zaehler={zaehlerText(shown.length, invoices.length, ["Rechnung", "Rechnungen", "Rechnungen"])}>
           <FilterSuche label="Rechnungen durchsuchen" placeholder="Suchen: Nummer, Kunde oder Text" value={query} onChange={setQuery} />
@@ -134,23 +154,17 @@ function InvoicesPage() {
             zeitraum={{ von, bis }}
             onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis }), resetScroll: false })}
           />
-          <nav aria-label="Filter" className="chip-row">
-            {[undefined, ...RECHNUNGSFILTER].map((gruppe) => (
-              <Link key={gruppe ?? "alle"} to="/rechnungen" search={(prev) => ({ ...prev, status: gruppe })} activeOptions={{ exact: true }} className="chip">
-                {gruppe ? FILTER_NAME[gruppe] : "Alle"}
-                {gruppe === "ueberfaellig" && ` · ${ueberfaellig}`}
-              </Link>
-            ))}
-          </nav>
+          {/* „vertrieb“ sieht nur Entwürfe: Die Stände blieben leer (#607) */}
+          {rolle !== "vertrieb" && <StandFilter ueberfaellig={ueberfaellig} />}
         </FilterLeiste>
       )}
       <section className="card" aria-label="Rechnungsliste">
         {invoices.length === 0 ? (
           <>
             <p className="muted" style={{ margin: 0 }}>
-              {inhaber && schreiben ? "Hier stehen die Rechnungen, die du an Kunden schreibst." : "Hier stehen die Rechnungen an Kunden."}
+              {eigenesMenue && schreiben ? "Hier stehen die Rechnungen, die du an Kunden schreibst." : "Hier stehen die Rechnungen an Kunden."}
             </p>
-            {inhaber && schreiben && (
+            {eigenesMenue && schreiben && (
               <Link to="/rechnungen/neu" className="btn btn-primary" style={{ alignSelf: "flex-start" }}>
                 Neue Rechnung
               </Link>
@@ -190,9 +204,9 @@ function InvoicesPage() {
                   <div className="mono small">{invoice.number ?? "–"}</div>
                   <div>
                     {invoice.customer}
-                    {invoice.variant && (
+                    {(invoice.variant ?? invoice.documentType) && (
                       <span className="small muted" style={{ display: "block" }}>
-                        {VARIANT_TITLE[invoice.variant]}
+                        {invoice.variant ? VARIANT_TITLE[invoice.variant] : belegartWorte(invoice.documentType).wort}
                       </span>
                     )}
                   </div>
@@ -215,7 +229,7 @@ function InvoicesPage() {
                   items={rechnungMenue(
                     invoice,
                     inhaber && schreiben ? onDuplicate : null,
-                    inhaber ? ({ id, customer }) => loeschen.fragen({ id, kunde: customer }) : null,
+                    eigenesMenue ? ({ id, customer }) => loeschen.fragen({ id, kunde: customer }) : null,
                   )}
                 />
               </div>

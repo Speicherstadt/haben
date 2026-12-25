@@ -64,6 +64,7 @@ export { lastStapelYear, legacyTakeoverCutoff, startInHaben, TakeoverError } fro
 export { bwaBericht, bwaWarum, bwaZeileDetails, type BwaBericht, type BwaGruppe, type BwaKennzahlen, type BwaVorgang, type BwaZeileWerte } from "./bwa.ts";
 export { bwaForm01Details, type BwaForm01Anlage, type BwaForm01Konto } from "./bwa-form01.ts";
 export { bwaDatei, bwaExport, type BwaAuswahl, type BwaDatei } from "./bwa-export.ts";
+export { kostenstellenAnsicht, kostenstellenDatei } from "./kostenstellen-ansicht.ts";
 export { kostenstellenBericht } from "./kostenstellen-bericht.ts";
 export { betriebeBericht } from "./betriebe-bericht.ts";
 export { betriebeZuordnung, euerEinesBetriebs, euerJeBetrieb, type BetriebEuer, type BetriebeZuordnung, type JeBetrieb } from "./betriebe-euer.ts";
@@ -73,7 +74,9 @@ export { UST_ZAHLUNGEN_BETRIEBE } from "./betriebe-ust-einfrieren.ts";
 export { betriebeUstZahlungen, ustZahlungenZumEinfrieren, type BetriebeUstZahlungen } from "./betriebe-ust-zahlungen.ts";
 export { sphaerenBericht } from "./sphaeren-bericht.ts";
 export { kundenBericht, zahlungsdauern, type KundenBericht, type KundenZeile } from "./kunden.ts";
+export { vertragsBericht, type VertragsBericht } from "./vertraege.ts";
 export { belegZahlungsHistorie, type BelegZahlungsEreignis } from "./euer-belegzahlungen.ts";
 export { euerAusJournal, type EuerJournal } from "./euer-journal.ts";
 export { offenerPosten, zeilenfolge, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
 export { planAendern, planAnlegen, planbareJahre, PlanError, planLaden, planLoeschen, planSchema, type Plan, type PlanEingabe } from "./plan-speicher.ts";
+export { planVorschlagen, type PlanVorschlag } from "./plan-vorbelegung.ts";
