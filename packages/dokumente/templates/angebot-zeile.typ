@@ -24,9 +24,11 @@
   let spalten = ("label", "due", "share", "amount")
   let breite(feld) = calc.max(measure(kopf(plan.columns.at(feld))).width, ..plan.rows.map(r => measure(r.at(feld)).width))
   let rest = platz.width - innen - breite("label") - breite("share") - breite("amount")
-  let woerter = plan.columns.due.split(" ").map(kopf) + plan.rows.map(r => r.due.split(" ")).flatten()
-  // In den Innenabstand rechts darf ein Wort ragen, der Abstand links vor der nächsten Spalte bleibt
-  let passt = calc.max(..woerter.map(w => measure(w).width)) <= rest + 1.6mm
+  // Ein Wort darf in den Innenabstand rechts und neben einen kürzeren Anteil ragen, der Abstand links vor dem Anteil bleibt
+  let platz-da(due, share) = calc.max(..due.map(w => measure(w).width)) <= rest + 1.6mm + breite("share") - measure(share).width
+  let passt = (
+    platz-da(plan.columns.due.split(" ").map(kopf), kopf(plan.columns.share)) and plan.rows.all(r => platz-da(r.due.split(" "), r.share))
+  )
   let zeile(r) = if passt { spalten.map(feld => r.at(feld)) } else {
     (zelle(r.label), zelle(r.due), r.share, r.amount.split(" (").join(linebreak() + "("))
   }

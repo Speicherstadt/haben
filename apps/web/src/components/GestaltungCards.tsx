@@ -134,11 +134,7 @@ export function LetterheadBackgroundCard({
         disabled={backgroundHint?.aus}
         describedBy={layoutHintId("background", backgroundHint)}
         onChanged={async (sha256) => {
-          if (sha256 === null) {
-            draft.set(OHNE_BRIEFPAPIER);
-            const gesetzt = design.footerHidden || design.backgroundMarginLeft !== null || design.backgroundMarginRight !== null;
-            if (gesetzt) await save({ data: { ...OHNE_BRIEFPAPIER, profil } });
-          }
+          if (sha256 === null) draft.set(OHNE_BRIEFPAPIER);
           await router.invalidate();
         }}
       />

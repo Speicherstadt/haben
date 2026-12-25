@@ -102,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
       expect(await blatt({ backgroundMarginRight: 55 })).not.toBe(ohne);
       // Beim Tippen von „55“ steht kurz „5“ im Feld: Das Blatt bleibt, wie es ist
       expect(await blatt({ backgroundMarginRight: 5 })).toBe(ohne);
-      expect(await blatt({ backgroundMarginRight: 555 })).toBe(ohne);
+      expect(await blatt({ backgroundMarginRight: 99 })).toBe(ohne);
     } finally {
       await removeBackground("test-user");
     }

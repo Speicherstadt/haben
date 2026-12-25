@@ -5,10 +5,11 @@
   let links = look.at("marginLeft", default: 25)
   let rechts = look.at("marginRight", default: 20)
   let breite = 210 - links - rechts
+  let eigen = "marginLeft" in look or "marginRight" in look
   // Infoblock rechts neben der Anschrift, ab 125 mm und mindestens 65 mm breit; ein breiterer Rand rechts schiebt ihn nach links
   let info-links = calc.min(125, 210 - rechts - 65)
   (
-    eigen: "marginLeft" in look or "marginRight" in look,
+    eigen: eigen,
     links: links * 1mm,
     rechts: rechts * 1mm,
     breite: breite * 1mm,
@@ -21,6 +22,12 @@
     schmal: breite < 145,
     // Flächen und Gitter stehen um ihren Innenabstand über, damit ihr Text bündig mit dem übrigen steht. Neben eigenen Rändern
     // enden sie am Rand, und ihr Text rückt ein
-    ueberstand: laenge => if "marginLeft" in look or "marginRight" in look { 0mm } else { laenge },
+    ueberstand: laenge => if eigen { 0mm } else { laenge },
   )
+}
+
+// Letzter Absatz und Gruß einer Mahnung: Neben eigenen Rändern reicht sie öfter auf die zweite Seite, der Gruß steht dort
+// nicht allein. Ein langer Schluss bricht um wie sonst; zusammengehalten liefe er unten aus dem Blatt
+#let schluss-zusammen(spiegel, schluss) = if not spiegel.eigen { schluss } else {
+  context block(breakable: measure(schluss, width: spiegel.breite).height > 60mm, schluss)
 }

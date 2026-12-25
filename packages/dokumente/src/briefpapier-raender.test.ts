@@ -208,6 +208,16 @@ describe.skipIf(!vorhanden)("Eigene Ränder neben dem Briefpapier in den eingeba
     },
   );
 
+  it("ein langer Schlusstext der Mahnung bleibt vollständig", async () => {
+    const zeilen = Array.from({ length: 80 }, (_, i) => `Zeile ${10 + i}.`);
+    for (const layout of ohneRandspalte) {
+      const lh = briefkopf({ backgroundMarginRight: 55 }, layout);
+      const mahnung = { ...musterMahnung(lh, gmbhSeller), closing: zeilen.join("\n") };
+      const texte = woerter(await setzen("mahnung", dunningPdfData(mahnung), lh));
+      expect(fehlt(texte, [...zeilen, "Grüßen"]), JSON.stringify(layout)).toEqual([]);
+    }
+  }, 20_000);
+
   it("die Artikelnummer behält ihre Spalte, solange der Satz breit genug ist, sonst steht sie über der Beschreibung", async () => {
     for (const layout of KLAR) {
       const nummer = async (rand: number) => {

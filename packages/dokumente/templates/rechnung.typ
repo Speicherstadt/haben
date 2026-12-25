@@ -238,7 +238,7 @@
   let zeilen = (..d.totals.rows, d.totals.gross)
   let breitest(werte) = calc.max(0pt, ..werte.map(wert => measure(text(wert)).width))
   let inhalt = breitest(zeilen.map(zeile => zeile.label)) + breitest(zeilen.map(zeile => zeile.value)) + 4 * 1.6mm + 3mm
-  let breite = calc.min(165mm.to-absolute(), calc.max(80mm.to-absolute(), inhalt.to-absolute()))
+  let breite = calc.min(satzbreite.to-absolute(), calc.max(80mm.to-absolute(), inhalt.to-absolute()))
   align(right, block(width: breite, {
   set block(spacing: 0pt)
   if d.totals.rows.len() > 0 {

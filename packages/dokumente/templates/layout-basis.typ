@@ -7,7 +7,7 @@
 #import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile, plan-tabelle
 #import "barrierefreiheit.typ": logo-bild, titel-h1
-#import "raender.typ": satzspiegel
+#import "raender.typ": satzspiegel, schluss-zusammen
 
 #let d = json(bytes(sys.inputs.data))
 #let legal = d.at("legal", default: none)
@@ -560,6 +560,5 @@
     v(4mm)
     d.greeting.split("\n").join(linebreak())
   }
-  // Neben eigenen Rändern reicht eine Mahnung öfter auf die zweite Seite; der Gruß steht dort nicht allein
-  if spiegel.eigen { block(breakable: false, schluss) } else { schluss }
+  schluss-zusammen(spiegel, schluss)
 }

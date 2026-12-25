@@ -315,10 +315,18 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
       );
     });
 
-    it("lässt sich entfernen", async () => {
+    it("lässt sich entfernen, Ränder und weggelassene Fußzeile gehen mit, der Rest der Gestaltung bleibt (#665)", async () => {
       await background.saveBackground(actor, png);
+      await letterhead.saveDesign(actor, { accent: "#123456", backgroundPages: "alle", footerHidden: true, backgroundMarginRight: 55 });
       await background.removeBackground(actor);
       expect(await letterhead.loadLetterhead()).not.toHaveProperty("background");
+      expect(await letterhead.loadDesign()).toMatchObject({
+        accent: "#123456",
+        backgroundPages: "alle",
+        footerHidden: false,
+        backgroundMarginLeft: null,
+        backgroundMarginRight: null,
+      });
     });
 
     it("lehnt leere, zu große und andere Dateien ab", async () => {

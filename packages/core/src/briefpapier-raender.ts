@@ -14,7 +14,7 @@ export const LAYOUT_RAENDER = { links: 25, rechts: 20 } as const;
 export const OHNE_BRIEFPAPIER = { footerHidden: false, backgroundMarginLeft: null, backgroundMarginRight: null } satisfies LetterheadDesignInput;
 
 const BLATTBREITE = 210;
-/** Darunter drucken viele Drucker nicht */
+/** Eigene Festlegung mit Reserve: Viele Drucker lassen am Blattrand ein paar Millimeter frei */
 const RAND_MIN = 10;
 /** So breit wie der Brief neben der Randspalte von Elegant und Atelier; schmaler blieben neben Menge und Beträgen keine lesbaren Zeilen */
 const INHALT_MIN = 125;
