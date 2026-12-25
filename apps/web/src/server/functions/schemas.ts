@@ -1,14 +1,11 @@
 import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
-import { ERSTES_JAHR, LETZTES_JAHR } from "../../lib/jahre.ts";
+import { ERSTES_JAHR, HOECHSTENS_JAHRE, LETZTES_JAHR } from "../../lib/jahre.ts";
 import { HOECHSTE_SCHWELLE } from "../../lib/kunden-auswahl.ts";
 import { kalenderjahr } from "@haben/core";
 
 /** Geschäftsjahr in Eingaben der Server Functions und Download-Routen */
 export const yearSchema = z.number().int().min(ERSTES_JAHR).max(LETZTES_JAHR);
-
-/** Höchstens so viele Jahre rechnet ein freier Zeitraum der BWA; jedes Jahr ist eine ganze EÜR aus dem Journal */
-const HOECHSTENS_JAHRE = 3;
 
 // Kalenderjahr: Prüfung von Datum und Zeitraum
 const datum = z.iso.date().refine((d) => kalenderjahr(d) >= ERSTES_JAHR && kalenderjahr(d) <= LETZTES_JAHR, "Jahr außerhalb des Bereichs");

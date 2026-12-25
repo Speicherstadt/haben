@@ -187,7 +187,6 @@ function KundenPage() {
       </div>
       {wahl.art === "frei" && (
         <FreierZeitraum
-          key={`${wahl.zeitraum.von}-${wahl.zeitraum.bis}`}
           zeitraum={wahl.zeitraum}
           onChange={(z) => neu({ ...z, zeitraum: "frei", jahr: bwaJahr(z.bis, wirtschaftsjahrBeginn) })}
         />

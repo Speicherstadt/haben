@@ -60,6 +60,15 @@ test("BWA: freier Zeitraum von–bis", async ({ page }) => {
   await form.getByRole("button", { name: "Anzeigen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA 01.03.${YEAR}–15.05.${YEAR}`);
   await expect(page.getByRole("columnheader", { name: `01.03.–15.05.${YEAR - 1}` })).toBeVisible();
+  await form.getByLabel("Bis").fill(`${YEAR}-02-01`);
+  await form.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(form.getByLabel("Bis")).toBeFocused();
+  await expect(form.getByLabel("Bis")).toHaveAccessibleDescription(/Bis liegt vor Von\./);
+  // Zurück: Das Formular folgt der Adresse
+  await page.getByLabel("Zeitraum", { exact: true }).selectOption("jahr");
+  await expect(form).toHaveCount(0);
+  await page.goBack();
+  await expect(form.getByLabel("Bis")).toHaveValue(`15.05.${YEAR}`);
 });
 
 test("BWA: leere Zeilen anzeigen, der Schalter bleibt beim Wechsel von Zeitraum und Zeile in der Adresse", async ({ page }) => {

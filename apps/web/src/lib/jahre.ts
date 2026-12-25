@@ -23,6 +23,17 @@ export const LETZTES_JAHR = 2100;
 export const ERSTES_DATUM = kalenderjahrZeitraum(ERSTES_JAHR).von;
 export const LETZTES_DATUM = kalenderjahrZeitraum(LETZTES_JAHR).bis;
 
+/** Höchstens so viele Jahre rechnet ein freier Zeitraum der BWA; jedes Jahr ist eine ganze EÜR aus dem Journal */
+export const HOECHSTENS_JAHRE = 3;
+
+/** Was an einem freien Zeitraum nicht geht, als Meldung am Feld „Bis“; der Server prüft dasselbe (`zeitraumSchema`) */
+export function freierZeitraumFehler({ von, bis }: Datumsbereich): string | null {
+  if (!von || !bis) return null;
+  if (von > bis) return "Bis liegt vor Von.";
+  // Kalenderjahr: Prüfung des Zeitraums
+  return kalenderjahr(bis) - kalenderjahr(von) >= HOECHSTENS_JAHRE ? `Höchstens ${HOECHSTENS_JAHRE} Kalenderjahre.` : null;
+}
+
 /** Datum als JJJJ-MM-TT in diesen Jahren; `feld` beginnt die Meldung, etwa „Das Belegdatum“ */
 export const datumImBereich = (feld = "Das Datum") =>
   z.iso.date().refine((datum) => {
