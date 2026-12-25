@@ -1,6 +1,6 @@
 /* Firma wechseln (#504): am ausgeklappten Desktop ein Dropdown am Firmennamen (FirmaDropdown, #3918), eingeklappt im Flyout,
    am Handy eine Zeile im Menü, unter der die Liste im Fluss aufklappt (FirmaWechsler). Nur mit Firmenportal steht dort die
-   Zeile „Zum Firmenportal“. Zeilen und Firmen sind .nav-link, am Desktop so hoch wie die Punkte der Gruppen, am Handy 44px */
+   Zeile „Zum Firmenportal“. Zeilen und Firmen sind .nav-link, am Desktop so hoch wie die Punkte der Gruppen, am Handy und auf Touch-Geräten 44px */
 .firma-wechsler,
 .firma-dropdown,
 .nav-flyout { --firma-zeile: 36px; }
@@ -71,6 +71,8 @@
   .firma-wechsler { --firma-zeile: 44px; }
 }
 @media (pointer: coarse) {
-  .firma-dropdown { --firma-zeile: 44px; }
+  .firma-wechsler,
+  .firma-dropdown,
+  .nav-flyout { --firma-zeile: 44px; }
   .firma-dropdown-knopf { min-height: 44px; }
 }

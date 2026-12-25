@@ -109,7 +109,7 @@ describe("andereFirmen", () => {
     expect(andereFirmen("Studio Nord|https://nord.example.de", "https://nord.example.de/", "inhaber")).toEqual([]);
   });
 
-  it("gibt der Steuerberatung nichts", () => {
+  it("gibt den übrigen Rollen nichts", () => {
     expect(andereFirmen(LISTE, "https://nord.example.de", "steuerberatung")).toEqual([]);
     expect(andereFirmen(LISTE, "https://nord.example.de", "vertrieb")).toEqual([]);
   });
@@ -141,7 +141,7 @@ describe("andereFirmen", () => {
     expect(andereFirmen(MIT_GRUPPEN, "https://nord.example.de", "inhaber", ["https://frueher.example.de"])).toEqual(ohne);
   });
 
-  it("gibt der Steuerberatung auch mit Freigabe nichts", () => {
+  it("gibt den übrigen Rollen auch mit Freigabe nichts", () => {
     expect(andereFirmen(MIT_GRUPPEN, "https://nord.example.de", "steuerberatung", ["https://sued.example.de"])).toEqual([]);
     expect(andereFirmen(MIT_GRUPPEN, "https://nord.example.de", "vertrieb", ["https://sued.example.de"])).toEqual([]);
   });

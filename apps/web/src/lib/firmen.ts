@@ -31,7 +31,7 @@ export function firmenAusGruppen(text: string | undefined, gruppen: readonly str
 /**
  * Die Firmen, zu denen eine Sitzung wechseln kann: alle außer der eigenen, die Haben an der eigenen Adresse
  * (BETTER_AUTH_URL) erkennt, von denen mit Gruppe nur die in `freigegeben` (firmenAusGruppen, beim Anmelden bestimmt).
- * Nur für den Inhaber: Die Steuerberatung kann in jeder Instanz einen eigenen Zugang haben oder keinen und erfährt
+ * Nur für den Inhaber: Die übrigen Rollen können in jeder Instanz einen eigenen Zugang haben oder keinen und erfahren
  * nicht, welche anderen Firmen es gibt.
  */
 export function andereFirmen(text: string | undefined, eigeneAdresse: string, rolle: Rolle, freigegeben: readonly string[] = []): AndereFirma[] {

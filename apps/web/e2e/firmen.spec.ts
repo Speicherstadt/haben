@@ -161,6 +161,13 @@ test("Einklappen und Verkleinern schließen die Liste, der Fokus bleibt in der L
     await expect(nav().getByRole("button", { name: "Seitenleiste einklappen" })).toBeFocused();
     await expect(knopf()).toHaveAttribute("aria-expanded", "false");
   }
+  // Auch ohne Fokus in der Liste, dessen Wandern sie sonst schon schlösse
+  await knopf().click();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect(auswahl()).toBeVisible();
+  await page.keyboard.press("Control+b");
+  await page.keyboard.press("Control+b");
+  await expect(knopf()).toHaveAttribute("aria-expanded", "false");
   await knopf().click();
   await expect(auswahl()).toBeVisible();
   await page.setViewportSize({ width: 768, height: 1024 });
@@ -168,7 +175,7 @@ test("Einklappen und Verkleinern schließen die Liste, der Fokus bleibt in der L
   await expect(knopf()).toHaveAttribute("aria-expanded", "false");
 });
 
-test("auf dem Tablet sind Knopf und Firmen 44px hoch", async ({ browser }) => {
+test("auf dem Tablet sind Knopf und Firmen 44px hoch, auch eingeklappt", async ({ browser }) => {
   const context = await browser.newContext({
     storageState: await page.context().storageState(),
     viewport: { width: 1024, height: 768 },
@@ -179,8 +186,12 @@ test("auf dem Tablet sind Knopf und Firmen 44px hoch", async ({ browser }) => {
   await gehe(tablet, "/");
   expect(await tablet.evaluate(() => matchMedia("(pointer: coarse)").matches), "Touch-Gerät").toBe(true);
   expect((await knopf(tablet).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const firma = auswahl(tablet).getByRole("link", { name: SUED.name });
   await knopf(tablet).tap();
-  expect((await auswahl(tablet).getByRole("link", { name: SUED.name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await firma.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await nav(tablet).getByRole("button", { name: "Seitenleiste einklappen" }).tap();
+  await knopf(tablet).tap();
+  expect((await firma.boundingBox())!.height, "im Flyout").toBeGreaterThanOrEqual(44);
   await context.close();
 });
 
