@@ -148,7 +148,7 @@ export const savePlanTemplateSettings = createServerFn({ method: "POST" })
 export const saveQuoteReminderDays = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.number().int().min(0).max(MAX_QUOTE_REMINDER_DAYS))
-  .handler(({ data, context }) => setQuoteReminderDays(context.user.email, data));
+  .handler(({ data, context }) => setQuoteReminderDays(context.user.id, data));
 
 export const getCustomerNumbering = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
