@@ -30,6 +30,7 @@ const zeile = (description: string, layout: Partial<ParsedLine> = {}): ParsedLin
   discount: null,
   kind: null,
   arbeitskosten: false,
+  arbeitsanteil: null,
   heading: "",
   textAfter: "",
   subtotalAfter: false,

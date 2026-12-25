@@ -17,6 +17,7 @@ import {
   deleteRecurring,
   getRecurring,
   listRecurring,
+  listRecurringAttachments,
   recurringInputSchema,
   recurringPreview,
   recurringPreviewSchema,
@@ -92,6 +93,7 @@ export const getRecurringDetail = createServerFn({ method: "GET" })
     if (!result) throw notFound();
     return {
       ...result,
+      attachments: (await listRecurringAttachments(data)).map(({ id, filename, size, nextOnly }) => ({ id, filename, size, nextOnly })),
       sevdesk: await sevdeskRecurringOrigin(result.recurring.id),
       fastbill: await fastbillRecurringOrigin(result.recurring.id),
       moco: await mocoRecurringOrigin(result.recurring.id),

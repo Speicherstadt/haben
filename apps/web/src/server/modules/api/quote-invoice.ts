@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { LINE_DETAIL_MAX } from "@haben/core";
-import { activeInvoiceByReference, draftSchema, externalReferenceSchema, getQuote, LineDetailError, QuoteError, quoteToInvoice } from "../rechnungen/index.ts";
+import {
+  arbeitsanteilIssues,
+  draftSchema,
+  externalReferenceSchema,
+  activeInvoiceByReference,
+  getQuote,
+  LineDetailError,
+  QuoteError,
+  quoteToInvoice,
+} from "../rechnungen/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { fail, notFound, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { respondCreated, respondToReference } from "./invoices.ts";
@@ -22,6 +31,7 @@ const quoteInvoiceCreateSchema = z
       .describe("Gewählte optionale und alternative Positionen (Nummer der Position im Angebot); fehlt = die gespeicherte Auswahl"),
     lines: z
       .array(lineInputSchema)
+      .superRefine(arbeitsanteilIssues)
       .max(200)
       .optional()
       .describe("Zusatzzeilen nach den Positionen des Angebots; ein Gesamtrabatt des Angebots gilt auch für sie"),
