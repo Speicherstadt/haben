@@ -134,3 +134,10 @@ export const kennungsart = (code: string): string => {
   const name = aus(KENNUNGSART)(code);
   return name ? `· ${name} (${code})` : `· Art ${code}`;
 };
+
+/** Zeichen einer Währung wie im Deutschen üblich („€“, „$“, „£“), ohne eigenes Zeichen ihr Code („CHF“) */
+export function waehrungszeichen(code: string): string {
+  if (!/^[A-Z]{3}$/.test(code)) return code;
+  const teile = new Intl.NumberFormat("de-DE", { style: "currency", currency: code }).formatToParts(0);
+  return teile.find((teil) => teil.type === "currency")?.value ?? code;
+}

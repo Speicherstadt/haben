@@ -46,7 +46,8 @@ describe("eRechnungAnsicht", () => {
     const werte = [alles, ...prozess].flatMap(zeilen).flatMap((zeile) => [zeile.wert, ...zeile.wert.split(" · ")]);
     const fehlt: string[] = [];
     const pruefen = (element: typeof dokument.root) => {
-      const erwartet = element.term === "BT-125" || !element.value ? "" : angabeText(element.term, element.value, element.name);
+      // BT-5 steht hinter den Beträgen
+      const erwartet = element.term === "BT-125" || element.term === "BT-5" || !element.value ? "" : angabeText(element.term, element.value, element.name);
       if (erwartet && !werte.some((wert) => wert.startsWith(erwartet))) fehlt.push(`${element.name}: ${element.value}`);
       element.children.forEach(pruefen);
     };
@@ -80,6 +81,31 @@ describe("eRechnungAnsicht", () => {
     expect(steuer.map((zeile) => zeile.wert)).toEqual(Array(2).fill("19 % · Regelsatz (S) · Umsatzsteuer (VAT)"));
     expect(zeilen(alles).map((zeile) => zeile.name)).not.toContain("Steuerart");
     expect(angabeText("BT-119", "7.5")).toBe("7,5 %");
+  });
+
+  it("schreibt die Währung hinter jeden Betrag statt in eine eigene Zeile", () => {
+    for (const name of ["brutto-980-zugferd.xml", "brutto-980-xrechnung-ubl.xml"]) {
+      const alle = zeilen(ansicht(readFileSync(new URL(name, ordner), "utf8")).alles);
+      expect(alle.map((zeile) => zeile.bt)).not.toContain("BT-5");
+      for (const bt of ["BT-110", "BT-115", "BT-146"]) expect(alle.find((zeile) => zeile.bt === bt)?.wert, bt).toMatch(/^\d+,\d{2} €$/);
+    }
+    const fremd = ansicht(
+      '<Invoice><DocumentCurrencyCode>CHF</DocumentCurrencyCode><TaxCurrencyCode>EUR</TaxCurrencyCode><TaxTotal><TaxAmount currencyID="EUR">1.00</TaxAmount></TaxTotal><LegalMonetaryTotal><PayableAmount>2.00</PayableAmount></LegalMonetaryTotal></Invoice>',
+    );
+    expect(zeilen(fremd.alles).map((zeile) => zeile.wert)).toEqual(expect.arrayContaining(["1,00 €", "2,00 CHF"]));
+    expect(zeilen(ansicht("<Invoice><DocumentCurrencyCode>CHF</DocumentCurrencyCode></Invoice>").alles).map((zeile) => zeile.wert)).toEqual([
+      "Schweizer Franken (CHF)",
+    ]);
+  });
+
+  it("nimmt das Zeichen der Währung, ohne eines ihren Code", () => {
+    const betrag = (code: string) =>
+      zeilen(
+        ansicht(
+          `<Invoice><DocumentCurrencyCode>${code}</DocumentCurrencyCode><LegalMonetaryTotal><PayableAmount>2.00</PayableAmount></LegalMonetaryTotal></Invoice>`,
+        ).alles,
+      )[0]?.wert;
+    expect(["EUR", "USD", "GBP", "CHF", "?"].map(betrag)).toEqual(["2,00 €", "2,00 $", "2,00 £", "2,00 CHF", "2,00 ?"]);
   });
 
   it("nennt die Art einer Kennung", () => {

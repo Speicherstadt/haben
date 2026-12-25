@@ -1,6 +1,6 @@
 import type { DocumentAttachment, DocumentElement, EInvoiceDocument } from "@speicherstadt/einvoice/read-document";
 import { bgName, btName } from "./e-rechnung-begriffe.ts";
-import { codeText, kennungsart } from "./e-rechnung-codes.ts";
+import { codeText, kennungsart, waehrungszeichen } from "./e-rechnung-codes.ts";
 
 export interface ERechnungZeile {
   name: string;
@@ -63,17 +63,32 @@ export function angabeText(term: string | undefined, wert: string, element?: str
   return codeText(term, wert);
 }
 
+/** Währungen der Rechnung (BT-5) und der Steuer in Buchungswährung (BT-6) */
+interface Waehrungen {
+  rechnung?: string | undefined;
+  buchung?: string | undefined;
+}
+
+/** Währungszeichen eines Betrags: der an ihm genannten Währung, sonst der Rechnungswährung */
+function waehrungVon(element: DocumentElement, waehrungen: Waehrungen): string | undefined {
+  if (!BETRAEGE.has(element.term ?? "")) return undefined;
+  const code = element.attributes.currencyID ?? (element.term === "BT-111" ? waehrungen.buchung : waehrungen.rechnung);
+  return code === undefined ? undefined : waehrungszeichen(code);
+}
+
 /** Zeilen eines Elements ohne Kinder: sein Wert und seine Attribute. `pfad` benennt, was keine Nummer hat */
-function zeilenVon(element: DocumentElement, pfad: string[]): ERechnungZeile[] {
+function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrungen): ERechnungZeile[] {
+  const waehrung = waehrungVon(element, waehrungen);
   const steuerart = element.name === "TypeCode" && element.value === "VAT";
   const name = (element.term && btName(element.term)) || (steuerart ? "Steuerart" : [...pfad, element.name].join(" › "));
   const zeilen: ERechnungZeile[] = [];
-  const zusatz: string[] = [];
+  const zusatz: string[] = waehrung ? [waehrung] : [];
   for (const [attribut, wert] of Object.entries(element.attributes)) {
     const term = element.attributeTerms?.[attribut];
     if (term) zeilen.push({ name: btName(term) ?? attribut, wert: angabeText(term, wert), bt: term });
-    else if (attribut === "currencyID") zusatz.push(wert);
-    else if (attribut === "schemeID") zusatz.push(kennungsart(wert));
+    else if (attribut === "currencyID") {
+      if (!waehrung) zusatz.push(wert);
+    } else if (attribut === "schemeID") zusatz.push(kennungsart(wert));
     else if (attribut !== "format") zusatz.push(`${attribut}: ${wert}`);
   }
   // Die Datei eines Anhangs steht bei den Anhängen, nicht als Base64 in der Liste
@@ -105,8 +120,22 @@ const mitSteuerzeile = (abschnitt: ERechnungAbschnitt): ERechnungAbschnitt => ({
   abschnitte: abschnitt.abschnitte.map(mitSteuerzeile),
 });
 
+/** Erster Wert einer Angabe, in der Reihenfolge der Datei */
+function ersterWert(element: DocumentElement, term: string): string | undefined {
+  if (element.term === term) return element.value;
+  for (const kind of element.children) {
+    const wert = ersterWert(kind, term);
+    if (wert !== undefined) return wert;
+  }
+  return undefined;
+}
+
+const hatBetrag = (element: DocumentElement): boolean => BETRAEGE.has(element.term ?? "") || element.children.some(hatBetrag);
+
 /** Alle Angaben als Abschnitte je Gruppe; Hüllen ohne Gruppe gehen in der umgebenden auf */
 function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; gekuerzt: boolean } {
+  const waehrungen: Waehrungen = { rechnung: ersterWert(wurzel, "BT-5"), buchung: ersterWert(wurzel, "BT-6") };
+  const mitBetraegen = waehrungen.rechnung !== undefined && hatBetrag(wurzel);
   const alles: ERechnungAbschnitt = { titel: "Rechnung", zeilen: [], abschnitte: [] };
   const stand = { rest: MAX_ANGABEN, gekuerzt: false };
   function sammeln(element: DocumentElement, ziel: ERechnungAbschnitt, pfad: string[]) {
@@ -116,7 +145,9 @@ function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; geku
     }
     const gruppe = element.term?.startsWith("BG-") ? bgName(element.term) : undefined;
     if (element.children.length === 0) {
-      const zeilen = zeilenVon(element, pfad);
+      // Die Währung steht hinter jedem Betrag, eine eigene Zeile braucht sie dann nicht
+      if (element.term === "BT-5" && mitBetraegen) return;
+      const zeilen = zeilenVon(element, pfad, waehrungen);
       stand.rest -= zeilen.length;
       ziel.zeilen.push(...zeilen);
       return;
@@ -140,16 +171,6 @@ function anhang(datei: DocumentAttachment, nr: number): ERechnungAnhang {
   if (datei.uri) ergebnis.adresse = datei.uri;
   if (datei.content) ergebnis.groesse = datei.content.byteLength;
   return ergebnis;
-}
-
-/** Erster Wert einer Angabe, in der Reihenfolge der Datei */
-function ersterWert(element: DocumentElement, term: string): string | undefined {
-  if (element.term === term) return element.value;
-  for (const kind of element.children) {
-    const wert = ersterWert(kind, term);
-    if (wert !== undefined) return wert;
-  }
-  return undefined;
 }
 
 /** Reihenfolge der Gruppen für Leser; was fehlt, folgt dahinter in der Reihenfolge der Datei */
