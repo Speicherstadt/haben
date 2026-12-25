@@ -39,7 +39,7 @@ export function ContactNotes({ contactId, notes }: { contactId: string; notes: C
       <div className="stack">
         <p className="small muted" style={{ margin: 0 }}>
           Was sonst in keinem Feld steht, etwa Absprachen. Notizen stehen auf keinem Beleg, und in Haben sieht sie nur der Inhaber. Frühere Fassungen bleiben
-          gespeichert.
+          erhalten.
         </p>
         {fehlerAn === null && <NoticeBanner notice={action.notice} />}
         <NeueNotiz contactId={contactId} action={action} onStart={() => setFehlerAn(null)} />
