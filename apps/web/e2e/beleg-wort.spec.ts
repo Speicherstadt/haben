@@ -1,7 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { SESSION } from "./daten.ts";
-import { belegLoeschen } from "./einrichtung.ts";
+import { axeVerstoesse, belegLoeschen } from "./einrichtung.ts";
 import { LAPTOP } from "./kopfzeile.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 
@@ -11,7 +11,8 @@ test.use({ storageState: SESSION, viewport: LAPTOP });
 test.describe.configure({ mode: "serial" });
 
 const NAME = "wort-aus-vorschau.pdf";
-const PDF = textPdf(["Kontor Nord GmbH\nRechnung KN-4711"]);
+/** Beschriftung links, Wert rechts: Im PDF steht erst die ganze linke Spalte */
+const PDF = textPdf([["Kontor Nord GmbH\nRechnungsnummer\nRechnungsdatum", "\nKN-4711\n14.12.2026"], "Anhang"]);
 let adresse = "";
 
 test.beforeAll(async ({ browser }) => {
@@ -66,4 +67,61 @@ test("Wort aus der Vorschau in den Lieferanten übernehmen; gebuchte Belege habe
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   await expect(page.locator(".pdf-text-word").filter({ hasText: "Mietvertrag" })).toBeVisible();
   await expect(page.getByLabel("Wort übernehmen in")).toHaveCount(0);
+  await expect(page.locator(".wort-halt")).toHaveCount(0);
+});
+
+test("Wort mit der Tastatur: ein Halt mit Tab, Pfeile durch die Zeilen und auf die nächste Seite, Enter übernimmt", async ({ page }) => {
+  await gehe(page, adresse);
+  const wort = (name: string) => page.getByRole("listbox", { name: /^Wort übernehmen, Seite/ }).getByRole("option", { name, exact: true });
+  const seiten = page.getByRole("region", { name: "Seitenansicht" });
+  await expect(wort("Kontor")).toBeAttached();
+  await page.getByLabel("Wort übernehmen in").focus();
+  await page.keyboard.press("Tab");
+  await expect(seiten).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(wort("Kontor")).toBeFocused();
+  // Neben der Beschriftung steht der Wert, auch wenn die Textebene erst die ganze linke Spalte liefert
+  await page.keyboard.press("ArrowDown");
+  await expect(wort("Rechnungsnummer")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(wort("KN-4711")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Rechnungsnummer", { exact: true })).toHaveValue("KN-4711");
+  await expect(page.locator(".beleg-wort-wahl [role=status]")).toHaveText("„KN-4711“ steht in Rechnungsnummer.");
+  await expect(wort("KN-4711")).toBeFocused();
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Am Rand der Seite geht es auf der nächsten weiter; am letzten Wort bleibt der Pfeil stehen, statt den Beleg zu wechseln
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(wort("Anhang")).toBeFocused();
+  await expect(wort("Anhang")).toBeInViewport();
+  await page.keyboard.press("ArrowRight");
+  await expect(wort("Anhang")).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe(adresse);
+
+  // Tab verlässt die Wörter: Es gibt nur diesen einen Halt. Zurück steht er noch auf demselben Wort
+  await expect(page.locator(".wort-halt")).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".wort-halt:focus")).toHaveCount(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(wort("Anhang")).toBeFocused();
+});
+
+test("Ist Seite 2 gezeigt, führt Tab aus der Seitenansicht auf ihr Wort, nicht zu den Fundstellen auf Seite 1 (#2028)", async ({ page }) => {
+  await gehe(page, adresse);
+  const lieferant = page.getByLabel("Lieferant", { exact: true });
+  await lieferant.fill("Kontor Nord GmbH");
+  await lieferant.press("Escape");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.locator(".fund-nr")).not.toHaveCount(0);
+  const seite = page.getByRole("spinbutton", { name: "Seite" }).or(page.getByRole("textbox", { name: "Seite" }));
+  await seite.fill("2");
+  await seite.press("Enter");
+  const anhang = page.getByRole("listbox", { name: "Wort übernehmen, Seite 2" }).getByRole("option", { name: "Anhang" });
+  await expect(anhang).toBeAttached();
+  await page.getByLabel("Wort übernehmen in").focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(anhang).toBeFocused();
 });
