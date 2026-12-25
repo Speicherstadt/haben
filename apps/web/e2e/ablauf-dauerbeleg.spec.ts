@@ -245,10 +245,10 @@ test("Regelmäßige Abbuchung: vorschlagen, nicht mehr vorschlagen und als Dauer
 
   // Abbrechen lässt den Vorschlag stehen; bestätigt geht der Fokus auf die Meldung, weil der Knopf weg ist
   const rueckfrage = page.getByRole("dialog", { name: "Für „Funknetz Mobil GmbH“ keinen Dauerbeleg mehr vorschlagen?" });
-  await zeile("Funknetz").getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  await karte.getByRole("button", { name: "Nicht mehr vorschlagen: Funknetz Mobil GmbH" }).click();
   await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
   await expect(zeile("Funknetz")).toBeVisible();
-  await zeile("Funknetz").getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  await karte.getByRole("button", { name: "Nicht mehr vorschlagen: Funknetz Mobil GmbH" }).click();
   await mitServerAufrufen(page, () => rueckfrage.getByRole("button", { name: "Nicht mehr vorschlagen" }).click());
   await expect(zeile("Funknetz")).toBeHidden();
   await expect(page.locator(".banner").filter({ hasText: "Für „Funknetz Mobil GmbH“ kommt kein Vorschlag mehr." })).toBeFocused();

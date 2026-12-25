@@ -5,7 +5,7 @@ import { versteuerungForYear, loadCompany, wirtschaftsjahrDerFirma, wirtschaftsj
 import { umlageAuswahl } from "../modules/buchhaltung/index.ts";
 import { kostenstellenSuche } from "../../lib/kostenstellen-auswahl.ts";
 import { KUNDEN_ZAHLEN, OHNE_KONTAKT } from "../../lib/kunden-auswahl.ts";
-import { siehtSeite } from "../../lib/rollen.ts";
+import { darf } from "../../lib/rollen.ts";
 import { readMiddleware } from "../middleware.ts";
 import {
   betriebeBericht,
@@ -152,7 +152,7 @@ export const getVertragsBericht = createServerFn({ method: "GET" })
     const [bericht, abbuchungsreihen] = await Promise.all([
       vertragsBericht(today()),
       // Regelmäßige Abbuchungen ohne Dauerbeleg (#4063), nur für Rollen, die einen anlegen dürfen
-      siehtSeite(context.user.role, "/dauerbelege") ? dauerbelegReihen(today()) : [],
+      darf(context.user.role, "inhaber") ? dauerbelegReihen(today()) : [],
     ]);
     return { ...bericht, abbuchungsreihen };
   });

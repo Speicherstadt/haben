@@ -51,12 +51,15 @@ const ABSTAENDE: readonly { recurrence: Recurrence; mindestens: number }[] = [
  */
 const SPIELRAUM_TAGE = 4;
 
+/** So viele Zeichen des Namens zählen; „Nicht mehr vorschlagen“ merkt ihn sich in einem Index, der lange Werte ablehnt */
+const NAME_ZEICHEN = 200;
+
 /** Gegenpartei eines Umsatzes: die IBAN, sonst der Name; null ohne beides */
 export function gegenparteiSchluessel(tx: Pick<Abbuchung, "counterpartyName" | "counterpartyIban">): string | null {
   const iban = ibanKompakt(tx.counterpartyIban);
   if (iban) return `iban:${iban}`;
   const name = tx.counterpartyName.trim().replace(/\s+/g, " ").toLowerCase();
-  return name ? `name:${name}` : null;
+  return name ? `name:${name.slice(0, NAME_ZEICHEN)}` : null;
 }
 
 const ibanKompakt = (iban: string | null) => compactIban(iban ?? "") || null;

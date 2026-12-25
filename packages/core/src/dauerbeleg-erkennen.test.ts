@@ -100,6 +100,10 @@ describe("regelmäßige Abbuchungen (#4063)", () => {
     expect(erkenneAbbuchungen(ohneIban)).toMatchObject([{ schluessel: "name:tarifwerk software gmbh", counterpartyIban: null }]);
     expect(erkenneAbbuchungen(ohneIban.map((t) => ({ ...t, counterpartyName: " " })))).toEqual([]);
     expect(gegenparteiSchluessel({ counterpartyName: "  Tarifwerk   Software GmbH ", counterpartyIban: "" })).toBe("name:tarifwerk software gmbh");
+    // Der Schlüssel steht in einem eindeutigen Index, der lange Werte ablehnt
+    const lang = (ende: string) => gegenparteiSchluessel({ counterpartyName: `${"Lange Firma ".repeat(500)}${ende}`, counterpartyIban: null });
+    expect(lang("A")).toBe(lang("B"));
+    expect(lang("A")!.length).toBeLessThan(300);
   });
 
   test("nach einer Kündigung kommt nichts mehr, bis zum Ende des Spielraums schon", () => {

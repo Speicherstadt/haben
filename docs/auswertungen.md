@@ -228,7 +228,7 @@ Die Zahlungsdauer zählt nur ganz bezahlte, nicht stornierte Rechnungen (auch ü
 
 ## Verträge
 
-„Verträge“ zeigt, was im Monat fest hereinkommt und hinausgeht: Einnahmen aus aktiven [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen), Ausgaben aus aktiven [Dauerbelegen](belege.md#dauerbelege). Oben stehen feste Einnahmen, feste Ausgaben und die Differenz je Monat und im Jahr, darunter beide Listen. Die Seite rechnet nur und bucht nichts; die Steuerberatung sieht sie auch.
+„Verträge“ zeigt, was im Monat fest hereinkommt und hinausgeht: Einnahmen aus aktiven [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen), Ausgaben aus aktiven [Dauerbelegen](belege.md#dauerbelege). Oben stehen feste Einnahmen, feste Ausgaben und die Differenz je Monat und im Jahr, darunter beide Listen. Die Seite bucht nichts; die Steuerberatung sieht sie auch.
 
 Ein Beispiel: Drei Wartungsverträge zu 89 € im Monat und ein Hosting zu 240 € im Jahr ergeben 287 € feste Einnahmen je Monat. Software zu 49 € im Monat und eine Versicherung zu 360 € im Jahr ergeben 79 € feste Ausgaben, bleiben 208 €.
 

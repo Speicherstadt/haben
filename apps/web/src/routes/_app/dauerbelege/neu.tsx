@@ -112,7 +112,7 @@ function AusAbbuchung({ beleg, liegtZurueck }: { beleg: { id: string; datum: str
         </>
       )}
       . Lade den Vertrag oder die Dauerrechnung hoch und prüfe, ob dieses Dokument die Umsatzsteuer ausweist.
-      {liegtZurueck && " Der nächste Termin liegt schon zurück: Mit dem Speichern entstehen auch die Belege seitdem."}
+      {liegtZurueck && " Der nächste Termin liegt schon zurück: Nach dem Speichern legt Haben innerhalb einer Stunde auch die Belege seitdem an."}
     </p>
   );
 }
