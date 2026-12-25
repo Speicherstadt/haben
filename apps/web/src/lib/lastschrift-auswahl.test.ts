@@ -31,8 +31,23 @@ describe("Rückfrage vor dem Erzeugen (#4078)", () => {
     ]);
   });
 
+  it("hält die IBAN zusammen: umbrochen wird nur davor", () => {
+    expect(rueckfrage(wahl(1), 100, konto).facts[2]!.value).toBe("Girokonto · DE89\u00a03704\u00a00044\u00a00532\u00a00130\u00a000");
+  });
+
   it("spricht bei einer Datei in der Einzahl", () => {
     const { title, confirmLabel } = rueckfrage(wahl(1), 100, konto);
     expect([title, confirmLabel]).toEqual(["Lastschriftdatei erzeugen?", "Datei erzeugen"]);
+  });
+
+  it("nennt die Folgen in Ein- und Mehrzahl, auch bei der einzelnen Rechnung", () => {
+    const eine = rueckfrage(wahl(1), 100, konto).consequences.join(" ");
+    expect(eine).toContain("Haben lädt die Datei herunter");
+    expect(eine).toContain("wenn du die Datei im Online-Banking hochlädst");
+    expect(eine).toContain("Die Rechnung darin steht");
+    const zwei = rueckfrage(wahl(1, 1), 200, konto).consequences.join(" ");
+    expect(zwei).toContain("Haben lädt die Dateien herunter");
+    expect(zwei).toContain("wenn du jede Datei im Online-Banking hochlädst");
+    expect(zwei).toContain("Die Rechnungen darin stehen");
   });
 });

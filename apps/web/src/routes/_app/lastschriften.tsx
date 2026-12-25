@@ -143,7 +143,9 @@ function ConfirmCreate({ request, onConfirm, onClose }: { request: PendingReques
   const { title, confirmLabel, facts, consequences } = rueckfrage(request.chosen, request.total, request.account);
   return (
     <ConfirmDialog open title={title} confirmLabel={confirmLabel} facts={facts} onConfirm={onConfirm} onClose={onClose}>
-      <p>{consequences}</p>
+      {consequences.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
     </ConfirmDialog>
   );
 }

@@ -643,6 +643,12 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   await kontoForm.getByRole("button", { name: "Konto anlegen" }).click();
   // Das neue Konto ist gewählt: seine Karte steht in der Leiste (#1951)
   await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Girokonto/ })).toHaveAttribute("aria-current", "page");
+  // Ein zweites Konto, damit Rückfrage und Datei nachweislich das gewählte nehmen (#4078)
+  await kontoVerbinden(page, "Konto ohne Abruf anlegen");
+  await kontoForm.getByRole("textbox", { name: "Name" }).fill("Zweitkonto");
+  await kontoForm.getByRole("textbox", { name: "IBAN" }).fill("DE75 5121 0800 1245 1261 99");
+  await kontoForm.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Zweitkonto/ })).toHaveAttribute("aria-current", "page");
 
   await go("/lastschriften");
   const form = page.getByRole("form", { name: "SEPA-Lastschrift erzeugen" });
@@ -673,11 +679,12 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   await alle.click();
   await expect(form.getByText("1 ausgewählt · 297,50 €")).toBeVisible();
   // Erst die Rückfrage (#4078), per Tastatur: Der Fokus steht auf „Abbrechen“, Abbrechen erzeugt nichts und behält die Auswahl
+  await form.getByLabel("Konto, auf das das Geld kommt").selectOption({ label: "Zweitkonto · DE75 5121 0800 1245 1261 99" });
   const erzeugen = form.getByRole("button", { name: "Lastschriftdatei erzeugen" });
   const dialog = page.getByRole("dialog", { name: "Lastschriftdatei erzeugen?" });
   await erzeugen.press("Enter");
   await faktenZeigen(page, "Lastschriften", "Summe", "Konto", "Dateien");
-  await expect(dialog.locator("dd")).toHaveText(["1", /^297,50\s€$/, "Girokonto · DE89 3704 0044 0532 0130 00", "1"]);
+  await expect(dialog.locator("dd")).toHaveText(["1", /^297,50\s€$/, /^Zweitkonto · DE75\s5121\s0800\s1245\s1261\s99$/, "1"]);
   await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
@@ -693,6 +700,7 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   const xml = await readFile((await datei.path())!, "utf8");
   expect(xml).toContain("urn:iso:std:iso:20022:tech:xsd:pain.008.001.08");
   expect(xml).toContain("<MndtId>AB-2026-01</MndtId>");
+  expect(xml).toContain("<CdtrAcct><Id><IBAN>DE75512108001245126199</IBAN></Id></CdtrAcct>");
   expect(xml).toContain("<SeqTp>FRST</SeqTp>");
   // formatEuro trennt den Betrag mit einem geschützten Leerzeichen vom Euro-Zeichen
   await expect(page.getByText(/1 Lastschrift über 297,50\s€/)).toBeVisible();

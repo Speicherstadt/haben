@@ -23,15 +23,20 @@ export function auswahlText(chosen: Gewaehlt[], total: number, hidden: number): 
 export function rueckfrage(chosen: Gewaehlt[], total: number, account: { name: string; iban: string }) {
   const files = dateiAnzahl(chosen);
   const eine = files === 1;
+  const rechnungen = chosen.length === 1 ? "Die Rechnung darin steht" : "Die Rechnungen darin stehen";
   return {
     title: eine ? "Lastschriftdatei erzeugen?" : `${files} Lastschriftdateien erzeugen?`,
     confirmLabel: eine ? "Datei erzeugen" : "Dateien erzeugen",
     facts: [
       { label: "Lastschriften", value: chosen.length.toLocaleString("de-DE") },
       { label: "Summe", value: formatEuro(total), strong: true },
-      { label: "Konto", value: `${account.name} · ${groupedIban(account.iban)}` },
+      // Geschützte Leerzeichen: Am Handy bricht die Zeile vor der IBAN um, nicht mitten darin
+      { label: "Konto", value: `${account.name} · ${groupedIban(account.iban).replaceAll(" ", "\u00a0")}` },
       { label: "Dateien", value: files.toLocaleString("de-DE") },
     ],
-    consequences: `Haben lädt ${eine ? "die Datei" : "die Dateien"} herunter, später auch unter „Erzeugte Dateien“. Ändern oder löschen lässt sich daran nichts, und die Rechnungen stehen nicht mehr zur Wahl, außer eine Lastschrift kommt zurück. Das Geld zieht die Bank erst ein, wenn du ${eine ? "die Datei" : "jede Datei"} im Online-Banking hochlädst.`,
+    consequences: [
+      `Haben lädt ${eine ? "die Datei" : "die Dateien"} herunter; unter „Erzeugte Dateien“ bekommst du sie erneut. Das Geld zieht die Bank am Einzugstag ein, aber nur, wenn du ${eine ? "die Datei" : "jede Datei"} im Online-Banking hochlädst.`,
+      `Ändern oder löschen lässt sich daran nichts. ${rechnungen} danach nicht mehr zur Wahl, auch wenn du nichts hochlädst; nur eine Rücklastschrift bringt sie zurück.`,
+    ],
   };
 }
