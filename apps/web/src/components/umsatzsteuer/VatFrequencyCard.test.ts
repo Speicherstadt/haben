@@ -13,7 +13,17 @@ type Overview = ComponentProps<typeof VatFrequencyCard>["frequency"];
 const karte = (stand: Partial<Overview>) =>
   renderToStaticMarkup(
     createElement(VatFrequencyCard, {
-      frequency: { year: 2027, own: [], frequency: "monatlich", inherited: false, previousYearTax: null, taetigkeitAb: null, suggestion: null, ...stand },
+      frequency: {
+        year: 2027,
+        own: [],
+        frequency: "monatlich",
+        inherited: false,
+        previousYearTax: null,
+        taetigkeitAb: null,
+        kleinunternehmer: false,
+        suggestion: null,
+        ...stand,
+      },
     }),
   ).replaceAll("\u00a0", " ");
 
@@ -53,6 +63,47 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
   ])("Jahr %s, Tätigkeit ab %s, Steuer des Vorjahres %s: %s", (year, taetigkeitAb, previousYearTax, text) => {
     const suggestion = suggestFrequency({ year, previousYearTax, firstActivity: taetigkeitAb === null ? null : `${taetigkeitAb}-02` });
     expect(karte({ year, taetigkeitAb, previousYearTax, suggestion })).toContain(`>${text}</p>`);
+  });
+
+  // Kleinunternehmer (#4038): Satz 4 gilt nicht (Abschn. 18.7 Abs. 1 Satz 4 UStAE), 2021 bis 2026 bleibt es bei Satz 6
+  const nichtMonatlich = "Für Kleinunternehmer gilt nicht allein wegen der Gründung monatlich (Abschn. 18.7 Abs. 1 Satz 4 UStAE).";
+  const befreit =
+    "Vorschlag: keine Voranmeldung (befreit). Steuer 2026: 0 €, höchstens 2.000 €: Das Finanzamt kann dich von der Voranmeldung befreien (§ 18 Abs. 2 Satz 3 UStG); sonst vierteljährlich.";
+  it.each([
+    [2027, 2026, 0, `${befreit} ${nichtMonatlich}`],
+    [2027, 2027, null, `Kein Vorschlag: Im Gründungsjahr 2027 fehlt die Steuer des Vorjahres. ${nichtMonatlich}`],
+    [2027, 2026, null, `${ohneVorjahr} 2026. ${nichtMonatlich}`],
+    [2027, null, null, `${ohneVorjahr} 2026. ${nichtMonatlich}`],
+    [2027, 2015, null, `${ohneVorjahr} 2026.`],
+    [2026, 2026, null, "Kein Vorschlag: Im Gründungsjahr 2026 zählt die voraussichtliche Steuer 2026."],
+    [2026, 2025, null, `${ohneVorjahr} 2025, auf ein Jahr hochgerechnet.`],
+  ])("Kleinunternehmer, Jahr %s, Tätigkeit ab %s, Steuer des Vorjahres %s: %s", (year, taetigkeitAb, previousYearTax, text) => {
+    const firstActivity = taetigkeitAb === null ? null : `${taetigkeitAb}-02`;
+    const suggestion = suggestFrequency({ year, previousYearTax, firstActivity, kleinunternehmer: true });
+    const html = karte({ year, taetigkeitAb, previousYearTax, kleinunternehmer: true, suggestion });
+    expect(html).toContain(`>${text}</p>`);
+    expect(html).not.toContain("Nur steuerfreie Umsätze");
+  });
+
+  it.each([
+    // [Jahr, Tätigkeit ab, Steuer des Vorjahres, Hinweis]
+    [2020, 2019, 0, true],
+    [2027, 2026, 0, true],
+    [2027, 2027, null, true],
+    [2027, null, null, true],
+    // Älterer Betrieb, Beginn später oder unbekannt mit Vorschlag nach den Beträgen: Satz 4 zählt nicht
+    [2027, 2025, 0, false],
+    [2027, 2028, null, false],
+    [2027, null, 0, false],
+    // 2021 bis 2026 gilt Satz 6
+    [2021, 2020, 0, false],
+    [2026, 2025, 0, false],
+    [2026, null, null, false],
+  ])("nur steuerfreie Umsätze (#4038), Jahr %s, Tätigkeit ab %s, Steuer des Vorjahres %s: Hinweis %s", (year, taetigkeitAb, previousYearTax, da) => {
+    const suggestion = suggestFrequency({ year, previousYearTax, firstActivity: taetigkeitAb === null ? null : `${taetigkeitAb}-02` });
+    const hinweis =
+      ">Nur steuerfreie Umsätze ohne Vorsteuerabzug (§ 4 Nr. 8 ff. UStG)? Dann gilt nicht allein wegen der Gründung monatlich (Abschn. 18.7 Abs. 1 Satz 4 UStAE). Haben erkennt das nicht: mit Steuerberatung abstimmen.</p>";
+    expect(karte({ year, taetigkeitAb, previousYearTax, suggestion }).includes(hinweis)).toBe(da);
   });
 
   it("unvollständig: der Hinweis steht als eigener Absatz unter dem Vorschlag", () => {

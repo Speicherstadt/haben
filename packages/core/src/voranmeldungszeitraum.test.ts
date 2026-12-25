@@ -163,6 +163,49 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
     expect(suggestFrequency({ year: 2022, previousYearTax: 100_000, firstActivity: "2020-03" })?.frequency).toBe("keine");
     expect(suggestFrequency({ year: 2026, previousYearTax: 200_000, firstActivity: null })?.frequency).toBe("keine");
   });
+  describe("Kleinunternehmer (#4038): nicht wie eine Neugründung (Abschn. 18.7 Abs. 1 Satz 4 UStAE)", () => {
+    const ku = { kleinunternehmer: true, previousYearTax: 0 };
+    it.each([
+      [2020, "2019-06"],
+      [2027, "2026-11"],
+      [2028, "2027-01"],
+    ])("Jahr %s, Gründung %s, 0 € Steuer: Befreiung möglich statt monatlich", (year, firstActivity) => {
+      expect(suggestFrequency({ ...ku, kleinunternehmer: false, year, firstActivity })?.frequency).toBe("monatlich");
+      const vorschlag = suggestFrequency({ ...ku, year, firstActivity })!;
+      expect(vorschlag.frequency).toBe("keine");
+      expect(vorschlag.reason).toContain("§ 18 Abs. 2 Satz 3 UStG");
+      expect(vorschlag.reason).toContain("Abschn. 18.7 Abs. 1 Satz 4 UStAE");
+    });
+    it("es zählen die Beträge des Vorjahres ohne Hochrechnung, denn Satz 6 gilt nur 2021 bis 2026", () => {
+      // 1.500 € in vier Monaten: hochgerechnet wären es 4.500 €
+      const vorschlag = (previousYearTax: number) => suggestFrequency({ ...ku, year: 2027, firstActivity: "2026-09", previousYearTax });
+      expect(vorschlag(150_000)?.frequency).toBe("keine");
+      expect(vorschlag(150_000)?.reason).toContain("Steuer 2026: 1.500 €");
+      expect(vorschlag(200_001)?.frequency).toBe("vierteljaehrlich");
+      expect(vorschlag(900_001)?.frequency).toBe("monatlich");
+      expect(vorschlag(900_001)?.reason).toContain("§ 18 Abs. 2 Satz 2 UStG");
+    });
+    it.each([
+      [2021, "2020-03"],
+      [2026, "2025-03"],
+    ])("Jahr %s, Gründung %s: bleibt vierteljährlich (Abschn. 18.7 Abs. 5 Satz 3 UStAE)", (year, firstActivity) => {
+      const basis = { ...ku, year, firstActivity };
+      expect(suggestFrequency(basis)?.frequency).toBe("vierteljaehrlich");
+      expect(suggestFrequency(basis)).toEqual(suggestFrequency({ ...basis, kleinunternehmer: false }));
+    });
+    it("im Gründungsjahr und ohne Buchungen im Vorjahr kein Vorschlag", () => {
+      expect(suggestFrequency({ ...ku, year: 2027, firstActivity: "2027-02" })).toBeNull();
+      expect(suggestFrequency({ ...ku, year: 2027, firstActivity: "2026-02", previousYearTax: null })).toBeNull();
+    });
+    it("älterer Betrieb: derselbe Vorschlag wie ohne Kleinunternehmer", () => {
+      const basis = { ...ku, year: 2027, firstActivity: "2020-01" };
+      expect(suggestFrequency(basis)).toEqual(suggestFrequency({ ...basis, kleinunternehmer: false }));
+    });
+    it("Buchungen erst nach der Gründung: als unvollständig gekennzeichnet, ohne Hochrechnung", () => {
+      const vorschlag = suggestFrequency({ ...ku, year: 2027, firstActivity: "2026-03", firstEntry: "2026-07" });
+      expect(vorschlag?.unvollstaendig).toContain("Fiel davor Steuer an, rechne sie hinzu; über 2.000 €");
+    });
+  });
   it("Beginn erst nach dem Jahr: kein Vorschlag", () => {
     expect(suggestFrequency({ year: 2027, previousYearTax: null, firstActivity: "2028-01" })).toBeNull();
     // Buchungen vor dem Gründungsdatum: das Vorjahr war keine Tätigkeit, die sich hochrechnen ließe

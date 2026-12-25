@@ -54,6 +54,11 @@ Die Grenzen gelten ab 2025 (Viertes Bürokratieentlastungsgesetz); für Jahre bi
 
 Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor. Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG); dann rechnet Haben eine Tätigkeit im Vorjahr auf ein Jahr hoch und schlägt mindestens vierteljährlich vor, denn im Gründungsjahr und im Folgejahr kommt eine Befreiung nicht in Betracht (Abschn. 18.7 Abs. 5 Satz 3 UStAE). Im Gründungsjahr selbst gibt es keinen Vorschlag.
 
+Ist wegen der Art der Tätigkeit keine Umsatzsteuer festzusetzen, gilt die monatliche Abgabe für Neugründungen nicht ([Abschn. 18.7 Abs. 1 Satz 4 UStAE](https://ao.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/V-Besteuerung/Paragraf-18/ae-18-7.html)). Für 2021 bis 2026 ändert das am Vorschlag nichts. Ob du darunter fällst: mit Steuerberatung abstimmen.
+
+- **Kleinunternehmer:** Haben erkennt sie an den [Firmendaten](einrichtung.md#kleinunternehmer), Stand am Jahresende, und schlägt ab 2027 im Jahr nach der Gründung nach der Tabelle oben vor, ohne Hochrechnung auf ein Jahr. Im Gründungsjahr gibt es keinen Vorschlag.
+- **Nur steuerfreie Umsätze ohne Vorsteuerabzug** (§ 4 Nr. 8 ff. UStG): Haben leitet das nicht aus den Buchungen ab. Der Vorschlag bleibt monatlich, darunter steht ein Hinweis.
+
 Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrichtung.md#firmendaten), ohne Gründungsdatum mit der ersten Buchung, auch der eines übernommenen [offenen Postens](umzug.md#schritt-3-offene-posten-übernehmen):
 
 - **Älterer Betrieb:** Beginnen deine Buchungen mit einer [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) und fehlt das Gründungsdatum, gilt der Betrieb nicht als Neugründung. Eine stornierte Eröffnung zählt nicht, auch nicht als erste Buchung.
