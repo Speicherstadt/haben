@@ -48,13 +48,19 @@ describe.skipIf(!testDatabaseUrl)("Ersatzrechnung nach Neuberechnung über die A
   /** Entwurf an der Bestätigung, ohne Menge über alles Offene */
   const entwurf = (confirmationId: string, quantity?: number) =>
     r.confirmationToInvoice(actor, confirmationId, heute, quantity === undefined ? {} : { quantities: eins(quantity) });
-  const berechnet = async (confirmationId: string, quantity?: number, zeitraum?: Zeitraum) => {
+  const berechnet = async (confirmationId: string, quantity?: number, zeitraum?: Partial<Zeitraum>) => {
     const draft = await entwurf(confirmationId, quantity);
     if (zeitraum) await aendern(draft.id, zeitraum);
     return fest(draft.id);
   };
   const geliefertes = async (confirmationId: string) => fest((await r.confirmationToInvoice(actor, confirmationId, heute, { scope: "geliefert" })).id);
   const ausLieferschein = async (id: string) => fest((await sammel.deliveryNotesToInvoice(actor, [id], heute)).id);
+  /** Korrigiert das Lieferdatum eines Lieferscheins über 4 Stück */
+  const neuesLieferdatum = async (id: string, tag: string) => {
+    const k = await r.correctDeliveryNote(actor, id, heute);
+    await r.updateDeliveryNoteDraft(actor, k.id, { issueDate: heute, deliveryDate: tag, note: "", lines: eins(4_000) } as never);
+    return r.finalizeDeliveryNote(actor, k.id);
+  };
   const storno = (id: string) => r.cancelInvoice(actor, id, heute);
   const ersatz = (id: string) => r.copyInvoice(actor, id, heute, { replacement: true });
   const meldung = (number: string | null) => `Die Leistung ist seit dem Storno schon über die Auftragsbestätigung auf Rechnung ${number} berechnet`;
@@ -127,11 +133,7 @@ describe.skipIf(!testDatabaseUrl)("Ersatzrechnung nach Neuberechnung über die A
         const ls = await geliefert(a, "2026-10-05", 4_000);
         const original = await geliefertes(a);
         await storno(original.id);
-        if (korrigiert) {
-          const k = await r.correctDeliveryNote(actor, ls.id, heute);
-          await r.updateDeliveryNoteDraft(actor, k.id, { issueDate: heute, deliveryDate: "2026-10-06", note: "", lines: eins(4_000) } as never);
-          await r.finalizeDeliveryNote(actor, k.id);
-        }
+        if (korrigiert) await neuesLieferdatum(ls.id, "2026-10-06");
         const zweite = await geliefertes(a);
         await expect(ersatz(original.id)).rejects.toThrow(meldung(zweite.number));
       }
@@ -199,6 +201,44 @@ describe.skipIf(!testDatabaseUrl)("Ersatzrechnung nach Neuberechnung über die A
       const zweite = await geliefertes(a);
       await expect(ersatz(original.id)).rejects.toThrow(meldung(zweite.number));
     }, 30_000);
+
+    it.each(["korrigiert", "storniert und neu geschrieben"])(
+      "Lieferschein nach der Neuberechnung mit anderem Lieferdatum %s",
+      async (weg) => {
+        const a = await bestaetigung(10_000, oktober);
+        const original = await berechnet(a, 4_000);
+        await storno(original.id);
+        const ls = await geliefert(a, "2026-11-03", 4_000);
+        // Mit Zeitraum statt „Nur Geliefertes“: So lässt sich der Lieferschein danach noch stornieren
+        const zweite = await berechnet(a, 4_000, { serviceFrom: "2026-11-03", serviceTo: "2026-11-03" });
+        if (weg === "korrigiert") await neuesLieferdatum(ls.id, "2026-11-04");
+        else {
+          await r.cancelDeliveryNote(actor, ls.id, heute);
+          await geliefert(a, "2026-11-04", 4_000);
+        }
+        await expect(ersatz(original.id)).rejects.toThrow(meldung(zweite.number));
+      },
+      30_000,
+    );
+
+    it("beide storniert, die ältere ersetzt: die neuere war nur als Entwurf neben ihr", async () => {
+      const a = await bestaetigung(10_000);
+      const alt = await berechnet(a);
+      const neu = await entwurf(a, 10_000);
+      await storno(alt.id);
+      await fest(neu.id);
+      await storno(neu.id);
+      const ersetzt = await fest((await ersatz(alt.id)).id);
+      await expect(ersatz(neu.id)).rejects.toThrow(meldung(ersetzt.number));
+    }, 30_000);
+
+    it("Leistungszeiträume teilen einen Tag", async () => {
+      const a = await bestaetigung(12_000);
+      const original = await berechnet(a, 1_000, oktober);
+      await storno(original.id);
+      const zweite = await berechnet(a, 1_000, { serviceFrom: "2026-10-31", serviceTo: "2026-11-30" });
+      await expect(ersatz(original.id)).rejects.toThrow(meldung(zweite.number));
+    }, 30_000);
   });
 
   describe("geht weiter", () => {
@@ -249,6 +289,42 @@ describe.skipIf(!testDatabaseUrl)("Ersatzrechnung nach Neuberechnung über die A
         await berechnet(a, 1_000, november);
         expect(await fest((await ersatz(original.id)).id)).toMatchObject({ net: 25_000 });
       }
+    }, 30_000);
+
+    it.each([
+      { fall: "früherer Monat", erster: november, zweiter: oktober },
+      { fall: "nächster Monat, beide nur mit Beginn", erster: { serviceFrom: "2026-10-01" }, zweiter: { serviceFrom: "2026-11-01" } },
+    ])(
+      "$fall berechnet",
+      async ({ erster, zweiter }) => {
+        const a = await bestaetigung(12_000);
+        const original = await berechnet(a, 1_000, erster);
+        await storno(original.id);
+        await berechnet(a, 1_000, zweiter);
+        expect(await fest((await ersatz(original.id)).id)).toMatchObject({ net: 25_000 });
+      },
+      30_000,
+    );
+
+    it("nächster Monat berechnet, darin ist nur eine andere Position geliefert", async () => {
+      const a = await bestaetigung(12_000, {}, 2);
+      const original = await berechnet(a, 1_000, oktober);
+      await storno(original.id);
+      const tag = "2026-11-10";
+      const ls = await r.createDeliveryNoteDraft(actor, a, tag, { deliveryDate: tag, lines: [{ position: 2, quantity: 1_000 }] as never });
+      await r.finalizeDeliveryNote(actor, ls.id);
+      await berechnet(a, 1_000, november);
+      expect(await fest((await ersatz(original.id)).id)).toMatchObject({ net: 25_000 });
+    }, 30_000);
+
+    it("Ersatz des Ersatzes neben einem liegen gebliebenen zweiten Entwurf zur ersten Rechnung", async () => {
+      const a = await bestaetigung(10_000);
+      const erste = await berechnet(a);
+      await storno(erste.id);
+      await ersatz(erste.id);
+      const zweite = await fest((await ersatz(erste.id)).id);
+      await storno(zweite.id);
+      expect(await fest((await ersatz(zweite.id)).id)).toMatchObject({ net: 250_000 });
     }, 30_000);
 
     it("Vorausrechnung über den Rest, die Lieferung davor seit dem Storno aus dem Lieferschein berechnet", async () => {
