@@ -1,0 +1,324 @@
+import type { DunningDocument } from "@haben/dokumente";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { ratenHindernis } from "./ratenzahlung-aendern.ts";
+
+const gesetzt = vi.hoisted(() => ({ mahnungen: [] as DunningDocument[] }));
+vi.mock("@haben/dokumente", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@haben/dokumente")>();
+  return {
+    ...original,
+    buildDunningPdf: (doc: DunningDocument) => {
+      gesetzt.mahnungen.push(doc);
+      return original.buildDunningPdf(doc);
+    },
+  };
+});
+
+describe("Ratenzahlung möglich? (#4065)", () => {
+  const offen = { status: "final", currency: "EUR", factoring: null, paymentMethod: "ueberweisung", documentType: null } as const;
+
+  it("nur in Euro und nur, wenn der Kunde an uns überweist", () => {
+    expect(ratenHindernis(offen)).toBeNull();
+    expect(ratenHindernis({ ...offen, currency: "CHF" })).toContain("CHF");
+    expect(ratenHindernis({ ...offen, paymentMethod: "lastschrift" })).toContain("Lastschrift");
+    expect(ratenHindernis({ ...offen, factoring: { name: "Factor AG", iban: "DE89370400440532013000", notice: "" } })).toContain("abgetreten");
+    expect(ratenHindernis({ ...offen, paymentMethod: "bereits_bezahlt" })).toContain("bereits bezahlt");
+    expect(ratenHindernis({ ...offen, status: "draft" })).toContain("festgeschrieben");
+  });
+});
+
+/*
+ * Ratenzahlung (#4065): Fällig und mahnbar ist nur, was bis heute an Raten fehlt. Rechnung, Buchungen und Voranmeldung
+ * ändern sich durch die Vereinbarung nicht.
+ */
+describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
+  let rechnungen: typeof import("./index.ts");
+  let bank: typeof import("../bank/index.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
+  let vat: typeof import("../umsatzsteuer/index.ts");
+  let sql: postgres.Sql;
+  let kunde: string;
+  let konto: string;
+  let invoiceId: string;
+  const actor = "test-user";
+  /** Vereinbart, als die Rechnung schon überfällig ist */
+  const VEREINBART = "2026-10-15";
+  const RATEN = ["2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", "2027-04-01"].map((dueDate) => ({ dueDate, amount: 40_000 }));
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    rechnungen = await import("./index.ts");
+    bank = await import("../bank/index.ts");
+    contacts = await import("../stammdaten/contacts.ts");
+    vat = await import("../umsatzsteuer/index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function aufbauen(firma: { kontenrahmen: string; versteuerung: string } = { kontenrahmen: "SKR03", versteuerung: "ist" }) {
+    await leeren(sql)`truncate installment_plans, dunning_holds, dunnings, audit_log, audit_chain, invoice_settlements, write_offs, allocations,
+      bank_manual_entries, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, invoice_lines, invoices,
+      invoice_number_counters, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank, dunning, kontenrahmen, versteuerung)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456',
+              '198/113/10010', 'DE123456789', 'BY', 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank',
+              '{"baseRate": 127, "fees": {"1": 0, "2": 500, "3": 1000}, "deadlineDays": 10}'::jsonb, ${firma.kontenrahmen}, ${firma.versteuerung})`;
+    kunde = (
+      await contacts.createContact(actor, {
+        kundennummer: "10001",
+        name: "Nordwerk Software GmbH",
+        strasse: "Hafenstraße 5",
+        plz: "20457",
+        ort: "Hamburg",
+        land: "DE",
+        email: "rechnung@nordwerk.example",
+        ustId: "",
+        iban: "",
+        leitwegId: "",
+        defaultFormat: null,
+      })
+    ).id;
+    konto = (await bank.createAccount(actor, { name: "Geschäftskonto", iban: "DE89370400440532013000" })).id;
+    // 2.400,00 € brutto, fällig am 15.09.2026
+    invoiceId = (await rechnung()).id;
+  }
+
+  beforeEach(async () => {
+    gesetzt.mahnungen.length = 0;
+    await aufbauen();
+  }, 30_000);
+
+  const entwurf = (felder: Record<string, unknown> = {}) =>
+    rechnungen.createDraft(actor, {
+      contactId: kunde,
+      issueDate: "2026-09-01",
+      serviceFrom: null,
+      serviceTo: "2026-09-01",
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 201_681, taxRate: 1900 }],
+      ...felder,
+    } as never);
+  const rechnung = async (felder: Record<string, unknown> = {}) => rechnungen.finalizeInvoice(actor, (await entwurf(felder)).id, kleinunternehmerStand);
+
+  const zahlung = (amount: number, bookingDate: string, id = invoiceId) =>
+    bank.umsatzEintragen(actor, {
+      id: crypto.randomUUID(),
+      bankAccountId: konto,
+      bookingDate,
+      amount,
+      counterpartyName: "Nordwerk Software GmbH",
+      purpose: "Rate",
+      ziel: { kind: "invoice", invoiceId: id },
+    });
+
+  const vereinbaren = (installments = RATEN, id = invoiceId, today = VEREINBART) =>
+    rechnungen.ratenzahlungVereinbaren(actor, { invoiceId: id, installments }, today);
+  const inDerListe = async (today: string, id = invoiceId) => (await rechnungen.listInvoices(today, id))[0]!;
+  const mahnung = (today: string, level: 1 | 2 | 3 = 1, felder: Record<string, unknown> = {}) =>
+    rechnungen.createDunning(
+      actor,
+      { invoiceId, level, dueDate: "2027-12-01", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "", ...felder },
+      today,
+    );
+
+  describe("Fälligkeit", () => {
+    it("ist vor dem ersten Termin weder überfällig noch mahnbar, obwohl die Frist der Rechnung vorbei ist", async () => {
+      expect(await inDerListe(VEREINBART)).toMatchObject({ listStatus: "ueberfaellig", dueDate: "2026-09-15", raten: null });
+      await vereinbaren();
+
+      for (const today of [VEREINBART, "2026-11-01"]) {
+        expect(await inDerListe(today)).toMatchObject({
+          listStatus: "offen",
+          dueDate: "2026-11-01",
+          open: 240_000,
+          raten: { faelligLautRechnung: "2026-09-15" },
+        });
+        expect(await rechnungen.overdueInvoices(today)).toEqual([]);
+        await expect(mahnung(today)).rejects.toThrow("Die nächste Rate ist erst am 01.11.2026 fällig.");
+      }
+      expect((await rechnungen.invoiceSummary(VEREINBART)).overdueCount).toBe(0);
+    });
+
+    it("rückt mit jeder bezahlten Rate weiter, auch bei zu wenig oder zu viel", async () => {
+      await vereinbaren();
+      await zahlung(40_000, "2026-10-30");
+      expect(await inDerListe("2026-11-05")).toMatchObject({ listStatus: "teilbezahlt", dueDate: "2026-12-01", open: 200_000 });
+
+      await zahlung(30_000, "2026-11-28");
+      expect(await inDerListe("2026-12-02")).toMatchObject({ listStatus: "ueberfaellig", dueDate: "2026-12-01", open: 170_000 });
+
+      await zahlung(60_000, "2026-12-03");
+      expect(await inDerListe("2026-12-04")).toMatchObject({ listStatus: "teilbezahlt", dueDate: "2027-02-01", open: 110_000 });
+
+      await zahlung(110_000, "2026-12-05");
+      expect(await inDerListe("2027-05-01")).toMatchObject({ listStatus: "bezahlt", dueDate: "2026-09-15", open: 0 });
+    });
+
+    it("stellt mit „Rest fällig stellen“ alles Offene fällig, nicht von selbst", async () => {
+      await vereinbaren();
+      expect((await rechnungen.overdueInvoices("2026-11-10"))[0]).toMatchObject({ open: 240_000, faellig: { betrag: 40_000 } });
+
+      await rechnungen.restFaelligStellen(actor, invoiceId, "2026-11-10");
+      expect((await rechnungen.overdueInvoices("2026-11-11"))[0]).toMatchObject({ dueDate: "2026-11-01", faellig: { betrag: 240_000 } });
+      await expect(rechnungen.restFaelligStellen(actor, invoiceId, "2026-11-12")).rejects.toThrow("Es steht keine spätere Rate mehr aus.");
+    });
+
+    it("gilt nach dem Aufheben wieder wie auf der Rechnung", async () => {
+      await vereinbaren();
+      await rechnungen.ratenzahlungAufheben(actor, invoiceId);
+
+      expect(await inDerListe(VEREINBART)).toMatchObject({ listStatus: "ueberfaellig", dueDate: "2026-09-15", raten: null });
+      expect((await rechnungen.overdueInvoices(VEREINBART))[0]).toMatchObject({ faellig: { betrag: 240_000 } });
+      // Danach lässt sich neu vereinbaren
+      await vereinbaren(RATEN.slice(0, 2).map((r) => ({ ...r, amount: 120_000 })));
+      expect(await inDerListe(VEREINBART)).toMatchObject({ dueDate: "2026-11-01" });
+    });
+
+    it("zählt an einem Stichtag vor der Vereinbarung nicht", async () => {
+      await vereinbaren();
+      const [damals] = await rechnungen.listInvoices("2026-09-30", invoiceId, undefined, "2026-09-30");
+      expect(damals).toMatchObject({ listStatus: "ueberfaellig", dueDate: "2026-09-15", raten: null });
+    });
+  });
+
+  describe("Mahnen", () => {
+    it("fordert nur die fehlenden Raten, einzeln genannt und je Rate verzinst", async () => {
+      await vereinbaren();
+      await zahlung(10_000, "2026-10-30");
+
+      const { open, interest, interestDays, total } = await mahnung("2026-12-11", 1, { interest: "geschaeftskunde", fee: 250 });
+      // 300 € seit dem 01.11. (40 Tage), 400 € seit dem 01.12. (10 Tage) zu 10,27 %
+      const zinsen = Math.round((30_000 * 1027 * 40) / 3_650_000) + Math.round((40_000 * 1027 * 10) / 3_650_000);
+      expect({ open, interest, interestDays, total }).toEqual({ open: 70_000, interest: zinsen, interestDays: 40, total: 70_000 + 250 + zinsen });
+      expect(gesetzt.mahnungen[0]!.raten).toEqual([
+        { nr: 1, von: 6, dueDate: "2026-11-01", open: 30_000 },
+        { nr: 2, von: 6, dueDate: "2026-12-01", open: 40_000 },
+      ]);
+    });
+
+    it("schlägt im Formular Betrag, Fälligkeit und Text der fehlenden Raten vor", async () => {
+      await vereinbaren();
+      const vorschlag = (await rechnungen.dunningDraft(invoiceId, "2026-11-10"))!;
+      expect(vorschlag).toMatchObject({ level: 1, invoice: { open: 40_000, dueDate: "2026-11-01", raten: [{ nr: 1, open: 40_000 }] } });
+      expect(vorschlag.texts[1].intro).toContain("Rate");
+    });
+
+    it("steigt bei derselben Rate und beginnt bei der nächsten verpassten wieder mit der Zahlungserinnerung", async () => {
+      await vereinbaren();
+      expect(await mahnung("2026-11-10")).toMatchObject({ level: 1, open: 40_000 });
+      expect((await rechnungen.overdueInvoices("2026-11-25"))[0]).toMatchObject({ nextLevel: 2, lastDunning: { level: 1 } });
+      await expect(mahnung("2026-11-25", 1)).rejects.toThrow("Als Nächstes folgt");
+
+      await zahlung(40_000, "2026-11-28");
+      expect(await rechnungen.overdueInvoices("2026-11-29")).toEqual([]);
+      expect((await rechnungen.overdueInvoices("2026-12-02"))[0]).toMatchObject({
+        nextLevel: 1,
+        lastDunning: null,
+        waiting: false,
+        faellig: { betrag: 40_000 },
+      });
+      expect(await mahnung("2026-12-02")).toMatchObject({ level: 1, open: 40_000 });
+    });
+
+    it("rechnet eine offene Korrektur auf die ersten Raten an", async () => {
+      await vereinbaren();
+      const korrektur = await rechnungen.createCorrection(actor, invoiceId, "2026-11-05");
+      await rechnungen.updateDraft(actor, korrektur.id, {
+        contactId: kunde,
+        issueDate: "2026-11-05",
+        serviceFrom: null,
+        serviceTo: "2026-09-01",
+        paymentTermDays: 0,
+        format: "zugferd",
+        note: "",
+        lines: [{ description: "Beratung", quantity: -1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 }],
+      } as never);
+      await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+
+      expect((await rechnungen.overdueInvoices("2026-11-10"))[0]).toMatchObject({ faellig: { betrag: 40_000 - 11_900 } });
+    });
+  });
+
+  describe("Vereinbaren", () => {
+    it("lehnt ab, was nicht aufgeht, und speichert dann nichts", async () => {
+      await expect(vereinbaren(RATEN.slice(0, 5))).rejects.toThrow(/Die Raten ergeben zusammen 2\.000,00.*offen sind 2\.400,00/);
+      await expect(vereinbaren(RATEN, invoiceId, "2026-11-02")).rejects.toThrow("Vergangenheit");
+      await zahlung(40_000, "2026-10-10");
+      await expect(vereinbaren()).rejects.toThrow(/offen sind 2\.000,00/);
+      expect(await sql`select id from installment_plans`).toHaveLength(0);
+    });
+
+    it("gibt es je Rechnung nur einmal", async () => {
+      await vereinbaren();
+      await expect(vereinbaren()).rejects.toThrow("schon eine Ratenzahlung");
+    });
+
+    it("geht nur zu einer festgeschriebenen Rechnung, an der etwas offen ist", async () => {
+      const zu = async (id: string, grund: RegExp) => {
+        expect((await rechnungen.ratenzahlungVorschlag(id, VEREINBART))!.problem).toMatch(grund);
+        await expect(vereinbaren(RATEN, id)).rejects.toThrow(grund);
+      };
+      await zu((await entwurf()).id, /festgeschrieben/);
+      const bezahlt = await rechnung();
+      await zahlung(240_000, "2026-10-01", bezahlt.id);
+      await zu(bezahlt.id, /nichts offen/);
+      expect(await rechnungen.ratenzahlungVorschlag(crypto.randomUUID(), VEREINBART)).toBeNull();
+    });
+  });
+
+  it("steht mit jeder Änderung im Änderungsprotokoll", async () => {
+    await vereinbaren();
+    await rechnungen.restFaelligStellen(actor, invoiceId, "2026-11-10");
+    await rechnungen.ratenzahlungAufheben(actor, invoiceId);
+
+    const protokoll = await sql`select actor, action from audit_log where table_name = 'installment_plans' order by seq`;
+    expect(protokoll.map((e) => [e.action, e.actor])).toEqual([
+      ["INSERT", actor],
+      ["UPDATE", actor],
+      ["DELETE", actor],
+    ]);
+  });
+
+  it.each([
+    { kontenrahmen: "SKR03", versteuerung: "ist" },
+    { kontenrahmen: "SKR04", versteuerung: "soll" },
+    { kontenrahmen: "SKR03", versteuerung: "soll" },
+    { kontenrahmen: "SKR04", versteuerung: "ist" },
+  ])("ändert an Rechnung, Buchungen und Voranmeldung nichts ($kontenrahmen, $versteuerung)", async (firma) => {
+    const stand = async () => ({
+      rechnung: await sql`select * from invoices where id = ${invoiceId}`,
+      buchungen: await sql`select e.date, e.source_type, l.account, l.debit, l.credit from journal_entries e join journal_lines l on l.entry_id = e.id
+        order by e.date, e.source_type, l.account, l.debit, l.credit`,
+      september: await vat.computeVatFigures({ year: 2026, month: 9 }),
+      oktober: await vat.computeVatFigures({ year: 2026, month: 10 }),
+      november: await vat.computeVatFigures({ year: 2026, month: 11 }),
+    });
+    /** Dieselben zwei Zahlungen, einmal mit und einmal ohne Vereinbarung */
+    const ablauf = async (mitRaten: boolean) => {
+      await aufbauen(firma);
+      if (mitRaten) await vereinbaren();
+      await zahlung(40_000, "2026-10-30");
+      if (mitRaten) await rechnungen.restFaelligStellen(actor, invoiceId, "2026-11-02");
+      await zahlung(200_000, "2026-11-28");
+      const { rechnung: _, ...rest } = await stand();
+      // Jeder Durchlauf legt eine eigene Rechnung an, nur ihre ID unterscheidet sich
+      return JSON.parse(JSON.stringify(rest).replaceAll(invoiceId, "rechnung"));
+    };
+
+    await aufbauen(firma);
+    const vorher = await stand();
+    await vereinbaren();
+    expect(await stand()).toEqual(vorher);
+
+    const ohne = await ablauf(false);
+    expect(ohne.buchungen.length).toBeGreaterThan(0);
+    expect(await ablauf(true)).toEqual(ohne);
+  });
+});

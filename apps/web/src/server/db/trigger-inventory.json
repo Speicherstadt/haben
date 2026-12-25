@@ -2178,6 +2178,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.installment_plans",
+      "name": "installment_plans_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER installment_plans_audit AFTER INSERT OR DELETE OR UPDATE ON public.installment_plans FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.installment_plans",
+      "name": "installment_plans_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER installment_plans_no_truncate BEFORE TRUNCATE ON public.installment_plans FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.invitations",
       "name": "invitations_audit",
       "enabled": "O",

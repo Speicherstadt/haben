@@ -33,6 +33,8 @@ export interface DunningDocument extends Letterhead {
   invoice: { number: string; issueDate: string; dueDate: string; skontoExpired?: boolean; gross?: Cents; documentType?: InvoiceDocumentType | null };
   /** Zugeordnete Bank- und Barzahlungen; aufgehobene Originalzeilen bleiben gekennzeichnet erhalten. */
   payments?: { date: string; amount: Cents; via: "bank" | "bar"; text: string; reversed: boolean }[];
+  /** Bei einer Ratenzahlung (#4065) die fehlenden Raten, zusammen `amounts.open`; die Mahnung nennt sie statt der Rechnung */
+  raten?: { nr: number; von: number; dueDate: string; open: Cents }[];
   amounts: DunningAmounts;
   intro: string;
   closing: string;
@@ -52,13 +54,15 @@ export function dunningPdfData(doc: DunningDocument) {
   ];
   if (showsCustomerNumber(doc)) meta.push({ label: "Kundennummer", value: buyer.kundennummer! });
 
-  const rows = [{ label: `Offener ${worte.betrag}`, value: formatEuro(amounts.open) }];
+  const { raten } = doc;
+  const offenLabel = raten ? (raten.length === 1 ? "Fehlende Rate" : "Fehlende Raten") : `Offener ${worte.betrag}`;
+  const rows = [{ label: offenLabel, value: formatEuro(amounts.open) }];
   // Mit Pauschale ist amounts.fee nur der Teil der Mahngebühr, der die Pauschale übersteigt (§ 288 Abs. 5 Satz 3 BGB)
   if (amounts.fee) rows.push({ label: amounts.flatFee ? "Mahngebühr, soweit über der Pauschale" : "Mahngebühr", value: formatEuro(amounts.fee) });
   if (amounts.flatFee) rows.push({ label: "Verzugspauschale (§ 288 Abs. 5 BGB)", value: formatEuro(amounts.flatFee) });
   if (amounts.interest) {
     rows.push({
-      label: `Verzugszinsen ${dunningRate(amounts.interestRate)} p. a. für ${amounts.interestDays} Tage`,
+      label: `Verzugszinsen ${dunningRate(amounts.interestRate)} p. a. ${raten && raten.length > 1 ? "je Rate ab deren Termin" : `für ${amounts.interestDays} Tage`}`,
       value: formatEuro(amounts.interest),
     });
   }
@@ -79,14 +83,12 @@ export function dunningPdfData(doc: DunningDocument) {
     introFormatted: parseTextFormatting(intro),
     introBlocks: parseTextBlocks(intro),
     invoiceLabels: { number: worte.wort, date: worte.datum },
-    invoices: [
-      {
-        number: doc.invoice.number,
-        date: formatDate(doc.invoice.issueDate),
-        due: formatDate(doc.invoice.dueDate),
-        open: formatEuro(amounts.open),
-      },
-    ],
+    invoices: (raten ?? [{ dueDate: doc.invoice.dueDate, open: amounts.open }]).map((posten) => ({
+      number: "nr" in posten ? `${doc.invoice.number}, Rate ${posten.nr} von ${posten.von}` : doc.invoice.number,
+      date: formatDate(doc.invoice.issueDate),
+      due: formatDate(posten.dueDate),
+      open: formatEuro(posten.open),
+    })),
     rows,
     total: { label: "Zu zahlen", value: formatEuro(amounts.total) },
     payment: [

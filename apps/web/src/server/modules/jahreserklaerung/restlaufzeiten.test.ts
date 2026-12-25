@@ -196,6 +196,30 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeiten und Bilanzvermerke (Postgres)"
       expect(zeilen.find((z) => z.account === k.ford)).toMatchObject({ betrag: 400_000, vorschlag: 300_000 });
     });
 
+    it("Ratenzahlung: über ein Jahr zählen nur die Raten, die so spät fällig sind (#4065)", async () => {
+      await setup(kontenrahmen, "soll");
+      await book("2025-11-01", [
+        [k.ford, 500_000, 0],
+        [k.erloese, 0, 500_000],
+      ]);
+      const [rechnung] = await sql`insert into invoices (kind, status, number, locked_at, issue_date, due_date, net, tax, gross)
+        values ('rechnung', 'final', 'RLZ-R', now(), '2025-11-01', '2025-11-15', 500000, 0, 500000) returning id`;
+      const raten = [
+        { dueDate: "2026-06-30", amount: 200_000 },
+        { dueDate: "2026-12-31", amount: 100_000 },
+        { dueDate: "2027-06-30", amount: 200_000 },
+      ];
+      const vorschlag = async () => (await restlaufzeiten.restlaufzeitenAnsicht(2025))!.jahr.zeilen.find((z) => z.account === k.ford)!.vorschlag;
+      expect(await vorschlag()).toBe(0);
+
+      await sql`insert into installment_plans (invoice_id, agreed_on, installments) values (${rechnung!.id}, '2025-12-10', ${JSON.stringify(raten)}::jsonb)`;
+      expect(await vorschlag()).toBe(200_000);
+      // Erst nach dem Stichtag vereinbart: Am 31.12. galt noch die Fälligkeit der Rechnung
+      await sql`update installment_plans set agreed_on = '2026-01-10'`;
+      expect(await vorschlag()).toBe(0);
+      await sql`delete from installment_plans`;
+    });
+
     it.each(["ist", "soll"] as const)("%s: Verrechnung zweier Belege mindert den Beleg wie eine Zahlung", async (versteuerung) => {
       await setup(kontenrahmen, versteuerung);
       await book("2025-02-01", [

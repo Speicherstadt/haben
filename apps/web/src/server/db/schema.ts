@@ -86,7 +86,7 @@ import {
   RECURRENCE_KEYS,
   SERVICE_PERIOD_KEYS,
 } from "@haben/core";
-import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
+import type { DauerbelegBetrag, LstbWerte, Rate } from "@haben/core";
 import { geprueftesJsonb, gespeichertesMahnwesen, pauschalenDetails } from "./jsonb.ts";
 import { freitexte, positionsText, suchformSpalte, textebeneVektor } from "./volltext.ts";
 
@@ -6698,6 +6698,28 @@ export const dunningHolds = pgTable(
     reason: text("reason").notNull(),
   },
   (t) => [check("dunning_holds_reason", sql`length(btrim(${t.reason})) > 0`)],
+);
+
+/**
+ * Ratenzahlung zu einer offenen Rechnung (#4065): je Rechnung höchstens eine Vereinbarung. Änderbar und löschbar, jede Fassung
+ * steht im Audit-Log. Außerhalb jedes Siegels, ohne Wirkung auf Rechnung, Buchung und Steuer. Was an welcher Rate fehlt,
+ * steht nicht hier, sondern folgt aus dem offenen Betrag (packages/core/src/ratenzahlung.ts).
+ */
+export const installmentPlans = pgTable(
+  "installment_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .unique()
+      .references(() => invoices.id),
+    /** Tag der Vereinbarung; ein Stichtag davor rechnet mit der Fälligkeit der Rechnung */
+    agreedOn: date("agreed_on", { mode: "string" }).notNull(),
+    installments: jsonb("installments").$type<Rate[]>().notNull(),
+    /** Rest fällig gestellt an diesem Tag */
+    calledOn: date("called_on", { mode: "string" }),
+  },
+  (t) => [check("installment_plans_installments", sql`jsonb_array_length(${t.installments}) >= 2`)],
 );
 
 /**

@@ -63,6 +63,8 @@ export {
   overdueInvoices,
 } from "./dunning.ts";
 export { dunningHoldsFor } from "./dunning-hold.ts";
+export { type GemahnteRate, ratenplaeneFor, type RatenStand } from "./ratenzahlung.ts";
+export { ratenzahlungAufheben, ratenzahlungSchema, ratenzahlungVereinbaren, ratenzahlungVorschlag, restFaelligStellen } from "./ratenzahlung-aendern.ts";
 export { dunningHoldSchema, liftDunningHold, setDunningHold } from "./dunning-hold-change.ts";
 export {
   dunningMailDraft,

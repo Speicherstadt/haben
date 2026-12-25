@@ -7,14 +7,16 @@ import { reportInternalError, userMessage } from "../../errors.ts";
 import { mitVersandsperre } from "../elster/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { checkedInput, dunningsFor, finalInvoice, insertDunning, nextLevel, profilDerRechnung, type Dunning, type DunningInput } from "./dunning.ts";
+import { checkedInput, dunningsFor, finalInvoice, insertDunning, profilDerRechnung, type Dunning, type DunningInput } from "./dunning.ts";
 import { dunningHoldMessage, dunningHoldsFor } from "./dunning-hold.ts";
 import type { Versand } from "./external-finalize.ts";
 import { dunningMailDraft, sendDunningMail } from "./invoice-mail.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import { customerEmail } from "./mail-empfaenger.ts";
+import { geltendeMahnungen, letzteStufe, nextLevel } from "./mahnstufe.ts";
 import { importedDunnings } from "./mahnung-altbestand.ts";
 import { mahnTexte } from "./mahnung-texte.ts";
+import { faelligeForderung } from "./ratenzahlung.ts";
 
 /*
  * Mahnung über die REST-API (#3562) für überfällige Rechnungen der Quelle des Tokens: die gewählte Stufe mit Frist,
@@ -36,6 +38,8 @@ export interface ZuMahnendeRechnung {
   /** Verwendungszweck (BT-83), leer bei eigenen Rechnungen */
   paymentReference: string;
   open: number;
+  /** Bei einer Ratenzahlung (#4065) auch die Beträge, die eine Rate bezahlen würden */
+  raten: readonly number[];
 }
 
 export interface ExternalDunningInput {
@@ -67,9 +71,11 @@ async function rechnungDerQuelle(id: string, source: string): Promise<{ ok: true
   return { ok: true, invoice };
 }
 
-/** Neueste Mahnung dieser Stufe; undefined, solange Haben in dieser Stufe nicht gemahnt hat */
-async function dunningOfLevel(q: Db | Tx, invoiceId: string, level: DunningLevel): Promise<Dunning | undefined> {
-  return (await dunningsFor([invoiceId], q)).find((d) => d.level === level);
+type Gelistet = NonNullable<Awaited<ReturnType<typeof finalInvoice>>>;
+
+/** Neueste Mahnung dieser Stufe zur heutigen Forderung; undefined, solange Haben in dieser Stufe nicht gemahnt hat */
+async function dunningOfLevel(q: Db | Tx, invoice: Gelistet | undefined, level: DunningLevel): Promise<Dunning | undefined> {
+  return invoice && geltendeMahnungen(invoice, await dunningsFor([invoice.id], q)).find((d) => d.level === level);
 }
 
 /** Mahnung der Stufe, unter der Sperre der Rechnung höchstens einmal, auch bei einem gleichzeitigen Aufruf */
@@ -77,7 +83,7 @@ async function createOnce(actor: string, input: DunningInput, today: string): Pr
   const checked = await checkedInput(input, today);
   return withActor(actor, async (tx) => {
     await tx.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.id, input.invoiceId)).for("update");
-    const now = await dunningOfLevel(tx, input.invoiceId, input.level);
+    const now = await dunningOfLevel(tx, await finalInvoice(input.invoiceId, today, tx), input.level);
     return now ? { dunning: now, created: false } : { dunning: await insertDunning(tx, input, today, checked), created: true };
   });
 }
@@ -121,6 +127,13 @@ async function sendOnce(actor: string, dunningId: string, today: string): Promis
   }
 }
 
+/** Beträge, mit denen der Kunde bei einer Ratenzahlung vermutlich überweist: alles Fehlende auf einmal oder eine offene Rate */
+function ratenbetraege(invoice: Gelistet, today: string): number[] {
+  if (!invoice.raten) return [];
+  const offen = invoice.raten.stand.filter((r) => r.open > 0).map((r) => r.open);
+  return [...new Set([faelligeForderung(invoice, today).betrag, ...offen])].filter((betrag) => betrag > 0);
+}
+
 /** Mahnt in der gewählten Stufe und versendet auf Wunsch; gibt es die Stufe schon, kommt sie zurück und geht höchstens einmal per Mail */
 export async function dunExternalInvoice(
   actor: string,
@@ -133,7 +146,8 @@ export async function dunExternalInvoice(
   const hold = (await dunningHoldsFor([id], input.today)).get(id);
   if (hold) return abgelehnt("unprocessable", dunningHoldMessage(checked.invoice.documentType, hold.until));
   const versenden = async (dunning: Dunning) => (input.senden ? await sendOnce(actor, dunning.id, input.today) : { status: "nicht_verlangt" as const });
-  const before = await dunningOfLevel(db, id, input.level);
+  const listed = await finalInvoice(id, input.today);
+  const before = await dunningOfLevel(db, listed, input.level);
   // Eine vorhandene Stufe ohne neue Mail ist nur eine Antwort; alles andere mahnt und fragt vorher Zahlung und Bankabgleich
   if (before && (!input.senden || (await schonGesendet(before.id)))) return { ok: true, dunning: before, created: false, versand: await versenden(before) };
   const keine = before ? "Keine Mahnung gesendet." : "Keine Mahnung erstellt.";
@@ -143,9 +157,10 @@ export async function dunExternalInvoice(
   if (veraltet) return abgelehnt("unprocessable", `${veraltet} ${keine}`);
   const problem = input.senden ? await mailProblem(invoice) : null;
   if (problem) return abgelehnt("unprocessable", `${problem} ${keine}`);
-  const open = (await finalInvoice(id, input.today))?.open ?? 0;
+  const open = listed?.open ?? 0;
   if (before && open <= 0) return abgelehnt("unprocessable", `Für diese ${worte.wort} ist nichts offen. ${keine}`);
-  if (open > 0 && (await input.eingangOffen({ number: invoice.number ?? "", paymentReference: invoice.paymentReference, open }))) {
+  const raten = listed ? ratenbetraege(listed, input.today) : [];
+  if (open > 0 && (await input.eingangOffen({ number: invoice.number ?? "", paymentReference: invoice.paymentReference, open, raten }))) {
     return abgelehnt("unprocessable", `${eingangOffen(worte)} ${keine}`);
   }
   if (before) return { ok: true, dunning: before, created: false, versand: await versenden(before) };
@@ -171,12 +186,13 @@ export async function dunningStatus(id: string, today: string) {
   const invoice = await finalInvoice(id, today);
   if (!invoice) return null;
   const [dunnings, imported, holds] = await Promise.all([dunningsFor([id]), importedDunnings([id]), dunningHoldsFor([id], today)]);
-  const [last] = dunnings;
+  const { last, before } = letzteStufe(invoice, dunnings, imported);
   const holdUntil = holds.get(id)?.until ?? null;
-  const before = imported.get(id);
-  const overdue = invoice.kind === "rechnung" && invoice.listStatus === "ueberfaellig" && invoice.open > 0;
+  const faellig = invoice.kind === "rechnung" && invoice.listStatus === "ueberfaellig" ? Math.max(0, faelligeForderung(invoice, today).betrag) : 0;
+  const overdue = faellig > 0;
   return {
     invoice,
+    faellig,
     dunnings,
     overdue,
     holdUntil,
