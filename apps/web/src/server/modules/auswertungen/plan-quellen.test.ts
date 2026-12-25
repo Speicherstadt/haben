@@ -97,14 +97,15 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     await documents.bookDocument(actor, id);
   }
 
-  async function umsatz(datum: string, betrag: number) {
+  async function umsatz(datum: string, betrag: number, gegenpartei = "Testbank", iban: string | null = null) {
     const [konto] = await sql`insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE12120300001234567890')
       on conflict (iban) do update set name = excluded.name returning id`;
     const schluessel = crypto.randomUUID();
     const [quelle] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
       values (${konto!.id}, 'a.csv', ${schluessel.replaceAll("-", "").repeat(2)}, 'swan', 1, 0) returning id`;
-    const [tx] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
-      values (${konto!.id}, ${quelle!.id}, ${datum}, ${betrag}, 'Testbank', 'Zahlung', ${schluessel}) returning id`;
+    const [tx] =
+      await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, counterparty_iban, purpose, dedup_hash)
+      values (${konto!.id}, ${quelle!.id}, ${datum}, ${betrag}, ${gegenpartei}, ${iban}, 'Zahlung', ${schluessel}) returning id`;
     return tx!.id as string;
   }
 
@@ -673,5 +674,118 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     await vertrag({ nextDate: "2028-01-03" });
     uhr.heute = "2027-01-20";
     expect(kurz((await vorschlag()).filter((z) => !z.ausgenommen))).toEqual([`raum vorjahr ${12 * 82_000}`]);
+  }, 60_000);
+
+  /** „Direkt buchen“ auf eine Kategorie, ohne Beleg; Ausgaben gibt es dort nur brutto, ohne Vorsteuer */
+  async function direkt(datum: string, brutto: number, gegenpartei: string, kategorie: "miete" | "werbung" | "erloese" = "miete", iban: string | null = null) {
+    const transactionId = await umsatz(datum, brutto, gegenpartei, iban);
+    await bank.allocate(actor, { kind: "kategorie", transactionId, amount: brutto, kategorie: { kategorie, steuersatz: brutto < 0 ? 0 : 1900 } } as never);
+    const [z] = await sql`select id from allocations where transaction_id = ${transactionId}`;
+    return z!.id as string;
+  }
+
+  for (const [kontenrahmen, rechtsform] of [
+    ["SKR03", "einzelunternehmen"],
+    ["SKR04", "gmbh"],
+  ] as const)
+    it(`direkt vom Bankkonto gebucht, danach ein Dauerbeleg: der Vertrag zählt einmal (${rechtsform}, ${kontenrahmen})`, async () => {
+      await reset({ rechtsform, kontenrahmen });
+      for (const monat of MONATE) await direkt(`2026-${monat}-03`, -82_050, "HAFEN IMMOBILIEN");
+      for (const monat of MONATE) await direkt(`2026-${monat}-20`, -10_000, "Lagerbox");
+      await vertrag({ nextDate: "2027-01-03" });
+      expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum vorjahr 120000", "raum dauerbeleg Büromiete 984600"]);
+    }, 60_000);
+
+  it("direkt gebucht unter anderem Namen: Die IBAN des Kontakts zeigt den Lieferanten", async () => {
+    await reset();
+    const iban = "DE02120300000000202051";
+    const { id: kontakt } = await contacts.createContact(actor, {
+      ...{ kundennummer: "", name: "Hafen Immobilien", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE", email: "a@b.example" },
+      ...{ ustId: "", iban, leitwegId: "", defaultFormat: null },
+    });
+    await sql`update contacts set is_supplier = true where id = ${kontakt}`;
+    for (const monat of MONATE) await direkt(`2026-${monat}-03`, -97_640, "Hausverwaltung Nord", "miete", "DE02 1203 0000 0000 2020 51");
+    await vertrag({ nextDate: "2027-01-03", supplierContactId: kontakt });
+    expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum dauerbeleg Büromiete 984600"]);
+  }, 60_000);
+
+  it("aufgehobene Direktbuchung belegt keinen Termin, die neue zählt", async () => {
+    await reset();
+    for (const monat of MONATE.slice(0, 11)) await direkt(`2026-${monat}-03`, -97_640, "Hafen Immobilien");
+    const falsch = await direkt("2026-12-03", -97_640, "Hafen Immobilien");
+    uhr.heute = "2026-12-20";
+    await bank.reverseAllocation(actor, falsch);
+    uhr.heute = "2027-01-20";
+    await direkt("2026-12-04", -97_640, "Hafen Immobilien");
+    await vertrag({ nextDate: "2027-01-03" });
+    expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum dauerbeleg Büromiete 984600"]);
+  }, 60_000);
+
+  it("Einnahmen direkt gebucht, danach eine wiederkehrende Rechnung: der Vertrag zählt einmal", async () => {
+    await reset();
+    for (const monat of MONATE) await direkt(`2026-${monat}-10`, 59_500, "Nordwerk", "erloese");
+    await wartung({ nextDate: "2027-01-10", recurrence: "P1M", paymentTermDays: 0 });
+    expect(kurz(zaehlt(await vorschlag(), "erloese"))).toEqual(["erloese wiederkehrend Wartung 600000"]);
+  }, 60_000);
+
+  it("ruhendes Darlehen: Fehlen im laufenden Jahr die Raten, bleibt es beim Vorjahr", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const loanId = await darlehen();
+    await bank.allocate(actor, {
+      kind: "darlehen",
+      transactionId: await umsatz("2027-01-15", -8_000),
+      amount: -8_000,
+      darlehen: { loanId, part: "zins" },
+    } as never);
+    const zinsen = async () => kurz(zaehlt(await vorschlag(), "zinsaufwand"));
+    uhr.heute = "2027-03-20";
+    expect(await zinsen()).toEqual(["zinsaufwand darlehen Hausbank 96000"]);
+    uhr.heute = "2027-08-01";
+    expect(await zinsen()).toEqual(["zinsaufwand vorjahr 25000"]);
+  }, 60_000);
+
+  for (const status of ["gebucht", "offen"] as const)
+    it(`Preis im laufenden Jahr geändert: Angelegte Belege behalten ihren Betrag (${status})`, async () => {
+      await reset();
+      await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+      const { id } = await vertrag({ nextDate: "2027-01-04" });
+      uhr.heute = "2027-03-10";
+      if (status === "gebucht") await laufUndBuchen();
+      else await lauf.runDueDauerbelege(uhr.heute);
+      const teurer = { nextDate: "2027-04-04", amounts: [{ taxRate: 1900, net: 90_000, tax: 17_100, category: "miete" }] };
+      await dauer.updateDauerbeleg(actor, id, eingabe(teurer as Partial<DauerbelegInput>), null);
+      expect((await dauerzeile())!.betraege).toEqual(MONATE.map((_, i) => (i < 3 ? 82_050 : 90_000)));
+    }, 60_000);
+
+  it("Preis einer wiederkehrenden Rechnung im laufenden Jahr geändert: Gestellte Rechnungen behalten ihren Betrag", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { id } = await wartung({ nextDate: "2027-01-10", recurrence: "P1M" });
+    uhr.heute = "2027-03-20";
+    await rechnungslauf();
+    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '60000') where id = ${id}`;
+    expect((await vorschlag()).find((z) => z.herkunft === "wiederkehrend")!.betraege).toEqual(MONATE.map((_, i) => (i < 3 ? 50_000 : 60_000)));
+  }, 60_000);
+
+  it("angelegter Beleg mit anderer Kategorie, Privatanteil und ohne Vorsteuerabzug zählt wie gebucht", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await vertrag({ nextDate: "2027-01-04" });
+    uhr.heute = "2027-01-20";
+    await lauf.runDueDauerbelege(uhr.heute);
+    const [d] = await sql`select id from documents where status = 'neu'`;
+    await documents.updateDocument(
+      actor,
+      d!.id as string,
+      mitKontierung({
+        ...{ supplierName: "Hafen Immobilien", supplierUstId: "", supplierContactId: null, invoiceNumber: "R1", documentDate: "2027-01-04", dueDate: null },
+        ...{ category: "werbung", payment: "privat", note: "", privateShare: 20, reverseCharge: null, vorsteuerAnteil: 0 },
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      } as never),
+    );
+    await documents.bookDocument(actor, d!.id as string);
+    const bekannt = (await vorschlag()).filter((z) => z.herkunft === "dauerbeleg");
+    expect(kurz(bekannt)).toEqual([`raum dauerbeleg Büromiete ${11 * 82_050}`, "werbeReise dauerbeleg Büromiete 9520"]);
   }, 60_000);
 });

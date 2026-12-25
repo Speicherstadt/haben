@@ -1,6 +1,7 @@
 import {
   gewinnermittlungImZeitraum,
   jahreVon,
+  jeSchluessel,
   kostenartOf,
   lieferantGruppen,
   form01Betrag,
@@ -13,6 +14,7 @@ import {
   resolveOwnAccount,
   wirtschaftsjahr,
   addDays,
+  compactIban,
   imZeitraum,
   type Kontenrahmen,
   type PlanIst,
@@ -21,7 +23,7 @@ import {
   type PlanZeile,
   type Zeitraum,
 } from "@haben/core";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { anlagenFuerBwa } from "../buchhaltung/index.ts";
@@ -30,6 +32,7 @@ import { loadCompany, wirtschaftsjahrEinstellung, type Company } from "../stammd
 import { quellenAngaben, type QuellenAngabe } from "./bwa-angaben.ts";
 import { anlagenSalden, buchungenDerForm01 } from "./bwa-form01.ts";
 import { anteile } from "./bwa.ts";
+import { bloecke } from "./euer-journal-buchungen.ts";
 import { bekannteQuellen, type IstQuelle } from "./plan-quellen.ts";
 import { planbareJahre, PlanError } from "./plan-speicher.ts";
 
@@ -69,13 +72,13 @@ export async function planVorschlagen(
     q,
   );
   // Einmal über alle Teile und die Vorlagen: Wer ohne Kontakt derselbe ist, zeigt erst der Vergleich aller Vorgänge
-  const { partner, schluesselDer } = await partnerJeQuelle(betraege, bekannt.quellen, q);
+  const { partner, vorgangVon, schluesselDer } = await partnerJeQuelle(betraege, bekannt.quellen, q);
   const ist = betraege.map(
     ({ quelle, ...i }): PlanIst => ({
       ...i,
       partner: partner(quelle),
       quelle: bekannt.quelleVon({ ...i, quelle }),
-      vorgang: bekannt.vorgangVon(quelle),
+      vorgang: bekannt.vorgangVon(quelle) ?? vorgangVon(quelle),
     }),
   );
   const quellen = bekannt.quellen.map((v) => ({ ...v, partner: schluesselDer(v.id) }));
@@ -201,16 +204,47 @@ async function buchungszeilen(zeitraum: Zeitraum, q: Db | Tx) {
 
 const alsPartner = ({ id, name }: { id: string; name: string }): PlanPartner => ({ schluessel: id, id, name });
 
-type Verweis = Pick<IstQuelle, "rechnungId" | "belegId">;
+type Verweis = Pick<IstQuelle, "rechnungId" | "belegId" | "zuordnungId">;
+
+/**
+ * Umsatz und Gegenpartei je Zuordnung, die ohne Beleg direkt auf eine Kategorie gebucht ist. Der Umsatz ist der Vorgang: Eine
+ * aufgehobene und neu gebuchte Zuordnung hebt sich darin auf. Den Kontakt zeigt die IBAN, wenn genau einer sie trägt, sonst
+ * bleibt der Name aus dem Kontoauszug.
+ */
+async function direktbuchungen(treffer: readonly { quelle: Verweis }[], q: Db | Tx) {
+  const { allocations: z, bankTransactions: t, contacts: c } = schema;
+  const ids = [...new Set(treffer.flatMap(({ quelle: v }) => (v.zuordnungId && !v.rechnungId && !v.belegId ? [v.zuordnungId] : [])))];
+  const kontakte = await q.select({ id: c.id, name: c.name, ustId: c.ustId, iban: c.iban }).from(c).where(sql`${c.iban} <> ''`);
+  const jeIban = jeSchluessel(kontakte, (k) => compactIban(k.iban!));
+  const direkt = new Map<string, { id: string; kontakt: QuellenAngabe["kontakt"] }>();
+  for (const block of bloecke(ids))
+    for (const r of await q
+      .select({ zuordnung: z.id, umsatz: t.id, name: t.counterpartyName, iban: t.counterpartyIban })
+      .from(z)
+      .innerJoin(t, eq(t.id, z.transactionId))
+      .where(and(inArray(z.id, block), eq(z.kind, "kategorie")))) {
+      const passende = r.iban ? (jeIban.get(compactIban(r.iban)) ?? []) : [];
+      const kontakt = passende.length === 1 ? passende[0]! : null;
+      direkt.set(r.zuordnung, {
+        id: r.umsatz,
+        kontakt: kontakt ? { id: kontakt.id, name: kontakt.name, namen: [r.name], ustIds: [kontakt.ustId ?? ""] } : { id: null, name: r.name },
+      });
+    }
+  return direkt;
+}
 
 /**
  * Kunde bzw. Lieferant einer Buchung und einer Vorlage, zusammengefasst wie in „Warum?“ (lieferantGruppen, #1514), mit und ohne
- * Kontakt. Die Gruppe trägt den Kontakt mit seinem jüngsten Namen, ohne ihn ihren ersten Vorgang.
+ * Kontakt. Die Gruppe trägt den Kontakt mit seinem jüngsten Namen, ohne ihn ihren ersten Vorgang. Bei einer Direktbuchung ohne
+ * Beleg ist es die Gegenpartei des Bankumsatzes.
  */
 async function partnerJeQuelle(treffer: readonly { quelle: Verweis }[], vorlagen: readonly { id: string; kontakt?: QuellenAngabe["kontakt"] }[], q: Db | Tx) {
   const angaben = await quellenAngaben(treffer, q);
-  const vorgang = ({ rechnungId, belegId }: Verweis) => [rechnungId, belegId].find((id) => id !== null && angaben.has(id)) ?? null;
-  const vorgaenge = [...new Set(treffer.map((t) => vorgang(t.quelle)))].flatMap((id) => (id ? [{ id, kontakt: angaben.get(id)!.kontakt }] : []));
+  const direkt = await direktbuchungen(treffer, q);
+  const umsatz = ({ zuordnungId }: Verweis) => direkt.get(zuordnungId ?? "")?.id ?? null;
+  const vorgang = (v: Verweis) => [v.rechnungId, v.belegId].find((id) => id !== null && angaben.has(id)) ?? umsatz(v);
+  const kontaktVon = new Map([...[...angaben].map(([id, a]) => [id, a.kontakt] as const), ...[...direkt.values()].map((d) => [d.id, d.kontakt] as const)]);
+  const vorgaenge = [...new Set(treffer.map((t) => vorgang(t.quelle)))].flatMap((id) => (id ? [{ id, kontakt: kontaktVon.get(id)! }] : []));
   const alle = [...vorgaenge, ...vorlagen.flatMap(({ id, kontakt }) => (kontakt ? [{ id, kontakt }] : []))];
   const gruppen = lieferantGruppen(alle.map(({ kontakt: k }) => ({ kontaktId: k.id, ustIds: k.ustIds ?? [], namen: [k.name, ...(k.namen ?? [])] })));
   const gruppeVon = new Map(alle.map(({ id }, i) => [id, gruppen[i] ?? null]));
@@ -222,6 +256,8 @@ async function partnerJeQuelle(treffer: readonly { quelle: Verweis }[], vorlagen
   }
   return {
     partner: (quelle: Verweis): PlanPartner | null => partner.get(gruppeVon.get(vorgang(quelle) ?? "") ?? "") ?? null,
+    /** Der Bankumsatz einer Direktbuchung ohne Beleg */
+    vorgangVon: umsatz,
     schluesselDer: (vorlageId: string) => gruppeVon.get(vorlageId) ?? null,
   };
 }

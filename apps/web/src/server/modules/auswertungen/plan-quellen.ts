@@ -9,6 +9,7 @@ import {
   dauerbelegPositionen,
   dauerbelegSummen,
   EXPENSE_CATEGORIES,
+  gespeicherterAnteil,
   imZeitraum,
   invoicePosting,
   invoiceRecurrenceDueDate,
@@ -21,17 +22,22 @@ import {
   type Cents,
   type ExpenseCategory,
   type Kontenrahmen,
+  type InvoiceTotals,
+  type TaxTreatment,
   type PlanIst,
   type PlanKostenart,
   type PlanQuelle,
   type PlanQuellePosten,
   type Zeitraum,
 } from "@haben/core";
-import { and, asc, between, eq, isNotNull, isNull, notInArray, or } from "drizzle-orm";
+import { and, asc, between, eq, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { darlehenZahlungen } from "../bank/index.ts";
+import { positionenJeBeleg } from "../belege/index.ts";
+import { invoiceTotalsById } from "../rechnungen/index.ts";
 import { kleinunternehmerHistory, type Company } from "../stammdaten/index.ts";
 import type { QuellenAngabe } from "./bwa-angaben.ts";
+import { bloecke } from "./euer-journal-buchungen.ts";
 
 /*
  * Was Haben für das Planjahr schon kennt (#1611): Dauerbelege, wiederkehrende Rechnungen, AfA und Darlehenszinsen, in den
@@ -98,6 +104,8 @@ function weit({ von, bis }: Zeitraum, recurrence: string): Zeitraum {
 interface Termin {
   termin: string;
   datum: string;
+  /** Beleg bzw. Rechnung zum Termin, wenn schon angelegt */
+  vorgang?: string;
 }
 
 interface Vorlage {
@@ -126,18 +134,19 @@ function tageImJahr(vorlage: Vorlage, ab: string, jahr: Zeitraum, tag: (termin: 
   const perioden = new Set(angelegt.map((t) => periode(t.termin)));
   const erste = [...perioden].sort()[0];
   const monateVonHand = new Set(vorlage.vonHand?.map((datum) => datum.slice(0, 7)));
-  const imJahr = (termine: readonly string[]): Termin[] =>
-    termine.flatMap((termin) => {
-      const datum = tag(termin);
-      return datum && imZeitraum(jahr, datum) ? [{ termin, datum }] : [];
+  const imJahr = (termine: readonly Omit<Termin, "datum">[]): Termin[] =>
+    termine.flatMap((t) => {
+      const datum = tag(t.termin);
+      return datum && imZeitraum(jahr, datum) ? [{ ...t, datum }] : [];
     });
   const kommt = (termin: string) => {
     if (perioden.has(periode(termin)) || (endDate !== null && termin > endDate)) return false;
     if (termin >= nextDate) return aktiv;
     return erste === undefined || periode(termin) < erste || monateVonHand.has(termin.slice(0, 7));
   };
-  const alle = imJahr(vorlagenTermine(vorlage, ab, weit(jahr, recurrence)));
-  return { termine: alle.map((t) => t.datum), geltende: [...imJahr(angelegt.map((t) => t.datum)), ...alle.filter((t) => kommt(t.termin))] };
+  const alle = imJahr(vorlagenTermine(vorlage, ab, weit(jahr, recurrence)).map((termin) => ({ termin })));
+  const belegte = imJahr(angelegt.map(({ datum, vorgang }) => ({ termin: datum, vorgang })));
+  return { termine: alle.map((t) => t.datum), geltende: [...belegte, ...alle.filter((t) => kommt(t.termin))] };
 }
 
 /** Warum im Planjahr nichts kommt: beendet, oder aktiv und ohne Termin darin, etwa alle zwei Jahre */
@@ -146,18 +155,54 @@ const warumNichts = (beendet: string | null, geltende: readonly unknown[]) => be
 /** Der früheste bekannte Termin einer Vorlage */
 const frueheste = (tage: readonly (string | null | undefined)[], nextDate: string) => tage.reduce<string>((min, t) => (t && t < min ? t : min), nextDate);
 
-const jeKostenart = (betraege: readonly { kostenart: PlanKostenart | null; betrag: Cents }[], datum: string): PlanQuellePosten[] =>
+interface Teilbetrag {
+  kostenart: PlanKostenart | null;
+  betrag: Cents;
+}
+
+const jeKostenart = (betraege: readonly Teilbetrag[], datum: string): PlanQuellePosten[] =>
   betraege.flatMap(({ kostenart, betrag }) => (kostenart && betrag !== 0 ? [{ kostenart, datum, betrag }] : []));
+
+type Firma = Parameters<typeof abziehbarerAnteil>[0];
+type AngelegterBeleg = Pick<typeof schema.documents.$inferSelect, "id" | "status" | "vorsteuerAbzug" | "vorsteuerAnteil" | "privateShare"> & { firma: Firma };
+
+/**
+ * Aufwand schon angelegter Belege nach ihren eigenen Positionen: Preis, Kategorie oder Privatanteil können seitdem von der Vorlage
+ * abweichen. Ohne Kategorie und bei einem Privatanteil in Prozent (alte Belege) fehlt der Beleg, dann gilt die Vorlage.
+ */
+async function aufwandDerBelege(belege: readonly AngelegterBeleg[], kostenart: (kategorie: ExpenseCategory) => PlanKostenart | null, q: Db | Tx) {
+  const ids = belege.map((b) => b.id);
+  const positionen = await positionenJeBeleg(ids, q);
+  const a = schema.documentAmounts;
+  const saetze = (await Promise.all(bloecke(ids).map((block) => q.select().from(a).where(inArray(a.documentId, block))))).flat();
+  const amSatz = new Map(saetze.map((s) => [`${s.documentId}|${s.taxRate}`, s.vorsteuerAnteil]));
+  return new Map(
+    belege.flatMap((b): [string, Teilbetrag[]][] => {
+      const eigene = positionen.get(b.id) ?? [];
+      if (eigene.length === 0 || b.privateShare !== 0 || eigene.some((p) => !p.category)) return [];
+      const teile = eigene.map((p) => {
+        const satz = p.vorsteuerAnteil ?? amSatz.get(`${b.id}|${p.taxRate}`) ?? null;
+        const anteil = b.status === "gebucht" ? gespeicherterAnteil(b, satz) : abziehbarerAnteil(b.firma, satz ?? b.vorsteuerAnteil);
+        return { kostenart: kostenart(p.category as ExpenseCategory), betrag: p.net + p.tax - abziehbareSteuer(p.tax, anteil) };
+      });
+      return [[b.id, teile]];
+    }),
+  );
+}
 
 /**
  * Aufwand eines Dauerbelegs je Termin nach Kostenart: Netto und die nicht abziehbare Steuer jeder Position, wie der Beleg bucht.
  * Entnahme und Einfuhrumsatzsteuer haben keine Kostenart; ein eigenes Konto zählt bei seiner Kategorie, die an der Position steht.
+ * Ein schon angelegter Beleg zählt mit seinen eigenen Beträgen, die Vorlage gilt für die übrigen Termine.
  */
 async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) {
   const { recurringDocuments: r, documents: d } = schema;
   const vorlagen = await q.select().from(r).orderBy(asc(r.name), asc(r.id));
   const belege = await q
-    .select({ id: d.id, vorlage: d.recurringDocumentId, termin: d.recurringPeriod, datum: d.documentDate })
+    .select({
+      ...{ id: d.id, vorlage: d.recurringDocumentId, termin: d.recurringPeriod, datum: d.documentDate },
+      ...{ status: d.status, vorsteuerAbzug: d.vorsteuerAbzug, vorsteuerAnteil: d.vorsteuerAnteil, privateShare: d.privateShare },
+    })
     .from(d)
     .where(isNotNull(d.recurringDocumentId));
   const vonHand = await q
@@ -175,6 +220,10 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
     art === "euer" && kategorie === "hardware"
       ? ("abschreibungen" as const)
       : planKostenart(company.kontenrahmen, EXPENSE_CATEGORIES[kategorie][company.kontenrahmen]);
+  const firma = (tag: string) => ({ kleinunternehmer: kleinunternehmer(tag), ohneVorsteuerabzug: company.ohneVorsteuerabzug });
+  const umsJahr = weit(jahr, "P1M");
+  const angelegte = belege.flatMap((b) => (b.datum && imZeitraum(umsJahr, b.datum) ? [{ ...b, firma: firma(b.datum) }] : []));
+  const amBeleg = await aufwandDerBelege(angelegte, kostenart, q);
 
   const quellen = vorlagen.map((v, nr): Quelle => {
     const eigene = belege.filter((b) => b.vorlage === v.id);
@@ -183,7 +232,7 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
     const vorlage: Vorlage = {
       ...v,
       aktiv: v.status === "aktiv",
-      angelegt: eigene.map((b) => ({ termin: b.termin!, datum: b.datum ?? b.termin! })),
+      angelegt: eigene.map((b) => ({ termin: b.termin!, datum: b.datum ?? b.termin!, vorgang: b.id })),
       vonHand: vonHand.flatMap((b, i) =>
         lieferanten[vorlagen.length + i] === lieferanten[nr] && aehnlicherBetrag(b.brutto, dauerbelegSummen(v.amounts).gross) ? [b.datum!] : [],
       ),
@@ -191,13 +240,13 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
     const { termine, geltende } = tageImJahr(vorlage, ab, jahr, faellig);
     const aufwand = (termin: string) => {
       const mitVorsteuer = v.taxShown || v.kleinbetrag;
-      const anteil = mitVorsteuer ? abziehbarerAnteil({ kleinunternehmer: kleinunternehmer(termin), ohneVorsteuerabzug: company.ohneVorsteuerabzug }, null) : 0;
+      const anteil = mitVorsteuer ? abziehbarerAnteil(firma(termin), null) : 0;
       return dauerbelegPositionen(v).map((p) => ({ kostenart: kostenart(p.category), betrag: p.net + p.tax - abziehbareSteuer(p.tax, anteil) }));
     };
     const beendet = v.status !== "aktiv" || (v.endDate !== null && v.endDate < jahr.von);
     return {
       ...{ herkunft: "dauerbeleg", id: v.id, bezeichnung: v.name, termine },
-      posten: geltende.flatMap(({ termin, datum }) => jeKostenart(aufwand(termin), datum)),
+      posten: geltende.flatMap(({ termin, datum, vorgang }) => jeKostenart(amBeleg.get(vorgang ?? "") ?? aufwand(termin), datum)),
       ende: warumNichts(beendet ? `Dauerbeleg ${v.status === "pausiert" ? "pausiert" : "beendet"}` : null, geltende),
       kontakt: { id: v.supplierContactId, name: v.supplierName, ustIds: [v.supplierUstId] },
     };
@@ -205,12 +254,12 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
   return { quellen, vorlageVon: new Map(belege.map((b) => [b.id, b.vorlage!])) };
 }
 
-/** Erlöse der wiederkehrenden Rechnungen je Termin, auf den Konten, auf die ihre Rechnung bucht */
+/** Erlöse der wiederkehrenden Rechnungen je Termin, auf den Konten, auf die ihre Rechnung bucht; eine angelegte zählt mit ihren Beträgen */
 async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) {
   const { recurringInvoices: r, invoices: i, contacts: c } = schema;
   const vorlagen = await q.select({ v: r, kunde: c.name }).from(r).innerJoin(c, eq(c.id, r.contactId)).orderBy(asc(r.name), asc(r.id));
   const rechnungen = await q
-    .select({ id: i.id, vorlage: i.recurringId, termin: i.recurringDate, korrigiert: i.correctsId })
+    .select({ id: i.id, vorlage: i.recurringId, termin: i.recurringDate, korrigiert: i.correctsId, behandlung: i.taxTreatment })
     .from(i)
     .where(or(isNotNull(i.recurringId), isNotNull(i.correctsId)));
   const jeId = new Map(rechnungen.map((x) => [x.id, x]));
@@ -219,10 +268,23 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
     const korrigiert = jeId.get(id)?.korrigiert;
     return korrigiert ? ersteRechnung(korrigiert) : id;
   };
+  const umsJahr = weit(jahr, "P1M");
+  const angelegte = rechnungen.filter((x) => x.vorlage && x.termin && imZeitraum(umsJahr, x.termin));
+  const summen = await invoiceTotalsById(
+    angelegte.map((x) => x.id),
+    q,
+  );
+  // Nur die Erfolgskonten zählen, deshalb ist die Versteuerung gleich
+  const erloese = (totals: InvoiceTotals, behandlung: TaxTreatment): Teilbetrag[] =>
+    invoicePosting(totals, company.kontenrahmen, "soll", behandlung).map((zeile) => ({
+      kostenart: planKostenart(company.kontenrahmen, zeile.account),
+      betrag: zeile.credit - zeile.debit,
+    }));
+  const anRechnung = new Map(angelegte.map((x) => [x.id, erloese(summen.get(x.id)!, x.behandlung)]));
 
   const quellen = vorlagen.map(({ v, kunde }): Quelle => {
     // Ein Storno hat keinen eigenen Termin
-    const angelegt = rechnungen.flatMap((x) => (x.vorlage === v.id && x.termin ? [{ termin: x.termin, datum: x.termin }] : []));
+    const angelegt = rechnungen.flatMap((x) => (x.vorlage === v.id && x.termin ? [{ termin: x.termin, datum: x.termin, vorgang: x.id }] : []));
     const ab = frueheste(
       angelegt.map((t) => t.termin),
       v.nextDate,
@@ -233,14 +295,10 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
       return leistungsdatum({ belegdatum: termin, leistungVon: leistung?.from, leistungBis: leistung?.to });
     };
     const { termine, geltende } = tageImJahr({ ...v, aktiv: v.active, angelegt }, ab, jahr, tag);
-    // Nur die Erfolgskonten zählen, deshalb ist die Versteuerung gleich
-    const erloese = invoicePosting(computeInvoiceTotals(v.lines, v.priceMode), company.kontenrahmen, "soll", v.taxTreatment).map((zeile) => ({
-      kostenart: planKostenart(company.kontenrahmen, zeile.account),
-      betrag: zeile.credit - zeile.debit,
-    }));
+    const lautVorlage = erloese(computeInvoiceTotals(v.lines, v.priceMode), v.taxTreatment);
     return {
       ...{ herkunft: "wiederkehrend", id: v.id, bezeichnung: v.name, termine },
-      posten: geltende.flatMap(({ datum }) => jeKostenart(erloese, datum)),
+      posten: geltende.flatMap(({ datum, vorgang }) => jeKostenart(anRechnung.get(vorgang ?? "") ?? lautVorlage, datum)),
       ende: warumNichts(!v.active || (v.endDate !== null && v.endDate < jahr.von) ? "Wiederkehrende Rechnung beendet oder pausiert" : null, geltende),
       kontakt: { id: v.contactId, name: kunde },
     };

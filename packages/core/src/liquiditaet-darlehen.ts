@@ -125,18 +125,27 @@ interface Rahmen {
   bankdatenAb: string | null;
 }
 
-/** Künftige und überfällige Termine eines Teils bis `rahmen.bis`; ihre Summe endet bei `rest` (Tilgung am Bestand) */
-function fortschreiben(liste: readonly Abbuchung[], rahmen: Rahmen, rest = Number.POSITIVE_INFINITY) {
-  if (liste.length === 0) return [];
+/** Raten eines Teils ohne Sondertilgungen, mit ihrem Tag im Monat, Rhythmus und letzten Termin; null ohne Abbuchung */
+function ratenAus(liste: readonly Abbuchung[], bundesland: Bundesland | null) {
+  if (liste.length === 0) return null;
   const anker = ankerAus(
     liste.map((a) => a.datum),
-    rahmen.bundesland,
+    bundesland,
   );
   // Sondertilgung: eine Abbuchung, die weder am Termin noch bis zum nächsten Werktag danach oder kurz davor liegt
-  const raten = liste.filter((a) => a.datum <= naechsterWerktag(terminDer(a.datum, anker), rahmen.bundesland));
-  const rhythmus = darlehenRhythmus(raten.map((r) => r.datum));
-  const letzter = terminDer(raten.at(-1)!.datum, anker);
-  if (addDays(addMonthsAnchored(letzter, RUHEND_INTERVALLE * rhythmus, anker), RUHEND_TAGE) < rahmen.heute) return [];
+  const raten = liste.filter((a) => a.datum <= naechsterWerktag(terminDer(a.datum, anker), bundesland));
+  return { raten, anker, rhythmus: darlehenRhythmus(raten.map((r) => r.datum)), letzter: terminDer(raten.at(-1)!.datum, anker) };
+}
+
+/** Ob am Tag `heute` schon zwei Intervalle und 30 Tage lang keine Abbuchung mehr kam */
+const ruht = ({ anker, rhythmus, letzter }: NonNullable<ReturnType<typeof ratenAus>>, heute: string) =>
+  addDays(addMonthsAnchored(letzter, RUHEND_INTERVALLE * rhythmus, anker), RUHEND_TAGE) < heute;
+
+/** Künftige und überfällige Termine eines Teils bis `rahmen.bis`; ihre Summe endet bei `rest` (Tilgung am Bestand) */
+function fortschreiben(liste: readonly Abbuchung[], rahmen: Rahmen, rest = Number.POSITIVE_INFINITY) {
+  const verlauf = ratenAus(liste, rahmen.bundesland);
+  if (!verlauf || ruht(verlauf, rahmen.heute)) return [];
+  const { raten, anker, rhythmus, letzter } = verlauf;
   const betrag = ueblich(raten.map((r) => r.betrag));
   const termine: (Abbuchung & { geschaetzt: boolean })[] = [];
   for (let k = 1; rest > 0; k++) {
@@ -162,17 +171,24 @@ function stroeme(input: Rahmen & { darlehen: DarlehenVerlauf }) {
 
 /**
  * Zinsen eines Darlehens im Jahr für den Plan (#1611): die gezahlten, danach wie zuletzt gezahlt nach denselben Regeln wie in der
- * Vorschau; ein Termin vor heute ohne Zahlung zählt seit der ersten Rate mit. `getilgt`: Das Darlehen ist zurückgezahlt oder
- * ist es vor dem Jahr, es kommt also nichts mehr.
+ * Vorschau; ein Termin vor heute ohne Zahlung zählt seit der ersten Rate mit. Ruht der Zins bei offenem Bestand, fehlen eher
+ * Bankdaten, als dass nichts mehr anfällt: Dann ist nichts bekannt, außer er beginnt erst im Jahr. `getilgt`: Das Darlehen
+ * ist zurückgezahlt oder ist es vor dem Jahr, es kommt also nichts mehr.
  */
 export function darlehensZinsen(input: Pick<Rahmen, "heute" | "bundesland"> & { darlehen: DarlehenVerlauf; jahr: Zeitraum }): {
   posten: { datum: string; betrag: Cents }[];
   getilgt: boolean;
 } {
-  const { darlehen, jahr } = input;
+  const { darlehen, jahr, bundesland } = input;
   const offen = darlehen.bestand > 0;
-  const { zins, schluss } = offen ? stroeme({ ...input, bis: jahr.bis, bankdatenAb: darlehen.zahlungen[0]?.datum ?? null }) : { zins: [], schluss: null };
-  const posten = [...abbuchungen(darlehen.zahlungen, "zins"), ...zins].filter((z) => imZeitraum(jahr, z.datum)).map(({ datum, betrag }) => ({ datum, betrag }));
+  // Nach dem Jahr zählt sein letzter Tag: Dass danach nichts mehr kam, sagt nichts über das Jahr
+  const heute = [input.heute, jahr.bis].sort()[0]!;
+  const gezahlt = abbuchungen(darlehen.zahlungen, "zins");
+  const verlauf = offen ? ratenAus(gezahlt, bundesland) : null;
+  if (verlauf && gezahlt[0]!.datum < jahr.von && ruht(verlauf, heute)) return { posten: [], getilgt: false };
+  const rahmen = { darlehen, bundesland, heute, bis: jahr.bis, bankdatenAb: darlehen.zahlungen[0]?.datum ?? null };
+  const { zins, schluss } = offen ? stroeme(rahmen) : { zins: [], schluss: null };
+  const posten = [...gezahlt, ...zins].filter((z) => imZeitraum(jahr, z.datum)).map(({ datum, betrag }) => ({ datum, betrag }));
   return { posten, getilgt: !offen || (schluss !== null && schluss < jahr.von) };
 }
 

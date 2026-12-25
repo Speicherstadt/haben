@@ -16,20 +16,20 @@ export interface PlanIst {
   kostenart: PlanKostenart;
   datum: string;
   betrag: Cents;
-  /** Geschäftspartner, sonst der Beleg; null, wenn die Buchung keinen nennt, etwa Lohn oder Bankgebühren */
+  /** Geschäftspartner, sonst der Beleg oder Bankumsatz; null, wenn die Buchung keinen nennt, etwa Lohn oder Bankgebühren */
   partner: PlanPartner | null;
   /** Buchwert einer verkauften oder ausgebuchten Anlage */
   restbuchwert?: PlanPartner;
   /** Dauerbeleg, Vorlage, Anlage oder Darlehen, aus dem der Betrag stammt (`PlanQuelle.id`) */
   quelle?: string | null;
-  /** Rechnung oder Beleg; Teilzahlungen gehören darüber zusammen */
+  /** Rechnung oder Beleg, bei einer Direktbuchung der Bankumsatz; Teilzahlungen gehören darüber zusammen */
   vorgang?: string | null;
 }
 
 export interface PlanPartner {
   /** Fasst Buchungen desselben Partners zusammen, auch ohne Kontakt */
   schluessel: string;
-  /** Kontakt, Beleg oder Anlage */
+  /** Kontakt, Beleg, Bankumsatz oder Anlage */
   id: string;
   name: string;
 }
