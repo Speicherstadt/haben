@@ -138,4 +138,4 @@ So hebst du auf und buchst neu:
 
 Ob du diese Erklärung berichtigst ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)), klärst du vor der Änderung mit deiner Steuerberatung. Berichtigst du sie, darf der Betrag nicht zusätzlich in der neuen Voranmeldung bleiben.
 
-**Storno nach der Verrechnung:** Hebst du die Verrechnung auf, stornierst die Rechnung und erstattest das Geld, nimmt die Erstattung dieselben Sätze zurück, die die Zahlung hatte (§ 17 Abs. 2 Nr. 3 UStG).
+**Storno nach einer Verrechnung oder nach Korrektur und Ausbuchung:** Hebst du Verrechnung und Ausbuchung auf, stornierst die Rechnung und erstattest das Geld, nimmt die Erstattung dieselben Sätze zurück, die die Zahlungen hatten (§ 17 Abs. 2 Nr. 3 UStG).

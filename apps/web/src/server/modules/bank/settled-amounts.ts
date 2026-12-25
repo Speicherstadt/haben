@@ -10,7 +10,7 @@ import {
   rechnungKost1,
   invoicePaymentGroup,
   paidByTarget,
-  stornosNachVerrechnung,
+  stornosWieGezahlt,
   verrechnungsZeilen,
 } from "../rechnungen/index.ts";
 
@@ -49,8 +49,8 @@ export async function invoiceTaxSharesWithRecorded(
 
 /**
  * Zahlungen und Ausbuchungen auf eine Rechnung mit ihren Anteilen, dazu die Stände ihres Mix (mixeNachVerrechnungen) und
- * `nachVerrechnungen`, was von einem Mix nach ihren Verrechnungen bleibt; `stornierte` bei einem Storno die Rechnung, falls sie
- * verrechnet war (stornosNachVerrechnung)
+ * `nachVerrechnungen`, was von einem Mix nach ihren Verrechnungen bleibt; `stornierte` bei einem Storno die Rechnung, falls die
+ * Erstattung die Sätze ihrer Zahlungen zurücknimmt (stornosWieGezahlt)
  */
 export async function erfasstAuf(tx: Tx, invoiceId: string, totals: InvoiceTotals) {
   const ids = await invoicePaymentGroup(invoiceId, tx);
@@ -71,7 +71,7 @@ export async function erfasstAuf(tx: Tx, invoiceId: string, totals: InvoiceTotal
   // In der Reihenfolge, in der sie entstanden sind: Die Gegenzeile einer Aufhebung gibt das Entgelt wieder zurück
   const verrechnet = await verrechnungsZeilen(ids, tx);
   const gegen = verrechnet.length > 0 ? await invoiceTotalsById([...new Set(verrechnet.map((r) => r.counterInvoiceId))], tx) : new Map<string, InvoiceTotals>();
-  const storniert = (await stornosNachVerrechnung([invoiceId], tx)).get(invoiceId);
+  const storniert = (await stornosWieGezahlt([invoiceId], tx)).get(invoiceId);
   const mixe = [...mixeNachVerrechnungen(totals, verrechnet, gegen), ...(storniert?.mixe ?? [])];
   const nachVerrechnungen = (mix: InvoiceTotals) => mixeNachVerrechnungen(mix, verrechnet, gegen)[0]!;
   const bisher = [...rows].map((r) => {
@@ -85,9 +85,10 @@ export async function erfasstAuf(tx: Tx, invoiceId: string, totals: InvoiceTotal
 }
 
 /**
- * Worüber sich die Erstattung auf ein Storno verteilt, wenn die stornierte Rechnung verrechnet war: über das, was ihre
- * Zahlungen erfasst haben, mit umgekehrtem Vorzeichen (§ 17 Abs. 2 Nr. 3 UStG). Die Zahlung nach der Verrechnung trug etwa
- * 19 % und 7 %, das Storno nennt nur 19 %; über das Storno verteilt bliebe Umsatzsteuer zu beiden Sätzen stehen (#3862).
+ * Worüber sich die Erstattung auf ein Storno verteilt, wenn die Zahlungen andere Sätze tragen können als die stornierte Rechnung
+ * (stornosWieGezahlt): über das, was sie erfasst haben, mit umgekehrtem Vorzeichen (§ 17 Abs. 2 Nr. 3 UStG). Die Zahlung nach
+ * der Verrechnung trug etwa 19 % und 7 %, das Storno nennt nur 19 %; über das Storno verteilt bliebe Umsatzsteuer zu beiden
+ * Sätzen stehen (#3862).
  * Ohne Zahlung undefined: Dann bleibt es beim Mix des Stornos.
  */
 async function zuErstatten(tx: Tx, stornierte: string): Promise<InvoiceTotals | undefined> {

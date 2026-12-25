@@ -1,5 +1,5 @@
 import { istAusbuchung, type Kontenrahmen } from "@haben/core";
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { anhaengen, BLOCK, bloecke, buchungen, buchungenJe, offenerPosten, positionen, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
@@ -210,18 +210,5 @@ export async function korrekturUndAusbuchungJe(q: Db | Tx, ausgleiche: ReadonlyM
       const { position: ausbuchung, schritt } = ausgebucht.get(r.id)!;
       result.set(r.id, { ab: Math.max(korrigiert, zahlungenMelden ? schritt : ausbuchung), zahlungenMelden });
     }
-  return result;
-}
-
-/** Stornos unter `ids`, zu deren Rechnung es Skonto oder Forderungsausfall gab, je Storno diese Rechnung */
-export async function stornosNachAusbuchung(q: Db | Tx, ids: string[]): Promise<Map<string, string>> {
-  const { invoices: i, writeOffs: w } = schema;
-  const result = new Map<string, string>();
-  for (const block of bloecke(ids))
-    for (const r of await q
-      .select({ id: i.id, rechnung: i.correctsId })
-      .from(i)
-      .where(and(inArray(i.id, block), eq(i.kind, "storno"), inArray(i.correctsId, q.select({ id: w.invoiceId }).from(w).where(isNotNull(w.invoiceId))))))
-      result.set(r.id, r.rechnung!);
   return result;
 }
