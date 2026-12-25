@@ -4,6 +4,7 @@ import type { Durchlauf } from "./durchlaeufe.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, kundeWaehlen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
 import { editorAbschnittKopf, editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { optionList, pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
@@ -72,6 +73,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   // Die Tage vor einer Frist sind Kontrollkästchen in einer Gruppe mit Feldnamen, keine Chips (#2112)
   const tage = zugang.getByRole("group", { name: "Tage vorher" });
   await tage.getByRole("checkbox", { name: "3 Tage vorher" }).check();
+  await sitzungAuffrischen(DURCHLAUF);
   await zugang.getByRole("button", { name: "Speichern" }).click();
   await expect(zugang.getByRole("status")).toHaveText("E-Mail-Zugang gespeichert.");
   await expect(zugang.getByLabel("Absendername")).toHaveValue("Max Mustermann IT");

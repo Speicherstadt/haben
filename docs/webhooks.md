@@ -22,6 +22,8 @@ Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, et
 | `beleg.bezahlt` | ein gebuchter Beleg ist ganz bezahlt: über das Geschäftskonto, sobald nichts mehr offen ist, bar oder privat mit dem Buchen; einmal je Beleg, bis zu etwa 15 Sekunden später; es geht an die Webhooks, die dann aktiv sind | `belege:lesen` |
 | `kontakt.angelegt`, `kontakt.geaendert` | ein Kontakt ist in Haben oder über die API angelegt oder geändert, auch archiviert, mit geänderter Lieferanschrift oder mit der IBAN aus der ersten Zahlung | `kontakte:lesen` |
 
+In den Einstellungen legst du einen Webhook nur in den ersten fünf Minuten nach der Anmeldung an; danach meldest du dich ab und wieder an. Pausieren, Fortsetzen und Löschen gehen immer.
+
 Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import oder Umzug und Rechnungen und Belege, die schon bezahlt waren, und Zahlungen, die schon zugeordnet waren, bevor es einen Webhook gab. Wird eine übernommene Rechnung später in Haben bezahlt, meldet Haben `rechnung.zahlung` und `rechnung.bezahlt`, bei einem übernommenen offenen Beleg `beleg.bezahlt`.
 
 Änderst du die [Tags](kontakte.md#tags) an einem Kontakt und speicherst ihn, meldet Haben `kontakt.geaendert`. Einen Tag in den Einstellungen umzubenennen, zusammenzuführen oder zu löschen, meldet nichts. Brauchst du das, schreib ein [Issue](https://github.com/Speicherstadt/haben/issues).
