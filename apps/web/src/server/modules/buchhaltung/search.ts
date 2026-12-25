@@ -1,4 +1,4 @@
-import { ACCOUNTS, type Kontenrahmen, PAUSCHALE_LABEL, type PauschaleArt, parseDateSearch, parseEuroSearchRange } from "@haben/core";
+import { ACCOUNTS, buchungsbetrag, type Kontenrahmen, PAUSCHALE_LABEL, type PauschaleArt, parseDateSearch, parseEuroSearchRange } from "@haben/core";
 import { type SQL, and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { amountIn, inEinerVon, likePattern, numberRank, unaccentIlike } from "../../../lib/search.ts";
 import { db, schema } from "../../db/index.ts";
@@ -44,7 +44,14 @@ export interface BookingHit {
 }
 
 const je = schema.journalEntries;
-const bookingFields = { id: je.id, date: je.date, description: je.description, sourceType: je.sourceType, sourceId: je.sourceId };
+const bookingFields = {
+  id: je.id,
+  date: je.date,
+  description: je.description,
+  sourceType: je.sourceType,
+  sourceId: je.sourceId,
+  kontenrahmen: je.kontenrahmen,
+};
 
 /** Konten aus kontenZurAuswahl, deren Nummer oder Name die Eingabe enthält */
 function accountsMatching(query: string, konten: Record<string, string>) {
@@ -143,11 +150,10 @@ function bookingsPart(query: string, limit: number, konten: Record<string, strin
         : [[], []];
       const reversed = new Set(reversals.map((r) => r.id));
       return {
-        hits: top.map((e) => {
+        hits: top.map(({ kontenrahmen, ...e }) => {
           const entryLines = lines.filter((l) => l.entryId === e.id);
-          const debitTotal = entryLines.reduce((sum, l) => sum + l.debit, 0);
           const acctList = [...new Set(entryLines.map((l) => l.account))].slice(0, 3).join(" / ");
-          return { ...e, amount: debitTotal, accounts: acctList, reversed: reversed.has(e.id) };
+          return { ...e, amount: buchungsbetrag(kontenrahmen, entryLines), accounts: acctList, reversed: reversed.has(e.id) };
         }),
         more: entries.length > limit,
       };

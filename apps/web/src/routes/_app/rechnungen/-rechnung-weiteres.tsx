@@ -8,8 +8,7 @@ import { type Ausbuchen, RestAusbuchen } from "./-rechnung-zahlungen.tsx";
 
 /**
  * Was an einer festgeschriebenen Rechnung selten gebraucht wird, in einer Karte zum Aufklappen: Rest ausbuchen, Lieferscheine
- * und Anhänge. Gibt es Lieferscheine oder Anhänge, steht ihr Abschnitt offen. Die Seite gibt je Rechnung einen `key`, sonst
- * bliebe nach dem Storno der Stand der vorigen Rechnung.
+ * und Anhänge. Gibt es Lieferscheine oder Anhänge, steht ihr Abschnitt offen.
  */
 export function RechnungWeiteres({ data, inhaber, ausbuchen }: { data: Detail; inhaber: boolean; ausbuchen: Ausbuchen }) {
   const { invoice } = data;

@@ -99,7 +99,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
             <RechnungVerrechnung invoiceId={invoice.id} art={invoice.documentType ?? data.corrects?.documentType} readOnly={!inhaber} />
           )}
 
-          <RechnungWeiteres key={invoice.id} data={data} inhaber={inhaber} ausbuchen={ausbuchen} />
+          <RechnungWeiteres data={data} inhaber={inhaber} ausbuchen={ausbuchen} />
 
           {correctedBy.length > 0 && <Korrekturen correctedBy={correctedBy} />}
 
