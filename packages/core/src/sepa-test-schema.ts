@@ -11,7 +11,7 @@ const warten: Warte = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Lädt ein externes Testschema begrenzt oft und nimmt nur den festgeschriebenen Inhalt an. */
 export async function loadVerifiedSchema(url: string, sha256: string, fetcher: SchemaFetch = fetch, pause: Warte = warten): Promise<string | null> {
-  for (let versuch = 0; versuch < VERSUCHE; versuch++) {
+  for (const versuch of Array(VERSUCHE).keys()) {
     try {
       const response = await fetcher(url, { signal: AbortSignal.timeout(ZEITLIMIT_MS) });
       if (!response.ok) {
