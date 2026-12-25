@@ -1,6 +1,14 @@
 // Erledigte Beträge und Steueranteile von Zahlungen und Ausbuchungen auf Rechnungen und Belege
 
-import { andererMix, erfasstVorAusbuchung, recordedTaxShares, settlementTaxShares, type InvoiceTotals, type TaxShare } from "@haben/core";
+import {
+  andererMix,
+  erfasstVorAusbuchung,
+  mitAllenSaetzen,
+  recordedTaxShares,
+  settlementTaxShares,
+  type InvoiceTotals,
+  type TaxShare,
+} from "@haben/core";
 import { sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import {
@@ -87,12 +95,13 @@ async function erfasstAuf(tx: Tx, invoiceId: string, totals: InvoiceTotals, nach
   const storniert = (await stornosNachVerrechnung([invoiceId], tx)).get(invoiceId);
   const mixe = [...mixeNachVerrechnungen(totals, verrechnet, gegen), ...(storniert?.mixe ?? [])];
   const rest = mixeNachVerrechnungen(nachKorrekturen, verrechnet, gegen)[0]!;
-  // Wie Voranmeldung und EÜR (recordedTaxShares): ein Anteil zählt nur für die Rechnung, für die er gerechnet ist
-  const bisher = [...rows].map((r) => ({
-    zahlung: r.zahlung,
-    amount: Number(r.amount),
-    shares: recordedTaxShares(totals, Number(r.amount), r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null, mixe),
-  }));
+  const bisher = [...rows].map((r) => {
+    // Wie Voranmeldung und EÜR (recordedTaxShares): ein Anteil zählt nur für die Rechnung, für die er gerechnet ist
+    const gespeichert = r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null;
+    // Bis #3906 fehlte einer Ausbuchung die Zeile zu einem Satz, den die offene Korrektur ganz zurücknahm
+    const stored = gespeichert && !r.zahlung ? mitAllenSaetzen(totals, gespeichert) : gespeichert;
+    return { zahlung: r.zahlung, amount: Number(r.amount), shares: recordedTaxShares(totals, Number(r.amount), stored, mixe) };
+  });
   return { settled, bisher, mixe, rest, stornierte: storniert?.rechnung };
 }
 

@@ -305,6 +305,40 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     expect(await gemeldet()).toEqual({ kz81: 47_849, tax81: 9_092, kz86: 2_392, tax86: 167 });
   }, 60_000);
 
+  // Wie bis #3906 gebucht: Nahm die offene Korrektur 7 % ganz zurück, nennt der Anteil nur 19 %, ohne Zeile zu 7 %
+  const NUR_19 = [{ rate: 1900, base: 2_000, tax: 380 }];
+
+  it.each(ARTEN)(
+    "$kontenrahmen/$versteuerung, $leistungsdatum: Ein zweites Skonto nach einem von früher ohne den zurückgenommenen Satz mindert nur 19 %",
+    async ({ kontenrahmen, versteuerung, angaben }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 10_000, bezahlt: 0, angaben });
+      await alteAusbuchung(id, "skonto", NUR_19);
+      await ausbuchen("skonto", id, 2_380, "2026-10-06");
+      expect(await anteile(id)).toEqual({ 1900: { base: 4_000, tax: 760 }, 700: { base: 0, tax: 0 } });
+      await verrechne(id, korrekturId, 10_700);
+      await zahle(id, 119_000 - 2 * 2_380, "2026-10-08");
+      expect(await gemeldet()).toEqual({ ...NICHTS, kz81: 96_000, tax81: 18_240 });
+      expect(await nichtFaellig()).toEqual(LEER);
+    },
+    60_000,
+  );
+
+  it.each(ARTEN)(
+    "$kontenrahmen/$versteuerung, $leistungsdatum: Der Ausfall des Rests nach einem Skonto von früher ohne den zurückgenommenen Satz lässt nichts übrig",
+    async ({ kontenrahmen, versteuerung, angaben }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 10_000, bezahlt: 0, angaben });
+      await alteAusbuchung(id, "skonto", NUR_19);
+      await ausbuchen("forderungsausfall", id, undefined, "2026-10-06");
+      expect(await anteile(id)).toEqual({ 1900: { base: 100_000, tax: 19_000 }, 700: { base: 0, tax: 0 } });
+      await verrechne(id, korrekturId, 10_700);
+      expect(await gemeldet()).toEqual(NICHTS);
+      expect(await nichtFaellig()).toEqual(LEER);
+    },
+    60_000,
+  );
+
   it.each(ARTEN)(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Ein Skonto von früher und die Zahlung danach aufheben und neu buchen berichtigt",
     async ({ kontenrahmen, versteuerung, angaben }) => {
