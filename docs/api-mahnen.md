@@ -41,4 +41,9 @@ Ist die Rechnung vom Mahnen ausgenommen, kommt `422` mit dem Datum, auch für ei
 
 ## Zahlung im Bankabgleich
 
-Offen ist eine Rechnung für Haben, bis ihr eine Zahlung zugeordnet ist. Liegt im [Bankabgleich](bank.md) ein noch nicht zugeordneter Eingang, der zur Rechnung passt, mahnt die API nicht und antwortet mit `422`. Passend heißt: die Rechnungsnummer steht im Verwendungszweck, gleich mit welchen Trennzeichen, bei einer übernommenen Rechnung auch ihr Verwendungszweck, oder der Eingang hat genau den offenen Betrag, bei einer Ratenzahlung auch den einer Rate, auch vor dem Rechnungsdatum (ein Dienst, der im Voraus einzieht). Das gilt für eine neue Stufe ebenso wie für das spätere Senden einer vorhandenen. Ordne den Eingang zu, dann geht es weiter. Ein Eingang über denselben Betrag von jemand anderem hält die Mahnung ebenfalls auf; lieber eine Mahnung später als eine an jemanden, der schon gezahlt hat.
+Offen ist eine Rechnung für Haben, bis ihr eine Zahlung zugeordnet ist. Liegt im [Bankabgleich](bank.md) ein noch nicht zugeordneter Eingang, der zur Rechnung passt, mahnt die API nicht und antwortet mit `422`. Ein Eingang passt, wenn
+
+- die Rechnungsnummer im Verwendungszweck steht, gleich mit welchen Trennzeichen, bei einer übernommenen Rechnung auch ihr Verwendungszweck, oder
+- er genau den offenen Betrag hat, bei einer Ratenzahlung auch den einer Rate, auch vor dem Rechnungsdatum (ein Dienst, der im Voraus einzieht).
+
+Das gilt für eine neue Stufe ebenso wie für das spätere Senden einer vorhandenen. Ordne den Eingang zu, dann geht es weiter. Ein Eingang über denselben Betrag von jemand anderem hält die Mahnung ebenfalls auf; lieber eine Mahnung später als eine an jemanden, der schon gezahlt hat.

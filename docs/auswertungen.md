@@ -224,7 +224,9 @@ Rechnungen aus dem [Archiv](umzug.md) einer früheren Software zählen hier nich
 
 ### Zahlungsdauer
 
-Die Zahlungsdauer zählt nur ganz bezahlte, nicht stornierte Rechnungen ohne [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) (auch überzahlte); offene überfällige Rechnungen gehen nicht ein, ein Kunde mit einer solchen kann also 100 % pünktlich zeigen. Bei einer ersetzten Rechnung zählen Datum und Frist der ursprünglichen. Bei Teilzahlungen gewichtet jeder Eingang seinen Betrag; als Zahltag gilt der Buchungstag des Bankumsatzes bzw. der Kasse. Rückzahlungen und Rücklastschriften mindern die jüngsten vorherigen Eingänge zuerst; ein zurückgegebener Einzug verkürzt die Zahlungsdauer nicht. Ein Skonto ist kein Eingang: Zahlt der Kunde in der Skontofrist, zählt die Rechnung als pünktlich. Verrechnungen mit einer Gutschrift bewegen kein Geld und zählen nicht als Zahlung.
+Die Zahlungsdauer zählt nur ganz bezahlte, nicht stornierte Rechnungen ohne [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) (auch überzahlte); offene überfällige Rechnungen gehen nicht ein, ein Kunde mit einer solchen kann also 100 % pünktlich zeigen. Bei einer ersetzten Rechnung zählen Datum und Frist der ursprünglichen.
+
+Bei Teilzahlungen gewichtet jeder Eingang seinen Betrag; als Zahltag gilt der Buchungstag des Bankumsatzes bzw. der Kasse. Rückzahlungen und Rücklastschriften mindern die jüngsten vorherigen Eingänge zuerst; ein zurückgegebener Einzug verkürzt die Zahlungsdauer nicht. Ein Skonto ist kein Eingang: Zahlt der Kunde in der Skontofrist, zählt die Rechnung als pünktlich. Verrechnungen mit einer Gutschrift bewegen kein Geld und zählen nicht als Zahlung.
 
 ## Verträge
 
