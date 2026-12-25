@@ -17,6 +17,12 @@ export const isBeleg = (attachment: Attachment) =>
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sind hier gesucht
 export const clean = (text: string) => text.replace(/[\u0000-\u001f\u007f]/g, "");
 
+/**
+ * Eine Zeile für das Server-Log, auch mit einem Ordnernamen aus der Zeit, bevor die Einstellungen Umbrüche ablehnten. Nicht
+ * in `clean`: Damit entsteht der Schlüssel, an dem der Abruf eine schon abgelegte Mail erkennt.
+ */
+export const singleLine = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ");
+
 /** Die Ursache statt der Drizzle-Hülle mit der ganzen Abfrage */
 export const errorText = (e: unknown) => clean(e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : String(e));
 

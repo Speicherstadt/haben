@@ -94,7 +94,7 @@ Hat die Bilanz eine Vorjahresspalte, steht der Vorjahresstichtag darunter; was d
 
 **Jahr abschließen:** Wenn die Steuerberatung den Abschluss freigegeben hat, schließt der Knopf **‹Jahr› abschließen** (etwa „2025 abschließen“) im Abschnitt **Jahr abschließen** das Jahr ab, nach einer Rückfrage mit Häkchen. Vorher muss das Jahr vorbei sein. Haben prüft zusätzlich:
 
-- Die AfA aller Anlagen ist gebucht. Fällt für das Jahr keine Steuer an, kann der Abschluss sie [mitbuchen](#fehlende-afa-mit-dem-abschluss-buchen).
+- Die AfA aller Anlagen ist gebucht und jeder Abschreibungsplan berechenbar. Fällt für das Jahr keine Steuer an, kann der Abschluss sie [mitbuchen](#fehlende-afa-mit-dem-abschluss-buchen).
 - Jeder Beleg mit Datum im Jahr ist gebucht.
 - Für jeden Monat, den **Monat abrechnen** rechnen kann, liegt ab dem ersten festgeschriebenen Monat eine gültige, festgeschriebene und gebuchte Lohnabrechnung vor. Bearbeitbare Entwürfe sperren immer.
 - Die Vortragskonten sind ausgeglichen, die Saldenvortragskonten 9000 bis 9009 zusammen; jedes Konto mit Saldo ist der Bilanz oder GuV zugeordnet und Aktiva und Passiva stimmen überein.
@@ -103,13 +103,13 @@ Unter **Offene Punkte** stehen:
 
 - die sperrenden Fehler, mit „Vor dem Abschluss:“ davor;
 - fehlende AfA, die der Abschluss [mitbucht](#fehlende-afa-mit-dem-abschluss-buchen); sie sperrt nicht;
-- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht.
+- als Hinweis, ohne zu sperren, Lohnmonate, die Haben nicht rechnen kann oder die als [Kein Lohn in Haben](lohn.md#kein-lohn-in-haben) vermerkt sind; eine externe Abrechnung prüft Haben nicht. Ebenso erscheinen AfA und Privatnutzung früherer Jahre, die sich [nicht mehr buchen lassen](anlagen.md#afa-buchen).
 
-<a id="fehlende-afa-mit-dem-abschluss-buchen"></a>**Fehlende AfA:** Lässt sich das Jahr schon buchen ([ab dem letzten Monat des Wirtschaftsjahres, frühere Jahre gebucht](anlagen.md#afa-buchen)), steht unter **Offene Punkte** derselbe Knopf **AfA … buchen** wie unter Anlagen, sonst ein Link dorthin.
+<a id="fehlende-afa-mit-dem-abschluss-buchen"></a>**Fehlende AfA:** Lässt sich das Jahr schon buchen ([ab dem letzten Monat des Wirtschaftsjahres, kein früheres Jahr zuerst zu buchen](anlagen.md#afa-buchen)), steht unter **Offene Punkte** derselbe Knopf **AfA … buchen** wie unter Anlagen, sonst ein Link dorthin.
 
 Der Abschluss bucht die AfA mit, wenn
 
-- das Jahr vorbei und die AfA früherer Jahre gebucht ist,
+- das Jahr vorbei und [kein früheres Jahr zuerst zu buchen](anlagen.md#afa-buchen) ist,
 - Hebesatz und Verlustvorträge gespeichert sind und für das Jahr weder Körperschaft- noch Gewerbesteuer anfällt, etwa im Verlustjahr,
 - kein Verlustrücktrag angegeben ist und
 - keine Steuerrückstellung für das Jahr gebucht ist.
@@ -276,7 +276,7 @@ Ein **Storno** ist eine Gegenbuchung und geht nur, solange die Anmeldung nicht e
 - **Was fehlt, steht dort:** Fehlt die Anschrift, die Identifikationsnummer (eine Steuernummer genügt nicht) oder bei Kirchensteuer der Name der Religionsgemeinschaft, zeigt Haben das statt des Links und erzeugt keine unvollständige Bescheinigung. Den Religionsschlüssel aus dem Kirchensteuerabzugsmerkmal braucht nur die Kapitalertragsteuer-Anmeldung; die Bescheinigung verlangt den Namen.
 - **Ab dem Zahlungstag:** Weil der Zahlungstag zu bescheinigen ist, gibt es die Bescheinigung erst ab dem Zufluss; zu einer stornierten Ausschüttung gibt es keine.
 - **Unterschrift:** Die Bescheinigung ist maschinell erstellt und nennt den Aussteller; eine Unterschrift braucht sie dann nicht (§ 45a Abs. 2 Satz 3 EStG).
-- **Übergabe und Aufbewahrung:** Gib jedem Gesellschafter seine Bescheinigung und leg eine Kopie zu den Unterlagen der Ausschüttung. Haben speichert die Bescheinigung nicht, sondern erzeugt sie bei jedem Abruf neu, mit dem Tag des Abrufs als Ausstellungsdatum. Ist eine ausgegebene Bescheinigung falsch, ersetzt die GmbH sie unverzüglich durch eine berichtigte, die als solche gekennzeichnet ist, und meldet die Berichtigung ihrem Betriebsstättenfinanzamt nach § 93c AO ([§ 45a Abs. 5 EStG](https://www.gesetze-im-internet.de/estg/__45a.html)); für eine falsche Bescheinigung haftet sie (Abs. 6). Eine berichtigte Bescheinigung erzeugt Haben nicht.
+- **Übergabe und Aufbewahrung:** Gib jedem Gesellschafter seine Bescheinigung und leg eine Kopie zu den Unterlagen der Ausschüttung. Haben speichert die Bescheinigung nicht, sondern erzeugt sie bei jedem Abruf neu, mit dem Tag des Abrufs als Ausstellungsdatum. Die Datei heißt `Steuerbescheinigung-<Zahlungstag>-<Gesellschafter>-<Firma>.pdf`, mit dem heutigen Namen aus den Firmendaten. Ist eine ausgegebene Bescheinigung falsch, ersetzt die GmbH sie unverzüglich durch eine berichtigte, die als solche gekennzeichnet ist, und meldet die Berichtigung ihrem Betriebsstättenfinanzamt nach § 93c AO ([§ 45a Abs. 5 EStG](https://www.gesetze-im-internet.de/estg/__45a.html)); für eine falsche Bescheinigung haftet sie (Abs. 6). Eine berichtigte Bescheinigung erzeugt Haben nicht.
 
 > [!WARNING]
 > Haben fragt die Kirchensteuerabzugsmerkmale nicht selbst beim Bundeszentralamt für Steuern ab (KiStAM-Abfrage, jährlich zwischen 1. September und 31. Oktober); trag sie aus der Antwort ein. Nicht abgedeckt sind Ausschüttungen aus der Kapitalrücklage, verdeckte Gewinnausschüttungen, Gesellschafter im Ausland, Freistellungsaufträge und Nichtveranlagungsbescheinigungen. Die Steuerbescheinigung deckt nur Gesellschafter mit steuerlicher Identifikationsnummer ab, also natürliche Personen; für eine Gesellschaft als Gesellschafterin stellt sie die Steuerberatung aus.

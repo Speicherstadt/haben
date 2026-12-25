@@ -14,7 +14,7 @@ Fällig ist eine Rechnung am Rechnungsdatum plus Zahlungsziel. Fällt dieser Tag
 Unter der Summe steht ein Satz zur Zahlung:
 
 - Standard: „Bitte überweisen Sie den Betrag bis zum … unter Angabe der Rechnungsnummer.“ [Skonto](#skonto) folgt dahinter.
-- Unter **Einstellungen › Belegtexte** kannst du die Sätze für Überweisung, Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Skonto sowie den Schlusssatz von Angeboten auf Deutsch und Englisch anpassen. Speichern geht erst, wenn alle für den jeweiligen Text angezeigten Platzhalter mindestens einmal vorkommen. Zum Standardtext kehrst du zurück, indem du den eigenen Text leerst und speicherst.
+- Unter **Einstellungen › Belegtexte** kannst du die Sätze für Überweisung, Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Skonto sowie den Schlusssatz von Angeboten auf Deutsch und Englisch anpassen. Speichern geht erst, wenn alle für den jeweiligen Text angezeigten Platzhalter mindestens einmal vorkommen. Zum Standardtext kehrst du zurück, indem du den eigenen Text leerst und speicherst. Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du oben, ob ein Text für alle Marken oder nur für ein Profil gilt; der des Profils geht vor.
 - Die Auswahl richtet sich weiter nach Zahlungsart und Belegzustand: Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Rechnungen ohne Zahlbetrag zeigen ihren eigenen Satz. Neue Texte gelten ab dem nächsten Festschreiben; festgeschriebene PDFs bleiben unverändert.
 
 ### Zahlungsziel vom Kunden
@@ -94,12 +94,13 @@ Im Rechnungseditor stellst du die **Zahlungsart** auf **SEPA-Lastschrift**; das 
 
 ### Sammeldatei für die Bank
 
-Unter **Verkauf › Lastschriften** stehen alle festgeschriebenen, offenen Rechnungen mit Zahlungsart Lastschrift, die noch in keiner Datei waren. Du wählst das **Konto, auf das das Geld kommt** (Gläubigerkonto), und die Rechnungen und lädst mit **Lastschriftdatei erzeugen** eine SEPA-Datei (pain.008, nach dem [DFÜ-Abkommen](https://www.ebics.de/de/datenformate/gueltige-version) der Deutschen Kreditwirtschaft) herunter, die du im Online-Banking hochlädst.
+Unter **Verkauf › Lastschriften** stehen alle festgeschriebenen, offenen Rechnungen mit Zahlungsart Lastschrift, die noch in keiner Datei waren. Du wählst das **Konto, auf das das Geld kommt** (Gläubigerkonto), und die Rechnungen und lädst mit **Lastschriftdatei erzeugen** eine oder mehrere SEPA-Dateien (pain.008, nach dem [DFÜ-Abkommen](https://www.ebics.de/de/datenformate/gueltige-version) der Deutschen Kreditwirtschaft) herunter, die du alle im Online-Banking hochlädst.
 
 - **Einzugstag** ist die Fälligkeit der Rechnung, frühestens der zweite Bankgeschäftstag (TARGET) nach heute. Hat deine Bank eine frühere Annahmeschlusszeit, lade die Datei entsprechend früher hoch.
 - **Frühestens 14 Kalendertage vor Fälligkeit** lässt sich eine Lastschrift einreichen; spätere Rechnungen stehen mit dem Tag in der Liste, ab dem sie gehen.
 - Die Bank schreibt jeden Sammler als eine Summe gut; der Bankabgleich teilt sie auf die Rechnungen auf. Im Verwendungszweck steht „Rechnung“ und die Nummer.
-- Basis- und Firmenlastschriften (CORE und B2B) erzeugst du in getrennten Dateien.
+- Die Liste lässt sich nach Einzugstag und Verfahren filtern. **Alle auswählen** nimmt nur die gezeigten Rechnungen, und nur sie gehen in die Datei.
+- Basis- und Firmenlastschriften (CORE und B2B) kommen in getrennte Dateien, ebenso je höchstens 500 Lastschriften, weil manche Banken nicht mehr annehmen (etwa die [Deutsche Bank über HBCI/FinTS](https://www.deutsche-bank.de/pk/konto-und-karte/services/hbci-fints.html), die [Commerzbank beim Hochladen](https://www.commerzbank.de/hilfe/online-banking-login-zugang/online-banking-sepa-datei-hochladen/) nimmt 999). Auf einmal gehen bis zu 10.000 Rechnungen.
 - Das Mandat muss am Einzugstag gelten. Jede Lastschrift zählt als Einzug für den [Verfall nach 36 Monaten](kontakte.md#sepa-lastschriftmandate), auch wenn sie zurückkommt.
 - Lastschriften gehen nur von Konten im EWR.
 

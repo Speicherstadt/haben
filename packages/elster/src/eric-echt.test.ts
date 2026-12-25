@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildBankverbindungXml, isValidIdnr } from "./bankverbindung.ts";
-import { buildEuerXml, type AveuerAnlage } from "./euer-erklaerung.ts";
+import { buildEuerXml, EUER_BETRIEBSANGABEN_AB, type AveuerAnlage } from "./euer-erklaerung.ts";
 import { buildUstErklaerungXml } from "./ust-erklaerung.ts";
 import type { EuerFigures } from "./euer-felder.ts";
 import { checkFormats } from "./formatprobe.ts";
@@ -12,7 +12,7 @@ import { EricProcessClient } from "./process-client.ts";
 import { parseWorkerCommand } from "./factory.ts";
 import { ericMeldungen } from "./rueckgabepuffer.ts";
 import { ericTestTimeout } from "../test-fixtures/eric-zeit.ts";
-import { computeUstva } from "@haben/core";
+import { ART_DES_BETRIEBS_MAX, computeUstva } from "@haben/core";
 import { buildUstvaXml, datenartVersionFromXml, type UstvaXmlInput } from "./xml.ts";
 import { hatJahresPlugin } from "./eric-plugins.ts";
 import { buildDauerfristXml } from "./dauerfrist.ts";
@@ -226,6 +226,9 @@ const alleEuerFelder: EuerFigures = {
   bewirtung: 21_000,
   bewirtungNichtAbziehbar: 9_000,
   geschenkeNichtAbziehbar: 11_900,
+  // Tatsächliche Aufwendungen neben der Jahrespauschale, Spalte „nicht abziehbar“ (#2944)
+  arbeitszimmer: 126_000,
+  arbeitszimmerNichtAbziehbar: 30_000,
   // Gewerbesteuer samt Nebenleistungen, Spalte „nicht abziehbar“ (§ 4 Abs. 5b EStG)
   gewerbesteuerNichtAbziehbar: 154_300,
   verpflegung: 4_200,
@@ -578,6 +581,17 @@ const faelle: [string, () => string][] = [
         }),
     ],
     [
+      // Die Art des Betriebs darf genau ART_DES_BETRIEBS_MAX Zeichen haben (#3715)
+      `Anlage EÜR ${year} Art des Betriebs mit ${ART_DES_BETRIEBS_MAX} Zeichen`,
+      () =>
+        buildEuerXml({
+          ...envelope(year),
+          allgemein: { artDesBetriebs: "Beratung für Übersetzer A", einkunftsart: "selbstaendig" },
+          figures: { steuerpflichtig: 1_000_000, vereinnahmteUst: 190_000, uebrige: 50_000 },
+          anlagen: [],
+        }),
+    ],
+    [
       // Erstattung der Gewerbesteuer eines Vorjahres über den Zahlungen des Jahres: nicht abziehbar negativ
       `Anlage EÜR ${year} Gewerbe mit Gewerbesteuer-Erstattung`,
       () =>
@@ -613,7 +627,44 @@ const faelle: [string, () => string][] = [
           anlagen: [],
         }),
     ],
+    // Mehrere Betriebe (#484): je Betrieb eine Anlage, alle unter derselben Steuernummer, unterschieden durch Art des Betriebs, Rechtsform und Einkunftsart
+    [
+      `Anlage EÜR ${year} Betrieb Beratung (selbständig) unter der gemeinsamen Steuernummer`,
+      () =>
+        buildEuerXml({
+          ...envelope(year),
+          allgemein: { artDesBetriebs: "Beratung", einkunftsart: "selbstaendig" },
+          figures: { steuerpflichtig: 1_000_000, vereinnahmteUst: 190_000, edv: 50_000 },
+          anlagen: [],
+        }),
+    ],
+    [
+      `Anlage EÜR ${year} Betrieb Photovoltaik (gewerblich) unter derselben Steuernummer mit Anlagen`,
+      () =>
+        buildEuerXml({
+          ...envelope(year),
+          allgemein: { artDesBetriebs: "Photovoltaik", einkunftsart: "gewerbe" },
+          figures: alleEuerFelder,
+          anlagen: anlagen(year),
+        }),
+    ],
   ]),
+  // W-IdNr und Leitsteuernummer kennt die Anlage EÜR erst ab 2025 (EUER_BETRIEBSANGABEN_AB)
+  ...jahre
+    .filter((year) => year >= EUER_BETRIEBSANGABEN_AB)
+    .map((year): [string, () => string] => [
+      // Eigene Steuernummer im Vorsatz, die Steuernummer der Einkommensteuer als Leitsteuernummer, W-IdNr mit Unterscheidungsmerkmal
+      `Anlage EÜR ${year} Betrieb mit eigener Steuernummer, Leitsteuernummer und W-IdNr`,
+      () =>
+        buildEuerXml({
+          ...envelope(year),
+          steuernummer13: "9198011310010",
+          bundesland: "BY",
+          allgemein: { artDesBetriebs: "Lehrtätigkeit", einkunftsart: "selbstaendig", wIdnr: "DE123456788-00002", leitsteuernummer13: stnr },
+          figures: { steuerpflichtig: 300_000, vereinnahmteUst: 57_000 },
+          anlagen: [],
+        }),
+    ]),
   // Zusammenfassende Meldung
   [`ZM ${zmJahr} 3. Quartal, sonstige Leistungen mit Gutschrift`, zm()],
   [
@@ -781,6 +832,20 @@ describe.skipIf(!ericHome)("Echtes ERiC: Nachrichten lokal prüfen", () => {
       const result = await client.validate(xml);
       expect(result.ok).toBe(false);
       expect(ericMeldungen(result.responseXml).join(" ")).toMatch(/korrigierte.*Gewinn/i);
+    },
+    ericTestTimeout(60_000),
+  );
+
+  it(
+    "beanstandet die W-IdNr eines Betriebs ohne gültiges Unterscheidungsmerkmal oder Prüfziffer (die Prüfung liest E6000404 wirklich)",
+    async () => {
+      const fall = faelle.find(([name]) => name.startsWith("Anlage EÜR 2025 Betrieb mit eigener Steuernummer"))!;
+      if (!vorhanden(fall[1])) return;
+      // Merkmal mit vier statt fünf Stellen und falsche Prüfziffer
+      for (const falsch of ["DE123456788-0002", "DE123456789-00002"]) {
+        const result = await client.validate(fall[1]().replace("DE123456788-00002", falsch));
+        expect(result.ok, falsch).toBe(false);
+      }
     },
     ericTestTimeout(60_000),
   );

@@ -279,7 +279,7 @@ test("Jetzt abrufen im Seitenkopf legt nichts doppelt an (#1951)", async () => {
   await expect(abrufBereich().getByText("Shop DE: Abruf durchgelaufen.")).toBeVisible();
   await page.getByRole("button", { name: "Aktionen für Shop DE" }).click();
   const menue = page.getByRole("menu", { name: "Aktionen für Shop DE" });
-  await expect(menue.getByRole("menuitem")).toHaveText(["Name und Zweck …", "Verbindung bearbeiten", "Alle Verbindungen"]);
+  await expect(menue.getByRole("menuitem")).toHaveText(["Kontoauszüge", "Name und Zweck …", "Verbindung bearbeiten", "Alle Verbindungen"]);
   // Das Menü liegt über den Kacheln: auch sein letzter Punkt ist erreichbar
   const letzter = menue.getByRole("menuitem", { name: "Alle Verbindungen" });
   await expect(letzter).toBeInViewport({ ratio: 1 });
@@ -328,7 +328,7 @@ test("Ein fehlgeschlagener Abruf: Hinweis unter der Leiste mit „Zugang ändern
   await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: /^(Banken|Zahlungsdienstleister)$/ })).toHaveText(["Zahlungsdienstleister"]);
   await expect(zeile().getByText("Fehlgeschlagen", { exact: true })).toBeVisible();
   // Knöpfe am Ende der Zeile, `⋯` zuletzt (DESIGN.md, Tabellen)
-  await expect(zeile().getByRole("cell").last().getByRole("button")).toHaveText(["Zugang ändern", "", ""]);
+  await expect(zeile().getByRole("cell").last().getByRole("button")).toHaveText(["Zugang ändern", "Jetzt abrufen", ""]);
   await expect(zeile().getByRole("cell").last().getByRole("button").last()).toHaveAccessibleName("Weitere Aktionen für Shop DE");
   expect(await axeVerstoesse(page), "Seite Verbindungen").toEqual([]);
   await mitDatenbank((sql) => sql`update psp_connections set last_error = null`);

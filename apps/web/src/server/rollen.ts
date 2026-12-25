@@ -7,8 +7,7 @@ import { effectiveRole, ssoOnly, type SessionProof } from "./sso-policy.ts";
 
 /*
  * Rechte der Zugänge an einer Stelle. Jede Server Function und jede API-Route mit Sitzung sagt, welchen Zugriff sie
- * braucht: „inhaber“ (Vorgabe, alles Schreibende, Einstellungen, Geheimnisse) oder „lesen“ (Auswertungen, Journal,
- * Kontenblätter, Belege und Rechnungen ansehen, Exporte). Die Steuerberatung hat nur „lesen“.
+ * braucht: „inhaber“ (Vorgabe), „lesen“, „verkauf“ oder „verkauf-lesen“ (lib/rollen.ts).
  */
 
 export { darf, type Zugriff };
@@ -26,6 +25,8 @@ export interface SessionUser {
   mitPasskey: boolean;
   /** Feste SSO-Berechtigungsfrist in Millisekunden seit Epoch; im Standardmodus null */
   ssoExpiresAt: number | null;
+  /** Adressen der Firmen aus HABEN_FIRMEN, die die letzte SSO-Prüfung freigegeben hat (#3918); im Standardmodus leer */
+  ssoCompanies: readonly string[];
 }
 
 /**
@@ -60,6 +61,7 @@ export async function sessionUser(headers: Headers): Promise<SessionUser | null>
     nurPasskey,
     mitPasskey,
     ssoExpiresAt: ssoOnly() && proof.ssoExpiresAt ? new Date(proof.ssoExpiresAt).getTime() : null,
+    ssoCompanies: (ssoOnly() && proof.ssoCompanies) || [],
   };
 }
 
@@ -80,6 +82,6 @@ export async function pruefeZugriff(request: Request, zugriff: Zugriff): Promise
  * Mit `instanceof Response` prüft die Route, was zurückkam. Was auch die Steuerberatung abruft, steht in `lesend`
  * (lese-route.ts), damit es im Nur-Lesen-Rahmen läuft.
  */
-export function requireUser(request: Request, zugriff: "inhaber"): Promise<SessionUser | Response> {
+export function requireUser(request: Request, zugriff: "inhaber" | "verkauf"): Promise<SessionUser | Response> {
   return pruefeZugriff(request, zugriff);
 }

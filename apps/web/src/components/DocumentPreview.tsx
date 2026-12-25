@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { scrollleisteMerken } from "../lib/seitensperre.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import {
@@ -25,6 +25,11 @@ export type DocumentPreview = {
   config: PreviewConfig;
   /** An den Container aus Formular und Vorschau: Seine Breite entscheidet, ob Anheften geht */
   layoutRef: RefObject<HTMLDivElement | null>;
+  /**
+   * Breite des Containers. `PreviewLayout` misst sie selbst: In der Serie baut Speichern das Formular samt Container neu auf,
+   * der Seitenkopf mit dem Knopf bleibt stehen (#3829); an den alten Container gebunden hieße die Breite dann 0
+   */
+  onWidth: (px: number) => void;
   /** Hauptknopf „Vorschau“: Dorthin kehrt der Fokus zurück, wenn die angeheftete Vorschau verschwindet */
   triggerRef: RefObject<HTMLButtonElement | null>;
   canPin: boolean;
@@ -51,7 +56,8 @@ export type DocumentPreview = {
 
 type PaneMotion = "in" | "out" | null;
 
-export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): DocumentPreview {
+/** `erneutLesen`: Ändert es sich, gilt die gemerkte Wahl neu, die inzwischen eine andere Vorschau geändert haben kann */
+export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW, erneutLesen?: boolean): DocumentPreview {
   const layoutRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -73,15 +79,10 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
     if (pinFocus > 0 && document.activeElement === document.body) paneFocusRef.current?.focus({ preventScroll: true });
   }, [pinFocus]);
 
-  // Erst im Browser: localStorage und die Breite gibt es auf dem Server nicht
-  useEffect(() => setStored(readPreviewMode(browserStorage(), config.key)), [config.key]);
-  useEffect(() => {
-    const layout = layoutRef.current;
-    if (!layout) return;
-    const resize = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? layout.clientWidth));
-    resize.observe(layout);
-    return () => resize.disconnect();
-  }, []);
+  // Erst im Browser: localStorage gibt es auf dem Server nicht, ebenso die Breite (PreviewLayout)
+  // Im Layout-Effekt: Sonst stünde die Spalte nach altem Stand ein Bild lang da
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `erneutLesen` ist nur der Anlass, neu zu lesen
+  useLayoutEffect(() => setStored(readPreviewMode(browserStorage(), config.key)), [config.key, erneutLesen]);
 
   const { canPin, pinned } = previewLayout(stored, width, config);
 
@@ -114,6 +115,7 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
   return {
     config,
     layoutRef,
+    onWidth: setWidth,
     triggerRef,
     paneFocusRef,
     canPin,
@@ -196,15 +198,24 @@ export function PreviewLayout({
   design?: { panel: ReactNode; onClosed: () => void };
   children: ReactNode;
 }) {
+  const { layoutRef, onWidth } = preview;
+  useEffect(() => {
+    const layout = layoutRef.current;
+    if (!layout) return;
+    const resize = new ResizeObserver(([entry]) => onWidth(entry?.contentRect.width ?? layout.clientWidth));
+    resize.observe(layout);
+    return () => resize.disconnect();
+  }, [layoutRef, onWidth]);
   // Hinausfahrend bleibt die Spalte bis zum Schluss: So springt das Formular einmal auf volle Breite, statt mitzufließen
   const leaving = preview.paneMotion === "out";
-  const showPane = preview.pinned || leaving;
+  // Ohne Blatt (noch keine Datei gewählt, #3753) keine leere Spalte und keine Überblendung
+  const showPane = sheet !== null && (preview.pinned || leaving);
   const pane = useWidthStep(paneStep);
   const paneId = useId();
   const side = file ? "links" : "rechts";
   // Hier statt im Editor: Beim Ziehen zeichnet sich nur die Hülle neu, nicht das Formular
   const width = usePreviewShare(preview.config);
-  const splitter = preview.pinned && (
+  const splitter = showPane && preview.pinned && (
     <PreviewSplitter
       layoutRef={preview.layoutRef}
       paneId={paneId}
@@ -243,7 +254,7 @@ export function PreviewLayout({
       )}
       {file && splitter}
       {file && children}
-      {preview.overlayOpen && (
+      {sheet !== null && preview.overlayOpen && (
         <PreviewDialog
           key={preview.overlayRun}
           label={label}

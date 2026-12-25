@@ -45,6 +45,26 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
     60_000,
   );
 
+  // 1.000,00 € mit 10 % Gesamtrabatt: Die Steuer folgt dem Erlös nach Rabatt, 900,00 €
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: mit Gesamtrabatt umgehängt, danach bezahlt",
+    async (fall) => {
+      await firma(fall);
+      const rabatt = { discount: { kind: "prozent", value: 1_000 } } as const;
+      const ohne: Position = { ...OHNE, netto: 100_000 };
+      const id = await beleg([ohne, SIEBEN], "2026-09-01", undefined, rabatt);
+      const korrekturId = await beleg([minus(ohne), { ...ohne, kost1: "LEHRE" }, { ...SIEBEN, netto: -5_000 }], "2026-09-10", id, rabatt);
+      const nachher = { PV: 315, LEHRE: 17_100 };
+      expect(await steuer()).toEqual(unbezahlt(fall, nachher));
+      await verrechne(id, korrekturId, 4_815);
+      await zahle(id, 107_100 + 4_815, "2026-10-05");
+      expect(await steuer()).toEqual({ faellig: nachher, nichtFaellig: {} });
+      expect(await kennzahlen()).toEqual({ PV: [4_500, 315], LEHRE: [90_000, 17_100], zusammen: [94_500, 17_415] });
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
+
   // Bei Bilanzierung trägt „nicht fällig“ mit Leistungsdatum keine KOST1 (advanceBalancePlan), die fällige Steuer schon
   it.each(FAELLE.filter((f) => f.versteuerung === "soll"))(
     "GmbH, $kontenrahmen/soll, Leistung $leistung: die Umsatzsteuer steht bei der neuen Kostenstelle",
@@ -333,7 +353,11 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
       const { bookings } = parseDatevBuchungsstapel((await datevExport(2026)).bytes);
       const korrigiert = bookings.filter((b) => b.date === "2026-09-10");
       const zu19 = korrigiert.filter((b) => [b.account, b.contraAccount].some((konto) => ["8400", "1776", "1766"].includes(konto)));
-      expect(zu19.map((b) => [b.account, b.contraAccount, b.amount, b.costCenter1])).toEqual([["8400", "8400", 10_000, "LEHRE"]]);
+      // Über das Verrechnungskonto, damit nur die neue Seite die KOST1 trägt (#3991)
+      expect(zu19.map((b) => [b.account, b.contraAccount, b.amount, b.costCenter1 || null])).toEqual([
+        ["8400", "1590", 10_000, null],
+        ["1590", "8400", 10_000, "LEHRE"],
+      ]);
     },
     60_000,
   );

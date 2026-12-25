@@ -2,8 +2,8 @@ import { ACCOUNTS, carriesForward, isEinzelunternehmen, isPrivateAccount, posten
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { type Company, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
-import { offeneAfaText } from "../../../lib/offene-afa.ts";
-import { offeneAfa } from "../buchhaltung/index.ts";
+import { afaVorWechselOffen } from "../buchhaltung/index.ts";
+import { euerAbgegebeneJahre } from "../auswertungen/index.ts";
 import { GewinnermittlungError } from "./eingabe.ts";
 
 type Beginn = { year: number; kind: "wechsel" | "direkt" };
@@ -39,31 +39,19 @@ export async function einstiegHindernisse(q: Db | Tx, firma: Company, input: Beg
   } else {
     if (!(await euerVorjahrAbgeschlossen(q, year)))
       hinweise.push(`Das letzte EÜR-Jahr ${year - 1} ist noch offen: zuerst die EÜR-Abgabe vermerken oder das Jahr abschließen.`);
-    const offen = await offeneAfa(year - 1, q);
-    if (offen.anlagen + offen.fahrzeuge > 0) hinweise.push(`Für ${offeneAfaText(offen)} ist die AfA bzw. Privatnutzung des Vorjahres noch nicht gebucht.`);
+    hinweise.push(...(await afaVorWechselOffen(year, q)));
   }
   return hinweise;
 }
 
-/** Ein Abgabevermerk oder die bestehende Jahressperre schließen das letzte EÜR-Jahr ab. */
+/** Die Abgabe der Anlage EÜR (bei Betrieben aller) oder die bestehende Jahressperre schließen das letzte EÜR-Jahr ab. */
 export async function euerVorjahrAbgeschlossen(q: Db | Tx, year: number): Promise<boolean> {
   const [abschluss] = await q
     .select({ year: schema.yearClosings.year })
     .from(schema.yearClosings)
     .where(eq(schema.yearClosings.year, year - 1));
-  const [euer] = await q
-    .select({ id: schema.annualSubmissions.id })
-    .from(schema.annualSubmissions)
-    .where(
-      and(
-        eq(schema.annualSubmissions.year, year - 1),
-        eq(schema.annualSubmissions.form, "euer"),
-        eq(schema.annualSubmissions.ok, true),
-        inArray(schema.annualSubmissions.kind, ["send", "vermerk"]),
-      ),
-    )
-    .limit(1);
-  return Boolean(abschluss || euer);
+  // Mit Betrieben ist das Jahr erst mit der Anlage EÜR jedes Betriebs abgegeben (#484)
+  return Boolean(abschluss || (await euerAbgegebeneJahre(q, year - 1)).has(year - 1));
 }
 
 /** Eröffnungskapital wird berechnet; Erfolgs-, Privat- und Vortragskonten sind keine Eröffnungsbestände. */

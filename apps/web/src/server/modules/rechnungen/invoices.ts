@@ -38,6 +38,7 @@ export async function getInvoice(id: string, q: Db | Tx = db) {
           issueDate: schema.invoices.issueDate,
           buyer: schema.invoices.buyer,
           variant: schema.invoices.variant,
+          documentType: schema.invoices.documentType,
         })
         .from(schema.invoices)
         .where(eq(schema.invoices.id, invoice.correctsId))
@@ -98,6 +99,7 @@ export const invoiceListFields = {
   id: schema.invoices.id,
   kind: schema.invoices.kind,
   variant: schema.invoices.variant,
+  documentType: schema.invoices.documentType,
   status: schema.invoices.status,
   number: schema.invoices.number,
   issueDate: schema.invoices.issueDate,
@@ -116,6 +118,8 @@ export const invoiceListFields = {
   abgetreten: sql<boolean>`${schema.invoices.factoring} is not null`,
   contactName: schema.contacts.name,
   buyerName: sql<string | null>`${schema.invoices.buyer} ->> 'name'`,
+  // Markenprofil (#245): festgeschrieben im Aussteller, im Entwurf die Spalte; wie profilDesBelegs (beleg-markenprofil.ts)
+  markenprofil: sql<string | null>`coalesce(${schema.invoices.seller} -> 'profil' ->> 'id', ${schema.invoices.letterheadProfileId}::text)`,
   cancelled: sql<boolean>`${schema.invoices.id} in (${cancelledIds})`,
   // Für die Auskunft unter dem Status: welches Storno die Rechnung aufhebt, welche Rechnung Storno oder Korrektur betrifft
   cancelledBy: sql<

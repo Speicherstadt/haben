@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { ohneTrigger, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /** Jede Abfrage der App, solange `abfragen` eine Liste ist */
 const mitschrift = vi.hoisted(() => ({ abfragen: null as string[] | null }));
@@ -37,10 +37,11 @@ const OHNE_EIGENES_JAHR = {
     "user_logins",
     "vivid_connections",
   ],
-  "gehört zu einer Buchung, einem Beleg oder einem Umsatz, dessen Jahr zählt": [
-    "allocations",
+  "gehört zu einer Buchung, einem Beleg, einem Umsatz oder einem Kontoauszug, dessen Jahr zählt": [
     "bank_manual_entries",
     "bank_manual_entry_references",
+    "bank_statement_cancellations",
+    "bank_statement_transactions",
     "document_cancellations",
     "external_imports",
     "gbr_assignments",
@@ -89,7 +90,12 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       // Ein Kontoauszug ohne Umsätze über den Jahreswechsel
       await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
         values (${ID}, 'leer.csv', 'x', 'dkb', 0, 0, '2006-12-01', '2007-01-31')`;
-      // Ein ausgeschlossenes Konto steht nicht im Archiv, sein Auszug ergibt also kein Jahr
+      // Ein hochgeladener Auszug ganz ohne sonstige Daten in seinem zweiten Jahr, und einer im laufenden Jahr mit Storno
+      await tx`insert into bank_statements (id, bank_account_id, filename, sha256, mime_type, period_from, period_to, created_by)
+        values (${ID}, ${ID}, 'auszug.pdf', 'z', 'application/pdf', '2004-12-01', '2005-01-31', 'test'),
+          (${ID2}, ${ID}, 'auszug-2.pdf', 'w', 'application/pdf', '2026-09-01', '2026-09-30', 'test')`;
+      await tx`insert into bank_statement_cancellations (statement_id, created_by) values (${ID2}, 'test')`;
+      // Ein ausgeschlossenes Konto ohne Buchung steht nicht im Archiv, sein Auszug ergibt also kein Jahr
       await tx`insert into bank_accounts (id, name, iban, excluded_at) values (${ID2}, 'Privat', 'DE02120300000000202051', now())`;
       await tx`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped, period_from, period_to)
         values (${ID2}, 'privat.csv', 'y', 'dkb', 0, 0, '2013-01-01', '2013-12-31')`;
@@ -113,13 +119,6 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     for await (const stueck of exporter.exportYear(jahr, NOW)) stuecke.push(stueck);
     return unzipSync(Buffer.concat(stuecke));
   };
-
-  /** Ändert Zeilen, die Trigger und Fremdschlüssel sonst schützen */
-  const ohneTrigger = (work: (tx: postgres.TransactionSql) => Promise<unknown>) =>
-    sql.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await work(tx);
-    });
 
   /** Alle Tabellen, die `work` liest */
   async function gelesen(work: () => Promise<unknown>): Promise<Set<string>> {
@@ -153,25 +152,62 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       if ([...eigenes].some(([pfad, zeilen]) => zeilen > (leer.get(pfad) ?? -1))) mitInhalt.push(jahr);
     }
     // Die Zeilen oben sind wirklich im Archiv angekommen
-    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2023, 2026]);
+    expect(mitInhalt).toEqual([2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2015, 2016, 2022, 2023, 2026]);
     const jahre = [...new Set(await auswahl.jahreMitDaten(NOW))].sort((a, b) => a - b);
     // 2025: Das vorige Jahr ist immer dabei, wie beim Download
     expect(jahre).toEqual([...mitInhalt, 2025].sort((a, b) => a - b));
   }, 60_000);
 
+  it("nimmt den Auszug eines ausgeschlossenen Kontos mit, sobald ein Umsatz einmal zugeordnet war (#580)", async () => {
+    const importe = async () => Buffer.from((await archiv(2013))["bank/importe.csv"] ?? []).toString();
+    const auszuege = async () => Buffer.from((await archiv(2013))["bank/kontoauszuege.csv"] ?? []).toString();
+    // Ein stornierter Kontoauszug (#2546) verhindert den Ausschluss nicht und folgt im Archiv derselben Regel
+    const auszug = "00000000-0000-4000-8000-000000000580";
+    await ohneTrigger(sql, async (tx) => {
+      await tx`insert into bank_statements (id, bank_account_id, filename, sha256, mime_type, period_from, period_to, created_by, locked_at)
+        values (${auszug}, ${ID2}, 'privat.pdf', 'p580', 'application/pdf', '2013-03-01', '2013-03-31', 'test', now())`;
+      await tx`insert into bank_statement_cancellations (statement_id, created_by) values (${auszug}, 'test')`;
+    });
+    expect(await importe()).not.toContain("privat.csv");
+    expect(await auszuege()).not.toContain(auszug);
+    expect(await auswahl.jahreMitDaten(NOW)).not.toContain(2013);
+    // Der Umsatz liegt in einem anderen Jahr als der Auszug: 2013 ergibt sich nur aus dessen Zeitraum
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into bank_transactions (id, bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+        values (${ID2}, ${ID2}, ${ID2}, '2026-06-15', -500, 'Sparkasse', 'Gebühr', 'h580')`;
+      await tx`insert into allocations (id, transaction_id, kind, amount) values (${ID}, ${ID2}, 'gebuehren', -500)`;
+      await tx`insert into allocations (id, transaction_id, kind, amount, reverses_id) values (${ID2}, ${ID2}, 'gebuehren', 500, ${ID})`;
+    });
+    try {
+      expect(await importe()).toContain("privat.csv");
+      expect(await auszuege()).toContain(auszug);
+      expect(await auswahl.jahreMitDaten(NOW)).toContain(2013);
+    } finally {
+      await sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from bank_statement_cancellations where statement_id = ${auszug}`;
+        await tx`delete from bank_statements where id = ${auszug}`;
+        await tx`delete from allocations where transaction_id = ${ID2}`;
+        await tx`delete from bank_transactions where id = ${ID2}`;
+      });
+    }
+  }, 60_000);
+
   it("bietet beim Download dieselben Jahre an, die neuesten zuerst, ohne die, die er ablehnt (#3803)", async () => {
     // Ohne Trigger: Sonst stünde im Änderungsprotokoll das Jahr, in dem der Test läuft
     await ohneTrigger(
+      sql,
       (tx) => tx`insert into quotes (status, number, locked_at, issue_date, valid_until, net, tax, gross)
         select 'final', 'Grenze ' || tag, now(), tag, tag, 100, 19, 119 from unnest(array['1999-12-31', '2000-01-01', '2100-12-31', '2101-01-01']::date[]) tag`,
     );
     try {
       expect(await auswahl.jahreMitDaten(NOW)).toEqual(expect.arrayContaining([1999, 2000, 2100, 2101]));
       expect(await auswahl.archivJahre(NOW)).toEqual([
-        2100, 2026, 2025, 2023, 2022, 2016, 2015, 2014, 2012, 2011, 2010, 2009, 2008, 2007, 2006, 2004, 2003, 2002, 2001, 2000,
+        2100, 2026, 2025, 2023, 2022, 2016, 2015, 2014, 2012, 2011, 2010, 2009, 2008, 2007, 2006, 2005, 2004, 2003, 2002, 2001, 2000,
       ]);
     } finally {
-      await ohneTrigger((tx) => tx`delete from quotes where number like 'Grenze %'`);
+      await ohneTrigger(sql, (tx) => tx`delete from quotes where number like 'Grenze %'`);
     }
   });
 
@@ -214,12 +250,13 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
       expect(await dazwischen()).toEqual([2018, 2019, 2020]);
       // Ein gebuchtes Jahr nach dem Ende verhindert Haben; stünde es in der Datenbank, hätte es eine Zeile im Archiv
       await ohneTrigger(
+        sql,
         (tx) => tx`insert into leased_vehicle_years (vehicle_id, year, private_use, private_use_vat, entry_id) values (${ID}, 2021, 100, 19, ${ID})`,
       );
       expect(Buffer.from((await archiv(2021))["anlagen/fahrzeuge.csv"]!).toString()).toContain("Bus");
       expect(await dazwischen()).toEqual([2018, 2019, 2020, 2021]);
     } finally {
-      await ohneTrigger((tx) => tx`delete from leased_vehicle_years where vehicle_id = ${ID}`);
+      await ohneTrigger(sql, (tx) => tx`delete from leased_vehicle_years where vehicle_id = ${ID}`);
       await sql`delete from leased_vehicles where id = ${ID}`;
     }
   });
@@ -247,7 +284,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
   });
 
   /** Was die Datenbank zu den Testdaten protokolliert, trägt die echte Uhrzeit und ergäbe ab 2027 das Jahr von selbst */
-  const protokollAufNow = () => ohneTrigger((tx) => tx`update audit_log set at = ${NOW.toISOString()} where at > ${NOW.toISOString()}`);
+  const protokollAufNow = () => ohneTrigger(sql, (tx) => tx`update audit_log set at = ${NOW.toISOString()} where at > ${NOW.toISOString()}`);
 
   it("nimmt bei abweichendem Wirtschaftsjahr auch das laufende mit, das nach dem nächsten Kalenderjahr heißt", async () => {
     // Beginn im Juli: Der Kauf im August 2026 gehört ins Wirtschaftsjahr 2026/27 und steht nur im Anlagenverzeichnis 2027
@@ -281,6 +318,35 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
     }
   });
 
+  /** Ein weiterer Auszug nur für diesen Test */
+  const mitAuszug = async (konto: string, von: string, bis: string, pruefen: () => Promise<void>) => {
+    const id = "00000000-0000-4000-8000-000000000003";
+    await sql`insert into bank_statements (id, bank_account_id, filename, sha256, mime_type, period_from, period_to, created_by)
+      values (${id}, ${konto}, 'probe.pdf', 'p', 'application/pdf', ${von}, ${bis}, 'test')`;
+    try {
+      await pruefen();
+    } finally {
+      await sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from bank_statements where id = ${id}`;
+      });
+    }
+  };
+
+  it("der Auszug eines ausgeschlossenen Kontos ergibt kein Jahr", async () => {
+    await mitAuszug(ID2, "2019-01-01", "2019-12-31", async () => {
+      expect(await auswahl.jahreMitDaten(NOW)).not.toContain(2019);
+    });
+  }, 60_000);
+
+  it("Angriff: ein hochgeladener Auszug über alle Zeiten ergibt nur die Jahre von 2000 bis heute", async () => {
+    await mitAuszug(ID, "1000-01-01", "9999-12-31", async () => {
+      const jahre = new Set(await auswahl.jahreMitDaten(NOW));
+      expect(jahre.size).toBeLessThanOrEqual(30);
+      expect(jahre).toContain(2000);
+    });
+  }, 60_000);
+
   describe("Zeiträume mit unsinnigen Jahren", () => {
     it("ein geleastes Fahrzeug aus dem Jahr 9999 hält die übrigen Jahre nicht auf", async () => {
       // Leasing mit Privatnutzung gibt es nur mit dem Kalenderjahr als Wirtschaftsjahr
@@ -311,7 +377,7 @@ describe.skipIf(!testDatabaseUrl)("Jahre des Vollexports (Postgres)", () => {
         expect(jahre).toContain(jahr);
         expect(Buffer.from((await archiv(jahr))["bank/importe.csv"]!).toString()).toContain("auszug.xml");
       } finally {
-        await ohneTrigger((tx) => tx`delete from bank_imports where id = ${ID2}`);
+        await ohneTrigger(sql, (tx) => tx`delete from bank_imports where id = ${ID2}`);
       }
     });
 

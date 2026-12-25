@@ -1,7 +1,7 @@
 ---
 title: "Anmeldung in Haben: Rollen, Passkeys und SSO-Modus"
 description: >-
-  Wie sich Inhaber und Steuerberatung bei Haben anmelden, mit Passwort, Passkey oder im SSO-Modus über OpenID Connect, und wie der Server Rollen prüft.
+  Wie sich Inhaber und eingeladene Zugänge bei Haben anmelden, mit Passwort, Passkey oder im SSO-Modus über OpenID Connect, und wie der Server Rollen prüft.
 # Für Entwickler: nicht in der Suche der Website (entwicklung.md, „Navigation und Suche“)
 search:
   exclude: true
@@ -11,7 +11,7 @@ search:
 
 ## Anmeldung
 
-Im Standardmodus hat Haben genau einen **Inhaber** und auf Wunsch Zugänge mit der Rolle **Steuerberatung**, die nur lesen ([Zugang für die Steuerberatung](steuerberatung.md)). Im SSO-Modus sind mehrere Inhaber möglich.
+Im Standardmodus hat Haben mindestens einen aktiven **Inhaber**, auf Wunsch [weitere](steuerberatung.md#weitere-inhaber) mit denselben Rechten, und Zugänge mit der Rolle **Steuerberatung**, die nur lesen, und **Angebote und Rechnungen** (`vertrieb`), die nur im Verkauf schreiben ([Zugänge](steuerberatung.md)).
 
 Haben hat zwei strikt getrennte Betriebsarten, umgeschaltet nur über `OIDC_ONLY`: den Standardmodus mit lokaler Anmeldung (dieser Abschnitt) und den SSO-Modus mit Rollen aus OIDC-Gruppen ([SSO-Modus](#sso-modus)).
 
@@ -21,14 +21,19 @@ Im Standardmodus legt die Ersteinrichtung (`/setup`) den Inhaber mit E-Mail und 
 
 Jedes weitere Konto entsteht nur mit einer Einladung (`server/anmeldung.ts`):
 
-- Der Inhaber erzeugt unter Einstellungen › Sicherheit einen Link `/einladung/<token>`. Das Token sind 32 zufällige Bytes; gespeichert ist nur sein SHA-256 in `invitations`, mit Rolle und Frist (72 Stunden).
+- Ein Inhaber erzeugt unter Einstellungen › Sicherheit einen Link `/einladung/<token>`. Das Token sind 32 zufällige Bytes; gespeichert ist nur sein SHA-256 in `invitations`, mit Rolle und Frist (72 Stunden).
 - Die Seite schickt das Token beim Anlegen im Header `x-haben-einladung` mit. Der Hook vor `/sign-up/email` prüft, dass die Einladung noch gilt, sonst verlangt er wie bisher den Einrichtungscode.
 - Der Datenbank-Hook `user.create.before` löst die Einladung atomar ein (`UPDATE … WHERE` nicht eingelöst, nicht zurückgezogen, nicht abgelaufen) und setzt die Rolle aus ihr; ohne Einladung entsteht ein Konto nur, solange es noch keines gibt, dann als Inhaber. Zwei gleichzeitige Anmeldungen mit demselben Link: nur eine bekommt die Zeile.
 
 ### Rolle, Profil und Passkey-Namen
 
 - **Rolle und Sperre** sind `additionalFields` von Better Auth mit `input: false`; die Anfrage kann sie nicht setzen. Die Spalte `role` ist die **lokale** Rolle; sie hat weiterhin die Vorgabe `steuerberatung` und bleibt bei Konten leer, die nur per SSO entstanden sind.
-- **In der Datenbank** hält der partielle eindeutige Index `user_inhaber_single` (er ersetzt `user_single`) genau einen lokalen Inhaber auch bei zwei gleichzeitigen Einrichtungen, ein CHECK auf `invitations` lässt nur Einladungen für die Steuerberatung zu, und ein Trigger lehnt gewöhnliche Rollenänderungen ab; die ausdrückliche Offline-Vorbereitung des lokalen Inhabers ist der eng begrenzte, auditierte Ausnahmeweg.
+- **In der Datenbank** lehnt ein Trigger gewöhnliche Rollenänderungen ab; die ausdrückliche Offline-Vorbereitung des lokalen Inhabers ist der eng begrenzte, auditierte Ausnahmeweg. Weitere Trigger auf `user` sichern die Inhaber ab:
+    - Der letzte aktive Inhaber lässt sich weder sperren noch löschen.
+    - Einen weiteren Inhaber gibt es nur mit einer eingelösten Inhaber-Einladung für seine E-Mail, deren Aussteller noch aktiver Inhaber ist; ohne Einladung entsteht nur der erste, auch bei zwei gleichzeitigen Einrichtungen.
+    - Beide Prüfungen nehmen vor den Zeilensperren denselben Advisory Lock (`haben:inhaber`), zwei gleichzeitige Aufrufe laufen also nacheinander, und der zweite sieht das Ergebnis des ersten.
+- **In der App** nimmt `withManagement` (`server/modules/zugang/verwaltung.ts`) denselben Lock und prüft danach, dass der Handelnde noch aktiver Inhaber ist. Eine Anfrage, die vor der eigenen Sperre begonnen hat, verwaltet danach nichts mehr.
+- **Frische Anmeldung:** Einladen, einen Link für ein neues Passwort erzeugen und ein API-Token anlegen lässt `requireFreshLogin` nur fünf Minuten ab dem Anlegen der Sitzung zu (`server/frische-anmeldung.ts`, dieselbe Regel wie beim Zulassen eines OAuth-Clients); einen Inhaber sperren, freigeben oder entfernen ebenso (`requireFreshForOwner`). Widerrufen, Zurückziehen und das Sperren anderer Zugänge gehen immer.
 - **Gesperrte Endpunkte:** Die Endpunkte `update-user` und `change-email` von Better Auth sind für alle gesperrt (404, `disabledPaths` aus `@speicherstadt/auth-baseline`): Name, Bild und E-Mail änderten sich dort ohne Audit-Akteur und an der Rollenprüfung vorbei.
 - **Passkey-Namen:** Den Namen eines Passkeys prüft der `before`-Hook vor `update-passkey` und `verify-registration`, dessen Body den gespeicherten Namen trägt (getrimmt, nicht leer, höchstens 60 Zeichen, `lib/passkey-name.ts`); fremde Passkeys lehnt Better Auth selbst ab. Vor `generate-register-options` setzt derselbe Hook die Query `name` auf die E-Mail der Sitzung: Better Auth gäbe sie sonst als WebAuthn-`userName` an den Authenticator, und im Schlüsselbund des Systems stünde der Name für Haben statt der E-Mail des Zugangs (Entscheidung von Thomas, #2301).
 
@@ -37,6 +42,7 @@ Jedes weitere Konto entsteht nur mit einer Einladung (`server/anmeldung.ts`):
 - **Gesperrte Konten:** Der Hook `session.create.before` gibt einem gesperrten Konto keine Sitzung, auch nicht per Passkey; Sperren löscht zusätzlich die laufenden Sitzungen.
 - **Nur mit Passkey:** Ist „Nur mit Passkey anmelden“ an (`user.password_login_disabled_at`), lehnt derselbe Hook `/sign-in/email` mit `INVALID_EMAIL_OR_PASSWORD` ab, derselben Antwort wie bei falschem Passwort, erst nachdem Better Auth das Passwort geprüft hat; ein zweiter Schritt nach dem Passwort käme danach.
 - **Schalter:** Geschaltet wird über `POST /api/auth/password-login` (`server/passwort-anmeldung.ts`, wie der Passwortwechsel neben Better Auth, weil Server Functions der Steuerberatung nicht schreiben). Einschalten geht nur mit mindestens zwei Passkeys bei gesperrter Zeile des Kontos und nur aus einer per Passkey eröffneten Sitzung (`session.login_method`, gesetzt im Hook aus dem Pfad der Anmeldung), damit nach einem Umzug auf eine andere Domain nicht nur alte, dort unbrauchbare Passkeys zählen; es löscht alle Sitzungen.
+- **Neuer Passkey nur mit frischer Anmeldung:** `generate-register-options` und `verify-registration` lehnt der `before`-Hook ab, wenn die Sitzung älter als fünf Minuten ist (`server/frische-anmeldung.ts`, dieselbe Regel wie beim Zulassen eines OAuth-Clients), und nimmt `createSession` nicht an.
 - **Zwei Passkeys:** Solange der Schalter an ist, hält der Trigger `passkey_minimum` beim Entfernen zwei Passkeys, auch bei gleichzeitigen Löschungen; das Entfernen des ganzen Zugangs hält er nicht auf.
 - **Protokoll:** `session.create.after` schreibt jede Anmeldung mit Rolle und Art nach `user_logins`.
 
@@ -62,15 +68,15 @@ Die optionale [Authenticator-App](einrichtung.md#anmeldung-mit-authenticator-app
 
 Beim Passwortwechsel speichert Haben den neuen Hash, widerruft alle Sitzungen des Kontos und legt in derselben Transaktion ein Ereignis in `password_changes` ab. Die Tabelle hält Konto-ID und Zeitpunkt fest und lässt nur neue Einträge zu. Der Audit-Trigger übernimmt das Ereignis mit dem Akteur ins Änderungsprotokoll.
 
-Ein neues Passwort für einen Zugang der Steuerberatung setzt ein Link `/passwort-neu/<token>` des Inhabers ([Neues Passwort](steuerberatung.md#neues-passwort)), gebaut wie die Einladung: 32 zufällige Bytes, gespeichert nur der SHA-256 in `password_reset_links`, 72 Stunden, je Konto höchstens ein offener Link (partieller eindeutiger Index), ein Trigger lässt eine Zeile nur einmal einlösen oder zurückziehen.
+Ein neues Passwort für die Steuerberatung und `vertrieb` setzt ein Link `/passwort-neu/<token>` eines Inhabers ([Neues Passwort](steuerberatung.md#neues-passwort)), gebaut wie die Einladung: 32 zufällige Bytes, gespeichert nur der SHA-256 in `password_reset_links`, 72 Stunden, je Konto höchstens ein offener Link (partieller eindeutiger Index), ein Trigger lässt eine Zeile nur einmal einlösen oder zurückziehen.
 
 Das Zurücksetzen von Better Auth (`/request-password-reset`, `/reset-password`) nimmt Haben dafür nicht: Es ist für den Versand per E-Mail gebaut und öffnete ein „Passwort vergessen“ für jedes Konto. Eingelöst wird über `POST /api/auth/password-link` (`server/passwort-link.ts`), ohne Sitzung und nur im Standardmodus:
 
 1. Haben schlägt das Token nach und hasht das Passwort erst danach wie Better Auth.
-2. Eine Transaktion sperrt die Zeile des Kontos und prüft den Link erneut (offen, nicht abgelaufen, Steuerberatung, nicht gesperrt).
+2. Eine Transaktion sperrt die Zeile des Kontos und prüft den Link erneut (offen, nicht abgelaufen, kein Inhaber, nicht gesperrt).
 3. Sie löst ihn ein, setzt den Hash, leert `password_login_disabled_at`, löscht alle Sitzungen und schreibt `password_changes`; Akteur ist das Konto selbst.
 
-Passkeys und Authenticator bleiben. Erzeugen und Zurückziehen sperren dieselbe Zeile, deshalb laufen alle drei nacheinander.
+Passkeys und Authenticator bleiben. Erzeugen und Zurückziehen sperren dieselbe Zeile, deshalb laufen alle drei nacheinander. Wird der Inhaber gesperrt oder entfernt, der den Link erzeugt hat, sperrt das nur die Zeile des Links, nicht die des Kontos; das Einlösen prüft den Link deshalb beim Schreiben noch einmal.
 
 Der Pfad zweigt in `handleAuthRequest` vor dem Handler von Better Auth ab, dessen Begrenzung der Anfragen greift dort also nicht. Das reicht, weil
 
@@ -84,7 +90,7 @@ Die Grenze für den Body (`limitAuthBody`) gilt wie für alle Pfade unter `/api/
 
 Geschützt wird an vier Stellen:
 
-- **Seiten:** Die Layout-Route `_app` leitet ohne Sitzung auf `/login` bzw. vor der Einrichtung auf `/setup` um, die Steuerberatung von jeder Seite außer ihren eigenen (`steuerberatungSieht` in `src/lib/rollen.ts`) auf `/steuerberatung`. Die Navigation zeigt ihr nur diese Seiten, Knöpfe zum Ändern fehlen. Das ist Bequemlichkeit, kein Schutz.
+- **Seiten:** Die Layout-Route `_app` leitet ohne Sitzung auf `/login` bzw. vor der Einrichtung auf `/setup` um, die Steuerberatung von jeder Seite außer ihren eigenen (`steuerberatungSieht` in `src/lib/rollen.ts`) auf `/steuerberatung`, `vertrieb` von jeder Seite außer seinen (`vertriebSieht`) auf `/angebote`. Die Navigation zeigt beiden nur ihre Seiten; Knöpfe für Gesperrtes fehlen. Das ist Bequemlichkeit, kein Schutz.
 
     `beforeLoad` fragt den Anmeldestatus (`getAuthState`) bei jedem Seitenwechsel und nach `router.invalidate` am Server ab. Ändert eine Navigation nur die Suchparameter (Suche und Filter einer Liste, auch beim Vorladen), gilt der Stand der angezeigten Seite weiter (`src/lib/anmeldestatus.ts`); Abmelden und Verlassen des Layouts verwerfen ihn.
 
@@ -92,23 +98,23 @@ Geschützt wird an vier Stellen:
 
     Eine am Server beendete Sitzung führt deshalb erst beim nächsten Seitenwechsel zur Anmeldung oder wenn ein Loader mit 401 ablehnt (etwa beim Monatswechsel im Journal); andere Server Functions lehnen bis dahin nur mit 401 ab. Beim Loader prüft die Fehlerseite (`SeitenFehler`) das Layout per `router.invalidate` neu, höchstens einmal in zehn Sekunden, und es leitet wie beim Seitenwechsel um.
 
-- **Server Functions:** Jede Server Function mit Daten hängt genau eine von zwei Middlewares an (`apps/web/src/server/middleware.ts`): `authMiddleware` lässt nur den Inhaber durch und ist die Vorgabe; `readMiddleware` lässt auch die Steuerberatung durch und steht nur an lesenden GET-Funktionen. Beide lesen die Sitzung über `sessionUser` (`server/rollen.ts`), das gesperrte Konten und unbekannte Rollen als nicht angemeldet behandelt, und legen das Konto mit Rolle in den Kontext. Abgelehnt wird ohne Sitzung mit 401, ohne Recht mit 403. Eine neue Server Function ist also ohne Zutun nur für den Inhaber.
+- **Server Functions:** Jede Server Function mit Daten hängt genau eine von vier Middlewares an (`apps/web/src/server/middleware.ts`): `authMiddleware` lässt nur Inhaber durch und ist die Vorgabe; `readMiddleware` lässt auch die Steuerberatung durch und steht nur an lesenden GET-Funktionen. `verkaufMiddleware` lässt Inhaber und `vertrieb` durch, auch schreibend; `verkaufLesenMiddleware` an GET zusätzlich die Steuerberatung. Alle lesen die Sitzung über `sessionUser` (`server/rollen.ts`), das gesperrte Konten und unbekannte Rollen als nicht angemeldet behandelt, und legen das Konto mit Rolle in den Kontext. Abgelehnt wird ohne Sitzung mit 401, ohne Recht mit 403. Eine neue Server Function ist also ohne Zutun nur für Inhaber.
 - **Nur lesen:** Für die Steuerberatung läuft der Handler zusätzlich in `runReadOnly` (`server/db/actor.ts`, `AsyncLocalStorage`): `withActor` lehnt dort jede Transaktion ab. Rutscht in eine lesende Funktion doch ein Schreibvorgang mit Audit-Eintrag, schreibt er für die Steuerberatung nichts. Aufräumen beim Lesen (ein nach einem Neustart hängender Beleg auf „läuft“) lässt `getDocument` dann aus.
-- **API-Routen:** Jede API-Route mit Sitzung prüft den Zugriff und antwortet sonst mit 401 bzw. 403: Routen nur für den Inhaber rufen `requireUser(request, "inhaber")` (`server/rollen.ts`), Routen, die auch die Steuerberatung abruft (Dateien und Exporte), stehen in `lesend` (`server/lese-route.ts`).
+- **API-Routen:** Jede API-Route mit Sitzung prüft den Zugriff und antwortet sonst mit 401 bzw. 403: Routen nur für Inhaber rufen `requireUser(request, "inhaber")` (`server/rollen.ts`), Routen, die auch die Steuerberatung abruft (Dateien und Exporte), stehen in `lesend` (`server/lese-route.ts`).
 
     `lesend` lässt Handler und Body für die Steuerberatung in `runReadOnly` laufen wie die Middleware; ein Schreibversuch im Handler ergibt 403, einer im gestreamten Body (Jahresarchiv) bricht den Download ab. Damit der Rahmen auch beim Streamen gilt, erzeugt eine Hülle jeden Teil des Bodys darin; der Body der Steuerberatung kommt deshalb immer gestreamt, ohne Content-Length.
 
-    Der Inhaber läuft ohne Rahmen: Der DATEV-Export schreibt neue Personenkonten nur für ihn fest und lehnt für die Steuerberatung ab, bevor er schreibt. Fehlen die Firmendaten, legt `loadCompany` sie beim Lesen an; für die Steuerberatung lehnt der Rahmen das ab (403), bei Server Functions wie bei Routen. Ausnahmen mit eigenem Token statt Sitzung sind das Kalender-Abo, `/api/mcp`, die REST-API unter `/api/v1` und das Adressbuch unter `/api/carddav`; deren Tokens legt nur der Inhaber an.
+    Inhaber und `vertrieb` laufen ohne Rahmen: Der DATEV-Export schreibt neue Personenkonten nur für ihn fest und lehnt für die Steuerberatung ab, bevor er schreibt. Fehlen die Firmendaten, legt `loadCompany` sie beim Lesen an; für die Steuerberatung lehnt der Rahmen das ab (403), bei Server Functions wie bei Routen. Ausnahmen mit eigenem Token statt Sitzung sind das Kalender-Abo, `/api/mcp`, die REST-API unter `/api/v1` und das Adressbuch unter `/api/carddav`; deren Tokens legt nur ein Inhaber an.
 
 `rollen.test.ts` liest alle Server Functions und API-Routen aus dem Quelltext und bricht ab, wenn
 
-- eine POST-Funktion nicht `authMiddleware` nimmt,
+- eine POST-Funktion nicht `authMiddleware` nimmt und nicht in der Liste von `vertrieb` steht,
 - eine Funktion mit `readMiddleware` nicht GET ist oder nicht in der geprüften Liste steht,
 - eine Route die Sitzung an der Rollenprüfung vorbei liest,
 - eine Route der Steuerberatung nicht `lesend` nimmt (sondern „lesen“ selbst prüft oder den Rahmen selbst setzt)
 - oder die Liste der Routen für die Steuerberatung sich ändert.
 
-`requireUser` nimmt nur noch „inhaber“, das prüft auch der Typ. Wer der Steuerberatung etwas Neues zeigen will, ergänzt die Liste in `rollen.test.ts` bewusst. `zugang.test.ts` prüft gegen Postgres Einladung, Rollen, Middleware und Routen zum Lesen für beide Rollen, Sperren und Audit; `lese-route.test.ts` den Rahmen beim gestreamten Body.
+`requireUser` nimmt nur „inhaber“ oder „verkauf“, das prüft auch der Typ. Wer der Steuerberatung etwas Neues zeigen will, ergänzt die Liste in `rollen.test.ts` bewusst. `zugang.test.ts` prüft gegen Postgres Einladung, Rollen, Middleware und Routen zum Lesen für beide Rollen, Sperren und Audit, `mehrere-inhaber.test.ts` das Miteinander mehrerer Inhaber, `inhaber-schutz.test.ts` die Trigger dazu mit zwei gleichzeitigen Verbindungen; `lese-route.test.ts` den Rahmen beim gestreamten Body.
 
 Dazu kommt ein Schutz vor Anfragen fremder Seiten (CSRF):
 
@@ -123,7 +129,10 @@ KI-Assistenten melden sich an `/api/mcp` nicht mit der Sitzung an, sondern mit e
 
 Der Endpunkt ist zustandslos (Streamable HTTP mit JSON-Antworten, nur POST): `authenticateMcp` prüft das Token gegen den SHA-256 in `mcp_tokens` und ob der Zugang eingeschaltet ist, dann beantwortet `@speicherstadt/mcp` (`createMcpEndpoint` auf `@modelcontextprotocol/server`, mit genauer `Origin`-Prüfung gegen DNS-Rebinding; `mcp-sdk.test.ts` prüft den Endpunkt mit dem Client des offiziellen SDK) die Anfrage mit den Werkzeugen, die die Rechte des Tokens erlauben.
 
-- Die Werkzeuge (`MCP_TOOLS` in `tools.ts`, Gruppen in den Dateien daneben) rufen nur die `index.ts` der Module auf und lesen nur.
+- Die lesenden Werkzeuge (`MCP_TOOLS` in `tools.ts`, Gruppen in den Dateien daneben) rufen nur die `index.ts` der Module auf und laufen in `runReadOnly`.
+- Die schreibenden für Entwürfe (`ENTWURF_TOOLS` in `server/modules/api/ki-entwuerfe.ts`, Recht `haben:entwuerfe`) rufen die Handler der REST-API auf. Weil das Modul `api` über `mcp` steht, übergibt sie die Route; ohne sie liest der Endpunkt nur.
+- Ein Entwurf des Assistenten trägt die externe Referenz `_haben-ki-assistent` mit `<Token-ID>:<Kennung>` (`mcp/entwurf-herkunft.ts`). Mit führendem Unterstrich nimmt die REST-API die Quelle nicht an, und kein Token schreibt solche Entwürfe fest oder mahnt sie.
+- Eine OAuth-Verbindung bekommt `haben:lesen` und dazu nur, was der Inhaber auf der Zustimmungsseite anhakt (`OAUTH_EXTRA_SCOPES`); welche Rechte der Client in `scope` nennt, zählt nicht.
 - Jeder Aufruf landet ohne Inhalte in `mcp_calls`.
 - Alles hinter `authenticateMcp` kennt nur den Zugang mit seinen Rechten, nicht die Art der Anmeldung.
 
@@ -131,15 +140,19 @@ Der Endpunkt ist zustandslos (Streamable HTTP mit JSON-Antworten, nur POST): `au
 
 Die REST-API unter `/api/v1` ([REST-API](api.md)) nimmt dieselben Tokens. `routes/api/v1/$.ts` reicht jede Anfrage an `handleApiRequest` (`server/modules/api/`). Welche Endpunkte es gibt, steht in einer Tabelle (`routes.ts`): Methode, Pfad, nötiges Recht, Handler und was die Beschreibung über sie sagt.
 
-Der Router ordnet den Pfad zu, prüft Token (`authenticateMcp`), Rate (dasselbe Fenster wie MCP) und Recht (`hasScope`, schreiben schließt lesen ein), liest den JSON-Body und ruft den Handler; jeder Aufruf landet ohne Inhalte in `mcp_calls`, Änderungen stehen mit dem Akteur `api:<Token-ID>:<Name des Tokens>` im Audit-Log.
+Der Router ordnet den Pfad zu, prüft Token (`authenticateMcp`), Rate (dasselbe Fenster wie MCP) und Recht (`hasScope`, schreiben schließt lesen ein; nennt ein Endpunkt `alternativeScopes`, genügt eines der Rechte), liest den JSON-Body und ruft den Handler; jeder Aufruf landet ohne Inhalte in `mcp_calls`, Änderungen stehen mit dem Akteur `api:<Token-ID>:<Name des Tokens>` im Audit-Log.
 
 Der Name allein ist nicht eindeutig (frei wählbar, nach Widerruf und Neuanlage oft gleich); die ID (UUID aus `mcp_tokens`, feste Länge, vorn) macht den Akteur eindeutig und führt im selben Audit-Log über `token_events` zu Anlage, Verantwortlichem und Widerruf des Tokens. Einträge von vor dieser Änderung tragen `api:<Name des Tokens>` und bleiben so, denn das Audit-Log ist eine Hash-Kette.
 
-Die Handler prüfen die Eingabe zuerst mit einem strengen Schema der API (unbekannte Felder sind ein Fehler), dann mit dem Schema der Oberfläche (`contactSchema`, `draftSchema`) samt deren Vorgaben, und rufen die `index.ts` der Module, etwa `stammdaten`, `rechnungen` und `belege`. Festschreiben samt Versand (`rechnungen:festschreiben`), Mahnen (`rechnungen:mahnen`) und Buchen von Belegen (`belege:buchen`) brauchen eigene Rechte.
+Die Handler prüfen die Eingabe zuerst mit einem strengen Schema der API (unbekannte Felder sind ein Fehler), dann mit dem Schema der Oberfläche (`contactSchema`, `draftSchema`) samt deren Vorgaben, und rufen die `index.ts` der Module, etwa `stammdaten`, `rechnungen` und `belege`. Festschreiben samt Versand (`rechnungen:festschreiben`), Mahnen (`rechnungen:mahnen`), Festschreiben von Lieferscheinen (`lieferscheine:festschreiben`), Ändern (`belege:bearbeiten`) und Buchen (`belege:buchen`) von Belegen und Herunterladen ihrer Dateien (`belege:dateien`) brauchen eigene Rechte.
 
 Die OpenAPI-3.1-Beschreibung unter `/api/v1/openapi.json` entsteht beim ersten Abruf aus der Tabelle und den Zod-Schemas (`z.toJSONSchema`, JSON Schema 2020-12); die Tests prüfen die Antworten gegen dieselben Schemas.
 
-Die externe Referenz eines Entwurfs (`invoices.external_source`, `external_id`) macht das Anlegen idempotent: `createDraftForReference` liefert eine vorhandene Rechnung mit derselben Referenz, und kommen zwei Anfragen gleichzeitig, fängt der eindeutige Index `invoices_external_ref` die zweite ab, die dann die erste liefert. Die beiden Spalten sind gewöhnliche Spalten der versiegelten Tabelle: Das Siegel einer ab jetzt festgeschriebenen Rechnung schließt sie ein (es nimmt beim Festschreiben alle Spalten), ältere Siegel behalten ihre Spaltenliste und bleiben gültig.
+Die externe Referenz eines Entwurfs (`invoices.external_source`, `external_id`) macht das Anlegen idempotent: `createDraftForReference` liefert eine vorhandene Rechnung mit derselben Referenz, und kommen zwei Anfragen gleichzeitig, fängt der eindeutige Index `invoices_external_ref` die zweite ab, die dann die erste liefert.
+
+Eine stornierte Rechnung behält ihre Referenz. Der Index geht deshalb auch über den Zähler `external_sequence`: Die erste Rechnung hat 0, eine neue mit derselben Referenz bekommt den nächsten, aber nur, wenn die vorige storniert ist (`external-sequence.ts`). Der Zähler bleibt intern; wer nach der Referenz sucht, bekommt die Rechnung mit dem höchsten.
+
+Die drei Spalten sind gewöhnliche Spalten der versiegelten Tabelle: Das Siegel einer ab jetzt festgeschriebenen Rechnung schließt sie ein (den Zähler seit Format 8), ältere Siegel behalten ihre Spaltenliste und bleiben gültig; an ihren Zeilen erwartet die Prüfung den Zähler 0.
 
 Belege aus der API (`POST /api/v1/belege`, multipart/form-data mit eigener Grenze je Endpunkt statt der 1 MB für JSON) gehen durch `uploadDocument` wie ein Upload in Haben: dieselbe Prüfung der Datei (`documentFileProblem`), Ablage unter dem SHA-256, E-Rechnung lesen oder KI-Auslesung im Hintergrund, Status `neu`.
 
@@ -151,7 +164,7 @@ Adressbuch-Apps kennen nur Benutzer und Passwort. Unter `/api/carddav` (`routes/
 
 - `/.well-known/carddav` leitet mit 301 auf `/api/carddav/` (RFC 6764).
 - Antworten nach RFC 4918 (PROPFIND, Multistatus), RFC 6578 (`sync-collection`) und einer Teilmenge von RFC 6352 mit Karten in vCard 3.0 (RFC 2426): Die Reports `addressbook-multiget` und `sync-collection` genügen den Adressbüchern zum Abgleich, `addressbook-query` und ACL fehlen. Das Adressbuch entsteht aus den Kontakten und gilt zehn Sekunden, damit die vielen kleinen Abrufe eines Abgleichs es nicht jedes Mal neu bauen; ETag ist ein Hash der Karte, CTag und Sync-Token ein Hash über alle Karten, ohne eigene Tabelle.
-- Ohne Verlauf beantwortet `sync-collection` ein älteres Token mit allen Karten und jedem Kontakt und Ansprechpartner ohne Karte als 404. Das ist vollständig, weil Haben Kontakte nie löscht und gelöschte Ansprechpartner aus dem Audit-Log dazunimmt; dass auch unveränderte Karten kommen, geht über RFC 6578 hinaus, die App bestätigt sie nur.
+- Ohne Verlauf beantwortet `sync-collection` ein älteres Token mit allen Karten und jedem Kontakt und Ansprechpartner ohne Karte als 404. Das ist vollständig, weil Haben gelöschte Kontakte und Ansprechpartner aus dem Audit-Log dazunimmt; dass auch unveränderte Karten kommen, geht über RFC 6578 hinaus, die App bestätigt sie nur.
 - Grenzen: Der Handler liest höchstens 1 MB (`readBodyLimited`), Pfade und hrefs über 512 Zeichen gibt es nicht, je Anfrage gelten höchstens 100 Eigenschaften mit zusammen 5.000 Zeichen. Der XML-Leser (`dav-xml.ts`) nutzt `fast-xml-parser` mit abgeschalteter Entitäten-Auflösung, lehnt DTDs ab und begrenzt Zahl und Verschachtelungstiefe der Tags.
 - Schreibende Methoden (PUT, DELETE, PROPPATCH, MKCOL …) bekommen 403.
 
@@ -167,20 +180,22 @@ Authorization Code Flow mit PKCE S256, browsergebundenem `state` (in der Datenba
 
 - **State:** Der beim Start gesetzte serverseitige OAuth-State nennt den Issuer; ein vor einem Moduswechsel oder für einen anderen Issuer begonnener Vorgang wird verworfen.
 - **UserInfo:** Nach dem geprüften ID-Token fragt `server/oidc.ts` UserInfo ab, wenn der Anbieter diesen Endpunkt nennt; das Subject muss exakt übereinstimmen (OIDC Core 5.3.2). Ein fehlender Gruppenclaim darf aus dem geprüften ID-Token ergänzt werden, ein vorhandener ungültiger Claim niemals.
-- **Rolle:** `server/sso-groups.ts` entscheidet die Rolle: Der Claim aus `OIDC_GROUPS_CLAIM` muss ein Array aus Zeichenketten sein, verglichen wird exakt; genau eine der beiden Haben-Gruppen gibt die Rolle, keine, beide, ein fehlender oder ungültiger Claim verweigern.
+- **Rolle:** `server/sso-groups.ts` entscheidet die Rolle: Der Claim aus `OIDC_GROUPS_CLAIM` muss ein Array aus Zeichenketten sein, verglichen wird exakt; genau eine der Haben-Gruppen gibt die Rolle, keine, mehrere, ein fehlender oder ungültiger Claim verweigern.
 - **Identitäten** sind `[issuer, sub]` in `account.account_id` (partieller eindeutiger Index); Konten werden nie über gleiche E-Mail zusammengeführt (`account_not_linked` → Hinweis auf die Übernahme), Profilclaims ändern weder Namen noch Rechte bestehender Konten.
 
 ### Atomarer Callback
 
 `server/auth-transaction.ts` führt den Schreibteil des Callbacks in einer PostgreSQL-Transaktion aus. Sie beginnt erst nach dem geprüften UserInfo (`beginCallbackWrites`), sodass Code-Tausch und UserInfo keine Datenbankverbindung belegen; das Löschen des States liegt davor und bleibt auch nach einem Rollback bestehen. Ein `AsyncLocalStorage` bindet Drizzle-Adapter und Hooks an die Verbindung, auch Fehler-Redirects rollen zurück.
 
-In der Transaktion entstehen Einrichtung (`sso_issuers`, beim ersten Callback eines Inhabers je Issuer), Konto (ohne lokale Rolle), Identität, bestätigte Rolle (`sso_roles`) und Sitzung gemeinsam oder gar nicht (`server/sso-callback.ts`). Vor der Einrichtung lehnt Haben die Steuerberatung ab. Ändert sich die Rolle, löscht dieselbe Transaktion alle bisherigen Sitzungen des Kontos.
+In der Transaktion entstehen Einrichtung (`sso_issuers`, beim ersten Callback eines Inhabers je Issuer), Konto (ohne lokale Rolle), Identität, bestätigte Rolle (`sso_roles`) und Sitzung gemeinsam oder gar nicht (`server/sso-callback.ts`). Vor der Einrichtung lehnt Haben alle außer Inhabern ab. Ändert sich die Rolle, löscht dieselbe Transaktion alle bisherigen Sitzungen des Kontos.
 
 Wird eine **bekannte** Identität nach vollständig geprüftem ID-Token und UserInfo wegen ihrer Gruppen abgewiesen, widerruft eine eigene Transaktion **nach** dem Rollback ihre SSO-Sitzungen und setzt die Rolle in `sso_roles` auf leer; der Fehler-Redirect nimmt das nicht zurück. Ungeprüfte Antworten (Signatur, Nonce, State, Subject) ändern nichts.
 
 ### Wirksame Rolle
 
-Die Sitzung trägt `oidc_issuer`, `sso_role`, `sso_checked_at` und `sso_expires_at`, gesetzt nur im Callback (`input: false`). `sso_expires_at` liegt 15 Minuten nach der Prüfung, unabhängig von der Laufzeit der nach dem Callback verworfenen Tokens; der Sitzungsrefresh von Better Auth ändert nur `expires_at`.
+Die Sitzung trägt `oidc_issuer`, `sso_role`, `sso_checked_at`, `sso_expires_at` und beim Inhaber `sso_companies`, gesetzt nur im Callback (`input: false`). `sso_companies` sind die Adressen der Firmen aus `HABEN_FIRMEN`, in deren Gruppe die Person ist (#3918); Gruppen und die übrigen Firmen speichert Haben nicht. Jede Prüfung setzt `sso_companies` auch an den übrigen SSO-Sitzungen der Person, damit eine entzogene Firma nirgends stehen bleibt. Wechselt man dort die Firma, meldet deren Instanz über `/login?anmelden=sso` beim selben Anmeldedienst an; zwischen den Instanzen gibt es keine Verbindung.
+
+`sso_expires_at` liegt 15 Minuten nach der Prüfung, unabhängig von der Laufzeit der nach dem Callback verworfenen Tokens; der Sitzungsrefresh von Better Auth ändert nur `expires_at`.
 
 `effectiveRole` in `server/sso-policy.ts` liefert im Standardmodus die lokale Rolle einer lokalen Sitzung eines ungesperrten Kontos, im SSO-Modus nur `sso_role` einer Sitzung dieses Issuers vor Fristablauf; lokale Rolle und Sperre zählen dort nicht. `sessionUser` (`server/rollen.ts`) nimmt sie für Navigation, Server Functions, API-Routen und Audit; native Better-Auth-Endpunkte löschen eine Sitzung, die nicht gilt.
 
@@ -212,7 +227,7 @@ SSO-Übernahme, Wiederherstellung des lokalen Inhabers und `haben dateien-umstel
 
 Token-Verantwortung ist von der interaktiven Sitzungsfrist getrennt:
 
-- Eine geprüfte Herabstufung oder ein Gruppenentzug deaktiviert API-/MCP- und Kalender-Tokens des Verantwortlichen in derselben Transaktion wie die negative Rollenentscheidung.
+- Eine geprüfte Herabstufung oder ein Gruppenentzug deaktiviert API-/MCP- und Kalender-Tokens des Verantwortlichen in derselben Transaktion wie die negative Rollenentscheidung, im Standardmodus ebenso sein Sperren oder Entfernen.
 - Ohne erneuten OIDC-Durchlauf gilt ein Token höchstens 30 Tage nach der letzten Bestätigung des Verantwortlichen (`currentTokenOwners` in `server/token-responsibility.ts`); dieselbe Prüfung lässt nach einem Moduswechsel keine Tokens eines Kontos ohne Identität in der neuen Betriebsart gelten.
 - Deaktivierung erhält das Geheimnis; nur ein anderer berechtigter Inhaber (bei eigenen Tokens auch der einzige Inhaber) kann ausdrücklich übernehmen.
 - Ein gemeinsamer Advisory-Lock je Konto serialisiert Entzug, Anlage und Übernahme.
@@ -220,7 +235,7 @@ Token-Verantwortung ist von der interaktiven Sitzungsfrist getrennt:
 
 Der Offline-Rückweg verwendet den exklusiven Anwendungs-Lock und einen eng begrenzten Datenbankpfad für die lokale Inhaberrolle. Gewöhnliche Rollenänderungen bleiben gesperrt. Konto-ID und SSO-Zuordnungen bleiben erhalten; fehlende lokale Credentials entstehen ausschließlich durch ausdrückliche Betreiberaktion.
 
-Token-Verwaltung wird ohne Geheimnisse in `token_events`, die lokale Vorbereitung in `local_owner_recoveries` auditiert. Jeder Schritt im Leben eines API-Tokens und des Kalender-Abos schreibt in `token_events` über `withActor` ein Ereignis mit dem auslösenden Konto: `angelegt`, `widerrufen`, `deaktiviert` (Akteur `system:oidc`) und `reaktiviert`. Ein API-Token, das auch unbezahlte Entwürfe festschreibt, bekommt beim Anlegen zusätzlich `unbezahlt-freigegeben`; die Freigabe endet mit dem Widerruf. Ein Widerruf ändert nur ein noch nicht widerrufenes Token und schreibt deshalb höchstens ein Ereignis.
+Token-Verwaltung wird ohne Geheimnisse in `token_events`, die lokale Vorbereitung in `local_owner_recoveries` auditiert. Jeder Schritt im Leben eines API-Tokens und des Kalender-Abos schreibt in `token_events` über `withActor` ein Ereignis mit dem auslösenden Konto: `angelegt`, `widerrufen`, `deaktiviert` (Akteur `system:oidc`, beim Sperren oder Entfernen der handelnde Inhaber, mit `--weitere-sperren` `system:local-owner-recovery`) und `reaktiviert`. Ein API-Token, das auch unbezahlte Entwürfe festschreibt, bekommt beim Anlegen zusätzlich `unbezahlt-freigegeben`; die Freigabe endet mit dem Widerruf. Ein Widerruf ändert nur ein noch nicht widerrufenes Token und schreibt deshalb höchstens ein Ereignis.
 
 ### Tabellen
 
