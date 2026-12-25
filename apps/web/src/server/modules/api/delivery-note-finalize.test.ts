@@ -63,9 +63,9 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein zur Rechnung über die REST-API 
     lines: [{ description: "Bausatz Alpha", quantity: 2_000, unit: "Stk.", unitPrice: 2500, taxRate: 1900 as const }],
   });
 
-  async function invoice() {
+  async function invoice(extra: Partial<Parameters<typeof rechnungen.createDraft>[1]> = {}) {
     const { kleinunternehmerStand } = await import("../auswertungen/test-umsatz-stand.ts");
-    const draft = await rechnungen.createDraft(actor, invoiceInput());
+    const draft = await rechnungen.createDraft(actor, { ...invoiceInput(), ...extra });
     return rechnungen.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
   }
 
@@ -115,6 +115,14 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein zur Rechnung über die REST-API 
       deliveryAddress: lager,
       lines: [{ position: 1, quantity: 1_000, detail: "S/N 100" }],
     });
+  });
+
+  it("ohne deliveryAddress gilt die Lieferanschrift der Rechnung, mit null die des Kunden", async () => {
+    const lager = { name: "Lager Nord", strasse: "Lagerweg 8", plz: "20457", ort: "Hamburg", land: "DE" };
+    const rechnung = await invoice({ deliveryAddress: lager });
+    const anlegen = async (extra: Record<string, unknown>) => (await call("POST", "/lieferscheine", { invoiceId: rechnung.id, ...extra })).json();
+    expect((await anlegen({})).deliveryAddress).toMatchObject(lager);
+    expect((await anlegen({ deliveryAddress: null })).deliveryAddress).toBeNull();
   });
 
   it("422 mit Feld: unbekannte oder nicht festgeschriebene Rechnung und Felder anderer Arten", async () => {
@@ -212,6 +220,16 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein zur Rechnung über die REST-API 
     expect(await finals()).toBe(0);
   });
 
+  it("ein wiederholter Aufruf nach dem Storno der Rechnung liefert den festgeschriebenen Lieferschein", async () => {
+    const { rechnung, note } = await entwurf();
+    const bearer = await festschreiber();
+    expect((await festschreiben(note.id, bearer)).status).toBe(200);
+    await rechnungen.cancelInvoice(actor, rechnung.id, "2026-10-06");
+    const wieder = await festschreiben(note.id, bearer);
+    expect(wieder.status).toBe(200);
+    expect(await wieder.json()).toMatchObject({ number: "LS-2026-001", festgeschrieben: false });
+  });
+
   it("das Recht braucht eine Quelle; auch eine, aus der nur Lieferscheine kommen", async () => {
     const create = (finalizeSource?: string) =>
       mcp.createMcpToken({ name: "Wawi", days: 30, scopes: ["lieferscheine:festschreiben"], finalizeSource }, new Date(), actor);
@@ -221,6 +239,10 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein zur Rechnung über die REST-API 
     await create("wawi");
     const [row] = await sql`select finalize_source, finalize_unpaid from mcp_tokens where name = 'Wawi'`;
     expect(row).toEqual({ finalize_source: "wawi", finalize_unpaid: false });
+    // Auch wenn der einzige Lieferschein der Quelle schon festgeschrieben ist, also kein Entwurf mehr
+    const { note } = await entwurf("nur-final", { externalSource: "lager" });
+    await rechnungen.finalizeDeliveryNote(actor, note.id);
+    expect(await rechnungen.externalDocumentSources()).toEqual(["lager", "wawi"]);
   });
 
   it("OpenAPI beschreibt Endpunkt und Recht", async () => {

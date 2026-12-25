@@ -124,6 +124,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
         /^API-Token „Versand“: lieferscheine:festschreiben \(nur Lieferscheine der Quelle „wawi“, die zu einer Rechnung gehören, ohne Buchung\), gültig bis/,
       ),
     );
+    expect(zugaenge.absaetze.join("\n")).toMatch(/Lieferscheine über die API festschreiben: .*seiner einen Quelle.*nicht stornierten Rechnung.*bucht nichts/);
     const stand = await doku.readInstanzStand(now);
     const ohneFestschreiben = { ...stand, tokens: stand.tokens.filter((t) => !t.scopes.includes("rechnungen:festschreiben")) };
     const ohne = doku.buildProcedureDocument(ohneFestschreiben, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
