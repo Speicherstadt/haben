@@ -301,22 +301,26 @@ Mit den Quadlets nimmst du `podman run` wie unten unter Wiederherstellen und sch
 
 #### Repository als Nachweis sichern
 
-Halte das tägliche Backup an, nicht während eines laufenden Backups, und kopiere das ganze Repository. Der letzte Befehl listet die Stände in der Kopie auf, je Stand eine Datei unter `snapshots`.
+Diese Befehle kopieren das Repository aus dem Volume unter `/backups`. Hast du auf ein [zweites System](#repository-auf-einem-zweiten-system) umgestellt, liegt dort höchstens noch ein alter Stand. Halte das Backup dann genauso an, kopiere aber auf dem zweiten System das ganze Verzeichnis oder den Bucket.
+
+Lass dir zuerst mit `restic snapshots` ohne `--tag` alle Stände zeigen, die letzte Zeile nennt ihre Anzahl. Halte dann das tägliche Backup an, nicht während eines laufenden Backups, und kopiere das ganze Repository. Datum und Uhrzeit im Namen sorgen dafür, dass ein zweiter Versuch nicht in eine abgebrochene Kopie schreibt. Der letzte Befehl listet die Stände in der Kopie auf, je Stand eine Datei unter `snapshots`.
 
 Mit Compose:
 
 ```sh
 docker compose stop backup
-docker compose cp backup:/backups haben-repository
-ls haben-repository/snapshots
+kopie="haben-repository-$(date +%Y-%m-%d-%H%M%S)"
+docker compose cp backup:/backups "$kopie"
+ls "$kopie/snapshots"
 ```
 
 Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an:
 
 ```sh
 systemctl --user disable --now haben-backup.timer
-podman volume export haben-backups --output haben-repository.tar
-tar -tf haben-repository.tar | grep snapshots/
+kopie="haben-repository-$(date +%Y-%m-%d-%H%M%S).tar"
+podman volume export haben-backups --output "$kopie"
+tar -tf "$kopie" | grep 'snapshots/.'
 ```
 
 In Kubernetes läuft das Backup im Pod der App. `restore.enabled` stoppt beide und hängt das Repository in einem eigenen Pod ein, [mit Flux](kubernetes.md#mit-flux) setzt du es per Commit:
@@ -324,9 +328,12 @@ In Kubernetes läuft das Backup im Pod der App. `restore.enabled` stoppt beide u
 ```sh
 helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml --set restore.enabled=true
 kubectl -n haben rollout status deploy/haben-restore
-kubectl -n haben exec deploy/haben-restore -- tar -C /backups -cf - . > haben-repository.tar
-tar -tf haben-repository.tar | grep snapshots/
+kopie="haben-repository-$(date +%Y-%m-%d-%H%M%S).tar"
+kubectl -n haben exec deploy/haben-restore -- tar -C /backups -cf - . > "$kopie"
+tar -tf "$kopie" | grep 'snapshots/.'
 ```
+
+Vollständig ist die Kopie, wenn kein Befehl einen Fehler gemeldet hat und sie so viele Stände enthält, wie `restic snapshots` gezählt hat. Sonst lösch sie und kopiere noch einmal.
 
 Bring die Kopie auf einen anderen Rechner oder Datenträger, an den der Server nicht herankommt. Sie ist verschlüsselt wie das Original, bewahre das `RESTIC_PASSWORD` von heute dazu auf.
 
@@ -335,8 +342,6 @@ Starte das Backup erst wieder, wenn die Kopie vollständig ist, denn der nächst
 - **Compose:** `docker compose start backup`
 - **Quadlets:** `systemctl --user enable --now haben-backup.timer`
 - **Kubernetes:** `helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml`
-
-Diese Befehle kopieren das Repository aus dem Volume unter `/backups`. Liegt das Repository auf einem [zweiten System](#repository-auf-einem-zweiten-system), hältst du das Backup genauso an und kopierst dort das ganze Verzeichnis oder den Bucket.
 
 ### Wiederherstellen
 
