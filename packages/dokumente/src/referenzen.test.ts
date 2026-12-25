@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ALLE_REFERENZEN } from "./beispielrechnungen-referenzen.ts";
 import { pdfData } from "./pdf.ts";
 import { quotePdfData } from "./quote.ts";
 import { confirmationPdfData, deliveryNotePdfData } from "./order.ts";
-import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
+import { ALLE_REFERENZEN, sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import type { InvoiceFormat, OrderReferences } from "./types.ts";
 import { buildEInvoice } from "./xml.ts";
 

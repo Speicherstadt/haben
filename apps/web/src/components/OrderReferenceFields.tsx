@@ -130,38 +130,40 @@ function ReferenzZeile({
           />
         )}
       </Field>
-      <Field
-        label={
-          <>
-            Nummer<span className="visually-hidden"> zu {art.titel}</span>
-          </>
-        }
-        hint={art.hinweis}
-        announceHint
-      >
-        {(control) => (
-          <div className="referenz-nummer">
-            <input
-              {...control}
-              name={art.feld}
-              value={value[art.feld]}
-              onChange={(e) => onChange({ [art.feld]: e.target.value })}
-              maxLength={REFERENZ_MAX}
-              disabled={disabled}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            {onEntfernen && !disabled && (
-              <button type="button" className="btn btn-ghost btn-icon btn-danger" aria-label={`${art.titel} entfernen`} onClick={onEntfernen}>
-                <Icon name="trash" size={16} />
-              </button>
-            )}
-          </div>
+      <div className="stack referenz-angaben">
+        <Field
+          label={
+            <>
+              Nummer<span className="visually-hidden"> zu {art.titel}</span>
+            </>
+          }
+          hint={art.hinweis}
+          announceHint
+        >
+          {(control) => (
+            <div className="referenz-nummer">
+              <input
+                {...control}
+                name={art.feld}
+                value={value[art.feld]}
+                onChange={(e) => onChange({ [art.feld]: e.target.value })}
+                maxLength={REFERENZ_MAX}
+                disabled={disabled}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              {onEntfernen && !disabled && (
+                <button type="button" className="btn btn-ghost btn-icon btn-danger" aria-label={`${art.titel} entfernen`} onClick={onEntfernen}>
+                  <Icon name="trash" size={16} />
+                </button>
+              )}
+            </div>
+          )}
+        </Field>
+        {art.feld === "invoicedObjectIdentifier" && (
+          <SchemaFeld value={value.invoicedObjectScheme} disabled={disabled} onChange={(invoicedObjectScheme) => onChange({ invoicedObjectScheme })} />
         )}
-      </Field>
-      {art.feld === "invoicedObjectIdentifier" && (
-        <SchemaFeld value={value.invoicedObjectScheme} disabled={disabled} onChange={(invoicedObjectScheme) => onChange({ invoicedObjectScheme })} />
-      )}
+      </div>
     </div>
   );
 }

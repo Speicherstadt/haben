@@ -80,9 +80,9 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     werte.kreditorNr.trim() && `DATEV-Kreditor ${werte.kreditorNr.trim()}`,
     werte.hourlyRate.trim() && `Stundensatz ${werte.hourlyRate.trim()} €`,
     werte.leitwegId.trim() && "Leitweg-ID gesetzt",
-    werte.unsereLieferantennummer.trim() && `Unsere Lieferantennummer ${werte.unsereLieferantennummer.trim()}`,
     werte.referenzen?.buyerOrderReference.trim() && `Bestellnummer ${werte.referenzen.buyerOrderReference.trim()}`,
     werte.referenzen?.contractReference.trim() && `Vertrag ${werte.referenzen.contractReference.trim()}`,
+    werte.unsereLieferantennummer.trim() && `Unsere Lieferantennummer ${werte.unsereLieferantennummer.trim()}`,
     werte.steuer,
     werte.defaultFormat && `Format ${FORMAT_LABEL[werte.defaultFormat].split(" · ")[0]}`,
     werte.zahlungsziel && gueltigesZahlungsziel(werte.zahlungsziel) && `Zahlungsziel ${tage(Number(werte.zahlungsziel))}`,
@@ -94,7 +94,7 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     .join(" · ");
   return (
     gesetzt ||
-    "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Bestell- und Vertragsnummer, Umsatzsteuer, Rechnungsformat"
+    "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Bestell- und Vertragsnummer, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat"
   );
 }
 
@@ -123,7 +123,8 @@ export const weitereAngabenFeld = (error: unknown) => fehlerFelder(error).find((
 export const feldFehler = (feld: (typeof WEITERE_FELDER)[number], message: string) => Object.assign(new Error(message), { felder: [feld] });
 
 /**
- * Das Seltene am Kontakt eingeklappt (#1253): DATEV-Konten, Stundensatz, Leitweg-ID, Lieferantennummer beim Kunden, Bestell- und Vertragsnummer, Umsatzsteuer, Rechnungsformat, Zahlungsziel und Skonto. Die Felder
+ * Das Seltene am Kontakt eingeklappt (#1253): DATEV-Konten, Stundensatz, Leitweg-ID, Bestell- und Vertragsnummer,
+ * Lieferantennummer beim Kunden, Umsatzsteuer, Rechnungsformat, Zahlungsziel und Skonto. Die Felder
  * bleiben im Formular, auch zugeklappt, und gehen wie zuvor mit dem Speichern an den Server. Den Skonto-Zustand hält die
  * Seite, weil sie ihn beim Speichern prüft; `offen` auch, damit sie den Bereich bei einem Fehler darin aufklappen kann.
  */
@@ -218,8 +219,8 @@ export function ContactWeitereAngaben({
           )}
         </Field>
         <LeitwegIdFeld value={leitwegId} onChange={setLeitwegId} />
-        <UnsereLieferantennummerFeld value={unsereLieferantennummer} onChange={setUnsereLieferantennummer} />
         <KontaktReferenzFelder value={referenzen} onChange={setReferenzen} />
+        <UnsereLieferantennummerFeld value={unsereLieferantennummer} onChange={setUnsereLieferantennummer} />
         {kleinunternehmer !== undefined && <ContactSteuerVorgabe value={steuer} onChange={gemeldet(setSteuer, melden)} kleinunternehmer={kleinunternehmer} />}
         <Field label="Standardformat für Rechnungen">
           {(control) => (
