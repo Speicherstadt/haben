@@ -74,6 +74,7 @@ Viele Auftraggeber verlangen ihre Bestellnummer auf jeder Rechnung und weisen Re
 
 - Die Nummern gehören hierher, nicht in den Kopftext: Der Kopftext steht in der E-Rechnung nur als Freitext, den keine Software auswertet.
 - Storno und Korrektur übernehmen die Nummern. Eine Rechnung aus einem Angebot übernimmt Bestell- und Lieferscheinnummer und als eigene Auftragsnummer die des Angebots oder die Angebotsnummer.
+- Eine [Rechnung aus mehreren Lieferscheinen](angebote.md#rechnung-aus-lieferscheinen) nennt jeden an seinen Positionen; das Feld Lieferscheinnummer bleibt leer, weil die E-Rechnung dort nur eine Nummer vorsieht (BT-16).
 - Der [Lieferschein](angebote.md#lieferscheine) zur Rechnung zeigt Bestell- und Auftragsnummer.
 
 ### Lieferanschrift
@@ -368,8 +369,8 @@ Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen
 Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen und den Anfang der Prüfsumme des PDFs. **PDF öffnen** zeigt es in einem eigenen Tab. Hervorgehoben ist der nächste Schritt: **Rechnung senden**, solange sie noch nicht beim Kunden ist, **Zahlungserinnerung erstellen** bzw. **Nächste Mahnstufe**, sobald sie überfällig ist und das [Mahnwesen](rechnungen-zahlung.md#mahnwesen) eingeschaltet ist, oder bei einer stornierten Rechnung **Ersatzrechnung erstellen** ([Ersatzrechnung](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen)).
 
 - **PDF herunterladen** liefert `<Belegart>-<Nummer>-<Betrieb>.pdf`, etwa `Rechnung-RE-2026-0034-Muster-GmbH.pdf`; **XML herunterladen** `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-`. Der Betrieb ist der Name, der auf der Rechnung steht, auch wenn die Firma inzwischen anders heißt. Beide sind genau die Dateien vom Festschreiben.
-- Die Karte **Lieferscheine** zeigt die Lieferscheine aus der Rechnung. **Lieferschein anlegen** legt dort einen Entwurf mit Positionen und Mengen an, ohne Preise; festgeschrieben bekommt er eine eigene Nummer ([Lieferscheine](angebote.md#lieferscheine)).
-- **Kopieren** legt einen neuen Entwurf an. Er übernimmt alles außer Datum (heute), Nummer, Leistungszeitraum, Kurs, Anhängen und dem Bezug zu einem Angebot; aus „bereits bezahlt“ wird Überweisung. Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korrektur, Abschlags- und Schlussrechnung nicht.
+- Die Karte **Lieferscheine** zeigt die Lieferscheine aus der Rechnung und die, die sie abrechnet. **Lieferschein anlegen** legt dort einen Entwurf mit Positionen und Mengen an, ohne Preise; festgeschrieben bekommt er eine eigene Nummer ([Lieferscheine](angebote.md#lieferscheine)).
+- **Kopieren** legt einen neuen Entwurf an. Er übernimmt alles außer Datum (heute), Nummer, Leistungszeitraum, Kurs, Anhängen und dem Bezug zu einem Angebot oder zu Lieferscheinen; aus „bereits bezahlt“ wird Überweisung. Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korrektur, Abschlags- und Schlussrechnung nicht.
 - Unter **Zahlungen** stehen die Zahlungen aus dem [Bankabgleich](bank.md) und dem [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Solange die Rechnung offen ist, führt bei [eingeblendeter](einrichtung.md#bereiche-ausblenden) Kasse **Barzahlung in der Kasse erfassen** ins Kassenbuch und, mit einem Konto für Umsätze von Hand, **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus).
 - Mit einer [Ablage im Dokumentenarchiv](dokumentenarchiv.md) steht unter den Eckdaten der Stand der Übertragung.
 
@@ -435,6 +436,8 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 
 Eigene Werkzeuge, etwa für Bestellungen aus Etsy oder eBay, legen über die [REST-API](api.md) Kontakte und Rechnungsentwürfe an. Du prüfst sie im Editor und schreibst sie fest, einzeln oder [mehrere gemeinsam](#mehrere-entwürfe-gemeinsam-freigeben). Nur ein Token mit dem Recht zum Festschreiben schreibt bereits bezahlte Entwürfe seiner Quelle selbst fest und versendet sie, unbezahlte nur mit dem Haken dafür am Token, Abschlags- und Schlussrechnungen nie ([Festschreiben und versenden](api.md#festschreiben-und-versenden)). Kommt dieselbe Bestellung noch einmal, entsteht kein zweiter Entwurf.
 
+Auch ein [KI-Assistent](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen; der Editor zeigt es dann oben an.
+
 ### Mehrere Entwürfe gemeinsam freigeben
 
 Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, schreibst du sie als Inhaber gemeinsam fest. Ab zwei wartenden Entwürfen steht der Weg dorthin über der Rechnungsliste: **Gemeinsam prüfen und festschreiben**. Sonst findest du dort den Link **Entwürfe und E-Mails gemeinsam freigeben**, solange es Rechnungen aus der REST-API gibt.
@@ -449,6 +452,7 @@ Was du dabei wissen solltest:
 
 - **Wie einzeln:** Jede Rechnung bekommt ihre Nummer, PDF, E-Rechnung und Buchung wie beim Festschreiben von Hand.
 - **Nur einzeln:** Abschlags- und Schlussrechnungen, Rechnungen mit Reverse Charge und innergemeinschaftliche Lieferungen (Haben fragt dabei beim Bundeszentralamt für Steuern nach der USt-IdNr.), „Regulär“ zu 0 % und Rechnungen, mit denen die Kleinunternehmergrenze überschritten sein könnte. Mit Versand per E-Mail auch Kunden ohne E-Mail-Adresse und Rechnungen mit zusätzlichen Anhängen, die nicht in der E-Rechnung stecken: Der gemeinsame Versand nimmt sie nicht mit.
+- **Entwürfe eines KI-Assistenten** kommen in keinem Lauf vor. Lies jeden im Editor und schreib ihn einzeln fest ([KI-Assistenten](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote)).
 - **Geänderte Entwürfe:** Festgeschrieben wird nur der geprüfte Stand. Ändert jemand einen Entwurf nach der Prüfung, bleibt er Entwurf. Anschrift und E-Mail-Adresse kommen wie beim einzelnen Festschreiben aus dem Kontakt, so wie er dann ist.
 - **Fehler unterwegs:** Scheitert eine Rechnung, gehen die übrigen weiter. Sie steht danach mit dem Grund unter **Nicht freigegeben**.
 - **Anhalten:** wirkt nach den laufenden Rechnungen, ebenso das Verlassen der Seite. Was festgeschrieben ist, bleibt es; den Rest prüfst du später noch einmal.

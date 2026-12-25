@@ -1,5 +1,5 @@
 {
-  "id": "76e4f7fa-5bbd-4f6a-8e51-d41c6440c964",
+  "id": "47000ebe-7810-4aaa-94ea-13b242f845d2",
   "prevId": "a18bf632-91b1-4790-b024-5b516e44c79f",
   "version": "7",
   "dialect": "postgresql",
@@ -6679,160 +6679,6 @@
         "company_extraction_limits": {
           "name": "company_extraction_limits",
           "value": "coalesce(\"company\".\"extraction_max_tokens_per_request\", 1) > 0 and coalesce(\"company\".\"extraction_requests_per_minute\", 1) > 0 and coalesce(\"company\".\"extraction_tokens_per_minute\", 1) > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.contact_notes": {
-      "name": "contact_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "contact_notes_contact": {
-          "name": "contact_notes_contact",
-          "columns": [
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "contact_notes_source_external": {
-          "name": "contact_notes_source_external",
-          "columns": [
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "contact_notes_text_trgm_idx": {
-          "name": "contact_notes_text_trgm_idx",
-          "columns": [
-            {
-              "expression": "haben_unaccent(\"text\") gin_trgm_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "contact_notes_contact_id_contacts_id_fk": {
-          "name": "contact_notes_contact_id_contacts_id_fk",
-          "tableFrom": "contact_notes",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "contact_notes_text": {
-          "name": "contact_notes_text",
-          "value": "length(btrim(\"contact_notes\".\"text\")) > 0"
-        },
-        "contact_notes_origin": {
-          "name": "contact_notes_origin",
-          "value": "(\"contact_notes\".\"source\" is null) = (\"contact_notes\".\"external_id\" is null)"
-        },
-        "contact_notes_updated": {
-          "name": "contact_notes_updated",
-          "value": "(\"contact_notes\".\"updated_by\" is null) = (\"contact_notes\".\"updated_at\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -14950,6 +14796,12 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
+        },
+        "delivery_note_id": {
+          "name": "delivery_note_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -14958,6 +14810,21 @@
           "columns": [
             {
               "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invoice_lines_delivery_note": {
+          "name": "invoice_lines_delivery_note",
+          "columns": [
+            {
+              "expression": "delivery_note_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -15030,6 +14897,19 @@
           "tableTo": "cost_centers",
           "columnsFrom": [
             "kost2_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoice_lines_delivery_note_id_delivery_notes_id_fk": {
+          "name": "invoice_lines_delivery_note_id_delivery_notes_id_fk",
+          "tableFrom": "invoice_lines",
+          "tableTo": "delivery_notes",
+          "columnsFrom": [
+            "delivery_note_id"
           ],
           "columnsTo": [
             "id"

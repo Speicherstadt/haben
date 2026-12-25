@@ -39,6 +39,8 @@ function ZustimmungsSeite() {
   const [ansicht, setAnsicht] = useState<Ansicht | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Immer erst aus, auch wenn der Client das Recht in scope nennt: Er bekommt nur, was hier angehakt ist
+  const [entwuerfe, setEntwuerfe] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: nur einmal beim Öffnen prüfen
   useEffect(() => {
@@ -73,7 +75,7 @@ function ZustimmungsSeite() {
     setBusy(true);
     setError(null);
     try {
-      const { url } = await decideOAuthConsent({ data: { ...anfrage, approve } });
+      const { url } = await decideOAuthConsent({ data: { ...anfrage, approve, extra: entwuerfe ? ["haben:entwuerfe"] : [] } });
       window.location.assign(url);
     } catch (e) {
       setError(errorMessage(e));
@@ -93,11 +95,13 @@ function ZustimmungsSeite() {
           <p>
             <strong>Nur zulassen, wenn du diese Verbindung gerade selbst eingerichtet hast.</strong>
           </p>
+          {/* Die Wahl überlebt die erneute Anmeldung nicht, deshalb erst mit dem Knopf „Zulassen“ */}
+          {ansicht.fresh && <ZusatzRechte entwuerfe={entwuerfe} busy={busy} onEntwuerfe={setEntwuerfe} />}
           <ul className="muted small">
-            <li>Nur lesen: Buchen, Festschreiben und Senden an ELSTER bleiben bei dir in Haben.</li>
+            <li>Buchen, Festschreiben, Versenden und Senden an ELSTER bleiben bei dir in Haben.</li>
             <li>Jeder Aufruf steht unter Einstellungen › KI-Assistenten und API; dort kannst du die Verbindung jederzeit widerrufen.</li>
           </ul>
-          {!ansicht.fresh && <p>Zum Zulassen melde dich bitte erneut an; danach kommst du hierher zurück.</p>}
+          {!ansicht.fresh && <p>Zum Zulassen melde dich bitte erneut an; danach kommst du hierher zurück und kannst auch Entwürfe erlauben.</p>}
           <div className="actions">
             <button type="button" className="btn" onClick={() => void entscheiden(false)} disabled={busy}>
               Ablehnen
@@ -129,5 +133,29 @@ function ZustimmungsSeite() {
         </div>
       )}
     </AuthKarte>
+  );
+}
+
+/** Was die Verbindung über das Lesen hinaus darf, jedes Recht einzeln */
+function ZusatzRechte({ entwuerfe, busy, onEntwuerfe }: { entwuerfe: boolean; busy: boolean; onEntwuerfe: (an: boolean) => void }) {
+  return (
+    <fieldset className="fieldset-plain">
+      <legend className="legende-leise">Zusätzlich erlauben</legend>
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={entwuerfe}
+            disabled={busy}
+            onChange={(event) => onEntwuerfe(event.target.checked)}
+            aria-describedby="entwuerfe-hint"
+          />
+          Entwürfe für Rechnungen und Angebote anlegen
+        </label>
+        <span className="field-hint" id="entwuerfe-hint">
+          Ändern kann er nur Entwürfe, die er selbst angelegt hat.
+        </span>
+      </div>
+    </fieldset>
   );
 }

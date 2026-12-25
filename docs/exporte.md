@@ -167,7 +167,7 @@ PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale. Ausgenom
 
 ### CSV-Format
 
-Alle CSV-Dateien im Archiv, die EÜR und die [Kostenstellenauswertung](buchhaltung.md#kostenstellen) als CSV sind gleich aufgebaut:
+Alle CSV-Dateien im Archiv, die EÜR, die [Kostenstellenauswertung](buchhaltung.md#kostenstellen) und die [Kunden](auswertungen.md#kunden) als CSV sind gleich aufgebaut:
 
 - UTF-8 mit BOM, Trennzeichen Semikolon, Zeilenende CRLF
 - Beträge mit Dezimalkomma und ohne Tausenderpunkt (`1234,56`), negative mit Minus; in Euro, außer `angebote.csv` und `auftragsbestaetigungen.csv`, die den Betrag in der Währung des Belegs nennen

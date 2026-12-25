@@ -10,7 +10,7 @@ import { Field } from "./Field.tsx";
 import { LineAmount } from "./LineCell.tsx";
 import { duplizierenAktionen, lineLayoutActions, PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
-import { ConfirmationHint, confirmationHintId, confirmationOverrun, ZeroHint, zeroHintId } from "./LineErrors.tsx";
+import { ConfirmationHint, DeliveryNoteHint, confirmationHintId, confirmationOverrun, ZeroHint, zeroHintId } from "./LineErrors.tsx";
 import { Select } from "./Select.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 import { useVertrieb } from "../lib/use-rolle.tsx";
@@ -75,6 +75,7 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
         mengeHinweisId={overrun ? confirmationHintId(line.key) : undefined}
         update={(patch) => updateLine(line.key, patch)}
       />
+      <DeliveryNoteHint editor={editor} line={line} />
       {nullPosition(editor.parsed[index]!) && <ZeroHint lineKey={line.key} />}
       {overrun && <ConfirmationHint lineKey={line.key} {...overrun} />}
     </div>

@@ -4275,15 +4275,22 @@
     {
       "idx": 610,
       "version": "7",
-      "when": 1798201135616,
-      "tag": "0610_kontakt_notizen",
+      "when": 1798200657449,
+      "tag": "0610_rechnung_aus_lieferscheinen",
       "breakpoints": true
     },
     {
       "idx": 611,
       "version": "7",
-      "when": 1798201147267,
-      "tag": "0611_kontakt_notizen_trigger",
+      "when": 1798207525848,
+      "tag": "0611_kontakt_notizen",
+      "breakpoints": true
+    },
+    {
+      "idx": 612,
+      "version": "7",
+      "when": 1798207541604,
+      "tag": "0612_kontakt_notizen_trigger",
       "breakpoints": true
     }
   ]

@@ -41,11 +41,13 @@ function InvoicePage() {
             id: invoice.id,
             version: data.version,
             issues: data.issues,
+            assistant: data.assistant,
             abzugVeraltet: data.abzugVeraltet,
             corrects: data.corrects,
             replaces: data.replaces,
             correctionBasis: data.correctionBasis,
             confirmationFrame: data.confirmationFrame,
+            deliveryNoteRefs: data.deliveryNoteRefs,
           }}
           kind={invoice.kind}
           initial={draftInitial(data, invoice)}
@@ -147,6 +149,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
         hidePrice: line.hidePrice,
         // Bezug zur Auftragsbestätigung (#2828): zeigt der Editor nicht, speichert ihn aber wieder mit
         confirmationPosition: line.confirmationPosition,
+        deliveryNoteId: line.deliveryNoteId,
       })),
   };
 }

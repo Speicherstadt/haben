@@ -93,6 +93,8 @@ export const draftSchema = z
         invoiceDraftLineSchema.extend({
           /** Position der Auftragsbestätigung, die diese Zeile berechnet (#2828); nur an einer Rechnung zur Bestätigung, der Editor führt sie mit */
           confirmationPosition: z.int().min(1).max(10_000).nullable().default(null),
+          /** Lieferschein, den diese Zeile abrechnet (#3546); der Editor führt ihn mit */
+          deliveryNoteId: z.uuid().nullable().default(null),
         }),
       )
       .max(BELEG_POSITIONEN_MAX),
