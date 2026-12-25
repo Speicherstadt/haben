@@ -68,8 +68,8 @@ function Vorschlag({ overview }: { overview: FrequencyOverviewData }) {
       {!overview.kleinunternehmer && monatlichBeiGruendung(overview) && (
         <p className="small muted" style={{ margin: 0 }}>
           Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, musst du nicht allein wegen der Gründung monatlich abgeben
-          {overview.taetigkeitAb === overview.year ? "" : "; es zählt die Steuer des Vorjahres"} (§ 4 Nr. 8 ff. UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Der
-          Vorschlag berücksichtigt das nicht: mit Steuerberatung abstimmen.
+          {overview.taetigkeitAb === overview.year - 1 ? "; es zählt die Steuer des Vorjahres" : ""} (§ 4 Nr. 8 ff. UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE).
+          Haben berücksichtigt das hier nicht: mit Steuerberatung abstimmen.
         </p>
       )}
     </>

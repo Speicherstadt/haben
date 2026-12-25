@@ -101,9 +101,9 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
     [2026, null, null, false],
   ])("nur steuerfreie Umsätze (#4038), Jahr %s, Tätigkeit ab %s, Steuer des Vorjahres %s: Hinweis %s", (year, taetigkeitAb, previousYearTax, da) => {
     const suggestion = suggestFrequency({ year, previousYearTax, firstActivity: taetigkeitAb === null ? null : `${taetigkeitAb}-02` });
-    // Im Gründungsjahr gibt es keine Steuer des Vorjahres
-    const zaehlt = taetigkeitAb === year ? "" : "; es zählt die Steuer des Vorjahres";
-    const hinweis = `>Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, musst du nicht allein wegen der Gründung monatlich abgeben${zaehlt} (§ 4 Nr. 8 ff. UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Der Vorschlag berücksichtigt das nicht: mit Steuerberatung abstimmen.</p>`;
+    // Nur bei Gründung im Vorjahr steht fest, dass es dessen Steuer gibt
+    const zaehlt = taetigkeitAb === year - 1 ? "; es zählt die Steuer des Vorjahres" : "";
+    const hinweis = `>Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, musst du nicht allein wegen der Gründung monatlich abgeben${zaehlt} (§ 4 Nr. 8 ff. UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Haben berücksichtigt das hier nicht: mit Steuerberatung abstimmen.</p>`;
     expect(karte({ year, taetigkeitAb, previousYearTax, suggestion }).includes(hinweis)).toBe(da);
   });
 

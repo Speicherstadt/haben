@@ -76,6 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
   async function kleinunternehmerBis(ende: string | null) {
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      await tx`update company set kleinunternehmer = ${ende === null}`;
       await tx`insert into kleinunternehmer_changes (id, effective_date, kleinunternehmer, explicit_date, source)
         values (1, '2026-09-01', true, false, 'setting')`;
       if (ende)
