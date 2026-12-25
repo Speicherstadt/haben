@@ -1,6 +1,6 @@
 /*
  * Code, den jede Seite beim ersten Aufruf lädt: der Einstieg im Browser, der Router, den er nachlädt, und alles, was beide
- * fest importieren. Der Router enthält von jeder Seite `loader`, `validateSearch`, `loaderDeps` und `head`. Zieht eins davon
+ * fest importieren. Der Router enthält von jeder Seite `loader`, `beforeLoad`, `validateSearch`, `loaderDeps` und `head`. Zieht eins davon
  * eine Konstante aus einer Datei mit Komponenten, lädt auch die Anmeldung diese Komponenten samt allem, was sie importieren.
  */
 

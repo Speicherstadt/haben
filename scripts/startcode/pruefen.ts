@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { einstieg, GRENZE_KB, startDateien } from "./regel.ts";
 
-/* Misst nach `bun run build`, wie viel Code jede Seite beim ersten Aufruf lädt (regel.ts). Fehler über GRENZE_KB. */
+/* Misst nach `bun run build`, wie viel gemeinsamen Code der Browser beim ersten Aufruf jeder Seite lädt (regel.ts). Fehler über GRENZE_KB. */
 
 const ausgabe = fileURLToPath(new URL("../../apps/web/.output", import.meta.url));
 const assets = join(ausgabe, "public/assets");
@@ -32,7 +32,7 @@ const summe = dateien.reduce((s, d) => s + d.bytes, 0);
 console.log(`Code beim Start: ${kb(summe)} KB in ${dateien.length} Dateien (brotli), Grenze ${GRENZE_KB} KB`);
 if (summe > GRENZE_KB * 1024) {
   console.error(
-    "Zu viel. Meist holt eine Seite in loader, validateSearch oder head etwas aus einer .tsx-Datei; es gehört in eine .ts-Datei ohne Komponenten. Auch ein type mit typeof auf eine Funktion hält deren Importe fest.",
+    "Zu viel. Meist holt eine Seite in loader, beforeLoad, validateSearch, loaderDeps oder head etwas aus einer .tsx-Datei; es gehört in eine .ts-Datei ohne Komponenten. Auch ein type mit typeof auf eine Funktion hält deren Importe fest.",
   );
   for (const { datei, bytes } of dateien.slice(0, 15)) console.error(`  ${kb(bytes)} KB  ${datei}`);
   process.exit(1);
