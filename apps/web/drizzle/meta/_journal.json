@@ -4359,15 +4359,29 @@
     {
       "idx": 622,
       "version": "7",
-      "when": 1798232949010,
-      "tag": "0622_dauerbeleg_vorschlag",
+      "when": 1798231057360,
+      "tag": "0622_bank_privatkonto_dienstleister",
       "breakpoints": true
     },
     {
       "idx": 623,
       "version": "7",
-      "when": 1798232957776,
-      "tag": "0623_dauerbeleg_vorschlag_trigger",
+      "when": 1798231063155,
+      "tag": "0623_bank_dienstleister_ausschliessen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 624,
+      "version": "7",
+      "when": 1798233520074,
+      "tag": "0624_dauerbeleg_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 625,
+      "version": "7",
+      "when": 1798233526660,
+      "tag": "0625_dauerbeleg_vorschlag_trigger",
       "breakpoints": true
     }
   ]
