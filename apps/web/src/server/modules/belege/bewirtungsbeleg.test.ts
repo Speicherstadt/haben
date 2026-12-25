@@ -9,7 +9,12 @@ import type { DocumentInput } from "./beleg-schema.ts";
 /** Ein roter Punkt */
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
 const KAPUTTES_JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 2, 3, 0xff, 0xd9]);
-const ANGABEN = { occasion: "Abstimmung zum Relaunch der Website", participants: ["Max Mustermann", "Erika Beispiel, Beispiel GmbH"], place: "Gasthaus Zur Linde", day: "2026-09-10" };
+const ANGABEN = {
+  occasion: "Abstimmung zum Relaunch der Website",
+  participants: ["Max Mustermann", "Erika Beispiel, Beispiel GmbH"],
+  place: "Gasthaus Zur Linde",
+  day: "2026-09-10",
+};
 
 /** Leere Seiten; ohne Querverweistabelle, die der Leser selbst aufbaut */
 const pdfMitSeiten = (seiten: number) => {

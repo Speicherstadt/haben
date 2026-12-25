@@ -448,7 +448,7 @@ Der Zoll zählt in Anlage EÜR und BWA wie die Bezugsnebenkosten. Bei Waren zum 
 
 **Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Deine eigene Altersvorsorge als Inhaber ist keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat; buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht. Die Beiträge zu einer freiwilligen Unternehmerversicherung bei der Berufsgenossenschaft für dich selbst gehören zu **Beiträge**.
 
-**Bewirtung** von Geschäftspartnern zählt zu 70 % als Betriebsausgabe, die Vorsteuer voll; die Aufteilung macht die EÜR.
+**Bewirtung** von Geschäftspartnern zählt zu 70 % als Betriebsausgabe, die Vorsteuer voll; die Aufteilung macht die EÜR. Anlass, Teilnehmer und Trinkgeld trägst du am Beleg ein ([Bewirtung von Geschäftspartnern](belege-bewirtung.md)).
 
 **Geschenke** an Geschäftspartner:
 

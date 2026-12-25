@@ -10,7 +10,12 @@ import { lesbar } from "./test-pdf.ts";
 const beleg: Bewirtungsbeleg = {
   firma: { name: "Nordlicht Software GmbH", strasse: "Beispielweg 12", plz: "12345", ort: "Musterstadt" },
   rechnung: { aussteller: "Gasthaus Zur Linde", nummer: "2026-1187", datum: "2026-12-10", datei: "IMG_2041.jpg", sha256: "ab".repeat(32) },
-  angaben: { occasion: "Abstimmung zum Relaunch der Website", participants: ["Max Mustermann", "Erika Muster, Muster GmbH"], place: "Gasthaus Zur Linde", day: "2026-12-10" },
+  angaben: {
+    occasion: "Abstimmung zum Relaunch der Website",
+    participants: ["Max Mustermann", "Erika Muster, Muster GmbH"],
+    place: "Gasthaus Zur Linde",
+    day: "2026-12-10",
+  },
   betraege: { gross: 9_000, tip: 600, currency: "EUR" },
   stand: "bestaetigt",
   // 20:15 Uhr in Berlin
@@ -19,7 +24,7 @@ const beleg: Bewirtungsbeleg = {
   storniert: null,
 };
 const zeilen = (b: Bewirtungsbeleg) => Object.fromEntries(bewirtungsbelegPdfData(b).rows.map((r) => [r.label, r.lines.join(" | ")]));
-const png = { bytes: Buffer.from(BEISPIEL_PNG, "base64"), format: "png" as const };
+const png = { bytes: BEISPIEL_PNG, format: "png" as const };
 
 const client = createRenderClient({ timeoutMs: 20_000 });
 afterAll(() => client.close());
@@ -77,7 +82,11 @@ describe("Bewirtungsbeleg (#4055)", () => {
 
   it("ohne Bild der Rechnung, mit vielen Teilnehmern und Zeichen ohne Glyphe", async () => {
     const participants = Array.from({ length: 100 }, (_, i) => `Gast ${i + 1} 🎄, Muster GmbH`);
-    const pdf = await buildBewirtungsbelegPdf(client, { ...beleg, angaben: { ...beleg.angaben, participants } }, { bilder: [], hinweis: "Die Rechnung ist eine E-Rechnung." });
+    const pdf = await buildBewirtungsbelegPdf(
+      client,
+      { ...beleg, angaben: { ...beleg.angaben, participants } },
+      { bilder: [], hinweis: "Die Rechnung ist eine E-Rechnung." },
+    );
     expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(1);
   }, 30_000);
 });

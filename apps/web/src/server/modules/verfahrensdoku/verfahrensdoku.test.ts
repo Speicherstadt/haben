@@ -214,6 +214,10 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(await erfassung()).not.toContain("„Rücklage“ ordnet");
   });
 
+  it("beschreibt, wie Angaben zur Bewirtung entstehen und sich ändern (#4055)", async () => {
+    expect(await erfassungMitAutomatik()).toMatch(/Bewirtung von Geschäftspartnern .*hält Haben das Konto und den Zeitpunkt fest.*nach dem Buchen ergänzt/);
+  });
+
   /** Abschnitt 2 der Dokumentation mit einem Konto, an dem die Zuordnung ohne Klick eingeschaltet ist */
   async function erfassungMitAutomatik() {
     await seed();

@@ -79,6 +79,14 @@ export function hospitalityNotice(fassungen: readonly HospitalityVersion[], posi
   return hatBewirtung(positionen) ? bewirtungHinweis(fassungen, betraegeVon(positionen, currency)) : null;
 }
 
+/** Geltende Angaben mit dem Zeitpunkt der Bestätigung, null, solange dieser Stand nicht bestätigt ist; null ohne Angaben oder ohne Bewirtung */
+export function currentHospitality(fassungen: readonly HospitalityVersion[], positionen: readonly MitAngaben[], currency: string) {
+  const [jetzt] = fassungen;
+  if (!jetzt || !hatBewirtung(positionen)) return null;
+  const { occasion, participants, place, day, createdAt } = jetzt;
+  return { occasion, participants, place, day, confirmedAt: hospitalityNotice(fassungen, positionen, currency) === null ? createdAt : null };
+}
+
 /** Hängt eine Fassung an; nur innerhalb von `withActor` */
 async function addVersion(tx: Tx, documentId: string, angaben: Bewirtungsangaben, betraege: Bewirtungsbetraege, confirmed: boolean): Promise<void> {
   await tx.insert(schema.documentHospitality).values({

@@ -24,6 +24,7 @@ Was der Assistent über die Werkzeuge liest, geht an den Anbieter des Modells. B
     - Beträge je Mitarbeiter, Steuer-ID, Versicherungsnummer, Geburtsdatum, Anschrift, IBAN, Krankenkasse, Steuerklasse, Kirchensteuermerkmal und Kinder geben `lohn` und `sv_meldungen` nicht heraus.
     - Beträge nennt `lohn` nur als Summen der Firma. Daraus lässt sich trotzdem der Betrag einer Person ablesen, etwa wenn nur sie Lohnsteuer zahlt (Geschäftsführer neben Minijobs), wenn nur ihr Lohn noch offen ist oder wenn sie dazukommt oder geht.
 - `artikel` gibt die interne Notiz eines Artikels und Kundenrabatte nicht heraus.
+- `beleg` nennt bei einer Bewirtung Anlass, Ort, Tag und die Zahl der Teilnehmer, nicht ihre Namen.
 
 ## Anweisungen in fremden Texten (Prompt-Injection)
 
@@ -108,7 +109,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde, Auftragsbestätigung oder Rechnung |
 | `lieferschein` | ein Lieferschein mit Positionen und Mengen, im Entwurf zu einer Auftragsbestätigung mit bestellter und gelieferter Menge und dem Hinweis bei Übermenge |
 | `belege` | Belege zu prüfen, gebucht oder alle |
-| `beleg` | ein Beleg mit Positionen, Beträgen je Steuersatz, Privatanteil, Vorsteueranteil und den offenen Punkten vor dem Buchen |
+| `beleg` | ein Beleg mit Positionen, Beträgen je Steuersatz, Privatanteil, Vorsteueranteil, dem Stand der [Angaben zur Bewirtung](belege-bewirtung.md) und den offenen Punkten vor dem Buchen |
 | `konten` | der Kontenrahmen mit den Konten, die Haben kennt, den [Belegkategorien](buchhaltung.md#aufwandskonten-der-belegkategorien) mit ihrem Konto und den [eigenen Konten](buchhaltung.md#eigene-konten) |
 | `bankumsaetze_ohne_zuordnung` | Bankumsätze ohne Zuordnung je Konto, mit Status, [Vorschlag](#bankabgleich-im-gespräch) und Link |
 | `umsatzsteuer_voranmeldung` | Kennzahlen eines Monats oder Quartals mit Vorprüfung und Abgleich mit dem Journal |

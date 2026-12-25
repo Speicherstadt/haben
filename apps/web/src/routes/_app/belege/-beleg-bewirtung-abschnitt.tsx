@@ -2,8 +2,10 @@ import { bewirtungsbetraege, type Bewirtungsangaben, fehlendeBewirtungsangaben, 
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { Accordion } from "../../../components/Accordion.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { type HistoryEntry, HistoryList } from "../../../components/HistoryList.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
@@ -46,7 +48,7 @@ export function Bewirtung({ f, data, inhaber }: { f: DocumentFormState; data: De
           )}
         </Werte>
       )}
-      {fassungen.length > 1 && <FruehereFassungen fassungen={fassungen.slice(1)} data={data} />}
+      {fassungen.length > 1 && <FruehereFassungen fassungen={fassungen.slice(1)} />}
     </fieldset>
   );
 }
@@ -269,7 +271,8 @@ function PdfLink({ data }: { data: Detail }) {
   );
 }
 
-function FruehereFassungen({ fassungen, data }: { fassungen: Fassung[]; data: Detail }) {
+function FruehereFassungen({ fassungen }: { fassungen: Fassung[] }) {
+  const [offen, setOffen] = useState(false);
   const entries = fassungen.map(
     (fassung): HistoryEntry => ({
       id: fassung.id,
@@ -279,12 +282,11 @@ function FruehereFassungen({ fassungen, data }: { fassungen: Fassung[]; data: De
     }),
   );
   return (
-    <details>
-      <summary>
-        {data.document.lockedAt ? "Frühere Fassungen" : "Frühere Eingaben"} ({fassungen.length})
-      </summary>
-      <HistoryList label="Frühere Fassungen der Angaben zur Bewirtung" entries={entries} noun="Fassungen" title="Frühere Fassungen" />
-    </details>
+    <Accordion inKarte>
+      <EinklappAbschnitt id="bewirtung-fassungen" titel="Frühere Fassungen" kurz={String(fassungen.length)} offen={offen} onOffen={setOffen} ebene={2}>
+        <HistoryList label="Frühere Fassungen der Angaben zur Bewirtung" entries={entries} noun="Fassungen" title="Frühere Fassungen" />
+      </EinklappAbschnitt>
+    </Accordion>
   );
 }
 

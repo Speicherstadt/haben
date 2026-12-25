@@ -22,8 +22,10 @@ export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablege
 export { DocumentError } from "./document-error.ts";
 export {
   confirmHospitality,
+  currentHospitality,
   hospitalityByDocument,
   hospitalityConfirmSchema,
+  hospitalityNotice,
   hospitalityVersions,
   type HospitalityVersion,
 } from "./bewirtung.ts";

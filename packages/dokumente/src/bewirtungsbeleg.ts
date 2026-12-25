@@ -14,13 +14,13 @@ import { templateInputs } from "./vorlage-eingaben.ts";
 
 export interface Bewirtungsbeleg {
   firma: { name: string; strasse: string; plz: string; ort: string };
-  rechnung: { aussteller: string; nummer: string; datum: string | null; /** Name der Datei in Haben */ datei: string; sha256: string };
+  rechnung: { aussteller: string; nummer: string; datum: string | null /** Name der Datei in Haben */; datei: string; sha256: string };
   /** Geltende Fassung mit der Höhe, die dabei galt */
   angaben: Bewirtungsangaben;
   betraege: Bewirtungsbetraege;
   stand: Bewirtungsstand;
   /** Die jüngste zuerst, mindestens eine */
-  fassungen: { createdAt: Date; /** null, wenn Haben den Namen nicht kennt */ person: string | null; confirmed: boolean }[];
+  fassungen: { createdAt: Date /** null, wenn Haben den Namen nicht kennt */; person: string | null; confirmed: boolean }[];
   gebucht: Date | null;
   storniert: Date | null;
 }
@@ -96,13 +96,16 @@ export function bewirtungsbelegPdfData(b: Bewirtungsbeleg, rechnungsbilder: Rech
 const TEMPLATES = join(PACKAGE_DIR, "templates");
 
 /**
- * Setzt den Bewirtungsbeleg im Render-Prozess: Die Bilder kommen von außen (Foto, Anhang einer Mail), und ihn trennt nichts
- * mit der App, weder Datenbank noch Netz. Zeitstempel ist der Tag der jüngsten Fassung, damit dieselben Angaben dasselbe
- * PDF ergeben. Lehnt ab, wenn Typst ein Bild nicht lesen kann.
+ * Setzt den Bewirtungsbeleg im Render-Prozess: Die Bilder kommen von außen (Foto, Anhang einer Mail), und er hat weder
+ * Datenbank noch Netz der App. Zeitstempel ist der Tag der jüngsten Fassung, damit dieselben Angaben dasselbe PDF ergeben.
+ * Lehnt ab, wenn Typst ein Bild nicht lesen kann.
  */
 export function buildBewirtungsbelegPdf(client: RenderClient, beleg: Bewirtungsbeleg, rechnungsbilder: Rechnungsbilder): Promise<Uint8Array> {
   const data = bewirtungsbelegPdfData(beleg, rechnungsbilder);
   const files = rechnungsbilder.bilder.map(({ bytes }, i) => ({ name: data.images[i]!.file, base64: Buffer.from(bytes).toString("base64") }));
   const stand = beleg.fassungen[0]?.createdAt ?? new Date(0);
-  return client.renderPdf({ workspace: TEMPLATES, main: join(TEMPLATES, "bewirtungsbeleg.typ"), data: templateInputs(data, {}), files }, tagFormat.format(stand));
+  return client.renderPdf(
+    { workspace: TEMPLATES, main: join(TEMPLATES, "bewirtungsbeleg.typ"), data: templateInputs(data, {}), files },
+    tagFormat.format(stand),
+  );
 }
