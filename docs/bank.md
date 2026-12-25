@@ -88,7 +88,10 @@ Die Freigabe gilt nach PSD2 höchstens 180 Tage, bei manchen Banken weniger; das
 - **Konto schon per Datei importiert:** Der erste Abruf beginnt am Tag nach dem letzten vorhandenen Umsatz, höchstens aber heute ([Datei und Abruf mischen](#datei-und-abruf-mischen)); Umsätze mit einem Datum nach heute meldet der Dateiimport als Hinweis. Lehnt die Bank diesen Zeitraum ab, meldet Haben einen Fehler, statt eine Lücke zu lassen.
 - **Folgeabrufe** beginnen sieben Tage vor dem letzten Abruf, damit spät gebuchte Umsätze ankommen; schon abgerufene erkennt Haben wieder. Eine Datei verschiebt den Beginn nur, wenn sie lückenlos an den letzten Abruf anschließt ([Datei und Abruf mischen](#datei-und-abruf-mischen)).
 - **Zustimmung erneuert:** Der Abruf macht dort weiter, wo er aufgehört hat; **Umsätze abrufen ab** gilt nur für Konten, die noch nie abgerufen wurden.
-- **Vorgemerkte Umsätze** kommen erst, wenn die Bank sie bucht; stornierte und abgelehnte nie.
+- **Vorgemerkte Umsätze** aus Enable Banking und Vivid stehen grau über der Liste, soweit die Bank sie nennt, mit dem Stand des letzten Abrufs. Du kannst sie suchen und nach Zeitraum filtern, aber nicht zuordnen; in Kontostand, Auswertungen und Bankdateien des Exports fehlen sie. Jeder Abruf ersetzt sie: Was die Bank bucht, wird ein normaler Umsatz, was sie verwirft, verschwindet. Läuft die Zustimmung ab oder lehnt die Bank den Zugang ab, entfernt Haben sie bis zum nächsten Abruf. Eine ältere Vormerkung kann bis zur Buchung fehlen, wenn die Bank auch Vorgemerktes auf den abgefragten Zeitraum beschränkt.
+- **Vorgemerktes und Dateien:** Importierst du bei bestehender Verbindung eine Datei mit dem gebuchten Umsatz, steht er bis zum nächsten Abruf doppelt da, gebucht und vorgemerkt.
+- **Vorgemerktes im Änderungsprotokoll:** Dort stehen Konto, Tag, Betrag und Zeitpunkt, auch wenn die Bank den Umsatz verwirft. Gegenseite, IBAN und Zweck speichert das Protokoll nicht.
+- **Stornierte und abgelehnte Umsätze** kommen nie.
 - **Kontostand:** der gebuchte Saldo der Bank, nie der verfügbare mit Vormerkungen oder Kreditlinie.
 - **Nicht abgerufen** werden Konten ohne IBAN, etwa Kreditkarten, und Konten in Fremdwährung, weil Haben nur in Euro bucht.
 
@@ -327,6 +330,8 @@ Ab zwei Konten zeigt die erste Kachel, **Alle Konten**, die Umsätze aller Konte
 - **Filter:** Der Knopf nennt, was gilt, und die Zahl der Treffer („Offen · 9“). **Offen**, **Zugeordnet** (auch verrechnete), **Mit Vorschlag** und **Alle** schränken nach Status ein. Dazu zeigen **Zugänge** und **Abgänge** nur positive bzw. negative Beträge, **Duplikatsverdacht** nur Umsätze mit offenem [Dublettenverdacht](#dubletten), **Ohne Auszug** nur Umsätze, die auf keinem [Kontoauszug](bank-kontoauszuege.md) stehen; ein zweiter Klick hebt sie auf.
 - **Kalender** grenzt nach Buchungsdatum ein, wie bei den [Belegen](belege.md#liste-und-status).
 
+[Vorgemerkte Umsätze](#welche-umsätze-abgerufen-werden) stehen unabhängig von der Sortierung oben. Sie zählen nicht in der Zahl am Filter, und die Schnellsuche findet sie nicht.
+
 Es stehen höchstens 500 Treffer da; die Zahl am Filter nennt alle. Passt nichts, führt **Filter zurücksetzen** zurück zu **Offen**.
 
 Wählst du einen anderen Umsatz, lädt Haben nur dessen Details; die Liste bleibt stehen. Bis sie da sind, steht rechts noch der vorige Umsatz; ändern lässt er sich solange nicht. Liste und Details lädt die Seite nach jeder Änderung auf ihr neu (Zuordnung, Aufheben, Verrechnen, Dublette), nach **Jetzt abrufen** und nach einem Import. Umsätze aus dem täglichen Hintergrundabruf erscheinen beim nächsten Laden der Liste, etwa wenn du den Filter oder die Sortierung änderst.
@@ -342,6 +347,7 @@ Die Spaltenköpfe sortieren die Liste; ohne Auswahl steht der neueste Umsatz obe
 | Beleg fehlt | Ausgabe ohne Zuordnung und ohne Vorschlag. |
 | Offen | Eingang ohne Zuordnung und ohne Vorschlag. |
 | Zugeordnet | Der ganze Betrag ist zugeordnet. |
+| Vorgemerkt | Von der Bank angekündigt, noch nicht gebucht: nur zur Ansicht, nichts zu tun. |
 | Verrechnet | Mit einem gegenläufigen Umsatz verrechnet, ohne Buchung (siehe [Gegenläufige Umsätze verrechnen](#gegenläufige-umsätze-verrechnen)). |
 | Privat | Auf einem privaten Konto als kein Betriebsvorgang gekennzeichnet (siehe [Umsätze ohne Buchungsart](#privates-konto-umsätze-ohne-buchungsart)). |
 

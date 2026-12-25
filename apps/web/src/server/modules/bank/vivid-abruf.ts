@@ -1,5 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { type VividClient, type VividClientOptions, vividAbruf, vividClient, vividEventOf, VIVID_PROVIDER, vividZugangAbgelehnt } from "@haben/import";
+import {
+  type VividClient,
+  type VividClientOptions,
+  vividAbruf,
+  vividClient,
+  vividEventOf,
+  VIVID_PROVIDER,
+  vividVormerkungen,
+  vividZugangAbgelehnt,
+} from "@haben/import";
 import { eq } from "drizzle-orm";
 import { abgedecktBis } from "./andere-importe.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
@@ -19,6 +28,7 @@ import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { vividStart } from "./vivid-start.ts";
+import { speichernMitVormerkungen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { type AbrufAusloeser, type AbrufBezug, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
 
 /*
@@ -99,6 +109,7 @@ async function vividAbrufenMitVerbindung(
         .update(schema.vividConnections)
         .set({ ...values, accounts: mitAbrufstand(jetzt.accounts, accounts) })
         .where(where);
+      await verwaisteVormerkungenLoeschen(tx);
     });
   const api = vividClientFor(decrypt(connection.ciphertext).toString("utf8"));
   const ohneAbruf = await kontenOhneAbruf();
@@ -141,7 +152,9 @@ async function vividAbrufenMitVerbindung(
         source: { filename: `Vivid-Abruf ${today}`, sha256: sha256Of(Buffer.from(JSON.stringify(transactions), "utf8")) },
       };
       try {
-        const stored = await withActor(actor, (tx) => storeBatch(tx, input, account.bankAccountId));
+        const stored = await speichernMitVormerkungen(actor, account.bankAccountId, vividVormerkungen(transactions), (tx) =>
+          storeBatch(tx, input, account.bankAccountId),
+        );
         neu += stored.added;
         bezug.push({
           art: "konto",
