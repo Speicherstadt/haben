@@ -143,6 +143,7 @@ Der Entwurf ist derselbe wie aus der [REST-API](api.md): Besteuerung, Zahlungszi
 
 - **Nichts doppelt:** Der Assistent gibt jedem Entwurf eine Kennung. Wiederholt er den Aufruf, etwa nach einem Verbindungsabbruch, bekommt er den vorhandenen Entwurf zurück.
 - **Nur eigene Entwürfe:** Ein Zugang ändert nur, was er selbst angelegt hat, auch wenn du den Entwurf danach überarbeitet hast. Nach einem neuen Token oder einer neuen Verbindung änderst du ältere Entwürfe in Haben.
+- **Fremde Währung:** Der Assistent nennt Preise in Euro. Stellst du einen Entwurf auf eine andere Währung um, änderst du die Positionen nur noch in Haben. Texte, Daten und Kunden ändert er weiter.
 - **Kundenwechsel:** Setzt der Assistent beim Ändern einen anderen Kunden, bleiben Besteuerung, Zahlungsziel und Format wie vorher. Mit einem neuen Entwurf gelten die Vorgaben des neuen Kunden.
 
 ### Voranmeldungen aus Lexware Office vergleichen
