@@ -4,15 +4,15 @@ import { abgearbeitet, gehe } from "./warten.ts";
 
 /* Daten und Schritte zu bank-bestaetigen.spec.ts; die Umgebung (Datenbank, Schlüssel) setzt der Test, bevor er sie aufruft */
 
-/** Datum, Gegenpartei, Verwendungszweck und Betrag eines Eingangs */
-export type DkbZeile = [datum: string, name: string, zweck: string, betrag: string];
+/** Datum, Gegenpartei, Verwendungszweck und Betrag eines Eingangs, dazu auf Wunsch die IBAN des Absenders */
+export type DkbZeile = [datum: string, name: string, zweck: string, betrag: string, iban?: string];
 
 export function dkbCsv(rows: readonly DkbZeile[]) {
   const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
   const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
   const body = rows
-    .map(([date, name, purpose, amount]) =>
-      [date, date, "Gebucht", name, "Mustermann IT", purpose, "Eingang", "", amount, "", "", ""].map((c) => `"${c}"`).join(";"),
+    .map(([date, name, purpose, amount, iban = ""]) =>
+      [date, date, "Gebucht", name, "Mustermann IT", purpose, "Eingang", iban, amount, "", "", ""].map((c) => `"${c}"`).join(";"),
     )
     .join("\n");
   return { bytes: new TextEncoder().encode(`﻿${header}${columns}${body}\n`), filename: "auszug.csv" };
