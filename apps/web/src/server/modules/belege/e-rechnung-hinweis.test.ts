@@ -166,6 +166,20 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
     }
   }, 60_000);
 
+  it("zählt beim zweiten Neu erfassen die jüngste Auslesung, nicht eine überholte davor", async () => {
+    const { id: a } = await documents.uploadDocument(actor, { bytes: jpg(7), filename: "a.jpg" });
+    const { id: b } = await documents.uploadDocument(actor, { bytes: jpg(8), filename: "b.jpg" });
+    await sql`update documents set extraction = '{"eigeneRechnung": true}'::jsonb where id = ${a}`;
+    await sql`update documents set extraction = '{"keinBeleg": false}'::jsonb, replaces_document_id = ${a},
+      sha256 = (select sha256 from documents where id = ${a}) where id = ${b}`;
+    const { document } = (await documents.getDocument(b))!;
+    const c = { ...document, id: crypto.randomUUID(), replacesDocumentId: b, extraction: null };
+    expect((await dateiAngaben(c)).ausgang).toBe(false);
+    // Hat die Zwischenstufe keine Auslesung, gilt die davor
+    await sql`update documents set extraction = null where id = ${b}`;
+    expect((await dateiAngaben(c)).ausgang).toBe(true);
+  }, 60_000);
+
   it("Land, PLZ, Gebiet und Vermerk des Lieferanten kommen auch mit, wenn er archiviert ist", async () => {
     const { id } = await stammdaten.createContact(actor, {
       ...{ kundennummer: "", name: "Inselbedarf", strasse: "Weg 7", plz: "27498", ort: "Helgoland", land: "DE", ustId: "", iban: "", leitwegId: "" },

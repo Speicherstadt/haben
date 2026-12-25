@@ -20,6 +20,15 @@ export function istERechnung(doc: Pick<typeof schema.documents.$inferSelect, "ex
   return doc.extractedBy === "zugferd" || doc.extractedBy === "xrechnung" || doc.mimeType === "application/xml" || doc.extraction?.[E_RECHNUNG] === true;
 }
 
+type Stufe = { extraction: Record<string, unknown> | null; replacesDocumentId: string | null };
+
+/** Die jüngste Auslesung in der Kette der Neuerfassungen: Eine spätere überholt die davor */
+function juengsteAuslesung(doc: Stufe, vorgaenger: (Stufe & { id: string })[]): Record<string, unknown> | null {
+  if (doc.extraction) return doc.extraction;
+  const davor = vorgaenger.find((d) => d.id === doc.replacesDocumentId);
+  return davor ? juengsteAuslesung(davor, vorgaenger) : null;
+}
+
 /**
  * Was der Hinweis zur E-Rechnung über die Datei wissen muss (#4058): ob sie eine E-Rechnung ist, ob sie der Vertrag
  * eines Dauerbelegs ist und ob sie als eigene Ausgangsrechnung oder Gutschrift eines Kunden erkannt ist (dort ist niemand
@@ -30,19 +39,19 @@ export function istERechnung(doc: Pick<typeof schema.documents.$inferSelect, "ex
 export async function dateiAngaben(
   doc: Pick<typeof schema.documents.$inferSelect, "id" | "sha256" | "replacesDocumentId" | "recurringDocumentId" | "extractedBy" | "mimeType" | "extraction">,
 ): Promise<{ eRechnung: boolean; ausDauerbeleg: boolean; ausgang: boolean }> {
-  const { id, extractedBy, mimeType, extraction, recurringDocumentId, sha256 } = schema.documents;
+  const { id, extractedBy, mimeType, extraction, recurringDocumentId, replacesDocumentId, sha256 } = schema.documents;
   const gleiche = doc.replacesDocumentId
     ? await db
-        .select({ extractedBy, mimeType, extraction, recurringDocumentId })
+        .select({ id, extractedBy, mimeType, extraction, recurringDocumentId, replacesDocumentId })
         .from(schema.documents)
         .where(and(eq(sha256, doc.sha256), ne(id, doc.id)))
     : [];
   const alle = [doc, ...gleiche];
-  const erkannt = doc.extraction ? [doc] : alle;
+  const ausgelesen = juengsteAuslesung(doc, gleiche);
   return {
     eRechnung: alle.some(istERechnung),
     ausDauerbeleg: alle.some((d) => d.recurringDocumentId !== null),
-    ausgang: erkannt.some((d) => Boolean(d.extraction?.eigeneRechnung || d.extraction?.gutschrift)),
+    ausgang: Boolean(ausgelesen?.eigeneRechnung || ausgelesen?.gutschrift),
   };
 }
 
