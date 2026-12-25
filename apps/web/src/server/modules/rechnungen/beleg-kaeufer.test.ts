@@ -191,6 +191,31 @@ describe.skipIf(!testDatabaseUrl)("Käufer in Vorschau, Entwurf als PDF und fest
     expect(letzter(gesetzt.entwurf)).toEqual(final.buyer);
   }, 30_000);
 
+  it("nennt in der Vorschau keine Person eines anderen Kunden", async () => {
+    const andere = (await contacts.createContact(actor, { ...kontakt, kundennummer: "B7", name: "Andere GmbH" })).id;
+    const fremd = await persons.createContactPerson(actor, andere, { name: "Fritz Fremd", anrede: "Herr" } as never);
+    const text = await vorschau({ ...(await entwurf()), contactPersonId: fremd });
+    expect(text).toContain("Alte Straße 1");
+    expect(text).not.toContain("Fritz Fremd");
+  }, 30_000);
+
+  it("setzt den Entwurf einer Korrektur auch ohne gewählten Kunden als PDF, mit dem Käufer der ursprünglichen Rechnung", async () => {
+    const { korrektur } = await korrekturNachUmzug();
+    await sql`update invoices set contact_id = null where id = ${korrektur.id}`;
+    await drafts.invoiceDraftPdf(korrektur.id);
+    expect(letzter(gesetzt.entwurf)).toMatchObject({ strasse: "Alte Straße 1", kundennummer: "K10" });
+  }, 30_000);
+
+  it("behält ohne {KUNDENNR} die Kundennummer der ursprünglichen Rechnung, auch wenn sie für Belegnummern nicht taugt", async () => {
+    await sql`update company set invoice_number_format = '{JJJJ}-{NNN}' where id = 1`;
+    await sql`update contacts set kundennummer = '10/2024' where id = ${contactId}`;
+    const { original, korrektur } = await korrekturNachUmzug();
+    await vorschau(korrektur, original);
+    await drafts.invoiceDraftPdf(korrektur.id);
+    const final = await festschreiben(korrektur.id);
+    for (const buyer of [final.buyer, letzter(gesetzt.vorschau), letzter(gesetzt.entwurf)]) expect(buyer).toMatchObject({ kundennummer: "10/2024" });
+  }, 30_000);
+
   it("prüft vor dem Festschreiben den Käufer, der auf der Korrektur steht, nicht den Kontakt von heute", async () => {
     const { korrektur } = await korrekturNachUmzug();
     await sql`update contacts set strasse = '', plz = '', ort = '' where id = ${contactId}`;

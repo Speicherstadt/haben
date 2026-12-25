@@ -216,8 +216,6 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   // Rechnung im Kreis, den die Einstellung beim Festschreiben ergibt — nicht im Kreis des Originals (#1426).
   const circle = await circleFor(tx, "rechnung", invoice.issueDate);
   const numberContactId = circleContact(company.invoiceCounterPerCustomer, invoice.contactId!);
-  // Storno/Korrektur: Anschrift des Originals. {KUNDENNR} ist im gemeinsamen Kreis die Nummer des Originals, solange
-  // sie taugt, sonst die heutige; im Kundenkreis muss sie zum Kreis gehören und ist die des Kontakts (#1426).
   const seller = await draftSeller(tx, company, invoice);
   const buyer = await buyerForFinalization(tx, company, invoice, corrects, contact!, numberContactId);
   const counter = await peekNumber(tx, "rechnung", circle, numberContactId);
