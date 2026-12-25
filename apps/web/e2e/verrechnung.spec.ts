@@ -26,6 +26,8 @@ let gutschrift: string;
 
 const LIEFERANT = "Telekom Deutschland GmbH";
 const RECHNUNG = { nummer: "VR-1001", datum: day(-20), netto: "100,00", betrag: "119,00 €" };
+/** Eigene Rechnung für die Aufladung (#1908): Nach einer Aufhebung wie an der ersten wäre „heute“ vorbelegt */
+const RECHNUNG_GUTHABEN = { nummer: "VR-1003", datum: day(-20), netto: "80,00", betrag: "95,20 €" };
 const GUTSCHRIFT = { nummer: "VR-1002", datum: day(-6), netto: "-30,00", betrag: "-35,70 €" };
 /** Teilbetrag der Verrechnung: danach bleiben auf beiden Belegen Reste offen */
 const VERECHNET = "20,00 €";
@@ -162,7 +164,8 @@ test("Aufheben: der offene Rest ist wieder der volle Betrag", async () => {
   await expect(offen()).toHaveText(GUTSCHRIFT.betrag);
 });
 
-test("Rechnung mit einer Aufladung verrechnen und wieder aufheben (#1908)", async () => {
+test("Rechnung mit einer Aufladung verrechnen und wieder aufheben (#1908)", async ({ browser }) => {
+  const beleg = await belegAnlegen(browser, { ...RECHNUNG_GUTHABEN, art: "Rechnung" });
   const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   let aufladung: string;
   try {
@@ -186,7 +189,7 @@ test("Rechnung mit einer Aufladung verrechnen und wieder aufheben (#1908)", asyn
   await expect(panel.getByText(/Aufladung Guthaben/).first()).toBeVisible();
 
   // Gutschrift und Aufladung stehen in derselben Auswahl, nach Art gruppiert
-  await gehe(page, `/belege/${rechnung}`);
+  await gehe(page, `/belege/${beleg}`);
   await karte().getByRole("button", { name: "Mit Beleg oder Aufladung verrechnen" }).click();
   const auswahl = karte().getByLabel("Verrechnen mit");
   await expect(auswahl).toBeFocused();
@@ -194,7 +197,7 @@ test("Rechnung mit einer Aufladung verrechnen und wieder aufheben (#1908)", asyn
   await auswahl.selectOption({ label: `${deutsch(day(-30))} · übrig 50,00 € · Telekom Prepaid` });
   // Vorbelegt: das ganze Guthaben am späteren Tag von Beleg und Aufladung; ein Grund ist nicht nötig
   await expect(karte().getByLabel("Betrag")).toHaveValue("50,00");
-  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(deutsch(RECHNUNG.datum));
+  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(deutsch(RECHNUNG_GUTHABEN.datum));
   // Mehr als das Guthaben: Der Fehler steht am Feld, ein selbst gewählter Tag überlebt eine neue Wahl
   await karte().getByLabel("Betrag").fill("50,01");
   await karte()
@@ -202,7 +205,7 @@ test("Rechnung mit einer Aufladung verrechnen und wieder aufheben (#1908)", asyn
     .fill(deutsch(day(-10)));
   await karte().getByRole("button", { name: "Verrechnen", exact: true }).click();
   await expect(karte().getByLabel("Betrag")).toBeFocused();
-  await expect(karte().getByLabel("Betrag")).toHaveAccessibleDescription(/Trag höchstens 50,00 € ein\./);
+  await expect(karte().getByLabel("Betrag")).toHaveAccessibleDescription(/Trag höchstens 50,00\s€ ein\./);
   await auswahl.selectOption("");
   await auswahl.selectOption({ label: `${deutsch(day(-30))} · übrig 50,00 € · Telekom Prepaid` });
   await expect(karte().getByLabel("Betrag")).toHaveValue("50,00");
@@ -213,14 +216,18 @@ test("Rechnung mit einer Aufladung verrechnen und wieder aufheben (#1908)", asyn
   await expect(karte().getByRole("status")).toContainText("Verrechnet: 50,00 €");
   const zeile = karte().getByRole("listitem");
   await expect(zeile).toContainText(`50,00 € mit der Aufladung über 50,00 € vom ${deutsch(day(-30))} · Telekom Prepaid`);
-  await expect(offen()).toHaveText("69,00 €");
+  await expect(offen()).toHaveText("45,20 €");
   // Das Guthaben ist verbraucht, zur Wahl steht nur noch die Gutschrift
   await expect(karte().getByRole("button", { name: "Mit einem Beleg verrechnen" })).toBeVisible();
 
   await zeile.getByRole("button", { name: "aufheben" }).click();
   await zeile.locator("form").getByRole("button", { name: "Aufheben", exact: true }).click();
   await expect(karte().getByRole("status")).toContainText("Verrechnung aufgehoben");
-  await expect(offen()).toHaveText(RECHNUNG.betrag);
+  await expect(offen()).toHaveText(RECHNUNG_GUTHABEN.betrag);
+  // Nach der Aufhebung frühestens deren Tag
+  await karte().getByRole("button", { name: "Mit Beleg oder Aufladung verrechnen" }).click();
+  await auswahl.selectOption({ label: `${deutsch(day(-30))} · übrig 50,00 € · Telekom Prepaid` });
+  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(deutsch(currentDay()));
 });
 
 /** Tag wie auf der Seite: 15.11.2026 */
