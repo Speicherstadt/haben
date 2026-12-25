@@ -279,10 +279,11 @@ Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der D
 
 #### Wenn der Vergleich abweicht
 
-„Die laufende Hash-Kette passt nicht zu … älteren Ständen“ heißt: Das Änderungsprotokoll ist nicht mehr dasselbe wie damals. Dafür gibt es zwei Gründe.
+„Die laufende Hash-Kette passt nicht zu … älteren Ständen“ heißt: Das Änderungsprotokoll ist nicht mehr dasselbe wie damals. Dafür gibt es drei Gründe.
 
 - **Du hast einen älteren Stand eingespielt,** etwa um ein Update zurückzunehmen. Die Stände, die zwischen ihm und dem Einspielen entstanden sind, enthalten Einträge, die es nicht mehr gibt. Gib ihnen einen anderen Tag, dann zählen sie beim Vergleich nicht mehr mit.
-- **Du hast nichts eingespielt.** Dann wurden Einträge geändert oder gelöscht. Lass alle Stände, wie sie sind, sie sind der Nachweis. Geh weiter vor wie unter [Wenn die Prüfung etwas findet](buchhaltung.md#wenn-die-prüfung-etwas-findet).
+- **Im Repository liegen Stände einer anderen Installation,** etwa weil du Haben neu aufgesetzt hast oder zwei Instanzen dasselbe Repository mit demselben `BACKUP_HOST` nutzen. Gib den fremden Ständen einen anderen Tag. Laufen beide Instanzen weiter, braucht jede einen eigenen `BACKUP_HOST`.
+- **Nichts davon trifft zu.** Dann wurden Einträge geändert oder gelöscht, und die älteren Stände sind der Nachweis. Stoppe zuerst den Backup-Container (`docker compose stop backup`), sonst löscht das Aufräumen nach und nach die Stände der letzten zwei Wochen. Kopiere dann das ganze Repository an einen anderen Ort, erst danach darf das Backup weiterlaufen. Geh weiter vor wie unter [Wenn die Prüfung etwas findet](buchhaltung.md#wenn-die-prüfung-etwas-findet).
 
 „… fehlt der Prüfwert, ältere Stände haben ihn“ heißt: Ein Backup lief ohne die Datei `pruefwert.txt`. Das passiert, wenn du zwischendurch ein älteres Backup-Image benutzt hast oder die Hash-Kette beim Backup nicht lesbar war. Dann steht es im Log des Backup-Containers. Gib auch diesem Stand einen anderen Tag. Ist es der neueste, mach zuerst ein neues Backup. Findest du keinen solchen Grund, behandle die Meldung wie eine Abweichung. Dasselbe gilt für „Dem Dump fehlt die Prüfung der Hash-Kette“.
 
@@ -294,7 +295,7 @@ docker compose exec backup restic tag --set haben-verworfen <kennung> <kennung>
 docker compose exec backup restore-check.sh
 ```
 
-Mit den Quadlets nimmst du `podman run` wie unten unter Wiederherstellen und schreibst den Befehl ab `restic` statt `restore.sh latest`. Notiere, wann und warum du eingespielt hast. Das tägliche Aufräumen lässt Stände mit anderem Tag liegen. Brauchst du sie nicht mehr, löschst du sie mit `restic forget --prune <kennung>`.
+Mit den Quadlets nimmst du `podman run` wie unten unter Wiederherstellen und schreibst den Befehl ab `restic` statt `restore.sh latest`, in [Kubernetes](kubernetes.md) `kubectl -n haben exec deploy/haben -c backup -- restic …`. Notiere, wann und warum du eingespielt hast. Das tägliche Aufräumen lässt Stände mit anderem Tag liegen. Brauchst du sie nicht mehr, löschst du sie mit `restic forget --prune <kennung>`.
 
 ### Wiederherstellen
 
