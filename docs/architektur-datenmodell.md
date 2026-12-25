@@ -41,6 +41,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `contact_tags` | Zuordnung eines Tags zu einem Kontakt, nicht Teil der Kontaktversion | löschbar, Audit, kein `TRUNCATE` |
 | `bankverbindungen` | Weitere Zahlungskonten für Rechnungen und Angebote: Bezeichnung, IBAN (eindeutig), BIC, Bank, Kontoinhaber | löschbar, Audit |
 | `contact_persons` | Ansprechpartner eines Kontakts, höchstens ein aktiver davon Standard für neue Belege (eindeutiger Teilindex, `CHECK`) | löschbar, solange kein Angebot, keine Rechnung und keine Vorlage einer wiederkehrenden Rechnung auf die Person zeigt (Fremdschlüssel), Audit, kein `TRUNCATE` |
+| `contact_notes` | Notizen am Kontakt (#2378): Text, Autor und Zeit, letzte Änderung, bei übernommenen Quelle und Kennung dort (zusammen eindeutig) | löschbar, Audit (im Jahresarchiv ohne Text), kein `TRUNCATE` |
 | `sepa_mandates` | SEPA-Lastschriftmandate eines Kunden: Mandatsreferenz (eindeutig ohne Rücksicht auf Groß- und Kleinschreibung), Datum der Unterschrift, CORE oder B2B, Sequenz des ersten Einzugs aus Haben, letzter Einzug vor Haben, Kontoinhaber, IBAN, BIC | nur anhängen, Audit |
 | `sepa_mandate_files` | Unterschriebenes Mandat als PDF im Dokumentenspeicher (SHA-256) | nur anhängen, Audit |
 | `sepa_mandate_revocations` | Widerruf eines Mandats mit Tag und Grund | nur anhängen, Audit |
@@ -61,6 +62,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | --- | --- | --- |
 | `invoices` | Ausgangsrechnungen, Stornos und Korrekturen mit PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`), XML, SHA-256 und umsatzsteuerlicher Behandlung | gesperrt ab Festschreibung, Audit ohne PDF/XML |
 | `recurring_invoices` | Vorlagen für wiederkehrende Rechnungen: Positionen, Intervall als Dauer nach ISO 8601, nächster Termin, Modus (Entwurf oder festschreiben), Zahlungsart, Ansprechpartner des Kunden | Audit |
+| `recurring_invoice_attachments` | PDF-Anhänge einer Vorlage für wiederkehrende Rechnungen: Dateiname, Größe, SHA-256, `next_only` für nur die nächste Rechnung; der Lauf legt sie als `invoice_attachments` an die Rechnung | änderbar, Audit |
 | `dunnings` | Zahlungserinnerungen und Mahnungen mit Stufe, Frist, Gebühr, Pauschale, Zinsen und PDF (im [Dokumentenspeicher](architektur.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`) | nur anhängen, Audit mit SHA-256 statt PDF |
 | `invoice_lines` | Positionen einer Rechnung: Bezeichnung, optionaler mehrzeiliger Text, Artikelnummer, Einzelpreis wie eingegeben, Positionsrabatt wie eingegeben, Zeilennetto nach Rabatt, Kennzeichen Arbeits-, Maschinen- und Fahrtkosten mit Anteil in Prozent oder als Betrag, Gliederung, abgerechneter Lieferschein (`delivery_note_id`) | gesperrt mit der Rechnung, Audit |
 | `invoice_taxes` | Netto und Umsatzsteuer je Steuersatz, beim Speichern des Entwurfs berechnet, bei einer Korrektur beim Festschreiben noch einmal aus dem Gesamtstand, beim Storno die negierten Werte des stornierten Belegs | gesperrt mit der Rechnung, Audit |

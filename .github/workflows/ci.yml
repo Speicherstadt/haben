@@ -873,6 +873,8 @@ jobs:
           test "$(docker compose exec -T db psql -U haben -d haben -Atc 'SELECT x FROM t')" = vorher
           docker compose run --rm --no-deps -T --entrypoint sh restore -c \
             'test "$(cat /belege/ab/cd)" = beleg && test "$(stat -c %u:%g /belege/ab/cd)" = 1000:1000'
+      - name: Prüfwerte älterer Stände vergleichen
+        run: bash tests/backup-pruefwert.sh
       - if: failure()
         run: docker compose logs
 

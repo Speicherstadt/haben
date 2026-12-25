@@ -50,6 +50,7 @@ export {
   accountSettingsSchema,
   createAccount,
   createProviderAccount,
+  hatSteuerkonto,
   providerKontoAnlegen,
   listAccounts,
   ownAccounts,
@@ -74,6 +75,7 @@ export { addAllocationFile, allocationFile } from "./allocation-files.ts";
 export { allocationNotes, noteSchema, saveAllocationNote } from "./allocation-notes.ts";
 export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
 export { transactionDetail } from "./transaction-detail.ts";
+export { umsaetzeMitStand, umsatzMitStand, type UmsatzMitStand } from "./umsatz-stand.ts";
 export { openItems } from "./offene-posten.ts";
 export { eingangZurRechnungOffen } from "./eingang-zur-rechnung.ts";
 export { learnedDirectSuggestions } from "./learned-suggestions.ts";

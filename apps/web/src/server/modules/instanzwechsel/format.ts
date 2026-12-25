@@ -83,6 +83,9 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 44: Monatliche Zähler für Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine (#3632). Ältere Dateien starten sie ausgeschaltet.
 // 45: Prozentsatz der Steuer-Rücklage in den persönlichen Angaben (#1629). Eine ältere Datei hat keinen; die Firma bekommt
 // keinen (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
-// 46: Arbeitsanteil am Artikel (arbeitsanteilProzent, arbeitsanteilBetrag, #3620). Eine ältere Datei hat keinen; mit
+// 46: Notizen am Kontakt (contactNotes, #2378). Eine ältere Datei hat keine; ihre Kontakte kommen ohne an.
+// 47: Rand links und rechts neben dem Briefpapier am Markenprofil (#665). Eine ältere Datei hat keine; ihre Profile behalten die
+// üblichen Ränder (designWithDefaults in packages/core).
+// 48: Arbeitsanteil am Artikel (arbeitsanteilProzent, arbeitsanteilBetrag, #3620). Eine ältere Datei hat keinen; mit
 // Kennzeichen zählt der ganze Artikel wie bisher (artikelUebernehmen in stammdaten/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 46;
+export const SETTINGS_EXPORT_VERSION = 48;

@@ -105,8 +105,9 @@ export {
 } from "./invoice-tax.ts";
 export { gemeldeterZeitraum, leistungsmonatHinweis, zeitraumLabel } from "./leistungsmonat.ts";
 export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";
-export { lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
+export { istNachgebucht, lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
 export { advancePayments } from "./advance-payments.ts";
+export { gebuchteSteueranteile, hatVerrechnung } from "./advance-vat-gebucht.ts";
 export { advanceVatPlans } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
@@ -204,10 +205,18 @@ export {
   type ImportedRecurring,
   patchPausedRecurring,
   RecurringConflict,
+  RecurringError,
   type RecurringInvoice,
   runDueRecurring,
   updateRecurring,
 } from "./recurring.ts";
+export {
+  addNextInvoiceAttachment,
+  addRecurringAttachment,
+  listRecurringAttachments,
+  loadRecurringAttachment,
+  removeRecurringAttachment,
+} from "./recurring-attachments.ts";
 export { recurringPreview, type RecurringPreviewInput, recurringPreviewSchema } from "./recurring-preview.ts";
 export { recurringInputSchema, recurringPatchSchema } from "./recurring-schema.ts";
 export { lastFinalizedByCircle, startRunning, type NumberKind } from "./number-counter.ts";

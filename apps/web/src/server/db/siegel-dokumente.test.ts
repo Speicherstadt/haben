@@ -72,7 +72,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     // Format 5 mit Abtretungsangaben (0542, #1966), Format 6 mit Textzeilen (0571, #1210),
     // Format 7 mit dem Markenprofil des Entwurfs (0574, #245), Format 8 mit dem Zähler der externen Referenz (0591, #1315),
     // Format 9 mit der Belegart (0603, #3744);
-    // Format 11 mit dem Arbeitsanteil (0613, #3620);
+    // Format 11 mit dem Arbeitsanteil (0617, #3620);
     // documents Format 2 mit dem Merker abrechnung (0497, #3080), Format 3 mit abgelegt_am/abgelegt_grund (0519, #3298),
     // Format 4 mit document_splits.vorsteuer_anteil (0541, #484), Format 5 mit paid_at (0554, #3625),
     // Format 6 mit extraction_attempt/extraction_retry_at (0556, #3627),
@@ -80,7 +80,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     // asset_depreciations und leased_vehicle_years Format 2 mit haben_wirtschaftsjahr (0491, #2880);
     // vat_returns Format 2 mit Kz 64 (0495, #3144), Format 3 mit Kz 87 (0535, #3407);
     // quotes Format 2 mit revision/replaces_quote_id (0543, #1570), Format 3 mit Textzeilen (0571, #1210),
-    // Format 4 mit dem Markenprofil des Entwurfs (0574, #245), Format 5 mit dem Arbeitsanteil (0613, #3620)
+    // Format 4 mit dem Markenprofil des Entwurfs (0574, #245), Format 5 mit dem Arbeitsanteil (0617, #3620)
     expect(arten.filter((a) => a.format !== 1)).toEqual([
       { table_name: "asset_depreciations", format: 2 },
       { table_name: "assets", format: 2 },
