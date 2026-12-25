@@ -126,11 +126,11 @@ Die Konten für die Abführung an andere Länder (1729 und 1754 bzw. 3799 und 38
 
 ### Saldenvortrag im übernommenen Journal
 
-Steht eine offene Rechnung aus dem Vorjahr im übernommenen Journal als Saldenvortrag (Konten 9000 bis 9009), fehlt dort der Erlös bzw. Aufwand. Besser übernimmst du [ihre ursprüngliche Buchung](belegimport.md#zahlungen-journal-und-eür). Nennt die Zahlung den Vortrag in `settles`, zählt Haben sie im Jahr des Zuflusses ([§ 11 Abs. 1 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)), soweit seine Buchung die Rechnung erkennen lässt:
+Steht eine offene Rechnung aus dem Vorjahr im übernommenen Journal als Saldenvortrag (Konten 9000 bis 9009), fehlt dort der Erlös bzw. Aufwand. Bei EÜR übernimmst du besser [ihre ursprüngliche Buchung](belegimport.md#zahlungen-journal-und-eür). Nennt die Zahlung den Vortrag in `settles`, zählt Haben sie im Jahr des Zuflusses ([§ 11 Abs. 1 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)), soweit seine Buchung die Rechnung erkennen lässt:
 
 | Vortrag | Zahlung in der EÜR |
 | --- | --- |
-| Forderung netto an 9000 und in derselben Buchung die Umsatzsteuer, 19 % oder 7 % des Nettobetrags | netto in Zeile 15, Umsatzsteuer in Zeile 17 |
+| Forderung netto an 9000 und in derselben Buchung die Umsatzsteuer, 19 % oder 7 % des Nettobetrags; durchlaufende Posten (SKR03 1590, SKR04 1370) daneben stören nicht | netto in Zeile 15, Umsatzsteuer in Zeile 17 |
 | Jede andere Forderung, etwa brutto oder ohne Umsatzsteuer (auch bei Kleinunternehmern), mit der Steuer in einer eigenen Buchung, mit mehreren oder anderen Steuersätzen oder steuerfreiem Teil | zählt nicht, mit Hinweis |
 | Verbindlichkeit | zählt nicht, mit Hinweis |
 
