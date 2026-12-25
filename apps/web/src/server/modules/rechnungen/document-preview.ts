@@ -174,8 +174,10 @@ export function withDesign(letterhead: Letterhead, design: Input["design"]): Let
   return { ...letterhead, ...(accent ? { accent } : {}), options: { ...DEFAULT_OPTIONS, ...letterhead.options, ...eigeneFarbe, ...options } };
 }
 
-async function previewBuyer(contactId: string | null, contactPersonId: string | null): Promise<Buyer> {
-  const found = contactId ? await getContact(contactId) : null;
+async function previewBuyer(contactId: string | null, contactPersonId: string | null, nurKunden: boolean): Promise<Buyer> {
+  const stored = contactId ? await getContact(contactId) : null;
+  // „vertrieb“ (#607) sieht von den Kontakten nur Kunden
+  const found = nurKunden && !stored?.contact.isCustomer ? null : stored;
   // Die Vorschau zeigt „z. Hd.“ wie das spätere PDF: nur eine Person dieses Kunden, sonst keine Zeile
   const person =
     found && (await contactPersonProblem(db, found.contact.id, contactPersonId, contactPersonId)) === null
@@ -297,11 +299,11 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
 }
 
 /** Das Blatt als SVG samt Text für Screenreader; statt des GiroCodes ein Platzhalter, damit niemand eine Vorschau bezahlt */
-export async function documentPreview(input: Input): Promise<DocumentPreview> {
+export async function documentPreview(input: Input, { vertrieb = false } = {}): Promise<DocumentPreview> {
   const [company, stored, buyer] = await Promise.all([
     loadCompany(),
     loadLetterhead(db, input.letterheadProfileId),
-    previewBuyer(input.contactId, input.contactPersonId),
+    previewBuyer(input.contactId, input.contactPersonId, vertrieb),
   ]);
   const letterhead = withDesign(stored, input.design);
   const directDebit = input.dueDate
@@ -317,6 +319,7 @@ export async function documentPreview(input: Input): Promise<DocumentPreview> {
         },
         company,
         db,
+        { ibanGekuerzt: vertrieb },
       )
     : undefined;
   const seller = await draftSeller(db, company, {

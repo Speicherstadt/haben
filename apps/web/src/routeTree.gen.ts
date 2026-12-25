@@ -33,6 +33,7 @@ import { Route as AppPauschalenRouteImport } from './routes/_app/pauschalen'
 import { Route as AppSteuerberatungRouteImport } from './routes/_app/steuerberatung'
 import { Route as AppSvMeldeportalRouteImport } from './routes/_app/sv-meldeportal'
 import { Route as AppUeberweisungenRouteImport } from './routes/_app/ueberweisungen'
+import { Route as AppZugangRouteImport } from './routes/_app/zugang'
 import { Route as ApiBelegvorlagenRouteImport } from './routes/api/belegvorlagen'
 import { Route as ApiBriefpapierRouteImport } from './routes/api/briefpapier'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
@@ -285,6 +286,11 @@ const AppSvMeldeportalRoute = AppSvMeldeportalRouteImport.update({
 const AppUeberweisungenRoute = AppUeberweisungenRouteImport.update({
   id: '/ueberweisungen',
   path: '/ueberweisungen',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppZugangRoute = AppZugangRouteImport.update({
+  id: '/zugang',
+  path: '/zugang',
   getParentRoute: () => AppRoute,
 } as any)
 const ApiBelegvorlagenRoute = ApiBelegvorlagenRouteImport.update({
@@ -1004,6 +1010,7 @@ export interface FileRoutesByFullPath {
   '/steuerberatung': typeof AppSteuerberatungRoute
   '/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/ueberweisungen': typeof AppUeberweisungenRoute
+  '/zugang': typeof AppZugangRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1160,6 +1167,7 @@ export interface FileRoutesByTo {
   '/steuerberatung': typeof AppSteuerberatungRoute
   '/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/ueberweisungen': typeof AppUeberweisungenRoute
+  '/zugang': typeof AppZugangRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1319,6 +1327,7 @@ export interface FileRoutesById {
   '/_app/steuerberatung': typeof AppSteuerberatungRoute
   '/_app/sv-meldeportal': typeof AppSvMeldeportalRoute
   '/_app/ueberweisungen': typeof AppUeberweisungenRoute
+  '/_app/zugang': typeof AppZugangRoute
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
@@ -1479,6 +1488,7 @@ export interface FileRouteTypes {
     | '/steuerberatung'
     | '/sv-meldeportal'
     | '/ueberweisungen'
+    | '/zugang'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -1635,6 +1645,7 @@ export interface FileRouteTypes {
     | '/steuerberatung'
     | '/sv-meldeportal'
     | '/ueberweisungen'
+    | '/zugang'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -1793,6 +1804,7 @@ export interface FileRouteTypes {
     | '/_app/steuerberatung'
     | '/_app/sv-meldeportal'
     | '/_app/ueberweisungen'
+    | '/_app/zugang'
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
@@ -2175,6 +2187,13 @@ declare module '@tanstack/react-router' {
       path: '/ueberweisungen'
       fullPath: '/ueberweisungen'
       preLoaderRoute: typeof AppUeberweisungenRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/zugang': {
+      id: '/_app/zugang'
+      path: '/zugang'
+      fullPath: '/zugang'
+      preLoaderRoute: typeof AppZugangRouteImport
       parentRoute: typeof AppRoute
     }
     '/api/belegvorlagen': {
@@ -3121,6 +3140,7 @@ interface AppRouteChildren {
   AppSteuerberatungRoute: typeof AppSteuerberatungRoute
   AppSvMeldeportalRoute: typeof AppSvMeldeportalRoute
   AppUeberweisungenRoute: typeof AppUeberweisungenRoute
+  AppZugangRoute: typeof AppZugangRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAbschlussJahrRoute: typeof AppAbschlussJahrRoute
   AppAngeboteIdRoute: typeof AppAngeboteIdRoute
@@ -3203,6 +3223,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSteuerberatungRoute: AppSteuerberatungRoute,
   AppSvMeldeportalRoute: AppSvMeldeportalRoute,
   AppUeberweisungenRoute: AppUeberweisungenRoute,
+  AppZugangRoute: AppZugangRoute,
   AppIndexRoute: AppIndexRoute,
   AppAbschlussJahrRoute: AppAbschlussJahrRoute,
   AppAngeboteIdRoute: AppAngeboteIdRoute,

@@ -77,7 +77,7 @@ export interface PaletteSection {
 }
 
 export function buildPageSection(pages: readonly SichtbareSeite[], query: string): PaletteSection | null {
-  const { hits } = searchOptions(pages, query, (p) => [p.label, p.group, p.settingsArea ? (p.keywords ?? "") : p.to], 5);
+  const { hits } = searchOptions(pages, query, (p) => [p.label, p.group, p.keywords ?? p.to], 5);
   if (hits.length === 0) return null;
   return {
     id: "seiten",
