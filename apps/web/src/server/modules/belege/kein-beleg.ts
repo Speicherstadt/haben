@@ -28,20 +28,21 @@ export async function keinBelegLautKi(id: string, auchLaufend = false): Promise<
 }
 
 /**
- * Detailseite: kein Beleg laut KI (wie `keinBelegLautKi`, ohne laufende Auslesung), erhaltene Gutschrift (#2584) und die
- * Rechnung zur Datei, auch eine stornierte (dann lässt sich das Ablegen zurücknehmen, #3543)
+ * Detailseite: kein Beleg laut KI (wie `keinBelegLautKi`, ohne laufende Auslesung), erhaltene Gutschrift (#2584), erkannte
+ * eigene Ausgangsrechnung (#4058) und die Rechnung zur Datei, auch eine stornierte (dann lässt sich das Ablegen zurücknehmen, #3543)
  */
-export async function belegErkennung(id: string): Promise<{ keinBeleg: boolean; gutschrift: boolean } & RechnungZurDatei> {
+export async function belegErkennung(id: string): Promise<{ keinBeleg: boolean; gutschrift: boolean; eigeneRechnung: boolean } & RechnungZurDatei> {
   const [zeile] = await db
     .select({
       keinBeleg: keinBelegSql(schema.documents),
       gutschrift: sql<boolean>`(${schema.documents.extraction} -> 'gutschrift') is not null`,
+      eigeneRechnung: sql<boolean>`(${schema.documents.extraction} -> 'eigeneRechnung') is not null`,
       sha256: schema.documents.sha256,
     })
     .from(schema.documents)
     .where(eq(schema.documents.id, id));
-  if (!zeile) return { keinBeleg: false, gutschrift: false, rechnungId: null, rechnungStorniert: false, rechnungDocumentType: null };
-  return { keinBeleg: zeile.keinBeleg, gutschrift: zeile.gutschrift, ...(await rechnungZurDatei(zeile.sha256)) };
+  if (!zeile) return { keinBeleg: false, gutschrift: false, eigeneRechnung: false, rechnungId: null, rechnungStorniert: false, rechnungDocumentType: null };
+  return { keinBeleg: zeile.keinBeleg, gutschrift: zeile.gutschrift, eigeneRechnung: zeile.eigeneRechnung, ...(await rechnungZurDatei(zeile.sha256)) };
 }
 
 /**

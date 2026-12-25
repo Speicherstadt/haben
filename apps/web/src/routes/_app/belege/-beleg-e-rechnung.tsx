@@ -31,13 +31,16 @@ type Eingaben = Pick<
 /**
  * Die Stufe des Hinweises zum Eingabestand. Keiner an gebuchten und abgelegten Belegen und an solchen aus einem
  * Dauerbeleg: Deren Datei ist der Vertrag, und eine E-Rechnung reicht einmal (BMF-Schreiben vom 15.10.2024, Rn. 44 bis 46).
+ * Keiner auch an der erkannten eigenen Ausgangsrechnung und der Gutschrift eines Kunden: Dort ist niemand der Lieferant.
  */
 export function eRechnungStufeAmBeleg(
   f: Eingaben,
-  data: Pick<Detail, "eRechnung" | "zustand" | "suppliers" | "belegLieferant" | "ausDauerbeleg">,
+  data: Pick<Detail, "eRechnung" | "zustand" | "suppliers" | "belegLieferant" | "ausDauerbeleg" | "gutschrift" | "eigeneRechnung">,
   inland: string = land.inland,
 ): ERechnungStufe | null {
-  if (inland !== "DE" || f.locked || data.eRechnung || data.ausDauerbeleg || data.zustand === "abgelegt" || data.zustand === "in_vorlage") return null;
+  const ausgang = data.gutschrift || data.eigeneRechnung;
+  if (inland !== "DE" || f.locked || ausgang || data.eRechnung || data.ausDauerbeleg || data.zustand === "abgelegt" || data.zustand === "in_vorlage")
+    return null;
   // Maßgeblich ist der Gesamtbetrag der Rechnung (Rn. 23), bei einer Abrechnung über einen Zeitraum nicht die Differenz
   const betrag = f.abrechnung ? f.abrechnung.kostensumme : f.belegBetrag;
   const kontakt = [...data.suppliers, data.belegLieferant].find((s) => s?.id === f.supplierContactId);

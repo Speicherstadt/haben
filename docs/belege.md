@@ -255,6 +255,10 @@ Speichern, Buchen, Vorsteuer und Voranmeldung ändern sich nicht. Darf der Liefe
 | darf 2027 noch Papier oder einfaches PDF schicken | an Belegen mit Datum bis 31.12.2027 |
 | Kleinunternehmer | an allen Belegen ([§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html)) |
 
+Weist ein als Kleinunternehmer vermerkter Lieferant später Umsatzsteuer aus, nimm den Vermerk heraus, sonst bleibt der Hinweis aus.
+
+An einer erkannten eigenen Ausgangsrechnung oder Gutschrift eines Kunden steht der Hinweis nicht.
+
 Ein Kleinunternehmer weist keine Umsatzsteuer aus; steht sie trotzdem auf seiner Rechnung, ist sie [keine Vorsteuer](#beträge). Frag ihn dann, ob er noch Kleinunternehmer ist.
 
 Sonst bitte ihn um eine E-Rechnung: Bezieht sie sich eindeutig auf die erste Rechnung, wirkt die Berichtigung zurück. Ohne sie kann der Abzug möglich bleiben, wenn sich die Voraussetzungen aus der vorhandenen Rechnung und weiteren Unterlagen sicher nachweisen lassen. Das Finanzamt beanstandet den Vorsteuerabzug auch nicht, wenn du nach dem, was du weißt, von der Übergangsregel ausgehen durftest ([Fragen und Antworten des BMF](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), Frage 12b). Stimm dich im Zweifel mit deiner Steuerberatung ab.
