@@ -366,6 +366,33 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     expect(await benannt(2026)).toEqual([]);
   }, 60_000);
 
+  it("Ist: Zahlt der Kunde erst 2026, steht dort die Zahlung und 2025 nichts mehr", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
+    await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
+    await verrechne(id, korrekturId, 5_350, "2025-10-06");
+    expect(await benannt(2025)).toEqual(AUSBUCHUNG);
+    await zahle(id, 124_350 - TEILZAHLUNG - SKONTO, "2026-01-08");
+    expect(await benannt(2025)).toEqual([]);
+    // Von den 980,00 € und 49,00 € stehen 458,75 € und 45,88 € schon in 2025
+    expect(await benannt(2026)).toEqual([
+      ["2026-01", "Zahlung 19", 96_026 - 45_875, 98_000 - 45_875],
+      ["2026-01", "Zahlung 7", 7_096 - 4_588, 4_900 - 4_588],
+    ]);
+  }, 60_000);
+
+  it("Ist: Fehlt nur dem Skonto der neue Satz einer verrechneten Korrektur, nennt der Abgleich das Skonto", async () => {
+    await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
+    const id = await rechnung();
+    await verrechne(id, await korrektur(id));
+    // 2 % von 1.297,00 €; richtig sind 20,00 € zu 19 % und 2,00 € zu 7 %
+    await alteAusbuchung(id, [{ rate: 1900, base: 2_180, tax: 414 }]);
+    expect(await benannt(2026)).toEqual([
+      ["2026-10", "Ausbuchung 19", 2_180, 2_000],
+      ["2026-10", "Ausbuchung 7", 0, 200],
+    ]);
+  }, 60_000);
+
   it("Soll: Fehlt auch der neue Satz einer verrechneten Korrektur, nennt der Abgleich die Rechnung nur einmal", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
     const id = await rechnung();
