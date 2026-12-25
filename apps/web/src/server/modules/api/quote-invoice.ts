@@ -6,7 +6,7 @@ import { fail, notFound, validate, type ApiRequest, type ApiResult } from "./htt
 import { respondCreated, respondToReference } from "./invoices.ts";
 import { repeatWhenCancelled } from "./reference-answer.ts";
 import type { ApiRoute } from "./routes.ts";
-import { lineInputSchema, requestSchemas } from "./schemas.ts";
+import { lineInputSchema, mitCustomFields, requestSchemas } from "./schemas.ts";
 
 /*
  * Rechnungsentwurf aus einem Angebot über die REST-API (#2432): derselbe Weg wie „Rechnung aus Angebot“ in Haben
@@ -23,6 +23,7 @@ const quoteInvoiceCreateSchema = z
     lines: z
       .array(lineInputSchema)
       .max(200)
+      .transform(mitCustomFields)
       .optional()
       .describe("Zusatzzeilen nach den Positionen des Angebots; ein Gesamtrabatt des Angebots gilt auch für sie"),
     lineDetails: z

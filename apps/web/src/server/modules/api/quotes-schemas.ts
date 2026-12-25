@@ -26,7 +26,9 @@ const quoteFields = quoteDraftSchema.shape;
 
 // ── Eingaben ──────────────────────────────────────────────────────────────────
 
+// Pflichtfelder des Artikels verlangt erst die Rechnung (#1142)
 const quoteLineInputSchema = lineInputSchema
+  .omit({ customFields: true })
   .extend({
     kind: quoteFields.lines.element.shape.kind.describe(
       "optional = optionale Position, alternative = Alternative zur Hauptposition direkt darüber; beide zählen nicht zur Summe. Fehlt = normale Position",

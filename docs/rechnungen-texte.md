@@ -34,6 +34,18 @@ Wechselst du im Entwurf den Kunden, behalten eingefügte Positionen ihren Rabatt
 
 Wiederkehrende Rechnungen haben keinen Positionsrabatt. Gilt für den Kunden ein Rabatt, steht in der Vorlage der volle Einzelpreis, und ein Hinweis unter der Position nennt den Rabatt und den Einzelpreis danach. Soll er gelten, trag diesen Preis ein.
 
+### Pflichtfelder
+
+Braucht jede Rechnung über einen Artikel eine bestimmte Angabe, etwa die Seriennummer eines verkauften Geräts, legst du sie am Artikel fest: Trag eine **Artikelnummer** ein, wähle unter **Pflichtfelder** den Knopf **Pflichtfeld hinzufügen** und gib den Namen ein, z. B. `Seriennummer`. Je Artikel gehen bis zu 10.
+
+- Jede Rechnungsposition mit dieser Artikelnummer zeigt das Feld unter der Bezeichnung. Auf der Rechnung und in der E-Rechnung steht die Angabe als Zeile „Seriennummer: ABC123“ unter der Beschreibung.
+- Fehlt sie, speicherst du den Entwurf trotzdem, aber er lässt sich nicht festschreiben, auch nicht über die [REST-API](api.md#artikelkatalog).
+- Verkaufst du mehrere Geräte, leg je Gerät eine Position an (**⋯ → Duplizieren**) oder trag bei Menge 2 beide Nummern mit Komma ein. **Duplizieren** und **Kopieren** übernehmen die Angaben nicht.
+- Angebote, Auftragsbestätigungen und Lieferscheine fragen nicht danach. Steht dort schon eine Zeile „Seriennummer: ABC123“ in der Beschreibung, füllt sie das Feld der Rechnung daraus.
+- Die Vorlage einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen) mit **Sofort festschreiben** speicherst du nur mit allen Angaben. Kommt ein Pflichtfeld erst später an den Artikel, bleibt die nächste Rechnung als Entwurf stehen, und die Vorlage nennt den Grund.
+
+Der Name steht auch auf englischen Belegen so, wie du ihn eingibst. Haben mehrere Artikel dieselbe Nummer, zählt der mit derselben Bezeichnung. Archivierte Artikel verlangen nichts.
+
 ## Eigene Einheiten
 
 Unter **Einstellungen › Stammdaten › Einheiten** legst du weitere Einheiten an, etwa `UE` für eine Unterrichtseinheit oder `m²`, `lfm` und `kg`. Sie stehen dann in Artikeln, Rechnungen, Angeboten und Serienrechnungen zur Wahl.

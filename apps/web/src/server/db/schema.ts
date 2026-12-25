@@ -2926,6 +2926,8 @@ export const articles = pgTable(
     priceIncludesTax: boolean("price_includes_tax").notNull().default(false),
     /** Vorgabe für die Position: Arbeits-, Maschinen- und Fahrtkosten nach § 35a EStG (#712) */
     arbeitskosten: boolean("arbeitskosten").notNull().default(false),
+    /** Namen der Pflichtfelder (#1142), etwa „Seriennummer“; ihre Werte stehen in der Beschreibung der Position (lib/pflichtfelder.ts) */
+    requiredFields: text("required_fields").array().notNull().default(sql`'{}'::text[]`),
     /** Interne Notiz, erscheint nicht auf Belegen */
     note: text("note").notNull().default(""),
     /** Herkunft aus dem sevDesk-Abruf (GET /Part); ein neuer Abruf legt den Artikel nicht noch einmal an */

@@ -21,6 +21,8 @@ export interface ArticleOption {
   discounts?: { contactId: string; discount: Discount }[];
   /** Vorgabe für die Position (§ 35a EStG, #712) */
   arbeitskosten: boolean;
+  /** Pflichtfelder jeder Rechnungsposition mit dem Artikel (#1142), etwa „Seriennummer“ */
+  requiredFields: string[];
 }
 
 const articleFields = (a: ArticleOption) => [a.description, a.number];

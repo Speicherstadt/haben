@@ -2,6 +2,7 @@ import {
   DISCOUNT_AMOUNT_MAX,
   INVOICE_DOCUMENT_TYPES,
   INVOICE_PAYMENT_METHODS,
+  LINE_DETAIL_MAX,
   PRICE_MODES,
   TAX_TREATMENT_KEYS,
   inBasisPoints,
@@ -10,6 +11,7 @@ import {
 } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
+import { mitPflichtwerten, PFLICHTFELD_WERT_MAX, PFLICHTFELDER_MAX, pflichtfeldNameFehler } from "../../../lib/pflichtfelder.ts";
 import { paymentsSchema } from "./zahlungen-schema.ts";
 import { draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
 
@@ -85,6 +87,21 @@ const draftFields = draftSchema.shape;
 // Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828), den zum Lieferschein nur die Oberfläche (#3546)
 const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, deliveryNoteId: true, kost1Id: true, kost2Id: true }).shape;
 
+/** Werte zu den Pflichtfeldern des Artikels (#1142) als Name → Wert; mitCustomFields setzt sie in die Beschreibung */
+const customFieldsSchema = z
+  .record(
+    z.string().superRefine((name, ctx) => {
+      const message = pflichtfeldNameFehler(name, []);
+      if (message) ctx.addIssue({ code: "custom", message });
+    }),
+    z
+      .string()
+      .trim()
+      .max(PFLICHTFELD_WERT_MAX)
+      .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, "Der Wert muss in einer Zeile stehen."),
+  )
+  .refine((felder) => Object.keys(felder).length <= PFLICHTFELDER_MAX, `Höchstens ${PFLICHTFELDER_MAX} Felder`);
+
 export const lineInputSchema = z
   .object({
     ...lineFields,
@@ -96,7 +113,14 @@ export const lineInputSchema = z
     unitPrice: lineFields.unitPrice.check(z.describe("Einzelpreis in Cent, netto oder brutto je nach priceMode")),
     taxRate: lineFields.taxRate.check(z.describe("Steuersatz in Basispunkten: 1900 = 19 %, 700 = 7 %, 0")),
     detail: lineFields.detail.describe("Mehrzeiliger Text unter der Bezeichnung (BT-154)"),
-    itemNumber: lineFields.itemNumber.describe("Artikelnummer des Verkäufers (BT-155); leer = keine"),
+    itemNumber: lineFields.itemNumber.describe(
+      "Artikelnummer des Verkäufers (BT-155); leer = keine. Hat der Katalogartikel mit dieser Nummer Pflichtfelder (requiredFields), braucht die Position ihre Werte zum Festschreiben",
+    ),
+    customFields: customFieldsSchema
+      .optional()
+      .describe(
+        'Werte zu den Pflichtfeldern des Artikels, Name → Wert, etwa { "Seriennummer": "ABC123" }. Haben schreibt sie als Zeilen „Name: Wert“ ans Ende von detail und ersetzt dort eine Zeile mit demselben Namen; lesen lassen sie sich in detail',
+      ),
     arbeitskosten: lineFields.arbeitskosten.describe(
       "Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); ihr Anteil steht dann unter den Summen und im XML. Fehlt = nein",
     ),
@@ -109,6 +133,19 @@ export const lineInputSchema = z
   })
   .strict()
   .register(requestSchemas, { id: "InvoiceLineInput" });
+
+type LineInput = z.output<typeof lineInputSchema>;
+
+/** Positionen mit den Werten aus customFields in der Beschreibung; der Entwurf kennt sie nur dort (lib/pflichtfelder.ts) */
+export function mitCustomFields(lines: LineInput[], ctx: z.RefinementCtx): Omit<LineInput, "customFields">[] {
+  return lines.map(({ customFields = {}, ...line }, i) => {
+    const detail = mitPflichtwerten(line.detail, Object.keys(customFields), Object.values(customFields));
+    if (detail.length > LINE_DETAIL_MAX) {
+      ctx.addIssue({ code: "custom", message: `Beschreibung mit den Feldern höchstens ${LINE_DETAIL_MAX} Zeichen`, path: [i, "customFields"] });
+    }
+    return { ...line, detail };
+  });
+}
 
 const DISCOUNT_PERCENT = "Prozent in Basispunkten: 1000 = 10 %";
 const DISCOUNT_AMOUNT = "Betrag in Cent der Rechnungswährung, netto oder brutto je nach priceMode";
@@ -185,7 +222,7 @@ const draftApiFields = {
       "Nur bei schluss: IDs der festgeschriebenen Abschlagsrechnungen, die abgezogen werden; die Abzüge je Steuersatz setzt Haben. [] = noch keine, zum Festschreiben braucht es mindestens eine. Fehlt das Feld, bleiben beim Ändern die Abzüge stehen; hat der Kunde offene Abschläge und wird der Entwurf damit erst zur Schlussrechnung, kommt 422 mit ihren IDs",
     ),
   discount: discountInputSchema.nullable().describe("Gesamtrabatt auf die Summe der Positionen, höchstens so hoch wie sie, sonst 422; null = keiner"),
-  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200),
+  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200).transform(mitCustomFields),
 };
 
 const referenceFields = {

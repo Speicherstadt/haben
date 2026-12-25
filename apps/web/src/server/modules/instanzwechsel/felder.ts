@@ -203,6 +203,7 @@ export const FELDER = {
       "taxRate",
       "priceIncludesTax",
       "arbeitskosten",
+      "requiredFields",
       "note",
       "sevdeskId",
       "lexofficeId",

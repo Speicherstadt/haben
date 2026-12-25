@@ -157,7 +157,7 @@ describe("Artikeltexte nach der Sprache des Belegs (#2150)", () => {
 });
 
 describe("Sprache wechseln: Positionen aus dem Katalog nehmen die Texte der neuen Sprache (#2150)", () => {
-  const artikel = { number: "B-01", description: "Beratung", detail: "Konzeption", descriptionEn: "Consulting", detailEn: "Concept" };
+  const artikel = { number: "B-01", description: "Beratung", detail: "Konzeption", descriptionEn: "Consulting", detailEn: "Concept", requiredFields: [] };
   const position = (patch: Partial<ReturnType<typeof emptyLine>>) => zeile({ itemNumber: "B-01", description: "Beratung", detail: "Konzeption", ...patch });
 
   it("tauscht unveränderte Positionen hin und zurück, Menge und Preis bleiben", () => {

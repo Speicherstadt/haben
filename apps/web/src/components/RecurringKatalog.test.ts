@@ -73,6 +73,7 @@ const artikel: ArticleOption = {
   taxRate: 1900,
   priceIncludesTax: false,
   arbeitskosten: true,
+  requiredFields: [],
   discounts: [{ contactId: KUNDE, discount: { kind: "prozent", value: 1000 } }],
 };
 const kunde = { id: KUNDE, name: "Nordwerk GmbH", ort: "Hamburg", nummer: null, ustId: "", isCustomer: true, isSupplier: false, lastUsed: null };

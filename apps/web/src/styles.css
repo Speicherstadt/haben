@@ -1921,6 +1921,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-row .line-title.with-kind > .line-unter-name { grid-column: -3 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-unter-name { grid-column: -2 / -1; }
 .line-row .line-title > .line-unter-name:empty { display: none; }
+/* Pflichtfelder des Artikels (#1142) über der Beschreibung, nebeneinander, solange jedes Platz für eine Seriennummer hat */
+.line-pflichtfelder { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; align-items: start; }
 .line-unter-name > .line-add { margin-left: -8px; }
 .line-number { align-self: center; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Kopfzeile einer Gruppe (#2259): Griff, Nummer und Überschrift in einer Reihe; die Zwischensumme als letzte Zeile der Gruppe */

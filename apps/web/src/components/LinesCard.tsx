@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { insertCatalogLine, lineWithArticle, newLineKey, positionsSchluessel, updateEditorLine } from "../lib/editor-lines.ts";
 import { type ArticleOption, CatalogCombobox } from "./ArticleCombobox.tsx";
-import { duplizierePosition } from "../lib/positionszeilen.ts";
+import { duplizierePositionOhneWerte } from "../lib/pflichtfelder-editor.ts";
 import { ohneRabatt, rabattNichtUebernommen } from "../lib/serien-artikel.ts";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText } from "./BelegText.tsx";
@@ -61,6 +61,8 @@ type LinesCardProps = {
   /** Unter „Preis ausblenden“, wo eine Rechnung entsteht */
   preisHinweis?: string;
   duplizieren?: boolean;
+  /** Pflichtfelder der Artikel abfragen (#1142), wo aus den Positionen eine Rechnung entsteht */
+  pflichtfelder?: boolean;
   /** Name der letzten Summe, etwa „Gesamtbetrag“ */
   summe: string;
 };
@@ -162,13 +164,14 @@ export function LinesCard(props: LinesCardProps) {
               units={props.units}
               arbeitskosten={props.arbeitskosten}
               preisHinweis={props.preisHinweis}
+              pflichtfeldFehler={props.pflichtfelder ? props.error : undefined}
               aktionen={{
                 update: (patch) => updateLine(line.key, patch),
                 remove: lines.length > 1 ? () => setLines((prev) => prev.filter((l) => l.key !== line.key)) : null,
                 duplicateActions: props.duplizieren
                   ? duplizierenAktionen(lines.length, () => {
                       const key = newLineKey();
-                      setLines((prev) => duplizierePosition(prev, line.key, key));
+                      setLines((prev) => duplizierePositionOhneWerte(prev, line.key, key, props.catalog.articles));
                     })
                   : [],
               }}

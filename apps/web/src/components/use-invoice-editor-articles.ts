@@ -1,6 +1,7 @@
 import { parseEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { emptyLine, insertCatalogLine, lineWithArticle, type LineState, type ParsedLine } from "../lib/editor-lines.ts";
+import { artikelAusPosition } from "../lib/pflichtfelder-editor.ts";
 import { saveArticle } from "../server/functions/articles.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { InvoiceEditorFigures } from "./use-invoice-editor-figures.ts";
@@ -27,7 +28,7 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
       lineKey: line.key,
       prefill: {
         description,
-        detail: line.detail,
+        ...artikelAusPosition(line, editor.articles),
         number: line.itemNumber,
         unit: line.unit,
         taxRate: fixedRate === null ? line.taxRate : 1900,
@@ -47,7 +48,7 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
           article: {
             number: p.itemNumber,
             description: p.description,
-            detail: p.detail,
+            ...artikelAusPosition(p, editor.articles),
             unit: p.unit,
             unitPrice: p.unitPrice,
             taxRate: p.taxRate,

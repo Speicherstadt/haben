@@ -460,7 +460,16 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     expect(kontakte.kontakte.map(({ id }) => id)).toEqual([contactId]);
     const artikel = (await ok(t, "artikel", { suche: "wartung" })) as unknown as { artikel: unknown[] };
     expect(artikel.artikel).toEqual([
-      { artikelnummer: "W-1", bezeichnung: "Wartungspauschale", beschreibung: null, einheit: "Psch.", einzelpreis: 120.5, preise: "netto", steuersatz: 19 },
+      {
+        artikelnummer: "W-1",
+        bezeichnung: "Wartungspauschale",
+        beschreibung: null,
+        einheit: "Psch.",
+        einzelpreis: 120.5,
+        preise: "netto",
+        steuersatz: 19,
+        pflichtfelder: [],
+      },
     ]);
     expect(JSON.stringify(artikel)).not.toContain("Einkauf");
     await stammdaten.createArticle(actor, {
