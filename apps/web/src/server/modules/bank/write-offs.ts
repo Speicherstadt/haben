@@ -14,6 +14,7 @@ import {
   invoiceWriteOffPosting,
   WRITE_OFF_KINDS,
   invoiceOpen,
+  mitAllenSaetzen,
   type PostingLine,
   type TaxShare,
   inCents,
@@ -31,7 +32,7 @@ import {
   invoicePostingMode,
   lockInvoice,
   paymentsReportVat,
-  rechnungKost1,
+  ausbuchungKost1,
   unbilledAdvanceRequest,
   zeilenZurRechnung,
 } from "../rechnungen/index.ts";
@@ -206,18 +207,19 @@ async function rechnungAusbuchen(
     throw new Error(`Vorgegebene Steueranteile ergeben nicht den ausgebuchten Betrag von Rechnung ${invoice.number}.`);
   }
   const versteuerung = await invoicePostingMode(invoice, tx);
-  // Bei Ist meldet nur eine Zahlung den Unterschied früherer Zahlungen zum Rest nach einer Verrechnung: Ein Teil lässt ihn für
-  // die nächste übrig, erst die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“. Bei Soll meldet ihn niemand nach.
+  // Bei Ist meldet nur eine Zahlung den Unterschied früherer Zahlungen zum Rest nach einer Korrektur, verrechnet oder offen
+  // (#3906): Ein Teil lässt ihn für die nächste übrig, erst die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“.
+  // Bei Soll meldet ihn niemand nach.
   const nurEigenerAnteil = amount !== rest || !(await paymentsReportVat(invoice, tx));
-  const basis = vorgegebeneAnteile ? totals : await restNachKorrekturen(tx, invoice.id, totals, korrekturen);
-  const anteile = (eigener: boolean) => invoiceTaxSharesWithRecorded(tx, invoice.id, basis, amount, eigener);
+  const nachKorrekturen = vorgegebeneAnteile ? totals : await restNachKorrekturen(tx, invoice.id, totals, korrekturen);
+  const anteile = (eigener: boolean) => invoiceTaxSharesWithRecorded(tx, invoice.id, totals, amount, { nachKorrekturen, nurEigenerAnteil: eigener });
   const mitRest = await anteile(nurEigenerAnteil);
   // Stellte eine Korrektur die ganze Rechnung auf einen neuen Satz um, trägt eine Zahlung von vor #3862 gar keinen Anteil. Der
   // Unterschied ist dann ihr ganzer Betrag; den kann nur eine Zahlung nachholen, die Ausbuchung ginge nicht auf.
   const gehtAuf = mitRest.shares.reduce((sum, s) => sum + s.base + s.tax, 0) === amount;
   const { shares: berechnet, recorded } = gehtAuf || vorgegebeneAnteile ? mitRest : await anteile(true);
-  const taxShares = vorgegebeneAnteile ?? berechnet;
-  const kost1 = await rechnungKost1(tx, invoice.id, recorded, taxShares);
+  const taxShares = vorgegebeneAnteile ?? (korrekturen.length > 0 ? mitAllenSaetzen(totals, berechnet) : berechnet);
+  const kost1 = await ausbuchungKost1(tx, invoice.id, recorded, taxShares, !nurEigenerAnteil);
   const lines = await zeilenZurRechnung(
     tx,
     invoice,
