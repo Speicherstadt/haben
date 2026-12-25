@@ -183,6 +183,9 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Inhaber (Postgres)", () => {
     const seins = await mcp.createMcpToken({ name: "Auswertung", days: 30 }, new Date(), max.id);
     const ihres = await mcp.createMcpToken({ name: "Archiv", days: 30 }, new Date(), erika.id);
     const abo = await kalender.createCalendarToken(max.id);
+    // Schon widerrufen: bekommt beim Sperren kein Ereignis mehr
+    const widerrufen = await mcp.createMcpToken({ name: "Alt", days: 30 }, new Date(), max.id);
+    await mcp.revokeMcpToken(max.id, widerrufen.id);
     const zugriff = async (token: string) =>
       (await mcp.authenticateMcp(new Request("http://localhost", { headers: { Authorization: `Bearer ${token}` } }))) !== null;
     expect([await zugriff(seins.token), await kalender.checkCalendarToken(abo)]).toEqual([true, true]);
@@ -239,12 +242,15 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Inhaber (Postgres)", () => {
     const buero = await einladen(erika, "Buero", "steuerberatung");
     const seine = await zugang.createInvitation(max.id, { label: "Hintertür", role: "inhaber" });
     const ihre = await zugang.createInvitation(erika.id, { label: "Petra", role: "inhaber" });
+    await einladen(max, "Buchhaltung", "steuerberatung");
     await zugang.createPasswordLink(max.id, kanzlei.id);
     await zugang.createPasswordLink(erika.id, buero.id);
 
     await beenden(aktion);
     const status = Object.fromEntries((await zugang.listInvitations()).map((i) => [i.id, i.status]));
     expect([status[seine.id], status[ihre.id]]).toEqual(["zurueckgezogen", "offen"]);
+    // Eine schon eingelöste bleibt, wie sie ist
+    expect(await sql`select revoked_at from invitations where label = 'Buchhaltung'`).toEqual([{ revoked_at: null }]);
     await expect(signUp("Fremd", { "x-haben-einladung": seine.token })).rejects.toThrow(/Einladung ist ungültig/);
     expect((await zugang.openPasswordLinks()).map((l) => l.userId)).toEqual([buero.id]);
   });

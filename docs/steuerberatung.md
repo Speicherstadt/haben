@@ -84,7 +84,7 @@ In der Liste der Zugänge steht bei jedem Konto die Rolle und die letzte Anmeldu
 
 Sperrst oder entfernst du einen Inhaber, gilt zusätzlich:
 
-- Es geht wie das Freigeben nur in den ersten fünf Minuten nach deiner Anmeldung. So reicht ein offen gelassener Browser nicht, um jemanden auszusperren.
+- Es geht wie das Freigeben nur in den ersten fünf Minuten nach deiner Anmeldung; danach meldest du dich neu an.
 - Die [API-Tokens](api.md) und das [Kalender-Abo](fristen.md), für die er verantwortlich ist, werden deaktiviert. Ein anderer Inhaber kann sie übernehmen und reaktivieren; Token und Link bleiben dann gleich, der frühere Inhaber kennt sie also noch. Scheidet er aus, widerruf sie besser und leg neue an. Freigeben allein reaktiviert nichts.
 - Seine offenen Einladungen und Links für ein neues Passwort gelten nicht mehr.
 - Steht seine Adresse unter **Einstellungen › E-Mail** als Empfänger der Erinnerungen, trag dort eine andere ein.

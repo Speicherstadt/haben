@@ -35,9 +35,9 @@ export async function withManagement<T>(actor: string, work: (tx: Tx) => Promise
 }
 
 /**
- * Einen Inhaber dazuholen, sperren, freigeben oder entfernen darf nur, wer sich gerade angemeldet hat. Sonst lüde sich eine
- * fremde offene Sitzung selbst als Inhaber ein und entfernte den eigentlichen. Die Rolle eines Kontos ändert sich nie
- * (Trigger user_role_fixed), deshalb reicht der Blick vor der Transaktion.
+ * Einen Inhaber dazuholen, sperren, freigeben oder entfernen darf nur, wer sich gerade angemeldet hat: Der Schritt gibt
+ * oder nimmt alle Rechte der Instanz. Die Rolle eines Kontos ändert sich nie (Trigger user_role_fixed), deshalb reicht der
+ * Blick vor der Transaktion.
  */
 export async function requireFreshForOwner(signedInAt: Date, affected: { role: string } | { userId: string }): Promise<void> {
   if (freshLogin(signedInAt)) return;

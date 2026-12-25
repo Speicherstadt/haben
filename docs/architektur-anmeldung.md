@@ -33,7 +33,7 @@ Jedes weitere Konto entsteht nur mit einer Einladung (`server/anmeldung.ts`):
     - Einen weiteren Inhaber gibt es nur mit einer eingelösten Inhaber-Einladung für seine E-Mail, deren Aussteller noch aktiver Inhaber ist; ohne Einladung entsteht nur der erste, auch bei zwei gleichzeitigen Einrichtungen.
     - Beide Prüfungen nehmen vor den Zeilensperren denselben Advisory Lock (`haben:inhaber`), zwei gleichzeitige Aufrufe laufen also nacheinander, und der zweite sieht das Ergebnis des ersten.
 - **In der App** nimmt `withManagement` (`server/modules/zugang/verwaltung.ts`) denselben Lock und prüft danach, dass der Handelnde noch aktiver Inhaber ist. Eine Anfrage, die vor der eigenen Sperre begonnen hat, verwaltet danach nichts mehr.
-- **Frische Anmeldung:** Einen Inhaber einladen, sperren, freigeben oder entfernen lässt `requireFreshForOwner` nur fünf Minuten ab dem Anlegen der Sitzung zu (`server/frische-anmeldung.ts`, dieselbe Regel wie beim Zulassen eines OAuth-Clients). Eine fremde offene Sitzung macht sich so nicht selbst zum Inhaber.
+- **Frische Anmeldung:** Einen Inhaber einladen, sperren, freigeben oder entfernen lässt `requireFreshForOwner` nur fünf Minuten ab dem Anlegen der Sitzung zu (`server/frische-anmeldung.ts`, dieselbe Regel wie beim Zulassen eines OAuth-Clients).
 - **Gesperrte Endpunkte:** Die Endpunkte `update-user` und `change-email` von Better Auth sind für alle gesperrt (404, `disabledPaths` aus `@speicherstadt/auth-baseline`): Name, Bild und E-Mail änderten sich dort ohne Audit-Akteur und an der Rollenprüfung vorbei.
 - **Passkey-Namen:** Den Namen eines Passkeys prüft der `before`-Hook vor `update-passkey` und `verify-registration`, dessen Body den gespeicherten Namen trägt (getrimmt, nicht leer, höchstens 60 Zeichen, `lib/passkey-name.ts`); fremde Passkeys lehnt Better Auth selbst ab. Vor `generate-register-options` setzt derselbe Hook die Query `name` auf die E-Mail der Sitzung: Better Auth gäbe sie sonst als WebAuthn-`userName` an den Authenticator, und im Schlüsselbund des Systems stünde der Name für Haben statt der E-Mail des Zugangs (Entscheidung von Thomas, #2301).
 
@@ -75,7 +75,7 @@ Das Zurücksetzen von Better Auth (`/request-password-reset`, `/reset-password`)
 2. Eine Transaktion sperrt die Zeile des Kontos und prüft den Link erneut (offen, nicht abgelaufen, kein Inhaber, nicht gesperrt).
 3. Sie löst ihn ein, setzt den Hash, leert `password_login_disabled_at`, löscht alle Sitzungen und schreibt `password_changes`; Akteur ist das Konto selbst.
 
-Passkeys und Authenticator bleiben. Erzeugen und Zurückziehen sperren dieselbe Zeile, deshalb laufen alle drei nacheinander.
+Passkeys und Authenticator bleiben. Erzeugen und Zurückziehen sperren dieselbe Zeile, deshalb laufen alle drei nacheinander. Wird der Inhaber gesperrt oder entfernt, der den Link erzeugt hat, ist nur der Link gesperrt; das Einlösen prüft ihn deshalb beim Schreiben noch einmal.
 
 Der Pfad zweigt in `handleAuthRequest` vor dem Handler von Better Auth ab, dessen Begrenzung der Anfragen greift dort also nicht. Das reicht, weil
 
@@ -229,7 +229,7 @@ Token-Verantwortung ist von der interaktiven Sitzungsfrist getrennt:
 
 Der Offline-Rückweg verwendet den exklusiven Anwendungs-Lock und einen eng begrenzten Datenbankpfad für die lokale Inhaberrolle. Gewöhnliche Rollenänderungen bleiben gesperrt. Konto-ID und SSO-Zuordnungen bleiben erhalten; fehlende lokale Credentials entstehen ausschließlich durch ausdrückliche Betreiberaktion.
 
-Token-Verwaltung wird ohne Geheimnisse in `token_events`, die lokale Vorbereitung in `local_owner_recoveries` auditiert. Jeder Schritt im Leben eines API-Tokens und des Kalender-Abos schreibt in `token_events` über `withActor` ein Ereignis mit dem auslösenden Konto: `angelegt`, `widerrufen`, `deaktiviert` (Akteur `system:oidc`, beim Sperren oder Entfernen der handelnde Inhaber) und `reaktiviert`. Ein API-Token, das auch unbezahlte Entwürfe festschreibt, bekommt beim Anlegen zusätzlich `unbezahlt-freigegeben`; die Freigabe endet mit dem Widerruf. Ein Widerruf ändert nur ein noch nicht widerrufenes Token und schreibt deshalb höchstens ein Ereignis.
+Token-Verwaltung wird ohne Geheimnisse in `token_events`, die lokale Vorbereitung in `local_owner_recoveries` auditiert. Jeder Schritt im Leben eines API-Tokens und des Kalender-Abos schreibt in `token_events` über `withActor` ein Ereignis mit dem auslösenden Konto: `angelegt`, `widerrufen`, `deaktiviert` (Akteur `system:oidc`, beim Sperren oder Entfernen der handelnde Inhaber, mit `--weitere-sperren` `system:local-owner-recovery`) und `reaktiviert`. Ein API-Token, das auch unbezahlte Entwürfe festschreibt, bekommt beim Anlegen zusätzlich `unbezahlt-freigegeben`; die Freigabe endet mit dem Widerruf. Ein Widerruf ändert nur ein noch nicht widerrufenes Token und schreibt deshalb höchstens ein Ereignis.
 
 ### Tabellen
 
