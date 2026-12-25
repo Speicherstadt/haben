@@ -7,9 +7,9 @@ const soll = (account: string, debit: number) => ({ account, debit, credit: 0 })
 const haben = (account: string, credit: number) => ({ account, debit: 0, credit });
 
 describe.each([
-  ["SKR03", "1760", "1767", "8410"],
-  ["SKR04", "3810", "3817", "4410"],
-] as const)("Vorgetragene Rechnung %s", (kr, nichtFaellig, euUst, erloesOhneZeile) => {
+  ["SKR03", "1760", "1767", { buchverlust: "8801", ohneZeile: "8410", vermietung: "2752" }],
+  ["SKR04", "3810", "3817", { buchverlust: "6885", ohneZeile: "4410", vermietung: "4862" }],
+] as const)("Vorgetragene Rechnung %s", (kr, nichtFaellig, euUst, erloes) => {
   const a = ACCOUNTS[kr];
 
   it.each([
@@ -75,18 +75,23 @@ describe.each([
 
   it.each([
     ["Verkauf einer Anlage", ASSET_ACCOUNTS[kr].verkauf.ust19],
+    ["Verkauf einer Anlage mit Buchverlust", erloes.buchverlust],
     ["Erlös als Kleinunternehmer", a.erloeseSonder.kleinunternehmer],
-    ["Erlöskonto ohne eigene Zeile der EÜR", erloesOhneZeile],
+    // Diese beiden haben keine eigene Zeile der EÜR und zählen nur bei GmbH und UG
+    ["Erlös zu 19 % auf dem Konto der Kanzlei", erloes.ohneZeile],
+    ["Vermietung zu 19 %", erloes.vermietung],
   ])("%s gegen den Saldenvortrag ist auch ein nachgebuchter Erlös", (_, konto) => {
     expect(erloesGegenVortrag(kr, [soll("9000", 11_900), haben(konto, 10_000), haben(a.ust[1900], 1_900)])).toBe(10_000);
     expect(erloesGegenVortrag(kr, [haben("9000", 11_900), soll(konto, 10_000), soll(a.ust[1900], 1_900)])).toBe(-10_000);
   });
 
-  it("Erlöse gegen den Saldenvortrag zählen mit Vorzeichen, andere Buchungen nicht", () => {
+  it("Erlöse gegen den Saldenvortrag zählen mit Vorzeichen, steuerfreie und andere Buchungen nicht", () => {
     const nachbuchung = [soll("9000", 11_900), haben(a.erloese[1900], 10_000), haben(a.ust[1900], 1_900)];
     expect(erloesGegenVortrag(kr, nachbuchung)).toBe(10_000);
     expect(erloesGegenVortrag(kr, [haben("9000", 11_900), soll(a.erloese[1900], 10_000), soll(a.ust[1900], 1_900)])).toBe(-10_000);
     expect(erloesGegenVortrag(kr, [soll(a.bank, 11_900), haben(a.erloese[1900], 10_000), haben(a.ust[1900], 1_900)])).toBe(0);
     expect(erloesGegenVortrag(kr, [soll(a.forderungen, 11_900), haben("9000", 10_000), haben(nichtFaellig, 1_900)])).toBe(0);
+    // Eine Rechnung, deren Vortrag Umsatzsteuer nennt, kann es nicht sein
+    expect(erloesGegenVortrag(kr, [soll("9000", 11_900), haben(a.erloeseSonder.steuerfrei, 11_900)])).toBe(0);
   });
 });

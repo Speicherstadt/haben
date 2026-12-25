@@ -1,8 +1,7 @@
 import { isSaldenvortrag } from "./datev-eroeffnung.ts";
 import type { EuerLineKey } from "./euer.ts";
-import { euerZuordnung } from "./journal-euer.ts";
+import { euerZuordnung, sonstigeNachKontoart, type EuerZuordnung } from "./journal-euer.ts";
 import type { JournalZeile } from "./journal-kennzahlen.ts";
-import { kontoart } from "./ledger.ts";
 import type { Cents } from "./money.ts";
 import { datumDeutsch } from "./period.ts";
 import { istForderungskonto, istOffenerPostenKonto } from "./personenkonten.ts";
@@ -56,12 +55,21 @@ export function vortragOhneRechnung(kr: Kontenrahmen, datum: string, buchung: re
       };
 }
 
+/** Steuerfreie Erlöse fehlen: Nennt der Vortrag einer Rechnung Umsatzsteuer, kann es nicht dieselbe sein */
+const ERLOESZEILEN: readonly EuerZuordnung[] = ["einnahmenSteuerpflichtig", "einnahmenKleinunternehmer", "anlagenabgang"];
+
+/** Konten ohne Zeile zählen nur bei GmbH und UG, sonst lehnt der Import sie ab. Als Habensaldo, damit eine Gegenbuchung aufhebt. */
+function istErloes(kr: Kontenrahmen, account: string): boolean {
+  const zeile = euerZuordnung(kr, account);
+  return zeile ? ERLOESZEILEN.includes(zeile) : sonstigeNachKontoart(kr, account, -1) === "sonstigeEinnahmen";
+}
+
 /**
- * Erlöse, die eine Buchung gegen den Saldenvortrag bucht, gleich in welcher Zeile der EÜR sie zählen. So wird eine
- * vorgetragene Rechnung von Hand nachgebucht, damit ihr Erlös zählt; Erfolgssummen mitten im Jahr sehen genauso aus.
+ * Erlöse, die eine Buchung gegen den Saldenvortrag bucht. So wird eine vorgetragene Rechnung von Hand nachgebucht, damit
+ * ihr Erlös zählt; Erfolgssummen mitten im Jahr sehen genauso aus.
  */
 export const erloesGegenVortrag = (kr: Kontenrahmen, buchung: readonly Betragszeile[]): Cents =>
-  buchung.some((z) => isSaldenvortrag(z.account)) ? habenSaldo(buchung.filter((z) => kontoart(kr, z.account) === "ertrag")) : 0;
+  buchung.some((z) => isSaldenvortrag(z.account)) ? habenSaldo(buchung.filter((z) => istErloes(kr, z.account))) : 0;
 
 export const VORTRAG_NACHGEBUCHT: VortragsHinweis = {
   text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, und Zahlungen auf Rechnungen, die mit Umsatzsteuer vorgetragen sind, zählen schon selbst als Einnahme. Sind es dieselben Rechnungen, zählen sie doppelt: Nimm die Erlöse dann mit einer Gegenbuchung im Datenimport zurück.",
