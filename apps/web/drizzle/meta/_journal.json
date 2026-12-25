@@ -4373,15 +4373,29 @@
     {
       "idx": 624,
       "version": "7",
-      "when": 1798238611253,
-      "tag": "0624_ratenzahlung",
+      "when": 1798238211842,
+      "tag": "0624_vorgemerkte_umsaetze",
       "breakpoints": true
     },
     {
       "idx": 625,
       "version": "7",
-      "when": 1798238619113,
-      "tag": "0625_ratenzahlung_trigger",
+      "when": 1798238223785,
+      "tag": "0625_vorgemerkte_umsaetze_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 626,
+      "version": "7",
+      "when": 1798242543007,
+      "tag": "0626_ratenzahlung",
+      "breakpoints": true
+    },
+    {
+      "idx": 627,
+      "version": "7",
+      "when": 1798242549658,
+      "tag": "0627_ratenzahlung_trigger",
       "breakpoints": true
     }
   ]

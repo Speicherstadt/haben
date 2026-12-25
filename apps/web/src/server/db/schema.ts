@@ -4245,6 +4245,30 @@ export const bankTransactions = pgTable(
 );
 
 /**
+ * Vorgemerkte Umsätze (#1394): von der Bank angekündigt, noch nicht gebucht. Nur zur Anzeige; jeder Abruf ersetzt, was die Bank
+ * nicht mehr nennt (vormerkungen.ts). Eigene Tabelle, weil `bank_transactions` ab Import unveränderlich ist.
+ */
+export const bankPendingTransactions = pgTable(
+  "bank_pending_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id),
+    /** Tag, den die Bank nennt; null ohne Angabe */
+    bookingDate: date("booking_date", { mode: "string" }),
+    amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
+    // Eigene Spaltennamen: haben_audit_omitted_columns lässt diese drei im Änderungsprotokoll weg. Vieles bucht die Bank nie,
+    // und aus dem Protokoll lässt sich nichts löschen
+    counterpartyName: text("pending_counterparty_name").notNull().default(""),
+    counterpartyIban: text("pending_counterparty_iban"),
+    purpose: text("pending_purpose").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bank_pending_transactions_account").on(t.bankAccountId)],
+);
+
+/**
  * Quellenbindung des Importvertrags (#306): Konto und Kennung beim Anbieter. Eine neue Verbindung oder erneute Zustimmung
  * mit derselben Kennung findet dieselbe Bindung, es entsteht kein zweites logisches Konto. Nur anhängen.
  */
