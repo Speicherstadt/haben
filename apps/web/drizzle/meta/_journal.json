@@ -4355,6 +4355,20 @@
       "when": 1798229912341,
       "tag": "0621_kontakt_e_rechnung",
       "breakpoints": true
+    },
+    {
+      "idx": 622,
+      "version": "7",
+      "when": 1798231057360,
+      "tag": "0622_bank_privatkonto_dienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 623,
+      "version": "7",
+      "when": 1798231063155,
+      "tag": "0623_bank_dienstleister_ausschliessen_trigger",
+      "breakpoints": true
     }
   ]
 }
