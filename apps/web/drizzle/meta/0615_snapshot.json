@@ -1,5 +1,5 @@
 {
-  "id": "3d7cf16d-0d8d-4718-a4e1-7abb6432147d",
+  "id": "8b4c116c-b5d4-4963-bf23-b3b28cd56173",
   "prevId": "9e306ad3-7101-4459-8651-c563dae88d77",
   "version": "7",
   "dialect": "postgresql",
@@ -6876,13 +6876,6 @@
         },
         "funktion": {
           "name": "funktion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "abteilung": {
-          "name": "abteilung",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -24518,6 +24511,120 @@
           "value": "not (\"recurring_documents\".\"tax_shown\" and \"recurring_documents\".\"kleinbetrag\")"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.recurring_invoice_attachments": {
+      "name": "recurring_invoice_attachments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "recurring_id": {
+          "name": "recurring_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_only": {
+          "name": "next_only",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filename": {
+          "name": "filename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recurring_invoice_attachments_file": {
+          "name": "recurring_invoice_attachments_file",
+          "columns": [
+            {
+              "expression": "recurring_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recurring_invoice_attachments_sha256": {
+          "name": "recurring_invoice_attachments_sha256",
+          "columns": [
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recurring_invoice_attachments_recurring_id_recurring_invoices_id_fk": {
+          "name": "recurring_invoice_attachments_recurring_id_recurring_invoices_id_fk",
+          "tableFrom": "recurring_invoice_attachments",
+          "tableTo": "recurring_invoices",
+          "columnsFrom": [
+            "recurring_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.recurring_invoices": {
