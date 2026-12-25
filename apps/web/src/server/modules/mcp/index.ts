@@ -37,7 +37,6 @@ export {
   authorizationServerMetadata,
   checkAuthorizeRequest,
   decideAuthorization,
-  freshLogin,
   handleMetadata,
   handlePreflight,
   handleRegister,
