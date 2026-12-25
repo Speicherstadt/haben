@@ -141,7 +141,7 @@ Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal)
 
 - **Erlös schon nachgebucht:** Bucht das Journal nach dem Vortrag Erlöse gegen 9000 bis 9009, verrechnet Haben sie samt ihrer Umsatzsteuer mit den Zahlungen desselben Jahres auf vorgetragene Rechnungen. So zählt jede Rechnung einmal, auch brutto vorgetragen; dort bleibt der Hinweis stehen, auch wenn der Abgleich danach stimmt.
 - **Nachgebucht, aber in diesem Jahr nicht bezahlt:** Der Erlös zählt trotzdem; der Abgleich zeigt eine Abweichung und den Hinweis. Nimm ihn samt mitgebuchter Umsatzsteuer mit einer Gegenbuchung im selben Jahr im Datenimport zurück. Nennt der Vortrag die Umsatzsteuer (erste Zeile der Tabelle), zählt die Rechnung mit ihrer Zahlung von selbst. Sonst buchst du den Erlös im Jahr der Zahlung nach.
-- **Erfolgssummen aus einem Wechsel mitten im Jahr:** Kläre mit deiner Steuerberatung, ob sie die Zahlungen auf vorgetragene Rechnungen schon enthalten; ein Hinweis erinnert daran. Nach dem Tag des Vortrags gebucht, ersetzen sie diese Zahlungen. Bis zu diesem Tag gebucht, zählt beides.
+- **Erfolgssummen aus einem Wechsel mitten im Jahr:** Kläre mit deiner Steuerberatung, ob sie die Zahlungen auf vorgetragene Rechnungen schon enthalten. Ein Hinweis erinnert daran, außer sie sind kleiner als diese Zahlungen. Nach dem Tag des Vortrags gebucht, ersetzen sie diese Zahlungen. Bis zu diesem Tag gebucht, zählt beides.
 - **Verkauf einer Anlage:** Er gehört in Zeile 19. Am Vortrag ist das nicht zu erkennen, Haben zählt ihn in Zeile 15.
 
 ## Gesamtumsatz nach § 19 UStG
