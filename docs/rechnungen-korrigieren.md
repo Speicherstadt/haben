@@ -59,7 +59,9 @@ Ein Storno nimmt jeden Beleg genau mit den Beträgen zurück, die auf ihm stehen
 
 ### Rechnung für dieselbe Leistung austauschen
 
-Ändert sich nur der Beleg, nicht die Leistung oder das Entgelt, stornierst du die Rechnung und wählst auf ihrer Seite **Ersatzrechnung erstellen**. Kunde, Leistungszeitraum, Währung, Steuerbehandlung und Beträge je Steuersatz müssen gleich bleiben, bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen auch deren Positionen und Mengen. Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1 und KOST2. Eine Entgeltänderung ist eine Rechnungskorrektur. Ist auf dem Storno schon etwas erstattet oder verrechnet, lehnt Haben den Austausch ab, ebenso wenn die Lieferung seit dem Storno auf dem anderen Weg (aus dem Lieferschein statt über die Auftragsbestätigung oder umgekehrt) neu berechnet ist oder ihr Lieferschein nicht mehr gilt ([Rechnung aus Lieferscheinen](angebote.md#rechnung-aus-lieferscheinen)).
+Ändert sich nur der Beleg, nicht die Leistung oder das Entgelt, stornierst du die Rechnung und wählst auf ihrer Seite **Ersatzrechnung erstellen**. Kunde, Leistungszeitraum, Währung, Steuerbehandlung und Beträge je Steuersatz müssen gleich bleiben, bei einer Rechnung zur Auftragsbestätigung oder aus Lieferscheinen auch deren Positionen und Mengen. Bei zugeordneten Positionen prüft Haben die Erlöse auch je Steuersatz und Kombination aus KOST1 und KOST2. Eine Entgeltänderung ist eine Rechnungskorrektur.
+
+Ist auf dem Storno schon etwas erstattet oder verrechnet, lehnt Haben den Austausch ab, ebenso wenn die Leistung seit dem Storno über die [Auftragsbestätigung](angebote.md#ersatzrechnung-zur-auftragsbestätigung) oder aus einem [Lieferschein](angebote.md#rechnung-aus-lieferscheinen) neu berechnet ist oder ihr Lieferschein nicht mehr gilt.
 
 Der neue Beleg verweist auf den Vorgänger; die Umsatzsteuer wird einmal erfasst, und bisherige Zahlungen zählen auf den offenen Betrag der Ersatzrechnung. Das Storno begründet dann keine Erstattung. Den Austausch eines Stornos aus einem abgeschlossenen Jahr klärst du im Abschluss dieses Jahres.
 

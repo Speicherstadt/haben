@@ -4,7 +4,7 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoicedByPosition } from "./confirmation-invoiced.ts";
 import { noteIdsOf } from "./delivery-note-billed.ts";
 import { deliveredByConfirmation } from "./delivery-notes.ts";
-import { billedDuring, momentOf } from "./predecessors.ts";
+import { billedDuring, type BilledSince, momentOf } from "./predecessors.ts";
 
 /*
  * Lieferscheine, deren Rechnung storniert ist und deren Lieferung seitdem über die Auftragsbestätigung neu berechnet wurde
@@ -30,14 +30,19 @@ async function lastBilled(q: Db | Tx, noteIds: string[]): Promise<{ from: number
   return rows.toSorted((a, b) => a.to - b.to)[0] ?? null;
 }
 
-/** Rechnungen, die (oder deren Vorgänger) neben der stornierten galten: Sie stehen für andere Lieferungen */
-export async function billedAlongside(q: Db | Tx, invoiceIds: string[], period: { from: number; to: number }): Promise<Set<string>> {
+/** Rechnungen, die (oder deren Vorgänger) neben der stornierten galten, mit `locked_at` nur festgeschrieben: Sie stehen für andere Lieferungen */
+export async function billedAlongside(
+  q: Db | Tx,
+  invoiceIds: string[],
+  period: { from: number; to: number },
+  since: BilledSince = "created_at",
+): Promise<Set<string>> {
   if (invoiceIds.length === 0) return new Set();
   const inv = schema.invoices;
   const rows = await q
     .select({ id: inv.id })
     .from(inv)
-    .where(and(inArray(inv.id, invoiceIds), billedDuring(sql`invoices.id`, period)));
+    .where(and(inArray(inv.id, invoiceIds), billedDuring(sql`invoices.id`, period, since)));
   return new Set(rows.map((row) => row.id));
 }
 
