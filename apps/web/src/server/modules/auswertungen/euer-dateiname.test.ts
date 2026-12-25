@@ -48,6 +48,11 @@ describe.skipIf(!testDatabaseUrl)("Dateiname der EÜR als CSV (Postgres, #2535)"
     );
   });
 
+  it("zerlegte Umlaute im Namen des Betriebs bleiben ganz", async () => {
+    await sql`insert into betriebe (name, einkunftsart, is_fallback, created_by) values (${"Ka\u0308thes Hof"}, 'gewerbe', false, 'test')`;
+    expect(dateiname(await abruf(`?betrieb=${encodeURIComponent("Ka\u0308thes Hof")}`))).toBe("EÜR-2026-K\u00e4thes-Hof-Käthe-Groß-IT-Beratung-e.K.csv");
+  });
+
   it("bleibt ohne Namen in den Firmendaten bei EÜR-<Jahr>.csv", async () => {
     await sql`update company set name = '' where id = 1`;
     expect(dateiname(await abruf())).toBe("EÜR-2026.csv");

@@ -162,6 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerbescheinigungen (Postgres)", () => {
 
   it.each([
     ["Header und Pfad", 'Max"; filename="../x.exe\r\nSet-Cookie: a=1', "Max-filename-x-exe-Set-Cookie-a-1-Nordlicht-GmbH"],
+    ["zerlegter Umlaut", "Ka\u0308the Muster", "K\u00e4the-Muster-Nordlicht-GmbH"],
     // Füllt der Name die 200 Byte, fällt der Betrieb weg: 200 − 31 − „.pdf“ = 82 Umlaute
     ["sehr langer Name", "ü".repeat(100), "ü".repeat(82)],
   ])(

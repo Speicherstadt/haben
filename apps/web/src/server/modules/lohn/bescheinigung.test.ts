@@ -6,6 +6,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { beimSendenBeendet } from "../elster/test-abbruch.ts";
 import { klaeren } from "../finanzamt/test-klaeren.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
+import { pdfText } from "../rechnungen/test-pdf-text.ts";
 import type { EmployeeInput } from "./employees.ts";
 
 // Die Tests zum Dateinamen rufen die Route als Inhaber auf
@@ -285,6 +286,43 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     expect(await dateiname(langer)).toBe(`Lohnsteuerbescheinigung-2026-${"ü".repeat(83)}.pdf`);
   }, 120_000);
 
+  it("Dateiname nach einer Umbenennung des Mitarbeiters: übermittelt der Name aus der Übermittlung, wie im Ausdruck (#2535)", async () => {
+    await firma("SKR04", "soll");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const ausdruck = async () => (await lohn.lstbAusdruck(id, 2026, heute))!;
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
+    await lohn.saveEmployee(actor, id, { ...GGF, nachname: "Neumann" });
+    const { filename, pdf } = await ausdruck();
+    expect(filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Muster-Nordlicht-Software-GmbH.pdf");
+    // Ohne pdftotext (null) nur der Dateiname
+    const text = pdfText(pdf) ?? "Muster";
+    expect(text).toContain("Muster");
+    expect(text).not.toContain("Neumann");
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "storno", datum: heute, transferTicket: "et2", grund: "Test" }, heute);
+    expect((await ausdruck()).filename).toBe(filename);
+  }, 120_000);
+
+  it("Dateiname, wenn in der Übermittlung Vor- und Nachname fehlen: der heutige Name; ist einer da, nur dieser (#2535)", async () => {
+    await firma("SKR03", "ist");
+    const id = await lohn.saveEmployee(actor, null, GGF);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
+    await lohn.saveEmployee(actor, id, { ...GGF, nachname: "Neumann" });
+    // Haben speichert den Namen immer mit; eine Zeile ohne ihn lässt sich nur an der App vorbei nachstellen
+    const mitPerson = async (person: Record<string, string>) => {
+      await sql`insert into lstb_submissions (employee_id, year, art, kind, werte, angaben, datum, ok, code, message, request_xml, response_xml, server_response_xml)
+        select employee_id, year, 'korrektur', kind, werte, jsonb_set(angaben, '{arbeitnehmer}', (angaben -> 'arbeitnehmer') - 'vorname' - 'nachname' || ${JSON.stringify(person)}::jsonb),
+          datum, ok, code, message, request_xml, response_xml, server_response_xml from lstb_submissions where art = 'neu'`;
+      return (await lohn.lstbAusdruck(id, 2026, heute))!.filename;
+    };
+    expect(await mitPerson({})).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Nordlicht-Software-GmbH.pdf");
+    expect(await mitPerson({ vorname: "", nachname: " " })).toBe("Lohnsteuerbescheinigung-2026-Erika-Neumann-Nordlicht-Software-GmbH.pdf");
+    expect(await mitPerson({ nachname: "Muster" })).toBe("Lohnsteuerbescheinigung-2026-Muster-Nordlicht-Software-GmbH.pdf");
+    // Ein zerlegter Umlaut bleibt ganz
+    expect(await mitPerson({ vorname: "Ka\u0308the", nachname: "Muster" })).toBe("Lohnsteuerbescheinigung-2026-K\u00e4the-Muster-Nordlicht-Software-GmbH.pdf");
+  }, 120_000);
+
   it("ohne Finanzamt in den Firmendaten kein Vermerk; nicht unterstützte Fälle ohne Werte vermerkbar", async () => {
     await firma("SKR03", "ist", "");
     const id = await lohn.saveEmployee(actor, null, GGF);
@@ -372,7 +410,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     expect(lastXml).not.toContain("<Testmerker>");
     expect((await stand("Erika Muster", 2025, tag)).status).toBe("uebermittelt");
     await expect(senden("send")).rejects.toThrow(/nichts zu korrigieren/);
-    // Der Ausdruck heißt nach dem bescheinigten Jahr und dem Betrieb der zuletzt übermittelten Bescheinigung (#2535)
+    // Der Ausdruck heißt nach dem bescheinigten Jahr, Person und Betrieb der zuletzt übermittelten Bescheinigung (#2535)
     const dateiname = async () => (await lohn.lstbAusdruck(id, 2025, tag))!.filename;
     expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Muster-Nordlicht-Software-GmbH.pdf");
     await sql`update company set name = 'Neue Firma GmbH'`;
@@ -384,7 +422,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     await sql`insert into payslips (run_id, employee_id, year, month, zahltag, mitarbeiter, bestandteile, brutto, steuer_brutto, sv_brutto, pauschal_brutto,
         lohnsteuer, soli, kirchensteuer, sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, sv, netto, auszahlung, steuertage, sv_tage, stufe, gegenpruefen,
         gegengeprueft, hinweise, pdf, sha256, locked_at, replaces_id)
-      select run_id, employee_id, year, month, zahltag, mitarbeiter, bestandteile, brutto, steuer_brutto + 100, sv_brutto, pauschal_brutto,
+      select run_id, employee_id, year, month, zahltag, jsonb_set(mitarbeiter, '{nachname}', '"Neumann"'), bestandteile, brutto, steuer_brutto + 100, sv_brutto, pauschal_brutto,
         lohnsteuer + 30, soli, kirchensteuer, sv_arbeitnehmer, sv_arbeitgeber, pauschsteuer, sv, netto, auszahlung, steuertage, sv_tage, stufe,
         gegenpruefen, gegengeprueft, hinweise, pdf, sha256, locked_at, id
       from payslips where id = ${dez!.id}`;
@@ -393,15 +431,15 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     expect(lastXml).toContain(
       `<Anweisung art="Korrektur"><KmId>2025-LST-86095742719-01013112-2460014512345-1-KOR-002</KmId><RefKmId>2025-LST-86095742719-01013112-2460014512345-1-NEU-001</RefKmId></Anweisung>`,
     );
-    // Die Korrektur ist unter dem neuen Namen übermittelt, dabei bleibt es auch nach der nächsten Umfirmierung und dem Storno
+    // Die Korrektur ist unter den neuen Namen von Firma und Person übermittelt, dabei bleibt es auch nach der nächsten Umfirmierung und dem Storno
     await sql`update company set name = 'Dritte Firma GmbH'`;
-    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Muster-Neue-Firma-GmbH.pdf");
+    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Neumann-Neue-Firma-GmbH.pdf");
 
     await lohn.stornoLstb(actor, client(), { kind: "send", employeeId: id, year: 2025, heute: "2026-03-02", herstellerId: "12345", pin: "1234", grund: "" });
     expect(lastXml).toContain(`<RefKmId>2025-LST-86095742719-01013112-2460014512345-1-KOR-002</RefKmId></Anweisung><Zuflussjahr>2025</Zuflussjahr>`);
     const m = await stand("Erika Muster", 2025, "2026-03-02");
     expect([m.status, m.naechste]).toEqual(["storniert", "neu"]);
-    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Muster-Neue-Firma-GmbH.pdf");
+    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2025-Erika-Neumann-Neue-Firma-GmbH.pdf");
     // Nach dem Storno wieder neu; nach dem 1. März mit eigener KmId
     await lohn.submitLstb(actor, client(), { kind: "send", employeeId: id, year: 2025, heute: "2026-03-02", herstellerId: "12345", pin: "1234" });
     expect(lastXml).toContain("-1-NEU-004</KmId>");

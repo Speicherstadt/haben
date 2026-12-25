@@ -1,8 +1,15 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildGesellschafterbeschlussPdf } from "@haben/dokumente";
+import type { LeseAnfrage } from "../../lese-route.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { problems, rolledBack, tamper } from "../auswertungen/test-anhaengbar.ts";
+
+// Die Tests zum Dateinamen rufen die Route als Inhaber auf
+vi.mock("../../rollen.ts", async (original) => ({
+  ...(await original<typeof import("../../rollen.ts")>()),
+  requireUser: async () => ({ id: "test-user", name: "Inhaber", email: "inhaber@example.de", role: "inhaber" }),
+}));
 
 const heute = "2026-06-30";
 const eingabe = {
@@ -126,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     const v = (await mod.beschlussStand(2025)).vorlagen[0]!;
     expect(v.snapshot).toMatchObject({ year: 2025, ergebnisvortrag: -250000, jahresergebnis: -100000, neuerVortrag: -350000, bilanzsumme: 2250000 });
     const original = await mod.beschlussDatei(id, "vorlage");
-    expect(original!.filename).toBe("Gesellschafterbeschluss-2025.pdf");
+    expect(original!.filename).toBe("Gesellschafterbeschluss-2025-Nordlicht-GmbH.pdf");
     expect(original!.bytes.subarray(0, 5).toString()).toBe(Buffer.from("%PDF-").toString());
     await sql`update company set name='Neuer Firmenname' where id=1`;
     expect((await mod.beschlussStand(2025)).vorlagen[0]!.snapshot.firma.name).toBe("Nordlicht GmbH");
@@ -321,6 +328,42 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     await expect(hinterlegung.hinterlegungBilanzFuer(2025, { haftungsverhaeltnisse: "", organkredite: "", festgestelltAm: heute }, heute)).rejects.toThrow(
       /noch keinen Prüfwert/,
     );
+  });
+  it("Dateiname: der Name in der Vorlage, auch nach einer Umfirmierung; frühere Vorlagen und die Unterschrift behalten ihren (#2535)", async () => {
+    await setup("SKR04", "soll");
+    const { Route } = await import("../../../routes/api/gesellschafterbeschluss/$id.ts");
+    const { handlers } = Route.options.server as { handlers: { GET: (args: LeseAnfrage<"id">) => Promise<Response> } };
+    const dateiname = async (id: string, art: "vorlage" | "unterschrift" = "vorlage") => {
+      const antwort = await handlers.GET({ request: new Request(`http://localhost/api/gesellschafterbeschluss/${id}?art=${art}`), params: { id } });
+      expect(antwort.status).toBe(200);
+      const header = antwort.headers.get("Content-Disposition")!;
+      expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
+      return decodeURIComponent(header.split("''")[1]!);
+    };
+    const id = await erstellen();
+    await sql`update company set name = ${'Müller · "Bau"\r\n& Söhne; ../GmbH.'} where id = 1`;
+    expect(await dateiname(id)).toBe("Gesellschafterbeschluss-2025-Nordlicht-GmbH.pdf");
+    const zweite = await mod.erstelleBeschluss("test-user", eingabe, heute);
+    expect(await dateiname(zweite)).toBe("Gesellschafterbeschluss-2025-Müller-Bau-&-Söhne;-..-GmbH.pdf");
+    // 200 Byte − 28 − „-“ − „.pdf“ = 167: 83 Umlaute
+    await sql`update company set name = ${"ü".repeat(200)} where id = 1`;
+    expect(await dateiname(await mod.erstelleBeschluss("test-user", eingabe, heute))).toBe(`Gesellschafterbeschluss-2025-${"ü".repeat(83)}.pdf`);
+
+    // Vor #2535 erstellte Vorlagen sind mit ihrem Dateinamen gespeichert und unveränderlich
+    const frueher = await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test-user', true)`;
+      const [row] = await tx`insert into shareholder_resolutions (year, snapshot, filename, sha256, size)
+        select year, snapshot, 'Gesellschafterbeschluss-2025.pdf', sha256, size from shareholder_resolutions where id = ${id} returning id`;
+      return row!.id as string;
+    });
+    expect(await dateiname(frueher)).toBe("Gesellschafterbeschluss-2025.pdf");
+
+    const v = (await mod.beschlussStand(2025)).vorlagen.find((x) => x.id === id)!;
+    const scan = { filename: "Scan vom Notar.pdf", bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }) };
+    await mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, scan, heute);
+    const [unterschrift] = (await mod.beschlussStand(2025)).vorlagen.find((x) => x.id === id)!.dateien;
+    expect(await dateiname(unterschrift!.id, "unterschrift")).toBe("Scan vom Notar.pdf");
+    expect(await problems(sql)).toEqual([]);
   });
   it("nimmt keine beliebigen oder unbestätigten Dateien als Unterschrift an", async () => {
     await setup();

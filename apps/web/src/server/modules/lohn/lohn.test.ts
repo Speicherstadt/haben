@@ -293,6 +293,16 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
     expect((await lohn.lohnkontoDatei(id, 2026, "csv", heute))!.filename).toBe("Lohnkonto-2026-t-Hooft-Jan-Nordlicht-Software-GmbH.csv");
   });
 
+  it("zerlegte Umlaute im Namen bleiben in Lohnkonto und Entgeltabrechnung ganz (#2535)", async () => {
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "Ka\u0308the", nachname: "Mu\u0308ller" });
+    await lohn.abrechnen(actor, { year: 2026, month: 3, zahltag: "2026-03-27" });
+    const [p] = await payslipsOf(id);
+    expect((await lohn.abrechnungDatei(p!.id, heute))!.filename).toBe("Entgeltabrechnung-2026-03-M\u00fcller-K\u00e4the-Entwurf.pdf");
+    await lohn.festschreiben(actor, { id: p!.id }, heute);
+    expect((await lohn.abrechnungDatei(p!.id, heute))!.filename).toBe("Entgeltabrechnung-2026-03-M\u00fcller-K\u00e4the-Nordlicht-Software-GmbH.pdf");
+    expect((await lohn.lohnkontoDatei(id, 2026, "csv", heute))!.filename).toBe("Lohnkonto-2026-M\u00fcller-K\u00e4the-Nordlicht-Software-GmbH.csv");
+  });
+
   it("lässt auch per UPDATE an der App vorbei keine zweite aktive Abrechnung im Monat zu", async () => {
     const id = await lohn.saveEmployee(actor, null, GGF);
     await lohn.abrechnen(actor, oktober);
