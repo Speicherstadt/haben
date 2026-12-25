@@ -73,6 +73,29 @@ Die Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) verteilt die BWA auf
 
 Ist das Jahr gebucht, verteilt die BWA die gebuchte AfA ebenso; weicht sie vom Plan ab, steht der Unterschied am Tag der Buchung. AfA, die ohne Anlage von Hand gebucht ist, bleibt an ihrem Tag.
 
+## Planung
+
+„Planung“ im Kopf der Auswertungen hält fest, was du für ein Wirtschaftsjahr erwartest, in den Zeilen der BWA, ohne Umsatzsteuer und je Monat. Einen Plan gibt es je Jahr einmal, für das letzte, das laufende und das nächste. Er bucht nichts; die Steuerberatung sieht einen angelegten Plan und kann ihn nicht ändern.
+
+Solange es keinen gibt, zeigt die Seite einen Vorschlag, den **Plan anlegen** so speichert, wie er dasteht:
+
+- **Was schon feststeht**, zählt auf den Cent: aktive [Dauerbelege](belege.md#dauerbelege), [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen), Abschreibungen aus dem [Anlagenverzeichnis](anlagen.md) und Zinsen laufender Darlehen. Schon angelegte Belege und Rechnungen zählen mit ihrem eigenen Betrag, ein neuer Preis erst danach.
+- **Der Rest** kommt aus den Buchungen des Vorjahres. Ist es nicht vorbei oder nicht voll gebucht, nimmt Haben die letzten vollen Monate, höchstens zwölf; fehlende Monate bekommen den Durchschnitt.
+- **Veränderung in %** gilt nur für diesen Rest, nicht für das, was feststeht.
+- **Verteilung:** wie bisher gebucht oder gleichmäßig auf die Monate.
+
+Ein Klick auf eine Zeile zeigt, woraus sie besteht; am Handy stehen dort auch die Monate.
+
+Unter **Nicht eingeplant** steht mit Grund, was nicht zählt: ein Partner mit Buchungen in nur einem Monat und mehr als einem Viertel der Kostenart, Erstattungen, der Buchwert verkaufter Anlagen, Betriebs- und Periodenfremdes sowie beendete Verträge, Darlehen und Anlagen. **Übernehmen** nimmt den Posten in den Plan, auch später noch.
+
+Grenzen:
+
+- Hast du einen Vertrag bisher direkt vom Bankkonto ohne Beleg gebucht, erkennt Haben ihn am Namen im Kontoauszug oder an der IBAN des Kontakts. Weicht beides vom Dauerbeleg ab, zählt der Vertrag doppelt.
+- Eine stornierte wiederkehrende Rechnung ohne Ersatz zählt im laufenden Jahr weiter mit.
+- Kommen für ein Darlehen keine Raten mehr, obwohl noch etwas offen ist, bleibt es bei den Zinsen des Vorjahres.
+- Bei mehreren [Betrieben](buchhaltung.md#mehrere-betriebe) mit unterschiedlichem Vorsteuerabzug gilt für künftige Belege der Abzug aus den Firmendaten.
+- Nach einer Umstellung des Wirtschaftsjahres passen die Monate nicht mehr. Haben weist darauf hin; lösche den Plan und leg ihn neu an.
+
 <a id="bwa-für-gmbh-und-ug"></a>
 
 ## BWA für bilanzierende Unternehmen

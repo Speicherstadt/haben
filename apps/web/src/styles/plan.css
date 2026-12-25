@@ -1,0 +1,8 @@
+/* Planungsseite (#1611): zwölf Monatsspalten nur, wo sie Platz haben; am Handy stehen die Monate in der geöffneten Zeile */
+.plan-tabelle abbr { text-decoration: none; }
+.plan-monate-handy { display: none; }
+@media (max-width: 720px) {
+  .plan-monat { display: none; }
+  .report-table.plan-monate-handy { display: table; width: 100%; margin-top: 16px; }
+}
+.form-row.plan-vorgaben { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 320px)); align-items: start; }

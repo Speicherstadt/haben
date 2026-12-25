@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
-import { planAendern, planAnlegen, planLaden, planLoeschen, planSchema } from "../modules/auswertungen/index.ts";
+import { planAendern, planAnlegen, planLaden, planLoeschen, planSchema, planSeite } from "../modules/auswertungen/index.ts";
 
 const jahr = z.number().int().min(1).max(9999);
 const stand = { id: z.uuid(), version: z.number().int().min(1) };
@@ -11,6 +11,12 @@ export const getBwaPlan = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(z.object({ jahr }))
   .handler(({ data }) => planLaden(data.jahr));
+
+/** Die Planungsseite: der Plan oder, solange es keinen gibt, der Vorschlag mit diesen Vorgaben */
+export const getBwaPlanSeite = createServerFn({ method: "GET" })
+  .middleware([readMiddleware])
+  .validator(z.object({ jahr: jahr.optional(), vorgaben: planSchema.pick({ verteilung: true, regler: true, reglerJeKostenart: true }) }))
+  .handler(({ data }) => planSeite(data.jahr, data.vorgaben));
 
 export const createBwaPlan = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
