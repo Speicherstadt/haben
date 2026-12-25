@@ -1,13 +1,12 @@
+import { marke, tooltip } from "./e-rechnung-marke.ts";
 import type { ERechnungAbschnitt, ERechnungAnsicht, ERechnungPosition, ERechnungZeile } from "./e-rechnung-ansicht.ts";
 
 /*
  * Die Ansicht einer E-Rechnung zum Lesen verschlankt: Positionen als Tabelle, Beteiligte als Anschriftenblock, die Steuer in
- * den Summen, Doppeltes einmal. Was seltener gebraucht wird, bekommt `kurz` und steht zugeklappt. Alle Codes bleiben, sie sind
- * das Verbindliche; es entfallen nur Werte, die schon dastehen (etwa der Zahlbetrag gleich dem Gesamtbetrag), und der
- * Ländername neben seinem Code.
+ * den Summen, Doppeltes einmal. Was seltener gebraucht wird, bekommt `kurz` und steht zugeklappt. Alle Codes bleiben in den
+ * Tooltips; es entfallen nur Werte, die schon dastehen (etwa der Zahlbetrag gleich dem Gesamtbetrag).
  */
 
-const STEUERART = " · Umsatzsteuer (VAT)";
 /** Verkäufer, Käufer, Zahlungsempfänger, Steuervertreter */
 const BETEILIGTE = new Set(["BG-4", "BG-7", "BG-10", "BG-11"]);
 const NAMEN = new Set(["BT-27", "BT-28", "BT-44", "BT-45", "BT-59", "BT-62"]);
@@ -19,15 +18,16 @@ const STEUERNUMMERN: Record<string, string> = { "BT-31": "USt-IdNr.", "BT-32": "
 
 const alleZeilen = (abschnitt: ERechnungAbschnitt): ERechnungZeile[] => [...abschnitt.zeilen, ...abschnitt.abschnitte.flatMap(alleZeilen)];
 const bezeichnet = (zeile: ERechnungZeile) => `${zeile.name}: ${zeile.wert}`;
-/** Teil vor einem angehängten „ · …“ */
-const ohneZusatz = (wert: string) => wert.split(" · ")[0] ?? wert;
 
-/** „Lindenstraße 12, 10969 Berlin, DE“ */
+/** „Lindenstraße 12, 10969 Berlin, Deutschland“ */
 function anschriftZeile(zeilen: ERechnungZeile[]): string {
   return ANSCHRIFT.flatMap((name) => zeilen.filter((zeile) => zeile.name === name))
-    .map((zeile) => (zeile.name === "Land" ? (/\(([A-Z]{2})\)$/.exec(zeile.wert)?.[1] ?? zeile.wert) : zeile.wert.replaceAll("\n", ", ")))
+    .map((zeile) => zeile.wert.replaceAll("\n", ", "))
     .join(", ");
 }
+
+/** „wert · Art“ aus einer Kennung mit schemeID */
+const mitArt = (wert: string): [string, string | undefined] => wert.split(" · ") as [string, string | undefined];
 
 /** Ein Beteiligter in wenigen Zeilen: Namen, Anschrift, Erreichbarkeit, Steuernummern, dann der Rest mit Namen */
 function beteiligter(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
@@ -35,9 +35,13 @@ function beteiligter(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
   // Der Rechtsname (BT-27, BT-44) vor dem Handelsnamen; UBL nennt sie andersherum
   const benannt = zeilen.filter((zeile) => NAMEN.has(zeile.bt ?? "")).sort((a, b) => Number(a.bt?.slice(3)) - Number(b.bt?.slice(3)));
   const namen = new Set(benannt.map((zeile) => zeile.wert));
-  const adressen = new Set(zeilen.filter((zeile) => ADRESSEN.has(zeile.bt ?? "")).map((zeile) => zeile.wert));
+  const elektronisch = zeilen.filter((zeile) => ADRESSEN.has(zeile.bt ?? "")).map((zeile) => mitArt(zeile.wert));
+  // E-Mail-Adressen stehen allein, ihre Art im Tooltip; andere Arten nennt die Zeile
+  const adressen = elektronisch.map(([adresse, art]) =>
+    art && tooltip(art).endsWith("(EM)") ? marke(adresse, tooltip(art)) : [adresse, art].filter(Boolean).join(" · "),
+  );
   // Was als Name oder elektronische Adresse dasteht, steht beim Ansprechpartner nicht noch einmal
-  const schonDa = new Set([...namen, ...[...adressen].map(ohneZusatz)]);
+  const schonDa = new Set([...namen, ...elektronisch.map(([adresse]) => adresse)]);
   const erreichbar = new Set(adressen);
   const nummern: string[] = [];
   const rest: string[] = [];
@@ -47,8 +51,8 @@ function beteiligter(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
     if (KONTAKT.has(bt)) {
       if (!schonDa.has(zeile.wert)) erreichbar.add(zeile.wert);
     } else if (STEUERNUMMERN[bt]) {
-      // „DE123456789 · USt-IdNr. (VA)“ wird „USt-IdNr. (VA) DE123456789“
-      const [nummer, art = STEUERNUMMERN[bt]] = zeile.wert.split(" · ");
+      // „DE123456789 · USt-IdNr.“ wird „USt-IdNr. DE123456789“
+      const [nummer, art = STEUERNUMMERN[bt]] = mitArt(zeile.wert);
       nummern.push(`${art} ${nummer}`);
     } else rest.push(bezeichnet(zeile));
   }
@@ -86,7 +90,7 @@ function position(abschnitt: ERechnungAbschnitt): ERechnungPosition {
   return { nummer, name, betrag, rechnung, weitere };
 }
 
-/** Die Steuer eines Satzes als Zeilen der Summen: „Umsatzsteuer (VAT) 19 % · Regelsatz (S)“ */
+/** Die Steuer eines Satzes als Zeilen der Summen: „Umsatzsteuer 19 %“ */
 function steuerZeilen(gruppe: ERechnungAbschnitt, mitBasis: boolean, netto: string | undefined): ERechnungZeile[] {
   const zeilen = alleZeilen(gruppe);
   const betrag = zeilen.find((zeile) => zeile.bt === "BT-117");
@@ -94,9 +98,7 @@ function steuerZeilen(gruppe: ERechnungAbschnitt, mitBasis: boolean, netto: stri
   const satz = zeilen.find((zeile) => /BT-11[89]/.test(zeile.bt ?? ""));
   if (!betrag) return zeilen;
   const auf = mitBasis && basis ? ` auf ${basis.wert}` : "";
-  // „(VAT)“ rückt hinter das Wort, statt „Umsatzsteuer“ zweimal zu nennen
-  const art = satz?.wert.endsWith(STEUERART) ? " (VAT)" : "";
-  const name = `Umsatzsteuer${art}${satz ? ` ${satz.wert.replace(STEUERART, "")}` : ""}${auf}`;
+  const name = `Umsatzsteuer${satz ? ` ${satz.wert}` : ""}${auf}`;
   // Eine Bemessungsgrundlage, die nicht der Nettobetrag ist, bleibt sichtbar
   const eigeneBasis = !mitBasis && basis && basis.wert !== netto ? [basis] : [];
   return [...eigeneBasis, { ...betrag, name }, ...zeilen.filter((zeile) => zeile !== betrag && zeile !== basis && zeile !== satz)];

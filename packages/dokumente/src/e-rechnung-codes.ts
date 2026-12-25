@@ -1,8 +1,12 @@
 /*
  * Lesbare Namen der Codes in E-Rechnungen: Rechnungsart (UNTDID 1001), Zahlungsart (UNTDID 4461), Steuerkategorie
  * (UNTDID 5305), Einheit (UN/ECE Rec. 20 und 21), Art der Kennung (EAS), Länder und Währungen (ISO). Was hier fehlt,
- * zeigt die Ansicht, wie es in der Rechnung steht.
+ * zeigt die Ansicht, wie es in der Rechnung steht. Gelesen wird der Name, Einheit, Steuerfall und Zahlungsart wie beim
+ * Erstellen einer Rechnung; „Name (Code)“ steht im Tooltip (e-rechnung-marke.ts).
  */
+
+import { UNITS } from "@haben/core";
+import { marke } from "./e-rechnung-marke.ts";
 
 type Liste = Record<string, string>;
 
@@ -91,6 +95,11 @@ const EINHEIT: Liste = {
   P1: "Prozent",
 };
 
+/** Wie die Auswahl „Umsatzsteuer“ und „Zahlungsart“ beim Erstellen; die Einheiten wie dort (UNITS) */
+const KATEGORIE_ANZEIGE: Liste = { S: "Regulär", AE: "Reverse Charge", G: "Ausfuhrlieferung", E: "Steuerfrei" };
+const ZAHLUNG_ANZEIGE: Liste = { "58": "Überweisung", "59": "SEPA-Lastschrift" };
+const EINHEIT_ANZEIGE: Liste = Object.fromEntries(Object.entries(UNITS).map(([bezeichnung, code]) => [code, bezeichnung]));
+
 const KENNUNGSART: Liste = {
   EM: "E-Mail",
   VA: "USt-IdNr.",
@@ -110,29 +119,40 @@ const waehrungen = new Intl.DisplayNames("de", { type: "currency", fallback: "no
 const iso = (namen: Intl.DisplayNames, muster: RegExp) => (code: string) => (muster.test(code) ? namen.of(code) : undefined);
 const aus = (liste: Liste) => (code: string) => (Object.hasOwn(liste, code) ? liste[code] : undefined);
 
+const KATEGORIEN = ["BT-95", "BT-102", "BT-118", "BT-151"];
+const EINHEITEN = ["BT-130", "BT-150"];
+const ANZEIGE: Record<string, Liste> = {
+  "BT-81": ZAHLUNG_ANZEIGE,
+  ...Object.fromEntries(KATEGORIEN.map((term) => [term, KATEGORIE_ANZEIGE])),
+  ...Object.fromEntries(EINHEITEN.map((term) => [term, EINHEIT_ANZEIGE])),
+};
+
 const JE_ANGABE: Record<string, (code: string) => string | undefined> = {
   "BT-3": aus(RECHNUNGSART),
   "BT-81": aus(ZAHLUNGSART),
-  ...Object.fromEntries(["BT-95", "BT-102", "BT-118", "BT-151"].map((term) => [term, aus(STEUERKATEGORIE)])),
-  ...Object.fromEntries(["BT-130", "BT-150"].map((term) => [term, aus(EINHEIT)])),
+  ...Object.fromEntries(KATEGORIEN.map((term) => [term, aus(STEUERKATEGORIE)])),
+  ...Object.fromEntries(EINHEITEN.map((term) => [term, aus(EINHEIT)])),
   ...Object.fromEntries(["BT-40", "BT-55", "BT-69", "BT-80", "BT-159"].map((term) => [term, iso(laender, /^[A-Z]{2}$/)])),
   "BT-5": iso(waehrungen, /^[A-Z]{3}$/),
   "BT-6": iso(waehrungen, /^[A-Z]{3}$/),
 };
 
-const mitCode = (name: string | undefined, code: string) => (name ? `${name} (${code})` : code);
+const mitCode = (name: string | undefined, code: string, gelesen = name) => (name && gelesen ? marke(gelesen, `${name} (${code})`) : code);
 
-/** Code einer Angabe als „Name (Code)“; `element` hilft bei Codes ohne BT-Nummer */
+/** Code einer Angabe: sein Name, „Name (Code)“ im Tooltip; `element` hilft bei Codes ohne BT-Nummer */
 export function codeText(term: string | undefined, wert: string, element?: string): string {
-  if (term) return mitCode(JE_ANGABE[term]?.(wert), wert);
+  if (term) {
+    const name = JE_ANGABE[term]?.(wert);
+    return mitCode(name, wert, aus(ANZEIGE[term] ?? {})(wert) ?? name);
+  }
   if (element === "TypeCode" || element === "DocumentTypeCode") return mitCode(aus(STEUERART)(wert) ?? aus(UNTERLAGE)(wert), wert);
   return wert;
 }
 
-/** schemeID hinter einer Kennung: „· E-Mail (EM)“, unbekannt „· Art 0199“ */
+/** schemeID hinter einer Kennung: „· E-Mail“ mit „E-Mail (EM)“ im Tooltip, unbekannt „· Art 0199“ */
 export const kennungsart = (code: string): string => {
   const name = aus(KENNUNGSART)(code);
-  return name ? `· ${name} (${code})` : `· Art ${code}`;
+  return name ? `· ${mitCode(name, code)}` : `· Art ${code}`;
 };
 
 /** Zeichen einer Währung wie im Deutschen üblich („€“, „$“, „£“), ohne eigenes Zeichen ihr Code („CHF“) */

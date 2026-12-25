@@ -65,18 +65,22 @@ test("ZUGFeRD zeigt die E-Rechnung und schaltet auf das PDF um", async ({ page }
   expect(await axeVerstoesse(page)).toEqual([]);
   // Kein Name und kein Betrag bricht mitten im Wort um (Wörter sind durch Leerzeichen und Bindestrich getrennt)
   const zerrissen = await darstellung.evaluate((el) =>
-    [...el.querySelectorAll("dt, th, .e-rechnung-summen dd")].flatMap((element) => {
-      const knoten = element.firstChild;
-      if (!knoten) return [];
-      return [...(knoten.textContent ?? "").matchAll(/[^ -]{2,}/g)].flatMap((wort) => {
-        const bereich = document.createRange();
-        bereich.setStart(knoten, wort.index);
-        bereich.setEnd(knoten, wort.index + wort[0].length);
-        return bereich.getClientRects().length > 1 ? [wort[0]] : [];
-      });
-    }),
+    [...el.querySelectorAll("dt, dt *, th, .e-rechnung-summen dd")].flatMap((element) =>
+      [...element.childNodes]
+        .filter((knoten) => knoten.nodeType === Node.TEXT_NODE)
+        .flatMap((knoten) =>
+          [...(knoten.textContent ?? "").matchAll(/[^ -]{2,}/g)].flatMap((wort) => {
+            const bereich = document.createRange();
+            bereich.setStart(knoten, wort.index);
+            bereich.setEnd(knoten, wort.index + wort[0].length);
+            return bereich.getClientRects().length > 1 ? [wort[0]] : [];
+          }),
+        ),
+    ),
   );
   expect(zerrissen).toEqual([]);
+  // Codes stehen nur im Tooltip, als „Name (Code)“
+  await expect(darstellung.locator(".e-rechnung-code").first()).toHaveAttribute("title", /\([A-Z0-9]+\)/);
   // Mehrzeilige Texte der Rechnung behalten ihre Zeilen
   await expect(darstellung.locator(".e-rechnung-text").first()).toHaveCSS("white-space", "pre-line");
 

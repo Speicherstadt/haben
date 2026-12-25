@@ -700,7 +700,7 @@ Damit lange Rechnungen lesbar bleiben (`verschlankt`):
 - Verkäufer und Käufer sind Anschriftenblöcke, der Abrechnungszeitraum ist eine Zeile vor der Fälligkeit.
 - Verkäufer, Käufer, Zahlungsempfänger, Steuervertreter, Lieferung, Anhänge und Prozess stehen zugeklappt (`EinklappAbschnitt`), dahinter Name, Ziel oder Zahl. Eine Lieferanschrift wie beim Käufer heißt nur „wie Käufer“.
 - Die Aufklappzeilen haben die Schrift der Gruppenüberschriften, ihr Pfeil steht an deren Kante. „Gesamt“ und „Zahlbetrag“ sind fett.
-- Codes bleiben in Klammern stehen: Verbindlich ist der Code.
+- Codes zeigt nur der Tooltip als „Name (Code)“, die Stelle ist gepunktet unterstrichen. Einheit, Steuerfall und Zahlungsart heißen wie beim Erstellen einer Rechnung; „19 %“ steht ohne „Regelsatz“ und „Umsatzsteuer“.
 - Betrag und Währung oder Prozentzeichen bleiben beisammen; wird es eng, rückt der Betrag unter den Namen.
 - Auf der Belegseite und im Fenster der Liste erscheint ein PDF, das nicht als E-Rechnung ausgelesen wurde, sofort, ohne auf die Prüfung zu warten.
 

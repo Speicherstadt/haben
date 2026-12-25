@@ -85,6 +85,7 @@ export {
   type ERechnungZeile,
 } from "./e-rechnung-ansicht.ts";
 export { verschlankt } from "./e-rechnung-kompakt.ts";
+export { codeTeile } from "./e-rechnung-marke.ts";
 export {
   EInvoiceParseError,
   parseEInvoiceXml,

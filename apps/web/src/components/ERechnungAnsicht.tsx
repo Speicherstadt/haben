@@ -1,4 +1,5 @@
 import type { ERechnungAbschnitt, ERechnungAnsicht as Ansicht, ERechnungPosition } from "@haben/dokumente";
+import { codeTeile } from "@haben/dokumente/e-rechnung-marke";
 import { useId, useState } from "react";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 
@@ -7,6 +8,19 @@ const unteilbar = (text: string) => text.replace(/(\d) (?=%|\p{Sc}|[A-Z]{3}\b)/g
 
 /** Nummern und Kennungen, die eine Übersetzung im Browser nicht verändern darf */
 const KENNUNGEN = /^BT-(1|31|32|48|63|83|84|85|86|91)$/;
+
+/** Text mit Codes: gelesen wird der Name, „Name (Code)“ steht im Tooltip */
+function Text({ wert }: { wert: string }) {
+  return codeTeile(wert).map((teil, nr) =>
+    teil.tooltip ? (
+      <span key={nr} className="e-rechnung-code" title={teil.tooltip}>
+        {unteilbar(teil.text)}
+      </span>
+    ) : (
+      unteilbar(teil.text)
+    ),
+  );
+}
 
 /**
  * Darstellung einer E-Rechnung, allein aus ihrem XML (#3902): alle Angaben nach den Gruppen der EN 16931 und die Anhänge.
@@ -59,7 +73,7 @@ function Abschnitt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene:
   const Titel = ebene === 0 ? "h2" : ebene === 1 ? "h3" : "h4";
   if (abschnitt.kurz !== undefined) {
     return (
-      <EinklappAbschnitt id={id} titel={abschnitt.titel} kurz={abschnitt.kurz} offen={offen} onOffen={setOffen} ebene={3}>
+      <EinklappAbschnitt id={id} titel={abschnitt.titel} kurz={<Text wert={abschnitt.kurz} />} offen={offen} onOffen={setOffen} ebene={3}>
         <Inhalt abschnitt={abschnitt} ebene={ebene} />
       </EinklappAbschnitt>
     );
@@ -80,7 +94,7 @@ function Inhalt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: nu
         <div>
           {abschnitt.text.map((zeile, nr) => (
             <p key={nr} className="e-rechnung-text" translate="no">
-              {unteilbar(zeile)}
+              <Text wert={zeile} />
             </p>
           ))}
         </div>
@@ -90,9 +104,11 @@ function Inhalt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: nu
         <dl className={abschnitt.summen ? "e-rechnung-angaben e-rechnung-summen" : "e-rechnung-angaben"}>
           {abschnitt.zeilen.map((zeile, nr) => (
             <div key={nr} className={abschnitt.summen && /^BT-11[25]$/.test(zeile.bt ?? "") ? "e-rechnung-gesamt" : undefined}>
-              <dt title={zeile.bt}>{unteilbar(zeile.name)}</dt>
+              <dt title={zeile.bt}>
+                <Text wert={zeile.name} />
+              </dt>
               <dd className={/^BT-(84|91)$/.test(zeile.bt ?? "") ? "mono" : undefined} translate={KENNUNGEN.test(zeile.bt ?? "") ? "no" : undefined}>
-                {unteilbar(zeile.wert)}
+                <Text wert={zeile.wert} />
               </dd>
             </div>
           ))}
@@ -120,17 +136,19 @@ function Positionen({ positionen }: { positionen: ERechnungPosition[] }) {
           <tr key={nr}>
             <td>{position.nummer}</td>
             <td>
-              {position.name}
+              <Text wert={position.name} />
               {[position.rechnung, ...position.weitere].map(
                 (zeile, stelle) =>
                   zeile && (
                     <span key={stelle} className="muted">
-                      {unteilbar(zeile)}
+                      <Text wert={zeile} />
                     </span>
                   ),
               )}
             </td>
-            <td>{unteilbar(position.betrag)}</td>
+            <td>
+              <Text wert={position.betrag} />
+            </td>
           </tr>
         ))}
       </tbody>

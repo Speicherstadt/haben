@@ -3,11 +3,18 @@ import { readEInvoiceDocument } from "@speicherstadt/einvoice/read-document";
 import { describe, expect, it } from "vitest";
 import { type ERechnungAbschnitt, type ERechnungZeile, eRechnungAnsicht } from "./e-rechnung-ansicht.ts";
 import { verschlankt } from "./e-rechnung-kompakt.ts";
+import { codeTeile } from "./e-rechnung-marke.ts";
 
 const ordner = new URL("../test-fixtures/e-rechnung/", import.meta.url);
 const lesen = (name: string) => readFileSync(new URL(name, ordner), "utf8");
 const ansicht = (xml: string) => eRechnungAnsicht(readEInvoiceDocument(xml));
 const gruppe = (xml: string, bg: string) => verschlankt(ansicht(xml)).alles.abschnitte.find((abschnitt) => abschnitt.bg === bg);
+
+/** Ein Code als „gelesen [Tooltip]“ */
+const lesbar = (wert: string) =>
+  codeTeile(wert)
+    .map((teil) => (teil.tooltip ? `${teil.text} [${teil.tooltip}]` : teil.text))
+    .join("");
 
 /** Jede Zeichenkette, die die Darstellung zeigt */
 function texte(wert: unknown, schluessel = ""): string[] {
@@ -20,37 +27,41 @@ describe("verschlankt", () => {
   it.each(readdirSync(ordner).filter((name) => name.endsWith(".xml")))("verliert aus %s keinen Wert", (name) => {
     const voll = ansicht(lesen(name));
     const gezeigt = texte(verschlankt(voll)).join("\n");
-    // Jeder Teil jeder Angabe steht noch da, jeder Code in Klammern eingeschlossen; nur der Ländername weicht seinem Code
-    const teile = (zeile: ERechnungZeile) => (zeile.name === "Land" ? [/\(([A-Z]{2})\)$/.exec(zeile.wert)?.[1] ?? zeile.wert] : zeile.wert.split(/ · |\n/));
+    // Jeder Teil jeder Angabe steht noch da, jeder Code wenigstens im Tooltip
+    const teile = (zeile: ERechnungZeile) =>
+      codeTeile(zeile.wert)
+        .flatMap((teil) => (teil.tooltip ?? teil.text).split(/ · |\n/))
+        .map((teil) => teil.trim().replace(/^·\s*/, ""))
+        .filter((teil) => teil !== "" && teil !== "·");
     const angaben = (abschnitt: ERechnungAbschnitt): string[] => [...abschnitt.zeilen.flatMap(teile), ...abschnitt.abschnitte.flatMap(angaben)];
     const fehlt = [voll.alles, ...voll.prozess].flatMap(angaben).filter((wert) => !gezeigt.includes(wert));
     expect(fehlt).toEqual([]);
   });
 
   it.each(["unterlagen-zugferd.xml", "unterlagen-xrechnung-cii.xml", "unterlagen-xrechnung-ubl.xml"])("zeigt %s als Tabelle und Anschriftenblock", (name) => {
-    expect(gruppe(lesen(name), "BG-25")?.positionen?.map((p) => [p.nummer, p.name, p.rechnung, p.betrag])).toEqual([
-      ["1", "Softwareentwicklung September", "152 Stunde (HUR) × 95,00 € · 19 % · Regelsatz (S) · Umsatzsteuer (VAT)", "14.440,00 €"],
-      ["2", "Reisekosten Hamburg", "1 pauschal (LS) × 189,90 € · 19 % · Regelsatz (S) · Umsatzsteuer (VAT)", "189,90 €"],
+    expect(gruppe(lesen(name), "BG-25")?.positionen?.map((p) => [p.nummer, p.name, lesbar(p.rechnung), p.betrag])).toEqual([
+      ["1", "Softwareentwicklung September", "152 Std. [Stunde (HUR)] × 95,00 € · 19 % [Regelsatz (S) · Umsatzsteuer (VAT)]", "14.440,00 €"],
+      ["2", "Reisekosten Hamburg", "1 Psch. [pauschal (LS)] × 189,90 € · 19 % [Regelsatz (S) · Umsatzsteuer (VAT)]", "189,90 €"],
     ]);
     const verkaeufer = gruppe(lesen(name), "BG-4");
     expect(verkaeufer?.kurz).toBe("Erika Mustermann");
-    expect(verkaeufer?.text?.slice(0, 2)).toEqual(["Erika Mustermann", "Lindenstraße 12, 10969 Berlin, DE"]);
+    expect(verkaeufer?.text?.slice(0, 2).map(lesbar)).toEqual(["Erika Mustermann", "Lindenstraße 12, 10969 Berlin, Deutschland [Deutschland (DE)]"]);
     // Telefon, E-Mail und Steuernummern je in einer eigenen Zeile
     // UBL nennt bei Steuernummern keinen Code, CII schon
     for (const zeile of [
       /^\+49 30 1234567$/,
-      /^rechnung@mustermann\.example · E-Mail \(EM\)$/,
-      /^USt-IdNr\.( \(VA\))? DE123456789$/,
-      /^Steuernummer( \(FC\))? 13\/345\/67890$/,
+      /^rechnung@mustermann\.example \[E-Mail \(EM\)\]$/,
+      /^USt-IdNr\.( \[USt-IdNr\. \(VA\)\])? DE123456789$/,
+      /^Steuernummer( \[Steuernummer \(FC\)\])? 13\/345\/67890$/,
     ]) {
-      expect(verkaeufer?.text).toContainEqual(expect.stringMatching(zeile));
+      expect(verkaeufer?.text?.map(lesbar)).toContainEqual(expect.stringMatching(zeile));
     }
   });
 
   it.each(["unterlagen-zugferd.xml", "unterlagen-xrechnung-ubl.xml"])("rechnet in %s die Steuer in die Summen, gleiche Beträge einmal", (name) => {
-    expect(gruppe(lesen(name), "BG-22")?.zeilen.map((zeile) => [zeile.name, zeile.wert])).toEqual([
+    expect(gruppe(lesen(name), "BG-22")?.zeilen.map((zeile) => [lesbar(zeile.name), zeile.wert])).toEqual([
       ["Netto", "14.629,90 €"],
-      ["Umsatzsteuer (VAT) 19 % · Regelsatz (S)", "2.779,68 €"],
+      ["Umsatzsteuer 19 % [Regelsatz (S) · Umsatzsteuer (VAT)]", "2.779,68 €"],
       ["Gesamt", "17.409,58 €"],
     ]);
     expect(gruppe(lesen(name), "BG-23")).toBeUndefined();

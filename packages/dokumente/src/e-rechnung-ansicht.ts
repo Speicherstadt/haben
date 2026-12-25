@@ -1,6 +1,7 @@
 import type { DocumentAttachment, DocumentElement, EInvoiceDocument } from "@speicherstadt/einvoice/read-document";
 import { bgName, btName } from "./e-rechnung-begriffe.ts";
 import { codeText, kennungsart, waehrungszeichen } from "./e-rechnung-codes.ts";
+import { ohneMarken, tooltip } from "./e-rechnung-marke.ts";
 import { formatIban } from "./format.ts";
 import { STEUERSAETZE, verschoben, zusammengefasst } from "./e-rechnung-zeilen.ts";
 
@@ -116,7 +117,7 @@ function waehrungVon(element: DocumentElement, waehrungen: Waehrungen): string |
 /** Erst die Teile kürzen: Ein Ausschnitt aus dem ganzen Pfad hielte unter Bun je Zeile die volle Länge im Speicher */
 const gekuerzterPfad = (teile: string[]): string =>
   teile
-    .map((teil) => teil.slice(0, MAX_NAME))
+    .map((teil) => ohneMarken(teil.slice(0, MAX_NAME)))
     .join(" › ")
     .slice(0, MAX_NAME);
 
@@ -136,7 +137,7 @@ function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrun
     else if (attribut === "currencyID") {
       if (!waehrung) zusatz.push(wert);
     } else if (attribut === "schemeID") zusatz.push(kennungsart(wert));
-    else if (attribut !== "format" && element.term !== "BT-125") zusatz.push(`${attribut}: ${wert}`);
+    else if (attribut !== "format" && element.term !== "BT-125") zusatz.push(ohneMarken(`${attribut}: ${wert}`));
   }
   // Die Datei eines Anhangs steht bei den Anhängen, nicht als Base64 in der Liste
   const roh = element.term === "BT-125" ? "siehe Anhänge" : element.value;
@@ -203,7 +204,8 @@ function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; geku
 }
 
 /** Was die Liste der Anhänge selbst zeigt: Kennung, Beschreibung, Adresse, Datei und die übliche Art „916“ */
-const inDerListe = (zeile: ERechnungZeile) => /^BT-12[2-5]$/.test(zeile.bt ?? "") || (zeile.name === "Art der Unterlage" && zeile.wert.endsWith("(916)"));
+const inDerListe = (zeile: ERechnungZeile) =>
+  /^BT-12[2-5]$/.test(zeile.bt ?? "") || (zeile.name === "Art der Unterlage" && tooltip(zeile.wert).endsWith("(916)"));
 
 /** Ein Anhang der Rechnung samt dem, was seine Gruppe (BG-24) sonst noch sagt */
 function anhang(datei: DocumentAttachment, nr: number, gruppe: ERechnungAbschnitt | undefined): ERechnungAnhang {

@@ -2,11 +2,24 @@ import { readFileSync, readdirSync } from "node:fs";
 import { readEInvoiceDocument } from "@speicherstadt/einvoice/read-document";
 import { describe, expect, it } from "vitest";
 import { angabeText, type ERechnungAbschnitt, type ERechnungZeile, eRechnungAnsicht, MAX_ANGABEN } from "./e-rechnung-ansicht.ts";
+import { codeTeile } from "./e-rechnung-marke.ts";
 
 const ordner = new URL("../test-fixtures/e-rechnung/", import.meta.url);
 const ansicht = (xml: string) => eRechnungAnsicht(readEInvoiceDocument(xml));
-const zeilen = (abschnitt: ERechnungAbschnitt): ERechnungZeile[] => [...abschnitt.zeilen, ...abschnitt.abschnitte.flatMap(zeilen)];
+/** Ein Code als „gelesen [Tooltip]“ */
+const lesbar = (wert: string) =>
+  codeTeile(wert)
+    .map((teil) => (teil.tooltip ? `${teil.text} [${teil.tooltip}]` : teil.text))
+    .join("");
+const zeilen = (abschnitt: ERechnungAbschnitt): ERechnungZeile[] => [
+  ...abschnitt.zeilen.map((zeile) => ({ ...zeile, wert: lesbar(zeile.wert) })),
+  ...abschnitt.abschnitte.flatMap(zeilen),
+];
 const titel = (abschnitt: ERechnungAbschnitt): string[] => [abschnitt.titel, ...abschnitt.abschnitte.flatMap(titel)];
+
+/** Was man liest und was im Tooltip steht, je für sich */
+const stuecke = (wert: string) => codeTeile(wert).flatMap((teil) => [teil.text, teil.tooltip ?? ""]);
+const rohzeilen = (abschnitt: ERechnungAbschnitt): ERechnungZeile[] => [...abschnitt.zeilen, ...abschnitt.abschnitte.flatMap(rohzeilen)];
 
 describe("angabeText", () => {
   it("schreibt Daten und Beträge deutsch, ohne zu rechnen", () => {
@@ -20,21 +33,21 @@ describe("angabeText", () => {
 });
 
 describe("Codes", () => {
-  it("stehen mit Namen und Code da, unbekannte wie in der Rechnung", () => {
+  it("stehen mit Namen da, mit Code im Tooltip, unbekannte wie in der Rechnung", () => {
     const faelle = [
-      ["BT-3", "380", "Rechnung (380)"],
-      ["BT-81", "58", "SEPA-Überweisung (58)"],
-      ["BT-118", "AE", "Steuerschuld beim Leistungsempfänger (AE)"],
-      ["BT-130", "H87", "Stück (H87)"],
-      ["BT-40", "DE", "Deutschland (DE)"],
-      ["BT-5", "EUR", "Euro (EUR)"],
+      ["BT-3", "380", "Rechnung [Rechnung (380)]"],
+      ["BT-81", "58", "Überweisung [SEPA-Überweisung (58)]"],
+      ["BT-118", "AE", "Reverse Charge [Steuerschuld beim Leistungsempfänger (AE)]"],
+      ["BT-130", "H87", "Stk. [Stück (H87)]"],
+      ["BT-40", "DE", "Deutschland [Deutschland (DE)]"],
+      ["BT-5", "EUR", "Euro [Euro (EUR)]"],
       ["BT-130", "XYZ", "XYZ"],
       ["BT-3", "toString", "toString"],
       ["BT-40", "Deutschland", "Deutschland"],
       ["BT-1", "380", "380"],
     ] as const;
-    for (const [term, code, text] of faelle) expect(angabeText(term, code), `${term} ${code}`).toBe(text);
-    expect(angabeText(undefined, "VAT", "TypeCode")).toBe("Umsatzsteuer (VAT)");
+    for (const [term, code, text] of faelle) expect(lesbar(angabeText(term, code)), `${term} ${code}`).toBe(text);
+    expect(lesbar(angabeText(undefined, "VAT", "TypeCode"))).toBe("Umsatzsteuer [Umsatzsteuer (VAT)]");
   });
 });
 
@@ -43,7 +56,10 @@ describe("eRechnungAnsicht", () => {
     const dokument = readEInvoiceDocument(readFileSync(new URL(name, ordner), "utf8"));
     const { alles, prozess, anhaenge } = eRechnungAnsicht(dokument);
     // Zusammengefasste Zeilen tragen ihre Angaben durch „ · “ getrennt
-    const werte = [alles, ...prozess].flatMap(zeilen).flatMap((zeile) => [zeile.wert, ...zeile.wert.split(/ · |\n/)]);
+    const werte = [alles, ...prozess]
+      .flatMap(rohzeilen)
+      .flatMap((zeile) => stuecke(zeile.wert))
+      .flatMap((teil) => [teil, ...teil.split(/ · |\n/)]);
     werte.push(...anhaenge.flatMap((anhang) => [anhang.name, anhang.kennung ?? "", anhang.beschreibung ?? "", anhang.adresse ?? ""]));
     // In der Anschrift stehen Ort und Region hinter der PLZ, die Einheit hinter der Menge
     const inZeile = (term: string | undefined, wert: string) =>
@@ -59,7 +75,11 @@ describe("eRechnungAnsicht", () => {
         unterlage || element.term === "BT-125" || element.term === "BT-5" || !element.value
           ? ""
           : angabeText(element.term, element.value, eltern === "TaxScheme" ? "TypeCode" : element.name);
-      if (erwartet && !werte.some((wert) => wert.startsWith(erwartet)) && !inZeile(element.term, erwartet)) fehlt.push(`${element.name}: ${element.value}`);
+      // Bei einem Code zählt „Name (Code)“ aus dem Tooltip
+      const gesucht = codeTeile(erwartet)
+        .map((teil) => teil.tooltip ?? teil.text)
+        .join("");
+      if (gesucht && !werte.some((wert) => wert.startsWith(gesucht)) && !inZeile(element.term, gesucht)) fehlt.push(`${element.name}: ${element.value}`);
       // Das Schema neben einer Steuernummer sagt schon ihr Name (USt-IdNr. oder Steuernummer)
       const nummer = element.name === "PartyTaxScheme" && element.children.some((kind) => kind.name === "CompanyID" && kind.term);
       for (const kind of element.children) if (!(nummer && kind.name === "TaxScheme")) pruefen(kind, element.name);
@@ -91,7 +111,7 @@ describe("eRechnungAnsicht", () => {
   it("fasst Satz, Kategorie und Steuerart je Gruppe in eine Zeile", () => {
     const { alles } = ansicht(readFileSync(new URL("brutto-980-zugferd.xml", ordner), "utf8"));
     const steuer = zeilen(alles).filter((zeile) => zeile.name === "Steuersatz");
-    expect(steuer.map((zeile) => zeile.wert)).toEqual(Array(2).fill("19 % · Regelsatz (S) · Umsatzsteuer (VAT)"));
+    expect(steuer.map((zeile) => zeile.wert)).toEqual(Array(2).fill("19 % [Regelsatz (S) · Umsatzsteuer (VAT)]"));
     expect(zeilen(alles).map((zeile) => zeile.name)).not.toContain("Steuerart");
     expect(angabeText("BT-119", "7.5")).toBe("7,5 %");
   });
@@ -107,7 +127,7 @@ describe("eRechnungAnsicht", () => {
     );
     expect(zeilen(fremd.alles).map((zeile) => zeile.wert)).toEqual(expect.arrayContaining(["1,00 €", "2,00 CHF"]));
     expect(zeilen(ansicht("<Invoice><DocumentCurrencyCode>CHF</DocumentCurrencyCode></Invoice>").alles).map((zeile) => zeile.wert)).toEqual([
-      "Schweizer Franken (CHF)",
+      "Schweizer Franken [Schweizer Franken (CHF)]",
     ]);
   });
 
@@ -128,7 +148,7 @@ describe("eRechnungAnsicht", () => {
     expect(zeilen(alles).map((zeile) => [zeile.name, zeile.wert])).toEqual([
       ["Straße", "Hafenweg 3\nHalle 2"],
       ["PLZ, Ort", "20457 Hamburg, Hamburg-Mitte"],
-      ["Land", "Deutschland (DE)"],
+      ["Land", "Deutschland [Deutschland (DE)]"],
     ]);
   });
 
@@ -137,8 +157,8 @@ describe("eRechnungAnsicht", () => {
       '<Invoice><InvoiceLine><InvoicedQuantity unitCode="H87">1</InvoicedQuantity><Price><BaseQuantity unitCode="HUR">100</BaseQuantity></Price></InvoiceLine></Invoice>',
     );
     expect(zeilen(alles).map((zeile) => [zeile.name, zeile.wert])).toEqual([
-      ["Menge", "1 Stück (H87)"],
-      ["Preisbasismenge", "100 Stunde (HUR)"],
+      ["Menge", "1 Stk. [Stück (H87)]"],
+      ["Preisbasismenge", "100 Std. [Stunde (HUR)]"],
     ]);
   });
 
@@ -148,7 +168,7 @@ describe("eRechnungAnsicht", () => {
       `<CrossIndustryInvoice><SupplyChainTradeTransaction><IncludedSupplyChainTradeLineItem><SpecifiedLineTradeAgreement>${basis("GrossPriceProductTradePrice")}${basis("NetPriceProductTradePrice")}</SpecifiedLineTradeAgreement></IncludedSupplyChainTradeLineItem></SupplyChainTradeTransaction></CrossIndustryInvoice>`,
     );
     const preisbasis = zeilen(alles).filter((zeile) => zeile.bt === "BT-149" || zeile.bt === "BT-150");
-    expect(preisbasis.map((zeile) => zeile.wert)).toEqual(["100", "Stück (H87)", "100", "Stück (H87)"]);
+    expect(preisbasis.map((zeile) => zeile.wert)).toEqual(["100", "Stk. [Stück (H87)]", "100", "Stk. [Stück (H87)]"]);
   });
 
   it("stellt den Verwendungszweck zur Zahlung", () => {
@@ -184,7 +204,7 @@ describe("eRechnungAnsicht", () => {
     for (const name of ["brutto-980-xrechnung-ubl.xml", "brutto-980-zugferd.xml"]) {
       const alle = zeilen(ansicht(readFileSync(new URL(name, ordner), "utf8")).alles);
       expect(alle.filter((zeile) => zeile.name.includes("›"))).toEqual([]);
-      expect(alle.filter((zeile) => zeile.name === "Steuersatz").map((zeile) => zeile.wert)).toContain("19 % · Regelsatz (S) · Umsatzsteuer (VAT)");
+      expect(alle.filter((zeile) => zeile.name === "Steuersatz").map((zeile) => zeile.wert)).toContain("19 % [Regelsatz (S) · Umsatzsteuer (VAT)]");
     }
   });
 
@@ -226,7 +246,7 @@ describe("eRechnungAnsicht", () => {
     const { alles } = ansicht(
       '<Invoice><AccountingSupplierParty><Party><EndpointID schemeID="EM">a@example.com</EndpointID><PartyIdentification><ID schemeID="0199">X1</ID></PartyIdentification></Party></AccountingSupplierParty></Invoice>',
     );
-    expect(zeilen(alles).map((zeile) => zeile.wert)).toEqual(expect.arrayContaining(["a@example.com · E-Mail (EM)", "X1 · Art 0199"]));
+    expect(zeilen(alles).map((zeile) => zeile.wert)).toEqual(expect.arrayContaining(["a@example.com · E-Mail [E-Mail (EM)]", "X1 · Art 0199"]));
   });
 
   it("nennt MINIMUM und BASIC-WL keine E-Rechnung", () => {

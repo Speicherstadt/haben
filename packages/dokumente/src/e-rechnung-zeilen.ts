@@ -1,11 +1,15 @@
 import type { ERechnungAbschnitt, ERechnungZeile } from "./e-rechnung-ansicht.ts";
 import { bgName } from "./e-rechnung-begriffe.ts";
+import { anzeige, marke, tooltip } from "./e-rechnung-marke.ts";
 
 /* Was zusammengehört, steht in der Ansicht einer E-Rechnung beieinander: Steuer, Anschrift, Menge und lose Angaben */
 
 const KATEGORIEN = new Set(["BT-95", "BT-102", "BT-118", "BT-151"]);
 export const STEUERSAETZE = new Set(["BT-96", "BT-103", "BT-119", "BT-152"]);
-/** Steuersatz, Kategorie und Steuerart einer Gruppe in einer Zeile: „19 % · Regelsatz (S) · Umsatzsteuer (VAT)“ */
+/** Regelsatz, Nullsatz und Umsatzsteuer sagt der Satz schon, sie stehen dann nur im Tooltip */
+const imSatzEnthalten = (wert: string) => /\((S|Z|VAT)\)$/.test(tooltip(wert));
+
+/** Steuersatz, Kategorie und Steuerart einer Gruppe in einer Zeile: „19 %“, „0 % · Reverse Charge“ */
 function steuerzeile(zeilen: ERechnungZeile[]): ERechnungZeile[] {
   const satz = zeilen.filter((zeile) => STEUERSAETZE.has(zeile.bt ?? ""));
   const kategorie = zeilen.filter((zeile) => KATEGORIEN.has(zeile.bt ?? ""));
@@ -14,7 +18,15 @@ function steuerzeile(zeilen: ERechnungZeile[]): ERechnungZeile[] {
   // Stehen mehrere Sätze in einer Gruppe, bliebe unklar, was zusammengehört
   if (teile.length < 2 || [satz, kategorie, art].some((liste) => liste.length > 1)) return zeilen;
   const bt = teile.flatMap((zeile) => zeile.bt ?? []).join(", ");
-  const eine = { name: satz.length > 0 ? "Steuersatz" : "Steuerkategorie", wert: teile.map((zeile) => zeile.wert).join(" · "), bt };
+  const codes = teile
+    .map((zeile) => tooltip(zeile.wert))
+    .filter(Boolean)
+    .join(" · ");
+  const gelesen = teile
+    .filter((zeile) => satz.length === 0 || !imSatzEnthalten(zeile.wert))
+    .map((zeile) => anzeige(zeile.wert))
+    .join(" · ");
+  const eine = { name: satz.length > 0 ? "Steuersatz" : "Steuerkategorie", wert: codes ? marke(gelesen, codes) : gelesen, bt };
   const stelle = zeilen.findIndex((zeile) => teile.includes(zeile));
   return zeilen.flatMap((zeile, nr) => (nr === stelle ? [eine] : teile.includes(zeile) ? [] : [zeile]));
 }

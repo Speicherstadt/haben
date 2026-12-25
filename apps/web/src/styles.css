@@ -2706,6 +2706,8 @@ fieldset.card > legend + * { clear: both; }
 .e-rechnung-summen > .e-rechnung-gesamt { border-top-color: var(--line); font-weight: 600; }
 .e-rechnung-gesamt dt { color: var(--ink); }
 .e-rechnung-text { margin: 0; white-space: pre-line; }
+/* Gepunktet unterstrichen: Hier sagt der Tooltip den Code */
+.e-rechnung-code { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
 .e-rechnung-positionen { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .e-rechnung-positionen :is(th, td) { padding: 4px 8px 4px 0; border-top: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
 .e-rechnung-positionen th { color: var(--muted); font-weight: 400; }
