@@ -25,7 +25,7 @@ import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import type { Notice } from "../../lib/use-action.ts";
 import type { BankKostenwahl } from "./-bank-kostenstellen.tsx";
 import { KasseKostenstellen } from "./-kasse-kostenstellen.tsx";
-import { BelegFeld } from "./-kasse-beleg.tsx";
+import { BelegFeld, bewegungMitBeleg } from "./-kasse-beleg.tsx";
 import { kindHint, type Mode } from "./-kasse-hinweis.ts";
 import { KassenListe } from "./-kasse-liste.tsx";
 import { NotizFeld } from "./-kasse-notiz.tsx";
@@ -143,7 +143,7 @@ function CashPage() {
       <div className="stack" style={{ gap: 16 }}>
         <CashForm data={data} onNotice={setNotice} />
         <NoticeBanner notice={notice} />
-        <KassenListe data={data} rolle={Route.useRouteContext().user.role} onNotice={setNotice} />
+        <KassenListe data={data} onNotice={setNotice} />
       </div>
     </>
   );
@@ -211,11 +211,7 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
       return `Nr. ${result.number} gebucht: Bareinnahme über ${formatEuro(amount)}, ${bareinnahmeText(steuer)}.`;
     }
     if (kind !== "rechnung") {
-      const upload = new FormData();
-      upload.set("angaben", JSON.stringify({ kind, date, amount, text, partnerNumber: Number(values.get("partnerNumber")) || undefined }));
-      const file = values.get("file");
-      if (file instanceof File && file.name) upload.set("file", file);
-      const result = await create({ data: upload });
+      const result = await create({ data: bewegungMitBeleg(values, { kind, date, amount, text }) });
       return `Nr. ${result.number} gebucht: ${cashBookingLabel(kind, data.rechtsform)} über ${formatEuro(amount)}.`;
     }
     const invoiceId = String(values.get("invoiceId") ?? "");

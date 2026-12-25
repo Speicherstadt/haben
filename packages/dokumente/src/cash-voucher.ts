@@ -5,7 +5,8 @@ import { printableText } from "./printable-text.ts";
 
 /*
  * Eigenbeleg zu einer Einlage, Entnahme, Abhebung oder Einzahlung der Kasse als PDF/A-3b (#3377), ein Blatt A4 mit Platz für
- * die Unterschrift; templates/eigenbeleg-kasse.typ setzt.
+ * die Unterschrift; templates/eigenbeleg-kasse.typ setzt. Die Angaben folgen dem Inhalt eines
+ * Belegs nach GoBD (BMF vom 28.11.2019), Rz. 77; der Aussteller trägt sich mit Name und Unterschrift ein.
  */
 
 export interface CashVoucher {

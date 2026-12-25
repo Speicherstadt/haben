@@ -90,10 +90,10 @@ describe("Kassenbuch als PDF (#3363)", () => {
     });
   });
 
-  it("nennt ohne Nummer, ob ein Beleg vorliegt; die Nummer geht vor (#3377)", () => {
+  it("nennt ohne Nummer, ob in Haben ein Beleg liegt; die Nummer geht vor (#3377)", () => {
     const reference = (e: Partial<CashBookReportEntry>) => cashBookPdfData({ ...report, entries: [entry(e)] }).rows[0]!.reference;
-    expect(reference({ evidence: true })).toBe("Beleg liegt vor");
-    expect(reference({ evidence: false })).toBe("ohne Beleg");
+    expect(reference({ evidence: true })).toBe("Beleg in Haben");
+    expect(reference({ evidence: false })).toBe("kein Beleg in Haben");
     expect(reference({ evidence: null })).toBe("");
     expect(reference({ evidence: true, reference: "B-17" })).toBe("B-17");
   });

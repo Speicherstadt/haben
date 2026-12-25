@@ -227,7 +227,7 @@ const CSV_COLUMNS = [
   "Umsatzsteuer",
   "Gegenkonto",
   "Erfasst",
-  "Beleg liegt vor",
+  "Beleg in Haben",
 ];
 
 /** Ein Stand des Kassenbuchs, aus dem CSV und PDF entstehen */

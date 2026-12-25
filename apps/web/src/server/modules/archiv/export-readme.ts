@@ -70,7 +70,7 @@ kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahres mit fortlaufe
                          Nummer, Anfangsbestand und Bestand nach jeder Zeile; bei
                          Bareinnahmen auf Rechnungen die Rechnungsnummer, dazu die im
                          Betrag enthaltene Umsatzsteuer, das Gegenkonto, der Tag
-                         der Erfassung und ob ein Beleg vorliegt.
+                         der Erfassung und ob in Haben ein Beleg liegt.
 kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbestand.
 kasse/belege/<Nr.>/      Nur wenn vorhanden: Dateien zu Einlagen, Entnahmen und Geld von
                          oder zur Bank, je Nummer im Kassenbuch ein Ordner.

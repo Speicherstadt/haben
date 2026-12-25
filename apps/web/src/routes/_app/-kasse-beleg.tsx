@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { type CashBooking, formatEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
@@ -27,10 +27,24 @@ export function BelegFeld() {
   );
 }
 
+/** Eine der vier Bewegungen mit ihrer Datei, wie createCashEntryFn sie erwartet */
+export function bewegungMitBeleg(values: FormData, angaben: { kind: CashBooking; date: string; amount: number; text: string }): FormData {
+  const upload = new FormData();
+  upload.set("angaben", JSON.stringify({ ...angaben, partnerNumber: Number(values.get("partnerNumber")) || undefined }));
+  const file = values.get("file");
+  if (file instanceof File && file.name) upload.set("file", file);
+  return upload;
+}
+
 /** Angehängte Dateien unter dem Text der Zeile */
 export function KassenzeileDateien({ files }: { files: { id: string; filename: string }[] }) {
   return files.map((file) => (
-    <NewTabLink key={file.id} className="small" style={{ display: "block" }} href={`/api/kassenbeleg/${file.id}`}>
+    <NewTabLink
+      key={file.id}
+      className="small"
+      style={{ display: "block", width: "fit-content", minHeight: 24, paddingBlock: 4 }}
+      href={`/api/kassenbeleg/${file.id}`}
+    >
       {file.filename}
     </NewTabLink>
   ));

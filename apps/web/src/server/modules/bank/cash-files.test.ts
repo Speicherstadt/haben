@@ -111,12 +111,47 @@ describe.skipIf(!testDatabaseUrl)("Belege zur Kassenzeile (Postgres, #3377)", ()
     expect(Buffer.from(beleg!.pdf.slice(0, 5)).toString()).toBe("%PDF-");
   });
 
-  it("Kassenbuch: CSV nennt, ob ein Beleg vorliegt", async () => {
+  it("Eigenbeleg: Angaben der Zeile, ohne eingegebenen Text bleibt der Anlass frei", async () => {
+    const { cashVoucher } = await import("./cash-files.ts");
+    await cash.createCashEntry(actor, { ...einlage, text: "Wechselgeld" }, today);
+    const { id } = await cash.createCashEntry(actor, { kind: "entnahme", date: "2026-10-02", amount: 8_000 }, today);
+    const [ersteZeile] = await sql`select id from cash_entries where number = 1`;
+    const [erfasst] = await sql`select (created_at at time zone 'Europe/Berlin')::date::text as tag from cash_entries where id = ${id}`;
+    expect(await cashVoucher(ersteZeile!.id, today)).toMatchObject({ number: 1, label: "Einlage", amount: 50_000, reason: "Wechselgeld" });
+    expect(await cashVoucher(id, today)).toEqual({
+      firma: { name: "Testfirma", strasse: "Musterstraße 1", plz: "93047", ort: "Regensburg" },
+      number: 2,
+      date: "2026-10-02",
+      recordedOn: erfasst!.tag,
+      label: "Entnahme",
+      amount: -8_000,
+      reason: "",
+      partner: "",
+      stand: today,
+    });
+  });
+
+  it("Eigenbeleg der GmbH: nennt die Art wie das Kassenbuch", async () => {
+    const { cashVoucher } = await import("./cash-files.ts");
+    await sql`update company set rechtsform = 'gmbh'`;
+    const { id } = await cash.createCashEntry(actor, einlage, today);
+    expect(await cashVoucher(id, today)).toMatchObject({ label: "Vom Gesellschafter", reason: "", partner: "" });
+  });
+
+  it("Eigenbeleg der GbR: nennt den Gesellschafter", async () => {
+    const { cashVoucher } = await import("./cash-files.ts");
+    await sql`update company set rechtsform = 'gbr'`;
+    await sql`insert into gbr_partners (id, name) values (1, 'Testperson A'), (2, 'Testperson B') on conflict do nothing`;
+    const { id } = await cash.createCashEntry(actor, { ...einlage, partnerNumber: 2 }, today);
+    expect(await cashVoucher(id, today)).toMatchObject({ label: "Einlage", partner: "2 Testperson B" });
+  });
+
+  it("Kassenbuch: CSV nennt, ob in Haben ein Beleg liegt", async () => {
     await cash.createCashEntry(actor, einlage, today, foto);
     await cash.createCashEntry(actor, { kind: "entnahme", date: "2026-10-02", amount: 1_000 }, today);
     await cash.createCashIncome(actor, { date: "2026-10-03", amount: 1_070, text: "Stand", steuer: { behandlung: "regulaer", steuersatz: 700 } }, today);
     const [kopf, , ...zeilen] = (await cash.cashBookCsv(2026)).trim().split("\r\n");
-    const spalte = kopf!.split(";").indexOf('"Beleg liegt vor"');
+    const spalte = kopf!.split(";").indexOf('"Beleg in Haben"');
     expect(zeilen.map((z) => z.split(";")[spalte])).toEqual(['"ja"', '"nein"', '""']);
   });
 

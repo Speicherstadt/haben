@@ -1,5 +1,5 @@
 import { CASH_BOOKINGS, cashEntryLabel, type CashBooking, germanDay, takesCashFiles } from "@haben/core";
-import { buildCashVoucherPdf, companyFilename } from "@haben/dokumente";
+import { buildCashVoucherPdf, type CashVoucher, companyFilename } from "@haben/dokumente";
 import { asc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { withActor } from "../../db/actor.ts";
@@ -70,8 +70,8 @@ export async function cashEntryFiles(ids: string[]) {
     .orderBy(asc(f.createdAt), asc(f.id));
 }
 
-/** Eigenbeleg zu einer Kassenzeile, bei jedem Abruf neu erstellt und nicht gespeichert; null, wo es keinen gibt */
-export async function cashVoucherFile(id: string, today: string): Promise<{ pdf: Uint8Array; filename: string } | null> {
+/** Angaben des Eigenbelegs zu einer Kassenzeile; null, wo es keinen gibt */
+export async function cashVoucher(id: string, today: string): Promise<CashVoucher | null> {
   const entry = await entryWithReversal(db, id);
   if (!entry) return null;
   const { name, strasse, plz, ort, rechtsform } = await loadCompany();
@@ -80,7 +80,7 @@ export async function cashVoucherFile(id: string, today: string): Promise<{ pdf:
     .from(schema.journalEntries)
     .innerJoin(schema.gbrPartners, eq(schema.gbrPartners.id, gbrPartnerDerBuchung()))
     .where(eq(schema.journalEntries.id, entry.journalEntryId!));
-  const pdf = buildCashVoucherPdf({
+  return {
     firma: { name, strasse, plz, ort },
     number: entry.number,
     date: entry.date,
@@ -91,6 +91,12 @@ export async function cashVoucherFile(id: string, today: string): Promise<{ pdf:
     reason: entry.text === CASH_BOOKINGS[entry.kind as CashBooking].label ? "" : entry.text,
     partner: partner ? `${partner.number} ${partner.name}` : "",
     stand: today,
-  });
-  return { pdf, filename: companyFilename(`Eigenbeleg-Kasse-${entry.number}`, name, "pdf") };
+  };
+}
+
+/** Eigenbeleg als PDF, bei jedem Abruf neu erstellt und nicht gespeichert */
+export async function cashVoucherFile(id: string, today: string): Promise<{ pdf: Uint8Array; filename: string } | null> {
+  const voucher = await cashVoucher(id, today);
+  if (!voucher) return null;
+  return { pdf: buildCashVoucherPdf(voucher), filename: companyFilename(`Eigenbeleg-Kasse-${voucher.number}`, voucher.firma.name, "pdf") };
 }

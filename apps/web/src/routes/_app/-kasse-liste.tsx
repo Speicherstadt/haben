@@ -1,5 +1,5 @@
 import { bareinnahmeText, cashEntryLabel, formatEuro } from "@haben/core";
-import { useRouter } from "@tanstack/react-router";
+import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
@@ -10,13 +10,16 @@ import { BelegDialog, KassenzeileDateien, KassenzeileMenue } from "./-kasse-bele
 import { KassenzeileText } from "./-kasse-zeile.tsx";
 
 type Data = Awaited<ReturnType<typeof getCashBook>>;
+type Zeile = Data["entries"][number];
+
+const appRoute = getRouteApi("/_app");
 
 /** Die Zeilen des gewählten Zeitraums mit Storno, Belegen und Eigenbeleg */
-export function KassenListe({ data, rolle, onNotice }: { data: Data; rolle: string; onNotice: (n: Notice) => void }) {
+export function KassenListe({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
   const router = useRouter();
   const reverse = useServerFn(reverseCashEntryFn);
-  const [confirming, setConfirming] = useState<(typeof data.entries)[number] | null>(null);
-  const [anhaengen, setAnhaengen] = useState<(typeof data.entries)[number] | null>(null);
+  const [confirming, setConfirming] = useState<Zeile | null>(null);
+  const [anhaengen, setAnhaengen] = useState<Zeile | null>(null);
 
   async function reverseNow(id: string) {
     try {
@@ -65,43 +68,60 @@ export function KassenListe({ data, rolle, onNotice }: { data: Data; rolle: stri
             <div />
           </div>
           {data.entries.map((e) => (
-            <div key={e.id} className="table-row cash-cols">
-              <div className="mono small muted">{e.number}</div>
-              <div className="small muted">{formatDate(e.date)}</div>
-              <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                <KassenzeileText zeile={e} rolle={rolle} />
-                <span className="small muted" style={{ display: "block" }}>
-                  {cashEntryLabel(e.kind, data.rechtsform)}
-                  {e.partnerName && ` · ${e.partnerNumber} ${e.partnerName}`}
-                  {e.invoiceNumber && ` ${e.invoiceNumber}`}
-                  {e.taxTreatment && e.taxRate !== null && ` · ${bareinnahmeText({ behandlung: e.taxTreatment, steuersatz: e.taxRate })}`}
-                  {e.recordedOn !== e.date && ` · erfasst am ${formatDate(e.recordedOn)}`}
-                  {e.reversed && " · storniert"}
-                </span>
-                <KassenzeileDateien files={e.files} />
-              </div>
-              <div className="num" style={{ fontWeight: 600, color: e.amount < 0 ? "var(--ink)" : "var(--accent-ink)" }}>
-                {e.amount > 0 ? "+" : ""}
-                {formatEuro(e.amount)}
-              </div>
-              <div className="num muted">{formatEuro(e.balance)}</div>
-              <div style={{ justifySelf: "end", display: "flex", alignItems: "center", gap: 4 }}>
-                {e.kind !== "beleg" && e.kind !== "import" && !e.reversesId && !e.reversed && (
-                  <button type="button" className="btn btn-sm" onClick={() => setConfirming(e)} aria-label={`Nr. ${e.number} stornieren`}>
-                    Stornieren
-                  </button>
-                )}
-                {e.takesFiles ? (
-                  <KassenzeileMenue zeile={e} onAnhaengen={() => setAnhaengen(e)} />
-                ) : (
-                  // Platz des Menüs, damit die Knöpfe untereinander stehen
-                  <span className="btn-icon" aria-hidden="true" />
-                )}
-              </div>
-            </div>
+            <KassenZeile key={e.id} zeile={e} rechtsform={data.rechtsform} onStornieren={() => setConfirming(e)} onAnhaengen={() => setAnhaengen(e)} />
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+function KassenZeile({
+  zeile: e,
+  rechtsform,
+  onStornieren,
+  onAnhaengen,
+}: {
+  zeile: Zeile;
+  rechtsform: Data["rechtsform"];
+  onStornieren: () => void;
+  onAnhaengen: () => void;
+}) {
+  const rolle = appRoute.useRouteContext().user.role;
+  return (
+    <div className="table-row cash-cols">
+      <div className="mono small muted">{e.number}</div>
+      <div className="small muted">{formatDate(e.date)}</div>
+      <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+        <KassenzeileText zeile={e} rolle={rolle} />
+        <span className="small muted" style={{ display: "block" }}>
+          {cashEntryLabel(e.kind, rechtsform)}
+          {e.partnerName && ` · ${e.partnerNumber} ${e.partnerName}`}
+          {e.invoiceNumber && ` ${e.invoiceNumber}`}
+          {e.taxTreatment && e.taxRate !== null && ` · ${bareinnahmeText({ behandlung: e.taxTreatment, steuersatz: e.taxRate })}`}
+          {e.recordedOn !== e.date && ` · erfasst am ${formatDate(e.recordedOn)}`}
+          {e.reversed && " · storniert"}
+        </span>
+        <KassenzeileDateien files={e.files} />
+      </div>
+      <div className="num" style={{ fontWeight: 600, color: e.amount < 0 ? "var(--ink)" : "var(--accent-ink)" }}>
+        {e.amount > 0 ? "+" : ""}
+        {formatEuro(e.amount)}
+      </div>
+      <div className="num muted">{formatEuro(e.balance)}</div>
+      <div style={{ justifySelf: "end", display: "flex", alignItems: "center", gap: 4 }}>
+        {e.kind !== "beleg" && e.kind !== "import" && !e.reversesId && !e.reversed && (
+          <button type="button" className="btn btn-sm" onClick={onStornieren} aria-label={`Nr. ${e.number} stornieren`}>
+            Stornieren
+          </button>
+        )}
+        {e.takesFiles ? (
+          <KassenzeileMenue zeile={e} onAnhaengen={onAnhaengen} />
+        ) : (
+          // Platz des Menüs, damit die Knöpfe untereinander stehen
+          <span className="btn-icon" aria-hidden="true" />
+        )}
+      </div>
+    </div>
   );
 }

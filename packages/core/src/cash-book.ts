@@ -36,7 +36,7 @@ export interface CashBookReportEntry {
   taxNote: string;
   /** Gegenkonten der Buchung (cashBookContraAccounts) */
   contraAccounts: readonly string[];
-  /** Beleg, Rechnung oder angehängte Datei (#3377); null, wo keiner fehlt (cashBookEvidence) */
+  /** Beleg, Rechnung oder Datei liegt in Haben (#3377); null: ohne Aussage (cashBookEvidence) */
   evidence: boolean | null;
   /** Durch eine Gegenzeile aufgehoben */
   reversed: boolean;
@@ -70,7 +70,7 @@ export const cashBookRateText = (rate: BasisPoints): string => formatRate(rate).
 export const takesCashFiles = (e: { kind: string; reversesId: string | null; reversed: boolean }): boolean =>
   Object.hasOwn(CASH_BOOKINGS, e.kind) && !e.reversesId && !e.reversed;
 
-/** Ob ein Beleg vorliegt; „nein“ nur, wo sich einer anhängen lässt, sonst ohne Aussage (Bareinnahme ohne Rechnung, Übernahme, Storno) */
+/** Ob in Haben ein Beleg liegt; „nein“ nur, wo sich einer anhängen lässt, sonst ohne Aussage (Bareinnahme ohne Rechnung, Übernahme, Storno) */
 export const cashBookEvidence = (e: { takesFiles: boolean; hasEvidence: boolean }): boolean | null => e.hasEvidence || (e.takesFiles ? false : null);
 
 /** Summe der Einnahmen und der Ausgaben, beide ohne Vorzeichen; ein Storno zählt auf der Seite seiner Gegenzeile */

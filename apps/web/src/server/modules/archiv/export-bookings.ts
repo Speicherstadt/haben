@@ -66,12 +66,12 @@ export async function* bookingFiles(year: number, gbr: boolean, problems: string
     } catch (error) {
       problems.push(`Kassenbuch ${year}: PDF nicht erstellt – ${error instanceof Error ? error.message : String(error)}`);
     }
-    yield* cashVoucherFiles(year, problems);
+    yield* cashEntryFilesOfYear(year, problems);
   }
 }
 
 /** kasse/belege/<Nr.>/: Dateien zu Einlage, Entnahme und Geldtransit (#3377), je laufender Nummer im Kassenbuch ein Ordner */
-async function* cashVoucherFiles(year: number, problems: string[]): AsyncGenerator<ArchiveFile> {
+async function* cashEntryFilesOfYear(year: number, problems: string[]): AsyncGenerator<ArchiveFile> {
   const e = schema.cashEntries;
   const entries = await db
     .select({ id: e.id, number: e.number })
