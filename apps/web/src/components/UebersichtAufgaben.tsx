@@ -27,11 +27,15 @@ export interface Todo {
     | "/kontakte/$id"
     | "/auswertungen/liquiditaet"
     | "/fristen"
-    | "/belege";
+    | "/belege"
+    | "/rechnungen/$id"
+    | "/angebote/$id";
   /** Bereich der Einstellungen, wenn to „/einstellungen“ ist */
   bereich?: SettingsArea;
   /** Der Kontakt, wenn to „/kontakte/$id“ ist */
   kontakt?: string;
+  /** Der Beleg, wenn to „/rechnungen/$id“ oder „/angebote/$id“ ist; der Link führt zur Karte „Per E-Mail“ */
+  beleg?: string;
   /** Das Konto, wenn to „/bank“ ist; ohne Angabe alle, das Standardkonto versteckte sonst offene Umsätze anderer */
   konto?: string;
   /** Pfad einer Seite, den der Server liefert (Link einer Frist, gefilterte Belegliste); geht vor `to` */
@@ -87,6 +91,19 @@ export function fristAufgaben(fristen: { id: string; titel: string; datum: strin
   ];
 }
 
+/** Geplante E-Mails, die nicht hinausgingen (#4062) */
+export function mailAufgaben(mails: { kind: "rechnung" | "angebot"; id: string; number: string; customer: string; label: string; note: string }[]): Todo[] {
+  return mails.map((m) => ({
+    id: `mail-${m.id}`,
+    title: `${m.kind === "angebot" ? "Angebot" : "Rechnung"} ${m.number} nicht gesendet`,
+    detail: `Geplant für ${m.label} an ${m.customer}: ${m.note}`,
+    action: "Öffnen",
+    tone: "warn",
+    to: m.kind === "angebot" ? "/angebote/$id" : "/rechnungen/$id",
+    beleg: m.id,
+  }));
+}
+
 /** Offene Belege (#3401): „N Belege zu prüfen“ führt zur Belegliste unter „Zu prüfen“ */
 export function belegeAufgaben(offen: number): Todo[] {
   if (offen <= 0) return [];
@@ -133,6 +150,10 @@ function Eintrag({ todo, zeitraum, onErledigen }: { todo: Todo; zeitraum: string
     </a>
   ) : todo.to === "/kontakte/$id" ? (
     <Link to="/kontakte/$id" params={{ id: todo.kontakt ?? "" }} className="todo">
+      {inhalt}
+    </Link>
+  ) : todo.to === "/rechnungen/$id" || todo.to === "/angebote/$id" ? (
+    <Link to={todo.to} params={{ id: todo.beleg ?? "" }} hash="mail-heading" className="todo">
       {inhalt}
     </Link>
   ) : (

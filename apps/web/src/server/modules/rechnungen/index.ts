@@ -78,6 +78,8 @@ export {
   sendInvoiceMail,
   sendQuoteMail,
 } from "./invoice-mail.ts";
+export { cancelScheduledMail, failedScheduledMails, type MailDocument, type ScheduledMail, scheduleDraft, scheduledMailOf } from "./scheduled-mail.ts";
+export { planMail, runDueScheduledMails } from "./scheduled-mail-run.ts";
 export {
   createDraftForReference,
   draftInputOf,

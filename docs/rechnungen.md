@@ -412,7 +412,7 @@ Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtu
 2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll. Über **PDF anhängen** kannst du weitere PDFs auswählen; versehentlich gewählte Dateien lassen sich vor dem Klick auf **Jetzt senden** über **Entfernen** wieder aus der Auswahl nehmen. Beim Senden werden sie dauerhaft an der Rechnung gespeichert.
 3. **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
 4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen. Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht sie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist. Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
-5. **Jetzt senden** verschickt die Mail sofort.
+5. **Jetzt senden** verschickt die Mail sofort, **Später senden …** [zu einem gewählten Zeitpunkt](#später-senden).
 
 Bei GmbH und UG hängt Haben die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug) als Signatur unter den Text.
 
@@ -424,7 +424,19 @@ Bei GmbH und UG hängt Haben die [Pflichtangaben](#pflichtangaben-einer-gmbh-ode
 
 Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
 
-**Vorlagen:** Betreff und Text stellst du unter Einstellungen › E-Mail in der Karte **E-Mail-Vorlagen** ein, je Sprache und Art:
+### Später senden
+
+**Später senden …** blendet Datum und volle Stunde in deutscher Zeit ein, vorgeschlagen ist der nächste Werktag um 8 Uhr. **Versand planen** hält Empfänger, Betreff, Text und Anhänge so fest, wie sie im Formular stehen. Unter **Per E-Mail** steht dann „Geplant für 12.05., 8 Uhr“ mit **Ändern** und **Abbrechen**.
+
+- **Entfällt:** Stornierst du die Rechnung vorher oder sendest sie von Hand, geht die geplante E-Mail nicht mehr hinaus. Der Grund steht am Beleg.
+- **Haben lief zum Termin nicht:** Die E-Mail geht nach dem nächsten Start hinaus, wenn der Termin höchstens einen Tag her ist. Sonst bleibt sie liegen.
+- **Nicht gesendet:** Eine gescheiterte oder liegen gebliebene E-Mail steht auf der Übersicht unter **Zu erledigen**. Haben versucht es nicht von selbst noch einmal. Am Beleg sendest oder planst du sie mit **Neu senden** oder nimmst die Meldung mit **Verwerfen** weg.
+
+Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote.md#per-e-mail-senden), je Beleg eine E-Mail; Entwürfe und Mahnungen nicht.
+
+### Vorlagen
+
+Betreff und Text stellst du unter Einstellungen › E-Mail in der Karte **E-Mail-Vorlagen** ein, je Sprache und Art:
 
 | Vorlage | gilt für | leer |
 | --- | --- | --- |

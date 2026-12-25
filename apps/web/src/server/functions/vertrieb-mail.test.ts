@@ -17,6 +17,9 @@ vi.mock("../modules/rechnungen/index.ts", async () => ({
   invoiceMailDraft: send,
   quoteMailDraft: send,
   dunningMailDraft: send,
+  scheduleDraft: send,
+  planMail: send,
+  cancelScheduledMail: send,
   invoiceMailSchema: (await import("zod")).z.any(),
   outgoingMailSchema: (await import("zod")).z.any(),
 }));
@@ -30,5 +33,14 @@ describe("Belegversand durch „vertrieb“ (#607)", () => {
     await expect(call(mail.sendDocumentMail, { kind, id: "x", mail: {} })).rejects.toThrow("versendet der Inhaber");
     await expect(call(mail.getMailDraft, { kind, id: "x" })).rejects.toThrow("versendet der Inhaber");
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("„vertrieb“ plant den Versand von Angeboten, nicht von Rechnungen (#4062)", async () => {
+    const rechnung = { kind: "rechnung", id: "x", mail: {}, date: "2026-05-12", hour: 8 };
+    for (const fn of [mail.planDocumentMail, mail.cancelPlannedMail, mail.getScheduleDraft])
+      await expect(call(fn, rechnung)).rejects.toThrow("versendet der Inhaber");
+    expect(send).not.toHaveBeenCalled();
+    for (const fn of [mail.planDocumentMail, mail.cancelPlannedMail, mail.getScheduleDraft]) await call(fn, { ...rechnung, kind: "angebot" });
+    expect(send).toHaveBeenCalledTimes(3);
   });
 });

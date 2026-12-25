@@ -3725,6 +3725,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.scheduled_mails",
+      "name": "scheduled_mails_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER scheduled_mails_audit AFTER INSERT OR DELETE OR UPDATE ON public.scheduled_mails FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.scheduled_mails",
+      "name": "scheduled_mails_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER scheduled_mails_no_truncate BEFORE TRUNCATE ON public.scheduled_mails FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.seal_contents",
       "name": "seal_contents_append_only",
       "enabled": "O",

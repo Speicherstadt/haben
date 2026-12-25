@@ -4,11 +4,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
 import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx";
+import { focusScheduledMail, isOpen, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { useAction } from "../../../lib/use-action.ts";
+import { type Notice, useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import type { CorrectionSelection } from "../../../server/modules/rechnungen/index.ts";
 import { cancelFinalInvoice, correctFinalInvoice } from "../../../server/functions/invoices.ts";
@@ -38,14 +39,14 @@ export function FinalInvoice({ data }: { data: Detail }) {
   const ausbuchen = useAusbuchen();
   /** Was gerade per E-Mail versendet wird: die Rechnung oder eine Mahnung */
   const [mailing, setMailing] = useState<{ kind: "rechnung" | "mahnung"; id: string } | null>(null);
-  const [mailNotice, setMailNotice] = useState<string | null>(null);
+  const [mailNotice, setMailNotice] = useState<Notice>(null);
   const startMail = (kind: "rechnung" | "mahnung", id: string) => {
     setMailNotice(null);
     setMailing({ kind, id });
   };
   const mailDone = (message: string) => {
     setMailing(null);
-    setMailNotice(message);
+    setMailNotice({ tone: "ok", text: message, fokus: true });
     void router.invalidate();
   };
   const cancelled = correctedBy.find((c) => c.kind === "storno" && c.status === "final");
@@ -73,6 +74,11 @@ export function FinalInvoice({ data }: { data: Detail }) {
             notice={mailNotice}
             onSend={() => startMail("rechnung", invoice.id)}
             onDone={mailDone}
+            onBack={() => {
+              setMailing(null);
+              focusScheduledMail();
+            }}
+            onCancelled={setMailNotice}
           />
 
           <Mahnverlauf
@@ -121,16 +127,20 @@ function MailKarte({
   notice,
   onSend,
   onDone,
+  onBack,
+  onCancelled,
 }: {
   data: Detail;
   inhaber: boolean;
   primaer: boolean;
   formOffen: boolean;
-  notice: string | null;
+  notice: Notice;
   onSend: () => void;
   onDone: (message: string) => void;
+  onBack: () => void;
+  onCancelled: (notice: Notice) => void;
 }) {
-  const { invoice } = data;
+  const { invoice, scheduledMail } = data;
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
@@ -155,14 +165,21 @@ function MailKarte({
           Noch nicht per E-Mail versendet.
         </p>
       )}
-      {notice && (
-        <div className="banner banner-ok" role="status">
-          {notice}
-        </div>
+      <NoticeBanner notice={notice} />
+      {scheduledMail && !formOffen && (
+        <ScheduledMailEntry
+          kind="rechnung"
+          id={invoice.id}
+          scheduled={scheduledMail}
+          readOnly={!inhaber}
+          primary={primaer}
+          onEdit={onSend}
+          onCancelled={onCancelled}
+        />
       )}
       {!inhaber ? null : formOffen ? (
-        <SendMailForm kind="rechnung" art={invoice.documentType} id={invoice.id} onDone={onDone} />
-      ) : (
+        <SendMailForm kind="rechnung" art={invoice.documentType} id={invoice.id} onDone={onDone} onBack={onBack} />
+      ) : isOpen(scheduledMail) ? null : (
         <div className="actions">
           <button type="button" className={primaer ? "btn btn-primary" : "btn"} onClick={onSend}>
             {versendet(data.mails) ? "Erneut senden" : `${titleOf(invoice)} senden`}

@@ -1,0 +1,54 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { ScheduledMail } from "../server/modules/rechnungen/index.ts";
+
+vi.mock("../server/functions/invoice-mail.ts", () => ({ cancelPlannedMail: () => undefined }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: () => undefined }) }));
+
+const { isOpen, ScheduledMailEntry } = await import("./ScheduledMail.tsx");
+
+const mail = (overrides: Partial<ScheduledMail> = {}): ScheduledMail => ({
+  status: "planned",
+  note: null,
+  label: "12.05., 8 Uhr",
+  to: "einkauf@nordwerk.example",
+  ...overrides,
+});
+const html = (scheduled: ScheduledMail, readOnly = false) =>
+  renderToStaticMarkup(createElement(ScheduledMailEntry, { kind: "rechnung", id: "r", scheduled, readOnly, onEdit: () => {}, onCancelled: () => {} }));
+
+describe("Geplanter Versand am Beleg (#4062)", () => {
+  it("nennt Termin und Empfänger, mit Ändern und Abbrechen", () => {
+    const geplant = html(mail());
+    expect(geplant).toContain("Geplant für 12.05., 8 Uhr");
+    expect(geplant).toContain("An einkauf@nordwerk.example");
+    expect(geplant).toContain(">Abbrechen</button>");
+    expect(geplant).toContain(">Ändern</button>");
+  });
+
+  it("zeigt der Steuerberatung den Termin ohne Knöpfe, ebenso während des Versands", () => {
+    expect(html(mail(), true)).toContain("Geplant für 12.05., 8 Uhr");
+    expect(html(mail(), true)).not.toContain("<button");
+    expect(html(mail({ status: "sending" }))).toContain("wird gerade gesendet");
+    expect(html(mail({ status: "sending" }))).not.toContain("<button");
+  });
+
+  it("nennt, warum ein Versand scheiterte oder entfiel", () => {
+    const gescheitert = html(mail({ status: "failed", note: "Postfach voll" }));
+    expect(gescheitert).toContain("Postfach voll");
+    expect(gescheitert).toContain("Nicht gesendet");
+    expect(gescheitert).toContain(">Verwerfen</button>");
+    expect(gescheitert).toContain(">Neu senden</button>");
+    const entfallen = html(mail({ status: "dropped", note: "Die Rechnung ist storniert mit 2026-002." }));
+    expect(entfallen).toContain("Der für 12.05., 8 Uhr geplante Versand ist entfallen: Die Rechnung ist storniert mit 2026-002.");
+    expect(entfallen).not.toContain("<button");
+  });
+
+  it("ersetzt den Knopf zum Senden nur, solange etwas offen ist", () => {
+    expect([mail(), mail({ status: "sending" }), mail({ status: "failed" })].every(isOpen)).toBe(true);
+    expect(isOpen(mail({ status: "dropped" }))).toBe(false);
+    expect(isOpen(null)).toBe(false);
+  });
+});

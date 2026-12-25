@@ -1,16 +1,16 @@
-import { type Belegart, belegartWorte } from "@haben/core";
+import { type Belegart, belegartWorte, sendTimeProblem } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { uploadInvoiceAttachments } from "../server/functions/invoice-attachments.ts";
-import { getMailDraft, sendDocumentMail } from "../server/functions/invoice-mail.ts";
+import { getMailDraft, getScheduleDraft, planDocumentMail, sendDocumentMail } from "../server/functions/invoice-mail.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
-import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
-import { Select } from "./Select.tsx";
+import { type SendTime, SendTimeFields } from "./ScheduledMail.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
+import { TemplateChoice } from "./SendMailTemplate.tsx";
 
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
@@ -23,8 +23,12 @@ function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
 function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) {
   const router = useRouter();
   const load = useServerFn(getMailDraft);
+  const loadSchedule = useServerFn(getScheduleDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [schedule, setSchedule] = useState<Awaited<ReturnType<typeof getScheduleDraft>> | null>(null);
+  /** Gewählter Termin (#4062); null heißt jetzt senden */
+  const [sendTime, setSendTime] = useState<SendTime | null>(null);
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -40,21 +44,28 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
     const key = `${kind}:${id}`;
     if (loadedKey.current === key) return;
     let active = true;
-    load({ data: { kind, id } })
-      .then((d) => {
+    Promise.all([load({ data: { kind, id } }), kind === "mahnung" ? null : loadSchedule({ data: { kind, id } })])
+      .then(([d, s]) => {
         if (!active) return;
         loadedKey.current = key;
+        const planned = s?.planned;
+        const extra = extraAttachmentsOf(d).map((a) => a.id);
         setDraft(d);
-        setTo(d.to);
-        setSubject(d.subject);
-        setBody(d.body);
-        setAttachmentIds(extraAttachmentsOf(d).map((a) => a.id));
+        setSchedule(s);
+        setTo(planned?.to ?? d.to);
+        setSubject(planned?.subject ?? d.subject);
+        setBody(planned?.body ?? d.body);
+        setAttachmentIds(planned ? extra.filter((a) => planned.attachmentIds.includes(a)) : extra);
+        if (!planned) return;
+        setCopyToMe(planned.copyToMe);
+        setAnsprechpartnerCopy(planned.ansprechpartnerCopy);
+        setSendTime({ date: planned.date, hour: planned.hour });
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e)));
     return () => {
       active = false;
     };
-  }, [load, kind, id]);
+  }, [load, loadSchedule, kind, id]);
 
   async function prepareAttachmentIds(): Promise<{ ids: string[]; uploaded: boolean; error: string | null }> {
     if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, uploaded: false, error: null };
@@ -76,6 +87,9 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
   return {
     router,
     draft,
+    schedule,
+    sendTime,
+    setSendTime,
     loadError,
     to,
     setTo,
@@ -95,6 +109,59 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
   };
 }
 
+/** Prüft und sendet das Formular, oder plant den Versand, wenn ein Termin gewählt ist */
+function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, state: ReturnType<typeof useMailFormState>, onDone: (message: string) => void) {
+  const send = useServerFn(sendDocumentMail);
+  const plan = useServerFn(planDocumentMail);
+  const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const { sendTime } = state;
+  const {
+    form,
+    error: fehler,
+    check,
+  } = useSubmitCheck({
+    to: state.to.trim() === "" ? "Trag die E-Mail-Adresse ein." : null,
+    subject: state.subject.trim() === "" ? "Trag einen Betreff ein." : null,
+    body: state.body.trim() === "" ? "Trag den Text der E-Mail ein." : null,
+    date: sendTime && (sendTime.date === "" ? "Trag das Datum ein." : sendTimeProblem(sendTime.date, sendTime.hour, new Date())),
+  });
+
+  /** Was schiefging, oder null; dann hat `onDone` das Formular geschlossen */
+  async function submit(): Promise<string | null> {
+    const prepared = await state.prepareAttachmentIds();
+    if (prepared.uploaded) void state.router.invalidate();
+    if (prepared.error) return prepared.error;
+    const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
+    const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
+    if (kind !== "mahnung" && sendTime) {
+      await plan({ data: { kind, id, mail: mitAnhaengen, ...sendTime } });
+      onDone("Versand geplant.");
+      return null;
+    }
+    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen } });
+    if (!result.ok) return `Nicht gesendet: ${result.error}`;
+    onDone(`An ${state.to} gesendet.`);
+    return null;
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!check()) return;
+    setBusy(true);
+    setSubmitError(null);
+    try {
+      setSubmitError(await submit());
+    } catch (e) {
+      setSubmitError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { form, fehler, busy, error: submitError ?? state.loadError, onSubmit };
+}
+
 /**
  * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
  * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
@@ -104,55 +171,18 @@ export function SendMailForm({
   art,
   id,
   onDone,
+  onBack,
 }: {
   kind: "rechnung" | "mahnung" | "angebot";
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
   id: string;
   onDone: (message: string) => void;
+  /** Schließt das Formular, ohne einen geplanten Versand zu ändern (#4062) */
+  onBack?: () => void;
 }) {
-  const send = useServerFn(sendDocumentMail);
   const state = useMailFormState(kind, id);
-  const [busy, setBusy] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const error = submitError ?? state.loadError;
-
-  const {
-    form,
-    error: fehler,
-    check,
-  } = useSubmitCheck({
-    to: state.to.trim() === "" ? "Trag die E-Mail-Adresse ein." : null,
-    subject: state.subject.trim() === "" ? "Trag einen Betreff ein." : null,
-    body: state.body.trim() === "" ? "Trag den Text der E-Mail ein." : null,
-  });
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!check()) return;
-    setBusy(true);
-    setSubmitError(null);
-    try {
-      const prepared = await state.prepareAttachmentIds();
-      if (prepared.error) {
-        if (prepared.uploaded) void state.router.invalidate();
-        setSubmitError(prepared.error);
-        return;
-      }
-      const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-      const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
-      if (result.ok) {
-        onDone(`An ${state.to} gesendet.`);
-        return;
-      }
-      if (prepared.uploaded) void state.router.invalidate();
-      setSubmitError(`Nicht gesendet: ${result.error}`);
-    } catch (e) {
-      setSubmitError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { form, fehler, busy, error, onSubmit } = useMailSubmit(kind, id, state, onDone);
 
   if (!state.draft) {
     return error ? (
@@ -236,12 +266,33 @@ export function SendMailForm({
           {error}
         </div>
       )}
-      <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Sendet …" : "Jetzt senden"}
-        </button>
-      </div>
+      {state.sendTime && <SendTimeFields time={state.sendTime} onTime={state.setSendTime} error={fehler("date")} />}
+      <SendActions state={state} busy={busy} onBack={onBack} />
     </form>
+  );
+}
+
+/** Knöpfe unter dem Formular; einer davon sendet oder plant, je nachdem, ob ein Termin gewählt ist (#4062) */
+function SendActions({ state, busy, onBack }: { state: ReturnType<typeof useMailFormState>; busy: boolean; onBack: (() => void) | undefined }) {
+  const { schedule, sendTime, setSendTime } = state;
+  const planned = schedule?.planned;
+  const termin = planned ? { date: planned.date, hour: planned.hour } : (schedule?.suggestion ?? null);
+  return (
+    <div className="actions">
+      {onBack && planned && (
+        <button type="button" className="btn" disabled={busy} onClick={onBack}>
+          Zurück
+        </button>
+      )}
+      {schedule && (
+        <button type="button" className="btn" disabled={busy} onClick={() => setSendTime(sendTime ? null : termin)}>
+          {sendTime ? "Jetzt senden …" : "Später senden …"}
+        </button>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={busy}>
+        {sendTime ? (busy ? "Plant …" : "Versand planen") : busy ? "Sendet …" : "Jetzt senden"}
+      </button>
+    </div>
   );
 }
 
@@ -312,61 +363,6 @@ function EmpfaengerFeld({
           Beim Kunden ist keine E-Mail-Adresse hinterlegt; im Kontakt eintragen, dann ist sie beim nächsten Mal vorbelegt.
         </p>
       )}
-    </>
-  );
-}
-
-type Choice = Draft["templates"][number];
-const STANDARD = "standard";
-
-/**
- * Auswahl der Vorlage (#2501), nur bei mehr als einer für Art und Sprache. Ein Wechsel setzt Betreff und Text neu; sind sie
- * schon geändert, fragt sie vorher, denn die Änderungen gingen verloren.
- */
-function TemplateChoice({
-  choices,
-  subject,
-  body,
-  setSubject,
-  setBody,
-}: {
-  choices: Choice[];
-  subject: string;
-  body: string;
-  setSubject: (text: string) => void;
-  setBody: (text: string) => void;
-}) {
-  const [chosenId, setChosenId] = useState(STANDARD);
-  const [pending, setPending] = useState<string | null>(null);
-  if (choices.length < 2) return null;
-  const find = (id: string) => choices.find((c) => (c.id ?? STANDARD) === id);
-  const apply = (id: string) => {
-    const choice = find(id);
-    if (!choice) return;
-    setChosenId(id);
-    setSubject(choice.subject);
-    setBody(choice.body);
-  };
-  const chosen = find(chosenId);
-  const choose = (id: string) => (chosen && (subject !== chosen.subject || body !== chosen.body) ? setPending(id) : apply(id));
-  return (
-    <>
-      <Field label="Vorlage">
-        {(control) => <Select {...control} value={chosenId} options={choices.map((c) => ({ value: c.id ?? STANDARD, label: c.name }))} onChange={choose} />}
-      </Field>
-      <ConfirmDialog
-        open={pending !== null}
-        title="Betreff und Text ersetzen?"
-        confirmLabel="Ersetzen"
-        danger
-        onConfirm={() => {
-          if (pending !== null) apply(pending);
-          setPending(null);
-        }}
-        onClose={() => setPending(null)}
-      >
-        <p>Du hast Betreff oder Text geändert. Mit der anderen Vorlage gehen diese Änderungen verloren.</p>
-      </ConfirmDialog>
     </>
   );
 }

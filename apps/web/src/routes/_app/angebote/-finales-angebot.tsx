@@ -9,10 +9,11 @@ import { QuoteChoices } from "../../../components/QuoteChoices.tsx";
 import { QuotePlan } from "../../../components/QuotePlan.tsx";
 import { QuoteStatus } from "../../../components/QuoteStatus.tsx";
 import { QuoteHead } from "./-angebot-kopf.tsx";
+import { focusScheduledMail, isOpen, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { useAction } from "../../../lib/use-action.ts";
+import { type Notice, useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { copyQuoteFn, decideQuote, type getQuoteDetail, invoiceFromQuote, reviseQuoteFn } from "../../../server/functions/quotes.ts";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
@@ -121,7 +122,7 @@ export function FinalQuote({ data }: { data: Detail }) {
 
           <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable={false} />
 
-          <MailCard quote={quote} mails={data.mails} />
+          <MailCard quote={quote} mails={data.mails} scheduledMail={data.scheduledMail} />
 
           <div className="banner banner-info">
             <Icon name="info" />
@@ -181,10 +182,14 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
 }
 
 /** Versandhistorie und Formular zum (erneuten) Versenden des Angebots */
-function MailCard({ quote, mails }: { quote: Detail["quote"]; mails: Detail["mails"] }) {
+function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails" | "scheduledMail">) {
   const router = useRouter();
   const [mailing, setMailing] = useState(false);
-  const [mailNotice, setMailNotice] = useState<string | null>(null);
+  const [mailNotice, setMailNotice] = useState<Notice>(null);
+  const openForm = () => {
+    setMailNotice(null);
+    setMailing(true);
+  };
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
@@ -207,11 +212,8 @@ function MailCard({ quote, mails }: { quote: Detail["quote"]; mails: Detail["mai
           Noch nicht per E-Mail versendet.
         </p>
       )}
-      {mailNotice && (
-        <div className="banner banner-ok" role="status">
-          {mailNotice}
-        </div>
-      )}
+      <NoticeBanner notice={mailNotice} />
+      {scheduledMail && !mailing && <ScheduledMailEntry kind="angebot" id={quote.id} scheduled={scheduledMail} onEdit={openForm} onCancelled={setMailNotice} />}
       {quote.replacedBy ? (
         // Nur die jüngste Fassung geht hinaus (#1570); der Server sperrt den Versand ebenso
         <p className="small muted" style={{ margin: 0 }}>
@@ -223,20 +225,17 @@ function MailCard({ quote, mails }: { quote: Detail["quote"]; mails: Detail["mai
           id={quote.id}
           onDone={(message) => {
             setMailing(false);
-            setMailNotice(message);
+            setMailNotice({ tone: "ok", text: message, fokus: true });
             void router.invalidate();
           }}
+          onBack={() => {
+            setMailing(false);
+            focusScheduledMail();
+          }}
         />
-      ) : (
+      ) : isOpen(scheduledMail) ? null : (
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setMailNotice(null);
-              setMailing(true);
-            }}
-          >
+          <button type="button" className="btn" onClick={openForm}>
             {mails.some((m) => m.ok) ? "Erneut senden" : "Angebot senden"}
           </button>
         </div>

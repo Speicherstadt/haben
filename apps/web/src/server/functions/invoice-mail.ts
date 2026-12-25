@@ -1,11 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
+  cancelScheduledMail,
   dunningMailDraft,
   invoiceMailDraft,
   invoiceMailSchema,
   outgoingMailSchema,
+  planMail,
   quoteMailDraft,
+  scheduleDraft,
   sendDunningMail,
   sendInvoiceMail,
   sendQuoteMail,
@@ -21,6 +24,9 @@ const outgoing = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("mahnung"), id: z.uuid(), mail: outgoingMailSchema }),
   z.object({ kind: z.literal("angebot"), id: z.uuid(), mail: invoiceMailSchema }),
 ]);
+
+/** Planen lassen sich Rechnung und Angebot, keine Mahnung (#4062) */
+const plannable = z.object({ kind: z.enum(["rechnung", "angebot"]), id: z.uuid() });
 
 /** „vertrieb“ versendet Angebote, keine Rechnungen und Mahnungen (#607) */
 function nurAngebot(role: string, kind: string) {
@@ -49,4 +55,30 @@ export const sendDocumentMail = createServerFn({ method: "POST" })
       : data.kind === "angebot"
         ? sendQuoteMail(context.user.id, data.id, data.mail)
         : sendDunningMail(context.user.id, data.id, data.mail);
+  });
+
+/** Vorgeschlagener Termin und, was schon geplant ist */
+export const getScheduleDraft = createServerFn({ method: "GET" })
+  .middleware([verkaufMiddleware])
+  .validator(plannable)
+  .handler(({ data, context }) => {
+    nurAngebot(context.user.role, data.kind);
+    return scheduleDraft(data);
+  });
+
+/** Plant den Versand oder ändert den geplanten; `hour` ist die volle Stunde in Berliner Zeit */
+export const planDocumentMail = createServerFn({ method: "POST" })
+  .middleware([verkaufMiddleware])
+  .validator(plannable.extend({ mail: invoiceMailSchema, date: z.iso.date(), hour: z.number().int().min(0).max(23) }))
+  .handler(async ({ data: { kind, id, mail, date, hour }, context }) => {
+    nurAngebot(context.user.role, kind);
+    await planMail(context.user.id, { kind, id }, mail, { date, hour });
+  });
+
+export const cancelPlannedMail = createServerFn({ method: "POST" })
+  .middleware([verkaufMiddleware])
+  .validator(plannable)
+  .handler(async ({ data, context }) => {
+    nurAngebot(context.user.role, data.kind);
+    await cancelScheduledMail(context.user.id, data);
   });

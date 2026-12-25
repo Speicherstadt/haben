@@ -14,6 +14,7 @@ import { fillTemplate } from "./beleg-platzhalter.ts";
 import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { displayGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
 import { replacedByNumber } from "./quote-revision.ts";
+import { type MailDocument, sendByHand } from "./scheduled-mail.ts";
 import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
@@ -91,6 +92,8 @@ export const invoiceMailSchema = outgoingMailSchema.extend({
 
 export type InvoiceMail = z.input<typeof invoiceMailSchema>;
 
+const NO_ACCESS = "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).";
+
 function blindCopy({ copyToMe }: { copyToMe: boolean }, settings: Parameters<typeof copyAddress>[0]) {
   const bcc = copyToMe ? copyAddress(settings) : "";
   return bcc ? { bcc } : {};
@@ -143,12 +146,23 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
   };
 }
 
+/** Prüft beim Planen (#4062), was sonst erst zum Termin auffiele: festgeschrieben, Zugang eingerichtet, Anhänge vorhanden */
+export async function assertMailable({ kind, id }: MailDocument, attachmentIds: string[]): Promise<void> {
+  const { settings } = await belegVersand(kind === "rechnung" ? await loadInvoice(id) : await loadQuote(id));
+  if (!settings) throw new MailError(NO_ACCESS);
+  await (kind === "rechnung" ? attachmentsForMail(id, attachmentIds) : quoteAttachmentsForMail(id, attachmentIds));
+}
+
+/** Versand von Hand; einen geplanten Versand derselben Rechnung löst er ab (#4062) */
+export const sendInvoiceMail = (actor: string, invoiceId: string, input: InvoiceMail) =>
+  sendByHand(actor, { kind: "rechnung", id: invoiceId }, () => deliverInvoiceMail(actor, invoiceId, input));
+
 /** Versand mit PDF (und bei XRechnung XML) und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
-export async function sendInvoiceMail(actor: string, invoiceId: string, input: InvoiceMail) {
+export async function deliverInvoiceMail(actor: string, invoiceId: string, input: InvoiceMail) {
   const mail = invoiceMailSchema.parse(input);
   const invoice = await loadInvoice(invoiceId);
   const { settings, company, marke } = await belegVersand(invoice);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   const extra = await attachmentsForMail(invoiceId, mail.attachmentIds);
   return send(actor, {
     kind: "rechnung",
@@ -208,7 +222,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
   // Eine frühere Mahnung erneut zu senden, mahnt auch
   await assertNotHeld(invoice, today);
   const { settings, company, marke } = await belegVersand(invoice);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   return send(actor, {
     kind: "mahnung",
     to: mail.to,
@@ -287,12 +301,16 @@ export async function quoteMailDraft(quoteId: string, senderName = "") {
   };
 }
 
+/** Versand von Hand; einen geplanten Versand desselben Angebots löst er ab (#4062) */
+export const sendQuoteMail = (actor: string, quoteId: string, input: InvoiceMail) =>
+  sendByHand(actor, { kind: "angebot", id: quoteId }, () => deliverQuoteMail(actor, quoteId, input));
+
 /** Versand mit dem PDF und den ausgewählten Zusatzanhängen; das Protokoll nennt alle Dateinamen */
-export async function sendQuoteMail(actor: string, quoteId: string, input: InvoiceMail) {
+export async function deliverQuoteMail(actor: string, quoteId: string, input: InvoiceMail) {
   const mail = invoiceMailSchema.parse(input);
   const quote = await loadQuote(quoteId);
   const { settings, company, marke } = await belegVersand(quote);
-  if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
+  if (!settings) throw new MailError(NO_ACCESS);
   const extra = await quoteAttachmentsForMail(quoteId, mail.attachmentIds);
   return send(actor, {
     kind: "angebot",

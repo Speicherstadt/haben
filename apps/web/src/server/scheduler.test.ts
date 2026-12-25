@@ -15,6 +15,7 @@ const jobs = vi.hoisted(() => ({
   runDueFristenMails: vi.fn(),
   runDueAmazonAbruf: vi.fn(),
   runDueMomentaufnahme: vi.fn(),
+  runDueScheduledMails: vi.fn(),
 }));
 
 vi.mock("./modules/auswertungen/index.ts", () => ({
@@ -49,6 +50,7 @@ vi.mock("./modules/rechnungen/index.ts", () => ({
   applyPublishedRatesToDrafts: vi.fn(async () => 0),
   runDueBaseRate: vi.fn(async () => null),
   runDueRecurring: vi.fn(async () => ({ created: 0, finalized: 0, mailed: 0, errors: [] })),
+  runDueScheduledMails: jobs.runDueScheduledMails,
 }));
 vi.mock("./modules/stores/index.ts", () => ({ runDueStoreSyncs: vi.fn(async () => ({ synced: 0, added: 0, errors: [] })) }));
 vi.mock("./modules/ablage/index.ts", () => ({ runDueArchiveDeliveries: vi.fn(async () => null) }));
@@ -80,6 +82,7 @@ describe("Scheduler", () => {
     vi.resetModules();
     vi.clearAllMocks();
     jobs.runDuePruefwertMail.mockResolvedValue(null);
+    jobs.runDueScheduledMails.mockResolvedValue({ sent: 0, dropped: 0, errors: [] });
     jobs.runDueBankSyncs.mockResolvedValue({ synced: 0, added: 0, errors: [] });
     jobs.runExistingDuplicateCheck.mockResolvedValue(null);
     jobs.runDueFintsSyncs.mockResolvedValue({ synced: 0, added: 0, errors: [] });
@@ -106,6 +109,33 @@ describe("Scheduler", () => {
     const { host, database } = (await import("./db/index.ts")).db.$client.options;
     const target = new URL(process.env.DATABASE_URL!);
     expect({ host: host[0], database }).toEqual({ host: target.hostname, database: target.pathname.slice(1) });
+  });
+
+  it("sucht jede Minute nach fälligem geplantem Versand, ohne einen laufenden zu überholen (#4062)", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("HABEN_SCHEDULER", "on");
+    const state = globalThis as { __habenScheduler?: boolean; __habenWebhooks?: boolean };
+    // Der Webhook-Takt bräuchte die Datenbank; hier zählt nur der Minutentakt
+    Object.assign(state, { __habenScheduler: false, __habenWebhooks: true });
+    let fertig = () => {};
+    jobs.runDueScheduledMails.mockImplementationOnce(() => new Promise((resolve) => (fertig = () => resolve({ sent: 1, dropped: 0, errors: [] }))));
+    jobs.runDueFileCheck.mockResolvedValue(null);
+    try {
+      scheduler.startScheduler();
+      // Der stündliche Lauf 30 Sekunden nach dem Start sucht auch, hier hängt er am Mailserver
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(4);
+    } finally {
+      fertig();
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      Object.assign(state, { __habenScheduler: undefined, __habenWebhooks: undefined });
+    }
   });
 
   it("meldet einen ausgefallenen PDF-Leser und kündigt den nächsten Versuch an", async () => {

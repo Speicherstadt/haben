@@ -5,7 +5,15 @@ import { daysUntil, formatDate, formatDateTime, formatLongDate } from "../../lib
 import { EricHinweis } from "../../components/EricHinweis.tsx";
 import { KleinunternehmerHinweise } from "../../components/KleinunternehmerHinweise.tsx";
 import { shownAtFirst } from "../../components/TrimmedList.tsx";
-import { UebersichtAufgaben, belegeAufgaben, fristAufgaben, mindestbestandAufgaben, ordneAufgaben, type Todo } from "../../components/UebersichtAufgaben.tsx";
+import {
+  UebersichtAufgaben,
+  belegeAufgaben,
+  fristAufgaben,
+  mailAufgaben,
+  mindestbestandAufgaben,
+  ordneAufgaben,
+  type Todo,
+} from "../../components/UebersichtAufgaben.tsx";
 import { umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
 import { LetzteRechnungen } from "../../components/UebersichtRechnungen.tsx";
 import { UebersichtKennzahlen, ohneKennzahlen, type UebersichtDaten } from "../../components/UebersichtKennzahlen.tsx";
@@ -180,6 +188,7 @@ function OverviewPage() {
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
     ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
+    ...mailAufgaben(data.invoices.failedMails),
     ...bankAufgaben(data),
   );
   if (data.invoices.overdueCount > 0) {

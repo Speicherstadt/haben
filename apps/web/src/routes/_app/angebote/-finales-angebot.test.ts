@@ -57,6 +57,7 @@ it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
     deliveryNotes: [],
     attachments: [],
     mails: [],
+    scheduledMail: null,
     listStatus: "angenommen",
   };
   const html = renderToStaticMarkup(createElement(FinalQuote, { data } as unknown as Parameters<typeof FinalQuote>[0])).replace(/[\u00a0\u202f]/g, " ");
