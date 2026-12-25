@@ -19,9 +19,9 @@ export interface ListenEintrag {
   /** YYYY-MM-DD */
   datum: string | null;
   name: string | null;
-  /** Beträge in Cent, in Euro wie in der Liste */
-  net: number;
-  tax: number;
+  /** Cent, in Euro wie in der Liste */
+  net: number | undefined;
+  tax: number | undefined;
   gross: number;
   /** Liest die Dateien erst beim Packen, damit immer nur die eines Eintrags im Speicher liegen; leer ohne Datei */
   dateien: () => Promise<ListenDatei[]>;
@@ -41,7 +41,7 @@ const lesbar = (text: string) =>
 
 /** „2026-04-14_RE-2026-0034-Müller-GmbH“, ohne Endung; Zeichen für Pfade ersetzt und die Länge begrenzt companyFilename */
 function dateistamm({ datum, nummer, name }: ListenEintrag): string {
-  const vorn = [datum, nummer].filter(Boolean).join("_") || "ohne-Datum";
+  const vorn = [datum ?? "ohne-Datum", nummer].filter(Boolean).join("_");
   return companyFilename(lesbar(vorn), lesbar(name ?? ""), "pdf").slice(0, -".pdf".length);
 }
 

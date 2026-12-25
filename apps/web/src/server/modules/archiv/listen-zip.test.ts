@@ -63,6 +63,15 @@ describe("ZIP einer gefilterten Liste (#4059)", () => {
     expect(new DataView(zip.buffer).getUint16(6, true) & 0x800).toBe(0x800);
   });
 
+  it("sagt im Namen, wenn das Datum fehlt, und kommt ohne Nummer und Name aus", async () => {
+    const { namen } = await packe([
+      eintrag({ datum: null, nummer: "4711" }),
+      eintrag({ datum: null, nummer: null, name: "" }),
+      eintrag({ nummer: null, name: "Stadtwerke" }),
+    ]);
+    expect(namen.slice(0, 3)).toEqual(["ohne-Datum_4711-Nordwerk-Software-GmbH.pdf", "ohne-Datum.pdf", "2026-04-14-Stadtwerke.pdf"]);
+  });
+
   it("bildet aus Nummer und Name keinen Pfad und lässt unsichtbare Zeichen weg", async () => {
     const { namen } = await packe([
       eintrag({ nummer: "../../RE:1", name: "..\\..\\etc/passwd" }),

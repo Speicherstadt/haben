@@ -10,13 +10,22 @@ import { Field } from "./Field.tsx";
  * und steht neben ihrer Zahl, etwa „Als ZIP herunterladen (14)“ (`ListeAlsZip`).
  */
 export function FilterLeiste({ label, zaehler, aktion, children }: { label: string; zaehler: string; aktion?: ReactNode; children: ReactNode }) {
+  const zahl = (
+    <p className="filter-zaehler" role="status">
+      {zaehler}
+    </p>
+  );
   return (
     <div className="filter-leiste" role="search" aria-label={label}>
       {children}
-      <p className="filter-zaehler" role="status">
-        {zaehler}
-      </p>
-      {aktion}
+      {aktion ? (
+        <div className="filter-ende">
+          {zahl}
+          {aktion}
+        </div>
+      ) : (
+        zahl
+      )}
     </div>
   );
 }

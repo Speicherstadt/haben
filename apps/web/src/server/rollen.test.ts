@@ -105,6 +105,7 @@ const STEUERBERATUNG_LAEDT = [
   "auswertungen/kostenstellen.ts",
   "auswertungen/kunden.$format.ts",
   "beleg/$id.ts",
+  "belege-zip.ts",
   "belegseite/$id.$nr.ts",
   "datev/$jahr.ts",
   "export/$jahr.ts",

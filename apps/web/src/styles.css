@@ -2544,7 +2544,8 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 .filter-leiste > .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px; padding: 4px; }
 .filter-leiste > .chip-row > .chip { flex: none; min-height: 32px; padding: 0 12px; }
 .filter-zaehler { margin: 0 0 0 auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
-/* Neben dem Zähler: „Als ZIP herunterladen (14)“, über der Grenze der Hinweis (#4059) */
+/* Zähler und die Aktion daneben, etwa „Als ZIP herunterladen (14)“ (#4059), brechen zusammen um */
+.filter-ende { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
 p.filter-zip { margin: 0; font-size: 13px; color: var(--muted); }
 @media (max-width: 640px) {
   .filter-leiste > .filter-suche { flex-basis: 100%; max-width: none; }
@@ -2554,9 +2555,8 @@ p.filter-zip { margin: 0; font-size: 13px; color: var(--muted); }
   /* Kostenstellen (#3669): je eine Zeile, sonst ist der gewählte Name abgeschnitten */
   .filter-leiste > .field.filter-kost, .filter-leiste > .field.filter-lastschrift { flex-basis: 100%; }
   .filter-zaehler { flex-basis: 100%; text-align: right; white-space: normal; }
-  /* Zahl und ZIP teilen sich die Zeile; passt es nicht, steht die ZIP rechts darunter */
-  .filter-zaehler:has(+ .filter-zip) { flex: 1 1 auto; text-align: left; }
-  a.filter-zip { margin-left: auto; }
+  .filter-ende { flex-basis: 100%; }
+  .filter-ende > .filter-zaehler:not(:only-child) { flex-basis: auto; margin: 0 auto 0 0; text-align: left; }
 }
 .search-box { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font-size: 13px; color: var(--muted); min-width: 200px; }
 .search-box:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
