@@ -148,6 +148,15 @@ describe("Nachbuchungen mit vorgetragenen Rechnungen verrechnen", () => {
       [erkannt(0, -1_900), unbekannt(2_600)],
       nichts,
     ],
+    ["je Rate ohne Steuer gerundet: Die Cents gehen von der Steuer ab", [netto!(5_001), netto!(5_001)], [erkannt(10_000, 1_900)], [erkannt(0, 1_898)], nichts],
+    ["mehr als ein Cent je Buchung ist keine Rundung", [netto!(5_002), netto!(5_001)], [erkannt(10_000, 1_900)], [erkannt(0, 1_900)], netto!(3)],
+    [
+      "Rechnung und gleich hohe Gutschrift nehmen einander nicht zurück",
+      [netto!(10_000), netto!(-10_000)],
+      [erkannt(10_000, 1_900), erkannt(-10_000, -1_900)],
+      [erkannt(0, 1_900), erkannt(0, -1_900)],
+      nichts,
+    ],
   ])("%s", (_, nachbuchungen, posten, rest, offen) => {
     const summe = (liste: readonly object[]) => liste.flatMap((x) => Object.values(x) as number[]).reduce((s, x) => s + x, 0);
     const ergebnis = verrechneNachbuchungen(nachbuchungen, posten);

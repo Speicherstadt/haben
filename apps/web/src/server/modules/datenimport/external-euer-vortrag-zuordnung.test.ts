@@ -1,0 +1,282 @@
+import { ACCOUNTS } from "@haben/core";
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { ExternalImport } from "./external-schema.ts";
+
+/*
+ * Das übernommene Journal sagt nicht, zu welcher Rechnung eine Umbuchung der Umsatzsteuer oder ein nachgebuchter Erlös gehört. Gezahltes
+ * Geld zählt trotzdem genau einmal, im Jahr des Zuflusses (§ 11 Abs. 1 Satz 1 EStG): Der Gewinn ist hier immer die Summe der Zahlungen.
+ */
+describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der EÜR (Postgres)", () => {
+  let sql: postgres.Sql;
+  let imports: typeof import("./external-import.ts");
+  let reports: typeof import("../auswertungen/index.ts");
+  let abgleich: typeof import("../auswertungen/abgleich.ts");
+  let database: typeof import("../../db/index.ts");
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    imports = await import("./external-import.ts");
+    reports = await import("../auswertungen/index.ts");
+    abgleich = await import("../auswertungen/abgleich.ts");
+    database = await import("../../db/index.ts");
+  }, 30_000);
+  afterAll(async () => {
+    await database?.closeDatabase();
+    await sql?.end();
+  });
+
+  type ExternalJournal = Extract<ExternalImport["entries"][number], { kind: "journal" }>;
+  /** Beträge je Konto, Soll positiv */
+  const buchung = (externalId: string, date: string, betraege: [string, number][], settles?: string): ExternalJournal => ({
+    kind: "journal",
+    externalId,
+    date,
+    description: `Erfunden: ${externalId}`,
+    lines: betraege.map(([account, betrag]) => ({ account, debit: Math.max(betrag, 0), credit: Math.max(-betrag, 0) })),
+    ...(settles ? { settles } : {}),
+  });
+
+  describe.each([
+    ["SKR03", "ist", "1760"],
+    ["SKR04", "soll", "3810"],
+  ] as const)("%s/%s", (kr, mode, nichtFaellig) => {
+    const a = ACCOUNTS[kr];
+    const zahlung = (id: string, date: string, betrag: number, settles: string) =>
+      buchung(
+        id,
+        date,
+        [
+          [a.bank, betrag],
+          [a.forderungen, -betrag],
+        ],
+        settles,
+      );
+    const erloes = (id: string, date: string, netto: number) =>
+      buchung(id, date, [
+        ["9000", netto],
+        [a.erloese[1900], -netto],
+      ]);
+    const umbuchung = (id: string, date: string, steuer: number) =>
+      buchung(id, date, [
+        [nichtFaellig, steuer],
+        [a.ust[1900], -steuer],
+      ]);
+    /** Forderung und Steuer in einer Buchung: Die Rechnung ergibt sich daraus, ihre Zahlung zählt ganz */
+    const vortrag = (id: string, date: string, netto: number, steuer: number) =>
+      buchung(id, date, [
+        [a.forderungen, netto + steuer],
+        ["9000", -netto],
+        [nichtFaellig, -steuer],
+      ]);
+    /** Forderung und Steuer je in einer eigenen Buchung: Es zählen der nachgebuchte Erlös und die umgebuchte Steuer */
+    const jeKonto = (id: string, date: string, netto = 10_000, steuer = 1_900) => [
+      buchung(id, date, [
+        [a.forderungen, netto + steuer],
+        ["9000", -netto - steuer],
+      ]),
+      buchung(`${id}-steuer`, date, [
+        ["9000", steuer],
+        [nichtFaellig, -steuer],
+      ]),
+    ];
+    /** Bezahlt, Erlös nachgebucht, Steuer umgebucht */
+    const abgewickelt = (id: string, jahr: number, netto = 10_000, steuer = 1_900) => [
+      zahlung(`${id}-zahlung`, `${jahr}-06-02`, netto + steuer, id),
+      erloes(`${id}-erloes`, `${jahr}-06-02`, netto),
+      umbuchung(`${id}-umbuchung`, `${jahr}-06-30`, steuer),
+    ];
+    // Eine gewöhnliche Rechnung des Journals: Ihre Steuer zählt mit der Zahlung
+    const rechnung = buchung("rechnung", "2026-01-10", [
+      [a.forderungen, 35_700],
+      [a.erloese[1900], -30_000],
+      [nichtFaellig, -5_700],
+    ]);
+    const nachgebucht = (id: string, date: string, vorzeichen = 1) =>
+      buchung(id, date, [
+        ["9000", vorzeichen * 11_900],
+        [a.erloese[1900], vorzeichen * -10_000],
+        [a.ust[1900], vorzeichen * -1_900],
+      ]);
+    const brutto = buchung("brutto", "2026-01-01", [
+      [a.forderungen, 11_900],
+      ["9000", -11_900],
+    ]);
+    const gross = vortrag("gross", "2026-01-01", 100_000, 19_000);
+
+    const umbuchungen: [string, ExternalJournal[], number[]][] = [
+      [
+        "andere Rechnung umgebucht, während der Vortrag offen ist",
+        [...jeKonto("alt", "2026-01-01"), rechnung, zahlung("z", "2026-03-02", 35_700, "rechnung"), umbuchung("u", "2026-03-31", 5_700)],
+        [35_700],
+      ],
+      [
+        "andere Rechnung umgebucht, der Vortrag erst im Folgejahr bezahlt",
+        [
+          ...jeKonto("alt", "2026-01-01"),
+          rechnung,
+          zahlung("z", "2026-03-02", 35_700, "rechnung"),
+          umbuchung("u", "2026-03-31", 5_700),
+          ...abgewickelt("alt", 2027),
+        ],
+        [35_700, 11_900],
+      ],
+      [
+        "andere Rechnung in Raten, je Rate umgebucht",
+        [
+          ...jeKonto("alt", "2026-01-01"),
+          ...abgewickelt("alt", 2026),
+          rechnung,
+          zahlung("rate-1", "2026-03-02", 17_850, "rechnung"),
+          umbuchung("u-1", "2026-03-31", 2_850),
+          zahlung("rate-2", "2027-03-02", 17_850, "rechnung"),
+          umbuchung("u-2", "2027-03-31", 2_850),
+        ],
+        [29_750, 17_850],
+      ],
+      [
+        "andere Rechnung erst nach der Umbuchung bezahlt",
+        [
+          ...jeKonto("alt", "2026-01-01"),
+          ...abgewickelt("alt", 2026),
+          rechnung,
+          zahlung("z", "2027-01-10", 35_700, "rechnung"),
+          umbuchung("u", "2027-01-31", 5_700),
+        ],
+        [11_900, 35_700],
+      ],
+      [
+        "andere Rechnung vorher bezahlt, aber erst im Folgejahr umgebucht",
+        [
+          ...jeKonto("alt", "2026-01-01"),
+          ...abgewickelt("alt", 2026),
+          rechnung,
+          zahlung("z", "2026-05-20", 35_700, "rechnung"),
+          umbuchung("u", "2027-01-31", 5_700),
+        ],
+        [47_600, 0],
+      ],
+      [
+        "Umbuchung zurückgenommen und wiederholt",
+        [
+          ...jeKonto("alt", "2026-01-01"),
+          rechnung,
+          zahlung("z", "2026-03-02", 35_700, "rechnung"),
+          umbuchung("u-1", "2026-03-31", 5_700),
+          umbuchung("zurueck", "2026-04-30", -5_700),
+          umbuchung("u-2", "2026-05-31", 5_700),
+        ],
+        [35_700],
+      ],
+      [
+        "Barverkauf umgebucht",
+        [
+          ...jeKonto("alt", "2026-01-01"),
+          buchung("bar", "2026-03-02", [
+            [a.bank, 5_950],
+            [a.erloese[1900], -5_000],
+            [nichtFaellig, -950],
+          ]),
+          umbuchung("u", "2026-03-31", 950),
+        ],
+        [5_950],
+      ],
+      [
+        "Rest einer halb bezahlten Rechnung im Folgejahr je Konto vorgetragen",
+        [
+          vortrag("alt", "2026-01-01", 10_000, 1_900),
+          zahlung("rate-1", "2026-02-02", 5_950, "alt"),
+          erloes("e-1", "2026-02-02", 5_000),
+          umbuchung("u-1", "2026-02-28", 950),
+          ...jeKonto("rest", "2027-01-01", 5_000, 950),
+          ...abgewickelt("rest", 2027, 5_000, 950),
+        ],
+        [5_950, 5_950],
+      ],
+      [
+        "offene Rechnung im Folgejahr je Konto vorgetragen, die Zahlung nennt die neue Eröffnung",
+        [vortrag("alt", "2026-01-01", 10_000, 1_900), ...jeKonto("neu", "2027-01-01"), ...abgewickelt("neu", 2027)],
+        [0, 11_900],
+      ],
+    ];
+
+    const nachbuchungen: [string, ExternalJournal[], number[]][] = [
+      [
+        "zwölf Raten, je Rate der Erlös nachgebucht und die Steuer umgebucht",
+        [
+          gross,
+          ...Array.from({ length: 12 }, (_, i) => {
+            const [betrag, netto] = i === 11 ? [9_913, 8_330] : [9_917, 8_334];
+            const tag = `2026-${String(i + 1).padStart(2, "0")}-05`;
+            return [zahlung(`rate-${i}`, tag, betrag, "gross"), erloes(`e-${i}`, tag, netto), umbuchung(`u-${i}`, tag, betrag - netto)];
+          }).flat(),
+        ],
+        [119_000],
+      ],
+      [
+        "zwei Raten, der Rest offen",
+        [
+          gross,
+          ...["02", "03"].flatMap((monat) => [
+            zahlung(`rate-${monat}`, `2026-${monat}-02`, 11_000, "gross"),
+            erloes(`e-${monat}`, `2026-${monat}-02`, 9_244),
+            umbuchung(`u-${monat}`, `2026-${monat}-28`, 1_756),
+          ]),
+        ],
+        [22_000],
+      ],
+      [
+        "gleich hohe Gutschrift je Konto, beide bezahlt",
+        [
+          vortrag("alt", "2026-01-01", 10_000, 1_900),
+          ...abgewickelt("alt", 2026),
+          ...jeKonto("gutschrift", "2026-01-01", -10_000, -1_900),
+          ...abgewickelt("gutschrift", 2026, -10_000, -1_900),
+        ],
+        [0],
+      ],
+      [
+        "Rechnung brutto vorgetragen, gleich hohe Gutschrift, beide bezahlt und samt Steuer nachgebucht",
+        [
+          brutto,
+          zahlung("z", "2026-02-02", 11_900, "brutto"),
+          nachgebucht("e", "2026-02-02"),
+          vortrag("gutschrift", "2026-01-01", -10_000, -1_900),
+          zahlung("gz", "2026-03-02", -11_900, "gutschrift"),
+          nachgebucht("ge", "2026-03-03", -1),
+        ],
+        [0],
+      ],
+      [
+        "Nachbuchung einer offenen Rechnung zurückgenommen, daneben eine Gutschrift ausgezahlt",
+        [
+          vortrag("alt", "2026-01-01", 10_000, 1_900),
+          nachgebucht("e", "2026-02-02"),
+          nachgebucht("zurueck", "2026-03-03", -1),
+          vortrag("gutschrift", "2026-01-01", -10_000, -1_900),
+          zahlung("gz", "2026-04-02", -11_900, "gutschrift"),
+        ],
+        [-11_900],
+      ],
+    ];
+
+    async function pruefen(entries: ExternalJournal[], gewinne: number[]) {
+      await leeren(sql)`truncate company, audit_log, audit_chain, journal_entries, external_imports, lexoffice_imports cascade`;
+      await sql`insert into company (id,name,versteuerung,kontenrahmen,rechtsform)
+        values (1,'Erfundener Testbetrieb',${mode},${kr},'einzelunternehmen')`;
+      await imports.runExternalImport("zuordnung-test", { version: 2, source: "kanzlei", kontenrahmen: kr, entries }, async () => new Uint8Array());
+      const ergebnis: unknown[] = [];
+      for (const [i] of gewinne.entries()) {
+        const { gewinn } = await reports.euerForYear(2026 + i);
+        ergebnis.push([gewinn, abgleich.abweichungen((await abgleich.euerAbgleich(2026 + i)).zeilen)]);
+      }
+      expect(ergebnis).toEqual(gewinne.map((gewinn) => [gewinn, []]));
+    }
+
+    it.each(umbuchungen)("Umbuchung bei einem je Konto geführten Vortrag, %s: Jede Zahlung zählt einmal, der Abgleich stimmt", (_, entries, gewinne) =>
+      pruefen(entries, gewinne),
+    );
+    it.each(nachbuchungen)("Nachgebuchte Erlöse, %s: Jede Zahlung zählt einmal, der Abgleich stimmt", (_, entries, gewinne) => pruefen(entries, gewinne));
+  });
+});

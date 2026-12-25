@@ -118,7 +118,7 @@ export const hoechstens = (betrag: Cents, grenze: Cents): Cents => (betrag > 0 ?
  * deren Vortrag Umsatzsteuer nennt. Mit Umsatzsteuer nachgebucht zählt der ganze Betrag, nicht Erlös und Steuer je für sich: Bei Raten
  * rundet die Kanzlei anders als Haben.
  */
-export function verrechneNachbuchung(n: Nachbuchung, p: Vortragsposten): { offen: Nachbuchung; rest: Vortragsposten } {
+function verrechneNachbuchung(n: Nachbuchung, p: Vortragsposten): { offen: Nachbuchung; rest: Vortragsposten } {
   const mitSteuer = p.erloes + p.steuer;
   const brutto = hoechstens(mitSteuer, n.brutto);
   const erloes = brutto === 0 ? 0 : Math.round((brutto * p.erloes) / mitSteuer);
@@ -148,12 +148,14 @@ function ohneGegenbuchungen(nachbuchungen: readonly Nachbuchung[]): Nachbuchung[
 /**
  * Rechnet die Nachbuchungen eines Jahres auf Posten an, in deren Reihenfolge. Zu welcher Rechnung eine Nachbuchung gehört, sagt das
  * Journal nicht; für die Summe ist es gleich. Negative gehen zuerst auf Gutschriften, der Rest mindert die übrigen Nachbuchungen.
+ * Stehen Rechnungen und Gutschriften nebeneinander, nimmt eine gleich hohe Buchung die andere nicht zurück.
  */
 export function verrechneNachbuchungen(
   nachbuchungen: readonly Nachbuchung[],
   posten: readonly Vortragsposten[],
 ): { rest: Vortragsposten[]; verrechnet: Cents; offen: Nachbuchung } {
-  const einzeln = ohneGegenbuchungen(nachbuchungen);
+  const beides = posten.some((p) => betragVon(p) < 0) && posten.some((p) => betragVon(p) > 0);
+  const einzeln = beides ? nachbuchungen : ohneGegenbuchungen(nachbuchungen);
   const rest = [...posten];
   // let: noch nicht angerechnete Nachbuchungen, erst die negativen, dann alle übrigen
   let offen = einzeln.filter((n) => betragVon(n) < 0).reduce(plus, NICHTS);
@@ -168,6 +170,13 @@ export function verrechneNachbuchungen(
   anrechnen((betrag) => betrag < 0);
   offen = einzeln.filter((n) => betragVon(n) >= 0).reduce(plus, offen);
   anrechnen((betrag) => betrag > 0);
+  // Ohne Steuer je Rate nachgebucht rundet die Kanzlei anders als Haben: Die Cents gehören zur Steuer derselben Rechnungen
+  if (Math.abs(offen.netto) <= nachbuchungen.length)
+    for (const [i, p] of rest.entries()) {
+      const cents = hoechstens(offen.netto, p.steuer);
+      rest[i] = { ...p, steuer: p.steuer - cents };
+      offen = { ...offen, netto: offen.netto - cents };
+    }
   const verrechnet = posten.reduce((s, p) => s + betragVon(p), 0) - rest.reduce((s, p) => s + betragVon(p), 0);
   return { rest, verrechnet, offen };
 }

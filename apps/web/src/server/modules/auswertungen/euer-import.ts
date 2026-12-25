@@ -79,7 +79,7 @@ function nachgebuchteVortraege(gegenVortrag: readonly Buchung[], jahr: number, e
  * Erfolgssummen zur Eröffnung, von ihnen geht nichts ab.
  *
  * Der Hinweis nennt, was nicht aufgeht: Nachbuchungen für Rechnungen, die in diesem Jahr nicht bezahlt sind, und Erlöse, die neben einer
- * gezählten Zahlung übrig bleiben, bis auf einen Cent Rundung je Buchung.
+ * gezählten Zahlung übrig bleiben.
  */
 async function nachbuchungenAbziehen(q: Db | Tx, result: Map<string, ImportAnteil>, importe: readonly Buchung[], zahlungen: readonly Vortragszahlung[]) {
   const nachbuchungen = importe.filter(mitErloes);
@@ -106,7 +106,7 @@ async function nachbuchungenAbziehen(q: Db | Tx, result: Map<string, ImportAntei
     result.set(id, { ...a, anteil: anteilOhneNachbuchung(a.kontenrahmen, a.zeilen, a.anteil, rest[i]!) });
   }
   const ausVortraegen = nachgebuchteVortraege(gegenVortrag, kalenderjahr(letzte.date), eroeffnung);
-  const unklar = Math.abs(offen.brutto + offen.netto) > nachbuchungen.length || spaeter.length < nachbuchungen.length;
+  const unklar = offen.brutto + offen.netto !== 0 || spaeter.length < nachbuchungen.length;
   const hinweis = ausVortraegen !== verrechnet || (unklar && erkannt.length > 0) ? VORTRAG_NACHGEBUCHT : undefined;
   result.set(letzte.id, { kontenrahmen: letzte.kontenrahmen, zeilen: [], anteil: [], hinweis, ohneGegenprobe: ausVortraegen });
 }
