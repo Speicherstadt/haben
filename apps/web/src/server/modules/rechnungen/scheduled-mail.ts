@@ -54,7 +54,7 @@ export async function lockOpen(tx: Tx, doc: MailDocument, seen: SeenMail = null)
     .for("update");
   if (row?.status === "sending") throw new MailError(SENDING);
   if (seen && row?.id !== seen.id) throw new MailError(OUTDATED);
-  if (seen && row?.status === "unresolved" && !seen.unresolved) throw new MailError(NOW_UNRESOLVED);
+  if (row?.status === "unresolved" && !seen?.unresolved) throw new MailError(NOW_UNRESOLVED);
   return row ?? null;
 }
 

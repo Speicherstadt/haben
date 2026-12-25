@@ -7,7 +7,7 @@ vi.mock("../server/functions/invoice-mail.ts", () => ({ cancelPlannedMail: () =>
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: () => undefined }) }));
 
-const { isOpen, ScheduledMailEntry } = await import("./ScheduledMail.tsx");
+const { isOpen, ScheduledMailEntry, seenMail } = await import("./ScheduledMail.tsx");
 
 const mail = (overrides: Partial<ScheduledMail> = {}): ScheduledMail => ({
   id: "geplant",
@@ -69,5 +69,12 @@ describe("Geplanter Versand am Beleg (#4062)", () => {
     expect([mail(), mail({ status: "sending" }), mail({ status: "failed" }), mail({ status: "unresolved" })].every(isOpen)).toBe(true);
     expect(isOpen(mail({ status: "dropped" }))).toBe(false);
     expect(isOpen(null)).toBe(false);
+  });
+
+  it("nennt dem Server den gezeigten Eintrag, auch ob er schon als ungeklärt dastand", () => {
+    expect(seenMail(mail())).toEqual({ id: "geplant", unresolved: false });
+    expect(seenMail(mail({ status: "unresolved" }))).toEqual({ id: "geplant", unresolved: true });
+    // Ein entfallener ist nicht mehr offen: „Angebot senden“ muss danach gehen
+    expect([seenMail(mail({ status: "dropped" })), seenMail(null)]).toEqual([null, null]);
   });
 });

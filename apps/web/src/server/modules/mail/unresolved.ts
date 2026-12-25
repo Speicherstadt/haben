@@ -14,6 +14,7 @@ export function mayHaveArrived(error: unknown): boolean {
   if (!(error instanceof Error) || !NO_REPLY.has(String(Reflect.get(error, "code")))) return false;
   if (Reflect.get(error, "responseCode") || BEFORE_READY.has(String(Reflect.get(error, "timeoutType")))) return false;
   // Ohne Namen eines Systemaufrufs meldet `ESOCKET` einen gescheiterten TLS-Aufbau, etwa ein abgelaufenes Zertifikat
+  // (ein TLS-Fehler mitten in der Übertragung sähe genauso aus, kommt aber praktisch nur bei beschädigten Paketen vor)
   const syscall: unknown = Reflect.get(error, "syscall");
   return Reflect.get(error, "code") === "ESOCKET" ? syscall !== undefined && syscall !== "connect" : true;
 }

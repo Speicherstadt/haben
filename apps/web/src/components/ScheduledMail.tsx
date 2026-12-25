@@ -51,6 +51,9 @@ export function SendTimeFields({
 /** Solange einer geplant, unterwegs oder gescheitert ist, ersetzt sein Eintrag den Knopf zum Senden */
 export const isOpen = (scheduled: ScheduledMail | null): scheduled is ScheduledMail => scheduled !== null && scheduled.status !== "dropped";
 
+/** Was die Seite gerade zeigt, für den Server: Ging der Eintrag inzwischen hinaus oder ist das ungeklärt, lehnt er ab, statt doppelt zu senden */
+export const seenMail = (scheduled: ScheduledMail | null) => (isOpen(scheduled) ? { id: scheduled.id, unresolved: scheduled.status === "unresolved" } : null);
+
 /** Kennung des Knopfs, der das Versandformular öffnet: am geplanten Eintrag oder, ohne einen, darunter; es gibt immer nur einen */
 export const OPEN_MAIL_ID = "open-mail-form";
 
@@ -125,7 +128,7 @@ export function ScheduledMailEntry({
   const withdraw = WITHDRAW[unsent ? "unsent" : "planned"];
   const onWithdraw = () =>
     run(async () => {
-      await cancel({ data: { kind, id, seen: { id: scheduled.id, unresolved: status === "unresolved" } } });
+      await cancel({ data: { kind, id, seen: seenMail(scheduled) } });
       // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
       await router.invalidate({ sync: true });
       onCancelled({ tone: "ok", text: withdraw.done, fokus: true });

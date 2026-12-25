@@ -1,5 +1,5 @@
 import { type Belegart, belegartWorte, sendTimeProblem } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
@@ -7,9 +7,11 @@ import { uploadInvoiceAttachments } from "../server/functions/invoice-attachment
 import { getMailDraft, getScheduleDraft, planDocumentMail, sendDocumentMail } from "../server/functions/invoice-mail.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import type { ScheduledMail } from "../server/modules/rechnungen/index.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
 import { Field } from "./Field.tsx";
-import { type SendTime, SendTimeFields } from "./ScheduledMail.tsx";
+import { type SendTime, SendTimeFields, seenMail } from "./ScheduledMail.tsx";
+import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 import { TemplateChoice } from "./SendMailTemplate.tsx";
 
@@ -117,7 +119,13 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
 type OnDone = (message: string) => void | Promise<void>;
 
 /** Prüft und sendet das Formular, oder plant den Versand, wenn ein Termin gewählt ist */
-function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, state: ReturnType<typeof useMailFormState>, onDone: OnDone) {
+function useMailSubmit(
+  kind: "rechnung" | "mahnung" | "angebot",
+  id: string,
+  state: ReturnType<typeof useMailFormState>,
+  seen: ReturnType<typeof seenMail>,
+  onDone: OnDone,
+) {
   const send = useServerFn(sendDocumentMail);
   const plan = useServerFn(planDocumentMail);
   const [busy, setBusy] = useState(false);
@@ -142,8 +150,6 @@ function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, sta
     if (prepared.error) return prepared.error;
     const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
     const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
-    const planned = state.schedule?.planned;
-    const seen = planned ? { id: planned.id, unresolved: planned.unresolved } : null;
     if (kind !== "mahnung" && sendTime) {
       await plan({ data: { kind, id, mail: mitAnhaengen, seen, ...sendTime } });
       await onDone("Versand geplant.");
@@ -178,6 +184,7 @@ export function SendMailForm({
   kind,
   art,
   id,
+  scheduled = null,
   onDone,
   onBack,
 }: {
@@ -185,12 +192,16 @@ export function SendMailForm({
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
   id: string;
+  /** Geplanter Versand, den die Seite zeigt (#4062) */
+  scheduled?: ScheduledMail | null;
   onDone: OnDone;
   /** Schließt das Formular, ohne einen geplanten Versand zu ändern (#4062) */
   onBack?: () => void;
 }) {
   const state = useMailFormState(kind, id);
-  const { form, fehler, busy, error, onSubmit } = useMailSubmit(kind, id, state, onDone);
+  // Der Stand beim Öffnen: Lädt die Seite im Hintergrund nach, hat ihn hier noch niemand gesehen
+  const [seen] = useState(() => seenMail(scheduled));
+  const { form, fehler, busy, error, onSubmit } = useMailSubmit(kind, id, state, seen, onDone);
 
   if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onBack={onBack} />;
 
@@ -255,42 +266,8 @@ export function SendMailForm({
           {error}
         </div>
       )}
-      <SendActions state={state} busy={busy} onBack={onBack} />
+      <SendActions state={state} busy={busy} onBack={seen ? onBack : undefined} />
     </form>
-  );
-}
-
-/** Solange der Entwurf fehlt: Er lädt noch, ließ sich nicht laden, oder es gibt keinen E-Mail-Zugang */
-function FormUnavailable({ loading, error, onBack }: { loading: boolean; error: string | null; onBack: (() => void) | undefined }) {
-  if (loading && !error)
-    return (
-      <p className="small muted" style={{ margin: 0 }}>
-        Lädt …
-      </p>
-    );
-  return (
-    <>
-      {error ? (
-        <div className="banner banner-danger" role="alert">
-          {error}
-        </div>
-      ) : (
-        <p className="small" style={{ margin: 0 }}>
-          Für den Versand fehlt noch der E-Mail-Zugang:{" "}
-          <Link to="/einstellungen" search={{ bereich: "email" }}>
-            Einstellungen › E-Mail
-          </Link>
-          .
-        </p>
-      )}
-      {onBack && (
-        <div className="actions">
-          <button type="button" className="btn" onClick={onBack}>
-            Zurück
-          </button>
-        </div>
-      )}
-    </>
   );
 }
 
@@ -304,7 +281,7 @@ function SendActions({ state, busy, onBack }: { state: ReturnType<typeof useMail
   };
   return (
     <div className="actions">
-      {onBack && planned && (
+      {onBack && (
         <button type="button" className="btn" disabled={busy} onClick={onBack}>
           Zurück
         </button>

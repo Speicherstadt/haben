@@ -502,10 +502,25 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   await formular.getByRole("button", { name: "Versand planen" }).click();
   await expect(karte).toContainText(`Geplant für ${label(14)}`);
 
+  const alteSeite = await page.context().newPage();
+  await alteSeite.goto(page.url());
+  await warteAufSeite(alteSeite);
   await karte.getByRole("button", { name: "Geplanten Versand abbrechen" }).click();
   await bestaetigen(page, "Versand zurücknehmen");
   await expect(meldung).toHaveText("Geplanter Versand abgebrochen.");
   await expect(meldung).toBeInViewport();
+
+  // Eine alte Seite zeigt den Eintrag noch; öffnet sie erst jetzt das Formular, sendet und plant sie trotzdem nichts
+  const alteKarte = alteSeite.getByRole("region", { name: "Per E-Mail" });
+  await alteKarte.getByRole("button", { name: "Ändern" }).click();
+  await alteKarte.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await alteKarte.getByRole("button", { name: "Später senden …" }).click();
+  await alteKarte.getByRole("button", { name: "Versand planen" }).click();
+  await expect(alteKarte.getByRole("alert")).toContainText("schon gesendet, abgebrochen oder entfallen");
+  await alteKarte.getByRole("button", { name: "Zurück" }).click();
+  await expect(alteKarte.getByRole("button", { name: "Angebot senden" })).toBeFocused();
+  await alteSeite.close();
+
   await karte.getByRole("button", { name: "Angebot senden" }).click();
   await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
   await formular.getByRole("button", { name: "Später senden …" }).click();
