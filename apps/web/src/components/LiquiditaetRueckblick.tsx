@@ -10,7 +10,7 @@ import { ScrollTable } from "./ScrollTable.tsx";
 
 /*
  * Rückblick der Liquiditätsvorschau (#2539): vorhergesagter gegen tatsächlichen Kontostand als Kennzahlen, Kurve und Tabelle je
- * Woche bzw. Monat, darunter je Gruppe, woher die Abweichung kommt. Die Tabellen tragen alles, was die Kurve zeigt; die
+ * Woche bzw. Monat, dazwischen je Gruppe, woher die Abweichung kommt. Die Tabellen tragen alles, was die Kurve zeigt; die
  * Richtung steht im Vorzeichen und in Worten. Am Handy stehen die Beträge unter ihrem Namen (data-label, liquiditaet.css).
  */
 
@@ -37,6 +37,7 @@ export function LiquiditaetRueckblick({ rueckblick, raster, rolle }: { rueckblic
           <RueckblickKurve rueckblick={rueckblick} bis={letzter.datum} />
         </>
       )}
+      {rueckblick.gruende && <Gruende gruende={rueckblick.gruende} start={rueckblick.start} rolle={rolle} />}
       <section className="card" aria-labelledby="liq-vergleich-titel">
         <h2 id="liq-vergleich-titel">{raster === "woche" ? "Vergleich je Woche" : "Vergleich je Monat"}</h2>
         <p className="small muted">Kontostand am letzten Tag des Zeitraums, vorhergesagt am {formatDate(rueckblick.datum)}.</p>
@@ -46,7 +47,6 @@ export function LiquiditaetRueckblick({ rueckblick, raster, rolle }: { rueckblic
           ))}
         </Vergleich>
       </section>
-      {rueckblick.gruende && <Gruende gruende={rueckblick.gruende} start={rueckblick.start} rolle={rolle} />}
     </>
   );
 }

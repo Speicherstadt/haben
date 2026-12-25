@@ -30,7 +30,8 @@ test("Liquidität: Rückblick aus der Vorschau öffnen, Stände und Gründe verg
   await expect(page.getByRole("heading", { name: "Woher die Abweichung kommt" })).toBeVisible();
   await expect(page.getByRole("table", { name: /^Abweichung je Gruppe bis / }).getByRole("rowheader", { name: "Rechnungen" })).toBeVisible();
 
-  const raster = page.getByLabel("Vergleich je");
+  const raster = page.getByLabel("Vergleich je", { exact: true });
+  await raster.focus();
   await raster.selectOption("monat");
   await expect(page).toHaveURL(/raster=monat$/);
   await expect(tabelle.getByRole("columnheader", { name: "Monat" })).toBeVisible();
