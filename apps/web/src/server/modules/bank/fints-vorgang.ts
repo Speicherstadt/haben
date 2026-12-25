@@ -111,9 +111,9 @@ export function vorgangVerwerfen(actor: string, id: string): void {
   if (vorgang.art === "tan") abgebrochen.set(id, vorgang.bis);
 }
 
-/** Bricht vor einem neuen Abruf die eigenen wartenden dieser Verbindung ab: Beim Neuladen verliert die Seite ihren Schritt */
-export function vorgaengeBeenden(actor: string, verbindungId: string): void {
-  for (const [id, v] of vorgaenge) if (v.verbindungId === verbindungId) vorgangVerwerfen(actor, id);
+/** Bricht die wartenden Abrufe einer Verbindung ab, mit `actor` nur die dieser Person */
+export function vorgaengeBeenden(verbindungId: string, actor?: string): void {
+  for (const [id, v] of vorgaenge) if (v.verbindungId === verbindungId) vorgangVerwerfen(actor ?? v.actor, id);
 }
 
 /**

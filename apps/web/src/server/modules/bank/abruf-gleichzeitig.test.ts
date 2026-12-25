@@ -255,16 +255,34 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
     await expect(bank.fintsFortsetzen(ACTOR, alt.vorgang, {})).rejects.toThrow(/abgelaufen oder unbekannt/);
   });
 
-  it("FinTS: „Zugang ändern“ geht auch, während ein Abruf auf eine andere Person wartet", async () => {
+  it("FinTS: „Zugang ändern“ beendet einen Abruf, der auf eine andere Person wartet, und gibt „Jetzt abrufen“ damit frei", async () => {
     const id = await mitFints();
     fintsBank.zustand.scaBeiUmsaetzen = true;
     const alt = await bank.fintsAbrufen("andere-person", id);
     if (alt.art !== "tan") throw new Error("TAN erwartet");
     fintsBank.zustand.scaBeiUmsaetzen = false;
     expect(await fintsVerbinden()).toMatchObject({ art: "fertig", ok: true });
-    fintsBank.zustand.freigegeben = true;
-    expect(await bank.fintsFortsetzen("andere-person", alt.vorgang, {})).toMatchObject({ art: "fertig", ok: true });
     expect(await bank.fintsAbrufen(ACTOR, id)).toMatchObject({ art: "fertig", ok: true });
+    fintsBank.zustand.freigegeben = true;
+    await expect(bank.fintsFortsetzen("andere-person", alt.vorgang, {})).rejects.toThrow(/abgelaufen oder unbekannt/);
+  });
+
+  it("FinTS: Lehnt die Bank die PIN bei „Jetzt abrufen“ ab, schickt der tägliche Abruf sie nicht noch einmal", async () => {
+    await mitFints();
+    await sql`insert into fints_connections (bank_name, bank_code, url, login, ciphertext, tan_method, accounts, last_sync_at)
+      select 'Zweitbank', bank_code, url, login, ciphertext, tan_method, accounts, last_sync_at from fints_connections`;
+    const ids = (await sql`select id from fints_connections`).map((c) => c.id as string);
+    const halt = fintsBank.naechsteAnhalten();
+    const zeitplan = bank.runDueFintsSyncs();
+    await halt.gefragt;
+    // Der tägliche Abruf hängt an der ersten Verbindung und hat die andere noch vor sich
+    const andere = ids.find((id) => !abrufLaeuft(id))!;
+    fintsBank.zustand.pins = [];
+    expect(await bank.fintsAbrufen(ACTOR, andere)).toMatchObject({ art: "fertig", ok: false });
+    fintsBank.zustand.pins = ["12345"];
+    halt.freigeben();
+    expect(await zeitplan).toEqual({ synced: 1, added: 0, errors: [] });
+    expect(await laeufe(andere)).toEqual(["hand"]);
   });
 
   it("FinTS: Auch der erste Abruf nach „Zugang ändern“ sperrt die Verbindung", async () => {
@@ -285,15 +303,18 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
 
   it("FinTS: Weist Haben den neuen Abruf ab, bleibt der eigene wartende bestehen", async () => {
     const id = await mitFints();
-    fintsBank.zustand.scaBeiUmsaetzen = true;
-    expect(await bank.fintsAbrufen("andere-person", id)).toMatchObject({ art: "tan" });
-    // „Zugang ändern“ geht auch jetzt, und die Bank verlangt für den ersten Abruf ebenfalls eine Freigabe
+    const halt = fintsBank.naechsteAnhalten();
+    const anderer = bank.fintsAbrufen("andere-person", id);
+    await halt.gefragt;
+    // „Zugang ändern“ geht auch jetzt, und die Bank verlangt für den ersten Abruf eine Freigabe
     fintsBank.zustand.scaBeiUmsaetzen = true;
     const eigener = await fintsVerbinden();
     if (eigener.art !== "tan") throw new Error("TAN erwartet");
-    await expect(bank.fintsAbrufen(ACTOR, id)).rejects.toThrow(/^Diese Verbindung ruft gerade jemand anderes ab/);
+    await expect(bank.fintsAbrufen(ACTOR, id)).rejects.toThrow(LAEUFT);
     fintsBank.zustand.freigegeben = true;
     expect(await bank.fintsFortsetzen(ACTOR, eigener.vorgang, {})).toMatchObject({ art: "fertig", ok: true });
+    halt.freigeben();
+    expect(await anderer).toMatchObject({ art: "fertig", ok: true });
   });
 
   it("FinTS: Der tägliche Abruf nimmt eine neue Verbindung nicht vor deren erstem Abruf", async () => {
@@ -347,6 +368,38 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
     });
     vivid.freigeben();
     expect(await zeitplan).toMatchObject({ synced: 1, errors: [] });
+  });
+
+  it("Vivid nimmt ein Konto nicht wieder auf, das während des Abrufs zu FinTS gewechselt ist", async () => {
+    ibans.vivid = [IBAN_VIVID, IBAN_FINTS];
+    const id = await mitVivid();
+    vivid.halten();
+    const abruf = bank.vividAbrufen(ACTOR, id);
+    await vivid.gefragt();
+    expect(await fintsVerbinden()).toMatchObject({ art: "fertig", ok: true });
+    vivid.freigeben();
+    expect(await abruf).toMatchObject({ ok: true });
+    const konten = async (zeile: Promise<postgres.Row>) => (await zeile).accounts.map((a: { iban: string }) => a.iban);
+    expect(await konten(eineZeile(sql`select accounts from vivid_connections`))).toEqual([IBAN_VIVID]);
+    expect(await konten(eineZeile(sql`select accounts from fints_connections`))).toEqual([IBAN_FINTS]);
+  });
+
+  it("Vivid wartet am Ende des Abrufs auf eine Übernahme, die gerade gespeichert wird", async () => {
+    ibans.vivid = [IBAN_VIVID, IBAN_FINTS];
+    const id = await mitVivid();
+    vivid.halten();
+    const abruf = bank.vividAbrufen(ACTOR, id);
+    await vivid.gefragt();
+    // Ohne Konten bei Vivid speichert der Abruf keine Umsätze: Sein erster Zugriff auf die Zeile ist der Abschluss
+    ibans.vivid = [];
+    await sql.begin(async (tx) => {
+      await tx`update vivid_connections set accounts = accounts - 1`;
+      vivid.freigeben();
+      const wartet = () => tx`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+      await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), { timeout: 10_000 });
+    });
+    expect(await abruf).toMatchObject({ ok: false });
+    expect((await eineZeile(sql`select accounts from vivid_connections`)).accounts).toHaveLength(1);
   });
 
   // Jeder Weg nimmt der FinTS-Verbindung ihr Konto; ein Schreiben davor hält schon die Hash-Kette

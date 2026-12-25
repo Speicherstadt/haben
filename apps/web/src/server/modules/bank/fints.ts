@@ -8,7 +8,7 @@ import { alsAbruf } from "./abruf-sperre.ts";
 import { kontenAbrufen } from "./fints-abruf.ts";
 import { fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsProduktOderFehler } from "./fints-produkt.ts";
-import { type FintsSchritt, imDialog, mitTan, vorgangMerken } from "./fints-vorgang.ts";
+import { type FintsSchritt, imDialog, mitTan, vorgangMerken, vorgaengeBeenden } from "./fints-vorgang.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, nichtMehrAbgerufen, verbindungenSperren } from "./konto-uebernahme.ts";
 import { withActor } from "../../db/actor.ts";
@@ -243,6 +243,8 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
           .returning(zeile);
     return { id: row!.id, accounts, beenden, abgewaehlt: abgewaehlt.map((a) => a.name) };
   });
+  // Ein Abruf, der noch auf eine Freigabe wartet, gilt dem alten Zugang; er sperrte „Jetzt abrufen“ sonst bis zu zehn Minuten
+  vorgaengeBeenden(id);
   // Auch neben einem Abruf mit dem alten Zugang: An dessen Sperre soll „Zugang ändern“ nicht scheitern
   return alsAbruf(id, async () => {
     // Darin: Der tägliche Abruf nähme die neue Verbindung sonst schon, während Enable Banking antwortet

@@ -13,6 +13,12 @@ export async function verbindungenSperren(tx: Tx): Promise<void> {
     await tx.select({ id: tabelle.id }).from(tabelle).orderBy(tabelle.id).for("update");
 }
 
+/** Kontenliste am Ende eines Abrufs: Ein Konto, das inzwischen eine andere Verbindung abruft, kommt nicht zurück */
+export function mitAbrufstand(jetzt: BankConnectionAccount[], abgerufen: BankConnectionAccount[]): BankConnectionAccount[] {
+  const stand = new Map(abgerufen.map((k) => [k.bankAccountId, k]));
+  return jetzt.map((k) => stand.get(k.bankAccountId) ?? k);
+}
+
 /**
  * Ein Konto, ein Abruf (#654): Verbindet Enable Banking, FinTS oder Vivid ein Konto, fällt es aus jeder anderen Verbindung.
  * Die Wege schreiben den Verwendungszweck verschieden, der Dubletten-Hash erkennte dieselbe Zahlung sonst nicht.

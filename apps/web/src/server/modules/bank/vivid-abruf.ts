@@ -9,6 +9,7 @@ import { BankError } from "./bank-error.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { storeBatch } from "./import-batch.ts";
 import { recordRefusedBatch } from "./import-konflikt.ts";
+import { mitAbrufstand } from "./konto-uebernahme.ts";
 import { berlinTimestamp } from "./vertrag-abruf.ts";
 import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
@@ -89,8 +90,16 @@ async function vividAbrufenMitVerbindung(
   einleitung: string,
 ): Promise<VividLaufErgebnis> {
   const today = todayInGermany(now);
-  const update = (values: Partial<typeof schema.vividConnections.$inferInsert>) =>
-    withActor(actor, (tx) => tx.update(schema.vividConnections).set(values).where(eq(schema.vividConnections.id, id)));
+  const abschliessen = (values: Partial<typeof schema.vividConnections.$inferInsert>) =>
+    withActor(actor, async (tx) => {
+      const where = eq(schema.vividConnections.id, id);
+      const [jetzt] = await tx.select({ accounts: schema.vividConnections.accounts }).from(schema.vividConnections).where(where).for("update");
+      if (!jetzt) return;
+      await tx
+        .update(schema.vividConnections)
+        .set({ ...values, accounts: mitAbrufstand(jetzt.accounts, accounts) })
+        .where(where);
+    });
   const api = vividClientFor(decrypt(connection.ciphertext).toString("utf8"));
   const ohneAbruf = await kontenOhneAbruf();
   const accounts = [...connection.accounts];
@@ -163,11 +172,11 @@ async function vividAbrufenMitVerbindung(
   } catch (error) {
     const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     // Abgelehnter Schlüssel: Der Hintergrund versucht es nicht wieder, bis jemand einen neuen einträgt
-    await update({ accounts, lastError: meldung, ...(vividZugangAbgelehnt(error) ? { status: "fehler" as const } : {}) });
+    await abschliessen({ lastError: meldung, ...(vividZugangAbgelehnt(error) ? { status: "fehler" as const } : {}) });
     return { ok: false, meldung, hinweise, neu, bezug, unvollstaendig, konflikt: false };
   }
   const fehler = konflikte.length > 0 ? konflikte.join(" ") : null;
-  await update({ accounts, lastSyncAt: now, lastError: fehler, status: "aktiv" });
+  await abschliessen({ lastSyncAt: now, lastError: fehler, status: "aktiv" });
   return { ok: fehler === null, meldung: fehler ?? `${einleitung}: ${umsaetze(neu)}.`, hinweise, neu, bezug, unvollstaendig, konflikt: konflikte.length > 0 };
 }
 

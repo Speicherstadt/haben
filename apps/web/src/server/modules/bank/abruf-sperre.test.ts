@@ -74,7 +74,7 @@ describe("Sperre je Bankverbindung (#4046)", () => {
     const anna = vorgangMerken("anna", "tan", async () => fertig, undefined, "a");
     const bernd = vorgangMerken("bernd", "tan", async () => fertig, undefined, "a");
     const andere = vorgangMerken("anna", "tan", async () => fertig, undefined, "b");
-    vorgaengeBeenden("anna", "a");
+    vorgaengeBeenden("a", "anna");
     await expect(vorgangFortsetzen("anna", anna, { tan: "1" })).rejects.toThrow(/abgelaufen oder unbekannt/);
     expect(vorgangWartet("a")).toBe(true);
     await expect(vorgangFortsetzen("bernd", bernd, { tan: "1" })).resolves.toEqual(fertig);

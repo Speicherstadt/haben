@@ -1,5 +1,5 @@
 import { type FintsClient, type FintsKonto, fintsClient, fintsStatement, fintsUmsaetze } from "@haben/import";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { abrufLaeuft, einzelnerAbruf } from "./abruf-sperre.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
@@ -7,6 +7,7 @@ import { BankError } from "./bank-error.ts";
 import { storeStatement } from "./statement-import.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { syncStart } from "./abruf-beginn.ts";
+import { mitAbrufstand } from "./konto-uebernahme.ts";
 import { fintsGeheimnisLesen, fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsConfigured, fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, imDialog, mitTan, vorgaengeBeenden, vorgangWartet } from "./fints-vorgang.ts";
@@ -63,19 +64,17 @@ function zugangVomBeginn(a: Abruf, ciphertext: Buffer): boolean {
  * fints-geheim.ts) und das Ergebnis fest.
  * status null: bleibt, wie er ist (Netzfehler); „Zuletzt abgerufen“ zählt nur ein gelungener Abruf.
  * Hat jemand den Zugang während des Abrufs geändert, schreibt er nichts in die Zeile (#4045): Sonst stünde wieder die alte PIN
- * darin, und nach wenigen Versuchen mit ihr sperrt die Bank den Zugang. Ein Konto, das inzwischen eine andere Verbindung
- * abruft, kommt nicht zurück (wie abrufstandSchreiben bei Enable Banking).
+ * darin, und nach wenigen Versuchen mit ihr sperrt die Bank den Zugang.
  */
 async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "tan" | "fehler" | null): Promise<FintsSchritt> {
   await withActor(a.actor, async (tx) => {
     const { ciphertext, accounts, id } = schema.fintsConnections;
     const [jetzt] = await tx.select({ ciphertext, accounts }).from(schema.fintsConnections).where(eq(id, a.id)).for("update");
     if (!jetzt || !zugangVomBeginn(a, jetzt.ciphertext)) return;
-    const stand = new Map(a.accounts.map((k) => [k.bankAccountId, k]));
     await tx
       .update(schema.fintsConnections)
       .set({
-        accounts: jetzt.accounts.map((k) => stand.get(k.bankAccountId) ?? k),
+        accounts: mitAbrufstand(jetzt.accounts, a.accounts),
         ciphertext: fintsGeheimnisVerschluesseln({ pin: a.pin, bankdaten: a.client.config.bankingInformation }),
         lastError: fehler,
         ...(fehler === null ? { lastSyncAt: new Date() } : {}),
@@ -209,7 +208,8 @@ async function abrufStarten(actor: string, verbindungId: string, today: string, 
     throw new BankError("Diese Verbindung ruft gerade jemand anderes ab und muss das noch bei der Bank freigeben. Versuche es in zehn Minuten noch einmal.");
   }
   return einzelnerAbruf(id, () => {
-    if (interaktiv) vorgaengeBeenden(actor, id);
+    // Die eigenen: Beim Neuladen verliert die Seite ihren Schritt
+    if (interaktiv) vorgaengeBeenden(id, actor);
     return imDialog(() => mitGespeichertemZugang(actor, id, today, interaktiv, ausloeser));
   });
 }
@@ -281,11 +281,15 @@ export async function fintsAbrufenOhneTan(actor: string, id: string, today = tod
 export async function runDueFintsSyncs(now = new Date()): Promise<{ synced: number; added: number; errors: string[] }> {
   const summary = { synced: 0, added: 0, errors: [] as string[] };
   if (!fintsConfigured()) return summary;
-  const rows = await db
-    .select({ id: schema.fintsConnections.id, bankName: schema.fintsConnections.bankName, lastSyncAt: schema.fintsConnections.lastSyncAt })
-    .from(schema.fintsConnections)
-    .where(eq(schema.fintsConnections.status, "aktiv"));
-  for (const row of rows) {
+  const { id, bankName, lastSyncAt, status } = schema.fintsConnections;
+  const aktive = await db.select({ id }).from(schema.fintsConnections).where(eq(status, "aktiv"));
+  for (const aktiv of aktive) {
+    // Vor jedem Abruf neu lesen: Hat jemand inzwischen von Hand abgerufen und die Bank die PIN abgelehnt, zählte sie noch einmal als Fehlversuch
+    const [row] = await db
+      .select({ id, bankName, lastSyncAt })
+      .from(schema.fintsConnections)
+      .where(and(eq(id, aktiv.id), eq(status, "aktiv")));
+    if (!row) continue;
     if (row.lastSyncAt && now.getTime() - row.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
     // Zählt nicht als Versuch: Der nächste stündliche Lauf nimmt die Verbindung wieder
     if (abrufLaeuft(row.id) || vorgangWartet(row.id)) continue;
