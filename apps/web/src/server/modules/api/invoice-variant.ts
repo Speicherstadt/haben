@@ -1,4 +1,5 @@
-import { deductedRefs, InvoiceError, openAbschlaege, type DraftInput, type InvoiceLine } from "../rechnungen/index.ts";
+import { db } from "../../db/index.ts";
+import { deductedRefs, hasDeliveryNoteLines, InvoiceError, openAbschlaege, type DraftInput, type InvoiceLine } from "../rechnungen/index.ts";
 import { fail, type ApiResult } from "./http.ts";
 
 /*
@@ -56,4 +57,14 @@ export async function withFieldIssues<T>(work: () => Promise<T>): Promise<{ data
     if (!(error instanceof InvoiceError) || error.felder.length === 0) throw error;
     return { failure: fail("unprocessable", error.message, { issues: error.felder.map((path) => ({ path, message: error.message })) }) };
   }
+}
+
+/**
+ * Rechnungsaustausch für eine Rechnung aus Lieferscheinen (#3546): Der Ersatz muss sie wieder nennen, sonst wären sie noch
+ * einmal abrechenbar. Die API kennt den Bezug nicht, also nur in Haben.
+ */
+export async function replacedDeliveryNotes(replacesInvoiceId: string | null | undefined): Promise<ApiResult | null> {
+  return replacesInvoiceId && (await hasDeliveryNoteLines(db, replacesInvoiceId))
+    ? fail("conflict", "Eine Rechnung aus Lieferscheinen ersetzt du in Haben mit „Ersatzrechnung erstellen“.")
+    : null;
 }

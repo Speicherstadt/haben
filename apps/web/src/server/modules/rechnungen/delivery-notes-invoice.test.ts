@@ -1,0 +1,483 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+
+/** Eine Rechnung aus mehreren Lieferscheinen (#3546): Bezug je Position, Nummern im Beleg, keine doppelte Abrechnung */
+describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () => {
+  let r: typeof import("./index.ts");
+  let sammel: typeof import("./delivery-notes-invoice.ts");
+  let billable: typeof import("./delivery-note-billable.ts");
+  let confirmations: typeof import("./order-confirmations.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
+  let db: typeof import("../../db/index.ts").db;
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  const heute = "2026-10-30";
+  let contactId: string;
+
+  const kunde = async (name: string) =>
+    (
+      await contacts.createContact(actor, {
+        kundennummer: "",
+        name,
+        strasse: "Hafenstraße 5",
+        plz: "20457",
+        ort: "Hamburg",
+        land: "DE",
+        email: "einkauf@example.com",
+        ustId: "",
+        iban: "",
+        leitwegId: "",
+        defaultFormat: null,
+      })
+    ).id;
+  const SG = { description: "Steuergerät SG-200", itemNumber: "SG-200", quantity: 10_000, unit: "Stk." as const, unitPrice: 25_000, taxRate: 1900 as const };
+  const KABEL = { description: "Sensorkabel", quantity: 40_000, unit: "Stk." as const, unitPrice: 1_290, taxRate: 1900 as const };
+  const bestaetigung = async (lines: unknown[], extra: Record<string, unknown> = {}) =>
+    (
+      await confirmations.createOrderConfirmation(
+        actor,
+        confirmations.directConfirmationSchema.parse({ contactId, issueDate: "2026-10-01", lines, ...extra }),
+        heute,
+        { id: crypto.randomUUID() },
+      )
+    ).confirmation;
+  const geliefert = async (confirmationId: string, tag: string, lines: { position: number; quantity: number; detail?: string }[]) => {
+    const draft = await r.createDeliveryNoteDraft(actor, confirmationId, tag, { deliveryDate: tag, lines: lines as never });
+    return r.finalizeDeliveryNote(actor, draft.id);
+  };
+  const frei = async (over: Record<string, unknown> = {}) => {
+    const draft = await r.createFreeDeliveryNoteDraft(actor, "2026-10-20", {
+      contactId,
+      lines: [{ description: "Leihgerät", quantity: 1_000, unit: "Stk." }],
+      ...over,
+    } as never);
+    return r.finalizeDeliveryNote(actor, draft.id);
+  };
+  const abrechnen = (...ids: string[]) => sammel.deliveryNotesToInvoice(actor, ids, heute);
+  const fest = (id: string) => r.finalizeInvoice(actor, id, kleinunternehmerStand);
+  const zeilen = async (invoiceId: string) =>
+    (
+      await sql`select delivery_note_id, confirmation_position, quantity, unit_price, detail from invoice_lines where invoice_id = ${invoiceId} order by position`
+    ).map((z) => [z.delivery_note_id, z.confirmation_position, z.quantity, Number(z.unit_price)]);
+  const speichern = async (id: string, aendern: (input: import("./draft-schema.ts").DraftInput) => import("./draft-schema.ts").DraftInput) => {
+    const { draftInputOf } = await import("./external-reference.ts");
+    const { invoice, lines } = (await r.getInvoice(id))!;
+    return r.updateDraft(actor, id, aendern(draftInputOf(invoice, lines)));
+  };
+  const xml = async (id: string) => String((await sql`select xml from invoices where id = ${id}`)[0]!.xml);
+
+  beforeAll(async () => {
+    sql = await setupTestDb({ echtePdf: true });
+    r = await import("./index.ts");
+    sammel = await import("./delivery-notes-invoice.ts");
+    billable = await import("./delivery-note-billable.ts");
+    confirmations = await import("./order-confirmations.ts");
+    contacts = await import("../stammdaten/contacts.ts");
+    db = (await import("../../db/index.ts")).db;
+  }, 30_000);
+  afterAll(async () => {
+    await sql?.end();
+  });
+  beforeEach(async () => {
+    await leeren(sql)`truncate delivery_notes, delivery_note_drafts, order_confirmations, quote_choices, quote_lines, quotes,
+      quote_number_counters, invoices, invoice_number_counters, journal_lines, journal_entries, contact_versions, contacts, text_blocks, letterhead_profiles,
+      articles, company, order_confirmation_number_counters, delivery_note_number_counters cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456', '198/113/10010', 'DE123456789', 'BY',
+              'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
+    contactId = await kunde("Nordwerk Software GmbH");
+  });
+
+  it("fasst Lieferscheine zu zwei Bestätigungen zusammen; jede Position behält ihren Lieferschein", async () => {
+    const a = await bestaetigung([SG], { buyerOrderReference: "PO-1" });
+    const b = await bestaetigung([KABEL], { buyerOrderReference: "PO-2" });
+    const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000, detail: "SN 1044" }]);
+    const ls2 = await geliefert(a.id, "2026-10-12", [{ position: 1, quantity: 6_000 }]);
+    const ls3 = await geliefert(b.id, "2026-10-19", [{ position: 1, quantity: 40_000 }]);
+    // Reihenfolge der Auswahl zählt nicht, sortiert wird nach Lieferdatum
+    const draft = await abrechnen(ls3.id, ls1.id, ls2.id);
+    expect(draft).toMatchObject({
+      status: "draft",
+      contactId,
+      serviceFrom: "2026-10-05",
+      serviceTo: "2026-10-19",
+      net: 10 * 25_000 + 40 * 1_290,
+      // BT-13, BT-14 und BT-16 fassen je eine Nummer; bei mehreren bleiben sie leer
+      buyerOrderReference: "",
+      sellerOrderReference: "",
+      despatchAdviceReference: "",
+      orderConfirmationId: null,
+      note: `Gemäß unseren Lieferscheinen ${ls1.number}, ${ls2.number} und ${ls3.number}.`,
+    });
+    expect(await zeilen(draft.id)).toEqual([
+      [ls1.id, 1, 4_000, 25_000],
+      [ls2.id, 1, 6_000, 25_000],
+      [ls3.id, 1, 40_000, 1_290],
+    ]);
+    // Berechnet zählt auch an den Bestätigungen, sonst rechnete „Rechnung erstellen“ dort noch einmal ab
+    expect(Object.fromEntries((await r.invoicedByPosition(db, a.id)).drafts)).toEqual({ 1: 10_000 });
+    await expect(r.confirmationToInvoice(actor, a.id, heute)).rejects.toThrow("Alle Positionen sind schon berechnet.");
+    expect((await r.confirmationDeliveryState(b.id))!.invoices.map((i) => i.id)).toEqual([draft.id]);
+  });
+
+  it.each(["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const)(
+    "nennt jeden Lieferschein an seiner Position im XML (%s), BT-16 bleibt leer",
+    async (format) => {
+      const a = await bestaetigung([SG]);
+      const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000, detail: "SN 1044" }]);
+      const ls2 = await geliefert(a.id, "2026-10-12", [{ position: 1, quantity: 6_000 }]);
+      const draft = await abrechnen(ls1.id, ls2.id);
+      await speichern(draft.id, (input) => ({ ...input, format }));
+      const invoice = await fest(draft.id);
+      const inhalt = await xml(invoice.id);
+      expect(inhalt).toContain(`SN 1044\nLieferschein ${ls1.number}, geliefert am 05.10.2026`);
+      expect(inhalt).toContain(`Lieferschein ${ls2.number}, geliefert am 12.10.2026`);
+      expect(inhalt).not.toMatch(/Despatch/);
+      const datei = join(mkdtempSync(join(tmpdir(), "haben-lieferscheine-")), "rechnung.pdf");
+      writeFileSync(datei, await pdfOf(invoice));
+      const text = execFileSync("pdftotext", [datei, "-"], { encoding: "utf8" }).replace(/\s+/g, " ");
+      rmSync(dirname(datei), { recursive: true });
+      expect(text).toContain(`Lieferschein ${ls1.number}, geliefert am 05.10.2026`);
+      expect(text).toContain(`Lieferschein ${ls2.number}, geliefert am 12.10.2026`);
+    },
+  );
+
+  it("ein einzelner Lieferschein steht als BT-16 auf Belegebene", async () => {
+    const a = await bestaetigung([SG], { buyerOrderReference: "PO-1" });
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const draft = await abrechnen(ls.id);
+    expect(draft).toMatchObject({
+      despatchAdviceReference: ls.number,
+      buyerOrderReference: "PO-1",
+      sellerOrderReference: a.number,
+      orderConfirmationId: a.id,
+      note: `Gemäß unserem Lieferschein ${ls.number}.`,
+    });
+    const invoice = await fest(draft.id);
+    expect(await xml(invoice.id)).toMatch(new RegExp(`<ram:DespatchAdviceReferencedDocument>\\s*<ram:IssuerAssignedID>${ls.number}<`));
+  });
+
+  it("rechnet einen Lieferschein nicht zweimal ab, erst nach Löschen des Entwurfs oder Storno wieder", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const erster = await abrechnen(ls.id);
+    await expect(abrechnen(ls.id)).rejects.toThrow(`Lieferschein ${ls.number} steht schon auf einem Rechnungsentwurf.`);
+    expect(await billable.billableDeliveryNotes()).toEqual([]);
+    await r.deleteDraft(actor, erster.id);
+    expect((await billable.billableDeliveryNotes()).map((n) => n.number)).toEqual([ls.number]);
+
+    const zweiter = await fest((await abrechnen(ls.id)).id);
+    await expect(abrechnen(ls.id)).rejects.toThrow(`Lieferschein ${ls.number} steht schon auf Rechnung ${zweiter.number}.`);
+    await r.cancelInvoice(actor, zweiter.id, heute);
+    // Ersatzrechnung übernimmt den Bezug und belegt den Lieferschein wieder; eine Kopie nicht
+    const ersatz = await r.copyInvoice(actor, zweiter.id, heute, { replacement: true });
+    expect((await zeilen(ersatz.id))[0]![0]).toBe(ls.id);
+    const kopie = await r.copyInvoice(actor, zweiter.id, heute);
+    expect((await zeilen(kopie.id))[0]!.slice(0, 2)).toEqual([null, null]);
+    await expect(abrechnen(ls.id)).rejects.toThrow("steht schon auf einem Rechnungsentwurf");
+    await r.deleteDraft(actor, ersatz.id);
+    await expect(abrechnen(ls.id)).resolves.toMatchObject({ status: "draft" });
+  });
+
+  it("zwei gleichzeitige Aufrufe: nur einer bekommt den Lieferschein", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const ergebnisse = await Promise.allSettled([abrechnen(ls.id), abrechnen(ls.id)]);
+    expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+
+  it("nimmt nicht, was über die Auftragsbestätigung schon berechnet ist", async () => {
+    const a = await bestaetigung([SG]);
+    const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    await r.confirmationToInvoice(actor, a.id, heute, { scope: "geliefert" });
+    await expect(abrechnen(ls1.id)).rejects.toThrow(
+      `Lieferschein ${ls1.number} ist über die Auftragsbestätigung ${a.number} schon ganz oder teilweise berechnet.`,
+    );
+    const ls2 = await geliefert(a.id, "2026-10-12", [{ position: 1, quantity: 6_000 }]);
+    // Von 10 gelieferten sind 4 berechnet: der zweite passt noch, beide zusammen nicht
+    await expect(abrechnen(ls1.id, ls2.id)).rejects.toThrow("schon ganz oder teilweise berechnet");
+    await expect(abrechnen(ls2.id)).resolves.toMatchObject({ net: 150_000 });
+  });
+
+  it("Speichern und Festschreiben prüfen den Bezug: fremder Kunde, fremder oder schon berechneter Lieferschein", async () => {
+    const a = await bestaetigung([SG]);
+    const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const ls2 = await geliefert(a.id, "2026-10-12", [{ position: 1, quantity: 6_000 }]);
+    const erster = await abrechnen(ls1.id);
+    const zweiter = await abrechnen(ls2.id);
+    const mitBezug = (id: string) => (input: import("./draft-schema.ts").DraftInput) => ({
+      ...input,
+      lines: input.lines.map((l) => ({ ...l, deliveryNoteId: id })),
+    });
+    await expect(speichern(zweiter.id, mitBezug(ls1.id))).rejects.toThrow(`Lieferschein ${ls1.number} steht schon auf einem Rechnungsentwurf.`);
+    await expect(speichern(zweiter.id, mitBezug(crypto.randomUUID()))).rejects.toThrow("Lieferschein nicht gefunden.");
+    const andere = await kunde("Andere GmbH");
+    await expect(speichern(zweiter.id, (input) => ({ ...input, contactId: andere }))).rejects.toThrow(
+      `Lieferschein ${ls2.number} geht an einen anderen Kunden als die Rechnung.`,
+    );
+    // Am Speichern vorbei in die Datenbank geraten: Festschreiben lehnt es ab
+    await sql`update invoice_lines set delivery_note_id = ${ls1.id} where invoice_id = ${zweiter.id}`;
+    await expect(fest(erster.id)).rejects.toThrow(`Lieferschein ${ls1.number} steht schon auf einem Rechnungsentwurf`);
+  });
+
+  it("ein abgerechneter Lieferschein lässt sich weder stornieren noch ersetzen", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const korrektur = await r.correctDeliveryNote(actor, ls.id, heute);
+    const draft = await abrechnen(ls.id);
+    await expect(r.finalizeDeliveryNote(actor, korrektur.id)).rejects.toThrow(`Lieferschein ${ls.number} steht auf einem Rechnungsentwurf.`);
+    await r.deleteDeliveryNoteDraft(actor, korrektur.id);
+    await expect(r.cancelDeliveryNote(actor, ls.id, heute)).rejects.toThrow(`Lieferschein ${ls.number} steht auf einem Rechnungsentwurf.`);
+    const invoice = await fest(draft.id);
+    await expect(r.correctDeliveryNote(actor, ls.id, heute)).rejects.toThrow(`Lieferschein ${ls.number} steht auf Rechnung ${invoice.number}.`);
+    await r.cancelInvoice(actor, invoice.id, heute);
+    await expect(r.cancelDeliveryNote(actor, ls.id, heute)).resolves.toEqual({ date: heute });
+    await expect(abrechnen(ls.id)).rejects.toThrow(`Lieferschein ${ls.number} ist storniert.`);
+  });
+
+  it("nennt nach einer Sammelrechnung für den Rest genau dessen Lieferdatum", async () => {
+    const a = await bestaetigung([{ ...SG, quantity: 8_000 }]);
+    const b = await bestaetigung([KABEL]);
+    await geliefert(a.id, "2026-09-05", [{ position: 1, quantity: 4_000 }]);
+    const a2 = await geliefert(a.id, "2026-10-12", [{ position: 1, quantity: 4_000 }]);
+    const b1 = await geliefert(b.id, "2026-09-01", [{ position: 1, quantity: 40_000 }]);
+    // Der Zeitraum der Sammelrechnung (01.09. bis 12.10.) umfasst auch die Lieferung vom 05.09., berechnet ist sie nicht
+    await abrechnen(a2.id, b1.id);
+    const rest = await r.confirmationToInvoice(actor, a.id, heute, { scope: "geliefert" });
+    expect(rest).toMatchObject({ net: 100_000, serviceFrom: "2026-09-05", serviceTo: "2026-09-05" });
+  });
+
+  it("Positionen herausgenommen: Der Lieferschein ist wieder frei, seine Nummer fällt aus BT-16", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const draft = await abrechnen(ls.id);
+    const frei = { description: "Beratung", detail: "", itemNumber: "", quantity: 1_000, unit: "Std." as const, unitPrice: 10_000, taxRate: 1900 as const };
+    await speichern(draft.id, (input) => ({ ...input, lines: [frei] }));
+    expect((await r.getInvoice(draft.id))!.invoice.despatchAdviceReference).toBe("");
+    await expect(abrechnen(ls.id)).resolves.toMatchObject({ net: 100_000 });
+  });
+
+  it("Festschreiben lehnt ab, wenn inzwischen eine festgeschriebene Rechnung die Nummer nennt", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const draft = await abrechnen(ls.id);
+    const vonHand = await r.createDraft(
+      actor,
+      r.draftSchema.parse({
+        ...(await r.newDraftDefaults(heute)),
+        contactId,
+        issueDate: heute,
+        serviceFrom: heute,
+        despatchAdviceReference: ls.number,
+        lines: [{ description: "Steuergeräte", quantity: 1_000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 }],
+      }),
+    );
+    const invoice = await fest(vonHand.id);
+    await expect(fest(draft.id)).rejects.toThrow(`Lieferschein ${ls.number} steht schon auf Rechnung ${invoice.number}`);
+  });
+
+  it("Ersatz nach korrigiertem Lieferschein: Die Meldung nennt den neuen und den nächsten Schritt", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const invoice = await fest((await abrechnen(ls.id)).id);
+    await r.cancelInvoice(actor, invoice.id, heute);
+    const neu = await r.finalizeDeliveryNote(actor, (await r.correctDeliveryNote(actor, ls.id, heute)).id);
+    await expect(r.copyInvoice(actor, invoice.id, heute, { replacement: true })).rejects.toThrow(
+      `Lieferschein ${ls.number} ist durch ${neu.number} ersetzt; rechne ${neu.number} neu ab.`,
+    );
+    await expect(abrechnen(neu.id)).resolves.toMatchObject({ net: 100_000 });
+  });
+
+  it("Korrektur eines von zwei Lieferscheinen derselben Position gibt genau dessen Lieferdatum frei", async () => {
+    // Mehrmals: Ohne den Lieferschein der Korrekturzeile entschied die zufällige Reihenfolge der Abfrage
+    for (const _ of [1, 2, 3]) {
+      const a = await bestaetigung([SG]);
+      const ls1 = await geliefert(a.id, "2026-09-05", [{ position: 1, quantity: 5_000 }]);
+      const ls2 = await geliefert(a.id, "2026-10-12", [{ position: 1, quantity: 5_000 }]);
+      const invoice = await fest((await abrechnen(ls1.id, ls2.id)).id);
+      const zeile = (await r.getInvoice(invoice.id))!.lines.find((l) => l.deliveryNoteId === ls2.id)!;
+      await fest((await r.createCorrection(actor, invoice.id, heute, { kind: "positionen", lineIds: [zeile.id] })).id);
+      const rest = await r.confirmationToInvoice(actor, a.id, heute, { scope: "geliefert" });
+      expect(rest).toMatchObject({ net: 125_000, serviceFrom: "2026-10-12", serviceTo: "2026-10-12" });
+    }
+  }, 30_000);
+
+  it("neu berechnete Menge ersetzt die Rücknahme nur einmal, auch bei zwei Bestätigungen", async () => {
+    const berechnet = async (id: string) => {
+      const { final, drafts } = await r.invoicedByPosition(db, id);
+      return (final.get(1) ?? 0) + (drafts.get(1) ?? 0);
+    };
+    const a = await bestaetigung([SG]);
+    const b = await bestaetigung([SG]);
+    const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const ls2 = await geliefert(b.id, "2026-10-12", [{ position: 1, quantity: 4_000 }]);
+    const invoice = await fest((await abrechnen(ls1.id, ls2.id)).id);
+    const korrektur = await r.createCorrection(actor, invoice.id, heute);
+    const neu = { description: SG.description, detail: "", itemNumber: "", quantity: 4_000, unit: "Stk." as const, unitPrice: 20_000, taxRate: 1900 as const };
+    await speichern(korrektur.id, (input) => ({ ...input, lines: [...input.lines, neu] }));
+    await fest(korrektur.id);
+    expect((await berechnet(a.id)) + (await berechnet(b.id))).toBe(4_000);
+  });
+
+  it("Zahlungskonto und Ansprechpartner des Angebots wie bei der Rechnung zur Bestätigung", async () => {
+    const stammdaten = await import("../stammdaten/index.ts");
+    await sql`delete from bankverbindungen`;
+    const konto = await stammdaten.createBankverbindung(actor, {
+      bezeichnung: "Objekt Nord",
+      iban: "DE02120300000000202051",
+      bic: "BYLADEM1001",
+      bank: "DKB",
+      kontoinhaber: "Testfirma",
+    });
+    const [person] = await sql`insert into contact_persons (contact_id, name, created_by) values (${contactId}, 'Alex Einkauf', 'test-user') returning id`;
+    await sql`insert into contact_persons (contact_id, name, created_by) values (${contactId}, 'Kim Technik', 'test-user')`;
+    const draft = await r.createQuoteDraft(actor, {
+      contactId,
+      issueDate: "2026-10-01",
+      validUntil: "2026-10-31",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      lines: [SG],
+      bankverbindungId: konto.id,
+      contactPersonId: person!.id,
+    } as never);
+    const quote = await r.finalizeQuote(actor, draft.id);
+    await r.setQuoteDecision(actor, quote.id, "angenommen");
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, heute, { id: crypto.randomUUID() });
+    const ls = await geliefert(confirmation.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const ohneAngebot = await frei();
+    const erwartet = { bankverbindungId: konto.id, contactPersonId: person!.id };
+    const zurBestaetigung = await r.confirmationToInvoice(actor, confirmation.id, heute, { scope: "geliefert" });
+    expect(zurBestaetigung).toMatchObject(erwartet);
+    await r.deleteDraft(actor, zurBestaetigung.id);
+    const allein = await abrechnen(ls.id);
+    expect(allein).toMatchObject(erwartet);
+    // Mit einem freien Lieferschein gelten sie nicht für die ganze Rechnung
+    await r.deleteDraft(actor, allein.id);
+    expect(await abrechnen(ls.id, ohneAngebot.id)).toMatchObject({ bankverbindungId: null, contactPersonId: null });
+  });
+
+  it("zwei Angebote mit verschiedenen Zahlungskonten und Ansprechpartnern: Es gilt die Vorgabe des Kunden", async () => {
+    const ausAngebot = async (extra: Record<string, unknown>) => {
+      const kopf = { contactId, issueDate: "2026-10-01", validUntil: "2026-10-31", serviceFrom: null, serviceTo: null, note: "", lines: [SG] };
+      const quote = await r.finalizeQuote(actor, (await r.createQuoteDraft(actor, { ...kopf, ...extra } as never)).id);
+      await r.setQuoteDecision(actor, quote.id, "angenommen");
+      await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+      return (await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, heute, { id: crypto.randomUUID() })).confirmation;
+    };
+    const stammdaten = await import("../stammdaten/index.ts");
+    await sql`delete from bankverbindungen`;
+    const nord = { bezeichnung: "Objekt Nord", iban: "DE02120300000000202051", bic: "BYLADEM1001", bank: "DKB", kontoinhaber: "Testfirma" };
+    const konto = await stammdaten.createBankverbindung(actor, nord);
+    const personen = await sql`insert into contact_persons (contact_id, name, created_by)
+      values (${contactId}, 'Alex Einkauf', 'test-user'), (${contactId}, 'Kim Technik', 'test-user') returning id`;
+    const a = await ausAngebot({ bankverbindungId: konto.id, contactPersonId: personen[0]!.id });
+    const b = await ausAngebot({ contactPersonId: personen[1]!.id });
+    const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const ls2 = await geliefert(b.id, "2026-10-12", [{ position: 1, quantity: 4_000 }]);
+    expect(await abrechnen(ls1.id, ls2.id)).toMatchObject({ bankverbindungId: null, contactPersonId: null });
+  });
+
+  it("nennt am Lieferschein, warum er sich nicht abrechnen lässt", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    expect(await r.billingState(ls.id)).toEqual({ billable: true, reason: null });
+    await r.confirmationToInvoice(actor, a.id, heute, { scope: "geliefert" });
+    expect(await r.billingState(ls.id)).toEqual({ billable: false, reason: expect.stringContaining(`über die Auftragsbestätigung ${a.number} schon`) });
+  });
+
+  it("freier Lieferschein: Preis aus dem Artikel mit derselben Nummer und Einheit, sonst 0", async () => {
+    await sql`insert into articles (number, description, unit, unit_price, tax_rate) values ('LG-1', 'Leihgerät Pumpe', 'Stk.', 9900, 1900)`;
+    const ls = await frei({
+      lines: [
+        { description: "Pumpe P3", itemNumber: "LG-1", quantity: 2_000, unit: "Stk." },
+        { description: "Schlauch", quantity: 1_000, unit: "Stk." },
+      ],
+    });
+    const draft = await abrechnen(ls.id);
+    expect(await zeilen(draft.id)).toEqual([
+      [ls.id, null, 2_000, 9_900],
+      [ls.id, null, 1_000, 0],
+    ]);
+    expect((await r.getInvoice(draft.id))!.lines.map((l) => l.description)).toEqual(["Pumpe P3", "Schlauch"]);
+  });
+
+  it("lehnt ab, was nicht zusammenpasst", async () => {
+    const ls = await frei();
+    await expect(abrechnen()).rejects.toThrow("Wähle mindestens einen Lieferschein.");
+    await expect(abrechnen(crypto.randomUUID())).rejects.toThrow("Lieferschein nicht gefunden.");
+    const andere = await kunde("Andere GmbH");
+    const fremd = await frei({ contactId: andere });
+    await expect(abrechnen(ls.id, fremd.id)).rejects.toThrow("Die Lieferscheine gehen an verschiedene Kunden.");
+    const ohneKontakt = await frei({ contactId: null, recipient: { name: "Laufkunde", strasse: "Weg 1", plz: "10115", ort: "Berlin", land: "DE" } });
+    await expect(abrechnen(ohneKontakt.id)).rejects.toThrow("hat keinen Kunden aus den Kontakten");
+    const brutto = await bestaetigung([SG], { priceMode: "brutto" });
+    const netto = await bestaetigung([SG]);
+    const lsB = await geliefert(brutto.id, "2026-10-05", [{ position: 1, quantity: 1_000 }]);
+    const lsN = await geliefert(netto.id, "2026-10-05", [{ position: 1, quantity: 1_000 }]);
+    await expect(abrechnen(lsB.id, lsN.id)).rejects.toThrow("unterscheiden sich (Preisart). Rechne ihre Lieferscheine getrennt ab.");
+    // Ein fester Rabatt gilt für die ganze Menge
+    const rabatt = await bestaetigung([{ ...SG, discount: { kind: "betrag", value: 5_000 } }]);
+    const lsR = await geliefert(rabatt.id, "2026-10-05", [{ position: 1, quantity: 1_000 }]);
+    await expect(abrechnen(lsR.id)).rejects.toThrow("hat einen festen Rabatt");
+  });
+
+  it("ein Lieferschein aus einer Rechnung ist schon berechnet, einer mit seiner Nummer auf einer Rechnung auch", async () => {
+    const a = await bestaetigung([SG]);
+    const invoice = await fest((await r.confirmationToInvoice(actor, a.id, heute)).id);
+    const { id } = await r.createInvoiceDeliveryNoteDraft(actor, invoice.id, heute);
+    const ls = await r.finalizeDeliveryNote(actor, id);
+    await expect(abrechnen(ls.id)).rejects.toThrow(`Lieferschein ${ls.number} gehört zu Rechnung ${invoice.number}.`);
+    const freier = await frei();
+    const { draftInputOf } = await import("./external-reference.ts");
+    const { invoice: vorlage, lines } = (await r.getInvoice(invoice.id))!;
+    await r.createDraft(actor, { ...draftInputOf(vorlage, lines), despatchAdviceReference: freier.number });
+    await expect(abrechnen(freier.id)).rejects.toThrow(`Lieferschein ${freier.number} steht schon auf einem Rechnungsentwurf.`);
+    expect(await billable.billableDeliveryNotes()).toEqual([]);
+  });
+
+  it("Rechnungskorrektur mindert die Menge der richtigen Bestätigung", async () => {
+    const a = await bestaetigung([SG]);
+    const b = await bestaetigung([KABEL]);
+    const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+    const ls2 = await geliefert(b.id, "2026-10-12", [{ position: 1, quantity: 40_000 }]);
+    const invoice = await fest((await abrechnen(ls1.id, ls2.id)).id);
+    const zweite = (await r.getInvoice(invoice.id))!.lines[1]!;
+    const korrektur = await r.createCorrection(actor, invoice.id, heute, { kind: "positionen", lineIds: [zweite.id] });
+    expect((await zeilen(korrektur.id))[0]!.slice(0, 2)).toEqual([ls2.id, 1]);
+    await fest(korrektur.id);
+    expect(Object.fromEntries((await r.invoicedByPosition(db, a.id)).final)).toEqual({ 1: 10_000 });
+    expect(Object.fromEntries((await r.invoicedByPosition(db, b.id)).final)).toEqual({ 1: 0 });
+  });
+
+  it("Angebot: zählt als Abrechnung über die Bestätigung", async () => {
+    const draft = await r.createQuoteDraft(actor, {
+      contactId,
+      issueDate: "2026-10-01",
+      validUntil: "2026-10-31",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      lines: [SG],
+    } as never);
+    const quote = await r.finalizeQuote(actor, draft.id);
+    await r.setQuoteDecision(actor, quote.id, "angenommen");
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, heute, { id: crypto.randomUUID() });
+    const ls1 = await geliefert(confirmation.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const freier = await frei();
+    await abrechnen(ls1.id, freier.id);
+    await expect(r.quoteToInvoice(actor, quote.id, heute)).rejects.toThrow(
+      `Zur Auftragsbestätigung ${confirmation.number} gibt es schon einen Rechnungsentwurf`,
+    );
+  });
+});

@@ -2,6 +2,7 @@ import { discountedLineAmount, discountFromColumns } from "@haben/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
+import { billsConfirmation, confirmationOfLine } from "./delivery-note-billed.ts";
 
 /*
  * Mengen, die festgeschriebene Korrekturen an Rechnungen zur Auftragsbestätigung zurücknehmen (#3845). Eine Korrekturzeile
@@ -20,6 +21,9 @@ type Beleg = { id: string; correctsId: string | null; discountPercent: number | 
 type Zeile = {
   invoiceId: string;
   confirmationPosition: number | null;
+  /** Lieferschein der Position (#3546): Mehrere können dieselbe Position abrechnen, auch aus anderen Bestätigungen */
+  deliveryNoteId: string | null;
+  confirmationId: string | null;
   description: string;
   unit: string;
   quantity: number;
@@ -37,6 +41,7 @@ const betrag = (z: Zeile) =>
 interface Mengenaenderung {
   invoiceId: string;
   position: number;
+  deliveryNoteId: string | null;
   /** in Tausendsteln, negativ = zurückgenommen */
   quantity: number;
 }
@@ -65,7 +70,7 @@ function ohneNeuBerechnetes(zeile: Zeile, neu: Zeile[]): number {
 }
 
 /** Änderung je Rechnung und Position aus den Zeilen der Rechnungen und ihrer Korrekturen */
-function mengenaenderungen(rechnungen: Beleg[], korrekturen: Beleg[], zeilen: Zeile[]): Mengenaenderung[] {
+function mengenaenderungen(confirmationId: string, rechnungen: Beleg[], korrekturen: Beleg[], zeilen: Zeile[]): Mengenaenderung[] {
   return korrekturen.flatMap((korrektur) => {
     const rechnung = rechnungen.find((r) => r.id === korrektur.correctsId)!;
     const eigene = zeilen.filter((z) => z.invoiceId === korrektur.id);
@@ -85,12 +90,15 @@ function mengenaenderungen(rechnungen: Beleg[], korrekturen: Beleg[], zeilen: Ze
         (o) =>
           o.invoiceId === rechnung.id &&
           o.confirmationPosition === zeile.confirmationPosition &&
+          o.deliveryNoteId === zeile.deliveryNoteId &&
           Math.abs(Math.abs(betrag(zeile) * nachher) - Math.abs(((betrag(o) * vorher) / o.quantity) * zeile.quantity)) <= RUNDUNG,
       );
       if (zeile.confirmationPosition === null || !berechnet) return [];
       const gleichesVorzeichen = vorzeichen(zeile) * vorzeichen(berechnet) > 0;
       const quantity = gleichesVorzeichen ? Math.abs(zeile.quantity) : -ohneNeuBerechnetes(zeile, neu);
-      return [{ invoiceId: rechnung.id, position: zeile.confirmationPosition, quantity }];
+      // Erst verrechnen, dann filtern: Neue Zeilen ersetzen auf einer Sammelrechnung auch, was zu einer anderen Bestätigung gehört
+      if (berechnet.confirmationId !== confirmationId) return [];
+      return [{ invoiceId: rechnung.id, position: zeile.confirmationPosition, deliveryNoteId: zeile.deliveryNoteId, quantity }];
     });
   });
 }
@@ -102,7 +110,7 @@ export async function correctedQuantities(q: Db | Tx, confirmationId: string): P
   const rechnungen = await q
     .select(beleg)
     .from(inv)
-    .where(and(eq(inv.orderConfirmationId, confirmationId), eq(inv.kind, "rechnung")));
+    .where(and(billsConfirmation(sql`${confirmationId}`), eq(inv.kind, "rechnung")));
   if (rechnungen.length === 0) return [];
   const ids = rechnungen.map((r) => r.id);
   const korrekturen = await q
@@ -114,6 +122,8 @@ export async function correctedQuantities(q: Db | Tx, confirmationId: string): P
     .select({
       invoiceId: l.invoiceId,
       confirmationPosition: l.confirmationPosition,
+      deliveryNoteId: l.deliveryNoteId,
+      confirmationId: confirmationOfLine,
       description: l.description,
       unit: l.unit,
       quantity: l.quantity,
@@ -123,6 +133,7 @@ export async function correctedQuantities(q: Db | Tx, confirmationId: string): P
       deductionOf: l.deductionOf,
     })
     .from(l)
+    .innerJoin(inv, eq(inv.id, l.invoiceId))
     .where(inArray(l.invoiceId, [...ids, ...korrekturen.map((k) => k.id)]));
-  return mengenaenderungen(rechnungen, korrekturen, zeilen);
+  return mengenaenderungen(confirmationId, rechnungen, korrekturen, zeilen);
 }
