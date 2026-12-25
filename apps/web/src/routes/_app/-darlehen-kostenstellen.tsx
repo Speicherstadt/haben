@@ -12,11 +12,11 @@ import { BankKostenstellenWahl, type BankKostenwahl } from "./-bank-kostenstelle
 
 type Vorgabe = { defaultKost1Id: string | null; defaultKost2Id: string | null };
 
-/** Kennungen der Vorgabe, etwa „100 · P1“ */
+/** Kennungen der Vorgabe mit ihrem Feld, etwa „KOST1 100 · KOST2 P1“ */
 export function kostenstellenText(kostenstellen: readonly KostenstellenWahlwert[], { defaultKost1Id, defaultKost2Id }: Vorgabe): string {
   const kennungen = [defaultKost1Id, defaultKost2Id].flatMap((id) => {
     const stelle = kostenstellen.find((k) => k.id === id);
-    return stelle ? [`${stelle.code}${stelle.archivedAt ? " (archiviert)" : ""}`] : [];
+    return stelle ? [`${stelle.dimension.toUpperCase()} ${stelle.code}${stelle.archivedAt ? " (archiviert)" : ""}`] : [];
   });
   return kennungen.join(" · ") || "–";
 }

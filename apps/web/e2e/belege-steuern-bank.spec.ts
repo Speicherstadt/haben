@@ -312,6 +312,7 @@ test("Darlehen: Kostenstelle als Vorgabe am Darlehen, beim Direktbuchen vorbeleg
   await pickOption(dialog.getByRole("combobox", { name: "KOST1 (Vorgabe)" }), "KREDIT Finanzierung");
   await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern" }).click());
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ändern: Kostenstellen von Hausbank Investitionskredit" })).toBeFocused();
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText("KREDIT");
 
   const csv =
