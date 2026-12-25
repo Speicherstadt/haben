@@ -188,6 +188,8 @@ type GespeicherterEntwurf = {
   /** Stand des geladenen Entwurfs (draft-version.ts); festgeschrieben wird nur er oder der zuletzt hier gespeicherte */
   version: string | null;
   issues: string[];
+  /** Name des KI-Assistenten, der den Entwurf angelegt hat (#3885) */
+  assistant?: string | null;
   /** Schlussrechnung: Eine abgezogene Abschlagsrechnung ist seit dem Speichern berichtigt, storniert oder anderswo abgezogen (#3861) */
   abzugVeraltet?: boolean;
   corrects?: {

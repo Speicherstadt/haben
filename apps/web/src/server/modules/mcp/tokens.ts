@@ -22,7 +22,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 export class McpError extends UserError {}
 
 /**
- * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
+ * Rechte eines Tokens. haben:lesen und haben:entwuerfe gelten für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
  * übrigen für die REST-API. Gebucht wird über ein Token nur mit eigenen Rechten: rechnungen:festschreiben schreibt
  * Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben gewählt wird, samt Buchung, und versendet sie
  * (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch unbezahlte; lieferscheine:festschreiben vergibt für
@@ -32,6 +32,7 @@ export class McpError extends UserError {}
  */
 export const TOKEN_SCOPES = [
   "haben:lesen",
+  "haben:entwuerfe",
   "kontakte:lesen",
   "kontakte:schreiben",
   "mandate:lesen",
@@ -70,6 +71,8 @@ export type TokenScope = (typeof TOKEN_SCOPES)[number];
 /** Beschreibung je Recht für Einstellungen und OpenAPI */
 export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "haben:lesen": "KI-Assistent (MCP): Buchhaltung lesen",
+  "haben:entwuerfe":
+    "KI-Assistent (MCP): Buchhaltung lesen, Entwürfe für Rechnungen und Angebote anlegen und die selbst angelegten ändern; Festschreiben, Versenden und Löschen bleiben in Haben",
   "kontakte:lesen": "API: Kontakte lesen",
   "kontakte:schreiben": "API: Kontakte lesen, anlegen und ändern",
   "mandate:lesen": "API: SEPA-Lastschriftmandate der Kunden mit Kontoinhaber und IBAN lesen",
@@ -111,6 +114,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
 
 /** Ein Recht schließt ein anderes mit ein: wer schreiben darf, darf auch lesen */
 const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
+  "haben:entwuerfe": "haben:lesen",
   "kontakte:schreiben": "kontakte:lesen",
   "mandate:schreiben": "mandate:lesen",
   "rechnungen:entwuerfe": "rechnungen:lesen",
@@ -181,6 +185,14 @@ export interface McpAccess {
   /** Mit rechnungen:festschreiben: auch Entwürfe, die nicht „Bereits bezahlt“ sind */
   finalizeUnpaid: boolean;
 }
+
+/**
+ * Akteur im Audit-Log für alles, was ein Token schreibt: api:<Token-ID>:<Name>. Der Name ist frei wählbar und nicht
+ * eindeutig (etwa nach Widerruf und Neuanlage); die ID steht vorn und hat feste Länge, so bleibt der Akteur eindeutig, auch
+ * wenn der Name einen Doppelpunkt enthält. Über sie führt das Audit-Log von token_events zu Anlage, Verantwortlichem und
+ * Widerruf. Ältere Einträge mit api:<Name> bleiben, wie sie sind (Hash-Kette).
+ */
+export const tokenActor = (access: Pick<McpAccess, "tokenId" | "clientName">) => `api:${access.tokenId}:${access.clientName}`;
 
 export async function mcpEnabled(): Promise<boolean> {
   return (await loadCompany()).mcpEnabled;
