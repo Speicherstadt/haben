@@ -118,6 +118,16 @@ describe("Schlussrechnung in Kopf und Zahlungsplan (#4047)", () => {
     expect(zahlungsplan.text).toContain(HINWEIS);
   });
 
+  it.each([
+    ["das Angebot abgelehnt ist", { quote: { ...angebot, decision: "abgelehnt" } }],
+    ["es schon eine Rechnung gibt", { invoice: { id: "r1", number: "2026-009", status: "final" } }],
+    ["eine neue Revision gilt", { quote: { ...angebot, replacedBy: "AN-2026-001 Rev. 2" } }],
+  ])("zeigt an keiner der beiden Stellen einen Knopf für Rechnungen, wenn %s", (_fall, felder) => {
+    const { kopf, zahlungsplan } = beide({ billing: [{ ...abschlag, id: "a1", number: "2026-001" }], ...felder });
+    expect(kopf.knoepfe.filter((k) => k?.includes("echnung erstellen"))).toEqual([]);
+    expect(zahlungsplan.knoepfe).toEqual([]);
+  });
+
   it("zeigt im Zahlungsplan wie im Kopf keine Knöpfe, wenn die Auftragsbestätigung abgerechnet wird (#2828)", () => {
     const { kopf, zahlungsplan } = beide({ confirmationInvoice: "Abgerechnet wird die Auftragsbestätigung AB-2026-001." });
     expect(kopf.knoepfe).toEqual(["Antwort zurücknehmen"]);

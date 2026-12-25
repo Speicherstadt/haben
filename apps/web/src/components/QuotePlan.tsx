@@ -33,7 +33,7 @@ export function QuotePlan({
   currency: string;
   /** Mit Steuerausweis: Netto und Brutto, sonst ein Betrag */
   taxed: boolean;
-  /** Angebot nicht abgelehnt und noch nicht ganz abgerechnet */
+  /** Aus dem Angebot lässt sich noch eine Rechnung erstellen, dieselbe Bedingung wie im Kopf der Seite */
   canBill: boolean;
   /** Mindestens ein Abschlag, den die Schlussrechnung abzieht (finalAbschlaege) */
   canSchluss: boolean;
