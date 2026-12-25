@@ -2680,8 +2680,23 @@ fieldset.card > legend + * { clear: both; }
   --pdf-viewer-backdrop: var(--ground); --pdf-viewer-surface: var(--surface); --pdf-viewer-border: var(--line); --pdf-viewer-hover: var(--hover); --pdf-viewer-focus: var(--focus); --pdf-viewer-page-shadow: var(--paper-shadow);
   --pdf-viewer-muted: var(--muted); --pdf-viewer-button-size: 36px; --pdf-viewer-icon-size: 16px; --pdf-viewer-gap: 16px; }
 @media (pointer: coarse) { .beleg-ansicht :is(.pdf-viewer, .pdf-viewer-toolbar) { --pdf-viewer-button-size: 44px; } }
-.preview-pane-file > .beleg-ansicht, .preview-dialog-body > .beleg-ansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
-.preview-dialog-body:has(> .beleg-ansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+:is(.preview-pane-file, .preview-dialog-body, .beleg-mit-e-rechnung) > .beleg-ansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
+.preview-dialog-body:has(> :is(.beleg-ansicht, .beleg-mit-e-rechnung, .e-rechnung)) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+/* E-Rechnung aus dem XML (#3902), bei ZUGFeRD mit Umschalter über Darstellung oder PDF */
+.beleg-mit-e-rechnung { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.beleg-mit-e-rechnung > .segmented { align-self: flex-start; margin: 8px 12px; }
+.beleg-mit-e-rechnung > .beleg-ansicht { height: var(--viewer-height); }
+.e-rechnung { container-type: inline-size; flex: 1 1 auto; max-height: var(--viewer-height); min-height: 0; overflow: auto; padding: 4px 16px 16px; background: var(--surface); overflow-wrap: anywhere; }
+:is(.preview-pane-file, .preview-dialog-body) :is(.e-rechnung) { max-height: none; }
+.e-rechnung h3, .e-rechnung h4 { margin: 16px 0 4px; }
+.e-rechnung-untergruppe { padding-left: 12px; border-left: 2px solid var(--line-soft); }
+.e-rechnung-angaben { margin: 0; }
+.e-rechnung-angaben > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
+.e-rechnung-angaben dt { color: var(--muted); }
+.e-rechnung-angaben dd { margin: 0; white-space: pre-line; }
+/* Schmale Spalte und Handy: Wert unter dem Namen, sonst bräche der Name im Wort um */
+@container (max-width: 420px) { .e-rechnung-angaben > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.beleg-laedt { padding: 16px; }
 /* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, Schrift 13 px und wenig Abstand zwischen den Teilen (4 px,
    schmal 2 px), damit sie neben dem Formular in eine Zeile passt (DESIGN.md, „Seitenansicht des Belegs“) */
 .beleg-ansicht-leiste { flex-shrink: 0; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); font-size: 13px; }

@@ -157,6 +157,7 @@ import { Route as ApiArchivAuftragsdateiIdRouteImport } from './routes/api/archi
 import { Route as ApiArchivMahnungsdateiIdRouteImport } from './routes/api/archiv/mahnungsdatei.$id'
 import { Route as ApiArchivVoranmeldungsdateiIdRouteImport } from './routes/api/archiv/voranmeldungsdatei.$id'
 import { Route as ApiAuswertungenBwaFormatRouteImport } from './routes/api/auswertungen/bwa.$format'
+import { Route as ApiBeleganhangIdNrRouteImport } from './routes/api/beleganhang/$id.$nr'
 import { Route as ApiBelegseiteIdNrRouteImport } from './routes/api/belegseite/$id.$nr'
 import { Route as ApiDokumentArtIdRouteImport } from './routes/api/dokument/$art.$id'
 import { Route as ApiEntwurfAngebotIdRouteImport } from './routes/api/entwurf/angebot.$id'
@@ -939,6 +940,11 @@ const ApiAuswertungenBwaFormatRoute =
     path: '/api/auswertungen/bwa/$format',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiBeleganhangIdNrRoute = ApiBeleganhangIdNrRouteImport.update({
+  id: '/api/beleganhang/$id/$nr',
+  path: '/api/beleganhang/$id/$nr',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiBelegseiteIdNrRoute = ApiBelegseiteIdNrRouteImport.update({
   id: '/api/belegseite/$id/$nr',
   path: '/api/belegseite/$id/$nr',
@@ -1156,6 +1162,7 @@ export interface FileRoutesByFullPath {
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
+  '/api/beleganhang/$id/$nr': typeof ApiBeleganhangIdNrRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
   '/api/entwurf/angebot/$id': typeof ApiEntwurfAngebotIdRoute
@@ -1318,6 +1325,7 @@ export interface FileRoutesByTo {
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
+  '/api/beleganhang/$id/$nr': typeof ApiBeleganhangIdNrRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
   '/api/entwurf/angebot/$id': typeof ApiEntwurfAngebotIdRoute
@@ -1482,6 +1490,7 @@ export interface FileRoutesById {
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
+  '/api/beleganhang/$id/$nr': typeof ApiBeleganhangIdNrRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
   '/api/entwurf/angebot/$id': typeof ApiEntwurfAngebotIdRoute
@@ -1646,6 +1655,7 @@ export interface FileRouteTypes {
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
     | '/api/auswertungen/bwa/$format'
+    | '/api/beleganhang/$id/$nr'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
     | '/api/entwurf/angebot/$id'
@@ -1808,6 +1818,7 @@ export interface FileRouteTypes {
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
     | '/api/auswertungen/bwa/$format'
+    | '/api/beleganhang/$id/$nr'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
     | '/api/entwurf/angebot/$id'
@@ -1971,6 +1982,7 @@ export interface FileRouteTypes {
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
     | '/api/auswertungen/bwa/$format'
+    | '/api/beleganhang/$id/$nr'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
     | '/api/entwurf/angebot/$id'
@@ -2056,6 +2068,7 @@ export interface RootRouteChildren {
   ApiArchivMahnungsdateiIdRoute: typeof ApiArchivMahnungsdateiIdRoute
   ApiArchivVoranmeldungsdateiIdRoute: typeof ApiArchivVoranmeldungsdateiIdRoute
   ApiAuswertungenBwaFormatRoute: typeof ApiAuswertungenBwaFormatRoute
+  ApiBeleganhangIdNrRoute: typeof ApiBeleganhangIdNrRoute
   ApiBelegseiteIdNrRoute: typeof ApiBelegseiteIdNrRoute
   ApiDokumentArtIdRoute: typeof ApiDokumentArtIdRoute
   ApiEntwurfAngebotIdRoute: typeof ApiEntwurfAngebotIdRoute
@@ -3109,6 +3122,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuswertungenBwaFormatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/beleganhang/$id/$nr': {
+      id: '/api/beleganhang/$id/$nr'
+      path: '/api/beleganhang/$id/$nr'
+      fullPath: '/api/beleganhang/$id/$nr'
+      preLoaderRoute: typeof ApiBeleganhangIdNrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/belegseite/$id/$nr': {
       id: '/api/belegseite/$id/$nr'
       path: '/api/belegseite/$id/$nr'
@@ -3458,6 +3478,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiArchivMahnungsdateiIdRoute: ApiArchivMahnungsdateiIdRoute,
   ApiArchivVoranmeldungsdateiIdRoute: ApiArchivVoranmeldungsdateiIdRoute,
   ApiAuswertungenBwaFormatRoute: ApiAuswertungenBwaFormatRoute,
+  ApiBeleganhangIdNrRoute: ApiBeleganhangIdNrRoute,
   ApiBelegseiteIdNrRoute: ApiBelegseiteIdNrRoute,
   ApiDokumentArtIdRoute: ApiDokumentArtIdRoute,
   ApiEntwurfAngebotIdRoute: ApiEntwurfAngebotIdRoute,

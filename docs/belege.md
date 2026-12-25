@@ -229,6 +229,10 @@ Haben liest diese Formate:
 
 Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fehler am Beleg. Bei einem PDF, dessen eingebettetes XML nicht lesbar ist, geht Haben weiter zur KI-Auslesung. Eine E-Rechnung bringt keine Kategorie mit; Kategorie und Bezahlung kommen aus den [Vorschlägen aus früheren Belegen](#vorschläge-aus-früheren-belegen).
 
+### E-Rechnung ansehen
+
+Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML: Rechnung, Verkäufer und Käufer, Positionen, Umsatzsteuer und Summen, Zahlung, Lieferung, Anhänge. Maßgeblich ist das XML, nicht das sichtbare PDF. Bei ZUGFeRD schaltest du über der Vorschau zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung sind, steht zuerst das PDF. Anhänge aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab.
+
 ## KI-Auslesung
 
 Die KI-Auslesung ist optional. Sie liest PDFs und Fotos (JPEG, PNG, WebP) mit Claude, OpenAI, OpenRouter oder einem eigenen Modell; welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von Belegen](einrichtung.md#ki-auslesung-von-belegen). Ohne Anbieter funktioniert alles andere weiter, auch das Lesen von E-Rechnungen.

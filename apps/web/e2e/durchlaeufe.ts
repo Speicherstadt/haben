@@ -233,6 +233,7 @@ export const MIT_DATEN_DATEIEN = [
   "barrierefreiheit.spec.ts",
   "basiszinssatz.spec.ts",
   "befehlspalette.spec.ts",
+  "beleg-erechnung.spec.ts",
   "beleg-wort.spec.ts",
   "belegliste-schnellaktionen.spec.ts",
   "belegvorschau.spec.ts",

@@ -1,0 +1,82 @@
+import { readFileSync } from "node:fs";
+import { expect, type Page, test } from "@playwright/test";
+import { pdfWithXml } from "../src/server/test-pdf.ts";
+import { SESSION } from "./daten.ts";
+import { axeVerstoesse, belegMenue, bestaetigen } from "./einrichtung.ts";
+import { HANDY, LAPTOP } from "./kopfzeile.ts";
+import { gehe } from "./warten.ts";
+
+/** Darstellung der E-Rechnung aus dem XML, bei ZUGFeRD umschaltbar auf das PDF (#3902) */
+
+test.use({ storageState: SESSION, viewport: LAPTOP });
+test.describe.configure({ mode: "serial" });
+
+const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8");
+const NAMEN = ["erechnung-anzeige.pdf", "erechnung-anzeige.xml"] as const;
+const adressen = new Map<string, string>();
+
+async function oeffnen(page: Page, name: string) {
+  await gehe(page, adressen.get(name)!);
+}
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage({ storageState: SESSION });
+  // Zwei Rechnungsnummern, sonst meldet der zweite Beleg eine Dublette
+  const dateien = [
+    { name: NAMEN[0], mimeType: "application/pdf", buffer: Buffer.from(await pdfWithXml(xml.replace("RE-2026/0815", "RE-ANZEIGE-1"))) },
+    { name: NAMEN[1], mimeType: "application/xml", buffer: Buffer.from(xml.replace("RE-2026/0815", "RE-ANZEIGE-2")) },
+  ];
+  for (const datei of dateien) {
+    await gehe(page, "/belege");
+    await page.locator("input[type=file][multiple]").setInputFiles([datei]);
+    await expect(page.getByText(`${datei.name}: abgelegt.`)).toBeVisible();
+    await gehe(page, "/belege");
+    // Die Liste nennt Lieferant und Rechnungsnummer, nicht den Dateinamen
+    await page.getByRole("link", { name: new RegExp(`RE-ANZEIGE-${datei.name.endsWith(".pdf") ? 1 : 2}`) }).click();
+    await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+    adressen.set(datei.name, new URL(page.url()).pathname);
+  }
+  await page.close();
+});
+
+test.afterAll(async ({ browser }) => {
+  // Andere Tests zählen die Belege
+  const page = await browser.newPage({ storageState: SESSION });
+  for (const name of NAMEN) {
+    await oeffnen(page, name);
+    await belegMenue(page, "Löschen");
+    await bestaetigen(page, "Beleg löschen");
+    await page.waitForURL((url) => url.pathname !== adressen.get(name));
+  }
+  await page.close();
+});
+
+test("ZUGFeRD zeigt die E-Rechnung und schaltet auf das PDF um", async ({ page }) => {
+  await oeffnen(page, NAMEN[0]);
+  const darstellung = page.getByRole("region", { name: "E-Rechnung", exact: true });
+  await expect(darstellung).toContainText("RE-ANZEIGE-1");
+  await expect(darstellung).toContainText("Netzwerk Hosting GmbH");
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  const wahl = page.getByRole("group", { name: "Darstellung der Rechnung" });
+  await wahl.getByRole("button", { name: "PDF", exact: true }).click();
+  await expect(page.getByRole("img", { name: "Seite 1" })).toBeVisible();
+  await expect(darstellung).toHaveCount(0);
+  await wahl.getByRole("button", { name: "E-Rechnung", exact: true }).click();
+  await expect(darstellung).toBeVisible();
+});
+
+test("Reines XML am Handy, hell und dunkel, ohne Umschalter", async ({ page }) => {
+  await page.setViewportSize(HANDY);
+  await oeffnen(page, NAMEN[1]);
+  await page.locator(".action-bar").getByRole("button", { name: "Beleg" }).click();
+  const darstellung = page.getByRole("region", { name: "E-Rechnung", exact: true });
+  await expect(darstellung).toContainText("RE-ANZEIGE-2");
+  await expect(page.getByRole("group", { name: "Darstellung der Rechnung" })).toHaveCount(0);
+  for (const mode of ["light", "dark"]) {
+    await page.evaluate((mode) => Object.assign(document.documentElement.dataset, { mode }), mode);
+    expect(await axeVerstoesse(page), mode).toEqual([]);
+  }
+  // Nichts ragt waagrecht aus der Darstellung
+  expect(await darstellung.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+});

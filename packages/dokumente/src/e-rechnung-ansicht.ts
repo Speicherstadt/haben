@@ -1,0 +1,155 @@
+import type { DocumentAttachment, DocumentElement, EInvoiceDocument } from "@speicherstadt/einvoice/read-document";
+import { bgName, btName } from "./e-rechnung-begriffe.ts";
+import { codeText, kennungsart } from "./e-rechnung-codes.ts";
+
+export interface ERechnungZeile {
+  name: string;
+  wert: string;
+  /** Nummer nach EN 16931, etwa „BT-1“ */
+  bt?: string;
+}
+
+export interface ERechnungAbschnitt {
+  titel: string;
+  bg?: string;
+  zeilen: ERechnungZeile[];
+  abschnitte: ERechnungAbschnitt[];
+}
+
+export interface ERechnungAnhang {
+  name: string;
+  beschreibung?: string;
+  adresse?: string;
+  /** Größe der Datei in Byte; fehlt, wenn die Rechnung nur eine Adresse nennt */
+  groesse?: number;
+}
+
+export interface ERechnungAnsicht {
+  alles: ERechnungAbschnitt;
+  anhaenge: ERechnungAnhang[];
+  /** Geschäftsprozess und Spezifikation (BG-2), für Leser zuletzt */
+  prozess: ERechnungAbschnitt[];
+  /** MINIMUM und BASIC-WL sind keine E-Rechnung im Sinne des § 14 UStG (BMF 15.10.2024, Rn. 30) */
+  keineERechnung: boolean;
+  gekuerzt: boolean;
+}
+
+/** Mehr Angaben zeigt keine Seite mehr sinnvoll an; die Datei bleibt vollständig abrufbar */
+export const MAX_ANGABEN = 20_000;
+
+const DATEN = new Set(["BT-2", "BT-7", "BT-9", "BT-26", "BT-72", "BT-73", "BT-74", "BT-134", "BT-135"]);
+const BETRAEGE = new Set(
+  [92, 93, 99, 100, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 131, 136, 137, 141, 142, 146, 147, 148].map((n) => `BT-${n}`),
+);
+
+/** Datum und Betrag deutsch, ohne Zahlen umzurechnen, Codes mit Namen; alles andere, wie es in der Rechnung steht */
+export function angabeText(term: string | undefined, wert: string, element?: string): string {
+  if (!term) return codeText(term, wert, element);
+  if (DATEN.has(term)) {
+    const datum = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(wert);
+    return datum ? `${datum[3]}.${datum[2]}.${datum[1]}` : wert;
+  }
+  if (BETRAEGE.has(term)) {
+    const zahl = /^(-?)(\d+)(?:\.(\d+))?$/.exec(wert);
+    if (!zahl) return wert;
+    const [, vorzeichen, ganz = "", nach = ""] = zahl;
+    return `${vorzeichen}${ganz.replace(/\B(?=(\d{3})+$)/g, ".")},${nach.padEnd(2, "0")}`;
+  }
+  return codeText(term, wert);
+}
+
+/** Zeilen eines Elements ohne Kinder: sein Wert und seine Attribute. `pfad` benennt, was keine Nummer hat */
+function zeilenVon(element: DocumentElement, pfad: string[]): ERechnungZeile[] {
+  const steuerart = element.name === "TypeCode" && element.value === "VAT";
+  const name = (element.term && btName(element.term)) || (steuerart ? "Steuerart" : [...pfad, element.name].join(" › "));
+  const zeilen: ERechnungZeile[] = [];
+  const zusatz: string[] = [];
+  for (const [attribut, wert] of Object.entries(element.attributes)) {
+    const term = element.attributeTerms?.[attribut];
+    if (term) zeilen.push({ name: btName(term) ?? attribut, wert: angabeText(term, wert), bt: term });
+    else if (attribut === "currencyID") zusatz.push(wert);
+    else if (attribut === "schemeID") zusatz.push(kennungsart(wert));
+    else if (attribut !== "format") zusatz.push(`${attribut}: ${wert}`);
+  }
+  // Die Datei eines Anhangs steht bei den Anhängen, nicht als Base64 in der Liste
+  const roh = element.term === "BT-125" ? "siehe Anhänge" : element.value;
+  if (roh !== undefined && roh !== "") {
+    const wert = [angabeText(element.term, roh, element.name), ...zusatz].join(" ");
+    zeilen.unshift({ name, wert, ...(element.term ? { bt: element.term } : {}) });
+  } else if (zusatz.length > 0) zeilen.unshift({ name, wert: zusatz.join(" ") });
+  return zeilen;
+}
+
+/** Alle Angaben als Abschnitte je Gruppe; Hüllen ohne Gruppe gehen in der umgebenden auf */
+function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; gekuerzt: boolean } {
+  const alles: ERechnungAbschnitt = { titel: "Rechnung", zeilen: [], abschnitte: [] };
+  const stand = { rest: MAX_ANGABEN, gekuerzt: false };
+  function sammeln(element: DocumentElement, ziel: ERechnungAbschnitt, pfad: string[]) {
+    if (stand.rest <= 0) {
+      stand.gekuerzt = true;
+      return;
+    }
+    const gruppe = element.term?.startsWith("BG-") ? bgName(element.term) : undefined;
+    if (element.children.length === 0) {
+      const zeilen = zeilenVon(element, pfad);
+      stand.rest -= zeilen.length;
+      ziel.zeilen.push(...zeilen);
+      return;
+    }
+    if (!gruppe || !element.term) {
+      for (const kind of element.children) sammeln(kind, ziel, [...pfad, element.name]);
+      return;
+    }
+    const inneres: ERechnungAbschnitt = { titel: gruppe, bg: element.term, zeilen: [], abschnitte: [] };
+    ziel.abschnitte.push(inneres);
+    stand.rest -= 1;
+    for (const kind of element.children) sammeln(kind, inneres, []);
+  }
+  for (const kind of wurzel.children) sammeln(kind, alles, []);
+  return { alles, gekuerzt: stand.gekuerzt };
+}
+
+function anhang(datei: DocumentAttachment, nr: number): ERechnungAnhang {
+  const ergebnis: ERechnungAnhang = { name: datei.filename || datei.id || `Anhang ${nr + 1}` };
+  if (datei.description) ergebnis.beschreibung = datei.description;
+  if (datei.uri) ergebnis.adresse = datei.uri;
+  if (datei.content) ergebnis.groesse = datei.content.byteLength;
+  return ergebnis;
+}
+
+/** Erster Wert einer Angabe, in der Reihenfolge der Datei */
+function ersterWert(element: DocumentElement, term: string): string | undefined {
+  if (element.term === term) return element.value;
+  for (const kind of element.children) {
+    const wert = ersterWert(kind, term);
+    if (wert !== undefined) return wert;
+  }
+  return undefined;
+}
+
+/** Reihenfolge der Gruppen für Leser; was fehlt, folgt dahinter in der Reihenfolge der Datei */
+const REIHENFOLGE = [1, 3, 4, 11, 7, 25, 20, 21, 23, 22, 16, 10, 13, 14, 24].map((n) => `BG-${n}`);
+const rang = ({ bg }: ERechnungAbschnitt) => {
+  const stelle = REIHENFOLGE.indexOf(bg ?? "");
+  return stelle === -1 ? REIHENFOLGE.length : stelle;
+};
+
+/** Die Ansicht einer E-Rechnung, allein aus ihrem XML */
+export function eRechnungAnsicht(dokument: EInvoiceDocument): ERechnungAnsicht {
+  const profil = ersterWert(dokument.root, "BT-24")?.toLowerCase() ?? "";
+  const { alles, gekuerzt } = alleAngaben(dokument.root);
+  const prozess = alles.abschnitte.filter((abschnitt) => abschnitt.bg === "BG-2");
+  alles.abschnitte = alles.abschnitte.filter((abschnitt) => abschnitt.bg !== "BG-2").sort((a, b) => rang(a) - rang(b));
+  // UBL hat für den Prozess keine Gruppe, seine Angaben stehen dort lose im Kopf
+  const istProzess = (zeile: ERechnungZeile) => zeile.bt === "BT-23" || zeile.bt === "BT-24";
+  const lose = alles.zeilen.filter(istProzess);
+  if (lose.length > 0) prozess.push({ titel: "Prozess", bg: "BG-2", zeilen: lose, abschnitte: [] });
+  alles.zeilen = alles.zeilen.filter((zeile) => !istProzess(zeile));
+  return {
+    alles,
+    prozess,
+    gekuerzt,
+    anhaenge: dokument.attachments.map(anhang),
+    keineERechnung: /:(minimum|basicwl)$/.test(profil),
+  };
+}
