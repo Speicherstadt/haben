@@ -84,6 +84,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 45: Prozentsatz der Steuer-Rücklage in den persönlichen Angaben (#1629). Eine ältere Datei hat keinen; die Firma bekommt
 // keinen (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
 // 46: Notizen am Kontakt (contactNotes, #2378). Eine ältere Datei hat keine; ihre Kontakte kommen ohne an.
-// 47: Pflichtfelder am Artikel (requiredFields, #1142). Eine ältere Datei hat keine; ihre Artikel bekommen keine
+// 47: Rand links und rechts neben dem Briefpapier am Markenprofil (#665). Eine ältere Datei hat keine; ihre Profile behalten die
+// üblichen Ränder (designWithDefaults in packages/core).
+// 48: Pflichtfelder am Artikel (requiredFields, #1142). Eine ältere Datei hat keine; ihre Artikel bekommen keine
 // (articleInputSchema in stammdaten/articles.ts).
-export const SETTINGS_EXPORT_VERSION = 47;
+export const SETTINGS_EXPORT_VERSION = 48;

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { currentDay, day, firstLink, YEAR } from "./daten.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, kundeWaehlen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
-import { editorAbschnittKopf, editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { editorAbschnittKopf, editorAbschnittOeffnen, editorAbschnittOffen } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { optionList, pickOption } from "./pick-option.ts";
@@ -330,7 +330,8 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await warteAufHydrierung(page);
   await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(`Anhang: Rechnung-${number}-${BETRIEB}.pdf`);
 
-  // Nachreichen direkt in der Karte „Anhänge“: dauerhaft gespeichert, kein Entfernen-Knopf
+  // Nachreichen direkt im Abschnitt „Anhänge“, der mit einer Datei offen steht: dauerhaft gespeichert, kein Entfernen-Knopf
+  await editorAbschnittOffen(page, "Anhänge", true);
   await anhaenge.locator('input[type="file"]').setInputFiles([{ name: "nachtrag.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Nachtrag") }]);
   await expect(anhaenge.getByText("nachtrag.pdf: angehängt.")).toBeVisible();
   await expect(anhaenge.getByRole("link", { name: "nachtrag.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
@@ -505,14 +506,22 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   const number = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Abschlagsrechnung ", "").trim();
   // Lieferschein aus der Rechnung (#390): Entwurf mit ihren Positionen ohne Preise, festgeschrieben mit eigener Nummer
   const rechnungUrl = page.url();
-  // Die Karte „Lieferscheine“ an der Rechnung (#2995): noch keiner, der Knopf steht in ihr statt im Kopf
-  const lieferscheine = page.getByRole("region", { name: "Lieferscheine" });
+  // Der Abschnitt „Lieferscheine“ an der Rechnung (#2995): noch keiner, also zu; der Knopf steht darin statt im Kopf
+  await editorAbschnittOffen(page, "Lieferscheine", false);
+  await editorAbschnittOffen(page, "Anhänge", false);
+  const lieferscheine = await editorAbschnittOeffnen(page, "Lieferscheine");
   await expect(lieferscheine).toContainText("Noch kein Lieferschein. Ein neuer übernimmt die Positionen der Rechnung ohne Preise.");
   await expect(page.locator(".page-head").getByRole("button", { name: "Lieferschein anlegen" })).toHaveCount(0);
   await lieferscheine.getByRole("button", { name: "Lieferschein anlegen" }).click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeVisible();
   await expect(page.getByRole("link", { name: `Rechnung ${number}` })).toBeVisible();
+  // Zurück im Verlauf zeigt der Router zuerst die alten Daten: Der Abschnitt geht auf, sobald der Lieferschein geladen ist
+  await page.goBack();
+  await expect(editorAbschnittKopf(page, "Lieferscheine")).toContainText("1 erfasst");
+  await editorAbschnittOffen(page, "Lieferscheine", true);
+  await lieferscheine.getByRole("link", { name: "Lieferschein ohne Nummer" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   const ausRechnung = page.getByRole("form", { name: "Lieferscheinentwurf" });
   await expect(ausRechnung.getByRole("combobox", { name: "Bezeichnung Position 1" })).toHaveValue("1. Abschlag Relaunch Website");
   await page.getByRole("button", { name: "Festschreiben" }).click();

@@ -18,6 +18,7 @@ import { anlagenZeilen } from "./abgleich-anlagen.ts";
 import { importeOhneEuerZeile } from "./abgleich-ohne-zeile.ts";
 import { bankZeilen } from "./abgleich-bank.ts";
 import { belegZeilen } from "./abgleich-beleg.ts";
+import { verrechneteSteuerumbuchungen } from "./abgleich-steuerumbuchung.ts";
 import { vorgangZeilen } from "./abgleich-vorgang.ts";
 import { belegVorsteuerHinweis, journalBuchungen, verprobungsZeilen, type JournalBuchung } from "./abgleich-verprobung.ts";
 import { gewinnNachDatevFormel } from "./euer-formel.ts";
@@ -41,7 +42,7 @@ import { oposAbgleichJahr, oposYears } from "./opos-abgleich.ts";
  * - gesendete Voranmeldungen: die Werte in vat_returns gegen die Rechnung aus dem Journal (umsatzsteuer/gesendet-pruefen.ts);
  * - Beleg gegen Buchung: Steuerzeilen festgeschriebener Rechnungen gegen ihre Buchung (abgleich-beleg.ts); jeder gespeicherte
  *   Vorgang (Beleg, Zuordnung, Kassenbuch, Pauschale) gegen seine Buchung, bei Ist die nicht fällige Umsatzsteuer erledigter
- *   Rechnungen (abgleich-vorgang.ts);
+ *   Rechnungen (abgleich-vorgang.ts), bei Rechnungen mit Verrechnung die Steuerumbuchung (abgleich-steuerumbuchung.ts);
  * - Bank: Endsaldo des letzten Kontoauszugs gegen die gebuchten Zahlungen (abgleich-bank.ts);
  * - EÜR: AfA, Privatnutzung und Entnahme von Anlagen gegen das Anlagenverzeichnis (abgleich-anlagen.ts), der Gewinn nach
  *   der DATEV-Formel gegen den Gewinn der Zeilen, importierte Buchungen auf Erfolgskonten ohne Zeile (abgleich-ohne-zeile.ts);
@@ -335,7 +336,9 @@ export async function abgleichJahr(year: number, today: string, q: Db | Tx = db,
       quelle: b.rechnung,
       gegen: "laut Rechnung",
     });
-  for (const v of await vorgangZeilen(year, q))
+  const steuerumbuchungen = await verrechneteSteuerumbuchungen(year, q);
+  hinweise.push(...new Set(steuerumbuchungen.flatMap((v) => v.hinweis ?? [])));
+  for (const v of [...(await vorgangZeilen(year, q)), ...steuerumbuchungen])
     zeilen.push({
       bereich: "beleg",
       zeitraum: v.zeitraum,

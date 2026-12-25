@@ -195,8 +195,17 @@ function limitsFor(year: number): { monthlyAbove: Cents; exemptUpTo: Cents } {
   return year <= 2024 ? { monthlyAbove: MONTHLY_ABOVE_BIS_2024, exemptUpTo: EXEMPT_UP_TO_BIS_2024 } : { monthlyAbove: MONTHLY_ABOVE, exemptUpTo: EXEMPT_UP_TO };
 }
 
+/**
+ * Statt einer Befreiung für Kleinunternehmer: Sie melden nur an, wenn sie selbst Steuer schulden (§ 18 Abs. 4a UStG), und
+ * befreit lehnte Haben auch das ab (`periodProblem`). Fristen haben sie bei keiner Einstellung.
+ */
+const nurBeiEigenerSteuer = (tax: string): Omit<FrequencySuggestion, "unvollstaendig"> => ({
+  frequency: "vierteljaehrlich",
+  reason: `${tax}: vierteljährlich. Abgeben musst du als Kleinunternehmer nur für Zeiträume, in denen du selbst Umsatzsteuer schuldest, etwa nach § 13b UStG (§ 18 Abs. 4a UStG). Bei „befreit“ nimmt Haben auch diese Voranmeldung nicht an.`,
+});
+
 /** `ohneBefreiung`: im Jahr nach der Aufnahme der Tätigkeit bis 2026 (Abschn. 18.7 Abs. 5 Satz 3 UStAE) */
-function byAmount(tax: Cents, what: string, year: number, ohneBefreiung: boolean): Omit<FrequencySuggestion, "unvollstaendig"> {
+function byAmount(tax: Cents, what: string, year: number, ohneBefreiung: boolean, kleinunternehmer: boolean): Omit<FrequencySuggestion, "unvollstaendig"> {
   const { monthlyAbove, exemptUpTo } = limitsFor(year);
   const monthly = euro(monthlyAbove);
   const exempt = euro(exemptUpTo);
@@ -207,6 +216,7 @@ function byAmount(tax: Cents, what: string, year: number, ohneBefreiung: boolean
       const reason = `${what} ${euro(tax)}, höchstens ${exempt}: vierteljährlich, denn im Jahr nach der Aufnahme der Tätigkeit gibt es keine Befreiung (Abschn. 18.7 Abs. 5 UStAE).${ueberschuss}`;
       return { frequency: "vierteljaehrlich", reason };
     }
+    if (kleinunternehmer) return nurBeiEigenerSteuer(`${what} ${euro(tax)}, höchstens ${exempt}`);
     return {
       frequency: "keine",
       reason: `${what} ${euro(tax)}, höchstens ${exempt}: Das Finanzamt kann dich von der Voranmeldung befreien (§ 18 Abs. 2 Satz 3 UStG); sonst vierteljährlich.${ueberschuss}`,
@@ -247,7 +257,7 @@ export const KLEINUNTERNEHMER_OHNE_SATZ_4 =
  * zählt die auf ein Jahr hochgerechnete Steuer des Vorjahres, im Gründungsjahr die voraussichtliche, die Haben nicht kennt.
  * Eine Befreiung gibt es in diesen beiden Jahren dann nicht (Abschn. 18.7 Abs. 5 Satz 3 UStAE). Für Kleinunternehmer gilt
  * Satz 4 nicht (Abschn. 18.7 Abs. 1 Satz 4 UStAE): Außerhalb von 2021 bis 2026 zählt wie beim älteren Betrieb die Steuer des
- * Vorjahres, ohne Hochrechnung.
+ * Vorjahres, ohne Hochrechnung. Eine Befreiung schlägt Haben ihnen nicht vor (`nurBeiEigenerSteuer`).
  */
 export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | null {
   const { year, previousYearTax, firstActivity } = basis;
@@ -264,10 +274,17 @@ export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | n
   if (previousYearTax === null) return null;
   // Nur einen Teil des Vorjahres tätig: auf ein Jahr hochrechnen, angefangene Monate voll (§ 18 Abs. 2 Satz 6 UStG)
   const months = nachSatz6 && firstActivity ? 13 - Number(firstActivity.slice(5, 7)) : 12;
+  const kleinunternehmer = basis.kleinunternehmer ?? false;
   const vorschlag =
     months < 12
-      ? byAmount(Math.trunc((previousYearTax * 12) / months), `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`, year, nachSatz6)
-      : byAmount(previousYearTax, `Steuer ${year - 1}:`, year, nachSatz6);
+      ? byAmount(
+          Math.trunc((previousYearTax * 12) / months),
+          `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`,
+          year,
+          nachSatz6,
+          kleinunternehmer,
+        )
+      : byAmount(previousYearTax, `Steuer ${year - 1}:`, year, nachSatz6, kleinunternehmer);
   const reason = nachSatz4 ? `${vorschlag.reason} ${KLEINUNTERNEHMER_OHNE_SATZ_4}` : vorschlag.reason;
   return { ...vorschlag, reason, unvollstaendig: unvollstaendigHinweis(basis, months < 12, vorschlag.frequency) };
 }
