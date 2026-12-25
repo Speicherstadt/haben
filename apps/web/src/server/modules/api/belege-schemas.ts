@@ -1,6 +1,6 @@
 import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, EXCHANGE_RATE_SOURCE_KEYS, inBasisPoints, inCents, SELF_ASSESSED_TAX_KEYS } from "@haben/core";
 import { z } from "zod";
-import { documentReferenceSchema, RECHNUNGSREFERENZ_LAENGE } from "../belege/index.ts";
+import { documentReferenceSchema, RECHNUNGSREFERENZ_LAENGE, RECHNUNGSREFERENZ_ZEICHEN } from "../belege/index.ts";
 import { kennungAngabe } from "../kostenstellen/index.ts";
 import { MAX_DOCUMENT_MB } from "./http.ts";
 import { documentTaxShape } from "./document-tax-schema.ts";
@@ -115,7 +115,7 @@ const documentSummaryShape = {
 export const documentSummarySchema = z.object(documentSummaryShape).register(responseSchemas, { id: "DocumentSummary" });
 export const documentListSchema = page(documentSummarySchema).register(responseSchemas, { id: "DocumentList" });
 
-const NUR_E_RECHNUNG = `nur lesend, höchstens die ersten ${RECHNUNGSREFERENZ_LAENGE} Zeichen; leer = keine oder keine E-Rechnung`;
+const NUR_E_RECHNUNG = `nur lesend, höchstens die ersten ${RECHNUNGSREFERENZ_LAENGE} Zeichen; leer = nicht bekannt`;
 
 const documentAsset = z.object({
   name: z.string(),
@@ -206,13 +206,13 @@ export const documentSchema = z
   })
   .register(responseSchemas, { id: "Document" });
 
-/** Genauer Treffer wie externalId; was die Einzelansicht nennt, enthält keine Steuerzeichen und ist nie länger */
+/** Genauer Treffer wie externalId; Länge und Zeichen wie in der Ausgabe */
 const rechnungsreferenz = z
   .string()
   .trim()
   .min(1)
   .max(RECHNUNGSREFERENZ_LAENGE)
-  .regex(/^[^\p{Cc}]*$/u, "Nummer ohne Steuerzeichen")
+  .regex(RECHNUNGSREFERENZ_ZEICHEN, "Nummer ohne Steuerzeichen und unsichtbare Zeichen")
   .optional();
 
 export const documentQuerySchema = z
