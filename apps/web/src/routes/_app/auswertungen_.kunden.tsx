@@ -9,7 +9,7 @@ import { zeitraeume } from "../../components/Ledger.tsx";
 import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "../../components/ListenFilter.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { bwaJahr } from "../../lib/bwa-auswahl.ts";
-import { artZuCode, codeZuArt, laufendesJahr, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
+import { artZuCode, codeZuArt, HOECHSTENS_JAHRE, laufendesJahr, naheJahre, zeitraumSchritt } from "../../lib/jahre.ts";
 import { gezeigteKunden, kundenExportAdresse, kundenSuche, kundenWahl, OHNE_KONTAKT, type KundenSuche, type KundenWahl } from "../../lib/kunden-auswahl.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { getKundenBericht, getKundenRechnungen } from "../../server/functions/reports.ts";
@@ -188,7 +188,12 @@ function KundenPage() {
         </div>
       </div>
       {wahl.art === "frei" && (
-        <FreierZeitraum zeitraum={wahl.zeitraum} onChange={(z) => neu({ ...z, zeitraum: "frei", jahr: bwaJahr(z.bis, wirtschaftsjahrBeginn) })} />
+        <FreierZeitraum
+          zeitraum={wahl.zeitraum}
+          hoechstensJahre={HOECHSTENS_JAHRE}
+          folgtAdresse
+          onChange={(z) => neu({ ...z, zeitraum: "frei", jahr: bwaJahr(z.bis, wirtschaftsjahrBeginn) })}
+        />
       )}
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Netto aller festgeschriebenen Rechnungen nach Rechnungsdatum, Stornos und Korrekturen verrechnet. Die Zahlungsdauer rechnet aus den bezahlten Rechnungen

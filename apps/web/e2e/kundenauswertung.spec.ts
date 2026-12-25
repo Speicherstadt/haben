@@ -61,19 +61,19 @@ test("Kunden: Von–bis wählen, sortieren und filtern; die Adresse behält alle
   await expect(tabelle(page)).toBeVisible();
 });
 
-test("Kunden: ein Zeitraum, der nicht geht, meldet sich am Feld; Enter im Feld behält den Fokus", async ({ page }) => {
+test("Kunden: ein Zeitraum, der nicht geht, meldet sich am Feld; Enter behält den Fokus, Zurück stellt die Felder zurück", async ({ page }) => {
   await gehe(page, FREI);
   const form = page.getByRole("form", { name: "Freier Zeitraum" });
   const von = form.getByLabel("Von");
   const bis = form.getByLabel("Bis");
   await bis.fill(`${YEAR - 2}-12-31`);
   await form.getByRole("button", { name: "Anzeigen" }).click();
-  await expect(bis).toBeFocused();
+  await expect(form.getByRole("alert")).toHaveText("Bis liegt vor Von.");
   await expect(bis).toHaveAccessibleDescription(/Bis liegt vor Von\./);
   await von.fill(`${YEAR - 3}-12-31`);
   await bis.fill(BIS);
   await form.getByRole("button", { name: "Anzeigen" }).click();
-  await expect(bis).toBeFocused();
+  await expect(form.getByRole("alert")).toHaveText("Höchstens 3 Kalenderjahre.");
   await expect(bis).toHaveAccessibleDescription(/Höchstens 3 Kalenderjahre\./);
   await expect(page).toHaveURL(new RegExp(`von=${VON}`));
 
@@ -82,6 +82,13 @@ test("Kunden: ein Zeitraum, der nicht geht, meldet sich am Feld; Enter im Feld b
   await von.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden ${YEAR}`);
   await expect(von).toBeFocused();
+
+  // Zurück: Die Felder zeigen wieder den Zeitraum der Adresse, auch nach einem Text, der kein Datum ist
+  await bis.fill("abc");
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden 01.01.${YEAR - 1}–31.12.${YEAR}`);
+  await expect(von).toHaveValue(`01.01.${YEAR - 1}`);
+  await expect(bis).toHaveValue(`31.12.${YEAR}`);
 });
 
 test("Kunden: der Server rechnet mit der gewählten Schwelle", async ({ page }) => {

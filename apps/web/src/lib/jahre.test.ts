@@ -151,12 +151,16 @@ describe("Rumpfwirtschaftsjahr ab der Gründung (#2881)", () => {
 describe("freierZeitraumFehler", () => {
   it("Bis vor Von und mehr als drei Kalenderjahre gehen nicht", () => {
     expect(freierZeitraumFehler({ von: "2026-05-02", bis: "2026-05-01" })).toBe("Bis liegt vor Von.");
-    expect(freierZeitraumFehler({ von: "2024-12-31", bis: "2027-01-01" })).toBe("Höchstens 3 Kalenderjahre.");
+    expect(freierZeitraumFehler({ von: "2024-12-31", bis: "2027-01-01" }, 3)).toBe("Höchstens 3 Kalenderjahre.");
   });
 
   it("ein Tag und drei volle Kalenderjahre gehen; ein leeres Feld meldet das Feld selbst", () => {
-    expect(freierZeitraumFehler({ von: "2026-05-01", bis: "2026-05-01" })).toBeNull();
-    expect(freierZeitraumFehler({ von: "2024-01-01", bis: "2026-12-31" })).toBeNull();
-    expect(freierZeitraumFehler({ von: "", bis: "2026-12-31" })).toBeNull();
+    expect(freierZeitraumFehler({ von: "2026-05-01", bis: "2026-05-01" }, 3)).toBeNull();
+    expect(freierZeitraumFehler({ von: "2024-01-01", bis: "2026-12-31" }, 3)).toBeNull();
+    expect(freierZeitraumFehler({ von: "", bis: "2026-12-31" }, 3)).toBeNull();
+  });
+
+  it("ohne Grenze gehen beliebig viele Jahre, wie bei den Kostenstellen", () => {
+    expect(freierZeitraumFehler({ von: "2000-01-01", bis: "2100-12-31" })).toBeNull();
   });
 });
