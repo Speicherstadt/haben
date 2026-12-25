@@ -132,7 +132,7 @@ async function vorgabeSatz(treatment?: TaxTreatment): Promise<number> {
 /** Body für POST oder PATCH der REST-API; `treatment` ist beim Ändern die Besteuerung des Entwurfs */
 export async function apiBody(entwurf: Entwurf, treatment?: TaxTreatment): Promise<Record<string, unknown>> {
   const satz = entwurf.positionen && (await vorgabeSatz(treatment));
-  // „leistungVon“ allein ist ein einzelner Tag: Beim Ändern bliebe sonst das alte Ende stehen
+  // „leistungVon“ allein ist ein einzelner Tag, null allein leert den Zeitraum: Beim Ändern bliebe sonst das alte Ende stehen
   const einzelnerTag = entwurf.leistungVon !== undefined && entwurf.leistungBis === undefined;
   return genannte({
     ...Object.fromEntries(Object.entries(API_FELDER).map(([feld, name]) => [feld, entwurf[name]])),
