@@ -130,17 +130,16 @@ describe.skipIf(!testDatabaseUrl)("Pläne der Schnellsuche (#1051, Postgres)", (
     expect(alle.filter((k) => k["Index Name"] === "documents_supplier_name_suchform_trgm_idx")).toHaveLength(1);
   }, 60_000);
 
-  it("bleibt bei einem Betrag, den hunderte Zahlungen bei Ist tragen, unter der Grenze für JIT und liest keine ganze Tabelle", async () => {
+  it("bleibt bei einem Betrag, den 2.000 Zahlungen bei Ist tragen, unter der Grenze für JIT und liest keine ganze Tabelle", async () => {
     await sql.begin(async (t) => {
       await t`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)
         select ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, date '2024-01-01' + (i % 700), 'Zahlung ' || i, 'manuell', gen_random_uuid(), 'SKR03'
-        from generate_series(1, 20000) i`;
-      // 40 verschiedene Beträge, 1.190 € und 190 € Steuer kommen je 500-mal vor
+        from generate_series(1, 2000) i`;
       await t`insert into journal_lines (entry_id, account, debit, credit)
-        select ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, z.account, z.soll * (1 + i % 40), z.haben * (1 + i % 40)
-        from generate_series(1, 20000) i,
+        select ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, z.account, z.soll, z.haben
+        from generate_series(1, 2000) i,
           (values ('1200', 119000, 0), ('1400', 0, 119000), ('1766', 19000, 0), ('1776', 0, 19000)) z(account, soll, haben)`;
-      await t`update journal_entries set locked_at = now()`;
+      await t`update journal_entries set locked_at = now() where locked_at is null`;
     });
     for (const tabelle of ["journal_entries", "journal_lines"]) await sql.unsafe(`vacuum analyze ${tabelle}`);
     const { bookingEntriesQuery } = await import("../modules/buchhaltung/search.ts");
