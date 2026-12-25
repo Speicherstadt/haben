@@ -166,6 +166,21 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
         [11_900, 35_700],
       ],
       [
+        "gleich hohe Rechnung erst im Folgejahr bezahlt",
+        [
+          ...jeKonto("alt", "2026-01-01"),
+          buchung("gleich", "2026-01-10", [
+            [a.forderungen, 11_900],
+            [a.erloese[1900], -10_000],
+            [nichtFaellig, -1_900],
+          ]),
+          ...abgewickelt("alt", 2026),
+          zahlung("z", "2027-03-02", 11_900, "gleich"),
+          umbuchung("u", "2027-03-31", 1_900),
+        ],
+        [11_900, 11_900],
+      ],
+      [
         "andere Rechnung vorher bezahlt, aber erst im Folgejahr umgebucht",
         [
           ...jeKonto("alt", "2026-01-01"),
@@ -452,22 +467,74 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
       ],
     ];
 
-    async function pruefen(entries: ExternalJournal[], gewinne: number[]) {
+    /** Gewinn und Abweichungen im Abgleich je Jahr ab 2026 */
+    async function jeJahr(entries: ExternalJournal[], jahre: number) {
       await leeren(sql)`truncate company, audit_log, audit_chain, journal_entries, external_imports, lexoffice_imports cascade`;
       await sql`insert into company (id,name,versteuerung,kontenrahmen,rechtsform)
         values (1,'Erfundener Testbetrieb',${mode},${kr},'einzelunternehmen')`;
       await imports.runExternalImport("zuordnung-test", { version: 2, source: "kanzlei", kontenrahmen: kr, entries }, async () => new Uint8Array());
       const ergebnis: unknown[] = [];
-      for (const [i] of gewinne.entries()) {
-        const { gewinn } = await reports.euerForYear(2026 + i);
-        ergebnis.push([gewinn, abgleich.abweichungen((await abgleich.euerAbgleich(2026 + i)).zeilen)]);
+      for (let jahr = 2026; jahr < 2026 + jahre; jahr++) {
+        const { gewinn } = await reports.euerForYear(jahr);
+        ergebnis.push([gewinn, abgleich.abweichungen((await abgleich.euerAbgleich(jahr)).zeilen)]);
       }
-      expect(ergebnis).toEqual(gewinne.map((gewinn) => [gewinn, []]));
+      return ergebnis;
     }
+    const pruefen = async (entries: ExternalJournal[], gewinne: number[]) =>
+      expect(await jeJahr(entries, gewinne.length)).toEqual(gewinne.map((gewinn) => [gewinn, []]));
 
     it.each(umbuchungen)("Umbuchung bei einem je Konto geführten Vortrag, %s: Jede Zahlung zählt einmal, der Abgleich stimmt", (_, entries, gewinne) =>
       pruefen(entries, gewinne),
     );
     it.each(nachbuchungen)("Nachgebuchte Erlöse, %s: Jede Zahlung zählt einmal, der Abgleich stimmt", (_, entries, gewinne) => pruefen(entries, gewinne));
+
+    it("Andere Rechnung ohne Zahlungsbezug bezahlt und umgebucht: Die Steuer des neu eröffneten Vortrags zählt im Jahr seiner Zahlung", async () => {
+      const [alt, neu] = ["10001", "10002"];
+      const eroeffnet = (id: string, date: string) =>
+        buchung(id, date, [
+          [alt, 22_600],
+          ["9000", -20_000],
+          [nichtFaellig, -2_600],
+        ]);
+      const bezahlt = (id: string, date: string, konto: string, betrag: number, settles?: string) =>
+        buchung(
+          id,
+          date,
+          [
+            [a.bank, betrag],
+            [konto, -betrag],
+          ],
+          settles,
+        );
+      const entries = [
+        eroeffnet("alt", "2026-01-01"),
+        buchung("neu", "2026-02-10", [
+          [neu, 35_700],
+          [a.erloese[1900], -30_000],
+          [nichtFaellig, -5_700],
+        ]),
+        bezahlt("neu-zahlung", "2026-03-02", neu, 35_700),
+        umbuchung("neu-umbuchung", "2026-03-31", 5_700),
+        eroeffnet("eb", "2027-01-01"),
+        bezahlt("alt-zahlung", "2027-02-05", alt, 22_600, "eb"),
+        erloes("alt-erloes", "2027-02-05", 20_000),
+        umbuchung("alt-umbuchung", "2027-02-28", 2_600),
+      ];
+      expect((await jeJahr(entries, 2))[1]).toEqual([22_600, []]);
+    });
+
+    it("Gutschrift neben einer höheren offenen Rechnung, je Konto vorgetragen: Ihre Steuer fehlt mit Abweichung, im Folgejahr stimmt die Rechnung", async () => {
+      const entries = [
+        ...jeKonto("alt", "2026-01-01"),
+        ...jeKonto("gutschrift", "2026-01-01", -5_000, -950),
+        ...abgewickelt("gutschrift", 2026, -5_000, -950),
+        ...jeKonto("eb", "2027-01-01"),
+        ...abgewickelt("eb", 2027),
+      ];
+      expect(await jeJahr(entries, 2)).toEqual([
+        [-5_000, [expect.objectContaining({ journal: -5_950, quelle: -5_000 })]],
+        [11_900, []],
+      ]);
+    });
   });
 });

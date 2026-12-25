@@ -202,11 +202,11 @@ function aufloesen(k: Kontostand, datum: string, imSoll: Cents): Cents {
   const betrag = hoechstens(imSoll - schonGezaehlt, bezahlt);
   k.verbraucht += schonGezaehlt;
   k.aufgeloest += betrag;
-  // Eine Rücknahme gibt die Steuer frei, damit die neue Umbuchung wieder zu derselben Rechnung gehört
-  const frei = hoechstens(imSoll - schonGezaehlt - betrag, -k.verbraucht);
-  k.verbraucht += frei;
-  // Der Rest bucht Steuer um, deren Zahlung erst kommt oder ihre Rechnung nicht nennt: Sie ist nicht mehr offen
-  k.unbezahlt -= imSoll - schonGezaehlt - betrag - frei;
+  // Der Rest gehört zu einer Rechnung, deren Zahlung erst kommt. Eine Rücknahme gibt Steuer für die nächste Umbuchung frei
+  const rest = imSoll - schonGezaehlt - betrag;
+  const vorab = hoechstens(rest, rest > 0 ? summe(k.mitZahlung) - k.verbraucht : -k.verbraucht);
+  k.verbraucht += vorab;
+  k.unbezahlt -= hoechstens(rest - vorab, k.unbezahlt);
   return betrag;
 }
 
