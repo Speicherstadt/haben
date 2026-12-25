@@ -1,5 +1,5 @@
 {
-  "id": "09f33185-0146-49a9-a096-c1ea3327d86a",
+  "id": "fe0fe560-b2f0-4efd-813d-aa47d3296ccd",
   "prevId": "5b242b97-0581-4f6e-8f01-9500cbd8c7a8",
   "version": "7",
   "dialect": "postgresql",
@@ -3432,7 +3432,7 @@
         },
         "bank_accounts_provider": {
           "name": "bank_accounts_provider",
-          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
+          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" = 'privat' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and not \"bank_accounts\".\"card_clearing_account\")\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
         },
         "bank_accounts_card_last4": {
           "name": "bank_accounts_card_last4",
@@ -20027,100 +20027,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.liquidity_plan_items": {
-      "name": "liquidity_plan_items",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "direction": {
-          "name": "direction",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "first_date": {
-          "name": "first_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recurrence": {
-          "name": "recurrence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "end_date": {
-          "name": "end_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "certainty": {
-          "name": "certainty",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "liquidity_plan_items_text": {
-          "name": "liquidity_plan_items_text",
-          "value": "length(btrim(\"liquidity_plan_items\".\"text\")) > 0"
-        },
-        "liquidity_plan_items_direction": {
-          "name": "liquidity_plan_items_direction",
-          "value": "\"liquidity_plan_items\".\"direction\" in ('ein', 'aus')"
-        },
-        "liquidity_plan_items_amount": {
-          "name": "liquidity_plan_items_amount",
-          "value": "\"liquidity_plan_items\".\"amount\" > 0"
-        },
-        "liquidity_plan_items_recurrence": {
-          "name": "liquidity_plan_items_recurrence",
-          "value": "\"liquidity_plan_items\".\"recurrence\" in ('P1M', 'P3M', 'P1Y')"
-        },
-        "liquidity_plan_items_end": {
-          "name": "liquidity_plan_items_end",
-          "value": "\"liquidity_plan_items\".\"end_date\" is null or (\"liquidity_plan_items\".\"recurrence\" is not null and \"liquidity_plan_items\".\"end_date\" >= \"liquidity_plan_items\".\"first_date\")"
-        },
-        "liquidity_plan_items_certainty": {
-          "name": "liquidity_plan_items_certainty",
-          "value": "\"liquidity_plan_items\".\"certainty\" in ('fest', 'erwartet', 'geschaetzt')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.liquidity_snapshots": {

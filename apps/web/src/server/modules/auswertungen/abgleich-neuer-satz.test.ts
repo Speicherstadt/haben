@@ -37,7 +37,8 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     return id;
   }
 
-  const posten = (was: string, satz: number) => expect.stringMatching(new RegExp(`^Rechnung .+ \\(${was} nach der Verrechnung\\): Entgelt zu ${satz} %$`));
+  const posten = (was: "Zahlung" | "Ausbuchung", satz: number) =>
+    expect.stringMatching(new RegExp(`^Rechnung .+ \\(${was} nach der ${was === "Zahlung" ? "Verrechnung" : "Korrektur"}\\): Entgelt zu ${satz} %$`));
 
   const alt = { kz81: 108_992, tax81: 20_708, kz86: 0, tax86: 0 };
 
@@ -296,10 +297,10 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     await beleg([{ netto: -20_000, satz: 1900 }], "2026-09-20", id);
     const ausbuchen = (date: string) => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: id, date });
     await wieFrueher(() => ausbuchen("2026-10-05"));
-    // Ausgebucht sind 1.059,00 €; neu gebucht tragen sie 800,00 € und 100,00 €. Der Abgleich rechnet ohne die offene Korrektur
+    // Ausgebucht sind 1.059,00 €, der ganze Rest nach beiden Korrekturen: 800,00 € zu 19 % und 100,00 € zu 7 %
     expect(await genannt()).toEqual([
-      { zeitraum: "2026-10", posten: posten("Ausbuchung", 19), journal: 88_992, quelle: 81_650 },
-      { zeitraum: "2026-10", posten: posten("Ausbuchung", 7), journal: 0, quelle: 8_165 },
+      { zeitraum: "2026-10", posten: posten("Ausbuchung", 19), journal: 88_992, quelle: 80_000 },
+      { zeitraum: "2026-10", posten: posten("Ausbuchung", 7), journal: 0, quelle: 10_000 },
     ]);
     const [alteAusbuchung] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
     await u.bank.reverseWriteOff(actor, alteAusbuchung!.id, "2026-11-05");

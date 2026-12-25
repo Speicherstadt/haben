@@ -93,6 +93,12 @@ Ist eine festgeschriebene Rechnung noch offen, steht auf ihrer Seite **Rest ausb
 
 **Offene Korrektur:** Steht eine festgeschriebene Korrektur noch offen (nicht erstattet, nicht verrechnet), lässt sich höchstens der offene Betrag abzüglich der Korrektur ausbuchen, denn die Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 und Abs. 2 Nr. 1 UStG). Beispiel: Rechnung 119,00 €, offene Korrektur −11,90 €, ausbuchbar 107,10 €; **Rest ausbuchen** zeigt dann „Nach Korrekturen“. Danach verrechnest du Rechnung und Korrektur. Gleicht die Korrektur den Rest ganz aus, verrechnest du nur. Den Fall im Bankabgleich beschreibt [Rest ausbuchen im Bankabgleich](bank.md#rest-ausbuchen-skonto-und-forderungsausfall).
 
+Bei mehreren Steuersätzen verteilt sich die Ausbuchung nach den Entgelten, die nach der Korrektur übrig sind, auch wenn der Kunde schon einen Teil bezahlt hat. Beispiel: Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto, 595,00 € bezahlt, danach eine Korrektur von −50,00 € netto zu 7 %. 2 % Skonto auf 1.243,50 € sind 24,87 €: 20,00 € und 3,80 € Umsatzsteuer zu 19 %, 1,00 € und 0,07 € Umsatzsteuer zu 7 %.
+
+Bei Ist steht die Teilzahlung in der Voranmeldung noch nach der vollen Rechnung aufgeteilt. Das gleicht erst die nächste Zahlung nach der Verrechnung aus: Verrechne die Korrektur also, bevor du die Restzahlung zuordnest. Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
+
+Ältere Versionen haben eine Ausbuchung nach einer Korrektur oft falsch auf die Steuersätze verteilt, vor allem nach einer Teilzahlung oder wenn erst die Korrektur einen Steuersatz einführt. Haben ändert sie nicht von selbst. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt sie als „(Ausbuchung nach der Korrektur): Entgelt zu …“. Bei Ist meldet erst die nächste Zahlung die Umsatzsteuer falsch; danach nennt er stattdessen die Zahlungen des Jahres als „(Zahlung nach der Ausbuchung): Entgelt zu …“. Zum Berichtigen hebst du die Ausbuchung und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu ([So hebst du auf und buchst neu](#verrechnen-ohne-zahlung)).
+
 ## Verrechnen ohne Zahlung
 
 Eine offene Rechnung und eine offene Korrektur zu ihr gleichst du ohne Geldfluss gegeneinander aus: im Abschnitt **Verrechnung** mit **Mit der Korrektur verrechnen**, mit Korrektur, Datum, Betrag und Grund. Offen ist danach nur der Rest der Rechnung, die Korrektur ist erledigt.
@@ -115,7 +121,7 @@ Die Verrechnung trägt keine eigene Umsatzsteuer: Die Minderung hängt an der Ko
 **Ältere Zahlungen und Ausbuchungen nach einer Verrechnung:** Frühere Versionen verteilten sie auch auf einen Steuersatz, den die Korrektur schon ganz zurückgenommen hatte, und ließen einen Satz weg, den erst die Korrektur einführt. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt solche Rechnungen mit dem gebuchten und dem richtigen Betrag. Von selbst bucht Haben nichts um. Nennt er für eine Rechnung beide Einträge, gilt der zweite:
 
 - **„Umsatzsteuer … aus der Steuerumbuchung“:** Die nächste Änderung an der Rechnung berichtigt die Umsatzsteuer am Tag der alten Zahlung oder Ausbuchung mit, etwa eine Zahlung, eine Ausbuchung, eine Korrektur oder die Schlussrechnung. Steht keine an, hebst du die alte Zahlung oder Ausbuchung auf und buchst sie neu. War die Voranmeldung für den alten Monat schon gesendet, gibst du sie [berichtigt](umsatzsteuer.md#berichtigte-anmeldung) ab.
-- **„(Zahlung nach der Verrechnung): Entgelt zu …“**, bei Soll „(Ausbuchung nach der Verrechnung)“: Die Beträge gelten für alle Zahlungen bzw. Ausbuchungen der Rechnung in diesem Jahr, der Monat für die letzte falsche. Du hebst alle seit der Verrechnung auf und buchst sie in derselben Reihenfolge neu. Eine weitere Zahlung, bei Soll eine weitere Ausbuchung, gleicht den Fehler nur in der Summe aus, der alte Monat bleibt falsch.
+- **„(Zahlung nach der Verrechnung): Entgelt zu …“**, bei Soll „(Ausbuchung nach der Korrektur)“: Die Beträge gelten für alle Zahlungen bzw. Ausbuchungen der Rechnung in diesem Jahr, der Monat für die letzte falsche. Du hebst alle seit der Verrechnung auf und buchst sie in derselben Reihenfolge neu. Eine weitere Zahlung, bei Soll eine weitere Ausbuchung, gleicht den Fehler nur in der Summe aus, der alte Monat bleibt falsch.
 
 So hebst du auf und buchst neu:
 

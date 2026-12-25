@@ -4359,15 +4359,29 @@
     {
       "idx": 622,
       "version": "7",
-      "when": 1798232284586,
-      "tag": "0622_planposten",
+      "when": 1798231057360,
+      "tag": "0622_bank_privatkonto_dienstleister",
       "breakpoints": true
     },
     {
       "idx": 623,
       "version": "7",
-      "when": 1798232297101,
-      "tag": "0623_planposten_trigger",
+      "when": 1798231063155,
+      "tag": "0623_bank_dienstleister_ausschliessen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 624,
+      "version": "7",
+      "when": 1798234963175,
+      "tag": "0624_planposten",
+      "breakpoints": true
+    },
+    {
+      "idx": 625,
+      "version": "7",
+      "when": 1798234997907,
+      "tag": "0625_planposten_trigger",
       "breakpoints": true
     }
   ]
