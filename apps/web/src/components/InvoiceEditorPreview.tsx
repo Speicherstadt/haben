@@ -42,6 +42,7 @@ export function InvoiceEditorPreview({
       discount,
       kind,
       deductionOf,
+      deliveryNoteId,
       arbeitskosten,
       heading,
       textAfter,
@@ -63,6 +64,7 @@ export function InvoiceEditorPreview({
       subtotalAfter: subtotalAfter ?? false,
       hidePrice: hidePrice ?? false,
       ...(deductionOf ? { deductionOf } : {}),
+      ...(deliveryNoteId ? { deliveryNoteId } : {}),
     }),
   );
   return (

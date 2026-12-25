@@ -1,6 +1,7 @@
 import { withActor } from "../../db/actor.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
 import { contactPersonProblem } from "../stammdaten/index.ts";
+import { lockConfirmationBilling } from "./delivery-note-billed.ts";
 import { draftInputOf } from "./external-reference.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { draftSchema } from "./draft-schema.ts";
@@ -30,11 +31,20 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
   if (problem) throw new InvoiceError(problem);
   if (replacement && invoice.status !== "final") throw new InvoiceError("Ein Entwurf kann keine ausgestellte Rechnung ersetzen.");
   const paid = invoice.paymentMethod === "bereits_bezahlt";
+  const vorlage = draftInputOf(invoice, lines);
+  // Eine Kopie berechnet eine neue Leistung: ohne Bezug zu den Lieferscheinen und ohne deren Nummer (BT-16, #3546)
+  const ohneLieferscheine =
+    !replacement && lines.some((line) => line.deliveryNoteId)
+      ? { lines: vorlage.lines.map((line) => ({ ...line, deliveryNoteId: null })), despatchAdviceReference: "" }
+      : {};
   return withActor(actor, async (tx) => {
+    // Sonst berechnete die Bestätigung oder ein Lieferschein dieselbe Lieferung gleichzeitig
+    if (replacement && (invoice.orderConfirmationId || lines.some((line) => line.deliveryNoteId))) await lockConfirmationBilling(tx);
     await assertCustomer(tx, invoice.contactId);
     const personActive = (await contactPersonProblem(tx, invoice.contactId, invoice.contactPersonId)) === null;
     const input = draftSchema.parse({
-      ...draftInputOf(invoice, lines),
+      ...vorlage,
+      ...ohneLieferscheine,
       // Mit Platzhaltern, wie im Entwurf des Originals, nicht mit dessen Werten (#1334)
       ...mitVorlage(invoice),
       contactPersonId: personActive ? invoice.contactPersonId : null,

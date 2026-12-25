@@ -1,5 +1,5 @@
 {
-  "id": "bd49619c-c8d5-4a79-8ea0-4fd8432f8448",
+  "id": "47000ebe-7810-4aaa-94ea-13b242f845d2",
   "prevId": "a18bf632-91b1-4790-b024-5b516e44c79f",
   "version": "7",
   "dialect": "postgresql",
@@ -7188,20 +7188,6 @@
         },
         "unsere_lieferantennummer": {
           "name": "unsere_lieferantennummer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "buyer_order_reference": {
-          "name": "buyer_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "contract_reference": {
-          "name": "contract_reference",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -14810,6 +14796,12 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
+        },
+        "delivery_note_id": {
+          "name": "delivery_note_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -14818,6 +14810,21 @@
           "columns": [
             {
               "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invoice_lines_delivery_note": {
+          "name": "invoice_lines_delivery_note",
+          "columns": [
+            {
+              "expression": "delivery_note_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -14890,6 +14897,19 @@
           "tableTo": "cost_centers",
           "columnsFrom": [
             "kost2_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoice_lines_delivery_note_id_delivery_notes_id_fk": {
+          "name": "invoice_lines_delivery_note_id_delivery_notes_id_fk",
+          "tableFrom": "invoice_lines",
+          "tableTo": "delivery_notes",
+          "columnsFrom": [
+            "delivery_note_id"
           ],
           "columnsTo": [
             "id"
@@ -15562,48 +15582,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "payment_reference": {
           "name": "payment_reference",
@@ -23666,48 +23644,6 @@
           "notNull": true,
           "default": "''"
         },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "language": {
           "name": "language",
           "type": "text",
@@ -24507,76 +24443,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "buyer_order_reference": {
-          "name": "buyer_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "seller_order_reference": {
-          "name": "seller_order_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "despatch_advice_reference": {
-          "name": "despatch_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "project_reference": {
-          "name": "project_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "contract_reference": {
-          "name": "contract_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "receiving_advice_reference": {
-          "name": "receiving_advice_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "tender_reference": {
-          "name": "tender_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "invoiced_object_identifier": {
-          "name": "invoiced_object_identifier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "invoiced_object_scheme": {
-          "name": "invoiced_object_scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "buyer_accounting_reference": {
-          "name": "buyer_accounting_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
         },
         "tax_treatment": {
           "name": "tax_treatment",

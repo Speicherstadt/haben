@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   jeReferenz,
   type KontaktReferenzQuelle,
+  kontaktReferenzen,
   referenzenNachKundenwechsel,
   REFERENZ_FELDER,
   REFERENZ_MAX,
@@ -43,7 +44,7 @@ export const referenceFieldsSchema = {
   buyerAccountingReference: reference,
 } satisfies Record<keyof ReferenzWerte, z.ZodType>;
 
-/** Spalten an Rechnung und Angebot: Die drei aus #389 sind leer, die späteren null, wenn es keine gibt (0610) */
+/** Spalten an Rechnung und Angebot: Die drei aus #389 sind leer, die späteren null, wenn es keine gibt (0611) */
 const LEERE_SPALTEN = ["buyerOrderReference", "sellerOrderReference", "despatchAdviceReference"] as const satisfies readonly (keyof ReferenzWerte)[];
 type LeereSpalte = (typeof LEERE_SPALTEN)[number];
 export type ReferenceColumns = Record<LeereSpalte, string> & Record<Exclude<keyof ReferenzWerte, LeereSpalte>, string | null>;
@@ -105,6 +106,22 @@ export function referencesFromConfirmation(
     sellerOrderReference: references.sellerOrderReference || confirmation.number,
     despatchAdviceReference: "",
   };
+}
+
+type ReferenceConfirmation = Parameters<typeof referencesFromConfirmation>[0];
+
+/**
+ * Referenzen einer Rechnung aus Lieferscheinen (#3546, #688). EN 16931 kennt jede je Rechnung höchstens einmal: Sie steht nur da,
+ * wenn sie für alle Lieferscheine gilt. Einer ohne Bestätigung bekommt Bestellung und Vertrag vom Kunden.
+ */
+export function referencesFromDeliveryNotes(
+  notes: { number: string; confirmation: ReferenceConfirmation | undefined }[],
+  contact: KontaktReferenzQuelle | undefined,
+): ReferenzWerte {
+  const each = notes.map(({ confirmation }) => (confirmation ? referencesFromConfirmation(confirmation, contact) : referenzWerte(kontaktReferenzen(contact))));
+  const [first] = each;
+  const common = jeReferenz((feld) => (first && each.every((references) => references[feld] === first[feld]) ? first[feld] : ""));
+  return { ...common, despatchAdviceReference: notes.length === 1 ? notes[0]!.number : "" };
 }
 
 /**

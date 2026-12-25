@@ -19,7 +19,7 @@ import {
 import { and, eq, gte } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { beginnDerBuecher } from "../buchhaltung/index.ts";
-import { type Company, kleinunternehmerHistory, lastDayOfMonth, loadCompany } from "../stammdaten/index.ts";
+import { type Company, kleinunternehmerHistory, lastDayOfMonth, loadCompany, loadFrequencies } from "../stammdaten/index.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { computeVatFigures } from "./vat-figures.ts";
 import { VatError } from "./vat.ts";
@@ -30,6 +30,8 @@ import { VatError } from "./vat.ts";
  * Einstellung, zu der eine gesendete nicht mehr passt, lehnt Haben ab.
  */
 
+export { loadFrequencies };
+
 /**
  * Der Voranmeldungszeitraum, zu dem ein Tag gehört, nach der Einstellung benannt („Januar 2026“, „1. Quartal 2026“); null,
  * wenn für den Monat keine Voranmeldung abzugeben ist
@@ -38,13 +40,6 @@ export async function voranmeldungDesTags(datum: string, q: Db | Tx = db): Promi
   const monat = monthOfDate(datum);
   const zeitraum = filingPeriodOfMonth(monat, frequencyAt(await loadFrequencies(q), monat));
   return zeitraum ? periodLabel(zeitraum) : null;
-}
-
-export async function loadFrequencies(q: Db | Tx = db): Promise<VatFrequencySetting[]> {
-  return q
-    .select({ year: schema.vatFrequencies.year, fromMonth: schema.vatFrequencies.fromMonth, frequency: schema.vatFrequencies.frequency })
-    .from(schema.vatFrequencies)
-    .orderBy(schema.vatFrequencies.year, schema.vatFrequencies.fromMonth);
 }
 
 /**

@@ -169,6 +169,9 @@ export {
   listDeliveryNotes,
 } from "./delivery-notes-read.ts";
 export { deliveryNoteCount, listAllDeliveryNotes, listFinalDeliveryNotes, cancellationsAndReplacements } from "./delivery-notes-list.ts";
+export { billableDeliveryNotes, billingState } from "./delivery-note-billable.ts";
+export { deliveryNoteRefs, hasDeliveryNoteLines, invoicesOfNotes } from "./delivery-note-billed.ts";
+export { deliveryNotesToInvoice } from "./delivery-notes-invoice.ts";
 export { deliveryNoteNumberNeedsCustomer } from "./delivery-note-number.ts";
 export { finalizeExternalDeliveryNote } from "./delivery-note-finalize-external.ts";
 export { createInvoiceDeliveryNoteDraft, freeDeliveryNoteDraftSchema, type FreeDeliveryNoteDraftInput } from "./delivery-notes-free.ts";

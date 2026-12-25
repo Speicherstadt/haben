@@ -594,6 +594,71 @@ test("Lieferschein anhängen: festgeschriebenen Lieferschein des Kunden wählen,
   expect(xml).toContain(`filename="Lieferschein-${nummer}.pdf"`);
 });
 
+test("Rechnung aus Lieferscheinen: zwei Lieferscheine eines Kunden, jede Position nennt ihren, danach sind beide abgerechnet (#3546)", async () => {
+  const nummern: string[] = [];
+  for (const [bezeichnung, menge] of [
+    ["Messgerät", "1"],
+    ["Prüfkoffer", "2"],
+  ] as const) {
+    await go("/lieferscheine");
+    await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+    await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+    await warteAufSeite(page);
+    await kundeWaehlen(page, "Alpenblick Media AG · München");
+    const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+    await entwurf.getByRole("combobox", { name: "Bezeichnung Position 1" }).fill(bezeichnung);
+    await entwurf.getByLabel("Menge Position 1").fill(menge);
+    await page.getByRole("button", { name: "Festschreiben" }).click();
+    await bestaetigen(page, "Festschreiben");
+    const titel = page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-\d{3}$/ });
+    await expect(titel).toBeVisible({ timeout: 30_000 });
+    nummern.push((await titel.textContent())!.replace("Lieferschein ", "").trim());
+  }
+
+  // Am Lieferschein ist er selbst schon angehakt
+  await page.getByRole("button", { name: "Rechnung erstellen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rechnung aus Lieferscheinen" });
+  await expect(dialog.getByRole("checkbox", { name: nummern[1]! })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: nummern[0]! })).not.toBeChecked();
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Rechnung aus Lieferscheinen" }).click();
+  if (!(await dialog.getByRole("checkbox", { name: nummern[0]! }).isVisible())) {
+    await dialog.getByRole("combobox", { name: "Kunde" }).click();
+    await page.getByRole("option", { name: /^Alpenblick Media AG/ }).click();
+  }
+  const anlegen = dialog.getByRole("button", { name: "Rechnungsentwurf anlegen" });
+  await anlegen.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Wähle mindestens einen Lieferschein.");
+  for (const nummer of nummern) await dialog.getByRole("checkbox", { name: nummer }).check();
+  await anlegen.click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  for (const nummer of nummern) await expect(page.getByRole("link", { name: `Lieferschein ${nummer}` })).toBeVisible();
+  // Ohne Auftragsbestätigung und Artikel fehlt der Preis; Speichern hält den Lieferschein an der Position
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("250");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("80");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  const pfad = new URL(page.url()).pathname;
+  const xml = (await (await page.request.get(`/api/rechnung/${pfad.split("/").at(-1)}/xml`)).body()).toString();
+  for (const nummer of nummern) expect(xml).toContain(`Lieferschein ${nummer}, geliefert am`);
+  expect(xml).not.toContain("DespatchAdviceReferencedDocument");
+
+  // Von der Karte an der Rechnung zum Lieferschein: Er nennt sie und lässt sich weder erneut abrechnen noch stornieren
+  await page
+    .getByRole("region", { name: "Lieferscheine" })
+    .getByRole("link", { name: `Lieferschein ${nummern[0]}` })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: `Lieferschein ${nummern[0]}` })).toBeVisible();
+  await expect(page.locator(`a[href="${pfad}"]`).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stornieren" })).toHaveCount(0);
+});
+
 test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde filtern und löschen (#417)", async () => {
   await go("/leistungen");
   // Die Seite heißt Zeiteinträge, die Adresse bleibt /leistungen (#1253)

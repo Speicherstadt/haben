@@ -32,7 +32,7 @@ ALTER TABLE "recurring_invoices" ADD COLUMN "invoiced_object_identifier" text DE
 ALTER TABLE "recurring_invoices" ADD COLUMN "invoiced_object_scheme" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "recurring_invoices" ADD COLUMN "buyer_accounting_reference" text DEFAULT '' NOT NULL;
 --> statement-breakpoint
--- Neue Spalten an invoices und quotes: Format 10 bzw. 5 liest sie, mit denselben Teilen wie Format 9 (0603) bzw. 4 (0574)
+-- Neue Spalten an invoices und quotes: Format 11 bzw. 5 liest sie, mit denselben Teilen wie Format 10 (0610) bzw. 4 (0574)
 DO $$
 DECLARE
   spec jsonb := '{
@@ -44,8 +44,8 @@ DECLARE
     ]
   }';
 BEGIN
-  EXECUTE haben_seal_builder_sql('haben_doc_invoices_10', spec);
-  PERFORM haben_seal_format('invoices', 'haben_doc_invoices_10', haben_seal_paths('invoices', spec));
+  EXECUTE haben_seal_builder_sql('haben_doc_invoices_11', spec);
+  PERFORM haben_seal_format('invoices', 'haben_doc_invoices_11', haben_seal_paths('invoices', spec));
 END;
 $$;
 --> statement-breakpoint

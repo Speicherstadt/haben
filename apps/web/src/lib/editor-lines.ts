@@ -52,6 +52,8 @@ export interface LineState extends PositionsKostenstellen {
   hidePrice: boolean;
   /** Position der Auftragsbestätigung, die die Zeile berechnet (#2828); der Editor zeigt sie nicht, führt sie aber mit */
   confirmationPosition?: number | null;
+  /** Lieferschein, den die Position abrechnet (#3546); der Editor nennt ihn und speichert ihn wieder mit */
+  deliveryNoteId?: string | null;
 }
 
 /** Ein fester Positionsrabatt gilt für die ganze Zeile. Der Katalog nennt den Betrag je Einheit. */
@@ -202,6 +204,7 @@ export function toLineState(line: EditorLine): LineState {
     subtotalAfter: line.subtotalAfter ?? false,
     hidePrice: line.hidePrice ?? false,
     confirmationPosition: line.confirmationPosition ?? null,
+    ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
   };
 }
 
@@ -236,6 +239,7 @@ export type ParsedLine = InvoiceLineInput &
     subtotalAfter: boolean;
     hidePrice: boolean;
     confirmationPosition?: number | null;
+    deliveryNoteId?: string;
     valid: boolean;
     discountError: boolean;
   };
@@ -268,6 +272,7 @@ export function parseLine(line: LineState): ParsedLine {
     subtotalAfter: line.subtotalAfter,
     hidePrice: line.hidePrice,
     confirmationPosition: line.confirmationPosition ?? null,
+    ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
   };
   const discountError = discount === "ungültig" || lineDiscountProblem(parsed) !== null;
   return {
