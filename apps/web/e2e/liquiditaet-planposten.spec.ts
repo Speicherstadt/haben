@@ -100,6 +100,42 @@ test("Planposten: eintragen, im Verlauf sehen und von dort ändern", async ({ pa
   await expect(karte(page).getByRole("status")).toHaveText("Planposten gespeichert.");
   await expect(zeile(page, LAPTOP)).toContainText("-3.000,00");
   await expect(page.locator(".liq-posten").getByRole("row", { name: LAPTOP })).toContainText("-3.000,00");
+
+  // Noch einmal öffnen und abbrechen: Die Meldung vom Speichern davor kommt nicht wieder
+  await page.locator(".liq-posten").getByRole("link", { name: LAPTOP }).click();
+  await aendern.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(aendern).toHaveCount(0);
+  await expect(karte(page).getByRole("status")).toHaveCount(0);
+});
+
+test("Planposten: Der Dialog bleibt offen, solange er speichert, und zeigt einen Fehler", async ({ page }) => {
+  await gehe(page, SEITE);
+  let scheitern = () => {};
+  const gehalten = new Promise<void>((resolve) => {
+    scheitern = resolve;
+  });
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await gehalten;
+    await route.abort();
+  });
+  await zeile(page, LAPTOP).getByRole("button", { name: "Ändern" }).click();
+  const aendern = dialog(page, "Planposten ändern");
+  const speichern = aendern.getByRole("button", { name: "Speichern" });
+  await speichern.click();
+  await expect(speichern).toBeDisabled();
+  // Zweimal: Beim zweiten schließt Chrome auch einen Dialog, der das erste abgelehnt hat
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(aendern).toBeVisible();
+
+  scheitern();
+  await expect(aendern.getByRole("alert")).toBeVisible();
+  await expect(speichern).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(aendern).toHaveCount(0);
+  await expect(karte(page).getByRole("alert")).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("Planposten: im Szenario weglassen, ohne ihn zu löschen", async ({ page }) => {
@@ -130,7 +166,8 @@ for (const modus of ["hell", "dunkel"]) {
 }
 
 test("Planposten am Handy: Die Karte passt ins Bild, „Speichern“ steht im Dialog ohne Scrollen", async ({ page }) => {
-  await page.setViewportSize(HANDY);
+  // So niedrig, dass die umgebrochene Knopfzeile und der Inhalt um den Platz streiten
+  await page.setViewportSize({ ...HANDY, height: 667 });
   await gehe(page, SEITE);
   await expect(zeile(page, LAPTOP)).toBeVisible();
   const { inhalt, platz } = await karte(page).evaluate((k) => ({ inhalt: k.scrollWidth, platz: k.clientWidth }));

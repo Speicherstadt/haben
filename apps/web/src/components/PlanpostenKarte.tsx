@@ -1,6 +1,7 @@
 import { SICHERHEITEN, formatEuro, planpostenAbgelaufenText, planpostenRhythmusText, wirkung, type Planposten } from "@haben/core";
+import { useEffect, useState } from "react";
 import { formatDate } from "../lib/format.ts";
-import { useAction } from "../lib/use-action.ts";
+import type { Notice } from "../lib/use-action.ts";
 import type { PlanpostenStand } from "../server/modules/liquiditaet/index.ts";
 import { AddButton } from "./AddButton.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -72,19 +73,18 @@ export function PlanpostenKarte({
   /** ID des Planpostens im Dialog, `NEUER_PLANPOSTEN` oder nichts */
   offen: string | undefined;
   onOeffnen: (id: string) => Promise<void>;
-  /** Schließt nur diesen: Mit Escape geschlossen, speichert der Dialog zu Ende, und inzwischen kann ein anderer offen sein */
+  /** Schließt nur diesen: Mit „Zurück“ im Browser verlassen, speichert der Dialog zu Ende, und inzwischen kann ein anderer offen sein */
   onSchliessen: (id: string) => Promise<void>;
   aendern: boolean;
 }) {
-  // Hier statt im Dialog: Schließt ihn Escape, während er speichert, steht ein Fehler danach auf der Karte
-  const aktion = useAction();
-  const { notice, setNotice } = aktion;
+  const [notice, setNotice] = useState<Notice>(null);
   const gewaehlt = planposten.find((p) => p.id === offen);
   const dialog = aendern && (gewaehlt || offen === NEUER_PLANPOSTEN) ? offen! : null;
-  const oeffnen = (id: string) => {
-    setNotice(null);
-    void onOeffnen(id);
-  };
+  // Gilt für jeden Weg in den Dialog, auch den Link im Verlauf: Nach „Abbrechen“ stünde sonst die Meldung vom letzten Speichern da
+  useEffect(() => {
+    if (dialog !== null) setNotice(null);
+  }, [dialog]);
+  const oeffnen = (id: string) => void onOeffnen(id);
   return (
     <section className="card" aria-labelledby="liq-planposten-titel">
       <h2 id="liq-planposten-titel">Planposten</h2>
@@ -110,7 +110,6 @@ export function PlanpostenKarte({
           key={dialog}
           planposten={gewaehlt ?? null}
           bis={bis}
-          aktion={aktion}
           onClose={() => void onSchliessen(dialog)}
           // Erst schließen: Hinter dem offenen Dialog nimmt die Meldung keinen Fokus an, und der Auslöser kann jetzt fehlen
           onDone={(text) => void onSchliessen(dialog).then(() => setNotice({ tone: "ok", text, fokus: true }))}

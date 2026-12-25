@@ -18,7 +18,8 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useEffect, useState } from "react";
 import { formatDate } from "../lib/format.ts";
-import type { useAction } from "../lib/use-action.ts";
+import { useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { deletePlanpostenFn, savePlanpostenFn } from "../server/functions/liquiditaet.ts";
 import type { PlanpostenStand } from "../server/modules/liquiditaet/index.ts";
@@ -93,21 +94,21 @@ function useFokusZurueck() {
 export function PlanpostenDialog({
   planposten,
   bis,
-  aktion: { busy, notice, run },
   onClose,
   onDone,
 }: {
   /** null: neu anlegen */
   planposten: PlanpostenStand | null;
   bis: string;
-  /** Zustand des Speicherns, von der Karte: überlebt den Dialog */
-  aktion: ReturnType<typeof useAction>;
   onClose: () => void;
   onDone: (meldung: string) => void;
 }) {
   const router = useRouter();
   const save = useServerFn(savePlanpostenFn);
   const remove = useServerFn(deletePlanpostenFn);
+  const { busy, notice, run } = useAction();
+  // Die Felder zeigen den Stand vom Öffnen; lädt die Seite dahinter neu, darf die Version nicht neuer sein als sie
+  const [geoeffnet] = useState(planposten);
   const [loeschen, setLoeschen] = useState(false);
   const [richtung, setRichtung] = useState(planposten?.richtung ?? "aus");
   const [sicherheit, setSicherheit] = useState<Sicherheit>(planposten?.sicherheit ?? "erwartet");
@@ -120,6 +121,8 @@ export function PlanpostenDialog({
   });
   const { form, error, check } = useSubmitCheck(planpostenFehler(eingabe));
   useFokusZurueck();
+  // Scheitert das Speichern, kommt der Fokus auf den gesperrten Knopf zurück
+  useFokusNachSperre(busy);
 
   function ausfuehren(aktion: () => Promise<unknown>, meldung: string) {
     void run(async () => {
@@ -134,7 +137,7 @@ export function PlanpostenDialog({
     event.preventDefault();
     if (!check()) return;
     const { text, ersterTermin, rhythmus, ende } = eingabe;
-    const bestehend = planposten && { id: planposten.id, version: planposten.version };
+    const bestehend = geoeffnet && { id: geoeffnet.id, version: geoeffnet.version };
     const data = {
       bestehend,
       text,
@@ -149,7 +152,7 @@ export function PlanpostenDialog({
 
   const titel = planposten ? "Planposten ändern" : "Planposten hinzufügen";
   return (
-    <FormDialog open title={titel} onClose={onClose}>
+    <FormDialog open title={titel} onClose={onClose} gesperrt={busy}>
       <form ref={form} noValidate onSubmit={onSubmit} aria-label={titel}>
         <Field label="Text" error={error("text")}>
           {(control) => (
@@ -191,7 +194,7 @@ export function PlanpostenDialog({
           </Field>
         </div>
         <TerminFelder eingabe={eingabe} setEingabe={setEingabe} error={error} />
-        <NoticeBanner notice={notice?.tone === "danger" ? notice : null} />
+        <NoticeBanner notice={notice} />
         <div className="actions">
           {planposten && (
             <button type="button" className="btn btn-danger liq-planposten-loeschen" onClick={() => setLoeschen(true)} disabled={busy}>

@@ -82,7 +82,7 @@ Haben speichert das Szenario nicht: Es steht in der Adresse, ein Link öffnet di
 
 ## Szenario ohne Planposten
 
-Unter **Szenario: ohne Planposten** lässt du über der Kurve einen [Planposten](#planposten) weg oder alle: „Was, wenn ich den Laptop nicht kaufe?“ Die Auswahl steht da, sobald es Planposten gibt. Sie lässt sich mit „Kunde zahlt später“ verbinden, zeigt beide Verläufe ebenso und steht auch nur in der Adresse; der Planposten bleibt eingetragen.
+Unter **Szenario: ohne Planposten** lässt du über der Kurve einen [Planposten](#planposten) weg oder alle: „Was, wenn ich den Laptop nicht kaufe?“ Die Auswahl steht da, sobald ein Planposten im gewählten Horizont einen Termin hat. Sie lässt sich mit „Kunde zahlt später“ verbinden, zeigt beide Verläufe ebenso und steht auch nur in der Adresse; der Planposten bleibt eingetragen.
 
 ## Abschläge aus Zahlungsplänen
 
