@@ -22,7 +22,8 @@ const LOGO_BREITE = 160;
 
 /**
  * Signatur für Mails einer Marke; was am Profil leer ist, kommt aus den Einstellungen. Das Logo ist immer das des Profils:
- * Fehlt es dort, geht die Mail ohne Bild hinaus statt mit dem einer anderen Marke.
+ * Fehlt es dort, geht die Mail ohne Bild hinaus statt mit dem einer anderen Marke. Ein gelöschtes Profil ersetzt wie bei Absender
+ * und Vorlagen das Standardprofil (markenprofil-zeile.ts).
  */
 export async function ladeSignatur(
   settings: Pick<MailSettingsRow, "signature" | "signatureLogo"> | null,
