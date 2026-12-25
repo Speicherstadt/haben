@@ -27,7 +27,7 @@ import {
 
 import type { Buyer, DeliveryAddress, DeliveryNoteDocument, InvoiceDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
-import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
+import type { Arbeitsanteil, LetterheadDesign, OutgoingTaxDetails, Section4Provision, VatTerritory } from "@haben/core";
 import { ABRUF_ANBIETER, ABRUF_AUSLOESER, ABRUF_ERGEBNISSE, type AbrufBezug } from "../../lib/abrufprotokoll.ts";
 import {
   ASSET_KIND_KEYS,
@@ -61,6 +61,7 @@ import {
   type PrivateUse,
   type PrivateUseRate,
   type AssetWithdrawal,
+  E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
   type MailNamedTemplate,
   type MailTemplates,
@@ -1546,6 +1547,8 @@ export const contacts = pgTable(
     taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }),
     /** Vorschrift nach § 4 UStG zur Vorgabe „steuerfrei“ (#2512), sonst null */
     taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
+    /** Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058), nur für den Hinweis am Beleg; null = nichts vermerkt */
+    eInvoiceExemption: text("e_invoice_exemption", { enum: E_INVOICE_EXEMPTIONS }),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
@@ -2295,6 +2298,13 @@ export const invoices = pgTable(
   ],
 );
 
+/** Arbeitsanteil (#3620) an Rechnungs- und Angebotsposition und am Artikel: Prozent oder Betrag, nur mit Kennzeichen */
+const arbeitsanteilChecks = (tabelle: string, t: { arbeitskosten: AnyPgColumn; arbeitsanteilProzent: AnyPgColumn; arbeitsanteilBetrag: AnyPgColumn }) => [
+  check(`${tabelle}_arbeitsanteil`, sql`num_nonnulls(${t.arbeitsanteilProzent}, ${t.arbeitsanteilBetrag}) <= ${t.arbeitskosten}::int`),
+  check(`${tabelle}_arbeitsanteil_prozent`, sql`${t.arbeitsanteilProzent} between 1 and 10000`),
+  check(`${tabelle}_arbeitsanteil_betrag`, sql`${t.arbeitsanteilBetrag} > 0`),
+];
+
 export const invoiceLines = pgTable(
   "invoice_lines",
   {
@@ -2326,6 +2336,9 @@ export const invoiceLines = pgTable(
     discountAmount: bigint("discount_amount", { mode: "number" }).$type<Cents>(),
     /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, BMF vom 09.11.2016 Rz. 39); ihr Anteil steht unter den Summen (#712) */
     arbeitskosten: boolean("arbeitskosten").notNull().default(false),
+    /** Nur ein Teil davon ist Arbeit (#3620): Prozent oder Betrag je Einheit im Preismodus, immer positiv; beide null = alles */
+    arbeitsanteilProzent: integer("arbeitsanteil_prozent").$type<BasisPoints>(),
+    arbeitsanteilBetrag: bigint("arbeitsanteil_betrag", { mode: "number" }).$type<Cents>(),
     /** Überschrift über der Position (#2084); leer = keine */
     heading: text("heading").notNull().default(""),
     /** Textzeile nach der Position, ohne Menge und Preis (#1210); null oder leer = keine */
@@ -2346,6 +2359,7 @@ export const invoiceLines = pgTable(
     index("invoice_lines_text_trgm_idx").using("gin", sql`haben_unaccent(${positionsText(t)}) gin_trgm_ops`),
     check("invoice_lines_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("invoice_lines_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
+    ...arbeitsanteilChecks("invoice_lines", t),
   ],
 );
 
@@ -2759,6 +2773,9 @@ export const quoteLines = pgTable(
     kind: text("kind", { enum: QUOTE_LINE_KINDS }),
     /** Arbeits-, Maschinen- und Fahrtkosten wie bei der Rechnung; geht in die Rechnung aus dem Angebot über (#712) */
     arbeitskosten: boolean("arbeitskosten").notNull().default(false),
+    /** Nur ein Teil davon ist Arbeit (#3620): Prozent oder Betrag je Einheit im Preismodus, immer positiv; beide null = alles */
+    arbeitsanteilProzent: integer("arbeitsanteil_prozent").$type<BasisPoints>(),
+    arbeitsanteilBetrag: bigint("arbeitsanteil_betrag", { mode: "number" }).$type<Cents>(),
     /** Überschrift über der Position (#2084); leer = keine */
     heading: text("heading").notNull().default(""),
     /** Textzeile nach der Position, ohne Menge und Preis (#1210); null oder leer = keine */
@@ -2774,6 +2791,7 @@ export const quoteLines = pgTable(
     check("quote_lines_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
     check("quote_lines_discount_percent", sql`${t.discountPercent} is null or ${t.discountPercent} between 1 and 10000`),
     check("quote_lines_kind", sql`${t.kind} is null or ${t.kind} in ('optional', 'alternative')`),
+    ...arbeitsanteilChecks("quote_lines", t),
   ],
 );
 
@@ -2978,6 +2996,11 @@ export const articles = pgTable(
     priceIncludesTax: boolean("price_includes_tax").notNull().default(false),
     /** Vorgabe für die Position: Arbeits-, Maschinen- und Fahrtkosten nach § 35a EStG (#712) */
     arbeitskosten: boolean("arbeitskosten").notNull().default(false),
+    /** Nur ein Teil davon ist Arbeit (#3620): Prozent oder Betrag je Einheit im Preismodus, immer positiv; beide null = alles */
+    arbeitsanteilProzent: integer("arbeitsanteil_prozent").$type<BasisPoints>(),
+    arbeitsanteilBetrag: bigint("arbeitsanteil_betrag", { mode: "number" }).$type<Cents>(),
+    /** Namen der Pflichtfelder (#1142), etwa „Seriennummer“; ihre Werte stehen in der Beschreibung der Position (lib/pflichtfelder.ts) */
+    requiredFields: text("required_fields").array().notNull().default(sql`'{}'::text[]`),
     /** Interne Notiz, erscheint nicht auf Belegen */
     note: text("note").notNull().default(""),
     /** Herkunft aus dem sevDesk-Abruf (GET /Part); ein neuer Abruf legt den Artikel nicht noch einmal an */
@@ -2991,6 +3014,7 @@ export const articles = pgTable(
   (t) => [
     index("articles_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("articles_description_trgm_idx").using("gin", sql`haben_unaccent(${t.description}) gin_trgm_ops`),
+    ...arbeitsanteilChecks("articles", t),
   ],
 );
 
@@ -6485,6 +6509,8 @@ export const recurringInvoices = pgTable(
           taxRate: BasisPoints;
           /** § 35a EStG (#712); fehlt bei Vorlagen von vor dem Feld */
           arbeitskosten?: boolean;
+          /** Nur ein Teil davon (#3620); fehlt bei Vorlagen von vor dem Feld */
+          arbeitsanteil?: Arbeitsanteil | null;
           /** Überschrift, Zwischensumme und ausgeblendeter Preis auf dem Blatt (#2084); fehlen bei Vorlagen von vor den Feldern */
           heading?: string;
           /** Textzeile nach der Position (#1210) */
@@ -6521,6 +6547,34 @@ export const recurringInvoices = pgTable(
     check("recurring_recurrence", sql`${t.recurrence} ~ ${sql.raw(`'${INVOICE_RECURRENCE_PATTERN.source}'`)}`),
     check("recurring_anchor_day", sql`${t.anchorDay} between 1 and 31`),
     index("recurring_invoices_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
+  ],
+);
+
+/**
+ * PDF-Anhänge einer Vorlage für wiederkehrende Rechnungen (#2165). Der Lauf hängt sie als eigene Zeilen in
+ * invoice_attachments an die Rechnung des Termins; was nur für die nächste Rechnung gilt (next_only), nimmt er dabei von
+ * der Vorlage. Die Datei liegt unter ihrem SHA-256.
+ */
+export const recurringInvoiceAttachments = pgTable(
+  "recurring_invoice_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    recurringId: uuid("recurring_id")
+      .notNull()
+      .references(() => recurringInvoices.id, { onDelete: "cascade" }),
+    /** Nur an die nächste Rechnung, etwa der Leistungsnachweis des Monats; sonst an jede */
+    nextOnly: boolean("next_only").notNull(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Dieselbe Datei hängt höchstens einmal an derselben Vorlage, wie später an der Rechnung
+    uniqueIndex("recurring_invoice_attachments_file").on(t.recurringId, t.sha256),
+    // Für die Frage, ob eine Datei im Speicher noch gebraucht wird
+    index("recurring_invoice_attachments_sha256").on(t.sha256),
   ],
 );
 
@@ -6619,6 +6673,25 @@ export const dunnings = pgTable(
     check("dunnings_level", sql`${t.level} between 1 and 3`),
     index("dunnings_invoice").on(t.invoiceId),
   ],
+);
+
+/**
+ * Vom Mahnen ausgenommen (#4051), etwa nach einer Reklamation: je Rechnung höchstens eine Zeile, gültig bis
+ * einschließlich `holdUntil`. Änderbar und löschbar, jede Fassung steht im Audit-Log. Außerhalb jedes Siegels, ohne
+ * Wirkung auf Buchung und Steuer. Der Grund ist intern und steht auf keinem Schreiben.
+ */
+export const dunningHolds = pgTable(
+  "dunning_holds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .unique()
+      .references(() => invoices.id),
+    holdUntil: date("hold_until", { mode: "string" }).notNull(),
+    reason: text("reason").notNull(),
+  },
+  (t) => [check("dunning_holds_reason", sql`length(btrim(${t.reason})) > 0`)],
 );
 
 /**
