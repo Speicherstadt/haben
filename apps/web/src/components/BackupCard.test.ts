@@ -67,6 +67,15 @@ describe("BackupCard: ältere Stände weichen ab (#858)", () => {
     expect(html).toContain(anleitung);
   });
 
+  it("verlinkt die Anleitung auch, wenn ein Prüfwert oder die Prüfung der Kette fehlt", () => {
+    for (const message of [
+      "Dem Stand 7c1f0b3e vom 20.12.2026 fehlt der Prüfwert, ältere Stände haben ihn.",
+      "Dem geprüften Stand fehlt der Prüfwert, ältere Stände haben ihn.",
+      "Dem Dump fehlt die Prüfung der Hash-Kette, ältere Stände haben einen Prüfwert.",
+    ])
+      expect(gescheitert(message), message).toContain(anleitung);
+  });
+
   it("ohne Abweichung steht der Link nicht da", () => {
     expect(gescheitert("Der Dump aus Snapshot 4f2a9c1e ließ sich nicht einspielen.")).not.toContain(anleitung);
     expect(render(ok)).not.toContain(anleitung);

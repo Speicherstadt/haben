@@ -73,7 +73,7 @@ Unter **Kontenkollisionen** nennt die Prüfung außerdem eigene Konten, deren Nu
 
 Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht.
 
-Denselben Vergleich macht der wöchentliche [Test-Restore](installation-backup.md#test-restore) von selbst, mit dem Prüfwert in jedem älteren Backup. Er ist so verlässlich wie das Ziel des Backups: Wer dort alte Stände überschreiben kann, kann auch ihren Prüfwert ändern. Wie du es schützt, steht unter [Ziel gegen Löschen schützen](installation-backup.md#ziel-gegen-löschen-schützen).
+Denselben Vergleich macht der wöchentliche [Test-Restore](installation-backup.md#test-restore) von selbst, mit dem Prüfwert in jedem älteren Backup. Er ersetzt den Prüfwert außerhalb des Servers nicht: Wer am Ziel des Backups alte Stände überschreiben kann, kann auch ihren Prüfwert ändern ([Ziel gegen Löschen schützen](installation-backup.md#ziel-gegen-löschen-schützen)). Und wer Datenbank oder App in der Hand hat, kann auch die Anzeige des Ergebnisses fälschen. Im Zweifel zählen das Log des Backup-Containers und ein Prüfwert, den du selbst aufbewahrt hast.
 
 **Nicht abgedeckt** sind stille Änderungen an Daten, die sich ändern lassen und kein Siegel haben, etwa Kontakte und Einstellungen, und an Angaben, die nach dem Festschreiben änderbar bleiben (Bezeichnung einer Anlage, Antwort auf ein Angebot). Jede Änderung über Haben steht im Änderungsprotokoll, eine Änderung an Haben vorbei findet die Prüfung dort nicht.
 

@@ -254,8 +254,10 @@ Am Beispiel Docker Compose; die Befehle laufen als der Benutzer, der `docker com
 Wer den Server übernommen hat, kommt mit dessen Zugangsdaten auch an das Backup. Er kann ältere Stände löschen oder durch gefälschte ersetzen, und der [Test-Restore](#test-restore) vergleicht dann mit falschen Werten. Dagegen hilft ein Ziel, das alte Daten unabhängig vom Server behält:
 
 - **S3 mit Versionen:** Schalte im Bucket die Versionierung ein und gib dem Server einen Zugangsschlüssel, der Versionen nicht endgültig löschen und den Bucket nicht umstellen darf. Löschen setzt dann nur eine Markierung, die Daten bleiben als ältere Version erhalten.
-- **S3 mit Object Lock:** [Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) sperrt jede Version zusätzlich für eine Frist ab dem Hochladen. restic lädt vorhandene Daten nicht neu hoch. Für ältere Stände ist die Frist also irgendwann vorbei, dann schützt nur noch das fehlende Recht zum Löschen.
+- **S3 mit Object Lock:** [Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) sperrt jede Version zusätzlich für eine Frist ab dem Hochladen. Trag die Frist als Standard am Bucket ein, restic setzt selbst keine, und nimm den Modus „Compliance“: Dann löscht bis zum Ablauf niemand, auch du nicht. Im Modus „Governance“ kann ein Zugang mit passendem Recht die Sperre aufheben. restic lädt vorhandene Daten nicht neu hoch. Für ältere Stände ist die Frist also irgendwann vorbei, dann schützt nur noch das fehlende Recht zum Löschen.
 - **NAS oder eigener Server:** Lass das Zielsystem selbst Snapshots seines Dateisystems anlegen (etwa mit ZFS oder Btrfs), die der Zugang des Backups nicht löschen darf.
+
+So bleiben die echten Stände erhalten. Den Austausch bemerkt der Test-Restore trotzdem nicht. Vergleiche nach einem Verdacht deshalb die älteren Versionen oder die zweite Kopie von einem anderen Rechner aus.
 
 Das Aufräumen nach der Aufbewahrung macht weiter das tägliche Backup. Wie lange Gelöschtes am Ziel wiederherstellbar bleibt, legst du dort fest, bei S3 mit einer Lebenszyklus-Regel für ältere Versionen. Nimm eine Frist, in der dir ein Einbruch sicher auffällt, zum Beispiel 90 Tage.
 
@@ -268,7 +270,7 @@ Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) macht der Backup
 - Er liest einen Teil der Daten im Repository (`restic check`, `RESTORE_CHECK_SUBSET`, Standard `5%`).
 - Er spielt das neue Backup in eine Wegwerf-Datenbank ein und prüft darin Hash-Kette und Siegel wie **Kette prüfen**.
 - Er vergleicht darin den letzten Eintrag mit der laufenden Datenbank.
-- Er vergleicht den [Prüfwert](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) jedes älteren Stands mit der laufenden Datenbank. Dafür liegt in jedem Stand die Datei `pruefwert.txt` mit Nummer und Hash des letzten Eintrags; eingespielt wird der ältere Stand nicht. Das Ergebnis nennt, mit wie vielen Ständen seit wann er verglichen hat. Stände von vor der Einführung der Datei zählt es als „ohne Prüfwert“.
+- Er vergleicht den [Prüfwert](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) jedes älteren Stands mit der laufenden Datenbank. Dafür liegt in jedem Stand die Datei `pruefwert.txt` mit Nummer und Hash des letzten Eintrags; eingespielt wird der ältere Stand nicht. Das Ergebnis nennt, mit wie vielen Ständen seit wann er verglichen hat. Stände von vor der Einführung der Datei zählt es als „ohne Prüfwert“. Fehlt sie in einem jüngeren, schlägt der Test-Restore fehl.
 - Er prüft zufällige Dateien gegen ihre Prüfsumme (`RESTORE_CHECK_FILES`, Standard 20). Verschlüsselte Belege entschlüsselt er dafür mit demselben `STORAGE_ENCRYPTION_KEY` wie die App ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)); eine Datei, die die App so nicht öffnen würde, lässt ihn scheitern.
 
 `RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch. Das Ergebnis steht in der App.
@@ -281,6 +283,8 @@ Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der D
 
 - **Du hast einen älteren Stand eingespielt,** etwa um ein Update zurückzunehmen. Die Stände, die zwischen ihm und dem Einspielen entstanden sind, enthalten Einträge, die es nicht mehr gibt. Gib ihnen einen anderen Tag, dann zählen sie beim Vergleich nicht mehr mit.
 - **Du hast nichts eingespielt.** Dann wurden Einträge geändert oder gelöscht. Lass alle Stände, wie sie sind, sie sind der Nachweis. Geh weiter vor wie unter [Wenn die Prüfung etwas findet](buchhaltung.md#wenn-die-prüfung-etwas-findet).
+
+„… fehlt der Prüfwert, ältere Stände haben ihn“ heißt: Ein Backup lief ohne die Datei `pruefwert.txt`. Das passiert, wenn du zwischendurch ein älteres Backup-Image benutzt hast oder die Hash-Kette beim Backup nicht lesbar war. Dann steht es im Log des Backup-Containers. Gib auch diesem Stand einen anderen Tag. Ist es der neueste, mach zuerst ein neues Backup. Findest du keinen solchen Grund, behandle die Meldung wie eine Abweichung. Dasselbe gilt für „Dem Dump fehlt die Prüfung der Hash-Kette“.
 
 So bekommen die verworfenen Stände einen anderen Tag, mit den Kennungen aus der Liste:
 

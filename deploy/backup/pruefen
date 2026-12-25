@@ -60,8 +60,12 @@ if [ "$(q -d "$check_db" -c "SELECT to_regprocedure('haben_integrity_problems(in
   live_hash="$(hash_im_protokoll "$seq")"
   [ -n "$live_hash" ] || fail "Eintrag Nr. $seq aus dem Backup fehlt in der laufenden Datenbank."
   [ "$live_hash" = "$hash" ] || fail "Eintrag Nr. $seq hat im Backup einen anderen Hash als in der laufenden Datenbank."
-  vergleiche_aeltere_staende
+  vergleiche_aeltere_staende "$1"
   summary="$summary, Kette bis Nr. $seq geprüft und gleich der laufenden Datenbank$staende_text"
+else
+  # Prüfwerte gibt es erst seit nach der Kette: Hat ein älterer Stand einen, wurde die Prüfung aus dem Dump entfernt
+  vergleiche_aeltere_staende "$1"
+  [ "$verglichen" = 0 ] || fail "Dem Dump fehlt die Prüfung der Hash-Kette, ältere Stände haben einen Prüfwert."
 fi
 
 # Stichprobe der Dateien: liegen unter /belege/<ersten zwei Zeichen>/<SHA-256>, verschlüsselt unter /belege/enc/…
