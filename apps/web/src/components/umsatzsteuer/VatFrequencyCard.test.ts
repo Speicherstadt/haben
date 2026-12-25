@@ -38,7 +38,7 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
       2026,
       2025,
       19_000,
-      "Vorschlag: vierteljährlich. Steuer 2025 auf ein Jahr hochgerechnet (11 Monate): 207 €, höchstens 2.000 €: vierteljährlich, denn im Jahr nach der Aufnahme der Tätigkeit gibt es bis 2026 keine Befreiung (Abschn. 18.7 Abs. 5 UStAE).",
+      "Vorschlag: vierteljährlich. Steuer 2025 auf ein Jahr hochgerechnet (11 Monate): 207 €, höchstens 2.000 €: vierteljährlich, denn im Jahr nach der Aufnahme der Tätigkeit gibt es keine Befreiung (Abschn. 18.7 Abs. 5 UStAE).",
     ],
     [2027, 2026, null, `Vorschlag: monatlich. Tätigkeit 2026 aufgenommen: ${satz4}`],
     // Gründung im Jahr selbst, auch mit Kosten aus dem Vorjahr

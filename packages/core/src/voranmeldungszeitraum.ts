@@ -203,7 +203,7 @@ function byAmount(tax: Cents, what: string, year: number, ohneBefreiung: boolean
   if (tax <= exemptUpTo) {
     const ueberschuss = tax < -monthlyAbove ? ` Bei einem Überschuss über ${monthly} kannst du auch monatlich wählen (§ 18 Abs. 2a UStG).` : "";
     if (ohneBefreiung) {
-      const reason = `${what} ${euro(tax)}, höchstens ${exempt}: vierteljährlich, denn im Jahr nach der Aufnahme der Tätigkeit gibt es bis 2026 keine Befreiung (Abschn. 18.7 Abs. 5 UStAE).${ueberschuss}`;
+      const reason = `${what} ${euro(tax)}, höchstens ${exempt}: vierteljährlich, denn im Jahr nach der Aufnahme der Tätigkeit gibt es keine Befreiung (Abschn. 18.7 Abs. 5 UStAE).${ueberschuss}`;
       return { frequency: "vierteljaehrlich", reason };
     }
     return {
