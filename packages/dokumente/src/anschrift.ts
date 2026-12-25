@@ -57,7 +57,7 @@ export function recipientLines(buyer: Buyer, inland: string, t: Texts = TEXTS.de
   ];
   const alle = zeilen(buyer);
   const zusatz = buyer.adresszusatz?.trim();
-  if (alle.length <= 6 || !zusatz || !buyer.strasse.trim() || /^c\/o\b/i.test(zusatz)) return alle;
+  if (alle.length <= 6 || !zusatz || !buyer.strasse.trim() || /\bc\/o\b/i.test(zusatz)) return alle;
   return zeilen({ ...buyer, strasse: `${buyer.strasse} // ${zusatz}`, adresszusatz: undefined });
 }
 

@@ -37,6 +37,7 @@ describe("Ansprechpartner im Empfängerblock", () => {
     const kopf = [mit.name, "Einkauf", "Mara Beispiel"];
     expect(recipientLines({ ...wien, adresszusatz: "Hinterhaus" }, "DE")).toEqual([...kopf, `${mit.strasse} // Hinterhaus`, "1010 Wien", "ÖSTERREICH"]);
     expect(recipientLines({ ...wien, adresszusatz: "c/o Musterhaus" }, "DE")).toEqual([...kopf, "c/o Musterhaus", mit.strasse, "1010 Wien", "ÖSTERREICH"]);
+    expect(recipientLines({ ...wien, adresszusatz: "3. OG, c/o Musterhaus" }, "DE")).toHaveLength(7);
     // Im Inland sind es mit Zusatz genau sechs
     expect(recipientLines({ ...wien, land: "DE", adresszusatz: "Hinterhaus" }, "DE")).toEqual([...kopf, "Hinterhaus", mit.strasse, "1010 Wien"]);
   });

@@ -7,14 +7,14 @@ import { afterAll, describe, expect, it } from "vitest";
 import { dunningPdfData } from "./dunning.ts";
 import { layoutTemplate, pdfData, templateInputs } from "./pdf.ts";
 import { createRenderClient } from "./render-client.ts";
-import { sampleDocument } from "./samples.ts";
+import { sampleDocument, sampleSeller } from "./samples.ts";
 import type { Buyer } from "./types.ts";
 import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 /*
- * Das Anschriftfeld endet nach DIN 5008 Form B 90 mm von oben. Mit Abteilung (#3958), c/o und Land hat der Empfängerblock
- * sieben Zeilen; auch die letzte, das Land, muss im Fenster stehen. Gemessen mit pdftotext -bbox, 1 mm Luft für die
- * Unterlänge der Schriftbox.
+ * Das Anschriftfeld endet nach DIN 5008 Form B 90 mm von oben. Hat der Empfängerblock mehr als sechs Zeilen (Abteilung, c/o und
+ * Land, ein langer Firmenname, #3958), rückt er nach oben: Die letzte Zeile, das Land, steht dort, wo sonst die sechste steht.
+ * Gemessen mit pdftotext -bbox, 1 mm Luft für die Unterlänge der Schriftbox.
  */
 const templates = join(PACKAGE_DIR, "templates");
 const client = createRenderClient({ timeoutMs: 20_000 });
@@ -39,37 +39,43 @@ function unterkante(pdf: Uint8Array, wort: string): number {
   }
 }
 
-const buyer: Buyer = {
+const sechsZeilen: Buyer = {
   name: "Nordwerk GmbH",
-  adresszusatz: "c/o Musterhaus",
   strasse: "Hafenweg 3",
   plz: "1010",
   ort: "Wien",
   land: "AT",
   ansprechpartner: { name: "Mara Beispiel", abteilung: "Einkauf" },
 };
+const siebenZeilen: Buyer = { ...sechsZeilen, adresszusatz: "c/o Musterhaus" };
+const mitUmbruch: Buyer = { ...siebenZeilen, name: "Nordwerk Gesellschaft für maritime Anlagen und Hafenlogistik Verwaltungs GmbH & Co. KG" };
 
-const rechnung = sampleDocument({ buyer });
 const belege = {
-  beleg: pdfData(rechnung),
-  mahnung: dunningPdfData({
-    level: 1,
-    date: "2026-10-16",
-    dueDate: "2026-10-26",
-    seller: rechnung.seller,
-    buyer,
-    invoice: { number: "2026-034", issueDate: "2026-09-02", dueDate: "2026-09-16" },
-    amounts: { open: 10_000, fee: 0, flatFee: 0, interest: 0, interestRate: 0, interestDays: 0, total: 10_000 },
-    intro: "Bitte zahlen.",
-    closing: "",
-  }),
+  beleg: (buyer: Buyer) => pdfData(sampleDocument({ buyer })),
+  mahnung: (buyer: Buyer) =>
+    dunningPdfData({
+      level: 1,
+      date: "2026-10-16",
+      dueDate: "2026-10-26",
+      seller: sampleSeller,
+      buyer,
+      invoice: { number: "2026-034", issueDate: "2026-09-02", dueDate: "2026-09-16" },
+      amounts: { open: 10_000, fee: 0, flatFee: 0, interest: 0, interestRate: 0, interestDays: 0, total: 10_000 },
+      intro: "Bitte zahlen.",
+      closing: "",
+    }),
 };
 
-describe.skipIf(!vorhanden)("Empfängerblock mit Abteilung bleibt im Anschriftfeld (#3958)", () => {
+describe.skipIf(!vorhanden)("Empfängerblock mit mehr als sechs Zeilen bleibt im Anschriftfeld (#3958)", () => {
   async function erwarteImFenster(vorlage: "beleg" | "mahnung", datei: string, letterhead: Parameters<typeof templateInputs>[1]) {
-    const data = templateInputs(belege[vorlage], letterhead);
-    const pdf = await client.renderPdf({ workspace: templates, main: join(templates, datei), data, files: [] }, "2026-10-16");
-    expect(unterkante(pdf, "ÖSTERREICH")).toBeLessThan(91);
+    const land = async (buyer: Buyer) => {
+      const data = templateInputs(belege[vorlage](buyer), letterhead);
+      return unterkante(await client.renderPdf({ workspace: templates, main: join(templates, datei), data, files: [] }, "2026-10-16"), "ÖSTERREICH");
+    };
+    const sechste = await land(sechsZeilen);
+    expect(sechste).toBeLessThan(91);
+    expect(await land(siebenZeilen)).toBeCloseTo(sechste, 1);
+    expect(await land(mitUmbruch)).toBeCloseTo(sechste, 1);
   }
 
   for (const vorlage of ["beleg", "mahnung"] as const) {
