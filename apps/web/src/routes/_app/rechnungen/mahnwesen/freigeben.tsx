@@ -33,7 +33,7 @@ function ErinnerungenPage() {
         </div>
       </div>
       <NoticeBanner notice={f.notice} />
-      {f.fortschritt && <FreigabeFortschritt stand={f.fortschritt} onAnhalten={f.anhalten} />}
+      {f.fortschritt && <FreigabeFortschritt stand={f.fortschritt} bleibt="Was schon gesendet ist, holt Anhalten nicht zurück." onAnhalten={f.anhalten} />}
       {!busy && !mailBereit && bereit.length + nichtGesendet.length > 0 && (
         <div id={OHNE_ZUGANG_ID} className="banner banner-warn">
           <span>
@@ -59,8 +59,8 @@ function ErinnerungenPage() {
             </p>
           ) : (
             <>
-              <ErinnerungenSenden erinnerungen={f.auswahl} frist={frist} gesperrt={!mailBereit} primaer onSenden={(e) => void f.onSenden(e)} />
-              <ErinnerungenTabelle erinnerungen={bereit} gewaehlt={new Set(f.auswahl.map((e) => e.id))} onAlle={f.alle} onUmschalten={f.umschalten} />
+              <ErinnerungenSenden erinnerungen={f.vorbereitet.auswahl} frist={frist} gesperrt={!mailBereit} primaer onSenden={(e) => void f.onSenden(e)} />
+              <ErinnerungenTabelle auswahl={f.vorbereitet} />
             </>
           )}
         </section>
@@ -68,13 +68,10 @@ function ErinnerungenPage() {
       {!busy && nichtGesendet.length > 0 && (
         <section className="card" aria-labelledby="erinnerungen-gescheitert">
           <h2 id="erinnerungen-gescheitert">Nicht gesendet ({nichtGesendet.length})</h2>
-          <FreigabeGruende zeilen={nichtGesendet.map(mitGrund)} />
-          <ErinnerungenSenden erinnerungen={nichtGesendet} gesperrt={!mailBereit} onSenden={(e) => void f.onSenden(e)}>
-            <p>
-              Der letzte Versuch ist gescheitert, die Gründe stehen an den Rechnungen. Es geht dieselbe Erinnerung mit ihrer ursprünglichen Frist hinaus, keine
-              zweite.
-            </p>
+          <ErinnerungenSenden erinnerungen={f.gescheitert.auswahl} gesperrt={!mailBereit} onSenden={(e) => void f.onSenden(e)}>
+            <p>Der letzte Versuch ist gescheitert. Es geht dieselbe Erinnerung mit ihrer ursprünglichen Frist hinaus, keine zweite.</p>
           </ErinnerungenSenden>
+          <ErinnerungenTabelle auswahl={f.gescheitert} />
         </section>
       )}
       {!busy && angehalten.length > 0 && (

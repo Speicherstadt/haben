@@ -166,11 +166,13 @@ Gesendet wird die erste Stufe mit den Texten und der E-Mail-Vorlage der Zahlungs
 Haben hält eine Erinnerung an und nennt den Grund, wenn
 
 - im Bankabgleich ein Eingang wartet, der zur Rechnung passen kann, oder irgendeiner vom Kunden, auch über einen anderen Betrag oder erst vorgemerkt,
-- die Umsätze des Kontos auf der Rechnung nur bis vor mehr als drei Tagen vollständig da sind oder das Konto nicht im Bankabgleich ist. Umsätze von Hand und gefilterte Exporte zählen nicht; nennt eine Datei keinen Zeitraum, zählt ihr letzter Umsatz,
+- das Konto auf der Rechnung nicht im Bankabgleich ist oder dort Umsätze fehlen: Vom Rechnungsdatum bis vor höchstens drei Tagen müssen sie ohne Lücke da sein. Umsätze von Hand und gefilterte Exporte zählen nicht; nennt eine Datei keinen Zeitraum, zählt ihr letzter Umsatz,
 - Haben die Rechnung nicht per E-Mail gesendet hat,
 - die Rechnung vom Mahnen [ausgenommen](#vom-mahnen-ausnehmen), abgetreten, als bereits bezahlt ausgestellt oder in fremder Währung ist oder per Lastschrift eingezogen wird.
 
-Beim Senden prüft Haben jede Rechnung noch einmal. Ist inzwischen eine Zahlung da oder haben sich Betrag oder Empfänger geändert, geht diese Erinnerung nicht hinaus. Je Rechnung gibt es höchstens eine, auch wenn du schon selbst gemahnt hast. Scheitert der Versand, steht sie mit dem Grund unter **Nicht gesendet**, und beim nächsten Versuch geht dieselbe hinaus. Ist ihre Frist bis dahin um, steht sie unter **Angehalten**, und du mahnst von Hand.
+Beim Senden prüft Haben jede Rechnung noch einmal. Ist inzwischen eine Zahlung da oder haben sich Betrag oder Empfänger geändert, geht diese Erinnerung nicht hinaus. Haben bereitet je Rechnung höchstens eine vor, und keine, wenn es schon eine Mahnung gibt, auch eine aus der bisherigen Buchhaltung.
+
+Scheitert der Versand, steht sie mit dem Grund unter **Nicht gesendet**, und beim nächsten Versuch geht dieselbe hinaus. Wurde der Versand unterbrochen, weiß Haben nicht, ob die E-Mail ankam: Diese wählst du selbst aus, nachdem du im Postfach nachgesehen hast. Ist der letzte Tag der Frist erreicht, steht sie unter **Angehalten**, und du mahnst von Hand.
 
 ### Vom Mahnen ausnehmen
 

@@ -1,6 +1,6 @@
 import { compactIban, germanDay, type MatchTransaction, suggestMatches, vomKundenGezahlt } from "@haben/core";
-import { GEFILTERTER_EXPORT } from "@haben/import";
-import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { GEFILTERTER_EXPORT, lueckenlosBis } from "@haben/import";
+import { and, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { bankAccountIncludedSql, bankOpenAmountSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { eingangZurRechnungOffen } from "./eingang-zur-rechnung.ts";
@@ -29,24 +29,38 @@ const importTag = sql`(${schema.bankImports.createdAt} at time zone 'Europe/Berl
 const ungefiltert = sql`${schema.bankImports.warnings}::text not like ${`%${GEFILTERTER_EXPORT}%`}`;
 
 /**
- * Bis zu welchem Tag Haben die Umsätze der Konten kennt, je IBAN. Von Hand eingetragene Umsätze zählen nicht, sie sagen nichts
- * über die übrigen. Ein Konto ohne Import, ein ausgeschlossenes und ein unbekanntes fehlen.
+ * Bis zu welchem Tag Haben alle Umsätze eines Kontos kennt, angefangen beim Tag der Rechnung: Fehlt dazwischen ein Auszug, kann
+ * die Zahlung darin stehen. Von Hand eingetragene Umsätze zählen nicht, sie sagen nichts über die übrigen. null für ein Konto
+ * ohne Import, ein ausgeschlossenes und ein unbekanntes.
  */
-async function umsaetzeBis(ibans: readonly string[]): Promise<Map<string, string>> {
-  const gesucht = [...new Set(ibans.map(compactIban))];
-  if (gesucht.length === 0) return new Map();
+async function umsaetzeBis(ibans: readonly string[]): Promise<(iban: string, seit: string) => string | null> {
   const { bankAccounts: a, bankImports: i } = schema;
   const rows = await db
     .select({
-      iban: sql<string>`${a.iban}`,
-      // least() übergeht null; ohne bekanntes Ende bliebe sonst der Tag des Imports
-      bis: sql<string | null>`(max(least(${vollstaendigBis}, ${importTag})) filter (where ${vollstaendigBis} is not null))::text`,
+      iban: a.iban,
+      von: i.periodFrom,
+      bis: sql<string>`least(${vollstaendigBis}, ${importTag})::text`,
+      anfang: i.openingBalance,
+      ende: i.closingBalance,
     })
     .from(a)
     .innerJoin(i, eq(i.bankAccountId, a.id))
-    .where(and(inArray(a.iban, gesucht), isNull(a.excludedAt), echterImport, ungefiltert, ne(i.format, FORMAT_VON_HAND)))
-    .groupBy(a.iban);
-  return new Map(rows.flatMap(({ iban, bis }) => (bis ? [[iban, bis] as const] : [])));
+    .where(
+      and(
+        inArray(a.iban, [...new Set(ibans.map(compactIban))]),
+        isNull(a.excludedAt),
+        echterImport,
+        ungefiltert,
+        ne(i.format, FORMAT_VON_HAND),
+        // least() übergeht null; ohne bekanntes Ende bliebe sonst der Tag des Imports
+        isNotNull(vollstaendigBis),
+      ),
+    );
+  return (iban, seit) =>
+    lueckenlosBis(
+      rows.filter((row) => row.iban === compactIban(iban)),
+      seit,
+    );
 }
 
 /** Eingänge mit offenem Teil auf Konten im Abgleich, nicht als privat gekennzeichnet; auch mit Dublettenverdacht */
@@ -76,6 +90,17 @@ async function vorgemerkteEingaenge(): Promise<MatchTransaction[]> {
   return rows.map((row) => ({ ...row, bookingDate: row.bookingDate ?? germanDay(row.createdAt) }));
 }
 
+/** Der heutige Name des Kunden je Rechnung: Nach einer Umbenennung zahlt er unter dem neuen, auf der Rechnung steht der alte */
+async function heutigeNamen(ids: readonly string[]): Promise<Map<string, string>> {
+  const { contacts: c, invoices: i } = schema;
+  const rows = await db
+    .select({ id: i.id, name: c.name })
+    .from(i)
+    .innerJoin(c, eq(c.id, i.contactId))
+    .where(inArray(i.id, [...ids]));
+  return new Map(rows.map(({ id, name }) => [id, name]));
+}
+
 type Rechnung = { id: string } & Parameters<typeof eingangZurRechnungOffen>[0];
 
 /**
@@ -90,10 +115,12 @@ async function wartendeEingaenge(rechnungen: readonly Rechnung[]): Promise<Reado
   const eingaenge = [...(await offeneEingaenge()), ...(await vorgemerkteEingaenge())];
   if (eingaenge.length === 0) return treffer;
   const ids = new Set(rechnungen.map((r) => r.id));
+  const heute = await heutigeNamen([...ids]);
   const posten = (await openItems()).filter((item) => item.type === "invoice" && ids.has(item.id));
   for (const eingang of eingaenge) {
     for (const { item } of suggestMatches(eingang, posten, posten.length)) treffer.add(item.id);
-    for (const item of posten) if (vomKundenGezahlt(eingang, item)) treffer.add(item.id);
+    for (const item of posten)
+      if ([item.partyName, heute.get(item.id) ?? ""].some((partyName) => vomKundenGezahlt(eingang, { ...item, partyName }))) treffer.add(item.id);
   }
   return treffer;
 }

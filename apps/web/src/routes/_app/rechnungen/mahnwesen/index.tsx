@@ -74,8 +74,13 @@ function DunningPage() {
         <Link to="/einstellungen" search={{ bereich: "firma" }} hash="company-dunning">
           Einstellungen
         </Link>{" "}
-        ein. Für Kunden, bei denen das eingeschaltet ist, bereitet Haben <Link to="/rechnungen/mahnwesen/freigeben">Zahlungserinnerungen zur Freigabe</Link>{" "}
-        vor.
+        ein.
+        {mahnwesen && (
+          <>
+            {" "}
+            Für Kunden, bei denen das eingeschaltet ist, bereitet Haben <Link to="/rechnungen/mahnwesen/freigeben">Zahlungserinnerungen zur Freigabe</Link> vor.
+          </>
+        )}
       </p>
     </>
   );

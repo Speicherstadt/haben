@@ -50,6 +50,21 @@ describe("Zahlungserinnerung vorbereiten (#4064)", () => {
     expect(vomKunden("")).toBe(false);
   });
 
+  it.each([
+    ["Grünwerk Möbel GmbH", "GRUENWERK MOEBEL GMBH"],
+    ["Groß & Söhne", "GROSS U. SOEHNE"],
+    ["Café René", "CAFE RENE"],
+    ["XY AG", "XY AG"],
+    ["Ö & Co. KG", "OE UND CO KG"],
+  ])("erkennt %s auch als „%s“", (partyName, counterpartyName) => {
+    expect(vomKundenGezahlt({ counterpartyName, counterpartyIban: null }, { partyName, partyIbans: [] })).toBe(true);
+  });
+
+  it("verwechselt Namen aus kurzen Wörtern nicht", () => {
+    const gezahlt = (counterpartyName: string) => vomKundenGezahlt({ counterpartyName, counterpartyIban: null }, { partyName: "XY AG", partyIbans: [] });
+    expect([gezahlt("AB AG"), gezahlt("AG"), gezahlt("")]).toEqual([false, false, false]);
+  });
+
   it("nimmt Umsätze bis vor drei Tagen als aktuell", () => {
     expect(hindernis({ umsaetzeBis: "2026-10-12" })).toBeNull();
   });

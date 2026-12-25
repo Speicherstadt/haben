@@ -7,7 +7,7 @@ export { GEFILTERTER_EXPORT } from "./ing.ts";
 export { readAmazonSettlementHead, type AmazonSettlementHead, type KursSuche } from "./amazon.ts";
 export { transactionHash, withDedupHashes } from "./dedup.ts";
 export { findDuplicateCandidates } from "./duplicate-candidates.ts";
-export { checkBalanceContinuity } from "./continuity.ts";
+export { checkBalanceContinuity, type Importzeitraum, lueckenlosBis } from "./continuity.ts";
 export {
   parseDatevBuchungsstapel,
   isDatevFile,

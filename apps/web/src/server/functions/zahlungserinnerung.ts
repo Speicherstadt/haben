@@ -19,12 +19,12 @@ export const getErinnerungen = createServerFn({ method: "GET" })
     return { ...listen, mailBereit: mail !== null, frist: dunning.deadlineDays, tage: dunning.reminderAfterDays ?? ERINNERUNG_TAGE_VORGABE };
   });
 
-/** Wie viele auf die Freigabe warten, für „Zu erledigen“ und das Mahnwesen */
+/** Wie viele warten, nicht hinausgingen und angehalten sind, für „Zu erledigen“ und das Mahnwesen */
 export const getErinnerungenAnzahl = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
-    const { bereit, nichtGesendet } = await zahlungserinnerungen(today(), mahnBankstand);
-    return bereit.length + nichtGesendet.length;
+    const { bereit, nichtGesendet, angehalten } = await zahlungserinnerungen(today(), mahnBankstand);
+    return { bereit: bereit.length, nichtGesendet: nichtGesendet.length, angehalten: angehalten.length };
   });
 
 /** Erstellt und sendet die gewählten; was sich seit dem Öffnen der Seite geändert hat, geht nicht hinaus */

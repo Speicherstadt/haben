@@ -1,8 +1,34 @@
-import { type Cents, formatEuro } from "@haben/core";
+import { addDays, type Cents, formatEuro } from "@haben/core";
 
 function germanDate(iso: string): string {
   const [y, m, d] = iso.split("-");
   return `${d}.${m}.${y}`;
+}
+
+/** Ein Import für `lueckenlosBis`; `von` ist null, wenn er keinen Zeitraum nennt, ein Saldo, wenn er ihn nicht nennt */
+export interface Importzeitraum {
+  von: string | null;
+  bis: string;
+  anfang: Cents | null;
+  ende: Cents | null;
+}
+
+/** Am Tag danach oder früher begonnen, oder dazwischen lagen nur Tage ohne Umsatz: Der Saldo blieb gleich */
+const schliesstAn = (davor: Importzeitraum, von: string, anfang: Cents | null) => von <= addDays(davor.bis, 1) || (anfang !== null && anfang === davor.ende);
+
+/**
+ * Bis zu welchem Tag die Umsätze ab `seit` ohne Lücke da sind (#4064): Vor der ersten Lücke ist Schluss, auch wenn spätere Tage
+ * da sind. null, wenn schon der Anfang fehlt. Ein Import ohne genannten Beginn gilt als anschließend, prüfen lässt er sich nicht.
+ */
+export function lueckenlosBis(importe: readonly Importzeitraum[], seit: string): string | null {
+  const folge = importe.toSorted((a, b) => (a.von ?? a.bis).localeCompare(b.von ?? b.bis));
+  // let: Jeder Import setzt den Stand fort, bis einer nicht mehr anschließt
+  let stand: Importzeitraum | null = null;
+  for (const i of folge) {
+    if (i.von !== null && i.von > seit && !(stand && schliesstAn(stand, i.von, i.anfang))) break;
+    if (!stand || i.bis >= stand.bis) stand = i;
+  }
+  return stand?.bis ?? null;
 }
 
 /** Saldenprüfung: Anfangssaldo des neuen Imports muss dem Endsaldo des vorigen entsprechen. */

@@ -214,7 +214,7 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 
 ## Zahlungserinnerungen am Kontakt
 
-`paymentReminders` schaltet ein, dass Haben zu überfälligen Rechnungen des Kunden [Zahlungserinnerungen vorbereitet](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen); ab Werk `false`. Freigegeben und gesendet werden sie nur in Haben, nicht über die API. `PATCH /kontakte/{id}` ohne das Feld lässt den Schalter stehen.
+`paymentReminders` schaltet ein, dass Haben zu überfälligen Rechnungen des Kunden [Zahlungserinnerungen vorbereitet](rechnungen-zahlung.md#zahlungserinnerungen-vorbereiten-lassen); ab Werk `false`. Vorbereitet und freigegeben werden sie nur in Haben, nicht über die API. `PATCH /kontakte/{id}` ohne das Feld lässt den Schalter stehen.
 
 ## Tags am Kontakt
 

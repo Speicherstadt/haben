@@ -1,7 +1,7 @@
 import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { type Erinnerung, erinnerungenText, summeText } from "../lib/erinnerungen.ts";
+import { bestaetigung, type Erinnerung, erinnerungenText, wartendText } from "../lib/erinnerungen.ts";
 import { formatDate } from "../lib/format.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
@@ -10,18 +10,16 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 /** Der Hinweis, warum sich nichts senden lässt; die gesperrten Knöpfe zeigen darauf */
 export const OHNE_ZUGANG_ID = "erinnerungen-ohne-zugang";
 
-/** Die vorbereiteten Erinnerungen mit Empfänger und offenem Betrag */
-export function ErinnerungenTabelle({
-  erinnerungen,
-  gewaehlt,
-  onAlle,
-  onUmschalten,
-}: {
-  erinnerungen: readonly Erinnerung[];
-  gewaehlt: ReadonlySet<string>;
-  onAlle: () => void;
-  onUmschalten: (id: string) => void;
-}) {
+interface Auswahl {
+  liste: readonly (Erinnerung & { grund?: string })[];
+  auswahl: readonly Erinnerung[];
+  alle: () => void;
+  umschalten: (id: string) => void;
+}
+
+/** Erinnerungen zur Auswahl mit Empfänger und offenem Betrag, nach einem gescheiterten Versand mit dem Grund darunter */
+export function ErinnerungenTabelle({ auswahl: { liste, auswahl, alle, umschalten } }: { auswahl: Auswahl }) {
+  const gewaehlt = new Set(auswahl.map((e) => e.id));
   return (
     <div className="table freigabe-tabelle">
       <div className="table-row head erinnerung-zeile">
@@ -29,25 +27,25 @@ export function ErinnerungenTabelle({
           type="checkbox"
           className="row-check"
           aria-label="Alle auswählen"
-          checked={gewaehlt.size === erinnerungen.length}
+          checked={gewaehlt.size === liste.length}
           ref={(el) => {
-            if (el) el.indeterminate = gewaehlt.size > 0 && gewaehlt.size < erinnerungen.length;
+            if (el) el.indeterminate = gewaehlt.size > 0 && gewaehlt.size < liste.length;
           }}
-          onChange={onAlle}
+          onChange={alle}
         />
         <div>Rechnung</div>
         <div>Empfänger</div>
         <div>Fällig</div>
         <div className="num">Offen</div>
       </div>
-      {erinnerungen.map((e) => (
+      {liste.map((e) => (
         <div key={e.id} className="table-row erinnerung-zeile">
           <input
             type="checkbox"
             className="row-check"
             aria-label={`${e.customer}, ${e.number} auswählen`}
             checked={gewaehlt.has(e.id)}
-            onChange={() => onUmschalten(e.id)}
+            onChange={() => umschalten(e.id)}
           />
           <div>
             <Link to="/rechnungen/$id" params={{ id: e.id }}>
@@ -63,13 +61,12 @@ export function ErinnerungenTabelle({
             {formatDate(e.dueDate)}
           </div>
           <div className="num">{formatEuro(e.open)}</div>
+          {e.grund && <div className="small erinnerung-grund">{e.grund}</div>}
         </div>
       ))}
     </div>
   );
 }
-
-const fristText = (tage: number | undefined) => (tage === undefined ? "" : ` und mit einer Zahlungsfrist von ${tage} ${tage === 1 ? "Tag" : "Tagen"}`);
 
 /** Knopf zum Senden mit Rückfrage; `children` nennt, was an diesen Erinnerungen besonders ist */
 export function ErinnerungenSenden({
@@ -81,7 +78,7 @@ export function ErinnerungenSenden({
   children,
 }: {
   erinnerungen: readonly Erinnerung[];
-  /** Zahlungsfrist in Tagen aus den Einstellungen; ohne, wenn die schon erstellte Erinnerung mit ihrer Frist hinausgeht */
+  /** Zahlungsfrist in Tagen aus den Einstellungen; ohne geht die schon erstellte Erinnerung mit ihrer Frist erneut hinaus */
   frist?: number;
   /** Ohne E-Mail-Zugang */
   gesperrt: boolean;
@@ -90,7 +87,8 @@ export function ErinnerungenSenden({
   children?: ReactNode;
 }) {
   const [frage, setFrage] = useState(false);
-  const text = erinnerungenText(erinnerungen.length);
+  const text = `${erinnerungenText(erinnerungen.length)} ${frist === undefined ? "erneut senden" : "senden"}`;
+  const eine = erinnerungen.length === 1;
   return (
     <>
       <div className="actions">
@@ -101,22 +99,22 @@ export function ErinnerungenSenden({
           aria-describedby={gesperrt ? OHNE_ZUGANG_ID : undefined}
           onClick={() => setFrage(true)}
         >
-          {erinnerungen.length === 0 ? "Zahlungserinnerungen senden" : `${text} senden`}
+          {erinnerungen.length === 0 ? "Zahlungserinnerungen senden" : text}
         </button>
         {erinnerungen.length === 0 && <span className="small muted">Keine ausgewählt</span>}
       </div>
       <ConfirmDialog
         open={frage}
-        title={`${text} senden?`}
+        title={`${text}?`}
         confirmLabel="Senden"
-        facts={[{ label: "Offener Betrag", value: summeText(erinnerungen), strong: true }]}
+        facts={bestaetigung(erinnerungen, frist)}
         onConfirm={() => onSenden(erinnerungen)}
         onClose={() => setFrage(false)}
       >
         {children}
         <p>
-          Jede geht als PDF mit der Vorlage der Zahlungserinnerung an die genannte Adresse, ohne Gebühr und Zinsen{fristText(frist)}. Haben prüft jede Rechnung
-          unmittelbar davor noch einmal.
+          {eine ? "Sie geht" : "Jede geht"} als PDF mit der Vorlage der Zahlungserinnerung an {eine ? "diese Adresse" : "die Adresse aus der Liste"}, ohne
+          Gebühr und Zinsen. Haben prüft {eine ? "die" : "jede"} Rechnung unmittelbar davor noch einmal.
         </p>
         <p>Eine gesendete E-Mail lässt sich nicht zurückholen.</p>
       </ConfirmDialog>
@@ -124,13 +122,14 @@ export function ErinnerungenSenden({
   );
 }
 
-/** Im Mahnwesen: der Weg zur Freigabe, als Hinweis, sobald Erinnerungen warten */
-export function ErinnerungenHinweis({ anzahl }: { anzahl: number }) {
-  if (anzahl === 0) return null;
+/** Im Mahnwesen: der Weg zur Freigabe, sobald etwas ansteht */
+export function ErinnerungenHinweis({ anzahl }: { anzahl: Parameters<typeof wartendText>[0] }) {
+  const text = wartendText(anzahl);
+  if (!text) return null;
   return (
-    <div className="banner banner-info">
+    <div className={`banner ${anzahl.nichtGesendet > 0 ? "banner-warn" : "banner-info"}`}>
       <span>
-        {erinnerungenText(anzahl)} {anzahl === 1 ? "wartet" : "warten"} auf deine Freigabe. <Link to="/rechnungen/mahnwesen/freigeben">Ansehen und senden</Link>
+        {text} <Link to="/rechnungen/mahnwesen/freigeben">Ansehen</Link>
       </span>
     </div>
   );

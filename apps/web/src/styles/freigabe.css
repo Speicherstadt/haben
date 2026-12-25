@@ -69,6 +69,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Der Grund steht unter der Zeile, neben dem Kästchen */
+.erinnerung-grund {
+  grid-column: 2 / -1;
+}
 .erinnerung-faellig {
   display: none;
 }

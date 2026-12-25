@@ -1,5 +1,5 @@
 import { formatEuro } from "@haben/core";
-import type { getErinnerungen, runErinnerungen } from "../server/functions/zahlungserinnerung.ts";
+import type { getErinnerungen, getErinnerungenAnzahl, runErinnerungen } from "../server/functions/zahlungserinnerung.ts";
 import { abschlussText, FREIGEBEN_JE_AUFRUF } from "./freigabe.ts";
 import { arbeiteInPaketen, type Steuerung } from "./freigabe-ablauf.ts";
 
@@ -13,12 +13,38 @@ export type FreigabeAufruf = (auswahl: Pick<Erinnerung, "id" | "open" | "empfaen
 /** „Eine Zahlungserinnerung“, „3 Zahlungserinnerungen“ */
 export const erinnerungenText = (n: number) => (n === 1 ? "Eine Zahlungserinnerung" : `${n} Zahlungserinnerungen`);
 
-export const summeText = (auswahl: readonly Pick<Erinnerung, "open">[]) => formatEuro(auswahl.reduce((summe, e) => summe + e.open, 0));
+/** Was die Rückfrage vor dem Senden nennt (DESIGN.md › Folgenreiche Aktionen); ohne `frist` geht dieselbe Erinnerung noch einmal hinaus */
+export function bestaetigung(auswahl: readonly Erinnerung[], frist?: number): { label: string; value: string; strong?: boolean }[] {
+  const [eine] = auswahl;
+  const einzeln =
+    auswahl.length === 1 && eine
+      ? [
+          { label: "Rechnung", value: eine.number },
+          { label: "Kunde", value: eine.customer },
+          { label: "Empfänger", value: eine.empfaenger },
+        ]
+      : [];
+  return [
+    ...einzeln,
+    ...(frist === undefined ? [] : [{ label: "Zahlungsfrist", value: `${frist} ${frist === 1 ? "Tag" : "Tage"}` }]),
+    { label: "Offener Betrag", value: formatEuro(auswahl.reduce((summe, e) => summe + e.open, 0)), strong: true },
+  ];
+}
+
+/** Hinweis im Mahnwesen; null, wenn nichts ansteht. Angehaltene gehören dazu: Sonst merkt niemand, dass etwas fehlt */
+export function wartendText({ bereit, nichtGesendet, angehalten }: Awaited<ReturnType<typeof getErinnerungenAnzahl>>): string | null {
+  const teile = [
+    bereit > 0 && `${bereit} ${bereit === 1 ? "wartet" : "warten"} auf deine Freigabe`,
+    nichtGesendet > 0 && `${nichtGesendet} nicht gesendet`,
+    angehalten > 0 && `${angehalten} angehalten`,
+  ].filter(Boolean);
+  return teile.length > 0 ? `Zahlungserinnerungen: ${teile.join(", ")}.` : null;
+}
 
 /** Warum die Erinnerung nicht hinausging; null, wenn sie gesendet ist */
 const grund = (e: Ergebnis) => e.fehler ?? (e.versand?.status === "fehlgeschlagen" ? e.versand.fehler : null);
 
-/** Gibt die Auswahl in Paketen frei; `nichtFreigegeben` hat ihren Grund nur hier, gescheiterte E-Mails stehen danach in „Nicht gesendet“ */
+/** Gibt die Auswahl in Paketen frei; `nichtFreigegeben` nennt zu allem, was nicht hinausging, den Grund */
 export async function erinnerungenFreigeben(auswahl: readonly Erinnerung[], aufruf: FreigabeAufruf, steuerung: Steuerung) {
   const namen = new Map(auswahl.map((e) => [e.id, e]));
   const { fertig, ...ende } = await arbeiteInPaketen(
@@ -33,7 +59,8 @@ export async function erinnerungenFreigeben(auswahl: readonly Erinnerung[], aufr
   return {
     nichtFreigegeben: fertig.flatMap((e) => {
       const erinnerung = namen.get(e.id);
-      return e.fehler && erinnerung ? [{ id: e.id, kunde: erinnerung.customer, zeile: erinnerung.number, grund: e.fehler }] : [];
+      const warum = grund(e);
+      return warum && erinnerung ? [{ id: e.id, kunde: erinnerung.customer, zeile: erinnerung.number, grund: warum }] : [];
     }),
     meldung: abschlussText(text.filter(Boolean).join(" "), ende),
     gelungen: !ende.fehler && offen === 0,

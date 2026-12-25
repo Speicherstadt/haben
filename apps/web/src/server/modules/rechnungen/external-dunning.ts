@@ -114,21 +114,27 @@ async function schonGesendet(dunningId: string): Promise<boolean> {
   return Boolean(sent);
 }
 
-async function sendUnlessSent(actor: string, dunningId: string, today: string, to?: string): Promise<Versand> {
+interface VersandWege {
+  /** Statt der Adresse des Kunden für Mahnungen */
+  to?: string;
+  /** Was unmittelbar vor dem Senden noch dagegen spricht; auf Versandplatz und Sperre wartet ein Aufruf womöglich länger */
+  hindernis?: () => Promise<string | null>;
+}
+
+async function sendUnlessSent(actor: string, dunningId: string, today: string, { to, hindernis }: VersandWege): Promise<Versand> {
   if (await schonGesendet(dunningId)) return { status: "schon_gesendet" };
+  const grund = await hindernis?.();
+  if (grund) return { status: "fehlgeschlagen", fehler: grund };
   const draft = await dunningMailDraft(dunningId);
   const mail = { to: to ?? draft.to, subject: draft.subject, body: draft.body, copyToMe: false, ansprechpartnerCopy: false };
   const result = await sendDunningMail(actor, dunningId, mail, today);
   return result.ok ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: result.error ?? "unbekannter Fehler" };
 }
 
-/**
- * Mail mit der Vorlage der Stufe, höchstens eine erfolgreiche je Mahnung, wie beim Festschreiben (external-finalize.ts); ohne
- * `to` an die Adresse des Kunden für Mahnungen
- */
-export async function sendOnce(actor: string, dunningId: string, today: string, to?: string): Promise<Versand> {
+/** Mail mit der Vorlage der Stufe, höchstens eine erfolgreiche je Mahnung, wie beim Festschreiben (external-finalize.ts) */
+export async function sendOnce(actor: string, dunningId: string, today: string, wege: VersandWege = {}): Promise<Versand> {
   try {
-    return await mitVersandsperre(`haben.mahnung-versand.${dunningId}`, () => sendUnlessSent(actor, dunningId, today, to));
+    return await mitVersandsperre(`haben.mahnung-versand.${dunningId}`, () => sendUnlessSent(actor, dunningId, today, wege));
   } catch (error) {
     return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand einer Mahnung mit der Vorlage", error) };
   }

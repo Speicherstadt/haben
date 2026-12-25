@@ -14,15 +14,15 @@ import { mahnTexte } from "./mahnung-texte.ts";
  * Zahlungserinnerung bekommen könnten, gespeichert wird dabei nichts. Erst die Freigabe erstellt die Mahnung der ersten Stufe,
  * ohne Gebühr, Pauschale und Zinsen, und sendet sie an die Adresse, an die Haben die Rechnung geschickt hat.
  *
- * Was dagegen spricht (erinnerungHindernis in @haben/core), prüft die Freigabe an frischen Daten noch einmal: Zwischen dem Öffnen der
- * Seite und dem Klick kann die Zahlung eingegangen sein. Je Rechnung entsteht höchstens eine Mahnung (createOnce). Scheitert
+ * Was dagegen spricht (erinnerungHindernis in @haben/core), prüft die Freigabe an frischen Daten noch einmal, vor dem Erstellen und
+ * unmittelbar vor dem Senden: Seit dem Öffnen der Seite kann die Zahlung eingegangen sein. Je Rechnung entsteht höchstens eine Mahnung (createOnce). Scheitert
  * ihr Versand, geht beim nächsten Mal dieselbe hinaus.
  */
 
 /** Was der Bankabgleich dazu weiß. Kommt aus dem Modul bank, das hier nicht importiert werden darf (mahn-bankstand.ts) */
 export interface MahnBankstand {
-  /** Bis zu welchem Tag Haben die Umsätze kennt, je IBAN ohne Leerzeichen; unbekannte Konten fehlen */
-  umsaetzeBis: (ibans: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+  /** Bis zu welchem Tag Haben alle Umsätze eines dieser Konten ab einem Tag kennt; null, wenn schon der Anfang fehlt */
+  umsaetzeBis: (ibans: readonly string[]) => Promise<(iban: string, seit: string) => string | null>;
   /** Rechnungen, zu denen ein nicht zugeordneter Eingang passen kann */
   wartendeEingaenge: (rechnungen: readonly (ZuMahnendeRechnung & { id: string })[]) => Promise<ReadonlySet<string>>;
 }
@@ -38,6 +38,8 @@ export interface Erinnerung {
 
 /** `empfaenger` leer: Haben hat die Rechnung nie erfolgreich gesendet */
 type ErinnerungMitGrund = Erinnerung & { grund: string };
+/** `unterbrochen`: Ob die E-Mail hinausging, weiß Haben nicht */
+type GescheiterteErinnerung = ErinnerungMitGrund & { unterbrochen: boolean };
 
 interface Stand extends Erinnerung {
   /** Was gegen die Erinnerung spricht, sonst null */
@@ -55,6 +57,7 @@ async function rechnungenMitSchalter(today: string, ids?: readonly string[]) {
       id: i.id,
       currency: i.currency,
       paymentMethod: i.paymentMethod,
+      issueDate: i.issueDate,
       iban: sql<string>`replace(coalesce(${i.seller} ->> 'iban', ''), ' ', '')`,
       empfaenger: sql<string | null>`(select ${m.recipient} from ${m} where ${m.invoiceId} = ${i.id} and ${m.kind} = 'rechnung' and ${m.ok}
         order by ${m.createdAt} desc limit 1)`,
@@ -80,8 +83,10 @@ async function versandStand(dunningIds: readonly string[]): Promise<Map<string, 
   return stand;
 }
 
-const BETRAG_GEAENDERT = "Der offene Betrag ist nicht mehr der in der Erinnerung. Mahne die Rechnung von Hand.";
-const FRIST_UM = "Die Erinnerung ging nie hinaus, und ihre Frist ist um. Mahne die Rechnung von Hand.";
+// Die nächste Stufe von Hand beruft sich im Text der Vorlage auf die Zahlungserinnerung (dunningTexts)
+const VON_HAND = "Mahne die Rechnung von Hand und nimm aus dem Text den Verweis auf die Zahlungserinnerung heraus.";
+const BETRAG_GEAENDERT = `Die Erinnerung ging nie hinaus, und der offene Betrag ist ein anderer. ${VON_HAND}`;
+const FRIST_UM = `Die Erinnerung ging nie hinaus, und ihre Frist ist um. ${VON_HAND}`;
 const UNTERBROCHEN = "Der Versand wurde unterbrochen. Sieh im Postfach unter „Gesendet“ nach, bevor du erneut sendest.";
 
 /** Warum eine schon freigegebene Erinnerung nicht mehr hinausgeht; am letzten Tag ihrer Frist käme sie zu spät */
@@ -105,15 +110,15 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
     // Eine freigegebene, die nie hinausging, bleibt sichtbar, bis die nächste Stufe erstellt ist
     return lastDunning?.prepared === true && versand.get(lastDunning.id) !== null;
   });
-  const kontostand = await bank.umsaetzeBis(offen.map((r) => mitSchalter.get(r.id)!.iban).filter(Boolean));
+  const umsaetzeBis = await bank.umsaetzeBis(offen.map((r) => mitSchalter.get(r.id)!.iban).filter(Boolean));
   const geprueft = offen.map((r) => {
-    const { iban, ...fakten } = mitSchalter.get(r.id)!;
+    const { iban, issueDate, ...fakten } = mitSchalter.get(r.id)!;
     const alle = {
       ...fakten,
       documentType: r.documentType,
       abgetreten: r.abgetreten,
       gesperrtBis: r.hold?.until ?? null,
-      umsaetzeBis: kontostand.get(iban) ?? null,
+      umsaetzeBis: iban ? umsaetzeBis(iban, issueDate) : null,
     };
     return { rechnung: r, fakten: alle, hindernis: ueberholt(r, today) ?? erinnerungHindernis({ ...alle, eingangWartet: false }, today) };
   });
@@ -138,13 +143,13 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
 export async function zahlungserinnerungen(
   today: string,
   bank: MahnBankstand,
-): Promise<{ bereit: Erinnerung[]; angehalten: ErinnerungMitGrund[]; nichtGesendet: ErinnerungMitGrund[] }> {
+): Promise<{ bereit: Erinnerung[]; angehalten: ErinnerungMitGrund[]; nichtGesendet: GescheiterteErinnerung[] }> {
   const alle = await staende(today, bank);
   const zeile = ({ hindernis: _, dunning: __, fehler: ___, ...erinnerung }: Stand): Erinnerung => erinnerung;
   return {
     bereit: alle.filter((s) => !s.hindernis && !s.dunning).map(zeile),
     angehalten: alle.flatMap((s) => (s.hindernis ? [{ ...zeile(s), grund: s.hindernis }] : [])),
-    nichtGesendet: alle.flatMap((s) => (!s.hindernis && s.dunning ? [{ ...zeile(s), grund: s.fehler! }] : [])),
+    nichtGesendet: alle.flatMap((s) => (!s.hindernis && s.dunning ? [{ ...zeile(s), grund: s.fehler!, unterbrochen: s.fehler === UNTERBROCHEN }] : [])),
   };
 }
 
@@ -164,15 +169,23 @@ async function erstelle(actor: string, { id: invoiceId, open }: Stand, today: st
   return erstellt.prepared ? erstellt : null;
 }
 
+/** Warum die gezeigte Erinnerung nach dem heutigen Stand nicht hinausgeht, sonst null */
+function sprichtDagegen(stand: Stand | undefined, gezeigt: FreizugebendeErinnerung): string | null {
+  if (!stand) return NICHT_MEHR_DRAN;
+  if (stand.hindernis) return stand.hindernis;
+  return stand.open !== gezeigt.open || stand.empfaenger !== gezeigt.empfaenger ? GEAENDERT : null;
+}
+
 async function gibFrei(actor: string, gezeigt: FreizugebendeErinnerung, today: string, bank: MahnBankstand): Promise<Freigabe> {
-  const [stand] = await staende(today, bank, [gezeigt.id]);
+  const lies = async () => (await staende(today, bank, [gezeigt.id]))[0];
+  const stand = await lies();
   const abgelehnt = (fehler: string): Freigabe => ({ id: gezeigt.id, nummer: stand?.number ?? null, fehler, versand: null });
-  if (!stand) return abgelehnt(NICHT_MEHR_DRAN);
-  if (stand.hindernis) return abgelehnt(stand.hindernis);
-  if (stand.open !== gezeigt.open || stand.empfaenger !== gezeigt.empfaenger) return abgelehnt(GEAENDERT);
+  const grund = sprichtDagegen(stand, gezeigt);
+  if (!stand || grund) return abgelehnt(grund ?? NICHT_MEHR_DRAN);
   const dunning = stand.dunning ?? (await erstelle(actor, stand, today));
   if (!dunning) return abgelehnt(NICHT_MEHR_DRAN);
-  return { id: stand.id, nummer: stand.number, fehler: null, versand: await sendOnce(actor, dunning.id, today, stand.empfaenger) };
+  const wege = { to: stand.empfaenger, hindernis: async () => sprichtDagegen(await lies(), gezeigt) };
+  return { id: stand.id, nummer: stand.number, fehler: null, versand: await sendOnce(actor, dunning.id, today, wege) };
 }
 
 /** Erstellt und sendet die gewählten Erinnerungen nacheinander; eine schon erstellte, deren Versand scheiterte, geht erneut hinaus */

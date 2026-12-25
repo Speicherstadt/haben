@@ -1,4 +1,13 @@
-import { abziehbarerAnteil, compactIban, formatDecimal, formatHundredths, ibanProblem, isKapitalgesellschaft, type Rechtsform } from "@haben/core";
+import {
+  abziehbarerAnteil,
+  compactIban,
+  ERINNERUNG_TAGE_VORGABE,
+  formatDecimal,
+  formatHundredths,
+  ibanProblem,
+  isKapitalgesellschaft,
+  type Rechtsform,
+} from "@haben/core";
 import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -46,6 +55,10 @@ export function CompanyForm() {
   const [baseRate, setBaseRate] = useState(company.dunning.baseRate === null ? "" : formatHundredths(company.dunning.baseRate));
   const fee = (level: "1" | "2" | "3") => (company.dunning.fees[level] ? formatDecimal(company.dunning.fees[level]) : "");
   const [fees, setFees] = useState({ "1": fee("1"), "2": fee("2"), "3": fee("3") });
+  const [fristen, setFristen] = useState(() => ({
+    deadlineDays: String(company.dunning.deadlineDays),
+    reminderAfterDays: String(company.dunning.reminderAfterDays ?? ERINNERUNG_TAGE_VORGABE),
+  }));
   const [email, setEmail] = useState(company.email);
   // IBAN hier, weil die Prüfung beim Speichern sie braucht und das Feld sie formatiert; Steuernummer und USt-IdNr. in useSteuerangaben
   const [iban, setIban] = useState(ibanAnzeige(company.iban));
@@ -58,7 +71,7 @@ export function CompanyForm() {
     ...steuer.fehler,
     email: emailFehler(email),
     iban: ibanFehler(company.iban, iban),
-    ...dunningErrors(baseRate, fees),
+    ...dunningErrors(baseRate, fees, fristen),
     ...privatanteilFehler(privatanteile, gesellschaft),
     ...postanschriftFehler(postanschrift),
     ...regel.fehler,
@@ -129,7 +142,17 @@ export function CompanyForm() {
         />
       )}
 
-      <Mahnwesen company={company} baseRate={baseRate} onBaseRate={setBaseRate} fees={fees} onFees={setFees} error={error} {...abschnitt("company-dunning")} />
+      <Mahnwesen
+        company={company}
+        baseRate={baseRate}
+        onBaseRate={setBaseRate}
+        fees={fees}
+        onFees={setFees}
+        fristen={fristen}
+        onFristen={setFristen}
+        error={error}
+        {...abschnitt("company-dunning")}
+      />
 
       <NoticeBanner notice={notice} />
       <div className="actions form-footer">
