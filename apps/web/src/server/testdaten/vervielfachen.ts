@@ -3,8 +3,9 @@ import type postgres from "postgres";
 /*
  * Vervielfacht die Testdaten aus anlegen.ts zu einem großen Bestand, für den Lasttest (lasttest.ts): `rechnungen` bezahlte
  * Rechnungen, ebenso viele bezahlte Belege, viermal so viele Umsätze, dazu je Vorlage OFFEN offene. Kopiert die Zeilen in der
- * Datenbank ohne Trigger und Fremdschlüssel; über die Module dauerte es wegen der PDFs zu lange. Den Kopien fehlen deshalb
- * Siegel und Änderungsprotokoll: nur für eine Datenbank, die danach gelöscht wird.
+ * Datenbank ohne Trigger und Fremdschlüssel; über die Module dauerte es wegen der PDFs zu lange. Nur neue Zuordnungen
+ * laufen über den Schreiber der App. Den Kopien fehlen deshalb Siegel und Änderungsprotokoll: nur für eine Datenbank, die danach
+ * gelöscht wird.
  */
 
 /** So viele Kopien je Vorlage bleiben offen: unbezahlte Rechnungen, ungeprüfte Belege, Umsätze ohne Zuordnung */
@@ -93,20 +94,30 @@ const TABELLEN: readonly Tabelle[] = [
   },
 ];
 
-/** Ordnet die Umsätze ab der Kopie OFFEN zu: der Zahlung ihren Beleg, den übrigen „Privat“ */
-const ZUORDNEN = `
-  insert into allocations (id, transaction_id, kind, document_id, amount)
-  select gen_random_uuid(), t.id, case when d.id is null then 'privat' else 'document' end::allocation_kind, md5(d.id::text || ':' || n)::uuid, t.amount
+/** Die Umsätze ab der Kopie OFFEN mit ihrem Ziel: der Zahlung ihr Beleg, den übrigen „Privat“ */
+const ZUZUORDNEN = `
+  select t.id as "transactionId", case when d.id is null then 'privat' else 'document' end as kind, md5(d.id::text || ':' || n)::uuid as "documentId", t.amount::int as amount
   from vorlage_umsaetze v
   cross join generate_series(${OFFEN + 1}, $m) n
   join bank_transactions t on t.id = ${kopie("id")}
   left join documents d on d.id = v.beleg`;
+type Zuordnung = { transactionId: string; kind: "privat" | "document"; documentId: string | null; amount: number };
+
+/** Schreibt neue Zuordnungen wie die App über den gemeinsamen Schreiber der Zahlungen (settlement-store.ts) */
+async function zuordnen(zuordnungen: readonly Zuordnung[]) {
+  // Erst hier laden: db/index.ts öffnet beim Import den Pool
+  const { withActor } = await import("../db/actor.ts");
+  const { insertAllocation } = await import("../modules/bank/index.ts");
+  await withActor("Lasttest", async (tx) => {
+    for (const zuordnung of zuordnungen) await insertAllocation(tx, zuordnung);
+  });
+}
 
 /** Legt die Kopien an und gibt je Tabelle ihre Zahl zurück */
 export async function vervielfachen(sql: postgres.Sql, rechnungen: number): Promise<Record<string, number>> {
   // Je `rechnungen` Umsätze zahlen Rechnungen und Belege, der Rest der vierfachen Zahl ist privat
   const grenzen = (text: string) => text.replaceAll("$n", String(rechnungen)).replaceAll("$m", String(rechnungen * 2));
-  const kopien = await sql.begin(async (tx) => {
+  const { kopien, zuordnungen } = await sql.begin(async (tx) => {
     await tx`set local session_replication_role = replica`;
     await tx.unsafe(`create temporary table vorlage_umsaetze on commit drop as
       select v.id, (select d.id from documents d where d.status = 'gebucht' and d.gross = -v.amount limit 1) as beleg
@@ -123,9 +134,9 @@ export async function vervielfachen(sql: postgres.Sql, rechnungen: number): Prom
       );
       kopiert.push([name, count]);
     }
-    await tx.unsafe(grenzen(ZUORDNEN));
-    return Object.fromEntries(kopiert);
+    return { kopien: Object.fromEntries(kopiert), zuordnungen: await tx.unsafe<Zuordnung[]>(grenzen(ZUZUORDNEN)) };
   });
+  await zuordnen(zuordnungen);
   // Ohne frische Statistik plante PostgreSQL noch für die wenigen Zeilen der Vorlage
   await sql`analyze`;
   return kopien;
