@@ -85,8 +85,9 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Notizen an Kontakten (Postgres)", ()
     expect(run.progress.failed).toEqual([]);
     expect(run.progress.contactNotes).toBe(2);
     expect(await stored()).toEqual(["Nordwerk GmbH: Kunde seit der Messe", "Rheinpixel: Zahlt per Lastschrift"]);
-    const [note] = await sql`select created_at, created_by, updated_at, source, external_id from contact_notes where external_id = '301'`;
-    expect(note).toEqual({ created_at: new Date("2025-03-14T08:12:01Z"), created_by: actor, updated_at: null, source: "sevdesk", external_id: "301" });
+    const [note] =
+      await sql`select extract(epoch from created_at)::int as created_at, created_by, updated_at, source, external_id from contact_notes where external_id = '301'`;
+    expect(note).toEqual({ created_at: Date.parse("2025-03-14T08:12:01Z") / 1000, created_by: actor, updated_at: null, source: "sevdesk", external_id: "301" });
   });
 
   it("legt beim nächsten Abruf nichts doppelt an, bringt Neues und holt Gelöschtes nicht zurück", async () => {

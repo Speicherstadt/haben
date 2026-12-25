@@ -9,7 +9,18 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
 
   const sampleResult = {
     contacts: {
-      hits: [{ id: "c1", name: "Bergblick Software GmbH", kundennummer: "10001", lieferantennummer: "", ort: "München", isCustomer: true, isSupplier: false }],
+      hits: [
+        {
+          id: "c1",
+          name: "Bergblick Software GmbH",
+          kundennummer: "10001",
+          lieferantennummer: "",
+          ort: "München",
+          isCustomer: true,
+          isSupplier: false,
+          fundstelle: null,
+        },
+      ],
       more: false,
     },
     invoices: {

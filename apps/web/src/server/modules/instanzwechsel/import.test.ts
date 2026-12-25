@@ -1260,15 +1260,16 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const zip = await exportierenUndNeu();
     await instanzwechsel.importSettings(actor, zip, HEUTE);
     expect(
-      await sql`select contact_id, text, created_by, created_at, updated_by, updated_at, source, external_id from contact_notes order by created_at`,
+      await sql`select contact_id, text, created_by, extract(epoch from created_at)::int as created_at, updated_by,
+      extract(epoch from updated_at)::int as updated_at, source, external_id from contact_notes order by 4`,
     ).toEqual([
       {
-        ...{ contact_id: KUNDE, text: "Zahlt per Lastschrift", created_by: actor, created_at: new Date("2025-03-14T08:12:01Z") },
+        ...{ contact_id: KUNDE, text: "Zahlt per Lastschrift", created_by: actor, created_at: Date.parse("2025-03-14T08:12:01Z") / 1000 },
         ...{ updated_by: null, updated_at: null, source: "sevdesk", external_id: "301" },
       },
       {
-        ...{ contact_id: KUNDE, text: "Rahmenvertrag bis 2028", created_by: actor, created_at: new Date("2026-05-01T08:00:00Z") },
-        ...{ updated_by: actor, updated_at: new Date("2026-06-01T08:00:00Z"), source: null, external_id: null },
+        ...{ contact_id: KUNDE, text: "Rahmenvertrag bis 2028", created_by: actor, created_at: Date.parse("2026-05-01T08:00:00Z") / 1000 },
+        ...{ updated_by: actor, updated_at: Date.parse("2026-06-01T08:00:00Z") / 1000, source: null, external_id: null },
       },
     ]);
 

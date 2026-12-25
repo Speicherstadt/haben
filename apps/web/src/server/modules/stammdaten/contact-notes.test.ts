@@ -132,6 +132,15 @@ describe.skipIf(!testDatabaseUrl)("Notizen am Kontakt (Postgres, #2378)", () => 
     expect((await suche.searchContacts("umgezogen")).hits).toEqual([]);
   });
 
+  it("verdrängt keinen Kontakt, der selbst so heißt: Treffer nur über eine Notiz stehen hinten", async () => {
+    const rows = await sql`insert into contacts (name) select 'Anlieger ' || i from generate_series(1, 6) i returning id`;
+    for (const row of rows) await notes.createContactNote(lena, row.id as string, "Kennt Rheinpixel von der Messe");
+    const { hits, more } = await suche.searchContacts("Rheinpixel");
+    expect(hits.map((hit) => hit.name)).toEqual(["Rheinpixel GmbH", "Anlieger 1", "Anlieger 2", "Anlieger 3", "Anlieger 4"]);
+    expect(hits.map((hit) => hit.fundstelle === null)).toEqual([true, false, false, false, false]);
+    expect(more).toBe(true);
+  });
+
   it("schützt die Tabelle gegen TRUNCATE", async () => {
     await expect(sql`truncate contact_notes`).rejects.toThrow();
   });

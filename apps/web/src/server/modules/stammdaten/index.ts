@@ -276,6 +276,16 @@ export {
   type ContactPersonInput,
 } from "./contact-persons.ts";
 export {
+  contactNoteTextSchema,
+  createContactNote,
+  deleteContactNote,
+  importLegacyContactNotes,
+  listContactNotes,
+  updateContactNote,
+  type ContactNote,
+  type LegacyContactNote,
+} from "./contact-notes.ts";
+export {
   deliveryAddressSchema,
   lieferanschriftenSchema,
   setLieferanschriften,
@@ -310,6 +320,7 @@ export {
   einrichtungUebernehmen,
   firmaErgaenzen,
   kontakteUebernehmen,
+  notizenUebernehmen,
   textbausteineUebernehmen,
   alteStandardEinleitungen,
 } from "./uebernahme.ts";
