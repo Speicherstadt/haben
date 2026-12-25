@@ -3648,6 +3648,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.recurring_invoice_attachments",
+      "name": "recurring_invoice_attachments_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER recurring_invoice_attachments_audit AFTER INSERT OR DELETE OR UPDATE ON public.recurring_invoice_attachments FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.recurring_invoice_attachments",
+      "name": "recurring_invoice_attachments_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER recurring_invoice_attachments_no_truncate BEFORE TRUNCATE ON public.recurring_invoice_attachments FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.recurring_invoices",
       "name": "recurring_invoices_audit",
       "enabled": "O",

@@ -204,10 +204,18 @@ export {
   type ImportedRecurring,
   patchPausedRecurring,
   RecurringConflict,
+  RecurringError,
   type RecurringInvoice,
   runDueRecurring,
   updateRecurring,
 } from "./recurring.ts";
+export {
+  addNextInvoiceAttachment,
+  addRecurringAttachment,
+  listRecurringAttachments,
+  loadRecurringAttachment,
+  removeRecurringAttachment,
+} from "./recurring-attachments.ts";
 export { recurringPreview, type RecurringPreviewInput, recurringPreviewSchema } from "./recurring-preview.ts";
 export { recurringInputSchema, recurringPatchSchema } from "./recurring-schema.ts";
 export { lastFinalizedByCircle, startRunning, type NumberKind } from "./number-counter.ts";
