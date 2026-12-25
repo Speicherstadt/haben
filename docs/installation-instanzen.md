@@ -308,7 +308,7 @@ Nach einer Änderung an `PORTAL_FIRMEN` startest du das Firmenportal mit `docker
 
 Kommen oft Firmen dazu, legst du die Liste in eine Datei. Änderungen daran gelten nach wenigen Sekunden, ohne Neustart.
 
-1. Lege neben `compose.yml` das Verzeichnis `firmen/` mit der Datei `firmen.txt` an, eine Firma je Zeile, mit denselben Feldern und ohne Anführungszeichen. Der Container muss sie lesen können (`chmod 644`).
+1. Lege neben `compose.yml` das Verzeichnis `firmen/` mit der Datei `firmen.txt` an, eine Firma je Zeile, mit denselben Feldern und ohne Anführungszeichen. Der Container muss beides lesen können (`chmod 755 firmen && chmod 644 firmen/firmen.txt`).
 
     ```text
     Studio Nord|https://nord.example.de|haben-nord-inhaber|#1D4ED8|nord.png
@@ -316,10 +316,10 @@ Kommen oft Firmen dazu, legst du die Liste in eine Datei. Änderungen daran gelt
     ```
 
 2. Ergänze in `compose.yml` unter `volumes` die Zeile `- ./firmen:/firmen:ro`; in neuen Vorlagen steht sie schon auskommentiert da. Binde das Verzeichnis ein, nicht nur die Datei: Viele Editoren legen beim Speichern eine neue Datei an, der Container sähe dann weiter die alte.
-3. Ersetze in der `.env` die Zeile `PORTAL_FIRMEN` durch `PORTAL_FIRMEN_FILE=/firmen/firmen.txt` und starte mit `docker compose up -d`.
+3. Ersetze in der `.env` die Zeile `PORTAL_FIRMEN` durch `PORTAL_FIRMEN_FILE=/firmen/firmen.txt` und starte mit `docker compose pull && docker compose up -d`. Ein älteres Image kennt die Datei nicht und zeigte keine Firma.
 
 - **Fehler in der Datei:** Es gilt weiter die letzte gültige Liste, der Grund steht im Log (`docker compose logs firmenportal`). Beim Start gibt es noch keine, dann startet das Firmenportal nicht.
-- **Angemeldete Personen** meldet das Firmenportal nach einer Änderung beim nächsten Aufruf neu an, meist ohne Rückfrage.
+- **Angemeldete Personen** meldet das Firmenportal beim nächsten Aufruf neu an, meist ohne Rückfrage, wenn sich Namen, Adressen, Gruppen oder die Reihenfolge ändern.
 - **Logos** neuer Firmen lädt es mit der Liste; lege das Bild deshalb vor dem Eintrag in `logos/` ab. Tauschst du nur ein Bild aus, genügt `docker compose restart`.
 - **Mit dem Werkzeug** bleibst du bei `PORTAL_FIRMEN`: `portal` schreibt die Variable selbst und bricht ab, wenn die `.env` eine Datei nennt.
 

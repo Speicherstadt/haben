@@ -7,7 +7,7 @@ services:
     env_file: .env
     environment:
       PORT: "3000"
-      # Logos der Firmen aus PORTAL_FIRMEN (#1036), aus dem Verzeichnis logos/ neben dieser Datei
+      # Logos der Firmen (#1036), aus dem Verzeichnis logos/ neben dieser Datei
       PORTAL_LOGOS: /logos
     volumes:
       - ./logos:/logos:ro
