@@ -1,7 +1,22 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { auszugImportieren, auszugZeile, lastschriftFirma } from "../auswertungen/test-lastschriften.ts";
+
+/** Läuft in der Automatik zwischen der Prüfung einer Rückgabe und ihrer Buchung */
+let vorDerBuchung: (() => Promise<void>) | undefined;
+vi.mock("../buchhaltung/index.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../buchhaltung/index.ts")>();
+  return {
+    ...original,
+    periodReported: async (...args: Parameters<typeof original.periodReported>) => {
+      const dazwischen = vorDerBuchung;
+      vorDerBuchung = undefined;
+      await dazwischen?.();
+      return original.periodReported(...args);
+    },
+  };
+});
 
 /*
  * Eindeutig erkannte Rücklastschriften ohne Klick buchen (#3603), an Konten mit eingeschalteter Zuordnung. Gebucht wird
@@ -139,6 +154,22 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
     await auszugImportieren([ruecklastschrift(a.number), ruecklastschrift(a.number, "-297,50", "23.11.26")]);
     await bleibtVorschlag(a.id);
     await bleibtVorschlag(a.id, "2026-11-23");
+  });
+
+  it("bucht nichts, wenn zwischen Prüfung und Buchung eine andere Lastschrift passt", async () => {
+    const { a, b, accountId } = await eingezogen({ ein: false });
+    await auszugImportieren([ruecklastschrift(a.number)]);
+    const umsatzId = await umsatzAm("2026-11-20");
+    await automatik(accountId, true);
+    // Jemand gibt die Lastschrift von a mit einem zweiten Abgang zurück: Danach passt der erste nur noch über die
+    // Mandatsreferenz, und zwar zu b
+    vorDerBuchung = async () => {
+      await auszugImportieren([ruecklastschrift(a.number, "-297,50", "23.11.26")]);
+      await bank.allocateDirectDebitReturn(actor, await umsatzAm("2026-11-23"));
+    };
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [expect.stringMatching(/andere Lastschrift/)] });
+    expect(await zuordnungen(umsatzId)).toEqual([]);
+    expect(await offen(b.id)).toBe(0);
   });
 
   it("nicht mit offenem Dublettenverdacht", async () => {

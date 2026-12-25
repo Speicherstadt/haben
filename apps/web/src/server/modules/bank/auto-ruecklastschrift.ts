@@ -151,13 +151,13 @@ export async function ruecklastschriftenBuchen(kontoIds: readonly string[]): Pro
   const meldungen: Meldung[] = [];
   for (const ruecklastschrift of await eindeutigeRuecklastschriften(kontoIds)) {
     if (!(await durchEinzugBezahlt(ruecklastschrift))) continue;
-    const { umsatz } = ruecklastschrift;
+    const { umsatz, item } = ruecklastschrift;
     if (await periodReported(db, umsatz.bookingDate)) {
       meldungen.push(zeitraumGemeldet(umsatz));
       continue;
     }
     try {
-      await allocateDirectDebitReturn(AUTO_ZUORDNUNG_ACTOR, umsatz.id);
+      await allocateDirectDebitReturn(AUTO_ZUORDNUNG_ACTOR, umsatz.id, undefined, item.id);
       gebucht.push(umsatz.id);
     } catch (error) {
       // Hat ein anderer Lauf oder eine Person den Umsatz inzwischen zugeordnet, ist nichts schiefgegangen
