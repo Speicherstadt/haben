@@ -235,7 +235,8 @@ Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auft
 - deren Bestätigungen sich in Währung, Preisart, Umsatzsteuer, Sprache oder Gesamtrabatt unterscheiden;
 - ohne Bestätigung neben einer mit Gesamtrabatt oder mit einer anderen Umsatzsteuer, als eine neue Rechnung an den Kunden [vorschlägt](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden);
 - mit verschiedenen [Markenprofilen](beleggestaltung.md#markenprofile);
-- bei [Soll-Versteuerung](umsatzsteuer.md#leistungstag-bei-soll-versteuerung) aus verschiedenen [Voranmeldungszeiträumen](umsatzsteuer.md#voranmeldungszeitraum), ohne Voranmeldung aus verschiedenen Jahren: Die Steuer entsteht mit Ablauf des Zeitraums, in dem du lieferst ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Lieferungen als Kleinunternehmer sind davon ausgenommen.
+- bei [Soll-Versteuerung](umsatzsteuer.md#leistungstag-bei-soll-versteuerung) aus verschiedenen [Voranmeldungszeiträumen](umsatzsteuer.md#voranmeldungszeitraum), ohne Voranmeldung aus verschiedenen Jahren: Die Steuer entsteht mit Ablauf des Zeitraums, in dem du lieferst ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Als Kleinunternehmer entfällt das;
+- aus der Zeit vor und nach einem Wechsel zwischen Kleinunternehmer und Regelbesteuerung.
 
 Überschneiden sich zwei Bestätigungen als [Fassungen derselben Bestellung](#rechnungen-zur-auftragsbestätigung), rechnest du nur eine davon ab.
 

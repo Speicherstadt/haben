@@ -340,6 +340,64 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       expect(await fest((await ersatz(rest.id)).id)).toMatchObject({ net: 150_000 });
     }, 30_000);
 
+    const okt = { serviceFrom: "2026-10-01", serviceTo: "2026-10-31" };
+    const eins = (quantity: number) => [{ position: 1, quantity }];
+
+    it.each([
+      { fall: "zweite Lieferung", bestaetigt: 20_000, zweite: 10_000 },
+      { fall: "Mehrlieferung", bestaetigt: 10_000, zweite: 2_000 },
+    ])(
+      "früher geliefert als geplant, $fall im geplanten Zeitraum aus dem Lieferschein berechnet: geht",
+      async ({ bestaetigt, zweite }) => {
+        const a = await bestaetigung([{ ...SG, quantity: bestaetigt }], okt);
+        await geliefert(a.id, "2026-09-28", eins(10_000));
+        const erste = await fest((await r.confirmationToInvoice(actor, a.id, heute, { quantities: eins(10_000) })).id);
+        await storno(erste.id);
+        const ls = await geliefert(a.id, "2026-10-12", eins(zweite));
+        await fest((await abrechnen(ls.id)).id);
+        expect(await fest((await ersatz(erste.id)).id)).toMatchObject({ net: 250_000 });
+      },
+      30_000,
+    );
+
+    it("Entwurf vor der zweiten Lieferung angelegt und um sie ergänzt: gesperrt", async () => {
+      const a = await bestaetigung([{ ...SG, quantity: 20_000 }]);
+      const ls1 = await geliefert(a.id, "2026-10-05", eins(4_000));
+      const entwurf = await geliefertes(a.id);
+      const ls2 = await geliefert(a.id, "2026-10-12", eins(6_000));
+      await speichern(entwurf.id, (input) => ({ ...input, serviceTo: "2026-10-12", lines: input.lines.map((l) => ({ ...l, quantity: 10_000 })) }));
+      const erste = await fest(entwurf.id);
+      await storno(erste.id);
+      await fest((await abrechnen(ls1.id, ls2.id)).id);
+      await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
+    }, 30_000);
+
+    it("nach einer Rechnungskorrektur wieder offene Menge berechnet: gesperrt", async () => {
+      const a = await bestaetigung([{ ...SG, quantity: 20_000 }]);
+      await geliefert(a.id, "2026-10-05", eins(6_000));
+      const ls2 = await geliefert(a.id, "2026-10-12", eins(4_000));
+      const alle = await fest((await geliefertes(a.id)).id);
+      const korrektur = await r.createCorrection(actor, alle.id, heute);
+      await speichern(korrektur.id, (input) => ({ ...input, lines: input.lines.map((l) => ({ ...l, quantity: 4_000 })) }));
+      await fest(korrektur.id);
+      const erste = await fest((await geliefertes(a.id)).id);
+      await storno(erste.id);
+      await fest((await abrechnen(ls2.id)).id);
+      await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
+    }, 30_000);
+
+    it("Lieferdatum korrigiert, während eine zweite Lieferung noch offen ist: gesperrt", async () => {
+      const a = await bestaetigung([{ ...SG, quantity: 20_000 }]);
+      const ls = await geliefert(a.id, "2026-10-05", eins(4_000));
+      const erste = await fest((await geliefertes(a.id)).id);
+      await storno(erste.id);
+      await geliefert(a.id, "2026-10-20", eins(6_000));
+      const k = await r.correctDeliveryNote(actor, ls.id, heute);
+      await r.updateDeliveryNoteDraft(actor, k.id, { issueDate: heute, deliveryDate: "2026-10-06", note: "", lines: eins(4_000) } as never);
+      await fest((await abrechnen((await r.finalizeDeliveryNote(actor, k.id)).id)).id);
+      await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
+    }, 30_000);
+
     it("Position im Ersatz aufgeteilt, ein Teil ohne Bezug: lässt sich nicht festschreiben", async () => {
       const a = await bestaetigung([SG]);
       const erste = await fest((await r.confirmationToInvoice(actor, a.id, heute)).id);
@@ -767,6 +825,11 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       await fest((await r.createDraft(actor, beleg)).id);
       await sql`update company set kleinunternehmer = true`;
       await expect(abrechnen(november.id, dezember.id)).rejects.toThrow("November 2025 und Dezember 2025");
+      // Eine Rechnung hat eine Umsatzsteuer, auch bei Ist
+      const januar = await am("2026-01-15");
+      await expect(abrechnen(dezember.id, januar.id)).rejects.toThrow("nur teilweise unter § 19 UStG");
+      await sql`update company set versteuerung = 'ist'`;
+      await expect(abrechnen(dezember.id, januar.id)).rejects.toThrow("nur teilweise unter § 19 UStG");
     });
 
     it("Soll als Kleinunternehmer: gehen zusammen, es entsteht keine Steuer", async () => {

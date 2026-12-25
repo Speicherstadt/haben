@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { billsConfirmation, confirmationOfLine } from "./delivery-note-billed.ts";
+import { momentOf } from "./predecessors.ts";
 
 /*
  * Mengen, die festgeschriebene Korrekturen an Rechnungen zur Auftragsbestätigung zurücknehmen (#3845). Eine Korrekturzeile
@@ -103,7 +104,8 @@ function mengenaenderungen(confirmationId: string, rechnungen: Beleg[], korrektu
   });
 }
 
-export async function correctedQuantities(q: Db | Tx, confirmationId: string): Promise<Mengenaenderung[]> {
+/** `lockedBefore` (ms) zählt nur Korrekturen, die davor festgeschrieben sind */
+export async function correctedQuantities(q: Db | Tx, confirmationId: string, lockedBefore?: number): Promise<Mengenaenderung[]> {
   const inv = schema.invoices;
   const l = schema.invoiceLines;
   const beleg = { id: inv.id, correctsId: inv.correctsId, discountPercent: inv.discountPercent, discountAmount: inv.discountAmount };
@@ -116,7 +118,15 @@ export async function correctedQuantities(q: Db | Tx, confirmationId: string): P
   const korrekturen = await q
     .select(beleg)
     .from(inv)
-    .where(and(inArray(inv.correctsId, ids), eq(inv.kind, "korrektur"), eq(inv.status, "final"), sql`${inv.id} not in (${cancelledIds})`));
+    .where(
+      and(
+        inArray(inv.correctsId, ids),
+        eq(inv.kind, "korrektur"),
+        eq(inv.status, "final"),
+        sql`${inv.id} not in (${cancelledIds})`,
+        lockedBefore === undefined ? undefined : sql`${momentOf(sql`${inv.lockedAt}`)} < ${lockedBefore}::float8`,
+      ),
+    );
   if (korrekturen.length === 0) return [];
   const zeilen = await q
     .select({
