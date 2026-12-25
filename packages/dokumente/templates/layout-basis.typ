@@ -7,7 +7,7 @@
 #import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile, plan-tabelle
 #import "barrierefreiheit.typ": logo-bild, titel-h1
-#import "raender.typ": satzspiegel, schluss-zusammen
+#import "raender.typ": satzspiegel, empfaenger-block, schluss-zusammen
 
 #let d = json(bytes(sys.inputs.data))
 #let legal = d.at("legal", default: none)
@@ -151,8 +151,7 @@
     text(size: 7pt, fill: absender-farbe, d.senderLine)
     if absender-linie { v(1mm); line(length: 75mm, stroke: 0.4pt + rule) }
   })))
-  set par(leading: 0.5em)
-  d.recipient.join(linebreak())
+  empfaenger-block(d.recipient)
 }))
 
 // Infoblock: Kerndaten rechts neben der Anschrift (ab 125 mm, Oberkante info-oben), Bezüge zweispaltig über die volle Breite unter

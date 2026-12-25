@@ -57,8 +57,7 @@
 #place(top + left, dx: spiegel.anschrift, dy: 45mm - oben, box(width: 80mm, height: 45mm, {
   set block(spacing: 0pt)
   box(height: 17.7mm, width: 80mm, align(bottom, pad(bottom: 2mm, text(size: 7pt, fill: muted, d.senderLine))))
-  set par(leading: 0.5em)
-  d.recipient.join(linebreak())
+  empfaenger-block(d.recipient)
 }))
 // Alle Angaben zum Beleg in der Randspalte, auf Höhe des Betreffs
 #place(top + left, dx: spalte-x - links, dy: 98.46mm - oben, randdaten)

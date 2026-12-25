@@ -6,7 +6,7 @@
 #import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext
 #import "text-bloecke.typ": zellenbloecke
 #import "barrierefreiheit.typ": logo-bild, titel-h1
-#import "raender.typ": satzspiegel, schluss-zusammen
+#import "raender.typ": satzspiegel, empfaenger-block, schluss-zusammen
 // Pflichtangaben einer GmbH oder UG (§ 35a GmbHG); ohne sie bleibt der Fuß wie bisher. Hier ab Werk als Zeile unter den
 // Spalten, mit look.legalPosition „spalte“ als eigene Spalte daneben, je Angabe eine Zeile
 #let legal = d.at("legal", default: none)
@@ -123,8 +123,7 @@
 #place(top + left, dx: spiegel.anschrift, dy: 45mm - 20mm, box(width: 80mm, height: 45mm, {
   set block(spacing: 0pt)
   box(height: 17.7mm, align(bottom, pad(bottom: 2mm, text(size: 7pt, fill: muted, d.senderLine))))
-  set par(leading: 0.5em)
-  d.recipient.join(linebreak())
+  empfaenger-block(d.recipient)
 }))
 
 // Informationsblock: ab 125 mm von links, 58 mm von oben wie in den übrigen Layouts (DIN 5008 nennt 50 mm), rechtsbündig

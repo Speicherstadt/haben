@@ -31,3 +31,13 @@
 #let schluss-zusammen(spiegel, schluss) = if not spiegel.eigen { schluss } else {
   context block(breakable: measure(schluss, width: spiegel.breite).height > 60mm, schluss)
 }
+
+// Empfänger im Anschriftfeld: Ab der siebten Zeile (Firma, Abteilung, Name, Zusatz, Straße, Ort, Land) wird die Schrift
+// kleiner, mindestens 8 pt, damit der Block im Fenster bleibt (90 mm von oben) und nicht in den Betreff läuft
+#let empfaenger-block(zeilen, hoehe: 24.4mm) = context {
+  let satz(groesse) = { set text(size: groesse); set par(leading: 0.5em); zeilen.join(linebreak()) }
+  let passt(groesse) = measure(block(width: 80mm, satz(groesse))).height <= hoehe
+  let groessen = (text.size, 9.5pt, 9pt, 8.5pt, 8pt).filter(g => g <= text.size)
+  let treffer = groessen.find(passt)
+  satz(if treffer == none { 8pt } else { treffer })
+}
