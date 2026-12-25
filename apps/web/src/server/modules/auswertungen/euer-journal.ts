@@ -8,6 +8,7 @@ import { bloecke, buchungen, type EuerBeitraege, buchungenJe, melden, meldenVerr
 import { belegNebenbuecher } from "./euer-journal-nebenbuch.ts";
 import { belegZahlungsHistorie } from "./euer-belegzahlungen.ts";
 import { importAnteile } from "./euer-import.ts";
+import { umgebuchteVortragssteuer } from "./euer-import-steuer.ts";
 import { dazu, type EuerLauf, type Verrechnung, wirkung, wirkungVerrechnung, type Ziel } from "./euer-journal-wirkung.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 import { rechnungenVorWechsel } from "./regel-vor-wechsel.ts";
@@ -151,11 +152,8 @@ export async function euerAusJournal(
   // Verrechnungen des Jahres (#274): Sie nehmen das Entgelt der Gegenrechnung aus dem Steuermix, an ihrer Stelle in der
   // Reihenfolge der Buchungen — sonst teilt die EÜR eine Zahlung über die volle Rechnung (#877, Befund 3)
   const verrechnungenVon = await verrechnungenJeRechnung(q, rechnungIds, mitKostenstellen);
-  const nebenbuchVon = await belegNebenbuecher(q, belegIds);
-  const belegeMitKosten = [...gebuchtVon.document]
-    .filter(([, posten]) => posten.some((buchung) => buchung.zeilen.some((z) => z.kostenanteile)))
-    .map(([id]) => id);
-  const belegHistorie = mitKostenstellen && belegeMitKosten.length > 0 ? await belegZahlungsHistorie(q, belegeMitKosten) : undefined;
+  const belegHistorie = await belegZahlungsHistorie(q, belegIds);
+  const nebenbuchVon = await belegNebenbuecher(q, belegIds, belegHistorie);
   const anlagen = new Set<string>();
   // Belege der Kategorie Anlage: ausgeglichene und direkt gebuchte (privat oder bar bezahlt)
   const anlageKandidaten = [...new Set([...belegIds, ...jahr.filter((b) => b.sourceType === "document").map((b) => b.sourceId)])];
@@ -170,6 +168,7 @@ export async function euerAusJournal(
     q,
     kuMonate,
     importiert,
+    vortragssteuer: await umgebuchteVortragssteuer(q, year),
     zielVon,
     anlageDarlehen,
     gebuchtVon,
@@ -186,7 +185,6 @@ export async function euerAusJournal(
     mitKonten: beitraege !== undefined,
     mitKostenstellen,
     belegHistorie,
-    kuHistorie: new Map(),
   };
   const summe = leereEuerAusJournal();
   const monate = Array.from({ length: 12 }, () => leereEuerAusJournal());

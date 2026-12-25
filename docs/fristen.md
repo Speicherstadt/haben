@@ -16,7 +16,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 | Umsatzsteuer-Voranmeldung | 10. nach Ablauf des [Voranmeldungszeitraums](umsatzsteuer.md#voranmeldungszeitraum), mit [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) einen Monat später | echt übermittelt oder [außerhalb von Haben vermerkt](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); die Zahlung ist ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt) |
 | Sondervorauszahlung | Termin der ersten monatlichen Voranmeldung ohne Verlängerung, ganz monatlich der 10. Februar (§ 48 Abs. 2 UStDV), [beim Wechsel auf monatlich im Jahr oder im Gründungsjahr](umsatzsteuer.md#dauerfristverlängerung) später; bei monatlicher Abgabe, auch in einem Teil des Jahres, mit Dauerfristverlängerung ab dem zweiten Jahr mit Buchungen oder ab dem [eingestellten Beginn](#beginn-nach-einem-umzug) | übermittelt oder eingetragen |
 | [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) | 25. nach Quartalsende (§ 18a Abs. 2 UStG), nur für Quartale mit Leistungen ins EU-Ausland (Reverse Charge) oder innergemeinschaftlichen Lieferungen | echt übermittelt oder [Abgabe vermerkt](umsatzsteuer.md#außerhalb-von-haben-abgegeben) |
-| Umsatzsteuererklärung, Anlage EÜR | ohne Steuerberater 31. Juli des Folgejahres (§ 149 Abs. 2 AO) | echt übermittelt oder [außerhalb von Haben vermerkt](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) |
+| Umsatzsteuererklärung, Anlage EÜR | ohne Steuerberater 31. Juli des Folgejahres (§ 149 Abs. 2 AO) | echt übermittelt oder [außerhalb von Haben vermerkt](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken); die Anlage EÜR mit [mehreren Betrieben](jahreserklaerung.md#mehrere-betriebe) für jeden Betrieb, der für das Jahr zählt |
 | Lohnsteuer-Anmeldung | 10. nach Ablauf des [Anmeldungszeitraums](lohn.md#anmeldungszeitraum) (§ 41a Abs. 1 EStG) | echt übermittelt und passend zu den Abrechnungen |
 | [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung) | letzter Tag im Februar des Folgejahres (§ 93c Abs. 1 Nr. 1 AO) | für jeden Arbeitnehmer übermittelt, vermerkt oder storniert |
 | Einkommensteuer-Vorauszahlung | 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG) | nur Hinweis, der Betrag steht im Vorauszahlungsbescheid |
@@ -27,7 +27,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 
 Ausnahmen und Einzelheiten:
 
-- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
+- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet. Eine stornierte Eröffnungsbuchung zählt für beides nicht. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
 - **Voranmeldung:** keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
 - **Zusammenfassende Meldung:** keine Dauerfristverlängerung; sie geht an das BZSt und verschiebt sich daher nur bei Wochenende und bundesweiten Feiertagen.
 - **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist (§ 18 Abs. 3 UStG).
@@ -80,10 +80,10 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 
 Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte.md#ust-idnr-beim-bzst-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
 
-Fällt der erwartete Kontostand in den nächsten 13 Wochen unter den [Mindestbestand](liquiditaet.md), nennt jede Erinnerung den ersten Tag mit Stand, Fehlbetrag und Link auf die Liquiditätsvorschau; eine eigene Mail schickt Haben dafür nicht.
+Fällt der erwartete Kontostand in den nächsten 13 Wochen unter den [Mindestbestand](liquiditaet.md#mindestbestand), nennt jede Erinnerung den ersten Tag mit Stand, Fehlbetrag und Link auf die Liquiditätsvorschau; eine eigene Mail schickt Haben dafür nicht.
 
 Jede Frist und Stufe erinnert nur einmal. War der Server aus, holt der nächste Lauf die engste schon erreichte Stufe nach. Scheitert der Versand, steht der Fehler im Protokoll unter Einstellungen › E-Mail › E-Mail-Versand, und der nächste Lauf versucht es erneut. Gesendete Mails stehen unveränderlich im Protokoll.
 
 ## Verantwortung für das Kalender-Abo
 
-Das Abo hat einen verantwortlichen Inhaber. Verliert er bei einer SSO-Anmeldung die Inhaberrolle, wird das Abo deaktiviert; ohne erneute SSO-Anmeldung gilt es höchstens 30 Tage. Ein Inhaber kann es übernehmen und reaktivieren, der Link bleibt gleich; ein beendetes Abo braucht einen neuen Link. Wer den Link erzeugt, übernommen oder beendet hat, steht im Änderungsprotokoll.
+Das Abo hat einen verantwortlichen Inhaber. Wird er [gesperrt oder entfernt](steuerberatung.md#sperren-und-entfernen) oder verliert er bei einer SSO-Anmeldung die Inhaberrolle, wird das Abo deaktiviert; ohne erneute SSO-Anmeldung gilt es höchstens 30 Tage. Ein Inhaber kann es übernehmen und reaktivieren, der Link bleibt gleich; ein beendetes Abo braucht einen neuen Link. Wer den Link erzeugt, übernommen oder beendet hat, steht im Änderungsprotokoll.

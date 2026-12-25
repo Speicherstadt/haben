@@ -158,8 +158,8 @@ Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Pro
 | Feld | Aus dem Übermittlungsprotokoll |
 | --- | --- |
 | Tag der Abgabe | Datum der Übermittlung; nicht in der Zukunft, bei der Voranmeldung nicht vor Beginn des Zeitraums |
-| Transferticket | das Ticket aus dem Protokoll; jedes Ticket nur einmal. Ausnahme: Eine Anlage EÜR darf das Ticket einer früher vermerkten Einkommensteuererklärung tragen, wenn beide zusammen übermittelt wurden |
-| Betrag | Voranmeldung: Kz 83; Umsatzsteuererklärung: Abschlusszahlung bzw. Erstattung; Anlage EÜR: Gewinn. Körperschaft- und Gewerbesteuererklärung haben keinen Betrag, das Protokoll nennt keinen |
+| Transferticket | das Ticket aus dem Protokoll; jedes Ticket nur einmal. Ausnahmen: Eine Anlage EÜR darf das Ticket einer früher vermerkten Einkommensteuererklärung tragen, wenn beide zusammen übermittelt wurden; mit [mehreren Betrieben](jahreserklaerung.md#mehrere-betriebe) dürfen die Anlagen EÜR mehrerer Betriebe desselben Jahres dasselbe Ticket tragen |
+| Betrag | Voranmeldung: Kz 83; Umsatzsteuererklärung: Abschlusszahlung bzw. Erstattung; Anlage EÜR: Gewinn, mit mehreren Betrieben der des Betriebs. Körperschaft- und Gewerbesteuererklärung haben keinen Betrag, das Protokoll nennt keinen |
 | Begründung | nur bei Jahreserklärungen, kurz |
 | Übermittlungsprotokoll (PDF) | bei der Voranmeldung Pflicht, bei Jahreserklärungen freiwillig |
 
@@ -177,7 +177,7 @@ Mit dem Vermerk gilt die Abgabe wie nach einem Senden aus Haben:
 - Die Zahllast einer Voranmeldung wird ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt), außer sie ist [außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt); eine Berichtigung geht über **Berichtigte Anmeldung anlegen**.
 - Ein Jahr mit vermerkter Jahreserklärung nimmt keine rückdatierten Buchungen mehr an, und eine Übermittlung aus Haben ist nicht mehr vorgesehen.
 
-Der Vermerk lässt sich nur ergänzen, nicht ändern oder löschen. Er steht im Änderungsprotokoll und gehört zum Siegel: Ändert jemand Tag, Ticket oder Protokoll an Haben vorbei, meldet das die [Integritätsprüfung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Im [Jahresexport](exporte.md#jahresexport) liegt das Protokoll bei.
+Im **Verlauf** steht der Vermerk ganz oben als „Abgegeben“ mit dem Tag der Abgabe laut Protokoll. Er lässt sich nur ergänzen, nicht ändern oder löschen. Er steht im Änderungsprotokoll und gehört zum Siegel: Ändert jemand Tag, Ticket oder Protokoll an Haben vorbei, meldet das die [Integritätsprüfung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Im [Jahresexport](exporte.md#jahresexport) liegt das Protokoll bei.
 
 Grenzen:
 

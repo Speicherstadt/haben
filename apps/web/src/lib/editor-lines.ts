@@ -2,6 +2,7 @@
 import {
   type Arbeitsanteil,
   arbeitsanteilProblem,
+  convertArbeitsanteil,
   convertPrice,
   DISCOUNT_AMOUNT_MAX,
   type Cents,
@@ -56,6 +57,8 @@ export interface LineState extends PositionsKostenstellen {
   hidePrice: boolean;
   /** Position der Auftragsbestätigung, die die Zeile berechnet (#2828); der Editor zeigt sie nicht, führt sie aber mit */
   confirmationPosition?: number | null;
+  /** Lieferschein, den die Position abrechnet (#3546); der Editor nennt ihn und speichert ihn wieder mit */
+  deliveryNoteId?: string | null;
 }
 
 /** Ein fester Positionsrabatt gilt für die ganze Zeile. Der Katalog nennt den Betrag je Einheit. */
@@ -77,10 +80,10 @@ export function articleDiscount(
   return { discountPerUnit, discount: discountForQuantity(quantity, discountPerUnit) };
 }
 
-/** Vorgabe des Artikels fürs Feld; ein Betrag wechselt die Preisart wie der Einzelpreis */
+/** Vorgabe des Artikels fürs Feld */
 function articleArbeitsanteil({ arbeitsanteil, taxRate }: ArticleOption, from: PriceMode, to: PriceMode): string | null {
-  if (!arbeitsanteil) return null;
-  return discountInput(arbeitsanteil.kind === "betrag" ? { kind: "betrag", value: convertPrice(arbeitsanteil.value, taxRate, from, to) } : arbeitsanteil);
+  const anteil = convertArbeitsanteil(arbeitsanteil, taxRate, from, to);
+  return anteil && discountInput(anteil);
 }
 
 /** Beide Wege in den Katalog übernehmen die Werte nur beim Einfügen. Ohne Umsatzsteuer bleibt die Preisart des Artikels. */
@@ -214,6 +217,7 @@ export function toLineState(line: EditorLine): LineState {
     subtotalAfter: line.subtotalAfter ?? false,
     hidePrice: line.hidePrice ?? false,
     confirmationPosition: line.confirmationPosition ?? null,
+    ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
   };
 }
 
@@ -250,6 +254,7 @@ export type ParsedLine = InvoiceLineInput &
     subtotalAfter: boolean;
     hidePrice: boolean;
     confirmationPosition?: number | null;
+    deliveryNoteId?: string;
     valid: boolean;
     discountError: boolean;
   };
@@ -296,6 +301,7 @@ export function parseLine(line: LineState): ParsedLine {
     subtotalAfter: line.subtotalAfter,
     hidePrice: line.hidePrice,
     confirmationPosition: line.confirmationPosition ?? null,
+    ...(line.deliveryNoteId ? { deliveryNoteId: line.deliveryNoteId } : {}),
   };
   const discountError = discount === "ungültig" || lineDiscountProblem(parsed) !== null;
   return {

@@ -148,6 +148,7 @@ Der Zeitraum richtet sich nach der Lohnsteuer des Vorjahres (§ 41a Abs. 2 EStG)
 Die Pauschsteuer im Minijob zählt dabei nicht mit; sie geht an die Minijob-Zentrale.
 
 - **Vorschlag:** Haben schlägt den Zeitraum vor und nennt den Grund. Bestand der Betrieb nicht das ganze Vorjahr, rechnet es die Lohnsteuer auf ein Jahr um (§ 41a Abs. 2 Satz 3 und 4 EStG); ohne Grundlage gilt der Kalendermonat (§ 41a Abs. 2 Satz 1 EStG).
+- **Beginn des Betriebs:** die erste Buchung in Haben. Beginnen deine Buchungen mit einer [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug), bestand er schon vorher. Eine stornierte Eröffnung und die Eröffnungsbilanz beim [Wechsel von der EÜR zur Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) zählen nicht. Das Gründungsdatum zählt hier auch nicht, denn das Gesetz stellt auf die Betriebsstätte ab, nicht auf das Unternehmen (§ 41a Abs. 2 Satz 3 und 4 EStG).
 - **Festlegen:** Maßgeblich ist, was das Finanzamt festlegt: Unter **Anmeldungszeitraum** stellst du ihn je Jahr ein. Passt eine schon gesendete Anmeldung nicht zum neuen Zeitraum, lehnt Haben die Änderung ab.
 
 ### Was in die Anmeldung geht
@@ -213,6 +214,8 @@ Das PDF ist die Abrechnung in Textform nach § 108 Abs. 1 GewO und als Bescheini
 
 Das Kirchensteuermerkmal darf der Beschäftigte schwärzen (§ 2 Abs. 2 EntgBV).
 
+Die Datei heißt `Entgeltabrechnung-<Jahr>-<Monat>-<Nachname>-<Vorname>-<Firma>.pdf`, mit dem heutigen Namen aus den Firmendaten; ein Entwurf endet auf `-Entwurf.pdf`, ohne die Firma.
+
 ## Lohnkonto
 
 Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 EStG) aus den festgeschriebenen Abrechnungen, als **PDF** oder **CSV** in der Mitarbeiterliste und auf der Seite des Mitarbeiters. Es enthält die Angaben nach § 4 LStDV:
@@ -222,6 +225,8 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 - je Lohnzahlung Tag, Zeitraum, Arbeitslohn, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.
+
+Die Datei heißt `Lohnkonto-<Jahr>-<Nachname>-<Vorname>-<Firma>.pdf` bzw. `.csv`, mit dem heutigen Namen aus den Firmendaten.
 
 Aufbewahren musst du das Lohnkonto bis zum Ablauf des sechsten Kalenderjahres nach der letzten Lohnzahlung (§ 41 Abs. 1 Satz 9 EStG); das PDF nennt das Datum.
 
@@ -336,6 +341,8 @@ Für 2025 übermittelst du die Bescheinigung in Haben über ERiC. Ab 2026 gibst 
 ### Ausdruck
 
 **Entwurf des Ausdrucks (PDF)** zeigt die Werte vor der Übermittlung, quer mit „Entwurf“ beschriftet. Nach der Übermittlung oder dem Vermerk gibst du dem Arbeitnehmer den **Ausdruck für den Arbeitnehmer** mit Tag der Übermittlung und Transferticket (§ 41b Abs. 1 Satz 3 EStG).
+
+Die Datei heißt `Lohnsteuerbescheinigung-<Jahr>-<Vorname>-<Nachname>-<Firma>.pdf`, mit dem Firmennamen, der auch im Ausdruck steht; ein Entwurf endet auf `-Entwurf.pdf`, ohne die Firma.
 
 ### Korrektur und Storno
 

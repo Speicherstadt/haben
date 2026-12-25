@@ -16,17 +16,28 @@ Trittst du mit einem Unternehmen unter mehreren Marken auf, etwa mit zwei Angebo
 - Gestaltung: Logo, Akzentfarbe, Schrift, Briefpapier, Fußzeile und Layouts, also alle Karten dieser Seite.
 - Kontaktangaben: **Marke**, **E-Mail**, **Telefon** und **Website**. E-Mail und Telefon ersetzen die aus den [Firmendaten](einrichtung.md#firmendaten), auf dem Blatt und in der E-Rechnung (BT-34, BT-42, BT-43); leer bleiben die der Firma. Marke und Website stehen in den Platzhaltern `{marke}` und `{website}` der [Fußzeile](#fußzeile) und im [Feldvertrag](belegvorlagen.md#felder).
 - **Zahlungskonto**: eines der [weiteren Zahlungskonten](rechnungen-zahlung.md#zahlungskonto); es gilt, wenn am Beleg keins gewählt ist.
+- E-Mails: [Absender](einrichtung-email.md#absender-je-marke) und Vorlagen unter **Einstellungen › E-Mail**.
+- Texte: eigene Sätze unter **Einstellungen › Belegtexte** und eigene [Standard-Textbausteine](rechnungen-texte.md#standard-je-belegart) für Kopf- und Fußtext.
+- **Kostenstelle (KOST1)** und **Kostenstelle (KOST2)** für den [Umsatz je Marke](#umsatz-je-marke), beide freiwillig; ein Feld steht da, sobald es dafür eine [Kostenstelle](buchhaltung.md#kostenstellen) gibt.
 
-Name, Anschrift, Steuernummer, USt-IdNr., Registerangaben und Nummernkreise bleiben die der Firma, auf jedem Beleg.
+Was ein Profil nicht angibt, kommt von der Firma. Name, Anschrift, Steuernummer, USt-IdNr., Registerangaben und Nummernkreise bleiben die der Firma, auf jedem Beleg.
 
 - Das erste Profil heißt **Standard**; es ist die Gestaltung, die du bisher hattest. Ein neues Profil übernimmt dessen Akzentfarbe, Schrift, Fußzeile und Layouts; Logo und Briefpapier lädst du je Profil hoch. Höchstens zehn Profile.
 - Ab dem zweiten Profil wählst du oben in der Karte, für welches Profil die Karten darunter gelten (**Gestaltung bearbeiten für**). Das Zahnrad in der [Vorschau](rechnungen.md#vorschau) bearbeitet das Profil des Belegs.
 - **Als Standard** macht ein anderes Profil zum Standard. Es gilt für Kontakte und Entwürfe ohne eigene Wahl, für Lohnabrechnungen und Ausschüttungen, Auftragsbestätigungen und Lieferscheine ohne Angebot oder Rechnung sowie das Logo in der Navigation.
-- Am [Kontakt](kontakte.md) wählst du unter **Weitere Angaben** das Profil, das neue Rechnungen, Angebote und Serienrechnungen an ihn vorschlagen. In Rechnung und Angebot steht das Feld **Markenprofil** unter dem Kunden; ein anderer Kunde bringt sein Profil mit.
-- Beim Festschreiben hält der Beleg sein Profil mit Kontaktangaben und Zahlungskonto fest wie die übrigen Angaben zum Verkäufer. Storno, Korrektur, Kopie, Mahnung, Auftragsbestätigung, Lieferschein und die Rechnung aus dem Angebot erscheinen im Profil des Belegs, auf den sie sich beziehen, mit der Gestaltung von heute.
-- **Löschen** fragt nach; das Standardprofil lässt sich nicht löschen. Kontakte, Entwürfe und Serienrechnungen mit diesem Profil nehmen danach das Standardprofil, festgeschriebene Belege behalten ihr PDF und ihre Angaben.
+- Am [Kontakt](kontakte.md) wählst du unter **Weitere Angaben** das Profil, das neue Rechnungen, Angebote und Serienrechnungen an ihn vorschlagen. In Rechnung und Angebot steht das Feld **Markenprofil** unter dem Kunden; ein anderer Kunde bringt sein Profil mit. Kopf- und Fußtext wechseln mit, solange du sie nicht geändert hast.
+- Beim Festschreiben hält der Beleg sein Profil mit Kontaktangaben und Zahlungskonto fest wie die übrigen Angaben zum Verkäufer. Storno, Korrektur, Kopie, Mahnung, Auftragsbestätigung, Lieferschein und die Rechnung aus dem Angebot oder aus Lieferscheinen erscheinen im Profil des Belegs, auf den sie sich beziehen, mit der Gestaltung von heute.
+- **Löschen** fragt nach; das Standardprofil lässt sich nicht löschen. Kontakte, Entwürfe und Serienrechnungen mit diesem Profil nehmen danach das Standardprofil; Kopf- und Fußtext der Entwürfe bleiben stehen, prüfe sie vor dem Festschreiben. Festgeschriebene Belege behalten ihr PDF und ihre Angaben. Seine Textbausteine bleiben, sind aber kein Standard mehr.
 
 Mit nur einem Profil gibt es keine Auswahl.
+
+### Umsatz je Marke
+
+1. Unter **Einstellungen › Eigene Konten › Kostenstellen** je Marke eine KOST1 anlegen. Nutzt du KOST1 schon anders, etwa für Fahrzeuge, nimm KOST2.
+2. Am Markenprofil wählen. Neue Rechnungen und die Rechnungen aus Vorlagen bekommen sie für ihre Positionen; je Position kannst du sie bis zum Festschreiben ändern. Wechselst du im Entwurf das Profil, wechselt sie mit, außer wo du eine andere gewählt hast. **Ohne Kostenstelle** bleibt nur stehen, wenn für neue Positionen vorher eine galt.
+3. Unter **Auswertungen › Kostenstellen** den Filter **KOST1** oder **KOST2** auf die Marke setzen. In der Zeile **Gesamt** steht ihr Ertrag.
+
+Bestehende Entwürfe und festgeschriebene Rechnungen bleiben, wie sie sind. Eine Abschlagsrechnung vor der Leistung trägt keine Kostenstelle. Bei Bilanzierung steht der ganze Erlös mit der Schlussrechnung unter der Marke, bei EÜR nur ihr Rest; der angezahlte Teil bleibt unter **Ohne Kostenstelle**. Eine Rechnung aus einem Angebot nimmt die Kostenstellen des Angebotsprofils. Storno, Korrektur, Kopie und Ersatzrechnung behalten die Kostenstellen ihrer Rechnung. Eine archivierte Kostenstelle gibt das Profil nicht mehr vor.
 
 ## Logo
 
@@ -90,7 +101,8 @@ Unter **Einstellungen › Beleggestaltung › Fußzeile** schaltest du von der a
 - Eine leere Zeile bleibt als Abstand stehen, auch am Anfang einer Spalte, und zählt zu den sechs Zeilen. Leere Zeilen am Ende einer Spalte entfallen.
 - Steuernummer oder USt-IdNr. muss auf der Rechnung stehen (§ 14 Abs. 4 Nr. 2 UStG). Haben speichert die Fußzeile nur, wenn `{steuernummer}` oder `{ustid}` vorkommt.
 - Hat deine Firma die genannte Nummer nicht, setzt Haben die vorhandene ans Ende der letzten Spalte. Bei Reverse Charge und innergemeinschaftlicher Lieferung steht die USt-IdNr. immer auf der Rechnung (§ 14a UStG).
-- Lange Wörter wie E-Mail-Adressen brechen um, in der Randspalte von Elegant und Atelier wird die Zeile kleiner gesetzt; der untere Rand wächst mit.
+- Die Spalten sind gleich breit, solange jede Zeile hineinpasst. Braucht eine mehr Platz, etwa für die IBAN, geben die anderen ihn ab; schmaler als 25 mm wird keine.
+- Reicht die Breite des Blatts nicht für alles, brechen Zeilen um, sehr lange Wörter wie E-Mail-Adressen auch im Wort; der untere Rand wächst mit. In der Randspalte von Elegant und Atelier wird die Zeile stattdessen kleiner gesetzt.
 - Dein Text wird nicht übersetzt: Auf englischen Belegen steht er so, wie du ihn schreibst.
 
 Mit **Werte bündig** beginnen die Werte einer Spalte an derselben Stelle. Trenne dafür Beschriftung und Wert mit einem senkrechten Strich; Leerzeichen davor und danach sind egal. Lange Werte brechen unter ihrem Anfang um.

@@ -199,6 +199,7 @@ describe("Tastenkürzel an einer Stelle (#2453)", () => {
       "components/NavFlyout.tsx",
       "components/StatusPopover.tsx",
       "lib/use-tastenkuerzel.ts",
+      "lib/use-voller-name.ts",
       "routes/_app.tsx",
     ];
     const mitKeydown = quelldateien()

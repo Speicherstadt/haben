@@ -4114,8 +4114,190 @@
     {
       "idx": 587,
       "version": "7",
-      "when": 1798098368199,
-      "tag": "0587_arbeitsanteil",
+      "when": 1798098682994,
+      "tag": "0587_bank_ausschliessen_aufgehoben_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 588,
+      "version": "7",
+      "when": 1798100616261,
+      "tag": "0588_annual_submissions_betrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 589,
+      "version": "7",
+      "when": 1798106113592,
+      "tag": "0589_artikel_lexoffice_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 590,
+      "version": "7",
+      "when": 1798111011909,
+      "tag": "0590_easybank_dubletten",
+      "breakpoints": true
+    },
+    {
+      "idx": 591,
+      "version": "7",
+      "when": 1798113074230,
+      "tag": "0591_externe_referenz_zaehler",
+      "breakpoints": true
+    },
+    {
+      "idx": 592,
+      "version": "7",
+      "when": 1798114073771,
+      "tag": "0592_standard_ansprechpartner",
+      "breakpoints": true
+    },
+    {
+      "idx": 593,
+      "version": "7",
+      "when": 1798115623204,
+      "tag": "0593_anrede_am_kontakt",
+      "breakpoints": true
+    },
+    {
+      "idx": 594,
+      "version": "7",
+      "when": 1798116700580,
+      "tag": "0594_kontakte_loeschbar",
+      "breakpoints": true
+    },
+    {
+      "idx": 595,
+      "version": "7",
+      "when": 1798120359429,
+      "tag": "0595_ansprechpartner_serienrechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 596,
+      "version": "7",
+      "when": 1798122354589,
+      "tag": "0596_markenprofile_versand",
+      "breakpoints": true
+    },
+    {
+      "idx": 597,
+      "version": "7",
+      "when": 1798123758846,
+      "tag": "0597_liquiditaet_momentaufnahmen",
+      "breakpoints": true
+    },
+    {
+      "idx": 598,
+      "version": "7",
+      "when": 1798123771112,
+      "tag": "0598_liquiditaet_momentaufnahmen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 599,
+      "version": "7",
+      "when": 1798124923319,
+      "tag": "0599_verfahrensdoku_kasse",
+      "breakpoints": true
+    },
+    {
+      "idx": 600,
+      "version": "7",
+      "when": 1798126470756,
+      "tag": "0600_bwa_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 601,
+      "version": "7",
+      "when": 1798126480180,
+      "tag": "0601_bwa_plan_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 602,
+      "version": "7",
+      "when": 1798154558532,
+      "tag": "0602_rolle_vertrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 603,
+      "version": "7",
+      "when": 1798157264807,
+      "tag": "0603_belegart_gutschrift",
+      "breakpoints": true
+    },
+    {
+      "idx": 604,
+      "version": "7",
+      "when": 1798162691982,
+      "tag": "0604_darlehen_kostenstellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 605,
+      "version": "7",
+      "when": 1798187447234,
+      "tag": "0605_kasse_belege",
+      "breakpoints": true
+    },
+    {
+      "idx": 606,
+      "version": "7",
+      "when": 1798187459748,
+      "tag": "0606_kasse_belege_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 607,
+      "version": "7",
+      "when": 1798190447428,
+      "tag": "0607_monatliche_nummernkreise",
+      "breakpoints": true
+    },
+    {
+      "idx": 608,
+      "version": "7",
+      "when": 1798197492409,
+      "tag": "0608_markenprofil_kostenstellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 609,
+      "version": "7",
+      "when": 1798198861085,
+      "tag": "0609_sitzung_sso_firmen",
+      "breakpoints": true
+    },
+    {
+      "idx": 610,
+      "version": "7",
+      "when": 1798200657449,
+      "tag": "0610_rechnung_aus_lieferscheinen",
+      "breakpoints": true
+    },
+    {
+      "idx": 611,
+      "version": "7",
+      "when": 1798207285440,
+      "tag": "0611_mehrere_inhaber",
+      "breakpoints": true
+    },
+    {
+      "idx": 612,
+      "version": "7",
+      "when": 1798207294846,
+      "tag": "0612_mehrere_inhaber_schutz",
+      "breakpoints": true
+    },
+    {
+      "idx": 613,
+      "version": "7",
+      "when": 1798212363698,
+      "tag": "0613_arbeitsanteil",
       "breakpoints": true
     }
   ]

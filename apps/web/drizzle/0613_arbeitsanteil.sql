@@ -21,7 +21,7 @@ ALTER TABLE "quote_lines" ADD CONSTRAINT "quote_lines_arbeitsanteil" CHECK (num_
 ALTER TABLE "quote_lines" ADD CONSTRAINT "quote_lines_arbeitsanteil_prozent" CHECK ("quote_lines"."arbeitsanteil_prozent" between 1 and 10000);--> statement-breakpoint
 ALTER TABLE "quote_lines" ADD CONSTRAINT "quote_lines_arbeitsanteil_betrag" CHECK ("quote_lines"."arbeitsanteil_betrag" > 0);
 --> statement-breakpoint
--- Format 8 der Rechnungen und Format 5 der Angebote lesen die neuen Spalten, mit denselben Teilen wie Format 7 und 4 (0574)
+-- Format 11 der Rechnungen und Format 5 der Angebote lesen die neuen Spalten, mit denselben Teilen wie Format 10 (0610) und 4 (0574)
 DO $$
 DECLARE
   rechnungen jsonb := '{
@@ -41,8 +41,8 @@ DECLARE
     ]
   }';
 BEGIN
-  EXECUTE haben_seal_builder_sql('haben_doc_invoices_8', rechnungen);
-  PERFORM haben_seal_format('invoices', 'haben_doc_invoices_8', haben_seal_paths('invoices', rechnungen));
+  EXECUTE haben_seal_builder_sql('haben_doc_invoices_11', rechnungen);
+  PERFORM haben_seal_format('invoices', 'haben_doc_invoices_11', haben_seal_paths('invoices', rechnungen));
   EXECUTE haben_seal_builder_sql('haben_doc_quotes_5', angebote);
   PERFORM haben_seal_format('quotes', 'haben_doc_quotes_5', haben_seal_paths('quotes', angebote));
 END;

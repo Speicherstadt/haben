@@ -238,6 +238,19 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
     expect(vorher.versteuerung).toBe("ist");
   }, 60_000);
 
+  it("Kleinunternehmer: im Kopf des Zeitraums, beim Wechsel im Zeitraum teils (SKR03, ist)", async () => {
+    await reset("ist", "SKR03", "einzelunternehmen");
+    // Vor dem Tag galt § 19 UStG, ab ihm die Regelbesteuerung
+    await sql`update company set regelbesteuerung_ab = '2026-03-01' where id = 1`;
+    const stand = async (von: string, bis: string) =>
+      (await bwaExport.bwaExport({ zeitraum: { von, bis }, vergleich: "keiner", leer: false }, "2026-04-03")).kleinunternehmer;
+    expect([await stand("2026-01-01", "2026-02-28"), await stand("2026-01-01", "2026-03-31"), await stand("2026-03-01", "2026-03-31")]).toEqual([
+      "ganz",
+      "teils",
+      "nein",
+    ]);
+  }, 60_000);
+
   it("Einzelunternehmen: eine aufgehobene Zahlung an das Finanzamt hebt sich auch je Konto auf (SKR04, ist)", async () => {
     await reset("ist", "SKR04", "einzelunternehmen");
     await bank.importStatement(actor, { bytes: dkbCsv([umsatz("12.03.26", "Finanzamt USt", "-500,00")]), filename: "maerz.csv" }, null);
@@ -424,6 +437,26 @@ describe.skipIf(!testDatabaseUrl)("Export der BWA (Postgres, #1635)", () => {
       // „leer=1“: auch Zeilen ohne Beträge
       expect(text).toContain("Material- und Wareneinkauf;0,00;");
     }, 60_000);
+
+    it.each([
+      ["Trenner und Punkt am Ende", "Mustermann IT · Max Mustermann e.K.", "-Mustermann-IT-Max-Mustermann-e.K"],
+      ["Sonderzeichen am Rand", '"Bau" – Nord?', "-Bau-Nord"],
+      ["Strich mit nur einem Leerzeichen", "Müller -Söhne", "-Müller-Söhne"],
+      ["Header und Pfad", 'Evil"\r\nBcc: x@example.com; filename="../x.exe', "-Evil-Bcc-x@example.com;-filename=-..-x.exe"],
+      ["sehr langer Name", "ü".repeat(200), `-${"ü".repeat(92)}`],
+      ["nur Sonderzeichen", "///", ""],
+      ["ohne Namen", "", ""],
+    ])(
+      "Dateiname wie bei allen anderen Dateien (#2535): %s",
+      async (_, name, ende) => {
+        await reset("ist", "SKR03", "einzelunternehmen");
+        await sql`update company set name = ${name} where id = 1`;
+        const header = (await abrufen("csv", "jahr=2026&zeitraum=q1&vergleich=keiner")).headers.get("Content-Disposition")!;
+        expect(header).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9\-._~!%]+$/);
+        expect(decodeURIComponent(header.split("''")[1]!)).toBe(`BWA-2026-Q1${ende}.csv`);
+      },
+      60_000,
+    );
 
     it.each([
       ["xlsx", "jahr=2026&zeitraum=m3", 404],

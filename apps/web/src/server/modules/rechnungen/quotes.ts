@@ -25,6 +25,7 @@ import {
   sellerIssues,
   withCustomLayout,
   type Company,
+  kontaktMarkenprofil,
 } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -34,7 +35,7 @@ import { lineLayout } from "./draft-line.ts";
 import { openAbschlaege } from "./advance-deductions.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
-import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
+import { belegSaetze, uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
@@ -51,6 +52,7 @@ import { InvoiceError } from "./invoice-error.ts";
 import { withLineDetails } from "./quote-line-details.ts";
 import { quoteCurrencyIssues } from "./quote-currency.ts";
 import type { Invoice } from "./invoices.ts";
+import { markenKostenstellenSperren } from "./marken-kostenstellen.ts";
 import { copyQuoteAttachments } from "./quote-attachments.ts";
 import { storeQuoteChoices } from "./quote-choices.ts";
 import { confirmationInvoiceOfQuote } from "./quote-billing.ts";
@@ -162,7 +164,7 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
     const numbering = quote.replacesQuoteId ? await revisionNumbering(tx, quote) : await counterNumbering(tx, company, quote, contact!, buyer.kundennummer);
     const { number } = numbering;
     // Platzhalter in Einleitung und Hinweis (#1334) auflösen; so stehen sie auch im Angebot
-    const doc = angebotMitPlatzhaltern(quoteDocumentFor(quote, lines, seller, buyer, number), company);
+    const doc = angebotMitPlatzhaltern(quoteDocumentFor(quote, lines, seller, buyer, number), await belegSaetze(tx, company, { seller }));
     const briefkopf = await loadLetterhead(tx, quote.letterheadProfileId);
     const pdf = await withCustomLayout("angebot", briefkopf, (letterhead) => buildQuotePdf({ ...doc, ...letterhead }), tx);
     const pdfSha256 = await storeGeneratedPdf(tx, pdf);
@@ -215,8 +217,8 @@ function abschlagPosition(
   };
 }
 
-/** Position eines Angebots für die Rechnung daraus und für seine Kopie */
-const uebernommenePosition = (line: QuoteLine) => ({
+/** Position des Angebots als Eingabe für Rechnung oder neues Angebot, mit Rabatt und Gliederung */
+const positionAus = (line: Omit<QuoteLine, "net">) => ({
   description: line.description,
   detail: line.detail,
   itemNumber: line.itemNumber,
@@ -265,8 +267,13 @@ export async function quoteToInvoice(
     if (variant === null && finalAbschlaege(await quoteBilling(id, null, tx)).length > 0) {
       throw new QuoteError("Zum Angebot gibt es Abschlagsrechnungen; die Schlussrechnung bitte in Haben erstellen.");
     }
+    const uebernommen = await uebernommenesMarkenprofil(tx, locked);
+    const letterheadProfileId = uebernommen === undefined ? await kontaktMarkenprofil(tx, locked.contactId) : uebernommen;
     // Auswahl des Kunden zuerst festhalten: Rechnung, Abschläge und Auftragsbestätigung beruhen auf ihr
-    if (options.choices) await storeQuoteChoices(tx, id, options.choices);
+    if (options.choices) {
+      await markenKostenstellenSperren(tx, letterheadProfileId);
+      await storeQuoteChoices(tx, id, options.choices);
+    }
     const { lines: allLines, contact, choices } = (await getQuote(id, tx))!;
     const lines = withLineDetails(orderLines(allLines, choices), options.lineDetails ?? []);
     const company = await loadCompany(tx);
@@ -284,7 +291,7 @@ export async function quoteToInvoice(
     // Die Person des Angebots geht in die Rechnung über, solange sie noch aktiv ist; sonst wählt man in der Rechnung neu
     const contactPersonId =
       locked.contactPersonId && (await contactPersonProblem(tx, locked.contactId, locked.contactPersonId)) === null ? locked.contactPersonId : null;
-    const invoiceLines: DraftInput["lines"] = [...lines.map(uebernommenePosition), ...(options.extraLines ?? [])];
+    const invoiceLines: DraftInput["lines"] = [...lines.map(positionAus), ...(options.extraLines ?? [])];
     // Zusatzzeilen der API (#2432) wie draftSchema prüfen (höchstens 200 Positionen, Gesamtrabatt); ohne sie hat finalizeQuote schon geprüft
     if (options.extraLines?.length && variant !== "abschlag") {
       if (invoiceLines.length > 200) throw new InvoiceError("Höchstens 200 Positionen je Rechnung, mit den Positionen des Angebots.");
@@ -297,7 +304,7 @@ export async function quoteToInvoice(
         contactId: locked.contactId,
         contactPersonId,
         bankverbindungId: await uebernommeneBankverbindung(tx, locked),
-        letterheadProfileId: await uebernommenesMarkenprofil(tx, locked),
+        letterheadProfileId,
         issueDate: today,
         serviceFrom: newFinal ? today : locked.serviceFrom,
         serviceTo: newFinal ? null : locked.serviceTo,
@@ -367,7 +374,7 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
-    lines: lines.map((line) => ({ ...uebernommenePosition(line), kind: line.kind })),
+    lines: lines.map((line) => ({ ...positionAus(line), kind: line.kind })),
   };
   const parsed = quoteDraftSchema.parse(input);
   return withActor(actor, async (tx) => {

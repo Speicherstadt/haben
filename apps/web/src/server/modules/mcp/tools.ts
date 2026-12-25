@@ -21,6 +21,7 @@ import { McpError } from "./tokens.ts";
 import { lieferschein, lieferscheinInput, lieferscheine, lieferscheineInput } from "./lieferscheine.ts";
 import { ustidBestaetigungen, ustidBestaetigungenInput } from "./ustid-bestaetigungen.ts";
 import { ARCHIV_TOOLS } from "./archiv.ts";
+import { ARTIKEL_TOOLS } from "./artikel.ts";
 import { JAHRESERKLAERUNG_TOOLS } from "./jahreserklaerung.ts";
 import { LEXOFFICE_BELEG_TOOLS, LEXOFFICE_BUCHUNGEN_TOOLS, legacyNeutral, legacyVatMonth } from "./lexoffice.ts";
 import { RECHNUNGEN_TOOLS } from "./rechnungen.ts";
@@ -29,7 +30,7 @@ import { kleinunternehmerFor, periodFrom, VORANMELDUNG_TOOLS } from "./voranmeld
 import { euro, link, type McpTool, type ToolContext, tool, yearSchema } from "./werkzeug.ts";
 
 /*
- * Werkzeuge für KI-Assistenten, Stufe 1: nur lesen (#96). Jedes ist eine dünne Hülle um die öffentliche Schnittstelle
+ * Lesende Werkzeuge für KI-Assistenten (#96); die für Entwürfe stehen in modules/api/ki-entwuerfe.ts. Jedes ist eine dünne Hülle um die öffentliche Schnittstelle
  * der Module und liefert Antworten statt Rohdaten, gekürzt auf das Nötige. Beträge in Euro (nicht in Cent), Datumsangaben
  * als JJJJ-MM-TT, Links führen auf die Seite in Haben, auf der man prüft und entscheidet.
  *
@@ -46,7 +47,8 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Schätzung des Kontostands der nächsten Wochen oder Monate wie die Seite Liquiditätsvorschau: Start, Tiefpunkt mit Tag, Ende, " +
       "Warnung vor dem Mindestbestand, Hinweise, Zeiträume je Woche oder Monat, Kontostände je Konto und die einzelnen Posten mit Sicherheit " +
-      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen und Nachzahlungen der Vorjahre; wahlweise Verbindlichkeiten zum Skonto-Termin. " +
+      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen und Nachzahlungen der Vorjahre; wahlweise Verbindlichkeiten zum Skonto-Termin " +
+      "und ein Szenario, in dem ein Kunde oder alle später zahlen. " +
       "Eine Prognose, keine Buchung.",
     scope: "haben:lesen",
     input: liquiditaetInput,
@@ -54,6 +56,8 @@ export const MCP_TOOLS: McpTool[] = [
   }),
 
   ...RECHNUNGEN_TOOLS,
+
+  ...ARTIKEL_TOOLS,
 
   tool({
     name: "lieferscheine",

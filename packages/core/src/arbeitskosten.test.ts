@@ -4,6 +4,7 @@ import {
   arbeitsanteilProblem,
   arbeitsanteilSchema,
   arbeitskostenAnteil,
+  arbeitskostenAnteilGesamt,
   arbeitskostenFelder,
   arbeitskostenImBeleg,
   arbeitskostenJeSatz,
@@ -62,6 +63,17 @@ describe("arbeitskostenAnteil (§ 35a EStG)", () => {
   it("Storno: negierte Positionen ergeben den negierten Anteil", () => {
     const storno = melder(1900).map((l) => ({ ...l, unitPrice: -l.unitPrice }));
     expect(arbeitskostenAnteil(storno, "netto")).toBe(-(5900 + 1121));
+  });
+
+  it("Rechnung mit Korrekturen: die Steuer kommt einmal auf den Rest je Satz, nicht je Beleg gerundet (#3861)", () => {
+    const beleg = (unitPrice: number, priceMode: "netto" | "brutto" = "netto") => ({
+      lines: [{ quantity: 1000, unitPrice, taxRate: 1900, arbeitskosten: true }],
+      priceMode,
+    });
+    // 1.250,50 − 98,75 = 1.151,75 €, dazu 19 % = 218,83 €; einzeln gerundet wären es 237,60 − 18,76 = 218,84 €
+    expect(arbeitskostenAnteilGesamt([beleg(125_050), beleg(-9_875)])).toBe(137_058);
+    expect(arbeitskostenAnteilGesamt([beleg(119_000, "brutto"), beleg(-23_800, "brutto")])).toBe(95_200);
+    expect(arbeitskostenAnteilGesamt([{ lines: [{ quantity: 1000, unitPrice: 5000, taxRate: 1900 }], priceMode: "netto" }])).toBeNull();
   });
 });
 

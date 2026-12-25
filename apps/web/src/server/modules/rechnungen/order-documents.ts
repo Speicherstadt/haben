@@ -17,8 +17,10 @@ import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { quoteChoices } from "./quote-choices.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, type ReferenceColumns } from "./order-references.ts";
+import type { SelectedQuantity } from "./confirmation-selection.ts";
 import { quoteDocumentFor } from "./quote-document.ts";
 import { today } from "../../today.ts";
+import { belegSaetze } from "./beleg-markenprofil.ts";
 import { angebotMitPlatzhaltern, mitVorlage } from "./beleg-platzhalter.ts";
 
 /**
@@ -57,14 +59,15 @@ function confirmationSeller(seller: Seller, company: Company): Seller {
  * der Auswahl des Kunden, auf Wunsch mit dem Zahlungsplan, Anschriften aus den aktuellen Stammdaten. Ohne Entwurf greift
  * der Standardtext beim Erzeugen (#1494), aber nur, wo das Angebot keinen eigenen Text hat
  */
-export async function confirmationQuoteDocument(q: Db | Tx, { quote, lines, choices }: AcceptedQuote, company: Company) {
-  const standard = await standardTexte("auftragsbestaetigung", q);
+export async function confirmationQuoteDocument(q: Db | Tx, { quote, lines, choices }: AcceptedQuote, company: Company, selection?: SelectedQuantity[]) {
+  const standard = await standardTexte("auftragsbestaetigung", quote.seller.profil?.id, q);
   const texte = mitVorlage(quote);
   const mitStandard = { intro: texte.intro || standard.kopf, note: texte.note || standard.fuss };
   const buyer = await withCurrentBuyer(q, quote.buyer, quote.contactId);
   return quoteDocumentFor({ ...quote, ...mitStandard }, lines, confirmationSeller(quote.seller, company), buyer, quote.number, {
     choices,
     withPlan: quote.paymentPlanInConfirmation,
+    selection,
   });
 }
 
@@ -75,7 +78,7 @@ export async function confirmationPdf(quoteId: string) {
   const company = await loadCompany();
   // Platzhalter mit den Werten der Bestätigung (gewählte Positionen), nicht mit denen des Angebots (#1334); unter der Summe
   // steht der eigene Satz der Bestätigung (confirmationText), nicht der Schlusssatz des Angebots (#1211)
-  const doc = angebotMitPlatzhaltern(await confirmationQuoteDocument(db, accepted, company), company);
+  const doc = angebotMitPlatzhaltern(await confirmationQuoteDocument(db, accepted, company), await belegSaetze(db, company, quote));
   // Wie beim Festschreiben (order-confirmations.ts): Das Angebot geht ohne die Nummern, die Bestätigung nicht (#3831)
   if (!doc.seller.steuernummer && !doc.seller.ustId) throw new OrderDocumentError("Firmendaten: Steuernummer oder USt-IdNr. fehlt.");
   const pdf = await withCustomLayout("auftragsbestaetigung", await loadLetterhead(db, quote.seller.profil?.id), (letterhead) =>

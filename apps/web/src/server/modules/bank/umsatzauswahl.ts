@@ -14,6 +14,7 @@ import {
   kartenausgleichGegenkonten,
   findTransferCounterpart,
   suggestLohnsteuer,
+  suggestSozialversicherung,
   zahlungsReferenz,
 } from "@haben/core";
 import { paypalKundenzahlungsart } from "@haben/import";
@@ -26,6 +27,7 @@ import { reassignmentSourcesForTransactions } from "./allocation-reassignment.ts
 import type { AllocationInput, SplitInput } from "./allocation.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
 import { openItems } from "./offene-posten.ts";
+import { offeneSvBeitraege } from "./sv-offen.ts";
 import { referenzGegenbuchungen } from "./geldtransit-referenz.ts";
 import { gebuehrPartnerLaden, listTransactions, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 import { offeneUebertragsKandidaten } from "./uebertrag-kandidaten.ts";
@@ -172,6 +174,7 @@ export async function mitHinweisen(
   verteilung = vorschlagsverteilung(items, own),
 ) {
   const lohnsteuer = await lstaZahlbetraege();
+  const svOffen = await offeneSvBeitraege();
   const learned = await learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount));
   // Nur mit Gelerntem kommt es darauf an, ob es die Gegenbuchung gibt
   const gelerntStattAusgleich = await ohneKartenausgleich(
@@ -209,6 +212,7 @@ export async function mitHinweisen(
     if (gelerntStattAusgleich.has(row.id)) direct = null;
     // Wie die Detailansicht: Lastschrift des Finanzamts über den Betrag einer Lohnsteuer-Anmeldung, vor dem Gelernten
     if (!match && !direct && row.open === row.amount) direct = suggestLohnsteuer(row, lohnsteuer);
+    if (!match && !direct && row.open === row.amount) direct = suggestSozialversicherung(row, svOffen);
     // Gelernte Buchungsarten müssen auf diesem Konto zulässig sein (#873).
     const previous = learned.get(row.id);
     const hasSuggestion = !!match || (direct !== null && !direct.requiresCounterpart) || (previous !== undefined && aufKontoAngeboten(previous.kind, purpose));

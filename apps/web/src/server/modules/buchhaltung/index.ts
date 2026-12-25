@@ -21,8 +21,13 @@ export {
   type Asset,
   updateAsset,
 } from "./assets.ts";
+export { afaPlanFehlerFeld, afaPlanFehlerListe } from "./asset-plan.ts";
+export { sammelpostenAnschaffungen } from "./sammelposten-anschaffungen.ts";
+export { afaSperren } from "./asset-sperre.ts";
 export {
   afaBuchenStand,
+  afaNichtMehrBuchbar,
+  afaVorWechselOffen,
   depreciationForEuer,
   iabAnlagenGewinn,
   iabAnlagenUeberleitungen,
@@ -86,6 +91,7 @@ export {
 export { umgebuchteUst } from "./ust-umbuchung.ts";
 export {
   activeOpenings,
+  beginnDerBuecher,
   firstEntryBefore,
   lockOpenings,
   openingAfter,

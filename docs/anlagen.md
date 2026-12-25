@@ -26,14 +26,25 @@ Im Abschnitt **Anlage** kannst du eingerichtete Kostenstellen für KOST1 und KOS
 | Fahrzeug | linear, 6 Jahre | 0320 / 0520 | 4832 / 6222 |
 | Computer, Hardware und Software | Nutzungsdauer 1 Jahr | 0420 / 0650 | 4830 / 6220 |
 | Büromöbel und Büroeinrichtung | linear, 13 Jahre | 0420 / 0650 | 4830 / 6220 |
-| Sonstige Betriebs- und Geschäftsausstattung | linear, Nutzungsdauer selbst eintragen | 0490 / 0690 | 4830 / 6220 |
-| Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot) | linear, Nutzungsdauer selbst eintragen | 0380 / 0560 | 4832 / 6222 |
+| Sonstige Betriebs- und Geschäftsausstattung | linear, Nutzungsdauer aus der Tabelle suchen oder eintragen | 0490 / 0690 | 4830 / 6220 |
+| Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot) | linear, Nutzungsdauer aus der Tabelle suchen oder eintragen | 0380 / 0560 | 4832 / 6222 |
 
-Die Vorschläge folgen der amtlichen AfA-Tabelle. Du kannst Abschreibung und Nutzungsdauer ändern.
+Die Vorschläge für Fahrzeuge und Büromöbel stehen so in der amtlichen AfA-Tabelle; für Computer gilt sie [seit 2021 nicht mehr](#nutzungsdauer-aus-der-afa-tabelle). Du kannst Abschreibung und Nutzungsdauer ändern.
+
+### Nutzungsdauer aus der AfA-Tabelle
+
+Unter **Nutzungsdauer in Jahren** kannst du in der Anlage und im Beleg die amtliche Tabelle durchsuchen: Tipp bei **Eintrag in der AfA-Tabelle** das Wirtschaftsgut ein, etwa „Regal“ oder „Anhänger“, und wähle einen Treffer.
+
+- **Leeres Feld oder Vorschlag:** Haben trägt die Jahre der Tabelle ein. Du kannst sie ändern.
+- **Eigener Wert:** bleibt stehen, wenn du ihn eingetippt hast. Unter der Suche steht, was die Tabelle sagt; mit **übernehmen** trägst du es ein.
+- **Computer und Zubehör:** Die 3 Jahre der Tabelle gelten nur für Wirtschaftsjahre bis 2020 ([BMF-Schreiben vom 22.02.2022](https://betriebs-berater.ruw.de/news/media/2/BMF-22.2.22-15571.pdf), Rz. 8). Haben trägt sie nicht ein und nimmt einen Vorschlag, der noch im Feld steht, heraus. Nimm die Abschreibung **Computer und Software (Nutzungsdauer 1 Jahr)**; eine längere Nutzungsdauer trägst du selbst ein.
+- **Mehrere Treffer:** Ein Wort wie „Regal“ steht nicht in der Tabelle, Haben ordnet es passenden Einträgen zu. Wähle den, der zum Einsatz passt: Büro, Laden oder Lager.
+
+Quelle ist die [AfA-Tabelle für die allgemein verwendbaren Anlagegüter](https://www.bundesfinanzministerium.de/Content/DE/Standardartikel/Themen/Steuern/Weitere_Steuerthemen/Betriebspruefung/AfA-Tabellen/Ergaenzende-AfA-Tabellen/AfA-Tabelle_AV.pdf?__blob=publicationFile) (BMF-Schreiben vom 15.12.2000, BStBl I 2000, 1532; für Anschaffungen ab 2001, Stand Dezember 2026). Sie ist in Haben enthalten, die Suche fragt nichts im Internet ab. Es fehlen die Abschnitte 1 und 2 mit Gebäuden und Grundstückseinrichtungen. Wirtschaftsgüter daraus, etwa Bierzelte oder Zäune, schlägst du in der verlinkten Tabelle nach. Steht dein Wirtschaftsgut auch in der AfA-Tabelle deiner Branche, gilt deren Wert; diese Tabellen kennt Haben nicht.
 
 **Sonstige Transportmittel** sind bewegliche Transportmittel, die kein Pkw oder Lkw sind, etwa Anhänger, Lastenräder, Boote oder Gabelstapler:
 
-- **Nutzungsdauer:** trägst du für das einzelne Wirtschaftsgut nach der AfA-Tabelle ein (Anhänger etwa 11 Jahre, Fahrräder 7 Jahre); die sechs Jahre für Pkw schlägt Haben hier nicht vor.
+- **Nutzungsdauer:** suchst du für das einzelne Wirtschaftsgut [in der AfA-Tabelle](#nutzungsdauer-aus-der-afa-tabelle) (Anhänger 11 Jahre, Fahrräder 7 Jahre); die sechs Jahre für Pkw schlägt Haben hier nicht vor.
 - **Nur für die Art Fahrzeug** gibt es die Privatnutzung nach der Listenpreismethode und die AfA für Elektrofahrzeuge (§ 7 Abs. 2a EStG). Für Fahrräder und E-Bikes gibt es die [Umsatzsteuer auf die Privatnutzung](#private-nutzung-von-fahrrädern-und-e-bikes).
 - **Sonst wie jede Anlage:** Zugang, AfA, Abgang und Verkauf; in der Anlage AVEÜR stehen sie bei den übrigen beweglichen Wirtschaftsgütern, in der E-Bilanz unter „sonstige Transportmittel“.
 
@@ -46,9 +57,23 @@ Die Vorschläge folgen der amtlichen AfA-Tabelle. Du kannst Abschreibung und Nut
 | Geringwertiges Wirtschaftsgut | Allein nutzbar und bis 800 € netto: du darfst es voll im Jahr der Anschaffung absetzen, ein Wahlrecht (§ 6 Abs. 2 EStG). Konten 0480 / 0670, AfA 4855 / 6260. |
 | Sammelposten | Allein nutzbar und von 250,01 € bis 1.000 € netto: du darfst es gleichmäßig verteilen, je ein Fünftel im Anschaffungsjahr und in den vier folgenden Jahren, ein Wahlrecht (§ 6 Abs. 2a EStG). Ein Abgang ändert daran nichts. Konten 0485 / 0675, AfA 4862 / 6264. |
 
-GWG und Sammelposten prüft Haben gegen die Grenzen. Maßgeblich ist der Nettobetrag, auch wenn die Anschaffungskosten die Vorsteuer enthalten (ohne Vorsteuerabzug).
+GWG und Sammelposten prüft Haben gegen die Grenzen, wenn die Anlage entsteht. Maßgeblich ist der Nettobetrag, auch wenn die Anschaffungskosten die Vorsteuer enthalten ([R 9b Abs. 2 EStR](https://esth.bundesfinanzministerium.de/esth/2025/A-Einkommensteuergesetz/II-Einkommen-2-24b/4a-Umsatzsteuerrechtlicher-Vorsteuerabzug-9b/Paragraf-9b/r-9b.html)); abgeschrieben werden die vollen Kosten.
+
+- **Aus einem Beleg:** Es zählt das Netto der Positionen der jeweiligen Anlage.
+- **Ohne Beleg** (Übernahme, CSV) und ohne Vorsteuerabzug: Es reicht, wenn der Betrag selbst oder der Betrag ohne 19 % Umsatzsteuer in den Grenzen liegt. Ohne Vorsteuerabzug heißt: am Anschaffungstag Kleinunternehmer, oder die Firma bzw. der Betrieb der Kostenstelle (ohne KOST1 der für Buchungen ohne KOST1) zieht keine Vorsteuer. Bis zur ersten Buchung prüft Haben neu, wenn du Abschreibung, Kosten, Anschaffungstag oder KOST1 änderst.
+- **Investitionsabzugsbetrag:** Die Herabsetzung mindert auch den Betrag für die Grenzen (§ 7g Abs. 2 Satz 3 EStG); geprüft wird beim Zuordnen.
 
 Kleine Anschaffungen bis 800 € netto kannst du weiter mit der Kategorie **Hardware (GWG bis 800 € netto)** als Ausgabe buchen, ohne Eintrag im Anlagenverzeichnis.
+
+### Sammelposten: eine Wahl für das ganze Jahr
+
+Bildest du einen Sammelposten, gehört alles hinein, was du im selben Wirtschaftsjahr für über 250 € bis 1.000 € netto angeschafft hast und was man allein nutzen kann ([§ 6 Abs. 2a Satz 5 EStG](https://www.gesetze-im-internet.de/estg/__6.html)). Bis 250 € netto darfst du daneben sofort absetzen. Ist etwas in diesem Rahmen anders abgeschrieben, nennt Haben die betroffenen Anschaffungen unter **Anlagen** und in der [Jahreserklärung](jahreserklaerung.md). Der Hinweis sperrt nichts: Ob man etwas allein nutzen kann, weiß Haben nicht.
+
+- **Computer und Software** zählen trotz der Nutzungsdauer von einem Jahr mit, denn die Nutzungsdauer spielt beim Sammelposten keine Rolle ([BMF-Schreiben vom 30.09.2010](https://esth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/IX/anhang-16-IX.html), Rn. 11 und 15). Nicht hinein gehören Software über 800 € netto ([R 5.5 Abs. 1 EStR](https://esth.bundesfinanzministerium.de/esth/2025/A-Einkommensteuergesetz/II-Einkommen-2-24b/3-Gewinn-4-7i/Paragraf-5/r-5-5.html)) und Geräte, die nur am Computer laufen, etwa ein reiner Drucker. Haben kann beides nicht unterscheiden: mit Steuerberatung abstimmen.
+- **Kategorie Hardware:** Auch gebuchte Belege zählen, je Position über 250 € netto. Stehen mehrere Geräte in einer Position, sieht Haben die einzelnen Preise nicht; eine Gutschrift hebt den Kauf im Vergleich nicht auf.
+- **Mehrere Betriebe:** Haben vergleicht je Betrieb, weil das BMF-Schreiben den Sammelposten je Bilanz bzw. EÜR vorsieht (Rn. 9). Für mehrere Betriebe einer Person steht das dort nicht ausdrücklich: mit Steuerberatung abstimmen.
+- **Nicht verglichen** werden Anlagen, die du erst nach dem Jahr der Anschaffung aus einem anderen Programm übernommen hast, stornierte Belege und was im Jahr der Anschaffung schon wieder abging (Rn. 10). Auch Belege, die im alten Programm schon bezahlt waren, vergleicht Haben nicht: Als Beleg übernimmt es nur [offene Posten](umzug.md#schritt-3-offene-posten-übernehmen).
+- **Ohne Vorsteuerabzug und ohne Beleg** rechnet Haben für den Vergleich 19 % Umsatzsteuer aus den Anschaffungskosten heraus. Bei 7 % oder ohne Umsatzsteuer kann der Hinweis deshalb fehlen oder zu viel nennen.
 
 ## Degressive AfA
 
@@ -110,7 +135,7 @@ Bei [mehreren Betrieben](buchhaltung.md#mehrere-betriebe) gilt § 7g je Betrieb 
 
 - **Höchstbetrag und Gewinn:** Beim Erfassen wählst du den Betrieb, vorgewählt ist der für Buchungen ohne KOST1. Die Grenze von 200.000 € für den offenen Bestand rechnet Haben je Betrieb, den Gewinn trägst du für den gewählten Betrieb ein. Ein IAB, den du ohne eingeschaltete Betriebe erfasst hast, zählt zum Betrieb für Buchungen ohne KOST1.
 - **Zuordnen:** Die Anlage gehört über ihre KOST1 zu einem Betrieb, ohne KOST1 oder mit einer KOST1 ohne Betrieb zu dem für Buchungen ohne KOST1. Ein IAB lässt sich nur einer Anlage seines Betriebs zuordnen (§ 7g Abs. 1 Satz 1 und Abs. 2 EStG); das gilt auch, wenn du später die KOST1 der Anlage änderst. Bei ausgeschalteten Betrieben prüft Haben den Betrieb beim Zuordnen nicht und rechnet die Grenzen gemeinsam; ein gespeicherter Betrieb bleibt erhalten.
-- **Betrieb ändern:** In der Liste wählst du einen anderen Betrieb, solange keine Anlage zugeordnet und kein Rest zurückgenommen ist. Bei einem neuen Abzug muss außerdem das Abzugsjahr offen und dessen Anlage EÜR nicht abgegeben sein; er steht danach wieder unter **Zu prüfen**, und **Angaben ergänzen** prüft Gewinn, Bestand und Folgejahre des neuen Betriebs. Einen bereits erklärten Altbestand stellst du auf den Betrieb um, in dem du ihn erklärt hast; Haben prüft dann die Bestandsgrenze des neuen Betriebs.
+- **Betrieb ändern:** In der Liste wählst du einen anderen Betrieb, solange keine Anlage zugeordnet und kein Rest zurückgenommen ist. Bei einem neuen Abzug muss außerdem das Abzugsjahr offen sein, und dessen Anlage EÜR darf weder gemeinsam noch für den alten oder den neuen Betrieb abgegeben sein; er steht danach wieder unter **Zu prüfen**, und **Angaben ergänzen** prüft Gewinn, Bestand und Folgejahre des neuen Betriebs. Einen bereits erklärten Altbestand stellst du auf den Betrieb um, in dem du ihn erklärt hast; Haben prüft dann die Bestandsgrenze des neuen Betriebs.
 - **Nutzung:** Nutzt ein anderer deiner Betriebe die Anlage zu mehr als 10 %, ist das schädlich, außer bei Vermietung (Rz. 45). Unschädlich ist es auch, wenn ein einheitliches Unternehmen nur aus steuerlichen Gründen in zwei Betriebe geteilt ist und du die Anlage höchstens zu 10 % privat nutzt (Rz. 46); dann müssen Gewinngrenze und Höchstbetrag auch für beide Betriebe zusammen eingehalten sein (Rz. 47). Haben prüft weder die Nutzung noch die gemeinsamen Grenzen; die Bestätigung beim Zuordnen weist darauf hin.
 
 Bei einem Abgang vor Ende des Folgejahres verlangt Haben zuerst die Rücknahme der Zuordnung; steuerliche Ausnahmen für vorzeitige Abgänge klärst du außerhalb von Haben. Hebst du eine Zuordnung auf, ist der Betrag wieder frei; schon gebuchte AfA berichtigt Haben im Einzelunternehmen und in der GbR mit einer Differenzbuchung in den offenen Jahren, bei GmbH und UG ändert sich der steuerliche Abschreibungsplan.
@@ -186,7 +211,7 @@ Aus Lexoffice und den meisten anderen Programmen kommt kein Anlagenverzeichnis �
 | Feld | Woher |
 |---|---|
 | Bezeichnung, Art, Abschreibung, Nutzungsdauer | wie in der bisherigen Buchhaltung |
-| Anschaffungsdatum und Anschaffungskosten netto | aus dem Anlagenverzeichnis |
+| Anschaffungsdatum und Anschaffungskosten | aus dem Anlagenverzeichnis; netto, ohne Vorsteuerabzug einschließlich der Umsatzsteuer |
 | Erster Tag in Haben | in der Regel der 01.01. des ersten Jahres, das du in Haben buchst; ein Monatserster oder der Anschaffungstag |
 | Restbuchwert zum Vortag | Buchwert am Tag davor, beim 01.01. der 31.12. des Vorjahres laut bisheriger Buchhaltung |
 
@@ -213,7 +238,13 @@ Solange nichts gebucht ist, lässt sich eine übernommene Anlage ändern und lö
 
 ## AfA buchen
 
-**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres, dazu die Privatnutzung [gemieteter und geleaster Fahrzeuge](#gemietete-und-geleaste-fahrzeuge). Das geht ab dem letzten Monat des Wirtschaftsjahres, im Kalenderjahr also ab dem 1. Dezember, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Die Rückfrage nennt die Zahl der Anlagen, die Summe der AfA und, bei Abgängen im Jahr, deren Restbuchwert. Denselben Knopf hat der Fehler zur fehlenden AfA auf der [Jahreserklärung](jahreserklaerung.md) und im [Jahresabschluss](gmbh-abschluss.md#fehlende-afa-mit-dem-abschluss-buchen), der sie auch mitbuchen kann. Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
+**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres, dazu die Privatnutzung [gemieteter und geleaster Fahrzeuge](#gemietete-und-geleaste-fahrzeuge). Das geht ab dem letzten Monat des Wirtschaftsjahres, im Kalenderjahr also ab dem 1. Dezember, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Die Rückfrage nennt die Zahl der Anlagen, die Summe der AfA und, bei Abgängen im Jahr, deren Restbuchwert. Denselben Knopf hat der Fehler zur fehlenden AfA auf der [Jahreserklärung](jahreserklaerung.md) und im [Jahresabschluss](gmbh-abschluss.md#fehlende-afa-mit-dem-abschluss-buchen), der sie auch mitbuchen kann.
+
+- **Plan nicht berechenbar:** **AfA … buchen**, die [Jahreserklärung](jahreserklaerung.md), der Jahresabschluss und die E-Bilanz nennen die Anlage mit dem Grund, und sie steht in der Liste; gebucht wird dann für das Jahr nichts, bis sie berichtigt ist. In GmbH und UG hält ein nicht berechenbarer Steuerplan (etwa wegen der Sonder-AfA) die Buchung nicht auf; Jahresabschluss und E-Bilanz melden ihn.
+- **Gesperrte Jahre** (abgeschlossen, vor der Eröffnung oder im früheren Kontenrahmen gebucht): Die AfA bleibt dort als offen stehen und hält die späteren Jahre nicht auf. Ob und wie sie nachzuholen ist, klärst du mit der Steuerberatung; der Jahresabschluss weist darauf hin.
+- **Ausstehende Eröffnung:** Fiele die Eröffnungsbuchung einer übernommenen Anlage in ein gesperrtes Jahr, gilt das Jahr weiter als zuerst zu buchen. Setze dann **Erster Tag in Haben** und den Restbuchwert auf das erste Jahr, das sich noch buchen lässt.
+
+Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
 
 ```
 4832 Abschreibungen auf Kfz   6.000,00   an  0320 Pkw   6.000,00
