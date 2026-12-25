@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateiAnzahl, auswahlText } from "./lastschrift-auswahl.ts";
+import { dateiAnzahl, auswahlText, rueckfrage } from "./lastschrift-auswahl.ts";
 
 const wahl = (core: number, b2b = 0) => [
   ...Array.from({ length: core }, () => ({ scheme: "CORE" as const })),
@@ -14,5 +14,25 @@ describe("Auswahlzeile unter Lastschriften (#2636)", () => {
   it("nennt Anzahl und Summe, mehrere Dateien und Ausgeblendetes nur, wenn es sie gibt", () => {
     expect(auswahlText(wahl(1), 29_750, 0)).toMatch(/^1 ausgewählt · 297,50\s€$/);
     expect(auswahlText(wahl(1_000, 1), 100, 1_200)).toMatch(/^1\.001 ausgewählt · 1,00\s€ · 3 Dateien · 1\.200 ausgeblendet, nicht dabei$/);
+  });
+});
+
+describe("Rückfrage vor dem Erzeugen (#4078)", () => {
+  const konto = { name: "Girokonto", iban: "DE89370400440532013000" };
+
+  it("nennt Anzahl, Summe, Konto und Zahl der Dateien", () => {
+    const { title, confirmLabel, facts } = rueckfrage(wahl(1_000, 1), 123_450, konto);
+    expect([title, confirmLabel]).toEqual(["3 Lastschriftdateien erzeugen?", "Dateien erzeugen"]);
+    expect(facts.map((f) => [f.label, f.value.replace(/\s/g, " ")])).toEqual([
+      ["Lastschriften", "1.001"],
+      ["Summe", "1.234,50 €"],
+      ["Konto", "Girokonto · DE89 3704 0044 0532 0130 00"],
+      ["Dateien", "3"],
+    ]);
+  });
+
+  it("spricht bei einer Datei in der Einzahl", () => {
+    const { title, confirmLabel } = rueckfrage(wahl(1), 100, konto);
+    expect([title, confirmLabel]).toEqual(["Lastschriftdatei erzeugen?", "Datei erzeugen"]);
   });
 });

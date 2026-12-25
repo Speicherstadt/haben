@@ -672,8 +672,21 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   await expect(page).toHaveURL(/einzug=\d{4}-\d{2}-\d{2}/);
   await alle.click();
   await expect(form.getByText("1 ausgewählt · 297,50 €")).toBeVisible();
+  // Erst die Rückfrage (#4078), per Tastatur: Der Fokus steht auf „Abbrechen“, Abbrechen erzeugt nichts und behält die Auswahl
+  const erzeugen = form.getByRole("button", { name: "Lastschriftdatei erzeugen" });
+  const dialog = page.getByRole("dialog", { name: "Lastschriftdatei erzeugen?" });
+  await erzeugen.press("Enter");
+  await faktenZeigen(page, "Lastschriften", "Summe", "Konto", "Dateien");
+  await expect(dialog.locator("dd")).toHaveText(["1", /^297,50\s€$/, "Girokonto · DE89 3704 0044 0532 0130 00", "1"]);
+  await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(erzeugen).toBeFocused();
+  await expect(zeile).toBeChecked();
+  await expect(page.getByRole("region", { name: "Erzeugte Dateien" })).toHaveCount(0);
   const download = page.waitForEvent("download");
-  await form.getByRole("button", { name: "Lastschriftdatei erzeugen" }).click();
+  await erzeugen.click();
+  await bestaetigen(page, "Datei erzeugen");
   const datei = await download;
   expect(datei.suggestedFilename()).toMatch(/^HABEN-[0-9A-F]{16}\.xml$/);
   const { readFile } = await import("node:fs/promises");
