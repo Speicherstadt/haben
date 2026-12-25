@@ -340,7 +340,9 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
     await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-05");
     await u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: id, amount: 129_700 });
-    expect((await genannt()).filter((z) => z.posten.includes("nach der Verrechnung"))).toEqual([]);
+    expect(await genannt()).toEqual([]);
+    expect(await kennzahlen(10)).toEqual(BERICHTIGT);
+    expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
   }, 60_000);
 
   it("Soll: mit Leistungsdatum wird der alte Forderungsausfall genannt, nicht die Zahlung davor", async () => {

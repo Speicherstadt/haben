@@ -102,7 +102,7 @@ Die Zuordnung steht im Journal und im DATEV-Buchungsstapel. Bei Anzahlungsanford
 | Einzelpreis | z. B. `95,00`. Auch `0,00` geht, etwa für eine kostenlose Lieferung; der Editor weist darauf hin, falls der Preis vergessen ist. Für einen Nachlass nimm den [Rabatt](#rabatte). |
 | Rabatt | Optional, als Prozent (`5 %`) oder Betrag (`30`). |
 | Steuersatz | 19 %, 7 % oder 0 % |
-| Kosten für § 35a EStG | Nur mit dem Haken **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen**, siehe [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg). |
+| Kosten für § 35a EStG | Nur mit dem Haken **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen**; bei **Teils Arbeit** mit dem Anteil in Prozent oder als Betrag, siehe [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg). |
 
 Der Zeilenbetrag ist Menge mal Einzelpreis, kaufmännisch auf Cent gerundet. Er steht schon, solange die Bezeichnung fehlt, aber blass: Erst eine vollständige Position zählt zur Summe. Die Umsatzsteuer rechnet Haben nach EN 16931 je Steuersatz auf die Summe der Zeilen, nicht je Zeile.
 
@@ -342,6 +342,15 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 - Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 - Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
 
+### Anhänge an der Vorlage
+
+PDF-Dateien hängst du an die gespeicherte Vorlage, in zwei Abschnitten unter den Positionen:
+
+- **Anhänge an jeder Rechnung:** bleiben an der Vorlage, etwa AGB oder eine Leistungsbeschreibung.
+- **Anhänge an der nächsten Rechnung:** gelten nur für einen Zeitraum, etwa der Leistungsnachweis des Monats. Die nächste Rechnung nimmt sie mit, danach stehen sie nicht mehr an der Vorlage. Holt Haben mehrere Termine nach, bekommt sie der früheste. Löschst du diesen Entwurf, sind sie mit weg.
+
+An der Rechnung sind es dann gewöhnliche [Anhänge](#zusätzliche-anhänge). Versendet Haben sie am Termin, gehen alle mit. Sind sie dafür zu groß (Microsoft 365: [2,5 MB](einrichtung-email.md#e-mail-über-microsoft-365)), scheitert der Versand; beim Versand von Hand kannst du Anhänge abwählen. Erlaubt sind PDF-Dateien bis 20 MB, zusammen höchstens zehn je Vorlage. Entfernst du einen Anhang an der Vorlage, behalten ihn die schon erzeugten Rechnungen.
+
 ## Rechnungsliste und Status
 
 Die Liste unter **Rechnungen** zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Das Suchfeld filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete.
@@ -369,7 +378,8 @@ Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen
 Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen und den Anfang der Prüfsumme des PDFs. **PDF öffnen** zeigt es in einem eigenen Tab. Hervorgehoben ist der nächste Schritt: **Rechnung senden**, solange sie noch nicht beim Kunden ist, **Zahlungserinnerung erstellen** bzw. **Nächste Mahnstufe**, sobald sie überfällig ist und das [Mahnwesen](rechnungen-zahlung.md#mahnwesen) eingeschaltet ist, oder bei einer stornierten Rechnung **Ersatzrechnung erstellen** ([Ersatzrechnung](rechnungen-korrigieren.md#rechnung-für-dieselbe-leistung-austauschen)).
 
 - **PDF herunterladen** liefert `<Belegart>-<Nummer>-<Betrieb>.pdf`, etwa `Rechnung-RE-2026-0034-Muster-GmbH.pdf`; **XML herunterladen** `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-`. Der Betrieb ist der Name, der auf der Rechnung steht, auch wenn die Firma inzwischen anders heißt. Beide sind genau die Dateien vom Festschreiben.
-- Die Karte **Lieferscheine** zeigt die Lieferscheine aus der Rechnung und die, die sie abrechnet. **Lieferschein anlegen** legt dort einen Entwurf mit Positionen und Mengen an, ohne Preise; festgeschrieben bekommt er eine eigene Nummer ([Lieferscheine](angebote.md#lieferscheine)).
+- **Rest ausbuchen**, **Lieferscheine** und **Anhänge** stehen zum Aufklappen in einer Karte; Lieferscheine und Anhänge sind offen, sobald es welche gibt.
+- **Lieferscheine** zeigt die Lieferscheine aus der Rechnung und die, die sie abrechnet. **Lieferschein anlegen** legt dort einen Entwurf mit Positionen und Mengen an, ohne Preise; festgeschrieben bekommt er eine eigene Nummer ([Lieferscheine](angebote.md#lieferscheine)).
 - **Kopieren** legt einen neuen Entwurf an. Er übernimmt alles außer Datum (heute), Nummer, Leistungszeitraum, Kurs, Anhängen und dem Bezug zu einem Angebot oder zu Lieferscheinen; aus „bereits bezahlt“ wird Überweisung. Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korrektur, Abschlags- und Schlussrechnung nicht.
 - Unter **Zahlungen** stehen die Zahlungen aus dem [Bankabgleich](bank.md) und dem [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Solange die Rechnung offen ist, führt bei [eingeblendeter](einrichtung.md#bereiche-ausblenden) Kasse **Barzahlung in der Kasse erfassen** ins Kassenbuch und, mit einem Konto für Umsätze von Hand, **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus).
 - Mit einer [Ablage im Dokumentenarchiv](dokumentenarchiv.md) steht unter den Eckdaten der Stand der Übertragung.
@@ -384,6 +394,8 @@ Manche Kunden wollen mit der Rechnung weitere Unterlagen: Lieferscheine, Stunden
 4. **Entfernen** nimmt einen Anhang nach einer Rückfrage wieder ab, solange die Rechnung ein Entwurf ist. Nutzt sonst nichts die Datei, ist sie danach aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.
 
 Erlaubt sind PDF-Dateien bis 20 MB, höchstens zehn je Rechnung, den [Stundennachweis](leistungen.md#stundennachweis) eingerechnet. Mit dem Festschreiben sind die bestehenden Anhänge im Siegel der Rechnung gesperrt. An einer festgeschriebenen Rechnung lassen sich über **PDF anhängen** weitere PDFs nachreichen — auch direkt im Formular unter **Per E-Mail**; sie werden dauerhaft an der Rechnung gespeichert, lassen sich nicht mehr löschen und stehen mit Datum im Änderungsprotokoll sowie im [Jahresarchiv](exporte.md#jahresexport) unter `rechnungen/anhaenge/`. Rechnung und Siegel bleiben unverändert. Eigene Werkzeuge hängen PDFs über die [REST-API](api.md#anhänge-an-rechnungsentwürfen) an Entwürfe. Dieselben Anhänge im Entwurf gibt es am [Angebot](angebote.md#anhänge).
+
+Bei [wiederkehrenden Rechnungen](#anhänge-an-der-vorlage) hängst du die Dateien an die Vorlage.
 
 ### Anhänge in der E-Rechnung
 
@@ -587,8 +599,8 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 - Bauleistung (§ 13b UStG) nicht als Abschlags- und Schlussrechnung: Bei Anzahlungen entsteht die Steuer des Kunden schon mit der Zahlung (§ 13b Abs. 4 Satz 2 UStG).
 - Skonto nur vom ganzen Rechnungsbetrag, höchstens drei Stufen, nur in Euro. Keine Zuschläge auf Belegebene; Abschläge auf Belegebene nur als [Gesamtrabatt](#rabatte).
 - Höchstens 200 Positionen je Rechnung.
-- Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift, Rabatte und Anhänge.
+- Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift und Rabatte. Anhänge einer Vorlage hängst du nur in Haben an, nicht über die REST-API, und in die E-Rechnung kommen sie nur, wenn du das am Entwurf einschaltest.
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).
 - Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber (ZRE, OZG-RE). Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
-- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an. Versendet die [REST-API](api.md#festschreiben-und-versenden) eine Rechnung beim Festschreiben, gehen die Anhänge nicht mit; bei der [gemeinsamen Freigabe](#mehrere-entwürfe-gemeinsam-freigeben) mit Versand bleiben solche Entwürfe liegen; Mahnungen gehen ohne die Anhänge der Rechnung.
+- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an. Eine Auswahl gibt es nur im Formular: Wiederkehrende Rechnungen nehmen am Termin alle mit, die [REST-API](api.md#festschreiben-und-versenden) alle oder keinen; bei der [gemeinsamen Freigabe](#mehrere-entwürfe-gemeinsam-freigeben) mit Versand bleiben Entwürfe mit Anhängen liegen; Mahnungen gehen ohne die Anhänge der Rechnung.
 - Vom Fremdsystem zu einer übernommenen Rechnung nur Stornos und Korrekturen mit E-Rechnung, die mindern; nach einer Korrektur kein Storno aus dem Fremdsystem. Zu einer Rechnung vor dem Start nur Minderungen mit E-Rechnung; war sie im alten Programm nur teilweise bezahlt, kennt Haben die Überzahlung nicht: Kläre die Minderung mit der Steuerberatung.

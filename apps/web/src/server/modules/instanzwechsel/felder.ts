@@ -203,6 +203,8 @@ export const FELDER = {
       "taxRate",
       "priceIncludesTax",
       "arbeitskosten",
+      "arbeitsanteilProzent",
+      "arbeitsanteilBetrag",
       "note",
       "sevdeskId",
       "lexofficeId",
@@ -263,6 +265,11 @@ export const FELDER = {
   contactPersons: felder(schema.contactPersons, ["id", "contactId", "name", "email", "telefon", "funktion", "anrede", "isDefault", "deactivatedAt"], {
     createdBy: ANGELEGT_VON,
     createdAt: ANGELEGT,
+  }),
+  contactNotes: felder(schema.contactNotes, ["contactId", "text", "source", "externalId", "createdAt", "updatedAt"], {
+    id: "Vergibt die neue Instanz",
+    createdBy: ANGELEGT_VON,
+    updatedBy: ANGELEGT_VON,
   }),
   textBlocks: felder(schema.textBlocks, ["id", "name", "kind", "text", "contactId", "standardFuer", "letterheadProfileId", "archivedAt"], {
     createdAt: ANGELEGT,

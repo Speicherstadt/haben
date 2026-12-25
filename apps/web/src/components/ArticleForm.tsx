@@ -1,10 +1,11 @@
-import { ARBEITSKOSTEN_OPTIONEN } from "./ArbeitskostenField.tsx";
-import { discountInput, amountError, formatDecimal, ITEM_NUMBER_MAX, LINE_DETAIL_MAX, parseEuro } from "@haben/core";
+import { ANTEIL_PLATZHALTER, ARBEITSKOSTEN_OPTIONEN, kostenPatch, type Kosten, type KostenWahl, kostenWahl } from "./ArbeitskostenField.tsx";
+import { type Arbeitsanteil, arbeitskostenFelder, discountInput, amountError, formatDecimal, ITEM_NUMBER_MAX, LINE_DETAIL_MAX, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
+import { parseArbeitskosten } from "../lib/editor-lines.ts";
 import { errorMessage } from "../lib/format.ts";
 import type { Notice } from "../lib/use-action.ts";
 import { saveArticle, type getArticles } from "../server/functions/articles.ts";
@@ -18,9 +19,7 @@ import { Field } from "./Field.tsx";
 type Article = Awaited<ReturnType<typeof getArticles>>[number];
 
 /** Vorbelegung eines neuen Artikels, wenn er aus einer Position entsteht */
-export type ArticlePrefill = Partial<
-  Pick<Article, "description" | "detail" | "number" | "unit" | "unitPrice" | "taxRate" | "priceIncludesTax" | "arbeitskosten">
->;
+export type ArticlePrefill = Partial<Pick<Article, "description" | "detail" | "number" | "unit" | "unitPrice" | "taxRate" | "priceIncludesTax"> & Kosten>;
 
 const RATES = [
   [1900, "19 %"],
@@ -28,7 +27,7 @@ const RATES = [
   [0, "0 %"],
 ] as const;
 
-function articleValues(form: FormData, price: number) {
+function articleValues(form: FormData, price: number, kosten: { arbeitskosten: boolean; arbeitsanteil: Arbeitsanteil | null }) {
   const text = (name: string) => String(form.get(name) ?? "").trim();
   return {
     number: text("number"),
@@ -40,7 +39,7 @@ function articleValues(form: FormData, price: number) {
     unitPrice: price,
     taxRate: Number(text("taxRate")) as 1900 | 700 | 0,
     priceIncludesTax: text("priceMode") === "brutto",
-    arbeitskosten: text("arbeitskosten") === "ja",
+    ...kosten,
     note: text("note"),
   };
 }
@@ -77,9 +76,16 @@ export function ArticleForm({
   const [priceText, setPriceText] = useState(initial?.unitPrice === undefined ? "" : formatDecimal(initial.unitPrice));
   const price = parseEuro(priceText);
   const { discounts, errors } = parseArticleDiscounts(rows, price);
+  const [kosten, setKosten] = useState<Kosten>(() => {
+    if (!article) return { arbeitskosten: prefill?.arbeitskosten ?? false, arbeitsanteil: prefill?.arbeitsanteil ?? null };
+    const { arbeitskosten, arbeitsanteil } = arbeitskostenFelder(article);
+    return { arbeitskosten, arbeitsanteil: arbeitsanteil && discountInput(arbeitsanteil) };
+  });
+  const { fehler: anteilFehler, ...kostenWerte } = parseArbeitskosten({ ...kosten, unitPrice: priceText });
   const check = useSubmitCheck<string>({
     description: description.trim() ? null : "Gib eine Bezeichnung ein.",
     price: price === null ? amountError("den Preis", 12_050) : null,
+    arbeitsanteil: anteilFehler,
     ...errors,
   });
 
@@ -91,7 +97,7 @@ export function ArticleForm({
     if (!check.check() || price === null) return;
     setBusy(true);
     try {
-      const values = articleValues(form, price);
+      const values = articleValues(form, price, kostenWerte);
       const { id } = await save({ data: { id: article?.id ?? null, article: values, discounts } });
       await router.invalidate();
       onDone({ tone: "ok", text: article ? "Artikel gespeichert." : "Artikel angelegt." }, { ...values, id });
@@ -150,21 +156,7 @@ export function ArticleForm({
             </select>
           )}
         </Field>
-        <Field
-          label="Kosten für § 35a EStG"
-          hint="Arbeit, Maschinen und Fahrt kann ein Privatkunde als Handwerkerleistung oder haushaltsnahe Dienstleistung absetzen. Haben nennt ihren Anteil unter den Summen, wenn du ihn in der Rechnung einschaltest."
-          style={{ gridColumn: "1 / -1" }}
-        >
-          {(control) => (
-            <select {...control} name="arbeitskosten" defaultValue={initial?.arbeitskosten ? "ja" : "nein"}>
-              {ARBEITSKOSTEN_OPTIONEN.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        <ArticleKosten kosten={kosten} onChange={setKosten} error={check.error("arbeitsanteil")} />
         <Field label="Interne Notiz (optional)" style={{ gridColumn: "1 / -1" }}>
           {(control) => <input {...control} name="note" defaultValue={article?.note ?? ""} maxLength={1000} />}
         </Field>
@@ -203,6 +195,48 @@ export function ArticleForm({
       {fields}
       <div className="actions">{buttons}</div>
     </form>
+  );
+}
+
+/** Vorgabe für § 35a EStG in der Position, bei „Teils Arbeit“ mit dem Anteil (#3620) */
+function ArticleKosten({ kosten, onChange, error }: { kosten: Kosten; onChange: (kosten: Kosten) => void; error: string | undefined }) {
+  const wahl = kostenWahl(kosten);
+  return (
+    <>
+      <Field
+        label="Kosten für § 35a EStG"
+        hint="Arbeit, Maschinen und Fahrt kann ein Privatkunde als Handwerkerleistung oder haushaltsnahe Dienstleistung absetzen. Haben nennt ihren Anteil unter den Summen, wenn du ihn in der Rechnung einschaltest."
+        style={{ gridColumn: "1 / -1" }}
+      >
+        {(control) => (
+          <select {...control} value={wahl} onChange={(event) => onChange(kostenPatch(event.target.value as KostenWahl))}>
+            {ARBEITSKOSTEN_OPTIONEN.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {wahl === "teils" && (
+        <Field
+          label="Arbeitsanteil"
+          hint="In Prozent oder als Betrag je Einheit, netto oder brutto wie der Preis."
+          error={error}
+          style={{ gridColumn: "1 / -1" }}
+        >
+          {(control) => (
+            <input
+              {...control}
+              value={kosten.arbeitsanteil ?? ""}
+              onChange={(event) => onChange({ ...kosten, arbeitsanteil: event.target.value })}
+              placeholder={ANTEIL_PLATZHALTER}
+              autoComplete="off"
+            />
+          )}
+        </Field>
+      )}
+    </>
   );
 }
 

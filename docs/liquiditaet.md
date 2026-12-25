@@ -166,7 +166,8 @@ Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie 
 | Davon 30 % | dein Anteil vom Gewinn, bei Verlust 0 € | 12.000 € |
 | Gezahlte Vorauszahlungen | Einkommensteuer, Soli und Kirchensteuer für das laufende Jahr, im Bankabgleich als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) zugeordnet | −6.000 € |
 | Noch für die Einkommensteuer | Anteil abzüglich Vorauszahlungen, mindestens 0 € | 6.000 € |
-| Offene Umsatzsteuer | wie beim Steuerkonto in der [Übersicht](einrichtung.md#die-übersicht): was von abgegebenen Voranmeldungen offen ist, dazu der letzte abgelaufene Zeitraum, solange seine Voranmeldung fehlt, oder was eine Berichtigung im Entwurf dazubringt | 1.900 € |
+| Offene Umsatzsteuer | wie beim [Steuerkonto](bank.md#name-und-zweck) in der Übersicht: was von abgegebenen Voranmeldungen offen ist, dazu abgelaufene Zeiträume ohne Voranmeldung nach deinen Buchungen und was eine Berichtigung im Entwurf für den letzten Zeitraum dazubringt | 1.900 € |
+| USt-Sondervorauszahlung | nur, wenn sie für die [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) angemeldet und noch nicht gezahlt ist | – |
 | **Zurückzulegen** | | **7.900 €** |
 | Vorhanden | Konten mit dem [Zweck](bank.md#name-und-zweck) „Steuerkonto“ oder „Rücklagen“, je mit Datum des Kontostands | 7.000 € |
 | **Es fehlen** | steht über der Rechnung, sonst „Gedeckt“ | **900 €** |
@@ -176,7 +177,9 @@ Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht. Dabei 
 - Zahlungen von einem Privatkonto fehlen, auch wenn es in Haben steht ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen), „Privates Konto“). Zinsen und Säumniszuschläge zählen nicht als Vorauszahlung.
 - In der EÜR zählt eingenommene Umsatzsteuer zum Gewinn, bis sie ans Finanzamt gezahlt ist ([Bruttomethode](auswertungen.md#bruttomethode)). Die Karte schätzt deshalb eher zu hoch.
 - Hast du mehr vorausgezahlt als deinen Anteil, mindert das die Umsatzsteuer nicht.
-- Fehlt für einen früheren Zeitraum die Voranmeldung, etwa Anfang November mit [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) für den September, steht seine Umsatzsteuer nicht im Betrag. Die Karte nennt diese Zeiträume. Was vor deiner ersten Voranmeldung aus Haben lag, zählt nicht.
+- Frühere Zeiträume ohne Voranmeldung nennt die Karte, etwa mit Dauerfristverlängerung Anfang November den September. Hast du sie außerhalb von Haben abgegeben und bezahlt, vermerke beides ([Schon außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt)), sonst ist der Betrag zu hoch. Was vor deiner [ersten Voranmeldung aus Haben](fristen.md#beginn-nach-einem-umzug) lag, zählt nicht.
+- Eine Zahlung ohne [Bezug auf eine Voranmeldung](umsatzsteuer.md#zahlung-an-das-finanzamt) mindert zuerst den ältesten Zeitraum ohne Voranmeldung (wie [§ 225 Abs. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__225.html)), sofern er bei der Zahlung schon abgelaufen war. Eine abgegebene Voranmeldung gleicht sie nur aus, wenn der Betrag genau passt.
+- Eine Erstattung, die noch aussteht, mindert den Betrag nicht. Eine zurückgegebene Lastschrift zählt wieder als offen.
 - Die Umsatzsteuer des laufenden Zeitraums ist nicht eingerechnet.
 - Bist oder warst du dieses Jahr von der Voranmeldung [befreit](umsatzsteuer.md#voranmeldungszeitraum), kommt die Umsatzsteuer dieser Monate erst mit der Jahreserklärung und fehlt hier.
 - Gewerbesteuer rechnet die Karte nicht. Liegt dein Gewerbeertrag über dem [Freibetrag](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen), leg auch dafür zurück.

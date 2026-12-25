@@ -1,4 +1,4 @@
-import { discountFromColumns, invoiceDueDate, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
+import { arbeitskostenFelder, discountFromColumns, invoiceDueDate, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import type { z } from "zod";
 import {
   activeInvoiceByReference,
@@ -111,12 +111,12 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
         unitPrice,
         taxRate,
         net,
-        arbeitskosten,
         heading,
         textAfter,
         subtotalAfter,
         hidePrice,
         deductionOf,
+        ...kosten
       }) => ({
         position,
         description,
@@ -127,7 +127,7 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
         unitPrice,
         taxRate,
         net,
-        arbeitskosten,
+        ...arbeitskostenFelder(kosten),
         heading,
         textAfter: textAfter ?? "",
         subtotalAfter,

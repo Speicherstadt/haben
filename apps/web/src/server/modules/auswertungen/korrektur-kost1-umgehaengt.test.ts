@@ -220,6 +220,30 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
     60_000,
   );
 
+  // Nach einer Verrechnung kommt der Stand davor aus dem Journal (nochZuBuchen, #3820); dort heben sich umgehängte Anteile je Satz auf
+  it.each(FAELLE.flatMap((fall) => [false, true].map((bezahlt) => ({ ...fall, bezahlt }))))(
+    "$kontenrahmen/$versteuerung, Leistung $leistung, vorher bezahlt $bezahlt: umgehängt, nachdem eine andere Korrektur verrechnet ist",
+    async (fall) => {
+      await firma(fall);
+      const id = await rechnung([PV, OHNE, SIEBEN]);
+      await verrechne(id, await korrektur(id, [{ ...SIEBEN, netto: -5_000 }]), 5_350);
+      if (fall.bezahlt) await zahle(id, 136_250, "2026-09-15");
+      const zweite = await beleg([minus(OHNE), LEHRE, { ...SIEBEN, netto: -1_000 }], "2026-09-20", id);
+      if (fall.versteuerung === "soll") expect(await tageLehre()).toEqual(["2026-09-20"]);
+      const nachher = { PV: 19_280, LEHRE: 1_900 };
+      if (fall.bezahlt) await zahle(zweite, -1_070, "2026-10-05");
+      else {
+        expect(await steuer()).toEqual(unbezahlt(fall, nachher));
+        await verrechne(id, zweite, 1_070, "2026-09-25");
+        await zahle(id, 135_180, "2026-10-05");
+      }
+      expect(await steuer()).toEqual({ faellig: nachher, nichtFaellig: {} });
+      expect(await kennzahlen()).toEqual({ PV: [104_000, 19_280], LEHRE: [10_000, 1_900], zusammen: [114_000, 21_180] });
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
+
   // 1.000,00 €, davon 300,00 € angezahlt: Es bleiben 420,00 € ohne Kostenstelle und 280,00 € PV. Statt 300,00 € ohne Kostenstelle
   // berechnet die Korrektur 290,01 € bei LEHRE (55,10 €); ohne bleiben 79,80 € plus 57,00 € der Anzahlung minus 57,00 €
   it.each(FAELLE.filter((f) => f.leistung).flatMap((fall) => (["einzelunternehmen", "gmbh"] as const).map((rechtsform) => ({ ...fall, rechtsform }))))(

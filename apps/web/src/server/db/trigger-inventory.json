@@ -1121,6 +1121,20 @@
       "function": "public.haben_check_company_wirtschaftsjahr()"
     },
     {
+      "table": "public.contact_notes",
+      "name": "contact_notes_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER contact_notes_audit AFTER INSERT OR DELETE OR UPDATE ON public.contact_notes FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.contact_notes",
+      "name": "contact_notes_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER contact_notes_no_truncate BEFORE TRUNCATE ON public.contact_notes FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.contact_persons",
       "name": "contact_persons_audit",
       "enabled": "O",
@@ -3634,6 +3648,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.recurring_invoice_attachments",
+      "name": "recurring_invoice_attachments_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER recurring_invoice_attachments_audit AFTER INSERT OR DELETE OR UPDATE ON public.recurring_invoice_attachments FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.recurring_invoice_attachments",
+      "name": "recurring_invoice_attachments_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER recurring_invoice_attachments_no_truncate BEFORE TRUNCATE ON public.recurring_invoice_attachments FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.recurring_invoices",
       "name": "recurring_invoices_audit",
       "enabled": "O",
@@ -5473,6 +5501,14 @@
       "definitionHash": "5777cba2a106bb01b82b1aa6525ad2fc570a0de8d83c6a48d4c979be65f2614a"
     },
     {
+      "name": "public.haben_doc_invoices_11(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "0502ca4f348ef11e94accbe9373dbee2072e9072e05f839477a7823b2bbb4c5b"
+    },
+    {
       "name": "public.haben_doc_invoices_2(rid uuid)",
       "config": [],
       "language": "sql",
@@ -5655,6 +5691,14 @@
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "definitionHash": "5dab7245a39b883977ec0ce8c3c5f8b62151730caa1f75a01560b7f6239accd8"
+    },
+    {
+      "name": "public.haben_doc_quotes_5(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "4e58b5f9567b580417cb032ae6ddeff1bc6658400c875430b303f6260d570276"
     },
     {
       "name": "public.haben_doc_vat_returns_0(rid uuid)",

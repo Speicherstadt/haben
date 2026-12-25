@@ -12,6 +12,7 @@ import {
 } from "@haben/core";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
+import { UMBUCHUNGSTEXTE } from "./advance-vat-gebucht.ts";
 
 /** Satz zum Steuerschlüssel einer Erlöszeile; was keinen Satz hat, zählt als 0 % */
 export const satzZumErloesSchluessel = (taxCode: string): BasisPoints => (taxCode === "USt19" ? 1900 : taxCode === "USt7" ? 700 : 0);
@@ -73,10 +74,11 @@ export async function gebuchteZahlungen(q: Db | Tx, invoiceIds: readonly string[
  * Rechnung mit derselben Herkunft unterscheidet sie nur ihr Buchungstext.
  */
 export async function gebuchteUmbuchungen(q: Db | Tx, invoiceIds: readonly string[]): Promise<Kost1JeSatz> {
+  const { advance, refund } = UMBUCHUNGSTEXTE.steuer;
   const alle = await buchungen(
     q,
     sql`e.source_type = 'invoice' and e.source_id in ${invoiceIds}
-      and (starts_with(e.description, 'Umsatzsteuer Anzahlung ') or starts_with(e.description, 'Umsatzsteuer bis zur Rückzahlung '))`,
+      and (starts_with(e.description, ${`${advance} `}) or starts_with(e.description, ${`${refund} `}))`,
   );
   return kost1Summe(...alle.flatMap(meldezeilen));
 }

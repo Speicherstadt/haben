@@ -275,13 +275,29 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect(await text()).toBe("Turnus {monat}");
   });
 
+  it("schreibt und liest den Arbeitsanteil einer Position (#3620)", async () => {
+    const arbeitsanteil = { kind: "prozent", value: 6000 };
+    const id = await create({ lines: [{ ...newTemplate().lines[0], arbeitskosten: true, arbeitsanteil }] });
+    expect((await (await call(readToken, "GET", path(id))).json()).lines[0]).toMatchObject({ arbeitskosten: true, arbeitsanteil });
+  });
+
   it("liest Positionen älterer Vorlagen ohne die später eingeführten Felder", async () => {
     const id = await create();
     const legacy = [{ description: "Alt", quantity: 2000, unit: "Std.", unitPrice: 7000, taxRate: 700 }];
     await sql`update recurring_invoices set lines = ${JSON.stringify(legacy)}::jsonb where id = ${id}`;
     const response = await (await call(readToken, "GET", path(id))).json();
     expect(response.lines).toEqual([
-      { ...legacy[0], detail: "", itemNumber: "", arbeitskosten: false, heading: "", textAfter: "", subtotalAfter: false, hidePrice: false },
+      {
+        ...legacy[0],
+        detail: "",
+        itemNumber: "",
+        arbeitskosten: false,
+        arbeitsanteil: null,
+        heading: "",
+        textAfter: "",
+        subtotalAfter: false,
+        hidePrice: false,
+      },
     ]);
   });
 

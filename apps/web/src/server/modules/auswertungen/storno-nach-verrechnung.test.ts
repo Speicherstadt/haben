@@ -51,11 +51,16 @@ describe.skipIf(!testDatabaseUrl)("Storno und Erstattung nach einer aufgehobenen
     expect(await genannt()).toEqual([]);
   }
 
-  it.each(["SKR03", "SKR04"] as const)(
-    "%s/ist: alles erstattet, Umsatzsteuer, EÜR und Gesamtumsatz stehen auf null",
-    async (kontenrahmen) => {
+  it.each([
+    { kontenrahmen: "SKR03", fall: "ohne Leistungsdatum", angaben: undefined },
+    { kontenrahmen: "SKR04", fall: "ohne Leistungsdatum", angaben: undefined },
+    { kontenrahmen: "SKR03", fall: "mit Leistungsdatum", angaben: LEISTUNG },
+    { kontenrahmen: "SKR04", fall: "mit Leistungsdatum", angaben: LEISTUNG },
+  ] as const)(
+    "$kontenrahmen/ist, $fall: alles erstattet, Umsatzsteuer, EÜR und Gesamtumsatz stehen auf null",
+    async ({ kontenrahmen, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung: "ist" });
-      await zahle(await bezahltUndStorniert(), -64_850, "2026-10-12");
+      await zahle(await bezahltUndStorniert(angaben), -64_850, "2026-10-12");
       expect(await kennzahlen(10)).toEqual(NICHTS);
       await allesNull();
     },

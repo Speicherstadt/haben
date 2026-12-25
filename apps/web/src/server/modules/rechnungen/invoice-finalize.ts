@@ -276,7 +276,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
         })
         .where(eq(schema.invoices.id, id))
         .returning(),
-    erloeseJeKost1(positionen, totals.taxes, waehrung),
+    { erloese: erloeseJeKost1(positionen, totals.taxes, waehrung) },
   );
 
   await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`, positionen, waehrung);
