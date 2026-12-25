@@ -84,4 +84,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 45: Prozentsatz der Steuer-Rücklage in den persönlichen Angaben (#1629). Eine ältere Datei hat keinen; die Firma bekommt
 // keinen (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
 // 46: Notizen am Kontakt (contactNotes, #2378). Eine ältere Datei hat keine; ihre Kontakte kommen ohne an.
-export const SETTINGS_EXPORT_VERSION = 46;
+// 47: Rand links und rechts neben dem Briefpapier am Markenprofil (#665). Eine ältere Datei hat keine; ihre Profile behalten die
+// üblichen Ränder (designWithDefaults in packages/core).
+export const SETTINGS_EXPORT_VERSION = 47;

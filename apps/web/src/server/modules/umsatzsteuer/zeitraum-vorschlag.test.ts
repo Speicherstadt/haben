@@ -185,7 +185,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     ["SKR03", "ist"],
     ["SKR04", "soll"],
   ] as const)(
-    "Kleinunternehmer laut Firmendaten, Gründung 2026: 2027 Befreiung möglich statt monatlich, 2026 kein Vorschlag (#4038; %s, %s)",
+    "Kleinunternehmer laut Firmendaten, Gründung 2026: 2027 vierteljährlich statt monatlich, 2026 kein Vorschlag (#4038; %s, %s)",
     async (kontenrahmen, versteuerung) => {
       await firma(kontenrahmen, versteuerung);
       await kleinunternehmerBis(null);
@@ -193,7 +193,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
       expect(await zeitraum.frequencyOverview(2027, null)).toMatchObject({
         kleinunternehmer: true,
         previousYearTax: 0,
-        suggestion: { frequency: "keine", reason: expect.stringContaining("Abschn. 18.7 Abs. 1 Satz 4 UStAE") },
+        suggestion: { frequency: "vierteljaehrlich", reason: expect.stringContaining("Abschn. 18.7 Abs. 1 Satz 4 UStAE") },
       });
       expect(await vorschlag(2026)).toBeNull();
     },

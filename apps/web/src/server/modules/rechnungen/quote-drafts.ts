@@ -9,7 +9,7 @@ import { effectivePriceMode } from "./draft-schema.ts";
 import { bankverbindungFuerEntwurf } from "./beleg-bankverbindung.ts";
 import { markenprofilFuerEntwurf } from "./beleg-markenprofil.ts";
 import type { ExternalReference } from "./external-reference.ts";
-import { removeFiles, unusedFiles } from "./attachment-store.ts";
+import { lockFilesFirst, removeFiles, unusedFiles } from "./attachment-store.ts";
 import { attachStoredToQuote, quoteAttachmentFiles } from "./quote-attachments.ts";
 import { listQuoteDefaultAttachments } from "./quote-default-attachments.ts";
 import { referenceColumns } from "./order-references.ts";
@@ -108,9 +108,11 @@ export async function createQuoteDraft(actor: string, input: QuoteDraftInput, re
 export async function createQuoteDraftInTransaction(tx: Tx, input: QuoteDraftInput, reference?: ExternalReference): Promise<Quote & { version: string }> {
   const parsed = quoteDraftSchema.parse(input);
   await checkCustomer(tx, parsed.contactId);
+  const defaults = await listQuoteDefaultAttachments(tx);
+  await lockFilesFirst(tx, defaults);
   const quote = await insertQuoteDraft(tx, parsed, reference);
   // Mit ihrem Zeitpunkt aus den Einstellungen, wie beim Kopieren: so bleibt deren Reihenfolge
-  await attachStoredToQuote(tx, quote.id, await listQuoteDefaultAttachments(tx));
+  await attachStoredToQuote(tx, quote.id, defaults);
   return { ...quote, version: (await draftVersion(tx, "angebot", quote.id))! };
 }
 

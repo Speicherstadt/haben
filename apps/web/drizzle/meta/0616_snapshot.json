@@ -1,6 +1,6 @@
 {
-  "id": "b39dcfff-be00-4d30-8aa3-1c79bb0406cc",
-  "prevId": "d0a10c86-7482-4397-9ce4-f328311a0425",
+  "id": "2b02664b-c6a6-40dc-81cd-175fea31495a",
+  "prevId": "8b4c116c-b5d4-4963-bf23-b3b28cd56173",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3400,7 +3400,7 @@
         },
         "bank_accounts_provider": {
           "name": "bank_accounts_provider",
-          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" = 'privat' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and not \"bank_accounts\".\"card_clearing_account\")\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
+          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
         },
         "bank_accounts_card_last4": {
           "name": "bank_accounts_card_last4",
@@ -24511,6 +24511,120 @@
           "value": "not (\"recurring_documents\".\"tax_shown\" and \"recurring_documents\".\"kleinbetrag\")"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.recurring_invoice_attachments": {
+      "name": "recurring_invoice_attachments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "recurring_id": {
+          "name": "recurring_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_only": {
+          "name": "next_only",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filename": {
+          "name": "filename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recurring_invoice_attachments_file": {
+          "name": "recurring_invoice_attachments_file",
+          "columns": [
+            {
+              "expression": "recurring_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "recurring_invoice_attachments_sha256": {
+          "name": "recurring_invoice_attachments_sha256",
+          "columns": [
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "recurring_invoice_attachments_recurring_id_recurring_invoices_id_fk": {
+          "name": "recurring_invoice_attachments_recurring_id_recurring_invoices_id_fk",
+          "tableFrom": "recurring_invoice_attachments",
+          "columnsFrom": [
+            "recurring_id"
+          ],
+          "tableTo": "recurring_invoices",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.recurring_invoices": {

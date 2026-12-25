@@ -4199,7 +4199,8 @@ export const bankTransactions = pgTable(
     bankReference: text("bank_reference"),
     /**
      * Kennung der Überweisung (EndToEndId), soweit die Datei sie nennt; ordnet Überweisungen aus Haben ihrem Beleg zu. Im Konto
-     * eines Zahlungsdienstleisters die Kennung, unter der die Bank den Umsatz führt (PayPal: `bank_reference_id`, #1949).
+     * eines Zahlungsdienstleisters die Kennung, unter der die Bank den Umsatz führt (PayPal: `bank_reference_id`, #1949). Bei
+     * einer Sammelgutschrift aus CAMT.053 ohne Einzelangaben die Kennung des Sammlers (PmtInfId, #4079).
      */
     endToEndId: text("end_to_end_id"),
     dedupHash: text("dedup_hash").notNull(),
@@ -6526,6 +6527,34 @@ export const recurringInvoices = pgTable(
     check("recurring_recurrence", sql`${t.recurrence} ~ ${sql.raw(`'${INVOICE_RECURRENCE_PATTERN.source}'`)}`),
     check("recurring_anchor_day", sql`${t.anchorDay} between 1 and 31`),
     index("recurring_invoices_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
+  ],
+);
+
+/**
+ * PDF-Anhänge einer Vorlage für wiederkehrende Rechnungen (#2165). Der Lauf hängt sie als eigene Zeilen in
+ * invoice_attachments an die Rechnung des Termins; was nur für die nächste Rechnung gilt (next_only), nimmt er dabei von
+ * der Vorlage. Die Datei liegt unter ihrem SHA-256.
+ */
+export const recurringInvoiceAttachments = pgTable(
+  "recurring_invoice_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    recurringId: uuid("recurring_id")
+      .notNull()
+      .references(() => recurringInvoices.id, { onDelete: "cascade" }),
+    /** Nur an die nächste Rechnung, etwa der Leistungsnachweis des Monats; sonst an jede */
+    nextOnly: boolean("next_only").notNull(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Dieselbe Datei hängt höchstens einmal an derselben Vorlage, wie später an der Rechnung
+    uniqueIndex("recurring_invoice_attachments_file").on(t.recurringId, t.sha256),
+    // Für die Frage, ob eine Datei im Speicher noch gebraucht wird
+    index("recurring_invoice_attachments_sha256").on(t.sha256),
   ],
 );
 

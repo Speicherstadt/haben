@@ -4310,15 +4310,29 @@
     {
       "idx": 615,
       "version": "7",
-      "when": 1798218766071,
-      "tag": "0615_bank_privatkonto_dienstleister",
+      "when": 1798219756188,
+      "tag": "0615_wiederkehrend_anhaenge",
       "breakpoints": true
     },
     {
       "idx": 616,
       "version": "7",
-      "when": 1798218771104,
-      "tag": "0616_bank_dienstleister_ausschliessen_trigger",
+      "when": 1798219767243,
+      "tag": "0616_wiederkehrend_anhaenge_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 617,
+      "version": "7",
+      "when": 1798222325315,
+      "tag": "0617_bank_privatkonto_dienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 618,
+      "version": "7",
+      "when": 1798222330043,
+      "tag": "0618_bank_dienstleister_ausschliessen_trigger",
       "breakpoints": true
     }
   ]
