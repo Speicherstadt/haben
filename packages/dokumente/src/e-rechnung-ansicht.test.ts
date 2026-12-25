@@ -48,11 +48,18 @@ describe("eRechnungAnsicht", () => {
     const inZeile = (term: string | undefined, wert: string) =>
       /^BT-(37|39|52|54|66|68|77|79|130|150)$/.test(term ?? "") && werte.some((zeile) => zeile.includes(wert));
     const fehlt: string[] = [];
-    const pruefen = (element: typeof dokument.root) => {
+    const pruefen = (element: typeof dokument.root, eltern = "") => {
+      // Zuschlag oder Nachlass nennt die Gruppe
+      if (element.name === "ChargeIndicator") return;
       // BT-5 steht hinter den Beträgen
-      const erwartet = element.term === "BT-125" || element.term === "BT-5" || !element.value ? "" : angabeText(element.term, element.value, element.name);
+      const erwartet =
+        element.term === "BT-125" || element.term === "BT-5" || !element.value
+          ? ""
+          : angabeText(element.term, element.value, eltern === "TaxScheme" ? "TypeCode" : element.name);
       if (erwartet && !werte.some((wert) => wert.startsWith(erwartet)) && !inZeile(element.term, erwartet)) fehlt.push(`${element.name}: ${element.value}`);
-      element.children.forEach(pruefen);
+      // Das Schema neben einer Steuernummer sagt schon ihr Name (USt-IdNr. oder Steuernummer)
+      const nummer = element.name === "PartyTaxScheme" && element.children.some((kind) => kind.name === "CompanyID" && kind.term);
+      for (const kind of element.children) if (!(nummer && kind.name === "TaxScheme")) pruefen(kind, element.name);
     };
     pruefen(dokument.root);
     expect(fehlt).toEqual([]);
@@ -147,6 +154,30 @@ describe("eRechnungAnsicht", () => {
       expect(alle.map((zeile) => zeile.wert).filter((wert) => wert.startsWith("siehe Anhänge"))).toEqual(Array(2).fill("siehe Anhänge"));
       expect(alle.filter((zeile) => /TypeCode|mimeCode/.test(`${zeile.name} ${zeile.wert}`))).toEqual([]);
     }
+  });
+
+  it("nennt bei UBL die Steuerart in der Steuerzeile und keine Elementnamen", () => {
+    for (const name of ["brutto-980-xrechnung-ubl.xml", "brutto-980-zugferd.xml"]) {
+      const alle = zeilen(ansicht(readFileSync(new URL(name, ordner), "utf8")).alles);
+      expect(alle.filter((zeile) => zeile.name.includes("›"))).toEqual([]);
+      expect(alle.filter((zeile) => zeile.name === "Steuersatz").map((zeile) => zeile.wert)).toContain("19 % · Regelsatz (S) · Umsatzsteuer (VAT)");
+    }
+  });
+
+  it("lässt bei einem Nachlass den Schalter weg, den seine Gruppe schon nennt", () => {
+    const { alles } = ansicht("<Invoice><AllowanceCharge><ChargeIndicator>false</ChargeIndicator><Amount>1.00</Amount></AllowanceCharge></Invoice>");
+    expect(zeilen(alles).map((zeile) => zeile.wert)).toEqual(["1,00"]);
+  });
+
+  it("schreibt Mengen deutsch", () => {
+    expect(["12.5", "1.000", "123456.789", "-2"].map((wert) => angabeText("BT-129", wert))).toEqual(["12,5", "1", "123.456,789", "-2"]);
+  });
+
+  it("stellt die Umsatzsteuer von UBL zu den Summen", () => {
+    const { alles } = ansicht(readFileSync(new URL("brutto-980-xrechnung-ubl.xml", ordner), "utf8"));
+    expect(alles.zeilen.map((zeile) => zeile.bt)).not.toContain("BT-110");
+    const summen = alles.abschnitte.find((abschnitt) => abschnitt.bg === "BG-22");
+    expect(summen?.zeilen.map((zeile) => zeile.bt)).toContain("BT-110");
   });
 
   it("nennt die Art einer Kennung", () => {

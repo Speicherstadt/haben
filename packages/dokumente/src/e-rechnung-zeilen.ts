@@ -1,6 +1,7 @@
 import type { ERechnungAbschnitt, ERechnungZeile } from "./e-rechnung-ansicht.ts";
+import { bgName } from "./e-rechnung-begriffe.ts";
 
-/* Was zusammengehört, steht in der Ansicht einer E-Rechnung beieinander: Steuer, Anschrift, Menge, Verwendungszweck */
+/* Was zusammengehört, steht in der Ansicht einer E-Rechnung beieinander: Steuer, Anschrift, Menge und lose Angaben */
 
 const KATEGORIEN = new Set(["BT-95", "BT-102", "BT-118", "BT-151"]);
 export const STEUERSAETZE = new Set(["BT-96", "BT-103", "BT-119", "BT-152"]);
@@ -67,15 +68,20 @@ export const zusammengefasst = (abschnitt: ERechnungAbschnitt): ERechnungAbschni
   abschnitte: abschnitt.abschnitte.map(zusammengefasst),
 });
 
-/** Der Verwendungszweck (BT-83) steht bei der Zahlung; CII nennt ihn außerhalb ihrer Gruppe */
-export function zweckZurZahlung(alles: ERechnungAbschnitt): ERechnungAbschnitt {
-  const zweck = alles.zeilen.filter((zeile) => zeile.bt === "BT-83");
-  if (zweck.length === 0) return alles;
-  const zeilen = alles.zeilen.filter((zeile) => zeile.bt !== "BT-83");
-  const stelle = alles.abschnitte.findIndex((abschnitt) => abschnitt.bg === "BG-16");
-  const abschnitte =
-    stelle === -1
-      ? [...alles.abschnitte, { titel: "Zahlung", bg: "BG-16", zeilen: zweck, abschnitte: [] }]
-      : alles.abschnitte.map((abschnitt, nr) => (nr === stelle ? { ...abschnitt, zeilen: [...abschnitt.zeilen, ...zweck] } : abschnitt));
-  return { ...alles, zeilen, abschnitte };
+/** Lose im Kopf stehende Angaben in ihre Gruppe stellen, die Umsatzsteuer dort vor den Gesamtbetrag mit ihr (BT-112) */
+export function verschoben(alles: ERechnungAbschnitt, terme: string[], bg: string): ERechnungAbschnitt {
+  const lose = alles.zeilen.filter((zeile) => terme.includes(zeile.bt ?? ""));
+  if (lose.length === 0) return alles;
+  const einfuegen = (abschnitt: ERechnungAbschnitt): ERechnungAbschnitt => {
+    const vor = abschnitt.zeilen.findIndex((zeile) => zeile.bt === "BT-112");
+    const stelle = vor === -1 ? abschnitt.zeilen.length : vor;
+    return { ...abschnitt, zeilen: abschnitt.zeilen.toSpliced(stelle, 0, ...lose) };
+  };
+  const da = alles.abschnitte.some((abschnitt) => abschnitt.bg === bg);
+  const abschnitte = da ? alles.abschnitte : [...alles.abschnitte, { titel: bgName(bg) ?? bg, bg, zeilen: [], abschnitte: [] }];
+  return {
+    ...alles,
+    zeilen: alles.zeilen.filter((zeile) => !lose.includes(zeile)),
+    abschnitte: abschnitte.map((abschnitt) => (abschnitt.bg === bg ? einfuegen(abschnitt) : abschnitt)),
+  };
 }

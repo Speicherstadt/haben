@@ -45,6 +45,11 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung eines Belegs (Postgres, #3902)", (
     expect(await modul.belegERechnung(await hochladen(bytes(gross), "gross.xml"))).toEqual({ art: "zu_gross" });
   }, 60_000);
 
+  it("zeigt für ZUGFeRD 1.0 keine Darstellung, das PDF bleibt", async () => {
+    const alt = "<CrossIndustryDocument><HeaderExchangedDocument><ID>471102</ID></HeaderExchangedDocument></CrossIndustryDocument>";
+    expect(await modul.belegERechnung(await hochladen(bytes(alt), "alt.xml"))).toEqual({ art: "keine" });
+  });
+
   it("liefert Anhänge Byte für Byte und nur vorhandene", async () => {
     const anhang =
       '<a:AdditionalReferencedDocument><a:IssuerAssignedID>A1</a:IssuerAssignedID><a:TypeCode>916</a:TypeCode><a:AttachmentBinaryObject mimeCode="text/html" filename="nachweis.html">PGI+eDwvYj4=</a:AttachmentBinaryObject></a:AdditionalReferencedDocument>';

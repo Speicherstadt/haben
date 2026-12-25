@@ -2686,16 +2686,15 @@ fieldset.card > legend + * { clear: both; }
 .beleg-mit-e-rechnung { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .beleg-mit-e-rechnung > .segmented { align-self: flex-start; margin: 8px 12px; }
 .beleg-mit-e-rechnung > .beleg-ansicht { height: var(--viewer-height); }
-.e-rechnung { container-type: inline-size; flex: 1 1 auto; max-height: var(--viewer-height); min-height: 0; overflow: auto; padding: 4px 16px 16px; background: var(--surface); overflow-wrap: anywhere; }
+.e-rechnung { flex: 1 1 auto; max-height: var(--viewer-height); min-height: 0; overflow: auto; padding: 4px 16px 16px; background: var(--surface); overflow-wrap: anywhere; }
 :is(.preview-pane-file, .preview-dialog-body) :is(.e-rechnung) { max-height: none; }
 .e-rechnung h3, .e-rechnung h4 { margin: 16px 0 4px; }
 .e-rechnung-untergruppe { padding-left: 12px; border-left: 2px solid var(--line-soft); }
 .e-rechnung-angaben { margin: 0; }
-.e-rechnung-angaben > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
-.e-rechnung-angaben dt { color: var(--muted); }
-.e-rechnung-angaben dd { margin: 0; white-space: pre-line; }
-/* Schmale Spalte und Handy: Wert unter dem Namen, sonst bräche der Name im Wort um */
-@container (max-width: 420px) { .e-rechnung-angaben > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.e-rechnung-angaben > div { display: flex; flex-wrap: wrap; column-gap: 12px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
+.e-rechnung-angaben dt { flex: 0 1 15rem; color: var(--muted); }
+.e-rechnung-angaben dd { flex: 1 1 14rem; min-width: 0; margin: 0; white-space: pre-line; }
+/* Schmale Spalte und Handy: Der Wert bricht unter den Namen um, ohne Size-Container (die Ansicht steht auch in Editoren) */
 .beleg-laedt { padding: 16px; }
 /* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, Schrift 13 px und wenig Abstand zwischen den Teilen (4 px,
    schmal 2 px), damit sie neben dem Formular in eine Zeile passt (DESIGN.md, „Seitenansicht des Belegs“) */

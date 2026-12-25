@@ -26,7 +26,10 @@ async function lesen(id: string) {
   if (!eingebettet) return { art: "keine" as const };
   if (zuViele(eingebettet.xml)) return { art: "zu_gross" as const };
   try {
-    return { art: "gelesen" as const, dokument: readEInvoiceDocument(eingebettet.xml) };
+    const dokument = readEInvoiceDocument(eingebettet.xml);
+    // ZUGFeRD 1.0 hat keine Angaben nach EN 16931, seine Elementnamen läse niemand: Es bleibt beim PDF
+    if (dokument.root.name === "CrossIndustryDocument") return { art: "keine" as const };
+    return { art: "gelesen" as const, dokument };
   } catch {
     return { art: "unlesbar" as const };
   }

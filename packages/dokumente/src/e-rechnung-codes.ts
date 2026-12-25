@@ -8,7 +8,7 @@ type Liste = Record<string, string>;
 
 const RECHNUNGSART: Liste = {
   "71": "Zahlungsaufforderung",
-  "80": "Lastschrift",
+  "80": "Belastungsanzeige zu Waren oder Leistungen",
   "81": "Gutschriftsanzeige",
   "82": "Abrechnung von Leistungen",
   "84": "Belastungsanzeige",
@@ -36,7 +36,7 @@ const ZAHLUNGSART: Liste = {
   "49": "Lastschrift",
   "54": "Kreditkarte",
   "55": "Debitkarte",
-  "57": "Dauerauftrag",
+  "57": "Vorab vereinbartes Zahlungsmittel",
   "58": "SEPA-Überweisung",
   "59": "SEPA-Lastschrift",
   "68": "Online-Zahlungsdienst",

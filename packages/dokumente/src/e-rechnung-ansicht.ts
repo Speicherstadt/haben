@@ -1,7 +1,7 @@
 import type { DocumentAttachment, DocumentElement, EInvoiceDocument } from "@speicherstadt/einvoice/read-document";
 import { bgName, btName } from "./e-rechnung-begriffe.ts";
 import { codeText, kennungsart, waehrungszeichen } from "./e-rechnung-codes.ts";
-import { STEUERSAETZE, zusammengefasst, zweckZurZahlung } from "./e-rechnung-zeilen.ts";
+import { STEUERSAETZE, verschoben, zusammengefasst } from "./e-rechnung-zeilen.ts";
 
 export interface ERechnungZeile {
   name: string;
@@ -44,8 +44,18 @@ const BETRAEGE = new Set(
 );
 
 const PROZENTE = new Set([...STEUERSAETZE, "BT-94", "BT-101", "BT-138", "BT-143"]);
+const MENGEN = new Set(["BT-129", "BT-149"]);
 
-/** Datum, Betrag und Prozentsatz deutsch, ohne Zahlen umzurechnen, Codes mit Namen; alles andere, wie es in der Rechnung steht */
+/** Eine Dezimalzahl mit Tausenderpunkt und Komma, als Text und damit ohne Rundung */
+function deutscheZahl(wert: string, nachkomma: (stellen: string) => string): string {
+  const zahl = /^(-?)(\d+)(?:\.(\d+))?$/.exec(wert);
+  if (!zahl) return wert;
+  const [, vorzeichen, ganz = "", nach = ""] = zahl;
+  const stellen = nachkomma(nach);
+  return `${vorzeichen}${ganz.replace(/\B(?=(\d{3})+$)/g, ".")}${stellen ? "," : ""}${stellen}`;
+}
+
+/** Datum, Betrag, Menge und Prozentsatz deutsch, ohne Zahlen umzurechnen, Codes mit Namen; alles andere, wie es in der Rechnung steht */
 export function angabeText(term: string | undefined, wert: string, element?: string): string {
   if (!term) return codeText(term, wert, element);
   if (DATEN.has(term)) {
@@ -53,12 +63,9 @@ export function angabeText(term: string | undefined, wert: string, element?: str
     return datum ? `${datum[3]}.${datum[2]}.${datum[1]}` : wert;
   }
   if (PROZENTE.has(term)) return /^-?\d+(\.\d+)?$/.test(wert) ? `${wert.replace(".", ",")} %` : wert;
-  if (BETRAEGE.has(term)) {
-    const zahl = /^(-?)(\d+)(?:\.(\d+))?$/.exec(wert);
-    if (!zahl) return wert;
-    const [, vorzeichen, ganz = "", nach = ""] = zahl;
-    return `${vorzeichen}${ganz.replace(/\B(?=(\d{3})+$)/g, ".")},${nach.padEnd(2, "0")}`;
-  }
+  // Beträge mit mindestens zwei Nachkommastellen, Mengen ohne die Nullen am Ende
+  if (BETRAEGE.has(term)) return deutscheZahl(wert, (nach) => nach.padEnd(2, "0"));
+  if (MENGEN.has(term)) return deutscheZahl(wert, (nach) => nach.replace(/0+$/, ""));
   return codeText(term, wert);
 }
 
@@ -78,8 +85,10 @@ function waehrungVon(element: DocumentElement, waehrungen: Waehrungen): string |
 /** Zeilen eines Elements ohne Kinder: sein Wert und seine Attribute. `pfad` benennt, was keine Nummer hat */
 function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrungen): ERechnungZeile[] {
   const waehrung = waehrungVon(element, waehrungen);
+  // UBL nennt die Steuerart als TaxScheme/ID, CII als TypeCode
+  const steuerschema = element.name === "ID" && pfad.at(-1) === "TaxScheme";
   const typ = element.name === "TypeCode" || element.name === "DocumentTypeCode";
-  const artName = typ ? (element.value === "VAT" ? "Steuerart" : "Art der Unterlage") : undefined;
+  const artName = steuerschema || (typ && element.value === "VAT") ? "Steuerart" : typ ? "Art der Unterlage" : undefined;
   const name = (element.term && btName(element.term)) || artName || [...pfad, element.name].join(" › ");
   const zeilen: ERechnungZeile[] = [];
   const zusatz: string[] = waehrung ? [waehrung] : [];
@@ -94,7 +103,7 @@ function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrun
   // Die Datei eines Anhangs steht bei den Anhängen, nicht als Base64 in der Liste
   const roh = element.term === "BT-125" ? "siehe Anhänge" : element.value;
   if (roh !== undefined && roh !== "") {
-    const wert = [angabeText(element.term, roh, element.name), ...zusatz].join(" ");
+    const wert = [angabeText(element.term, roh, steuerschema ? "TypeCode" : element.name), ...zusatz].join(" ");
     zeilen.unshift({ name, wert, ...(element.term ? { bt: element.term } : {}) });
   } else if (zusatz.length > 0) zeilen.unshift({ name, wert: zusatz.join(" ") });
   return zeilen;
@@ -111,6 +120,13 @@ function ersterWert(element: DocumentElement, term: string): string | undefined 
 }
 
 const hatBetrag = (element: DocumentElement): boolean => BETRAEGE.has(element.term ?? "") || element.children.some(hatBetrag);
+
+/** Was eine andere Angabe schon sagt: Ob Nachlass oder Zuschlag, nennt die Gruppe; das Schema einer Steuernummer ihr Name */
+function kinderOhneDoppeltes(element: DocumentElement): DocumentElement[] {
+  const nummer = element.name === "PartyTaxScheme" && element.children.some((kind) => kind.name === "CompanyID" && kind.term);
+  const nachlass = /^BG-(20|21|27|28)$/.test(element.term ?? "") || element.name === "AppliedTradeAllowanceCharge";
+  return element.children.filter((kind) => !(nummer && kind.name === "TaxScheme") && !(nachlass && kind.name === "ChargeIndicator"));
+}
 
 /** Alle Angaben als Abschnitte je Gruppe; Hüllen ohne Gruppe gehen in der umgebenden auf */
 function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; gekuerzt: boolean } {
@@ -133,13 +149,13 @@ function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; geku
       return;
     }
     if (!gruppe || !element.term) {
-      for (const kind of element.children) sammeln(kind, ziel, [...pfad, element.name]);
+      for (const kind of kinderOhneDoppeltes(element)) sammeln(kind, ziel, [...pfad, element.name]);
       return;
     }
     const inneres: ERechnungAbschnitt = { titel: gruppe, bg: element.term, zeilen: [], abschnitte: [] };
     ziel.abschnitte.push(inneres);
     stand.rest -= 1;
-    for (const kind of element.children) sammeln(kind, inneres, []);
+    for (const kind of kinderOhneDoppeltes(element)) sammeln(kind, inneres, []);
   }
   for (const kind of wurzel.children) sammeln(kind, alles, []);
   return { alles: zusammengefasst(alles), gekuerzt: stand.gekuerzt };
@@ -164,7 +180,8 @@ const rang = ({ bg }: ERechnungAbschnitt) => {
 export function eRechnungAnsicht(dokument: EInvoiceDocument): ERechnungAnsicht {
   const profil = ersterWert(dokument.root, "BT-24")?.toLowerCase() ?? "";
   const { alles: gelesen, gekuerzt } = alleAngaben(dokument.root);
-  const alles = zweckZurZahlung(gelesen);
+  // CII nennt den Verwendungszweck außerhalb der Zahlung, UBL die Umsatzsteuer außerhalb der Summen
+  const alles = verschoben(verschoben(gelesen, ["BT-83"], "BG-16"), ["BT-110", "BT-111"], "BG-22");
   const prozess = alles.abschnitte.filter((abschnitt) => abschnitt.bg === "BG-2");
   alles.abschnitte = alles.abschnitte.filter((abschnitt) => abschnitt.bg !== "BG-2").sort((a, b) => rang(a) - rang(b));
   // UBL hat für den Prozess keine Gruppe, seine Angaben stehen dort lose im Kopf

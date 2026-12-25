@@ -231,7 +231,7 @@ Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fe
 
 ### E-Rechnung ansehen
 
-Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML: Rechnung, Verkäufer und Käufer, Positionen, Umsatzsteuer und Summen, Zahlung, Lieferung, Anhänge. Maßgeblich ist das XML, nicht das sichtbare PDF. Bei ZUGFeRD schaltest du über der Vorschau zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung sind, steht zuerst das PDF. Anhänge aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab.
+Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML: Rechnung, Verkäufer und Käufer, Positionen, Umsatzsteuer und Summen, Zahlung, Lieferung, Anhänge. Maßgeblich ist das XML, nicht das sichtbare PDF. Bei ZUGFeRD schaltest du über der Vorschau zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung sind, steht zuerst das PDF. Anhänge aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab. Für ZUGFeRD 1.0 gibt es diese Ansicht nicht, dort bleibt es beim PDF.
 
 ## KI-Auslesung
 
