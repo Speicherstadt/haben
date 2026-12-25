@@ -58,6 +58,10 @@ function form(): Record<string, unknown> {
     saetze: [],
     positionen: [],
     zusatzSaetze: [],
+    parsed: [],
+    abrechnung: null,
+    serviceFrom: "",
+    serviceTo: "",
   };
 }
 
