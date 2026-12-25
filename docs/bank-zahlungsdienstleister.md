@@ -124,6 +124,36 @@ Unter **⋯ › Name und Zweck …** trägst du den **Anfangsbestand** ein: den 
 
 Haben bucht dabei nichts: Für die EÜR braucht es keine Buchung. Bei GmbH und UG gehört das Guthaben in die [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug); den Anfangsbestand aus sevDesk schlägt Haben dort vor, einen von Hand eingetragenen buchst du selbst.
 
+## Privat genutztes Konto
+
+Zahlst du über dasselbe PayPal-Konto privat und für den Betrieb, wähle unter **⋯ › Name und Zweck …** den Zweck **Privatkonto**. Das geht bei jedem Zahlungsdienstleister und in beide Richtungen, solange kein Umsatz des Kontos je zugeordnet war und es keinen Anfangsbestand hat. Ob das Guthaben zum Betrieb gehört, klärst du im Zweifel mit deiner Steuerberatung.
+
+Haben führt dann kein Verrechnungskonto und keinen Saldo, und das Konto fehlt in der [Liquiditätsvorschau](liquiditaet.md). Zahlungen und Gebühren bucht es dort nicht von selbst.
+
+| Umsatz im PayPal-Konto | Was du tust |
+| --- | --- |
+| Zahlung eines Kunden, Einkauf für den Betrieb | wie sonst der Rechnung oder dem Beleg zuordnen; statt des Verrechnungskontos steht [Entnahme oder Einlage](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage) |
+| Gebühr zu einer betrieblichen Zahlung | mit der Zahlung oder als **Kontoführung und Bankgebühren** buchen; sie ist Betriebsausgabe ([§ 4 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__4.html)). Haben schlägt sie nicht vor, weil es private und betriebliche Gebühren nicht unterscheiden kann |
+| privater Einkauf samt Gebühr | [**Privat, kein Betriebsvorgang**](bank.md#privates-konto-umsätze-ohne-buchungsart) |
+| Bankgutschrift oder Abbuchung zwischen PayPal und deinem Bankkonto | **Privat, kein Betriebsvorgang** |
+
+**Auf dem Geschäftskonto** ist die Lastschrift von PayPal oder die Auszahlung dorthin kein Geldtransit, sondern **Privat** (Entnahme bzw. Einlage). Haben schlägt das vor, wenn der Gegenbetrag höchstens fünf Tage entfernt im privaten PayPal-Konto steht.
+
+Beispiel: Du zahlst das Hosting für 23,80 € mit PayPal, PayPal zieht den Betrag vom Geschäftskonto ein. Den Beleg ordnest du der Zahlung im PayPal-Konto zu (Aufwand gegen Privateinlage 23,80 €), die Lastschrift auf dem Geschäftskonto buchst du als **Privat** (Privatentnahme 23,80 €). Der Aufwand zählt einmal, Einlage und Entnahme gleichen sich aus. Ordne den Beleg nicht zusätzlich der Lastschrift zu.
+
+Import und Abruf bringen auch die privaten Umsätze in Haben; löschen lassen sie sich nicht mehr.
+
+### Schon als Zahlungsdienstleister gebucht
+
+Der Zweck ist dann fest. So stellst du um:
+
+1. Alle [Zuordnungen](bank.md#zuordnung-aufheben) und Verrechnungen des Kontos aufheben und eine Verbindung zum Anbieter entfernen.
+2. Das Konto unter **Verbindungen** mit **⋯ › Konto ausschließen …** [ausschließen](bank.md#fremdes-konto-ausschließen).
+3. Ein neues Konto beim selben Anbieter [anlegen](#konto-anlegen-und-importieren) (**Nur Konto anlegen, Datei später**) und vor der ersten Buchung auf **Privatkonto** stellen.
+4. Dieselben Exportdateien dort importieren und die Umsätze neu zuordnen.
+
+Hat das alte Konto schon Umsätze über die API bekommen, bleibt der Abruf an dieses Konto gebunden; das neue füllst du mit Exportdateien.
+
 ## Sammelrechnung der Gebühren
 
 Stellt der Dienstleister die Gebühren monatlich in Rechnung (mit Umsatzsteuer oder als § 13b):
@@ -198,7 +228,7 @@ Liefert ein Anbieter eine übernommene Bewegung mit anderem Betrag, Tag oder and
 Welches Konto in Haben eine Verbindung füllt:
 
 - Mehrere Verbindungen beim selben Anbieter gehen, etwa zwei Stripe-Konten; jede schreibt in ihr eigenes Konto.
-- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an.
+- Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an. Ein [privat genutztes Konto](#privat-genutztes-konto) wählst du selbst aus.
 - Nach dem ersten Abruf schreibt dasselbe Konto beim Anbieter immer in dasselbe Konto in Haben, auch nach Entfernen und neu Verbinden.
 - Haben sieht neun Verrechnungskonten für Zahlungsdienstleister vor, über alle Anbieter zusammen; sind alle vergeben, lehnt Haben eine Verbindung ab, die ein neues Konto braucht.
 

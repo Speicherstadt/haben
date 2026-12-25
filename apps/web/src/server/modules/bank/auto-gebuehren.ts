@@ -16,10 +16,9 @@ import { lockTransactions } from "./payment-booking.ts";
  * Offene, nie zugeordnete Gebühren der PayPal-Konten mit eingeschalteter Automatik. Nur das Gebührenfeld einer
  * Transaktion aus dem Abruf (Komponente `fee` des Importvertrags): PayPal nennt es selbst als Gebühr. Eigenständige
  * Gebührenzeilen (Komponente `main`, etwa eine Monats- oder Konfliktgebühr) bleiben offen, ebenso Umsätze, die nur aus
- * einer Datei stammen, und solche, zu denen eine geänderte Lieferung noch zu klären ist. Stillgelegte
- * Konten bucht die Automatik nicht (wie bei den Rechnungen, auto-zuordnung.ts); ausschließen lässt sich ein
- * Zahlungsdienstleister nicht. Wer eine Zuordnung
- * aufhebt, hat entschieden: Die Gebühr wird nicht wieder gebucht.
+ * einer Datei stammen, und solche, zu denen eine geänderte Lieferung noch zu klären ist. Stillgelegte und ausgeschlossene
+ * (#2864) Konten bucht die Automatik nicht (wie bei den Rechnungen, auto-zuordnung.ts). Wer eine Zuordnung aufhebt, hat
+ * entschieden: Die Gebühr wird nicht wieder gebucht.
  */
 async function offeneGebuehren() {
   const t = schema.bankTransactions;
@@ -39,6 +38,7 @@ async function offeneGebuehren() {
         eq(a.autoFeeBookingEnabled, true),
         eq(a.provider, "paypal"),
         isNull(a.closedOn),
+        isNull(a.excludedAt),
         sql`not ${bankNeutralizedSql} and not ${bankDuplicateConfirmedSql} and not (${bankDuplicatePendingSql})`,
         notExists(db.select({ id: schema.allocations.id }).from(schema.allocations).where(eq(schema.allocations.transactionId, t.id))),
         notExists(

@@ -31,7 +31,23 @@ const PRIVAT_NICHT_ANGEBOTEN = ["gebuehren", "zinsertrag", "privat", "geldtransi
 
 const gesperrt = (wert: string) => (PRIVAT_NICHT_ANGEBOTEN as readonly string[]).includes(wert);
 
-/** Ob eine Buchungsart oder Kategorie auf einem Konto mit diesem Zweck gebucht werden darf; der Server prüft damit jede Zuordnung */
+/**
+ * Ein privates Konto bei einem Zahlungsdienstleister (#2864) trägt auch Gebühren je Zahlung: Was PayPal von der Zahlung eines
+ * Kunden einbehält, ist durch den Betrieb veranlasst (§ 4 Abs. 4 EStG), anders als die Kontoführung eines privaten Bankkontos.
+ * Haben schlägt sie dort nicht vor und bucht sie nie ohne Klick, denn welche Zahlung betrieblich war, weiß nur die Person.
+ */
+const PRIVAT_BEIM_DIENSTLEISTER = ["gebuehren", "geldverkehr"] as const;
+
+/** Zweck des Kontos und ob es bei einem Zahlungsdienstleister liegt (`bank_accounts.provider`) */
+export type KontoArt = { purpose: AccountPurpose; provider?: string | null };
+
+/** Ob sich eine Buchungsart oder Kategorie auf diesem Konto von Hand buchen lässt; der Server prüft damit jede Zuordnung */
+export function aufKontoBuchbar(wert: string, konto: KontoArt | null): boolean {
+  if (aufKontoAngeboten(wert, konto?.purpose ?? null)) return true;
+  return !!konto?.provider && (PRIVAT_BEIM_DIENSTLEISTER as readonly string[]).includes(wert);
+}
+
+/** Ob eine Buchungsart oder Kategorie auf einem Konto mit diesem Zweck vorgeschlagen wird */
 export function aufKontoAngeboten(wert: string, zweck: AccountPurpose | null): boolean {
   return zweck !== "privat" || !gesperrt(wert);
 }
@@ -50,15 +66,15 @@ export function aufRechtsformAngeboten(wert: string, rechtsform: Rechtsform): bo
 }
 
 /** Buchungen ohne Beleg für ein Konto; auf einem privaten Konto ohne die, die dort keinen Sinn ergeben (#873) */
-export function direktBuchungenFuerKonto(rechtsform: Rechtsform, zweck: AccountPurpose | null): DirectBooking[] {
+export function direktBuchungenFuerKonto(rechtsform: Rechtsform, konto: KontoArt | null): DirectBooking[] {
   const arten = directBookingsFor(rechtsform);
-  return arten.filter((art) => aufKontoAngeboten(art, zweck));
+  return arten.filter((art) => aufKontoBuchbar(art, konto));
 }
 
 /** Kategorien unter „Direkt buchen“ für ein Konto; auf einem privaten Konto ohne Bankgebühren (#873) */
-export function direktKategorienFuerKonto(zweck: AccountPurpose | null): ReturnType<typeof direktKategorienFuer> {
+export function direktKategorienFuerKonto(konto: KontoArt | null): ReturnType<typeof direktKategorienFuer> {
   const kategorien = direktKategorienFuer();
-  return kategorien.filter((kategorie) => aufKontoAngeboten(kategorie.value, zweck));
+  return kategorien.filter((kategorie) => aufKontoBuchbar(kategorie.value, konto));
 }
 
 /**

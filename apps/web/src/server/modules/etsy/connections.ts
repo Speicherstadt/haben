@@ -1,5 +1,5 @@
 import { authorizationUrl, createEtsyClient, createPkce, exchangeCode, type EtsyClient, type EtsyClientOptions } from "@haben/import";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { decrypt, encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
@@ -7,7 +7,7 @@ import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { today } from "../../today.ts";
-import { keineExterneQuelleFuerAbruf, openConflicts, providerKontoAnlegen } from "../bank/index.ts";
+import { abrufbaresKonto, keineExterneQuelleFuerAbruf, openConflicts, providerKontoAnlegen } from "../bank/index.ts";
 import { ETSY_RHYTHMEN, type EtsyRhythmus } from "./abruf-regeln.ts";
 
 /*
@@ -237,10 +237,7 @@ export async function completeEtsyConnection(
  */
 async function kontoFuerEtsy(actor: string) {
   await withActor(actor, async (tx) => {
-    const [da] = await tx
-      .select({ id: schema.bankAccounts.id })
-      .from(schema.bankAccounts)
-      .where(and(eq(schema.bankAccounts.purpose, "zahlungsdienstleister"), eq(schema.bankAccounts.provider, "etsy")));
+    const [da] = await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(abrufbaresKonto("etsy"));
     if (!da) await providerKontoAnlegen(tx, { name: "Etsy", provider: "etsy" });
   });
 }

@@ -17,7 +17,7 @@ import {
   exchangeDifferenceBankPosting,
   directBookingText,
   isLohnZahlung,
-  aufKontoAngeboten,
+  aufKontoBuchbar,
   aufRechtsformAngeboten,
   type DirectBooking,
   type PostingLine,
@@ -236,7 +236,7 @@ export async function bookPart(
   teil?: number,
 ) {
   // Gebühren, Zinserträge, Privat und Geldtransit ergeben auf einem privaten Konto keinen Geschäftsvorfall (#873)
-  if (!aufKontoAngeboten(part.kind, bank.purpose)) throw new BankError(PRIVAT_NICHT_BUCHBAR);
+  if (!aufKontoBuchbar(part.kind, bank)) throw new BankError(PRIVAT_NICHT_BUCHBAR);
   // Eine Aufladung gibt es nur im Einzelunternehmen (#1356): Eine Gesellschaft mit Bilanz weist den Betrag bis zur
   // Rechnung als Forderung aus (§ 246 Abs. 1 HGB), nicht als Aufwand; die Auswahl bietet sie dort auch nicht an
   if (!aufRechtsformAngeboten(part.kind, company.rechtsform)) throw new BankError(AUFLADUNG_NICHT_BUCHBAR);
