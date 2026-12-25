@@ -61,10 +61,11 @@ const ACTIONS: Record<AttachmentKind, Actions> = {
   },
 };
 
-/** „vertrieb“ (#607): Anhänge an Angeboten und Rechnungsentwürfen; Standardanhänge sind eine Einstellung */
+/** „vertrieb“ (#607): Anhänge an Angeboten und Rechnungsentwürfen; Standardanhänge sind eine Einstellung, Vorlagen ändert der Inhaber */
 async function pruefeAnhang(role: string, kind: AttachmentKind, ownerId: string) {
   if (role !== "vertrieb") return;
   if (kind === "standard") throw new UserError("Standardanhänge ändert der Inhaber.");
+  if (kind === "vorlage" || kind === "vorlage-naechste") throw new UserError("Anhänge an Vorlagen ändert der Inhaber.");
   if (kind === "rechnung") await nurEntwurf(ownerId);
 }
 

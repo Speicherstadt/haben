@@ -347,7 +347,7 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 PDF-Dateien hängst du an die gespeicherte Vorlage, in zwei Abschnitten unter den Positionen:
 
 - **Anhänge an jeder Rechnung:** bleiben an der Vorlage, etwa AGB oder eine Leistungsbeschreibung.
-- **Anhänge an der nächsten Rechnung:** gelten nur für einen Zeitraum, etwa der Leistungsnachweis des Monats. Die nächste Rechnung nimmt sie mit, danach stehen sie nicht mehr an der Vorlage. Holt Haben mehrere Termine nach, bekommt sie der früheste.
+- **Anhänge an der nächsten Rechnung:** gelten nur für einen Zeitraum, etwa der Leistungsnachweis des Monats. Die nächste Rechnung nimmt sie mit, danach stehen sie nicht mehr an der Vorlage. Holt Haben mehrere Termine nach, bekommt sie der früheste. Löschst du diesen Entwurf, sind sie mit weg.
 
 An der Rechnung sind es dann gewöhnliche [Anhänge](#zusätzliche-anhänge). Versendet Haben sie am Termin, gehen alle mit. Sind sie dafür zu groß (Microsoft 365: [2,5 MB](einrichtung-email.md#e-mail-über-microsoft-365)), scheitert der Versand; beim Versand von Hand kannst du Anhänge abwählen. Erlaubt sind PDF-Dateien bis 20 MB, zusammen höchstens zehn je Vorlage. Entfernst du einen Anhang an der Vorlage, behalten ihn die schon erzeugten Rechnungen.
 
