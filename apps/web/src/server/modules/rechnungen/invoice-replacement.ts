@@ -5,6 +5,7 @@ import { jahrDesTages } from "../stammdaten/index.ts";
 import { confirmationRebilledProblem } from "./confirmation-rebilled.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import type { Invoice } from "./invoices.ts";
+import { replacementReferenceProblem } from "./replacement-references.ts";
 import { paidByTarget } from "./zahlungsstand.ts";
 
 /** Die Spalte ist auch Teil des bisherigen Schlussrechnungsverfahrens. Hier geht es nur um normale Rechnungen. */
@@ -103,7 +104,7 @@ export async function replacementProblem(invoice: Invoice, original: Invoice | u
   if (!(await sameTaxShares(invoice, original, q))) {
     return "Die Beträge je Steuersatz müssen mit der ersetzten Rechnung übereinstimmen; eine Entgeltänderung braucht eine eigene Korrektur";
   }
-  return confirmationRebilledProblem(q, original, invoice.id);
+  return (await replacementReferenceProblem(q, invoice, original)) ?? (await confirmationRebilledProblem(q, original));
 }
 
 export async function loadReplacement(invoice: Invoice, q: Db | Tx) {

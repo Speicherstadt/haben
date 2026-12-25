@@ -1,4 +1,13 @@
-import { convertPrice, formatQuantity, kontaktSteuerFelder, mitFestemSatz, parseDiscount, section4Note, type UnitLabel, zahlungsVorgabe } from "@haben/core";
+import {
+  convertPrice,
+  formatQuantity,
+  kontaktSteuerFelder,
+  mitFestemSatz,
+  outgoingTaxDetailConflict,
+  parseDiscount,
+  type UnitLabel,
+  zahlungsVorgabe,
+} from "@haben/core";
 import { type InvoiceFormat, texts } from "@haben/dokumente";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { articleDiscount } from "../../../lib/editor-lines.ts";
@@ -87,8 +96,9 @@ const freeTax = (contact: Contact, company: { kleinunternehmer: boolean }): Pick
   ...kontaktSteuerFelder(contact, company.kleinunternehmer),
 });
 
-/** Behandlung und Vorschrift nach § 4 UStG; der übrige Text des Hinweises ändert die Steuer nicht */
-const taxKey = (tax: Pick<Terms, "taxTreatment" | "taxDetails">) => `${tax.taxTreatment} ${section4Note(tax.taxDetails?.exemption) ?? ""}`;
+/** Andere Behandlung oder Vorschrift nach § 4 UStG; eine fehlende Vorschrift am Kunden widerspricht nicht */
+const taxDiffers = (a: Pick<Terms, "taxTreatment" | "taxDetails">, b: Pick<Terms, "taxTreatment" | "taxDetails">) =>
+  a.taxTreatment !== b.taxTreatment || outgoingTaxDetailConflict(a.taxTreatment, a.taxDetails, b.taxDetails) !== null;
 
 function termsOf(
   confirmations: Confirmation[],
@@ -135,7 +145,7 @@ function termsOf(
   if (terms.discount && hasFree) {
     throw new InvoiceError(`Die Auftragsbestätigung ${first!.number} hat einen Gesamtrabatt. Rechne Lieferscheine ohne Auftragsbestätigung getrennt ab.`);
   }
-  if (hasFree && taxKey(terms) !== taxKey(freeTax(contact, company))) {
+  if (hasFree && taxDiffers(terms, freeTax(contact, company))) {
     throw new InvoiceError(
       `Für Lieferscheine ohne Auftragsbestätigung gilt bei diesem Kunden eine andere Umsatzsteuer als in der Auftragsbestätigung ${first!.number}. Rechne sie getrennt ab.`,
     );
@@ -313,8 +323,8 @@ export async function deliveryNotesToInvoice(actor: string, noteIds: string[], t
     const free = notes.filter((note) => !note.confirmationId);
     const quotes = await quotesOf(tx, confirmations);
     const terms = termsOf(confirmations, quotes, free.length > 0, contact!, company);
-    // Ohne Steuer nach § 19 UStG ist auch kein Zeitraum zu wahren
-    if (terms.taxTreatment !== "kleinunternehmer") await assertSamePeriod(tx, notes);
+    // Kleinunternehmer geben keine Voranmeldung ab (§ 18 Abs. 1 Satz 1, § 19 Abs. 1 Satz 2 UStG)
+    if (!company.kleinunternehmer && terms.taxTreatment !== "kleinunternehmer") await assertSamePeriod(tx, notes);
     const article = await articlesFor(tx, free, contactId);
     const lines = notes.flatMap((note) => {
       const confirmation = confirmations.find((c) => c.id === note.confirmationId);

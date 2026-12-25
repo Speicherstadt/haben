@@ -30,7 +30,7 @@ export async function changeableNote(tx: Tx, id: string) {
   const [replacement] = await tx.select({ number: finals.number }).from(finals).where(eq(finals.replacesId, id));
   if (replacement) throw new DeliveryNoteError(`Lieferschein ${note.number} wurde durch Lieferschein ${replacement.number} ersetzt; ändere den neueren.`);
   // Abgerechnet bleibt er, wie er ist (#3546): Seine Nummer und Mengen stehen auf der Rechnung
-  const invoice = (await invoicesOfNotes(tx, [id])).get(id);
+  const invoice = (await invoicesOfNotes(tx, [note.id])).get(note.id);
   if (invoice) {
     const step = invoice.number ? "Storniere zuerst die Rechnung" : "Lösche zuerst den Entwurf oder entferne dort die Positionen des Lieferscheins";
     throw new DeliveryNoteError(`Lieferschein ${note.number} steht auf ${onInvoice(invoice)}. ${step}.`);

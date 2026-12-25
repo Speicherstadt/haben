@@ -24,7 +24,7 @@ import {
 import { getContact, listMandates, loadCompany, type Contact } from "../stammdaten/index.ts";
 import { repeatWhenDraftChanged } from "./draft-changed.ts";
 import { fail, issuesOnlyAt, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
-import { deductsWithoutSchluss, missingDeducts, replacedDeliveryNotes, returnedDeduction, withFieldIssues, withLowerCaseIds } from "./invoice-variant.ts";
+import { deductsWithoutSchluss, missingDeducts, replacedWithReference, returnedDeduction, withFieldIssues, withLowerCaseIds } from "./invoice-variant.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
 import { repeatWhenCancelled } from "./reference-answer.ts";
 import { deliveryAddressOf, draftCreateSchema, draftPatchSchema, invoiceQuerySchema, type invoiceSchema, type invoiceSummarySchema } from "./schemas.ts";
@@ -300,7 +300,7 @@ async function createInvoice(request: ApiRequest): Promise<ApiResult | null> {
   // Erst nach der Referenz: Eine Wiederholung nennt Abschläge, die ihre Schlussrechnung inzwischen abzieht
   const missing = input.data.variant === "schluss" && !("deducts" in fields) ? await missingDeducts(input.data.contactId) : null;
   const problemBeforeWrite =
-    missing ?? (await replacedDeliveryNotes(input.data.replacesInvoiceId)) ?? (await returnedDeduction(input.data)) ?? (await lastschriftProblem(input.data));
+    missing ?? (await replacedWithReference(input.data.replacesInvoiceId)) ?? (await returnedDeduction(input.data)) ?? (await lastschriftProblem(input.data));
   if (problemBeforeWrite) return problemBeforeWrite;
   const saved = await withFieldIssues(async () =>
     reference
@@ -355,7 +355,7 @@ async function updateInvoice(request: ApiRequest): Promise<ApiResult | null> {
     deductsWithoutSchluss(input.data) ??
     (await contactProblem(contactId)) ??
     (undecided && !("deducts" in body) ? await missingDeducts(contactId) : null) ??
-    (body.replacesInvoiceId ? await replacedDeliveryNotes(input.data.replacesInvoiceId) : null) ??
+    (body.replacesInvoiceId ? await replacedWithReference(input.data.replacesInvoiceId) : null) ??
     (await returnedDeduction(input.data, lines)) ??
     (await lastschriftProblem(input.data));
   if (problem) return problem;

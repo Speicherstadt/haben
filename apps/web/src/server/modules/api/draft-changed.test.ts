@@ -245,6 +245,22 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Entwurf ändert sich während des P
     expect((await call("PATCH", `/rechnungen/${await created()}`, { replacesInvoiceId: id })).status).toBe(409);
   });
 
+  it("ersetzt eine stornierte Rechnung zur Auftragsbestätigung nur in Haben: Sonst fehlte der Bezug (#3546)", async () => {
+    const { confirmation } = await rechnungen.createOrderConfirmation(
+      actor,
+      rechnungen.directConfirmationSchema.parse({ contactId, issueDate: today, lines: [line(5000)] }),
+      today,
+      { id: crypto.randomUUID() },
+    );
+    const { id } = await rechnungen.confirmationToInvoice(actor, confirmation.id, today);
+    await rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
+    await rechnungen.cancelInvoice(actor, id, today);
+    const response = await call("POST", "/rechnungen", { contactId, issueDate: today, replacesInvoiceId: id, lines: [line(5000)] });
+    expect(response.status).toBe(409);
+    expect(JSON.stringify(response.json)).toContain("Auftragsbestätigung");
+    expect((await call("PATCH", `/rechnungen/${await created()}`, { replacesInvoiceId: id })).status).toBe(409);
+  });
+
   describe("Lieferschein (#3989)", () => {
     const stueck = (description: string, quantity: number) => ({ description, quantity, unit: "Stk." });
     const angaben = () => ({ issueDate: today, deliveryDate: today, note: "", deliveryAddress: null, contactId, recipient: null });
