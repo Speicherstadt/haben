@@ -67,6 +67,7 @@ Mit übernommenen Buchungen aus früheren Jahren stünden auch die Voranmeldunge
 **Kalender-Abo einrichten** erzeugt einen geheimen Link, den du in deinem Kalender abonnierst (iPhone: Einstellungen › Kalender › Accounts › Kalenderabo; Android über Google Kalender im Browser › Weitere Kalender › Per URL; Thunderbird, Outlook). Jede offene Frist ist ein ganztägiger Termin mit Erinnerung drei Tage vorher und am Morgen des Tages; Erledigtes verschwindet beim nächsten Abgleich.
 
 - Den Link zeigt Haben nur beim Erzeugen; gespeichert ist nur sein SHA-256-Hash. Wer den Link kennt, sieht deine Fristen, sonst nichts.
+- Einen Link erzeugst du nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
 - **Neuen Link erzeugen** macht den alten ungültig, **Abo beenden** schaltet das Abo ab. Beides fragt vorher nach, denn jeder Kalender muss danach neu abonnieren.
 - Manche Kalender übernehmen Erinnerungen aus Abos nicht (etwa Google); dort stellst du sie für den abonnierten Kalender selbst ein.
 

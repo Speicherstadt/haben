@@ -146,6 +146,12 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     const mitEntwuerfen = { ...stand, tokens: [{ ...abo!, scopes: ["haben:entwuerfe"], finalizeSource: null }] };
     const ki = doku.buildProcedureDocument(mitEntwuerfen, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
     expect(ki.absaetze.join("\n")).toMatch(entwuerfe);
+    // Und seinen Bankabruf (#3886)
+    const bankabruf = /Bankabruf vom KI-Assistenten: .*bucht nichts.*TANs und Zugangsdaten gibt nur der Inhaber in Haben ein/;
+    expect(ki.absaetze.join("\n")).not.toMatch(bankabruf);
+    const mitBankabruf = { ...stand, tokens: [{ ...abo!, scopes: ["haben:bankabruf"], finalizeSource: null }] };
+    const abruf = doku.buildProcedureDocument(mitBankabruf, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
+    expect(abruf.absaetze.join("\n")).toMatch(bankabruf);
     const zugangAus = { ...mitBuchen, company: { ...stand.company!, mcpEnabled: false } };
     const aus = doku.buildProcedureDocument(zugangAus, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
     expect(aus.absaetze.join("\n")).not.toMatch(/Buchen von Belegen über die API/);

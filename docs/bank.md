@@ -64,7 +64,7 @@ Was auf deiner Installation nicht eingerichtet ist, steht ausgegraut mit dem, wa
 
 4. Haben ordnet die gewählten Konten über die IBAN zu, legt fehlende an, etwa als „Finom Geschäftskonto …7890“, und holt sofort die ersten Umsätze.
 
-Danach ruft Haben jede Verbindung einmal täglich ab, im Hintergrund und ohne dass du angemeldet sein musst. **Jetzt abrufen** holt die Umsätze sofort.
+Danach ruft Haben jede Verbindung einmal täglich ab, im Hintergrund und ohne dass du angemeldet sein musst. **Jetzt abrufen** holt die Umsätze sofort; mit eigenem Recht startet auch ein [KI-Assistent](ki-assistenten.md#bankabgleich-im-gespräch) den Abruf.
 
 Die Wahl der Konten änderst du ohne neue Anmeldung unter **Verbindungen** mit **⋯ › Konten wählen …**.
 
