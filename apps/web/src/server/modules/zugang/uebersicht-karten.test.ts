@@ -42,6 +42,12 @@ describe.skipIf(!testDatabaseUrl)("Karten der Übersicht (Postgres)", () => {
     expect(eintrag).toEqual({ actor: "erika", row_id: "erika" });
   });
 
+  it("merken sich auch nur ausgeblendete Karten, ohne neue Reihenfolge", async () => {
+    const wahl = KARTEN_AB_WERK.map((karte) => ({ ...karte, sichtbar: karte.id !== "voranmeldungen" }));
+    await zugang.saveOverviewCards("erika", wahl);
+    expect(await zugang.loadOverviewCards("erika")).toEqual(wahl);
+  });
+
   it("wie ab Werk gespeichert heißt zurückgesetzt, damit spätere Vorgaben gelten", async () => {
     await zugang.saveOverviewCards("erika", WAHL);
     await zugang.saveOverviewCards("erika", KARTEN_AB_WERK);

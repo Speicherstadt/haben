@@ -82,7 +82,7 @@ export function KartenFormular({ gespeichert, inhalt }: { gespeichert: readonly 
             <KartenZeile
               key={karte.id}
               karte={karte}
-              hinweis={inhalt[karte.id] ? "" : karteMitId(karte.id).ohneInhalt}
+              hinweis={karte.sichtbar && !inhalt[karte.id] ? karteMitId(karte.id).ohneInhalt : ""}
               rand={{ [-1]: index === 0, 1: index === karten.length - 1 }}
               pfeilRef={(richtung) => (knopf) => {
                 if (knopf) pfeile.current.set(`${karte.id}${richtung}`, knopf);

@@ -10,10 +10,8 @@ import { KartenFormular } from "./UebersichtAnpassen.tsx";
 import type { KartenInhalt } from "./UebersichtKarten.tsx";
 
 /** Fenster „Übersicht anpassen“ (#4067) */
-const hinweise = (inhalt: KartenInhalt) =>
-  [...renderToStaticMarkup(createElement(KartenFormular, { gespeichert: KARTEN_AB_WERK, inhalt })).matchAll(/class="field-hint"[^>]*>([^<]*)</g)].map(
-    (treffer) => treffer[1],
-  );
+const hinweise = (inhalt: KartenInhalt, gespeichert = KARTEN_AB_WERK) =>
+  [...renderToStaticMarkup(createElement(KartenFormular, { gespeichert, inhalt })).matchAll(/class="field-hint"[^>]*>([^<]*)</g)].map((treffer) => treffer[1]);
 
 it("sagt bei einer Karte ohne Inhalt, wann sie erscheint: Sonst wirkte der gesetzte Haken kaputt", () => {
   expect(hinweise({ kennzahlen: "Karte", voranmeldungen: null, rechnungen: "Karte" })).toEqual(["Erscheint, sobald du Voranmeldungen abgeben musst."]);
@@ -22,4 +20,9 @@ it("sagt bei einer Karte ohne Inhalt, wann sie erscheint: Sonst wirkte der geset
 
 it("steht ohne Hinweise da, wenn alle Karten etwas zeigen", () => {
   expect(hinweise({ kennzahlen: "Karte", voranmeldungen: "Karte", rechnungen: "Karte" })).toEqual([]);
+});
+
+it("verspricht bei einer ausgeblendeten Karte nichts: Sie erscheint auch mit Inhalt nicht", () => {
+  const ohneVoranmeldungen = KARTEN_AB_WERK.map((karte) => ({ ...karte, sichtbar: karte.id !== "voranmeldungen" }));
+  expect(hinweise({ kennzahlen: "Karte", voranmeldungen: null, rechnungen: "Karte" }, ohneVoranmeldungen)).toEqual([]);
 });
