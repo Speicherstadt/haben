@@ -90,6 +90,20 @@ export async function nachsenden({
   };
 }
 
+/**
+ * Lädt die Listen neu und gibt die Meldung dazu zurück. `probe` ruft vorher den Server: Scheitert erst das Laden der Seite,
+ * ersetzt die Fehlerseite die Meldung, was schon festgeschrieben ist.
+ */
+export async function neuLaden(meldung: string, probe: () => Promise<unknown>, laden: () => Promise<void>): Promise<string> {
+  const erreichbar = await probe().then(
+    () => true,
+    () => false,
+  );
+  if (!erreichbar) return `${meldung} Lade die Seite neu, sobald die Verbindung wieder steht.`;
+  await laden();
+  return meldung;
+}
+
 type MitId = { id: string };
 
 /**

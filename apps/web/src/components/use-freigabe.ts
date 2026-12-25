@@ -2,9 +2,9 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { abschlussText, aufteilen, type LaufDaten, ohneMailGruppen, PRUEFEN_JE_AUFRUF, type Pruefung, pruefText } from "../lib/freigabe.ts";
-import { alleUmschalten, arbeiteInPaketen, type Ende, freigeben, nachsenden, type Steuerung } from "../lib/freigabe-ablauf.ts";
+import { alleUmschalten, arbeiteInPaketen, type Ende, freigeben, nachsenden, neuLaden, type Steuerung } from "../lib/freigabe-ablauf.ts";
 import type { Notice } from "../lib/use-action.ts";
-import { checkFreigabe, resendFreigabe, runFreigabe } from "../server/functions/entwuerfe-freigeben.ts";
+import { checkFreigabe, getFreigabe, resendFreigabe, runFreigabe } from "../server/functions/entwuerfe-freigeben.ts";
 
 /** Was gerade läuft und wie weit */
 export type Fortschritt = { text: string; fertig: number; gesamt: number; haeltAn: boolean };
@@ -13,7 +13,7 @@ export type Fortschritt = { text: string; fertig: number; gesamt: number; haeltA
  * Zeigt, wie weit ein Ablauf (freigabe-ablauf.ts) ist, und danach, wie er ausging. „Anhalten“ und das Verlassen der Seite
  * wirken nach dem laufenden Paket.
  */
-function useArbeit() {
+function useArbeit({ quelle, datum }: LaufDaten) {
   const router = useRouter();
   const [fortschritt, setFortschritt] = useState<Fortschritt | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -34,14 +34,15 @@ function useArbeit() {
       weiter: () => !angehalten.current,
       fortschritt: (fertig) => setFortschritt({ text, fertig, gesamt, haeltAn: angehalten.current }),
     });
-    try {
-      await router.invalidate();
-    } finally {
-      danach(ergebnis);
-      setFortschritt(null);
-      // Bekommt den Fokus: Die Karte mit dem Fortschritt hatte ihn und ist weg
-      setNotice({ tone: ergebnis.gelungen ? "ok" : "danger", text: ergebnis.meldung, fokus: true });
-    }
+    const meldung = await neuLaden(
+      ergebnis.meldung,
+      () => getFreigabe({ data: { quelle, datum } }),
+      () => router.invalidate(),
+    );
+    danach(ergebnis);
+    setFortschritt(null);
+    // Bekommt den Fokus: Die Karte mit dem Fortschritt hatte ihn und ist weg
+    setNotice({ tone: ergebnis.gelungen ? "ok" : "danger", text: meldung, fokus: true });
   }
 
   const anhalten = () => {
@@ -59,7 +60,7 @@ export function useFreigabe(lauf: LaufDaten, mailBereit: boolean) {
   const pruefen = useServerFn(checkFreigabe);
   const festschreiben = useServerFn(runFreigabe);
   const nachholen = useServerFn(resendFreigabe);
-  const { fortschritt, notice, arbeite, anhalten } = useArbeit();
+  const { fortschritt, notice, arbeite, anhalten } = useArbeit(lauf);
   const [pruefung, setPruefung] = useState<Pruefung[] | null>(null);
   const [abgewaehlt, setAbgewaehlt] = useState<ReadonlySet<string>>(new Set());
   const [senden, setSenden] = useState(mailBereit);

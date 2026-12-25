@@ -71,7 +71,7 @@ export function ergebnisText(ergebnis: readonly Freigabe[]): string {
 /** Reißt die Verbindung ab, kann der Server das letzte Paket trotzdem fertig haben: Die Zahl davor ist nur, was bestätigt ist */
 export const abschlussText = (text: string, { fehler, vollstaendig }: { fehler: string | null; vollstaendig: boolean }) =>
   fehler
-    ? `Abgebrochen: ${fehler} Bestätigt ist bis dahin: ${text} Die zuletzt geschickten Rechnungen können trotzdem fertig sein, den Stand zeigen die Listen unten.`
+    ? `Abgebrochen: ${fehler.replace(/[^.!?]$/, "$&.")} Bestätigt ist bis dahin: ${text} Die zuletzt geschickten Rechnungen können trotzdem fertig sein.`
     : vollstaendig
       ? text
       : `${text} Angehalten.`;

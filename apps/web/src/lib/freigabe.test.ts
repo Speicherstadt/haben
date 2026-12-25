@@ -64,7 +64,7 @@ describe("Freigabe eines Laufs (#2638)", () => {
 
   it("behauptet nach einem Abbruch nicht, dass nichts passiert ist", () => {
     expect(abschlussText("Keine Rechnung festgeschrieben.", { fehler: "Keine Verbindung.", vollstaendig: false })).toBe(
-      "Abgebrochen: Keine Verbindung. Bestätigt ist bis dahin: Keine Rechnung festgeschrieben. Die zuletzt geschickten Rechnungen können trotzdem fertig sein, den Stand zeigen die Listen unten.",
+      "Abgebrochen: Keine Verbindung. Bestätigt ist bis dahin: Keine Rechnung festgeschrieben. Die zuletzt geschickten Rechnungen können trotzdem fertig sein.",
     );
     expect(abschlussText("5 Rechnungen festgeschrieben.", { fehler: null, vollstaendig: false })).toBe("5 Rechnungen festgeschrieben. Angehalten.");
     expect(abschlussText("5 Rechnungen festgeschrieben.", { fehler: null, vollstaendig: true })).toBe("5 Rechnungen festgeschrieben.");

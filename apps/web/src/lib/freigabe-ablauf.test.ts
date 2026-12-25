@@ -53,7 +53,7 @@ describe("Festschreiben in Paketen", () => {
       });
     const sofort = await freigeben({ lauf: LAUF, auswahl: auswahl(7), senden: false, aufruf: reisst(0), steuerung: steuerung() });
     expect(sofort).toMatchObject({ ergebnis: [], gelungen: false });
-    expect(sofort.meldung).toMatch(/^Abgebrochen: .*können trotzdem fertig sein/);
+    expect(sofort.meldung).toMatch(/^Abgebrochen: Failed to fetch\. Bestätigt .*können trotzdem fertig sein/);
     const spaeter = await freigeben({ lauf: LAUF, auswahl: auswahl(7), senden: false, aufruf: reisst(5), steuerung: steuerung() });
     expect(spaeter.ergebnis).toHaveLength(5);
     expect(spaeter.meldung).toContain("Bestätigt ist bis dahin: 5 Rechnungen festgeschrieben.");
