@@ -38,6 +38,10 @@ describe("Wörter einer Belegseite für die Tastatur (#2289)", () => {
     ]);
   });
 
+  it("ordnet eine Zeile von links nach rechts, auch wenn der Wert rechts etwas höher steht", () => {
+    expect(texte(seite(zeile(wort("Rechnungsnummer", 50, 80.5)), zeile(wort("KN-4711", 300, 80))))).toEqual([["Rechnungsnummer", "KN-4711"]]);
+  });
+
   it("nimmt kleine Schrift daneben in die Zeile, die Zeile darunter nicht", () => {
     expect(texte(seite(zeile(wort("Summe", 50, 100, 60, 20)), zeile(wort("EUR", 200, 108, 15, 8)), zeile(wort("netto", 50, 122))))).toEqual([
       ["Summe", "EUR"],
@@ -81,6 +85,19 @@ describe("Wörter einer Belegseite für die Tastatur (#2289)", () => {
 
   it("geht mit hoch und runter zum Wort, das am nächsten darüber oder darunter steht", () => {
     expect(weg(RECHNUNG, "ArrowDown", "ArrowRight", "ArrowDown", "ArrowUp")).toEqual(["Rechnungsnummer", "KN-4711", "654,50", "KN-4711"]);
+  });
+
+  it("nimmt mit runter unter einem breiten Wort das am linken Rand", () => {
+    const text = seite(
+      zeile(wort("Leistungsbeschreibung", 100, 50, 120)),
+      zeile(wort("1", 95, 70, 8), wort("Flyer", 104, 70, 30), wort("Herbst", 140, 70, 35)),
+    );
+    expect(weg(text, "ArrowDown")).toEqual(["Flyer"]);
+  });
+
+  it("nimmt mit runter das Wort direkt darunter, auch wenn der linke Rand eines anderen näher liegt", () => {
+    const text = seite(zeile(wort("654,50", 300, 50, 30)), zeile(wort("Gesamtbetrag", 220, 70, 100), wort("EUR", 335, 70, 20)));
+    expect(weg(text, "ArrowDown")).toEqual(["Gesamtbetrag"]);
   });
 
   it("bleibt mit hoch und runter in der Spalte, auch wenn die Wörter verschieden lang sind", () => {

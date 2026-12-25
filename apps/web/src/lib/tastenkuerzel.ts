@@ -121,8 +121,9 @@ export const WORT_GRUPPE = {
   titel: SEITENANSICHT_GRUPPE.titel,
   doku: SEITENANSICHT_GRUPPE.doku,
   kuerzel: {
-    gehen: { tasten: [["←"], ["→"], ["↑"], ["↓"]], text: "anderes Wort wählen, mit dem Fokus auf einem Wort", nurAnzeigen: true },
-    uebernehmen: { tasten: [["Enter"]], text: "Wort in das gewählte Feld übernehmen", nurAnzeigen: true },
+    wort: { tasten: [["←"], ["→"]], text: "voriges oder nächstes Wort, mit dem Fokus auf einem Wort", nurAnzeigen: true },
+    zeile: { tasten: [["↑"], ["↓"]], text: "Wort in der Zeile darüber oder darunter, mit dem Fokus auf einem Wort", nurAnzeigen: true },
+    uebernehmen: { tasten: [["Enter"]], text: "gewähltes Wort in das Feld übernehmen", nurAnzeigen: true },
   },
 } as const satisfies KuerzelGruppe;
 

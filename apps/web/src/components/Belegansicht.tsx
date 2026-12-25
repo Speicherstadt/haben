@@ -291,10 +291,10 @@ export function Belegansicht({
   const { halt, knopf, gehe, holeNach, betreteMitTab } = useWortHalt(viewer, onWort ? text : null);
   const mehr = info && info.pages > SEITEN_HOECHSTENS ? info.pages : null;
   return (
-    <div className={step === "eng" ? "beleg-ansicht beleg-ansicht-eng" : "beleg-ansicht"} ref={ref}>
+    <div className={step === "eng" ? "beleg-ansicht beleg-ansicht-eng" : "beleg-ansicht"} ref={ref} onBlur={holeNach}>
       <div ref={leiste} className="beleg-ansicht-leiste" />
       {wahl && <div className="beleg-ansicht-wahl">{wahl}</div>}
-      <div ref={flaeche} className="beleg-ansicht-flaeche" onFocus={holeNach} onKeyDown={betreteMitTab} />
+      <div ref={flaeche} className="beleg-ansicht-flaeche" onKeyDown={betreteMitTab} />
       {mehr && (
         <p className="beleg-ansicht-mehr small muted">
           Die Vorschau zeigt die ersten {SEITEN_HOECHSTENS} von {mehr} Seiten. <NewTabLink href={oeffnen}>Ganze Datei öffnen</NewTabLink>

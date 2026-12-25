@@ -1,4 +1,4 @@
-import type { PageText } from "@speicherstadt/pdf/text-layer";
+import type { PageText, Word } from "@speicherstadt/pdf/text-layer";
 import type { PdfViewer } from "@speicherstadt/pdf/viewer";
 import { type CSSProperties, type FocusEvent, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { betrete, istPfeil, naechsterOrt, type Pfeil, vorwaerts, type Wortort, type Wortzeilen, wortzeilen } from "../lib/belegwoerter.ts";
@@ -28,20 +28,28 @@ async function leseSeite(text: (seite: number) => Promise<PageText>, seite: numb
   return zeilen.length > 0 ? { seite, blatt, zeilen } : null;
 }
 
+const AUF_DER_SEITE = ".wort-ebene, .fund-ebene";
 /** Ob der Fokus auf einem Wort oder der Nummer einer Fundstelle steht: Rollt die Ansicht dorthin, bleibt der Halt, wo er ist */
-const fokusAufSeite = () => Boolean(document.activeElement?.closest(".wort-ebene, .fund-ebene"));
+const fokusAufSeite = () => Boolean(document.activeElement?.closest(AUF_DER_SEITE));
 
-/** Stellt den Halt auf das erste Wort der gezeigten Seite, außer inzwischen ist eine andere gezeigt oder der Fokus steht darauf */
-async function aufGezeigteSeite(text: (seite: number) => Promise<PageText>, gezeigt: RefObject<number>, setHalt: (halt: Halt | null) => void) {
+/** Das erste Wort der gezeigten Seite; ist nach dem Laden schon eine andere gezeigt, das Wort dort */
+async function erstesWort(text: (seite: number) => Promise<PageText>, gezeigt: RefObject<number>): Promise<Halt | null> {
   const seite = gezeigt.current;
   const da = await leseSeite(text, seite);
-  if (seite === gezeigt.current && !fokusAufSeite()) setHalt(da && { ...da, ort: { zeile: 0, wort: 0 } });
+  if (seite !== gezeigt.current) return erstesWort(text, gezeigt);
+  return da && { ...da, ort: { zeile: 0, wort: 0 } };
 }
 
-/** Ob von `element` im Rollbereich etwas zu sehen ist */
-function zuSehen(element: Element, bereich: Element): boolean {
-  const [oben, unten] = [element.getBoundingClientRect(), bereich.getBoundingClientRect()];
-  return oben.bottom > unten.top && oben.top < unten.bottom;
+/** Der Halt zieht auf die gezeigte Seite, außer der Fokus steht inzwischen auf ihr */
+async function folge(text: (seite: number) => Promise<PageText>, gezeigt: RefObject<number>, setHalt: (halt: Halt | null) => void) {
+  const neu = await erstesWort(text, gezeigt);
+  if (!fokusAufSeite()) setHalt(neu);
+}
+
+/** Ob vom Wort in der Ansicht noch etwas zu sehen ist */
+function zuSehen(wort: Element): boolean {
+  const [lage, ansicht] = [wort.getBoundingClientRect(), wort.closest(".beleg-ansicht-flaeche")!.getBoundingClientRect()];
+  return lage.bottom > ansicht.top && lage.top < ansicht.bottom;
 }
 
 /** Der Halt und der Weg mit den Pfeilen. Ohne `text` (gesperrter Beleg, Bild) gibt es keinen */
@@ -57,7 +65,7 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
     const ab = viewer.subscribe(({ page, pages }) => {
       if (pages === 0 || page === gezeigt.current) return;
       gezeigt.current = page;
-      if (!fokusAufSeite()) void aufGezeigteSeite(text, gezeigt, setHalt);
+      if (!fokusAufSeite()) void folge(text, gezeigt, setHalt);
     });
     return () => {
       gezeigt.current = 0;
@@ -72,12 +80,14 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
     knopf.current?.focus();
   }, [halt]);
 
+  /** Der Fokus geht mit, sobald das Wort im Dokument steht */
+  function setze(neu: Halt) {
+    folgen.current = true;
+    setHalt(neu);
+  }
+
   async function gehe(taste: Pfeil) {
     if (!viewer || !text || !halt) return;
-    const setze = (neu: Halt) => {
-      folgen.current = true;
-      setHalt(neu);
-    };
     const ort = naechsterOrt(halt.zeilen, halt.ort, taste);
     if (ort) return setze({ ...halt, ort });
     // Am Rand weiter auf der nächsten Seite mit Wörtern. Wer währenddessen weitergeht, wird nicht zurückgeholt
@@ -91,32 +101,45 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
     }
   }
 
-  /**
-   * Kommt der Fokus in den Rollbereich zurück, holt der Halt nach, was er nicht mitgemacht hat: Wer mit dem Rad weiterrollt,
-   * solange der Fokus auf einem Wort steht, soll danach auf der gezeigten Seite weitermachen. Ist das Wort noch zu sehen, bleibt es
-   */
+  /** Eine andere Seite ist gezeigt, und das Wort ist nicht mehr zu sehen: weitergerollt, während der Fokus darauf stand */
+  const zurueck = () => gezeigt.current > 0 && halt?.seite !== gezeigt.current && !(knopf.current && zuSehen(knopf.current));
+
+  /** Verlässt der Fokus Wort und Nummern, holt der Halt die gezeigte Seite nach; ein Pfeil, der ihn weitersetzt, zählt nicht */
   function holeNach(event: FocusEvent) {
-    if (!text || gezeigt.current === 0 || halt?.seite === gezeigt.current || fokusAufSeite()) return;
-    if (knopf.current && zuSehen(knopf.current, event.currentTarget)) return;
-    void aufGezeigteSeite(text, gezeigt, setHalt);
+    if (text && !folgen.current && !event.relatedTarget?.closest(AUF_DER_SEITE) && zurueck()) void folge(text, gezeigt, setHalt);
   }
 
   /**
-   * Tab aus dem Rollbereich der Seiten (er enthält den Halt) führt gleich auf das Wort. Sonst kämen zuerst die Nummern der
-   * Fundstellen auf den Seiten davor, und die Ansicht spränge dorthin zurück
+   * Tab aus dem Rollbereich der Seiten (er enthält den Halt) führt gleich auf das Wort, auch wenn der Text der gezeigten
+   * Seite noch lädt. Sonst kämen zuerst die Nummern der Fundstellen auf den Seiten davor, und die Ansicht spränge dorthin
    */
-  function betreteMitTab(event: KeyboardEvent) {
+  async function betreteMitTab(event: KeyboardEvent) {
     if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
     const start = event.target as Element;
-    if (start === knopf.current || !start.contains(knopf.current)) return;
+    if (!text || start === knopf.current || !start.contains(knopf.current)) return;
     event.preventDefault();
-    knopf.current?.focus();
+    const neu = zurueck() ? await erstesWort(text, gezeigt) : null;
+    if (start !== document.activeElement) return;
+    if (neu) setze(neu);
+    else knopf.current?.focus();
   }
 
   return { halt, knopf, gehe, holeNach, betreteMitTab };
 }
 
 const prozent = (teil: number, ganzes: number) => `${Math.round((teil / ganzes) * 100_000) / 1000}%`;
+
+/** Lage eines Worts auf dem Blatt. Ragt es über den Rand, zählt nur der Teil darauf: Sonst verschöbe der Fokus das Blatt */
+function lageAuf(blatt: PageText, wort: Word): CSSProperties {
+  const aufs = (wert: number, ganzes: number) => Math.min(Math.max(wert, 0), ganzes);
+  const [links, oben] = [aufs(wort.x, blatt.width), aufs(wort.y, blatt.height)];
+  return {
+    left: prozent(links, blatt.width),
+    top: prozent(oben, blatt.height),
+    width: prozent(aufs(wort.x + wort.width, blatt.width) - links, blatt.width),
+    height: prozent(aufs(wort.y + wort.height, blatt.height) - oben, blatt.height),
+  };
+}
 
 /**
  * Das gewählte Wort in der Ebene seiner Seite; zu sehen ist es nur mit Fokus. Für Screenreader eine Liste, von der nur der
@@ -139,12 +162,6 @@ export function WortHalt({
   const { seite, blatt, zeilen, ort } = halt;
   const wort = zeilen[ort.zeile]![ort.wort]!;
   const davor = zeilen.slice(0, ort.zeile).reduce((summe, zeile) => summe + zeile.length, 0);
-  const lage: CSSProperties = {
-    left: prozent(wort.x, blatt.width),
-    top: prozent(wort.y, blatt.height),
-    width: prozent(wort.width, blatt.width),
-    height: prozent(wort.height, blatt.height),
-  };
   return (
     <div className="wort-ebene" role="listbox" aria-label={`Wort übernehmen, Seite ${seite}`}>
       <button
@@ -153,7 +170,7 @@ export function WortHalt({
         type="button"
         role="option"
         className="wort-halt"
-        style={lage}
+        style={lageAuf(blatt, wort)}
         aria-label={wort.text}
         aria-selected
         aria-posinset={davor + ort.wort + 1}
