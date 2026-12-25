@@ -256,17 +256,18 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
 
   it("Signatur, Vorlagen und Absender überschreiben sich nicht gegenseitig", async () => {
     const vorlage = { "rechnung:de": { subject: "Unsere Rechnung", body: "Danke" } };
-    const vorlagen = { templates: vorlage, namedTemplates: [], marken: [{ id: studio, templates: vorlage }] };
+    const benannt = [{ id: "wartung", name: "Wartung", kind: "rechnung" as const, language: "de" as const, subject: "Wartung", body: "Danke" }];
+    const vorlagen = { templates: vorlage, namedTemplates: benannt, marken: [{ id: studio, templates: vorlage }] };
     const absender = { mailFromAddress: "hallo@studio.example", mailFromName: "Studio", mailReplyTo: "" };
     const stand = async () => [
-      ...(await sql`select from_address, templates, signature from mail_settings`),
+      ...(await sql`select from_address, templates, named_templates, signature from mail_settings`),
       ...(await sql`select mail_from_address, mail_templates, mail_signature from letterhead_profiles where id = ${studio}`),
     ];
     await mail.saveMailTemplates(actor, vorlagen);
     await stammdaten.markenAbsenderSpeichern(actor, studio, absender);
     await speichern({ marken: [{ id: studio, signature: "Dein Studio" }] });
     const erwartet = [
-      { from_address: zugang.fromAddress, templates: vorlage, signature: SIGNATUR },
+      { from_address: zugang.fromAddress, templates: vorlage, named_templates: benannt, signature: SIGNATUR },
       { mail_from_address: absender.mailFromAddress, mail_templates: vorlage, mail_signature: "Dein Studio" },
     ];
     expect(await stand()).toEqual(erwartet);
