@@ -12,8 +12,8 @@ export interface KnownDelivery {
   date: string;
   /** Der damalige Lieferschein und alle, die ihn seitdem ersetzen */
   noteIds: string[];
-  /** Seitdem storniert, ohne dass ein anderer ihn ersetzt */
-  cancelled: boolean;
+  /** Menge nach heutigem Stand: korrigiert, oder 0, wenn der Lieferschein storniert oder die Position entfallen ist */
+  current: number;
 }
 
 /** Lieferungen der Bestätigung nach dem Stand der Lieferscheine zum Zeitpunkt `at` (ms) */
@@ -42,8 +42,10 @@ export async function deliveriesKnownAt(q: Db | Tx, confirmationId: string, at: 
     const next = successor(note.id);
     if (note.created >= at || (note.cancelled !== null && note.cancelled < at) || (next && next.created < at)) return [];
     const chain = chainFrom(note);
-    const known = { date: note.document.deliveryDate, noteIds: chain.map(({ id }) => id), cancelled: chain.at(-1)!.cancelled !== null };
-    return note.document.lines.map(({ position, quantity }) => ({ position, quantity, ...known }));
+    const last = chain.at(-1)!;
+    const current = new Map(last.cancelled === null ? last.document.lines.map((line) => [line.position, line.quantity] as const) : []);
+    const known = { date: note.document.deliveryDate, noteIds: chain.map(({ id }) => id) };
+    return note.document.lines.map(({ position, quantity }) => ({ position, quantity, current: current.get(position) ?? 0, ...known }));
   });
 }
 

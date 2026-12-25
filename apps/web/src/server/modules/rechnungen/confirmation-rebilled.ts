@@ -40,7 +40,8 @@ type Billed = Awaited<ReturnType<typeof billedNow>>;
  * Ist mit `quantity` von den Lieferungen `known`, die beim Festschreiben des Originals offen oder berechnet waren, mehr
  * berechnet als geliefert? Gezählt wird über den Lieferschein und seine Korrekturen; Rechnungen ohne Lieferschein zählen,
  * wenn es sie damals schon gab. Deckten die Lieferungen im Leistungszeitraum des Originals dessen Menge, gelten nur sie,
- * sonst war der Zeitraum geplant. Ein seitdem stornierter Lieferschein deckt nichts mehr; der neue nennt ihn nicht.
+ * sonst war der Zeitraum geplant. Geliefert ist die heutige Menge: Ein seitdem stornierter Lieferschein deckt nichts mehr,
+ * der neue nennt ihn nicht.
  */
 function overKnown(original: Invoice, quantity: number, rows: Billed, known: KnownDelivery[], locked: number): boolean {
   const from = original.serviceFrom ?? original.serviceTo;
@@ -53,7 +54,7 @@ function overKnown(original: Invoice, quantity: number, rows: Billed, known: Kno
   const counted = rows.filter((row) =>
     row.deliveryNoteId === null ? row.createdAt < locked && (!byPeriod || inPeriod(row.from, row.to)) : noteIds.has(row.deliveryNoteId),
   );
-  return sum(counted) + quantity > sum(covered.filter((d) => !d.cancelled));
+  return sum(counted) + quantity > sum(covered.map((d) => ({ quantity: d.current })));
 }
 
 /**

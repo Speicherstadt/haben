@@ -413,6 +413,30 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       30_000,
     );
 
+    it("Lieferschein einer anderen Rechnung auf mehr korrigiert und neu berechnet: Ersatz der Restrechnung geht", async () => {
+      const a = await bestaetigung([SG]);
+      const ls = await geliefert(a.id, "2026-10-05", eins(4_000));
+      const eine = await fest((await abrechnen(ls.id)).id);
+      await geliefert(a.id, "2026-10-12", eins(6_000));
+      const rest = await fest((await r.confirmationToInvoice(actor, a.id, heute)).id);
+      await storno(eine.id);
+      await storno(rest.id);
+      await fest((await abrechnen((await korrigieren(ls.id, "2026-10-05", 5_000)).id)).id);
+      expect(await fest((await ersatz(rest.id)).id)).toMatchObject({ net: 150_000 });
+    }, 30_000);
+
+    it("eine von zwei Lieferungen auf weniger korrigiert, die andere neu berechnet, dritte offen: gesperrt", async () => {
+      const a = await bestaetigung([{ ...SG, quantity: 20_000 }]);
+      const ls1 = await geliefert(a.id, "2026-10-05", eins(5_000));
+      const ls2 = await geliefert(a.id, "2026-10-12", eins(5_000));
+      const erste = await fest((await r.confirmationToInvoice(actor, a.id, heute, { quantities: eins(5_000) })).id);
+      await storno(erste.id);
+      await korrigieren(ls1.id, "2026-10-05", 1_000);
+      await fest((await abrechnen(ls2.id)).id);
+      await geliefert(a.id, "2026-10-20", eins(9_000));
+      await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
+    }, 30_000);
+
     it("Lieferdatum auf den Tag einer anderen, berechneten Lieferung korrigiert: geht", async () => {
       const a = await bestaetigung([SG]);
       const ls = await geliefert(a.id, "2026-10-05", eins(4_000));
