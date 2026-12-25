@@ -1,6 +1,7 @@
 import type { DocumentAttachment, DocumentElement, EInvoiceDocument } from "@speicherstadt/einvoice/read-document";
 import { bgName, btName } from "./e-rechnung-begriffe.ts";
 import { codeText, kennungsart, waehrungszeichen } from "./e-rechnung-codes.ts";
+import { STEUERSAETZE, zusammengefasst, zweckZurZahlung } from "./e-rechnung-zeilen.ts";
 
 export interface ERechnungZeile {
   name: string;
@@ -42,8 +43,6 @@ const BETRAEGE = new Set(
   [92, 93, 99, 100, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 131, 136, 137, 141, 142, 146, 147, 148].map((n) => `BT-${n}`),
 );
 
-const KATEGORIEN = new Set(["BT-95", "BT-102", "BT-118", "BT-151"]);
-const STEUERSAETZE = new Set(["BT-96", "BT-103", "BT-119", "BT-152"]);
 const PROZENTE = new Set([...STEUERSAETZE, "BT-94", "BT-101", "BT-138", "BT-143"]);
 
 /** Datum, Betrag und Prozentsatz deutsch, ohne Zahlen umzurechnen, Codes mit Namen; alles andere, wie es in der Rechnung steht */
@@ -100,26 +99,6 @@ function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrun
   return zeilen;
 }
 
-/** Steuersatz, Kategorie und Steuerart einer Gruppe in einer Zeile: „19 % · Regelsatz (S) · Umsatzsteuer (VAT)“ */
-function steuerzeile(zeilen: ERechnungZeile[]): ERechnungZeile[] {
-  const satz = zeilen.filter((zeile) => STEUERSAETZE.has(zeile.bt ?? ""));
-  const kategorie = zeilen.filter((zeile) => KATEGORIEN.has(zeile.bt ?? ""));
-  const art = zeilen.filter((zeile) => zeile.name === "Steuerart");
-  const teile = [...satz, ...kategorie, ...art];
-  // Stehen mehrere Sätze in einer Gruppe, bliebe unklar, was zusammengehört
-  if (teile.length < 2 || [satz, kategorie, art].some((liste) => liste.length > 1)) return zeilen;
-  const bt = teile.flatMap((zeile) => zeile.bt ?? []).join(", ");
-  const eine = { name: satz.length > 0 ? "Steuersatz" : "Steuerkategorie", wert: teile.map((zeile) => zeile.wert).join(" · "), bt };
-  const stelle = zeilen.findIndex((zeile) => teile.includes(zeile));
-  return zeilen.flatMap((zeile, nr) => (nr === stelle ? [eine] : teile.includes(zeile) ? [] : [zeile]));
-}
-
-const mitSteuerzeile = (abschnitt: ERechnungAbschnitt): ERechnungAbschnitt => ({
-  ...abschnitt,
-  zeilen: steuerzeile(abschnitt.zeilen),
-  abschnitte: abschnitt.abschnitte.map(mitSteuerzeile),
-});
-
 /** Erster Wert einer Angabe, in der Reihenfolge der Datei */
 function ersterWert(element: DocumentElement, term: string): string | undefined {
   if (element.term === term) return element.value;
@@ -162,7 +141,7 @@ function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; geku
     for (const kind of element.children) sammeln(kind, inneres, []);
   }
   for (const kind of wurzel.children) sammeln(kind, alles, []);
-  return { alles: mitSteuerzeile(alles), gekuerzt: stand.gekuerzt };
+  return { alles: zusammengefasst(alles), gekuerzt: stand.gekuerzt };
 }
 
 function anhang(datei: DocumentAttachment, nr: number): ERechnungAnhang {
@@ -183,7 +162,8 @@ const rang = ({ bg }: ERechnungAbschnitt) => {
 /** Die Ansicht einer E-Rechnung, allein aus ihrem XML */
 export function eRechnungAnsicht(dokument: EInvoiceDocument): ERechnungAnsicht {
   const profil = ersterWert(dokument.root, "BT-24")?.toLowerCase() ?? "";
-  const { alles, gekuerzt } = alleAngaben(dokument.root);
+  const { alles: gelesen, gekuerzt } = alleAngaben(dokument.root);
+  const alles = zweckZurZahlung(gelesen);
   const prozess = alles.abschnitte.filter((abschnitt) => abschnitt.bg === "BG-2");
   alles.abschnitte = alles.abschnitte.filter((abschnitt) => abschnitt.bg !== "BG-2").sort((a, b) => rang(a) - rang(b));
   // UBL hat für den Prozess keine Gruppe, seine Angaben stehen dort lose im Kopf

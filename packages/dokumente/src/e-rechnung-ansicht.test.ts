@@ -43,12 +43,15 @@ describe("eRechnungAnsicht", () => {
     const dokument = readEInvoiceDocument(readFileSync(new URL(name, ordner), "utf8"));
     const { alles, prozess } = eRechnungAnsicht(dokument);
     // Zusammengefasste Zeilen tragen ihre Angaben durch „ · “ getrennt
-    const werte = [alles, ...prozess].flatMap(zeilen).flatMap((zeile) => [zeile.wert, ...zeile.wert.split(" · ")]);
+    const werte = [alles, ...prozess].flatMap(zeilen).flatMap((zeile) => [zeile.wert, ...zeile.wert.split(/ · |\n/)]);
+    // In der Anschrift stehen Ort und Region hinter der PLZ, die Einheit hinter der Menge
+    const inZeile = (term: string | undefined, wert: string) =>
+      /^BT-(37|39|52|54|66|68|77|79|130|150)$/.test(term ?? "") && werte.some((zeile) => zeile.includes(wert));
     const fehlt: string[] = [];
     const pruefen = (element: typeof dokument.root) => {
       // BT-5 steht hinter den Beträgen
       const erwartet = element.term === "BT-125" || element.term === "BT-5" || !element.value ? "" : angabeText(element.term, element.value, element.name);
-      if (erwartet && !werte.some((wert) => wert.startsWith(erwartet))) fehlt.push(`${element.name}: ${element.value}`);
+      if (erwartet && !werte.some((wert) => wert.startsWith(erwartet)) && !inZeile(element.term, erwartet)) fehlt.push(`${element.name}: ${element.value}`);
       element.children.forEach(pruefen);
     };
     pruefen(dokument.root);
@@ -106,6 +109,36 @@ describe("eRechnungAnsicht", () => {
         ).alles,
       )[0]?.wert;
     expect(["EUR", "USD", "GBP", "CHF", "?"].map(betrag)).toEqual(["2,00 €", "2,00 $", "2,00 £", "2,00 CHF", "2,00 ?"]);
+  });
+
+  it("schreibt eine Anschrift in drei Zeilen", () => {
+    const { alles } = ansicht(
+      "<Invoice><AccountingCustomerParty><Party><PostalAddress><StreetName>Hafenweg 3</StreetName><AdditionalStreetName>Halle 2</AdditionalStreetName><CityName>Hamburg</CityName><PostalZone>20457</PostalZone><CountrySubentity>Hamburg-Mitte</CountrySubentity><Country><IdentificationCode>DE</IdentificationCode></Country></PostalAddress></Party></AccountingCustomerParty></Invoice>",
+    );
+    expect(zeilen(alles).map((zeile) => [zeile.name, zeile.wert])).toEqual([
+      ["Straße", "Hafenweg 3\nHalle 2"],
+      ["PLZ, Ort", "20457 Hamburg, Hamburg-Mitte"],
+      ["Land", "Deutschland (DE)"],
+    ]);
+  });
+
+  it("schreibt Menge und Einheit in eine Zeile", () => {
+    const { alles } = ansicht(
+      '<Invoice><InvoiceLine><InvoicedQuantity unitCode="H87">1</InvoicedQuantity><Price><BaseQuantity unitCode="HUR">100</BaseQuantity></Price></InvoiceLine></Invoice>',
+    );
+    expect(zeilen(alles).map((zeile) => [zeile.name, zeile.wert])).toEqual([
+      ["Menge", "1 Stück (H87)"],
+      ["Preisbasismenge", "100 Stunde (HUR)"],
+    ]);
+  });
+
+  it("stellt den Verwendungszweck zur Zahlung", () => {
+    for (const name of ["brutto-980-zugferd.xml", "brutto-980-xrechnung-ubl.xml"]) {
+      const { alles } = ansicht(readFileSync(new URL(name, ordner), "utf8"));
+      expect(alles.zeilen.map((zeile) => zeile.bt)).not.toContain("BT-83");
+      const zahlung = alles.abschnitte.find((abschnitt) => abschnitt.bg === "BG-16");
+      expect(zeilen(zahlung!).map((zeile) => zeile.name)).toContain("Verwendungszweck");
+    }
   });
 
   it("nennt die Art einer Kennung", () => {
