@@ -58,8 +58,8 @@ vergleiche_aeltere_staende() {
     # Der Status in der App fasst 500 Zeichen
     [ "$abweichend" -gt 3 ] || genannt="$genannt${genannt:+, }$id vom $tag (Eintrag Nr. ${BASH_REMATCH[1]} $befund)"
   done <<< "$staende"
-  [ "$abweichend" = 0 ] || fail "Die laufende Hash-Kette passt nicht zu $abweichend von $verglichen älteren Ständen: $genannt." \
-    "Was du tust: https://haben.app/installation-backup.html#wenn-der-vergleich-abweicht"
+  # Am Anfang dieser Meldung erkennt die App den Fall und verlinkt die Anleitung (apps/web/src/lib/backup-vergleich.ts)
+  [ "$abweichend" = 0 ] || fail "Die laufende Hash-Kette passt nicht zu $abweichend von $verglichen älteren Ständen: $genannt."
   if [ "$verglichen" = 0 ]; then
     staende_text=", noch kein älterer Stand mit Prüfwert"
     return 0
