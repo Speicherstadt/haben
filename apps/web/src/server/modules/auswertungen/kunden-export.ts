@@ -1,5 +1,5 @@
 import { KUNDEN_STATUS_LABEL, toCsv, zeitraumImDateinamen, type Zeitraum } from "@haben/core";
-import { fileSafe } from "@haben/dokumente";
+import { companyFilename } from "@haben/dokumente";
 import { gezeigteKunden, type KundenFilter } from "../../../lib/kunden-auswahl.ts";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -49,9 +49,9 @@ export async function kundenDatei(
   q: Db | Tx = db,
 ): Promise<{ csv: string; filename: string }> {
   const { zeilen } = await kundenBericht(zeitraum, heute, schwelle, q);
-  const firma = fileSafe((await loadCompany(q)).name.trim());
+  const { name: firma } = await loadCompany(q);
   return {
     csv: toCsv([KOPF, ...gezeigteKunden(zeilen, filter).map(zeile)]),
-    filename: `Kunden-${zeitraumImDateinamen(zeitraum)}${firma ? `-${firma}` : ""}.csv`,
+    filename: companyFilename(`Kunden-${zeitraumImDateinamen(zeitraum)}`, firma, "csv"),
   };
 }

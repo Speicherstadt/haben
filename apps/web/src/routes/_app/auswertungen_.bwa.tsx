@@ -19,7 +19,6 @@ import { BwaTabelle } from "../../components/BwaTabelle.tsx";
 import { BwaUnvollstaendig } from "../../components/BwaUnvollstaendig.tsx";
 import { BwaWarum } from "../../components/BwaWarum.tsx";
 import { Field } from "../../components/Field.tsx";
-import { FreierZeitraum } from "../../components/FreierZeitraum.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { zeitraeume } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
@@ -32,6 +31,7 @@ import { getBwa, getBwaKonten, getBwaWarum, getBwaZeile } from "../../server/fun
 import type { BwaGruppe } from "../../server/modules/auswertungen/index.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { BwaVorgangLink } from "./-bwa-vorgang.tsx";
+import { FreierZeitraum } from "../../components/FreierZeitraum.tsx";
 
 /*
  * BWA (#1380): Einnahmen-Ausgaben-BWA (Form 43) nach Zufluss und Abfluss für Einzelunternehmen, Kurzfristige

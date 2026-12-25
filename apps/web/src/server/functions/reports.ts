@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { versteuerungForYear, loadCompany, wirtschaftsjahrDerFirma, wirtschaftsjahrEinstellung } from "../modules/stammdaten/index.ts";
 import { umlageAuswahl } from "../modules/buchhaltung/index.ts";
+import { kostenstellenSuche } from "../../lib/kostenstellen-auswahl.ts";
 import { KUNDEN_ZAHLEN, OHNE_KONTAKT } from "../../lib/kunden-auswahl.ts";
 import { readMiddleware } from "../middleware.ts";
 import {
@@ -12,12 +13,13 @@ import {
   betriebeUstStandardzeitraum,
   euerForYear,
   gesamtumsatzForYear,
-  kostenstellenBericht,
+  kostenstellenAnsicht,
   kundenBericht,
   kundenRechnungen,
   openPositions,
   reportYears,
   sphaerenBericht,
+  vertragsBericht,
 } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
 import { schwelleSchema, yearSchema, zeitraumSchema } from "./schemas.ts";
@@ -60,30 +62,8 @@ export const getReports = createServerFn({ method: "GET" })
 
 export const getKostenstellenBericht = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
-  .validator(
-    z.object({
-      year: yearSchema,
-      monat: z.number().int().min(1).max(12).optional(),
-      kost: z.string().max(36).optional(),
-      dimension: z.enum(["kost1", "kost2"]).optional(),
-      modus: z.enum(["buchung", "euer"]).optional(),
-      seite: z.number().int().min(1).max(100_000).default(1),
-    }),
-  )
-  .handler(async ({ data }) => {
-    const company = await loadCompany();
-    const einstellung = wirtschaftsjahrEinstellung(company);
-    const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat, einstellung) : bwaZeitraum("jahr", data.year, undefined, einstellung);
-    const euerMoeglich = gewinnermittlungImJahr(company, data.year) === "euer";
-    const modus = euerMoeglich && data.modus === "euer" ? "euer" : "buchung";
-    const dimension = data.dimension ?? "kost1";
-    return {
-      ...(await kostenstellenBericht({ ...zeitraum, kostenstelle: data.kost, seite: data.seite, dimension, modus })),
-      dimension,
-      modus,
-      euerMoeglich,
-    };
-  });
+  .validator(z.object({ suche: kostenstellenSuche, seite: z.number().int().min(1).max(100_000).default(1) }))
+  .handler(({ data }) => kostenstellenAnsicht(data.suche, data.seite));
 
 /** Sphärenbericht einer steuerbegünstigten GmbH oder UG (#497): Ertrag und Aufwand je Sphäre nach Buchungsdatum */
 export const getSphaerenBericht = createServerFn({ method: "GET" })
@@ -162,3 +142,8 @@ export const getKundenRechnungen = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(z.object({ zeitraum: zeitraumSchema, kunde: z.union([z.uuid(), z.literal(OHNE_KONTAKT)]), zahl: z.enum(KUNDEN_ZAHLEN) }))
   .handler(({ data }) => kundenRechnungen(data.zeitraum, today(), data.kunde, data.zahl));
+
+/** Feste Einnahmen und Ausgaben je Monat aus wiederkehrenden Rechnungen und Dauerbelegen für „Auswertungen › Verträge“ */
+export const getVertragsBericht = createServerFn({ method: "GET" })
+  .middleware([readMiddleware])
+  .handler(() => vertragsBericht(today()));

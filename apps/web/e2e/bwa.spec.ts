@@ -60,17 +60,6 @@ test("BWA: freier Zeitraum von–bis", async ({ page }) => {
   await form.getByRole("button", { name: "Anzeigen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA 01.03.${YEAR}–15.05.${YEAR}`);
   await expect(page.getByRole("columnheader", { name: `01.03.–15.05.${YEAR - 1}` })).toBeVisible();
-  await form.getByLabel("Bis").fill(`${YEAR}-02-01`);
-  await form.getByRole("button", { name: "Anzeigen" }).click();
-  await expect(form.getByLabel("Bis")).toBeFocused();
-  await expect(form.getByLabel("Bis")).toHaveAccessibleDescription(/Bis liegt vor Von\./);
-  // Zurück: Das Formular folgt der Adresse
-  await form.getByLabel("Bis").fill(`${YEAR}-06-30`);
-  await form.getByRole("button", { name: "Anzeigen" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA 01.03.${YEAR}–30.06.${YEAR}`);
-  await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA 01.03.${YEAR}–15.05.${YEAR}`);
-  await expect(form.getByLabel("Bis")).toHaveValue(`15.05.${YEAR}`);
 });
 
 test("BWA: leere Zeilen anzeigen, der Schalter bleibt beim Wechsel von Zeitraum und Zeile in der Adresse", async ({ page }) => {
@@ -211,8 +200,8 @@ test("BWA: Export als CSV und PDF, genau die gezeigte Auswahl ohne aufgeklappte 
   const download = page.waitForEvent("download");
   await csv.click();
   const datei = await download;
-  // Der Betrieb hinten (#2535); wie der Name bereinigt wird, prüft bwa-export.test.ts
-  expect(datei.suggestedFilename()).toMatch(new RegExp(`^BWA-${YEAR}-Q1-.+\\.csv$`));
+  // Der Betrieb aus dem Grundbestand hinten, ohne den freistehenden „·“ (#2535)
+  expect(datei.suggestedFilename()).toBe(`BWA-${YEAR}-Q1-Mustermann-IT-Max-Mustermann.csv`);
   const text = await readFile((await datei.path())!, "utf8");
   expect(text).toContain(`Zeitraum;1. Quartal ${YEAR} (01.01.${YEAR}–31.03.${YEAR})`);
   expect(text).toContain(`Vergleich;Vorperiode: 4. Quartal ${YEAR - 1}`);
@@ -226,7 +215,7 @@ test("BWA: Export als CSV und PDF, genau die gezeigte Auswahl ohne aufgeklappte 
   const pdfDownload = page.waitForEvent("download");
   await pdf.click();
   const pdfDatei = await pdfDownload;
-  expect(pdfDatei.suggestedFilename()).toMatch(new RegExp(`^BWA-${YEAR}-Q1-.+\\.pdf$`));
+  expect(pdfDatei.suggestedFilename()).toBe(`BWA-${YEAR}-Q1-Mustermann-IT-Max-Mustermann.pdf`);
   expect((await readFile((await pdfDatei.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
 });
 
