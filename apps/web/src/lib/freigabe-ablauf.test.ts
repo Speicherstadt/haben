@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Freigabe } from "./freigabe.ts";
-import { alleUmschalten, freigeben, nachsenden, type Steuerung } from "./freigabe-ablauf.ts";
+import { alleUmschalten, freigeben, nachsenden, neuLaden, type Steuerung } from "./freigabe-ablauf.ts";
 
 /* Ablauf der gemeinsamen Freigabe im Browser (#2638): was an den Server geht und was danach dasteht */
 
@@ -83,6 +83,21 @@ describe("E-Mails nachsenden", () => {
       ["b", "Der Kunde hat keine E-Mail-Adresse."],
       ["c", "Gehört nicht mehr zu diesem Lauf."],
     ]);
+  });
+});
+
+describe("Neu laden nach einem Ablauf", () => {
+  it("lädt neu und lässt die Meldung, wie sie ist", async () => {
+    const laden = vi.fn(async () => {});
+    expect(await neuLaden("3 Rechnungen festgeschrieben.", async () => ({}), laden)).toBe("3 Rechnungen festgeschrieben.");
+    expect(laden).toHaveBeenCalledTimes(1);
+  });
+
+  it("lässt die Seite ohne Verbindung stehen: Die Fehlerseite ersetzte sonst die Meldung, was schon festgeschrieben ist", async () => {
+    const laden = vi.fn(async () => {});
+    const abgerissen = async () => Promise.reject(new Error("Failed to fetch"));
+    expect(await neuLaden("Abgebrochen: Grund.", abgerissen, laden)).toBe("Abgebrochen: Grund. Lade die Seite neu, sobald die Verbindung wieder steht.");
+    expect(laden).not.toHaveBeenCalled();
   });
 });
 
