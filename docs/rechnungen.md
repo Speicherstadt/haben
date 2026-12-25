@@ -381,7 +381,7 @@ Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen
 - je Rechnung das PDF, bei XRechnung dazu das XML, etwa `2026-04-14_RE-2026-0034-Müller-GmbH.pdf`. Gleiche Namen bekommen `-2`, `-3` angehängt.
 - `rechnungen.csv` mit Nummer, Datum, Name, Netto, Steuer, Brutto (in Euro) und dem Dateinamen. Fehlt eine Datei, steht dort **keine Datei** oder **Datei nicht lesbar**.
 
-Entwürfe zählen nicht mit und fehlen in der ZIP. Eine ZIP fasst höchstens 500 Einträge; findet der Filter mehr, wähle einen kleineren Zeitraum. Alles eines Jahres für die Aufbewahrung enthält das [Jahresarchiv](exporte.md#jahresexport).
+Entwürfe fehlen in der ZIP. Eine ZIP fasst höchstens 500 Einträge; findet der Filter mehr, wähle einen kleineren Zeitraum. Alles eines Jahres für die Aufbewahrung enthält das [Jahresarchiv](exporte.md#jahresexport).
 
 ## Festgeschriebene Rechnung
 
