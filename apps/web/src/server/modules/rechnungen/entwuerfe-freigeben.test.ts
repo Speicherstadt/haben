@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
@@ -142,6 +142,17 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       ]);
     }, 30_000);
 
+    it("nennt eine schon festgeschriebene Rechnung mit späterem Datum, wie die Rückfrage im Editor", async () => {
+      await entwurf("1");
+      expect((await freigabe.freigabeLauf(LAUF)).spaeter).toBeNull();
+      const { number } = await rechnungen.finalizeInvoice(actor, await entwurf("2", { issueDate: "2026-10-01" }), kleinunternehmerStand);
+      expect((await freigabe.freigabeLauf(LAUF)).spaeter).toEqual({ number, issueDate: "2026-10-01" });
+      expect((await freigabe.freigabeLauf({ ...LAUF, datum: "2026-10-01" })).spaeter).toBeNull();
+      // Zählt die Nummer je Kunde, zählt nur der Kreis der Kunden dieses Laufs
+      await sql`update company set invoice_counter_per_customer = true, invoice_number_format = '{KUNDENNR}-{NR}' where id = 1`;
+      expect((await freigabe.freigabeLauf(LAUF)).spaeter).toBeNull();
+    }, 30_000);
+
     it("ein fertiger Lauf bleibt in der Auswahl, solange eine Mail gescheitert ist", async () => {
       await mailSettings();
       const id = await entwurf("1");
@@ -158,7 +169,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       const id = await entwurf("1", {}, "fremdsystem");
       await rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
       const fremd = { quelle: "fremdsystem", datum: LAUF.datum };
-      expect(await freigabe.freigabeLauf(fremd)).toEqual({ entwuerfe: [], ohneMail: [] });
+      expect(await freigabe.freigabeLauf(fremd)).toMatchObject({ entwuerfe: [], ohneMail: [] });
       expect(await freigabe.sendeFreigegebene(actor, [id], fremd)).toMatchObject([{ fehler: "Gehört nicht mehr zu diesem Lauf.", versand: null }]);
       expect(sent).toEqual([]);
     }, 30_000);
@@ -274,14 +285,11 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
     it("ein fehlerhafter Entwurf dazwischen bleibt Entwurf mit Grund, die übrigen gehen weiter und bekommen lückenlose Nummern", async () => {
       const ids = [await entwurf("1"), await entwurf("2"), await entwurf("3")];
       const geprueft = await pruefe(ids);
-      // Nach der Prüfung nimmt jemand dem Kunden der zweiten die Anschrift: Der Entwurf selbst ändert sich dabei nicht
-      const ohneAnschrift = await kunde("Ohne Anschrift", "leer@example.com");
-      await sql`update invoices set contact_id = ${ohneAnschrift} where id = ${ids[1]!}`;
-      await sql`update contacts set strasse = '', plz = '', ort = '' where id = ${ohneAnschrift}`;
-      const stand = await pruefe([ids[1]!]);
+      // Am Stand vorbei: Die Positionen fehlen erst, wenn der zweite Entwurf an der Reihe ist
+      await sql`delete from invoice_lines where invoice_id = ${ids[1]!}`;
       const ergebnis = await freigabe.gibEntwuerfeFrei(
         actor,
-        [geprueft[0]!, stand[0]!, geprueft[2]!].map(({ id, version }) => ({ id, version })),
+        geprueft.map(({ id, version }) => ({ id, version })),
         { ...LAUF, senden: false, umsatzStand: kleinunternehmerStand },
       );
       expect(ergebnis.map((e) => e.fehler)).toEqual([null, expect.stringMatching(/^Noch nicht bereit: /), null]);

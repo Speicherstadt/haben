@@ -1,0 +1,53 @@
+/* Seite „Entwürfe freigeben“ (#2638) */
+.freigabe-zeile {
+  grid-template-columns: 28px minmax(0, 1fr) 170px 110px 110px 120px;
+}
+.freigabe-zeile > *,
+.freigabe-grund > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.freigabe-zeile input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.freigabe-grund {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  padding-block: 8px;
+}
+.freigabe-fortschritt progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.freigabe-summe {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.freigabe-summe dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.freigabe-summe dd {
+  margin: 0;
+  font-weight: 500;
+}
+@media (max-width: 640px) {
+  .freigabe-zeile {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    padding-block: 8px;
+  }
+  .freigabe-zeile > :nth-child(n + 3):not(:last-child) {
+    display: none;
+  }
+  .freigabe-grund {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .freigabe-grund.head > :last-child {
+    display: none;
+  }
+}

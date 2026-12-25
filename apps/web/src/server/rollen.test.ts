@@ -194,6 +194,7 @@ describe("Rechte der Rollen", () => {
       "/buchungen/neu",
       "/rechnungen/neu",
       "/rechnungen/wiederkehrend",
+      "/rechnungen/freigeben",
       "/bank",
       "/umsatzsteuer",
       "/lohn",

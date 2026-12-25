@@ -41,7 +41,7 @@ describe("Freigabe eines Laufs (#2638)", () => {
       net: 20_100,
       tax: 3_819,
       gross: 23_919,
-      zahlungsarten: "2 × Überweisung, 1 × SEPA-Lastschrift",
+      zahlungsarten: "2\u00a0×\u00a0Überweisung, 1\u00a0×\u00a0SEPA-Lastschrift",
     });
   });
 
