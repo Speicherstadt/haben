@@ -66,6 +66,6 @@ export function kostenstellenToCsv({ firma, zeitraum, modus, kost1, kost2, auswa
     ["Gesamt", "", "", "", ertrag, aufwand, ertrag - aufwand],
     [],
     ["Datum", "Buchung", "Konto", ...spalten, einnahmen!, ausgaben!],
-    ...buchungen.map((b) => [b.datum ? b.datum : "", b.text, b.konto ?? "", ...stellen(b), b.ertrag, b.betrag]),
+    ...buchungen.map((b) => [b.datum ?? "", b.text, b.konto ?? "", ...stellen(b), b.ertrag, b.betrag]),
   ]);
 }

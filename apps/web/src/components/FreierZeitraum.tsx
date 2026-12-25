@@ -14,6 +14,8 @@ export function FreierZeitraum({ zeitraum, onChange }: { zeitraum: Zeitraum; onC
       noValidate
       className="card form-row cols-3 align-end"
       aria-label="Freier Zeitraum"
+      // Nach einer Änderung gilt die Meldung zur Reihenfolge nicht mehr
+      onChange={() => setVerdreht(false)}
       onSubmit={nachPruefung((e) => {
         e.preventDefault();
         const daten = new FormData(e.currentTarget);
