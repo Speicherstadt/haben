@@ -57,7 +57,9 @@ Den Export **für sevDesk/Lexware** erkennt Haben auch. Den Verwendungszweck lie
 
 ## Mit falschem Vorzeichen importiert
 
-Hast du Ausgänge schon als Eingänge importiert und stellst Richtung oder Vorzeichen erst danach richtig ein, bleiben die falschen Umsätze stehen: Löschen lassen sie sich nicht. Enthält eine Datei sie noch einmal, stehen sie danach doppelt da, als Eingang und als Ausgang. Der Dialog warnt, wenn Richtung oder Vorzeichen anders sind als beim letzten Import derselben Kopfzeile.
+Hast du Ausgänge schon als Eingänge importiert und stellst Richtung oder Vorzeichen erst danach richtig ein, bleiben die falschen Umsätze stehen: Löschen lassen sie sich nicht. Enthält eine Datei sie noch einmal, stehen sie danach doppelt da, als Eingang und als Ausgang.
+
+Der Dialog warnt, wenn Richtung oder Vorzeichen anders sind als in der Zuordnung, die am Konto gespeichert ist. Das Konto merkt sich nur eine: Nach einer Datei mit anderer Kopfzeile warnt er nicht. Auch eine alte Datei, die nach der Änderung ohne Dialog durchgeht, bringt ihre Umsätze ohne Hinweis ein zweites Mal.
 
 > [!WARNING]
 > Verrechne einen falschen Eingang nicht mit dem richtigen Ausgang. Beide heben sich dann auf, und die Ausgabe fehlt in der EÜR.
@@ -67,9 +69,10 @@ Richtig wird es mit einer neu angelegten **Kreditkarte**:
 1. Hebe an den Umsätzen der alten Karte alle [Zuordnungen](bank.md#zuordnung-aufheben), [Verrechnungen](bank.md#gegenläufige-umsätze-verrechnen) und [Ausbuchungen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall) auf.
 2. Bucht sie auf die Kreditkartenabrechnung (SKR03 1730, SKR04 3610), stelle das **Sachkonto** unter [Name und Zweck](bank.md#name-und-zweck) auf **Verrechnungskonto**, damit die neue Karte die Kreditkartenabrechnung nehmen kann. Hatte die alte schon einen zugeordneten Umsatz, auch einen aufgehobenen, oder einen Anfangsbestand, ist das Feld gesperrt; die neue Karte bekommt dann ein Verrechnungskonto.
 3. [Schließe die alte Karte aus](bank.md#fremdes-konto-ausschließen). Ihr Verrechnungskonto behält sie; davon gibt es neun, gemeinsam mit den Zahlungsdienstleistern.
-4. Lege die Karte neu an und importiere alle Dateien mit der richtigen Zuordnung. Hatte die alte eine IBAN, lässt du sie bei der neuen weg: Dieselbe IBAN nimmt Haben kein zweites Mal an.
-5. Umsätze von Hand trägst du an derselben Stelle wieder ein wie bei der alten Karte, also nach den früheren und vor den späteren Dateien ([Quellenwechsel](bank-von-hand.md#quellenwechsel)). Auch einen Anfangsbestand gibst du neu an. Danach ordnest du die Umsätze neu zu.
+4. Lege die Karte neu an und gib einen Anfangsbestand wieder an. Hatte die alte eine IBAN, lässt du sie bei der neuen weg: Dieselbe IBAN nimmt Haben kein zweites Mal an.
+5. Importiere die Dateien mit der richtigen Zuordnung, die älteste zuerst. Umsätze von Hand trägst du dazwischen wieder ein, jeden vor der nächsten späteren Datei: Danach nimmt Haben ihn nicht mehr an ([Quellenwechsel](bank-von-hand.md#quellenwechsel)), und ein Import lässt sich nicht zurücknehmen.
+6. Ordne die Umsätze neu zu.
 
 Lässt sich die alte Karte nicht ausschließen, etwa wegen eines festgeschriebenen Kontoauszugs oder eines stornierten Umsatzes von Hand, geht dieser Weg nicht.
 
-Ein **Bankkonto** lässt sich so nicht ersetzen, weil es seine IBAN braucht. Dort bleiben die falschen Umsätze offen in der Liste. Ordne sie nicht zu und verrechne sie nicht: Ohne Zuordnung bucht Haben nichts, ein aus den Umsätzen berechneter Kontostand stimmt aber nicht. Prüfe deshalb die Vorschau vor dem ersten Import besonders genau.
+Ein **Bankkonto** lässt sich so nicht ersetzen, weil es seine IBAN braucht. Dort bleiben die falschen Umsätze offen in der Liste. Ordne sie nicht zu, verrechne sie nicht und hebe vorhandene Zuordnungen auf: Ohne Zuordnung bucht Haben nichts, ein aus den Umsätzen berechneter Kontostand stimmt aber nicht. Prüfe deshalb die Vorschau vor dem ersten Import besonders genau.
