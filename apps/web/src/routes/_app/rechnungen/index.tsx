@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { formatEuro } from "@haben/core";
+import { belegartWorte, formatEuro } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -202,9 +202,9 @@ function InvoicesPage() {
                   <div className="mono small">{invoice.number ?? "–"}</div>
                   <div>
                     {invoice.customer}
-                    {invoice.variant && (
+                    {(invoice.variant ?? invoice.documentType) && (
                       <span className="small muted" style={{ display: "block" }}>
-                        {VARIANT_TITLE[invoice.variant]}
+                        {invoice.variant ? VARIANT_TITLE[invoice.variant] : belegartWorte(invoice.documentType).wort}
                       </span>
                     )}
                   </div>

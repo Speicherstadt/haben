@@ -1,5 +1,5 @@
 {
-  "id": "4fd14d22-df48-4ebf-ab37-9b349bb61668",
+  "id": "cc3edec1-c8cb-4b3a-9669-31a6d4804a76",
   "prevId": "6cb8a35c-2628-41b4-8960-ce0b9a8de453",
   "version": "7",
   "dialect": "postgresql",
@@ -14405,7 +14405,7 @@
       "checkConstraints": {
         "invitations_role": {
           "name": "invitations_role",
-          "value": "\"invitations\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
+          "value": "\"invitations\".\"role\" in ('steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false
@@ -15491,6 +15491,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "document_type": {
+          "name": "document_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "advance_type": {
           "name": "advance_type",
           "type": "text",
@@ -16234,6 +16240,10 @@
         "invoices_variant_kind": {
           "name": "invoices_variant_kind",
           "value": "\"invoices\".\"variant\" is null or \"invoices\".\"kind\" = 'rechnung'"
+        },
+        "invoices_document_type": {
+          "name": "invoices_document_type",
+          "value": "\"invoices\".\"document_type\" is null or (\"invoices\".\"document_type\" = 'gutschrift' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"variant\" is null)"
         },
         "invoices_advance_type": {
           "name": "invoices_advance_type",
@@ -27782,7 +27792,24 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "user_inhaber_single": {
+          "name": "user_inhaber_single",
+          "columns": [
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"user\".\"role\" = 'inhaber'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {

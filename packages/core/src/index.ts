@@ -133,6 +133,7 @@ export * from "./recurring.ts";
 export * from "./beleg-vorschlag.ts";
 export * from "./dauerbeleg.ts";
 export * from "./base-rate.ts";
+export * from "./belegart.ts";
 export * from "./dunning.ts";
 export * from "./mail-templates.ts";
 export * from "./vorsteuerabzug.ts";
