@@ -2,12 +2,26 @@ import { useRef, useState } from "react";
 import { OBJEKT_SCHEMATA, REFERENZ_ARTEN, REFERENZ_MAX, type ReferenzFeld, type ReferenzWerte } from "../lib/referenzen.ts";
 import { AddButton } from "./AddButton.tsx";
 import { Field } from "./Field.tsx";
+import { FieldGroup } from "./FieldGroup.tsx";
 import { Icon } from "./Icon.tsx";
-import { Select } from "./Select.tsx";
+import { Select, type SelectOption } from "./Select.tsx";
 
 type ReferenzArt = (typeof REFERENZ_ARTEN)[number];
 
 const artVon = (feld: ReferenzFeld): ReferenzArt => REFERENZ_ARTEN.find((art) => art.feld === feld)!;
+
+/** Hält in der einzigen Zeile und am Kennungsschema die Stelle des Mülleimers frei (DESIGN.md, Gesperrte Knöpfe) */
+const PLATZ = <span className="btn-icon" aria-hidden="true" />;
+
+/** Die Arten für eine Zeile: Was schon eine andere hat, steht gesperrt am Ende */
+export function artenZurWahl(eigene: ReferenzFeld, benutzt: readonly ReferenzFeld[]): SelectOption[] {
+  const option = ({ feld, titel, bt, hinweis }: ReferenzArt): SelectOption => ({ value: feld, label: titel, description: `${hinweis} (${bt})` });
+  const vergeben = ({ feld }: ReferenzArt) => feld !== eigene && benutzt.includes(feld);
+  return [
+    ...REFERENZ_ARTEN.filter((art) => !vergeben(art)).map(option),
+    ...REFERENZ_ARTEN.filter(vergeben).map((art) => ({ ...option(art), disabledReason: "Steht schon in einer anderen Zeile." })),
+  ];
+}
 
 /** Die Zeilen zum Stand: erst die schon gezeigten, dann, was inzwischen einen Wert hat, etwa vom Kunden; ohne beides die Bestellung */
 export function referenzZeilen(gezeigt: readonly ReferenzFeld[], value: ReferenzWerte): ReferenzFeld[] {
@@ -32,13 +46,16 @@ export function OrderReferenceFields({
   value,
   onChange,
   disabled = false,
+  hideLabel = false,
 }: {
   value: ReferenzWerte;
   onChange: (value: ReferenzWerte) => void;
   disabled?: boolean;
+  /** Steht der Name schon als Titel des Abschnitts darüber (Vorlage) */
+  hideLabel?: boolean;
 }) {
   const [gezeigt, setGezeigt] = useState<ReferenzFeld[]>([]);
-  const gruppe = useRef<HTMLFieldSetElement>(null);
+  const gruppe = useRef<HTMLDivElement>(null);
   const zeilen = referenzZeilen(gezeigt, value);
   const frei = REFERENZ_ARTEN.find((art) => !zeilen.includes(art.feld));
 
@@ -61,40 +78,44 @@ export function OrderReferenceFields({
   }
 
   return (
-    <fieldset ref={gruppe} className="stack fieldset-plain referenzen">
-      <legend>Referenznummern</legend>
-      {zeilen.map((feld, index) => (
-        <ReferenzZeile
-          // Bewusst der Platz statt der Art: Nach dem Wechsel der Art behält die Auswahl den Fokus
-          key={index}
-          art={artVon(feld)}
-          value={value}
-          benutzt={zeilen}
-          disabled={disabled}
-          onArt={(neu) =>
-            setzen(
-              mitAndererArt(value, feld, neu),
-              zeilen.map((zeile) => (zeile === feld ? neu : zeile)),
-            )
-          }
-          onChange={(patch) => setzen({ ...value, ...patch })}
-          onEntfernen={zeilen.length > 1 ? () => entfernen(index) : undefined}
-        />
-      ))}
-      {!disabled && frei && (
-        <AddButton
-          flush
-          onClick={() => setGezeigt([...zeilen, frei.feld])}
-          fokus={() => gruppe.current?.querySelector<HTMLElement>(".referenz-zeile:last-of-type .select-button")}
-        >
-          Referenz hinzufügen
-        </AddButton>
-      )}
-    </fieldset>
+    <FieldGroup label="Referenznummern (optional)" hideLabel={hideLabel} className="referenzen">
+      <div ref={gruppe} className="referenz-liste">
+        {zeilen.map((feld, index) => (
+          <ReferenzZeile
+            // Bewusst der Platz statt der Art: Nach dem Wechsel der Art behält die Auswahl den Fokus
+            key={index}
+            nummer={index + 1}
+            art={artVon(feld)}
+            value={value}
+            benutzt={zeilen}
+            disabled={disabled}
+            onArt={(neu) =>
+              setzen(
+                mitAndererArt(value, feld, neu),
+                zeilen.map((zeile) => (zeile === feld ? neu : zeile)),
+              )
+            }
+            onChange={(patch) => setzen({ ...value, ...patch })}
+            onEntfernen={zeilen.length > 1 ? () => entfernen(index) : undefined}
+          />
+        ))}
+        {!disabled && frei && (
+          <AddButton
+            flush
+            onClick={() => setGezeigt([...zeilen, frei.feld])}
+            fokus={() => [...(gruppe.current?.querySelectorAll(".referenz-zeile") ?? [])].at(-1)?.querySelector<HTMLElement>(".select-button")}
+          >
+            Referenz hinzufügen
+          </AddButton>
+        )}
+        {!disabled && !frei && <p className="small muted">Jede Art hat schon eine Zeile.</p>}
+      </div>
+    </FieldGroup>
   );
 }
 
 function ReferenzZeile({
+  nummer,
   art,
   value,
   benutzt,
@@ -103,6 +124,8 @@ function ReferenzZeile({
   onChange,
   onEntfernen,
 }: {
+  /** Platz in der Liste ab 1: Nur er unterscheidet die Auswahlfelder beim Vorlesen */
+  nummer: number;
   art: ReferenzArt;
   value: ReferenzWerte;
   benutzt: readonly ReferenzFeld[];
@@ -114,17 +137,19 @@ function ReferenzZeile({
 }) {
   return (
     <div className="referenz-zeile">
-      <Field label="Art der Referenz" hint={art.bt}>
+      <Field
+        label={
+          <>
+            Art der Referenz<span className="visually-hidden"> in Zeile {nummer}</span>
+          </>
+        }
+        hint={art.bt}
+      >
         {(control) => (
           <Select
             {...control}
             value={art.feld}
-            options={REFERENZ_ARTEN.map(({ feld, titel, bt }) => ({
-              value: feld,
-              label: titel,
-              description: bt,
-              ...(feld !== art.feld && benutzt.includes(feld) ? { disabledReason: "Steht schon in einer anderen Zeile." } : {}),
-            }))}
+            options={artenZurWahl(art.feld, benutzt)}
             disabled={disabled}
             onChange={(feld) => onArt(feld as ReferenzFeld)}
           />
@@ -138,7 +163,6 @@ function ReferenzZeile({
             </>
           }
           hint={art.hinweis}
-          announceHint
         >
           {(control) => (
             <div className="referenz-nummer">
@@ -150,17 +174,21 @@ function ReferenzZeile({
                 maxLength={REFERENZ_MAX}
                 disabled={disabled}
                 autoComplete="off"
+                autoCapitalize="off"
                 spellCheck={false}
               />
-              {onEntfernen && !disabled && (
+              {onEntfernen && !disabled ? (
                 <button type="button" className="btn btn-ghost btn-icon btn-danger" aria-label={`${art.titel} entfernen`} onClick={onEntfernen}>
                   <Icon name="trash" size={16} />
                 </button>
+              ) : (
+                !disabled && PLATZ
               )}
             </div>
           )}
         </Field>
-        {art.feld === "invoicedObjectIdentifier" && (
+        {/* Ohne Nummer gäbe es nichts zu bezeichnen, und gespeichert würde die Wahl nicht */}
+        {art.feld === "invoicedObjectIdentifier" && value.invoicedObjectIdentifier.trim() !== "" && (
           <SchemaFeld value={value.invoicedObjectScheme} disabled={disabled} onChange={(invoicedObjectScheme) => onChange({ invoicedObjectScheme })} />
         )}
       </div>
@@ -174,18 +202,21 @@ function SchemaFeld({ value, disabled, onChange }: { value: string; disabled: bo
   return (
     <Field label="Was die Nummer bezeichnet (optional)" hint="Kennungsschema in der E-Rechnung (BT-18-1).">
       {(control) => (
-        <Select
-          {...control}
-          name="invoicedObjectScheme"
-          value={value}
-          options={[
-            { value: "", label: "Ohne Angabe" },
-            ...OBJEKT_SCHEMATA.map(({ code, titel }) => ({ value: code, label: titel, description: `Code ${code}` })),
-            ...(bekannt ? [] : [{ value, label: `Code ${value}` }]),
-          ]}
-          disabled={disabled}
-          onChange={onChange}
-        />
+        <div className="referenz-nummer">
+          <Select
+            {...control}
+            name="invoicedObjectScheme"
+            value={value}
+            options={[
+              { value: "", label: "Ohne Angabe" },
+              ...OBJEKT_SCHEMATA.map(({ code, titel }) => ({ value: code, label: titel, description: `Code ${code}` })),
+              ...(bekannt ? [] : [{ value, label: `Code ${value}` }]),
+            ]}
+            disabled={disabled}
+            onChange={onChange}
+          />
+          {!disabled && PLATZ}
+        </div>
       )}
     </Field>
   );

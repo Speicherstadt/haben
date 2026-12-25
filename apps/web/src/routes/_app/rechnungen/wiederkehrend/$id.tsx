@@ -6,7 +6,7 @@ import { useState } from "react";
 import { MoreActionsMenu } from "../../../../components/MoreActionsMenu.tsx";
 import { useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
 import { PreviewButton } from "../../../../components/PreviewButton.tsx";
-import { RECURRING_FORM_ID, RecurringForm } from "../../../../components/RecurringForm.tsx";
+import { RECURRING_FORM_ID, RecurringForm, type RecurringValues } from "../../../../components/RecurringForm.tsx";
 import { RecurringInvoiceStatus } from "../../../../components/RecurringStatus.tsx";
 import { formatDate, formatDateTime } from "../../../../lib/format.ts";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
@@ -21,9 +21,53 @@ export const Route = createFileRoute("/_app/rechnungen/wiederkehrend/$id")({
   component: RecurringDetailPage,
 });
 
+/** Formularwerte aus der gespeicherten Vorlage */
+function vorlageWerte(recurring: Awaited<ReturnType<typeof getRecurringDetail>>["recurring"]): RecurringValues {
+  return {
+    name: recurring.name,
+    active: recurring.active,
+    contactId: recurring.contactId,
+    format: recurring.format,
+    paymentTermDays: recurring.paymentTermDays,
+    intro: recurring.intro,
+    note: recurring.note,
+    propertyRetention: recurring.propertyRetention,
+    ...referenzWerte(recurring),
+    groupedNumbering: recurring.groupedNumbering,
+    taxTreatment: recurring.taxTreatment as TaxTreatment,
+    taxDetails: recurring.taxDetails,
+    exemptionReason: recurring.exemptionReason,
+    priceMode: recurring.priceMode,
+    lines: recurring.lines.map((l) => ({ ...l, detail: l.detail ?? "", unit: l.unit as UnitLabel, taxRate: l.taxRate as 1900 | 700 | 0 })),
+    recurrence: recurring.recurrence,
+    nextDate: recurring.nextDate,
+    endDate: recurring.endDate,
+    servicePeriod: recurring.servicePeriod as ServicePeriodMode,
+    mode: recurring.mode,
+    sendByMail: recurring.sendByMail,
+    paymentMethod: recurring.paymentMethod,
+    letterheadProfileId: recurring.letterheadProfileId,
+    contactPersonId: recurring.contactPersonId,
+  };
+}
+
 function RecurringDetailPage() {
-  const { recurring, invoices, contacts, textBlocks, units, articles, defaults, sevdesk, fastbill, moco, kostenstellen, markenprofile, contactPersons } =
-    Route.useLoaderData();
+  const {
+    recurring,
+    gespeicherterKunde,
+    invoices,
+    contacts,
+    textBlocks,
+    units,
+    articles,
+    defaults,
+    sevdesk,
+    fastbill,
+    moco,
+    kostenstellen,
+    markenprofile,
+    contactPersons,
+  } = Route.useLoaderData();
   const router = useRouter();
   const navigate = useNavigate();
   const save = useServerFn(saveRecurring);
@@ -80,32 +124,8 @@ function RecurringDetailPage() {
       <RecurringForm
         // Mit Millisekunden: String(Date) endet bei der Sekunde, zwei Aktionen in derselben Sekunde ließen das Formular stehen
         key={recurring.updatedAt.toISOString()}
-        initial={{
-          name: recurring.name,
-          active: recurring.active,
-          contactId: recurring.contactId,
-          format: recurring.format,
-          paymentTermDays: recurring.paymentTermDays,
-          intro: recurring.intro,
-          note: recurring.note,
-          propertyRetention: recurring.propertyRetention,
-          ...referenzWerte(recurring),
-          groupedNumbering: recurring.groupedNumbering,
-          taxTreatment: recurring.taxTreatment as TaxTreatment,
-          taxDetails: recurring.taxDetails,
-          exemptionReason: recurring.exemptionReason,
-          priceMode: recurring.priceMode,
-          lines: recurring.lines.map((l) => ({ ...l, detail: l.detail ?? "", unit: l.unit as UnitLabel, taxRate: l.taxRate as 1900 | 700 | 0 })),
-          recurrence: recurring.recurrence,
-          nextDate: recurring.nextDate,
-          endDate: recurring.endDate,
-          servicePeriod: recurring.servicePeriod as ServicePeriodMode,
-          mode: recurring.mode,
-          sendByMail: recurring.sendByMail,
-          paymentMethod: recurring.paymentMethod,
-          letterheadProfileId: recurring.letterheadProfileId,
-          contactPersonId: recurring.contactPersonId,
-        }}
+        initial={vorlageWerte(recurring)}
+        gespeicherterKunde={gespeicherterKunde}
         contacts={contacts}
         contactPersons={contactPersons}
         textBlocks={textBlocks}

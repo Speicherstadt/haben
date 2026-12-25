@@ -100,6 +100,8 @@ export type EditorInitial = Omit<DraftInput, "lines"> & {
   validUntil?: string;
   paymentPlan?: PaymentPlanRow[];
   paymentPlanInConfirmation?: boolean;
+  /** Kunde des gespeicherten Entwurfs mit seinen Vorgaben (#688): Archiviert fehlt er in der Auswahl */
+  gespeicherterKunde?: ({ id: string } & KontaktReferenzQuelle) | null;
 };
 
 /**
@@ -111,7 +113,7 @@ export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObje
 
 /**
  * Für „Lieferschein anhängen“ im Entwurf einer Rechnung: der gewählte Kunde, ob er schon gespeichert ist (der Server prüft
- * gegen den gespeicherten) und das Feld Lieferscheinnummer (BT-16)
+ * gegen den gespeicherten) und die Referenznummer „Lieferschein“ (BT-16)
  */
 export type LieferscheinBezug = { contactId: string; kundeGespeichert: boolean; nummerVorschlagen: (nummer: string) => void };
 

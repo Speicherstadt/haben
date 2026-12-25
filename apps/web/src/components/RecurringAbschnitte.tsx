@@ -62,6 +62,18 @@ export const amTerminWerte = (wahl: AmTermin): Pick<FormState, "mode" | "sendByM
   sendByMail: wahl === "mail",
 });
 
+/** Referenznummern (#688), die jede Rechnung der Vorlage trägt */
+function ReferenzAbschnitt({ v, set, aufklappen }: Pick<TeilProps, "v" | "set"> & { aufklappen: Aufklappen & { id: string } }) {
+  const werte = referenzWerte(v);
+  return (
+    <EinklappAbschnitt titel="Referenznummern" kurz={bezugKurz({ ...werte, delivery: false })} ebene={2} {...aufklappen}>
+      <Raster>
+        <OrderReferenceFields value={werte} onChange={set} hideLabel />
+      </Raster>
+    </EinklappAbschnitt>
+  );
+}
+
 export function RecurringAbschnitte(
   props: TeilProps & {
     kleinunternehmer: boolean;
@@ -132,11 +144,7 @@ export function RecurringAbschnitte(
         <PropertyRetentionField checked={v.propertyRetention} onChange={(propertyRetention) => set({ propertyRetention })} />
         <ArbeitskostenField checked={props.arbeitskosten} onChange={props.setArbeitskosten} />
       </EinklappAbschnitt>
-      <EinklappAbschnitt titel="Bestellung und Bezug" kurz={bezugKurz({ ...referenzWerte(v), delivery: false })} ebene={2} {...abschnitt("bezug")}>
-        <Raster>
-          <OrderReferenceFields value={referenzWerte(v)} onChange={set} />
-        </Raster>
-      </EinklappAbschnitt>
+      <ReferenzAbschnitt v={v} set={set} aufklappen={abschnitt("bezug")} />
       <EinklappAbschnitt titel="E-Rechnung" kurz={FORMAT_KURZ[v.format]} ebene={2} {...abschnitt("format")}>
         <InvoiceFormatField value={v.format} onChange={(format) => set({ format })} />
       </EinklappAbschnitt>

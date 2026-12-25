@@ -136,6 +136,16 @@ function gemeldet<T>(setzen: (wert: T) => void, melden: (() => void) | undefined
   };
 }
 
+function StundensatzFeld({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <Field label="Stundensatz (€, optional)" hint="Vorgabe für neue Leistungseinträge dieses Kunden; jeder Eintrag behält den Satz vom Anlegen.">
+      {(control) => (
+        <input {...control} name="hourlyRateCents" value={value} onChange={(e) => onChange(e.target.value)} inputMode="decimal" placeholder="95,00" />
+      )}
+    </Field>
+  );
+}
+
 export function ContactWeitereAngaben({
   initial,
   ownSkonto,
@@ -206,18 +216,7 @@ export function ContactWeitereAngaben({
     <div className="form-section">
       <WeitereAngaben kurz={kurz} offen={offen} onOffen={onOffen}>
         <ContactPersonenkonten gespeichert={initial} werte={nummern} onWerte={setNummern} onVergeben={melden} {...personenkonten} />
-        <Field label="Stundensatz (€, optional)" hint="Vorgabe für neue Leistungseinträge dieses Kunden; jeder Eintrag behält den Satz vom Anlegen.">
-          {(control) => (
-            <input
-              {...control}
-              name="hourlyRateCents"
-              value={hourlyRate}
-              onChange={(e) => setHourlyRate(e.target.value)}
-              inputMode="decimal"
-              placeholder="95,00"
-            />
-          )}
-        </Field>
+        <StundensatzFeld value={hourlyRate} onChange={setHourlyRate} />
         <LeitwegIdFeld value={leitwegId} onChange={setLeitwegId} />
         <KontaktReferenzFelder value={referenzen} onChange={setReferenzen} />
         <UnsereLieferantennummerFeld value={unsereLieferantennummer} onChange={setUnsereLieferantennummer} />

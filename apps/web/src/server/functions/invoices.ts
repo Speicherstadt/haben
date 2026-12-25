@@ -151,6 +151,7 @@ async function invoiceEditorContext(role: string, status: "draft" | "final") {
         priceMode,
         propertyRetention,
         groupedNumbering,
+        references,
       }) => ({
         id,
         contactId,
@@ -166,6 +167,7 @@ async function invoiceEditorContext(role: string, status: "draft" | "final") {
         priceMode,
         propertyRetention,
         groupedNumbering,
+        references,
       }),
     ),
     lastFinalized,

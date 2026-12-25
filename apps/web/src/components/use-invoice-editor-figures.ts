@@ -140,6 +140,13 @@ function rechnungsartWahl(state: InvoiceEditorState, suggestedDeducts: (forQuote
   return { chooseVariant, chooseAdvanceType };
 }
 
+/** Bestellung und Vertrag (#688) nach einem Kundenwechsel; der bisherige Kunde fehlt in der Auswahl, wenn er archiviert ist */
+function referenzenWechseln({ contactId, contacts, initial, setReferences }: InvoiceEditorState, chosen: ContactOption | SavedContact | undefined) {
+  const { gespeicherterKunde } = initial;
+  const bisher = contacts.find((c) => c.id === contactId) ?? (gespeicherterKunde?.id === contactId ? gespeicherterKunde : undefined);
+  setReferences((prev) => ({ ...prev, ...referenzenNachKundenwechsel(prev, bisher, chosen) }));
+}
+
 /** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
 function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, zahlungsziel: { term: number; termValid: boolean }) {
   const { abschlaege, bankverbindungen, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
@@ -152,7 +159,6 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setContactPersonId,
     setDeducts,
     setDelivery,
-    setReferences,
     setFormat,
     setLanguage,
     setLines,
@@ -218,11 +224,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     else if (chosen?.leitwegId) setFormat("xrechnung-cii");
     if (chosen) setLanguage(chosen.language ?? "de");
     if (value !== contactId) steuerNachKunde(chosen);
-    // Bestellung und Vertrag (#688)
-    if (value !== contactId) {
-      const bisher = contacts.find((c) => c.id === contactId);
-      setReferences((prev) => ({ ...prev, ...referenzenNachKundenwechsel(prev, bisher, chosen) }));
-    }
+    if (value !== contactId) referenzenWechseln(state, chosen);
     if (kind === "rechnung") zahlungNachKunde(chosen);
     // Ein Mandat gehört zu genau einem Kunden: das jüngste gültige des neuen
     if (lastschrift) setMandateId(mandates.find((m) => m.contactId === value)?.id ?? "");

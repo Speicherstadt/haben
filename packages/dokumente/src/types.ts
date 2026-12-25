@@ -280,7 +280,7 @@ export interface InvoiceDocument extends Letterhead {
    * arbeitskosten ist der Anteil, den die Abschlagsrechnung nach § 35a EStG nennt (#1667)
    */
   deducted?: { number: string; issueDate: string; arbeitskosten?: number }[];
-  /** Bestell-, Auftrags- und Lieferscheinnummer (BT-13, BT-14, BT-16) */
+  /** Referenzen BT-11 bis BT-19 (#389, #688) */
   references?: OrderReferences;
   /** Abweichende Lieferanschrift (BT-70, BG-15); fehlt = die des Käufers */
   deliveryAddress?: DeliveryAddress;

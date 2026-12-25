@@ -31,6 +31,7 @@ function QuotePage() {
         kind="angebot"
         initial={{
           contactId: quote.contactId,
+          gespeicherterKunde: data.contact,
           contactPersonId: quote.contactPersonId,
           bankverbindungId: quote.bankverbindungId,
           letterheadProfileId: quote.letterheadProfileId,

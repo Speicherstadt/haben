@@ -1,6 +1,7 @@
 import { ABRECHNUNGSOBJEKT_SCHEMATA, type OrderReferences } from "@haben/dokumente";
 import { z } from "zod";
 import {
+  jeReferenz,
   type KontaktReferenzQuelle,
   referenzenNachKundenwechsel,
   REFERENZ_FELDER,
@@ -43,33 +44,24 @@ export const referenceFieldsSchema = {
 } satisfies Record<keyof ReferenzWerte, z.ZodType>;
 
 /** Spalten an Rechnung und Angebot: Die drei aus #389 sind leer, die späteren null, wenn es keine gibt (0610) */
-type LeereSpalten = "buyerOrderReference" | "sellerOrderReference" | "despatchAdviceReference";
-export type ReferenceColumns = Record<LeereSpalten, string> & Record<Exclude<keyof ReferenzWerte, LeereSpalten>, string | null>;
+const LEERE_SPALTEN = ["buyerOrderReference", "sellerOrderReference", "despatchAdviceReference"] as const satisfies readonly (keyof ReferenzWerte)[];
+type LeereSpalte = (typeof LEERE_SPALTEN)[number];
+export type ReferenceColumns = Record<LeereSpalte, string> & Record<Exclude<keyof ReferenzWerte, LeereSpalte>, string | null>;
 
 type ReferenceInput = Partial<Record<keyof ReferenzWerte, string | null | undefined>>;
 
 /** Referenzen zum Speichern: ohne Leerzeichen am Rand, ein Kennungsschema nur mit Abrechnungsobjekt */
 export function savedReferences(input: ReferenceInput): ReferenzWerte {
   const werte = referenzWerte(input);
-  const sauber = Object.fromEntries(REFERENZ_FELDER.map((feld) => [feld, werte[feld].trim()])) as ReferenzWerte;
+  const sauber = jeReferenz((feld) => werte[feld].trim());
   return { ...sauber, invoicedObjectScheme: sauber.invoicedObjectIdentifier && sauber.invoicedObjectScheme };
 }
 
 /** Spalten an Rechnung und Angebot aus der Eingabe oder einem anderen Beleg; fehlt ein Feld, gibt es die Referenz nicht */
 export function referenceColumns(input: ReferenceInput): ReferenceColumns {
-  const { buyerOrderReference, sellerOrderReference, despatchAdviceReference, ...spaetere } = savedReferences(input);
-  return {
-    buyerOrderReference,
-    sellerOrderReference,
-    despatchAdviceReference,
-    projectReference: spaetere.projectReference || null,
-    contractReference: spaetere.contractReference || null,
-    receivingAdviceReference: spaetere.receivingAdviceReference || null,
-    tenderReference: spaetere.tenderReference || null,
-    invoicedObjectIdentifier: spaetere.invoicedObjectIdentifier || null,
-    invoicedObjectScheme: spaetere.invoicedObjectScheme || null,
-    buyerAccountingReference: spaetere.buyerAccountingReference || null,
-  };
+  const werte = savedReferences(input);
+  const ohne = (feld: keyof ReferenzWerte) => ((LEERE_SPALTEN as readonly string[]).includes(feld) ? "" : null);
+  return jeReferenz((feld) => werte[feld] || ohne(feld)) as ReferenceColumns;
 }
 
 /** Name der Referenz im Dokument (OrderReferences) je Spalte */
@@ -94,7 +86,7 @@ export function documentReferences(row: ReferenceInput): { references?: OrderRef
 
 /** Umkehrung von documentReferences: die Referenzen eines gespeicherten Dokuments als Eingabe */
 function referencesOfDocument(references: OrderReferences | undefined): ReferenzWerte {
-  return referenzWerte(Object.fromEntries(REFERENZ_FELDER.map((spalte) => [spalte, references?.[IM_DOKUMENT[spalte]]])));
+  return jeReferenz((spalte) => references?.[IM_DOKUMENT[spalte]] ?? "");
 }
 
 /**

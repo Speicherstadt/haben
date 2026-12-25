@@ -1,6 +1,7 @@
 import { invoiceRecurrenceDueDate, RECURRING_DUE_DATE_ERROR } from "@haben/core";
 import { texts } from "@haben/dokumente";
 import type { z } from "zod";
+import { jeReferenz } from "../../../lib/referenzen.ts";
 import { db } from "../../db/index.ts";
 import { kontaktBankverbindung, kontaktMarkenprofil, loadCompany } from "../stammdaten/index.ts";
 import { type DocumentPreview, documentPreview, documentPreviewSchema } from "./document-preview.ts";
@@ -26,16 +27,7 @@ export const recurringPreviewSchema = documentPreviewSchema
     note: true,
     propertyRetention: true,
     groupedNumbering: true,
-    buyerOrderReference: true,
-    sellerOrderReference: true,
-    despatchAdviceReference: true,
-    projectReference: true,
-    contractReference: true,
-    receivingAdviceReference: true,
-    tenderReference: true,
-    invoicedObjectIdentifier: true,
-    invoicedObjectScheme: true,
-    buyerAccountingReference: true,
+    ...jeReferenz(() => true as const),
     taxTreatment: true,
     exemptionReason: true,
     taxDetails: true,

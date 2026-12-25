@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { REFERENZ_ARTEN, referenzWerte, type ReferenzWerte } from "../lib/referenzen.ts";
-import { mitAndererArt, ohneArt, OrderReferenceFields, referenzZeilen } from "./OrderReferenceFields.tsx";
+import { artenZurWahl, mitAndererArt, ohneArt, OrderReferenceFields, referenzZeilen } from "./OrderReferenceFields.tsx";
 
 /* Zeilen der Referenznummern (#688); Bedienung mit Maus und Tastatur prüft e2e/referenzen.spec.ts */
 
@@ -54,10 +54,19 @@ describe("Knöpfe und Felder der Zeilen", () => {
     const voll = html(alle);
     expect(eingaben(voll)).toHaveLength(9);
     expect(voll).not.toContain("Referenz hinzufügen");
+    expect(voll).toContain("Jede Art hat schon eine Zeile.");
+  });
+
+  it("was eine andere Zeile hat, steht in der Auswahl gesperrt am Ende, die eigene Art an ihrem Platz", () => {
+    const wahl = artenZurWahl("projectReference", ["contractReference", "projectReference"]);
+    expect(wahl.map((art) => art.value).slice(0, 2)).toEqual(["buyerOrderReference", "projectReference"]);
+    expect(wahl.filter((art) => art.disabledReason)).toEqual([wahl.at(-1)]);
+    expect(wahl.at(-1)).toMatchObject({ value: "contractReference", description: expect.stringMatching(/Vertrag.*\(BT-12\)$/) });
   });
 
   it("nur am Abrechnungsobjekt steht das Kennungsschema, ein unbekannter Code mit seinem Kürzel", () => {
     expect(html({ contractReference: "RV-7" })).not.toContain("invoicedObjectScheme");
+    expect(html({ invoicedObjectIdentifier: " " })).not.toContain("invoicedObjectScheme");
     expect(html({ invoicedObjectIdentifier: "DE-0815", invoicedObjectScheme: "AVE" })).toContain("Zählpunkt");
     expect(html({ invoicedObjectIdentifier: "DE-0815", invoicedObjectScheme: "ABO" })).toContain("Code ABO");
   });

@@ -23,6 +23,7 @@ export type VorlageVorgaben = Partial<KontaktSteuer> & KontaktReferenzQuelle & {
  */
 export function useVorlageSteuer({
   gespeichert,
+  gespeicherterKunde,
   contacts,
   contactPersons,
   articles,
@@ -34,6 +35,8 @@ export function useVorlageSteuer({
 }: {
   /** Die Vorlage hat schon einen Kunden, ist also gespeichert */
   gespeichert: boolean;
+  /** Ihr Kunde mit seinen Vorgaben für Bestellung und Vertrag: Archiviert fehlt er in `contacts` */
+  gespeicherterKunde?: ({ id: string } & KontaktReferenzQuelle) | undefined;
   contacts: readonly ({ id: string } & VorlageVorgaben)[];
   contactPersons: readonly ContactPersonOption[];
   articles: Parameters<typeof linesInLanguage>[1];
@@ -47,7 +50,7 @@ export function useVorlageSteuer({
   const [steuerFest, setSteuerFest] = useState(gespeichert);
   const [zielFest, setZielFest] = useState(gespeichert);
   /** Der zuletzt gewählte Kunde: Gerade angelegt steht er erst nach dem Neuladen in `contacts`, danach gilt sein Stand dort */
-  const [gewaehlt, setGewaehlt] = useState<VorlageVorgaben | undefined>(undefined);
+  const [gewaehlt, setGewaehlt] = useState<VorlageVorgaben | undefined>(gespeicherterKunde);
   const kunde = contacts.find((c) => c.id === v.contactId) ?? gewaehlt;
   const language = kunde?.language ?? "de";
 

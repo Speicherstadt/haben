@@ -15,6 +15,7 @@ export function KontaktReferenzFelder({ value, onChange }: { value: KontaktRefer
           maxLength={REFERENZ_MAX}
           placeholder="optional"
           autoComplete="off"
+          autoCapitalize="off"
           spellCheck={false}
         />
       )}

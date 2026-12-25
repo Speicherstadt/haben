@@ -18,6 +18,7 @@ export {
 } from "./belegtexte.ts";
 export { companyFilename, invoiceFilename, type InvoiceFileFacts } from "./dateiname.ts";
 export { embedsInPdf } from "./typst-compiler.ts";
+export { isPrintable } from "./printable-text.ts";
 export { briefpapierUnterlegen, pruefeBriefpapierPdf, type BriefpapierPruefung } from "./briefpapier-pdf.ts";
 export {
   asDraft,

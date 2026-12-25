@@ -9,7 +9,7 @@ import { aufgeklappt } from "./warten.ts";
  * - „Bestellung und Lieferung“: Referenznummern (BT-11 bis BT-19), Lieferanschrift
  * - „Rechnungsart, E-Rechnung und Sprache“ (Angebot: „Sprache“): Rechnungsart, E-Rechnungsformat, Anhänge in die E-Rechnung, Sprache
  * In derselben Karte (Accordion) „Zahlungsplan“ (Angebot) nach „Zahlung“, zuletzt „Anhänge“ (gespeicherter Entwurf).
- * Die Serie hat „Zahlung“, „Steuer“, „Bestellung und Bezug“, „E-Rechnung“ und „Am Termin“, die Auftragsbestätigung „Bestellung“, der Dauerbeleg
+ * Die Serie hat „Zahlung“, „Steuer“, „Referenznummern“, „E-Rechnung“ und „Am Termin“, die Auftragsbestätigung „Bestellung“, der Dauerbeleg
  * „USt-IdNr. des Lieferanten“, „Vertragsnummer“ und „Notiz“.
  */
 

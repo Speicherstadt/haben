@@ -9,7 +9,7 @@ export const REFERENZ_ARTEN = [
     bt: "BT-13",
     titel: "Bestellung (vom Käufer)",
     kurz: "Bestellnr.",
-    hinweis: "Im PDF als „Ihre Bestellung“. Viele große Auftraggeber weisen Rechnungen ohne Bestellnummer zurück.",
+    hinweis: "Bestellnummer des Kunden. Viele große Auftraggeber verlangen sie.",
   },
   { feld: "contractReference", bt: "BT-12", titel: "Vertrag", kurz: "Vertrag", hinweis: "Nummer des Vertrags oder Rahmenvertrags mit dem Kunden." },
   { feld: "projectReference", bt: "BT-11", titel: "Projekt", kurz: "Projekt", hinweis: "Projektnummer, die der Kunde auf der Rechnung verlangt." },
@@ -56,9 +56,13 @@ export const REFERENZ_FELDER = [...REFERENZ_ARTEN.map((art) => art.feld), "invoi
 /** Längste Nummer je Referenz; EN 16931 nennt keine Grenze */
 export const REFERENZ_MAX = 100;
 
+/** Ein Objekt mit allen Eingabefeldern, jedes aus seinem Namen berechnet: So fehlt nirgends eins */
+export const jeReferenz = <T>(wert: (feld: keyof ReferenzWerte) => T) =>
+  Object.fromEntries(REFERENZ_FELDER.map((feld) => [feld, wert(feld)])) as Record<keyof ReferenzWerte, T>;
+
 /** Formularwerte aus Spalten oder Eingaben; was fehlt oder null ist, ist leer */
 export function referenzWerte(quelle: Partial<Record<keyof ReferenzWerte, string | null | undefined>>): ReferenzWerte {
-  return Object.fromEntries(REFERENZ_FELDER.map((feld) => [feld, quelle[feld] ?? ""])) as ReferenzWerte;
+  return jeReferenz((feld) => quelle[feld] ?? "");
 }
 
 /**

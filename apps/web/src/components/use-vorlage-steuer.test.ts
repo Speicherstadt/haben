@@ -41,10 +41,10 @@ const contactPersons = [
 const articles = [{ number: "W-100", description: "Wartung", detail: "", descriptionEn: "Maintenance", detailEn: "" }];
 
 /** Eine Vorlage mit Formular- und Positionsstand; `hook()` rendert neu, wie React nach jedem Update */
-function vorlage(gespeichert: boolean, kleinunternehmer = false) {
+function vorlage(gespeichert: boolean, kleinunternehmer = false, gespeicherterKunde?: Parameters<typeof useVorlageSteuer>[0]["gespeicherterKunde"]) {
   zustand.werte = [];
   let v = {
-    contactId: gespeichert ? "ohne" : "",
+    contactId: gespeicherterKunde?.id ?? (gespeichert ? "ohne" : ""),
     contactPersonId: gespeichert ? "zwei" : "",
     taxTreatment: kleinunternehmer ? "kleinunternehmer" : "regulaer",
     taxDetails: null,
@@ -57,6 +57,7 @@ function vorlage(gespeichert: boolean, kleinunternehmer = false) {
     zustand.index = 0;
     return useVorlageSteuer({
       gespeichert,
+      gespeicherterKunde,
       contacts: kunden,
       contactPersons,
       articles,
@@ -92,6 +93,13 @@ describe("Vorlage: Bestellung und Vertrag beim Kundenwechsel (#688)", () => {
     trage({ buyerOrderReference: "Abruf 17" });
     hook().chooseContact("bau");
     expect(referenzen()).toEqual({ buyerOrderReference: "Abruf 17", contractReference: "" });
+  });
+
+  it("folgen auch von einem Kunden weg, der archiviert ist und deshalb nicht in der Liste steht", () => {
+    const { hook, referenzen, trage } = vorlage(true, false, { id: "archiv", contractReference: "RV-A" });
+    trage({ buyerOrderReference: "Abruf 17", contractReference: "RV-A" });
+    hook().chooseContact("rahmen");
+    expect(referenzen()).toEqual({ buyerOrderReference: "Abruf 17", contractReference: "RV-7" });
   });
 
   it("folgen auch von einem Kunden weg, der gerade erst angelegt ist und noch nicht in der Liste steht", () => {

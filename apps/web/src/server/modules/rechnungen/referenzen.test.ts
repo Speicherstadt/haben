@@ -1,11 +1,14 @@
 import { parseEInvoiceXml } from "@haben/dokumente";
 import { execFileSync } from "node:child_process";
+import { documentReferences } from "./order-references.ts";
 import { lieferscheinZumAngebot, lieferscheinZurRechnung } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { presentReferences } from "../../../../../../packages/dokumente/src/format.ts";
+import { REFERENZ_ARTEN } from "../../../lib/referenzen.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -158,6 +161,11 @@ describe.skipIf(!testDatabaseUrl)("Referenzen an Rechnung und Angebot (Postgres)
     if (text !== null) for (const [label, value] of PDF_ZEILEN) expectMeta(text, label, value);
   });
 
+  it("nennt sie im Dokument in der Reihenfolge des Formulars", () => {
+    expect(Object.values(presentReferences(documentReferences(ALLE).references)).slice(0, 9)).toEqual(REFERENZ_ARTEN.map(({ feld }) => ALLE[feld]));
+    expect(PDF_ZEILEN.map(([, wert]) => wert)).toEqual(REFERENZ_ARTEN.map(({ feld }) => ALLE[feld]));
+  });
+
   it("nennt sie im englischen PDF auf Englisch", async () => {
     const created = await invoices.createDraft(actor, invoiceDraft({ ...ALLE, format: "zugferd", language: "en" }));
     const text = pdfText((await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand)).pdf!);
@@ -248,6 +256,8 @@ describe.skipIf(!testDatabaseUrl)("Referenzen an Rechnung und Angebot (Postgres)
     const input = externalReference.draftInputOf(invoice, lines);
     await invoices.updateDraft(actor, abschlag.id, { ...input, lines: input.lines.map((l) => ({ ...l, unitPrice: 20_000 })) });
     await invoices.finalizeInvoice(actor, abschlag.id, kleinunternehmerStand);
+    // Ohne Umweg über das Angebot beginnt sie an der Abschlagsrechnung (/rechnungen/neu?schluss=…)
+    expect(await invoices.openAbschlaege()).toMatchObject([{ id: abschlag.id, references: { ...ohneAuftrag, sellerOrderReference: quote.number } }]);
     const schluss = await quotes.quoteToInvoice(actor, quote.id, "2026-10-20", "schluss");
     expect(schluss).toMatchObject({ ...ohneAuftrag, sellerOrderReference: quote.number });
   });
@@ -297,17 +307,17 @@ describe.skipIf(!testDatabaseUrl)("Referenzen an Rechnung und Angebot (Postgres)
     });
   });
 
-  it("zeigt die Bestellnummer in Auftragsbestätigung und Lieferschein", async () => {
+  it("zeigt die Bestellnummer in Auftragsbestätigung und Lieferschein, dort auch die späteren Referenzen ohne die Lieferscheinnummer", async () => {
     const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, quoteDraft(REFS))).id);
     await invoices.setQuoteDecision(actor, quote.id, "angenommen");
     const confirmation = pdfText((await orderDocuments.confirmationPdf(quote.id)).pdf);
     const note = pdfText((await lieferscheinZumAngebot(quote.id)).pdf);
-    const final = await invoices.finalizeInvoice(actor, (await invoices.createDraft(actor, invoiceDraft(REFS))).id, kleinunternehmerStand);
+    const final = await invoices.finalizeInvoice(actor, (await invoices.createDraft(actor, invoiceDraft(ALLE))).id, kleinunternehmerStand);
     const invoiceNote = pdfText((await lieferscheinZurRechnung(final.id)).pdf);
     if (confirmation === null || note === null || invoiceNote === null) return;
     expectMeta(confirmation, "Ihre Bestellung", "4500012345");
     expectMeta(note, "Ihre Bestellung", "4500012345");
-    expectMeta(invoiceNote, "Ihre Bestellung", "4500012345");
-    expectMeta(invoiceNote, "Unser Auftrag", "AU-2026-17");
+    for (const [label, value] of PDF_ZEILEN.filter(([name]) => name !== "Lieferschein")) expectMeta(invoiceNote, label, value);
+    expect(invoiceNote).not.toContain("LS-0815");
   });
 });

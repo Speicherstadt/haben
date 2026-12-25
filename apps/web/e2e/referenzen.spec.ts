@@ -29,7 +29,7 @@ async function archivieren(page: Page) {
   await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
 }
 
-const arten = (bereich: Locator) => bereich.getByLabel("Art der Referenz", { exact: true });
+const arten = (bereich: Locator) => bereich.getByLabel(/^Art der Referenz in Zeile \d$/);
 const hinzufuegen = (bereich: Locator) => bereich.getByRole("button", { name: "Referenz hinzufügen", exact: true });
 
 test("Bestellung und Vertrag stehen am Kontakt und kommen in die neue Rechnung, eine eigene Nummer bleibt", async ({ page }) => {
@@ -121,8 +121,8 @@ test("Am Handy stehen Art und Nummer untereinander, nichts läuft über den Rand
 test("Eine neue Vorlage beginnt mit Bestellung und Vertrag des Kunden", async ({ page }) => {
   await gehe(page, "/rechnungen/wiederkehrend/neu");
   await kundeWaehlen(page, KUNDE_IM_FELD);
-  await expect(editorAbschnittKopf(page, "Bestellung und Bezug")).toContainText("Bestellnr. B-RAHMEN, Vertrag RV-2026-7");
-  const bezug = await editorAbschnittOeffnen(page, "Bestellung und Bezug");
+  await expect(editorAbschnittKopf(page, "Referenznummern")).toContainText("Bestellnr. B-RAHMEN, Vertrag RV-2026-7");
+  const bezug = await editorAbschnittOeffnen(page, "Referenznummern");
   await expect(referenzFeld(bezug, BESTELLUNG)).toHaveValue("B-RAHMEN");
   await expect(referenzFeld(bezug, "Vertrag")).toHaveValue("RV-2026-7");
   await archivieren(page);

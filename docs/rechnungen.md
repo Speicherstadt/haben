@@ -81,8 +81,8 @@ Viele Auftraggeber verlangen ihre Bestell- oder Vertragsnummer auf jeder Rechnun
 - Beim **Abrechnungsobjekt** kannst du dazu angeben, was die Nummer bezeichnet, etwa einen Zählpunkt oder ein Kfz-Kennzeichen (Kennungsschema, BT-18-1).
 - Die Nummern gehören hierher, nicht in den Kopftext: Der Kopftext steht in der E-Rechnung nur als Freitext, den keine Software auswertet.
 - **Vom Kunden:** Bestellung und Vertrag beginnen mit der [Vorgabe am Kontakt](kontakte.md#bestellung-und-vertrag). Ändern oder leeren kannst du sie an jedem Beleg.
-- Storno und Korrektur übernehmen alle Nummern. Eine Rechnung aus einem Angebot auch, als Auftrag die des Angebots oder die Angebotsnummer.
-- Der [Lieferschein](angebote.md#lieferscheine) zur Rechnung zeigt Bestell- und Auftragsnummer.
+- Storno und Korrektur übernehmen alle Nummern, ebenso eine Schlussrechnung, die du an der Abschlagsrechnung beginnst. Eine Rechnung aus einem Angebot auch, als Auftrag die des Angebots oder die Angebotsnummer.
+- Der [Lieferschein](angebote.md#lieferscheine) zur Rechnung zeigt sie bis auf die Lieferscheinnummer auch.
 
 ### Lieferanschrift
 
@@ -324,7 +324,7 @@ Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kund
 | Am Termin | **Als Entwurf anlegen:** du prüfst und schreibst selbst fest. **Sofort festschreiben:** Nummer, PDF, E-Rechnung und Buchung. **Festschreiben und per E-Mail senden** schickt sie dazu an den Kunden ([Versand](#per-e-mail-versenden)). Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen. |
 | Kunde, [Ansprechpartner](kontakte.md#ansprechpartner), Kopftext, Positionen, Netto oder Brutto, Fußtext, Zahlungsziel, E-Rechnung, Umsatzsteuer, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
 | Zahlungsart | Überweisung oder SEPA-Lastschrift ([Lastschrift](rechnungen-zahlung.md#lastschrift)) |
-| Bestellung und Bezug | [Referenznummern](#referenznummern), die jede Rechnung der Vorlage trägt. Eine neue Vorlage beginnt mit Bestellung und Vertrag des Kunden; änderst du sie später am Kontakt, trag sie auch in der Vorlage ein. |
+| Referenznummern | [Nummern](#referenznummern), die jede Rechnung der Vorlage trägt. Eine neue Vorlage beginnt mit Bestellung und Vertrag des Kunden; änderst du sie später am Kontakt, trag sie auch in der Vorlage ein. |
 | Markenprofil | nur mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile): **wie beim Kunden** (ab Werk, auch bei Vorlagen aus der [REST-API](api.md#wiederkehrende-rechnungen)) nimmt bei jedem Termin das Profil am Kontakt, sonst gilt das gewählte |
 
 Unter **Kostenstellen je Position** kannst du KOST1 und KOST2 für jede Position wählen. Hat das [Markenprofil](beleggestaltung.md#umsatz-je-marke) welche, gelten sie, solange **Wie Markenprofil** gewählt ist. Neue Rechnungen übernehmen die Zuordnung aus der Vorlage. Beim Festschreiben geht sie mit der jeweiligen Position ins Journal und in den DATEV-Export. Änderungen an der Vorlage gelten für künftige Rechnungen.

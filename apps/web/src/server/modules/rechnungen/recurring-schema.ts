@@ -1,4 +1,5 @@
 import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
+import { jeReferenz } from "../../../lib/referenzen.ts";
 import { INVOICE_RECURRENCE_PATTERN, isRecurringCalendarDate, PAYMENT_METHODS, PRICE_MODES, SERVICE_PERIOD_KEYS, TAX_TREATMENT_KEYS } from "@haben/core";
 import { z } from "zod";
 import { draftLineSchema, invoiceDraftLineSchema } from "./draft-line.ts";
@@ -59,18 +60,7 @@ export type RecurringInput = z.input<typeof recurringInputSchema>;
 const { shape } = recurringInputSchema;
 
 /** Beim Ändern bleibt eine Referenz, die nicht genannt ist, statt mit der Vorgabe leer zu werden */
-const referenzenOhneVorgabe = {
-  buyerOrderReference: shape.buyerOrderReference.removeDefault(),
-  sellerOrderReference: shape.sellerOrderReference.removeDefault(),
-  despatchAdviceReference: shape.despatchAdviceReference.removeDefault(),
-  projectReference: shape.projectReference.removeDefault(),
-  contractReference: shape.contractReference.removeDefault(),
-  receivingAdviceReference: shape.receivingAdviceReference.removeDefault(),
-  tenderReference: shape.tenderReference.removeDefault(),
-  invoicedObjectIdentifier: shape.invoicedObjectIdentifier.removeDefault(),
-  invoicedObjectScheme: shape.invoicedObjectScheme.removeDefault(),
-  buyerAccountingReference: shape.buyerAccountingReference.removeDefault(),
-};
+const referenzenOhneVorgabe = jeReferenz((feld) => shape[feld].removeDefault());
 
 export const recurringPatchSchema = recurringInputSchema
   .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true, contactPersonId: true })

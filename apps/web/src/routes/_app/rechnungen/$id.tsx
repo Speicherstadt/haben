@@ -83,6 +83,7 @@ function InvoicePage() {
 function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorProps["initial"] {
   return {
     contactId: invoice.contactId,
+    gespeicherterKunde: data.contact,
     defaultKost1Id: invoice.defaultKost1Id,
     defaultKost2Id: invoice.defaultKost2Id,
     contactPersonId: invoice.contactPersonId,

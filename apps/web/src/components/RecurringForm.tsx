@@ -23,7 +23,7 @@ import { positionenFehler } from "../lib/editor-lines.ts";
 import { formatDate } from "../lib/format.ts";
 import { kostenstellenDesProfils, type ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
-import type { ReferenzWerte } from "../lib/referenzen.ts";
+import type { KontaktReferenzQuelle, ReferenzWerte } from "../lib/referenzen.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
@@ -82,6 +82,8 @@ type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolea
 
 type RecurringFormProps = {
   initial: RecurringValues;
+  /** Kunde der gespeicherten Vorlage mit seinen Vorgaben: Archiviert fehlt er in `contacts` */
+  gespeicherterKunde?: ({ id: string } & KontaktReferenzQuelle) | undefined;
   /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
   contacts: (ContactChoice & VorlageVorgaben & { letterheadProfileId?: string | null })[];
   /** Ansprechpartner aller Kunden (#3465) */
@@ -113,6 +115,7 @@ type RecurringFormProps = {
  */
 export function RecurringForm({
   initial,
+  gespeicherterKunde,
   contacts,
   contactPersons,
   textBlocks = [],
@@ -137,6 +140,7 @@ export function RecurringForm({
   const [arbeitskosten, setArbeitskosten] = useArbeitskostenSchalter(lines, setLines);
   const { setAbschnitte, chooseContact, vorgabeHinweis, language } = useVorlageSteuer({
     gespeichert: initial.contactId !== "",
+    gespeicherterKunde,
     contacts,
     contactPersons,
     articles,

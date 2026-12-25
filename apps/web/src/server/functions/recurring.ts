@@ -5,6 +5,7 @@ import {
   contactPersonOptions,
   contactsLastUsed,
   editorArticles,
+  getContact,
   listContacts,
   listTextBlocks,
   listUnits,
@@ -93,8 +94,11 @@ export const getRecurringDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await getRecurring(data);
     if (!result) throw notFound();
+    const { contactId } = result.recurring;
     return {
       ...result,
+      /** Auch archiviert, dann fehlt er in contacts */
+      gespeicherterKunde: { id: contactId, ...kontaktReferenzen((await getContact(contactId))?.contact) },
       sevdesk: await sevdeskRecurringOrigin(result.recurring.id),
       fastbill: await fastbillRecurringOrigin(result.recurring.id),
       moco: await mocoRecurringOrigin(result.recurring.id),

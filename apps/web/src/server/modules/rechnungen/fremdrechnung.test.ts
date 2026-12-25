@@ -325,6 +325,8 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     const krumm = own.xml!.replace("RV-7", "x".repeat(101)).replace(">AVE<", ">QQQ<").replace("P-4711", " ");
     expect(krumm).toContain("QQQ");
     expect(await uebernommen("FS-2", krumm)).toMatchObject({ ...alle, contractReference: null, invoicedObjectScheme: null, projectReference: null });
+    // Ein Zeichen ohne Glyphe bräche das PDF jedes späteren Stornos ab, und ändern ließe sich die Nummer nicht mehr
+    expect(await uebernommen("FS-3", own.xml!.replace("RV-7", "RV-7 ✅"))).toMatchObject({ ...alle, contractReference: null });
   }, 30_000);
 
   it("lehnt ab, was nicht stimmt: Steuer nicht centgenau, kein PDF, Fälligkeit vor Rechnungsdatum, unbekannter Steuersatz, fehlende USt-IdNr.", async () => {

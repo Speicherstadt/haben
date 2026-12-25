@@ -167,7 +167,7 @@ Rechnungs- und Angebotsentwürfe und Vorlagen nehmen die [Referenznummern](rechn
 
 - `PATCH` ändert nur, was du nennst.
 - `buyerOrderReference` und `contractReference` gibt es auch am Kontakt, als [Vorgabe](kontakte.md#bestellung-und-vertrag). Ein neuer Entwurf und eine neue Vorlage nehmen sie, wenn du das Feld weglässt; ein leerer Text lässt die Nummer weg.
-- Mit einem anderen Kunden im `PATCH` wechselt eine Nummer, die von der Vorgabe des bisherigen kam, auf die des neuen.
+- Mit einem anderen Kunden im `PATCH` bekommt eine leere Nummer und eine, die der Vorgabe des bisherigen gleicht, die des neuen.
 
 Die externe Referenz (unten) bleibt davon getrennt; soll die Bestellnummer der Plattform auf der Rechnung stehen, schick sie zusätzlich als `buyerOrderReference` oder `sellerOrderReference`.
 

@@ -72,7 +72,7 @@ Die Liste steht nach Name; ein Klick auf einen Spaltenkopf sortiert nach ihm, ei
 Rechnest du immer unter demselben Vertrag oder derselben Rahmenbestellung ab, trägst du beide am Kunden unter **Weitere Angaben** ein: **Bestellnummer des Kunden** und **Vertragsnummer** (je bis 100 Zeichen). Neue Rechnungen, Angebote und [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) beginnen damit, ebenso Rechnungen aus erfassten [Leistungen](leistungen.md).
 
 - Im Beleg stehen sie unter den [Referenznummern](rechnungen.md#referenznummern) und lassen sich ändern oder leeren, etwa wenn jeder Abruf eine eigene Bestellnummer hat.
-- Wechselst du im Entwurf den Kunden, kommen die des neuen; eine selbst eingetragene Nummer bleibt.
+- Wechselst du im Entwurf den Kunden, kommen die des neuen; eine selbst eingetragene Nummer bleibt. Als selbst eingetragen gilt auch eine, die am bisherigen Kunden inzwischen anders lautet.
 - Eine Änderung am Kontakt gilt für neue Belege. Angelegte Entwürfe und Vorlagen behalten ihre Nummern.
 
 ## Ansprechpartner

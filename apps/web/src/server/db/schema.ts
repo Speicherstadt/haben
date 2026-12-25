@@ -1993,7 +1993,6 @@ export const invoiceStatusEnum = pgEnum("invoice_status", ["draft", "final"]);
 /** Externe Referenz übernommener Fremdrechnungen, Stornos und Korrekturen. Die externe ID ist ihre Nummer. */
 export const FREMDSYSTEM = "fremdsystem";
 
-/** Ausgangsrechnungen. Beträge in Cent, bei Storno und Korrektur negativ. */
 /**
  * Weitere Referenzen nach EN 16931 an Rechnung und Angebot (#688): Projekt (BT-11), Vertrag (BT-12), Wareneingang
  * (BT-15), Ausschreibung oder Los (BT-17), Abrechnungsobjekt mit Kennungsschema (BT-18, BT-18-1) und Buchungsreferenz des
@@ -2009,6 +2008,7 @@ const weitereReferenzen = {
   buyerAccountingReference: text("buyer_accounting_reference"),
 };
 
+/** Ausgangsrechnungen. Beträge in Cent, bei Storno und Korrektur negativ. */
 export const invoices = pgTable(
   "invoices",
   {
@@ -2068,7 +2068,7 @@ export const invoices = pgTable(
     attachmentsInEInvoice: boolean("attachments_in_einvoice").notNull().default(false),
     /**
      * Referenzen nach EN 16931 (#389), leer = keine: Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und
-     * Lieferschein (BT-16). Im XML an ihrem eigenen Feld, im PDF im Kopfblock.
+     * Lieferschein (BT-16); dazu weitereReferenzen (#688). Im XML an ihrem eigenen Feld, im PDF im Kopfblock.
      */
     buyerOrderReference: text("buyer_order_reference").notNull().default(""),
     sellerOrderReference: text("seller_order_reference").notNull().default(""),
@@ -2448,7 +2448,7 @@ export const quotes = pgTable(
     groupedNumbering: boolean("grouped_numbering").notNull().default(false),
     /**
      * Referenzen nach EN 16931 (#389), leer = keine: Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und
-     * Lieferschein (BT-16). Gehen in die Rechnung aus dem Angebot über.
+     * Lieferschein (BT-16); dazu weitereReferenzen (#688). Gehen in die Rechnung aus dem Angebot über.
      */
     buyerOrderReference: text("buyer_order_reference").notNull().default(""),
     sellerOrderReference: text("seller_order_reference").notNull().default(""),
