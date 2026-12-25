@@ -58,6 +58,10 @@ describe("Notizen und Verlauf am Kontakt (#2378)", () => {
     expect(html([note({ text: "<b>fett</b>" })])).toContain("&lt;b&gt;fett&lt;/b&gt;");
   });
 
+  it("schickt die Notiz auch vor dem Laden des JavaScripts nicht als Teil der Adresse ab", () => {
+    expect(html([])).toMatch(/<form[^>]* method="post"[^>]* aria-label="Neue Notiz"/);
+  });
+
   it("speichert, ohne dass der Browser das Formular selbst abschickt und die Notiz in die Adresse schreibt", async () => {
     absenden.length = 0;
     html([]);
