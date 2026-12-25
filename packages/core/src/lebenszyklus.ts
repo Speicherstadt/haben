@@ -1,4 +1,5 @@
 import { belegartWorte, type InvoiceDocumentType } from "./belegart.ts";
+import { tageBis } from "./fristen.ts";
 import type { Cents } from "./money.ts";
 
 /*
@@ -162,6 +163,26 @@ export function quoteRevisionProblem(q: Pick<QuoteFacts, "status" | "invoiceId" 
   if (q.decision === "angenommen") return "Das Angebot ist angenommen; eine neue Revision ist nicht mehr möglich.";
   return q.replacedBy ? `Das Angebot ist schon ersetzt durch ${q.replacedBy}; die neue Revision geht von dort aus.` : null;
 }
+
+/** Nachfassen per E-Mail (#4052): nur solange der Kunde noch antworten kann. Mit einem Folgebeleg hat er das getan, auch wenn die Annahme zurückgenommen ist */
+export function quoteReminderProblem(q: QuoteFacts, followUps: QuoteFollowUps, today: string): string | null {
+  if (q.status !== "final") return "Das Angebot ist noch ein Entwurf.";
+  if (q.invoiceId || followUps.invoice) return "Zum Angebot gibt es schon eine Rechnung.";
+  if (followUps.orderConfirmation) return "Zum Angebot gibt es schon eine Auftragsbestätigung.";
+  if (q.replacedBy) return replacedProblem(q);
+  if (q.decision) return `Das Angebot ist schon ${q.decision}.`;
+  return q.validUntil < today ? "Das Angebot ist abgelaufen; eine neue Revision nennt ein neues Datum." : null;
+}
+
+/** Hinweis in „Zu erledigen“ (#4052): ab so vielen Tagen vor „Gültig bis“ und noch am Tag selbst; 0 schaltet ihn ab */
+export function quoteReminderDue(validUntil: string, days: number, today: string): boolean {
+  const left = tageBis(validUntil, today);
+  return days > 0 && left >= 0 && left <= days;
+}
+
+/** Höchstens so viele Tage vor dem Ablauf (Einstellungen › Rechnungen) */
+export const MAX_QUOTE_REMINDER_DAYS = 90;
+export const DEFAULT_QUOTE_REMINDER_DAYS = 7;
 
 const revisionSuffix = (revision: number | null) => (revision && revision > 1 ? ` Rev. ${revision}` : "");
 

@@ -12,6 +12,8 @@ import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 
+/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052) */
+type MailKind = Parameters<typeof getMailDraft>[0]["data"]["kind"];
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
 /** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272) und Angebot (#415) */
@@ -20,7 +22,7 @@ function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
 }
 
 /** Hält Entwurf, Felder und lokal ausgewählte Anhänge des Versandformulars zusammen */
-function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) {
+function useMailFormState(kind: MailKind, id: string) {
   const router = useRouter();
   const load = useServerFn(getMailDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
@@ -104,12 +106,15 @@ export function SendMailForm({
   art,
   id,
   onDone,
+  onCancel,
 }: {
-  kind: "rechnung" | "mahnung" | "angebot";
+  kind: MailKind;
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
   id: string;
   onDone: (message: string) => void;
+  /** Schließt das Formular ohne zu senden, etwa wenn es mehrere zur Wahl gibt; ohne Angabe kein Knopf */
+  onCancel?: () => void;
 }) {
   const send = useServerFn(sendDocumentMail);
   const state = useMailFormState(kind, id);
@@ -184,7 +189,11 @@ export function SendMailForm({
       style={{ gap: 10 }}
       onSubmit={onSubmit}
       noValidate
-      aria-label={`${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`}
+      aria-label={
+        kind === "nachfassen"
+          ? "Zum Angebot nachfassen"
+          : `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`
+      }
     >
       {state.draft.absender && (
         <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
@@ -224,7 +233,7 @@ export function SendMailForm({
         busy={busy}
       />
       <KopieWahl
-        ansprechpartnerEmail={kind !== "angebot" && "ansprechpartnerEmail" in state.draft ? state.draft.ansprechpartnerEmail : ""}
+        ansprechpartnerEmail={"ansprechpartnerEmail" in state.draft ? state.draft.ansprechpartnerEmail : ""}
         ansprechpartnerCopy={state.ansprechpartnerCopy}
         onAnsprechpartnerCopy={state.setAnsprechpartnerCopy}
         copyPossible={state.draft.copyPossible}
@@ -237,6 +246,11 @@ export function SendMailForm({
         </div>
       )}
       <div className="actions">
+        {onCancel && (
+          <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+            Abbrechen
+          </button>
+        )}
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy ? "Sendet …" : "Jetzt senden"}
         </button>

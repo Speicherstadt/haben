@@ -1,7 +1,7 @@
 import { unterschreitungText, type Unterschreitung } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useAction } from "../lib/use-action.ts";
-import { daysUntil, formatLongDate, relativeDays } from "../lib/format.ts";
+import { daysUntil, formatDate, formatLongDate, relativeDays } from "../lib/format.ts";
 import type { SettingsArea } from "../lib/settings-areas.ts";
 import { useBescheidAbhaken } from "../routes/_app/-uebersicht-abhaken.ts";
 import { TrimmedList } from "./TrimmedList.tsx";
@@ -27,7 +27,8 @@ export interface Todo {
     | "/kontakte/$id"
     | "/auswertungen/liquiditaet"
     | "/fristen"
-    | "/belege";
+    | "/belege"
+    | "/angebote";
   /** Bereich der Einstellungen, wenn to „/einstellungen“ ist */
   bereich?: SettingsArea;
   /** Der Kontakt, wenn to „/kontakte/$id“ ist */
@@ -82,6 +83,34 @@ export function fristAufgaben(fristen: { id: string; titel: string; datum: strin
       ...gemeinsam,
       title: `${fristen.length} ${weitere ? "weitere " : ""}Fristen überfällig`,
       detail: `Die älteste seit ${formatLongDate(aelteste.datum)}: ${aelteste.titel}`,
+      action: "Ansehen",
+    },
+  ];
+}
+
+/**
+ * Offene Angebote vor dem Ablauf (#4052), das früheste zuerst; der letzte Tag zählt wie eine Frist. Eines führt direkt dorthin,
+ * wo man nachfasst, mehrere sind wie die überfälligen Fristen ein Eintrag
+ */
+export function angebotAufgaben(angebote: { id: string; number: string; validUntil: string; customer: string }[]): Todo[] {
+  const [erstes] = angebote;
+  if (!erstes) return [];
+  const gemeinsam = { id: "angebote-ablauf", frist: erstes.validUntil, tone: "info", to: "/angebote" } as const;
+  if (angebote.length === 1)
+    return [
+      {
+        ...gemeinsam,
+        title: `Angebot ${erstes.number} läuft ${relativeDays(daysUntil(erstes.validUntil))} ab`,
+        detail: `${erstes.customer} · gültig bis ${formatDate(erstes.validUntil)}`,
+        action: "Nachfassen",
+        href: `/angebote/${erstes.id}`,
+      },
+    ];
+  return [
+    {
+      ...gemeinsam,
+      title: `${angebote.length} Angebote laufen bald ab`,
+      detail: `Zuerst ${erstes.number} am ${formatDate(erstes.validUntil)} (${erstes.customer})`,
       action: "Ansehen",
     },
   ];

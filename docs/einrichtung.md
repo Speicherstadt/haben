@@ -129,6 +129,7 @@ Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen
 
     | Menüpunkt | Fällt auch weg |
     | --- | --- |
+    | Angebote | der Hinweis auf [ablaufende Angebote](angebote.md#nachfassen) unter **Zu erledigen** |
     | Auftragsbestätigungen | die Knöpfe zur Auftragsbestätigung am Angebot |
     | Lieferscheine | „Lieferschein anlegen“ an Auftragsbestätigung und Rechnung, und solange es noch keinen Lieferschein gibt, „Lieferscheine“ an Auftragsbestätigung, Rechnung und Angebot |
     | Artikel | die Rabatte auf Artikel am Kontakt |
@@ -578,6 +579,10 @@ Unter **Einstellungen › Rechnungen › Standardanhänge für Angebote** hinter
 - Jedes **neue Angebot** bekommt sie beim ersten Speichern als Anhänge. Beim Versand sind sie vorausgewählt; im Entwurf nimmst du einen mit **Entfernen** nach einer Rückfrage heraus, wenn er für dieses Angebot nicht passt.
 - Mit dem Festschreiben sind sie wie alle Anhänge mit dem Angebot gesperrt. So bleibt nachvollziehbar, welche Fassung der AGB mit welchem Angebot ging.
 - Änderst du die Standardanhänge später, etwa mit neuen AGB, bekommen erst die danach angelegten Angebote die neue Fassung; bestehende Angebote und Entwürfe bleiben, wie sie sind. **Kopieren** übernimmt die Anhänge des kopierten Angebots, nicht die aktuellen Standardanhänge.
+
+### Ablaufende Angebote
+
+Unter **Einstellungen › Rechnungen › Ablaufende Angebote** stellst du ein, wie viele Tage vor „Gültig bis“ ein offenes Angebot zum [Nachfassen](angebote.md#nachfassen) unter **Zu erledigen** steht: ab Werk sieben, höchstens 90, mit 0 gar nicht.
 
 ### Kundennummern
 

@@ -121,7 +121,7 @@ export function FinalQuote({ data }: { data: Detail }) {
 
           <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable={false} />
 
-          <MailCard quote={quote} mails={data.mails} />
+          <MailCard quote={quote} mails={data.mails} canRemind={data.canRemind} />
 
           <div className="banner banner-info">
             <Icon name="info" />
@@ -180,11 +180,15 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
   );
 }
 
-/** Versandhistorie und Formular zum (erneuten) Versenden des Angebots */
-function MailCard({ quote, mails }: { quote: Detail["quote"]; mails: Detail["mails"] }) {
+/** Versandhistorie und Formulare: das Angebot (erneut) senden oder nachfassen (#4052) */
+function MailCard({ quote, mails, canRemind }: { quote: Detail["quote"]; mails: Detail["mails"]; canRemind: boolean }) {
   const router = useRouter();
-  const [mailing, setMailing] = useState(false);
+  const [mailing, setMailing] = useState<"angebot" | "nachfassen" | null>(null);
   const [mailNotice, setMailNotice] = useState<string | null>(null);
+  const open = (kind: "angebot" | "nachfassen") => {
+    setMailNotice(null);
+    setMailing(kind);
+  };
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
@@ -199,7 +203,7 @@ function MailCard({ quote, mails }: { quote: Detail["quote"]; mails: Detail["mai
               </span>
               <AttachmentNames names={m.attachments} />
             </div>
-            <OutcomeStatus ok={m.ok}>{m.ok ? "Gesendet" : "Fehlgeschlagen"}</OutcomeStatus>
+            <OutcomeStatus ok={m.ok}>{m.ok ? (m.kind === "nachfassen" ? "Nachgefasst" : "Gesendet") : "Fehlgeschlagen"}</OutcomeStatus>
           </div>
         ))
       ) : (
@@ -219,26 +223,25 @@ function MailCard({ quote, mails }: { quote: Detail["quote"]; mails: Detail["mai
         </p>
       ) : mailing ? (
         <SendMailForm
-          kind="angebot"
+          kind={mailing}
           id={quote.id}
           onDone={(message) => {
-            setMailing(false);
+            setMailing(null);
             setMailNotice(message);
             void router.invalidate();
           }}
+          onCancel={() => setMailing(null)}
         />
       ) : (
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setMailNotice(null);
-              setMailing(true);
-            }}
-          >
+          <button type="button" className="btn" onClick={() => open("angebot")}>
             {mails.some((m) => m.ok) ? "Erneut senden" : "Angebot senden"}
           </button>
+          {canRemind && (
+            <button type="button" className="btn" onClick={() => open("nachfassen")}>
+              Nachfassen
+            </button>
+          )}
         </div>
       )}
     </section>

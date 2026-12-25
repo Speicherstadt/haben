@@ -23,22 +23,39 @@ vi.mock("../../../components/QuoteStatus.tsx", () => ({ QuoteStatus: leer, Billi
 
 const { FinalQuote } = await import("./-finales-angebot.tsx");
 
+const quote = {
+  id: "q1",
+  number: "AN-2026-001",
+  issueDate: "2026-08-01",
+  validUntil: "2026-12-31",
+  currency: "EUR",
+  net: 300_000,
+  tax: 57_000,
+  gross: 357_000,
+  decision: "angenommen" as string | null,
+  taxTreatment: "regulaer",
+  paymentPlan: [],
+  buyer: { name: "Muster GmbH" },
+};
+const detail = {
+  quote,
+  billing: [] as unknown[],
+  invoice: null,
+  lines: [],
+  choices: [],
+  plan: null,
+  orderConfirmations: [],
+  deliveryNotes: [],
+  attachments: [],
+  mails: [] as unknown[],
+  listStatus: "angenommen",
+  canRemind: false,
+};
+const render = (data: object) =>
+  renderToStaticMarkup(createElement(FinalQuote, { data } as unknown as Parameters<typeof FinalQuote>[0])).replace(/[\u00a0\u202f]/g, " ");
+
 it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
   const abschlag = { variant: "abschlag", status: "final", cancelled: false, issueDate: "2026-09-01", gross: 119_000 };
-  const quote = {
-    id: "q1",
-    number: "AN-2026-001",
-    issueDate: "2026-08-01",
-    validUntil: "2026-12-31",
-    currency: "EUR",
-    net: 300_000,
-    tax: 57_000,
-    gross: 357_000,
-    decision: "angenommen",
-    taxTreatment: "regulaer",
-    paymentPlan: [],
-    buyer: { name: "Muster GmbH" },
-  };
   // 1.190,00 − 238,00 = 952,00 € und ein unberichtigter Abschlag über 1.190,00 €; Entwurf und Storno zählen nicht
   const billing = [
     { ...abschlag, id: "a1", number: "2026-001", rest: 95_200 },
@@ -46,23 +63,30 @@ it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
     { ...abschlag, id: "a3", number: null, status: "draft", rest: 0 },
     { ...abschlag, id: "a4", number: "2026-004", cancelled: true, rest: 95_200 },
   ];
-  const data = {
-    quote,
-    billing,
-    invoice: null,
-    lines: [],
-    choices: [],
-    plan: null,
-    orderConfirmations: [],
-    deliveryNotes: [],
-    attachments: [],
-    mails: [],
-    listStatus: "angenommen",
-  };
-  const html = renderToStaticMarkup(createElement(FinalQuote, { data } as unknown as Parameters<typeof FinalQuote>[0])).replace(/[\u00a0\u202f]/g, " ");
+  const html = render({ ...detail, billing });
   expect(html).toContain("Abgerechnet in Abschlägen: 2.142,00 € von 3.570,00 €");
   // Nur an der berichtigten Zeile, sonst passte ihr Betrag ohne Erklärung nicht zur Summe
   const text = html.replace(/<[^>]*>/g, "");
   expect(text).toContain("1.190,00 € · nach Korrektur 952,00 €");
   expect(text.match(/nach Korrektur/g)).toHaveLength(1);
+});
+
+/* Nachfassen (#4052): Ob es geht, sagt der Server (canRemind); der Verlauf unterscheidet es vom Versand des Angebots */
+it("zeigt „Nachfassen“ nur, solange es geht, und nennt nachgefasste Mails im Verlauf", () => {
+  const mail = {
+    id: "m1",
+    kind: "angebot",
+    recipient: "einkauf@nordwerk.example",
+    subject: "Angebot",
+    ok: true,
+    error: null,
+    attachments: [],
+    createdAt: "2026-10-01",
+  };
+  const offen = { ...detail, quote: { ...quote, decision: null }, listStatus: "offen", canRemind: true, mails: [mail] };
+  expect(render(offen)).toMatch(/<button[^>]*>Erneut senden<\/button><button[^>]*>Nachfassen<\/button>/);
+  expect(render(offen)).not.toContain("Nachgefasst");
+  expect(render({ ...offen, canRemind: false })).not.toContain("Nachfassen");
+  expect(render({ ...offen, mails: [{ ...mail, id: "m2", kind: "nachfassen" }, mail] })).toMatch(/Nachgefasst.*Gesendet/s);
+  expect(render({ ...offen, mails: [{ ...mail, kind: "nachfassen", ok: false, error: "Postfach voll" }] })).toMatch(/Postfach voll.*Fehlgeschlagen/s);
 });
