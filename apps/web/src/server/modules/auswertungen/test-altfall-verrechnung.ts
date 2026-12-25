@@ -1,5 +1,5 @@
 import { ACCOUNTS } from "@haben/core";
-import { actor, umsatz, type Umgebung } from "./test-korrektur-ausbuchung.ts";
+import { actor, alteAusbuchung, umsatz, type Umgebung } from "./test-korrektur-ausbuchung.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 type Satz = 1900 | 700 | 0;
@@ -49,6 +49,18 @@ export function bausteine(u: Umgebung) {
     return ids[0]!;
   };
 
+  /**
+   * Ausbuchungen, wie Haben sie bis #3906 gebucht hat, solange eine Korrektur offen stand, die 7 % ganz zurücknimmt: nur 19 %,
+   * ohne Zeile zu 7 %. Vor der Verrechnung liest der Anzahlungsplan sie deshalb über die volle Rechnung.
+   */
+  const ausbuchenNur19 = async (invoiceId: string, betrag: number, tage: readonly string[], kind: "skonto" | "forderungsausfall" = "skonto") => {
+    const netto = (anzahl: number) => Math.round((anzahl * betrag) / 1.19);
+    for (const [i, date] of tage.entries()) {
+      const base = netto(i + 1) - netto(i);
+      await alteAusbuchung(invoiceId, [{ rate: 1900, base, tax: betrag - base }], { kind, date });
+    }
+  };
+
   const zahlen = async (invoiceId: string, betrag: number, datum: string) => {
     const transactionId = await umsatz(u, betrag, datum);
     await u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId, amount: betrag });
@@ -86,5 +98,5 @@ export function bausteine(u: Umgebung) {
     );
   };
 
-  return { rechnung, korrigieren, verrechnen, zahlen, zahlungAufheben, abschliessen, salden, journal };
+  return { rechnung, korrigieren, verrechnen, ausbuchenNur19, zahlen, zahlungAufheben, abschliessen, salden, journal };
 }

@@ -111,7 +111,7 @@ export { leistungsmonatHinweisFuer } from "./leistungsmonat-hinweis.ts";
 export { istNachgebucht, lockInvoice, lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
 export { advancePayments } from "./advance-payments.ts";
 export { gebuchteSteueranteile, hatVerrechnung } from "./advance-vat-gebucht.ts";
-export { advanceVatPlans } from "./advance-vat-plan.ts";
+export { advanceVatPlans, refundOnly } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
 export {
