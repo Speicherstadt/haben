@@ -149,6 +149,13 @@ describe("Nachbuchungen mit vorgetragenen Rechnungen verrechnen", () => {
       nichts,
     ],
     ["je Rate ohne Steuer gerundet: Die Cents gehen von der Steuer ab", [netto!(5_001), netto!(5_001)], [erkannt(10_000, 1_900)], [erkannt(0, 1_898)], nichts],
+    [
+      "samt Steuer zu 19 %, nur der Erlös zu 7 %: der höhere Satz zuerst",
+      [netto!(10_000), brutto!(11_900)],
+      [erkannt(10_000, 700), erkannt(10_000, 1_900)],
+      [erkannt(0, 700), erkannt(0, 0)],
+      nichts,
+    ],
     ["mehr als ein Cent je Buchung ist keine Rundung", [netto!(5_002), netto!(5_001)], [erkannt(10_000, 1_900)], [erkannt(0, 1_900)], netto!(3)],
     [
       "Rechnung und gleich hohe Gutschrift nehmen einander nicht zurück",

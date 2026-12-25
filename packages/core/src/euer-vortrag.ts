@@ -145,9 +145,13 @@ function ohneGegenbuchungen(nachbuchungen: readonly Nachbuchung[]): Nachbuchung[
   return uebrig;
 }
 
+/** Steuersatz eines Postens in Prozent, 0 ohne erkannte Rechnung */
+const prozent = (p: Vortragsposten): number => (p.erloes === 0 ? 0 : Math.round((p.steuer * 100) / p.erloes));
+
 /**
- * Rechnet die Nachbuchungen eines Jahres auf Posten an, in deren Reihenfolge. Zu welcher Rechnung eine Nachbuchung gehört, sagt das
- * Journal nicht; für die Summe ist es gleich. Negative gehen zuerst auf Gutschriften, der Rest mindert die übrigen Nachbuchungen.
+ * Rechnet die Nachbuchungen eines Jahres auf Posten an. Zu welcher Rechnung eine gehört, sagt das Journal nicht. Der höchste Steuersatz
+ * kommt zuerst: Dort lässt ein samt Steuer gebuchter Erlös am meisten Platz für Erlöse ohne Steuer, und alles geht auf. Bei gleichem
+ * Satz ist die Reihenfolge für die Summe gleich. Negative gehen zuerst auf Gutschriften, der Rest mindert die übrigen Nachbuchungen.
  * Stehen Rechnungen und Gutschriften nebeneinander, nimmt eine gleich hohe Buchung die andere nicht zurück.
  */
 export function verrechneNachbuchungen(
@@ -157,12 +161,13 @@ export function verrechneNachbuchungen(
   const beides = posten.some((p) => betragVon(p) < 0) && posten.some((p) => betragVon(p) > 0);
   const einzeln = beides ? nachbuchungen : ohneGegenbuchungen(nachbuchungen);
   const rest = [...posten];
+  const reihenfolge = [...posten.keys()].sort((a, b) => prozent(posten[b]!) - prozent(posten[a]!));
   // let: noch nicht angerechnete Nachbuchungen, erst die negativen, dann alle übrigen
   let offen = einzeln.filter((n) => betragVon(n) < 0).reduce(plus, NICHTS);
   const anrechnen = (gehoert: (betrag: Cents) => boolean) => {
-    for (const [i, p] of rest.entries()) {
-      if (!gehoert(betragVon(p))) continue;
-      const ergebnis = verrechneNachbuchung(offen, p);
+    for (const i of reihenfolge) {
+      if (!gehoert(betragVon(rest[i]!))) continue;
+      const ergebnis = verrechneNachbuchung(offen, rest[i]!);
       rest[i] = ergebnis.rest;
       offen = ergebnis.offen;
     }

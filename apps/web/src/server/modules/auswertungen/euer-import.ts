@@ -43,16 +43,14 @@ interface Vortragszahlung {
 const nachgebucht = (b: Buchung): Nachbuchung => nachbuchungGegenVortrag(b.kontenrahmen, b.zeilen);
 const mitErloes = (b: Buchung): boolean => Object.values(nachgebucht(b)).some((betrag) => betrag !== 0);
 const forderungen = (b: Buchung): Zeile[] => b.zeilen.filter((z) => istForderungskonto(b.kontenrahmen, z.account));
-const mitForderung = (b: Buchung): boolean => forderungen(b).length > 0;
+/** Vorgetragene Rechnung oder Gutschrift an einen Kunden */
+const istForderungsvortrag = (b: Buchung): boolean => istImportVortrag(b) && forderungen(b).length > 0;
 
 /** Vorgetragene Rechnung; ergibt sie sich nicht aus dem Vortrag, ist nur ihr Betrag bekannt */
 function vortragsposten(b: Buchung): Vortragsposten {
   const zeilen = vorgetrageneRechnung(b.kontenrahmen, b.zeilen);
   return zeilen ? erkannterPosten(b.kontenrahmen, zeilen) : { erloes: 0, steuer: 0, unbekannt: forderungen(b).reduce((s, z) => s + z.debit - z.credit, 0) };
 }
-
-/** Erkannte Rechnungen zuerst: Ist alles nachgebucht, stimmt die Summe, auch wenn die Steuer der übrigen eigens umgebucht wird */
-const erkannteZuerst = (posten: readonly Vortragsposten[]) => [...posten].sort((a, b) => Number(a.unbekannt !== 0) - Number(b.unbekannt !== 0));
 
 /**
  * Nachbuchungen eines Jahres, die zu vorgetragenen Rechnungen gehören können, ob bezahlt oder nicht: Die Gegenprobe folgt dem Geld und
@@ -65,8 +63,8 @@ function nachgebuchteVortraege(gegenVortrag: readonly Buchung[], jahr: number, e
   let verrechnet: Cents = 0;
   for (const j of [...new Set([...gegenVortrag.map((b) => kalenderjahr(b.date)), jahr])].filter((x) => x <= jahr).sort((a, b) => a - b)) {
     const imJahr = gegenVortrag.filter((b) => kalenderjahr(b.date) === j);
-    const vortraege = imJahr.filter((b) => istImportVortrag(b) && mitForderung(b)).map(vortragsposten);
-    const ergebnis = verrechneNachbuchungen(imJahr.filter((b) => b.date > eroeffnung).map(nachgebucht), erkannteZuerst([...offen, ...vortraege]));
+    const vortraege = imJahr.filter(istForderungsvortrag).map(vortragsposten);
+    const ergebnis = verrechneNachbuchungen(imJahr.filter((b) => b.date > eroeffnung).map(nachgebucht), [...offen, ...vortraege]);
     offen = ergebnis.rest;
     verrechnet = ergebnis.verrechnet;
   }
@@ -86,7 +84,7 @@ async function nachbuchungenAbziehen(q: Db | Tx, result: Map<string, ImportAntei
   const letzte = nachbuchungen.at(-1);
   if (!letzte) return;
   const gegenVortrag = await gegenSaldenvortrag(q);
-  const eroeffnung = gegenVortrag.find((b) => istImportVortrag(b) && mitForderung(b))?.date;
+  const eroeffnung = gegenVortrag.find(istForderungsvortrag)?.date;
   if (eroeffnung === undefined) return;
   const erkannt = zahlungen.filter((z) => z.erkannt);
   const posten = [
@@ -145,7 +143,7 @@ export async function importAnteile(q: Db | Tx, jahr: Buchung[], mitKostenstelle
     for (const [paymentId, anteil] of anteile) {
       const durchlaufend = vortrag ? -anteil.reduce((s, betrag, i) => s + (zeilen[i]!.account === ACCOUNTS[kr].verrechnung ? betrag : 0), 0) : 0;
       result.set(paymentId, { kontenrahmen: kr, zeilen, anteil, kosten: kosten?.get(paymentId), hinweis, ohneGegenprobe: durchlaufend });
-      if (vortrag && mitForderung(original))
+      if (istForderungsvortrag(original))
         vortragszahlungen.set(paymentId, { id: paymentId, betrag: -offenerSaldo(entries.get(paymentId)!), erkannt: hinweis === undefined });
     }
   }

@@ -268,6 +268,14 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
       expect(await jahr(2027)).toEqual(bezahlt);
     });
 
+    it("Nachbuchung zurückgenommen, daneben ein vorgetragener Lieferant bezahlt: Er ist keine Gutschrift, die Rechnung zählt ganz", async () => {
+      const lieferant = buchung("lieferant", "2026-01-01", [soll("9000", 5_950), haben(a.verbindlichkeiten, 5_950)]);
+      const bezahlung = buchung("lieferant-zahlung", "2026-02-02", [soll(a.verbindlichkeiten, 5_950), haben(a.bank, 5_950)], "lieferant");
+      await importieren(kr, mode, [vortrag, zahlung("zahlung", "2026-02-02", 11_900, "vortrag"), nachgebucht, zurueck, lieferant, bezahlung]);
+      const { gewinn, abweichungen } = await jahr(2026);
+      expect([gewinn, abweichungen]).toEqual([11_900, abweichung(5_950, 11_900)]);
+    });
+
     it("Steuerfreie Rechnung nachgebucht: Sie zählt einmal, der Abgleich stimmt", async () => {
       await importieren(kr, mode, [
         buchung("frei", "2026-01-01", [soll(a.forderungen, 10_000), haben("9000", 10_000)]),

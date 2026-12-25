@@ -199,6 +199,23 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
         [vortrag("alt", "2026-01-01", 10_000, 1_900), ...jeKonto("neu", "2027-01-01"), ...abgewickelt("neu", 2027)],
         [0, 11_900],
       ],
+      [
+        "der Vortrag nennt zwei Steuersätze und ist erst im Folgejahr bezahlt, andere Rechnung vor ihrer Zahlung umgebucht",
+        [
+          buchung("alt", "2026-01-01", [
+            [a.forderungen, 22_600],
+            ["9000", -20_000],
+            [nichtFaellig, -2_600],
+          ]),
+          rechnung,
+          umbuchung("u", "2026-03-31", 5_700),
+          zahlung("z", "2026-04-15", 35_700, "rechnung"),
+          zahlung("alt-zahlung", "2027-06-02", 22_600, "alt"),
+          erloes("alt-erloes", "2027-06-02", 20_000),
+          umbuchung("alt-umbuchung", "2027-06-30", 2_600),
+        ],
+        [35_700, 22_600],
+      ],
     ];
 
     const nachbuchungen: [string, ExternalJournal[], number[]][] = [
@@ -247,6 +264,42 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
           nachgebucht("ge", "2026-03-03", -1),
         ],
         [0],
+      ],
+      [
+        "eine Rechnung zu 19 % samt Steuer, eine zu 7 % nur mit dem Erlös",
+        [
+          vortrag("voll", "2026-01-01", 10_000, 1_900),
+          zahlung("voll-zahlung", "2026-02-02", 11_900, "voll"),
+          nachgebucht("voll-erloes", "2026-02-02"),
+          vortrag("ermaessigt", "2026-01-01", 10_000, 700),
+          zahlung("ermaessigt-zahlung", "2026-02-02", 10_700, "ermaessigt"),
+          buchung("ermaessigt-erloes", "2026-02-02", [
+            ["9000", 10_000],
+            [a.erloese[700], -10_000],
+          ]),
+          buchung("ermaessigt-umbuchung", "2026-02-28", [
+            [nichtFaellig, 700],
+            [a.ust[700], -700],
+          ]),
+        ],
+        [22_600],
+      ],
+      [
+        "steuerfreie Rechnung daneben",
+        [
+          buchung("frei", "2026-01-01", [
+            [a.forderungen, 10_000],
+            ["9000", -10_000],
+          ]),
+          vortrag("alt", "2026-01-02", 10_000, 1_900),
+          zahlung("frei-zahlung", "2026-02-02", 10_000, "frei"),
+          buchung("frei-erloes", "2026-02-02", [
+            ["9000", 10_000],
+            [a.erloeseSonder.steuerfrei, -10_000],
+          ]),
+          ...abgewickelt("alt", 2026),
+        ],
+        [21_900],
       ],
       [
         "Nachbuchung einer offenen Rechnung zurückgenommen, daneben eine Gutschrift ausgezahlt",

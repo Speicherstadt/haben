@@ -180,7 +180,7 @@ function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: strin
 function vortragen(k: Kontostand, { mitBezug, jahr }: Vortrag, betrag: Cents) {
   const wiederholt = hoechstens(betrag, k.wiederholbar);
   k.wiederholbar -= wiederholt;
-  const bekannt = summe(k.vorgetragen) - k.aufgeloest + summe(k.mitZahlung.filter((z) => kalenderjahr(z.datum) <= k.jahr)) - k.verbraucht;
+  const bekannt = summe(k.vorgetragen) - k.aufgeloest + summe(k.mitZahlung) - k.verbraucht;
   const neu = betrag - wiederholt + hoechstens(wiederholt, k.stand - bekannt);
   if (jahr !== undefined) k.vorgetragen.push({ jahr, betrag: mitBezug ? betrag : neu });
   k.stand += betrag - wiederholt;
