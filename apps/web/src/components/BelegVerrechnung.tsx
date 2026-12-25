@@ -141,7 +141,7 @@ function VerrechnungZeile({
   const text = useId();
   const knopf = useRef<HTMLButtonElement>(null);
   return (
-    <li style={{ display: "flex", gap: "8px 10px", alignItems: "center", flexWrap: "wrap" }}>
+    <li style={{ display: "flex", gap: "8px 12px", alignItems: "center", flexWrap: "wrap" }}>
       <span id={text} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         {tag(s.date)}: <span className="amount">{formatEuro(Math.abs(s.amount))}</span> {gegenseite(s, supplier)}
       </span>
