@@ -1,0 +1,234 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { auszugImportieren, auszugZeile, lastschriftFirma } from "../auswertungen/test-lastschriften.ts";
+
+/*
+ * Eindeutig erkannte Rücklastschriften ohne Klick buchen (#3603), an Konten mit eingeschalteter Zuordnung. Gebucht wird
+ * über `allocateDirectDebitReturn`, also wie mit „Rechnung wieder öffnen“.
+ */
+
+describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Postgres, #3603)", () => {
+  let sql: postgres.Sql;
+  let bank: typeof import("./index.ts");
+  let invoices: typeof import("../rechnungen/index.ts");
+  const actor = "test-user";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    bank = await import("./index.ts");
+    invoices = await import("../rechnungen/index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  const automatik = (id: string, ein: boolean) => bank.updateAccount(actor, { id, name: "Geschäftskonto", autoAllocationEnabled: ein });
+  const umsatzAm = async (tag: string) => (await sql<{ id: string }[]>`select id from bank_transactions where booking_date = ${tag}`)[0]!.id;
+  const zuordnungen = (umsatzId: string) =>
+    sql<{ id: string; kind: string; amount: number }[]>`select id, kind, amount from allocations where transaction_id = ${umsatzId} order by amount`;
+  const offen = async (invoiceId: string) => {
+    const [zeile] = await sql<{ gross: number }[]>`select gross from invoices where id = ${invoiceId}`;
+    return Number(zeile!.gross) - ((await invoices.invoicePayments([invoiceId])).get(invoiceId) ?? 0);
+  };
+  const salden = async () =>
+    Object.fromEntries(
+      (await sql`select account, sum(debit - credit)::int as saldo from journal_lines group by account having sum(debit - credit) <> 0 order by 1`).map((r) => [
+        r.account,
+        r.saldo,
+      ]),
+    );
+  const ruecklastschrift = (nummer: string | null, betrag = "-300,50", tag = "20.11.26") =>
+    auszugZeile(tag, `RUECKLASTSCHRIFT AM04 KD-1042-01 Rechnung ${nummer}`, betrag, false);
+
+  /** Beide Rechnungen eingezogen und die Sammelgutschrift vom 16.11. aufgeteilt */
+  async function eingezogen({
+    ein = true,
+    rahmen = "SKR03",
+    versteuerung = "soll",
+  }: {
+    ein?: boolean;
+    rahmen?: "SKR03" | "SKR04";
+    versteuerung?: "ist" | "soll";
+  } = {}) {
+    const firma = await lastschriftFirma(sql, rahmen, versteuerung);
+    await auszugImportieren([auszugZeile("16.11.26", "SEPA-Lastschrift Sammler", "416,50", true)]);
+    await bank.allocateDirectDebitBatch(actor, await umsatzAm("2026-11-16"));
+    if (ein) await automatik(firma.accountId, true);
+    return firma;
+  }
+
+  /** Bleibt ein Vorschlag: nichts gebucht, die Rechnung weiter bezahlt, der Knopf weiter da */
+  async function bleibtVorschlag(invoiceId: string, tag = "2026-11-20") {
+    const umsatzId = await umsatzAm(tag);
+    expect(await zuordnungen(umsatzId)).toEqual([]);
+    expect(await offen(invoiceId)).toBe(0);
+    expect((await bank.transactionDetail(umsatzId))?.lastschrift).toMatchObject({ kind: "ruecklastschrift", invoiceId });
+  }
+
+  for (const [rahmen, versteuerung] of [
+    ["SKR03", "ist"],
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+    ["SKR04", "soll"],
+  ] as const) {
+    it(`${rahmen}, ${versteuerung}: bucht beim Import wie „Rechnung wieder öffnen“, mit Entgelt als Aufteilung`, async () => {
+      const vonHand = await eingezogen({ ein: false, rahmen, versteuerung });
+      await auszugImportieren([ruecklastschrift(vonHand.a.number)]);
+      await bank.allocateDirectDebitReturn(actor, await umsatzAm("2026-11-20"));
+      const erwartet = await salden();
+
+      const { a, b } = await eingezogen({ rahmen, versteuerung });
+      await auszugImportieren([ruecklastschrift(a.number)]);
+      const umsatzId = await umsatzAm("2026-11-20");
+      expect(await zuordnungen(umsatzId)).toMatchObject([{ amount: -29_750 }, { kind: "gebuehren", amount: -300 }]);
+      const [teile] = await sql`select count(distinct split_id)::int as n, count(split_id)::int as mit from allocations where transaction_id = ${umsatzId}`;
+      expect(teile).toEqual({ n: 1, mit: 2 });
+      expect(await salden()).toEqual(erwartet);
+      expect(await offen(a.id)).toBe(29_750);
+      expect(await offen(b.id)).toBe(0);
+      // Ist: Die Umsatzsteuer der Rechnung ist wieder nicht fällig, nur die der bezahlten (19,00 €) bleibt es
+      if (versteuerung === "ist") expect(erwartet[rahmen === "SKR03" ? "1776" : "3806"]).toBe(-1_900);
+      // Kette und Siegel; die Zeilen der vorigen Fälle fehlen, weil das Einrichten die Tabellen leert
+      const befunde = await sql`select * from haben_integrity_problems(10000) p where p.art = 'kette' or p.zeile in (
+        select id::text from allocations union all select id::text from journal_entries union all select id::text from invoices)`;
+      expect(befunde).toEqual([]);
+    }, 60_000);
+  }
+
+  it("ohne den Schalter bleibt sie ein Vorschlag; danach eingeschaltet bucht der stündliche Lauf", async () => {
+    const { a, accountId } = await eingezogen({ ein: false });
+    await auszugImportieren([ruecklastschrift(a.number)]);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+    await automatik(accountId, true);
+    expect(await bank.automatischZuordnen({ einmalMelden: true })).toEqual({ gebucht: 1, fehler: [] });
+    expect(await offen(a.id)).toBe(29_750);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+  });
+
+  it("steht unter system:bank-zuordnung im Protokoll, in Liste und Details als automatisch, und wird nach dem Aufheben nicht wieder gebucht", async () => {
+    const { a, accountId } = await eingezogen();
+    await auszugImportieren([ruecklastschrift(a.number)]);
+    const umsatzId = await umsatzAm("2026-11-20");
+    const teile = await zuordnungen(umsatzId);
+    const protokoll = await sql<{ actor: string }[]>`
+      select actor from audit_log where table_name = 'allocations' and action = 'INSERT' and row_id in ${sql(teile.map((t) => t.id))}`;
+    expect(protokoll.map((p) => p.actor)).toEqual(["system:bank-zuordnung", "system:bank-zuordnung"]);
+    expect((await bank.listTransactions(accountId, "alle", "")).find((u) => u.id === umsatzId)?.automatisch).toBe(true);
+    expect((await bank.transactionDetail(umsatzId))?.allocations.map((z) => z.automatisch)).toEqual([true, true]);
+
+    await bank.reverseAllocation(actor, teile[0]!.id);
+    expect(await offen(a.id)).toBe(0);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await offen(a.id)).toBe(0);
+  });
+
+  it("öffnet die Rechnung vor den Eingängen: die neue Zahlung im selben Auszug bezahlt sie wieder", async () => {
+    const { a } = await eingezogen();
+    await auszugImportieren([ruecklastschrift(a.number), auszugZeile("30.11.26", `Rechnung ${a.number}`, "297,50", true)]);
+    expect(await zuordnungen(await umsatzAm("2026-11-20"))).toHaveLength(2);
+    expect(await zuordnungen(await umsatzAm("2026-11-30"))).toMatchObject([{ kind: "invoice", amount: 29_750 }]);
+    expect(await offen(a.id)).toBe(0);
+  });
+
+  it("zwei Abgänge zur selben Lastschrift bleiben beide Vorschläge", async () => {
+    const { a } = await eingezogen();
+    await auszugImportieren([ruecklastschrift(a.number), ruecklastschrift(a.number, "-297,50", "23.11.26")]);
+    await bleibtVorschlag(a.id);
+    await bleibtVorschlag(a.id, "2026-11-23");
+  });
+
+  it("nicht mit offenem Dublettenverdacht", async () => {
+    const { a, accountId } = await eingezogen({ ein: false });
+    await auszugImportieren([ruecklastschrift(a.number)]);
+    const umsatzId = await umsatzAm("2026-11-20");
+    await sql`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${umsatzId}, ${await umsatzAm("2026-11-16")})`;
+    await automatik(accountId, true);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await zuordnungen(umsatzId)).toEqual([]);
+    expect(await offen(a.id)).toBe(0);
+  });
+
+  it("nicht in einen Monat mit gesendeter Voranmeldung; die Überwachung meldet sie einmal", async () => {
+    const { a } = await eingezogen();
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2026, 11, 'sent', 0, 0, 0, 0, now())`;
+    await auszugImportieren([ruecklastschrift(a.number)]);
+    const lauf = await bank.automatischZuordnen({ einmalMelden: true });
+    expect(lauf).toEqual({ gebucht: 0, fehler: [expect.stringMatching(/Nordwerk Software GmbH vom 20\.11\.2026.*schon gemeldet/)] });
+    expect(await bank.automatischZuordnen({ einmalMelden: true })).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+  });
+
+  it("nicht, wenn eine Überweisung nach der Rückgabe die Rechnung bezahlt hat, solange die Gutschrift noch offen ist", async () => {
+    // Die Sammelgutschrift wartet noch auf den Klick, die Lastschrift kam zurück, dann hat der Kunde überwiesen: Die Rechnung
+    // ist bezahlt; die Rückgabe gehört zur offenen Gutschrift, nicht zur Überweisung
+    const { a, accountId } = await lastschriftFirma(sql, "SKR03", "soll");
+    await auszugImportieren([
+      auszugZeile("16.11.26", "SEPA-Lastschrift Sammler", "416,50", true),
+      ruecklastschrift(a.number),
+      auszugZeile("25.11.26", `Rechnung ${a.number}`, "297,50", true),
+    ]);
+    await bank.allocate(actor, { kind: "invoice", transactionId: await umsatzAm("2026-11-25"), invoiceId: a.id, amount: 29_750 });
+    await automatik(accountId, true);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+  });
+
+  it("nicht auf einem stillgelegten Konto und nicht in fremder Währung", async () => {
+    const { a, accountId } = await eingezogen({ ein: false });
+    await auszugImportieren([ruecklastschrift(a.number)]);
+    await automatik(accountId, true);
+    await sql`update bank_accounts set closed_on = '2026-11-30' where id = ${accountId}`;
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+
+    const zweite = await eingezogen();
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
+      select bank_account_id, import_id, '2026-11-20', -30050, 'USD', 'Nordwerk Software GmbH', ${`RUECKLASTSCHRIFT Rechnung ${zweite.a.number}`}, 'usd-1'
+        from bank_transactions limit 1`;
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(zweite.a.id);
+  });
+
+  it("nicht aus einer externen Quelle der REST-API: das Recht bank:importieren bucht nichts", async () => {
+    // Angriff: Ein Token, das nur liefern darf, erfindet eine Rücklastschrift; die bezahlte Rechnung stünde wieder offen
+    const { a, accountId } = await eingezogen();
+    await bank.addExternalSource(actor, { accountId, provider: "eigene-abo-plattform", externalAccountId: "konto-1", cutoverDate: "2026-11-17" });
+    const { importExternalBatch } = await import("./externe-quellen.ts");
+    await importExternalBatch("api:test", {
+      contractVersion: 1,
+      provider: "eigene-abo-plattform",
+      externalAccountId: "konto-1",
+      idempotencyKey: "angriff-1",
+      fetchedAt: "2026-11-21T08:00:00+01:00",
+      coverage: { from: "2026-11-17", to: "2026-11-20" },
+      part: { fetchId: "angriff-1", index: 0, last: true },
+      movements: [
+        {
+          sourceEventId: "E-1",
+          component: "main",
+          kind: "payment",
+          bookingDate: "2026-11-20",
+          amount: -30_050,
+          currency: "EUR",
+          counterpartyName: "Nordwerk Software GmbH",
+          purpose: `RUECKLASTSCHRIFT AM04 Rechnung ${a.number}`,
+        },
+      ],
+    });
+    expect(await bank.automatischZuordnen({ einmalMelden: true })).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+  });
+
+  it("mehrere Läufe zugleich buchen einmal und melden keinen Fehler", async () => {
+    const { a, accountId } = await eingezogen({ ein: false });
+    await auszugImportieren([ruecklastschrift(a.number)]);
+    await automatik(accountId, true);
+    const laeufe = await Promise.all([bank.automatischZuordnen(), bank.automatischZuordnen(), bank.automatischZuordnen()]);
+    expect(laeufe.reduce((summe, lauf) => summe + lauf.gebucht, 0)).toBe(1);
+    expect(laeufe.flatMap((lauf) => lauf.fehler)).toEqual([]);
+    expect(await offen(a.id)).toBe(29_750);
+  });
+});

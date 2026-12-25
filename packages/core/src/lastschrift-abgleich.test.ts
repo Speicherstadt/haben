@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { findDirectDebitBatch, findDirectDebitReturn, returnReason, type CollectedDirectDebit } from "./lastschrift-abgleich.ts";
+import {
+  findUnambiguousDirectDebitReturn,
+  findDirectDebitBatch,
+  findDirectDebitReturn,
+  returnReason,
+  type CollectedDirectDebit,
+} from "./lastschrift-abgleich.ts";
 
 const item = (overrides: Partial<CollectedDirectDebit> = {}): CollectedDirectDebit => ({
   id: "i1",
@@ -106,5 +112,66 @@ describe("Review #481", () => {
 
   it("erkennt die Rückgabegründe für SDD aus EPC173-14 (AC13, CNOR, DNOR, ED05)", () => {
     for (const code of ["AC13", "CNOR", "DNOR", "ED05"]) expect(returnReason(`RETURN ${code}`)?.code).toBe(code);
+  });
+});
+
+describe("Rücklastschrift ohne Klick (#3603)", () => {
+  const eingezogen = item({ state: "gutgeschrieben" });
+
+  it("bucht, was die Lastschrift mit ihrer EndToEndId oder ganzen Rechnungsnummer nennt, mit dem Entgelt", () => {
+    expect(findUnambiguousDirectDebitReturn(tx({ amount: -30_050, endToEndId: eingezogen.endToEndId }), [eingezogen])).toMatchObject({
+      item: eingezogen,
+      fee: 300,
+    });
+    // Im Verwendungszweck, von der Bank umbrochen und ohne Abstand zum nächsten Feld
+    expect(findUnambiguousDirectDebitReturn(tx({ amount: -29_750, purpose: "RETURN EREF+HABEN-AAAA0000 11112222MREF+KD" }), [eingezogen])).toMatchObject({
+      fee: 0,
+    });
+    expect(
+      findUnambiguousDirectDebitReturn(tx({ amount: -30_050, purpose: "RUECKLASTSCHRIFT AM04 KD-1042-01 Rechnung 2026-041" }), [eingezogen]),
+    ).toMatchObject({
+      fee: 300,
+    });
+  });
+
+  it("nicht nur mit der Mandatsreferenz: Sie sagt, wer zurückgibt, nicht welche Lastschrift", () => {
+    const zweck = tx({ amount: -30_050, purpose: "RUECKLASTSCHRIFT MREF KD-1042-01" });
+    expect(findDirectDebitReturn(zweck, [eingezogen])).not.toBeNull();
+    expect(findUnambiguousDirectDebitReturn(zweck, [eingezogen])).toBeNull();
+  });
+
+  it("nicht, wenn die genannte Nummer nur mit der einer anderen Rechnung beginnt", () => {
+    const zweck = tx({ amount: -30_050, purpose: "Rücklastschrift Rechnung 2026-0412" });
+    expect(findDirectDebitReturn(zweck, [eingezogen])).not.toBeNull();
+    expect(findUnambiguousDirectDebitReturn(zweck, [eingezogen])).toBeNull();
+  });
+
+  it("nicht, wenn der Umsatz noch eine zweite Lastschrift nennt, auch eine noch nicht gutgeschriebene", () => {
+    const zweite = item({ id: "i2", invoiceId: "r2", invoiceNumber: "2026-042", endToEndId: "HABEN-BBBB", amount: 11_900 });
+    const zweck = tx({ amount: -30_050, purpose: "RETURN Rechnung 2026-041, Rechnung 2026-042" });
+    expect(findDirectDebitReturn(zweck, [eingezogen, zweite])).not.toBeNull();
+    expect(findUnambiguousDirectDebitReturn(zweck, [eingezogen, zweite])).toBeNull();
+    // Widersprechen sich Referenz und Nummer, entscheidet eine Person
+    expect(
+      findUnambiguousDirectDebitReturn(tx({ amount: -30_050, endToEndId: "HABEN-BBBB", purpose: "RETURN Rechnung 2026-041" }), [eingezogen, zweite]),
+    ).toBeNull();
+  });
+
+  it("eine frühere, schon zurückgegebene Lastschrift derselben Rechnung stört nicht", () => {
+    const frueher = item({ id: "i0", endToEndId: "HABEN-CCCC", state: "zurueck" });
+    expect(findUnambiguousDirectDebitReturn(tx({ amount: -29_750, purpose: "Rücklastschrift Rechnung 2026-041" }), [frueher, eingezogen])?.item.id).toBe("i1");
+  });
+
+  it("nicht, wenn über die Lastschrift hinaus mehr abgeht als ein Bankentgelt", () => {
+    const mit = (entgelt: number) => findUnambiguousDirectDebitReturn(tx({ amount: -29_750 - entgelt, endToEndId: eingezogen.endToEndId }), [eingezogen]);
+    expect(mit(2_000)).toMatchObject({ fee: 2_000 });
+    expect(mit(2_001)).toBeNull();
+  });
+
+  it("nicht bei einer eigenen Erstattung: „Refund“ und „Rückgabe“ schreibt auch, wer selbst überweist", () => {
+    for (const wort of ["Refund", "Rückgabe"]) {
+      expect(findUnambiguousDirectDebitReturn(tx({ amount: -29_750, purpose: `${wort} Rechnung 2026-041` }), [eingezogen])).toBeNull();
+      expect(findUnambiguousDirectDebitReturn(tx({ amount: -29_750, purpose: `${wort} MD06 Rechnung 2026-041` }), [eingezogen])).not.toBeNull();
+    }
   });
 });

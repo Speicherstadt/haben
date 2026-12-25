@@ -25,7 +25,8 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
             Haben bucht einen Eingang in Euro ohne Klick auf seine Rechnung, wenn der Betrag genau dem offenen Betrag entspricht, der Verwendungszweck die
             vollständige Rechnungsnummer oder den Verwendungszweck der Rechnung nennt, keine andere Rechnung in Frage kommt und sein Zeitraum noch nicht
             gemeldet ist. Alles andere bleibt ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen des Kontos. Die
-            IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt.
+            IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt. Kommt eine Lastschrift aus Haben eindeutig zurück, öffnet Haben ihre Rechnung ohne Klick
+            wieder und bucht das Entgelt der Bank bis 20 € mit.
           </>
         )}{" "}
         Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.

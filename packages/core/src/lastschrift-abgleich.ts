@@ -1,4 +1,5 @@
 import type { Cents } from "./money.ts";
+import { nenntRechnungsnummer } from "./matching-text.ts";
 
 /**
  * Lastschriften im Bankabgleich (#445): die Sammelgutschrift einer pain.008-Datei auf die Rechnungen aufteilen und eine
@@ -144,4 +145,32 @@ export function findDirectDebitReturn(
   const matches = [byEndToEndId, byText((i) => `Rechnung ${i.invoiceNumber}`), byText((i) => i.mandateReference)].find((list) => list.length > 0) ?? [];
   const item = matches.length === 1 ? matches[0]! : null;
   return item ? { item, fee: -tx.amount - item.amount, reason: returnReason(text) } : null;
+}
+
+/** Hinweis auf eine Rückgabe, den nur die Bank schreibt: „Refund“ und „Rückgabe“ stehen auch in eigenen Erstattungen */
+const BANK_RETURN_WORDS = /r(ü|ue)ck(lastschrift|belastung)|\bRETURN\b|\bREJECT\b/i;
+
+/**
+ * Was über den Betrag der Lastschrift hinaus höchstens ohne Klick als Bankentgelt gebucht wird. Einen festen Wert geben
+ * weder Gesetz noch Banken vor; 20 € liegen über den üblichen Entgelten einer Rücklastschrift. Geht mehr ab, steckt
+ * vermutlich etwas anderes darin, und eine Person entscheidet.
+ */
+export const MAX_AUTOMATIC_RETURN_FEE: Cents = 2_000;
+
+/**
+ * Die Rücklastschrift, die Haben ohne Klick buchen darf (#3603), sonst null. Strenger als `findDirectDebitReturn`, das nur
+ * vorschlägt: Der Umsatz nennt genau eine Lastschrift, mit ihrer EndToEndId oder, in einem Rückgabetext der Bank, mit ihrer
+ * ganzen Rechnungsnummer. Die Mandatsreferenz allein reicht nicht, sie steht an jeder Lastschrift des Mandats, auch an
+ * denen aus einem anderen Programm. Eine zweite genannte Lastschrift zählt auch, solange ihre Gutschrift noch fehlt.
+ */
+export function findUnambiguousDirectDebitReturn(tx: DirectDebitTransaction, items: CollectedDirectDebit[]): ReturnType<typeof findDirectDebitReturn> {
+  const found = findDirectDebitReturn(tx, items);
+  if (!found || found.fee > MAX_AUTOMATIC_RETURN_FEE) return null;
+  const text = [tx.purpose, tx.bankReference ?? ""].join(" ");
+  const haystack = compact([tx.endToEndId ?? "", text].join(" "));
+  const fromBank = BANK_RETURN_WORDS.test(text) || returnReason(text) !== null;
+  const named = items.filter(
+    (i) => i.state !== "zurueck" && (haystack.includes(compact(i.endToEndId)) || (fromBank && nenntRechnungsnummer(text, i.invoiceNumber))),
+  );
+  return named.length === 1 && named[0] === found.item ? found : null;
 }
