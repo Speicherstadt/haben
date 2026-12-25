@@ -33,7 +33,8 @@ describe("Schutz vor Anfragen fremder Seiten", () => {
   });
 
   it("gibt die ZIP einer Liste nur auf der eigenen Seite oder über die eingetippte Adresse her (#4059)", async () => {
-    for (const pfad of ["/api/rechnungen-zip", "/api/belege-zip"]) {
+    // Schrägstrich am Ende und Großschreibung führt der Router auf dieselbe Route
+    for (const pfad of ["/api/rechnungen-zip", "/api/belege-zip", "/api/belege-zip/", "/API/Rechnungen-Zip"]) {
       expect(await allowed("GET", pfad, { "sec-fetch-site": "same-origin" })).toBe(true);
       expect(await allowed("GET", pfad, { "sec-fetch-site": "none" })).toBe(true);
       expect(await allowed("GET", pfad, {})).toBe(true);

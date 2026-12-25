@@ -18,9 +18,10 @@ const API_PREFIX = "/api/v1/";
  */
 export const csrfOptions: CsrfOptions = {
   filter: ({ request, pathname }) =>
-    LESEN_GEPRUEFT.has(pathname) ||
+    // Wie der Router: Schrägstrich am Ende und Großschreibung führen auf dieselbe Route
+    LESEN_GEPRUEFT.has(pathname.replace(/\/+$/, "").toLowerCase()) ||
     (!SAFE_METHODS.has(request.method) && !OWN_CHECK.has(pathname) && !pathname.startsWith(API_PREFIX) && !pathname.startsWith("/api/eingang/")),
-  // „none“ heißt eingetippte Adresse oder Lesezeichen; das kann keine Seite auslösen
+  // „none“ heißt eingetippte Adresse oder Lesezeichen: Keine fremde Seite hat dann ein Fenster, um die Antwort zu beobachten
   secFetchSite: (seite, { request }) => seite === "same-origin" || (seite === "none" && SAFE_METHODS.has(request.method)),
   // Nur im Server: start.ts läuft auch im Browser, und env.ts zöge dort die Konfiguration und node:fs mit (start.test.ts)
   origin: createServerOnlyFn((origin: string) => origin === new URL(env().BETTER_AUTH_URL).origin),
