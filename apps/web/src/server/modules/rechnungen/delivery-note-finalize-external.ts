@@ -1,7 +1,8 @@
+import { and, eq } from "drizzle-orm";
+import { schema, type Tx } from "../../db/index.ts";
 import { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
 import { getDeliveryNote } from "./delivery-notes-read.ts";
 import { finalizeDeliveryNote } from "./delivery-notes.ts";
-import { getInvoice } from "./invoices.ts";
 
 /*
  * Festschreiben eines Lieferschein-Entwurfs über die REST-API (#3646), etwa aus einer Warenwirtschaft, die nach der
@@ -10,7 +11,8 @@ import { getInvoice } from "./invoices.ts";
  * Korrektur (ein Korrekturentwurf trägt keine externe Referenz) bleiben in Haben, ebenso das Festschreiben zu einer
  * stornierten Rechnung: Dort soll ein Mensch entscheiden, ob noch geliefert wird. Gebucht wird nichts.
  *
- * Quelle und Rechnung eines Lieferscheins ändern sich nie; den Inhalt prüft finalizeDeliveryNote unter der Sperre.
+ * Quelle und Rechnung eines Lieferscheins ändern sich nie; den Inhalt prüft finalizeDeliveryNote unter der Sperre, das
+ * Storno der Rechnung assertNichtStorniert in derselben Transaktion.
  */
 
 export type ExternalDeliveryFinalizeResult =
@@ -18,6 +20,21 @@ export type ExternalDeliveryFinalizeResult =
   | { ok: false; code: "not_found" | "forbidden" | "unprocessable"; message: string };
 
 const refused = (code: "not_found" | "forbidden" | "unprocessable", message: string): ExternalDeliveryFinalizeResult => ({ ok: false, code, message });
+
+/**
+ * Die Sperre auf die Rechnung wartet auf ein laufendes Storno (cancelInvoice sperrt sie zuerst) und hält ein neues auf,
+ * bis der Lieferschein festgeschrieben ist
+ */
+async function assertNichtStorniert(tx: Tx, invoiceId: string) {
+  const inv = schema.invoices;
+  await tx.select({ id: inv.id }).from(inv).where(eq(inv.id, invoiceId)).for("key share");
+  const [storno] = await tx
+    .select({ id: inv.id })
+    .from(inv)
+    .where(and(eq(inv.correctsId, invoiceId), eq(inv.kind, "storno"), eq(inv.status, "final")))
+    .limit(1);
+  if (storno) throw new DeliveryNoteError("Die Rechnung ist storniert. Den Lieferschein dazu schreibst du nur in Haben fest.");
+}
 
 /** Idempotent: Ein festgeschriebener Lieferschein bleibt, wie er ist, auch wenn ein gleichzeitiger Aufruf schneller war */
 export async function finalizeExternalDeliveryNote(actor: string, id: string, source: string): Promise<ExternalDeliveryFinalizeResult> {
@@ -31,12 +48,9 @@ export async function finalizeExternalDeliveryNote(actor: string, id: string, so
   }
   if (!note.invoice) return refused("unprocessable", "Über die API werden nur Lieferscheine zu einer Rechnung festgeschrieben.");
   if (note.status !== "draft") return { ok: true, finalized: false };
-  const rechnung = await getInvoice(note.invoice.id);
-  if (rechnung?.correctedBy.some((c) => c.kind === "storno" && c.status === "final")) {
-    return refused("unprocessable", "Die Rechnung ist storniert. Den Lieferschein dazu schreibst du nur in Haben fest.");
-  }
+  const invoiceId = note.invoice.id;
   try {
-    await finalizeDeliveryNote(actor, id);
+    await finalizeDeliveryNote(actor, id, undefined, (tx) => assertNichtStorniert(tx, invoiceId));
   } catch (error) {
     if (error instanceof DeliveryNoteLockedError) return { ok: true, finalized: false };
     if (error instanceof DeliveryNoteError) return refused("unprocessable", error.message);

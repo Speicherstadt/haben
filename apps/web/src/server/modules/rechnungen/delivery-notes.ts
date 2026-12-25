@@ -322,13 +322,19 @@ export async function draftContent(q: Db | Tx, draft: Draft) {
  * Festschreiben: Nummer nach dem Format aus den Einstellungen und PDF entstehen gemeinsam, der Entwurf weicht der
  * festgeschriebenen Zeile mit derselben id. Die Nummer kommt aus dem Nummernkreis (number-counter.ts, #3610); gerendert wird vor dem ersten Schreiben
  * mit Audit-Eintrag, damit die Hash-Kette nicht für das Setzen gesperrt bleibt. Mit `version` nur der Stand, den die
- * Person gespeichert hat (draft-version.ts).
+ * Person gespeichert hat (draft-version.ts). `pruefe` lehnt unter der Sperre mit einem Fehler ab (REST-API, #3646).
  */
-export async function finalizeDeliveryNote(actor: string, id: string, version?: string): Promise<{ id: string; number: string }> {
+export async function finalizeDeliveryNote(
+  actor: string,
+  id: string,
+  version?: string,
+  pruefe?: (tx: Tx) => Promise<void>,
+): Promise<{ id: string; number: string }> {
   return withActor(actor, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.lieferscheine'))`);
     const draft = await lockDraft(tx, id);
     await assertDraftVersion(tx, "lieferschein", id, version, (message) => new DeliveryNoteError(message));
+    await pruefe?.(tx);
     // Eine Korrektur ersetzt nur einen Lieferschein, der inzwischen weder storniert noch selbst ersetzt ist (#2711)
     if (draft.replacesId) await changeableNote(tx, draft.replacesId);
     const { confirmation, content } = await draftContent(tx, draft);
