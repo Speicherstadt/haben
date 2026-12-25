@@ -2,6 +2,7 @@ import {
   FREQUENCY_START_MONTHS,
   KLEINUNTERNEHMER_OHNE_SATZ_4,
   MONTHS,
+  neugruendungMonatlich,
   neugruendungNachSteuer,
   VAT_FREQUENCIES,
   VAT_FREQUENCY_LABEL,
@@ -39,8 +40,7 @@ function ohneVorschlag(overview: FrequencyOverviewData): string {
 
 /** Fällt das Jahr unter die Regel für Neugründungen (§ 18 Abs. 2 Satz 4 UStG), sicher oder weil der Beginn unbekannt ist? */
 function monatlichBeiGruendung({ year, taetigkeitAb, suggestion }: FrequencyOverviewData): boolean {
-  if (neugruendungNachSteuer(year)) return false;
-  return taetigkeitAb === null ? suggestion === null : taetigkeitAb === year || taetigkeitAb === year - 1;
+  return taetigkeitAb === null ? suggestion === null && !neugruendungNachSteuer(year) : neugruendungMonatlich(year, taetigkeitAb);
 }
 
 /** Was bei einer Gründung im Vorjahr oder, wenn der Beginn unbekannt ist, auch im Jahr selbst statt der Steuer des Vorjahres zählt */
@@ -67,8 +67,8 @@ function Vorschlag({ overview }: { overview: FrequencyOverviewData }) {
       )}
       {!overview.kleinunternehmer && monatlichBeiGruendung(overview) && (
         <p className="small muted" style={{ margin: 0 }}>
-          Nur steuerfreie Umsätze ohne Vorsteuerabzug (§ 4 Nr. 8 ff. UStG)? Dann gilt nicht allein wegen der Gründung monatlich (Abschn. 18.7 Abs. 1 Satz 4
-          UStAE). Haben erkennt das nicht: mit Steuerberatung abstimmen.
+          Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, gilt nicht allein wegen der Gründung monatlich; es zählt die Steuer des Vorjahres (§ 4 Nr. 8 ff.
+          UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Haben erkennt das nicht: mit Steuerberatung abstimmen.
         </p>
       )}
     </>

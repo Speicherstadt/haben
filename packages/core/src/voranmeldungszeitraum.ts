@@ -233,6 +233,10 @@ function unvollstaendigHinweis({ year, firstActivity, firstEntry }: FrequencyBas
 /** 2021 bis 2026 gilt für Neugründungen statt des Monats (§ 18 Abs. 2 Satz 4 UStG) die umgerechnete oder voraussichtliche Steuer (Satz 6) */
 export const neugruendungNachSteuer = (year: number): boolean => year >= 2021 && year <= 2026;
 
+/** Im Jahr der Gründung und im Folgejahr gilt der Monat (§ 18 Abs. 2 Satz 4 UStG), außer 2021 bis 2026 (Satz 6) */
+export const neugruendungMonatlich = (year: number, startYear: number): boolean =>
+  !neugruendungNachSteuer(year) && (startYear === year || startYear === year - 1);
+
 /** Warum ein Kleinunternehmer kein Neugründungsfall nach § 18 Abs. 2 Satz 4 UStG ist: Es ist keine Umsatzsteuer festzusetzen (#4038) */
 export const KLEINUNTERNEHMER_OHNE_SATZ_4 = "Für Kleinunternehmer gilt nicht allein wegen der Gründung monatlich (Abschn. 18.7 Abs. 1 Satz 4 UStAE).";
 
@@ -249,8 +253,9 @@ export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | n
   const startYear = firstActivity ? Number(firstActivity.slice(0, 4)) : null;
   if (startYear !== null && startYear > year) return null;
   const founder = startYear !== null && startYear >= year - 1;
-  const nachSatz6 = founder && neugruendungNachSteuer(year);
-  if (founder && !nachSatz6 && !basis.kleinunternehmer) {
+  const nachSatz4 = startYear !== null && neugruendungMonatlich(year, startYear);
+  const nachSatz6 = founder && !nachSatz4;
+  if (nachSatz4 && !basis.kleinunternehmer) {
     const reason = `Tätigkeit ${startYear} aufgenommen: im Gründungsjahr und im Folgejahr monatlich (§ 18 Abs. 2 Satz 4 UStG).`;
     return { frequency: "monatlich", reason, unvollstaendig: null };
   }
@@ -262,6 +267,6 @@ export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | n
     months < 12
       ? byAmount(Math.trunc((previousYearTax * 12) / months), `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`, year, nachSatz6)
       : byAmount(previousYearTax, `Steuer ${year - 1}:`, year, nachSatz6);
-  const reason = founder && !nachSatz6 ? `${vorschlag.reason} ${KLEINUNTERNEHMER_OHNE_SATZ_4}` : vorschlag.reason;
+  const reason = nachSatz4 ? `${vorschlag.reason} ${KLEINUNTERNEHMER_OHNE_SATZ_4}` : vorschlag.reason;
   return { ...vorschlag, reason, unvollstaendig: unvollstaendigHinweis(basis, months < 12, vorschlag.frequency) };
 }

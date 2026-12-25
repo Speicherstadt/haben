@@ -82,7 +82,7 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
     const suggestion = suggestFrequency({ year, previousYearTax, firstActivity, kleinunternehmer: true });
     const html = karte({ year, taetigkeitAb, previousYearTax, kleinunternehmer: true, suggestion });
     expect(html).toContain(`>${text}</p>`);
-    expect(html).not.toContain("Nur steuerfreie Umsätze");
+    expect(html).not.toContain("nur steuerfreie Umsätze");
   });
 
   it.each([
@@ -102,7 +102,7 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
   ])("nur steuerfreie Umsätze (#4038), Jahr %s, Tätigkeit ab %s, Steuer des Vorjahres %s: Hinweis %s", (year, taetigkeitAb, previousYearTax, da) => {
     const suggestion = suggestFrequency({ year, previousYearTax, firstActivity: taetigkeitAb === null ? null : `${taetigkeitAb}-02` });
     const hinweis =
-      ">Nur steuerfreie Umsätze ohne Vorsteuerabzug (§ 4 Nr. 8 ff. UStG)? Dann gilt nicht allein wegen der Gründung monatlich (Abschn. 18.7 Abs. 1 Satz 4 UStAE). Haben erkennt das nicht: mit Steuerberatung abstimmen.</p>";
+      ">Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, gilt nicht allein wegen der Gründung monatlich; es zählt die Steuer des Vorjahres (§ 4 Nr. 8 ff. UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Haben erkennt das nicht: mit Steuerberatung abstimmen.</p>";
     expect(karte({ year, taetigkeitAb, previousYearTax, suggestion }).includes(hinweis)).toBe(da);
   });
 
