@@ -18,21 +18,21 @@ Jede Auswahl zeigt neben dem Spaltennamen einen Wert aus der Datei, die Vorschau
 
 Manche Banken und Kreditkarten schreiben Ausgaben nicht mit einem Minus:
 
-- **Richtung:** Steht neben einem Betrag ohne Vorzeichen eine Spalte, die Ausgang oder Eingang nennt, ordnest du sie als **Richtung** zu. Heißt die Spalte etwa `CdtDbtInd`, „Soll/Haben“ oder „Richtung“, schlägt Haben sie vor. Groß- und Kleinschreibung ist egal:
+- **Richtung:** Steht neben einem Betrag ohne Vorzeichen eine Spalte, die Ausgang oder Eingang nennt, ordnest du sie als **Richtung** zu. Heißt die Spalte etwa `CdtDbtInd`, „Soll/Haben“ oder „Richtung“, schlägt Haben sie vor, außer die Beträge tragen schon ein Vorzeichen, das dasselbe sagt. Groß- und Kleinschreibung ist egal:
 
     | Ausgang | Eingang |
     | --- | --- |
-    | `DBIT`, `D`, `Debit` | `CRDT`, `C`, `Credit` |
+    | `DBIT`, `D`, `Debit`, `DR` | `CRDT`, `C`, `Credit`, `CR` |
     | `S`, `Soll` | `H`, `Haben` |
     | `Ausgang` | `Eingang` |
 
-    Fehlt die Angabe oder kennt Haben sie nicht, übernimmt es die Zeile nicht. Ein Minus neben einem Ausgang stört nicht; neben einem Eingang ist es ein Widerspruch und die Zeile ein Fehler.
+    Fehlt die Angabe oder kennt Haben sie nicht, übernimmt es die Zeile nicht. Dasselbe gilt für einen Betrag, der neben der Richtung ein Plus oder Minus trägt: Er könnte ein Storno sein. Tragen alle Beträge der Datei ihr Vorzeichen, lässt du die Richtung weg.
 
 - **Vorzeichen umkehren:** Stehen Ausgaben ohne Minus in der Datei und Eingänge mit, wie bei manchen Kreditkarten, setzt du diesen Haken. Mit einer Richtung oder mit Soll und Haben gibt es ihn nicht, dort steht schon fest, was ein Ausgang ist.
 
 Prüfe in der Vorschau vor dem Import, ob Ausgaben ein Minus tragen: Importierte Umsätze lassen sich nicht löschen.
 
-Bei einer Kreditkarte nimmst du als **Buchungstag** am besten die Spalte mit dem Tag der Zahlung ([warum](bank.md#kreditkarte)).
+Bei einer Kreditkarte nimmst du als **Buchungstag** am besten die Spalte mit dem Tag des Einkaufs ([warum](bank.md#kreditkarte)).
 
 ## ING Business
 
@@ -49,5 +49,22 @@ Den Export **für sevDesk/Lexware** erkennt Haben auch. Den Verwendungszweck lie
 - **Gespeichert am Konto:** Der nächste Export mit genau derselben Kopfzeile geht ohne Dialog durch, wenn du ihn direkt in dieses Konto importierst ([So gehst du vor](bank.md#so-gehst-du-vor)); [Dubletten](bank.md#dubletten) erkennt Haben wie bei jeder anderen Datei.
 - **Zuordnung ändern** in der Meldung eines solchen Imports öffnet den Dialog mit der gespeicherten Zuordnung; eine geänderte gilt ab diesem Import. Lädt die Kontenliste dabei noch, trägt Haben die gespeicherte Zuordnung nach und wählt das Konto, falls das Feld leer blieb. Änderst du vorher selbst Konto, Kopfzeile, eine Spalte, das Vorzeichen oder das Zahlenformat, lädt Haben die gespeicherte Zuordnung nicht mehr nach; beim Import ersetzt das, was im Dialog steht, die gespeicherte.
 - **Dubletten nach einer Änderung:** Änderst du Buchungstag, Betrag, Richtung, Vorzeichen, IBAN, Verwendungszweck oder Zahlenformat, erkennt Haben schon importierte Umsätze nicht mehr als Dubletten; der Dialog weist darauf hin.
+- **Richtung oder Vorzeichen nachträglich geändert:** Dann stünden die Umsätze zweimal da, als Eingang und als Ausgang. Haben fragt vorher ([was dann hilft](#mit-falschem-vorzeichen-importiert)).
 - **Neue Spalten der Bank:** Haben meldet wieder „Haben kennt diese Bank nicht“, und du ordnest neu zu.
 - **Keine Salden:** Die [Saldenprüfung](bank.md#saldenprüfung) entfällt.
+
+## Mit falschem Vorzeichen importiert
+
+Hast du Ausgaben schon als Eingänge importiert und stellst Richtung oder Vorzeichen erst danach richtig ein, bleiben die falschen Umsätze stehen: Löschen lassen sie sich nicht. Enthält eine Datei sie noch einmal, importiert Haben nichts und fragt zuerst. **Trotzdem importieren** legt jeden ein zweites Mal an; das passt nur, wenn es wirklich zwei Umsätze sind, etwa Kauf und Erstattung am selben Tag.
+
+> [!WARNING]
+> Verrechne einen falschen Eingang nicht mit dem richtigen Ausgang. Beide heben sich dann auf, und die Ausgabe fehlt in der EÜR.
+
+Richtig wird es mit einer neu angelegten **Kreditkarte**:
+
+1. Hebe an den Umsätzen der alten Karte alle [Zuordnungen](bank.md#zuordnung-aufheben) und [Verrechnungen](bank.md#gegenläufige-umsätze-verrechnen) auf.
+2. Bucht sie auf die Kreditkartenabrechnung (SKR03 1730, SKR04 3610) und war noch nie ein Umsatz zugeordnet, stelle das **Sachkonto** unter [Name und Zweck](bank.md#name-und-zweck) auf **Verrechnungskonto**. So wird die Kreditkartenabrechnung für die neue Karte frei. War schon einer zugeordnet, bleibt sie belegt, auch nach dem Aufheben; die neue Karte bekommt dann ein Verrechnungskonto.
+3. [Schließe die alte Karte aus](bank.md#fremdes-konto-ausschließen).
+4. Lege die Karte neu an und importiere alle Dateien mit der richtigen Zuordnung. Hatte die alte eine IBAN, lässt du sie bei der neuen weg: Dieselbe IBAN nimmt Haben kein zweites Mal an.
+
+Ein **Bankkonto** lässt sich so nicht ersetzen, weil es seine IBAN braucht. Prüfe dort die Vorschau vor dem ersten Import besonders genau.
