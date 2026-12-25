@@ -4355,6 +4355,20 @@
       "when": 1798229912341,
       "tag": "0621_kontakt_e_rechnung",
       "breakpoints": true
+    },
+    {
+      "idx": 622,
+      "version": "7",
+      "when": 1798232949010,
+      "tag": "0622_dauerbeleg_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 623,
+      "version": "7",
+      "when": 1798232957776,
+      "tag": "0623_dauerbeleg_vorschlag_trigger",
+      "breakpoints": true
     }
   ]
 }

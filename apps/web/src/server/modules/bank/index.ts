@@ -35,6 +35,7 @@ export {
   vorgangVerwerfen as fintsVerwerfen,
 } from "./fints-vorgang.ts";
 export { BankError, KontoWaehlenError } from "./bank-error.ts";
+export { type Abbuchungsreihe, dauerbelegNichtVorschlagen, dauerbelegReihen, dauerbelegReiheZu } from "./abbuchungsreihen.ts";
 export {
   auszugAendern,
   auszugAendernSchema,

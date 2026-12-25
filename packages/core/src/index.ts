@@ -142,6 +142,7 @@ export * from "./recurrence.ts";
 export * from "./recurring.ts";
 export * from "./beleg-vorschlag.ts";
 export * from "./dauerbeleg.ts";
+export * from "./dauerbeleg-erkennen.ts";
 export * from "./dauerbeleg-vorsteuer.ts";
 export * from "./vertraege.ts";
 export * from "./base-rate.ts";

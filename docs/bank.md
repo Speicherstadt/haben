@@ -439,6 +439,22 @@ Belege aus einem [Dauerbeleg](belege.md#dauerbelege) (Miete, Versicherung, Leasi
 
 Haben bucht einen Dauerbeleg nie von selbst, auch nicht bei einem eindeutigen Treffer.
 
+### Regelmäßige Abbuchung: Dauerbeleg vorschlagen
+
+Bucht dieselbe Gegenpartei im gleichen Abstand denselben Betrag ab, etwa ein Abo oder eine Versicherung, steht am Umsatz **Regelmäßige Abbuchung** mit dem Intervall und dem Tag, um den die nächste zu erwarten ist. Alle Vorschläge zusammen stehen unter [Auswertungen › Verträge](auswertungen.md#verträge).
+
+- **Als Dauerbeleg anlegen** öffnet das Formular ausgefüllt mit Lieferant, Betrag, Intervall, nächstem Termin und der Kategorie des letzten zugeordneten Belegs. Umsatzsteuer übernimmt es nur von einem Beleg über genau diesen Betrag. Du lädst den Vertrag oder die Dauerrechnung hoch, prüfst die Angaben und speicherst; vorher legt Haben nichts an und bucht nichts.
+- **Nicht mehr vorschlagen** gilt für die Gegenpartei, auch bei anderem Betrag, und lässt sich nicht zurücknehmen. Einen [Dauerbeleg](belege.md#dauerbelege) kannst du trotzdem selbst anlegen.
+
+Als regelmäßig gelten Abgänge in Euro mit derselben IBAN, ohne IBAN mit demselben Namen: monatlich oder vierteljährlich ab drei Abbuchungen, jährlich ab zwei. Der Tag darf um bis zu vier Tage schwanken, etwa am Monatsende oder über ein Wochenende.
+
+Keinen Vorschlag gibt es, wenn
+
+- schon ein Dauerbeleg mit diesem Betrag und Lieferanten besteht, auch ein pausierter oder beendeter,
+- die nächste Abbuchung ausgeblieben ist, der Vertrag also vermutlich beendet ist,
+- eine der Abbuchungen anders als auf einen Beleg oder eine Kategorie gebucht ist, etwa als Geldtransit, Steuer, Darlehen oder privat,
+- das Konto privat oder ausgeschlossen ist.
+
 ### Überweisungen aus Haben
 
 Jede Überweisung einer [SEPA-Datei aus Haben](belege-bezahlen.md#überweisen-sepa-datei) trägt eine eigene Referenz (`HABEN-…`). Taucht sie in der Referenz oder im Verwendungszweck der Abbuchung wieder auf, schlägt Haben den Beleg mit „Überweisung aus Haben (HABEN-…)“ vor, auch wenn der Betrag nach Skonto nicht mehr stimmt oder die Bank den Verwendungszweck kürzt. Wurde mit Skonto überwiesen, bleibt nach **Zuordnen** der Skontobetrag offen; ihn buchst du mit **Rest … als erhaltenes Skonto** aus.
