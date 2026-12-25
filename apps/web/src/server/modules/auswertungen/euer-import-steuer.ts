@@ -164,8 +164,18 @@ function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: strin
 function vortragen(k: Kontostand, { mitBezug, jahr }: Vortrag, betrag: Cents) {
   const wiederholt = hoechstens(betrag, k.wiederholbar);
   k.wiederholbar -= wiederholt;
-  k.stand += betrag - wiederholt;
   if (jahr !== undefined) k.vorgetragen.push({ jahr, betrag: mitBezug ? betrag : betrag - wiederholt });
+  else if (mitBezug) k.aufgeloest += hoechstens(betrag, ausVorjahren(k, k.stand - wiederholt));
+  k.stand += betrag - wiederholt;
+}
+
+/**
+ * Vorgetragene Steuer aus Vorjahren, die der übrige Stand des Kontos nicht mehr deckt. Eröffnet das Journal sie mit ihrer Forderung neu und
+ * zählt sie dort mit der Zahlung, zählt die Umbuchung sie nicht noch einmal.
+ */
+function ausVorjahren(k: Kontostand, stand: Cents): Cents {
+  const offen = k.vorgetragen.filter((v) => v.jahr < k.jahr).reduce((summe, v) => summe + v.betrag, 0) - k.aufgeloest;
+  return offen - hoechstens(offen, stand);
 }
 
 /** Löst vorgetragene Steuer auf, höchstens den offenen Teil, der bis zum Ende des Jahres bezahlt ist: So ändert eine spätere Zahlung kein früheres Jahr */

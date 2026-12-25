@@ -380,6 +380,24 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
         expect(await jahr(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]] });
       });
 
+      it.each([
+        ["abgeschlossen und", [buchung("abschluss", "2026-12-31", [...satz("9000", a.forderungen, 11_900), ...satz(nichtFaellig, "9000", 1_900)])]],
+        ["ohne Abschluss", []],
+      ])("je Konto vorgetragen, %s in einer Buchung neu eröffnet und erst dann bezahlt: 119,00 €", async (_, abschluss) => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          buchung("vortrag-2026", "2026-01-01", satz(a.forderungen, "9000", 11_900)),
+          buchung("vortrag-steuer", "2026-01-01", satz("9000", nichtFaellig, 1_900)),
+          ...abschluss,
+          { ...vortrag, date: "2027-01-01" },
+          { ...bezahlt, date: "2027-02-02" },
+          buchung("erloes", "2027-02-02", erloes),
+          buchung("steuer", "2027-02-28", steuer),
+        ]);
+        expect(await jahr(2026)).toEqual({ gewinn: 0, ustJeMonat: [] });
+        expect(await jahr(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]] });
+      });
+
       it("in einer Buchung abgeschlossen und neu eröffnet, ohne Zahlungsbezug bezahlt: 119,00 €, der Abgleich meldet es", async () => {
         await reset(kr, mode);
         const { settles: _bezug, ...ohneBezug } = bezahlt;
