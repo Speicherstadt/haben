@@ -6,6 +6,7 @@
 #import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile, plan-tabelle
+#import "flaechen.typ": doppelt-unterstrichen, jede-zweite, kachel, neben-ueberschrift, schrift-auf, streifen
 #import "barrierefreiheit.typ": logo-bild, titel-h1
 #import "raender.typ": satzspiegel, schluss-zusammen
 
@@ -17,17 +18,6 @@
 #let accent = rgb(d.accent)
 // Helle Fläche in der Akzentfarbe, etwa hinter dem Gesamtbetrag
 #let accent-soft = accent.lighten(88%)
-// Schrift auf einer vollen Fläche in der Akzentfarbe: weiß oder schwarz, was sich nach WCAG 2.2 besser liest; dieselbe Regel
-// wie inkOnAccent (packages/core/src/accent.ts)
-#let auf-akzent = {
-  let kanal(anteil) = {
-    let wert = anteil / 100%
-    if wert <= 0.04045 { wert / 12.92 } else { calc.pow((wert + 0.055) / 1.055, 2.4) }
-  }
-  let (r, g, b, ..) = accent.components()
-  let hell = 0.2126 * kanal(r) + 0.7152 * kanal(g) + 0.0722 * kanal(b) + 0.05
-  if 1.05 / hell >= hell / 0.05 { white } else { black }
-}
 #let look = d.at("look", default: (logoHeight: 18, logoWidth: 60, logoLeft: false, foldMarks: true, backgroundPages: "erste"))
 // Optionen des Layouts aus dem Katalog (packages/core/src/layout-katalog.ts), schon aufgelöst; fehlt eine, gilt der erste Wert
 #let optionen = look.at("options", default: (:))
@@ -270,7 +260,7 @@
   column-gutter: 1.6mm,
   row-gutter: 1.6mm,
   innen: 2.5mm,
-  kachel: inhalt => block(width: 100%, fill: accent.lighten(90%), inset: (x: 2.5mm, y: 2.2mm), radius: 1.2mm, inhalt),
+  kachel: kachel(accent, 2.5mm),
 ))
 
 // Weitere Angaben im Fluss vor dem Betreff, zweispaltig; leer ohne
@@ -334,19 +324,8 @@
   v(5mm)
 }
 
-// Betrag groß rechts neben der Überschrift, die Beschriftung klein darüber. Haben beide nebeneinander keinen Platz, etwa bei
-// eigenen Rändern, steht der Betrag rechts darunter
-#let neben-ueberschrift(ueberschrift, betrag, farbe: accent, abstand: 8mm) = layout(platz => {
-  let gross = align(right, stack(spacing: 2.6mm, text(size: 9pt, fill: muted, betrag.label), semibold(text(size: 22pt, fill: farbe, betrag.value))))
-  let passt = measure(ueberschrift).width + abstand + measure(gross).width <= platz.width
-  if passt {
-    grid(columns: (1fr, auto), column-gutter: abstand, align: (left + bottom, right + bottom), ueberschrift, gross)
-  } else {
-    ueberschrift
-    v(3mm)
-    gross
-  }
-})
+// Betrag groß, die Beschriftung klein darüber
+#let betrag-gross(betrag, farbe: accent) = stack(spacing: 2.6mm, text(size: 9pt, fill: muted, betrag.label), semibold(text(size: 22pt, fill: farbe, betrag.value)))
 
 #let einleitung() = {
   let intro = d.at("intro", default: none)
@@ -439,13 +418,6 @@
   v(3mm)
 }
 
-// Je Zeile unter dem Tabellenkopf, ob sie zu jeder zweiten Position gehört. Überschrift, Textzeile und Zwischensumme
-// (gegliedert) stehen in eigenen Zeilen und teilen die Fläche ihrer Position
-#let jede-zweite = d.at("lines", default: ()).enumerate().map(((i, l)) => {
-  let zeilen = 1 + ("heading", "textAfterBlocks", "subtotal").filter(feld => l.at(feld, default: none) != none).len()
-  (calc.odd(i),) * zeilen
-}).flatten()
-
 #let zeilen-grid(zeilen, label-farbe: muted, wert-farbe: ink, row-gutter: 2.2mm) = grid(
   columns: (1fr, auto),
   align: (left, right),
@@ -455,12 +427,6 @@
 
 // Ragt der Kasten um den Gesamtbetrag nicht in den Rand, rücken alle Zeilen der Summen so weit ein
 #let kasten-einzug(stil, innen: 2mm) = if stil == "kasten" { innen - ueberstand(innen) } else { 0mm }
-
-// Betrag doppelt unterstrichen, wie der Abschluss einer Rechnung in der Buchhaltung
-#let doppelt-unterstrichen(betrag, farbe: ink) = context {
-  let breite = measure(betrag).width
-  stack(spacing: 0pt, betrag, v(1.4mm), line(length: breite, stroke: 0.5pt + farbe), v(0.9mm), line(length: breite, stroke: 0.5pt + farbe))
-}
 
 // Summenblock rechts, mindestens 80 mm, sonst so breit wie die längste Zeile. stil: "linie" (Linie über dem Gesamtbetrag),
 // "kasten" (Gesamtbetrag auf einer Fläche, kasten-innen ist ihr Innenabstand) oder "doppellinie"
@@ -492,7 +458,7 @@
         columns: (1fr, auto),
         align: (left + top, right + top),
         semibold(text(size: gesamt-groesse, d.totals.gross.label)),
-        doppelt-unterstrichen(semibold(text(size: gesamt-groesse, d.totals.gross.value)), farbe: farbe),
+        doppelt-unterstrichen(semibold(text(size: gesamt-groesse, d.totals.gross.value)), farbe),
       )
     } else {
       line(length: 100%, stroke: 0.6pt + farbe)
@@ -591,7 +557,7 @@
     pad(x: einzug, zeilen-grid(d.rows))
     v(2.2mm)
     let betrag = semibold(d.total.value)
-    let gesamt = grid(columns: (1fr, auto), align: (left, right), semibold(d.total.label), if summen-stil == "doppellinie" { doppelt-unterstrichen(betrag) } else { betrag })
+    let gesamt = grid(columns: (1fr, auto), align: (left, right), semibold(d.total.label), if summen-stil == "doppellinie" { doppelt-unterstrichen(betrag, ink) } else { betrag })
     if summen-stil == "kasten" {
       block(width: 100%, fill: summen-flaeche, inset: (x: einzug, y: 2.6mm), outset: (x: kasten-innen - einzug), text(fill: kasten-text, gesamt))
     } else {

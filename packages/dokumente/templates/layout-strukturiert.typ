@@ -10,7 +10,7 @@
 #let kopf(body, farbe: ink) = medium(text(size: 7.8pt, fill: farbe, body))
 #let gitter = 0.4pt + rule
 #let flaeche(x, y) = if y == 0 { accent.lighten(90%) } else { none }
-#let streifen(x, y) = if y == 0 { accent } else if jede-zweite.at(y - 1, default: false) { accent.lighten(92%) }
+#let auf-akzent = schrift-auf(accent)
 #let kasten(inhalt) = block(width: 100%, inset: 2.4mm - ueberstand(2.4mm), outset: ueberstand(2.4mm), stroke: gitter, inhalt)
 
 // Option „infoblock“: als Tabelle mit Gitter (Vorgabe) oder im Kasten
@@ -33,10 +33,11 @@
 #titel(groesse: 15pt)
 #einleitung()
 #if mit-streifen {
-  positionen(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: streifen)
+  let hinterlegt = jede-zweite(d.lines)
+  positionen(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: streifen(accent, hinterlegt: y => hinterlegt.at(y - 1, default: false)))
   // Alle Flächen enden an derselben Kante
   summen(stil: "kasten", flaeche: accent, kasten-text: auf-akzent, kasten-innen: 1.6mm)
-  abschluss(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: (x, y) => if y == 0 { accent } else if calc.even(y) { accent.lighten(92%) })
+  abschluss(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: streifen(accent))
 } else {
   positionen(kopf: kopf, stroke: gitter, fill: flaeche, inset: (x: 1.8mm, y: 1.9mm))
   summen(stil: "kasten", flaeche: accent.lighten(90%))

@@ -21,7 +21,7 @@
 // Option „Gesamtbetrag“: unter den Positionen oder dazu groß neben der Überschrift
 #let betrag-oben = option("gesamtbetrag", "unten") == "oben" and d.totals != none
 #let ueberschrift = titel-h1(groesse: 26pt, semibold(d.title))
-#if betrag-oben { neben-ueberschrift(ueberschrift, d.totals.gross, farbe: betont) } else { ueberschrift }
+#if betrag-oben { neben-ueberschrift(ueberschrift, betrag-gross(d.totals.gross, farbe: betont)) } else { ueberschrift }
 #if d.reference != none { v(1mm); text(fill: muted, d.reference) }
 #v(6mm)
 #einleitung()
