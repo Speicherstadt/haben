@@ -1445,7 +1445,7 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .nur-handy { display: none; }
 .transfer-cols { grid-template-columns: 28px 96px minmax(0, 1.3fr) minmax(0, 1fr) 130px; padding-top: 8px; padding-bottom: 8px; }
 .row-check { width: 18px; height: 18px; accent-color: var(--accent); }
-.sepa-file-cols { grid-template-columns: 150px 110px minmax(0, 1fr) 130px auto; padding-top: 8px; padding-bottom: 8px; }
+.sepa-file-cols { grid-template-columns: 150px 110px minmax(0, 1fr) 130px 112px; padding-top: 8px; padding-bottom: 8px; }
 /* Beträge in der Grundschrift mit gleich breiten Ziffern: stehen bündig untereinander, ohne Schreibmaschinenschrift */
 .num { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
 .amount { font-family: var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }

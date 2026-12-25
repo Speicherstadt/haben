@@ -248,10 +248,8 @@ function CandidateRow({ candidate: c, selected, onSelect }: { candidate: Candida
         <Link to="/rechnungen/$id" params={{ id: c.invoiceId }} className="ellipsis">
           {c.customerName || "Rechnung"}
         </Link>
-        <span className="small muted ellipsis">
-          Rechnung {c.number}
-          <span className="nur-handy"> · Einzug {formatDate(c.collectionDate)}</span>
-        </span>
+        <span className="small muted ellipsis">Rechnung {c.number}</span>
+        <span className="small muted nur-handy">Einzug {formatDate(c.collectionDate)}</span>
       </div>
       <div className="small" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         {c.problem ? (
@@ -290,7 +288,7 @@ function DirectDebitFiles({ data }: { data: Data }) {
             <div className="small" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
               {f.accountName}
               <span className="muted" style={{ display: "block" }}>
-                {f.numberOfTransactions} Lastschrift{f.numberOfTransactions === 1 ? "" : "en"}
+                {f.numberOfTransactions} Lastschrift{f.numberOfTransactions === 1 ? "" : "en"} · {f.scheme}
               </span>
             </div>
             <div className="num">{formatEuro(f.controlSum)}</div>

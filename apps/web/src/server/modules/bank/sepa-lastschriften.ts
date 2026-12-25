@@ -322,6 +322,8 @@ export async function listDirectDebitFiles(limit = 50) {
       createdAt: schema.sepaDirectDebits.createdAt,
       accountName: schema.bankAccounts.name,
       collectionDate: sql<string>`(select min(collection_date) from sepa_direct_debit_items i where i.direct_debit_id = ${schema.sepaDirectDebits.id})`,
+      // Eine Datei hat nur ein Verfahren
+      scheme: sql<string>`(select min(scheme) from sepa_direct_debit_items i where i.direct_debit_id = ${schema.sepaDirectDebits.id})`,
     })
     .from(schema.sepaDirectDebits)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.sepaDirectDebits.bankAccountId))

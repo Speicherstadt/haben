@@ -662,7 +662,8 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   await expect(alle).toBeDisabled();
   await expect(form.getByText("0 ausgewählt · 0,00 €")).toBeVisible();
   await form.getByRole("link", { name: "Filter zurücksetzen" }).click();
-  await pickOption(leiste.getByRole("combobox", { name: "Einzugstag" }), /^Einzug \d/);
+  await leiste.getByRole("combobox", { name: "Einzugstag" }).click();
+  await page.getByRole("option", { name: /^Einzug \d/ }).click();
   await expect(page).toHaveURL(/einzug=\d{4}-\d{2}-\d{2}/);
   await alle.click();
   await expect(form.getByText("1 ausgewählt · 297,50 €")).toBeVisible();
