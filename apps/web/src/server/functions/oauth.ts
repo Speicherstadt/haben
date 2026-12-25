@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { checkAuthorizeRequest, decideAuthorization, freshLogin, OAUTH_EXTRA_SCOPES, oauthAvailable } from "../modules/mcp/index.ts";
+import { checkAuthorizeRequest, decideAuthorization, OAUTH_EXTRA_SCOPES, oauthAvailable } from "../modules/mcp/index.ts";
+import { freshLogin } from "../frische-anmeldung.ts";
 import { authMiddleware } from "../middleware.ts";
 
 /** Parameter der Autorisierungsanfrage (RFC 6749 4.1.1, PKCE, RFC 8707), wie sie in der Adresse der Zustimmungsseite stehen */
