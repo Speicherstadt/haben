@@ -556,6 +556,53 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     expect(summe((await dauerzeile())!.betraege)).toBe(12 * 82_050);
   }, 60_000);
 
+  it("gelöschter Entwurf, echte Rechnung vom selben Kontakt mit anders geschriebenem Namen: der Betrag bleibt im Plan", async () => {
+    await reset();
+    uhr.heute = "2026-01-20";
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { id: kontakt } = await contacts.createContact(actor, {
+      ...{ kundennummer: "", name: "Hafen Immobilien", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE", email: "a@b.example" },
+      ...{ ustId: "", iban: "", leitwegId: "", defaultFormat: null },
+    });
+    await sql`update contacts set is_supplier = true where id = ${kontakt}`;
+    await vertrag({ nextDate: "2026-01-10", recurrence: "P1Y", supplierContactId: kontakt });
+    await laufUndBuchen();
+    uhr.heute = "2027-02-01";
+    await lauf.runDueDauerbelege(uhr.heute);
+    const [d] = await sql`select id from documents where status = 'neu'`;
+    await documents.deleteDocument(actor, d!.id as string);
+    const { id } = await documents.uploadDocument(actor, datei("Echte Rechnung"));
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        ...{
+          supplierName: "Hafen Immobilien GmbH",
+          supplierUstId: "",
+          supplierContactId: kontakt,
+          invoiceNumber: "R1",
+          documentDate: "2027-01-12",
+          dueDate: null,
+        },
+        ...{ category: "miete", payment: "privat", note: "", privateShare: 0, reverseCharge: null },
+        amounts: [{ taxRate: 1900, net: 82_050, tax: 15_590 }],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    expect(kurz((await vorschlag()).filter((z) => z.kostenart === "raum"))).toEqual(["raum dauerbeleg Büromiete 82050"]);
+  }, 60_000);
+
+  it("Datum eines angelegten Belegs geändert: er zählt in dessen Monat, wie gebucht", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await vertrag({ nextDate: "2027-01-04" });
+    uhr.heute = "2027-03-10";
+    await lauf.runDueDauerbelege(uhr.heute);
+    await sql`update documents set document_date = '2027-04-01' where document_date = '2027-03-04'`;
+    await laufUndBuchen();
+    expect((await dauerzeile())!.betraege.map((b) => b! / 82_050)).toEqual([1, 1, 0, 2, 1, 1, 1, 1, 1, 1, 1, 1]);
+  }, 60_000);
+
   it("Rhythmus im laufenden Jahr geändert: angelegte Belege und künftige Termine zählen", async () => {
     await reset();
     await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");

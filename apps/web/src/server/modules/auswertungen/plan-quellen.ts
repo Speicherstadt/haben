@@ -15,6 +15,7 @@ import {
   invoiceRecurrenceSchedule,
   kostenartOf,
   leistungsdatum,
+  lieferantGruppen,
   recurrenceParts,
   vorlagenTermine,
   type Cents,
@@ -160,9 +161,14 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
     .from(d)
     .where(isNotNull(d.recurringDocumentId));
   const vonHand = await q
-    .select({ lieferant: d.supplierName, datum: d.documentDate, brutto: d.gross })
+    .select({ kontakt: d.supplierContactId, name: d.supplierName, ustId: d.supplierUstId, datum: d.documentDate, brutto: d.gross })
     .from(d)
     .where(and(isNull(d.recurringDocumentId), between(d.documentDate, jahr.von, jahr.bis)));
+  // Erst die Vorlagen, dann die Belege von Hand
+  const lieferanten = lieferantGruppen([
+    ...vorlagen.map((v) => ({ kontaktId: v.supplierContactId, ustIds: [v.supplierUstId], namen: [v.supplierName] })),
+    ...vonHand.map((b) => ({ kontaktId: b.kontakt, ustIds: [b.ustId], namen: [b.name] })),
+  ]);
   const kleinunternehmer = await kleinunternehmerHistory(q);
   const kostenart = (kategorie: ExpenseCategory) =>
     // Sofort abgeschriebene Hardware steht in der BWA der EÜR bei den Abschreibungen (form43Zeile)
@@ -170,7 +176,7 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
       ? ("abschreibungen" as const)
       : planKostenart(company.kontenrahmen, EXPENSE_CATEGORIES[kategorie][company.kontenrahmen]);
 
-  const quellen = vorlagen.map((v): Quelle => {
+  const quellen = vorlagen.map((v, nr): Quelle => {
     const eigene = belege.filter((b) => b.vorlage === v.id);
     const ab = frueheste([v.startDate, ...eigene.map((b) => b.datum)], v.nextDate);
     const faellig = (termin: string) => (art === "euer" && v.payment === "bank" ? dauerbelegFaellig(termin, v.dueDays) : termin);
@@ -178,7 +184,9 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
       ...v,
       aktiv: v.status === "aktiv",
       angelegt: eigene.map((b) => ({ termin: b.termin!, datum: b.datum ?? b.termin! })),
-      vonHand: vonHand.flatMap((b) => (b.lieferant === v.supplierName && aehnlicherBetrag(b.brutto, dauerbelegSummen(v.amounts).gross) ? [b.datum!] : [])),
+      vonHand: vonHand.flatMap((b, i) =>
+        lieferanten[vorlagen.length + i] === lieferanten[nr] && aehnlicherBetrag(b.brutto, dauerbelegSummen(v.amounts).gross) ? [b.datum!] : [],
+      ),
     };
     const { termine, geltende } = tageImJahr(vorlage, ab, jahr, faellig);
     const aufwand = (termin: string) => {
