@@ -40,8 +40,10 @@ test("Notiz schreiben, über die Schnellsuche finden, ändern und löschen", asy
   // Der Text einer Notiz steht nie in der Adresse
   expect(new URL(page.url()).search).toBe("");
 
-  // Der Treffer nennt die Notiz als Fundstelle und öffnet den Abschnitt
+  // Kontaktliste und Schnellsuche finden den Text; der Treffer nennt die Notiz als Fundstelle und öffnet den Abschnitt
   await gehe(page, "/kontakte");
+  await page.getByRole("searchbox", { name: "Kontakte durchsuchen" }).fill("quittenernte");
+  await expect(page.getByRole("region", { name: "Kontaktliste" }).getByRole("link", { name: /ZZZ Notizen Handel GmbH/ })).toBeVisible();
   await ueberSchnellsuche(page, "quittenernte", /ZZZ Notizen Handel GmbH/);
   await expect(page.getByText("Rahmenvertrag bis Quittenernte")).toBeVisible();
   // Noch einmal derselbe Treffer, inzwischen zugeklappt

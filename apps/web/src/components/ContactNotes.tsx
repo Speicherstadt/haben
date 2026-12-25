@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 import { formatDate, formatDateTime } from "../lib/format.ts";
-import { useAction } from "../lib/use-action.ts";
+import { type Notice, useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { deleteContactNoteFn, type getContactNotes, saveContactNote } from "../server/functions/contact-notes.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
@@ -29,87 +30,140 @@ const herkunft = (note: ContactNoteRow) =>
  * wäre eine Aufgabe. Der Verlauf aus Rechnungen und Belegen kommt als eigener Schritt dazu.
  */
 export function ContactNotes({ contactId, notes }: { contactId: string; notes: ContactNoteRow[] }) {
+  const [offen, setOffen] = useAnkerOffen();
+  const action = useAction();
+  // Scheitert das Löschen, steht der Grund an der Notiz: Oben läge er hinter dem Dialog „Alle n Notizen“
+  const [fehlerAn, setFehlerAn] = useState<string | null>(null);
+  return (
+    <EinklappAbschnitt id={NOTIZEN_ANKER} titel="Notizen und Verlauf" kurz={zusammenfassung(notes)} offen={offen} onOffen={setOffen} ebene={2}>
+      <div className="stack">
+        <p className="small muted" style={{ margin: 0 }}>
+          Was sonst in keinem Feld steht, etwa Absprachen. Notizen stehen auf keinem Beleg, und in Haben sieht sie nur der Inhaber. Frühere Fassungen bleiben
+          gespeichert.
+        </p>
+        {fehlerAn === null && <NoticeBanner notice={action.notice} />}
+        <NeueNotiz contactId={contactId} action={action} onStart={() => setFehlerAn(null)} />
+        {notes.length > 0 && <NotizListe contactId={contactId} notes={notes} action={action} fehlerAn={fehlerAn} setFehlerAn={setFehlerAn} />}
+      </div>
+    </EinklappAbschnitt>
+  );
+}
+
+/**
+ * Zugeklappt, bis ein Treffer der Schnellsuche den Anker anspringt. Zuklappen nimmt den Anker aus der Adresse: Sonst wäre
+ * derselbe Treffer ein zweites Mal kein Wechsel der Adresse, und der Abschnitt bliebe zu.
+ */
+function useAnkerOffen() {
+  const router = useRouter();
+  const [offen, setOffen] = useState(false);
+  const angesprungen = useLocation({ select: (location) => location.hash === NOTIZEN_ANKER });
+  // Erst nach dem Laden im Browser: Der Server kennt den Anker nicht
+  useEffect(() => {
+    if (angesprungen) setOffen(true);
+  }, [angesprungen]);
+  function umschalten(neu: boolean) {
+    setOffen(neu);
+    if (!neu && angesprungen) void router.navigate({ to: ".", search: true, hash: "", replace: true, resetScroll: false });
+  }
+  return [offen, umschalten] as const;
+}
+
+type Action = ReturnType<typeof useAction>;
+
+function NeueNotiz({ contactId, action, onStart }: { contactId: string; action: Action; onStart: () => void }) {
   const router = useRouter();
   const save = useServerFn(saveContactNote);
-  const remove = useServerFn(deleteContactNoteFn);
-  const { busy, notice, setNotice, run } = useAction();
-  const hash = useLocation({ select: (location) => location.hash });
-  const [offen, setOffen] = useState(false);
   const [text, setText] = useState("");
+  // Scheitert das Speichern, kommt der Fokus auf den gesperrten Knopf zurück
+  useFokusNachSperre(action.busy);
+
+  function anlegen(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onStart();
+    void action
+      .run(async () => {
+        await save({ data: { contactId, text } });
+        setText("");
+        // sync: erst die neue Liste, dann gibt busy die Knöpfe frei
+        await router.invalidate({ sync: true });
+        // Das Formular ist wieder leer, der Fokus geht auf die Meldung
+      })
+      .then((ok) => ok && action.setNotice({ tone: "ok", text: "Notiz gespeichert.", fokus: true }));
+  }
+
+  return (
+    // post: Abgeschickt, bevor das JavaScript geladen ist, stünde der Text sonst in der Adresse
+    <form noValidate method="post" onSubmit={nachPruefung(anlegen)} aria-label="Neue Notiz">
+      <VerlassenNachfragen geaendert={text.trim() !== ""} />
+      <fieldset className="fieldset-plain stack" disabled={action.busy}>
+        <Field label="Neue Notiz">
+          {(control) => <textarea {...control} name="text" required rows={3} maxLength={MAX_LENGTH} value={text} onChange={(e) => setText(e.target.value)} />}
+        </Field>
+        <div className="actions">
+          <button type="submit" className="btn btn-primary">
+            Notiz speichern
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
+interface NotizListeProps {
+  contactId: string;
+  notes: ContactNoteRow[];
+  action: Action;
+  fehlerAn: string | null;
+  setFehlerAn: (id: string | null) => void;
+}
+
+function NotizListe({ contactId, notes, action, fehlerAn, setFehlerAn }: NotizListeProps) {
+  const router = useRouter();
+  const remove = useServerFn(deleteContactNoteFn);
   const [aendern, setAendern] = useState<ContactNoteRow | null>(null);
   const [loeschen, setLoeschen] = useState<ContactNoteRow | null>(null);
   // Der Formulardialog verschwindet aus dem Dokument, ohne den Fokus zurückzugeben: zurück auf „Ändern“ (WCAG 2.4.3)
   const ausloeser = useRef<HTMLButtonElement>(null);
-  // Erst nach dem Laden im Browser: Der Server kennt den Anker nicht
-  useEffect(() => {
-    if (hash === NOTIZEN_ANKER) setOffen(true);
-  }, [hash]);
-
-  function anlegen(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void run(async () => {
-      await save({ data: { contactId, text } });
-      setText("");
-      // sync: erst die neue Liste, dann gibt busy die Knöpfe frei
-      await router.invalidate({ sync: true });
-      // Der gesperrte Knopf hat den Fokus verloren, er geht auf die Meldung
-    }).then((ok) => ok && setNotice({ tone: "ok", text: "Notiz gespeichert.", fokus: true }));
-  }
-
-  function entfernen(note: ContactNoteRow) {
-    void run(async () => {
-      await remove({ data: { id: note.id } });
-      await router.invalidate({ sync: true });
-      // Die Zeile mit dem Knopf ist weg, der Fokus geht auf die Meldung
-    }).then((ok) => ok && setNotice({ tone: "ok", text: "Notiz gelöscht.", fokus: true }));
-  }
 
   function aendernZu() {
     setAendern(null);
     requestAnimationFrame(() => ausloeser.current?.focus());
   }
 
+  function entfernen(note: ContactNoteRow) {
+    setFehlerAn(null);
+    void action
+      .run(async () => {
+        await remove({ data: { id: note.id } });
+        await router.invalidate({ sync: true });
+      })
+      .then((ok) => {
+        // Die Zeile mit dem Knopf ist weg, der Fokus geht auf die Meldung
+        if (ok) action.setNotice({ tone: "ok", text: "Notiz gelöscht.", fokus: true });
+        else setFehlerAn(note.id);
+      });
+  }
+
   return (
-    <EinklappAbschnitt id={NOTIZEN_ANKER} titel="Notizen und Verlauf" kurz={zusammenfassung(notes)} offen={offen} onOffen={setOffen} ebene={2}>
-      <div className="stack">
-        <p className="small muted" style={{ margin: 0 }}>
-          Was sonst in keinem Feld steht, etwa Absprachen. Notizen stehen auf keinem Beleg, und die Steuerberatung sieht sie nicht. Frühere Fassungen bleiben im
-          Änderungsprotokoll.
-        </p>
-        <NoticeBanner notice={notice} />
-        <VerlassenNachfragen geaendert={text.trim() !== ""} />
-        <form noValidate className="stack" onSubmit={nachPruefung(anlegen)} aria-label="Neue Notiz">
-          <Field label="Neue Notiz">
-            {(control) => <textarea {...control} name="text" required rows={3} maxLength={MAX_LENGTH} value={text} onChange={(e) => setText(e.target.value)} />}
-          </Field>
-          <div className="actions">
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              Notiz speichern
-            </button>
-          </div>
-        </form>
-        {notes.length > 0 && (
-          <div>
-            <TrimmedList
-              items={notes}
-              noun="Notizen"
-              title="Notizen"
-              renderItem={(note) => (
-                <NotizZeile
-                  key={note.id}
-                  note={note}
-                  busy={busy}
-                  onAendern={(knopf) => {
-                    ausloeser.current = knopf;
-                    setAendern(note);
-                  }}
-                  onLoeschen={() => setLoeschen(note)}
-                />
-              )}
-            />
-          </div>
+    <div>
+      <TrimmedList
+        items={notes}
+        noun="Notizen"
+        title="Notizen"
+        renderItem={(note) => (
+          <NotizZeile
+            key={note.id}
+            note={note}
+            busy={action.busy}
+            fehler={fehlerAn === note.id ? action.notice : null}
+            onAendern={(knopf) => {
+              ausloeser.current = knopf;
+              setAendern(note);
+            }}
+            onLoeschen={() => setLoeschen(note)}
+          />
         )}
-      </div>
+      />
       <FormDialog open={aendern !== null} title="Notiz ändern" onClose={aendernZu}>
         {aendern && <NotizFormular key={aendern.id} contactId={contactId} note={aendern} onClose={aendernZu} />}
       </FormDialog>
@@ -123,7 +177,7 @@ export function ContactNotes({ contactId, notes }: { contactId: string; notes: C
       >
         <p>{loeschen && `Die Notiz vom ${formatDateTime(loeschen.createdAt)} verschwindet vom Kontakt. Ihr letzter Stand bleibt im Änderungsprotokoll.`}</p>
       </ConfirmDialog>
-    </EinklappAbschnitt>
+    </div>
   );
 }
 
@@ -132,18 +186,16 @@ function zusammenfassung(notes: ContactNoteRow[]): string {
   return `${notes.length === 1 ? "1 Notiz" : `${notes.length} Notizen`}, zuletzt ${formatDate(notes[0].createdAt)}`;
 }
 
-/** Eine Notiz: Zeit und Autor, darunter der Text mit seinen Umbrüchen */
-function NotizZeile({
-  note,
-  busy,
-  onAendern,
-  onLoeschen,
-}: {
+interface NotizZeileProps {
   note: ContactNoteRow;
   busy: boolean;
+  fehler: Notice;
   onAendern: (knopf: HTMLButtonElement) => void;
   onLoeschen: () => void;
-}) {
+}
+
+/** Eine Notiz: Zeit und Autor, darunter der Text mit seinen Umbrüchen */
+function NotizZeile({ note, busy, fehler, onAendern, onLoeschen }: NotizZeileProps) {
   const wann = formatDateTime(note.createdAt);
   return (
     <div className="history-row stack" style={{ alignItems: "stretch", gap: 4 }}>
@@ -152,6 +204,7 @@ function NotizZeile({
         {note.updatedAt && ` · geändert ${formatDateTime(note.updatedAt)}${note.updatedByName ? ` von ${note.updatedByName}` : ""}`}
       </span>
       <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note.text}</p>
+      <NoticeBanner notice={fehler} />
       <div className="actions" style={{ marginTop: 4 }}>
         <button
           type="button"
@@ -176,6 +229,7 @@ function NotizFormular({ contactId, note, onClose }: { contactId: string; note: 
   const save = useServerFn(saveContactNote);
   const { busy, notice, run } = useAction();
   const [text, setText] = useState(note.text);
+  useFokusNachSperre(busy);
   function speichern(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(async () => {
@@ -186,9 +240,11 @@ function NotizFormular({ contactId, note, onClose }: { contactId: string; note: 
   return (
     <form noValidate className="stack" onSubmit={nachPruefung(speichern)}>
       <NoticeBanner notice={notice} />
-      <Field label="Notiz">
-        {(control) => <textarea {...control} name="text" required rows={8} maxLength={MAX_LENGTH} value={text} onChange={(e) => setText(e.target.value)} />}
-      </Field>
+      <fieldset className="fieldset-plain" disabled={busy}>
+        <Field label="Notiz">
+          {(control) => <textarea {...control} name="text" required rows={8} maxLength={MAX_LENGTH} value={text} onChange={(e) => setText(e.target.value)} />}
+        </Field>
+      </fieldset>
       <div className="actions">
         <button type="button" className="btn" disabled={busy} onClick={onClose}>
           Abbrechen

@@ -117,7 +117,9 @@ describe.skipIf(!testDatabaseUrl)("Notizen am Kontakt (Postgres, #2378)", () => 
     const { hits } = await suche.searchContacts("ruckfrage");
     expect(hits).toHaveLength(1);
     expect(hits[0]).toMatchObject({ name: "Nordwerk Software GmbH", fundstelle: "Notiz: Zweite Rückfrage im Herbst" });
-    expect((await contacts.listContacts(false, undefined, "Rückfrage")).map((c) => c.name)).toEqual(["Nordwerk Software GmbH"]);
+    expect((await contacts.listContacts(false, undefined, "Rückfrage", [], true)).map((c) => c.name)).toEqual(["Nordwerk Software GmbH"]);
+    // Nur die Kontaktliste verlangt das, andere Aufrufer suchen nicht in Notizen
+    expect(await contacts.listContacts(false, undefined, "Rückfrage")).toEqual([]);
     // Ein Betrag und zwei Zeichen suchen nicht in Texten, wie bei der Notiz am Beleg
     await notes.createContactNote(lena, rheinpixel, "Pauschale 89,90 € vereinbart");
     expect((await suche.searchContacts("89,90 €")).hits).toEqual([]);

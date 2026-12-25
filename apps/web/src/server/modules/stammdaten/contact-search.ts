@@ -37,7 +37,7 @@ export function contactsPart(query: string | { id: string }, limit = 5) {
       db
         .select(fields)
         .from(contacts)
-        .where(and(isNull(contacts.archivedAt), typeof query === "string" ? contactSearchFilter(query) : eq(contacts.id, query.id)))
+        .where(and(isNull(contacts.archivedAt), typeof query === "string" ? contactSearchFilter(query, { mitNotizen: true }) : eq(contacts.id, query.id)))
         .orderBy(
           ...(typeof query === "string" ? [sql`least(${numberRank(contacts.kundennummer, query)}, ${numberRank(contacts.lieferantennummer, query)})`] : []),
           // Wer nur über eine Notiz passt, steht hinten und verdrängt keinen Kontakt, der selbst so heißt
@@ -104,10 +104,11 @@ function feldsuche(query: string) {
  * PLZ dazu. Die Ansprechpartner als eigene Abfrage von Ids (`inEinerVon`), damit die Felder des Kontakts ihre
  * Trigramm-Indizes behalten (#1051). Textfelder vergleichen in der Vergleichsform ohne Punkt, Bindestrich und
  * Leerzeichen („ABC“ findet „A.B.C.“, #3447); Datum, Betrag, Debitor-/Kreditornummer und IBAN-Ende bleiben wörtlich.
- * Notizen (#2378) sucht sie wie andere lange Texte erst ab drei Zeichen (`volltextMuster`).
+ * Notizen (#2378) nur mit mitNotizen, wie andere lange Texte erst ab drei Zeichen (`volltextMuster`): Schnellsuche und
+ * Kontaktliste suchen darin, der KI-Assistent nicht.
  */
-export function contactSearchFilter(query: string, listFields = false) {
-  const muster = volltextMuster(query);
+export function contactSearchFilter(query: string, { listFields = false, mitNotizen = false }: { listFields?: boolean; mitNotizen?: boolean } = {}) {
+  const muster = mitNotizen ? volltextMuster(query) : null;
   const notes = schema.contactNotes;
   return inEinerVon(schema.contacts.id, [
     ...contactFieldIds(query, listFields),

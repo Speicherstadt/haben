@@ -85,9 +85,10 @@ Auf der Detailseite eines Kontakts steht die Karte **Ansprechpartner**: eine ode
 Unter den Karten eines Kontakts steht eingeklappt der Abschnitt **Notizen und Verlauf**, in der Überschrift die Zahl der Notizen und der Tag der neuesten. Hier hältst du fest, was in kein Feld passt, etwa eine Absprache am Telefon.
 
 - **Schreiben:** Text eintragen und **Notiz speichern**. Haben merkt sich Zeit und Autor; die neueste Notiz steht oben. Höchstens 10.000 Zeichen je Notiz.
-- **Ändern und Löschen:** Eine geänderte Notiz nennt, wann und von wem. Löschen fragt nach. Frühere Fassungen und gelöschte Notizen bleiben im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) stehen, deshalb gehört nichts hinein, was du später ganz entfernen können musst.
+- **Ändern und Löschen:** Eine geänderte Notiz nennt, wann und von wem. Löschen fragt nach. Frühere Fassungen und gelöschte Notizen bleiben im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) in der Datenbank, Haben zeigt sie nicht an. Schreib deshalb nichts hinein, was du später ganz entfernen können musst.
 - **Suchen:** Die [Schnellsuche](suche.md) und die Kontaktliste finden einen Kontakt ab drei Zeichen auch über den Text seiner Notizen. Der Treffer der Schnellsuche nennt die Stelle und öffnet den Abschnitt.
-- **Wer sie sieht:** nur der Inhaber. Die [Steuerberatung](steuerberatung.md) sieht Notizen weder in Haben noch in der Schnellsuche; im Änderungsprotokoll des [Jahresarchivs](exporte.md#jahresexport) steht, dass sich eine Notiz geändert hat, nicht ihr Text. Notizen stehen auf keinem Beleg.
+- **Wer sie sieht:** in Haben nur der Inhaber, nicht die [Steuerberatung](steuerberatung.md). Im Änderungsprotokoll des [Jahresarchivs](exporte.md#jahresexport) steht, dass sich eine Notiz geändert hat, nicht ihr Text. Notizen stehen auf keinem Beleg.
+- **Ausnahme sevDesk:** Der Verlauf aus sevDesk liegt im Wortlaut im Jahresarchiv (`sevdesk/verlauf.csv`, `sevdesk/kontaktnotizen.txt`, `protokoll/audit.csv`), also auch die Notizen von dort. Das Archiv kann die Steuerberatung herunterladen.
 - **Umzug:** Aus [sevDesk](sevdesk.md#tags-kontaktfelder-und-verlauf) kommen die Notizen der Kontakte mit. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit ihrer Zeit mit, als Autor steht dort, wer sie übernommen hat.
 - **Nicht dabei:** eine Erinnerung zu einem Datum, die REST-API und der KI-Assistent.
 
