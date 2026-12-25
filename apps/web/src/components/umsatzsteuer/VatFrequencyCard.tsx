@@ -31,7 +31,7 @@ function ohneVorschlag(overview: FrequencyOverviewData): string {
   const ohneVorjahr = `Ohne Buchungen im Vorjahr kein Vorschlag; maßgeblich ist die Steuer ${year - 1}`;
   if (taetigkeitAb !== null && taetigkeitAb > year) return `Kein Vorschlag: Die Tätigkeit beginnt erst ${taetigkeitAb}.`;
   if (overview.kleinunternehmer && monatlichBeiGruendung(overview)) {
-    const grund = taetigkeitAb === year ? `Kein Vorschlag: Im Gründungsjahr ${year} fehlt die Steuer des Vorjahres.` : `${ohneVorjahr}.`;
+    const grund = taetigkeitAb === year ? `Kein Vorschlag: Vor dem Gründungsjahr ${year} gab es keine Tätigkeit, deren Steuer zählt.` : `${ohneVorjahr}.`;
     return `${grund} ${KLEINUNTERNEHMER_OHNE_SATZ_4}`;
   }
   if (taetigkeitAb === year) return `Kein Vorschlag: Im Gründungsjahr ${year} zählt die voraussichtliche Steuer ${year}.`;
@@ -67,8 +67,9 @@ function Vorschlag({ overview }: { overview: FrequencyOverviewData }) {
       )}
       {!overview.kleinunternehmer && monatlichBeiGruendung(overview) && (
         <p className="small muted" style={{ margin: 0 }}>
-          Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, gilt nicht allein wegen der Gründung monatlich; es zählt die Steuer des Vorjahres (§ 4 Nr. 8 ff.
-          UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Haben erkennt das nicht: mit Steuerberatung abstimmen.
+          Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, musst du nicht allein wegen der Gründung monatlich abgeben
+          {overview.taetigkeitAb === overview.year ? "" : "; es zählt die Steuer des Vorjahres"} (§ 4 Nr. 8 ff. UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Der
+          Vorschlag berücksichtigt das nicht: mit Steuerberatung abstimmen.
         </p>
       )}
     </>

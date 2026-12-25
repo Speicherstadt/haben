@@ -69,6 +69,21 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     );
   }
 
+  /**
+   * Kleinunternehmer ab September 2026, bei `ende` bis zu diesem Tag. Über die Firmendaten nähme der Verlauf nur Tage bis heute
+   * an, und der Test hinge an der Uhr; deshalb ohne Trigger.
+   */
+  async function kleinunternehmerBis(ende: string | null) {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into kleinunternehmer_changes (id, effective_date, kleinunternehmer, explicit_date, source)
+        values (1, '2026-09-01', true, false, 'setting')`;
+      if (ende)
+        await tx`insert into kleinunternehmer_changes (id, effective_date, kleinunternehmer, explicit_date, source)
+          values (2, ${ende}, false, true, 'setting')`;
+    });
+  }
+
   /** Eröffnungsbuchung einer GmbH von Hand, wie unter „Buchung erfassen“ */
   function eroeffnen(kontenrahmen: Kontenrahmen, date: string) {
     const { bank, saldenvortrag } = KONTEN[kontenrahmen];
@@ -172,7 +187,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     "Kleinunternehmer laut Firmendaten, Gründung 2026: 2027 Befreiung möglich statt monatlich, 2026 kein Vorschlag (#4038; %s, %s)",
     async (kontenrahmen, versteuerung) => {
       await firma(kontenrahmen, versteuerung);
-      await sql`update company set kleinunternehmer = true`;
+      await kleinunternehmerBis(null);
       await erloesKleinunternehmer(kontenrahmen, "2026-09-10");
       expect(await zeitraum.frequencyOverview(2027, null)).toMatchObject({
         kleinunternehmer: true,
@@ -184,16 +199,15 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     30_000,
   );
 
-  it("Kleinunternehmer nur im Gründungsjahr: Im Folgejahr zählt der Stand dieses Jahres, also monatlich (#4038; SKR03, Soll)", async () => {
-    await firma("SKR03", "soll");
-    // Der Verlauf nimmt über die Firmendaten nur Tage bis heute an, den Wechsel zum Jahr 2027 legen wir deshalb ohne Trigger an
-    await sql.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`insert into kleinunternehmer_changes (id, effective_date, kleinunternehmer, explicit_date, source)
-        values (1, '2026-09-01', true, false, 'setting'), (2, '2027-01-01', false, true, 'setting')`;
-    });
-    await erloesKleinunternehmer("SKR03", "2026-09-10");
-    expect(await zeitraum.frequencyOverview(2026, null)).toMatchObject({ kleinunternehmer: true });
-    expect(await zeitraum.frequencyOverview(2027, null)).toMatchObject({ kleinunternehmer: false, suggestion: { frequency: "monatlich" } });
-  }, 30_000);
+  it.each(["2027-01-01", "2027-07-01"])(
+    "Kleinunternehmer ab der Gründung 2026, regelbesteuert ab %s: 2027 zählt der Stand am Jahresende, also monatlich (#4038; SKR03, Soll)",
+    async (ende) => {
+      await firma("SKR03", "soll");
+      await kleinunternehmerBis(ende);
+      await erloesKleinunternehmer("SKR03", "2026-09-10");
+      expect(await zeitraum.frequencyOverview(2026, null)).toMatchObject({ kleinunternehmer: true });
+      expect(await zeitraum.frequencyOverview(2027, null)).toMatchObject({ kleinunternehmer: false, suggestion: { frequency: "monatlich" } });
+    },
+    30_000,
+  );
 });

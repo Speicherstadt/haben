@@ -66,12 +66,12 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
   });
 
   // Kleinunternehmer (#4038): Satz 4 gilt nicht (Abschn. 18.7 Abs. 1 Satz 4 UStAE), 2021 bis 2026 bleibt es bei Satz 6
-  const nichtMonatlich = "Für Kleinunternehmer gilt nicht allein wegen der Gründung monatlich (Abschn. 18.7 Abs. 1 Satz 4 UStAE).";
+  const nichtMonatlich = "Als Kleinunternehmer musst du nicht allein wegen der Gründung monatlich abgeben (Abschn. 18.7 Abs. 1 Satz 4 UStAE).";
   const befreit =
     "Vorschlag: keine Voranmeldung (befreit). Steuer 2026: 0 €, höchstens 2.000 €: Das Finanzamt kann dich von der Voranmeldung befreien (§ 18 Abs. 2 Satz 3 UStG); sonst vierteljährlich.";
   it.each([
     [2027, 2026, 0, `${befreit} ${nichtMonatlich}`],
-    [2027, 2027, null, `Kein Vorschlag: Im Gründungsjahr 2027 fehlt die Steuer des Vorjahres. ${nichtMonatlich}`],
+    [2027, 2027, null, `Kein Vorschlag: Vor dem Gründungsjahr 2027 gab es keine Tätigkeit, deren Steuer zählt. ${nichtMonatlich}`],
     [2027, 2026, null, `${ohneVorjahr} 2026. ${nichtMonatlich}`],
     [2027, null, null, `${ohneVorjahr} 2026. ${nichtMonatlich}`],
     [2027, 2015, null, `${ohneVorjahr} 2026.`],
@@ -101,8 +101,9 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
     [2026, null, null, false],
   ])("nur steuerfreie Umsätze (#4038), Jahr %s, Tätigkeit ab %s, Steuer des Vorjahres %s: Hinweis %s", (year, taetigkeitAb, previousYearTax, da) => {
     const suggestion = suggestFrequency({ year, previousYearTax, firstActivity: taetigkeitAb === null ? null : `${taetigkeitAb}-02` });
-    const hinweis =
-      ">Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, gilt nicht allein wegen der Gründung monatlich; es zählt die Steuer des Vorjahres (§ 4 Nr. 8 ff. UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Haben erkennt das nicht: mit Steuerberatung abstimmen.</p>";
+    // Im Gründungsjahr gibt es keine Steuer des Vorjahres
+    const zaehlt = taetigkeitAb === year ? "" : "; es zählt die Steuer des Vorjahres";
+    const hinweis = `>Hast du nur steuerfreie Umsätze ohne Vorsteuerabzug, musst du nicht allein wegen der Gründung monatlich abgeben${zaehlt} (§ 4 Nr. 8 ff. UStG, Abschn. 18.7 Abs. 1 Satz 4 UStAE). Der Vorschlag berücksichtigt das nicht: mit Steuerberatung abstimmen.</p>`;
     expect(karte({ year, taetigkeitAb, previousYearTax, suggestion }).includes(hinweis)).toBe(da);
   });
 

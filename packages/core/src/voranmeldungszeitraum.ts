@@ -238,7 +238,8 @@ export const neugruendungMonatlich = (year: number, startYear: number): boolean 
   !neugruendungNachSteuer(year) && (startYear === year || startYear === year - 1);
 
 /** Warum ein Kleinunternehmer kein Neugründungsfall nach § 18 Abs. 2 Satz 4 UStG ist: Es ist keine Umsatzsteuer festzusetzen (#4038) */
-export const KLEINUNTERNEHMER_OHNE_SATZ_4 = "Für Kleinunternehmer gilt nicht allein wegen der Gründung monatlich (Abschn. 18.7 Abs. 1 Satz 4 UStAE).";
+export const KLEINUNTERNEHMER_OHNE_SATZ_4 =
+  "Als Kleinunternehmer musst du nicht allein wegen der Gründung monatlich abgeben (Abschn. 18.7 Abs. 1 Satz 4 UStAE).";
 
 /**
  * Vorschlag für den Voranmeldungszeitraum eines Jahres nach § 18 Abs. 2 UStG in der geltenden Fassung. Wer die Tätigkeit im
