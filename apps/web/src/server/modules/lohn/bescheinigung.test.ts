@@ -238,7 +238,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
 
   it("Dateiname des Ausdrucks: Entwurf ohne Betrieb, übermittelt mit dem Namen aus der Übermittlung (#2535)", async () => {
     await firma("SKR04", "ist");
-    await sql`update company set name = ${'Müller · "Bau"\r\n& Söhne; GmbH & Co. KG.'}`;
+    await sql`update company set name = ${'Müller · "Bau"\r\n& Söhne; ../GmbH & Co. KG.'}`;
     const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: "„Erika“", nachname: "Groß (jun.)" });
     const zweiter = await lohn.saveEmployee(actor, null, ZWEITER_GGF);
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
@@ -255,7 +255,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
 
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
     const vorher = await ausdruck();
-    expect(vorher.filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Groß-jun-Müller-Bau-&-Söhne;-GmbH-&-Co.-KG.pdf");
+    expect(vorher.filename).toBe("Lohnsteuerbescheinigung-2026-Erika-Groß-jun-Müller-Bau-&-Söhne;-..-GmbH-&-Co.-KG.pdf");
 
     // Nach einer Umfirmierung bleiben Dateiname und Ausdruck beim Namen, mit dem übermittelt wurde, auch nach dem Storno
     await sql`update company set name = 'Neue Firma GmbH'`;
@@ -269,6 +269,20 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
     await sql`update company set name = ${"ü".repeat(200)}`;
     await lohn.vermerkeLstb(actor, { employeeId: zweiter, year: 2026, art: "neu", datum: heute, transferTicket: "et3" }, heute);
     expect((await ausdruck(zweiter)).filename).toBe(`Lohnsteuerbescheinigung-2026-Max-Beispiel-${"ü".repeat(77)}.pdf`);
+  }, 120_000);
+
+  it("Dateiname mit ungewöhnlichem Namen des Mitarbeiters: im Entwurf und übermittelt sauber, übermittelt höchstens 200 Byte (#2535)", async () => {
+    await firma("SKR03", "ist");
+    const boese = { ...GGF, vorname: 'Max"; filename="../x.exe', nachname: "Muster\r\nSet-Cookie: a=1" };
+    const id = await lohn.saveEmployee(actor, null, boese);
+    for (const m of [1, 2, 3]) await abrechnen(2026, m);
+    const dateiname = async () => (await lohn.lstbAusdruck(id, 2026, heute))!.filename;
+    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2026-Max-filename-x-exe-Muster-Set-Cookie-a-1-Entwurf.pdf");
+    await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
+    expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2026-Max-filename-x-exe-Muster-Set-Cookie-a-1-Nordlicht-Software-GmbH.pdf");
+    // Füllt der Name die 200 Byte, fällt der Betrieb weg: 200 − 29 − „.pdf“ = 83 Umlaute
+    await lohn.saveEmployee(actor, id, { ...boese, vorname: "ü".repeat(100), nachname: "ü".repeat(100) });
+    expect(await dateiname()).toBe(`Lohnsteuerbescheinigung-2026-${"ü".repeat(83)}.pdf`);
   }, 120_000);
 
   it("ohne Finanzamt in den Firmendaten kein Vermerk; nicht unterstützte Fälle ohne Werte vermerkbar", async () => {

@@ -160,6 +160,21 @@ describe.skipIf(!testDatabaseUrl)("Steuerbescheinigungen (Postgres)", () => {
     expect((await s.loadSteuerbescheinigungPdf(id, 1, today))!.filename).toBe("Steuerbescheinigung-2026-03-02-Max-Muster-Nordlicht-GmbH.pdf");
   }, 30_000);
 
+  it.each([
+    ["Header und Pfad", 'Max"; filename="../x.exe\r\nSet-Cookie: a=1', "Max-filename-x-exe-Set-Cookie-a-1-Nordlicht-GmbH"],
+    // Füllt der Name die 200 Byte, fällt der Betrieb weg: 200 − 31 − „.pdf“ = 82 Umlaute
+    ["sehr langer Name", "ü".repeat(100), "ü".repeat(82)],
+  ])(
+    "Dateiname mit ungewöhnlichem Namen des Gesellschafters (#2535): %s",
+    async (_, name, ende) => {
+      await setup("SKR04", "ist", { bank: "1800", kapital: "2900", vortrag: "2970" });
+      await kst.saveKapgErklaerungAngaben(actor, 2026, { anteilseigner: [{ ...erika, name, anteil: 10_000 }] });
+      const id = await a.createAusschuettung(actor, { geschaeftsjahr: 2025, beschluss: "2026-03-01", brutto: 100_000 }, today);
+      expect((await s.loadSteuerbescheinigungPdf(id, 0, today))!.filename).toBe(`Steuerbescheinigung-2026-03-02-${ende}.pdf`);
+    },
+    30_000,
+  );
+
   it("zwei Gesellschafter mit gleichem Namen: jeder mit seinen eigenen Angaben", async () => {
     await setup("SKR04", "soll", { bank: "1800", kapital: "2900", vortrag: "2970" });
     // Vater und Sohn heißen gleich; nur der Vater hat eine IdNr. eingetragen

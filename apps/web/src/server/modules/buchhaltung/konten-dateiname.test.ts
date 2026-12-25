@@ -74,6 +74,22 @@ describe.skipIf(!testDatabaseUrl)("Dateinamen von Saldenliste und Kontenblatt (P
     expect(dateiname(await abruf("?konto=1200"))).toBe(`Kontenblatt-1200-2026${ende}.csv`);
   });
 
+  it.each([
+    "konto=1200%0d%0aSet-Cookie:%20a=1",
+    "konto=1200%22%3B%20filename%3Dx.exe",
+    "konto=..%2F..",
+    // Ziffern, aber nicht 0 bis 9
+    "konto=%EF%BC%91%EF%BC%92%EF%BC%90%EF%BC%90",
+    "konto=1200&von=2026-01-01%0d%0a&bis=2026-01-31",
+    "konto=1200&von=2025-12-31&bis=2026-01-31",
+    "von=2026-01-01&bis=2026-01-31",
+    "zeitraum=q1%0d%0aSet-Cookie:%20a=1",
+  ])("eine Adresse mit %s gibt es nicht: 404 ohne Dateinamen", async (abfrage) => {
+    const antwort = await abruf(`?${abfrage}`);
+    expect(antwort.status).toBe(404);
+    expect(antwort.headers.get("content-disposition")).toBeNull();
+  });
+
   it("kürzt einen sehr langen Betrieb, Konto und Zeitraum bleiben ganz", async () => {
     await sql`update company set name = ${"ü".repeat(200)} where id = 1`;
     const name = dateiname(await abruf("?von=2026-01-15&bis=2026-02-10&konto=12001234"));
