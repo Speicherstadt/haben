@@ -162,6 +162,25 @@ describe("Bekannte Beträge im Plan", () => {
     ]);
   });
 
+  it("beendeter Stellplatz, daneben laufende Miete von Hand beim selben Partner: die Miete bleibt ganz", () => {
+    const miethand = jedenMonat(82_000, "Hafen");
+    const platz = jedenMonat(80_000, "Hafen", { quelle: "miete" }, MONATE.slice(9));
+    const zeilen = kurz([...miethand, ...platz], [miete({ posten: [], ende: "Dauerbeleg beendet" })]);
+    expect(zeilen.filter((z) => z[2] === null)).toEqual([["vorjahr", "", null, 12 * 82_000]]);
+  });
+
+  it("Reihenfolge: beendete und laufende Vorlage desselben Partners in beiden Reihenfolgen gleich", () => {
+    const posten = [
+      ...jedenMonat(82_050, "Hafen", {}, MONATE.slice(0, 4)),
+      ...jedenMonat(82_050, "Hafen", { quelle: "alt" }, MONATE.slice(4, 8)),
+      ...jedenMonat(82_050, "Hafen", { quelle: "miete" }, MONATE.slice(8)),
+    ];
+    const alt = miete({ id: "alt", bezeichnung: "Alt", posten: [], ende: "Dauerbeleg beendet" });
+    const zaehlend = (q: PlanQuelle[]) => kurz(posten, q).filter((z) => z[2] === null);
+    expect(zaehlend([alt, miete()])).toEqual([["dauerbeleg", "Büromiete", null, 984_600]]);
+    expect(zaehlend([miete(), alt])).toEqual([["dauerbeleg", "Büromiete", null, 984_600]]);
+  });
+
   it("Quelle ohne Planbetrag und ohne Ende: Es bleibt beim Vorjahr", () => {
     expect(kurz(jedenMonat(80_000, "Hafen", { quelle: "miete" }), [miete({ posten: [] })])).toEqual([["vorjahr", "", null, 960_000]]);
   });

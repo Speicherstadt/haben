@@ -49,13 +49,13 @@ export const jeSchluessel = <T, K>(werte: readonly T[], schluessel: (wert: T) =>
 const summe = (posten: readonly { betrag: Cents }[]) => posten.reduce((s, p) => s + p.betrag, 0);
 
 /** Ein älterer Beleg gilt als derselbe Vertrag, wenn er höchstens ein Viertel vom heutigen Betrag abweicht */
-const aehnlich = (betrag: Cents, heutiger: Cents) => Math.abs(betrag - heutiger) * 4 <= Math.abs(heutiger);
+export const aehnlicherBetrag = (betrag: Cents, heutiger: Cents) => Math.abs(betrag - heutiger) * 4 <= Math.abs(heutiger);
 
 /**
  * Ältere Belege von vor dem Anlegen der Vorlage: derselbe Partner, dieselbe Kostenart, ein ähnlicher Betrag, in den Monaten
  * ab ihrem ersten Termin und höchstens so viele wie Termine ohne verknüpften Beleg, die ähnlichsten zuerst. Ein stornierter
  * Beleg belegt keinen Termin: Sein Ersatz ist oft von Hand angelegt. Bei einer beendeten Vorlage zählen nur Belege vor dem
- * ersten verknüpften; was danach von Hand kommt, läuft ohne sie weiter.
+ * ersten verknüpften, und keine, wenn danach weitere von Hand kommen: Dann läuft daneben oder statt ihrer ein Vertrag weiter.
  */
 function ohneVerknuepfung(frei: readonly PlanIst[], verknuepft: readonly PlanIst[], quelle: PlanQuelle, monat: (datum: string) => number): PlanIst[] {
   if (quelle.partner === null || quelle.termine.length === 0) return [];
@@ -69,12 +69,14 @@ function ohneVerknuepfung(frei: readonly PlanIst[], verknuepft: readonly PlanIst
   const muster = beendet ? gueltige.flat() : quelle.posten;
   const zahlTermine = beendet ? gueltige.length : new Set(quelle.posten.map((p) => p.datum)).size;
   const ersterVerknuepfter = gueltige.flatMap((teil) => teil.map((p) => p.datum)).sort()[0] ?? "";
-  const passt = (p: PlanIst) => imVertrag(p) && (!beendet || p.datum < ersterVerknuepfter);
   return [...jeSchluessel<PlanIst | PlanQuellePosten, PlanKostenart>(muster, (p) => p.kostenart)].flatMap(([kostenart, posten]) => {
     const heutiger = summe(posten) / zahlTermine;
     const abstand = (teil: readonly PlanIst[]) => Math.abs(summe(teil) - heutiger);
-    return vorgaenge(frei.filter((p) => p.kostenart === kostenart && p.partner?.schluessel === quelle.partner && passt(p)))
-      .filter((teil) => aehnlich(summe(teil), heutiger))
+    const passende = vorgaenge(frei.filter((p) => p.kostenart === kostenart && p.partner?.schluessel === quelle.partner && imVertrag(p))).filter((teil) =>
+      aehnlicherBetrag(summe(teil), heutiger),
+    );
+    if (beendet && passende.flat().some((p) => p.datum >= ersterVerknuepfter)) return [];
+    return passende
       .sort((a, b) => abstand(a) - abstand(b))
       .slice(0, offen)
       .flat();
