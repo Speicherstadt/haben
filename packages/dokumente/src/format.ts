@@ -123,13 +123,12 @@ const REFERENCE_KEYS = [
 
 /**
  * Nur die gesetzten Referenzen, getrimmt und ohne Steuerzeichen; Leerzeichen allein zählen als keine. Steuerzeichen (etwa
- * aus einer kopierten Bestellnummer) verbietet XML 1.0 (Production [2] Char), und keine Schrift kann sie im PDF/A setzen.
+ * aus einer kopierten Bestellnummer) kann keine Schrift im PDF/A setzen, und die meisten verbietet XML 1.0 (Production [2] Char).
  */
 export function presentReferences(references: OrderReferences | undefined): OrderReferences {
   const present: OrderReferences = {};
   for (const key of [...REFERENCE_KEYS, "invoicedObjectScheme"] as const) {
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sind hier gesucht
-    const value = references?.[key]?.replace(/[\u0000-\u001F\u007F]/g, "").trim();
+    const value = references?.[key]?.replace(/\p{Cc}/gu, "").trim();
     if (value) present[key] = value;
   }
   return present;

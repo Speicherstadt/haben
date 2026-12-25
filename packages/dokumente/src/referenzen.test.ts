@@ -185,6 +185,15 @@ describe("Referenzen im PDF", () => {
     expect(data.meta.map((m) => m.label)).not.toContain("Unser Auftrag");
   });
 
+  it("setzt das PDF auch mit einer Vertragsnummer, die ein Steuerzeichen über U+007F enthält (#688)", async () => {
+    const references: OrderReferences = { contract: "RV\u00967", project: "\u0085" };
+    expect(pdfData({ ...sampleDocument(), references }).meta).toContainEqual({ label: "Vertrag", value: "RV7", group: "referenz" });
+    const { xml, pdf } = await buildEInvoice({ ...sampleDocument({ format: "zugferd" }), references });
+    expect(pdf.length).toBeGreaterThan(0);
+    expect(xml).toContain("<ram:IssuerAssignedID>RV7</ram:IssuerAssignedID>");
+    expect(xml).not.toContain("SpecifiedProcuringProject");
+  });
+
   it("sieht ohne Referenzen aus wie bisher", () => {
     const doc = sampleDocument();
     expect(pdfData({ ...doc, references: { buyerOrder: "", sellerOrder: " " } }).meta).toEqual(pdfData(doc).meta);
