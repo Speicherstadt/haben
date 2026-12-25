@@ -52,7 +52,7 @@ Haben rechnet die EÜR nach § 4 Abs. 3 EStG: Es zählt, wann Geld fließt, nich
 | Kursdifferenz beim Ausgleich einer Rechnung oder eines Belegs in Fremdwährung | Buchungstag | Erträge bzw. Aufwendungen aus Kursdifferenzen; die Rechnung bzw. der Beleg zählt dafür in voller Höhe ([Bankabgleich](bank.md#kursdifferenz-bei-fremdwährung)). In der Anlage EÜR: nicht steuerbare Einnahmen bzw. übrige Ausgaben |
 | Beleg mit Kategorie „Anlagegut“, bezahlt | Buchungstag bzw. Belegdatum | nur die Vorsteuer; der Kaufpreis wirkt über die AfA |
 | [Manuelle oder freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen), im Einzelunternehmen | Datum der Buchung | nach ihren Konten: Erlös als Einnahme, Aufwand in der Zeile seines Kontos, Umsatzsteuer als vereinnahmte Umsatzsteuer; Privatkonten zählen nicht |
-| Journalbuchung aus dem [Datenimport](belegimport.md#zahlungen-journal-und-eür) | bei offenen Forderungen/Verbindlichkeiten erst am Tag der zugeordneten Zahlung, sonst Buchungsdatum | nach den ursprünglichen Konten, auch bei [Steuerkonten](#steuerkonten-im-übernommenen-journal), Teilzahlungen anteilig |
+| Journalbuchung aus dem [Datenimport](belegimport.md#zahlungen-journal-und-eür) | bei offenen Forderungen/Verbindlichkeiten erst am Tag der zugeordneten Zahlung, sonst Buchungsdatum | nach den ursprünglichen Konten, auch bei [Steuerkonten](#steuerkonten-im-übernommenen-journal), Teilzahlungen anteilig; eine Rechnung aus einem [Saldenvortrag](#saldenvortrag-im-übernommenen-journal) nicht immer |
 | [Sachentnahme](buchhaltung.md#manuelle-und-freie-buchungen) (freie Buchung mit Steuerschlüssel) | Datum der Buchung | Sonstige Sach-, Nutzungs- und Leistungsentnahmen (netto) und die Umsatzsteuer darauf bei der vereinnahmten Umsatzsteuer |
 | [Pauschale](pauschalen.md) | Datum der Pauschale, beim Arbeitszimmer das Jahr | Ausgabe je Pauschale (Homeoffice, Arbeitszimmer, Fahrten, Verpflegung, Wege zur Betriebsstätte) |
 | Anlagenverzeichnis | Jahr laut Abschreibungsplan | AfA, Sofortabschreibung GWG, Auflösung Sammelposten, Restbuchwert bei Abgang ([Anlagen und AfA](anlagen.md)) |
@@ -126,17 +126,18 @@ Die Konten für die Abführung an andere Länder (1729 und 1754 bzw. 3799 und 38
 
 ### Saldenvortrag im übernommenen Journal
 
-Eine offene Rechnung aus dem Vorjahr kann im übernommenen Journal nur als Saldenvortrag stehen (Konten 9000 bis 9009). Ihre Zahlung gehört ganz in das Jahr, in dem sie eingeht ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)). Ob Haben sie zählt, hängt davon ab, was der Vortrag nennt:
+Steht eine offene Rechnung aus dem Vorjahr im übernommenen Journal als Saldenvortrag (Konten 9000 bis 9009), fehlt dort der Erlös bzw. Aufwand. Besser übernimmst du [ihre ursprüngliche Buchung](belegimport.md#zahlungen-journal-und-eür). Nennt die Zahlung den Vortrag in `settles`, zählt Haben sie im Jahr des Zuflusses ([§ 11 Abs. 1 Satz 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)), soweit seine Buchung die Rechnung erkennen lässt:
 
 | Vortrag | Zahlung in der EÜR |
 | --- | --- |
-| Forderung netto an 9000 und dazu die Umsatzsteuer, 19 % oder 7 % des Nettobetrags | netto in Zeile 15, Umsatzsteuer in Zeile 17 |
-| Forderung brutto oder ohne Umsatzsteuer (auch bei Kleinunternehmern), mit mehreren Steuersätzen oder steuerfreiem Teil | zählt nicht, mit Hinweis |
+| Forderung netto an 9000 und in derselben Buchung die Umsatzsteuer, 19 % oder 7 % des Nettobetrags | netto in Zeile 15, Umsatzsteuer in Zeile 17 |
+| Jede andere Forderung, etwa brutto oder ohne Umsatzsteuer (auch bei Kleinunternehmern), mit der Steuer in einer eigenen Buchung, mit mehreren oder anderen Steuersätzen oder steuerfreiem Teil | zählt nicht, mit Hinweis |
 | Verbindlichkeit | zählt nicht, mit Hinweis |
 
-Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür); im Einzelunternehmen und in der GbR zeigt der Abgleich dazu den Betrag als Abweichung.
+Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür); der Abgleich zeigt dazu den Betrag als Abweichung. Bei [Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) fehlt eine solche Zahlung ohne Hinweis in den Einnahmen und Ausgaben dieser Seite; der Jahresabschluss rechnet nicht damit.
 
-- **Erlös schon nachgebucht:** Bucht das Journal im selben Jahr Erlöse gegen den Saldenvortrag, warnt ein Hinweis. Sind es dieselben Rechnungen, zählen sie doppelt, bis eine Gegenbuchung im Datenimport die Erlöse zurücknimmt.
+- **Erlös schon nachgebucht, Vortrag mit Umsatzsteuer:** Bucht das Journal im Jahr der Zahlung Erlöse gegen den Saldenvortrag, warnt ein Hinweis. Sind es dieselben Rechnungen, zählen sie doppelt, bis eine Gegenbuchung im Datenimport die Erlöse zurücknimmt.
+- **Erlös schon nachgebucht, Vortrag brutto:** Der Gewinn stimmt, lass die Erlöse stehen. Hinweis und Abweichung bleiben.
 - **Verkauf einer Anlage:** Er gehört in Zeile 19. Am Vortrag ist das nicht zu erkennen, Haben zählt ihn in Zeile 15.
 
 ## Gesamtumsatz nach § 19 UStG

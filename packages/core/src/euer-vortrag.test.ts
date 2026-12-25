@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ASSET_ACCOUNTS } from "./afa.ts";
 import { erloesGegenVortrag, vorgetrageneRechnung, vortragOhneRechnung } from "./euer-vortrag.ts";
 import { ACCOUNTS } from "./posting.ts";
 
@@ -6,9 +7,9 @@ const soll = (account: string, debit: number) => ({ account, debit, credit: 0 })
 const haben = (account: string, credit: number) => ({ account, debit: 0, credit });
 
 describe.each([
-  ["SKR03", "1760", "1767"],
-  ["SKR04", "3810", "3817"],
-] as const)("Vorgetragene Rechnung %s", (kr, nichtFaellig, euUst) => {
+  ["SKR03", "1760", "1767", "8410"],
+  ["SKR04", "3810", "3817", "4410"],
+] as const)("Vorgetragene Rechnung %s", (kr, nichtFaellig, euUst, erloesOhneZeile) => {
   const a = ACCOUNTS[kr];
 
   it.each([
@@ -36,16 +37,27 @@ describe.each([
     expect(zeilen).toEqual([haben(a.erloese[1900], 11_900), soll(a.erloese[1900], 1_900), haben(nichtFaellig, 1_900)]);
   });
 
+  it("Ein durchlaufender Posten bleibt eine eigene Zeile, wie in der ursprünglichen Buchung", () => {
+    const auslage = haben(a.verrechnung, 5_000);
+    expect(vorgetrageneRechnung(kr, [soll(a.forderungen, 16_900), haben("9000", 10_000), haben(nichtFaellig, 1_900), auslage])).toEqual([
+      haben(a.erloese[1900], 10_000),
+      haben(nichtFaellig, 1_900),
+      auslage,
+    ]);
+  });
+
   it.each([
     ["Brutto ohne Steuer, auch bei Kleinunternehmern", [soll(a.forderungen, 11_900), haben("9000", 11_900)]],
     ["Debitor brutto an 9008", [soll("10001", 11_900), haben("9008", 11_900)]],
     ["19 % und steuerfrei gemischt", [soll(a.forderungen, 11_900), haben("9000", 10_950), haben(nichtFaellig, 950)]],
     ["Zwei Cent neben dem Satz", [soll(a.forderungen, 11_902), haben("9000", 10_000), haben(nichtFaellig, 1_902)]],
+    // Netto und Steuer passen zueinander, aber nicht zur ganzen Forderung
+    ["Weiteres Bestandskonto in der Buchung", [soll(a.forderungen, 23_800), haben(a.bank, 11_900), haben("9000", 10_000), haben(nichtFaellig, 1_900)]],
     ["Steuer eines anderen EU-Landes", [soll(a.forderungen, 11_900), haben("9000", 10_000), haben(euUst, 1_900)]],
   ])("%s: Die Rechnung ergibt sich nicht, der Hinweis nennt die Einnahme", (_, zeilen) => {
     expect(vorgetrageneRechnung(kr, zeilen)).toBeNull();
     expect(vortragOhneRechnung(kr, "2026-01-01", zeilen)).toEqual({
-      text: "Zahlungen auf Forderungen aus dem Saldenvortrag vom 01.01.2026 zählen nicht als Einnahme: Er weist keine Umsatzsteuer aus, die mit 19 % oder 7 % zum ganzen Betrag passt. Kläre die Beträge mit deiner Steuerberatung.",
+      text: "Im Saldenvortrag vom 01.01.2026 steht mindestens eine Forderung ohne Umsatzsteuer, die mit 19 % oder 7 % zum ganzen Betrag passt. Ihre Zahlung zählt nicht als Einnahme. Kläre den Betrag mit deiner Steuerberatung.",
       zeile: "einnahmenSteuerpflichtig",
     });
   });
@@ -59,6 +71,15 @@ describe.each([
       text: "Zahlungen auf Verbindlichkeiten aus dem Saldenvortrag vom 01.01.2026 zählen nicht als Ausgabe: Er nennt den Aufwand nicht. Kläre die Beträge mit deiner Steuerberatung.",
       zeile: "vorsteuer",
     });
+  });
+
+  it.each([
+    ["Verkauf einer Anlage", ASSET_ACCOUNTS[kr].verkauf.ust19],
+    ["Erlös als Kleinunternehmer", a.erloeseSonder.kleinunternehmer],
+    ["Erlöskonto ohne eigene Zeile der EÜR", erloesOhneZeile],
+  ])("%s gegen den Saldenvortrag ist auch ein nachgebuchter Erlös", (_, konto) => {
+    expect(erloesGegenVortrag(kr, [soll("9000", 11_900), haben(konto, 10_000), haben(a.ust[1900], 1_900)])).toBe(10_000);
+    expect(erloesGegenVortrag(kr, [haben("9000", 11_900), soll(konto, 10_000), soll(a.ust[1900], 1_900)])).toBe(-10_000);
   });
 
   it("Erlöse gegen den Saldenvortrag zählen mit Vorzeichen, andere Buchungen nicht", () => {
