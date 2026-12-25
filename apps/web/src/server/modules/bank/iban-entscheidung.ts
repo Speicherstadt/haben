@@ -55,8 +55,10 @@ export async function decideDocumentIban(actor: string, documentId: string, inpu
     if (parsed.auchInKontakt && (parsed.kontaktIban !== null || parsed.wahl !== "e-rechnung")) {
       throw new BankError("In den Kontakt kommt eine IBAN nur, wenn er noch keine hat.");
     }
-    if (parsed.auchInKontakt && !doc.contactId) throw new BankError("Am Beleg hängt kein Kontakt, in den die IBAN kommen könnte.");
-    if (parsed.auchInKontakt && doc.contactId) await lockContacts(tx, [doc.contactId]);
+    if (parsed.auchInKontakt) {
+      if (!doc.contactId) throw new BankError("Am Beleg hängt kein Kontakt, in den die IBAN kommen könnte.");
+      await lockContacts(tx, [doc.contactId]);
+    }
     const check = await documentIbanCheck(documentId, tx);
     const seen = parsed.kontaktIban === null ? null : compactIban(parsed.kontaktIban);
     const matches =

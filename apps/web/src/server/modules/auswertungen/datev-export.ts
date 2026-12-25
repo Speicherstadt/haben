@@ -300,7 +300,10 @@ async function festschreiben(
   }
   await withActor(exporteur.id, async (tx) => {
     // Der Fremdschlüssel sperrt die Kontakte erst je Zeile, ab der zweiten mit gehaltener Audit-Kette (#4049)
-    await lockContacts(tx, [...new Set(neu.map((n) => n.contactId))]);
+    await lockContacts(
+      tx,
+      neu.map((n) => n.contactId),
+    );
     await tx
       .insert(schema.datevPersonenkonten)
       .values(neu.map((n) => ({ contactId: n.contactId, rolle: n.rolle, nummer: n.nummer, jahr: year })))
