@@ -85,17 +85,18 @@ test("Hinweis am Beleg ohne E-Rechnung ab 2027, bis der Lieferant einen Vermerk 
 
 test("Kein Hinweis an einem ZUGFeRD-PDF ab 2027", async ({ page }) => {
   const name = "zzz-zugferd-2027.pdf";
-  const { pdf } = await buildEInvoice(sampleDocument({ number: "ZZZ-ZUGFERD-2027", issueDate: "2027-03-15", dueDate: "2027-03-29" }));
+  const { pdf } = await buildEInvoice(sampleDocument({ number: "ZZZ-ZUGFERD-2027" }));
   await gehe(page, "/belege");
   await page.locator("input[type=file][multiple]").setInputFiles([{ name, mimeType: "application/pdf", buffer: Buffer.from(pdf) }]);
   await expect(page.getByText(new RegExp(`${name}: `))).toBeVisible();
   await gehe(page, "/belege?status=pruefen&suche=ZZZ-ZUGFERD-2027");
   await page.getByRole("region", { name: "Belegliste" }).locator("a.table-row").click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await expect(page.getByLabel("Belegdatum")).toHaveValue("15.03.2027");
-  // Ohne Leistungszeitraum zählt das Belegdatum; der Betrag der Musterrechnung liegt weit über 250 €
-  await page.getByLabel("Leistung von").fill("");
-  await page.getByLabel("Leistung bis").fill("");
+  // Die Musterrechnung ist von 2026; ohne Leistungszeitraum zählt das Belegdatum, ihr Betrag liegt weit über 250 €
+  await page.getByRole("textbox", { name: "Leistung von" }).fill("");
+  await page.getByRole("textbox", { name: "Leistung bis" }).fill("");
+  await page.getByRole("textbox", { name: "Belegdatum" }).fill("15.03.2027");
+  await expect(page.getByText("Leer gilt das Belegdatum (15.03.2027).")).toBeVisible();
   await expect(page.getByText(/kann eine E-Rechnung nötig sein/)).toHaveCount(0);
   await gehe(page, page.url());
   await belegLoeschen(page);
