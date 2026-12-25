@@ -211,4 +211,29 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum (Pos
     },
     30_000,
   );
+
+  it.each([
+    ["SKR03", "ist", "2027-01-01"],
+    ["SKR04", "soll", "2027-07-15"],
+  ] as const)(
+    "älterer Betrieb, Kleinunternehmer bis zum Wechsel: nur in dessen Jahr vierteljährlich statt befreit (#4093; %s, %s, regelbesteuert ab %s)",
+    async (kontenrahmen, versteuerung, ab) => {
+      await firma(kontenrahmen, versteuerung);
+      await kleinunternehmerBis(ab);
+      await erloesKleinunternehmer(kontenrahmen, "2026-09-10");
+      expect(await zeitraum.frequencyOverview(2027, "2020-01-01")).toMatchObject({
+        kleinunternehmer: false,
+        previousYearTax: 0,
+        suggestion: { frequency: "vierteljaehrlich", reason: expect.stringContaining("Abschn. 18.2 Abs. 2 Satz 3 UStAE") },
+      });
+      expect(await vorschlag(2028, "2020-01-01")).toMatchObject({ frequency: "keine" });
+    },
+    30_000,
+  );
+
+  it("nie Kleinunternehmer: Befreiung wie bisher möglich (#4093; SKR03, Soll)", async () => {
+    await firma("SKR03", "soll");
+    await erloes("SKR03", "2026-09-10", 100_000);
+    expect(await vorschlag(2027, "2020-01-01")).toMatchObject({ frequency: "keine" });
+  }, 30_000);
 });

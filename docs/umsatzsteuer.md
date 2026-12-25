@@ -47,10 +47,12 @@ Der Vorschlag kommt aus der Steuer des Vorjahres laut Buchungen (Summe der Zahll
 | --- | --- | --- |
 | mehr als 9.000 € | monatlich | § 18 Abs. 2 Satz 2 UStG |
 | mehr als 2.000 € bis 9.000 € | vierteljährlich | § 18 Abs. 2 Satz 1 UStG |
-| höchstens 2.000 € | Befreiung möglich, sonst vierteljährlich; Kleinunternehmer vierteljährlich | § 18 Abs. 2 Satz 3 UStG |
+| höchstens 2.000 € | Befreiung möglich, sonst vierteljährlich; Kleinunternehmer und im [Jahr des Wechsels](#wechsel-vom-kleinunternehmer) vierteljährlich | § 18 Abs. 2 Satz 3 UStG |
 | Überschuss über 9.000 € | vierteljährlich, monatlich wählbar | § 18 Abs. 2a UStG |
 
 Die Grenzen gelten ab 2025 (Viertes Bürokratieentlastungsgesetz); für Jahre bis 2024 rechnet der Vorschlag mit 7.500 € und 1.000 €.
+
+<a id="wechsel-vom-kleinunternehmer"></a>**Wechsel vom Kleinunternehmer:** Im Jahr, in dem du [zur Regelbesteuerung wechselst](einrichtung.md#wechsel-zur-regelbesteuerung), gibt es ab 2025 keine Befreiung (Abschn. 18.2 Abs. 2 Satz 3 UStAE in der Fassung des [BMF-Schreibens vom 18. März 2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3), Nr. 31). Ab dem Jahr danach gilt wieder die Tabelle. Haben behandelt den freiwilligen Verzicht auf die Kleinunternehmerregelung (§ 19 Abs. 3 UStG) genauso: Der Erlass spricht vom „gesetzlichen Wechsel“, verweist aber auch auf den Verzicht. Das mit Steuerberatung abstimmen.
 
 Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor (Ausnahmen unten). Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG); dann rechnet Haben eine Tätigkeit im Vorjahr auf ein Jahr hoch und schlägt mindestens vierteljährlich vor, denn im Gründungsjahr und im Folgejahr kommt eine Befreiung nicht in Betracht (Abschn. 18.7 Abs. 5 Satz 3 UStAE). Im Gründungsjahr selbst gibt es keinen Vorschlag.
 

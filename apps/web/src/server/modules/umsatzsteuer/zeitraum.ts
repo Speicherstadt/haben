@@ -162,6 +162,8 @@ export async function frequencyOverview(year: number, foundedOn: string | null, 
   const firstActivity = foundedOn?.slice(0, 7) ?? (beginn.eroeffnung ? null : firstEntry);
   const previousYearTax = hasPreviousYear ? await yearTax(year - 1) : null;
   const kleinunternehmer = await kleinunternehmerForYear(year);
+  // Auch bei einem Wechsel mitten im Jahr war am Ende des Vorjahres noch Kleinunternehmer (#4093)
+  const wechselVomKleinunternehmer = !kleinunternehmer && (await kleinunternehmerForYear(year - 1));
   return {
     year,
     own: all.filter((s) => s.year === year),
@@ -170,7 +172,7 @@ export async function frequencyOverview(year: number, foundedOn: string | null, 
     previousYearTax,
     taetigkeitAb: firstActivity === null ? null : kalenderjahr(firstActivity),
     kleinunternehmer,
-    suggestion: suggestFrequency({ year, previousYearTax, firstActivity, firstEntry, kleinunternehmer }),
+    suggestion: suggestFrequency({ year, previousYearTax, firstActivity, firstEntry, kleinunternehmer, wechselVomKleinunternehmer }),
   };
 }
 
