@@ -180,16 +180,15 @@ describe.skipIf(!testDatabaseUrl)("Kategorie je Position aus früheren Belegen (
   });
 
   it.each([
-    ["Fremdleistung", "Vorlageprovision", "fremdleistung"],
-    ["Einfuhrumsatzsteuer", "Einfuhrumsatzsteuer", "einfuhrumsatzsteuer"],
-  ] as const)("die Kostenstelle vom Hochladen folgt der Kategorie der Zeile, auch wenn der Lieferant meist %s hat", async (_, meist, kategorie) => {
+    ["Fremdleistung", "fremdleistung"],
+    ["Einfuhrumsatzsteuer", "einfuhrumsatzsteuer"],
+  ] as const)("die Kostenstelle vom Hochladen folgt der Kategorie der Zeile, auch wenn die KI den Beleg als %s liest", async (_, category) => {
     await sql`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'NORD', 'Nord', 'test')`;
     await gebucht([
       ["Einfuhrumsatzsteuer", "einfuhrumsatzsteuer"],
       ["Vorlageprovision", "fremdleistung"],
     ]);
-    await gebucht([[meist, kategorie]]);
-    const neu = await ausgelesen(["Einfuhrumsatzsteuer", "Vorlageprovision"], {}, { kostenstellen: { kost1: "NORD" } });
+    const neu = await ausgelesen(["Einfuhrumsatzsteuer", "Vorlageprovision"], { category }, { kostenstellen: { kost1: "NORD" } });
     // Einfuhrumsatzsteuer ist kein Aufwand und trägt keine (#313)
     expect(neu.positionen.map((p) => [p.category, Boolean(p.kost1Id)])).toEqual([
       ["einfuhrumsatzsteuer", false],
