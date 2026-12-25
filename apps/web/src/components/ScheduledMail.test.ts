@@ -10,6 +10,7 @@ vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: () =>
 const { isOpen, ScheduledMailEntry } = await import("./ScheduledMail.tsx");
 
 const mail = (overrides: Partial<ScheduledMail> = {}): ScheduledMail => ({
+  id: "geplant",
   status: "planned",
   note: null,
   label: "12.05., 8 Uhr",

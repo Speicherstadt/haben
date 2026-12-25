@@ -33,23 +33,28 @@ const OPEN = [...WAITING, "sending"] as const;
 /** Sicher nicht hinausgegangen: Ist das Dokument überholt, ist nichts mehr zu tun. Ein ungeklärter Versand bleibt dagegen ungeklärt */
 export const DROPPABLE: Row["status"][] = ["planned", "failed"];
 
+/** Der Eintrag, wie ihn die Seite zeigte, von der eine Aktion kommt; null, wenn dort keiner stand */
+export type SeenMail = { id: string; unresolved: boolean } | null;
+
 /** Der Mailserver kann die Nachricht schon haben; Haben sendet sie deshalb nicht von selbst noch einmal */
 export const UNRESOLVED_NOTE = "Der Versand wurde unterbrochen. Ob die E-Mail hinausging, ist ungeklärt; frag nach, bevor du sie noch einmal sendest.";
 const SENDING = "Die geplante E-Mail wird gerade gesendet. Lade die Seite gleich neu.";
-const OUTDATED = "Die geplante E-Mail ist schon gesendet, abgebrochen oder entfallen. Lade die Seite neu, bevor du noch einmal sendest.";
+const OUTDATED = "Die geplante E-Mail ist schon gesendet, abgebrochen oder entfallen. Lade die Seite neu.";
+const NOW_UNRESOLVED = "Ob die geplante E-Mail schon hinausging, ist inzwischen ungeklärt. Lade die Seite neu und frag nach, bevor du sie noch einmal sendest.";
 
 /**
- * Der offene Eintrag des Dokuments, gesperrt bis zum Ende der Transaktion; wirft, wenn ihn gerade jemand sendet. `plannedId` nennt den,
- * den das Formular beim Öffnen zeigte: Ging er inzwischen hinaus, schickte es sonst eine zweite E-Mail.
+ * Der offene Eintrag des Dokuments, gesperrt bis zum Ende der Transaktion; wirft, wenn ihn gerade jemand sendet. Ging der gezeigte
+ * (`seen`) inzwischen hinaus oder ist das ungeklärt, schickte ein altes Formular sonst eine zweite E-Mail.
  */
-export async function lockOpen(tx: Tx, doc: MailDocument, plannedId: string | null = null): Promise<Row | null> {
+export async function lockOpen(tx: Tx, doc: MailDocument, seen: SeenMail = null): Promise<Row | null> {
   const [row] = await tx
     .select()
     .from(mails)
     .where(and(eq(column(doc), doc.id), inArray(mails.status, [...OPEN])))
     .for("update");
   if (row?.status === "sending") throw new MailError(SENDING);
-  if (plannedId && row?.id !== plannedId) throw new MailError(OUTDATED);
+  if (seen && row?.id !== seen.id) throw new MailError(OUTDATED);
+  if (seen && row?.status === "unresolved" && !seen.unresolved) throw new MailError(NOW_UNRESOLVED);
   return row ?? null;
 }
 
@@ -85,6 +90,7 @@ export async function scheduledMailOf(doc: MailDocument, now = new Date()) {
   if (!row || row.status === "sent" || row.status === "cancelled") return null;
   const reason = DROPPABLE.includes(row.status) ? await dropReason(doc) : null;
   return {
+    id: row.id,
     status: reason ? ("dropped" as const) : row.status,
     note: reason ?? row.note,
     label: sendTimeLabel(row.sendAt, now),
@@ -111,6 +117,7 @@ export async function scheduleDraft(doc: MailDocument, now = new Date()) {
     suggestion,
     planned: {
       id: row.id,
+      unresolved: row.status === "unresolved",
       // Nach einem gescheiterten Versand wählt das Formular keinen Termin vor: Wer neu sendet, meint meist sofort
       time: row.status === "planned" ? berlinDateHour(row.sendAt) : null,
       to: row.recipient,
@@ -124,9 +131,9 @@ export async function scheduleDraft(doc: MailDocument, now = new Date()) {
 }
 
 /** Nimmt einen geplanten Versand zurück oder verwirft die Meldung über einen, der nicht hinausging */
-export async function cancelScheduledMail(actor: string, doc: MailDocument): Promise<void> {
+export async function cancelScheduledMail(actor: string, doc: MailDocument, seen: SeenMail = null): Promise<void> {
   await withActor(actor, async (tx) => {
-    const row = await lockOpen(tx, doc);
+    const row = await lockOpen(tx, doc, seen);
     if (!row) throw new MailError("Für dieses Dokument ist kein Versand geplant.");
     await tx.update(mails).set({ status: "cancelled", note: null, updatedAt: new Date() }).where(eq(mails.id, row.id));
   });
@@ -149,11 +156,11 @@ export async function settle(actor: string, id: string, status: Row["status"], n
 export async function sendByHand<T extends { ok: boolean; unresolved?: true }>(
   actor: string,
   doc: MailDocument,
-  plannedId: string | null,
+  seen: SeenMail,
   deliver: () => Promise<T>,
 ): Promise<T> {
   const held = await withActor(actor, async (tx) => {
-    const row = await lockOpen(tx, doc, plannedId);
+    const row = await lockOpen(tx, doc, seen);
     if (row) await tx.update(mails).set({ status: "sending", note: null, updatedAt: new Date() }).where(eq(mails.id, row.id));
     return row;
   });

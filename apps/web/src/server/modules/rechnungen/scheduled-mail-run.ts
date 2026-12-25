@@ -5,7 +5,7 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { errorCause, logFailure, MailError, MailUnresolvedError } from "../mail/index.ts";
 import { assertMailable, deliverInvoiceMail, deliverQuoteMail, type InvoiceMail, invoiceMailSchema } from "./invoice-mail.ts";
-import { documentColumns, documentOf, DROPPABLE, dropReason, lockOpen, type MailDocument, settle, UNRESOLVED_NOTE } from "./scheduled-mail.ts";
+import { documentColumns, documentOf, DROPPABLE, dropReason, lockOpen, type MailDocument, type SeenMail, settle, UNRESOLVED_NOTE } from "./scheduled-mail.ts";
 
 /* Versand planen und zum Termin senden (#4062). Der Stand je Dokument steht in scheduled-mail.ts. */
 
@@ -25,7 +25,7 @@ export async function planMail(
   actor: string,
   doc: MailDocument,
   input: InvoiceMail,
-  { date, hour, plannedId = null }: { date: string; hour: number; plannedId?: string | null },
+  { date, hour, seen = null }: { date: string; hour: number; seen?: SeenMail },
   now = new Date(),
 ): Promise<void> {
   const mail = invoiceMailSchema.parse(input);
@@ -47,7 +47,7 @@ export async function planMail(
   await withActor(actor, async (tx) => {
     // Zwei gleichzeitige Klicks legen so nacheinander an und ändern, statt am eindeutigen Index zu scheitern
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`haben:scheduled-mail:${doc.id}`}, 0))`);
-    const open = await lockOpen(tx, doc, plannedId);
+    const open = await lockOpen(tx, doc, seen);
     if (open) await tx.update(mails).set(values).where(eq(mails.id, open.id));
     else await tx.insert(mails).values({ ...values, ...documentColumns(doc) });
   });

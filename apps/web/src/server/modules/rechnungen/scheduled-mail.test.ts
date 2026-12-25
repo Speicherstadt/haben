@@ -10,7 +10,7 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
 
   it("sendet zum Termin genau einmal, mit dem beim Planen gewählten Inhalt, und das Protokoll nennt den tatsächlichen Zeitpunkt", async () => {
     await planen();
-    expect(await stand()).toEqual({ status: "planned", note: null, label: "12.05., 8 Uhr", to: nachricht.to });
+    expect(await stand()).toEqual({ id: expect.any(String), status: "planned", note: null, label: "12.05., 8 Uhr", to: nachricht.to });
     await lauf(new Date(faellig.getTime() - 1000));
     expect(u.sent).toEqual([]);
 
@@ -79,6 +79,7 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
     expect((await u.rechnungen.scheduleDraft(u.rechnung, jetzt))?.planned).toEqual({
       ...nachricht,
       id: expect.any(String),
+      unresolved: false,
       subject: "Neuer Betreff",
       time: { date: "2026-05-13", hour: 14 },
       ansprechpartnerCopy: false,

@@ -18,14 +18,14 @@ import { verkaufMiddleware } from "../middleware.ts";
 
 const target = z.object({ kind: z.enum(["rechnung", "mahnung", "angebot"]), id: z.uuid() });
 
-/** Der geplante Versand, den das Formular beim Öffnen zeigte (#4062) */
-const plannedId = z.uuid().nullable().default(null);
+/** Der geplante Versand, wie ihn die Seite zeigte (#4062) */
+const seen = z.object({ id: z.uuid(), unresolved: z.boolean() }).nullable().default(null);
 
 /** Rechnung und Angebot kennen Zusatzanhänge zur Auswahl, die Mahnung nicht */
 const outgoing = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("rechnung"), id: z.uuid(), mail: invoiceMailSchema, plannedId }),
+  z.object({ kind: z.literal("rechnung"), id: z.uuid(), mail: invoiceMailSchema, seen }),
   z.object({ kind: z.literal("mahnung"), id: z.uuid(), mail: outgoingMailSchema }),
-  z.object({ kind: z.literal("angebot"), id: z.uuid(), mail: invoiceMailSchema, plannedId }),
+  z.object({ kind: z.literal("angebot"), id: z.uuid(), mail: invoiceMailSchema, seen }),
 ]);
 
 /** Planen lassen sich Rechnung und Angebot, keine Mahnung (#4062) */
@@ -54,9 +54,9 @@ export const sendDocumentMail = createServerFn({ method: "POST" })
   .handler(({ data, context }) => {
     nurAngebot(context.user.role, data.kind);
     return data.kind === "rechnung"
-      ? sendInvoiceMail(context.user.id, data.id, data.mail, data.plannedId)
+      ? sendInvoiceMail(context.user.id, data.id, data.mail, data.seen)
       : data.kind === "angebot"
-        ? sendQuoteMail(context.user.id, data.id, data.mail, data.plannedId)
+        ? sendQuoteMail(context.user.id, data.id, data.mail, data.seen)
         : sendDunningMail(context.user.id, data.id, data.mail);
   });
 
@@ -72,7 +72,7 @@ export const getScheduleDraft = createServerFn({ method: "GET" })
 /** Plant den Versand oder ändert den geplanten; `hour` ist die volle Stunde in Berliner Zeit */
 export const planDocumentMail = createServerFn({ method: "POST" })
   .middleware([verkaufMiddleware])
-  .validator(plannable.extend({ mail: invoiceMailSchema, plannedId, date: z.iso.date(), hour: z.number().int().min(0).max(23) }))
+  .validator(plannable.extend({ mail: invoiceMailSchema, seen, date: z.iso.date(), hour: z.number().int().min(0).max(23) }))
   .handler(async ({ data: { kind, id, mail, ...time }, context }) => {
     nurAngebot(context.user.role, kind);
     await planMail(context.user.id, { kind, id }, mail, time);
@@ -80,8 +80,8 @@ export const planDocumentMail = createServerFn({ method: "POST" })
 
 export const cancelPlannedMail = createServerFn({ method: "POST" })
   .middleware([verkaufMiddleware])
-  .validator(plannable)
-  .handler(async ({ data, context }) => {
-    nurAngebot(context.user.role, data.kind);
-    await cancelScheduledMail(context.user.id, data);
+  .validator(plannable.extend({ seen }))
+  .handler(async ({ data: { seen: gezeigt, ...doc }, context }) => {
+    nurAngebot(context.user.role, doc.kind);
+    await cancelScheduledMail(context.user.id, doc, gezeigt);
   });

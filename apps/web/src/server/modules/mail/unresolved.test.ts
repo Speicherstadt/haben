@@ -40,9 +40,9 @@ async function smtpServer(verhalten: NachDerNachricht | null): Promise<number> {
 }
 
 /** Die Begrüßung hat wie im Betrieb die kürzere Frist als eine Antwort (transport-smtp.ts) */
-const fehlerVon = (port: number) =>
+const fehlerVon = (port: number, tls: { ignoreTLS?: boolean; secure?: boolean } = { ignoreTLS: true }) =>
   nodemailer
-    .createTransport({ host: "127.0.0.1", port, ignoreTLS: true, socketTimeout: 1000, greetingTimeout: 200 })
+    .createTransport({ host: "127.0.0.1", port, ...tls, socketTimeout: 1000, greetingTimeout: 200 })
     .sendMail({ from: "a@firma.example", to: "b@kunde.example", subject: "Rechnung", text: "Text" })
     .then(
       () => null,
@@ -72,6 +72,16 @@ describe("Kann der Mailserver die Nachricht schon haben?", () => {
     const error = await fehlerVon(geschlossen);
     expect(error).toBeInstanceOf(Error);
     expect(mayHaveArrived(error)).toBe(false);
+  });
+
+  it("scheitert der TLS-Aufbau, ging sicher nichts hinaus", async () => {
+    const error = await fehlerVon(await smtpServer("schweigt"), { secure: true });
+    expect(error).toMatchObject({ code: "ESOCKET" });
+    expect(mayHaveArrived(error)).toBe(false);
+    // Ein abgelaufenes Zertifikat meldet nodemailer ebenso
+    expect(mayHaveArrived(Object.assign(new Error("certificate has expired"), { code: "ESOCKET", originalCode: "CERT_HAS_EXPIRED" }))).toBe(false);
+    // Reißt die Verbindung später ab, steht der Systemaufruf dabei
+    expect(mayHaveArrived(Object.assign(new Error("read ECONNRESET"), { code: "ESOCKET", syscall: "read" }))).toBe(true);
   });
 
   it("eigene Meldungen gelten als abgelehnt, außer der Versandweg weiß es selbst nicht", () => {

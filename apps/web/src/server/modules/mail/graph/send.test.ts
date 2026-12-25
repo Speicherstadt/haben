@@ -135,7 +135,14 @@ describe("Versand über Microsoft Graph (gemocktes fetch)", () => {
 
   it("meldet eine Antwort ohne lesbaren Körper ohne Code", async () => {
     const { transport } = setup([new Response("<html>", { status: 502 })]);
-    expect(await reason(transport.sendMail(mail))).toBe("Microsoft 365 ist gerade nicht erreichbar (HTTP 502). Bitte später erneut versuchen.");
+    expect(await reason(transport.sendMail(mail))).toBe("Microsoft 365 hat einen Fehler gemeldet (HTTP 502).");
+  });
+
+  it("rät nur dann zum erneuten Senden, wenn die Mail sicher nicht hinausging", async () => {
+    const nochmal = "Bitte später erneut versuchen.";
+    const meldung = (status: number) => reason(setup(Array.from({ length: 3 }, () => failure(status, "Fehler"))).transport.sendMail(mail));
+    for (const status of [429, 503]) expect(await meldung(status)).toContain(nochmal);
+    for (const status of [500, 502, 504]) expect(await meldung(status)).not.toContain(nochmal);
   });
 
   it("sendet zu große Anhänge gar nicht erst", async () => {

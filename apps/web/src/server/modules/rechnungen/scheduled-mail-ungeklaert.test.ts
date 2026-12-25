@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { removeFile } from "../../storage.ts";
 import { testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import type { MailDocument } from "./scheduled-mail.ts";
 import { actor, faellig, jetzt, nachricht, postfachVoll, spaeter, termin, versandUmgebung } from "./test-geplanter-versand.ts";
 
 /* Geplanter Versand (#4062): was Haben über den Ausgang weiß. Ungeklärt ist nur, was der Mailserver schon haben kann */
@@ -117,18 +118,19 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand: gescheitert oder ungeklär
   });
 
   describe("Formular offen, während der Termin sendet", () => {
-    const formular = async () => (await u.rechnungen.scheduleDraft(u.rechnung, jetzt))!.planned!.id;
+    const formular = async (doc: MailDocument = u.rechnung) => {
+      const { id, unresolved } = (await u.rechnungen.scheduleDraft(doc, jetzt))!.planned!;
+      return { id, unresolved };
+    };
 
     it("weder Verschieben noch „Jetzt senden“ schickt eine zweite E-Mail", async () => {
       await planen();
-      const plannedId = await formular();
+      const seen = await formular();
       await lauf();
       expect(u.sent).toHaveLength(1);
       const kurzDanach = new Date(faellig.getTime() + 120_000);
-      await expect(u.rechnungen.planMail(actor, u.rechnung, nachricht, { date: "2026-05-12", hour: 10, plannedId }, kurzDanach)).rejects.toThrow(
-        /schon gesendet/,
-      );
-      await expect(u.rechnungen.sendInvoiceMail(actor, u.rechnung.id, nachricht, plannedId)).rejects.toThrow(/schon gesendet/);
+      await expect(u.rechnungen.planMail(actor, u.rechnung, nachricht, { date: "2026-05-12", hour: 10, seen }, kurzDanach)).rejects.toThrow(/schon gesendet/);
+      await expect(u.rechnungen.sendInvoiceMail(actor, u.rechnung.id, nachricht, seen)).rejects.toThrow(/schon gesendet/);
       await lauf(berlinInstant("2026-05-12", 10)!);
       expect(u.sent).toHaveLength(1);
       // Neu geladen lässt sich bewusst noch einmal senden
@@ -139,12 +141,39 @@ describe.skipIf(!testDatabaseUrl)("Geplanter Versand: gescheitert oder ungeklär
     it("beim Angebot ebenso; solange er offen ist, ändert und sendet das Formular wie bisher", async () => {
       const doc = await angebot();
       await planen(doc);
-      const plannedId = (await u.rechnungen.scheduleDraft(doc, jetzt))!.planned!.id;
-      await u.rechnungen.planMail(actor, doc, nachricht, { date: "2026-05-12", hour: 10, plannedId }, jetzt);
+      const seen = await formular(doc);
+      await u.rechnungen.planMail(actor, doc, nachricht, { date: "2026-05-12", hour: 10, seen }, jetzt);
       expect(await stand(doc)).toMatchObject({ label: "12.05., 10 Uhr" });
-      await u.rechnungen.sendQuoteMail(actor, doc.id, nachricht, plannedId);
-      await expect(u.rechnungen.sendQuoteMail(actor, doc.id, nachricht, plannedId)).rejects.toThrow(/schon gesendet/);
+      await u.rechnungen.sendQuoteMail(actor, doc.id, nachricht, seen);
+      await expect(u.rechnungen.sendQuoteMail(actor, doc.id, nachricht, seen)).rejects.toThrow(/schon gesendet/);
       expect(u.sent).toHaveLength(1);
+    });
+
+    it("ist inzwischen ungeklärt, ob sie hinausging, warnt Haben zuerst: kein Senden, Verschieben oder Abbrechen", async () => {
+      await planen();
+      const seen = await formular();
+      u.beimSenden = antwortBleibtAus;
+      await lauf();
+      u.beimSenden = async () => {};
+      const kurzDanach = new Date(faellig.getTime() + 120_000);
+      for (const aktion of [
+        () => u.rechnungen.sendInvoiceMail(actor, u.rechnung.id, nachricht, seen),
+        () => u.rechnungen.planMail(actor, u.rechnung, nachricht, { date: "2026-05-12", hour: 10, seen }, kurzDanach),
+        () => u.rechnungen.cancelScheduledMail(actor, u.rechnung, seen),
+      ])
+        await expect(aktion()).rejects.toThrow(/inzwischen ungeklärt/);
+      expect(await stand()).toMatchObject({ status: "unresolved" });
+      expect(u.sent).toHaveLength(0);
+      // Neu geladen zeigt das Formular die Warnung; dann gilt die Entscheidung
+      await u.rechnungen.sendInvoiceMail(actor, u.rechnung.id, nachricht, await formular());
+      expect(u.sent).toHaveLength(1);
+    });
+
+    it("„Abbrechen“ auf einer alten Seite meldet, dass sie schon hinausging", async () => {
+      await planen();
+      const seen = await formular();
+      await lauf();
+      await expect(u.rechnungen.cancelScheduledMail(actor, u.rechnung, seen)).rejects.toThrow(/schon gesendet/);
     });
   });
 });

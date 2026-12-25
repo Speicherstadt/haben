@@ -125,7 +125,7 @@ export function ScheduledMailEntry({
   const withdraw = WITHDRAW[unsent ? "unsent" : "planned"];
   const onWithdraw = () =>
     run(async () => {
-      await cancel({ data: { kind, id } });
+      await cancel({ data: { kind, id, seen: { id: scheduled.id, unresolved: status === "unresolved" } } });
       // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
       await router.invalidate({ sync: true });
       onCancelled({ tone: "ok", text: withdraw.done, fokus: true });

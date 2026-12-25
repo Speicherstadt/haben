@@ -29,7 +29,8 @@ export function graphError(status: number, text: string, mailbox: string, reques
   else if (status === 404) reason = `Das Postfach ${mailbox} gibt es nicht oder die App sieht es nicht. Prüfe die Absenderadresse und das Feld Postfach.`;
   else if (status === 413) reason = "Die Mail ist für Microsoft 365 zu groß. Verkleinere die Anhänge oder verwende SMTP.";
   else if (status === 429) reason = "Microsoft 365 ist überlastet (zu viele Anfragen). Bitte später erneut versuchen.";
-  else if (status >= 500) reason = `Microsoft 365 ist gerade nicht erreichbar (HTTP ${status}). Bitte später erneut versuchen.`;
+  else if (status === 503) reason = "Microsoft 365 ist gerade nicht erreichbar (HTTP 503). Bitte später erneut versuchen.";
+  else if (status >= 500) reason = `Microsoft 365 hat einen Fehler gemeldet (HTTP ${status}).`;
   else reason = `Microsoft 365 hat den Versand abgelehnt (HTTP ${status}).`;
   const info = [detail, requestId ? `Anfrage-ID ${requestId}` : ""].filter(Boolean).join(", ");
   const meldung = info ? `${reason} (${info})` : reason;

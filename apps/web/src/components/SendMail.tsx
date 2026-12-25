@@ -142,13 +142,14 @@ function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, sta
     if (prepared.error) return prepared.error;
     const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
     const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
-    const plannedId = state.schedule?.planned?.id ?? null;
+    const planned = state.schedule?.planned;
+    const seen = planned ? { id: planned.id, unresolved: planned.unresolved } : null;
     if (kind !== "mahnung" && sendTime) {
-      await plan({ data: { kind, id, mail: mitAnhaengen, plannedId, ...sendTime } });
+      await plan({ data: { kind, id, mail: mitAnhaengen, seen, ...sendTime } });
       await onDone("Versand geplant.");
       return null;
     }
-    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen, plannedId } });
+    const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen, seen } });
     if (!result.ok) return `${result.unresolved ? "Ungeklärt" : "Nicht gesendet"}: ${result.error}`;
     await onDone(`An ${state.to} gesendet.`);
     return null;
