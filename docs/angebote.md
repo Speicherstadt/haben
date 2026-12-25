@@ -164,7 +164,7 @@ In den Listen haben Auftragsbestätigungen und festgeschriebene Lieferscheine **
 
 Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung.md#nummernformat)), und ein gespeichertes PDF. Sie bucht nichts und erzeugt keine Rechnung. Du legst sie an:
 
-- **direkt** unter **Verkauf › Auftragsbestätigungen** mit Kunde, Belegdatum und Positionen wie im Rechnungseditor. Wähle Artikel aus dem Katalog oder gib sie von Hand ein. [Rabatte je Kunde](rechnungen-texte.md#rabatte-je-kunde) gelten auch hier. Die Bestellnummer des Kunden steht eingeklappt unter **Bestellung**.
+- **direkt** unter **Verkauf › Auftragsbestätigungen** mit Kunde, Belegdatum und Positionen wie im Rechnungseditor. Wähle Artikel aus dem Katalog oder gib sie von Hand ein. [Rabatte je Kunde](rechnungen-texte.md#rabatte-je-kunde) gelten auch hier. Bringt ein Artikel Kosten für [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg) mit, erscheint die Auswahl an jeder Position. Die Bestellnummer des Kunden steht eingeklappt unter **Bestellung**.
 - **aus einem angenommenen Angebot** mit **Bestätigung festschreiben** unter **Antwort des Kunden**: mit der Auswahl des Kunden, Preisen, Rabatten und Lieferanschrift, auf Wunsch mit Zahlungsplan; das Belegdatum liegt frühestens am Tag der Annahme. Zu einem Angebot kann es mehrere geben, auch über [einzelne Positionen und Teilmengen](#positionen-und-teilmengen-bestätigen).
 - über die [REST-API](api.md#auftragsbestätigungen).
 

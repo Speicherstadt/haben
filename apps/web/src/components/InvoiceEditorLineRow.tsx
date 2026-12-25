@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { articleTexts, type LineState, newLineKey, nullPosition, type PositionsFeld, positionsSchluessel, sameText } from "../lib/editor-lines.ts";
 import { duplizierePosition } from "../lib/positionszeilen.ts";
 import { canRemoveLine, KindTag, kindActions, mainNumberOf, positionNumbers, removeLine } from "./QuoteLines.tsx";
-import { LineArbeitskosten } from "./ArbeitskostenField.tsx";
+import { ArbeitskostenZelle } from "./ArbeitskostenField.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
 import { ItemNumberField, LineNameField, QuantityUnitField } from "./LineFields.tsx";
 import { Field } from "./Field.tsx";
@@ -57,7 +57,7 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
       />
       <div className="line-main">
         {/* Beschreibung und ihr Knopf stehen unter der Bezeichnung, bündig mit deren Feld */}
-        <LineTitle editor={editor} line={line} nummer={nummer} fehler={zelle("bezeichnung")}>
+        <LineTitle editor={editor} line={line} nummer={nummer} fehler={zelle("bezeichnung")} anteilFehler={zelle("arbeitsanteil")}>
           <LineDetailField lineNumber={nummer} value={line.detail} editable={editable} onChange={(detail) => updateLine(line.key, { detail })} />
         </LineTitle>
       </div>
@@ -197,6 +197,7 @@ function LineTitle({
   line,
   nummer,
   fehler,
+  anteilFehler,
   children,
 }: {
   editor: InvoiceEditorModel;
@@ -204,6 +205,8 @@ function LineTitle({
   nummer: string;
   /** Meldung zur Bezeichnung, direkt unter ihr */
   fehler: string | undefined;
+  /** Meldung zum Arbeitsanteil nach § 35a EStG */
+  anteilFehler: string | undefined;
   /** Unter der Bezeichnung: Beschreibung und „Beschreibung ergänzen“ */
   children: ReactNode;
 }) {
@@ -222,18 +225,7 @@ function LineTitle({
         onPick={(article) => pickArticle(line.key, article)}
         onCreate={(description) => openNewArticle(line, description)}
       />
-      {arbeitskostenAusweisen && (
-        <Field className="line-cell" label="§ 35a EStG">
-          {(control) => (
-            <LineArbeitskosten
-              control={control}
-              nummer={nummer}
-              value={line.arbeitskosten}
-              onChange={(arbeitskosten) => updateLine(line.key, { arbeitskosten })}
-            />
-          )}
-        </Field>
-      )}
+      {arbeitskostenAusweisen && <ArbeitskostenZelle nummer={nummer} line={line} error={anteilFehler} onChange={(patch) => updateLine(line.key, patch)} />}
       <div className="line-unter-name">{children}</div>
     </div>
   );

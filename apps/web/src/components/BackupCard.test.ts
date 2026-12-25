@@ -85,6 +85,19 @@ describe("BackupCard: ältere Stände weichen ab (#858)", () => {
       expect(gescheitert(`${davor} ${message} ${danach}`), message).toContain(anleitung);
   });
 
+  // DESIGN.md, Hinweis mit Aktion: neben dem Text, damit sie auch bei mehreren Kennungen sofort zu finden ist
+  it("stellt die Anleitung als neutralen Knopf neben die Meldung", () => {
+    const html = gescheitert("Die laufende Hash-Kette passt nicht zu 1 von 9 älteren Ständen: 7c1f0b3e vom 20.12.2026 (Eintrag Nr. 4655 fehlt).");
+    expect(html).toContain('class="banner banner-danger banner-aktion" role="alert"');
+    expect(html).toMatch(new RegExp(`Eintrag Nr\\. 4655 fehlt\\)\\.</span><a [^>]*${anleitung}`));
+    expect(html).toMatch(/<a [^>]*class="btn btn-sm"[^>]*>Anleitung</);
+  });
+
+  it("grenzt den letzten Erfolg vom Fehlschlag darüber ab", () => {
+    expect(render(ok)).toContain("Letztes erfolgreiches Backup");
+    expect(render(ok)).toContain("Letzter erfolgreicher Test-Restore");
+  });
+
   it("ohne Abweichung steht der Link nicht da", () => {
     expect(gescheitert("Der Dump aus Snapshot 4f2a9c1e ließ sich nicht einspielen.")).not.toContain(anleitung);
     expect(render(ok)).not.toContain(anleitung);
