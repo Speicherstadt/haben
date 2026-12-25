@@ -112,12 +112,7 @@ export function ZielFelder({
     return (
       <>
         <div style={{ gridColumn: "1 / -1" }}>
-          <DarlehenFelder
-            options={optionen.darlehen}
-            value={row.darlehen}
-            // Ein anderes Darlehen bringt seine eigene Vorgabe mit
-            onChange={(darlehen) => update({ darlehen, ...(darlehen.loanId !== row.darlehen.loanId && { kostenwahl: {} }) })}
-          />
+          <DarlehenFelder options={optionen.darlehen} value={row.darlehen} onChange={(darlehen) => update({ darlehen })} />
         </div>
         {row.darlehen.loanId && (
           <BankKostenstellenWahl

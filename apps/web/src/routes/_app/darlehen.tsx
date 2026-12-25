@@ -48,7 +48,10 @@ function DarlehenPage() {
 
 function Liste({ loans, kostenstellen }: { loans: Data["loans"]; kostenstellen: Data["kostenstellen"] }) {
   const [aendern, setAendern] = useState<Data["loans"][number] | null>(null);
-  const mitKostenstellen = kostenstellen.length > 0;
+  // Ohne aktive Kostenstelle gibt es nur noch eine gesetzte Vorgabe zu zeigen oder zu leeren
+  const waehlbar = kostenstellen.some((k) => !k.archivedAt);
+  const hatVorgabe = (l: Data["loans"][number]) => Boolean(l.defaultKost1Id || l.defaultKost2Id);
+  const mitKostenstellen = waehlbar || loans.some(hatVorgabe);
   return (
     <section className="card" aria-labelledby="darlehen-heading">
       <h2 id="darlehen-heading" style={{ margin: 0, fontSize: 16 }}>
@@ -100,9 +103,11 @@ function Liste({ loans, kostenstellen }: { loans: Data["loans"]; kostenstellen: 
                 {mitKostenstellen && <td>{kostenstellenText(kostenstellen, l)}</td>}
                 {mitKostenstellen && (
                   <td>
-                    <button type="button" className="btn btn-sm" aria-label={`Ändern: Kostenstellen von ${l.name}`} onClick={() => setAendern(l)}>
-                      Ändern
-                    </button>
+                    {(waehlbar || hatVorgabe(l)) && (
+                      <button type="button" className="btn btn-sm" aria-label={`Ändern: Kostenstellen von ${l.name}`} onClick={() => setAendern(l)}>
+                        Ändern
+                      </button>
+                    )}
                   </td>
                 )}
               </tr>
@@ -172,41 +177,7 @@ function NeuesDarlehen({ data }: { data: Data }) {
             />
           )}
         </Field>
-        <div className="form-row cols-3">
-          <Field label="Darlehensgeber">
-            {(control) => (
-              <select {...control} name="lender" defaultValue="bank">
-                {data.lenders.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Restlaufzeit">
-            {(control) => (
-              <select {...control} name="term" defaultValue="ohne">
-                {data.terms.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Verwendung">
-            {(control) => (
-              <select {...control} name="purpose" defaultValue="betrieb">
-                {data.purposes.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        </div>
+        <EinordnungFelder data={data} />
         <div className="form-row cols-2">
           <Field label="Restschuld bei Übernahme (€, leer bei einem neuen Darlehen)" error={pruefung.error("restschuld")}>
             {(control) => <input {...control} className="amount" inputMode="decimal" value={restschuld} onChange={(e) => setRestschuld(e.target.value)} />}
@@ -219,7 +190,7 @@ function NeuesDarlehen({ data }: { data: Data }) {
         <p className="small muted" style={{ margin: 0 }}>
           Geber und Restlaufzeit bestimmen das Konto (Verbindlichkeiten gegenüber Kreditinstituten bzw. Darlehen), die Verwendung das Zinskonto und die Zeile
           der Anlage EÜR. Ohne Angabe der Restlaufzeit bestätigt eine GmbH sie im Jahresabschluss. Nach der ersten Zuordnung sind diese Angaben fest.
-          {data.kostenstellen.length > 0 && " Die Kostenstellen bleiben änderbar."}
+          {data.kostenstellen.some((k) => !k.archivedAt) && " Die Kostenstellen bleiben änderbar."}
         </p>
         <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={action.busy}>
@@ -229,5 +200,46 @@ function NeuesDarlehen({ data }: { data: Data }) {
         <NoticeBanner notice={action.notice} />
       </form>
     </section>
+  );
+}
+
+/** Geber, Restlaufzeit und Verwendung; sie bestimmen die Konten */
+function EinordnungFelder({ data }: { data: Data }) {
+  return (
+    <div className="form-row cols-3">
+      <Field label="Darlehensgeber">
+        {(control) => (
+          <select {...control} name="lender" defaultValue="bank">
+            {data.lenders.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Restlaufzeit">
+        {(control) => (
+          <select {...control} name="term" defaultValue="ohne">
+            {data.terms.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Verwendung">
+        {(control) => (
+          <select {...control} name="purpose" defaultValue="betrieb">
+            {data.purposes.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </div>
   );
 }

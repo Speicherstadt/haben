@@ -61,9 +61,10 @@ describe.skipIf(!testDatabaseUrl)("Darlehen mit Kostenstellen (Postgres)", () =>
          where e.source_type = 'allocation' order by l.account, l.kost1 nulls first`
     ).map((z) => [z.account, z.kost1, z.kost2]);
 
-  const rate = (loanId: string, kostenwahl: { kost1Id?: string | null; kost2Id?: string | null } = {}) => [
-    { kind: "darlehen" as const, amount: -800_00, darlehen: { loanId, part: "tilgung" as const }, ...kostenwahl },
-    { kind: "darlehen" as const, amount: -200_00, darlehen: { loanId, part: "zins" as const }, ...kostenwahl },
+  type Wahl = { kost1Id?: string | null; kost2Id?: string | null };
+  const rate = (loanId: string, tilgung: Wahl = {}, zins: Wahl = {}) => [
+    { kind: "darlehen" as const, amount: -800_00, darlehen: { loanId, part: "tilgung" as const }, ...tilgung },
+    { kind: "darlehen" as const, amount: -200_00, darlehen: { loanId, part: "zins" as const }, ...zins },
   ];
 
   it("SKR03, Ist: Die Vorgabe gilt für Tilgung und Zinsen, nicht für das Bankkonto", async () => {
@@ -78,6 +79,19 @@ describe.skipIf(!testDatabaseUrl)("Darlehen mit Kostenstellen (Postgres)", () =>
       ["2120", "100", "P1"],
     ]);
     expect(await sql`select art, befund from haben_integrity_problems(100)`).toEqual([]);
+  });
+
+  it("Jeder Teil einer Aufteilung bekommt seine eigene Wahl", async () => {
+    await firma("SKR03", "ist");
+    const s = await stellen();
+    const loanId = await bank.createLoan(actor, { ...darlehen, defaultKost1Id: s.k1, defaultKost2Id: s.k2 });
+    await bank.allocateSplit(actor, { transactionId: await umsatz(-1000_00), parts: rate(loanId, { kost1Id: null }, { kost1Id: s.k1b, kost2Id: null }) });
+    expect(await zeilen()).toEqual([
+      ["0630", null, "P1"],
+      ["1200", null, null],
+      ["1200", null, null],
+      ["2120", "200", null],
+    ]);
   });
 
   it("SKR04, Soll: beim Buchen geändert und geleert, auch für Auszahlung und Gebühr", async () => {

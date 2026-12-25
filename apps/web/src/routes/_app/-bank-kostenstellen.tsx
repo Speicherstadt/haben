@@ -1,3 +1,4 @@
+import { direktMitKostenstelle } from "@haben/core";
 import { useEffect, useRef, useState } from "react";
 import { Field } from "../../components/Field.tsx";
 import { kostenstellenEintraege, type KostenstellenWahlwert } from "../../components/KostenstelleWahl.tsx";
@@ -19,6 +20,9 @@ export function aktiveKontovorgabe(
   const aktiv = (id?: string | null) => (kostenstellen.some((k) => k.id === id && !k.archivedAt) ? id : null);
   return { kost1Id: aktiv(konto?.defaultKost1Id), kost2Id: aktiv(konto?.defaultKost2Id) };
 }
+
+/** Arten mit Auswahl der Kostenstellen; das Darlehen hat eine eigene Vorgabe und keine Sphärenpflicht (#3672) */
+export const mitKostenstellenWahl = (art: string) => art === "darlehen" || direktMitKostenstelle(art);
 
 /** Beim Darlehen gilt die Vorgabe des gewählten Darlehens statt der des Kontos (#3672) */
 export function darlehenVorgabe(

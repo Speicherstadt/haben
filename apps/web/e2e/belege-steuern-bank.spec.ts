@@ -318,7 +318,20 @@ test("Darlehen: Kostenstelle als Vorgabe am Darlehen, beim Direktbuchen vorbeleg
     "\ufeff" +
     `"Girokonto";"DE45 1203 0000 1234 5678 90"\n""\n` +
     `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
-    [dkb(day(0)), dkb(day(0)), "Gebucht", "Max Mustermann", "Hausbank Regensburg", "Zins Darlehen 4711", "Ausgang", "DE27750500000000654321", "-12,00", "", "", ""]
+    [
+      dkb(day(0)),
+      dkb(day(0)),
+      "Gebucht",
+      "Max Mustermann",
+      "Hausbank Regensburg",
+      "Zins Darlehen 4711",
+      "Ausgang",
+      "DE27750500000000654321",
+      "-12,00",
+      "",
+      "",
+      "",
+    ]
       .map((v) => `"${v}"`)
       .join(";") +
     "\n";
