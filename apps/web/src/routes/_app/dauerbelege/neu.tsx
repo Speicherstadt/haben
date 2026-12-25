@@ -70,7 +70,7 @@ function NewDauerbelegPage() {
           <span>{vorlage.hinweis}</span>
         </div>
       )}
-      {!vorlage && ausUmsatz && <AusAbbuchung beleg={ausUmsatz.beleg} />}
+      {!vorlage && ausUmsatz && <AusAbbuchung beleg={ausUmsatz.beleg} liegtZurueck={ausUmsatz.initial.nextDate < today} />}
       <DauerbelegForm
         key={vorlage?.belegId ?? ausUmsatz?.transactionId ?? "neu"}
         initial={initial}
@@ -97,7 +97,7 @@ function NewDauerbelegPage() {
 }
 
 /** Woher die Angaben kommen, wenn das Formular aus einer regelmäßigen Abbuchung vorbelegt ist (#4063) */
-function AusAbbuchung({ beleg }: { beleg: { id: string; datum: string | null } | null }) {
+function AusAbbuchung({ beleg, liegtZurueck }: { beleg: { id: string; datum: string | null } | null; liegtZurueck: boolean }) {
   return (
     <p className="small" style={{ margin: 0 }}>
       Vorbelegt aus der regelmäßigen Abbuchung
@@ -112,6 +112,7 @@ function AusAbbuchung({ beleg }: { beleg: { id: string; datum: string | null } |
         </>
       )}
       . Lade den Vertrag oder die Dauerrechnung hoch und prüfe, ob dieses Dokument die Umsatzsteuer ausweist.
+      {liegtZurueck && " Der nächste Termin liegt schon zurück: Mit dem Speichern entstehen auch die Belege seitdem."}
     </p>
   );
 }

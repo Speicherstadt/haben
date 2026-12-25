@@ -29,7 +29,7 @@ describe("Positionen aus dem letzten Beleg (#4063)", () => {
 
   it.each([
     ["anderer Betrag", [zeile(5_000, 950)], true, "software"],
-    ["§ 13b oder Fremdwährung", [zeile(4_900, 0, 0)], false, "software"],
+    ["Fremdwährung", [zeile(4_900, 0, 0)], false, "software"],
     ["anderer Steuersatz", [zeile(4_224, 676, 1600)], true, "software"],
     ["Anlagegut", [zeile(4_118, 782, 1900, "anlage")], true, ""],
     ["Privatanteil", [zeile(2_118, 402), zeile(2_000, 380, 1900, "privatentnahme")], true, ""],
@@ -152,6 +152,30 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einer regelmäßigen Abbuchung (P
     expect((await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE))?.initial.amounts).toEqual([
       { taxRate: 0, net: 4_900, tax: 0, category: "versicherung", ownAccountId: null },
     ]);
+  });
+
+  it("übernimmt auch festgeschriebene Belege ohne gespeicherte Positionen, mit Privatanteil ohne Kategorie", async () => {
+    const ids = await abo();
+    const altbeleg = await belegBuchen(ids[2]!, "2026-12-01");
+    const werte = async () => (await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE))?.initial.amounts;
+    await sql`set session_replication_role = replica`;
+    await sql`delete from document_splits where document_id = ${altbeleg}`;
+    await sql`set session_replication_role = default`;
+    expect(await werte()).toMatchObject([{ taxRate: 1900, net: 4_118, tax: 782, category: "software" }]);
+    await sql`set session_replication_role = replica`;
+    await sql`update documents set private_share = 30 where id = ${altbeleg}`;
+    await sql`set session_replication_role = default`;
+    expect(await werte()).toMatchObject([{ taxRate: 0, net: 4_900, tax: 0, category: "" }]);
+  });
+
+  it("schlägt nichts vor, wenn ein Beleg der Reihe die Steuer nach § 13b schuldet: Ein Dauerbeleg trägt sie nicht", async () => {
+    const ids = await abo();
+    const beleg = await belegBuchen(ids[1]!, "2026-11-01");
+    expect(await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE)).not.toBeNull();
+    await sql`set session_replication_role = replica`;
+    await sql`update documents set reverse_charge = 'eu' where id = ${beleg}`;
+    await sql`set session_replication_role = default`;
+    expect(await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE)).toBeNull();
   });
 
   it("gibt nichts vor, wenn der Umsatz zu keinem Vorschlag gehört", async () => {

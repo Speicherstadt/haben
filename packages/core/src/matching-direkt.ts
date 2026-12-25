@@ -207,7 +207,8 @@ export function suggestLohnsteuer(
   return { kind: "lohnsteuer", reasons: [`Gesamtbetrag (Kz 83) der Lohnsteuer-Anmeldung ${passend[0]!.label}`] };
 }
 
-const MINIJOB_ZENTRALE = /knappschaft|minijob/i;
+/** Minijob-Zentrale (Deutsche Rentenversicherung Knappschaft-Bahn-See) im Namen der Gegenpartei */
+export const MINIJOB_OFFICE = /knappschaft|minijob/i;
 
 /**
  * Abbuchung der Minijob-Zentrale (Deutsche Rentenversicherung Knappschaft-Bahn-See), höchstens so hoch wie die offenen
@@ -215,7 +216,7 @@ const MINIJOB_ZENTRALE = /knappschaft|minijob/i;
  * Pauschsteuer mit einziehen (§ 40a Abs. 6 EStG).
  */
 export function suggestSozialversicherung(tx: Pick<MatchTransaction, "amount" | "counterpartyName">, offen: Cents): DirectSuggestion | null {
-  if (tx.amount >= 0 || -tx.amount > offen || !MINIJOB_ZENTRALE.test(tx.counterpartyName)) return null;
+  if (tx.amount >= 0 || -tx.amount > offen || !MINIJOB_OFFICE.test(tx.counterpartyName)) return null;
   return { kind: "sozialversicherung", reasons: ["Abbuchung der Minijob-Zentrale zu den offenen SV-Beiträgen"] };
 }
 

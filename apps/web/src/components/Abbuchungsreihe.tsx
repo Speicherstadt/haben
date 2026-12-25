@@ -70,7 +70,10 @@ export function AbbuchungsreiheAmUmsatz({ reihe }: { reihe: Abbuchungsreihe | nu
             label="Regelmäßige Abbuchung"
             title={recurrenceLabel(reihe.recurrence)}
             rows={[["Nächste Abbuchung", `etwa ${formatDate(reihe.nextDate)}`]]}
-            reasons={[`${reihe.transactionIds.length} Abbuchungen über ${formatEuro(reihe.amount)} im gleichen Abstand`, "noch kein Dauerbeleg"]}
+            reasons={[
+              `${reihe.transactionIds.length} Abbuchungen über ${formatEuro(reihe.amount)} im gleichen Abstand`,
+              "noch kein Dauerbeleg über diesen Betrag",
+            ]}
             note="Mit einem Dauerbeleg legt Haben den Beleg zu jedem Termin selbst an. Das Formular öffnet sich ausgefüllt, gespeichert wird erst dort."
           />
           <Knoepfe reihe={reihe} busy={busy} onAblehnen={(r) => void ablehnen(r)} />

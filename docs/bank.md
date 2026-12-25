@@ -452,9 +452,11 @@ Als regelmäßig gelten Abgänge in Euro mit derselben IBAN, ohne IBAN mit demse
 
 Keinen Vorschlag gibt es, wenn
 
-- schon ein Dauerbeleg mit diesem Betrag und Lieferanten besteht, auch ein pausierter oder beendeter,
+- schon ein Dauerbeleg über diesen Betrag besteht, für denselben Lieferanten oder im gleichen Abstand zum gleichen Tag, auch ein pausierter oder beendeter,
 - die nächste Abbuchung ausgeblieben ist, der Vertrag also vermutlich beendet ist,
-- eine der Abbuchungen anders als auf einen Beleg oder eine Kategorie gebucht ist, etwa als Geldtransit, Steuer, Darlehen oder privat,
+- eine der Abbuchungen anders als auf einen Beleg oder eine Kategorie gebucht ist, etwa als Geldtransit, Steuer, Darlehen oder privat, oder Haben genau das vorschlägt,
+- ein zugeordneter Beleg nach [§ 13b oder als innergemeinschaftlicher Erwerb](belege-ausland.md) gebucht ist: Diese Steuer trägt ein Dauerbeleg nicht,
+- dieselbe Gegenpartei den Betrag mehrmals im selben Monat abbucht,
 - das Konto privat oder ausgeschlossen ist.
 
 ### Überweisungen aus Haben

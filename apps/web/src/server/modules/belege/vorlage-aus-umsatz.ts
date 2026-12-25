@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm"
 import type { DauerbelegValues } from "../../../lib/dauerbeleg-werte.ts";
 import { db, schema } from "../../db/index.ts";
 import { dauerbelegReiheZu } from "../bank/index.ts";
+import { loadPositionen } from "./positionen.ts";
 
 /*
  * „Als Dauerbeleg anlegen“ an einer regelmäßigen Abbuchung (#4063): füllt das Dauerbeleg-Formular aus der Reihe und ihrem letzten
@@ -27,13 +28,13 @@ const istSatz = (satz: number): satz is Position["taxRate"] => satz === 1900 || 
  * Positionen der Vorlage. Passt der letzte Beleg ganz (Betrag, Sätze, Kategorien), übernimmt sie seine Beträge samt Steuer. Sonst
  * steht der abgebuchte Betrag ohne Umsatzsteuer da: Vorsteuer, die kein Beleg ausweist, erfindet Haben nicht.
  */
-export function positionenDerReihe(betrag: Cents, zeilen: readonly Zeile[], inlandInEuro: boolean): Position[] {
+export function positionenDerReihe(betrag: Cents, zeilen: readonly Zeile[], inEuro: boolean): Position[] {
   const uebernehmbar = zeilen.flatMap((z) => {
     const { taxRate, category } = z;
     return istSatz(taxRate) && erlaubt(category) && z.net >= 0 && z.tax >= 0 ? [{ ...z, taxRate, category }] : [];
   });
   const summe = zeilen.reduce((s, z) => s + z.net + z.tax, 0);
-  if (inlandInEuro && zeilen.length > 0 && uebernehmbar.length === zeilen.length && summe === betrag) {
+  if (inEuro && zeilen.length > 0 && uebernehmbar.length === zeilen.length && summe === betrag) {
     // Eine Vorlage führt jeden Satz je Kategorie und Konto einmal (dauerbelegProbleme)
     return uebernehmbar.flatMap((zeile) => {
       const gleiche = uebernehmbar.filter((z) => z.taxRate === zeile.taxRate && gleichKontiert(z, zeile));
@@ -77,17 +78,20 @@ async function belegMitPositionen(id: string) {
       supplierUstId: d.supplierUstId,
       supplierContactId: d.supplierContactId,
       currency: d.currency,
-      reverseCharge: d.reverseCharge,
+      privateShare: d.privateShare,
     })
     .from(d)
     .where(eq(d.id, id));
-  const s = schema.documentSplits;
-  const zeilen = await db
-    .select({ taxRate: s.taxRate, net: s.net, tax: s.tax, category: s.category, ownAccountId: s.ownAccountId })
-    .from(s)
-    .where(eq(s.documentId, id))
-    .orderBy(asc(s.position));
-  return beleg ? { ...beleg, zeilen } : null;
+  if (!beleg) return null;
+  // Der Privatanteil eines Altbelegs steht nicht in den Positionen; auch er lässt die Kategorie offen
+  const zeilen = (await loadPositionen(id)).map(({ taxRate, net, tax, category, ownAccountId }) => ({
+    taxRate,
+    net,
+    tax,
+    category: beleg.privateShare > 0 ? null : category,
+    ownAccountId,
+  }));
+  return { ...beleg, zeilen };
 }
 
 /** Der Lieferant unter den Kontakten: der des letzten Belegs, sonst der einzige mit der IBAN der Abbuchung */
@@ -110,7 +114,7 @@ async function werteAus(reihe: Abbuchungsreihe): Promise<Pick<VorlageAusUmsatz, 
   const kontakt = await lieferantenKontakt(beleg?.supplierContactId ?? null, reihe.counterpartyIban);
   // Ohne Beleg nur die Kategorie der letzten Buchung, nie ihren Steuersatz
   const direkt = buchung && !beleg ? [{ taxRate: 0, net: 0, tax: 0, category: buchung.category, ownAccountId: buchung.ownAccountId }] : [];
-  const amounts = positionenDerReihe(reihe.amount, beleg?.zeilen ?? direkt, beleg?.currency === "EUR" && beleg.reverseCharge === null);
+  const amounts = positionenDerReihe(reihe.amount, beleg?.zeilen ?? direkt, beleg?.currency === "EUR");
   const supplierName = (beleg?.supplierName || kontakt?.name || reihe.counterpartyName).slice(0, 200);
   return {
     beleg: beleg && { id: beleg.id, datum: beleg.documentDate },

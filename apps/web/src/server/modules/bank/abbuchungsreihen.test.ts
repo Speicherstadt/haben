@@ -66,10 +66,10 @@ describe.skipIf(!testDatabaseUrl)("Regelmäßige Abbuchungen (Postgres)", () => 
     return ids;
   };
 
-  const dauerbeleg = (a: { name?: string; net?: number; tax?: number; status?: string; contactId?: string | null } = {}) =>
+  const dauerbeleg = (a: { name?: string; net?: number; tax?: number; status?: string; contactId?: string | null; termin?: string } = {}) =>
     sql`insert into recurring_documents (name, supplier_name, supplier_contact_id, status, amounts, recurrence, anchor_day, next_date, sha256, filename, mime_type, size)
       values ('Zeiterfassung', ${a.name ?? "Tarifwerk Software GmbH"}, ${a.contactId ?? null}, ${a.status ?? "aktiv"},
-              ${JSON.stringify([{ taxRate: 1900, net: a.net ?? 4_118, tax: a.tax ?? 782, category: "software" }])}::text::jsonb, 'P1M', 5, '2027-01-05', ${"a".repeat(64)}, 'vertrag.pdf', 'application/pdf', 100)`;
+              ${JSON.stringify([{ taxRate: 1900, net: a.net ?? 4_118, tax: a.tax ?? 782, category: "software" }])}::text::jsonb, 'P1M', ${Number((a.termin ?? "2027-01-05").slice(8))}, ${a.termin ?? "2027-01-05"}, ${"a".repeat(64)}, 'vertrag.pdf', 'application/pdf', 100)`;
 
   it("schlägt drei gleiche monatliche Abgänge einmal vor und bucht dabei nichts", async () => {
     const ids = await abo();
@@ -121,7 +121,24 @@ describe.skipIf(!testDatabaseUrl)("Regelmäßige Abbuchungen (Postgres)", () => 
     await abo({ iban: ruecklage, name: "Max Mustermann", amount: -50_000 });
     await abo({ iban: null, name: "Finanzamt Regensburg", amount: -30_000 });
     await abo({ iban: null, name: "Knappschaft-Bahn-See Minijob-Zentrale", amount: -17_550 });
+    // § 4 Abs. 5b EStG: keine Betriebsausgabe; die Stadtkasse zieht auch anderes ein, deshalb zählt der Verwendungszweck
+    await abo({ iban: null, name: "Stadtkasse Regensburg", amount: -150_000, purpose: "Gewerbesteuer Vorauszahlung" }, [
+      "2026-05-15",
+      "2026-08-17",
+      "2026-11-16",
+    ]);
     expect(await bank.dauerbelegReihen(HEUTE)).toEqual([]);
+    await abo({ iban: null, name: "Stadtkasse Regensburg", amount: -8_000, purpose: "Stellplatz Gewerbepark" });
+    expect(await bank.dauerbelegReihen(HEUTE)).toHaveLength(1);
+  });
+
+  it("lässt weg, was Haben aus früheren Buchungen als privat vorschlägt, nach einer Erhöhung also auch den neuen Betrag", async () => {
+    for (const id of await abo({ amount: -48_000 }, ["2026-07-05", "2026-08-05", "2026-09-07"]))
+      await bank.allocate(actor, { kind: "privat", transactionId: id, amount: -48_000 });
+    const [neu] = await abo({ amount: -51_000 });
+    expect((await bank.transactionDetail(neu!))?.direct).toMatchObject({ kind: "privat" });
+    expect(await bank.dauerbelegReihen(HEUTE)).toEqual([]);
+    expect(await bank.dauerbelegReiheZu(neu!, HEUTE)).toBeNull();
   });
 
   it.each(["privat", "gebuehren"] as const)("eine Abbuchung als „%s“ gebucht schließt die ganze Reihe aus, aufgehoben zählt sie wieder", async (kind) => {
@@ -149,12 +166,19 @@ describe.skipIf(!testDatabaseUrl)("Regelmäßige Abbuchungen (Postgres)", () => 
 
   it("vergleicht den Dauerbeleg mit Betrag und Lieferant, auch über die IBAN des Kontakts", async () => {
     await abo();
-    await dauerbeleg({ name: "Hafen Immobilien GmbH" });
+    await dauerbeleg({ name: "Hafen Immobilien GmbH", termin: "2027-01-20" });
     await dauerbeleg({ net: 5_000, tax: 950 });
     expect(await bank.dauerbelegReihen(HEUTE)).toHaveLength(1);
     const [kontakt] = await sql<{ id: string }[]>`insert into contacts (name, iban, is_supplier) values ('Zeitdienst', ${IBAN_ABO}, true) returning id`;
-    await dauerbeleg({ name: "Zeitdienst", contactId: kontakt!.id });
+    await dauerbeleg({ name: "Zeitdienst", contactId: kontakt!.id, termin: "2027-01-20" });
     expect(await bank.dauerbelegReihen(HEUTE)).toEqual([]);
+  });
+
+  it("erkennt den Dauerbeleg am Termin, wenn die Bank den Zahlungsdienstleister nennt", async () => {
+    const [id] = await abo({ name: "ADYEN N.V." });
+    await dauerbeleg({ name: "Übersetzer SE" });
+    expect(await bank.dauerbelegReihen(HEUTE)).toEqual([]);
+    expect(await bank.dauerbelegReiheZu(id!, HEUTE)).toBeNull();
   });
 
   it("vergisst eine gekündigte Reihe, ein lange nicht eingelesenes Konto erst nach einem Jahr", async () => {

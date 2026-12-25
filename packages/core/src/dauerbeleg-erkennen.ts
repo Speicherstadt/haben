@@ -2,12 +2,14 @@
  * Regelmäßige Abbuchungen im Bankabruf erkennen (#4063), als Vorschlag für einen Dauerbeleg. Feste Regel ohne Schätzung:
  * gleiche Gegenpartei, gleicher Betrag, gleicher Abstand. Angelegt oder gebucht wird daraus nichts.
  */
-import { addDays } from "./holidays.ts";
+import { addDays, naechsterWerktag } from "./holidays.ts";
 import { compact, words } from "./matching-text.ts";
 import { daysBetween } from "./matching.ts";
 import type { Cents } from "./money.ts";
+import { monthIndex, monthOfDate } from "./period.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
 import { addMonthsAnchored } from "./recurring.ts";
+import { compactIban } from "./sepa-text.ts";
 
 export interface Abbuchung {
   id: string;
@@ -57,7 +59,7 @@ export function gegenparteiSchluessel(tx: Pick<Abbuchung, "counterpartyName" | "
   return name ? `name:${name}` : null;
 }
 
-const ibanKompakt = (iban: string | null) => (iban ?? "").replace(/\s/g, "").toUpperCase() || null;
+const ibanKompakt = (iban: string | null) => compactIban(iban ?? "") || null;
 
 /** Reihen gleicher Abbuchungen, höchstens eine je Gegenpartei und Betrag, der nächste Termin zuerst */
 export function erkenneAbbuchungen(umsaetze: readonly Abbuchung[]): Abbuchungsreihe[] {
@@ -65,8 +67,10 @@ export function erkenneAbbuchungen(umsaetze: readonly Abbuchung[]): Abbuchungsre
   for (const t of umsaetze) {
     const schluessel = gegenparteiSchluessel(t);
     if (t.amount >= 0 || schluessel === null) continue;
-    const gruppe = `${schluessel}|${t.amount}`;
-    gruppen.set(gruppe, [...(gruppen.get(gruppe) ?? []), t]);
+    const name = `${schluessel}|${t.amount}`;
+    const gruppe = gruppen.get(name);
+    if (gruppe) gruppe.push(t);
+    else gruppen.set(name, [t]);
   }
   return [...gruppen.values()]
     .flatMap((gruppe) => reiheAus(gruppe.toSorted((a, b) => b.bookingDate.localeCompare(a.bookingDate) || a.id.localeCompare(b.id))) ?? [])
@@ -80,9 +84,9 @@ function reiheAus(abbuchungen: readonly Abbuchung[]): Abbuchungsreihe | null {
     const monate = recurrenceParts(recurrence).months!;
     const termin = besterTermin(abbuchungen.slice(0, mindestens), mindestens, monate);
     if (!termin) continue;
-    const abweichend = abbuchungen.findIndex((t, i) => Math.abs(verspaetung(t, termin, i * monate)) > SPIELRAUM_TAGE);
+    const abweichend = abbuchungen.findIndex((t, i) => daysBetween(t.bookingDate, terminDavor(termin, i * monate)) > SPIELRAUM_TAGE);
     const reihe = abweichend === -1 ? abbuchungen : abbuchungen.slice(0, abweichend);
-    if (recurrence === "P1M" && alleVierWochen(reihe)) continue;
+    if (recurrence === "P1M" && eherAlleVierWochen(reihe, termin)) continue;
     const nextDate = addMonthsAnchored(termin.tag, monate, termin.anchorDay);
     if (letzte.eingelesenBis > addDays(nextDate, SPIELRAUM_TAGE)) return null;
     return {
@@ -105,38 +109,52 @@ interface Termin {
   anchorDay: number;
 }
 
-/** Tage, die eine Abbuchung nach ihrem Termin kam (negativ: davor); `monate` zählt vom Termin der letzten Abbuchung zurück */
-function verspaetung(t: Abbuchung, termin: Termin, monate: number): number {
-  const soll = addMonthsAnchored(termin.tag, -monate, termin.anchorDay);
-  return t.bookingDate < soll ? -daysBetween(t.bookingDate, soll) : daysBetween(t.bookingDate, soll);
-}
+/** Der Termin so viele Monate vor dem der letzten Abbuchung */
+const terminDavor = (termin: Termin, monate: number) => addMonthsAnchored(termin.tag, -monate, termin.anchorDay);
 
 /**
- * Der Termin, neben dem alle genannten Abbuchungen im Spielraum liegen und zu dem sie am besten passen; null, wenn es keinen
- * gibt. Eine Abbuchung vor dem Termin wiegt dreifach: Fällt er auf ein Wochenende, bucht die Bank danach, selten davor.
+ * Wie schlecht ein Tag zu seinem Termin passt. Bis zum nächsten Werktag nach dem Termin ist die Abbuchung pünktlich; eine
+ * davor wiegt dreifach: Fällt der Termin auf ein Wochenende, bucht die Bank danach, selten davor.
  */
+function abweichung(tag: string, termin: string): number {
+  if (tag < termin) return 3 * daysBetween(tag, termin);
+  const werktag = naechsterWerktag(termin, null);
+  return tag <= werktag ? 0 : daysBetween(werktag, tag);
+}
+
+const summe = (zahlen: readonly number[]) => zahlen.reduce((s, zahl) => s + zahl, 0);
+
+/** Der Termin, neben dem alle genannten Abbuchungen im Spielraum liegen und zu dem sie am besten passen; null, wenn es keinen gibt */
 function besterTermin(abbuchungen: readonly Abbuchung[], mindestens: number, monate: number): Termin | null {
   if (abbuchungen.length < mindestens) return null;
   const moeglich = termineUm(abbuchungen[0]!.bookingDate).flatMap((termin) => {
-    const abstaende = abbuchungen.map((t, i) => verspaetung(t, termin, i * monate));
-    if (abstaende.some((tage) => Math.abs(tage) > SPIELRAUM_TAGE)) return [];
-    return [{ termin, strafe: abstaende.reduce((summe, tage) => summe + (tage < 0 ? -3 * tage : tage), 0) }];
+    const paare = abbuchungen.map((t, i) => [t.bookingDate, terminDavor(termin, i * monate)] as const);
+    const tage = paare.map(([tag, soll]) => daysBetween(tag, soll));
+    if (tage.some((t) => t > SPIELRAUM_TAGE)) return [];
+    return [{ termin, abweichung: summe(paare.map(([tag, soll]) => abweichung(tag, soll))), tage: summe(tage) }];
   });
-  return moeglich.toSorted((a, b) => a.strafe - b.strafe || a.termin.anchorDay - b.termin.anchorDay)[0]?.termin ?? null;
+  const [bester] = moeglich.toSorted((a, b) => a.abweichung - b.abweichung || a.tage - b.tage || a.termin.anchorDay - b.termin.anchorDay);
+  return bester?.termin ?? null;
 }
+
+const tageUm = (datum: string) => Array.from({ length: 2 * SPIELRAUM_TAGE + 1 }, (_, i) => addDays(datum, i - SPIELRAUM_TAGE));
 
 /** Alle Termine im Spielraum um einen Tag; ein Monatsletzter kann auch für einen späteren Ankertag stehen (28.02. für den 31.) */
 function termineUm(datum: string): Termin[] {
-  return Array.from({ length: 2 * SPIELRAUM_TAGE + 1 }, (_, i) => addDays(datum, i - SPIELRAUM_TAGE)).flatMap((tag) => {
+  return tageUm(datum).flatMap((tag) => {
     const tagImMonat = Number(tag.slice(8));
     const letzterTag = addDays(tag, 1).endsWith("-01") ? 31 : tagImMonat;
     return Array.from({ length: letzterTag - tagImMonat + 1 }, (_, i) => ({ tag, anchorDay: tagImMonat + i }));
   });
 }
 
-/** Alle 28 Tage statt monatlich: Drei solche Abbuchungen liegen noch im Spielraum, der Abstand wäre aber falsch */
-function alleVierWochen(reihe: readonly Abbuchung[]): boolean {
-  return daysBetween(reihe[0]!.bookingDate, reihe.at(-1)!.bookingDate) <= 28 * (reihe.length - 1);
+/**
+ * Alle 28 Tage statt monatlich: Drei solche Abbuchungen liegen noch im Spielraum, der Abstand wäre aber falsch. Passt beides
+ * gleich gut, gilt monatlich: Vom 4. Januar bis zum 1. März 2027 vergehen bei einer Miete zum Ersten genau acht Wochen.
+ */
+function eherAlleVierWochen(reihe: readonly Abbuchung[], termin: Termin): boolean {
+  const monatlich = summe(reihe.map((t, i) => abweichung(t.bookingDate, terminDavor(termin, i))));
+  return tageUm(reihe[0]!.bookingDate).some((tag) => summe(reihe.map((t, i) => abweichung(t.bookingDate, addDays(tag, -28 * i)))) < monatlich);
 }
 
 /** Ein bestehender Dauerbeleg, soweit er einen Vorschlag überflüssig macht */
@@ -146,21 +164,37 @@ export interface BestehenderDauerbeleg {
   /** Lieferant der Vorlage und Name seines Kontakts */
   namen: readonly string[];
   iban: string | null;
+  recurrence: Recurrence;
+  nextDate: string;
+  anchorDay: number;
 }
 
 /**
- * Ob es zu der Reihe schon einen Dauerbeleg gibt: gleicher Betrag und dieselbe IBAN oder ein gemeinsames Wort im Namen. Bei
- * gleichem Betrag reicht das; ein doppelter Dauerbeleg wäre schlimmer als ein fehlender Vorschlag.
+ * Ob es zu der Reihe schon einen Dauerbeleg gibt: gleicher Betrag und dieselbe IBAN, ein gemeinsames Wort im Namen oder
+ * derselbe Termin. Der Termin zählt, weil auf dem Kontoauszug oft der Zahlungsdienstleister steht und im Dauerbeleg der
+ * Lieferant. Ein doppelter Dauerbeleg wäre schlimmer als ein fehlender Vorschlag.
  */
 export function dauerbelegPasstZurReihe(
-  reihe: Pick<Abbuchungsreihe, "amount" | "counterpartyName" | "counterpartyIban">,
+  reihe: Pick<Abbuchungsreihe, "amount" | "counterpartyName" | "counterpartyIban" | "recurrence" | "nextDate">,
   vorlage: BestehenderDauerbeleg,
 ): boolean {
   if (vorlage.amount !== reihe.amount) return false;
   if (reihe.counterpartyIban !== null && reihe.counterpartyIban === ibanKompakt(vorlage.iban)) return true;
-  const gegenpartei = words(reihe.counterpartyName);
+  return gleicherName(reihe.counterpartyName, vorlage.namen) || gleicherTermin(reihe, vorlage);
+}
+
+function gleicherName(gegenpartei: string, namen: readonly string[]): boolean {
+  const woerter = words(gegenpartei);
   // Kurze Namen wie „O2“ haben kein Wort ab drei Buchstaben, sie zählen nur ganz
-  return vorlage.namen.some(
-    (name) => [...words(name)].some((wort) => gegenpartei.has(wort)) || (compact(name) !== "" && compact(name) === compact(reihe.counterpartyName)),
+  return namen.some((name) => [...words(name)].some((wort) => woerter.has(wort)) || (compact(name) !== "" && compact(name) === compact(gegenpartei)));
+}
+
+/** Gleicher Abstand, und ein Termin des Dauerbelegs liegt im Spielraum neben dem der Reihe, auch wenn er Monate weiter oder zurück steht */
+function gleicherTermin(reihe: Pick<Abbuchungsreihe, "recurrence" | "nextDate">, vorlage: BestehenderDauerbeleg): boolean {
+  if (vorlage.recurrence !== reihe.recurrence) return false;
+  const schritt = recurrenceParts(reihe.recurrence).months!;
+  const schritte = Math.round((monthIndex(monthOfDate(reihe.nextDate)) - monthIndex(monthOfDate(vorlage.nextDate))) / schritt);
+  return [-1, 0, 1].some(
+    (n) => daysBetween(addMonthsAnchored(vorlage.nextDate, (schritte + n) * schritt, vorlage.anchorDay), reihe.nextDate) <= SPIELRAUM_TAGE,
   );
 }
