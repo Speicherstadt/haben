@@ -73,7 +73,7 @@ function directedAmount(cents: Cents | null, direction: string, rawAmount: strin
   }
   if (cents === null) return null;
   if (cents < 0 || rawAmount.includes("+")) {
-    errors.push(`Der Betrag „${rawAmount}“ hat schon ein Vorzeichen, daneben zählt die Richtung nicht. Gilt es in der ganzen Datei, lass die Richtung weg.`);
+    errors.push(`Der Betrag „${rawAmount}“ hat ein Vorzeichen, obwohl eine Richtung zugeordnet ist (Doku: Richtung und Vorzeichen).`);
     return null;
   }
   return richtung === "ausgang" ? -cents : cents;

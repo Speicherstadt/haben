@@ -19,7 +19,7 @@ const ABBUCHUNG_VOM_BANKKONTO = /kreditkarte|kartenabrechnung/i;
 /**
  * Oder er beginnt mit der Kartenmarke direkt vor „Abrechnung“ („MASTERCARD Abrechnung …“, Beispiel der Grenke Bank in
  * #521; Visa steht im Beispiel der DKB ebenso neben der Abrechnung). Die Marke allein steht auch an Zahlungen im Laden,
- * „Abrechnung“ allein an Strom und Gehalt, beides mitten im Text auch an einem Visum („E-Visa Abrechnung“).
+ * „Abrechnung“ allein an Strom und Gehalt. Mitten im Text kann „Visa Abrechnung“ ein Visum meinen („E-Visa Abrechnung“).
  */
 const MARKE_VOR_ABRECHNUNG = /^\s*(?:mastercard|visa)[\s-]+abrechnung\b/i;
 

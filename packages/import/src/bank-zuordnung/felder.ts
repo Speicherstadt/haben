@@ -23,7 +23,7 @@ export const BANK_CSV_FIELDS = [
   {
     key: "direction",
     label: "Richtung",
-    hint: "Wenn der Betrag kein Vorzeichen hat, etwa DBIT/CRDT oder S/H",
+    hint: "Spalte mit Angaben wie DBIT/CRDT oder S/H, wenn der Betrag kein Vorzeichen hat",
     aliases: ["CdtDbtInd", "Soll/Haben", "Soll/Haben-Kennzeichen", "S/H", "Debit/Credit", "Richtung"],
   },
   {

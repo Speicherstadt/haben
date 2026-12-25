@@ -454,9 +454,9 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(dialog.getByLabel("Richtung", { exact: true }).locator("option:checked")).toHaveText("CdtDbtInd – DBIT");
   await expect(dialog.getByRole("alert")).toHaveText("Ordne den Buchungstag einer Spalte zu.");
   const buchungstag = dialog.getByLabel("Buchungstag", { exact: true });
-  await expect(buchungstag).toHaveAccessibleDescription(/^Bei einer Kreditkarte am besten der Tag des Einkaufs mit der Karte/);
+  await expect(buchungstag).toHaveAccessibleDescription(/^Bei Kreditkarten am besten der Tag des Einkaufs, gleich ab dem ersten Import/);
   await buchungstag.selectOption("0");
-  await expect(dialog.getByRole("status")).toContainText("3 Umsätze, 1 Zeile mit Fehlern, die Haben nicht übernimmt");
+  await expect(dialog.getByRole("status")).toContainText("3 Umsätze, 1 Zeile mit Fehlern, die Haben nicht übernimmt. 2 Ausgänge, 1 Eingang.");
   await expect(dialog.getByRole("listitem").filter({ hasText: "Zeile 5" })).toHaveText("Zeile 5: Die Richtung fehlt.");
   await expect(dialog.getByRole("listitem").filter({ hasText: "Druckerpapier" })).toContainText("30.12.2025-119,00 €");
 
@@ -469,6 +469,7 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   expect(await axeVerstoesse(page)).toEqual([]);
   await dialog.getByLabel("Richtung", { exact: true }).selectOption("6");
   await expect(umkehren).toHaveCount(0);
+  await expect(dialog.getByText("„Vorzeichen umkehren“ entfällt: Die neue Spalte sagt schon, was ein Ausgang ist.")).toBeVisible();
   await dialog.getByRole("button", { name: "3 Umsätze importieren" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("karte.csv: 3 neue Umsätze für Karte mit Richtung. Spaltenzuordnung für Karte mit Richtung gespeichert.")).toBeVisible();
@@ -479,6 +480,7 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   // Andere Kopfzeile, Ausgaben ohne Minus
   await zuordnen("ohne-minus.csv", Buffer.from("Datum;Betrag;Zweck\n15.01.2026;64,90;Bürobedarf\n16.01.2026;-12,00;Rückgabe\n"));
   await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.202664,90 €Bürobedarf");
+  await expect(dialog.getByRole("status")).toContainText("2 Umsätze. 1 Ausgang, 1 Eingang.");
   await umkehren.check();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.2026-64,90 €Bürobedarf");
   await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
@@ -488,8 +490,10 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   // Beim Ändern ist der Haken noch gesetzt. Ohne ihn warnt der Dialog
   await page.getByRole("button", { name: "Zuordnung ändern" }).last().click();
   await expect(umkehren).toBeChecked();
+  const warnung = dialog.getByText(/^Richtung oder Vorzeichen sind anders als beim letzten Import in dieses Konto\./);
+  await expect(warnung).toHaveCount(0);
   await umkehren.uncheck();
-  await expect(dialog.getByText(/^Richtung oder Vorzeichen sind anders als beim letzten Import in dieses Konto\./)).toBeVisible();
+  await expect(warnung).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
