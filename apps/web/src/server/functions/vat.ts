@@ -32,7 +32,6 @@ import {
   loadFrequencies,
   meinElsterUstvaWerte,
   periodProblem,
-  preflight,
   saveDauerfrist,
   saveFrequency,
   submitDauerfrist,
@@ -46,7 +45,7 @@ import {
 } from "../modules/umsatzsteuer/index.ts";
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
-import { abgleichIssues, kleinunternehmerStand, vatAbgleich } from "../modules/auswertungen/index.ts";
+import { kleinunternehmerStand, vorpruefung } from "../modules/auswertungen/index.ts";
 import { elsterClient, elsterMode, loadActiveCertificate, SPERRE, starteAuftrag, unklareUebermittlung } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -138,7 +137,7 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       /** Aus den Buchungen berechnete Kennzahlen mit ihren Quellen */
       figures,
       // Offenes im Zeitraum und der Abgleich mit dem Journal
-      preflight: [...freigaben, ...kuenftig, ...(await preflight(period, figures)), ...abgleichIssues(await vatAbgleich(period))],
+      preflight: [...freigaben, ...kuenftig, ...(await vorpruefung(period, figures))],
     };
   });
 

@@ -118,7 +118,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     for (const inhaber of [true, false]) {
       const alle = sichtbareNavSeiten({ ...rolle, inhaber });
       const ziele = (suche: string) => buildPageSection(alle, suche)?.items.map((item) => (item.kind === "page" ? item.page.to : null));
-      for (const suche of ["Liquidität", "liquid", "Mindestbestand", "Kontostand", "Steuerrücklage", "zurücklegen"])
+      for (const suche of ["Liquidität", "liquid", "Mindestbestand", "Kontostand", "Rückblick", "Steuerrücklage", "zurücklegen"])
         expect(ziele(suche), suche).toEqual(["/auswertungen/liquiditaet"]);
       for (const suche of ["BWA", "betriebswirtschaftliche"]) expect(ziele(suche), suche).toEqual(["/auswertungen/bwa"]);
       expect(ziele("Umsatz je Kunde")).toEqual(["/auswertungen/kunden"]);

@@ -19,7 +19,7 @@ import { listUnits, type Unit } from "./units.ts";
 
 /** Artikel für die Auswahl in den Positionen: in Editoren von Rechnung und Angebot und im freien Lieferschein (#390) */
 export const articleOptions = (articles: Article[]) =>
-  articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, ...kosten }) => ({
+  articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, requiredFields, ...kosten }) => ({
     id,
     number,
     description,
@@ -31,6 +31,7 @@ export const articleOptions = (articles: Article[]) =>
     taxRate,
     priceIncludesTax,
     ...arbeitskostenFelder(kosten),
+    requiredFields,
   }));
 
 /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
@@ -142,18 +143,5 @@ export async function editorContext(kind: "rechnung" | "angebot", status: "draft
 /** Katalog für Rechnung, Angebot und direkte Auftragsbestätigung, ohne interne Notizen. */
 export async function editorArticles() {
   const articles = await listCatalogArticles();
-  return articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, discounts, ...kosten }) => ({
-    id,
-    number,
-    description,
-    detail,
-    descriptionEn,
-    detailEn,
-    unit,
-    unitPrice,
-    taxRate,
-    priceIncludesTax,
-    ...arbeitskostenFelder(kosten),
-    discounts: discounts.filter((d) => !d.inactiveName),
-  }));
+  return articleOptions(articles).map((option, i) => ({ ...option, discounts: articles[i]!.discounts.filter((d) => !d.inactiveName) }));
 }
