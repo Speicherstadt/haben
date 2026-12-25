@@ -110,7 +110,7 @@ export interface PlanRowOverview extends ScheduledRow {
 }
 
 /** Übersicht des Zahlungsplans auf dem Angebot; null ohne Plan */
-export async function quotePlanOverview(quoteId: string, today: string) {
+export async function quotePlanOverview(quoteId: string, today: string, { ohneZahlungsstand = false } = {}) {
   const data = await getQuote(quoteId);
   if (!data || data.quote.paymentPlan.length === 0) return null;
   const { quote, lines, choices, billing } = data;
@@ -125,11 +125,14 @@ export async function quotePlanOverview(quoteId: string, today: string) {
     return {
       ...row,
       index,
-      status: planRowStatus(invoices.map((b) => ({ status: b.status, cancelled: b.cancelled, open: open.get(b.id) ?? b.gross }))),
+      status: planRowStatus(
+        invoices.map((b) => ({ status: b.status, cancelled: b.cancelled, open: ohneZahlungsstand ? b.gross : (open.get(b.id) ?? b.gross) })),
+      ),
       invoice: current ? { id: current.id, number: current.number, gross: current.gross } : null,
     };
   });
-  const billed = live.filter((b) => b.status === "final").reduce((s, b) => s + b.gross, 0);
+  // Vom Abschlag zählt, was nach den Korrekturen übrig ist: Nur das zieht die Schlussrechnung ab (#3861)
+  const billed = live.filter((b) => b.status === "final").reduce((s, b) => s + (b.variant === "abschlag" ? b.rest : b.gross), 0);
   return { rows, progress: planProgress(billed, schedule.gross), problem: planProblem(quote.paymentPlan, schedule.total) };
 }
 

@@ -161,7 +161,7 @@ Lohnsteuer und Beiträge folgen demselben Schalter und denselben Beträgen wie d
 Unten auf der Seite trägst du ein, wie viel mindestens auf den Konten bleiben soll; leer heißt keine Warnung, 0 € warnt vor einem Minus. Ändern kann ihn nur der Inhaber.
 
 - Die Kurve zeigt ihn als gestrichelte Linie.
-- Fällt der erwartete Stand im gewählten Horizont darunter, nennt ein Hinweis über den Kennzahlen den ersten solchen Tag mit Stand und Fehlbetrag.
+- Fällt der erwartete Stand im gewählten Horizont darunter, nennt ein Hinweis über den Kennzahlen den ersten solchen Tag mit Stand und Fehlbetrag. In der Tabelle steht nur beim Zeitraum dieses Tages „Unter Mindestbestand erstmals am …“, mit einem Szenario für den Stand im Szenario.
 - Liegt der Stand in den nächsten 13 Wochen an einem Tag darunter, steht unter **Zu erledigen** in der [Übersicht](einrichtung.md#die-übersicht) „Kontostand unterschreitet Mindestbestand am …“, und jede [Fristen-Mail](fristen.md#erinnerungen-per-e-mail) nennt es.
 - Kennt Haben außer für Kreditkarten für kein Konto einen Kontostand, warnt er nirgends.
 

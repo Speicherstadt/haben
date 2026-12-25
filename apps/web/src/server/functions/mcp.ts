@@ -12,7 +12,7 @@ import {
   reactivateMcpToken,
   setMcpEnabled,
 } from "../modules/mcp/index.ts";
-import { externalInvoiceSources } from "../modules/rechnungen/index.ts";
+import { externalDocumentSources } from "../modules/rechnungen/index.ts";
 import { authMiddleware } from "../middleware.ts";
 
 /** Einstellungen → KI-Assistenten und API: Schalter, Zugänge, letzte Aufrufe, die angebotenen Werkzeuge und Quellen */
@@ -23,7 +23,7 @@ export const getMcpSettings = createServerFn({ method: "GET" })
       mcpEnabled(),
       listMcpTokens(new Date(), context.user.id),
       recentMcpCalls(),
-      externalInvoiceSources(),
+      externalDocumentSources(),
     ]);
     return {
       enabled,

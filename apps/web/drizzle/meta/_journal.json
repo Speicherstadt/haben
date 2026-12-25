@@ -4215,6 +4215,41 @@
       "when": 1798126480180,
       "tag": "0601_bwa_plan_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 602,
+      "version": "7",
+      "when": 1798154558532,
+      "tag": "0602_rolle_vertrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 603,
+      "version": "7",
+      "when": 1798157264807,
+      "tag": "0603_belegart_gutschrift",
+      "breakpoints": true
+    },
+    {
+      "idx": 604,
+      "version": "7",
+      "when": 1798162691982,
+      "tag": "0604_darlehen_kostenstellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 605,
+      "version": "7",
+      "when": 1798187447234,
+      "tag": "0605_kasse_belege",
+      "breakpoints": true
+    },
+    {
+      "idx": 606,
+      "version": "7",
+      "when": 1798187459748,
+      "tag": "0606_kasse_belege_trigger",
+      "breakpoints": true
     }
   ]
 }

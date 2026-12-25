@@ -57,6 +57,7 @@ export function envFuer(vorlage: string, a: NeuAngaben): string {
       // Inhaber-Gruppe Inhaber in allen Firmen
       ["OIDC_GROUP_INHABER", `${projekt}-inhaber`],
       ["OIDC_GROUP_STEUERBERATUNG", `${projekt}-steuerberatung`],
+      ["OIDC_GROUP_VERTRIEB", `${projekt}-vertrieb`],
     );
   }
   return werte.reduce((text, [key, wert, woertlich]) => envSetzen(text, key, wert, woertlich), vorlage);

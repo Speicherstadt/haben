@@ -167,12 +167,13 @@
 #v(3mm)
 
 #let head(body) = medium(text(size: 8pt, fill: accent, body))
+#let titel = d.at("invoiceLabels", default: (number: "Rechnung", date: "Rechnungsdatum"))
 #table(
   columns: (1fr, auto, auto, auto),
   align: (left, right, right, right),
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) },
   inset: (x: 1.6mm, y: 2.2mm),
-  table.header(head[Rechnung], head[Rechnungsdatum], head[Fällig seit], head[Offen]),
+  table.header(head(titel.number), head(titel.date), head[Fällig seit], head[Offen]),
   ..d.invoices.map(i => (zellentext(i.number), i.date, i.due, i.open)).flatten()
 )
 

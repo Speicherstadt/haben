@@ -3,6 +3,7 @@ import type {
   PaymentPlanRow,
   PlanTemplate,
   FinalizedCircleRef,
+  InvoiceDocumentType,
   Bundesland,
   KleinunternehmerStand,
   PriceMode,
@@ -186,9 +187,17 @@ type GespeicherterEntwurf = {
   issues: string[];
   /** Name des KI-Assistenten, der den Entwurf angelegt hat (#3885) */
   assistant?: string | null;
-  corrects?: { number: string | null; issueDate: string; finalInvoiceGross?: number | null; buyer?: { kundennummer?: string } | null } | null;
+  /** Schlussrechnung: Eine abgezogene Abschlagsrechnung ist seit dem Speichern berichtigt, storniert oder anderswo abgezogen (#3861) */
+  abzugVeraltet?: boolean;
+  corrects?: {
+    number: string | null;
+    issueDate: string;
+    documentType?: InvoiceDocumentType | null;
+    finalInvoiceGross?: number | null;
+    buyer?: { kundennummer?: string } | null;
+  } | null;
   /** Die frühere Rechnung, deren Leistung dieser Ersatz mit demselben Bezug abrechnet. */
-  replaces?: { id: string; number: string | null; leistungstag?: string } | null;
+  replaces?: { id: string; number: string | null; documentType: InvoiceDocumentType | null; leistungstag?: string } | null;
   /** Entwurf einer Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen (#2079) */
   correctionBasis?: TaxBreakdown[] | null;
   /** Entwurf zur Auftragsbestätigung: je Position bestätigt und auf den übrigen Rechnungen und Entwürfen berechnet (#3845) */

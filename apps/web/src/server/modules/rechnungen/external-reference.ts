@@ -1,5 +1,5 @@
 import { discountFromColumns, formatExchangeRate, istTabellenkurs } from "@haben/core";
-import { and, asc, isNotNull, ne } from "drizzle-orm";
+import { isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -44,16 +44,16 @@ export const externalReferenceSchema = z.object({
 export type ExternalReference = z.infer<typeof externalReferenceSchema>;
 
 /**
- * Alle Quellen, aus denen schon Rechnungen kommen, für die Wahl beim Recht rechnungen:festschreiben (#1918). Die Entwürfe
- * des KI-Assistenten fehlen: Kein Token schreibt sie ohne Klick fest oder mahnt sie, das entscheidet der Inhaber in Haben.
+ * Alle Quellen, aus denen schon Rechnungen oder Lieferscheine kommen, für die Wahl bei den Rechten je Quelle (#1918, #3646).
+ * Die Entwürfe des KI-Assistenten fehlen: Kein Token schreibt sie fest oder mahnt sie, das bleibt ein Klick in Haben.
  */
-export async function externalInvoiceSources(): Promise<string[]> {
-  const rows = await db
-    .selectDistinct({ source: schema.invoices.externalSource })
-    .from(schema.invoices)
-    .where(and(isNotNull(schema.invoices.externalSource), ne(schema.invoices.externalSource, KI_ASSISTENT_QUELLE)))
-    .orderBy(asc(schema.invoices.externalSource));
-  return rows.flatMap((row) => (row.source ? [row.source] : []));
+export async function externalDocumentSources(): Promise<string[]> {
+  const rows = await Promise.all(
+    [schema.invoices, schema.deliveryNoteDrafts, schema.deliveryNotes].map((table) =>
+      db.selectDistinct({ source: table.externalSource }).from(table).where(isNotNull(table.externalSource)),
+    ),
+  );
+  return [...new Set(rows.flat().flatMap((row) => (row.source && row.source !== KI_ASSISTENT_QUELLE ? [row.source] : [])))].sort();
 }
 
 /**

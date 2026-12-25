@@ -12,7 +12,7 @@ import { EricProcessClient } from "./process-client.ts";
 import { parseWorkerCommand } from "./factory.ts";
 import { ericMeldungen } from "./rueckgabepuffer.ts";
 import { ericTestTimeout } from "../test-fixtures/eric-zeit.ts";
-import { computeUstva } from "@haben/core";
+import { ART_DES_BETRIEBS_MAX, computeUstva } from "@haben/core";
 import { buildUstvaXml, datenartVersionFromXml, type UstvaXmlInput } from "./xml.ts";
 import { hatJahresPlugin } from "./eric-plugins.ts";
 import { buildDauerfristXml } from "./dauerfrist.ts";
@@ -226,6 +226,9 @@ const alleEuerFelder: EuerFigures = {
   bewirtung: 21_000,
   bewirtungNichtAbziehbar: 9_000,
   geschenkeNichtAbziehbar: 11_900,
+  // Tatsächliche Aufwendungen neben der Jahrespauschale, Spalte „nicht abziehbar“ (#2944)
+  arbeitszimmer: 126_000,
+  arbeitszimmerNichtAbziehbar: 30_000,
   // Gewerbesteuer samt Nebenleistungen, Spalte „nicht abziehbar“ (§ 4 Abs. 5b EStG)
   gewerbesteuerNichtAbziehbar: 154_300,
   verpflegung: 4_200,
@@ -573,6 +576,17 @@ const faelle: [string, () => string][] = [
         buildEuerXml({
           ...envelope(year),
           allgemein: { artDesBetriebs: "Handel", einkunftsart: "gewerbe" },
+          figures: { steuerpflichtig: 1_000_000, vereinnahmteUst: 190_000, uebrige: 50_000 },
+          anlagen: [],
+        }),
+    ],
+    [
+      // Die Art des Betriebs darf genau ART_DES_BETRIEBS_MAX Zeichen haben (#3715)
+      `Anlage EÜR ${year} Art des Betriebs mit ${ART_DES_BETRIEBS_MAX} Zeichen`,
+      () =>
+        buildEuerXml({
+          ...envelope(year),
+          allgemein: { artDesBetriebs: "Beratung für Übersetzer A", einkunftsart: "selbstaendig" },
           figures: { steuerpflichtig: 1_000_000, vereinnahmteUst: 190_000, uebrige: 50_000 },
           anlagen: [],
         }),
