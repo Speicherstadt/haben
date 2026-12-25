@@ -16,7 +16,7 @@ const ladeERechnung = (id: string) => getBelegERechnung({ data: id });
  * Vorschau eines Belegs: bei einer E-Rechnung ihre Darstellung aus dem XML (#3902), bei ZUGFeRD umschaltbar auf das PDF;
  * sonst PDF und Bild in der Belegansicht (#2155), anderes als Weg zur Datei. Auf der Belegseite neben dem Formular, im
  * Fenster der Belegliste und auf der Bankseite in der Vorschau unter „Zugeordnet“ (#2187). `onWort` meldet ein
- * angeklicktes Wort eines PDF mit Textebene samt Lage und Seite; `wahl` steht über den Seiten (#2289).
+ * angeklicktes oder mit Enter gewähltes Wort eines PDF mit Textebene samt Lage und Seite; `wahl` steht über den Seiten (#2289).
  */
 export function BelegVorschau(props: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNode }) {
   const { mimeType, id } = props.beleg;

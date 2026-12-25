@@ -18,6 +18,7 @@ import { bankverbindungProblem } from "./bankverbindungen.ts";
 import { belegtexteSchema } from "./belegtexte.ts";
 import { insertImportedLayout } from "./layout-uebernahme.ts";
 import { artFor, type LayoutArt } from "./layouts.ts";
+import { raenderPruefen } from "./letterhead.ts";
 import { putLogo } from "./logo.ts";
 import { markenAbsenderSchema } from "./markenprofil-versand.ts";
 import { anzahlMarkenprofile, MAX_MARKENPROFILE, markenprofilSchema } from "./markenprofile.ts";
@@ -116,7 +117,10 @@ async function profilUebernehmen(
 ): Promise<string> {
   const settings = einstellungen(profil, arten);
   const name = profil.name || "Standard";
-  const angaben = { ...geprueft(markenprofilSchema.omit({ name: true }), profil, `Markenprofil ${name}`), ...versand };
+  const angaben = {
+    ...geprueft(markenprofilSchema.omit({ name: true, defaultKost1Id: true, defaultKost2Id: true }), profil, `Markenprofil ${name}`),
+    ...versand,
+  };
   if (await bankverbindungProblem(tx, angaben.bankverbindungId)) throw new UebernahmeError("Das Zahlungskonto des Markenprofils fehlt in der Datei.");
   const profiles = schema.letterheadProfiles;
   if (!profil.isDefault) {
@@ -153,6 +157,7 @@ function einstellungen(profil: z.infer<typeof profilSchema>, arten: ReadonlyMap<
   // Vor Migration 0312 (#113) gab es accentFromLayout nicht, und das eingebaute Layout hieß „klassisch“
   const vor0312 = !("accentFromLayout" in profil.settings);
   const optionen = bisherigesLayout(geprueft(letterheadDesignInputSchema, profil.settings, "Beleggestaltung"), vor0312);
+  raenderPruefen(optionen);
   const layouts: Partial<LayoutAssignment> = {};
   for (const type of LAYOUT_DOCUMENT_TYPES) {
     const ref = profil.settings.layouts[type];

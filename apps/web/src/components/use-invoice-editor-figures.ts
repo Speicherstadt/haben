@@ -2,6 +2,7 @@ import { fixedRate, type OutgoingTaxDetails, type TaxTreatment, zahlungsVorgabe 
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
+import { kostenNachWechsel, kostenstellenDesProfils } from "../lib/marken-kostenstellen.ts";
 import { texteImProfil } from "../lib/standard-texte.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { steuerBeiKundenwechsel, vorgewaehlterAnsprechpartner } from "../lib/invoice.ts";
@@ -12,7 +13,7 @@ import { deliveryNachKundenwechsel } from "./DeliveryAddressFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
 import type { ContactOption } from "./invoice-editor-types.ts";
 import { abschnitteFuerFelder } from "./invoice-editor-abschnitte.ts";
-import { editorFieldErrors, editorLines, editorNumber, editorPayment } from "./invoice-editor-figures.ts";
+import { editorFieldErrors, editorLines, editorNumber, editorPayment, pflichtfelderZumFestschreiben } from "./invoice-editor-figures.ts";
 import type { InvoiceEditorState } from "./use-invoice-editor-state.ts";
 
 // Aus dem Eingabestand abgeleitet: Summen, Nummer, Fälligkeit, Prüfung der Felder; dazu die Auswahl, die weitere Felder mitsetzt
@@ -49,6 +50,8 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
     if (betroffen.length > 0) flushSync(() => aufklappen(betroffen.map((t) => t.abschnitt)));
     return check(ohne);
   };
+  /** Wie `pruefe`, aber ohne die Pflichtfelder der Artikel (#1142): für alles, was den Entwurf nicht festschreibt */
+  const pruefeEntwurf = (ohne: readonly string[] = []) => pruefe([...ohne, ...Object.keys(pflichtfelderZumFestschreiben(state))]);
   /** Nur die Felder einer Position, etwa vor „Als Artikel speichern“; Fehler anderer Felder bleiben, wie sie sind */
   const pruefePosition = (key: number) => {
     if (checkNur(POSITIONS_FELDER.map((feld) => positionsSchluessel(key, feld)))) return true;
@@ -61,7 +64,7 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
   /** Unter „Kunde“: Seine Vorgabe passt nicht mehr zur Kleinunternehmerregelung (#3502); nicht, wenn die Umsatzsteuer feststeht */
   const vorgabeHinweis = state.steuerFest ? undefined : steuerVorgabeHinweis(contact?.taxTreatment, state.kleinunternehmer);
 
-  return { contact, contactChoices, vorgabeHinweis, ...lineFigures, ...number, ...payment, form, error, pruefe, pruefePosition, ...choices };
+  return { contact, contactChoices, vorgabeHinweis, ...lineFigures, ...number, ...payment, form, error, pruefe, pruefeEntwurf, pruefePosition, ...choices };
 }
 
 export type InvoiceEditorFigures = InvoiceEditorState & ReturnType<typeof useInvoiceEditorFigures>;
@@ -92,6 +95,21 @@ function zahlungszielChoices(state: InvoiceEditorState, { term, termValid }: { t
   return { choosePaymentTerm, zahlungNachKunde };
 }
 
+/**
+ * Kostenstellen der Marke (#245) nach einem Wechsel von Profil oder Rechnungsart: Vorgabe und Positionen gehen mit, solange
+ * sie die bisherige haben. Eine Ersatzrechnung behält die ihres Originals.
+ */
+function kostenstellenWechseln(state: InvoiceEditorState, neu: Partial<Pick<InvoiceEditorState, "letterheadProfileId" | "variant" | "advanceType">>) {
+  const { kind, kostenvorgabe, markenprofile, replaces, setKostenvorgabe, setLines } = state;
+  if (kind !== "rechnung" || replaces) return;
+  const vorgabe = (stand: Pick<InvoiceEditorState, "letterheadProfileId" | "variant" | "advanceType">) =>
+    kostenstellenDesProfils(markenprofile, stand.letterheadProfileId, stand);
+  const wechsel = (lines: InvoiceEditorState["lines"]) => kostenNachWechsel({ ...kostenvorgabe, lines }, vorgabe(state), vorgabe({ ...state, ...neu }));
+  const { defaultKost1Id, defaultKost2Id } = wechsel([]);
+  setKostenvorgabe({ defaultKost1Id, defaultKost2Id });
+  setLines((prev) => wechsel(prev).lines);
+}
+
 /** Markenprofil (#245), selbst gewählt oder mit dem Kunden; Einleitung und Hinweis wechseln mit, solange sie der Standard des bisherigen sind */
 function markenprofilWahl(state: InvoiceEditorState) {
   const { intro, kind, letterheadProfileId, markenprofile, note, setIntro, setLetterheadProfileId, setNote, textBlocks, touch } = state;
@@ -101,7 +119,26 @@ function markenprofilWahl(state: InvoiceEditorState) {
     const texte = texteImProfil({ intro, note }, { markenprofile, textBlocks }, kind, letterheadProfileId, value);
     setIntro(texte.intro);
     setNote(texte.note);
+    kostenstellenWechseln(state, { letterheadProfileId: value });
   };
+}
+
+/** Rechnungsart: Die Kostenstellen der Marke wechseln mit, eine Schlussrechnung bekommt die offenen Abschläge vorgeschlagen */
+function rechnungsartWahl(state: InvoiceEditorState, suggestedDeducts: (forQuote: string) => string[]) {
+  const { deducts, quoteId, setAdvanceType, setDeducts, setVariant, touch } = state;
+
+  function chooseVariant(value: "abschlag" | "schluss" | null) {
+    touch(setVariant)(value);
+    kostenstellenWechseln(state, { variant: value });
+    if (value === "schluss" && deducts.length === 0) setDeducts(suggestedDeducts(quoteId));
+  }
+
+  function chooseAdvanceType(value: "anzahlung" | "teilleistung") {
+    touch(setAdvanceType)(value);
+    kostenstellenWechseln(state, { advanceType: value });
+  }
+
+  return { chooseVariant, chooseAdvanceType };
 }
 
 /** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
@@ -125,7 +162,6 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setSteuerFest,
     setTaxDetails,
     setTaxTreatment,
-    setVariant,
   } = state;
   const { choosePaymentTerm, zahlungNachKunde } = zahlungszielChoices(state, zahlungsziel);
   /** Schlussrechnung zu einem Angebot: dessen Abschläge vorschlagen, sonst alle offenen des Kunden */
@@ -192,11 +228,6 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setDeducts(suggestedDeducts(keptQuote, value));
   }
 
-  function chooseVariant(value: "abschlag" | "schluss" | null) {
-    touch(setVariant)(value);
-    if (value === "schluss" && deducts.length === 0) setDeducts(suggestedDeducts(quoteId));
-  }
-
   function chooseQuote(value: string) {
     touch(setQuoteId)(value);
     if (schluss) setDeducts(suggestedDeducts(value));
@@ -207,6 +238,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
   }
 
   return {
+    ...rechnungsartWahl(state, suggestedDeducts),
     chooseContact,
     chooseExemptionReason,
     chooseMarkenprofil,
@@ -214,7 +246,6 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     chooseQuote,
     chooseTaxDetails,
     chooseTreatment,
-    chooseVariant,
     toggleDeduct,
   };
 }

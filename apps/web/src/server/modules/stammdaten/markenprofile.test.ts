@@ -71,6 +71,34 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
     expect(liste[1]).toMatchObject({ id, brand: "Muster Studio", email: "hallo@studio.example", accent: "#0055AA", logo: null });
   });
 
+  it("ein neues Profil beginnt ohne Briefpapier, also ohne dessen Ränder und mit Fußzeile (#665)", async () => {
+    await letterhead.saveDesign(actor, { accent: "#0055AA", footerHidden: true, backgroundMarginLeft: 15, backgroundMarginRight: 55 });
+    const id = await markenprofile.markenprofilAnlegen(actor, profil());
+    expect(await letterhead.loadDesign(db, id)).toMatchObject({
+      accent: "#0055AA",
+      footerHidden: false,
+      backgroundMarginLeft: null,
+      backgroundMarginRight: null,
+    });
+    expect(await letterhead.loadDesign()).toMatchObject({ footerHidden: true, backgroundMarginLeft: 15, backgroundMarginRight: 55 });
+  });
+
+  it("Ränder neben dem Briefpapier gelten je Profil, der Editor kennt das Briefpapier (#665)", async () => {
+    const id = await markenprofile.markenprofilAnlegen(actor, profil());
+    const { saveBackground } = await import("./background.ts");
+    const papier = new Uint8Array(readFileSync(new URL("./test-fixtures/briefpapier-a4.pdf", import.meta.url)));
+    await saveBackground(actor, papier, false, id);
+    await letterhead.saveDesign(actor, { backgroundMarginRight: 55 }, id);
+
+    expect((await letterhead.loadLetterhead(db, id)).options).toMatchObject({ backgroundMarginLeft: null, backgroundMarginRight: 55 });
+    expect((await letterhead.loadLetterhead()).options).toMatchObject({ backgroundMarginLeft: null, backgroundMarginRight: null });
+    const editor = await markenprofile.markenprofileFuerEditor();
+    expect(editor.map((p) => [p.name, p.background !== null, p.design.backgroundMarginRight])).toEqual([
+      ["Standard", false, null],
+      ["Studio", true, 55],
+    ]);
+  });
+
   it("legt ohne gespeicherte Gestaltung zuerst das Standardprofil an", async () => {
     await markenprofile.markenprofilAnlegen(actor, profil());
 
@@ -180,5 +208,37 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
     await expect(contacts.createContact(actor, kontakt({ name: "B", letterheadProfileId: "6c2d1e0f-7a8b-4c9d-8e0f-1a2b3c4d5e6f" }))).rejects.toThrow(
       "Das gewählte Markenprofil gibt es nicht mehr.",
     );
+  });
+
+  it("Kostenstellen: je Feld nur eine aktive; eine gewählte bleibt nach dem Archivieren, gibt aber nichts mehr vor", async () => {
+    const { createCostCenter, setCostCenterArchived } = await import("../kostenstellen/index.ts");
+    await leeren(sql)`truncate cost_centers cascade`;
+    const kost1 = await createCostCenter(actor, { dimension: "kost1", code: "STUDIO", name: "Marke Studio" });
+    const kost2 = await createCostCenter(actor, { dimension: "kost2", code: "NORD", name: "Standort Nord" });
+    const beide = { defaultKost1Id: kost1, defaultKost2Id: kost2 };
+    const keine = { defaultKost1Id: null, defaultKost2Id: null };
+    await expect(markenprofile.markenprofilAnlegen(actor, profil({ defaultKost1Id: kost2 }))).rejects.toThrow("gehört zu KOST2");
+    await expect(markenprofile.markenprofilAnlegen(actor, profil({ defaultKost2Id: kost1 }))).rejects.toThrow("gehört zu KOST1");
+    await expect(markenprofile.markenprofilAnlegen(actor, profil({ defaultKost2Id: crypto.randomUUID() }))).rejects.toThrow("nicht gefunden");
+    const id = await markenprofile.markenprofilAnlegen(actor, profil(beide));
+    const gespeichert = async () => (await markenprofile.listMarkenprofile()).find((p) => p.id === id);
+    const imEditor = async () => (await markenprofile.markenprofileFuerEditor()).find((p) => p.id === id);
+    expect(await gespeichert()).toMatchObject(beide);
+    expect(await imEditor()).toMatchObject(beide);
+    expect(await markenprofile.markenprofilKostenstellen(db, id)).toEqual({ ...beide, gewaehlteKost1Id: kost1, gewaehlteKost2Id: kost2 });
+    expect(await markenprofile.markenprofilKostenstellen(db, null)).toEqual({ ...keine, gewaehlteKost1Id: null, gewaehlteKost2Id: null });
+
+    await setCostCenterArchived(actor, kost2, true);
+    await markenprofile.markenprofilAendern(actor, id, profil({ ...beide, phone: "" }));
+    expect(await gespeichert()).toMatchObject(beide);
+    const archiviert = { defaultKost1Id: kost1, defaultKost2Id: null, gewaehlteKost1Id: kost1, gewaehlteKost2Id: kost2 };
+    expect(await imEditor()).toMatchObject(archiviert);
+    expect(await markenprofile.markenprofilKostenstellen(db, id)).toEqual(archiviert);
+    // Ein Formular von vor den Feldern nennt sie nicht und ändert sie nicht
+    await markenprofile.markenprofilAendern(actor, id, profil());
+    expect(await gespeichert()).toMatchObject(beide);
+    await markenprofile.markenprofilAendern(actor, id, profil(keine));
+    expect(await gespeichert()).toMatchObject(keine);
+    await expect(markenprofile.markenprofilAendern(actor, id, profil({ defaultKost2Id: kost2 }))).rejects.toThrow("archiviert");
   });
 });

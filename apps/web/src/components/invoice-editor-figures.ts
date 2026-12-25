@@ -3,6 +3,7 @@ import {
   correctionCalculation,
   circleKey,
   counterCircle,
+  monthlyCounterCircle,
   documentDiscountProblem,
   customerNumberProblem,
   documentNumberLengthProblem,
@@ -30,6 +31,7 @@ import { land } from "../lib/land.ts";
 import { deliveryErrors } from "./DeliveryAddressFields.tsx";
 import { formatDate } from "../lib/format.ts";
 import { parseEditorDiscount, parseLine, positionenFehler } from "../lib/editor-lines.ts";
+import { pflichtfeldFehler } from "../lib/pflichtfelder-editor.ts";
 import { gueltigesZahlungsziel, invoiceTitle } from "../lib/invoice.ts";
 import type { ContactOption } from "./invoice-editor-types.ts";
 import { parsePlanRows } from "./PaymentPlanFields.tsx";
@@ -105,6 +107,7 @@ export function editorNumber(state: InvoiceEditorState, contact: ContactOption |
     lastFinalized,
     numberCounters,
     numberFormat,
+    numberMonthly,
     numberRunning,
     numberPerCustomer,
     paymentTermDays,
@@ -118,7 +121,7 @@ export function editorNumber(state: InvoiceEditorState, contact: ContactOption |
   const dueDate = termValid ? invoiceDueDate(issueDate || initial.issueDate, term, bundesland) : "";
   // Wie beim Festschreiben: Jahr und Monat aus dem Rechnungsdatum, nicht aus dem heutigen Tag
   const numberDate = issueDate || initial.issueDate;
-  const circle = counterCircle(numberRunning, numberDate);
+  const circle = numberMonthly ? monthlyCounterCircle(numberDate) : counterCircle(numberRunning, numberDate);
   // Der Kreis der Vorschau wie beim Festschreiben: beim Zähler je Kunde der Kreis des gewählten Kunden — auch für
   // Storno und Korrektur, die wie eine neue Rechnung im Kreis nach heutiger Einstellung nummerieren (#1426)
   const kundenkreis = Boolean(numberPerCustomer && contactId);
@@ -128,7 +131,7 @@ export function editorNumber(state: InvoiceEditorState, contact: ContactOption |
   const customerNumberIssue = usesCustomerNumber(numberFormat) ? customerNumberProblem(previewCustomerNumber(contact, corrects, kundenkreis)) : null;
   // Zu lang für DATEV (Belegfeld 1, 36 Zeichen): dasselbe hält das Festschreiben auf, Angebote exportiert DATEV nicht
   const numberLengthIssue = quote ? null : documentNumberLengthProblem(nextNumber);
-  const earlierThanLast = !quote ? issueDateBeforeLastFinalized(lastFinalized, numberRunning, numberDate, circleContactId) : null;
+  const earlierThanLast = !quote ? issueDateBeforeLastFinalized(lastFinalized, numberRunning, numberDate, circleContactId, numberMonthly) : null;
   // Vor dem Festschreiben die USt-IdNr. beim BZSt bestätigen (#1385)
   const ustIdPruefen =
     kind === "rechnung" && (taxTreatment === "reverse_charge" || taxTreatment === "ig_lieferung") ? { contactId, behandlung: taxTreatment } : null;
@@ -237,6 +240,7 @@ export function editorFieldErrors(
   const { alreadyPaid, skontoIssue, discountIssue, kindIssue, planIssue, taxIssues, taxNote } = payment;
   return {
     ...positionenFehler(lines),
+    ...pflichtfelderZumFestschreiben(state),
     issueDate: issueDate ? null : "Wähle das Datum.",
     // Ohne Kunden lässt sich ein Entwurf speichern, aber nicht festschreiben und nicht als PDF ausgeben
     contact: contactId ? null : "Wähle den Kunden.",
@@ -259,6 +263,9 @@ export function editorFieldErrors(
     ...factoringFieldErrors(state),
   };
 }
+
+/** Fehlende Pflichtfelder der Artikel (#1142): Speichern, Kopieren und Entwurfs-PDF gehen ohne sie, Festschreiben nicht */
+export const pflichtfelderZumFestschreiben = ({ articles, kind, lines }: InvoiceEditorState) => (kind === "rechnung" ? pflichtfeldFehler(lines, articles) : {});
 
 /** In der Vorschau sind unvollständige Angaben zulässig, beim Speichern und Festschreiben müssen sie gültig sein. */
 function factoringFieldErrors({ factoring, kind, paymentMethod }: InvoiceEditorState): Record<string, string | null> {

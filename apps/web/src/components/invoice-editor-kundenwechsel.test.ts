@@ -62,6 +62,7 @@ const artikel = {
   unitPrice: 90_000,
   unit: "Tag",
   taxRate: 1900,
+  requiredFields: [],
 };
 const kunde = (id: string, mehr: object) => ({
   id,
@@ -96,6 +97,7 @@ const kontext = {
   numberCounters: {},
   numberFormat: "RE-{JJJJ}-{NNN}",
   numberRunning: false,
+  numberMonthly: false,
   numberPerCustomer: false,
   bundesland: "BW",
   kleinunternehmer: false,

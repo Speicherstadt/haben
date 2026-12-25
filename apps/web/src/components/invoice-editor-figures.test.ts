@@ -1,7 +1,7 @@
 import { discountInput } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { parseLine, positionsFehler, toLineState } from "../lib/editor-lines.ts";
-import { editorFieldErrors, editorNumber, editorPayment, previewTotalsOf } from "./invoice-editor-figures.ts";
+import { editorFieldErrors, editorNumber, editorPayment, pflichtfelderZumFestschreiben, previewTotalsOf } from "./invoice-editor-figures.ts";
 
 describe("Feste Rabatte der Korrekturauswahl im Editor (#3229)", () => {
   const position = { description: "Beratung", quantity: 1000, unit: "Std.", unitPrice: -12000, taxRate: 1900 as const };
@@ -32,6 +32,18 @@ describe("Feste Rabatte der Korrekturauswahl im Editor (#3229)", () => {
   });
 });
 
+describe("Pflichtfelder der Artikel (#1142)", () => {
+  it.each([
+    ["rechnung", ["Seriennummer fehlt."]],
+    ["angebot", []],
+    ["korrektur", []],
+  ] as const)("%s verlangt zum Festschreiben %j", (kind, fehler) => {
+    const lines = [toLineState({ description: "Notebook", itemNumber: "NB-14", quantity: 1000, unit: "Stk.", unitPrice: 100, taxRate: 1900 })];
+    const articles = [{ number: "NB-14", description: "Notebook", descriptionEn: "", requiredFields: ["Seriennummer"] }];
+    expect(Object.values(pflichtfelderZumFestschreiben({ articles, kind, lines } as never))).toEqual(fehler);
+  });
+});
+
 describe("Fälligkeit im Rechnungseditor (#2849)", () => {
   it.each([
     ["0", true, "2026-12-10"],
@@ -53,6 +65,7 @@ describe("Fälligkeit im Rechnungseditor (#2849)", () => {
       numberCounters: {},
       numberFormat: "RE-{JJJJ}-{NR}",
       numberRunning: false,
+      numberMonthly: false,
       numberPerCustomer: false,
       paymentTermDays,
       quote: false,

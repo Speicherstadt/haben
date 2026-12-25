@@ -1,5 +1,4 @@
 import {
-  groupedQuoteLineNumbers,
   type OutgoingTaxDetails,
   outgoingTaxIssues,
   type PaymentMethod,
@@ -19,9 +18,11 @@ import {
   befreiungFehlt,
 } from "@haben/core";
 import { land } from "../lib/land.ts";
-import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
-import { positionenFehler, updateEditorLine } from "../lib/editor-lines.ts";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { positionenFehler } from "../lib/editor-lines.ts";
 import { formatDate } from "../lib/format.ts";
+import { pflichtfelderDerVorlage } from "../lib/pflichtfelder-editor.ts";
+import { kostenstellenDesProfils, type ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -30,14 +31,13 @@ import type { ContactChoice } from "./ContactCombobox.tsx";
 import type { ContactPersonOption } from "./ContactPersonField.tsx";
 import { type DocumentPreview, PreviewLayout } from "./DocumentPreview.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
-import { RecurringAbschnitte, RECURRING_ABSCHNITT_ID, RECURRING_FELDER } from "./RecurringAbschnitte.tsx";
+import { type RecurringAnhaenge, RecurringAbschnitte, RECURRING_ABSCHNITT_ID, RECURRING_FELDER } from "./RecurringAbschnitte.tsx";
 import { type FormState, RecurringDetails, RecurringPreview, RecurringSchedule } from "./RecurringFormParts.tsx";
 import { type LineState, lineState, type ParsedLine, parseLine, type RecurringLine } from "./RecurringLines.tsx";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
+import { SerienKostenstellen } from "./RecurringKostenstellen.tsx";
 import { RecurringLinesCard } from "./RecurringLinesCard.tsx";
 import { RecurringSheet } from "./RecurringSheet.tsx";
-import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
-import { Rechnungskostenstelle } from "./InvoiceEditorKostenstellen.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 import type { MarkenprofilOption } from "./ContactWeitereAngaben.tsx";
@@ -83,7 +83,7 @@ type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolea
 type RecurringFormProps = {
   initial: RecurringValues;
   /** Nur Kunden stehen zur Auswahl; der gewählte bleibt sichtbar. Mit Umsatzsteuer (#2512) und Zahlungsziel (#2585) als Vorgabe des Kunden */
-  contacts: (ContactChoice & VorlageVorgaben)[];
+  contacts: (ContactChoice & VorlageVorgaben & { letterheadProfileId?: string | null })[];
   /** Ansprechpartner aller Kunden (#3465) */
   contactPersons: ContactPersonOption[];
   /** Kopf- und Fußtexte zum Einfügen */
@@ -94,7 +94,7 @@ type RecurringFormProps = {
   articles: ArticleOption[];
   kostenstellen: readonly KostenstellenWahlwert[];
   /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
-  markenprofile?: readonly MarkenprofilOption[];
+  markenprofile?: readonly (MarkenprofilOption & ProfilKostenstellen)[];
   kleinunternehmer: boolean;
   busy: boolean;
   run: Aktion;
@@ -104,6 +104,8 @@ type RecurringFormProps = {
   erfolg?: string;
   /** In der Spalte neben dem Formular, unter der nächsten Rechnung: erzeugte Rechnungen, Herkunft aus dem Umzug */
   seite?: ReactNode;
+  /** Anhänge der gespeicherten Vorlage; an einer neuen gibt es sie noch nicht */
+  anhaenge?: RecurringAnhaenge;
   onSubmit: (values: RecurringValues) => Promise<unknown>;
 };
 
@@ -119,13 +121,14 @@ export function RecurringForm({
   units = [],
   articles,
   kostenstellen,
-  markenprofile,
+  markenprofile = [],
   kleinunternehmer,
   busy,
   run,
   preview,
   erfolg,
   seite,
+  anhaenge,
   onSubmit,
 }: RecurringFormProps) {
   const [v, setV] = useState<FormState>(() => formState(initial));
@@ -149,7 +152,8 @@ export function RecurringForm({
   });
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
-  const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, lines, kleinunternehmer);
+  const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, lines, articles, kleinunternehmer);
+  const vorgabe = kostenstellenDesProfils(markenprofile, v.letterheadProfileId || contacts.find((c) => c.id === v.contactId)?.letterheadProfileId);
   const { form, error, check } = useSubmitCheck(fehler);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -182,7 +186,7 @@ export function RecurringForm({
               onChooseContact={chooseContact}
               onCreateContact={setNewContactName}
               contactPersons={contactPersons}
-              {...(markenprofile ? { markenprofile } : {})}
+              markenprofile={markenprofile}
             />
             <RecurringSchedule v={v} set={set} error={error} intervalProblem={fehler.recurrence ?? null} />
             <RecurringLinesCard
@@ -206,7 +210,8 @@ export function RecurringForm({
               abschnitt={abschnitte.abschnitt}
               arbeitskosten={arbeitskosten}
               setArbeitskosten={setArbeitskosten}
-              kostenstellen={<SerienKostenstellen kostenstellen={kostenstellen} lines={lines} setLines={setLines} grouped={v.groupedNumbering} />}
+              anhaenge={anhaenge}
+              kostenstellen={<SerienKostenstellen v={v} kostenstellen={kostenstellen} lines={lines} setLines={setLines} vorgabe={vorgabe} />}
             />
           </fieldset>
         </form>
@@ -236,14 +241,15 @@ export function RecurringForm({
 }
 
 /** Was sich aus den Eingaben ergibt: gelesene Positionen, Steuer, Feldfehler, die Werte zum Speichern und der nächste Termin */
-function vorlageStand(v: FormState, lines: LineState[], kleinunternehmer: boolean) {
+function vorlageStand(v: FormState, lines: LineState[], articles: ArticleOption[], kleinunternehmer: boolean) {
   /** Nur 0 % je Position, ohne Auswahl */
   const zeroRateOnly = fixedRate(v.taxTreatment) === 0;
   /** Bruttopreise nur mit Steuerausweis */
   const grossPrices = TAX_TREATMENTS[v.taxTreatment].showsVat && v.priceMode === "brutto";
   const parsed = lines.map((line) => parseLine(line, zeroRateOnly));
   const taxNote = v.taxTreatment === "steuerfrei" ? (section4Note(v.taxDetails?.exemption) ?? v.exemptionReason) : v.exemptionReason;
-  const { recurrence, schedule, fehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
+  const { recurrence, schedule, fehler: feldFehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
+  const fehler = { ...feldFehler, ...pflichtfelderDerVorlage(v, lines, articles) };
   const valid = parsed.length > 0 && parsed.every((l) => l.valid) && Object.values(fehler).every((e) => e === null);
   const werte = recurrence === null ? null : vorlageWerte(v, { recurrence, parsed, taxNote, grossPrices });
   // Steht erst mit Termin, Intervall und Zahlungsziel: Daraus entstehen Datum, Leistungszeitraum und Fälligkeit. Nach
@@ -273,52 +279,6 @@ function vorlageWerte(
     letterheadProfileId: v.letterheadProfileId || null,
     contactPersonId: v.contactPersonId || null,
   };
-}
-
-/** Je Position wie auf der Rechnung, ohne Vorgabe für die ganze Vorlage. */
-function SerienKostenstellen({
-  kostenstellen,
-  lines,
-  setLines,
-  grouped,
-}: {
-  kostenstellen: readonly KostenstellenWahlwert[];
-  lines: readonly LineState[];
-  setLines: Dispatch<SetStateAction<LineState[]>>;
-  grouped: boolean;
-}) {
-  const [offen, setOffen] = useState<boolean | null>(null);
-  const zugeordnet = lines.filter((line) => line.kost1Id || line.kost2Id).length;
-  if (offen === null && zugeordnet === 0 && !kostenstellen.some((k) => !k.archivedAt)) return null;
-  const nummern = groupedQuoteLineNumbers(lines, grouped);
-  return (
-    <EinklappAbschnitt
-      id="serie-kostenstellen"
-      titel="Kostenstellen je Position"
-      kurz={zugeordnet ? `${zugeordnet} zugeordnet` : undefined}
-      offen={offen === true}
-      onOffen={setOffen}
-      ebene={2}
-    >
-      {lines.map((zeile, i) => (
-        <div className="form-row cols-2" key={zeile.key}>
-          {(["kost1", "kost2"] as const).map((dimension) => {
-            const feld = `${dimension}Id` as const;
-            return (
-              <Rechnungskostenstelle
-                key={feld}
-                kostenstellen={kostenstellen}
-                dimension={dimension}
-                label={`${dimension.toUpperCase()} Position ${nummern[i]}`}
-                value={zeile[feld] ?? ""}
-                onChange={(id) => setLines((prev) => prev.map((line) => (line.key === zeile.key ? updateEditorLine(line, { [feld]: id || null }) : line)))}
-              />
-            );
-          })}
-        </div>
-      ))}
-    </EinklappAbschnitt>
-  );
 }
 
 /** Stand zum Bearbeiten aus den gespeicherten Werten; die Positionen führt das Formular getrennt */
