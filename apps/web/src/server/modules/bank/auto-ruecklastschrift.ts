@@ -110,8 +110,6 @@ async function durchEinzugBezahlt({ umsatz, item, items, eigeneIbans }: Ruecklas
   const zahlungen = (await zahlungenMitBetrag(item, umsatz.bookingDate)).filter(
     (zahlung) => isDirectDebitCredit(zahlung, item, items) && (carriesDirectDebitReference(zahlung, item) || istSammelgutschrift(zahlung)),
   );
-  // Steht die Referenz im eigenen Feld, kommt sie von der Bank und nicht aus dem Zweck einer Überweisung
-  if (zahlungen.some((zahlung) => zahlung.endToEndId === item.endToEndId)) return true;
   return zahlungen.length > 0 && !(await eingaengeOhneRechnung(umsatz.bookingDate)).some((eingang) => isDirectDebitCredit(eingang, item, items));
 }
 

@@ -283,7 +283,7 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
     await bleibtVorschlag(a.id);
   });
 
-  it("CAMT mit Einzelposten: bucht die Rückgabe am Buchungstext, auch neben einem offenen Eingang über denselben Betrag", async () => {
+  it("CAMT mit Einzelposten: bucht die Rückgabe am Buchungstext", async () => {
     const { a, accountId } = await lastschriftFirma(sql, "SKR03", "soll", undefined, (a) => [[a]]);
     await automatik(accountId, true);
     const { endToEndId } = (await bank.collectedDirectDebits())[0]!;
@@ -304,11 +304,7 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
       );
     await importieren("gutschrift", eintrag("CRDT", "2026-11-16", "297.50", posten));
     expect(await offen(a.id)).toBe(0);
-    await importieren(
-      "rueckgabe",
-      eintrag("CRDT", "2026-11-18", "297.50", "<RmtInf><Ustrd>Bestellung 77</Ustrd></RmtInf>") +
-        eintrag("DBIT", "2026-11-20", "300.50", `${posten}<RtrInf><Rsn><Cd>AM04</Cd></Rsn></RtrInf>`),
-    );
+    await importieren("rueckgabe", eintrag("DBIT", "2026-11-20", "300.50", `${posten}<RtrInf><Rsn><Cd>AM04</Cd></Rsn></RtrInf>`));
     expect(await zuordnungen(await umsatzAm("2026-11-20"))).toHaveLength(2);
     expect(await offen(a.id)).toBe(29_750);
   });
@@ -342,6 +338,20 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
     const { endToEndId } = (await bank.collectedDirectDebits()).find((i) => i.invoiceId === a.id)!;
     const zweck = `RUECKLASTSCHRIFT Rechnung ${a.number} ${endToEndId}`;
     await auszugImportieren([auszugZeile("20.11.26", zweck, "-300,50", false).with(4, "Fremder Einzug GmbH").with(7, "DE02100100100006820101")]);
+    await bleibtVorschlag(a.id);
+  });
+
+  it("nicht, wenn der Kunde überweist und die Referenz als eigene Kennung angibt, solange die Gutschrift offen ist", async () => {
+    const { a, accountId } = await lastschriftFirma(sql, "SKR03", "soll");
+    const { endToEndId } = (await bank.collectedDirectDebits()).find((i) => i.invoiceId === a.id)!;
+    await auszugImportieren([auszugZeile("16.11.26", "SEPA-Lastschrift Sammler", "416,50", true)]);
+    const camt = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt><Id>1</Id><Acct><Id><IBAN>DE89370400440532013000</IBAN></Id><Ccy>EUR</Ccy></Acct>
+      <Ntry><Amt Ccy="EUR">297.50</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-11-18</Dt></BookgDt><NtryDtls><TxDtls>
+        <Refs><EndToEndId>${endToEndId}</EndToEndId></Refs><RmtInf><Ustrd>Zahlung</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>`;
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(camt), filename: "ueberweisung.xml" }, null);
+    await bank.allocate(actor, { kind: "invoice", transactionId: await umsatzAm("2026-11-18"), invoiceId: a.id, amount: 29_750 });
+    await automatik(accountId, true);
+    await auszugImportieren([ruecklastschrift(a.number)]);
     await bleibtVorschlag(a.id);
   });
 

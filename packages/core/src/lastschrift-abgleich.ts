@@ -180,10 +180,15 @@ const BANK_RETURN_CODES = new RegExp(`\\b(${KNOWN_CODES.filter((code) => /\d/.te
 /** Buchungstext eigener Überweisungen; ihren Zweck schreibt der Nutzer, etwa „Erstattung nach Rücklastschrift“ */
 const OWN_TRANSFER = /(ü|ue)berweisung|dauerauftrag/i;
 
-/** Ob die Bank den Abgang als Rückgabe bezeichnet, in ihrem Buchungstext oder im Verwendungszweck */
-function namedReturnByBank(tx: DirectDebitTransaction, text: string): boolean {
+/**
+ * Ob die Bank den Abgang als Rückgabe bezeichnet: in ihrem Buchungstext, oder im Verwendungszweck mit einem Grundcode oder
+ * neben der EndToEndId. Manche Auszüge nennen als Buchungstext nur „Ausgang“ (DKB), und „Return Rechnung 1“ schreibt auch,
+ * wer selbst erstattet.
+ */
+function namedReturnByBank(tx: DirectDebitTransaction, text: string, item: CollectedDirectDebit): boolean {
   if (RETURN_WORDS.test(tx.type ?? "")) return true;
-  return !OWN_TRANSFER.test(tx.type ?? "") && (BANK_RETURN_WORDS.test(text) || BANK_RETURN_CODES.test(text));
+  if (OWN_TRANSFER.test(tx.type ?? "")) return false;
+  return BANK_RETURN_CODES.test(text) || (BANK_RETURN_WORDS.test(text) && carriesDirectDebitReference(tx, item));
 }
 
 /** Ob der Umsatz ausdrücklich eine andere Lastschrift nennt: eine aus Haben oder die Referenz eines anderen Programms */
@@ -218,7 +223,7 @@ export function findUnambiguousDirectDebitReturn(tx: DirectDebitTransaction, ite
   const text = [tx.purpose, tx.bankReference ?? ""].join(" ");
   const iban = compact(tx.counterpartyIban ?? "");
   if (iban !== "" && ![item.debtorIban, ...ownIbans].some((known) => compact(known) === iban)) return null;
-  if (!namedReturnByBank(tx, text) || carriesOtherReference(tx, text, item, items)) return null;
+  if (!namedReturnByBank(tx, text, item) || carriesOtherReference(tx, text, item, items)) return null;
   const haystack = referenceText(tx);
   // „2026-041-2“ ist eine andere Nummer (`whole`), „AN-2026-041“ ein Angebot (`nenntRechnungsnummer`)
   const namesInvoice = (number: string) => purposeContainsNumber(text, number, "whole") && nenntRechnungsnummer(text, number);
