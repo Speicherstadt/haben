@@ -286,7 +286,7 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
   }, 30_000);
 
   it.each(["buyerOrderReference", "despatchAdviceReference"] as const)("%s: leer, zu lang und mit Steuerzeichen lehnt der Filter ab", async (feld) => {
-    for (const falsch of ["", "   ", "x".repeat(101), "PO\u00000012", "PO\n0012", "PO\u008512", "PO\u202e12", "PO\u200b12"]) {
+    for (const falsch of ["", "   ", "x".repeat(101), "PO\u00000012", "PO\n0012", "PO\u008512", "PO\u202e12", "PO\u200b12", "PO\u202812", "PO\u202912"]) {
       const antwort = await send("GET", `/belege?${new URLSearchParams({ [feld]: falsch })}`);
       expect(antwort.status, JSON.stringify(falsch)).toBe(400);
       expect(antwort.json.error!.message).toContain(feld);
