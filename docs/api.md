@@ -2,7 +2,7 @@
 title: "REST-API für Kontakte, Artikel, Rechnungsentwürfe, Angebote, Aufträge, Lieferscheine, Bankumsätze und Übersicht"
 description: >-
   Kontakte mit Lastschriftmandaten, Artikel, Rechnungs-, Angebots- und Lieferscheinentwürfe aus eigenen Werkzeugen über die REST-API in Haben
-  pflegen, Auftragsbestätigungen und Lieferscheine zur Rechnung festschreiben, Bankumsätze liefern und den Stand mit den offenen Posten lesen.
+  pflegen, Auftragsbestätigungen und Lieferscheine zur Rechnung festschreiben, Bankumsätze lesen und liefern und den Stand mit den offenen Posten lesen.
   Mit OpenAPI-Beschreibung.
 ---
 
@@ -29,7 +29,7 @@ Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du 
 | Belege | hochladen (landen als „Zu prüfen“), auflisten und lesen, ob sie schon geprüft und gebucht sind; mit eigenen Rechten [ihre Datei herunterladen](#datei-herunterladen), sie [ändern und buchen](api-buchen.md); nicht löschen oder stornieren |
 | Artikel | Katalogartikel auflisten, suchen, lesen, anlegen und ändern |
 | Leistungen | Zeiteinträge je Kunde auflisten, lesen, anlegen (mit Kennung wiederholbar) und löschen, etwa aus Kimai |
-| Bank | Umsätze in eine am Konto freigegebene Quelle liefern und die Quellen mit ihrem Stand lesen; keine Umsätze lesen, nichts zuordnen |
+| Bank | [Umsätze mit ihrem Zuordnungsstand lesen](api-bankumsaetze.md); [Umsätze liefern](#bankumsätze), in eine am Konto freigegebene Quelle, und die Quellen mit ihrem Stand lesen; nichts zuordnen |
 | Übersicht | [Stand auf einen Blick und offene Posten](api-uebersicht.md) lesen, für die Anzeige in eigenen Programmen |
 | Webhooks | [Ereignisse melden](webhooks.md), etwa „Rechnung bezahlt“ an n8n; eigene Webhooks anlegen, lesen und löschen |
 
@@ -39,9 +39,9 @@ Die vollständige Beschreibung als OpenAPI 3.1 liefert Haben selbst unter `https
 
 1. **Einstellungen › KI-Assistenten und API** öffnen und **Zugang für KI-Assistenten und API einschalten**.
 2. Unter **API-Tokens** einen Namen vergeben (z. B. „Shop-Automation“), die Gültigkeit wählen (30 Tage, 90 Tage oder ein Jahr) und unter **Rechte** je Bereich nur die nötige Stufe wählen. Für Bestellungen sind das unter **REST-API** meist **Kontakte** → *Schreiben* und **Rechnungen** → *Entwürfe*; den Schalter unter **KI-Assistent (MCP)** stellst du dann auf *Aus*.
-3. **Token anlegen** und das Token sofort kopieren: Haben speichert nur seinen SHA-256-Hash und zeigt es nie wieder an.
+3. **Token anlegen** und das Token sofort kopieren: Haben speichert nur seinen SHA-256-Hash und zeigt es nie wieder an. Anlegen geht nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
 
-Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was ein Token darf, sagen allein seine Rechte. Anlegen und widerrufen kann sie nur der Inhaber, nicht der [Zugang der Steuerberatung](steuerberatung.md). Jedes Werkzeug sollte sein eigenes Token bekommen. **Widerrufen** sperrt es sofort, den Zugang ausschalten sperrt alle auf einmal; abgelaufene und widerrufene bleiben in der Liste, und wer ein Token angelegt oder widerrufen hat, steht im Änderungsprotokoll.
+Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was ein Token darf, sagen allein seine Rechte. Anlegen und widerrufen kann sie nur ein Inhaber, nicht der [Zugang der Steuerberatung](steuerberatung.md). Jedes Werkzeug sollte sein eigenes Token bekommen. **Widerrufen** sperrt es sofort, den Zugang ausschalten sperrt alle auf einmal; abgelaufene und widerrufene bleiben in der Liste, und wer ein Token angelegt oder widerrufen hat, steht im Änderungsprotokoll.
 
 | Recht | Erlaubt |
 | --- | --- |
@@ -73,10 +73,11 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `artikel:schreiben` | dazu `POST /artikel`, `PATCH /artikel/{id}` |
 | `leistungen:lesen` | `GET /leistungen`, `GET /leistungen/{id}` |
 | `leistungen:schreiben` | dazu `POST /leistungen`, `DELETE /leistungen/{id}` |
+| `bank:lesen` | `GET /bankumsaetze`, `GET /bankumsaetze/{id}` |
 | `bank:importieren` | `GET /bankquellen`, `POST /bankimporte` |
 | `uebersicht:lesen` | `GET /uebersicht`, `GET /offene-posten` |
 | `webhooks:verwalten` | eigene [Webhooks](webhooks.md) anlegen, lesen, testen und löschen; jedes Ereignis braucht dazu sein Leserecht |
-| `haben:lesen`, `haben:entwuerfe` | nur die Werkzeuge über [MCP](ki-assistenten.md), nicht die REST-API |
+| `haben:lesen`, `haben:entwuerfe`, `haben:bankabruf` | nur die Werkzeuge über [MCP](ki-assistenten.md), nicht die REST-API |
 | `adressbuch:lesen` | nur das [Adressbuch am Handy](kontakte.md#adressbuch-am-handy) unter `/api/carddav/`, mit dem Token als Passwort; nicht die REST-API |
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
@@ -87,7 +88,7 @@ Ebenfalls unter **Weitere Rechte** liegen `belege:dateien`, `belege:bearbeiten` 
 
 ## Grundlagen
 
-- **Adresse:** `https://<deine Adresse>/api/v1`. Die Version steht im Pfad. Innerhalb von `v1` kommen höchstens Felder und Endpunkte dazu; ein Client sollte unbekannte Felder in Antworten deshalb übergehen. Was nicht mehr dazu passt, kommt als `v2`.
+- **Adresse:** `https://<deine Adresse>/api/v1`. Die Version steht im Pfad. Innerhalb von `v1` kommen höchstens Felder und Endpunkte dazu, bei [Bankumsätzen](api-bankumsaetze.md) auch Arten in `kind`; ein Client sollte Unbekanntes in Antworten deshalb übergehen. Was nicht mehr dazu passt, kommt als `v2`.
 - **Anmeldung:** Header `Authorization: Bearer hb_…`. Die Sitzung aus dem Browser reicht der API nicht, das Cookie zählt dort nicht.
 - **Format:** JSON mit `Content-Type: application/json`, höchstens 1 MB je Anfrage. Nur das Hochladen von Belegen und von Anhängen an Rechnungsentwürfe nimmt `multipart/form-data`, mit der Grenze des Uploads unter Belege (20 MB je Datei).
 - **Einheiten wie überall in Haben:** Beträge in ganzen Cent (`5712` = 57,12 €), Steuersätze in Basispunkten (`1900` = 19 %, `700` = 7 %, `0`), Mengen in Tausendsteln (`1000` = 1 Stück, `1500` = 1,5 Stunden), Datum als `JJJJ-MM-TT`.
@@ -806,7 +807,7 @@ curl -s "$HABEN/anlagen?year=2026" -H "Authorization: Bearer $TOKEN"
 Ein eigener Dienst, der Zahlungen bei einem Anbieter abholt, liefert sie mit `POST /bankimporte` als Umsätze an Haben. Die Lieferung folgt dem Importvertrag aus [#306](https://github.com/Speicherstadt/haben/issues/306) (Schema `BankImport` in der OpenAPI-Beschreibung). Haben legt die Umsätze an; zuordnen musst du sie im Bankabgleich, auch auf einem Konto mit [automatischer Zuordnung](bank.md#eindeutige-zahlungseingänge-automatisch-zuordnen).
 
 1. **Quelle freigeben:** in Haben unter **Einstellungen › Bank** an der Zeile des Kontos [Externe Quelle hinzufügen](bank.md#externe-quelle). Anbieter und Kennung dort sind `provider` und `externalAccountId` jeder Lieferung. Ein Token allein legt keine Quelle an; ohne Freigabe antwortet die API mit `404`.
-2. **Token** mit dem Recht „Bankumsätze in freigegebene Quellen liefern“ (`bank:importieren`).
+2. **Token** mit dem Recht „Bankumsätze importieren“ unter **Weitere Rechte** (`bank:importieren`).
 3. **Liefern** wie unten.
 
 Jede Bewegung hat eine feste Kennung beim Anbieter (`sourceEventId`) und eine Komponente: `main` für den Betrag, `fee` für die Gebühr, die der Anbieter einbehält. Ein Netto liefert der Dienst nicht, sonst zählte die Gebühr doppelt. Beträge in Cent, nur Euro; eine Bewegung in anderer Währung oder vor dem Stichtag übernimmt Haben nicht und nennt sie in `warnings`.
@@ -816,6 +817,7 @@ Jede Bewegung hat eine feste Kennung beim Anbieter (`sourceEventId`) und eine Ko
 - **Seiten:** höchstens 1.000 Bewegungen je Lieferung, mehr als Teile desselben Abrufs (`part`); erst mit allen Teilen gilt der Zeitraum als vollständig.
 - **Konflikt:** Kommt eine schon übernommene Bewegung verändert wieder, überschreibt Haben nichts, antwortet mit `409` und sperrt die Quelle, bis du den Konflikt am Konto mit **Klären** löst ([Externe Quelle](bank.md#externe-quelle)).
 - **Stand:** `GET /bankquellen` nennt je Quelle Stichtag, bis wann vollständig geliefert ist (`checkpoint`) und offene Konflikte.
+- **Zurücklesen:** Mit `bank:lesen` nennt [`GET /bankumsaetze`](api-bankumsaetze.md) zu jedem gelieferten Umsatz dieselben Kennungen und was ihm zugeordnet ist.
 
 Eine Zahlung mit Gebühr liefern (erfundene Daten):
 
@@ -869,10 +871,11 @@ Die Antwort (`201`):
     - `rechnungen:extern` liefert Ausgangsrechnungen nur zum Übernehmen ein und liest nur deren Stand und den [Nummernkreis](#nummernkreise), nicht `GET /rechnungen`.
     - `belege:anlegen` kann Belege nur hinzufügen, nicht ändern, löschen oder herunterladen; `belege:bearbeiten` ändert ungebuchte Belege und bucht nichts. Dateien von Belegen gibt nur `belege:dateien` heraus, mit allem, was darin steht.
     - `bank:importieren` liefert nur in Quellen, die du am Konto freigegeben hast, und liest keine Umsätze.
+    - `bank:lesen` liest die Umsätze aller nicht ausgeschlossenen Konten mit Gegenpartei und Verwendungszweck, auch die privater Konten; es ordnet nichts zu und bucht nichts.
     - `uebersicht:lesen` liest nur, was die [Übersicht](api-uebersicht.md) nennt, keine PDFs und keine einzelnen Bankumsätze.
     - Die Mandate eines Kunden mit Kontoinhaber und IBAN liest nur `mandate:lesen` oder `mandate:schreiben`; das PDF einer Rechnung per Lastschrift (`rechnungen:lesen`) nennt die IBAN ihres Mandats. Kein Token ändert oder löscht ein Mandat.
 - Die API meldet sich nur mit dem Token an, nie mit dem Sitzungscookie. Eine fremde Webseite, die du im selben Browser öffnest, kann sie deshalb nicht in deinem Namen aufrufen.
 - Ein Token ist so viel wert wie seine Rechte. Halte es in den Zugangsdaten deines Werkzeugs, nicht im Klartext in Skripten oder Workflows, und erreichst du Haben aus dem Internet, dann nur über HTTPS.
-- Im SSO-Modus hat jedes Token einen verantwortlichen Inhaber; verliert er die Inhaberrolle, deaktiviert Haben seine Tokens, siehe [Tokens nach Gruppenentzug](installation-sso.md#tokens-nach-gruppenentzug).
+- Jedes Token hat einen verantwortlichen Inhaber; wird er [gesperrt oder entfernt](steuerberatung.md#sperren-und-entfernen) oder verliert er im SSO-Modus die Inhaberrolle, deaktiviert Haben seine Tokens, siehe [Tokens nach Gruppenentzug](installation-sso.md#tokens-nach-gruppenentzug).
 
 [Zurück zur Übersicht](ueberblick.md)

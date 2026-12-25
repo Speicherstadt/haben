@@ -277,14 +277,12 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
         ),
       );
       const nichtAbziehbar = ausJournal.summe.bewirtungNichtAbziehbar + ausJournal.summe.geschenkeNichtAbziehbar + ausJournal.summe.gewerbesteuerNichtAbziehbar;
-      zeilen.push(
-        row(
-          "EÜR: Gewinn nach der DATEV-Formel",
-          await gewinnNachDatevFormel(year, nichtAbziehbar, q),
-          (await euerForYear(year, q)).gewinn,
-          "aus den Zeilen der EÜR",
-        ),
-      );
+      const { importOhneGegenprobe = 0, importVomVortragstag = 0 } = ausJournal.summe;
+      const formel = await gewinnNachDatevFormel(year, nichtAbziehbar - importOhneGegenprobe, q);
+      const { gewinn } = await euerForYear(year, q);
+      // Erlöse vom Tag des Saldenvortrags zählen eine vorgetragene Rechnung womöglich doppelt, und die Formel rechnet genauso. Weicht sie
+      // schon ab, bleibt es dabei: Der Abzug könnte die andere Abweichung aufheben.
+      zeilen.push(row("EÜR: Gewinn nach der DATEV-Formel", formel === gewinn ? formel - importVomVortragstag : formel, gewinn, "aus den Zeilen der EÜR"));
     }
   }
   return { zeilen, hinweise };

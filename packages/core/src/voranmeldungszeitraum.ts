@@ -176,6 +176,8 @@ export interface FrequencyBasis {
   firstActivity: string | null;
   /** Erster Monat mit Buchungen (JJJJ-MM): Davor fehlt Steuer in `previousYearTax`; ohne Angabe gilt sie als vollständig */
   firstEntry?: string | null;
+  /** Kleinunternehmer (§ 19 UStG) in `year`: Dann gilt die Regel für Neugründungen nicht (#4038) */
+  kleinunternehmer?: boolean;
 }
 
 const euro = (cents: Cents) => `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(Math.trunc(cents / 100))} €`;
@@ -231,28 +233,41 @@ function unvollstaendigHinweis({ year, firstActivity, firstEntry }: FrequencyBas
 /** 2021 bis 2026 gilt für Neugründungen statt des Monats (§ 18 Abs. 2 Satz 4 UStG) die umgerechnete oder voraussichtliche Steuer (Satz 6) */
 export const neugruendungNachSteuer = (year: number): boolean => year >= 2021 && year <= 2026;
 
+/** Im Jahr der Gründung und im Folgejahr gilt der Monat (§ 18 Abs. 2 Satz 4 UStG), außer 2021 bis 2026 (Satz 6) */
+export const neugruendungMonatlich = (year: number, startYear: number): boolean =>
+  !neugruendungNachSteuer(year) && (startYear === year || startYear === year - 1);
+
+/** Warum ein Kleinunternehmer kein Neugründungsfall nach § 18 Abs. 2 Satz 4 UStG ist: Es ist keine Umsatzsteuer festzusetzen (#4038) */
+export const KLEINUNTERNEHMER_OHNE_SATZ_4 =
+  "Als Kleinunternehmer musst du nicht allein wegen der Gründung monatlich abgeben (Abschn. 18.7 Abs. 1 Satz 4 UStAE).";
+
 /**
  * Vorschlag für den Voranmeldungszeitraum eines Jahres nach § 18 Abs. 2 UStG in der geltenden Fassung. Wer die Tätigkeit im
  * laufenden oder im Vorjahr aufgenommen hat, gibt monatlich ab (Satz 4); für 2021 bis 2026 ist das ausgesetzt (Satz 6): Dann
  * zählt die auf ein Jahr hochgerechnete Steuer des Vorjahres, im Gründungsjahr die voraussichtliche, die Haben nicht kennt.
- * Eine Befreiung gibt es in diesen beiden Jahren dann nicht (Abschn. 18.7 Abs. 5 Satz 3 UStAE).
+ * Eine Befreiung gibt es in diesen beiden Jahren dann nicht (Abschn. 18.7 Abs. 5 Satz 3 UStAE). Für Kleinunternehmer gilt
+ * Satz 4 nicht (Abschn. 18.7 Abs. 1 Satz 4 UStAE): Außerhalb von 2021 bis 2026 zählt wie beim älteren Betrieb die Steuer des
+ * Vorjahres, ohne Hochrechnung.
  */
 export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | null {
   const { year, previousYearTax, firstActivity } = basis;
   const startYear = firstActivity ? Number(firstActivity.slice(0, 4)) : null;
   if (startYear !== null && startYear > year) return null;
   const founder = startYear !== null && startYear >= year - 1;
-  if (founder && !neugruendungNachSteuer(year)) {
+  const nachSatz4 = startYear !== null && neugruendungMonatlich(year, startYear);
+  const nachSatz6 = founder && !nachSatz4;
+  if (nachSatz4 && !basis.kleinunternehmer) {
     const reason = `Tätigkeit ${startYear} aufgenommen: im Gründungsjahr und im Folgejahr monatlich (§ 18 Abs. 2 Satz 4 UStG).`;
     return { frequency: "monatlich", reason, unvollstaendig: null };
   }
   if (startYear === year) return null;
   if (previousYearTax === null) return null;
   // Nur einen Teil des Vorjahres tätig: auf ein Jahr hochrechnen, angefangene Monate voll (§ 18 Abs. 2 Satz 6 UStG)
-  const months = founder && firstActivity ? 13 - Number(firstActivity.slice(5, 7)) : 12;
+  const months = nachSatz6 && firstActivity ? 13 - Number(firstActivity.slice(5, 7)) : 12;
   const vorschlag =
     months < 12
-      ? byAmount(Math.trunc((previousYearTax * 12) / months), `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`, year, founder)
-      : byAmount(previousYearTax, `Steuer ${year - 1}:`, year, founder);
-  return { ...vorschlag, unvollstaendig: unvollstaendigHinweis(basis, months < 12, vorschlag.frequency) };
+      ? byAmount(Math.trunc((previousYearTax * 12) / months), `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`, year, nachSatz6)
+      : byAmount(previousYearTax, `Steuer ${year - 1}:`, year, nachSatz6);
+  const reason = nachSatz4 ? `${vorschlag.reason} ${KLEINUNTERNEHMER_OHNE_SATZ_4}` : vorschlag.reason;
+  return { ...vorschlag, reason, unvollstaendig: unvollstaendigHinweis(basis, months < 12, vorschlag.frequency) };
 }
