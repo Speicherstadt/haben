@@ -9,7 +9,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { today } from "../../today.ts";
 import { openBooks } from "../buchhaltung/index.ts";
-import { ansprechpartnerSnapshot, type Company, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
+import { type Company, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
 import { advanceCurrencyIssue } from "./advance-currency.ts";
 import { deductedRefs, deductionExcess, deductionIds, storedDeductionProblems } from "./advance-deductions.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
@@ -17,7 +17,8 @@ import { withAdvanceVatChange } from "./advance-vat.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
 import { applyRateToDraft, serviceDate } from "./draft-rate.ts";
-import { buyerFrom, buyerIssues, documentFor, draftSeller, invoiceTitle, numberedBuyer } from "./invoice-document.ts";
+import { belegKaeufer } from "./beleg-kaeufer.ts";
+import { buyerIssues, documentFor, draftSeller, invoiceTitle } from "./invoice-document.ts";
 import { lockDraft } from "./invoice-drafts.ts";
 import { correctionRecalculation, storeCorrectionRecalculation } from "./korrektur-neuberechnung.ts";
 import { deliveryNoteProblems, lockForNotes } from "./delivery-note-check.ts";
@@ -116,7 +117,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
         await invoiceDocumentTotals(id, q),
         (await invoiceTotalsById([id], q)).get(id)!,
         await draftSeller(q, company, invoice),
-        buyerFrom(contact, await ansprechpartnerSnapshot(q, invoice.contactPersonId)),
+        await belegKaeufer(q, company, { original: data.corrects, contact, contactPersonId: invoice.contactPersonId }),
         "VORSCHAU",
         documentReference(data.corrects ?? replacement),
         await deductedRefs(lines, q),
@@ -298,13 +299,7 @@ async function buyerForFinalization(
   contact: Contact,
   numberContactId: string | null,
 ): Promise<Buyer> {
-  const buyer = numberedBuyer(
-    corrects?.buyer ?? null,
-    contact,
-    await ansprechpartnerSnapshot(tx, invoice.contactPersonId),
-    company.invoiceNumberFormat,
-    numberContactId !== null,
-  );
+  const buyer = await belegKaeufer(tx, company, { original: corrects, contact, contactPersonId: invoice.contactPersonId });
   // Storno und Korrektur bleiben immer möglich (GoBD), auch wenn die Kundennummer inzwischen zweimal vorkommt;
   // die Eindeutigkeit zählt nur für neue Belege im Kundenkreis
   if (!corrects && numberContactId !== null) {
