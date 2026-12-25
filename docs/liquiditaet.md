@@ -53,7 +53,7 @@ Was überfällig ist, steht heute, Forderungen am nächsten Werktag, mit dem Sta
 Zahlungen, die du erwartest, zu denen es aber noch keine Rechnung, keinen Beleg und keinen Vertrag in Haben gibt, trägst du unter dem Verlauf auf der Karte **Planposten** ein: Privatentnahmen, eine Anschaffung, eine Kaution, eine Förderung.
 
 1. **Planposten hinzufügen** wählen und Text, Richtung und Betrag eingeben, brutto, wie er auf dem Konto steht.
-2. **Rhythmus** wählen: einmalig, monatlich, vierteljährlich oder jährlich. Mit einem Rhythmus kannst du ein Ende eintragen; ohne läuft er weiter.
+2. **Rhythmus** wählen: einmalig, monatlich, vierteljährlich oder jährlich. Mit einem Rhythmus kannst du ein Ende eintragen; ohne läuft er weiter. Ein erster Termin am 29., 30. oder 31. rückt in kürzeren Monaten auf den letzten Tag.
 3. **Sicherheit** wählen; vorgeschlagen ist „erwartet“.
 
 Im Verlauf steht der Posten mit der Quelle „Von Hand“; ein Klick darauf öffnet ihn zum Ändern oder Löschen. Eintragen, ändern und löschen darf nur der Inhaber, die Steuerberatung sieht die Planposten. Dabei gilt:

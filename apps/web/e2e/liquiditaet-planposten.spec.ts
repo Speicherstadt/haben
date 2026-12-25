@@ -101,11 +101,17 @@ test("Planposten: eintragen, im Verlauf sehen und von dort ändern", async ({ pa
   await expect(zeile(page, LAPTOP)).toContainText("-3.000,00");
   await expect(page.locator(".liq-posten").getByRole("row", { name: LAPTOP })).toContainText("-3.000,00");
 
-  // Noch einmal öffnen und abbrechen: Die Meldung vom Speichern davor kommt nicht wieder
+  // Noch einmal öffnen und abbrechen: Die Meldung vom Speichern davor kommt nicht wieder, und „Zurück“ führt auf die vorige Seite
+  const verlauf = () => page.evaluate(() => history.length);
+  const vorher = await verlauf();
   await page.locator(".liq-posten").getByRole("link", { name: LAPTOP }).click();
   await aendern.getByRole("button", { name: "Abbrechen" }).click();
   await expect(aendern).toHaveCount(0);
   await expect(karte(page).getByRole("status")).toHaveCount(0);
+  await zeile(page, LAPTOP).getByRole("button", { name: "Ändern" }).click();
+  await aendern.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(aendern).toHaveCount(0);
+  expect(await verlauf()).toBe(vorher);
 });
 
 test("Planposten: Der Dialog bleibt offen, solange er speichert, und zeigt einen Fehler", async ({ page }) => {

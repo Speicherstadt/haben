@@ -86,7 +86,7 @@ function quelleZiel({ art, id }: LiquiditaetsPosten["quelle"]) {
       return linkOptions({ to: "/bank", search: { umsatz: id, konto: "alle", filter: "alle" } });
     case "planposten":
       // Dieselbe Seite mit derselben Ansicht, dazu der Dialog
-      return linkOptions({ from: "/auswertungen/liquiditaet", to: ".", search: (s) => ({ ...s, planposten: id }), resetScroll: false });
+      return linkOptions({ from: "/auswertungen/liquiditaet", to: ".", search: (s) => ({ ...s, planposten: id }), replace: true, resetScroll: false });
   }
 }
 
