@@ -1256,6 +1256,13 @@ section.elster-zu { gap: 4px; }
 .todo-zeile { display: flex; align-items: center; gap: 4px; }
 .todo-zeile .todo { flex-grow: 1; min-width: 0; }
 .todo-zeile .btn { flex-shrink: 0; }
+.vorpruefung-erledigt { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: var(--muted); }
+.vorpruefung-liste { list-style: none; margin: 0; padding: 0; }
+.vorpruefung-liste svg { flex: none; color: var(--info-ink); }
+.vorpruefung-liste .ist-warnung svg { color: var(--warn-dot); }
+.vorpruefung-liste .todo-action { flex: none; white-space: nowrap; }
+.vorpruefung-erledigt li { display: flex; align-items: center; gap: 8px; }
+.vorpruefung-erledigt svg { flex: none; color: var(--accent-ink); }
 .todo-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--muted); }
 .todo-body { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; }
 .todo-title { font-weight: 500; }
@@ -1265,6 +1272,10 @@ section.elster-zu { gap: 4px; }
 @media (max-width: 640px) {
   .todo { margin-inline: -8px; padding-inline: 8px; }
   .todo-zeile .todo { margin-right: 0; }
+  /* Die Aktion steht unter dem Text, an seiner Kante (Symbol 20px, Abstand 12px) */
+  .vorpruefung-liste .todo { flex-wrap: wrap; row-gap: 4px; }
+  .vorpruefung-liste .todo-body { flex: 1 1 calc(100% - 32px); min-width: 0; }
+  .vorpruefung-liste .todo-action { margin-left: 32px; }
   .card:has(.todo) .trimmed-more { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
   .card:has(.todo) .trimmed-all { margin-inline: 0; }
 }
@@ -1924,6 +1935,10 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-row .line-title.with-kind > .line-unter-name { grid-column: -3 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-unter-name { grid-column: -2 / -1; }
 .line-row .line-title > .line-unter-name:empty { display: none; }
+/* Pflichtfelder des Artikels (#1142) über der Beschreibung, nebeneinander, solange jedes Platz für eine Seriennummer hat */
+.line-pflichtfelder { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; align-items: start; }
+.line-pflichtfelder > .field { min-width: 0; }
+.line-pflichtfelder .field-label { overflow-wrap: anywhere; }
 .line-unter-name > .line-add { margin-left: -8px; }
 .line-number { align-self: center; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Kopfzeile einer Gruppe (#2259): Griff, Nummer und Überschrift in einer Reihe; die Zwischensumme als letzte Zeile der Gruppe */

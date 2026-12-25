@@ -415,6 +415,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Angebotsentwürfe anlegen, ändern 
     await rejected({ contactId, lines: [line({ discount: { kind: "prozent", value: 1000 } })] });
     await rejected({ contactId, lines: [] });
     await rejected({ contactId, lines: [line({ kind: "bonus" })] });
+    // Pflichtfelder des Artikels fragt erst die Rechnung ab (#1142)
+    await rejected({ contactId, lines: [line({ customFields: { Seriennummer: "A1" } })] });
     expect(await rejected({ contactId, issueDate: "2027-03-01", validUntil: "2027-02-28", lines: [line()] })).toEqual(["validUntil"]);
     // Eine Alternative braucht ihre Hauptposition direkt darüber, und eine Position muss zur Summe zählen
     expect(await rejected({ contactId, lines: [line({ kind: "alternative" })] })).toEqual(["lines"]);

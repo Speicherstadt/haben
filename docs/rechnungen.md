@@ -170,6 +170,7 @@ Der Editor listet auf, was noch fehlt:
 
 - Firmendaten: Name, Anschrift, E-Mail-Adresse, IBAN, Steuernummer oder USt-IdNr. Ein [Angebot](angebote.md#angebot-ohne-eigene-ust-idnr) geht auch ohne die Nummern.
 - Kunde gewählt, mindestens eine Position.
+- Angaben zu den [Pflichtfeldern der Artikel](rechnungen-texte.md#pflichtfelder), etwa die Seriennummer.
 - Umsatzsteuer passt (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)), auch zum Kleinunternehmerstatus.
 - Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; ein [Verkauf aus dem Anlagevermögen](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt dabei nicht mit. Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
 - Ergeben die Positionen zu 0 % auf „Regulär“ zusammen nicht 0,00 €, fragt Haben nach: Sie zählen als [Umsatz zum Nullsatz](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung) (Photovoltaik, Kz 87). Bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf und wird nicht versendet; diese schreibst du jedes Mal von Hand fest. Ein Storno und die Korrektur einer übernommenen Rechnung fragen nicht.
@@ -338,7 +339,7 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 
 - Fällige Rechnungen entstehen spätestens eine Stunde nach dem Termin; war Haben aus, holt es verpasste Termine mit ihrem Datum nach. **… fällige jetzt anlegen** in der Liste startet den Lauf sofort.
 - Der Lauf nimmt sich die Vorlagen nach **Nächste Rechnung am** vor, bei gleichem Datum nach dem Namen. Mit **Sofort festschreiben** bekommen die Rechnungen in dieser Reihenfolge ihre Nummern; die nachgeholten Termine einer Vorlage sind alle dran, bevor die nächste Vorlage folgt.
-- Scheitert das Festschreiben, etwa weil die IBAN fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
+- Scheitert das Festschreiben, etwa weil die IBAN oder die Angabe zu einem neuen [Pflichtfeld](rechnungen-texte.md#pflichtfelder) fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
 - Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 - Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
 
@@ -380,7 +381,7 @@ Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen 
 - **PDF herunterladen** liefert `<Belegart>-<Nummer>-<Betrieb>.pdf`, etwa `Rechnung-RE-2026-0034-Muster-GmbH.pdf`; **XML herunterladen** `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-`. Der Betrieb ist der Name, der auf der Rechnung steht, auch wenn die Firma inzwischen anders heißt. Beide sind genau die Dateien vom Festschreiben.
 - **Rest ausbuchen**, **Lieferscheine** und **Anhänge** stehen zum Aufklappen in einer Karte; Lieferscheine und Anhänge sind offen, sobald es welche gibt.
 - **Lieferscheine** zeigt die Lieferscheine aus der Rechnung und die, die sie abrechnet. **Lieferschein anlegen** legt dort einen Entwurf mit Positionen und Mengen an, ohne Preise; festgeschrieben bekommt er eine eigene Nummer ([Lieferscheine](angebote.md#lieferscheine)).
-- **Kopieren** legt einen neuen Entwurf an. Er übernimmt alles außer Datum (heute), Nummer, Leistungszeitraum, Kurs, Anhängen und dem Bezug zu einem Angebot oder zu Lieferscheinen; aus „bereits bezahlt“ wird Überweisung. Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korrektur, Abschlags- und Schlussrechnung nicht.
+- **Kopieren** legt einen neuen Entwurf an. Er übernimmt alles außer Datum (heute), Nummer, Leistungszeitraum, Kurs, Anhängen, den Angaben zu [Pflichtfeldern](rechnungen-texte.md#pflichtfelder) und dem Bezug zu einem Angebot oder zu Lieferscheinen; aus „bereits bezahlt“ wird Überweisung. Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korrektur, Abschlags- und Schlussrechnung nicht.
 - Unter **Zahlungen** stehen die Zahlungen aus dem [Bankabgleich](bank.md) und dem [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Solange die Rechnung offen ist, führt bei [eingeblendeter](einrichtung.md#bereiche-ausblenden) Kasse **Barzahlung in der Kasse erfassen** ins Kassenbuch und, mit einem Konto für Umsätze von Hand, **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus).
 - Mit einer [Ablage im Dokumentenarchiv](dokumentenarchiv.md) steht unter den Eckdaten der Stand der Übertragung.
 

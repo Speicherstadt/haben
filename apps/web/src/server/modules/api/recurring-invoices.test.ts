@@ -281,6 +281,13 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect((await (await call(readToken, "GET", path(id))).json()).lines[0]).toMatchObject({ arbeitskosten: true, arbeitsanteil });
   });
 
+  it("lehnt einen Arbeitsanteil über dem Einzelpreis ab, beim Anlegen und beim Ändern (#3620, #1142)", async () => {
+    const [position] = newTemplate().lines;
+    const lines = [{ ...position, arbeitskosten: true, arbeitsanteil: { kind: "betrag", value: position!.unitPrice + 1 } }];
+    const antworten = [await call(createToken, "POST", collection, newTemplate({ lines })), await call(editToken, "PATCH", path(await create()), { lines })];
+    expect(antworten.map((antwort) => antwort.status)).toEqual([400, 400]);
+  });
+
   it("liest Positionen älterer Vorlagen ohne die später eingeführten Felder", async () => {
     const id = await create();
     const legacy = [{ description: "Alt", quantity: 2000, unit: "Std.", unitPrice: 7000, taxRate: 700 }];

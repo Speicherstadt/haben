@@ -249,3 +249,4 @@ export { runExistingDuplicateCheck } from "./duplicate-scan.ts";
 export { gezahlteSteuern, letzteVorauszahlungen } from "./gezahlte-steuern.ts";
 
 export { kontoStandAm } from "./kontostand.ts";
+export { insertAllocation } from "./settlement-store.ts";

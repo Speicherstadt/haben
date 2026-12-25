@@ -17,6 +17,7 @@ export {
 export { applyDatevContactImport, planDatevContactImport, type DatevContactImportPlan } from "./datev-kontakte-import.ts";
 export { assertKnownUnit, createUnit, listUnits, loadUnitCodes, setUnitArchived, UnitError, type Unit } from "./units.ts";
 export {
+  activeArticlesByNumber,
   articleInputSchema,
   customerDiscountsSchema,
   discountsForContact,

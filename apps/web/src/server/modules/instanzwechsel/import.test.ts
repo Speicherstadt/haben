@@ -1278,6 +1278,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select number, description_en, detail_en from articles`).toEqual([{ number: "L-1", description_en: "", detail_en: "" }]);
   });
 
+  it("nimmt die Pflichtfelder der Artikel mit; aus einer Datei der Version 47 kommen keine (#1142)", async () => {
+    await testinstanz();
+    await sql`update articles set required_fields = '{Seriennummer,Garantie bis}'`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select required_fields from articles`).toEqual([{ required_fields: ["Seriennummer", "Garantie bis"] }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const articles = inhalt.articles.map(({ requiredFields: _p, ...artikel }: Zeile) => artikel);
+    const alt = withChecksum({ ...inhalt, version: 47, articles });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select number, required_fields from articles`).toEqual([{ number: "L-1", required_fields: [] }]);
+  });
+
   it.each([21, 22])("liest eine Datei der Version %i: Ansprechpartner ohne Anrede bekommen eine leere (#3129)", async (version) => {
     await testinstanz();
     const zip = await exportierenUndNeu();

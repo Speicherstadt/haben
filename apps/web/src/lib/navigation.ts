@@ -201,6 +201,7 @@ const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords
     keywordsEinzelunternehmen: "Steuer-Rücklage Steuerrücklage Steuern zurücklegen",
   },
   { unter: "/auswertungen", to: "/auswertungen/vertraege", label: "Verträge", keywords: "Vertrag Fixkosten feste Einnahmen Ausgaben" },
+  { unter: "/auswertungen", to: "/auswertungen/vorpruefung", label: "Vorprüfung", keywords: "Monatscheck Monat vollständig fehlt offen" },
 ];
 
 /** Navigation der Steuerberatung: nur lesen */

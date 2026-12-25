@@ -274,6 +274,7 @@ export const MIT_DATEN_DATEIEN = [
   "theme-picker.spec.ts",
   "verfahrensdokumentation.spec.ts",
   "vertraege.spec.ts",
+  "vorpruefung.spec.ts",
   "vorschau-breite.spec.ts",
   "vorschau.spec.ts",
   "webhooks.spec.ts",

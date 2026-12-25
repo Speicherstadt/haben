@@ -2996,6 +2996,8 @@ export const articles = pgTable(
     /** Nur ein Teil davon ist Arbeit (#3620): Prozent oder Betrag je Einheit im Preismodus, immer positiv; beide null = alles */
     arbeitsanteilProzent: integer("arbeitsanteil_prozent").$type<BasisPoints>(),
     arbeitsanteilBetrag: bigint("arbeitsanteil_betrag", { mode: "number" }).$type<Cents>(),
+    /** Namen der Pflichtfelder (#1142), etwa „Seriennummer“; ihre Werte stehen in der Beschreibung der Position (lib/pflichtfelder.ts) */
+    requiredFields: text("required_fields").array().notNull().default(sql`'{}'::text[]`),
     /** Interne Notiz, erscheint nicht auf Belegen */
     note: text("note").notNull().default(""),
     /** Herkunft aus dem sevDesk-Abruf (GET /Part); ein neuer Abruf legt den Artikel nicht noch einmal an */

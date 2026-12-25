@@ -13,6 +13,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { hatKostenstellenwahl, pruefeVorlagenKostenstellen } from "./recurring-cost-centers.ts";
+import { pflichtfeldIssues } from "./pflichtfeld-pruefung.ts";
 import { planRecurringRun } from "./recurring-schedule.ts";
 import { recurringInputSchema, type recurringPatchSchema, type RecurringInput } from "./recurring-schema.ts";
 import { rechnungenZurVorlage } from "./recurring-termin.ts";
@@ -117,6 +118,13 @@ async function checkAnsprechpartner(tx: Tx, contactId: string, person: string | 
   if (problem) throw new RecurringError(problem, { felder: ["contactPersonId"] });
 }
 
+/** Zum Festschreiben braucht jede Position ihre Pflichtfelder (#1142), sonst bliebe jede Rechnung daraus als Entwurf stehen */
+async function checkPflichtfelder(tx: Tx, { active, mode, lines, groupedNumbering }: Pick<RecurringInvoice, "active" | "mode" | "lines" | "groupedNumbering">) {
+  if (!active || mode !== "festschreiben") return;
+  const issues = await pflichtfeldIssues(tx, lines, groupedNumbering);
+  if (issues.length > 0) throw new RecurringError(`${issues.join(", ")}.`, { felder: ["lines"] });
+}
+
 export async function createRecurring(actor: string, input: RecurringInput): Promise<RecurringInvoice> {
   return withActor(actor, async (tx) => {
     const row = values(input);
@@ -124,6 +132,7 @@ export async function createRecurring(actor: string, input: RecurringInput): Pro
     await checkProfil(tx, row.letterheadProfileId);
     await checkAnsprechpartner(tx, row.contactId, row.contactPersonId);
     await pruefeVorlagenKostenstellen(tx, row.lines);
+    await checkPflichtfelder(tx, row);
     const [created] = await tx.insert(schema.recurringInvoices).values(row).returning();
     return created!;
   });
@@ -171,7 +180,10 @@ async function saveRecurringUpdate(actor: string, id: string, changes: (previous
     if (row.contactId !== undefined && row.contactId !== previous.contactId) await checkCustomer(tx, row.contactId);
     if (row.letterheadProfileId && row.letterheadProfileId !== previous.letterheadProfileId) await checkProfil(tx, row.letterheadProfileId);
     await checkAnsprechpartner(tx, row.contactId ?? previous.contactId, row.contactPersonId, previous.contactPersonId);
-    if (row.lines) await pruefeVorlagenKostenstellen(tx, row.lines, previous.lines);
+    if (row.lines) {
+      await pruefeVorlagenKostenstellen(tx, row.lines, previous.lines);
+      await checkPflichtfelder(tx, { ...previous, ...row, lines: row.lines });
+    }
     // Unveränderter Termin: Ankertag behalten, sonst würde aus dem Monatsletzten nach dem Speichern am 30.11. der 30.
     // Nur bei Monaten: Wochenläufe schieben den Termin, nicht den Ankertag
     const nextDate = row.nextDate ?? previous.nextDate;

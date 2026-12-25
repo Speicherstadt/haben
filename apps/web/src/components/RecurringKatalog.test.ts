@@ -74,6 +74,7 @@ const artikel: ArticleOption = {
   taxRate: 1900,
   priceIncludesTax: false,
   arbeitskosten: true,
+  requiredFields: [],
   arbeitsanteil: { kind: "prozent", value: 6000 },
   discounts: [{ contactId: KUNDE, discount: { kind: "prozent", value: 1000 } }],
 };
@@ -132,6 +133,12 @@ describe("Formular der Vorlage", () => {
     const html = formular(vorlage(), []);
     expect(html).not.toContain("data-katalog");
     expect(html).toContain('aria-label="Bezeichnung Position 1"');
+  });
+
+  it("fragt die Pflichtfelder des Artikels an der Position ab (#1142)", () => {
+    const mitArtikel = vorlage({ lines: [{ ...position, itemNumber: "W-100", description: "Wartung", detail: "Anlage: Halle 3" }] });
+    expect(formular(mitArtikel, [{ ...artikel, requiredFields: ["Anlage"] }])).toMatch(/<input[^>]*aria-label="Anlage zu Position 1"[^>]*value="Halle 3"/);
+    expect(formular(mitArtikel, [artikel])).not.toContain("Anlage zu Position 1");
   });
 
   it.each(["de", "en"] as const)("fügt Artikel in der Sprache des Kunden ein (%s)", (language) => {

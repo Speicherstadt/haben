@@ -4331,15 +4331,22 @@
     {
       "idx": 618,
       "version": "7",
-      "when": 1798225413252,
-      "tag": "0618_vorgemerkte_umsaetze",
+      "when": 1798226754340,
+      "tag": "0618_artikel_pflichtfelder",
       "breakpoints": true
     },
     {
       "idx": 619,
       "version": "7",
-      "when": 1798225428575,
-      "tag": "0619_vorgemerkte_umsaetze_trigger",
+      "when": 1798229452157,
+      "tag": "0619_vorgemerkte_umsaetze",
+      "breakpoints": true
+    },
+    {
+      "idx": 620,
+      "version": "7",
+      "when": 1798229466163,
+      "tag": "0620_vorgemerkte_umsaetze_trigger",
       "breakpoints": true
     }
   ]

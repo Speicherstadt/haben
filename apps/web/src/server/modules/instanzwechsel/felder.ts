@@ -205,6 +205,7 @@ export const FELDER = {
       "arbeitskosten",
       "arbeitsanteilProzent",
       "arbeitsanteilBetrag",
+      "requiredFields",
       "note",
       "sevdeskId",
       "lexofficeId",
