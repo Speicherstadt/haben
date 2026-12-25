@@ -326,6 +326,13 @@ describe("Konto im Dialog wechseln (#521)", () => {
       expect(zuordnungFuerKonto(zuordnungBeginnen(zeilen, stored), zeilen, null)).toEqual({ ...zuordnungBeginnen(zeilen, null), zurueckgesetzt: true });
     });
 
+    it("heißt es nicht „keine Zuordnung gespeichert“, wenn die nachgeladene des Kontos für eine andere Zeile der Datei gilt als die gezeigte", () => {
+      const start = zuordnungFuerKonto(zuordnungBeginnen(zeilen, stored), zeilen, null);
+      expect(start).toMatchObject({ headerRow: 0, zurueckgesetzt: true });
+      expect(zeigtZurueckgesetzt(start, "konto-b", zeilen, null)).toBe(true);
+      expect(zeigtZurueckgesetzt(start, "konto-b", zeilen, stored)).toBe(false);
+    });
+
     it("gilt bei einem Konto mit eigener Zuordnung dessen Zeile", () => {
       const kontoB: BankCsvMapping = { header: zeilen[0]!.cells, columns: { bookingDate: 0, amount: 2 }, amountFormat: "de" };
       expect(zuordnungFuerKonto(zuordnungBeginnen(zeilen, stored), zeilen, kontoB)).toMatchObject({ headerRow: 0, saved: true, mapping: kontoB });
