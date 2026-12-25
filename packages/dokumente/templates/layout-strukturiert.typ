@@ -5,7 +5,7 @@
 #show: seite.with(groesse: 9pt)
 
 // Option „Tabelle“: mit Gitter (Vorgabe) oder mit Streifen: Kopf und Gesamtbetrag auf voller Akzentfarbe, jede zweite Position
-// hell hinterlegt, keine Linien
+// hell hinterlegt, keine Linien, ebenso der Zahlungsplan
 #let mit-streifen = option("tabelle", "gitter") == "streifen"
 #let kopf(body, farbe: ink) = medium(text(size: 7.8pt, fill: farbe, body))
 #let gitter = 0.4pt + rule
@@ -33,10 +33,12 @@
 #titel(groesse: 15pt)
 #einleitung()
 #if mit-streifen {
-  positionen(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: streifen, inset: (x: 1.8mm, y: 2.2mm))
-  summen(stil: "kasten", flaeche: accent, kasten-text: auf-akzent)
+  positionen(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: streifen)
+  // Alle Flächen enden an derselben Kante
+  summen(stil: "kasten", flaeche: accent, kasten-text: auf-akzent, kasten-innen: 1.6mm)
+  abschluss(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: (x, y) => if y == 0 { accent } else if calc.even(y) { accent.lighten(92%) })
 } else {
   positionen(kopf: kopf, stroke: gitter, fill: flaeche, inset: (x: 1.8mm, y: 1.9mm))
   summen(stil: "kasten", flaeche: accent.lighten(90%))
+  abschluss(kopf: kopf, stroke: gitter)
 }
-#abschluss(kopf: kopf, stroke: gitter)

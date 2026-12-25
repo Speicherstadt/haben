@@ -32,7 +32,7 @@
 }
 #titel(groesse: 15pt)
 #if mit-streifen {
-  mahnung-inhalt(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: streifen, summen-stil: "kasten", summen-flaeche: accent, kasten-text: auf-akzent)
+  mahnung-inhalt(kopf: kopf.with(farbe: auf-akzent), stroke: none, fill: streifen, summen-stil: "kasten", summen-flaeche: accent, kasten-text: auf-akzent, kasten-innen: 1.6mm)
 } else {
   mahnung-inhalt(kopf: kopf, stroke: gitter, fill: flaeche, summen-stil: "kasten")
 }

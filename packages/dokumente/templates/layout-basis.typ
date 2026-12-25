@@ -454,7 +454,7 @@
 )
 
 // Ragt der Kasten um den Gesamtbetrag nicht in den Rand, rücken alle Zeilen der Summen so weit ein
-#let kasten-einzug(stil) = if stil == "kasten" { 2mm - ueberstand(2mm) } else { 0mm }
+#let kasten-einzug(stil, innen: 2mm) = if stil == "kasten" { innen - ueberstand(innen) } else { 0mm }
 
 // Betrag doppelt unterstrichen, wie der Abschluss einer Rechnung in der Buchhaltung
 #let doppelt-unterstrichen(betrag, farbe: ink) = context {
@@ -463,11 +463,11 @@
 }
 
 // Summenblock rechts, mindestens 80 mm, sonst so breit wie die längste Zeile. stil: "linie" (Linie über dem Gesamtbetrag),
-// "kasten" (Gesamtbetrag auf einer Fläche) oder "doppellinie"
-#let summen(stil: "linie", farbe: accent, flaeche: accent-soft, kasten-text: ink, gesamt-groesse: 1em) = if d.totals != none { context {
+// "kasten" (Gesamtbetrag auf einer Fläche, kasten-innen ist ihr Innenabstand) oder "doppellinie"
+#let summen(stil: "linie", farbe: accent, flaeche: accent-soft, kasten-text: ink, kasten-innen: 2mm, gesamt-groesse: 1em) = if d.totals != none { context {
   let zeilen = (..d.totals.rows, d.totals.gross)
   let breitest(werte) = calc.max(0pt, ..werte.map(wert => measure(text(wert)).width))
-  let einzug = kasten-einzug(stil)
+  let einzug = kasten-einzug(stil, innen: kasten-innen)
   let inhalt = breitest(zeilen.map(zeile => zeile.label)) + breitest(zeilen.map(zeile => zeile.value)) * (gesamt-groesse / 1em) + 8mm + 2 * einzug
   let breite = calc.min(satzbreite.to-absolute(), calc.max(80mm.to-absolute(), inhalt.to-absolute()))
   align(right, block(width: breite, breakable: false, {
@@ -484,7 +484,7 @@
     )
     if stil == "kasten" {
       // Der Text bleibt bündig mit den Zeilen darüber
-      block(width: 100%, fill: flaeche, inset: (x: einzug, y: 2.6mm), outset: (x: 2mm - einzug), gesamt)
+      block(width: 100%, fill: flaeche, inset: (x: einzug, y: 2.6mm), outset: (x: kasten-innen - einzug), gesamt)
     } else if stil == "doppellinie" {
       line(length: 100%, stroke: 0.6pt + farbe)
       v(2.2mm)
@@ -518,13 +518,16 @@
 
 // Zahlungsplan (Angebot, Auftragsbestätigung), Pflichthinweis ohne Steuerausweis, Zahlung mit GiroCode, Unterschrift
 // (Lieferschein) und Hinweis
-#let abschluss(kopf: body => medium(text(size: 8pt, fill: accent, body)), stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) }) = {
+#let abschluss(kopf: body => medium(text(size: 8pt, fill: accent, body)), stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) }, fill: none) = {
   let plan = d.at("plan", default: none)
   if plan != none {
     block(breakable: false, {
       semibold(plan.title)
       v(1mm)
-      plan-tabelle(plan, kopf, zellentext, satz-tabelle, innen: 6 * 1.6mm, stroke: stroke)
+      if fill == none { plan-tabelle(plan, kopf, zellentext, satz-tabelle, innen: 6 * 1.6mm, stroke: stroke) } else {
+        // Mit Flächen ragt der Plan wie die Positionen um den Innenabstand in den Rand
+        plan-tabelle(plan, kopf, zellentext, satz-tabelle.with(haengend: true), innen: 8 * 1.6mm - 2 * ueberstand(1.6mm), stroke: stroke, fill: fill)
+      }
     })
     v(4mm)
   }
@@ -564,6 +567,7 @@
   summen-stil: "linie",
   summen-flaeche: accent-soft,
   kasten-text: ink,
+  kasten-innen: 2mm,
   haengend: auto,
 ) = {
   let titel = d.at("invoiceLabels", default: (number: "Rechnung", date: "Rechnungsdatum"))
@@ -583,13 +587,13 @@
   v(3mm)
   align(right, block(width: 95mm, breakable: false, {
     set block(spacing: 0pt)
-    let einzug = kasten-einzug(summen-stil)
+    let einzug = kasten-einzug(summen-stil, innen: kasten-innen)
     pad(x: einzug, zeilen-grid(d.rows))
     v(2.2mm)
     let betrag = semibold(d.total.value)
     let gesamt = grid(columns: (1fr, auto), align: (left, right), semibold(d.total.label), if summen-stil == "doppellinie" { doppelt-unterstrichen(betrag) } else { betrag })
     if summen-stil == "kasten" {
-      block(width: 100%, fill: summen-flaeche, inset: (x: einzug, y: 2.6mm), outset: (x: 2mm - einzug), text(fill: kasten-text, gesamt))
+      block(width: 100%, fill: summen-flaeche, inset: (x: einzug, y: 2.6mm), outset: (x: kasten-innen - einzug), text(fill: kasten-text, gesamt))
     } else {
       line(length: 100%, stroke: 0.6pt + accent)
       v(2.2mm)

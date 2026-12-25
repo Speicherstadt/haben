@@ -78,11 +78,22 @@ describe("Strukturiert: Tabelle mit Streifen", () => {
     const svg = await streifen("beleg");
     expect(flaechen(svg, "#1f6f5c")).toBe(KOPF.length + 1);
     expect(flaechen(svg, "#edf3f2")).toBe(KOPF.length);
-    // Nur dort steht helle Schrift: Der Zahlungsplan hat keine Fläche und bliebe sonst unlesbar
+    // Nur dort steht helle Schrift
     const hell = texte(svg).filter((t) => t.farbe === "#ffffff");
     expect(hell.map((t) => t.text)).toEqual([...KOPF, "Gesamtbetrag", blatt.beleg().totals!.gross.value]);
-    const angebot = texte(await streifen("beleg", beispiel("Angebot")));
-    expect(angebot.filter((t) => t.text === "Fällig bei").map((t) => t.farbe)).toEqual(["#16211c"]);
+  });
+
+  it("der Zahlungsplan sieht aus wie die Positionen", async () => {
+    const angebot = beispiel("Angebot") as Daten & { plan: { rows: unknown[] } };
+    angebot.plan.rows = [angebot.plan.rows[0], angebot.plan.rows[0]];
+    const [mit, ohne] = [await streifen("beleg", angebot), await streifen("beleg", { ...angebot, plan: null })];
+    expect(
+      texte(mit)
+        .filter((t) => t.text === "Fällig bei")
+        .map((t) => t.farbe),
+    ).toEqual(["#ffffff"]);
+    expect(flaechen(mit, "#1f6f5c") - flaechen(ohne, "#1f6f5c")).toBe(4);
+    expect(flaechen(mit, "#edf3f2") - flaechen(ohne, "#edf3f2")).toBe(4);
   });
 
   it.each(["#1F6F5C", "#F2C230", "#777777", "#000000"])("die Schrift auf %s liest sich so gut wie möglich", async (accent) => {

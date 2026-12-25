@@ -1,5 +1,5 @@
 // Modern (#113): große Überschrift mit einem kurzen Strich in der Akzentfarbe darüber, viel Luft, offene Tabelle,
-// der Gesamtbetrag groß. Optionen: Akzentfarbe farbig oder sparsam, Linie über dem Fuß. Vorgabe Nunito Sans. Nach DIN 5008 Form B.
+// der Gesamtbetrag groß. Optionen: Akzentfarbe farbig oder sparsam, Linie über dem Fuß, Gesamtbetrag auch oben. Vorgabe Nunito Sans. Nach DIN 5008 Form B.
 #import "layout-basis.typ": *
 
 // Option „Linie über dem Fuß“: ohne (Vorgabe, wie die offene Tabelle) oder mit

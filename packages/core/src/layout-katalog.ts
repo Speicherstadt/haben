@@ -72,7 +72,7 @@ export const EINGEBAUTE_LAYOUTS: readonly EingebautesLayout[] = [
   {
     id: "klar",
     name: "Klar",
-    beschreibung: "Schlicht und serifenlos, Kerndaten an einer feinen Linie oder auf einer Karte in der Akzentfarbe",
+    beschreibung: "Schlicht und serifenlos, Kerndaten an einer feinen Linie, auf einer Karte oder als Kacheln in der Akzentfarbe",
     vorlagen: vorlagen("klar"),
     vorgaben: { font: "inter", accent: DEFAULT_ACCENT },
     logo: ["rechts", "links", "mitte"],
@@ -136,7 +136,7 @@ export const EINGEBAUTE_LAYOUTS: readonly EingebautesLayout[] = [
   {
     id: "strukturiert",
     name: "Strukturiert",
-    beschreibung: "Tabellen mit Gitter, weitere Referenzen als eigener Block, für viele Angaben",
+    beschreibung: "Tabellen mit Gitter oder Streifen, weitere Referenzen als eigener Block, für viele Angaben",
     vorlagen: vorlagen("strukturiert"),
     vorgaben: { font: "plex-sans", accent: DEFAULT_ACCENT },
     logo: ["rechts", "links", "mitte"],
