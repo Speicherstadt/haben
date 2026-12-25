@@ -22,7 +22,8 @@ const ISOLATION_NOETIG =
 
 /**
  * Prüft, ob eine Testdatei Modul-Mocks, Env-/Global-Änderungen oder eigene Umgebungen nutzt und daher isoliert laufen muss.
- * Geprüft wird nur die Datei selbst: Ein Helfer, der `process.env` für sie setzt, steht mit Namen in ISOLATION_NOETIG.
+ * Geprüft wird nur die Datei selbst: Ein Helfer, der für sie eigene Werte in `process.env` setzt, steht mit Namen in
+ * ISOLATION_NOETIG. `setupTestDb` gehört nicht dazu, es setzt überall dieselben.
  */
 export function brauchtIsolation(inhalt: string): boolean {
   return ISOLATION_NOETIG.test(inhalt);
