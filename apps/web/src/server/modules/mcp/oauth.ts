@@ -6,6 +6,7 @@ import { clientIp } from "../../client-ip.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
+import { freshLogin } from "../../frische-anmeldung.ts";
 import { currentTokenOwners, tokenEvent } from "../../token-responsibility.ts";
 import { AUTH_METHODS, authenticateClient, findClient, hashSecret, OAuthError, registerClient, type OAuthClient } from "./oauth-clients.ts";
 import { redirectUriMatches } from "./oauth-redirect.ts";
@@ -141,15 +142,6 @@ export function resetOAuthStateForTests() {
   hits.clear();
 }
 
-/**
- * Zulassen nur mit frischer Anmeldung (#96): Jemand kann in seinem eigenen claude.ai-Konto diese Adresse eintragen und dem
- * Inhaber den Link schicken; ein Klick in einer alten, offenen Sitzung würde dann das fremde Konto verbinden. Gezählt wird
- * ab dem Anlegen der Sitzung, wie bei `freshAge` von Better Auth, das aber für alle Endpunkte gälte.
- */
-export const FRESH_LOGIN_MS = 5 * 60_000;
-
-export const freshLogin = (signedInAt: Date, now = Date.now()) => now - signedInAt.getTime() < FRESH_LOGIN_MS;
-
 /** Der Inhaber auf der Zustimmungsseite und wann er sich angemeldet hat */
 export interface ConsentOwner {
   id: string;
@@ -171,6 +163,8 @@ export async function decideAuthorization(
   if (check.kind === "fehler") throw new OAuthError("invalid_request", check.message);
   if (check.kind === "zurueck") return check.url;
   if (!approve) return withQuery(check.redirectUri, { error: "access_denied", error_description: "Der Inhaber hat abgelehnt.", state: check.state });
+  // Jemand kann in seinem eigenen claude.ai-Konto diese Adresse eintragen und dem Inhaber den Link schicken; ein Klick in einer
+  // alten, offenen Sitzung würde dann das fremde Konto verbinden (#96)
   if (!freshLogin(owner.signedInAt, now)) throw new OAuthError("login_required", "Bitte für die Freigabe erneut anmelden.", 403);
   for (const [key, pending] of codes) if (pending.expiresAt <= now) codes.delete(key);
   const code = randomBytes(32).toString("base64url");
