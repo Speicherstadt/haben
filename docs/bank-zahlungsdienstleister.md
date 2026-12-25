@@ -133,7 +133,7 @@ Haben führt dann kein Verrechnungskonto und keinen Saldo, und das Konto fehlt i
 | Umsatz im PayPal-Konto | Was du tust |
 | --- | --- |
 | Zahlung eines Kunden, Einkauf für den Betrieb | wie sonst der Rechnung oder dem Beleg zuordnen; statt des Verrechnungskontos steht [Entnahme oder Einlage](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage) |
-| Gebühr zu einer betrieblichen Zahlung | mit der Zahlung oder als **Kontoführung und Bankgebühren** buchen; sie ist Betriebsausgabe ([§ 4 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__4.html)). Haben schlägt sie nicht vor, weil es private und betriebliche Gebühren nicht unterscheiden kann |
+| Gebühr zu einer betrieblichen Zahlung | als **Kontoführung und Bankgebühren** buchen oder dem Beleg des Anbieters zuordnen; sie ist Betriebsausgabe ([§ 4 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__4.html)). Haben schlägt sie nicht vor, weil es private und betriebliche Gebühren nicht unterscheiden kann |
 | privater Einkauf samt Gebühr | [**Privat, kein Betriebsvorgang**](bank.md#privates-konto-umsätze-ohne-buchungsart) |
 | Bankgutschrift oder Abbuchung zwischen PayPal und deinem Bankkonto | **Privat, kein Betriebsvorgang** |
 
