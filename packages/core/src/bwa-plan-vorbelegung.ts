@@ -11,6 +11,9 @@ import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts"
  * für das Planjahr schon kennt, ersetzt seine Istbeträge (bwa-plan-bekannt.ts).
  */
 
+/** So lang speichert der Plan eine Bezeichnung; Namen aus dem Kontoauszug sind beliebig lang */
+const MAX_BEZEICHNUNG = 200;
+
 /** Ein Istbetrag der Basis; Erträge und Kosten positiv wie in den Zeilen der BWA, eine Erstattung negativ */
 export interface PlanIst {
   kostenart: PlanKostenart;
@@ -90,7 +93,11 @@ export function planVorbelegung(ist: readonly PlanIst[], vorgaben: PlanVorgaben,
       ...zeile(rest, { herkunft: "vorjahr", herkunftId: null, bezeichnung: "", ausgenommen: null }, true),
       ...bekannteZeilen(quellen, kostenart, vorgaben.jahr),
       ...einmalig.flatMap(({ partner, grund, posten: teil }) =>
-        zeile(teil, { herkunft: "vorjahr", herkunftId: partner?.id ?? null, bezeichnung: partner?.name ?? "", ausgenommen: grund }, false),
+        zeile(
+          teil,
+          { herkunft: "vorjahr", herkunftId: partner?.id ?? null, bezeichnung: (partner?.name ?? "").slice(0, MAX_BEZEICHNUNG), ausgenommen: grund },
+          false,
+        ),
       ),
       ...beendet.flatMap(({ quelle, grund, posten: teil }) =>
         zeile(teil.filter(dieser), { herkunft: quelle.herkunft, herkunftId: quelle.id, bezeichnung: quelle.bezeichnung, ausgenommen: grund }, false),

@@ -207,20 +207,20 @@ async function aufwandDerBelege(
 /**
  * Aufwand eines Dauerbelegs je Termin nach Kostenart: Netto und die nicht abziehbare Steuer jeder Position, wie der Beleg bucht.
  * Entnahme und Einfuhrumsatzsteuer haben keine Kostenart; ein eigenes Konto zählt bei seiner Kategorie, die an der Position steht.
- * Ein schon angelegter Beleg zählt mit seinen eigenen Beträgen, die Vorlage gilt für die übrigen Termine und statt eines
- * stornierten: Was ihn ersetzt, kennt Haben nicht.
+ * Ein schon angelegter Beleg zählt mit seinen eigenen Beträgen, ein stornierter mit denen des neu erfassten. Ohne den und für die
+ * übrigen Termine gilt die Vorlage.
  */
 async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) {
   const { recurringDocuments: r, documents: d } = schema;
   const vorlagen = await q.select().from(r).orderBy(asc(r.name), asc(r.id));
   const belege = await q
     .select({
-      ...{ id: d.id, vorlage: d.recurringDocumentId, termin: d.recurringPeriod, datum: d.documentDate },
+      ...{ id: d.id, ersetzt: d.replacesDocumentId, vorlage: d.recurringDocumentId, termin: d.recurringPeriod, datum: d.documentDate },
       ...{ status: d.status, vorsteuerAbzug: d.vorsteuerAbzug, vorsteuerAnteil: d.vorsteuerAnteil, privateShare: d.privateShare },
       ...{ reverseCharge: d.reverseCharge, waehrung: d.currency, kurs: d.exchangeRate, storniert: sql<boolean>`${not(documentNotCancelled())}` },
     })
     .from(d)
-    .where(isNotNull(d.recurringDocumentId));
+    .where(or(isNotNull(d.recurringDocumentId), isNotNull(d.replacesDocumentId)));
   const vonHand = await q
     .select({ kontakt: d.supplierContactId, name: d.supplierName, ustId: d.supplierUstId, datum: d.documentDate, brutto: d.gross })
     .from(d)
@@ -238,9 +238,12 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
       : planKostenart(company.kontenrahmen, EXPENSE_CATEGORIES[kategorie][company.kontenrahmen]);
   const firma = (tag: string) => ({ kleinunternehmer: kleinunternehmer(tag), ohneVorsteuerabzug: company.ohneVorsteuerabzug });
   const fenster = new Map(vorlagen.map((v) => [v.id, weit(jahr, v.recurrence)]));
-  const geltendeBelege = belege.filter((b) => b.datum && imZeitraum(fenster.get(b.vorlage!)!, b.datum) && !b.storniert && !ohneKurs(b));
+  const ersatz = new Map(belege.map((b) => [b.ersetzt, b]));
+  const geltend = (b: (typeof belege)[number] | undefined): typeof b => (b?.storniert ? geltend(ersatz.get(b.id)) : b);
+  const imFenster = belege.filter((b) => b.vorlage && b.datum && imZeitraum(fenster.get(b.vorlage)!, b.datum));
+  const geltender = new Map(imFenster.map((b) => [b.id, geltend(b)]));
   const amBeleg = await aufwandDerBelege(
-    geltendeBelege.map((b) => ({ ...b, firma: firma(b.datum!) })),
+    [...geltender.values()].flatMap((b) => (b?.datum && !ohneKurs(b) ? [{ ...b, firma: firma(b.datum) }] : [])),
     art,
     kostenart,
     q,
@@ -267,12 +270,12 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
     const beendet = v.status !== "aktiv" || (v.endDate !== null && v.endDate < jahr.von);
     return {
       ...{ herkunft: "dauerbeleg", id: v.id, bezeichnung: v.name, termine },
-      posten: geltende.flatMap(({ termin, datum, vorgang }) => jeKostenart(amBeleg.get(vorgang ?? "") ?? aufwand(termin), datum)),
+      posten: geltende.flatMap(({ termin, datum, vorgang }) => jeKostenart(amBeleg.get(geltender.get(vorgang ?? "")?.id ?? "") ?? aufwand(termin), datum)),
       ende: warumNichts(beendet ? `Dauerbeleg ${v.status === "pausiert" ? "pausiert" : "beendet"}` : null, geltende),
       kontakt: { id: v.supplierContactId, name: v.supplierName, ustIds: [v.supplierUstId] },
     };
   });
-  return { quellen, vorlageVon: new Map(belege.map((b) => [b.id, b.vorlage!])) };
+  return { quellen, vorlageVon: new Map(belege.flatMap((b): [string, string][] => (b.vorlage ? [[b.id, b.vorlage]] : []))) };
 }
 
 /** Erlöse der wiederkehrenden Rechnungen je Termin, auf den Konten, auf die ihre Rechnung bucht; eine angelegte zählt mit ihren Beträgen nach Korrektur */
@@ -285,21 +288,24 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
       vorlage: i.recurringId,
       termin: i.recurringDate,
       korrigiert: i.correctsId,
+      ersetzt: i.replacesInvoiceId,
       behandlung: i.taxTreatment,
       status: i.status,
       waehrung: i.currency,
       kurs: i.exchangeRate,
     })
     .from(i)
-    .where(or(isNotNull(i.recurringId), isNotNull(i.correctsId)));
+    .where(or(isNotNull(i.recurringId), isNotNull(i.correctsId), isNotNull(i.replacesInvoiceId)));
   const jeId = new Map(rechnungen.map((x) => [x.id, x]));
   // Storno und Korrektur gehören zu ihrer Rechnung, auch das Storno einer Korrektur
   const ersteRechnung = (id: string): string => {
     const korrigiert = jeId.get(id)?.korrigiert;
     return korrigiert ? ersteRechnung(korrigiert) : id;
   };
+  const ersatz = new Map(rechnungen.flatMap((x): [string, string][] => (x.ersetzt && x.status === "final" ? [[x.ersetzt, x.id]] : [])));
+  const mitErsatz = (id: string | undefined): string[] => (id ? [id, ...mitErsatz(ersatz.get(id))] : []);
   const fenster = new Map(vorlagen.map(({ v }) => [v.id, weit(jahr, v.recurrence)]));
-  const imFenster = new Set(rechnungen.flatMap((x) => (x.vorlage && x.termin && imZeitraum(fenster.get(x.vorlage)!, x.termin) ? [x.id] : [])));
+  const imFenster = new Set(rechnungen.flatMap((x) => (x.vorlage && x.termin && imZeitraum(fenster.get(x.vorlage)!, x.termin) ? mitErsatz(x.id) : [])));
   // Die Rechnung mit ihren festgeschriebenen Korrekturen
   const angelegte = rechnungen.filter((x) => imFenster.has(ersteRechnung(x.id)) && (x.korrigiert === null || x.status === "final"));
   const summen = await invoiceTotalsById(
@@ -315,7 +321,7 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
   const anRechnung = new Map(
     [...jeSchluessel(angelegte, (x) => ersteRechnung(x.id))].flatMap(([id, kette]): [string, Teilbetrag[]][] => {
       const teile = kette.flatMap((x) => erloese(summen.get(x.id)!, x.behandlung));
-      // Ganz storniert: Was sie ersetzt, kennt Haben nicht, dann gilt die Vorlage
+      // Ganz storniert zählt die Rechnung, die sie ersetzt, sonst die Vorlage
       return kette.some(ohneKurs) || (kette.length > 1 && kette.reduce((s, x) => s + summen.get(x.id)!.gross, 0) === 0) ? [] : [[id, teile]];
     }),
   );
@@ -336,7 +342,9 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
     const lautVorlage = erloese(computeInvoiceTotals(v.lines, v.priceMode), v.taxTreatment);
     return {
       ...{ herkunft: "wiederkehrend", id: v.id, bezeichnung: v.name, termine },
-      posten: geltende.flatMap(({ datum, vorgang }) => jeKostenart(anRechnung.get(vorgang ?? "") ?? lautVorlage, datum)),
+      posten: geltende.flatMap(({ datum, vorgang }) =>
+        jeKostenart(anRechnung.get(mitErsatz(vorgang).find((id) => anRechnung.has(id)) ?? "") ?? lautVorlage, datum),
+      ),
       ende: warumNichts(!v.active || (v.endDate !== null && v.endDate < jahr.von) ? "Wiederkehrende Rechnung beendet oder pausiert" : null, geltende),
       kontakt: { id: v.contactId, name: kunde },
     };

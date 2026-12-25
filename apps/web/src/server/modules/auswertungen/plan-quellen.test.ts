@@ -226,7 +226,7 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     ]);
     // Der Termin im Januar liegt vor der Pause und hat seinen Beleg
     expect(kurz(zeilen.filter((z) => z.bezeichnung === "Stellplatz"))).toEqual(["raum dauerbeleg Stellplatz 82050"]);
-  });
+  }, 60_000);
 
   it("GWG und Computer kommen jedes Jahr neu: Sie bleiben beim Vorjahr", async () => {
     await reset();
@@ -289,7 +289,7 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     const ownAccountId = await createOwnAccount(actor, { account: "4999", name: "Lagerfläche", parentCategory: "miete" });
     await vertrag({ nextDate: "2027-05-03", recurrence: "P1Y", amounts: [{ taxRate: 0, net: 9_000, tax: 0, category: "miete", ownAccountId }] });
     expect(kurz((await vorschlag()).filter((z) => z.herkunft === "dauerbeleg"))).toEqual(["raum dauerbeleg Büromiete 9000"]);
-  });
+  }, 60_000);
 
   it("ein Storno gehört zur Vorlage seiner Rechnung und bleibt nicht als negativer Rest stehen", async () => {
     await reset({ rechtsform: "gmbh", versteuerung: "soll" });
@@ -911,5 +911,73 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
       } as never,
     );
     expect((await vorschlag()).find((z) => z.herkunft === "wiederkehrend")!.betraege[0]).toBe(50_000);
+  }, 60_000);
+
+  const teurerAb = async (id: string, nextDate: string) =>
+    dauer.updateDauerbeleg(
+      actor,
+      id,
+      eingabe({ nextDate, amounts: [{ taxRate: 1900, net: 90_000, tax: 17_100, category: "miete" }] } as Partial<DauerbelegInput>),
+      null,
+    );
+
+  it("stornierter Beleg, zum alten Preis neu erfasst, neuer Preis erst danach: Es zählt der neu erfasste", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { id } = await vertrag({ nextDate: "2027-01-04" });
+    await laufUndBuchen();
+    const [d] = await sql`select id from documents where recurring_document_id is not null`;
+    const c = await import("../belege/cancellation.ts");
+    await c.cancelDocument(actor, d!.id as string, { reason: "falsche Nummer", allocationIds: [] } as never, "2027-01-20");
+    const neu = await c.reenterDocument(actor, d!.id as string);
+    await documents.bookDocument(actor, neu);
+    await teurerAb(id, "2027-02-04");
+    expect((await dauerzeile())!.betraege).toEqual(MONATE.map((_, i) => (i < 1 ? 82_050 : 90_000)));
+  }, 60_000);
+
+  async function serie() {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { id } = await wartung({ nextDate: "2027-01-10", recurrence: "P1M", lines: [position("Wartung", 30_000), position("Hosting", 20_000)] as never });
+    await recurring.runDueRecurring(uhr.heute, kleinunternehmerStand);
+    const [r] = await sql`select id, contact_id from invoices`;
+    await rechnungen.finalizeInvoice(actor, r!.id as string, kleinunternehmerStand);
+    const korrektur = async (fest: boolean) => {
+      const [l] = await sql`select id from invoice_lines where invoice_id = ${r!.id} and description = 'Hosting'`;
+      const k = await rechnungen.createCorrection(actor, r!.id as string, uhr.heute, { kind: "lines", lineIds: [l!.id as string] } as never);
+      if (fest) await rechnungen.finalizeInvoice(actor, k.id, kleinunternehmerStand);
+      return k.id;
+    };
+    const januar = async () => (await vorschlag()).find((z) => z.herkunft === "wiederkehrend")!.betraege[0];
+    const teurer = () => sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '60000') where id = ${id}`;
+    return { r: r!, korrektur, januar, teurer };
+  }
+
+  it("Rechnungsaustausch zum alten Preis, neuer Preis erst danach: Es zählt die neue Rechnung", async () => {
+    const s = await serie();
+    await rechnungen.cancelInvoice(actor, s.r.id as string, uhr.heute);
+    const neu = await rechnungen.createDraft(actor, {
+      ...{ contactId: s.r.contact_id as string, issueDate: uhr.heute, serviceFrom: null, serviceTo: null, paymentTermDays: 14, format: "zugferd", note: "" },
+      ...{ replacesInvoiceId: s.r.id as string, lines: [position("Wartung", 30_000), position("Hosting", 20_000)] },
+    } as never);
+    await rechnungen.finalizeInvoice(actor, neu.id, kleinunternehmerStand);
+    await s.teurer();
+    expect(await s.januar()).toBe(50_000);
+  }, 60_000);
+
+  it("Korrektur nur im Entwurf mindert nicht", async () => {
+    const s = await serie();
+    await s.korrektur(false);
+    await s.teurer();
+    expect(await s.januar()).toBe(50_000);
+  }, 60_000);
+
+  it("Korrektur, danach Storno der Rechnung: Vorlage gilt", async () => {
+    const s = await serie();
+    await s.korrektur(true);
+    await rechnungen.cancelInvoice(actor, s.r.id as string, uhr.heute);
+    expect((await sql`select count(*)::int as n from invoices`)[0]!.n).toBe(4);
+    await s.teurer();
+    expect(await s.januar()).toBe(80_000);
   }, 60_000);
 });
