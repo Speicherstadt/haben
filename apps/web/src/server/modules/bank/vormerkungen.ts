@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { echterImport } from "../../db/bank-open.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { feldFilter, type TransactionFilter, type UmsatzSuche } from "./transaction-list.ts";
+import { feldFilter, type TransactionFilter, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 
 /*
  * Vorgemerkte Umsätze (#1394): was die Bank beim letzten Abruf angekündigt, aber noch nicht gebucht hat. Sie sind kein
@@ -15,15 +15,14 @@ import { feldFilter, type TransactionFilter, type UmsatzSuche } from "./transact
 
 const v = schema.bankPendingTransactions;
 
-/** Das Konto ruft ein Kontoabruf ab: Es steht in einer Verbindung und ist weder ausgeschlossen noch stillgelegt */
+/** Ein Abruf, der Vormerkungen liefert, holt das Konto ab: Es steht in einer Verbindung über Enable Banking oder Vivid und ist weder ausgeschlossen noch stillgelegt */
 const abgerufen = sql`${schema.bankAccounts.excludedAt} is null and ${schema.bankAccounts.closedOn} is null and ${schema.bankAccounts.id}::text in (
       select a ->> 'bankAccountId' from ${schema.bankConnections} c, jsonb_array_elements(c.accounts) a
-      union all select a ->> 'bankAccountId' from ${schema.fintsConnections} c, jsonb_array_elements(c.accounts) a
       union all select a ->> 'bankAccountId' from ${schema.vividConnections} c, jsonb_array_elements(c.accounts) a)`;
 
-type Zeile = Pick<typeof v.$inferSelect, "bookingDate" | "amount" | "counterpartyName" | "counterpartyIban" | "purpose" | "type">;
+type Zeile = Pick<typeof v.$inferSelect, "bookingDate" | "amount" | "counterpartyName" | "counterpartyIban" | "purpose">;
 
-const schluessel = (z: Zeile) => JSON.stringify([z.bookingDate, z.amount, z.counterpartyName, z.counterpartyIban, z.purpose, z.type]);
+const schluessel = (z: Zeile) => JSON.stringify([z.bookingDate, z.amount, z.counterpartyName, z.counterpartyIban, z.purpose]);
 
 /** Nur der Unterschied wird geschrieben: Der tägliche Abruf soll das Änderungsprotokoll nicht mit Gleichem füllen */
 async function abgleichen(tx: Tx, bankAccountId: string, vorgemerkt: readonly Vormerkung[]): Promise<void> {
@@ -34,8 +33,10 @@ async function abgleichen(tx: Tx, bankAccountId: string, vorgemerkt: readonly Vo
   const bisher = new Map<string, string[]>();
   for (const zeile of await tx.select().from(v).where(eq(v.bankAccountId, bankAccountId)))
     bisher.set(schluessel(zeile), [...(bisher.get(schluessel(zeile)) ?? []), zeile.id]);
-  // Zwei gleiche Zahlungen sind zwei Vormerkungen: jede verbraucht eine gespeicherte Zeile
+  // Zwei gleiche Zahlungen sind zwei Vormerkungen: jede verbraucht eine gespeicherte Zeile. Mehr als die Liste
+  // an gebuchten Umsätzen zeigt, nennt keine Bank; die Grenze hält eine fehlerhafte Antwort klein
   const neu = vorgemerkt
+    .slice(0, UMSATZ_LISTENLIMIT)
     .map((u) => ({
       bankAccountId,
       bookingDate: u.date,
@@ -43,7 +44,6 @@ async function abgleichen(tx: Tx, bankAccountId: string, vorgemerkt: readonly Vo
       counterpartyName: u.counterpartyName,
       counterpartyIban: u.counterpartyIban ?? null,
       purpose: u.purpose,
-      type: u.type ?? null,
     }))
     .filter((zeile) => !bisher.get(schluessel(zeile))?.pop());
   const weg = [...bisher.values()].flat();

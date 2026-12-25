@@ -107,13 +107,10 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS mit CAMT und Saldo (Po
     };
     expect(await abrufen("2026-10-27", [...bisher, vorgemerkt], mitVormerkung)).toMatchObject({ ok: true, neu: 0 });
     expect(await umsaetze()).toHaveLength(4);
-    const vormerkungen = () => sql`select booking_date::text as tag, amount::int as betrag, purpose from bank_pending_transactions`;
-    expect(await vormerkungen()).toEqual([{ tag: "2026-10-27", betrag: -100, purpose: "Vormerkung" }]);
 
     const gebucht = { ...vorgemerkt, tag: "2026-10-29", zweck: "Entgelt" };
     expect(await abrufen("2026-10-29", [...bisher, gebucht])).toMatchObject({ ok: true, neu: 1 });
     expect((await umsaetze()).slice(4)).toEqual([["2026-10-29", -100]]);
-    expect(await vormerkungen()).toEqual([]);
     expect(await kontostand()).toBe(1401);
   });
 });

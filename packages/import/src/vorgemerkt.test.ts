@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EbTransaction } from "./enablebanking/client.ts";
 import type { VividTransaction } from "./vivid/client.ts";
-import { enableBankingVormerkungen, fintsVormerkungen, vividVormerkungen } from "./vorgemerkt.ts";
+import { enableBankingVormerkungen, vividVormerkungen } from "./vorgemerkt.ts";
 
 describe("enableBankingVormerkungen", () => {
   const karte: EbTransaction = {
@@ -26,7 +26,6 @@ describe("enableBankingVormerkungen", () => {
         counterpartyName: "Telefon Beispiel GmbH",
         counterpartyIban: "DE89370400440532013000",
         purpose: "Mobilfunk 10/2026",
-        type: "Kartenzahlung",
       },
     ]);
   });
@@ -39,6 +38,11 @@ describe("enableBankingVormerkungen", () => {
   it("lässt eine Vormerkung in Fremdwährung oder ohne lesbaren Betrag weg", () => {
     const betrag = (currency: string, amount: string) => ({ ...karte, transaction_amount: { currency, amount } });
     expect(enableBankingVormerkungen([betrag("USD", "10.00"), betrag("EUR", "zehn")])).toEqual([]);
+  });
+
+  it("nimmt einen Tag, den es nicht gibt, als keine Angabe und lässt NUL-Zeichen weg, die PostgreSQL ablehnt", () => {
+    const krumm = { ...karte, value_date: "2026-02-31", creditor: { name: "Telefon\u0000 GmbH" }, remittance_information: ["Mobil\u0000funk"] };
+    expect(enableBankingVormerkungen([krumm])).toMatchObject([{ date: null, counterpartyName: "Telefon GmbH", purpose: "Mobilfunk" }]);
   });
 });
 
@@ -59,21 +63,7 @@ describe("vividVormerkungen", () => {
   it("nimmt nur pending in Euro, mit dem Tag in Deutschland, und eine id auf zwei Seiten einmal", () => {
     const uebrige = ["completed", "declined", "unbekannt"].map((state) => ({ ...karte, id: state, state }));
     expect(vividVormerkungen([karte, ...uebrige, { ...karte, id: "usd", currency: "USD" }, karte])).toEqual([
-      { date: "2026-10-20", amount: -800, counterpartyName: "Kaffee Beispiel", purpose: "Kartenzahlung, Karte …4242, Leipzig, DE", type: "Kartenzahlung" },
-    ]);
-  });
-});
-
-describe("fintsVormerkungen", () => {
-  const umsatz = { amount: -49.99, remoteName: "Telekom", purpose: "Telefon", bookingText: "Lastschrift" };
-
-  it("nimmt aus den Auszügen nur, was als vorgemerkt dasteht", () => {
-    const vorgemerkt = [{ ...umsatz, valueDate: new Date("2026-10-19T12:00:00") }, umsatz];
-    const statements = [{ transactions: [{ ...umsatz, amount: 1, entryDate: new Date("2026-10-18T12:00:00") }], vorgemerkt }, { transactions: [] }];
-    const zeile = { amount: -4999, counterpartyName: "Telekom", purpose: "Telefon", type: "Lastschrift" };
-    expect(fintsVormerkungen(statements as unknown as Parameters<typeof fintsVormerkungen>[0])).toEqual([
-      { date: "2026-10-19", ...zeile },
-      { date: null, ...zeile },
+      { date: "2026-10-20", amount: -800, counterpartyName: "Kaffee Beispiel", purpose: "Kartenzahlung, Karte …4242, Leipzig, DE" },
     ]);
   });
 });

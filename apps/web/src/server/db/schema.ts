@@ -4250,7 +4250,6 @@ export const bankPendingTransactions = pgTable(
     counterpartyName: text("counterparty_name").notNull().default(""),
     counterpartyIban: text("counterparty_iban"),
     purpose: text("purpose").notNull().default(""),
-    type: text("type"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("bank_pending_transactions_account").on(t.bankAccountId)],

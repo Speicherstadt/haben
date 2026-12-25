@@ -6,7 +6,6 @@ CREATE TABLE "bank_pending_transactions" (
 	"counterparty_name" text DEFAULT '' NOT NULL,
 	"counterparty_iban" text,
 	"purpose" text DEFAULT '' NOT NULL,
-	"type" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

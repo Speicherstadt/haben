@@ -109,7 +109,11 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     const ids = async () => (await sql`select id from bank_pending_transactions order by id`).map((r) => r.id);
     const vorher = await ids();
     const stand = await protokoll();
+    const zeit = async () => (await bank.listVormerkungen([kontoA], "offen", "")).map((v) => Date.parse(v.stand));
+    const [ersterAbruf] = await zeit();
     await abrufen();
+    // Die Zeile bleibt, ihr Stand ist der des neuen Abrufs
+    for (const neuerStand of await zeit()) expect(neuerStand).toBeGreaterThan(ersterAbruf!);
     expect(await ids()).toEqual(vorher);
     expect(await protokoll()).toEqual(stand);
 
@@ -138,6 +142,14 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     api.umsaetze = { a: [umsatz("r2", "2026-10-18", "-6.00", "BOOK")] };
     expect((await abrufen()).konflikt).toBe(true);
     expect(await liste()).toHaveLength(1);
+  });
+
+  it("speichert die gebuchten Umsätze auch, wenn eine Vormerkung daneben unbrauchbar ist", async () => {
+    // Konto B: Der Importvertrag von Konto A lehnt eine Lieferung mit einem unmöglichen Tag selbst ab
+    const krumm = { ...umsatz(null, "2026-02-31", "-1.00", "PDNG", "Krumm\u0000 GmbH"), remittance_information: ["Zahl\u0000ung"] };
+    api.umsaetze = { b: [krumm, umsatz("r1", "2026-10-19", "-49.99", "BOOK")] };
+    expect(await abrufen()).toMatchObject({ error: null, added: 1 });
+    expect(await liste()).toEqual([[null, -100, "Krumm GmbH"]]);
   });
 
   it("findet sie über Suche, Zeitraum und Richtung, aber nie unter „Zugeordnet“, „Vorschlag“ und den Filtern für gebuchte Umsätze", async () => {
@@ -180,8 +192,7 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     const mitName = Object.entries(unzipSync(Buffer.concat(teile))).flatMap(([name, inhalt]) =>
       Buffer.from(inhalt).toString("utf8").includes("Nur Vorgemerkt GmbH") ? [name.split("/").at(-1)] : [],
     );
-    // Im Änderungsprotokoll steht jede Tabelle, auch diese
-    expect(mitName).toEqual(["audit.csv"]);
+    expect(mitName).toEqual([]);
   });
 
   describe("ohne Abruf bleibt keine stehen", () => {
@@ -196,16 +207,10 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
       expect(await liste()).toEqual([]);
     });
 
-    it("nach dem Trennen von FinTS und Vivid, bis dahin schon", async () => {
-      // Der Zugang wechselt den Weg: Konto A holt FinTS ab, Konto B Vivid
-      const konto = (id: string, iban: string) => JSON.stringify([{ uid: iban, iban, name: "Konto", bankAccountId: id, syncedTo: HEUTE }]);
-      const [fints] = await sql`insert into fints_connections (bank_name, bank_code, url, login, ciphertext, accounts)
-        values ('Testbank', '50010517', 'https://bank.example', 'max', ${Buffer.from("x")}, ${konto(kontoA, IBAN_A)}::jsonb) returning id`;
-      const [vivid] =
-        await sql`insert into vivid_connections (ciphertext, accounts) values (${Buffer.from("x")}, ${konto(kontoB, IBAN_B)}::jsonb) returning id`;
+    it("nach dem Trennen von Vivid, bis dahin schon", async () => {
+      const konten = JSON.stringify([{ uid: IBAN_B, iban: IBAN_B, name: "Konto", bankAccountId: kontoB, syncedTo: HEUTE }]);
+      const [vivid] = await sql`insert into vivid_connections (ciphertext, accounts) values (${Buffer.from("x")}, ${konten}::jsonb) returning id`;
       await bank.removeConnection(ACTOR, verbindung);
-      expect(await liste()).toHaveLength(2);
-      await bank.removeFintsConnection(ACTOR, fints!.id);
       expect((await bank.listVormerkungen([kontoA, kontoB], "offen", "")).map((v) => v.bankAccountId)).toEqual([kontoB]);
       await bank.removeVividConnection(ACTOR, vivid!.id);
       expect(await liste()).toEqual([]);

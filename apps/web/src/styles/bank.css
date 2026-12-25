@@ -195,6 +195,7 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
   .card.tx-karte .tx-cols > :nth-child(1) { overflow: hidden; visibility: hidden; }
   .card.tx-karte .tx-cols > :is(:nth-child(4), :nth-child(5)) { margin-left: 12px; }
   .tx-vorgemerkt .tx-tag { display: inline; }
+  .tx-vorgemerkt .status-detail { display: none; }
 } }
 
 /* Seite Verbindungen: je Gruppe eine Karte mit Tabelle; Knöpfe am Ende der Zeile, `⋯` zuletzt */

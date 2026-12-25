@@ -240,6 +240,7 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
           .insert(schema.fintsConnections)
           .values({ ...werte, bankCode: v.zugang.blz, login: v.zugang.benutzer })
           .returning(zeile);
+    // Ein Konto, das bisher Enable Banking oder Vivid abholte, gleicht jetzt niemand mehr ab
     await verwaisteVormerkungenLoeschen(tx);
     return { id: row!.id, accounts, beenden, abgewaehlt: abgewaehlt.map((a) => a.name) };
   });
@@ -300,9 +301,8 @@ export async function listFintsConnections() {
 
 /** Trennt eine FinTS-Verbindung: PIN und Bankdaten werden gelöscht, die Umsätze bleiben */
 export async function removeFintsConnection(actor: string, id: string): Promise<void> {
-  await withActor(actor, async (tx) => {
-    const [row] = await tx.delete(schema.fintsConnections).where(eq(schema.fintsConnections.id, id)).returning({ id: schema.fintsConnections.id });
-    if (!row) throw new BankError("Verbindung nicht gefunden.");
-    await verwaisteVormerkungenLoeschen(tx);
-  });
+  const [row] = await withActor(actor, (tx) =>
+    tx.delete(schema.fintsConnections).where(eq(schema.fintsConnections.id, id)).returning({ id: schema.fintsConnections.id }),
+  );
+  if (!row) throw new BankError("Verbindung nicht gefunden.");
 }

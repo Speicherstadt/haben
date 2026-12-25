@@ -491,7 +491,7 @@ Der Inhalt jeder Seite nutzt die ganze Breite neben der Navigation: Seitenkopf, 
 
 ### Konten der Bankseite
 
-Vorgemerkte Umsätze (`VorgemerkteUmsaetze`, #1394) stehen über den gebuchten, ohne Tag der Bank zuerst: dieselben Spalten in `--muted`, Status „Vorgemerkt“ mit dem Stand des Abrufs darunter. Sie haben keinen Link, kein Kästchen, keinen Knopf und keine Reaktion auf den Zeiger, denn es gibt nichts zu tun. Am Handy steht der Tag vor dem Zweck, weil dort die Spalte Datum fehlt.
+Vorgemerkte Umsätze (`VorgemerkteUmsaetze`, #1394) stehen über den gebuchten, ohne Tag der Bank zuerst: dieselben Spalten in `--muted`, Status „Vorgemerkt“ mit dem Stand des Abrufs darunter. Sie haben keinen Link, kein Kästchen, keinen Knopf und keine Reaktion auf den Zeiger, denn es gibt nichts zu tun. Am Handy steht der Tag vor dem Zweck, weil dort die Spalte Datum fehlt; der Stand entfällt, die Kachel des Kontos nennt ihn.
 
 Die Umsatzzuordnung startet mit dem besten Rechnungstreffer, sonst mit der Rechnungsauswahl, auch ohne offene Posten. Ein Vorschlag mit eigenem Hauptknopf (Lastschrift, Dauerbeleg, Geldtransit über eine gemeinsame Referenz) steht ohne Rechnungsauswahl da, bis jemand am Pfeil einen anderen Weg wählt; der Geldtransit über die Referenz geht auch einem Rechnungstreffer vor. Ein Geldtransit nennt das Konto der Gegenbuchung („Geldtransit mit PayPal“), in der Liste wie im Panel. „Direkt buchen“ öffnet die Buchungsart und gegebenenfalls den gelernten Direktbuchungsvorschlag; sie ist nie die automatische Ausweichansicht.
 

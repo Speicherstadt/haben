@@ -4331,14 +4331,14 @@
     {
       "idx": 618,
       "version": "7",
-      "when": 1798224557531,
+      "when": 1798225413252,
       "tag": "0618_vorgemerkte_umsaetze",
       "breakpoints": true
     },
     {
       "idx": 619,
       "version": "7",
-      "when": 1798224580294,
+      "when": 1798225428575,
       "tag": "0619_vorgemerkte_umsaetze_trigger",
       "breakpoints": true
     }
