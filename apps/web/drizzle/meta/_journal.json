@@ -4282,8 +4282,22 @@
     {
       "idx": 611,
       "version": "7",
-      "when": 1798207973053,
-      "tag": "0611_guthaben_verrechnung",
+      "when": 1798207285440,
+      "tag": "0611_mehrere_inhaber",
+      "breakpoints": true
+    },
+    {
+      "idx": 612,
+      "version": "7",
+      "when": 1798207294846,
+      "tag": "0612_mehrere_inhaber_schutz",
+      "breakpoints": true
+    },
+    {
+      "idx": 613,
+      "version": "7",
+      "when": 1798210624425,
+      "tag": "0613_guthaben_verrechnung",
       "breakpoints": true
     }
   ]

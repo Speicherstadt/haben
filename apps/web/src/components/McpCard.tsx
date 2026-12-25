@@ -34,7 +34,10 @@ export function McpCard({ data }: { data: Data }) {
   const revoke = useServerFn(revokeMcpTokenFn);
   const reactivate = useServerFn(reactivateMcpTokenFn);
   const [takingOver, setTakingOver] = useState<Data["tokens"][number] | null>(null);
-  const { busy, notice, run } = useAction();
+  const { busy: kartenAktion, notice, run } = useAction();
+  // Eigene Meldung am Formular: Die der Karte steht weit darüber
+  const anlegen = useAction();
+  const busy = kartenAktion || anlegen.busy;
   const [created, setCreated] = useState<{ name: string; token: string; scopes: string[] } | null>(null);
   const [copied, setCopied] = useState(false);
   const [revoking, setRevoking] = useState<Data["tokens"][number] | null>(null);
@@ -45,7 +48,7 @@ export function McpCard({ data }: { data: Data }) {
   const apiBase = `${origin}/api/v1`;
 
   async function onCreate(eingabe: NeuesTokenEingabe): Promise<boolean> {
-    return run(async () => {
+    return anlegen.run(async () => {
       const { token } = await create({ data: eingabe });
       setCopied(false);
       setCreated({ name: eingabe.name, token, scopes: eingabe.scopes });
@@ -128,6 +131,7 @@ export function McpCard({ data }: { data: Data }) {
             ))
           )}
           <TokenAnlegen quellen={data.quellen} busy={busy} onCreate={onCreate} />
+          <NoticeBanner notice={anlegen.notice} />
         </section>
       )}
 
@@ -259,7 +263,8 @@ function TokenZeile({ token, busy, onTakeOver, onRevoke }: { token: Token; busy:
         <span className="small muted">Verantwortlich: {token.responsibleName ?? token.responsibleId ?? "Noch nicht zugeordnet"}</span>
         {token.disabledAt && (
           <span className="small muted">
-            Deaktiviert: {token.disabledReason === "inhaberrolle-entzogen" ? "Inhaberrolle entzogen" : "Verantwortung noch nicht zugeordnet"}
+            Deaktiviert:{" "}
+            {token.disabledReason === "inhaberrolle-entzogen" ? "Inhaberrolle entzogen oder Zugang gesperrt" : "Verantwortung noch nicht zugeordnet"}
           </span>
         )}
         {token.status === "unbestaetigt" && (

@@ -1,5 +1,5 @@
 {
-  "id": "83254c0e-0efb-414d-90bb-164c258016b9",
+  "id": "381658fd-7d1b-421c-973a-24bbf6470af8",
   "prevId": "47000ebe-7810-4aaa-94ea-13b242f845d2",
   "version": "7",
   "dialect": "postgresql",
@@ -9364,13 +9364,7 @@
           "name": "counter_document_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "counter_allocation_id": {
-          "name": "counter_allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "settlement_id": {
           "name": "settlement_id",
@@ -9439,21 +9433,6 @@
           "columns": [
             {
               "expression": "counter_document_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "document_settlements_aufladung": {
-          "name": "document_settlements_aufladung",
-          "columns": [
-            {
-              "expression": "counter_allocation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9543,19 +9522,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "document_settlements_counter_allocation_id_allocations_id_fk": {
-          "name": "document_settlements_counter_allocation_id_allocations_id_fk",
-          "tableFrom": "document_settlements",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "counter_allocation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "document_settlements_reverses_fk": {
           "name": "document_settlements_reverses_fk",
           "tableFrom": "document_settlements",
@@ -9577,10 +9543,6 @@
         "document_settlements_two": {
           "name": "document_settlements_two",
           "value": "\"document_settlements\".\"document_id\" <> \"document_settlements\".\"counter_document_id\""
-        },
-        "document_settlements_gegenseite": {
-          "name": "document_settlements_gegenseite",
-          "value": "num_nonnulls(\"document_settlements\".\"counter_document_id\", \"document_settlements\".\"counter_allocation_id\") = 1"
         },
         "document_settlements_amount": {
           "name": "document_settlements_amount",
@@ -14579,7 +14541,7 @@
       "checkConstraints": {
         "invitations_role": {
           "name": "invitations_role",
-          "value": "\"invitations\".\"role\" in ('steuerberatung', 'vertrieb')"
+          "value": "\"invitations\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false
@@ -28083,24 +28045,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "user_inhaber_single": {
-          "name": "user_inhaber_single",
-          "columns": [
-            {
-              "expression": "role",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"user\".\"role\" = 'inhaber'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
