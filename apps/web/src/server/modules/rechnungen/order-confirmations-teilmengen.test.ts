@@ -305,7 +305,7 @@ describe.skipIf(!testDatabaseUrl)("Teilmengen in der Auftragsbestätigung (Postg
     expect((await confirmations.confirmationQuotePreview(quote.id)).lines.map((l) => l.otherVariant)).toEqual([true]);
   });
 
-  it("sperrt, wenn sich eine ältere Bestätigung nicht eindeutig zuordnen lässt (gleichlautende Positionen)", async () => {
+  it("ordnet eine ältere Bestätigung der festen Position zu, nicht der gleichlautenden optionalen davor", async () => {
     const quote = await angebot([
       { ...einrichtung, heading: "Keller", kind: "optional" },
       { ...einrichtung, heading: "Bad" },
@@ -350,7 +350,7 @@ describe.skipIf(!testDatabaseUrl)("Teilmengen in der Auftragsbestätigung (Postg
 
   it("zwei gleichlautende optionale Positionen bleiben mehrdeutig und sperren", async () => {
     const optional = { ...einrichtung, kind: "optional" };
-    await expect(nachbestellt([lizenz, optional, optional], [3], [2, 3], 2)).rejects.toThrow("gibt es schon");
+    await expect(nachbestellt([lizenz, optional, optional], [3], [2, 3], 3)).rejects.toThrow("gibt es schon");
   });
 
   it("nennt im Formular die Nummern wie auf dem Angebot", async () => {
