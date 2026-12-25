@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { ANONYMOUS, USER } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
@@ -77,6 +77,18 @@ test("Karten ordnen und ausblenden: gilt nur für diesen Zugang, auch nach dem A
     await expect.poll(() => karten(page)).toEqual(["Zu erledigen", "Letzte Rechnungen", "Letzte Voranmeldungen", "Kennzahlen"]);
     await gehe(owner, "/");
     expect(await karten(owner)).toEqual(AB_WERK);
+  });
+
+  await test.step("Schlägt das Speichern fehl, bleibt das Fenster mit Meldung offen und der Fokus auf „Speichern“", async () => {
+    const speichernFehlt = (route: Route) => (route.request().method() === "POST" ? route.abort() : route.fallback());
+    await page.route("**/_serverFn/**", speichernFehlt);
+    await page.getByRole("button", { name: "Anpassen" }).click();
+    const knopf = fenster(page).getByRole("button", { name: "Speichern" });
+    await knopf.focus();
+    await page.keyboard.press("Enter");
+    await expect(fenster(page).getByRole("alert")).toBeVisible();
+    await expect(knopf).toBeFocused();
+    await page.unroute("**/_serverFn/**", speichernFehlt);
   });
 
   await test.step("Abbrechen verwirft, Zurücksetzen und Speichern stellt ab Werk her", async () => {

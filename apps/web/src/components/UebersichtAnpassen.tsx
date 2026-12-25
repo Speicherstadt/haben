@@ -4,7 +4,8 @@ import { type FormEvent, type RefCallback, useId, useRef, useState } from "react
 import { flushSync } from "react-dom";
 import { KARTEN, KARTEN_AB_WERK, type Karte, type KarteId, karteVerschieben } from "../lib/uebersicht-karten.ts";
 import { useAction } from "../lib/use-action.ts";
-import { saveUebersichtKarten } from "../server/functions/uebersicht.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
+import { saveOverviewCardsFn } from "../server/functions/uebersicht.ts";
 import { ButtonTip } from "./ButtonTip.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { Icon } from "./Icon.tsx";
@@ -37,12 +38,13 @@ export function UebersichtAnpassen({ karten, inhalt }: { karten: readonly Karte[
 /** Schließt den Dialog selbst statt nur seinen Zustand: Dann gibt der Browser den Fokus an „Anpassen“ zurück */
 const schliessen = (ausloeser: HTMLElement) => ausloeser.closest("dialog")?.close();
 
-function KartenFormular({ gespeichert, inhalt }: { gespeichert: readonly Karte[]; inhalt: KartenInhalt }) {
+export function KartenFormular({ gespeichert, inhalt }: { gespeichert: readonly Karte[]; inhalt: KartenInhalt }) {
   const router = useRouter();
-  const save = useServerFn(saveUebersichtKarten);
+  const save = useServerFn(saveOverviewCardsFn);
   const [karten, setKarten] = useState(gespeichert);
   const [ansage, setAnsage] = useState("");
   const { busy, notice, run } = useAction();
+  useFokusNachSperre(busy);
   const pfeile = useRef(new Map<string, HTMLButtonElement>());
 
   function verschieben(id: KarteId, richtung: Richtung) {

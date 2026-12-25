@@ -3,11 +3,11 @@ import { authMiddleware } from "../middleware.ts";
 import { loadOverviewCards, overviewCardsSchema, saveOverviewCards } from "../modules/zugang/index.ts";
 
 /** Karten der Übersicht (#4067), immer nur die des angemeldeten Benutzers */
-export const getUebersichtKarten = createServerFn({ method: "GET" })
+export const getOverviewCards = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(({ context }) => loadOverviewCards(context.user.id));
 
-export const saveUebersichtKarten = createServerFn({ method: "POST" })
+export const saveOverviewCardsFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(overviewCardsSchema)
   .handler(async ({ data, context }) => {

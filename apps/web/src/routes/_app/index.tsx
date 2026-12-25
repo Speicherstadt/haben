@@ -15,7 +15,7 @@ import { UebersichtKennzahlen, ohneKennzahlen, type UebersichtDaten } from "../.
 import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getInvoiceSummary } from "../../server/functions/invoices.ts";
 import { getMindestbestandWarnung } from "../../server/functions/liquiditaet.ts";
-import { getUebersichtKarten } from "../../server/functions/uebersicht.ts";
+import { getOverviewCards } from "../../server/functions/uebersicht.ts";
 import { getOverview } from "../../server/functions/vat.ts";
 import { einrichtungsAufgaben } from "../../lib/einrichtung.ts";
 import { offeneAfaText } from "../../lib/offene-afa.ts";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_app/")({
       getInvoiceSummary(),
       getBackupStatus(),
       getMindestbestandWarnung(),
-      getUebersichtKarten(),
+      getOverviewCards(),
     ]);
     return { ...vat, invoices, backup, mindestbestand, karten };
   },
