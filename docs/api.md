@@ -595,7 +595,7 @@ Mehr als offen ist erlaubt: Die Antwort kommt mit `201` und nennt die Position u
 
 `POST /lieferscheine` mit `invoiceId` legt einen Entwurf zu einer festgeschriebenen Rechnung an, wie **Lieferschein anlegen** an der Rechnung. Kunde, Lieferanschrift und Positionen kommen von ihr, `deliveryDate` ist das Ende ihres Leistungszeitraums. Eigene `lines` ersetzen die Positionen, aufgebaut wie [ohne Auftragsbestätigung](#ohne-auftragsbestätigung); `issueDate`, `deliveryDate`, `note`, `deliveryAddress` und die externe Referenz gehen wie oben. Mehrere Lieferscheine je Rechnung sind erlaubt. Eine unbekannte oder nicht festgeschriebene Rechnung, die ID eines Stornos oder einer Korrektur und `orderConfirmationId`, `contactId` oder `recipient` daneben ergeben `422`.
 
-`POST /lieferscheine/{id}/festschreiben` mit dem Body `{}` vergibt die Nummer und erzeugt das PDF, gebucht wird nichts. Das Token braucht `lieferscheine:festschreiben`; wie beim [Festschreiben von Rechnungen](#festschreiben-und-versenden) wählst du beim Anlegen die Quelle, und das Recht ist ohne Zutun aus. Festgeschrieben wird nur ein Entwurf, der
+`POST /lieferscheine/{id}/festschreiben` mit dem Body `{}` vergibt die Nummer und erzeugt das PDF, gebucht wird nichts. Das Token braucht `lieferscheine:festschreiben` mit der [Quelle des Dienstes](#einrichten). Festgeschrieben wird nur ein Entwurf, der
 
 - die `externalSource` des Tokens trägt, sonst `403`; ohne externe Referenz `422`,
 - zu einer Rechnung gehört, die nicht storniert ist, sonst `422` (bei stornierter schreibst du ihn in Haben fest),
@@ -612,7 +612,7 @@ curl -sf -o lieferschein.pdf "$HABEN/lieferscheine/$LS/pdf" -H "Authorization: B
 
 ### Ohne Auftragsbestätigung
 
-Für ein Leih- oder Vorführgerät legt `POST /lieferscheine` ohne `orderConfirmationId` einen [Lieferschein ohne Auftragsbestätigung](angebote.md#lieferscheine) an, mit:
+Für ein Leih- oder Vorführgerät legt `POST /lieferscheine` ohne `orderConfirmationId` und `invoiceId` einen [Lieferschein ohne Auftragsbestätigung](angebote.md#lieferscheine) an, mit:
 
 - `contactId` (Kunde aus den Kontakten) oder `recipient` (Empfänger nur für diesen Lieferschein, Felder wie `deliveryAddress`), genau eins davon;
 - `lines`, Pflicht: je Position `description`, `quantity` in Tausendsteln (über 0), `unit` (eine Einheit aus Haben, siehe [Beispiele](#beispiele)), optional `itemNumber` (etwa aus `GET /artikel`) und `detail` als zweite Zeile, ohne `position`;
