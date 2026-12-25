@@ -232,6 +232,14 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     expect(meta.belege).toBe("BLG-99 · 04.10.2026 · Notiz: für Objekt Nord");
   });
 
+  it("nennt am Kontakt die Notiz, in der er gefunden wurde, und öffnet dann ihren Abschnitt (#2378)", () => {
+    const kontakt = (fundstelle: string | null) =>
+      buildRemoteSections({ ...sampleResult, contacts: { hits: [{ ...sampleResult.contacts.hits[0]!, fundstelle }], more: false } }, true)[0]?.items[0];
+    expect(kontakt("Notiz: Rahmenvertrag bis 2027")?.meta).toMatch(/ · Notiz: Rahmenvertrag bis 2027$/);
+    expect(kontakt("Notiz: Rahmenvertrag bis 2027")).toMatchObject({ kind: "contact", hash: "notizen" });
+    expect(kontakt(null)).not.toHaveProperty("hash");
+  });
+
   it("nennt eine erhaltene Gutschrift im Treffer Gutschrift (#3744)", () => {
     const titel = (over: object) =>
       buildRemoteSections({ ...sampleResult, invoices: { hits: [{ ...sampleResult.invoices.hits[0]!, ...over }], more: false } }, true).find(
