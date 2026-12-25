@@ -175,7 +175,19 @@ test("Anlage: Nutzungsdauer aus der AfA-Tabelle suchen, ein eigener Wert bleibt 
   await page.keyboard.press("Enter");
   await expect(dauer).toHaveValue("3");
   await expect(form.getByText(/Computer und Zubehör darfst du auch in einem Jahr abschreiben/)).toBeVisible();
+  // Ein eigener Wert bleibt auch, wenn er zufällig dem Eintrag gleicht; Tab übernimmt den Treffer wie Enter
   await dauer.fill("5");
+  await suche.fill("Handy");
+  await page.keyboard.press("Tab");
+  await expect(form.getByText("Laut AfA-Tabelle 5 Jahre (Nr. 6.13.2.2).")).toBeVisible();
+  await suche.fill("Drucker");
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("5");
+  // Eine geleerte Suche nimmt den Eintrag zurück, nicht die Nutzungsdauer
+  await suche.fill("");
+  await dauer.focus();
+  await expect(form.getByText(/Laut AfA-Tabelle/)).toHaveCount(0);
+  await expect(dauer).toHaveValue("5");
   await suche.fill("Handkasse gibt es nicht");
   await expect(page.getByText("Nicht in der Tabelle.", { exact: false })).toBeVisible();
   await suche.fill("Tresor");
@@ -456,9 +468,12 @@ test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel läs
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("6");
   await page.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)" });
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("");
-  // Die Nutzungsdauer kommt aus der AfA-Tabelle (#2162)
+  // Die Nutzungsdauer kommt aus der AfA-Tabelle (#2162); die 6 ist nur bei Fahrzeugen ein Vorschlag, hier ein eigener Wert
+  await page.getByLabel("Nutzungsdauer in Jahren").fill("6");
   await page.getByRole("combobox", { name: "Eintrag in der AfA-Tabelle" }).fill("Anhänger");
   await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("6");
+  await page.getByRole("button", { name: "11 Jahre übernehmen" }).click();
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("11");
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
   await belegLoeschen(page);
