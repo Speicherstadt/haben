@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoicedByPosition } from "./confirmation-invoiced.ts";
-import { onInvoice } from "./delivery-note-billed.ts";
+import { lineBillsConfirmation, onInvoice } from "./delivery-note-billed.ts";
 import { billedAlongside } from "./delivery-note-rebilled.ts";
 import { deliveriesOfConfirmation, orderState } from "./delivery-notes.ts";
 import type { Invoice } from "./invoices.ts";
@@ -35,11 +35,34 @@ async function stateOf(q: Db | Tx, original: Invoice, confirmationId: string, pe
 const sum = (rows: readonly { quantity: number }[]) => rows.reduce((total, row) => total + row.quantity, 0);
 
 /**
+ * Geliefert und noch nicht berechnet je Position, als das Original entstand (ms), nach dem damaligen Stand der Lieferscheine
+ * und Rechnungen. Lieferungen, die erst danach kamen, kann es nur im Voraus berechnet haben.
+ */
+async function openWhenCreated(q: Db | Tx, originalId: string, confirmationId: string, created: number): Promise<Map<number, number>> {
+  const before = (alias: string) => sql`${momentOf(sql.raw(`${alias}.created_at`))} < ${created}::float8`;
+  const rows = await q.execute<{ position: number; quantity: string }>(sql`
+    select position, sum(quantity) as quantity from (
+      select (l ->> 'position')::int as position, (l ->> 'quantity')::bigint as quantity
+        from delivery_notes n, jsonb_array_elements(n.document -> 'lines') l
+       where n.order_confirmation_id = ${confirmationId} and ${before("n")}
+         and not exists (select 1 from delivery_note_cancellations c where c.delivery_note_id = n.id and ${before("c")})
+         and not exists (select 1 from delivery_notes r where r.replaces_id = n.id and ${before("r")})
+      union all
+      select invoice_lines.confirmation_position, -invoice_lines.quantity
+        from invoice_lines join invoices on invoices.id = invoice_lines.invoice_id
+       where ${lineBillsConfirmation(confirmationId)} and invoice_lines.confirmation_position is not null
+         and invoices.kind = 'rechnung' and invoices.id <> ${originalId} and ${before("invoices")}
+         and not exists (select 1 from invoices s where s.corrects_id = invoices.id and s.kind = 'storno' and s.status = 'final' and ${before("s")})
+    ) moves group by position`);
+  return new Map(rows.map((row) => [row.position, Number(row.quantity)]));
+}
+
+/**
  * Gegenstück zu `rebilledProblems` (#3546): Was gegen den Ersatz einer Rechnung zur Auftragsbestätigung spricht, weil ihre
- * Lieferung seit dem Storno aus einem Lieferschein neu berechnet ist. Sie nennt keinen, also entscheidet die Menge. Gesperrt
- * ist der Ersatz, wenn mit ihm mehr berechnet wäre
- * - als bestätigt oder geliefert, oder
- * - als an den Lieferdaten geliefert, die das Original nennt („Nur Geliefertes berechnen“).
+ * Lieferung seit dem Storno aus einem Lieferschein neu berechnet ist. Sie nennt keinen, also entscheidet die Menge:
+ * - Hat das Original nur berechnet, was damals geliefert und offen war, darf mit dem Ersatz nicht mehr berechnet sein als
+ *   geliefert, insgesamt und in seinem Leistungszeitraum.
+ * - Hat es im Voraus berechnet, gilt die bestätigte Menge, oder die gelieferte, wenn sie höher ist.
  * Was schon neben dem Original aus Lieferscheinen berechnet war, sperrt nicht, sonst ginge der Ersatz einer Vorausrechnung
  * nicht mehr.
  */
@@ -58,20 +81,21 @@ export async function confirmationRebilledProblem(q: Db | Tx, original: Invoice)
   const { order } = await orderState(q, confirmationId);
   const from = original.serviceFrom ?? original.serviceTo;
   const to = original.serviceTo ?? original.serviceFrom;
-  // Beginnt und endet der Zeitraum an Lieferdaten, steht das Original für diese Lieferungen; ein geplanter tut das nicht
-  const forDeliveries = deliveries.some((d) => d.date === from) && deliveries.some((d) => d.date === to);
+  const open = await openWhenCreated(q, original.id, confirmationId, period.from);
   for (const line of own) {
-    const rows = billed.filter((row) => row.position === line.position);
-    const ordered = order.find((entry) => entry.position === line.position);
-    const over = (candidates: typeof rows, limit: number) =>
-      sum(candidates) + Number(line.quantity) > limit ? candidates.find((row) => row.later) : undefined;
-    const delivered = deliveries.filter((d) => d.position === line.position && d.date >= from! && d.date <= to!);
+    const { position } = line;
+    const quantity = Number(line.quantity);
+    const rows = billed.filter((row) => row.position === position);
+    const ordered = order.find((entry) => entry.position === position);
+    const delivered = ordered?.delivered ?? 0;
+    const over = (candidates: typeof rows, limit: number) => (sum(candidates) + quantity > limit ? candidates.find((row) => row.later) : undefined);
+    const forDeliveries = quantity <= (open.get(position) ?? 0);
     const later =
-      over(rows, Math.max(ordered?.quantity ?? 0, ordered?.delivered ?? 0)) ??
-      (forDeliveries
+      over(rows, forDeliveries ? delivered : Math.max(ordered?.quantity ?? 0, delivered)) ??
+      (forDeliveries && from && to
         ? over(
-            rows.filter((row) => row.from >= from! && row.to <= to!),
-            sum(delivered),
+            rows.filter((row) => row.from >= from && row.to <= to),
+            sum(deliveries.filter((d) => d.position === position && d.date >= from && d.date <= to)),
           )
         : undefined);
     if (!later) continue;

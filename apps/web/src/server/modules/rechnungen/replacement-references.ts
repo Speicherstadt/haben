@@ -11,12 +11,16 @@ const NEXT_STEP = "lege ihn mit „Ersatzrechnung erstellen“ neu an";
  */
 export async function replacementReferenceProblem(q: Db | Tx, invoice: Invoice, original: Invoice): Promise<string | null> {
   const l = schema.invoiceLines;
-  const linesOf = (id: string) => q.select({ deliveryNoteId: l.deliveryNoteId, position: l.confirmationPosition }).from(l).where(eq(l.invoiceId, id));
+  const linesOf = (id: string) =>
+    q.select({ deliveryNoteId: l.deliveryNoteId, position: l.confirmationPosition, quantity: l.quantity }).from(l).where(eq(l.invoiceId, id));
   const [before, after] = [await linesOf(original.id), await linesOf(invoice.id)];
   const notes = noteIdsOf(after);
   if (noteIdsOf(before).some((id) => !notes.includes(id))) return `Dem Ersatz fehlt der Bezug zu den Lieferscheinen der bisherigen Rechnung; ${NEXT_STEP}`;
-  const missing = before.some((line) => line.position !== null && !after.some((other) => other.position === line.position));
+  // Auch mit weniger Menge, etwa nach dem Aufteilen einer Position, wäre der Rest noch einmal abrechenbar
+  const billed = (lines: typeof before, { deliveryNoteId, position }: (typeof before)[number]) =>
+    lines.filter((line) => line.position === position && line.deliveryNoteId === deliveryNoteId).reduce((sum, line) => sum + line.quantity, 0);
+  const missing = before.some((line) => line.position !== null && billed(after, line) < billed(before, line));
   return invoice.orderConfirmationId !== original.orderConfirmationId || missing
-    ? `Dem Ersatz fehlt der Bezug zur Auftragsbestätigung der bisherigen Rechnung; ${NEXT_STEP}`
+    ? `Dem Ersatz fehlt der Bezug zur Auftragsbestätigung der bisherigen Rechnung, ganz oder für einen Teil der Menge; ${NEXT_STEP}`
     : null;
 }

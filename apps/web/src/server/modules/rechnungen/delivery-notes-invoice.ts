@@ -323,8 +323,7 @@ export async function deliveryNotesToInvoice(actor: string, noteIds: string[], t
     const free = notes.filter((note) => !note.confirmationId);
     const quotes = await quotesOf(tx, confirmations);
     const terms = termsOf(confirmations, quotes, free.length > 0, contact!, company);
-    // Kleinunternehmer geben keine Voranmeldung ab (§ 18 Abs. 1 Satz 1, § 19 Abs. 1 Satz 2 UStG)
-    if (!company.kleinunternehmer && terms.taxTreatment !== "kleinunternehmer") await assertSamePeriod(tx, notes);
+    await assertSamePeriod(tx, notes);
     const article = await articlesFor(tx, free, contactId);
     const lines = notes.flatMap((note) => {
       const confirmation = confirmations.find((c) => c.id === note.confirmationId);

@@ -289,6 +289,77 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
     }
   }, 30_000);
 
+  describe("Ersatz der Rechnung zur Bestätigung nach geändertem Lieferdatum, Zeitraum oder Reihenfolge", () => {
+    const geliefertes = (id: string) => r.confirmationToInvoice(actor, id, heute, { scope: "geliefert" });
+    const ersatz = (id: string) => r.copyInvoice(actor, id, heute, { replacement: true });
+    const storno = (id: string) => r.cancelInvoice(actor, id, heute);
+    const gesperrt = "Die Lieferung ist seit dem Storno schon über einen Lieferschein";
+
+    it.each(["korrigiert", "storniert und neu geschrieben"])(
+      "Lieferschein mit neuem Lieferdatum %s: gesperrt",
+      async (weg) => {
+        const a = await bestaetigung([SG]);
+        const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+        const erste = await fest((await geliefertes(a.id)).id);
+        await storno(erste.id);
+        const lines = [{ position: 1, quantity: 4_000 }];
+        const neuesDatum = async () => {
+          const k = await r.correctDeliveryNote(actor, ls.id, heute);
+          await r.updateDeliveryNoteDraft(actor, k.id, { issueDate: heute, deliveryDate: "2026-10-06", note: "", lines } as never);
+          return r.finalizeDeliveryNote(actor, k.id);
+        };
+        if (weg !== "korrigiert") await r.cancelDeliveryNote(actor, ls.id, heute);
+        const neu = weg === "korrigiert" ? await neuesDatum() : await geliefert(a.id, "2026-10-06", lines);
+        await fest((await abrechnen(neu.id)).id);
+        await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
+      },
+      30_000,
+    );
+
+    it("Leistungszeitraum im Entwurf auf einen Monat gekürzt: gesperrt", async () => {
+      const a = await bestaetigung([{ ...SG, quantity: 20_000 }]);
+      const ls = await geliefert(a.id, "2026-09-28", [{ position: 1, quantity: 4_000 }]);
+      await geliefert(a.id, "2026-10-12", [{ position: 1, quantity: 6_000 }]);
+      const entwurf = await geliefertes(a.id);
+      const september = { serviceFrom: "2026-09-01", serviceTo: "2026-09-30" };
+      await speichern(entwurf.id, (input) => ({ ...input, ...september, lines: input.lines.map((l) => ({ ...l, quantity: 4_000 })) }));
+      const erste = await fest(entwurf.id);
+      await storno(erste.id);
+      await fest((await abrechnen(ls.id)).id);
+      await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
+    }, 30_000);
+
+    it("im Voraus berechneter Rest, geplanter Leistungstag ist auch Liefertag: geht", async () => {
+      const a = await bestaetigung([SG], { serviceFrom: "2026-10-05", serviceTo: "2026-10-05" });
+      const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+      const lieferung = await fest((await abrechnen(ls.id)).id);
+      const rest = await fest((await r.confirmationToInvoice(actor, a.id, heute)).id);
+      await storno(lieferung.id);
+      await storno(rest.id);
+      await fest((await abrechnen(ls.id)).id);
+      expect(await fest((await ersatz(rest.id)).id)).toMatchObject({ net: 150_000 });
+    }, 30_000);
+
+    it("Position im Ersatz aufgeteilt, ein Teil ohne Bezug: lässt sich nicht festschreiben", async () => {
+      const a = await bestaetigung([SG]);
+      const erste = await fest((await r.confirmationToInvoice(actor, a.id, heute)).id);
+      await storno(erste.id);
+      const entwurf = await ersatz(erste.id);
+      const teilen = (quantity: number, zweiter: number | null) =>
+        speichern(entwurf.id, (input) => ({
+          ...input,
+          lines: [
+            { ...input.lines[0]!, quantity },
+            { ...input.lines[0]!, quantity: 10_000 - quantity, confirmationPosition: zweiter },
+          ],
+        }));
+      await teilen(4_000, null);
+      await expect(fest(entwurf.id)).rejects.toThrow("für einen Teil der Menge");
+      await teilen(4_000, 1);
+      expect(await fest(entwurf.id)).toMatchObject({ net: 250_000 });
+    }, 30_000);
+  });
+
   it("Ersatz ohne den Bezug des Originals lässt sich nicht festschreiben: Sonst wäre die Lieferung noch einmal abrechenbar", async () => {
     const { draftInputOf } = await import("./external-reference.ts");
     const a = await bestaetigung([SG]);
@@ -683,6 +754,19 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
         `Die Lieferscheine ${frueher.number} und ${spaeter.number} gehören bei Soll-Versteuerung in verschiedene Voranmeldungszeiträume (${namen}). Rechne sie getrennt ab.`,
       );
       expect(await abrechnen(erster.id, letzter.id)).toMatchObject({ status: "draft" });
+    });
+
+    it("Soll, danach Wechsel zum Kleinunternehmer: Regelbesteuerte Lieferungen bleiben getrennt", async () => {
+      await sql`update company set versteuerung = 'soll'`;
+      await sql`insert into vat_frequencies (year, from_month, frequency) values (2025, 1, 'monatlich')`;
+      const [november, dezember] = [await am("2025-11-10"), await am("2025-12-10")];
+      // Der Verlauf kennt den Stand vor dem Wechsel erst, wenn in dem Jahr gebucht ist
+      const vorgaben = await r.newDraftDefaults("2025-11-05");
+      const lines = [{ description: "Beratung", quantity: 1_000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }];
+      const beleg = r.draftSchema.parse({ ...vorgaben, contactId, issueDate: "2025-11-05", serviceFrom: "2025-11-05", lines });
+      await fest((await r.createDraft(actor, beleg)).id);
+      await sql`update company set kleinunternehmer = true`;
+      await expect(abrechnen(november.id, dezember.id)).rejects.toThrow("November 2025 und Dezember 2025");
     });
 
     it("Soll als Kleinunternehmer: gehen zusammen, es entsteht keine Steuer", async () => {
