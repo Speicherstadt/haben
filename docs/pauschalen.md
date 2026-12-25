@@ -74,6 +74,8 @@ Ein Jahr nur mit Pauschale oder nur mit Belegen ohne Zahlung hat keine datierten
 
 Belege ohne Zahlung stehen am Ende in einer eigenen Tabelle „Ohne Zahlung“, erste Spalte „–“. Es rechnet nichts nach: Die Jahrespauschale steht erst dann auf dem Blatt, wenn sie gebucht ist, und wird nie zu den tatsächlichen Kosten addiert.
 
+Die Datei heißt `Jahresaufstellung-Arbeitszimmer-<Jahr>-<Firma>.pdf`, mit dem heutigen Namen aus den Firmendaten.
+
 Die **Kopfzeile** nennt den Zeitraum und drei Zahlen: „Januar bis Dezember 2026 · {n} Quelldokumente · {n} Buchungsvorgänge · {n} Buchungspositionen“. Ein Quelldokument ist die Quelldatei: Belege mit demselben `sha256` in `documents` zählen zusammen, unabhängig von Rolle, Periode, Kostenart und Rechnungsnummer. Die Spalte `documents.sha256` ist `notNull`, einen Fallback auf den Dateinamen gibt es nicht. Ein Buchungsvorgang ist ein Beleg (je Monatsausprägung eines Dauerbelegs einer, ein gewöhnlicher Beleg einer), eine Buchungsposition eine Zeile auf dem Blatt.
 
 Die Zeilen stehen am **wirksamen Zahlungsdatum nach § 11 Abs. 2 EStG**, nicht am Buchungsdatum. Dafür nutzt das Blatt dieselben Ereignisse wie die Anlage EÜR: Ein Beleg auf Ziel zählt im Jahr seiner Zahlung, eine Teilzahlung trägt je Ereignis ihren anteiligen Betrag (die Spalten teilen sich kumulativ im Verhältnis der gebuchten Anteile), eine Verrechnung zählt am Tag der Aufrechnung, und ein Zahlungsstorno steht mit umgekehrtem Vorzeichen am Tag der Gegenbuchung.
