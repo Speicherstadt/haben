@@ -28,7 +28,6 @@ import {
   loadCompany,
   loadLetterhead,
   loadUnitCodes,
-  lockContacts,
   sellerIssues,
   standardTexte,
   withCustomLayout,
@@ -264,7 +263,6 @@ export async function createOrderConfirmationInTransaction(
   if (content.lines.length === 0) throw new OrderConfirmationError("Keine Positionen bestätigt.");
   if (content.totals.gross < 0) throw new OrderConfirmationError("Die Auftragssumme darf nicht negativ sein.");
 
-  await lockContacts(tx, [contactId], "key share");
   const numbered = await peekDocumentNumber(tx, "auftragsbestaetigung", issueDate, content.buyer.kundennummer);
   const { number, numberYear, numberCounter } = numbered;
   const document = bestaetigungMitPlatzhaltern({ ...content, ...(archivedQuote ? { quoteReference: archivedQuote } : {}), issueDate, number });

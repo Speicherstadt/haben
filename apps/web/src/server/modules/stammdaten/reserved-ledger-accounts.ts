@@ -39,12 +39,10 @@ export const reservedOwner = (r: ReservedLedgerAccount) =>
  * 1. die vorhandenen Kontakte, die eine Nummer bekommen sollen (`contactIds`), nach ihrer id; updateContact hält seinen schon
  * 2. die Firmenzeile
  * 3. das erste Schreiben, mit dem der Audit-Trigger die Kette sperrt
- * Die Kontakte gleich `for update`, wie das Schreiben der Nummer selbst: Schwächer gesperrt wartete es bei gehaltener Kette
- * noch auf Belege, die gerade zu einem der Kontakte entstehen.
  */
 export async function lockLedgerAccounts(tx: Tx, contactIds: readonly string[] = []): Promise<void> {
   const { company } = schema;
-  await lockContacts(tx, contactIds, "update");
+  await lockContacts(tx, contactIds);
   await tx.select({ id: company.id }).from(company).where(eq(company.id, 1)).for("update");
 }
 

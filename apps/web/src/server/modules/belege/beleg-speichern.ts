@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
-import { contactRoleProblem, lockContacts, loadCompany } from "../stammdaten/index.ts";
+import { contactRoleProblem, loadCompany } from "../stammdaten/index.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
 import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerAbrechnung, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
@@ -47,7 +47,6 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput,
   const parsed = documentInputSchema.parse(input);
   // Nur eine neue Zuordnung wird geprüft: ein Kontakt, der inzwischen kein Lieferant mehr ist, bleibt am Beleg
   if (parsed.supplierContactId && parsed.supplierContactId !== previous.supplierContactId) {
-    await lockContacts(tx, [parsed.supplierContactId], "key share");
     const problem = await contactRoleProblem(tx, parsed.supplierContactId, "lieferant", "Lieferant nicht gefunden.");
     if (problem) throw new DocumentError(problem, { felder: ["supplierContactId"] });
   }

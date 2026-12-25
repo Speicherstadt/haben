@@ -22,7 +22,6 @@ import {
   contactPersonProblem,
   loadCompany,
   loadLetterhead,
-  lockContacts,
   sellerIssues,
   withCustomLayout,
   type Company,
@@ -157,7 +156,6 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
   return withActor(actor, async (tx) => {
     const quote = await lockDraft(tx, id);
     await assertDraftVersion(tx, "angebot", id, version, (message) => new QuoteError(message));
-    await lockContacts(tx, [quote.contactId], "key share");
     const company = await loadCompany(tx);
     const lines = await tx.select().from(schema.quoteLines).where(eq(schema.quoteLines.quoteId, id)).orderBy(asc(schema.quoteLines.position));
     const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, quote.contactId!));

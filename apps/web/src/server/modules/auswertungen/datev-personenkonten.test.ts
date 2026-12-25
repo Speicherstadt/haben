@@ -280,6 +280,27 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export mit Personenkonten (Postgres, #3
     ]);
   });
 
+  // Der Beleg hält schon das Änderungsprotokoll, wenn sein Fremdschlüssel den Kontakt braucht. Mit „for update“ in
+  // lockContacts ließe der Export ihn nicht durch und wartete zugleich auf das Protokoll
+  it("lässt einen Lieferschein durch, der gerade zu einem seiner Kontakte entsteht (#4049)", async () => {
+    await reset("SKR03", "soll");
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003", personenkontenAb: 2026 }, new Date(2026, 0, 1));
+    const a = await contacts.createContact(actor, contactInput("A GmbH"));
+    const b = await contacts.createContact(actor, contactInput("B GmbH"));
+    await invoice(a.id, 100_00);
+    await invoice(b.id, 50_00);
+    const zeilen = { contactId: b.id, lines: [{ description: "Ware", quantity: 1000, unit: "Stk." }] } as never;
+    const entwurf = await invoices.createFreeDeliveryNoteDraft(actor, "2026-10-05", zeilen);
+    const { gleichzeitig, protokoll } = sperrtest(sql);
+    const fehler = await gleichzeitig(
+      protokoll,
+      () => invoices.finalizeDeliveryNote(actor, entwurf.id),
+      () => datev.datevExport(2026, new Date(2026, 9, 4), inhaber),
+    );
+    expect(fehler).toEqual([]);
+    expect(await sql`select debitor_nr from contacts order by debitor_nr`).toEqual([{ debitor_nr: 10000 }, { debitor_nr: 10001 }]);
+  });
+
   it("Recht „lesen“: vergibt keine fehlenden Nummern, sondern lehnt mit den Kontakten ab (#452)", async () => {
     await reset("SKR03", "ist");
     await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003", personenkontenAb: 2026 }, new Date(2026, 0, 1));
