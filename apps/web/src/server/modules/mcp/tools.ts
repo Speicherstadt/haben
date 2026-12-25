@@ -15,6 +15,7 @@ import { konten } from "./konten.ts";
 import { LOHN_TOOLS } from "./lohn.ts";
 import { SV_MELDUNGEN_TOOLS } from "./sv-meldungen.ts";
 import { KONTAKTE_TOOLS } from "./kontakte.ts";
+import { KUNDEN_TOOLS } from "./kunden.ts";
 import { liquiditaet, liquiditaetInput } from "./liquiditaet.ts";
 import { limitSchema, offsetSchema } from "./seite.ts";
 import { McpError } from "./tokens.ts";
@@ -232,6 +233,8 @@ export const MCP_TOOLS: McpTool[] = [
   ...KONTAKTE_TOOLS,
 
   ...BWA_TOOLS,
+
+  ...KUNDEN_TOOLS,
 
   ...LOHN_TOOLS,
 
