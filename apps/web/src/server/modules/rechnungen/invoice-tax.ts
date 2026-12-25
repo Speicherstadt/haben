@@ -156,6 +156,27 @@ function invoiceMetadataReader(q: Db | Tx) {
   return { snapshotById, snapshot, preload };
 }
 
+/** Leistungstag, nach dem die Steuer entsteht; null, wenn das Rechnungsdatum gilt */
+function performanceReader(q: Db | Tx) {
+  const performances = new Map<string, Promise<string | null>>();
+  return async function performanceDate(invoice: Reference): Promise<string | null> {
+    const load = async () =>
+      invoice.advanceType === "teilleistung" || (invoice.variant === "schluss" && invoice.id && (await hasNewAdvance(invoice.id, q)))
+        ? (invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate)
+        : null;
+    // Eingefrorener Tag aus dem Festschreiben (#694): gilt auch für die gewöhnliche Soll-Rechnung. Nicht für die
+    // Anzahlung vor Leistung: Deren Steuer entsteht mit der Vereinnahmung (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG).
+    if (invoice.serviceDate && invoice.advanceType !== "anzahlung") return invoice.serviceDate;
+    if (!invoice.id) return load();
+    let date = performances.get(invoice.id);
+    if (!date) {
+      date = load();
+      performances.set(invoice.id, date);
+    }
+    return date;
+  };
+}
+
 /**
  * Ein Leser je Auswertung/Schreibschritt, nie global: Korrekturkette, Leistungsdatum und Jahresverfahren nur einmal laden.
  * § 17 UStG: Korrekturen folgen der ursprünglichen Leistung, auch nach Versteuerungswechsel und Rechnungsaustausch.
@@ -164,7 +185,7 @@ function invoiceMetadataReader(q: Db | Tx) {
 export function invoiceTaxReader(q: Db | Tx = db) {
   const { snapshotById, snapshot, preload } = invoiceMetadataReader(q);
   const originals = new Map<string, Promise<Reference>>();
-  const performances = new Map<string, Promise<string | null>>();
+  const performanceDate = performanceReader(q);
   const modes = new Map<number, Promise<Versteuerung>>();
   async function original(invoice: Reference): Promise<Reference> {
     const current = await snapshot(invoice);
@@ -180,22 +201,6 @@ export function invoiceTaxReader(q: Db | Tx = db) {
   /** Anfang der Kette einer Rechnung, von der nur die Kennung da ist, etwa an einer Zahlung */
   async function originalById(id: string): Promise<Reference> {
     return original((await snapshotById(id))!);
-  }
-  async function performanceDate(invoice: Reference): Promise<string | null> {
-    const load = async () =>
-      invoice.advanceType === "teilleistung" || (invoice.variant === "schluss" && invoice.id && (await hasNewAdvance(invoice.id, q)))
-        ? (invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate)
-        : null;
-    // Eingefrorener Tag aus dem Festschreiben (#694): gilt auch für die gewöhnliche Soll-Rechnung. Nicht für die
-    // Anzahlung vor Leistung: Deren Steuer entsteht mit der Vereinnahmung (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG).
-    if (invoice.serviceDate && invoice.advanceType !== "anzahlung") return invoice.serviceDate;
-    if (!invoice.id) return load();
-    let date = performances.get(invoice.id);
-    if (!date) {
-      date = load();
-      performances.set(invoice.id, date);
-    }
-    return date;
   }
   async function taxYear(invoice: Reference): Promise<number> {
     const first = await original(invoice);
