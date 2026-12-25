@@ -4373,8 +4373,22 @@
     {
       "idx": 624,
       "version": "7",
-      "when": 1798238570995,
-      "tag": "0624_bank_umbuchung_automatisch",
+      "when": 1798238211842,
+      "tag": "0624_vorgemerkte_umsaetze",
+      "breakpoints": true
+    },
+    {
+      "idx": 625,
+      "version": "7",
+      "when": 1798238223785,
+      "tag": "0625_vorgemerkte_umsaetze_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 626,
+      "version": "7",
+      "when": 1798241313151,
+      "tag": "0626_bank_umbuchung_automatisch",
       "breakpoints": true
     }
   ]

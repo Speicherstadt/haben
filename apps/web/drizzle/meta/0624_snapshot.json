@@ -1,5 +1,5 @@
 {
-  "id": "c307e484-7929-466b-af5c-417cfd7b3818",
+  "id": "e99bd513-fda8-4c53-9065-a068f9356346",
   "prevId": "77493023-6f12-455c-93ef-51839e068a0e",
   "version": "7",
   "dialect": "postgresql",
@@ -3304,13 +3304,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_transfer_enabled": {
-          "name": "auto_transfer_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "auto_fee_booking_enabled": {
           "name": "auto_fee_booking_enabled",
           "type": "boolean",
@@ -3424,10 +3417,6 @@
         "bank_accounts_auto_allocation": {
           "name": "bank_accounts_auto_allocation",
           "value": "not \"bank_accounts\".\"auto_allocation_enabled\" or \"bank_accounts\".\"purpose\" not in ('privat', 'kreditkarte')"
-        },
-        "bank_accounts_auto_transfer": {
-          "name": "bank_accounts_auto_transfer",
-          "value": "not \"bank_accounts\".\"auto_transfer_enabled\" or \"bank_accounts\".\"purpose\" in ('geschaeft', 'steuer', 'ruecklage')"
         },
         "bank_accounts_auto_fee_booking": {
           "name": "bank_accounts_auto_fee_booking",
@@ -4506,6 +4495,101 @@
           "value": "\"bank_opening_balances\".\"kind\" in ('confirmed', 'set')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.bank_pending_transactions": {
+      "name": "bank_pending_transactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bank_account_id": {
+          "name": "bank_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_date": {
+          "name": "booking_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pending_counterparty_name": {
+          "name": "pending_counterparty_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "pending_counterparty_iban": {
+          "name": "pending_counterparty_iban",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pending_purpose": {
+          "name": "pending_purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bank_pending_transactions_account": {
+          "name": "bank_pending_transactions_account",
+          "columns": [
+            {
+              "expression": "bank_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bank_pending_transactions_bank_account_id_bank_accounts_id_fk": {
+          "name": "bank_pending_transactions_bank_account_id_bank_accounts_id_fk",
+          "tableFrom": "bank_pending_transactions",
+          "tableTo": "bank_accounts",
+          "columnsFrom": [
+            "bank_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.bank_private_marks": {
