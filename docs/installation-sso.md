@@ -232,7 +232,7 @@ API/MCP-Tokens und das Kalender-Abo hängen an einem verantwortlichen Inhaber.
 
 - **Deaktiviert:** Verliert er bei einer Anmeldung die Inhaberrolle, deaktiviert Haben seine Tokens. Im Standardmodus geschieht dasselbe, wenn ein anderer Inhaber ihn [sperrt oder entfernt](steuerberatung.md#sperren-und-entfernen).
 - **Unbestätigt:** Ohne erneute Anmeldung erkennt Haben einen Gruppenentzug nicht. Deshalb gilt ein Token **höchstens 30 Tage** nach der letzten bestätigten Anmeldung seines Verantwortlichen; danach steht es auf „unbestätigt“, bis er sich wieder anmeldet. Dasselbe gilt nach einem Moduswechsel für Tokens eines Kontos ohne Identität in der neuen Betriebsart.
-- **Reaktivieren:** Ein anderer berechtigter Inhaber kann deaktivierte oder unbestätigte Tokens **übernehmen und reaktivieren**; das bisherige Geheimnis bzw. der Kalender-Link bleibt dann gültig. Gibt es keinen anderen bestätigten Inhaber, darf der Verantwortliche seine eigenen reaktivieren.
+- **Reaktivieren:** Ein anderer berechtigter Inhaber kann deaktivierte oder unbestätigte Tokens **übernehmen und reaktivieren**; das bisherige Geheimnis bzw. der Kalender-Link bleibt dann gültig. Gibt es keinen anderen bestätigten Inhaber, darf der Verantwortliche seine eigenen reaktivieren. Beides geht nur in den ersten fünf Minuten nach der Anmeldung.
 - Rückkehr in die Gruppe reaktiviert nichts automatisch, widerrufene oder abgelaufene Tokens bleiben unbrauchbar.
 
 ## Zurück zum Standardmodus
