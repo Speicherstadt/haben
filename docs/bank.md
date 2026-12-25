@@ -463,10 +463,10 @@ Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehob
 
 Ist am Bankkonto [**Eindeutige Zahlungseingänge automatisch zuordnen**](#eindeutige-zahlungseingänge-automatisch-zuordnen) eingeschaltet, bucht Haben eine Rücklastschrift nach dem Abruf oder Import und im stündlichen Lauf ohne Klick, genau wie **Rechnung wieder öffnen**. Dafür muss alles zutreffen:
 
-- Der Abgang nennt genau eine Lastschrift aus Haben: mit ihrer Referenz (`HABEN-…`) oder in einem Rückgabetext der Bank („Rücklastschrift“, „Return“, „Reject“ oder ein Grund wie `AM04`) mit der ganzen Rechnungsnummer. Die Mandatsreferenz allein reicht nicht, weil jede Lastschrift des Mandats sie trägt.
-- Ihre Gutschrift ist der Rechnung schon zugeordnet, gebucht spätestens am Tag der Rückgabe. Eine Sammelgutschrift teilst du also vorher auf.
+- Der Abgang nennt genau eine Lastschrift aus Haben: mit ihrer Referenz (`HABEN-…`) oder mit der ganzen Rechnungsnummer in einem Rückgabetext der Bank: „Rücklastschrift“, „Rückbelastung“, „Return“ oder „Reject“; „Rückgabe“ und „Refund“ zählen nur zusammen mit einem Grund wie `AM04`, weil auch eigene Erstattungen so heißen. Die Mandatsreferenz allein reicht nicht, weil jede Lastschrift des Mandats sie trägt.
+- Ihre Gutschrift ist der Rechnung schon zugeordnet: als aufgeteilte Sammelgutschrift oder als einzelner Eingang mit der Referenz. Eine Sammelgutschrift teilst du also vorher auf. Hat der Kunde die Rechnung selbst überwiesen, bleibt die Rückgabe ein Vorschlag.
 - Über die Lastschrift hinaus gehen höchstens 20,00 € ab; mehr bucht Haben nicht ungesehen als Entgelt.
-- Kein zweiter offener Abgang gibt dieselbe Lastschrift zurück, und es besteht kein [Dublettenverdacht](#dubletten).
+- Kein zweiter offener Abgang auf deinen Bankkonten kann dieselbe Lastschrift meinen, und es besteht kein [Dublettenverdacht](#dubletten).
 - Für Währung, externe Quelle, stillgelegtes Konto, schon gemeldeten Zeitraum und aufgehobene Zuordnungen gilt dasselbe wie bei den Zahlungseingängen.
 
 Sonst bleibt sie ein Vorschlag. Kennzeichen, Änderungsprotokoll und Aufheben sind wie bei den Zahlungseingängen; an angebundene Dienste meldet Haben [`rechnung.zahlung`](webhooks.md).

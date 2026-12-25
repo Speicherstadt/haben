@@ -146,6 +146,10 @@ describe("Rücklastschrift ohne Klick (#3603)", () => {
     expect(findUnambiguousDirectDebitReturn(zweck, [eingezogen])).toBeNull();
   });
 
+  it("nicht, wenn die genannte Nummer mit einem Trennzeichen weitergeht", () => {
+    expect(findUnambiguousDirectDebitReturn(tx({ amount: -30_050, purpose: "Rücklastschrift Rechnung 2026-041-2" }), [eingezogen])).toBeNull();
+  });
+
   it("nicht, wenn der Umsatz noch eine zweite Lastschrift nennt, auch eine noch nicht gutgeschriebene", () => {
     const zweite = item({ id: "i2", invoiceId: "r2", invoiceNumber: "2026-042", endToEndId: "HABEN-BBBB", amount: 11_900 });
     const zweck = tx({ amount: -30_050, purpose: "RETURN Rechnung 2026-041, Rechnung 2026-042" });

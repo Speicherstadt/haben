@@ -176,6 +176,76 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
     await bleibtVorschlag(a.id);
   });
 
+  /** Sammelgutschrift vom 16.11. noch offen, der Kunde überweist am 18.11. selbst, die Lastschrift kommt am 20.11. zurück */
+  async function selbstUeberwiesen(betrag: string, iban: string) {
+    const firma = await lastschriftFirma(sql, "SKR03", "soll");
+    const ueberweisung = auszugZeile("18.11.26", `Rechnung ${firma.a.number}`, betrag, true).with(7, iban);
+    await auszugImportieren([auszugZeile("16.11.26", "SEPA-Lastschrift Sammler", "416,50", true), ueberweisung, ruecklastschrift(firma.a.number)]);
+    return { ...firma, ueberwiesen: await umsatzAm("2026-11-18") };
+  }
+
+  it("nicht, wenn eine Überweisung vor der Rückgabe die Rechnung bezahlt hat und nicht der Einzug", async () => {
+    const { a, accountId, ueberwiesen } = await selbstUeberwiesen("297,50", "DE02120300000000202051");
+    await bank.allocate(actor, { kind: "invoice", transactionId: ueberwiesen, invoiceId: a.id, amount: 29_750 });
+    await automatik(accountId, true);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+  });
+
+  it("nicht, wenn der Kunde beide Rechnungen mit einer Überweisung bezahlt hat", async () => {
+    // Aufgeteilt wie eine Sammelgutschrift, aber vom Konto des Kunden
+    const { a, b, accountId, ueberwiesen } = await selbstUeberwiesen("416,50", "DE02120300000000202051");
+    await bank.allocateSplit(actor, {
+      transactionId: ueberwiesen,
+      parts: [
+        { kind: "invoice", invoiceId: a.id, amount: 29_750 },
+        { kind: "invoice", invoiceId: b.id, amount: 11_900 },
+      ],
+    });
+    await automatik(accountId, true);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+  });
+
+  it("erkennt die einzelne Gutschrift und die Rückgabe an der Referenz der Lastschrift", async () => {
+    const { a, accountId } = await lastschriftFirma(sql, "SKR03", "soll", undefined, (a) => [[a]]);
+    const [lastschrift] = await bank.collectedDirectDebits();
+    await auszugImportieren([auszugZeile("16.11.26", `EREF+${lastschrift!.endToEndId}`, "297,50", true)]);
+    await bank.allocate(actor, { kind: "invoice", transactionId: await umsatzAm("2026-11-16"), invoiceId: a.id, amount: 29_750 });
+    await automatik(accountId, true);
+    await auszugImportieren([auszugZeile("20.11.26", `EREF+${lastschrift!.endToEndId}`, "-300,50", false)]);
+    expect(await zuordnungen(await umsatzAm("2026-11-20"))).toHaveLength(2);
+    expect(await offen(a.id)).toBe(29_750);
+  });
+
+  it("ein zweiter Abgang hält auch auf, wenn er die Lastschrift nur ungenau nennt oder auf einem Konto ohne den Haken liegt", async () => {
+    const { a, accountId } = await eingezogen({ ein: false });
+    await auszugImportieren([ruecklastschrift(a.number), auszugZeile("23.11.26", "RUECKLASTSCHRIFT KD-1042-01", "-330,00", false)]);
+    await automatik(accountId, true);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+    const { id: anderes } = await bank.createAccount(actor, { name: "Zweitkonto", iban: "DE02100100100006820101" });
+    await sql`alter table bank_transactions disable trigger user`;
+    try {
+      await sql`update bank_transactions set bank_account_id = ${anderes} where booking_date = '2026-11-23'`;
+    } finally {
+      await sql`alter table bank_transactions enable trigger user`;
+    }
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+  });
+
+  it("nicht am Konto eines Zahlungsdienstleisters", async () => {
+    const { a, accountId } = await eingezogen();
+    const { id: paypal } = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
+    await bank.updateAccount(actor, { id: paypal, name: "PayPal", autoAllocationEnabled: true });
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+      select ${paypal}, import_id, '2026-11-20', -30050, 'Nordwerk Software GmbH', ${`RUECKLASTSCHRIFT Rechnung ${a.number}`}, 'pp-1'
+        from bank_transactions where bank_account_id = ${accountId} limit 1`;
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    expect(await offen(a.id)).toBe(0);
+  });
+
   it("nicht auf einem stillgelegten Konto und nicht in fremder Währung", async () => {
     const { a, accountId } = await eingezogen({ ein: false });
     await auszugImportieren([ruecklastschrift(a.number)]);

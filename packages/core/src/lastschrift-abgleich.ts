@@ -1,5 +1,5 @@
 import type { Cents } from "./money.ts";
-import { nenntRechnungsnummer } from "./matching-text.ts";
+import { nenntRechnungsnummer, purposeContainsNumber } from "./matching-text.ts";
 
 /**
  * Lastschriften im Bankabgleich (#445): die Sammelgutschrift einer pain.008-Datei auf die Rechnungen aufteilen und eine
@@ -125,35 +125,44 @@ const RETURN_WORDS = /r(ü|ue)ck(lastschrift|belastung|gabe)|\bRETURN\b|\bREJECT
 
 const compact = (value: string) => value.replace(/\s+/g, "").toUpperCase();
 
+/** Ob der Umsatz die EndToEndId der Lastschrift trägt, im eigenen Feld oder im Text; die Bank darf sie dort umbrechen */
+export const carriesDirectDebitReference = (
+  tx: Pick<DirectDebitTransaction, "endToEndId" | "bankReference" | "purpose">,
+  item: CollectedDirectDebit,
+): boolean => compact([tx.endToEndId ?? "", tx.bankReference ?? "", tx.purpose].join(" ")).includes(compact(item.endToEndId));
+
 /**
- * Lastschrift, die der (negative) Umsatz zurückgibt, und das Entgelt der Bank darüber; null ohne sicheren Bezug. Bezug
- * ist die EndToEndId oder ein Rückgabetext mit Mandatsreferenz oder Rechnungsnummer. Nur gutgeschriebene Lastschriften:
- * Vorher ist die Rechnung nicht bezahlt, und es gibt nichts wieder zu öffnen.
+ * Gutgeschriebene Lastschriften, die der (negative) Umsatz zurückgeben kann, nach dem stärksten Bezug darin: die EndToEndId
+ * oder ein Rückgabetext mit Rechnungsnummer oder Mandatsreferenz. Nur gutgeschriebene: Vorher ist die Rechnung nicht
+ * bezahlt, und es gibt nichts wieder zu öffnen.
  */
+export function directDebitReturnCandidates(tx: DirectDebitTransaction, items: CollectedDirectDebit[]): CollectedDirectDebit[] {
+  if (tx.amount >= 0) return [];
+  const looksLikeReturn = RETURN_WORDS.test([tx.purpose, tx.bankReference ?? ""].join(" "));
+  const haystack = compact([tx.bankReference ?? "", tx.purpose].join(" "));
+  const open = items.filter((i) => i.state === "gutgeschrieben" && -tx.amount >= i.amount);
+  const byEndToEndId = open.filter((i) => carriesDirectDebitReference(tx, i));
+  const byText = (key: (i: CollectedDirectDebit) => string) => (looksLikeReturn ? open.filter((i) => haystack.includes(compact(key(i)))) : []);
+  // Der stärkste Bezug zuerst; die Mandatsreferenz tragen alle Folgelastschriften eines Mandats und ist nur eindeutig sicher
+  return [byEndToEndId, byText((i) => `Rechnung ${i.invoiceNumber}`), byText((i) => i.mandateReference)].find((list) => list.length > 0) ?? [];
+}
+
+/** Lastschrift, die der (negative) Umsatz zurückgibt, und das Entgelt der Bank darüber; null ohne sicheren Bezug */
 export function findDirectDebitReturn(
   tx: DirectDebitTransaction,
   items: CollectedDirectDebit[],
 ): { item: CollectedDirectDebit; fee: Cents; reason: ReturnType<typeof returnReason> } | null {
-  if (tx.amount >= 0) return null;
-  const text = [tx.purpose, tx.bankReference ?? ""].join(" ");
-  const looksLikeReturn = RETURN_WORDS.test(text);
-  const haystack = compact([tx.endToEndId ?? "", tx.bankReference ?? "", tx.purpose].join(" "));
-  const open = items.filter((i) => i.state === "gutgeschrieben" && -tx.amount >= i.amount);
-  const byEndToEndId = open.filter((i) => tx.endToEndId === i.endToEndId || haystack.includes(compact(i.endToEndId)));
-  const byText = (key: (i: CollectedDirectDebit) => string) => (looksLikeReturn ? open.filter((i) => haystack.includes(compact(key(i)))) : []);
-  // Der stärkste Bezug zuerst; die Mandatsreferenz tragen alle Folgelastschriften eines Mandats und ist nur eindeutig sicher
-  const matches = [byEndToEndId, byText((i) => `Rechnung ${i.invoiceNumber}`), byText((i) => i.mandateReference)].find((list) => list.length > 0) ?? [];
-  const item = matches.length === 1 ? matches[0]! : null;
-  return item ? { item, fee: -tx.amount - item.amount, reason: returnReason(text) } : null;
+  const [item, ...others] = directDebitReturnCandidates(tx, items);
+  if (!item || others.length > 0) return null;
+  return { item, fee: -tx.amount - item.amount, reason: returnReason([tx.purpose, tx.bankReference ?? ""].join(" ")) };
 }
 
 /** Hinweis auf eine Rückgabe, den nur die Bank schreibt: „Refund“ und „Rückgabe“ stehen auch in eigenen Erstattungen */
 const BANK_RETURN_WORDS = /r(ü|ue)ck(lastschrift|belastung)|\bRETURN\b|\bREJECT\b/i;
 
 /**
- * Was über den Betrag der Lastschrift hinaus höchstens ohne Klick als Bankentgelt gebucht wird. Einen festen Wert geben
- * weder Gesetz noch Banken vor; 20 € liegen über den üblichen Entgelten einer Rücklastschrift. Geht mehr ab, steckt
- * vermutlich etwas anderes darin, und eine Person entscheidet.
+ * Was über den Betrag der Lastschrift hinaus höchstens ohne Klick als Bankentgelt gebucht wird. Der Wert ist gesetzt,
+ * eine Vorschrift dafür gibt es nicht: Geht mehr ab, kann etwas anderes darin stecken, und eine Person entscheidet.
  */
 export const MAX_AUTOMATIC_RETURN_FEE: Cents = 2_000;
 
@@ -167,10 +176,9 @@ export function findUnambiguousDirectDebitReturn(tx: DirectDebitTransaction, ite
   const found = findDirectDebitReturn(tx, items);
   if (!found || found.fee > MAX_AUTOMATIC_RETURN_FEE) return null;
   const text = [tx.purpose, tx.bankReference ?? ""].join(" ");
-  const haystack = compact([tx.endToEndId ?? "", text].join(" "));
   const fromBank = BANK_RETURN_WORDS.test(text) || returnReason(text) !== null;
-  const named = items.filter(
-    (i) => i.state !== "zurueck" && (haystack.includes(compact(i.endToEndId)) || (fromBank && nenntRechnungsnummer(text, i.invoiceNumber))),
-  );
+  // „2026-041-2“ ist eine andere Nummer (`whole`), „AN-2026-041“ ein Angebot (`nenntRechnungsnummer`)
+  const namesInvoice = (number: string) => nenntRechnungsnummer(text, number) && purposeContainsNumber(text, number, "whole");
+  const named = items.filter((i) => i.state !== "zurueck" && (carriesDirectDebitReference(tx, i) || (fromBank && namesInvoice(i.invoiceNumber))));
   return named.length === 1 && named[0] === found.item ? found : null;
 }
