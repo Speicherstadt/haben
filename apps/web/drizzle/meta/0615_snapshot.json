@@ -1,5 +1,5 @@
 {
-  "id": "a3f63a04-a4b5-4cc1-b42e-77d6dcb862c2",
+  "id": "8b4c116c-b5d4-4963-bf23-b3b28cd56173",
   "prevId": "9e306ad3-7101-4459-8651-c563dae88d77",
   "version": "7",
   "dialect": "postgresql",
@@ -9518,13 +9518,7 @@
           "name": "counter_document_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "counter_allocation_id": {
-          "name": "counter_allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "settlement_id": {
           "name": "settlement_id",
@@ -9593,21 +9587,6 @@
           "columns": [
             {
               "expression": "counter_document_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "document_settlements_counter_allocation": {
-          "name": "document_settlements_counter_allocation",
-          "columns": [
-            {
-              "expression": "counter_allocation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9697,19 +9676,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "document_settlements_counter_allocation_id_allocations_id_fk": {
-          "name": "document_settlements_counter_allocation_id_allocations_id_fk",
-          "tableFrom": "document_settlements",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "counter_allocation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "document_settlements_reverses_fk": {
           "name": "document_settlements_reverses_fk",
           "tableFrom": "document_settlements",
@@ -9731,10 +9697,6 @@
         "document_settlements_two": {
           "name": "document_settlements_two",
           "value": "\"document_settlements\".\"document_id\" <> \"document_settlements\".\"counter_document_id\""
-        },
-        "document_settlements_one_counter": {
-          "name": "document_settlements_one_counter",
-          "value": "num_nonnulls(\"document_settlements\".\"counter_document_id\", \"document_settlements\".\"counter_allocation_id\") = 1"
         },
         "document_settlements_amount": {
           "name": "document_settlements_amount",
@@ -24549,6 +24511,120 @@
           "value": "not (\"recurring_documents\".\"tax_shown\" and \"recurring_documents\".\"kleinbetrag\")"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.recurring_invoice_attachments": {
+      "name": "recurring_invoice_attachments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "recurring_id": {
+          "name": "recurring_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_only": {
+          "name": "next_only",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filename": {
+          "name": "filename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recurring_invoice_attachments_file": {
+          "name": "recurring_invoice_attachments_file",
+          "columns": [
+            {
+              "expression": "recurring_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recurring_invoice_attachments_sha256": {
+          "name": "recurring_invoice_attachments_sha256",
+          "columns": [
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recurring_invoice_attachments_recurring_id_recurring_invoices_id_fk": {
+          "name": "recurring_invoice_attachments_recurring_id_recurring_invoices_id_fk",
+          "tableFrom": "recurring_invoice_attachments",
+          "tableTo": "recurring_invoices",
+          "columnsFrom": [
+            "recurring_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.recurring_invoices": {
