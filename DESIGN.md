@@ -1,10 +1,24 @@
 # Gestaltung von Haben
 
-Regeln für alles, was man in Haben sieht und bedient. Vor jeder Arbeit an der Oberfläche lesen. Der Aufbau folgt dem [DESIGN.md-Format](https://github.com/google-labs-code/design.md) von Google Labs, aber ohne dessen YAML-Block mit Tokens: Die Werte stehen in `apps/web/src/styles.css`, eine Kopie hier würde auseinanderlaufen.
+Regeln für alles, was man in Haben sieht und bedient. Vor jeder Arbeit an der Oberfläche den Überblick lesen und die Abschnitte, die die Änderung betrifft. Der Aufbau folgt dem [DESIGN.md-Format](https://github.com/google-labs-code/design.md) von Google Labs, aber ohne dessen YAML-Block mit Tokens: Die Werte stehen in `apps/web/src/styles.css`, eine Kopie hier würde auseinanderlaufen.
 
 ## Überblick
 
-Die Oberfläche ist schlichtes CSS mit Variablen, ohne Komponentenbibliothek. Hauptdatei ist `apps/web/src/styles.css`, einzelne Bereiche liegen in `apps/web/src/styles/`. Ändert sich eine Gestaltungsregel, ändert sich diese Datei im selben Pull Request.
+Die Oberfläche ist schlichtes CSS mit Variablen, ohne Komponentenbibliothek. Hauptdatei ist `apps/web/src/styles.css`, einzelne Bereiche liegen in `apps/web/src/styles/`. Ändert sich eine Gestaltungsregel, ändert sich diese Datei im selben Pull Request. Hier steht, was für mehrere Stellen gilt; wie ein einzelnes Bauteil es umsetzt, steht im Kommentar an seinem Code.
+
+Für jede Änderung gelten [Farben und Themes](#farben-und-themes), [Sprache und Umfang](#sprache-und-umfang), [Knöpfe](#knöpfe), [Karten](#karten) und [Barrierefreiheit](#barrierefreiheit). Dazu je nach Stelle:
+
+| Du änderst | Abschnitte |
+| --- | --- |
+| ein Formular oder Feld | [Felder](#felder), [Abschnitte im Formular](#abschnitte-im-formular), [Gesperrte Knöpfe](#gesperrte-knöpfe), [Datumsfelder](#datumsfelder), [Datei-Felder](#datei-felder) |
+| den Editor eines Belegs | [Beleg-Editoren](#beleg-editoren), [Positionen im Editor](#positionen-im-editor), [Positionen eines Belegs](#positionen-eines-belegs), [Vorschau der Belegeditoren](#vorschau-der-belegeditoren) |
+| eine Liste | [Filter über Listen](#filter-über-listen), [Status](#status), [Tags](#tags), [Aufklappen](#aufklappen) |
+| eine Detailseite | [Seitenkopf](#seitenkopf), [Status](#status), [Verlauf](#verlauf), [Aufklappen](#aufklappen), [Gespeichertes PDF](#gespeichertes-pdf) |
+| einen Dialog | [Rückfragen](#rückfragen), [Auswahl im Dialog](#auswahl-im-dialog), [Reihenfolge der Knöpfe](#reihenfolge-der-knöpfe), [Blätter am Handy](#blätter-am-handy) |
+| Menü, Suche oder Einstellungen | [Navigation](#navigation), [Befehlspalette](#befehlspalette), [Einstellungen](#einstellungen), [Tastenkürzel](#tastenkürzel) |
+| die Bankseite | [Konten der Bankseite](#konten-der-bankseite) |
+| Beleg oder PDF neben dem Formular | [Seitenansicht des Belegs](#seitenansicht-des-belegs) |
+| Einrichtung oder Umzug | [Einrichtung in Schritten](#einrichtung-in-schritten), [Umzug in Schritten](#umzug-in-schritten), [Ablauf](#ablauf) |
 
 ## Farben und Themes
 
