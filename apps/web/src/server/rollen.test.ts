@@ -38,6 +38,7 @@ const STEUERBERATUNG_LIEST = [
   "ledger.ts:getKontenblatt",
   "ledger.ts:getSaldenliste",
   "liquiditaet.ts:getLiquiditaet",
+  "liquiditaet.ts:getSteuerRuecklage",
   "reports.ts:getReports",
   "reports.ts:getKostenstellenBericht",
   "reports.ts:getSphaerenBericht",
