@@ -4348,6 +4348,13 @@
       "when": 1798228752626,
       "tag": "0620_mahnsperre_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 621,
+      "version": "7",
+      "when": 1798229912341,
+      "tag": "0621_kontakt_e_rechnung",
+      "breakpoints": true
     }
   ]
 }

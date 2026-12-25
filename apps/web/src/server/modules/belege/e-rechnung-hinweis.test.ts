@@ -1,0 +1,142 @@
+import { computeInvoiceTotals } from "@haben/core";
+import type postgres from "postgres";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { istERechnung } from "./auslesung-merker.ts";
+import { mitKontierung } from "./test-kontierung.ts";
+
+/*
+ * Was der Hinweis zur E-Rechnung am Beleg vom Server braucht (#4058): ob die Datei eine E-Rechnung ist, auch nach „Mit KI
+ * neu auslesen“, und der Vermerk am Lieferanten. Buchung und Vorsteuer bleiben mit und ohne Vermerk gleich. Alles erfunden.
+ */
+const ai = vi.hoisted(() => ({ enabled: false }));
+vi.mock("./extraction.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./extraction.ts")>();
+  return { ...original, extractionAvailable: () => ai.enabled, extractDocument: vi.fn() };
+});
+
+describe("istERechnung", () => {
+  const doc = { extractedBy: null, mimeType: "application/pdf", extraction: null };
+  it("gilt für ausgelesene E-Rechnungen und jede XML-Datei, nicht für ein PDF von Hand oder aus der KI", () => {
+    expect(istERechnung({ ...doc, extractedBy: "zugferd" })).toBe(true);
+    expect(istERechnung({ ...doc, extractedBy: "xrechnung" })).toBe(true);
+    expect(istERechnung({ ...doc, mimeType: "application/xml" })).toBe(true);
+    expect(istERechnung(doc)).toBe(false);
+    expect(istERechnung({ ...doc, extractedBy: "ki", extraction: { keinBeleg: false } })).toBe(false);
+  });
+});
+
+describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () => {
+  let documents: typeof import("./documents.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
+  let sql: postgres.Sql;
+  const actor = "e-rechnung";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    documents = await import("./documents.ts");
+    stammdaten = await import("../stammdaten/index.ts");
+  }, 60_000);
+  afterEach(() => vi.useRealTimers());
+  afterAll(async () => {
+    await sql?.end();
+  });
+  beforeEach(async () => {
+    await leeren(sql)`truncate journal_lines, journal_entries, document_amounts, document_splits, documents, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'soll', 'SKR03')`;
+  });
+
+  it("ein ZUGFeRD-PDF bleibt eine E-Rechnung, auch wenn die KI es zweimal neu ausliest", async () => {
+    const dokumente = await import("@haben/dokumente");
+    const lines = [{ description: "Regale", quantity: 1000, unit: "Stk." as const, unitPrice: 200_000, taxRate: 1900 as const }];
+    const { pdf } = await dokumente.buildEInvoice({
+      kind: "rechnung",
+      format: "zugferd",
+      number: "BS-2027-031",
+      issueDate: "2027-03-15",
+      dueDate: "2027-03-29",
+      paymentTermDays: 14,
+      currency: "EUR",
+      seller: {
+        name: "Bürobedarf Schmidt KG",
+        strasse: "Gewerbering 7",
+        plz: "93053",
+        ort: "Regensburg",
+        land: "DE",
+        email: "rechnung@schmidt.example",
+        ustId: "DE123475223",
+        iban: "DE89370400440532013000",
+      },
+      buyer: { name: "Testfirma", strasse: "Musterstraße 1", plz: "93047", ort: "Regensburg", land: "DE", email: "a@b.example" },
+      lines: lines.map((l, i) => ({ ...l, position: i + 1, net: l.unitPrice })),
+      totals: computeInvoiceTotals(lines),
+    });
+    const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "schmidt.pdf" });
+    expect(istERechnung((await documents.getDocument(id))!.document)).toBe(true);
+
+    const extraction = await import("./extraction.ts");
+    ai.enabled = true;
+    try {
+      for (const nummer of ["KI-1", "KI-2"]) {
+        vi.mocked(extraction.extractDocument).mockResolvedValueOnce({
+          extraction: { source: "test" } as unknown as import("./extraction.ts").Extraction,
+          fields: {
+            supplierName: "Bürobedarf Schmidt KG",
+            supplierUstId: "",
+            invoiceNumber: nummer,
+            documentDate: "2027-03-15",
+            dueDate: null,
+            currency: "EUR",
+            category: "buero",
+            amounts: [{ taxRate: 1900, net: 200_000, tax: 38_000 }],
+            warnings: [],
+          },
+        });
+        await (await documents.queueExtraction(actor, [id], { first: true })).work;
+        const { document } = (await documents.getDocument(id))!;
+        expect(document).toMatchObject({ extractedBy: "ki", invoiceNumber: nummer });
+        expect(istERechnung(document)).toBe(true);
+      }
+    } finally {
+      ai.enabled = false;
+    }
+  }, 60_000);
+
+  it("der Vermerk kommt mit der Lieferantenauswahl und ändert weder Buchung noch Vorsteuer", async () => {
+    // Ein Beleg, an dem der Hinweis steht: Gebucht wird erst, wenn das Belegdatum erreicht ist
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-04-01T10:00:00Z") });
+    const kontakt = { kundennummer: "", name: "Bürobedarf Schmidt KG", strasse: "Gewerbering 7", plz: "93053", ort: "Regensburg", land: "DE" };
+    const eingabe = { ...kontakt, ustId: "", iban: "", leitwegId: "", defaultFormat: null, isCustomer: false, isSupplier: true };
+    const { id: contactId } = await stammdaten.createContact(actor, eingabe);
+    const buchen = async (nummer: string) => {
+      const { id } = await documents.uploadDocument(actor, {
+        bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, nummer.length]),
+        filename: `${nummer}.jpg`,
+      });
+      const kopf = { supplierName: kontakt.name, supplierUstId: "", supplierContactId: contactId, invoiceNumber: nummer };
+      const daten = { documentDate: "2027-03-15", dueDate: null, serviceFrom: null, serviceTo: null };
+      await documents.updateDocument(
+        actor,
+        id,
+        mitKontierung({
+          ...{ ...kopf, ...daten, category: "buero", payment: "bank", note: "", reverseCharge: null, currency: "EUR" },
+          amounts: [{ taxRate: 1900, net: 200_000, tax: 38_000 }],
+        }),
+      );
+      await documents.bookDocument(actor, id);
+      return sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
+        where e.source_id = ${id} order by l.account, l.debit`;
+    };
+    const auswahl = async () => (await stammdaten.listSupplierChoicesWithEInvoice()).find((c) => c.id === contactId);
+
+    expect(await auswahl()).toMatchObject({ land: "DE", vatTerritory: null, eInvoiceExemption: null });
+    const ohne = await buchen("A");
+    const vorsteuer = await documents.inputTaxForPeriod({ year: 2027, month: 3 } as never);
+    expect(vorsteuer).toBe(38_000);
+    await stammdaten.updateContact(actor, contactId, { ...eingabe, eInvoiceExemption: "uebergang_2027" });
+    expect(await auswahl()).toMatchObject({ eInvoiceExemption: "uebergang_2027" });
+    expect(await buchen("AB")).toEqual(ohne);
+    expect(await documents.inputTaxForPeriod({ year: 2027, month: 3 } as never)).toBe(2 * vorsteuer);
+  }, 60_000);
+});

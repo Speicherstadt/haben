@@ -64,6 +64,11 @@ export async function listContactChoices(role: ContactRole): Promise<ContactChoi
   return choices(role, () => ({}));
 }
 
+/** Lieferanten zur Auswahl am Beleg, dazu Ansässigkeit und Vermerk für den Hinweis zur E-Rechnung (#4058) */
+export async function listSupplierChoicesWithEInvoice() {
+  return choices("lieferant", (c) => ({ land: c.land, vatTerritory: c.vatTerritory, eInvoiceExemption: c.eInvoiceExemption }));
+}
+
 /**
  * Kunden zur Auswahl im freien Lieferschein (#390), dazu Land und gespeicherte Lieferanschriften (#913) aus derselben
  * Abfrage: auch für einen gewählten Kontakt, der kein Kunde mehr ist; sonst fehlten sie im Editor, nicht aber im PDF

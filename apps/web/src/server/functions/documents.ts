@@ -22,6 +22,7 @@ import {
   documentNavigation,
   dauerbelegName,
   extractedAt,
+  istERechnung,
   belegErkennung,
   belegMitUmsatzSchema,
   extractionAvailable,
@@ -68,8 +69,8 @@ import { listBetriebe, kostenstellenZurWahl } from "../modules/kostenstellen/ind
 import {
   extractionLimitsSchema,
   gbrPartnerNumberSchema,
-  listContactChoices,
   listGbrPartners,
+  listSupplierChoicesWithEInvoice,
   loadCompany,
   saveExtractionLimits,
   setExtractionPaused,
@@ -125,6 +126,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       privatanteilAmBeleg: result.document.privateShare !== 0,
       // Nur der Zeitpunkt der Auslesung, für den Hinweis neben den Belegdaten
       extractedAt: extractedAt(extraction),
+      // Für den Hinweis, dass eine E-Rechnung nötig sein kann (#4058)
+      eRechnung: istERechnung(result.document),
       // Nach einem vorübergehenden Fehler: wann Haben erneut ausliest (#3627)
       naechsterVersuch: await nextExtractionAttempt(data),
       // Was die Auslesung als Gesamt und Steuer je Satz gelesen hat: Das Formular markiert diese Werte (#1975)
@@ -204,7 +207,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       betriebe: betriebeAktiv(company) ? await listBetriebe() : null,
       // Vorschlag für „Neuen Lieferanten anlegen“ aus E-Rechnung oder Auslesung; die IBAN nur zum ausdrücklichen Übernehmen (#329)
       supplierSuggestion: result.document.lockedAt ? null : await supplierSuggestion(data),
-      suppliers: await listContactChoices("lieferant"),
+      suppliers: await listSupplierChoicesWithEInvoice(),
       // Aus einem Dauerbeleg angelegt: Name der Vorlage für den Verweis
       dauerbeleg: result.document.recurringDocumentId
         ? { id: result.document.recurringDocumentId, name: await dauerbelegName(result.document.recurringDocumentId) }

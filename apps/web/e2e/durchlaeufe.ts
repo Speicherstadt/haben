@@ -248,6 +248,7 @@ export const MIT_DATEN_DATEIEN = [
   "handy-felder.spec.ts",
   "karten-handy.spec.ts",
   "knopfreihenfolge.spec.ts",
+  "kontakt-e-rechnung.spec.ts",
   "kontakt-notizen.spec.ts",
   "kontakt-umsatzsteuer.spec.ts",
   "kontakt-zahlungsziel.spec.ts",

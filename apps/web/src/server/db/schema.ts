@@ -61,6 +61,7 @@ import {
   type PrivateUse,
   type PrivateUseRate,
   type AssetWithdrawal,
+  E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
   type MailNamedTemplate,
   type MailTemplates,
@@ -1546,6 +1547,8 @@ export const contacts = pgTable(
     taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }),
     /** Vorschrift nach § 4 UStG zur Vorgabe „steuerfrei“ (#2512), sonst null */
     taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
+    /** Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058), nur für den Hinweis am Beleg; null = nichts vermerkt */
+    eInvoiceExemption: text("e_invoice_exemption", { enum: E_INVOICE_EXEMPTIONS }),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
