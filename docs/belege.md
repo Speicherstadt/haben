@@ -230,7 +230,11 @@ Haben liest diese Formate:
 
 Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fehler am Beleg. Bei einem PDF, dessen eingebettetes XML nicht lesbar ist, geht Haben weiter zur KI-Auslesung. Eine E-Rechnung bringt keine Kategorie mit; Kategorie und Bezahlung kommen aus den [Vorschlägen aus früheren Belegen](#vorschläge-aus-früheren-belegen).
 
-Bestell- und Lieferscheinnummer zeigt Haben, solange die Angaben des Belegs aus der E-Rechnung stammen: Nach **Mit KI neu auslesen** und an einer [Neuerfassung](#stornieren-und-neu-erfassen) fehlen sie. Von einer längeren Nummer stehen die ersten 100 Zeichen da.
+Zu Bestell- und Lieferscheinnummer gilt:
+
+- **Aus dem Kopf der Rechnung:** Nennt sie mehrere Lieferscheine, steht der erste da; Lieferscheine je Position liest Haben nicht.
+- **Wann sie fehlen:** Hat die KI den Beleg neu ausgelesen, fehlen beide, ebenso an einer [Neuerfassung](#stornieren-und-neu-erfassen); der stornierte Beleg behält sie. Wurde der Beleg mit Version 0.19.1 oder älter hochgeladen, fehlt die Lieferscheinnummer, mit 0.17.0 oder älter auch die Bestellnummer.
+- **Lesbar gemacht:** Es stehen höchstens die ersten 100 Zeichen da. Zeilenumbrüche werden zum Leerzeichen, unsichtbare Zeichen und Zeichen für die Schreibrichtung fallen weg.
 
 ## KI-Auslesung
 
