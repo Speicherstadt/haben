@@ -44,24 +44,30 @@ export function formatDateInput(value: string): string {
 /**
  * Liest, was getippt ist: „3.11.2026“, „03.11.2026“, auch mit Komma, Schrägstrich, Strich oder Leerzeichen statt Punkt
  * (Zifferntastatur am Handy), „03112026“ ohne Trenner und ISO („2026-11-03“, wie Playwright `fill` und Einfügen aus
- * anderen Programmen). Leer gibt "", alles, was kein Kalendertag mit vierstelligem Jahr ist, null.
+ * anderen Programmen). Auch ein zweistelliges Jahr gilt (`shortDateInput`), außer es kann der Anfang eines vierstelligen
+ * sein. Leer gibt "", alles, was kein Kalendertag ist, null.
  */
-export function parseDateInput(text: string): string | null {
+export function parseDateInput(text: string, today: string): string | null {
   const trimmed = text.trim();
   if (trimmed === "") return "";
   const teile = dateShape(trimmed);
-  if (!teile) return null;
+  if (!teile) return STARTS_FULL_YEAR.test(trimmed) ? null : shortDateInput(trimmed, today);
   const { year, month, day } = teile;
   return isCalendarDate(year, month, day) ? isoDate(year, month, day) : null;
 }
+
+/**
+ * So fangen die Jahre 1800 bis 2099 an: „1.7.20“ steht auch auf dem Weg zu „1.7.2026“ im Feld. Gälte es sofort, rechnete das
+ * Formular kurz mit 2020. Ein solches Jahr gilt deshalb erst, wenn das Feld fertig ist (Verlassen, Enter).
+ */
+const STARTS_FULL_YEAR = /(?:18|19|20)$/;
 
 /** So weit darf ein zweistelliges Jahr in der Zukunft liegen, sonst meint es das vorige Jahrhundert (Geburtstag, alte Anschaffung) */
 const SHORT_YEAR_AHEAD = 20;
 
 /**
- * Liest ein Datum mit zweistelligem Jahr (#3972): „1.7.26“ und „010726“, Trenner wie bei `parseDateInput`. Eigene Funktion,
- * weil es erst gilt, wenn das Feld fertig ist (Verlassen, Enter): „1.7.20“ steht auch auf dem Weg zu „1.7.2026“ im Feld, und
- * das Formular rechnete kurz mit 2020. Alles andere, auch ein vierstelliges Jahr, gibt null.
+ * Liest ein Datum mit zweistelligem Jahr (#3972): „1.7.26“ und „010726“, Trenner wie bei `parseDateInput`. Alles
+ * andere, auch ein vierstelliges Jahr, gibt null.
  */
 export function shortDateInput(text: string, today: string): string | null {
   const teile = shortDateShape(text.trim(), today);
@@ -119,7 +125,7 @@ export function boundsError(value: string, min?: string, max?: string): string |
  * mit dem Grund), sonst ein Wert außerhalb der Grenzen; `today` steht als Beispiel in der Meldung.
  */
 export function inputError(draft: string | null, value: string, min: string | undefined, max: string | undefined, today: string): string | null {
-  if (draft !== null && parseDateInput(draft) === null)
+  if (draft !== null && parseDateInput(draft, today) === null)
     return nonexistentDate(draft, today) ?? `Trag ein gültiges Datum als TT.MM.JJJJ ein, etwa ${formatDateInput(today)}.`;
   return boundsError(value, min, max);
 }

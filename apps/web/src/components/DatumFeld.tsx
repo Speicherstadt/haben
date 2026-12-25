@@ -30,8 +30,8 @@ type FeldEigenschaften = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" 
  *
  * Ein Textfeld mit TT.MM.JJJJ („3.11.2026“ und „03112026“ gehen auch), rechts darin der Knopf „Kalender öffnen“ nach
  * WAI-ARIA APG „Date Picker Dialog“: am Desktop ein Popover am Feld (`useTopLayer` wie die Auswahllisten), am Handy ein
- * Blatt von unten (`OptionSheet`). Gilt ein getippter Text als Datum, übernimmt das Feld ihn sofort, eines mit
- * zweistelligem Jahr („1.7.26“) erst beim Verlassen, mit Enter oder beim Absenden (`shortDateInput`). Ist er beim Verlassen
+ * Blatt von unten (`OptionSheet`). Gilt ein getippter Text als Datum, übernimmt das Feld ihn sofort, auch „1.7.26“. Nur ein
+ * kurzes Jahr, mit dem ein volles anfangen kann („1.7.20“), gilt erst beim Verlassen oder mit Enter. Ist er beim Verlassen
  * kein Tag oder liegt der Tag außerhalb von `min` und `max`, bleibt der Text stehen, und das Feld meldet den Fehler selbst:
  * Text darunter, `aria-invalid` und `setCustomValidity`, damit `useSubmitCheck` (und ohne `noValidate` der Browser) das
  * Absenden aufhält. Mit `name` geht der Wert in einem versteckten Feld mit dem Formular.
@@ -81,7 +81,7 @@ export function DatumFeld({
     onChange?.(neu);
   }
 
-  /** Das Feld ist fertig (Verlassen, Enter, Absenden): Ein Datum mit zweistelligem Jahr gilt jetzt und steht ausgeschrieben da */
+  /** Das Feld ist fertig (Verlassen, Enter): Jedes Datum mit zweistelligem Jahr gilt jetzt und steht ausgeschrieben da */
   function kurzesUebernehmen() {
     if (eingabe.kurz === null) return;
     eingabe.setEntwurf(null);
@@ -125,6 +125,7 @@ export function DatumFeld({
           kurzesUebernehmen={kurzesUebernehmen}
           verlassen={eingabe.verlassen}
           onInvalid={(event) => {
+            // Abgeschickt, ohne das Feld zu verlassen: „1.7.20“ sperrt noch, der nächste Versuch geht durch
             kurzesUebernehmen();
             eingabe.verlassen();
             feld.onInvalid?.(event);
@@ -228,7 +229,7 @@ function useEigenerFehler(
   const fehlerId = useId();
   const heute = germanDay(new Date());
   const kurz = entwurf === null ? null : shortDateInput(entwurf, heute);
-  // Ein Datum mit zweistelligem Jahr hält als Entwurf das Absenden noch auf, ist aber kein Fehler zum Zeigen
+  // „1.7.20“ hält als Entwurf das Absenden noch auf, ist aber kein Fehler zum Zeigen
   const eigener = getippt ? inputError(entwurf, wert, min, max, heute) : null;
   const fehler = zeigen && eigener && kurz === null && (entwurf !== null || !formularMeldet || formularMeldet === "false") ? eigener : null;
 
@@ -295,8 +296,7 @@ function useSchliesstDaneben(wurzelRef: RefObject<HTMLElement | null>, aktiv: bo
 
 /**
  * Das Textfeld: zeigt den Wert als TT.MM.JJJJ, solange nicht getippt wird. Gilt der getippte Text als Datum, übernimmt es
- * ihn sofort, eines mit zweistelligem Jahr beim Verlassen und mit Enter; beim Verlassen zeigt es wieder den Wert, ein
- * unlesbarer Text bleibt stehen. Alt+Pfeil runter öffnet den Kalender
+ * ihn sofort; beim Verlassen zeigt es wieder den Wert, ein unlesbarer Text bleibt stehen. Alt+Pfeil runter öffnet den Kalender
  */
 function DatumText({
   eingabeRef,
@@ -331,13 +331,14 @@ function DatumText({
       onChange={(event) => {
         const text = event.target.value;
         setEntwurf(text);
-        const gelesen = parseDateInput(text);
+        const gelesen = parseDateInput(text, germanDay(new Date()));
         if (gelesen !== null && gelesen !== wert) setze(gelesen);
       }}
       onBlur={(event) => {
-        kurzesUebernehmen();
+        // Beim Wechsel ins andere Fenster behält das Feld den Fokus der Seite: „1.7.20“ kann noch 2026 werden
+        if (document.activeElement !== event.currentTarget) kurzesUebernehmen();
         verlassen(event.relatedTarget);
-        if (entwurf !== null && parseDateInput(entwurf) !== null) setEntwurf(null);
+        if (entwurf !== null && parseDateInput(entwurf, germanDay(new Date())) !== null) setEntwurf(null);
       }}
       onKeyDown={(event) => {
         // Vor dem Absenden: Enter schickt das Formular ab, ohne das Feld zu verlassen

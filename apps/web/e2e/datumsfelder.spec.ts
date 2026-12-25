@@ -71,10 +71,11 @@ test("ein kurzes Datum löst die Meldung des Formulars beim Tippen, außerhalb d
   await expect(feld).toHaveValue("31.12.2040");
   await expect(grenze).toHaveCount(1);
   await page.getByRole("button", { name: "Buchen", exact: true }).click();
+  // Jetzt meldet das Formular die Grenze, mit seinem Wert statt mit dem Text im Feld
   await expect(feld).toBeFocused();
-  await expect(grenze).toHaveCount(1);
+  await expect(feld).toHaveAccessibleDescription(/^Wähle einen Tag bis \d\d\.\d\d\.\d{4}\.$/);
   await feld.fill("1.7.26");
-  await expect(grenze).toHaveCount(0);
+  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
 });
 
 test("Enter im Feld schickt ein kurzes Datum ausgeschrieben ab (#3972)", async ({ page }) => {
