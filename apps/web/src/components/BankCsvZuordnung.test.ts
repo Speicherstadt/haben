@@ -1,6 +1,6 @@
 import type { BankCsvMapping } from "@haben/import/bank-zuordnung";
 import { describe, expect, it } from "vitest";
-import { kontoNachladen, zuordnungNachladen } from "./bank-csv-zuordnung-start.ts";
+import { kontoNachladen, mitSpalte, vorzeichenZaehlt, zuordnungNachladen } from "./bank-csv-zuordnung-start.ts";
 
 const RECORDS = [
   { line: 1, cells: ["Buchungstag", "Gegenpartei", "Text", "Betrag"] },
@@ -56,6 +56,30 @@ describe("zuordnungNachladen", () => {
     const danach = zuordnungNachladen(alt, RECORDS, aktualisiert, false);
     expect(danach.saved).toBe(true);
     expect(danach.mapping.columns.purpose).toBeNull();
+  });
+});
+
+describe("Vorzeichen umkehren im Dialog (#521)", () => {
+  const umgekehrt: BankCsvMapping = { ...STORED, invertSign: true };
+
+  it("steht nur zur Wahl, solange weder Richtung noch Soll oder Haben zugeordnet sind", () => {
+    expect(vorzeichenZaehlt(STORED)).toBe(true);
+    for (const key of ["direction", "debit", "credit"] as const) {
+      expect(vorzeichenZaehlt({ ...STORED, columns: { ...STORED.columns, [key]: 2 } })).toBe(false);
+    }
+  });
+
+  it("fällt weg, sobald eine Spalte dazukommt, mit der es sich ausschließt, und kommt nicht unbemerkt zurück", () => {
+    for (const key of ["direction", "debit", "credit"] as const) {
+      const mitSpalteDazu = mitSpalte(umgekehrt, key, 2);
+      expect(mitSpalteDazu).toMatchObject({ columns: { [key]: 2 }, invertSign: false });
+      expect(mitSpalte(mitSpalteDazu, key, null).invertSign).toBe(false);
+    }
+  });
+
+  it("bleibt bei jeder anderen Änderung stehen, auch wenn der Betrag kurz ohne Spalte ist", () => {
+    expect(mitSpalte(umgekehrt, "purpose", null)).toEqual({ ...umgekehrt, columns: { ...umgekehrt.columns, purpose: null } });
+    expect(mitSpalte(mitSpalte(umgekehrt, "amount", null), "amount", 3)).toEqual(umgekehrt);
   });
 });
 
