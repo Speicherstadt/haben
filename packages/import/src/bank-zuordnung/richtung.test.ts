@@ -239,14 +239,14 @@ describe("Richtung in eigener Spalte (#521)", () => {
 /*
  * DATEV-Format, Buchungsstapel, Feld 2 „Soll-/Haben-Kennzeichen“: „bezieht sich auf das Feld #7 Konto“
  * (developer.datev.de, Formatbeschreibung). Steht die Bank dort im Konto, ist S ein Eingang; steht sie im Gegenkonto, ein
- * Ausgang. Ein Kontoauszug mit demselben Spaltennamen meint mit S immer einen Ausgang.
+ * Ausgang. Ein Kontoauszug mit demselben Spaltennamen meint mit S üblicherweise einen Ausgang.
  */
 describe("„Soll/Haben-Kennzeichen“ heißt auch das Feld im DATEV-Buchungsstapel (#521)", () => {
   const offen = (file: BankCsvFile, mapping = suggestBankMapping(file.records, 0), headerRow = 0) => unassignedDirection(file.records, headerRow, mapping);
   const auszug = (name: string, zeilen = "01.10.2026;1,00;S\n02.10.2026;2,00;H\n") => read(`Datum;Betrag;${name}\n${zeilen}`);
 
   it.each(["Soll/Haben-Kennzeichen", "Soll-/Haben-Kennzeichen", "SOLL/HABEN-KENNZEICHEN"])("ordnet „%s“ nicht von selbst zu und nennt die Spalte", (name) => {
-    for (const zeilen of ["01.10.2026;1,00;S\n02.10.2026;2,00;H\n", "01.10.2026;1,00;Zugang\n", "01.10.2026;1,00;\n"]) {
+    for (const zeilen of ["01.10.2026;1,00;S\n02.10.2026;2,00;H\n", "01.10.2026;1,00;Zugang\n"]) {
       const file = auszug(name, zeilen);
       expect(suggestBankMapping(file.records, 0).columns).toMatchObject({ amount: 1, direction: null });
       expect(offen(file)).toBe(name);
@@ -282,6 +282,34 @@ describe("„Soll/Haben-Kennzeichen“ heißt auch das Feld im DATEV-Buchungssta
     const iso = read("Datum;Betrag;Soll/Haben-Kennzeichen;CdtDbtInd\n01.10.2026;1,00;S;DBIT\n");
     expect(suggestBankMapping(iso.records, 0).columns.direction).toBe(3);
     expect(offen(iso)).toBeNull();
+  });
+
+  it("nennt sie nicht, wenn sie leer ist: Dann hülfe es nichts, sie zuzuordnen", () => {
+    const leer = auszug("Soll/Haben-Kennzeichen", "01.10.2026;1,00;\n02.10.2026;2,00; \n");
+    expect(suggestBankMapping(leer.records, 0).columns.direction).toBeNull();
+    expect(offen(leer)).toBeNull();
+    // Ein einziger Wert weit unten genügt
+    const spaet = auszug("Soll/Haben-Kennzeichen", `${"01.10.2026;1,00;\n".repeat(250)}02.10.2026;2,00;S\n`);
+    expect(offen(spaet)).toBe("Soll/Haben-Kennzeichen");
+  });
+
+  it.each([
+    ["Eingänge mit Minus", "01.10.2026;10,00;S\n02.10.2026;-5,00;H\n", [-1000, 500]],
+    ["nur Ausgänge", "01.10.2026;10,00;S\n02.10.2026;5,00;S\n", [-1000, -500]],
+  ])("nennt sie nicht mehr, sobald „Vorzeichen umkehren“ dasselbe ergibt wie die Spalte: %s", (_fall, zeilen, richtig) => {
+    const file = auszug("Soll/Haben-Kennzeichen", zeilen);
+    expect(offen(file)).toBe("Soll/Haben-Kennzeichen");
+    const umgekehrt = zuordnung(file, { amount: 1 }, { invertSign: true });
+    expect(betraege(file, umgekehrt)).toEqual(richtig);
+    expect(offen(file, umgekehrt)).toBeNull();
+  });
+
+  it("nennt sie auch neben „Vorzeichen umkehren“, wenn die Spalte widerspricht", () => {
+    // Umgekehrt wäre auch der Eingang über 2,00 ein Ausgang, und richtige Vorzeichen stünden auf dem Kopf
+    for (const zeilen of ["01.10.2026;1,00;S\n02.10.2026;2,00;H\n", "01.10.2026;-1,00;S\n02.10.2026;2,00;H\n"]) {
+      const file = auszug("Soll/Haben-Kennzeichen", zeilen);
+      expect(offen(file, zuordnung(file, { amount: 1 }, { invertSign: true }))).toBe("Soll/Haben-Kennzeichen");
+    }
   });
 
   it("nennt sie nur für diesen Namen, nicht für „S/H“ oder „Soll/Haben“", () => {

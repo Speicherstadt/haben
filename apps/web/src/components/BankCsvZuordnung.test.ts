@@ -143,14 +143,16 @@ describe("Konto im Dialog wechseln (#521)", () => {
     const ohneHaken: BankCsvMapping = { ...KONTO_A, invertSign: false };
     const gesetzt = (start: ZuordnungStart) => ({ ...start, saved: false, mapping: { ...start.mapping, invertSign: true } });
     // Der Vorschlag bringt hier die Richtung mit; beides zusammen lehnte der Server ab
-    const { columns, invertSign = false } = zuordnungFuerKonto(gesetzt(zuordnungBeginnen(DATEI, ohneHaken)), DATEI, null).mapping;
+    const mitRichtung = zuordnungFuerKonto(gesetzt(zuordnungBeginnen(DATEI, ohneHaken)), DATEI, null);
+    const { columns, invertSign = false } = mitRichtung.mapping;
     expect({ direction: columns.direction, invertSign }).toEqual({ direction: 4, invertSign: false });
+    // Der Dialog sagt es wie beim Zuordnen einer Spalte: „Vorzeichen umkehren“ entfällt
+    expect(mitRichtung.umkehrenEntfallen).toBe(true);
     const ohneRichtung = DATEI.map(({ line, cells }) => ({ line, cells: cells.map((cell, i) => (i === 4 ? "" : cell)) }));
     const stored: BankCsvMapping = { ...ohneHaken, header: ohneRichtung[0]!.cells };
-    expect(zuordnungFuerKonto(gesetzt(zuordnungBeginnen(ohneRichtung, stored)), ohneRichtung, null).mapping).toMatchObject({
-      invertSign: true,
-      columns: { direction: null },
-    });
+    const ohne = zuordnungFuerKonto(gesetzt(zuordnungBeginnen(ohneRichtung, stored)), ohneRichtung, null);
+    expect(ohne.mapping).toMatchObject({ invertSign: true, columns: { direction: null } });
+    expect(ohne.umkehrenEntfallen ?? false).toBe(false);
   });
 
   it("nimmt den Haken von Konto A auch dann nicht mit, wenn man dort schon etwas anderes geändert hat", () => {
