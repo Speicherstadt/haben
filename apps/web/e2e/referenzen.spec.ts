@@ -3,6 +3,7 @@ import { SESSION } from "./daten.ts";
 import { editorAbschnittKopf, editorAbschnittOeffnen, referenzFeld } from "./editor-abschnitte.ts";
 import { axeVerstoesse, bestaetigen, editorMenue, type Kontakt, kontaktAnlegen, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { optionList, pickOption } from "./pick-option.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 import { gehe } from "./warten.ts";
 
 /*
@@ -90,6 +91,8 @@ test("Referenzen hinzufügen, Art wechseln und entfernen; gespeichert stehen sie
   await expect(arten(bezug)).toHaveCount(2);
   await expect(bezug.getByRole("button", { name: "Vertrag entfernen" })).toBeFocused();
 
+  await bezeichnungFeld(page, 1).fill("Wartung der Zähleranlage");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("80,00");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   const url = page.url();
