@@ -17,8 +17,8 @@ import { nachgebuchtHinweis, type VerrechnungsZeile } from "./abgleich-steuerumb
 /*
  * Vorgang gegen Buchung: Zahlungen von vor #3862. Berichtigt eine verrechnete Korrektur einen Steuersatz (19 % auf 7 %), trägt
  * die Zahlung danach auch den neuen Satz. Bis #3862 fehlte er: Bei Ist buchten Zahlungen und Bareinnahmen die Steuer nur zu
- * den Sätzen der Rechnung, bei Soll Skonto und Forderungsausfall ihre Berichtigung. Haben ändert diese Buchungen nicht von
- * selbst, der Abgleich nennt sie.
+ * den Sätzen der Rechnung. Haben ändert diese Buchungen nicht von selbst, der Abgleich nennt sie. Bei Soll melden Skonto und
+ * Forderungsausfall die Berichtigung, die prüft abgleich-ausbuchung-korrektur.ts.
  *
  * Nachgerechnet wird nur eine Buchung ohne den neuen Satz (`fehlerJe`). Alle anderen gelten als richtig gebucht und nehmen
  * höchstens den Fehler davor auf, weil sie gegen das bis dahin Erfasste rechnen (settlementTaxShares): Eine weitere Zahlung
@@ -28,14 +28,14 @@ import { nachgebuchtHinweis, type VerrechnungsZeile } from "./abgleich-steuerumb
  * Mit Leistungsdatum bucht der Anzahlungsplan die Steuer, aus denselben gespeicherten Anteilen. Fehlt dort der neue Satz, passt
  * seine Buchung zum Plan, aber nicht zur Korrektur; auch das steht hier.
  *
- * Nach einem Storno nimmt die Erstattung zurück, was die Zahlungen erfasst haben, anteilig auch ihren Fehler (erstattungsfehler).
+ * Nach einem Storno nimmt die Erstattung zurück, was die Zahlungen erfasst haben, anteilig auch ihren Fehler.
  *
  * Jedes Jahr zählt für sich, die Steuer gehört ins Jahr der Zahlung (§ 16 Abs. 1 UStG): Gleicht erst ein anderes Jahr aus
  * (Zahlung, Erstattung, Aufhebung), bleibt das falsche genannt, die Nachbuchung nicht, wie in abgleich-steuerumbuchung.ts.
  *
- * Grenze: Stand bei einer alten Ausbuchung noch eine zweite Korrektur offen, verteilte sie sich über den Rest danach
- * (restNachKorrekturen). Der Abgleich nennt sie, rechnet das erwartete Entgelt aber ohne diese Korrektur; aufgehoben und neu
- * gebucht stimmt es. Ohne neuen Satz prüft sie abgleich-ausbuchung-korrektur.ts.
+ * Grenze: Hat eine alte Ausbuchung den neuen Satz, aber falsche Beträge, oder war beim Ausbuchen eine zweite Korrektur offen
+ * (restNachKorrekturen), rechnet der Abgleich das erwartete Entgelt der Zahlungen ohne diesen Fehler bzw. ohne diese Korrektur.
+ * Aufgehoben und neu gebucht stimmt es.
  */
 
 export interface Ausgleich {
@@ -117,8 +117,10 @@ export async function rechnungenMitStaenden(auswahl: SQL, q: Db | Tx) {
   });
 }
 
+export type MitStaenden = Awaited<ReturnType<typeof rechnungenMitStaenden>>[number];
+
 /** Ob der Mix beim Buchen einen Satz hatte, den die Rechnung nicht hat und der im gespeicherten Anteil fehlt */
-export const ohneNeuenSatz = (a: Ausgleich, totals: InvoiceTotals, damals: InvoiceTotals) =>
+const ohneNeuenSatz = (a: Ausgleich, totals: InvoiceTotals, damals: InvoiceTotals) =>
   a.anteile !== null &&
   damals.taxes.some((t) => !totals.taxes.some((eigener) => eigener.rate === t.rate) && !a.anteile!.some((gebucht) => gebucht.rate === t.rate));
 
@@ -175,32 +177,45 @@ export function fehlerJe(alle: readonly Ausgleich[], damals: (ausgleich: Ausglei
   return bisher;
 }
 
-/** Die Erstattungen nach einem Storno: Sie teilen sich auf wie die Zahlungen (zuErstatten), jede trägt ihren Teil des Fehlers zurück */
-function erstattungsfehler(zahlungen: readonly Geprueft[], erstattungen: readonly Ausgleich[], totals: InvoiceTotals): Geprueft[] {
+/**
+ * Die Zahlungen samt den Erstattungen nach einem Storno: Diese teilen sich auf wie die Zahlungen (zuErstatten), jede trägt ihren
+ * Teil des Fehlers zurück.
+ */
+export async function zahlungenMitErstattungen(geprueft: readonly Geprueft[], { storno, totals }: MitStaenden, q: Db | Tx): Promise<Geprueft[]> {
+  const zahlungen = geprueft.filter((g) => g.ausgleich.zahlung);
   const bezahlt = zahlungen.reduce((summe, z) => summe + z.ausgleich.betrag, 0);
-  if (bezahlt === 0) return [];
+  if (!storno || bezahlt === 0) return zahlungen;
   const fehler = zahlungen.flatMap((z) => z.fehler);
   /** Fehler zu einem Teil des Bezahlten; über alle Erstattungen aufsummiert gerundet, damit am Ende genau null bleibt */
   const anteil = (betrag: number) =>
     fehler.map((s) => ({ rate: s.rate, base: roundHalfAwayFromZero((s.base * betrag) / bezahlt), tax: roundHalfAwayFromZero((s.tax * betrag) / bezahlt) }));
-  return erstattungen.map((ausgleich, i) => {
-    const davor = erstattungen.slice(0, i).reduce((summe, e) => summe + e.betrag, 0);
-    const gebucht = ausgleich.anteile ?? recordedTaxShares(totals, ausgleich.betrag, null);
-    return { ausgleich, gebucht, fehler: [...anteil(davor + ausgleich.betrag), ...negiert(anteil(davor))], falsch: false };
-  });
+  const erstattungen = (await ausgleicheZu([storno], q)).filter((a) => a.zahlung);
+  return [
+    ...zahlungen,
+    ...erstattungen.map((ausgleich, i) => {
+      const davor = erstattungen.slice(0, i).reduce((summe, e) => summe + e.betrag, 0);
+      const gebucht = ausgleich.anteile ?? recordedTaxShares(totals, ausgleich.betrag, null);
+      return { ausgleich, gebucht, fehler: [...anteil(davor + ausgleich.betrag), ...negiert(anteil(davor))], falsch: false };
+    }),
+  ];
 }
 
 /**
- * Was die `gewaehlten` Buchungen (ein Jahr) je Satz tragen und wie weit sie abweichen, ohne unter ihnen Aufgehobenes. Falsch
- * sind sie nur, wenn sie in dieselbe Richtung abweichen wie ihre falschen, ohne eigene wie alle zusammen; sonst gleichen sie
- * andere aus, dann null. Das Vorzeichen allein genügt nicht, eine zweite Korrektur kann es drehen.
+ * Was die `gewaehlten` Buchungen (ein Jahr) je Satz tragen und wie weit sie abweichen, ohne unter ihnen Aufgehobenes. Weichen
+ * sie in dieselbe Richtung ab wie ihre falschen, ohne eigene wie alle zusammen, sind sie falsch. Andersherum gleichen sie aus,
+ * was die übrigen `meldenden` falsch gemeldet haben, und sind nur falsch, wenn sie darüber hinausgehen. Sonst null. Das
+ * Vorzeichen allein genügt nicht, eine zweite Korrektur kann es drehen.
  *
  * `gegenlaeufig`: Die gewählten Zahlungen tragen den Fehler falscher Ausbuchungen, also in die andere Richtung.
  */
 export function standDer(
   gewaehlt: readonly Geprueft[],
   geprueft: readonly Geprueft[],
-  { zaehlt = () => true, gegenlaeufig = false }: { zaehlt?: (satz: BasisPoints) => boolean; gegenlaeufig?: boolean } = {},
+  {
+    zaehlt = () => true,
+    gegenlaeufig = false,
+    meldende = geprueft,
+  }: { zaehlt?: (satz: BasisPoints) => boolean; gegenlaeufig?: boolean; meldende?: readonly Geprueft[] } = {},
 ) {
   const ids = new Set(gewaehlt.map((g) => g.ausgleich.id));
   const aufgehoben = new Set(gewaehlt.flatMap(({ ausgleich: a }) => (a.hebtAuf && ids.has(a.hebtAuf) ? [a.id, a.hebtAuf] : [])));
@@ -208,22 +223,24 @@ export function standDer(
   const falsche = gelten.some((g) => g.falsch) ? gelten : geprueft;
   const falscheFehler = falsche.filter((g) => g.falsch).flatMap((g) => g.fehler);
   const richtung = gegenlaeufig ? negiert(falscheFehler) : falscheFehler;
-  const saetzeDer = (anteile: readonly TaxShare[]) => [...new Set(anteile.map((s) => s.rate))];
-  const gleicheRichtung = (fehler: readonly TaxShare[]) => saetzeDer(richtung).some((satz) => zaehlt(satz) && netto(fehler, satz) * netto(richtung, satz) > 0);
+  const uebrige = meldende.filter((g) => !ids.has(g.ausgleich.id)).flatMap((g) => g.fehler);
   const gebucht = gelten.flatMap((g) => g.gebucht);
   const fehler = gelten.flatMap((g) => g.fehler);
-  if (!gleicheRichtung(fehler)) return null;
+  const saetze = [...new Set(fehler.map((s) => s.rate))].sort((a, b) => b - a);
+  const falscheSaetze = saetze.filter((satz) => {
+    const abweichung = netto(fehler, satz);
+    const gleichtAus = Math.max(0, -Math.sign(abweichung) * netto(uebrige, satz));
+    return zaehlt(satz) && (abweichung * netto(richtung, satz) > 0 || Math.abs(abweichung) > gleichtAus);
+  });
+  if (falscheSaetze.length === 0) return null;
   return {
     /** Tag der letzten Buchung, die so abweicht; eine gibt es, sonst wiche die Summe nicht ab */
     letzte: gelten
-      .filter((g) => gleicheRichtung(g.fehler))
+      .filter((g) => falscheSaetze.some((satz) => netto(g.fehler, satz) * netto(fehler, satz) > 0))
       .map((g) => g.ausgleich.datum)
       .sort()
       .at(-1)!,
-    abweichend: saetzeDer(fehler)
-      .sort((a, b) => b - a)
-      .map((satz) => ({ satz, gebucht: netto(gebucht, satz), fehler: netto(fehler, satz) }))
-      .filter((zeile) => zeile.fehler !== 0),
+    abweichend: saetze.map((satz) => ({ satz, gebucht: netto(gebucht, satz), fehler: netto(fehler, satz) })).filter((zeile) => zeile.fehler !== 0),
   };
 }
 
@@ -237,17 +254,16 @@ export function spaeterAusgeglichen(geprueft: readonly Geprueft[], year: number,
 }
 
 /**
- * Je Rechnung und Satz das Entgelt, das ihre Zahlungen (bei Soll ihre Ausbuchungen) im Jahr tragen, gegen das ohne den Fehler
- * der Buchungen, denen der neue Satz fehlt. Steht im Monat der letzten falschen Buchung.
+ * Bei Ist je Rechnung und Satz das Entgelt, das ihre Zahlungen im Jahr tragen, gegen das ohne den Fehler der Buchungen, denen
+ * der neue Satz fehlt. Steht im Monat der letzten falschen Buchung.
  */
 export async function zahlungenOhneNeuenSatz(year: number, q: Db | Tx): Promise<VerrechnungsZeile[]> {
   const taxes = invoiceTaxReader(q);
   const result: VerrechnungsZeile[] = [];
   const verrechnet = inArray(schema.invoices.id, q.select({ id: schema.invoiceSettlements.invoiceId }).from(schema.invoiceSettlements));
-  for (const { invoice, gruppe, storno, neuerSatz, totals, mixe } of await rechnungenMitStaenden(verrechnet, q)) {
-    if (!neuerSatz) continue;
-    const ist = await taxes.paymentsReportVat(invoice);
-    const meldet = (a: Ausgleich) => a.zahlung === ist;
+  for (const rechnung of await rechnungenMitStaenden(verrechnet, q)) {
+    const { invoice, gruppe, neuerSatz, totals, mixe } = rechnung;
+    if (!neuerSatz || !(await taxes.paymentsReportVat(invoice))) continue;
     const damals = (a: Ausgleich): Damals => {
       const staende = mixe(a.verrechnungenDavor);
       return {
@@ -257,16 +273,14 @@ export async function zahlungenOhneNeuenSatz(year: number, q: Db | Tx): Promise<
         gebucht: a.anteile ?? recordedTaxShares(totals, a.betrag, null, staende),
       };
     };
-    const gebucht = fehlerJe(await ausgleicheZu(gruppe, q), damals, ist).filter((g) => meldet(g.ausgleich));
-    const erstattungen = storno ? (await ausgleicheZu([storno], q)).filter(meldet) : [];
-    const geprueft = [...gebucht, ...erstattungsfehler(gebucht, erstattungen, totals)];
+    const geprueft = await zahlungenMitErstattungen(fehlerJe(await ausgleicheZu(gruppe, q), damals, true), rechnung, q);
     const stand = standDer(imJahr(geprueft, year), geprueft, { zaehlt: (satz) => !totals.taxes.some((t) => t.rate === satz) });
     if (!stand) continue;
     const ausgeglichen = spaeterAusgeglichen(geprueft, year, stand.abweichend);
     for (const zeile of stand.abweichend)
       result.push({
         zeitraum: stand.letzte.slice(0, 7),
-        posten: `Rechnung ${invoice.number ?? "ohne Nummer"} (${ist ? "Zahlung" : "Ausbuchung"} nach der Verrechnung): Entgelt zu ${zeile.satz / 100} %`,
+        posten: `Rechnung ${invoice.number ?? "ohne Nummer"} (Zahlung nach der Verrechnung): Entgelt zu ${zeile.satz / 100} %`,
         schluessel: `rechnung:${invoice.id}:neuer-satz:${zeile.satz}`,
         journal: zeile.gebucht,
         vorgang: zeile.gebucht - zeile.fehler,

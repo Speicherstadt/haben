@@ -340,11 +340,8 @@ export async function abgleichJahr(year: number, today: string, q: Db | Tx = db,
       quelle: b.rechnung,
       gegen: "laut Rechnung",
     });
-  const verrechnete = [
-    ...(await verrechneteSteuerumbuchungen(year, q)),
-    ...(await zahlungenOhneNeuenSatz(year, q)),
-    ...(await ausbuchungenNachKorrektur(year, q)),
-  ];
+  const ohneNeuenSatz = await zahlungenOhneNeuenSatz(year, q);
+  const verrechnete = [...(await verrechneteSteuerumbuchungen(year, q)), ...ohneNeuenSatz, ...(await ausbuchungenNachKorrektur(year, q, ohneNeuenSatz))];
   hinweise.push(...new Set(verrechnete.flatMap((v) => v.hinweis ?? [])));
   for (const v of [...(await vorgangZeilen(year, q)), ...verrechnete])
     zeilen.push({

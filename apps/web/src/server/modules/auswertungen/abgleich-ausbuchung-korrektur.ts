@@ -2,18 +2,19 @@ import { andererMix, kalenderjahr, recordedTaxShares, type InvoiceTotals } from 
 import { inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { restNachOffenen } from "../bank/index.ts";
-import { gebuchteSteueranteile, invoiceTaxReader, invoiceTotalsById } from "../rechnungen/index.ts";
+import { invoiceTaxReader, invoiceTotalsById, refundOnly } from "../rechnungen/index.ts";
 import {
   ausgleicheZu,
   fehlerJe,
   imJahr,
-  ohneNeuenSatz,
   rechnungenMitStaenden,
   spaeterAusgeglichen,
   standDer,
+  zahlungenMitErstattungen,
   type Ausgleich,
   type Damals,
   type Geprueft,
+  type MitStaenden,
 } from "./abgleich-neuer-satz.ts";
 import { nachgebuchtHinweis, type VerrechnungsZeile } from "./abgleich-steuerumbuchung.ts";
 
@@ -39,7 +40,9 @@ import { nachgebuchtHinweis, type VerrechnungsZeile } from "./abgleich-steuerumb
  *
  * Nicht geprüft sind Ausbuchungen ohne gespeicherten Anteil, Kursdifferenzen und Ausbuchungen neben einer offenen Korrektur mit
  * einem neuen Satz; diese weist Haben beim Ausbuchen ab. Hat eine Version vor #2136 mehr ausgebucht, als nach der offenen
- * Korrektur übrig war, nennt der Abgleich die Rechnung, rechnet das erwartete Entgelt aber mit dem zu hohen Betrag.
+ * Korrektur übrig war, nennt der Abgleich die Rechnung, rechnet das erwartete Entgelt aber mit dem zu hohen Betrag. Sind bei
+ * Ist zwei Ausbuchungen entgegengesetzt falsch und die Zahlungen danach in zwei Jahren, kann das spätere als Ausgleich des
+ * früheren gelten; genannt ist die Rechnung dann nur im früheren.
  */
 
 type OffeneKorrektur = { id: string; open: number; verrechnet: number };
@@ -70,8 +73,6 @@ async function korrekturenBeimAusbuchen(q: Db | Tx): Promise<BeimAusbuchen> {
   return result;
 }
 
-type MitStaenden = Awaited<ReturnType<typeof rechnungenMitStaenden>>[number];
-
 /** Was beim Buchen eines Ausgleichs galt, mit den damals offenen Korrekturen */
 function standBeimBuchen({ totals, mixe }: MitStaenden, beimAusbuchen: BeimAusbuchen, korrekturen: ReadonlyMap<string, InvoiceTotals>, mitPlan: boolean) {
   const heute = mixe(Number.POSITIVE_INFINITY);
@@ -91,26 +92,27 @@ function standBeimBuchen({ totals, mixe }: MitStaenden, beimAusbuchen: BeimAusbu
 }
 
 /** Was von einer Rechnung im Jahr falsch gemeldet ist; bei Ist ersatzweise die Ausbuchung, deren Fehler noch keine Zahlung trägt */
-function falschImJahr(geprueft: readonly Geprueft[], year: number, ist: boolean) {
-  const ausbuchungen = geprueft.filter((g) => !g.ausgleich.zahlung);
-  const zahlungen = geprueft.filter((g) => g.ausgleich.zahlung);
-  const gemeldet = ist ? standDer(imJahr(zahlungen, year), geprueft, { gegenlaeufig: true }) : standDer(imJahr(ausbuchungen, year), geprueft);
-  const wartet = ist && !gemeldet && standDer(geprueft, geprueft) ? standDer(ausbuchungen, geprueft) : null;
+function falschImJahr(ausbuchungen: readonly Geprueft[], zahlungen: readonly Geprueft[], year: number, ist: boolean) {
+  const alle = [...ausbuchungen, ...zahlungen];
+  const meldende = ist ? zahlungen : ausbuchungen;
+  const gemeldet = standDer(imJahr(meldende, year), alle, { gegenlaeufig: ist, meldende });
+  const wartet = ist && !gemeldet && standDer(alle, alle) ? standDer(ausbuchungen, alle, { meldende: ausbuchungen }) : null;
   const stand = gemeldet ?? wartet;
   // Je Ausbuchung bis zu einem Cent ist Rundung
   if (!stand || kalenderjahr(stand.letzte) !== year || stand.abweichend.every((z) => Math.abs(z.fehler) <= ausbuchungen.length)) return null;
   return {
     ...stand,
     name: ist && gemeldet ? "Zahlung nach der Ausbuchung" : "Ausbuchung nach der Korrektur",
-    ausgeglichen: spaeterAusgeglichen(ist ? zahlungen : ausbuchungen, year, stand.abweichend),
+    ausgeglichen: spaeterAusgeglichen(meldende, year, stand.abweichend),
   };
 }
 
 /**
  * Je Rechnung und Satz das Entgelt, das ihre Ausbuchungen im Jahr mindern (bei Ist: ihre Zahlungen tragen), gegen das ohne den
- * Fehler der Ausbuchungen nach einer Korrektur. Steht im Monat der letzten falschen Buchung.
+ * Fehler der Ausbuchungen nach einer Korrektur. Steht im Monat der letzten falschen Buchung. Was zahlungenOhneNeuenSatz für das
+ * Jahr schon nennt (`genannt`), steht hier nicht noch einmal.
  */
-export async function ausbuchungenNachKorrektur(year: number, q: Db | Tx): Promise<VerrechnungsZeile[]> {
+export async function ausbuchungenNachKorrektur(year: number, q: Db | Tx, genannt: readonly VerrechnungsZeile[]): Promise<VerrechnungsZeile[]> {
   const beimAusbuchen = await korrekturenBeimAusbuchen(q);
   if (beimAusbuchen.size === 0) return [];
   const taxes = invoiceTaxReader(q);
@@ -118,14 +120,12 @@ export async function ausbuchungenNachKorrektur(year: number, q: Db | Tx): Promi
   const rechnungen = await rechnungenMitStaenden(inArray(schema.invoices.id, [...new Set([...beimAusbuchen.values()].map((o) => o.rechnung))]), q);
   const result: VerrechnungsZeile[] = [];
   for (const rechnung of rechnungen) {
-    const { invoice, gruppe, totals, mixe } = rechnung;
+    const { invoice, gruppe } = rechnung;
+    if (genannt.some((zeile) => zeile.schluessel.startsWith(`rechnung:${invoice.id}:`))) continue;
     const ist = await taxes.paymentsReportVat(invoice);
-    const alle = await ausgleicheZu(gruppe, q);
-    const aufgehoben = new Set(alle.flatMap((a) => (a.hebtAuf ? [a.id, a.hebtAuf] : [])));
-    // Diese Rechnung nennt schon zahlungenOhneNeuenSatz
-    if (alle.some((a) => a.zahlung === ist && !aufgehoben.has(a.id) && ohneNeuenSatz(a, totals, mixe(a.verrechnungenDavor)[0]!))) continue;
-    const mitPlan = !ist && (await gebuchteSteueranteile(invoice, q)).length > 0;
-    const falsch = falschImJahr(fehlerJe(alle, standBeimBuchen(rechnung, beimAusbuchen, korrekturen, mitPlan), ist), year, ist);
+    const geprueft = fehlerJe(await ausgleicheZu(gruppe, q), standBeimBuchen(rechnung, beimAusbuchen, korrekturen, !ist && !refundOnly(invoice)), ist);
+    const ausbuchungen = geprueft.filter((g) => !g.ausgleich.zahlung && !g.ausgleich.kursdifferenz);
+    const falsch = falschImJahr(ausbuchungen, await zahlungenMitErstattungen(geprueft, rechnung, q), year, ist);
     if (!falsch) continue;
     for (const { satz, gebucht, fehler } of falsch.abweichend)
       result.push({

@@ -18,6 +18,8 @@ export type Angaben = {
   variant?: "abschlag";
   advanceType?: "teilleistung" | "anzahlung";
   replacesInvoiceId?: string;
+  currency?: string;
+  exchangeRate?: string;
 };
 
 export function neuerSatz(u: Umgebung) {
