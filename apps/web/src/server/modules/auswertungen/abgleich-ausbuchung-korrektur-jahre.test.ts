@@ -164,6 +164,37 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
+  it.each([
+    { kontenrahmen: "SKR03", abschluss: "vor der Verrechnung", bleibtFalsch: true },
+    { kontenrahmen: "SKR04", abschluss: "vor der Verrechnung", bleibtFalsch: true },
+    { kontenrahmen: "SKR03", abschluss: "nach der Verrechnung", bleibtFalsch: false },
+    { kontenrahmen: "SKR04", abschluss: "steht noch aus", bleibtFalsch: false },
+  ] as const)(
+    "Soll mit Leistungsdatum, $kontenrahmen: Erst 2026 verrechnet, Abschluss 2025 $abschluss",
+    async ({ kontenrahmen, abschluss, bleibtFalsch }) => {
+      await firma(u, { kontenrahmen, versteuerung: "soll" });
+      const abschliessen = () => u.sql`insert into year_closings (year) values (2025)`;
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 10_000, bezahlt: 0, angaben: LEISTUNG });
+      await alteAusbuchung(id, NUR_19, { date: "2025-10-05" });
+      // Bis zur Verrechnung verteilt der Anzahlungsplan die 23,80 € über die volle Rechnung
+      const falsch = [
+        ["2025-10", "Ausbuchung 19", 1_835, 2_000],
+        ["2025-10", "Ausbuchung 7", 184, 0],
+      ];
+      expect(await benannt(2025)).toEqual(falsch);
+      if (abschluss === "vor der Verrechnung") await abschliessen();
+      await verrechne(id, korrekturId, 10_700, "2026-01-15");
+      if (abschluss === "nach der Verrechnung") await abschliessen();
+      // Ins offene Jahr bucht der Plan die Berichtigung zurück, nach dem Abschluss erst am Tag der Verrechnung
+      expect((await kennzahlen(10, 2025)).kz86).toBe(bleibtFalsch ? -184 : 0);
+      const ausbuchungen = async (jahr: number) => (await benannt(jahr)).filter(([, was]) => String(was).startsWith("Ausbuchung"));
+      expect(await ausbuchungen(2025)).toEqual(bleibtFalsch ? falsch : []);
+      expect(await hinweise(2025)).toHaveLength(bleibtFalsch ? 1 : 0);
+      expect(await ausbuchungen(2026)).toEqual([]);
+    },
+    60_000,
+  );
+
   it.each(["soll", "ist"] as const)(
     "%s: Fehlt 2026 einer Buchung der neue Satz einer zweiten Korrektur, bleibt 2025 genannt",
     async (versteuerung) => {

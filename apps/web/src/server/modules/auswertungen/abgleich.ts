@@ -341,7 +341,8 @@ export async function abgleichJahr(year: number, today: string, q: Db | Tx = db,
       gegen: "laut Rechnung",
     });
   const ohneNeuenSatz = await zahlungenOhneNeuenSatz(year, q);
-  const verrechnete = [...(await verrechneteSteuerumbuchungen(year, q)), ...ohneNeuenSatz, ...(await ausbuchungenNachKorrektur(year, q, ohneNeuenSatz))];
+  const umbuchungen = await verrechneteSteuerumbuchungen(year, q);
+  const verrechnete = [...umbuchungen, ...ohneNeuenSatz, ...(await ausbuchungenNachKorrektur(year, q, { ohneNeuenSatz, umbuchungen }))];
   hinweise.push(...new Set(verrechnete.flatMap((v) => v.hinweis ?? [])));
   for (const v of [...(await vorgangZeilen(year, q)), ...verrechnete])
     zeilen.push({

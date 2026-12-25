@@ -113,7 +113,14 @@ export async function rechnungenMitStaenden(auswahl: SQL, q: Db | Tx) {
     const neuerSatz = eigene.some((z) => gegen.get(z.counterInvoiceId)?.taxes.some((t) => !saetze.includes(t.rate)));
     /** Stände des Mix nach den ersten `anzahl` Verrechnungszeilen, vorn der letzte; `von` statt der Rechnung ihr Rest nach offenen Korrekturen */
     const mixe = (anzahl: number, von = totals.get(invoice.id)!) => mixeNachVerrechnungen(von, eigene.slice(0, anzahl), gegen);
-    return { invoice, gruppe, storno, neuerSatz, totals: totals.get(invoice.id)!, mixe };
+    /** Dieselben Stände nach allen Verrechnungen mit Datum bis zum Ende des Jahres */
+    const mixeBisJahresende = (jahr: number) =>
+      mixeNachVerrechnungen(
+        totals.get(invoice.id)!,
+        eigene.filter((z) => kalenderjahr(z.date) <= jahr),
+        gegen,
+      );
+    return { invoice, gruppe, storno, neuerSatz, totals: totals.get(invoice.id)!, mixe, mixeBisJahresende };
   });
 }
 
