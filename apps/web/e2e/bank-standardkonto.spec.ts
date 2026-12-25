@@ -3,7 +3,7 @@ import { umsatzWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
 import { pickOption } from "./pick-option.ts";
-import { gehe, mitServerAufrufen } from "./warten.ts";
+import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
 /**
  * Standardkonto der Bankseite (#3755): Ohne Wahl zeigt „Bank“ alle Konten, mit Wahl unter Einstellungen › Bank das gewählte;
@@ -183,6 +183,8 @@ test("ein PayPal-Konto als Privatkonto: ohne Saldo, private Umsätze lassen sich
   await gehe(page, "/bank");
   await kachel("PayPal").click();
   await gewaehlt("PayPal");
+  // Die Kachel ist schon markiert, bevor das Konto geladen ist; so lange fragt „Datei importieren“ noch nach dem Konto
+  await warteAufSeite(page);
   await page.getByRole("button", { name: "Datei importieren" }).click();
   const importDialog = page.getByRole("dialog", { name: "Datei importieren: PayPal" });
   await importDialog.locator("input[type=file]").setInputFiles({ name: "paypal.csv", mimeType: "text/csv", buffer: Buffer.from(PAYPAL_CSV) });
