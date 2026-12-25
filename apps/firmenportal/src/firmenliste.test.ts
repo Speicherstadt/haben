@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,6 +52,21 @@ async function starten(text: string) {
   const liste = await firmenliste(config, (zeile) => log.push(zeile));
   return { config, liste, log, namen: () => liste.stand().firmen.map((f) => f.name) };
 }
+
+/** Das Cookie wie nach der Anmeldung mit allen Gruppen der Liste */
+function sitzungsCookie(config: PortalConfig, firmen: PortalConfig["firmen"]): string {
+  const sitzung = { sub: "i", anzeige: "i@example.de", auswahl: auswahlAus(firmen.map(() => true)), liste: listenAbdruck(firmen) };
+  return `${SITZUNG_COOKIE}=${signieren(config.secret, { typ: "sitzung", sitzung }, Date.now() + 60_000)}`;
+}
+
+/** Ein Port, der gerade frei ist: main.ts nennt bei PORT=0 nicht, welchen es bekam */
+const freierPort = () =>
+  new Promise<number>((fertig) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => fertig(port));
+    });
+  });
 
 describe("PORTAL_FIRMEN_FILE beim Start", () => {
   it("liest mehr als 50 Firmen, eine je Zeile", () => {
@@ -122,16 +138,23 @@ describe("Änderung ohne Neustart", () => {
     expect(log).toHaveLength(2);
   });
 
-  it("liest die Datei im gestarteten Firmenportal von selbst neu (main.ts)", { timeout: 30_000 }, async () => {
+  it("liest die Datei im gestarteten Firmenportal von selbst neu und zeigt die neue Firma samt Logo (main.ts)", { timeout: 30_000 }, async () => {
     schreibe(NORD);
     const log = { text: "" };
-    // Port 0: irgendein freier, der Test fragt nichts ab
-    const prozess = spawn(process.execPath, [join(import.meta.dirname, "main.ts")], { env: { ...process.env, ...umgebung(), PORT: "0" } });
+    const port = await freierPort();
+    const prozess = spawn(process.execPath, [join(import.meta.dirname, "main.ts")], { env: { ...process.env, ...umgebung(), PORT: String(port) } });
     for (const strom of [prozess.stdout, prozess.stderr]) strom.on("data", (teil) => Object.assign(log, { text: log.text + teil }));
     try {
       await vi.waitFor(() => expect(log.text).toContain("Firmenportal: 1 Firmen"), { timeout: 15_000 });
-      schreibe(`${NORD}\nAtelier West|https://west.example.de|haben-west-inhaber`);
-      await vi.waitFor(() => expect(log.text).toContain("neu gelesen: 2 Firmen"), { timeout: 12_000, interval: 200 });
+      writeFileSync(join(ordner.pfad, "sued.png"), PNG);
+      schreibe(`${NORD}\n${SUED}`);
+      await vi.waitFor(() => expect(log.text).toContain("neu gelesen: 2 Firmen, 1 Logos"), { timeout: 12_000, interval: 200 });
+      const config = konfiguration();
+      const seite = await fetch(`http://127.0.0.1:${port}/`, { headers: { cookie: sitzungsCookie(config, config.firmen) }, redirect: "manual" });
+      expect(seite.status).toBe(200);
+      const html = await seite.text();
+      expect(html).toContain("Werkstatt Süd");
+      expect(html).toContain('src="/zeichen/');
     } finally {
       prozess.kill();
     }
@@ -147,12 +170,8 @@ describe("Änderung ohne Neustart", () => {
   it("gilt im laufenden Firmenportal: Die alte Sitzung meldet neu an, die nächste zeigt die neue Firma", async () => {
     const { config, liste } = await starten(NORD);
     const handler = portal(config, Date.now, liste.stand);
-    /** Wie nach der Anmeldung mit allen Gruppen der aktuellen Liste */
-    const seite = async (firmen: PortalConfig["firmen"]) => {
-      const sitzung = { sub: "i", anzeige: "i@example.de", auswahl: auswahlAus(firmen.map(() => true)), liste: listenAbdruck(firmen) };
-      const cookie = signieren(config.secret, { typ: "sitzung", sitzung }, Date.now() + 60_000);
-      return handler(new Request("http://localhost:3116/", { headers: { cookie: `${SITZUNG_COOKIE}=${cookie}` } }));
-    };
+    const seite = async (firmen: PortalConfig["firmen"]) =>
+      handler(new Request("http://localhost:3116/", { headers: { cookie: sitzungsCookie(config, firmen) } }));
     const vorher = [...liste.stand().firmen];
     expect(await (await seite(vorher)).text()).toContain("Studio Nord");
     schreibe(`${NORD}\nAtelier West|https://west.example.de|haben-west-inhaber`);
