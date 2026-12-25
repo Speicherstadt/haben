@@ -356,4 +356,9 @@ describe("Darlehenszinsen im Planjahr (#1611)", () => {
     const d = darlehen(rate("2027-01-15", 500_00, 80_00), 90_000_00);
     expect(zinsen(d, "2027-08-01").posten).toEqual([{ datum: "2027-01-15", betrag: 80_00 }]);
   });
+
+  it("ruht der Zins, endet aber die Tilgung vor dem Jahr, ist das Darlehen getilgt", () => {
+    const d = darlehen(Array.from({ length: 10 }, (_, i) => rate(`2026-${String(i + 1).padStart(2, "0")}-15`, 500_00, i < 6 ? 10_00 : 0)).flat(), 1_000_00);
+    expect(zinsen(d, "2026-11-01")).toEqual({ posten: [], getilgt: true });
+  });
 });

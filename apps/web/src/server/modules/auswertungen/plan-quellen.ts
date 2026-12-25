@@ -14,6 +14,7 @@ import {
   invoicePosting,
   invoiceRecurrenceDueDate,
   invoiceRecurrenceSchedule,
+  jeSchluessel,
   kostenartOf,
   leistungsdatum,
   lieferantGruppen,
@@ -30,7 +31,8 @@ import {
   type PlanQuellePosten,
   type Zeitraum,
 } from "@haben/core";
-import { and, asc, between, eq, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
+import { and, asc, between, eq, inArray, isNotNull, isNull, not, notInArray, or, sql } from "drizzle-orm";
+import { documentNotCancelled } from "../../db/document-cancelled.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { darlehenZahlungen } from "../bank/index.ts";
 import { positionenJeBeleg } from "../belege/index.ts";
@@ -164,13 +166,24 @@ const jeKostenart = (betraege: readonly Teilbetrag[], datum: string): PlanQuelle
   betraege.flatMap(({ kostenart, betrag }) => (kostenart && betrag !== 0 ? [{ kostenart, datum, betrag }] : []));
 
 type Firma = Parameters<typeof abziehbarerAnteil>[0];
-type AngelegterBeleg = Pick<typeof schema.documents.$inferSelect, "id" | "status" | "vorsteuerAbzug" | "vorsteuerAnteil" | "privateShare"> & { firma: Firma };
+type AngelegterBeleg = Pick<typeof schema.documents.$inferSelect, "id" | "status" | "vorsteuerAbzug" | "vorsteuerAnteil" | "privateShare" | "reverseCharge"> & {
+  firma: Firma;
+};
+
+/** Eine Fremdwährung ohne Kurs hat noch keine Beträge in Euro */
+const ohneKurs = ({ waehrung, kurs }: { waehrung: string; kurs: string | null }) => waehrung !== "EUR" && kurs === null;
 
 /**
  * Aufwand schon angelegter Belege nach ihren eigenen Positionen: Preis, Kategorie oder Privatanteil können seitdem von der Vorlage
- * abweichen. Ohne Kategorie und bei einem Privatanteil in Prozent (alte Belege) fehlt der Beleg, dann gilt die Vorlage.
+ * abweichen. Ohne Kategorie und bei einem Privatanteil in Prozent (alte Belege) fehlt der Beleg, dann gilt die Vorlage. Selbst
+ * geschuldete Steuer (§ 13b, Erwerb) zahlt man an das Finanzamt: In der EÜR ist sie nie Aufwand des Belegs.
  */
-async function aufwandDerBelege(belege: readonly AngelegterBeleg[], kostenart: (kategorie: ExpenseCategory) => PlanKostenart | null, q: Db | Tx) {
+async function aufwandDerBelege(
+  belege: readonly AngelegterBeleg[],
+  art: "euer" | "bilanz",
+  kostenart: (kategorie: ExpenseCategory) => PlanKostenart | null,
+  q: Db | Tx,
+) {
   const ids = belege.map((b) => b.id);
   const positionen = await positionenJeBeleg(ids, q);
   const a = schema.documentAmounts;
@@ -183,7 +196,8 @@ async function aufwandDerBelege(belege: readonly AngelegterBeleg[], kostenart: (
       const teile = eigene.map((p) => {
         const satz = p.vorsteuerAnteil ?? amSatz.get(`${b.id}|${p.taxRate}`) ?? null;
         const anteil = b.status === "gebucht" ? gespeicherterAnteil(b, satz) : abziehbarerAnteil(b.firma, satz ?? b.vorsteuerAnteil);
-        return { kostenart: kostenart(p.category as ExpenseCategory), betrag: p.net + p.tax - abziehbareSteuer(p.tax, anteil) };
+        const steuer = b.reverseCharge && art === "euer" ? 0 : p.tax - abziehbareSteuer(p.tax, anteil);
+        return { kostenart: kostenart(p.category as ExpenseCategory), betrag: p.net + steuer };
       });
       return [[b.id, teile]];
     }),
@@ -193,7 +207,8 @@ async function aufwandDerBelege(belege: readonly AngelegterBeleg[], kostenart: (
 /**
  * Aufwand eines Dauerbelegs je Termin nach Kostenart: Netto und die nicht abziehbare Steuer jeder Position, wie der Beleg bucht.
  * Entnahme und Einfuhrumsatzsteuer haben keine Kostenart; ein eigenes Konto zählt bei seiner Kategorie, die an der Position steht.
- * Ein schon angelegter Beleg zählt mit seinen eigenen Beträgen, die Vorlage gilt für die übrigen Termine.
+ * Ein schon angelegter Beleg zählt mit seinen eigenen Beträgen, die Vorlage gilt für die übrigen Termine und statt eines
+ * stornierten: Was ihn ersetzt, kennt Haben nicht.
  */
 async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) {
   const { recurringDocuments: r, documents: d } = schema;
@@ -202,6 +217,7 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
     .select({
       ...{ id: d.id, vorlage: d.recurringDocumentId, termin: d.recurringPeriod, datum: d.documentDate },
       ...{ status: d.status, vorsteuerAbzug: d.vorsteuerAbzug, vorsteuerAnteil: d.vorsteuerAnteil, privateShare: d.privateShare },
+      ...{ reverseCharge: d.reverseCharge, waehrung: d.currency, kurs: d.exchangeRate, storniert: sql<boolean>`${not(documentNotCancelled())}` },
     })
     .from(d)
     .where(isNotNull(d.recurringDocumentId));
@@ -221,9 +237,14 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
       ? ("abschreibungen" as const)
       : planKostenart(company.kontenrahmen, EXPENSE_CATEGORIES[kategorie][company.kontenrahmen]);
   const firma = (tag: string) => ({ kleinunternehmer: kleinunternehmer(tag), ohneVorsteuerabzug: company.ohneVorsteuerabzug });
-  const umsJahr = weit(jahr, "P1M");
-  const angelegte = belege.flatMap((b) => (b.datum && imZeitraum(umsJahr, b.datum) ? [{ ...b, firma: firma(b.datum) }] : []));
-  const amBeleg = await aufwandDerBelege(angelegte, kostenart, q);
+  const fenster = new Map(vorlagen.map((v) => [v.id, weit(jahr, v.recurrence)]));
+  const geltendeBelege = belege.filter((b) => b.datum && imZeitraum(fenster.get(b.vorlage!)!, b.datum) && !b.storniert && !ohneKurs(b));
+  const amBeleg = await aufwandDerBelege(
+    geltendeBelege.map((b) => ({ ...b, firma: firma(b.datum!) })),
+    art,
+    kostenart,
+    q,
+  );
 
   const quellen = vorlagen.map((v, nr): Quelle => {
     const eigene = belege.filter((b) => b.vorlage === v.id);
@@ -254,12 +275,21 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
   return { quellen, vorlageVon: new Map(belege.map((b) => [b.id, b.vorlage!])) };
 }
 
-/** Erlöse der wiederkehrenden Rechnungen je Termin, auf den Konten, auf die ihre Rechnung bucht; eine angelegte zählt mit ihren Beträgen */
+/** Erlöse der wiederkehrenden Rechnungen je Termin, auf den Konten, auf die ihre Rechnung bucht; eine angelegte zählt mit ihren Beträgen nach Korrektur */
 async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) {
   const { recurringInvoices: r, invoices: i, contacts: c } = schema;
   const vorlagen = await q.select({ v: r, kunde: c.name }).from(r).innerJoin(c, eq(c.id, r.contactId)).orderBy(asc(r.name), asc(r.id));
   const rechnungen = await q
-    .select({ id: i.id, vorlage: i.recurringId, termin: i.recurringDate, korrigiert: i.correctsId, behandlung: i.taxTreatment })
+    .select({
+      id: i.id,
+      vorlage: i.recurringId,
+      termin: i.recurringDate,
+      korrigiert: i.correctsId,
+      behandlung: i.taxTreatment,
+      status: i.status,
+      waehrung: i.currency,
+      kurs: i.exchangeRate,
+    })
     .from(i)
     .where(or(isNotNull(i.recurringId), isNotNull(i.correctsId)));
   const jeId = new Map(rechnungen.map((x) => [x.id, x]));
@@ -268,8 +298,10 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
     const korrigiert = jeId.get(id)?.korrigiert;
     return korrigiert ? ersteRechnung(korrigiert) : id;
   };
-  const umsJahr = weit(jahr, "P1M");
-  const angelegte = rechnungen.filter((x) => x.vorlage && x.termin && imZeitraum(umsJahr, x.termin));
+  const fenster = new Map(vorlagen.map(({ v }) => [v.id, weit(jahr, v.recurrence)]));
+  const imFenster = new Set(rechnungen.flatMap((x) => (x.vorlage && x.termin && imZeitraum(fenster.get(x.vorlage)!, x.termin) ? [x.id] : [])));
+  // Die Rechnung mit ihren festgeschriebenen Korrekturen
+  const angelegte = rechnungen.filter((x) => imFenster.has(ersteRechnung(x.id)) && (x.korrigiert === null || x.status === "final"));
   const summen = await invoiceTotalsById(
     angelegte.map((x) => x.id),
     q,
@@ -280,7 +312,13 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
       kostenart: planKostenart(company.kontenrahmen, zeile.account),
       betrag: zeile.credit - zeile.debit,
     }));
-  const anRechnung = new Map(angelegte.map((x) => [x.id, erloese(summen.get(x.id)!, x.behandlung)]));
+  const anRechnung = new Map(
+    [...jeSchluessel(angelegte, (x) => ersteRechnung(x.id))].flatMap(([id, kette]): [string, Teilbetrag[]][] => {
+      const teile = kette.flatMap((x) => erloese(summen.get(x.id)!, x.behandlung));
+      // Ganz storniert: Was sie ersetzt, kennt Haben nicht, dann gilt die Vorlage
+      return kette.some(ohneKurs) || (kette.length > 1 && kette.reduce((s, x) => s + summen.get(x.id)!.gross, 0) === 0) ? [] : [[id, teile]];
+    }),
+  );
 
   const quellen = vorlagen.map(({ v, kunde }): Quelle => {
     // Ein Storno hat keinen eigenen Termin

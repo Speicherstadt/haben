@@ -185,11 +185,12 @@ export function darlehensZinsen(input: Pick<Rahmen, "heute" | "bundesland"> & { 
   const heute = [input.heute, jahr.bis].sort()[0]!;
   const gezahlt = abbuchungen(darlehen.zahlungen, "zins");
   const verlauf = offen ? ratenAus(gezahlt, bundesland) : null;
-  if (verlauf && gezahlt[0]!.datum < jahr.von && ruht(verlauf, heute)) return { posten: [], getilgt: false };
   const rahmen = { darlehen, bundesland, heute, bis: jahr.bis, bankdatenAb: darlehen.zahlungen[0]?.datum ?? null };
   const { zins, schluss } = offen ? stroeme(rahmen) : { zins: [], schluss: null };
+  const getilgt = !offen || (schluss !== null && schluss < jahr.von);
+  if (!getilgt && verlauf && gezahlt[0]!.datum < jahr.von && ruht(verlauf, heute)) return { posten: [], getilgt };
   const posten = [...gezahlt, ...zins].filter((z) => imZeitraum(jahr, z.datum)).map(({ datum, betrag }) => ({ datum, betrag }));
-  return { posten, getilgt: !offen || (schluss !== null && schluss < jahr.von) };
+  return { posten, getilgt };
 }
 
 /**

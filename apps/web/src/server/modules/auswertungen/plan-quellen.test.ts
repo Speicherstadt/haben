@@ -788,4 +788,128 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     const bekannt = (await vorschlag()).filter((z) => z.herkunft === "dauerbeleg");
     expect(kurz(bekannt)).toEqual([`raum dauerbeleg Büromiete ${11 * 82_050}`, "werbeReise dauerbeleg Büromiete 9520"]);
   }, 60_000);
+
+  const hafenbeleg = (extra = {}) =>
+    mitKontierung({
+      ...{ supplierName: "Hafen Immobilien", supplierUstId: "", supplierContactId: null, invoiceNumber: "R1", documentDate: "2027-01-04", dueDate: null },
+      ...{ category: "miete", payment: "privat", note: "", privateShare: 0, reverseCharge: null },
+      amounts: [{ taxRate: 1900, net: 90_000, tax: 17_100 }],
+      ...extra,
+    } as never);
+
+  it("stornierter Beleg, zu neuem Preis neu erfasst: Es zählt nicht der Betrag des stornierten", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { id } = await vertrag({ nextDate: "2027-01-04" });
+    await laufUndBuchen();
+    const [d] = await sql`select id from documents where recurring_document_id is not null`;
+    const c = await import("../belege/cancellation.ts");
+    await c.cancelDocument(actor, d!.id as string, { reason: "falscher Preis", allocationIds: [] } as never, "2027-01-20");
+    const neu = await c.reenterDocument(actor, d!.id as string);
+    await documents.updateDocument(actor, neu, hafenbeleg());
+    await documents.bookDocument(actor, neu);
+    const teurer = { nextDate: "2027-02-04", amounts: [{ taxRate: 1900, net: 90_000, tax: 17_100, category: "miete" }] };
+    await dauer.updateDauerbeleg(actor, id, eingabe(teurer as Partial<DauerbelegInput>), null);
+    expect((await dauerzeile())!.betraege).toEqual(MONATE.map(() => 90_000));
+  }, 60_000);
+
+  const position = (d: string, p: number) => ({ description: d, quantity: 1000, unit: "Psch.", unitPrice: p, taxRate: 1900 });
+  it("stornierte Rechnung mit Ersatz zu neuem Preis: Es zählt nicht der Betrag der stornierten", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { id } = await wartung({ nextDate: "2027-01-10", recurrence: "P1M" });
+    await recurring.runDueRecurring(uhr.heute, kleinunternehmerStand);
+    const [r] = await sql`select id, contact_id from invoices`;
+    await rechnungen.finalizeInvoice(actor, r!.id as string, kleinunternehmerStand);
+    await rechnungen.cancelInvoice(actor, r!.id as string, uhr.heute);
+    const neu = await rechnungen.createDraft(actor, {
+      ...{ contactId: r!.contact_id as string, issueDate: uhr.heute, serviceFrom: null, serviceTo: null, paymentTermDays: 14, format: "zugferd", note: "" },
+      ...{ lines: [position("Wartung", 60_000)] },
+    } as never);
+    await rechnungen.finalizeInvoice(actor, neu.id, kleinunternehmerStand);
+    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '60000') where id = ${id}`;
+    expect((await vorschlag()).find((z) => z.herkunft === "wiederkehrend")!.betraege).toEqual(MONATE.map(() => 60_000));
+  }, 60_000);
+
+  it("Teilkorrektur einer Serienrechnung mindert ihren Betrag, wie gebucht", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { id } = await wartung({ nextDate: "2027-01-10", recurrence: "P1M", lines: [position("Wartung", 30_000), position("Hosting", 20_000)] as never });
+    await recurring.runDueRecurring(uhr.heute, kleinunternehmerStand);
+    const [r] = await sql`select id from invoices`;
+    await rechnungen.finalizeInvoice(actor, r!.id as string, kleinunternehmerStand);
+    const [l] = await sql`select id from invoice_lines where invoice_id = ${r!.id} and description = 'Hosting'`;
+    const k = await rechnungen.createCorrection(actor, r!.id as string, uhr.heute, { kind: "lines", lineIds: [l!.id as string] } as never);
+    await rechnungen.finalizeInvoice(actor, k.id, kleinunternehmerStand);
+    await sql`update recurring_invoices set lines = lines - 1 where id = ${id}`;
+    const [ist] = await sql`select sum(l.credit - l.debit)::int as s from journal_lines l where l.account = '8400'`;
+    expect(ist!.s).toBe(30_000);
+    expect((await vorschlag()).find((z) => z.herkunft === "wiederkehrend")!.betraege).toEqual(MONATE.map(() => 30_000));
+  }, 60_000);
+
+  it("Beleg in Fremdwährung ohne Kurs: Bis dahin gilt der Betrag der Vorlage", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await vertrag({ nextDate: "2027-01-04" });
+    await lauf.runDueDauerbelege(uhr.heute);
+    const [d] = await sql`select id from documents where status = 'neu'`;
+    await documents.updateDocument(
+      actor,
+      d!.id as string,
+      hafenbeleg({ currency: "USD", exchangeRate: null, amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 90_000, originalTax: 17_100 }] }),
+    );
+    expect((await dauerzeile())!.betraege[0]).toBe(82_050);
+  }, 60_000);
+
+  for (const klein of [true, false])
+    it(`§ 13b zählt in der EÜR wie in der BWA (${klein ? "Kleinunternehmer" : "mit Vorsteuerabzug"})`, async () => {
+      await reset({ kleinunternehmer: klein });
+      await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+      await vertrag({ nextDate: "2027-01-04" });
+      await lauf.runDueDauerbelege(uhr.heute);
+      const [d] = await sql`select id from documents where status = 'neu'`;
+      await documents.updateDocument(
+        actor,
+        d!.id as string,
+        hafenbeleg({ reverseCharge: "drittland", supplierName: "Example Inc.", amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] }),
+      );
+      await documents.bookDocument(actor, d!.id as string);
+      const { zeilen } = await auswertungen.bwaBericht(bwaZeitraum("monat", 2027, 1, WIRTSCHAFTSJAHR_KALENDERJAHR), "keiner");
+      expect((await dauerzeile())!.betraege[0]).toBe(zeilen.find((z) => z.key === "raum")!.betrag);
+    }, 60_000);
+
+  it("alle zwei Jahre, Leistung nach dem Termin, Preis danach erhöht: Die gestellte Rechnung behält ihren Betrag", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await beleg("2026-01-05", 1_000, "Lagerbox");
+    const { id } = await wartung({ nextDate: "2025-04-10", recurrence: "P2Y", servicePeriod: "laufend" });
+    await recurring.runDueRecurring("2026-12-01", kleinunternehmerStand);
+    for (const r of await sql`select id from invoices where status = 'draft'`) await rechnungen.finalizeInvoice(actor, r.id as string, kleinunternehmerStand);
+    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '60000') where id = ${id}`;
+    expect((await vorschlag()).find((z) => z.herkunft === "wiederkehrend")?.betraege.filter(Boolean)).toEqual([50_000]);
+  }, 60_000);
+
+  it("Rechnungsentwurf in Fremdwährung ohne Kurs: Bis dahin gilt der Betrag der Vorlage", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await wartung({ nextDate: "2027-01-10", recurrence: "P1M" });
+    await recurring.runDueRecurring(uhr.heute, kleinunternehmerStand);
+    const [r] = await sql`select id, contact_id from invoices`;
+    await rechnungen.updateDraft(
+      actor,
+      r!.id as string,
+      {
+        ...{
+          contactId: r!.contact_id as string,
+          issueDate: "2027-01-10",
+          serviceFrom: null,
+          serviceTo: null,
+          paymentTermDays: 14,
+          format: "zugferd",
+          note: "",
+        },
+        ...{ currency: "USD", lines: [position("Wartung", 60_000)] },
+      } as never,
+    );
+    expect((await vorschlag()).find((z) => z.herkunft === "wiederkehrend")!.betraege[0]).toBe(50_000);
+  }, 60_000);
 });
