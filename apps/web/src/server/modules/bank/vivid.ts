@@ -7,6 +7,7 @@ import { BankError } from "./bank-error.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
 import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, verbindungenSperren } from "./konto-uebernahme.ts";
 import { type VividErgebnis, vividAbrufen, vividClientFor } from "./vivid-abruf.ts";
+import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -138,8 +139,9 @@ export async function listVividConnections() {
 
 /** Trennt eine Vivid-Verbindung: Der Schlüssel wird gelöscht, die Umsätze bleiben. In Vivid gilt er weiter, bis man ihn dort löscht. */
 export async function removeVividConnection(actor: string, id: string): Promise<void> {
-  const [row] = await withActor(actor, (tx) =>
-    tx.delete(schema.vividConnections).where(eq(schema.vividConnections.id, id)).returning({ id: schema.vividConnections.id }),
-  );
-  if (!row) throw new BankError("Verbindung nicht gefunden.");
+  await withActor(actor, async (tx) => {
+    const [row] = await tx.delete(schema.vividConnections).where(eq(schema.vividConnections.id, id)).returning({ id: schema.vividConnections.id });
+    if (!row) throw new BankError("Verbindung nicht gefunden.");
+    await verwaisteVormerkungenLoeschen(tx);
+  });
 }

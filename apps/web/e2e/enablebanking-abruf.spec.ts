@@ -239,10 +239,16 @@ test("Zeile unter Verbindungen: nennt Bank, Weg und IBAN; „Jetzt abrufen“ le
 test("Bankseite: „Jetzt abrufen“ im Seitenkopf holt den inzwischen gebuchten Umsatz genau einmal, ⋯ bietet weder Abruf noch Dateiimport und führt zur Verbindung", async () => {
   await bankseite("Testbank Girokonto …9890");
   await expect(kopf().getByRole("button", { name: "Datei importieren" })).toHaveCount(0);
+  // Bis die Bank ihn bucht, steht der vorgemerkte Umsatz ohne Auswahl über den anderen (#1394)
+  const vorgemerkt = page.getByRole("region", { name: "Umsätze" }).locator(".tx-vorgemerkt");
+  await expect(vorgemerkt).toHaveCount(1);
+  await expect(vorgemerkt).toContainText(/Telefon Beispiel GmbH.*49,99.*Vorgemerkt/);
+  await expect(vorgemerkt.getByRole("link")).toHaveCount(0);
   VORGEMERKT.vorgemerkt = false;
   const jetztAbrufen = () => kopf().getByRole("button", { name: "Jetzt abrufen" }).click();
   expect(await gefragt(jetztAbrufen, "Testbank: 1 neue Umsätze.")).toEqual(abrufVon("giro", tag(-7), 2));
   expect(await umsaetzeInHaben(GIRO)).toEqual(gebucht(MIETE, RECHNUNG, OHNE_REFERENZ, VORGEMERKT));
+  await expect(vorgemerkt).toHaveCount(0);
   expect(await gefragt(jetztAbrufen, "Testbank: 0 neue Umsätze.")).toEqual(abrufVon("giro", tag(-7), 2));
   expect(await umsaetzeInHaben(GIRO)).toEqual(gebucht(MIETE, RECHNUNG, OHNE_REFERENZ, VORGEMERKT));
 
