@@ -1,0 +1,81 @@
+import {
+  frequencyAt,
+  latestEndedPeriod,
+  lastMonthOfPeriod,
+  offeneZahllast,
+  parsePeriodKey,
+  periodRange,
+  previousPeriod,
+  type Cents,
+  type VatPeriod,
+} from "@haben/core";
+import { loadCompany } from "../stammdaten/index.ts";
+import { computedValues, returnsForPeriod } from "./vat.ts";
+import { ustvaPosten } from "./zahlung.ts";
+import { ersterBuchungsmonat, loadFrequencies, offeneZeitraeume, periodProblem, voranmeldungenAb } from "./zeitraum.ts";
+
+/*
+ * Offene Umsatzsteuer: Übersicht und Steuer-Rücklage (#1629) laden dieselben Zahlen und rechnen mit `offeneZahllast` aus
+ * @haben/core, damit beide denselben Betrag zeigen.
+ */
+
+/** Der zuletzt abgelaufene Voranmeldungszeitraum mit seiner Anmeldung, den Buchungen und den offenen Posten; `heute` als JJJJ-MM-TT */
+export async function ladeZahllast(heute: string) {
+  const settings = await loadFrequencies();
+  const monat = parsePeriodKey(heute.slice(0, 7))!;
+  // Befreit (keine Voranmeldung) bleibt es beim Vormonat, ohne Aufgabe
+  const ended = latestEndedPeriod(settings, monat);
+  const period: VatPeriod = ended ?? previousPeriod(monat);
+  const [returns, company, computed, { posten, ohneBezug }, buchungsmonat] = await Promise.all([
+    returnsForPeriod(period),
+    loadCompany(),
+    computedValues(period),
+    ustvaPosten(),
+    ersterBuchungsmonat(heute),
+  ]);
+  const { end } = periodRange(period);
+  return {
+    period,
+    current: returns.find((r) => r.status === "draft") ?? returns[0] ?? null,
+    /** Zahllast aus den Buchungen, solange keine Anmeldung gespeichert ist */
+    computedKz83: computed.kz83,
+    /** Offene Zahllast und Erstattungen abgegebener Voranmeldungen (offene Posten) */
+    posten: posten.filter((p) => p.offen !== 0),
+    /**
+     * Nach Ende des Zeitraums schon an das Finanzamt gezahlt, ohne Bezug auf eine Voranmeldung und ohne passenden
+     * Posten: zählt für den noch nicht abgegebenen Zeitraum
+     */
+    vatPaid: ohneBezug.filter((z) => z.bookingDate >= end).reduce((s, z) => s - z.amount, 0),
+    /** Wie bei den Fristen: Was vor der ersten Voranmeldung aus Haben endete, ist in der Übersicht nicht fällig */
+    voranmeldungenAb: voranmeldungenAb(company, buchungsmonat),
+    /** Von der Voranmeldung befreit: keine Aufgabe zur Voranmeldung */
+    exempt: ended === null || periodProblem(settings, period) !== null,
+    /** Im laufenden Monat von der Voranmeldung befreit (§ 18 Abs. 2 Satz 3 UStG), nicht als Kleinunternehmer ohne Umsatzsteuer */
+    befreit: !company.kleinunternehmer && frequencyAt(settings, monat) === "keine",
+  };
+}
+
+export interface OffeneUmsatzsteuer {
+  betrag: Cents;
+  /** Letzter Monat des zuletzt abgelaufenen Zeitraums, der im Betrag steckt */
+  bis: VatPeriod;
+  /** Frühere abgelaufene Zeiträume ohne Abgabe: Ihre Umsatzsteuer fehlt im Betrag, etwa bei Dauerfristverlängerung */
+  fehlen: VatPeriod[];
+  /** Von der Voranmeldung befreit: Die Umsatzsteuer des Jahres kommt erst mit der Jahreserklärung */
+  befreit: boolean;
+}
+
+/** Die offene Umsatzsteuer der Übersicht als ein Betrag, für die Steuer-Rücklage */
+export async function offeneUmsatzsteuer(heute: string): Promise<OffeneUmsatzsteuer> {
+  const [stand, offene] = await Promise.all([ladeZahllast(heute), offeneZeitraeume(heute)]);
+  const { offen } = offeneZahllast({
+    posten: stand.posten,
+    zeitraum: stand.period,
+    status: stand.current?.status ?? null,
+    voranmeldungenAb: stand.voranmeldungenAb,
+    berechnet: stand.computedKz83,
+    gezahlt: stand.vatPaid,
+  });
+  const imBetrag = (p: VatPeriod) => p.year === stand.period.year && p.month === stand.period.month;
+  return { betrag: offen, bis: lastMonthOfPeriod(stand.period), fehlen: offene.filter((p) => !imBetrag(p)), befreit: stand.befreit };
+}

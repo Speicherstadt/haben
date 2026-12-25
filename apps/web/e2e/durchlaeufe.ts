@@ -253,6 +253,7 @@ export const MIT_DATEN_DATEIEN = [
   "kopfzeile.spec.ts",
   "kundenauswertung.spec.ts",
   "layouts.spec.ts",
+  "liquiditaet-steuer-ruecklage.spec.ts",
   "liquiditaet-szenario.spec.ts",
   "liquiditaet.spec.ts",
   "listen-zeitraum.spec.ts",

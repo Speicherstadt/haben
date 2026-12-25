@@ -5,6 +5,7 @@ import {
   frequencyAt,
   latestEndedPeriod,
   openFilingPeriod,
+  openFilingPeriods,
   periodMatchesFrequency,
   recentFilingPeriods,
   standardPeriodImJahr,
@@ -366,6 +367,21 @@ describe("openFilingPeriod", () => {
     const bis2025 = [...jahr2024, ...[41, 42, 43, 44].map((month) => ({ year: 2025, month }))];
     expect(openFilingPeriod(wechsel, today, bis2025, vonAnfang)).toEqual({ year: 2027, month: 4 });
     expect(openFilingPeriod(wechsel, today, [...bis2025, ...[4, 5, 6, 7].map((month) => ({ year: 2027, month }))], vonAnfang)).toBeNull();
+  });
+});
+
+describe("openFilingPeriods", () => {
+  it("nennt jeden abgelaufenen Zeitraum ohne Abgabe, älteste zuerst, den laufenden nicht", () => {
+    // Mit Dauerfristverlängerung ist am 5. November der September noch nicht fällig, der Oktober aber schon abgelaufen
+    const bisAugust = Array.from({ length: 8 }, (_, i) => ({ year: 2026, month: 1 + i }));
+    expect(openFilingPeriods([], { year: 2026, month: 11 }, bisAugust, { year: 2026, month: 1 })).toEqual([
+      { year: 2026, month: 9 },
+      { year: 2026, month: 10 },
+    ]);
+    expect(openFilingPeriods(quartal2026, { year: 2026, month: 11 }, [{ year: 2026, month: 41 }], { year: 2026, month: 1 })).toEqual([
+      { year: 2026, month: 42 },
+      { year: 2026, month: 43 },
+    ]);
   });
 });
 

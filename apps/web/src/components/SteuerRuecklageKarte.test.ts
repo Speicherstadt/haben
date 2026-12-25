@@ -1,0 +1,129 @@
+import { steuerRuecklage } from "@haben/core";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { SteuerRuecklageBericht } from "../server/modules/liquiditaet/index.ts";
+import { ruecklageHinweise, ruecklageSatzEingabe, SteuerRuecklageKarte } from "./SteuerRuecklageKarte.tsx";
+
+vi.mock("../server/functions/liquiditaet.ts", () => ({ saveRuecklageSatz: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ invalidate: vi.fn() }),
+  Link: ({ children, to }: { children: ReactNode; to: string }) => createElement("a", { href: to }, children),
+}));
+
+/** 30 % von 40.000 €, 6.000 € gezahlt, 1.900 € Umsatzsteuer: 7.900 € zurückzulegen */
+function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBericht {
+  const basis = {
+    jahr: 2026,
+    satz: 3_000,
+    gewinn: 4_000_000,
+    gezahlt: 600_000,
+    keineVorauszahlungen: false,
+    umsatzsteuer: { betrag: 190_000, bis: { year: 2026, month: 10 }, fehlen: [], befreit: false },
+    konten: [
+      { id: "s", name: "Steuerkonto", stand: 300_000, datum: "2026-11-18" },
+      { id: "t", name: "Tagesgeld", stand: 400_000, datum: "2026-11-10" },
+    ],
+    vorhanden: 700_000,
+    ...teil,
+  };
+  const { satz, gewinn, gezahlt, vorhanden } = basis;
+  return { ...basis, ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer: basis.umsatzsteuer.betrag, vorhanden }) };
+}
+
+/** Text der Karte ohne Auszeichnung */
+const html = (teil?: Partial<SteuerRuecklageBericht>, rolle = "inhaber") =>
+  renderToStaticMarkup(createElement(SteuerRuecklageKarte, { bericht: bericht(teil), heute: "2026-11-20", rolle }));
+const text = (teil?: Partial<SteuerRuecklageBericht>, rolle?: string) =>
+  html(teil, rolle)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[\s\u00a0]+/g, " ");
+
+describe("Steuer-Rücklage: Karte (#1629)", () => {
+  it("zeigt die Rechnung, den Stand der Konten mit Datum und was fehlt", () => {
+    const t = text();
+    for (const teil of [
+      "Es fehlen 900,00 €",
+      "Gewinn 01.01.2026–20.11.2026 40.000,00 €",
+      "Davon 30 % 12.000,00 €",
+      "Gezahlte Vorauszahlungen 2026 -6.000,00 €",
+      "Noch für die Einkommensteuer 6.000,00 €",
+      "Offene Umsatzsteuer bis Oktober 2026 1.900,00 €",
+      "Zurückzulegen 7.900,00 €",
+      "Steuerkonto, Stand 18.11.2026 3.000,00 €",
+      "Tagesgeld, Stand 10.11.2026 4.000,00 €",
+      "Vorhanden 7.000,00 €",
+    ])
+      expect(t).toContain(teil);
+  });
+
+  it("sagt, dass es eine Schätzung ist, nichts bucht und nur zugeordnete Vorauszahlungen abzieht", () => {
+    const t = text();
+    expect(t).toContain("Eine Schätzung, kein Steuerbescheid: Haben berechnet die Einkommensteuer nicht und bucht hier nichts.");
+    expect(t).toContain("die im Bankabgleich zugeordnet sind. Was du von einem Privatkonto außerhalb von Haben gezahlt hast, fehlt.");
+  });
+
+  it("meldet „Gedeckt“, wenn die Konten reichen, und nennt Umsatzsteuer, die im Betrag fehlt", () => {
+    expect(text({ vorhanden: 790_000 })).toContain("Gedeckt Gewinn");
+    const umsatzsteuer = { betrag: 190_000, bis: { year: 2026, month: 10 }, fehlen: [{ year: 2026, month: 9 }], befreit: false };
+    expect(text({ vorhanden: 790_000, umsatzsteuer })).toContain("Gedeckt ohne die Umsatzsteuer für September 2026");
+    expect(html({ umsatzsteuer })).toContain('href="/umsatzsteuer"');
+  });
+
+  it("ohne Steuer- oder Rücklagekonto: ein Hinweis statt eines Ergebnisses", () => {
+    const t = text({ konten: [], vorhanden: null });
+    expect(t).toContain("Kein Konto hat den Zweck „Steuerkonto“ oder „Rücklagen“");
+    expect(t).toContain("Zurückzulegen 7.900,00 €");
+    expect(t).not.toMatch(/Es fehlen|Gedeckt|Vorhanden/);
+  });
+
+  it("ohne Prozentsatz nur Erklärung und Feld", () => {
+    const t = text({ satz: null });
+    expect(t).toContain("Anteil vom Gewinn (%)");
+    expect(t).not.toMatch(/Zurückzulegen|Es fehlen|Gedeckt/);
+  });
+
+  it("die Steuerberatung sieht die Rechnung ohne Feld und ohne Links auf gesperrte Seiten", () => {
+    const umsatzsteuer = { betrag: 0, bis: { year: 2026, month: 10 }, fehlen: [{ year: 2026, month: 9 }], befreit: false };
+    const seite = html({ umsatzsteuer, konten: [], vorhanden: null }, "steuerberatung");
+    expect(seite).toContain("Zurückzulegen");
+    expect(seite).not.toMatch(/<form|<input|href=/);
+    expect(text({ satz: null }, "steuerberatung")).toContain("Noch kein Prozentsatz eingetragen.");
+  });
+});
+
+describe("Steuer-Rücklage: Hinweise (#1629)", () => {
+  it("keine Vorauszahlungen festgesetzt: die ganze Steuer kommt mit dem Bescheid, außer es ist etwas gezahlt", () => {
+    const satz = "Nach deinen Angaben sind keine Vorauszahlungen festgesetzt. Die ganze Einkommensteuer für 2026 kommt dann auf einmal mit dem Bescheid.";
+    expect(ruecklageHinweise(bericht({ keineVorauszahlungen: true, gezahlt: 0 }))).toContain(satz);
+    expect(ruecklageHinweise(bericht({ keineVorauszahlungen: true }))).not.toContain(satz);
+  });
+
+  it("nennt die Befreiung von der Voranmeldung und Konten ohne Stand", () => {
+    const hinweise = ruecklageHinweise(
+      bericht({
+        umsatzsteuer: { betrag: 0, bis: { year: 2026, month: 10 }, fehlen: [], befreit: true },
+        konten: [{ id: "s", name: "Steuerkonto", stand: null, datum: null }],
+      }),
+    );
+    expect(hinweise).toContain("Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer für 2026 kommt mit der Jahreserklärung und fehlt hier.");
+    expect(hinweise).toContain("Für Steuerkonto kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.");
+  });
+});
+
+describe("Steuer-Rücklage: Eingabe (#1629)", () => {
+  it("leer heißt kein Prozentsatz, 0 bis 100 mit zwei Nachkommastellen gelten", () => {
+    expect(ruecklageSatzEingabe(" ")).toEqual({ satz: null, fehler: null });
+    expect(ruecklageSatzEingabe("32,5 %")).toEqual({ satz: 3_250, fehler: null });
+    expect(ruecklageSatzEingabe("0")).toEqual({ satz: 0, fehler: null });
+    expect(ruecklageSatzEingabe("100")).toEqual({ satz: 10_000, fehler: null });
+  });
+
+  it.each(["100,01", "-5", "viel"])("%s meldet das Feld", (wert) => {
+    expect(ruecklageSatzEingabe(wert)).toEqual({
+      satz: null,
+      fehler: "Trag einen Prozentsatz von 0 bis 100 ein, etwa 32,5, oder lass das Feld leer.",
+    });
+  });
+});

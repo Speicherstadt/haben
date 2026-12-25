@@ -21,7 +21,7 @@ import { contactPersonInputSchema, insertContactPerson } from "./contact-persons
 import { contactReferenceSchema } from "./contact-reference.ts";
 import { contactSchema, insertContact } from "./contacts.ts";
 import { planTemplatesProblem } from "./plan-templates.ts";
-import { taxpayerSchema } from "./taxpayer.ts";
+import { taxpayerUebernahmeSchema } from "./taxpayer.ts";
 import { insertTextBlock, mahnstufeStandard, standardTexte, textBlockInputSchema } from "./text-blocks.ts";
 import { insertUnit } from "./units.ts";
 
@@ -62,7 +62,7 @@ const firmaZusatzSchema = z.object({
 /** Was zu den Firmendaten gehört, aber eigene Formulare hat: persönliche Angaben, Zahlungspläne, Kundennummern, Zeichen */
 export async function firmaErgaenzen(tx: Tx, company: unknown): Promise<void> {
   const firma = geprueft(firmaZusatzSchema, company, "Firmendaten");
-  const taxpayer = geprueft(taxpayerSchema, firma.taxpayer, "Persönliche Angaben");
+  const taxpayer = geprueft(taxpayerUebernahmeSchema, firma.taxpayer, "Persönliche Angaben");
   const planProblem = planTemplatesProblem(firma.paymentPlanTemplates);
   if (planProblem) throw new UebernahmeError(`Vorlagen für den Zahlungsplan: ${planProblem}.`);
   const formatProblem = firma.customerNumberFormat ? numberFormatError(firma.customerNumberFormat, { requireYear: false }) : null;

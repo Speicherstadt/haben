@@ -14,6 +14,7 @@ Unter **Finanzamt** holst du Bescheide aus deinem ELSTER-Postfach und schreibst 
 | Bescheide und Mitteilungen abholen | [Postfach abrufen](#bescheide-aus-dem-elster-postfach), auf Wunsch [täglich automatisch](#automatisch-abrufen) |
 | wissen, bis wann du Einspruch einlegen kannst | Spalte [„Einspruch bis“](#einspruchsfrist), danach [als geprüft abhaken](#als-geprüft-abhaken) |
 | weniger Einkommensteuer vorauszahlen | [Vorauszahlungen herabsetzen](#vorauszahlungen-herabsetzen) |
+| wissen, wie viel du für die Steuer zurücklegen solltest | [Steuer-Rücklage](liquiditaet.md#steuer-rücklage) unter **Auswertungen › Liquidität** |
 | eine Fristverlängerung oder Rückfrage schicken | [Freie Nachricht](#freie-nachricht) |
 | ein neues Konto für Erstattungen melden | [Bankverbindung ändern](#bankverbindung-ändern) |
 
@@ -79,7 +80,7 @@ Nur im Einzelunternehmen: Eine GbR, GmbH oder UG zahlt keine Einkommensteuer-Vor
 
 1. Unter **Art der Nachricht** **Vorauszahlungen herabsetzen** wählen.
 2. Wählen, **ab welchem Quartal** der Antrag gilt (vorbelegt mit dem Quartal des nächsten Fälligkeitstermins), oder die **nachträgliche Vorauszahlung**; dazu das **Jahr**: ELSTER nimmt das laufende, das nächste und die drei vorigen. Nach dem 10.12. ist das 1. Quartal des nächsten Jahres vorbelegt.
-3. Die **bisherige Vorauszahlung je Quartal** und die **gewünschte** eintragen.
+3. Die **bisherige Vorauszahlung je Quartal** und die **gewünschte** eintragen. Die bisherige ist mit der letzten Einkommensteuer-Vorauszahlung vorbelegt, die im Bankabgleich zugeordnet ist; es gilt der Betrag aus dem Bescheid.
 4. Die **Begründung** durchsehen und senden.
 
 Haben begründet den Antrag mit den Zahlen aus deiner Buchhaltung:
