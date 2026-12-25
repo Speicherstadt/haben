@@ -388,8 +388,6 @@ export const TAX_OFFICE = /finanzamt|finanzkasse|steuerverwaltung|landeshauptkas
 export const VAT_PURPOSE = /umsatzsteuer|\bust\b|\bust[- ]?va\b|\bust\d|voranmeldung/i;
 /** Sondervorauszahlung der Dauerfristverlängerung (§ 47 UStDV): „USt-Sondervorauszahlung“, „USt-SVZ“, „USt 1/11“ */
 export const SVZ_PURPOSE = /sondervorauszahlung|\bsvz\b|\b1\/11\b/i;
-/** Gewerbesteuer an die Gemeinde: Deren Kasse zieht auch Gebühren und Mieten ein, erst der Verwendungszweck sagt es */
-export const TRADE_TAX_PURPOSE = /gewerbesteuer|\bgewst\b/i;
 /** Andere Steuern, die dasselbe Finanzamt einzieht oder erstattet (oft privat) */
 export const OTHER_TAX_PURPOSE = /einkommen|\best\b|\best[- ]?v|kirchen|\bkist\b|soli|gewerbe|\bgewst\b|kfz|grundsteuer|lohnsteuer|\blst\b/i;
 

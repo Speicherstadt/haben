@@ -11,11 +11,10 @@ import {
   dauerbelegSummen,
   erkenneAbbuchungen,
   gegenparteiSchluessel,
-  MINIJOB_OFFICE,
   type OwnAccount,
   suggestDirectBooking,
+  suggestSozialversicherung,
   TAX_OFFICE,
-  TRADE_TAX_PURPOSE,
 } from "@haben/core";
 import { and, eq, gt, sql, type SQL } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -34,6 +33,9 @@ const MIT_BELEG = sql`('document', 'kategorie')`;
 const RUECKBLICK_MONATE = 37;
 /** Ein Konto ohne neuen Umsatz seit so vielen Monaten gilt als aufgegeben, dort steht keine Abbuchung mehr aus */
 const KONTO_STILL_MONATE = 12;
+
+/** Gewerbesteuer an die Gemeinde: Deren Kasse zieht auch Gebühren und Mieten ein, erst der Verwendungszweck sagt es */
+const GEWERBESTEUER = /gewerbesteuer|\bgewst\b/i;
 
 type Zeile = Abbuchung & { bankAccountId: string; purpose: string; andersGebucht: boolean; ohneDauerbeleg: boolean; zugeordnet: boolean };
 
@@ -90,10 +92,13 @@ async function ladeAbbuchungen(heute: string, nur?: SQL): Promise<Zeile[]> {
 /** Finanzkasse und Gewerbesteuer, dazu offene Umsätze der Minijob-Zentrale und zwischen eigenen Konten */
 function ohneBelegZuBuchen(t: Zeile, konten: OwnAccount[]): boolean {
   // Auch zugeordnet: Die Kfz-Steuer auf einer Kategorie bleibt eine Steuer
-  if (TAX_OFFICE.test(t.counterpartyName) || TRADE_TAX_PURPOSE.test(t.purpose)) return true;
+  if (TAX_OFFICE.test(t.counterpartyName) || GEWERBESTEUER.test(t.purpose)) return true;
   if (t.zugeordnet) return false;
   const konto = konten.find((k) => k.id === t.bankAccountId);
-  return MINIJOB_OFFICE.test(t.counterpartyName) || (konto !== undefined && suggestDirectBooking(t, konto, konten) !== null);
+  return (
+    // Jeder Betrag: Es geht um die Gegenpartei, nicht darum, ob gerade Beiträge offen sind
+    suggestSozialversicherung(t, -t.amount) !== null || (konto !== undefined && suggestDirectBooking(t, konto, konten) !== null)
+  );
 }
 
 /** Reihen, deren letzten Umsatz Haben aus früheren Buchungen ohne Beleg vorschlägt, etwa privat: nach einer Erhöhung auch zum neuen Betrag */
