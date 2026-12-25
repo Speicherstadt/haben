@@ -1,14 +1,6 @@
 // Erledigte Beträge und Steueranteile von Zahlungen und Ausbuchungen auf Rechnungen und Belege
 
-import {
-  andererMix,
-  erfasstVorAusbuchung,
-  mitAllenSaetzen,
-  recordedTaxShares,
-  settlementTaxShares,
-  type InvoiceTotals,
-  type TaxShare,
-} from "@haben/core";
+import { andererMix, erfasstVorAusbuchung, mitAllenSaetzen, recordedTaxShares, settlementTaxShares, type InvoiceTotals, type TaxShare } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import {

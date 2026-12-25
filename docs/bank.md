@@ -64,7 +64,7 @@ Was auf deiner Installation nicht eingerichtet ist, steht ausgegraut mit dem, wa
 
 4. Haben ordnet die gewählten Konten über die IBAN zu, legt fehlende an, etwa als „Finom Geschäftskonto …7890“, und holt sofort die ersten Umsätze.
 
-Danach ruft Haben jede Verbindung einmal täglich ab, im Hintergrund und ohne dass du angemeldet sein musst. **Jetzt abrufen** holt die Umsätze sofort.
+Danach ruft Haben jede Verbindung einmal täglich ab, im Hintergrund und ohne dass du angemeldet sein musst. **Jetzt abrufen** holt die Umsätze sofort; mit eigenem Recht startet auch ein [KI-Assistent](ki-assistenten.md#bankabgleich-im-gespräch) den Abruf.
 
 Die Wahl der Konten änderst du ohne neue Anmeldung unter **Verbindungen** mit **⋯ › Konten wählen …**.
 
@@ -169,7 +169,7 @@ Der Zweck sagt Haben, wofür ein Konto dient, etwa ein Steuerkonto, auf das du d
 | Zweck | Wirkung |
 | --- | --- |
 | Geschäftskonto (Standard) | sein Kontostand steht in der Übersicht |
-| Steuerkonto | Vorbelegung für [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern); Lastschriften und Erstattungen der Umsatzsteuer bekommen „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ als Vorschlag; die Übersicht zeigt den Stand neben der noch offenen Zahllast und warnt, wenn er nicht reicht; im Einzelunternehmen zählt sein Stand für die [Steuer-Rücklage](liquiditaet.md#steuer-rücklage) |
+| Steuerkonto | Vorbelegung für [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern); Lastschriften und Erstattungen der Umsatzsteuer bekommen „Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung)“ als Vorschlag; die Übersicht zeigt den Stand neben der noch offenen Zahllast, auch aus abgelaufenen Zeiträumen ohne Voranmeldung, und warnt, wenn er nicht reicht; im Einzelunternehmen zählt sein Stand für die [Steuer-Rücklage](liquiditaet.md#steuer-rücklage) |
 | Rücklagen- oder Sparkonto | Überträge zu und von eigenen Konten bekommen „Geldtransit“ als Vorschlag; im Einzelunternehmen zählt sein Stand für die [Steuer-Rücklage](liquiditaet.md#steuer-rücklage) |
 | Kreditkarte | eigenes Konto im Kontenrahmen statt der Bank ([Kreditkarte](#kreditkarte)) |
 | Privatkonto | Geschäftsvorfälle dort bucht Haben gegen Entnahme bzw. Einlage ([Privates Konto](#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)); Überweisungen deiner anderen Konten dorthin oder von dort bekommen „Privat“ als Vorschlag. Umsätze importierst du nur, wenn du sie buchen willst, denn ungebuchte stehen unter „offen“, bis du sie [kennzeichnest](#privates-konto-umsätze-ohne-buchungsart). |
@@ -444,7 +444,7 @@ Jede Überweisung einer [SEPA-Datei aus Haben](belege-bezahlen.md#überweisen-se
 
 Für Rechnungen mit Zahlungsart [Lastschrift](rechnungen-zahlung.md#lastschrift) erzeugt Haben [Sammeldateien](rechnungen-zahlung.md#sammeldatei-für-die-bank). Jede Lastschrift darin trägt eine eigene Referenz (`HABEN-…`).
 
-**Sammelgutschrift.** Die Bank schreibt jeden Sammler als eine Summe gut. Mit Einzelangaben (CAMT.053) zerlegt der Import sie in Einzelumsätze. Bleibt es eine Summe, etwa im CSV-Export der DKB, erkennt Haben sie am Betrag und zeigt **Sammler einer Lastschriftdatei**; **Auf … Rechnungen aufteilen** bucht jede Rechnung als [Aufteilung](#aufteilen-splitbuchung). Nennt der Umsatz die Kennung eines Sammlers, kommt nur er in Frage, allein oder mit den übrigen Sammlern seines Einzugstags aus derselben Datei. Ohne Kennung nimmt Haben bei gleichen Summen den ersten passenden; prüfe dann, ob die Bank alle Dateien angenommen hat.
+**Sammelgutschrift.** Die Bank schreibt jeden Sammler als eine Summe gut. Mit Einzelangaben (CAMT.053) zerlegt der Import sie in Einzelumsätze. Bleibt es eine Summe, etwa im CSV-Export der DKB, erkennt Haben sie am Betrag und zeigt **Sammler einer Lastschriftdatei**; **Auf … Rechnungen aufteilen** bucht jede Rechnung als [Aufteilung](#aufteilen-splitbuchung). Nennt der Umsatz die Kennung eines Sammlers, im Verwendungszweck, in der Referenz oder in CAMT.053 als `PmtInfId`, kommt nur er in Frage, allein oder mit den übrigen Sammlern seines Einzugstags aus derselben Datei. Ohne Kennung nimmt Haben bei gleichen Summen den ersten passenden; prüfe dann, ob die Bank alle Dateien angenommen hat.
 
 **Rücklastschrift.** Gibt die Bank des Kunden eine Lastschrift zurück (etwa mangels Deckung oder nach einem Widerspruch innerhalb von acht Wochen), bucht deine Bank den Betrag zurück, oft mit einem Entgelt. Erkennt Haben die Lastschrift eindeutig, steht rechts **Rücklastschrift** mit Rechnung, Grund und Entgelt; sonst ordnest du von Hand zu.
 

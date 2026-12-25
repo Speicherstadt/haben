@@ -51,8 +51,8 @@ export function neuerSatz(u: Umgebung) {
       id,
     );
 
-  async function verrechne(invoiceId: string, counterInvoiceId: string, amount = 1_200): Promise<string> {
-    const { ids } = await u.invoices.settleInvoices(actor, { invoiceId, counterInvoiceId, amount, date: "2026-09-15", note: "Steuersatz berichtigt" });
+  async function verrechne(invoiceId: string, counterInvoiceId: string, amount = 1_200, date = "2026-09-15"): Promise<string> {
+    const { ids } = await u.invoices.settleInvoices(actor, { invoiceId, counterInvoiceId, amount, date, note: "Steuersatz berichtigt" });
     return ids[0]!;
   }
 
@@ -63,13 +63,13 @@ export function neuerSatz(u: Umgebung) {
     return transactionId;
   }
 
-  async function voranmeldung(month: number) {
+  async function voranmeldung(month: number, year = 2026) {
     const { computeVatFigures } = await import("../umsatzsteuer/index.ts");
-    return computeVatFigures({ year: 2026, month });
+    return computeVatFigures({ year, month });
   }
 
-  async function kennzahlen(month: number) {
-    const { kz81, tax81, kz86, tax86 } = await voranmeldung(month);
+  async function kennzahlen(month: number, year?: number) {
+    const { kz81, tax81, kz86, tax86 } = await voranmeldung(month, year);
     return { kz81, tax81, kz86, tax86 };
   }
 
@@ -78,9 +78,9 @@ export function neuerSatz(u: Umgebung) {
     return { 1900: await saldo(u, [konten[1900]]), 700: await saldo(u, [konten[700]]) };
   }
 
-  /** Einnahmen der EÜR 2026, nur Zeilen mit Betrag */
-  async function einnahmen() {
-    const euer = await u.reports.euerForYear(2026);
+  /** Einnahmen der EÜR, nur Zeilen mit Betrag */
+  async function einnahmen(year = 2026) {
+    const euer = await u.reports.euerForYear(year);
     return Object.fromEntries(euer.einnahmen.filter((z) => z.amount !== 0).map((z) => [z.key, z.amount]));
   }
 

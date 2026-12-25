@@ -54,7 +54,7 @@ export function umgebung(): Umgebung {
 }
 
 async function grundstand(u: Umgebung) {
-  await leeren(u.sql)`truncate invoice_settlements, dunnings, journal_lines, journal_entries, allocations, write_offs,
+  await leeren(u.sql)`truncate year_closings, invoice_settlements, dunnings, journal_lines, journal_entries, allocations, write_offs,
     cash_entries, invoice_taxes, invoice_lines, invoices, invoice_number_counters, bank_transactions, bank_imports,
     bank_accounts, contact_versions, contacts, company cascade`;
   await u.sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban,
