@@ -313,6 +313,22 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
         [35_700, 22_600],
       ],
       [
+        "andere Rechnung in zwei Teilen vorab umgebucht und in zwei Raten bezahlt, dazwischen eine Gutschrift aus dem Vortrag",
+        [
+          vortrag("gutschrift", "2026-01-01", -20_000, -2_600),
+          rechnung,
+          umbuchung("u-1", "2026-01-31", 2_850),
+          umbuchung("u-2", "2026-02-28", 2_850),
+          zahlung("rate-1", "2026-05-02", 17_850, "rechnung"),
+          zahlung("gz", "2026-06-02", -22_600, "gutschrift"),
+          erloes("ge", "2026-06-02", -20_000),
+          umbuchung("gu-1", "2026-06-30", -1_300),
+          umbuchung("gu-2", "2026-07-31", -1_300),
+          zahlung("rate-2", "2026-08-02", 17_850, "rechnung"),
+        ],
+        [13_100],
+      ],
+      [
         "Rechnung vorab umgebucht und erst 2028 bezahlt, der Gewinn 2027 ändert sich dadurch nicht",
         [
           vortrag("alt", "2026-01-01", 40_000, 5_200),
