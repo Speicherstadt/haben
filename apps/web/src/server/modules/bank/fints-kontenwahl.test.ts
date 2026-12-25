@@ -112,7 +112,7 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
     const verbindung = (await sql`select id from fints_connections`)[0]!;
     expect(await abruf.fintsAbrufen(ACTOR, verbindung.id, "2026-10-23")).toMatchObject({ art: "fertig", ok: true });
     expect(abgerufen(vorher)).toEqual([GIRO]);
-    // Vorgemerktes aus einem früheren Weg (#1394) gleicht FinTS nicht ab: Es geht mit dem Verbinden
+    // Vorgemerktes (#1394) gleicht kein Abruf mehr ab: beim Tagesgeld entfernt es das Abwählen, beim Girokonto der Abruf selbst
     expect(await sql`select id from bank_pending_transactions`).toHaveLength(0);
   });
 

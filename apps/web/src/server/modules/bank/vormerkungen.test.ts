@@ -285,6 +285,16 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
       expect(await gespeichert()).toEqual([]);
     });
 
+    it("nach dem Trennen von FinTS, bis dahin schon", async () => {
+      const konten = JSON.stringify([{ uid: IBAN_A, iban: IBAN_A, name: "Konto", bankAccountId: kontoA, syncedTo: HEUTE }]);
+      const [fints] = await sql`insert into fints_connections (bank_name, bank_code, url, login, ciphertext, accounts)
+        values ('Testbank', '50010517', 'https://bank.example', 'max', ${Buffer.from("x")}, ${konten}::jsonb) returning id`;
+      await bank.removeConnection(ACTOR, verbindung);
+      expect(await gespeichert()).toEqual([kontoA]);
+      await bank.removeFintsConnection(ACTOR, fints!.id);
+      expect(await gespeichert()).toEqual([]);
+    });
+
     it("nach dem Stilllegen und Ausschließen, das andere Konto behält seine", async () => {
       await bank.closeAccount(ACTOR, { id: kontoA, closedOn: HEUTE });
       expect(await gespeichert()).toEqual([kontoB]);
