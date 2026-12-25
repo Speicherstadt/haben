@@ -182,10 +182,11 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await expect(owner.getByRole("button", { name: "Zurückziehen" }).first()).toBeVisible();
 
   // Der Inhaber sieht die Anmeldung und sperrt den Zugang; die Sitzung endet sofort
-  // Die Zeile des Kontos, nicht die der eingelösten Einladung darunter
-  const row = owner.locator(".history-row", { hasText: KANZLEI.email }).filter({ hasText: "Steuerberatung" });
+  // Die Zeile des Kontos, nicht die der eingelösten Einladung darunter: Nur sie hat das Menü
+  const aktionen = owner.getByRole("button", { name: `Aktionen für ${KANZLEI.name}` });
+  const row = owner.locator(".history-row", { hasText: KANZLEI.email }).filter({ has: aktionen });
+  await expect(row).toContainText("Steuerberatung");
   await expect(row).toContainText("zuletzt angemeldet");
-  const aktionen = row.getByRole("button", { name: `Aktionen für ${KANZLEI.name}` });
   await aktionen.click();
   await row.getByRole("menuitem", { name: "Sperren" }).click();
   await expect(row).toContainText("Gesperrt");
