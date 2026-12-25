@@ -111,7 +111,7 @@ function OffenKarte({ data: { rechnungen, summen } }: { data: Uebersicht }) {
         title="Offene Rechnungen"
         renderItem={(r) => (
           <div key={r.id} className="history-row">
-            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+            <div style={{ flex: "1 1 160px", minWidth: 0, overflowWrap: "anywhere" }}>
               <Link to="/rechnungen/$id" params={{ id: r.id }}>
                 {invoiceTitle(r.kind, r.variant, r.documentType)} {r.number}
               </Link>
