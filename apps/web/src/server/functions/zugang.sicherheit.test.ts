@@ -6,8 +6,8 @@ import { mitRumpf, type ServerFn, serverFnAufrufen } from "../test-server-fn.ts"
 
 /*
  * Angriff mit einer fremden offenen Sitzung (#3937), aus der unabhängigen Sicherheitsprüfung: Wer an das Cookie eines
- * Inhabers kommt, lädt sich nicht selbst als Inhaber ein und sperrt oder entfernt keinen. Es laufen die echten Server
- * Functions (test-server-fn.ts) mit echten Sitzungen.
+ * Inhabers kommt, legt damit keine Einladung, keinen Passwortlink und kein API-Token an und sperrt oder entfernt keinen
+ * Inhaber. Es laufen die echten Server Functions (test-server-fn.ts) mit echten Sitzungen.
  */
 
 vi.mock("@tanstack/react-start", async (original) => {
@@ -15,13 +15,23 @@ vi.mock("@tanstack/react-start", async (original) => {
   return { ...echt, createServerFn: mitRumpf(echt.createServerFn) };
 });
 
+const FNS = [
+  "createInvitationFn",
+  "revokeInvitationFn",
+  "createPasswordLinkFn",
+  "revokePasswordLinkFn",
+  "changeAccountFn",
+  "createMcpTokenFn",
+  "revokeMcpTokenFn",
+] as const;
 const NEU_ANMELDEN = /ersten fünf Minuten nach der Anmeldung/;
 
-describe.skipIf(!testDatabaseUrl)("Zugänge von Inhabern nur mit frischer Anmeldung (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Einladungen, Links, Tokens und Inhaber nur mit frischer Anmeldung (Postgres)", () => {
   let sql: postgres.Sql;
   let handleAuth: typeof import("../auth.ts").handleAuth;
   let zugang: typeof import("../modules/zugang/index.ts");
-  let fns: Record<"createInvitationFn" | "changeAccountFn", ServerFn>;
+  let fns: Record<(typeof FNS)[number], ServerFn>;
+  let setMcpEnabled: typeof import("../modules/mcp/index.ts").setMcpEnabled;
   let startOptions: unknown;
   let setupCode: string;
   let erika: { id: string; cookie: string };
@@ -52,8 +62,8 @@ describe.skipIf(!testDatabaseUrl)("Zugänge von Inhabern nur mit frischer Anmeld
     sql = await setupTestDb();
     ({ handleAuth } = await import("../auth.ts"));
     zugang = await import("../modules/zugang/index.ts");
-    const { createInvitationFn, changeAccountFn } = await import("./zugang.ts");
-    fns = { createInvitationFn, changeAccountFn } as unknown as typeof fns;
+    ({ setMcpEnabled } = await import("../modules/mcp/index.ts"));
+    fns = { ...(await import("./zugang.ts")), ...(await import("./mcp.ts")) } as unknown as typeof fns;
     // Lädt auch react-start/server mit seinem Speicher für die Anfrage
     startOptions = await (await import("../../start.ts")).startInstance.getOptions();
     await import("@tanstack/react-start/server");
@@ -61,7 +71,7 @@ describe.skipIf(!testDatabaseUrl)("Zugänge von Inhabern nur mit frischer Anmeld
   }, 60_000);
 
   beforeEach(async () => {
-    await leeren(sql)`truncate "user", invitations, audit_log, audit_chain cascade`;
+    await leeren(sql)`truncate "user", invitations, mcp_tokens, audit_log, audit_chain cascade`;
     erika = await anlegen("Erika", { "x-haben-setup-code": setupCode });
     max = await einladen("Max", "inhaber");
     kanzlei = await einladen("Kanzlei", "steuerberatung");
@@ -72,14 +82,34 @@ describe.skipIf(!testDatabaseUrl)("Zugänge von Inhabern nur mit frischer Anmeld
     await (await import("../db/index.ts")).closeDatabase();
   });
 
-  it("eine alte Sitzung lädt keinen Inhaber ein, die Steuerberatung schon", async () => {
+  it.each([
+    ["Einladung als Inhaber", "createInvitationFn", () => ({ label: "Mallory", role: "inhaber" }), "invitations"],
+    ["Einladung der Steuerberatung", "createInvitationFn", () => ({ label: "Mallory", role: "steuerberatung" }), "invitations"],
+    ["Link für ein neues Passwort", "createPasswordLinkFn", () => kanzlei.id, "password_reset_links"],
+    ["API-Token", "createMcpTokenFn", () => ({ name: "Mallory", days: 365 }), "mcp_tokens"],
+  ] as const)("%s: eine alte Sitzung legt nichts an, eine frische schon", async (_, fn, data, tabelle) => {
+    await setMcpEnabled(erika.id, true);
+    const zeilen = async () => (await sql`select 1 from ${sql(tabelle)}`).length;
+    const vorher = await zeilen();
     await angemeldetVor(6);
-    const antwort = await alsErika("createInvitationFn", { label: "Mallory", role: "inhaber" });
-    expect(antwort.error?.message).toMatch(NEU_ANMELDEN);
-    expect(await sql`select 1 from invitations where label = 'Mallory'`).toHaveLength(0);
-    expect((await alsErika("createInvitationFn", { label: "Kanzlei Zwei", role: "steuerberatung" })).result).toMatchObject({
-      url: expect.stringContaining("/einladung/"),
-    });
+    expect((await alsErika(fn, data())).error?.message).toMatch(NEU_ANMELDEN);
+    expect(await zeilen()).toBe(vorher);
+    await angemeldetVor(4);
+    expect((await alsErika(fn, data())).error).toBeUndefined();
+    expect(await zeilen()).toBe(vorher + 1);
+  });
+
+  it("Zurückziehen und Widerrufen gehen auch mit einer alten Sitzung", async () => {
+    await setMcpEnabled(erika.id, true);
+    await alsErika("createInvitationFn", { label: "Kanzlei Zwei", role: "steuerberatung" });
+    await alsErika("createPasswordLinkFn", kanzlei.id);
+    await alsErika("createMcpTokenFn", { name: "Shop", days: 30 });
+    const [einladung] = await sql`select id from invitations where label = 'Kanzlei Zwei'`;
+    const [token] = await sql`select id from mcp_tokens`;
+    await angemeldetVor(60);
+    expect((await alsErika("revokeInvitationFn", einladung!.id)).error).toBeUndefined();
+    expect((await alsErika("revokePasswordLinkFn", kanzlei.id)).error).toBeUndefined();
+    expect((await alsErika("revokeMcpTokenFn", { id: token!.id })).error).toBeUndefined();
   });
 
   it.each(["sperren", "entsperren", "entfernen"] as const)("eine alte Sitzung darf einen Inhaber nicht %s, eine frische schon", async (action) => {
