@@ -2,6 +2,12 @@ import type { ERechnungAbschnitt, ERechnungAnsicht as Ansicht, ERechnungPosition
 import { useId, useState } from "react";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 
+/** Betrag und Satz bleiben beisammen: Vor €, %, ¥ oder einem Währungscode bricht keine Zeile um */
+const unteilbar = (text: string) => text.replace(/(\d) (?=%|\p{Sc}|[A-Z]{3}\b)/gu, "$1\u00a0");
+
+/** Nummern und Kennungen, die eine Übersetzung im Browser nicht verändern darf */
+const KENNUNGEN = /^BT-(1|31|32|48|63|83|84|85|86|91)$/;
+
 /**
  * Darstellung einer E-Rechnung, allein aus ihrem XML (#3902): alle Angaben nach den Gruppen der EN 16931 und die Anhänge.
  * Die Nummer einer Angabe (BT) steht beim Überfahren ihres Namens. Adressen aus der Rechnung sind nur Text, nichts lädt sie.
@@ -24,28 +30,23 @@ function Anhaenge({ belegId, anhaenge }: { belegId: string; anhaenge: Ansicht["a
   const id = useId();
   const [offen, setOffen] = useState(false);
   return (
-    <EinklappAbschnitt id={id} titel="Anhänge" kurz={anhaenge.length === 1 ? "1 Anhang" : `${anhaenge.length} Anhänge`} offen={offen} onOffen={setOffen}>
-      <ul>
-        {anhaenge.map((anhang, nr) => (
-          <li key={nr}>
-            {anhang.groesse === undefined ? (
-              <span>{anhang.name}</span>
-            ) : (
-              <a href={`/api/beleganhang/${belegId}/${nr}`} download>
-                {anhang.name}
-              </a>
-            )}
-            {[anhang.kennung, anhang.beschreibung, anhang.adresse, ...(anhang.weitere ?? [])].map(
-              (angabe, stelle) =>
-                angabe && (
-                  <span key={stelle} className="muted">
-                    {" "}
-                    · {angabe}
-                  </span>
-                ),
-            )}
-          </li>
-        ))}
+    <EinklappAbschnitt id={id} titel="Anhänge" kurz={anhaenge.length === 1 ? "1 Datei" : `${anhaenge.length} Dateien`} offen={offen} onOffen={setOffen}>
+      <ul className="e-rechnung-anhaenge">
+        {anhaenge.map((anhang, nr) => {
+          const angaben = [anhang.kennung, anhang.beschreibung, anhang.adresse, ...(anhang.weitere ?? [])].filter(Boolean);
+          return (
+            <li key={nr}>
+              {anhang.groesse === undefined ? (
+                <span>{anhang.name}</span>
+              ) : (
+                <a href={`/api/beleganhang/${belegId}/${nr}`} download>
+                  {anhang.name}
+                </a>
+              )}
+              {angaben.length > 0 && <span className="muted">{angaben.join(" · ")}</span>}
+            </li>
+          );
+        })}
       </ul>
     </EinklappAbschnitt>
   );
@@ -78,8 +79,8 @@ function Inhalt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: nu
         // Ein Block, damit die Zeilen nicht den Feldabstand des Aufklappbereichs bekommen
         <div>
           {abschnitt.text.map((zeile, nr) => (
-            <p key={nr} className="e-rechnung-text">
-              {zeile}
+            <p key={nr} className="e-rechnung-text" translate="no">
+              {unteilbar(zeile)}
             </p>
           ))}
         </div>
@@ -88,9 +89,11 @@ function Inhalt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: nu
       {abschnitt.zeilen.length > 0 && (
         <dl className={abschnitt.summen ? "e-rechnung-angaben e-rechnung-summen" : "e-rechnung-angaben"}>
           {abschnitt.zeilen.map((zeile, nr) => (
-            <div key={nr}>
-              <dt title={zeile.bt}>{zeile.name}</dt>
-              <dd className={/^BT-(84|91)$/.test(zeile.bt ?? "") ? "mono" : undefined}>{zeile.wert}</dd>
+            <div key={nr} className={abschnitt.summen && /^BT-11[25]$/.test(zeile.bt ?? "") ? "e-rechnung-gesamt" : undefined}>
+              <dt title={zeile.bt}>{unteilbar(zeile.name)}</dt>
+              <dd className={/^BT-(84|91)$/.test(zeile.bt ?? "") ? "mono" : undefined} translate={KENNUNGEN.test(zeile.bt ?? "") ? "no" : undefined}>
+                {unteilbar(zeile.wert)}
+              </dd>
             </div>
           ))}
         </dl>
@@ -104,7 +107,7 @@ function Inhalt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: nu
 
 function Positionen({ positionen }: { positionen: ERechnungPosition[] }) {
   return (
-    <table className="e-rechnung-positionen">
+    <table className="e-rechnung-positionen" aria-label="Positionen">
       <thead>
         <tr>
           <th scope="col">Pos.</th>
@@ -122,12 +125,12 @@ function Positionen({ positionen }: { positionen: ERechnungPosition[] }) {
                 (zeile, stelle) =>
                   zeile && (
                     <span key={stelle} className="muted">
-                      {zeile}
+                      {unteilbar(zeile)}
                     </span>
                   ),
               )}
             </td>
-            <td>{position.betrag}</td>
+            <td>{unteilbar(position.betrag)}</td>
           </tr>
         ))}
       </tbody>

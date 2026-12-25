@@ -21,7 +21,8 @@ vi.mock("./Belegansicht.tsx", async (original) => {
   };
 });
 
-const html = (mimeType: string, filename = "beleg.pdf") => renderToStaticMarkup(createElement(BelegVorschau, { beleg: { id: "b1", mimeType, filename } }));
+const html = (mimeType: string, filename = "beleg.pdf", extractedBy?: string | null) =>
+  renderToStaticMarkup(createElement(BelegVorschau, { beleg: { id: "b1", mimeType, filename, ...(extractedBy === undefined ? {} : { extractedBy }) } }));
 
 describe("Vorschau eines Belegs, auf der Belegseite und auf der Bankseite (#2187)", () => {
   it("PDF in der Belegansicht mit dem Viewer aus @speicherstadt/pdf, ohne Rahmen des Browsers; „Öffnen“ führt zum Original (#2155)", () => {
@@ -82,7 +83,7 @@ describe("E-Rechnung in der Vorschau (#3902)", () => {
   it("ZUGFeRD zeigt zuerst die E-Rechnung und lässt auf das PDF umschalten", () => {
     const seite = mit(ansicht(false), "application/pdf");
     expect(seite).toContain('aria-pressed="true">E-Rechnung</button>');
-    expect(seite).toContain('<dt title="BT-1">Rechnungsnummer</dt><dd>RE-1</dd>');
+    expect(seite).toContain('<dt title="BT-1">Rechnungsnummer</dt><dd translate="no">RE-1</dd>');
     expect(seite).not.toContain("beleg-ansicht");
   });
 
@@ -102,5 +103,15 @@ describe("E-Rechnung in der Vorschau (#3902)", () => {
   it("Unlesbares oder zu großes XML nennt den Grund", () => {
     expect(mit({ art: "unlesbar" }, "application/xml")).toContain("Das XML dieser Rechnung lässt sich nicht lesen.");
     expect(mit({ art: "zu_gross" }, "application/xml")).toContain("zu groß für die Darstellung");
+  });
+
+  it("Solange die Antwort fehlt, steht ein PDF ohne ausgelesene E-Rechnung sofort da (#3902)", () => {
+    antwort.daten = undefined;
+    expect(html("application/pdf", "beleg.pdf", "ki")).toContain('<div class="beleg-ansicht">');
+    expect(html("application/pdf", "beleg.pdf", null)).toContain('<div class="beleg-ansicht">');
+    for (const extractedBy of ["zugferd", "xrechnung", undefined]) {
+      expect(html("application/pdf", "beleg.pdf", extractedBy)).toContain('role="status">Vorschau wird geladen …</p>');
+    }
+    antwort.daten = { art: "keine" };
   });
 });

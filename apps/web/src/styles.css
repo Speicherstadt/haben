@@ -2697,17 +2697,31 @@ fieldset.card > legend + * { clear: both; }
 .e-rechnung-angaben { margin: 0; }
 /* Schmale Spalte und Handy: Der Wert bricht unter den Namen um, ohne Size-Container (die Ansicht steht auch in Editoren) */
 .e-rechnung-angaben > div { display: flex; flex-wrap: wrap; column-gap: 12px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
-.e-rechnung-angaben dt { flex: 0 1 11rem; color: var(--muted); }
-.e-rechnung-angaben dd { font-variant-numeric: tabular-nums; flex: 1 1 10rem; min-width: 0; margin: 0; white-space: pre-line; }
+.e-rechnung-angaben dt { flex: 0 1 8.5rem; color: var(--muted); }
+.e-rechnung-angaben dd { font-variant-numeric: tabular-nums; flex: 1 1 7rem; min-width: 0; margin: 0; white-space: pre-line; }
 .e-rechnung-summen > div { flex-wrap: nowrap; justify-content: space-between; }
 .e-rechnung-summen dt, .e-rechnung-summen dd { flex: 0 1 auto; }
 .e-rechnung-summen dd { text-align: right; }
+.e-rechnung-summen > .e-rechnung-gesamt { border-top-color: var(--line); font-weight: 600; }
+.e-rechnung-gesamt dt { color: var(--ink); }
 .e-rechnung-text { margin: 0; }
 .e-rechnung-positionen { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .e-rechnung-positionen :is(th, td) { padding: 4px 8px 4px 0; border-top: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
 .e-rechnung-positionen th { color: var(--muted); font-weight: 400; }
 .e-rechnung-positionen :is(th, td):last-child { padding-right: 0; text-align: right; white-space: nowrap; }
 .e-rechnung-positionen td > span { display: block; }
+.e-rechnung-positionen :is(th, td):first-child { width: 1%; white-space: nowrap; }
+/* Aufklappzeilen wie die Gruppen darüber: dieselbe Kante und Überschrift, die Auskunft bleibt in der Zeile */
+.e-rechnung .form-section-zu > details > summary, .e-rechnung .form-section-inhalt { padding-inline: 0; }
+.e-rechnung .form-section-zu > details > summary > h3 { margin: 0; color: var(--ink); font-size: 14px; font-weight: 600; }
+.e-rechnung .form-section-kurz { flex: 1 1 0; min-width: 0; color: var(--muted); }
+.e-rechnung-anhaenge { margin: 0; padding: 0; list-style: none; }
+.e-rechnung-anhaenge li { display: flex; flex-direction: column; align-items: flex-start; padding: 4px 0; border-top: 1px solid var(--line-soft); }
+.e-rechnung-anhaenge a { display: inline-flex; align-items: center; min-height: 24px; }
+@media (pointer: coarse) { .e-rechnung-anhaenge a { min-height: 44px; } }
+.beleg-mit-e-rechnung > .e-rechnung { border-top: 1px solid var(--line-soft); }
+/* Im Fenster und im Blatt rollt am Ende nicht die Seite dahinter weiter */
+:is(.preview-pane-file, .preview-dialog-body) .e-rechnung { overscroll-behavior: contain; }
 .beleg-laedt { padding: 16px; }
 /* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, Schrift 13 px und wenig Abstand zwischen den Teilen (4 px,
    schmal 2 px), damit sie neben dem Formular in eine Zeile passt (DESIGN.md, „Seitenansicht des Belegs“) */

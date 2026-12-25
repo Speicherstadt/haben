@@ -91,7 +91,8 @@ export function angabeText(term: string | undefined, wert: string, element?: str
   }
   // IBAN des Empfängers und des belasteten Kontos zum Abgleichen in Vierergruppen
   if ((term === "BT-84" || term === "BT-91") && /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(wert)) return formatIban(wert);
-  if (PROZENTE.has(term)) return /^-?\d+(\.\d+)?$/.test(wert) ? `${wert.replace(".", ",")} %` : wert;
+  // Ohne Nullen am Ende, sonst stünden „19,00 %“ und „19 %“ nebeneinander
+  if (PROZENTE.has(term)) return /^-?\d+(\.\d+)?$/.test(wert) ? `${deutscheZahl(wert, (nach) => nach.replace(/0+$/, ""))} %` : wert;
   // Beträge mit mindestens zwei Nachkommastellen, Mengen ohne die Nullen am Ende
   if (BETRAEGE.has(term)) return deutscheZahl(wert, (nach) => nach.padEnd(2, "0"));
   if (MENGEN.has(term)) return deutscheZahl(wert, (nach) => nach.replace(/0+$/, ""));

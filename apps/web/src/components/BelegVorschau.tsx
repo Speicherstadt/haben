@@ -7,7 +7,8 @@ import { Icon } from "./Icon.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 import { Segmented } from "./Segmented.tsx";
 
-type Beleg = { id: string; mimeType: string; filename: string };
+/** `extractedBy` fehlt, wo der Aufrufer es nicht kennt */
+type Beleg = { id: string; mimeType: string; filename: string; extractedBy?: string | null };
 
 const ladeERechnung = (id: string) => getBelegERechnung({ data: id });
 
@@ -29,20 +30,26 @@ function MitERechnung(props: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNod
   const { daten, fehler } = useVorschauDaten(beleg.id, ladeERechnung, beleg.id);
   const [wahl, setWahl] = useState<"erechnung" | "pdf" | null>(null);
   const pdf = beleg.mimeType === "application/pdf";
-  if (!daten && !fehler) return <p className="muted beleg-laedt">Vorschau wird geladen…</p>;
-  // Bei einem PDF bliebe der Ladefehler sonst unbemerkt, die Datei selbst steht darunter
-  if (fehler && pdf) {
+  // Ein PDF, das nicht als E-Rechnung ausgelesen wurde, wartet nicht auf die Antwort: Es steht sofort da
+  const sofort = pdf && beleg.extractedBy !== undefined && beleg.extractedBy !== "zugferd" && beleg.extractedBy !== "xrechnung";
+  if (!daten && !fehler && !sofort)
+    return (
+      <p className="muted beleg-laedt" role="status">
+        Vorschau wird geladen …
+      </p>
+    );
+  if (fehler) {
     return (
       <div className="beleg-mit-e-rechnung">
         <div className="banner banner-warn" role="alert">
           <Icon name="alert" />
-          <span>{OHNE_DARSTELLUNG.fehler}</span>
+          <span>Die E-Rechnung ließ sich nicht laden. Lade die Seite neu.</span>
         </div>
         <Datei {...props} />
       </div>
     );
   }
-  if (daten?.art !== "ansicht") return <Datei {...props} grund={fehler ? "fehler" : daten?.art} />;
+  if (daten?.art !== "ansicht") return <Datei {...props} grund={daten?.art} />;
   const darstellung = <ERechnungAnsicht belegId={beleg.id} ansicht={daten.ansicht} />;
   // Steht über dem Umschalter: Bei MINIMUM und BASIC-WL ist zuerst das PDF gewählt
   const warnung = daten.ansicht.keineERechnung && (
@@ -83,7 +90,6 @@ const OHNE_DARSTELLUNG = {
   unlesbar: "Das XML dieser Rechnung lässt sich nicht lesen.",
   zu_gross: "Diese E-Rechnung ist zu groß für die Darstellung.",
   keine: null,
-  fehler: "Die E-Rechnung ließ sich nicht laden.",
 };
 
 function Datei({ beleg, onWort, wahl, grund }: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNode; grund?: keyof typeof OHNE_DARSTELLUNG | undefined }) {
