@@ -97,7 +97,9 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner in wiederkehrenden Rechnungen
     expect(september!.intro).toBe("Sehr geehrte Frau Beispiel, Abrechnung September für Mara Beispiel.");
     // BT-56 am Käufer; der Verkäufer hat einen eigenen Ansprechpartner (BT-41)
     expect(september!.xml.match(/<ram:BuyerTradeParty>([\s\S]*?)<\/ram:BuyerTradeParty>/)?.[1]).toContain("<ram:PersonName>Mara Beispiel</ram:PersonName>");
-    expect(pdfText(await loadFile(september!.pdf_sha256))).toContain("z. Hd. Mara Beispiel");
+    const pdf = pdfText(await loadFile(september!.pdf_sha256));
+    expect(pdf).toContain("Mara Beispiel");
+    expect(pdf).not.toContain("z. Hd.");
 
     // Andere Person in der Vorlage, die bisherige heißt anders: nur die nächste Rechnung folgt
     const jonas = await persons.createContactPerson(actor, contactId, { name: "Jonas Muster" });

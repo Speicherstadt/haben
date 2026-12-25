@@ -42,8 +42,8 @@ export function senderData(seller: Seller) {
 }
 
 /**
- * Empfängerblock aller Belege, eine Zeile je Eintrag: Name des Käufers, bei einem Ansprechpartner „z. Hd. …“ (#424),
- * dann die Anschrift. Die Zeile kommt als Eintrag im Feld `recipient` bei jeder Vorlage an, auch bei eigenen.
+ * Empfängerblock aller Belege, eine Zeile je Eintrag: Name des Käufers, bei einem Ansprechpartner dessen Name (#424),
+ * englisch mit „FAO“, dann die Anschrift. Die Zeile kommt als Eintrag im Feld `recipient` bei jeder Vorlage an, auch bei eigenen.
  */
 export function recipientLines(buyer: Buyer, inland: string, t: Texts = TEXTS.de): string[] {
   return [buyer.name, ...(buyer.ansprechpartner ? [t.attention(buyer.ansprechpartner.name)] : []), ...addressLines(buyer, inland, t)];

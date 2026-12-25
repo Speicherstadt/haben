@@ -72,7 +72,7 @@ Auf der Detailseite eines Kontakts steht die Karte **Ansprechpartner**: eine ode
 
 - **Anrede:** Freitext, etwa „Sehr geehrte Frau Muster“. Der [Platzhalter](rechnungen-texte.md#platzhalter) `{anrede}` setzt sie in Rechnung und Angebot ein.
 - **Standard:** Der Haken **Standard für neue Belege** im Formular der Person gilt für höchstens eine je Kontakt; setzt du ihn bei einer anderen, wechselt er dorthin. Bestehende Entwürfe und Vorlagen behalten ihre Auswahl. Eine Schlussrechnung, die du aus der Abschlagsrechnung vorbereitest, beginnt mit **Keiner**.
-- **PDF:** Hinter dem Firmennamen steht eine Zeile **z. Hd. <Name>**, englisch **FAO <Name>**, auf Rechnung, Angebot, Auftragsbestätigung, Lieferschein und Mahnung.
+- **PDF:** Hinter dem Firmennamen steht eine Zeile mit dem Namen, englisch **FAO <Name>**, auf Rechnung, Angebot, Auftragsbestätigung, Lieferschein und Mahnung.
 - **E-Rechnung:** Der Name steht als Ansprechpartner des Käufers darin. E-Mail, Telefon und Funktion der Person stehen weder in der E-Rechnung noch im PDF; die Anrede nur in den Texten, in die du `{anrede}` setzt.
 - **Festschreiben:** Mit der Rechnung oder dem Angebot wird der **Stand der Person** festgehalten. Ändert sich ihr Name später, bleibt der Beleg unverändert; Storno, Korrektur, Mahnung und Lieferschein nennen dieselbe Person wie die Rechnung.
 - **Deaktivieren:** nimmt eine Person aus der Auswahl; ein Entwurf, der sie schon gewählt hat, behält sie. War sie der Standard, hat der Kontakt danach keinen, auch nicht, wenn du sie wieder aktivierst. In der Vorlage einer wiederkehrenden Rechnung bleibt sie stehen, neue Rechnungen daraus entstehen aber ohne Ansprechpartner, bis du eine andere Person wählst oder sie wieder aktivierst.

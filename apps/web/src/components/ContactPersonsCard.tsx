@@ -11,7 +11,7 @@ import { Trait } from "./Status.tsx";
 
 /**
  * Ansprechpartner eines Kontakts (#424): Name, Anrede, E-Mail, Telefon und Funktion. Im Entwurf von Rechnung und Angebot wählbar
- * und in der Vorlage einer wiederkehrenden Rechnung (#3465); im PDF steht „z. Hd. <Name>“, in der E-Rechnung der Name als BT-56.
+ * und in der Vorlage einer wiederkehrenden Rechnung (#3465); im PDF steht der Name unter dem Firmennamen, in der E-Rechnung als BT-56.
  * Die Anrede setzt nur {anrede} im Text des Belegs ein (#3129). Löschen lässt sich eine Person nur, solange sie auf keinem
  * Angebot, keiner Rechnung und in keiner Vorlage steht (#3832), sonst nur deaktivieren. Höchstens eine aktive Person ist der
  * Standard, den neue Rechnungen, Angebote und Vorlagen vorwählen (#3880).
@@ -114,10 +114,10 @@ export function ContactPersonsCard({ contactId, persons }: Props) {
         Ansprechpartner
       </h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Im Angebot, in der Rechnung und in der Vorlage einer wiederkehrenden Rechnung wählbar; das PDF nennt die Person als „z. Hd.“ unter dem Firmennamen, die
-        E-Rechnung als Ansprechpartner des Käufers. Beleg und Mahnung behalten den Stand vom Festschreiben, auch wenn sich die Person später ändert. Wer nicht
-        mehr dabei ist, wird deaktiviert. Löschen geht, solange die Person auf keinem Angebot und keiner Rechnung steht, auch nicht im Entwurf, und in keiner
-        Vorlage gewählt ist.
+        Im Angebot, in der Rechnung und in der Vorlage einer wiederkehrenden Rechnung wählbar; das PDF nennt die Person unter dem Firmennamen, die E-Rechnung
+        als Ansprechpartner des Käufers. Beleg und Mahnung behalten den Stand vom Festschreiben, auch wenn sich die Person später ändert. Wer nicht mehr dabei
+        ist, wird deaktiviert. Löschen geht, solange die Person auf keinem Angebot und keiner Rechnung steht, auch nicht im Entwurf, und in keiner Vorlage
+        gewählt ist.
       </p>
       <NoticeBanner notice={notice} />
       <ConfirmDialog
