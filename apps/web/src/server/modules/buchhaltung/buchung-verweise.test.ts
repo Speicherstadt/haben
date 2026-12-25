@@ -94,6 +94,8 @@ describe.skipIf(!testDatabaseUrl)("Verweise zwischen Buchung, Rechnung und Banku
     const { transactionId } = await bezahlteRechnung();
     const journal = await buchhaltung.loadJournal(2026, 3);
     expect(journal.find((e) => e.sourceType === "allocation")?.transactionId).toBe(transactionId);
+    // Bei Ist bucht die Zahlung auch die Umsatzsteuer um; als Betrag steht trotzdem nur das Geld da
+    expect(journal.find((e) => e.sourceType === "allocation")?.betrag).toBe(119_000);
     // Andere Herkünfte haben keinen Umsatz
     expect(journal.find((e) => e.sourceType === "invoice")?.transactionId).toBeNull();
     const forderungen = await buchhaltung.kontenblatt("1400", buchhaltung.ledgerRange({ beginnMonat: 1 }, 2026, "m3"));

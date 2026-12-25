@@ -28,6 +28,7 @@ const buchung = (sourceType: string) =>
     voucherId: null,
     reversal: false,
     reversed: false,
+    betrag: 126_000,
     lines: [
       { id: "l1", account: "4288", name: "Häusliches Arbeitszimmer", debit: 126_000, credit: 0, taxCode: null, kost1: null, kost2: null },
       { id: "l2", account: "1890", name: "Privateinlagen", debit: 0, credit: 126_000, taxCode: null, kost1: null, kost2: null },

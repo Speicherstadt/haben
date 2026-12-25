@@ -1,6 +1,7 @@
 import {
   ACCOUNT_NAMES,
   ACCOUNTS,
+  buchungsbetrag,
   ASSET_ACCOUNT_NAMES,
   istBankSachkonto,
   EXPENSE_CATEGORIES,
@@ -261,20 +262,22 @@ export async function loadJournal(year: number, month: number) {
       )
     : new Set<string | null>();
   const [herkunft, geldkonten] = await Promise.all([herkunftVerweise(entries), loadGeldkontoNamen()]);
-  return entries.map((entry) => ({
-    id: entry.id,
-    date: entry.date,
-    description: entry.description,
-    sourceType: entry.sourceType,
-    sourceId: entry.sourceId,
-    // Beleg oder Rechnung einer Verrechnung, Umsatz einer Bankzuordnung, Archivbeleg einer übernommenen Buchung
-    ...herkunft(entry),
-    reversal: entry.reversesId !== null,
-    reversed: reversedIds.has(entry.id),
-    lines: lines
-      .filter((l) => l.entryId === entry.id)
-      .map((l) => ({ ...l, name: mitGeldkontoName(accountName(entry.kontenrahmen, l.account), geldkonten[entry.kontenrahmen].get(l.account)) })),
-  }));
+  return entries.map((entry) => {
+    const zeilen = lines.filter((l) => l.entryId === entry.id);
+    return {
+      id: entry.id,
+      date: entry.date,
+      description: entry.description,
+      sourceType: entry.sourceType,
+      sourceId: entry.sourceId,
+      // Beleg oder Rechnung einer Verrechnung, Umsatz einer Bankzuordnung, Archivbeleg einer übernommenen Buchung
+      ...herkunft(entry),
+      reversal: entry.reversesId !== null,
+      reversed: reversedIds.has(entry.id),
+      betrag: buchungsbetrag(entry.kontenrahmen, zeilen),
+      lines: zeilen.map((l) => ({ ...l, name: mitGeldkontoName(accountName(entry.kontenrahmen, l.account), geldkonten[entry.kontenrahmen].get(l.account)) })),
+    };
+  });
 }
 
 /**
