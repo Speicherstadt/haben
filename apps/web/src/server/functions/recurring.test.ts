@@ -23,7 +23,7 @@ vi.mock("../modules/kostenstellen/index.ts", () => ({ kostenstellenZurWahl: asyn
 vi.mock("../modules/rechnungen/index.ts", () => ({
   createRecurring: vi.fn(),
   deleteRecurring: vi.fn(),
-  getRecurring: async () => ({ recurring: { id: "vorlage-1" }, invoices: [] }),
+  getRecurring: async () => ({ recurring: { id: "vorlage-1", contactId: "kunde-alt" }, invoices: [] }),
   listRecurring: vi.fn(),
   recurringInputSchema: z.unknown(),
   recurringPreview: vi.fn(),
@@ -35,6 +35,8 @@ vi.mock("../modules/stammdaten/index.ts", () => ({
   contactPersonOptions: async () => personen,
   contactsLastUsed: async () => new Map(),
   editorArticles: async () => artikel,
+  // Archiviert: steht nicht in listContacts
+  getContact: async (id: string) => ({ contact: { id, buyerOrderReference: "B-1", contractReference: null } }),
   listContacts: async () => [{ id: "kunde-1", name: "Harbour Labs Ltd", language: "en", letterheadProfileId: "profil-1" }],
   listTextBlocks: async () => [],
   listUnits: async () => [],
@@ -62,5 +64,10 @@ describe("Daten für das Formular der Vorlage (#3826)", () => {
     ["gespeichert", () => getRecurringDetail({ data: "vorlage-1" })],
   ])("enthalten die Ansprechpartner für die Auswahl unter dem Kunden (#3465, %s)", async (_fall, laden) => {
     expect((await laden()).contactPersons).toEqual(personen);
+  });
+
+  it("enthalten die Bestell- und Vertragsnummer des gespeicherten Kunden, auch wenn er archiviert ist (#688)", async () => {
+    const { gespeicherterKunde } = (await getRecurringDetail({ data: "vorlage-1" })) as Awaited<ReturnType<typeof getRecurringDetail>>;
+    expect(gespeicherterKunde).toEqual({ id: "kunde-alt", buyerOrderReference: "B-1", contractReference: "" });
   });
 });

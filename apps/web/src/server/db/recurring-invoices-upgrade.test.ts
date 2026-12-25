@@ -46,8 +46,9 @@ describe.skipIf(!testDatabaseUrl)("Upgrade für freie Rechnungsintervalle (Postg
             values (${recurrence}, ${customer!.id}, ${recurrence}, '[]'::jsonb, 31, '2027-01-31')`;
         }
       });
-      // Spätere Migrationen ergänzen Spalten ohne Wert für den Altbestand (Markenprofil #245, Ansprechpartner #3465)
-      const invoices = () => sql`select to_jsonb(r) - 'letterhead_profile_id' - 'contact_person_id' as row from recurring_invoices r order by id`;
+      // Spätere Migrationen ergänzen Spalten ohne Wert für den Altbestand (Markenprofil #245, Ansprechpartner #3465, Referenzen #688)
+      const invoices = () =>
+        sql`select to_jsonb(r)-'letterhead_profile_id'-'contact_person_id'-'project_reference'-'contract_reference'-'receiving_advice_reference'-'tender_reference'-'invoiced_object_identifier'-'invoiced_object_scheme'-'buyer_accounting_reference'-'buyer_order_reference'-'seller_order_reference'-'despatch_advice_reference' as row from recurring_invoices r order by id`;
       const audit = () => sql`select count(*)::int from audit_log where table_name = 'recurring_invoices'`;
       const documentsConstraint = () => sql`select pg_get_constraintdef(oid) from pg_constraint where conname = 'recurring_documents_recurrence'`;
       const originalRows = await invoices();
