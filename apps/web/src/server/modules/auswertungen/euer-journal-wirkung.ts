@@ -50,9 +50,9 @@ const herkunftVon = (b: Buchung, ziel: Ziel | undefined, anlageDarlehen: Readonl
 };
 
 /**
- * Verrechnung zweier Belege (#274): Gutschrift und Rechnung gleichen sich gegenseitig, ohne dass Geld fließt. In der EÜR
- * wirkt sie wie eine Zahlung auf jeden der beiden Belege, am Tag der Aufrechnung; gebucht wird sie nicht (Verbindlichkeiten
- * an Verbindlichkeiten), deshalb steht sie nur in `document_settlements`.
+ * Verrechnung eines Belegs mit einem anderen (#274) oder mit einer Aufladung (#1908), ohne dass Geld fließt. In der EÜR wirkt
+ * sie am Tag der Aufrechnung wie eine Zahlung auf jeden Beleg. Der Betrag kommt aus `document_settlements`: Die Buchung zweier
+ * Belege (Verbindlichkeiten an Verbindlichkeiten) hebt sich im Journal auf.
  */
 export interface Verrechnung {
   id: string;

@@ -5095,11 +5095,11 @@ export const documentSettlements = pgTable(
   },
   (t) => [
     check("document_settlements_two", sql`${t.documentId} <> ${t.counterDocumentId}`),
-    check("document_settlements_gegenseite", sql`num_nonnulls(${t.counterDocumentId}, ${t.counterAllocationId}) = 1`),
+    check("document_settlements_one_counter", sql`num_nonnulls(${t.counterDocumentId}, ${t.counterAllocationId}) = 1`),
     check("document_settlements_amount", sql`${t.amount} <> 0`),
     index("document_settlements_document").on(t.documentId),
     index("document_settlements_counter").on(t.counterDocumentId),
-    index("document_settlements_aufladung").on(t.counterAllocationId),
+    index("document_settlements_counter_allocation").on(t.counterAllocationId),
     index("document_settlements_settlement").on(t.settlementId),
     /** Je Paar höchstens eine Zeile pro Beleg: genau zwei Zeilen, eine je Seite; mit einer Aufladung eine */
     uniqueIndex("document_settlements_settlement_document").on(t.settlementId, t.documentId),

@@ -1,5 +1,5 @@
 {
-  "id": "a4b10deb-7d2b-4fc0-b699-f49111f6e8b9",
+  "id": "a3f63a04-a4b5-4cc1-b42e-77d6dcb862c2",
   "prevId": "9e306ad3-7101-4459-8651-c563dae88d77",
   "version": "7",
   "dialect": "postgresql",
@@ -9603,8 +9603,8 @@
           "method": "btree",
           "with": {}
         },
-        "document_settlements_aufladung": {
-          "name": "document_settlements_aufladung",
+        "document_settlements_counter_allocation": {
+          "name": "document_settlements_counter_allocation",
           "columns": [
             {
               "expression": "counter_allocation_id",
@@ -9732,8 +9732,8 @@
           "name": "document_settlements_two",
           "value": "\"document_settlements\".\"document_id\" <> \"document_settlements\".\"counter_document_id\""
         },
-        "document_settlements_gegenseite": {
-          "name": "document_settlements_gegenseite",
+        "document_settlements_one_counter": {
+          "name": "document_settlements_one_counter",
           "value": "num_nonnulls(\"document_settlements\".\"counter_document_id\", \"document_settlements\".\"counter_allocation_id\") = 1"
         },
         "document_settlements_amount": {

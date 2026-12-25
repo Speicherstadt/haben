@@ -4,7 +4,6 @@ import { eq, inArray, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
-import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
@@ -25,8 +24,9 @@ import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
  * was den Ausgleich eines Belegs liest (offener Posten, EÜR, Vorsteuer, Personenkonto), sieht sie dort. Aufgehoben wird sie wie
  * jede Verrechnung mit reverseSettlement.
  *
- * Belege über Anlagegüter bleiben außen vor: Ihre Kosten zählen über die AfA, nicht mit der Zahlung (§ 4 Abs. 3 Satz 3 EStG).
- * Ebenso jeder Tag, an dem die Firma bilanziert, auch im Einzelunternehmen: § 11 EStG gilt dort nicht (Abs. 2 Satz 6).
+ * Belege über Anlagegüter bleiben außen vor: Ihre Kosten zählen über die AfA oder, geringwertig, im Jahr der Anschaffung, nicht
+ * mit der Zahlung (§ 4 Abs. 3 Satz 3, § 6 Abs. 2 Satz 1 EStG). Ebenso jeder Tag, an dem die Firma bilanziert, auch im
+ * Einzelunternehmen: § 11 EStG gilt dort nicht (Abs. 2 Satz 6).
  */
 
 export const topUpSettlementSchema = z.object({
@@ -40,15 +40,14 @@ export const topUpSettlementSchema = z.object({
   note: z.string().trim().max(500).default(""),
 });
 
-export interface Aufladungsrest {
+export interface TopUp {
   id: string;
   date: string;
   /** Letzter Tag, an dem eine Verrechnung mit ihr aufgehoben wurde */
-  aufgehoben: string | null;
+  reversed: string | null;
   counterparty: string;
   purpose: string;
-  kategorie: DirektKategorie;
-  betrag: number;
+  category: DirektKategorie;
   rest: number;
 }
 
@@ -56,36 +55,33 @@ export interface Aufladungsrest {
 const letzteAufhebung = (seite: SQL) => sql`(select max(s.date) from document_settlements s where ${seite} and s.reverses_id is not null)`;
 
 /** Aufladungen, die nicht aufgehoben sind, mit dem Betrag, den noch keine Rechnung verbraucht hat; älteste zuerst */
-async function aufladungen(q: Db | Tx, id?: string): Promise<Aufladungsrest[]> {
+async function loadTopUps(q: Db | Tx, id?: string): Promise<TopUp[]> {
   const rows = await q.execute<{
     id: string;
     date: string;
-    aufgehoben: string | null;
+    reversed: string | null;
     counterparty: string;
     purpose: string;
-    kategorie: DirektKategorie;
-    betrag: string;
+    category: DirektKategorie;
     rest: string;
   }>(sql`
-    select a.id, greatest(a.date, t.booking_date)::text as date, t.counterparty_name as counterparty, t.purpose, a.category as kategorie,
-           ${letzteAufhebung(sql`s.counter_allocation_id = a.id`)}::text as aufgehoben, -a.amount as betrag,
+    select a.id, greatest(a.date, t.booking_date)::text as date, t.counterparty_name as counterparty, t.purpose, a.category,
+           ${letzteAufhebung(sql`s.counter_allocation_id = a.id`)}::text as reversed,
            -a.amount + coalesce((select sum(s.amount) from document_settlements s where s.counter_allocation_id = a.id), 0) as rest
       from allocations a join bank_transactions t on t.id = a.transaction_id
      where a.kind = ${AUFLADUNG.kind} and a.amount < 0 and a.reverses_id is null
        and not exists (select 1 from allocations r where r.reverses_id = a.id)
        ${id ? sql`and a.id = ${id}` : sql``}
      order by 2, a.created_at`);
-  return [...rows].map((r) => ({ ...r, betrag: Number(r.betrag), rest: Number(r.rest) }));
+  return [...rows].map((r) => ({ ...r, rest: Number(r.rest) }));
 }
 
-/** Ob der Beleg Anlagegüter kauft; neben laufenden Ausgaben bucht ein Beleg keine (splitIssues) */
+/** Ob der Beleg Anlagegüter kauft, auch geringwertige; die Kategorie steht an seinen Positionen, beim Altbestand am Beleg */
 async function mitAnlagegut(q: Db | Tx, documentId: string): Promise<boolean> {
-  const d = schema.documents;
-  const [row] = await q
-    .select({ kategorie: belegKategorieSql(d.id, d.category) })
-    .from(d)
-    .where(eq(d.id, documentId));
-  return row?.kategorie === "anlage";
+  const [row] = await q.execute<{ anlagegut: boolean }>(sql`
+    select exists (select 1 from document_splits s where s.document_id = ${documentId} and s.category in ('anlage', 'hardware'))
+        or exists (select 1 from documents d where d.id = ${documentId} and d.category in ('anlage', 'hardware')) as anlagegut`);
+  return row!.anlagegut;
 }
 
 /**
@@ -96,10 +92,10 @@ async function mitAnlagegut(q: Db | Tx, documentId: string): Promise<boolean> {
 export async function topUpCandidates(
   documentId: string,
   q: Db | Tx = db,
-): Promise<(Aufladungsrest & { earliest: string; suggested: string; sameSupplier: boolean })[]> {
+): Promise<(TopUp & { earliest: string; suggested: string; sameSupplier: boolean })[]> {
   const company = await loadCompany(q);
   if (!aufRechtsformAngeboten(AUFLADUNG.kind, company.rechtsform)) return [];
-  const offen = (await aufladungen(q)).filter((a) => a.rest > 0);
+  const offen = (await loadTopUps(q)).filter((a) => a.rest > 0);
   if (offen.length === 0) return [];
   const [doc] = await q
     .select({
@@ -128,9 +124,9 @@ export async function topUpCandidates(
  * Verbraucht ist das Guthaben erst, wenn Rechnung und Aufladung da sind: der spätere der beiden Tage. War eine der beiden
  * Seiten schon verrechnet, ist sie erst ab dem Tag der Aufhebung wieder frei.
  */
-async function fruehesterTag(q: Db | Tx, beleg: { id: string; documentDate: string | null }, aufladung: Aufladungsrest): Promise<string> {
+async function fruehesterTag(q: Db | Tx, beleg: { id: string; documentDate: string | null }, topUp: TopUp): Promise<string> {
   const [frei] = await q.execute<{ tag: string | null }>(sql`select ${letzteAufhebung(sql`s.document_id = ${beleg.id}`)}::text as tag`);
-  const tage = [aufladung.date, aufladung.aufgehoben, beleg.documentDate, frei?.tag].filter((tag) => typeof tag === "string");
+  const tage = [topUp.date, topUp.reversed, beleg.documentDate, frei?.tag].filter((tag) => typeof tag === "string");
   return tage.sort().at(-1)!;
 }
 
@@ -142,22 +138,22 @@ async function istStorniert(q: Db | Tx, documentId: string): Promise<boolean> {
 type Beleg = Awaited<ReturnType<typeof gesperrterBeleg>>;
 
 /** Prüft den gesperrten Beleg gegen die gesperrte Aufladung */
-async function pruefe(tx: Tx, doc: Beleg, aufladung: Aufladungsrest, { amount, date }: z.output<typeof topUpSettlementSchema>) {
+async function pruefe(tx: Tx, doc: Beleg, topUp: TopUp, { amount, date }: z.output<typeof topUpSettlementSchema>) {
   if (doc.status !== "gebucht") throw new SettlementError(`Beleg ${doc.invoiceNumber || doc.filename} ist nicht gebucht.`);
   if (doc.payment !== "bank") throw new SettlementError("Der Beleg läuft nicht über die Bank und hat keinen offenen Posten.");
   if (await istStorniert(tx, doc.id)) throw new SettlementError("Der Beleg ist storniert und lässt sich nicht verrechnen.");
   if ((doc.gross ?? 0) <= 0) throw new SettlementError("Eine Gutschrift verbraucht kein Guthaben; verrechne sie mit einer Rechnung desselben Lieferanten.");
   if (await mitAnlagegut(tx, doc.id)) {
     throw new SettlementError(
-      "Der Beleg enthält ein Anlagegut. Seine Kosten zählen über die Abschreibung, nicht mit der Zahlung; mit einer Aufladung lässt er sich nicht verrechnen.",
+      "Der Beleg enthält ein Anlagegut, dazu zählt auch Hardware (GWG). Seine Kosten zählen nicht mit der Zahlung; mit einer Aufladung lässt er sich nicht verrechnen.",
     );
   }
   const offen = await openAmount(doc.id, tx);
   if (offen <= 0) throw new SettlementError("Der Beleg ist bereits ausgeglichen.");
-  if (aufladung.rest <= 0) throw new SettlementError("Das Guthaben dieser Aufladung ist aufgebraucht.");
-  const moeglich = Math.min(offen, aufladung.rest);
+  if (topUp.rest <= 0) throw new SettlementError("Das Guthaben dieser Aufladung ist aufgebraucht.");
+  const moeglich = Math.min(offen, topUp.rest);
   if (amount > moeglich) throw new SettlementError(`Mehr als ${formatEuro(moeglich)} lassen sich nicht verrechnen.`);
-  const frueheste = await fruehesterTag(tx, doc, aufladung);
+  const frueheste = await fruehesterTag(tx, doc, topUp);
   if (date < frueheste) {
     throw new SettlementError(`Das Datum liegt vor dem ${formatDate(frueheste)}. Vorher waren Rechnung oder Guthaben noch nicht frei.`);
   }
@@ -182,9 +178,9 @@ export async function settleWithTopUp(actor: string, input: z.input<typeof topUp
     if (gewinnermittlungAmTag(company, parsed.date) === "bilanz") {
       throw new SettlementError("An diesem Tag bilanzierst du. Eine Aufladung mit der Rechnung verrechnen geht nur, solange die EÜR gilt.");
     }
-    const [aufladung] = await aufladungen(tx, parsed.allocationId);
-    if (!aufladung) throw new SettlementError("Das ist keine Aufladung oder sie ist aufgehoben.");
-    await pruefe(tx, doc, aufladung, parsed);
+    const [topUp] = await loadTopUps(tx, parsed.allocationId);
+    if (!topUp) throw new SettlementError("Das ist keine Aufladung oder sie ist aufgehoben.");
+    await pruefe(tx, doc, topUp, parsed);
     const amount = -parsed.amount;
     // Wie in settleDocuments vor dem Einfügen: geparkte Vorsteuer zieht die Verrechnung wie eine Zahlung (§ 15 Abs. 1 Satz 1
     // Nr. 1 Satz 3 UStG)
@@ -193,7 +189,7 @@ export async function settleWithTopUp(actor: string, input: z.input<typeof topUp
       .insert(schema.documentSettlements)
       .values({
         documentId: doc.id,
-        counterAllocationId: aufladung.id,
+        counterAllocationId: topUp.id,
         settlementId: randomUUID(),
         date: parsed.date,
         amount,
@@ -206,7 +202,7 @@ export async function settleWithTopUp(actor: string, input: z.input<typeof topUp
       description: `Verrechnung Guthaben · Beleg ${doc.invoiceNumber || doc.filename} · ${doc.supplier}`,
       sourceType: "verrechnung",
       sourceId: zeile!.id,
-      lines: [...guthabenVerrechnungPosting(amount, aufladung.kategorie, company.kontenrahmen), ...steuer],
+      lines: [...guthabenVerrechnungPosting(amount, topUp.category, company.kontenrahmen), ...steuer],
     });
     await freigabeNachziehen(tx, doc.id, company, parsed.date);
     return { id: zeile!.id, amount: parsed.amount, date: parsed.date };
@@ -214,7 +210,7 @@ export async function settleWithTopUp(actor: string, input: z.input<typeof topUp
 }
 
 /** Vor dem Aufheben einer Aufladung: Solange ein Beleg sie verbraucht, bleibt sie, sonst stünde die Verrechnung ohne Guthaben */
-export async function aufladungAufhebenPruefen(tx: Tx, parts: { id: string; kind: string }[]) {
+export async function checkTopUpReversal(tx: Tx, parts: { id: string; kind: string }[]) {
   const ids = parts.filter((p) => p.kind === AUFLADUNG.kind).map((p) => p.id);
   if (ids.length === 0) return;
   const s = schema.documentSettlements;

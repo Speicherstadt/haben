@@ -195,12 +195,12 @@ Hast du beim Anbieter [Guthaben aufgeladen](bank.md#aufladung-eines-guthabens), 
 - **Tag der Aufrechnung:** vorbelegt ist der spätere Tag von Beleg und Aufladung. Früher geht nicht, in der Zukunft auch nicht; nach einer Aufhebung beginnt es mit deren Tag. Ist die EÜR für dieses Jahr schon abgegeben, wähle einen Tag im laufenden Jahr.
 - **Grund:** hier optional.
 
-Der Aufwand zählt damit einmal, im Jahr der Aufladung, auch wenn die Rechnung erst im nächsten Jahr kommt. Die Vorsteuer kommt aus der Rechnung. **Aufheben** geht wie oben; die Aufladung aufheben oder den Beleg stornieren kannst du erst danach.
+Der Aufwand zählt damit einmal, im Jahr der Aufladung, auch wenn die Rechnung erst im nächsten Jahr kommt. Die Vorsteuer kommt aus der Rechnung, ebenso die Kostenstelle; bis dahin steht die Aufladung unter **Ohne Kostenstelle**. **Aufheben** geht wie oben; die Aufladung aufheben oder den Beleg stornieren kannst du erst danach.
 
-Nicht möglich ist das für Belege mit einem Anlagegut, weil ihre Kosten über die Abschreibung zählen, und wenn du bilanzierst (GmbH, UG, [Einzelunternehmen mit Bilanz](einzelunternehmen-bilanz.md)).
+Nicht möglich ist das für Belege mit einem Anlagegut, auch mit Hardware bis 800 € (GWG), weil ihre Kosten nicht mit der Zahlung zählen, und wenn du bilanzierst (GmbH, UG, [Einzelunternehmen mit Bilanz](einzelunternehmen-bilanz.md)).
 
 ??? info "Rechtsgrundlage und Buchung"
 
-    Gebucht wird Verbindlichkeiten (SKR03 1600, SKR04 3300) an das Aufwandskonto der Aufladung, brutto und ohne Umsatzsteuer. Abgeflossen ist die Ausgabe mit der Aufladung (§ 11 Abs. 2 Satz 1 EStG), die Rechnung ändert daran nichts. Bei einem Anlagegut gilt § 4 Abs. 3 Satz 3 EStG.
+    Gebucht wird Verbindlichkeiten (SKR03 1600, SKR04 3300) an das Aufwandskonto der Aufladung, brutto und ohne Umsatzsteuer. Abgeflossen ist die Ausgabe mit der Aufladung (§ 11 Abs. 2 Satz 1 EStG), die Rechnung ändert daran nichts. Bei einem Anlagegut gilt § 4 Abs. 3 Satz 3 EStG, bei einem geringwertigen mit § 6 Abs. 2 Satz 1 EStG.
 
     Beispiel SKR03: Aufladung 90,00 € im Dezember, Rechnung über 30,00 € (25,21 € und 4,79 € Umsatzsteuer) im Januar. Im Dezember stehen 90,00 € auf 4920 Telefon. Im Januar kommen 25,21 € dazu und gehen 30,00 € ab, es bleiben −4,79 €. Dazu kommen 4,79 € Vorsteuer: In der EÜR des neuen Jahres ergibt das zusammen 0,00 €.
