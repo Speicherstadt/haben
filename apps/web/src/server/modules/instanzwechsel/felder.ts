@@ -264,6 +264,11 @@ export const FELDER = {
     createdBy: ANGELEGT_VON,
     createdAt: ANGELEGT,
   }),
+  contactNotes: felder(schema.contactNotes, ["contactId", "text", "source", "externalId", "createdAt", "updatedAt"], {
+    id: "Vergibt die neue Instanz",
+    createdBy: ANGELEGT_VON,
+    updatedBy: ANGELEGT_VON,
+  }),
   textBlocks: felder(schema.textBlocks, ["id", "name", "kind", "text", "contactId", "standardFuer", "letterheadProfileId", "archivedAt"], {
     createdAt: ANGELEGT,
     updatedAt: GEAENDERT,

@@ -1823,6 +1823,56 @@ export const contactPersons = pgTable(
   ],
 );
 
+/** Woher ein Altbestand stammt */
+/** `sevdesk-export`: Belege aus der Export-ZIP „Buchungsdaten & Belegbilder“ von sevDesk, ohne API-Antwort in `raw` */
+export const LEGACY_SOURCES = [
+  "lexoffice",
+  "sevdesk",
+  "buchhaltungsbutler",
+  "accountable",
+  "wiso",
+  "import",
+  "fastbill",
+  "sevdesk-export",
+  "moco",
+  "papierkram-export",
+  "papierkram",
+] as const;
+export type LegacySource = (typeof LEGACY_SOURCES)[number];
+
+/**
+ * Notizen am Kontakt (#2378): Text mit Autor und Zeit, änderbar und löschbar; jede Fassung steht im Audit-Log. Außerhalb
+ * jedes Siegels und jeder Kontaktversion, ohne Wirkung auf Belege und Steuer. Eine Notiz aus einem Umzug trägt Quelle und
+ * Kennung (je Quelle eindeutig) und die Zeit aus der Quelle. Die Steuerberatung sieht Notizen nicht (export-audit.ts).
+ */
+export const contactNotes = pgTable(
+  "contact_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    text: text("text").notNull(),
+    /** Programm, aus dem die Notiz kommt, mit ihrer Kennung dort; null = in Haben geschrieben */
+    source: text("source", { enum: LEGACY_SOURCES }),
+    externalId: text("external_id"),
+    /** Wer sie geschrieben oder übernommen hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Letzte Änderung in Haben; null = nie geändert */
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("contact_notes_contact").on(t.contactId, t.createdAt),
+    uniqueIndex("contact_notes_source_external").on(t.source, t.externalId),
+    index("contact_notes_text_trgm_idx").using("gin", sql`haben_unaccent(${t.text}) gin_trgm_ops`),
+    check("contact_notes_text", sql`length(btrim(${t.text})) > 0`),
+    check("contact_notes_origin", sql`(${t.source} is null) = (${t.externalId} is null)`),
+    check("contact_notes_updated", sql`(${t.updatedBy} is null) = (${t.updatedAt} is null)`),
+  ],
+);
+
 /**
  * Tags (#2377): flache Ordnungshilfe ohne Auswertung, je Objektart eine Zuordnungstabelle (`contact_tags`; Belege,
  * Rechnungen und Angebote folgen). Nie als Spalte am Objekt: Festgeschriebene Belege und Rechnungen sind versiegelt, und
@@ -5404,23 +5454,6 @@ export const fastbillReceipts = pgTable("fastbill_receipts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Woher ein Altbestand stammt */
-/** `sevdesk-export`: Belege aus der Export-ZIP „Buchungsdaten & Belegbilder“ von sevDesk, ohne API-Antwort in `raw` */
-export const LEGACY_SOURCES = [
-  "lexoffice",
-  "sevdesk",
-  "buchhaltungsbutler",
-  "accountable",
-  "wiso",
-  "import",
-  "fastbill",
-  "sevdesk-export",
-  "moco",
-  "papierkram-export",
-  "papierkram",
-] as const;
-export type LegacySource = (typeof LEGACY_SOURCES)[number];
-
 /**
  * Analyse und offene Posten eines Accountable-Laufs. Steht als JSON am Fortschritt, damit Status und Oberfläche sie ohne
  * erneutes Entpacken lesen; nur der Accountable-Lauf setzt sie. Felder ohne `unknown`, damit die Server Function den
@@ -5573,6 +5606,8 @@ export type LexofficeImportProgress = {
   sevdeskLists?: Partial<Record<SevdeskListEndpoint, number>>;
   /** sevDesk, FastBill: neu zugeordnete Tags an Kontakten (#2377); gesetzt, sobald der Schritt lief (sevdesk-tags.ts) */
   contactTags?: number;
+  /** sevDesk: neu übernommene Notizen an Kontakten (#2378); gesetzt, sobald der Schritt lief (sevdesk-notizen.ts) */
+  contactNotes?: number;
   /** sevDesk: Verlauf (GET /Feed) in legacy_feed_entries, neue Fassungen und schon archivierte (#2378) */
   sevdeskFeed?: { imported: number; known: number; notes: number };
   /**

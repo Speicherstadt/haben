@@ -9,7 +9,18 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
 
   const sampleResult = {
     contacts: {
-      hits: [{ id: "c1", name: "Bergblick Software GmbH", kundennummer: "10001", lieferantennummer: "", ort: "München", isCustomer: true, isSupplier: false }],
+      hits: [
+        {
+          id: "c1",
+          name: "Bergblick Software GmbH",
+          kundennummer: "10001",
+          lieferantennummer: "",
+          ort: "München",
+          isCustomer: true,
+          isSupplier: false,
+          fundstelle: null,
+        },
+      ],
       more: false,
     },
     invoices: {
@@ -231,6 +242,14 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     expect(meta.rechnungen).toBe("Bergblick Software GmbH · 05.10.2026 · Position: Wartung Objekt Nord");
     expect(meta.angebote).toBe("Bergblick Software GmbH · 05.10.2026 · Einleitung: Sanierung im Objekt Nord");
     expect(meta.belege).toBe("BLG-99 · 04.10.2026 · Notiz: für Objekt Nord");
+  });
+
+  it("nennt am Kontakt die Notiz, in der er gefunden wurde, und öffnet dann ihren Abschnitt (#2378)", () => {
+    const kontakt = (fundstelle: string | null) =>
+      buildRemoteSections({ ...sampleResult, contacts: { hits: [{ ...sampleResult.contacts.hits[0]!, fundstelle }], more: false } }, true)[0]?.items[0];
+    expect(kontakt("Notiz: Rahmenvertrag bis 2027")?.meta).toMatch(/ · Notiz: Rahmenvertrag bis 2027$/);
+    expect(kontakt("Notiz: Rahmenvertrag bis 2027")).toMatchObject({ kind: "contact", hash: "notizen" });
+    expect(kontakt(null)).not.toHaveProperty("hash");
   });
 
   it("nennt eine erhaltene Gutschrift im Treffer Gutschrift (#3744)", () => {
