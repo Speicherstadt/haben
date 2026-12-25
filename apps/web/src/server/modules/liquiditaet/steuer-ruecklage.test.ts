@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { ACTOR, dkbCsv, firma, kunde } from "./test-liquiditaet.ts";
@@ -135,6 +135,15 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: oktober, fehlen: [] });
     }, 30_000);
 
+    it("Berichtigung im Entwurf: Die schon abgegebene Voranmeldung zählt nicht noch einmal", async () => {
+      await betrieb("monatlich", false);
+      await sql`insert into vat_returns (year, month, kz83, status, source, sent_at, locked_at)
+        values (2026, 10, ${oktober - 7_600}, 'sent', 'manuell', now(), now())`;
+      expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(oktober - 7_600);
+      await umsatzsteuer.createCorrection(ACTOR, { year: 2026, month: 10 });
+      expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(oktober);
+    }, 30_000);
+
     it("zieht nur zugeordnete Einkommensteuer, Soli und Kirchensteuer des laufenden Jahres ab", async () => {
       await betrieb("vierteljaehrlich", false);
       await steuer("est", 2026, 150_000);
@@ -194,6 +203,30 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
 
       await stammdaten.saveTaxpayer(ACTOR, {});
       expect(await bericht(HEUTE)).toMatchObject({ satz: 3_250, keineVorauszahlungen: false });
+    });
+
+    it.each([
+      ["der Prozentsatz", () => stammdaten.setRuecklageSatz(ACTOR, 4_000), { keineVorauszahlungen: true, ruecklageSatz: 4_000 }],
+      ["die persönlichen Angaben", () => stammdaten.saveTaxpayer(ACTOR, {}), { ruecklageSatz: 5_000 }],
+    ])("gleichzeitig gespeichert überschreibt %s nichts", async (_, speichern, danach) => {
+      let freigeben!: () => void;
+      const halten = new Promise<void>((r) => (freigeben = r));
+      let gesperrt!: () => void;
+      const steht = new Promise<void>((r) => (gesperrt = r));
+      const andere = sql.begin(async (tx) => {
+        await tx`update company set taxpayer = '{"keineVorauszahlungen": true, "ruecklageSatz": 5000}'`;
+        gesperrt();
+        await halten;
+      });
+      await steht;
+      const eigene = speichern();
+      await vi.waitFor(async () => {
+        const [w] = await sql<{ n: number }[]>`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+        expect(w!.n).toBeGreaterThan(0);
+      });
+      freigeben();
+      await Promise.all([andere, eigene]);
+      expect((await stammdaten.loadCompany()).taxpayer).toEqual(danach);
     });
 
     it("belegt „Bisherige Vorauszahlung je Quartal“ im Antrag auf Herabsetzung mit der letzten Einkommensteuer-Zahlung vor", async () => {
@@ -261,6 +294,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       status: uebersicht.current?.status ?? null,
       voranmeldungenAb: uebersicht.voranmeldungenAb,
       berechnet: uebersicht.computedKz83,
+      angemeldet: uebersicht.angemeldet,
       gezahlt: uebersicht.vatPaid,
     });
     expect(offen).toBe(38_000);

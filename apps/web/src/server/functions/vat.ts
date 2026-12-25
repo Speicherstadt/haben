@@ -157,7 +157,7 @@ export const getOverview = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const now = new Date();
-    const { period, current, computedKz83, posten, vatPaid, voranmeldungenAb, exempt } = await ladeZahllast(today(now));
+    const { period, current, computedKz83, angemeldet, posten, vatPaid, voranmeldungenAb, exempt } = await ladeZahllast(today(now));
     const last = lastMonthOfPeriod(period);
     const [company, certificate, recent] = await Promise.all([loadCompany(), loadActiveCertificate(), recentSentReturns(3)]);
     return {
@@ -167,6 +167,7 @@ export const getOverview = createServerFn({ method: "GET" })
       /** Geldtransit ohne Gegenseite (Saldo von 1360 bzw. 1460) */
       transit: await transitBalance(),
       vatPaid,
+      vatAngemeldet: angemeldet,
       vatOpen: posten.map((p) => ({ vatReturnId: p.vatReturnId, year: p.year, month: p.month, offen: p.offen, faellig: p.faellig, berichtigt: p.berichtigt })),
       dueDate: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
       voranmeldungenAb,

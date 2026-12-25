@@ -67,6 +67,7 @@ function voranmeldungStand(data: UebersichtDaten) {
     status: data.current?.status ?? null,
     voranmeldungenAb: data.voranmeldungenAb,
     berechnet: data.computedKz83,
+    angemeldet: data.vatAngemeldet,
     gezahlt: data.vatPaid,
   });
   // Steuerkonto: reicht der Stand für die Zahllast, die das Finanzamt per Lastschrift einzieht?

@@ -35,11 +35,14 @@ export async function ladeZahllast(heute: string) {
     ersterBuchungsmonat(heute),
   ]);
   const { end } = periodRange(period);
+  const entwurf = returns.find((r) => r.status === "draft");
   return {
     period,
-    current: returns.find((r) => r.status === "draft") ?? returns[0] ?? null,
+    current: entwurf ?? returns[0] ?? null,
     /** Zahllast aus den Buchungen, solange keine Anmeldung gespeichert ist */
     computedKz83: computed.kz83,
+    /** Zahllast der zuletzt abgegebenen Voranmeldung, solange ein Entwurf sie berichtigt; sonst 0 */
+    angemeldet: (entwurf && returns.find((r) => r.id === entwurf.correctsId)?.kz83) ?? 0,
     /** Offene Zahllast und Erstattungen abgegebener Voranmeldungen (offene Posten) */
     posten: posten.filter((p) => p.offen !== 0),
     /**
@@ -79,6 +82,7 @@ export async function offeneUmsatzsteuer(heute: string): Promise<OffeneUmsatzste
     voranmeldungenAb: stand.voranmeldungenAb,
     // Befreit zeigt die Übersicht ersatzweise den Vormonat; als Rücklage wäre ein Monat aus dem Jahr herausgegriffen
     berechnet: stand.exempt ? 0 : stand.computedKz83,
+    angemeldet: stand.angemeldet,
     gezahlt: stand.vatPaid,
   });
   const bis = lastMonthOfPeriod(stand.period);

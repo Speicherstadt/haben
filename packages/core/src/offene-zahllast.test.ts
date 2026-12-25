@@ -54,6 +54,14 @@ describe("offeneZahllast", () => {
     expect(offeneZahllast({ ...LEER, posten: [{ offen: 19_000 }], berechnet: 7_600, gezahlt: 9_000 }).offen).toBe(19_000);
   });
 
+  it("eine Berichtigung im Entwurf zählt nur mit dem, was zur abgegebenen Voranmeldung dazukommt", () => {
+    const berichtigung = { ...LEER, status: "draft", berechnet: 20_900, angemeldet: 19_000 } as const;
+    // Die abgegebene ist bezahlt, danach noch offen
+    expect(offeneZahllast(berichtigung).offen).toBe(1_900);
+    expect(offeneZahllast({ ...berichtigung, posten: [{ offen: 19_000 }] }).offen).toBe(20_900);
+    expect(offeneZahllast({ ...berichtigung, berechnet: 15_000 }).offen).toBe(0);
+  });
+
   it("ein Zeitraum vor der ersten Voranmeldung aus Haben zählt nicht, offene Posten und ein Entwurf schon", () => {
     const vorher = { ...LEER, voranmeldungenAb: "2026-11", posten: [{ offen: 1_900 }], berechnet: 7_600 };
     expect(offeneZahllast(vorher)).toEqual({ abgegeben: false, vorStart: true, offen: 1_900 });
