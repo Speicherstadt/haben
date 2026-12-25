@@ -2,6 +2,7 @@ import {
   computeInvoice,
   documentDiscountProblem,
   formatEuro,
+  groupedQuoteLineNumbers,
   inMillis,
   LINE_QUANTITY_MAX,
   lineAmount,
@@ -310,6 +311,9 @@ export async function confirmationQuotePreview(id: string) {
   const doc = await confirmationQuoteDocument(db, accepted, await loadCompany());
   // Wie im Beleg, dazu die Position im Angebot und was davon schon bestätigt ist
   const ordered = orderLines(accepted.lines, choices);
+  // Nummern wie auf dem Angebot (1, 1a, 2), aus allen seinen Positionen
+  const numbers = groupedQuoteLineNumbers(accepted.lines, quote.groupedNumbering);
+  const numberOf = new Map(accepted.lines.map((line, i) => [line.position, numbers[i]!]));
   const [confirmed, otherVariant] = await Promise.all([confirmedQuantities(id), positionsWithOtherVariant(id)]);
   return {
     id,
@@ -322,6 +326,7 @@ export async function confirmationQuotePreview(id: string) {
       return {
         ...line,
         quotePosition,
+        number: numberOf.get(quotePosition)!,
         confirmed: confirmed.get(quotePosition) ?? 0,
         fixedDiscount: ordered[i]!.discountAmount !== null,
         otherVariant: otherVariant(quotePosition),

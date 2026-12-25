@@ -305,6 +305,68 @@ describe.skipIf(!testDatabaseUrl)("Teilmengen in der Auftragsbestätigung (Postg
     expect((await confirmations.confirmationQuotePreview(quote.id)).lines.map((l) => l.otherVariant)).toEqual([true]);
   });
 
+  it("sperrt, wenn sich eine ältere Bestätigung nicht eindeutig zuordnen lässt (gleichlautende Positionen)", async () => {
+    const quote = await angebot([{ ...einrichtung, heading: "Keller", kind: "optional" }, { ...einrichtung, heading: "Bad" }]);
+    const alt = await bestaetigen(quote.id);
+    const document = await dokument(alt.id);
+    const lines = document.lines.map(({ quotePosition: _, ...line }: { quotePosition?: number }) => line);
+    const [row] = await sql`insert into order_confirmations (number, number_year, number_counter, issue_date, contact_id, quote_id, document, pdf_sha256)
+      select 'AB-ALT', number_year, 999, issue_date, contact_id, quote_id, ${JSON.stringify({ ...document, lines })}::text::jsonb, pdf_sha256
+      from order_confirmations where id = ${alt.id} returning id`;
+    // Angezeigt wird sie an der festen Position, nicht an der gleichlautenden optionalen
+    expect((await confirmations.confirmationQuotePreview(quote.id)).lines.map((l) => l.confirmed)).toEqual([16_000]);
+    const neu = await bestaetigen(quote.id, { lines: [{ position: 2, quantity: 8_000 }] });
+    await rechnungen.confirmationToInvoice(actor, row!.id as string, heute);
+    await expect(rechnungen.confirmationToInvoice(actor, neu.id, heute)).rejects.toThrow("gibt es schon");
+  });
+
+  it("nennt im Formular die Nummern wie auf dem Angebot", async () => {
+    const quote = await angebot([lizenz, { ...lizenz, kind: "alternative" }, einrichtung]);
+    expect((await confirmations.confirmationQuotePreview(quote.id)).lines.map((l) => [l.quotePosition, l.number])).toEqual([
+      [1, "1"],
+      [3, "2"],
+    ]);
+  });
+
+  it("eine Rechnungskorrektur gibt das zu viel Berechnete wieder frei", async () => {
+    const quote = await angebot();
+    const erste = await bestaetigen(quote.id, {
+      lines: [
+        { position: 1, quantity: 5_000 },
+        { position: 2, quantity: 8_000 },
+      ],
+    });
+    const zweite = await bestaetigen(quote.id, { lines: [{ position: 1, quantity: 15_000 }] });
+    const fest = (id: string) => rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
+    await fest((await rechnungen.confirmationToInvoice(actor, erste.id, heute)).id);
+    const zuViel = await rechnungen.confirmationToInvoice(actor, erste.id, heute, {
+      quantities: [
+        { position: 1, quantity: 15_000 },
+        { position: 2, quantity: 1_000 },
+      ],
+    });
+    await fest(zuViel.id);
+    await expect(rechnungen.confirmationToInvoice(actor, zweite.id, heute)).rejects.toThrow("gibt es schon Rechnung");
+    const [line] = await sql`select id from invoice_lines where invoice_id = ${zuViel.id} and confirmation_position = 1`;
+    await fest((await rechnungen.createCorrection(actor, zuViel.id, heute, { kind: "auswahl", lineIds: [line!.id] } as never)).id);
+    await fest((await rechnungen.confirmationToInvoice(actor, zweite.id, heute)).id);
+  });
+
+  it("eine Alternative zählt anteilig an ihrer angebotenen Menge", async () => {
+    const quote = await angebot([
+      { ...lizenz, quantity: 10_000 },
+      { ...einrichtung, quantity: 5_000, kind: "alternative" },
+    ]);
+    const erste = await bestaetigen(quote.id, { lines: [{ position: 1, quantity: 5_000 }] });
+    await rechnungen.setQuoteDecision(actor, quote.id, "angenommen", [2]);
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    const zuViel = await bestaetigen(quote.id, { lines: [{ position: 2, quantity: 3_000 }] });
+    const passt = await bestaetigen(quote.id, { lines: [{ position: 2, quantity: 2_000 }] });
+    await rechnungen.finalizeInvoice(actor, (await rechnungen.confirmationToInvoice(actor, erste.id, heute)).id, kleinunternehmerStand);
+    await expect(rechnungen.confirmationToInvoice(actor, zuViel.id, heute)).rejects.toThrow("gibt es schon Rechnung");
+    await expect(rechnungen.confirmationToInvoice(actor, passt.id, heute)).resolves.toBeDefined();
+  });
+
   it("eine andere Variante derselben Position zählt wie die Hauptposition", async () => {
     const quote = await angebot([lizenz, { ...lizenz, description: "Softwarelizenz Plus", kind: "alternative" }]);
     const erste = await bestaetigen(quote.id);

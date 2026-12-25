@@ -64,6 +64,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     });
   });
 
+  it("nennt quotePosition auch im veröffentlichten Schema", async () => {
+    const doc = await (await call("GET", "/openapi.json")).json();
+    expect(Object.keys(doc.components.schemas.OrderConfirmationDetail.properties.lines.items.properties)).toContain("quotePosition");
+  });
+
   it.each(["1999-12-31", "2126-10-08"])("weist Belegdatum %s außerhalb des Jahresarchivs ab", async (issueDate) => {
     const external = { externalSource: "testshop", externalId: issueDate };
     expect((await call("POST", path, { ...external, issueDate, contactId, lines })).status).toBe(400);

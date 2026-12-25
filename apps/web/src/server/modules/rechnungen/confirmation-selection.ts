@@ -69,21 +69,30 @@ interface QuotedLine {
   quantity: number;
 }
 
+/** Womit eine Bestätigung von vor #3182 ihre Zeile übernahm: Bezeichnung, Einheit, Preis und die volle Menge */
+const sameContent = (a: Omit<QuotedLine, "position" | "kind">, b: Omit<QuotedLine, "position" | "kind">) =>
+  a.description === b.description && a.unit === b.unit && a.unitPrice === b.unitPrice && a.quantity === b.quantity;
+
 /**
- * Position im Angebot je Zeile einer Bestätigung. Bestätigungen von vor #3182 nennen sie nicht; sie übernahmen jede Zeile mit
- * Bezeichnung, Einheit, Preis und voller Menge aus dem Angebot, darüber werden sie zugeordnet, jede Position höchstens einmal.
+ * Position im Angebot je Zeile einer Bestätigung. Bestätigungen von vor #3182 nennen sie nicht und werden über den Inhalt
+ * zugeordnet, jede Position höchstens einmal, feste vor optionalen und alternativen. Passen mehr Positionen des Angebots als
+ * Zeilen der Bestätigung, ist die Zuordnung nur eine Anzeige (`ambiguous`).
  */
-function quotePositions(lines: ConfirmedLine[], quoted: QuotedLine[]): (number | undefined)[] {
+function quotePositions(lines: ConfirmedLine[], quoted: QuotedLine[]): { positions: (number | undefined)[]; ambiguous: boolean } {
   const used = new Set(lines.flatMap((line) => line.quotePosition ?? []));
-  return lines.map((line) => {
+  const preferred = [...quoted].sort((a, b) => Number(Boolean(a.kind)) - Number(Boolean(b.kind)));
+  const positions = lines.map((line) => {
     if (line.quotePosition !== undefined) return line.quotePosition;
-    const match = quoted.find(
-      (q) =>
-        !used.has(q.position) && q.description === line.description && q.unit === line.unit && q.unitPrice === line.unitPrice && q.quantity === line.quantity,
-    );
+    const match = preferred.find((q) => !used.has(q.position) && sameContent(q, line));
     if (match) used.add(match.position);
     return match?.position;
   });
+  const ambiguous = lines.some(
+    (line) =>
+      line.quotePosition === undefined &&
+      quoted.filter((q) => sameContent(q, line)).length > lines.filter((other) => sameContent(other, line)).length,
+  );
+  return { positions, ambiguous };
 }
 
 /** Positionen des Angebots und, je Bestätigung dazu, die bestätigten Mengen je Position */
@@ -93,12 +102,12 @@ export async function confirmedByQuote(quoteId: string, q: Db | Tx = db) {
   const quoted = await q.select().from(lines).where(eq(lines.quoteId, quoteId)).orderBy(asc(lines.position));
   const rows = await q.select({ id: table.id, document: table.document }).from(table).where(eq(table.quoteId, quoteId));
   const confirmations = rows.map(({ id, document }) => {
-    const positions = quotePositions(document.lines, quoted);
+    const { positions, ambiguous } = quotePositions(document.lines, quoted);
     const confirmed = document.lines.flatMap((line, i) =>
       positions[i] === undefined ? [] : [{ position: positions[i], documentPosition: line.position, quantity: line.quantity }],
     );
-    // Eine Zeile ohne Zuordnung könnte jede Position sein
-    return { id, lines: confirmed, unassigned: confirmed.length < document.lines.length };
+    // Eine Zeile ohne sichere Zuordnung könnte jede Position sein
+    return { id, lines: confirmed, unassigned: ambiguous || confirmed.length < document.lines.length };
   });
   return { quoted, confirmations };
 }
