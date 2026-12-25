@@ -43,6 +43,7 @@ export const revokeFristenAbo = createServerFn({ method: "POST" })
 export const reactivateFristenAbo = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
+    requireFreshLogin(context.user.signedInAt, "Das Kalender-Abo reaktivierst du");
     await reactivateCalendarToken(context.user.id);
     return { ok: true };
   });

@@ -4296,15 +4296,29 @@
     {
       "idx": 613,
       "version": "7",
-      "when": 1798210624492,
-      "tag": "0613_bank_privatkonto_dienstleister",
+      "when": 1798209542099,
+      "tag": "0613_kontakt_notizen",
       "breakpoints": true
     },
     {
       "idx": 614,
       "version": "7",
-      "when": 1798210632990,
-      "tag": "0614_bank_dienstleister_ausschliessen_trigger",
+      "when": 1798209567427,
+      "tag": "0614_kontakt_notizen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 615,
+      "version": "7",
+      "when": 1798218766071,
+      "tag": "0615_bank_privatkonto_dienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 616,
+      "version": "7",
+      "when": 1798218771104,
+      "tag": "0616_bank_dienstleister_ausschliessen_trigger",
       "breakpoints": true
     }
   ]

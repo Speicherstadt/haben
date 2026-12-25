@@ -66,6 +66,7 @@ export const reactivateMcpTokenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid() }))
   .handler(async ({ data, context }) => {
+    requireFreshLogin(context.user.signedInAt, "API-Tokens reaktivierst du");
     await reactivateMcpToken(context.user.id, data.id);
     return { ok: true };
   });

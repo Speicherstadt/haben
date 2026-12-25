@@ -24,10 +24,12 @@ const FNS = [
   "changeAccountFn",
   "createMcpTokenFn",
   "revokeMcpTokenFn",
+  "reactivateMcpTokenFn",
   "createWebhookFn",
   "setWebhookEnabledFn",
   "createFristenAbo",
   "revokeFristenAbo",
+  "reactivateFristenAbo",
   "saveArchiveTargetFn",
   "removeArchiveTarget",
   "saveMail",
@@ -175,6 +177,27 @@ describe.skipIf(!testDatabaseUrl)("Einladungen, Links, Tokens, Ziele und Inhaber
     expect(await hash()).toBe(vorher);
     expect((await alsErika("revokeFristenAbo", undefined)).error).toBeUndefined();
     expect(await hash()).toBeNull();
+  });
+
+  it.each([
+    ["API-Token", "reactivateMcpTokenFn", "mcp_tokens"],
+    ["Kalender-Abo", "reactivateFristenAbo", "company"],
+  ] as const)("%s eines anderen Inhabers: eine alte Sitzung reaktiviert es nicht, eine frische schon", async (_, fn, tabelle) => {
+    await setMcpEnabled(erika.id, true);
+    await alsErika("createMcpTokenFn", { name: "Shop", days: 30 });
+    await alsErika("createFristenAbo", undefined);
+    const [token] = await sql`select id from mcp_tokens`;
+    const spalten =
+      tabelle === "company" ? { aus: "calendar_token_disabled_at", wer: "calendar_token_responsible_id" } : { aus: "disabled_at", wer: "responsible_id" };
+    await sql`update ${sql(tabelle)} set ${sql(spalten.aus)} = now(), ${sql(spalten.wer)} = ${max.id}`;
+    const deaktiviert = async () => (await sql`select ${sql(spalten.aus)} is not null as aus from ${sql(tabelle)}`)[0]!.aus;
+    const data = fn === "reactivateMcpTokenFn" ? { id: token!.id } : undefined;
+    await angemeldetVor(6);
+    expect((await alsErika(fn, data)).error?.message).toMatch(NEU_ANMELDEN);
+    expect(await deaktiviert()).toBe(true);
+    await angemeldetVor(4);
+    expect((await alsErika(fn, data)).error).toBeUndefined();
+    expect(await deaktiviert()).toBe(false);
   });
 
   it.each([
