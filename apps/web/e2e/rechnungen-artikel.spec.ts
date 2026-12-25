@@ -1634,8 +1634,11 @@ test("Pflichtfelder: am Artikel anlegen, an jeder Position ausfüllen, ohne Anga
   await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByRole("button", { name: "Festschreiben", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Seriennummer: SN-0001")).toBeVisible();
-  await expect(page.getByText("Seriennummer: SN-0002")).toBeVisible();
+  // Die festgeschriebene Rechnung zeigt nur noch das PDF; in der E-Rechnung steht jede Nummer an ihrer Position (BT-154)
+  const adresse = await page.getByRole("link", { name: "XML herunterladen", exact: true }).getAttribute("href");
+  const xml = await (await page.request.get(adresse!)).text();
+  const nummern = [...xml.matchAll(/<ram:Description>[^<]*(Seriennummer: [^<]*)<\/ram:Description>/g)].map((treffer) => treffer[1]);
+  expect(nummern).toEqual(["Seriennummer: SN-0001", "Seriennummer: SN-0002"]);
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
