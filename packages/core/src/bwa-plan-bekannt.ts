@@ -53,20 +53,27 @@ const aehnlich = (betrag: Cents, heutiger: Cents) => Math.abs(betrag - heutiger)
 
 /**
  * Ältere Belege von vor dem Anlegen der Vorlage: derselbe Partner, dieselbe Kostenart, ein ähnlicher Betrag, in den Monaten
- * ab ihrem ersten Termin und höchstens so viele wie Termine ohne verknüpften Beleg, die ähnlichsten zuerst.
+ * ab ihrem ersten Termin und höchstens so viele wie Termine ohne verknüpften Beleg, die ähnlichsten zuerst. Ein stornierter
+ * Beleg belegt keinen Termin: Sein Ersatz ist oft von Hand angelegt. Bei einer beendeten Vorlage zählen nur Belege vor dem
+ * ersten verknüpften; was danach von Hand kommt, läuft ohne sie weiter.
  */
 function ohneVerknuepfung(frei: readonly PlanIst[], verknuepft: readonly PlanIst[], quelle: PlanQuelle, monat: (datum: string) => number): PlanIst[] {
   if (quelle.partner === null || quelle.termine.length === 0) return [];
   const ab = Math.min(...quelle.termine.map(monat));
   const vorgaenge = (posten: readonly PlanIst[]) => [...jeSchluessel(posten, (p) => p.vorgang ?? "")].flatMap(([id, teil]) => (id ? [teil] : []));
   const imVertrag = (p: PlanIst) => monat(p.datum) >= ab;
-  const offen = quelle.termine.length - vorgaenge(verknuepft.filter(imVertrag)).length;
+  const gueltige = vorgaenge(verknuepft.filter(imVertrag)).filter((teil) => summe(teil) !== 0);
+  const offen = quelle.termine.length - gueltige.length;
   if (offen <= 0) return [];
-  const zahlTermine = new Set(quelle.posten.map((p) => p.datum)).size;
-  return [...jeSchluessel(quelle.posten, (p) => p.kostenart)].flatMap(([kostenart, posten]) => {
+  const beendet = quelle.posten.length === 0;
+  const muster = beendet ? gueltige.flat() : quelle.posten;
+  const zahlTermine = beendet ? gueltige.length : new Set(quelle.posten.map((p) => p.datum)).size;
+  const ersterVerknuepfter = gueltige.flatMap((teil) => teil.map((p) => p.datum)).sort()[0] ?? "";
+  const passt = (p: PlanIst) => imVertrag(p) && (!beendet || p.datum < ersterVerknuepfter);
+  return [...jeSchluessel<PlanIst | PlanQuellePosten, PlanKostenart>(muster, (p) => p.kostenart)].flatMap(([kostenart, posten]) => {
     const heutiger = summe(posten) / zahlTermine;
     const abstand = (teil: readonly PlanIst[]) => Math.abs(summe(teil) - heutiger);
-    return vorgaenge(frei.filter((p) => p.kostenart === kostenart && p.partner?.schluessel === quelle.partner && imVertrag(p)))
+    return vorgaenge(frei.filter((p) => p.kostenart === kostenart && p.partner?.schluessel === quelle.partner && passt(p)))
       .filter((teil) => aehnlich(summe(teil), heutiger))
       .sort((a, b) => abstand(a) - abstand(b))
       .slice(0, offen)
@@ -90,16 +97,18 @@ export function trenneBekanntes(ist: readonly PlanIst[], quellen: readonly PlanQ
   const monat = (datum: string) => lage.get(datum.slice(5, 7)) ?? -1;
   const jeQuelle = jeSchluessel(ist, (i) => i.quelle ?? null);
   const ersetzt = new Set<PlanIst>();
+  const vergeben = new Set<PlanIst>();
   const beendet: BekanntesImIst["beendet"] = [];
   for (const quelle of quellen) {
     const verknuepft = jeQuelle.get(quelle.id) ?? [];
-    if (quelle.posten.length > 0) {
-      const frei = ist.filter((i) => i.quelle == null && !ersetzt.has(i));
-      for (const i of [...verknuepft, ...ohneVerknuepfung(frei, verknuepft, quelle, monat)]) ersetzt.add(i);
-    } else if (quelle.ende !== null && verknuepft.length > 0) beendet.push({ quelle, grund: quelle.ende, posten: verknuepft });
+    if (quelle.posten.length === 0 && (quelle.ende === null || verknuepft.length === 0)) continue;
+    const frei = ist.filter((i) => i.quelle == null && !vergeben.has(i));
+    const posten = [...verknuepft, ...ohneVerknuepfung(frei, verknuepft, quelle, monat)];
+    for (const i of posten) vergeben.add(i);
+    if (quelle.posten.length > 0) for (const i of posten) ersetzt.add(i);
+    else beendet.push({ quelle, grund: quelle.ende!, posten });
   }
-  const raus = new Set([...ersetzt, ...beendet.flatMap((b) => b.posten)]);
-  return { rest: ist.filter((i) => !raus.has(i)), ersetzt: [...ersetzt], beendet };
+  return { rest: ist.filter((i) => !vergeben.has(i)), ersetzt: [...ersetzt], beendet };
 }
 
 /** Die Planzeilen einer Kostenart aus den bekannten Quellen, auf den Cent */

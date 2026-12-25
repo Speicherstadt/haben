@@ -13,6 +13,7 @@ import {
   invoiceRecurrenceSchedule,
   kostenartOf,
   leistungsdatum,
+  recurrenceParts,
   vorlagenTermine,
   type Cents,
   type ExpenseCategory,
@@ -66,7 +67,12 @@ export async function bekannteQuellen(v: QuellenVorgaben, q: Db | Tx) {
     await ausAnlagen(v, q),
     await ausDarlehen(v, q),
   ];
+  const i = schema.invoices;
+  const korrekturen = await q.select({ id: i.id, original: i.correctsId }).from(i).where(isNotNull(i.correctsId));
+  const originalVon = new Map(korrekturen.map((k) => [k.id, k.original]));
   return {
+    /** Rechnung oder Beleg hinter einem Istbetrag; Storno und Korrektur gehören zu ihrer Rechnung */
+    vorgangVon: ({ rechnungId, belegId }: IstQuelle): string | null => originalVon.get(rechnungId ?? "") ?? rechnungId ?? belegId,
     quellen: [...dauerbelege.quellen, ...wiederkehrende.quellen, ...anlagen, ...darlehen.quellen],
     /** Dauerbeleg, Vorlage, Anlage oder Darlehen hinter einem Istbetrag */
     quelleVon: ({ kostenart, quelle }: Pick<IstMitQuelle, "kostenart" | "quelle">): string | null =>
@@ -84,7 +90,11 @@ function planKostenart(kontenrahmen: Kontenrahmen, konto: string): PlanKostenart
 }
 
 /** Ein Zeitraum, der alle Termine umfasst, deren Tag noch ins Jahr fallen kann: Zahlungsziel und Leistungszeitraum verschieben ihn */
-const weit = ({ von, bis }: Zeitraum): Zeitraum => ({ von: addDays(von, -500), bis: addDays(bis, 500) });
+function weit({ von, bis }: Zeitraum, recurrence: string): Zeitraum {
+  const { weeks, months } = recurrenceParts(recurrence);
+  const tage = 500 + (weeks ?? 0) * 7 + (months ?? 0) * 31;
+  return { von: addDays(von, -tage), bis: addDays(bis, tage) };
+}
 
 interface Vorlage {
   nextDate: string;
@@ -93,18 +103,31 @@ interface Vorlage {
   endDate: string | null;
   /** Legt weiter Belege bzw. Rechnungen an; sonst zählen nur die Termine vor dem nächsten */
   aktiv: boolean;
+  /** Termine, zu denen es einen Beleg bzw. eine Rechnung gibt */
+  angelegt: readonly string[];
 }
 
-/** Tage im Planjahr je Termin; `tag` macht aus dem Termin Fälligkeit oder Leistung. `alle` rechnet über das Ende hinaus */
+/**
+ * Tage im Planjahr je Termin; `tag` macht aus dem Termin Fälligkeit oder Leistung. `termine` rechnet über das Ende hinaus. Vor
+ * dem nächsten Termin gilt nur, was angelegt ist oder vor dem ersten angelegten liegt: Aus einer Pause kommt nichts nach.
+ */
 function tageImJahr(vorlage: Vorlage, ab: string, jahr: Zeitraum, tag: (termin: string) => string | null) {
-  const { endDate, aktiv, nextDate } = vorlage;
-  const alle = vorlagenTermine(vorlage, ab, weit(jahr)).flatMap((termin) => {
+  const { endDate, aktiv, nextDate, recurrence } = vorlage;
+  // Bei Monaten zählt der Monat, wie in dauerbelegPeriode
+  const periode = (termin: string) => (recurrenceParts(recurrence).weeks === null ? termin.slice(0, 7) : termin);
+  const angelegt = new Set(vorlage.angelegt.map(periode));
+  const erster = [...angelegt].sort()[0];
+  const entstanden = (termin: string) => erster === undefined || periode(termin) < erster || angelegt.has(periode(termin));
+  const alle = vorlagenTermine(vorlage, ab, weit(jahr, recurrence)).flatMap((termin) => {
     const datum = tag(termin);
     return datum && imZeitraum(jahr, datum) ? [{ termin, datum }] : [];
   });
-  const gilt = (termin: string) => (endDate === null || termin <= endDate) && (aktiv || termin < nextDate);
+  const gilt = (termin: string) => (endDate === null || termin <= endDate) && (termin < nextDate ? entstanden(termin) : aktiv);
   return { termine: alle.map((t) => t.datum), geltende: alle.filter((t) => gilt(t.termin)) };
 }
+
+/** Warum im Planjahr nichts kommt: beendet, oder aktiv und ohne Termin darin, etwa alle zwei Jahre */
+const warumNichts = (beendet: string | null, geltende: readonly unknown[]) => beendet ?? (geltende.length === 0 ? "Kein Termin im Planjahr" : null);
 
 /** Der früheste bekannte Termin einer Vorlage */
 const frueheste = (tage: readonly (string | null | undefined)[], nextDate: string) => tage.reduce<string>((min, t) => (t && t < min ? t : min), nextDate);
@@ -119,7 +142,10 @@ const jeKostenart = (betraege: readonly { kostenart: PlanKostenart | null; betra
 async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) {
   const { recurringDocuments: r, documents: d } = schema;
   const vorlagen = await q.select().from(r).orderBy(asc(r.name), asc(r.id));
-  const belege = await q.select({ id: d.id, vorlage: d.recurringDocumentId, datum: d.documentDate }).from(d).where(isNotNull(d.recurringDocumentId));
+  const belege = await q
+    .select({ id: d.id, vorlage: d.recurringDocumentId, termin: d.recurringPeriod, datum: d.documentDate })
+    .from(d)
+    .where(isNotNull(d.recurringDocumentId));
   const kleinunternehmer = await kleinunternehmerHistory(q);
   const kostenart = (kategorie: ExpenseCategory) =>
     // Sofort abgeschriebene Hardware steht in der BWA der EÜR bei den Abschreibungen (form43Zeile)
@@ -128,9 +154,10 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
       : planKostenart(company.kontenrahmen, EXPENSE_CATEGORIES[kategorie][company.kontenrahmen]);
 
   const quellen = vorlagen.map((v): Quelle => {
-    const ab = frueheste([v.startDate, ...belege.filter((b) => b.vorlage === v.id).map((b) => b.datum)], v.nextDate);
+    const eigene = belege.filter((b) => b.vorlage === v.id);
+    const ab = frueheste([v.startDate, ...eigene.map((b) => b.datum)], v.nextDate);
     const faellig = (termin: string) => (art === "euer" && v.payment === "bank" ? dauerbelegFaellig(termin, v.dueDays) : termin);
-    const { termine, geltende } = tageImJahr({ ...v, aktiv: v.status === "aktiv" }, ab, jahr, faellig);
+    const { termine, geltende } = tageImJahr({ ...v, aktiv: v.status === "aktiv", angelegt: eigene.map((b) => b.termin!) }, ab, jahr, faellig);
     const aufwand = (termin: string) => {
       const mitVorsteuer = v.taxShown || v.kleinbetrag;
       const anteil = mitVorsteuer ? abziehbarerAnteil({ kleinunternehmer: kleinunternehmer(termin), ohneVorsteuerabzug: company.ohneVorsteuerabzug }, null) : 0;
@@ -140,7 +167,7 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
     return {
       ...{ herkunft: "dauerbeleg", id: v.id, bezeichnung: v.name, termine },
       posten: geltende.flatMap(({ termin, datum }) => jeKostenart(aufwand(termin), datum)),
-      ende: beendet ? `Dauerbeleg ${v.status === "pausiert" ? "pausiert" : "beendet"}` : null,
+      ende: warumNichts(beendet ? `Dauerbeleg ${v.status === "pausiert" ? "pausiert" : "beendet"}` : null, geltende),
       kontakt: { id: v.supplierContactId, name: v.supplierName, ustIds: [v.supplierUstId] },
     };
   });
@@ -155,22 +182,21 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
   // Storno und Korrektur gehören zur Vorlage ihrer Rechnung
   const vorlage = sql<string | null>`coalesce(${i.recurringId}, ${original.recurringId})`;
   const rechnungen = await q
-    .select({ id: i.id, vorlage, datum: i.issueDate })
+    .select({ id: i.id, vorlage, termin: i.recurringDate })
     .from(i)
     .leftJoin(original, eq(original.id, i.correctsId))
     .where(isNotNull(vorlage));
 
   const quellen = vorlagen.map(({ v, kunde }): Quelle => {
-    const ab = frueheste(
-      rechnungen.filter((x) => x.vorlage === v.id).map((x) => x.datum),
-      v.nextDate,
-    );
+    // Ein Storno hat keinen eigenen Termin
+    const angelegt = rechnungen.flatMap((x) => (x.vorlage === v.id && x.termin ? [x.termin] : []));
+    const ab = frueheste(angelegt, v.nextDate);
     const tag = (termin: string) => {
       if (art === "euer") return invoiceRecurrenceDueDate(termin, v.paymentTermDays, company.bundesland);
       const leistung = invoiceRecurrenceSchedule(termin, v.recurrence, v.servicePeriod, v.anchorDay)?.period;
       return leistungsdatum({ belegdatum: termin, leistungVon: leistung?.from, leistungBis: leistung?.to });
     };
-    const { termine, geltende } = tageImJahr({ ...v, aktiv: v.active }, ab, jahr, tag);
+    const { termine, geltende } = tageImJahr({ ...v, aktiv: v.active, angelegt }, ab, jahr, tag);
     // Nur die Erfolgskonten zählen, deshalb ist die Versteuerung gleich
     const erloese = invoicePosting(computeInvoiceTotals(v.lines, v.priceMode), company.kontenrahmen, "soll", v.taxTreatment).map((zeile) => ({
       kostenart: planKostenart(company.kontenrahmen, zeile.account),
@@ -179,7 +205,7 @@ async function ausVorlagen({ jahr, art, company }: QuellenVorgaben, q: Db | Tx) 
     return {
       ...{ herkunft: "wiederkehrend", id: v.id, bezeichnung: v.name, termine },
       posten: geltende.flatMap(({ datum }) => jeKostenart(erloese, datum)),
-      ende: !v.active || (v.endDate !== null && v.endDate < jahr.von) ? "Wiederkehrende Rechnung beendet oder pausiert" : null,
+      ende: warumNichts(!v.active || (v.endDate !== null && v.endDate < jahr.von) ? "Wiederkehrende Rechnung beendet oder pausiert" : null, geltende),
       kontakt: { id: v.contactId, name: kunde },
     };
   });

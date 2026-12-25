@@ -1,4 +1,4 @@
-import type { PlanZeile } from "@haben/core";
+import { bwaZeitraum, form01KostenartZeile, WIRTSCHAFTSJAHR_KALENDERJAHR, type PlanZeile } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -309,5 +309,189 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     const zeile = (await vorschlag()).find((z) => z.herkunft === "dauerbeleg")!;
     // Juli 2026 bis Juni 2027: Januar ist der siebte Monat
     expect(zeile.betraege).toEqual([0, 0, 0, 0, 0, 0, 82_050, 0, 0, 82_050, 0, 0]);
+  });
+
+  const zaehlt = (zeilen: readonly PlanZeile[], art: string) => zeilen.filter((z) => z.kostenart === art && !z.ausgenommen);
+
+  it("stornierte und von Hand ersetzte Rechnung einer Vorlage zählt nicht doppelt", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    const v = await wartung({ nextDate: "2026-01-10", recurrence: "P1M" });
+    uhr.heute = "2026-12-28";
+    await recurring.runDueRecurring(uhr.heute, kleinunternehmerStand);
+    for (const { id } of await sql`select id from invoices where status = 'draft' order by issue_date`)
+      await rechnungen.finalizeInvoice(actor, id as string, kleinunternehmerStand);
+    const [letzte] = await sql`select id from invoices where issue_date = '2026-12-10'`;
+    await rechnungen.cancelInvoice(actor, letzte!.id as string, "2026-12-28");
+    const [c] = await sql`select contact_id from recurring_invoices where id = ${v.id}`;
+    const neu = await rechnungen.createDraft(actor, {
+      ...{ contactId: c!.contact_id as string, issueDate: "2026-12-28", serviceFrom: null, serviceTo: null, paymentTermDays: 14, format: "zugferd", note: "" },
+      lines: [{ description: "Wartung", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }],
+    });
+    await rechnungen.finalizeInvoice(actor, neu.id, kleinunternehmerStand);
+    uhr.heute = "2027-01-05";
+    expect(kurz(zaehlt(await vorschlag(), "erloese"))).toEqual(["erloese wiederkehrend Wartung 600000"]);
+  });
+
+  it("pausiert und fortgesetzt: Monate der Pause im laufenden Jahr kosten nichts", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox");
+    const { id } = await vertrag({ nextDate: "2027-01-03" });
+    uhr.heute = "2027-02-20";
+    await laufUndBuchen();
+    await dauer.setDauerbelegStatus(actor, id, "pausieren", "2027-02-20");
+    uhr.heute = "2027-07-20";
+    await dauer.setDauerbelegStatus(actor, id, "fortsetzen", "2027-07-20");
+    const zeile = (await vorschlag()).find((z) => z.herkunft === "dauerbeleg")!;
+    expect(zeile.betraege).toEqual([82_050, 82_050, 0, 0, 0, 0, 0, 82_050, 82_050, 82_050, 82_050, 82_050]);
+  });
+
+  it("Vorlage alle zwei Jahre ohne Termin im Planjahr: der Betrag des Vorjahres zählt nicht", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    const { id: alt } = await wartung({ nextDate: "2026-03-10", recurrence: "P2Y" });
+    await wartung({
+      name: "Betreuung",
+      nextDate: "2026-01-10",
+      recurrence: "P1M",
+      lines: [{ description: "B", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900 }] as never,
+    });
+    await recurring.runDueRecurring("2027-01-20", kleinunternehmerStand);
+    for (const { id } of await sql`select id from invoices where status = 'draft' order by issue_date`)
+      await rechnungen.finalizeInvoice(actor, id as string, kleinunternehmerStand);
+    expect((await sql`select next_date::text as d from recurring_invoices where id = ${alt}`)[0]!.d).toBe("2028-03-10");
+    expect(kurz(zaehlt(await vorschlag(), "erloese"))).toEqual(["erloese wiederkehrend Betreuung 600000"]);
+  });
+
+  it("Bilanz, zwei Jahre im Voraus: die Rechnung zählt am Ende der Leistung wie gebucht", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await beleg("2026-01-05", 1_000, "Lagerbox");
+    await wartung({ nextDate: "2025-04-10", recurrence: "P2Y", servicePeriod: "laufend" });
+    await recurring.runDueRecurring("2026-12-01", kleinunternehmerStand);
+    for (const { id } of await sql`select id from invoices where status = 'draft'`)
+      await rechnungen.finalizeInvoice(actor, id as string, kleinunternehmerStand);
+    expect((await vorschlag()).find((z) => z.herkunft === "wiederkehrend")?.betraege.flatMap((b, i) => (b ? [i + 1] : []))).toEqual([3]);
+  });
+
+  it("stornierter und von Hand ersetzter Beleg eines Dauerbelegs zählt nicht doppelt", async () => {
+    await reset();
+    await vertrag({ nextDate: "2026-01-03" });
+    uhr.heute = "2026-12-20";
+    await laufUndBuchen();
+    const [d] = await sql`select id from documents where document_date = '2026-12-03'`;
+    const { cancelDocument } = await import("../belege/cancellation.ts");
+    await cancelDocument(actor, d!.id as string, { reason: "falsche Datei", allocationIds: [] } as never, "2026-12-20");
+    await beleg("2026-12-03", 82_050, "Hafen Immobilien");
+    uhr.heute = "2027-01-02";
+    expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum dauerbeleg Büromiete 984600"]);
+  });
+
+  it("beendet, mit älteren Belegen von vor der Vorlage: der Vertrag zählt nicht weiter", async () => {
+    await reset();
+    for (const monat of MONATE.slice(0, 9)) await beleg(`2026-${monat}-03`, 82_050, "Hafen Immobilien");
+    await vertrag({ endDate: "2026-12-31" });
+    await laufUndBuchen();
+    expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual([]);
+  }, 60_000);
+
+  it("laufendes Jahr: schon angelegte Belege der Vorlage zählen mit ihren Terminen", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    uhr.heute = "2027-04-20";
+    await vertrag({ nextDate: "2027-02-03" });
+    await laufUndBuchen();
+    await sql`update recurring_documents set start_date = null`;
+    expect(kurz((await vorschlag()).filter((z) => z.herkunft === "dauerbeleg"))).toEqual([`raum dauerbeleg Büromiete ${11 * 82_050}`]);
+  }, 60_000);
+
+  it("laufendes Jahr: Termine seit Vertragsbeginn zählen auch vor dem ersten angelegten Beleg und ganz ohne Beleg", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    uhr.heute = "2027-04-20";
+    await vertrag({ nextDate: "2027-03-03" });
+    const { id } = await vertrag({ name: "Lager", nextDate: "2027-05-03" });
+    await laufUndBuchen();
+    await sql`update recurring_documents set start_date = '2027-01-03'`;
+    expect((await sql`select count(*)::int as n from documents where recurring_document_id = ${id}`)[0]!.n).toBe(0);
+    const zeilen = (await vorschlag()).filter((z) => z.herkunft === "dauerbeleg");
+    expect(kurz(zeilen)).toEqual([`raum dauerbeleg Büromiete ${12 * 82_050}`, `raum dauerbeleg Lager ${12 * 82_050}`]);
+  }, 60_000);
+
+  it("laufendes Jahr: schon gestellte Rechnungen der Vorlage zählen mit", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    uhr.heute = "2027-07-20";
+    await wartung({ nextDate: "2027-02-10" });
+    await rechnungslauf();
+    expect(kurz((await vorschlag()).filter((z) => z.herkunft === "wiederkehrend"))).toEqual(["erloese wiederkehrend Wartung 200000"]);
+  }, 60_000);
+
+  it("Kleinbetragsrechnung: die Vorsteuer ist kein Aufwand", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await vertrag({
+      nextDate: "2027-05-03",
+      recurrence: "P1Y",
+      taxShown: false,
+      kleinbetrag: true,
+      amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900, category: "miete" }],
+    });
+    expect(kurz((await vorschlag()).filter((z) => z.herkunft === "dauerbeleg"))).toEqual(["raum dauerbeleg Büromiete 10000"]);
+  }, 60_000);
+
+  it("ohne Vorsteuerabzug zählt der Dauerbeleg brutto", async () => {
+    await reset();
+    await sql`update company set ohne_vorsteuerabzug = true`;
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await vertrag({ nextDate: "2027-05-03", recurrence: "P1Y" });
+    expect(kurz((await vorschlag()).filter((z) => z.herkunft === "dauerbeleg"))).toEqual(["raum dauerbeleg Büromiete 97640"]);
+  }, 60_000);
+
+  it("Vorlage mit Bruttopreisen: der Erlös ist netto", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await wartung({
+      nextDate: "2027-02-10",
+      recurrence: "P1Y",
+      priceMode: "brutto",
+      lines: [{ description: "W", quantity: 1000, unit: "Psch.", unitPrice: 119_00, taxRate: 1900 }] as never,
+    });
+    expect(kurz((await vorschlag()).filter((z) => z.herkunft === "wiederkehrend"))).toEqual(["erloese wiederkehrend Wartung 10000"]);
+  }, 60_000);
+
+  it("nicht steuerbarer Schadenersatz plant in der Zeile, in der die BWA ihn zeigt", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await wartung({
+      nextDate: "2027-02-10",
+      recurrence: "P1Y",
+      taxTreatment: "nicht_steuerbar",
+      exemptionReason: "Schadenersatz",
+      lines: [{ description: "W", quantity: 1000, unit: "Psch.", unitPrice: 50_000, taxRate: 0 }] as never,
+    });
+    const plan = (await vorschlag()).filter((z) => z.herkunft === "wiederkehrend").map((z) => z.kostenart);
+    uhr.heute = "2027-02-28";
+    await recurring.runDueRecurring(uhr.heute, kleinunternehmerStand);
+    for (const { id } of await sql`select id from invoices where status = 'draft'`)
+      await rechnungen.finalizeInvoice(actor, id as string, kleinunternehmerStand);
+    const { zeilen } = await auswertungen.bwaBericht(bwaZeitraum("monat", 2027, 2, WIRTSCHAFTSJAHR_KALENDERJAHR), "keiner");
+    expect(plan.map((k) => form01KostenartZeile(k))).toEqual(zeilen.filter((z) => z.art === "zeile" && z.betrag !== 0).map((z) => z.key));
+  }, 60_000);
+
+  it("Ende mitten im Planjahr: danach kommt nichts mehr", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await vertrag({ nextDate: "2027-02-03", endDate: "2027-05-31" });
+    await wartung({ nextDate: "2027-02-10", endDate: "2027-06-30" });
+    expect(kurz((await vorschlag()).filter((z) => z.herkunft !== "vorjahr"))).toEqual([
+      "erloese wiederkehrend Wartung 100000",
+      `raum dauerbeleg Büromiete ${4 * 82_050}`,
+    ]);
+  }, 60_000);
+
+  it("Vorlage mit Ende vor dem Planjahr, aber noch aktiv: beendet, nicht nur ohne Termin", async () => {
+    await reset({ rechtsform: "gmbh", versteuerung: "soll" });
+    await wartung({ endDate: "2026-12-31" });
+    await rechnungslauf();
+    await sql`update recurring_invoices set active = true, next_date = '2027-03-10'`;
+    expect(kurz(await vorschlag())).toEqual(["erloese wiederkehrend Wartung Wiederkehrende Rechnung beendet oder pausiert 200000"]);
   });
 });

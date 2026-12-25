@@ -114,6 +114,54 @@ describe("Bekannte Beträge im Plan", () => {
     expect(kurz([], [beendet])).toEqual([]);
   });
 
+  it("ein stornierter und von Hand ersetzter Beleg zählt nicht doppelt", () => {
+    const ok = jedenMonat(82_050, "Hafen", { quelle: "miete" });
+    const falsch = ist("raum", "2026-12-03", 82_050, "Hafen", { quelle: "miete", vorgang: "falsch" });
+    const posten = [...ok.slice(0, 11), falsch, { ...falsch, betrag: -82_050 }, ist("raum", "2026-12-05", 82_050, "Hafen")];
+    expect(kurz(posten, [miete()])).toEqual([["dauerbeleg", "Büromiete", null, 984_600]]);
+  });
+  it("ohne Storno wird derselbe ersetzte Beleg erkannt (Gegenstück)", () => {
+    const ok = jedenMonat(82_050, "Hafen", { quelle: "miete" });
+    expect(kurz([...ok.slice(0, 11), ist("raum", "2026-12-05", 82_050, "Hafen")], [miete()])).toEqual([["dauerbeleg", "Büromiete", null, 984_600]]);
+  });
+  it("beendete Quelle: ältere Belege desselben Vertrags zählen auch nicht", () => {
+    const beendet = miete({ posten: [], ende: "Dauerbeleg beendet" });
+    const posten = [...jedenMonat(82_050, "Hafen", {}, MONATE.slice(0, 9)), ...jedenMonat(82_050, "Hafen", { quelle: "miete" }, MONATE.slice(9))];
+    expect(kurz(posten, [beendet]).filter((z) => z[2] === null)).toEqual([]);
+  });
+
+  it("zwei gleiche Vorlagen desselben Partners ersetzen je eigene Belege", () => {
+    const zwei = [...jedenMonat(82_050, "Hafen"), ...jedenMonat(82_050, "Hafen")];
+    expect(kurz(zwei, [miete(), miete({ id: "miete2", bezeichnung: "Lager" })])).toEqual([
+      ["dauerbeleg", "Büromiete", null, 984_600],
+      ["dauerbeleg", "Lager", null, 984_600],
+    ]);
+  });
+
+  it("beendete Quelle: Was nach dem ersten verknüpften Beleg von Hand kommt, läuft weiter", () => {
+    const posten = [...jedenMonat(82_050, "Hafen", { quelle: "miete" }, MONATE.slice(0, 6)), ...jedenMonat(82_050, "Hafen", {}, MONATE.slice(6))];
+    expect(kurz(posten, [miete({ posten: [], ende: "Dauerbeleg beendet" })]).filter((z) => z[2] === null)).toEqual([["vorjahr", "", null, 492_300]]);
+  });
+
+  it("Verknüpfte Belege aus Monaten vor dem ersten Termin belegen keinen Termin des Vertrags", () => {
+    const halb = MONATE.slice(6);
+    const posten = [...jedenMonat(82_050, "Hafen", { quelle: "miete" }, MONATE.slice(0, 6)), ...jedenMonat(82_050, "Hafen", {}, halb)];
+    expect(kurz(posten, [miete({}, halb)])).toEqual([["dauerbeleg", "Büromiete", null, 492_300]]);
+  });
+
+  it("Rumpfjahr: Belege aus Monaten, die es nicht hat, nehmen keinen Termin weg", () => {
+    const jahr = { von: "2027-07-01", bis: "2027-12-31" };
+    expect(kurz(jedenMonat(82_050, "Hafen"), [miete({}, MONATE.slice(6))], { jahr })).toEqual([["dauerbeleg", "Büromiete", null, 492_300]]);
+  });
+
+  it("Was einmalig ist, misst sich auch am Beendeten", () => {
+    const posten = [...jedenMonat(82_050, "Hafen", { quelle: "miete" }), ist("raum", "2026-05-04", 200_000, "Umzug")];
+    expect(kurz(posten, [miete({ posten: [], ende: "Dauerbeleg beendet" })])).toEqual([
+      ["vorjahr", "", null, 200_000],
+      ["dauerbeleg", "Büromiete", "Dauerbeleg beendet", 984_600],
+    ]);
+  });
+
   it("Quelle ohne Planbetrag und ohne Ende: Es bleibt beim Vorjahr", () => {
     expect(kurz(jedenMonat(80_000, "Hafen", { quelle: "miete" }), [miete({ posten: [] })])).toEqual([["vorjahr", "", null, 960_000]]);
   });

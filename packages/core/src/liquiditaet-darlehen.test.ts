@@ -317,6 +317,7 @@ describe("Darlehenszinsen im Planjahr (#1611)", () => {
   it("endet mit der Tilgung; vor dem Jahr getilgt oder ohne Bestand kommt nichts mehr", () => {
     const raten = [...rate("2026-10-30", 500_00, 80_00), ...rate("2026-11-30", 500_00, 80_00)];
     expect(zinsen(darlehen(raten, 1_500_00), "2026-12-01").posten.map((z) => z.datum)).toEqual(["2027-02-01", "2027-03-01"]);
+    expect(zinsen(darlehen(raten, 1_500_00), "2026-12-01").getilgt).toBe(false);
     expect(zinsen(darlehen(raten, 400_00), "2026-12-01")).toEqual({ posten: [], getilgt: true });
     expect(zinsen(darlehen(raten, 0))).toEqual({ posten: [], getilgt: true });
     // Im Jahr getilgt: Was gezahlt ist, bleibt

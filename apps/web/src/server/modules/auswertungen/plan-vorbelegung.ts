@@ -75,7 +75,7 @@ export async function planVorschlagen(
       ...i,
       partner: partner(quelle),
       quelle: bekannt.quelleVon({ ...i, quelle }),
-      vorgang: quelle.rechnungId ?? quelle.belegId,
+      vorgang: bekannt.vorgangVon(quelle),
     }),
   );
   const quellen = bekannt.quellen.map((v) => ({ ...v, partner: schluesselDer(v.id) }));
