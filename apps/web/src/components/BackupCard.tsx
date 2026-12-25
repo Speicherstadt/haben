@@ -48,7 +48,8 @@ export function BackupCard({ status }: { status: Status }) {
       <h2 id="backup-heading">Backup</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Der Backup-Container sichert Datenbank und Belege täglich mit restic und spielt einmal pro Woche das letzte Backup probeweise in eine Wegwerf-Datenbank
-        ein: Hash-Kette und Siegel werden geprüft, einige Belege mit ihrer Prüfsumme verglichen. Hier steht das Ergebnis.
+        ein: Hash-Kette und Siegel werden geprüft, die Prüfwerte älterer Backups mit der laufenden Datenbank und einige Belege mit ihrer Prüfsumme verglichen.
+        Hier steht das Ergebnis.
       </p>
       {state === "keins" && (
         <div className="banner banner-info">

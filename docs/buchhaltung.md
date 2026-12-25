@@ -71,7 +71,9 @@ Unter **Kontenkollisionen** nennt die Prüfung außerdem eigene Konten, deren Nu
 - Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat, die Prüfung einen Befund meldet oder es verwaiste Dateien gibt. Mit eigenem Zugang kannst du die Mail unter Einstellungen › E-Mail abschalten. Beim [Systemversand](einrichtung-email.md#versand-über-den-betreiber) ist sie fest eingeschaltet. Die Mail nennt die Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Sie meldet auch, wenn die Prüfung scheitert.
 - Im Jahresarchiv steht der Prüfwert in `protokoll/pruefwert.txt`.
 
-Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht. Stärker sind schreibgeschützte Backups (z. B. Object Lock).
+Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht.
+
+Denselben Vergleich macht der wöchentliche [Test-Restore](installation-backup.md#test-restore) von selbst, mit dem Prüfwert in jedem älteren Backup. Er ist so verlässlich wie das Ziel des Backups: Wer dort alte Stände überschreiben kann, kann auch ihren Prüfwert ändern. Wie du es schützt, steht unter [Ziel gegen Löschen schützen](installation-backup.md#ziel-gegen-löschen-schützen).
 
 **Nicht abgedeckt** sind stille Änderungen an Daten, die sich ändern lassen und kein Siegel haben, etwa Kontakte und Einstellungen, und an Angaben, die nach dem Festschreiben änderbar bleiben (Bezeichnung einer Anlage, Antwort auf ein Angebot). Jede Änderung über Haben steht im Änderungsprotokoll, eine Änderung an Haben vorbei findet die Prüfung dort nicht.
 

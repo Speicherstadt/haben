@@ -4,6 +4,13 @@
 # Zum Wiederherstellen braucht es außerdem denselben HABEN_ENCRYPTION_KEY (Zertifikat, Zugangsdaten im Dump).
 set -euo pipefail
 dump="$1/haben.sql.gz"
+# Prüfwert (#858): Kopf der Hash-Kette, in der Form von Mail und Jahresarchiv. Der Test-Restore vergleicht ihn noch nach
+# Jahren mit der laufenden Datenbank (aeltere-staende). Vor dem Dump gelesen: So steht der Eintrag auch im Dump, und der
+# Vergleich passt noch, wenn dieser Stand einmal eingespielt wird. Eine App von vor der Kette hat keinen
+if [ "$(psql -X -At -c "SELECT to_regclass('public.audit_chain') IS NOT NULL")" = t ]; then
+  read -r seq hash <<< "$(psql -X -At -F ' ' -v ON_ERROR_STOP=1 -c "SELECT seq, encode(hash, 'hex') FROM audit_chain")"
+  [ -z "${hash:-}" ] || echo "Nr. $seq · $hash" > "$1/pruefwert.txt"
+fi
 # pg_dump in der Major-Version des Servers, sonst das neueste: Ein neueres pg_dump schreibt Befehle, die
 # eine ältere Datenbank beim Einspielen nicht kennt (etwa SET transaction_timeout ab 17)
 server="$(psql -X -At -d postgres -c "SELECT current_setting('server_version_num')::int / 10000")"

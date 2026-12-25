@@ -249,7 +249,17 @@ Am Beispiel Docker Compose; die Befehle laufen als der Benutzer, der `docker com
 4. **In `.env`:** `RESTIC_REPOSITORY=sftp:<benutzer>@<host>:/pfad/zum/backup`. Heißt der Schlüssel nicht `id_ed25519` oder `id_rsa`, eine `~/.ssh/config` mit `Host <host>` und `IdentityFile ~/.ssh/<name>` anlegen.
 5. **Übernehmen und testen:** `docker compose up -d`, damit der Container mit Einhängung und neuer Variable startet, dann einmal `docker compose exec backup backup.sh`. Beim ersten Lauf legt es das Repository an.
 
-Unterstützt das Ziel schreibgeschützte Stände (etwa Object Lock bei S3), schützt das Backup auch gegen jemanden, der den Server übernommen hat.
+#### Ziel gegen Löschen schützen
+
+Wer den Server übernommen hat, kommt mit dessen Zugangsdaten auch an das Backup. Er kann ältere Stände löschen oder durch gefälschte ersetzen, und der [Test-Restore](#test-restore) vergleicht dann mit falschen Werten. Dagegen hilft ein Ziel, das alte Daten unabhängig vom Server behält:
+
+- **S3 mit Versionen:** Schalte im Bucket die Versionierung ein und gib dem Server einen Zugangsschlüssel, der Versionen nicht endgültig löschen und den Bucket nicht umstellen darf. Löschen setzt dann nur eine Markierung, die Daten bleiben als ältere Version erhalten.
+- **S3 mit Object Lock:** [Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) sperrt jede Version zusätzlich für eine Frist ab dem Hochladen. restic lädt vorhandene Daten nicht neu hoch. Für ältere Stände ist die Frist also irgendwann vorbei, dann schützt nur noch das fehlende Recht zum Löschen.
+- **NAS oder eigener Server:** Lass das Zielsystem selbst Snapshots seines Dateisystems anlegen (etwa mit ZFS oder Btrfs), die der Zugang des Backups nicht löschen darf.
+
+Das Aufräumen nach der Aufbewahrung macht weiter das tägliche Backup. Wie lange Gelöschtes am Ziel wiederherstellbar bleibt, legst du dort fest, bei S3 mit einer Lebenszyklus-Regel für ältere Versionen. Nimm eine Frist, in der dir ein Einbruch sicher auffällt, zum Beispiel 90 Tage.
+
+Ein rest-server mit `--append-only` geht nicht als direktes Ziel. Er verbietet das Löschen, und sobald ein Stand nach der Aufbewahrung wegfallen soll, gilt jedes Backup als fehlgeschlagen. Für eine zweite Kopie eignet er sich: Ein anderer Rechner überträgt die Stände mit `restic copy`. Aufräumen solltest du dort nur von einem [getrennten, gut gesicherten Rechner](https://restic.readthedocs.io/en/stable/060_forget.html#security-considerations-in-append-only-mode) aus.
 
 ### Test-Restore
 
@@ -258,11 +268,29 @@ Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) macht der Backup
 - Er liest einen Teil der Daten im Repository (`restic check`, `RESTORE_CHECK_SUBSET`, Standard `5%`).
 - Er spielt das neue Backup in eine Wegwerf-Datenbank ein und prüft darin Hash-Kette und Siegel wie **Kette prüfen**.
 - Er vergleicht darin den letzten Eintrag mit der laufenden Datenbank.
+- Er vergleicht den [Prüfwert](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) jedes älteren Stands mit der laufenden Datenbank. Dafür liegt in jedem Stand die Datei `pruefwert.txt` mit Nummer und Hash des letzten Eintrags; eingespielt wird der ältere Stand nicht. Das Ergebnis nennt, mit wie vielen Ständen seit wann er verglichen hat. Stände von vor der Einführung der Datei zählt es als „ohne Prüfwert“.
 - Er prüft zufällige Dateien gegen ihre Prüfsumme (`RESTORE_CHECK_FILES`, Standard 20). Verschlüsselte Belege entschlüsselt er dafür mit demselben `STORAGE_ENCRYPTION_KEY` wie die App ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)); eine Datei, die die App so nicht öffnen würde, lässt ihn scheitern.
 
 `RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch. Das Ergebnis steht in der App.
 
 Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der Datenbank. Von Hand: `docker compose exec backup restore-check.sh` bzw. mit den Quadlets `podman run` wie unten unter Wiederherstellen, mit `restore-check.sh` statt `restore.sh latest`, `/belege` nur lesend und bei verschlüsselten Belegen `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY`.
+
+#### Wenn der Vergleich abweicht
+
+„Die laufende Hash-Kette passt nicht zu … älteren Ständen“ heißt: Das Änderungsprotokoll ist nicht mehr dasselbe wie damals. Dafür gibt es zwei Gründe.
+
+- **Du hast einen älteren Stand eingespielt,** etwa um ein Update zurückzunehmen. Die Stände, die zwischen ihm und dem Einspielen entstanden sind, enthalten Einträge, die es nicht mehr gibt. Gib ihnen einen anderen Tag, dann zählen sie beim Vergleich nicht mehr mit.
+- **Du hast nichts eingespielt.** Dann wurden Einträge geändert oder gelöscht. Lass alle Stände, wie sie sind, sie sind der Nachweis. Geh weiter vor wie unter [Wenn die Prüfung etwas findet](buchhaltung.md#wenn-die-prüfung-etwas-findet).
+
+So bekommen die verworfenen Stände einen anderen Tag, mit den Kennungen aus der Liste:
+
+```sh
+docker compose exec backup restic snapshots --tag haben
+docker compose exec backup restic tag --set haben-verworfen <kennung> <kennung>
+docker compose exec backup restore-check.sh
+```
+
+Mit den Quadlets nimmst du `podman run` wie unten unter Wiederherstellen und schreibst den Befehl ab `restic` statt `restore.sh latest`. Notiere, wann und warum du eingespielt hast. Das tägliche Aufräumen lässt Stände mit anderem Tag liegen. Brauchst du sie nicht mehr, löschst du sie mit `restic forget --prune <kennung>`.
 
 ### Wiederherstellen
 
@@ -293,7 +321,7 @@ Liegt das Repository per SFTP auf einem anderen System, gehört `-v ~/.ssh:/root
 
 Stammt der Stand aus der Zeit vor einem Wechsel von `STORAGE_ENCRYPTION_KEY`, liegen seine Belege unter dem damaligen Schlüssel. Trag ihn vor dem Einspielen ein, in der `.env` bzw. im Secret `haben-storage-key` wie beim Wechseln unter [Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln). `docker compose up -d` gibt App und Backup den geänderten Schlüssel, `start` würde die alten Container mit dem alten starten. Zum heutigen Schlüssel kommst du danach wie bei einem Wechsel.
 
-Danach meldest du dich an und prüfst Stichproben, etwa die letzte Rechnung, den letzten Beleg und die Bankumsätze.
+Danach meldest du dich an und prüfst Stichproben, etwa die letzte Rechnung, den letzten Beleg und die Bankumsätze. War es nicht der neueste Stand, gibst du den jüngeren einen [anderen Tag](#wenn-der-vergleich-abweicht), sonst schlägt der nächste Test-Restore fehl.
 
 Auf einem frischen System:
 
