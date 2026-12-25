@@ -54,13 +54,14 @@ describe.skipIf(!testDatabaseUrl)("Firmen je Sitzung im SSO-Modus (Postgres)", (
 
   beforeAll(async () => {
     provider = await startTestProvider();
-    Object.assign(process.env, ssoTestEnv(provider.issuer), { HABEN_FIRMEN });
+    Object.assign(process.env, ssoTestEnv(provider.issuer), { HABEN_FIRMEN, OIDC_GROUP_VERTRIEB: "haben-vertrieb" });
     database = await setupTestDb();
     ({ handleAuth } = await import("./auth.ts"));
     ({ sessionUser } = await import("./rollen.ts"));
   }, 60_000);
   afterAll(async () => {
     delete process.env.HABEN_FIRMEN;
+    delete process.env.OIDC_GROUP_VERTRIEB;
     await provider?.close();
     await database?.end();
     const { closeDatabase } = await import("./db/index.ts");
@@ -110,10 +111,11 @@ describe.skipIf(!testDatabaseUrl)("Firmen je Sitzung im SSO-Modus (Postgres)", (
     expect(await sichtbar(cookie)).toEqual([LAGER]);
   });
 
-  it("merkt sich für die Steuerberatung keine Firma, auch wenn sie in einer Inhaber-Gruppe ist", async () => {
-    const cookie = await anmelden("kanzlei", ["haben-steuerberatung", "sued-inhaber"]);
-    const [zeile] = await database`select sso_role, sso_companies from session s join "user" u on u.id = s.user_id where u.email = 'kanzlei@example.de'`;
-    expect(zeile).toEqual({ sso_role: "steuerberatung", sso_companies: null });
+  it.each(["steuerberatung", "vertrieb"])("merkt sich für die Rolle %s keine Firma, auch wenn die Person in einer Inhaber-Gruppe ist", async (rolle) => {
+    const cookie = await anmelden(`ohne-${rolle}`, [`haben-${rolle}`, "sued-inhaber"]);
+    const [zeile] =
+      await database`select sso_role, sso_companies from session s join "user" u on u.id = s.user_id where u.email = ${`ohne-${rolle}@example.de`}`;
+    expect(zeile).toEqual({ sso_role: rolle, sso_companies: null });
     expect(await sichtbar(cookie)).toEqual([]);
   });
 

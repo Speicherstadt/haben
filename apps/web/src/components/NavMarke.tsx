@@ -1,5 +1,5 @@
 import { Link, useRouteContext } from "@tanstack/react-router";
-import { STEUERBERATUNG_START } from "../lib/rollen.ts";
+import { startseite } from "../lib/rollen.ts";
 import { useVollerName } from "../lib/use-voller-name.ts";
 import { FirmaDropdown } from "./FirmaWechsler.tsx";
 import { NavSchriftzug, NavZeichen } from "./Schriftzug.tsx";
@@ -23,7 +23,7 @@ function Marke() {
   const { firma, zeichen, user } = useRouteContext({ from: "/_app" });
   const { nameRef, voll, anker } = useVollerName();
   return (
-    <Link to={user.role === "inhaber" ? "/" : STEUERBERATUNG_START} className="brand nav-tip-anker" {...anker}>
+    <Link to={startseite(user.role)} className="brand nav-tip-anker" {...anker}>
       <NavZeichen firma={zeichen} />
       <NavSchriftzug>
         {/* Mehrere Firmen (#504): Der Name unter der Marke zeigt, in welcher Instanz man gerade arbeitet. Ist er länger

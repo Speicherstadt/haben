@@ -4219,8 +4219,15 @@
     {
       "idx": 602,
       "version": "7",
-      "when": 1798149281963,
-      "tag": "0602_sitzung_sso_firmen",
+      "when": 1798154558532,
+      "tag": "0602_rolle_vertrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 603,
+      "version": "7",
+      "when": 1798157712469,
+      "tag": "0603_sitzung_sso_firmen",
       "breakpoints": true
     }
   ]

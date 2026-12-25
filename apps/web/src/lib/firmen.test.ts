@@ -111,6 +111,7 @@ describe("andereFirmen", () => {
 
   it("gibt der Steuerberatung nichts", () => {
     expect(andereFirmen(LISTE, "https://nord.example.de", "steuerberatung")).toEqual([]);
+    expect(andereFirmen(LISTE, "https://nord.example.de", "vertrieb")).toEqual([]);
   });
 
   it("listet alle zum Wechseln, wenn die eigene Adresse fehlt", () => {
@@ -142,6 +143,7 @@ describe("andereFirmen", () => {
 
   it("gibt der Steuerberatung auch mit Freigabe nichts", () => {
     expect(andereFirmen(MIT_GRUPPEN, "https://nord.example.de", "steuerberatung", ["https://sued.example.de"])).toEqual([]);
+    expect(andereFirmen(MIT_GRUPPEN, "https://nord.example.de", "vertrieb", ["https://sued.example.de"])).toEqual([]);
   });
 });
 

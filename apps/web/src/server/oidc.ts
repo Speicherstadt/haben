@@ -143,6 +143,7 @@ async function verifiedUserInfo(tokens: OidcTokens) {
     claim: config.OIDC_GROUPS_CLAIM,
     inhaber: config.OIDC_GROUP_INHABER!,
     steuerberatung: config.OIDC_GROUP_STEUERBERATUNG!,
+    vertrieb: config.OIDC_GROUP_VERTRIEB,
   });
   const base = { issuer, subject, accountId: identityKey(issuer, subject), checkedAt: new Date(checkedAt) };
   if (!decision.ok) {
@@ -150,7 +151,7 @@ async function verifiedUserInfo(tokens: OidcTokens) {
     rejectCallback(decision.reason === "beide" ? "gruppen-doppelt" : "gruppe");
     return null;
   }
-  // Von den Gruppen bleibt nur, zu welchen Firmen aus HABEN_FIRMEN sie gehören (#3918); die Steuerberatung erfährt keine
+  // Von den Gruppen bleibt nur, zu welchen Firmen aus HABEN_FIRMEN sie gehören (#3918); andere Rollen als der Inhaber erfahren keine
   const companies = decision.role === "inhaber" ? firmenAusGruppen(config.HABEN_FIRMEN, decision.groups) : undefined;
   // Die Frist hängt am Prüfzeitpunkt, nicht an Tokens, die Haben nach dem Callback verwirft
   setCallbackProof({ ...base, role: decision.role, expiresAt: new Date(checkedAt + SSO_PROOF_MS), companies });

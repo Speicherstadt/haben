@@ -76,7 +76,7 @@ Unter **Einstellungen › Sicherheit › Passwort ändern** gibst du dein bisher
 
 ## Anmeldung mit Authenticator-App
 
-Unter **Einstellungen › Sicherheit › Authenticator-App** kannst du deine Passwort-Anmeldung mit einem zusätzlichen sechsstelligen Code absichern, solange die Anmeldung mit Passwort für deinen Zugang offen ist. Mit Passkey meldest du dich weiterhin ohne zusätzlichen Code an. Für die Steuerberatung steht dieselbe Karte auf ihrer Startseite. Im SSO-Modus verwaltet der Anmeldedienst die zusätzlichen Faktoren.
+Unter **Einstellungen › Sicherheit › Authenticator-App** kannst du deine Passwort-Anmeldung mit einem zusätzlichen sechsstelligen Code absichern, solange die Anmeldung mit Passwort für deinen Zugang offen ist. Mit Passkey meldest du dich weiterhin ohne zusätzlichen Code an. Für die Steuerberatung steht dieselbe Karte auf ihrer Startseite, für [Angebote und Rechnungen](steuerberatung.md#angebote-und-rechnungen) unter **Mein Zugang**. Im SSO-Modus verwaltet der Anmeldedienst die zusätzlichen Faktoren.
 
 1. **Authenticator einrichten** wählen und dein Passwort bestätigen.
 2. Den QR-Code mit einer Authenticator-App scannen oder den Einrichtungsschlüssel von Hand eintragen.
@@ -154,7 +154,7 @@ Voranmeldungen für Zeiträume vor dem [eingestellten Beginn](fristen.md#beginn-
 
 ## Zugang für die Steuerberatung
 
-Deine Steuerberatung bekommt auf Wunsch einen eigenen Zugang, der nur lesen kann; die Einladung erzeugst du unter **Einstellungen › Sicherheit › Zugänge**, siehe [Zugang für die Steuerberatung](steuerberatung.md).
+Deine Steuerberatung bekommt auf Wunsch einen eigenen Zugang, der nur lesen kann; die Einladung erzeugst du unter **Einstellungen › Sicherheit › Zugänge**, siehe [Zugang für die Steuerberatung](steuerberatung.md). Ebenso lädst du Mitarbeiter ein, die nur [Angebote und Rechnungsentwürfe](steuerberatung.md#angebote-und-rechnungen) bearbeiten.
 
 ## Einstellungen und Darstellung
 
