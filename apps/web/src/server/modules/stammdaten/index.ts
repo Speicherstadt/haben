@@ -65,6 +65,7 @@ export {
   type Company,
   type CompanyInput,
 } from "./company.ts";
+export { loadFrequencies } from "./voranmeldungszeitraum.ts";
 export {
   kleinunternehmerForMonth,
   kleinunternehmerForYear,

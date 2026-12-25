@@ -2284,9 +2284,12 @@ export const invoiceLines = pgTable(
     hidePrice: boolean("hide_price").notNull().default(false),
     /** Nummer der Position in der Auftragsbestätigung der Rechnung (#2828); ihre Menge zählt dort als berechnet. Leer = keine */
     confirmationPosition: smallint("confirmation_position"),
+    /** Lieferschein, den die Position abrechnet (#3546); seine Nummer steht an ihr auf Blatt und E-Rechnung. Leer = keiner */
+    deliveryNoteId: uuid("delivery_note_id").references((): AnyPgColumn => deliveryNotes.id),
   },
   (t) => [
     index("invoice_lines_invoice").on(t.invoiceId),
+    index("invoice_lines_delivery_note").on(t.deliveryNoteId),
     // Positionstext für die Suche (#2075), Ausdruck aus volltext.ts
     index("invoice_lines_text_trgm_idx").using("gin", sql`haben_unaccent(${positionsText(t)}) gin_trgm_ops`),
     check("invoice_lines_discount", sql`${t.discountPercent} is null or ${t.discountAmount} is null`),
