@@ -127,7 +127,7 @@ export async function rechnungenMitStaenden(auswahl: SQL, q: Db | Tx) {
 export type MitStaenden = Awaited<ReturnType<typeof rechnungenMitStaenden>>[number];
 
 /** Ob der Mix beim Buchen einen Satz hatte, den die Rechnung nicht hat und der im gespeicherten Anteil fehlt */
-export const ohneNeuenSatz = (a: Ausgleich, totals: InvoiceTotals, damals: InvoiceTotals) =>
+const ohneNeuenSatz = (a: Ausgleich, totals: InvoiceTotals, damals: InvoiceTotals) =>
   a.anteile !== null &&
   damals.taxes.some((t) => !totals.taxes.some((eigener) => eigener.rate === t.rate) && !a.anteile!.some((gebucht) => gebucht.rate === t.rate));
 

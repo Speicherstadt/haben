@@ -304,13 +304,14 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
   );
 
   it.each([
-    { zweite: "auf 7 %", satz: 700, brutto: 1_200, angaben: undefined },
-    { zweite: "auf 7 %, mit Leistungsdatum", satz: 700, brutto: 1_200, angaben: LEISTUNG },
-    { zweite: "auf 0 %", satz: 0, brutto: 1_900, angaben: undefined },
+    { kontenrahmen: "SKR03", versteuerung: "soll", zweite: "auf 7 %", satz: 700, brutto: 1_200, angaben: undefined },
+    { kontenrahmen: "SKR04", versteuerung: "soll", zweite: "auf 7 %, mit Leistungsdatum", satz: 700, brutto: 1_200, angaben: LEISTUNG },
+    { kontenrahmen: "SKR03", versteuerung: "soll", zweite: "auf 0 %", satz: 0, brutto: 1_900, angaben: undefined },
+    { kontenrahmen: "SKR04", versteuerung: "ist", zweite: "auf 7 %", satz: 700, brutto: 1_200, angaben: undefined },
   ] as const)(
-    "Soll: Fehlt der neue Satz der verrechneten Korrektur, bleibt das Skonto genannt, auch wenn eine zweite $zweite offen war (bis v0.16)",
-    async ({ satz, brutto, angaben }) => {
-      await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    "$versteuerung, $kontenrahmen: Fehlt der neue Satz der verrechneten Korrektur, bleibt das Skonto genannt, auch wenn eine zweite $zweite offen war (bis v0.16)",
+    async ({ satz, brutto, angaben, ...art }) => {
+      await firma(u, art);
       const position = (netto: number, steuersatz: 1900 | 700 | 0) => ({ netto, satz: steuersatz });
       const id = await beleg([position(100_000, 1900), position(10_000, 1900), position(10_000, 1900)], "2025-09-01", undefined, angaben);
       const umstellen = (auf: 700 | 0, datum: string) => beleg([position(-10_000, 1900), position(10_000, auf)], datum, id, angaben);
@@ -325,6 +326,22 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
       expect(await benannt()).toEqual(falsch);
       await verrechne(id, zweite, brutto, "2025-10-10");
       expect(await benannt()).toEqual(falsch);
+    },
+    60_000,
+  );
+
+  it.each([
+    { kontenrahmen: "SKR03", versteuerung: "soll" },
+    { kontenrahmen: "SKR04", versteuerung: "ist" },
+  ] as const)(
+    "$versteuerung, $kontenrahmen: Trägt das Skonto den Unterschied der Teilzahlung mit, bleibt es genannt, auch wenn eine zweite Korrektur mit neuem Satz offen war (bis v0.16)",
+    async (art) => {
+      await firma(u, art);
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
+      await verrechne(id, korrekturId, 5_350, "2025-09-15");
+      await aufNull(id, "2025-09-20");
+      await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
+      expect(await benannt()).toEqual(AUSBUCHUNG);
     },
     60_000,
   );

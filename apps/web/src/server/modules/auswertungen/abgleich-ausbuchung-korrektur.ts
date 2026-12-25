@@ -7,7 +7,6 @@ import {
   ausgleicheZu,
   fehlerJe,
   imJahr,
-  ohneNeuenSatz,
   rechnungenMitStaenden,
   spaeterAusgeglichen,
   standDer,
@@ -41,13 +40,17 @@ import { nachgebuchtHinweis, type VerrechnungsZeile } from "./abgleich-steuerumb
  * ungenannt.
  *
  * Nicht geprüft sind Ausbuchungen ohne gespeicherten Anteil und Kursdifferenzen. Neben einer offenen Korrektur mit einem neuen
- * Satz weist Haben eine Ausbuchung seit #2136 ab; eine ältere ist nur geprüft, wenn ihr der neue Satz einer schon verrechneten
- * fehlt, ohne die offene. Hat eine Version vor #2136 mehr ausgebucht, als nach der offenen Korrektur übrig war, nennt der
- * Abgleich die Rechnung, rechnet das erwartete Entgelt aber mit dem zu hohen Betrag.
+ * Satz weist Haben eine Ausbuchung seit #2136 ab; eine ältere ist so nachgerechnet, als gäbe es diese Korrektur noch nicht. Hat
+ * eine Version vor #2136 mehr ausgebucht, als nach der offenen Korrektur übrig war, nennt der Abgleich die Rechnung, rechnet das
+ * erwartete Entgelt aber mit dem zu hohen Betrag.
  *
- * Weitere Grenzen: Sind bei Ist zwei Ausbuchungen entgegengesetzt falsch und die Zahlungen danach in zwei Jahren, kann das eine
- * Jahr als Ausgleich des anderen gelten; genannt ist die Rechnung dann nur in einem. Endet ein abweichendes Wirtschaftsjahr
- * mitten im Kalenderjahr und ist nur dieser Teil abgeschlossen, zählen auch die Ausbuchungen danach mit dem Stand am Jahresende.
+ * Weitere Grenzen:
+ * - Ist: Sind zwei Ausbuchungen entgegengesetzt falsch und die Zahlungen danach in zwei Jahren, kann das eine Jahr als Ausgleich
+ *   des anderen gelten; genannt ist die Rechnung dann nur in einem.
+ * - Soll mit Leistungsdatum: Hat eine Zahlung den Fehler mitgetragen und sind Ausbuchung und Rechnung zurückgenommen, bleibt das
+ *   Jahr der Zahlung ungenannt.
+ * - Abweichendes Wirtschaftsjahr: Endet es mitten im Kalenderjahr und ist nur dieser Teil abgeschlossen, zählen auch die
+ *   Ausbuchungen danach mit dem Stand am Jahresende; das gebuchte Entgelt kann dann vom gemeldeten abweichen.
  */
 
 type OffeneKorrektur = { id: string; open: number; verrechnet: number };
@@ -93,7 +96,7 @@ function standBeimBuchen(
     return {
       rest,
       geaendert: [rest, ...staende].some((mix) => andererMix(totals, mix)),
-      nachrechnen: !a.zahlung && !a.kursdifferenz && a.anteile !== null && (nachOffenen !== null || ohneNeuenSatz(a, totals, rest)),
+      nachrechnen: !a.zahlung && !a.kursdifferenz && a.anteile !== null,
       gebucht:
         imPlan && !a.zahlung ? recordedTaxShares(totals, a.betrag, a.anteile, imPlan) : (a.anteile ?? recordedTaxShares(totals, a.betrag, null, staende)),
     };
@@ -120,14 +123,14 @@ function falschImJahr(ausbuchungen: readonly Geprueft[], zahlungen: readonly Gep
  * Je Rechnung und Satz das Entgelt, das ihre Ausbuchungen im Jahr mindern (bei Ist: ihre Zahlungen tragen), gegen das ohne den
  * Fehler der Ausbuchungen nach einer Korrektur. Steht im Monat der letzten falschen Buchung.
  *
- * Aus dem Abgleich desselben Jahres kommen `schonGenannt` (zahlungenOhneNeuenSatz): Was dort steht, steht hier nicht noch
+ * Aus dem Abgleich desselben Jahres kommen `ohneNeuenSatz` (zahlungenOhneNeuenSatz): Was dort steht, steht hier nicht noch
  * einmal. Und `umbuchungen` (verrechneteSteuerumbuchungen): Weicht das Journal des Jahres vom heutigen Plan ab, ist eine
  * spätere Verrechnung dort nicht angekommen, und es gilt, was der Plan am Jahresende las.
  */
 export async function ausbuchungenNachKorrektur(
   year: number,
   q: Db | Tx,
-  { schonGenannt, umbuchungen }: Record<"schonGenannt" | "umbuchungen", readonly VerrechnungsZeile[]>,
+  { ohneNeuenSatz, umbuchungen }: Record<"ohneNeuenSatz" | "umbuchungen", readonly VerrechnungsZeile[]>,
 ): Promise<VerrechnungsZeile[]> {
   const beimAusbuchen = await korrekturenBeimAusbuchen(q);
   if (beimAusbuchen.size === 0) return [];
@@ -138,7 +141,7 @@ export async function ausbuchungenNachKorrektur(
   for (const rechnung of rechnungen) {
     const { invoice, gruppe, mixe, mixeBisJahresende } = rechnung;
     const steht = (zeilen: readonly VerrechnungsZeile[]) => zeilen.some((zeile) => zeile.schluessel.startsWith(`rechnung:${invoice.id}:`));
-    if (steht(schonGenannt)) continue;
+    if (steht(ohneNeuenSatz)) continue;
     const ist = await taxes.paymentsReportVat(invoice);
     const imPlan = steht(umbuchungen) ? mixeBisJahresende(year) : mixe(Number.POSITIVE_INFINITY);
     const damals = standBeimBuchen(rechnung, beimAusbuchen, korrekturen, ist || refundOnly(invoice) ? null : imPlan);
