@@ -485,24 +485,14 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(dialog).toBeHidden();
   await expect(page.locator(".tx-row", { hasText: "Bürobedarf" })).toContainText("\u221264,90 €");
 
-  // Beim Ändern ist der Haken noch gesetzt. Ohne ihn warnt der Dialog, und der Import fragt, bevor etwas doppelt dasteht
+  // Beim Ändern ist der Haken noch gesetzt. Ohne ihn warnt der Dialog
   await page.getByRole("button", { name: "Zuordnung ändern" }).last().click();
   await expect(umkehren).toBeChecked();
   await umkehren.uncheck();
   await expect(dialog.getByText(/^Richtung oder Vorzeichen sind anders als beim letzten Import in dieses Konto\./)).toBeVisible();
-  await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
-  const rueckfrage = page.getByRole("dialog", { name: "Umsätze mit umgekehrtem Vorzeichen doppelt importieren?" });
-  await expect(rueckfrage).toContainText("2 Umsätze dieser Datei stehen am selben Tag, mit gleichem Text und umgekehrtem Vorzeichen schon im Konto.");
   expect(await axeVerstoesse(page)).toEqual([]);
-  // Abbrechen lässt Dialog, Zuordnung und Konto, wie sie waren
-  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(rueckfrage).toBeHidden();
-  await expect(umkehren).not.toBeChecked();
-  await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
-  await rueckfrage.getByRole("button", { name: "Trotzdem importieren" }).click();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(/^ohne-minus\.csv: 2 neue Umsätze für Karte mit Richtung\./)).toBeVisible();
-  await expect(page.locator(".tx-row", { hasText: "Bürobedarf" })).toHaveCount(2);
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {

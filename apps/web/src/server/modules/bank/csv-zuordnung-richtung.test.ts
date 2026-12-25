@@ -43,12 +43,8 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit Richtungsspalte oder umgekehrtem
 
   const kreditkarte = () => bank.createAccount(actor, { name: "Firmenkarte", iban: "", purpose: "kreditkarte" });
   /** Wie aus dem Dialog: JSON und csvZuordnungSchema */
-  const importieren = (datei: typeof karte, accountId: string, mapping: unknown, umgekehrteErlaubt?: boolean) =>
-    zuordnung.importCsvZuordnung(
-      actor,
-      datei,
-      zuordnung.csvZuordnungSchema.parse(JSON.parse(JSON.stringify({ accountId, headerRow: 0, mapping, umgekehrteErlaubt }))),
-    );
+  const importieren = (datei: typeof karte, accountId: string, mapping: unknown) =>
+    zuordnung.importCsvZuordnung(actor, datei, zuordnung.csvZuordnungSchema.parse(JSON.parse(JSON.stringify({ accountId, headerRow: 0, mapping }))));
   const betraege = async () => (await sql`select amount from bank_transactions order by booking_date, amount`).map((t) => t.amount);
   const gespeichert = async (id: string) => (await sql`select csv_mapping from bank_accounts where id = ${id}`)[0]!.csv_mapping as BankCsvMapping;
   const mitTag = (mapping: BankCsvMapping, spalte: string): BankCsvMapping => ({
@@ -82,8 +78,8 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit Richtungsspalte oder umgekehrtem
     const ohneRichtung = { ...mitRichtung, columns: { ...mitRichtung.columns, direction: null } };
     expect(await importieren(karte, konto.id, ohneRichtung)).toMatchObject({ added: 4 });
     expect(await betraege()).toEqual([11900, 4000, 2990, 1840]);
-    // Davor warnt der Dialog, und ohne Bestätigung lehnt der Server ab (csv-zuordnung-gegenzeichen.test.ts)
-    expect(await importieren(karte, konto.id, mitRichtung, true)).toMatchObject({ added: 2, skipped: 1, zuordnungGespeichert: true });
+    // Davor warnt der Dialog (changesDuplicateDetection)
+    expect(await importieren(karte, konto.id, mitRichtung)).toMatchObject({ added: 2, skipped: 1, zuordnungGespeichert: true });
     expect(await betraege()).toEqual([-11900, 11900, 4000, -2990, 2990, 1840]);
     expect(await zuordnung.importStatementFile(actor, karte, konto.id)).toMatchObject({ added: 0, skipped: 3 });
   });
@@ -97,7 +93,7 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit Richtungsspalte oder umgekehrtem
     expect(await zuordnung.importStatementFile(actor, { ...ohneMinus, filename: "2.csv" }, konto.id)).toMatchObject({ added: 0, skipped: 2 });
 
     // Wieder ohne Umkehren: Die Zuordnung ist geändert, die Umsätze gelten als neu
-    expect(await importieren(ohneMinus, konto.id, vorschlag(ohneMinus), true)).toMatchObject({ added: 2, zuordnungGespeichert: true });
+    expect(await importieren(ohneMinus, konto.id, vorschlag(ohneMinus))).toMatchObject({ added: 2, zuordnungGespeichert: true });
     expect(await betraege()).toEqual([-1250, 1250, -700, 700]);
   });
 

@@ -20,14 +20,13 @@ import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { importBankCsv } from "../server/functions/bank-csv.ts";
-import { UmgekehrteBestaetigen, VorzeichenGeaendert } from "./BankCsvGegenzeichen.tsx";
+import { VorzeichenGeaendert } from "./BankCsvGegenzeichen.tsx";
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { type ZuordnungStart, kontoNachladen, mitSpalte, vorzeichenZaehlt, zuordnungNachladen } from "./bank-csv-zuordnung-start.ts";
 
-/** Ergebnis eines Imports; stattdessen `umgekehrt`, wenn nichts importiert ist, weil Haben erst nachfragt (#521) */
-export type ImportedCsv = Exclude<Awaited<ReturnType<typeof importBankCsv>>, { umgekehrt: number }>;
+export type ImportedCsv = Awaited<ReturnType<typeof importBankCsv>>;
 export type ZuordnungKonto = { id: string; name: string; purpose: string; csvMapping: BankCsvMapping | null };
 
 function useKontoAuswahl(accounts: ZuordnungKonto[], accountId: string) {
@@ -45,24 +44,6 @@ function useBankCsv(file: File) {
     void file.arrayBuffer().then((buffer) => setCsv(readBankCsv(new Uint8Array(buffer))));
   }, [file]);
   return { csv, records: csv && !("error" in csv) ? csv.records : null };
-}
-
-/** Schickt Datei und Zuordnung; `umgekehrt` zählt Umsätze, nach denen Haben erst fragt, bevor es importiert (#521) */
-function useCsvImport(file: File, onImported: (result: ImportedCsv) => void) {
-  const importFn = useServerFn(importBankCsv);
-  const { run, ...aktion } = useAction();
-  const [umgekehrt, setUmgekehrt] = useState(0);
-  const senden = (options: { accountId: string; headerRow: number; mapping: BankCsvMapping; umgekehrteErlaubt: boolean }) => {
-    const data = new FormData();
-    data.set("file", file);
-    data.set("options", JSON.stringify(options));
-    void run(async () => {
-      const antwort = await importFn({ data });
-      if (antwort.umgekehrt === undefined) onImported(antwort);
-      else setUmgekehrt(antwort.umgekehrt);
-    });
-  };
-  return { ...aktion, senden, umgekehrt, setUmgekehrt };
 }
 
 /** Felder nach Gewicht: ohne Pflicht kein Umsatz, die Gegenseite braucht der Abgleich, der Rest ist eingeklappt */
@@ -94,7 +75,8 @@ export function BankCsvZuordnung({
   onClose: () => void;
   onImported: (result: ImportedCsv) => void;
 }) {
-  const { busy, notice, setNotice, senden, umgekehrt, setUmgekehrt } = useCsvImport(file, onImported);
+  const importFn = useServerFn(importBankCsv);
+  const { busy, notice, setNotice, run } = useAction();
   const { konto, setKonto, setManuellGeaendert: setKontoBearbeitet } = useKontoAuswahl(accounts, accountId);
   const { csv, records } = useBankCsv(file);
   const [start, setStart] = useState<ZuordnungStart | null>(null);
@@ -118,8 +100,6 @@ export function BankCsvZuordnung({
   const geaendert = bekannt && stored && start ? { hashes: changesDuplicateDetection(stored, start.mapping), sign: changesSign(stored, start.mapping) } : null;
   const ok = result?.rows.filter((r) => r.transaction).length ?? 0;
 
-  const importieren = (umgekehrteErlaubt: boolean) =>
-    start && senden({ accountId: konto, headerRow: start.headerRow, mapping: start.mapping, umgekehrteErlaubt });
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!check() || !start || !result) return;
@@ -127,7 +107,10 @@ export function BankCsvZuordnung({
       setNotice({ tone: "danger", text: result.problem });
       return;
     }
-    importieren(false);
+    const data = new FormData();
+    data.set("file", file);
+    data.set("options", JSON.stringify({ accountId: konto, headerRow: start.headerRow, mapping: start.mapping }));
+    void run(async () => onImported(await importFn({ data })));
   };
 
   const columnSelect = (key: BankCsvField, hint?: string) => {
@@ -254,7 +237,6 @@ export function BankCsvZuordnung({
           </button>
         </div>
       </form>
-      {umgekehrt > 0 && <UmgekehrteBestaetigen anzahl={umgekehrt} onConfirm={() => importieren(true)} onClose={() => setUmgekehrt(0)} />}
     </FormDialog>
   );
 }

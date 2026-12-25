@@ -49,13 +49,13 @@ Den Export **für sevDesk/Lexware** erkennt Haben auch. Den Verwendungszweck lie
 - **Gespeichert am Konto:** Der nächste Export mit genau derselben Kopfzeile geht ohne Dialog durch, wenn du ihn direkt in dieses Konto importierst ([So gehst du vor](bank.md#so-gehst-du-vor)); [Dubletten](bank.md#dubletten) erkennt Haben wie bei jeder anderen Datei.
 - **Zuordnung ändern** in der Meldung eines solchen Imports öffnet den Dialog mit der gespeicherten Zuordnung; eine geänderte gilt ab diesem Import. Lädt die Kontenliste dabei noch, trägt Haben die gespeicherte Zuordnung nach und wählt das Konto, falls das Feld leer blieb. Änderst du vorher selbst Konto, Kopfzeile, eine Spalte, das Vorzeichen oder das Zahlenformat, lädt Haben die gespeicherte Zuordnung nicht mehr nach; beim Import ersetzt das, was im Dialog steht, die gespeicherte.
 - **Dubletten nach einer Änderung:** Änderst du Buchungstag, Betrag, Richtung, Vorzeichen, IBAN, Verwendungszweck oder Zahlenformat, erkennt Haben schon importierte Umsätze nicht mehr als Dubletten; der Dialog weist darauf hin.
-- **Richtung oder Vorzeichen nachträglich geändert:** Dann stünden die Umsätze zweimal da, als Eingang und als Ausgang. Haben fragt vorher ([was dann hilft](#mit-falschem-vorzeichen-importiert)).
+- **Richtung oder Vorzeichen nachträglich geändert:** Dann stünden die Umsätze zweimal da, als Eingang und als Ausgang. Der Dialog warnt ([was dann hilft](#mit-falschem-vorzeichen-importiert)).
 - **Neue Spalten der Bank:** Haben meldet wieder „Haben kennt diese Bank nicht“, und du ordnest neu zu.
 - **Keine Salden:** Die [Saldenprüfung](bank.md#saldenprüfung) entfällt.
 
 ## Mit falschem Vorzeichen importiert
 
-Hast du Ausgaben schon als Eingänge importiert und stellst Richtung oder Vorzeichen erst danach richtig ein, bleiben die falschen Umsätze stehen: Löschen lassen sie sich nicht. Enthält eine Datei sie noch einmal, importiert Haben nichts und fragt zuerst. **Trotzdem importieren** legt jeden ein zweites Mal an; das passt nur, wenn es wirklich zwei Umsätze sind, etwa Kauf und Erstattung am selben Tag.
+Hast du Ausgaben schon als Eingänge importiert und stellst Richtung oder Vorzeichen erst danach richtig ein, bleiben die falschen Umsätze stehen: Löschen lassen sie sich nicht. Enthält eine Datei sie noch einmal, stehen sie danach doppelt da, als Eingang und als Ausgang.
 
 > [!WARNING]
 > Verrechne einen falschen Eingang nicht mit dem richtigen Ausgang. Beide heben sich dann auf, und die Ausgabe fehlt in der EÜR.

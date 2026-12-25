@@ -3,15 +3,7 @@ import { z } from "zod";
 import { UserError } from "../errors.ts";
 import { formDateien } from "../teil-upload.ts";
 import { authMiddleware } from "../middleware.ts";
-import {
-  BankError,
-  csvZuordnungSchema,
-  importCsvZuordnung,
-  importStatementFile,
-  KontoWaehlenError,
-  UmgekehrteUmsaetzeError,
-  UnbekannteCsvError,
-} from "../modules/bank/index.ts";
+import { BankError, csvZuordnungSchema, importCsvZuordnung, importStatementFile, KontoWaehlenError, UnbekannteCsvError } from "../modules/bank/index.ts";
 
 /** Dateien und Zielkonto; eine ausdrückliche Ausnahme gilt nur für eine Datei am bestätigten Konto. */
 function bankDateienForm(data: unknown) {
@@ -53,7 +45,7 @@ export const importStatements = createServerFn({ method: "POST" })
         results.push({ filename: file.name, ...result });
       } catch (error) {
         if (!(error instanceof BankError)) throw error;
-        // zuordnen: Spalten zuordnen, an einer unbekannten Bank oder um umgekehrte Umsätze zu bestätigen; kontoWaehlen: die Datei nennt kein Konto, das Haben findet
+        // zuordnen: Spalten einer unbekannten Bank zuordnen; kontoWaehlen: die Datei nennt kein Konto, das Haben findet
         results.push({
           filename: file.name,
           error: error.message,
@@ -84,12 +76,6 @@ export const importBankCsv = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(csvZuordnungForm)
   .handler(async ({ data, context }) => {
-    const file = { bytes: new Uint8Array(await data.file.arrayBuffer()), filename: data.file.name };
-    try {
-      return { filename: file.filename, ...(await importCsvZuordnung(context.user.id, file, data.options)) };
-    } catch (error) {
-      // Kein Fehler für die Meldung: Der Dialog fragt nach und schickt die Bestätigung mit
-      if (error instanceof UmgekehrteUmsaetzeError) return { umgekehrt: error.anzahl };
-      throw error;
-    }
+    const result = await importCsvZuordnung(context.user.id, { bytes: new Uint8Array(await data.file.arrayBuffer()), filename: data.file.name }, data.options);
+    return { filename: data.file.name, ...result };
   });

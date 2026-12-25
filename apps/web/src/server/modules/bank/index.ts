@@ -214,7 +214,6 @@ export {
   settlementSchema,
   type SettlementInput,
 } from "./verrechnung.ts";
-export { UmgekehrteUmsaetzeError } from "./csv-gegenzeichen.ts";
 export { bankCsvMappingSchema, csvZuordnungSchema, importCsvZuordnung, importStatementFile, type CsvImportResult } from "./csv-zuordnung.ts";
 export { klaerungView, openConflicts, recordRefusedBatch, resolveConflict, resolveConflictSchema } from "./import-konflikt.ts";
 export { cutoverDates } from "./andere-importe.ts";
