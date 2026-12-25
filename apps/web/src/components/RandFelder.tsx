@@ -78,7 +78,7 @@ export function RandFelder({
           <Field
             key={key}
             label={label}
-            hint={`${grenzen.min} bis ${grenzen.max[seite]} mm, leer gelten ${LAYOUT_RAENDER[seite]} mm`}
+            hint={`${grenzen.min} bis ${grenzen.max[seite]}\u00a0mm, leer gelten ${LAYOUT_RAENDER[seite]}\u00a0mm`}
             error={error(seite)}
             describedBy={describedBy}
           >

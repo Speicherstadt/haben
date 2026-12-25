@@ -16,8 +16,8 @@ const eigenes = { kind: "eigen", id: "8d0f6a4e-2c11-4c3e-9a55-3f1c2b7d9e01" } as
 describe("Ränder neben dem Briefpapier (#665)", () => {
   it("nennt je Feld, was neben dem anderen Rand geht und was mit leerem Feld gilt", () => {
     const html = zeigen({ backgroundMarginRight: 55 });
-    expect(html).toContain("10 bis 30 mm, leer gelten 25 mm");
-    expect(html).toContain("10 bis 60 mm, leer gelten 20 mm");
+    expect(html).toContain("10 bis 30\u00a0mm, leer gelten 25\u00a0mm");
+    expect(html).toContain("10 bis 60\u00a0mm, leer gelten 20\u00a0mm");
     expect(html).toContain('value="55"');
   });
 
