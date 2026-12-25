@@ -123,7 +123,21 @@ test("Mahnung bietet in Einleitung und Schluss nur den Ansprechpartner an", asyn
 });
 
 test("Nicht mahnen bis: im Mahnwesen ausnehmen, an der Rechnung aufheben (#4051)", async () => {
+  // Von 320 px bis neben die Seitenleiste am Tablet: Kein Text ragt in die Nachbarspalte
+  const ohneUeberstand = async () => {
+    const vorher = page.viewportSize();
+    for (const width of [320, 861, 1024, 1201]) {
+      await page.setViewportSize({ width, height: 900 });
+      const ragtHinaus = await page
+        .locator(".dunning-cols:not(.head) > div")
+        .evaluateAll((zellen) => zellen.filter((zelle) => zelle.scrollWidth > zelle.clientWidth + 1).map((zelle) => zelle.textContent));
+      expect(ragtHinaus, `${width} px`).toEqual([]);
+    }
+    if (vorher) await page.setViewportSize(vorher);
+  };
   await _go("/rechnungen/mahnwesen");
+  await expect(page.getByRole("link", { name: "Zahlungserinnerung", exact: true })).toBeVisible();
+  await ohneUeberstand();
   await page.getByRole("button", { name: /^Weitere Aktionen zu / }).click();
   await page.getByRole("menuitem", { name: "Nicht mahnen bis …" }).click();
   const dialog = page.getByRole("dialog", { name: "Nicht mahnen bis …" });
@@ -141,6 +155,8 @@ test("Nicht mahnen bis: im Mahnwesen ausnehmen, an der Rechnung aufheben (#4051)
   await expect(ausgenommen).toContainText("31.12.2099");
   await expect(ausgenommen).toContainText("Reklamation");
   await expect(page.getByRole("link", { name: "Zahlungserinnerung", exact: true })).toHaveCount(0);
+
+  await ohneUeberstand();
 
   await ausgenommen.locator(".table-row:not(.head) a").first().click();
   const mahnungen = page.getByRole("region", { name: "Mahnungen" });
