@@ -107,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: gesperrte Jahre (Postgres)", (
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
     const id = await b.rechnung(positionen, { datum: "2025-10-10" });
     const korrektur = await b.korrigieren(id, 700, 10_000, "2025-11-10");
-    await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, date: "2025-12-05", amount: 2_380 });
+    await b.ausbuchenNur19(id, 2_380, ["2025-12-05"]);
     await u.sql`update company set kontenrahmen = 'SKR04'`;
     await b.verrechnen(id, korrektur, 10_700, "2026-01-15");
     expect(await b.salden()).toMatchObject({ ust19: 18_620, ust7: 0 });
