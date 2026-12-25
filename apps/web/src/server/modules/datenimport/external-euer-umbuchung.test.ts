@@ -399,7 +399,7 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
         expect(await jahr(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]] });
       });
 
-      it("in einer Buchung abgeschlossen und neu eröffnet, ohne Zahlungsbezug bezahlt: 119,00 €, der Abgleich meldet es", async () => {
+      it("in einer Buchung abgeschlossen und neu eröffnet, ohne Zahlungsbezug bezahlt: 119,00 €", async () => {
         await reset(kr, mode);
         const { settles: _bezug, ...ohneBezug } = bezahlt;
         await importieren(kr, [
@@ -410,7 +410,7 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
           buchung("erloes", "2027-02-02", erloes),
           buchung("steuer", "2027-02-28", steuer),
         ]);
-        expect(await mitGegenprobe(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(21_900, 11_900) });
+        expect(await jahr(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]] });
       });
 
       it("Journal beginnt ohne Eröffnung, je Konto erst im zweiten Jahr vorgetragen: 119,00 €", async () => {
@@ -476,9 +476,9 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
       });
 
       it.each([
-        ["mit Zahlungsbezug", "vortrag", []],
-        ["ohne Zahlungsbezug, der Abgleich meldet es", undefined, abweichung(-21_900, -11_900)],
-      ])("Gutschrift erst im zweiten Jahr vorgetragen, %s: −119,00 €", async (_, bezug, abweichungen) => {
+        ["mit Zahlungsbezug", "vortrag"],
+        ["ohne Zahlungsbezug", undefined],
+      ])("Gutschrift erst im zweiten Jahr vorgetragen, %s: −119,00 €", async (_, bezug) => {
         await reset(kr, mode);
         await importieren(kr, [
           rechnungMitSteuerAuf(nichtFaellig),
@@ -490,7 +490,7 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
           buchung("erloes", "2027-02-02", satz(a.erloese[1900], "9000", 10_000)),
           buchung("steuer", "2027-02-28", satz(a.ust[1900], nichtFaellig, 1_900)),
         ]);
-        expect(await mitGegenprobe(2027)).toEqual({ gewinn: -11_900, ustJeMonat: [[2, -1_900]], abweichungen });
+        expect(await jahr(2027)).toEqual({ gewinn: -11_900, ustJeMonat: [[2, -1_900]] });
       });
 
       it("Gutschrift vorgetragen, vor ihrer Umbuchung eine andere Rechnung umgebucht: Deren Steuer zählt nicht noch einmal", async () => {
@@ -649,18 +649,19 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
 
       /* Eine Eröffnungsbuchung mit Forderungen und Verbindlichkeiten lässt kein `settles` zu (externalSettlementProblem). */
       it.each([
-        ["Forderung und Steuer", vortrag.lines, [], 21_900],
+        ["Forderung und Steuer", vortrag.lines, [], []],
         [
           "alle Konten in einer Buchung",
           [...vortrag.lines, ...satz(a.bank, "9000", 50_000), ...satz("9000", a.verbindlichkeiten, 5_000)],
           [buchung("lieferant", "2026-02-02", satz(a.verbindlichkeiten, a.bank, 5_000))],
-          16_900,
+          // Die Zahlung an den Lieferanten zählt nicht, weil der Vortrag den Aufwand nicht nennt
+          abweichung(6_900, 11_900),
         ],
-      ])("Zahlung ohne Zahlungsbezug (Vortrag: %s): 119,00 €, der Abgleich meldet es", async (_, lines, weitere, formel) => {
+      ])("Zahlung ohne Zahlungsbezug (Vortrag: %s): 119,00 €, der Abgleich meldet nur eine nicht gezählte Ausgabe", async (_, lines, weitere, abweichungen) => {
         await reset(kr, mode);
         const { settles: _bezug, ...ohneBezug } = bezahlt;
         await importieren(kr, [{ ...vortrag, lines }, ohneBezug, ...weitere, buchung("erloes", "2026-02-02", erloes), buchung("steuer", "2026-02-28", steuer)]);
-        expect(await mitGegenprobe(2026)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(formel, 11_900) });
+        expect(await mitGegenprobe(2026)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen });
       });
 
       it("noch nicht bezahlt, nur ein Lieferant ohne Zahlungsbezug: Die Umbuchung einer anderen Rechnung zählt nicht noch einmal", async () => {

@@ -133,7 +133,7 @@ export function dazu(nach: EuerAusJournal, von: EuerAusJournal, vorzeichen: 1 | 
   for (const [key, betrag] of Object.entries(von.zeilen) as [keyof EuerAusJournal["zeilen"], number][])
     nach.zeilen[key] = (nach.zeilen[key] ?? 0) + vorzeichen * betrag;
   if (von.anlagenverkauf) nach.anlagenverkauf = (nach.anlagenverkauf ?? 0) + vorzeichen * von.anlagenverkauf;
-  if (von.importNachgebucht) nach.importNachgebucht = (nach.importNachgebucht ?? 0) + vorzeichen * von.importNachgebucht;
+  if (von.importOhneGegenprobe) nach.importOhneGegenprobe = (nach.importOhneGegenprobe ?? 0) + vorzeichen * von.importOhneGegenprobe;
   if (von.importEuUst) nach.importEuUst = (nach.importEuUst ?? 0) + vorzeichen * von.importEuUst;
   if (von.importKuAbzuege) nach.importKuAbzuege = (nach.importKuAbzuege ?? 0) + vorzeichen * von.importKuAbzuege;
   nach.bewirtungNichtAbziehbar += vorzeichen * von.bewirtungNichtAbziehbar;
@@ -271,7 +271,7 @@ const belegzahlung = (l: EuerLauf, u: Ursprung, id: string, paid: number): EuerA
 /** Zahlung auf einen offenen Posten aus dem Import: anteilig dessen Zeilen, dazu der Hinweis, wenn der Posten keine erkennen lässt */
 function importZahlung(l: EuerLauf, summe: EuerAusJournal, a: ImportAnteil, herkunft: EuerHerkunft, kleinunternehmer: boolean | undefined): EuerAusJournal {
   if (a.hinweis) summe.importHinweise = new Map(summe.importHinweise).set(a.hinweis.text, a.hinweis.zeile);
-  if (a.nachgebucht) summe.importNachgebucht = (summe.importNachgebucht ?? 0) + a.nachgebucht;
+  if (a.ohneGegenprobe) summe.importOhneGegenprobe = (summe.importOhneGegenprobe ?? 0) + a.ohneGegenprobe;
   const zeilen = alsZeilen(a.zeilen, a.anteil, a.kosten);
   return euerAusZeilen(a.kontenrahmen, zeilen, herkunft, summe, kleinunternehmer, l.nachKontoart, a.kosten !== undefined);
 }

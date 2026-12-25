@@ -1,21 +1,23 @@
 import {
-  erloesUndSteuer,
-  hoechstens,
+  ACCOUNTS,
+  anteilOhneNachbuchung,
+  erkannterPosten,
   istForderungskonto,
   kalenderjahr,
   nachbuchungGegenVortrag,
-  ohneNachbuchung,
   VORTRAG_NACHGEBUCHT,
+  verrechneNachbuchungen,
   vorgetrageneRechnung,
   vortragOhneRechnung,
   type Cents,
   type Kontenrahmen,
   type Nachbuchung,
   type VortragsHinweis,
+  type Vortragsposten,
 } from "@haben/core";
 import { inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { ersteZahlung, gegenSaldenvortrag, zahlungenOhneBezug } from "./euer-import-steuer.ts";
+import { gegenSaldenvortrag } from "./euer-import-steuer.ts";
 import { externalSettlementLinks } from "./import-zahlungsbezuege.ts";
 import { offenerSaldo, rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
 import { bloecke, buchungen, istImportVortrag, offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
@@ -27,84 +29,86 @@ export interface ImportAnteil {
   kosten?: ReturnType<Rechnungskosten["get"]>;
   /** Die Rechnung ist nur vorgetragen: Ihre Zahlung zählt nicht oder womöglich doppelt. Auch an der Nachbuchung selbst */
   hinweis?: VortragsHinweis;
-  /** Was die Gegenprobe weglässt: der schon nachgebuchte Teil der Zahlung, an einer Nachbuchung ihr doppelt gezählter Teil */
-  nachgebucht?: Cents;
+  /** Was die Gegenprobe weglässt: durchlaufende Posten einer vorgetragenen Rechnung und nachgebuchte Erlöse aus Vorträgen */
+  ohneGegenprobe?: Cents;
 }
 
 /** Zahlung des Jahres auf eine vorgetragene Forderung; `erkannt`: Der Vortrag nennt die Rechnung, ihre Zahlung zählt */
 interface Vortragszahlung {
   id: string;
   betrag: Cents;
-  vortragVom: string;
   erkannt: boolean;
 }
 
-const summe = (teile: readonly Nachbuchung[]): Nachbuchung => ({
-  erloes: teile.reduce((s, n) => s + n.erloes, 0),
-  steuer: teile.reduce((s, n) => s + n.steuer, 0),
-});
+const nachgebucht = (b: Buchung): Nachbuchung => nachbuchungGegenVortrag(b.kontenrahmen, b.zeilen);
+const mitErloes = (b: Buchung): boolean => Object.values(nachgebucht(b)).some((betrag) => betrag !== 0);
+const forderungen = (b: Buchung): Zeile[] => b.zeilen.filter((z) => istForderungskonto(b.kontenrahmen, z.account));
+const mitForderung = (b: Buchung): boolean => forderungen(b).length > 0;
 
-const weniger = (a: Nachbuchung, b: Nachbuchung): Nachbuchung => ({ erloes: a.erloes - b.erloes, steuer: a.steuer - b.steuer });
+/** Vorgetragene Rechnung; ergibt sie sich nicht aus dem Vortrag, ist nur ihr Betrag bekannt */
+function vortragsposten(b: Buchung): Vortragsposten {
+  const zeilen = vorgetrageneRechnung(b.kontenrahmen, b.zeilen);
+  return zeilen ? erkannterPosten(b.kontenrahmen, zeilen) : { erloes: 0, steuer: 0, unbekannt: forderungen(b).reduce((s, z) => s + z.debit - z.credit, 0) };
+}
 
-/** Vorgetragene Rechnungen, deren Zahlung zählt; ohne die offenen auf einem Konto, auf dem eine Zahlung keinen Vortrag nennt */
-async function gezaehlteVortraege(q: Db | Tx): Promise<(Nachbuchung & { date: string })[]> {
-  const vortraege = (await gegenSaldenvortrag(q)).filter(istImportVortrag).flatMap((b) => {
-    const zeilen = vorgetrageneRechnung(b.kontenrahmen, b.zeilen);
-    const konten = b.zeilen.map((z) => z.account).filter((account) => istForderungskonto(b.kontenrahmen, account));
-    return zeilen ? [{ id: b.id, date: b.date, konten, ...erloesUndSteuer(b.kontenrahmen, zeilen) }] : [];
-  });
-  const bezahlt = await ersteZahlung(
-    q,
-    vortraege.map((v) => v.id),
-  );
-  const ohneBezug = await zahlungenOhneBezug(
-    q,
-    vortraege.filter((v) => !bezahlt.has(v.id)).flatMap((v) => v.konten),
-  );
-  return vortraege.filter((v) => bezahlt.has(v.id) || !ohneBezug.some((b) => b.zeilen.some((z) => v.konten.includes(z.account))));
+/** Erkannte Rechnungen zuerst: Ist alles nachgebucht, stimmt die Summe, auch wenn die Steuer der übrigen eigens umgebucht wird */
+const erkannteZuerst = (posten: readonly Vortragsposten[]) => [...posten].sort((a, b) => Number(a.unbekannt !== 0) - Number(b.unbekannt !== 0));
+
+/**
+ * Nachbuchungen eines Jahres, die zu vorgetragenen Rechnungen gehören können, ob bezahlt oder nicht: Die Gegenprobe folgt dem Geld und
+ * lässt sie weg. Vorträge und Nachbuchungen früherer Jahre zählen mit, damit keine Rechnung zweimal angerechnet wird.
+ */
+function nachgebuchteVortraege(gegenVortrag: readonly Buchung[], jahr: number, eroeffnung: string): Cents {
+  // let: noch nicht nachgebuchte Vorträge, Jahr für Jahr
+  let offen: Vortragsposten[] = [];
+  // let: was im letzten Jahr davon nachgebucht ist
+  let verrechnet: Cents = 0;
+  for (const j of [...new Set([...gegenVortrag.map((b) => kalenderjahr(b.date)), jahr])].filter((x) => x <= jahr).sort((a, b) => a - b)) {
+    const imJahr = gegenVortrag.filter((b) => kalenderjahr(b.date) === j);
+    const vortraege = imJahr.filter((b) => istImportVortrag(b) && mitForderung(b)).map(vortragsposten);
+    const ergebnis = verrechneNachbuchungen(imJahr.filter((b) => b.date > eroeffnung).map(nachgebucht), erkannteZuerst([...offen, ...vortraege]));
+    offen = ergebnis.rest;
+    verrechnet = ergebnis.verrechnet;
+  }
+  return verrechnet;
 }
 
 /**
  * Zieht von den Zahlungen eines Jahres auf vorgetragene Rechnungen ab, was das Journal im selben Jahr nachgebucht hat, die älteste
- * Zahlung zuerst: So zählt jede Rechnung einmal, ob die Kanzlei sie nachbucht oder nicht. Zu welcher Rechnung eine Nachbuchung
- * gehört, sagt das Journal nicht; für die Summe ist es gleich. Erlöse bis zum Tag des Vortrags gehören als Erfolgssummen zur
- * Eröffnung, von ihnen geht nichts ab.
+ * Zahlung zuerst: So zählt jede Rechnung einmal, ob die Kanzlei sie nachbucht oder nicht. Erlöse bis zum Tag des Vortrags gehören als
+ * Erfolgssummen zur Eröffnung, von ihnen geht nichts ab.
  *
- * Was übrig bleibt, nennt der Hinweis. Soweit es zu Rechnungen gehören kann, deren Zahlung in einem anderen Jahr zählt, zählt es doppelt:
- * Die Gegenprobe lässt es weg, und der Abgleich meldet es.
+ * Der Hinweis nennt, was nicht aufgeht: Nachbuchungen für Rechnungen, die in diesem Jahr nicht bezahlt sind, und Erlöse, die neben einer
+ * gezählten Zahlung übrig bleiben, bis auf einen Cent Rundung je Buchung.
  */
 async function nachbuchungenAbziehen(q: Db | Tx, result: Map<string, ImportAnteil>, importe: readonly Buchung[], zahlungen: readonly Vortragszahlung[]) {
-  const nachbuchungen = importe.map((b) => ({ b, date: b.date, ...nachbuchungGegenVortrag(b.kontenrahmen, b.zeilen) })).filter((n) => n.erloes !== 0);
+  const nachbuchungen = importe.filter(mitErloes);
   const letzte = nachbuchungen.at(-1);
   if (!letzte) return;
-  const vortraege = await gezaehlteVortraege(q);
-  const eroeffnung = [...zahlungen.map((z) => z.vortragVom), ...vortraege.map((v) => v.date)].sort()[0];
+  const gegenVortrag = await gegenSaldenvortrag(q);
+  const eroeffnung = gegenVortrag.find((b) => istImportVortrag(b) && mitForderung(b))?.date;
   if (eroeffnung === undefined) return;
-  const anfang = summe(nachbuchungen.filter((n) => n.date > eroeffnung));
-  // let: was noch keine Zahlung verbraucht hat
-  let offen = anfang;
   const erkannt = zahlungen.filter((z) => z.erkannt);
-  for (const { id } of erkannt) {
+  const posten = [
+    ...erkannt.map(({ id }) => {
+      const a = result.get(id)!;
+      return erkannterPosten(
+        a.kontenrahmen,
+        a.zeilen.map((z, i) => ({ account: z.account, debit: a.anteil[i]!, credit: 0 })),
+      );
+    }),
+    ...zahlungen.filter((z) => !z.erkannt).map((z) => ({ erloes: 0, steuer: 0, unbekannt: z.betrag })),
+  ];
+  const spaeter = nachbuchungen.filter((b) => b.date > eroeffnung);
+  const { rest, verrechnet, offen } = verrechneNachbuchungen(spaeter.map(nachgebucht), posten);
+  for (const [i, { id }] of erkannt.entries()) {
     const a = result.get(id)!;
-    const rest = ohneNachbuchung(a.kontenrahmen, a.zeilen, a.anteil, offen);
-    const verbraucht = weniger(offen, rest.offen);
-    result.set(id, { ...a, anteil: rest.anteil, nachgebucht: verbraucht.erloes + verbraucht.steuer });
-    offen = rest.offen;
+    result.set(id, { ...a, anteil: anteilOhneNachbuchung(a.kontenrahmen, a.zeilen, a.anteil, rest[i]!) });
   }
-  const diesesJahr = weniger(anfang, offen);
-  // Brutto vorgetragen zählt die Zahlung nicht, wohl aber die Nachbuchung: Ohne den Abzug stünde beides in der Gegenprobe
-  for (const { id, betrag } of zahlungen.filter((z) => !z.erkannt)) {
-    const erloes = hoechstens(betrag, offen.erloes);
-    const steuer = hoechstens(betrag - erloes, offen.steuer);
-    result.set(id, { ...result.get(id)!, nachgebucht: erloes + steuer });
-    offen = weniger(offen, { erloes, steuer });
-  }
-  const jahresende = `${kalenderjahr(letzte.date)}-12-31`;
-  const andereJahre = weniger(summe(vortraege.filter((v) => v.date <= jahresende && v.erloes > 0 === offen.erloes > 0)), diesesJahr);
-  const doppelt = hoechstens(offen.erloes, andereJahre.erloes) + hoechstens(offen.steuer, andereJahre.steuer);
-  const unklar = offen.erloes !== 0 || nachbuchungen.some((n) => n.date <= eroeffnung);
-  if (doppelt === 0 && !(unklar && erkannt.length > 0)) return;
-  result.set(letzte.b.id, { kontenrahmen: letzte.b.kontenrahmen, zeilen: [], anteil: [], hinweis: VORTRAG_NACHGEBUCHT, nachgebucht: doppelt });
+  const ausVortraegen = nachgebuchteVortraege(gegenVortrag, kalenderjahr(letzte.date), eroeffnung);
+  const unklar = Math.abs(offen.brutto + offen.netto) > nachbuchungen.length || spaeter.length < nachbuchungen.length;
+  const hinweis = ausVortraegen !== verrechnet || (unklar && erkannt.length > 0) ? VORTRAG_NACHGEBUCHT : undefined;
+  result.set(letzte.id, { kontenrahmen: letzte.kontenrahmen, zeilen: [], anteil: [], hinweis, ohneGegenprobe: ausVortraegen });
 }
 
 /** Zeilen, nach denen die Zahlung auf eine nur vorgetragene Rechnung zählt */
@@ -139,14 +143,10 @@ export async function importAnteile(q: Db | Tx, jahr: Buchung[], mitKostenstelle
     const kosten: Rechnungskosten | undefined = mitKostenstellen ? new Map() : undefined;
     const anteile = rechnungsAnteile(kr, zeilen, offenerSaldo(original), ausgleiche, [], kosten);
     for (const [paymentId, anteil] of anteile) {
-      result.set(paymentId, { kontenrahmen: kr, zeilen, anteil, kosten: kosten?.get(paymentId), hinweis });
-      if (vortrag && original.zeilen.some((z) => istForderungskonto(kr, z.account)))
-        vortragszahlungen.set(paymentId, {
-          id: paymentId,
-          betrag: -offenerSaldo(entries.get(paymentId)!),
-          vortragVom: original.date,
-          erkannt: hinweis === undefined,
-        });
+      const durchlaufend = vortrag ? -anteil.reduce((s, betrag, i) => s + (zeilen[i]!.account === ACCOUNTS[kr].verrechnung ? betrag : 0), 0) : 0;
+      result.set(paymentId, { kontenrahmen: kr, zeilen, anteil, kosten: kosten?.get(paymentId), hinweis, ohneGegenprobe: durchlaufend });
+      if (vortrag && mitForderung(original))
+        vortragszahlungen.set(paymentId, { id: paymentId, betrag: -offenerSaldo(entries.get(paymentId)!), erkannt: hinweis === undefined });
     }
   }
   await nachbuchungenAbziehen(

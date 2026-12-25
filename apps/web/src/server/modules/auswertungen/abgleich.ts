@@ -277,7 +277,7 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
         ),
       );
       const nichtAbziehbar = ausJournal.summe.bewirtungNichtAbziehbar + ausJournal.summe.geschenkeNichtAbziehbar + ausJournal.summe.gewerbesteuerNichtAbziehbar;
-      const nachgebucht = ausJournal.summe.importNachgebucht ?? 0;
+      const nachgebucht = ausJournal.summe.importOhneGegenprobe ?? 0;
       zeilen.push(
         row(
           "EÜR: Gewinn nach der DATEV-Formel",

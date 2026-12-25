@@ -57,7 +57,6 @@ export function vortragOhneRechnung(kr: Kontenrahmen, datum: string, buchung: re
       };
 }
 
-/** Steuerfreie Erlöse fehlen: Nennt der Vortrag einer Rechnung Umsatzsteuer, kann es nicht dieselbe sein */
 const ERLOESZEILEN: readonly EuerZuordnung[] = ["einnahmenSteuerpflichtig", "einnahmenKleinunternehmer", "anlagenabgang"];
 
 /** Konten ohne Zeile zählen nur bei GmbH und UG, sonst lehnt der Import sie ab. Als Habensaldo, damit eine Gegenbuchung aufhebt. */
@@ -66,17 +65,28 @@ function istErloes(kr: Kontenrahmen, account: string): boolean {
   return zeile ? ERLOESZEILEN.includes(zeile) : sonstigeNachKontoart(kr, account, -1) === "sonstigeEinnahmen";
 }
 
-/** Erlös und Umsatzsteuer, die das Journal gegen den Saldenvortrag bucht, im Haben positiv */
+/** Erlöse, die das Journal gegen den Saldenvortrag bucht, im Haben positiv: samt Umsatzsteuer, ohne sie und steuerfrei */
 export interface Nachbuchung {
-  erloes: Cents;
-  steuer: Cents;
+  brutto: Cents;
+  netto: Cents;
+  steuerfrei: Cents;
 }
 
-/** Erlös und vereinnahmte Umsatzsteuer in Zeilen einer Buchung */
-export const erloesUndSteuer = (kr: Kontenrahmen, zeilen: readonly Betragszeile[]): Nachbuchung => ({
-  erloes: habenSaldo(zeilen.filter((z) => istErloes(kr, z.account))),
-  steuer: habenSaldo(zeilen.filter((z) => istVereinnahmteUst(kr, z.account))),
+/** Vorgetragene Rechnung oder ihre Zahlung, eine Gutschrift negativ. Lässt der Vortrag sie nicht erkennen, ist nur der Betrag bekannt */
+export interface Vortragsposten {
+  erloes: Cents;
+  steuer: Cents;
+  unbekannt: Cents;
+}
+
+const betragVon = (x: Nachbuchung | Vortragsposten): Cents => Object.values(x).reduce((s: Cents, betrag: Cents) => s + betrag, 0);
+
+const plus = (a: Nachbuchung, b: Nachbuchung): Nachbuchung => ({
+  brutto: a.brutto + b.brutto,
+  netto: a.netto + b.netto,
+  steuerfrei: a.steuerfrei + b.steuerfrei,
 });
+const NICHTS: Nachbuchung = { brutto: 0, netto: 0, steuerfrei: 0 };
 
 /**
  * Was eine Buchung an Erlösen gegen den Saldenvortrag bucht, samt ihrer Umsatzsteuer. So bucht eine Kanzlei eine vorgetragene
@@ -84,37 +94,100 @@ export const erloesUndSteuer = (kr: Kontenrahmen, zeilen: readonly Betragszeile[
  * selbst eine Rechnung und zählt erst mit ihrer Zahlung.
  */
 export function nachbuchungGegenVortrag(kr: Kontenrahmen, buchung: readonly Betragszeile[]): Nachbuchung {
-  if (!buchung.some((z) => isSaldenvortrag(z.account)) || buchung.some((z) => istOffenerPostenKonto(kr, z.account))) return { erloes: 0, steuer: 0 };
-  const nachgebucht = erloesUndSteuer(kr, buchung);
+  if (!buchung.some((z) => isSaldenvortrag(z.account)) || buchung.some((z) => istOffenerPostenKonto(kr, z.account))) return NICHTS;
+  const steuerfrei = habenSaldo(buchung.filter((z) => euerZuordnung(kr, z.account) === "einnahmenSteuerfrei"));
+  const erloes = habenSaldo(buchung.filter((z) => istErloes(kr, z.account)));
+  const steuer = habenSaldo(buchung.filter((z) => istVereinnahmteUst(kr, z.account)));
   // Ohne Erlös ist es nur ein vorgetragener Steuersaldo, und der zählt nicht
-  return nachgebucht.erloes === 0 ? { erloes: 0, steuer: 0 } : nachgebucht;
+  if (erloes === 0) return { ...NICHTS, steuerfrei };
+  return steuer === 0 ? { brutto: 0, netto: erloes, steuerfrei } : { brutto: erloes + steuer, netto: 0, steuerfrei };
 }
+
+/** Posten aus den Zeilen, die `vorgetrageneRechnung` erkennt */
+export const erkannterPosten = (kr: Kontenrahmen, zeilen: readonly Betragszeile[]): Vortragsposten => ({
+  erloes: habenSaldo(zeilen.filter((z) => istErloes(kr, z.account))),
+  steuer: habenSaldo(zeilen.filter((z) => istVereinnahmteUst(kr, z.account))),
+  unbekannt: 0,
+});
 
 /** Der Teil von `betrag`, der in `grenze` aufgeht: höchstens so viel und nur mit demselben Vorzeichen */
 export const hoechstens = (betrag: Cents, grenze: Cents): Cents => (betrag > 0 ? Math.max(0, Math.min(betrag, grenze)) : Math.min(0, Math.max(betrag, grenze)));
 
 /**
- * Der Anteil einer Zahlung an den Zeilen der vorgetragenen Rechnung ohne das, was das Journal davon schon nachgebucht hat: Beides
- * zusammen ist einmal die Einnahme. `anteil` ist im Haben negativ (zahlungsStand); `offen` ist, was danach noch nachgebucht bleibt.
+ * Rechnet eine Nachbuchung auf einen Posten an und gibt zurück, was von beiden bleibt. Steuerfreie Erlöse können keine Rechnung sein,
+ * deren Vortrag Umsatzsteuer nennt. Mit Umsatzsteuer nachgebucht zählt der ganze Betrag, nicht Erlös und Steuer je für sich: Bei Raten
+ * rundet die Kanzlei anders als Haben.
  */
-export function ohneNachbuchung(
-  kr: Kontenrahmen,
-  zeilen: readonly Betragszeile[],
-  anteil: readonly Cents[],
-  nachbuchung: Nachbuchung,
-): { anteil: Cents[]; offen: Nachbuchung } {
-  const offen = { ...nachbuchung };
-  const rest = zeilen.map(({ account }, i) => {
+export function verrechneNachbuchung(n: Nachbuchung, p: Vortragsposten): { offen: Nachbuchung; rest: Vortragsposten } {
+  const mitSteuer = p.erloes + p.steuer;
+  const brutto = hoechstens(mitSteuer, n.brutto);
+  const erloes = brutto === 0 ? 0 : Math.round((brutto * p.erloes) / mitSteuer);
+  const netto = hoechstens(p.erloes - erloes, n.netto);
+  const teile = [n.brutto - brutto, n.netto - netto, n.steuerfrei];
+  // let: was von einem Posten bleibt, dessen Erlös der Vortrag nicht nennt; er nimmt jede Art von Nachbuchung auf
+  let unbekannt = p.unbekannt;
+  const [b, o, f] = teile.map((teil) => {
+    const abzug = hoechstens(unbekannt, teil);
+    unbekannt -= abzug;
+    return teil - abzug;
+  });
+  return { offen: { brutto: b!, netto: o!, steuerfrei: f! }, rest: { erloes: p.erloes - erloes - netto, steuer: p.steuer - (brutto - erloes), unbekannt } };
+}
+
+/** Nachbuchungen ohne die Paare, die sich genau aufheben: Dort nimmt eine Gegenbuchung die andere zurück */
+function ohneGegenbuchungen(nachbuchungen: readonly Nachbuchung[]): Nachbuchung[] {
+  const uebrig: Nachbuchung[] = [];
+  for (const n of nachbuchungen) {
+    const gegen = uebrig.findIndex((u) => u.brutto === -n.brutto && u.netto === -n.netto && u.steuerfrei === -n.steuerfrei);
+    if (gegen < 0) uebrig.push(n);
+    else uebrig.splice(gegen, 1);
+  }
+  return uebrig;
+}
+
+/**
+ * Rechnet die Nachbuchungen eines Jahres auf Posten an, in deren Reihenfolge. Zu welcher Rechnung eine Nachbuchung gehört, sagt das
+ * Journal nicht; für die Summe ist es gleich. Negative gehen zuerst auf Gutschriften, der Rest mindert die übrigen Nachbuchungen.
+ */
+export function verrechneNachbuchungen(
+  nachbuchungen: readonly Nachbuchung[],
+  posten: readonly Vortragsposten[],
+): { rest: Vortragsposten[]; verrechnet: Cents; offen: Nachbuchung } {
+  const einzeln = ohneGegenbuchungen(nachbuchungen);
+  const rest = [...posten];
+  // let: noch nicht angerechnete Nachbuchungen, erst die negativen, dann alle übrigen
+  let offen = einzeln.filter((n) => betragVon(n) < 0).reduce(plus, NICHTS);
+  const anrechnen = (gehoert: (betrag: Cents) => boolean) => {
+    for (const [i, p] of rest.entries()) {
+      if (!gehoert(betragVon(p))) continue;
+      const ergebnis = verrechneNachbuchung(offen, p);
+      rest[i] = ergebnis.rest;
+      offen = ergebnis.offen;
+    }
+  };
+  anrechnen((betrag) => betrag < 0);
+  offen = einzeln.filter((n) => betragVon(n) >= 0).reduce(plus, offen);
+  anrechnen((betrag) => betrag > 0);
+  const verrechnet = posten.reduce((s, p) => s + betragVon(p), 0) - rest.reduce((s, p) => s + betragVon(p), 0);
+  return { rest, verrechnet, offen };
+}
+
+/**
+ * Der Anteil einer Zahlung an den Zeilen der vorgetragenen Rechnung, wenn nur noch `rest` davon zählt: Den übrigen Teil bucht das
+ * Journal schon selbst. `anteil` ist im Haben negativ (zahlungsStand); durchlaufende Posten behalten ihren.
+ */
+export function anteilOhneNachbuchung(kr: Kontenrahmen, zeilen: readonly Betragszeile[], anteil: readonly Cents[], rest: Vortragsposten): Cents[] {
+  const uebrig = { erloes: rest.erloes, steuer: rest.steuer };
+  return zeilen.map(({ account }, i) => {
     const art = istErloes(kr, account) ? "erloes" : istVereinnahmteUst(kr, account) ? "steuer" : undefined;
     if (!art) return anteil[i]!;
-    const abzug = hoechstens(-anteil[i]!, offen[art]);
-    offen[art] -= abzug;
-    return anteil[i]! + abzug;
+    const zaehlt = hoechstens(-anteil[i]!, uebrig[art]);
+    uebrig[art] -= zaehlt;
+    return 0 - zaehlt;
   });
-  return { anteil: rest, offen };
 }
 
 export const VORTRAG_NACHGEBUCHT: VortragsHinweis = {
-  text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, die Haben nicht oder nur zum Teil mit den Zahlungen dieses Jahres auf vorgetragene Rechnungen verrechnen konnte. Zählen dadurch Rechnungen doppelt, nimm ihre Erlöse samt Umsatzsteuer mit einer Gegenbuchung im selben Jahr im Datenimport zurück. Sind es Erfolgssummen, kläre mit deiner Steuerberatung, ob sie die Zahlungen schon enthalten: Nach dem Tag des Vortrags gebuchte Summen ersetzen die Zahlungen, frühere zählen zusätzlich.",
+  text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, die Haben nicht oder nur zum Teil mit den Zahlungen dieses Jahres auf vorgetragene Rechnungen verrechnen konnte. Ist eine dieser Rechnungen in diesem Jahr nicht bezahlt, nimm ihren Erlös samt Umsatzsteuer mit einer Gegenbuchung im selben Jahr im Datenimport zurück. Sind es Erfolgssummen, kläre mit deiner Steuerberatung, ob sie die Zahlungen schon enthalten: Nach dem Tag des Vortrags gebuchte Summen ersetzen die Zahlungen, frühere zählen zusätzlich.",
   zeile: "einnahmenSteuerpflichtig",
 };
