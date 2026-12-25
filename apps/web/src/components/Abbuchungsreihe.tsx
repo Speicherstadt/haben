@@ -101,7 +101,11 @@ export function AbbuchungsreihenKarte({ reihen }: { reihen: readonly Abbuchungsr
   return (
     <section className="card" aria-labelledby="abbuchungsreihen">
       <h2 id="abbuchungsreihen">Regelmäßige Abbuchungen ohne Dauerbeleg</h2>
-      {reihen.length > 0 && <p className="small muted">In den Zahlen oben zählen sie erst mit, wenn du einen Dauerbeleg anlegst.</p>}
+      {reihen.length > 0 && (
+        <p className="small muted" style={{ margin: 0 }}>
+          In den Zahlen oben zählen sie erst mit, wenn du einen Dauerbeleg anlegst.
+        </p>
+      )}
       <NoticeBanner notice={notice} />
       {reihen.map((reihe) => (
         <div key={reihe.transactionIds[0]} className="history-row">
