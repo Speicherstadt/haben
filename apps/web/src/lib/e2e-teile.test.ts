@@ -55,7 +55,7 @@ describe("E2E-Teile", () => {
 
   it("belegt über E2E_PORT nicht mehr Ports, als Skill checks parallelen Agenten zuteilt", () => {
     // Agenten nehmen 4100, 4300, … und verlassen sich auf die Zahl im Skill. Schon ab 116 träfe ein Port ab dem Standard 3100
-    // die festen Ports der SSO-Specs (3216 bis 3221, playwright.sso-only.config.ts)
+    // die festen Ports der SSO-Specs (3216 bis 3223, playwright.sso-only.config.ts)
     const skill = readFileSync(new URL("../../../../.agents/skills/checks/SKILL.md", import.meta.url), "utf8");
     const bis = Number(skill.match(/`E2E_PORT` belegt bis zu (\d+) Ports darüber/)?.[1]);
     const nachgebaut = Object.entries(durchlaeufe).flatMap(([name, port]) =>

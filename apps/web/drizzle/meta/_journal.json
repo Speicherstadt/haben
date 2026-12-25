@@ -4254,15 +4254,36 @@
     {
       "idx": 607,
       "version": "7",
-      "when": 1798190627503,
-      "tag": "0607_mehrere_inhaber",
+      "when": 1798190447428,
+      "tag": "0607_monatliche_nummernkreise",
       "breakpoints": true
     },
     {
       "idx": 608,
       "version": "7",
-      "when": 1798190632401,
-      "tag": "0608_mehrere_inhaber_schutz",
+      "when": 1798197492409,
+      "tag": "0608_markenprofil_kostenstellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 609,
+      "version": "7",
+      "when": 1798198861085,
+      "tag": "0609_sitzung_sso_firmen",
+      "breakpoints": true
+    },
+    {
+      "idx": 610,
+      "version": "7",
+      "when": 1798201027053,
+      "tag": "0610_mehrere_inhaber",
+      "breakpoints": true
+    },
+    {
+      "idx": 611,
+      "version": "7",
+      "when": 1798201031808,
+      "tag": "0611_mehrere_inhaber_schutz",
       "breakpoints": true
     }
   ]

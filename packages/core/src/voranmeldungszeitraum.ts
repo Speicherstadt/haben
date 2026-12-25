@@ -194,13 +194,18 @@ function limitsFor(year: number): { monthlyAbove: Cents; exemptUpTo: Cents } {
   return year <= 2024 ? { monthlyAbove: MONTHLY_ABOVE_BIS_2024, exemptUpTo: EXEMPT_UP_TO_BIS_2024 } : { monthlyAbove: MONTHLY_ABOVE, exemptUpTo: EXEMPT_UP_TO };
 }
 
-function byAmount(tax: Cents, what: string, year: number): Omit<FrequencySuggestion, "unvollstaendig"> {
+/** `ohneBefreiung`: im Jahr nach der Aufnahme der Tätigkeit bis 2026 (Abschn. 18.7 Abs. 5 Satz 3 UStAE) */
+function byAmount(tax: Cents, what: string, year: number, ohneBefreiung: boolean): Omit<FrequencySuggestion, "unvollstaendig"> {
   const { monthlyAbove, exemptUpTo } = limitsFor(year);
   const monthly = euro(monthlyAbove);
   const exempt = euro(exemptUpTo);
   if (tax > monthlyAbove) return { frequency: "monatlich", reason: `${what} ${euro(tax)}, mehr als ${monthly}: monatlich (§ 18 Abs. 2 Satz 2 UStG).` };
   if (tax <= exemptUpTo) {
     const ueberschuss = tax < -monthlyAbove ? ` Bei einem Überschuss über ${monthly} kannst du auch monatlich wählen (§ 18 Abs. 2a UStG).` : "";
+    if (ohneBefreiung) {
+      const reason = `${what} ${euro(tax)}, höchstens ${exempt}: vierteljährlich, denn im Jahr nach der Aufnahme der Tätigkeit gibt es keine Befreiung (Abschn. 18.7 Abs. 5 UStAE).${ueberschuss}`;
+      return { frequency: "vierteljaehrlich", reason };
+    }
     return {
       frequency: "keine",
       reason: `${what} ${euro(tax)}, höchstens ${exempt}: Das Finanzamt kann dich von der Voranmeldung befreien (§ 18 Abs. 2 Satz 3 UStG); sonst vierteljährlich.${ueberschuss}`,
@@ -231,6 +236,7 @@ export const neugruendungNachSteuer = (year: number): boolean => year >= 2021 &&
  * Vorschlag für den Voranmeldungszeitraum eines Jahres nach § 18 Abs. 2 UStG in der geltenden Fassung. Wer die Tätigkeit im
  * laufenden oder im Vorjahr aufgenommen hat, gibt monatlich ab (Satz 4); für 2021 bis 2026 ist das ausgesetzt (Satz 6): Dann
  * zählt die auf ein Jahr hochgerechnete Steuer des Vorjahres, im Gründungsjahr die voraussichtliche, die Haben nicht kennt.
+ * Eine Befreiung gibt es in diesen beiden Jahren dann nicht (Abschn. 18.7 Abs. 5 Satz 3 UStAE).
  */
 export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | null {
   const { year, previousYearTax, firstActivity } = basis;
@@ -247,7 +253,7 @@ export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | n
   const months = founder && firstActivity ? 13 - Number(firstActivity.slice(5, 7)) : 12;
   const vorschlag =
     months < 12
-      ? byAmount(Math.trunc((previousYearTax * 12) / months), `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`, year)
-      : byAmount(previousYearTax, `Steuer ${year - 1}:`, year);
+      ? byAmount(Math.trunc((previousYearTax * 12) / months), `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`, year, founder)
+      : byAmount(previousYearTax, `Steuer ${year - 1}:`, year, founder);
   return { ...vorschlag, unvollstaendig: unvollstaendigHinweis(basis, months < 12, vorschlag.frequency) };
 }
