@@ -113,6 +113,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `bank_duplicate_decisions` | Entscheidungen zu diesen Paaren und Gegenzeilen, die jeweils eine konkrete Entscheidung aufheben | nur anhängen, Audit, kein `TRUNCATE` |
 | `bank_duplicate_check` | Abschluss der einmaligen Prüfung bestehender Bankumsätze auf Dubletten, auch ohne Treffer | nur anhängen, Audit, kein `TRUNCATE` |
 | `bank_transactions` | Importierte Umsätze mit Hash zur Deduplizierung | nur anhängen, Audit |
+| `bank_pending_transactions` | Vorgemerkte Umsätze des letzten Kontoabrufs (#1394): Konto, Tag (soweit die Bank ihn nennt), Betrag, Gegenseite, Zweck; nur zur Anzeige, der nächste Abruf ersetzt sie | löschbar, Audit (ohne Gegenseite, IBAN und Zweck), kein `TRUNCATE` |
 | `bank_statements` | Kontoauszug als Datei (#2546): Konto, Datei (SHA-256, Typ), Zeitraum, Nummer, Salden, `locked_at` | Entwurf änderbar, festgeschrieben gesperrt und versiegelt; eine Datei nur an einem nicht stornierten Auszug; Audit, kein `TRUNCATE` |
 | `bank_statement_transactions` | Umsätze eines Kontoauszugs | nur am Entwurf änderbar, Teil des Siegels; Trigger prüft das Konto und höchstens einen nicht stornierten Auszug je Umsatz; Audit, kein `TRUNCATE` |
 | `bank_statement_cancellations` | Storno eines festgeschriebenen Kontoauszugs, höchstens eines | nur anhängen, versiegelt, Audit, kein `TRUNCATE` |

@@ -98,6 +98,8 @@ export interface FintsTestbank {
     camtGeteilt: boolean;
     anfragen: FintsTestbankAnfrage[];
   };
+  /** Hält die nächste Anfrage zurück, bis `freigeben` sie beantworten lässt; `gefragt` wartet, bis sie da ist */
+  naechsteAnhalten(): { gefragt: Promise<void>; freigeben: () => void };
   schliessen(): Promise<void>;
 }
 
@@ -348,10 +350,15 @@ export async function startFintsTestbank(optionen: FintsTestbankOptionen): Promi
     offen: new Map(),
     zaehler: 0,
   };
+  /** Angehaltene Anfragen, je Aufruf von naechsteAnhalten eine */
+  const halte: { da: () => void; frei: Promise<void> }[] = [];
   const server: Server = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on("data", (c: Buffer) => chunks.push(c));
-    request.on("end", () => {
+    request.on("end", async () => {
+      const halt = halte.shift();
+      halt?.da();
+      await halt?.frei;
       if (bank.zustand.nichtErreichbar) {
         response.writeHead(503).end("Wartung");
         return;
@@ -366,6 +373,12 @@ export async function startFintsTestbank(optionen: FintsTestbankOptionen): Promi
   return {
     url: `http://127.0.0.1:${port}/fints`,
     zustand: bank.zustand,
+    naechsteAnhalten: () => {
+      const halt = { freigeben: () => {} };
+      const frei = new Promise<void>((resolve) => (halt.freigeben = resolve));
+      const gefragt = new Promise<void>((da) => void halte.push({ da, frei }));
+      return { gefragt, freigeben: halt.freigeben };
+    },
     schliessen: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
