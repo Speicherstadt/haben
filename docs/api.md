@@ -214,7 +214,7 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 
 ## Kundenart am Kontakt
 
-`kundenart` ist `privatperson`, eine Rechtsform wie `gmbh` oder `ungeklaert`; alle Werte nennt die OpenAPI-Beschreibung. `POST /kontakte` ohne das Feld legt den Kontakt als `ungeklaert` an, `PATCH /kontakte/{id}` lässt es dann stehen. `GET /angebote/{id}` nennt unter `kundenart` den Stand beim [Festschreiben](angebote.md#angebot-schreiben), im Entwurf und bei Angeboten von vor diesem Feld `null`. Setzen lässt sie sich am Angebot nicht.
+`kundenart` ist `privatperson`, eine Rechtsform wie `gmbh` oder `ungeklaert`; alle Werte nennt die OpenAPI-Beschreibung. `POST /kontakte` ohne das Feld legt den Kontakt als `ungeklaert` an, `PATCH /kontakte/{id}` lässt es dann stehen, auch wenn der Kontakt kein Kunde mehr ist. `GET /angebote/{id}` nennt unter `kundenart` den Stand beim [Festschreiben](angebote.md#angebot-schreiben), im Entwurf und bei Angeboten von vor diesem Feld `null`. Setzen lässt sie sich am Angebot nicht.
 
 ## Tags am Kontakt
 

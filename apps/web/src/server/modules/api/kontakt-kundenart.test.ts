@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, ohneTrigger, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /* Kundenart am Kontakt und am Angebot (#781) über die REST-API. Alle Daten sind erfunden. */
 
@@ -45,6 +45,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Kundenart (Postgres, #781)", () => 
     expect((await call("PATCH", pfad, { ort: "Regensburg" })).body).toMatchObject({ kundenart: "gmbh" });
     expect((await call("PATCH", pfad, { kundenart: "b2b" })).status).toBe(400);
     expect((await call("GET", pfad)).body).toMatchObject({ kundenart: "gmbh" });
+    // Wechselt die Rolle zum Lieferanten, bleibt sie gespeichert
+    expect((await call("PATCH", pfad, { isCustomer: false, isSupplier: true })).body).toMatchObject({ kundenart: "gmbh" });
   });
 
   it("steht am festgeschriebenen Angebot mit dem Stand vom Festschreiben, am Entwurf und an älteren Angeboten als null", async () => {
@@ -58,7 +60,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Kundenart (Postgres, #781)", () => 
     expect(entwurf).toMatchObject({ status: 201, body: { kundenart: null } });
     await quotes.finalizeQuote("test-user", entwurf.body.id);
     await call("PATCH", `/kontakte/${kontakt.id}`, { kundenart: "einzelunternehmen" });
-    expect((await call("GET", `/angebote/${entwurf.body.id}`)).body).toMatchObject({ kundenart: "privatperson" });
+    const angebot = async () => (await call("GET", `/angebote/${entwurf.body.id}`)).body;
+    expect(await angebot()).toMatchObject({ kundenart: "privatperson" });
+    // So steht ein Angebot da, das vor der Kundenart festgeschrieben wurde
+    await ohneTrigger(sql, (tx) => tx`update quotes set buyer = buyer - 'kundenart' where id = ${entwurf.body.id}`);
+    expect(await angebot()).toMatchObject({ kundenart: null });
   });
 
   it("nimmt am Angebot keine eigene Kundenart an", async () => {

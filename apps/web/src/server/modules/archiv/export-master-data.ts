@@ -65,7 +65,7 @@ export async function* masterDataFiles(
         iso(c.updatedAt),
         c.id,
         (tags.get(c.id) ?? []).map((tag) => tag.name).join(", "),
-        KUNDENARTEN[c.kundenart],
+        c.isCustomer ? KUNDENARTEN[c.kundenart] : "",
       ]),
     ),
     compress: true,

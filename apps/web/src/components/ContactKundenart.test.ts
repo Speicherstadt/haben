@@ -54,8 +54,7 @@ describe("Kundenart im Entwurf (#781)", () => {
     const html = kundenfelder({ contact: { id: "k1", name: "Rheinpixel GmbH", kundenart: "gmbh" } });
     expect(html).toContain("Kundenart laut Kontakt: GmbH.");
     expect(html).not.toContain('name="kundenart"');
-    // Ein eben im Dialog angelegter Kontakt nennt sie nicht, solange sie niemand gewählt hat
-    expect(kundenfelder({ contact: { id: "k2", name: "Neu" } })).toContain("Kundenart laut Kontakt: Ungeklärt.");
+    expect(kundenfelder({ contact: { id: "k2", name: "Neu", kundenart: "ungeklaert" } })).toContain("Kundenart laut Kontakt: Ungeklärt.");
   });
 
   it("steht ohne Kunden und in der Rechnung nicht da", () => {

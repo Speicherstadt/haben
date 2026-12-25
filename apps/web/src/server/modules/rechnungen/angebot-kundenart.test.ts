@@ -99,4 +99,24 @@ describe.skipIf(!testDatabaseUrl)("Kundenart am Kontakt und im Angebot (Postgres
     expect(gespeichert!.buyer).toMatchObject({ name: "Sportfreunde Beispielstadt" });
     expect(gespeichert!.buyer).not.toHaveProperty("kundenart");
   });
+
+  it("steht auch nicht im Käuferstand der Auftragsbestätigung und des Lieferscheins zum Angebot", async () => {
+    const briefe = await import("./order-documents.ts");
+    const { db } = await import("../../db/index.ts");
+    const { loadCompany } = await import("../stammdaten/index.ts");
+    const { id } = await anlegen("Sportfreunde Beispielstadt", { kundenart: "verein" });
+    const angebot = await festschreiben(id);
+    await angebote.setQuoteDecision(actor, angebot.id, "angenommen");
+    const angenommen = await briefe.acceptedQuote(angebot.id);
+    const { buyer, seller, contactId } = angenommen.quote;
+    const bestaetigung = await briefe.confirmationQuoteDocument(db, angenommen, await loadCompany());
+    const vorlage = { seller, contactId, deliveryDate: "2026-10-06", date: "2026-10-06", serviceFrom: null, lines: [] };
+    const lieferscheine = [contactId, null].map((kontakt) =>
+      briefe.deliveryNoteContent(db, null, { ...vorlage, buyer, contactId: kontakt } as unknown as Parameters<typeof briefe.deliveryNoteContent>[2], ""),
+    );
+    for (const brief of [bestaetigung, ...(await Promise.all(lieferscheine))]) {
+      expect(brief.buyer).toMatchObject({ name: "Sportfreunde Beispielstadt" });
+      expect(brief.buyer).not.toHaveProperty("kundenart");
+    }
+  });
 });

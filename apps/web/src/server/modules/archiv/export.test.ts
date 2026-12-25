@@ -70,6 +70,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
       defaultFormat: null,
       tags: ["Stammkunde", "Hamburg"],
     });
+    const lieferant = { strasse: "Papierweg 1", plz: "24103", ort: "Kiel", land: "DE", ustId: "", iban: "", leitwegId: "", defaultFormat: null };
+    await contacts.createContact(actor, { ...lieferant, kundennummer: "", name: "Papierlieferant Beispiel", isCustomer: false, isSupplier: true });
     const finalize = async (issueDate: string, description: string) => {
       const draft = await invoices.createDraft(actor, {
         contactId: contact.id,
@@ -341,6 +343,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
       "\uFEFFKundennummer;Name;Adresszusatz;Straße;PLZ;Ort;Land;E-Mail;Telefon;USt-IdNr.;IBAN;Leitweg-ID;Rechnungsformat;Version;Archiviert;Angelegt;Geändert;ID;Tags;Kundenart",
     );
     expect(kontakte.find((zeile) => zeile.startsWith("10001;"))).toMatch(/;[0-9a-f-]{36};Hamburg, Stammkunde;Ungeklärt$/);
+    // Ein reiner Lieferant hat keine Kundenart
+    expect(kontakte.find((zeile) => zeile.includes(";Papierlieferant Beispiel;"))).toMatch(/;[0-9a-f-]{36};;$/);
     expect(JSON.parse(text(files["stammdaten/firma.json"]))).toMatchObject({ name: "Testfirma", steuernummer: "198/113/10010" });
     expect(text(files["protokoll/audit.csv"])).toContain(";invoices;");
     expect(text(files["protokoll/audit.csv"])).toMatch(/^\uFEFFZeitpunkt;.*;Nr\.;Ketten-Nr\.;Vorgänger-Hash;Hash\r\n/);
