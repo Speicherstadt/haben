@@ -1,23 +1,29 @@
 import {
+  EINGESCHLAFEN_NACH_MONATEN,
+  kundenStatus,
   roundHalfAwayFromZero,
   vorjahreszeitraum,
   zahlungsdauerKunde,
   zahlungsdauerRechnung,
   type BasisPoints,
+  type InvoiceDocumentType,
   type KundenDauer,
+  type KundenStand,
   type RechnungsDauer,
   type Zeitraum,
 } from "@haben/core";
 import { inArray } from "drizzle-orm";
+import { OHNE_KONTAKT, type KundenZahl } from "../../../lib/kunden-auswahl.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceLosses, invoicePaymentDates, listInvoices } from "../rechnungen/index.ts";
 
 /*
- * Auswertungen › Kunden (#1384): Rangliste nach Umsatz, Abhängigkeit von den größten Kunden und Zahlungsdauer je Kunde.
+ * Auswertungen › Kunden (#1384, #3181): Rangliste nach Umsatz mit Status, Abhängigkeit von den größten Kunden und
+ * Zahlungsdauer je Kunde, dazu die Rechnungen hinter jeder Zahl. Beide rechnen aus derselben Grundlage.
  * Rechnet nur aus festgeschriebenen Rechnungen, Zahlungen und Mahnungen und bucht nichts.
  */
 
-export interface KundenZeile {
+export interface KundenZeile extends KundenStand {
   contactId: string;
   name: string;
   /** Netto aller festgeschriebenen Rechnungen im Zeitraum, Stornos und Korrekturen verrechnet */
@@ -65,52 +71,92 @@ export async function zahlungsdauern(rechnungen: { id: string }[], q: Db | Tx = 
   return dauern;
 }
 
-export async function kundenBericht(zeitraum: Zeitraum, heute: string, q: Db | Tx = db): Promise<KundenBericht> {
+type Rechnung = Awaited<ReturnType<typeof listInvoices>>[number];
+
+interface Grundlage {
+  /** Alle Jahre, für den Status */
+  festgeschrieben: Rechnung[];
+  aktuell: Rechnung[];
+  vorher: Rechnung[];
+  /** Je Rechnung des Zeitraums */
+  dauern: Map<string, RechnungsDauer>;
+  verluste: Map<string, number>;
+  mahnungen: Map<string, number>;
+}
+
+/** Was Rangliste und Rechnungen hinter einer Zahl gemeinsam haben: Die Liste ergibt dadurch genau die Zahl */
+async function grundlage(zeitraum: Zeitraum, heute: string, q: Db | Tx): Promise<Grundlage> {
   const vorjahr = vorjahreszeitraum(zeitraum);
   const festgeschrieben = (await listInvoices(heute, undefined, q)).filter((i) => i.status === "final");
   const imZeitraum = (z: Zeitraum) => festgeschrieben.filter((i) => i.issueDate >= z.von && i.issueDate <= z.bis);
   const aktuell = imZeitraum(zeitraum);
-  const vorher = imZeitraum(vorjahr);
-
-  const bezahlte = aktuell.filter((i) => i.kind === "rechnung" && i.listStatus === "bezahlt");
-  const dauern = new Map<string, RechnungsDauer[]>();
-  for (const [id, dauer] of await zahlungsdauern(bezahlte, q)) {
-    const contactId = bezahlte.find((i) => i.id === id)?.contactId;
-    if (contactId) dauern.set(contactId, [...(dauern.get(contactId) ?? []), dauer]);
-  }
-
   const rechnungsIds = aktuell.filter((i) => i.kind === "rechnung").map((i) => i.id);
-  const verluste = await invoiceLosses(rechnungsIds, q);
+  const mahnzeilen =
+    rechnungsIds.length > 0
+      ? await q.select({ invoiceId: schema.dunnings.invoiceId }).from(schema.dunnings).where(inArray(schema.dunnings.invoiceId, rechnungsIds))
+      : [];
   const mahnungen = new Map<string, number>();
-  if (rechnungsIds.length > 0) {
-    const mahnzeilen = await q.select({ invoiceId: schema.dunnings.invoiceId }).from(schema.dunnings).where(inArray(schema.dunnings.invoiceId, rechnungsIds));
-    const kontakt = new Map(aktuell.map((i) => [i.id, i.contactId]));
-    for (const { invoiceId } of mahnzeilen) {
-      const contactId = kontakt.get(invoiceId);
-      if (contactId) mahnungen.set(contactId, (mahnungen.get(contactId) ?? 0) + 1);
-    }
-  }
+  for (const { invoiceId } of mahnzeilen) mahnungen.set(invoiceId, (mahnungen.get(invoiceId) ?? 0) + 1);
+  return {
+    festgeschrieben,
+    aktuell,
+    vorher: imZeitraum(vorjahr),
+    dauern: await zahlungsdauern(
+      aktuell.filter((i) => i.kind === "rechnung" && i.listStatus === "bezahlt"),
+      q,
+    ),
+    verluste: await invoiceLosses(rechnungsIds, q),
+    mahnungen,
+  };
+}
 
-  const summe = (liste: typeof aktuell) => liste.reduce((s, i) => s + i.net, 0);
-  const ohneKontaktListe = aktuell.filter((i) => !i.contactId);
-  const gesamt = summe(aktuell);
-  const kontakte = [...new Set(aktuell.map((i) => i.contactId).filter((id): id is string => id !== null))];
-  const zeilen = kontakte
-    .map((contactId): KundenZeile => {
-      const eigene = aktuell.filter((i) => i.contactId === contactId);
-      const ausgebucht = eigene.filter((i) => i.kind === "rechnung" && (verluste.get(i.id) ?? 0) > 0);
-      const netto = summe(eigene);
-      return {
-        contactId,
-        name: eigene[0]!.customer,
-        netto,
-        anteilBp: anteil(netto, gesamt),
-        vorjahrNetto: summe(vorher.filter((i) => i.contactId === contactId)),
-        anzahlRechnungen: eigene.filter((i) => i.kind === "rechnung").length,
-        dauer: zahlungsdauerKunde(dauern.get(contactId) ?? []),
-        mahnungen: mahnungen.get(contactId) ?? 0,
-        ausgebucht: { anzahl: ausgebucht.length, betrag: ausgebucht.reduce((s, i) => s + verluste.get(i.id)!, 0) },
-      };
+const summe = (liste: readonly Rechnung[]) => liste.reduce((s, i) => s + i.net, 0);
+
+/** Rechnungen je Kontakt; ohne Kontakt unter `OHNE_KONTAKT` */
+function jeKontakt(liste: readonly Rechnung[]): Map<string, Rechnung[]> {
+  const gruppen = new Map<string, Rechnung[]>();
+  for (const i of liste) {
+    const key = i.contactId ?? OHNE_KONTAKT;
+    const gruppe = gruppen.get(key);
+    if (gruppe) gruppe.push(i);
+    else gruppen.set(key, [i]);
+  }
+  return gruppen;
+}
+
+/** Die Zahlen eines Kunden aus seinen Rechnungen im Zeitraum (`eigene`), ohne Status und Vorjahr */
+function kundenZahlen(eigene: readonly Rechnung[], gesamt: number, { dauern, verluste, mahnungen }: Grundlage) {
+  const ausgebucht = eigene.map((i) => verluste.get(i.id) ?? 0).filter((betrag) => betrag > 0);
+  const netto = summe(eigene);
+  return {
+    netto,
+    anteilBp: anteil(netto, gesamt),
+    anzahlRechnungen: eigene.filter((i) => i.kind === "rechnung").length,
+    dauer: zahlungsdauerKunde(eigene.flatMap((i) => dauern.get(i.id) ?? [])),
+    mahnungen: eigene.reduce((s, i) => s + (mahnungen.get(i.id) ?? 0), 0),
+    ausgebucht: { anzahl: ausgebucht.length, betrag: ausgebucht.reduce((s, betrag) => s + betrag, 0) },
+  };
+}
+
+/**
+ * Rangliste des Zeitraums. Eine Zeile bekommt, wer im Zeitraum eine Rechnung, ein Storno oder eine Korrektur hat, dazu jeder
+ * eingeschlafene Kunde, auch ohne Umsatz. `schwelle`: nach so vielen Monaten ohne Rechnung gilt ein Kunde als eingeschlafen.
+ */
+export async function kundenBericht(zeitraum: Zeitraum, heute: string, schwelle = EINGESCHLAFEN_NACH_MONATEN, q: Db | Tx = db): Promise<KundenBericht> {
+  const basis = await grundlage(zeitraum, heute, q);
+  const aktuell = jeKontakt(basis.aktuell);
+  const vorher = jeKontakt(basis.vorher);
+  const gesamt = summe(basis.aktuell);
+  const zeilen = [...jeKontakt(basis.festgeschrieben)]
+    .filter(([contactId]) => contactId !== OHNE_KONTAKT)
+    .flatMap(([contactId, alle]): KundenZeile[] => {
+      const eigene = aktuell.get(contactId) ?? [];
+      // Stornierte Rechnungen, Stornos und Korrekturen sind kein Zeichen, dass der Kunde noch kauft
+      const tage = alle.filter((i) => i.kind === "rechnung" && i.cancelledBy === null).map((i) => i.issueDate);
+      const stand = kundenStatus(tage, zeitraum, heute, schwelle);
+      if (eigene.length === 0 && stand.status !== "eingeschlafen") return [];
+      const name = (eigene[0] ?? alle[0]!).customer;
+      return [{ contactId, name, ...stand, ...kundenZahlen(eigene, gesamt, basis), vorjahrNetto: summe(vorher.get(contactId) ?? []) }];
     })
     .sort((a, b) => b.netto - a.netto || a.name.localeCompare(b.name, "de"));
 
@@ -119,12 +165,52 @@ export async function kundenBericht(zeitraum: Zeitraum, heute: string, q: Db | T
       zeilen.slice(0, n).reduce((s, z) => s + Math.max(z.netto, 0), 0),
       gesamt,
     );
+  const ohneKontakt = aktuell.get(OHNE_KONTAKT) ?? [];
   return {
     zeitraum,
-    vorjahr,
+    vorjahr: vorjahreszeitraum(zeitraum),
     netto: gesamt,
-    ohneKontakt: { netto: summe(ohneKontaktListe), anzahlRechnungen: ohneKontaktListe.filter((i) => i.kind === "rechnung").length },
+    ohneKontakt: { netto: summe(ohneKontakt), anzahlRechnungen: ohneKontakt.filter((i) => i.kind === "rechnung").length },
     zeilen,
     abhaengigkeit: { top1Bp: topAnteil(1), top3Bp: topAnteil(3), top5Bp: topAnteil(5) },
   };
+}
+
+/** Eine Rechnung hinter einer Zahl der Rangliste */
+export interface KundenRechnung {
+  id: string;
+  number: string | null;
+  issueDate: string;
+  kind: "rechnung" | "storno" | "korrektur";
+  variant: "abschlag" | "schluss" | null;
+  documentType: InvoiceDocumentType | null;
+  netto: number;
+  dauer: RechnungsDauer | null;
+  mahnungen: number;
+  ausgebucht: number;
+}
+
+/** Die Rechnungen hinter einer Zahl der Rangliste, die neueste zuerst; `kunde` ist die Kontakt-ID oder `OHNE_KONTAKT` */
+export async function kundenRechnungen(zeitraum: Zeitraum, heute: string, kunde: string, zahl: KundenZahl, q: Db | Tx = db): Promise<KundenRechnung[]> {
+  const basis = await grundlage(zeitraum, heute, q);
+  const gehoertDazu: Record<KundenZahl, (i: Rechnung) => boolean> = {
+    umsatz: () => true,
+    vorjahr: () => true,
+    rechnungen: (i) => i.kind === "rechnung",
+    zahlung: (i) => basis.dauern.has(i.id),
+    mahnungen: (i) => basis.mahnungen.has(i.id),
+    ausgebucht: (i) => (basis.verluste.get(i.id) ?? 0) > 0,
+  };
+  return (jeKontakt(zahl === "vorjahr" ? basis.vorher : basis.aktuell).get(kunde) ?? []).filter(gehoertDazu[zahl]).map((i) => ({
+    id: i.id,
+    number: i.number,
+    issueDate: i.issueDate,
+    kind: i.kind,
+    variant: i.variant,
+    documentType: i.documentType,
+    netto: i.net,
+    dauer: basis.dauern.get(i.id) ?? null,
+    mahnungen: basis.mahnungen.get(i.id) ?? 0,
+    ausgebucht: basis.verluste.get(i.id) ?? 0,
+  }));
 }
