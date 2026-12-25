@@ -1562,7 +1562,9 @@ test("Auftragsbestätigung mit Teilmengen: 5 und dann 15 von 20 (#3182)", async 
   const positionen = page.getByRole("list", { name: "Mengen je Position" });
   await expect(positionen).toContainText("Bestätigt5 Std.");
   await menge.fill("16");
-  await expect(page.getByRole("status").filter({ hasText: "Mehr als im Angebot offen" })).toContainText("Position 1 bestätigt 16\u00a0Std.");
+  await expect(page.getByRole("status").filter({ hasText: "Mehr als im Angebot offen" })).toContainText(
+    "Position 1: 16\u00a0Std. eingetragen, offen sind 15\u00a0Std.",
+  );
   expect(await axeVerstoesse(page)).toEqual([]);
   await menge.fill("15");
   await festschreiben.click();

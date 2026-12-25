@@ -306,7 +306,10 @@ describe.skipIf(!testDatabaseUrl)("Teilmengen in der Auftragsbestätigung (Postg
   });
 
   it("sperrt, wenn sich eine ältere Bestätigung nicht eindeutig zuordnen lässt (gleichlautende Positionen)", async () => {
-    const quote = await angebot([{ ...einrichtung, heading: "Keller", kind: "optional" }, { ...einrichtung, heading: "Bad" }]);
+    const quote = await angebot([
+      { ...einrichtung, heading: "Keller", kind: "optional" },
+      { ...einrichtung, heading: "Bad" },
+    ]);
     const alt = await bestaetigen(quote.id);
     const document = await dokument(alt.id);
     const lines = document.lines.map(({ quotePosition: _, ...line }: { quotePosition?: number }) => line);

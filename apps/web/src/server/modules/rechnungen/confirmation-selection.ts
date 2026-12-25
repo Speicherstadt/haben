@@ -88,9 +88,7 @@ function quotePositions(lines: ConfirmedLine[], quoted: QuotedLine[]): { positio
     return match?.position;
   });
   const ambiguous = lines.some(
-    (line) =>
-      line.quotePosition === undefined &&
-      quoted.filter((q) => sameContent(q, line)).length > lines.filter((other) => sameContent(other, line)).length,
+    (line) => line.quotePosition === undefined && quoted.filter((q) => sameContent(q, line)).length > lines.filter((other) => sameContent(other, line)).length,
   );
   return { positions, ambiguous };
 }

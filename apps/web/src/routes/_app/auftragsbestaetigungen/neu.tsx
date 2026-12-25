@@ -17,7 +17,7 @@ import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { finalizeOrderConfirmation, getNewOrderConfirmation } from "../../../server/functions/order-confirmations.ts";
 import { ERSTES_DATUM, LETZTES_DATUM } from "../../../lib/jahre.ts";
-import { QuotePositions, useQuoteSelection } from "./-bestaetigung-angebot.tsx";
+import { formKey, QuotePositions, useQuoteSelection } from "./-bestaetigung-angebot.tsx";
 import {
   CONFIRMATION_ABSCHNITT_ID,
   CONFIRMATION_FELDER,
@@ -39,7 +39,7 @@ export type NewConfirmation = Awaited<ReturnType<typeof getNewOrderConfirmation>
 
 function OrderConfirmationPage() {
   const data = Route.useLoaderData();
-  return <ConfirmationForm key={data.quote?.id ?? "direkt"} data={data} />;
+  return <ConfirmationForm key={data.quote ? formKey(data.quote) : "direkt"} data={data} />;
 }
 
 /** Je geöffnetem Formular ein Schlüssel; getRandomValues funktioniert auch auf lokalen HTTP-Installationen. */
@@ -175,7 +175,7 @@ function ConfirmationForm({ data }: { data: NewConfirmation }) {
   const { busy, quote, direct, check, notice } = form;
   useFokusNachSperre(busy);
   const buyer = quote?.customer ?? form.allContacts.find((contact) => contact.id === form.contactId)?.name ?? "";
-  const total = quote ? form.selection.gross : computeInvoiceTotals(form.parsed, form.priceMode).gross;
+  const total = quote ? (form.selection.gross ?? 0) : computeInvoiceTotals(form.parsed, form.priceMode).gross;
   return (
     <>
       <div className="page-head">
