@@ -705,6 +705,8 @@ Die Antwort ist der Beleg mit `url`, dem Link auf seine Seite in Haben, und `iss
   "supplierName": "Hetzner Online GmbH",
   "invoiceNumber": "R0018834512",
   "documentDate": "2026-09-30",
+  "buyerOrderReference": "4500012345",
+  "despatchAdviceReference": "LS-0815",
   "gross": 3856,
   "externalSource": "archiv",
   "externalId": "4711",
@@ -727,6 +729,7 @@ Stand abfragen, etwa ob ein Beleg schon geprüft und gebucht ist:
 ```sh
 curl -s "$HABEN/belege?externalSource=archiv&externalId=4711" -H "Authorization: Bearer $TOKEN"
 curl -s "$HABEN/belege?status=neu" -H "Authorization: Bearer $TOKEN"
+curl -s "$HABEN/belege?buyerOrderReference=4500012345" -H "Authorization: Bearer $TOKEN"
 curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -739,6 +742,8 @@ curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`, `gutschrift` oder `ausgangsrechnung`, wenn dieselbe Datei als Gutschrift oder eigene Rechnung übernommen ist) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
 
 Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon, `status=wartend` fragt sie direkt ab.
+
+**Bestell- und Lieferscheinnummer:** Die Einzelansicht nennt sie als `buyerOrderReference` (BT-13) und `despatchAdviceReference` (BT-16), aber nur [aus einer E-Rechnung](belege.md#e-rechnungen); sonst sind beide leer. Ändern lassen sie sich nicht. `GET /belege` filtert nach beiden, einzeln oder zusammen und mit den übrigen Filtern. Es zählt die ganze Nummer in derselben Groß- und Kleinschreibung.
 
 Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege.md#stornieren-und-neu-erfassen)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Löschen lässt sich ein Beleg nur in Haben.
 
