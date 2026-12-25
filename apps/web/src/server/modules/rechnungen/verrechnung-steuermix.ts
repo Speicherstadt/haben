@@ -23,8 +23,8 @@ export function mixeNachVerrechnungen(
 
 /**
  * Was je Gegenrechnung verrechnet bleibt: die Zeilen zusammengezählt, die Gegenzeile einer Aufhebung abgezogen, nur über 0.
- * Die eine Regel für den Mix nach Verrechnungen (mixeNachVerrechnungen) und den offenen Teil einer Korrektur (offene-posten.ts):
- * Beide müssen gleich runden, sonst verschiebt eine Ausbuchung einen Cent zwischen den Sätzen (#2136).
+ * Der Mix nach Verrechnungen (mixeNachVerrechnungen) und der offene Teil einer Korrektur (bank/rest-nach-korrekturen.ts) müssen
+ * gleich runden, sonst verschiebt eine Ausbuchung einen Cent zwischen den Sätzen (#2136).
  */
 export function verrechnetJeGegenrechnung(zeilen: readonly { counterInvoiceId: string; amount: number }[]): Map<string, number> {
   const netto = new Map<string, number>();
