@@ -10,12 +10,15 @@ vi.mock("@tanstack/react-start", () => {
 vi.mock("../middleware.ts", () => ({ authMiddleware: {}, readMiddleware: {} }));
 
 let sql: postgres.Sql;
+let detail: (aufruf: { data: string; context: { user: { role: string } } }) => Promise<Record<string, unknown>>;
 
 beforeAll(async () => {
   if (!testDatabaseUrl) return;
   sql = await setupTestDb();
   await leeren(sql)`truncate documents, company cascade`;
   await sql`insert into company (id, name, kontenrahmen) values (1, 'Testfirma', 'SKR03')`;
+  // Das Laden dauert unter Last Sekunden, deshalb nicht im ersten Test
+  detail = (await import("./documents.ts")).getDocumentDetail as unknown as typeof detail;
 }, 30_000);
 
 afterAll(async () => {
@@ -27,8 +30,6 @@ it.skipIf(!testDatabaseUrl).each([
   ["xrechnung", { buyerOrderReference: "4500012345", despatchAdviceReference: "LS-0815" }],
   ["ki", { buyerOrderReference: "", despatchAdviceReference: "" }],
 ])("die Belegseite bekommt Bestell- und Lieferscheinnummer nur aus einer E-Rechnung: %s (#3498)", async (herkunft, erwartet) => {
-  const { getDocumentDetail } = await import("./documents.ts");
-  const detail = getDocumentDetail as unknown as (a: { data: string; context: { user: { role: string } } }) => Promise<Record<string, unknown>>;
   const gelesen = { buyerOrderReference: "4500012345", sellerOrderReference: "AN-1", despatchAdviceReference: "LS-0815" };
   const [beleg] = await sql<{ id: string }[]>`
     insert into documents (sha256, filename, mime_type, size, extracted_by, extraction_status, extraction)
