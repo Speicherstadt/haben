@@ -1585,7 +1585,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await go("/einstellungen?bereich=ki");
   await form.getByLabel("Name").fill("Shop-Lieferscheine");
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
-  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
   await rechte.getByRole("checkbox", { name: /lieferscheine:festschreiben/ }).check();
   await expect(unbezahlt).toHaveCount(0);
   await form.getByLabel("Quelle des Dienstes").click();

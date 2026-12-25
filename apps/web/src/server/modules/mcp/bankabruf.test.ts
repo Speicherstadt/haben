@@ -106,6 +106,15 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Bankabruf (Postgres, #3886)", (
     expect(eb.zustand.abrufe).toBe(abrufe);
   });
 
+  it("Enable Banking: ein gescheitertes Verbinden heißt nicht abgelaufene Zustimmung", async () => {
+    await ebVerbinden();
+    await t.sql`update bank_connections set status = 'fehler', last_error = 'Abgebrochen', accounts = '[]'::jsonb`;
+    const { meldung, abgerufen } = await eine();
+    expect(abgerufen).toBe(false);
+    expect(meldung).toMatch(/Verbinden .* nicht geklappt.*„Neu anmelden“/);
+    expect(meldung).not.toContain("Zustimmung");
+  });
+
   it("Vivid: ruft ab wie „Jetzt abrufen“ und versucht es mit einem abgelehnten Schlüssel nicht weiter", async () => {
     await t.bank.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_testschluessel" });
     const vonHand = await zeilen();
@@ -181,6 +190,8 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Bankabruf (Postgres, #3886)", (
     const [konto] = await t.sql<{ id: string }[]>`insert into bank_accounts (name, iban) values ('Sparbuch', 'DE75512108001245126199') returning id`;
     const { fehler } = await aufruf({ kontoId: konto!.id });
     expect(fehler).toContain("Dieses Konto hat keine Verbindung");
-    expect(fehler).toContain("http://localhost:3000/bank");
+    expect(fehler).toContain(`http://localhost:3000/bank?konto=${konto!.id}`);
+    // Bei Google Play, App Store und SumUp gibt es keinen Dateiimport (#3940)
+    expect(fehler).not.toContain("importieren");
   });
 });

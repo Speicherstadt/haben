@@ -56,6 +56,13 @@ const ausSchritt = ({ ok, neu, meldung, hinweise }: { ok: boolean; neu: number; 
   hinweise,
 });
 
+function ebWartet(status: Awaited<ReturnType<typeof listConnections>>[number]["status"]): string | null {
+  if (status === "aktiv") return null;
+  if (status === "wahl") return "Wähle zuerst in Haben, welche Konten abgerufen werden.";
+  if (status === "fehler") return "Das Verbinden mit der Bank hat nicht geklappt, den Grund zeigt Haben. Melde dich dort mit „Neu anmelden“ noch einmal an.";
+  return "Die Zustimmung bei der Bank gilt nicht mehr. Melde dich in Haben mit „Neu anmelden“ bei der Bank an.";
+}
+
 async function enableBanking(): Promise<Verbindung[]> {
   const verbindungen = await listConnections();
   return verbindungen
@@ -67,12 +74,7 @@ async function enableBanking(): Promise<Verbindung[]> {
       konten: kontenVon(c.accounts),
       letzterAbruf: c.lastSyncAt,
       hoechstensAmTag: HOECHSTENS_AM_TAG,
-      wartet:
-        c.status === "aktiv"
-          ? null
-          : c.status === "wahl"
-            ? "Wähle zuerst in Haben, welche Konten abgerufen werden."
-            : "Die Zustimmung bei der Bank gilt nicht mehr. Melde dich in Haben mit „Neu anmelden“ bei der Bank an.",
+      wartet: ebWartet(c.status),
       abrufen: async (actor) => {
         const { added, error, accounts } = await syncConnection(actor, c.id);
         return { neu: added, fehler: error, hinweise: accounts.flatMap((a) => a.gap ?? []) };
@@ -193,7 +195,7 @@ async function bankumsaetzeAbrufen(kontoId: string | undefined, actor: string) {
   const gewaehlt = kontoId ? alle.filter((v) => v.konten.some((k) => k.id === kontoId)) : alle;
   if (gewaehlt.length === 0)
     throw new McpError(
-      `${kontoId ? "Dieses Konto hat" : "Haben hat"} keine Verbindung, die sich hier abrufen lässt. Verbinden oder eine Datei importieren: ${link("/bank")}`,
+      `${kontoId ? "Dieses Konto hat" : "Haben hat"} keine Verbindung, die sich hier abrufen lässt. Was dort möglich ist, zeigt Haben: ${link(kontoId ? `/bank?konto=${kontoId}` : "/bank")}`,
     );
   const ergebnisse = [];
   for (const verbindung of gewaehlt) {
