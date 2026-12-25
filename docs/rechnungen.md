@@ -60,7 +60,7 @@ Verlässt du den Editor oder ein Formular wie den [Kontakt](kontakte.md) mit Än
 - Hast du seit dem Speichern etwas geändert, heißt der Eintrag **Speichern und PDF herunterladen**.
 - Der Download vergibt keine Nummer, bucht und versendet nichts und bettet kein XML ein.
 
-Das Entwurfs-PDF lädt nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht keine Entwürfe.
+Das Entwurfs-PDF laden der Inhaber und der Zugang [Angebote und Rechnungen](steuerberatung.md#angebote-und-rechnungen) (Kunden-IBAN gekürzt); die [Steuerberatung](steuerberatung.md) sieht keine Entwürfe.
 
 ### Bestellnummer, Auftrag und Lieferschein
 

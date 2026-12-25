@@ -1,5 +1,5 @@
 {
-  "id": "d29adf57-224f-46ac-8a1d-7ae2601624e2",
+  "id": "6cb8a35c-2628-41b4-8960-ce0b9a8de453",
   "prevId": "894eb03e-1d90-41d3-9ea0-52298b7f5a7e",
   "version": "7",
   "dialect": "postgresql",
@@ -14405,7 +14405,7 @@
       "checkConstraints": {
         "invitations_role": {
           "name": "invitations_role",
-          "value": "\"invitations\".\"role\" = 'steuerberatung'"
+          "value": "\"invitations\".\"role\" in ('steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false
@@ -15491,12 +15491,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "document_type": {
-          "name": "document_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "advance_type": {
           "name": "advance_type",
           "type": "text",
@@ -16240,10 +16234,6 @@
         "invoices_variant_kind": {
           "name": "invoices_variant_kind",
           "value": "\"invoices\".\"variant\" is null or \"invoices\".\"kind\" = 'rechnung'"
-        },
-        "invoices_document_type": {
-          "name": "invoices_document_type",
-          "value": "\"invoices\".\"document_type\" is null or (\"invoices\".\"document_type\" = 'gutschrift' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"variant\" is null)"
         },
         "invoices_advance_type": {
           "name": "invoices_advance_type",
@@ -26715,7 +26705,7 @@
       "checkConstraints": {
         "sso_roles_role": {
           "name": "sso_roles_role",
-          "value": "\"sso_roles\".\"role\" in ('inhaber', 'steuerberatung')"
+          "value": "\"sso_roles\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false
@@ -27825,7 +27815,7 @@
       "checkConstraints": {
         "user_role": {
           "name": "user_role",
-          "value": "\"user\".\"role\" in ('inhaber', 'steuerberatung')"
+          "value": "\"user\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false

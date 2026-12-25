@@ -157,13 +157,13 @@ export const DURCHLAEUFE = {
   "stores-abruf": 107,
   // Kontoabruf über Enable Banking (#2099): nur dieser Server fragt die nachgebaute API auf EB_ABRUF_PORT; 108 gehört STORES_PORT
   "enablebanking-abruf": 109,
-  // Übernommene Gutschrift heißt überall Gutschrift (#3744): eigener Server, damit fremdrechnung nicht länger wird; 110 gehört EB_ABRUF_PORT
-  "gutschrift-anzeige": 111,
   // Kontoauszüge als Datei und Sachkonten aus belege-steuern-bank getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts);
-  // 110 gehört EB_ABRUF_PORT, 112 bleibt für offene Pull Requests frei
+  // 110 gehört EB_ABRUF_PORT, 111 und 112 bleiben für offene Pull Requests frei
   "belege-steuern-bankkonten": 113,
   // Pauschalen und Monatsauswahl aus belege-steuern-einstellungen getrennt, ebenso
   "belege-steuern-pauschalen": 114,
+  // Übernommene Gutschrift heißt überall Gutschrift (#3744): eigener Server, damit fremdrechnung nicht länger wird
+  "gutschrift-anzeige": 115,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -265,6 +265,7 @@ export const MIT_DATEN_DATEIEN = [
   "serie-abschnitte.spec.ts",
   "status-anordnung.spec.ts",
   "steuerberatung.spec.ts",
+  "vertrieb.spec.ts",
   "theme-picker.spec.ts",
   "verfahrensdokumentation.spec.ts",
   "vorschau-breite.spec.ts",
