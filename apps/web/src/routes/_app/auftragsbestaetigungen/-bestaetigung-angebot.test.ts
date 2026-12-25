@@ -84,7 +84,7 @@ describe("Auswahl der Auftragsbestätigung aus einem Angebot (#3182)", () => {
   });
 
   it("sagt den Hinweis zur anderen Variante in einer Live-Region an (WCAG 4.1.3)", () => {
-    expect(html(quote([line(1)])).match(/role="status"/g)).toHaveLength(2);
+    expect(html(quote([line(1)])).match(/role="status"/g)).toHaveLength(1);
     expect(html(quote([line(1, { otherVariant: true })]))).toMatch(/role="status"><div class="banner banner-info">.*andere Variante/);
   });
 

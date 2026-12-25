@@ -133,8 +133,11 @@ export function QuotePositions({ quote, selection, error }: { quote: Quote; sele
           </div>
         ))}
       </div>
-      <MoreThanQuoted quote={quote} selection={selection} />
-      <OtherVariant quote={quote} selection={selection} />
+      {/* Die Live-Region steht immer da, damit Screenreader die Hinweise ansagen (WCAG 4.1.3) */}
+      <div className="stack" role="status">
+        <MoreThanQuoted quote={quote} selection={selection} />
+        <OtherVariant quote={quote} selection={selection} />
+      </div>
       <p className="amount">
         <strong>{selection.gross === null ? "–" : formatCurrency(selection.gross, quote.currency)} brutto</strong>
         {quote.discount?.kind === "prozent" && ` nach ${formatRate(quote.discount.value)} Gesamtrabatt`}
@@ -146,30 +149,27 @@ export function QuotePositions({ quote, selection, error }: { quote: Quote; sele
 /** Haupt- und Alternativposition zählen beim Abrechnen zusammen, das zeigt „Bestätigt“ je Position nicht */
 function OtherVariant({ quote, selection }: { quote: Quote; selection: QuoteSelection }) {
   const lines = quote.lines.filter((line, i) => line.otherVariant && (selection.parsed[i] ?? 0) > 0);
+  if (lines.length === 0) return null;
   return (
-    <div role="status">
-      {lines.length > 0 && (
-        <div className="banner banner-info">
-          <Icon name="info" />
-          <div>
-            Zu {lines.map((line) => `Position ${line.number}`).join(", ")} ist schon eine andere Variante bestätigt. {NOT_ALL_BILLABLE}
-          </div>
-        </div>
-      )}
+    <div className="banner banner-info">
+      <Icon name="info" />
+      <div>
+        Zu {lines.map((line) => `Position ${line.number}`).join(", ")} ist schon eine andere Variante bestätigt. {NOT_ALL_BILLABLE}
+      </div>
     </div>
   );
 }
 
 const NOT_ALL_BILLABLE = "Gehen Bestätigungen zusammen über das Angebot hinaus, gelten sie als Fassungen derselben Bestellung und sind nicht alle abrechenbar.";
 
-/** Hinweis, keine Sperre (#1572). Die Live-Region steht immer da, damit Screenreader ihn ansagen (WCAG 4.1.3) */
+/** Hinweis, keine Sperre (#1572) */
 function MoreThanQuoted({ quote, selection }: { quote: Quote; selection: QuoteSelection }) {
   const over = overDeliveries(
     quote.lines.map((line, i) => ({ position: line.quotePosition, ordered: line.quantity, delivered: line.confirmed, quantity: selection.parsed[i] ?? 0 })),
   );
   const allConfirmed = quote.lines.every((line) => line.confirmed >= line.quantity);
   return (
-    <div role="status">
+    <>
       {over.length > 0 && (
         <div className="banner banner-info">
           <Icon name="info" />
@@ -194,6 +194,6 @@ function MoreThanQuoted({ quote, selection }: { quote: Quote; selection: QuoteSe
         </div>
       )}
       {selection.partial && quote.planOnlyComplete && <p className="hint">Der Zahlungsplan hat feste Beträge: Auf eine Teilmenge druckt Haben ihn nicht.</p>}
-    </div>
+    </>
   );
 }
