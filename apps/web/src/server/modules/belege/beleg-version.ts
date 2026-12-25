@@ -38,7 +38,6 @@ const apiFeld = (feld: string) => API_FELD[feld] ?? feld;
 
 /** Was nur das Formular in Haben rechnet oder bestätigt, sodass die API den Beleg nicht ändert; null, wenn sie es kann */
 export function nurImFormular(doc: Document): string | null {
-  if (doc.currency !== "EUR") return "Kurs und Beträge in Euro eines Belegs in Fremdwährung rechnet das Formular in Haben.";
   if (doc.abrechnung) return "Betrag und Saldo einer Abrechnung über einen Zeitraum prüft das Formular in Haben.";
   if (doc.averageTaxRateApplies) return "Den Durchschnittssatz nach § 24 UStG bestätigt das Formular in Haben.";
   return null;

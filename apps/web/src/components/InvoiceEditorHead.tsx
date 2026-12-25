@@ -1,3 +1,4 @@
+import { NurFuerAndere } from "../lib/use-rolle.tsx";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "./Icon.tsx";
 import { FINALIZE_HINT, FINALIZE_HINT_ID, quoteTaxNumberHint, vorFestschreibenText } from "./InvoiceEditorHinweise.tsx";
@@ -9,6 +10,7 @@ import type { DocumentPreview } from "./DocumentPreview.tsx";
 import { PreviewButton } from "./PreviewButton.tsx";
 import { Status } from "./Status.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
+import { useVertrieb } from "../lib/use-rolle.tsx";
 
 // Kopf des Editors mit Titel und Knöpfen, darunter die Hinweise vor dem Festschreiben
 
@@ -16,9 +18,11 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
   const {
     replaces,
     alreadyPaid,
+    assistant,
     busy,
     customerNumberIssue,
     dirty,
+    geaendert,
     issues,
     kind,
     letterIssues,
@@ -32,12 +36,14 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
     taxTreatment,
     title,
   } = editor;
+  // „vertrieb“ schreibt Angebote fest, Rechnungen nicht (#607)
+  const darfFestschreiben = !useVertrieb() || quote;
   const currentSellerIssues = alreadyPaid || (!quote && kind !== "rechnung") ? sellerIssues.filter((i) => i !== "IBAN fehlt") : sellerIssues;
   const weitere = [
     ...new Set([
       ...(customerNumberIssue ? [customerNumberIssue.replace(/\.$/, "")] : []),
       ...(numberLengthIssue ? [numberLengthIssue.replace(/\.$/, "")] : []),
-      ...(dirty ? [] : issues.filter((i) => !i.startsWith("Firmendaten"))),
+      ...(geaendert ? [] : issues.filter((i) => !i.startsWith("Firmendaten"))),
     ]),
   ];
   const blocking = currentSellerIssues.length + weitere.length > 0;
@@ -62,9 +68,11 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
           <button type="submit" form="invoice-form" className="btn" disabled={busy || !dirty}>
             Speichern
           </button>
-          <button type="button" className="btn btn-primary" title={FINALIZE_HINT} aria-describedby={FINALIZE_HINT_ID} disabled={busy} onClick={onFinalize}>
-            Festschreiben
-          </button>
+          {darfFestschreiben && (
+            <button type="button" className="btn btn-primary" title={FINALIZE_HINT} aria-describedby={FINALIZE_HINT_ID} disabled={busy} onClick={onFinalize}>
+              Festschreiben
+            </button>
+          )}
           <MoreActionsMenu items={entwurfMenue(editor, onCopy)} />
         </div>
       </div>
@@ -75,9 +83,11 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
           <span>
             {vorFestschreibenText(currentSellerIssues, weitere)}{" "}
             {currentSellerIssues.length > 0 && (
-              <Link to="/einstellungen" search={{ bereich: "firma" }}>
-                Firmendaten ergänzen
-              </Link>
+              <NurFuerAndere>
+                <Link to="/einstellungen" search={{ bereich: "firma" }}>
+                  Firmendaten ergänzen
+                </Link>
+              </NurFuerAndere>
             )}
           </span>
         </div>
@@ -86,7 +96,21 @@ export function InvoiceEditorHead({ editor, preview, onCopy }: { editor: Invoice
       <LetterIssuesBanner issues={letterIssues} />
       <NoticeBanner notice={notice} />
       {replaces && <InvoiceReplacementNotice reference={replaces} />}
+      {assistant && <AssistantDraftBanner assistant={assistant} />}
     </>
+  );
+}
+
+/** Woher der Entwurf kommt (#3885): Festgeschrieben wird er erst, wenn der Inhaber ihn geprüft hat */
+function AssistantDraftBanner({ assistant }: { assistant: string }) {
+  return (
+    <div className="banner banner-info" role="status" id="assistant-draft">
+      <Icon name="info" />
+      {/* Den Namen wählt der Client: bis 80 Zeichen, auch ohne Leerzeichen */}
+      <span style={{ overflowWrap: "anywhere" }}>
+        Diesen Entwurf hat der KI-Assistent „{assistant}“ angelegt. Prüfe vor dem Festschreiben Kunde, Positionen, Preise und Texte.
+      </span>
+    </div>
   );
 }
 
@@ -98,16 +122,18 @@ function QuoteTaxNumberBanner({ hint }: { hint: string | null }) {
       <Icon name="alert" />
       <span>
         {hint} Ist sie beantragt, schreib in den Fußtext etwa „USt-IdNr. ist beantragt und wird nachgereicht“.{" "}
-        <Link to="/einstellungen" search={{ bereich: "firma" }}>
-          Firmendaten ergänzen
-        </Link>
+        <NurFuerAndere>
+          <Link to="/einstellungen" search={{ bereich: "firma" }}>
+            Firmendaten ergänzen
+          </Link>
+        </NurFuerAndere>
       </span>
     </div>
   );
 }
 
 /** Hinweis bei GmbH und UG, keine Sperre: fehlende Pflichtangaben für Geschäftsbriefe */
-function LetterIssuesBanner({ issues }: { issues: string[] }) {
+export function LetterIssuesBanner({ issues }: { issues: string[] }) {
   if (issues.length === 0) return null;
   return (
     <div className="banner" role="status" id="letter-issues">
@@ -115,9 +141,11 @@ function LetterIssuesBanner({ issues }: { issues: string[] }) {
       <span>
         Pflichtangaben für Geschäftsbriefe unvollständig (§ 35a GmbHG): {issues.join(", ")}. Festschreiben geht trotzdem, der Fuß nennt dann nur, was
         eingetragen ist.{" "}
-        <Link to="/einstellungen" search={{ bereich: "firma" }} hash="company-register">
-          Firmendaten ergänzen
-        </Link>
+        <NurFuerAndere>
+          <Link to="/einstellungen" search={{ bereich: "firma" }} hash="company-register">
+            Firmendaten ergänzen
+          </Link>
+        </NurFuerAndere>
       </span>
     </div>
   );

@@ -6,7 +6,7 @@ import { db, schema } from "../../db/index.ts";
 import { sperrPlaetze } from "../../db/sperr-platz.ts";
 import { UserError } from "../../errors.ts";
 import { recordElsterSubmission } from "../../metriken.ts";
-import { type Abgabeart, sendestandErledigt, sendestandSpeichern, unklareAblehnen } from "./unklar.ts";
+import { type Abgabeart, nichtGespeichert, ohneBestaetigung, type Sendestand, sendestandErledigt, sendestandSpeichern, unklareAblehnen } from "./unklar.ts";
 
 /*
  * ELSTER-Gateway (#81): alles, was jede Übermittlung an die Finanzverwaltung braucht, an einer Stelle.
@@ -17,9 +17,10 @@ import { type Abgabeart, sendestandErledigt, sendestandSpeichern, unklareAblehne
  * - Sendesperre: Eine Echtübermittlung desselben Vorgangs läuft nie zweimal gleichzeitig. Wo der Vorgang einen Status hat
  *   (Voranmeldung, Jahreserklärung), sieht der zweite Aufruf danach „bereits gesendet“; Nachrichten und Anträge ohne
  *   Status laufen nacheinander, gesendet werden sie dann zweimal.
- * - Protokoll: Jeder Versuch wird gespeichert; scheitert das nach erfolgter Echtübermittlung, bleibt der Nachweis im
- *   Server-Log, und der Nutzer erfährt, dass er nicht erneut senden soll.
- * - Unklare Übermittlungen: Endete der Server beim Senden, sperrt das die Abgabe, bis der Nutzer es klärt (unklar.ts).
+ * - Protokoll: Jeder Versuch wird gespeichert; scheitert das nach erfolgter Echtübermittlung, bleibt der Nachweis am Auftrag
+ *   und im Server-Log.
+ * - Unklare Übermittlungen: Endete der Server oder ERiC beim Senden ohne Antwort oder fehlt nur das Protokoll, sperrt das die
+ *   Abgabe, bis der Nutzer es klärt (unklar.ts).
  *
  * Die Bestätigung der Datenschutzhinweise prüft der Client selbst bei jedem Aufruf (elster.ts, mitDatenschutzPruefung).
  * Voranmeldung, Jahreserklärungen, Nachrichten, Bankverbindung und Postfach nutzen das Gateway.
@@ -147,19 +148,16 @@ async function unterSperre<T>(key: string, work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Protokolliert einen Versuch. Scheitert das nach erfolgter Echtübermittlung, bleibt der Nachweis wenigstens im Server-Log. */
-export async function protocolSubmission<T>(vorgang: ElsterVorgang, result: ElsterResult, xml: string, write: () => Promise<T>): Promise<T> {
+/** Protokolliert einen Versuch. Scheitert das nach erfolgter Echtübermittlung, bleibt der Nachweis am Auftrag und im Server-Log. */
+export async function protocolSubmission<T>(vorgang: ElsterVorgang, result: ElsterResult, stand: Sendestand, write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
     if (vorgang !== "send" || !result.ok) throw error;
     // Gewollte Ausnahme von der Regel, keine Daten ins Log zu schreiben (architektur.md): der Nachweis der Übermittlung.
     // Der Filter maskiert IBANs auch hier; der Nachweis ist das Transferticket.
-    console.error("ELSTER: Echtübermittlung erfolgt, Protokoll nicht gespeichert", { transferTicket: result.transferTicket, requestXml: xml, error });
-    throw new UserError(
-      `Die Übermittlung ist erfolgt (Transferticket ${result.transferTicket ?? "unbekannt"}), ließ sich aber nicht speichern. Bitte nicht erneut senden; Transferticket und gesendete Daten stehen im Server-Log.`,
-      { cause: error },
-    );
+    console.error("ELSTER: Echtübermittlung erfolgt, Protokoll nicht gespeichert", { transferTicket: result.transferTicket, requestXml: stand.xml, error });
+    throw nichtGespeichert(result, stand, error);
   }
 }
 
@@ -201,13 +199,15 @@ export function uebermitteln<T>(client: ElsterClient, u: Uebermittlung<T>): Prom
     const z = zugang(client, vorgang, u.herstellerId, u.bezeichnung);
     const { xml, daten } = await u.vorbereiten(z);
     const unterschrift = vorgang === "validate" ? null : await signatur({ pin: u.pin, gespeichertePin: u.gespeichertePin });
-    if (vorgang === "send") await sendestandSpeichern(actor, u.sperre, abgabe.titel(daten), { art: abgabe.art, xml, daten });
+    const stand: Sendestand = { art: abgabe.art, xml, daten };
+    if (vorgang === "send") await sendestandSpeichern(actor, u.sperre, abgabe.titel(daten), stand);
     const result = await ericAntwort(vorgang, () =>
       unterschrift
         ? client.send(xml, unterschrift.pfx, unterschrift.pin, { test: z.test, ...(u.print === false ? { print: false } : {}) })
         : client.validate(xml),
     );
-    const hinweis = await protocolSubmission(vorgang, result, xml, () =>
+    if (vorgang === "send" && result.unklar) throw ohneBestaetigung(result, stand);
+    const hinweis = await protocolSubmission(vorgang, result, stand, () =>
       withActor(actor, async (tx) => {
         const ausFestschreiben = await abgabe.protokollieren(tx, { vorgang, result, xml, daten, am: new Date() });
         if (vorgang === "send") await sendestandErledigt(tx, result);

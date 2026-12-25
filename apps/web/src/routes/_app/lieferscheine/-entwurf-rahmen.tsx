@@ -11,9 +11,9 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { EditorHeaderGrid } from "../../../components/EditorHeaderGrid.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { LastCompleteSheet } from "../../../components/LastCompleteSheet.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { RenderedSheet } from "../../../components/RenderedSheet.tsx";
 import { VerlassenNachfragen } from "../../../components/VerlassenNachfragen.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
 import { ERSTES_DATUM, LETZTES_DATUM } from "../../../lib/jahre.ts";
@@ -22,6 +22,7 @@ import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler } from "../../../lib/use-submit-check.ts";
 import { finalizeDeliveryNoteDraft, getDeliveryNoteDetail, removeDeliveryNote, renderDeliveryNotePreview } from "../../../server/functions/delivery-notes.ts";
 import { KorrekturHinweis } from "./-lieferschein-korrigieren.tsx";
+import { deliveryNoteTitle } from "./-titel.ts";
 import { useUnsaved } from "./-ungespeichert.ts";
 
 /*
@@ -55,9 +56,6 @@ export function useDraftHeader(data: Detail) {
 }
 
 export type DraftHeader = ReturnType<typeof useDraftHeader>;
-
-export const deliveryNoteTitle = (data: Detail) =>
-  data.number ? `Lieferschein ${data.number}` : data.replaces ? "Lieferscheinkorrektur" : "Lieferscheinentwurf";
 
 /**
  * Nach dem Festschreiben ersetzt die Seite den Entwurf samt Kopf; die neue Überschrift mit der Nummer nimmt dann den Fokus.
@@ -116,27 +114,15 @@ export function DeliveryNoteHead({ data, actions, titleRef }: { data: Detail; ac
 /** Was die Vorschau setzt: den Stand des Formulars, oder warum es gerade keinen gibt */
 export type DraftPreview = { draft: unknown } | { missing: string };
 
-/**
- * Blatt des Entwurfs aus dem Stand des Formulars, nicht gespeichert (#3119). Fehlt etwas, bleibt das zuletzt gesetzte Blatt
- * stehen und sagt, dass es nicht mehr dem Formular entspricht; vor dem ersten Blatt steht nur, was fehlt
- */
+/** Blatt des Entwurfs aus dem Stand des Formulars, nicht gespeichert (#3119) */
 export function DraftSheet({ id, preview }: { id: string; preview: DraftPreview }) {
-  const last = useRef<unknown>(null);
-  if ("draft" in preview) last.current = preview.draft;
-  if (last.current === null) {
-    return (
-      <p className="muted" style={{ margin: 0 }}>
-        {"missing" in preview && preview.missing}
-      </p>
-    );
-  }
-  const note = "missing" in preview && (
-    <p className="small muted" role="status" style={{ margin: 0 }}>
-      Das Blatt zeigt den letzten vollständigen Stand, bis die Angaben stimmen.
-    </p>
-  );
   return (
-    <RenderedSheet label="Vorschau des Lieferscheins" render={renderDeliveryNotePreview} input={{ id, draft: last.current }} revision={null} note={note} />
+    <LastCompleteSheet
+      label="Vorschau des Lieferscheins"
+      render={renderDeliveryNotePreview}
+      input={"draft" in preview ? { id, draft: preview.draft } : null}
+      missing={"missing" in preview ? preview.missing : ""}
+    />
   );
 }
 

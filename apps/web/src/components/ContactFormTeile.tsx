@@ -51,8 +51,8 @@ export function ContactBasics({
       </Field>
       <fieldset className="field-group" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="small">Rolle</legend>
-        {/* defaultChecked, nicht checked: Das input-Ereignis zeichnet das Formular neu (useGeaendert), bevor change die Rolle meldet,
-            und nähme den Klick damit zurück */}
+        {/* defaultChecked, nicht checked: Eine Rolle, die jemand vor der Hydration wählt, steht nicht in rollen, und das nächste
+            Neuzeichnen nähme sie zurück. Gespeichert wird, was im Formular steht. */}
         <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           <label className="checkbox">
             <input
@@ -179,7 +179,7 @@ export function ContactTax({
   );
 }
 
-/** Abschnitt „Rechnungen“: die Sprache */
+/** Abschnitt „Rechnungen“: Sprache und Anrede (#3847) */
 export function ContactInvoices({ initial }: { initial: ContactInput }) {
   return (
     <section className="form-section" aria-labelledby="contact-invoices">
@@ -192,6 +192,9 @@ export function ContactInvoices({ initial }: { initial: ContactInput }) {
               <option value="en">Englisch</option>
             </select>
           )}
+        </Field>
+        <Field label="Anrede" hint="Für {anrede} ohne gewählten Ansprechpartner, etwa „Sehr geehrte Frau Muster“. Leer steht dort „Guten Tag“.">
+          {(control) => <input {...control} name="anrede" maxLength={100} defaultValue={initial.anrede ?? ""} autoComplete="off" />}
         </Field>
       </div>
     </section>

@@ -1,7 +1,7 @@
-import { NavSchriftzug, NavZeichen } from "../components/Schriftzug.tsx";
-import { Link, Outlet, type ParsedLocation, createFileRoute, redirect, useRouter, useRouterState } from "@tanstack/react-router";
-import { type PointerEvent, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Outlet, type ParsedLocation, createFileRoute, redirect, useRouter, useRouterState } from "@tanstack/react-router";
+import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon.tsx";
+import { NavMarke } from "../components/NavMarke.tsx";
 import { NavTip, NavVarianten, symbolWechseln } from "../components/NavMenu.tsx";
 import type { FlyoutWeg } from "../components/NavFlyout.tsx";
 import { getAuthState } from "../server/functions/setup.ts";
@@ -18,7 +18,8 @@ import { readNavCollapsed, saveNavCollapsed, subscribeNavCollapsed } from "../li
 import { usePageHeadHeight, useScrolled } from "../lib/use-page-head.ts";
 import { ImAppLayout, SeitenLaden } from "../components/Fehlerseiten.tsx";
 import { navigationZustand } from "../lib/app-navigation.ts";
-import { STEUERBERATUNG_START, siehtSeite } from "../lib/rollen.ts";
+import { VertriebContext } from "../lib/use-rolle.tsx";
+import { startseite, siehtSeite } from "../lib/rollen.ts";
 import { modeForRedirect } from "../lib/theme.ts";
 import { anzeigeStand } from "../lib/anmeldestatus.ts";
 import { merkeSsoKonto, vergissSsoKonto } from "../lib/sso-erneuerung.ts";
@@ -54,7 +55,7 @@ function appKontext(state: AuthState, user: NonNullable<AuthState["user"]>) {
 
 type AppKontext = ReturnType<typeof appKontext>;
 
-/** Leitet ohne Sitzung zur Anmeldung, vor der Einrichtung zur Einrichtung, die Steuerberatung auf ihre Seiten */
+/** Leitet ohne Sitzung zur Anmeldung, vor der Einrichtung zur Einrichtung, andere Rollen auf ihre Seiten */
 async function anmeldestatusPruefen(location: ParsedLocation): Promise<AppKontext> {
   const state = await getAuthState();
   if (!state.initialized) throw redirect({ to: "/setup" });
@@ -62,8 +63,8 @@ async function anmeldestatusPruefen(location: ParsedLocation): Promise<AppKontex
   if (!state.user && state.sitzungAbgelaufen) throw redirect({ href: `/login?anmelden=erneut&weiter=${encodeURIComponent(location.href)}` });
   // Ein übergebener Modus geht mit, die Zielseite übernimmt ihn (#3394)
   if (!state.user) throw redirect({ href: `/login${modeForRedirect(location.searchStr)}` });
-  // Die Steuerberatung sieht nur ihre Seiten; die Server Functions prüfen das unabhängig davon selbst
-  if (!siehtSeite(state.user.role, location.pathname)) throw redirect({ href: `${STEUERBERATUNG_START}${modeForRedirect(location.searchStr)}` });
+  // Steuerberatung und „vertrieb“ sehen nur ihre Seiten; die Server Functions prüfen das unabhängig davon selbst
+  if (!siehtSeite(state.user.role, location.pathname)) throw redirect({ href: `${startseite(state.user.role)}${modeForRedirect(location.searchStr)}` });
   return appKontext(state, state.user);
 }
 
@@ -92,35 +93,6 @@ function useAngezeigtenStandMerken(pfad: string) {
   const stand = Route.useRouteContext();
   useEffect(() => angezeigterStand.merken(pfad, stand), [pfad, stand]);
   useEffect(() => angezeigterStand.vergessen, []);
-}
-
-function useFirmaBrand() {
-  const firmaRef = useRef<HTMLSpanElement>(null);
-  const [firmaVoll, setFirmaVoll] = useState<string | null>(null);
-  // Den vollen Namen nur zeigen, wenn die Marke ihn kürzt (zwei Zeilen am Desktop); am Handy gibt es kein Aufklappen
-  function firmaAufklappen() {
-    const name = firmaRef.current;
-    if (name && window.matchMedia(DESKTOP_MEDIA).matches && name.scrollHeight > name.clientHeight + 1) setFirmaVoll(name.textContent);
-  }
-  const firmaZuklappen = () => setFirmaVoll(null);
-  // Der Zeiger schließt den Namen nicht, solange „Haben“ per Tastatur fokussiert ist (WCAG 1.4.13, „persistent“); nach einem Mausklick hat der Link Fokus ohne :focus-visible, dann schließt das Verlassen ihn
-  const firmaZeigerWeg = (event: PointerEvent<HTMLAnchorElement>) => {
-    if (!event.currentTarget.matches(":focus-visible")) setFirmaVoll(null);
-  };
-  // Escape schließt den aufgeklappten Namen auch dann, wenn nur der Zeiger darauf steht und der Fokus woanders ist (WCAG 1.4.13)
-  useEffect(() => {
-    if (firmaVoll === null) return;
-    function zu(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      // Vor den Tasten der Seite (Esc in der Belegansicht geht sonst zurück zur Liste)
-      event.preventDefault();
-      event.stopPropagation();
-      setFirmaVoll(null);
-    }
-    window.addEventListener("keydown", zu, true);
-    return () => window.removeEventListener("keydown", zu, true);
-  }, [firmaVoll]);
-  return { firmaRef, firmaVoll, firmaAufklappen, firmaZuklappen, firmaZeigerWeg };
 }
 
 /**
@@ -227,6 +199,8 @@ function AppLayout() {
   const { user, rechtsform, bilanzAbJahr, bilanzEinstieg, eigeneSeiten, hatMitarbeiter, ausgeblendet, oidc } = Route.useRouteContext();
   const { gesellschaft, bilanz, gbr } = navRechtsform({ rechtsform, bilanzAbJahr, bilanzEinstieg }, currentYear());
   const inhaber = user.role === "inhaber";
+  // Die Suche liest über alles, was „lesen“ darf; „vertrieb“ hat sie nicht (#607)
+  const suche = user.role !== "vertrieb";
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -274,88 +248,60 @@ function AppLayout() {
   }
 
   return (
-    <div className="shell" data-scrolled={scrolled || undefined}>
-      <a href="#inhalt" className="skip-link">
-        Zum Inhalt springen
-      </a>
-      <nav className={`nav${menuOpen ? " open" : ""}`} aria-label="Hauptnavigation" onKeyDown={symbolWechseln}>
-        <NavBrand inhaber={inhaber} />
-        <NavSearch onOpen={() => setPaletteOpen(true)} />
-        <button
-          ref={toggle}
-          type="button"
-          className="nav-toggle"
-          aria-expanded={menuOpen}
-          aria-controls="hauptmenue"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <Icon name={menuOpen ? "close" : "menu"} /> Menü
-        </button>
-        {/* Auf dem Handy schließt ein Klick auf einen Link das Menü */}
-        <div className="nav-body" id="hauptmenue" onClick={(event) => (event.target as HTMLElement).closest("a") && setMenuOpen(false)}>
-          <NavVarianten
-            collapsed={collapsed}
-            onToggleCollapse={() => saveNavCollapsed(!collapsed)}
-            openFlyout={openFlyout}
-            onFlyoutOpen={(key, weg) => setOpenFlyout({ key, weg })}
-            onFlyoutClose={(key) => setOpenFlyout((offen) => (offen?.key === key ? null : offen))}
-            onSignOut={signOut}
+    <VertriebContext value={user.role === "vertrieb"}>
+      <div className="shell" data-scrolled={scrolled || undefined}>
+        <a href="#inhalt" className="skip-link">
+          Zum Inhalt springen
+        </a>
+        <nav className={`nav${menuOpen ? " open" : ""}`} aria-label="Hauptnavigation" onKeyDown={symbolWechseln}>
+          <NavMarke />
+          {suche && <NavSearch onOpen={() => setPaletteOpen(true)} />}
+          <button
+            ref={toggle}
+            type="button"
+            className="nav-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="hauptmenue"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <Icon name={menuOpen ? "close" : "menu"} /> Menü
+          </button>
+          {/* Auf dem Handy schließt ein Klick auf einen Link das Menü */}
+          <div className="nav-body" id="hauptmenue" onClick={(event) => (event.target as HTMLElement).closest("a") && setMenuOpen(false)}>
+            <NavVarianten
+              collapsed={collapsed}
+              onToggleCollapse={() => saveNavCollapsed(!collapsed)}
+              openFlyout={openFlyout}
+              onFlyoutOpen={(key, weg) => setOpenFlyout({ key, weg })}
+              onFlyoutClose={(key) => setOpenFlyout((offen) => (offen?.key === key ? null : offen))}
+              onSignOut={signOut}
+            />
+          </div>
+        </nav>
+        <main className="main" id="inhalt" ref={main} tabIndex={-1}>
+          <NurLeseHinweis />
+          <SsoErneuerungStatus />
+          <ImAppLayout.Provider value>{wechseltSeite ? <SeitenLaden /> : <Outlet />}</ImAppLayout.Provider>
+        </main>
+        {suche && (
+          <CommandPalette
+            open={paletteOpen}
+            oidcOnly={oidc.only}
+            onOpen={() => setPaletteOpen(true)}
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={() => setMenuOpen(false)}
+            inhaber={inhaber}
+            gesellschaft={gesellschaft}
+            bilanz={bilanz}
+            gbr={gbr}
+            hatMitarbeiter={hatMitarbeiter}
+            ausgeblendet={ausgeblendet}
+            eigeneSeiten={eigeneSeiten}
           />
-        </div>
-      </nav>
-      <main className="main" id="inhalt" ref={main} tabIndex={-1}>
-        <NurLeseHinweis />
-        <SsoErneuerungStatus />
-        <ImAppLayout.Provider value>{wechseltSeite ? <SeitenLaden /> : <Outlet />}</ImAppLayout.Provider>
-      </main>
-      <CommandPalette
-        open={paletteOpen}
-        oidcOnly={oidc.only}
-        onOpen={() => setPaletteOpen(true)}
-        onClose={() => setPaletteOpen(false)}
-        onNavigate={() => setMenuOpen(false)}
-        inhaber={inhaber}
-        gesellschaft={gesellschaft}
-        bilanz={bilanz}
-        gbr={gbr}
-        hatMitarbeiter={hatMitarbeiter}
-        ausgeblendet={ausgeblendet}
-        eigeneSeiten={eigeneSeiten}
-      />
-      <TastenkuerzelDialog />
-    </div>
-  );
-}
-
-function NavBrand({ inhaber }: { inhaber: boolean }) {
-  const { firma, zeichen } = Route.useRouteContext();
-  const { firmaRef, firmaVoll, firmaAufklappen, firmaZuklappen, firmaZeigerWeg } = useFirmaBrand();
-  return (
-    <Link
-      to={inhaber ? "/" : STEUERBERATUNG_START}
-      className="brand nav-tip-anker"
-      onPointerEnter={firmaAufklappen}
-      onFocus={firmaAufklappen}
-      onPointerLeave={firmaZeigerWeg}
-      onBlur={firmaZuklappen}
-    >
-      <NavZeichen firma={zeichen} />
-      <NavSchriftzug>
-        {/* Mehrere Firmen (#504): Der Name unter der Marke zeigt, in welcher Instanz man gerade arbeitet. Ist er länger
-                als zwei Zeilen, klappt er beim Überfahren und mit Fokus nach unten ganz auf (nur am Desktop); das
-                Element dafür ist für Hilfstechnik verborgen, der Name steht schon in der Marke */}
-        {firma && (
-          <span className="brand-firma" ref={firmaRef}>
-            {firma}
-          </span>
         )}
-        {firmaVoll !== null && (
-          <span className="brand-firma-voll" aria-hidden="true">
-            {firmaVoll}
-          </span>
-        )}
-      </NavSchriftzug>
-    </Link>
+        <TastenkuerzelDialog />
+      </div>
+    </VertriebContext>
   );
 }
 

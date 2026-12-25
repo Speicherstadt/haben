@@ -225,7 +225,7 @@ describe.skipIf(!testDatabaseUrl)("Folgebuchungen mit KOST1 bei Ist (Postgres, #
   async function ertragJeKost1() {
     const { kostenstellenBericht } = await import("../auswertungen/index.ts");
     const { gruppen } = await kostenstellenBericht({ von: "2026-01-01", bis: "2026-12-31", seite: 1, modus: "euer" });
-    return gruppen.filter((g) => g.ertrag !== 0).map((g) => `${g.code}|${g.ertrag}`);
+    return gruppen.filter((g) => g.ertrag !== 0).map((g) => `${g.kost1}|${g.ertrag}`);
   }
 
   it("Danach storniert und erstattet: Umsatzsteuer, „nicht fällig“ und EÜR stehen auch je KOST1 auf 0 (#3862)", async () => {

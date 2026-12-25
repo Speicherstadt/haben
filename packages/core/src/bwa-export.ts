@@ -2,7 +2,8 @@ import type { BwaZeileBetraege } from "./bwa-ansicht.ts";
 import { sichtbareZeilen } from "./bwa-ansicht.ts";
 import type { BwaForm, BwaKennzahl } from "./bwa-kennzahlen.ts";
 import type { BwaNachweisZeile } from "./bwa-nachweis.ts";
-import { bwaZeitraumText, type Vergleich, type Zeitraum } from "./bwa-zeitraum.ts";
+import { bwaKumuliertText, bwaZeitraumText, type Vergleich, type Zeitraum } from "./bwa-zeitraum.ts";
+import type { KleinunternehmerImZeitraum } from "./kleinunternehmer-stand.ts";
 import type { Kontenrahmen, Versteuerung } from "./kontenplan.ts";
 import { toCsv, type BasisPoints, type Cents } from "./money.ts";
 
@@ -25,6 +26,7 @@ export interface BwaExport {
   firma: string;
   kontenrahmen: Kontenrahmen;
   versteuerung: Versteuerung;
+  kleinunternehmer: KleinunternehmerImZeitraum;
   zeitraum: Zeitraum;
   kumuliert: Zeitraum;
   vergleichArt: Vergleich;
@@ -65,6 +67,8 @@ const GEWINNERMITTLUNG: Record<BwaForm, string> = {
   form01: "Bilanzierung (§ 242 HGB)",
 };
 
+const KLEINUNTERNEHMER = "Kleinunternehmer (§ 19 UStG)";
+
 const datumText = (iso: string) => iso.split("-").reverse().join(".");
 
 const VERGLEICH: Record<Vergleich, string> = { vorjahr: "Vorjahreszeitraum", vorperiode: "Vorperiode", keiner: "Kein Vergleich" };
@@ -76,13 +80,20 @@ function mitTagen(z: Zeitraum): string {
   return text === tage ? tage : `${text} (${tage})`;
 }
 
+/** Bei Kleinunternehmern steht der Status statt Ist oder Soll. Beim Wechsel im Zeitraum ohne Ist oder Soll: `versteuerung` gilt nur für das letzte Jahr */
+function versteuerungText({ versteuerung, kleinunternehmer }: Pick<BwaExport, "versteuerung" | "kleinunternehmer">): string {
+  if (kleinunternehmer === "ganz") return KLEINUNTERNEHMER;
+  if (kleinunternehmer === "teils") return `zeitweise ${KLEINUNTERNEHMER}, sonst Regelbesteuerung`;
+  return versteuerung === "soll" ? "Soll (vereinbarte Entgelte)" : "Ist (vereinnahmte Entgelte)";
+}
+
 /** Kopf der Datei: je Angabe Bezeichnung und Wert */
 export function bwaKopf(e: BwaExport): { label: string; wert: string }[] {
   return [
     { label: "Firma", wert: e.firma || "–" },
     { label: "Gewinnermittlung", wert: GEWINNERMITTLUNG[e.form] },
     { label: "Kontenrahmen", wert: e.kontenrahmen },
-    { label: "Versteuerung", wert: e.versteuerung === "soll" ? "Soll (vereinbarte Entgelte)" : "Ist (vereinnahmte Entgelte)" },
+    { label: "Versteuerung", wert: versteuerungText(e) },
     { label: "Zeitraum", wert: mitTagen(e.zeitraum) },
     { label: "Kumuliert", wert: mitTagen(e.kumuliert) },
     { label: "Vergleich", wert: e.vergleich ? `${VERGLEICH[e.vergleichArt]}: ${mitTagen(e.vergleich)}` : VERGLEICH.keiner },
@@ -98,8 +109,8 @@ export function bwaSpalten(e: BwaExport): { zeitraum: string; vergleich: string 
   return {
     zeitraum: bwaZeitraumText(e.zeitraum, true),
     vergleich: e.vergleich ? bwaZeitraumText(e.vergleich, true) : null,
-    kumuliert: `Kumuliert ${bwaZeitraumText(e.kumuliert, true)}`,
-    vergleichKumuliert: e.vergleichKumuliert ? `Kumuliert ${bwaZeitraumText(e.vergleichKumuliert, true)}` : null,
+    kumuliert: bwaKumuliertText(e.kumuliert),
+    vergleichKumuliert: e.vergleichKumuliert ? bwaKumuliertText(e.vergleichKumuliert) : null,
   };
 }
 
@@ -107,15 +118,9 @@ export function bwaSpalten(e: BwaExport): { zeitraum: string; vergleich: string 
 export const bwaExportZeilen = (e: BwaExport): BwaExportZeile[] => sichtbareZeilen(e.zeilen, e.leer);
 
 /**
- * Dateiname nach dem Schema aus #2535, der Betrieb hinten: „BWA-2026-03-Muster-GmbH“, „BWA-2026-Q1-…“, „BWA-2026-…“, ein freier
- * Zeitraum mit beiden Tagen „BWA-2026-01-15-bis-2026-02-10-…“; der Vergleich steht nicht darin. `firma` ist der Name aus den
- * Firmendaten, schon dateisicher (fileSafe aus @haben/dokumente); leer fehlt er.
+ * Zeitraum in Dateinamen nach dem Schema aus #2535, für BWA, Kassenbuch, Saldenliste und Kontenblatt: „2026“, „2026-03“ oder
+ * „2026-Q1“, wenn er genau ein Kalenderjahr, ein Monat oder ein Quartal ist, sonst beide Tage: „2026-01-15-bis-2026-02-10“
  */
-export function bwaDateiname(z: Zeitraum, endung: "csv" | "pdf", firma: string): string {
-  return `BWA-${zeitraumImDateinamen(z)}${firma ? `-${firma}` : ""}.${endung}`;
-}
-
-/** Jahr, Monat oder Quartal, wenn der Zeitraum genau eins davon ist, sonst beide Tage */
 export function zeitraumImDateinamen(z: Zeitraum): string {
   const [vj, vm, vt] = z.von.split("-").map(Number) as [number, number, number];
   const [bj, bm, bt] = z.bis.split("-").map(Number) as [number, number, number];

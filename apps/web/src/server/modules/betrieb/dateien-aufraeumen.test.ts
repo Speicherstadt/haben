@@ -114,16 +114,20 @@ describe.skipIf(!testDatabaseUrl)("Verwaiste Dateien aufräumen (Postgres)", () 
 
   it("bricht auch ab, wenn während des Wartens eine unbekannte Dateispalte hinzukommt", async () => {
     const { sha256, pfad } = await alt(Buffer.from("neu verknüpft"));
-    let lauf: Promise<unknown> | undefined;
+    let abgelehnt: Promise<void> | undefined;
     try {
       await sql.begin(async (tx) => {
         const [sperre] = await tx`select pg_backend_pid() as pid, pg_advisory_xact_lock(hashtextextended(${`haben-datei:${sha256}`}, 0))`;
-        lauf = promisify(execFile)(process.execPath, [CLI, BEFEHL, "--loeschen"]);
+        // Die Erwartung hängt vor dem Commit an der Ablehnung: Sie kann schon kommen, bevor der Test weiterläuft
+        abgelehnt = expect(promisify(execFile)(process.execPath, [CLI, BEFEHL, "--loeschen"])).rejects.toMatchObject({
+          code: 1,
+          stderr: expect.stringContaining("SHA-256"),
+        });
         await wartetAuf(tx, sperre!.pid);
         await tx`create table import_dateien (pdf_sha256 text)`;
         await tx`insert into import_dateien values (${sha256})`;
       });
-      await expect(lauf).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("SHA-256") });
+      await abgelehnt;
       expect(await readFile(pfad, "utf8")).toBe("neu verknüpft");
     } finally {
       await sql`drop table if exists import_dateien`;
@@ -157,6 +161,8 @@ describe.skipIf(!testDatabaseUrl)("Verwaiste Dateien aufräumen (Postgres)", () 
         const [sperre] = await tx`select pg_backend_pid() as pid, pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
         upload = uploadDocument("test", { filename: "test.jpg", bytes });
         const schreiber = await wartetAuf(tx, sperre!.pid);
+        // gobd-kern verjüngt eine vorhandene Datei beim erneuten Speichern; für das Aufräumen muss sie wieder alt sein
+        await utimes(join(process.env.DOCUMENTS_DIR!, sha256.slice(0, 2), sha256), ALT, ALT);
         if (fall === "Aufräumen") {
           // Auch bei anderem Datenbankstandard muss die Abfrage nach der Sperre den Commit sehen.
           const url = new URL(process.env.DATABASE_URL!);

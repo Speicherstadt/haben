@@ -7,6 +7,7 @@ import { ariaKuerzel } from "../lib/tastatur.ts";
 import {
   NAV_GROUPS,
   STEUERBERATUNG_NAV,
+  VERTRIEB_NAV,
   sichtbareNavGruppen,
   navRechtsform,
   aktiverNavLink,
@@ -18,7 +19,7 @@ import { releaseNotesUrl } from "../lib/release-notes.ts";
 import { ROLLEN_LABEL, STEUERBERATUNG_START } from "../lib/rollen.ts";
 import { BetreiberAngaben } from "./BetreiberAngaben.tsx";
 import { EigeneSeiteLink } from "./EigeneSeiteLink.tsx";
-import { FirmaListe, FirmaWechsler, ZumFirmenportal } from "./FirmaWechsler.tsx";
+import { FirmaListe, FirmaWechsler, portalLink, ZumFirmenportal } from "./FirmaWechsler.tsx";
 import { Icon } from "./Icon.tsx";
 import { Kuerzel } from "./Kuerzel.tsx";
 import { type FlyoutWeg, NavFlyout, weiter } from "./NavFlyout.tsx";
@@ -171,7 +172,9 @@ function NavUser({ flyout = false }: { flyout?: boolean }) {
         <span className="nav-user-meta">
           {user.role === "inhaber"
             ? `Geschäftsjahr ${jahrText(laufendesJahr(wirtschaftsjahrBeginn), wirtschaftsjahr)}`
-            : `${ROLLEN_LABEL[user.role]} · nur lesen`}
+            : user.role === "steuerberatung"
+              ? `${ROLLEN_LABEL[user.role]} · nur lesen`
+              : ROLLEN_LABEL[user.role]}
         </span>
       </span>
     </div>
@@ -200,24 +203,26 @@ function NavRailBody({ collapsed, onToggleCollapse, sichtbareGruppen, openFlyout
   });
   return (
     <>
-      {firmenportal ? (
-        // Kein Flyout: Der Link führt aus Haben hinaus, die Liste der Firmen kennt nur das Ziel
-        <a href={`${firmenportal}/?von=haben`} className="nav-link nav-rail-link nav-tip-anker" aria-label="Zum Firmenportal">
-          <Icon name="company" />
-          <NavTip>Zum Firmenportal</NavTip>
-        </a>
+      {firmen.length > 0 ? (
+        <NavFlyout label="Firma wechseln" icon="company" zusatz={firma} {...flyout("firma")}>
+          <FirmaListe key={openFlyout?.key === "firma" ? "open" : "closed"} andere={firmen} firmenportal={firmenportal} />
+        </NavFlyout>
       ) : (
-        firmen.length > 0 && (
-          <NavFlyout label="Firma wechseln" icon="company" zusatz={firma} {...flyout("firma")}>
-            <FirmaListe key={openFlyout?.key === "firma" ? "open" : "closed"} andere={firmen} />
-          </NavFlyout>
+        firmenportal && (
+          // Kein Flyout: Der Link führt aus Haben hinaus, die Liste der Firmen kennt nur das Ziel
+          <a href={portalLink(firmenportal)} className="nav-link nav-rail-link nav-tip-anker" aria-label="Zum Firmenportal">
+            <Icon name="company" />
+            <NavTip>Zum Firmenportal</NavTip>
+          </a>
         )
       )}
       <EigeneSeiten seiten={eigeneSeiten} position="before" leiste={{ pathname, ...flyout("eigene-seiten-davor") }} />
-      <Link to={inhaber ? "/" : STEUERBERATUNG_START} className="nav-link nav-rail-link nav-tip-anker" aria-label="Übersicht" activeOptions={{ exact: true }}>
-        <Icon name="overview" />
-        <NavTip>Übersicht</NavTip>
-      </Link>
+      {user.role !== "vertrieb" && (
+        <Link to={inhaber ? "/" : STEUERBERATUNG_START} className="nav-link nav-rail-link nav-tip-anker" aria-label="Übersicht" activeOptions={{ exact: true }}>
+          <Icon name="overview" />
+          <NavTip>Übersicht</NavTip>
+        </Link>
+      )}
       {sichtbareGruppen.map((group) => (
         <NavFlyout
           key={group.label}
@@ -257,13 +262,15 @@ function NavExpandedBody({ collapsed, onToggleCollapse, sichtbareGruppen, onSign
   const inhaber = user.role === "inhaber";
   return (
     <>
-      {/* Firma wechseln (#504), mit HABEN_FIRMENPORTAL_URL stattdessen der Link „Zum Firmenportal“; sonst nur mit anderen Firmen. Als Erstes im rollenden Menü */}
-      {firmenportal ? <ZumFirmenportal url={firmenportal} /> : firmen.length > 0 && <FirmaWechsler andere={firmen} />}
+      {/* Firma wechseln (#504) als Erstes im rollenden Menü, nur am Handy; am Desktop steht es an der Marke (NavMarke). Ohne andere Firmen, aber mit Firmenportal der Link dorthin */}
+      {firmen.length > 0 ? <FirmaWechsler andere={firmen} firmenportal={firmenportal} /> : firmenportal && <ZumFirmenportal url={firmenportal} />}
       <EigeneSeiten seiten={eigeneSeiten} position="before" />
-      <Link to={inhaber ? "/" : STEUERBERATUNG_START} className="nav-link" activeOptions={{ exact: true }}>
-        <Icon name="overview" />
-        <span className="nav-collapse-label">Übersicht</span>
-      </Link>
+      {user.role !== "vertrieb" && (
+        <Link to={inhaber ? "/" : STEUERBERATUNG_START} className="nav-link" activeOptions={{ exact: true }}>
+          <Icon name="overview" />
+          <span className="nav-collapse-label">Übersicht</span>
+        </Link>
+      )}
       {sichtbareGruppen.map((group) => (
         <div key={group.label} className="nav-group" role="group" aria-label={group.label}>
           <div className="nav-group-label" aria-hidden="true">
@@ -315,7 +322,7 @@ export function symbolWechseln(event: KeyboardEvent<HTMLElement>) {
 export function NavVarianten(props: NavRailProps) {
   const kontext = useRouteContext({ from: "/_app" });
   const inhaber = kontext.user.role === "inhaber";
-  const sichtbareGruppen = sichtbareNavGruppen(inhaber ? NAV_GROUPS : STEUERBERATUNG_NAV, {
+  const sichtbareGruppen = sichtbareNavGruppen(inhaber ? NAV_GROUPS : kontext.user.role === "vertrieb" ? VERTRIEB_NAV : STEUERBERATUNG_NAV, {
     ...navRechtsform(kontext, currentYear()),
     hatMitarbeiter: kontext.hatMitarbeiter,
     ausgeblendet: inhaber ? kontext.ausgeblendet : [],

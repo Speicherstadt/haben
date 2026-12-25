@@ -50,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Storno und Erstattung nach einer Verrechnung,
   /** Einnahmen der EÜR 2026 je KOST1, ohne Beträge von null */
   async function jeKost1() {
     const { gruppen } = await u.reports.kostenstellenBericht({ von: "2026-01-01", bis: "2026-12-31", seite: 1, modus: "euer" });
-    return Object.fromEntries(gruppen.filter((g) => g.ertrag !== 0).map((g) => [g.code ?? "ohne", g.ertrag]));
+    return Object.fromEntries(gruppen.filter((g) => g.ertrag !== 0).map((g) => [g.kost1 ?? "ohne", g.ertrag]));
   }
 
   /** Salden der Konten „Umsatzsteuer“ und „Umsatzsteuer nicht fällig“ je KOST1, ohne null */
