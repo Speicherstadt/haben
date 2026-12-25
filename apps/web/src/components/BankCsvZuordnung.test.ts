@@ -187,6 +187,9 @@ describe("Konto im Dialog wechseln (#521)", () => {
       expect(wieVorschlag.saved).toBe(true);
       const danach = zuordnungFuerKonto(wieVorschlag, DATEI, null);
       expect({ saved: danach.saved, zurueckgesetzt: danach.zurueckgesetzt ?? false }).toEqual({ saved: false, zurueckgesetzt: false });
+      // Auch nicht, wenn man daran etwas geändert hat: Die Änderung bleibt, der Rest war schon der Vorschlag
+      const eigene = zuordnungFuerKonto(spalteWaehlen(wieVorschlag, "purpose", 5), DATEI, null);
+      expect({ purpose: eigene.mapping.columns.purpose, zurueckgesetzt: eigene.zurueckgesetzt ?? false }).toEqual({ purpose: 5, zurueckgesetzt: false });
     });
   });
 
@@ -466,8 +469,8 @@ describe("Spalte „Soll/Haben-Kennzeichen“ im Dialog (#521)", () => {
     expect(html("Soll/Haben-Kennzeichen")).toMatch(/<span id="csv-zuordnung-kennzeichen">Prüfe [^<]*Kontoauszug\.<\/span>/);
   });
 
-  it("rät beim Buchungsstapel zum Kontoauszug", () => {
-    expect(html("Soll/Haben-Kennzeichen")).toContain("Importiere dann lieber den Kontoauszug.");
+  it("rät beim Buchungsstapel zum Kontoauszug und sagt, warum", () => {
+    expect(html("Soll/Haben-Kennzeichen")).toContain("In einem DATEV-Buchungsstapel kann „S“ auch ein Eingang sein: Importiere dann lieber den Kontoauszug.");
   });
 
   it("steht neben der Warnung zum Vorzeichen, etwa wenn man die gespeicherte Richtung wegnimmt", () => {

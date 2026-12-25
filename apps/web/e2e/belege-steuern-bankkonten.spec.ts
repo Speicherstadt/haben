@@ -499,11 +499,13 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await dialog.getByLabel("Verwendungszweck", { exact: true }).selectOption("");
   const dubletten = dialog.getByText("erkennt Haben dann nicht mehr als Dubletten");
   await expect(dubletten).toBeVisible();
+  await expect(dubletten).toHaveText(/^Geändert gegenüber der gespeicherten Zuordnung:/);
   await expect(warnung).toHaveCount(0);
   // Beides geändert: beide Hinweise. Nur das Vorzeichen: Die Warnung dazu nennt die Dubletten schon
   await umkehren.uncheck();
   await expect(warnung).toBeVisible();
   await expect(dubletten).toBeVisible();
+  await expect(dubletten).toHaveText(/^Außer Richtung oder Vorzeichen ist noch etwas geändert:/);
   expect(await axeVerstoesse(page)).toEqual([]);
   await dialog.getByLabel("Verwendungszweck", { exact: true }).selectOption("2");
   await expect(dubletten).toHaveCount(0);
@@ -522,6 +524,9 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await konto.selectOption({ label: "Konto ohne Format" });
   await expect(konto).toHaveAccessibleDescription(zurueckgesetzt);
   await expect(dialog.getByText(zurueckgesetzt)).toBeVisible();
+  // Der Fokus bleibt im Feld: Nur die Live-Region sagt dem Screenreader, was sich geändert hat
+  const ansage = dialog.locator('[aria-live="polite"]').filter({ hasText: zurueckgesetzt });
+  await expect(ansage).toContainText("Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.");
   await expect(vomLetztenImport).toHaveCount(0);
   await expect(umkehren).not.toBeChecked();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.202664,90 €Bürobedarf");
