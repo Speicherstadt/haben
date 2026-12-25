@@ -5,7 +5,7 @@ import { actor, faellig, jetzt, lines, nachricht, postfachVoll, spaeter, termin,
 
 /* Geplanter Versand (#4062): was mittendrin dazwischenkommt. Der Mailserver kann die Nachricht schon haben, wenn danach etwas scheitert */
 describe.skipIf(!testDatabaseUrl)("Geplanter Versand: Ausfälle und Überschneidungen (Postgres)", () => {
-  const { u, planen, lauf, stand, angebot } = versandUmgebung();
+  const { u, planen, lauf, stand, angebot } = versandUmgebung({ mailTransport: () => import("../mail/mail.ts"), umsatzStand: kleinunternehmerStand });
   const vonHand = (extra = {}) => u.rechnungen.sendInvoiceMail(actor, u.rechnung.id, { ...nachricht, ...extra });
   const protokollScheitert = () => u.sql`alter table mail_log add constraint ausfall_protokoll check (false) not valid`;
 

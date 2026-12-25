@@ -1,11 +1,12 @@
 import { berlinInstant } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { actor, faellig, jetzt, lines, nachricht, postfachVoll, spaeter, termin, versandUmgebung } from "./test-geplanter-versand.ts";
 
 /* Geplanter Versand (#4062): genau einmal, zur Berliner Stunde, und nie für ein Dokument, das inzwischen überholt ist */
 describe.skipIf(!testDatabaseUrl)("Geplanter Versand (Postgres)", () => {
-  const { u, planen, lauf, stand, angebot } = versandUmgebung();
+  const { u, planen, lauf, stand, angebot } = versandUmgebung({ mailTransport: () => import("../mail/mail.ts"), umsatzStand: kleinunternehmerStand });
 
   it("sendet zum Termin genau einmal, mit dem beim Planen gewählten Inhalt, und das Protokoll nennt den tatsächlichen Zeitpunkt", async () => {
     await planen();

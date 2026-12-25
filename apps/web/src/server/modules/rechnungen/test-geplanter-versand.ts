@@ -3,7 +3,7 @@ import nodemailer from "nodemailer";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import { leeren, setupTestDb } from "../../test-db.ts";
-import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import type { UmsatzStand } from "./umsatzgrenze.ts";
 import type { MailDocument } from "./scheduled-mail.ts";
 
 /* Gemeinsamer Aufbau für die Tests zum geplanten Versand (#4062): eine festgeschriebene Rechnung und ein nachgebauter Mailserver */
@@ -32,7 +32,6 @@ interface Umgebung {
   sql: postgres.Sql;
   rechnungen: typeof import("./index.ts");
   stammdaten: typeof import("../stammdaten/index.ts");
-  mail: typeof import("../mail/mail.ts");
   contactId: string;
   rechnung: MailDocument;
   sent: Gesendet[];
@@ -40,16 +39,21 @@ interface Umgebung {
   beimSenden: () => Promise<void>;
 }
 
+/** Was nur eine Testdatei aus dem Inneren anderer Module einbinden darf (scripts/modulgrenzen) */
+interface Fremdes {
+  mailTransport: () => Promise<{ setMailTransportForTests: (create: () => { sendMail: (message: Gesendet) => Promise<unknown> }) => void }>;
+  umsatzStand: UmsatzStand;
+}
+
 /** Richtet die Umgebung für die umgebende Testgruppe ein; gefüllt ist sie erst in den Tests */
-export function versandUmgebung() {
+export function versandUmgebung({ mailTransport, umsatzStand }: Fremdes) {
   const u = { sent: [] as Gesendet[], beimSenden: async () => {} } as unknown as Umgebung;
 
   beforeAll(async () => {
     u.sql = await setupTestDb();
     u.rechnungen = await import("./index.ts");
     u.stammdaten = await import("../stammdaten/index.ts");
-    u.mail = await import("../mail/mail.ts");
-    u.mail.setMailTransportForTests(() => {
+    (await mailTransport()).setMailTransportForTests(() => {
       const transport = nodemailer.createTransport({ jsonTransport: true });
       return {
         sendMail: async (message: Gesendet) => {
@@ -88,7 +92,7 @@ export function versandUmgebung() {
         defaultFormat: null,
       })
     ).id;
-    await u.mail.saveMailSettings(actor, {
+    await (await import("../mail/index.ts")).saveMailSettings(actor, {
       host: "smtp.example.com",
       port: 465,
       secure: true,
@@ -109,7 +113,7 @@ export function versandUmgebung() {
       note: "",
       lines,
     });
-    u.rechnung = { kind: "rechnung", id: (await u.rechnungen.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).id };
+    u.rechnung = { kind: "rechnung", id: (await u.rechnungen.finalizeInvoice(actor, draft.id, umsatzStand)).id };
   }, 30_000);
   const planen = (doc = u.rechnung, when = termin) => u.rechnungen.planMail(actor, doc, nachricht, when, jetzt);
   const lauf = (now = faellig) => u.rechnungen.runDueScheduledMails(now);
