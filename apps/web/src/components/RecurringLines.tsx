@@ -15,6 +15,7 @@ import type { ArticleOption } from "./ArticleCombobox.tsx";
 import { LineZahlen } from "./InvoiceEditorLineRow.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
 import { ItemNumberField, LineNameField } from "./LineFields.tsx";
+import { LineDetailWithRequired } from "./LineDetailWithRequired.tsx";
 import { DiscountHint, discountHintId, ZeroHint } from "./LineErrors.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
 import { lineLayoutActions } from "./LineLayout.tsx";
@@ -122,6 +123,8 @@ type RowProps = {
   arbeitskosten: boolean;
   /** Unter „Preis ausblenden“: was die E-Rechnung dann nennt; nur, wo eine Rechnung entsteht */
   preisHinweis?: string;
+  /** Fehler je Pflichtfeld des Artikels (#1142); fehlt, wo keine Rechnung entsteht und die Position sie nicht abfragt */
+  pflichtfeldFehler?: ((key: string) => string | undefined) | undefined;
 };
 
 /**
@@ -166,7 +169,17 @@ export function RecurringLineRow(props: RowProps) {
           />
           {props.arbeitskosten && <ArbeitskostenZelle nummer={nummer} line={line} error={meldung("arbeitsanteil")} onChange={update} />}
           <div className="line-unter-name">
-            <LineDetailField lineNumber={nummer} value={line.detail} onChange={(detail) => update({ detail })} />
+            {props.pflichtfeldFehler ? (
+              <LineDetailWithRequired
+                line={line}
+                nummer={nummer}
+                articles={catalog.articles}
+                error={props.pflichtfeldFehler}
+                onChange={(detail) => update({ detail })}
+              />
+            ) : (
+              <LineDetailField lineNumber={nummer} value={line.detail} onChange={(detail) => update({ detail })} />
+            )}
           </div>
         </div>
       </div>

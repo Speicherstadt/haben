@@ -4327,6 +4327,34 @@
       "when": 1798222237288,
       "tag": "0617_arbeitsanteil",
       "breakpoints": true
+    },
+    {
+      "idx": 618,
+      "version": "7",
+      "when": 1798226754340,
+      "tag": "0618_artikel_pflichtfelder",
+      "breakpoints": true
+    },
+    {
+      "idx": 619,
+      "version": "7",
+      "when": 1798228746645,
+      "tag": "0619_mahnsperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 620,
+      "version": "7",
+      "when": 1798228752626,
+      "tag": "0620_mahnsperre_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 621,
+      "version": "7",
+      "when": 1798229912341,
+      "tag": "0621_kontakt_e_rechnung",
+      "breakpoints": true
     }
   ]
 }

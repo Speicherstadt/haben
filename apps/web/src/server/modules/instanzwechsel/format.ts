@@ -88,4 +88,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // üblichen Ränder (designWithDefaults in packages/core).
 // 48: Arbeitsanteil am Artikel (arbeitsanteilProzent, arbeitsanteilBetrag, #3620). Eine ältere Datei hat keinen; mit
 // Kennzeichen zählt der ganze Artikel wie bisher (artikelUebernehmen in stammdaten/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 48;
+// 49: Pflichtfelder am Artikel (requiredFields, #1142). Eine ältere Datei hat keine; ihre Artikel bekommen keine
+// (articleInputSchema in stammdaten/articles.ts).
+// 50: Vermerk zur E-Rechnung am Lieferanten (eInvoiceExemption, #4058). Eine ältere Datei hat keinen; ihre Kontakte kommen ohne
+// an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
+export const SETTINGS_EXPORT_VERSION = 50;

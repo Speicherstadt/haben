@@ -61,6 +61,7 @@ import {
   type PrivateUse,
   type PrivateUseRate,
   type AssetWithdrawal,
+  E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
   type MailNamedTemplate,
   type MailTemplates,
@@ -1546,6 +1547,8 @@ export const contacts = pgTable(
     taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }),
     /** Vorschrift nach § 4 UStG zur Vorgabe „steuerfrei“ (#2512), sonst null */
     taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
+    /** Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058), nur für den Hinweis am Beleg; null = nichts vermerkt */
+    eInvoiceExemption: text("e_invoice_exemption", { enum: E_INVOICE_EXEMPTIONS }),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
@@ -2996,6 +2999,8 @@ export const articles = pgTable(
     /** Nur ein Teil davon ist Arbeit (#3620): Prozent oder Betrag je Einheit im Preismodus, immer positiv; beide null = alles */
     arbeitsanteilProzent: integer("arbeitsanteil_prozent").$type<BasisPoints>(),
     arbeitsanteilBetrag: bigint("arbeitsanteil_betrag", { mode: "number" }).$type<Cents>(),
+    /** Namen der Pflichtfelder (#1142), etwa „Seriennummer“; ihre Werte stehen in der Beschreibung der Position (lib/pflichtfelder.ts) */
+    requiredFields: text("required_fields").array().notNull().default(sql`'{}'::text[]`),
     /** Interne Notiz, erscheint nicht auf Belegen */
     note: text("note").notNull().default(""),
     /** Herkunft aus dem sevDesk-Abruf (GET /Part); ein neuer Abruf legt den Artikel nicht noch einmal an */
@@ -6668,6 +6673,25 @@ export const dunnings = pgTable(
     check("dunnings_level", sql`${t.level} between 1 and 3`),
     index("dunnings_invoice").on(t.invoiceId),
   ],
+);
+
+/**
+ * Vom Mahnen ausgenommen (#4051), etwa nach einer Reklamation: je Rechnung höchstens eine Zeile, gültig bis
+ * einschließlich `holdUntil`. Änderbar und löschbar, jede Fassung steht im Audit-Log. Außerhalb jedes Siegels, ohne
+ * Wirkung auf Buchung und Steuer. Der Grund ist intern und steht auf keinem Schreiben.
+ */
+export const dunningHolds = pgTable(
+  "dunning_holds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .unique()
+      .references(() => invoices.id),
+    holdUntil: date("hold_until", { mode: "string" }).notNull(),
+    reason: text("reason").notNull(),
+  },
+  (t) => [check("dunning_holds_reason", sql`length(btrim(${t.reason})) > 0`)],
 );
 
 /**
