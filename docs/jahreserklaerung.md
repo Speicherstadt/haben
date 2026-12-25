@@ -88,7 +88,7 @@ Ins Journal bucht Haben die Berichtigung nicht. In der EÜR zählt sie als an da
 
 ## Anlage EÜR
 
-Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zufluss und Abfluss im Jahr, vereinnahmte Umsatzsteuer als Einnahme, Vorsteuer und gezahlte Umsatzsteuer als Ausgabe. Summen und Gewinn sind dieselben; Haben verteilt die Beträge nur auf die Zeilen des amtlichen Vordrucks.
+Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zufluss und Abfluss im Jahr, vereinnahmte Umsatzsteuer als Einnahme, Vorsteuer und gezahlte Umsatzsteuer als Ausgabe. Haben verteilt die Beträge auf die Zeilen des amtlichen Vordrucks. Summen und Gewinn können von den Auswertungen abweichen, etwa um die ausgeschlossene Tagespauschale oder um [Belege neben der Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale).
 
 | Kategorie in Haben | Zeile der Anlage EÜR |
 | --- | --- |
