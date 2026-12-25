@@ -3,7 +3,7 @@ import { type ColumnMapping, suggestMapping } from "../csv-import/mapping.ts";
 import { CSV_DELIMITERS, type CsvDelimiter, type CsvEncoding, type CsvRow, decodeCsvBytes } from "../csv-import/read.ts";
 import { parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
 import { type AmountFormat, BANK_CSV_FIELDS, type BankCsvMapping } from "./felder.ts";
-import { suggestsDirection } from "./richtung.ts";
+import { isDatevSideColumn, suggestsDirection } from "./richtung.ts";
 import { templateMapping } from "./vorlagen.ts";
 
 /** Bis hierhin sucht Haben die Kopfzeile, wie die Erkennung der bekannten Banken (findHeaderRow) */
@@ -122,21 +122,33 @@ export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCs
   }
   const amounts = ["amount", "debit", "credit"].flatMap((key) => sampleCells(records, headerRow, columns[key]));
   const amountFormat = guessAmountFormat(amounts);
-  const { amount, direction } = columns;
-  if (typeof direction === "number") {
-    const read = amountFormat === "en" ? parseDotAmount : parseGermanAmount;
-    const rows = records.slice(headerRow + 1).map(({ cells }) => {
-      const betrag = cells[amount ?? -1] ?? "";
-      return { cents: read(betrag), plus: betrag.includes("+"), value: cells[direction] ?? "" };
-    });
-    if (amount === null || !suggestsDirection(header[direction] ?? "", rows)) columns.direction = null;
+  if (typeof columns.direction === "number" && !namesDirection(records, headerRow, { header, columns, amountFormat }, columns.direction)) {
+    columns.direction = null;
   }
   return { header, columns, amountFormat };
 }
 
-/** Name der Spalte, die wohl die Richtung nennt, die Haben aber nicht von selbst zuordnet; sonst null */
-export function unassignedDirection(_records: CsvRow[], _headerRow: number, _mapping: BankCsvMapping): string | null {
-  return null;
+/** Nennt die Spalte `index` die Richtung zum zugeordneten Betrag? (suggestsDirection) */
+function namesDirection(records: CsvRow[], headerRow: number, { header, columns, amountFormat }: BankCsvMapping, index: number): boolean {
+  const { amount } = columns;
+  if (amount === null || amount === undefined) return false;
+  const read = amountFormat === "en" ? parseDotAmount : parseGermanAmount;
+  const rows = records.slice(headerRow + 1).map(({ cells }) => {
+    const betrag = cells[amount] ?? "";
+    return { cents: read(betrag), plus: betrag.includes("+"), value: cells[index] ?? "" };
+  });
+  return suggestsDirection(header[index] ?? "", rows);
+}
+
+/**
+ * Name der Spalte „Soll/Haben-Kennzeichen“, solange keine Spalte als Richtung zugeordnet ist: Haben schlägt sie nicht vor
+ * (isDatevSideColumn), ohne sie wären aber alle Beträge ohne Minus Eingänge. Null, wenn es sie nicht gibt oder das
+ * Vorzeichen am Betrag schon dasselbe sagt.
+ */
+export function unassignedDirection(records: CsvRow[], headerRow: number, mapping: BankCsvMapping): string | null {
+  const index = mapping.header.findIndex(isDatevSideColumn);
+  if (index < 0 || (mapping.columns.direction ?? null) !== null) return null;
+  return namesDirection(records, headerRow, mapping, index) ? (mapping.header[index] ?? null) : null;
 }
 
 /**
