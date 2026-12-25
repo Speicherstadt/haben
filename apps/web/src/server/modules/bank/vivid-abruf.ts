@@ -4,10 +4,12 @@ import { eq } from "drizzle-orm";
 import { abgedecktBis } from "./andere-importe.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
+import { abrufLaeuft, einzelnerAbruf } from "./abruf-sperre.ts";
 import { BankError } from "./bank-error.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { storeBatch } from "./import-batch.ts";
 import { recordRefusedBatch } from "./import-konflikt.ts";
+import { mitAbrufstand } from "./konto-uebernahme.ts";
 import { berlinTimestamp } from "./vertrag-abruf.ts";
 import { decrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
@@ -56,32 +58,28 @@ interface VividLaufErgebnis extends VividErgebnis {
 const umsaetze = (n: number) => `${n} ${n === 1 ? "neuer Umsatz" : "neue Umsätze"}`;
 
 /** Ruft alle Konten einer Verbindung ab. Fehler stehen im Ergebnis und an der Verbindung. */
-export async function vividAbrufen(
-  actor: string,
-  id: string,
-  now = new Date(),
-  einleitung = "Vivid",
-  ausloeser: AbrufAusloeser = "hand",
-): Promise<VividErgebnis> {
-  const [connection] = await db.select().from(schema.vividConnections).where(eq(schema.vividConnections.id, id));
-  if (!connection) throw new BankError("Verbindung nicht gefunden.");
-  const ergebnis = await mitAbrufprotokoll<VividLaufErgebnis>(
-    actor,
-    { anbieter: "bank", verbindungId: id, verbindungName: "Vivid", ausloeser },
-    () => vividAbrufenMitVerbindung(actor, connection, id, now, einleitung),
-    (result) => ({
-      ...bewerteUmsatzlauf({
-        neu: result.neu,
-        fehler: !result.ok && !result.konflikt,
-        unvollstaendig: result.unvollstaendig || result.konflikt,
-        meldung: [result.meldung, ...result.hinweise].filter(Boolean).join("\n") || null,
+export function vividAbrufen(actor: string, id: string, now = new Date(), einleitung = "Vivid", ausloeser: AbrufAusloeser = "hand"): Promise<VividErgebnis> {
+  return einzelnerAbruf(id, async () => {
+    const [connection] = await db.select().from(schema.vividConnections).where(eq(schema.vividConnections.id, id));
+    if (!connection) throw new BankError("Verbindung nicht gefunden.");
+    const ergebnis = await mitAbrufprotokoll<VividLaufErgebnis>(
+      actor,
+      { anbieter: "bank", verbindungId: id, verbindungName: "Vivid", ausloeser },
+      () => vividAbrufenMitVerbindung(actor, connection, id, now, einleitung),
+      (result) => ({
+        ...bewerteUmsatzlauf({
+          neu: result.neu,
+          fehler: !result.ok && !result.konflikt,
+          unvollstaendig: result.unvollstaendig || result.konflikt,
+          meldung: [result.meldung, ...result.hinweise].filter(Boolean).join("\n") || null,
+        }),
+        bezug: result.bezug,
       }),
-      bezug: result.bezug,
-    }),
-  );
-  const { bezug: _bezug, unvollstaendig: _unvollstaendig, konflikt: _konflikt, ...rest } = ergebnis;
-  if (rest.neu > 0) await zuordnenNachImport();
-  return rest;
+    );
+    const { bezug: _bezug, unvollstaendig: _unvollstaendig, konflikt: _konflikt, ...rest } = ergebnis;
+    if (rest.neu > 0) await zuordnenNachImport();
+    return rest;
+  });
 }
 
 async function vividAbrufenMitVerbindung(
@@ -92,8 +90,16 @@ async function vividAbrufenMitVerbindung(
   einleitung: string,
 ): Promise<VividLaufErgebnis> {
   const today = todayInGermany(now);
-  const update = (values: Partial<typeof schema.vividConnections.$inferInsert>) =>
-    withActor(actor, (tx) => tx.update(schema.vividConnections).set(values).where(eq(schema.vividConnections.id, id)));
+  const abschliessen = (values: Partial<typeof schema.vividConnections.$inferInsert>) =>
+    withActor(actor, async (tx) => {
+      const where = eq(schema.vividConnections.id, id);
+      const [jetzt] = await tx.select({ accounts: schema.vividConnections.accounts }).from(schema.vividConnections).where(where).for("update");
+      if (!jetzt) return;
+      await tx
+        .update(schema.vividConnections)
+        .set({ ...values, accounts: mitAbrufstand(jetzt.accounts, accounts) })
+        .where(where);
+    });
   const api = vividClientFor(decrypt(connection.ciphertext).toString("utf8"));
   const ohneAbruf = await kontenOhneAbruf();
   const accounts = [...connection.accounts];
@@ -166,11 +172,11 @@ async function vividAbrufenMitVerbindung(
   } catch (error) {
     const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     // Abgelehnter Schlüssel: Der Hintergrund versucht es nicht wieder, bis jemand einen neuen einträgt
-    await update({ accounts, lastError: meldung, ...(vividZugangAbgelehnt(error) ? { status: "fehler" as const } : {}) });
+    await abschliessen({ lastError: meldung, ...(vividZugangAbgelehnt(error) ? { status: "fehler" as const } : {}) });
     return { ok: false, meldung, hinweise, neu, bezug, unvollstaendig, konflikt: false };
   }
   const fehler = konflikte.length > 0 ? konflikte.join(" ") : null;
-  await update({ accounts, lastSyncAt: now, lastError: fehler, status: "aktiv" });
+  await abschliessen({ lastSyncAt: now, lastError: fehler, status: "aktiv" });
   return { ok: fehler === null, meldung: fehler ?? `${einleitung}: ${umsaetze(neu)}.`, hinweise, neu, bezug, unvollstaendig, konflikt: konflikte.length > 0 };
 }
 
@@ -186,6 +192,7 @@ export async function runDueVividSyncs(now = new Date()): Promise<{ synced: numb
     .where(eq(schema.vividConnections.status, "aktiv"));
   for (const row of rows) {
     if (row.lastSyncAt && now.getTime() - row.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
+    if (abrufLaeuft(row.id)) continue;
     try {
       const result = await vividAbrufen(BANK_SYNC_ACTOR, row.id, now, "Vivid", "zeitplan");
       summary.synced++;
