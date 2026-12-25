@@ -89,7 +89,7 @@ function Rechnung({ bericht, ergebnis, satz, heute }: { bericht: SteuerRuecklage
         <Zeile name={`Davon ${formatPercent(satz)}`} betrag={ergebnis.anteil} />
         <Zeile name={`Gezahlte Vorauszahlungen ${jahr}`} betrag={-gezahlt} />
         <Zeile name="Noch für die Einkommensteuer" betrag={ergebnis.einkommensteuer} />
-        <Zeile name={`Offene Umsatzsteuer bis ${periodLabel(umsatzsteuer.bis)}`} betrag={umsatzsteuer.betrag} />
+        <Zeile name={umsatzsteuer.bis ? `Offene Umsatzsteuer bis ${periodLabel(umsatzsteuer.bis)}` : "Offene Umsatzsteuer"} betrag={umsatzsteuer.betrag} />
       </tbody>
       <tfoot>
         <Zeile name="Zurückzulegen" betrag={ergebnis.bedarf} />
@@ -135,7 +135,7 @@ export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, umsatzs
   return [
     ...(fehlen.length > 0
       ? [
-          `Die Umsatzsteuer für ${periodsLabel(fehlen)} ist nicht eingerechnet, weil die Voranmeldung noch fehlt. Ohne Abgabe zählt hier nur der letzte abgelaufene Zeitraum bis ${periodLabel(bis)}.`,
+          `Die Umsatzsteuer für ${periodsLabel(fehlen)} ist nicht eingerechnet, weil die Voranmeldung noch fehlt.${bis ? ` Ohne Abgabe zählt hier nur der letzte abgelaufene Zeitraum bis ${periodLabel(bis)}.` : ""}`,
         ]
       : []),
     ...(befreit ? [`Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer für ${jahr} kommt mit der Jahreserklärung und fehlt hier.`] : []),

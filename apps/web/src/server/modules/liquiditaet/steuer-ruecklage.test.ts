@@ -207,13 +207,34 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       expect(await vorschlag()).toBeNull();
     }, 30_000);
 
-    it("von der Voranmeldung befreit: sagt es dazu", async () => {
-      await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'keine')`;
-      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ befreit: true, fehlen: [] });
-      // Als Kleinunternehmer fällt keine Umsatzsteuer an, der Hinweis entfiele zu Recht
+    it("von der Voranmeldung befreit: sagt es dazu, ein einzelner Monat zählt nicht", async () => {
+      // Seit über zwei Jahren: Dann ist kein Zeitraum mehr abgelaufen, und Haben zeigt in der Übersicht ersatzweise den Vormonat
+      await sql`insert into vat_frequencies (year, from_month, frequency) values (2024, 1, 'keine')`;
+      // Als Kleinunternehmer fällt keine Umsatzsteuer an, der Hinweis entfällt
       await sql`update company set kleinunternehmer = true`;
       expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: 0, befreit: false });
+      await sql`update company set kleinunternehmer = false`;
+      await rechnung(await kunde(stammdaten), 100_000, "2026-10-05", "2026-10-19");
+      expect((await umsatzsteuer.ladeZahllast(HEUTE)).computedKz83).toBe(19_000);
+      expect((await bericht(HEUTE))!.umsatzsteuer).toEqual({ betrag: 0, bis: null, befreit: true, fehlen: [] });
     });
+
+    it("ab diesem Jahr befreit: Der Dezember des Vorjahres zählt noch", async () => {
+      await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich'), (2027, 1, 'keine')`;
+      await rechnung(await kunde(stammdaten), 100_000, "2026-12-01", "2026-12-15");
+      expect((await bericht("2027-01-08"))!.umsatzsteuer).toEqual({ betrag: 19_000, bis: { year: 2026, month: 12 }, fehlen: [], befreit: true });
+    }, 30_000);
+
+    it("bilanzierend: Grundlage ist der steuerliche Bilanzgewinn", async () => {
+      await sql.begin(async (tx) => {
+        await tx`insert into accounting_transitions (year, kind, balances, corrections) values (2026, 'direkt', '[]', '[]')`;
+        await tx`update company set bilanz_ab_jahr = 2026, bilanz_einstieg = 'direkt'`;
+      });
+      await rechnung(await kunde(stammdaten), 100_000, "2026-10-05", null);
+      const { einzelBilanzgewinn } = await import("../jahreserklaerung/index.ts");
+      expect((await einzelBilanzgewinn(2026)).gewinn).toBe(100_000);
+      expect(await bericht(HEUTE)).toMatchObject({ gewinn: 100_000, ergebnis: { anteil: 30_000 } });
+    }, 30_000);
 
     it.each(["gbr", "gmbh"] as const)("%s: keine Rücklage", async (rechtsform) => {
       await firma(sql, { rechtsform, kontenrahmen: "SKR04", versteuerung: "soll" });

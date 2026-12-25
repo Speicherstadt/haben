@@ -101,12 +101,9 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
   });
 
   it("nennt die Befreiung von der Voranmeldung und Konten ohne Stand", () => {
-    const hinweise = ruecklageHinweise(
-      bericht({
-        umsatzsteuer: { betrag: 0, bis: { year: 2026, month: 10 }, fehlen: [], befreit: true },
-        konten: [{ id: "s", name: "Steuerkonto", stand: null, datum: null }],
-      }),
-    );
+    const umsatzsteuer = { betrag: 0, bis: null, fehlen: [], befreit: true };
+    expect(text({ umsatzsteuer })).toContain("Offene Umsatzsteuer 0,00 €");
+    const hinweise = ruecklageHinweise(bericht({ umsatzsteuer, konten: [{ id: "s", name: "Steuerkonto", stand: null, datum: null }] }));
     expect(hinweise).toContain("Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer für 2026 kommt mit der Jahreserklärung und fehlt hier.");
     expect(hinweise).toContain("Für Steuerkonto kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.");
   });

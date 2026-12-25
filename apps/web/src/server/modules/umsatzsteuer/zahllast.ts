@@ -57,8 +57,8 @@ export async function ladeZahllast(heute: string) {
 
 export interface OffeneUmsatzsteuer {
   betrag: Cents;
-  /** Letzter Monat des zuletzt abgelaufenen Zeitraums, der im Betrag steckt */
-  bis: VatPeriod;
+  /** Letzter Monat des zuletzt abgelaufenen Zeitraums, der im Betrag steckt; null, wenn wegen der Befreiung keiner abgelaufen ist */
+  bis: VatPeriod | null;
   /** Frühere abgelaufene Zeiträume ohne Abgabe: Ihre Umsatzsteuer fehlt im Betrag, etwa bei Dauerfristverlängerung */
   fehlen: VatPeriod[];
   /** Von der Voranmeldung befreit: Die Umsatzsteuer des Jahres kommt erst mit der Jahreserklärung */
@@ -73,9 +73,15 @@ export async function offeneUmsatzsteuer(heute: string): Promise<OffeneUmsatzste
     zeitraum: stand.period,
     status: stand.current?.status ?? null,
     voranmeldungenAb: stand.voranmeldungenAb,
-    berechnet: stand.computedKz83,
+    // Befreit zeigt die Übersicht ersatzweise den Vormonat; als Rücklage wäre ein Monat aus dem Jahr herausgegriffen
+    berechnet: stand.exempt ? 0 : stand.computedKz83,
     gezahlt: stand.vatPaid,
   });
   const imBetrag = (p: VatPeriod) => p.year === stand.period.year && p.month === stand.period.month;
-  return { betrag: offen, bis: lastMonthOfPeriod(stand.period), fehlen: offene.filter((p) => !imBetrag(p)), befreit: stand.befreit };
+  return {
+    betrag: offen,
+    bis: stand.exempt ? null : lastMonthOfPeriod(stand.period),
+    fehlen: offene.filter((p) => !imBetrag(p)),
+    befreit: stand.befreit,
+  };
 }
