@@ -425,6 +425,50 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
     expect(await abrechnen(ls.id, ohneAngebot.id)).toMatchObject({ bankverbindungId: null, contactPersonId: null });
   });
 
+  it("Markenprofil samt KOST1 und KOST2 wie bei der Rechnung zur Bestätigung; der Ersatz behält sie nach einem Wechsel am Profil", async () => {
+    const stammdaten = await import("../stammdaten/index.ts");
+    const { createCostCenter } = await import("../kostenstellen/index.ts");
+    const kost1 = await createCostCenter(actor, { dimension: "kost1", code: "STUDIO", name: "Marke Studio" });
+    const kost2 = await createCostCenter(actor, { dimension: "kost2", code: "TEAM_S", name: "Team Studio" });
+    const profil = { name: "Studio", brand: "", email: "", phone: "", website: "", bankverbindungId: null, defaultKost1Id: kost1, defaultKost2Id: kost2 };
+    const studio = await stammdaten.markenprofilAnlegen(actor, profil);
+    const angebot = await r.createQuoteDraft(actor, {
+      ...(await r.newQuoteDefaults("2026-10-01")),
+      contactId,
+      letterheadProfileId: studio,
+      lines: [{ ...SG, kind: null }],
+    });
+    const quote = await r.finalizeQuote(actor, angebot.id);
+    await r.setQuoteDecision(actor, quote.id, "angenommen");
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, heute, { id: crypto.randomUUID() });
+    const ls1 = await geliefert(confirmation.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const ls2 = await geliefert(confirmation.id, "2026-10-12", [{ position: 1, quantity: 6_000 }]);
+    const kostenstellen = async (id: string) => [
+      ...(await sql`select kost1_id, kost2_id from invoice_lines where invoice_id = ${id} order by position`.values()),
+    ];
+    const erwartet = { letterheadProfileId: studio, defaultKost1Id: kost1, defaultKost2Id: kost2 };
+
+    const zurBestaetigung = await r.confirmationToInvoice(actor, confirmation.id, heute, { scope: "geliefert" });
+    expect(zurBestaetigung).toMatchObject(erwartet);
+    expect(await kostenstellen(zurBestaetigung.id)).toEqual([[kost1, kost2]]);
+    await r.deleteDraft(actor, zurBestaetigung.id);
+    const rechnung = await abrechnen(ls1.id, ls2.id);
+    expect(rechnung).toMatchObject(erwartet);
+    const jePosition = [
+      [kost1, kost2],
+      [kost1, kost2],
+    ];
+    expect(await kostenstellen(rechnung.id)).toEqual(jePosition);
+
+    await fest(rechnung.id);
+    await stammdaten.markenprofilAendern(actor, studio, { ...profil, defaultKost1Id: null, defaultKost2Id: null });
+    await r.cancelInvoice(actor, rechnung.id, heute);
+    const ersatz = await r.copyInvoice(actor, rechnung.id, heute, { replacement: true });
+    expect(await kostenstellen(ersatz.id)).toEqual(jePosition);
+    expect((await zeilen(ersatz.id)).map(([note]) => note)).toEqual([ls1.id, ls2.id]);
+  });
+
   it("zwei Angebote mit verschiedenen Zahlungskonten und Ansprechpartnern: Es gilt die Vorgabe des Kunden", async () => {
     const ausAngebot = async (extra: Record<string, unknown>) => {
       const kopf = { contactId, issueDate: "2026-10-01", validUntil: "2026-10-31", serviceFrom: null, serviceTo: null, note: "", lines: [SG] };
