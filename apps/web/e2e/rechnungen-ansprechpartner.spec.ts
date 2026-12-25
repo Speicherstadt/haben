@@ -9,8 +9,8 @@ import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von rechnungen mit eigenem Server und eigener Datenbank (e2e/durchlaeufe.ts), aus rechnungen-kasse
- * geteilt, damit beide unter 240 s bleiben (e2e/dauern.ts): Ansprechpartner am Kontakt und in Rechnung und Angebot
- * und die Anrede. Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden (e2e/abzug.ts).
+ * geteilt, damit beide unter 240 s bleiben (e2e/dauern.ts): Ansprechpartner am Kontakt und in Rechnung und Angebot,
+ * die Anrede und die Kundenart (#781). Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden (e2e/abzug.ts).
  */
 
 const DURCHLAUF = "rechnungen-ansprechpartner" satisfies Durchlauf;
@@ -273,6 +273,42 @@ test("Anrede am Kontakt: {anrede} nimmt sie in der Vorschau, wenn keine Person g
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await (await belegTextFeld(page, "Kopftext")).fill("{anrede}, vielen Dank für Ihren Auftrag.");
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("Hallo Rheinpixel-Team, vielen Dank für Ihren Auftrag.");
+});
+
+test("Kundenart: am Kontakt gewählt, im Entwurf zu sehen; das festgeschriebene Angebot behält den Stand (#781)", async () => {
+  const kundenart = () => page.getByRole("combobox", { name: "Kundenart" });
+  const kontakt = await kontaktOeffnen("Rheinpixel GmbH");
+  const waehlen = async (art: string) => {
+    await pickOption(kundenart(), art);
+    await page.getByRole("form", { name: "Kontakt" }).getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText(/Gespeichert/)).toBeVisible();
+    await expect(kundenart()).toHaveText(art);
+  };
+  // Aus dem Namen schließt Haben nichts
+  await expect(kundenart()).toHaveText("Ungeklärt");
+  await waehlen("GmbH");
+
+  await go("/angebote/neu");
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await expect(page.getByText("Kundenart laut Kontakt: Ungeklärt.")).toBeVisible();
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await expect(page.getByText("Kundenart laut Kontakt: GmbH.")).toBeVisible();
+  await expect(kundenart()).toHaveCount(0);
+  await bezeichnungFeld(page, 1).fill("Wartung");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  const angebot = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Festschreiben" }).first().click();
+  await bestaetigen(page, "Festschreiben");
+  const festgehalten = page.locator("dt", { hasText: "Kundenart" }).locator("xpath=following-sibling::dd[1]");
+  await expect(festgehalten).toHaveText("GmbH");
+
+  await go(kontakt);
+  await waehlen("Privatperson");
+  await go(angebot);
+  await expect(festgehalten).toHaveText("GmbH");
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
