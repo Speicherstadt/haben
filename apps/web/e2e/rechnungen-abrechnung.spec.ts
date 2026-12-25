@@ -151,6 +151,44 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText("Fehlgeschlagen");
 });
 
+test("Signatur unter Kundenmails: einmal hinterlegt, Logo ab Werk aus, das Versandformular zeigt sie vor dem Senden (#4021)", async () => {
+  await go("/einstellungen?bereich=email");
+  const karte = page.getByRole("form", { name: "Signatur" });
+  const text = karte.getByLabel("Text", { exact: true });
+  const logo = karte.getByRole("checkbox", { name: "Logo in der Signatur zeigen" });
+  await expect(text).toHaveValue("");
+  await expect(logo).not.toBeChecked();
+  await expect(logo).toHaveAccessibleDescription(/liegt noch kein Logo/);
+  await text.fill("Max Mustermann\nwww.mustermann.example");
+  await logo.check();
+  await karte.getByRole("button", { name: "Signatur speichern" }).click();
+  await expect(karte.getByRole("status")).toContainText("Signatur gespeichert.");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.reload();
+  await warteAufHydrierung(page);
+  await expect(text).toHaveValue("Max Mustermann\nwww.mustermann.example");
+  await expect(logo).toBeChecked();
+
+  await go((await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/))!);
+  const bereich = page.getByRole("region", { name: "Per E-Mail" });
+  await bereich
+    .getByRole("button", { name: /senden$/ })
+    .first()
+    .click();
+  const versand = bereich.getByRole("form", { name: "Rechnung per E-Mail senden" });
+  // Ohne Logo in der Beleggestaltung verspricht das Formular keins; im Text zum Bearbeiten steht die Signatur nicht
+  await expect(versand.getByText("Darunter hängt Haben die Signatur an:")).toBeVisible();
+  await expect(versand.getByText("www.mustermann.example")).toBeVisible();
+  await expect(versand.getByLabel("Text", { exact: true })).not.toHaveValue(/www\.mustermann\.example/);
+
+  // Zurück für die übrigen Tests
+  await go("/einstellungen?bereich=email");
+  await text.fill("");
+  await logo.uncheck();
+  await karte.getByRole("button", { name: "Signatur speichern" }).click();
+  await expect(karte.getByRole("status")).toContainText("Signatur gespeichert.");
+});
+
 test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil, das Versandformular nennt den Absender (#245)", async () => {
   await go("/einstellungen?bereich=email");
   const absender = page.getByRole("region", { name: "Absender je Markenprofil" });
@@ -207,6 +245,16 @@ test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil,
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
 
+  // Eine eigene Signatur (#4021) lässt die für alle Marken stehen
+  const signatur = page.getByRole("form", { name: "Signatur" });
+  const signaturMarke = signatur.getByRole("combobox", { name: "Markenprofil" });
+  await pickOption(signaturMarke, "Standard (Standard)");
+  await signatur.getByLabel("Text", { exact: true }).fill("Dein Muster Studio");
+  await pickOption(signaturMarke, "Alle Marken");
+  await expect(signatur.getByLabel("Text", { exact: true })).toHaveValue("");
+  await signatur.getByRole("button", { name: "Signatur speichern" }).click();
+  await expect(signatur.getByRole("status")).toContainText("Signatur gespeichert.");
+
   await go((await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/))!);
   const bereich = page.getByRole("region", { name: "Per E-Mail" });
   await bereich
@@ -214,6 +262,7 @@ test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil,
     .first()
     .click();
   const versand = bereich.getByRole("form", { name: "Rechnung per E-Mail senden" });
+  await expect(versand.getByText("Dein Muster Studio")).toBeVisible();
   await expect(versand.getByText("Absender: Muster Studio <hallo@studio.example>")).toBeVisible();
   await expect(versand.getByLabel("Betreff", { exact: true })).toHaveValue(/^Mustermann IT.*: Rechnung \d{4}-\d{3}$/);
 
@@ -228,6 +277,10 @@ test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil,
   await vorlagen.getByLabel("Betreff", { exact: true }).fill("");
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
+  await pickOption(signaturMarke, "Standard (Standard)");
+  await signatur.getByLabel("Text", { exact: true }).fill("");
+  await signatur.getByRole("button", { name: "Signatur speichern" }).click();
+  await expect(signatur.getByRole("status")).toContainText("Signatur gespeichert.");
   await go("/einstellungen?bereich=gestaltung");
   await profile.getByRole("button", { name: "Studio löschen" }).click();
   await bestaetigen(page, "Löschen");

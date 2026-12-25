@@ -44,7 +44,7 @@ const MAXIMUM = 10;
 
 /**
  * Markenprofile (#245): Ein Unternehmen mit mehreren Marken hat je Marke Gestaltung, Logo, Briefpapier, Kontaktangaben und
- * Zahlungskonto, dazu Absender und Texte (MarkenAbsenderCard, MailTemplatesCard, BelegtexteCard, Textbausteine) und
+ * Zahlungskonto, dazu Absender und Texte (MarkenAbsenderCard, MailTemplatesCard, SignaturCard, BelegtexteCard, Textbausteine) und
  * Kostenstellen für den Umsatz je Marke. Mit nur dem Standardprofil bleibt alles wie bisher; die Wahl an Beleg, Kontakt und
  * Serienrechnung kommt erst mit dem zweiten Profil.
  */

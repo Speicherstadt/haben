@@ -199,12 +199,7 @@ export function SendMailForm({
       <Field label="Text" error={fehler("body")}>
         {(control) => <textarea {...control} value={state.body} onChange={(e) => state.setBody(e.target.value)} rows={8} required />}
       </Field>
-      {state.draft.signature && (
-        <div className="small muted" style={{ overflowWrap: "anywhere" }}>
-          <p style={{ margin: 0 }}>Darunter hängt Haben die Pflichtangaben der Gesellschaft an (§ 35a GmbHG):</p>
-          <p style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{state.draft.signature}</p>
-        </div>
-      )}
+      <SignaturVorschau text={state.draft.signature} teile={state.draft.signaturTeile} />
       <AttachmentNames names={state.draft.attachments} />
       <ZusatzAnhaenge
         art={art}
@@ -313,6 +308,22 @@ function EmpfaengerFeld({
         </p>
       )}
     </>
+  );
+}
+
+/** Was Haben beim Senden unter den Text setzt: Signatur (#4021) und Pflichtangaben */
+function SignaturVorschau({ text, teile: { eigene, logo, pflichtangaben } }: { text: string; teile: Draft["signaturTeile"] }) {
+  const signatur = eigene ? `die Signatur${logo ? " mit Logo" : ""}` : logo ? "das Logo" : "";
+  const teile = [signatur, pflichtangaben ? "die Pflichtangaben der Gesellschaft" : ""].filter(Boolean).join(" und ");
+  if (!teile) return null;
+  return (
+    <div className="small muted" style={{ overflowWrap: "anywhere" }}>
+      <p style={{ margin: 0 }}>
+        Darunter hängt Haben {teile} an{pflichtangaben && " (§ 35a GmbHG)"}
+        {text ? ":" : "."}
+      </p>
+      {text && <p style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{text}</p>}
+    </div>
   );
 }
 
