@@ -311,10 +311,13 @@ function EmpfaengerFeld({
   vorbelegt: boolean;
   error: string | null | undefined;
 }) {
+  // Das Formular ersetzt den Knopf, der es geöffnet hat; ohne neues Ziel ginge der Fokus verloren (docs/barrierefreiheit.md)
+  const feld = useRef<HTMLInputElement>(null);
+  useEffect(() => feld.current?.focus(), []);
   return (
     <>
       <Field label="An" error={error}>
-        {(control) => <input {...control} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
+        {(control) => <input {...control} ref={feld} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
       </Field>
       {quelle && (
         <p className="small muted" style={{ margin: "-4px 0 0" }}>

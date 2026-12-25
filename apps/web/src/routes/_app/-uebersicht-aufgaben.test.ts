@@ -25,9 +25,24 @@ vi.mock("@tanstack/react-router", () => ({
   // Die Seite nutzt den Router nur zum Neuladen nach dem Abhaken eines Bescheids
   useRouter: () => ({ invalidate: async () => undefined }),
   // Der Bereich der Einstellungen hängt am Ziel, damit ein Test ihn sieht
-  Link: ({ children, to, search, className }: { children: ReactNode; to: string; search?: { bereich?: string }; className?: string }) => {
+  Link: ({
+    children,
+    to,
+    params,
+    search,
+    hash,
+    className,
+  }: {
+    children: ReactNode;
+    to: string;
+    params?: { id?: string };
+    search?: { bereich?: string };
+    hash?: string;
+    className?: string;
+  }) => {
     if (to === "/bank") bankSuchen.push(search);
-    return createElement("a", { href: search?.bereich ? `${to}?bereich=${search.bereich}` : to, className }, children);
+    const pfad = to.replace("$id", params?.id ?? "$id") + (hash ? `#${hash}` : "");
+    return createElement("a", { href: search?.bereich ? `${pfad}?bereich=${search.bereich}` : pfad, className }, children);
   },
 }));
 import { Route } from "./index.tsx";
@@ -121,7 +136,7 @@ describe("Übersicht: Angebote vor dem Ablauf (#4052)", () => {
     const html = render();
     expect(titel(html)[0]).toBe("Angebot AN-2026-002 läuft in 7 Tagen ab");
     expect(aufgabe(html, "Angebot AN-2026-002 läuft in 7 Tagen ab")).toEqual({
-      href: "/angebote/q2",
+      href: "/angebote/q2#mail-heading",
       detail: `Nordwerk GmbH · gültig bis ${formatDate(inTagen(7))}`,
     });
     expect(html).toContain('<span class="todo-action">Nachfassen</span>');

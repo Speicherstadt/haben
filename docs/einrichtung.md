@@ -125,7 +125,7 @@ Unter **Einstellungen › Bereiche** öffnet „Fragen erneut durchgehen“ die 
 
 Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen wie in der Navigation, darunter die Funktionen ohne Menüpunkt. Mit einem Haken blendest du jeden einzeln ein oder aus, mit dem Haken der Gruppe alle auf einmal; ist nur ein Teil ausgeblendet, steht er halb. Im Einrichtungsassistenten blendet „Nein“ die Menüpunkte der Frage aus, „Ja“ zeigt sie, „Weiß ich noch nicht“ lässt sie, wie sie sind.
 
-- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Einige nehmen Knöpfe an anderer Stelle mit:
+- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Einige nehmen Knöpfe oder Hinweise an anderer Stelle mit:
 
     | Menüpunkt | Fällt auch weg |
     | --- | --- |

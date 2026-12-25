@@ -117,11 +117,10 @@ Hast du gerade gegründet und wartest noch auf Steuernummer oder USt-IdNr., kann
 
 ### Nachfassen
 
-Sieben Tage bevor ein offenes Angebot abläuft, steht es auf der [Übersicht](einrichtung.md#die-übersicht) unter **Zu erledigen**, mehrere als ein Eintrag. **Nachfassen** am Angebot öffnet das Versandformular mit der Vorlage **Angebot nachfassen** ([ändern](rechnungen.md#per-e-mail-versenden)); das PDF geht noch einmal mit. Haben sendet nichts von selbst.
+Ab sieben Tagen vor „Gültig bis“ ([einstellbar](einrichtung.md#ablaufende-angebote)) steht ein offenes Angebot auf der [Übersicht](einrichtung.md#die-übersicht) unter **Zu erledigen**, mehrere als ein Eintrag. **Nachfassen** am Angebot öffnet das Versandformular mit der Vorlage **Angebot nachfassen** ([ändern](rechnungen.md#per-e-mail-versenden)); das PDF und die angehakten [Anhänge](#anhänge) gehen noch einmal mit. Haben sendet nichts von selbst.
 
 - Der Eintrag verschwindet, sobald du nachgefasst hast, der Kunde angenommen oder abgelehnt hat, eine Rechnung oder Auftragsbestätigung dazu besteht, eine [neue Revision](#neue-revision) das Angebot ersetzt oder es abgelaufen ist. **Erneut senden** zählt nicht als Nachfassen.
 - Unter **Per E-Mail** steht der Versand als **Nachgefasst**. Nachfassen geht auch früher und mehrmals, aber nur, solange das Angebot offen ist.
-- Wie viele Tage vorher Haben erinnert, stellst du unter [Einstellungen › Rechnungen › Ablaufende Angebote](einrichtung.md#ablaufende-angebote) ein.
 
 ## Antwort und Rechnung
 

@@ -189,6 +189,11 @@ function MailCard({ quote, mails, canRemind }: { quote: Detail["quote"]; mails: 
     setMailNotice(null);
     setMailing(kind);
   };
+  // Der Fokus kehrt auf den Knopf zurück, der das Formular geöffnet hat
+  const close = () => {
+    setMailing(null);
+    requestAnimationFrame(() => document.getElementById(`mail-${mailing}`)?.focus());
+  };
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
@@ -222,23 +227,26 @@ function MailCard({ quote, mails, canRemind }: { quote: Detail["quote"]; mails: 
           {`Ersetzt durch ${quote.replacedBy}; gesendet wird die jüngste Revision.`}
         </p>
       ) : mailing ? (
-        <SendMailForm
-          kind={mailing}
-          id={quote.id}
-          onDone={(message) => {
-            setMailing(null);
-            setMailNotice(message);
-            void router.invalidate();
-          }}
-          onCancel={() => setMailing(null)}
-        />
+        <>
+          {mailing === "nachfassen" && <h3>Nachfassen</h3>}
+          <SendMailForm
+            kind={mailing}
+            id={quote.id}
+            onDone={(message) => {
+              close();
+              setMailNotice(message);
+              void router.invalidate();
+            }}
+            onCancel={close}
+          />
+        </>
       ) : (
         <div className="actions">
-          <button type="button" className="btn" onClick={() => open("angebot")}>
+          <button type="button" id="mail-angebot" className="btn" onClick={() => open("angebot")}>
             {mails.some((m) => m.ok) ? "Erneut senden" : "Angebot senden"}
           </button>
           {canRemind && (
-            <button type="button" className="btn" onClick={() => open("nachfassen")}>
+            <button type="button" id="mail-nachfassen" className="btn" onClick={() => open("nachfassen")}>
               Nachfassen
             </button>
           )}

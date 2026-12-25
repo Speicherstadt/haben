@@ -470,7 +470,7 @@ test("Angebot nachfassen: Hinweis in „Zu erledigen“, eigene Vorlage, Tage ei
   const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: `Angebot ${nummer} läuft in 5 Tagen ab` });
   await expect(aufgabe).toContainText("Rheinpixel GmbH · gültig bis");
   await aufgabe.click();
-  await page.waitForURL((url) => url.pathname === pfad);
+  await page.waitForURL((url) => url.pathname === pfad && url.hash === "#mail-heading");
   await warteAufSeite(page);
 
   // Abbrechen führt zurück zu den beiden Knöpfen
@@ -478,9 +478,11 @@ test("Angebot nachfassen: Hinweis in „Zu erledigen“, eigene Vorlage, Tage ei
   await karte.getByRole("button", { name: "Nachfassen" }).click();
   const formular = karte.getByRole("form", { name: "Zum Angebot nachfassen" });
   await expect(formular.getByLabel("Betreff")).toHaveValue(new RegExp(`^Angebot ${nummer}: gültig bis `));
+  await expect(formular.getByLabel("An", { exact: true })).toBeFocused();
   expect(await axeVerstoesse(page)).toEqual([]);
   await formular.getByRole("button", { name: "Abbrechen" }).click();
   await expect(karte.getByRole("button", { name: "Angebot senden" })).toBeVisible();
+  await expect(karte.getByRole("button", { name: "Nachfassen" })).toBeFocused();
 
   // Kein Mailserver: Der Versand scheitert, deshalb bleibt der Hinweis. Den gelungenen prüft quote-reminder.test.ts
   await karte.getByRole("button", { name: "Nachfassen" }).click();

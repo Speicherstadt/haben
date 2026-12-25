@@ -28,11 +28,14 @@ export interface Todo {
     | "/auswertungen/liquiditaet"
     | "/fristen"
     | "/belege"
-    | "/angebote";
+    | "/angebote"
+    | "/angebote/$id";
   /** Bereich der Einstellungen, wenn to „/einstellungen“ ist */
   bereich?: SettingsArea;
   /** Der Kontakt, wenn to „/kontakte/$id“ ist */
   kontakt?: string;
+  /** Das Angebot, wenn to „/angebote/$id“ ist; der Link führt zur Karte „Per E-Mail“ */
+  angebot?: string;
   /** Das Konto, wenn to „/bank“ ist; ohne Angabe alle, das Standardkonto versteckte sonst offene Umsätze anderer */
   konto?: string;
   /** Pfad einer Seite, den der Server liefert (Link einer Frist, gefilterte Belegliste); geht vor `to` */
@@ -95,7 +98,7 @@ export function fristAufgaben(fristen: { id: string; titel: string; datum: strin
 export function angebotAufgaben(angebote: { id: string; number: string; validUntil: string; customer: string }[]): Todo[] {
   const [erstes] = angebote;
   if (!erstes) return [];
-  const gemeinsam = { id: "angebote-ablauf", frist: erstes.validUntil, tone: "info", to: "/angebote" } as const;
+  const gemeinsam = { id: "angebote-ablauf", frist: erstes.validUntil, tone: "info" } as const;
   if (angebote.length === 1)
     return [
       {
@@ -103,7 +106,8 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
         title: `Angebot ${erstes.number} läuft ${relativeDays(daysUntil(erstes.validUntil))} ab`,
         detail: `${erstes.customer} · gültig bis ${formatDate(erstes.validUntil)}`,
         action: "Nachfassen",
-        href: `/angebote/${erstes.id}`,
+        to: "/angebote/$id",
+        angebot: erstes.id,
       },
     ];
   return [
@@ -112,6 +116,7 @@ export function angebotAufgaben(angebote: { id: string; number: string; validUnt
       title: `${angebote.length} Angebote laufen bald ab`,
       detail: `Zuerst ${erstes.number} am ${formatDate(erstes.validUntil)} (${erstes.customer})`,
       action: "Ansehen",
+      to: "/angebote",
     },
   ];
 }
@@ -162,6 +167,10 @@ function Eintrag({ todo, zeitraum, onErledigen }: { todo: Todo; zeitraum: string
     </a>
   ) : todo.to === "/kontakte/$id" ? (
     <Link to="/kontakte/$id" params={{ id: todo.kontakt ?? "" }} className="todo">
+      {inhalt}
+    </Link>
+  ) : todo.to === "/angebote/$id" ? (
+    <Link to="/angebote/$id" params={{ id: todo.angebot ?? "" }} hash="mail-heading" className="todo">
       {inhalt}
     </Link>
   ) : (
