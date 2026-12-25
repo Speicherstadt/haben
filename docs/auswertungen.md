@@ -160,7 +160,7 @@ Beide Summen stehen auch als Kacheln in der **Übersicht**; ein Klick führt zur
 
 ## Kunden
 
-„Kunden“ rechnet aus festgeschriebenen Rechnungen, Zahlungen und Mahnungen und bucht nichts. Du wählst Jahr, Quartal oder Monat; der Zeitraum gilt nach Rechnungsdatum.
+„Kunden“ rechnet aus festgeschriebenen Rechnungen, Zahlungen und Mahnungen und bucht nichts. Du wählst Jahr, Quartal, Monat oder mit „Von–bis“ einen freien Zeitraum über höchstens drei Kalenderjahre; er gilt nach Rechnungsdatum. Daneben steht derselbe Zeitraum ein Jahr früher.
 
 | Spalte | Bedeutung |
 | --- | --- |
@@ -171,8 +171,30 @@ Beide Summen stehen auch als Kacheln in der **Übersicht**; ein Klick führt zur
 | Pünktlich | Anteil der Rechnungen, die am Fälligkeitstag oder früher ganz bezahlt waren |
 | Mahnungen | Zahl der Zahlungserinnerungen und Mahnungen zu den Rechnungen des Zeitraums |
 | Ausgebucht | Zahl der Rechnungen mit Forderungsausfall und tatsächlich ausgebuchter Betrag, auch bei Teilausbuchungen; aufgehobene Ausbuchungen fallen weg |
+| Status | Neu, Aktiv, Wiederkehrend oder Eingeschlafen, darunter das Datum der letzten Rechnung |
+
+Ein Spaltenkopf sortiert, ein zweiter Klick dreht die Richtung. Über der Tabelle filterst du nach Name und Status; darunter steht dann, welcher Teil des Gesamtumsatzes auf die gezeigten Kunden entfällt. Eine Zahl öffnet die Rechnungen, aus denen sie entsteht. „CSV“ lädt dieselben Zeilen in derselben Reihenfolge herunter ([CSV-Format](exporte.md#csv-format)).
 
 Über der Rangliste steht, wie viel Umsatz die größten ein, drei und fünf Kunden bringen. Rechnungen ohne Kontakt fehlen in der Rangliste und stehen als Summe darunter.
+
+### Status eines Kunden
+
+Der erste zutreffende Status gilt:
+
+| Status | Wer dazugehört |
+| --- | --- |
+| Eingeschlafen | Bekam regelmäßig Rechnungen, und die letzte ist länger her als eingestellt |
+| Neu | Die erste Rechnung liegt im Zeitraum |
+| Wiederkehrend | Bekommt regelmäßig Rechnungen |
+| Aktiv | Alle übrigen mit einer Rechnung, einem Storno oder einer Korrektur im Zeitraum |
+
+Regelmäßig heißt: Rechnungen in mindestens drei verschiedenen Kalendermonaten der zwölf Monate bis zur letzten Rechnung. Wer nur einmal im Jahr eine Rechnung bekommt, schläft deshalb nie ein. Es zählen festgeschriebene Rechnungen, auch Abschlags- und Schlussrechnungen; Entwürfe, stornierte Rechnungen, Stornos und Korrekturen zählen nicht.
+
+Im Seitenkopf stellst du ein, nach wie vielen Monaten ohne Rechnung ein Kunde als eingeschlafen gilt; vorgegeben sind drei. Gerechnet wird bis heute, bei einem vergangenen Zeitraum bis zu seinem letzten Tag. Beispiel: Rechnungen am 15. Januar, 15. Februar und 15. März, dann keine mehr. Bis zum 15. Juni ist der Kunde nicht eingeschlafen, ab dem 16. Juni schon. Eingeschlafene Kunden stehen auch ohne Rechnung im Zeitraum in der Tabelle, dann mit 0,00 € Umsatz.
+
+Rechnungen aus dem [Archiv](umzug.md) einer früheren Software zählen für den Status nicht. Nach einem Umzug kann ein alter Kunde deshalb zunächst als neu erscheinen.
+
+### Zahlungsdauer
 
 Die Zahlungsdauer zählt nur ganz bezahlte, nicht stornierte Rechnungen (auch überzahlte); offene überfällige Rechnungen gehen nicht ein, ein Kunde mit einer solchen kann also 100 % pünktlich zeigen. Bei einer ersetzten Rechnung zählen Datum und Frist der ursprünglichen. Bei Teilzahlungen gewichtet jeder Eingang seinen Betrag; als Zahltag gilt der Buchungstag des Bankumsatzes bzw. der Kasse. Rückzahlungen und Rücklastschriften mindern die jüngsten vorherigen Eingänge zuerst; ein zurückgegebener Einzug verkürzt die Zahlungsdauer nicht. Ein Skonto ist kein Eingang: Zahlt der Kunde in der Skontofrist, zählt die Rechnung als pünktlich. Verrechnungen mit einer Gutschrift bewegen kein Geld und zählen nicht als Zahlung.
 
