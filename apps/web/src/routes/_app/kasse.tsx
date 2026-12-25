@@ -295,12 +295,12 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
         {data.gbrPartners && (kind === "einlage" || kind === "entnahme") && <GbrPartnerSelect partners={data.gbrPartners} />}
         {kind === "einnahme" && <BareinnahmeFelder kleinunternehmer={kleinunternehmer} value={steuer} onChange={setSteuer} />}
         {kind === "einnahme" && kostenstellen}
+        <p id={hintId} className="small muted" style={{ margin: 0, gridColumn: "1 / -1" }}>
+          {kindHint(kind, data.rechtsform)}
+        </p>
         <NotizFeld kind={kind} rechtsform={data.rechtsform} key={kind === "einnahme" ? "notiz" : "text"} />
         {kind !== "einnahme" && kind !== "rechnung" && <BelegFeld key={`beleg-${round}`} />}
       </div>
-      <p id={hintId} className="small muted" style={{ margin: 0 }}>
-        {kindHint(kind, data.rechtsform)}
-      </p>
       <div className="actions">
         <button type="submit" className="btn btn-primary" disabled={busy || (kind === "rechnung" && data.openInvoices.length === 0)}>
           Buchen

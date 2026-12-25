@@ -87,11 +87,15 @@ function KassenZeile({
   onStornieren: () => void;
   onAnhaengen: () => void;
 }) {
+  const stornierbar = e.kind !== "beleg" && e.kind !== "import" && !e.reversesId && !e.reversed;
   const rolle = appRoute.useRouteContext().user.role;
   return (
     <div className="table-row cash-cols">
       <div className="mono small muted">{e.number}</div>
-      <div className="small muted">{formatDate(e.date)}</div>
+      <div className="small muted">
+        <span className="cash-nr">Nr. {e.number} · </span>
+        {formatDate(e.date)}
+      </div>
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         <KassenzeileText zeile={e} rolle={rolle} />
         <span className="small muted" style={{ display: "block" }}>
@@ -110,17 +114,14 @@ function KassenZeile({
       </div>
       <div className="num muted">{formatEuro(e.balance)}</div>
       <div style={{ justifySelf: "end", display: "flex", alignItems: "center", gap: 4 }}>
-        {e.kind !== "beleg" && e.kind !== "import" && !e.reversesId && !e.reversed && (
+        {stornierbar && (
           <button type="button" className="btn btn-sm" onClick={onStornieren} aria-label={`Nr. ${e.number} stornieren`}>
             Stornieren
           </button>
         )}
-        {e.takesFiles ? (
-          <KassenzeileMenue zeile={e} onAnhaengen={onAnhaengen} />
-        ) : (
-          // Platz des Menüs, damit die Knöpfe untereinander stehen
-          <span className="btn-icon" aria-hidden="true" />
-        )}
+        {e.takesFiles && <KassenzeileMenue zeile={e} onAnhaengen={onAnhaengen} />}
+        {/* Platz des Menüs, damit die Knöpfe untereinander stehen */}
+        {stornierbar && !e.takesFiles && <span className="btn-icon" aria-hidden="true" />}
       </div>
     </div>
   );

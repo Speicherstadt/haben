@@ -14,6 +14,18 @@ describe.skipIf(!testDatabaseUrl)("Belege zur Kassenzeile (Postgres, #3377)", ()
   const einlage = { kind: "einlage", date: "2026-10-01", amount: 50_000 } as const;
   const dateien = async () => (await cash.cashBook(2026)).entries.map((e) => e.files.map((f) => f.filename));
 
+  /** Führt `work` aus, während eine andere Transaktion die Sperre hält; true, wenn es darauf wartet */
+  async function wartet(sperre: (tx: postgres.TransactionSql) => Promise<unknown>, work: () => Promise<unknown>): Promise<boolean> {
+    let ergebnis: Promise<unknown> = Promise.resolve();
+    const offen = await sql.begin(async (tx) => {
+      await sperre(tx);
+      ergebnis = work();
+      return Promise.race([ergebnis.then(() => false), new Promise<boolean>((r) => setTimeout(() => r(true), 500))]);
+    });
+    await ergebnis;
+    return offen;
+  }
+
   beforeAll(async () => {
     sql = await setupTestDb();
     cash = await import("./index.ts");
@@ -175,5 +187,51 @@ describe.skipIf(!testDatabaseUrl)("Belege zur Kassenzeile (Postgres, #3377)", ()
     ]);
     expect(archiv.get("kasse/belege/2/beleg.jpg")).toEqual(foto.bytes);
     expect(probleme).toEqual(["Kasse Nr. 2: Datei weg.pdf nicht lesbar."]);
+  });
+
+  it("Jahresarchiv: ein Name ohne Endung behält seinen Text nach dem letzten Punkt", async () => {
+    const { bookingFiles } = await import("../archiv/export-bookings.ts");
+    await cash.createCashEntry(actor, einlage, today, pdf("d", "Einzahlung 12.10.2026"));
+    const pfade: string[] = [];
+    for await (const f of bookingFiles(2026, false, [], today)) pfade.push(f.path);
+    expect(pfade).toContain("kasse/belege/1/Einzahlung-12.10.2026.pdf");
+  });
+
+  it("Anhängen wartet auf die Sperre der Kasse, die auch der Storno nimmt", async () => {
+    const { id } = await cash.createCashEntry(actor, einlage, today);
+    expect(
+      await wartet(
+        (tx) => tx`select pg_advisory_xact_lock(hashtext('haben.kasse'))`,
+        () => cash.addCashEntryFile(actor, id, pdf("a")),
+      ),
+    ).toBe(true);
+  });
+
+  it("Ablegen wartet auf das Löschen derselben Datei, sonst zeigt die Zeile auf eine gelöschte", async () => {
+    const { sha256Of } = await import("../../storage.ts");
+    const { id } = await cash.createCashEntry(actor, einlage, today);
+    const schluessel = `haben-datei:${sha256Of(pdf("a").bytes)}`;
+    expect(
+      await wartet(
+        (tx) => tx`select pg_advisory_xact_lock(hashtextextended(${schluessel}, 0))`,
+        () => cash.addCashEntryFile(actor, id, pdf("a")),
+      ),
+    ).toBe(true);
+  });
+
+  it("Kassenbuch: bar bezahlter Beleg, seine Gegenzeile und eine Rechnung zählen als „Beleg in Haben“", async () => {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const [d] = await tx`insert into documents (sha256, filename, mime_type, size) values (${"a".repeat(64)}, 'd.pdf', 'application/pdf', 1) returning id`;
+      const [k] = await tx`insert into contacts (name) values ('Kunde') returning id`;
+      const [r] =
+        await tx`insert into invoices (contact_id, issue_date, due_date, net, tax, gross) values (${k!.id}, '2026-10-01', '2026-10-01', 100, 0, 100) returning id`;
+      const [b] =
+        await tx`insert into cash_entries (number, date, amount, kind, text, document_id) values (1, '2026-10-02', -10, 'beleg', 'B', ${d!.id}) returning id`;
+      await tx`insert into cash_entries (number, date, amount, kind, text, reverses_id) values (2, '2026-10-03', 10, 'beleg', 'S', ${b!.id})`;
+      await tx`insert into cash_entries (number, date, amount, kind, text, invoice_id) values (3, '2026-10-04', 100, 'rechnung', 'R', ${r!.id})`;
+    });
+    const zeilen = (await cash.cashBookCsv(2026)).trim().split("\r\n").slice(2);
+    expect(zeilen.map((z) => z.split(";").at(-1))).toEqual(['"ja"', '"ja"', '"ja"']);
   });
 });

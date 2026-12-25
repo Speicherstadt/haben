@@ -82,7 +82,7 @@ async function* cashEntryFilesOfYear(year: number, problems: string[]): AsyncGen
   const used = new Set<string>();
   for (const { id, number } of entries) {
     for (const file of files.get(id) ?? []) {
-      const name = safeName(file.filename.replace(/\.[^.]*$/, ""), 100, "Beleg");
+      const name = safeName(file.filename.replace(/\.(pdf|jpe?g|png)$/i, ""), 100, "Beleg");
       const path = uniquePath(used, `kasse/belege/${number}/${name}.${EXTENSIONS[file.mimeType] ?? "bin"}`);
       try {
         yield { path, content: new Uint8Array(await loadFile(file.sha256)), compress: false };

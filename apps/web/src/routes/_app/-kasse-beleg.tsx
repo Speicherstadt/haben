@@ -21,7 +21,11 @@ const ACCEPT = "application/pdf,image/jpeg,image/png";
 /** Beleg gleich beim Eintragen, freiwillig */
 export function BelegFeld() {
   return (
-    <Field label="Beleg (optional)" hint={HINWEIS} style={{ gridColumn: "1 / -1" }}>
+    <Field
+      label="Beleg (optional)"
+      hint={`${HINWEIS} Kein Beleg da? Nach dem Buchen lädst du unter ⋯ an der Zeile einen Eigenbeleg zum Unterschreiben herunter.`}
+      style={{ gridColumn: "1 / -1" }}
+    >
       {(control) => <FilePicker {...control} name="file" accept={ACCEPT} />}
     </Field>
   );
@@ -67,6 +71,9 @@ export function KassenzeileMenue({ zeile, onAnhaengen }: { zeile: Zeile; onAnhae
   );
 }
 
+/** Über close(), damit der Browser den Fokus auf ⋯ zurückgibt; onClose nimmt den Dialog danach aus der Seite */
+const schliessen = (dialog: HTMLDialogElement | null) => dialog?.close();
+
 export function BelegDialog({ zeile, onClose, onNotice }: { zeile: Zeile; onClose: () => void; onNotice: (n: Notice) => void }) {
   const router = useRouter();
   const anhaengen = useServerFn(addCashEntryFileFn);
@@ -78,6 +85,7 @@ export function BelegDialog({ zeile, onClose, onNotice }: { zeile: Zeile; onClos
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const upload = new FormData(event.currentTarget);
+    const dialog = event.currentTarget.closest("dialog");
     if (!pruefung.check()) return;
     upload.set("id", zeile.id);
     setBusy(true);
@@ -85,10 +93,12 @@ export function BelegDialog({ zeile, onClose, onNotice }: { zeile: Zeile; onClos
     try {
       await anhaengen({ data: upload });
       await router.invalidate();
-      onClose();
+      schliessen(dialog);
       onNotice({ tone: "ok", text: `Beleg an Nr. ${zeile.number} angehängt.` });
     } catch (error) {
-      setFehler(errorMessage(error));
+      // Mit Esc schon geschlossen: Der Fehler gehört dann auf die Seite
+      if (dialog?.open) setFehler(errorMessage(error));
+      else onNotice({ tone: "danger", text: `Beleg nicht an Nr. ${zeile.number} angehängt: ${errorMessage(error)}` });
     } finally {
       setBusy(false);
     }
@@ -101,7 +111,7 @@ export function BelegDialog({ zeile, onClose, onNotice }: { zeile: Zeile; onClos
           {zeile.text}, {formatDate(zeile.date)}, {formatEuro(Math.abs(zeile.amount))}
         </p>
         <Field label="Datei" hint={HINWEIS} error={pruefung.error("file")}>
-          {(control) => <FilePicker {...control} name="file" accept={ACCEPT} onChange={(e) => setGewaehlt(!!e.target.files?.length)} />}
+          {(control) => <FilePicker {...control} name="file" accept={ACCEPT} required onChange={(e) => setGewaehlt(!!e.target.files?.length)} />}
         </Field>
         {fehler && (
           <div className="banner banner-danger" role="alert">
@@ -109,7 +119,7 @@ export function BelegDialog({ zeile, onClose, onNotice }: { zeile: Zeile; onClos
           </div>
         )}
         <div className="actions">
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          <button type="button" className="btn" onClick={(e) => schliessen(e.currentTarget.closest("dialog"))} disabled={busy}>
             Abbrechen
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>

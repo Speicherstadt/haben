@@ -104,6 +104,11 @@ test("Kassenbuch: Beleg beim Eintragen und danach, Eigenbeleg als PDF, nach dem 
   await menue.click();
   await page.getByRole("menuitem", { name: "Beleg anhängen" }).click();
   const dialog = page.getByRole("dialog", { name: /^Beleg anhängen: Nr\. / });
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(menue).toBeFocused();
+  await menue.click();
+  await page.getByRole("menuitem", { name: "Beleg anhängen" }).click();
   await dialog.getByRole("button", { name: "Anhängen" }).click();
   await expect(dialog.getByText("Wähle eine Datei.")).toBeVisible();
   expect(await axeVerstoesse(page, undefined, "dialog[open]")).toEqual([]);
@@ -113,6 +118,7 @@ test("Kassenbuch: Beleg beim Eintragen und danach, Eigenbeleg als PDF, nach dem 
   await dialog.getByLabel("Datei").setInputFiles(pdf("Eigenbeleg-unterschrieben.pdf"));
   await dialog.getByRole("button", { name: "Anhängen" }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(menue).toBeFocused();
   const datei = zeile.getByRole("link", { name: "Eigenbeleg-unterschrieben.pdf" });
   const antwort = await page.request.get((await datei.getAttribute("href"))!);
   expect(await antwort.text()).toBe("%PDF-1.4 Eigenbeleg-unterschrieben.pdf");
