@@ -30,6 +30,8 @@ async function archivieren(page: Page) {
 }
 
 const arten = (bereich: Locator) => bereich.getByLabel(/^Art der Referenz in Zeile \d$/);
+// Genau dieser Name: Die offene Liste heißt „… (optional) Einträge“
+const kennung = (bereich: Locator) => bereich.getByLabel("Was die Nummer bezeichnet (optional)", { exact: true });
 const hinzufuegen = (bereich: Locator) => bereich.getByRole("button", { name: "Referenz hinzufügen", exact: true });
 
 test("Bestellung und Vertrag stehen am Kontakt und kommen in die neue Rechnung, eine eigene Nummer bleibt", async ({ page }) => {
@@ -81,7 +83,7 @@ test("Referenzen hinzufügen, Art wechseln und entfernen; gespeichert stehen sie
   await pickOption(neu, "Abrechnungsobjekt");
   await expect(referenzFeld(bezug, "Abrechnungsobjekt")).toHaveValue("DE0001234567");
   await expect(referenzFeld(bezug, "Projekt")).toHaveCount(0);
-  await pickOption(bezug.getByLabel("Was die Nummer bezeichnet (optional)"), "Zählpunkt");
+  await pickOption(kennung(bezug), "Zählpunkt");
   expect(await axeVerstoesse(page, undefined, ".referenzen")).toEqual([]);
 
   await bezug.getByRole("button", { name: `${BESTELLUNG} entfernen` }).click();
@@ -97,7 +99,7 @@ test("Referenzen hinzufügen, Art wechseln und entfernen; gespeichert stehen sie
     const gespeichert = await editorAbschnittOeffnen(page, BEZUG);
     await expect(arten(gespeichert)).toHaveCount(2);
     await expect(referenzFeld(gespeichert, "Abrechnungsobjekt")).toHaveValue("DE0001234567");
-    await expect(gespeichert.getByLabel("Was die Nummer bezeichnet (optional)")).toContainText("Zählpunkt");
+    await expect(kennung(gespeichert)).toContainText("Zählpunkt");
   } finally {
     await editorMenue(page, "Entwurf löschen");
     await bestaetigen(page, "Entwurf löschen");
