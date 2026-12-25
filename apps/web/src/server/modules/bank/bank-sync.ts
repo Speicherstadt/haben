@@ -2,12 +2,13 @@ import { randomBytes } from "node:crypto";
 import { EnableBankingApiError, enableBankingStatement } from "@haben/import";
 import { and, eq, gt } from "drizzle-orm";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
+import { abrufLaeuft, einzelnerAbruf, SCHON_IM_ABRUF } from "./abruf-sperre.ts";
 import { BankError } from "./bank-error.ts";
 import { storeStatement, type ImportResult } from "./statement-import.ts";
 import { storeBatch } from "./import-batch.ts";
 import { recordRefusedBatch } from "./import-konflikt.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
-import { fremdwaehrung, neuAngelegt, nichtMehrAbgerufen } from "./konto-uebernahme.ts";
+import { fremdwaehrung, neuAngelegt, nichtMehrAbgerufen, verbindungenSperren } from "./konto-uebernahme.ts";
 import { freigegebeneKonten, fruehereVersucheErsetzen, type Gespeichert, kontenSpeichern, kontenZurWahl, wahlPruefen } from "./eb-kontenwahl.ts";
 import { kontokennung } from "./kontokennung.ts";
 import { ABGELAUFEN, abgelaufen, abrufstandSchreiben } from "./eb-abrufstand.ts";
@@ -170,6 +171,7 @@ export async function completeConnection(
     throw new BankError(wahl[0]!.gesperrt!);
   }
   const ergebnis = await withActor(actor, async (tx) => {
+    await verbindungenSperren(tx);
     const ersetzt = await fruehereVersucheErsetzen(tx, connection, ["wahl", "fehler"]);
     const [zeile] = await tx
       .update(schema.bankConnections)
@@ -190,8 +192,9 @@ export async function completeConnection(
  */
 export async function chooseConnectionAccounts(actor: string, id: string, uids: string[]): Promise<{ ok: boolean; message: string }> {
   const { connection, gespeichert } = await withActor(actor, async (tx) => {
-    // Zeile vor jeder Änderung sperren: sonst drohen Deadlock mit audit_log und veralteter Abrufstand bei gleichzeitigem Abruf oder Trennen
-    const [connection] = await tx.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id)).for("update");
+    // Zuerst sperren: sonst drohen Deadlock mit audit_log und veralteter Abrufstand bei gleichzeitigem Abruf oder Trennen
+    await verbindungenSperren(tx);
+    const [connection] = await tx.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, id));
     if (!connection) throw new BankError("Verbindung nicht gefunden.");
     wahlPruefen(connection);
     const gesperrt = (await kontenZurWahl(tx, connection)).find((k) => k.gesperrt && uids.includes(k.uid));
@@ -204,8 +207,12 @@ export async function chooseConnectionAccounts(actor: string, id: string, uids: 
 
 /** Erster Abruf nach der Wahl, mit den Hinweisen zu den Konten */
 async function verbunden(actor: string, connection: { id: string; aspspName: string }, gespeichert: Gespeichert, hinweise: (string | null)[]) {
-  const sync = await syncConnection(actor, connection.id);
   const note = [neuAngelegt(gespeichert.neu), nichtMehrAbgerufen(gespeichert.nichtMehr), ...hinweise].map((n) => (n ? ` ${n}` : "")).join("");
+  if (abrufLaeuft(connection.id)) {
+    const message = `${connection.aspspName} verbunden. ${SCHON_IM_ABRUF}${note}`;
+    return { connectionId: connection.id, ok: true, wahl: false, message };
+  }
+  const sync = await syncConnection(actor, connection.id);
   return {
     connectionId: connection.id,
     ok: sync.error === null,
@@ -227,14 +234,16 @@ export interface SyncResult {
 }
 
 /** Ruft die Umsätze aller Konten einer Verbindung ab. Fehler stehen im Ergebnis und an der Verbindung. */
-export async function syncConnection(actor: string, connectionId: string, today = todayInGermany(), ausloeser: AbrufAusloeser = "hand"): Promise<SyncResult> {
-  const [connection] = await db.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, connectionId));
-  if (!connection) throw new BankError("Verbindung nicht gefunden.");
-  const ergebnis = await protokolliereBankSync(actor, connection, connectionId, ausloeser, () =>
-    syncConnectionMitVerbindung(actor, connection, connectionId, today),
-  );
-  if (ergebnis.added > 0) await zuordnenNachImport();
-  return ergebnis;
+export function syncConnection(actor: string, connectionId: string, today = todayInGermany(), ausloeser: AbrufAusloeser = "hand"): Promise<SyncResult> {
+  return einzelnerAbruf(connectionId, async () => {
+    const [connection] = await db.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, connectionId));
+    if (!connection) throw new BankError("Verbindung nicht gefunden.");
+    const ergebnis = await protokolliereBankSync(actor, connection, connectionId, ausloeser, () =>
+      syncConnectionMitVerbindung(actor, connection, connectionId, today),
+    );
+    if (ergebnis.added > 0) await zuordnenNachImport();
+    return ergebnis;
+  });
 }
 
 async function syncConnectionMitVerbindung(
@@ -355,6 +364,7 @@ export async function runDueBankSyncs(now = new Date()): Promise<{ synced: numbe
   const connections = await db.select().from(schema.bankConnections).where(eq(schema.bankConnections.status, "aktiv"));
   for (const connection of connections) {
     if (connection.lastSyncAt && now.getTime() - connection.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
+    if (abrufLaeuft(connection.id)) continue;
     try {
       const result = await syncConnection(BANK_SYNC_ACTOR, connection.id, todayInGermany(now), "zeitplan");
       summary.synced++;
