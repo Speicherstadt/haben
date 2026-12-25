@@ -202,6 +202,7 @@ export function ContactForm({
           onKommunikation={setKommunikation}
           rollen={personenkonten.rollen}
           onRollen={personenkonten.setRollen}
+          onGeaendert={() => setAndereGeaendert(true)}
           tags={tags && { ...tags, onGeaendert: setTagsGeaendert }}
         />
         <ContactAddressFields

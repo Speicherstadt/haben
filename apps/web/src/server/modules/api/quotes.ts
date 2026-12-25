@@ -60,6 +60,7 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, confirmed: Ma
     ...summaryOut(row, baseUrl),
     externalSource: quote.externalSource,
     externalId: quote.externalId,
+    kundenart: quote.buyer?.kundenart ?? null,
     serviceFrom: quote.serviceFrom,
     serviceTo: quote.serviceTo,
     intro: quote.intro,

@@ -6,6 +6,7 @@ import type {
   InvoiceDocumentType,
   Bundesland,
   KleinunternehmerStand,
+  Kundenart,
   PriceMode,
   Section4Provision,
   SkontoStufe,
@@ -43,6 +44,8 @@ export interface ContactOption {
   defaultFormat: DraftInput["format"] | null;
   leitwegId: string;
   language: "de" | "en";
+  /** Kundenart (#781), im Angebot unter „Kunde“; fehlt = ungeklärt */
+  kundenart?: Kundenart;
   /** Anrede für {anrede} ohne gewählten Ansprechpartner (#3847); fehlt oder leer = „Guten Tag“ */
   anrede?: string;
   /** Eigenes Zahlungsziel des Kunden (#2585); fehlt oder null = Vorgabe aus den Firmendaten */

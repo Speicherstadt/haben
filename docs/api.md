@@ -212,6 +212,10 @@ Auch ein Kontakt kann eine externe Referenz tragen, damit ein Dienst, etwa eine 
 
 `eInvoiceExemption` hält fest, warum ein Lieferant [Rechnungen ohne E-Rechnung](belege.md#rechnungen-ohne-e-rechnung-ab-2027) schicken darf: `uebergang_2027`, `kleinunternehmer` oder `null` für „nichts vermerkt“. `PATCH /kontakte/{id}` ohne das Feld lässt ihn stehen.
 
+## Kundenart am Kontakt
+
+`kundenart` ist `privatperson`, eine Rechtsform wie `gmbh` oder `ungeklaert`; alle Werte nennt die OpenAPI-Beschreibung. `POST /kontakte` ohne das Feld legt den Kontakt als `ungeklaert` an, `PATCH /kontakte/{id}` lässt es dann stehen. `GET /angebote/{id}` nennt unter `kundenart` den Stand beim [Festschreiben](angebote.md#angebot-schreiben), im Entwurf und bei Angeboten von vor diesem Feld `null`. Setzen lässt sie sich am Angebot nicht.
+
 ## Tags am Kontakt
 
 `tags` nennt die [Tags](kontakte.md#tags) eines Kontakts als Namen, alphabetisch, etwa `["Messe 2026", "Stammkunde"]`.

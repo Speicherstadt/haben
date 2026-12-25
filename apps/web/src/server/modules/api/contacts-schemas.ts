@@ -1,4 +1,4 @@
-import { E_INVOICE_EXEMPTIONS, TAX_TREATMENT_KEYS, inCents, section4ProvisionSchema } from "@haben/core";
+import { E_INVOICE_EXEMPTIONS, KUNDENART_KEYS, TAX_TREATMENT_KEYS, inCents, section4ProvisionSchema } from "@haben/core";
 import { z } from "zod";
 import { land } from "../../../lib/land.ts";
 import { contactReferenceSchema, contactSchema as contactInputSchema } from "../stammdaten/index.ts";
@@ -92,6 +92,7 @@ export const contactSchema = z
       .describe("Rolle Kunde: der Kontakt lässt sich bei Rechnungen, Angeboten und Serienrechnungen wählen; mindestens eine der beiden Rollen ist gesetzt"),
     isSupplier: z.boolean().describe("Rolle Lieferant: der Kontakt lässt sich bei Belegen und Dauerbelegen wählen; ein Kontakt kann beide Rollen haben"),
     isSammelkontakt: z.boolean().describe("Sammelkontakt für Fremdrechnungen an Privatkunden ohne USt-IdNr. (#3442); nur Kunden"),
+    kundenart: z.enum(KUNDENART_KEYS).describe("Privatperson oder Rechtsform (#781); ungeklaert: noch nicht eingeordnet"),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
     language: z.enum(["de", "en"]),
     paymentTermDays: z

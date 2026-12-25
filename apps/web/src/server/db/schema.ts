@@ -63,6 +63,7 @@ import {
   type AssetWithdrawal,
   E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
+  KUNDENART_KEYS,
   type MailNamedTemplate,
   type MailTemplates,
   type SkontoStufe,
@@ -1510,6 +1511,8 @@ export const contacts = pgTable(
     isSupplier: boolean("is_supplier").notNull().default(false),
     /** Sammelkontakt (#3442): ein Kunde, dem Fremdrechnungen an Privatkunden ohne USt-IdNr. zugeordnet werden; nur für Kunden */
     isSammelkontakt: boolean("is_sammelkontakt").notNull().default(false),
+    /** Privatperson oder Rechtsform (#781), nur von Hand gepflegt; „ungeklaert“ = noch nicht eingeordnet, auch bei Kontakten von vorher */
+    kundenart: text("kundenart", { enum: KUNDENART_KEYS }).notNull().default("ungeklaert"),
     /** Nummer beim Lieferanten bzw. eigene Lieferantennummer, frei */
     lieferantennummer: text("lieferantennummer"),
     name: text("name").notNull(),

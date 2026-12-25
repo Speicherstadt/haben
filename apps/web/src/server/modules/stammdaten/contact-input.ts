@@ -5,6 +5,7 @@ import {
   normalizeTelefon,
   personenkontoProblem,
   E_INVOICE_EXEMPTIONS,
+  KUNDENART_KEYS,
   KEINE_KONTAKT_VORGABE,
   KEINE_KONTAKT_VORGABE_GRUND,
   keineKontaktVorgabe,
@@ -117,6 +118,10 @@ export const contactSchema = z.object({
     .describe(
       "Sammelkontakt nur für Kunden: Rechnungen an Privatkunden ohne USt-IdNr., die ein Fremdsystem mit dieser contactId einliefert, gelten bei „Alle eindeutigen übernehmen“ als eindeutig; fehlt: unverändert",
     ),
+  /** Privatperson oder Rechtsform (#781), fehlt = unverändert, beim Anlegen „ungeklaert“ */
+  kundenart: z
+    .optional(z.enum(KUNDENART_KEYS))
+    .describe("Kundenart: Privatperson oder Rechtsform, ungeklaert = noch nicht eingeordnet; Haben leitet sie nie ab, fehlt: unverändert"),
   /** DATEV-Personenkonten (#327); null = keins, fehlt = unverändert */
   debitorNr: personenkonto("debitor"),
   kreditorNr: personenkonto("kreditor"),

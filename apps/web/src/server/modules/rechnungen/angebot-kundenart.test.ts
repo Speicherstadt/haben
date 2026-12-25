@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { ContactInput } from "../stammdaten/index.ts";
 
 /* Kundenart am Kontakt und ihr festgeschriebener Stand im Angebot (#781). Alle Daten sind erfunden. */
@@ -44,8 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Kundenart am Kontakt und im Angebot (Postgres
   });
 
   const anlegen = (name: string, mehr?: Partial<ContactInput>) => kontakte.createContact(actor, kontakte.contactSchema.parse(kunde(name, mehr)));
-  const aendern = (id: string, name: string, mehr: Partial<ContactInput>) =>
-    kontakte.updateContact(actor, id, kontakte.contactSchema.parse(kunde(name, mehr)));
+  const aendern = (id: string, name: string, mehr: Partial<ContactInput>) => kontakte.updateContact(actor, id, kontakte.contactSchema.parse(kunde(name, mehr)));
   const entwurf = (contactId: string) => ({
     contactId,
     issueDate: "2026-10-01",
@@ -94,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Kundenart am Kontakt und im Angebot (Postgres
     const { id } = await anlegen("Sportfreunde Beispielstadt", { kundenart: "verein" });
     const angebot = await festschreiben(id);
     const rechnung = await revisionen.quoteToInvoice(actor, angebot.id, "2026-10-05");
-    await angebote.finalizeInvoice(actor, rechnung.id);
+    await angebote.finalizeInvoice(actor, rechnung.id, kleinunternehmerStand);
     const [gespeichert] = await sql`select buyer from invoices where id = ${rechnung.id}`;
     expect(gespeichert!.buyer).toMatchObject({ name: "Sportfreunde Beispielstadt" });
     expect(gespeichert!.buyer).not.toHaveProperty("kundenart");

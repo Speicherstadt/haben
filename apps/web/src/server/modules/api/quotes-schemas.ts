@@ -1,4 +1,4 @@
-import { inCents, inMillis, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
+import { inCents, inMillis, KUNDENART_KEYS, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
 import { z } from "zod";
 import { arbeitsanteilIssues, externalReferenceSchema, quoteDraftSchema } from "../rechnungen/index.ts";
 import {
@@ -148,6 +148,10 @@ export const quoteSchema = z
     ...quoteSummaryShape,
     externalSource: z.string().nullable().describe("Quellsystem der externen Referenz"),
     externalId: z.string().nullable().describe("Vorgangs-ID im Quellsystem"),
+    kundenart: z
+      .enum(KUNDENART_KEYS)
+      .nullable()
+      .describe("Kundenart des Kontakts beim Festschreiben (#781); null im Entwurf und bei Angeboten, die vorher festgeschrieben sind"),
     serviceFrom: isoDate.nullable(),
     serviceTo: isoDate.nullable(),
     intro: z.string().describe("Kopftext über den Positionen"),

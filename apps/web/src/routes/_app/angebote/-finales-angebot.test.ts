@@ -23,29 +23,23 @@ vi.mock("../../../components/QuoteStatus.tsx", () => ({ QuoteStatus: leer, Billi
 
 const { FinalQuote } = await import("./-finales-angebot.tsx");
 
-it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
-  const abschlag = { variant: "abschlag", status: "final", cancelled: false, issueDate: "2026-09-01", gross: 119_000 };
-  const quote = {
-    id: "q1",
-    number: "AN-2026-001",
-    issueDate: "2026-08-01",
-    validUntil: "2026-12-31",
-    currency: "EUR",
-    net: 300_000,
-    tax: 57_000,
-    gross: 357_000,
-    decision: "angenommen",
-    taxTreatment: "regulaer",
-    paymentPlan: [],
-    buyer: { name: "Muster GmbH" },
-  };
-  // 1.190,00 − 238,00 = 952,00 € und ein unberichtigter Abschlag über 1.190,00 €; Entwurf und Storno zählen nicht
-  const billing = [
-    { ...abschlag, id: "a1", number: "2026-001", rest: 95_200 },
-    { ...abschlag, id: "a2", number: "2026-002", rest: 119_000 },
-    { ...abschlag, id: "a3", number: null, status: "draft", rest: 0 },
-    { ...abschlag, id: "a4", number: "2026-004", cancelled: true, rest: 95_200 },
-  ];
+const quote = {
+  id: "q1",
+  number: "AN-2026-001",
+  issueDate: "2026-08-01",
+  validUntil: "2026-12-31",
+  currency: "EUR",
+  net: 300_000,
+  tax: 57_000,
+  gross: 357_000,
+  decision: "angenommen",
+  taxTreatment: "regulaer",
+  paymentPlan: [],
+  buyer: { name: "Muster GmbH" },
+};
+
+/** Seite des festgeschriebenen Angebots als Text */
+function seite(quote: object, billing: object[] = []) {
   const data = {
     quote,
     billing,
@@ -59,10 +53,29 @@ it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
     mails: [],
     listStatus: "angenommen",
   };
-  const html = renderToStaticMarkup(createElement(FinalQuote, { data } as unknown as Parameters<typeof FinalQuote>[0])).replace(/[\u00a0\u202f]/g, " ");
-  expect(html).toContain("Abgerechnet in Abschlägen: 2.142,00 € von 3.570,00 €");
+  const html = renderToStaticMarkup(createElement(FinalQuote, { data } as unknown as Parameters<typeof FinalQuote>[0]));
+  return html.replace(/[\u00a0\u202f]/g, " ").replace(/<[^>]*>/g, "");
+}
+
+it("nennt und summiert die Abschläge nach ihren Korrekturen", () => {
+  const abschlag = { variant: "abschlag", status: "final", cancelled: false, issueDate: "2026-09-01", gross: 119_000 };
+  // 1.190,00 − 238,00 = 952,00 € und ein unberichtigter Abschlag über 1.190,00 €; Entwurf und Storno zählen nicht
+  const billing = [
+    { ...abschlag, id: "a1", number: "2026-001", rest: 95_200 },
+    { ...abschlag, id: "a2", number: "2026-002", rest: 119_000 },
+    { ...abschlag, id: "a3", number: null, status: "draft", rest: 0 },
+    { ...abschlag, id: "a4", number: "2026-004", cancelled: true, rest: 95_200 },
+  ];
+  const text = seite(quote, billing);
+  expect(text).toContain("Abgerechnet in Abschlägen: 2.142,00 € von 3.570,00 €");
   // Nur an der berichtigten Zeile, sonst passte ihr Betrag ohne Erklärung nicht zur Summe
-  const text = html.replace(/<[^>]*>/g, "");
   expect(text).toContain("1.190,00 € · nach Korrektur 952,00 €");
   expect(text.match(/nach Korrektur/g)).toHaveLength(1);
+});
+
+it("nennt die Kundenart vom Festschreiben, auch „Ungeklärt“; ein Angebot von vorher nennt keine (#781)", () => {
+  const mit = (kundenart: string) => seite({ ...quote, buyer: { ...quote.buyer, kundenart } });
+  expect(mit("privatperson")).toContain("KundenartPrivatperson");
+  expect(mit("ungeklaert")).toContain("KundenartUngeklärt");
+  expect(seite(quote)).not.toContain("Kundenart");
 });

@@ -5,6 +5,7 @@ import type {
   Discount,
   InvoiceDocumentType,
   InvoiceTotals,
+  Kundenart,
   LegalInfo,
   LetterheadOptions,
   Millis,
@@ -101,6 +102,8 @@ export interface Buyer extends Address {
   unsereLieferantennummer?: string;
   /** Anrede des Kontakts (#3847), nur für {anrede} ohne gewählten Ansprechpartner, wie dessen Anrede weder im PDF noch in der E-Rechnung */
   anrede?: string;
+  /** Kundenart des Kontakts beim Festschreiben (#781), nur im Käuferstand von Angeboten ab dann; steht weder im PDF noch in der E-Rechnung */
+  kundenart?: Kundenart;
 }
 
 /**

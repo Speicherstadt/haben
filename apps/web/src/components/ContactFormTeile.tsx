@@ -4,6 +4,7 @@ import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
 import { IbanInput } from "./IbanInput.tsx";
 import { ContactKommunikation } from "./ContactKommunikation.tsx";
+import { ContactKundenart } from "./ContactKundenart.tsx";
 import { ContactTagsField } from "./ContactTagsField.tsx";
 import type { KommunikationEintrag } from "@haben/core";
 
@@ -20,7 +21,7 @@ export interface IbanSuggestion {
 
 export type Kontaktrollen = Required<Pick<ContactInput, "isCustomer" | "isSupplier">>;
 
-/** Abschnitt „Allgemein“: Name, Rolle, Kontaktwege und Nummern; isNew: beim Anlegen nennt das Feld Kundennummer die voraussichtlich nächste (nextNumber) */
+/** Abschnitt „Allgemein“: Name, Rolle, Kundenart, Kontaktwege und Nummern; isNew: beim Anlegen nennt das Feld Kundennummer die voraussichtlich nächste (nextNumber) */
 export function ContactBasics({
   initial,
   isNew,
@@ -29,6 +30,7 @@ export function ContactBasics({
   onKommunikation,
   rollen,
   onRollen,
+  onGeaendert,
   tags,
 }: {
   initial: ContactInput;
@@ -39,6 +41,8 @@ export function ContactBasics({
   /** Gewählte Rollen; die Seite hält sie, weil die DATEV-Personenkonten ihnen folgen (#1439) */
   rollen: Kontaktrollen;
   onRollen: (rollen: Kontaktrollen) => void;
+  /** Eine Änderung ohne `input`-Ereignis, hier an der Kundenart: zählt für „Ohne Speichern verlassen?“ (#2550) */
+  onGeaendert: () => void;
   /** Feld „Tags“ (#2377); ohne, etwa im Dialog aus einem Beleg, fehlt es und die Tags bleiben, wie sie sind */
   tags?: ComponentProps<typeof ContactTagsField> | undefined;
 }) {
@@ -92,6 +96,7 @@ export function ContactBasics({
           </span>
         </div>
       </fieldset>
+      {rollen.isCustomer && <ContactKundenart initial={initial.kundenart ?? "ungeklaert"} onGeaendert={onGeaendert} />}
       {tags && <ContactTagsField {...tags} />}
       <ContactKommunikation value={kommunikation} onChange={onKommunikation} />
       <div className="form-row cols-2">

@@ -1,4 +1,4 @@
-import { finalAbschlaege as abschlaegeOf, formatCurrency, TAX_TREATMENTS } from "@haben/core";
+import { finalAbschlaege as abschlaegeOf, formatCurrency, KUNDENARTEN, TAX_TREATMENTS } from "@haben/core";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -135,13 +135,19 @@ export function FinalQuote({ data }: { data: Detail }) {
 
 /** Angaben des festgeschriebenen Angebots */
 function FactsCard({ quote }: { quote: Detail["quote"] }) {
-  const buyer = quote.buyer as { name: string } | null;
+  const { buyer } = quote;
   return (
     <section className="card" aria-labelledby="facts-heading">
       <h2 id="facts-heading">Angaben</h2>
       <dl className="facts">
         <dt>Kunde</dt>
         <dd>{buyer?.name ?? "–"}</dd>
+        {buyer?.kundenart && (
+          <>
+            <dt>Kundenart</dt>
+            <dd>{KUNDENARTEN[buyer.kundenart]}</dd>
+          </>
+        )}
         <dt>Angebotsdatum</dt>
         <dd>{formatDate(quote.issueDate)}</dd>
         <dt>Gültig bis</dt>
