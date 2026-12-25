@@ -174,7 +174,7 @@ CREATE FUNCTION ${funktion}(integer) RETURNS TABLE (tabelle text, befund text)
       weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-24T03:15:00+01:00", pruefwert: datei(kette[2]) });
       // Andere Instanz im selben Repository, verworfener Stand mit eigenem Tag, jünger als der geprüfte
       weitererSnapshot(s, { id: "bbbb0001", zeit: "2026-12-23T03:15:00+01:00", host: "haben-test", pruefwert: fremd });
-      weitererSnapshot(s, { id: "bbbb0002", zeit: "2026-12-23T03:15:00+01:00", tag: "haben-verworfen", pruefwert: fremd });
+      weitererSnapshot(s, { id: "bbbb0002", zeit: "2026-12-23T03:15:00+01:00", tags: ["haben-verworfen"], pruefwert: fremd });
       weitererSnapshot(s, { id: "bbbb0003", zeit: "2026-12-26T03:15:00+01:00", pruefwert: fremd });
       const lauf = pruefen(s);
       expect(lauf.stderr).toBe("");
@@ -240,6 +240,30 @@ CREATE FUNCTION ${funktion}(integer) RETURNS TABLE (tabelle text, befund text)
       const lauf = pruefen(s);
       expect(lauf.status).toBe(1);
       expect(lauf.stderr).toContain("Stand aaaa0001 vom 24.12.2026 ließ sich nicht lesen.");
+    });
+
+    it("schlägt fehl, wenn die Datei im Stand liegt, sich aber nicht lesen lässt", () => {
+      const s = standMitKette();
+      weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-24T03:15:00+01:00", pruefwert: datei(kette[2]) });
+      programm(s.bin, "backup-datei", "#!/bin/sh\necho 'ciphertext verification failed' >&2\nexit 1\n");
+      const lauf = pruefen(s);
+      expect(lauf.status).toBe(1);
+      expect(lauf.stderr).toContain("ciphertext verification failed");
+      expect(lauf.stderr).toContain("Stand aaaa0001 vom 24.12.2026 ließ sich nicht lesen.");
+    });
+
+    it("schlägt fehl, wenn sich die Liste der Stände nicht lesen lässt", () => {
+      const s = standMitKette();
+      programm(s.bin, "restic", "#!/bin/sh\nexit 1\n");
+      const lauf = pruefen(s);
+      expect(lauf.status).toBe(1);
+      expect(lauf.stderr).toContain("Die Liste der älteren Stände ließ sich nicht lesen.");
+    });
+
+    it("vergleicht auch einen Stand mit weiteren Tags", () => {
+      const s = standMitKette();
+      weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-24T03:15:00+01:00", tags: ["vor-update", "haben"], pruefwert: datei(kette[2]) });
+      expect(zusammenfassung(pruefen(s))).toMatch(/ und 1 älteren Stand seit 24\.12\.2026$/);
     });
   });
 });

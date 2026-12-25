@@ -34,13 +34,13 @@ type Snapshot = { short_id: string; time: string; hostname: string; tags?: strin
 const snapshotsSchreiben = (s: Stand, liste: Snapshot[]) => writeFileSync(join(s.repository, "snapshots.json"), JSON.stringify(liste));
 
 /** Einen weiteren Snapshot anlegen; mit `pruefwert` liegt pruefwert.txt mit diesem Inhalt in seinem Stand */
-export function weitererSnapshot(s: Stand, snapshot: { id: string; zeit: string; host?: string; tag?: string; pruefwert?: string }) {
+export function weitererSnapshot(s: Stand, snapshot: { id: string; zeit: string; host?: string; tags?: string[]; pruefwert?: string }) {
   const ordner = join(s.repository, snapshot.id, STAND_IM_SNAPSHOT);
   mkdirSync(ordner, { recursive: true });
   writeFileSync(join(ordner, "haben.sql.gz"), "");
   if (snapshot.pruefwert !== undefined) writeFileSync(join(ordner, "pruefwert.txt"), snapshot.pruefwert);
   const bisher: Snapshot[] = JSON.parse(readFileSync(join(s.repository, "snapshots.json"), "utf8"));
-  const neu = { short_id: snapshot.id, time: snapshot.zeit, hostname: snapshot.host ?? "haben", tags: [snapshot.tag ?? "haben"] };
+  const neu = { short_id: snapshot.id, time: snapshot.zeit, hostname: snapshot.host ?? "haben", tags: snapshot.tags ?? ["haben"] };
   // Neueste zuerst: Auf die Reihenfolge in der Ausgabe von restic darf sich pruefen nicht verlassen
   snapshotsSchreiben(s, [neu, ...bisher]);
 }
