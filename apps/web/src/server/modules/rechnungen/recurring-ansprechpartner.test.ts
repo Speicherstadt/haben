@@ -58,7 +58,14 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner in wiederkehrenden Rechnungen
     mara = await persons.createContactPerson(actor, contactId, maraInput);
   });
 
-  const maraInput = { name: "Mara Beispiel", email: "mara@nordwerk.example", telefon: "", funktion: "Einkauf", anrede: "Sehr geehrte Frau Beispiel" };
+  const maraInput = {
+    name: "Mara Beispiel",
+    email: "mara@nordwerk.example",
+    telefon: "",
+    funktion: "Leitung",
+    abteilung: "Einkauf",
+    anrede: "Sehr geehrte Frau Beispiel",
+  };
 
   const template = (overrides: Partial<import("./recurring.ts").RecurringInput> = {}) => ({
     name: "Wartung Nordwerk",
@@ -93,12 +100,18 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner in wiederkehrenden Rechnungen
 
     const [september] = await rechnungen();
     const { ansprechpartner } = september!.buyer as { ansprechpartner?: unknown };
-    expect(ansprechpartner).toEqual({ name: maraInput.name, email: maraInput.email, funktion: maraInput.funktion, anrede: maraInput.anrede });
+    expect(ansprechpartner).toEqual({
+      name: maraInput.name,
+      email: maraInput.email,
+      funktion: maraInput.funktion,
+      abteilung: maraInput.abteilung,
+      anrede: maraInput.anrede,
+    });
     expect(september!.intro).toBe("Sehr geehrte Frau Beispiel, Abrechnung September für Mara Beispiel.");
     // BT-56 am Käufer; der Verkäufer hat einen eigenen Ansprechpartner (BT-41)
     expect(september!.xml.match(/<ram:BuyerTradeParty>([\s\S]*?)<\/ram:BuyerTradeParty>/)?.[1]).toContain("<ram:PersonName>Mara Beispiel</ram:PersonName>");
     const pdf = pdfText(await loadFile(september!.pdf_sha256));
-    expect(pdf).toContain("Mara Beispiel");
+    expect(pdf).toMatch(/Einkauf\s+Mara Beispiel/);
     expect(pdf).not.toContain("z. Hd.");
 
     // Andere Person in der Vorlage, die bisherige heißt anders: nur die nächste Rechnung folgt

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dunningPdfData } from "./dunning.ts";
 import { confirmationPdfData, deliveryNotePdfData } from "./order.ts";
 import { recipientLines } from "./anschrift.ts";
+import { TEXTS } from "./i18n.ts";
 import { pdfData } from "./pdf.ts";
 import { quotePdfData } from "./quote.ts";
 import { mixedRateLines, sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
@@ -11,7 +12,7 @@ import type { Buyer } from "./types.ts";
  * Ansprechpartner (#424): Sein Name steht im Empfängerblock hinter dem Firmennamen, vor der Anschrift, in allen Belegarten,
  * deutsch ohne „z. Hd.“ (#3958), englisch mit „FAO“. Die Zeile kommt im Feld `recipient` an, das jede eingebaute und jede
  * eigene Vorlage setzt; der Feldvertrag der Vorlagen ändert sich nicht. Ohne Ansprechpartner bleibt der Block wie bisher.
- * Funktion, E-Mail und Telefon der Person stehen nicht im PDF. Alle Namen sind erfunden.
+ * Die Abteilung (#3958) steht zwischen Firma und Name. Funktion, E-Mail und Telefon der Person stehen nicht im PDF. Alle Namen sind erfunden.
  */
 
 const mit: Buyer = {
@@ -22,6 +23,13 @@ const mit: Buyer = {
 describe("Ansprechpartner im Empfängerblock", () => {
   it("steht hinter dem Firmennamen und vor der Anschrift, deutsch und englisch", () => {
     expect(recipientLines(mit, "DE")).toEqual([mit.name, "Mara Beispiel", mit.strasse, `${mit.plz} ${mit.ort}`]);
+  });
+
+  it("nennt die Abteilung zwischen Firma und Name, der Adresszusatz bleibt vor der Straße (#3958)", () => {
+    const buyer: Buyer = { ...mit, adresszusatz: "Hinterhaus", ansprechpartner: { name: "Mara Beispiel", funktion: "Leitung", abteilung: "Einkauf" } };
+    const anschrift = ["Hinterhaus", mit.strasse, `${mit.plz} ${mit.ort}`];
+    expect(recipientLines(buyer, "DE")).toEqual([mit.name, "Einkauf", "Mara Beispiel", ...anschrift]);
+    expect(recipientLines(buyer, "DE", TEXTS.en)).toEqual([mit.name, "Einkauf", "FAO Mara Beispiel", ...anschrift]);
   });
 
   it("ohne Ansprechpartner wie bisher", () => {

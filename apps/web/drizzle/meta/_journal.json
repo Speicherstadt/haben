@@ -4306,6 +4306,13 @@
       "when": 1798209567427,
       "tag": "0614_kontakt_notizen_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 615,
+      "version": "7",
+      "when": 1798221647481,
+      "tag": "0615_ansprechpartner_abteilung",
+      "breakpoints": true
     }
   ]
 }
