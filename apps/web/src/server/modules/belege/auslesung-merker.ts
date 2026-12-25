@@ -21,14 +21,15 @@ export function istERechnung(doc: Pick<typeof schema.documents.$inferSelect, "ex
 }
 
 /**
- * Was der Hinweis zur E-Rechnung über die Datei wissen muss (#4058): ob sie eine E-Rechnung ist und ob sie der Vertrag
- * eines Dauerbelegs ist. Nach „Neu erfassen“ auch über den stornierten Beleg mit derselben Datei. Die Neuerfassung
- * bekommt beides nicht selbst: Mit gesetzter `extraction` gälte sie als neu ausgelesen (ki-iban-abgleich.ts), mit
+ * Was der Hinweis zur E-Rechnung über die Datei wissen muss (#4058): ob sie eine E-Rechnung ist, ob sie der Vertrag
+ * eines Dauerbelegs ist und ob sie als eigene Ausgangsrechnung oder Gutschrift eines Kunden erkannt ist (dort ist niemand
+ * der Lieferant). Nach „Neu erfassen“ auch über den stornierten Beleg mit derselben Datei; für die Erkennung nur, solange
+ * die Neuerfassung nicht selbst ausgelesen ist. Die Neuerfassung bekommt nichts davon selbst: Mit gesetzter `extraction` gälte sie als neu ausgelesen (ki-iban-abgleich.ts), mit
  * Dauerbeleg als dessen Beleg zum Termin (dauerbelege-lauf.ts).
  */
 export async function dateiAngaben(
   doc: Pick<typeof schema.documents.$inferSelect, "id" | "sha256" | "replacesDocumentId" | "recurringDocumentId" | "extractedBy" | "mimeType" | "extraction">,
-): Promise<{ eRechnung: boolean; ausDauerbeleg: boolean }> {
+): Promise<{ eRechnung: boolean; ausDauerbeleg: boolean; ausgang: boolean }> {
   const { id, extractedBy, mimeType, extraction, recurringDocumentId, sha256 } = schema.documents;
   const gleiche = doc.replacesDocumentId
     ? await db
@@ -37,7 +38,12 @@ export async function dateiAngaben(
         .where(and(eq(sha256, doc.sha256), ne(id, doc.id)))
     : [];
   const alle = [doc, ...gleiche];
-  return { eRechnung: alle.some(istERechnung), ausDauerbeleg: alle.some((d) => d.recurringDocumentId !== null) };
+  const erkannt = doc.extraction ? [doc] : alle;
+  return {
+    eRechnung: alle.some(istERechnung),
+    ausDauerbeleg: alle.some((d) => d.recurringDocumentId !== null),
+    ausgang: erkannt.some((d) => Boolean(d.extraction?.eigeneRechnung || d.extraction?.gutschrift)),
+  };
 }
 
 /** Merkt sich an einem Beleg, dessen Angaben aus einem anderen kommen (Duplizieren), ob die neue Datei eine E-Rechnung ist; ausgelesen wird sie nicht */

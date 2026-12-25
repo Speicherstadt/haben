@@ -32,8 +32,7 @@ const daten = {
   suppliers: lieferant(),
   belegLieferant: null,
   ausDauerbeleg: false,
-  gutschrift: false,
-  eigeneRechnung: false,
+  ausgang: false,
 } as unknown as Daten;
 const stufe = (f: object = {}, d: object = {}, inland = "DE") => eRechnungStufeAmBeleg({ ...eingaben, ...f }, { ...daten, ...d }, inland);
 
@@ -72,8 +71,7 @@ describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
   });
 
   it("schweigt an der erkannten eigenen Ausgangsrechnung und der erhaltenen Gutschrift, dort schickt niemand als Lieferant", () => {
-    expect(stufe({}, { eigeneRechnung: true })).toBeNull();
-    expect(stufe({}, { gutschrift: true })).toBeNull();
+    expect(stufe({}, { ausgang: true })).toBeNull();
   });
 
   it("liest Land und Vermerk am gewählten Kontakt, ohne Kontakt die USt-IdNr. am Beleg", () => {

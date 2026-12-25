@@ -141,13 +141,29 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
     const [vorlage] = await sql`insert into recurring_documents(name, status, supplier_name, amounts, recurrence, anchor_day, start_date, next_date)
       values ('Büromiete', 'pausiert', 'Hafen Immobilien GmbH', '[]'::jsonb, 'P1M', 1, '2027-01-01', '2027-02-01') returning id`;
     const { id } = await documents.uploadDocument(actor, { bytes: jpg(1), filename: "vertrag.jpg" });
-    expect(await angaben(id)).toEqual({ eRechnung: false, ausDauerbeleg: false });
+    expect(await angaben(id)).toEqual({ eRechnung: false, ausDauerbeleg: false, ausgang: false });
     await sql`update documents set recurring_document_id = ${vorlage!.id}, recurring_period = '2027-01-01' where id = ${id}`;
-    expect(await angaben(id)).toEqual({ eRechnung: false, ausDauerbeleg: true });
+    expect(await angaben(id)).toEqual({ eRechnung: false, ausDauerbeleg: true, ausgang: false });
     const { document } = (await documents.getDocument(id))!;
     // Wie reenterDocument den neuen Beleg anlegt: dieselbe Datei, der Verweis auf den alten, ohne Dauerbeleg
     const neu = { ...document, id: crypto.randomUUID(), recurringDocumentId: null, replacesDocumentId: id };
-    expect(await dateiAngaben(neu)).toEqual({ eRechnung: false, ausDauerbeleg: true });
+    expect(await dateiAngaben(neu)).toEqual({ eRechnung: false, ausDauerbeleg: true, ausgang: false });
+  }, 60_000);
+
+  it("die erkannte eigene Rechnung und Gutschrift bleiben es neu erfasst, bis eine neue Auslesung es anders sieht", async () => {
+    for (const [n, merker] of [
+      [1, "eigeneRechnung"],
+      [2, "gutschrift"],
+    ] as const) {
+      const { id } = await documents.uploadDocument(actor, { bytes: jpg(n), filename: `${merker}.jpg` });
+      await sql`update documents set extraction = jsonb_build_object(${merker}::text, true) where id = ${id}`;
+      expect((await angaben(id)).ausgang).toBe(true);
+      const { document } = (await documents.getDocument(id))!;
+      // Wie reenterDocument den neuen Beleg anlegt: dieselbe Datei, der Verweis auf den alten, ohne Auslesung
+      const neu = { ...document, id: crypto.randomUUID(), replacesDocumentId: id, extraction: null };
+      expect((await dateiAngaben(neu)).ausgang).toBe(true);
+      expect((await dateiAngaben({ ...neu, extraction: { keinBeleg: false } })).ausgang).toBe(false);
+    }
   }, 60_000);
 
   it("Land, PLZ, Gebiet und Vermerk des Lieferanten kommen auch mit, wenn er archiviert ist", async () => {

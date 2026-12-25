@@ -35,11 +35,10 @@ type Eingaben = Pick<
  */
 export function eRechnungStufeAmBeleg(
   f: Eingaben,
-  data: Pick<Detail, "eRechnung" | "zustand" | "suppliers" | "belegLieferant" | "ausDauerbeleg" | "gutschrift" | "eigeneRechnung">,
+  data: Pick<Detail, "eRechnung" | "zustand" | "suppliers" | "belegLieferant" | "ausDauerbeleg" | "ausgang">,
   inland: string = land.inland,
 ): ERechnungStufe | null {
-  const ausgang = data.gutschrift || data.eigeneRechnung;
-  if (inland !== "DE" || f.locked || ausgang || data.eRechnung || data.ausDauerbeleg || data.zustand === "abgelegt" || data.zustand === "in_vorlage")
+  if (inland !== "DE" || f.locked || data.ausgang || data.eRechnung || data.ausDauerbeleg || data.zustand === "abgelegt" || data.zustand === "in_vorlage")
     return null;
   // Maßgeblich ist der Gesamtbetrag der Rechnung (Rn. 23), bei einer Abrechnung über einen Zeitraum nicht die Differenz
   const betrag = f.abrechnung ? f.abrechnung.kostensumme : f.belegBetrag;

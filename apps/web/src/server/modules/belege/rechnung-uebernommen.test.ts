@@ -190,8 +190,6 @@ describe.skipIf(!testDatabaseUrl)("Offener Beleg derselben Datei beim Übernehme
     await rechnungen.cancelInvoice(actor, invoiceId, "2026-09-20");
     await belege.ablegenZuruecknehmen(actor, id);
     expect(await hinweis()).toMatch(/^Das ist eine eigene Ausgangsrechnung, keine Ausgabe\./);
-    // Der Hinweis zur E-Rechnung fragt das an der Detailseite ab (#4058)
-    expect(await belege.belegErkennung(id)).toMatchObject({ eigeneRechnung: true, gutschrift: false });
   }, 30_000);
 
   it("gibt den Beleg nach einer Korrektur nicht frei: Die Rechnung gilt gemindert weiter", async () => {
