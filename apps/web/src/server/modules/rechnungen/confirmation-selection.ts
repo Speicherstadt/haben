@@ -1,6 +1,7 @@
 import { alternativeMain, formatEuro, keepLayout, lineAmount, type QuoteLineKind } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { invoicedByPosition } from "./confirmation-invoiced.ts";
 import type { Quote, QuoteLine } from "./quote-draft-schema.ts";
 
 /*
@@ -51,6 +52,7 @@ export function selectedLines(order: QuoteLine[], selection: SelectedQuantity[])
 }
 
 interface ConfirmedLine {
+  position: number;
   quotePosition?: number;
   description: string;
   unit: string;
@@ -68,14 +70,17 @@ interface QuotedLine {
 }
 
 /**
- * Position im Angebot je Zeile einer Bestätigung. Bestätigungen von vor #3182 nennen sie nicht; ihre Zeilen übernehmen
- * Bezeichnung, Einheit und Preis unverändert aus dem Angebot, darüber werden sie zugeordnet, jede Position höchstens einmal.
+ * Position im Angebot je Zeile einer Bestätigung. Bestätigungen von vor #3182 nennen sie nicht; sie übernahmen jede Zeile mit
+ * Bezeichnung, Einheit, Preis und voller Menge aus dem Angebot, darüber werden sie zugeordnet, jede Position höchstens einmal.
  */
 function quotePositions(lines: ConfirmedLine[], quoted: QuotedLine[]): (number | undefined)[] {
   const used = new Set(lines.flatMap((line) => line.quotePosition ?? []));
   return lines.map((line) => {
     if (line.quotePosition !== undefined) return line.quotePosition;
-    const match = quoted.find((q) => !used.has(q.position) && q.description === line.description && q.unit === line.unit && q.unitPrice === line.unitPrice);
+    const match = quoted.find(
+      (q) =>
+        !used.has(q.position) && q.description === line.description && q.unit === line.unit && q.unitPrice === line.unitPrice && q.quantity === line.quantity,
+    );
     if (match) used.add(match.position);
     return match?.position;
   });
@@ -89,8 +94,11 @@ export async function confirmedByQuote(quoteId: string, q: Db | Tx = db) {
   const rows = await q.select({ id: table.id, document: table.document }).from(table).where(eq(table.quoteId, quoteId));
   const confirmations = rows.map(({ id, document }) => {
     const positions = quotePositions(document.lines, quoted);
-    const confirmed = document.lines.flatMap((line, i) => (positions[i] === undefined ? [] : [{ position: positions[i], quantity: line.quantity }]));
-    return { id, lines: confirmed };
+    const confirmed = document.lines.flatMap((line, i) =>
+      positions[i] === undefined ? [] : [{ position: positions[i], documentPosition: line.position, quantity: line.quantity }],
+    );
+    // Eine Zeile ohne Zuordnung könnte jede Position sein
+    return { id, lines: confirmed, unassigned: confirmed.length < document.lines.length };
   });
   return { quoted, confirmations };
 }
@@ -103,24 +111,66 @@ export async function confirmedQuantities(quoteId: string, q: Db | Tx = db): Pro
   return sums;
 }
 
+/** Eine Alternative zählt wie ihre Hauptposition */
+const groupOf = (quoted: QuotedLine[], position: number) =>
+  quoted.find((line) => line.position === position)?.kind === "alternative" ? (alternativeMain(quoted, position) ?? position) : position;
+
+/** Positionen, zu denen schon eine andere Variante bestätigt ist: die Hauptposition oder eine andere Alternative */
+export async function positionsWithOtherVariant(quoteId: string, q: Db | Tx = db): Promise<(position: number) => boolean> {
+  const { quoted, confirmations } = await confirmedByQuote(quoteId, q);
+  const confirmed = confirmations.flatMap((c) => c.lines.map((line) => line.position));
+  return (position) => confirmed.some((other) => other !== position && groupOf(quoted, other) === groupOf(quoted, position));
+}
+
+/** Welche Rechnungen neben den bestätigten Mengen zählen: festgeschrieben oder auch Entwürfe, `invoiceId` wird gerade festgeschrieben */
+export interface Billing {
+  finalOnly: boolean;
+  invoiceId?: string;
+}
+
+/** Berechnete Menge je Position einer Bestätigung */
+async function billedQuantities(q: Db | Tx, confirmationId: string, { finalOnly, invoiceId }: Billing) {
+  const all = await invoicedByPosition(q, confirmationId);
+  const without = invoiceId ? await invoicedByPosition(q, confirmationId, invoiceId) : all;
+  return (position: number) => {
+    const drafts = all.drafts.get(position) ?? 0;
+    const counted = finalOnly ? drafts - (without.drafts.get(position) ?? 0) : drafts;
+    return (all.final.get(position) ?? 0) + counted;
+  };
+}
+
 /**
- * Welche der `others` sich nicht neben `confirmationId` abrechnen lassen: Zusammen bestätigten sie an einer Position mehr,
- * als angeboten ist, sie sind dann Fassungen derselben Bestellung. Eine Alternative zählt wie ihre Hauptposition, anteilig
- * an ihrer angebotenen Menge. Bestätigen sie zusammen höchstens das Angebot, sind es Teilaufträge.
+ * Welche der `others` sich nicht neben `confirmationId` abrechnen lassen: Zusammen umfassen sie an einer Position mehr, als
+ * angeboten ist, sie sind dann Fassungen derselben Bestellung. Je Position zählt die bestätigte Menge, die berechnete, wenn sie
+ * höher ist; eine Alternative anteilig an ihrer angebotenen Menge wie ihre Hauptposition. Bleiben sie zusammen im Angebot, sind
+ * es Teilaufträge. Lässt sich eine Zeile keiner Position zuordnen, gilt jede als überschneidend.
  */
-export async function overlappingConfirmations(quoteId: string, confirmationId: string, others: string[], q: Db | Tx = db): Promise<string[]> {
+export async function overlappingConfirmations(
+  quoteId: string,
+  confirmationId: string,
+  others: string[],
+  billing: Billing,
+  q: Db | Tx = db,
+): Promise<string[]> {
   if (others.length === 0) return [];
   const { quoted, confirmations } = await confirmedByQuote(quoteId, q);
-  const byPosition = new Map(quoted.map((line) => [line.position, line]));
-  const group = (position: number) => (byPosition.get(position)?.kind === "alternative" ? (alternativeMain(quoted, position) ?? position) : position);
-  const shares = (id: string) =>
-    (confirmations.find((c) => c.id === id)?.lines ?? []).map((l) => ({
-      group: group(l.position),
-      share: l.quantity / (byPosition.get(l.position)?.quantity ?? l.quantity),
-    }));
-  const own = shares(confirmationId);
-  const all = [...own, ...others.flatMap(shares)];
+  const involved = [confirmationId, ...others].map((id) => confirmations.find((c) => c.id === id)!);
+  if (involved.some((c) => c.unassigned)) return others;
+  const shares = new Map(
+    await Promise.all(
+      involved.map(async ({ id, lines }) => {
+        const billed = await billedQuantities(q, id, billing);
+        const list = lines.map((line) => ({
+          group: groupOf(quoted, line.position),
+          share: Math.max(line.quantity, billed(line.documentPosition)) / (quoted.find((l) => l.position === line.position)?.quantity ?? line.quantity),
+        }));
+        return [id, list] as const;
+      }),
+    ),
+  );
+  const own = shares.get(confirmationId)!;
+  const all = [...shares.values()].flat();
   // Toleranz für Anteile wie 1/3 + 2/3
   const exceeded = new Set(own.map((s) => s.group).filter((g) => all.filter((s) => s.group === g).reduce((sum, s) => sum + s.share, 0) > 1 + 1e-9));
-  return others.filter((id) => shares(id).some((s) => exceeded.has(s.group)));
+  return others.filter((id) => shares.get(id)!.some((s) => exceeded.has(s.group)));
 }

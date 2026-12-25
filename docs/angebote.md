@@ -183,6 +183,8 @@ Bestellt der Kunde in mehreren Schritten, etwa erst 5 und später 15 von 20 Lize
 
 Lieferschein und Rechnung zur Bestätigung rechnen mit ihren Mengen.
 
+Eine festgeschriebene Bestätigung lässt sich nicht ändern. Ersetzt eine neue eine frühere, etwa 8 statt 5 Lizenzen, rechne nur die neue ab: Haben erkennt das nicht, solange beide zusammen im Angebot bleiben.
+
 ### Lieferscheine
 
 Lieferscheine legst du an einer festgeschriebenen Auftragsbestätigung an, beliebig viele, etwa für Teillieferungen, an einer festgeschriebenen Rechnung oder ohne beides (unten). Entwürfe zu einer Bestätigung und ohne sie legt auch eine Integration über die [REST-API](api.md#lieferscheine) an:
@@ -223,7 +225,7 @@ Unter **Rechnungen** an der festgeschriebenen Auftragsbestätigung legt **Rechnu
 - Eine festgeschriebene [Rechnungskorrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) mindert das Berechnete um die Menge ihrer übernommenen Position, wenn diese je Einheit denselben Betrag nach Positions- und Gesamtrabatt zurücknimmt, den die Rechnung berechnet hat. Jeder andere Betrag ist eine Preiskorrektur und nimmt keine Menge zurück. Nimmst du eine Position zurück und legst sie in derselben Korrektur mit gleicher Bezeichnung und Einheit neu an, zählt nur die nicht neu berechnete Menge als zurückgenommen. Korrigierst du eine Teilmenge, passe auch einen festen Rabattbetrag an. Korrekturen, die mit einer älteren Version von Haben angelegt wurden, zählen nicht.
 - Beim Anlegen nimmt Haben eine Position mit festem Rabattbetrag nur mit der ganzen Menge, eine Bestätigung mit festem Gesamtrabatt nur auf einmal über alles. Änderst du danach im Entwurf die Menge, passe den Rabatt mit an.
 - Ist das Angebot der Bestätigung schon am Angebot abgerechnet (Rechnung aus dem Angebot, Abschlag oder Schlussrechnung), fehlt der Knopf, und die Karte nennt den Grund. Umgekehrt fehlen am Angebot die Knöpfe zur Rechnung, sobald es eine Rechnung zur Bestätigung gibt. Beim Festschreiben prüft Haben das noch einmal, auch für eine Ersatzrechnung nach Storno und einen Abschlag von Hand: Ist das Angebot auf dem anderen Weg schon festgeschrieben abgerechnet, lässt sich die Rechnung nicht festschreiben.
-- Mehrere Bestätigungen zu einem Angebot rechnest du einzeln ab, wenn sie zusammen höchstens das Angebot umfassen, also [Teilaufträge](#positionen-und-teilmengen-bestätigen) sind. Umfassen sie zusammen an einer Position mehr, etwa zweimal das ganze Angebot, gelten sie als Fassungen derselben Bestellung: Abgerechnet wird über eine von ihnen; eine Alternative zählt dabei wie ihre Hauptposition. Hat eine schon eine Rechnung, auch einen Entwurf, fehlt an den überschneidenden der Knopf, und die Karte nennt die Bestätigung, an der du weiter abrechnest. Nach dem Storno ihrer Rechnungen geht es über eine andere.
+- Mehrere Bestätigungen zu einem Angebot rechnest du einzeln ab, wenn sie zusammen höchstens das Angebot umfassen, also [Teilaufträge](#positionen-und-teilmengen-bestätigen) sind. Umfassen sie zusammen an einer Position mehr, etwa zweimal das ganze Angebot oder mehr berechnet als bestätigt, gelten sie als Fassungen derselben Bestellung: Abgerechnet wird über eine von ihnen; eine Alternative zählt dabei wie ihre Hauptposition. Hat eine schon eine Rechnung, auch einen Entwurf, fehlt an den überschneidenden der Knopf, und die Karte nennt die Bestätigung, an der du weiter abrechnest. Nach dem Storno ihrer Rechnungen geht es über eine andere.
 
 ## Aufbewahrung
 

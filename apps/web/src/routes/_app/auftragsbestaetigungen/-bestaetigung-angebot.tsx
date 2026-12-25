@@ -46,13 +46,13 @@ export function useQuoteSelection(quote: NewConfirmation["quote"]) {
   const lines = quote?.lines ?? [];
   const parsed = quantities.map(quantityOf);
   const chosen = lines.flatMap((line, i) => (parsed[i] ? [{ ...line, quantity: parsed[i]! }] : []));
-  const errors = Object.fromEntries(
-    lines.map((line, i) => {
-      const nothing = i === 0 && parsed.every((quantity) => quantity === 0);
-      return [`q${i}`, nothing ? "Mindestens eine Position mit Menge über 0 eintragen." : lineError(line, parsed[i]!)];
-    }),
-  );
   const partial = lines.some((line, i) => parsed[i] !== line.quantity);
+  // Am ersten Feld, was die ganze Auswahl betrifft
+  const whole = () => {
+    if (parsed.every((quantity) => quantity === 0)) return "Mindestens eine Position mit Menge über 0 eintragen.";
+    return partial && quote?.discount?.kind === "betrag" ? "Fester Gesamtrabatt: nur mit allen Positionen und Mengen." : null;
+  };
+  const errors = Object.fromEntries(lines.map((line, i) => [`q${i}`, lineError(line, parsed[i]!) ?? (i === 0 ? whole() : null)]));
   return {
     quantities,
     setQuantities,
@@ -114,10 +114,26 @@ export function QuotePositions({ quote, selection, error }: { quote: Quote; sele
         ))}
       </div>
       <MoreThanQuoted quote={quote} selection={selection} />
+      <OtherVariant quote={quote} selection={selection} />
       <p>
         <strong>{formatCurrency(selection.gross, quote.currency)} brutto</strong>
       </p>
     </section>
+  );
+}
+
+/** Haupt- und Alternativposition zählen beim Abrechnen zusammen, das zeigt „Bestätigt“ je Position nicht */
+function OtherVariant({ quote, selection }: { quote: Quote; selection: QuoteSelection }) {
+  const lines = quote.lines.filter((line, i) => line.otherVariant && (selection.parsed[i] ?? 0) > 0);
+  if (lines.length === 0) return null;
+  return (
+    <div className="banner banner-info">
+      <Icon name="info" />
+      <div>
+        Zu {lines.map((line) => `Position ${line.quotePosition}`).join(", ")} ist schon eine andere Variante bestätigt. Von Bestätigungen, die zusammen mehr als
+        das Angebot umfassen, lässt sich nur eine abrechnen.
+      </div>
+    </div>
   );
 }
 

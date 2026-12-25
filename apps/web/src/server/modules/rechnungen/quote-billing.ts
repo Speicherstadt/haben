@@ -117,7 +117,9 @@ export async function confirmationInvoiceOfQuote(quoteId: string, q: Db | Tx = d
       ),
     );
   // Ohne eigene Bestätigung (Rechnung am Angebot) sperrt jede; neben einer anderen nur, was sich mit ihr überschneidet (#3182)
-  const blocking = exceptConfirmationId ? await overlappingConfirmations(quoteId, exceptConfirmationId, [...new Set(rows.map((r) => r.id))], q) : null;
+  const blocking = exceptConfirmationId
+    ? await overlappingConfirmations(quoteId, exceptConfirmationId, [...new Set(rows.map((r) => r.id))], { finalOnly: false }, q)
+    : null;
   const row = rows.find((r) => !blocking || blocking.includes(r.id));
   return row
     ? `Zur Auftragsbestätigung ${row.confirmation} gibt es schon ${row.number ? `Rechnung ${row.number}` : "einen Rechnungsentwurf"}; weitere Rechnungen bitte an der Auftragsbestätigung erstellen.`
@@ -160,7 +162,13 @@ export async function otherBillingPathIssues(
       );
     const quoteId = others[0]?.quoteId;
     if (quoteId) {
-      const blocking = await overlappingConfirmations(quoteId, invoice.orderConfirmationId, [...new Set(others.map((o) => o.id))], q);
+      const blocking = await overlappingConfirmations(
+        quoteId,
+        invoice.orderConfirmationId,
+        [...new Set(others.map((o) => o.id))],
+        { finalOnly: true, invoiceId: invoice.id },
+        q,
+      );
       const other = others.find((o) => blocking.includes(o.id));
       if (other) return [`Das Angebot ist schon über die Auftragsbestätigung ${other.confirmation} abgerechnet (Rechnung ${other.number})`];
     }

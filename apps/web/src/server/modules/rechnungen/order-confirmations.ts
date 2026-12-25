@@ -35,7 +35,7 @@ import { invoiceDraftLineSchema } from "./draft-line.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, draftSeller, lineLayoutOf } from "./invoice-document.ts";
-import { confirmedQuantities, selectionProblem, type SelectedQuantity } from "./confirmation-selection.ts";
+import { confirmedQuantities, positionsWithOtherVariant, selectionProblem, type SelectedQuantity } from "./confirmation-selection.ts";
 import { orderLines } from "./quote-calculation.ts";
 import { acceptedQuote, confirmationQuoteDocument } from "./order-documents.ts";
 import { documentReferences } from "./order-references.ts";
@@ -294,7 +294,7 @@ export async function getOrderConfirmation(id: string) {
   return row ?? null;
 }
 
-/** Festgeschriebene Auftragsbestätigungen zu einem Angebot; mehrere sind erlaubt (später für Teilmengen, #1572) */
+/** Festgeschriebene Auftragsbestätigungen zu einem Angebot; mehrere sind erlaubt, auch über Teilmengen (#3182) */
 export async function orderConfirmationsForQuote(quoteId: string) {
   return db
     .select({ id: table.id, number: table.number, issueDate: table.issueDate })
@@ -310,7 +310,7 @@ export async function confirmationQuotePreview(id: string) {
   const doc = await confirmationQuoteDocument(db, accepted, await loadCompany());
   // Wie im Beleg, dazu die Position im Angebot und was davon schon bestätigt ist
   const ordered = orderLines(accepted.lines, choices);
-  const confirmed = await confirmedQuantities(id);
+  const [confirmed, otherVariant] = await Promise.all([confirmedQuantities(id), positionsWithOtherVariant(id)]);
   return {
     id,
     number: quote.number,
@@ -319,7 +319,13 @@ export async function confirmationQuotePreview(id: string) {
     gross: doc.totals.gross,
     lines: doc.lines.map((line, i) => {
       const quotePosition = ordered[i]!.position;
-      return { ...line, quotePosition, confirmed: confirmed.get(quotePosition) ?? 0, fixedDiscount: ordered[i]!.discountAmount !== null };
+      return {
+        ...line,
+        quotePosition,
+        confirmed: confirmed.get(quotePosition) ?? 0,
+        fixedDiscount: ordered[i]!.discountAmount !== null,
+        otherVariant: otherVariant(quotePosition),
+      };
     }),
     priceMode: doc.priceMode ?? "netto",
     discount: doc.discount ?? null,
