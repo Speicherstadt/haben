@@ -116,8 +116,8 @@ So setzt du einen ein:
 | --- | --- | --- |
 | `{art}` | Rechnung, Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur, Gutschrift (eine [erhaltene](rechnungen.md#erhaltene-gutschrift)) bzw. Angebot | Textbaustein, E-Mail |
 | `{nummer}` | Nummer des Belegs; im Entwurf die voraussichtliche bzw. „ENTWURF“ | Textbaustein, E-Mail |
-| `{datum}` | Rechnungs- bzw. Angebotsdatum | Textbaustein, E-Mail |
-| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen | Textbaustein, E-Mail |
+| `{datum}` | Rechnungs- bzw. Angebotsdatum, bei der [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) der Tag des Versands | Textbaustein, E-Mail |
+| `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen, bei der Übersicht die Summe je Währung | Textbaustein, E-Mail |
 | `{faellig}` | Fälligkeit (nur Rechnung) | Textbaustein, E-Mail |
 | `{gueltig}` | gültig bis (nur Angebot) | Textbaustein, E-Mail |
 | `{kunde}`, `{firma}` | Name des Kunden, dein Firmenname | Textbaustein, E-Mail |
@@ -129,5 +129,6 @@ So setzt du einen ein:
 | `{zahlbar}` | „, zahlbar bis zum …“ samt Skontofristen bei Rechnungen mit positivem Betrag und Zahlungsart Überweisung; bei Lastschrift und „Bereits bezahlt“ leer | E-Mail |
 | `{absender}` | Name der Person, die das Versandformular öffnet. Bei automatischem Versand, ohne Namen oder mit einer E-Mail-Adresse als Namen bleibt der Wert leer. | E-Mail |
 | `{stufe}`, `{frist}` | Mahnstufe und neue Zahlungsfrist (nur Mahnungen) | E-Mail |
+| `{anzahl}` | Anzahl der offenen Rechnungen (nur Übersicht offener Rechnungen) | E-Mail |
 
 Beispiel: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban}.“ Mit `{anrede}, vielen Dank für Ihren Auftrag.` beginnt die Einleitung für Frau Muster mit „Sehr geehrte Frau Muster, vielen Dank für Ihren Auftrag.“ Wechselst du im Entwurf den Ansprechpartner, wechselt die Anrede mit. In wiederkehrenden Rechnungen gilt die Person aus der Vorlage, ohne sie die Anrede am Kontakt. Kopien und die Rechnung aus einem Angebot übernehmen die Platzhalter, nicht die Werte. [Wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) haben zusätzlich eigene.

@@ -3,6 +3,7 @@ import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { contactHistory } from "../modules/archiv/index.ts";
+import { hatOffeneRechnungen } from "../modules/rechnungen/index.ts";
 import {
   contactCount,
   contactSchema,
@@ -55,8 +56,13 @@ export const getContactDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await getContact(data);
     if (!result) throw notFound();
-    const [tags, allTags, usage] = await Promise.all([tagsOfContacts([data]), listTags(), contactUsage(data)]);
-    return { ...result, deletable: usage.length === 0, tags: tags.get(data) ?? [], allTags };
+    const [tags, allTags, usage, offeneRechnungen] = await Promise.all([
+      tagsOfContacts([data]),
+      listTags(),
+      contactUsage(data),
+      hatOffeneRechnungen(data, today()),
+    ]);
+    return { ...result, offeneRechnungen, deletable: usage.length === 0, tags: tags.get(data) ?? [], allTags };
   });
 
 /** Rechnungen und Belege des Kontakts mit Summen je Jahr, aus Haben und dem Altbestand (#587); nur lesend */

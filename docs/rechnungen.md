@@ -421,6 +421,7 @@ Bei GmbH und UG hängt Haben die [Pflichtangaben](#pflichtangaben-einer-gmbh-ode
 | ZUGFeRD | `<Belegart>-<Nummer>-<Betrieb>.pdf` mit eingebettetem XML |
 | XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung |
 | Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>-<Betrieb>.pdf`, mit dem heutigen Firmennamen |
+| [Übersicht offener Rechnungen](rechnungen-zahlung.md#offene-rechnungen-senden) | `Offene-Rechnungen-<Datum>-<Betrieb>.pdf`, dazu die gewählten Rechnungen |
 
 Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
 
@@ -433,8 +434,9 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 | Angebot | Angebote | Standardtext |
 | Mahnung (allgemein) | alle Mahnstufen ohne eigene Vorlage | Standardtext |
 | Zahlungserinnerung, 1. Mahnung, Letzte Mahnung | diese Stufe | Vorlage Mahnung, sonst Standardtext |
+| Übersicht offener Rechnungen | [Offene Rechnungen senden](rechnungen-zahlung.md#offene-rechnungen-senden) am Kunden | Standardtext |
 
-- Es gilt die Sprache der Rechnung bzw. des Angebots; Mahnungen sind immer deutsch.
+- Es gilt die Sprache der Rechnung bzw. des Angebots, bei der Übersicht die des Kontakts; Mahnungen sind immer deutsch.
 - Betreff und Text fallen einzeln zurück; unter dem Feld steht, was gilt, wenn es leer bleibt.
 - Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du oben, für welches die Vorlagen gelten. Eine Vorlage des Profils geht der für alle Marken vor, auch der ihrer Art: Die allgemeine Vorlage Rechnung einer Marke gilt vor der Vorlage Abschlagsrechnung für alle Marken. Vorlagen mit eigenem Namen gelten für alle Marken.
 - **Vorlage hinzufügen** legt neben **Standard** weitere Vorlagen mit eigenem Namen an, etwa je Leistung; beim Versand wählst du zwischen ihnen.

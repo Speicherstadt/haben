@@ -14,13 +14,15 @@ import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.
 
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
-/** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272) und Angebot (#415) */
+type Kind = "rechnung" | "mahnung" | "angebot" | "uebersicht";
+
+/** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272), Angebot (#415) und der Übersicht offener Rechnungen (#4060) */
 function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
   return "extraAttachments" in draft ? (draft.extraAttachments as { id: string; filename: string }[]) : [];
 }
 
 /** Hält Entwurf, Felder und lokal ausgewählte Anhänge des Versandformulars zusammen */
-function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) {
+function useMailFormState(kind: Kind, id: string) {
   const router = useRouter();
   const load = useServerFn(getMailDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
@@ -48,7 +50,8 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
         setTo(d.to);
         setSubject(d.subject);
         setBody(d.body);
-        setAttachmentIds(extraAttachmentsOf(d).map((a) => a.id));
+        // Die Rechnungen hat der Kunde schon; zur Übersicht gehen sie nur auf Wunsch mit
+        setAttachmentIds(kind === "uebersicht" ? [] : extraAttachmentsOf(d).map((a) => a.id));
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e)));
     return () => {
@@ -96,7 +99,7 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
 }
 
 /**
- * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
+ * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Übersicht offener Rechnungen per E-Mail. Empfänger, Betreff und Text kommen aus der
  * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
  */
 export function SendMailForm({
@@ -105,9 +108,10 @@ export function SendMailForm({
   id,
   onDone,
 }: {
-  kind: "rechnung" | "mahnung" | "angebot";
+  kind: Kind;
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
+  /** Beleg, bei der Übersicht der Kontakt */
   id: string;
   onDone: (message: string) => void;
 }) {
@@ -140,7 +144,12 @@ export function SendMailForm({
         return;
       }
       const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-      const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
+      const stand = state.draft && "stand" in state.draft ? state.draft.stand : "";
+      const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
+      const result = await send({
+        data:
+          kind === "mahnung" ? { kind, id, mail } : kind === "uebersicht" ? { kind, id, mail: { ...mitAnhaengen, stand } } : { kind, id, mail: mitAnhaengen },
+      });
       if (result.ok) {
         onDone(`An ${state.to} gesendet.`);
         return;
@@ -184,7 +193,7 @@ export function SendMailForm({
       style={{ gap: 10 }}
       onSubmit={onSubmit}
       noValidate
-      aria-label={`${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`}
+      aria-label={`${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot", uebersicht: "Offene Rechnungen" }[kind]} per E-Mail senden`}
     >
       {state.draft.absender && (
         <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
@@ -208,6 +217,7 @@ export function SendMailForm({
       <AttachmentNames names={state.draft.attachments} />
       <ZusatzAnhaenge
         art={art}
+        titel={kind === "uebersicht" ? "Rechnungen mitsenden" : undefined}
         anhaenge={extraAttachmentsOf(state.draft)}
         gewaehlt={state.attachmentIds}
         onGewaehlt={state.setAttachmentIds}

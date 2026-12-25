@@ -250,6 +250,7 @@ export const MIT_DATEN_DATEIEN = [
   "knopfreihenfolge.spec.ts",
   "kontakt-e-rechnung.spec.ts",
   "kontakt-notizen.spec.ts",
+  "kontakt-offene-rechnungen.spec.ts",
   "kontakt-umsatzsteuer.spec.ts",
   "kontakt-zahlungsziel.spec.ts",
   "kopfzeile.spec.ts",

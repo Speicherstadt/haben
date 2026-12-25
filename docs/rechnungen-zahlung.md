@@ -106,6 +106,17 @@ Unter **Verkauf › Lastschriften** stehen alle festgeschriebenen, offenen Rechn
 
 Gebucht wird beim Erzeugen nichts. Die Rechnung bleibt offen, bis der Bankabgleich die Gutschrift zuordnet. Unter **Erzeugte Dateien** lädst du jede Datei erneut herunter; Datei und Lastschriften lassen sich nicht ändern oder löschen.
 
+## Offene Rechnungen senden
+
+Fragt ein Kunde, was noch offen ist, schickst du ihm alles auf einem Blatt: Auf der Seite des [Kontakts](kontakte.md) öffnet **Offene Rechnungen senden** die Übersicht mit dem Stand von heute. Den Knopf gibt es, sobald eine Rechnung des Kunden offen ist, auch vor der Fälligkeit.
+
+- **Inhalt:** je Rechnung Nummer, Datum, Fälligkeit, Betrag, was schon beglichen ist, und der offene Rest; Überfälliges ist gekennzeichnet. Darunter stehen Summe und [Zahlungskonto](#zahlungskonto). Die Summe entspricht den offenen Beträgen der Rechnungsliste. Entwürfe und Ausgebuchtes fehlen, eine nicht verrechnete Korrektur oder Erstattung steht mit Minus darin.
+- **Fremdwährung:** Beträge in der Währung der Rechnung, je Währung mit eigener Summe. Eine Teilzahlung rechnet Haben im Verhältnis der Euro-Beträge um.
+- **Aussehen:** Briefbogen aus dem [Markenprofil](beleggestaltung.md#markenprofile) und Sprache des Kontakts. Eigene Vorlagen für Rechnung und Mahnung gelten hier nicht.
+- **Herunterladen** speichert das PDF, **Jetzt senden** schickt es mit der Vorlage „Übersicht offener Rechnungen“ an die Adresse, an die auch Mahnungen gehen ([Per E-Mail versenden](rechnungen.md#per-e-mail-versenden)). Unter **Rechnungen mitsenden** wählst du, welche Rechnungen mitgehen, höchstens 50. Kommt nach dem Öffnen eine Zahlung dazu, sendet Haben nicht und bittet dich, die Seite neu zu laden.
+
+Die Übersicht ist eine Auskunft: keine Belegnummer, keine Umsatzsteuer, keine Buchung, und die Mahnstufe bleibt, wie sie ist. Haben speichert das Blatt nicht; wann es an wen ging, steht auf derselben Seite unter **Per E-Mail**.
+
 ## Mahnwesen
 
 Die folgenden Einstiege zum Mahnen erscheinen, wenn **Mahnwesen** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) eingeschaltet ist. Bereits erstellte Mahnungen kannst du weiterhin als PDF öffnen.

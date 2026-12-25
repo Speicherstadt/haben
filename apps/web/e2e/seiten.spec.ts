@@ -19,6 +19,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     mitarbeiter: await firstLink(page, "/lohn", /^\/lohn\/mitarbeiter\/[0-9a-f-]{36}$/),
     dauerbeleg: await firstLink(page, "/dauerbelege", /^\/dauerbelege\/[0-9a-f-]{36}$/),
   };
+  const kontaktId = details.kontakt?.split("/").at(-1);
   const month = Number(day(-12).slice(5, 7));
   return [
     ["uebersicht", "/"],
@@ -78,6 +79,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["vorpruefung", `/auswertungen/vorpruefung?monat=${YEAR}-01`],
     ["kunden", `/auswertungen/kunden?jahr=${YEAR}`],
     ["kontakte", "/kontakte"],
+    ["offene-rechnungen", details.kontakt && `/kontakte/${kontaktId}/offene-rechnungen`],
     ["kontakt", details.kontakt],
     ["archiv", "/archiv"],
     ["archiv-auftraege", "/archiv?ansicht=auftraege"],

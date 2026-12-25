@@ -1,0 +1,132 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DEFAULT_OPTIONS } from "@haben/core";
+import { describe, expect, it } from "vitest";
+import { buildOffeneRechnungenPdf, type OffeneRechnung, type OffeneRechnungenDocument, offeneRechnungenPdfData } from "./offene-rechnungen.ts";
+import { sampleBuyer, sampleSeller } from "./samples.ts";
+import { lesbar } from "./test-pdf.ts";
+
+const hasPoppler = spawnSync("pdftotext", ["-v"]).status === 0;
+
+/** Text eines PDFs mit pdftotext -layout, Leerraum zusammengefasst; nur mit hasPoppler aufrufen */
+function pdfText(pdf: Uint8Array): string {
+  const dir = mkdtempSync(join(tmpdir(), "haben-offene-rechnungen-"));
+  try {
+    writeFileSync(join(dir, "uebersicht.pdf"), pdf);
+    return execFileSync("pdftotext", ["-layout", join(dir, "uebersicht.pdf"), "-"], { encoding: "utf8" }).replace(/[\s\u00a0]+/g, " ");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const rechnung = (felder: Partial<OffeneRechnung> = {}): OffeneRechnung => ({
+  kind: "rechnung",
+  number: "2026-034",
+  issueDate: "2026-09-02",
+  dueDate: "2026-09-16",
+  currency: "EUR",
+  gross: 119_000,
+  open: 119_000,
+  ueberfaellig: false,
+  paymentMethod: "ueberweisung",
+  ...felder,
+});
+
+const doc = (rechnungen: OffeneRechnung[], felder: Partial<OffeneRechnungenDocument> = {}): OffeneRechnungenDocument => ({
+  date: "2026-10-16",
+  language: "de",
+  seller: sampleSeller,
+  buyer: sampleBuyer,
+  rechnungen,
+  ...felder,
+});
+
+const glatt = (text: string) => text.replaceAll("\u00a0", " ");
+
+describe("Übersicht offener Rechnungen (#4060)", () => {
+  it("nennt je Rechnung Betrag, Beglichenes und offenen Rest und darunter die Summe", () => {
+    const data = offeneRechnungenPdfData(doc([rechnung({ ueberfaellig: true, open: 69_000 }), rechnung({ number: "2026-035", dueDate: "2026-10-30" })]));
+    expect(data.title).toBe("Übersicht offener Rechnungen");
+    expect(data.reference).toBe("Stand 16.10.2026");
+    expect(data.rows.map((r) => [r.label, r.date, r.due, r.overdue, r.gross, r.paid, r.open].map((wert) => wert && glatt(wert)))).toEqual([
+      ["Rechnung 2026-034", "02.09.2026", "16.09.2026", "überfällig", "1.190,00 €", "500,00 €", "690,00 €"],
+      ["Rechnung 2026-035", "02.09.2026", "30.10.2026", null, "1.190,00 €", "–", "1.190,00 €"],
+    ]);
+    expect(data.totals.map((t) => [t.label, glatt(t.value)])).toEqual([["Offen gesamt", "1.880,00 €"]]);
+  });
+
+  it("rechnet Währungen nicht zusammen: je Währung eine Summe, Euro zuerst", () => {
+    const data = offeneRechnungenPdfData(
+      doc([rechnung({ number: "2026-040", currency: "USD", gross: 320_000, open: 160_000 }), rechnung({ number: "2026-041" })]),
+    );
+    expect(data.rows.map((r) => r.label)).toEqual(["Rechnung 2026-041", "Rechnung 2026-040"]);
+    expect(data.totals.map((t) => [t.label, glatt(t.value)])).toEqual([
+      ["Offen in EUR", "1.190,00 €"],
+      ["Offen in USD", "1.600,00 USD"],
+    ]);
+  });
+
+  it("zieht Korrekturen und Erstattungen ab, ohne sie fällig zu nennen, und sagt, wozu sie gehören", () => {
+    const data = offeneRechnungenPdfData(
+      doc([
+        rechnung(),
+        rechnung({ kind: "korrektur", number: "2026-036", gross: -19_000, open: -19_000, zuRechnung: "2026-034" }),
+        rechnung({ kind: "storno", number: "2026-037", gross: -119_000, open: -50_000, zuRechnung: "2026-030" }),
+        rechnung({ number: "2026-038", gross: 10_000, open: -2_000 }),
+      ]),
+    );
+    expect(data.rows.slice(1).map((r) => ({ ...r, gross: glatt(r.gross), paid: glatt(r.paid), open: glatt(r.open) }))).toMatchObject([
+      { label: "Rechnungskorrektur 2026-036", hints: ["zu Rechnung 2026-034"], due: "–", overdue: null, paid: "–", open: "-190,00 €" },
+      { label: "Stornorechnung 2026-037", hints: ["Erstattung zu Rechnung 2026-030"], due: "–", paid: "–", open: "-500,00 €" },
+      { label: "Rechnung 2026-038", hints: ["Guthaben aus einer Überzahlung"], paid: "120,00 €", open: "-20,00 €" },
+    ]);
+    expect(glatt(data.totals[0]!.value)).toBe("480,00 €");
+  });
+
+  it("bittet nur um Überweisung, wo überwiesen werden soll: nicht bei Lastschrift, Bezahltem, Abtretung und Guthaben", () => {
+    const zahlsatz = (rechnungen: OffeneRechnung[], felder: Partial<OffeneRechnungenDocument> = {}) =>
+      offeneRechnungenPdfData(doc(rechnungen, felder)).notes.find((n) => n.includes("überweisen"));
+    expect(zahlsatz([rechnung()])).toBe(
+      "Bitte überweisen Sie offene Beträge auf das Konto IBAN DE89 3704 0044 0532 0130 00 (BIC COBADEFFXXX) und geben Sie die Rechnungsnummer an.",
+    );
+    expect(zahlsatz([rechnung()], { seller: { ...sampleSeller, kontoinhaber: "Max Muster" } })).toContain("Kontoinhaber: Max Muster");
+    const { iban: _iban, bic: _bic, ...ohneKonto } = sampleSeller;
+    expect(zahlsatz([rechnung()], { seller: ohneKonto })).toBeUndefined();
+    expect(zahlsatz([rechnung({ paymentMethod: "lastschrift" })])).toBeUndefined();
+    expect(zahlsatz([rechnung({ paymentMethod: "bereits_bezahlt" })])).toBeUndefined();
+    expect(zahlsatz([rechnung({ gross: 10_000, open: 10_000 }), rechnung({ kind: "korrektur", gross: -20_000, open: -20_000 })])).toBeUndefined();
+
+    const factoring = { name: "Muster Factoring GmbH", iban: "DE02120300000000202051", accountHolder: "Muster Bank AG", notice: "Abgetreten." };
+    const abgetreten = offeneRechnungenPdfData(doc([rechnung({ factoring })]));
+    expect(abgetreten.rows[0]!.hints).toEqual(["Zahlungsempfänger: Muster Factoring GmbH, Kontoinhaber: Muster Bank AG, IBAN DE02 1203 0000 0000 2020 51"]);
+    expect(abgetreten.notes.join(" ")).not.toContain("DE89");
+    expect(offeneRechnungenPdfData(doc([rechnung({ paymentMethod: "lastschrift" })])).rows[0]!.hints).toEqual(["wird per Lastschrift eingezogen"]);
+    expect(offeneRechnungenPdfData(doc([rechnung({ paymentMethod: "bereits_bezahlt" })])).rows[0]!.hints).toEqual(["laut Rechnung bereits bezahlt"]);
+  });
+
+  it("ist auf Englisch vollständig englisch", () => {
+    const data = offeneRechnungenPdfData(doc([rechnung({ ueberfaellig: true })], { language: "en" }));
+    expect(data).toMatchObject({ lang: "en", title: "Overview of open invoices", reference: "As of 16 Oct 2026" });
+    expect(data.columns).toEqual(["Document", "Date", "Due", "Amount", "Settled", "Open"]);
+    expect(data.rows[0]).toMatchObject({ label: "Invoice 2026-034", overdue: "overdue", gross: "€1,190.00" });
+    expect(JSON.stringify([data.intro, data.notes, data.greeting, data.totals])).not.toMatch(/Bitte|offen|Grüßen/i);
+  });
+
+  it("setzt das Blatt in jedem Briefbogen barrierefrei mit Titel, auch über mehrere Seiten", async () => {
+    const viele = Array.from({ length: 60 }, (_, i) => rechnung({ number: `2026-${100 + i}` }));
+    const lesen = await lesbar(buildOffeneRechnungenPdf(doc(viele, { options: DEFAULT_OPTIONS })));
+    expect(lesen.h1).toEqual(["Übersicht offener Rechnungen"]);
+    expect(lesen.fenstertitel).toBe(true);
+  });
+
+  it.skipIf(!hasPoppler)("druckt weder Umsatzsteuer noch eine Belegnummer und sagt, dass es eine Auskunft ist", () => {
+    const text = pdfText(buildOffeneRechnungenPdf(doc([rechnung({ open: 69_000 })])));
+    expect(text).toContain("Rechnung 2026-034 02.09.2026 16.09.2026 1.190,00 € 500,00 € 690,00 €");
+    expect(text).toContain("Offen gesamt 690,00 €");
+    expect(text).toContain("Sie ersetzt keine Rechnung und ist keine Mahnung.");
+    expect(text).toContain("Kundennummer K-1007");
+    expect(text).not.toMatch(/Umsatzsteuer|USt \d|Netto|Rechnungsnummer 2/);
+  });
+});

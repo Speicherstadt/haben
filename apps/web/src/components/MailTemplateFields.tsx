@@ -20,6 +20,7 @@ const PLACEHOLDERS = {
   rechnung: placeholderGroups(MAIL_PLACEHOLDERS.rechnung),
   angebot: placeholderGroups(MAIL_PLACEHOLDERS.angebot),
   mahnung: placeholderGroups(MAIL_PLACEHOLDERS.mahnung),
+  uebersicht: placeholderGroups(MAIL_PLACEHOLDERS.uebersicht),
 };
 const placeholdersFor = (kind: MailTemplateKind) => PLACEHOLDERS[MAIL_TEMPLATE_KINDS[kind].group];
 

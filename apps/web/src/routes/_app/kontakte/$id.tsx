@@ -71,8 +71,20 @@ export const Route = createFileRoute("/_app/kontakte/$id")({
 });
 
 function ContactPage() {
-  const { contact, deletable, notes, tags, allTags, history, service, bankverbindungen, markenprofile, kleinunternehmer, firmenZahlungsziel } =
-    Route.useLoaderData();
+  const {
+    contact,
+    deletable,
+    offeneRechnungen,
+    notes,
+    tags,
+    allTags,
+    history,
+    service,
+    bankverbindungen,
+    markenprofile,
+    kleinunternehmer,
+    firmenZahlungsziel,
+  } = Route.useLoaderData();
   const { bestaetigen } = Route.useSearch();
   const router = useRouter();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -108,6 +120,11 @@ function ContactPage() {
           {zeiteintraege && (contact.isCustomer || service.entries > 0) && (
             <Link to="/leistungen" search={{ kunde: contact.id, stand: service.openMinutes > 0 ? "offen" : undefined }} className="btn">
               Zeiteinträge{service.openMinutes > 0 && ` · ${formatDuration(service.openMinutes)} offen`}
+            </Link>
+          )}
+          {offeneRechnungen && (
+            <Link to="/kontakte/$id/offene-rechnungen" params={{ id: contact.id }} className="btn">
+              Offene Rechnungen senden
             </Link>
           )}
           {schreiben && (

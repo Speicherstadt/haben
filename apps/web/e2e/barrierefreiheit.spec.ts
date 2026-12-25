@@ -372,6 +372,20 @@ test("Stammdaten eines Mitarbeiters ohne axe-Verstöße", async ({ page }) => {
   expect(await axe(page), path!).toEqual([]);
 });
 
+// Kontakt aus dem Grundbestand und seine offenen Rechnungen (#4060); ansehen und herunterladen prüft kontakt-offene-rechnungen.spec.ts
+for (const theme of THEMES) {
+  test(`Kontakt und seine offenen Rechnungen ohne axe-Verstöße (${theme})`, async ({ page }) => {
+    await withTheme(page, theme);
+    const path = await firstLink(page, "/kontakte", /^\/kontakte\/[0-9a-f-]{36}$/);
+    expect(path, "Der Grundbestand hat Kontakte angelegt").not.toBeNull();
+    await open(page, path!);
+    expect(await axe(page), path!).toEqual([]);
+    const id = path!.split("/").at(-1);
+    await open(page, `/kontakte/${id}/offene-rechnungen`);
+    expect(await axe(page), `${path}/offene-rechnungen`).toEqual([]);
+  });
+}
+
 // Dauerbeleg aus dem Grundbestand mit angelegtem Beleg
 test("Dauerbeleg ohne axe-Verstöße", async ({ page }) => {
   await withTheme(page, "wald");
