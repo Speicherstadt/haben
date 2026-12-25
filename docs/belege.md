@@ -269,7 +269,12 @@ Der Hinweis kann danebenliegen (Fragen 3, 4, 7, 7b und 11 der [Antworten des BMF
 
 ### E-Rechnung ansehen
 
-Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML: Rechnung, Verkäufer und Käufer, Positionen, Summen mit Umsatzsteuer, Zahlung, Lieferung, Anhänge. Wo die Rechnung einen Code nennt, etwa für Einheit, Steuerfall oder Zahlungsart, liest du seine Bezeichnung; den Code zeigt der Tooltip. Verkäufer, Käufer, Zahlungsempfänger, Steuervertreter, Lieferung, Anhänge und Prozess klappst du bei Bedarf auf. Maßgeblich ist das XML, nicht das sichtbare PDF (BMF-Schreiben vom 15.10.2024, III C 2 - S 7287-a/23/10001 :007, Rn. 31). Bei ZUGFeRD schaltest du über der Vorschau zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung im Sinne des [§ 14 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html) sind (dasselbe Schreiben, Rn. 30), steht zuerst das PDF. Anhänge aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab. Für ZUGFeRD 1.0 gibt es diese Ansicht nicht, dort bleibt es beim PDF.
+Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML. Maßgeblich ist das XML, nicht das sichtbare PDF (BMF-Schreiben vom 15.10.2024, III C 2 - S 7287-a/23/10001 :007, Rn. 31).
+
+- **Inhalt:** Rechnung, Verkäufer und Käufer, Positionen, Summen mit Umsatzsteuer, Zahlung, Lieferung, Anhänge. Verkäufer, Käufer, Zahlungsempfänger, Steuervertreter, Lieferung, Anhänge und Prozess klappst du bei Bedarf auf.
+- **Codes:** Etwa für Einheit, Steuerfall oder Zahlungsart liest du die Bezeichnung; den Code zeigt der Tooltip.
+- **ZUGFeRD:** Über der Vorschau schaltest du zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung im Sinne des [§ 14 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html) sind (dasselbe Schreiben, Rn. 30), steht zuerst das PDF. Für ZUGFeRD 1.0 gibt es die Ansicht nicht.
+- **Anhänge** aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab.
 
 ## KI-Auslesung
 
