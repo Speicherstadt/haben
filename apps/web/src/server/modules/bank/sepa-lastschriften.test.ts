@@ -172,6 +172,34 @@ describe.skipIf(!testDatabaseUrl)("Lastschriftdatei pain.008 aus fälligen Rechn
     );
   });
 
+  it("prüft das Mandat je Rechnung an ihrem eigenen Einzugstag", async () => {
+    const nordwerk = await customer("Nordwerk Software GmbH");
+    const m = await mandate(nordwerk, "KD-1042-01");
+    await invoice(nordwerk, m, "2026-11-02");
+    const spaeter = await invoice(nordwerk, m, "2026-11-06");
+    await mandates.revokeMandate(actor, m, { revokedOn: "2026-11-18", reason: "" });
+    const candidates = await bank.directDebitCandidates(today);
+    expect(candidates.map((c) => [c.collectionDate, c.problem])).toEqual([
+      ["2026-11-16", null],
+      ["2026-11-20", "Mandat KD-1042-01 ist am 20.11.2026 widerrufen"],
+    ]);
+    await expect(bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [spaeter.id] }, now)).rejects.toThrow("widerrufen");
+  });
+
+  it("nennt die BIC der Firmendaten nur für das Konto, zu dem sie gehört", async () => {
+    const nordwerk = await customer("Nordwerk Software GmbH");
+    const m = await mandate(nordwerk, "KD-1042-01");
+    const a = await invoice(nordwerk, m, "2026-11-02");
+    const b = await invoice(nordwerk, m, "2026-11-02");
+    const zweites = (await bank.createAccount(actor, { name: "Zweitkonto", iban: "DE02120300000000202051" })).id;
+    const glaeubigerbank = async (bankAccountId: string, invoiceId: string) => {
+      const [file] = await bank.createDirectDebitFile(actor, { bankAccountId, invoiceIds: [invoiceId] }, now);
+      return /<CdtrAgt>(.*?)<\/CdtrAgt>/.exec((await bank.directDebitFile(file!.id))!.xml)![1];
+    };
+    expect(await glaeubigerbank(accountId, a.id)).toBe("<FinInstnId><BICFI>COBADEFFXXX</BICFI></FinInstnId>");
+    expect(await glaeubigerbank(zweites, b.id)).toBe("<FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId>");
+  });
+
   it("reicht eine Rechnung bei zwei gleichzeitigen Aufrufen nur einmal ein", async () => {
     const nordwerk = await customer("Nordwerk Software GmbH");
     const a = await invoice(nordwerk, await mandate(nordwerk, "KD-1042-01"), "2026-11-02");

@@ -88,6 +88,16 @@ describe.skipIf(!testDatabaseUrl)("Lastschriftdateien mit mehr als 500 Rechnunge
     expect(await bank.directDebitCandidates("2026-11-09")).toEqual([]);
   }, 60_000);
 
+  it("nimmt 1.000 Rechnungen in einem Aufruf an, mehr als 10.000 nicht", () => {
+    const eingabe = (n: number) => ({
+      bankAccountId: accountId,
+      invoiceIds: Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`),
+    });
+    expect(bank.directDebitFileSchema.safeParse(eingabe(1_000)).success).toBe(true);
+    expect(bank.directDebitFileSchema.safeParse(eingabe(10_000)).success).toBe(true);
+    expect(bank.directDebitFileSchema.safeParse(eingabe(10_001)).success).toBe(false);
+  });
+
   it("zieht bei zwei gleichzeitigen Aufrufen nichts doppelt ein und nennt den Grund nur einmal", async () => {
     const results = await Promise.allSettled([erzeugen(ids), erzeugen(ids)]);
     expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);

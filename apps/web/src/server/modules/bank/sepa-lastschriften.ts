@@ -1,5 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { addDays, collectionDateFor, invoiceOpen, pain008, type Cents, type SepaDirectDebitBatch, type SepaSequence } from "@haben/core";
+import {
+  addDays,
+  collectionDateFor,
+  DIRECT_DEBITS_PER_FILE,
+  invoiceOpen,
+  pain008,
+  type Cents,
+  type SepaDirectDebitBatch,
+  type SepaSequence,
+} from "@haben/core";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -17,8 +26,7 @@ import { invoicesWithPendingDirectDebit } from "./lastschrift-abgleich.ts";
  * letzten eingereichten Einzug).
  *
  * Eine Auswahl verteilt sich auf mehrere Dateien: je Verfahren eigene (die DK verbietet CORE und B2B in einer Nachricht)
- * und höchstens MAX_PER_FILE Lastschriften. Die Spezifikation begrenzt die Anzahl praktisch nicht (DK, Anlage 3 V3.9, Kap. 2.1),
- * Banken beim Hochladen aber schon, etwa auf 500 oder 999.
+ * und höchstens DIRECT_DEBITS_PER_FILE Lastschriften.
  *
  * Eingereicht wird frühestens 14 Kalendertage vor Fälligkeit (SDD Core Rulebook v1.2, Kap. 4.3.4); die Fälligkeit der
  * Lastschrift ist die der Rechnung, frühestens der zweite TARGET-Tag nach heute (collectionDateFor).
@@ -27,8 +35,6 @@ import { invoicesWithPendingDirectDebit } from "./lastschrift-abgleich.ts";
 /** Wie viele Kalendertage vor Fälligkeit eine Lastschrift höchstens eingereicht wird (Rulebook Kap. 4.3.4) */
 const EARLIEST_DAYS = 14;
 
-/** Lastschriften je Datei (Deutsche Bank über HBCI/FinTS: 500 Posten je Sammellastschrift) */
-const MAX_PER_FILE = 500;
 /** Rechnungen je Aufruf, gegen beliebig große Anfragen */
 const MAX_PER_CALL = 10_000;
 
@@ -211,11 +217,13 @@ function batchesOf(planned: Planned[], messageId: string): (SepaDirectDebitBatch
   }));
 }
 
-/** Auf Dateien verteilt: CORE und B2B getrennt, je höchstens MAX_PER_FILE, in der Reihenfolge der Auswahl */
+/** Auf Dateien verteilt: CORE und B2B getrennt, je höchstens DIRECT_DEBITS_PER_FILE, in der Reihenfolge der Auswahl */
 function filesOf(planned: Planned[]): Planned[][] {
   return (["CORE", "B2B"] as const).flatMap((scheme) => {
     const items = planned.filter((p) => p.candidate.scheme === scheme);
-    return Array.from({ length: Math.ceil(items.length / MAX_PER_FILE) }, (_, i) => items.slice(i * MAX_PER_FILE, (i + 1) * MAX_PER_FILE));
+    return Array.from({ length: Math.ceil(items.length / DIRECT_DEBITS_PER_FILE) }, (_, i) =>
+      items.slice(i * DIRECT_DEBITS_PER_FILE, (i + 1) * DIRECT_DEBITS_PER_FILE),
+    );
   });
 }
 

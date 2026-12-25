@@ -658,7 +658,10 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   await zeile.check();
   await pickOption(leiste.getByRole("combobox", { name: "Verfahren" }), "CORE (Basis)");
   await expect(page).toHaveURL(/verfahren=CORE/);
-  // Ein Verfahren ohne Rechnungen, etwa aus einem Lesezeichen; ein Unsinn als Einzugstag lässt die Seite nicht scheitern
+  // Ein Unsinn als Einzugstag filtert nicht
+  await go("/lastschriften?einzug=abc");
+  await expect(leiste.getByRole("status")).toHaveText("1 Rechnung");
+  // Ein Verfahren ohne Rechnungen, etwa aus einem Lesezeichen
   await go("/lastschriften?verfahren=B2B");
   await expect(leiste.getByRole("status")).toHaveText("0 von 1 Rechnung");
   await expect(alle).toBeDisabled();

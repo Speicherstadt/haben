@@ -71,8 +71,16 @@ describe("Sammelgutschrift", () => {
       expect(treffer({ purpose: "SAMMLER HABEN-AAAA-1" }, bezahlt)).toBeUndefined();
     });
 
-    it("„…-10“ nennt nicht den Sammler „…-1“", () => {
+    it("„…-10“ nennt nicht den Sammler „…-1“, auch nicht mit Abstand darin", () => {
       expect(treffer({ purpose: "SAMMLER HABEN-CCCC-10" })).toEqual(["i1", "i2"]);
+      const zehnter = zweite.map((i) => ({ ...i, id: `${i.id}0`, paymentInfoId: "HABEN-CCCC-10" }));
+      expect(treffer({ purpose: "SAMMLER HABEN-CCCC-1 0" }, [...zweite, ...zehnter])).toEqual(["i1z0", "i2z0"]);
+    });
+
+    it("ist die Gutschrift nur des genannten Sammlers", () => {
+      const gutschrift = tx({ amount: summe, purpose: "SAMMLER HABEN-CCCC-1" });
+      expect(isDirectDebitCredit(gutschrift, zweite[0]!, beide)).toBe(true);
+      expect(isDirectDebitCredit(gutschrift, erste[0]!, beide)).toBe(false);
     });
   });
 

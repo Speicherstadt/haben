@@ -1,5 +1,5 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { formatEuro } from "@haben/core";
+import { DIRECT_DEBITS_PER_FILE, formatEuro } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -18,8 +18,9 @@ import { nachPruefung } from "../../lib/felder-pruefen.ts";
 export const Route = createFileRoute("/_app/lastschriften")({
   validateSearch: z.object({
     /** Einzugstag (JJJJ-MM-TT) */
-    einzug: z.optional(isoDatum),
-    verfahren: z.optional(z.enum(["CORE", "B2B"])),
+    // Ein Unsinn aus der Adresse filtert nicht
+    einzug: z.catch(z.optional(isoDatum), undefined),
+    verfahren: z.catch(z.optional(z.enum(["CORE", "B2B"])), undefined),
   }),
   loader: () => getDirectDebitPage(),
   head: () => ({ meta: [{ title: tabTitel("Lastschriften") }] }),
@@ -76,22 +77,39 @@ function download(id: string, filename: string) {
 }
 
 /** Auswahl der Rechnungen; gezählt und eingezogen wird nur, was der Filter gerade zeigt */
-function useSelection(candidates: Candidate[]) {
+function useSelection(candidates: Candidate[], shown: Candidate[]) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const collectable = candidates.filter((c) => c.problem === null);
+  const collectable = shown.filter((c) => c.problem === null);
+  const chosen = collectable.filter((c) => selected.has(c.invoiceId));
   return {
     collectable,
     selected,
-    chosen: collectable.filter((c) => selected.has(c.invoiceId)),
+    chosen,
+    /** Gewählt, aber vom Filter ausgeblendet */
+    hidden: candidates.filter((c) => c.problem === null && selected.has(c.invoiceId) && !shown.includes(c)).length,
     toggle(id: string, on: boolean) {
       const next = new Set(selected);
       if (on) next.add(id);
       else next.delete(id);
       setSelected(next);
     },
-    selectAll: () => setSelected(new Set(collectable.map((c) => c.invoiceId))),
+    selectAll: () => setSelected(new Set([...selected, ...collectable.map((c) => c.invoiceId)])),
     clear: () => setSelected(new Set()),
   };
+}
+
+/** Wie viele Dateien die Auswahl ergibt: CORE und B2B getrennt, je höchstens DIRECT_DEBITS_PER_FILE */
+const fileCount = (chosen: Candidate[]) =>
+  (["CORE", "B2B"] as const).reduce((files, scheme) => files + Math.ceil(chosen.filter((c) => c.scheme === scheme).length / DIRECT_DEBITS_PER_FILE), 0);
+
+function selectionText(chosen: Candidate[], total: number, hidden: number): string {
+  const files = fileCount(chosen);
+  return [
+    `${chosen.length.toLocaleString("de-DE")} ausgewählt`,
+    formatEuro(total),
+    ...(files > 1 ? [`${files} Dateien`] : []),
+    ...(hidden > 0 ? [`${hidden.toLocaleString("de-DE")} ausgeblendet, nicht dabei`] : []),
+  ].join(" · ");
 }
 
 function CandidateFilter({ candidates, shown }: { candidates: Candidate[]; shown: number }) {
@@ -103,7 +121,7 @@ function CandidateFilter({ candidates, shown }: { candidates: Candidate[]; shown
   const set = (change: { einzug?: string; verfahren?: "CORE" | "B2B" }) => void navigate({ search: (s) => ({ ...s, ...change }), resetScroll: false });
   return (
     <FilterLeiste label="Lastschriften filtern" zaehler={zaehlerText(shown, candidates.length, ["Rechnung", "Rechnungen"])}>
-      <Field label="Einzugstag" hideLabel>
+      <Field label="Einzugstag" hideLabel className="filter-lastschrift">
         {(control) => (
           <Select
             {...control}
@@ -113,7 +131,7 @@ function CandidateFilter({ candidates, shown }: { candidates: Candidate[]; shown
           />
         )}
       </Field>
-      <Field label="Verfahren" hideLabel>
+      <Field label="Verfahren" hideLabel className="filter-lastschrift">
         {(control) => (
           <Select
             {...control}
@@ -130,7 +148,7 @@ function CandidateFilter({ candidates, shown }: { candidates: Candidate[]; shown
 function createdText(files: { filename: string }[], count: number, total: number): string {
   const debits = `${count.toLocaleString("de-DE")} Lastschrift${count === 1 ? "" : "en"} über ${formatEuro(total)}`;
   if (files.length === 1) return `${files[0]!.filename} erzeugt: ${debits}.`;
-  return `${files.length} Dateien erzeugt: ${debits}. Falls dein Browser nicht alle geladen hat, stehen sie unter „Erzeugte Dateien“.`;
+  return `${files.length} Dateien erzeugt: ${debits}. Lade jede im Online-Banking hoch. Falls dein Browser nicht alle geladen hat, stehen sie unter „Erzeugte Dateien“.`;
 }
 
 function DirectDebitForm({ data }: { data: Data }) {
@@ -139,7 +157,7 @@ function DirectDebitForm({ data }: { data: Data }) {
   const { busy, notice, setNotice, run } = useAction();
   const { einzug, verfahren } = Route.useSearch();
   const shown = data.candidates.filter((c) => (!einzug || c.collectionDate === einzug) && (!verfahren || c.scheme === verfahren));
-  const { collectable, selected, chosen, toggle, selectAll, clear } = useSelection(shown);
+  const { collectable, selected, chosen, hidden, toggle, selectAll, clear } = useSelection(data.candidates, shown);
   const total = chosen.reduce((sum, c) => sum + c.open, 0);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -211,7 +229,7 @@ function DirectDebitForm({ data }: { data: Data }) {
             Alle auswählen
           </button>
           <span className="small muted" aria-live="polite">
-            {chosen.length.toLocaleString("de-DE")} ausgewählt · {formatEuro(total)}
+            {selectionText(chosen, total, hidden)}
           </span>
         </div>
         <button type="submit" className="btn btn-primary" disabled={busy || chosen.length === 0}>
@@ -290,6 +308,10 @@ function DirectDebitFiles({ data }: { data: Data }) {
               {f.accountName}
               <span className="muted" style={{ display: "block" }}>
                 {f.numberOfTransactions} Lastschrift{f.numberOfTransactions === 1 ? "" : "en"} · {f.scheme}
+              </span>
+              <span className="muted nur-handy">Einzug {f.collectionDate ? formatDate(f.collectionDate) : "–"}</span>
+              <span className="muted mono" style={{ display: "block" }}>
+                {f.messageId}.xml
               </span>
             </div>
             <div className="num">{formatEuro(f.controlSum)}</div>

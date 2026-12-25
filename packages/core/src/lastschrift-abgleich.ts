@@ -59,27 +59,33 @@ function creditedInTime(tx: DirectDebitTransaction, item: CollectedDirectDebit):
 const batchKeys = (i: CollectedDirectDebit) => [`pmtinf|${i.paymentInfoId}`, `tag|${i.paymentInfoId.replace(/-\d+$/, "")}|${i.collectionDate}`] as const;
 
 /**
- * Ob der Umsatz den Sammler nennt. Die Bank fügt Abstände in Referenzen ein; „…-1“ steckt auch in „…-10“, deshalb darf
- * keine Ziffer folgen (nach einem Abstand schon: „…-1 500 Posten“).
+ * PmtInfIds, die der Umsatz nennt. Die Bank fügt Abstände in Referenzen ein; „…-1“ steckt auch in „…-10“, deshalb darf
+ * keine Ziffer folgen (nach einem Abstand schon: „…-1 500 Posten“), und von zwei lesbaren zählt die längere.
  */
-function namesBatch(tx: DirectDebitTransaction, paymentInfoId: string): boolean {
-  const pattern = new RegExp(`${[...compact(paymentInfoId)].join("\\s*")}(?!\\d)`, "i");
-  return [tx.endToEndId, tx.bankReference, tx.purpose].some((field) => pattern.test(field ?? ""));
+function namedBatches(tx: DirectDebitTransaction, items: CollectedDirectDebit[]): Set<string> {
+  const fields = [tx.endToEndId, tx.bankReference, tx.purpose];
+  const found = [...new Set(items.map((i) => i.paymentInfoId))].filter((id) => {
+    const pattern = new RegExp(`${[...compact(id)].join("\\s*")}(?!\\d)`, "i");
+    return fields.some((field) => pattern.test(field ?? ""));
+  });
+  return new Set(found.filter((id) => !found.some((other) => other !== id && other.startsWith(id))));
 }
+
+/** Ob die Gruppe in Frage kommt: Nennt der Umsatz Sammler, muss einer davon dabei sein */
+const allowedBy = (named: Set<string>, group: CollectedDirectDebit[]) => named.size === 0 || group.some((i) => named.has(i.paymentInfoId));
 
 /**
  * Lastschriften der Gutschrift: ein Sammler oder alle Sammler eines Einzugstags derselben Datei; null ohne Treffer. Auf
- * mehrere Dateien verteilt haben Sammler oft dieselbe Summe (#2636): Nennt der Umsatz eine PmtInfId, gilt nur dieser
- * Sammler, passt er nicht, keiner.
+ * mehrere Dateien verteilt haben Sammler oft dieselbe Summe (#2636): Nennt der Umsatz eine PmtInfId, kommt nur eine
+ * Gruppe mit diesem Sammler in Frage, passt keine, gibt es keinen Treffer.
  */
 export function findDirectDebitBatch(tx: DirectDebitTransaction, items: CollectedDirectDebit[]): CollectedDirectDebit[] | null {
   if (tx.amount <= 0) return null;
   const open = items.filter((i) => i.state === "eingereicht" && creditedInTime(tx, i));
   const groups = new Map<string, CollectedDirectDebit[]>();
   for (const i of open) for (const key of batchKeys(i)) groups.set(key, [...(groups.get(key) ?? []), i]);
-  const named = new Set(items.filter((i) => namesBatch(tx, i.paymentInfoId)).map((i) => i.paymentInfoId));
-  const fits = (group: CollectedDirectDebit[]) =>
-    group.length > 1 && group.reduce((sum, i) => sum + i.amount, 0) === tx.amount && (named.size === 0 || group.some((i) => named.has(i.paymentInfoId)));
+  const named = namedBatches(tx, items);
+  const fits = (group: CollectedDirectDebit[]) => group.length > 1 && group.reduce((sum, i) => sum + i.amount, 0) === tx.amount && allowedBy(named, group);
   return [...groups.values()].find(fits) ?? null;
 }
 
@@ -156,7 +162,11 @@ export function isDirectDebitCredit(tx: DirectDebitTransaction, item: CollectedD
   if (tx.amount <= 0) return false;
   if (carriesDirectDebitReference(tx, item)) return true;
   if (!creditedInTime(tx, item)) return false;
-  return batchKeys(item).some((key) => items.filter((i) => batchKeys(i).includes(key)).reduce((sum, i) => sum + i.amount, 0) === tx.amount);
+  const named = namedBatches(tx, items);
+  return batchKeys(item).some((key) => {
+    const group = items.filter((i) => batchKeys(i).includes(key));
+    return group.reduce((sum, i) => sum + i.amount, 0) === tx.amount && allowedBy(named, group);
+  });
 }
 
 /**
