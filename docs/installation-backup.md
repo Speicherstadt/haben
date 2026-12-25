@@ -285,7 +285,7 @@ Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der D
 
 - **Du hast einen älteren Stand eingespielt,** etwa um ein Update zurückzunehmen. Die Stände, die zwischen ihm und dem Einspielen entstanden sind, enthalten Einträge, die es nicht mehr gibt. Gib ihnen einen anderen Tag, dann zählen sie beim Vergleich nicht mehr mit.
 - **Im Repository liegen Stände einer anderen Installation,** etwa weil du Haben neu aufgesetzt hast oder zwei Instanzen dasselbe Repository mit demselben `BACKUP_HOST` nutzen. Gib den fremden Ständen einen anderen Tag. Laufen beide Instanzen weiter, braucht jede einen eigenen `BACKUP_HOST`.
-- **Nichts davon trifft zu.** Dann wurden Einträge geändert oder gelöscht, und die älteren Stände sind der Nachweis. Stoppe zuerst das tägliche Backup (`docker compose stop backup`, mit den Quadlets `systemctl --user stop haben-backup.timer`, in Kubernetes `backup.enabled: false`), sonst löscht das Aufräumen nach und nach die Stände der letzten zwei Wochen. Kopiere dann das ganze Repository an einen anderen Ort, erst danach darf das Backup weiterlaufen. Geh weiter vor wie unter [Wenn die Prüfung etwas findet](buchhaltung.md#wenn-die-prüfung-etwas-findet).
+- **Nichts davon trifft zu.** Dann wurden Einträge geändert oder gelöscht, und die älteren Stände sind der Nachweis. [Sichere zuerst das Repository](#repository-als-nachweis-sichern), sonst löscht das tägliche Aufräumen nach und nach die Stände der letzten zwei Wochen. Geh dann weiter vor wie unter [Wenn die Prüfung etwas findet](buchhaltung.md#wenn-die-prüfung-etwas-findet).
 
 „Ohne Prüfwert, obwohl ältere Stände einen haben“ heißt: In den genannten Ständen fehlt die Datei `pruefwert.txt`. Das passiert, wenn du zwischendurch ein älteres Backup-Image benutzt hast oder die Hash-Kette beim Backup nicht lesbar war. Dann steht es im Log des Backup-Containers. Gib auch diesen Ständen einen anderen Tag. Ist der neueste dabei, mach zuerst ein neues Backup. Findest du keinen solchen Grund, behandle die Meldung wie eine Abweichung. Dasselbe gilt für „Dem Dump fehlt die Prüfung der Hash-Kette“.
 
@@ -298,6 +298,36 @@ docker compose exec backup restore-check.sh
 ```
 
 Mit den Quadlets nimmst du `podman run` wie unten unter Wiederherstellen und schreibst den Befehl ab `restic` statt `restore.sh latest`, in [Kubernetes](kubernetes.md) `kubectl -n haben exec deploy/haben -c backup -- restic …`. Notiere, wann und warum du eingespielt hast. Das tägliche Aufräumen lässt Stände mit anderem Tag liegen. Sie haben jetzt neue Kennungen, `restic snapshots --tag haben-verworfen` zeigt sie. Brauchst du die Stände nicht mehr, löschst du sie mit `restic forget --prune <kennung>`.
+
+#### Repository als Nachweis sichern
+
+Halte das tägliche Backup an, kopiere das ganze Repository und lass das Backup erst danach weiterlaufen. Die Kopie ist verschlüsselt wie das Original, bewahre das `RESTIC_PASSWORD` von heute dazu auf.
+
+Mit Compose:
+
+```sh
+docker compose stop backup
+docker compose cp backup:/backups haben-repository
+docker compose start backup
+```
+
+Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an:
+
+```sh
+systemctl --user disable --now haben-backup.timer
+podman volume export haben-backups --output haben-repository.tar
+systemctl --user enable --now haben-backup.timer
+```
+
+In Kubernetes läuft das Backup im Pod der App. `restore.enabled` stoppt beide und hängt das Repository in einem eigenen Pod ein:
+
+```sh
+helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml --set restore.enabled=true
+kubectl -n haben exec deploy/haben-restore -- tar -C /backups -cf - . > haben-repository.tar
+helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml
+```
+
+Diese Befehle kopieren das Repository aus dem Volume unter `/backups`. Liegt das Repository auf einem [zweiten System](#repository-auf-einem-zweiten-system), hältst du das Backup genauso an und kopierst dort das ganze Verzeichnis oder den Bucket.
 
 ### Wiederherstellen
 
@@ -358,6 +388,7 @@ Die App auf dem alten System bleibt gestoppt, sonst arbeiten zwei Instanzen nebe
 2. Geht nach dem Update etwas schief: die vorherige Version fest eintragen, in `compose.override.yml` beim Dienst `app` und, mit [Secrets als Dateien](installation-konfiguration.md#secrets-als-dateien), auch beim Dienst `migrate` etwa `image: tristanteu/haben:x.y.z` (der [Compose-Generator](compose-generator.md) setzt den Tag für alle Dienste, die er erzeugt), im Quadlet `Image=docker.io/tristanteu/haben:x.y.z`. Bei einer Instanz aus dem [Werkzeug](installation-instanzen.md#mit-dem-werkzeug) stehen die Zeilen `image:` für `app`, `db`, `backup` und `restore` dort, sobald `neu` oder `update` sie eingetragen hat; du änderst bei allen vier die Version. `update --version` nimmt keine ältere Version, weil die Datenbank dann schon migriert ist.
 3. Den Stand von vor dem Update einspielen, wie oben unter [Wiederherstellen](#wiederherstellen). Die Snapshot-ID zeigt `restore.sh` ohne Argument; `latest` passt nur, wenn seit dem Update kein Backup mehr lief.
 4. Die App starten (`docker compose up -d` bzw. `systemctl --user daemon-reload && systemctl --user start haben-app`).
+5. Backups, die seit dem Update entstanden sind, passen nicht mehr zur eingespielten Datenbank. Gib ihnen einen anderen Tag, siehe [Wenn der Vergleich abweicht](#wenn-der-vergleich-abweicht). Hast du auch das Backup-Image auf eine ältere Version gesetzt, fehlt seinen Ständen womöglich der Prüfwert. Nach dem nächsten Update meldet der Test-Restore sie dann als „Ohne Prüfwert“, und auch sie bekommen einen anderen Tag.
 
 Nur das alte Image ohne das alte Backup reicht nicht: Die alte Version startet dann mit einer Datenbank, die schon migriert ist.
 

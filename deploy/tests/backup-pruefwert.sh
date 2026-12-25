@@ -45,3 +45,13 @@ backup restic tag --set haben-verworfen "$kennung"
 backup restore-check.sh
 erwartet "und 1 älteren Stand seit 29.02.2020 (1 ohne Prüfwert)"
 test "$(backup restic snapshots --json --tag haben-verworfen | jq length)" = 1
+
+# Repository als Nachweis sichern, Befehle aus der Anleitung: Die Kopie enthält jeden Stand
+kopie="$(mktemp -d)"
+staende="$(backup sh -c 'ls /backups/snapshots')"
+docker compose stop backup
+docker compose cp backup:/backups "$kopie/haben-repository"
+docker compose start backup
+test -s "$kopie/haben-repository/config"
+test "$(ls "$kopie/haben-repository/snapshots")" = "$staende"
+rm -rf "$kopie"
