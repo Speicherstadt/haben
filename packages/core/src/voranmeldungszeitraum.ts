@@ -252,14 +252,21 @@ function byAmount(tax: Cents, what: string, year: number, ohneBefreiung: OhneBef
 /**
  * Hinweis, wenn die Buchungen im Vorjahr erst nach dem Beginn der Tätigkeit anfangen, etwa beim Umzug zu Haben im Lauf des
  * Jahres: Dann ist die Steuer des Vorjahres unvollständig (#3892). Steuer davor zählt mit, bevor hochgerechnet wird; wäre
- * Befreiung möglich, nennt er die Grenzen, ab denen sie entfällt.
+ * Befreiung möglich, nennt er die Grenzen, ab denen sie entfällt; im Jahr des Wechsels vom Kleinunternehmer (#4093) bleibt davon
+ * die für monatlich.
  */
-function unvollstaendigHinweis({ year, firstActivity, firstEntry }: FrequencyBasis, hochgerechnet: boolean, frequency: VatFrequency): string | null {
+function unvollstaendigHinweis(
+  { year, firstActivity, firstEntry }: FrequencyBasis,
+  hochgerechnet: boolean,
+  frequency: VatFrequency,
+  ohneBefreiung: OhneBefreiung | null,
+): string | null {
   const januar = `${year - 1}-01`;
   const beginn = firstActivity !== null && firstActivity > januar ? firstActivity : januar;
   if (!firstEntry || firstEntry <= beginn) return null;
   const { monthlyAbove, exemptUpTo } = limitsFor(year);
-  const grenzen = frequency === "keine" ? `; über ${euro(exemptUpTo)} im Jahr gilt vierteljährlich, über ${euro(monthlyAbove)} monatlich` : "";
+  const nurMonatlich = ohneBefreiung === "wechsel" && frequency === "vierteljaehrlich" ? `; über ${euro(monthlyAbove)} im Jahr gilt monatlich` : "";
+  const grenzen = frequency === "keine" ? `; über ${euro(exemptUpTo)} im Jahr gilt vierteljährlich, über ${euro(monthlyAbove)} monatlich` : nurMonatlich;
   const hinzu = hochgerechnet ? "vor der Hochrechnung auf das Jahr hinzu" : "hinzu";
   return `Unvollständig: In Haben stehen Buchungen erst ab ${periodLabel(parsePeriodKey(firstEntry)!)}. Fiel davor Steuer an, rechne sie ${hinzu}${grenzen}.`;
 }
@@ -305,5 +312,5 @@ export function suggestFrequency(basis: FrequencyBasis): FrequencySuggestion | n
       ? byAmount(Math.trunc((previousYearTax * 12) / months), `Steuer ${year - 1} auf ein Jahr hochgerechnet (${months} Monate):`, year, ohneBefreiung)
       : byAmount(previousYearTax, `Steuer ${year - 1}:`, year, ohneBefreiung);
   const reason = nachSatz4 ? `${vorschlag.reason} ${KLEINUNTERNEHMER_OHNE_SATZ_4}` : vorschlag.reason;
-  return { ...vorschlag, reason, unvollstaendig: unvollstaendigHinweis(basis, months < 12, vorschlag.frequency) };
+  return { ...vorschlag, reason, unvollstaendig: unvollstaendigHinweis(basis, months < 12, vorschlag.frequency, ohneBefreiung) };
 }

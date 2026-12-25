@@ -2,6 +2,7 @@ import {
   computeUstva,
   filingPeriodOfMonth,
   frequencyAt,
+  kleinunternehmerAm,
   monthOfDate,
   monthsOfPeriod,
   openFilingPeriods,
@@ -9,6 +10,7 @@ import {
   periodLabel,
   periodMatchesFrequency,
   suggestFrequency,
+  wechseltZurRegelbesteuerung,
   type Cents,
   type FrequencySuggestion,
   type VatFrequency,
@@ -19,7 +21,7 @@ import {
 import { and, eq, gte } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { beginnDerBuecher } from "../buchhaltung/index.ts";
-import { type Company, kleinunternehmerHistory, lastDayOfMonth, loadCompany, loadFrequencies } from "../stammdaten/index.ts";
+import { type Company, kleinunternehmerHistory, kleinunternehmerStand, lastDayOfMonth, loadCompany, loadFrequencies } from "../stammdaten/index.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { computeVatFigures } from "./vat-figures.ts";
 import { VatError } from "./vat.ts";
@@ -161,10 +163,9 @@ export async function frequencyOverview(year: number, foundedOn: string | null, 
   const hasPreviousYear = firstEntry !== null && kalenderjahr(firstEntry) < year;
   const firstActivity = foundedOn?.slice(0, 7) ?? (beginn.eroeffnung ? null : firstEntry);
   const previousYearTax = hasPreviousYear ? await yearTax(year - 1) : null;
-  const kleinunternehmerAm = await kleinunternehmerHistory();
-  const kleinunternehmer = kleinunternehmerAm(lastDayOfMonth(year, 12));
-  // Auch bei einem Wechsel mitten im Jahr galt am Ende des Vorjahres noch § 19 UStG (#4093)
-  const wechselVomKleinunternehmer = !kleinunternehmer && kleinunternehmerAm(lastDayOfMonth(year - 1, 12));
+  const stand = await kleinunternehmerStand();
+  const kleinunternehmer = kleinunternehmerAm(stand, lastDayOfMonth(year, 12));
+  const wechselVomKleinunternehmer = wechseltZurRegelbesteuerung(stand, year);
   return {
     year,
     own: all.filter((s) => s.year === year),

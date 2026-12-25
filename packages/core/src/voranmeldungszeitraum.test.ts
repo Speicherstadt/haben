@@ -240,6 +240,11 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
       expect(suggestFrequency({ ...wechsel, year: 2026, previousYearTax: -900_001 })?.reason).toContain("§ 18 Abs. 2a UStG");
       expect(suggestFrequency({ ...wechsel, year: 2026, previousYearTax: -900_000 })?.reason).not.toContain("§ 18 Abs. 2a UStG");
     });
+    it("unvollständige Bücher: Die Grenze, ab der monatlich gilt, steht im Hinweis; die für die Befreiung zählt nicht", () => {
+      const basis = { ...wechsel, year: 2026, firstEntry: "2025-07" };
+      expect(suggestFrequency(basis)?.unvollstaendig).toContain("rechne sie hinzu; über 9.000 € im Jahr gilt monatlich.");
+      expect(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false })?.unvollstaendig).toContain("über 2.000 € im Jahr gilt vierteljährlich");
+    });
     it("bis 2024 stand der Fall nicht im Erlass: Befreiung wie bisher möglich", () => {
       expect(suggestFrequency({ ...wechsel, year: 2024 })?.frequency).toBe("keine");
     });
