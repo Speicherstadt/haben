@@ -207,10 +207,10 @@ Ja, mit einem [eigenen Zugang](https://haben.app/steuerberatung.html), der nur l
 <details>
 <summary><b>Können mehrere Personen Haben nutzen?</b></summary>
 
-Haben ist für dich und deine eigene Firma gedacht: Im Standardmodus gibt es genau einen Inhaber mit allen Rechten. Dazu kannst du deine
-Steuerberatung per Einladungslink mit einem [Zugang, der nur lesen kann](https://haben.app/steuerberatung.html), dazuholen.
-Mit [Single Sign-on](https://haben.app/installation-sso.html) sind auch mehrere Inhaber
-möglich; die Rolle kommt dann bei jeder Anmeldung aus der Gruppe im Anmeldedienst.
+Ja. Haben ist für dich und deine eigene Firma gedacht; führt ihr sie zu zweit, bekommt jeder per Einladungslink einen eigenen Zugang
+als [Inhaber mit allen Rechten](https://haben.app/steuerberatung.html#weitere-inhaber). Deine Steuerberatung holst du genauso mit einem
+[Zugang, der nur lesen kann](https://haben.app/steuerberatung.html), dazu.
+Mit [Single Sign-on](https://haben.app/installation-sso.html) kommt die Rolle bei jeder Anmeldung aus der Gruppe im Anmeldedienst.
 </details>
 
 <details>

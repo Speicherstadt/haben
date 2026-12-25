@@ -9,7 +9,7 @@ description: >-
 
 Rechnungen, Buchungen und Bankumsätze aus dem Testen lassen sich nicht löschen (GoBD). Für den Echtbetrieb beginnst du deshalb mit einer frischen Datenbank und nimmst die Einrichtung als Datei mit: Unter **Einstellungen › Export** lädt **Datei herunterladen** in der Karte **Einstellungen exportieren** ein ZIP herunter: die Einstellungen in `einstellungen.json`, Logo, Briefpapier, eigene Schriften und Standardanhänge als Dateien daneben. Es enthält:
 
-- Firmendaten mit Mahnwesen, Privatanteilen und DATEV-Nummern, persönliche Angaben, ausgeblendete Bereiche, den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) sowie den [Mindestbestand](liquiditaet.md), den Schalter für Löhne und den Schalter für das Zahlungsverhalten der Liquiditätsvorschau
+- Firmendaten mit Mahnwesen, Privatanteilen und DATEV-Nummern, persönliche Angaben, ausgeblendete Bereiche, den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) sowie den [Mindestbestand](liquiditaet.md), den Prozentsatz der [Steuer-Rücklage](liquiditaet.md#steuer-rücklage), den Schalter für Löhne und den Schalter für das Zahlungsverhalten der Liquiditätsvorschau
 - Beleggestaltung mit Logo, Briefpapier, eigenen Layouts und [eigenen Schriften](belegvorlagen.md#eigene-schriften), je [Markenprofil](beleggestaltung.md#markenprofile) auch mit Absender, E-Mail-Vorlagen und Belegtexten
 - Nummernformate, Vorlagen für den Zahlungsplan, Standardanhänge für Angebote, Format und nächste Kundennummer
 - Bei einem eigenen gespeicherten E-Mail-Zugang auch Absender, Antwortadresse, Vorlagen und [Erinnerungen an Fristen](fristen.md#erinnerungen-per-e-mail). Gibt nur die Instanz den Zugang vor, fehlen diese Einstellungen im ZIP, die der Markenprofile sind trotzdem dabei.

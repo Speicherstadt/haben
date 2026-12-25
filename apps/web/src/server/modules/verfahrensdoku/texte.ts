@@ -206,12 +206,12 @@ const tokenRechte = (t: InstanzStand["tokens"][number]) =>
 export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
   return abschnitt("5. Betriebsdokumentation: Zugänge und Rechte", {
     absaetze: [
-      "Haben hat genau einen Inhaber mit allen Rechten; nur er schreibt und ändert Einstellungen. Die Steuerberatung liest Auswertungen, Journal, Konten, Belege, Rechnungen und Exporte, ändern kann sie nichts. Der Server prüft das bei jeder Anfrage; jede Änderung steht mit dem Konto als Akteur im Änderungsprotokoll (GoBD Rz. 100).",
+      "Inhaber haben alle Rechte; nur sie buchen, schreiben Rechnungen fest und ändern Einstellungen. Zugänge für Angebote und Rechnungen schreiben und versenden Angebote und legen Rechnungsentwürfe an. Die Steuerberatung liest Auswertungen, Journal, Konten, Belege, Rechnungen und Exporte, ändern kann sie nichts. Der Server prüft das bei jeder Anfrage; jede Änderung steht mit dem Konto als Akteur im Änderungsprotokoll (GoBD Rz. 100).",
       s.sso
         ? "Die Anmeldung läuft über Single Sign-on (OIDC). Die Rolle ergibt sich aus der Gruppe beim Anbieter, wird bei der Anmeldung bestätigt und gilt nur für eine begrenzte Frist; die Liste nennt die Konten, die sich bisher angemeldet haben."
-        : "Konten der Steuerberatung entstehen nur über eine Einladung des Inhabers und lassen sich sperren und entfernen.",
+        : "Weitere Konten, auch für weitere Inhaber, entstehen nur über die Einladung eines Inhabers und lassen sich sperren und entfernen; ein aktiver Inhaber bleibt immer. Wer eingeladen, gesperrt oder entfernt hat, steht im Änderungsprotokoll.",
       s.company?.mcpEnabled
-        ? "Programme und KI-Assistenten greifen mit API-Tokens zu, die der Inhaber anlegt und widerruft; jedes Token hat nur die genannten Rechte und läuft ab. Im Änderungsprotokoll steht das Token als Akteur."
+        ? "Programme und KI-Assistenten greifen mit API-Tokens zu, die ein Inhaber anlegt und widerruft; jedes Token hat nur die genannten Rechte und läuft ab. Im Änderungsprotokoll steht das Token als Akteur."
         : "Der Zugang für Programme über API-Tokens (MCP, REST-API) ist ausgeschaltet.",
       ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("haben:entwuerfe"))
         ? [
@@ -220,7 +220,7 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
         : []),
       ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:festschreiben"))
         ? [
-            "Festschreiben über die API: Ein Token mit rechnungen:festschreiben schreibt Entwürfe seiner einen Quelle ohne Klick fest, auf demselben Weg wie von Hand (Nummer, PDF, E-Rechnung, Buchung) und mit denselben Prüfungen; Abschlags- und Schlussrechnung, Storno und Korrektur bleiben in Haben. Unbezahlte Entwürfe nur, wenn der Inhaber das beim Anlegen des Tokens erlaubt hat. Quelle und Freigabe lassen sich danach nicht ändern; die Freigabe steht mit Konto und Zeitpunkt im Änderungsprotokoll („unbezahlt-freigegeben“), ihr Ende mit dem Widerruf des Tokens.",
+            "Festschreiben über die API: Ein Token mit rechnungen:festschreiben schreibt Entwürfe seiner einen Quelle ohne Klick fest, auf demselben Weg wie von Hand (Nummer, PDF, E-Rechnung, Buchung) und mit denselben Prüfungen; Abschlags- und Schlussrechnung, Storno und Korrektur bleiben in Haben. Unbezahlte Entwürfe nur, wenn ein Inhaber das beim Anlegen des Tokens erlaubt hat. Quelle und Freigabe lassen sich danach nicht ändern; die Freigabe steht mit Konto und Zeitpunkt im Änderungsprotokoll („unbezahlt-freigegeben“), ihr Ende mit dem Widerruf des Tokens.",
           ]
         : []),
       ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("lieferscheine:festschreiben"))

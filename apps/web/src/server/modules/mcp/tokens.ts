@@ -2,6 +2,7 @@ import { currentTokenOwners, requireTokenOwner, takeoverProblem, tokenEvent } fr
 import { bearerToken, createApiToken, hashApiToken } from "@speicherstadt/auth-security/api-token";
 import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { zugangName } from "../../zugang-name.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -270,7 +271,7 @@ export async function listMcpTokens(now = new Date(), actor?: string) {
       revokedAt: schema.mcpTokens.revokedAt,
       createdBy: schema.mcpTokens.createdBy,
       responsibleId: schema.mcpTokens.responsibleId,
-      responsibleName: schema.user.name,
+      responsibleName: zugangName(schema.mcpTokens.responsibleId),
       disabledAt: schema.mcpTokens.disabledAt,
       disabledReason: schema.mcpTokens.disabledReason,
       /** Verbindung per OAuth (Connector in claude.ai) statt selbst angelegtem Token */
