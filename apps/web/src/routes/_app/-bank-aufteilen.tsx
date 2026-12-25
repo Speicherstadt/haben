@@ -10,7 +10,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { type Data, type Detail, itemTarget } from "./-bank-daten.ts";
 import { SplitTargetField, TeilNotiz, ZielFelder, signed } from "./-bank-aufteilen-felder.tsx";
 import { ReassignmentField, reassignmentError, reassignmentId } from "./-bank-wiederzuordnung.tsx";
-import { sichtbareKostenwahl, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
+import { darlehenVorgabe, sichtbareKostenwahl, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
 import { AddButton } from "../../components/AddButton.tsx";
 import type { Zuordnung } from "./-bank-zuordnung-zustand.ts";
 
@@ -142,8 +142,9 @@ function toPart(row: SplitRow, amount: number, vorgabe: BankKostenwahl): SplitPa
   if (id) return itemTarget(type, id, amount);
   const angabe = steuerangabe(row.steuer);
   if (row.target === "steuer" && angabe) return { kind: "steuer", amount, steuer: angabe };
-  if (row.target === "darlehen") return { kind: "darlehen", amount, darlehen: row.darlehen };
-  const kostenwahl = direktMitKostenstelle(row.target) ? sichtbareKostenwahl(row.kostenwahl ?? {}, vorgabe) : undefined;
+  const mitKostenstelle = direktMitKostenstelle(row.target) || row.target === "darlehen";
+  const kostenwahl = mitKostenstelle ? sichtbareKostenwahl(row.kostenwahl ?? {}, vorgabe) : undefined;
+  if (row.target === "darlehen") return { kind: "darlehen", amount, darlehen: row.darlehen, ...kostenwahl };
   if (row.target === "kategorie") return { kind: "kategorie", amount, kategorie: row.kategorie, ...kostenwahl };
   return { kind: row.target as DirectBooking, amount, ...kostenwahl };
 }
@@ -219,6 +220,8 @@ function SplitForm({
   const zweiteZeile = directKinds.some((k) => k.value === "gebuehren") ? "gebuehren" : "";
   const [rows, setRows] = useState<SplitRow[]>(() => startZeilen(tx, initial, zweiteZeile, start, gegenposten ?? []));
 
+  const vorgabeZu = (row: SplitRow) =>
+    row.target === "darlehen" ? darlehenVorgabe(kostenstellen, darlehenOptionen.loans, row.darlehen.loanId) : kostenVorgabe;
   const parsed = rows.map((r) => parseEuro(r.amount));
   const sum = parsed.reduce<number>((s, p) => s + (p ?? 0), 0);
   const rest = tx.open - sum;
@@ -241,7 +244,7 @@ function SplitForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!check()) return;
-        onSubmit(rows.map((row, i) => teilFuerBuchung(row, parsed[i]!, reassignmentDetail, kostenVorgabe)));
+        onSubmit(rows.map((row, i) => teilFuerBuchung(row, parsed[i]!, reassignmentDetail, vorgabeZu(row))));
       }}
     >
       <div className="section-label">Aufteilen</div>

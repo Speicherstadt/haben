@@ -10,6 +10,8 @@ import { formatDate } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { darlehenFehler } from "./-darlehen-pruefung.ts";
+import { BankKostenstellenWahl, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
+import { KostenstellenDialog, kostenstellenText } from "./-darlehen-kostenstellen.tsx";
 import { createLoanFn, getLoans } from "../../server/functions/darlehen.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { Field } from "../../components/Field.tsx";
@@ -37,14 +39,16 @@ function DarlehenPage() {
         Aufgenommene Darlehen mit Restschuld.
       </p>
       <div className="stack" style={{ gap: 16 }}>
-        <Liste loans={data.loans} />
+        <Liste loans={data.loans} kostenstellen={data.kostenstellen} />
         <NeuesDarlehen data={data} />
       </div>
     </>
   );
 }
 
-function Liste({ loans }: { loans: Data["loans"] }) {
+function Liste({ loans, kostenstellen }: { loans: Data["loans"]; kostenstellen: Data["kostenstellen"] }) {
+  const [aendern, setAendern] = useState<Data["loans"][number] | null>(null);
+  const mitKostenstellen = kostenstellen.length > 0;
   return (
     <section className="card" aria-labelledby="darlehen-heading">
       <h2 id="darlehen-heading" style={{ margin: 0, fontSize: 16 }}>
@@ -71,6 +75,12 @@ function Liste({ loans }: { loans: Data["loans"] }) {
               <th scope="col" className="num">
                 Bestand
               </th>
+              {mitKostenstellen && <th scope="col">Kostenstellen</th>}
+              {mitKostenstellen && (
+                <th scope="col">
+                  <span className="visually-hidden">Aktionen</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -87,11 +97,20 @@ function Liste({ loans }: { loans: Data["loans"] }) {
                   {l.openingDate ? ` am ${formatDate(l.openingDate)}` : ""}
                 </td>
                 <td className="num">{formatEuro(l.balance)}</td>
+                {mitKostenstellen && <td>{kostenstellenText(kostenstellen, l)}</td>}
+                {mitKostenstellen && (
+                  <td>
+                    <button type="button" className="btn btn-sm" aria-label={`Ändern: Kostenstellen von ${l.name}`} onClick={() => setAendern(l)}>
+                      Ändern
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </ScrollTable>
       )}
+      {aendern && <KostenstellenDialog loan={aendern} kostenstellen={kostenstellen} onClose={() => setAendern(null)} />}
     </section>
   );
 }
@@ -103,6 +122,7 @@ function NeuesDarlehen({ data }: { data: Data }) {
   const [name, setName] = useState("");
   const [restschuld, setRestschuld] = useState("");
   const [stichtag, setStichtag] = useState("");
+  const [kosten, setKosten] = useState<BankKostenwahl>({});
   const pruefung = useSubmitCheck(darlehenFehler({ name, restschuld, stichtag }));
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -120,12 +140,15 @@ function NeuesDarlehen({ data }: { data: Data }) {
           purpose: values.get("purpose") as DarlehenZweck,
           openingBalance,
           openingDate: openingBalance > 0 ? stichtag : null,
+          defaultKost1Id: kosten.kost1Id ?? null,
+          defaultKost2Id: kosten.kost2Id ?? null,
         },
       });
       form.reset();
       setName("");
       setRestschuld("");
       setStichtag("");
+      setKosten({});
       await router.invalidate();
     }, "Darlehen angelegt.");
   }
@@ -192,9 +215,11 @@ function NeuesDarlehen({ data }: { data: Data }) {
             {(control) => <DatumFeld {...control} disabled={restschuld.trim() === ""} value={stichtag} onChange={setStichtag} />}
           </Field>
         </div>
+        <BankKostenstellenWahl kostenstellen={data.kostenstellen} wert={kosten} onChange={setKosten} label=" (Vorgabe)" />
         <p className="small muted" style={{ margin: 0 }}>
           Geber und Restlaufzeit bestimmen das Konto (Verbindlichkeiten gegenüber Kreditinstituten bzw. Darlehen), die Verwendung das Zinskonto und die Zeile
-          der Anlage EÜR. Ohne Angabe der Restlaufzeit bestätigt eine GmbH sie im Jahresabschluss. Nach der ersten Zuordnung sind die Angaben fest.
+          der Anlage EÜR. Ohne Angabe der Restlaufzeit bestätigt eine GmbH sie im Jahresabschluss. Nach der ersten Zuordnung sind diese Angaben fest.
+          {data.kostenstellen.length > 0 && " Die Kostenstellen bleiben änderbar."}
         </p>
         <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={action.busy}>

@@ -317,8 +317,9 @@ function Auswahl({ z }: { z: Zuordnung }) {
           onChange={wahl.setKategorie}
         />
       )}
-      {mode === "direct" && direktMitKostenstelle(directKind) && (
-        <BankKostenstellenWahl kostenstellen={optionen.kostenstellen} vorgabe={optionen.kostenVorgabe} wert={wahl.kostenwahl} onChange={wahl.setKostenwahl} />
+      {mode === "direct" && (direktMitKostenstelle(directKind) || (directKind === "darlehen" && wahl.darlehen.loanId)) && (
+        // Je Darlehen neu, damit die Felder dessen Vorgabe zeigen
+        <BankKostenstellenWahl key={directKind === "darlehen" ? wahl.darlehen.loanId : "konto"} kostenstellen={optionen.kostenstellen} {...wahl.kosten} />
       )}
       {mode === "direct" && (
         <Field label="Notiz (optional)">

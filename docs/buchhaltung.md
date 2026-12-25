@@ -393,7 +393,8 @@ Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOS
 
 Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
 
-- Darlehenszinsen und -gebühren, Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
+- Darlehenszinsen und -gebühren ohne KOST1 mit Sphäre ([Darlehen](bank-steuern-darlehen.md#darlehen));
+- Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
 - Skonto, Forderungsausfall und andere Ausbuchungen;
 - Abschreibung und Abgang einer Anlage ohne KOST1;
 - Löhne und manuelle Buchungen ohne KOST1;

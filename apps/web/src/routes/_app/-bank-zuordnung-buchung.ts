@@ -19,9 +19,9 @@ export function zuordnung(
   const base = { transactionId: tx.id, offen: tx.open, amount, reassignsId, partnerNumber };
   if (mode === "direct") {
     const direkt = { ...base, note: wahl.note.trim() || undefined };
-    const kostenstellen = direktMitKostenstelle(directKind) ? wahl.kostenZumBuchen : undefined;
+    const kostenstellen = direktMitKostenstelle(directKind) || directKind === "darlehen" ? wahl.kostenZumBuchen : undefined;
     if (directKind === "darlehen") {
-      return darlehen.loanId ? () => allocateFn({ data: { ...direkt, kind: "darlehen", darlehen } }) : undefined;
+      return darlehen.loanId ? () => allocateFn({ data: { ...direkt, kind: "darlehen", darlehen, ...kostenstellen } }) : undefined;
     }
     if (directKind === "ueberzahlung") {
       if (amount > 0) return () => allocateFn({ data: { ...direkt, kind: "ueberzahlung" } });

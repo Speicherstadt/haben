@@ -20,6 +20,18 @@ export function aktiveKontovorgabe(
   return { kost1Id: aktiv(konto?.defaultKost1Id), kost2Id: aktiv(konto?.defaultKost2Id) };
 }
 
+/** Beim Darlehen gilt die Vorgabe des gewählten Darlehens statt der des Kontos (#3672) */
+export function darlehenVorgabe(
+  kostenstellen: readonly KostenstellenWahlwert[],
+  loans: readonly { value: string; defaultKost1Id: string | null; defaultKost2Id: string | null }[],
+  loanId: string,
+): BankKostenwahl {
+  return aktiveKontovorgabe(
+    kostenstellen,
+    loans.find((loan) => loan.value === loanId),
+  );
+}
+
 /** Die früher immer gewählte KOST1 (#3325); hat sie gewechselt oder ist sie archiviert, bleibt es bei der Vorgabe des Kontos */
 export function gelernteKostenwahl(ids: readonly string[] | undefined, kostenstellen: readonly KostenstellenWahlwert[]): BankKostenwahl {
   const kost1Id = ids?.length === 1 ? kostenstellen.find((k) => k.id === ids[0] && !k.archivedAt)?.id : undefined;
