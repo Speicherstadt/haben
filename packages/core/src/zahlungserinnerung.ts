@@ -1,7 +1,10 @@
 import { belegartWorte, type InvoiceDocumentType } from "./belegart.ts";
 import { addDays } from "./holidays.ts";
 import type { InvoicePaymentMethod } from "./invoice.ts";
+import type { MatchTransaction, OpenItem } from "./matching.ts";
+import { words } from "./matching-text.ts";
 import { datumDeutsch } from "./period.ts";
+import { compactIban } from "./sepa-text.ts";
 
 /*
  * Vorbereitete Zahlungserinnerungen (#4064): wann eine Rechnung dran ist und was dagegen spricht. Eine falsche Erinnerung lässt
@@ -31,6 +34,19 @@ export interface ErinnerungFakten {
   umsaetzeBis: string | null;
   /** Im Bankabgleich wartet ein Eingang, der zur Rechnung passen kann */
   eingangWartet: boolean;
+}
+
+/**
+ * Kommt der Eingang vom Kunden, nach seiner IBAN oder einem Wort seines Namens? Betrag und Verwendungszweck zählen hier nicht:
+ * Zwei Rechnungen in einer Summe oder ein Teilbetrag ohne Nummer sind für den Bankabgleich kein Vorschlag, aber bezahlt.
+ */
+export function vomKundenGezahlt(
+  eingang: Pick<MatchTransaction, "counterpartyName" | "counterpartyIban">,
+  kunde: Pick<OpenItem, "partyName" | "partyIbans">,
+): boolean {
+  if (eingang.counterpartyIban && kunde.partyIbans.map(compactIban).includes(compactIban(eingang.counterpartyIban))) return true;
+  const name = words(kunde.partyName);
+  return [...words(eingang.counterpartyName)].some((wort) => name.has(wort));
 }
 
 /** Warum die Zahlungserinnerung nicht hinausgeht; null, wenn nichts dagegen spricht */

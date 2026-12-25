@@ -81,6 +81,15 @@ async function versandStand(dunningIds: readonly string[]): Promise<Map<string, 
 }
 
 const BETRAG_GEAENDERT = "Der offene Betrag ist nicht mehr der in der Erinnerung. Mahne die Rechnung von Hand.";
+const FRIST_UM = "Die Erinnerung ging nie hinaus, und ihre Frist ist um. Mahne die Rechnung von Hand.";
+const UNTERBROCHEN = "Der Versand wurde unterbrochen. Sieh im Postfach unter „Gesendet“ nach, bevor du erneut sendest.";
+
+/** Warum eine schon freigegebene Erinnerung nicht mehr hinausgeht; am letzten Tag ihrer Frist käme sie zu spät */
+const ueberholt = ({ lastDunning, open }: { lastDunning: Dunning | null; open: Cents }, today: string): string | null => {
+  if (!lastDunning) return null;
+  if (lastDunning.open !== open) return BETRAG_GEAENDERT;
+  return lastDunning.dueDate <= today ? FRIST_UM : null;
+};
 
 /** Alle Rechnungen, für die eine Erinnerung ansteht, mit dem, was dagegen spricht; `ids` schränkt auf einzelne ein */
 async function staende(today: string, bank: MahnBankstand, ids?: readonly string[]): Promise<Stand[]> {
@@ -93,8 +102,8 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
   const versand = await versandStand(dran.flatMap((r) => (r.lastDunning?.prepared ? [r.lastDunning.id] : [])));
   const offen = dran.filter(({ nextLevel, lastDunning }) => {
     if (nextLevel === 1) return true;
-    // Eine freigegebene, die nie hinausging, steht noch an, bis ihre Frist abläuft; dann ist die nächste Stufe dran
-    return lastDunning?.prepared === true && lastDunning.dueDate >= today && versand.get(lastDunning.id) !== null;
+    // Eine freigegebene, die nie hinausging, bleibt sichtbar, bis die nächste Stufe erstellt ist
+    return lastDunning?.prepared === true && versand.get(lastDunning.id) !== null;
   });
   const kontostand = await bank.umsaetzeBis(offen.map((r) => mitSchalter.get(r.id)!.iban).filter(Boolean));
   const geprueft = offen.map((r) => {
@@ -106,8 +115,7 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
       gesperrtBis: r.hold?.until ?? null,
       umsaetzeBis: kontostand.get(iban) ?? null,
     };
-    const veraltet = r.lastDunning && r.lastDunning.open !== r.open ? BETRAG_GEAENDERT : null;
-    return { rechnung: r, fakten: alle, hindernis: veraltet ?? erinnerungHindernis({ ...alle, eingangWartet: false }, today) };
+    return { rechnung: r, fakten: alle, hindernis: ueberholt(r, today) ?? erinnerungHindernis({ ...alle, eingangWartet: false }, today) };
   });
   // Der Bankabgleich ist die teuerste Prüfung: nur noch für das, was sonst hinausginge
   const wartend = await bank.wartendeEingaenge(
@@ -122,7 +130,7 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
     empfaenger: fakten.empfaenger ?? "",
     hindernis: hindernis ?? erinnerungHindernis({ ...fakten, eingangWartet: wartend.has(r.id) }, today),
     dunning: r.lastDunning,
-    fehler: r.lastDunning ? versand.get(r.lastDunning.id) || "Der Versand wurde unterbrochen." : null,
+    fehler: r.lastDunning ? versand.get(r.lastDunning.id) || UNTERBROCHEN : null,
   }));
 }
 

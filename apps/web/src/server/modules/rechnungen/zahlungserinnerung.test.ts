@@ -92,9 +92,9 @@ describe.skipIf(!testDatabaseUrl)("Vorbereitete Zahlungserinnerungen (Postgres, 
   }
 
   /** Abruf oder Datei bis zu diesem Tag, ohne Umsätze */
-  const abgerufenBis = (tag: string) =>
-    sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
-      values (${konto}, 'Abruf', ${crypto.randomUUID()}, 'camt053', '2026-09-01', ${tag}, 0, 1)`;
+  const abgerufenBis = (tag: string, { created_at = new Date().toISOString(), warnings = [] as string[] } = {}) =>
+    sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped, warnings, created_at)
+      values (${konto}, 'Abruf', ${crypto.randomUUID()}, 'camt053', '2026-09-01', ${tag}, 0, 1, ${JSON.stringify(warnings)}::text::jsonb, ${created_at}) returning id`;
 
   async function eingang(amount: number, felder: { purpose?: string; name?: string; tag?: string } = {}) {
     const [imported] = await sql`select id from bank_imports limit 1`;
@@ -252,6 +252,40 @@ describe.skipIf(!testDatabaseUrl)("Vorbereitete Zahlungserinnerungen (Postgres, 
     expect((await liste("2026-10-18")).bereit).toHaveLength(1);
   });
 
+  it("hält bei jedem offenen Eingang des Kunden an, auch wenn Betrag und Rechnungsnummer nicht passen", () =>
+    haeltAn(() => eingang(178_00, { name: "NORDWERK SOFTWARE", purpose: "Wartung September und Oktober" }), /Zahlungseingang/));
+
+  it("ein Eingang eines anderen Kunden über einen anderen Betrag hält nicht an", async () => {
+    await rechnung();
+    await eingang(178_00, { name: "Rheinpixel GmbH", purpose: "Wartung" });
+    expect((await liste()).bereit).toHaveLength(1);
+  });
+
+  it("ein vorgemerkter Umsatz mit Datum nach dem Import macht das Konto nicht aktuell", () =>
+    haeltAn(() => abgerufenBis("2026-10-30", { created_at: "2026-10-14T10:00:00+02:00" }), /nur bis 14\.10\.2026/, "2026-10-18"));
+
+  it("ein gefilterter Export macht das Konto nicht aktuell", () =>
+    haeltAn(
+      () => abgerufenBis("2026-10-18", { warnings: ["Gefilterter Export (Suche „RE“): Haben übernimmt nur diese Umsätze."] }),
+      /nur bis 14\.10\.2026/,
+      "2026-10-18",
+    ));
+
+  it("bei einem Abruf in Teilen zählt, bis wohin er vollständig ist", async () => {
+    const [quelle] = await sql`insert into import_sources (bank_account_id, provider, external_account_id, account_kind)
+      values (${konto}, 'enable_banking', 'k1', 'bank') returning id`;
+    const lieferung = async (teil: number, vollstaendigBis: string | null) => {
+      const [abruf] = await abgerufenBis("2026-10-18");
+      await sql`insert into import_batches (source_id, idempotency_key, fetch_id, part_index, part_last, coverage_from, coverage_to, blocking, fingerprint,
+          bank_import_id, checkpoint, complete)
+        values (${quelle!.id}, ${`teil-${teil}`}, 'abruf', ${teil}, ${vollstaendigBis !== null}, '2026-09-01', '2026-10-18', 0, 'x', ${abruf!.id},
+          ${vollstaendigBis}, ${vollstaendigBis !== null})`;
+    };
+    await haeltAn(() => lieferung(0, null), /nur bis 14\.10\.2026/, "2026-10-18");
+    await lieferung(1, "2026-10-16");
+    expect((await liste("2026-10-18")).bereit).toHaveLength(1);
+  });
+
   it("ein von Hand eingetragener Umsatz macht das Konto nicht aktuell", () =>
     haeltAn(
       () => sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
@@ -360,6 +394,43 @@ describe.skipIf(!testDatabaseUrl)("Vorbereitete Zahlungserinnerungen (Postgres, 
     expect(nichtGesendet).toEqual([]);
     expect(angehalten).toEqual([expect.objectContaining({ id: invoice.id, grund: expect.stringMatching(/offene Betrag/) })]);
     expect(await freigeben(angehalten)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/offene Betrag/), versand: null })]);
+  });
+
+  it("bleibt sichtbar, wenn sie nie hinausging und ihre Frist um ist, und geht dann nicht mehr hinaus", async () => {
+    const invoice = await rechnung();
+    postfachVoll = true;
+    await freigeben();
+    postfachVoll = false;
+    // Zehn Tage Frist ab dem 15.10.: Am letzten Tag wäre sie schon beim Eintreffen um
+    const letzterTag = "2026-10-25";
+    await abgerufenBis(letzterTag);
+    const { nichtGesendet, angehalten } = await liste(letzterTag);
+    expect(nichtGesendet).toEqual([]);
+    expect(angehalten).toEqual([expect.objectContaining({ id: invoice.id, grund: expect.stringMatching(/nie hinaus.*Frist/) })]);
+    expect(await freigeben(angehalten, letzterTag)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/Frist/), versand: null })]);
+    expect(gesendet).toEqual([]);
+  });
+
+  it("hält bereits Bezahltes, Fremdwährung und Abgetretenes an", async () => {
+    await rechnung(10_000, { paymentMethod: "bereits_bezahlt", paidVia: "PayPal", paidOn: "2026-09-01" });
+    const usa = await kontakt("Harbour Design Inc.", { land: "US", plz: "10001", ort: "New York" });
+    await rechnung(20_000, {
+      contactId: usa.id,
+      taxTreatment: "drittland",
+      currency: "USD",
+      exchangeRate: "1,16",
+      exchangeRateDate: "2026-09-01",
+      lines: [{ description: "Review", quantity: 1000, unit: "Psch.", unitPrice: 20_000, taxRate: 0 }],
+    });
+    await rechnung(30_000, {
+      factoring: { name: "Muster Factoring GmbH", iban: "DE02120300000000202051", accountHolder: "Muster Factoring GmbH", notice: "Abgetreten." },
+    });
+    expect((await liste()).angehalten.map((e) => e.grund).sort()).toEqual([
+      "Die Forderung ist abgetreten.",
+      "Die Rechnung ist als bereits bezahlt ausgestellt.",
+      expect.stringMatching(/lautet auf USD/),
+    ]);
+    expect((await liste()).bereit).toEqual([]);
   });
 
   it("ohne E-Mail-Zugang entsteht keine Mahnung", async () => {

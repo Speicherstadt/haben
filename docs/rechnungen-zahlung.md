@@ -165,12 +165,12 @@ Gesendet wird die erste Stufe mit den Texten und der E-Mail-Vorlage der Zahlungs
 
 Haben hält eine Erinnerung an und nennt den Grund, wenn
 
-- im Bankabgleich ein Eingang wartet, der zur Rechnung passen kann,
-- die Umsätze des Kontos auf der Rechnung älter als drei Tage sind oder das Konto nicht im Bankabgleich ist (Umsätze von Hand zählen nicht),
+- im Bankabgleich ein Eingang wartet, der zur Rechnung passen kann, oder irgendeiner vom Kunden, auch über einen anderen Betrag,
+- die Umsätze des Kontos auf der Rechnung nur bis vor mehr als drei Tagen vollständig da sind oder das Konto nicht im Bankabgleich ist. Umsätze von Hand und gefilterte Exporte zählen nicht; nennt eine Datei keinen Zeitraum, zählt ihr letzter Umsatz,
 - Haben die Rechnung nicht per E-Mail gesendet hat,
 - die Rechnung vom Mahnen [ausgenommen](#vom-mahnen-ausnehmen), abgetreten, als bereits bezahlt ausgestellt oder in fremder Währung ist oder per Lastschrift eingezogen wird.
 
-Beim Senden prüft Haben jede Rechnung noch einmal. Ist inzwischen eine Zahlung da oder haben sich Betrag oder Empfänger geändert, geht diese Erinnerung nicht hinaus. Je Rechnung gibt es höchstens eine, auch wenn du schon selbst gemahnt hast. Scheitert der Versand, steht sie mit dem Grund unter **Nicht gesendet**, und beim nächsten Versuch geht dieselbe hinaus.
+Beim Senden prüft Haben jede Rechnung noch einmal. Ist inzwischen eine Zahlung da oder haben sich Betrag oder Empfänger geändert, geht diese Erinnerung nicht hinaus. Je Rechnung gibt es höchstens eine, auch wenn du schon selbst gemahnt hast. Scheitert der Versand, steht sie mit dem Grund unter **Nicht gesendet**, und beim nächsten Versuch geht dieselbe hinaus. Ist ihre Frist bis dahin um, steht sie unter **Angehalten**, und du mahnst von Hand.
 
 ### Vom Mahnen ausnehmen
 

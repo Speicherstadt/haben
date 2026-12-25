@@ -69,8 +69,11 @@ function ErinnerungenPage() {
         <section className="card" aria-labelledby="erinnerungen-gescheitert">
           <h2 id="erinnerungen-gescheitert">Nicht gesendet ({nichtGesendet.length})</h2>
           <FreigabeGruende zeilen={nichtGesendet.map(mitGrund)} />
-          <ErinnerungenSenden erinnerungen={nichtGesendet} frist={frist} gesperrt={!mailBereit} onSenden={(e) => void f.onSenden(e)}>
-            <p>Der letzte Versuch ist gescheitert, die Gründe stehen an den Rechnungen. Es geht dieselbe Erinnerung hinaus, keine zweite.</p>
+          <ErinnerungenSenden erinnerungen={nichtGesendet} gesperrt={!mailBereit} onSenden={(e) => void f.onSenden(e)}>
+            <p>
+              Der letzte Versuch ist gescheitert, die Gründe stehen an den Rechnungen. Es geht dieselbe Erinnerung mit ihrer ursprünglichen Frist hinaus, keine
+              zweite.
+            </p>
           </ErinnerungenSenden>
         </section>
       )}

@@ -69,6 +69,8 @@ export function ErinnerungenTabelle({
   );
 }
 
+const fristText = (tage: number | undefined) => (tage === undefined ? "" : ` und mit einer Zahlungsfrist von ${tage} ${tage === 1 ? "Tag" : "Tagen"}`);
+
 /** Knopf zum Senden mit Rückfrage; `children` nennt, was an diesen Erinnerungen besonders ist */
 export function ErinnerungenSenden({
   erinnerungen,
@@ -79,8 +81,8 @@ export function ErinnerungenSenden({
   children,
 }: {
   erinnerungen: readonly Erinnerung[];
-  /** Zahlungsfrist in Tagen aus den Einstellungen */
-  frist: number;
+  /** Zahlungsfrist in Tagen aus den Einstellungen; ohne, wenn die schon erstellte Erinnerung mit ihrer Frist hinausgeht */
+  frist?: number;
   /** Ohne E-Mail-Zugang */
   gesperrt: boolean;
   primaer?: boolean;
@@ -113,8 +115,8 @@ export function ErinnerungenSenden({
       >
         {children}
         <p>
-          Jede geht als PDF mit der Vorlage der Zahlungserinnerung an die genannte Adresse, ohne Gebühr und Zinsen und mit einer Zahlungsfrist von {frist}{" "}
-          {frist === 1 ? "Tag" : "Tagen"}. Haben prüft jede Rechnung unmittelbar davor noch einmal.
+          Jede geht als PDF mit der Vorlage der Zahlungserinnerung an die genannte Adresse, ohne Gebühr und Zinsen{fristText(frist)}. Haben prüft jede Rechnung
+          unmittelbar davor noch einmal.
         </p>
         <p>Eine gesendete E-Mail lässt sich nicht zurückholen.</p>
       </ConfirmDialog>

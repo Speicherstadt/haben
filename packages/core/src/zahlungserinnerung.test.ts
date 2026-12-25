@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ERINNERUNG_TAGE_VORGABE, type ErinnerungFakten, erinnerungFaellig, erinnerungHindernis } from "./zahlungserinnerung.ts";
+import { ERINNERUNG_TAGE_VORGABE, type ErinnerungFakten, erinnerungFaellig, erinnerungHindernis, vomKundenGezahlt } from "./zahlungserinnerung.ts";
 
 const HEUTE = "2026-10-15";
 const FREI: ErinnerungFakten = {
@@ -39,6 +39,15 @@ describe("Zahlungserinnerung vorbereiten (#4064)", () => {
     ["schon bezahlt ausgestellt", { paymentMethod: "bereits_bezahlt" as const }, /bereits bezahlt/],
   ])("hält an: %s", (_, fakten, grund) => {
     expect(hindernis(fakten)).toMatch(grund);
+  });
+
+  it("erkennt den Kunden an seiner IBAN oder an einem Wort seines Namens", () => {
+    const kunde = { partyName: "Nordwerk Software GmbH", partyIbans: ["DE02 1203 0000 0000 2020 51"] };
+    const vomKunden = (counterpartyName: string, counterpartyIban: string | null = null) => vomKundenGezahlt({ counterpartyName, counterpartyIban }, kunde);
+    expect(vomKunden("NORDWERK SOFTWARE")).toBe(true);
+    expect(vomKunden("Erika Beispiel", "de02120300000000202051")).toBe(true);
+    expect(vomKunden("Rheinpixel GmbH", "DE89370400440532013000")).toBe(false);
+    expect(vomKunden("")).toBe(false);
   });
 
   it("nimmt Umsätze bis vor drei Tagen als aktuell", () => {

@@ -33,7 +33,7 @@ export const runErinnerungen = createServerFn({ method: "POST" })
   .validator(
     z.object({
       auswahl: z
-        .array(z.object({ id: z.uuid(), open: inCents(z.number().int().positive()), empfaenger: z.string().max(320) }))
+        .array(z.object({ id: z.uuid(), open: inCents(z.number().int().positive()), empfaenger: z.string().max(1000) }))
         .min(1)
         .max(FREIGEBEN_JE_AUFRUF),
     }),
