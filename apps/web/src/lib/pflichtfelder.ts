@@ -15,12 +15,15 @@ export const PFLICHTFELD_WERT_MAX = 500;
 /** Text ohne Unterschied zwischen Groß- und Kleinschreibung, Zeilenumbrüchen und doppelten Leerzeichen */
 export const vergleichbar = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
 
+/** Zeile, die auf dem Blatt ein Listenpunkt ist */
+const LISTENPUNKT = /^\s*(?:-|\d+\.)\s/;
+
 /** Warum sich ein Pflichtfeld nicht so nennen lässt; null = es geht. `andere`: die übrigen Namen am selben Artikel */
 export function pflichtfeldNameFehler(name: string, andere: readonly string[]): string | null {
   if (name.trim() === "") return "Gib dem Pflichtfeld einen Namen oder entferne es.";
   // Am ersten Doppelpunkt der Zeile endet der Name, und Listen- und Formatierungszeichen läse das Blatt als Auszeichnung
   if (/[:*_`\p{Cc}\p{Zl}\p{Zp}]/u.test(name)) return "Lass im Namen Doppelpunkt, * _ ` und Zeilenumbruch weg.";
-  if (/^\s*(?:-|\d+\.)\s/.test(name)) return "Beginne den Namen nicht mit „-“ oder „1.“, das wäre auf dem Beleg eine Liste.";
+  if (LISTENPUNKT.test(name)) return "Beginne den Namen nicht mit „-“ oder „1.“, das wäre auf dem Beleg eine Liste.";
   if (name.trim().length > PFLICHTFELD_NAME_MAX) return `Kürze den Namen auf höchstens ${PFLICHTFELD_NAME_MAX} Zeichen.`;
   return andere.some((anderer) => vergleichbar(anderer) === vergleichbar(name)) ? "Wähle einen anderen Namen, diesen gibt es schon." : null;
 }
@@ -66,8 +69,8 @@ export function beschreibungTeilen(detail: string, namen: readonly string[]): { 
   const text = zeilen.filter((_, z) => {
     const feld = felder[z];
     if (!feld) return true;
-    // Ohne Wert über weiterem Text ist die Zeile eine Überschrift, etwa „Lieferumfang:“ über einer Liste
-    if (!feld.wert.trim()) return !felder[z + 1] && Boolean(zeilen[z + 1]?.trim());
+    // Ohne Wert ist die Zeile ein Platzhalter, über einer Liste aber deren Überschrift, etwa „Lieferumfang:“
+    if (!feld.wert.trim()) return LISTENPUNKT.test(zeilen[z + 1] ?? "");
     gefunden[feld.i]!.push(feld.wert);
     return false;
   });
