@@ -1,0 +1,46 @@
+import { readEInvoiceDocument } from "@speicherstadt/einvoice/read-document";
+import { describe, expect, it } from "vitest";
+import { eRechnungAnsicht } from "./e-rechnung-ansicht.ts";
+import { verschlankt } from "./e-rechnung-kompakt.ts";
+
+// Angriffe und widersprüchliche Angaben eines Absenders, beim Verschlanken der Ansicht (#3902)
+const rechnung = (abrechnung: string, lieferung = "", kopf = "") =>
+  `<CrossIndustryInvoice><SupplyChainTradeTransaction>${lieferung}<ApplicableHeaderTradeAgreement>${kopf}</ApplicableHeaderTradeAgreement><ApplicableHeaderTradeSettlement>${abrechnung}</ApplicableHeaderTradeSettlement></SupplyChainTradeTransaction></CrossIndustryInvoice>`;
+const summen = (inhalt: string) => `<SpecifiedTradeSettlementHeaderMonetarySummation>${inhalt}</SpecifiedTradeSettlementHeaderMonetarySummation>`;
+const zeitraum = (tag: string) =>
+  `<BillingSpecifiedPeriod><StartDateTime><DateTimeString format="102">${tag}</DateTimeString></StartDateTime></BillingSpecifiedPeriod>`;
+
+function ansehen(xml: string) {
+  const ansicht = eRechnungAnsicht(readEInvoiceDocument(xml));
+  const start = performance.now();
+  const kompakt = verschlankt(ansicht);
+  return { dauer: performance.now() - start, text: JSON.stringify(kompakt), abschnitte: kompakt.alles.abschnitte };
+}
+
+describe("Angriff: das Verschlanken", () => {
+  it("viele Lieferungen und eine lange Käuferstraße blockieren den Server nicht", () => {
+    const lieferung =
+      "<ApplicableHeaderTradeDelivery><ShipToTradeParty><PostalTradeAddress><LineOne>x</LineOne></PostalTradeAddress></ShipToTradeParty></ApplicableHeaderTradeDelivery>";
+    const kaeufer = `<BuyerTradeParty><PostalTradeAddress><LineOne>${"a\n".repeat(500_000)}</LineOne></PostalTradeAddress></BuyerTradeParty>`;
+    expect(ansehen(rechnung("", lieferung.repeat(1500), kaeufer)).dauer).toBeLessThan(1000);
+  }, 60_000);
+
+  it("viele fällige Beträge ohne Gesamtbetrag blockieren den Server nicht", () => {
+    expect(ansehen(rechnung(summen("<DuePayableAmount>1</DuePayableAmount>".repeat(19_000)))).dauer).toBeLessThan(1000);
+  }, 60_000);
+
+  it("ein zweiter Summenblock verschwindet nicht", () => {
+    const xml = rechnung(summen("<GrandTotalAmount>100</GrandTotalAmount>") + summen("<GrandTotalAmount>9999</GrandTotalAmount>"));
+    expect(ansehen(xml).text).toContain("9.999,00");
+  });
+
+  it("ein zweiter Abrechnungszeitraum verschwindet nicht", () => {
+    expect(ansehen(rechnung(zeitraum("20260101") + zeitraum("20200101"))).text).toContain("01.01.2020");
+  });
+
+  it("der fällige Betrag steht da, wenn trotz Vorauszahlung alles fällig ist", () => {
+    const xml = rechnung(summen("<GrandTotalAmount>100</GrandTotalAmount><TotalPrepaidAmount>90</TotalPrepaidAmount><DuePayableAmount>100</DuePayableAmount>"));
+    const zeilen = ansehen(xml).abschnitte.find((abschnitt) => abschnitt.bg === "BG-22")?.zeilen;
+    expect(zeilen?.some((zeile) => zeile.bt === "BT-115")).toBe(true);
+  });
+});

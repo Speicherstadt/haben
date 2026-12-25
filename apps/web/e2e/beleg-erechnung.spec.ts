@@ -63,6 +63,22 @@ test("ZUGFeRD zeigt die E-Rechnung und schaltet auf das PDF um", async ({ page }
   await verkaeufer.getByRole("heading", { name: "Verkäufer" }).click();
   await expect(verkaeufer.locator("p").first()).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
+  // Kein Name und kein Betrag bricht mitten im Wort um (Wörter sind durch Leerzeichen und Bindestrich getrennt)
+  const zerrissen = await darstellung.evaluate((el) =>
+    [...el.querySelectorAll("dt, th, .e-rechnung-summen dd")].flatMap((element) => {
+      const knoten = element.firstChild;
+      if (!knoten) return [];
+      return [...(knoten.textContent ?? "").matchAll(/[^ -]{2,}/g)].flatMap((wort) => {
+        const bereich = document.createRange();
+        bereich.setStart(knoten, wort.index);
+        bereich.setEnd(knoten, wort.index + wort[0].length);
+        return bereich.getClientRects().length > 1 ? [wort[0]] : [];
+      });
+    }),
+  );
+  expect(zerrissen).toEqual([]);
+  // Mehrzeilige Texte der Rechnung behalten ihre Zeilen
+  await expect(darstellung.locator(".e-rechnung-text").first()).toHaveCSS("white-space", "pre-line");
 
   const wahl = page.getByRole("group", { name: "Darstellung der Rechnung" });
   await wahl.getByRole("button", { name: "PDF", exact: true }).click();

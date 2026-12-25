@@ -692,7 +692,17 @@ Festgeschriebene Rechnung, Angebot und Lieferschein zeigen ihr gespeichertes PDF
 
 ### E-Rechnung aus dem XML
 
-Trägt ein Beleg eine E-Rechnung, steht an der Stelle der Vorschau ihre Darstellung (`ERechnungAnsicht`, #3902): je Gruppe der EN 16931 eine Überschrift und Name und Wert als `dl`; passen beide nicht nebeneinander, steht der Wert unter dem Namen. Reihenfolge: Rechnung, Verkäufer, Käufer, Positionen, Summen, Zahlung, Lieferung, Anhänge, Prozess. Damit lange Rechnungen lesbar bleiben (`verschlankt`): Positionen als Tabelle mit Menge × Preis unter der Bezeichnung; die Steuer je Satz steht in den Summen, gleiche Beträge nur einmal; Verkäufer und Käufer sind Anschriftenblöcke. Der Abrechnungszeitraum ist eine Zeile vor der Fälligkeit. Verkäufer, Käufer, Zahlungsempfänger, Steuervertreter, Lieferung, Anhänge und Prozess stehen zugeklappt (`EinklappAbschnitt`), dahinter Name oder Ziel; eine Lieferanschrift wie beim Käufer heißt nur „wie Käufer“. Die Aufklappzeilen stehen an derselben Kante und in derselben Schrift wie die Gruppenüberschriften; „Gesamt“ und „Zahlbetrag“ sind fett. Betrag und Währung oder Prozentzeichen brechen nicht um, Codes bleiben in Klammern stehen: Verbindlich ist der Code. Ein PDF, das nicht als E-Rechnung ausgelesen wurde, erscheint sofort, ohne auf die Prüfung zu warten. Bei ZUGFeRD wählt darüber ein `Segmented` **E-Rechnung** (Standard) oder **PDF** (Standard bei MINIMUM und BASIC-WL). Sie ist eine Fläche von Haben, kein Blatt Papier: Sie folgt Theme und hell/dunkel.
+Trägt ein Beleg eine E-Rechnung, steht an der Stelle der Vorschau ihre Darstellung (`ERechnungAnsicht`, #3902): je Gruppe der EN 16931 eine Überschrift und Name und Wert als `dl`; passen beide nicht nebeneinander, steht der Wert unter dem Namen. Reihenfolge: Rechnung, Verkäufer, Käufer, Positionen, Summen, Zahlung, Lieferung, Anhänge, Prozess. Bei ZUGFeRD wählt darüber ein `Segmented` **E-Rechnung** (Standard) oder **PDF** (Standard bei MINIMUM und BASIC-WL). Sie ist eine Fläche von Haben, kein Blatt Papier: Sie folgt Theme und hell/dunkel.
+
+Damit lange Rechnungen lesbar bleiben (`verschlankt`):
+
+- Positionen als Tabelle, Menge × Preis und Steuer unter der Bezeichnung. Die Steuer je Satz steht in den Summen, gleiche Beträge nur einmal.
+- Verkäufer und Käufer sind Anschriftenblöcke, der Abrechnungszeitraum ist eine Zeile vor der Fälligkeit.
+- Verkäufer, Käufer, Zahlungsempfänger, Steuervertreter, Lieferung, Anhänge und Prozess stehen zugeklappt (`EinklappAbschnitt`), dahinter Name, Ziel oder Zahl. Eine Lieferanschrift wie beim Käufer heißt nur „wie Käufer“.
+- Die Aufklappzeilen haben die Schrift der Gruppenüberschriften, ihr Pfeil steht an deren Kante. „Gesamt“ und „Zahlbetrag“ sind fett.
+- Codes bleiben in Klammern stehen: Verbindlich ist der Code.
+- Betrag und Währung oder Prozentzeichen bleiben beisammen; wird es eng, rückt der Betrag unter den Namen.
+- Auf der Belegseite und im Fenster der Liste erscheint ein PDF, das nicht als E-Rechnung ausgelesen wurde, sofort, ohne auf die Prüfung zu warten.
 
 ### Seitenansicht des Belegs
 

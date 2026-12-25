@@ -2697,19 +2697,20 @@ fieldset.card > legend + * { clear: both; }
 .e-rechnung-angaben { margin: 0; }
 /* Schmale Spalte und Handy: Der Wert bricht unter den Namen um, ohne Size-Container (die Ansicht steht auch in Editoren) */
 .e-rechnung-angaben > div { display: flex; flex-wrap: wrap; column-gap: 12px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
-.e-rechnung-angaben dt { flex: 0 1 8.5rem; color: var(--muted); }
-.e-rechnung-angaben dd { font-variant-numeric: tabular-nums; flex: 1 1 7rem; min-width: 0; margin: 0; white-space: pre-line; }
-.e-rechnung-summen > div { flex-wrap: nowrap; justify-content: space-between; }
+.e-rechnung-angaben dt { flex: 0 1 8.5rem; overflow-wrap: break-word; color: var(--muted); }
+.e-rechnung-angaben dd { font-variant-numeric: tabular-nums; flex: 1 1 6.5rem; min-width: 0; margin: 0; white-space: pre-line; }
+/* Passt beides nicht in eine Zeile, rückt der Betrag darunter, statt Name oder Betrag zu zerreißen */
+.e-rechnung-summen > div { justify-content: space-between; }
 .e-rechnung-summen dt, .e-rechnung-summen dd { flex: 0 1 auto; }
-.e-rechnung-summen dd { text-align: right; }
+.e-rechnung-summen dd { margin-left: auto; text-align: right; }
 .e-rechnung-summen > .e-rechnung-gesamt { border-top-color: var(--line); font-weight: 600; }
 .e-rechnung-gesamt dt { color: var(--ink); }
-.e-rechnung-text { margin: 0; }
+.e-rechnung-text { margin: 0; white-space: pre-line; }
 .e-rechnung-positionen { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .e-rechnung-positionen :is(th, td) { padding: 4px 8px 4px 0; border-top: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
 .e-rechnung-positionen th { color: var(--muted); font-weight: 400; }
 .e-rechnung-positionen :is(th, td):last-child { padding-right: 0; text-align: right; white-space: nowrap; }
-.e-rechnung-positionen td > span { display: block; }
+.e-rechnung-positionen td > span { display: block; white-space: pre-line; }
 .e-rechnung-positionen :is(th, td):first-child { width: 1%; white-space: nowrap; }
 /* Aufklappzeilen wie die Gruppen darüber: dieselbe Kante und Überschrift, die Auskunft bleibt in der Zeile */
 .e-rechnung .form-section-zu > details > summary, .e-rechnung .form-section-inhalt { padding-inline: 0; }

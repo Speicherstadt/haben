@@ -105,14 +105,19 @@ function steuerZeilen(gruppe: ERechnungAbschnitt, mitBasis: boolean, netto: stri
 /** Summen wie auf einer Rechnung, die Steuer je Satz darin, gleiche Beträge nur einmal */
 function summen(abschnitt: ERechnungAbschnitt | undefined, saetze: ERechnungAbschnitt[]): ERechnungAbschnitt {
   const zeilen = abschnitt ? alleZeilen(abschnitt) : [];
-  const wert = (bt: string) => zeilen.find((zeile) => zeile.bt === bt)?.wert;
+  // Einmal nachschlagen: Eine Suche je Zeile liefe bei vielen gleichen Angaben quadratisch
+  const erste = new Map(zeilen.toReversed().map((zeile) => [zeile.bt, zeile.wert]));
+  const wert = (bt: string) => erste.get(bt);
+  const gesamt = wert("BT-112");
+  // Mit Vorauszahlung (BT-113) oder Rundung (BT-114) sagt der Zahlbetrag auch dann etwas, wenn er dem Gesamtbetrag gleicht
+  const nurGesamt = wert("BT-113") === undefined && wert("BT-114") === undefined;
   const netto = wert("BT-109");
   const steuern = saetze.flatMap((gruppe) => steuerZeilen(gruppe, saetze.length > 1, netto));
   const einzeln = saetze.length === 1 ? alleZeilen(saetze[0] as ERechnungAbschnitt).find((zeile) => zeile.bt === "BT-117")?.wert : undefined;
   const doppelt = (zeile: ERechnungZeile) =>
     (zeile.bt === "BT-106" && zeile.wert === netto) ||
     (zeile.bt === "BT-110" && zeile.wert === einzeln) ||
-    (zeile.bt === "BT-115" && zeile.wert === wert("BT-112"));
+    (zeile.bt === "BT-115" && nurGesamt && zeile.wert === gesamt);
   const benannt: Record<string, string> = { "BT-109": "Netto", "BT-110": "Umsatzsteuer gesamt", "BT-112": "Gesamt" };
   const bleibt = zeilen.filter((zeile) => !doppelt(zeile)).map((zeile) => ({ ...zeile, name: benannt[zeile.bt ?? ""] ?? zeile.name }));
   // Die Steuer steht vor der Gesamtsumme der Steuer und dem Gesamtbetrag
@@ -122,10 +127,10 @@ function summen(abschnitt: ERechnungAbschnitt | undefined, saetze: ERechnungAbsc
 }
 
 /** Lieferung zugeklappt; dieselbe Anschrift wie beim Käufer steht nicht noch einmal da */
-function lieferung(abschnitt: ERechnungAbschnitt, kaeufer: ERechnungAbschnitt | undefined): ERechnungAbschnitt {
+function lieferung(abschnitt: ERechnungAbschnitt, kaeuferAnschrift: string): ERechnungAbschnitt {
   const anschrift = abschnitt.abschnitte.find((inneres) => inneres.bg === "BG-15");
   const ziel = anschrift ? anschriftZeile(anschrift.zeilen) : "";
-  const wieKaeufer = ziel !== "" && kaeufer !== undefined && ziel === anschriftZeile(alleZeilen(kaeufer));
+  const wieKaeufer = ziel !== "" && ziel === kaeuferAnschrift;
   if (!anschrift || !wieKaeufer) return { ...abschnitt, kurz: ziel };
   const uebrig = anschrift.zeilen.filter((zeile) => !ANSCHRIFT.includes(zeile.name));
   const rest = [...abschnitt.abschnitte.filter((inneres) => inneres !== anschrift)];
@@ -153,8 +158,8 @@ function mitZeitraum(alles: ERechnungAbschnitt): ERechnungAbschnitt {
   ];
   const faellig = alles.zeilen.findIndex((zeile) => zeile.bt === "BT-9");
   const abschnitte = alles.abschnitte
-    .filter((abschnitt) => !istZeitraum(abschnitt))
-    .map((abschnitt) => ({ ...abschnitt, abschnitte: abschnitt.abschnitte.filter((inneres) => !istZeitraum(inneres)) }))
+    .filter((abschnitt) => abschnitt !== zeitraum)
+    .map((abschnitt) => ({ ...abschnitt, abschnitte: abschnitt.abschnitte.filter((inneres) => inneres !== zeitraum) }))
     // Eine Lieferung, die nur den Zeitraum nannte, entfällt
     .filter((abschnitt) => abschnitt.bg !== "BG-13" || abschnitt.zeilen.length + abschnitt.abschnitte.length > 0);
   return { ...alles, zeilen: alles.zeilen.toSpliced(faellig === -1 ? alles.zeilen.length : faellig, 0, ...neu), abschnitte };
@@ -165,18 +170,21 @@ function gruppen(abschnitte: ERechnungAbschnitt[]): ERechnungAbschnitt[] {
   const positionen = abschnitte.filter((abschnitt) => abschnitt.bg === "BG-25");
   const saetze = abschnitte.filter((abschnitt) => abschnitt.bg === "BG-23");
   const summe = abschnitte.find((abschnitt) => abschnitt.bg === "BG-22");
+  // Einmal für alle Lieferungen: Ein Absender wiederholt sie sonst und lässt die Anschrift je Lieferung neu bauen
   const kaeufer = abschnitte.find((abschnitt) => abschnitt.bg === "BG-7");
+  const kaeuferAnschrift = kaeufer ? anschriftZeile(alleZeilen(kaeufer)) : "";
   // Summen stehen, wo die erste ihrer Gruppen stand
   const summenStelle = abschnitte.find((abschnitt) => abschnitt.bg === "BG-23" || abschnitt.bg === "BG-22");
   return abschnitte.flatMap((abschnitt): ERechnungAbschnitt[] => {
     if (abschnitt === summenStelle) return [summen(summe, saetze)];
-    if (abschnitt.bg === "BG-23" || abschnitt.bg === "BG-22") return [];
+    // Weitere Summenblöcke (schemawidrig) bleiben, wie sie sind: Nichts darf verschwinden
+    if (abschnitt.bg === "BG-23" || abschnitt === summe) return [];
     if (abschnitt.bg === "BG-25") {
       if (abschnitt !== positionen[0]) return [];
       return [{ titel: "Positionen", bg: "BG-25", zeilen: [], abschnitte: [], positionen: positionen.map(position) }];
     }
     if (BETEILIGTE.has(abschnitt.bg ?? "")) return [beteiligter(abschnitt)];
-    if (abschnitt.bg === "BG-13") return [lieferung(abschnitt, kaeufer)];
+    if (abschnitt.bg === "BG-13") return [lieferung(abschnitt, kaeuferAnschrift)];
     return [abschnitt];
   });
 }
