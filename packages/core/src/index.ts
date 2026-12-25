@@ -88,6 +88,7 @@ export * from "./ust-verprobung.ts";
 export * from "./ust-verrechnung.ts";
 export * from "./selbst-geschuldete-steuer.ts";
 export * from "./journal-euer.ts";
+export * from "./euer-vortrag.ts";
 export * from "./euer-kostenanteile.ts";
 export * from "./euer-beitragsteile.ts";
 export * from "./euer-nachweis-ust.ts";
