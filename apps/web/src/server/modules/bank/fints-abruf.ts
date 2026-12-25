@@ -8,7 +8,7 @@ import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { syncStart } from "./abruf-beginn.ts";
 import { fintsGeheimnisLesen, fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsConfigured, fintsProduktOderFehler } from "./fints-produkt.ts";
-import { type FintsSchritt, mitTan } from "./fints-vorgang.ts";
+import { type FintsSchritt, imDialog, mitTan } from "./fints-vorgang.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
@@ -233,7 +233,14 @@ async function abrufStarten(actor: string, id: string, today: string, interaktiv
 
 /** „Jetzt abrufen“: verlangt die Bank eine TAN, fragt der Browser sie ab */
 export function fintsAbrufen(actor: string, id: string, today = todayInGermany(), ausloeser: AbrufAusloeser = "hand"): Promise<FintsSchritt> {
-  return abrufStarten(actor, id, today, true, ausloeser);
+  return imDialog(() => abrufStarten(actor, id, today, true, ausloeser));
+}
+
+/** Abruf auf Wunsch, aber ohne jemanden vor dem Browser (KI-Assistent, #3886): eine nötige TAN endet wie im Hintergrund mit dem Status „tan“ */
+export async function fintsAbrufenOhneTan(actor: string, id: string, today = todayInGermany()): Promise<Extract<FintsSchritt, { art: "fertig" }>> {
+  const schritt = await imDialog(() => abrufStarten(actor, id, today, false, "hand"));
+  if (schritt.art !== "fertig") throw new Error("Der Abruf ohne TAN endete mit einer Rückfrage der Bank");
+  return schritt;
 }
 
 /**
@@ -250,7 +257,7 @@ export async function runDueFintsSyncs(now = new Date()): Promise<{ synced: numb
   for (const row of rows) {
     if (row.lastSyncAt && now.getTime() - row.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
     try {
-      const result = await abrufStarten(BANK_SYNC_ACTOR, row.id, todayInGermany(now), false, "zeitplan");
+      const result = await imDialog(() => abrufStarten(BANK_SYNC_ACTOR, row.id, todayInGermany(now), false, "zeitplan"));
       summary.synced++;
       if (result.art !== "fertig") continue;
       summary.added += result.neu;

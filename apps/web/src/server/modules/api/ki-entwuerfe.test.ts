@@ -163,7 +163,7 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     // Clients fragen bei destructiveHint eher nach: Ändern überschreibt, Anlegen nicht
     expect(liste.filter(({ annotations }) => annotations.destructiveHint).map(({ name }) => name)).toEqual([SCHREIBEND[1], SCHREIBEND[3]]);
     const { result } = await rpc(t, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
-    expect(result!.instructions).toContain("Schreib nur, wenn der Nutzer es im Gespräch verlangt");
+    expect(result!.instructions).toContain("Tu das nur, wenn der Nutzer es im Gespräch verlangt");
     const { token: lesend } = await token(["haben:lesen"]);
     const { result: nurLesen } = await rpc(lesend, "initialize", {
       protocolVersion: "2025-06-18",

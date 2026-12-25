@@ -227,11 +227,13 @@ async function gleicheAlteGegenbuchungenAb(q: Db | Tx, byId: ReadonlyMap<string,
   }
 }
 
+/** Importierte Buchung, die nur Bestände vorträgt: gegen ein Saldenvortragskonto (9000 bis 9009) und ohne Erfolgskonto */
+export const istImportVortrag = (b: Buchung): boolean =>
+  b.sourceType === "import" && b.zeilen.some((z) => isSaldenvortrag(z.account)) && b.zeilen.every((z) => carriesForward(b.kontenrahmen, z.account));
+
 /** Vorgetragene Umsatzsteuersalden sind keine Zahlung. Ein offener Posten derselben Buchung bleibt für seinen Ausgleich erhalten. */
 export function ohneVorgetrageneUst(b: Buchung): Zeile[] {
-  if (b.sourceType !== "import" || !b.zeilen.some((z) => isSaldenvortrag(z.account)) || !b.zeilen.every((z) => carriesForward(b.kontenrahmen, z.account))) {
-    return b.zeilen;
-  }
+  if (!istImportVortrag(b)) return b.zeilen;
   const abrechnung = ustVerrechnungskonten(b.kontenrahmen);
   return b.zeilen.filter((z) => !abrechnung.includes(z.account) && !istDatevSteuerkonto(b.kontenrahmen, z.account));
 }

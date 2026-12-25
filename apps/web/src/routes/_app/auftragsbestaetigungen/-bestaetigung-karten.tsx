@@ -9,7 +9,7 @@ import { bezugKurz } from "../../../components/invoice-editor-abschnitte.ts";
 import { LinesCard } from "../../../components/LinesCard.tsx";
 import { BELEG_NAMEN, BESTAETIGUNG_PLATZHALTER } from "../../../components/beleg-platzhalter-werte.ts";
 import { LETZTES_DATUM } from "../../../lib/jahre.ts";
-import type { ConfirmationFormState, NewConfirmation } from "./neu.tsx";
+import type { ConfirmationFormState, NewConfirmation } from "./-bestaetigung-zustand.ts";
 
 // Karten der neuen Auftragsbestätigung wie im Rechnungseditor (DESIGN.md, Beleg-Editoren): Auftragsdaten, Positionen und das
 // Seltene eingeklappt. Aus einem Angebot stehen dessen Positionen fest da

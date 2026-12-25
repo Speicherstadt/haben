@@ -27,7 +27,7 @@ Für [Rechnungen, Angebote und Mahnungen per E-Mail](rechnungen.md#per-e-mail-ve
 
 In der Karte **E-Mail-Vorlagen** legst du Betreff und Text der E-Mails je Art und Sprache fest, auf Wunsch mehrere mit eigenem Namen zur Wahl beim Versand (siehe [Per E-Mail versenden](rechnungen.md#per-e-mail-versenden)).
 
-Zum Ändern anderer Angaben das Passwortfeld leer lassen.
+Zum Ändern anderer Angaben das Passwortfeld leer lassen. Den Zugang einrichten oder Versandweg, Server, Anmeldedaten oder Postfach ändern geht nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
 
 ## Zugang der Instanz
 
