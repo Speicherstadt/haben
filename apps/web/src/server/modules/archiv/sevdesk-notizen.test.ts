@@ -164,6 +164,16 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Notizen an Kontakten (Postgres)", ()
     expect(await stored()).toEqual(["Nordwerk GmbH: Kunde seit der Messe", "Rheinpixel: Zahlt per Lastschrift", "Rheinpixel: Neue Notiz"]);
   });
 
+  it("lässt eine umgehängte Notiz dem Text in sevDesk folgen und bringt eine gelöschte nicht am neuen Kontakt zurück", async () => {
+    await fetchAll();
+    feed[0] = entry("301", "Kunde seit 2024", { objectId: "8002", update: "2026-03-01T10:00:00+01:00" });
+    await fetchAll();
+    expect(await stored()).toEqual(["Nordwerk GmbH: Kunde seit 2024", "Rheinpixel: Zahlt per Lastschrift"]);
+    await stammdaten.deleteContactNote(actor, await idOf("301"));
+    expect((await fetchAll()).progress.contactNotes).toBe(0);
+    expect(await stored()).toEqual(["Rheinpixel: Zahlt per Lastschrift"]);
+  });
+
   it("legt mehr Notizen an, als in ein Einfügen passen, und beim zweiten Abruf keine doppelt", async () => {
     feed = Array.from({ length: 1001 }, (_, i) => entry(`9${i}`, `Notiz ${i}`));
     expect((await fetchAll()).progress.contactNotes).toBe(1001);

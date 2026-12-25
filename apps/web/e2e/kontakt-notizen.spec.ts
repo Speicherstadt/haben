@@ -52,6 +52,15 @@ test("Notiz schreiben, über die Schnellsuche finden, ändern und löschen", asy
   await ueberSchnellsuche(page, "quittenernte", /ZZZ Notizen Handel GmbH/);
   await expect(page.getByText("Rahmenvertrag bis Quittenernte")).toBeVisible();
 
+  // Scheitert das Löschen, steht der Grund an der Notiz: Aus „Alle n Notizen“ läge eine Meldung oben auf der Seite hinter dem Dialog
+  const zeile = page.locator(".history-row", { hasText: "Rahmenvertrag" });
+  const loeschen = page.getByRole("dialog", { name: "Notiz löschen?" }).getByRole("button", { name: "Löschen" });
+  await page.route(/_serverFn/, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await page.getByRole("button", { name: /^Notiz vom .* löschen$/ }).click();
+  await loeschen.click();
+  await expect(zeile.getByRole("alert")).toBeVisible();
+  await page.unroute(/_serverFn/);
+
   await page.getByRole("button", { name: /^Notiz vom .* ändern$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Notiz ändern" });
   await dialog.getByRole("textbox", { name: "Notiz" }).fill("Rahmenvertrag verlängert");
@@ -59,15 +68,9 @@ test("Notiz schreiben, über die Schnellsuche finden, ändern und löschen", asy
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: /^Notiz vom .* ändern$/ })).toBeFocused();
   await expect(page.getByText("Rahmenvertrag verlängert")).toBeVisible();
+  // Der alte Fehler sähe sonst aus, als wäre das Ändern gescheitert
+  await expect(zeile.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText(/ · geändert /)).toBeVisible();
-
-  // Scheitert das Löschen, steht der Grund an der Notiz: Aus „Alle n Notizen“ läge eine Meldung oben auf der Seite hinter dem Dialog
-  const loeschen = page.getByRole("dialog", { name: "Notiz löschen?" }).getByRole("button", { name: "Löschen" });
-  await page.route(/_serverFn/, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
-  await page.getByRole("button", { name: /^Notiz vom .* löschen$/ }).click();
-  await loeschen.click();
-  await expect(page.locator(".history-row", { hasText: "Rahmenvertrag verlängert" }).getByRole("alert")).toBeVisible();
-  await page.unroute(/_serverFn/);
 
   await page.getByRole("button", { name: /^Notiz vom .* löschen$/ }).click();
   await loeschen.click();
