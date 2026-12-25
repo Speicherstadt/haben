@@ -46,6 +46,7 @@ const STEUERBERATUNG_LIEST = [
   "reports.ts:getBetriebeUstZahlungen",
   "reports.ts:getBetriebeUstStandardzeitraum",
   "reports.ts:getKundenBericht",
+  "reports.ts:getKundenRechnungen",
   "search.ts:searchCommandPalette",
   "search.ts:getRecentPaletteItems",
   "zugang.ts:getSteuerberatungStart",
@@ -97,6 +98,7 @@ const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zug
 const STEUERBERATUNG_LAEDT = [
   "auswertungen/$jahr.ts",
   "auswertungen/bwa.$format.ts",
+  "auswertungen/kunden.$format.ts",
   "beleg/$id.ts",
   "belegseite/$id.$nr.ts",
   "datev/$jahr.ts",

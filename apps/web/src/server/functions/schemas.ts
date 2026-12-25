@@ -1,6 +1,7 @@
 import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../lib/jahre.ts";
+import { HOECHSTE_SCHWELLE } from "../../lib/kunden-auswahl.ts";
 import { kalenderjahr } from "@haben/core";
 
 /** Geschäftsjahr in Eingaben der Server Functions und Download-Routen */
@@ -17,6 +18,9 @@ export const zeitraumSchema = z
   .object({ von: datum, bis: datum })
   .refine((z) => z.von <= z.bis, "Der Zeitraum endet vor seinem Beginn")
   .refine((z) => kalenderjahr(z.bis) - kalenderjahr(z.von) < HOECHSTENS_JAHRE, `Höchstens ${HOECHSTENS_JAHRE} Kalenderjahre`);
+
+/** Auswertungen › Kunden (#3181): nach so vielen Monaten ohne Rechnung gilt ein Kunde als eingeschlafen */
+export const schwelleSchema = z.number().int().min(1).max(HOECHSTE_SCHWELLE);
 
 /** Id aus der Adresse einer Detailseite: Eine kaputte Adresse ist eine Seite, die es nicht gibt, kein Eingabefehler */
 export function detailId(id: string): string {

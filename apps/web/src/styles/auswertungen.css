@@ -284,6 +284,12 @@
 @media (max-width: 720px) {
   .bwa-details td a { display: inline-flex; }
 }
+/* Kunden (#3181): elf Spalten; die Köpfe brechen um, damit der Status ab 1280 px ohne Scrollen zu sehen ist. Zahlen
+   stehen auf der ersten Zeile von Name und Status, auch am Handy, wo Links höher sind */
+.kunden-tabelle, .kunden-tabelle .num { font-size: 13px; }
+.kunden-tabelle :is(th, td) { padding-inline: 4px; vertical-align: baseline; }
+.kunden-tabelle thead th { vertical-align: bottom; }
+.kunden-tabelle thead .num { white-space: normal; }
 /* Konten und Anlagen der Form 01 (BwaForm01.tsx) gleich breit: mindestens die Karte, sonst so breit wie die breitere Tabelle */
 .bwa-konten-tabellen { display: inline-block; min-width: 100%; vertical-align: top; }
 .bwa-konten-tabellen > table + table { margin-top: 12px; }
