@@ -71,11 +71,12 @@ function Ergebnis({ bericht, ergebnis }: { bericht: SteuerRuecklageBericht; erge
   );
 }
 
-function Zeile({ name, betrag }: { name: ReactNode; betrag: Cents | null }) {
+/** `stand`: ein Kontostand, im Minus in der Farbe für Gefahr (DESIGN.md); Abzüge in der Rechnung bleiben schwarz */
+function Zeile({ name, betrag, stand = false }: { name: ReactNode; betrag: Cents | null; stand?: boolean }) {
   return (
     <tr>
       <th scope="row">{name}</th>
-      <td className="num">{betrag === null ? "unbekannt" : formatEuro(betrag)}</td>
+      <td className={stand && betrag !== null && betrag < 0 ? "num betrag-negativ" : "num"}>{betrag === null ? "unbekannt" : formatEuro(betrag)}</td>
     </tr>
   );
 }
@@ -117,12 +118,12 @@ function Konten({ bericht, fehlt, rolle }: { bericht: SteuerRuecklageBericht; fe
     <ScrollTable className="report-table" aria-label="Steuer- und Rücklagekonten">
       <tbody>
         {konten.map((k) => (
-          <Zeile key={k.id} name={k.datum && k.stand !== null ? `${k.name}, Stand ${formatDate(k.datum)}` : k.name} betrag={k.stand} />
+          <Zeile key={k.id} name={k.datum && k.stand !== null ? `${k.name}, Stand ${formatDate(k.datum)}` : k.name} betrag={k.stand} stand />
         ))}
       </tbody>
       {vorhanden !== null && fehlt !== null && (
         <tfoot>
-          <Zeile name="Vorhanden" betrag={vorhanden} />
+          <Zeile name="Vorhanden" betrag={vorhanden} stand />
         </tfoot>
       )}
     </ScrollTable>
@@ -130,21 +131,23 @@ function Konten({ bericht, fehlt, rolle }: { bericht: SteuerRuecklageBericht; fe
 }
 
 /** Was die Schätzung nicht weiß, das Wichtigste zuerst */
-export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, umsatzsteuer, konten }: SteuerRuecklageBericht): string[] {
-  const { fehlen, bis, befreit } = umsatzsteuer;
+export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe, umsatzsteuer, konten }: SteuerRuecklageBericht): string[] {
+  const { fehlen, bis, laufendAb, befreit } = umsatzsteuer;
   return [
     ...(fehlen.length > 0
       ? [
           `Die Umsatzsteuer für ${periodsLabel(fehlen)} ist nicht eingerechnet, weil die Voranmeldung noch fehlt.${bis ? ` Ohne Abgabe zählt hier nur der letzte abgelaufene Zeitraum bis ${periodLabel(bis)}.` : ""}`,
         ]
       : []),
-    ...(befreit ? [`Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer für ${jahr} kommt mit der Jahreserklärung und fehlt hier.`] : []),
+    ...(laufendAb ? [`Die Umsatzsteuer ab ${periodLabel(laufendAb)} ist noch nicht eingerechnet, weil der Zeitraum noch läuft.`] : []),
+    ...(befreit ? ["Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier."] : []),
     ...(keineVorauszahlungen && gezahlt === 0
       ? [`Nach deinen Angaben sind keine Vorauszahlungen festgesetzt. Die ganze Einkommensteuer für ${jahr} kommt dann auf einmal mit dem Bescheid.`]
       : []),
     ...konten.filter((k) => k.stand === null).map((k) => `Für ${k.name} kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.`),
-    "Abgezogen sind nur Einkommensteuer, Soli und Kirchensteuer, die im Bankabgleich zugeordnet sind. Was du von einem Privatkonto außerhalb von Haben gezahlt hast, fehlt.",
-    `Steht der Steuerbescheid für ${jahr - 1} noch aus, leg auch dafür etwas zurück.`,
+    "Abgezogen sind nur Einkommensteuer, Soli und Kirchensteuer, die im Bankabgleich zugeordnet sind. Was du von einem Privatkonto gezahlt hast, fehlt, auch wenn das Konto in Haben steht.",
+    ...(gewerbe ? ["Gewerbesteuer ist nicht eingerechnet. Liegt dein Gewerbeertrag über dem Freibetrag, leg auch dafür etwas zurück."] : []),
+    `Stehen für ${jahr - 1} noch der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung aus, leg auch dafür etwas zurück.`,
   ];
 }
 
@@ -201,7 +204,7 @@ function SatzForm({ satz }: { satz: BasisPoints | null }) {
       <div className="form-row liq-ruecklage-satz">
         <Field
           label="Anteil vom Gewinn (%)"
-          hint="Für Einkommensteuer, Soli und Kirchensteuer. Anhaltspunkt: die Steuer aus dem letzten Bescheid geteilt durch den Gewinn jenes Jahres. Leer heißt keine Berechnung."
+          hint="Für Einkommensteuer, Soli und Kirchensteuer. Anhaltspunkt: die Steuer aus dem letzten Bescheid geteilt durch den Gewinn jenes Jahres, wenn du keine anderen Einkünfte hattest. Leer heißt keine Berechnung."
           error={error("ruecklageSatz")}
         >
           {(control) => <input {...control} name="ruecklageSatz" inputMode="decimal" className="num" value={wert} onChange={(e) => setWert(e.target.value)} />}

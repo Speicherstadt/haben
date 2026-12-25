@@ -12,6 +12,8 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => createElement("a", { href: to }, children),
 }));
 
+const UMSATZSTEUER = { betrag: 190_000, bis: { year: 2026, month: 10 }, fehlen: [], laufendAb: { year: 2026, month: 11 }, befreit: false };
+
 /** 30 % von 40.000 €, 6.000 € gezahlt, 1.900 € Umsatzsteuer: 7.900 € zurückzulegen */
 function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBericht {
   const basis = {
@@ -20,7 +22,8 @@ function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBer
     gewinn: 4_000_000,
     gezahlt: 600_000,
     keineVorauszahlungen: false,
-    umsatzsteuer: { betrag: 190_000, bis: { year: 2026, month: 10 }, fehlen: [], befreit: false },
+    gewerbe: false,
+    umsatzsteuer: UMSATZSTEUER,
     konten: [
       { id: "s", name: "Steuerkonto", stand: 300_000, datum: "2026-11-18" },
       { id: "t", name: "Tagesgeld", stand: 400_000, datum: "2026-11-10" },
@@ -61,12 +64,12 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
   it("sagt, dass es eine Schätzung ist, nichts bucht und nur zugeordnete Vorauszahlungen abzieht", () => {
     const t = text();
     expect(t).toContain("Eine Schätzung, kein Steuerbescheid: Haben berechnet die Einkommensteuer nicht und bucht hier nichts.");
-    expect(t).toContain("die im Bankabgleich zugeordnet sind. Was du von einem Privatkonto außerhalb von Haben gezahlt hast, fehlt.");
+    expect(t).toContain("die im Bankabgleich zugeordnet sind. Was du von einem Privatkonto gezahlt hast, fehlt, auch wenn das Konto in Haben steht.");
   });
 
   it("meldet „Gedeckt“, wenn die Konten reichen, und nennt Umsatzsteuer, die im Betrag fehlt", () => {
     expect(text({ vorhanden: 790_000 })).toContain("Gedeckt Gewinn");
-    const umsatzsteuer = { betrag: 190_000, bis: { year: 2026, month: 10 }, fehlen: [{ year: 2026, month: 9 }], befreit: false };
+    const umsatzsteuer = { ...UMSATZSTEUER, fehlen: [{ year: 2026, month: 9 }] };
     expect(text({ vorhanden: 790_000, umsatzsteuer })).toContain("Gedeckt ohne die Umsatzsteuer für September 2026");
     expect(html({ umsatzsteuer })).toContain('href="/umsatzsteuer"');
   });
@@ -78,6 +81,12 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
     expect(t).not.toMatch(/Es fehlen|Gedeckt|Vorhanden/);
   });
 
+  it("ein überzogenes Konto steht in der Farbe für Gefahr, Abzüge bleiben schwarz", () => {
+    const seite = html({ konten: [{ id: "s", name: "Steuerkonto", stand: -5_000, datum: "2026-11-18" }], vorhanden: -5_000 });
+    expect(seite.match(/class="num betrag-negativ">-50,00/g)).toHaveLength(2);
+    expect(html()).not.toContain("betrag-negativ");
+  });
+
   it("ohne Prozentsatz nur Erklärung und Feld", () => {
     const t = text({ satz: null });
     expect(t).toContain("Anteil vom Gewinn (%)");
@@ -85,7 +94,7 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
   });
 
   it("die Steuerberatung sieht die Rechnung ohne Feld und ohne Links auf gesperrte Seiten", () => {
-    const umsatzsteuer = { betrag: 0, bis: { year: 2026, month: 10 }, fehlen: [{ year: 2026, month: 9 }], befreit: false };
+    const umsatzsteuer = { ...UMSATZSTEUER, betrag: 0, fehlen: [{ year: 2026, month: 9 }] };
     const seite = html({ umsatzsteuer, konten: [], vorhanden: null }, "steuerberatung");
     expect(seite).toContain("Zurückzulegen");
     expect(seite).not.toMatch(/<form|<input|href=/);
@@ -100,11 +109,21 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
     expect(ruecklageHinweise(bericht({ keineVorauszahlungen: true }))).not.toContain(satz);
   });
 
+  it("nennt, was noch dazukommt: laufender Zeitraum, Gewerbesteuer im Gewerbebetrieb, Vorjahr", () => {
+    const laufend = "Die Umsatzsteuer ab November 2026 ist noch nicht eingerechnet, weil der Zeitraum noch läuft.";
+    const gewerbesteuer = "Gewerbesteuer ist nicht eingerechnet. Liegt dein Gewerbeertrag über dem Freibetrag, leg auch dafür etwas zurück.";
+    const vorjahr = "Stehen für 2025 noch der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung aus, leg auch dafür etwas zurück.";
+    expect(ruecklageHinweise(bericht({ gewerbe: true }))).toEqual(expect.arrayContaining([laufend, gewerbesteuer, vorjahr]));
+    const ohne = ruecklageHinweise(bericht({ umsatzsteuer: { ...UMSATZSTEUER, laufendAb: null } }));
+    expect(ohne).not.toContain(laufend);
+    expect(ohne).not.toContain(gewerbesteuer);
+  });
+
   it("nennt die Befreiung von der Voranmeldung und Konten ohne Stand", () => {
-    const umsatzsteuer = { betrag: 0, bis: null, fehlen: [], befreit: true };
+    const umsatzsteuer = { betrag: 0, bis: null, fehlen: [], laufendAb: null, befreit: true };
     expect(text({ umsatzsteuer })).toContain("Offene Umsatzsteuer 0,00 €");
     const hinweise = ruecklageHinweise(bericht({ umsatzsteuer, konten: [{ id: "s", name: "Steuerkonto", stand: null, datum: null }] }));
-    expect(hinweise).toContain("Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer für 2026 kommt mit der Jahreserklärung und fehlt hier.");
+    expect(hinweise).toContain("Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier.");
     expect(hinweise).toContain("Für Steuerkonto kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.");
   });
 });

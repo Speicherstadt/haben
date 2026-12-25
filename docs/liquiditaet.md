@@ -158,7 +158,7 @@ Lohnsteuer und Beiträge folgen demselben Schalter und denselben Beträgen wie d
 
 ## Steuer-Rücklage
 
-Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie viel du für Einkommensteuer und Umsatzsteuer ungefähr zurücklegen solltest und ob deine Steuer- und Rücklagekonten dafür reichen. Trag dazu deinen **Anteil vom Gewinn** in Prozent ein, etwa die Steuer aus dem letzten Bescheid geteilt durch den Gewinn jenes Jahres. Ändern kann ihn nur der Inhaber.
+Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie viel du für Einkommensteuer und Umsatzsteuer ungefähr zurücklegen solltest und ob deine Steuer- und Rücklagekonten dafür reichen. Trag dazu deinen **Anteil vom Gewinn** in Prozent ein, etwa die Steuer aus dem letzten Bescheid geteilt durch den Gewinn jenes Jahres, wenn du keine anderen Einkünfte hattest. Ändern kann ihn nur der Inhaber.
 
 | Zeile | Woher | Beispiel |
 | --- | --- | --- |
@@ -172,11 +172,14 @@ Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie 
 
 Die Karte ist eine Schätzung und bucht nichts; die Einkommensteuer berechnet Haben nicht. Dabei gilt:
 
-- Zahlungen von einem Privatkonto außerhalb von Haben fehlen, ebenso Zahlungen, die im Bankabgleich noch nicht zugeordnet sind. Zinsen und Säumniszuschläge zählen nicht als Vorauszahlung.
+- Zahlungen von einem Privatkonto fehlen, auch wenn es in Haben steht, denn dort sind sie kein Geschäftsvorfall des Betriebs. Ebenso fehlen Zahlungen, die im Bankabgleich noch nicht zugeordnet sind. Zinsen und Säumniszuschläge zählen nicht als Vorauszahlung.
+- In der EÜR zählt eingenommene Umsatzsteuer zum Gewinn, bis sie ans Finanzamt gezahlt ist. Die Karte schätzt deshalb eher zu hoch.
 - Hast du mehr vorausgezahlt als deinen Anteil, zählt die Einkommensteuer mit 0 €; die Umsatzsteuer mindert das nicht.
 - Fehlt neben dem letzten auch für frühere Zeiträume die Voranmeldung, etwa im November mit Dauerfristverlängerung der September, steht ihre Umsatzsteuer nicht im Betrag. Die Karte nennt diese Zeiträume.
-- Bist du von der Voranmeldung befreit, kommt die Umsatzsteuer mit der Jahreserklärung und fehlt hier.
-- Die Karte kennt nur das laufende Jahr. Steht der Bescheid für das Vorjahr noch aus, leg auch dafür zurück.
+- Die Umsatzsteuer des laufenden Zeitraums ist nicht eingerechnet.
+- Bist du von der Voranmeldung befreit, kommt die Umsatzsteuer erst mit der Jahreserklärung und fehlt hier.
+- Gewerbesteuer rechnet die Karte nicht. Liegt dein Gewerbeertrag über dem Freibetrag, leg auch dafür zurück.
+- Die Karte kennt nur das laufende Jahr. Stehen für das Vorjahr noch der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung aus, leg auch dafür zurück.
 
 ## Mindestbestand
 

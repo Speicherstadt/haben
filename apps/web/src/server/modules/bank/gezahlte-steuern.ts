@@ -4,7 +4,8 @@ import { db } from "../../db/index.ts";
 
 /*
  * Was im Bankabgleich als Steuer zugeordnet ist: nur der Teil „Steuer“ (keine Nebenleistungen), ohne aufgehobene Zuordnungen
- * und ihre Gegenzeilen. Zahlungen über ein Konto, das nicht in Haben steht, fehlen.
+ * und ihre Gegenzeilen. Es fehlen Zahlungen über ein Konto, das nicht in Haben steht, und Steuern des Inhabers von
+ * einem privaten Konto, denn die lehnt der Abgleich ab (§ 12 Nr. 3 EStG, `steuerzahlung.ts` in @haben/core).
  */
 
 const liste = (werte: readonly (string | number)[]) =>

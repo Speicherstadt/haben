@@ -2,6 +2,7 @@ import {
   frequencyAt,
   latestEndedPeriod,
   lastMonthOfPeriod,
+  monthsFrom,
   offeneZahllast,
   parsePeriodKey,
   periodRange,
@@ -50,6 +51,7 @@ export async function ladeZahllast(heute: string) {
     voranmeldungenAb: voranmeldungenAb(company, buchungsmonat),
     /** Von der Voranmeldung befreit: keine Aufgabe zur Voranmeldung */
     exempt: ended === null || periodProblem(settings, period) !== null,
+    kleinunternehmer: company.kleinunternehmer,
     /** Im laufenden Monat von der Voranmeldung befreit (§ 18 Abs. 2 Satz 3 UStG), nicht als Kleinunternehmer ohne Umsatzsteuer */
     befreit: !company.kleinunternehmer && frequencyAt(settings, monat) === "keine",
   };
@@ -57,11 +59,13 @@ export async function ladeZahllast(heute: string) {
 
 export interface OffeneUmsatzsteuer {
   betrag: Cents;
-  /** Letzter Monat des zuletzt abgelaufenen Zeitraums, der im Betrag steckt; null, wenn wegen der Befreiung keiner abgelaufen ist */
+  /** Letzter Monat des zuletzt abgelaufenen Zeitraums, der im Betrag steckt; null, wenn wegen der Befreiung keiner darin steckt */
   bis: VatPeriod | null;
   /** Frühere abgelaufene Zeiträume ohne Abgabe: Ihre Umsatzsteuer fehlt im Betrag, etwa bei Dauerfristverlängerung */
   fehlen: VatPeriod[];
-  /** Von der Voranmeldung befreit: Die Umsatzsteuer des Jahres kommt erst mit der Jahreserklärung */
+  /** Erster Monat des laufenden Zeitraums, noch nicht im Betrag; null ohne Voranmeldung und für Kleinunternehmer */
+  laufendAb: VatPeriod | null;
+  /** Von der Voranmeldung befreit: Die Umsatzsteuer kommt erst mit der Jahreserklärung (§ 18 Abs. 4 UStG) */
   befreit: boolean;
 }
 
@@ -77,11 +81,13 @@ export async function offeneUmsatzsteuer(heute: string): Promise<OffeneUmsatzste
     berechnet: stand.exempt ? 0 : stand.computedKz83,
     gezahlt: stand.vatPaid,
   });
+  const bis = lastMonthOfPeriod(stand.period);
   const imBetrag = (p: VatPeriod) => p.year === stand.period.year && p.month === stand.period.month;
   return {
     betrag: offen,
-    bis: stand.exempt ? null : lastMonthOfPeriod(stand.period),
+    bis: stand.exempt || (stand.befreit && offen === 0) ? null : bis,
     fehlen: offene.filter((p) => !imBetrag(p)),
+    laufendAb: stand.befreit || stand.kleinunternehmer ? null : monthsFrom(bis, 2)[1]!,
     befreit: stand.befreit,
   };
 }

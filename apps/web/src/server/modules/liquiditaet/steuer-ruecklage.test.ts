@@ -113,6 +113,7 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
           bis: { year: 2026, month: monatlich ? 10 : 9 },
           // Der September ist abgelaufen und nicht abgegeben
           fehlen: monatlich ? [{ year: 2026, month: 9 }] : [],
+          laufendAb: { year: 2026, month: monatlich ? 11 : 10 },
           befreit: false,
         });
         // Eingegangen sind 17.000 € netto; die EÜR zählt die 3.230 € Umsatzsteuer darauf als Einnahme
@@ -212,17 +213,24 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       await sql`insert into vat_frequencies (year, from_month, frequency) values (2024, 1, 'keine')`;
       // Als Kleinunternehmer fällt keine Umsatzsteuer an, der Hinweis entfällt
       await sql`update company set kleinunternehmer = true`;
-      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: 0, befreit: false });
+      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: 0, laufendAb: null, befreit: false });
       await sql`update company set kleinunternehmer = false`;
       await rechnung(await kunde(stammdaten), 100_000, "2026-10-05", "2026-10-19");
       expect((await umsatzsteuer.ladeZahllast(HEUTE)).computedKz83).toBe(19_000);
-      expect((await bericht(HEUTE))!.umsatzsteuer).toEqual({ betrag: 0, bis: null, befreit: true, fehlen: [] });
+      expect((await bericht(HEUTE))!.umsatzsteuer).toEqual({ betrag: 0, bis: null, fehlen: [], laufendAb: null, befreit: true });
     });
 
-    it("ab diesem Jahr befreit: Der Dezember des Vorjahres zählt noch", async () => {
+    it("ab diesem Jahr befreit: Der Dezember des Vorjahres zählt noch, ohne offenen Betrag nennt die Karte keinen Zeitraum", async () => {
       await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich'), (2027, 1, 'keine')`;
+      expect((await bericht("2027-02-08"))!.umsatzsteuer).toMatchObject({ betrag: 0, bis: null });
       await rechnung(await kunde(stammdaten), 100_000, "2026-12-01", "2026-12-15");
-      expect((await bericht("2027-01-08"))!.umsatzsteuer).toEqual({ betrag: 19_000, bis: { year: 2026, month: 12 }, fehlen: [], befreit: true });
+      expect((await bericht("2027-01-08"))!.umsatzsteuer).toEqual({
+        betrag: 19_000,
+        bis: { year: 2026, month: 12 },
+        fehlen: [],
+        laufendAb: null,
+        befreit: true,
+      });
     }, 30_000);
 
     it("bilanzierend: Grundlage ist der steuerliche Bilanzgewinn", async () => {

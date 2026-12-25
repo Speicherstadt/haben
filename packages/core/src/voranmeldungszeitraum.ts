@@ -149,11 +149,6 @@ export function openFilingPeriods(
   return zaehlendeZeitraeume(settings, start, today, kleinunternehmerAm).filter((p) => !erledigt.has(periodNumber(p)));
 }
 
-/** Der Zeitraum, den /umsatzsteuer öffnet: der älteste offene; null, wenn alle abgelaufenen abgegeben sind */
-export function openFilingPeriod(...args: Parameters<typeof openFilingPeriods>): VatPeriod | null {
-  return openFilingPeriods(...args)[0] ?? null;
-}
-
 /** Die Zeiträume der letzten `months` Monate bis einschließlich `today`, neueste zuerst; befreite Monate fehlen */
 export function recentFilingPeriods(settings: readonly VatFrequencySetting[], today: VatPeriod, months = 13): VatPeriod[] {
   const periods: VatPeriod[] = [];

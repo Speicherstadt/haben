@@ -24,6 +24,8 @@ export interface SteuerRuecklageBericht {
   gezahlt: Cents;
   /** Nach den persönlichen Angaben sind keine Vorauszahlungen festgesetzt: Die ganze Steuer kommt mit dem Bescheid */
   keineVorauszahlungen: boolean;
+  /** Gewerbebetrieb: Gewerbesteuer kommt dazu, sie steht nicht in der Rechnung */
+  gewerbe: boolean;
   umsatzsteuer: OffeneUmsatzsteuer;
   /** Steuer- und Rücklagekonten */
   konten: Pick<Kontostand, "id" | "name" | "stand" | "datum">[];
@@ -44,6 +46,7 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
     offeneUmsatzsteuer(heute),
     kontostaende(heute),
   ]);
+  // Vorauszahlungen mindern die Steuer des Jahres, für das sie festgesetzt sind (§ 37 Abs. 1, § 36 Abs. 2 Nr. 1 EStG)
   const gezahlt = PERSON_STEUERN.reduce((summe, art) => summe + (zahlungen.get(`${art}-${jahr}`) ?? 0), 0);
   const konten = staende.konten.filter((k) => k.zweck === "steuer" || k.zweck === "ruecklage");
   const bekannt = konten.flatMap((k) => (k.stand === null ? [] : [k.stand]));
@@ -55,6 +58,7 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
     gewinn,
     gezahlt,
     keineVorauszahlungen: company.taxpayer.keineVorauszahlungen ?? false,
+    gewerbe: company.einkunftsart === "gewerbe",
     umsatzsteuer,
     konten: konten.map(({ id, name, stand, datum }) => ({ id, name, stand, datum })),
     vorhanden,

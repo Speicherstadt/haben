@@ -4,7 +4,6 @@ import {
   filingPeriodsOfYear,
   frequencyAt,
   latestEndedPeriod,
-  openFilingPeriod,
   openFilingPeriods,
   periodMatchesFrequency,
   recentFilingPeriods,
@@ -250,7 +249,9 @@ describe("zaehlendeZeitraeume und zeitraumZaehlt (#2103)", () => {
   });
 });
 
-describe("openFilingPeriod", () => {
+describe("openFilingPeriods: der älteste offene Zeitraum, den /umsatzsteuer öffnet", () => {
+  const openFilingPeriod = (...args: Parameters<typeof openFilingPeriods>) => openFilingPeriods(...args)[0] ?? null;
+
   it("Quartal, im Oktober sind Q4/2025 und Q1/Q2/2026 abgegeben: Q3 ist dran, nicht das laufende Q4", () => {
     // Der Fall aus #1102: der laufende Zeitraum ist nie abzugeben (§ 18 Abs. 1 UStG); erste Buchung im Oktober 2025
     const ergebnis = openFilingPeriod(
@@ -370,7 +371,7 @@ describe("openFilingPeriod", () => {
   });
 });
 
-describe("openFilingPeriods", () => {
+describe("openFilingPeriods: alle offenen Zeiträume", () => {
   it("nennt jeden abgelaufenen Zeitraum ohne Abgabe, älteste zuerst, den laufenden nicht", () => {
     // Mit Dauerfristverlängerung ist am 5. November der September noch nicht fällig, der Oktober aber schon abgelaufen
     const bisAugust = Array.from({ length: 8 }, (_, i) => ({ year: 2026, month: 1 + i }));
