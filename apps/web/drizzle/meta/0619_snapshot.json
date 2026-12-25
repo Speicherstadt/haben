@@ -1,5 +1,5 @@
 {
-  "id": "7188646c-bac9-4c94-ad21-2efab9ea1c40",
+  "id": "fc46465a-c3f1-4e30-b843-52b1e77f16f8",
   "prevId": "14b8ce3a-bcf3-4bb6-8686-a5f54b8da3f0",
   "version": "7",
   "dialect": "postgresql",
@@ -4495,101 +4495,6 @@
           "value": "\"bank_opening_balances\".\"kind\" in ('confirmed', 'set')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.bank_pending_transactions": {
-      "name": "bank_pending_transactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "bank_account_id": {
-          "name": "bank_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "booking_date": {
-          "name": "booking_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "counterparty_name": {
-          "name": "counterparty_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "counterparty_iban": {
-          "name": "counterparty_iban",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "purpose": {
-          "name": "purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "bank_pending_transactions_account": {
-          "name": "bank_pending_transactions_account",
-          "columns": [
-            {
-              "expression": "bank_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "bank_pending_transactions_bank_account_id_bank_accounts_id_fk": {
-          "name": "bank_pending_transactions_bank_account_id_bank_accounts_id_fk",
-          "tableFrom": "bank_pending_transactions",
-          "tableTo": "bank_accounts",
-          "columnsFrom": [
-            "bank_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.bank_private_marks": {
@@ -10785,6 +10690,71 @@
         "documents_recurring_pair": {
           "name": "documents_recurring_pair",
           "value": "(\"documents\".\"recurring_document_id\" is null) = (\"documents\".\"recurring_period\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.dunning_holds": {
+      "name": "dunning_holds",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hold_until": {
+          "name": "hold_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "dunning_holds_invoice_id_invoices_id_fk": {
+          "name": "dunning_holds_invoice_id_invoices_id_fk",
+          "tableFrom": "dunning_holds",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "dunning_holds_invoice_id_unique": {
+          "name": "dunning_holds_invoice_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "dunning_holds_reason": {
+          "name": "dunning_holds_reason",
+          "value": "length(btrim(\"dunning_holds\".\"reason\")) > 0"
         }
       },
       "isRLSEnabled": false

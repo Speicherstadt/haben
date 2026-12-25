@@ -2,7 +2,7 @@
 title: "Liquiditätsvorschau: Kontostand der nächsten Wochen und Monate"
 description: >-
   Erwarteter Kontostand aus offenen Posten, Dauerbelegen, Steuern, Darlehen und Löhnen, mit Tiefpunkt, Szenario „Kunde
-  zahlt später“ und Steuer-Rücklage.
+  zahlt später“, Steuer-Rücklage und Rückblick.
 ---
 
 # Liquiditätsvorschau
@@ -196,13 +196,36 @@ Unten auf der Seite trägst du ein, wie viel mindestens auf den Konten bleiben s
 
 Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquiditaet` ([KI-Assistenten](ki-assistenten.md#werkzeuge)).
 
+## Rückblick
+
+Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau lag. Du wählst eine [Momentaufnahme](#momentaufnahmen); ohne Wahl steht dort die jüngste, die mindestens vier Wochen alt ist, sonst die älteste. Kurve und Tabelle vergleichen den vorhergesagten mit dem tatsächlichen Kontostand, je Woche oder Monat zum letzten Tag; noch nicht bekannte Zeiträume klappst du unter der Tabelle auf. Ein Minus heißt: weniger Geld als vorhergesagt.
+
+- Verglichen werden dieselben Konten wie in der Aufnahme. Der tatsächliche Stand ist der letzte bekannte minus die Umsätze danach.
+- Der Vergleich endet gestern oder dort, wo die Umsätze eines Kontos enden; ein Hinweis nennt das Konto. Er nennt auch Kontoauszüge seit der Aufnahme, die nicht aneinander anschließen, stillgelegte Konten, auf denen noch Geld steht, und Konten ohne Umsätze.
+- Ist ein Konto der Aufnahme inzwischen ausgeschlossen oder ohne Kontostand, bleibt nur die Vorhersage stehen.
+
+**Woher die Abweichung kommt** steht unter der Kurve für alle ganz bekannten Wochen, die größte Abweichung zuerst. Was tatsächlich floss, nimmt Haben aus dem [Bankabgleich](bank.md):
+
+| Gruppe | Was dazu zählt |
+| --- | --- |
+| Rechnungen | auch wiederkehrende, Abschläge und Überzahlungen |
+| Belege | auch Dauerbelege |
+| Steuern | Umsatzsteuer, Vorauszahlungen und Nachzahlungen |
+| Lohn und Beiträge | Löhne, Lohnsteuer und Sozialversicherung |
+| Darlehen | Raten; eine Auszahlung kennt die Vorschau nicht |
+| Nicht in der Vorschau | etwa Privatentnahmen, Gebühren, Direktbuchungen, Übertrag auf ein anderes Konto und Umsätze eines seitdem privaten Kontos |
+| Noch nicht zugeordnet | Umsätze ohne Zuordnung |
+| Startstand | Der Stand vor der Aufnahme hat sich nachträglich geändert, etwa durch später importierte Umsätze oder einen Anfangsbestand |
+
+Ob eine Zahlung nur später kommt oder ausbleibt, zeigt erst die Zeit danach. Ansehen ändert nichts; die Steuerberatung sieht den Rückblick auch.
+
 ## Momentaufnahmen
 
-Einmal je Woche, ab Montag, speichert Haben, was die Vorschau für die nächsten 13 Wochen erwartet: Kontostand am Start, Stand je Tag und die Summe je Quelle und Woche, ohne Namen und Einzelposten. Eine Ansicht dazu gibt es noch nicht; die Aufnahmen sind die Grundlage für einen Vergleich der Vorschau mit den Kontoständen.
+Einmal je Woche, ab Montag, speichert Haben, was die Vorschau für die nächsten 13 Wochen erwartet: Kontostand am Start, Stand je Tag und die Summe je Quelle und Woche, ohne Namen und Einzelposten. Daraus entsteht der [Rückblick](#rückblick).
 
 - Die erste entsteht kurz nach dem Update. Lief Haben am Montag nicht, holt es die Aufnahme in derselben Woche nach, eine ganz verpasste Woche nicht.
 - Ohne Kontostand gibt es keine Aufnahme; einer nur für Kreditkarten oder Rücklagen genügt nicht.
-- Ohne Zeitplaner ([`HABEN_SCHEDULER=off`](installation-konfiguration.md#umgebungsvariablen)) entstehen keine Aufnahmen, einen Rückblick auf diese Zeit gibt es dann nicht.
+- Ohne Zeitplaner ([`HABEN_SCHEDULER=off`](installation-konfiguration.md#umgebungsvariablen)) entstehen keine Aufnahmen und damit kein Rückblick.
 - Nach zwei Jahren löscht Haben sie; das [Änderungsprotokoll](architektur.md#unveränderbarkeit-und-manipulationserkennung) behält ihren Inhalt.
 
 ## Grenzen

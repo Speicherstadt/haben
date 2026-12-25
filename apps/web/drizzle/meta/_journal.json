@@ -4338,15 +4338,29 @@
     {
       "idx": 619,
       "version": "7",
-      "when": 1798229452157,
-      "tag": "0619_vorgemerkte_umsaetze",
+      "when": 1798228746645,
+      "tag": "0619_mahnsperre",
       "breakpoints": true
     },
     {
       "idx": 620,
       "version": "7",
-      "when": 1798229466163,
-      "tag": "0620_vorgemerkte_umsaetze_trigger",
+      "when": 1798228752626,
+      "tag": "0620_mahnsperre_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 621,
+      "version": "7",
+      "when": 1798230984193,
+      "tag": "0621_vorgemerkte_umsaetze",
+      "breakpoints": true
+    },
+    {
+      "idx": 622,
+      "version": "7",
+      "when": 1798230998660,
+      "tag": "0622_vorgemerkte_umsaetze_trigger",
       "breakpoints": true
     }
   ]

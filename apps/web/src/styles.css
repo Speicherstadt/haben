@@ -1432,9 +1432,13 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .belegtext-vorschau { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .belegtext-bearbeiten { grid-column: 2; grid-row: 2; align-self: center; white-space: nowrap; }
 .plan-cols { grid-template-columns: 60px repeat(5, minmax(100px, 1fr)) 80px; }
-.dunning-cols { grid-template-columns: 100px minmax(0, 1.4fr) 110px 120px minmax(0, 1.4fr) 170px; }
+.dunning-cols { grid-template-columns: 100px minmax(0, 1.4fr) 110px 120px minmax(0, 1.4fr) 196px; }
 /* Am Laptop sagt der Kopf der Spalte „Überfällig“ */
 .dunning-cols .overdue-word { display: none; }
+.dunning-cols .dunning-until { display: none; }
+/* Lange Wörter in Kunde, Zuletzt und Grund brechen um, statt in die Nachbarspalte zu ragen */
+.dunning-cols > :is(:nth-child(2), :nth-child(5)) { overflow-wrap: anywhere; hyphens: auto; }
+.dunning-actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; text-align: right; }
 .recurring-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 120px 110px 120px; }
 .recurring-history-cols { grid-template-columns: 110px minmax(0, 1fr) 120px; }
 .asset-cols { grid-template-columns: minmax(0, 2fr) 110px repeat(5, minmax(0, 1fr)) 140px; }
@@ -1542,22 +1546,31 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .fahrzeug-cols .status-detail { display: none; }
   .table-row.head.fahrzeug-cols > :nth-child(6) { display: none; }
   .recurring-cols { grid-template-columns: minmax(0, 1fr) 110px; }
+  .recurring-cols > :nth-child(2), .recurring-cols > :nth-child(3), .recurring-cols > :nth-child(5) { display: none; }
+  .asset-cols > :nth-child(n + 2):not(:nth-child(5), :nth-child(8)), .table-row.head.asset-cols > :nth-child(8) { display: none; }
+}
+
+/* Mahnwesen: Neben der Seitenleiste reicht der Platz erst ab 1201 px für sechs Spalten. Medien- statt Containerabfrage, weil
+   ein Size-Container je nach Browser das fest schwebende Menü ⋯ der Zeile verschiebt */
+@media (max-width: 1200px) {
   /* Oben die Nummer als Link über beide Spalten (neben dem Knopf bräche sie bei 320 px um), darunter der Kunde mit dem
      Betrag rechts und „34 Tage überfällig“; unten Zuletzt samt „Frist läuft bis …“ (der Knopf sagt das nicht mehr, #2108)
      und der Knopf (#2185). Umgestellt über Flächen statt im Markup, so folgen Tab und Screenreader weiter der
      Spaltenfolge. Ohne Kopf sagt „überfällig“, was die Tage zählen; das Fälligkeitsdatum entfällt */
-  .dunning-cols { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nummer nummer" "kunde offen" "tage tage" "zuletzt knopf"; row-gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+  /* Drei Spalten, damit die Knöpfe nicht die Breite des Betrags bestimmen und der Kundenname Platz behält */
+  .dunning-cols { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "nummer nummer nummer" "kunde kunde offen" "tage tage tage" "zuletzt knopf knopf"; row-gap: 4px; padding-top: 8px; padding-bottom: 8px; }
   .dunning-cols > :nth-child(1) { grid-area: nummer; }
   .dunning-cols > :nth-child(2) { grid-area: kunde; align-self: first baseline; }
   .dunning-cols > :nth-child(3) { grid-area: tage; }
-  .dunning-cols > :nth-child(4) { grid-area: offen; align-self: first baseline; }
+  .dunning-cols > :nth-child(4) { grid-area: offen; align-self: first baseline; justify-self: end; }
   .dunning-cols > :nth-child(5) { grid-area: zuletzt; }
   .dunning-cols > :nth-child(6) { grid-area: knopf; }
-  .dunning-cols .overdue-word { display: inline; }
+  .dunning-cols .overdue-word,
+  .dunning-cols .dunning-until { display: inline; }
   .dunning-cols > :nth-child(3) > .muted, .table-row.head.dunning-cols { display: none; }
-  .recurring-cols > :nth-child(2), .recurring-cols > :nth-child(3), .recurring-cols > :nth-child(5) { display: none; }
-  .asset-cols > :nth-child(n + 2):not(:nth-child(5), :nth-child(8)), .table-row.head.asset-cols > :nth-child(8) { display: none; }
 }
+/* Neben Knopf und ⋯ blieben für „Zuletzt“ bei 320 px nur 42 px: Die Knöpfe stehen dort in einer eigenen Zeile */
+@media (max-width: 340px) { .dunning-cols { grid-template-areas: "nummer nummer nummer" "kunde kunde offen" "tage tage tage" "zuletzt zuletzt zuletzt" "knopf knopf knopf"; } }
 
 .recurring-invoice-list { container: recurring-invoice-list / inline-size; }
 .recurring-invoice-cols > :first-child { min-width: 0; overflow-wrap: anywhere; }
