@@ -7,6 +7,12 @@ import { invoicePosting, type PostingLine } from "./posting.ts";
 
 // Rechnung über 1.450,00 € netto, 275,50 € Umsatzsteuer, 1.725,50 € brutto
 const totals = computeInvoiceTotals([{ quantity: 1000, unitPrice: 145_000, taxRate: 1900 }]);
+/** Von Hand geschriebene Zeilen tragen keinen Steuerschlüssel */
+const betrag = (kontenrahmen: "SKR03" | "SKR04", lines: readonly (Pick<PostingLine, "account" | "debit" | "credit"> & Partial<PostingLine>)[]) =>
+  buchungsbetrag(
+    kontenrahmen,
+    lines.map((l) => ({ ...l, taxCode: l.taxCode ?? null })),
+  );
 const gegenbuchung = (lines: PostingLine[]) => lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit }));
 
 describe("buchungsbetrag", () => {
@@ -17,8 +23,8 @@ describe("buchungsbetrag", () => {
     ["SKR04", "soll"],
   ] as const)("%s, %s: Rechnung und Zahlung zeigen den Rechnungsbetrag, auch in der Gegenbuchung", (kontenrahmen, versteuerung) => {
     for (const lines of [invoicePosting(totals, kontenrahmen, versteuerung), invoicePaymentPosting(totals, totals.gross, kontenrahmen, versteuerung)]) {
-      expect(buchungsbetrag(kontenrahmen, lines)).toBe(172_550);
-      expect(buchungsbetrag(kontenrahmen, gegenbuchung(lines))).toBe(172_550);
+      expect(betrag(kontenrahmen, lines)).toBe(172_550);
+      expect(betrag(kontenrahmen, gegenbuchung(lines))).toBe(172_550);
     }
   });
 
@@ -34,8 +40,8 @@ describe("buchungsbetrag", () => {
         [true, 20],
       ] as const) {
         const lines = documentPosting(beleg, "software", kontenrahmen, "einzelunternehmen", "bank", abzug, undefined, privat, art);
-        expect(buchungsbetrag(kontenrahmen, lines), `${art}, Abzug ${abzug}, privat ${privat} %`).toBe(100_000);
-        expect(buchungsbetrag(kontenrahmen, gegenbuchung(lines))).toBe(100_000);
+        expect(betrag(kontenrahmen, lines), `${art}, Abzug ${abzug}, privat ${privat} %`).toBe(100_000);
+        expect(betrag(kontenrahmen, gegenbuchung(lines))).toBe(100_000);
       }
   });
 
@@ -45,7 +51,7 @@ describe("buchungsbetrag", () => {
       { quantity: 1000, unitPrice: 100_000, taxRate: 1900 },
       { quantity: 1000, unitPrice: -20_000, taxRate: 700 },
     ]);
-    expect(buchungsbetrag("SKR03", invoicePaymentPosting(gemischt, gemischt.gross, "SKR03", "ist"))).toBe(97_600);
+    expect(betrag("SKR03", invoicePaymentPosting(gemischt, gemischt.gross, "SKR03", "ist"))).toBe(97_600);
   });
 
   it.each([
@@ -55,9 +61,9 @@ describe("buchungsbetrag", () => {
     const soll = (account: string, debit: number) => ({ account, debit, credit: 0 });
     const haben = (account: string, credit: number) => ({ account, debit: 0, credit });
     const eroeffnung = [soll(k.bank, 1_000_000), soll(k.vorsteuer, 50_000), haben(k.ust, 80_000), haben(k.kapital, 970_000)];
-    expect(buchungsbetrag(kontenrahmen, eroeffnung)).toBe(1_050_000);
+    expect(betrag(kontenrahmen, eroeffnung)).toBe(1_050_000);
     const abschluss = [soll(k.ust, 190_000), haben(k.vorsteuer, 40_000), haben(k.vorauszahlung, 150_000)];
-    expect(buchungsbetrag(kontenrahmen, abschluss)).toBe(190_000);
+    expect(betrag(kontenrahmen, abschluss)).toBe(190_000);
   });
 
   it("zählt eine Umbuchung nur zwischen Steuerkonten voll", () => {
@@ -65,10 +71,10 @@ describe("buchungsbetrag", () => {
       { account: "1576", debit: 1_900, credit: 0 },
       { account: "1548", debit: 0, credit: 1_900 },
     ];
-    expect(buchungsbetrag("SKR03", umbuchung)).toBe(1_900);
+    expect(betrag("SKR03", umbuchung)).toBe(1_900);
   });
 
   it("zählt eine Meldebuchung ohne Betrag als 0", () => {
-    expect(buchungsbetrag("SKR04", [{ account: "1200", debit: 0, credit: 0 }])).toBe(0);
+    expect(betrag("SKR04", [{ account: "1200", debit: 0, credit: 0 }])).toBe(0);
   });
 });

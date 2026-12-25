@@ -56,7 +56,7 @@ export function DeliveryNotesCard({
       await navigate({ to: "/lieferscheine/$id", params: { id: draft.id } });
     });
   return (
-    <KarteOderAbschnitt id="delivery-notes-heading" titel="Lieferscheine" kurz={notes.length ? String(notes.length) : ""} aufklappen={aufklappen}>
+    <KarteOderAbschnitt id="delivery-notes-heading" titel="Lieferscheine" kurz={notes.length ? `${notes.length} erfasst` : ""} aufklappen={aufklappen}>
       <NoticeBanner notice={notice} />
       {notes.length === 0 ? (
         <p className="small muted" style={{ margin: 0 }}>
