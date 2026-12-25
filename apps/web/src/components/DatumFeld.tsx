@@ -335,8 +335,9 @@ function DatumText({
         if (gelesen !== null && gelesen !== wert) setze(gelesen);
       }}
       onBlur={(event) => {
-        // Beim Wechsel ins andere Fenster behält das Feld den Fokus der Seite: „1.7.20“ kann noch 2026 werden
-        if (document.activeElement !== event.currentTarget) kurzesUebernehmen();
+        // Beim Wechsel ins andere Fenster behält das Feld den Fokus der Seite: Es ist nicht fertig, „1.7.20“ kann noch 2026 werden
+        if (document.activeElement === event.currentTarget) return;
+        kurzesUebernehmen();
         verlassen(event.relatedTarget);
         if (entwurf !== null && parseDateInput(entwurf, germanDay(new Date())) !== null) setEntwurf(null);
       }}
