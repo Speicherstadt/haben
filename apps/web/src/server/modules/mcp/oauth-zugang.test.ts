@@ -99,10 +99,10 @@ describe.skipIf(!testDatabaseUrl)("Zugang zum OAuth-Weg (Postgres)", () => {
     expect(mcp.freshLogin(vor(4).signedInAt, now)).toBe(true);
     expect(mcp.freshLogin(vor(6).signedInAt, now)).toBe(false);
 
-    await expect(mcp.decideAuthorization(authorizeParams(client.client_id), vor(6), true, now)).rejects.toThrow(/erneut anmelden/);
-    const denied = new URL(await mcp.decideAuthorization(authorizeParams(client.client_id), vor(60), false, now));
+    await expect(mcp.decideAuthorization(authorizeParams(client.client_id), vor(6), true, [], now)).rejects.toThrow(/erneut anmelden/);
+    const denied = new URL(await mcp.decideAuthorization(authorizeParams(client.client_id), vor(60), false, [], now));
     expect(denied.searchParams.get("error")).toBe("access_denied");
-    const approved = new URL(await mcp.decideAuthorization(authorizeParams(client.client_id), vor(4), true, now));
+    const approved = new URL(await mcp.decideAuthorization(authorizeParams(client.client_id), vor(4), true, [], now));
     expect(approved.searchParams.get("code")).toBeTruthy();
   });
 });
