@@ -1,4 +1,4 @@
-import { LINE_DETAIL_MAX } from "@haben/core";
+import { LINE_DETAIL_MAX, LIST_LINE } from "@haben/core";
 
 /*
  * Pflichtfelder eines Artikels (#1142), etwa „Seriennummer“: Jede Rechnungsposition mit dem Artikel braucht dazu einen Wert,
@@ -15,15 +15,12 @@ export const PFLICHTFELD_WERT_MAX = 500;
 /** Text ohne Unterschied zwischen Groß- und Kleinschreibung, Zeilenumbrüchen und doppelten Leerzeichen */
 export const vergleichbar = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
 
-/** Zeile, die auf dem Blatt ein Listenpunkt ist */
-const LISTENPUNKT = /^\s*(?:-|\d+\.)\s/;
-
 /** Warum sich ein Pflichtfeld nicht so nennen lässt; null = es geht. `andere`: die übrigen Namen am selben Artikel */
 export function pflichtfeldNameFehler(name: string, andere: readonly string[]): string | null {
   if (name.trim() === "") return "Gib dem Pflichtfeld einen Namen oder entferne es.";
   // Am ersten Doppelpunkt der Zeile endet der Name, und Listen- und Formatierungszeichen läse das Blatt als Auszeichnung
   if (/[:*_`\p{Cc}\p{Zl}\p{Zp}]/u.test(name)) return "Lass im Namen Doppelpunkt, * _ ` und Zeilenumbruch weg.";
-  if (LISTENPUNKT.test(name)) return "Beginne den Namen nicht mit „-“ oder „1.“, das wäre auf dem Beleg eine Liste.";
+  if (LIST_LINE.test(name.trim())) return "Beginne den Namen nicht mit „-“ oder „1.“, das wäre auf dem Beleg eine Liste.";
   if (name.trim().length > PFLICHTFELD_NAME_MAX) return `Kürze den Namen auf höchstens ${PFLICHTFELD_NAME_MAX} Zeichen.`;
   return andere.some((anderer) => vergleichbar(anderer) === vergleichbar(name)) ? "Wähle einen anderen Namen, diesen gibt es schon." : null;
 }
@@ -70,7 +67,7 @@ export function beschreibungTeilen(detail: string, namen: readonly string[]): { 
     const feld = felder[z];
     if (!feld) return true;
     // Ohne Wert ist die Zeile ein Platzhalter, über einer Liste aber deren Überschrift, etwa „Lieferumfang:“
-    if (!feld.wert.trim()) return LISTENPUNKT.test(zeilen[z + 1] ?? "");
+    if (!feld.wert.trim()) return LIST_LINE.test(zeilen[z + 1] ?? "");
     gefunden[feld.i]!.push(feld.wert);
     return false;
   });

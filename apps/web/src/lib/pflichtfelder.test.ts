@@ -59,9 +59,10 @@ describe("Werte in der Beschreibung", () => {
   });
 
   test("ohne Wert ist die Zeile über einer Liste eine Überschrift und bleibt stehen, sonst ein Platzhalter und entfällt", () => {
-    const liste = "Lieferumfang:\n- Netzteil\n- Tasche";
-    expect(beschreibungTeilen(liste, ["Lieferumfang"])).toEqual({ text: liste, werte: [""] });
-    expect(mitPflichtwerten(liste, ["Lieferumfang"], ["komplett"])).toBe(`${liste}\nLieferumfang: komplett`);
+    for (const liste of ["Lieferumfang:\n- Netzteil\n- Tasche", "Lieferumfang:\n* Netzteil\n* Tasche", "Lieferumfang:\n1. Netzteil\n2. Tasche"]) {
+      expect(beschreibungTeilen(liste, ["Lieferumfang"])).toEqual({ text: liste, werte: [""] });
+      expect(mitPflichtwerten(liste, ["Lieferumfang"], ["komplett"])).toBe(`${liste}\nLieferumfang: komplett`);
+    }
     expect(beschreibungTeilen("16 GB\nSeriennummer:\nInventarnummer: 7\n", namen)).toEqual({ text: "16 GB\n", werte: ["", "7"] });
     expect(mitPflichtwerten("Seriennummer:\n16 GB", namen, ["A1"])).toBe("16 GB\nSeriennummer: A1");
   });
