@@ -1,6 +1,6 @@
 import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, EXCHANGE_RATE_SOURCE_KEYS, inBasisPoints, inCents, SELF_ASSESSED_TAX_KEYS } from "@haben/core";
 import { z } from "zod";
-import { documentReferenceSchema } from "../belege/index.ts";
+import { documentReferenceSchema, RECHNUNGSREFERENZ_LAENGE } from "../belege/index.ts";
 import { kennungAngabe } from "../kostenstellen/index.ts";
 import { MAX_DOCUMENT_MB } from "./http.ts";
 import { documentTaxShape } from "./document-tax-schema.ts";
@@ -115,6 +115,8 @@ const documentSummaryShape = {
 export const documentSummarySchema = z.object(documentSummaryShape).register(responseSchemas, { id: "DocumentSummary" });
 export const documentListSchema = page(documentSummarySchema).register(responseSchemas, { id: "DocumentList" });
 
+const NUR_E_RECHNUNG = `nur lesend, höchstens die ersten ${RECHNUNGSREFERENZ_LAENGE} Zeichen; leer = keine oder keine E-Rechnung`;
+
 const documentAsset = z.object({
   name: z.string(),
   kind: z.enum(ASSET_KIND_KEYS),
@@ -130,6 +132,8 @@ export const documentSchema = z
     extractionError: z.string().nullable().describe("Hinweis oder Fehler der Auslesung"),
     supplierUstId: z.string(),
     supplierContactId: z.uuid().nullable().describe("Lieferant aus den Kontakten (GET /kontakte/{id}); null = frei eingetragen"),
+    buyerOrderReference: z.string().describe(`Bestellnummer aus der E-Rechnung (BT-13), ${NUR_E_RECHNUNG}`),
+    despatchAdviceReference: z.string().describe(`Lieferscheinnummer aus der E-Rechnung (BT-16), ${NUR_E_RECHNUNG}`),
     dueDate: isoDate.nullable(),
     serviceFrom: isoDate.nullable().describe("Beginn des Leistungszeitraums laut Beleg"),
     serviceTo: isoDate.nullable().describe("Ende des Leistungszeitraums laut Beleg; „ausgeführt am“ ist der letzte Tag"),
@@ -202,6 +206,15 @@ export const documentSchema = z
   })
   .register(responseSchemas, { id: "Document" });
 
+/** Genauer Treffer wie externalId; was die Einzelansicht nennt, enthält keine Steuerzeichen und ist nie länger */
+const rechnungsreferenz = z
+  .string()
+  .trim()
+  .min(1)
+  .max(RECHNUNGSREFERENZ_LAENGE)
+  .regex(/^[^\p{Cc}]*$/u, "Nummer ohne Steuerzeichen")
+  .optional();
+
 export const documentQuerySchema = z
   .object({
     status: z
@@ -210,6 +223,8 @@ export const documentQuerySchema = z
       .describe("neu = „Zu prüfen“ ohne Vorlagegrundlagen (abgelegt/in Vorlage ausgeschlossen, #3298), gebucht, wartend = wartet auf den Umrechnungskurs"),
     externalSource: z.string().trim().min(1).max(40).optional().describe("Nur Belege aus dieser Quelle"),
     externalId: z.string().trim().min(1).max(100).optional().describe("Mit externalSource: der Beleg zu diesem Dokument"),
+    buyerOrderReference: rechnungsreferenz.describe("Nur E-Rechnungen mit genau dieser Bestellnummer (BT-13)"),
+    despatchAdviceReference: rechnungsreferenz.describe("Nur E-Rechnungen mit genau dieser Lieferscheinnummer (BT-16)"),
     ...pageQuery,
   })
   .strict();
