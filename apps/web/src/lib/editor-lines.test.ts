@@ -56,6 +56,14 @@ it("liest eine gespeicherte Textzeile ins Formular und gibt sie beim Speichern z
   expect(toLineState({ ...gespeichert, textAfter: "" }).textAfter).toBeNull();
 });
 
+it("hält den Lieferschein einer Position vom Laden bis zum Speichern (#3546)", () => {
+  const position = { description: "Sensor", quantity: 1000, unit: "Stk." as const, unitPrice: 100, taxRate: 1900 as const };
+  const deliveryNoteId = "00000000-0000-4000-8000-000000000001";
+  expect(parseLine(toLineState({ ...position, deliveryNoteId })).deliveryNoteId).toBe(deliveryNoteId);
+  // Ohne ihn fehlt das Feld: Die Auftragsbestätigung nimmt dieselben Zeilen, ihr Schema kennt es nicht
+  expect(parseLine(toLineState({ ...position, deliveryNoteId: null }))).not.toHaveProperty("deliveryNoteId");
+});
+
 describe("positionsFehler", () => {
   it("ist ohne Fehler für eine vollständige Position", () => {
     expect(positionsFehler(zeile(gueltig))).toEqual(ohneFehler);
