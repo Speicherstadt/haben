@@ -10,7 +10,8 @@ import {
   type TaxCode,
   type Versteuerung,
 } from "@haben/core";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { inBloecken } from "../../db/in-bloecken.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { versteuerungForYear } from "../stammdaten/index.ts";
 
@@ -107,36 +108,42 @@ async function hasNewAdvance(id: string, q: Db | Tx): Promise<boolean> {
 }
 
 /** Nur Steuer- und Verfahrensfelder cachen; PDF/XML gehören nicht zu den Auswertungsreferenzen. */
+const TAX_METADATA = {
+  id: schema.invoices.id,
+  issueDate: schema.invoices.issueDate,
+  correctsId: schema.invoices.correctsId,
+  replacesInvoiceId: schema.invoices.replacesInvoiceId,
+  advanceAccounting: schema.invoices.advanceAccounting,
+  advanceType: schema.invoices.advanceType,
+  variant: schema.invoices.variant,
+  kind: schema.invoices.kind,
+  status: schema.invoices.status,
+  serviceFrom: schema.invoices.serviceFrom,
+  serviceTo: schema.invoices.serviceTo,
+  serviceDate: schema.invoices.serviceDate,
+  taxTreatment: schema.invoices.taxTreatment,
+  number: schema.invoices.number,
+  exemptRule: schema.invoices.exemptRule,
+  externalSource: schema.invoices.externalSource,
+};
+
 function invoiceMetadataReader(q: Db | Tx) {
   const snapshots = new Map<string, Promise<TaxMetadata | undefined>>();
   function snapshotById(id: string): Promise<TaxMetadata | undefined> {
-    let found = snapshots.get(id);
-    if (!found) {
-      found = q
-        .select({
-          id: schema.invoices.id,
-          issueDate: schema.invoices.issueDate,
-          correctsId: schema.invoices.correctsId,
-          replacesInvoiceId: schema.invoices.replacesInvoiceId,
-          advanceAccounting: schema.invoices.advanceAccounting,
-          advanceType: schema.invoices.advanceType,
-          variant: schema.invoices.variant,
-          kind: schema.invoices.kind,
-          status: schema.invoices.status,
-          serviceFrom: schema.invoices.serviceFrom,
-          serviceTo: schema.invoices.serviceTo,
-          serviceDate: schema.invoices.serviceDate,
-          taxTreatment: schema.invoices.taxTreatment,
-          number: schema.invoices.number,
-          exemptRule: schema.invoices.exemptRule,
-          externalSource: schema.invoices.externalSource,
-        })
+    const found =
+      snapshots.get(id) ??
+      q
+        .select(TAX_METADATA)
         .from(schema.invoices)
         .where(eq(schema.invoices.id, id))
         .then(([row]) => row);
-      snapshots.set(id, found);
-    }
+    snapshots.set(id, found);
     return found;
+  }
+  async function preload(ids: Iterable<string | null | undefined>): Promise<void> {
+    const missing = [...new Set(ids)].filter((id): id is string => !!id && !snapshots.has(id));
+    const rows = await inBloecken(missing, (block) => q.select(TAX_METADATA).from(schema.invoices).where(inArray(schema.invoices.id, block)));
+    for (const row of rows) snapshots.set(row.id, Promise.resolve(row));
   }
   async function snapshot(invoice: Reference): Promise<Reference> {
     if (!invoice.id) return invoice;
@@ -146,7 +153,7 @@ function invoiceMetadataReader(q: Db | Tx) {
     const supplied = Object.fromEntries(Object.entries(invoice).filter(([, value]) => value !== undefined));
     return { ...stored, ...supplied };
   }
-  return { snapshotById, snapshot };
+  return { snapshotById, snapshot, preload };
 }
 
 /**
@@ -155,7 +162,7 @@ function invoiceMetadataReader(q: Db | Tx) {
  * § 13 UStG/UStAE 13.6: Bei ausdrücklich erbrachten Leistungen bestimmt das Leistungsjahr das Verfahren.
  */
 export function invoiceTaxReader(q: Db | Tx = db) {
-  const { snapshotById, snapshot } = invoiceMetadataReader(q);
+  const { snapshotById, snapshot, preload } = invoiceMetadataReader(q);
   const originals = new Map<string, Promise<Reference>>();
   const performances = new Map<string, Promise<string | null>>();
   const modes = new Map<number, Promise<Versteuerung>>();
@@ -169,6 +176,10 @@ export function invoiceTaxReader(q: Db | Tx = db) {
       originals.set(parentId, found);
     }
     return found;
+  }
+  /** Anfang der Kette einer Rechnung, von der nur die Kennung da ist, etwa an einer Zahlung */
+  async function originalById(id: string): Promise<Reference> {
+    return original((await snapshotById(id))!);
   }
   async function performanceDate(invoice: Reference): Promise<string | null> {
     const load = async () =>
@@ -254,7 +265,20 @@ export function invoiceTaxReader(q: Db | Tx = db) {
     }
     return performed && advanceUsesPayments(invoice.taxTreatment) && (await companyMode(invoice)) === "soll" ? performed : invoice.issueDate;
   }
-  return { original, taxYear, modeForYear, companyMode, postingMode, paymentPostingMode, managedAdvance, invoicePostingAllowed, date };
+  return {
+    /** Lädt viele Rechnungen mit einer Abfrage; vor einer Schleife, die sonst je Rechnung eine stellt */
+    preload,
+    original,
+    originalById,
+    taxYear,
+    modeForYear,
+    companyMode,
+    postingMode,
+    paymentPostingMode,
+    managedAdvance,
+    invoicePostingAllowed,
+    date,
+  };
 }
 
 /** Letzter Tag des Monats nach dem Datum (JJJJ-MM-TT) */
