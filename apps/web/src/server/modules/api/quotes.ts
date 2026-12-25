@@ -1,5 +1,6 @@
 import { mitFestemSatz } from "@haben/core";
 import type { z } from "zod";
+import { kontaktReferenzen, referenzWerte } from "../../../lib/referenzen.ts";
 import {
   confirmedQuantities,
   createQuoteDraft,
@@ -11,6 +12,7 @@ import {
   newQuoteDefaults,
   quoteDraftInputOf,
   quoteDraftSchema,
+  referenzenFuerNeuenKunden,
   texteNachKundenwechsel,
   updateQuoteDraft,
   withDraftVersion,
@@ -64,9 +66,7 @@ function quoteOut(row: ListRow, { quote, lines, choices }: Detail, confirmed: Ma
     serviceTo: quote.serviceTo,
     intro: quote.intro,
     note: quote.note,
-    buyerOrderReference: quote.buyerOrderReference,
-    sellerOrderReference: quote.sellerOrderReference,
-    despatchAdviceReference: quote.despatchAdviceReference,
+    ...referenzWerte(quote),
     deliveryAddress: deliveryAddressOf(quote),
     language: quote.language,
     currency: quote.currency,
@@ -143,7 +143,7 @@ export async function getQuoteHandler(request: ApiRequest): Promise<ApiResult> {
 
 /**
  * Neuer Entwurf mit den Vorgaben der Oberfläche: gültig ab dem Angebotsdatum so lange wie ein neues Angebot in Haben,
- * Standard-Textbausteine, Steuer des Kunden oder aus den Firmendaten, Sprache des Kunden; die Standardanhänge hängt createQuoteDraft an.
+ * Standard-Textbausteine, Steuer des Kunden oder aus den Firmendaten, Sprache, Bestellung und Vertrag des Kunden; die Standardanhänge hängt createQuoteDraft an.
  * Eine optionale externe Referenz macht Wiederholungen nach einem Verbindungsabbruch sicher.
  */
 export async function createQuoteHandler(request: ApiRequest): Promise<ApiResult> {
@@ -158,7 +158,12 @@ export async function createQuoteHandler(request: ApiRequest): Promise<ApiResult
   const contact = shape.data.contactId ? (await getContact(shape.data.contactId))?.contact : undefined;
   const defaults = await newQuoteDefaults(shape.data.issueDate ?? request.today, contact?.letterheadProfileId);
   const steuer = await kundenSteuer(contact, request.body);
-  const merged = { ...defaults, ...(contact ? { language: contact.language } : {}), ...steuer, ...(request.body as Record<string, unknown>) };
+  const merged = {
+    ...defaults,
+    ...(contact ? { language: contact.language, ...kontaktReferenzen(contact) } : {}),
+    ...steuer,
+    ...(request.body as Record<string, unknown>),
+  };
   const input = validate(quoteDraftSchema, merged);
   if ("failure" in input) return input.failure;
   if (steuer) input.data.lines = mitFestemSatz(input.data.lines, input.data.taxTreatment);
@@ -211,7 +216,8 @@ async function updateQuote(request: ApiRequest): Promise<ApiResult | null> {
   const neuerKunde = "contactId" in body && body.contactId !== quote.contactId;
   // Mit dem Markenprofil des neuen Kunden kommen dessen Standardtexte (#245), wie im Editor
   const texte = neuerKunde ? await texteNachKundenwechsel("angebot", quote, body.contactId as string | null) : {};
-  const merged = { ...quoteDraftInputOf(quote, lines), ...texte, ...body };
+  const referenzen = neuerKunde ? await referenzenFuerNeuenKunden(quote, body.contactId as string | null) : {};
+  const merged = { ...quoteDraftInputOf(quote, lines), ...texte, ...referenzen, ...body };
   // Ein Ansprechpartner gehört zu genau einem Kunden (#424): Wechselt der Kunde, entfällt die Person, die jemand in Haben gewählt hat
   // Ebenso die Bankverbindung (#1887): Ohne Angabe gilt dann die Vorgabe des neuen Kunden (bankverbindungFuerEntwurf)
   // und das Markenprofil (#245, markenprofilFuerEntwurf)

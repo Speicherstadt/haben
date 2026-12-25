@@ -91,6 +91,8 @@ function textFields(text: (name: keyof ContactInput) => string) {
     iban: text("iban").replace(/\s/g, "").toUpperCase(),
     leitwegId: text("leitwegId"),
     unsereLieferantennummer: text("unsereLieferantennummer"),
+    buyerOrderReference: text("buyerOrderReference"),
+    contractReference: text("contractReference"),
     lieferantennummer: text("lieferantennummer"),
     anrede: text("anrede"),
   };

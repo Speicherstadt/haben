@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
 import { kostenNachWechsel, kostenstellenDesProfils } from "../lib/marken-kostenstellen.ts";
+import { referenzenNachKundenwechsel } from "../lib/referenzen.ts";
 import { texteImProfil } from "../lib/standard-texte.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { steuerBeiKundenwechsel, vorgewaehlterAnsprechpartner } from "../lib/invoice.ts";
@@ -151,6 +152,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setContactPersonId,
     setDeducts,
     setDelivery,
+    setReferences,
     setFormat,
     setLanguage,
     setLines,
@@ -216,6 +218,11 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     else if (chosen?.leitwegId) setFormat("xrechnung-cii");
     if (chosen) setLanguage(chosen.language ?? "de");
     if (value !== contactId) steuerNachKunde(chosen);
+    // Bestellung und Vertrag (#688)
+    if (value !== contactId) {
+      const bisher = contacts.find((c) => c.id === contactId);
+      setReferences((prev) => ({ ...prev, ...referenzenNachKundenwechsel(prev, bisher, chosen) }));
+    }
     if (kind === "rechnung") zahlungNachKunde(chosen);
     // Ein Mandat gehört zu genau einem Kunden: das jüngste gültige des neuen
     if (lastschrift) setMandateId(mandates.find((m) => m.contactId === value)?.id ?? "");

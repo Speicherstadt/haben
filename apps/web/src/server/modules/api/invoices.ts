@@ -1,5 +1,6 @@
 import { discountFromColumns, invoiceDueDate, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import type { z } from "zod";
+import { kontaktReferenzen, referenzWerte } from "../../../lib/referenzen.ts";
 import {
   activeInvoiceByReference,
   createDraftForReference,
@@ -14,6 +15,7 @@ import {
   listInvoices,
   newDraftDefaults,
   rechnungZahlungen,
+  referenzenFuerNeuenKunden,
   texteNachKundenwechsel,
   updateDraft,
   withDraftVersion,
@@ -85,9 +87,7 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], paymen
     note: invoice.note,
     propertyRetention: invoice.propertyRetention,
     attachmentsInEInvoice: invoice.attachmentsInEInvoice,
-    buyerOrderReference: invoice.buyerOrderReference,
-    sellerOrderReference: invoice.sellerOrderReference,
-    despatchAdviceReference: invoice.despatchAdviceReference,
+    ...referenzWerte(invoice),
     deliveryAddress: deliveryAddressOf(invoice),
     language: invoice.language,
     taxTreatment: invoice.taxTreatment,
@@ -228,11 +228,11 @@ async function lastschriftProblem(input: z.output<typeof draftSchema>): Promise<
   return null;
 }
 
-/** Vorgaben eines Kunden wie im Rechnungseditor (chooseContact): sein Format, mit Leitweg-ID XRechnung, und seine Sprache */
-function contactDefaults(contact: Contact | undefined): { format?: NonNullable<Contact["defaultFormat"]>; language?: Contact["language"] } {
+/** Vorgaben eines Kunden wie im Rechnungseditor (chooseContact): sein Format, mit Leitweg-ID XRechnung, seine Sprache, Bestellung und Vertrag (#688) */
+function contactDefaults(contact: Contact | undefined) {
   if (!contact) return {};
   const format = contact.defaultFormat ?? (contact.leitwegId ? "xrechnung-cii" : null);
-  return { ...(format ? { format } : {}), language: contact.language };
+  return { ...(format ? { format } : {}), language: contact.language, ...kontaktReferenzen(contact) };
 }
 
 export async function listInvoicesHandler(request: ApiRequest): Promise<ApiResult> {
@@ -328,7 +328,8 @@ async function updateInvoice(request: ApiRequest): Promise<ApiResult | null> {
   const neuerKunde = "contactId" in body && body.contactId !== invoice.contactId;
   // Mit dem Markenprofil des neuen Kunden kommen dessen Standardtexte (#245), wie im Editor
   const texte = neuerKunde ? await texteNachKundenwechsel("rechnung", invoice, body.contactId as string | null) : {};
-  const merged = { ...draftInputOf(invoice, lines), ...texte, ...body, factoring: invoice.factoring };
+  const referenzen = neuerKunde ? await referenzenFuerNeuenKunden(invoice, body.contactId as string | null) : {};
+  const merged = { ...draftInputOf(invoice, lines), ...texte, ...referenzen, ...body, factoring: invoice.factoring };
   // Wird aus der Schlussrechnung etwas anderes, entfallen ihre Abzüge
   if (!("deducts" in body) && merged.variant !== "schluss") merged.deducts = [];
   // Ein Ansprechpartner gehört zu genau einem Kunden (#424): Wechselt der Kunde, entfällt die Person, die jemand in Haben gewählt hat;

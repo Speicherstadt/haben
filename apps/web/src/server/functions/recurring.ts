@@ -11,6 +11,7 @@ import {
   loadCompany,
   markenprofileFuerEditor,
 } from "../modules/stammdaten/index.ts";
+import { kontaktReferenzen } from "../../lib/referenzen.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
   createRecurring,
@@ -65,6 +66,8 @@ async function formContext() {
       taxTreatment: c.taxTreatment,
       taxExemption: c.taxExemption,
       paymentTermDays: c.paymentTermDays,
+      /** Vorgaben für Bestellung und Vertrag (#688) */
+      ...kontaktReferenzen(c),
       /** Sein Markenprofil (#245) und damit die Kostenstelle, wenn die Vorlage keins wählt */
       letterheadProfileId: c.letterheadProfileId,
       /** Sprache der erzeugten Rechnungen, für die Texte der Artikel */

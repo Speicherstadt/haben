@@ -10,6 +10,7 @@ import {
 } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
+import { referenzAusgabe, referenzEingabe } from "./referenzen-schemas.ts";
 import { paymentsSchema } from "./zahlungen-schema.ts";
 import { draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
 
@@ -159,9 +160,7 @@ const draftApiFields = {
   attachmentsInEInvoice: draftFields.attachmentsInEInvoice.describe(
     "Beim Festschreiben Anhänge samt Stundennachweis als rechnungsbegründende Unterlagen (BG-24) ins XML; höchstens 10 MB, sonst 422. Vorgabe false",
   ),
-  buyerOrderReference: draftFields.buyerOrderReference.describe("Bestellnummer des Kunden, in der E-Rechnung BT-13; leer = keine"),
-  sellerOrderReference: draftFields.sellerOrderReference.describe("Eigene Auftragsnummer, in der E-Rechnung BT-14; leer = keine"),
-  despatchAdviceReference: draftFields.despatchAdviceReference.describe("Lieferscheinnummer, in der E-Rechnung BT-16; leer = keine"),
+  ...referenzEingabe,
   deliveryAddress: draftFields.deliveryAddress
     .removeDefault()
     .describe(
@@ -304,9 +303,7 @@ export const invoiceSchema = z
     note: z.string(),
     propertyRetention: z.boolean(),
     attachmentsInEInvoice: z.boolean().describe("Anhänge samt Stundennachweis im XML der E-Rechnung (BG-24)"),
-    buyerOrderReference: z.string().describe("Bestellnummer des Kunden (BT-13); leer = keine"),
-    sellerOrderReference: z.string().describe("Eigene Auftragsnummer (BT-14); leer = keine"),
-    despatchAdviceReference: z.string().describe("Lieferscheinnummer (BT-16); leer = keine"),
+    ...referenzAusgabe,
     deliveryAddress: deliveryAddressOut,
     language: z.enum(["de", "en"]),
     taxTreatment: z.enum(TAX_TREATMENT_KEYS),

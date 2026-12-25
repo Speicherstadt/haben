@@ -1,11 +1,19 @@
-import type { OrderReferences } from "@haben/dokumente";
+import { ABRECHNUNGSOBJEKT_SCHEMATA, type OrderReferences } from "@haben/dokumente";
 import { z } from "zod";
+import {
+  type KontaktReferenzQuelle,
+  referenzenNachKundenwechsel,
+  REFERENZ_FELDER,
+  REFERENZ_MAX,
+  type ReferenzWerte,
+  referenzWerte,
+} from "../../../lib/referenzen.ts";
 
 /**
- * Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und Lieferschein (BT-16) an Rechnung und Angebot
- * (#389). EN 16931 kennt für die drei Kennungen keine Höchstlänge; 100 Zeichen reichen für jede Bestellnummer.
+ * Referenzen BT-11 bis BT-19 an Rechnung, Angebot und Vorlage (#389, #688). EN 16931 kennt für die Kennungen keine Höchstlänge;
+ * 100 Zeichen reichen für jede Bestellnummer. Was davon im Formular steht, sagt lib/referenzen.ts.
  */
-const reference = z.string().trim().max(100, "Höchstens 100 Zeichen").default("");
+const reference = z.string().trim().max(REFERENZ_MAX, "Höchstens 100 Zeichen").default("");
 
 export const referenceFieldsSchema = {
   /** Bestellnummer des Kunden (BT-13) */
@@ -14,37 +22,103 @@ export const referenceFieldsSchema = {
   sellerOrderReference: reference,
   /** Lieferscheinnummer (BT-16) */
   despatchAdviceReference: reference,
-};
+  /** Projektnummer (BT-11) */
+  projectReference: reference,
+  /** Vertragsnummer (BT-12) */
+  contractReference: reference,
+  /** Wareneingang beim Kunden (BT-15) */
+  receivingAdviceReference: reference,
+  /** Ausschreibung oder Los (BT-17) */
+  tenderReference: reference,
+  /** Abrechnungsobjekt (BT-18) */
+  invoicedObjectIdentifier: reference,
+  /** Kennungsschema des Abrechnungsobjekts (BT-18-1), Code aus UNTDID 1153 */
+  invoicedObjectScheme: z
+    .string()
+    .trim()
+    .refine((code) => code === "" || ABRECHNUNGSOBJEKT_SCHEMATA.has(code), "Kein Code der Liste UNTDID 1153")
+    .default(""),
+  /** Buchungsreferenz des Kunden (BT-19) */
+  buyerAccountingReference: reference,
+} satisfies Record<keyof ReferenzWerte, z.ZodType>;
 
-export interface ReferenceColumns {
-  buyerOrderReference: string;
-  sellerOrderReference: string;
-  despatchAdviceReference: string;
+/** Spalten an Rechnung und Angebot: Die drei aus #389 sind leer, die späteren null, wenn es keine gibt (0610) */
+type LeereSpalten = "buyerOrderReference" | "sellerOrderReference" | "despatchAdviceReference";
+export type ReferenceColumns = Record<LeereSpalten, string> & Record<Exclude<keyof ReferenzWerte, LeereSpalten>, string | null>;
+
+type ReferenceInput = Partial<Record<keyof ReferenzWerte, string | null | undefined>>;
+
+/** Referenzen zum Speichern: ohne Leerzeichen am Rand, ein Kennungsschema nur mit Abrechnungsobjekt */
+export function savedReferences(input: ReferenceInput): ReferenzWerte {
+  const werte = referenzWerte(input);
+  const sauber = Object.fromEntries(REFERENZ_FELDER.map((feld) => [feld, werte[feld].trim()])) as ReferenzWerte;
+  return { ...sauber, invoicedObjectScheme: sauber.invoicedObjectIdentifier && sauber.invoicedObjectScheme };
 }
 
-/** Spalten aus der Eingabe; fehlt ein Feld, ist es leer */
-export function referenceColumns(input: Partial<Record<keyof ReferenceColumns, string | undefined>>): ReferenceColumns {
+/** Spalten an Rechnung und Angebot aus der Eingabe oder einem anderen Beleg; fehlt ein Feld, gibt es die Referenz nicht */
+export function referenceColumns(input: ReferenceInput): ReferenceColumns {
+  const { buyerOrderReference, sellerOrderReference, despatchAdviceReference, ...spaetere } = savedReferences(input);
   return {
-    buyerOrderReference: input.buyerOrderReference?.trim() ?? "",
-    sellerOrderReference: input.sellerOrderReference?.trim() ?? "",
-    despatchAdviceReference: input.despatchAdviceReference?.trim() ?? "",
+    buyerOrderReference,
+    sellerOrderReference,
+    despatchAdviceReference,
+    projectReference: spaetere.projectReference || null,
+    contractReference: spaetere.contractReference || null,
+    receivingAdviceReference: spaetere.receivingAdviceReference || null,
+    tenderReference: spaetere.tenderReference || null,
+    invoicedObjectIdentifier: spaetere.invoicedObjectIdentifier || null,
+    invoicedObjectScheme: spaetere.invoicedObjectScheme || null,
+    buyerAccountingReference: spaetere.buyerAccountingReference || null,
   };
 }
+
+/** Name der Referenz im Dokument (OrderReferences) je Spalte */
+const IM_DOKUMENT = {
+  buyerOrderReference: "buyerOrder",
+  sellerOrderReference: "sellerOrder",
+  despatchAdviceReference: "despatchAdvice",
+  projectReference: "project",
+  contractReference: "contract",
+  receivingAdviceReference: "receivingAdvice",
+  tenderReference: "tender",
+  invoicedObjectIdentifier: "invoicedObject",
+  invoicedObjectScheme: "invoicedObjectScheme",
+  buyerAccountingReference: "buyerAccounting",
+} as const satisfies Record<keyof ReferenzWerte, keyof OrderReferences>;
 
 /** Die Referenzen für PDF und XML; ohne gesetzte Referenz nichts */
-export function documentReferences(row: ReferenceColumns): { references?: OrderReferences } {
-  const references: OrderReferences = {
-    ...(row.buyerOrderReference ? { buyerOrder: row.buyerOrderReference } : {}),
-    ...(row.sellerOrderReference ? { sellerOrder: row.sellerOrderReference } : {}),
-    ...(row.despatchAdviceReference ? { despatchAdvice: row.despatchAdviceReference } : {}),
-  };
-  return Object.keys(references).length > 0 ? { references } : {};
+export function documentReferences(row: ReferenceInput): { references?: OrderReferences } {
+  const gesetzt = REFERENZ_FELDER.flatMap((spalte) => (row[spalte] ? [[IM_DOKUMENT[spalte], row[spalte]] as const] : []));
+  return gesetzt.length > 0 ? { references: Object.fromEntries(gesetzt) } : {};
+}
+
+/** Umkehrung von documentReferences: die Referenzen eines gespeicherten Dokuments als Eingabe */
+function referencesOfDocument(references: OrderReferences | undefined): ReferenzWerte {
+  return referenzWerte(Object.fromEntries(REFERENZ_FELDER.map((spalte) => [spalte, references?.[IM_DOKUMENT[spalte]]])));
 }
 
 /**
- * Referenzen einer Rechnung aus dem Angebot: Bestell- und Lieferscheinnummer wie im Angebot, als Auftragsnummer die
- * eigene des Angebots, sonst seine Nummer (#389)
+ * Referenzen einer Rechnung aus der Auftragsbestätigung: alle wie auf ihr, als Auftragsnummer (BT-14) die eigene, sonst ihre
+ * Nummer. Welcher Lieferschein zur Rechnung gehört, sagt sie nicht. Ohne Angebot kennt sie Bestellung und Vertrag nur aus der
+ * Eingabe; was dort fehlt, kommt vom Kunden (#688).
  */
-export function referencesFromQuote(quote: ReferenceColumns & { number: string | null }): ReferenceColumns {
-  return { ...referenceColumns(quote), sellerOrderReference: quote.sellerOrderReference || (quote.number ?? "") };
+export function referencesFromConfirmation(
+  confirmation: { number: string; quoteId: string | null; document: { references?: OrderReferences } },
+  contact: KontaktReferenzQuelle | undefined,
+): ReferenzWerte {
+  const references = referencesOfDocument(confirmation.document.references);
+  return {
+    ...references,
+    ...(confirmation.quoteId ? {} : referenzenNachKundenwechsel(references, null, contact)),
+    sellerOrderReference: references.sellerOrderReference || confirmation.number,
+    despatchAdviceReference: "",
+  };
+}
+
+/**
+ * Referenzen einer Rechnung aus dem Angebot: alle wie im Angebot, als Auftragsnummer die eigene des Angebots, sonst seine
+ * Nummer (#389)
+ */
+export function referencesFromQuote(quote: ReferenceInput & { number: string | null }): ReferenzWerte {
+  return { ...referenzWerte(quote), sellerOrderReference: quote.sellerOrderReference || (quote.number ?? "") };
 }

@@ -1,11 +1,13 @@
 import { TAX_TREATMENTS } from "@haben/core";
 import type { ReactNode } from "react";
+import { REFERENZ_FELDER, referenzWerte } from "../lib/referenzen.ts";
 import { Accordion, useAbschnitteHalten } from "./Accordion.tsx";
 import { ArbeitskostenField } from "./ArbeitskostenField.tsx";
 import { Field } from "./Field.tsx";
 import { type Aufklappen, EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
-import { FORMAT_KURZ, steuerKurz, zahlungKurz } from "./invoice-editor-abschnitte.ts";
+import { bezugKurz, FORMAT_KURZ, steuerKurz, zahlungKurz } from "./invoice-editor-abschnitte.ts";
 import { InvoiceFormatField } from "./InvoiceFormatField.tsx";
+import { OrderReferenceFields } from "./OrderReferenceFields.tsx";
 import { OutgoingTaxFields } from "./OutgoingTaxFields.tsx";
 import { PaymentMethodField, PaymentTermField } from "./PaymentMethodFields.tsx";
 import { PropertyRetentionField } from "./PropertyRetentionField.tsx";
@@ -16,12 +18,13 @@ import { Select } from "./Select.tsx";
 // Titel, in der Folge des Blatts wie im Rechnungseditor. Zuletzt, was am Termin geschieht. Offen oder zu hält RecurringForm
 // (useAbschnitte), damit ein Fehler an einem Feld darin den Abschnitt aufklappt.
 
-export type RecurringAbschnitt = "zahlung" | "steuer" | "format" | "termin";
+export type RecurringAbschnitt = "zahlung" | "steuer" | "bezug" | "format" | "termin";
 
 /** Anker-IDs der Überschriften; über sie findet der Fokus den Abschnitt eines Felds mit Fehler */
 export const RECURRING_ABSCHNITT_ID: Record<RecurringAbschnitt, string> = {
   zahlung: "serie-zahlung",
   steuer: "serie-steuer",
+  bezug: "serie-bezug",
   format: "serie-format",
   termin: "serie-termin",
 };
@@ -30,6 +33,7 @@ export const RECURRING_ABSCHNITT_ID: Record<RecurringAbschnitt, string> = {
 export const RECURRING_FELDER: Record<RecurringAbschnitt, RegExp> = {
   zahlung: /^(term|paymentTermDays|paymentMethod)$/,
   steuer: /^(tax|taxTreatment|taxDetails|exemption\w*|propertyRetention|arbeitskosten\w*)$/,
+  bezug: new RegExp(`^(${REFERENZ_FELDER.join("|")})$`),
   format: /^format$/,
   termin: /^(mode|sendByMail|active)$/,
 };
@@ -127,6 +131,11 @@ export function RecurringAbschnitte(
         </Raster>
         <PropertyRetentionField checked={v.propertyRetention} onChange={(propertyRetention) => set({ propertyRetention })} />
         <ArbeitskostenField checked={props.arbeitskosten} onChange={props.setArbeitskosten} />
+      </EinklappAbschnitt>
+      <EinklappAbschnitt titel="Bestellung und Bezug" kurz={bezugKurz({ ...referenzWerte(v), delivery: false })} ebene={2} {...abschnitt("bezug")}>
+        <Raster>
+          <OrderReferenceFields value={referenzWerte(v)} onChange={set} />
+        </Raster>
       </EinklappAbschnitt>
       <EinklappAbschnitt titel="E-Rechnung" kurz={FORMAT_KURZ[v.format]} ebene={2} {...abschnitt("format")}>
         <InvoiceFormatField value={v.format} onChange={(format) => set({ format })} />

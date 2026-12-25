@@ -23,6 +23,7 @@ import { positionenFehler } from "../lib/editor-lines.ts";
 import { formatDate } from "../lib/format.ts";
 import { kostenstellenDesProfils, type ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
+import type { ReferenzWerte } from "../lib/referenzen.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
@@ -71,7 +72,7 @@ export type RecurringValues = {
   letterheadProfileId: string | null;
   /** Ansprechpartner des Kunden (#3465); null = keiner */
   contactPersonId: string | null;
-};
+} & ReferenzWerte;
 
 /** ID des Formulars: Speichern steht im Seitenkopf (`form`) */
 export const RECURRING_FORM_ID = "recurring-form";

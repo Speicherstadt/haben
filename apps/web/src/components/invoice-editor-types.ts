@@ -20,6 +20,7 @@ import type { EditorLine } from "../lib/editor-lines.ts";
 import type { ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { KIND_TITLE } from "../lib/invoice.ts";
+import type { KontaktReferenzQuelle } from "../lib/referenzen.ts";
 import type { OwnTaxNumbers } from "./InvoiceEditorHinweise.tsx";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 import type { Lieferanschrift, MandateOption } from "../server/modules/stammdaten/index.ts";
@@ -31,7 +32,7 @@ import type { TextBlockOption } from "./TextBlockField.tsx";
 
 // Typen des Editors für Rechnung und Angebot (InvoiceEditor.tsx)
 
-export interface ContactOption {
+export interface ContactOption extends KontaktReferenzQuelle {
   id: string;
   name: string;
   ort: string;

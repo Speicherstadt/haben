@@ -9,6 +9,7 @@ import { bezugKurz } from "../../../components/invoice-editor-abschnitte.ts";
 import { LinesCard } from "../../../components/LinesCard.tsx";
 import { BELEG_NAMEN, BESTAETIGUNG_PLATZHALTER } from "../../../components/beleg-platzhalter-werte.ts";
 import { LETZTES_DATUM } from "../../../lib/jahre.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import type { ConfirmationFormState, NewConfirmation } from "./neu.tsx";
 
 // Karten der neuen Auftragsbestätigung wie im Rechnungseditor (DESIGN.md, Beleg-Editoren): Auftragsdaten, Positionen und das
@@ -107,7 +108,7 @@ export function ConfirmationAbschnitte({ form }: { form: ConfirmationFormState }
     <Accordion style={nachlauf ? { marginBottom: nachlauf } : undefined}>
       <EinklappAbschnitt
         titel="Bestellung"
-        kurz={bezugKurz({ buyerOrderReference: orderNumber, sellerOrderReference: "", despatchAdviceReference: "", delivery: false })}
+        kurz={bezugKurz({ ...referenzWerte({ buyerOrderReference: orderNumber }), delivery: false })}
         ebene={2}
         {...abschnitt("bestellung")}
       >

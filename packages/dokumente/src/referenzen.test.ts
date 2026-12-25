@@ -25,7 +25,9 @@ describe("Alle Referenzen von BT-11 bis BT-19", () => {
     expect(xml).toMatch(cii("ContractReferencedDocument", "RV-2026-03"));
     expect(xml).toMatch(cii("ReceivingAdviceReferencedDocument", "WE-5501"));
     expect(xml).toMatch(cii("AdditionalReferencedDocument", "2026/S 114-Los 2", "\\s*<ram:TypeCode>50</ram:TypeCode>"));
-    expect(xml).toMatch(cii("AdditionalReferencedDocument", "DE0001234567", "\\s*<ram:TypeCode>130</ram:TypeCode>\\s*<ram:ReferenceTypeCode>AVE</ram:ReferenceTypeCode>"));
+    expect(xml).toMatch(
+      cii("AdditionalReferencedDocument", "DE0001234567", "\\s*<ram:TypeCode>130</ram:TypeCode>\\s*<ram:ReferenceTypeCode>AVE</ram:ReferenceTypeCode>"),
+    );
     expect(xml).toMatch(/<ram:SpecifiedProcuringProject>\s*<ram:ID>PRJ-77<\/ram:ID>/);
     expect(xml).toMatch(/<ram:ReceivableSpecifiedTradeAccountingAccount>\s*<ram:ID>KST 4711<\/ram:ID>/);
   });
@@ -61,7 +63,10 @@ describe("Alle Referenzen von BT-11 bis BT-19", () => {
   });
 
   it("zeigt sie im Kopfblock auf Deutsch und Englisch", () => {
-    const zeilen = (language: "de" | "en") => pdfData({ ...sampleDocument(), language, references: ALLE_REFERENZEN }).meta.slice(-9).map((m) => [m.label, m.value, m.group]);
+    const zeilen = (language: "de" | "en") =>
+      pdfData({ ...sampleDocument(), language, references: ALLE_REFERENZEN })
+        .meta.slice(-9)
+        .map((m) => [m.label, m.value, m.group]);
     expect(zeilen("de")).toEqual([
       ["Ihre Bestellung", "4500012345", undefined],
       ["Vertrag", "RV-2026-03", "referenz"],

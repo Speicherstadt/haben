@@ -1,5 +1,6 @@
 import type { IncomingInvoice } from "@haben/dokumente";
 import { z } from "zod";
+import { referenceColumns, referenceFieldsSchema, type ReferenceColumns } from "./order-references.ts";
 
 /*
  * Bestellnummer (BT-13), Auftragsnummer (BT-14) und Verwendungszweck (BT-83) einer Rechnung aus einem Fremdsystem (#2554).
@@ -50,6 +51,30 @@ export function referenzenDerDatei(invoice: Pick<IncomingInvoice, keyof FremdRef
     sellerOrderReference: invoice.sellerOrderReference?.trim() ?? "",
     paymentReference: invoice.paymentReference?.trim() ?? "",
   };
+}
+
+const WEITERE = [
+  "projectReference",
+  "contractReference",
+  "receivingAdviceReference",
+  "despatchAdviceReference",
+  "tenderReference",
+  "invoicedObjectIdentifier",
+  "invoicedObjectScheme",
+  "buyerAccountingReference",
+] as const;
+
+/**
+ * Die übrigen Referenzen BT-11 bis BT-19 der E-Rechnung (#688). Sie stehen nicht im Formular; was die eigenen Felder nicht
+ * annähmen (zu lang, unbekanntes Schema), bleibt deshalb nur in der Datei, statt die Übernahme aufzuhalten.
+ */
+export function weitereReferenzenDerDatei(invoice: Pick<IncomingInvoice, (typeof WEITERE)[number]>): Partial<ReferenceColumns> {
+  const {
+    buyerOrderReference: _bestellung,
+    sellerOrderReference: _auftrag,
+    ...spalten
+  } = referenceColumns(Object.fromEntries(WEITERE.map((feld) => [feld, referenceFieldsSchema[feld].safeParse(invoice[feld]).data])));
+  return spalten;
 }
 
 /**

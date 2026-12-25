@@ -2,10 +2,12 @@ import { formatDecimal, formatHundredths, type SkontoStufe, sortSkonto } from "@
 import { useState } from "react";
 import { fehlerFelder } from "../lib/format.ts";
 import { FORMAT_LABEL, FORMATS, gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
+import { type KontaktReferenzen, kontaktReferenzen } from "../lib/referenzen.ts";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { type BankverbindungOption, BankverbindungField, standardIbanFuer } from "./BankverbindungField.tsx";
 import { ContactSteuerVorgabe, steuerVorgabeKurz, type SteuerVorgabe } from "./ContactSteuerVorgabe.tsx";
 import { Field } from "./Field.tsx";
+import { KontaktReferenzFelder } from "./KontaktReferenzFelder.tsx";
 import { Select } from "./Select.tsx";
 import { parseSkontoRows, SkontoFields, type SkontoRow } from "./SkontoFields.tsx";
 import { ContactPersonenkonten, type PersonenkontenStand, personenkontenKurz, personenkontoEingaben } from "./ContactPersonenkonten.tsx";
@@ -26,6 +28,8 @@ export interface KontaktWeitereWerte {
   hourlyRate: string;
   leitwegId: string;
   unsereLieferantennummer: string;
+  /** Vorgaben für Bestellung und Vertrag (#688) */
+  referenzen?: KontaktReferenzen;
   defaultFormat: InvoiceFormat | "";
   /** Zahlungsziel in Tagen, wie eingegeben (#2585); leer = wie in den Einstellungen */
   zahlungsziel?: string;
@@ -77,6 +81,8 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
     werte.hourlyRate.trim() && `Stundensatz ${werte.hourlyRate.trim()} €`,
     werte.leitwegId.trim() && "Leitweg-ID gesetzt",
     werte.unsereLieferantennummer.trim() && `Unsere Lieferantennummer ${werte.unsereLieferantennummer.trim()}`,
+    werte.referenzen?.buyerOrderReference.trim() && `Bestellnummer ${werte.referenzen.buyerOrderReference.trim()}`,
+    werte.referenzen?.contractReference.trim() && `Vertrag ${werte.referenzen.contractReference.trim()}`,
     werte.steuer,
     werte.defaultFormat && `Format ${FORMAT_LABEL[werte.defaultFormat].split(" · ")[0]}`,
     werte.zahlungsziel && gueltigesZahlungsziel(werte.zahlungsziel) && `Zahlungsziel ${tage(Number(werte.zahlungsziel))}`,
@@ -86,7 +92,10 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
   ]
     .filter(Boolean)
     .join(" · ");
-  return gesetzt || "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat";
+  return (
+    gesetzt ||
+    "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Bestell- und Vertragsnummer, Umsatzsteuer, Rechnungsformat"
+  );
 }
 
 /** Die Felder im Bereich, benannt wie im Formular und in `contactSchema`; ein Fehler nennt sie in `felder` (UserError, Pfad der Zod-Prüfung) */
@@ -96,6 +105,8 @@ const WEITERE_FELDER = [
   "hourlyRateCents",
   "leitwegId",
   "unsereLieferantennummer",
+  "buyerOrderReference",
+  "contractReference",
   "defaultFormat",
   "paymentTermDays",
   "skonto",
@@ -112,7 +123,7 @@ export const weitereAngabenFeld = (error: unknown) => fehlerFelder(error).find((
 export const feldFehler = (feld: (typeof WEITERE_FELDER)[number], message: string) => Object.assign(new Error(message), { felder: [feld] });
 
 /**
- * Das Seltene am Kontakt eingeklappt (#1253): DATEV-Konten, Stundensatz, Leitweg-ID, Lieferantennummer beim Kunden, Umsatzsteuer, Rechnungsformat, Zahlungsziel und Skonto. Die Felder
+ * Das Seltene am Kontakt eingeklappt (#1253): DATEV-Konten, Stundensatz, Leitweg-ID, Lieferantennummer beim Kunden, Bestell- und Vertragsnummer, Umsatzsteuer, Rechnungsformat, Zahlungsziel und Skonto. Die Felder
  * bleiben im Formular, auch zugeklappt, und gehen wie zuvor mit dem Speichern an den Server. Den Skonto-Zustand hält die
  * Seite, weil sie ihn beim Speichern prüft; `offen` auch, damit sie den Bereich bei einem Fehler darin aufklappen kann.
  */
@@ -163,6 +174,7 @@ export function ContactWeitereAngaben({
   const [hourlyRate, setHourlyRate] = useState(initial.hourlyRateCents == null ? "" : formatDecimal(initial.hourlyRateCents));
   const [leitwegId, setLeitwegId] = useState(initial.leitwegId);
   const [unsereLieferantennummer, setUnsereLieferantennummer] = useState(initial.unsereLieferantennummer ?? "");
+  const [referenzen, setReferenzen] = useState(() => kontaktReferenzen(initial));
   const [defaultFormat, setDefaultFormat] = useState<InvoiceFormat | "">(initial.defaultFormat ?? "");
   const [zahlungsziel, setZahlungsziel] = useState(String(initial.paymentTermDays ?? ""));
   const stufen = parseSkontoRows(skontoRows).stufen;
@@ -180,6 +192,7 @@ export function ContactWeitereAngaben({
     hourlyRate,
     leitwegId,
     unsereLieferantennummer,
+    referenzen,
     defaultFormat,
     zahlungsziel,
     ownSkonto,
@@ -206,6 +219,7 @@ export function ContactWeitereAngaben({
         </Field>
         <LeitwegIdFeld value={leitwegId} onChange={setLeitwegId} />
         <UnsereLieferantennummerFeld value={unsereLieferantennummer} onChange={setUnsereLieferantennummer} />
+        <KontaktReferenzFelder value={referenzen} onChange={setReferenzen} />
         {kleinunternehmer !== undefined && <ContactSteuerVorgabe value={steuer} onChange={gemeldet(setSteuer, melden)} kleinunternehmer={kleinunternehmer} />}
         <Field label="Standardformat für Rechnungen">
           {(control) => (

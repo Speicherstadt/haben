@@ -2,13 +2,14 @@ import { type KontaktSteuer, zahlungsVorgabe } from "@haben/core";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { linesInLanguage } from "../lib/editor-lines.ts";
 import { steuerBeiKundenwechsel, vorgewaehlterAnsprechpartner } from "../lib/invoice.ts";
+import { type KontaktReferenzQuelle, referenzenNachKundenwechsel } from "../lib/referenzen.ts";
 import type { ContactPersonOption } from "./ContactPersonField.tsx";
 import { steuerVorgabeHinweis } from "./ContactSteuerVorgabe.tsx";
 import type { FormState } from "./RecurringFormParts.tsx";
 import type { LineState } from "./RecurringLines.tsx";
 
 /** Was eine Vorlage vom Kunden übernimmt */
-export type VorlageVorgaben = Partial<KontaktSteuer> & { paymentTermDays?: number | null; language?: "de" | "en" | undefined };
+export type VorlageVorgaben = Partial<KontaktSteuer> & KontaktReferenzQuelle & { paymentTermDays?: number | null; language?: "de" | "en" | undefined };
 
 /**
  * Umsatzsteuer (#2512) und Zahlungsziel (#2585) einer Vorlage beim Kundenwechsel, wie im Rechnungseditor: In einer neuen
@@ -17,7 +18,8 @@ export type VorlageVorgaben = Partial<KontaktSteuer> & { paymentTermDays?: numbe
  * Zahlungsziel sie festhält. Das Skonto wählt erst jede erzeugte Rechnung (runOne in rechnungen/recurring.ts), ebenso die
  * Sprache: `language` ist die des Kunden, und Positionen aus dem Katalog wechseln mit ihr (#2150, #3826).
  * Der Ansprechpartner gehört zum Kunden und wechselt deshalb immer mit, auch in einer gespeicherten Vorlage (#3465), mit der
- * Vorauswahl wie in Rechnung und Angebot (vorgewaehlterAnsprechpartner)
+ * Vorauswahl wie in Rechnung und Angebot (vorgewaehlterAnsprechpartner). Ebenso Bestellung und Vertrag (#688), solange dort
+ * nichts oder die Vorgabe des bisherigen Kunden steht
  */
 export function useVorlageSteuer({
   gespeichert,
@@ -46,7 +48,8 @@ export function useVorlageSteuer({
   const [zielFest, setZielFest] = useState(gespeichert);
   /** Der zuletzt gewählte Kunde: Gerade angelegt steht er erst nach dem Neuladen in `contacts`, danach gilt sein Stand dort */
   const [gewaehlt, setGewaehlt] = useState<VorlageVorgaben | undefined>(undefined);
-  const language = (contacts.find((c) => c.id === v.contactId) ?? gewaehlt)?.language ?? "de";
+  const kunde = contacts.find((c) => c.id === v.contactId) ?? gewaehlt;
+  const language = kunde?.language ?? "de";
 
   function setAbschnitte(patch: Partial<FormState>) {
     if ("taxTreatment" in patch || "taxDetails" in patch || "exemptionReason" in patch) setSteuerFest(true);
@@ -62,7 +65,12 @@ export function useVorlageSteuer({
     setGewaehlt(chosen);
     const firma = { paymentTermDays: firmenZahlungsziel, skonto: [] };
     const ziel = zielFest ? {} : { paymentTermDays: String(zahlungsVorgabe(firma, { ...chosen, skonto: null }).paymentTermDays) };
-    const neu = { contactId, contactPersonId: vorgewaehlterAnsprechpartner(contactPersons, contactId), ...ziel };
+    const neu = {
+      contactId,
+      contactPersonId: vorgewaehlterAnsprechpartner(contactPersons, contactId),
+      ...referenzenNachKundenwechsel(v, kunde, chosen),
+      ...ziel,
+    };
     if (steuerFest) return set(neu);
     // Die Sätze der Positionen bleiben: 0 % setzt erst das Lesen (parseLine), danach gilt wieder der Satz des Artikels
     const { lines: _lines, ...steuer } = steuerBeiKundenwechsel(chosen, kleinunternehmer, v.taxTreatment, []);

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fixedRate } from "@haben/core";
 import { emptyLine } from "../lib/editor-lines.ts";
+import { kontaktReferenzen } from "../lib/referenzen.ts";
 import { type LineState, parseLine } from "./RecurringLines.tsx";
 
 /*
@@ -26,6 +27,7 @@ const contacts = [
   { id: "ohne", taxTreatment: null, taxExemption: null },
   { id: "lang", taxTreatment: null, taxExemption: null, paymentTermDays: 60 },
   { id: "englisch", taxTreatment: null, taxExemption: null, language: "en" as const },
+  { id: "rahmen", taxTreatment: null, taxExemption: null, buyerOrderReference: "4500012345", contractReference: "RV-7" },
 ];
 const person = (id: string, contactId: string, deactivated = false, isDefault = false) => ({ id, contactId, name: id, anrede: "", isDefault, deactivated });
 const contactPersons = [
@@ -74,11 +76,32 @@ function vorlage(gespeichert: boolean, kleinunternehmer = false) {
     neuGeladen: (neu: typeof kunden) => (kunden = neu),
     ziel: () => v.paymentTermDays,
     ansprechpartner: () => v.contactPersonId,
+    referenzen: () => kontaktReferenzen(v),
+    trage: (patch: Partial<Form>) => (v = { ...v, ...patch }),
     text: () => lines[0]!.description,
     tippe: (description: string) => (lines = lines.map((l) => ({ ...l, description }))),
     stand: () => ({ taxTreatment: v.taxTreatment, contactId: v.contactId, rates: rates() }),
   };
 }
+
+describe("Vorlage: Bestellung und Vertrag beim Kundenwechsel (#688)", () => {
+  it.each([true, false])("folgen dem Kunden, bis jemand etwas einträgt (gespeichert: %s)", (gespeichert) => {
+    const { hook, referenzen, trage } = vorlage(gespeichert);
+    hook().chooseContact("rahmen");
+    expect(referenzen()).toEqual({ buyerOrderReference: "4500012345", contractReference: "RV-7" });
+    trage({ buyerOrderReference: "Abruf 17" });
+    hook().chooseContact("bau");
+    expect(referenzen()).toEqual({ buyerOrderReference: "Abruf 17", contractReference: "" });
+  });
+
+  it("folgen auch von einem Kunden weg, der gerade erst angelegt ist und noch nicht in der Liste steht", () => {
+    const { hook, referenzen } = vorlage(false);
+    hook().chooseContact("neu", { contractReference: "RV-NEU" });
+    expect(referenzen().contractReference).toBe("RV-NEU");
+    hook().chooseContact("bau");
+    expect(referenzen().contractReference).toBe("");
+  });
+});
 
 describe("Vorlage: Umsatzsteuer beim Kundenwechsel (#2512)", () => {
   it("eine neue Vorlage übernimmt die Vorgabe § 13b mit 0 %, ein Kunde ohne Vorgabe bringt Regulär und 19 % zurück", () => {

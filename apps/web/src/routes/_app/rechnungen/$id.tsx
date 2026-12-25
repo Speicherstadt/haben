@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
 import { InvoiceEditor } from "../../../components/InvoiceEditor.tsx";
 import { InvoiceServiceEntries } from "../../../components/InvoiceServiceEntries.tsx";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getInvoiceDetail } from "../../../server/functions/invoices.ts";
 import type { InvoiceEditorProps } from "../../../components/invoice-editor-types.ts";
@@ -98,9 +99,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
     propertyRetention: invoice.propertyRetention,
     groupedNumbering: invoice.groupedNumbering,
     attachmentsInEInvoice: invoice.attachmentsInEInvoice,
-    buyerOrderReference: invoice.buyerOrderReference,
-    sellerOrderReference: invoice.sellerOrderReference,
-    despatchAdviceReference: invoice.despatchAdviceReference,
+    ...referenzWerte(invoice),
     deliveryAddress: invoice.deliveryAddress,
     taxTreatment: invoice.taxTreatment,
     taxDetails: invoice.taxDetails,

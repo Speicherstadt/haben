@@ -1,4 +1,5 @@
 import { discountFromColumns, type UnitLabel } from "@haben/core";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import { lineLayout } from "./draft-line.ts";
 import type { Quote, QuoteDraftInput, QuoteLine } from "./quote-draft-schema.ts";
 
@@ -19,9 +20,7 @@ export function quoteDraftInputOf(quote: Quote, lines: QuoteLine[]): QuoteDraftI
     serviceTo: quote.serviceTo,
     intro: quote.intro,
     note: quote.note,
-    buyerOrderReference: quote.buyerOrderReference,
-    sellerOrderReference: quote.sellerOrderReference,
-    despatchAdviceReference: quote.despatchAdviceReference,
+    ...referenzWerte(quote),
     taxTreatment: quote.taxTreatment,
     exemptionReason: quote.exemptionReason,
     taxDetails: quote.taxDetails,

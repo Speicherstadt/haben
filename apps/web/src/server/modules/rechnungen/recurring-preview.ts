@@ -5,7 +5,6 @@ import { db } from "../../db/index.ts";
 import { kontaktBankverbindung, kontaktMarkenprofil, loadCompany } from "../stammdaten/index.ts";
 import { type DocumentPreview, documentPreview, documentPreviewSchema } from "./document-preview.ts";
 import { effectivePriceMode } from "./draft-schema.ts";
-import { referenceColumns } from "./order-references.ts";
 import { RecurringError } from "./recurring-error.ts";
 import { recurringInputSchema } from "./recurring-schema.ts";
 import { rechnungenZurVorlage } from "./recurring-termin.ts";
@@ -27,6 +26,16 @@ export const recurringPreviewSchema = documentPreviewSchema
     note: true,
     propertyRetention: true,
     groupedNumbering: true,
+    buyerOrderReference: true,
+    sellerOrderReference: true,
+    despatchAdviceReference: true,
+    projectReference: true,
+    contractReference: true,
+    receivingAdviceReference: true,
+    tenderReference: true,
+    invoicedObjectIdentifier: true,
+    invoicedObjectScheme: true,
+    buyerAccountingReference: true,
     taxTreatment: true,
     exemptionReason: true,
     taxDetails: true,
@@ -45,7 +54,6 @@ export async function recurringPreview(input: z.output<typeof recurringPreviewSc
   const rechnung = await rechnungAm(input.nextDate);
   return documentPreview({
     ...rechnung,
-    ...referenceColumns({}),
     kind: "rechnung",
     number: texts(rechnung.language).draft.mark,
     dueDate,

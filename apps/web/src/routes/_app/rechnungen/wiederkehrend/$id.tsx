@@ -10,6 +10,7 @@ import { RECURRING_FORM_ID, RecurringForm } from "../../../../components/Recurri
 import { RecurringInvoiceStatus } from "../../../../components/RecurringStatus.tsx";
 import { formatDate, formatDateTime } from "../../../../lib/format.ts";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
+import { referenzWerte } from "../../../../lib/referenzen.ts";
 import { useAction } from "../../../../lib/use-action.ts";
 import { getRecurringDetail, removeRecurring, saveRecurring } from "../../../../server/functions/recurring.ts";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog.tsx";
@@ -88,6 +89,7 @@ function RecurringDetailPage() {
           intro: recurring.intro,
           note: recurring.note,
           propertyRetention: recurring.propertyRetention,
+          ...referenzWerte(recurring),
           groupedNumbering: recurring.groupedNumbering,
           taxTreatment: recurring.taxTreatment as TaxTreatment,
           taxDetails: recurring.taxDetails,
