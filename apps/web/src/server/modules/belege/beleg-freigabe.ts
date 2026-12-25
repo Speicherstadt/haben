@@ -1,4 +1,4 @@
-import { formatDecimal, formatEuro, formatTaxRate, restLautBeleg, type Cents } from "@haben/core";
+import { bewirtungsbetraege, formatDecimal, formatEuro, formatTaxRate, restLautBeleg, restNachTrinkgeld, type Cents } from "@haben/core";
 import { and, eq, gt, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { withActor } from "../../db/actor.ts";
@@ -7,6 +7,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
 import { belegBeruehrtPrivatkonto } from "./beleg-gesellschafter.ts";
 import { eingabeAusStand } from "./beleg-stand-eingabe.ts";
+import { hospitalityNotice, hospitalityVersions } from "./bewirtung.ts";
 import { buchungsvorschau, type Buchungsvorschau } from "./buchungsvorschau.ts";
 import { getDocument, type Document } from "./documents.ts";
 import { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
@@ -39,7 +40,7 @@ async function formularPruefung(tx: Db | Tx, doc: Document): Promise<FreigabeHin
   const fremd = doc.currency !== "EUR";
   const zeige = (cents: Cents) => (fremd ? `${formatDecimal(cents)} ${doc.currency}` : formatEuro(cents));
   const saetze = amounts.map((a) => (fremd ? { net: a.originalNet ?? 0, tax: a.originalTax ?? 0 } : { net: a.net, tax: a.tax }));
-  const rest = restLautBeleg(doc.statedGross, saetze, Boolean(doc.reverseCharge));
+  const rest = restNachTrinkgeld(restLautBeleg(doc.statedGross, saetze, Boolean(doc.reverseCharge)), bewirtungsbetraege(positionen, doc.currency).tip);
   const hinweise: FreigabeHinweis[] = [];
   if (rest !== null && rest !== 0 && doc.statedGross !== null) {
     const fehlt = doc.statedGross < 0 ? rest < 0 : rest > 0;
@@ -176,18 +177,30 @@ export async function belegMitVersionBuchen(actor: string, id: string, version: 
   }
 }
 
+/** Worauf sich die Vorschau bezieht, und was der Buchungsdialog in Haben dazu sagt */
+interface VorschauStand {
+  version: string;
+  gleicheNummer: GleicheNummer[];
+  /** Was an den Angaben zur Bewirtung fehlt (#4055), ein Hinweis ohne Namen; null, wenn nichts fehlt */
+  bewirtung: string | null;
+}
+
 /** „So wird gebucht“ zum gespeicherten Stand, mit der Version und möglichen Dubletten, auf die sich die Vorschau bezieht; null ohne Beleg */
-export async function belegBuchungsvorschau(id: string): Promise<({ version: string; gleicheNummer: GleicheNummer[] } & Buchungsvorschau) | null> {
+export async function belegBuchungsvorschau(id: string): Promise<(VorschauStand & Buchungsvorschau) | null> {
   const geladen = await getDocument(id);
   if (!geladen) return null;
   const { document: doc, amounts, positionen } = geladen;
   const version = belegVersion(doc);
-  if (doc.lockedAt) return { version, gleicheNummer: [], problem: "Der Beleg ist schon gebucht." };
-  const gleicheNummer = await belegeMitGleicherNummer(doc);
+  if (doc.lockedAt) return { version, gleicheNummer: [], bewirtung: null, problem: "Der Beleg ist schon gebucht." };
+  const stand: VorschauStand = {
+    version,
+    gleicheNummer: await belegeMitGleicherNummer(doc),
+    bewirtung: hospitalityNotice(await hospitalityVersions(id), positionen, doc.currency),
+  };
   const grund = nurImFormular(doc);
-  if (grund) return { version, gleicheNummer, problem: `${grund} Die Vorschau steht dort auf der Seite des Belegs.` };
+  if (grund) return { ...stand, problem: `${grund} Die Vorschau steht dort auf der Seite des Belegs.` };
   // Bei einer Vorlagegrundlage nennt buchungsvorschau den Grund, nicht Hinweise zu Beträgen
   const hinweise = doc.abgelegtAm || (await inVorlageLautKi(id)) ? [] : await formularPruefung(db, doc);
-  if (hinweise.length > 0) return { version, gleicheNummer, problem: nochNichtBereit(hinweise) };
-  return { version, gleicheNummer, ...(await buchungsvorschau(id, eingabeAusStand(doc, amounts, positionen), { amounts, positionen })) };
+  if (hinweise.length > 0) return { ...stand, problem: nochNichtBereit(hinweise) };
+  return { ...stand, ...(await buchungsvorschau(id, eingabeAusStand(doc, amounts, positionen), { amounts, positionen })) };
 }

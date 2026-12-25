@@ -20,6 +20,14 @@ export {
 export { dateiAngaben, extractedAt } from "./auslesung-merker.ts";
 export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
+export {
+  confirmHospitality,
+  hospitalityByDocument,
+  hospitalityConfirmSchema,
+  hospitalityVersions,
+  type HospitalityVersion,
+} from "./bewirtung.ts";
+export { hospitalityVoucherFile } from "./bewirtungsbeleg.ts";
 export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
 export { buchungsvorschau, type Buchungsvorschau } from "./buchungsvorschau.ts";

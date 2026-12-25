@@ -4599,6 +4599,47 @@ export const documentIbanDecisions = pgTable(
   ],
 );
 
+/**
+ * Angaben zur Bewirtung eines Belegs (#4055, § 4 Abs. 5 Satz 1 Nr. 2 EStG): Anlass, Teilnehmer, Ort und Tag, dazu Höhe und
+ * Trinkgeld, wie sie beim Eintragen galten. Außerhalb des versiegelten Belegs, damit sie sich auch nach dem Buchen ergänzen
+ * lassen. Nur anhängen: Die jüngste Zeile gilt, `confirmed` macht sie zur Bestätigung durch `created_by`.
+ */
+export const documentHospitality = pgTable(
+  "document_hospitality",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Reihenfolge der Fassungen: zwei Zeilen einer Transaktion hätten denselben Zeitstempel */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+    /**
+     * Beleg, ohne Fremdschlüssel: Ein Entwurf lässt sich löschen, seine Fassungen bleiben wie jede nur anhängbare Zeile
+     * stehen, sonst meldete die Manipulationserkennung sie als entfernt
+     */
+    documentId: uuid("document_id").notNull(),
+    occasion: text("occasion").notNull(),
+    /** Alle Teilnehmer, auch wer bewirtet hat */
+    participants: text("participants").array().notNull(),
+    place: text("place").notNull(),
+    day: date("day", { mode: "string" }),
+    /** Höhe der Bewirtung mit Trinkgeld in Cent, in der Währung des Belegs */
+    gross: bigint("gross", { mode: "number" }).notNull(),
+    /** Darin das Trinkgeld in Cent */
+    tip: bigint("tip", { mode: "number" }).notNull(),
+    currency: text("currency").notNull(),
+    confirmed: boolean("confirmed").notNull(),
+    /** Wer die Fassung geschrieben oder bestätigt hat (Benutzer-ID wie im Audit-Log) */
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("document_hospitality_document").on(t.documentId, t.seq),
+    check("document_hospitality_laenge", sql`char_length(${t.occasion}) <= 500 and char_length(${t.place}) <= 200 and cardinality(${t.participants}) <= 100`),
+    check(
+      "document_hospitality_bestaetigt",
+      sql`not ${t.confirmed} or (${t.occasion} <> '' and ${t.place} <> '' and ${t.day} is not null and cardinality(${t.participants}) >= 2)`,
+    ),
+  ],
+);
+
 export const allocationKindEnum = pgEnum("allocation_kind", [
   "invoice",
   "document",

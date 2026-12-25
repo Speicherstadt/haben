@@ -1,0 +1,145 @@
+import {
+  type BasisPoints,
+  bewirtungHinweis,
+  bewirtungsbetraege,
+  type Bewirtungsangaben,
+  type Cents,
+  formatDecimal,
+  gleicheBewirtungsangaben,
+  hatBewirtung,
+  istTrinkgeld as istTrinkgeldPosition,
+  TRINKGELD,
+} from "@haben/core";
+import type { HospitalityVersion } from "../../../server/modules/belege/index.ts";
+import { aenderePosition, aenderePositionen, type Basis, gefuellt, neuePosition, type PositionState, type SteuerLautBeleg } from "./-beleg-positionen.ts";
+
+/*
+ * Angaben zur Bewirtung im Belegformular (#4055), ohne React: das Trinkgeld als Position zu 0 % und die Felder Anlass,
+ * Teilnehmer, Ort und Tag. Der Abschnitt steht in -beleg-bewirtung-abschnitt.tsx.
+ */
+
+const istTrinkgeld = (p: PositionState) => istTrinkgeldPosition({ category: p.category || null, taxRate: p.taxRate, description: p.description });
+
+/** Trinkgeld aus den Positionen, in der Währung des Belegs */
+export const trinkgeldDerPositionen = (positionen: readonly PositionState[]): Cents =>
+  gefuellt(positionen)
+    .filter(istTrinkgeld)
+    .reduce((summe, p) => summe + (p.net ?? 0), 0);
+
+/** Was im Feld „Trinkgeld“ steht: die Eingabe an der Position, bei mehreren ihre Summe */
+export function trinkgeldText(positionen: readonly PositionState[]): string {
+  const trinkgelder = positionen.filter(istTrinkgeld);
+  return trinkgelder.length > 1 ? formatDecimal(trinkgeldDerPositionen(positionen)) : (trinkgelder[0]?.betrag ?? "");
+}
+
+/** Die Position, an der das Feld „Trinkgeld“ schreibt; ihr Fehler steht auch am Feld */
+export const trinkgeldPosition = (positionen: readonly PositionState[]): PositionState | undefined => positionen.find(istTrinkgeld);
+
+/**
+ * Trägt das Trinkgeld als eine Position der Bewirtung zu 0 % ein (#1975), mit den Kostenstellen der Bewirtung; weitere
+ * Positionen „Trinkgeld“ gehen in ihr auf. Ein leeres Feld entfernt sie
+ */
+export function trinkgeldSetzen(positionen: readonly PositionState[], text: string, basis: Basis, steuerLautBeleg: SteuerLautBeleg): PositionState[] {
+  const [erste, ...weitere] = positionen.filter(istTrinkgeld).map((p) => p.key);
+  const ohne = (keys: readonly number[]) => positionen.filter((p) => !keys.includes(p.key) && !keys.includes(p.parentKey ?? -1));
+  if (text.trim() === "") return erste === undefined ? [...positionen] : ohne([erste, ...weitere]);
+  if (erste !== undefined) return aenderePositionen(ohne(weitere), erste, { betrag: text }, basis, steuerLautBeleg);
+  const satz: BasisPoints = 0;
+  const neu = neuePosition(
+    positionen.filter((p) => p.category === "bewirtung"),
+    satz,
+  );
+  return [...positionen, aenderePosition({ ...neu, description: TRINKGELD, taxRate: satz }, { betrag: text }, basis)];
+}
+
+/** Was der Server zur Bewirtung mitgibt: alle Fassungen, die jüngste zuerst, und den Namen des eigenen Zugangs */
+export interface Bewirtungsdaten {
+  fassungen: readonly HospitalityVersion[];
+  ich: string;
+}
+
+/** Eingaben im Abschnitt; `null` bei Ort und Tag heißt: wie am Beleg */
+export interface BewirtungFelder {
+  occasion: string;
+  /** Je Zeile eine Person */
+  participants: string;
+  place: string | null;
+  day: string | null;
+}
+
+/** Die Angaben am Beleg, aus denen Ort und Tag folgen */
+export interface BelegZurBewirtung {
+  supplierName: string;
+  documentDate: string | null;
+  serviceFrom: string | null;
+}
+
+const ortVomBeleg = (beleg: BelegZurBewirtung) => beleg.supplierName.trim();
+const tagVomBeleg = (beleg: BelegZurBewirtung) => beleg.serviceFrom || beleg.documentDate || "";
+
+/** Felder beim Öffnen: die jüngste Fassung oder die Vorbelegung mit dem eigenen Namen */
+export function bewirtungFelder(beleg: BelegZurBewirtung, { fassungen: [fassung], ich }: Bewirtungsdaten): BewirtungFelder {
+  if (!fassung) return { occasion: "", participants: ich, place: null, day: null };
+  return {
+    occasion: fassung.occasion,
+    participants: fassung.participants.join("\n"),
+    place: fassung.place === ortVomBeleg(beleg) ? null : fassung.place,
+    day: (fassung.day ?? "") === tagVomBeleg(beleg) ? null : (fassung.day ?? ""),
+  };
+}
+
+/** Die Felder als Angaben, in der Schreibweise des Servers (hospitalitySchema), damit sich beide vergleichen lassen */
+export function bewirtungsangaben(felder: BewirtungFelder, beleg: BelegZurBewirtung): Bewirtungsangaben {
+  return {
+    occasion: felder.occasion.trim(),
+    participants: felder.participants
+      .split("\n")
+      .map((name) => name.replace(/\s+/g, " ").trim())
+      .filter((name) => name !== ""),
+    place: (felder.place ?? ortVomBeleg(beleg)).trim(),
+    day: (felder.day ?? tagVomBeleg(beleg)) || null,
+  };
+}
+
+/** Weichen die Felder von der jüngsten Fassung ab, oder ohne Fassung von der Vorbelegung? */
+function eingetragen(felder: BewirtungFelder, beleg: BelegZurBewirtung, daten: Bewirtungsdaten): boolean {
+  const verglichenMit = daten.fassungen[0] ?? bewirtungsangaben(bewirtungFelder(beleg, daten), beleg);
+  return !gleicheBewirtungsangaben(bewirtungsangaben(felder, beleg), verglichenMit);
+}
+
+/** Angaben für saveDocument; ohne Bewirtung oder eigene Eingabe keine, die Vorbelegung allein ist keine Angabe */
+export function bewirtungFuerSpeichern(
+  felder: BewirtungFelder,
+  beleg: BelegZurBewirtung,
+  daten: Bewirtungsdaten,
+  positionen: readonly PositionState[],
+): Bewirtungsangaben | undefined {
+  return hatBewirtung(gefuellt(positionen).map(alsKategorie)) && eingetragen(felder, beleg, daten) ? bewirtungsangaben(felder, beleg) : undefined;
+}
+
+const alsKategorie = (p: PositionState) => ({ category: p.category || null });
+
+/** Woran sich zeigt, ob sich die Höhe seit dem Öffnen geändert hat; die Cents je Satz rechnet der Server */
+const hoehe = (positionen: readonly PositionState[]) =>
+  JSON.stringify(
+    gefuellt(positionen)
+      .filter((p) => p.category === "bewirtung")
+      .map((p) => [p.taxRate, p.net, istTrinkgeld(p)]),
+  );
+
+/**
+ * Hinweis vor dem Buchen zum Stand des Formulars; null, wenn alles bestätigt ist oder der Beleg keine Bewirtung hat.
+ * `geladen` sind die Positionen beim Öffnen: Eine Bestätigung gilt nur, solange Angaben und Höhe gleich bleiben
+ */
+export function hinweisImFormular(
+  felder: BewirtungFelder,
+  beleg: BelegZurBewirtung,
+  daten: Bewirtungsdaten,
+  positionen: { jetzt: readonly PositionState[]; geladen: readonly PositionState[] },
+): string | null {
+  if (!hatBewirtung(gefuellt(positionen.jetzt).map(alsKategorie))) return null;
+  const { gross, tip, currency } = daten.fassungen[0] ?? bewirtungsbetraege([], "EUR");
+  const betraege = { gross, tip, currency };
+  const gleich = !eingetragen(felder, beleg, daten) && daten.fassungen.length > 0 && hoehe(positionen.jetzt) === hoehe(positionen.geladen);
+  return bewirtungHinweis(gleich ? daten.fassungen : [{ ...bewirtungsangaben(felder, beleg), ...betraege, confirmed: false }, ...daten.fassungen], betraege);
+}

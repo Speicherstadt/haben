@@ -4355,6 +4355,20 @@
       "when": 1798229912341,
       "tag": "0621_kontakt_e_rechnung",
       "breakpoints": true
+    },
+    {
+      "idx": 622,
+      "version": "7",
+      "when": 1798233334030,
+      "tag": "0622_bewirtung_angaben",
+      "breakpoints": true
+    },
+    {
+      "idx": 623,
+      "version": "7",
+      "when": 1798233340449,
+      "tag": "0623_bewirtung_angaben_trigger",
+      "breakpoints": true
     }
   ]
 }
