@@ -25,6 +25,22 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung einer Korrektur mit neuem Steuers
       expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 110_000, vereinnahmteUst: 19_700 });
     }, 60_000);
 
+    it(`${kontenrahmen}/ist: mit Leistungsdatum bucht der Anzahlungsplan beide Sätze, auch bei zwei Teilzahlungen`, async () => {
+      await firma(u, { kontenrahmen, versteuerung: "ist" });
+      const id = await rechnung({ serviceFrom: "2026-08-01", serviceTo: "2026-08-31" });
+      await verrechne(id, await korrektur(id));
+      const haelfte = { kz81: 50_000, tax81: 9_500, kz86: 5_000, tax86: 350 };
+      await zahle(id, 64_850, "2026-10-05");
+      expect(await kennzahlen(10)).toEqual(haelfte);
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 55_000, vereinnahmteUst: 9_850 });
+      await zahle(id, 64_850, "2026-11-05");
+      expect(await kennzahlen(11)).toEqual(haelfte);
+      expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 110_000, vereinnahmteUst: 19_700 });
+      expect(await gesamtumsatz()).toBe(110_000);
+      expect(await genannt()).toEqual([]);
+    }, 60_000);
+
     it(`${kontenrahmen}/soll: Rechnung und Korrektur melden wie bisher, die Zahlung nichts`, async () => {
       await firma(u, { kontenrahmen, versteuerung: "soll" });
       const id = await rechnung();

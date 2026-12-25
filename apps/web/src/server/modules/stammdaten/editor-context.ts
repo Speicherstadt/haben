@@ -52,43 +52,32 @@ const textBlockOptions = (blocks: Awaited<ReturnType<typeof listTextBlocks>>) =>
     letterheadProfileId,
   }));
 
+/** Gestaltung eines Markenprofils für Vorschau und Gestaltung im Editor, Logo und Briefpapier als Prüfsumme; ohne Angabe das Standardprofil */
+export async function gestaltungFuerEditor(profil?: string | null) {
+  const [design, logo, background] = await Promise.all([loadDesign(db, profil), logoInfo(profil), backgroundInfo(profil)]);
+  return { design, logo: logo?.sha256 ?? null, background: background?.sha256 ?? null };
+}
+
 /** Gemeinsame Daten für den Rechnungs- und den Angebotseditor, mit der letzten vergebenen Nummer je Jahr */
 /** `role` „vertrieb“ (#607): nur Kunden, ohne ihre Bankdaten und Nummern aus der Buchhaltung */
 export async function editorContext(kind: "rechnung" | "angebot", status: "draft" | "final", role = "inhaber") {
-  const [
-    company,
-    counters,
-    contacts,
-    lastUsed,
-    articles,
-    textBlocks,
-    logo,
-    background,
-    design,
-    mandates,
-    contactPersons,
-    units,
-    bankverbindungen,
-    kuStand,
-    markenprofile,
-  ] = await Promise.all([
-    loadCompany(),
-    kind === "rechnung" ? db.select().from(schema.invoiceNumberCounters) : db.select().from(schema.quoteNumberCounters),
-    listContacts(),
-    contactsLastUsed("kunde"),
-    // Die Leseansicht zeigt die festgeschriebenen Positionen und braucht keine aktuellen Kundenrabatte.
-    status === "draft" ? editorArticles() : [],
-    listTextBlocks(),
-    logoInfo(),
-    backgroundInfo(),
-    loadDesign(),
-    kind === "rechnung" ? mandateOptions(today()) : Promise.resolve([]),
-    contactPersonOptions(),
-    listUnits(),
-    listBankverbindungen(),
-    kind === "rechnung" ? kleinunternehmerStand() : Promise.resolve(undefined),
-    markenprofileFuerEditor(),
-  ]);
+  const [company, counters, contacts, lastUsed, articles, textBlocks, gestaltung, mandates, contactPersons, units, bankverbindungen, kuStand, markenprofile] =
+    await Promise.all([
+      loadCompany(),
+      kind === "rechnung" ? db.select().from(schema.invoiceNumberCounters) : db.select().from(schema.quoteNumberCounters),
+      listContacts(),
+      contactsLastUsed("kunde"),
+      // Die Leseansicht zeigt die festgeschriebenen Positionen und braucht keine aktuellen Kundenrabatte.
+      status === "draft" ? editorArticles() : [],
+      listTextBlocks(),
+      gestaltungFuerEditor(),
+      kind === "rechnung" ? mandateOptions(today()) : Promise.resolve([]),
+      contactPersonOptions(),
+      listUnits(),
+      listBankverbindungen(),
+      kind === "rechnung" ? kleinunternehmerStand() : Promise.resolve(undefined),
+      markenprofileFuerEditor(),
+    ]);
   const { name, strasse, plz, ort, email, telefon, steuernummer, ustId, iban, bic, bank, kontoinhaber } = company;
   const vertrieb = role === "vertrieb";
   return {
@@ -123,10 +112,8 @@ export async function editorContext(kind: "rechnung" | "angebot", status: "draft
       bic,
       bank,
       kontoinhaber,
-      logo: logo?.sha256 ?? null,
-      background: background?.sha256 ?? null,
-      accent: design.accent,
-      design,
+      ...gestaltung,
+      accent: gestaltung.design.accent,
       legal: legalLine(legalInfo(company)),
     },
     sellerIssues: sellerIssues(company, true, kind !== "angebot"),

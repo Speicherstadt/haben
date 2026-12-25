@@ -36,7 +36,7 @@ import { zahlungenWieHeute } from "../umsatzsteuer/index.ts";
  *
  * Nicht verglichen: aus Lexoffice übernommene Belege und Rechnungen (gebucht gegen den Saldenvortrag), Zuordnungen auf
  * privaten Konten (sie buchen auf Privatkonten), Kassenzeilen aus dem Datenimport (sie hängen an einer Originalbuchung)
- * und Rechnungen mit Anzahlungen, Korrekturen oder Verrechnungen (eigene Buchungsketten, OPOS-Abgleich).
+ * und Rechnungen mit Anzahlungen, Korrekturen oder Verrechnungen (eigene Ketten, OPOS; siehe abgleich-steuerumbuchung.ts).
  */
 
 export interface VorgangZeile {

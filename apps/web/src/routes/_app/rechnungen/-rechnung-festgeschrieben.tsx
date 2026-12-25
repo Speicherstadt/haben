@@ -2,9 +2,7 @@ import { belegartWorte, DUNNING_LEVELS, formatEuro, positionNumbers, type Dunnin
 import { Link, useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
 import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
-import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
 import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
@@ -18,11 +16,12 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { KorrekturAktionen } from "../../../components/KorrekturAktionen.tsx";
 import { OutcomeStatus } from "../../../components/Status.tsx";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
-import { Payments, WriteOffs } from "./-rechnung-zahlungen.tsx";
+import { Ausbuchungen, Payments, useAusbuchen } from "./-rechnung-zahlungen.tsx";
 import { beimKunden, type Detail, naechsterSchritt, titleOf, versendet } from "./-rechnung-daten.ts";
 import { Korrekturen } from "./-rechnung-korrekturen.tsx";
 import { RechnungKopf } from "./-rechnung-kopf.tsx";
 import { RechnungAngaben } from "./-rechnung-angaben.tsx";
+import { RechnungWeiteres } from "./-rechnung-weiteres.tsx";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 const route = getRouteApi("/_app/rechnungen/$id");
@@ -32,12 +31,11 @@ export function FinalInvoice({ data }: { data: Detail }) {
   // Die Steuerberatung sieht die Rechnung, ändert und versendet aber nichts
   const inhaber = route.useRouteContext().user.role === "inhaber";
   const mahnwesen = useBereichAktiv("mahnwesen");
-  // Ausgeblendete Lieferscheine (Einstellungen › Bereiche) nehmen Karte und Knopf mit; vorhandene bleiben sichtbar
-  const lieferscheine = useBereichAktiv("/lieferscheine");
   // Ohne Kasse im Menü auch kein Weg zur Barzahlung; gebuchte Barzahlungen bleiben in der Liste
   const kasse = useBereichAktiv("/kasse");
   const router = useRouter();
   const { busy, notice, run } = useAction();
+  const ausbuchen = useAusbuchen();
   /** Was gerade per E-Mail versendet wird: die Rechnung oder eine Mahnung */
   const [mailing, setMailing] = useState<{ kind: "rechnung" | "mahnung"; id: string } | null>(null);
   const [mailNotice, setMailNotice] = useState<string | null>(null);
@@ -64,8 +62,6 @@ export function FinalInvoice({ data }: { data: Detail }) {
         <PdfVorschau src={`/api/rechnung/${invoice.id}/pdf`} title={`PDF der ${belegartWorte(invoice.documentType).wort} ${invoice.number}`} />
         <div className="stack">
           <RechnungAngaben data={data} cancelled={cancelled} />
-
-          <InvoiceAttachments art={invoice.documentType} ownerId={invoice.id} attachments={data.attachments} editable={false} canAdd={inhaber} />
 
           <MailKarte
             data={data}
@@ -97,18 +93,13 @@ export function FinalInvoice({ data }: { data: Detail }) {
             />
           )}
 
-          {inhaber && invoice.kind !== "storno" && (data.open > 0 || data.writeOffs.length > 0) && (
-            <WriteOffs invoiceId={invoice.id} open={data.open} ausbuchbar={data.ausbuchbar} writeOffs={data.writeOffs} />
-          )}
+          {inhaber && invoice.kind !== "storno" && <Ausbuchungen ausbuchbar={data.ausbuchbar} writeOffs={data.writeOffs} aktionen={ausbuchen} />}
 
           {invoice.status === "final" && invoice.kind !== "storno" && (
             <RechnungVerrechnung invoiceId={invoice.id} art={invoice.documentType ?? data.corrects?.documentType} readOnly={!inhaber} />
           )}
 
-          {/* Lieferscheine aus der Rechnung (#2995), nur für den Inhaber wie die Seiten der Lieferscheine */}
-          {inhaber && invoice.kind === "rechnung" && (lieferscheine || data.deliveryNotes.length > 0) && (
-            <DeliveryNotesCard notes={data.deliveryNotes} quelle={{ invoiceId: invoice.id, art: invoice.documentType }} canCreate={lieferscheine} />
-          )}
+          <RechnungWeiteres data={data} inhaber={inhaber} ausbuchen={ausbuchen} />
 
           {correctedBy.length > 0 && <Korrekturen correctedBy={correctedBy} />}
 
