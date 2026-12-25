@@ -83,8 +83,9 @@ describe.skipIf(!testDatabaseUrl)("MCP: Kundenauswertung (Postgres, #3181)", () 
   }
 
   /**
-   * 2026 netto 60.000, 25.000 und 15.000 €: Alster regelmäßig, davon eine Rechnung zehn Tage zu spät bezahlt; Brücke neu, gemahnt
-   * und zum Teil ausgebucht; Cuxhaven nur mit einer Rechnung vom 20.12., also nach heute. Deich kauft seit Oktober 2025 nicht mehr.
+   * 2026 netto 60.000, 25.000 und 15.000 €: Alster regelmäßig, davon eine Rechnung zehn Tage zu spät und eine vier Tage zu früh
+   * bezahlt; Brücke neu, zweimal gemahnt und zum Teil ausgebucht; Cuxhaven nur mit einer Rechnung vom 20.12., also nach heute.
+   * Deich kauft seit Oktober 2025 nicht mehr.
    */
   async function vorgaenge() {
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen, rechtsform)
@@ -95,27 +96,47 @@ describe.skipIf(!testDatabaseUrl)("MCP: Kundenauswertung (Postgres, #3181)", () 
     for (const tag of ["2025-08-15", "2025-09-15", "2025-10-15"]) await rechnung(deich, tag, 1_000_00);
     await rechnung(alster, "2025-12-05", 10_000_00);
     const spaet = await rechnung(alster, "2026-05-05", 20_000_00);
-    for (const tag of ["2026-06-05", "2026-07-05"]) await rechnung(alster, tag, 20_000_00);
+    const frueh = await rechnung(alster, "2026-06-05", 20_000_00);
+    await rechnung(alster, "2026-07-05", 20_000_00);
     const offen = await rechnung(bruecke, "2026-06-10", 25_000_00);
     await rechnung(cuxhaven, "2026-12-20", 15_000_00);
 
     const [konto] = await sql`insert into bank_accounts (name, iban, purpose) values ('Girokonto', 'DE12120300001234567890', 'geschaeft') returning id`;
     const [imp] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
-      values (${konto!.id}, 'auszug.csv', 'sha-kunden', 'csv', 1, 0) returning id`;
-    const [eingang] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
-      values (${konto!.id}, ${imp!.id}, '2026-05-29', 2380000, 'Alster', 'Zahlung', 'kunden-1') returning id`;
-    await bank.allocate(actor, { kind: "invoice", transactionId: eingang!.id, invoiceId: spaet.id, amount: 23_800_00 });
-    await dunning.createDunning(
-      actor,
-      { invoiceId: offen.id, level: 1, dueDate: "2026-07-20", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" },
-      "2026-07-06",
-    );
+      values (${konto!.id}, 'auszug.csv', 'sha-kunden', 'csv', 2, 0) returning id`;
+    for (const [tag, invoiceId] of [
+      ["2026-05-29", spaet.id],
+      ["2026-06-15", frueh.id],
+    ] as const) {
+      const [eingang] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, purpose, dedup_hash)
+        values (${konto!.id}, ${imp!.id}, ${tag}, 2380000, 'Alster', 'Zahlung', ${`kunden-${tag}`}) returning id`;
+      await bank.allocate(actor, { kind: "invoice", transactionId: eingang!.id, invoiceId, amount: 23_800_00 });
+    }
+    for (const [level, tag, dueDate] of [
+      [1, "2026-06-26", "2026-07-03"],
+      [2, "2026-07-06", "2026-07-20"],
+    ] as const)
+      await dunning.createDunning(
+        actor,
+        { invoiceId: offen.id, level, dueDate, fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" },
+        tag,
+      );
     await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: offen.id, date: "2026-07-08", amount: 1_190_00 });
 
     // 2024 mit einer Rechnung ohne Kontakt
     await sql`insert into invoices (kind, status, number, locked_at, issue_date, due_date, net, tax, gross, buyer, contact_id) values
       ('rechnung', 'final', 'ALT-1', now(), '2024-03-01', '2024-03-15', 7500000, 0, 7500000, '{"name":"Alster Reederei GmbH"}'::jsonb, ${alster}),
       ('rechnung', 'final', 'ALT-2', now(), '2024-04-01', '2024-04-15', 2500000, 0, 2500000, '{"name":"Laufkundschaft"}'::jsonb, null)`;
+
+    // 2022 vier Kunden mit krummen Anteilen
+    for (const [name, netto] of [
+      ["Elbe Kontor GmbH", 40_000_00],
+      ["Förde Werft KG", 30_000_00],
+      ["Geest Handel e.K.", 20_000_00],
+      ["Hallig Tours GmbH", 6_000_00],
+    ] as const)
+      await sql`insert into invoices (kind, status, number, locked_at, issue_date, due_date, net, tax, gross, buyer, contact_id) values
+        ('rechnung', 'final', ${`ALT-${name}`}, now(), '2022-03-01', '2022-03-15', ${netto}, 0, ${netto}, jsonb_build_object('name', ${name}::text), ${await kontakt(name)})`;
   }
 
   beforeAll(async () => {
@@ -205,8 +226,8 @@ describe.skipIf(!testDatabaseUrl)("MCP: Kundenauswertung (Postgres, #3181)", () 
           anteil: 60,
           vorjahrNetto: 10_000,
           rechnungen: 3,
-          // Rechnung vom 05.05., fällig 19.05., bezahlt 29.05.
-          zahlungsdauer: { tageBisZahlung: 24, tageUeberFaelligkeit: 10, puenktlich: 0 },
+          // Vom 05.05., fällig 19.05., bezahlt 29.05.: 24 und 10 Tage. Vom 05.06., fällig 19.06., bezahlt 15.06.: 10 und -4 Tage
+          zahlungsdauer: { tageBisZahlung: 17, tageUeberFaelligkeit: 3, puenktlich: 50 },
           mahnungen: 0,
           ausgebucht: { rechnungen: 0, brutto: 0 },
           link: `http://localhost:3000/kontakte/${alster}`,
@@ -217,7 +238,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Kundenauswertung (Postgres, #3181)", () 
           umsatzNetto: 25_000,
           anteil: 25,
           zahlungsdauer: null,
-          mahnungen: 1,
+          mahnungen: 2,
           ausgebucht: { rechnungen: 1, brutto: 1_190 },
         }),
         // Die einzige Rechnung liegt nach heute
@@ -254,6 +275,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Kundenauswertung (Postgres, #3181)", () 
   it("schwelle: am 10.07. ist die Rechnung vom 15.10. mehr als acht, aber nicht mehr als neun Monate her", async () => {
     expect(namen(await kunden({ status: "eingeschlafen", schwelle: 8 }))).toEqual(["Deich Technik GmbH"]);
     const neun = await kunden({ schwelle: 9 });
+    expect(neun).toMatchObject({ schwelle: 9 });
     expect(namen(neun)).not.toContain("Deich Technik GmbH");
     await gleichDerSeite(neun);
   });
@@ -262,6 +284,8 @@ describe.skipIf(!testDatabaseUrl)("MCP: Kundenauswertung (Postgres, #3181)", () 
     const vorher = await kunden({ zeitraum: "2025" });
     expect(vorher.stichtag).toBe("2025-12-31");
     expect(vorher.kunden.map((k) => [k.name, k.status, k.umsatzNetto])).toContainEqual(["Deich Technik GmbH", "neu", 3_000]);
+    // Auch die letzte Rechnung gilt am Stichtag, die von 2026 zählen hier nicht
+    expect(vorher.kunden.find((k) => k.name === "Alster Reederei GmbH")!.letzteRechnung).toBe("2025-12-05");
     await gleichDerSeite(vorher);
     for (const [zeitraum, umsatzNetto] of [
       ["2026-Q2", 65_000],
@@ -277,6 +301,14 @@ describe.skipIf(!testDatabaseUrl)("MCP: Kundenauswertung (Postgres, #3181)", () 
     const a = await kunden({ zeitraum: "2024" });
     expect(a).toMatchObject({ umsatzNetto: 100_000, ohneKontakt: { umsatzNetto: 25_000, rechnungen: 1 }, abhaengigkeit: { top1: 75, top3: 75 } });
     expect(a.kunden.map((k) => [k.name, k.anteil])).toEqual([["Alster Reederei GmbH", 75]]);
+  });
+
+  it("mehr als drei Kunden: Anteile der größten drei und fünf unterscheiden sich, zwei Nachkommastellen bleiben", async () => {
+    // Von 96.000 €: 40.000, 30.000, 20.000 und 6.000
+    const a = await kunden({ zeitraum: "2022" });
+    expect(a).toMatchObject({ umsatzNetto: 96_000, abhaengigkeit: { top1: 41.67, top3: 93.75, top5: 100 } });
+    expect(a.kunden.map((k) => k.anteil)).toEqual([41.67, 31.25, 20.83, 6.25]);
+    await gleichDerSeite(a);
   });
 
   it("leerer Zeitraum: keine Kunden, Summen und Anteile null", async () => {
