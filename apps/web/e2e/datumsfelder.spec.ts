@@ -23,24 +23,58 @@ test("Datumsfeld ist so hoch wie sein Nachbar und zeigt das Datum deutsch", asyn
   expect((await feld.boundingBox())?.height).toBe(nachbar?.height);
 });
 
-test("ein kurzes Datum gilt beim Verlassen, nicht schon beim Tippen (#3972)", async ({ page }) => {
+test("ein kurzes Datum gilt beim Tippen und steht nach dem Verlassen ausgeschrieben da (#3972)", async ({ page }) => {
   await gehe(page, "/rechnungen/neu");
   await editorAbschnittOeffnen(page, "Zahlung");
   const feld = page.getByLabel("Rechnungsdatum");
   const ziel = page.getByLabel("Zahlungsziel in Tagen");
   await ziel.fill("20");
-  // „1.7.20“ steht auch auf dem Weg zu „1.7.2026“: Die Fälligkeit springt dabei nicht nach 2020
-  await feld.fill("1.7.20");
-  await expect(ziel).toHaveAccessibleDescription("Fälligkeit ergibt sich aus dem Rechnungsdatum.");
-  await feld.pressSequentially("26");
-  await expect(ziel).toHaveAccessibleDescription("fällig 21.07.2026");
-
   await feld.fill("1.8.26");
+  await expect(ziel).toHaveAccessibleDescription("fällig 21.08.2026");
   await expect(feld).toHaveValue("1.8.26");
   await feld.press("Tab");
   await expect(feld).toHaveValue("01.08.2026");
   await expect(feld).not.toHaveAttribute("aria-invalid", "true");
-  await expect(ziel).toHaveAccessibleDescription("fällig 21.08.2026");
+});
+
+test("das kurze Jahr 20 gilt erst nach dem Verlassen, weil 2026 so anfängt (#3972)", async ({ page }) => {
+  await gehe(page, "/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const feld = page.getByLabel("Rechnungsdatum");
+  const ziel = page.getByLabel("Zahlungsziel in Tagen");
+  await ziel.fill("20");
+  await feld.fill("1.7.20");
+  await expect(ziel).toHaveAccessibleDescription("Fälligkeit ergibt sich aus dem Rechnungsdatum.");
+  // Ein Wechsel ins andere Fenster verlässt das Feld nicht: Es behält den Fokus der Seite, und man tippt danach weiter
+  await feld.dispatchEvent("focusout");
+  await expect(feld).toHaveValue("1.7.20");
+  await feld.pressSequentially("26");
+  await expect(ziel).toHaveAccessibleDescription("fällig 21.07.2026");
+
+  await feld.fill("1.7.20");
+  await feld.press("Tab");
+  await expect(feld).toHaveValue("01.07.2020");
+  await expect(ziel).toHaveAccessibleDescription("fällig 21.07.2020");
+
+  // Abgeschickt, ohne das Feld zu verlassen: Das Feld schreibt das Datum aus, statt ohne Meldung zu sperren
+  await feld.fill("2.7.20");
+  await feld.evaluate((el: HTMLInputElement) => el.form?.requestSubmit());
+  await expect(feld).toHaveValue("02.07.2020");
+});
+
+test("ein kurzes Datum löst die Meldung des Formulars beim Tippen, außerhalb der Grenzen meldet es sich (#3972)", async ({ page }) => {
+  await gehe(page, "/buchungen/neu");
+  const feld = page.getByLabel("Datum", { exact: true });
+  const grenze = page.getByText(/^Wähle einen Tag bis zum \d\d\.\d\d\.\d{4}\.$/);
+  await feld.fill("31.12.40");
+  await feld.press("Tab");
+  await expect(feld).toHaveValue("31.12.2040");
+  await expect(grenze).toHaveCount(1);
+  await page.getByRole("button", { name: "Buchen", exact: true }).click();
+  await expect(feld).toBeFocused();
+  await expect(grenze).toHaveCount(1);
+  await feld.fill("1.7.26");
+  await expect(grenze).toHaveCount(0);
 });
 
 test("Enter im Feld schickt ein kurzes Datum ausgeschrieben ab (#3972)", async ({ page }) => {
@@ -55,6 +89,11 @@ test("Enter im Feld schickt ein kurzes Datum ausgeschrieben ab (#3972)", async (
   await expect(von).not.toHaveAttribute("aria-invalid", "true");
   await von.press("Enter");
   await expect.poll(() => new URL(page.url()).searchParams.get("von")).toBe("2026-11-05");
+
+  await page.getByRole("button", { name: /bis/ }).click();
+  await von.fill("5.11.20");
+  await von.press("Enter");
+  await expect.poll(() => new URL(page.url()).searchParams.get("von")).toBe("2020-11-05");
 });
 
 test("Fälligkeit und Skontofrist folgen dem sichtbaren Rechnungsdatum", async ({ page }) => {
