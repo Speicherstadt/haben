@@ -7,8 +7,8 @@ import { z } from "zod/mini";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
-import { formatDate, formatDateTime } from "../../lib/format.ts";
-import { auswahlText, groupedIban, rueckfrage } from "../../lib/lastschrift-auswahl.ts";
+import { formatDate, formatDateTime, groupedIban } from "../../lib/format.ts";
+import { auswahlText, rueckfrage } from "../../lib/lastschrift-auswahl.ts";
 import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createDirectDebitFileFn, getDirectDebitPage } from "../../server/functions/sepa.ts";
@@ -136,14 +136,14 @@ function createdText(files: { filename: string }[], count: number, total: number
   return `${files.length} Dateien erzeugt: ${debits}. Lade jede im Online-Banking hoch. Falls dein Browser nicht alle geladen hat, stehen sie unter „Erzeugte Dateien“.`;
 }
 
-/** Stand beim Absenden: Die Rückfrage nennt genau das, was danach erzeugt wird */
-type Auftrag = { account: Data["accounts"][number]; chosen: Candidate[]; total: number };
+/** Stand der Seite beim Absenden; den offenen Betrag je Rechnung liest der Server beim Erzeugen neu */
+type PendingRequest = { account: Data["accounts"][number]; chosen: Candidate[]; total: number };
 
-function Rueckfrage({ auftrag, onConfirm, onClose }: { auftrag: Auftrag; onConfirm: () => void; onClose: () => void }) {
-  const { title, confirmLabel, facts, folgen } = rueckfrage(auftrag.chosen, auftrag.total, auftrag.account);
+function ConfirmCreate({ request, onConfirm, onClose }: { request: PendingRequest; onConfirm: () => void; onClose: () => void }) {
+  const { title, confirmLabel, facts, consequences } = rueckfrage(request.chosen, request.total, request.account);
   return (
     <ConfirmDialog open title={title} confirmLabel={confirmLabel} facts={facts} onConfirm={onConfirm} onClose={onClose}>
-      <p>{folgen}</p>
+      <p>{consequences}</p>
     </ConfirmDialog>
   );
 }
@@ -156,16 +156,16 @@ function DirectDebitForm({ data }: { data: Data }) {
   const shown = data.candidates.filter((c) => (!einzug || c.collectionDate === einzug) && (!verfahren || c.scheme === verfahren));
   const { collectable, selected, chosen, hidden, toggle, selectAll, clear } = useSelection(data.candidates, shown);
   const total = chosen.reduce((sum, c) => sum + c.open, 0);
-  const [auftrag, setAuftrag] = useState<Auftrag | null>(null);
+  const [pending, setPending] = useState<PendingRequest | null>(null);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const bankAccountId = new FormData(event.currentTarget).get("account");
     const account = data.accounts.find((a) => a.id === bankAccountId);
-    if (account) setAuftrag({ account, chosen, total });
+    if (account) setPending({ account, chosen, total });
   }
 
-  async function erzeugen({ account, chosen, total }: Auftrag) {
+  async function createFiles({ account, chosen, total }: PendingRequest) {
     const created: { files?: { id: string; filename: string }[] } = {};
     const ok = await run(async () => {
       created.files = await create({ data: { bankAccountId: account.id, invoiceIds: chosen.map((c) => c.invoiceId) } });
@@ -174,7 +174,8 @@ function DirectDebitForm({ data }: { data: Data }) {
     for (const { id, filename } of created.files) download(id, filename);
     clear();
     await router.invalidate();
-    setNotice({ tone: "ok", text: createdText(created.files, chosen.length, total) });
+    // Der Auslöser ist jetzt gesperrt: Der Fokus geht auf das Ergebnis
+    setNotice({ tone: "ok", text: createdText(created.files, chosen.length, total), fokus: true });
   }
 
   if (data.accounts.length === 0) {
@@ -229,7 +230,7 @@ function DirectDebitForm({ data }: { data: Data }) {
         </button>
       </div>
       <NoticeBanner notice={notice} />
-      {auftrag && <Rueckfrage auftrag={auftrag} onConfirm={() => void erzeugen(auftrag)} onClose={() => setAuftrag(null)} />}
+      {pending && <ConfirmCreate request={pending} onConfirm={() => void createFiles(pending)} onClose={() => setPending(null)} />}
     </form>
   );
 }

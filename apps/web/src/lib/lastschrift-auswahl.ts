@@ -1,4 +1,5 @@
 import { DIRECT_DEBITS_PER_FILE, formatEuro } from "@haben/core";
+import { groupedIban } from "./format.ts";
 
 /** Die Auswahlzeile unter Verkauf › Lastschriften (#2636) */
 
@@ -18,9 +19,6 @@ export function auswahlText(chosen: Gewaehlt[], total: number, hidden: number): 
   ].join(" · ");
 }
 
-/** IBAN in Vierergruppen, wie sie auf Rechnungen steht */
-export const groupedIban = (iban: string) => iban.replace(/(.{4})/g, "$1 ").trim();
-
 /** Was die Rückfrage vor dem Erzeugen nennt (#4078) */
 export function rueckfrage(chosen: Gewaehlt[], total: number, account: { name: string; iban: string }) {
   const files = dateiAnzahl(chosen);
@@ -34,8 +32,6 @@ export function rueckfrage(chosen: Gewaehlt[], total: number, account: { name: s
       { label: "Konto", value: `${account.name} · ${groupedIban(account.iban)}` },
       { label: "Dateien", value: files.toLocaleString("de-DE") },
     ],
-    folgen: eine
-      ? "Haben lädt die Datei herunter. Ändern oder löschen lässt sie sich nicht, und ihre Rechnungen stehen danach nicht mehr zur Wahl. Das Geld zieht die Bank erst ein, wenn du die Datei im Online-Banking hochlädst."
-      : "Haben lädt die Dateien herunter. Ändern oder löschen lassen sie sich nicht, und ihre Rechnungen stehen danach nicht mehr zur Wahl. Das Geld zieht die Bank erst ein, wenn du die Dateien im Online-Banking hochlädst.",
+    consequences: `Haben lädt ${eine ? "die Datei" : "die Dateien"} herunter, später auch unter „Erzeugte Dateien“. Ändern oder löschen lässt sich daran nichts, und die Rechnungen stehen nicht mehr zur Wahl, außer eine Lastschrift kommt zurück. Das Geld zieht die Bank erst ein, wenn du ${eine ? "die Datei" : "jede Datei"} im Online-Banking hochlädst.`,
   };
 }

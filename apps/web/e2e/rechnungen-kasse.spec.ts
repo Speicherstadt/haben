@@ -696,6 +696,8 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   expect(xml).toContain("<SeqTp>FRST</SeqTp>");
   // formatEuro trennt den Betrag mit einem geschützten Leerzeichen vom Euro-Zeichen
   await expect(page.getByText(/1 Lastschrift über 297,50\s€/)).toBeVisible();
+  // Der Auslöser ist jetzt gesperrt: Der Fokus steht auf dem Ergebnis statt am Anfang der Seite
+  await expect(form.getByRole("status").filter({ hasText: "erzeugt" })).toBeFocused();
   await expect(form.getByRole("checkbox", { name: /Alpenblick Media AG .* einziehen/ })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Erzeugte Dateien" })).toContainText("297,50 €");
 });
