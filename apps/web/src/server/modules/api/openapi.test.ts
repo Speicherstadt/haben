@@ -80,7 +80,7 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
       post: {
         security: [{ token: ["artikel:schreiben"] }],
         requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/ArticleCreate" } } } },
-        responses: { 422: { description: "Die Einheit ist in Haben nicht bekannt" } },
+        responses: { 422: { description: "Die Einheit ist in Haben nicht bekannt, oder Pflichtfelder stehen ohne Artikelnummer da" } },
       },
     });
     expect(doc.paths["/artikel/{id}"]).toMatchObject({
@@ -88,15 +88,25 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
       patch: {
         security: [{ token: ["artikel:schreiben"] }],
         requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/ArticlePatch" } } } },
-        responses: { 422: { description: "Die Einheit ist in Haben nicht bekannt oder der neue Einzelpreis liegt unter einem festen Kundenrabatt" } },
+        responses: {
+          422: {
+            description:
+              "Die Einheit ist in Haben nicht bekannt, der neue Einzelpreis liegt unter einem festen Kundenrabatt, oder Pflichtfelder stehen ohne Artikelnummer da",
+          },
+        },
       },
     });
     expect(doc.components.schemas.ArticleCreate).toMatchObject({
       additionalProperties: false,
       required: ["description", "unit", "unitPrice", "taxRate"],
       // Bis 2^53 wie jede Cent-Spalte, nicht mehr 32 Bit (#2587)
-      properties: { unitPrice: { type: "integer", maximum: Number.MAX_SAFE_INTEGER } },
+      properties: {
+        unitPrice: { type: "integer", maximum: Number.MAX_SAFE_INTEGER },
+        requiredFields: { type: "array", items: { type: "string" }, maxItems: 10, default: [] },
+      },
     });
+    // Ohne Vorgabe: Ein PATCH ohne das Feld lässt die Pflichtfelder stehen (#1142)
+    expect(doc.components.schemas.ArticlePatch).not.toHaveProperty("properties.requiredFields.default");
     expect(doc.components.schemas.ArticlePatch).toMatchObject({ additionalProperties: false });
     expect(doc.components.schemas.ArticlePatch).not.toHaveProperty("required");
   });

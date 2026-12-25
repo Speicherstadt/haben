@@ -1,11 +1,12 @@
 import { discountedLineAmount, formatCurrency } from "@haben/core";
 import type { ReactNode } from "react";
-import { articleTexts, type LineState, newLineKey, nullPosition, type PositionsFeld, positionsSchluessel, sameText } from "../lib/editor-lines.ts";
-import { duplizierePosition } from "../lib/positionszeilen.ts";
+import { type LineState, newLineKey, nullPosition, type PositionsFeld, positionsSchluessel, wieArtikel } from "../lib/editor-lines.ts";
+import { duplizierePositionOhneWerte } from "../lib/pflichtfelder-editor.ts";
 import { canRemoveLine, KindTag, kindActions, mainNumberOf, positionNumbers, removeLine } from "./QuoteLines.tsx";
 import { ArbeitskostenZelle } from "./ArbeitskostenField.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
 import { ItemNumberField, LineNameField, QuantityUnitField } from "./LineFields.tsx";
+import { LineDetailWithRequired } from "./LineDetailWithRequired.tsx";
 import { Field } from "./Field.tsx";
 import { LineAmount } from "./LineCell.tsx";
 import { duplizierenAktionen, lineLayoutActions, PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
@@ -58,7 +59,17 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
       <div className="line-main">
         {/* Beschreibung und ihr Knopf stehen unter der Bezeichnung, bündig mit deren Feld */}
         <LineTitle editor={editor} line={line} nummer={nummer} fehler={zelle("bezeichnung")} anteilFehler={zelle("arbeitsanteil")}>
-          <LineDetailField lineNumber={nummer} value={line.detail} editable={editable} onChange={(detail) => updateLine(line.key, { detail })} />
+          {editable && editor.kind === "rechnung" ? (
+            <LineDetailWithRequired
+              line={line}
+              nummer={nummer}
+              articles={editor.articles}
+              error={editor.error}
+              onChange={(detail) => updateLine(line.key, { detail })}
+            />
+          ) : (
+            <LineDetailField lineNumber={nummer} value={line.detail} editable={editable} onChange={(detail) => updateLine(line.key, { detail })} />
+          )}
         </LineTitle>
       </div>
       <LineZahlen
@@ -241,15 +252,7 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
   const { articles, busy, grossPrices, language, lines, pruefePosition, quote, setDirty, setLines, storeAsArticle, updateLine } = editor;
   const vertrieb = useVertrieb();
   // Verglichen mit den Texten, die der Artikel in der Sprache des Belegs einfügt (#2150)
-  const inCatalog = articles.some(
-    (a) =>
-      sameText(articleTexts(a, language).description, p.description) &&
-      sameText(articleTexts(a, language).detail, p.detail) &&
-      a.number === p.itemNumber &&
-      a.unitPrice === p.unitPrice &&
-      a.unit === p.unit &&
-      a.priceIncludesTax === grossPrices,
-  );
+  const inCatalog = articles.some((a) => wieArtikel(p, a, language) && a.unitPrice === p.unitPrice && a.unit === p.unit && a.priceIncludesTax === grossPrices);
   return (
     <LineActions
       art="Position"
@@ -258,7 +261,8 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
       menue={[
         ...duplizierenAktionen(lines.length, () => {
           const key = newLineKey();
-          setLines((prev) => duplizierePosition(prev, line.key, key));
+          // Nur die Rechnung fragt die Pflichtfelder ab, im Angebot bleibt die Zeile stehen
+          setLines((prev) => duplizierePositionOhneWerte(prev, line.key, key, editor.kind === "rechnung" ? articles : []));
           setDirty(true);
         }),
         ...lineLayoutActions(line, (patch) => updateLine(line.key, patch), quote || line.hidePrice ? undefined : PREIS_AUSBLENDEN_HINWEIS, {

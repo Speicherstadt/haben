@@ -24,6 +24,7 @@ import {
   type QuoteLineKind,
 } from "@haben/core";
 import type { ArticleOption } from "../components/ArticleCombobox.tsx";
+import { mitWertenAus, ohnePflichtwerte, ohneVorgabe, vergleichbar } from "./pflichtfelder.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 
 export interface LineState extends PositionsKostenstellen {
@@ -100,7 +101,7 @@ export function lineWithArticle(
   return {
     ...line,
     description,
-    detail: detail || line.detail,
+    detail: mitWertenAus(line.detail, detail || line.detail, article.requiredFields),
     itemNumber: article.number,
     unit: article.unit,
     unitPrice: formatDecimal(convertPrice(article.unitPrice, article.taxRate, from, mode ?? from)),
@@ -149,7 +150,7 @@ let nextKey = 1;
 export const newLineKey = () => nextKey++;
 
 /** Bezeichnungen vergleichen, ohne dass Zeilenumbrüche und doppelte Leerzeichen zählen */
-export const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
+export const sameText = (a: string, b: string) => vergleichbar(a) === vergleichbar(b);
 
 /** Texte eines Artikels für die Sprache des Belegs (#2150): je Feld der englische, wenn es ihn gibt, sonst der deutsche */
 export function articleTexts(
@@ -160,7 +161,14 @@ export function articleTexts(
   return { description: article.descriptionEn || article.description, detail: article.detailEn || article.detail };
 }
 
-type ArticleTextSource = Parameters<typeof articleTexts>[0] & { number: string };
+type ArticleTextSource = Parameters<typeof articleTexts>[0] & { number: string; requiredFields: readonly string[] };
+
+/** Trägt die Position noch Nummer und Texte des Artikels? Ihre Werte zu seinen Pflichtfeldern (#1142) zählen dabei nicht */
+export function wieArtikel(line: { itemNumber: string; description: string; detail: string }, article: ArticleTextSource, language: "de" | "en"): boolean {
+  const texts = articleTexts(article, language);
+  const ohneWerte = (detail: string) => ohnePflichtwerte(detail, article.requiredFields);
+  return article.number === line.itemNumber && sameText(texts.description, line.description) && sameText(ohneWerte(texts.detail), ohneWerte(line.detail));
+}
 
 /**
  * Sprache des Belegs wechseln (#2150): Eine Position, die noch genau die Nummer und den Text eines Artikels in der alten
@@ -174,11 +182,11 @@ export function linesInLanguage<L extends { itemNumber: string; description: str
 ): L[] {
   if (from === to) return [...lines];
   return lines.map((line) => {
-    const article = articles.find((a) => {
-      const texts = articleTexts(a, from);
-      return a.number === line.itemNumber && sameText(texts.description, line.description) && sameText(texts.detail, line.detail);
-    });
-    return article ? { ...line, ...articleTexts(article, to) } : line;
+    const article = articles.find((a) => wieArtikel(line, a, from));
+    if (!article) return line;
+    const { description, detail } = articleTexts(article, to);
+    const eigene = ohneVorgabe(line.detail, article.requiredFields, articleTexts(article, from).detail);
+    return { ...line, description, detail: mitWertenAus(eigene, detail, article.requiredFields) };
   });
 }
 

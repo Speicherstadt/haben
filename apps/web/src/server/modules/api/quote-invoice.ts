@@ -15,6 +15,7 @@ import { fail, notFound, validate, type ApiRequest, type ApiResult } from "./htt
 import { respondCreated, respondToReference } from "./invoices.ts";
 import { repeatWhenCancelled } from "./reference-answer.ts";
 import type { ApiRoute } from "./routes.ts";
+import { mitCustomFields } from "./custom-fields-schema.ts";
 import { lineInputSchema, requestSchemas } from "./schemas.ts";
 
 /*
@@ -33,6 +34,7 @@ const quoteInvoiceCreateSchema = z
       .array(lineInputSchema)
       .superRefine(arbeitsanteilIssues)
       .max(200)
+      .transform(mitCustomFields)
       .optional()
       .describe("Zusatzzeilen nach den Positionen des Angebots; ein Gesamtrabatt des Angebots gilt auch für sie"),
     lineDetails: z

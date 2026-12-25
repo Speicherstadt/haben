@@ -1,5 +1,5 @@
 {
-  "id": "bd3b29bd-0a3d-4074-8541-5a13f2e02759",
+  "id": "14b8ce3a-bcf3-4bb6-8686-a5f54b8da3f0",
   "prevId": "a51daada-c174-4b72-bc72-35b709d74388",
   "version": "7",
   "dialect": "postgresql",
@@ -2352,6 +2352,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": false
+        },
+        "required_fields": {
+          "name": "required_fields",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
         },
         "note": {
           "name": "note",
@@ -6901,13 +6908,6 @@
         },
         "funktion": {
           "name": "funktion",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "abteilung": {
-          "name": "abteilung",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
