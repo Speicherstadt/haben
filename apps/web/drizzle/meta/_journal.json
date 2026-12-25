@@ -4376,6 +4376,13 @@
       "when": 1798236965639,
       "tag": "0624_kontakt_bankverbindungen",
       "breakpoints": true
+    },
+    {
+      "idx": 625,
+      "version": "7",
+      "when": 1798238721434,
+      "tag": "0625_kontakt_bankverbindungen_daten",
+      "breakpoints": true
     }
   ]
 }
