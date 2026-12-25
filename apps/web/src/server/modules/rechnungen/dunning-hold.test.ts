@@ -81,6 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Vom Mahnen ausnehmen (Postgres)", () => {
   });
 
   it("lässt bis einschließlich des Datums weder Vorschlag noch Entwurf, Vorschau oder Mahnung zu", async () => {
+    const { design } = (await rechnungen.dunningDraft(invoiceId, "2026-10-15"))!;
     await ausnehmen();
     const meldung = /bis 31\.10\.2026 vom Mahnen ausgenommen/;
     const input = { invoiceId, level: 1 as const, dueDate: "2026-12-01", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" };
@@ -88,6 +89,7 @@ describe.skipIf(!testDatabaseUrl)("Vom Mahnen ausnehmen (Postgres)", () => {
     for (const today of ["2026-10-15", bis]) {
       await expect(rechnungen.dunningDraft(invoiceId, today)).rejects.toThrow(meldung);
       await expect(rechnungen.dunningDraftPdf(input, today)).rejects.toThrow(meldung);
+      await expect(rechnungen.dunningPreview({ ...input, design }, today)).rejects.toThrow(meldung);
       await expect(mahnung(today)).rejects.toThrow(meldung);
     }
     expect(await sql`select id from dunnings`).toHaveLength(0);

@@ -9,8 +9,6 @@ import { UserError } from "../../errors.ts";
  * danach gilt die Rechnung ohne Zutun wieder als mahnbar. Gesetzt und aufgehoben wird in dunning-hold-change.ts.
  */
 
-export class DunningHoldError extends UserError {}
-
 export interface DunningHold {
   until: string;
   /** Intern, steht auf keinem Schreiben und geht nicht über die API hinaus */
@@ -33,5 +31,5 @@ export const dunningHoldMessage = (documentType: InvoiceDocumentType | null, unt
 
 export async function assertNotHeld(invoice: { id: string; documentType: InvoiceDocumentType | null }, today: string, q: Db | Tx = db): Promise<void> {
   const hold = (await dunningHoldsFor([invoice.id], today, q)).get(invoice.id);
-  if (hold) throw new DunningHoldError(dunningHoldMessage(invoice.documentType, hold.until));
+  if (hold) throw new UserError(dunningHoldMessage(invoice.documentType, hold.until));
 }

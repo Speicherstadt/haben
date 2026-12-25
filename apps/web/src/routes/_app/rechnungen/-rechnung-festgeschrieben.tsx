@@ -23,7 +23,6 @@ import { RechnungKopf } from "./-rechnung-kopf.tsx";
 import { RechnungAngaben } from "./-rechnung-angaben.tsx";
 import { RechnungWeiteres } from "./-rechnung-weiteres.tsx";
 import { Mahnverlauf } from "./-rechnung-mahnungen.tsx";
-import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 const route = getRouteApi("/_app/rechnungen/$id");
 

@@ -31,7 +31,8 @@ export function Mahnverlauf({
   onMailDone: (message: string) => void;
 }) {
   const [holding, setHolding] = useState(false);
-  const hold = data.dunningHold;
+  // Bezahlt oder storniert ist nichts mehr auszunehmen; eine frühere Mahnung bleibt trotzdem gesperrt, solange die Ausnahme gilt
+  const hold = data.overdue ? data.dunningHold : null;
   if (data.dunnings.length === 0 && !hold && !(mahnwesen && data.overdue)) return null;
   const mahnbar = inhaber && mahnwesen && data.overdue && !data.invoice.factoring && !hold;
   return (
@@ -44,7 +45,7 @@ export function Mahnverlauf({
           </NewTabLink>
           <span className="small muted">
             {formatEuro(d.total)} bis {formatDate(d.dueDate)}{" "}
-            {inhaber && mahnwesen && !hold && (
+            {inhaber && mahnwesen && !data.dunningHold && (
               <button type="button" className="link-button" onClick={() => onMail(d.id)}>
                 per E-Mail
               </button>
@@ -52,7 +53,7 @@ export function Mahnverlauf({
           </span>
         </div>
       ))}
-      {mahnwesen && !hold && mailingId && <SendMailForm key={mailingId} kind="mahnung" id={mailingId} onDone={onMailDone} />}
+      {mahnwesen && !data.dunningHold && mailingId && <SendMailForm key={mailingId} kind="mahnung" id={mailingId} onDone={onMailDone} />}
       {hold && <Mahnsperre invoiceId={data.invoice.id} hold={hold} inhaber={inhaber} />}
       {inhaber && mahnwesen && data.overdue && data.invoice.factoring && (
         <p className="small muted">Die Forderung ist abgetreten. Kläre die Mahnung mit dem Zahlungsempfänger.</p>

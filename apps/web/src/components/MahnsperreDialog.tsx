@@ -1,7 +1,8 @@
-import { belegartWorte, germanDay, type InvoiceDocumentType } from "@haben/core";
+import { belegartWorte, type InvoiceDocumentType } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
+import { useHeute } from "../lib/heute.ts";
 import { useAction } from "../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { setDunningHoldFn } from "../server/functions/dunning.ts";
@@ -20,7 +21,7 @@ export function MahnsperreDialog({
 }) {
   const router = useRouter();
   const save = useServerFn(setDunningHoldFn);
-  const today = germanDay();
+  const today = useHeute();
   const [until, setUntil] = useState("");
   const [reason, setReason] = useState("");
   const { busy, notice, run } = useAction();
@@ -49,7 +50,7 @@ export function MahnsperreDialog({
         <Field label="Nicht mahnen bis einschließlich" error={error("until")}>
           {(control) => <DatumFeld {...control} required min={today} value={until} onChange={setUntil} />}
         </Field>
-        <Field label="Grund" hint="Nur für dich, etwa „Reklamation“ oder „Zahlung zugesagt“. Er steht auf keinem Schreiben." error={error("reason")}>
+        <Field label="Grund" hint="Nur intern, etwa „Reklamation“ oder „Zahlung zugesagt“. Er steht auf keinem Schreiben." error={error("reason")}>
           {(control) => <input {...control} type="text" required maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />}
         </Field>
         <NoticeBanner notice={notice} />
