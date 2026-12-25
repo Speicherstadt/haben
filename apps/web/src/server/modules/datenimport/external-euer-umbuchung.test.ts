@@ -477,6 +477,26 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
         expect(await mitGegenprobe(2027)).toEqual({ gewinn: -11_900, ustJeMonat: [[2, -1_900]], abweichungen: abweichung(-10_000, -11_900) });
       });
 
+      it("Gutschrift vorgetragen, vor ihrer Umbuchung eine andere Rechnung umgebucht: Deren Steuer zählt nicht noch einmal", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          buchung("vortrag", "2026-01-01", [...satz("9000", a.forderungen, 11_900), ...satz(nichtFaellig, "9000", 1_900)]),
+          buchung("ausgezahlt", "2026-02-02", satz(a.forderungen, a.bank, 11_900), "vortrag"),
+          buchung("erloes", "2026-02-02", satz(a.erloese[1900], "9000", 10_000)),
+          rechnungMitSteuerAuf(nichtFaellig),
+          rate("zahlung", "2026-11-02"),
+          umbuchung("umbuchung", "2026-11-30"),
+          buchung("steuer", "2026-12-15", satz(a.ust[1900], nichtFaellig, 1_900)),
+        ]);
+        expect(await mitGegenprobe(2026)).toMatchObject({
+          gewinn: -5_950,
+          ustJeMonat: [
+            [11, 950],
+            [12, -1_900],
+          ],
+        });
+      });
+
       it("Vortrag und eine andere Rechnung zusammen umgebucht: Jede Steuer zählt einmal", async () => {
         await reset(kr, mode);
         await importieren(kr, [
