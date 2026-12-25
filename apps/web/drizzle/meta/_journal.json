@@ -4320,6 +4320,20 @@
       "when": 1798219767243,
       "tag": "0616_wiederkehrend_anhaenge_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 617,
+      "version": "7",
+      "when": 1798222984032,
+      "tag": "0617_vorgemerkte_umsaetze",
+      "breakpoints": true
+    },
+    {
+      "idx": 618,
+      "version": "7",
+      "when": 1798222997937,
+      "tag": "0618_vorgemerkte_umsaetze_trigger",
+      "breakpoints": true
     }
   ]
 }

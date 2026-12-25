@@ -92,6 +92,8 @@ export interface FintsTestbank {
      */
     camt: boolean;
     camtXml: Record<string, string[]>;
+    /** HKCAZ: Nachrichten je IBAN im eigenen Feld für nicht gebuchte camt-Umsätze */
+    camtNichtGebucht: Record<string, string[]>;
     /** HKCAZ: jede Nachricht in einem eigenen HICAZ, wie bei einer Antwort in mehreren Teilen (3040 mit Aufsetzpunkt) */
     camtGeteilt: boolean;
     anfragen: FintsTestbankAnfrage[];
@@ -175,7 +177,9 @@ function umsatzAntwort(bank: Bank, r: number, art: "HKKAZ" | "HKCAZ", iban = "",
     const nachrichten = bank.zustand.camtXml[iban];
     if (!nachrichten?.length) return [`HIRMS:{n}:2:${r}+9010::Keine CAMT-Nachricht hinterlegt.`];
     const teile = bank.zustand.camtGeteilt ? nachrichten.map(binaer) : [nachrichten.map(binaer).join(":")];
-    return [ausgefuehrt, ...teile.map((teil) => `HICAZ:{n}:1:${r}+${iban}+${esc(CAMT_FORMAT)}+${teil}`)];
+    const nichtGebucht = bank.zustand.camtNichtGebucht[iban] ?? [];
+    const letztesFeld = nichtGebucht.length > 0 ? `+${nichtGebucht.map(binaer).join(":")}` : "";
+    return [ausgefuehrt, ...teile.map((teil) => `HICAZ:{n}:1:${r}+${iban}+${esc(CAMT_FORMAT)}+${teil}${letztesFeld}`)];
   }
   const daten = mt940(bank.blz, konto, bank.optionen.umsaetze?.[iban] ?? [], von, bis, bank.zustand.mt940Unlesbar);
   return [ausgefuehrt, `HIKAZ:{n}:7:${r}+${binaer(daten)}`];
@@ -341,6 +345,7 @@ export async function startFintsTestbank(optionen: FintsTestbankOptionen): Promi
       mt940Unlesbar: false,
       camt: false,
       camtXml: {},
+      camtNichtGebucht: {},
       camtGeteilt: false,
       anfragen: [],
     },

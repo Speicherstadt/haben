@@ -10,6 +10,7 @@ import { fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, imDialog, mitTan, vorgangMerken } from "./fints-vorgang.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, nichtMehrAbgerufen } from "./konto-uebernahme.ts";
+import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
@@ -239,6 +240,7 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
           .insert(schema.fintsConnections)
           .values({ ...werte, bankCode: v.zugang.blz, login: v.zugang.benutzer })
           .returning(zeile);
+    await verwaisteVormerkungenLoeschen(tx);
     return { id: row!.id, accounts, beenden, abgewaehlt: abgewaehlt.map((a) => a.name) };
   });
   await zustimmungenBeenden(beenden);
@@ -298,8 +300,9 @@ export async function listFintsConnections() {
 
 /** Trennt eine FinTS-Verbindung: PIN und Bankdaten werden gelöscht, die Umsätze bleiben */
 export async function removeFintsConnection(actor: string, id: string): Promise<void> {
-  const [row] = await withActor(actor, (tx) =>
-    tx.delete(schema.fintsConnections).where(eq(schema.fintsConnections.id, id)).returning({ id: schema.fintsConnections.id }),
-  );
-  if (!row) throw new BankError("Verbindung nicht gefunden.");
+  await withActor(actor, async (tx) => {
+    const [row] = await tx.delete(schema.fintsConnections).where(eq(schema.fintsConnections.id, id)).returning({ id: schema.fintsConnections.id });
+    if (!row) throw new BankError("Verbindung nicht gefunden.");
+    await verwaisteVormerkungenLoeschen(tx);
+  });
 }

@@ -31,7 +31,7 @@ interface Auftrag {
 const istObjekt = (wert: unknown): wert is object => typeof wert === "object" && wert !== null;
 
 /** Die HICAZ-Segmente der Antwort mit ihren CAMT-Nachrichten (XML), wie lib-fints sie liest: eine je Buchungstag */
-const camtSegmente = (message: Message) => message.findAllSegments<Segment & { bookedTransactions?: string[] }>("HICAZ");
+const camtSegmente = (message: Message) => message.findAllSegments<Segment & { bookedTransactions?: string[]; notedTransactions?: string[] }>("HICAZ");
 
 const camtNachrichten = (message: Message): string[] => camtSegmente(message).flatMap((segment) => segment.bookedTransactions ?? []);
 
@@ -58,6 +58,31 @@ function platzhalterSetzen(message: Message, berichte: CamtBericht[]): void {
   for (const segment of camtSegmente(message)) segment.bookedTransactions = segment.bookedTransactions?.map(camtMitPlatzhalter);
 }
 
+type CamtAntwort = ClientResponse & { statements: Auszug[] };
+
+/**
+ * Das zweite Feld in HICAZ, „nicht gebuchte camt-Umsätze“ (FinTS 3.0 Messages, Kontoumsätze/Zeitraum camt), liest lib-fints
+ * nicht (1.7.0, dist/interactions/statementInteractionCAMT.js). Es geht deshalb denselben Weg wie das erste, als eigene
+ * Antwort. Nichts daraus gilt als gebucht, auch kein Umsatz mit BOOK und kein Saldo; ein Umsatz mit unbekanntem Status
+ * bleibt weg wie bei den gebuchten. Ist das Feld nicht zu lesen, fehlen nur die Vormerkungen, die gebuchten Umsätze hängen
+ * nicht daran.
+ */
+function camtNichtGebucht(lesen: Auftrag["handleResponse"], message: Message): Auszug[] {
+  const segmente = camtSegmente(message).flatMap((segment) => (segment.notedTransactions?.length ? [{ bookedTransactions: segment.notedTransactions }] : []));
+  if (segmente.length === 0) return [];
+  const antwort = { statements: [] } as unknown as CamtAntwort;
+  try {
+    camtLesen(lesen)({ findAllSegments: () => segmente } as unknown as Message, antwort);
+  } catch {
+    return [];
+  }
+  return antwort.statements.map(({ openingBalance: _anfang, closingBalance: _ende, transactions, vorgemerkt = [], ...rest }) => ({
+    ...rest,
+    transactions: [],
+    vorgemerkt: [...transactions.filter((t) => !t.statusUnbekannt), ...vorgemerkt],
+  }));
+}
+
 /** Was Haben beim Lesen von CAMT um lib-fints herum tut */
 const camtLesen =
   (lesen: Auftrag["handleResponse"]): Auftrag["handleResponse"] =>
@@ -74,8 +99,8 @@ const camtLesen =
     if (mangel) throw new Error(mangel);
     platzhalterSetzen(message, berichte);
     lesen(message, response);
-    const antwort = response as ClientResponse & { statements: Auszug[] };
-    antwort.statements = camtAuszuege(antwort.statements, berichte);
+    const antwort = response as CamtAntwort;
+    antwort.statements = [...camtAuszuege(antwort.statements, berichte), ...camtNichtGebucht(lesen, message)];
   };
 
 /**

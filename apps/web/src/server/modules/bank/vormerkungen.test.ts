@@ -67,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
       { uid: "b", iban: IBAN_B, name: "Rücklagen", bankAccountId: kontoB, syncedTo: null, identificationHash: null },
     ];
     const [row] = await sql`insert into bank_connections (aspsp_name, aspsp_country, psu_type, status, ciphertext, accounts, valid_until)
-      values ('Testbank', 'DE', 'business', 'aktiv', ${encrypt(Buffer.from("sitzung"))}, ${sql.json(accounts)}, '2026-12-31') returning id`;
+      values ('Testbank', 'DE', 'business', 'aktiv', ${encrypt(Buffer.from("sitzung"))}, ${JSON.stringify(accounts)}::jsonb, '2026-12-31') returning id`;
     verbindung = row!.id;
     api.umsaetze = {};
   });
@@ -94,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     ]);
     const [erste] = await bank.listVormerkungen([kontoA], "offen", "");
     const [abruf] = await sql`select created_at from bank_imports where bank_account_id = ${kontoA}`;
-    expect(erste).toMatchObject({ bankAccountId: kontoA, purpose: "Zahlung Telefon Beispiel GmbH", stand: abruf!.created_at.toISOString() });
+    expect(erste).toMatchObject({ bankAccountId: kontoA, purpose: "Zahlung Telefon Beispiel GmbH", stand: new Date(abruf!.created_at).toISOString() });
 
     api.umsaetze = { a: [umsatz("r1", "2026-10-20", "-49.99", "BOOK")], b: [umsatz("r2", "2026-10-20", "-8.10", "BOOK", "Kaffee Beispiel")] };
     expect((await abrufen()).added).toBe(2);
@@ -208,7 +208,7 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
         { uid: "a", iban: IBAN_A, identificationHash: "hash-a", name: "Geschäftskonto" },
         { uid: "b", iban: IBAN_B, identificationHash: null, name: "Rücklagen" },
       ];
-      await sql`update bank_connections set released_accounts = ${sql.json(konten)}`;
+      await sql`update bank_connections set released_accounts = ${JSON.stringify(konten)}::jsonb`;
       await bank.chooseConnectionAccounts(ACTOR, verbindung, ["b"]);
       expect(await liste()).toEqual([["2026-10-19", -800, "Telefon Beispiel GmbH"]]);
     });

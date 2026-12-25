@@ -1,4 +1,4 @@
-import { type FintsClient, type FintsKonto, fintsClient, fintsStatement, fintsUmsaetze } from "@haben/import";
+import { type FintsClient, type FintsKonto, fintsClient, fintsStatement, fintsUmsaetze, fintsVormerkungen } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
@@ -9,6 +9,7 @@ import { syncStart } from "./abruf-beginn.ts";
 import { fintsGeheimnisLesen, fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsConfigured, fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, imDialog, mitTan } from "./fints-vorgang.ts";
+import { speichernMitVormerkungen } from "./vormerkungen.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
@@ -98,7 +99,7 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
 async function speichern(a: Abruf, index: number, konto: FintsKonto, statements: Parameters<typeof fintsStatement>[0]["statements"], von: string) {
   const account = a.accounts[index]!;
   const statement = fintsStatement({ iban: account.iban, accountName: konto.product, statements, dateFrom: von, dateTo: a.today });
-  const stored = await withActor(a.actor, (tx) =>
+  const stored = await speichernMitVormerkungen(a.actor, account.bankAccountId, fintsVormerkungen(statements), (tx) =>
     storeStatement(
       tx,
       statement,

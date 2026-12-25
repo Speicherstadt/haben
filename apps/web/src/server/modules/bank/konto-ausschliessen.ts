@@ -2,6 +2,7 @@ import { asc, eq, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { BankError } from "./bank-error.ts";
+import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 
 /**
  * Fremdes Bankkonto ausschließen (#462). Zu einem Bankzugang gehören manchmal Konten, die nicht zu dieser Firma gehören
@@ -85,6 +86,7 @@ export async function excludeAccount(actor: string, accountId: string): Promise<
       }
       throw error;
     }
+    await verwaisteVormerkungenLoeschen(tx);
   });
 }
 

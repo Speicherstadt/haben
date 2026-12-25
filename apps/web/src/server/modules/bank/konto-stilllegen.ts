@@ -7,6 +7,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { BankError } from "./bank-error.ts";
 import { nichtPrivat } from "./privat-kennzeichnung.ts";
+import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 
 /**
  * Bankkonto stilllegen (#2899). Ein Konto, das bei der Bank aufgelöst ist, bekommt seinen letzten Tag. Anders als ein
@@ -63,6 +64,7 @@ export async function closeAccount(actor: string, input: z.input<typeof closeAcc
     if (offen > 0) throw new BankError(offenText(offen));
     // Ein stillgelegtes Konto ist nicht mehr das Standardkonto; „Bank“ zeigt wieder „Alle Konten“
     await tx.update(schema.bankAccounts).set({ closedOn, openByDefault: false }).where(eq(schema.bankAccounts.id, id));
+    await verwaisteVormerkungenLoeschen(tx);
   });
 }
 

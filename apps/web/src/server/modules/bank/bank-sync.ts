@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { EnableBankingApiError, enableBankingStatement } from "@haben/import";
+import { EnableBankingApiError, enableBankingStatement, enableBankingVormerkungen } from "@haben/import";
 import { and, eq, gt } from "drizzle-orm";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { BankError } from "./bank-error.ts";
@@ -15,6 +15,7 @@ import { DAY, syncStart } from "./abruf-beginn.ts";
 import { abrufNachVertrag } from "./vertrag-abruf.ts";
 import { client, enableBankingConfigured, envCredentials, listBanks, loadSettingsRow } from "./eb-zugang.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
+import { speichernMitVormerkungen } from "./vormerkungen.ts";
 import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -279,6 +280,7 @@ async function syncConnectionMitVerbindung(
         dateFrom = fallback;
         transactions = await api.transactions(account.uid, dateFrom, today);
       }
+      const vorgemerkt = enableBankingVormerkungen(transactions);
       const balances = await api.balances(account.uid).catch(() => []);
       const statement = enableBankingStatement({
         account: { uid: account.uid, account_id: { iban: account.iban }, name: account.name },
@@ -298,7 +300,9 @@ async function syncConnectionMitVerbindung(
         continue;
       }
       if (identificationHash === null) {
-        const stored = await withActor(actor, (tx) => storeStatement(tx, statement, source, account.bankAccountId));
+        const stored = await speichernMitVormerkungen(actor, account.bankAccountId, vorgemerkt, (tx) =>
+          storeStatement(tx, statement, source, account.bankAccountId),
+        );
         result.accounts.push({ ...stored, iban: account.iban, vertragHinweise: [OHNE_KONTOKENNUNG] });
         result.added += stored.added;
         stand.set(account.uid, { identificationHash: null, syncedTo: today });
@@ -317,7 +321,7 @@ async function syncConnectionMitVerbindung(
         ...(account.fetchFrom ? { fetchFrom: account.fetchFrom } : {}),
       });
       try {
-        const stored = await withActor(actor, (tx) => storeBatch(tx, input, account.bankAccountId));
+        const stored = await speichernMitVormerkungen(actor, account.bankAccountId, vorgemerkt, (tx) => storeBatch(tx, input, account.bankAccountId));
         result.accounts.push({ ...stored, iban: account.iban, vertragHinweise: [...hinweise, ...(stored.reason ? [stored.reason] : [])] });
         result.added += stored.added;
         // Das nächste Fenster beginnt wie bisher sieben Tage vor heute. Der Stand der Quelle (import_batches) hält nur fest, was
