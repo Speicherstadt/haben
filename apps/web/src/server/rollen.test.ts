@@ -53,7 +53,7 @@ const STEUERBERATUNG_LIEST = [
 ];
 
 /** Lesen aus dem Verkauf für Steuerberatung und „vertrieb“; nur GET, Zahlungsdaten lässt der Handler für „vertrieb“ weg */
-const VERKAUF_LESEN = ["invoices.ts:getInvoiceDetail", "invoices.ts:getInvoiceTextHits", "invoices.ts:getInvoices"];
+const VERKAUF_LESEN = ["invoices.ts:getInvoiceDetail", "invoices.ts:getInvoiceTextHits", "invoices.ts:getInvoices", "markenprofile.ts:getMarkenprofilNamen"];
 
 /** Was „vertrieb“ sonst aufrufen darf, auch schreibend. Kein Festschreiben, Stornieren oder Versenden von Rechnungen. */
 const VERTRIEB = [
@@ -197,6 +197,7 @@ describe("Rechte der Rollen", () => {
       "/buchungen/neu",
       "/rechnungen/neu",
       "/rechnungen/wiederkehrend",
+      "/rechnungen/freigeben",
       "/bank",
       "/umsatzsteuer",
       "/lohn",

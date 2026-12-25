@@ -63,6 +63,7 @@ function createAuth() {
           ssoRole: { type: "string", input: false, required: false },
           ssoCheckedAt: { type: "date", input: false, required: false },
           ssoExpiresAt: { type: "date", input: false, required: false },
+          ssoCompanies: { type: "string[]", input: false, required: false },
           loginMethod: { type: "string", input: false, required: false },
           twoFactorVerified: { type: "boolean", input: false, required: false, defaultValue: false },
         },

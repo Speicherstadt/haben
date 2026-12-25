@@ -11,7 +11,8 @@ import {
   type PriceMode,
   type TaxBreakdown,
 } from "@haben/core";
-import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
+import { istAnzahlung } from "../../../lib/marken-kostenstellen.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { prepareCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import type { DraftInput, LineInput } from "./draft-schema.ts";
@@ -204,15 +205,6 @@ export async function kettenErloese(
   return ergebnis;
 }
 
-export async function hatRechnungskostenstellen(tx: Tx, rechnungId: string): Promise<boolean> {
-  const [zuordnung] = await tx
-    .select({ id: zeilen.id })
-    .from(zeilen)
-    .where(and(eq(zeilen.invoiceId, rechnungId), or(isNotNull(zeilen.kost1Id), isNotNull(zeilen.kost2Id))))
-    .limit(1);
-  return Boolean(zuordnung);
-}
-
 /** Die Buchung eines reinen Belegaustauschs stellt den aufgehobenen Erlös wieder her. */
 export async function pruefeErsatzKostenstellen(
   tx: Tx,
@@ -230,7 +222,9 @@ export async function pruefeErsatzKostenstellen(
       ? { kurs: original.exchangeRate, original: (await invoiceDocumentTotals(original.id, tx)).taxes }
       : undefined;
   if (zugeordneteErloese(altePositionen, originalSummen, altWaehrung) !== zugeordneteErloese(positionen, summen, waehrung)) {
-    throw new InvoiceError("Die Erlöse je Kostenstelle müssen beim Rechnungsaustausch unverändert bleiben.");
+    // In einer Ersatzrechnung stehen sie fest; eine neue Schlussrechnung findet die vorige erst beim Festschreiben
+    const tun = original.variant === "schluss" ? ` Ordne die Positionen denselben Kostenstellen zu wie in ${original.number}.` : "";
+    throw new InvoiceError(`Die Erlöse je Kostenstelle müssen beim Rechnungsaustausch unverändert bleiben.${tun}`);
   }
 }
 
@@ -292,9 +286,8 @@ export async function positionenMitVorgabe(tx: Tx, { lines, defaultKost1Id, defa
 }
 
 export async function pruefeKostenstellenDesEntwurfs(tx: Tx, input: DraftInput, lines: LineInput[], bisher: string | null) {
-  const { defaultKost1Id, defaultKost2Id, variant, advanceType } = input;
-  const vorgabe = { kost1Id: defaultKost1Id, kost2Id: defaultKost2Id };
-  if (variant === "abschlag" && advanceType !== "teilleistung" && [...lines, vorgabe].some(({ kost1Id, kost2Id }) => kost1Id || kost2Id)) {
+  const vorgabe = { kost1Id: input.defaultKost1Id, kost2Id: input.defaultKost2Id };
+  if (istAnzahlung(input) && [...lines, vorgabe].some(({ kost1Id, kost2Id }) => kost1Id || kost2Id)) {
     throw new InvoiceError("Kostenstellen für eine Anzahlung ordnest du den Leistungspositionen der Schlussrechnung zu.");
   }
   await pruefeRechnungskostenstellen(tx, lines, vorgabe, bisher);

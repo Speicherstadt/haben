@@ -12,7 +12,7 @@ import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { hasRecurringCostCenter, pruefeVorlagenKostenstellen } from "./recurring-cost-centers.ts";
+import { hatKostenstellenwahl, pruefeVorlagenKostenstellen } from "./recurring-cost-centers.ts";
 import { RecurringError } from "./recurring-error.ts";
 import { planRecurringRun } from "./recurring-schedule.ts";
 import { recurringInputSchema, type recurringPatchSchema, type RecurringInput } from "./recurring-schema.ts";
@@ -139,7 +139,7 @@ export async function updateRecurring(actor: string, id: string, input: Recurrin
 export function patchPausedRecurring(actor: string, id: string, input: z.output<typeof recurringPatchSchema>) {
   return saveRecurringUpdate(actor, id, (previous) => {
     if (previous.active) throw new RecurringConflict("Aktivierte Vorlagen lassen sich nur in Haben ändern.");
-    if (input.lines && hasRecurringCostCenter(previous.lines)) {
+    if (input.lines && hatKostenstellenwahl(previous.lines)) {
       throw new RecurringError("Die REST-API überträgt keine Kostenstellen. Bearbeite die Positionen dieser Vorlage in Haben.");
     }
     if (input.nextDate !== undefined || input.endDate !== undefined) {

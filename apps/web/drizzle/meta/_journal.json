@@ -4250,6 +4250,27 @@
       "when": 1798187459748,
       "tag": "0606_kasse_belege_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 607,
+      "version": "7",
+      "when": 1798190447428,
+      "tag": "0607_monatliche_nummernkreise",
+      "breakpoints": true
+    },
+    {
+      "idx": 608,
+      "version": "7",
+      "when": 1798197492409,
+      "tag": "0608_markenprofil_kostenstellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 609,
+      "version": "7",
+      "when": 1798198861085,
+      "tag": "0609_sitzung_sso_firmen",
+      "breakpoints": true
     }
   ]
 }

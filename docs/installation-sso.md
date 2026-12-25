@@ -78,7 +78,7 @@ Alle Anbieter verwenden einen vertraulichen Client, Code-Flow, PKCE S256, `clien
 | Pocket ID | Beide Benutzergruppen zuordnen, Scopes `openid profile email groups`, Claim `groups`. [Clientbeispiele](https://pocket-id.org/docs/client-examples) |
 | Authentik | Asymmetrischen **Signing Key** auswählen, etwa RS256. Ohne Key verwendet Authentik HS256; das unterstützt Haben nicht. Scope-Mapping muss `groups` als Array liefern. Issuer exakt aus Discovery übernehmen, typischerweise `https://auth.example.de/application/o/haben/` einschließlich Schrägstrich. [Providerdoku](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) |
 | Keycloak | Issuer `https://auth.example.de/realms/<realm>`, Client-Authentifizierung, Standard Flow und PKCE S256. `OIDC_SCOPES=openid profile email` und Group-Membership-Mapper mit Claim `groups` in UserInfo oder ID-Token. Bei **Full group path** Werte wie `/haben-inhaber` konfigurieren. [Client Scopes und Mapper](https://www.keycloak.org/docs/latest/server_admin/#_client_scopes) |
-| Microsoft Entra ID | Optionalen Claim `email` einrichten. Bei [mehr als 200 Gruppen](https://learn.microsoft.com/de-de/entra/identity-platform/id-token-claims-reference#groups-overage-claim) fehlt `groups` im ID-Token. Alternativ in der App-Registrierung [App-Rollen anlegen](https://learn.microsoft.com/de-de/entra/identity-platform/howto-add-app-roles-in-apps) und unter **Unternehmensanwendungen** den Benutzern jeweils eine Rolle zuweisen. `OIDC_GROUPS_CLAIM=roles` setzen und für `OIDC_GROUP_INHABER` und `OIDC_GROUP_STEUERBERATUNG` jeweils den **Wert** der Rolle eintragen. |
+| Microsoft Entra ID | Optionalen Claim `email` einrichten. Bei [mehr als 200 Gruppen](https://learn.microsoft.com/de-de/entra/identity-platform/id-token-claims-reference#groups-overage-claim) fehlt `groups` im ID-Token. Alternativ in der App-Registrierung [App-Rollen anlegen](https://learn.microsoft.com/de-de/entra/identity-platform/howto-add-app-roles-in-apps) und unter **Unternehmensanwendungen** den Benutzern jeweils eine der beiden Haben-Rollen zuweisen. `OIDC_GROUPS_CLAIM=roles` setzen und für `OIDC_GROUP_INHABER` und `OIDC_GROUP_STEUERBERATUNG` jeweils den **Wert** der Rolle eintragen. |
 
 ??? info "Nicht unterstützt"
 
@@ -156,7 +156,7 @@ Bei einer **neuen Instanz** zeigt `/setup` nur **Mit Authelia einrichten**, ohne
 Danach:
 
 - **Neue Konten:** Jedes Konto mit genau einer passenden Gruppe entsteht automatisch bei der ersten Anmeldung, ohne Einladung. Mehrere Inhaber sind möglich.
-- **Abgewiesen** wird, wer keiner oder mehr als einer Haben-Gruppe angehört oder einen fehlenden oder ungültigen Gruppen-Claim hat (erwartet ist ein Array aus Zeichenketten); andere Gruppen spielen keine Rolle.
+- **Abgewiesen** wird, wer keiner oder mehr als einer Haben-Gruppe angehört oder einen fehlenden oder ungültigen Gruppen-Claim hat (erwartet ist ein Array aus Zeichenketten); andere Gruppen spielen für den Zugang keine Rolle (sie zählen nur für [Firma wechseln mit SSO](installation-instanzen.md#mit-sso-je-person)).
 - **Rolle:** Bei **jeder** Anmeldung bestimmt Haben sie neu. Ändert sie sich (Beförderung oder Herabstufung), enden alle bisherigen Sitzungen dieses Kontos. Wird eine bekannte Identität wegen ihrer Gruppen abgewiesen, enden ihre SSO-Sitzungen ebenfalls.
 - **Sperren:** Lokale Sperren gibt es im SSO-Modus nicht; den Zugang regelt die Gruppenzuordnung.
 

@@ -286,11 +286,13 @@ Skonto steht in `skonto` als Liste von Stufen, Frist in Tagen ab dem Rechnungsda
 
 Endpreise inklusive Umsatzsteuer, wie in Shops üblich, gehen mit `"priceMode": "brutto"`; dann ist `unitPrice` der Bruttopreis in Cent. Einheiten sind `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-texte.md#eigene-einheiten), mit ihrer Bezeichnung als Text.
 
-`PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen. `lines` ersetzt alle Positionen. Gibt es eine Kostenstellenvorgabe oder Positionszuordnung, liefert `lines` den Status `422`. Bearbeite diese Positionen in Haben. Ohne `lines` bleiben Positionen samt Kostenstellen erhalten. An Rechnungen enthält REST keine Kostenstellenfelder.
+`PATCH` ändert nur die genannten Felder bearbeitbarer Entwürfe. Mit einem neuen `contactId` kommt auch dessen [Markenprofil](beleggestaltung.md#markenprofile) und mit ihm dessen Kopf- und Fußtext, solange `intro` und `note` noch dem Standard entsprechen, und dessen Kostenstellen, solange du keine anderen gewählt hast. `lines` ersetzt alle Positionen; die neuen bekommen die Kostenstellen, die der Entwurf vorgibt. Hat eine Position andere oder eine archivierte, liefert `lines` den Status `422`; bearbeite sie in Haben. An Rechnungen enthält REST keine Kostenstellenfelder.
+
+Ohne `lines` bleiben die Positionen. Ihre Kostenstellen wechseln nur mit dem Markenprofil, mit `variant`, denn eine Abschlagsrechnung vor der Leistung trägt keine, und mit `replacesInvoiceId`: Eine Ersatzrechnung hat immer die der ersetzten Rechnung, auch mit neuen `lines`; `null` bringt die des Markenprofils zurück.
 
 Ändert gleichzeitig jemand denselben Entwurf, in Haben oder über die API, bleiben dessen Änderungen an den übrigen Feldern erhalten. Ändert sich der Entwurf während des Aufrufs mehrmals, kommt `409`, und nichts ist gespeichert; schick die Anfrage dann noch einmal. Für `PATCH /kontakte/{id}` gilt dasselbe.
 
-Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös eine KOST1 mit Sphäre. Wähle sie nach dem Anlegen in Haben. Bis dahin liefert das [Festschreiben](#festschreiben-und-versenden) den Status `422` und nennt die Positionen in `issues`.
+Ein neuer Entwurf bekommt die Kostenstellen seines [Markenprofils](beleggestaltung.md#umsatz-je-marke), mit `replacesInvoiceId` die der ersetzten Rechnung, Position für Position. Bei eingeschalteten [Sphären](buchhaltung.md#sphären) braucht jede Position mit Erlös eine KOST1 mit Sphäre. Kommt sie nicht vom Markenprofil, wähle sie nach dem Anlegen in Haben. Bis dahin liefert das [Festschreiben](#festschreiben-und-versenden) den Status `422` und nennt die Positionen in `issues`.
 
 Ohne `skonto` passt sich das Skonto des Entwurfs an: Stufen über ein neues Zahlungsziel hinaus entfallen, bei Fremdwährung und bei Lastschrift entfällt es ganz. Beispiel:
 
@@ -365,7 +367,7 @@ Eine Verrechnung steht an der Rechnung und an ihrer Korrektur. Jede neue Zeile m
 1. Neue Bestellungen von der Plattform holen (Trigger oder Zeitplan).
 2. `GET /kontakte?q=<E-Mail>`; ist `total` 0, den Kontakt mit `POST /kontakte` anlegen.
 3. `POST /rechnungen` mit `contactId`, `externalSource`, `externalId` und den Positionen. Läuft der Abruf doppelt, kommt `200` mit der vorhandenen Rechnung statt eines Duplikats. Stornierte Bestellungen schickst du nicht mehr: Derselbe Aufruf legt dann eine [neue Rechnung](#externe-referenz-eine-rechnung-je-bestellung) an, und ein Dienst, der Schritt 4 selbst erledigt, schreibt sie fest und versendet sie.
-4. In Haben die Entwürfe prüfen und festschreiben, dann wie gewohnt versenden. Oder der Dienst entscheidet selbst: Ist die Bestellung bezahlt (oder das Token darf auch [unbezahlte Entwürfe](#unbezahlte-entwürfe) festschreiben), ruft er mit einem eigenen Token `POST /rechnungen/{id}/festschreiben` mit `{"senden": true}` auf ([Festschreiben und versenden](#festschreiben-und-versenden)).
+4. In Haben die Entwürfe prüfen und festschreiben, auch [mehrere gemeinsam](rechnungen.md#mehrere-entwürfe-gemeinsam-freigeben), dann wie gewohnt versenden. Oder der Dienst entscheidet selbst: Ist die Bestellung bezahlt (oder das Token darf auch [unbezahlte Entwürfe](#unbezahlte-entwürfe) festschreiben), ruft er mit einem eigenen Token `POST /rechnungen/{id}/festschreiben` mit `{"senden": true}` auf ([Festschreiben und versenden](#festschreiben-und-versenden)).
 
 ## Festschreiben und versenden
 
@@ -465,6 +467,7 @@ curl -s "$HABEN/rechnungen/nummernkreis?date=2027-03-01" -H "Authorization: Bear
   "date": "2027-03-01",
   "format": "RE-{JJJJ}-{NNNN}",
   "running": false,
+  "monthly": false,
   "perCustomer": false,
   "circle": 2027,
   "last": 41,
@@ -473,7 +476,7 @@ curl -s "$HABEN/rechnungen/nummernkreis?date=2027-03-01" -H "Authorization: Bear
 }
 ```
 
-- **Rechnungen:** `date` ist das Rechnungsdatum (Vorgabe heute), `last` der Stand des [Zählers](einrichtung.md#zähler) und `lastInvoice` die zuletzt in Haben festgeschriebene Rechnung des Kreises. Eine von Hand gesetzte nächste Nummer oder eine übernommene Fremdrechnung mit höherer Nummer im eigenen Format hebt `last` darüber.
+- **Rechnungen:** `date` ist das Rechnungsdatum (Vorgabe heute), `monthly` zeigt den monatlichen Neustart an, `circle` ist `0` bei `running: true`, das Kalenderjahr bei einem jährlichen Zähler oder Kalenderjahr × 12 + Monat bei `monthly: true`. `last` ist der Stand des [Zählers](einrichtung.md#zähler) und `lastInvoice` die zuletzt in Haben festgeschriebene Rechnung des Kreises. Eine von Hand gesetzte nächste Nummer oder eine übernommene Fremdrechnung mit höherer Nummer im eigenen Format hebt `last` darüber.
 - **Selbst mitzählen:** Eine eingelieferte Rechnung ändert `next` erst beim Übernehmen. Schreibt Haben vorher eine eigene Rechnung fest, bekommt sie dieselbe Nummer, und das Übernehmen scheitert. Dein Programm zählt hinter seinen vergebenen Nummern weiter, solange `next` nicht höher ist, und du übernimmst vor dem Festschreiben. Serienvorlagen, die selbst festschreiben, warten nicht. Ganz vermeidet das nur ein eigenes Format, etwa `SHOP-1042`.
 - **Schon vergeben:** Nach einem Wechsel von Format oder Zähler kann es `next` schon geben. Das Festschreiben lehnt die Nummer dann ab; setze eine höhere: in den Einstellungen, beim Zähler je Kunde auf der Seite des Kontakts.
 - **Zähler je Kunde:** Ist `perCustomer` `true`, liefert `contactId` den Kreis des Kunden. Ohne sie bleibt `{KUNDENNR}` in `next` stehen, und `last` und `lastInvoice` gehören zum früheren gemeinsamen Kreis. Ist `perCustomer` `false`, setzt dein Programm `{KUNDENNR}` selbst ein; `contactId` ergibt dann `422`, ebenso ein unbekannter Kontakt.
@@ -507,7 +510,7 @@ Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. 
 
 `PATCH /rechnungen/wiederkehrend/{id}` ändert eine pausierte Vorlage. Sende die Felder, die du ändern willst, etwa `{"name":"Neuer Name"}`. `lines` ersetzt alle Positionen, `"endDate": null` entfernt das Enddatum. Je nach Steuerbehandlung leitet Haben die Preisart und den Befreiungshinweis ab. Ablaufmodus, E-Mail-Versand und [Ansprechpartner](kontakte.md#ansprechpartner) stellst du in Haben ein; mit einem anderen Kunden (`contactId`) hat die Vorlage keinen Ansprechpartner mehr. Die Antwort `200 OK` enthält `id`, `active: false` und `url`.
 
-Für eine aktive Vorlage meldet Haben `409 Conflict`. Beim Ersetzen der `lines` einer pausierten Vorlage mit Kostenstellen meldet Haben `422 Unprocessable Content`. Die Kostenstellen bearbeitest du in Haben. Andere Felder dieser pausierten Vorlage kannst du weiterhin über `PATCH` ändern.
+Für eine aktive Vorlage meldet Haben `409 Conflict`. Beim Ersetzen der `lines` einer pausierten Vorlage mit eigenen Kostenstellen oder **Ohne Kostenstelle** meldet Haben `422 Unprocessable Content`. Die Kostenstellen bearbeitest du in Haben. Andere Felder dieser pausierten Vorlage kannst du weiterhin über `PATCH` ändern.
 
 `DELETE /rechnungen/wiederkehrend/{id}` löscht eine Vorlage und antwortet mit `204 No Content`. Solange eine daraus erzeugte Rechnung oder ein Entwurf vorhanden ist, meldet Haben `409 Conflict`. Fehlt die Vorlage, antworten alle Endpunkte mit `{id}` mit `404 Not Found`.
 
