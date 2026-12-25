@@ -26,6 +26,7 @@ describe("In der AfA-Tabelle suchen", () => {
 
   it("ein genau getipptes Stichwort steht vor Namen, die nur so beginnen oder es enthalten", () => {
     expect(nummern("Auto")[0]).toBe("4.2.1");
+    expect(nummern("Tresor")).toEqual(["6.19.2", "6.19.3"]);
     expect(nummern("Regal")).toEqual(["6.1", "6.2", "6.15", "3.5"]);
   });
 
