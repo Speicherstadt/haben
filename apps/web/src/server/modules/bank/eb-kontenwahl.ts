@@ -5,7 +5,6 @@ import { accountForIban, normalizeIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { ABGELAUFEN, abgelaufen } from "./eb-abrufstand.ts";
 import { accountFetchFrom, ausZustimmungenNehmen, kontenUebernehmen } from "./konto-uebernahme.ts";
-import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { decrypt } from "../../crypto.ts";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount, BankConnectionReleasedAccount } from "../../db/schema.ts";
@@ -207,6 +206,5 @@ export async function kontenSpeichern(tx: Tx, z: Zustimmung, uids: string[]): Pr
     ...(await kontenUebernehmen(tx, new Set(accounts.map((a) => a.bankAccountId)), z.id)),
   ];
   await tx.update(schema.bankConnections).set({ status: "aktiv", accounts, lastError: null }).where(eq(schema.bankConnections.id, z.id));
-  await verwaisteVormerkungenLoeschen(tx);
   return { neu, nichtMehr: weg.filter((k) => abgerufen.has(k.id) && !k.excludedAt && !k.closedOn).map((k) => k.name), beenden };
 }

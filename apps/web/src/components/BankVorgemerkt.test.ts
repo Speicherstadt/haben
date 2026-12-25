@@ -23,6 +23,11 @@ describe("VorgemerkteUmsaetze (#1394)", () => {
     for (const teil of ["19.10.2026", "Telefon Beispiel GmbH", "Mobilfunk", "49,99", "Vorgemerkt", "Stand 18.10."]) expect(text(html)).toContain(teil);
   });
 
+  it("kennzeichnet einen Stand von heute, den das Handy weglässt, einen älteren nicht", () => {
+    expect(zeilen([{ ...umsatz, stand: new Date().toISOString() }])).toContain("tx-stand-heute");
+    expect(zeilen([umsatz])).not.toContain("tx-stand-heute");
+  });
+
   it("lässt sich weder auswählen noch bestätigen", () => {
     expect(zeilen([umsatz])).not.toMatch(/<(a|button|input)\b|tabindex/);
   });

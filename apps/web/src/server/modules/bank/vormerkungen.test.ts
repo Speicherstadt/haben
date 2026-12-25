@@ -9,6 +9,7 @@ const ACTOR = "test-user";
 const HEUTE = "2026-10-20";
 const IBAN_A = "DE12500105170648489890";
 const IBAN_B = "DE02120300000000202051";
+const IBAN_FREMD = "DE89370400440532013000";
 
 const umsatz = (ref: string | null, tag: string | null, amount: string, status: string, name = "Telefon Beispiel GmbH"): EbTransaction => ({
   entry_reference: ref,
@@ -174,6 +175,12 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     expect(await liste()).toEqual([[null, -100, "Krumm GmbH"]]);
   });
 
+  it("speichert je Konto höchstens so viele, wie die Liste an gebuchten zeigt", async () => {
+    api.umsaetze = { a: Array.from({ length: 501 }, (_, i) => umsatz(null, "2026-10-19", `-${i + 1}.00`, "PDNG")) };
+    await abrufen();
+    expect(await liste()).toHaveLength(500);
+  });
+
   it("findet sie über Suche, Zeitraum und Richtung, aber nie unter „Zugeordnet“, „Vorschlag“ und den Filtern für gebuchte Umsätze", async () => {
     api.umsaetze = {
       a: [
@@ -198,7 +205,7 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
   });
 
   it("zählt sie weder im Kontostand noch als offenen Umsatz, Vorschlag oder im Export", async () => {
-    api.umsaetze = { a: [umsatz("r1", "2026-10-19", "-49.99", "PDNG", "Nur Vorgemerkt GmbH")] };
+    api.umsaetze = { a: [{ ...umsatz("r1", "2026-10-19", "-49.99", "PDNG", "Nur Vorgemerkt GmbH"), creditor_account: { iban: IBAN_FREMD } }] };
     await abrufen();
     const konten = await bank.listAccounts();
     const konto = konten.find((k) => k.id === kontoA)!;
@@ -212,7 +219,7 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     const teile: Uint8Array[] = [];
     for await (const teil of exportYear(2026, new Date())) teile.push(teil);
     const mitName = Object.entries(unzipSync(Buffer.concat(teile))).flatMap(([name, inhalt]) =>
-      Buffer.from(inhalt).toString("utf8").includes("Nur Vorgemerkt GmbH") ? [name.split("/").at(-1)] : [],
+      ["Nur Vorgemerkt GmbH", IBAN_FREMD].some((text) => Buffer.from(inhalt).toString("utf8").includes(text)) ? [name.split("/").at(-1)] : [],
     );
     expect(mitName).toEqual([]);
   });
@@ -277,13 +284,24 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
       expect(await gespeichert()).toEqual([kontoB]);
     });
 
-    it("nach Ablauf der Zustimmung, sonst stünde sie neben dem Umsatz aus einer Datei; mit dem nächsten Abruf ist sie wieder da", async () => {
+    it("nach Ablauf der Zustimmung, sonst stünde sie neben dem Umsatz aus einer Datei; der nächste Abruf bringt sie wieder", async () => {
       await sql`update bank_connections set valid_until = '2026-10-19'`;
       expect((await abrufen()).error).toBeTruthy();
-      expect(await liste()).toEqual([]);
+      expect(await gespeichert()).toEqual([]);
       await sql`update bank_connections set valid_until = '2026-12-31', status = 'aktiv'`;
       await abrufen();
-      expect(await liste()).toHaveLength(2);
+      expect(await gespeichert()).toEqual([kontoA, kontoB]);
+    });
+
+    it("wenn die Bank die Zustimmung beim Abruf ablehnt", async () => {
+      const { EnableBankingApiError } = await import("@haben/import");
+      api.umsaetze = {
+        a: async () => {
+          throw new EnableBankingApiError("EXPIRED_SESSION", 401, "/accounts");
+        },
+      };
+      expect((await abrufen()).error).toBeTruthy();
+      expect(await gespeichert()).toEqual([]);
     });
 
     it("auch wenn jemand die Verbindung während des Abrufs trennt", async () => {

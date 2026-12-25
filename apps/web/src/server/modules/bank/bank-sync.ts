@@ -247,9 +247,7 @@ async function syncConnectionMitVerbindung(
   if (connection.status !== "aktiv" || !connection.ciphertext) throw new BankError("Die Verbindung ist nicht aktiv. Bitte die Zustimmung erneuern.");
 
   if (abgelaufen(connection.validUntil)) {
-    await withActor(actor, (tx) =>
-      tx.update(schema.bankConnections).set({ status: "abgelaufen", lastError: ABGELAUFEN }).where(eq(schema.bankConnections.id, connectionId)),
-    );
+    await abrufstandSchreiben(actor, connectionId, new Map(), { status: "abgelaufen", lastError: ABGELAUFEN });
     return { added: 0, accounts: [], error: ABGELAUFEN };
   }
 

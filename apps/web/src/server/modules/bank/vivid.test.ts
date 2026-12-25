@@ -235,6 +235,24 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     expect(await abruf.runDueVividSyncs(new Date(Date.now() + 2 * 86_400_000))).toEqual({ synced: 0, added: 0, errors: [] });
   });
 
+  it("entfernt mit dem abgelehnten Schlüssel die Vormerkungen und zeigt sie nach dem nächsten gelungenen Abruf wieder (#1394)", async () => {
+    const [v] = await verbindungen();
+    const bisher = api.state.transactions["konto-haupt"]!;
+    const abrufen = async () => {
+      const { ok } = await abruf.vividAbrufen(ACTOR, v!.id, zeit("2026-11-27"));
+      return [ok, (await sql`select amount::int as betrag from bank_pending_transactions`).map((r) => r.betrag)];
+    };
+    api.state.transactions["konto-haupt"] = [...bisher, umsatz("u-unterwegs", "2026-11-26", "-7.00", { state: "pending" })];
+    expect(await abrufen()).toEqual([true, [-700]]);
+    api.state.abgelehnt = new VividApiError("Der API-Schlüssel ist abgelaufen.", 401, "key_expired", "/api/v1/accounts/current/list");
+    expect(await abrufen()).toEqual([false, []]);
+    // Während dieses Abrufs steht die Verbindung noch auf „fehler“
+    api.state.abgelehnt = null;
+    expect(await abrufen()).toEqual([true, [-700]]);
+    api.state.transactions["konto-haupt"] = bisher;
+    expect(await abrufen()).toEqual([true, []]);
+  });
+
   it("lässt den Status bei einem Ausfall von Vivid, der nächste Lauf versucht es wieder", async () => {
     await sql`update vivid_connections set status = 'aktiv', last_sync_at = null`;
     api.state.abgelehnt = new VividApiError("HTTP 503 (internal_error)", 503, "internal_error", "/api/v1/accounts/current/list");

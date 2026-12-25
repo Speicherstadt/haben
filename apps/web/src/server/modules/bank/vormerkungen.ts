@@ -2,7 +2,7 @@ import type { Vormerkung } from "@haben/import";
 import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { echterImport } from "../../db/bank-open.ts";
-import { type Db, db, schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { feldFilter, type TransactionFilter, UMSATZ_LISTENLIMIT, type UmsatzSuche } from "./transaction-list.ts";
 
 /*
@@ -10,32 +10,29 @@ import { feldFilter, type TransactionFilter, UMSATZ_LISTENLIMIT, type UmsatzSuch
  * Umsatz und stehen in einer eigenen Tabelle, die weder Kontostand noch Vorschläge, Zuordnung, Buchungen oder Export lesen.
  * Jeder erfolgreiche Abruf gleicht sie in der Transaktion ab, in der er die gebuchten Umsätze speichert: Was die Bank nicht
  * mehr nennt, ist gebucht oder entfallen und verschwindet. Ohne Abruf gäbe es dafür keinen Anlass mehr; deshalb gehen sie mit
- * der Verbindung, dem Stilllegen und dem Ausschließen des Kontos.
+ * der Verbindung oder ihrem Zugang, dem Stilllegen und dem Ausschließen des Kontos.
  */
 
 const v = schema.bankPendingTransactions;
 
-/**
- * Ein Abruf, der Vormerkungen liefert, holt das Konto ab: Es steht in einer aktiven Verbindung über Enable Banking oder Vivid
- * und ist weder ausgeschlossen noch stillgelegt. Nach einer abgelaufenen Zustimmung käme die Buchung sonst per Datei, und die
- * Vormerkung stünde daneben.
- */
-const abgerufen = sql`${schema.bankAccounts.excludedAt} is null and ${schema.bankAccounts.closedOn} is null and ${schema.bankAccounts.id}::text in (
-      select a ->> 'bankAccountId' from ${schema.bankConnections} c, jsonb_array_elements(c.accounts) a where c.status = 'aktiv'
-      union all select a ->> 'bankAccountId' from ${schema.vividConnections} c, jsonb_array_elements(c.accounts) a where c.status = 'aktiv')`;
+/** Konten in einer Verbindung über Enable Banking oder Vivid, weder ausgeschlossen noch stillgelegt; nur sie liefern Vormerkungen */
+const inVerbindung = (
+  status = sql`true`,
+) => sql`${schema.bankAccounts.excludedAt} is null and ${schema.bankAccounts.closedOn} is null and ${schema.bankAccounts.id}::text in (
+      select a ->> 'bankAccountId' from ${schema.bankConnections} c, jsonb_array_elements(c.accounts) a where ${status}
+      union all select a ->> 'bankAccountId' from ${schema.vividConnections} c, jsonb_array_elements(c.accounts) a where ${status})`;
 
 type Zeile = Pick<typeof v.$inferSelect, "bookingDate" | "amount" | "counterpartyName" | "counterpartyIban" | "purpose">;
 
 const schluessel = (z: Zeile) => JSON.stringify([z.bookingDate, z.amount, z.counterpartyName, z.counterpartyIban, z.purpose]);
 
-const abgerufeneKonten = (q: Db | Tx) => q.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(abgerufen);
-
 /** Nur der Unterschied wird geschrieben: Der tägliche Abruf soll das Änderungsprotokoll nicht mit Gleichem füllen */
 async function abgleichen(tx: Tx, bankAccountId: string, vorgemerkt: readonly Vormerkung[]): Promise<void> {
   // Erst die Sperre der Hash-Kette, die jede protokollierte Änderung bis zum Commit hält: Ein Trennen, Abwählen oder
-  // Stilllegen ist danach entweder hier schon zu sehen oder läuft nach diesem Abruf und räumt dessen Zeilen selbst weg
+  // Stilllegen ist danach entweder hier schon zu sehen oder läuft nach diesem Abruf und räumt dessen Zeilen selbst weg. Der
+  // Status zählt nicht: Gelingt der Abruf nach einem abgelehnten Zugang, wird die Verbindung erst danach wieder aktiv
   await tx.execute(sql`select haben_lock_audit_chain()`);
-  if ((await tx.$count(schema.bankAccounts, and(eq(schema.bankAccounts.id, bankAccountId), abgerufen))) === 0) return;
+  if ((await tx.$count(schema.bankAccounts, and(eq(schema.bankAccounts.id, bankAccountId), inVerbindung()))) === 0) return;
   const bisher = new Map<string, string[]>();
   for (const zeile of await tx.select().from(v).where(eq(v.bankAccountId, bankAccountId)))
     bisher.set(schluessel(zeile), [...(bisher.get(schluessel(zeile)) ?? []), zeile.id]);
@@ -71,9 +68,13 @@ export function speichernMitVormerkungen<T>(
   });
 }
 
-/** Nach dem Trennen, Abwählen, Stilllegen oder Ausschließen: Vormerkungen der Konten, die kein Abruf mehr abgleicht */
+/**
+ * Nach dem Trennen, Abwählen, Stilllegen oder Ausschließen, einer abgelaufenen Zustimmung oder einem abgelehnten Zugang:
+ * Vormerkungen der Konten, die kein Abruf mehr abgleicht. Käme die Buchung dann per Datei, stünden sie sonst daneben.
+ */
 export async function verwaisteVormerkungenLoeschen(tx: Tx): Promise<void> {
-  await tx.delete(v).where(notInArray(v.bankAccountId, abgerufeneKonten(tx)));
+  const abgerufen = tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(inVerbindung(sql`c.status = 'aktiv'`));
+  await tx.delete(v).where(notInArray(v.bankAccountId, abgerufen));
 }
 
 /**
@@ -87,7 +88,7 @@ export async function listVormerkungen(accountIds: readonly string[], filter: Tr
   const letzterAbruf = db
     .select({ zeit: sql`max(${schema.bankImports.createdAt})` })
     .from(schema.bankImports)
-    .where(and(eq(schema.bankImports.bankAccountId, v.bankAccountId), inArray(schema.bankImports.format, ["enablebanking", "fints", "vivid"]), echterImport));
+    .where(and(eq(schema.bankImports.bankAccountId, v.bankAccountId), inArray(schema.bankImports.format, ["enablebanking", "vivid"]), echterImport));
   const zeilen = await db
     .select({
       id: v.id,
@@ -99,7 +100,7 @@ export async function listVormerkungen(accountIds: readonly string[], filter: Tr
       stand: sql`greatest(${v.createdAt}, (${letzterAbruf}))`.mapWith(v.createdAt),
     })
     .from(v)
-    .where(and(inArray(v.bankAccountId, [...accountIds]), inArray(v.bankAccountId, abgerufeneKonten(db)), ...feldFilter(suche, v)))
+    .where(and(inArray(v.bankAccountId, [...accountIds]), ...feldFilter(suche, v)))
     .orderBy(sql`${v.bookingDate} desc nulls first`, desc(v.createdAt), v.id);
   return zeilen.map((zeile) => ({ ...zeile, stand: zeile.stand.toISOString() }));
 }

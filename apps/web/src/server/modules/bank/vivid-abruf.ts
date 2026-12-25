@@ -26,7 +26,7 @@ import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { vividStart } from "./vivid-start.ts";
-import { speichernMitVormerkungen } from "./vormerkungen.ts";
+import { speichernMitVormerkungen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { type AbrufAusloeser, type AbrufBezug, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
 
 /*
@@ -103,7 +103,10 @@ async function vividAbrufenMitVerbindung(
 ): Promise<VividLaufErgebnis> {
   const today = todayInGermany(now);
   const update = (values: Partial<typeof schema.vividConnections.$inferInsert>) =>
-    withActor(actor, (tx) => tx.update(schema.vividConnections).set(values).where(eq(schema.vividConnections.id, id)));
+    withActor(actor, async (tx) => {
+      await tx.update(schema.vividConnections).set(values).where(eq(schema.vividConnections.id, id));
+      await verwaisteVormerkungenLoeschen(tx);
+    });
   const api = vividClientFor(decrypt(connection.ciphertext).toString("utf8"));
   const ohneAbruf = await kontenOhneAbruf();
   const accounts = [...connection.accounts];
