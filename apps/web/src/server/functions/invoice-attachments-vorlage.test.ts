@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { RecurringError } from "../modules/rechnungen/recurring-error.ts";
-import { uploadInvoiceAttachments } from "./invoice-attachments.ts";
+import { removeInvoiceAttachmentFn, uploadInvoiceAttachments } from "./invoice-attachments.ts";
 
-const { always, once } = vi.hoisted(() => ({ always: vi.fn(), once: vi.fn() }));
+const { always, once, remove } = vi.hoisted(() => ({ always: vi.fn(), once: vi.fn(), remove: vi.fn() }));
 
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -30,7 +30,7 @@ vi.mock("../modules/rechnungen/index.ts", async () => {
     removeInvoiceAttachment: unused,
     removeQuoteAttachment: unused,
     removeQuoteDefaultAttachment: unused,
-    removeRecurringAttachment: unused,
+    removeRecurringAttachment: remove,
     uploadInvoiceAttachment: unused,
   };
 });
@@ -52,4 +52,13 @@ it.each([
   ]);
   expect(used).toHaveBeenLastCalledWith("inhaber", "vorlage-1", expect.objectContaining({ filename: "Nachweis.pdf" }), undefined);
   expect(other).not.toHaveBeenCalled();
+});
+
+it.each(["vorlage", "vorlage-naechste"])("%s: „vertrieb“ hängt nichts an und entfernt nichts, Vorlagen ändert der Inhaber (#607)", async (kind) => {
+  vi.clearAllMocks();
+  const context = { user: { id: "vertrieb-user", role: "vertrieb" } };
+  const aufruf = (fn: unknown, data: object) => (fn as (input: unknown) => Promise<unknown>)({ data: { kind, ownerId: "vorlage-1", ...data }, context });
+  await expect(aufruf(uploadInvoiceAttachments, { files: [new File(["x"], "fremd.pdf")] })).rejects.toThrow("Anhänge an Vorlagen ändert der Inhaber.");
+  await expect(aufruf(removeInvoiceAttachmentFn, { id: "agb" })).rejects.toThrow("Anhänge an Vorlagen ändert der Inhaber.");
+  for (const aktion of [always, once, remove]) expect(aktion).not.toHaveBeenCalled();
 });
