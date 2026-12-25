@@ -11,6 +11,7 @@ import {
 } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
+import { customFieldsSchema, mitCustomFields } from "./custom-fields-schema.ts";
 import { paymentsSchema } from "./zahlungen-schema.ts";
 import { arbeitsanteilIssues, draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
 
@@ -100,7 +101,14 @@ export const lineInputSchema = z
     unitPrice: lineFields.unitPrice.check(z.describe("Einzelpreis in Cent, netto oder brutto je nach priceMode")),
     taxRate: lineFields.taxRate.check(z.describe("Steuersatz in Basispunkten: 1900 = 19 %, 700 = 7 %, 0")),
     detail: lineFields.detail.describe("Mehrzeiliger Text unter der Bezeichnung (BT-154)"),
-    itemNumber: lineFields.itemNumber.describe("Artikelnummer des Verkäufers (BT-155); leer = keine"),
+    itemNumber: lineFields.itemNumber.describe(
+      "Artikelnummer des Verkäufers (BT-155); leer = keine. Hat der Katalogartikel mit dieser Nummer Pflichtfelder (requiredFields), braucht die Position ihre Werte zum Festschreiben",
+    ),
+    customFields: customFieldsSchema
+      .optional()
+      .describe(
+        'Werte zu den Pflichtfeldern des Artikels, Name → Wert, etwa { "Seriennummer": "ABC123" }. Haben schreibt sie als Zeilen „Name: Wert“ ans Ende von detail und ersetzt dort eine Zeile mit demselben Namen; lesen lassen sie sich in detail',
+      ),
     arbeitskosten: lineFields.arbeitskosten.describe(
       "Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); ihr Anteil steht dann unter den Summen und im XML. Fehlt = nein",
     ),
@@ -190,7 +198,7 @@ const draftApiFields = {
       "Nur bei schluss: IDs der festgeschriebenen Abschlagsrechnungen, die abgezogen werden; die Abzüge je Steuersatz setzt Haben. [] = noch keine, zum Festschreiben braucht es mindestens eine. Fehlt das Feld, bleiben beim Ändern die Abzüge stehen; hat der Kunde offene Abschläge und wird der Entwurf damit erst zur Schlussrechnung, kommt 422 mit ihren IDs",
     ),
   discount: discountInputSchema.nullable().describe("Gesamtrabatt auf die Summe der Positionen, höchstens so hoch wie sie, sonst 422; null = keiner"),
-  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues),
+  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues).transform(mitCustomFields),
 };
 
 const referenceFields = {

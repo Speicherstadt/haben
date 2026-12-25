@@ -9,17 +9,23 @@ const articleDescription = articleInputSchema.shape.description.regex(/^[^\n\v\f
 const articleDescriptionEn = articleInputSchema.shape.descriptionEn
   .unwrap()
   .regex(/^[^\n\v\f\r\u0085\u2028\u2029]*$/, "Die englische Bezeichnung muss in einer Zeile stehen.");
+const requiredFields = articleInputSchema.shape.requiredFields
+  .unwrap()
+  .describe(
+    'Namen der Pflichtfelder, etwa ["Seriennummer"]: Eine Rechnung lässt sich erst festschreiben, wenn jede Position mit der Artikelnummer dazu einen Wert nennt (customFields). Nur mit number; [] = keine',
+  );
 const articleCreateSchema = articleInputSchema
-  .extend({ description: articleDescription, descriptionEn: articleDescriptionEn.default("") })
+  .extend({ description: articleDescription, descriptionEn: articleDescriptionEn.default(""), requiredFields: requiredFields.default([]) })
   .strict()
   .register(requestSchemas, { id: "ArticleCreate" });
 const articleUpdateSchema = articlePatchSchema
-  .extend({ description: articleDescription.optional(), descriptionEn: articleDescriptionEn.optional() })
+  .extend({ description: articleDescription.optional(), descriptionEn: articleDescriptionEn.optional(), requiredFields: requiredFields.optional() })
   .register(requestSchemas, { id: "ArticlePatch" });
 
 const articleSchema = articleInputSchema
   .extend({
     id: z.uuid(),
+    requiredFields,
     taxRate: z.number().int().describe("Steuersatz in Basispunkten"),
     archived: z.boolean(),
     createdAt: timestamp,
@@ -49,6 +55,7 @@ function articleOut(article: Article): z.output<typeof articleSchema> {
     taxRate: article.taxRate,
     priceIncludesTax: article.priceIncludesTax,
     ...arbeitskostenFelder(article),
+    requiredFields: article.requiredFields,
     note: article.note,
     archived: article.archivedAt !== null,
     createdAt: article.createdAt.toISOString(),

@@ -1,6 +1,6 @@
 // Erledigte Beträge und Steueranteile von Zahlungen und Ausbuchungen auf Rechnungen und Belege
 
-import { andererMix, erfasstVorAusbuchung, recordedTaxShares, settlementTaxShares, type InvoiceTotals, type TaxShare } from "@haben/core";
+import { andererMix, erfasstVorAusbuchung, mitAllenSaetzen, recordedTaxShares, settlementTaxShares, type InvoiceTotals, type TaxShare } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import {
@@ -30,30 +30,42 @@ export async function invoiceTaxShares(tx: Tx, invoiceId: string, totals: Invoic
   return (await invoiceTaxSharesWithRecorded(tx, invoiceId, totals, amount)).shares;
 }
 
+/** Was eine Ausbuchung anders rechnet als eine Zahlung */
+interface AusbuchungAufRest {
+  /** Entgelte je Satz nach den offenen Korrekturen (restNachKorrekturen), ohne offene Korrektur die Rechnung */
+  nachKorrekturen: InvoiceTotals;
+  /** Sie gleicht frühere Zahlungen nicht aus (erfasstVorAusbuchung), auch nicht, wenn eine Verrechnung wieder aufgehoben ist */
+  nurEigenerAnteil: boolean;
+}
+
 /**
  * Wie invoiceTaxShares, dazu die bis dahin erfassten Anteile (`recorded`), aus denen sich die KOST1-Teile des Zuwachses ergeben
- * (#484). `nurEigenerAnteil`: Eine Ausbuchung nach einer Verrechnung gleicht frühere Zahlungen nicht aus, auch nicht, wenn die
- * Verrechnung wieder aufgehoben ist (erfasstVorAusbuchung).
+ * (#484), auch bei `nurEigenerAnteil` wie gebucht: Aus der gerechneten Aufteilung bliebe je KOST1 ein Cent auf „Umsatzsteuer
+ * nicht fällig“ stehen. Eine Ausbuchung verteilt sich über den Rest nach den offenen Korrekturen, eine Zahlung erst nach deren
+ * Verrechnung.
  */
 export async function invoiceTaxSharesWithRecorded(
   tx: Tx,
   invoiceId: string,
   totals: InvoiceTotals,
   amount: number,
-  nurEigenerAnteil = false,
+  ausbuchung: AusbuchungAufRest = { nachKorrekturen: totals, nurEigenerAnteil: false },
 ): Promise<{ shares: TaxShare[]; recorded: TaxShare[]; stornierte?: string }> {
-  const { settled, bisher, mixe, stornierte } = await erfasstAuf(tx, invoiceId, totals);
+  const { settled, bisher, mixe, rest: offen, stornierte } = await erfasstAuf(tx, invoiceId, totals, ausbuchung.nachKorrekturen);
   const zurueck = stornierte ? await zuErstatten(tx, stornierte) : undefined;
-  const rest = zurueck ?? mixe[0]!;
-  const recorded = nurEigenerAnteil && mixe.some((mix) => andererMix(totals, mix)) ? erfasstVorAusbuchung(rest, bisher) : bisher.flatMap((b) => b.shares);
-  return { shares: settlementTaxShares(rest, settled, recorded, amount), recorded, stornierte: zurueck && stornierte };
+  const rest = zurueck ?? offen;
+  const geaendert = [rest, ...mixe].some((mix) => andererMix(totals, mix));
+  const recorded = bisher.flatMap((b) => b.shares);
+  const davor = ausbuchung.nurEigenerAnteil && geaendert ? erfasstVorAusbuchung(rest, bisher) : recorded;
+  return { shares: settlementTaxShares(rest, settled, davor, amount), recorded, stornierte: zurueck && stornierte };
 }
 
 /**
- * Zahlungen und Ausbuchungen auf eine Rechnung mit ihren Anteilen, dazu die Stände ihres Mix (mixeNachVerrechnungen);
- * `stornierte` bei einem Storno die Rechnung, falls sie verrechnet war (stornosNachVerrechnung)
+ * Zahlungen und Ausbuchungen auf eine Rechnung mit ihren Anteilen, dazu die Stände ihres Mix (mixeNachVerrechnungen) und der
+ * `rest`, der von `nachKorrekturen` nach den Verrechnungen bleibt; `stornierte` bei einem Storno die Rechnung, falls sie
+ * verrechnet war (stornosNachVerrechnung)
  */
-async function erfasstAuf(tx: Tx, invoiceId: string, totals: InvoiceTotals) {
+async function erfasstAuf(tx: Tx, invoiceId: string, totals: InvoiceTotals, nachKorrekturen = totals) {
   const ids = await invoicePaymentGroup(invoiceId, tx);
   const rows = await tx.execute<{
     zahlung: boolean;
@@ -74,13 +86,15 @@ async function erfasstAuf(tx: Tx, invoiceId: string, totals: InvoiceTotals) {
   const gegen = verrechnet.length > 0 ? await invoiceTotalsById([...new Set(verrechnet.map((r) => r.counterInvoiceId))], tx) : new Map<string, InvoiceTotals>();
   const storniert = (await stornosNachVerrechnung([invoiceId], tx)).get(invoiceId);
   const mixe = [...mixeNachVerrechnungen(totals, verrechnet, gegen), ...(storniert?.mixe ?? [])];
-  // Wie Voranmeldung und EÜR (recordedTaxShares): ein Anteil zählt nur für die Rechnung, für die er gerechnet ist
-  const bisher = [...rows].map((r) => ({
-    zahlung: r.zahlung,
-    amount: Number(r.amount),
-    shares: recordedTaxShares(totals, Number(r.amount), r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null, mixe),
-  }));
-  return { settled, bisher, mixe, stornierte: storniert?.rechnung };
+  const rest = mixeNachVerrechnungen(nachKorrekturen, verrechnet, gegen)[0]!;
+  const bisher = [...rows].map((r) => {
+    // Wie Voranmeldung und EÜR (recordedTaxShares): ein Anteil zählt nur für die Rechnung, für die er gerechnet ist
+    const gespeichert = r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null;
+    // Bis #3906 fehlte einer Ausbuchung die Zeile zu einem Satz, den die offene Korrektur ganz zurücknahm
+    const stored = gespeichert && !r.zahlung ? mitAllenSaetzen(totals, gespeichert) : gespeichert;
+    return { zahlung: r.zahlung, amount: Number(r.amount), shares: recordedTaxShares(totals, Number(r.amount), stored, mixe) };
+  });
+  return { settled, bisher, mixe, rest, stornierte: storniert?.rechnung };
 }
 
 /**

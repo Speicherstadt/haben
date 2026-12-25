@@ -135,6 +135,13 @@ describe.skipIf(!testDatabaseUrl)("REST-API POST /angebote/{id}/rechnung (Postgr
     expect(await rechnungen.finalizeIssues(body.id)).toEqual([]);
   });
 
+  it("nimmt an Zusatzzeilen customFields und setzt sie in die Beschreibung (#1142)", async () => {
+    const quote = await finalQuote();
+    const response = await call(entwuerfe, `/angebote/${quote.id}/rechnung`, { lines: [line({ customFields: { Seriennummer: "A-0001" } })] });
+    expect(response.status).toBe(201);
+    expect((await response.json()).lines.at(-1)).toMatchObject({ description: "Messgerät", detail: "Seriennummer: A-0001" });
+  });
+
   it("prüft den Arbeitsanteil einer Zusatzzeile wie im Entwurf (#3620)", async () => {
     const quote = await finalQuote();
     const zusatz = (arbeitsanteil: number, arbeitskosten = true) => ({

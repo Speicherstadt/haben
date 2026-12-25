@@ -113,7 +113,26 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  // Welchen Teil des Skontos der zurückgenommene Satz trägt, regelt #3906; seine Kostenstelle behält er
+  // Die offene Korrektur nimmt 7 % und „LEHRE“ ganz zurück (#3906): 23,80 € Skonto sind 20,00 € und 3,80 € Umsatzsteuer bei „PV“
+  it.each(FAELLE)(
+    "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach Teilzahlung bei offener Korrektur eines ganzen Steuersatzes",
+    async (fall) => {
+      await firma(fall);
+      const sieben = { netto: 10_000, satz: 700 as const, kost1: "LEHRE" as const };
+      const id = await rechnung([PV, sieben]);
+      await zahle(id, 59_500, "2026-09-05");
+      const korrekturId = await korrektur(id, [minus(sieben)]);
+      await skonto(id, 2_380, "2026-10-01");
+      await verrechne(id, korrekturId, 10_700);
+      await zahle(id, 57_120, "2026-10-05");
+      expect(await steuer()).toEqual({ faellig: { PV: 18_620 }, nichtFaellig: {} });
+      expect(await kennzahlen()).toEqual({ PV: [98_000, 18_620], LEHRE: [0, 0], zusammen: [98_000, 18_620] });
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
+
+  // Nur die Kostenstelle: Wie viel des Skontos der zurückgenommene Satz trägt, entscheiden die Steueranteile (invoiceTaxSharesWithRecorded)
   it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03" && f.leistung === null))(
     "$versteuerung: Skonto nach einer Korrektur, die einen ganzen Steuersatz zurücknimmt, bleibt bei der Kostenstelle",
     async (fall) => {

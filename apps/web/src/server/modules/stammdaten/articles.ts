@@ -18,9 +18,10 @@ import {
 } from "@haben/core";
 import { and, asc, eq, getTableColumns, gt, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
+import { PFLICHTFELDER_MAX, pflichtfeldNameFehler } from "../../../lib/pflichtfelder.ts";
 import { likePattern, unaccentIlike } from "../../../lib/search.ts";
 import { withActor } from "../../db/actor.ts";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { contactRoleProblem } from "./contacts.ts";
 import { assertKnownUnit } from "./units.ts";
 
@@ -29,6 +30,16 @@ import { assertKnownUnit } from "./units.ts";
 export type Article = typeof schema.articles.$inferSelect;
 
 export class ArticleError extends UserError {}
+
+const requiredFields = z
+  .array(z.string().trim())
+  .max(PFLICHTFELDER_MAX, `Höchstens ${PFLICHTFELDER_MAX} Pflichtfelder`)
+  .superRefine((namen, ctx) => {
+    for (const [i, name] of namen.entries()) {
+      const message = pflichtfeldNameFehler(name, namen.slice(0, i));
+      if (message) ctx.addIssue({ code: "custom", message, path: [i] });
+    }
+  });
 
 export const articleInputSchema = z.object({
   number: z.string().trim().max(ITEM_NUMBER_MAX).default(""),
@@ -48,6 +59,8 @@ export const articleInputSchema = z.object({
   arbeitskosten: z.boolean().default(false),
   /** Nur dieser Teil ist Arbeit (#3620), ein Betrag in der Preisart des Artikels; null = alles */
   arbeitsanteil: z.nullable(arbeitsanteilSchema).default(null),
+  /** Namen der Pflichtfelder (#1142): Jede Rechnungsposition mit dem Artikel braucht dazu einen Wert (lib/pflichtfelder.ts) */
+  requiredFields: requiredFields.default([]),
   note: z.string().trim().max(1000).default(""),
 });
 
@@ -64,6 +77,7 @@ export const articlePatchSchema = articleInputSchema
     priceIncludesTax: articleFields.priceIncludesTax.unwrap(),
     arbeitskosten: articleFields.arbeitskosten.unwrap(),
     arbeitsanteil: articleFields.arbeitsanteil.unwrap(),
+    requiredFields: articleFields.requiredFields.unwrap(),
     note: articleFields.note.unwrap(),
   })
   .partial()
@@ -79,6 +93,25 @@ export async function listArticles({ archived = false, q }: { archived?: boolean
     .from(articles)
     .where(and(archived ? undefined : isNull(articles.archivedAt), search))
     .orderBy(asc(articles.number), asc(articles.description), asc(articles.id));
+}
+
+/** Aktive Artikel mit einer dieser Artikelnummern; leere Nummern zählen nicht. Eine Nummer kann an mehreren stehen */
+export async function activeArticlesByNumber(q: Db | Tx, numbers: readonly string[]): Promise<Article[]> {
+  const gesucht = [...new Set(numbers)].filter(Boolean);
+  if (gesucht.length === 0) return [];
+  return q
+    .select()
+    .from(schema.articles)
+    .where(and(inArray(schema.articles.number, gesucht), isNull(schema.articles.archivedAt)))
+    .orderBy(asc(schema.articles.createdAt), asc(schema.articles.id));
+}
+
+/** Am gespeicherten Stand: Über die REST-API ändert sich auch nur eines von beiden */
+function checkRequiredFields(article: Article): Article {
+  if (article.requiredFields.length > 0 && !article.number) {
+    throw new ArticleError("Pflichtfelder brauchen eine Artikelnummer: An ihr erkennt Haben die Positionen mit dem Artikel.", { felder: ["number"] });
+  }
+  return article;
 }
 
 export async function getArticle(id: string): Promise<Article | null> {
@@ -125,7 +158,7 @@ export async function insertArticle(tx: Tx, input: ArticleInput): Promise<Articl
     .insert(schema.articles)
     .values({ ...values, ...kostenColumns({ ...values, arbeitsanteil }) })
     .returning();
-  return row!;
+  return checkRequiredFields(row!);
 }
 
 async function writeArticle(actor: string, id: string, values: z.output<typeof articlePatchSchema>): Promise<Article | null> {
@@ -147,6 +180,7 @@ async function writeArticleInTransaction(
     .where(eq(schema.articles.id, id))
     .returning();
   if (!row) throw new ArticleError("Artikel nicht gefunden.");
+  checkRequiredFields(row);
   if (discounts) await saveDiscounts(tx, row, discounts);
   else if (values.unitPrice !== undefined) {
     // PATCH und CSV ändern keine Rabatte. Nach dem Sperren des Artikels die bisherigen Beträge prüfen.

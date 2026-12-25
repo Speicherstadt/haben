@@ -17,6 +17,8 @@ import { replacedByNumber } from "./quote-revision.ts";
 import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
+import { assertNotHeld } from "./dunning-hold.ts";
+import { today as serverToday } from "../../today.ts";
 
 /**
  * Rechnungen, Angebote und Mahnungen per E-Mail: Empfänger aus der Rechnung bzw. dem Kontakt, Betreff und Text aus
@@ -200,9 +202,11 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
   };
 }
 
-export async function sendDunningMail(actor: string, dunningId: string, input: OutgoingMail) {
+export async function sendDunningMail(actor: string, dunningId: string, input: OutgoingMail, today = serverToday()) {
   const mail = outgoingMailSchema.parse(input);
   const { dunning, invoice } = await loadDunning(dunningId);
+  // Eine frühere Mahnung erneut zu senden, mahnt auch
+  await assertNotHeld(invoice, today);
   const { settings, company, marke } = await belegVersand(invoice);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   return send(actor, {
