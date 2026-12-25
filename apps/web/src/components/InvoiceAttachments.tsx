@@ -1,14 +1,15 @@
 import { type Belegart, belegartWorte } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { EntwurfsStand, LieferscheinBezug } from "./invoice-editor-types.ts";
 import { errorMessage, formatSize } from "../lib/format.ts";
 import { attachDeliveryNoteFn, removeInvoiceAttachmentFn, uploadInvoiceAttachments, type AttachmentKind } from "../server/functions/invoice-attachments.ts";
 import type { InvoiceDeliveryNote } from "../server/modules/rechnungen/index.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
-import { type Aufklappen, EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
+import type { Aufklappen } from "./firma/EinklappAbschnitt.tsx";
 import { anhaengeKurz } from "./invoice-editor-abschnitte.ts";
+import { KarteOderAbschnitt } from "./KarteOderAbschnitt.tsx";
 import { LieferscheinAuswahl } from "./LieferscheinAuswahl.tsx";
 import { UploadButton } from "./UploadButton.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
@@ -156,7 +157,7 @@ export function InvoiceAttachments({
   if (!editable && !canAdd && attachments.length === 0) return null;
 
   return (
-    <Rahmen id={headingId} titel={text.heading} kurz={anhaengeKurz(attachments.length)} aufklappen={aufklappen}>
+    <KarteOderAbschnitt id={headingId} titel={text.heading} kurz={anhaengeKurz(attachments.length)} aufklappen={aufklappen}>
       <ConfirmDialog
         open={removing !== null}
         title={`${removing?.filename} entfernen?`}
@@ -191,7 +192,7 @@ export function InvoiceAttachments({
         />
       )}
       <Meldungen messages={messages} />
-    </Rahmen>
+    </KarteOderAbschnitt>
   );
 }
 
@@ -325,34 +326,5 @@ function AttachmentFooter({
     <p className="small muted" style={{ margin: 0 }}>
       {locked}
     </p>
-  );
-}
-
-/** Die Karte mit Überschrift; im Editor ein eingeklappter Abschnitt in der Karte der Abschnitte (#355) */
-function Rahmen({
-  id,
-  titel,
-  kurz,
-  aufklappen,
-  children,
-}: {
-  id: string;
-  titel: string;
-  kurz: string;
-  aufklappen: Aufklappen | undefined;
-  children: ReactNode;
-}) {
-  if (!aufklappen) {
-    return (
-      <section className="card" aria-labelledby={id}>
-        <h2 id={id}>{titel}</h2>
-        {children}
-      </section>
-    );
-  }
-  return (
-    <EinklappAbschnitt id={id} titel={titel} kurz={kurz} ebene={2} {...aufklappen}>
-      {children}
-    </EinklappAbschnitt>
   );
 }

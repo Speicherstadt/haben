@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { TokenScope } from "../mcp/index.ts";
 import { articleQuerySchema, createArticleHandler, getArticleHandler, listArticlesHandler, updateArticleHandler } from "./articles.ts";
 import { BANK_ROUTES } from "./bankimporte.ts";
+import { BANK_TRANSACTION_ROUTES } from "./bankumsaetze.ts";
 import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
 import { DOCUMENT_EDIT_ROUTES } from "./belege-bearbeiten.ts";
@@ -378,6 +379,7 @@ export const API_ROUTES: ApiRoute[] = [
   },
   ...SERVICE_ENTRY_ROUTES,
   ...BANK_ROUTES,
+  ...BANK_TRANSACTION_ROUTES,
   ...OVERVIEW_ROUTES,
   ...WEBHOOK_ROUTES,
 ];

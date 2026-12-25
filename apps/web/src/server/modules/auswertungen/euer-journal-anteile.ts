@@ -20,8 +20,8 @@ export const offenerSaldo = (b: Buchung) => b.zeilen.filter((z) => offenerPosten
 
 export type Rechnungskosten = Map<string, Kostenanteile>;
 
-/** Zeile einer Rechnung; `neuerSatz` an einer leeren Zeile, deren Steuersatz erst eine Gegenrechnung einführt (mitNeuenSaetzen) */
-type RechnungsZeile = Zeile & { neuerSatz?: BasisPoints };
+/** Zeile einer Rechnung; `neuerSatz`, wenn erst eine Gegenrechnung ihren Steuersatz einführt (mitNeuenSaetzen) */
+type RechnungsZeile = Zeile & { neuerSatz?: BasisPoints | undefined };
 
 const zeilenSchluessel = (z: Zeile) => `${z.account}|${z.taxCode ?? ""}`;
 
@@ -29,16 +29,21 @@ const zeilenSchluessel = (z: Zeile) => `${z.account}|${z.taxCode ?? ""}`;
  * Zeilen der Rechnung und je eine leere für jede Zeile der Gegenrechnungen mit einem Steuersatz, den die Rechnung nicht hat:
  * Eine Korrektur berichtigt 19 % auf 7 % (#3862). Erst darauf kann restNachVerrechnungen dieses Entgelt stellen. Ob die Rechnung
  * einen Satz hat, sagen ihre Erlöse: Die Umsatzsteuer dazu bucht bei einem Anzahlungsplan schon die Korrektur auf die Rechnung.
+ * Auch diese Steuerzeile trägt deshalb `neuerSatz` und gilt nicht für Zahlungen, die ohne ihn gebucht sind.
  */
 export function mitNeuenSaetzen(kr: Kontenrahmen, zeilen: Zeile[], verrechnungen: readonly Verrechnung[]): RechnungsZeile[] {
   const erloese = zeilen.filter((z) => !istEuerSteueranteil(kr, z, "sonst"));
   const saetze = new Set(erloese.flatMap((z) => (z.taxCode ? [satzZumErloesSchluessel(z.taxCode)] : [])));
+  const neuerSatz = ({ taxCode }: Zeile) => {
+    const satz = taxCode ? satzZumErloesSchluessel(taxCode) : undefined;
+    return satz === undefined || saetze.has(satz) ? undefined : satz;
+  };
   const neu = new Map<string, RechnungsZeile>();
   for (const z of verrechnungen.flatMap((v) => v.zeilen)) {
-    if (!z.taxCode || saetze.has(satzZumErloesSchluessel(z.taxCode))) continue;
-    neu.set(zeilenSchluessel(z), { ...z, debit: 0, credit: 0, kostenanteile: undefined, neuerSatz: satzZumErloesSchluessel(z.taxCode) });
+    const satz = neuerSatz(z);
+    if (satz !== undefined) neu.set(zeilenSchluessel(z), { ...z, debit: 0, credit: 0, kostenanteile: undefined, neuerSatz: satz });
   }
-  return [...zeilen, ...neu.values()];
+  return [...zeilen.map((z) => ({ ...z, neuerSatz: neuerSatz(z) })), ...neu.values()];
 }
 
 /**

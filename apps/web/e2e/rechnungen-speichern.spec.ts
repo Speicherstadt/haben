@@ -3,7 +3,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, rechnungFestschreiben, ueberSchnellsuche, ohneAxeVerstoesse } from "./einrichtung.ts";
-import { gesamtrabattEintragen, gesamtrabattFeld } from "./editor-abschnitte.ts";
+import { editorAbschnittOeffnen, gesamtrabattEintragen, gesamtrabattFeld } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { pickOption } from "./pick-option.ts";
@@ -428,7 +428,7 @@ test("Lieferschein aus der Rechnung: ein Lieferdatum in einem anderen Monat ist 
     lines: [["Netzteil mit Lieferung", "1", "80,00"]],
     gross: "95,20",
   });
-  await page.getByRole("region", { name: "Lieferscheine" }).getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await (await editorAbschnittOeffnen(page, "Lieferscheine")).getByRole("button", { name: "Lieferschein anlegen" }).click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   const lieferdatum = page.getByLabel("Lieferdatum", { exact: true });
   const rechnungstag = day(-4).split("-").reverse().join(".");

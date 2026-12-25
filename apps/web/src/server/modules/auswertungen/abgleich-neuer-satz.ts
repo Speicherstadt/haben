@@ -3,6 +3,7 @@ import {
   erfasstVorAusbuchung,
   kalenderjahr,
   recordedTaxShares,
+  roundHalfAwayFromZero,
   settlementTaxShares,
   type BasisPoints,
   type InvoiceTotals,
@@ -10,8 +11,8 @@ import {
 } from "@haben/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { invoicePaymentGroups, invoiceTaxReader, invoiceTotalsById, mixeNachVerrechnungen, paidByTarget, verrechnungsZeilen } from "../rechnungen/index.ts";
-import type { VorgangZeile } from "./abgleich-vorgang.ts";
+import { invoicePaymentGroups, invoiceTaxReader, invoiceTotalsById, mixeNachVerrechnungen, verrechnungsZeilen } from "../rechnungen/index.ts";
+import { nachgebuchtHinweis, type VerrechnungsZeile } from "./abgleich-steuerumbuchung.ts";
 
 /*
  * Vorgang gegen Buchung: Zahlungen von vor #3862. Berichtigt eine verrechnete Korrektur einen Steuersatz (19 % auf 7 %), trägt
@@ -27,8 +28,10 @@ import type { VorgangZeile } from "./abgleich-vorgang.ts";
  * Mit Leistungsdatum bucht der Anzahlungsplan die Steuer, aus denselben gespeicherten Anteilen. Fehlt dort der neue Satz, passt
  * seine Buchung zum Plan, aber nicht zur Korrektur; auch das steht hier.
  *
- * Eine stornierte Rechnung, deren Zahlungen ganz erstattet sind, steht hier nicht: Die Erstattung nimmt zurück, was sie erfasst
- * haben, auch den Fehler.
+ * Nach einem Storno nimmt die Erstattung zurück, was die Zahlungen erfasst haben, anteilig auch ihren Fehler (erstattungsfehler).
+ *
+ * Jedes Jahr zählt für sich, die Steuer gehört ins Jahr der Zahlung (§ 16 Abs. 1 UStG): Gleicht erst ein anderes Jahr aus
+ * (Zahlung, Erstattung, Aufhebung), bleibt das falsche genannt, die Nachbuchung nicht, wie in abgleich-steuerumbuchung.ts.
  *
  * Grenze: Stand bei einer alten Ausbuchung noch eine zweite Korrektur offen, verteilte sie sich über den Rest danach
  * (restNachKorrekturen). Der Abgleich nennt sie, rechnet das erwartete Entgelt aber ohne diese Korrektur; aufgehoben und neu
@@ -80,7 +83,7 @@ async function ausgleicheZu(gruppe: string[], q: Db | Tx): Promise<Ausgleich[]> 
   }));
 }
 
-/** Verrechnete Rechnungen mit einem neuen Steuersatz aus der Gegenrechnung, ohne ganz erstattete, mit dem, was die Prüfung braucht */
+/** Verrechnete Rechnungen mit einem neuen Steuersatz aus der Gegenrechnung, mit dem, was die Prüfung braucht */
 async function mitNeuemSatz(q: Db | Tx) {
   const i = schema.invoices;
   const rechnungen = await q
@@ -94,20 +97,18 @@ async function mitNeuemSatz(q: Db | Tx) {
     .select({ id: i.id, rechnung: i.correctsId })
     .from(i)
     .where(and(eq(i.status, "final"), eq(i.kind, "storno"), inArray(i.correctsId, ids)));
-  const bezahlt = await paidByTarget("invoice_id", [...new Set([...gruppen.values()].flat()), ...stornos.map((s) => s.id)], q);
   const totals = await invoiceTotalsById(ids, q);
   const zeilen = await verrechnungsZeilen([...new Set([...gruppen.values()].flat())], q);
   const gegen = await invoiceTotalsById([...new Set(zeilen.map((z) => z.counterInvoiceId))], q);
   return rechnungen.flatMap((invoice) => {
     const gruppe = gruppen.get(invoice.id)!;
-    const storno = stornos.find((s) => s.rechnung === invoice.id);
-    if (storno && [...gruppe, storno.id].reduce((summe, id) => summe + (bezahlt.get(id) ?? 0), 0) === 0) return [];
+    const storno = stornos.find((s) => s.rechnung === invoice.id)?.id;
     const eigene = zeilen.filter((z) => gruppe.includes(z.invoiceId));
     const saetze = totals.get(invoice.id)!.taxes.map((t) => t.rate);
     const neu = eigene.some((z) => gegen.get(z.counterInvoiceId)?.taxes.some((t) => !saetze.includes(t.rate)));
     /** Stände des Mix nach den ersten `anzahl` Verrechnungszeilen, vorn der letzte */
     const mixe = (anzahl: number) => mixeNachVerrechnungen(totals.get(invoice.id)!, eigene.slice(0, anzahl), gegen);
-    return neu ? [{ invoice, gruppe, totals: totals.get(invoice.id)!, mixe }] : [];
+    return neu ? [{ invoice, gruppe, storno, totals: totals.get(invoice.id)!, mixe }] : [];
   });
 }
 
@@ -123,6 +124,8 @@ interface Geprueft {
   gebucht: TaxShare[];
   /** Was zu viel (positiv) oder zu wenig gebucht ist, als Zeilen je Satz */
   fehler: TaxShare[];
+  /** Ob der neue Satz hier selbst fehlt; sonst ist der Fehler nur von einer anderen Buchung aufgenommen */
+  falsch: boolean;
 }
 
 /** Je Ausgleich sein Fehler: der eigene, wenn der neue Satz fehlt, abzüglich dessen, was er von den Buchungen davor aufnimmt */
@@ -133,55 +136,104 @@ function fehlerJe(alle: readonly Ausgleich[], totals: InvoiceTotals, mixe: (anza
     const rest = damals[0]!;
     const erledigt = bisher.reduce((summe, b) => summe + b.ausgleich.betrag, 0);
     const gebucht = ausgleich.anteile ?? recordedTaxShares(totals, ausgleich.betrag, null, damals);
-    // Wie beim Buchen (rechnungAusbuchen): Nur bei Ist gleicht die Ausbuchung des ganzen Rests auch Zahlungen davor aus
-    const nurEigenerAnteil = !ausgleich.zahlung && !(ist && ausgleich.betrag === rest.gross - erledigt) && damals.some((mix) => andererMix(totals, mix));
+    // Wie beim Buchen (rechnungAusbuchen): Nur bei Ist gleicht die Ausbuchung des ganzen Rests auch Zahlungen davor aus, und
+    // nur, wenn sie damit aufgeht, die Zahlungen also ihren ganzen Betrag erfasst haben
+    const erfasstGanz = bisher.flatMap((b) => b.gebucht).reduce((summe, s) => summe + s.base + s.tax, 0) === erledigt;
+    const raeumtRest = ist && erfasstGanz && ausgleich.betrag === rest.gross - erledigt;
+    const nurEigenerAnteil = !ausgleich.zahlung && !raeumtRest && damals.some((mix) => andererMix(totals, mix));
+    const original = bisher.find((b) => b.ausgleich.id === ausgleich.hebtAuf);
+    const falsch = !original && ohneNeuenSatz(ausgleich, totals, rest);
     const fehler = () => {
-      const original = bisher.find((b) => b.ausgleich.id === ausgleich.hebtAuf);
       if (original) return negiert(original.fehler);
       const aufgenommen = negiert(bisher.filter((b) => !nurEigenerAnteil || !b.ausgleich.zahlung).flatMap((b) => b.fehler));
-      if (!ohneNeuenSatz(ausgleich, totals, rest)) return aufgenommen;
+      if (!falsch) return aufgenommen;
       const erfasst = bisher.map((b) => ({ zahlung: b.ausgleich.zahlung, amount: b.ausgleich.betrag, shares: b.gebucht }));
       const davor = nurEigenerAnteil ? erfasstVorAusbuchung(rest, erfasst) : erfasst.flatMap((e) => e.shares);
       return [...gebucht, ...negiert(settlementTaxShares(rest, erledigt, davor, ausgleich.betrag)), ...aufgenommen];
     };
-    bisher.push({ ausgleich, gebucht, fehler: fehler() });
+    bisher.push({ ausgleich, gebucht, fehler: fehler(), falsch });
   }
   return bisher;
 }
 
 const netto = (anteile: readonly TaxShare[], satz: BasisPoints) => anteile.filter((s) => s.rate === satz).reduce((summe, s) => summe + s.base, 0);
 
+/** Die Erstattungen nach einem Storno: Sie teilen sich auf wie die Zahlungen (zuErstatten), jede trägt ihren Teil des Fehlers zurück */
+function erstattungsfehler(zahlungen: readonly Geprueft[], erstattungen: readonly Ausgleich[], totals: InvoiceTotals): Geprueft[] {
+  const bezahlt = zahlungen.reduce((summe, z) => summe + z.ausgleich.betrag, 0);
+  if (bezahlt === 0) return [];
+  const fehler = zahlungen.flatMap((z) => z.fehler);
+  /** Fehler zu einem Teil des Bezahlten; über alle Erstattungen aufsummiert gerundet, damit am Ende genau null bleibt */
+  const anteil = (betrag: number) =>
+    fehler.map((s) => ({ rate: s.rate, base: roundHalfAwayFromZero((s.base * betrag) / bezahlt), tax: roundHalfAwayFromZero((s.tax * betrag) / bezahlt) }));
+  return erstattungen.map((ausgleich, i) => {
+    const davor = erstattungen.slice(0, i).reduce((summe, e) => summe + e.betrag, 0);
+    const gebucht = ausgleich.anteile ?? recordedTaxShares(totals, ausgleich.betrag, null);
+    return { ausgleich, gebucht, fehler: [...anteil(davor + ausgleich.betrag), ...negiert(anteil(davor))], falsch: false };
+  });
+}
+
 /**
- * Je Rechnung und Satz das Entgelt, das ihre Zahlungen (bei Soll ihre Ausbuchungen) tragen, gegen das ohne den Fehler der
- * Buchungen, denen der neue Satz fehlt. Zählt im Jahr der letzten Buchung, die abweicht.
+ * Was in einem Jahr gebucht ist und je Satz davon abweicht, ohne im selben Jahr Aufgehobenes. Falsch ist nur ein Jahr, das in
+ * dieselbe Richtung abweicht wie seine falschen Buchungen, ohne eigene wie alle zusammen; sonst gleicht es ein anderes Jahr
+ * aus, dann null. Das Vorzeichen des neuen Satzes genügt nicht, eine zweite Korrektur kann es drehen.
  */
-export async function zahlungenOhneNeuenSatz(year: number, q: Db | Tx): Promise<VorgangZeile[]> {
-  const taxes = invoiceTaxReader(q);
-  const result: VorgangZeile[] = [];
-  for (const { invoice, gruppe, totals, mixe } of await mitNeuemSatz(q)) {
-    const ist = await taxes.paymentsReportVat(invoice);
-    const alle = await ausgleicheZu(gruppe, q);
-    const aufgehoben = new Set(alle.flatMap((a) => (a.hebtAuf ? [a.id, a.hebtAuf] : [])));
-    const meldend = fehlerJe(alle, totals, mixe, ist).filter((g) => g.ausgleich.zahlung === ist && !aufgehoben.has(g.ausgleich.id));
-    const saetze = [...new Set(meldend.flatMap((g) => g.fehler.map((s) => s.rate)))].sort((a, b) => b - a);
-    const letzte = meldend
-      .filter((g) => saetze.some((satz) => netto(g.fehler, satz) !== 0))
+function jahresstand(geprueft: readonly Geprueft[], year: number, totals: InvoiceTotals) {
+  const imJahr = geprueft.filter((g) => kalenderjahr(g.ausgleich.datum) === year);
+  const ids = new Set(imJahr.map((g) => g.ausgleich.id));
+  const aufgehoben = new Set(imJahr.flatMap(({ ausgleich: a }) => (a.hebtAuf && ids.has(a.hebtAuf) ? [a.id, a.hebtAuf] : [])));
+  const gelten = imJahr.filter((g) => !aufgehoben.has(g.ausgleich.id));
+  const falsche = gelten.some((g) => g.falsch) ? gelten : geprueft;
+  const richtung = falsche.filter((g) => g.falsch).flatMap((g) => g.fehler);
+  const neueSaetze = [...new Set(richtung.map((s) => s.rate))].filter((satz) => !totals.taxes.some((t) => t.rate === satz));
+  const fehlt = (fehler: readonly TaxShare[]) => neueSaetze.some((satz) => netto(fehler, satz) * netto(richtung, satz) > 0);
+  const gebucht = gelten.flatMap((g) => g.gebucht);
+  const fehler = gelten.flatMap((g) => g.fehler);
+  if (!fehlt(fehler)) return null;
+  const saetze = [...new Set(fehler.map((s) => s.rate))].sort((a, b) => b - a);
+  return {
+    /** Tag der letzten Buchung, der der neue Satz fehlt; eine gibt es, sonst fehlte er in der Summe nicht */
+    letzte: gelten
+      .filter((g) => fehlt(g.fehler))
       .map((g) => g.ausgleich.datum)
       .sort()
-      .at(-1);
-    if (!letzte || kalenderjahr(letzte) !== year) continue;
-    for (const satz of saetze) {
-      const fehler = meldend.reduce((summe, g) => summe + netto(g.fehler, satz), 0);
-      if (fehler === 0) continue;
-      const journal = meldend.reduce((summe, g) => summe + netto(g.gebucht, satz), 0);
+      .at(-1)!,
+    abweichend: saetze.map((satz) => ({ satz, gebucht: netto(gebucht, satz), fehler: netto(fehler, satz) })).filter((zeile) => zeile.fehler !== 0),
+  };
+}
+
+/** Ob spätere Jahre ausgleichen, was in `year` falsch gebucht ist, und am Ende nichts übrig bleibt */
+function spaeterAusgeglichen(geprueft: readonly Geprueft[], year: number, abweichend: readonly { satz: BasisPoints; fehler: number }[]): boolean {
+  const fehler = geprueft.flatMap((g) => g.fehler);
+  const spaeter = geprueft.filter((g) => kalenderjahr(g.ausgleich.datum) > year).flatMap((g) => g.fehler);
+  return fehler.every((s) => netto(fehler, s.rate) === 0) && abweichend.some((a) => netto(spaeter, a.satz) * a.fehler < 0);
+}
+
+/**
+ * Je Rechnung und Satz das Entgelt, das ihre Zahlungen (bei Soll ihre Ausbuchungen) im Jahr tragen, gegen das ohne den Fehler
+ * der Buchungen, denen der neue Satz fehlt. Steht im Monat der letzten falschen Buchung.
+ */
+export async function zahlungenOhneNeuenSatz(year: number, q: Db | Tx): Promise<VerrechnungsZeile[]> {
+  const taxes = invoiceTaxReader(q);
+  const result: VerrechnungsZeile[] = [];
+  for (const { invoice, gruppe, storno, totals, mixe } of await mitNeuemSatz(q)) {
+    const ist = await taxes.paymentsReportVat(invoice);
+    const meldet = (a: Ausgleich) => a.zahlung === ist;
+    const gebucht = fehlerJe(await ausgleicheZu(gruppe, q), totals, mixe, ist).filter((g) => meldet(g.ausgleich));
+    const erstattungen = storno ? (await ausgleicheZu([storno], q)).filter(meldet) : [];
+    const geprueft = [...gebucht, ...erstattungsfehler(gebucht, erstattungen, totals)];
+    const stand = jahresstand(geprueft, year, totals);
+    if (!stand) continue;
+    const ausgeglichen = spaeterAusgeglichen(geprueft, year, stand.abweichend);
+    for (const zeile of stand.abweichend)
       result.push({
-        zeitraum: letzte.slice(0, 7),
-        posten: `Rechnung ${invoice.number ?? "ohne Nummer"} (${ist ? "Zahlung" : "Ausbuchung"} nach der Verrechnung): Entgelt zu ${satz / 100} %`,
-        schluessel: `rechnung:${invoice.id}:neuer-satz:${satz}`,
-        journal,
-        vorgang: journal - fehler,
+        zeitraum: stand.letzte.slice(0, 7),
+        posten: `Rechnung ${invoice.number ?? "ohne Nummer"} (${ist ? "Zahlung" : "Ausbuchung"} nach der Verrechnung): Entgelt zu ${zeile.satz / 100} %`,
+        schluessel: `rechnung:${invoice.id}:neuer-satz:${zeile.satz}`,
+        journal: zeile.gebucht,
+        vorgang: zeile.gebucht - zeile.fehler,
+        ...(ausgeglichen ? { hinweis: nachgebuchtHinweis(invoice.number, year) } : {}),
       });
-    }
   }
   return result;
 }
