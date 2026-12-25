@@ -19,9 +19,11 @@ const eingaben = (felder: Record<string, string>) => {
 
 describe("Kundenart am Kontakt (#781)", () => {
   it("steht als Text in der Auswahl und als Schlüssel im Formular", () => {
-    const html = renderToStaticMarkup(createElement(ContactKundenart, { initial: "ungeklaert", onGeaendert: () => {} }));
+    const feld = (istKunde: boolean) => renderToStaticMarkup(createElement(ContactKundenart, { istKunde, initial: "ungeklaert", onGeaendert: () => {} }));
+    const html = feld(true);
     expect(html).toContain("Ungeklärt");
     expect(html).toContain('<input type="hidden" name="kundenart" value="ungeklaert"/>');
+    expect(feld(false)).toBe("");
   });
 
   it("geht mit dem Formular mit; ohne das Feld (nur Lieferant) bleibt sie unverändert", () => {

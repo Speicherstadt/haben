@@ -286,6 +286,13 @@ test("Kundenart: am Kontakt gewählt, im Entwurf zu sehen; das festgeschriebene 
   };
   // Aus dem Namen schließt Haben nichts
   await expect(kundenart()).toHaveText("Ungeklärt");
+  await pickOption(kundenart(), "GmbH");
+  // Die Rolle kurz abgewählt: Die Auswahl steht danach noch da
+  const kunde = page.getByRole("checkbox", { name: "Kunde", exact: true });
+  await kunde.uncheck();
+  await expect(kundenart()).toHaveCount(0);
+  await kunde.check();
+  await expect(kundenart()).toHaveText("GmbH");
   await waehlen("GmbH");
 
   await go("/angebote/neu");

@@ -96,7 +96,7 @@ export function ContactBasics({
           </span>
         </div>
       </fieldset>
-      {rollen.isCustomer && <ContactKundenart initial={initial.kundenart ?? "ungeklaert"} onGeaendert={onGeaendert} />}
+      <ContactKundenart istKunde={rollen.isCustomer} initial={initial.kundenart ?? "ungeklaert"} onGeaendert={onGeaendert} />
       {tags && <ContactTagsField {...tags} />}
       <ContactKommunikation value={kommunikation} onChange={onKommunikation} />
       <div className="form-row cols-2">
