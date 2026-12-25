@@ -28,6 +28,7 @@ vi.mock("@tanstack/react-router", () => ({
     createElement("a", { href: params?.id ? to.replace("$id", params.id) : to, className }, children),
 }));
 import { EricHinweis } from "../../components/EricHinweis.tsx";
+import { formatLongDate } from "../../lib/format.ts";
 import { Route } from "./index.tsx";
 
 function fixture() {
@@ -36,9 +37,9 @@ function fixture() {
     previousMonth: { year: 2026, month: 10 },
     computedKz83: 0,
     transit: 0,
-    vatPaid: 0,
+    vatPayments: { gezahlt: 0, erstattet: 0 },
     vatOpen: [],
-    vatFruehere: [] as { year: number; month: number; faellig: string; berechnet: number; gezahlt: number }[],
+    vatFruehere: [] as { year: number; month: number; faellig: string; berechnet: number; gezahlt: number; erstattet: number }[],
     dueDate: "2026-11-10",
     exempt: false,
     kleinunternehmer: true,
@@ -483,41 +484,64 @@ describe("Übersicht: Aufbau", () => {
     expect(zuerst.indexOf("Bescheid 2022 prüfen")).toBeLessThan(zuerst.indexOf("deckt die Zahllast nicht"));
   });
 
-  it("Steuerkonto: Umsatzsteuer früherer Zeiträume ohne Voranmeldung zählt mit und bestimmt die Frist", () => {
-    const d = state.data as ReturnType<typeof fixture>;
-    Object.assign(d, { kleinunternehmer: false, dueDate: "2026-12-10", computedKz83: 38_000 });
-    (d.invoices as { bank: unknown[] }).bank = [
-      { id: "s1", name: "Steuern", purpose: "steuer", balance: 100_000, balanceDate: null, openCount: 0, staleOpenCount: 0 },
-    ];
-    expect(render()).toContain("Zahllast 380,00\u00a0€ – gedeckt");
-    const [august, september] = [
-      { year: 2026, month: 8, faellig: "2026-10-12", berechnet: 19_000, gezahlt: 19_000 },
-      { year: 2026, month: 9, faellig: "2026-11-10", berechnet: 95_000, gezahlt: 0 },
-    ];
-    // Der August ist ohne Bezug gezahlt: Er zählt nicht mehr und steht auch nicht im Satz
-    d.vatFruehere = [august, september];
-    const html = render();
-    expect(html).toContain("Zahllast 1.330,00\u00a0€ – es fehlen 330,00\u00a0€");
-    expect(html).toContain("Es fehlen 330,00\u00a0€ für September und Oktober 2026, zuerst fällig Dienstag, 10. November 2026");
-  });
+  describe("Steuerkonto und Umsatzsteuer früherer Zeiträume ohne Voranmeldung (#1629)", () => {
+    const august = { year: 2026, month: 8, berechnet: 19_000, gezahlt: 0, erstattet: 0 };
+    const september = { ...august, month: 9, berechnet: 95_000 };
+    const steuerkonto = (stand: number, teil: Record<string, unknown>) => {
+      Object.assign(state.data, { kleinunternehmer: false, dueDate: inTagen(35), computedKz83: 38_000, ...teil });
+      (state.data.invoices as { bank: unknown[] }).bank = [
+        { id: "s1", name: "Steuern", purpose: "steuer", balance: stand, balanceDate: null, openCount: 0, staleOpenCount: 0 },
+      ];
+      return render();
+    };
+    const bescheid = (n: number) => ({ id: `b${n}`, veranlagungszeitraum: 2022, datenart: "ESB", fristende: inTagen(n) });
 
-  it("Steuerkonto: Die Aufgabe nennt nur Zeiträume, von denen etwas offen ist, auch abgegebene", () => {
-    const d = state.data as ReturnType<typeof fixture>;
-    Object.assign(d, { kleinunternehmer: false, dueDate: "2026-12-10", computedKz83: 0 });
-    (d.invoices as { bank: unknown[] }).bank = [
-      { id: "s1", name: "Steuern", purpose: "steuer", balance: 0, balanceDate: null, openCount: 0, staleOpenCount: 0 },
-    ];
-    // Im Oktober ist nichts angefallen
-    d.vatFruehere = [{ year: 2026, month: 9, faellig: "2026-11-10", berechnet: 95_000, gezahlt: 0 }];
-    expect(render()).toContain("Es fehlen 950,00\u00a0€ für September 2026, fällig Dienstag, 10. November 2026");
-    // Der August ist abgegeben, aber nicht bezahlt, dazu die Berichtigung
-    const august = { year: 2026, month: 8, offen: 19_000, faellig: "2026-10-12", berichtigt: false };
-    (d as { vatOpen: unknown[] }).vatOpen = [
-      { ...august, vatReturnId: "v8" },
-      { ...august, vatReturnId: "v8b", offen: 1_900, faellig: "2026-11-20", berichtigt: true },
-      { ...august, vatReturnId: "v7", month: 7, offen: -5_000 },
-    ];
-    expect(render()).toContain("Es fehlen 1.159,00\u00a0€ für August und September 2026, zuerst fällig Montag, 12. Oktober 2026");
+    it("zählt in der offenen Zahllast mit; ist sie ohne Bezug gezahlt, nicht mehr", () => {
+      expect(steuerkonto(100_000, {})).toContain("offene Zahllast 380,00\u00a0€ – gedeckt");
+      const html = steuerkonto(100_000, {
+        vatFruehere: [
+          { ...august, gezahlt: 19_000, faellig: inTagen(-25) },
+          { ...september, faellig: inTagen(5) },
+        ],
+      });
+      expect(html).toContain("offene Zahllast 1.330,00\u00a0€ – es fehlen 330,00\u00a0€");
+      expect(html).toContain(`Es fehlen 330,00\u00a0€ für September und Oktober 2026, zuerst fällig ${formatLongDate(inTagen(5))}`);
+    });
+
+    it("die Aufgabe nennt nur Zeiträume, von denen etwas offen ist, jeden einmal und der Reihe nach", () => {
+      const vatFruehere = [{ ...september, faellig: inTagen(5) }];
+      // Im Oktober ist nichts angefallen
+      expect(steuerkonto(0, { computedKz83: 0, vatFruehere })).toContain(`Es fehlen 950,00\u00a0€ für September 2026, fällig ${formatLongDate(inTagen(5))}`);
+      // Der September ist abgegeben und nicht bezahlt, dazu seine Berichtigung; der Juli ist eine Erstattung
+      const posten = { vatReturnId: "v9", year: 2026, month: 9, offen: 95_000, faellig: inTagen(20), berichtigt: false };
+      const vatOpen = [posten, { ...posten, vatReturnId: "v9b", offen: 1_900, berichtigt: true }, { ...posten, vatReturnId: "v7", month: 7, offen: -5_000 }];
+      expect(steuerkonto(0, { vatFruehere: [{ ...august, faellig: inTagen(5) }], vatOpen })).toContain(
+        `Es fehlen 1.539,00\u00a0€ für August bis Oktober 2026, zuerst fällig ${formatLongDate(inTagen(5))}`,
+      );
+    });
+
+    it("sagt, wenn ein Teil schon fällig war", () => {
+      const html = steuerkonto(0, { vatFruehere: [{ ...september, faellig: inTagen(-25) }] });
+      expect(html).toContain(`Es fehlen 1.330,00\u00a0€ für September und Oktober 2026, teils fällig seit ${formatLongDate(inTagen(-25))}`);
+    });
+
+    it.each([
+      ["früherer Zeitraum ohne Voranmeldung", { vatFruehere: [{ ...september, faellig: inTagen(5) }] }],
+      ["abgegebene Voranmeldung", { vatOpen: [{ vatReturnId: "v9", year: 2026, month: 9, offen: 95_000, faellig: inTagen(5), berichtigt: false }] }],
+    ])("die früheste Fälligkeit zählt als Frist der Aufgabe: %s", (_, teil) => {
+      const html = steuerkonto(0, { ...teil, appeals: [bescheid(10)] });
+      expect(html.indexOf("deckt die Zahllast nicht")).toBeGreaterThan(0);
+      expect(html.indexOf("deckt die Zahllast nicht")).toBeLessThan(html.indexOf("Bescheid 2022 prüfen"));
+    });
+
+    it("bleibt nach dem Wechsel zum Kleinunternehmer sichtbar, bis nichts mehr offen ist", () => {
+      const teil = { kleinunternehmer: true, computedKz83: 0 };
+      (state.data.invoices as { openCount: number }).openCount = 1;
+      const html = steuerkonto(0, { ...teil, vatFruehere: [{ ...september, faellig: inTagen(5) }] });
+      expect(html).toContain("offene Zahllast 950,00\u00a0€ – es fehlen 950,00\u00a0€");
+      expect(html).toContain("Es fehlen 950,00\u00a0€ für September 2026, fällig");
+      expect(steuerkonto(0, { ...teil, vatFruehere: [] })).not.toContain("Steuerkonto");
+    });
   });
 
   /** Fünf Warnungen und das Zertifikat: Mit der Voranmeldung sind es sieben Aufgaben, fünf davon zu sehen */

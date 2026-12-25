@@ -38,6 +38,7 @@ export {
   accountSettingsSchema,
   createAccount,
   createProviderAccount,
+  hatSteuerkonto,
   providerKontoAnlegen,
   listAccounts,
   ownAccounts,

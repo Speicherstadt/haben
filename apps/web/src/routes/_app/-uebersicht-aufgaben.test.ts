@@ -57,7 +57,7 @@ function fixture() {
     previousMonth: { year: 2026, month: 10 },
     computedKz83: 0,
     transit: 0,
-    vatPaid: 0,
+    vatPayments: { gezahlt: 0, erstattet: 0 },
     vatOpen: [] as unknown[],
     dueDate: inTagen(30),
     /** Erster Buchungsmonat (JJJJ-MM); ohne Buchung der heutige Monat */

@@ -188,9 +188,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 
 /**
  * Seiten unter einem Menüpunkt, die nicht im Menü stehen: Die Schnellsuche findet sie nach Namen und Fachwörtern, solange
- * ihr Menüpunkt sichtbar ist; `nurEinzelunternehmen` sind Fachwörter für Karten, die es nur dort gibt
+ * ihr Menüpunkt sichtbar ist; `keywordsEinzelunternehmen` für Karten, die es nur dort gibt
  */
-const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords: string; nurEinzelunternehmen?: string }[] = [
+const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords: string; keywordsEinzelunternehmen?: string }[] = [
   { unter: "/auswertungen", to: "/auswertungen/bwa", label: "BWA", keywords: "Betriebswirtschaftliche Auswertung Kostenarten Betriebsergebnis" },
   { unter: "/auswertungen", to: "/auswertungen/kunden", label: "Kunden", keywords: "Umsatz je Kunde" },
   {
@@ -198,7 +198,7 @@ const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords
     to: "/auswertungen/liquiditaet",
     label: "Liquidität",
     keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario",
-    nurEinzelunternehmen: "Steuer-Rücklage Steuerrücklage Steuern zurücklegen",
+    keywordsEinzelunternehmen: "Steuer-Rücklage Steuerrücklage Steuern zurücklegen",
   },
   { unter: "/auswertungen", to: "/auswertungen/vertraege", label: "Verträge", keywords: "Vertrag Fixkosten feste Einnahmen Ausgaben" },
 ];
@@ -299,9 +299,9 @@ export function sichtbareNavSeiten({
     }
   }
   // Nach den Menüpunkten: Ohne Eingabe zeigt die Suche nur die ersten
-  for (const { unter, nurEinzelunternehmen, keywords, ...unterseite } of UNTERSEITEN) {
+  for (const { unter, keywordsEinzelunternehmen, keywords, ...unterseite } of UNTERSEITEN) {
     const menuepunkt = seiten.find((s) => s.to === unter);
-    const fachwoerter = nurEinzelunternehmen && !gesellschaft && !gbr ? `${keywords} ${nurEinzelunternehmen}` : keywords;
+    const fachwoerter = keywordsEinzelunternehmen && !gesellschaft && !gbr ? `${keywords} ${keywordsEinzelunternehmen}` : keywords;
     if (menuepunkt) seiten.push({ ...unterseite, keywords: fachwoerter, key: unterseite.to, group: menuepunkt.label, icon: menuepunkt.icon });
   }
   for (const seite of eigeneSeiten) {

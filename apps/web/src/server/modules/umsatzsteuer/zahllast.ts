@@ -26,36 +26,43 @@ import { ersterBuchungsmonat, loadFrequencies, offeneZeitraeume, periodProblem, 
  * @haben/core, damit beide denselben Betrag zeigen.
  */
 
-/** Zahllast der Zeiträume vor `period` ohne Abgabe nach den Buchungen, älteste zuerst (#1629) */
-async function fruehereZeitraeume(heute: string, period: VatPeriod): Promise<(VatPeriod & { berechnet: Cents })[]> {
+/** Zahllast je Zeitraum nach den Buchungen */
+async function berechne(zeitraeume: readonly VatPeriod[]): Promise<(VatPeriod & { berechnet: Cents })[]> {
   const ergebnis: (VatPeriod & { berechnet: Cents })[] = [];
-  // Nacheinander: Jede Rechnung liest das ganze Journal des Zeitraums
-  for (const p of await offeneZeitraeume(heute)) {
-    if (periodKey(p) !== periodKey(period)) ergebnis.push({ ...p, berechnet: (await computedValues(p)).kz83 });
-  }
+  // Nacheinander: jede Rechnung liest das ganze Journal des Zeitraums
+  for (const p of zeitraeume) ergebnis.push({ ...p, berechnet: (await computedValues(p)).kz83 });
   return ergebnis;
 }
 
-/** Der zuletzt abgelaufene Voranmeldungszeitraum mit seiner Anmeldung, den Buchungen und den offenen Posten; `heute` als JJJJ-MM-TT */
-export async function ladeZahllast(heute: string) {
+/**
+ * Der zuletzt abgelaufene Voranmeldungszeitraum mit seiner Anmeldung, den Buchungen und den offenen Posten, dazu die früheren
+ * ohne Abgabe; `heute` als JJJJ-MM-TT. Ohne `mitFrueheren` bleiben sie weg: Wer nie vermerkt, was außerhalb abgegeben
+ * wurde, hat davon viele, und jeder kostet eine Berechnung.
+ */
+export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mitFrueheren?: boolean } = {}) {
   const settings = await loadFrequencies();
   const monat = parsePeriodKey(heute.slice(0, 7))!;
   // Befreit (keine Voranmeldung) bleibt es beim Vormonat, ohne Aufgabe
   const ended = latestEndedPeriod(settings, monat);
   const period: VatPeriod = ended ?? previousPeriod(monat);
+  const ohneAbgabe = mitFrueheren ? await offeneZeitraeume(heute) : [];
   const [returns, company, computed, { posten, ohneBezug }, buchungsmonat, fruehere, dauerfrist] = await Promise.all([
     returnsForPeriod(period),
     loadCompany(),
     computedValues(period),
     ustvaPosten(),
     ersterBuchungsmonat(heute),
-    fruehereZeitraeume(heute, period),
+    berechne(ohneAbgabe.filter((p) => periodKey(p) !== periodKey(period))),
     loadDauerfrist(),
   ]);
   const enden = [...fruehere, period].map((p) => periodRange(p).end);
-  /** An das Finanzamt gezahlt ohne Bezug auf eine Voranmeldung und ohne passenden Posten, zwischen den Enden zweier Zeiträume */
-  const gezahlt = (ab: string, vor?: string): Cents =>
-    ohneBezug.filter((z) => z.bookingDate >= ab && (!vor || z.bookingDate < vor)).reduce((s, z) => s - z.amount, 0);
+  /** Ohne Bezug auf eine Voranmeldung und ohne passenden Posten, vom Ende des Zeitraums bis zum Ende des nächsten */
+  const zahlungen = (i: number): { gezahlt: Cents; erstattet: Cents } => {
+    const vor = enden[i + 1] ?? "9999-12-31";
+    const betraege = ohneBezug.filter((z) => z.bookingDate >= enden[i]! && z.bookingDate < vor).map((z) => z.amount);
+    const summe = (vorzeichen: 1 | -1) => betraege.reduce((s, b) => s + Math.max(0, vorzeichen * b), 0);
+    return { gezahlt: summe(-1), erstattet: summe(1) };
+  };
   const laufend = filingPeriodOfMonth(monat, frequencyAt(settings, monat));
   const entwurf = returns.find((r) => r.status === "draft");
   const berichtigt = entwurf && returns.find((r) => r.id === entwurf.correctsId);
@@ -72,12 +79,14 @@ export async function ladeZahllast(heute: string) {
     angemeldet: berichtigt ? berichtigt.kz83 - offeneErstattung : 0,
     /** Offene Zahllast und Erstattungen abgegebener Voranmeldungen (offene Posten) */
     posten: posten.filter((p) => p.offen !== 0),
-    /** Nach Ende des Zeitraums ohne Bezug gezahlt: zählt für die noch nicht abgegebenen Zeiträume */
-    vatPaid: gezahlt(enden.at(-1)!),
+    /** Nach Ende des Zeitraums ohne Bezug gezahlt oder erstattet: zählt für die noch nicht abgegebenen Zeiträume */
+    vatPayments: zahlungen(fruehere.length),
+    /** Abgelaufene Zeiträume ohne Abgabe, auch `period` */
+    ohneAbgabe,
     /** Frühere abgelaufene Zeiträume ohne Abgabe, etwa bei Dauerfristverlängerung (`offeneZahllast`) */
     fruehere: fruehere.map((p, i) => ({
       ...p,
-      gezahlt: gezahlt(enden[i]!, enden[i + 1]),
+      ...zahlungen(i),
       faellig: dueDate(p, company.bundesland, dauerfristActive(dauerfrist, p.year)),
     })),
     /** Wie bei den Fristen: Was vor der ersten Voranmeldung aus Haben endete, ist in der Übersicht nicht fällig */
@@ -100,7 +109,7 @@ export interface OffeneUmsatzsteuer {
   betrag: Cents;
   /** Letzter Monat des zuletzt abgelaufenen Zeitraums, der im Betrag steckt; null, wenn befreit oder vor der ersten Voranmeldung aus Haben */
   bis: VatPeriod | null;
-  /** Frühere abgelaufene Zeiträume ohne Voranmeldung, im Betrag nach den Buchungen */
+  /** Fehlt sie für einen früheren Zeitraum: alle abgelaufenen ohne Voranmeldung, im Betrag nach den Buchungen */
   ohneVoranmeldung: VatPeriod[];
   /** Erster Monat des laufenden Zeitraums, noch nicht im Betrag; null ohne Voranmeldung und für Kleinunternehmer */
   laufendAb: VatPeriod | null;
@@ -121,13 +130,13 @@ export async function offeneUmsatzsteuer(heute: string): Promise<OffeneUmsatzste
     // Befreit zeigt die Übersicht ersatzweise den Vormonat; als Rücklage wäre ein Monat aus dem Jahr herausgegriffen
     berechnet: stand.exempt ? 0 : stand.computedKz83,
     angemeldet: stand.angemeldet,
-    gezahlt: stand.vatPaid,
+    ...stand.vatPayments,
     fruehere: stand.fruehere,
   });
   return {
     betrag: offen,
     bis: stand.exempt || vorStart || (stand.befreit && offen === 0) ? null : lastMonthOfPeriod(stand.period),
-    ohneVoranmeldung: stand.fruehere.map(({ year, month }) => ({ year, month })),
+    ohneVoranmeldung: stand.fruehere.length > 0 ? stand.ohneAbgabe : [],
     laufendAb: stand.kleinunternehmer ? null : stand.laufendAb,
     befreitBis: stand.kleinunternehmer ? null : stand.befreitBis,
     befreit: stand.befreit,

@@ -90,7 +90,7 @@ function Rechnung({ bericht, ergebnis, satz, heute }: { bericht: SteuerRuecklage
         <Zeile name="Noch für die Einkommensteuer" betrag={ergebnis.einkommensteuer} />
         <Zeile name={umsatzsteuer.bis ? `Offene Umsatzsteuer bis ${periodLabel(umsatzsteuer.bis)}` : "Offene Umsatzsteuer"} betrag={umsatzsteuer.betrag} />
         {sondervorauszahlungen.map((s) => (
-          <Zeile key={s.jahr} name={`Sondervorauszahlung ${s.jahr}`} betrag={s.betrag} />
+          <Zeile key={s.jahr} name={`USt-Sondervorauszahlung ${s.jahr}`} betrag={s.betrag} />
         ))}
       </tbody>
       <tfoot>
@@ -137,7 +137,7 @@ export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe
   return [
     ...(ohneVoranmeldung.length > 0
       ? [
-          `Für ${periodsLabel(ohneVoranmeldung)} fehlt noch die Voranmeldung, eingerechnet ist die Umsatzsteuer nach deinen Buchungen. Hast du sie außerhalb von Haben abgegeben, vermerke das dort.`,
+          `Die Umsatzsteuer für ${periodsLabel(ohneVoranmeldung)} ist nach deinen Buchungen eingerechnet, weil die Voranmeldung noch fehlt. Schon anders abgegeben? Vermerke das unter Umsatzsteuer.`,
         ]
       : []),
     ...(laufendAb ? [`Die Umsatzsteuer ab ${periodLabel(laufendAb)} ist noch nicht eingerechnet, weil der Zeitraum noch läuft.`] : []),

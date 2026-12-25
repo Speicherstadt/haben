@@ -40,9 +40,8 @@ function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBer
     ...teil,
   };
   const { satz, gewinn, gezahlt, vorhanden } = basis;
-  const umsatzsteuer = basis.umsatzsteuer.betrag;
-  const sondervorauszahlung = basis.sondervorauszahlungen.reduce((summe, s) => summe + s.betrag, 0);
-  return { ...basis, ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer, sondervorauszahlung, vorhanden }) };
+  const umsatzsteuer = basis.sondervorauszahlungen.reduce((summe, s) => summe + s.betrag, basis.umsatzsteuer.betrag);
+  return { ...basis, ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer, vorhanden }) };
 }
 
 /** Text der Karte ohne Auszeichnung */
@@ -82,10 +81,10 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
   });
 
   it("frühere Zeiträume ohne Voranmeldung: sagt, dass sie eingerechnet sind, mit dem Weg zur Voranmeldung", () => {
-    const umsatzsteuer = { ...UMSATZSTEUER, ohneVoranmeldung: [8, 9].map((month) => ({ year: 2026, month })) };
+    const umsatzsteuer = { ...UMSATZSTEUER, ohneVoranmeldung: [9, 10].map((month) => ({ year: 2026, month })) };
     expect(text({ vorhanden: 790_000, umsatzsteuer })).toContain("Gedeckt Gewinn");
     expect(text({ umsatzsteuer })).toContain(
-      "Für August und September 2026 fehlt noch die Voranmeldung, eingerechnet ist die Umsatzsteuer nach deinen Buchungen. Hast du sie außerhalb von Haben abgegeben, vermerke das dort. Zur Voranmeldung",
+      "Die Umsatzsteuer für September und Oktober 2026 ist nach deinen Buchungen eingerechnet, weil die Voranmeldung noch fehlt. Schon anders abgegeben? Vermerke das unter Umsatzsteuer. Zur Voranmeldung",
     );
     expect(html({ umsatzsteuer })).toContain('href="/umsatzsteuer"');
     expect(html()).not.toContain('href="/umsatzsteuer"');
@@ -93,7 +92,7 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
 
   it("angemeldete Sondervorauszahlungen stehen als eigene Zeilen und zählen mit", () => {
     const t = text({ sondervorauszahlungen: [{ jahr: 2027, betrag: 90_000 }] });
-    expect(t).toContain("Offene Umsatzsteuer bis Oktober 2026 1.900,00 € Sondervorauszahlung 2027 900,00 € Zurückzulegen 8.800,00 €");
+    expect(t).toContain("Offene Umsatzsteuer bis Oktober 2026 1.900,00 € USt-Sondervorauszahlung 2027 900,00 € Zurückzulegen 8.800,00 €");
     expect(text()).not.toContain("Sondervorauszahlung");
   });
 

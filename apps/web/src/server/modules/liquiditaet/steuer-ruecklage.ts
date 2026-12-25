@@ -56,7 +56,7 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
   const bekannt = konten.flatMap((k) => (k.stand === null ? [] : [k.stand]));
   const vorhanden = bekannt.length === 0 ? null : bekannt.reduce((summe, stand) => summe + stand, 0);
   const satz = company.taxpayer.ruecklageSatz ?? null;
-  const sondervorauszahlung = sondervorauszahlungen.reduce((summe, s) => summe + s.betrag, 0);
+  const ust = sondervorauszahlungen.reduce((summe, s) => summe + s.betrag, umsatzsteuer.betrag);
   return {
     jahr,
     satz,
@@ -68,6 +68,6 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
     sondervorauszahlungen,
     konten: konten.map(({ id, name, stand, datum }) => ({ id, name, stand, datum })),
     vorhanden,
-    ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer: umsatzsteuer.betrag, sondervorauszahlung, vorhanden }),
+    ergebnis: satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer: ust, vorhanden }),
   };
 }

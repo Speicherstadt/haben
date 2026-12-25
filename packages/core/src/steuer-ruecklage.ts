@@ -2,7 +2,7 @@ import { type BasisPoints, type Cents, taxOf } from "./money.ts";
 
 /*
  * Steuer-Rücklage im Einzelunternehmen (#1629): eigener Prozentsatz vom Gewinn für die Einkommensteuer, abzüglich der
- * gezahlten Vorauszahlungen, dazu die offene Umsatzsteuer und eine angemeldete Sondervorauszahlung. Eine Einkommensteuer rechnet Haben nicht (#2739).
+ * gezahlten Vorauszahlungen, dazu die offene Umsatzsteuer. Eine Einkommensteuer rechnet Haben nicht (#2739).
  */
 
 /** Größter Satz, den Haben annimmt: 100 % */
@@ -16,8 +16,6 @@ export interface RuecklageEingabe {
   gezahlt: Cents;
   /** Offene Umsatzsteuer (`offeneZahllast`) */
   umsatzsteuer: Cents;
-  /** Angemeldet und noch nicht gezahlt (§ 48 Abs. 2 UStDV) */
-  sondervorauszahlung: Cents;
   /** Stand der Steuer- und Rücklagekonten; null, wenn keines einen bekannten Stand hat */
   vorhanden: Cents | null;
 }
@@ -32,9 +30,9 @@ export interface Ruecklage {
   fehlt: Cents | null;
 }
 
-export function steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer, sondervorauszahlung, vorhanden }: RuecklageEingabe): Ruecklage {
+export function steuerRuecklage({ gewinn, satz, gezahlt, umsatzsteuer, vorhanden }: RuecklageEingabe): Ruecklage {
   const anteil = taxOf(Math.max(0, gewinn), satz);
   const einkommensteuer = Math.max(0, anteil - gezahlt);
-  const bedarf = einkommensteuer + umsatzsteuer + sondervorauszahlung;
+  const bedarf = einkommensteuer + umsatzsteuer;
   return { anteil, einkommensteuer, bedarf, fehlt: vorhanden === null ? null : Math.max(0, bedarf - vorhanden) };
 }

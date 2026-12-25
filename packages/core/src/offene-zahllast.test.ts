@@ -9,7 +9,7 @@ import { latestEndedPeriod, type VatFrequency } from "./voranmeldungszeitraum.ts
  * Dauerfristverlängerung: Die Dauerfrist verschiebt nur die Fälligkeit, nicht den Betrag.
  */
 
-const LEER = { posten: [], zeitraum: { year: 2026, month: 10 }, status: null, voranmeldungenAb: "2026-01", berechnet: 0, gezahlt: 0 } as const;
+const LEER = { posten: [], zeitraum: { year: 2026, month: 10 }, status: null, voranmeldungenAb: "2026-01", berechnet: 0, gezahlt: 0, erstattet: 0 } as const;
 
 describe("offeneZahllast", () => {
   describe.each<{ frequency: VatFrequency; vorher: VatPeriod; zuletzt: VatPeriod }>([
@@ -60,16 +60,17 @@ describe("offeneZahllast", () => {
   });
 
   describe("frühere Zeiträume ohne Abgabe", () => {
-    const september = { berechnet: 95_000, gezahlt: 0 };
+    const ohneZahlung = { gezahlt: 0, erstattet: 0 };
+    const september = { berechnet: 95_000, ...ohneZahlung };
     const oktober = { ...LEER, berechnet: 38_000 };
 
     it("zählen mit, solange ihre Voranmeldung fehlt, auch wenn der letzte Zeitraum abgegeben ist", () => {
-      expect(offeneZahllast({ ...oktober, fruehere: [{ berechnet: 19_000, gezahlt: 0 }, september] }).offen).toBe(152_000);
+      expect(offeneZahllast({ ...oktober, fruehere: [{ berechnet: 19_000, ...ohneZahlung }, september] }).offen).toBe(152_000);
       expect(offeneZahllast({ ...oktober, status: "sent", posten: [{ offen: 38_000 }], fruehere: [september] }).offen).toBe(133_000);
     });
 
     it("eine Erstattung mindert keinen anderen Zeitraum, das Geld ist noch nicht da", () => {
-      expect(offeneZahllast({ ...oktober, fruehere: [{ berechnet: -50_000, gezahlt: 0 }] }).offen).toBe(38_000);
+      expect(offeneZahllast({ ...oktober, fruehere: [{ berechnet: -50_000, ...ohneZahlung }] }).offen).toBe(38_000);
       expect(offeneZahllast({ ...oktober, berechnet: -50_000, fruehere: [september] }).offen).toBe(95_000);
     });
 
@@ -87,13 +88,22 @@ describe("offeneZahllast", () => {
       expect(offeneZahllast({ ...oktober, status: "sent", gezahlt: 60_000, fruehere: [september] }).offen).toBe(35_000);
     });
 
-    it("eine Erstattung ohne Bezug macht keine neue Schuld", () => {
-      expect(offeneZahllast({ ...oktober, gezahlt: -20_000, fruehere: [{ berechnet: -50_000, gezahlt: -30_000 }] }).offen).toBe(38_000);
+    it("eine Erstattung ohne Bezug macht keine neue Schuld und schluckt keine Zahlung derselben Zeit", () => {
+      const august = { berechnet: -50_000, gezahlt: 0, erstattet: 30_000 };
+      expect(offeneZahllast({ ...oktober, erstattet: 20_000, fruehere: [august] }).offen).toBe(38_000);
+      expect(offeneZahllast({ ...oktober, gezahlt: 38_000, erstattet: 20_000, fruehere: [august] }).offen).toBe(0);
+      // Später eingegangen als erwartet, wieder neben einer Zahlung
+      expect(offeneZahllast({ ...oktober, gezahlt: 133_000, erstattet: 50_000, fruehere: [{ ...august, erstattet: 0 }, september] }).offen).toBe(0);
+    });
+
+    it("eine zurückgegebene Lastschrift hebt ihre Zahlung auf", () => {
+      expect(offeneZahllast({ ...oktober, gezahlt: 38_000, erstattet: 38_000 }).offen).toBe(38_000);
+      expect(offeneZahllast({ ...oktober, gezahlt: 133_000, erstattet: 95_000, fruehere: [september] }).offen).toBe(95_000);
     });
 
     it("nennt die früheren Zeiträume, von denen noch etwas offen ist", () => {
-      const august = { berechnet: 19_000, gezahlt: 0, name: "August" };
-      const juli = { berechnet: 0, gezahlt: 0, name: "Juli" };
+      const august = { berechnet: 19_000, ...ohneZahlung, name: "August" };
+      const juli = { berechnet: 0, ...ohneZahlung, name: "Juli" };
       const { fruehereOffen } = offeneZahllast({ ...oktober, fruehere: [juli, august, { ...september, gezahlt: 40_000, name: "September" }] });
       // Die 400 € decken den August ganz und den September zum Teil
       expect(fruehereOffen.map((z) => z.name)).toEqual(["September"]);
@@ -110,8 +120,14 @@ describe("offeneZahllast", () => {
 
   it("ein Zeitraum vor der ersten Voranmeldung aus Haben zählt nicht, offene Posten und ein Entwurf schon", () => {
     const vorher = { ...LEER, voranmeldungenAb: "2026-11", posten: [{ offen: 1_900 }], berechnet: 7_600 };
-    expect(offeneZahllast(vorher)).toMatchObject({ abgegeben: false, vorStart: true, offen: 1_900 });
-    expect(offeneZahllast({ ...vorher, status: "draft" })).toMatchObject({ abgegeben: false, vorStart: false, offen: 9_500 });
+    expect(offeneZahllast(vorher)).toEqual({ abgegeben: false, vorStart: true, offen: 1_900, zeitraumOffen: 0, fruehereOffen: [] });
+    expect(offeneZahllast({ ...vorher, status: "draft" })).toEqual({
+      abgegeben: false,
+      vorStart: false,
+      offen: 9_500,
+      zeitraumOffen: 7_600,
+      fruehereOffen: [],
+    });
     // Ein Quartal zählt mit seinem letzten Monat
     expect(offeneZahllast({ ...vorher, zeitraum: { year: 2026, month: 43 }, voranmeldungenAb: "2026-09" }).vorStart).toBe(false);
   });
