@@ -2,11 +2,13 @@ import { type FintsTestbank, type FintsTestbankUmsatz, startFintsTestbank } from
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 
 const PRODUKT = "HABENTESTPRODUKT01";
 const ACTOR = "test-user";
 const IBAN_A = "DE02120300000000202051";
 const IBAN_B = "DE12500105170648489890";
+const IBAN_NEU = "DE75512108001245126199";
 const ALT = "12345";
 const NEU = "67890";
 
@@ -72,6 +74,7 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
       konten: [
         { iban: IBAN_A, nummer: "0000202051", name: "Girokonto" },
         { iban: IBAN_B, nummer: "0648489890", name: "Tagesgeld" },
+        { iban: IBAN_NEU, nummer: "1245126199", name: "Projektkonto" },
       ],
       umsaetze,
     });
@@ -156,6 +159,26 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
   it("verliert das Ergebnis nicht, wenn ein anderer Abruf desselben Zugangs beim Abschluss gerade schreibt", async () => {
     await abschlussNebenAenderung(ALT);
     expect(await zugang()).toMatchObject({ pin: ALT, status: "fehler", fehler: expect.any(String) });
+  });
+
+  it("verklemmt sich nicht mit einem neuen Zugang, der ein Konto neu anlegt", async () => {
+    const freigeben = await wartenderAbruf();
+    bank.zustand.pins = [NEU];
+    // Beide warten auf das Änderungsprotokoll oder aufeinander: Wer die Verbindung erst nach dem neuen Konto sperrt, verklemmt sich
+    const protokoll = (halter: postgres.TransactionSql) => halter`select pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
+    expect(await sperrtest(sql).gleichzeitig(protokoll, () => verbinden(NEU, [IBAN_A, IBAN_NEU]), freigeben)).toEqual([]);
+    expect(await zugang()).toMatchObject({ pin: NEU, status: "aktiv", fehler: null });
+  });
+
+  it("nimmt ein Konto nicht wieder auf, das inzwischen eine andere Verbindung abruft", async () => {
+    const freigeben = await wartenderAbruf();
+    const { withActor } = await import("../../db/actor.ts");
+    const { kontenUebernehmen } = await import("./konto-uebernahme.ts");
+    const [konto] = await sql`select id from bank_accounts where iban = ${IBAN_B}`;
+    await withActor(ACTOR, (tx) => kontenUebernehmen(tx, new Set([konto!.id])));
+
+    expect(await freigeben()).toMatchObject({ art: "fertig", ok: true });
+    expect((await zugang()).konten).toEqual([[IBAN_A, "2026-10-22"]]);
   });
 
   it("legt eine getrennte Verbindung nicht wieder an", async () => {

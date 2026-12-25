@@ -193,7 +193,8 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
   const bankName = (info.bpd?.bankName || `Bank ${v.zugang.blz}`).slice(0, 100);
   const neu: string[] = [];
   const { id, accounts, beenden, abgewaehlt } = await withActor(v.actor, async (tx) => {
-    const alle = await tx.select().from(schema.fintsConnections);
+    // Gesperrt vor dem ersten Schreiben: Ein neues Konto nimmt die Hash-Kette, auf die sonst ein endender Abruf mit der Zeile wartet
+    const alle = await tx.select().from(schema.fintsConnections).orderBy(schema.fintsConnections.id).for("update");
     const accounts: BankConnectionAccount[] = [];
     for (const konto of gewaehlt) {
       const iban = ibanVon(konto);

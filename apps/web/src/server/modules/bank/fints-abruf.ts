@@ -1,5 +1,5 @@
 import { type FintsClient, type FintsKonto, fintsClient, fintsStatement, fintsUmsaetze } from "@haben/import";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { abrufLaeuft, einzelnerAbruf } from "./abruf-sperre.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
@@ -52,28 +52,10 @@ export interface Abruf {
   bezug: AbrufBezug[];
 }
 
-/**
- * Der gespeicherte Zugang, wenn er noch der vom Beginn des Abrufs ist, sonst null. Die Kundensystem-ID zeigt „Zugang ändern“
- * auch bei gleicher PIN. Ist die Verbindung getrennt, gibt es keine Zeile mehr.
- */
-async function zugangVomBeginn(a: Abruf): Promise<Buffer | null> {
-  const { ciphertext, id } = schema.fintsConnections;
-  const [row] = await db.select({ ciphertext }).from(schema.fintsConnections).where(eq(id, a.id));
-  if (!row) return null;
-  const { pin, bankdaten } = fintsGeheimnisLesen(row.ciphertext);
-  return pin === a.pin && bankdaten.systemId === a.kundensystem ? row.ciphertext : null;
-}
-
-/** Schreibt nur, solange der Zugang der vom Beginn ist */
-async function zeileSchreiben(a: Abruf, werte: Partial<typeof schema.fintsConnections.$inferInsert>): Promise<void> {
-  const zugang = await zugangVomBeginn(a);
-  if (!zugang) return;
-  const { ciphertext, id } = schema.fintsConnections;
-  // ciphertext: „Zugang ändern“ kann zwischen Lesen und Schreiben fertig werden. FOR UPDATE beim Lesen verklemmte sich mit ihm
-  const unveraendert = and(eq(id, a.id), eq(ciphertext, zugang));
-  const geschrieben = await withActor(a.actor, (tx) => tx.update(schema.fintsConnections).set(werte).where(unveraendert).returning({ id }));
-  // Keine Zeile getroffen: Auch ein anderer Abruf desselben Zugangs verschlüsselt ihn neu, dann gilt das Ergebnis trotzdem
-  if (geschrieben.length === 0) await zeileSchreiben(a, werte);
+/** Ob der gespeicherte Zugang noch der vom Beginn des Abrufs ist. Die Kundensystem-ID zeigt „Zugang ändern“ auch bei gleicher PIN */
+function zugangVomBeginn(a: Abruf, ciphertext: Buffer): boolean {
+  const { pin, bankdaten } = fintsGeheimnisLesen(ciphertext);
+  return pin === a.pin && bankdaten.systemId === a.kundensystem;
 }
 
 /**
@@ -81,15 +63,25 @@ async function zeileSchreiben(a: Abruf, werte: Partial<typeof schema.fintsConnec
  * fints-geheim.ts) und das Ergebnis fest.
  * status null: bleibt, wie er ist (Netzfehler); „Zuletzt abgerufen“ zählt nur ein gelungener Abruf.
  * Hat jemand den Zugang während des Abrufs geändert, schreibt er nichts in die Zeile (#4045): Sonst stünde wieder die alte PIN
- * darin, und nach wenigen Versuchen mit ihr sperrt die Bank den Zugang.
+ * darin, und nach wenigen Versuchen mit ihr sperrt die Bank den Zugang. Ein Konto, das inzwischen eine andere Verbindung
+ * abruft, kommt nicht zurück (wie abrufstandSchreiben bei Enable Banking).
  */
 async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "tan" | "fehler" | null): Promise<FintsSchritt> {
-  await zeileSchreiben(a, {
-    accounts: a.accounts,
-    ciphertext: fintsGeheimnisVerschluesseln({ pin: a.pin, bankdaten: a.client.config.bankingInformation }),
-    lastError: fehler,
-    ...(fehler === null ? { lastSyncAt: new Date() } : {}),
-    ...(status ? { status } : {}),
+  await withActor(a.actor, async (tx) => {
+    const { ciphertext, accounts, id } = schema.fintsConnections;
+    const [jetzt] = await tx.select({ ciphertext, accounts }).from(schema.fintsConnections).where(eq(id, a.id)).for("update");
+    if (!jetzt || !zugangVomBeginn(a, jetzt.ciphertext)) return;
+    const stand = new Map(a.accounts.map((k) => [k.bankAccountId, k]));
+    await tx
+      .update(schema.fintsConnections)
+      .set({
+        accounts: jetzt.accounts.map((k) => stand.get(k.bankAccountId) ?? k),
+        ciphertext: fintsGeheimnisVerschluesseln({ pin: a.pin, bankdaten: a.client.config.bankingInformation }),
+        lastError: fehler,
+        ...(fehler === null ? { lastSyncAt: new Date() } : {}),
+        ...(status ? { status } : {}),
+      })
+      .where(eq(id, a.id));
   });
   const neu = a.neu ?? 0;
   a.protokolliert = true;
