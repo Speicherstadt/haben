@@ -63,6 +63,10 @@ describe("Status eines Kunden", () => {
 
   it("wer nie regelmäßig Rechnungen bekam, schläft nicht ein", () => {
     expect(status(["2024-03-01", "2025-03-01"])).toBe("aktiv");
+    expect(status(["2024-06-01", "2024-12-01", "2025-06-01"])).toBe("aktiv");
+    // Früher monatlich, zuletzt einmal im November 2025: In den zwölf Monaten bis dahin liegen nur zwei Monate mit Rechnungen
+    const monatlich2024 = Array.from({ length: 12 }, (_, i) => `2024-${String(i + 1).padStart(2, "0")}-20`);
+    expect(status([...monatlich2024, "2025-11-20"])).toBe("aktiv");
   });
 
   it("ohne Rechnung bis zum Stichtag, etwa nur mit einem Storno: aktiv ohne Datum", () => {
