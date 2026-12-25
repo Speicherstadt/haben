@@ -5,7 +5,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
 import {
   ausgleichsBuchungenJe,
-  korrekturUndAusbuchungJe,
+  korrigierteRechnungen,
   rechnungskorrekturen,
   stornosNachAusbuchung,
   verrechneteRechnungen,
@@ -191,7 +191,7 @@ export async function euerAusJournal(
   const verrechnungenVon = await verrechnungenJeRechnung(q, rechnungIds, mitKostenstellen);
   const belegHistorie = await belegZahlungsHistorie(q, belegIds);
   const nebenbuchVon = await belegNebenbuecher(q, belegIds, belegHistorie);
-  const korrekturVon = await korrekturUndAusbuchungJe(q, ausgleicheVon);
+  const korrekturVon = await korrigierteRechnungen(q, ausgleicheVon, verrechnungenVon);
   const lauf: EuerLauf = {
     year,
     q,
