@@ -1,7 +1,8 @@
 import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { Entwurf, Freigabe, LaufDaten, zusammen } from "../lib/freigabe.ts";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { ZAHLUNGSART } from "./invoice-editor-abschnitte.ts";
 import type { Fortschritt } from "./use-freigabe.ts";
 
@@ -22,7 +23,7 @@ function RechnungLink({ id, kunde, zeile }: { id: string; kunde: string; zeile: 
 }
 
 /** Balken mit Zahl und „Anhalten“; bekommt den Fokus, weil die Auswahl solange weicht. Angesagt wird nur, was läuft, nicht jeder Schritt */
-export function FreigabeFortschritt({ stand: { text, fertig, gesamt }, onAnhalten }: { stand: Fortschritt; onAnhalten: () => void }) {
+export function FreigabeFortschritt({ stand: { text, fertig, gesamt, haeltAn }, onAnhalten }: { stand: Fortschritt; onAnhalten: () => void }) {
   const karte = useRef<HTMLElement>(null);
   useEffect(() => karte.current?.focus(), []);
   return (
@@ -33,8 +34,9 @@ export function FreigabeFortschritt({ stand: { text, fertig, gesamt }, onAnhalte
           {fertig} von {gesamt}
         </span>
         <span style={{ flex: 1 }} />
+        {/* Bleibt frei: Gesperrt verlöre er den Fokus */}
         <button type="button" className="btn" onClick={onAnhalten}>
-          Anhalten
+          {haeltAn ? "Hält an …" : "Anhalten"}
         </button>
       </div>
       <progress value={fertig} max={gesamt} aria-label={text} />
@@ -48,7 +50,7 @@ export function FreigabeFortschritt({ stand: { text, fertig, gesamt }, onAnhalte
 /** Rechnungen mit einem Grund daneben: ausgeschlossene Entwürfe, gescheiterte Freigaben, fehlende E-Mails */
 export function FreigabeGruende({ zeilen }: { zeilen: readonly { id: string; kunde: string; zeile: string; grund: string }[] }) {
   return (
-    <div className="table">
+    <div className="table freigabe-tabelle">
       <div className="table-row head freigabe-grund">
         <div>Rechnung</div>
         <div>Grund</div>
@@ -76,9 +78,18 @@ export function FreigabeTabelle({
   onUmschalten: (id: string) => void;
 }) {
   return (
-    <div className="table">
+    <div className="table freigabe-tabelle">
       <div className="table-row head freigabe-zeile">
-        <input type="checkbox" aria-label="Alle auswählen" checked={gewaehlt.size === entwuerfe.length} onChange={onAlle} />
+        <input
+          type="checkbox"
+          className="row-check"
+          aria-label="Alle auswählen"
+          checked={gewaehlt.size === entwuerfe.length}
+          ref={(el) => {
+            if (el) el.indeterminate = gewaehlt.size > 0 && gewaehlt.size < entwuerfe.length;
+          }}
+          onChange={onAlle}
+        />
         <div>Kunde</div>
         <div>Zahlungsart</div>
         <div className="num">Netto</div>
@@ -87,7 +98,13 @@ export function FreigabeTabelle({
       </div>
       {entwuerfe.map((e) => (
         <div key={e.id} className="table-row freigabe-zeile">
-          <input type="checkbox" aria-label={`${e.kunde}, ${e.kennung} auswählen`} checked={gewaehlt.has(e.id)} onChange={() => onUmschalten(e.id)} />
+          <input
+            type="checkbox"
+            className="row-check"
+            aria-label={`${e.kunde}, ${e.kennung} auswählen`}
+            checked={gewaehlt.has(e.id)}
+            onChange={() => onUmschalten(e.id)}
+          />
           <RechnungLink id={e.id} kunde={e.kunde} zeile={e.kennung} />
           <div className="small">{ZAHLUNGSART[e.zahlungsart]}</div>
           <div className="num">{formatEuro(e.net)}</div>
@@ -122,7 +139,51 @@ export function FreigabeSumme({ summe }: { summe: ReturnType<typeof zusammen> })
 
 /** Zeilen für das Ergebnis: Entwürfe, die offen geblieben sind; gescheiterte E-Mails stehen in der Karte darunter */
 export const offeneZeilen = (ergebnis: readonly (Freigabe & { kunde: string; kennung: string })[]) =>
-  ergebnis.flatMap((e) => (e.fehler ? [{ id: e.id, kunde: e.kunde, zeile: e.kennung, grund: e.fehler }] : []));
+  ergebnis.flatMap((e) => (e.fehler ? [{ id: e.id, kunde: e.kunde, zeile: e.nummer ?? e.kennung, grund: e.fehler }] : []));
 
-export const mailZeilen = (ohneMail: LaufDaten["ohneMail"]) =>
-  ohneMail.map((r) => ({ id: r.id, kunde: r.kunde, zeile: r.nummer, grund: r.fehler ? `Gescheitert: ${r.fehler}` : "Noch nicht gesendet." }));
+/** Festgeschriebene Rechnungen ohne E-Mail, gesammelt nachzusenden; die Rückfrage nennt die Folge, `children` den Anlass */
+export function FreigabeNachsenden({
+  titel,
+  rechnungen,
+  mailBereit,
+  busy,
+  onSenden,
+  children,
+}: {
+  titel: string;
+  rechnungen: LaufDaten["ohneMail"];
+  mailBereit: boolean;
+  busy: boolean;
+  onSenden: (ids: string[]) => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [frage, setFrage] = useState(false);
+  if (rechnungen.length === 0) return null;
+  const mails = rechnungen.length === 1 ? "Eine E-Mail" : `${rechnungen.length} E-Mails`;
+  return (
+    <section className="card" aria-labelledby={id}>
+      <h2 id={id}>
+        {titel} ({rechnungen.length})
+      </h2>
+      <FreigabeGruende zeilen={rechnungen.map((r) => ({ id: r.id, kunde: r.kunde, zeile: r.nummer, grund: r.fehler ?? "Kein Versuch." }))} />
+      {mailBereit && (
+        <div className="actions">
+          <button type="button" className="btn" disabled={busy} onClick={() => setFrage(true)}>
+            {mails} senden
+          </button>
+        </div>
+      )}
+      <ConfirmDialog
+        open={frage}
+        title={`${mails} senden?`}
+        confirmLabel="Senden"
+        onConfirm={() => onSenden(rechnungen.map((r) => r.id))}
+        onClose={() => setFrage(false)}
+      >
+        {children}
+        <p>Jede Rechnung geht mit der Vorlage an die E-Mail-Adresse ihres Kunden.</p>
+      </ConfirmDialog>
+    </section>
+  );
+}

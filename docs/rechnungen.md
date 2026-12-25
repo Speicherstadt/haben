@@ -429,7 +429,7 @@ Eigene Werkzeuge, etwa für Bestellungen aus Etsy oder eBay, legen über die [RE
 
 ### Mehrere Entwürfe gemeinsam freigeben
 
-Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, schreibst du sie als Inhaber gemeinsam fest. Ab zwei wartenden Entwürfen steht der Weg dorthin über der Rechnungsliste: **Gemeinsam prüfen und festschreiben**.
+Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, schreibst du sie als Inhaber gemeinsam fest. Ab zwei wartenden Entwürfen steht der Weg dorthin über der Rechnungsliste: **Gemeinsam prüfen und festschreiben**. Sonst findest du dort den Link **Entwürfe und E-Mails gemeinsam freigeben**, solange es Rechnungen aus der REST-API gibt.
 
 1. Wähle unter **Quelle und Rechnungsdatum** den Lauf. Dazu gehören alle Rechnungsentwürfe mit derselben Quelle und demselben Rechnungsdatum.
 2. Mit **Entwürfe prüfen** geht Haben jeden Entwurf durch wie vor dem [einzelnen Festschreiben](#was-vor-dem-festschreiben-geprüft-wird). Geändert wird dabei nichts.
@@ -440,11 +440,11 @@ Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, sc
 Was du dabei wissen solltest:
 
 - **Wie einzeln:** Jede Rechnung bekommt ihre Nummer, PDF, E-Rechnung und Buchung wie beim Festschreiben von Hand.
-- **Nur einzeln:** Abschlags- und Schlussrechnungen, Rechnungen mit Reverse Charge und innergemeinschaftliche Lieferungen (Haben bestätigt dabei die USt-IdNr.), „Regulär“ zu 0 % und Rechnungen, mit denen die Kleinunternehmergrenze überschritten sein könnte. Mit Versand per E-Mail auch Kunden ohne E-Mail-Adresse.
-- **Geänderte Entwürfe:** Festgeschrieben wird nur der geprüfte Stand. Ändert jemand einen Entwurf nach der Prüfung, bleibt er Entwurf.
-- **Fehler unterwegs:** Scheitert eine Rechnung, gehen die übrigen weiter. Sie steht danach mit dem Grund unter **Offen geblieben**.
+- **Nur einzeln:** Abschlags- und Schlussrechnungen, Rechnungen mit Reverse Charge und innergemeinschaftliche Lieferungen (Haben fragt dabei beim Bundeszentralamt für Steuern nach der USt-IdNr.), „Regulär“ zu 0 % und Rechnungen, mit denen die Kleinunternehmergrenze überschritten sein könnte. Mit Versand per E-Mail auch Kunden ohne E-Mail-Adresse und Rechnungen mit zusätzlichen Anhängen, die nicht in der E-Rechnung stecken: Der gemeinsame Versand nimmt sie nicht mit.
+- **Geänderte Entwürfe:** Festgeschrieben wird nur der geprüfte Stand. Ändert jemand einen Entwurf nach der Prüfung, bleibt er Entwurf. Anschrift und E-Mail-Adresse kommen wie beim einzelnen Festschreiben aus dem Kontakt, so wie er dann ist.
+- **Fehler unterwegs:** Scheitert eine Rechnung, gehen die übrigen weiter. Sie steht danach mit dem Grund unter **Nicht freigegeben**.
 - **Anhalten:** wirkt nach den laufenden Rechnungen, ebenso das Verlassen der Seite. Was festgeschrieben ist, bleibt es; den Rest prüfst du später noch einmal.
-- **E-Mails:** Unter **Noch nicht per E-Mail gesendet** stehen die festgeschriebenen Rechnungen des Laufs ohne erfolgreiche Mail. Von dort sendest du sie gesammelt nach. Jede Rechnung geht auf diesem Weg höchstens einmal erfolgreich hinaus, stornierte gar nicht.
+- **E-Mails:** Unter **E-Mail gescheitert** und **Nicht per E-Mail gesendet** stehen die festgeschriebenen Rechnungen des Laufs ohne erfolgreiche Mail. Von dort sendest du sie nach einer Rückfrage gesammelt nach. Jede Rechnung geht auf diesem Weg höchstens einmal erfolgreich hinaus, stornierte gar nicht.
 
 ## Rechnungen aus einem Fremdsystem
 
@@ -577,5 +577,5 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 - Keine Vertrags- und Projektnummer; keine Vorgabe der Bestellnummer am Kontakt; wiederkehrende Rechnungen ohne Bestellnummer, Lieferanschrift, Rabatte und Anhänge.
 - Das Rechnungsdatum ersetzt keinen Leistungsnachweis, auch wenn bar bei der Leistung bezahlt und die Rechnung später ausgestellt wurde: Trag den Leistungstag vor dem Festschreiben ein (siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen)).
 - Rechnungen gehen per E-Mail über deinen SMTP-Zugang oder über [Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365), nicht über Peppol oder die Portale öffentlicher Auftraggeber (ZRE, OZG-RE). Über Microsoft 365 gehen Anhänge nur bis 2,5 MB zusammen.
-- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an. Versendet die [REST-API](api.md#festschreiben-und-versenden) eine Rechnung beim Festschreiben, gehen die Anhänge nicht mit; Mahnungen gehen ohne die Anhänge der Rechnung.
+- Zusätzliche Anhänge nur als PDF, bis 20 MB je Datei und zehn je Rechnung. Viele Mailserver nehmen Mails ab etwa 25 MB nicht mehr an. Versendet die [REST-API](api.md#festschreiben-und-versenden) eine Rechnung beim Festschreiben, gehen die Anhänge nicht mit; bei der [gemeinsamen Freigabe](#mehrere-entwürfe-gemeinsam-freigeben) mit Versand bleiben solche Entwürfe liegen; Mahnungen gehen ohne die Anhänge der Rechnung.
 - Vom Fremdsystem zu einer übernommenen Rechnung nur Stornos und Korrekturen mit E-Rechnung, die mindern; nach einer Korrektur kein Storno aus dem Fremdsystem. Zu einer Rechnung vor dem Start nur Minderungen mit E-Rechnung; war sie im alten Programm nur teilweise bezahlt, kennt Haben die Überzahlung nicht: Kläre die Minderung mit der Steuerberatung.

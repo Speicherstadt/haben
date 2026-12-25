@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
+import { listInvoiceAttachments } from "./attachments.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { withDraftVersion } from "./draft-version.ts";
 import { finalizeChecked, mailProblem, sendOnce, type Versand } from "./external-finalize.ts";
@@ -22,14 +23,17 @@ import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
  *
  * Prüfen schreibt nichts und liefert zu jedem Entwurf den Stand (draft-version.ts). Freigegeben wird genau dieser Stand:
  * Hat jemand den Entwurf danach geändert, bleibt er Entwurf. Jeder Entwurf hat seine eigene Transaktion; scheitert einer,
- * gehen die übrigen weiter. Wer dieselben Entwürfe noch einmal schickt, etwa nach einer abgerissenen Verbindung, bekommt
- * die schon festgeschriebenen mit ihrer Nummer zurück, ohne zweite Nummer und ohne zweite Mail.
+ * gehen die übrigen weiter. Was inzwischen festgeschrieben ist, sei es im Editor oder vor einer abgerissenen Verbindung,
+ * bekommt keine zweite Nummer und keine Mail von selbst: Ob es der geprüfte Stand war, ist nicht mehr zu sehen.
  */
 
 export type Lauf = { quelle: string; datum: string };
 
 const NICHT_IM_LAUF = "Gehört nicht mehr zu diesem Lauf.";
 const GEAENDERT = "Der Entwurf wurde seit der Prüfung geändert. Prüfe den Lauf noch einmal.";
+
+const SCHON_FEST = "Ist inzwischen schon festgeschrieben. Eine fehlende E-Mail sendest du unten nach.";
+const MIT_ANHAENGEN = "Hat zusätzliche Anhänge. Sie gehen nur mit, wenn du die Rechnung einzeln sendest.";
 
 const { invoices, contacts, mailLog } = schema;
 
@@ -130,6 +134,13 @@ async function hinweise(tx: Tx, invoice: Invoice, umsatzStand: UmsatzStand): Pro
   }
 }
 
+/** Was gegen den Versand mit der Vorlage spricht: Er nimmt nur Anhänge mit, die in der E-Rechnung stecken (sendInvoiceMailWithTemplate) */
+async function versandProblem(invoice: Invoice): Promise<string | null> {
+  const problem = await mailProblem(invoice);
+  if (problem || invoice.attachmentsInEInvoice) return problem;
+  return (await listInvoiceAttachments(invoice.id)).length > 0 ? MIT_ANHAENGEN : null;
+}
+
 /** Ein geprüfter Entwurf: `grund` steht dem Festschreiben entgegen, `mailGrund` nur dem Versand */
 export type Pruefung = { id: string; version: string; grund: string | null; mailGrund: string | null };
 
@@ -144,60 +155,70 @@ async function pruefeEntwurf(id: string, lauf: Lauf, umsatzStand: UmsatzStand): 
       { accessMode: "read only" },
     ),
   );
-  return { id, version: version ?? "", grund: result.grund, mailGrund: result.invoice && (await mailProblem(result.invoice)) };
+  return { id, version: version ?? "", grund: result.grund, mailGrund: result.invoice && (await versandProblem(result.invoice)) };
 }
 
 /** Prüft Entwürfe eines Laufs, ohne etwas zu schreiben. Der vereinnahmte Umsatz wird je Aufruf nur einmal gerechnet. */
 export async function pruefeFreigabe(ids: readonly string[], lauf: Lauf, umsatzStand: UmsatzStand): Promise<Pruefung[]> {
-  const stand: { wert?: ReturnType<UmsatzStand> } = {};
-  const einmal: UmsatzStand = (...args) => (stand.wert ??= umsatzStand(...args));
+  const jeTag = new Map<string, ReturnType<UmsatzStand>>();
+  const einmal: UmsatzStand = (heute, ...rest) => {
+    const stand = jeTag.get(heute) ?? umsatzStand(heute, ...rest);
+    jeTag.set(heute, stand);
+    return stand;
+  };
   const ergebnis: Pruefung[] = [];
   for (const id of ids) ergebnis.push(await pruefeEntwurf(id, lauf, einmal));
   return ergebnis;
 }
 
-/** `nummer` steht, sobald die Rechnung festgeschrieben ist; `versand` nur, wenn sie per E-Mail gehen sollte */
+/** `fehler` steht, wenn dieser Lauf die Rechnung nicht festgeschrieben hat; `versand` nur, wenn sie per E-Mail gehen sollte */
 export type Freigabe = { id: string; nummer: string | null; fehler: string | null; versand: Versand | null };
 
-const abgelehnt = (id: string, fehler: string): Freigabe => ({ id, nummer: null, fehler, versand: null });
+const abgelehnt = (id: string, fehler: string, nummer: string | null = null): Freigabe => ({ id, nummer, fehler, versand: null });
+
+/** Ein Fehler bei einer Rechnung hält die übrigen nicht auf; was am Fehler nicht für Menschen ist, geht nur ins Protokoll */
+async function einzeln(id: string, wobei: string, arbeit: () => Promise<Freigabe>): Promise<Freigabe> {
+  try {
+    return await arbeit();
+  } catch (error) {
+    return abgelehnt(id, userMessage(error) ?? reportInternalError(wobei, error));
+  }
+}
 
 type FreigabeOptionen = Lauf & { senden: boolean; umsatzStand: UmsatzStand };
 
-/** Schreibt einen Entwurf fest, wenn nichts dagegen spricht, sonst der Grund; ein schon festgeschriebener bleibt, wie er ist */
-async function schreibeFest(actor: string, invoice: Invoice, version: string, { senden, umsatzStand }: FreigabeOptionen): Promise<string | null> {
-  if (invoice.status !== "draft") return null;
-  const grund = nurEinzeln(invoice) ?? (senden ? await mailProblem(invoice) : null);
-  if (grund) return grund;
-  return (await finalizeChecked(actor, invoice.id, umsatzStand, version)) === "geaendert" ? GEAENDERT : null;
-}
-
 async function gibFrei(actor: string, { id, version }: { id: string; version: string }, optionen: FreigabeOptionen): Promise<Freigabe> {
+  const { senden, umsatzStand } = optionen;
   const invoice = (await getInvoice(id))?.invoice;
   if (!invoice || !gehoertDazu(invoice, optionen)) return abgelehnt(id, NICHT_IM_LAUF);
-  try {
-    const grund = await schreibeFest(actor, invoice, version, optionen);
-    if (grund) return abgelehnt(id, grund);
-  } catch (error) {
-    return abgelehnt(id, userMessage(error) ?? reportInternalError("Festschreiben bei der gemeinsamen Freigabe", error));
-  }
-  const nummer = (await getInvoice(id))?.invoice.number ?? null;
-  return { id, nummer, fehler: null, versand: optionen.senden ? await sendOnce(actor, id) : null };
+  if (invoice.status !== "draft") return abgelehnt(id, SCHON_FEST, invoice.number);
+  const grund = nurEinzeln(invoice) ?? (senden ? await versandProblem(invoice) : null);
+  if (grund) return abgelehnt(id, grund);
+  const fertig = await finalizeChecked(actor, id, umsatzStand, version);
+  if (fertig === "geaendert") return abgelehnt(id, GEAENDERT);
+  if (fertig === "festgeschrieben") return abgelehnt(id, SCHON_FEST, (await getInvoice(id))?.invoice.number);
+  return { id, nummer: fertig.number, fehler: null, versand: senden ? await sendOnce(actor, id) : null };
 }
 
 /** Schreibt die geprüften Entwürfe nacheinander fest und versendet sie auf Wunsch gleich danach */
 export async function gibEntwuerfeFrei(actor: string, entwuerfe: readonly { id: string; version: string }[], optionen: FreigabeOptionen): Promise<Freigabe[]> {
   const ergebnis: Freigabe[] = [];
-  for (const entwurf of entwuerfe) ergebnis.push(await gibFrei(actor, entwurf, optionen));
+  for (const entwurf of entwuerfe) {
+    ergebnis.push(await einzeln(entwurf.id, "Festschreiben bei der gemeinsamen Freigabe", () => gibFrei(actor, entwurf, optionen)));
+  }
   return ergebnis;
+}
+
+async function sendeNach(actor: string, id: string, lauf: Lauf): Promise<Freigabe> {
+  const invoice = (await getInvoice(id))?.invoice;
+  if (!invoice || invoice.status === "draft" || !gehoertDazu(invoice, lauf)) return abgelehnt(id, NICHT_IM_LAUF);
+  const problem = await versandProblem(invoice);
+  return { id, nummer: invoice.number, fehler: null, versand: problem ? { status: "fehlgeschlagen", fehler: problem } : await sendOnce(actor, id) };
 }
 
 /** Holt den Versand festgeschriebener Rechnungen des Laufs nach; was schon gegangen oder storniert ist, bleibt liegen */
 export async function sendeFreigegebene(actor: string, ids: readonly string[], lauf: Lauf): Promise<Freigabe[]> {
   const ergebnis: Freigabe[] = [];
-  for (const id of ids) {
-    const invoice = (await getInvoice(id))?.invoice;
-    if (!invoice || invoice.status === "draft" || !gehoertDazu(invoice, lauf)) ergebnis.push(abgelehnt(id, NICHT_IM_LAUF));
-    else ergebnis.push({ id, nummer: invoice.number, fehler: null, versand: await sendOnce(actor, id) });
-  }
+  for (const id of ids) ergebnis.push(await einzeln(id, "Nachsenden bei der gemeinsamen Freigabe", () => sendeNach(actor, id, lauf)));
   return ergebnis;
 }

@@ -52,7 +52,7 @@ export function zusammen(entwuerfe: readonly Entwurf[]) {
 
 /** Was nach dem Festschreiben dasteht: „310 Rechnungen festgeschrieben. 308 per E-Mail gesendet, 2 E-Mails gescheitert.“ */
 export function ergebnisText(ergebnis: readonly Freigabe[]): string {
-  const fertig = ergebnis.filter((e) => e.nummer !== null).length;
+  const fertig = ergebnis.filter((e) => e.fehler === null).length;
   const offen = ergebnis.length - fertig;
   const gescheitert = ergebnis.filter((e) => e.versand?.status === "fehlgeschlagen").length;
   const gesendet = ergebnis.filter((e) => e.versand).length - gescheitert;
@@ -62,8 +62,38 @@ export function ergebnisText(ergebnis: readonly Freigabe[]): string {
   return [
     `${fertig === 0 ? "Keine Rechnung" : fertig === 1 ? "Eine Rechnung" : `${fertig} Rechnungen`} festgeschrieben.`,
     mails.length > 0 && `${mails.join(", ")}.`,
-    offen > 0 && (offen === 1 ? "1 Entwurf bleibt offen." : `${offen} Entwürfe bleiben offen.`),
+    offen > 0 && `${mehrzahl(offen, "Rechnung", "Rechnungen")} nicht freigegeben.`,
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** Reißt die Verbindung ab, kann der Server das letzte Paket trotzdem fertig haben: Die Zahl davor ist nur, was bestätigt ist */
+export const abschlussText = (text: string, { fehler, vollstaendig }: { fehler: string | null; vollstaendig: boolean }) =>
+  fehler
+    ? `Abgebrochen: ${fehler} Bestätigt ist bis dahin: ${text} Die zuletzt geschickten Rechnungen können trotzdem fertig sein, den Stand zeigen die Listen unten.`
+    : vollstaendig
+      ? text
+      : `${text} Angehalten.`;
+
+export const pruefText = ({ waehlbar, ausgeschlossen }: { waehlbar: readonly unknown[]; ausgeschlossen: readonly unknown[] }) =>
+  `${waehlbar.length === 0 ? "Kein Entwurf" : mehrzahl(waehlbar.length, "Entwurf", "Entwürfe")} bereit${ausgeschlossen.length > 0 ? `, ${ausgeschlossen.length} nicht dabei` : ""}.`;
+
+/**
+ * Trennt gescheiterte E-Mails von nie versuchten: Die zweiten gingen vielleicht mit Absicht nicht hinaus. `gruende` sind die
+ * Fehler dieses Durchgangs; nicht jeder steht im Mailprotokoll, etwa eine fehlende Adresse.
+ */
+export function ohneMailGruppen(ohneMail: LaufDaten["ohneMail"], gruende: ReadonlyMap<string, string>) {
+  const mitGrund = ohneMail.map((r) => ({ ...r, fehler: gruende.get(r.id) ?? r.fehler }));
+  return { gescheitert: mitGrund.filter((r) => r.fehler !== null), nieGesendet: mitGrund.filter((r) => r.fehler === null) };
+}
+
+/**
+ * Der Weg zur Freigabe über der Rechnungsliste: die Anzahl ab zwei wartenden Entwürfen, sonst ein Link, solange es Rechnungen
+ * aus der REST-API gibt, etwa für gescheiterte E-Mails. „fremdsystem“ (FREMDSYSTEM) sind fertig übernommene Rechnungen.
+ */
+export function freigabeWeg(rechnungen: readonly { kind: string; status: string; externalSource: string | null }[]): number | "link" | null {
+  const ausApi = rechnungen.filter((r) => r.kind === "rechnung" && r.externalSource !== null && r.externalSource !== "fremdsystem");
+  const entwuerfe = ausApi.filter((r) => r.status === "draft").length;
+  return entwuerfe >= 2 ? entwuerfe : ausApi.length > 0 ? "link" : null;
 }

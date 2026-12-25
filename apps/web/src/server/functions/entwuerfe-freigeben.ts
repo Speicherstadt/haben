@@ -6,6 +6,7 @@ import { deliverSoon } from "../modules/ablage/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import { loadMailSettings } from "../modules/mail/index.ts";
 import { freigabeLaeufe, freigabeLauf, gibEntwuerfeFrei, pruefeFreigabe, sendeFreigegebene } from "../modules/rechnungen/index.ts";
+import { letterIssues, loadCompany } from "../modules/stammdaten/index.ts";
 import { draftVersionSchema } from "./schemas.ts";
 
 /*
@@ -20,9 +21,10 @@ export const getFreigabe = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(laufSchema.partial())
   .handler(async ({ data: { quelle, datum } }) => {
-    const [laeufe, mail] = await Promise.all([freigabeLaeufe(), loadMailSettings()]);
+    const [laeufe, mail, company] = await Promise.all([freigabeLaeufe(), loadMailSettings(), loadCompany()]);
     const gewaehlt = quelle && datum ? { quelle, datum } : laeufe[0] && { quelle: laeufe[0].quelle, datum: laeufe[0].datum };
-    return { laeufe, lauf: gewaehlt ? { ...gewaehlt, ...(await freigabeLauf(gewaehlt)) } : null, mailBereit: mail !== null };
+    const lauf = gewaehlt ? { ...gewaehlt, ...(await freigabeLauf(gewaehlt)) } : null;
+    return { laeufe, lauf, mailBereit: mail !== null, letterIssues: letterIssues(company) };
   });
 
 /** Hinweise und Rückfragen je Entwurf; schreibt nichts */

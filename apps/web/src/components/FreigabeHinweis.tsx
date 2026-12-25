@@ -1,13 +1,21 @@
 import { Link } from "@tanstack/react-router";
+import { freigabeWeg } from "../lib/freigabe.ts";
 
-/** Über der Rechnungsliste (#2638): der Weg zur gemeinsamen Freigabe, sobald ein Fremdsystem mehrere Entwürfe angelegt hat */
-export function FreigabeHinweis({ rechnungen }: { rechnungen: readonly { kind: string; status: string; externalSource: string | null }[] }) {
-  const anzahl = rechnungen.filter((r) => r.kind === "rechnung" && r.status === "draft" && r.externalSource !== null).length;
-  if (anzahl < 2) return null;
+/** Über der Rechnungsliste (#2638): der Weg zur gemeinsamen Freigabe, als Hinweis erst, wenn mehrere Entwürfe warten */
+export function FreigabeHinweis({ rechnungen }: { rechnungen: Parameters<typeof freigabeWeg>[0] }) {
+  const weg = freigabeWeg(rechnungen);
+  if (weg === null) return null;
+  if (weg === "link") {
+    return (
+      <p className="small muted" style={{ margin: 0 }}>
+        Rechnungen aus einem Fremdsystem: <Link to="/rechnungen/freigeben">Entwürfe und E-Mails gemeinsam freigeben</Link>
+      </p>
+    );
+  }
   return (
     <div className="banner banner-info">
       <span>
-        {anzahl} Entwürfe aus einem Fremdsystem warten. <Link to="/rechnungen/freigeben">Gemeinsam prüfen und festschreiben</Link>
+        {weg} Entwürfe aus einem Fremdsystem warten. <Link to="/rechnungen/freigeben">Gemeinsam prüfen und festschreiben</Link>
       </span>
     </div>
   );
