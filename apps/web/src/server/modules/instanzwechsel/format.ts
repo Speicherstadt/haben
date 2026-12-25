@@ -92,4 +92,7 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (articleInputSchema in stammdaten/articles.ts).
 // 50: Vermerk zur E-Rechnung am Lieferanten (eInvoiceExemption, #4058). Eine ältere Datei hat keinen; ihre Kontakte kommen ohne
 // an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 50;
+// 51: Signatur unter Mails an Kunden mit dem Schalter für das Logo, je Markenprofil eine eigene (#4021). Eine ältere Datei hat
+// keine; die Einstellungen und Profile dieser Instanz behalten ihre (mailCommonSchema in mail/settings.ts, versandSchema in
+// stammdaten/uebernahme-gestaltung.ts).
+export const SETTINGS_EXPORT_VERSION = 51;

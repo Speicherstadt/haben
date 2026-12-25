@@ -126,6 +126,20 @@ describe.skipIf(!testDatabaseUrl)("Markenprofil mit dem Zugang der Instanz (Post
     expect(error).not.toContain("@");
   });
 
+  it("speichert und sendet die Signatur auch über den Zugang der Instanz, je Marke eine eigene (#4021)", async () => {
+    const speichern = (signature: string, marke: string) =>
+      mail.saveMailSignature(actor, { signature, signatureLogo: true, marken: [{ id: studio, signature: marke }] });
+    await speichern("Max Mustermann", "Dein Studio");
+    expect(await sql`select transport, signature, signature_logo from mail_settings`).toEqual([
+      { transport: "instance", signature: "Max Mustermann", signature_logo: true },
+    ]);
+    await invoiceMail.sendInvoiceMail(actor, rechnung, nachricht);
+    await speichern("Max Mustermann", "");
+    await invoiceMail.sendInvoiceMail(actor, rechnung, nachricht);
+    expect(sent.map((m) => m.text)).toEqual(["Text\n\n-- \nDein Studio", "Text\n\n-- \nMax Mustermann"]);
+    await speichern("", "");
+  });
+
   it("speichert Vorlagen der Marke zusammen mit denen der Firma", async () => {
     await mail.saveMailTemplates(actor, {
       templates: { "rechnung:de": { subject: "Unsere Rechnung", body: "Danke" } },

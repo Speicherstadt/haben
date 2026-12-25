@@ -44,6 +44,7 @@ export function buildSendMailBody(mail: OutgoingMail) {
   const attachments = (mail.attachments ?? []).map((a) => ({
     name: a.filename,
     contentType: a.contentType,
+    cid: a.cid,
     bytes: typeof a.content === "string" ? Buffer.from(a.content) : a.content,
   }));
   const problem = graphSizeProblem(attachments.reduce((sum, a) => sum + a.bytes.length, 0));
@@ -64,6 +65,7 @@ export function buildSendMailBody(mail: OutgoingMail) {
               name: a.name,
               contentType: a.contentType,
               contentBytes: a.bytes.toString("base64"),
+              ...(a.cid ? { contentId: a.cid, isInline: true } : {}),
             })),
           }
         : {}),

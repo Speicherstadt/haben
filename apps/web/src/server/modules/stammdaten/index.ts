@@ -159,7 +159,9 @@ export {
   markenAbsenderSpeichern,
   markenversand,
   markenversandFuerBeleg,
+  markenSignaturSetzen,
   markenVorlagenSetzen,
+  mailSignaturSchema,
   type MarkenAbsender,
   type MarkenVersand,
 } from "./markenprofil-versand.ts";

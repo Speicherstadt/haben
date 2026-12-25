@@ -39,6 +39,26 @@ describe("Body für sendMail", () => {
     expect(body.message.replyTo).toEqual([{ emailAddress: { address: "info@firma.example" } }]);
   });
 
+  it("schickt ein Bild mit Content-ID eingebettet, den Anhang daneben wie bisher (#4021)", () => {
+    const { attachments } = buildSendMailBody({
+      ...mail,
+      attachments: [
+        { filename: "rechnung.pdf", content: Buffer.from("PDF-Bytes"), contentType: "application/pdf" },
+        { filename: "logo.png", content: Buffer.from("PNG-Bytes"), contentType: "image/png", cid: "logo-1@haben" },
+      ],
+    }).message;
+    expect(attachments![0]).not.toHaveProperty("contentId");
+    expect(attachments![0]).not.toHaveProperty("isInline");
+    expect(attachments![1]).toEqual({
+      "@odata.type": "#microsoft.graph.fileAttachment",
+      name: "logo.png",
+      contentType: "image/png",
+      contentBytes: Buffer.from("PNG-Bytes").toString("base64"),
+      contentId: "logo-1@haben",
+      isInline: true,
+    });
+  });
+
   it("hängt Anhänge als Base64 an, Text und Puffer", () => {
     const body = buildSendMailBody({
       ...mail,
