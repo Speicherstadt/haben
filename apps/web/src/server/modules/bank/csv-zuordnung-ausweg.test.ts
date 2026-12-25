@@ -108,4 +108,68 @@ describe.skipIf(!testDatabaseUrl)("Nach einem Import mit falschem Vorzeichen (Po
     await expect(u.bank.updateAccount(actor, { id: neu.id, name: "Firmenkarte", iban: IBAN })).rejects.toThrow(/IBAN/);
     await expect(u.bank.createAccount(actor, { name: "Bank", iban: IBAN })).rejects.toThrow("mit dieser IBAN ist ausgeschlossen");
   });
+
+  it("ein Anfangsbestand sperrt das Sachkonto wie eine Buchung, aber nicht das Ausschließen; die neue Karte bekommt ihn wieder", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+    const anfangsbestand = { stichtag: "2026-09-30", betrag: -100 };
+    const alt = await karte({ cardClearingAccount: true });
+    await importieren(alt.id, FALSCH);
+    await u.bank.updateAccount(actor, { id: alt.id, name: "Firmenkarte", purpose: "kreditkarte", anfangsbestand });
+    await expect(u.bank.updateAccount(actor, { id: alt.id, name: "Firmenkarte", purpose: "kreditkarte", cardClearingAccount: false })).rejects.toThrow(
+      /keinen Anfangsbestand hat/,
+    );
+    await u.bank.excludeAccount(actor, alt.id);
+    const neu = await karte();
+    expect(await importieren(neu.id, RICHTIG)).toMatchObject({ added: 5 });
+    await u.bank.updateAccount(actor, { id: neu.id, name: "Firmenkarte", purpose: "kreditkarte", anfangsbestand });
+    const [bestand] = await u.sql`select amount from bank_opening_balances where bank_account_id = ${neu.id}`;
+    expect(Number(bestand!.amount)).toBe(-100);
+  });
+
+  it("Umsätze von Hand trägt man an derselben Stelle wieder ein: nach den früheren und vor den späteren Dateien", async () => {
+    const spaeter = datei(["10.11.2026;9,00;S;Papier"], "november.csv");
+    const vonHand = (konto: string) =>
+      u.bank.umsatzEintragen(actor, {
+        id: crypto.randomUUID(),
+        bankAccountId: konto,
+        bookingDate: "2026-11-05",
+        amount: 900,
+        counterpartyName: "Beispielbank",
+        purpose: "Ausgleich Kreditkarte",
+      });
+    const alt = await karte();
+    await importieren(alt.id, FALSCH);
+    await vonHand(alt.id);
+    await u.bank.excludeAccount(actor, alt.id);
+
+    const neu = await karte();
+    expect(await importieren(neu.id, RICHTIG)).toMatchObject({ added: 5 });
+    await vonHand(neu.id);
+    expect(await importieren(neu.id, RICHTIG, spaeter)).toMatchObject({ added: 1 });
+    await expect(vonHand(neu.id)).rejects.toThrow("sind Umsätze bis 10.11.2026 importiert");
+    expect(await betraege(neu.id)).toEqual([-900, -500, -500, -500, 500, 600, 900]);
+  });
+
+  it("auf einem Bankkonto bleiben falsche und richtige Umsätze offen nebeneinander; ohne Zuordnung ist nichts gebucht", async () => {
+    await importieren(u.kontoId, FALSCH);
+    await importieren(u.kontoId, RICHTIG);
+    expect(await betraege(u.kontoId)).toEqual([-500, -500, -500, 500, 500, 500, 500, 600]);
+    expect(await u.sql`select 1 from journal_entries`).toHaveLength(0);
+  });
+
+  it("ein anderer Buchungstag nach dem ersten Import bringt jeden Umsatz ein zweites Mal", async () => {
+    const k = await karte();
+    const d = {
+      bytes: new TextEncoder().encode("Einkauf;Buchung;Betrag;S/H\n30.12.2026;02.01.2027;5,00;S\n31.12.2026;02.01.2027;6,00;S\n"),
+      filename: "karte.csv",
+    };
+    const mapping = (bookingDate: number): BankCsvMapping => ({
+      header: ["Einkauf", "Buchung", "Betrag", "S/H"],
+      columns: { bookingDate, amount: 2, direction: 3 },
+      amountFormat: "de",
+    });
+    await importieren(k.id, mapping(1), d);
+    expect(await importieren(k.id, mapping(0), d)).toMatchObject({ added: 2, skipped: 0 });
+    expect(await betraege(k.id)).toEqual([-600, -600, -500, -500]);
+  });
 });

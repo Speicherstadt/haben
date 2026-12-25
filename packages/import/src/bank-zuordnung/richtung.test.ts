@@ -69,7 +69,7 @@ describe("Richtung in eigener Spalte (#521)", () => {
     ["+12,50", "H"],
   ])("ein Betrag mit Vorzeichen („%s“) neben „%s“ ist ein Fehler: Es kann ein Storno sein", (betrag, richtung) => {
     expect(zeile(betrag, richtung)).toMatchObject({
-      errors: [`Der Betrag „${betrag}“ hat schon ein Vorzeichen, daneben zählt die Richtung nicht. Gilt es in der ganzen Datei, lass die Richtung weg.`],
+      errors: [`Der Betrag „${betrag}“ hat ein Vorzeichen, obwohl eine Richtung zugeordnet ist (Doku: Richtung und Vorzeichen).`],
       transaction: null,
     });
   });
@@ -154,6 +154,16 @@ describe("Richtung in eigener Spalte (#521)", () => {
     const vorschlag = suggestBankMapping(file.records, 0);
     expect(vorschlag.columns.direction).toBe(2);
     expect(betraege(file, vorschlag)).toEqual([-100, 200]);
+  });
+
+  it("Einkäufe ohne Minus und Erstattungen mit Minus: ohne Richtung erst mit „Vorzeichen umkehren“ richtig", () => {
+    const file = read("Datum;Betrag;S/H\n01.10.2026;119,00;S\n02.10.2026;-40,00;H\n");
+    const vorschlag = suggestBankMapping(file.records, 0);
+    expect(vorschlag.columns.direction).toBe(2);
+    expect(lesen(file, vorschlag).rows.map((r) => r.errors.length)).toEqual([0, 1]);
+    const ohneRichtung = { ...vorschlag, columns: { ...vorschlag.columns, direction: null } };
+    expect(betraege(file, ohneRichtung)).toEqual([11900, -4000]);
+    expect(betraege(file, { ...ohneRichtung, invertSign: true })).toEqual([-11900, 4000]);
   });
 
   it("schlägt die Richtung auch vor, wenn nur ein Teil der Werte bekannt ist: Die anderen Zeilen sind Fehler, keine Eingänge", () => {
