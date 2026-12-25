@@ -1,10 +1,8 @@
 import {
   ACCOUNTS,
   euerAusZeilen,
-  euerZuordnung,
   isExternalSettlementPayment,
   istAusbuchung,
-  istDatevSteuerkonto,
   istUstAufrechnung,
   istUstVerrechnung,
   kontenAnteilig,
@@ -22,6 +20,7 @@ import { type Buchung, offenerPosten, ohneVorgetrageneUst, type Zeile, zwischenk
 import { belegTeilzahlung, nachbauHinweis, uebernommeneZeilen, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
 import { offenerSaldo as offen, rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
 import type { importAnteile } from "./euer-import.ts";
+import { jedesSteuerkontoZaehlt } from "./euer-import-steuer.ts";
 import { belegKostenwirkungen } from "./euer-beleg-kosten.ts";
 import type { BelegZahlungsEreignis } from "./euer-belegzahlungen.ts";
 
@@ -36,16 +35,6 @@ export interface Ziel {
   loanId?: string | null;
   kategorie?: string | null;
 }
-
-/**
- * Ob in einer importierten Buchung jedes Umsatz- und Vorsteuerkonto zählt, auch ohne Geldkonto: Die Steuer eines Verkaufs über
- * Geldtransit gehört zur Einnahme, und bei der Umbuchung von „nicht fällig“ (SKR03 1760, SKR04 3810) auf „Umsatzsteuer 19 %“ (1776,
- * 3806) heben sich beide Seiten auf, denn die Steuer steht schon mit der Zahlung in der EÜR (§ 11 Abs. 1 Satz 1 EStG, Anleitung zur
- * Anlage EÜR 2026, Zeile 17). Ausgenommen sind Umbuchungen zwischen Steuerkonten, von denen eines keine Zeile in der EÜR hat, etwa
- * aufzuteilende Vorsteuer (1566, 1416) auf Vorsteuer: Dort bringt erst die Umbuchung die Steuer in die EÜR.
- */
-const jedesSteuerkontoZaehlt = ({ kontenrahmen: kr, zeilen }: Buchung): boolean =>
-  !zeilen.every((z) => istDatevSteuerkonto(kr, z.account)) || zeilen.every((z) => euerZuordnung(kr, z.account, "importZahlung", false, z.taxCode) !== null);
 
 /**
  * Herkunft einer Buchung in der EÜR: Pauschale, Anlage (auch ein Beleg der Kategorie Anlage ohne offenen Posten, etwa privat
@@ -95,6 +84,8 @@ export interface EuerLauf {
   q: Db | Tx;
   kuMonate: boolean[];
   importiert: Awaited<ReturnType<typeof importAnteile>>;
+  /** Umbuchungen, mit denen Steuer aus dem Saldenvortrag erst zählt (umgebuchteVortragssteuer) */
+  vortragssteuer: ReadonlyMap<string, readonly Zeile[]>;
   zielVon: Map<string, Ziel>;
   anlageDarlehen: Set<string>;
   gebuchtVon: { invoice: Map<string, Buchung[]>; document: Map<string, Buchung[]> };
@@ -301,7 +292,7 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   // Der bestätigte Zahlungsbezug gilt auch über Geldtransit oder ein Privatkonto für beide Seiten der Steuerumbuchung.
   const herkunft = importAnteil ? "importZahlung" : herkunftVon(b, ziel, l.anlageDarlehen, l.anlagen);
   // Eigene Zeilen der Buchung (Kursdifferenz, Umbuchung der Umsatzsteuer, die sich aufhebt) nach ihren Konten
-  const eigene = zwischenkontoAlsVorsteuer(kr, ohneVorgetrageneUst(b));
+  const eigene = zwischenkontoAlsVorsteuer(kr, [...ohneVorgetrageneUst(b), ...(l.vortragssteuer.get(b.id) ?? [])]);
   const umkehr = b.sourceType === "allocation" && b.reversesId !== null;
   // Rücknahme in derselben EÜR-Zeile: Eine aufgehobene Zahlung ist keine echte Finanzamtserstattung und umgekehrt.
   // Amtliche Anleitung EÜR 2025, Zeilen 18 und 58: https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025
