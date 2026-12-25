@@ -1,7 +1,16 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { contactsLastUsed, editorArticles, listContacts, listMarkenprofile, listTextBlocks, listUnits, loadCompany } from "../modules/stammdaten/index.ts";
+import {
+  contactPersonOptions,
+  contactsLastUsed,
+  editorArticles,
+  listContacts,
+  listTextBlocks,
+  listUnits,
+  loadCompany,
+  markenprofileFuerEditor,
+} from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
   createRecurring,
@@ -9,6 +18,8 @@ import {
   getRecurring,
   listRecurring,
   recurringInputSchema,
+  recurringPreview,
+  recurringPreviewSchema,
   runDueRecurring,
   updateRecurring,
 } from "../modules/rechnungen/index.ts";
@@ -19,7 +30,7 @@ import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
 async function formContext() {
-  const [company, textBlocks, units, contacts, lastUsed, kostenstellen, articles, markenprofile] = await Promise.all([
+  const [company, textBlocks, units, contacts, lastUsed, kostenstellen, articles, markenprofile, contactPersons] = await Promise.all([
     loadCompany(),
     listTextBlocks(),
     listUnits(),
@@ -27,14 +38,17 @@ async function formContext() {
     contactsLastUsed("kunde"),
     kostenstellenZurWahl(),
     editorArticles(),
-    listMarkenprofile(),
+    markenprofileFuerEditor(),
+    contactPersonOptions(),
   ]);
   return {
     /** Katalog wie im Rechnungseditor, mit den Rabatten je Kunde (#3826) */
     articles,
     kostenstellen,
     /** Markenprofile (#245); die Auswahl erst ab dem zweiten */
-    markenprofile: markenprofile.map(({ id, name, isDefault, bankverbindungId }) => ({ id, name, isDefault, bankverbindungId })),
+    markenprofile: markenprofile.map(({ design: _design, logo: _logo, ...profil }) => profil),
+    /** Ansprechpartner aller Kunden (#3465); das Formular filtert nach dem gewählten */
+    contactPersons,
     textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
     /** Eigene Einheiten (#748), ohne archivierte */
     units: units.filter((unit) => !unit.archivedAt).map((unit) => unit.label),
@@ -51,6 +65,8 @@ async function formContext() {
       taxTreatment: c.taxTreatment,
       taxExemption: c.taxExemption,
       paymentTermDays: c.paymentTermDays,
+      /** Sein Markenprofil (#245) und damit die Kostenstelle, wenn die Vorlage keins wählt */
+      letterheadProfileId: c.letterheadProfileId,
       /** Sprache der erzeugten Rechnungen, für die Texte der Artikel */
       language: c.language,
       lastUsed: lastUsed.get(c.id) ?? null,
@@ -98,6 +114,12 @@ export const removeRecurring = createServerFn({ method: "POST" })
     await deleteRecurring(context.user.id, data);
     return { ok: true };
   });
+
+/** Blatt der nächsten Rechnung aus dem Stand des Formulars (#3829); gespeichert wird nichts */
+export const renderRecurringPreview = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(recurringPreviewSchema)
+  .handler(({ data }) => recurringPreview(data, today()));
 
 /** Fällige Termine sofort ausführen, statt auf den stündlichen Lauf zu warten */
 export const runRecurringNow = createServerFn({ method: "POST" })

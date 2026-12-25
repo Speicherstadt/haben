@@ -31,6 +31,7 @@ export {
   updateImportedArticle,
   updateArticle,
   type Article,
+  type ArticleInput,
 } from "./articles.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {
@@ -64,6 +65,7 @@ export {
   type Company,
   type CompanyInput,
 } from "./company.ts";
+export { loadFrequencies } from "./voranmeldungszeitraum.ts";
 export {
   kleinunternehmerForMonth,
   kleinunternehmerForYear,
@@ -74,7 +76,7 @@ export {
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
 export { kommunikationSchema } from "./kommunikation.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
-export { activeUnitLabels, articleOptions, editorArticles, editorContext } from "./editor-context.ts";
+export { activeUnitLabels, articleOptions, editorArticles, editorContext, kontaktFuerRolle } from "./editor-context.ts";
 export {
   bankverbindungAuswahl,
   bankverbindungNachIban,
@@ -135,6 +137,7 @@ export {
   MarkenprofilError,
   markenprofilFuerBeleg,
   markenprofileFuerEditor,
+  markenprofilKostenstellen,
   markenprofilLoeschen,
   markenprofilProblem,
   markenprofilSchema,
@@ -143,6 +146,15 @@ export {
   type MarkenprofilInput,
   type ProfilFuerBeleg,
 } from "./markenprofile.ts";
+export {
+  markenAbsenderSchema,
+  markenAbsenderSpeichern,
+  markenversand,
+  markenversandFuerBeleg,
+  markenVorlagenSetzen,
+  type MarkenAbsender,
+  type MarkenVersand,
+} from "./markenprofil-versand.ts";
 export {
   type CustomFont,
   fontsForRender,
@@ -197,7 +209,7 @@ export {
   withCustomLayout,
 } from "./layouts.ts";
 export { layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
-export { CustomerNumberError, customerNumbering, saveCustomerNumbering } from "./customer-numbers.ts";
+export { CustomerNumberError, customerNumbering, highestCustomerNumber, saveCustomerNumbering } from "./customer-numbers.ts";
 export {
   naechstePersonenkonten,
   personenkontoBelegtVon,
@@ -214,6 +226,7 @@ export {
   addMandateFile,
   createMandate,
   findMandate,
+  findMandates,
   lastCollections,
   listMandates,
   MandateError,
@@ -246,6 +259,7 @@ export {
   type UstIdBestaetigungsZustand,
 } from "./ustid-bestaetigung.ts";
 export { ustIdBestaetigungPdf } from "./ustid-bestaetigung-pdf.ts";
+export { contactNameOf, contactUsage, deleteContact, listDeletedContactIds, listDeletedSevdeskContacts } from "./contact-loeschen.ts";
 export {
   ansprechpartnerSnapshot,
   ContactPersonError,
@@ -258,7 +272,6 @@ export {
   insertContactPerson,
   listAllContactPersons,
   listContactPersons,
-  listDeletedContactPersonIds,
   setContactPersonActive,
   updateContactPerson,
   type ContactPerson,
@@ -270,8 +283,16 @@ export {
   setLieferanschriften,
   type Lieferanschrift,
 } from "./lieferanschriften.ts";
-export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
-export { belegtextSchema, belegtexteSchema, loadBelegtexte, resetBelegtext, saveBelegtext, type Belegtexte } from "./belegtexte.ts";
+export { ruecklageSatzSchema, saveTaxpayer, setRuecklageSatz, taxpayerSchema } from "./taxpayer.ts";
+export {
+  belegtextSchema,
+  belegtexteSchema,
+  loadBelegtexte,
+  mitMarkenBelegtexten,
+  resetBelegtext,
+  saveBelegtext,
+  type Belegtexte,
+} from "./belegtexte.ts";
 export {
   createTextBlock,
   deleteTextBlock,

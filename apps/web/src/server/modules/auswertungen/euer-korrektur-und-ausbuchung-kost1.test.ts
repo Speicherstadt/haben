@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
   /** Einnahmen der EÜR je KOST1 brutto, ohne Beträge von null */
   async function jeKost1(jahr = 2026) {
     const { gruppen } = await u.reports.kostenstellenBericht({ von: `${jahr}-01-01`, bis: `${jahr}-12-31`, seite: 1, modus: "euer" });
-    return Object.fromEntries(gruppen.filter((g) => g.ertrag !== 0).map((g) => [g.code ?? "ohne", g.ertrag]));
+    return Object.fromEntries(gruppen.filter((g) => g.ertrag !== 0).map((g) => [g.kost1 ?? "ohne", g.ertrag]));
   }
 
   const POSITIONEN: Record<string, Position[]> = {

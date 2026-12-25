@@ -1,3 +1,4 @@
+import { belegartWorte, type InvoiceDocumentType } from "./belegart.ts";
 import type { Cents } from "./money.ts";
 
 /*
@@ -68,12 +69,12 @@ export function invoiceEditProblem(i: Pick<InvoiceFacts, "status">): string | nu
 
 /** Was gegen Storno oder Korrektur einer Rechnung spricht; null = in Ordnung */
 export function cancellationProblem(
-  original: Pick<InvoiceFacts, "status" | "kind"> & { number: string | null },
+  original: Pick<InvoiceFacts, "status" | "kind"> & { number: string | null; documentType?: InvoiceDocumentType | null },
   facts: { cancelled: boolean; deductedIn: string | null },
   kinds: readonly InvoiceFacts["kind"][] = ["rechnung"],
 ): string | null {
   if (original.status !== "final" || !kinds.includes(original.kind)) return "Nur festgeschriebene Rechnungen können storniert oder korrigiert werden";
-  if (facts.cancelled) return `Die Rechnung ${original.number} ist bereits storniert`;
+  if (facts.cancelled) return `Die ${belegartWorte(original.documentType).wort} ${original.number} ist bereits storniert`;
   if (facts.deductedIn) return `Die Abschlagsrechnung ist in Schlussrechnung ${facts.deductedIn} abgezogen. Storniere zuerst die Schlussrechnung`;
   return null;
 }
@@ -174,9 +175,12 @@ export function quoteBaseNumber(number: string, revision: number | null): string
   return number.slice(0, number.length - revisionSuffix(revision).length);
 }
 
-/** Festgeschriebene, nicht stornierte Abschläge eines Angebots: Gibt es sie, rechnet nur noch die Schlussrechnung ab */
-export function finalAbschlaege<T extends { variant: string | null; status: string; cancelled: boolean }>(billing: T[]): T[] {
-  return billing.filter((b) => b.variant === "abschlag" && b.status === "final" && !b.cancelled);
+/**
+ * Festgeschriebene, nicht stornierte Abschläge eines Angebots: Gibt es sie, rechnet nur noch die Schlussrechnung ab. Einen
+ * durch Korrekturen ganz zurückgenommenen zieht sie nicht ab, er zählt deshalb nicht mit (#3861)
+ */
+export function finalAbschlaege<T extends { variant: string | null; status: string; cancelled: boolean; rest: number }>(billing: T[]): T[] {
+  return billing.filter((b) => b.variant === "abschlag" && b.status === "final" && !b.cancelled && b.rest !== 0);
 }
 
 // Voranmeldungen -----------------------------------------------------------------------------------------------

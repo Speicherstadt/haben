@@ -28,6 +28,7 @@ const PAGES = [
   "/rechnungen/mahnwesen",
   "/rechnungen/wiederkehrend",
   "/rechnungen/wiederkehrend/neu",
+  "/rechnungen/freigeben",
   "/angebote",
   "/angebote/neu",
   "/auftragsbestaetigungen",
@@ -51,6 +52,7 @@ const PAGES = [
   // Geführte Einrichtung eines Zahlungsdienstleisters (#1951), Schritt 1
   "/bank/verbinden/stripe",
   "/bank/verbindungen",
+  "/bank/auszuege",
   "/kasse",
   "/darlehen",
   "/umsatzsteuer",
@@ -64,6 +66,7 @@ const PAGES = [
   "/auswertungen",
   "/auswertungen/bwa?zeitraum=jahr&zeile=erloese",
   "/auswertungen/liquiditaet?horizont=12m",
+  "/auswertungen/vertraege",
   `/auswertungen/kunden?jahr=${YEAR}`,
   "/auswertungen/bwa?zeitraum=jahr&leer=1",
   "/buchungen",
@@ -107,6 +110,8 @@ const PAGES = [
   "/einstellungen?bereich=waehrung",
   // So sieht die Steuerberatung Haben; ihre eigene Sicht und die Einladung prüft steuerberatung.spec.ts
   "/steuerberatung",
+  // „Mein Zugang“ von „vertrieb“; die Rolle selbst prüft vertrieb.spec.ts
+  "/zugang",
   // Link für ein neues Passwort, hier ungültig; das Formular prüft passwort.spec.ts (#2300)
   "/passwort-neu/ungueltig",
   "/sso/erneuern?v=123e4567-e89b-42d3-a456-426614174000",

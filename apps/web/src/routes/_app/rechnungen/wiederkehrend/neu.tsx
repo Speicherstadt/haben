@@ -1,6 +1,8 @@
 import { tabTitel } from "../../../../lib/tab-titel.ts";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
+import { PreviewButton } from "../../../../components/PreviewButton.tsx";
 import { RECURRING_FORM_ID, RecurringForm } from "../../../../components/RecurringForm.tsx";
 import { getRecurringForm, saveRecurring } from "../../../../server/functions/recurring.ts";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
@@ -21,10 +23,11 @@ function nextMonthStart(today: string): string {
 }
 
 function NewRecurringPage() {
-  const { contacts, textBlocks, units, articles, defaults, today, kostenstellen, markenprofile } = Route.useLoaderData();
+  const { contacts, textBlocks, units, articles, defaults, today, kostenstellen, markenprofile, contactPersons } = Route.useLoaderData();
   const navigate = useNavigate();
   const save = useServerFn(saveRecurring);
   const { busy, notice, run } = useAction();
+  const preview = useDocumentPreview();
   return (
     <>
       <div className="page-head">
@@ -35,6 +38,7 @@ function NewRecurringPage() {
           <h1>Neue Vorlage</h1>
         </div>
         <div className="actions editor-actions">
+          <PreviewButton preview={preview} />
           <button type="submit" form={RECURRING_FORM_ID} className="btn btn-primary" disabled={busy}>
             Vorlage anlegen
           </button>
@@ -65,8 +69,10 @@ function NewRecurringPage() {
           sendByMail: false,
           paymentMethod: "ueberweisung",
           letterheadProfileId: null,
+          contactPersonId: null,
         }}
         contacts={contacts}
+        contactPersons={contactPersons}
         textBlocks={textBlocks}
         units={units}
         articles={articles}
@@ -75,6 +81,7 @@ function NewRecurringPage() {
         kleinunternehmer={defaults.kleinunternehmer}
         busy={busy}
         run={run}
+        preview={preview}
         onSubmit={async (values) => {
           const result = await save({ data: { id: null, recurring: values } });
           await navigate({ to: "/rechnungen/wiederkehrend/$id", params: { id: result.id } });

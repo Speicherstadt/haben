@@ -15,8 +15,9 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { listBetriebe, loadCostCenterCodes, type Betrieb } from "../kostenstellen/index.ts";
+import { euerAbgegeben, listBetriebe, loadCostCenterCodes, type Betrieb } from "../kostenstellen/index.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
+import { wertgrenzenNachMinderung } from "./asset-wertgrenzen.ts";
 
 export class IabError extends UserError {}
 
@@ -231,6 +232,9 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
         { ...data, abzugsjahr: quelle.jahr, verfuegbar: quelle.offen },
       ]);
       depreciationSchedule({ ...asset, beginnMonat, cost: steuerbasis });
+      // § 7g Abs. 2 Satz 3 EStG: Die Herabsetzung mindert auch die Kosten im Sinne von § 6 Abs. 2 und 2a
+      const grenzen = await wertgrenzenNachMinderung(tx, company, asset, steuerbasis);
+      if (grenzen.length > 0) throw new IabError(grenzen.join(", "));
     } catch (error) {
       if (error instanceof AssetError || error instanceof RangeError) throw new IabError(error.message);
       throw error;
@@ -265,12 +269,8 @@ export async function iabBetriebAendern(actor: string, iabId: string, betriebId:
     // Ein übernommener Altbestand steht in keiner Anlage EÜR dieses Jahres
     if (neu) {
       await iabOffenesJahr(tx, row.jahr);
-      const a = schema.annualSubmissions;
-      const [abgegeben] = await tx
-        .select({ id: a.id })
-        .from(a)
-        .where(and(eq(a.form, "euer"), eq(a.year, row.jahr), inArray(a.kind, ["send", "vermerk"]), eq(a.ok, true)))
-        .limit(1);
+      // Die Anlage EÜR des alten oder des neuen Betriebs (oder die gemeinsame) ist abgegeben
+      const abgegeben = await euerAbgegeben(tx, row.jahr, [betriebVon(betriebe, row.betriebId), betrieb]);
       if (abgegeben) throw new IabError(`Die Anlage EÜR ${row.jahr} ist bereits abgegeben; den Betrieb des IAB ändern geht nur vorher.`);
     }
     await tx

@@ -6,6 +6,7 @@ import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, durchlaufSeite, ohneAxeVerstoesse, axeVerstoesse, belegLoeschen } from "./einrichtung.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
+import { kategorieFeld, nettoEintragen, positionHinzufuegen } from "./beleg-positionen.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { pickOption } from "./pick-option.ts";
 import { aufgeklappt, gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
@@ -32,6 +33,38 @@ test.afterAll(async () => {
 });
 
 const go = (path: string) => gehe(page, path);
+
+test("GWG neben einem Sammelposten: Hinweis bei den Anlagen und in der Anlage EÜR (#3923)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const hinweis = (bereich: Page | Locator) =>
+    bereich.getByText(/Im Sammelposten \(über fünf Jahre verteilt\): „Schreibtisch“\. Anders abgesetzt: „Kaffeemaschine“\./);
+  try {
+    await sql`insert into assets (name, kind, method, account, acquisition_date, cost)
+      values ('Kaffeemaschine', 'sonstiges', 'gwg', '0480', ${`${YEAR}-02-10`}, 60000)`;
+    await go("/anlagen");
+    await expect(page.getByText("Kaffeemaschine").first()).toBeVisible();
+    await expect(page.getByText(/Anders abgesetzt/)).toHaveCount(0);
+    await sql`insert into assets (name, kind, method, account, acquisition_date, cost)
+      values ('Schreibtisch', 'buero', 'sammelposten', '0485', ${`${YEAR}-03-05`}, 60000)`;
+    await go("/anlagen");
+    await expect(hinweis(page.getByRole("status"))).toBeVisible();
+    await ohneAxeVerstoesse(page, ["/anlagen"]);
+    await go(`/jahreserklaerung/${YEAR}`);
+    await page.locator("#euer .tax-return-head button").first().click();
+    await expect(hinweis(page.locator("#euer"))).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Im Vorjahr führt der Link zu den Anlagen des Vorjahres, nicht des laufenden Jahres
+    await sql`update assets set acquisition_date = acquisition_date - interval '1 year' where name in ('Kaffeemaschine', 'Schreibtisch')`;
+    await go(`/jahreserklaerung/${YEAR - 1}`);
+    await page.locator("#euer .tax-return-head button").first().click();
+    await page.locator("#euer .banner").filter({ hasText: "Anders abgesetzt" }).getByRole("link", { name: "Zu den Anlagen" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: `Anlagen ${YEAR - 1}` })).toBeVisible();
+    await expect(hinweis(page.getByRole("status"))).toBeVisible();
+  } finally {
+    await sql`delete from assets where name in ('Kaffeemaschine', 'Schreibtisch')`;
+    await sql.end();
+  }
+});
 
 test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async () => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
@@ -153,6 +186,67 @@ test("Kennzahlen am Handy: Bei ungerader Zahl füllt die letzte Karte die Zeile"
     else expect(breiten.letzte, `${pfad}: letzte Karte in halber Breite`).toBeLessThan(breiten.raster / 2);
   }
   if (vorher) await page.setViewportSize(vorher);
+});
+
+test("Anlage: Nutzungsdauer aus der AfA-Tabelle suchen, ein eigener Wert bleibt bis „übernehmen“ stehen (#2162)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  const dauer = form.getByLabel("Nutzungsdauer in Jahren");
+  const suche = form.getByRole("combobox", { name: "Eintrag in der AfA-Tabelle" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
+  await expect(dauer).toHaveValue("");
+  // Nur mit der Tastatur: Der erste Treffer ist aktiv, Enter übernimmt ihn und schickt das Formular nicht ab
+  await suche.focus();
+  await page.keyboard.type("Aktenvernichter");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("8");
+  await expect(form.getByText("Eingetragen: 8 Jahre laut AfA-Tabelle (Nr. 6.14.13).")).toBeVisible();
+  // Der Vorschlag einer Wahl weicht der nächsten, ein eigener Wert nicht
+  await suche.fill("Registrierkasse");
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("6");
+  // Die 3 Jahre für Computer gelten seit 2021 nicht mehr: nichts eintragen, auch keinen Wert der vorigen Wahl stehen lassen
+  await suche.fill("Drucker");
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("");
+  await expect(form.getByText(/Die 3 Jahre der AfA-Tabelle .* gelten seit 2021 nicht mehr/)).toBeVisible();
+  await expect(form.getByRole("button", { name: /Jahre übernehmen/ })).toHaveCount(0);
+  // Ein eigener Wert bleibt auch, wenn er zufällig dem Eintrag gleicht; Tab übernimmt den Treffer wie Enter
+  await dauer.fill("5");
+  await suche.fill("Handy");
+  await page.keyboard.press("Tab");
+  await expect(form.getByText("Eingetragen: 5 Jahre laut AfA-Tabelle (Nr. 6.13.2.2).")).toBeVisible();
+  await suche.fill("Aktenvernichter");
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("5");
+  // Eine geleerte Suche nimmt den Eintrag zurück, nicht die Nutzungsdauer
+  await suche.fill("");
+  await dauer.focus();
+  await expect(form.getByText(/laut AfA-Tabelle/i)).toHaveCount(0);
+  await expect(dauer).toHaveValue("5");
+  await suche.fill("Handkasse gibt es nicht");
+  await expect(page.getByText("Kein Treffer.", { exact: false })).toBeVisible();
+  await suche.fill("Tresor");
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("5");
+  await form.getByRole("button", { name: "23 Jahre übernehmen" }).click();
+  await expect(dauer).toHaveValue("23");
+  await expect(dauer).toBeFocused();
+  await expect(form.getByRole("button", { name: /Jahre übernehmen/ })).toHaveCount(0);
+  // Eine andere Art fängt von vorn an, ein getippter Wert bleibt auch dann, wenn er ihrem Vorschlag gleicht
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Büromöbel und Büroeinrichtung");
+  await expect(dauer).toHaveValue("13");
+  await expect(suche).toHaveValue("");
+  await dauer.fill("");
+  await dauer.fill("13");
+  await suche.fill("Tresor");
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("13");
+  // Ohne Nutzungsdauer (GWG) gibt es auch nichts zu suchen
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Geringwertiges Wirtschaftsgut (bis 800 € netto)");
+  await expect(suche).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
 });
 
 test("Anlage: ein Satz über dem Höchstsatz ist ein Fehler am Satz, der Fokus geht zum ersten Fehler (Review #971)", async () => {
@@ -420,6 +514,66 @@ test("Beleg als Anlagegut: Wechsel von Fahrzeug zu Sonstige Transportmittel läs
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("6");
   await page.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)" });
   await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("");
+  // Die Nutzungsdauer kommt aus der AfA-Tabelle (#2162); die 6 ist nur bei Fahrzeugen ein Vorschlag, hier ein eigener Wert
+  await page.getByLabel("Nutzungsdauer in Jahren").fill("6");
+  await page.getByRole("combobox", { name: "Eintrag in der AfA-Tabelle" }).fill("Anhänger");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("6");
+  await page.getByRole("button", { name: "11 Jahre übernehmen" }).click();
+  await expect(page.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("11");
+  // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
+  await belegLoeschen(page);
+  await page.waitForURL(/\/belege(\?.*)?$/);
+});
+
+test("Beleg mit zwei Notebooks und Zubehör: auf mehrere Anlagegüter aufteilen, Position zuordnen, gespeichert (#1469)", async ({ browser }) => {
+  await go("/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "notebooks.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Rechnerhaus Beispiel GmbH") }]);
+  await expect(page.getByText("notebooks.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /notebooks\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await waehleKategorie(kategorieFeld(page, 1), "anlage");
+  await page.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Computer, Hardware und Software" });
+  for (const [i, [text, netto]] of [
+    ["Notebook A", "1.200,00"],
+    ["Arbeitsspeicher", "100,00"],
+    ["Notebook B", "1.200,00"],
+  ].entries()) {
+    if (i > 0) await positionHinzufuegen(page);
+    await page.getByLabel(`Beschreibung Position ${i + 1}`).fill(text!);
+    await nettoEintragen(page, netto!, i + 1);
+  }
+
+  // Jede Position wird ein Anlagegut mit den bisherigen Angaben; der Fokus geht zur ersten Bezeichnung
+  await page.getByRole("button", { name: "Auf mehrere Anlagegüter aufteilen" }).click();
+  const gueter = page.getByRole("group", { name: /^Anlagegut \d$/ });
+  await expect(gueter).toHaveCount(3);
+  await expect(gueter.nth(0).getByLabel("Bezeichnung")).toBeFocused();
+
+  // Der Arbeitsspeicher gehört zum ersten Notebook, sein eigenes Anlagegut bleibt leer und wird entfernt
+  await pickOption(page.getByRole("combobox", { name: "Gehört zu, Position 2" }), "Anlagegut 1: Notebook A");
+  await expect(gueter.nth(0)).toContainText(/Positionen 1, 2 · 1\.300,00\s€ netto/);
+  await expect(gueter.nth(1)).toContainText("Noch keine Position.");
+  await page.getByRole("button", { name: "Anlagegut 2 entfernen" }).click();
+  await expect(gueter).toHaveCount(2);
+  await gueter.nth(1).getByLabel("Bezeichnung").fill("Notebook B, SN 4711");
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  const gespeichert = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
+  await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
+  expect(await (await gespeichert).finished()).toBeNull();
+  await page.reload();
+  await warteAufSeite(page);
+  await expect(gueter).toHaveCount(2);
+  await expect(gueter.nth(0)).toContainText(/Positionen 1, 2 · 1\.300,00\s€ netto/);
+  await expect(gueter.nth(1)).toContainText(/Position 3 · 1\.200,00\s€ netto/);
+  await expect(gueter.nth(1).getByLabel("Bezeichnung")).toHaveValue("Notebook B, SN 4711");
   // Nicht buchen: der Beleg würde die folgenden Auswertungen verändern
   await belegLoeschen(page);
   await page.waitForURL(/\/belege(\?.*)?$/);

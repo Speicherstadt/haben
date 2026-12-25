@@ -3,7 +3,8 @@ import { z } from "zod";
 import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
 import { kleinunternehmerStand as kleinunternehmerAenderungen, listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
-import { angabenFuerAusBeleg, assertOutgoingOpen, outgoingEntry, rechnungUebernommen } from "../modules/belege/index.ts";
+import { SEITEN_HOECHSTENS, SUCHE_HOECHSTENS } from "../../lib/belegseiten.ts";
+import { angabenFuerAusBeleg, assertOutgoingOpen, dateiSeiten, outgoingEntry, rechnungUebernommen } from "../modules/belege/index.ts";
 import { kleinunternehmerStand, startInHaben } from "../modules/auswertungen/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { archiveKorrekturVorStart } from "../modules/archiv/index.ts";
@@ -113,6 +114,47 @@ export const previewForeignAdoption = createServerFn({ method: "POST" })
     if (!file || !kennung) return { dateiFehlt: true as const };
     const ergebnis = await uebernahmeVorschau(data.art, data.angaben, file, { umsatzStand: kleinunternehmerStand, startInHaben });
     return { ...ergebnis, datei: kennung };
+  });
+
+/**
+ * Vorschau neben dem Formular (#3753): merkt sich die Datei nur im Arbeitsspeicher (vorschau-datei.ts) und nennt ihre Kennung
+ * samt Seitenzahl und Seitengrößen; die Bilder liefert /api/uebernahmeseite
+ */
+export const merkeUebernahmeDatei = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => ({ file: fileOf(data) }))
+  .handler(async ({ data, context }) => {
+    const bytes = new Uint8Array(await data.file.arrayBuffer());
+    const datei = merkeVorschauDatei({ bytes, filename: data.file.name, mimeType: data.file.type });
+    return { datei, angaben: await dateiSeiten(context.user.id).angaben(datei, async () => bytes) };
+  });
+
+const kennung = z.object({ datei: z.string().regex(/^[0-9a-f]{64}$/) });
+
+/** Hat der Server die Datei noch? Jede Frage hält sie weiter; bei nein schickt die Vorschau sie neu */
+export const uebernahmeDateiDa = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(kennung)
+  .handler(({ data }) => vorschauDatei(data.datei) !== undefined);
+
+/** Wörter einer Seite wie `getBelegSeitentext`; `fehlt`, wenn der Server die Datei nicht mehr hat */
+export const getUebernahmeSeitentext = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(kennung.extend({ seite: z.number().int().min(1).max(SEITEN_HOECHSTENS) }))
+  .handler(async ({ data, context }) => {
+    const file = vorschauDatei(data.datei);
+    if (!file) return "fehlt" as const;
+    return dateiSeiten(context.user.id).text(data.datei, async () => file.bytes, data.seite);
+  });
+
+/** Suche im Text wie `sucheImBeleg`; `fehlt`, wenn der Server die Datei nicht mehr hat */
+export const sucheInUebernahmeDatei = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(kennung.extend({ text: z.string().min(1).max(SUCHE_HOECHSTENS) }))
+  .handler(async ({ data, context }) => {
+    const file = vorschauDatei(data.datei);
+    if (!file) return "fehlt" as const;
+    return dateiSeiten(context.user.id).suche(data.datei, async () => file.bytes, data.text);
   });
 
 /** Legt die geprüfte Rechnung an: Datei als Original, Angaben als JSON im Feld `rechnung` */

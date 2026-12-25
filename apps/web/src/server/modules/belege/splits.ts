@@ -53,6 +53,8 @@ export const splitInputSchema = z.object({
   parentId: z.number().int().min(1).max(MAX_POSITIONEN).nullable().default(null),
   /** Nur an einem Privatanteil (#2721): wie sein Betrag entstand, heute die Fläche; null = als Prozentsatz oder Betrag */
   allocation: allocationSchema.nullable().default(null),
+  /** Nur an „anlage“ (#1469): Nummer der Anlage des Belegs, 1 = `asset`, ab 2 `furtherAssets`; null = die erste */
+  assetNumber: z.number().int().min(1).max(MAX_BELEG_POSITIONEN).nullable().optional(),
 });
 
 /**
