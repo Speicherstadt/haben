@@ -188,13 +188,14 @@ export function PlanpostenDialog({
           </Field>
         </div>
         <TerminFelder eingabe={eingabe} setEingabe={setEingabe} error={error} />
+        {/* Nicht in der Knopfzeile: Am Handy passen dort nur zwei in eine Reihe, die zweite läge außer Sicht */}
+        {planposten && (
+          <button type="button" className="btn btn-danger liq-planposten-loeschen" onClick={() => setLoeschen(true)} disabled={busy}>
+            Löschen
+          </button>
+        )}
         <NoticeBanner notice={notice} />
         <div className="actions">
-          {planposten && (
-            <button type="button" className="btn btn-danger liq-planposten-loeschen" onClick={() => setLoeschen(true)} disabled={busy}>
-              Löschen
-            </button>
-          )}
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Abbrechen
           </button>

@@ -107,12 +107,15 @@ for (const modus of ["hell", "dunkel"]) {
   });
 }
 
-test("Planposten am Handy: Die Karte passt ins Bild", async ({ page }) => {
+test("Planposten am Handy: Die Karte passt ins Bild, „Speichern“ steht im Dialog ohne Scrollen", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await gehe(page, SEITE);
   await expect(zeile(page, LAPTOP)).toBeVisible();
   const { inhalt, platz } = await karte(page).evaluate((k) => ({ inhalt: k.scrollWidth, platz: k.clientWidth }));
   expect(inhalt).toBeLessThanOrEqual(platz);
+
+  await zeile(page, LAPTOP).getByRole("button", { name: "Ändern" }).click();
+  await expect(dialog(page, "Planposten ändern").getByRole("button", { name: "Speichern" })).toBeInViewport({ ratio: 1 });
 });
 
 test("Planposten: ein abgelaufener steht oben als Hinweis und lässt sich von dort verschieben und löschen", async ({ page }) => {

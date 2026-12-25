@@ -21,8 +21,7 @@
 .liq-abgelaufen { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .liq-abgelaufen, .liq-planposten .liq-text { overflow-wrap: anywhere; }
 .liq-planposten td:last-child { text-align: right; }
-/* Im Dialog so weit weg von „Speichern“ wie möglich */
-.liq-planposten-loeschen { margin-right: auto; }
+.liq-planposten-loeschen { align-self: start; }
 .form-row.liq-mindestbestand,
 .form-row.liq-lohn { grid-template-columns: minmax(0, 240px); }
 /* Steuer-Rücklage (#1629): Rechnung und Konten nebeneinander, am Handy untereinander; der Hinweis am Satz braucht mehr als 240px */
