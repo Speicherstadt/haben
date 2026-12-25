@@ -1,4 +1,4 @@
-import { DEFAULT_OPTIONS, EINGEBAUTE_LAYOUTS, type EingebautesLayout, layoutOptionen, wertErlaubt } from "@haben/core";
+import { DEFAULT_OPTIONS, EINGEBAUTE_LAYOUTS, layoutOptionen, layoutVarianten } from "@haben/core";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,17 +44,6 @@ try {
   vorhanden = false;
 }
 
-function kombinationen(layout: EingebautesLayout): Record<string, string>[] {
-  let ergebnis: Record<string, string>[] = [{}];
-  for (const option of layout.optionen) {
-    ergebnis = ergebnis.flatMap((bisher) => {
-      const erlaubt = option.werte.filter((wert) => wertErlaubt(wert, bisher));
-      return erlaubt.length === 0 ? [bisher] : erlaubt.map((wert) => ({ ...bisher, [option.id]: wert.id }));
-    });
-  }
-  return ergebnis;
-}
-
 /** Sieben Kerndaten, die letzte mit Marke, dahinter zwei Referenzen, die erste mit Marke */
 const mahnung = () =>
   dunningPdfData({
@@ -87,7 +76,7 @@ const lang = (art: "beleg" | "mahnung") => {
   return { ...daten, meta: [...kern, ...referenzen] };
 };
 
-const fassungen = EINGEBAUTE_LAYOUTS.flatMap((layout) => kombinationen(layout).map((k) => ({ id: layout.id, optionen: layoutOptionen(layout, k) })));
+const fassungen = EINGEBAUTE_LAYOUTS.flatMap((layout) => layoutVarianten(layout).map((k) => ({ id: layout.id, optionen: layoutOptionen(layout, k) })));
 
 describe.skipIf(!vorhanden)("Langer Kerndaten-Block in allen eingebauten Layouts", () => {
   for (const { id, optionen } of fassungen)

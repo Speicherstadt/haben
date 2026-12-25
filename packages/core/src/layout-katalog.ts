@@ -95,6 +95,7 @@ export const EINGEBAUTE_LAYOUTS: readonly EingebautesLayout[] = [
       kerndaten([
         { id: "linie", name: "Mit Linie", wenn: { fassung: ["standard"] }, vorlagen: vorlagen("klar") },
         { id: "karte", name: "Auf Karte", wenn: { fassung: ["standard"] }, vorlagen: vorlagen("klar-karte") },
+        { id: "kacheln", name: "Als Kacheln", wenn: { fassung: ["standard"] }, vorlagen: vorlagen("klar-karte") },
       ]),
     ],
   },
@@ -122,6 +123,14 @@ export const EINGEBAUTE_LAYOUTS: readonly EingebautesLayout[] = [
           { id: "mit", name: "Mit" },
         ],
       },
+      {
+        id: "gesamtbetrag",
+        name: "Gesamtbetrag",
+        werte: [
+          { id: "unten", name: "Unter den Positionen" },
+          { id: "oben", name: "Neben der Überschrift" },
+        ],
+      },
     ],
   },
   {
@@ -138,6 +147,14 @@ export const EINGEBAUTE_LAYOUTS: readonly EingebautesLayout[] = [
         werte: [
           { id: "gitter", name: "Als Tabelle" },
           { id: "kasten", name: "Im Kasten" },
+        ],
+      },
+      {
+        id: "tabelle",
+        name: "Tabelle",
+        werte: [
+          { id: "gitter", name: "Mit Gitter" },
+          { id: "streifen", name: "Mit Streifen" },
         ],
       },
     ],
@@ -162,6 +179,14 @@ export const EINGEBAUTE_LAYOUTS: readonly EingebautesLayout[] = [
         { id: "liste", name: "Liste" },
         { id: "zweispaltig", name: "Zweispaltig", wenn: { fuss: ["unten"] } },
       ]),
+      {
+        id: "gesamtbetrag",
+        name: "Gesamtbetrag",
+        werte: [
+          { id: "schlicht", name: "Schlicht" },
+          { id: "doppelt", name: "Doppelt unterstrichen" },
+        ],
+      },
     ],
   },
   {

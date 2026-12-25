@@ -18,13 +18,16 @@
 #info-ueberlauf(groesse: 8pt, label-farbe: if farbig { accent } else { muted }, rahmen: body => block(width: 100%, inset: (y: 2mm), stroke: (top: 0.4pt + rule, bottom: 0.4pt + rule), body))
 #box(width: 28mm, height: 0.9mm, radius: 0.45mm, fill: accent)
 #v(2.5mm)
-#titel-h1(groesse: 26pt, semibold(d.title))
+// Option „Gesamtbetrag“: unter den Positionen oder dazu groß neben der Überschrift
+#let betrag-oben = option("gesamtbetrag", "unten") == "oben" and d.totals != none
+#let ueberschrift = titel-h1(groesse: 26pt, semibold(d.title))
+#if betrag-oben { neben-ueberschrift(ueberschrift, d.totals.gross, farbe: betont) } else { ueberschrift }
 #if d.reference != none { v(1mm); text(fill: muted, d.reference) }
 #v(6mm)
 #einleitung()
 #positionen(kopf: kopf, stroke: linien, inset: (x: 1.6mm, y: 2.8mm))
-// Summen ruhig, der Gesamtbetrag groß in der Akzentfarbe, Beschriftung klein darüber
-#if d.totals != none {
+// Summen ruhig, der Gesamtbetrag groß in der Akzentfarbe, Beschriftung klein darüber; steht er schon oben groß, hier wie die übrigen
+#if betrag-oben { summen(farbe: betont) } else if d.totals != none {
   align(right, block(width: 86mm, breakable: false, {
     set block(spacing: 0pt)
     zeilen-grid(d.totals.rows, row-gutter: 2.4mm)
