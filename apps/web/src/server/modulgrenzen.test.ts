@@ -201,6 +201,7 @@ describe("Struktur der Module", () => {
         "erzeugtes-pdf.ts",
         "fehlertext.ts",
         "file-response.ts",
+        "frische-anmeldung.ts",
         "grenzen.ts",
         "lese-route.ts",
         "log-kontext.ts",
@@ -233,10 +234,12 @@ describe("Struktur der Module", () => {
         "test-erzeugtes-pdf.ts",
         "test-evatr.ts",
         "test-pdf.ts",
+        "test-server-fn.ts",
         "test-setup.ts",
         "test-umgebung.ts",
         "today.ts",
         "two-factor-request.ts",
+        "zugang-name.ts",
       ].sort(),
     );
   });
