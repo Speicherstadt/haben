@@ -50,4 +50,10 @@ describe("Rückfrage vor dem Erzeugen (#4078)", () => {
     expect(zwei).toContain("wenn du jede Datei im Online-Banking hochlädst");
     expect(zwei).toContain("Die Rechnungen darin stehen");
   });
+
+  it("spricht bei mehreren Rechnungen in einer Datei von der Datei und den Rechnungen", () => {
+    const text = rueckfrage(wahl(2), 200, konto).consequences.join(" ");
+    expect(text).toContain("Haben lädt die Datei herunter");
+    expect(text).toContain("Die Rechnungen darin stehen");
+  });
 });
