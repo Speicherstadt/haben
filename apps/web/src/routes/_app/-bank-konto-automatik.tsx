@@ -31,8 +31,8 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
               Gibt die Bank eine Lastschrift aus Haben eindeutig zurück und ist deren Gutschrift schon zugeordnet, bucht Haben auch das ohne Klick: Die Rechnung
               ist danach wieder offen, das Entgelt der Bank ist mitgebucht. Bei mehr als 20 € Entgelt bleibt es ein Vorschlag.
             </span>
-            Alles andere bleibt ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen des Kontos. Die IBAN des
-            Zahlers hinterlegt Haben dabei nicht am Kontakt.
+            Andere Eingänge und Rücklastschriften bleiben ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen des
+            Kontos. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt.
           </>
         )}{" "}
         Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
@@ -50,10 +50,10 @@ export function UmbuchungenFeld({ checked, onChange }: { checked: boolean; onCha
         <span>Umbuchungen zwischen eigenen Konten automatisch zuordnen</span>
       </label>
       <span id="auto-umbuchungen-hinweis" className="field-hint">
-        Wirkt nur, wenn auch das andere Konto diesen Haken hat. Haben bucht dann beide Seiten ohne Klick als Geldtransit: gleicher Betrag in Euro, höchstens
-        fünf Tage auseinander, und jede Seite nennt die IBAN des anderen Kontos. Kommen zwei Umbuchungen oder ein offener Posten über denselben Betrag in Frage
-        oder ist ein Zeitraum schon gemeldet, bleibt es ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen eines
-        der Konten. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
+        Haben bucht Überweisungen zwischen deinen Konten ohne Klick, auf beiden Seiten als Geldtransit. Auch das andere Konto braucht diesen Haken. Der Betrag
+        in Euro ist gleich, die Tage liegen höchstens fünf auseinander, und jede Seite nennt die IBAN des anderen Kontos. Kommt eine zweite Umbuchung, eine
+        offene Rechnung oder ein offener Beleg in Frage oder ist ein Zeitraum schon gemeldet, bleibt es ein Vorschlag, ebenso Umsätze aus einer externen Quelle
+        der REST-API und alles nach dem Stilllegen eines der Konten. Jede Zuordnung steht im Änderungsprotokoll; jede Seite lässt sich einzeln aufheben.
       </span>
     </div>
   );

@@ -77,7 +77,7 @@ export async function umbuchungOhneKlick(page: Page, actor: string) {
     const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
     const haken = dialog.getByRole("checkbox", { name: "Umbuchungen zwischen eigenen Konten automatisch zuordnen" });
     await expect(haken).not.toBeChecked();
-    await expect(haken).toHaveAccessibleDescription(/auch das andere Konto diesen Haken/);
+    await expect(haken).toHaveAccessibleDescription(/Auch das andere Konto braucht diesen Haken/);
     await haken.check();
     await dialog.getByRole("button", { name: "Speichern" }).click();
     await expect(dialog).toBeHidden();

@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { testfirma, testkunde, testrechnung } from "../auswertungen/test-automatik.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Umbuchungen zwischen eigenen Konten ohne Klick (#4057, Stufe 1): nur mit dem Haken an beiden Konten und der IBAN des
@@ -77,17 +78,20 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
      group by e.id, e.date, e.description order by e.date, e.description`;
 
   it.each([
-    ["SKR03", "soll"],
-    ["SKR03", "ist"],
-    ["SKR04", "soll"],
-    ["SKR04", "ist"],
-  ] as const)("bucht beide Seiten wie „Beide Seiten als Geldtransit buchen“ von Hand (%s, %s)", async (kontenrahmen, versteuerung) => {
+    ["SKR03", "soll", "1200", "1360"],
+    ["SKR03", "ist", "1200", "1360"],
+    ["SKR04", "soll", "1800", "1460"],
+    ["SKR04", "ist", "1800", "1460"],
+  ] as const)("bucht beide Seiten wie „Beide Seiten als Geldtransit buchen“ von Hand (%s, %s)", async (kontenrahmen, versteuerung, bankkonto, geldtransit) => {
     await firma(kontenrahmen, versteuerung);
     const paar = [await abgang("2026-10-01"), await zugang("2026-10-02")];
     expect(await auto.automatischZuordnen()).toEqual({ gebucht: 2, fehler: [] });
     expect(await zugeordnet()).toEqual(paar.toSorted());
     const ohneKlick = await buchungen();
-    expect(ohneKlick).toHaveLength(2);
+    expect(ohneKlick.map(({ tag, konten }) => [tag, konten])).toEqual([
+      ["2026-10-01", [`${bankkonto} 0 50000`, `${geldtransit} 50000 0`].toSorted()],
+      ["2026-10-02", [`${bankkonto} 50000 0`, `${geldtransit} 0 50000`].toSorted()],
+    ]);
 
     await firma(kontenrahmen, versteuerung);
     await bank.allocateTransfer(actor, { transactionId: await abgang("2026-10-01"), counterpartId: await zugang("2026-10-02") });
@@ -154,7 +158,7 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
   it("nicht mit einem Umsatz aus einer externen Quelle der REST-API: das Recht bank:importieren bucht nichts", async () => {
     await bank.addExternalSource(actor, { accountId: steuer, provider: "eigene-plattform", externalAccountId: "konto-1", cutoverDate: "2026-09-30" });
     const { importExternalBatch } = await import("./externe-quellen.ts");
-    await abgang("2026-10-01");
+    const ab = await abgang("2026-10-01");
     await importExternalBatch("api:test", {
       contractVersion: 1,
       provider: "eigene-plattform",
@@ -177,9 +181,9 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
         },
       ],
     });
-    // Gegenprobe: Der Umsatz ist da und passt, von Hand lässt sich das Paar bestätigen
-    expect(await sql`select id from bank_transactions where bank_account_id = ${steuer} and counterparty_iban = ${GESCHAEFT}`).toHaveLength(1);
     expect(await auto.automatischZuordnen()).toEqual(NICHTS);
+    // Gegenprobe: Von Hand lässt sich dasselbe Paar bestätigen
+    expect(await bank.bestaetigeVorschlaege(actor, [ab])).toBe(2);
   });
 
   it("mehrere Läufe zugleich buchen das Paar einmal und melden keinen Fehler", async () => {
@@ -222,6 +226,34 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
     expect(await auto.automatischZuordnen()).toEqual(NICHTS);
   });
 
+  it("nicht, solange ein Konflikt aus dem Bankabruf ungeklärt ist: Die Bank hat den Abgang später mit anderem Betrag geliefert", async () => {
+    const ab = await abgang("2026-10-01");
+    await zugang("2026-10-02");
+    const [quelle] = await sql`insert into import_sources (bank_account_id, provider, external_account_id, account_kind)
+      values (${geschaeft}, 'enablebanking', 'konto-1', 'bank') returning id`;
+    const [abruf] =
+      await sql`insert into import_batches (source_id, idempotency_key, fetch_id, part_index, part_last, coverage_from, coverage_to, blocking, fingerprint, bank_import_id, complete)
+      select ${quelle!.id}, 'k', 'f', 0, true, '2026-10-01', '2026-10-02', 0, 'fp', import_id, true from bank_transactions where id = ${ab} returning id`;
+    const [bewegung] =
+      await sql`insert into import_movements (source_id, batch_id, source_event_id, component, kind, booking_date, amount, currency, details, transaction_id)
+      values (${quelle!.id}, ${abruf!.id}, 'E1', 'main', 'payment', '2026-10-01', -50000, 'EUR', 'alt', ${ab}) returning id`;
+    await sql`insert into import_conflicts (movement_id, kind, booking_date, amount, currency, details, transaction, bank_import_id)
+      select ${bewegung!.id}, 'payment', '2026-10-01', -60000, 'EUR', 'neu', '{}'::jsonb, import_id from bank_transactions where id = ${ab}`;
+    expect(await auto.automatischZuordnen()).toEqual(NICHTS);
+  });
+
+  it("nicht, wenn ein offener Beleg denselben Betrag hat: Der Abgang könnte seine Zahlung sein", async () => {
+    const belege = await import("../belege/index.ts");
+    const { id } = await belege.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x57]), filename: "software.jpg" });
+    const amounts = [{ taxRate: 1900 as const, net: 500_00, tax: 95_00 }];
+    const angaben = { supplierName: "Papierhaus Nord GmbH", supplierUstId: "", invoiceNumber: "PN-1", documentDate: "2026-09-15", dueDate: null };
+    await belege.updateDocument(actor, id, mitKontierung({ ...angaben, category: "software", payment: "bank", note: "", amounts }));
+    await belege.bookDocument(actor, id);
+    await abgang("2026-10-01", { betrag: 59_500 });
+    await zugang("2026-10-02", { betrag: 59_500 });
+    expect(await auto.automatischZuordnen()).toEqual(NICHTS);
+  });
+
   it("nicht, wenn eine offene Rechnung denselben Betrag hat: Der Zugang könnte ihre Zahlung sein", async () => {
     await testrechnung(await testkunde());
     await abgang("2026-10-01", { betrag: 59_500 });
@@ -238,6 +270,8 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen ohne Klick (Postgres)", () => {
       { account: "9000", debit: 0, credit: 100 },
     ];
     await createManualEntry(actor, { kind: "eroeffnung", date: "2026-01-01", description: "Eröffnungsbilanz", lines }, "2026-12-01");
+    // Auch ohne Meldung zum gemeldeten Zeitraum: Von Hand ginge es ebenso wenig
+    await sql`insert into vat_returns (year, month, status, kz81, kz86, kz66, kz83, sent_at) values (2025, 12, 'sent', 0, 0, 0, 0, now())`;
     await abgang("2025-12-30");
     await zugang("2026-01-02");
     expect(await auto.automatischZuordnen()).toEqual(NICHTS);

@@ -11,7 +11,7 @@ import { datumGesperrt, periodReported } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { ownAccounts } from "./accounts.ts";
 import { type AutoLauf, zeitraumGemeldet } from "./auto-meldungen.ts";
-import { zugeordnet } from "./auto-umsaetze.ts";
+import { ohneOffenenKonflikt, zugeordnet } from "./auto-umsaetze.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "./auto-zuordnung-kennzeichen.ts";
 import { externeHerkunft } from "./externe-herkunft.ts";
 import { openItems } from "./offene-posten.ts";
@@ -40,8 +40,8 @@ interface Paar {
 
 /**
  * Paare in Euro, deren Seiten sich gegenseitig als Gegenkonto nennen und beide nie zugeordnet waren: Wer eine Zuordnung
- * aufhebt, hat entschieden. Strenger als der Vorschlag, dem die IBAN auf einer Seite reicht. Ob das Paar offen und eindeutig
- * ist, sagt danach der Vorschlag selbst (`vorgeschlagen`).
+ * aufhebt, hat entschieden. Strenger als der Vorschlag, dem die IBAN auf einer Seite reicht und den ein ungeklärter Konflikt aus
+ * dem Bankabruf nicht aufhält. Ob das Paar offen und eindeutig ist, sagt danach der Vorschlag selbst (`vorgeschlagen`).
  */
 async function moeglichePaare(): Promise<Paar[]> {
   const ab = alias(schema.bankTransactions, "ab");
@@ -71,7 +71,17 @@ async function moeglichePaare(): Promise<Paar[]> {
         sql`${zu.bookingDate} between ${ab.bookingDate} - 5 and ${ab.bookingDate} + 5`,
       ),
     )
-    .where(and(sql`${ab.amount} < 0`, eq(ab.currency, "EUR"), eq(zu.currency, "EUR"), nieZugeordnet(ab), nieZugeordnet(zu)))
+    .where(
+      and(
+        sql`${ab.amount} < 0`,
+        eq(ab.currency, "EUR"),
+        eq(zu.currency, "EUR"),
+        nieZugeordnet(ab),
+        nieZugeordnet(zu),
+        ohneOffenenKonflikt(ab.id),
+        ohneOffenenKonflikt(zu.id),
+      ),
+    )
     .orderBy(asc(ab.bookingDate), asc(ab.id), asc(zu.id));
 }
 
@@ -136,16 +146,16 @@ async function schonGemeldet({ abgang, zugang }: Paar): Promise<Seite | null> {
   return (await periodReported(db, zugang.bookingDate)) ? zugang : null;
 }
 
-/** Vor der Eröffnung oder nach einem Wechsel des Kontenrahmens: Dorthin bucht auch niemand von Hand, also ohne Meldung */
+/** Vor der Eröffnung, in einem abgeschlossenen Jahr oder nach einem Wechsel des Kontenrahmens: Dorthin bucht auch niemand von Hand, also ohne Meldung */
 async function unbuchbar({ abgang, zugang }: Paar): Promise<boolean> {
   const firma = await loadCompany();
   return (await datumGesperrt(db, firma, abgang.bookingDate)) !== null || (await datumGesperrt(db, firma, zugang.bookingDate)) !== null;
 }
 
 async function umbuchungBuchen(paar: Paar): Promise<AutoLauf> {
+  if (await unbuchbar(paar)) return { gebucht: 0, meldungen: [] };
   const gemeldet = await schonGemeldet(paar);
   if (gemeldet) return { gebucht: 0, meldungen: [zeitraumGemeldet(gemeldet)] };
-  if (await unbuchbar(paar)) return { gebucht: 0, meldungen: [] };
   try {
     return { gebucht: (await paarBuchen(paar)) ? 2 : 0, meldungen: [] };
   } catch (error) {
