@@ -1,4 +1,4 @@
-import { addDays, quoteReminderDue, quoteReminderProblem } from "@haben/core";
+import { addDays, quoteReminderProblem } from "@haben/core";
 import { and, asc, between, eq, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -57,6 +57,6 @@ export async function expiringQuotes(today: string) {
     )
     .orderBy(asc(quotes.validUntil), asc(quotes.number));
   return rows
-    .filter((quote) => quoteReminderDue(quote.validUntil, days, today) && problemOf(quote, today) === null)
+    .filter((quote) => problemOf(quote, today) === null)
     .map(({ id, number, validUntil, customer }) => ({ id, number: number!, validUntil, customer: customer ?? "" }));
 }

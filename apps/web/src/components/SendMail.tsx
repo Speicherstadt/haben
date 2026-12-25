@@ -97,6 +97,12 @@ function useMailFormState(kind: MailKind, id: string) {
   };
 }
 
+/** Name des Formulars für Screenreader */
+function formName(kind: MailKind, art?: Belegart): string {
+  if (kind === "nachfassen") return "Zum Angebot nachfassen";
+  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`;
+}
+
 /**
  * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
  * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
@@ -183,18 +189,7 @@ export function SendMailForm({
   }
 
   return (
-    <form
-      ref={form}
-      className="stack"
-      style={{ gap: 10 }}
-      onSubmit={onSubmit}
-      noValidate
-      aria-label={
-        kind === "nachfassen"
-          ? "Zum Angebot nachfassen"
-          : `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`
-      }
-    >
+    <form ref={form} className="stack" style={{ gap: 10 }} onSubmit={onSubmit} noValidate aria-label={formName(kind, art)}>
       {state.draft.absender && (
         <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
           Absender: {state.draft.absender}
@@ -245,17 +240,23 @@ export function SendMailForm({
           {error}
         </div>
       )}
-      <div className="actions">
-        {onCancel && (
-          <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Abbrechen
-          </button>
-        )}
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Sendet …" : "Jetzt senden"}
-        </button>
-      </div>
+      <FormActions busy={busy} onCancel={onCancel} />
     </form>
+  );
+}
+
+function FormActions({ busy, onCancel }: { busy: boolean; onCancel?: () => void }) {
+  return (
+    <div className="actions">
+      {onCancel && (
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+          Abbrechen
+        </button>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={busy}>
+        {busy ? "Sendet …" : "Jetzt senden"}
+      </button>
+    </div>
   );
 }
 

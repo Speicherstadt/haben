@@ -1,5 +1,4 @@
 import { belegartWorte, type InvoiceDocumentType } from "./belegart.ts";
-import { tageBis } from "./fristen.ts";
 import type { Cents } from "./money.ts";
 
 /*
@@ -174,13 +173,7 @@ export function quoteReminderProblem(q: QuoteFacts, followUps: QuoteFollowUps, t
   return q.validUntil < today ? "Das Angebot ist abgelaufen; eine neue Revision nennt ein neues Datum." : null;
 }
 
-/** Hinweis in „Zu erledigen“ (#4052): ab so vielen Tagen vor „Gültig bis“ und noch am Tag selbst; 0 schaltet ihn ab */
-export function quoteReminderDue(validUntil: string, days: number, today: string): boolean {
-  const left = tageBis(validUntil, today);
-  return days > 0 && left >= 0 && left <= days;
-}
-
-/** Höchstens so viele Tage vor dem Ablauf (Einstellungen › Rechnungen) */
+/** „Zu erledigen“ erinnert höchstens so viele Tage vor dem Ablauf (#4052) (Einstellungen › Rechnungen) */
 export const MAX_QUOTE_REMINDER_DAYS = 90;
 export const DEFAULT_QUOTE_REMINDER_DAYS = 7;
 

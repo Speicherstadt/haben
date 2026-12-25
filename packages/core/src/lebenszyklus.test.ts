@@ -12,7 +12,6 @@ import {
   quoteStatus,
   quoteBaseNumber,
   quoteRevisionNumber,
-  quoteReminderDue,
   quoteReminderProblem,
   quoteRevisionProblem,
   stornoOpen,
@@ -169,16 +168,6 @@ describe("Lebenszyklus eines Angebots", () => {
     // Annahme zurückgenommen, Abschlag oder Auftragsbestätigung stehen aber noch: Der Kunde hat längst geantwortet
     expect(quoteReminderProblem(angebot, { ...ohne, invoice: true }, today)).toMatch(/Rechnung/);
     expect(quoteReminderProblem(angebot, { ...ohne, orderConfirmation: true }, today)).toMatch(/Auftragsbestätigung/);
-  });
-
-  it.each([
-    ["einen Tag zu früh", "2026-05-23", 7, false],
-    ["am ersten Tag", "2026-05-22", 7, true],
-    ["am Tag des Ablaufs", "2026-05-15", 7, true],
-    ["nach dem Ablauf", "2026-05-14", 7, false],
-    ["0 schaltet den Hinweis ab", "2026-05-15", 0, false],
-  ] as const)("Hinweis vor dem Ablauf %s (#4052)", (_, validUntil, tage, faellig) => {
-    expect(quoteReminderDue(validUntil, tage, today)).toBe(faellig);
   });
 
   it("Nummer einer Revision: gleiche Nummer, ab Revision 2 mit Zusatz (#1570)", () => {
