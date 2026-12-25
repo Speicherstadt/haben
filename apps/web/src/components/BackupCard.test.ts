@@ -69,8 +69,7 @@ describe("BackupCard: ältere Stände weichen ab (#858)", () => {
 
   it("verlinkt die Anleitung auch, wenn ein Prüfwert oder die Prüfung der Kette fehlt", () => {
     for (const message of [
-      "Dem Stand 7c1f0b3e vom 20.12.2026 fehlt der Prüfwert, ältere Stände haben ihn.",
-      "Dem geprüften Stand fehlt der Prüfwert, ältere Stände haben ihn.",
+      "Ohne Prüfwert, obwohl ältere Stände einen haben: 7c1f0b3e vom 20.12.2026, 4f2a9c1e (geprüfter Stand).",
       "Dem Dump fehlt die Prüfung der Hash-Kette, ältere Stände haben einen Prüfwert.",
     ])
       expect(gescheitert(message), message).toContain(anleitung);
@@ -81,7 +80,7 @@ describe("BackupCard: ältere Stände weichen ab (#858)", () => {
     const danach = "Stand prüfen hat einen Fehler gemeldet (Snapshot 4f2a9c1e).";
     for (const message of [
       "Die laufende Hash-Kette passt nicht zu 1 von 9 älteren Ständen: 7c1f0b3e vom 20.12.2026 (Eintrag Nr. 4655 fehlt).",
-      "Dem geprüften Stand fehlt der Prüfwert, ältere Stände haben ihn.",
+      "Ohne Prüfwert, obwohl ältere Stände einen haben: 4f2a9c1e (geprüfter Stand).",
     ])
       expect(gescheitert(`${davor} ${message} ${danach}`), message).toContain(anleitung);
   });

@@ -6,7 +6,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { vergleichWeichtAb } from "../../apps/web/src/lib/backup-vergleich.ts";
 import { setupTestDb, testDatabaseUrl } from "../../apps/web/src/server/test-db.ts";
-import { ablegen, dumpAblegen, neuerStand, programm, pruefen, type Stand, weitererSnapshot, zusammenfassung } from "./test-pruefen.ts";
+import { ablegen, dumpAblegen, GEPRUEFT, neuerStand, programm, pruefen, type Stand, weitererSnapshot, zusammenfassung } from "./test-pruefen.ts";
 
 /*
  * Der Prüfwert im Backup (#858): ablegen legt Nummer und Hash des Kopfs der Kette als pruefwert.txt neben den Dump, der
@@ -187,13 +187,28 @@ CREATE FUNCTION ${funktion}(integer) RETURNS TABLE (tabelle text, befund text)
       weitererSnapshot(mitte, { id: "aaaa0002", zeit: "2026-12-23T03:15:00+01:00" });
       const lauf = pruefen(mitte);
       expect(lauf.status).toBe(1);
-      expect(lauf.stderr).toContain("Dem Stand aaaa0002 vom 23.12.2026 fehlt der Prüfwert, ältere Stände haben ihn.");
+      expect(lauf.stderr).toContain("Ohne Prüfwert, obwohl ältere Stände einen haben: aaaa0002 vom 23.12.2026.");
 
       const geprueft = standMitKette({ pruefwert: false });
       weitererSnapshot(geprueft, { id: "aaaa0001", zeit: "2026-12-22T03:15:00+01:00", pruefwert: datei(kette[1]) });
       const zweiter = pruefen(geprueft);
       expect(zweiter.status).toBe(1);
-      expect(zweiter.stderr).toContain("Dem geprüften Stand fehlt der Prüfwert, ältere Stände haben ihn.");
+      expect(zweiter.stderr).toContain(`Ohne Prüfwert, obwohl ältere Stände einen haben: ${GEPRUEFT} (geprüfter Stand).`);
+    });
+
+    it("nennt mehrere Stände ohne Prüfwert in einem Lauf, die ersten drei mit Kennung", () => {
+      const s = standMitKette({ pruefwert: false });
+      weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-20T03:15:00+01:00", pruefwert: datei(kette[1]) });
+      weitererSnapshot(s, { id: "aaaa0002", zeit: "2026-12-21T03:15:00+01:00" });
+      weitererSnapshot(s, { id: "aaaa0003", zeit: "2026-12-22T03:15:00+01:00" });
+      weitererSnapshot(s, { id: "aaaa0004", zeit: "2026-12-23T03:15:00+01:00" });
+      weitererSnapshot(s, { id: "aaaa0005", zeit: "2026-12-24T03:15:00+01:00" });
+      const lauf = pruefen(s);
+      expect(lauf.status).toBe(1);
+      expect(lauf.stderr).toContain(
+        "Ohne Prüfwert, obwohl ältere Stände einen haben: aaaa0002 vom 21.12.2026, aaaa0003 vom 22.12.2026, aaaa0004 vom 23.12.2026 und 2 weitere.",
+      );
+      expect(vergleichWeichtAb({ message: lauf.stderr })).toBe(true);
     });
 
     it("Angriff: Fehlt dem Dump die Prüffunktion, entfällt der Vergleich mit älteren Ständen nicht", () => {
@@ -208,7 +223,10 @@ CREATE FUNCTION ${funktion}(integer) RETURNS TABLE (tabelle text, befund text)
       const s = standMitKette();
       // 03:20 Uhr in +02:00 ist vor 03:15 Uhr in +01:00, der Zeit des geprüften Stands
       weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-25T03:20:00+02:00", pruefwert: datei(kette[2]) });
-      expect(zusammenfassung(pruefen(s))).toMatch(/ und 1 älteren Stand seit 25\.12\.2026$/);
+      // 21:10 Uhr in -05:00 ist 03:10 Uhr, 21:20 Uhr dagegen 03:20 Uhr und damit jünger
+      weitererSnapshot(s, { id: "aaaa0002", zeit: "2026-12-24T21:10:00-05:00", pruefwert: datei(kette[2]) });
+      weitererSnapshot(s, { id: "aaaa0003", zeit: "2026-12-24T21:20:00-05:00", pruefwert: datei(kette[2]) });
+      expect(zusammenfassung(pruefen(s))).toMatch(/ und 2 älteren Ständen seit 25\.12\.2026$/);
     });
 
     it("schlägt fehl, wenn die Datei in einem Stand keinen Prüfwert enthält", () => {
