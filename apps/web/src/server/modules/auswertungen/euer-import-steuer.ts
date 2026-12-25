@@ -79,6 +79,8 @@ interface Kontostand {
   verbraucht: Cents;
   /** Steuer im Jahr gebuchter Rechnungen, auf die keine Zahlung verweist: Eine Eröffnung wiederholt sie, ohne dass sie ein Vortrag wird */
   unbezahlt: Cents;
+  /** Vor der Zahlung umgebuchte Steuer mit dem Tag dieser Zahlung; ohne Tag gehört sie zu `unbezahlt` */
+  vorab: { datum?: string; betrag: Cents }[];
 }
 
 /** Zahlungen mit Zahlungsbezug je ursprünglicher Buchung, die älteste zuerst */
@@ -169,7 +171,7 @@ async function vortraegeMitSteuer(q: Db | Tx): Promise<{ vortraege: Map<string, 
 function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: string): Kontostand {
   const konto = `${b.kontenrahmen}|${account}`;
   const jahr = kalenderjahr(b.date);
-  const k = staende.get(konto) ?? { jahr, stand: 0, wiederholbar: 0, vorgetragen: [], aufgeloest: 0, mitZahlung: [], verbraucht: 0, unbezahlt: 0 };
+  const k = staende.get(konto) ?? { jahr, stand: 0, wiederholbar: 0, vorgetragen: [], aufgeloest: 0, mitZahlung: [], verbraucht: 0, unbezahlt: 0, vorab: [] };
   if (k.jahr !== jahr) Object.assign(k, { jahr, wiederholbar: k.stand });
   staende.set(konto, k);
   return k;
@@ -178,15 +180,34 @@ function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: strin
 /**
  * Steuerzeile einer Buchung gegen den Saldenvortrag. Eine Eröffnung wiederholt den Stand vom Ende des Vorjahres, neu ist nur, was darüber
  * hinausgeht, und was davon weder zu einem früheren Vortrag noch zu einer Rechnung des Journals gehört, etwa der Rest einer
- * vorgetragenen Rechnung, deren weitere Zahlung nur die Eröffnung nennt. Im Soll ist es eine Gutschrift oder der Abschluss: Was er ausbucht, ist mit der nächsten Eröffnung wieder neu.
+ * vorgetragenen Rechnung, deren weitere Zahlung nur die Eröffnung nennt. Im Soll ist es eine Gutschrift oder der Abschluss: Was er
+ * ausbucht, ist mit der nächsten Eröffnung wieder neu.
  */
 function vortragen(k: Kontostand, { jahr }: Vortrag, betrag: Cents) {
   const wiederholt = hoechstens(betrag, k.wiederholbar);
   k.wiederholbar -= wiederholt;
-  const bekannt = summe(k.vorgetragen) - k.aufgeloest + summe(k.mitZahlung) - k.verbraucht + k.unbezahlt;
+  const bekannt = summe(k.vorgetragen) - k.aufgeloest + summe(k.mitZahlung) - k.verbraucht + k.unbezahlt - summe(k.vorab);
   const neu = betrag - wiederholt + hoechstens(wiederholt, k.stand - bekannt);
   if (jahr !== undefined) k.vorgetragen.push({ jahr, betrag: neu });
   k.stand += betrag - wiederholt;
+}
+
+/** Der Rest einer Umbuchung gehört zu Rechnungen, deren Zahlung erst kommt oder fehlt. Eine Rücknahme gibt zuerst diese Steuer wieder frei */
+function bucheVorab(k: Kontostand, datum: string, betrag: Cents) {
+  // let: was noch zu keiner Rechnung gehört
+  let rest = betrag;
+  for (const v of k.vorab) {
+    const zurueck = hoechstens(rest, -v.betrag);
+    v.betrag += zurueck;
+    rest -= zurueck;
+  }
+  const tage = [...new Set(k.mitZahlung.map((z) => z.datum).filter((tag) => tag > datum))].sort();
+  for (const tag of [...tage, undefined]) {
+    const steuer = tag === undefined ? k.unbezahlt : summe(k.mitZahlung.filter((z) => z.datum === tag));
+    const teil = hoechstens(rest, steuer - summe(k.vorab.filter((v) => v.datum === tag)));
+    if (teil !== 0) k.vorab.push({ datum: tag, betrag: teil });
+    rest -= teil;
+  }
 }
 
 /**
@@ -196,17 +217,16 @@ function vortragen(k: Kontostand, { jahr }: Vortrag, betrag: Cents) {
  */
 function aufloesen(k: Kontostand, datum: string, imSoll: Cents): Cents {
   const bezahlt = summe(k.vorgetragen.filter((v) => v.jahr <= k.jahr)) - k.aufgeloest;
-  const gezaehlt = summe(k.mitZahlung.filter((z) => z.datum <= datum)) - k.verbraucht;
+  const bisher = (z: { datum?: string }) => z.datum !== undefined && z.datum <= datum;
+  const gezaehlt = summe(k.mitZahlung.filter(bisher)) - summe(k.vorab.filter(bisher)) - k.verbraucht;
   const nurVortrag = k.vorgetragen.some((v) => v.betrag === imSoll) && !k.mitZahlung.some((z) => z.betrag === imSoll);
   const schonGezaehlt = hoechstens(nurVortrag ? imSoll - hoechstens(imSoll, bezahlt) : imSoll, gezaehlt);
   const betrag = hoechstens(imSoll - schonGezaehlt, bezahlt);
   k.verbraucht += schonGezaehlt;
   k.aufgeloest += betrag;
-  // Der Rest gehört zu einer Rechnung, deren Zahlung erst kommt. Eine Rücknahme gibt Steuer für die nächste Umbuchung frei
-  const rest = imSoll - schonGezaehlt - betrag;
-  const vorab = hoechstens(rest, rest > 0 ? summe(k.mitZahlung) - k.verbraucht : -k.verbraucht);
-  k.verbraucht += vorab;
-  k.unbezahlt -= hoechstens(rest - vorab, k.unbezahlt);
+  const frei = hoechstens(imSoll - schonGezaehlt - betrag, -k.verbraucht);
+  k.verbraucht += frei;
+  bucheVorab(k, datum, imSoll - schonGezaehlt - betrag - frei);
   return betrag;
 }
 
