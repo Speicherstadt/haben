@@ -206,13 +206,19 @@ export const documentSchema = z
   })
   .register(responseSchemas, { id: "Document" });
 
-/** Genauer Treffer wie externalId; Länge und Zeichen wie in der Ausgabe */
+const NUR_SICHTBAR = "Nummer ohne Steuerzeichen und unsichtbare Formatzeichen";
+
+/**
+ * Genauer Treffer wie externalId; Länge und Zeichen wie in der Ausgabe. Das Muster steht in der OpenAPI-Beschreibung und nennt
+ * deshalb nur, was auch andere Sprachen lesen; die übrigen Zeichen prüft die Regel der Ausgabe
+ */
 const rechnungsreferenz = z
   .string()
   .trim()
   .min(1)
   .max(RECHNUNGSREFERENZ_LAENGE)
-  .regex(RECHNUNGSREFERENZ_ZEICHEN, "Nummer ohne Steuerzeichen und unsichtbare Zeichen")
+  .regex(/^[^\p{Cc}]*$/u, { error: NUR_SICHTBAR, abort: true })
+  .refine((nummer) => RECHNUNGSREFERENZ_ZEICHEN.test(nummer), NUR_SICHTBAR)
   .optional();
 
 export const documentQuerySchema = z
@@ -223,8 +229,12 @@ export const documentQuerySchema = z
       .describe("neu = „Zu prüfen“ ohne Vorlagegrundlagen (abgelegt/in Vorlage ausgeschlossen, #3298), gebucht, wartend = wartet auf den Umrechnungskurs"),
     externalSource: z.string().trim().min(1).max(40).optional().describe("Nur Belege aus dieser Quelle"),
     externalId: z.string().trim().min(1).max(100).optional().describe("Mit externalSource: der Beleg zu diesem Dokument"),
-    buyerOrderReference: rechnungsreferenz.describe("Nur E-Rechnungen mit genau dieser Bestellnummer (BT-13)"),
-    despatchAdviceReference: rechnungsreferenz.describe("Nur E-Rechnungen mit genau dieser Lieferscheinnummer (BT-16)"),
+    buyerOrderReference: rechnungsreferenz.describe(
+      "Nur E-Rechnungen mit genau dieser Bestellnummer (BT-13); ohne Steuerzeichen und unsichtbare Formatzeichen",
+    ),
+    despatchAdviceReference: rechnungsreferenz.describe(
+      "Nur E-Rechnungen mit genau dieser Lieferscheinnummer (BT-16); ohne Steuerzeichen und unsichtbare Formatzeichen",
+    ),
     ...pageQuery,
   })
   .strict();

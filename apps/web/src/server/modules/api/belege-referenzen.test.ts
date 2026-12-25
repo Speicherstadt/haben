@@ -177,7 +177,7 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
     const response = await api.handleApiRequest(
       new Request(`http://localhost:3000/api/v1${path}`, { method, headers: { Authorization: `Bearer ${mit}` }, body }),
     );
-    return { status: response.status, json: (await response.json()) as Record<string, unknown> & { error?: { message: string } } };
+    return { status: response.status, json: (await response.json()) as Record<string, unknown> & { error?: { message: string; issues?: unknown[] } } };
   }
 
   async function hochladen(bytes: Uint8Array | string, filename: string) {
@@ -290,6 +290,8 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
       const antwort = await send("GET", `/belege?${new URLSearchParams({ [feld]: falsch })}`);
       expect(antwort.status, JSON.stringify(falsch)).toBe(400);
       expect(antwort.json.error!.message).toContain(feld);
+      // Ein Grund je Wert, auch wenn zwei Prüfungen anschlagen
+      expect(antwort.json.error!.issues, JSON.stringify(falsch)).toHaveLength(1);
     }
     expect((await filtern({ [feld]: "x".repeat(100) })).total).toBe(0);
   });
@@ -311,6 +313,8 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
       ["PO&#x200b;-&#xad;77&#x2066;", "PO-77"],
       ["PO&#xa0;0013", "PO\u00a00013"],
       [`Ü${"9".repeat(5_000)}`, `Ü${"9".repeat(99)}`],
+      // Zeichen über U+FFFF zählen in Ausgabe und Filter einfach
+      ["🧾".repeat(101), "🧾".repeat(100)],
     ];
     for (const [i, [roh, erwartet]] of faelle.entries()) {
       const format = i % 2 === 0 ? "xrechnung-ubl" : "xrechnung-cii";

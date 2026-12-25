@@ -51,6 +51,19 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(collect(doc.components, "$id")).toEqual([]);
   });
 
+  it("schreibt jedes Muster so, dass auch andere Sprachen es lesen: kein \\u{…}, das nur JavaScript kennt (#3498)", () => {
+    const muster = collect(doc, "pattern").filter((p) => typeof p === "string");
+    expect(muster.length).toBeGreaterThan(10);
+    expect(muster.filter((p) => p.includes("\\u{"))).toEqual([]);
+    const parameter = collect(doc.paths["/belege"], "parameters").flat() as { name: string; description?: string; schema: { pattern?: string } }[];
+    for (const name of ["buyerOrderReference", "despatchAdviceReference"]) {
+      const eintrag = parameter.find((p) => p.name === name);
+      expect(eintrag?.schema.pattern, name).toBe("^[^\\p{Cc}]*$");
+      // Was das Muster nicht sagt, sagt die Beschreibung
+      expect(JSON.stringify(eintrag), name).toContain("unsichtbare Formatzeichen");
+    }
+  });
+
   it("nennt die Instanzsperre bei 403 für jede schreibende Methode, auch bei eigenen Fehlern", () => {
     for (const route of routes) {
       const op = (doc.paths[route.path] as Record<string, { responses: { 403: { description: string } } }>)[route.method.toLowerCase()]!;

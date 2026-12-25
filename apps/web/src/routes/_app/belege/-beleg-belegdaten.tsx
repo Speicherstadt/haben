@@ -76,8 +76,8 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
   );
 }
 
-/** Links wie die Werte in den Feldern darüber; eine lange Nummer bricht um */
-const WERT_LINKS = { textAlign: "left", overflowWrap: "anywhere" } as const;
+/** Links wie die Werte in den Feldern darüber; eine lange Nummer bricht um, mehrere Leerzeichen bleiben auch beim Kopieren */
+const WERT_LINKS = { textAlign: "left", overflowWrap: "anywhere", whiteSpace: "pre-wrap" } as const;
 
 /** Bestell- und Lieferscheinnummer der E-Rechnung (#3498): nur zum Lesen, deshalb Name und Wert statt gesperrter Felder; was fehlt, steht nicht da */
 function Referenzen({ referenzen }: { referenzen: Detail["referenzen"] }) {

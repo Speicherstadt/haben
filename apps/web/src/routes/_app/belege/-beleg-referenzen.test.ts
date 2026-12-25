@@ -55,6 +55,12 @@ describe("Belegdaten: Bestell- und Lieferscheinnummer der E-Rechnung (#3498)", (
     expect(html).not.toMatch(/<img|<script/);
   });
 
+  it("zeigt mehrere Leerzeichen einer Nummer, damit die kopierte zum Filter der REST-API passt", () => {
+    const html = zeichne({ buyerOrderReference: "PO  0012", despatchAdviceReference: "LS  1" });
+    expect(html).toMatch(/<dd[^>]*white-space:pre-wrap[^>]*>PO {2}0012<\/dd>/);
+    expect(html).toMatch(/<dd[^>]*white-space:pre-wrap[^>]*>LS {2}1<\/dd>/);
+  });
+
   it("eine lange Nummer ohne Leerzeichen bricht um, und der Browser übersetzt sie nicht", () => {
     const lang = "9".repeat(100);
     const html = zeichne({ buyerOrderReference: lang, despatchAdviceReference: lang });
