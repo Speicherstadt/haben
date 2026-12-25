@@ -426,6 +426,70 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
         expect(await mitGegenprobe(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(10_000, 11_900) });
       });
 
+      /* Der zweite Vortrag ist die ältere Rechnung, der erste wiederholt, was schon im Journal steht. */
+      it("Journal beginnt ohne Eröffnung, im zweiten Jahr eine Rechnung daraus und eine ältere vorgetragen: Die ältere meldet der Abgleich", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          rechnungMitSteuerAuf(nichtFaellig),
+          buchung("eroeffnung-rechnung", "2027-01-01", satz("9000", nichtFaellig, 1_900)),
+          buchung("vortrag", "2027-01-01", satz(a.forderungen, "9000", 11_900)),
+          steuerEroeffnet,
+          { ...bezahlt, date: "2027-02-02" },
+          buchung("erloes", "2027-02-02", erloes),
+          buchung("steuer", "2027-02-28", steuer),
+        ]);
+        expect(await mitGegenprobe(2027)).toMatchObject({ gewinn: 11_900, ustJeMonat: [[2, 1_900]] });
+      });
+
+      it("Rechnung aus dem Journal im zweiten Jahr wiederholt und umgebucht, im dritten eine ältere vorgetragen: Die ältere meldet der Abgleich", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          rechnungMitSteuerAuf(nichtFaellig),
+          rate("rate-1", "2026-11-02"),
+          rate("rate-2", "2026-12-15"),
+          steuerEroeffnet,
+          buchung("umbuchung", "2027-01-31", steuer),
+          buchung("vortrag", "2028-01-01", satz(a.forderungen, "9000", 11_900)),
+          buchung("vortrag-steuer", "2028-01-01", satz("9000", nichtFaellig, 1_900)),
+          { ...bezahlt, date: "2028-02-02" },
+          buchung("erloes", "2028-02-02", erloes),
+          buchung("steuer", "2028-02-28", steuer),
+        ]);
+        expect((await jahr(2027)).gewinn).toBe(0);
+        expect(await mitGegenprobe(2028)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(10_000, 11_900) });
+      });
+
+      it.each([
+        ["mit Zahlungsbezug", "vortrag"],
+        ["ohne Zahlungsbezug", undefined],
+      ])("Gutschrift erst im zweiten Jahr vorgetragen, %s: −119,00 €, der Abgleich meldet es", async (_, bezug) => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          rechnungMitSteuerAuf(nichtFaellig),
+          rate("rate-1", "2026-11-02"),
+          rate("rate-2", "2026-12-15"),
+          buchung("umbuchung", "2026-12-31", steuer),
+          buchung("vortrag", "2027-01-01", [...satz("9000", a.forderungen, 11_900), ...satz(nichtFaellig, "9000", 1_900)]),
+          buchung("ausgezahlt", "2027-02-02", satz(a.forderungen, a.bank, 11_900), bezug),
+          buchung("erloes", "2027-02-02", satz(a.erloese[1900], "9000", 10_000)),
+          buchung("steuer", "2027-02-28", satz(a.ust[1900], nichtFaellig, 1_900)),
+        ]);
+        expect(await mitGegenprobe(2027)).toEqual({ gewinn: -11_900, ustJeMonat: [[2, -1_900]], abweichungen: abweichung(-10_000, -11_900) });
+      });
+
+      it("Vortrag und eine andere Rechnung zusammen umgebucht: Jede Steuer zählt einmal", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          vortrag,
+          bezahlt,
+          buchung("erloes", "2026-02-02", erloes),
+          rechnungMitSteuerAuf(nichtFaellig),
+          rate("zahlung", "2026-11-02"),
+          buchung("umbuchung", "2026-11-30", satz(nichtFaellig, a.ust[1900], 2_850)),
+        ]);
+        expect(await mitGegenprobe(2026)).toMatchObject({ gewinn: 17_850, ustJeMonat: [[11, 2_850]] });
+      });
+
       it("Eröffnung erst nach einer anderen Buchung auf das Steuerkonto gebucht: 119,00 €, der Abgleich meldet es", async () => {
         await reset(kr, mode);
         await importieren(kr, [

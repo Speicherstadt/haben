@@ -53,7 +53,6 @@ interface Vortrag {
 
 /** Ein Steuerkonto beim Lesen des Journals von vorn, Beträge im Haben positiv */
 interface Kontostand {
-  ersterTag: string;
   jahr: number;
   stand: Cents;
   /** Stand am Ende des Vorjahres, soweit ihn in diesem Jahr noch keine Eröffnung wiederholt hat */
@@ -136,35 +135,32 @@ async function vortraegeMitSteuer(q: Db | Tx): Promise<{ vortraege: Map<string, 
 function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: string): Kontostand {
   const konto = `${b.kontenrahmen}|${account}`;
   const jahr = kalenderjahr(b.date);
-  const k = staende.get(konto) ?? { ersterTag: b.date, jahr, stand: 0, wiederholbar: 0, vorgetragen: [], aufgeloest: 0 };
-  if (k.jahr !== jahr) Object.assign(k, { jahr, wiederholbar: Math.max(0, k.stand) });
+  const k = staende.get(konto) ?? { jahr, stand: 0, wiederholbar: 0, vorgetragen: [], aufgeloest: 0 };
+  if (k.jahr !== jahr) Object.assign(k, { jahr, wiederholbar: k.stand });
   staende.set(konto, k);
   return k;
 }
 
-/** Löst vorgetragene Steuer auf, höchstens den offenen Teil, der bis zum Ende des Jahres bezahlt ist: So ändert eine spätere Zahlung kein früheres Jahr */
-function aufloesen(k: Kontostand, imSoll: Cents): Cents {
-  const offen = k.vorgetragen.filter((v) => v.jahr <= k.jahr).reduce((summe, v) => summe + v.betrag, 0) - k.aufgeloest;
-  const seite = Math.sign(offen);
-  const betrag = seite * Math.max(0, Math.min(seite * imSoll, seite * offen));
-  k.aufgeloest += betrag;
-  return betrag;
-}
+/** Der Teil von `betrag`, der in `grenze` aufgeht: höchstens so viel und nur mit demselben Vorzeichen */
+const hoechstens = (betrag: Cents, grenze: Cents): Cents => (betrag > 0 ? Math.max(0, Math.min(betrag, grenze)) : Math.min(0, Math.max(betrag, grenze)));
 
 /**
  * Steuerzeile einer Buchung gegen den Saldenvortrag. Eine Eröffnung wiederholt den Stand vom Ende des Vorjahres, neu ist nur, was darüber
- * hinausgeht. Im Soll steht sie für eine Gutschrift, wenn eine Zahlung sie nennt oder das Konto mit ihr beginnt. Sonst ist es der Abschluss
- * oder die Auflösung: Was sie an vorgetragener Steuer ausbucht, ist mit der nächsten Eröffnung wieder neu.
+ * hinausgeht. Im Soll ist es eine Gutschrift oder der Abschluss: Was er ausbucht, ist mit der nächsten Eröffnung wieder neu.
  */
-function vortragen(k: Kontostand, { mitBezug, jahr }: Vortrag, date: string, betrag: Cents) {
-  if (betrag < 0 && !mitBezug && date !== k.ersterTag) {
-    k.stand -= aufloesen(k, -betrag);
-    return;
-  }
-  const wiederholt = Math.max(0, Math.min(betrag, k.wiederholbar));
+function vortragen(k: Kontostand, { mitBezug, jahr }: Vortrag, betrag: Cents) {
+  const wiederholt = hoechstens(betrag, k.wiederholbar);
   k.wiederholbar -= wiederholt;
   k.stand += betrag - wiederholt;
   if (jahr !== undefined) k.vorgetragen.push({ jahr, betrag: mitBezug ? betrag : betrag - wiederholt });
+}
+
+/** Löst vorgetragene Steuer auf, höchstens den offenen Teil, der bis zum Ende des Jahres bezahlt ist: So ändert eine spätere Zahlung kein früheres Jahr */
+function aufloesen(k: Kontostand, imSoll: Cents): Cents {
+  const bezahlt = k.vorgetragen.filter((v) => v.jahr <= k.jahr).reduce((summe, v) => summe + v.betrag, 0);
+  const betrag = hoechstens(imSoll, bezahlt - k.aufgeloest);
+  k.aufgeloest += betrag;
+  return betrag;
 }
 
 /**
@@ -186,7 +182,7 @@ export async function umgebuchteVortragssteuer(q: Db | Tx, year: number): Promis
     for (const z of b.zeilen.filter((zeile) => konten.includes(zeile.account))) {
       const k = kontostand(staende, b, z.account);
       if (vortrag) {
-        vortragen(k, vortrag, b.date, z.credit - z.debit);
+        vortragen(k, vortrag, z.credit - z.debit);
         continue;
       }
       k.stand += z.credit - z.debit;
