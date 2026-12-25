@@ -39,13 +39,13 @@ export function PlanAusgenommen({
         <tbody>
           {posten.map(({ zeile, jahr, label }) => (
             <tr key={planZeileSchluessel(zeile)}>
-              <td>
+              <th scope="row">
                 {zeile.bezeichnung || label}
                 <div className="small muted">
                   {zeile.bezeichnung && `${label} · `}
                   {zeile.ausgenommen}
                 </div>
-              </td>
+              </th>
               <td className="num">{formatEuro(jahr)}</td>
               {onUebernehmen && (
                 <td className="num">

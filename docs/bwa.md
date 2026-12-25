@@ -84,9 +84,9 @@ Solange es keinen gibt, zeigt die Seite einen Vorschlag, den **Plan anlegen** so
 - **Veränderung in %** gilt nur für diesen Rest, nicht für das, was feststeht.
 - **Verteilung:** wie bisher gebucht oder gleichmäßig auf die Monate.
 
-Ein Klick auf eine Zeile zeigt, woraus sie besteht; am Handy stehen dort auch die Monate.
+Ein Klick auf eine Zeile zeigt, woraus sie besteht, und die Monate auf den Cent.
 
-Unter **Nicht eingeplant** steht mit Grund, was nicht zählt: ein Partner mit Buchungen in nur einem Monat und mehr als einem Viertel der Kostenart, Erstattungen, der Buchwert verkaufter Anlagen, Betriebs- und Periodenfremdes sowie beendete Verträge, Darlehen und Anlagen. **Übernehmen** nimmt den Posten in den Plan, auch später noch.
+Unter **Nicht eingeplant** steht mit Grund, was nicht zählt: ein Partner mit Buchungen in nur einem Monat und mehr als einem Viertel der Kostenart, Erstattungen, der Buchwert verkaufter Anlagen, Betriebs- und Periodenfremdes sowie beendete Verträge, Darlehen und Anlagen. **Übernehmen** nimmt den Posten in den Plan, auch später noch; **Nicht einplanen** in der geöffneten Zeile nimmt ihn wieder heraus.
 
 Grenzen:
 
@@ -94,7 +94,7 @@ Grenzen:
 - Eine stornierte wiederkehrende Rechnung ohne Ersatz zählt im laufenden Jahr weiter mit.
 - Kommen für ein Darlehen keine Raten mehr, obwohl noch etwas offen ist, bleibt es bei den Zinsen des Vorjahres.
 - Bei mehreren [Betrieben](buchhaltung.md#mehrere-betriebe) mit unterschiedlichem Vorsteuerabzug gilt für künftige Belege der Abzug aus den Firmendaten.
-- Nach einer Umstellung des Wirtschaftsjahres passen die Monate nicht mehr. Haben weist darauf hin; lösche den Plan und leg ihn neu an.
+- Nach einer Umstellung des Wirtschaftsjahres passen die Monate nicht mehr. Haben weist darauf hin; lösche den Plan und leg ihn neu an, solange sich das Jahr noch planen lässt.
 
 <a id="bwa-für-gmbh-und-ug"></a>
 

@@ -14,59 +14,69 @@ export function reglerEingabe(text: string): { regler: BasisPoints; fehler: stri
     : { regler, fehler: null };
 }
 
-/** „5“, „−2,5“ für das Feld, ohne Prozentzeichen */
-const alsText = (regler: BasisPoints) =>
+/** „5“, „−2,5“, ohne Prozentzeichen */
+export const prozentText = (regler: BasisPoints) =>
   String(regler / 100)
     .replace(".", ",")
     .replace("-", "−");
 
-type Wahl = Pick<Vorgaben, "regler" | "verteilung">;
+/**
+ * Der getippte Regler. Er gilt erst nach `uebernehmen` (beim Verlassen und mit Enter, nicht bei jeder Ziffer): Jede Änderung rechnet
+ * den Vorschlag neu. Bis dahin ist `gilt` falsch.
+ */
+export function useReglerEingabe(regler: BasisPoints, onChange: (regler: BasisPoints) => void) {
+  const [text, setText] = useState(prozentText(regler));
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [stand, setStand] = useState(regler);
+  // Neuer Regler aus der Adresse, auch über „Zurück“: angleichen, ohne das Feld neu aufzubauen
+  if (stand !== regler) {
+    setStand(regler);
+    setText(prozentText(regler));
+    setFehler(null);
+  }
+  const eingabe = reglerEingabe(text);
+  const uebernehmen = () => {
+    setFehler(eingabe.fehler);
+    if (!eingabe.fehler && eingabe.regler !== regler) onChange(eingabe.regler);
+  };
+  return { text, setText, fehler, uebernehmen, gilt: !eingabe.fehler && eingabe.regler === regler };
+}
 
-export function PlanVorgaben({ regler, verteilung, onChange }: Wahl & { onChange: (wahl: Wahl) => void }) {
+interface PlanVorgabenProps {
+  eingabe: ReturnType<typeof useReglerEingabe>;
+  verteilung: Vorgaben["verteilung"];
+  onVerteilung: (verteilung: Vorgaben["verteilung"]) => void;
+}
+
+export function PlanVorgaben({ eingabe, verteilung, onVerteilung }: PlanVorgabenProps) {
   return (
     <div className="form-row plan-vorgaben">
-      <ReglerFeld regler={regler} onChange={(neu) => onChange({ regler: neu, verteilung })} />
+      <Field
+        label="Veränderung in %"
+        hint="Gilt für alles Geschätzte; Dauerbelege, Vorlagen, AfA und Zinsen bleiben, wie sie sind"
+        error={eingabe.fehler}
+        announceError
+      >
+        {(control) => (
+          <input
+            {...control}
+            inputMode="text"
+            autoComplete="off"
+            value={eingabe.text}
+            onChange={(e) => eingabe.setText(e.target.value)}
+            onBlur={eingabe.uebernehmen}
+            onKeyDown={(e) => e.key === "Enter" && eingabe.uebernehmen()}
+          />
+        )}
+      </Field>
       <Field label="Verteilung auf die Monate">
         {(control) => (
-          <select {...control} value={verteilung} onChange={(e) => onChange({ regler, verteilung: e.target.value as Wahl["verteilung"] })}>
+          <select {...control} value={verteilung} onChange={(e) => onVerteilung(e.target.value as Vorgaben["verteilung"])}>
             <option value="saisonal">Wie bisher gebucht</option>
             <option value="gleichmaessig">Gleichmäßig</option>
           </select>
         )}
       </Field>
     </div>
-  );
-}
-
-/** Übernimmt beim Verlassen und mit Enter, nicht bei jeder Ziffer: Jede Änderung rechnet den Vorschlag neu */
-function ReglerFeld({ regler, onChange }: { regler: BasisPoints; onChange: (regler: BasisPoints) => void }) {
-  const [text, setText] = useState(alsText(regler));
-  const [fehler, setFehler] = useState<string | null>(null);
-  const [stand, setStand] = useState(regler);
-  // Neuer Regler aus der Adresse, auch über „Zurück“: angleichen, ohne das Feld neu aufzubauen
-  if (stand !== regler) {
-    setStand(regler);
-    setText(alsText(regler));
-    setFehler(null);
-  }
-  const uebernehmen = () => {
-    const eingabe = reglerEingabe(text);
-    setFehler(eingabe.fehler);
-    if (!eingabe.fehler && eingabe.regler !== regler) onChange(eingabe.regler);
-  };
-  return (
-    <Field label="Veränderung in %" hint="Gilt für alles Geschätzte; Dauerbelege, Vorlagen, AfA und Zinsen bleiben, wie sie sind" error={fehler}>
-      {(control) => (
-        <input
-          {...control}
-          inputMode="text"
-          autoComplete="off"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={uebernehmen}
-          onKeyDown={(e) => e.key === "Enter" && uebernehmen()}
-        />
-      )}
-    </Field>
   );
 }

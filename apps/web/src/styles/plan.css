@@ -1,8 +1,12 @@
-/* Planungsseite (#1611): zwölf Monatsspalten nur, wo sie Platz haben; am Handy stehen die Monate in der geöffneten Zeile */
-.plan-tabelle abbr { text-decoration: none; }
-.plan-monate-handy { display: none; }
+/* Planungsseite (#1611): zwölf Monatsspalten nur, wo sie Platz haben. Reicht der nicht, bleibt die Position beim Rollen stehen */
+.plan-tabelle :is(th, td):first-child { position: sticky; left: 0; background: var(--surface); }
+.plan-je-monat { max-width: 420px; margin-top: 20px; }
+.plan-je-monat caption { text-align: left; font-weight: 600; padding: 0 8px 8px; }
 @media (max-width: 720px) {
   .plan-monat { display: none; }
-  .report-table.plan-monate-handy { display: table; width: 100%; margin-top: 16px; }
+  .report-table.plan-je-monat { width: 100%; max-width: none; }
+}
+@media (pointer: coarse) {
+  .plan-tabelle tbody th a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 .form-row.plan-vorgaben { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 320px)); align-items: start; }

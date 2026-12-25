@@ -7,6 +7,7 @@ import {
   planZeileSchluessel,
   type BwaForm,
   type Cents,
+  type PlanAnsichtZeile,
   type PlanHerkunft,
   type PlanZeile,
 } from "@haben/core";
@@ -16,7 +17,7 @@ import { ScrollBox, ScrollTable } from "./ScrollTable.tsx";
 
 /*
  * Plan in den Zeilen der BWA (#1611): Jahr, Herkunft und je Monat ein Betrag. Eine Zeile öffnet darunter, woraus sie besteht.
- * Am Handy fehlen die Monatsspalten (plan.css); die Monate stehen dann in der geöffneten Zeile untereinander.
+ * Die geöffnete Zeile nennt auch die Monate auf den Cent; am Handy fehlen dafür die Monatsspalten (plan.css).
  */
 
 export const HERKUNFT_TEXT: Record<PlanHerkunft, string> = {
@@ -37,6 +38,10 @@ interface PlanTabelleProps {
   form: BwaForm;
   zeilen: readonly PlanZeile[];
   monate: readonly string[];
+  /** „Vorschlag 2027“ oder „Plan 2027“ */
+  titel: string;
+  /** Woraus ein gespeicherter Plan entstanden ist */
+  herkunft?: string;
   /** Bezeichnung des Jahres, etwa „2027“ oder „2026/27“ */
   jahr: string;
   offen: string | undefined;
@@ -45,19 +50,21 @@ interface PlanTabelleProps {
   busy: boolean;
 }
 
-export function PlanTabelle({ form, zeilen, monate, jahr, offen, onAusnehmen, busy }: PlanTabelleProps) {
+export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen, onAusnehmen, busy }: PlanTabelleProps) {
   const ansicht = planAnsicht(form, zeilen, monate);
-  const offeneZeile = ansicht.find((z) => z.key === offen && z.art === "zeile");
+  const offeneZeile = ansicht.find((z) => z.key === offen);
   return (
     <>
       <section className="card" aria-labelledby="plan-titel">
-        <h2 id="plan-titel">Plan {jahr}</h2>
+        <h2 id="plan-titel">{titel}</h2>
+        {herkunft && <p className="small muted">{herkunft}</p>}
         <p className="small muted">
-          Beträge ohne Umsatzsteuer<span className="plan-monat">, Monate in ganzen Euro</span>. Eine Zeile öffnet, woraus sie besteht.
+          Beträge ohne Umsatzsteuer<span className="plan-monat">, Monate in ganzen Euro</span>. Ein Klick auf eine Zeile zeigt, woraus sie besteht, und die
+          Monate auf den Cent.
         </p>
-        <ScrollBox label={`Plan ${jahr}`}>
+        <ScrollBox label={`${titel} je Monat`}>
           <table className="report-table euer-table plan-tabelle">
-            <caption className="visually-hidden">Plan {jahr}</caption>
+            <caption className="visually-hidden">{titel}</caption>
             <thead>
               <tr>
                 <th scope="col">Position</th>
@@ -66,7 +73,8 @@ export function PlanTabelle({ form, zeilen, monate, jahr, offen, onAusnehmen, bu
                 </th>
                 {monate.map((monat) => (
                   <th scope="col" className="num plan-monat" key={monat}>
-                    <abbr title={monatName(monat)}>{monatName(monat).slice(0, 3)}</abbr>
+                    <span aria-hidden="true">{monatName(monat).slice(0, 3)}</span>
+                    <span className="visually-hidden">{monatName(monat)}</span>
                   </th>
                 ))}
               </tr>
@@ -75,18 +83,14 @@ export function PlanTabelle({ form, zeilen, monate, jahr, offen, onAusnehmen, bu
               {ansicht.map((z) => (
                 <tr key={z.key} className={z.art === "summe" ? "euer-total" : z.art === "ergebnis" ? "euer-result" : undefined}>
                   <th scope="row" className={z.art === "zeile" ? "euer-label" : undefined}>
-                    {z.art === "zeile" ? (
-                      <Link
-                        from="/auswertungen/planung"
-                        search={(s) => ({ ...s, zeile: z.key === offen ? undefined : z.key })}
-                        hash={z.key === offen ? undefined : "details"}
-                        aria-expanded={z.key === offen}
-                      >
-                        {z.label}
-                      </Link>
-                    ) : (
-                      z.label
-                    )}
+                    <Link
+                      from="/auswertungen/planung"
+                      search={(s) => ({ ...s, zeile: z.key === offen ? undefined : z.key })}
+                      hash={z.key === offen ? undefined : "details"}
+                      aria-expanded={z.key === offen}
+                    >
+                      {z.label}
+                    </Link>
                     {z.herkuenfte.length > 0 && <div className="small muted">{z.herkuenfte.map((h) => HERKUNFT_TEXT[h]).join(", ")}</div>}
                   </th>
                   <td className="num">{formatEuro(z.jahr)}</td>
@@ -106,45 +110,9 @@ export function PlanTabelle({ form, zeilen, monate, jahr, offen, onAusnehmen, bu
           <h2 id="details-titel">
             {offeneZeile.label} · {jahr}
           </h2>
-          <ScrollTable className="report-table">
-            <caption className="visually-hidden">Woraus {offeneZeile.label} besteht</caption>
-            <thead>
-              <tr>
-                <th scope="col">Herkunft</th>
-                <th scope="col">Bezeichnung</th>
-                <th scope="col" className="num">
-                  Jahr
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {planBestandteile(form, zeilen, offeneZeile.key).map(({ zeile, jahr: betrag }) => (
-                <tr key={planZeileSchluessel(zeile)}>
-                  <td>{HERKUNFT_TEXT[zeile.herkunft]}</td>
-                  <td>
-                    {zeile.bezeichnung || "Laufendes"}
-                    {onAusnehmen && einzelnUebernommen(zeile) && (
-                      <>
-                        {" "}
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          disabled={busy}
-                          aria-label={`${zeile.bezeichnung || "Posten"} nicht einplanen`}
-                          onClick={() => onAusnehmen(zeile)}
-                        >
-                          Nicht einplanen
-                        </button>
-                      </>
-                    )}
-                  </td>
-                  <td className="num">{formatEuro(betrag)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </ScrollTable>
-          <ScrollTable className="report-table plan-monate-handy">
-            <caption className="visually-hidden">{offeneZeile.label} je Monat</caption>
+          {offeneZeile.art === "zeile" && <Bestandteile form={form} zeilen={zeilen} zeile={offeneZeile} onAusnehmen={onAusnehmen} busy={busy} />}
+          <ScrollTable className="report-table plan-je-monat">
+            <caption>Je Monat</caption>
             <tbody>
               {offeneZeile.monate.map((betrag, i) => (
                 <tr key={monate[i]}>
@@ -157,5 +125,49 @@ export function PlanTabelle({ form, zeilen, monate, jahr, offen, onAusnehmen, bu
         </section>
       )}
     </>
+  );
+}
+
+type BestandteileProps = Pick<PlanTabelleProps, "form" | "zeilen" | "onAusnehmen" | "busy"> & { zeile: PlanAnsichtZeile };
+
+function Bestandteile({ form, zeilen, zeile: { key, label }, onAusnehmen, busy }: BestandteileProps) {
+  return (
+    <ScrollTable className="report-table">
+      <caption className="visually-hidden">Woraus {label} besteht</caption>
+      <thead>
+        <tr>
+          <th scope="col">Herkunft</th>
+          <th scope="col">Bezeichnung</th>
+          <th scope="col" className="num">
+            Jahr
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {planBestandteile(form, zeilen, key).map(({ zeile, jahr: betrag }) => (
+          <tr key={planZeileSchluessel(zeile)}>
+            <td>{HERKUNFT_TEXT[zeile.herkunft]}</td>
+            <th scope="row">
+              {zeile.bezeichnung || "Ohne eigenen Posten"}
+              {onAusnehmen && einzelnUebernommen(zeile) && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={busy}
+                    aria-label={`${zeile.bezeichnung || "Posten"} nicht einplanen`}
+                    onClick={() => onAusnehmen(zeile)}
+                  >
+                    Nicht einplanen
+                  </button>
+                </>
+              )}
+            </th>
+            <td className="num">{formatEuro(betrag)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </ScrollTable>
   );
 }

@@ -2,7 +2,8 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-vi.mock("../../today.ts", () => ({ today: () => "2027-02-15" }));
+const uhr = vi.hoisted(() => ({ heute: "2027-02-15" }));
+vi.mock("../../today.ts", () => ({ today: () => uhr.heute }));
 
 /* Planungsseite (#1611): gespeicherter Plan oder Vorschlag. Alle Daten sind erfunden. */
 describe.skipIf(!testDatabaseUrl)("Planungsseite (Postgres, #1611)", () => {
@@ -26,10 +27,13 @@ describe.skipIf(!testDatabaseUrl)("Planungsseite (Postgres, #1611)", () => {
               'DE123456789', 'BY', 'DE89370400440532013000', 'ist', 'SKR03', ${rechtsform})`;
   }
 
-  beforeEach(() => firma("einzelunternehmen"));
+  beforeEach(async () => {
+    uhr.heute = "2027-02-15";
+    await firma("einzelunternehmen");
+  });
 
   it("zeigt ohne Angabe das laufende Jahr mit Vorschlag und die planbaren Jahre", async () => {
-    expect(await auswertungen.planSeite(undefined, VORGABEN)).toEqual({
+    expect(await auswertungen.planSeite(undefined, VORGABEN, true)).toEqual({
       jahr: 2027,
       jahre: [2026, 2027, 2028],
       form: "form43",
@@ -40,15 +44,27 @@ describe.skipIf(!testDatabaseUrl)("Planungsseite (Postgres, #1611)", () => {
 
   it("zeigt einen gespeicherten Plan statt des Vorschlags", async () => {
     const { id } = await auswertungen.planAnlegen("test-user", 2028, { ...VORGABEN, basis: { von: "2026-01-01", bis: "2026-12-31" }, zeilen: [] });
-    expect(await auswertungen.planSeite(2028, VORGABEN)).toMatchObject({ jahr: 2028, plan: { id, regler: 500 }, vorschlag: null });
+    expect(await auswertungen.planSeite(2028, VORGABEN, true)).toMatchObject({ jahr: 2028, plan: { id, regler: 500 }, vorschlag: null });
   });
 
   it("schlägt in einem Jahr, das sich nicht planen lässt, nichts vor", async () => {
-    expect(await auswertungen.planSeite(2024, VORGABEN)).toMatchObject({ jahr: 2024, plan: null, vorschlag: null });
+    expect(await auswertungen.planSeite(2024, VORGABEN, true)).toMatchObject({ jahr: 2024, plan: null, vorschlag: null });
   });
 
   it("nimmt für eine GmbH die Zeilen der Form 01", async () => {
     await firma("gmbh");
-    expect((await auswertungen.planSeite(2027, VORGABEN)).form).toBe("form01");
+    expect((await auswertungen.planSeite(2027, VORGABEN, true)).form).toBe("form01");
+  });
+
+  it("nennt auch ältere Jahre mit Plan, die sich nicht mehr planen lassen", async () => {
+    await auswertungen.planAnlegen("test-user", 2026, { ...VORGABEN, basis: { von: "2026-01-01", bis: "2026-12-31" }, zeilen: [] });
+    uhr.heute = "2028-02-15";
+    expect((await auswertungen.planSeite(undefined, VORGABEN, true)).jahre).toEqual([2026, 2027, 2028, 2029]);
+  });
+
+  it("nennt der Steuerberatung keinen Vorschlag, wohl aber den Plan", async () => {
+    expect(await auswertungen.planSeite(2028, VORGABEN, false)).toMatchObject({ plan: null, vorschlag: null });
+    const { id } = await auswertungen.planAnlegen("test-user", 2028, { ...VORGABEN, basis: { von: "2026-01-01", bis: "2026-12-31" }, zeilen: [] });
+    expect(await auswertungen.planSeite(2028, VORGABEN, false)).toMatchObject({ plan: { id }, vorschlag: null });
   });
 });

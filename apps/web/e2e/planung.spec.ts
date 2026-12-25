@@ -14,7 +14,7 @@ test.use({ storageState: SESSION });
 test.describe.configure({ mode: "serial" });
 
 const JAHR = YEAR + 1;
-const plan = (page: Page) => page.getByRole("table", { name: `Plan ${JAHR}` });
+const plan = (page: Page, titel: "Plan" | "Vorschlag") => page.getByRole("table", { name: `${titel} ${JAHR}` });
 
 async function loeschen(page: Page) {
   await page.getByRole("button", { name: "Plan löschen" }).click();
@@ -29,26 +29,37 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Planung ${YEAR}`);
 
   await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
-  await plan(page).getByRole("link", { name: "Raumkosten" }).click();
+  await plan(page, "Vorschlag").getByRole("link", { name: "Raumkosten" }).click();
   const details = page.getByRole("region", { name: `Raumkosten · ${JAHR}` });
   // 500 € netto im Monat aus dem Grundbestand: Der Regler ändert daran nichts
   const miete = details.getByRole("row", { name: /Büromiete Hafenstraße/ });
   await expect(miete).toContainText("6.000,00 €");
   await page.getByLabel("Veränderung in %").fill("10");
-  await page.getByLabel("Veränderung in %").press("Enter");
+  await mitServerAufrufen(page, () => page.getByLabel("Veränderung in %").press("Enter"));
   await expect(page).toHaveURL(/regler=1000/);
   await expect(miete).toContainText("6.000,00 €");
 
   await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
-  await expect(page.getByRole("button", { name: "Plan löschen" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeFocused();
   try {
+    await expect(page.getByText(/^Angelegt aus Buchungen vom .*, Veränderung 10 %, verteilt wie bisher gebucht\.$/)).toBeVisible();
     await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
     await expect(page.getByRole("button", { name: "Plan anlegen" })).toHaveCount(0);
-    await expect(plan(page).getByRole("rowheader", { name: /Raumkosten/ })).toContainText("Dauerbelege");
+    await expect(plan(page, "Plan").getByRole("rowheader", { name: /Raumkosten/ })).toContainText("Dauerbelege");
   } finally {
     await loeschen(page);
   }
+  await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} gelöscht.` })).toBeFocused();
   await expect(page.getByRole("button", { name: "Plan anlegen" })).toBeVisible();
+});
+
+test("Planung: Eine Veränderung direkt vor dem Klick wird erst gerechnet, nicht mit dem alten Stand gespeichert", async ({ page }) => {
+  await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
+  await page.getByLabel("Veränderung in %").fill("50");
+  await page.getByRole("button", { name: "Plan anlegen" }).click();
+  await expect(page.getByText(/^Noch nicht angelegt/)).toBeVisible();
+  await expect(page).toHaveURL(/regler=5000/);
+  await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
 });
 
 test("Planung: ungültige Veränderung meldet das Feld, der Vorschlag bleibt", async ({ page }) => {
@@ -66,12 +77,15 @@ for (const modus of ["hell", "dunkel"] as const)
     await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
     await page.setViewportSize(HANDY);
     await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=raum`);
-    await expect(plan(page).getByRole("columnheader", { name: "Januar" })).toHaveCount(0);
-    const monate = page.getByRole("table", { name: "Raumkosten je Monat" });
+    await expect(plan(page, "Vorschlag").getByRole("columnheader", { name: "Januar" })).toHaveCount(0);
+    const monate = page.getByRole("table", { name: "Je Monat" });
     await expect(monate.getByRole("rowheader")).toHaveCount(12);
     // So breit wie die Tabelle darüber, nicht nur so breit wie ihr Inhalt
     const breite = async (name: string) => (await page.getByRole("table", { name }).boundingBox())!.width;
-    expect(await breite("Raumkosten je Monat")).toBeCloseTo(await breite("Woraus Raumkosten besteht"), 0);
+    expect(await breite("Je Monat")).toBeCloseTo(await breite("Woraus Raumkosten besteht"), 0);
+    // Auch das Ergebnis hat seine Monate, die Spalten dafür fehlen am Handy
+    await plan(page, "Vorschlag").getByRole("link", { name: "Ergebnis ohne Umsatzsteuer" }).click();
+    await expect(page.getByRole("region", { name: `Ergebnis ohne Umsatzsteuer · ${JAHR}` }).getByRole("rowheader")).toHaveCount(12);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(await axeVerstoesse(page)).toEqual([]);
   });
