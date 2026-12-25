@@ -96,7 +96,7 @@ export async function liquiditaetsvorschau(
   const vorschau = rechne(posten);
   const verschoben = szenario ? verschiebePosten(posten, szenario, k.bundesland) : posten;
   // Ein alter Link kann einen gelöschten Planposten nennen; dann fehlt nichts, und es gibt kein Szenario
-  const weglassen = ohne === ALLE_PLANPOSTEN || vonHand.planposten.some((p) => p.id === ohne) ? ohne : undefined;
+  const weglassen = vonHand.planposten.some((p) => ohne === ALLE_PLANPOSTEN || p.id === ohne) ? ohne : undefined;
   const imSzenario = weglassen ? ohnePlanposten(verschoben, weglassen) : verschoben;
   return {
     vorschau,

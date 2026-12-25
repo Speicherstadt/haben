@@ -73,6 +73,18 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
     expect(eintraege[2]!.alt).toMatchObject({ text: "Privatentnahme", first_date: "2026-12-01", recurrence: "P1M" });
   });
 
+  it("ändern und löschen treffen nur den einen", async () => {
+    const entnahme = await liquiditaet.savePlanposten(ACTOR, { id: null, ...ENTNAHME });
+    const laptop = await liquiditaet.savePlanposten(ACTOR, { id: null, ...LAPTOP });
+    await liquiditaet.savePlanposten(ACTOR, { id: laptop, ...LAPTOP, betrag: 300_000 });
+    expect(await liquiditaet.listPlanposten()).toEqual([
+      { id: entnahme, ...ENTNAHME },
+      { id: laptop, ...LAPTOP, betrag: 300_000 },
+    ]);
+    await liquiditaet.deletePlanposten(ACTOR, laptop);
+    expect(await liquiditaet.listPlanposten()).toEqual([{ id: entnahme, ...ENTNAHME }]);
+  });
+
   it("ein gelöschter Planposten lässt sich nicht mehr ändern", async () => {
     const id = await liquiditaet.savePlanposten(ACTOR, { id: null, ...LAPTOP });
     await liquiditaet.deletePlanposten(ACTOR, id);
@@ -91,6 +103,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
     ["unmöglicher Tag", { ersterTermin: "2027-02-30" }],
     ["vertipptes Jahr", { ersterTermin: "0206-12-01" }],
   ])("lehnt ab: %s", async (_, falsch) => {
+    // Schon das Schema, nicht erst die Datenbank: Nur dessen Meldung ist für die Person gedacht
+    expect(liquiditaet.planpostenSchema.safeParse({ id: null, ...ENTNAHME, ...falsch }).success).toBe(false);
     await expect(liquiditaet.savePlanposten(ACTOR, { id: null, ...ENTNAHME, ...falsch })).rejects.toThrow();
     expect(await liquiditaet.listPlanposten()).toEqual([]);
   });
@@ -144,6 +158,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
   });
 
   it("lässt im Szenario einen oder alle weg, die Vorschau daneben bleibt", async () => {
+    expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "4w", { ohnePlanposten: "alle" })).szenario).toBeNull();
     await liquiditaet.savePlanposten(ACTOR, { id: null, ...ENTNAHME });
     const laptop = await liquiditaet.savePlanposten(ACTOR, { id: null, ...LAPTOP });
     const ohne = await liquiditaet.liquiditaetsvorschau(HEUTE, "4w");

@@ -81,7 +81,7 @@ function LiquiditaetPage() {
   const mit = szenario?.vorschau ?? null;
   const inhaber = darf(user.role, "inhaber");
   // Eine ID aus einem alten Link gibt es vielleicht nicht mehr; der Server rechnet dann auch kein Szenario
-  const ohnePlan = suche.ohnePlanposten === ALLE_PLANPOSTEN || planposten.some((p) => p.id === suche.ohnePlanposten) ? suche.ohnePlanposten : undefined;
+  const ohnePlan = planposten.some((p) => suche.ohnePlanposten === ALLE_PLANPOSTEN || p.id === suche.ohnePlanposten) ? suche.ohnePlanposten : undefined;
   const planpostenOeffnen = (id: string | undefined) =>
     navigate({ search: { ...suche, planposten: id as Suche["planposten"] }, replace: id === undefined, resetScroll: false });
   const neu = (s: Partial<Suche>) => navigate({ search: { ...suche, zeitraum: undefined, ...s }, resetScroll: false });
