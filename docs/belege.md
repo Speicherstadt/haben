@@ -244,7 +244,7 @@ Am offenen Beleg steht deshalb der Hinweis „Für diese Rechnung kann eine E-Re
 
 - Haben hat in der Datei keine E-Rechnung erkannt,
 - Belegdatum und Leistung liegen ab dem 1.1.2027,
-- der Lieferant sitzt in Deutschland (ohne gewählten Kontakt zählt die USt-IdNr.),
+- der Lieferant sitzt in Deutschland (ohne gewählten Kontakt: die USt-IdNr. beginnt mit DE oder fehlt),
 - die Rechnung weist Umsatzsteuer aus und beträgt mehr als 250 € brutto (bei einer [Abrechnung über einen Zeitraum](#abrechnung-über-einen-zeitraum) zählen die Kosten, nicht die Differenz),
 - am Lieferanten ist nichts anderes vermerkt.
 
@@ -252,14 +252,18 @@ Speichern, Buchen, Vorsteuer und Voranmeldung ändern sich nicht. Darf der Liefe
 
 | Vermerk | Kein Hinweis |
 | --- | --- |
-| darf 2027 noch sonstige Rechnungen schicken | an Belegen mit Datum bis 31.12.2027 |
+| darf 2027 noch Papier oder einfaches PDF schicken | an Belegen mit Datum bis 31.12.2027 |
 | Kleinunternehmer | an allen Belegen ([§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html)) |
 
 Ein Kleinunternehmer weist keine Umsatzsteuer aus; steht sie trotzdem auf seiner Rechnung, ist sie [keine Vorsteuer](#beträge). Frag ihn dann, ob er noch Kleinunternehmer ist.
 
 Sonst bitte ihn um eine E-Rechnung: Bezieht sie sich eindeutig auf die erste Rechnung, wirkt die Berichtigung zurück. Ohne sie kann der Abzug möglich bleiben, wenn sich die Voraussetzungen aus der vorhandenen Rechnung und weiteren Unterlagen sicher nachweisen lassen. Das Finanzamt beanstandet den Vorsteuerabzug auch nicht, wenn du nach dem, was du weißt, von der Übergangsregel ausgehen durftest ([Fragen und Antworten des BMF](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html), Frage 12b). Stimm dich im Zweifel mit deiner Steuerberatung ab.
 
-Einige Ausnahmen erkennt Haben nicht, der Hinweis steht dann zu Unrecht da: Fahrausweise, Bescheide über öffentliche Abgaben (bis 30.6.2030) und vereinbarte EDI-Verfahren (bis Ende 2027). Umgekehrt fehlt er an Belegen aus einem [Dauerbeleg](#dauerbelege) und bei Leistungen bis Ende 2026, für die die Rechnung erst nach dem 30.6.2027 kommt. Auch ein altes oder unvollständiges ZUGFeRD-Format (1.0, MINIMUM, BASIC WL) zählt hier als E-Rechnung, obwohl es keine im Sinne des Gesetzes ist.
+Der Hinweis kann danebenliegen (Fragen 4, 7, 7b und 11 der [Antworten des BMF](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html)):
+
+- **Zu Unrecht da** ist er bei Fahrausweisen, bei Bescheiden über öffentliche Abgaben (bis 30.6.2030) und bei vereinbarten EDI-Verfahren (bis Ende 2027).
+- **Er fehlt** an Belegen aus einem [Dauerbeleg](#dauerbelege), an Rechnungen nach § 13b von Lieferanten aus Deutschland und bei Leistungen bis Ende 2026, deren Rechnung erst nach dem 30.6.2027 kommt.
+- **Er fehlt auch** bei ZUGFeRD 1.0, MINIMUM und BASIC WL: Haben liest sie, E-Rechnungen im Sinne des Gesetzes sind sie nicht.
 
 ## KI-Auslesung
 

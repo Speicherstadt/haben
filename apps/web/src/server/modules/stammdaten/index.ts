@@ -111,6 +111,7 @@ export {
 export { contactReferenceSchema, createContactForReference, findContactByReference, type ContactReference } from "./contact-reference.ts";
 export {
   contactsLastUsed,
+  eInvoiceSupplier,
   listContactChoices,
   listCustomerChoicesWithDelivery,
   listSupplierChoicesWithEInvoice,

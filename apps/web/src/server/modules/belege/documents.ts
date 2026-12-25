@@ -39,7 +39,7 @@ import { loadPositionen } from "./positionen.ts";
 import { resolveRate } from "./kurs.ts";
 import { hinweiseAmBeleg } from "./steuersatz-lesen.ts";
 import { LAUT_BELEG, lautBelegAus } from "./laut-beleg.ts";
-import { E_RECHNUNG, EXTRACTED_AT, istERechnung } from "./auslesung-merker.ts";
+import { E_RECHNUNG, EXTRACTED_AT, istERechnung, merkeERechnung } from "./auslesung-merker.ts";
 import { DocumentError } from "./document-error.ts";
 import { type DocumentInput, gueltigesBezahltAm } from "./beleg-schema.ts";
 import { applyBelegHinweis } from "./own-invoice-hint.ts";
@@ -281,7 +281,10 @@ export async function uploadDocument(actor: string, file: { bytes: Uint8Array; f
     if (options.background) options.background(text);
     else await text;
   }
-  if (options.fields) return { id, duplicate: false };
+  if (options.fields) {
+    await merkeERechnung(actor, id, { ...file, mimeType: type.mimeType });
+    return { id, duplicate: false };
+  }
 
   if (type.kind === "pdf" || type.kind === "xml") {
     try {

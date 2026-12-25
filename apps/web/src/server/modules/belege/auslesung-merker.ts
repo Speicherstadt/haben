@@ -1,4 +1,6 @@
+import { readEInvoice } from "@haben/dokumente";
 import { and, eq, ne } from "drizzle-orm";
+import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 
 /** Schlüssel in `documents.extraction` für den Zeitpunkt der Auslesung (ISO 8601); ältere Auslesungen haben ihn nicht */
@@ -22,12 +24,26 @@ export function istERechnung(doc: Pick<typeof schema.documents.$inferSelect, "ex
  * Wie istERechnung, nach „Neu erfassen“ auch über den stornierten Beleg mit derselben Datei. Die Neuerfassung bekommt den
  * Merker nicht selbst: Mit gesetzter `extraction` gälte sie als neu ausgelesen (ki-iban-abgleich.ts).
  */
-export async function dateiIstERechnung(doc: Pick<typeof schema.documents.$inferSelect, "id" | "sha256" | "extractedBy" | "mimeType" | "extraction">) {
+export async function dateiIstERechnung(
+  doc: Pick<typeof schema.documents.$inferSelect, "id" | "sha256" | "replacesDocumentId" | "extractedBy" | "mimeType" | "extraction">,
+) {
   if (istERechnung(doc)) return true;
+  if (!doc.replacesDocumentId) return false;
   const { id, extractedBy, mimeType, extraction, sha256 } = schema.documents;
   const gleiche = await db
     .select({ extractedBy, mimeType, extraction })
     .from(schema.documents)
     .where(and(eq(sha256, doc.sha256), ne(id, doc.id)));
   return gleiche.some(istERechnung);
+}
+
+/** Merkt sich an einem Beleg, dessen Angaben aus einem anderen kommen (Duplizieren), ob die neue Datei eine E-Rechnung ist; ausgelesen wird sie nicht */
+export async function merkeERechnung(actor: string, id: string, file: { bytes: Uint8Array; mimeType: string; filename: string }) {
+  if (!(await readEInvoice(file).catch(() => null))) return;
+  await withActor(actor, (tx) =>
+    tx
+      .update(schema.documents)
+      .set({ extraction: { [E_RECHNUNG]: true } })
+      .where(eq(schema.documents.id, id)),
+  );
 }

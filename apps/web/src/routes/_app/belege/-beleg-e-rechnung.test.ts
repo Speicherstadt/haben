@@ -26,7 +26,7 @@ const eingaben = {
 const lieferant = (patch: object = {}) => [
   { id: ID, name: "Bürobedarf Schmidt KG", land: "DE", plz: "93053", vatTerritory: null, eInvoiceExemption: null, ...patch },
 ];
-const daten = { eRechnung: false, zustand: "pruefen", suppliers: lieferant(), dauerbeleg: null } as unknown as Daten;
+const daten = { eRechnung: false, zustand: "pruefen", suppliers: lieferant(), belegLieferant: null, dauerbeleg: null } as unknown as Daten;
 const stufe = (f: object = {}, d: object = {}, inland = "DE") => eRechnungStufeAmBeleg({ ...eingaben, ...f }, { ...daten, ...d }, inland);
 
 describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
@@ -65,7 +65,12 @@ describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
 
   it("liest Land und Vermerk am gewählten Kontakt, ohne Kontakt die USt-IdNr. am Beleg", () => {
     expect(stufe({}, { suppliers: lieferant({ land: "AT" }) })).toBeNull();
+    expect(stufe({}, { suppliers: lieferant({ plz: "27498" }) })).toBeNull();
+    expect(stufe({}, { suppliers: lieferant({ vatTerritory: "helgoland" }) })).toBeNull();
     expect(stufe({}, { suppliers: lieferant({ eInvoiceExemption: "uebergang_2027" }) })).toBeNull();
+    // Archiviert steht er nicht mehr in der Auswahl
+    expect(stufe({}, { suppliers: [], belegLieferant: lieferant({ land: "AT" })[0] })).toBeNull();
+    expect(stufe({ supplierContactId: "anderer" }, { suppliers: [], belegLieferant: lieferant({ land: "AT" })[0] })).toBe("umsatzgrenze");
     expect(stufe({ documentDate: "2028-01-20" }, { suppliers: lieferant({ eInvoiceExemption: "uebergang_2027" }) })).toBe("ausnahmen");
     expect(stufe({ documentDate: "2028-01-20" }, { suppliers: lieferant({ eInvoiceExemption: "kleinunternehmer" }) })).toBeNull();
     expect(stufe({ supplierContactId: null, supplierUstId: " atu12345678" })).toBeNull();
@@ -77,7 +82,8 @@ describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
   });
 
   it("nennt 2027 die Umsatzgrenze, ab 2028 nicht mehr, und beides nur als Möglichkeit", () => {
-    const text = (s: "umsatzgrenze" | "ausnahmen" | null, vorsteuer = true) => renderToStaticMarkup(createElement(ERechnungHinweis, { stufe: s, vorsteuer }));
+    const text = (s: "umsatzgrenze" | "ausnahmen" | null, vorsteuer = true, nurLesen = false) =>
+      renderToStaticMarkup(createElement(ERechnungHinweis, { stufe: s, vorsteuer, nurLesen }));
     expect(text(null)).toBe("");
     expect(text("umsatzgrenze")).toContain("kann eine E-Rechnung nötig sein");
     expect(text("umsatzgrenze")).toContain("800.000\u00a0€");
@@ -87,5 +93,8 @@ describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
     expect(text("ausnahmen")).not.toContain("Kleinunternehmer");
     expect(text("ausnahmen")).toContain("Vorsteuerabzug");
     expect(text("ausnahmen", false)).not.toContain("Vorsteuer");
+    // Die Steuerberatung liest nur: ohne Aufforderung
+    expect(text("umsatzgrenze", true, true)).toContain("kann eine E-Rechnung nötig sein");
+    expect(text("umsatzgrenze", true, true)).not.toMatch(/Vermerke|Buchen/);
   });
 });

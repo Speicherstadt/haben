@@ -63,7 +63,7 @@ describe("Kann für eine Eingangsrechnung eine E-Rechnung nötig sein? (§ 14 Ab
     expect(eRechnungHinweis(lieferant({ ustId: "ATU12345678" }))).toBe("umsatzgrenze");
   });
 
-  it("schweigt mit dem Vermerk „darf 2027 noch sonstige Rechnungen schicken“ nur bis Ende 2027", () => {
+  it("schweigt mit dem Vermerk „darf 2027 noch Papier oder einfaches PDF schicken“ nur bis Ende 2027", () => {
     const klein = lieferant({ eInvoiceExemption: "uebergang_2027" });
     expect(eRechnungHinweis(klein)).toBeNull();
     expect(eRechnungHinweis({ ...klein, belegdatum: "2027-12-31" })).toBeNull();

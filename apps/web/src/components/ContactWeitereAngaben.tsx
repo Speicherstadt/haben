@@ -39,7 +39,7 @@ export interface KontaktWeitereWerte {
   markenprofil?: string;
   /** Umsatzsteuer-Vorgabe (#2512), wie steuerVorgabeKurz sie nennt; leer = wie in den Einstellungen */
   steuer?: string;
-  /** Vermerk zur E-Rechnung eines Lieferanten (#4058), wie eRechnungKurz ihn nennt; leer = nichts vermerkt */
+  /** Vermerk zur E-Rechnung eines Lieferanten (#4058), wie eRechnungKurz ihn nennt; leer = nichts vermerkt, fehlt = kein Lieferant */
   eRechnung?: string;
 }
 
@@ -90,7 +90,8 @@ export function kontaktWeitereKurz(werte: KontaktWeitereWerte): string {
   ]
     .filter(Boolean)
     .join(" · ");
-  return gesetzt || "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat";
+  const felder = "optional: DATEV-Konten, Zahlungsziel, Skonto, Stundensatz, Leitweg-ID, Unsere Lieferantennummer, Umsatzsteuer, Rechnungsformat";
+  return gesetzt || (werte.eRechnung === undefined ? felder : `${felder}, E-Rechnung`);
 }
 
 /** Die Felder im Bereich, benannt wie im Formular und in `contactSchema`; ein Fehler nennt sie in `felder` (UserError, Pfad der Zod-Prüfung) */
@@ -194,7 +195,7 @@ export function ContactWeitereAngaben({
     bankverbindung,
     markenprofil,
     steuer: steuerVorgabeKurz(steuer.taxTreatment, kleinunternehmer),
-    eRechnung: istLieferant ? eRechnungKurz(vermerk) : "",
+    ...(istLieferant ? { eRechnung: eRechnungKurz(vermerk) } : {}),
   });
   return (
     <div className="form-section">

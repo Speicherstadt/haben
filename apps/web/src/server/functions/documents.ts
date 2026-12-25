@@ -68,6 +68,7 @@ import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { listBetriebe, kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import {
   extractionLimitsSchema,
+  eInvoiceSupplier,
   gbrPartnerNumberSchema,
   listGbrPartners,
   listSupplierChoicesWithEInvoice,
@@ -208,6 +209,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // Vorschlag für „Neuen Lieferanten anlegen“ aus E-Rechnung oder Auslesung; die IBAN nur zum ausdrücklichen Übernehmen (#329)
       supplierSuggestion: result.document.lockedAt ? null : await supplierSuggestion(data),
       suppliers: await listSupplierChoicesWithEInvoice(),
+      belegLieferant: result.document.lockedAt ? null : await eInvoiceSupplier(result.document.supplierContactId),
       // Aus einem Dauerbeleg angelegt: Name der Vorlage für den Verweis
       dauerbeleg: result.document.recurringDocumentId
         ? { id: result.document.recurringDocumentId, name: await dauerbelegName(result.document.recurringDocumentId) }

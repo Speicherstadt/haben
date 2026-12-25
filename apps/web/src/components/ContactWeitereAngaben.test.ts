@@ -282,8 +282,11 @@ describe("Vermerk zur E-Rechnung am Lieferanten (#4058)", () => {
     expect(render(true, { initial: { ...initial, eInvoiceExemption: "kleinunternehmer" } })).not.toContain("Lieferant ist Kleinunternehmer");
     expect(render(true, { initial: lieferant })).toContain('name="eInvoiceExemption"');
     const html = render(true, { initial: { ...lieferant, eInvoiceExemption: "uebergang_2027" } });
-    expect(html).toMatch(/<option value="uebergang_2027" selected="">darf 2027 noch sonstige Rechnungen schicken/);
+    expect(html).toMatch(/<option value="uebergang_2027" selected="">darf 2027 noch Papier oder einfaches PDF schicken/);
     expect(html).toContain("2027 noch ohne E-Rechnung");
+    // Der Hinweis am Beleg schickt hierher: Der zugeklappte Bereich nennt das Feld
+    expect(kontaktWeitereKurz({ ...leer, eRechnung: "" })).toMatch(/Rechnungsformat, E-Rechnung$/);
+    expect(kontaktWeitereKurz(leer)).toMatch(/Rechnungsformat$/);
   });
 
   it("das Formular schickt den Wert, leer als „nichts vermerkt“, und ohne das Feld nichts", () => {

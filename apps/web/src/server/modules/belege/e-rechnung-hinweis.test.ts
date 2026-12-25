@@ -47,13 +47,14 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'soll', 'SKR03')`;
   });
 
-  it("ein ZUGFeRD-PDF bleibt eine E-Rechnung, auch wenn die KI es zweimal neu ausliest", async () => {
+  /** Ein ZUGFeRD-PDF über 2.380,00 € */
+  async function zugferd(number: string): Promise<Uint8Array> {
     const dokumente = await import("@haben/dokumente");
     const lines = [{ description: "Regale", quantity: 1000, unit: "Stk." as const, unitPrice: 200_000, taxRate: 1900 as const }];
     const { pdf } = await dokumente.buildEInvoice({
       kind: "rechnung",
       format: "zugferd",
-      number: "BS-2027-031",
+      number,
       issueDate: "2027-03-15",
       dueDate: "2027-03-29",
       paymentTermDays: 14,
@@ -72,7 +73,13 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
       lines: lines.map((l, i) => ({ ...l, position: i + 1, net: l.unitPrice })),
       totals: computeInvoiceTotals(lines),
     });
-    const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "schmidt.pdf" });
+    return pdf;
+  }
+  const jpg = (n: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, n]);
+  const istE = async (id: string) => dateiIstERechnung((await documents.getDocument(id))!.document);
+
+  it("ein ZUGFeRD-PDF bleibt eine E-Rechnung, auch wenn die KI es zweimal neu ausliest", async () => {
+    const { id } = await documents.uploadDocument(actor, { bytes: await zugferd("BS-2027-031"), filename: "schmidt.pdf" });
     expect(istERechnung((await documents.getDocument(id))!.document)).toBe(true);
 
     const extraction = await import("./extraction.ts");
@@ -111,6 +118,36 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
       ai.enabled = false;
     }
   }, 60_000);
+
+  it("auch die neue Datei eines duplizierten Belegs erkennt Haben als E-Rechnung, ein Foto nicht", async () => {
+    const { duplicateDocument } = await import("./duplizieren.ts");
+    const { id } = await documents.uploadDocument(actor, { bytes: await zugferd("BS-1"), filename: "a.pdf" });
+    const neu = await duplicateDocument(actor, id, { bytes: await zugferd("BS-2"), filename: "b.pdf" });
+    expect(await istE(neu.id)).toBe(true);
+    const foto = await duplicateDocument(actor, id, { bytes: jpg(1), filename: "c.jpg" });
+    expect(await istE(foto.id)).toBe(false);
+  }, 60_000);
+
+  it("ein neu erfasstes Foto bleibt ein Foto, auch mit einer E-Rechnung im Bestand", async () => {
+    await documents.uploadDocument(actor, { bytes: await zugferd("BS-1"), filename: "a.pdf" });
+    const { id } = await documents.uploadDocument(actor, { bytes: jpg(1), filename: "foto.jpg" });
+    const { id: alt } = await documents.uploadDocument(actor, { bytes: jpg(2), filename: "alt.jpg" });
+    await sql`update documents set replaces_document_id = ${alt} where id = ${id}`;
+    expect(await istE(id)).toBe(false);
+  }, 60_000);
+
+  it("Land, PLZ, Gebiet und Vermerk des Lieferanten kommen auch mit, wenn er archiviert ist", async () => {
+    const { id } = await stammdaten.createContact(actor, {
+      ...{ kundennummer: "", name: "Inselbedarf", strasse: "Weg 7", plz: "27498", ort: "Helgoland", land: "DE", ustId: "", iban: "", leitwegId: "" },
+      ...{ defaultFormat: null, isCustomer: false, isSupplier: true, vatTerritory: "helgoland", eInvoiceExemption: "kleinunternehmer" },
+    });
+    const angaben = { id, land: "DE", plz: "27498", vatTerritory: "helgoland", eInvoiceExemption: "kleinunternehmer" };
+    expect(await stammdaten.listSupplierChoicesWithEInvoice()).toEqual([expect.objectContaining(angaben)]);
+    await stammdaten.setContactArchived(actor, id, true);
+    expect(await stammdaten.listSupplierChoicesWithEInvoice()).toEqual([]);
+    expect(await stammdaten.eInvoiceSupplier(id)).toEqual(angaben);
+    expect(await stammdaten.eInvoiceSupplier(null)).toBeNull();
+  });
 
   it("der Vermerk kommt mit der Lieferantenauswahl und ändert weder Buchung noch Vorsteuer", async () => {
     // Ein Beleg, an dem der Hinweis steht: Gebucht wird erst, wenn das Belegdatum erreicht ist

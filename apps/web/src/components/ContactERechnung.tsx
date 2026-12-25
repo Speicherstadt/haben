@@ -17,7 +17,7 @@ export function ContactERechnung({ value, onChange }: { value: EInvoiceExemption
       {(control) => (
         <select {...control} name="eInvoiceExemption" value={value ?? ""} onChange={(e) => onChange((e.target.value || null) as EInvoiceExemption | null)}>
           <option value="">nichts vermerkt</option>
-          <option value="uebergang_2027">darf 2027 noch sonstige Rechnungen schicken</option>
+          <option value="uebergang_2027">darf 2027 noch Papier oder einfaches PDF schicken</option>
           <option value="kleinunternehmer">Kleinunternehmer</option>
         </select>
       )}

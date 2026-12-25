@@ -34,13 +34,13 @@ type Eingaben = Pick<
  */
 export function eRechnungStufeAmBeleg(
   f: Eingaben,
-  data: Pick<Detail, "eRechnung" | "zustand" | "suppliers" | "dauerbeleg">,
+  data: Pick<Detail, "eRechnung" | "zustand" | "suppliers" | "belegLieferant" | "dauerbeleg">,
   inland: string = land.inland,
 ): ERechnungStufe | null {
   if (inland !== "DE" || f.locked || data.eRechnung || data.dauerbeleg || data.zustand === "abgelegt" || data.zustand === "in_vorlage") return null;
   // Maßgeblich ist der Gesamtbetrag der Rechnung (Rn. 23), bei einer Abrechnung über einen Zeitraum nicht die Differenz
   const betrag = f.abrechnung ? f.abrechnung.kostensumme : f.belegBetrag;
-  const kontakt = data.suppliers.find((s) => s.id === f.supplierContactId);
+  const kontakt = [...data.suppliers, data.belegLieferant].find((s) => s?.id === f.supplierContactId);
   return eRechnungHinweis({
     belegdatum: f.documentDate,
     leistungVon: f.serviceFrom || null,
@@ -60,19 +60,25 @@ export function eRechnungStufeAmBeleg(
 
 const WAS_TUN: Record<ERechnungStufe, string> = {
   umsatzgrenze:
-    "2027 geht es noch ohne, wenn dein Lieferant 2026 höchstens 800.000\u00a0€ Umsatz hatte. Vermerke das dann am Kontakt unter „Weitere Angaben“, sonst bitte ihn um eine E-Rechnung.",
-  ausnahmen: "Bitte deinen Lieferanten um eine E-Rechnung.",
+    "2027 geht es noch ohne, wenn dein Lieferant 2026 höchstens 800.000\u00a0€ Umsatz hatte: Vermerke das am Kontakt unter „Weitere Angaben“. Sonst bitte ihn um eine E-Rechnung (XRechnung oder ZUGFeRD).",
+  ausnahmen: "Bitte deinen Lieferanten um eine E-Rechnung (XRechnung oder ZUGFeRD).",
 };
 
-/** Der Hinweis über dem Formular; ohne Stufe rendert die Komponente nichts. `vorsteuer`: Die Firma zieht Vorsteuer ab */
-export function ERechnungHinweis({ stufe, vorsteuer }: { stufe: ERechnungStufe | null; vorsteuer: boolean }) {
+/**
+ * Der Hinweis über dem Formular; ohne Stufe rendert die Komponente nichts. `vorsteuer`: Die Firma zieht Vorsteuer ab;
+ * `nurLesen`: Die Steuerberatung kann nichts davon tun und bekommt nur die Feststellung
+ */
+export function ERechnungHinweis({ stufe, vorsteuer, nurLesen }: { stufe: ERechnungStufe | null; vorsteuer: boolean; nurLesen: boolean }) {
   if (!stufe) return null;
   return (
     <div className="banner" role="status">
       <Icon name="alert" />
       <span>
-        Für diese Rechnung kann eine E-Rechnung nötig sein.{vorsteuer && " Fehlt sie, ist der Vorsteuerabzug unsicher."} {WAS_TUN[stufe]} Buchen kannst du
-        trotzdem. <NewTabLink href={E_RECHNUNG_DOCS}>Mehr dazu</NewTabLink>
+        Für diese Rechnung kann eine E-Rechnung nötig sein.{vorsteuer && " Fehlt sie, ist der Vorsteuerabzug unsicher."}
+        {!nurLesen && ` ${WAS_TUN[stufe]} Buchen kannst du trotzdem.`}{" "}
+        <NewTabLink href={E_RECHNUNG_DOCS} style={{ whiteSpace: "nowrap" }}>
+          Mehr dazu
+        </NewTabLink>
       </span>
     </div>
   );

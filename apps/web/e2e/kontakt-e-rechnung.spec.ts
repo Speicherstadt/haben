@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import { buildEInvoice } from "@haben/dokumente";
+import { sampleDocument } from "../../../packages/dokumente/src/samples.ts";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse, belegLoeschen, type Kontakt, kontaktAnlegen, lieferantWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
@@ -60,7 +62,7 @@ test("Hinweis am Beleg ohne E-Rechnung ab 2027, bis der Lieferant einen Vermerk 
   await expect(page.getByText("Vor dem Buchen: Kategorie fehlt.")).toBeVisible();
 
   await gehe(page, kontakt);
-  await vermerken(page, "darf 2027 noch sonstige Rechnungen schicken", "2027 noch ohne E-Rechnung");
+  await vermerken(page, "darf 2027 noch Papier oder einfaches PDF schicken", "2027 noch ohne E-Rechnung");
   await gehe(page, beleg);
   await expect(datum).toHaveValue("15.03.2027");
   await expect(hinweis).toHaveCount(0);
@@ -79,4 +81,22 @@ test("Hinweis am Beleg ohne E-Rechnung ab 2027, bis der Lieferant einen Vermerk 
   await gehe(page, kontakt);
   await page.getByRole("button", { name: "Archivieren" }).click();
   await expect(page.getByRole("button", { name: "Wiederherstellen" })).toBeVisible();
+});
+
+test("Kein Hinweis an einem ZUGFeRD-PDF ab 2027", async ({ page }) => {
+  const name = "zzz-zugferd-2027.pdf";
+  const { pdf } = await buildEInvoice(sampleDocument({ number: "ZZZ-ZUGFERD-2027", issueDate: "2027-03-15", dueDate: "2027-03-29" }));
+  await gehe(page, "/belege");
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name, mimeType: "application/pdf", buffer: Buffer.from(pdf) }]);
+  await expect(page.getByText(new RegExp(`${name}: `))).toBeVisible();
+  await gehe(page, "/belege?status=pruefen&suche=ZZZ-ZUGFERD-2027");
+  await page.getByRole("region", { name: "Belegliste" }).locator("a.table-row").click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await expect(page.getByLabel("Belegdatum")).toHaveValue("15.03.2027");
+  // Ohne Leistungszeitraum zählt das Belegdatum; der Betrag der Musterrechnung liegt weit über 250 €
+  await page.getByLabel("Leistung von").fill("");
+  await page.getByLabel("Leistung bis").fill("");
+  await expect(page.getByText(/kann eine E-Rechnung nötig sein/)).toHaveCount(0);
+  await gehe(page, page.url());
+  await belegLoeschen(page);
 });
