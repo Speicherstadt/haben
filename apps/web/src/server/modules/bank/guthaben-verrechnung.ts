@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { aufRechtsformAngeboten, AUFLADUNG, type DirektKategorie, formatEuro, guthabenVerrechnungPosting, inCents } from "@haben/core";
-import { eq, inArray, sql } from "drizzle-orm";
+import { aufRechtsformAngeboten, AUFLADUNG, type DirektKategorie, formatEuro, gewinnermittlungAmTag, guthabenVerrechnungPosting, inCents } from "@haben/core";
+import { eq, inArray, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { formatDate } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
@@ -12,7 +12,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { belegTotals, freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { BankError } from "./bank-error.ts";
 import { lieferant, openAmount } from "./verrechnung-abfragen.ts";
-import { gesperrterBeleg, pruefeJahrOffen, SettlementError } from "./verrechnung.ts";
+import { abgeschlossenesJahr, gesperrterBeleg, pruefeJahrOffen, SettlementError } from "./verrechnung.ts";
 import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
 
 /*
@@ -26,6 +26,7 @@ import { vorsteuerAusgleich } from "./vorsteuer-ausgleich.ts";
  * jede Verrechnung mit reverseSettlement.
  *
  * Belege über Anlagegüter bleiben außen vor: Ihre Kosten zählen über die AfA, nicht mit der Zahlung (§ 4 Abs. 3 Satz 3 EStG).
+ * Ebenso jeder Tag, an dem die Firma bilanziert, auch im Einzelunternehmen: § 11 EStG gilt dort nicht (Abs. 2 Satz 6).
  */
 
 export const topUpSettlementSchema = z.object({
@@ -42,6 +43,8 @@ export const topUpSettlementSchema = z.object({
 export interface Aufladungsrest {
   id: string;
   date: string;
+  /** Letzter Tag, an dem eine Verrechnung mit ihr aufgehoben wurde */
+  aufgehoben: string | null;
   counterparty: string;
   purpose: string;
   kategorie: DirektKategorie;
@@ -49,18 +52,23 @@ export interface Aufladungsrest {
   rest: number;
 }
 
+/** Letzter Tag, an dem eine Verrechnung des Belegs oder der Aufladung aufgehoben wurde */
+const letzteAufhebung = (seite: SQL) => sql`(select max(s.date) from document_settlements s where ${seite} and s.reverses_id is not null)`;
+
 /** Aufladungen, die nicht aufgehoben sind, mit dem Betrag, den noch keine Rechnung verbraucht hat; älteste zuerst */
 async function aufladungen(q: Db | Tx, id?: string): Promise<Aufladungsrest[]> {
   const rows = await q.execute<{
     id: string;
     date: string;
+    aufgehoben: string | null;
     counterparty: string;
     purpose: string;
     kategorie: DirektKategorie;
     betrag: string;
     rest: string;
   }>(sql`
-    select a.id, greatest(a.date, t.booking_date)::text as date, t.counterparty_name as counterparty, t.purpose, a.category as kategorie, -a.amount as betrag,
+    select a.id, greatest(a.date, t.booking_date)::text as date, t.counterparty_name as counterparty, t.purpose, a.category as kategorie,
+           ${letzteAufhebung(sql`s.counter_allocation_id = a.id`)}::text as aufgehoben, -a.amount as betrag,
            -a.amount + coalesce((select sum(s.amount) from document_settlements s where s.counter_allocation_id = a.id), 0) as rest
       from allocations a join bank_transactions t on t.id = a.transaction_id
      where a.kind = ${AUFLADUNG.kind} and a.amount < 0 and a.reverses_id is null
@@ -85,14 +93,20 @@ async function mitAnlagegut(q: Db | Tx, documentId: string): Promise<boolean> {
 
 /**
  * Aufladungen mit Rest, die der Beleg verbrauchen kann, die beim selben Anbieter zuerst. Auch die übrigen stehen in der Liste: Die
- * Bank nennt den Anbieter oft anders als seine Rechnung. Leer, wo der Server die Verrechnung ablehnt.
+ * Bank nennt den Anbieter oft anders als seine Rechnung. Leer, wo der Server die Verrechnung ablehnt. Den Tag schlägt
+ * `suggested` vor: den frühesten, heute, wenn dessen Jahr abgeschlossen ist.
  */
-export async function topUpCandidates(documentId: string, q: Db | Tx = db): Promise<(Aufladungsrest & { earliest: string })[]> {
-  if (!aufRechtsformAngeboten(AUFLADUNG.kind, (await loadCompany(q)).rechtsform)) return [];
+export async function topUpCandidates(
+  documentId: string,
+  q: Db | Tx = db,
+): Promise<(Aufladungsrest & { earliest: string; suggested: string; sameSupplier: boolean })[]> {
+  const company = await loadCompany(q);
+  if (!aufRechtsformAngeboten(AUFLADUNG.kind, company.rechtsform)) return [];
   const offen = (await aufladungen(q)).filter((a) => a.rest > 0);
   if (offen.length === 0) return [];
   const [doc] = await q
     .select({
+      id: schema.documents.id,
       status: schema.documents.status,
       payment: schema.documents.payment,
       supplier: schema.documents.supplierName,
@@ -103,13 +117,24 @@ export async function topUpCandidates(documentId: string, q: Db | Tx = db): Prom
   if (doc?.status !== "gebucht" || doc.payment !== "bank" || (await openAmount(documentId, q)) <= 0) return [];
   if ((await istStorniert(q, documentId)) || (await mitAnlagegut(q, documentId))) return [];
   const name = lieferant(doc.supplier);
-  const passt = (a: Aufladungsrest) => name !== "" && lieferant(a.counterparty) === name;
-  return [...offen.filter(passt), ...offen.filter((a) => !passt(a))].map((a) => ({ ...a, earliest: fruehesterTag(doc.documentDate, a) }));
+  const wahl: Awaited<ReturnType<typeof topUpCandidates>> = [];
+  for (const a of offen) {
+    const earliest = await fruehesterTag(q, doc, a);
+    const suggested = (await abgeschlossenesJahr(q, earliest)) === null ? earliest : today();
+    if (earliest > today() || gewinnermittlungAmTag(company, suggested) === "bilanz") continue;
+    wahl.push({ ...a, earliest, suggested, sameSupplier: name !== "" && lieferant(a.counterparty) === name });
+  }
+  return [...wahl.filter((a) => a.sameSupplier), ...wahl.filter((a) => !a.sameSupplier)];
 }
 
-/** Verbraucht ist das Guthaben erst, wenn Rechnung und Aufladung da sind: der spätere der beiden Tage */
-function fruehesterTag(belegtag: string | null, aufladung: Aufladungsrest): string {
-  return belegtag && belegtag > aufladung.date ? belegtag : aufladung.date;
+/**
+ * Verbraucht ist das Guthaben erst, wenn Rechnung und Aufladung da sind: der spätere der beiden Tage. War eine der beiden
+ * Seiten schon verrechnet, ist sie erst ab dem Tag der Aufhebung wieder frei.
+ */
+async function fruehesterTag(q: Db | Tx, beleg: { id: string; documentDate: string | null }, aufladung: Aufladungsrest): Promise<string> {
+  const [frei] = await q.execute<{ tag: string | null }>(sql`select ${letzteAufhebung(sql`s.document_id = ${beleg.id}`)}::text as tag`);
+  const tage = [aufladung.date, aufladung.aufgehoben, beleg.documentDate, frei?.tag].filter((tag) => typeof tag === "string");
+  return tage.sort().at(-1)!;
 }
 
 async function istStorniert(q: Db | Tx, documentId: string): Promise<boolean> {
@@ -135,9 +160,9 @@ async function pruefe(tx: Tx, doc: Beleg, aufladung: Aufladungsrest, { amount, d
   if (aufladung.rest <= 0) throw new SettlementError("Das Guthaben dieser Aufladung ist aufgebraucht.");
   const moeglich = Math.min(offen, aufladung.rest);
   if (amount > moeglich) throw new SettlementError(`Mehr als ${formatEuro(moeglich)} lassen sich nicht verrechnen.`);
-  const frueheste = fruehesterTag(doc.documentDate, aufladung);
+  const frueheste = await fruehesterTag(tx, doc, aufladung);
   if (date < frueheste) {
-    throw new SettlementError(`Das Datum liegt vor dem ${formatDate(frueheste)}. Verbraucht ist das Guthaben erst, wenn Rechnung und Aufladung da sind.`);
+    throw new SettlementError(`Das Datum liegt vor dem ${formatDate(frueheste)}. Vorher waren Rechnung oder Guthaben noch nicht frei.`);
   }
   if (date > today()) throw new SettlementError("Das Datum der Verrechnung liegt in der Zukunft.");
   await pruefeJahrOffen(tx, date);
@@ -156,6 +181,9 @@ export async function settleWithTopUp(actor: string, input: z.input<typeof topUp
       throw new SettlementError(
         "In GmbH und UG ist eine Aufladung kein Aufwand, sondern eine Forderung an den Anbieter; diese Verrechnung gibt es dort nicht.",
       );
+    }
+    if (gewinnermittlungAmTag(company, parsed.date) === "bilanz") {
+      throw new SettlementError("An diesem Tag bilanzierst du. Eine Aufladung mit der Rechnung verrechnen geht nur, solange die EÜR gilt.");
     }
     const [aufladung] = await aufladungen(tx, parsed.allocationId);
     if (!aufladung) throw new SettlementError("Das ist keine Aufladung oder sie ist aufgehoben.");

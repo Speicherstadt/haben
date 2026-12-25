@@ -2,6 +2,7 @@ import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
@@ -194,7 +195,13 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     expect(summeAusgaben(await reports.euerForYear(2025))).toBe(90_00);
     expect(summeAusgaben(await reports.euerForYear(2026))).toBe(0);
     await expect(bank.reverseSettlement(actor, id, "2026-01-08")).rejects.toThrow(/bereits aufgehoben/);
-    // Danach lässt sich neu verrechnen
+    // Danach lässt sich neu verrechnen, frühestens am Tag der Aufhebung; das gilt für den Beleg und für die Aufladung
+    expect(await bank.topUpCandidates(rechnung)).toMatchObject([{ id: guthaben, earliest: "2026-01-08", suggested: "2026-01-08" }]);
+    await expect(verrechne(rechnung, guthaben, 30_00, "2026-01-07")).rejects.toThrow(/vor dem 08\.01\.2026/);
+    const andere = await aufladung("2025-11-12", 30_00);
+    await expect(verrechne(rechnung, andere, 30_00, "2025-12-15")).rejects.toThrow(/vor dem 08\.01\.2026/);
+    const zweite = await beleg("2025-12-20", 25_21, 4_79);
+    await expect(verrechne(zweite, guthaben, 30_00, "2025-12-20")).rejects.toThrow(/vor dem 08\.01\.2026/);
     await verrechne(rechnung, guthaben, 30_00, "2026-01-08");
     expect(await bank.openAmount(rechnung)).toBe(0);
     await keineAbweichung(2025, 12);
@@ -208,7 +215,9 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     const { id } = await verrechne(rechnung, guthaben, 30_00, "2026-04-01");
 
     await expect(bank.reverseAllocation(actor, guthaben, "2026-04-02")).rejects.toThrow(/hebe zuerst die Verrechnung auf/);
-    await expect(cancellation.cancelDocument(actor, rechnung, { reason: "Doppelt erfasst" }, "2026-04-02")).rejects.toThrow();
+    await expect(cancellation.cancelDocument(actor, rechnung, { reason: "Doppelt erfasst" }, "2026-04-02")).rejects.toThrow(
+      /Hebe erst die Verrechnung am Beleg auf/,
+    );
 
     await bank.reverseSettlement(actor, id, "2026-04-02");
     await bank.reverseAllocation(actor, guthaben, "2026-04-02");
@@ -258,6 +267,40 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     const rechnung = await beleg("2026-04-01", 25_21, 4_79);
     expect(await bank.topUpCandidates(rechnung)).toEqual([]);
     await expect(verrechne(rechnung, crypto.randomUUID(), 30_00, "2026-04-01")).rejects.toThrow(/GmbH und UG/);
+  });
+
+  it("verrechnet im Einzelunternehmen nur an Tagen, an denen die EÜR gilt, nach dem Wechsel zur Bilanz nicht mehr", async () => {
+    await firma();
+    const guthaben = await aufladung("2025-12-02", 90_00);
+    const alt = await beleg("2025-12-20", 25_21, 4_79);
+    const neu = await beleg("2026-01-15", 25_21, 4_79);
+    // Den Wechsel sperren Trigger, sobald gebucht ist; hier zählt nur, was die Verrechnung daraus macht
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update company set bilanz_ab_jahr = 2026, bilanz_einstieg = 'wechsel'`;
+    });
+    expect(await bank.topUpCandidates(neu)).toEqual([]);
+    await expect(verrechne(neu, guthaben, 30_00, "2026-01-15")).rejects.toThrow(/bilanzierst du/);
+    await expect(verrechne(alt, guthaben, 30_00, "2026-01-02")).rejects.toThrow(/bilanzierst du/);
+    expect(await bank.topUpCandidates(alt)).toMatchObject([{ id: guthaben, suggested: "2025-12-20" }]);
+    await verrechne(alt, guthaben, 30_00, "2025-12-20");
+    expect(await bank.openAmount(alt)).toBe(0);
+  });
+
+  it("schlägt den frühesten Tag vor, im abgeschlossenen Jahr heute, und kennzeichnet andere Anbieter", async () => {
+    await firma();
+    const fremd = await aufladung("2025-11-10", 50_00, "telefon", "Hosting Beispiel GmbH");
+    const eigen = await aufladung("2025-12-10", 90_00);
+    const rechnung = await beleg("2025-12-20", 25_21, 4_79);
+    expect(await bank.topUpCandidates(rechnung)).toMatchObject([
+      { id: eigen, sameSupplier: true, earliest: "2025-12-20", suggested: "2025-12-20" },
+      { id: fremd, sameSupplier: false, earliest: "2025-12-20", suggested: "2025-12-20" },
+    ]);
+    await sql`insert into year_closings (year) values (2025)`;
+    const [vorschlag] = await bank.topUpCandidates(rechnung);
+    expect(vorschlag).toMatchObject({ id: eigen, earliest: "2025-12-20", suggested: today() });
+    await verrechne(rechnung, eigen, 30_00, vorschlag!.suggested);
+    expect(await bank.openAmount(rechnung)).toBe(0);
   });
 
   it("nimmt den privaten Teil einer Rechnung aus dem Aufwand", async () => {

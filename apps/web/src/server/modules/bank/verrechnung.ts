@@ -3,7 +3,7 @@ import { formatEuro, verrechnungPosting, type Kontenrahmen, type PostingLine, in
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
-import { schema, type Tx } from "../../db/index.ts";
+import { schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { today } from "../../today.ts";
 import { openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
@@ -84,11 +84,17 @@ export async function gesperrterBeleg(tx: Tx, id: string) {
   return row;
 }
 
+/** Das Jahr, in das der Tag fällt, wenn es abgeschlossen ist, sonst null */
+export async function abgeschlossenesJahr(q: Db | Tx, date: string): Promise<number | null> {
+  const jahr = await jahrDesTages(date, q);
+  const [closed] = await q.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, jahr));
+  return closed ? jahr : null;
+}
+
 /** Abgeschlossene Jahre nehmen keine Verrechnung mehr an, so wie das Hauptbuch keine Buchung mehr (ledger.post) */
 export async function pruefeJahrOffen(tx: Tx, date: string) {
-  const jahr = await jahrDesTages(date, tx);
-  const [closed] = await tx.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, jahr));
-  if (closed) throw new SettlementError(`Das Jahr ${jahr} ist abgeschlossen; Verrechnungen mit Datum darin sind nicht mehr möglich.`);
+  const jahr = await abgeschlossenesJahr(tx, date);
+  if (jahr !== null) throw new SettlementError(`Das Jahr ${jahr} ist abgeschlossen; Verrechnungen mit Datum darin sind nicht mehr möglich.`);
 }
 
 /**

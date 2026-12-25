@@ -27,6 +27,7 @@ export async function listSettlements(documentId: string, q: Db | Tx = db) {
       counterAllocationId: schema.documentSettlements.counterAllocationId,
       topUpDate: schema.bankTransactions.bookingDate,
       topUpCounterparty: schema.bankTransactions.counterpartyName,
+      topUpPurpose: schema.bankTransactions.purpose,
       topUpAmount: schema.allocations.amount,
     })
     .from(schema.documentSettlements)
