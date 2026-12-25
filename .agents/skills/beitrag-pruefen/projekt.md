@@ -4,7 +4,6 @@
 
 - **Nutzen gegen Last:** Lizenz passend zur AGPL-3.0, `package.json`, `bun.lock`, `trustedDependencies`, Sonderfälle in Buchung und Steuer, jährliche Wartung (Jahreswerte).
 - **Bestehende Installationen:** Migration auf echten Beständen, festgeschriebene Jahre, Standardwerte; Schnittstellen: REST-API, MCP, Exporte, Belegvorlagen.
-- **Was wird für alle anderen voller?** Neue Menüpunkte, Karten, Knöpfe, Spalten und Einstellungen sieht auch, wer sie nie braucht. Braucht sie nur ein Teil der Nutzer (Branche, Rechtsform, Zusatzdienst), stehen sie eingeklappt, erscheinen erst mit den passenden Daten oder sind ab Werk ausgeblendet (`lib/bereiche.ts`). Sonst nennt die Beschreibung den Grund; fehlt er, ist das ein Befund.
 - **Sicherheit:** Routen ohne `authMiddleware`, Logs mit Belegdaten.
 
 ## Schritt 2 – Fachlich heikel & Quellen (`references/fachlich.md`)
