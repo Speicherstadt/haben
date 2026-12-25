@@ -320,4 +320,21 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung: Korrekture
     await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
     expect((await berechnet(confirmation.id)).final).toEqual({ 1: 0 });
   });
+
+  it("eine neue Zeile mit anderer Bezeichnung oder Einheit ersetzt die zurückgenommene Menge nicht (#3845)", async () => {
+    for (const anders of [{ description: "Steuergerät, neuer Preis" }, { unit: "Std." as const }]) {
+      const confirmation = await bestaetigung({ lines: [lines[0]!] });
+      const rechnung = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+      await rechnungen.finalizeInvoice(actor, rechnung.id, kleinunternehmerStand);
+      const korrektur = await rechnungen.createCorrection(actor, rechnung.id, heute);
+      const input = await leererEntwurf(korrektur.id);
+      const zurueck = input.lines[0]!;
+      await rechnungen.updateDraft(actor, korrektur.id, {
+        ...input,
+        lines: [zurueck, { ...zurueck, ...anders, unitPrice: 20_000, confirmationPosition: null }],
+      });
+      await rechnungen.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+      expect((await berechnet(confirmation.id)).final).toEqual({ 1: 0 });
+    }
+  });
 });

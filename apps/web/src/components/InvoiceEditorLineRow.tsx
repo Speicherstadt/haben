@@ -13,6 +13,7 @@ import { LineActions, LineHeader } from "./LineHeader.tsx";
 import { ConfirmationHint, confirmationHintId, confirmationOverrun, ZeroHint, zeroHintId } from "./LineErrors.tsx";
 import { Select } from "./Select.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
+import { useVertrieb } from "../lib/use-rolle.tsx";
 
 // Eine Position im Editor von Rechnung und Angebot: Bezeichnung mit Artikelsuche, Beschreibung, Zahlen und Knöpfe
 
@@ -245,6 +246,7 @@ function LineTitle({
 function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState; index: number; nummer: string; p: InvoiceEditorModel["parsed"][number] }) {
   const { editor, line, index, nummer, p } = props;
   const { articles, busy, grossPrices, language, lines, pruefePosition, quote, setDirty, setLines, storeAsArticle, updateLine } = editor;
+  const vertrieb = useVertrieb();
   // Verglichen mit den Texten, die der Artikel in der Sprache des Belegs einfügt (#2150)
   const inCatalog = articles.some(
     (a) =>
@@ -270,7 +272,7 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
           ueberschrift: line.kind !== "alternative",
         }),
         ...(quote ? kindActions(editor, index, positionNumbers(lines, quote, editor.groupedNumbering)) : []),
-        ...(inCatalog
+        ...(inCatalog || vertrieb
           ? []
           : [{ key: "artikel", label: "Als Artikel speichern", trenner: true, disabled: busy, onSelect: () => pruefePosition(line.key) && storeAsArticle(p) }]),
       ]}
