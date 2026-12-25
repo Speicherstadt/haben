@@ -17,6 +17,8 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verre
       (z) => `${z.zeitraum} ${z.posten}: ${z.journal} statt ${z.quelle}`,
     );
   };
+  /** Je Skonto der 5. eines Monats, ab März */
+  const tage = (anzahl: number, jahr: number) => Array.from({ length: anzahl }, (_, i) => `${jahr}-${String(3 + i).padStart(2, "0")}-05`);
   async function skonti(anzahl: number, betrag: number, rechtsform: "einzelunternehmen" | "gmbh" = "einzelunternehmen", jahr = 2025) {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll", rechtsform });
     const id = await b.rechnung(
@@ -27,8 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verre
       { datum: `${jahr}-01-10` },
     );
     const korrektur = await b.korrigieren(id, 700, 10_000, `${jahr}-02-10`);
-    for (let i = 0; i < anzahl; i++)
-      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, date: `${jahr}-${String(3 + i).padStart(2, "0")}-05`, amount: betrag });
+    await b.ausbuchenNur19(id, betrag, tage(anzahl, jahr));
     await b.abschliessen(jahr);
     return { id, korrektur };
   }
@@ -64,8 +65,7 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verre
       );
       const erste = await b.korrigieren(id, 700, 6_000, "2025-02-10");
       const zweite = await b.korrigieren(id, 700, 4_000, "2025-02-20");
-      for (let i = 0; i < anzahl; i++)
-        await u.bank.writeOff(actor, { kind: "skonto", invoiceId: id, date: `2025-${String(3 + i).padStart(2, "0")}-05`, amount: betrag });
+      await b.ausbuchenNur19(id, betrag, tage(anzahl, 2025));
       await b.abschliessen(2025);
       await b.verrechnen(id, erste, 6_420, "2026-01-15");
       const januar = await monat("01");

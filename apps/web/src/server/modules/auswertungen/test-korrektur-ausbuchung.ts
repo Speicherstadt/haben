@@ -149,6 +149,22 @@ export async function groessteMinderung(u: Umgebung, original: string, satz: Zei
   return lo;
 }
 
+/**
+ * Ausbuchung mit vorgegebenen Anteilen je Satz, die zusammen den Betrag ergeben: so, wie Haben sie bis #3906 bei offener
+ * Korrektur gebucht hat. Nahm die Korrektur einen Satz ganz zurück, fehlte dessen Zeile.
+ */
+export async function alteAusbuchung(
+  invoiceId: string,
+  taxShares: TaxShare[],
+  { kind = "skonto", date = "2026-10-05" }: { kind?: "skonto" | "forderungsausfall"; date?: string } = {},
+) {
+  const { bookWriteOff } = await import("../bank/index.ts");
+  const { openBooks } = await import("../buchhaltung/index.ts");
+  const { withActor } = await import("../../db/actor.ts");
+  const amount = taxShares.reduce((summe, a) => summe + a.base + a.tax, 0);
+  await withActor(actor, async (tx) => bookWriteOff(tx, await openBooks(tx), { kind, invoiceId, date, amount }, { taxShares }));
+}
+
 /** Gebuchte Anteile aller Ausbuchungen (Skonto, Forderungsausfall) einer Rechnung je Satz, wie in write_offs */
 export async function gebuchteAnteile(u: Umgebung, id: string) {
   const rows = await u.sql<{ amount: number; tax_shares: TaxShare[] | null }[]>`
