@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { formatPruefwert, parsePruefwert } from "../../apps/web/src/server/modules/auswertungen/integrity.ts";
@@ -40,14 +40,15 @@ describe.skipIf(!testDatabaseUrl)("Prüfwert im Backup (Postgres)", { timeout: 3
     await sql?.end();
   });
 
-  /** Ein Stand, dessen Dump die Kette bis zum heutigen Kopf enthält */
-  function standMitKette(): Stand {
+  /** Ein Stand, dessen Dump die Kette bis zum heutigen Kopf enthält, samt Prüfwert und Prüffunktion */
+  function standMitKette({ pruefwert = true, funktion = "haben_integrity_problems" } = {}): Stand {
     const s = neuerStand(arbeit);
+    if (pruefwert) writeFileSync(join(s.stand, "pruefwert.txt"), datei(kette[3]));
     dumpAblegen(
       s,
       `CREATE TABLE audit_chain (seq bigint, hash bytea);
 INSERT INTO audit_chain VALUES (${kette[3].seq}, '\\x${kette[3].hash}');
-CREATE FUNCTION haben_integrity_problems(integer) RETURNS TABLE (tabelle text, befund text)
+CREATE FUNCTION ${funktion}(integer) RETURNS TABLE (tabelle text, befund text)
   LANGUAGE sql AS 'SELECT NULL::text, NULL::text WHERE false';`,
     );
     return s;
@@ -70,6 +71,18 @@ CREATE FUNCTION haben_integrity_problems(integer) RETURNS TABLE (tabelle text, b
       const inhalt = readFileSync(join(s.stand, "pruefwert.txt"), "utf8");
       expect(inhalt).toBe(datei({ seq: Number(kopf!.seq), hash: kopf!.hash }));
       expect(parsePruefwert(inhalt)).toEqual({ seq: Number(kopf!.seq), hash: kopf!.hash });
+    });
+
+    it("sichert auch ohne lesbaren Kopf der Kette, meldet es aber", async () => {
+      const s = neuerStand(arbeit);
+      programm(s.bin, "pg_dump", dumpErsatz());
+      await sql`alter table audit_chain rename column hash to hash_alt`;
+      const lauf = ablegen(s);
+      await sql`alter table audit_chain rename column hash_alt to hash`;
+      expect(lauf.status).toBe(0);
+      expect(lauf.stderr).toContain("Der Kopf der Hash-Kette ließ sich nicht lesen, das Backup enthält keinen Prüfwert.");
+      expect(existsSync(join(s.stand, "haben.sql.gz"))).toBe(true);
+      expect(existsSync(join(s.stand, "pruefwert.txt"))).toBe(false);
     });
 
     it("liest ihn vor dem Dump, damit der Dump den Eintrag auch nach dem Einspielen enthält", () => {
@@ -166,6 +179,36 @@ CREATE FUNCTION haben_integrity_problems(integer) RETURNS TABLE (tabelle text, b
       const lauf = pruefen(s);
       expect(lauf.stderr).toBe("");
       expect(zusammenfassung(lauf)).toMatch(/ und 1 älteren Stand seit 24\.12\.2026$/);
+    });
+
+    it("schlägt fehl, wenn ein Stand keinen Prüfwert hat, ein älterer aber schon", () => {
+      const mitte = standMitKette();
+      weitererSnapshot(mitte, { id: "aaaa0001", zeit: "2026-12-22T03:15:00+01:00", pruefwert: datei(kette[1]) });
+      weitererSnapshot(mitte, { id: "aaaa0002", zeit: "2026-12-23T03:15:00+01:00" });
+      const lauf = pruefen(mitte);
+      expect(lauf.status).toBe(1);
+      expect(lauf.stderr).toContain("Dem Stand aaaa0002 vom 23.12.2026 fehlt der Prüfwert, ältere Stände haben ihn.");
+
+      const geprueft = standMitKette({ pruefwert: false });
+      weitererSnapshot(geprueft, { id: "aaaa0001", zeit: "2026-12-22T03:15:00+01:00", pruefwert: datei(kette[1]) });
+      const zweiter = pruefen(geprueft);
+      expect(zweiter.status).toBe(1);
+      expect(zweiter.stderr).toContain("Dem geprüften Stand fehlt der Prüfwert, ältere Stände haben ihn.");
+    });
+
+    it("Angriff: Fehlt dem Dump die Prüffunktion, entfällt der Vergleich mit älteren Ständen nicht", () => {
+      const s = standMitKette({ funktion: "umbenannt" });
+      weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-24T03:15:00+01:00", pruefwert: datei(kette[2]) });
+      const lauf = pruefen(s);
+      expect(lauf.status).toBe(1);
+      expect(lauf.stderr).toContain("Dem Dump fehlt die Prüfung der Hash-Kette, ältere Stände haben einen Prüfwert.");
+    });
+
+    it("ordnet Stände nach dem Zeitpunkt und nicht nach der Ortszeit", () => {
+      const s = standMitKette();
+      // 03:20 Uhr in +02:00 ist vor 03:15 Uhr in +01:00, der Zeit des geprüften Stands
+      weitererSnapshot(s, { id: "aaaa0001", zeit: "2026-12-25T03:20:00+02:00", pruefwert: datei(kette[2]) });
+      expect(zusammenfassung(pruefen(s))).toMatch(/ und 1 älteren Stand seit 25\.12\.2026$/);
     });
 
     it("schlägt fehl, wenn die Datei in einem Stand keinen Prüfwert enthält", () => {
