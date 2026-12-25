@@ -135,6 +135,7 @@ export * from "./dauerbeleg.ts";
 export * from "./dauerbeleg-vorsteuer.ts";
 export * from "./vertraege.ts";
 export * from "./base-rate.ts";
+export * from "./belegart.ts";
 export * from "./dunning.ts";
 export * from "./mail-templates.ts";
 export * from "./vorsteuerabzug.ts";

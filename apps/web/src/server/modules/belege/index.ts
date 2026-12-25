@@ -90,6 +90,7 @@ export { deleteInboxSettings, inboxSettingsSchema, inboxSummary, loadInboxSettin
 export {
   assertOutgoingOpen,
   discardOutgoing,
+  documentTypeOf,
   einliefernAusBeleg,
   einliefernAusgang,
   listOutgoing,
