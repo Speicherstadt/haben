@@ -125,6 +125,28 @@ function lieferung(abschnitt: ERechnungAbschnitt, kaeufer: ERechnungAbschnitt | 
   };
 }
 
+/** Der Abrechnungszeitraum (BG-14) wird eine Zeile der Rechnung vor der Fälligkeit (BT-9) */
+function mitZeitraum(alles: ERechnungAbschnitt): ERechnungAbschnitt {
+  const istZeitraum = (abschnitt: ERechnungAbschnitt) => abschnitt.bg === "BG-14";
+  const zeitraum = [...alles.abschnitte, ...alles.abschnitte.flatMap((abschnitt) => abschnitt.abschnitte)].find(istZeitraum);
+  if (!zeitraum) return alles;
+  const zeilen = alleZeilen(zeitraum);
+  const von = zeilen.find((zeile) => zeile.bt === "BT-73");
+  const bis = zeilen.find((zeile) => zeile.bt === "BT-74");
+  const wert = von && bis ? `${von.wert} – ${bis.wert}` : von ? `ab ${von.wert}` : bis ? `bis ${bis.wert}` : "";
+  const neu = [
+    ...(wert ? [{ name: "Abrechnungszeitraum", wert, bt: (von ?? bis)?.bt ?? "BT-73" }] : []),
+    ...zeilen.filter((zeile) => zeile !== von && zeile !== bis),
+  ];
+  const faellig = alles.zeilen.findIndex((zeile) => zeile.bt === "BT-9");
+  const abschnitte = alles.abschnitte
+    .filter((abschnitt) => !istZeitraum(abschnitt))
+    .map((abschnitt) => ({ ...abschnitt, abschnitte: abschnitt.abschnitte.filter((inneres) => !istZeitraum(inneres)) }))
+    // Eine Lieferung, die nur den Zeitraum nannte, entfällt
+    .filter((abschnitt) => abschnitt.bg !== "BG-13" || abschnitt.zeilen.length + abschnitt.abschnitte.length > 0);
+  return { ...alles, zeilen: alles.zeilen.toSpliced(faellig === -1 ? alles.zeilen.length : faellig, 0, ...neu), abschnitte };
+}
+
 /** Die Gruppen einer Rechnung verschlankt, in ihrer bisherigen Reihenfolge */
 function gruppen(abschnitte: ERechnungAbschnitt[]): ERechnungAbschnitt[] {
   const positionen = abschnitte.filter((abschnitt) => abschnitt.bg === "BG-25");
@@ -147,9 +169,10 @@ function gruppen(abschnitte: ERechnungAbschnitt[]): ERechnungAbschnitt[] {
 }
 
 export function verschlankt(ansicht: ERechnungAnsicht): ERechnungAnsicht {
+  const alles = mitZeitraum(ansicht.alles);
   return {
     ...ansicht,
-    alles: { ...ansicht.alles, abschnitte: gruppen(ansicht.alles.abschnitte) },
+    alles: { ...alles, abschnitte: gruppen(alles.abschnitte) },
     prozess: ansicht.prozess.map((abschnitt) => ({ ...abschnitt, kurz: "" })),
   };
 }

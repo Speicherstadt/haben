@@ -12,37 +12,42 @@ export function ERechnungAnsicht({ belegId, ansicht }: { belegId: string; ansich
     <section className="e-rechnung" aria-label="E-Rechnung" tabIndex={0}>
       <Abschnitt abschnitt={ansicht.alles} ebene={0} />
       {ansicht.gekuerzt && <p className="muted">Die Rechnung ist zu groß, um alles zu zeigen. Vollständig ist die Datei.</p>}
-      {ansicht.anhaenge.length > 0 && (
-        <>
-          <h3>Anhänge</h3>
-          <ul>
-            {ansicht.anhaenge.map((anhang, nr) => (
-              <li key={nr}>
-                {anhang.groesse === undefined ? (
-                  <span>{anhang.name}</span>
-                ) : (
-                  <a href={`/api/beleganhang/${belegId}/${nr}`} download>
-                    {anhang.name}
-                  </a>
-                )}
-                {[anhang.kennung, anhang.beschreibung, anhang.adresse, ...(anhang.weitere ?? [])].map(
-                  (angabe, stelle) =>
-                    angabe && (
-                      <span key={stelle} className="muted">
-                        {" "}
-                        · {angabe}
-                      </span>
-                    ),
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {ansicht.anhaenge.length > 0 && <Anhaenge belegId={belegId} anhaenge={ansicht.anhaenge} />}
       {ansicht.prozess.map((abschnitt, nr) => (
         <Abschnitt key={nr} abschnitt={abschnitt} ebene={1} />
       ))}
     </section>
+  );
+}
+
+function Anhaenge({ belegId, anhaenge }: { belegId: string; anhaenge: Ansicht["anhaenge"] }) {
+  const id = useId();
+  const [offen, setOffen] = useState(false);
+  return (
+    <EinklappAbschnitt id={id} titel="Anhänge" kurz={anhaenge.length === 1 ? "1 Anhang" : `${anhaenge.length} Anhänge`} offen={offen} onOffen={setOffen}>
+      <ul>
+        {anhaenge.map((anhang, nr) => (
+          <li key={nr}>
+            {anhang.groesse === undefined ? (
+              <span>{anhang.name}</span>
+            ) : (
+              <a href={`/api/beleganhang/${belegId}/${nr}`} download>
+                {anhang.name}
+              </a>
+            )}
+            {[anhang.kennung, anhang.beschreibung, anhang.adresse, ...(anhang.weitere ?? [])].map(
+              (angabe, stelle) =>
+                angabe && (
+                  <span key={stelle} className="muted">
+                    {" "}
+                    · {angabe}
+                  </span>
+                ),
+            )}
+          </li>
+        ))}
+      </ul>
+    </EinklappAbschnitt>
   );
 }
 
@@ -69,11 +74,16 @@ function Abschnitt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene:
 function Inhalt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: number }) {
   return (
     <>
-      {abschnitt.text?.map((zeile, nr) => (
-        <p key={nr} className="e-rechnung-text">
-          {zeile}
-        </p>
-      ))}
+      {abschnitt.text && (
+        // Ein Block, damit die Zeilen nicht den Feldabstand des Aufklappbereichs bekommen
+        <div>
+          {abschnitt.text.map((zeile, nr) => (
+            <p key={nr} className="e-rechnung-text">
+              {zeile}
+            </p>
+          ))}
+        </div>
+      )}
       {abschnitt.positionen && <Positionen positionen={abschnitt.positionen} />}
       {abschnitt.zeilen.length > 0 && (
         <dl className={abschnitt.summen ? "e-rechnung-angaben e-rechnung-summen" : "e-rechnung-angaben"}>

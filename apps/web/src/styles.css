@@ -2702,7 +2702,7 @@ fieldset.card > legend + * { clear: both; }
 .e-rechnung-summen > div { flex-wrap: nowrap; justify-content: space-between; }
 .e-rechnung-summen dt, .e-rechnung-summen dd { flex: 0 1 auto; }
 .e-rechnung-summen dd { text-align: right; }
-.e-rechnung-text { margin: 0; padding: 4px 0; }
+.e-rechnung-text { margin: 0; }
 .e-rechnung-positionen { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .e-rechnung-positionen :is(th, td) { padding: 4px 8px 4px 0; border-top: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
 .e-rechnung-positionen th { color: var(--muted); font-weight: 400; }

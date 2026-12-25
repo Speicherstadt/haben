@@ -53,6 +53,16 @@ describe("verschlankt", () => {
     expect(gruppe(lesen(name), "BG-23")).toBeUndefined();
   });
 
+  it.each(["unterlagen-zugferd.xml", "unterlagen-xrechnung-cii.xml", "unterlagen-xrechnung-ubl.xml"])(
+    "nennt in %s den Abrechnungszeitraum als Zeile vor der Fälligkeit",
+    (name) => {
+      const { alles } = verschlankt(ansicht(lesen(name)));
+      const faellig = alles.zeilen.findIndex((zeile) => zeile.bt === "BT-9");
+      expect(alles.zeilen[faellig - 1]).toMatchObject({ name: "Abrechnungszeitraum", wert: "01.09.2026 – 30.09.2026" });
+      expect(JSON.stringify(alles.abschnitte)).not.toContain("BG-14");
+    },
+  );
+
   it("nennt eine Lieferanschrift wie beim Käufer nicht noch einmal", () => {
     const lieferung = gruppe(lesen("unterlagen-zugferd.xml"), "BG-13");
     expect([lieferung?.kurz, lieferung?.text]).toEqual(["wie Käufer", ["Lieferanschrift wie beim Käufer"]]);
