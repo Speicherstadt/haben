@@ -34,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick (Postgres)",
   let nr = 0;
   const pruefsumme = () => String(++nr).padStart(64, "0");
 
-  async function auszug(kontoId: string, von: string, bis: string, anfang: number | null, ende: number | null) {
+  async function auszug(kontoId: string, von: string | null, bis: string, anfang: number | null, ende: number | null) {
     const [row] = await sql<{ id: string }[]>`
       insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, opening_balance, closing_balance, added, skipped)
       values (${kontoId}, 'auszug.xml', ${pruefsumme()}, 'camt', ${von}, ${bis}, ${anfang}, ${ende}, 1, 0) returning id`;
@@ -253,6 +253,31 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick (Postgres)",
     await auszug(giro.id, "2027-03-01", "2027-03-31", 900_000, 900_000);
     const { hinweise } = await blick("2027-04-01");
     expect(hinweise).toEqual([expect.stringContaining("Giro schließen vor dem 01.03.2027 nicht aneinander an")]);
+  });
+
+  it("nennt eine Lücke vor einem leeren Auszug, der nur ein Enddatum hat", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    await auszug(giro.id, null, "2026-12-09", 600_000, 600_000);
+    const { hinweise, rueckblick } = await blick("2026-12-10");
+    expect(rueckblick!.start.tatsaechlich).toBe(600_000);
+    expect(hinweise).toEqual([expect.stringContaining("Giro schließen vor dem 09.12.2026 nicht aneinander an")]);
+  });
+
+  it("nennt keine Lücke von vor der Aufnahme: Bis dorthin rechnet der Rückblick nicht zurück", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await auszug(giro.id, "2026-11-16", "2026-11-22", 900_000, 900_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-23");
+    await auszug(giro.id, "2026-11-23", "2026-11-30", 900_000, 900_000);
+    expect(await blick("2026-12-01")).toMatchObject({ rueckblick: { bekanntBis: "2026-11-30" }, hinweise: [] });
+  });
+
+  it("zieht Umsätze nach dem Ende des letzten Auszugs nicht vom Endsaldo ab: Sie stecken nicht darin", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    giro.import = await auszug(giro.id, "2026-11-16", "2026-11-30", 1_000_000, 1_000_000);
+    await umsatz(giro, "2026-12-02", -70_000, "vorgemerkt");
+    expect((await blick("2026-12-05")).rueckblick!.start.tatsaechlich).toBe(1_000_000);
   });
 
   it("nennt eine Lücke auch, wenn ein zweites Konto den Vergleich davor beendet", async () => {

@@ -195,7 +195,7 @@ function Gruende({
           <tr>
             <th scope="row">
               Startstand
-              <div className="small muted">Umsätze von vor der Aufnahme, danach importiert</div>
+              <div className="small muted">Stand vor der Aufnahme nachträglich geändert</div>
             </th>
             <Betraege erwartet={stand.erwartet} tatsaechlich={stand.tatsaechlich} />
           </tr>

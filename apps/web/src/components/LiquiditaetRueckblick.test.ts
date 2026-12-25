@@ -40,7 +40,7 @@ describe("Rückblick der Liquiditätsvorschau (#2539)", () => {
 
   it("schreibt ein Plus vor mehr Geld als vorhergesagt und den Startstand als eigene Zeile", () => {
     const text = html([{ datum: "2026-01-08", gruppe: "rechnungen", betrag: 700_000 }], { start: 1_002_500 });
-    expect(text).toContain("|Startstand|Umsätze von vor der Aufnahme, danach importiert|10.000,00 €|10.025,00 €|+25,00 €|");
+    expect(text).toContain("|Startstand|Stand vor der Aufnahme nachträglich geändert|10.000,00 €|10.025,00 €|+25,00 €|");
     expect(text).toContain("|Rechnungen|6.000,00 €|7.000,00 €|+1.000,00 €|");
     expect(text).toContain("1.000,00 € höher als vorhergesagt");
   });

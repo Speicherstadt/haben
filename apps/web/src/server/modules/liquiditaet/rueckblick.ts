@@ -203,8 +203,10 @@ function annahmeText(konten: readonly AufnahmeKonto[], { bekanntBis }: Rueckblic
 async function luecken(konten: readonly AufnahmeKonto[], { datum, bekanntBis }: Rueckblick): Promise<string[]> {
   if (bekanntBis === null) return [];
   const i = schema.bankImports;
+  // Ein leerer Auszug mit Kontostand hat nur ein Enddatum; er beginnt und endet damit, wie beim Import
+  const von = sql<string>`coalesce(${i.periodFrom}, ${i.periodTo})`;
   const auszuege = await db
-    .select({ konto: i.bankAccountId, von: i.periodFrom, bis: i.periodTo, anfang: i.openingBalance, ende: i.closingBalance })
+    .select({ konto: i.bankAccountId, von, bis: i.periodTo, anfang: i.openingBalance, ende: i.closingBalance })
     .from(i)
     .where(
       and(
@@ -213,23 +215,22 @@ async function luecken(konten: readonly AufnahmeKonto[], { datum, bekanntBis }: 
           konten.map((k) => k.id),
         ),
         echterImport,
-        isNotNull(i.periodFrom),
         isNotNull(i.periodTo),
       ),
     )
-    .orderBy(i.periodFrom, i.createdAt);
+    .orderBy(von, i.createdAt);
   return konten.flatMap((k) => {
     const eigene = auszuege.filter((a) => a.konto === k.id);
     return eigene.flatMap((a, n) => {
-      if (n === 0 || a.von! <= datum) return [];
+      if (n === 0 || a.von <= datum) return [];
       const davor = eigene.slice(0, n).reduce((letzter, b) => (b.bis! >= letzter.bis! ? b : letzter));
       const { ok } = checkBalanceContinuity(
         { closingBalance: davor.ende ?? undefined, periodTo: davor.bis! },
-        { openingBalance: a.anfang ?? undefined, periodFrom: a.von!, periodTo: a.bis! },
+        { openingBalance: a.anfang ?? undefined, periodFrom: a.von, periodTo: a.bis! },
       );
       if (ok) return [];
       return [
-        `Die Kontoauszüge von ${k.name} schließen vor dem ${datumDeutsch(a.von!)} nicht aneinander an, vermutlich fehlen Umsätze. Der tatsächliche Stand davor kann falsch sein.`,
+        `Die Kontoauszüge von ${k.name} schließen vor dem ${datumDeutsch(a.von)} nicht aneinander an, vermutlich fehlen Umsätze. Der tatsächliche Stand davor kann falsch sein.`,
       ];
     });
   });

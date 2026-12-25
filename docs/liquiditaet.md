@@ -204,7 +204,7 @@ Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau
 - Der Vergleich endet gestern oder dort, wo die Umsätze eines Kontos enden; ein Hinweis nennt das Konto. Er nennt auch Kontoauszüge seit der Aufnahme, die nicht aneinander anschließen, stillgelegte Konten, auf denen noch Geld steht, und Konten ohne Umsätze.
 - Ist ein Konto der Aufnahme inzwischen ausgeschlossen oder ohne Kontostand, bleibt nur die Vorhersage stehen.
 
-**Woher die Abweichung kommt** steht unter der Kurve für alle ganz vergangenen Wochen, die größte Abweichung zuerst. Was tatsächlich floss, nimmt Haben aus dem [Bankabgleich](bank.md):
+**Woher die Abweichung kommt** steht unter der Kurve für alle ganz bekannten Wochen, die größte Abweichung zuerst. Was tatsächlich floss, nimmt Haben aus dem [Bankabgleich](bank.md):
 
 | Gruppe | Was dazu zählt |
 | --- | --- |
@@ -215,7 +215,7 @@ Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau
 | Darlehen | Raten; eine Auszahlung kennt die Vorschau nicht |
 | Nicht in der Vorschau | etwa Privatentnahmen, Gebühren, Direktbuchungen, Übertrag auf ein anderes Konto und Umsätze eines seitdem privaten Kontos |
 | Noch nicht zugeordnet | Umsätze ohne Zuordnung |
-| Startstand | Umsätze von vor der Aufnahme, die erst danach importiert wurden |
+| Startstand | Der Stand vor der Aufnahme hat sich nachträglich geändert, etwa durch später importierte Umsätze oder einen Anfangsbestand |
 
 Ob eine Zahlung nur später kommt oder ausbleibt, zeigt erst die Zeit danach. Ansehen ändert nichts; die Steuerberatung sieht den Rückblick auch.
 
