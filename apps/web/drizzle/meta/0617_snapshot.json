@@ -1,5 +1,5 @@
 {
-  "id": "8822a27d-9395-4ace-aeb4-1b0f76ce5846",
+  "id": "a51daada-c174-4b72-bc72-35b709d74388",
   "prevId": "2b02664b-c6a6-40dc-81cd-175fea31495a",
   "version": "7",
   "dialect": "postgresql",
@@ -2341,6 +2341,18 @@
           "notNull": true,
           "default": false
         },
+        "arbeitsanteil_prozent": {
+          "name": "arbeitsanteil_prozent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arbeitsanteil_betrag": {
+          "name": "arbeitsanteil_betrag",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "note": {
           "name": "note",
           "type": "text",
@@ -2432,7 +2444,20 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "articles_arbeitsanteil": {
+          "name": "articles_arbeitsanteil",
+          "value": "num_nonnulls(\"articles\".\"arbeitsanteil_prozent\", \"articles\".\"arbeitsanteil_betrag\") <= \"articles\".\"arbeitskosten\"::int"
+        },
+        "articles_arbeitsanteil_prozent": {
+          "name": "articles_arbeitsanteil_prozent",
+          "value": "\"articles\".\"arbeitsanteil_prozent\" between 1 and 10000"
+        },
+        "articles_arbeitsanteil_betrag": {
+          "name": "articles_arbeitsanteil_betrag",
+          "value": "\"articles\".\"arbeitsanteil_betrag\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.asset_depreciations": {
@@ -4463,107 +4488,6 @@
           "value": "\"bank_opening_balances\".\"kind\" in ('confirmed', 'set')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.bank_pending_transactions": {
-      "name": "bank_pending_transactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "bank_account_id": {
-          "name": "bank_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "booking_date": {
-          "name": "booking_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "counterparty_name": {
-          "name": "counterparty_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "counterparty_iban": {
-          "name": "counterparty_iban",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "purpose": {
-          "name": "purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "bank_pending_transactions_account": {
-          "name": "bank_pending_transactions_account",
-          "columns": [
-            {
-              "expression": "bank_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "bank_pending_transactions_bank_account_id_bank_accounts_id_fk": {
-          "name": "bank_pending_transactions_bank_account_id_bank_accounts_id_fk",
-          "tableFrom": "bank_pending_transactions",
-          "tableTo": "bank_accounts",
-          "columnsFrom": [
-            "bank_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.bank_private_marks": {
@@ -15019,6 +14943,18 @@
           "notNull": true,
           "default": false
         },
+        "arbeitsanteil_prozent": {
+          "name": "arbeitsanteil_prozent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arbeitsanteil_betrag": {
+          "name": "arbeitsanteil_betrag",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "heading": {
           "name": "heading",
           "type": "text",
@@ -15184,6 +15120,18 @@
         "invoice_lines_discount_percent": {
           "name": "invoice_lines_discount_percent",
           "value": "\"invoice_lines\".\"discount_percent\" is null or \"invoice_lines\".\"discount_percent\" between 1 and 10000"
+        },
+        "invoice_lines_arbeitsanteil": {
+          "name": "invoice_lines_arbeitsanteil",
+          "value": "num_nonnulls(\"invoice_lines\".\"arbeitsanteil_prozent\", \"invoice_lines\".\"arbeitsanteil_betrag\") <= \"invoice_lines\".\"arbeitskosten\"::int"
+        },
+        "invoice_lines_arbeitsanteil_prozent": {
+          "name": "invoice_lines_arbeitsanteil_prozent",
+          "value": "\"invoice_lines\".\"arbeitsanteil_prozent\" between 1 and 10000"
+        },
+        "invoice_lines_arbeitsanteil_betrag": {
+          "name": "invoice_lines_arbeitsanteil_betrag",
+          "value": "\"invoice_lines\".\"arbeitsanteil_betrag\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -23574,6 +23522,18 @@
           "notNull": true,
           "default": false
         },
+        "arbeitsanteil_prozent": {
+          "name": "arbeitsanteil_prozent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arbeitsanteil_betrag": {
+          "name": "arbeitsanteil_betrag",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "heading": {
           "name": "heading",
           "type": "text",
@@ -23664,6 +23624,18 @@
         "quote_lines_kind": {
           "name": "quote_lines_kind",
           "value": "\"quote_lines\".\"kind\" is null or \"quote_lines\".\"kind\" in ('optional', 'alternative')"
+        },
+        "quote_lines_arbeitsanteil": {
+          "name": "quote_lines_arbeitsanteil",
+          "value": "num_nonnulls(\"quote_lines\".\"arbeitsanteil_prozent\", \"quote_lines\".\"arbeitsanteil_betrag\") <= \"quote_lines\".\"arbeitskosten\"::int"
+        },
+        "quote_lines_arbeitsanteil_prozent": {
+          "name": "quote_lines_arbeitsanteil_prozent",
+          "value": "\"quote_lines\".\"arbeitsanteil_prozent\" between 1 and 10000"
+        },
+        "quote_lines_arbeitsanteil_betrag": {
+          "name": "quote_lines_arbeitsanteil_betrag",
+          "value": "\"quote_lines\".\"arbeitsanteil_betrag\" > 0"
         }
       },
       "isRLSEnabled": false

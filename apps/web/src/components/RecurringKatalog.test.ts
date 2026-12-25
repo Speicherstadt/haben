@@ -74,6 +74,7 @@ const artikel: ArticleOption = {
   taxRate: 1900,
   priceIncludesTax: false,
   arbeitskosten: true,
+  arbeitsanteil: { kind: "prozent", value: 6000 },
   discounts: [{ contactId: KUNDE, discount: { kind: "prozent", value: 1000 } }],
 };
 const kunde = { id: KUNDE, name: "Nordwerk GmbH", ort: "Hamburg", nummer: null, ustId: "", isCustomer: true, isSupplier: false, lastUsed: null };
@@ -220,6 +221,10 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
     expect(vorlage).toHaveLength(1);
     expect(vorlage[0]).toMatchObject({ ...werte, quantity: "1", discount: "" });
     expect(waehlen(ort, { mitRabatt: true })[0]).toMatchObject({ ...werte, discount: "10 %" });
+  });
+
+  it.each([false, true])("übernimmt den Arbeitsanteil des Artikels (mit Rabatt: %s, #3620)", (mitRabatt) => {
+    expect(waehlen("position", { mitRabatt })[0]!.arbeitsanteil?.replace(/\s/g, " ")).toBe("60 %");
   });
 
   it("füllt nur die gewählte Position", () => {

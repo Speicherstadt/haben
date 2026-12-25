@@ -4324,15 +4324,22 @@
     {
       "idx": 617,
       "version": "7",
-      "when": 1798222984032,
-      "tag": "0617_vorgemerkte_umsaetze",
+      "when": 1798222237288,
+      "tag": "0617_arbeitsanteil",
       "breakpoints": true
     },
     {
       "idx": 618,
       "version": "7",
-      "when": 1798222997937,
-      "tag": "0618_vorgemerkte_umsaetze_trigger",
+      "when": 1798224557531,
+      "tag": "0618_vorgemerkte_umsaetze",
+      "breakpoints": true
+    },
+    {
+      "idx": 619,
+      "version": "7",
+      "when": 1798224580294,
+      "tag": "0619_vorgemerkte_umsaetze_trigger",
       "breakpoints": true
     }
   ]
