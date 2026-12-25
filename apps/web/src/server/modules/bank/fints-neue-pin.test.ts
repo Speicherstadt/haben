@@ -165,15 +165,11 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
     expect(await sql`select id from fints_connections`).toHaveLength(0);
   });
 
-  it("schreibt ohne geänderten Zugang alles wie bisher, auch wenn dazwischen ein anderer Abruf fertig wurde", async () => {
+  it("schreibt ohne geänderten Zugang alles wie bisher, auch wenn er dazwischen neu verschlüsselt wurde", async () => {
     const freigeben = await wartenderAbruf();
     const vorher = await zugang();
-    bank.zustand.scaBeiUmsaetzen = true;
-    // Der tägliche Abruf bekommt keine Freigabe und setzt „tan“
-    await abruf.runDueFintsSyncs(new Date(Date.now() + 2 * 86_400_000));
-    expect(await zugang()).toMatchObject({ pin: ALT, kundensystem: vorher.kundensystem, status: "tan" });
-    bank.zustand.scaBeiUmsaetzen = false;
-
+    const { id, ciphertext } = await verbindung();
+    await sql`update fints_connections set ciphertext = ${geheim.fintsGeheimnisVerschluesseln(geheim.fintsGeheimnisLesen(ciphertext))} where id = ${id}`;
     expect(await freigeben()).toMatchObject({ art: "fertig", ok: true });
     expect(await zugang()).toMatchObject({
       pin: ALT,

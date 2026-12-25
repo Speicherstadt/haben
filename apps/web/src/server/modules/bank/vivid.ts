@@ -1,6 +1,7 @@
 import { vividIban } from "@haben/import";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { abrufLaeuft, SCHON_IM_ABRUF } from "./abruf-sperre.ts";
 import { accountForIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
@@ -93,7 +94,9 @@ export async function vividVerbinden(actor: string, input: z.input<typeof vividV
     return { id: row!.id, beenden };
   });
   await zustimmungenBeenden(beenden);
-  const ergebnis = await vividAbrufen(actor, id, now, "Vivid verbunden");
+  const ergebnis = abrufLaeuft(id)
+    ? { ok: true, meldung: `Vivid verbunden. ${SCHON_IM_ABRUF}`, hinweise: [], neu: 0 }
+    : await vividAbrufen(actor, id, now, "Vivid verbunden");
   const ohneIban = euro.length - abrufbar.length;
   return {
     ...ergebnis,

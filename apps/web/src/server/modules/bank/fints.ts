@@ -4,6 +4,7 @@ import { z } from "zod";
 import { accountForIban, normalizeIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
+import { alsAbruf } from "./abruf-sperre.ts";
 import { kontenAbrufen } from "./fints-abruf.ts";
 import { fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsProduktOderFehler } from "./fints-produkt.ts";
@@ -241,22 +242,26 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
           .returning(zeile);
     return { id: row!.id, accounts, beenden, abgewaehlt: abgewaehlt.map((a) => a.name) };
   });
-  await zustimmungenBeenden(beenden);
-  return kontenAbrufen({
-    actor: v.actor,
-    id,
-    client: v.client,
-    pin: v.zugang.pin,
-    kundensystem: info.systemId,
-    today: v.today,
-    interaktiv: true,
-    bankName,
-    accounts,
-    einleitung: `${bankName} verbunden`,
-    hinweise: hinweiseZuKonten(neu, abgewaehlt, ohneIban, fremdwaehrung),
-    ausloeser: "hand",
-    gestartetAm: new Date(),
-    bezug: [],
+  // Auch neben einem Abruf mit dem alten Zugang: An dessen Sperre soll „Zugang ändern“ nicht scheitern
+  return alsAbruf(id, async () => {
+    // Darin: Der tägliche Abruf nähme die neue Verbindung sonst schon, während Enable Banking antwortet
+    await zustimmungenBeenden(beenden);
+    return kontenAbrufen({
+      actor: v.actor,
+      id,
+      client: v.client,
+      pin: v.zugang.pin,
+      kundensystem: info.systemId,
+      today: v.today,
+      interaktiv: true,
+      bankName,
+      accounts,
+      einleitung: `${bankName} verbunden`,
+      hinweise: hinweiseZuKonten(neu, abgewaehlt, ohneIban, fremdwaehrung),
+      ausloeser: "hand",
+      gestartetAm: new Date(),
+      bezug: [],
+    });
   });
 }
 

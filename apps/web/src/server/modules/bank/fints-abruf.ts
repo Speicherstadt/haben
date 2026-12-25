@@ -1,6 +1,7 @@
 import { type FintsClient, type FintsKonto, fintsClient, fintsStatement, fintsUmsaetze } from "@haben/import";
 import { and, eq } from "drizzle-orm";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
+import { abrufLaeuft, einzelnerAbruf } from "./abruf-sperre.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { BankError } from "./bank-error.ts";
 import { storeStatement } from "./statement-import.ts";
@@ -8,7 +9,7 @@ import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { syncStart } from "./abruf-beginn.ts";
 import { fintsGeheimnisLesen, fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsConfigured, fintsProduktOderFehler } from "./fints-produkt.ts";
-import { type FintsSchritt, imDialog, mitTan } from "./fints-vorgang.ts";
+import { type FintsSchritt, imDialog, mitTan, vorgaengeBeenden, vorgangWartet } from "./fints-vorgang.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
@@ -197,6 +198,7 @@ async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
     return abschliessen(a, "Die Bank verlangt eine TAN. Unter Bank „Jetzt abrufen“ wählen und mit TAN bestätigen.", "tan");
   }
   return mitTan(a.actor, antwort, {
+    verbindungId: a.id,
     weiter: (w) => fintsUmsaetze(a.client, konto, from, a.today, w),
     fertig: async (statements) => {
       await speichern(a, i, konto, statements, from);
@@ -207,8 +209,21 @@ async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
   });
 }
 
-/** Abruf einer gespeicherten Verbindung mit gespeicherter PIN, BPD, UPD und Kundensystem-ID */
-async function abrufStarten(actor: string, id: string, today: string, interaktiv: boolean, ausloeser: AbrufAusloeser): Promise<FintsSchritt> {
+/** Abruf einer gespeicherten Verbindung, sofern keiner läuft oder auf die Freigabe einer anderen Person wartet (#4046) */
+async function abrufStarten(actor: string, verbindungId: string, today: string, interaktiv: boolean, ausloeser: AbrufAusloeser): Promise<FintsSchritt> {
+  // Wie in abruf-sperre.ts, auch für die wartenden Vorgänge
+  const id = verbindungId.toLowerCase();
+  if (vorgangWartet(id, interaktiv ? actor : undefined)) {
+    throw new BankError("Diese Verbindung ruft gerade jemand anderes ab und muss das noch bei der Bank freigeben. Versuche es in zehn Minuten noch einmal.");
+  }
+  return einzelnerAbruf(id, () => {
+    if (interaktiv) vorgaengeBeenden(actor, id);
+    return imDialog(() => mitGespeichertemZugang(actor, id, today, interaktiv, ausloeser));
+  });
+}
+
+/** Beginnt den Dialog mit gespeicherter PIN, BPD, UPD und Kundensystem-ID */
+async function mitGespeichertemZugang(actor: string, id: string, today: string, interaktiv: boolean, ausloeser: AbrufAusloeser): Promise<FintsSchritt> {
   const [c] = await db.select().from(schema.fintsConnections).where(eq(schema.fintsConnections.id, id));
   if (!c) throw new BankError("Verbindung nicht gefunden.");
   const gestartetAm = new Date();
@@ -257,12 +272,12 @@ async function abrufStarten(actor: string, id: string, today: string, interaktiv
 
 /** „Jetzt abrufen“: verlangt die Bank eine TAN, fragt der Browser sie ab */
 export function fintsAbrufen(actor: string, id: string, today = todayInGermany(), ausloeser: AbrufAusloeser = "hand"): Promise<FintsSchritt> {
-  return imDialog(() => abrufStarten(actor, id, today, true, ausloeser));
+  return abrufStarten(actor, id, today, true, ausloeser);
 }
 
 /** Abruf auf Wunsch, aber ohne jemanden vor dem Browser (KI-Assistent, #3886): eine nötige TAN endet wie im Hintergrund mit dem Status „tan“ */
 export async function fintsAbrufenOhneTan(actor: string, id: string, today = todayInGermany()): Promise<Extract<FintsSchritt, { art: "fertig" }>> {
-  const schritt = await imDialog(() => abrufStarten(actor, id, today, false, "hand"));
+  const schritt = await abrufStarten(actor, id, today, false, "hand");
   if (schritt.art !== "fertig") throw new Error("Der Abruf ohne TAN endete mit einer Rückfrage der Bank");
   return schritt;
 }
@@ -280,8 +295,10 @@ export async function runDueFintsSyncs(now = new Date()): Promise<{ synced: numb
     .where(eq(schema.fintsConnections.status, "aktiv"));
   for (const row of rows) {
     if (row.lastSyncAt && now.getTime() - row.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
+    // Zählt nicht als Versuch: Der nächste stündliche Lauf nimmt die Verbindung wieder
+    if (abrufLaeuft(row.id) || vorgangWartet(row.id)) continue;
     try {
-      const result = await imDialog(() => abrufStarten(BANK_SYNC_ACTOR, row.id, todayInGermany(now), false, "zeitplan"));
+      const result = await abrufStarten(BANK_SYNC_ACTOR, row.id, todayInGermany(now), false, "zeitplan");
       summary.synced++;
       if (result.art !== "fertig") continue;
       summary.added += result.neu;
