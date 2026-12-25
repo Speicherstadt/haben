@@ -35,11 +35,12 @@ import { nachgebuchtHinweis, type VerrechnungsZeile } from "./abgleich-steuerumb
  *
  * Grenze: Stand bei einer alten Ausbuchung noch eine zweite Korrektur offen, verteilte sie sich über den Rest danach
  * (restNachKorrekturen). Der Abgleich nennt sie, rechnet das erwartete Entgelt aber ohne diese Korrektur; aufgehoben und neu
- * gebucht stimmt es. Ohne neuen Satz prüft sie abgleich-offene-korrektur.ts.
+ * gebucht stimmt es. Ohne neuen Satz prüft sie abgleich-ausbuchung-korrektur.ts.
  */
 
 export interface Ausgleich {
   zahlung: boolean;
+  kursdifferenz: boolean;
   id: string;
   datum: string;
   betrag: number;
@@ -54,6 +55,7 @@ export interface Ausgleich {
 export async function ausgleicheZu(gruppe: string[], q: Db | Tx): Promise<Ausgleich[]> {
   const rows = await q.execute<{
     zahlung: boolean;
+    kursdifferenz: boolean;
     id: string;
     datum: string;
     amount: string;
@@ -61,20 +63,21 @@ export async function ausgleicheZu(gruppe: string[], q: Db | Tx): Promise<Ausgle
     anteile: TaxShare[] | null;
     davor: number;
   }>(sql`
-    select x.zahlung, x.id, x.datum::text, x.amount, x.reverses_id,
+    select x.zahlung, x.kursdifferenz, x.id, x.datum::text, x.amount, x.reverses_id,
       case when x.tax_shares_invoice_id = x.invoice_id then x.tax_shares end as anteile,
       (select count(*)::int from invoice_settlements s where s.invoice_id in ${gruppe} and s.created_at < x.created_at) as davor
     from (
-      select a.invoice_id, true as zahlung, case when a.split_id is null then 0 else 2 end as folge, a.id, coalesce(a.date, b.booking_date) as datum, a.amount, a.reverses_id, a.tax_shares, a.tax_shares_invoice_id, a.created_at
+      select a.invoice_id, true as zahlung, false as kursdifferenz, case when a.split_id is null then 0 else 2 end as folge, a.id, coalesce(a.date, b.booking_date) as datum, a.amount, a.reverses_id, a.tax_shares, a.tax_shares_invoice_id, a.created_at
         from allocations a join bank_transactions b on b.id = a.transaction_id where a.invoice_id in ${gruppe}
-      union all select invoice_id, true, 0, id, date, amount, reverses_id, tax_shares, tax_shares_invoice_id, created_at from cash_entries where invoice_id in ${gruppe}
-      union all select invoice_id, false, 1, id, date, amount, reverses_id, tax_shares, tax_shares_invoice_id, created_at from write_offs where invoice_id in ${gruppe}
+      union all select invoice_id, true, false, 0, id, date, amount, reverses_id, tax_shares, tax_shares_invoice_id, created_at from cash_entries where invoice_id in ${gruppe}
+      union all select invoice_id, false, kind = 'kursdifferenz', 1, id, date, amount, reverses_id, tax_shares, tax_shares_invoice_id, created_at from write_offs where invoice_id in ${gruppe}
     ) x
     -- In einem Schritt gebucht haben sie dasselbe created_at: erst Zahlung, dann Skonto (allocateWithRest); zieht der Kunde
     -- Korrekturen und Skonto ab, erst das Skonto, dann die Aufteilung (allocateWithCorrectionsAndSkonto)
     order by x.created_at, x.folge, x.id`);
   return [...rows].map((r) => ({
     zahlung: r.zahlung,
+    kursdifferenz: r.kursdifferenz,
     id: r.id,
     datum: r.datum,
     betrag: Number(r.amount),
@@ -84,7 +87,7 @@ export async function ausgleicheZu(gruppe: string[], q: Db | Tx): Promise<Ausgle
   }));
 }
 
-/** Festgeschriebene Rechnungen mit dem, was die Prüfungen hier und in abgleich-offene-korrektur.ts brauchen */
+/** Festgeschriebene Rechnungen mit dem, was die Prüfungen hier und in abgleich-ausbuchung-korrektur.ts brauchen */
 export async function rechnungenMitStaenden(auswahl: SQL, q: Db | Tx) {
   const i = schema.invoices;
   const rechnungen = await q
@@ -191,13 +194,20 @@ function erstattungsfehler(zahlungen: readonly Geprueft[], erstattungen: readonl
  * Was die `gewaehlten` Buchungen (ein Jahr) je Satz tragen und wie weit sie abweichen, ohne unter ihnen Aufgehobenes. Falsch
  * sind sie nur, wenn sie in dieselbe Richtung abweichen wie ihre falschen, ohne eigene wie alle zusammen; sonst gleichen sie
  * andere aus, dann null. Das Vorzeichen allein genügt nicht, eine zweite Korrektur kann es drehen.
+ *
+ * `gegenlaeufig`: Die gewählten Zahlungen tragen den Fehler falscher Ausbuchungen, also in die andere Richtung.
  */
-export function standDer(gewaehlt: readonly Geprueft[], geprueft: readonly Geprueft[], zaehlt: (satz: BasisPoints) => boolean = () => true) {
+export function standDer(
+  gewaehlt: readonly Geprueft[],
+  geprueft: readonly Geprueft[],
+  { zaehlt = () => true, gegenlaeufig = false }: { zaehlt?: (satz: BasisPoints) => boolean; gegenlaeufig?: boolean } = {},
+) {
   const ids = new Set(gewaehlt.map((g) => g.ausgleich.id));
   const aufgehoben = new Set(gewaehlt.flatMap(({ ausgleich: a }) => (a.hebtAuf && ids.has(a.hebtAuf) ? [a.id, a.hebtAuf] : [])));
   const gelten = gewaehlt.filter((g) => !aufgehoben.has(g.ausgleich.id));
   const falsche = gelten.some((g) => g.falsch) ? gelten : geprueft;
-  const richtung = falsche.filter((g) => g.falsch).flatMap((g) => g.fehler);
+  const falscheFehler = falsche.filter((g) => g.falsch).flatMap((g) => g.fehler);
+  const richtung = gegenlaeufig ? negiert(falscheFehler) : falscheFehler;
   const saetzeDer = (anteile: readonly TaxShare[]) => [...new Set(anteile.map((s) => s.rate))];
   const gleicheRichtung = (fehler: readonly TaxShare[]) => saetzeDer(richtung).some((satz) => zaehlt(satz) && netto(fehler, satz) * netto(richtung, satz) > 0);
   const gebucht = gelten.flatMap((g) => g.gebucht);
@@ -250,7 +260,7 @@ export async function zahlungenOhneNeuenSatz(year: number, q: Db | Tx): Promise<
     const gebucht = fehlerJe(await ausgleicheZu(gruppe, q), damals, ist).filter((g) => meldet(g.ausgleich));
     const erstattungen = storno ? (await ausgleicheZu([storno], q)).filter(meldet) : [];
     const geprueft = [...gebucht, ...erstattungsfehler(gebucht, erstattungen, totals)];
-    const stand = standDer(imJahr(geprueft, year), geprueft, (satz) => !totals.taxes.some((t) => t.rate === satz));
+    const stand = standDer(imJahr(geprueft, year), geprueft, { zaehlt: (satz) => !totals.taxes.some((t) => t.rate === satz) });
     if (!stand) continue;
     const ausgeglichen = spaeterAusgeglichen(geprueft, year, stand.abweichend);
     for (const zeile of stand.abweichend)
