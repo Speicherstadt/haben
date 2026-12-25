@@ -197,7 +197,7 @@ const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords
     unter: "/auswertungen",
     to: "/auswertungen/liquiditaet",
     label: "Liquidität",
-    keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario",
+    keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario Rückblick",
     keywordsEinzelunternehmen: "Steuer-Rücklage Steuerrücklage Steuern zurücklegen",
   },
   { unter: "/auswertungen", to: "/auswertungen/vertraege", label: "Verträge", keywords: "Vertrag Fixkosten feste Einnahmen Ausgaben" },
