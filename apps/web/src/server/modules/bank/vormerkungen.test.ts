@@ -1,0 +1,228 @@
+import type { EbTransaction, EnableBankingClient } from "@haben/import";
+import { unzipSync } from "fflate";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { bankkontoStand } from "../../../lib/kontenkarten.ts";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+const ACTOR = "test-user";
+const HEUTE = "2026-10-20";
+const IBAN_A = "DE12500105170648489890";
+const IBAN_B = "DE02120300000000202051";
+
+const umsatz = (ref: string | null, tag: string | null, amount: string, status: string, name = "Telefon Beispiel GmbH"): EbTransaction => ({
+  entry_reference: ref,
+  status,
+  transaction_amount: { currency: "EUR", amount: amount.replace("-", "") },
+  credit_debit_indicator: amount.startsWith("-") ? "DBIT" : "CRDT",
+  booking_date: status === "PDNG" ? null : tag,
+  value_date: tag,
+  creditor: { name },
+  debtor: { name },
+  remittance_information: [`Zahlung ${name}`],
+});
+
+describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () => {
+  let bank: typeof import("./index.ts");
+  let sql: postgres.Sql;
+  let kontoA = "";
+  let kontoB = "";
+  let verbindung = "";
+  /** Was die Bank je Konto liefert; eine Funktion läuft während des Abrufs */
+  const api = { umsaetze: {} as Record<string, EbTransaction[] | (() => Promise<EbTransaction[]>)> };
+
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${HEUTE}T10:00:00Z`), shouldAdvanceTime: true });
+    sql = await setupTestDb();
+    Object.assign(process.env, { ENABLE_BANKING_APP_ID: "app-1", ENABLE_BANKING_KEY: "unbenutzt" });
+    bank = await import("./index.ts");
+    bank.setEnableBankingClientFactory(
+      () =>
+        ({
+          transactions: async (uid: string) => {
+            const antwort = api.umsaetze[uid] ?? [];
+            return typeof antwort === "function" ? antwort() : antwort;
+          },
+          balances: async () => [{ balance_amount: { currency: "EUR", amount: "1500.00" }, balance_type: "CLBD", reference_date: HEUTE }],
+          deleteSession: async () => undefined,
+        }) as unknown as EnableBankingClient,
+    );
+  }, 60_000);
+
+  afterAll(async () => {
+    vi.useRealTimers();
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate bank_pending_transactions, import_sources, bank_connections, bank_transactions, bank_imports, bank_accounts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland, versteuerung, kontenrahmen)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', '198/113/10010', 'BY', 'ist', 'SKR03')`;
+    kontoA = (await bank.createAccount(ACTOR, { name: "Geschäftskonto", iban: IBAN_A, purpose: "geschaeft" })).id;
+    kontoB = (await bank.createAccount(ACTOR, { name: "Rücklagen", iban: IBAN_B, purpose: "geschaeft" })).id;
+    const { encrypt } = await import("../../crypto.ts");
+    // Konto A läuft über den Importvertrag, Konto B ohne Kennung der Bank über den bisherigen Weg
+    const accounts = [
+      { uid: "a", iban: IBAN_A, name: "Geschäftskonto", bankAccountId: kontoA, syncedTo: null, identificationHash: "hash-a" },
+      { uid: "b", iban: IBAN_B, name: "Rücklagen", bankAccountId: kontoB, syncedTo: null, identificationHash: null },
+    ];
+    const [row] = await sql`insert into bank_connections (aspsp_name, aspsp_country, psu_type, status, ciphertext, accounts, valid_until)
+      values ('Testbank', 'DE', 'business', 'aktiv', ${encrypt(Buffer.from("sitzung"))}, ${sql.json(accounts)}, '2026-12-31') returning id`;
+    verbindung = row!.id;
+    api.umsaetze = {};
+  });
+
+  const abrufen = () => bank.syncConnection(ACTOR, verbindung, HEUTE);
+  const liste = async (
+    suche: Partial<Exclude<Parameters<typeof bank.listVormerkungen>[2], string>> = {},
+    filter: "offen" | "alle" | "zugeordnet" | "vorschlag" = "offen",
+  ) => (await bank.listVormerkungen([kontoA, kontoB], filter, { text: "", ...suche })).map((v) => [v.bookingDate, v.amount, v.counterpartyName]);
+  const gebucht = async () => (await sql`select amount::int as betrag from bank_transactions order by amount`).map((r) => r.betrag);
+  const protokoll = async () =>
+    (await sql`select action, count(*)::int as n from audit_log where table_name = 'bank_pending_transactions' group by action order by action`).map((r) => [
+      r.action,
+      r.n,
+    ]);
+
+  it("zeigt sie nach dem Abruf mit dessen Zeit und ersetzt sie durch genau einen gebuchten Umsatz", async () => {
+    api.umsaetze = { a: [umsatz("r1", "2026-10-19", "-49.99", "PDNG")], b: [umsatz(null, null, "-8.00", "PDNG", "Kaffee Beispiel")] };
+    expect((await abrufen()).error).toBeNull();
+    expect(await liste()).toEqual([
+      // Ohne Tag der Bank zuerst: gerade erst vorgemerkt
+      [null, -800, "Kaffee Beispiel"],
+      ["2026-10-19", -4999, "Telefon Beispiel GmbH"],
+    ]);
+    const [erste] = await bank.listVormerkungen([kontoA], "offen", "");
+    const [abruf] = await sql`select created_at from bank_imports where bank_account_id = ${kontoA}`;
+    expect(erste).toMatchObject({ bankAccountId: kontoA, purpose: "Zahlung Telefon Beispiel GmbH", stand: abruf!.created_at.toISOString() });
+
+    api.umsaetze = { a: [umsatz("r1", "2026-10-20", "-49.99", "BOOK")], b: [umsatz("r2", "2026-10-20", "-8.10", "BOOK", "Kaffee Beispiel")] };
+    expect((await abrufen()).added).toBe(2);
+    expect(await liste()).toEqual([]);
+    expect(await gebucht()).toEqual([-4999, -810]);
+  });
+
+  it("schreibt Unverändertes nicht neu, zählt gleiche Zahlungen einzeln und hält jede Änderung im Änderungsprotokoll fest", async () => {
+    const kaffee = umsatz(null, "2026-10-19", "-3.00", "PDNG", "Kaffee Beispiel");
+    api.umsaetze = { a: [kaffee, kaffee, umsatz("r1", "2026-10-18", "-20.00", "PDNG")] };
+    await abrufen();
+    const ids = async () => (await sql`select id from bank_pending_transactions order by id`).map((r) => r.id);
+    const vorher = await ids();
+    const stand = await protokoll();
+    await abrufen();
+    expect(await ids()).toEqual(vorher);
+    expect(await protokoll()).toEqual(stand);
+
+    // Eine der beiden Zahlungen ist weg, die andere Vormerkung hat jetzt einen anderen Betrag (Tankstelle, Hotel)
+    api.umsaetze = { a: [kaffee, umsatz("r1", "2026-10-18", "-17.50", "PDNG")] };
+    await abrufen();
+    expect(await liste()).toEqual([
+      ["2026-10-19", -300, "Kaffee Beispiel"],
+      ["2026-10-18", -1750, "Telefon Beispiel GmbH"],
+    ]);
+    const plus = Object.fromEntries((await protokoll()).map(([art, n]) => [art, n - (stand.find(([a]) => a === art)?.[1] ?? 0)]));
+    expect(plus).toEqual({ DELETE: 2, INSERT: 1 });
+  });
+
+  it("behält den letzten Stand, wenn der Abruf scheitert oder ein Konflikt das Konto anhält", async () => {
+    api.umsaetze = { a: [umsatz("r1", "2026-10-19", "-49.99", "PDNG"), umsatz("r2", "2026-10-18", "-5.00", "BOOK")] };
+    await abrufen();
+    api.umsaetze = {
+      a: async () => {
+        throw new Error("Bank nicht erreichbar");
+      },
+    };
+    expect((await abrufen()).error).toContain("Bank nicht erreichbar");
+    expect(await liste()).toHaveLength(1);
+    // Dieselbe Kennung mit anderem Betrag: Konflikt, gespeichert wird nichts
+    api.umsaetze = { a: [umsatz("r2", "2026-10-18", "-6.00", "BOOK")] };
+    expect((await abrufen()).konflikt).toBe(true);
+    expect(await liste()).toHaveLength(1);
+  });
+
+  it("findet sie über Suche, Zeitraum und Richtung, aber nie unter „Zugeordnet“, „Vorschlag“ und den Filtern für gebuchte Umsätze", async () => {
+    api.umsaetze = {
+      a: [
+        umsatz("r1", "2026-10-19", "-49.99", "PDNG"),
+        umsatz("r2", "2026-10-12", "120.00", "PDNG", "Muster GmbH"),
+        umsatz("r3", null, "-3.00", "PDNG", "Kaffee"),
+      ],
+    };
+    await abrufen();
+    const betraege = async (...args: Parameters<typeof liste>) => (await liste(...args)).map(([, betrag]) => betrag);
+    expect(await betraege({}, "alle")).toEqual([-300, -4999, 12000]);
+    for (const text of ["muster", "120,00", "12.10.2026", "120"]) expect(await betraege({ text }), text).toEqual([12000]);
+    expect(await betraege({ von: "2026-10-15" })).toEqual([-4999]);
+    expect(await betraege({ bis: "2026-10-15" })).toEqual([12000]);
+    expect(await betraege({ richtung: "zugang" })).toEqual([12000]);
+    expect(await betraege({ richtung: "abgang" })).toEqual([-300, -4999]);
+    expect(await betraege({}, "zugeordnet")).toEqual([]);
+    expect(await betraege({}, "vorschlag")).toEqual([]);
+    expect(await betraege({ dublette: true })).toEqual([]);
+    expect(await betraege({ ohneAuszug: true })).toEqual([]);
+    expect(await bank.listVormerkungen([kontoB], "alle", "")).toEqual([]);
+  });
+
+  it("zählt sie weder im Kontostand noch als offenen Umsatz, Vorschlag oder im Export", async () => {
+    api.umsaetze = { a: [umsatz("r1", "2026-10-19", "-49.99", "PDNG", "Nur Vorgemerkt GmbH")] };
+    await abrufen();
+    const konten = await bank.listAccounts();
+    const konto = konten.find((k) => k.id === kontoA)!;
+    expect(konto.openCount).toBe(0);
+    expect(bankkontoStand(konto)).toBe(150000);
+    const { umsatzauswahl } = await import("./umsatzauswahl.ts");
+    for (const filter of ["offen", "alle", "vorschlag"] as const)
+      expect(await umsatzauswahl(konten, filter, "", { feld: "datum", richtung: "ab" })).toEqual([]);
+
+    const { exportYear } = await import("../archiv/export.ts");
+    const teile: Uint8Array[] = [];
+    for await (const teil of exportYear(2026, new Date())) teile.push(teil);
+    const mitName = Object.entries(unzipSync(Buffer.concat(teile))).flatMap(([name, inhalt]) =>
+      Buffer.from(inhalt).toString("utf8").includes("Nur Vorgemerkt GmbH") ? [name.split("/").at(-1)] : [],
+    );
+    // Im Änderungsprotokoll steht jede Tabelle, auch diese
+    expect(mitName).toEqual(["audit.csv"]);
+  });
+
+  describe("ohne Abruf bleibt keine stehen", () => {
+    beforeEach(async () => {
+      api.umsaetze = { a: [umsatz("r1", "2026-10-19", "-49.99", "PDNG")], b: [umsatz("r2", "2026-10-19", "-8.00", "PDNG")] };
+      await abrufen();
+      expect(await liste()).toHaveLength(2);
+    });
+
+    it("nach dem Trennen der Verbindung", async () => {
+      await bank.removeConnection(ACTOR, verbindung);
+      expect(await liste()).toEqual([]);
+    });
+
+    it("nach dem Stilllegen und Ausschließen, das andere Konto behält seine", async () => {
+      await bank.closeAccount(ACTOR, { id: kontoA, closedOn: HEUTE });
+      expect(await liste()).toEqual([["2026-10-19", -800, "Telefon Beispiel GmbH"]]);
+      await bank.excludeAccount(ACTOR, kontoB);
+      expect(await liste()).toEqual([]);
+    });
+
+    it("nach dem Abwählen eines Kontos", async () => {
+      const konten = [
+        { uid: "a", iban: IBAN_A, identificationHash: "hash-a", name: "Geschäftskonto" },
+        { uid: "b", iban: IBAN_B, identificationHash: null, name: "Rücklagen" },
+      ];
+      await sql`update bank_connections set released_accounts = ${sql.json(konten)}`;
+      await bank.chooseConnectionAccounts(ACTOR, verbindung, ["b"]);
+      expect(await liste()).toEqual([["2026-10-19", -800, "Telefon Beispiel GmbH"]]);
+    });
+
+    it("auch wenn jemand die Verbindung während des Abrufs trennt", async () => {
+      const antwort = [umsatz("r1", "2026-10-19", "-49.99", "PDNG")];
+      api.umsaetze = {
+        a: async () => {
+          await bank.removeConnection(ACTOR, verbindung);
+          return antwort;
+        },
+      };
+      await abrufen();
+      expect(await liste()).toEqual([]);
+    });
+  });
+});
