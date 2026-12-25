@@ -183,7 +183,10 @@ test("ein PayPal-Konto als Privatkonto: ohne Saldo, private Umsätze lassen sich
   await gehe(page, "/bank");
   await kachel("PayPal").click();
   await gewaehlt("PayPal");
-  await page.locator('input[aria-label="Kontoauszugsdateien"]').setInputFiles({ name: "paypal.csv", mimeType: "text/csv", buffer: Buffer.from(PAYPAL_CSV) });
+  await page.getByRole("button", { name: "Datei importieren" }).click();
+  const importDialog = page.getByRole("dialog", { name: "Datei importieren: PayPal" });
+  await importDialog.locator("input[type=file]").setInputFiles({ name: "paypal.csv", mimeType: "text/csv", buffer: Buffer.from(PAYPAL_CSV) });
+  await expect(importDialog).toBeHidden();
   const einkauf = page.locator(".tx-wrap").filter({ hasText: "Blumen Beispiel" });
   await umsatzWaehlen(einkauf.locator(".tx-row"));
   await expect(kachel("PayPal")).not.toContainText("€");
@@ -202,15 +205,9 @@ test("ein PayPal-Konto ohne Buchungen lässt sich ausschließen und wieder aufne
   await expect(kachel("PayPal")).toHaveCount(0);
 
   await gehe(page, "/einstellungen?bereich=bank");
-  const ausgeschlossen = page.getByRole("region", { name: "Ausgeschlossene Konten" });
+  const ausgeschlossen = page.getByRole("region", { name: "Ausgeschlossene Konten" }).getByRole("listitem").filter({ hasText: "PayPal" });
   await expect(ausgeschlossen).toContainText("1 Umsatz");
-  await mitServerAufrufen(page, () =>
-    ausgeschlossen
-      .getByRole("row")
-      .filter({ hasText: "PayPal" })
-      .getByRole("button", { name: /wieder aufnehmen/ })
-      .click(),
-  );
+  await mitServerAufrufen(page, () => ausgeschlossen.getByRole("button", { name: "PayPal wieder aufnehmen" }).click());
   await gehe(page, "/bank");
   await expect(kachel("PayPal")).toBeVisible();
   expect(pageErrors).toEqual([]);
