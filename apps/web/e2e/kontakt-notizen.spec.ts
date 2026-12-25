@@ -25,7 +25,15 @@ test("Notiz schreiben, über die Schnellsuche finden, ändern und löschen", asy
   await expect(feld).toBeFocused();
 
   await feld.fill("Rahmenvertrag bis Quittenernte\nRuft Montag zurück");
+  // Während des Speicherns ist auch das Feld gesperrt, sonst ginge verloren, was man dabei weitertippt
+  const weiter = Promise.withResolvers<void>();
+  await page.route(/_serverFn/, async (route) => {
+    if (route.request().method() === "POST") await weiter.promise;
+    await route.fallback();
+  });
   await page.getByRole("button", { name: "Notiz speichern" }).click();
+  await expect(feld).toBeDisabled();
+  weiter.resolve();
   await expect(page.getByText("Notiz gespeichert.")).toBeFocused();
   await expect(feld).toHaveValue("");
   await expect(kopf).toContainText("1 Notiz, zuletzt");
@@ -34,6 +42,11 @@ test("Notiz schreiben, über die Schnellsuche finden, ändern und löschen", asy
 
   // Der Treffer nennt die Notiz als Fundstelle und öffnet den Abschnitt
   await gehe(page, "/kontakte");
+  await ueberSchnellsuche(page, "quittenernte", /ZZZ Notizen Handel GmbH/);
+  await expect(page.getByText("Rahmenvertrag bis Quittenernte")).toBeVisible();
+  // Noch einmal derselbe Treffer, inzwischen zugeklappt
+  await kopf.click();
+  await expect(page.getByText("Rahmenvertrag bis Quittenernte")).toBeHidden();
   await ueberSchnellsuche(page, "quittenernte", /ZZZ Notizen Handel GmbH/);
   await expect(page.getByText("Rahmenvertrag bis Quittenernte")).toBeVisible();
 
@@ -46,8 +59,16 @@ test("Notiz schreiben, über die Schnellsuche finden, ändern und löschen", asy
   await expect(page.getByText("Rahmenvertrag verlängert")).toBeVisible();
   await expect(page.getByText(/ · geändert /)).toBeVisible();
 
+  // Scheitert das Löschen, steht der Grund an der Notiz: Aus „Alle n Notizen“ läge eine Meldung oben auf der Seite hinter dem Dialog
+  const loeschen = page.getByRole("dialog", { name: "Notiz löschen?" }).getByRole("button", { name: "Löschen" });
+  await page.route(/_serverFn/, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
   await page.getByRole("button", { name: /^Notiz vom .* löschen$/ }).click();
-  await page.getByRole("dialog", { name: "Notiz löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await loeschen.click();
+  await expect(page.locator(".history-row", { hasText: "Rahmenvertrag verlängert" }).getByRole("alert")).toBeVisible();
+  await page.unroute(/_serverFn/);
+
+  await page.getByRole("button", { name: /^Notiz vom .* löschen$/ }).click();
+  await loeschen.click();
   await expect(page.getByText("Notiz gelöscht.")).toBeFocused();
   await expect(kopf).toContainText("Noch keine Notiz");
 
