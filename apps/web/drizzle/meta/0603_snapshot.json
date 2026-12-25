@@ -1,5 +1,5 @@
 {
-  "id": "55a30320-232b-4aa1-9bb9-070b4c1efe2c",
+  "id": "cc3edec1-c8cb-4b3a-9669-31a6d4804a76",
   "prevId": "6cb8a35c-2628-41b4-8960-ce0b9a8de453",
   "version": "7",
   "dialect": "postgresql",
@@ -15491,6 +15491,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "document_type": {
+          "name": "document_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "advance_type": {
           "name": "advance_type",
           "type": "text",
@@ -16234,6 +16240,10 @@
         "invoices_variant_kind": {
           "name": "invoices_variant_kind",
           "value": "\"invoices\".\"variant\" is null or \"invoices\".\"kind\" = 'rechnung'"
+        },
+        "invoices_document_type": {
+          "name": "invoices_document_type",
+          "value": "\"invoices\".\"document_type\" is null or (\"invoices\".\"document_type\" = 'gutschrift' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"variant\" is null)"
         },
         "invoices_advance_type": {
           "name": "invoices_advance_type",
@@ -25831,12 +25841,6 @@
         "sso_expires_at": {
           "name": "sso_expires_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sso_companies": {
-          "name": "sso_companies",
-          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },

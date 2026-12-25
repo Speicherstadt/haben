@@ -46,6 +46,7 @@ const STEUERBERATUNG_LIEST = [
   "reports.ts:getBetriebeUstZahlungen",
   "reports.ts:getBetriebeUstStandardzeitraum",
   "reports.ts:getKundenBericht",
+  "reports.ts:getVertragsBericht",
   "search.ts:searchCommandPalette",
   "search.ts:getRecentPaletteItems",
   "zugang.ts:getSteuerberatungStart",
@@ -97,6 +98,7 @@ const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zug
 const STEUERBERATUNG_LAEDT = [
   "auswertungen/$jahr.ts",
   "auswertungen/bwa.$format.ts",
+  "auswertungen/kostenstellen.ts",
   "beleg/$id.ts",
   "belegseite/$id.$nr.ts",
   "datev/$jahr.ts",
@@ -179,6 +181,7 @@ describe("Rechte der Rollen", () => {
       "/auswertungen",
       "/auswertungen/bwa",
       "/auswertungen/liquiditaet",
+      "/auswertungen/vertraege",
       "/buchungen",
       "/konten",
       "/konten/1400",

@@ -3,6 +3,7 @@ import {
   correctionCalculation,
   DEFAULT_OPTIONS,
   discountSchema,
+  INVOICE_DOCUMENT_TYPES,
   ITEM_NUMBER_MAX,
   type LayoutDocumentType,
   LINE_DESCRIPTION_MAX,
@@ -138,7 +139,7 @@ export const documentPreviewSchema = z.object({
   priceMode: z.enum(["netto", "brutto"]),
   language: z.enum(["de", "en"]),
   variant: z.enum(["abschlag", "schluss"]).nullable(),
-  corrects: z.object({ number: z.string().nullable(), issueDate: z.string() }).nullable(),
+  corrects: z.object({ number: z.string().nullable(), issueDate: z.string(), documentType: z.enum(INVOICE_DOCUMENT_TYPES).nullable().optional() }).nullable(),
   /** Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen, wie im Editor (#2079) */
   correctionBasis: z
     .array(z.object({ rate: inBasisPoints(z.number().int()), base: inCents(z.number().int()), tax: inCents(z.number().int()) }))
@@ -233,7 +234,7 @@ function invoiceDocument(
     })),
     totals,
     ...(input.discount ? { discount: input.discount } : {}),
-    ...(input.corrects ? { corrects: { number: input.corrects.number ?? "–", issueDate: input.corrects.issueDate } } : {}),
+    ...(input.corrects ? { corrects: { ...input.corrects, number: input.corrects.number ?? "–" } } : {}),
     ...(input.intro ? { intro: input.intro } : {}),
     ...(input.note ? { note: input.note } : {}),
     ...(input.propertyRetention ? { propertyRetention: true } : {}),

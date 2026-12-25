@@ -21,6 +21,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
           gross: 17850,
           status: "final" as const,
           kind: "rechnung" as const,
+          documentType: null,
           issueDate: "2026-10-05",
           listStatus: "offen" as const,
           dunning: null,
@@ -109,8 +110,10 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
       for (const suche of ["Liquidität", "liquid", "Mindestbestand", "Kontostand"]) expect(ziele(suche), suche).toEqual(["/auswertungen/liquiditaet"]);
       for (const suche of ["BWA", "betriebswirtschaftliche"]) expect(ziele(suche), suche).toEqual(["/auswertungen/bwa"]);
       expect(ziele("Umsatz je Kunde")).toEqual(["/auswertungen/kunden"]);
+      for (const suche of ["Verträge", "Vertrag", "Fixkosten", "feste Einnahmen"]) expect(ziele(suche), suche).toEqual(["/auswertungen/vertraege"]);
       // Die Seite des Menüs bleibt vorn
-      expect(ziele("Auswertungen")).toEqual(["/auswertungen", "/auswertungen/bwa", "/auswertungen/kunden", "/auswertungen/liquiditaet"]);
+      const auswertungen = ["/auswertungen", "/auswertungen/bwa", "/auswertungen/kunden", "/auswertungen/liquiditaet", "/auswertungen/vertraege"];
+      expect(ziele("Auswertungen")).toEqual(auswertungen);
     }
     expect(buildPageSection(sichtbareNavSeiten({ ...rolle, inhaber: true, ausgeblendet: ["/auswertungen"] }), "Liquidität")).toBeNull();
   });
@@ -227,6 +230,16 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     expect(meta.rechnungen).toBe("Bergblick Software GmbH · 05.10.2026 · Position: Wartung Objekt Nord");
     expect(meta.angebote).toBe("Bergblick Software GmbH · 05.10.2026 · Einleitung: Sanierung im Objekt Nord");
     expect(meta.belege).toBe("BLG-99 · 04.10.2026 · Notiz: für Objekt Nord");
+  });
+
+  it("nennt eine erhaltene Gutschrift im Treffer Gutschrift (#3744)", () => {
+    const titel = (over: object) =>
+      buildRemoteSections({ ...sampleResult, invoices: { hits: [{ ...sampleResult.invoices.hits[0]!, ...over }], more: false } }, true).find(
+        (s) => s.id === "rechnungen",
+      )?.items[0]?.title;
+    expect(titel({ number: "GS-2026-12", documentType: "gutschrift" })).toBe("Gutschrift GS-2026-12");
+    expect(titel({})).toBe("Rechnung RE-2026-004");
+    expect(titel({ number: "ST-1", kind: "storno" })).toBe("Storno ST-1");
   });
 
   it("blendet für die Steuerberatung Kontakte und Angebote aus", () => {
