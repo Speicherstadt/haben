@@ -36,7 +36,7 @@ import { abgabeImVerlauf, gesendeteEuerWerte, iabBerichtigungNoetig, jahreserkla
 import { abgabeBetrieb, euerAbgabeModus, imBetrieb } from "./euer-abgabe-betrieb.ts";
 import { euerBetriebeStand } from "./euer-betriebe-stand.ts";
 import { privateMovements } from "./entnahmen-einlagen.ts";
-import { aveuerAnlagen, euerFigures } from "./euer-figuren.ts";
+import { arbeitszimmerNebenPauschale, aveuerAnlagen, euerFigures } from "./euer-figuren.ts";
 import { euerYearJeBetrieb } from "./euer-betriebe.ts";
 import { abweichungHinweis, betriebIssues, companyDataIssues, einkunftsartIssues, taetigkeitIssues, yearIssues } from "./erklaerung-hinweise.ts";
 import { annualXml, type Checked } from "./erklaerung-xml.ts";
@@ -62,10 +62,10 @@ export async function euerYear(year: number, betrieb?: string): Promise<EuerYear
     iabEuerWerte(year),
     tagespauschaleAusschluss(year),
   ]);
-  // figures.arbeitszimmer trägt die Belege UND die Pauschale; der Betrag der Pauschale trennt beide für den Hinweis
+  // Die EÜR trägt Belege UND Pauschale auf dem Arbeitszimmer; der Betrag der Pauschale trennt beide
   const pauschaleArbeitszimmer = await jahrespauschaleBetrag(year);
   // Negative Umsatzsteuer zwischen Zahlung und Erstattung umgliedern, damit Anzeige und Übermittlung gleich sind (#933)
-  const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
+  const roheFiguren: EuerFigures = { ...arbeitszimmerNebenPauschale(euerFigures(euer), pauschaleArbeitszimmer), ...movements, ...iab.figures };
   const kuAbzuege = await kleinunternehmerAbzuege(year, euer.importKuAbzuege);
   if (kuAbzuege !== undefined) roheFiguren.kleinunternehmerAbzuege = kuAbzuege;
   const { figures, umgliederungen: ustUmgliederung } = euerUstUmgliedern(roheFiguren, year);

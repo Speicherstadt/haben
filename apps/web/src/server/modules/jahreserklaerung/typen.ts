@@ -69,7 +69,10 @@ export interface EuerYear {
    * Übermittlung gekürzt werden.
    */
   tagespauschaleAusschluss: { betrag: Cents; monate: number[] };
-  /** Betrag der gebuchten Jahrespauschale des Jahres; `figures.arbeitszimmer` enthält sie zusammen mit den Belegen */
+  /**
+   * Betrag der gebuchten Jahrespauschale des Jahres. Mit ihr trägt `figures.arbeitszimmer` nur die Pauschale; die Belege
+   * stehen in `figures.arbeitszimmerNichtAbziehbar` (#2944).
+   */
   jahrespauschale: Cents;
 }
 

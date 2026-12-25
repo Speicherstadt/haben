@@ -1,5 +1,5 @@
 {
-  "id": "e108a7ba-9fbc-447f-9177-5b45774a5314",
+  "id": "3b07af1b-eb37-4533-9dd6-9757552f0462",
   "prevId": "cc3edec1-c8cb-4b3a-9669-31a6d4804a76",
   "version": "7",
   "dialect": "postgresql",
@@ -5846,114 +5846,6 @@
           "value": "(\"cash_entries\".\"kind\" = 'rechnung') = (\"cash_entries\".\"invoice_id\" is not null)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.cash_entry_files": {
-      "name": "cash_entry_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "cash_entry_id": {
-          "name": "cash_entry_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mime_type": {
-          "name": "mime_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "cash_entry_files_unique": {
-          "name": "cash_entry_files_unique",
-          "columns": [
-            {
-              "expression": "cash_entry_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "cash_entry_files_sha256": {
-          "name": "cash_entry_files_sha256",
-          "columns": [
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "cash_entry_files_cash_entry_id_cash_entries_id_fk": {
-          "name": "cash_entry_files_cash_entry_id_cash_entries_id_fk",
-          "tableFrom": "cash_entry_files",
-          "tableTo": "cash_entries",
-          "columnsFrom": [
-            "cash_entry_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.company": {
@@ -19780,6 +19672,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "default_kost1_id": {
+          "name": "default_kost1_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_kost2_id": {
+          "name": "default_kost2_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -19805,7 +19709,34 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "loans_default_kost1_id_cost_centers_id_fk": {
+          "name": "loans_default_kost1_id_cost_centers_id_fk",
+          "tableFrom": "loans",
+          "tableTo": "cost_centers",
+          "columnsFrom": [
+            "default_kost1_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "loans_default_kost2_id_cost_centers_id_fk": {
+          "name": "loans_default_kost2_id_cost_centers_id_fk",
+          "tableFrom": "loans",
+          "tableTo": "cost_centers",
+          "columnsFrom": [
+            "default_kost2_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
