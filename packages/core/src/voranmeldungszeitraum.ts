@@ -134,20 +134,19 @@ export function zaehlendeZeitraeume(
 }
 
 /**
- * Der Zeitraum, den /umsatzsteuer öffnet: der älteste abgelaufene, der weder gesendet noch vermerkt ist, ab `start`
- * wie bei den Fristen (#2103, vorher ab der ersten Abgabe in Haben, #1102), ohne festes Fenster: Ein
- * Rückstand verjährt nicht nach einem Jahr (§ 18 Abs. 1 UStG). null, wenn alle abgelaufenen abgegeben sind. Nie der
- * laufende Zeitraum, denn eine Voranmeldung ist erst nach Ablauf abzugeben (§ 18 Abs. 1 UStG).
+ * Alle abgelaufenen Zeiträume, die weder gesendet noch vermerkt sind, älteste zuerst: ab `start` wie bei den Fristen (#2103,
+ * vorher ab der ersten Abgabe in Haben, #1102), ohne festes Fenster, denn ein Rückstand verjährt nicht nach einem Jahr
+ * (§ 18 Abs. 1 UStG). Nie der laufende Zeitraum: Eine Voranmeldung ist erst nach Ablauf abzugeben (§ 18 Abs. 1 UStG).
  */
-export function openFilingPeriod(
+export function openFilingPeriods(
   settings: readonly VatFrequencySetting[],
   today: VatPeriod,
   abgegeben: readonly VatPeriod[],
   start: VatPeriod,
   kleinunternehmerAm: (letzterMonat: VatPeriod) => boolean = () => false,
-): VatPeriod | null {
+): VatPeriod[] {
   const erledigt = new Set(abgegeben.map(periodNumber));
-  return zaehlendeZeitraeume(settings, start, today, kleinunternehmerAm).find((p) => !erledigt.has(periodNumber(p))) ?? null;
+  return zaehlendeZeitraeume(settings, start, today, kleinunternehmerAm).filter((p) => !erledigt.has(periodNumber(p)));
 }
 
 /** Die Zeiträume der letzten `months` Monate bis einschließlich `today`, neueste zuerst; befreite Monate fehlen */

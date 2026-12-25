@@ -201,6 +201,8 @@ Es zählen festgeschriebene Rechnungen, auch Abschlags- und Schlussrechnungen; E
 
 Im Seitenkopf stellst du ein, nach wie vielen Monaten ohne Rechnung ein Kunde als eingeschlafen gilt; vorgegeben sind drei. Gerechnet wird bis heute, bei einem vergangenen Zeitraum bis zu seinem letzten Tag. Beispiel: Rechnungen am 15. Januar, 15. Februar und 15. März, dann keine mehr. Bis zum 15. Juni ist der Kunde nicht eingeschlafen, ab dem 16. Juni schon. Eingeschlafene Kunden stehen auch ohne Rechnung im Zeitraum in der Tabelle.
 
+Eine Rechnung mit künftigem Datum gehört sofort zum Umsatz ihres Zeitraums, für den Status zählt sie erst ab ihrem Tag. Hat der Kunde bis heute keine andere, zählt sie schon vorher: Wer im Juli nur eine Rechnung vom 20. Dezember hat, ist im laufenden Jahr neu, und das Datum der letzten Rechnung ist der 20. Dezember.
+
 Rechnungen aus dem [Archiv](umzug.md) einer früheren Software zählen hier nicht, außer übernommenen [offenen Posten](umzug.md#schritt-3-offene-posten-übernehmen). Nach einem Umzug kann ein alter Kunde deshalb zunächst als neu erscheinen.
 
 ### Zahlungsdauer

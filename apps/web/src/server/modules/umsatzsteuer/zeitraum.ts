@@ -4,7 +4,7 @@ import {
   frequencyAt,
   monthOfDate,
   monthsOfPeriod,
-  openFilingPeriod,
+  openFilingPeriods,
   parsePeriodKey,
   periodLabel,
   periodMatchesFrequency,
@@ -65,17 +65,22 @@ export async function ersterVoranmeldungszeitraum(today: string, q: Db | Tx = db
 }
 
 /**
- * Der älteste abgelaufene Zeitraum ohne Abgabe ab `voranmeldungenAb`, wie bei den Fristen (#2103); null, wenn alle
- * abgegeben sind. Für /umsatzsteuer; `today` als JJJJ-MM-TT.
+ * Die abgelaufenen Zeiträume ohne Abgabe ab `voranmeldungenAb`, älteste zuerst, wie bei den Fristen (#2103); leer, wenn alle
+ * abgegeben sind. `today` als JJJJ-MM-TT.
  */
-export async function aeltesterOffenerZeitraum(today: string): Promise<VatPeriod | null> {
+export async function offeneZeitraeume(today: string): Promise<VatPeriod[]> {
   const [settings, start, abgegeben, kleinunternehmerAm] = await Promise.all([
     loadFrequencies(),
     ersterVoranmeldungszeitraum(today),
     abgegebeneZeitraeume(),
     kleinunternehmerHistory(),
   ]);
-  return openFilingPeriod(settings, parsePeriodKey(today.slice(0, 7))!, abgegeben, start, (m) => kleinunternehmerAm(lastDayOfMonth(m.year, m.month)));
+  return openFilingPeriods(settings, parsePeriodKey(today.slice(0, 7))!, abgegeben, start, (m) => kleinunternehmerAm(lastDayOfMonth(m.year, m.month)));
+}
+
+/** Der älteste abgelaufene Zeitraum ohne Abgabe, für /umsatzsteuer; null, wenn alle abgegeben sind */
+export async function aeltesterOffenerZeitraum(today: string): Promise<VatPeriod | null> {
+  return (await offeneZeitraeume(today))[0] ?? null;
 }
 
 export interface FrequencyInput {

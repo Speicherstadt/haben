@@ -255,6 +255,40 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
     });
   });
 
+  it.each([
+    ["rechnung", "invoices"],
+    ["angebot", "quotes"],
+  ] as const)("setzt mit „leistungVon“ allein einen einzelnen Leistungstag und lässt den Beginn stehen, wenn nur das Ende kommt: %s", async (art, table) => {
+    const { token: t } = await token(["haben:entwuerfe"]);
+    const { id } = await ok(t, `${art}_entwurf_anlegen`, rechnung());
+    const aendern = async (felder: Record<string, unknown>) => {
+      const { leistungVon, leistungBis } = await ok(t, `${art}_entwurf_aendern`, { id, ...felder });
+      return [leistungVon, leistungBis];
+    };
+    expect(await aendern({ leistungBis: "2026-12-18" })).toEqual(["2026-12-01", "2026-12-18"]);
+    expect(await aendern({ leistungVon: "2026-12-10" })).toEqual(["2026-12-10", null]);
+    expect((await sql`select service_to from ${sql(table)} where id = ${id}`)[0]!.service_to).toBeNull();
+    expect(await aendern({ leistungVon: "2026-12-03", leistungBis: "2026-12-05" })).toEqual(["2026-12-03", "2026-12-05"]);
+    // Andere Felder rühren den Zeitraum nicht an
+    expect(await aendern({ fusstext: "Vielen Dank" })).toEqual(["2026-12-03", "2026-12-05"]);
+    expect(await aendern({ leistungVon: null })).toEqual([null, null]);
+  });
+
+  it.each([
+    ["rechnung", "invoices"],
+    ["angebot", "quotes"],
+  ] as const)("lehnt neue Positionen für einen Entwurf in fremder Währung ab, sonst würden aus 100 Euro 100 CHF: %s", async (art, table) => {
+    const { token: t } = await token(["haben:entwuerfe"]);
+    const { id } = await ok(t, `${art}_entwurf_anlegen`, rechnung());
+    await sql`update ${sql(table)} set currency = 'CHF' where id = ${id}`;
+    const vorher = await gespeichert(table, id);
+    const { fehler } = await call(t, `${art}_entwurf_aendern`, { id, fusstext: "Neu", positionen: [{ ...position, einzelpreis: 100 }] });
+    expect(fehler).toMatch(/Entwurf steht in CHF.*nur in Haben.*http/);
+    expect(await gespeichert(table, id)).toEqual(vorher);
+    // Ohne Positionen geht das Ändern weiter
+    expect(await ok(t, `${art}_entwurf_aendern`, { id, fusstext: "Neu" })).toMatchObject({ waehrung: "CHF" });
+  });
+
   it("Angriff: Entwürfe des Inhabers, einer externen Quelle und eines anderen Assistenten bleiben unverändert", async () => {
     const { token: t } = await token(["haben:entwuerfe"]);
     const { token: anderer } = await token(["haben:entwuerfe"], "Claude Desktop");
