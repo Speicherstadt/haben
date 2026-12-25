@@ -138,7 +138,7 @@ function Monatswahl({ monat }: { monat: MonatsVorpruefung["monat"] }) {
 function Zeile({ warnung, text, aktion }: { warnung: boolean; text: string; aktion?: { name: string; link: LinkProps } | null }) {
   const inhalt = (
     <>
-      <Icon name={warnung ? "alert" : "info"} size={18} />
+      <Icon name={warnung ? "alert" : "info"} size={20} />
       <span className="todo-body">{text}</span>
     </>
   );

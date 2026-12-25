@@ -1,6 +1,6 @@
 import { ACCOUNTS } from "@haben/core";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 const APRIL = { year: 2026, month: 4 };
@@ -24,6 +24,8 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
   afterAll(async () => {
     await sql?.end();
   });
+
+  afterEach(() => void vi.useRealTimers());
 
   beforeEach(async () => {
     await leeren(sql)`truncate psp_connections, allocations, bank_transactions, bank_imports, bank_accounts, document_amounts, documents, recurring_documents,
@@ -111,32 +113,48 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
     expect((await vorpruefung.monatsVorpruefung({ year: 2026, month: 5 }, "2026-06-05")).bankAktuell).toBe(true);
   });
 
-  it.each(["SKR03", "SKR04"] as const)("%s: Geldtransit über das Monatsende fehlt nur, solange er nicht angekommen ist", async (kontenrahmen) => {
+  /** Ein Übertrag geht vom Bankkonto ab (`ab`) oder kommt an */
+  const uebertrag = (date: string, richtung: "ab" | "an", betrag: number) =>
+    withActor("test-user", async (tx) => {
+      const buecher = await ledger.openBooks(tx);
+      const { bank, geldtransit } = ACCOUNTS[buecher.kontenrahmen];
+      return ledger.post(tx, buecher, {
+        date,
+        description: "Übertrag",
+        sourceType: "manuell",
+        sourceId: crypto.randomUUID(),
+        lines: [
+          { account: richtung === "ab" ? geldtransit : bank, debit: betrag, credit: 0, taxCode: null },
+          { account: richtung === "ab" ? bank : geldtransit, debit: 0, credit: betrag, taxCode: null },
+        ],
+      });
+    });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: Geldtransit über das Monatsende steht zur Kenntnis, bis er ausgeglichen ist", async (kontenrahmen) => {
     await sql`update company set kontenrahmen = ${kontenrahmen}`;
     await befreien();
-    const { bank, geldtransit } = ACCOUNTS[kontenrahmen];
-    const buche = (date: string, soll: string, haben: string) =>
-      withActor("test-user", async (tx) =>
-        ledger.post(tx, await ledger.openBooks(tx), {
-          date,
-          description: "Übertrag",
-          sourceType: "manuell",
-          sourceId: crypto.randomUUID(),
-          lines: [
-            { account: soll, debit: 100_000, credit: 0, taxCode: null },
-            { account: haben, debit: 0, credit: 100_000, taxCode: null },
-          ],
-        }),
-      );
-    await buche("2026-04-30", geldtransit, bank);
-    expect((await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).hinweise).toEqual([
-      { tone: "info", link: "/konten", sachkonto: geldtransit, text: expect.stringContaining("1.000,00\u00a0€") },
-    ]);
-    await buche("2026-05-02", bank, geldtransit);
+    await uebertrag("2026-04-30", "ab", 100_000);
+    const offen = [
+      { tone: "info", kenntnis: true, link: "/konten", sachkonto: ACCOUNTS[kontenrahmen].geldtransit, text: expect.stringContaining("1.000,00\u00a0€") },
+    ];
+    expect((await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).hinweise).toEqual(offen);
+    // Überlappt er sich mit dem nächsten, sagt der Saldo nicht, ob einer fehlt
+    await uebertrag("2026-05-01", "ab", 50_000);
+    await uebertrag("2026-05-02", "an", 100_000);
+    expect((await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).hinweise).toEqual(offen);
+    await uebertrag("2026-05-03", "an", 50_000);
     // Ein neuer Übertrag danach macht den April nicht wieder offen
-    await buche("2026-05-04", geldtransit, bank);
+    await uebertrag("2026-05-04", "ab", 100_000);
     expect(await texte()).toEqual([]);
     expect(await texte(5, "2026-06-05")).toEqual([expect.stringContaining("Geldtransit")]);
+  });
+
+  it("nach einem Wechsel des Kontenrahmens nennt der Geldtransit das Konto der Buchung", async () => {
+    await umsatzsteuer.saveFrequency("test-user", { year: 2025, fromMonth: 1, frequency: "keine" });
+    await uebertrag("2025-12-30", "ab", 100_000);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-10T12:00:00Z") });
+    await sql`update company set kontenrahmen = 'SKR04'`;
+    expect((await vorpruefung.monatsVorpruefung({ year: 2025, month: 12 }, "2026-01-10")).hinweise).toMatchObject([{ sachkonto: ACCOUNTS.SKR03.geldtransit }]);
   });
 
   it("GmbH: ein Konto, das zu früh aufhört, wiegt wie in ihrer BWA", async () => {
@@ -151,6 +169,11 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
     const stand = async (heute: string) => (await vorpruefung.monatsVorpruefung(APRIL, heute)).voranmeldung;
     expect(await stand(HEUTE)).toMatchObject({ key: "2026-Q2", stand: "laeuft" });
     expect(await stand("2026-07-01")).toMatchObject({ key: "2026-Q2", stand: "offen" });
+    // Eine Änderung nach der Abgabe betrifft nur ihr Quartal
+    await sql`insert into vat_returns (year, month, status, source, kz66, kz83, sent_at)
+      values (2026, 41, 'sent', 'berechnet', 0, 0, now()), (2026, 42, 'sent', 'berechnet', 1900, -1900, now())`;
+    expect(await stand("2026-07-01")).toMatchObject({ stand: "abgegeben", geaendert: ["Kz 66", "Kz 83"] });
+    expect((await vorpruefung.monatsVorpruefung({ year: 2026, month: 2 }, "2026-07-01")).voranmeldung).toMatchObject({ stand: "abgegeben", geaendert: [] });
   });
 
   it("befreit: ohne Voranmeldung", async () => {
@@ -178,5 +201,9 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
     await sql`insert into recurring_invoices (contact_id, name, lines, recurrence, anchor_day, next_date) values (${kunde!.id}, 'Wartung', '[]'::jsonb, 'P1M', 1, date '2026-04-30')`;
     expect(await texte(4)).toEqual(["1 wiederkehrende Rechnung ist fällig und noch nicht angelegt.", "1 Dauerbeleg ist fällig und noch nicht angelegt."]);
     expect(await texte(3)).toEqual([]);
+    // Auch ohne jeden Vorgang ist ein Monat damit nicht leer
+    await befreien();
+    expect(await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).toMatchObject({ stand: "vorbei", hinweise: [{ tone: "warn" }, { tone: "warn" }] });
+    expect(await vorpruefung.monatsVorpruefung({ year: 2026, month: 3 }, HEUTE)).toMatchObject({ stand: "leer", hinweise: [] });
   });
 });

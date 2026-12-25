@@ -290,13 +290,13 @@ export async function transitBalance(bis?: string): Promise<number> {
   return staende.findLast((stand) => !bis || stand.tag <= bis)?.saldo ?? 0;
 }
 
-/** Stand des Geldtransits nach jedem Tag mit einer Buchung darauf */
-async function transitStaende(): Promise<{ tag: string; saldo: number }[]> {
+/** Stand des Geldtransits nach jedem Tag mit einer Buchung darauf, mit dem Konto im Kontenrahmen dieses Tags */
+async function transitStaende(): Promise<{ tag: string; saldo: number; konto: string }[]> {
   const beginn = bilanzBeginn(await loadCompany());
   const { date, kontenrahmen } = schema.journalEntries;
   const { account, debit, credit } = schema.journalLines;
   const rows = await db
-    .select({ tag: date, saldo: sql<string>`sum(sum(${debit} - ${credit})) over (order by ${date})` })
+    .select({ tag: date, saldo: sql<string>`sum(sum(${debit} - ${credit})) over (order by ${date})`, konto: sql<string>`max(${account})` })
     .from(schema.journalLines)
     .innerJoin(schema.journalEntries, eq(schema.journalEntries.id, schema.journalLines.entryId))
     .where(
@@ -307,15 +307,17 @@ async function transitStaende(): Promise<{ tag: string; saldo: number }[]> {
     )
     .groupBy(date)
     .orderBy(asc(date));
-  return rows.map(({ tag, saldo }) => ({ tag, saldo: Number(saldo) }));
+  return rows.map(({ tag, saldo, konto }) => ({ tag, saldo: Number(saldo), konto }));
 }
 
 /**
- * Was vom Geldtransit am Ende von `bis` noch fehlt: 0, sobald das Konto danach einmal ausgeglichen war. Ein Übertrag am
- * Monatsletzten, der erst im Folgemonat ankommt, ist damit kein fehlender (#4061).
+ * Was am Ende von `bis` im Geldtransit steht; null, wenn nichts oder sobald das Konto danach einmal ausgeglichen war: Ein
+ * Übertrag am Monatsletzten, der erst im Folgemonat ankommt, fehlt nicht (#4061). Überlappen sich Überträge, wird das Konto
+ * nie null, und der Saldo sagt nicht, ob einer fehlt.
  */
-export async function transitOffenAm(bis: string): Promise<number> {
+export async function transitOffenAm(bis: string): Promise<{ saldo: number; konto: string } | null> {
   const staende = await transitStaende();
-  if (staende.some((stand) => stand.tag > bis && stand.saldo === 0)) return 0;
-  return staende.findLast((stand) => stand.tag <= bis)?.saldo ?? 0;
+  if (staende.some((stand) => stand.tag > bis && stand.saldo === 0)) return null;
+  const letzter = staende.findLast((stand) => stand.tag <= bis);
+  return letzter && letzter.saldo !== 0 ? letzter : null;
 }

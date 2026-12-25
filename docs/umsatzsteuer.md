@@ -418,7 +418,7 @@ Solange die Anmeldung nicht abgegeben ist, prüft Haben, was im Monat noch fehlt
 Dieselbe Prüfung gibt es unter **Auswertungen › Vorprüfung** für jeden Monat, auch wenn du im Quartal oder gar keine Voranmeldung abgibst oder sie schon abgegeben ist. Dort steht zusätzlich:
 
 - **Voranmeldung:** ob sie fehlt, überfällig ist oder nach der Abgabe nicht mehr zu den Buchungen passt.
-- **Geldtransit:** ob am Monatsende etwas fehlte. Ein Übertrag, der erst im Folgemonat ankommt, zählt nicht.
+- **Geldtransit:** was am Monatsende darin stand, unter „Zur Kenntnis“. Ein Übertrag, der im Folgemonat ankommt, zählt nicht, sobald das Konto wieder ausgeglichen ist.
 - **Konten mit altem Stand:** Umsätze enden mehr als drei Monate vor dem Monat. Kommen keine mehr, [leg das Konto still](bank.md#konto-stilllegen).
 - **Zur Kenntnis:** Hinweise, bei denen womöglich nichts zu tun ist. Sie halten den Monat nicht offen.
 - **Erledigt:** die Bereiche, zu denen Haben nichts gefunden hat.
@@ -429,7 +429,7 @@ Ein noch nicht freigegebener Beleg ohne Kurs löst nur eine Warnung aus, wenn se
 
 | Hinweis | Gewicht | Prüfung |
 | --- | --- | --- |
-| Umsätze vom Konto … nur bis TT.MM. | Warnung, bei GmbH und UG Hinweis | Die Umsätze eines Kontos hören vor dem Ende des Zeitraums auf, aber nicht mehr als drei Monate davor, gezählt wie in der [BWA](bwa.md). |
+| Umsätze vom Konto … nur bis TT.MM. | Warnung, bei GmbH und UG Hinweis | Die Umsätze eines Kontos hören vor dem Ende des Zeitraums auf, höchstens drei Monate vor seinem Anfang, gezählt wie in der [BWA](bwa.md). |
 | … wiederkehrende Rechnungen oder Dauerbelege sind fällig und noch nicht angelegt | Warnung | Haben legt sie sonst am Termin selbst an; den Grund nennt die Vorlage. |
 | … Ausgaben im Zeitraum ohne Beleg oder Zuordnung | Warnung | Bankausgänge im Monat, die nicht voll zugeordnet sind. Ohne Beleg wird keine Vorsteuer angesetzt. |
 | … Zahlungseingänge im Zeitraum noch nicht zugeordnet | Warnung bei Ist, Hinweis bei Soll | Bankeingänge im Monat ohne volle Zuordnung. Bei Ist fehlt sonst Umsatzsteuer. |

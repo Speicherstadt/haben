@@ -36,22 +36,26 @@ export function Zeitraumwahl<TRouter extends RegisteredRouter, TZurueck, TVor>(p
 export function Zeitraumwahl({ label, zurueck, vor, fokus, children }: ZeitraumwahlProps): ReactNode {
   const { ref, merken } = useFokusUeberWechsel<HTMLElement>(fokus);
   const ziele = `${zurueck?.label} ${vor?.label}`;
-  const geblaettertVon = useRef<string | null>(null);
+  const geblaettert = useRef<{ von: string; mit: string | undefined } | null>(null);
+  const amAnfang = !zurueck;
+  const amEnde = !vor;
   // Gemerkt wird nur, was die Seite wirklich wechselt: eine neue Wahl in der Auswahl oder ein einfacher Klick auf einen
   // Pfeil (auch Enter). Ein Klick in die Auswahl ohne neue Wahl oder ein Pfeil in einem neuen Tab ließe den Fokus sonst
   // liegen, und die nächste Seite gleichen Namens nähme ihn
   const pfeilKlick = (event: MouseEvent) => {
     const einfach = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-    if (!einfach || !(event.target instanceof Element && event.target.closest("a"))) return;
-    geblaettertVon.current = ziele;
+    const pfeil = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!einfach || !pfeil) return;
+    geblaettert.current = { von: ziele, mit: pfeil.dataset.fokus };
     if (fokus) merken();
   };
   // Am Ende der Zeiträume verschwindet der gedrückte Pfeil samt Fokus: Dann bekommt ihn die Auswahl daneben
   useEffect(() => {
-    if (geblaettertVon.current === null || geblaettertVon.current === ziele) return;
-    geblaettertVon.current = null;
-    if (document.activeElement === document.body) ref.current?.querySelector("select")?.focus({ preventScroll: true });
-  }, [ziele, ref]);
+    if (!geblaettert.current || geblaettert.current.von === ziele) return;
+    const weg = geblaettert.current.mit === "vor" ? amEnde : amAnfang;
+    geblaettert.current = null;
+    if (weg && document.activeElement === document.body) ref.current?.querySelector("select")?.focus({ preventScroll: true });
+  }, [ziele, amAnfang, amEnde, ref]);
   return (
     <nav ref={ref} className="zeitraum-wahl" aria-label={label} onClickCapture={pfeilKlick} onChangeCapture={fokus ? merken : undefined}>
       <Pfeil schritt={zurueck} icon="chevron-left" teil="zurueck" />

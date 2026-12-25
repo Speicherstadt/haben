@@ -1272,6 +1272,10 @@ section.elster-zu { gap: 4px; }
 @media (max-width: 640px) {
   .todo { margin-inline: -8px; padding-inline: 8px; }
   .todo-zeile .todo { margin-right: 0; }
+  /* Die Aktion steht unter dem Text, an seiner Kante (Symbol 20px, Abstand 12px) */
+  .vorpruefung-liste .todo { flex-wrap: wrap; row-gap: 4px; }
+  .vorpruefung-liste .todo-body { flex: 1 1 calc(100% - 32px); min-width: 0; }
+  .vorpruefung-liste .todo-action { margin-left: 32px; }
   .card:has(.todo) .trimmed-more { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
   .card:has(.todo) .trimmed-all { margin-inline: 0; }
 }

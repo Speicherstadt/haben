@@ -1,5 +1,4 @@
 import {
-  ACCOUNTS,
   addDays,
   addMonthsAnchored,
   dueDate,
@@ -113,7 +112,7 @@ export async function freigabenHinweise(period: VatPeriod, heute: string, meldun
 export interface MonatsVorpruefung {
   monat: VatPeriod;
   zeitraum: Zeitraum;
-  /** `leer`: In Haben gibt es bis zum Ende des Monats noch nichts, etwa vor dem Start */
+  /** `leer`: In Haben gibt es bis zum Ende des Monats noch nichts und nichts zu tun, etwa vor dem Start */
   stand: "kuenftig" | "laeuft" | "vorbei" | "leer";
   hinweise: PreflightIssue[];
   /** Mindestens ein Konto hat Umsätze bis zum Ende des Monats, bei einem laufenden bis gestern */
@@ -171,13 +170,14 @@ function kontenOhneStand(konten: readonly KontoAbdeckung[], zeitraum: Zeitraum, 
 
 async function geldtransitHinweis(bis: string): Promise<PreflightIssue[]> {
   const offen = await transitOffenAm(bis);
-  if (offen === 0) return [];
+  if (!offen) return [];
   return [
     {
       tone: "info",
-      text: `Geldtransit am Monatsende nicht ausgeglichen: Zu ${formatEuro(Math.abs(offen))} zwischen deinen eigenen Konten fehlt die Gegenbuchung.`,
+      text: `Im Geldtransit standen am Monatsende ${formatEuro(Math.abs(offen.saldo))}. Ist ein Übertrag zwischen deinen Konten noch unterwegs, ist nichts zu tun, sonst fehlt die Gegenbuchung.`,
       link: "/konten",
-      sachkonto: ACCOUNTS[(await loadCompany()).kontenrahmen].geldtransit,
+      sachkonto: offen.konto,
+      kenntnis: true,
     },
   ];
 }
@@ -197,7 +197,7 @@ export async function monatsVorpruefung(monat: VatPeriod, heute = today()): Prom
     ...(await geldtransitHinweis(zeitraum.bis)),
   ];
   const beginn = await ersterVorgang();
-  const leer = !meldung && (!beginn || beginn > zeitraum.bis);
+  const leer = !meldung && (!beginn || beginn > zeitraum.bis) && hinweise.every((h) => h.kenntnis);
   return {
     monat,
     zeitraum,

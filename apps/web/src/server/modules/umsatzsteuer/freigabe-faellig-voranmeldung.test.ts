@@ -138,6 +138,9 @@ describe.skipIf(!testDatabaseUrl)("Fällige Freigaben: Öffnen der Voranmeldung,
         kenntnis: true,
       },
     ]);
+    // Die Vorprüfung des Monats zeigt ihn auch (#4061)
+    const { monatsVorpruefung } = await import("../auswertungen/index.ts");
+    expect((await monatsVorpruefung({ year: 2027, month: 1 }, "2027-01-15")).hinweise).toContainEqual(hinweis[0]);
     // Andere Zeiträume und ein vergangener Zeitraum: kein Hinweis
     expect(await umsatzsteuer.kuenftigeFreigaben("2026-12-01", "2027-01-01", "2026-12-10")).toEqual([]);
     expect(await umsatzsteuer.kuenftigeFreigaben("2027-02-01", "2027-03-01", "2026-12-10")).toEqual([]);
