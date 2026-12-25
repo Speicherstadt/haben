@@ -98,6 +98,7 @@ test("Kunden: eine Zahl öffnet ihre Rechnungen, die Summe ist die Zahl", async 
   const umsatz = (await zahl.textContent())!;
   await zahl.click();
   await expect(zahl).toHaveAttribute("aria-expanded", "true");
+  await expect(zahl).not.toHaveAttribute("aria-current");
   const details = page.getByRole("region", { name: /^Umsatz · Nordwerk Software GmbH/ });
   await expect(details.getByRole("row", { name: /^Summe/ })).toContainText(umsatz);
   // Die offene Zahl trägt eine Kontur; blendet der Filter ihren Kunden aus, gehen ihre Rechnungen mit

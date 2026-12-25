@@ -65,9 +65,11 @@ test("BWA: freier Zeitraum von–bis", async ({ page }) => {
   await expect(form.getByLabel("Bis")).toBeFocused();
   await expect(form.getByLabel("Bis")).toHaveAccessibleDescription(/Bis liegt vor Von\./);
   // Zurück: Das Formular folgt der Adresse
-  await page.getByLabel("Zeitraum", { exact: true }).selectOption("jahr");
-  await expect(form).toHaveCount(0);
+  await form.getByLabel("Bis").fill(`${YEAR}-06-30`);
+  await form.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA 01.03.${YEAR}–30.06.${YEAR}`);
   await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`BWA 01.03.${YEAR}–15.05.${YEAR}`);
   await expect(form.getByLabel("Bis")).toHaveValue(`15.05.${YEAR}`);
 });
 

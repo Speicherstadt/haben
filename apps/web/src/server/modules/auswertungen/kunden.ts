@@ -160,14 +160,13 @@ async function ersetzteRechnungen(q: Db | Tx): Promise<Map<string, string>> {
  */
 function rechnungstage(festgeschrieben: readonly Rechnung[], ersetzt: ReadonlyMap<string, string>, stichtag: string) {
   const tage = new Map(festgeschrieben.map((i) => [i.id, i.issueDate]));
-  const abgeloest = new Set(ersetzt.values());
   const storniert = new Set(festgeschrieben.flatMap((i) => (i.kind === "storno" && i.correctsId && i.issueDate <= stichtag ? [i.correctsId] : [])));
   const ursprung = (id: string): string => {
     const vorher = ersetzt.get(id);
     return vorher ? ursprung(vorher) : id;
   };
   return (rechnungen: readonly Rechnung[]) =>
-    rechnungen.filter((i) => i.kind === "rechnung" && !abgeloest.has(i.id) && !storniert.has(i.id)).map((i) => tage.get(ursprung(i.id)) ?? i.issueDate);
+    rechnungen.filter((i) => i.kind === "rechnung" && !storniert.has(i.id)).map((i) => tage.get(ursprung(i.id)) ?? i.issueDate);
 }
 
 /**
