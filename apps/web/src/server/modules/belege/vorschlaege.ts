@@ -58,9 +58,9 @@ export interface Kategorievorschlag {
   last: string;
 }
 
-/** `eindeutig`: Alle Belege des Lieferanten haben nur diese Kategorie, auch keiner daneben eine zweite (#2832) */
+/** `unique`: Alle Belege des Lieferanten haben nur diese Kategorie, auch keiner daneben eine zweite; ein Privatanteil zählt nicht (#2832) */
 export interface Lieferantenkategorie extends Kategorievorschlag {
-  eindeutig: boolean;
+  unique: boolean;
 }
 
 /**
@@ -89,7 +89,7 @@ export async function supplierCategory(lieferant: Lieferant): Promise<Lieferante
     rows.map((r) => ({ value: r.category as ExpenseCategory, count: r.count, last: new Date(r.last).toISOString() })),
     total,
   );
-  return top ? { category: top.value, count: top.count, total: top.total, last: top.last, eindeutig: rows.length === 1 } : null;
+  return top ? { category: top.value, count: top.count, total: top.total, last: top.last, unique: rows.length === 1 } : null;
 }
 
 /**
@@ -143,7 +143,7 @@ export async function vorschlaege(fields: ExtractedFields, categoryKnown: boolea
   const lieferant = { supplierName: fields.supplierName, supplierUstId: fields.supplierUstId, supplierContactId: null };
   const gelernt = await supplierCategory(lieferant);
   const ausgelesen = categoryKnown ? fields.category : null;
-  const category = gelernt && (gelernt.eindeutig || !ausgelesen) ? gelernt.category : ausgelesen;
+  const category = gelernt && (gelernt.unique || !ausgelesen) ? gelernt.category : ausgelesen;
   const payment = (await supplierPayment(lieferant))?.payment ?? null;
   const positionen = await positionsvorschlaege(
     lieferant,

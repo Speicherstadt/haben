@@ -25,7 +25,7 @@ describe("Hinweis zur Kategorie einer Position (#3636)", () => {
         { value: "fremdleistung", label: "Fremdleistungen (3100)" },
       ],
       privateShares: {},
-      categoryHint: { category: "fremdleistung", count: 5, total: 5, last: "2026-11-03T09:00:00.000Z", eindeutig: true },
+      categoryHint: { category: "fremdleistung", count: 5, total: 5, last: "2026-11-03T09:00:00.000Z", unique: true },
       positionHints: { anzeigengebühr: { category: "werbung", count, total, last: "2026-11-03T09:00:00.000Z" } },
     }) as unknown as Detail;
   const text = (element: ReactElement) => renderToStaticMarkup(element).replace(/<[^>]*>/g, "");
@@ -81,9 +81,9 @@ describe("Hinweis zur Kategorie einer Position (#3636)", () => {
       return text(createElement(KategorieHinweis, { f, data: { ...data, categoryHint: { ...data.categoryHint!, ...hint } } }));
     };
     expect(amBeleg({})).toBe("Bisher 5× als Fremdleistungen (3100) gebucht, zuletzt am 03.11.2026.");
-    expect(amBeleg({ count: 3, eindeutig: false })).toBe("Bisher 3 von 5 Belegen als Fremdleistungen (3100) gebucht, zuletzt am 03.11.2026.");
+    expect(amBeleg({ count: 3, unique: false })).toBe("Bisher 3 von 5 Belegen als Fremdleistungen (3100) gebucht, zuletzt am 03.11.2026.");
     // Jeder Beleg hatte die Kategorie, mindestens einer daneben eine andere: „5×“ allein klänge eindeutig
-    expect(amBeleg({ eindeutig: false })).toBe("Bisher 5× als Fremdleistungen (3100) gebucht, auch neben anderen Kategorien, zuletzt am 03.11.2026.");
+    expect(amBeleg({ unique: false })).toBe("Bisher 5× als Fremdleistungen (3100) gebucht, auch neben anderen Kategorien, zuletzt am 03.11.2026.");
   });
 
   it("„übernehmen“ setzt die Kategorie der Position, über den Positionen nur die der Positionen ohne eigenen Vorschlag", () => {

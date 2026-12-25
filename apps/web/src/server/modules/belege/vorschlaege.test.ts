@@ -70,6 +70,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge für Belege aus früheren Belegen
     supplierContactId?: string | null;
     category?: "telefon" | "internet" | "buero" | "software";
     payment?: "bank" | "privat" | "kasse";
+    privateShare?: 20;
     splits?: { category: "telefon" | "internet" | "buero" | "software"; taxRate: 1900; net: number }[];
   };
 
@@ -87,6 +88,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge für Belege aus früheren Belegen
         dueDate: null,
         category: beleg.category ?? "telefon",
         payment: beleg.payment ?? "bank",
+        privateShare: beleg.privateShare ?? 0,
         note: "",
         amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }],
         ...(beleg.splits ? { positions: beleg.splits } : {}),
@@ -117,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge für Belege aus früheren Belegen
       count: 2,
       total: 3,
       last: new Date(doc!.locked_at as string).toISOString(),
-      eindeutig: false,
+      unique: false,
     });
   });
 
@@ -130,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge für Belege aus früheren Belegen
       ],
     });
     // Zwei Belege, beide mit Internet; der aufgeteilte zählt einmal insgesamt. Eindeutig ist das nicht: einer hat auch Telefon
-    expect(await vorschlaege.supplierCategory(kiosk)).toMatchObject({ category: "internet", count: 2, total: 2, eindeutig: false });
+    expect(await vorschlaege.supplierCategory(kiosk)).toMatchObject({ category: "internet", count: 2, total: 2, unique: false });
   });
 
   // Welche Kategorie ein neu ausgelesener Beleg bekommt (#2832); die Auslesung nennt „software“
@@ -144,7 +146,14 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge für Belege aus früheren Belegen
     it("alle Belege des Lieferanten in einer Kategorie: Die gelernte geht vor", async () => {
       await gebucht({ category: "telefon" });
       await gebucht({ category: "telefon" });
-      expect(await vorschlaege.supplierCategory(kiosk)).toMatchObject({ category: "telefon", eindeutig: true });
+      expect(await vorschlaege.supplierCategory(kiosk)).toMatchObject({ category: "telefon", unique: true });
+      expect(await kategorie()).toEqual(["telefon", 20]);
+    });
+
+    it("ein Privatanteil ist keine zweite Kategorie: Die gelernte geht weiter vor", async () => {
+      await gebucht({ category: "telefon", privateShare: 20 });
+      await gebucht({ category: "telefon", privateShare: 20 });
+      expect(await vorschlaege.supplierCategory(kiosk)).toMatchObject({ category: "telefon", count: 2, total: 2, unique: true });
       expect(await kategorie()).toEqual(["telefon", 20]);
     });
 
@@ -166,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschläge für Belege aus früheren Belegen
       expect(await kategorie()).toEqual(["software", 10]);
     });
 
-    it("ohne Kategorie in der Auslesung, etwa bei einer E-Rechnung, gilt wie bisher die häufigste", async () => {
+    it("ohne Kategorie in der Auslesung, also bei einer E-Rechnung, gilt wie bisher die häufigste", async () => {
       await gebucht({ category: "telefon" });
       await gebucht({ category: "telefon" });
       await gebucht({ category: "buero" });

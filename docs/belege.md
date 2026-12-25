@@ -274,8 +274,8 @@ Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält; eine,
 
 Kategorie und Bezahlung schlägt Haben aus allen gebuchten Belegen desselben Lieferanten vor, ohne KI-Modell. Erkannt wird der Lieferant am gewählten Kontakt, an der USt-IdNr. oder am Namen. Stornierte Belege zählen nicht.
 
-- **Kategorie je Position:** Hast du bei diesem Lieferanten schon Positionen mit derselben Beschreibung gebucht, die häufigste Kategorie dieser Positionen. Auf der Rechnung eines Marktplatzes bleibt so die „Anzeigengebühr“ Werbung und die „Verkaufsprovision“ eine Fremdleistung. Sie geht der Kategorie der KI immer vor.
-- **Kategorie der übrigen Positionen:** Haben alle Belege des Lieferanten dieselbe Kategorie, diese. Sonst gilt die Kategorie der KI, und die häufigste des Lieferanten steht als Hinweis über den Positionen. Bei einem Druckdienstleister kann die KI so je Beleg zwischen Fremdleistung und Werbung unterscheiden. Ohne Kategorie der KI, etwa bei einer E-Rechnung, gilt die häufigste.
+- **Kategorie je Position:** Hast du bei diesem Lieferanten schon Positionen mit derselben Beschreibung gebucht, die häufigste Kategorie dieser Positionen. Auf der Rechnung eines Marktplatzes bleibt so die „Anzeigengebühr“ Werbung und die „Verkaufsprovision“ eine Fremdleistung. Sie geht der Kategorie der KI vor.
+- **Kategorie der übrigen Positionen:** Haben alle Belege des Lieferanten dieselbe Kategorie, diese; ein Privatanteil zählt dabei nicht als zweite. Sonst gilt die Kategorie der KI, und die häufigste des Lieferanten steht als Hinweis über den Positionen. Bei einem Druckdienstleister kann die KI so je Beleg zwischen Fremdleistung und Werbung unterscheiden. Bei einer E-Rechnung, die keine Kategorie mitbringt, gilt die häufigste.
 - **Bezahlung:** nur wenn sie mindestens zweimal und bei mehr als der Hälfte der Belege so gebucht wurde.
 
 Bei Gleichstand gilt die zuletzt gebuchte Kategorie. Von der Beschreibung zählen nur die Buchstaben, groß wie klein: „Anzeigengebühr 11/2026“ und „Anzeigengebühr 12/2026“ sind gleich. Ein ausgeschriebener Monat zählt mit: „Gebühr November“ und „Gebühr Dezember“ sind verschieden.
@@ -289,7 +289,7 @@ Diese Fälle weichen ab:
 
 Die Begründung nennt, wie oft und wann zuletzt so gebucht wurde:
 
-- **Über den Positionen** und unter **Bezahlung**, etwa „Bisher 7 von 9 Belegen als Software und Lizenzen (6837) gebucht, zuletzt am 03.11.2026“.
+- **Über den Positionen** und unter **Bezahlung**, etwa „Bisher 7 von 9 Belegen als Software und Lizenzen (6837) gebucht, zuletzt am 03.11.2026“. Hatte jeder Beleg diese Kategorie, mindestens einer aber noch eine andere, steht „auch neben anderen Kategorien“ dabei.
 - **Unter der Position**, etwa „Gleiche Beschreibung bisher 5× als Werbung (6600) gebucht, zuletzt am 03.11.2026“.
 
 Liest Haben einen Beleg aus einer E-Rechnung oder mit der KI aus, trägt es Kategorien und Bezahlung gleich ein. Sonst steht der Vorschlag nach dem **Speichern** da, und du setzt ihn mit **übernehmen**; **für Positionen ohne Kategorie übernehmen** lässt Positionen mit eigener Begründung aus.
