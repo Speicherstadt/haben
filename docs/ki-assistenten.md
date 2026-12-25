@@ -157,7 +157,7 @@ Die `lexoffice_`-Werkzeuge helfen beim [Umzug aus Lexoffice](lexoffice.md). Was 
 
 Den Abruf selbst und das Hochladen der Exporte machst du in Haben. PDFs im Archiv kann der Assistent nicht lesen.
 
-Beträge kommen in Euro, Datumsangaben als JJJJ-MM-TT. Steht ein Entwurf in fremder Währung, gelten seine Einzelpreise und bei Angeboten auch die Summen in dieser.
+Beträge kommen in Euro, Datumsangaben als JJJJ-MM-TT. Steht ein Entwurf in fremder Währung, gelten Einzelpreis und Netto seiner Positionen in dieser, bei Angeboten auch die Summen.
 
 ## Die Doku für Assistenten
 
