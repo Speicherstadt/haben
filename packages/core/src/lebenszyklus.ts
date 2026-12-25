@@ -173,7 +173,7 @@ export function quoteReminderProblem(q: QuoteFacts, followUps: QuoteFollowUps, t
   return q.validUntil < today ? "Das Angebot ist abgelaufen; eine neue Revision nennt ein neues Datum." : null;
 }
 
-/** „Zu erledigen“ erinnert höchstens so viele Tage vor dem Ablauf (#4052) (Einstellungen › Rechnungen) */
+/** „Zu erledigen“ erinnert höchstens so viele Tage vor dem Ablauf (Einstellungen › Rechnungen, #4052) */
 export const MAX_QUOTE_REMINDER_DAYS = 90;
 export const DEFAULT_QUOTE_REMINDER_DAYS = 7;
 
