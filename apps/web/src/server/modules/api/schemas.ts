@@ -147,7 +147,7 @@ export const lineInputSchema = z
 type LineInput = z.output<typeof lineInputSchema>;
 
 /** Positionen mit den Werten aus customFields in der Beschreibung; der Entwurf kennt sie nur dort (lib/pflichtfelder.ts) */
-export function mitCustomFields(lines: LineInput[], ctx: z.RefinementCtx): Omit<LineInput, "customFields">[] {
+export function mitCustomFields<Line extends Pick<LineInput, "customFields" | "detail">>(lines: Line[], ctx: z.RefinementCtx): Omit<Line, "customFields">[] {
   return lines.map(({ customFields = {}, ...line }, i) => {
     const detail = mitPflichtwerten(line.detail, Object.keys(customFields), Object.values(customFields));
     if (detail.length > LINE_DETAIL_MAX) {

@@ -167,6 +167,14 @@ describe.skipIf(!testDatabaseUrl)("Pflichtfelder am Artikel (Postgres, #1142)", 
       expect(mitWert.mode).toBe("festschreiben");
     });
 
+    it("anhalten lässt sie sich auch ohne die Angabe, wieder aktivieren nicht", async () => {
+      await sql`update articles set required_fields = '{}'`;
+      const { id } = await rechnungen.createRecurring(actor, vorlage());
+      await sql`update articles set required_fields = ${["Seriennummer"]}`;
+      expect(await rechnungen.updateRecurring(actor, id, vorlage({ active: false }))).toMatchObject({ active: false, mode: "festschreiben" });
+      await expect(rechnungen.updateRecurring(actor, id, vorlage())).rejects.toThrow(fehlt(1));
+    });
+
     it("bekommt der Artikel sein Pflichtfeld erst später, bleibt der Entwurf stehen und die Vorlage nennt den Grund", async () => {
       await sql`update articles set required_fields = '{}'`;
       const created = await rechnungen.createRecurring(actor, vorlage());

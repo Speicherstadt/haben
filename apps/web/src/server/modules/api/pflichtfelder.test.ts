@@ -137,22 +137,14 @@ describe.skipIf(!testDatabaseUrl)("Pflichtfelder am Artikel über die REST-API (
     expect(beschreibungen(fertig.json)).toEqual(["Seriennummer: A1", "Seriennummer: B2"]);
   });
 
-  it("Vorlage: Schreibt sie sofort fest, lehnt PATCH Positionen ohne die Angabe mit 422 ab", async () => {
-    await call("POST", "/artikel", { ...artikel, requiredFields: ["Seriennummer"] });
-    const vorlagen = await neuesToken(["rechnungen:vorlagen-anlegen"]);
-    const vorlage = { name: "Miete", contactId, recurrence: "P1M", nextDate: "2027-01-01", lines: [position()] };
-    const angelegt = await call("POST", "/rechnungen/wiederkehrend", vorlage, vorlagen);
-    // Aus der API entstehen Entwürfe; die Angabe darf dann noch fehlen
-    expect(angelegt.status, JSON.stringify(angelegt.json)).toBe(201);
-    await sql`update recurring_invoices set mode = 'festschreiben' where id = ${angelegt.json.id}`;
-
-    const bearbeiten = await neuesToken(["rechnungen:vorlagen-bearbeiten"]);
-    const pfad = `/rechnungen/wiederkehrend/${angelegt.json.id}`;
-    const abgelehnt = await call("PATCH", pfad, { lines: [position()] }, bearbeiten);
-    expect(abgelehnt).toMatchObject({
-      status: 422,
-      json: { error: { message: expect.stringContaining("Position 1 („Notebook 14 Zoll“): Seriennummer fehlt") } },
-    });
-    expect((await call("PATCH", pfad, { lines: [position({ detail: "Seriennummer: A1" })] }, bearbeiten)).status).toBe(200);
+  it("Vorlage: customFields gehen beim Anlegen und Ändern in die Beschreibung", async () => {
+    const vorlagen = await neuesToken(["rechnungen:vorlagen-anlegen", "rechnungen:vorlagen-bearbeiten"]);
+    const vorlage = (standort: string) => ({ lines: [position({ detail: "16 GB", customFields: { Standort: standort } })] });
+    const gespeichert = async () => (await sql`select lines from recurring_invoices`).map((row) => row.lines[0].detail);
+    const kopf = { name: "Miete", contactId, recurrence: "P1M", nextDate: "2027-01-01" };
+    const angelegt = await call("POST", "/rechnungen/wiederkehrend", { ...kopf, ...vorlage("Hamburg") }, vorlagen);
+    expect([angelegt.status, await gespeichert()], JSON.stringify(angelegt.json)).toEqual([201, ["16 GB\nStandort: Hamburg"]]);
+    const geaendert = await call("PATCH", `/rechnungen/wiederkehrend/${angelegt.json.id}`, vorlage("Kiel"), vorlagen);
+    expect([geaendert.status, await gespeichert()]).toEqual([200, ["16 GB\nStandort: Kiel"]]);
   });
 });

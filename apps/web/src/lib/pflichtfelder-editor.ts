@@ -1,6 +1,6 @@
 import type { ArticleOption } from "../components/ArticleCombobox.tsx";
-import type { LineState } from "./editor-lines.ts";
-import { beschreibungTeilen, fehlendePflichtfelder, ohnePflichtwerte, pflichtfelderDer } from "./pflichtfelder.ts";
+import { articleTexts, type LineState } from "./editor-lines.ts";
+import { beschreibungTeilen, fehlendePflichtfelder, ohnePflichtwerte, ohneVorgabe, pflichtfelderDer } from "./pflichtfelder.ts";
 import { duplizierePosition } from "./positionszeilen.ts";
 
 // Pflichtfelder des Artikels (#1142) an den Positionen im Editor; ihre Werte stehen in `detail` (lib/pflichtfelder.ts)
@@ -21,6 +21,24 @@ export function pflichtfeldFehler(
     }),
   );
 }
+
+/** Fehler der Pflichtfelder in einer Vorlage, wie sie der Server prüft (checkPflichtfelder): Als Entwurf oder angehalten braucht sie die Angaben nicht */
+export const pflichtfelderDerVorlage = (
+  { active, mode }: { active: boolean; mode: "entwurf" | "festschreiben" },
+  lines: Parameters<typeof pflichtfeldFehler>[0],
+  articles: readonly ArticleOption[],
+) =>
+  active && mode === "festschreiben"
+    ? pflichtfeldFehler(lines, articles, (name) => `${name} fehlt. Die Vorlage schreibt sofort fest und braucht die Angabe.`)
+    : {};
+
+/** Vor dem Wechsel auf einen anderen Artikel: Werte, die nur der Text des bisherigen mitgebracht hat, gelten für den neuen nicht */
+export const ohneVorgaben = (line: LineState, articles: readonly ArticleOption[], language: "de" | "en"): LineState => ({
+  ...line,
+  detail: articles
+    .filter((article) => article.number !== "" && article.number === line.itemNumber)
+    .reduce((detail, article) => ohneVorgabe(detail, article.requiredFields, articleTexts(article, language).detail), line.detail),
+});
 
 /** Kopie einer Position ohne die Werte der Pflichtfelder: Das zweite Gerät hat seine eigene Seriennummer */
 export function duplizierePositionOhneWerte(lines: LineState[], key: number, neuerKey: number, articles: readonly ArticleOption[]): LineState[] {

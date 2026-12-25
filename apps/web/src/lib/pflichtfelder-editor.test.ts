@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ArticleOption } from "../components/ArticleCombobox.tsx";
 import { emptyLine, type LineState, linesInLanguage, lineWithArticle, wieArtikel } from "./editor-lines.ts";
-import { artikelAusPosition, duplizierePositionOhneWerte, pflichtfeldFehler, pflichtfeldSchluessel } from "./pflichtfelder-editor.ts";
+import {
+  artikelAusPosition,
+  duplizierePositionOhneWerte,
+  ohneVorgaben,
+  pflichtfeldFehler,
+  pflichtfelderDerVorlage,
+  pflichtfeldSchluessel,
+} from "./pflichtfelder-editor.ts";
 
 // Pflichtfelder des Artikels (#1142) an den Positionen im Editor: Die Werte überstehen, was der Katalog mit der Position macht
 
@@ -43,6 +50,25 @@ describe("Artikel wählen", () => {
   });
 });
 
+describe("Vorgabe im Text des Artikels", () => {
+  const mitGarantie = (detail: string, patch: Partial<ArticleOption> = {}) => ({ ...notebook, detail, requiredFields: ["Garantie bis"], ...patch });
+  const bisher = mitGarantie("Garantie bis: 24 Monate", { detailEn: "Garantie bis: 24 months" });
+  const monitor = mitGarantie("Garantie bis: 12 Monate", { id: "artikel-2", number: "MO-27", description: "Monitor" });
+  const wechsle = (detail: string, zu: ArticleOption) => waehle(ohneVorgaben(position({ detail }), [bisher, monitor], "de"), zu);
+
+  it("weicht beim Wechsel des Artikels der des neuen, eine eigene Angabe bleibt", () => {
+    expect(wechsle("Garantie bis: 24 Monate", monitor)).toBe("Garantie bis: 12 Monate");
+    expect(wechsle("Garantie bis: 24 Monate", { ...monitor, detail: "" })).toBe("");
+    expect(wechsle("Garantie bis: 36 Monate", monitor)).toBe("Garantie bis: 36 Monate");
+  });
+
+  it("weicht beim Wechsel der Sprache der übersetzten, eine eigene Angabe bleibt", () => {
+    const uebersetzt = (detail: string) => linesInLanguage([position({ detail })], [bisher], "de", "en")[0]!.detail;
+    expect(uebersetzt("Garantie bis: 24 Monate")).toBe("Garantie bis: 24 months");
+    expect(uebersetzt("Garantie bis: 36 Monate")).toBe("Garantie bis: 36 Monate");
+  });
+});
+
 describe("Sprache wechseln", () => {
   it("übersetzt die Texte des Artikels trotz eingetragener Werte und behält sie, hin und zurück", () => {
     const [en] = linesInLanguage([position()], [notebook], "de", "en");
@@ -81,5 +107,17 @@ describe("pflichtfeldFehler", () => {
       [pflichtfeldSchluessel(3, 0)]: "Seriennummer fehlt.",
       [pflichtfeldSchluessel(3, 1)]: "Garantie bis fehlt.",
     });
+  });
+});
+
+describe("pflichtfelderDerVorlage", () => {
+  const lines = [position({ key: 1, detail: "Garantie bis: 2028" })];
+  it("verlangt die Angaben nur, wo die Vorlage aktiv ist und sofort festschreibt", () => {
+    expect(pflichtfelderDerVorlage({ active: true, mode: "festschreiben" }, lines, [notebook])).toEqual({
+      [pflichtfeldSchluessel(1, 0)]: "Seriennummer fehlt. Die Vorlage schreibt sofort fest und braucht die Angabe.",
+      [pflichtfeldSchluessel(1, 1)]: null,
+    });
+    expect(pflichtfelderDerVorlage({ active: true, mode: "entwurf" }, lines, [notebook])).toEqual({});
+    expect(pflichtfelderDerVorlage({ active: false, mode: "festschreiben" }, lines, [notebook])).toEqual({});
   });
 });

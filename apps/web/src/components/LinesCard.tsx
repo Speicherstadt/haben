@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { insertCatalogLine, lineWithArticle, newLineKey, positionsSchluessel, updateEditorLine } from "../lib/editor-lines.ts";
 import { type ArticleOption, CatalogCombobox } from "./ArticleCombobox.tsx";
-import { duplizierePositionOhneWerte } from "../lib/pflichtfelder-editor.ts";
+import { duplizierePositionOhneWerte, ohneVorgaben } from "../lib/pflichtfelder-editor.ts";
 import { ohneRabatt, rabattNichtUebernommen } from "../lib/serien-artikel.ts";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText } from "./BelegText.tsx";
@@ -82,7 +82,7 @@ function catalogSelection(props: LinesCardProps, ziel?: LineState): LineCatalog 
     onPick(article) {
       const fill = (line: LineState) => {
         // Den Satz des Artikels behalten: 0 % setzt erst das Lesen der Position, nach einem Wechsel zurück auf „Regulär“ gilt er wieder
-        const filled = lineWithArticle(line, article, contactId, language, priceMode, null);
+        const filled = lineWithArticle(ohneVorgaben(line, articles, language), article, contactId, language, priceMode, null);
         return mitRabatt ? filled : ohneRabatt(filled);
       };
       if (ziel) {

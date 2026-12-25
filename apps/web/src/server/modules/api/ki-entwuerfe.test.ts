@@ -513,8 +513,11 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Rechnungs- und Angebotsentwürf
       unitPrice: 1070,
       taxRate: 700,
       priceIncludesTax: true,
+      requiredFields: ["Ausgabe"],
       note: "",
     });
-    expect((await ok(t, "artikel", { suche: "B-7" })).artikel).toMatchObject([{ einzelpreis: 10.7, preise: "brutto", steuersatz: 7 }]);
+    expect((await ok(t, "artikel", { suche: "B-7" })).artikel).toMatchObject([
+      { einzelpreis: 10.7, preise: "brutto", steuersatz: 7, pflichtfelder: ["Ausgabe"] },
+    ]);
   });
 });

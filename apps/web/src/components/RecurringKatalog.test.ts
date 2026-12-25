@@ -133,6 +133,12 @@ describe("Formular der Vorlage", () => {
     expect(html).toContain('aria-label="Bezeichnung Position 1"');
   });
 
+  it("fragt die Pflichtfelder des Artikels an der Position ab (#1142)", () => {
+    const mitArtikel = vorlage({ lines: [{ ...position, itemNumber: "W-100", description: "Wartung", detail: "Anlage: Halle 3" }] });
+    expect(formular(mitArtikel, [{ ...artikel, requiredFields: ["Anlage"] }])).toMatch(/<input[^>]*aria-label="Anlage zu Position 1"[^>]*value="Halle 3"/);
+    expect(formular(mitArtikel, [artikel])).not.toContain("Anlage zu Position 1");
+  });
+
   it.each(["de", "en"] as const)("fügt Artikel in der Sprache des Kunden ein (%s)", (language) => {
     formular(vorlage(), [artikel], language);
     expect(katalog.sprache).toBe(language);

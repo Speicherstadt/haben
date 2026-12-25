@@ -21,7 +21,7 @@ import {
   type QuoteLineKind,
 } from "@haben/core";
 import type { ArticleOption } from "../components/ArticleCombobox.tsx";
-import { beschreibungTeilen, mitPflichtwerten, ohnePflichtwerte, vergleichbar } from "./pflichtfelder.ts";
+import { beschreibungTeilen, mitPflichtwerten, ohnePflichtwerte, ohneVorgabe, vergleichbar } from "./pflichtfelder.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 
 export interface LineState extends PositionsKostenstellen {
@@ -181,7 +181,8 @@ export function linesInLanguage<L extends { itemNumber: string; description: str
     const article = articles.find((a) => wieArtikel(line, a, from));
     if (!article) return line;
     const { description, detail } = articleTexts(article, to);
-    return { ...line, description, detail: mitWertenAus(line.detail, detail, article.requiredFields) };
+    const eigene = ohneVorgabe(line.detail, article.requiredFields, articleTexts(article, from).detail);
+    return { ...line, description, detail: mitWertenAus(eigene, detail, article.requiredFields) };
   });
 }
 

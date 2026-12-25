@@ -58,6 +58,13 @@ describe("Werte in der Beschreibung", () => {
     expect(beschreibungTeilen("SERIENNUMMER: A1\nSeriennummer:A2\nSeriennummer:", namen)).toEqual({ text: "", werte: ["A1, A2", ""] });
   });
 
+  test("ohne Wert ist die Zeile über weiterem Text eine Überschrift und bleibt stehen, sonst entfällt sie", () => {
+    const liste = "Lieferumfang:\n- Netzteil\n- Tasche";
+    expect(beschreibungTeilen(liste, ["Lieferumfang"])).toEqual({ text: liste, werte: [""] });
+    expect(mitPflichtwerten(liste, ["Lieferumfang"], ["komplett"])).toBe(`${liste}\nLieferumfang: komplett`);
+    expect(beschreibungTeilen("16 GB\nSeriennummer:\nInventarnummer: 7\n", namen)).toEqual({ text: "16 GB\n", werte: ["", "7"] });
+  });
+
   test("Namen wie in Object.prototype sind gewöhnliche Namen", () => {
     expect(beschreibungTeilen("constructor: x", ["Seriennummer"])).toEqual({ text: "constructor: x", werte: [""] });
   });

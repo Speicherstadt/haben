@@ -21,7 +21,7 @@ import { land } from "../lib/land.ts";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
 import { formatDate } from "../lib/format.ts";
-import { pflichtfeldFehler } from "../lib/pflichtfelder-editor.ts";
+import { pflichtfelderDerVorlage } from "../lib/pflichtfelder-editor.ts";
 import { kostenstellenDesProfils, type ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
@@ -245,9 +245,7 @@ function vorlageStand(v: FormState, lines: LineState[], articles: ArticleOption[
   const parsed = lines.map((line) => parseLine(line, zeroRateOnly));
   const taxNote = v.taxTreatment === "steuerfrei" ? (section4Note(v.taxDetails?.exemption) ?? v.exemptionReason) : v.exemptionReason;
   const { recurrence, schedule, fehler: feldFehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
-  // Nur zum Festschreiben (#1142): Ein Entwurf lässt sich vor dem Festschreiben noch ergänzen
-  const pflichtfelder = () => pflichtfeldFehler(lines, articles, (name) => `${name} fehlt. Die Vorlage schreibt sofort fest und braucht die Angabe.`);
-  const fehler = v.mode === "festschreiben" ? { ...feldFehler, ...pflichtfelder() } : feldFehler;
+  const fehler = { ...feldFehler, ...pflichtfelderDerVorlage(v, lines, articles) };
   const valid = parsed.length > 0 && parsed.every((l) => l.valid) && Object.values(fehler).every((e) => e === null);
   const werte = recurrence === null ? null : vorlageWerte(v, { recurrence, parsed, taxNote, grossPrices });
   // Steht erst mit Termin, Intervall und Zahlungsziel: Daraus entstehen Datum, Leistungszeitraum und Fälligkeit. Nach

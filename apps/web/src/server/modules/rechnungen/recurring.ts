@@ -119,8 +119,8 @@ async function checkAnsprechpartner(tx: Tx, contactId: string, person: string | 
 }
 
 /** Zum Festschreiben braucht jede Position ihre Pflichtfelder (#1142), sonst bliebe jede Rechnung daraus als Entwurf stehen */
-async function checkPflichtfelder(tx: Tx, { mode, lines, groupedNumbering }: Pick<RecurringInvoice, "mode" | "lines" | "groupedNumbering">) {
-  if (mode !== "festschreiben") return;
+async function checkPflichtfelder(tx: Tx, { active, mode, lines, groupedNumbering }: Pick<RecurringInvoice, "active" | "mode" | "lines" | "groupedNumbering">) {
+  if (!active || mode !== "festschreiben") return;
   const issues = await pflichtfeldIssues(tx, lines, groupedNumbering);
   if (issues.length > 0) throw new RecurringError(`${issues.join(", ")}.`, { felder: ["lines"] });
 }

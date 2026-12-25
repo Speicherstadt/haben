@@ -56,13 +56,19 @@ export function beschreibungTeilen(detail: string, namen: readonly string[]): { 
   if (namen.length === 0) return { text: detail, werte: [] };
   const stelle = new Map(namen.map((name, i) => [vergleichbar(name), i]));
   const gefunden = namen.map((): string[] => []);
-  const text = detail.split("\n").filter((zeile) => {
+  const zeilen = detail.split("\n");
+  const felder = zeilen.map((zeile) => {
     const trenner = zeile.indexOf(":");
     const i = trenner < 0 ? undefined : stelle.get(vergleichbar(zeile.slice(0, trenner)));
-    if (i === undefined) return true;
     // Nur das Leerzeichen hinter dem Doppelpunkt: Beim Tippen steht am Ende auch einmal eines
-    const wert = zeile.slice(trenner + 1).replace(/^ /, "");
-    if (wert.trim()) gefunden[i]!.push(wert);
+    return i === undefined ? null : { i, wert: zeile.slice(trenner + 1).replace(/^ /, "") };
+  });
+  const text = zeilen.filter((_, z) => {
+    const feld = felder[z];
+    if (!feld) return true;
+    // Ohne Wert über weiterem Text ist die Zeile eine Überschrift, etwa „Lieferumfang:“ über einer Liste
+    if (!feld.wert.trim()) return !felder[z + 1] && Boolean(zeilen[z + 1]?.trim());
+    gefunden[feld.i]!.push(feld.wert);
     return false;
   });
   return { text: text.join("\n"), werte: gefunden.map((werte) => werte.join(", ")) };
@@ -82,6 +88,17 @@ export function mitPflichtwerten(detail: string, namen: readonly string[], werte
     bisher.text,
     namen,
     namen.map((_, i) => werte[i] ?? bisher.werte[i]!),
+  );
+}
+
+/** Beschreibung ohne die Werte, die genauso in `vorgabe` stehen, dem Text ihres Artikels; eigene Angaben bleiben */
+export function ohneVorgabe(detail: string, namen: readonly string[], vorgabe: string): string {
+  const { text, werte } = beschreibungTeilen(detail, namen);
+  const vorgaben = beschreibungTeilen(vorgabe, namen).werte;
+  return beschreibungAus(
+    text,
+    namen,
+    werte.map((wert, i) => (wert === vorgaben[i] ? "" : wert)),
   );
 }
 
