@@ -4,6 +4,7 @@ import { previousMonthKey } from "@haben/core";
 import { notFound } from "@tanstack/react-router";
 import {
   confirmationFrame,
+  deliveryNoteRefs,
   correctionDetails,
   correctionSelectionSchema,
   invoiceIdsByText,
@@ -266,6 +267,8 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       ...(await abschlagLinks(data)),
       kontext: await invoiceEditorContext(context.user.role, result.invoice.status),
       confirmationFrame: await confirmationFrame(data),
+      // Lieferscheine an den Positionen (#3546); „vertrieb“ sieht keine Lieferscheine
+      deliveryNoteRefs: context.user.role === "vertrieb" ? [] : [...(await deliveryNoteRefs(db, result.lines))].map(([id, ref]) => ({ id, ...ref })),
     };
   });
 

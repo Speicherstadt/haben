@@ -24,7 +24,7 @@ import {
 import { getContact, listMandates, loadCompany, type Contact } from "../stammdaten/index.ts";
 import { repeatWhenDraftChanged } from "./draft-changed.ts";
 import { fail, issuesOnlyAt, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
-import { deductsWithoutSchluss, missingDeducts, returnedDeduction, withFieldIssues, withLowerCaseIds } from "./invoice-variant.ts";
+import { deductsWithoutSchluss, missingDeducts, replacedWithReference, returnedDeduction, withFieldIssues, withLowerCaseIds } from "./invoice-variant.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
 import { repeatWhenCancelled } from "./reference-answer.ts";
 import { deliveryAddressOf, draftCreateSchema, draftPatchSchema, invoiceQuerySchema, type invoiceSchema, type invoiceSummarySchema } from "./schemas.ts";
@@ -301,7 +301,8 @@ async function createInvoice(request: ApiRequest): Promise<ApiResult | null> {
   if (existing) return respondToReference(existing.id, request);
   // Erst nach der Referenz: Eine Wiederholung nennt Abschläge, die ihre Schlussrechnung inzwischen abzieht
   const missing = input.data.variant === "schluss" && !("deducts" in fields) ? await missingDeducts(input.data.contactId) : null;
-  const problemBeforeWrite = missing ?? (await returnedDeduction(input.data)) ?? (await lastschriftProblem(input.data));
+  const problemBeforeWrite =
+    missing ?? (await replacedWithReference(input.data.replacesInvoiceId)) ?? (await returnedDeduction(input.data)) ?? (await lastschriftProblem(input.data));
   if (problemBeforeWrite) return problemBeforeWrite;
   const saved = await withFieldIssues(async () =>
     reference
@@ -323,8 +324,9 @@ async function updateInvoice(request: ApiRequest): Promise<ApiResult | null> {
   if (!found || !version) return notFound(INVOICE_NOT_FOUND);
   const { invoice, lines } = found;
   if (invoice.status !== "draft") return fail("conflict", LOCKED);
-  if (invoice.kind !== "rechnung" || (invoice.quoteId && !invoice.replacesInvoiceId) || invoice.orderConfirmationId) {
-    return fail("conflict", "Storno, Korrektur sowie Rechnungen zu einem Angebot oder einer Auftragsbestätigung bitte in Haben bearbeiten.");
+  const mitLieferschein = lines.some((line) => line.deliveryNoteId !== null);
+  if (invoice.kind !== "rechnung" || (invoice.quoteId && !invoice.replacesInvoiceId) || invoice.orderConfirmationId || mitLieferschein) {
+    return fail("conflict", "Storno, Korrektur sowie Rechnungen zu einem Angebot, einer Auftragsbestätigung oder Lieferscheinen bitte in Haben bearbeiten.");
   }
   const body = withLowerCaseIds(request.body as Record<string, unknown>);
   const neuerKunde = "contactId" in body && body.contactId !== invoice.contactId;
@@ -355,6 +357,7 @@ async function updateInvoice(request: ApiRequest): Promise<ApiResult | null> {
     deductsWithoutSchluss(input.data) ??
     (await contactProblem(contactId)) ??
     (undecided && !("deducts" in body) ? await missingDeducts(contactId) : null) ??
+    (body.replacesInvoiceId ? await replacedWithReference(input.data.replacesInvoiceId) : null) ??
     (await returnedDeduction(input.data, lines)) ??
     (await lastschriftProblem(input.data));
   if (problem) return problem;

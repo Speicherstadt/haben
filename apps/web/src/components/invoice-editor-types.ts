@@ -205,6 +205,8 @@ type GespeicherterEntwurf = {
   correctionBasis?: TaxBreakdown[] | null;
   /** Entwurf zur Auftragsbestätigung: je Position bestätigt und auf den übrigen Rechnungen und Entwürfen berechnet (#3845) */
   confirmationFrame?: { position: number; unit: string; confirmed: number; others: number }[];
+  /** Lieferscheine, die die Positionen abrechnen (#3546) */
+  deliveryNoteRefs?: { id: string; number: string; deliveryDate: string }[];
 };
 
 export type InvoiceEditorProps = {
