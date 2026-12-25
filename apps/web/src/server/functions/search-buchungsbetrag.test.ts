@@ -1,4 +1,4 @@
-import { computeInvoiceTotals, documentPosting, invoicePaymentPosting, type Kontenrahmen, type PostingLine } from "@haben/core";
+import { computeInvoiceTotals, documentPosting, invoicePaymentPosting, type Kontenrahmen, type PostingLine, steuer13bUmbuchung } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
@@ -31,10 +31,13 @@ describe.skipIf(!testDatabaseUrl)("Schnellsuche: Betrag einer Buchung (Postgres)
     ["§ 13b geparkt", (rahmen) => paragraf13b(rahmen, true, 0, true), 145_084, "1.450,84"],
     ["§ 13b geparkt ohne Abzug", (rahmen) => paragraf13b(rahmen, false, 0, true), 145_084, "1.450,84"],
     ["§ 13b geparkt mit Privatanteil", (rahmen) => paragraf13b(rahmen, true, 20, true), 145_084, "1.450,84"],
+    // Ausgeführt: Die geparkte Steuer wird fällig, die Buchung besteht nur aus Steuer
+    ["§ 13b fällig ohne Abzug", (rahmen) => steuer13bUmbuchung({ base: 145_084, tax: 27_566, abziehbar: 0 }, rahmen), 27_566, "275,66"],
+    ["§ 13b fällig mit Abzug, über die Steuer", (rahmen) => steuer13bUmbuchung({ base: 145_084, tax: 27_566, abziehbar: 27_566 }, rahmen), 55_132, "275,66"],
   ];
 
   it.each(faelle.flatMap((fall) => (["SKR03", "SKR04"] as const).map((rahmen) => [rahmen, ...fall] as const)))(
-    "%s: %s über den angezeigten Betrag",
+    "%s: %s findet die Buchung über ihren Betrag",
     async (rahmen, name, zeilen, betrag, eingabe) => {
       await sql`insert into company (id, name, kontenrahmen) values (1, 'Testfirma', ${rahmen})`;
       await sql.begin(async (t) => {
