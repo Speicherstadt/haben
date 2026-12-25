@@ -62,25 +62,25 @@ function mengenzeile(zeilen: ERechnungZeile[]): ERechnungZeile[] {
   }, zeilen);
 }
 
-/** Der BIC (BT-86) steht unter der IBAN; CII nennt ihn bei der Zahlung, UBL beim Konto hinter dem Inhaber */
-function bicUnterIban(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
+/** Kontoinhaber, IBAN, BIC: CII nennt den BIC (BT-86) bei der Zahlung und den Inhaber (BT-85) hinter der IBAN */
+function kontozeilen(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
   const konto = abschnitt.abschnitte.find((inneres) => inneres.bg === "BG-17");
   if (abschnitt.bg !== "BG-16" || !konto) return abschnitt;
   const istBic = (zeile: ERechnungZeile) => zeile.bt === "BT-86";
-  const bic = [...abschnitt.zeilen, ...konto.zeilen].filter(istBic);
-  const zeilen = konto.zeilen.filter((zeile) => !istBic(zeile));
-  const nachIban = zeilen.findIndex((zeile) => zeile.bt === "BT-84") + 1;
+  const von = (bt: string) => [...abschnitt.zeilen, ...konto.zeilen].filter((zeile) => zeile.bt === bt);
+  const geordnet = ["BT-85", "BT-84", "BT-86"].flatMap(von);
+  const zeilen = [...geordnet, ...konto.zeilen.filter((zeile) => !geordnet.includes(zeile))];
   return {
     ...abschnitt,
     zeilen: abschnitt.zeilen.filter((zeile) => !istBic(zeile)),
-    abschnitte: abschnitt.abschnitte.map((inneres) => (inneres === konto ? { ...konto, zeilen: zeilen.toSpliced(nachIban, 0, ...bic) } : inneres)),
+    abschnitte: abschnitt.abschnitte.map((inneres) => (inneres === konto ? { ...konto, zeilen } : inneres)),
   };
 }
 
 export const zusammengefasst = (abschnitt: ERechnungAbschnitt): ERechnungAbschnitt => ({
   ...abschnitt,
-  zeilen: mengenzeile(anschrift(steuerzeile(bicUnterIban(abschnitt).zeilen))),
-  abschnitte: bicUnterIban(abschnitt).abschnitte.map(zusammengefasst),
+  zeilen: mengenzeile(anschrift(steuerzeile(kontozeilen(abschnitt).zeilen))),
+  abschnitte: kontozeilen(abschnitt).abschnitte.map(zusammengefasst),
 });
 
 /** Lose im Kopf stehende Angaben in ihre Gruppe stellen, die Umsatzsteuer dort vor den Gesamtbetrag mit ihr (BT-112) */

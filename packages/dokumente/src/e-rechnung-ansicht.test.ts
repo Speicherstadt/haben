@@ -171,11 +171,11 @@ describe("eRechnungAnsicht", () => {
     }
   });
 
-  it("stellt den BIC unter die IBAN", () => {
+  it("nennt Kontoinhaber, IBAN und BIC in dieser Folge", () => {
     for (const name of ["brutto-980-zugferd.xml", "brutto-980-xrechnung-ubl.xml"]) {
       const zahlung = ansicht(readFileSync(new URL(name, ordner), "utf8")).alles.abschnitte.find((abschnitt) => abschnitt.bg === "BG-16");
       const konto = zahlung?.abschnitte.find((abschnitt) => abschnitt.bg === "BG-17");
-      expect(konto?.zeilen.map((zeile) => zeile.bt).slice(0, 2)).toEqual(["BT-84", "BT-86"]);
+      expect(konto?.zeilen.map((zeile) => zeile.bt).slice(0, 3)).toEqual(["BT-85", "BT-84", "BT-86"]);
       expect(zahlung?.zeilen.map((zeile) => zeile.bt)).not.toContain("BT-86");
     }
   });
