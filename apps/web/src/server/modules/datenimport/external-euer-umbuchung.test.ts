@@ -346,6 +346,78 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
         });
       });
 
+      /* Jedes Jahr gegen 9000 abgeschlossen und neu eröffnet: Die Steuer ist danach dieselbe wie vorher. */
+      const steuerAbgeschlossen = buchung("abschluss-steuer", "2026-12-31", satz(nichtFaellig, "9000", 1_900));
+      const steuerEroeffnet = buchung("eroeffnung-steuer", "2027-01-01", satz("9000", nichtFaellig, 1_900));
+
+      it("im Dezember bezahlt, abgeschlossen, neu eröffnet und im Januar umgebucht: Der Abgleich meldet die Steuer", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          vortrag,
+          { ...bezahlt, date: "2026-12-10" },
+          buchung("erloes", "2026-12-10", erloes),
+          steuerAbgeschlossen,
+          steuerEroeffnet,
+          buchung("steuer", "2027-01-31", steuer),
+        ]);
+        expect(await mitGegenprobe(2027)).toEqual({ gewinn: 1_900, ustJeMonat: [[1, 1_900]], abweichungen: abweichung(0, 1_900) });
+      });
+
+      it("je Konto vorgetragen, abgeschlossen, neu eröffnet und erst dann bezahlt: 119,00 €, der Abgleich meldet es", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          buchung("vortrag-2026", "2026-01-01", satz(a.forderungen, "9000", 11_900)),
+          buchung("vortrag-steuer", "2026-01-01", satz("9000", nichtFaellig, 1_900)),
+          buchung("abschluss", "2026-12-31", satz("9000", a.forderungen, 11_900)),
+          steuerAbgeschlossen,
+          buchung("vortrag", "2027-01-01", satz(a.forderungen, "9000", 11_900)),
+          steuerEroeffnet,
+          { ...bezahlt, date: "2027-02-02" },
+          buchung("erloes", "2027-02-02", erloes),
+          buchung("steuer", "2027-02-28", steuer),
+        ]);
+        expect(await mitGegenprobe(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(10_000, 11_900) });
+      });
+
+      it("in einer Buchung abgeschlossen und neu eröffnet, ohne Zahlungsbezug bezahlt: 119,00 €, der Abgleich meldet es", async () => {
+        await reset(kr, mode);
+        const { settles: _bezug, ...ohneBezug } = bezahlt;
+        await importieren(kr, [
+          vortrag,
+          buchung("abschluss", "2026-12-31", [...satz("9000", a.forderungen, 11_900), ...satz(nichtFaellig, "9000", 1_900)]),
+          { ...vortrag, externalId: "eroeffnung", date: "2027-01-01" },
+          { ...ohneBezug, date: "2027-02-02" },
+          buchung("erloes", "2027-02-02", erloes),
+          buchung("steuer", "2027-02-28", steuer),
+        ]);
+        expect(await mitGegenprobe(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(10_000, 11_900) });
+      });
+
+      it("Journal beginnt ohne Eröffnung, je Konto erst im zweiten Jahr vorgetragen: 119,00 €, der Abgleich meldet es", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          buchung("verkauf", "2026-11-02", satz(a.bank, a.erloese[0], 1_000)),
+          buchung("vortrag", "2027-01-01", satz(a.forderungen, "9000", 11_900)),
+          steuerEroeffnet,
+          { ...bezahlt, date: "2027-02-02" },
+          buchung("erloes", "2027-02-02", erloes),
+          buchung("steuer", "2027-02-28", steuer),
+        ]);
+        expect(await mitGegenprobe(2027)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(10_000, 11_900) });
+      });
+
+      it("Gutschrift, je Konto einzeln vorgetragen: −119,00 €, der Abgleich meldet es", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          buchung("vortrag", "2026-01-01", satz("9000", a.forderungen, 11_900)),
+          buchung("vortrag-steuer", "2026-01-01", satz(nichtFaellig, "9000", 1_900)),
+          buchung("ausgezahlt", "2026-02-02", satz(a.forderungen, a.bank, 11_900), "vortrag"),
+          buchung("erloes", "2026-02-02", satz(a.erloese[1900], "9000", 10_000)),
+          buchung("steuer", "2026-02-28", satz(a.ust[1900], nichtFaellig, 1_900)),
+        ]);
+        expect(await mitGegenprobe(2026)).toEqual({ gewinn: -11_900, ustJeMonat: [[2, -1_900]], abweichungen: abweichung(-10_000, -11_900) });
+      });
+
       it("Erlös und Steuer in einer Buchung nachgebucht: 119,00 €, der Abgleich meldet es", async () => {
         await reset(kr, mode);
         await importieren(kr, [vortrag, bezahlt, buchung("nachbuchung", "2026-02-02", [...erloes, ...steuer])]);
@@ -590,7 +662,7 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
         expect(await mitGegenprobe(2026)).toMatchObject({ gewinn: 5_950, ustJeMonat: [[11, 950]] });
       });
 
-      it("Steuer gegen den Saldenvortrag aufgelöst: Die Umbuchung einer anderen Rechnung zählt nicht noch einmal", async () => {
+      it("Steuer gegen den Saldenvortrag aufgelöst: Die Umbuchung einer anderen Rechnung zählt noch einmal, der Abgleich meldet es", async () => {
         await reset(kr, mode);
         await importieren(kr, [
           vortrag,
@@ -605,13 +677,7 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
           rate("zahlung", "2026-11-02"),
           umbuchung("umbuchung", "2026-11-30"),
         ]);
-        expect(await jahr(2026)).toEqual({
-          gewinn: 17_850,
-          ustJeMonat: [
-            [2, 1_900],
-            [11, 950],
-          ],
-        });
+        expect(await mitGegenprobe(2026)).toMatchObject({ gewinn: 18_800, abweichungen: abweichung(17_850, 18_800) });
       });
     });
   });
