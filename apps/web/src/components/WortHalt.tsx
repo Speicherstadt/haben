@@ -28,6 +28,9 @@ async function leseSeite(text: (seite: number) => Promise<PageText>, seite: numb
   return zeilen.length > 0 ? { seite, blatt, zeilen } : null;
 }
 
+/** Mit Zusatztaste gehört die Taste dem Browser, etwa `Alt+←` für Zurück */
+const mitZusatztaste = (event: KeyboardEvent) => event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
+
 const AUF_DER_SEITE = ".wort-ebene, .fund-ebene";
 /** Ob der Fokus auf einem Wort oder der Nummer einer Fundstelle steht: Rollt die Ansicht dorthin, bleibt der Halt, wo er ist */
 const fokusAufSeite = () => Boolean(document.activeElement?.closest(AUF_DER_SEITE));
@@ -117,9 +120,10 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
    * Hat die Seite keine Wörter, bleibt der Fokus im Rollbereich
    */
   async function betreteMitTab(event: KeyboardEvent) {
+    if (mitZusatztaste(event)) return;
     // Ein Pfeil gleich nach Tab meint das Wort, nicht den nächsten Beleg
     if (wartet.current && istPfeil(event.key)) return event.preventDefault();
-    if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key !== "Tab") return;
     const start = event.target as Element;
     if (!text || start === knopf.current || !start.contains(knopf.current)) return;
     event.preventDefault();
@@ -187,7 +191,7 @@ export function WortHalt({
         onFocus={() => fundstellen?.waehlen(null)}
         onClick={() => onWort(wort, seite)}
         onKeyDown={(event) => {
-          if (!istPfeil(event.key) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+          if (!istPfeil(event.key) || mitZusatztaste(event)) return;
           // Auch am ersten und letzten Wort: Sonst wechselten Pfeil links und rechts dort den Beleg
           event.preventDefault();
           void gehe(event.key);
