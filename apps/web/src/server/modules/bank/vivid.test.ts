@@ -157,7 +157,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     const [protokoll] = await sql`select warnings from bank_imports where format = 'vivid'`;
     expect(protokoll!.warnings).toContain("1 vorgemerkte Umsätze folgen, sobald Vivid sie bucht.");
     // Die Vormerkung steht in ihrer eigenen Tabelle (#1394)
-    expect(await sql`select booking_date::text as tag, amount::int as betrag, counterparty_name as name from bank_pending_transactions`).toEqual([
+    expect(await sql`select booking_date::text as tag, amount::int as betrag, pending_counterparty_name as name from bank_pending_transactions`).toEqual([
       { tag: "2026-11-16", betrag: -800, name: "Kaffee Beispiel" },
     ]);
   });

@@ -11,8 +11,8 @@ export const abgelaufen = (validUntil: Date | null) => validUntil !== null && va
 
 /**
  * Schreibt den Stand des Abrufs je Konto in die Liste, wie sie jetzt gespeichert ist: Wählt die Person während des Abrufs
- * die Konten (#2168) oder übernimmt ein anderer Zugang eins, bleibt das erhalten. Läuft die
- * Zustimmung dabei ab, gehen auch ihre Vormerkungen (#1394).
+ * die Konten (#2168) oder übernimmt ein anderer Zugang eins, bleibt das erhalten. Läuft die Zustimmung dabei ab, gehen auch
+ * ihre Vormerkungen (#1394).
  */
 export async function abrufstandSchreiben(
   actor: string,

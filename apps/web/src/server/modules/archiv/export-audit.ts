@@ -16,9 +16,6 @@ function withoutSecrets(table: string, value: unknown): unknown {
   const entries = Object.entries(value as Record<string, unknown>).filter(([key]) => !SECRET_KEYS.has(key));
   // Die Steuerberatung lädt das Archiv herunter und sieht Notizen am Kontakt nicht (#2378); der Text steht im Audit-Log
   if (table === "contact_notes") return Object.fromEntries(entries.filter(([key]) => key !== "text"));
-  // Vorgemerktes (#1394) ist noch kein Geschäftsvorfall, manches bucht die Bank nie; Gegenseite und Zweck stehen nur im Audit-Log
-  if (table === "bank_pending_transactions")
-    return Object.fromEntries(entries.filter(([key]) => !["counterparty_name", "counterparty_iban", "purpose"].includes(key)));
   // Vom Zertifikat nur die unkritischen Metadaten
   if (table === "elster_certificates") {
     return Object.fromEntries(entries.filter(([key]) => ["id", "filename", "valid_until", "active", "uploaded_at"].includes(key)));

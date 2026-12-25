@@ -1,6 +1,6 @@
 {
-  "id": "085d58b9-4ce9-4b9c-bed9-a4bc31386c28",
-  "prevId": "fb5315da-1b5b-49fc-96e0-3a1ba1604d00",
+  "id": "9ca87e8b-30e1-4e65-a5db-6dbb33cdf716",
+  "prevId": "f9b9f036-1ef6-4f71-80f3-c2758bd7405c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4526,21 +4526,21 @@
           "primaryKey": false,
           "notNull": true
         },
-        "counterparty_name": {
-          "name": "counterparty_name",
+        "pending_counterparty_name": {
+          "name": "pending_counterparty_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "''"
         },
-        "counterparty_iban": {
-          "name": "counterparty_iban",
+        "pending_counterparty_iban": {
+          "name": "pending_counterparty_iban",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "purpose": {
-          "name": "purpose",
+        "pending_purpose": {
+          "name": "pending_purpose",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

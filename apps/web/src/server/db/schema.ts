@@ -4249,9 +4249,11 @@ export const bankPendingTransactions = pgTable(
     /** Tag, den die Bank nennt; null ohne Angabe */
     bookingDate: date("booking_date", { mode: "string" }),
     amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
-    counterpartyName: text("counterparty_name").notNull().default(""),
-    counterpartyIban: text("counterparty_iban"),
-    purpose: text("purpose").notNull().default(""),
+    // Eigene Spaltennamen: haben_audit_omitted_columns lässt diese drei im Änderungsprotokoll weg. Vieles bucht die Bank nie,
+    // und aus dem Protokoll lässt sich nichts löschen
+    counterpartyName: text("pending_counterparty_name").notNull().default(""),
+    counterpartyIban: text("pending_counterparty_iban"),
+    purpose: text("pending_purpose").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("bank_pending_transactions_account").on(t.bankAccountId)],

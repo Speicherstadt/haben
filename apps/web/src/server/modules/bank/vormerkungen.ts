@@ -73,6 +73,8 @@ export function speichernMitVormerkungen<T>(
  * Vormerkungen der Konten, die kein Abruf mehr abgleicht. Käme die Buchung dann per Datei, stünden sie sonst daneben.
  */
 export async function verwaisteVormerkungenLoeschen(tx: Tx): Promise<void> {
+  // Zuerst die Sperre wie in abgleichen, sonst könnten sich beide verklemmen
+  await tx.execute(sql`select haben_lock_audit_chain()`);
   const abgerufen = tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(inVerbindung(sql`c.status = 'aktiv'`));
   await tx.delete(v).where(notInArray(v.bankAccountId, abgerufen));
 }

@@ -3,9 +3,9 @@ CREATE TABLE "bank_pending_transactions" (
 	"bank_account_id" uuid NOT NULL,
 	"booking_date" date,
 	"amount" bigint NOT NULL,
-	"counterparty_name" text DEFAULT '' NOT NULL,
-	"counterparty_iban" text,
-	"purpose" text DEFAULT '' NOT NULL,
+	"pending_counterparty_name" text DEFAULT '' NOT NULL,
+	"pending_counterparty_iban" text,
+	"pending_purpose" text DEFAULT '' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

@@ -32,22 +32,22 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
   /** Was die Bank je Konto liefert; eine Funktion läuft während des Abrufs */
   const api = { umsaetze: {} as Record<string, EbTransaction[] | (() => Promise<EbTransaction[]>)> };
 
+  const ebClient = () =>
+    ({
+      transactions: async (uid: string) => {
+        const antwort = api.umsaetze[uid] ?? [];
+        return typeof antwort === "function" ? antwort() : antwort;
+      },
+      balances: async () => [{ balance_amount: { currency: "EUR", amount: "1500.00" }, balance_type: "CLBD", reference_date: HEUTE }],
+      deleteSession: async () => undefined,
+    }) as unknown as EnableBankingClient;
+
   beforeAll(async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${HEUTE}T10:00:00Z`), shouldAdvanceTime: true });
     sql = await setupTestDb();
     Object.assign(process.env, { ENABLE_BANKING_APP_ID: "app-1", ENABLE_BANKING_KEY: "unbenutzt" });
     bank = await import("./index.ts");
-    bank.setEnableBankingClientFactory(
-      () =>
-        ({
-          transactions: async (uid: string) => {
-            const antwort = api.umsaetze[uid] ?? [];
-            return typeof antwort === "function" ? antwort() : antwort;
-          },
-          balances: async () => [{ balance_amount: { currency: "EUR", amount: "1500.00" }, balance_type: "CLBD", reference_date: HEUTE }],
-          deleteSession: async () => undefined,
-        }) as unknown as EnableBankingClient,
-    );
+    bank.setEnableBankingClientFactory(ebClient);
   }, 60_000);
 
   afterAll(async () => {
@@ -181,6 +181,24 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     expect(await liste()).toHaveLength(500);
   });
 
+  it("hält Gegenseite, IBAN und Zweck beim Anlegen, Ändern und Löschen aus dem Änderungsprotokoll heraus", async () => {
+    api.umsaetze = { a: [{ ...umsatz("r1", "2026-10-19", "-49.99", "PDNG", "Hotel Beispiel"), creditor_account: { iban: IBAN_FREMD } }] };
+    await abrufen();
+    const [zeile] = await sql`select id, pending_counterparty_name, pending_counterparty_iban, pending_purpose from bank_pending_transactions`;
+    expect(zeile).toMatchObject({
+      pending_counterparty_name: "Hotel Beispiel",
+      pending_counterparty_iban: IBAN_FREMD,
+      pending_purpose: "Zahlung Hotel Beispiel",
+    });
+    await sql`update bank_pending_transactions set pending_counterparty_name = 'Hotel Muster', amount = -5000`;
+    api.umsaetze = {};
+    await abrufen();
+    const eintraege = await sql`select action, old_value as alt, new_value as neu from audit_log where row_id = ${zeile!.id} order by seq`;
+    expect(eintraege.map((e) => e.action)).toEqual(["INSERT", "UPDATE", "DELETE"]);
+    const felder = ["id", "amount", "created_at", "booking_date", "bank_account_id"].sort();
+    for (const wert of eintraege.flatMap((e) => [e.alt, e.neu]).filter(Boolean)) expect(Object.keys(wert).sort()).toEqual(felder);
+  });
+
   it("findet sie über Suche, Zeitraum und Richtung, aber nie unter „Zugeordnet“, „Vorschlag“ und den Filtern für gebuchte Umsätze", async () => {
     api.umsaetze = {
       a: [
@@ -274,13 +292,17 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
       expect(await gespeichert()).toEqual([]);
     });
 
-    it("nach dem Abwählen eines Kontos", async () => {
+    it("nach dem Abwählen eines Kontos, auch wenn der Abruf danach ausbleibt", async () => {
       const konten = [
         { uid: "a", iban: IBAN_A, identificationHash: "hash-a", name: "Geschäftskonto" },
         { uid: "b", iban: IBAN_B, identificationHash: null, name: "Rücklagen" },
       ];
       await sql`update bank_connections set released_accounts = ${JSON.stringify(konten)}::jsonb`;
-      await bank.chooseConnectionAccounts(ACTOR, verbindung, ["b"]);
+      bank.setEnableBankingClientFactory(() => {
+        throw new Error("Zugang fehlt");
+      });
+      await expect(bank.chooseConnectionAccounts(ACTOR, verbindung, ["b"])).rejects.toThrow("Zugang fehlt");
+      bank.setEnableBankingClientFactory(ebClient);
       expect(await gespeichert()).toEqual([kontoB]);
     });
 
