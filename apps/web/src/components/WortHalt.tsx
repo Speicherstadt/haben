@@ -36,7 +36,7 @@ const fokusAufSeite = () => Boolean(document.activeElement?.closest(AUF_DER_SEIT
 async function erstesWort(text: (seite: number) => Promise<PageText>, gezeigt: RefObject<number>): Promise<Halt | null> {
   const seite = gezeigt.current;
   const da = await leseSeite(text, seite);
-  if (seite !== gezeigt.current) return erstesWort(text, gezeigt);
+  if (seite !== gezeigt.current) return gezeigt.current > 0 ? erstesWort(text, gezeigt) : null;
   return da && { ...da, ort: { zeile: 0, wort: 0 } };
 }
 
@@ -58,6 +58,7 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
   const knopf = useRef<HTMLButtonElement>(null);
   const folgen = useRef(false);
   const gezeigt = useRef(0);
+  const wartet = useRef(false);
 
   // Der Halt steht auf der gezeigten Seite, bis der Fokus auf ihr steht: Dann führen ihn nur die Pfeile
   useEffect(() => {
@@ -69,6 +70,7 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
     });
     return () => {
       gezeigt.current = 0;
+      wartet.current = false;
       ab();
       setHalt(null);
     };
@@ -111,17 +113,23 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
 
   /**
    * Tab aus dem Rollbereich der Seiten (er enthält den Halt) führt gleich auf das Wort, auch wenn der Text der gezeigten
-   * Seite noch lädt. Sonst kämen zuerst die Nummern der Fundstellen auf den Seiten davor, und die Ansicht spränge dorthin
+   * Seite noch lädt. Sonst kämen zuerst die Nummern der Fundstellen auf den Seiten davor, und die Ansicht spränge dorthin.
+   * Hat die Seite keine Wörter, bleibt der Fokus im Rollbereich
    */
   async function betreteMitTab(event: KeyboardEvent) {
+    // Ein Pfeil gleich nach Tab meint das Wort, nicht den nächsten Beleg
+    if (wartet.current && istPfeil(event.key)) return event.preventDefault();
     if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
     const start = event.target as Element;
     if (!text || start === knopf.current || !start.contains(knopf.current)) return;
     event.preventDefault();
-    const neu = zurueck() ? await erstesWort(text, gezeigt) : null;
+    if (!zurueck()) return knopf.current?.focus();
+    wartet.current = true;
+    const neu = await erstesWort(text, gezeigt);
+    wartet.current = false;
     if (start !== document.activeElement) return;
     if (neu) setze(neu);
-    else knopf.current?.focus();
+    else setHalt(null);
   }
 
   return { halt, knopf, gehe, holeNach, betreteMitTab };

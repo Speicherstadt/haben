@@ -131,34 +131,69 @@ test("Wer mit dem Fokus auf einem Wort weiterrollt, macht nach dem Verlassen auf
   await expect(wortAuf(page, 3, "Anhang")).toBeFocused();
 });
 
-test("Ist eine spätere Seite gezeigt, führt Tab auf ihr Wort statt zu den Fundstellen davor (#2028), auch wenn ihr Text noch lädt", async ({ page }) => {
+/** Hält den Text einer Seite zurück, bis die Rückgabe aufgerufen wird: Nur diese Anfrage nennt eine Seite */
+async function halteText(page: Page, seite: number): Promise<() => void> {
   const freigabe = Promise.withResolvers<void>();
-  // Der Text der dritten Seite: Nur diese Anfrage nennt eine Seite
   await page.route(
-    (url) => url.pathname.startsWith("/_serverFn/") && /"seite".*"s":3\b/.test(decodeURIComponent(url.search)),
+    (url) => url.pathname.startsWith("/_serverFn/") && new RegExp(`"seite".*"s":${seite}\\b`).test(decodeURIComponent(url.search)),
     async (route) => {
       await freigabe.promise;
       await route.continue();
     },
   );
+  return freigabe.resolve;
+}
+
+async function zeigeSeite(page: Page, seite: number) {
+  const feld = page.getByRole("textbox", { name: "Seite", exact: true });
+  await feld.fill(String(seite));
+  await feld.press("Enter");
+}
+
+test("Lädt der Text der gezeigten Seite noch, holt er den Fokus nicht zurück, wenn man inzwischen woanders ist", async ({ page }) => {
+  const freigeben = await halteText(page, 3);
+  await gehe(page, adresse);
+  await expect(wortAuf(page, 1, "Kontor")).toBeAttached();
+  await zeigeSeite(page, 3);
+  await zweimalTab(page);
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByLabel("Wort übernehmen in")).toBeFocused();
+  freigeben();
+  await expect(wortAuf(page, 3, "Anhang")).toBeAttached();
+  await expect(page.getByLabel("Wort übernehmen in")).toBeFocused();
+});
+
+test("Hat die gezeigte Seite keinen Text, bleibt der Fokus in der Seitenansicht, statt auf eine frühere Seite zu springen", async ({ page }) => {
+  const freigeben = await halteText(page, 2);
+  await gehe(page, adresse);
+  await expect(wortAuf(page, 1, "Kontor")).toBeAttached();
+  await zeigeSeite(page, 2);
+  await zweimalTab(page);
+  freigeben();
+  await expect(page.locator(".wort-halt")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Seitenansicht" })).toBeFocused();
+});
+
+test("Ist eine spätere Seite gezeigt, führt Tab auf ihr Wort statt zu den Fundstellen davor (#2028), auch wenn ihr Text noch lädt", async ({ page }) => {
+  const freigeben = await halteText(page, 3);
   await gehe(page, adresse);
   const lieferant = page.getByLabel("Lieferant", { exact: true });
   await lieferant.fill("Kontor Nord GmbH");
   await lieferant.press("Escape");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  const nummer = page.locator(".fund-nr").first();
-  await nummer.focus();
+  await page.locator(".fund-nr").first().focus();
   await expect(page.locator(".fund-box.aktiv")).toHaveCount(1);
   // Ohne Fokus ist das Wort ausgeblendet und kein zu kleines Ziel neben der Nummer (WCAG 2.5.8)
   await expect(page.locator(".wort-halt")).toBeAttached();
   expect(await axeVerstoesse(page)).toEqual([]);
 
-  const seite = page.getByRole("textbox", { name: "Seite", exact: true });
-  await seite.fill("3");
-  await seite.press("Enter");
+  await zeigeSeite(page, 3);
   await zweimalTab(page);
+  // Ein Pfeil gleich danach wechselt nicht den Beleg
+  await page.keyboard.press("ArrowRight");
   await expect(page.locator(".fund-nr:focus, .wort-halt:focus")).toHaveCount(0);
-  freigabe.resolve();
+  freigeben();
   await expect(wortAuf(page, 3, "Anhang")).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe(adresse);
   await expect(page.locator(".fund-box.aktiv")).toHaveCount(0);
 });
