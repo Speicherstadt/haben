@@ -133,7 +133,10 @@ test("Lastschrift ohne Mandat: Die Vorschau nennt denselben Grund wie der Lauf",
 });
 
 test("Handy: Vorschau steht neben Speichern im Kopf und öffnet über die ganze Breite, ohne Überlauf", async ({ page }) => {
-  await neueVorlage(page, HANDY, "angeheftet");
+  // Ausgefüllt wird breit: Führt die Datenbank Artikel (status-anordnung.spec.ts legt nebenher einen an), öffnet am Handy
+  // schon `fill` in die Bezeichnung das Blatt mit den Vorschlägen, und es läge über dem Vorschau-Knopf
+  await neueVorlage(page, LAPTOP, "angeheftet");
+  await page.setViewportSize(HANDY);
   const [vorschau, anlegen] = await Promise.all([
     vorschauKnopf(page).boundingBox(),
     page.getByRole("button", { name: "Vorlage anlegen", exact: true }).boundingBox(),
