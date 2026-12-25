@@ -1,5 +1,5 @@
 {
-  "id": "7ef1184a-87ca-4d8e-9b65-2a2bcec02613",
+  "id": "fe0fe560-b2f0-4efd-813d-aa47d3296ccd",
   "prevId": "5b242b97-0581-4f6e-8f01-9500cbd8c7a8",
   "version": "7",
   "dialect": "postgresql",
@@ -3432,7 +3432,7 @@
         },
         "bank_accounts_provider": {
           "name": "bank_accounts_provider",
-          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
+          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" = 'privat' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and not \"bank_accounts\".\"card_clearing_account\")\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
         },
         "bank_accounts_card_last4": {
           "name": "bank_accounts_card_last4",
@@ -20688,12 +20688,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "attachments": {
           "name": "attachments",
           "type": "text[]",
@@ -20780,19 +20774,6 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mail_log_contact_id_contacts_id_fk": {
-          "name": "mail_log_contact_id_contacts_id_fk",
-          "tableFrom": "mail_log",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "contact_id"
           ],
           "columnsTo": [
             "id"

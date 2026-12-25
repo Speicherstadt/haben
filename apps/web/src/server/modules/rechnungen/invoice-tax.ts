@@ -235,6 +235,14 @@ export function invoiceTaxReader(q: Db | Tx = db) {
     return (await managedAdvance(invoice)) ? "soll" : companyMode(invoice);
   }
   /**
+   * Melden die Zahlungen die Umsatzsteuer (Ist, Anzahlung vor Leistung) oder die Rechnung und ihre Ausbuchungen (Soll)?
+   * postingMode sagt das nicht: Mit Anzahlungsplan nennt es auch bei Soll „ist“, obwohl die Ausbuchung dort Umsatzsteuer mindert.
+   */
+  async function paymentsReportVat(invoice: Reference): Promise<boolean> {
+    const first = await original(invoice);
+    return korrekturVorStart(first) || first.advanceType === "anzahlung" || (await companyMode(invoice)) === "ist";
+  }
+  /**
    * Derselbe Belegumfang wie im neuen Journalweg: Anforderungen, Papierstornos und Ersatz realisieren nicht erneut.
    * Echte Korrekturen der Schlussleistung bleiben eigene Entgeltänderungen; Altbelege behalten ihr Verfahren.
    * Entscheidung: https://github.com/Speicherstadt/haben/issues/750#issuecomment-6837873675
@@ -280,6 +288,7 @@ export function invoiceTaxReader(q: Db | Tx = db) {
     companyMode,
     postingMode,
     paymentPostingMode,
+    paymentsReportVat,
     managedAdvance,
     invoicePostingAllowed,
     date,
@@ -295,6 +304,7 @@ function lastDayOfNextMonth(date: string): string {
 export const invoiceTaxYear = (invoice: Reference, q: Db | Tx = db) => invoiceTaxReader(q).taxYear(invoice);
 export const invoicePostingMode = (invoice: Reference, q: Db | Tx = db) => invoiceTaxReader(q).postingMode(invoice);
 export const invoicePaymentPostingMode = (invoice: Reference, q: Db | Tx = db) => invoiceTaxReader(q).paymentPostingMode(invoice);
+export const paymentsReportVat = (invoice: Reference, q: Db | Tx = db) => invoiceTaxReader(q).paymentsReportVat(invoice);
 export const invoiceVatDate = (invoice: Invoice, q: Db | Tx = db) => invoiceTaxReader(q).date(invoice);
 export const managedAdvance = (invoice: Reference, q: Db | Tx = db) => invoiceTaxReader(q).managedAdvance(invoice);
 
