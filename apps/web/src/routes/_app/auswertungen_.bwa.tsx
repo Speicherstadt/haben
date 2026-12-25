@@ -19,6 +19,7 @@ import { BwaTabelle } from "../../components/BwaTabelle.tsx";
 import { BwaUnvollstaendig } from "../../components/BwaUnvollstaendig.tsx";
 import { BwaWarum } from "../../components/BwaWarum.tsx";
 import { Field } from "../../components/Field.tsx";
+import { FreierZeitraum } from "../../components/FreierZeitraum.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { zeitraeume } from "../../components/Ledger.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
@@ -31,8 +32,6 @@ import { getBwa, getBwaKonten, getBwaWarum, getBwaZeile } from "../../server/fun
 import type { BwaGruppe } from "../../server/modules/auswertungen/index.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { BwaVorgangLink } from "./-bwa-vorgang.tsx";
-import { DatumFeld } from "../../components/DatumFeld.tsx";
-import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 /*
  * BWA (#1380): Einnahmen-Ausgaben-BWA (Form 43) nach Zufluss und Abfluss für Einzelunternehmen, Kurzfristige
@@ -266,31 +265,6 @@ function Export({ wahl, leer }: { wahl: BwaWahl; leer: boolean }) {
         PDF
       </a>
     </>
-  );
-}
-
-function FreierZeitraum({ zeitraum, onChange }: { zeitraum: Zeitraum; onChange: (z: Zeitraum) => void }) {
-  return (
-    <form
-      noValidate
-      className="card form-row cols-3 align-end"
-      aria-label="Freier Zeitraum"
-      onSubmit={nachPruefung((e) => {
-        e.preventDefault();
-        const daten = new FormData(e.currentTarget);
-        const von = String(daten.get("von"));
-        const bis = String(daten.get("bis"));
-        if (von && bis && von <= bis) onChange({ von, bis });
-      })}
-    >
-      <Field label="Von">{(control) => <DatumFeld {...control} name="von" defaultValue={zeitraum.von} required />}</Field>
-      <Field label="Bis">{(control) => <DatumFeld {...control} name="bis" defaultValue={zeitraum.bis} required />}</Field>
-      <div>
-        <button type="submit" className="btn">
-          Anzeigen
-        </button>
-      </div>
-    </form>
   );
 }
 
