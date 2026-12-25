@@ -48,7 +48,9 @@ test("das kurze Jahr 20 gilt erst nach dem Verlassen, weil 2026 so anfängt (#39
   // Ein Wechsel ins andere Fenster verlässt das Feld nicht: Es behält den Fokus der Seite, und man tippt danach weiter
   await feld.dispatchEvent("focusout");
   await expect(feld).toHaveValue("1.7.20");
-  await feld.pressSequentially("26");
+  await feld.pressSequentially("2");
+  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
+  await feld.pressSequentially("6");
   await expect(ziel).toHaveAccessibleDescription("fällig 21.07.2026");
 
   await feld.fill("1.7.20");
