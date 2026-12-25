@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { ACTOR, dkbCsv, firma, kunde } from "./test-liquiditaet.ts";
+import { ACTOR, firma, kunde } from "./test-liquiditaet.ts";
 
 /*
  * Planposten (#2760) gegen Postgres: anlegen, ändern und löschen mit Eintrag im Änderungsprotokoll, in der Vorschau mit Quelle
@@ -12,7 +12,6 @@ const HEUTE = "2026-11-20";
 
 describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)", () => {
   let sql: postgres.Sql;
-  let bank: typeof import("../bank/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
   let liquiditaet: typeof import("./index.ts");
 
@@ -29,7 +28,6 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    bank = await import("../bank/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
     liquiditaet = await import("./index.ts");
   }, 30_000);
@@ -38,7 +36,11 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
     await leeren(sql)`truncate liquidity_plan_items`;
     await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich'), (2027, 1, 'monatlich') on conflict do nothing`;
-    await bank.importStatement(ACTOR, dkbCsv([["02.11.26", "Laden", "Start", "20.000,00"]]), null);
+    const [konto] = await sql<
+      { id: string }[]
+    >`insert into bank_accounts (name, purpose, iban) values ('Giro', 'geschaeft', 'DE02100100100006820101') returning id`;
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, closing_balance, added, skipped)
+      values (${konto!.id}, 'a.csv', ${"0".repeat(64)}, 'camt', '2026-11-01', '2026-11-19', 2000000, 1, 0)`;
   });
 
   afterAll(async () => {
