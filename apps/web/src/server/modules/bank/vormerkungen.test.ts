@@ -196,6 +196,21 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
       expect(await liste()).toEqual([]);
     });
 
+    it("nach dem Trennen von FinTS und Vivid, bis dahin schon", async () => {
+      // Der Zugang wechselt den Weg: Konto A holt FinTS ab, Konto B Vivid
+      const konto = (id: string, iban: string) => JSON.stringify([{ uid: iban, iban, name: "Konto", bankAccountId: id, syncedTo: HEUTE }]);
+      const [fints] = await sql`insert into fints_connections (bank_name, bank_code, url, login, ciphertext, accounts)
+        values ('Testbank', '50010517', 'https://bank.example', 'max', ${Buffer.from("x")}, ${konto(kontoA, IBAN_A)}::jsonb) returning id`;
+      const [vivid] =
+        await sql`insert into vivid_connections (ciphertext, accounts) values (${Buffer.from("x")}, ${konto(kontoB, IBAN_B)}::jsonb) returning id`;
+      await bank.removeConnection(ACTOR, verbindung);
+      expect(await liste()).toHaveLength(2);
+      await bank.removeFintsConnection(ACTOR, fints!.id);
+      expect((await bank.listVormerkungen([kontoA, kontoB], "offen", "")).map((v) => v.bankAccountId)).toEqual([kontoB]);
+      await bank.removeVividConnection(ACTOR, vivid!.id);
+      expect(await liste()).toEqual([]);
+    });
+
     it("nach dem Stilllegen und Ausschließen, das andere Konto behält seine", async () => {
       await bank.closeAccount(ACTOR, { id: kontoA, closedOn: HEUTE });
       expect(await liste()).toEqual([["2026-10-19", -800, "Telefon Beispiel GmbH"]]);
