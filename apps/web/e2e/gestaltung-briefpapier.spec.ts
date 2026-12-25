@@ -153,10 +153,10 @@ test("Ränder neben dem Briefpapier: prüfen, speichern, in der Vorschau ändern
   await expect(rechts).toHaveValue("5");
   await speichern.click();
   await expect(rechts).toBeFocused();
-  await expect(rechts).toHaveAccessibleDescription(/Zu klein: mindestens 10 mm/);
+  await expect(rechts).toHaveAccessibleDescription(/Zu klein: mindestens 10\smm/);
   await rechts.fill("55");
   await links.fill("70");
-  await expect(links, "zu breit steht schon beim Tippen da").toHaveAccessibleDescription(/höchstens 30 mm/);
+  await expect(links, "zu breit steht schon beim Tippen da").toHaveAccessibleDescription(/höchstens 30\smm/);
   await speichern.click();
   await expect(links).toBeFocused();
   await links.fill("");
