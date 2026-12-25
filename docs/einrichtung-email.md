@@ -31,13 +31,13 @@ Zum Ändern anderer Angaben das Passwortfeld leer lassen. Den Zugang einrichten 
 
 ## Signatur
 
-In der Karte **Signatur** hinterlegst du einmal, was unter jeder E-Mail mit Rechnung, Angebot oder Mahnung steht, etwa Name, Telefon und Website. Es ist reiner Text ohne Platzhalter, für deutsche und englische E-Mails derselbe. Was du dort einträgst, nimm aus den **E-Mail-Vorlagen** heraus, sonst steht es doppelt da.
+In der Karte **Signatur** hinterlegst du einmal, was unter jeder E-Mail mit Rechnung, Angebot oder Mahnung steht, etwa Name, Telefon und Website. Es ist reiner Text ohne Platzhalter, für deutsche und englische E-Mails derselbe. Was du dort einträgst, nimm aus den **E-Mail-Vorlagen** heraus, sonst steht es doppelt da. Auch der Standardtext endet mit dem Firmennamen; steht der in der Signatur, leg eine eigene Vorlage ohne ihn an.
 
 - **Logo in der Signatur zeigen** setzt das Logo aus der [Beleggestaltung](beleggestaltung.md) über den Text; ab Werk ist es aus. Es steckt in der E-Mail selbst, wird also nicht aus dem Internet geladen. Fehlt das Logo, geht die E-Mail ohne Bild hinaus.
 - Mit mehreren [Markenprofilen](beleggestaltung.md#markenprofile) wählst du unter **Markenprofil**, für welches der Text gilt; ein leerer Text übernimmt die Signatur für alle Marken. Der Schalter für das Logo gilt für alle Marken, gezeigt wird das Logo aus dem Profil des Belegs.
 - Die [Pflichtangaben](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug) von GmbH, UG und e.K. setzt Haben weiter selbst darunter.
 
-Das Versandformular zeigt vor dem Senden, was Haben anhängt, und die **Test-Mail** kommt mit der Signatur an.
+Das Versandformular zeigt vor dem Senden, was Haben anhängt, und die **Test-Mail** kommt mit der Signatur an, die aus der Zeile eines [Markenprofils](#absender-je-marke) mit dessen Signatur.
 
 ## Zugang der Instanz
 

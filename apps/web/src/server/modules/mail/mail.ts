@@ -130,7 +130,8 @@ async function senderFor(message: Message): Promise<Sender | null> {
     if (gewechselt || gestoppt) throw new MailError("Die E-Mail-Einstellungen haben sich geändert. Die Nachricht wurde nicht gesendet.");
   }
   if (settings) return mitAbsender(settings, message.absender);
-  if (!["test", "fristen", "pruefwert"].includes(message.kind) || message.cc || message.bcc || message.attachments?.length) return null;
+  if (!["test", "fristen", "pruefwert"].includes(message.kind) || message.cc || message.bcc || message.attachments?.length || message.bilder?.length)
+    return null;
   const { HABEN_SYSTEM_SMTP_URL: system, HABEN_SYSTEM_MAIL_FROM: fromAddress } = env();
   if (!system || !fromAddress || message.to !== (await systemRecipient())) return null;
   return { system, transport: "smtp", fromAddress, fromName: "Haben", replyTo: "" };

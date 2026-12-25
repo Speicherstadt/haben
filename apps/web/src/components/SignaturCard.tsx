@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { hatSignatur } from "../lib/marken-versand.ts";
 import { useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useJeMarke } from "../lib/use-je-marke.ts";
 import { type getMailSettings, saveMailSignatureFn } from "../server/functions/mail.ts";
 import { Field } from "./Field.tsx";
@@ -45,12 +46,14 @@ function SignaturForm({ stored, markenprofile, pflichtangaben }: Props & { store
   const [signatureLogo, setSignatureLogo] = useState(stored.signatureLogo);
   const marke = useJeMarke(markenprofile, (p) => p.mailSignature, hatSignatur);
   const { busy, notice, setNotice, run } = useAction();
+  useFokusNachSperre(busy);
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
       await save({ data: { signature, signatureLogo, marken: marke.geaendert.map(({ id, wert }) => ({ id, signature: wert })) } });
-      setNotice({ tone: "ok", text: `Signatur gespeichert.${stored.reminderTo ? " Wie sie ankommt, zeigt die Test-Mail oben." : ""}` });
+      const testMail = marke.waehlbar ? "Wie sie ankommt, zeigt die Test-Mail oben beim jeweiligen Profil." : "Wie sie ankommt, zeigt die Test-Mail oben.";
+      setNotice({ tone: "ok", text: `Signatur gespeichert. ${testMail}` });
       await router.invalidate();
     });
   }
@@ -58,7 +61,8 @@ function SignaturForm({ stored, markenprofile, pflichtangaben }: Props & { store
   return (
     <form className="stack" style={{ gap: 12 }} onSubmit={onSubmit} noValidate aria-label="Signatur">
       <p className="small muted" style={{ margin: 0 }}>
-        Steht unter jeder E-Mail mit Rechnung, Angebot oder Mahnung. Was du hier einträgst, nimm aus den E-Mail-Vorlagen heraus, sonst steht es doppelt da.
+        Steht unter jeder E-Mail mit Rechnung, Angebot oder Mahnung. Was du hier einträgst, nimm aus den E-Mail-Vorlagen heraus, sonst steht es doppelt da. Auch
+        der Standardtext endet mit dem Firmennamen.
         {pflichtangaben && " Die Pflichtangaben der Firma (Sitz, Register) setzt Haben weiter selbst darunter."}
       </p>
       {marke.waehlbar && (

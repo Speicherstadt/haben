@@ -414,7 +414,7 @@ Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtu
 4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen. Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht sie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist. Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
 5. **Jetzt senden** verschickt die Mail sofort.
 
-Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und bei GmbH und UG die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug); das Formular zeigt beides.
+Unter den Text setzt Haben deine [Signatur](einrichtung-email.md#signatur) und bei GmbH, UG und [e.K.](einrichtung.md#eingetragene-kaufleute-ek) die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug); das Formular zeigt beides.
 
 | Format | Anhang |
 | --- | --- |

@@ -1193,6 +1193,22 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
         profil: { mail_signature: "Studio von hier" },
       });
     });
+
+    it.each([{ signature: "x".repeat(2001) }, { signature: { html: "<b>" } }, { signatureLogo: "ja" }])(
+      "lehnt %j ab, die Signatur dieser Instanz bleibt",
+      async (falsch) => {
+        await testinstanz();
+        const zip = await exportierenUndNeu();
+        const { sha256: _, ...inhalt } = einstellungen(zip);
+        const datei = withChecksum({ ...inhalt, mail: { ...inhalt.mail, ...falsch } });
+        await mailEinrichten();
+        await mitSignaturen("von hier", "", false);
+        await expect(
+          instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(datei)) }), HEUTE),
+        ).rejects.toThrow();
+        expect((await signaturen()).allgemein).toEqual({ signature: "von hier", signature_logo: false });
+      },
+    );
   });
 
   it("liest eine Datei der Version 7: Firmendaten ohne Mindestbestand bekommen keinen (#1381)", async () => {

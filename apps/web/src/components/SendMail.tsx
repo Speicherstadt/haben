@@ -321,7 +321,8 @@ function SignaturVorschau({ text, teile: { eigene, logo, pflichtangaben } }: { t
       <p style={{ margin: 0 }}>
         Darunter hängt Haben {teile} an{text ? ":" : "."}
       </p>
-      {text && <p style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{text}</p>}
+      {/* Das Trennzeichen steht nur im Textteil der Mail */}
+      {text && <p style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{text.replace(/^-- \n/, "")}</p>}
     </div>
   );
 }
