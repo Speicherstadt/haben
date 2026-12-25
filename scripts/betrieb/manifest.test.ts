@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { envSchema } from "../../apps/web/src/server/env.ts";
 import { SECRET_DATEI_VARIABLEN } from "../../apps/web/src/server/secret-dateien.ts";
+import { workerEnvironment } from "../../packages/elster/src/process-client.ts";
 import { manifest } from "./manifest.ts";
 
 test("das Release enthält das aktuelle Betriebs-Manifest (bun scripts/betrieb/manifest.ts)", () => {
@@ -61,6 +62,14 @@ test("Zugangsdaten werden als geheim gekennzeichnet und haben keinen Vorgabewert
   expect(properties.BETTER_AUTH_URL).not.toHaveProperty("geheim");
 });
 
+test("der ERiC-Prozess erbt keine als geheim gekennzeichnete Variable, auch nicht den Pfad ihrer Datei", () => {
+  const geheim = Object.entries(manifest().env.properties).flatMap(([name, feld]) =>
+    typeof feld === "object" && feld.geheim === true ? [name, `${name}_FILE`] : [],
+  );
+  expect(geheim).toContain("DATABASE_URL");
+  expect(Object.keys(workerEnvironment(Object.fromEntries(geheim.map((name) => [name, "x"]))))).toEqual([]);
+});
+
 test("das Eingabeschema behält Pflichtfelder, Muster, Grenzen und Standards vor der Umwandlung", () => {
   const { required, properties } = manifest().env;
   expect(required?.toSorted()).toEqual(["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "DATABASE_URL", "HABEN_ENCRYPTION_KEY"]);
@@ -80,11 +89,8 @@ test("SSO, Firmenportal und KI-Auslesung haben bedingte Pflichtfelder", () => {
   expect(sso?.then.required).toEqual(["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_GROUP_INHABER", "OIDC_GROUP_STEUERBERATUNG"]);
   // Compose gibt beide Schlüssel auch leer weiter. Nur nichtleere Werte zählen (deploy/compose.yml).
   expect(portal?.if).toEqual({ required: ["HABEN_FIRMENPORTAL_URL"], properties: { HABEN_FIRMENPORTAL_URL: { pattern: "\\S" } } });
-  expect(portal?.then).toEqual({
-    required: ["OIDC_ONLY"],
-    properties: { OIDC_ONLY: { const: "true" } },
-    not: { required: ["HABEN_FIRMEN"], properties: { HABEN_FIRMEN: { pattern: "\\S" } } },
-  });
+  // HABEN_FIRMEN darf daneben stehen (#3918)
+  expect(portal?.then).toEqual({ required: ["OIDC_ONLY"], properties: { OIDC_ONLY: { const: "true" } } });
   expect(ki?.if).toEqual({
     anyOf: [
       { required: ["EXTRACTION_PROVIDER"], properties: { EXTRACTION_PROVIDER: { const: "openai-compatible" } } },

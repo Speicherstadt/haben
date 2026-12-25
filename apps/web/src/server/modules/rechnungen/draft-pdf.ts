@@ -1,3 +1,4 @@
+import { withDeliveryNoteText } from "./delivery-note-text.ts";
 import { buildQuoteDraftPdf, buildTimesheetDraftPdf, renderInvoiceDraftPdf, type Buyer, type DraftPdf } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
@@ -7,11 +8,13 @@ import { ansprechpartnerSnapshot, loadCompany, loadLetterhead, loadUnitCodes, wi
 import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { deductedRefs } from "./advance-deductions.ts";
 import { buyerFrom, documentFor, draftSeller } from "./invoice-document.ts";
+import { documentReference } from "./invoice-finalize-columns.ts";
 import { loadReplacement } from "./invoice-replacement.ts";
 import { getInvoice } from "./invoices.ts";
 import { timesheetEntries } from "./stundennachweis.ts";
 import { quoteDocumentFor } from "./quote-document.ts";
 import { getQuote } from "./quotes-read.ts";
+import { belegSaetze } from "./beleg-markenprofil.ts";
 import { angebotMitPlatzhaltern, rechnungMitPlatzhaltern } from "./beleg-platzhalter.ts";
 
 /*
@@ -38,7 +41,7 @@ async function draftBuyer({ invoice, contact }: InvoiceData): Promise<Buyer> {
 }
 
 /** Entwurf einer Rechnung, Abschlags-, Schluss- oder Korrekturrechnung; null, wenn es keinen Entwurf mit dieser Id gibt */
-export async function invoiceDraftPdf(id: string): Promise<DraftPdf | null> {
+export async function invoiceDraftPdf(id: string, optionen: { ibanGekuerzt?: boolean } = {}): Promise<DraftPdf | null> {
   const data = await getInvoice(id);
   if (data?.invoice.status !== "draft") return null;
   const { invoice, lines, corrects } = data;
@@ -49,18 +52,19 @@ export async function invoiceDraftPdf(id: string): Promise<DraftPdf | null> {
   const { number: _none, ...doc } = rechnungMitPlatzhaltern(
     documentFor(
       invoice,
-      lines,
+      // Auch für „vertrieb“ (#3546): Fußtext und Zeitraum des Entwurfs nennen dasselbe, und das Blatt soll wie festgeschrieben aussehen
+      await withDeliveryNoteText(db, lines, invoice.language),
       await invoiceDocumentTotals(id),
       (await invoiceTotalsById([id])).get(id)!,
       await draftSeller(db, company, invoice),
       buyer,
       "",
-      prior?.number ? { number: prior.number, issueDate: prior.issueDate } : null,
+      documentReference(prior),
       await deductedRefs(lines),
-      await directDebitFor(invoice, company, db),
+      await directDebitFor(invoice, company, db, optionen),
       await loadUnitCodes(),
     ),
-    company,
+    await belegSaetze(db, company, invoice),
   );
   return withCustomLayout("rechnung", await loadLetterhead(db, invoice.letterheadProfileId), (letterhead) => renderInvoiceDraftPdf({ ...doc, ...letterhead }));
 }
@@ -97,7 +101,7 @@ export async function quoteDraftPdf(id: string): Promise<DraftPdf | null> {
       buyerFrom(data.contact, await ansprechpartnerSnapshot(db, data.quote.contactPersonId)),
       "",
     ),
-    company,
+    await belegSaetze(db, company, data.quote),
   );
   return withCustomLayout("angebot", await loadLetterhead(db, data.quote.letterheadProfileId), (letterhead) => buildQuoteDraftPdf({ ...doc, ...letterhead }));
 }

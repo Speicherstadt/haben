@@ -3,6 +3,11 @@
 /* Konten als Kacheln in einer Zeile, gleich breit, bei vielen seitlich rollbar mit der schmalen Leiste; der Rand innen lässt Platz für den Fokusring */
 .konten-kacheln { display: flex; gap: 8px; overflow-x: auto; margin: -4px; padding: 4px; scroll-padding: 4px; }
 .konto-kachel { position: relative; flex: 1 0 184px; max-width: 280px; box-sizing: border-box; display: flex; flex-direction: column; padding: 12px; border: var(--card-border); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); text-decoration: none; transition: background var(--fade); }
+/* Als Knopf (Anlage EÜR je Betrieb auf der Jahreserklärung): Schrift und Ausrichtung wie beim Link */
+button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
+/* Die Betriebe sind alle zu sehen, nicht seitlich zu rollen: sie brechen um, am Handy stehen sie untereinander */
+.betriebe-liste { flex-wrap: wrap; overflow: visible; }
+@media (max-width: 520px) { .betriebe-liste { flex-direction: column; flex-wrap: nowrap; } .betriebe-liste > .konto-kachel { flex: none; max-width: none; min-width: 0; } .betriebe-liste .ellipsis { min-width: 0; } }
 .konto-kachel:hover { background: var(--hover); color: var(--ink); }
 .konto-kachel:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Gewählt: Fläche und Rand in Akzent */
@@ -70,6 +75,20 @@
 .tx-row > :is(.tx-name, .tx-zweck) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tx-row > .tx-name { font-weight: 500; }
 .tx-row > .tx-zweck { font-size: 13px; }
+
+/* Knopf „Bestätigen“ am Ende der Zeile (#1631): eine eigene Spalte, nur in Listen mit bestätigbaren Vorschlägen. Sie reicht
+   in den Innenabstand der Karte und nimmt den Texten so 28px. Stehen Gegenpartei und Zweck nebeneinander, gibt sie der Zweck
+   her: Beide sind dann gleich breit statt 4 zu 5 */
+.card.tx-karte:has(.tx-check) .tx-wrap { grid-template-columns: calc(var(--card-pad) + var(--check-spalte)) minmax(0, 1fr) 44px; }
+.card.tx-karte:has(.tx-check) .tx-wrap .tx-cols { padding-right: 4px; }
+.card.tx-karte:has(.tx-check) .tx-kopf > :last-child { grid-column: 2; }
+.card.tx-karte:has(.tx-check) .tx-kopf > .tx-confirm-bar { grid-column: 2 / -1; }
+.tx-bestaetigen { grid-column: 3; grid-row: 1; align-self: center; }
+/* Mit Rahmen, sonst liest sich der Haken wie „erledigt“; mit der Maus niedriger als die Zeile, damit die Knöpfe nicht aneinanderstoßen */
+@media (pointer: fine) { .tx-bestaetigen > .btn { width: 32px; min-height: 28px; } }
+@container (min-width: 901px) {
+  .card.tx-karte:has(.tx-check) .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr) 104px 156px; }
+}
 
 /* Liste und Panel; das Panel bleibt beim Rollen der Liste stehen und rollt in sich, wenn es höher ist als das Fenster */
 .bank-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
@@ -199,6 +218,8 @@
 .verbindung-name > div { min-width: 0; }
 .verbindung-link { color: var(--ink); font-weight: 600; text-decoration: none; text-align: left; overflow-wrap: anywhere; }
 .verbindung-link:hover { color: var(--ink); text-decoration: underline; }
+/* Gesperrt bleibt der Name lesbar, er bezeichnet die Zeile; der Grund steht unter dem Abruf */
+.verbindung-link:disabled { text-decoration: none; cursor: not-allowed; }
 .verbindung-kachel { flex: none; width: 32px; height: 32px; border-radius: calc(var(--small-radius) * 2); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; background: var(--line-soft); color: var(--ink-2); }
 .verbindung-kennung { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .verbindung-aktionen { display: flex; gap: 4px; justify-content: flex-end; align-items: center; margin: -8px 0; padding-left: 12px; }
@@ -230,7 +251,8 @@
   .verbindungen-tabelle .spalte-status:empty { display: none; }
   .verbindungen-tabelle .spalte-offen { display: none; }
   .verbindungen-tabelle .spalte-aktionen, .verbindung-aktionen { display: contents; }
-  .verbindung-symbole { grid-area: symbole; align-self: center; margin: -8px -8px -8px 0; }
+  .verbindung-symbole { grid-area: symbole; align-self: center; justify-self: end; margin: -8px -8px -8px 0; }
+  .verbindung-kennung { white-space: normal; }
   .verbindung-aktionen > .btn:not(.btn-icon) { grid-area: knopf; align-self: center; margin: 0; }
 }
 

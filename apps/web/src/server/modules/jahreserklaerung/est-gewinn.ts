@@ -1,4 +1,5 @@
 import type { Cents } from "@haben/core";
+import { afaPlanFehlerText } from "../../../lib/offene-afa.ts";
 import type { Company } from "../stammdaten/index.ts";
 import { yearIssues } from "./erklaerung-hinweise.ts";
 import type { EuerYear, Issue } from "./typen.ts";
@@ -15,18 +16,22 @@ export interface EstGewinn {
   gewinnermittlung: "euer" | "bilanz";
   /** Im Gesamtgewinn enthalten, nur im Wechseljahr; keine automatische Verteilung (R 4.6 EStR). */
   uebergang: Cents;
+  /** Mit eingeschalteten Betrieben der Gewinn je Betrieb; die Einkommensteuer trägt ihn je Betrieb ein (#484), das Kopieren des Gesamtgewinns entfällt */
+  betriebe: { name: string; einkunftsart: "gewerbe" | "selbstaendig" | null; gewinn: Cents }[] | null;
   issues: Issue[];
 }
 
 /** Was fehlt, damit der Gewinn stimmt und Haben weiß, in welche Anlage er gehört */
 export function estGewinnIssues(
   company: Company,
-  euer: Pick<EuerYear, "offeneIabReste" | "offeneIabPruefungen" | "pendingAssets" | "pendingVehicles">,
+  euer: Pick<EuerYear, "offeneIabReste" | "offeneIabPruefungen" | "pendingAssets" | "pendingVehicles" | "afaPlanFehler">,
   year: number,
   today: string,
+  /** Mit eingeschalteten Betrieben steht die Einkunftsart am Betrieb (betriebIssues) */
+  jeBetrieb = false,
 ): Issue[] {
   const issues: Issue[] = yearIssues(year, today);
-  if (!company.einkunftsart) {
+  if (!company.einkunftsart && !jeBetrieb) {
     issues.push({
       tone: "fehler",
       text: "Einkunftsart fehlt; ohne sie weiß Haben nicht, ob der Gewinn in Anlage G oder S gehört.",
@@ -48,6 +53,7 @@ export function estGewinnIssues(
   if (euer.offeneIabReste > 0)
     issues.push({ tone: "fehler", text: "Offene Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren.", link: "/anlagen" });
   if (euer.offeneIabPruefungen > 0) issues.push({ tone: "fehler", text: "Beim Investitionsabzugsbetrag fehlen Angaben zur Prüfung.", link: "/anlagen" });
+  if (euer.afaPlanFehler) issues.push({ tone: "fehler", text: afaPlanFehlerText(euer.afaPlanFehler), link: "/anlagen" });
   if (euer.pendingAssets + euer.pendingVehicles > 0) {
     issues.push({ tone: "fehler", text: "AfA bzw. Privatnutzung des Jahres ist noch nicht gebucht; der Gewinn wäre falsch.", link: "/anlagen" });
   }

@@ -240,16 +240,34 @@ export function umsatzZaehler(
 }
 
 /** Weitere Filter der Adresse neben dem Zeitraum (#2589): nur Zugänge oder Abgänge, nur Duplikatsverdacht */
-export type WeitereFilter = ListenZeitraum & { bewegung?: string | undefined; dublette?: boolean | undefined };
+export type WeitereFilter = ListenZeitraum & { bewegung?: string | undefined; dublette?: boolean | undefined; ohneauszug?: boolean | undefined };
 
 /** Weicht die Liste vom Start der Seite ab (Filter „Offen“, keine Suche, kein Zeitraum, keine Richtung, kein Duplikatsverdacht)? Dann bietet die leere Liste „Filter zurücksetzen“ */
 export function filterGesetzt(filter: string | undefined, suche: string | undefined, weitere: WeitereFilter = {}): boolean {
-  return (filter ?? "offen") !== "offen" || Boolean(suche) || zeitraumGesetzt(weitere) || weitere.bewegung !== undefined || weitere.dublette === true;
+  return (
+    (filter ?? "offen") !== "offen" ||
+    Boolean(suche) ||
+    zeitraumGesetzt(weitere) ||
+    weitere.bewegung !== undefined ||
+    weitere.dublette === true ||
+    weitere.ohneauszug === true
+  );
 }
 
 /** Zähler über der Umsatzliste (#1253); die Zahl ist die am Filter „Offen“ */
 export function offenText(anzahl: number): string {
   return `${anzahl} ${anzahl === 1 ? "Umsatz" : "Umsätze"} noch offen`;
+}
+
+/**
+ * Ziel von J (`schritt` 1) und K (−1), vom gewählten Umsatz an Stelle `index` aus. Steht der Fokus auf einer anderen Zeile, zählt
+ * sie, und J wählt sie selbst: Nach dem Bestätigen in der Liste (#1631) steht er schon auf dem nächsten Vorschlag, der gebuchte
+ * Umsatz fehlt im Filter „Offen“ (−1) oder liegt weiter weg.
+ */
+export function sprungZiel(transactions: readonly { id: string }[], index: number, schritt: 1 | -1, fokusId: string): string | undefined {
+  const fokus = transactions.findIndex((t) => `tx-${t.id}` === fokusId);
+  if (fokus >= 0 && fokus !== index) return transactions[schritt > 0 ? fokus : fokus - 1]?.id;
+  return transactions[index + schritt]?.id;
 }
 
 /** Nächster offener Umsatz nach dem gewählten, am Ende der Liste wieder von vorn; als privat gekennzeichnete zählen wie im Filter „Offen“ nicht */
@@ -270,7 +288,16 @@ export function nextOpenAfter(
 export function naechstenOffenenZiel(naechsteId: string | undefined, filter: string | undefined, suche: string | undefined, weitere: WeitereFilter = {}) {
   if (naechsteId) return { umsatz: naechsteId };
   if (!filterGesetzt(filter, suche, weitere)) return null;
-  return { filter: "offen" as const, suche: undefined, von: undefined, bis: undefined, bewegung: undefined, dublette: undefined, umsatz: undefined };
+  return {
+    filter: "offen" as const,
+    suche: undefined,
+    von: undefined,
+    bis: undefined,
+    bewegung: undefined,
+    dublette: undefined,
+    ohneauszug: undefined,
+    umsatz: undefined,
+  };
 }
 
 /** Zähler solange etwas offen ist; „Alles zugeordnet.“ mit nächsten Schritten nur, wenn es Umsätze gibt (sonst gibt es nichts zuzuordnen) */

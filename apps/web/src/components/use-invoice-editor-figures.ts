@@ -2,8 +2,10 @@ import { fixedRate, type OutgoingTaxDetails, type TaxTreatment, zahlungsVorgabe 
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
+import { kostenNachWechsel, kostenstellenDesProfils } from "../lib/marken-kostenstellen.ts";
+import { texteImProfil } from "../lib/standard-texte.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import { einzigerAnsprechpartner, steuerBeiKundenwechsel } from "../lib/invoice.ts";
+import { steuerBeiKundenwechsel, vorgewaehlterAnsprechpartner } from "../lib/invoice.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
 import type { SavedContact } from "./ContactForm.tsx";
 import { steuerVorgabeHinweis } from "./ContactSteuerVorgabe.tsx";
@@ -91,10 +93,57 @@ function zahlungszielChoices(state: InvoiceEditorState, { term, termValid }: { t
   return { choosePaymentTerm, zahlungNachKunde };
 }
 
+/**
+ * Kostenstellen der Marke (#245) nach einem Wechsel von Profil oder Rechnungsart: Vorgabe und Positionen gehen mit, solange
+ * sie die bisherige haben. Eine Ersatzrechnung behält die ihres Originals.
+ */
+function kostenstellenWechseln(state: InvoiceEditorState, neu: Partial<Pick<InvoiceEditorState, "letterheadProfileId" | "variant" | "advanceType">>) {
+  const { kind, kostenvorgabe, markenprofile, replaces, setKostenvorgabe, setLines } = state;
+  if (kind !== "rechnung" || replaces) return;
+  const vorgabe = (stand: Pick<InvoiceEditorState, "letterheadProfileId" | "variant" | "advanceType">) =>
+    kostenstellenDesProfils(markenprofile, stand.letterheadProfileId, stand);
+  const wechsel = (lines: InvoiceEditorState["lines"]) => kostenNachWechsel({ ...kostenvorgabe, lines }, vorgabe(state), vorgabe({ ...state, ...neu }));
+  const { defaultKost1Id, defaultKost2Id } = wechsel([]);
+  setKostenvorgabe({ defaultKost1Id, defaultKost2Id });
+  setLines((prev) => wechsel(prev).lines);
+}
+
+/** Markenprofil (#245), selbst gewählt oder mit dem Kunden; Einleitung und Hinweis wechseln mit, solange sie der Standard des bisherigen sind */
+function markenprofilWahl(state: InvoiceEditorState) {
+  const { intro, kind, letterheadProfileId, markenprofile, note, setIntro, setLetterheadProfileId, setNote, textBlocks, touch } = state;
+  return function chooseMarkenprofil(value: string) {
+    touch(setLetterheadProfileId)(value);
+    if (value === letterheadProfileId || (kind !== "rechnung" && kind !== "angebot")) return;
+    const texte = texteImProfil({ intro, note }, { markenprofile, textBlocks }, kind, letterheadProfileId, value);
+    setIntro(texte.intro);
+    setNote(texte.note);
+    kostenstellenWechseln(state, { letterheadProfileId: value });
+  };
+}
+
+/** Rechnungsart: Die Kostenstellen der Marke wechseln mit, eine Schlussrechnung bekommt die offenen Abschläge vorgeschlagen */
+function rechnungsartWahl(state: InvoiceEditorState, suggestedDeducts: (forQuote: string) => string[]) {
+  const { deducts, quoteId, setAdvanceType, setDeducts, setVariant, touch } = state;
+
+  function chooseVariant(value: "abschlag" | "schluss" | null) {
+    touch(setVariant)(value);
+    kostenstellenWechseln(state, { variant: value });
+    if (value === "schluss" && deducts.length === 0) setDeducts(suggestedDeducts(quoteId));
+  }
+
+  function chooseAdvanceType(value: "anzahlung" | "teilleistung") {
+    touch(setAdvanceType)(value);
+    kostenstellenWechseln(state, { advanceType: value });
+  }
+
+  return { chooseVariant, chooseAdvanceType };
+}
+
 /** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
 function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, zahlungsziel: { term: number; termValid: boolean }) {
   const { abschlaege, bankverbindungen, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
-  const { markenprofile, setLetterheadProfileId } = state;
+  const { markenprofile } = state;
+  const chooseMarkenprofil = markenprofilWahl(state);
   const { kleinunternehmer, lines, steuerFest, taxTreatment } = state;
   const {
     setBankverbindungId,
@@ -111,7 +160,6 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setSteuerFest,
     setTaxDetails,
     setTaxTreatment,
-    setVariant,
   } = state;
   const { choosePaymentTerm, zahlungNachKunde } = zahlungszielChoices(state, zahlungsziel);
   /** Schlussrechnung zu einem Angebot: dessen Abschläge vorschlagen, sonst alle offenen des Kunden */
@@ -151,8 +199,8 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
   /** saved: gerade im Dialog angelegt, steht also noch nicht in contacts */
   function chooseContact(value: string, saved?: SavedContact) {
     touch(setContactId)(value);
-    // Ein Ansprechpartner gehört zu genau einem Kunden; hat der neue genau einen aktiven, ist er gleich gewählt (#1335)
-    if (value !== contactId) setContactPersonId(einzigerAnsprechpartner(contactPersons, value));
+    // Ein Ansprechpartner gehört zu genau einem Kunden; der Standard des neuen oder sein einziger aktiver ist gleich gewählt (#1335, #3880)
+    if (value !== contactId) setContactPersonId(vorgewaehlterAnsprechpartner(contactPersons, value));
     const chosen = saved ?? contacts.find((c) => c.id === value);
     // Bevorzugtes Zahlungskonto des Kunden, sonst der Standard (#1887), wie kontaktBankverbindung im Server
     if (value !== contactId) {
@@ -160,7 +208,7 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
       setBankverbindungId(bankverbindungen.some((b) => b.id === vorgabe) ? vorgabe! : "");
       // Ebenso sein Markenprofil (#245), wie kontaktMarkenprofil im Server
       const profil = contacts.find((c) => c.id === value)?.letterheadProfileId;
-      setLetterheadProfileId(markenprofile.some((p) => p.id === profil) ? profil! : "");
+      chooseMarkenprofil(markenprofile.some((p) => p.id === profil) ? profil! : "");
     }
     // Lieferanschrift (#913)
     if (value !== contactId) setDelivery(deliveryNachKundenwechsel(delivery, contacts.find((c) => c.id === value)?.lieferanschriften));
@@ -178,11 +226,6 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     setDeducts(suggestedDeducts(keptQuote, value));
   }
 
-  function chooseVariant(value: "abschlag" | "schluss" | null) {
-    touch(setVariant)(value);
-    if (value === "schluss" && deducts.length === 0) setDeducts(suggestedDeducts(quoteId));
-  }
-
   function chooseQuote(value: string) {
     touch(setQuoteId)(value);
     if (schluss) setDeducts(suggestedDeducts(value));
@@ -192,5 +235,15 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     touch(setDeducts)(on ? [...deducts, abschlagId] : deducts.filter((d) => d !== abschlagId));
   }
 
-  return { chooseContact, chooseExemptionReason, choosePaymentTerm, chooseQuote, chooseTaxDetails, chooseTreatment, chooseVariant, toggleDeduct };
+  return {
+    ...rechnungsartWahl(state, suggestedDeducts),
+    chooseContact,
+    chooseExemptionReason,
+    chooseMarkenprofil,
+    choosePaymentTerm,
+    chooseQuote,
+    chooseTaxDetails,
+    chooseTreatment,
+    toggleDeduct,
+  };
 }

@@ -49,9 +49,6 @@
 .report-table td input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"], .report-table td select[aria-invalid="true"] { border-color: var(--danger-ink); }
 .report-table td input:focus-visible, .report-table td select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .report-table tfoot th, .report-table tfoot td { border-top: 2px solid var(--ink); font-weight: 600; }
-@media (max-width: 720px) {
-  .kostenstellen-summen th, .kostenstellen-summen td { padding-inline: 4px; }
-}
 
 .euer-table .euer-section th { padding-top: 20px; font-weight: 600; font-size: 14px; color: var(--ink); border-top: 0; }
 .euer-table .euer-label { padding-left: 16px; }
@@ -106,6 +103,12 @@
 .chart .line-series { fill: none; stroke: var(--series-in); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .crosshair { stroke: var(--line-strong); stroke-width: 1; }
 .chart .marker { fill: var(--series-in); stroke: var(--surface); stroke-width: 2; }
+/* Vergleichskurve (#2539): breiter und unter der ersten, damit gleiche Strecken beide zeigen */
+.chart .line-vergleich { fill: none; stroke: var(--series-out); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .marker-vergleich { fill: var(--series-out); }
+.tt-key.tt-vergleich { height: 5px; background: var(--series-out); }
+.tt-text { max-width: 260px; white-space: normal; }
+.saldo-legende { flex-wrap: wrap; margin-bottom: 8px; }
 /* Mindestbestand der Liquiditätsvorschau (#1381): gestrichelt in der Farbe der Warnung, die Beschriftung über oder unter der Linie (BalanceChart) */
 .chart .grenze { stroke: var(--warn-dot); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .chart .grenze-label { fill: var(--warn-ink); }
@@ -274,6 +277,25 @@
 .jump-target { scroll-margin-top: 56px; }
 /* BWA (#1380): je Zeile der EÜR eine Tabelle, ihr Titel linksbündig über der Tabelle */
 .bwa-details caption { caption-side: top; text-align: left; font-weight: 600; padding: 16px 0 4px; }
+/* Datum und Betrag stehen auf der ersten Zeile eines umbrochenen Links; ein inline-block (styles.css) richtete sie an der letzten aus */
+@media (max-width: 720px) {
+  .bwa-details td a { display: inline-flex; }
+}
+/* Kunden (#3181): elf Spalten; die Köpfe brechen um, damit der Status ab 1280 px ohne Scrollen zu sehen ist. Alles steht
+   oben, auch neben Namen und Status über mehrere Zeilen */
+.kunden-tabelle, .kunden-tabelle .num { font-size: 13px; }
+.kunden-tabelle :is(th, td) { padding-inline: 4px; vertical-align: top; }
+.kunden-tabelle thead th { vertical-align: bottom; }
+.kunden-tabelle thead .num { white-space: normal; }
+/* 12 px mehr Abstand vor dem Status (DESIGN.md › Status), sein Datum bleibt in einer Zeile */
+.kunden-tabelle :is(th, td):last-child { padding-left: 16px; }
+.kunden-tabelle .status-detail { white-space: nowrap; }
+.kunden-tabelle td:has(> [aria-expanded="true"]) { background: var(--accent-tint); outline: 1px solid var(--accent); outline-offset: -1px; }
+/* Links in Tabellen sind am Handy 24 px hoch (styles.css); Zahlen ohne Link stehen so auf derselben Zeile */
+@media (max-width: 720px) {
+  .kunden-tabelle :is(th, td) { line-height: 24px; }
+  .kunden-tabelle td.num a { min-width: 24px; }
+}
 /* Konten und Anlagen der Form 01 (BwaForm01.tsx) gleich breit: mindestens die Karte, sonst so breit wie die breitere Tabelle */
 .bwa-konten-tabellen { display: inline-block; min-width: 100%; vertical-align: top; }
 .bwa-konten-tabellen > table + table { margin-top: 12px; }
@@ -285,20 +307,6 @@
 /* Am Handy steht der Vergleich in eigener Zeile, CSV und PDF füllen die Zeile darunter; neben den Knöpfen würde
    „Vorjahreszeitraum“ abgeschnitten (#1635) */
 @media (max-width: 720px) { .page-head .actions > .field.bwa-vergleich { flex: 1 1 100%; } }
-
-/* Liquiditätsvorschau (#1381): Zeitraum mit dem Tiefpunkt auf weicher Warnfläche, negative Stände in der Farbe für Gefahr */
-.liq-wahl { align-items: end; flex-wrap: wrap; }
-/* Am Handy scrollt die Kopfzeile sonst seitlich und schneidet den Schalter ab: Horizont und Schalter brechen um */
-.page-head .actions.liq-wahl { flex-wrap: wrap; overflow: visible; }
-.liq-table .liq-tief > th, .liq-table .liq-tief > td { background: var(--warn-soft); }
-.liq-umschalter { display: inline-flex; align-items: center; gap: 4px; }
-.liq-umschalter .small { margin-left: 4px; }
-.liq-ohne { padding-left: 20px; }
-.liq-aufgeklappt > td { padding: 0 0 12px 20px; }
-.liq-posten { font-size: 13px; }
-.liq-hinweise { margin: 0; padding-left: 20px; }
-.form-row.liq-mindestbestand,
-.form-row.liq-lohn { grid-template-columns: minmax(0, 240px); }
 
 /* Gesamtumsatz nach § 19: lange Dateinamen als Quelle (DATEV-Stapel ohne Leerzeichen) brechen um, statt die Spalte so
    breit zu machen, dass die Begründung der Einordnung in einer schmalen Spalte viele Zeilen hoch wird */

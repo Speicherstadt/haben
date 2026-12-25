@@ -130,7 +130,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach aufgehobener Ausbuchung oder Verrec
       for (const { konto, betrag } of konten) jeKonto.set(konto, (jeKonto.get(konto) ?? 0) + betrag);
     };
     await euerAusJournal(2026, db, false, zaehle, true);
-    expect([...jeKonto.keys()]).toEqual(expect.arrayContaining(["1766", "1776"]));
+    expect([...jeKonto.keys()].sort()).toEqual(["1776", "8400"]);
     // Vor der Ausbuchung steht jede Steuerzeile für sich, dabei bleibt durch Rundung höchstens ein Cent
     for (const betrag of jeKonto.values()) expect(Math.abs(betrag)).toBeLessThanOrEqual(1);
   });

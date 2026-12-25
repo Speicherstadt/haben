@@ -25,6 +25,16 @@ In einer GmbH oder UG heißen Einlage und Entnahme „Vom Gesellschafter“ und 
 
 Bei Abhebung und Einzahlung ordnest du den Umsatz auf dem Bankkonto im [Bankabgleich](bank.md) als **Geldtransit** zu; dann ist das Geldtransitkonto wieder ausgeglichen.
 
+## Belege zu Einlage, Entnahme und Geldtransit
+
+Auch diese vier Arten brauchen einen Beleg. Gibt es keinen fremden wie den Zettel des Geldautomaten, erstellst du einen Eigenbeleg ([GoBD](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 61):
+
+- **Beleg** wählst du gleich beim Eintragen oder später über **⋯** und **Beleg anhängen** an der Zeile: PDF, JPG oder PNG bis 20 MB, auch mehrere. Die gebuchte Zeile ändert sich dabei nicht. Ein angehängter Beleg lässt sich nicht ersetzen oder löschen; war es der falsche, hängst du den richtigen dazu.
+- **Eigenbeleg herunterladen (PDF)** unter **⋯** erstellt ein Blatt mit Nummer im Kassenbuch, Datum, Betrag, Art, Anlass und Platz für Ort, Name und Unterschrift. Haben speichert es nicht: Unterschreibe es und hänge es als Scan oder Foto an die Zeile. Ob du das Papier danach aufhebst, regelst du in der [Verfahrensdokumentation](verfahrensdokumentation.md#angaben-zum-betrieb).
+- **Anlass** fragt Haben bei Einlage und Entnahme, etwa „Wechselgeld“. Er ist freiwillig, lässt sich nach dem Buchen aber nicht nachtragen; ohne ihn bleibt auf dem Eigenbeleg Platz zum Ausfüllen. Bei Abhebung und Einzahlung steht dort, was du unter **Text** einträgst.
+
+An einer stornierten Zeile und ihrer Gegenzeile geht beides nicht; schon angehängte Dateien bleiben sichtbar.
+
 ## Rechnung bar bezahlt
 
 Bezahlt ein Kunde eine Rechnung bar, wählst du unter **Eintragen** die Art **Rechnung bar bezahlt**, dann die Rechnung, das Datum und den Betrag. Zur Auswahl stehen festgeschriebene Rechnungen in Euro mit offenem Betrag; der Betrag ist mit dem offenen vorbelegt. Auf der Seite einer offenen Rechnung führt **Barzahlung in der Kasse erfassen** unter **Zahlungen** direkt hierher, mit der Rechnung schon gewählt, solange die Kasse [eingeblendet](einrichtung.md#bereiche-ausblenden) ist.
@@ -34,7 +44,7 @@ Bezahlt ein Kunde eine Rechnung bar, wählst du unter **Eintragen** die Art **Re
 - **Vor dem Rechnungsdatum:** Hat der Kunde schon bar bezahlt, bevor du die Rechnung schreibst, trägst du die Bareinnahme mit ihrem tatsächlichen Datum ein, sobald die Rechnung festgeschrieben ist; es gelten dieselben Regeln wie oben (EÜR: § 11 Abs. 1 EStG). Ist die Voranmeldung dieses Monats schon gesendet, weist die Seite des Monats bei Ist-Versteuerung darauf hin (siehe [Umsatzsteuer](umsatzsteuer.md)).
 - **Aufteilen, etwa mit Trinkgeld:** Gibt der Kunde mehr als offen, etwa 50,00 € für 45,00 €, trägst du den ganzen Betrag ein. Der Rest wird eine **weitere Einnahme** mit eigener Zeile, gebucht wie eine [Bareinnahme ohne Rechnung](#bareinnahme-ohne-rechnung); unter **Umsatzsteuer** wählst du ihre Behandlung, dazu eine Notiz wie „Trinkgeld“ und wie dort KOST1 und KOST2. Trinkgeld an den Unternehmer selbst gehört zum Entgelt und wird wie die Leistung besteuert (§ 10 Abs. 1 Satz 2 UStG). Nicht zusammen mit Skonto.
 - **Skonto:** Ist der Rest Skonto, buchst du ihn mit **Rest als Skonto ausbuchen** aus, am Datum der Bareinnahme und gebucht wie [Ausbuchen](rechnungen-korrigieren.md#ausbuchen). Zahlt der Kunde in der Frist genau den Betrag mit Skonto, ist das Häkchen schon gesetzt; die Fristen der Rechnung stehen mit **Betrag mit Skonto übernehmen** unter dem Betrag. Hat sich der Rest inzwischen geändert, etwa weil jemand eine andere Zahlung aufgehoben hat, bucht Haben nichts und nennt den neuen.
-- **Skonto bei offener Korrektur:** Steht eine Korrektur der Rechnung offen, fehlt das Häkchen. Trage dann nur die Bareinnahme ein, [verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) an der Rechnung die Korrektur und buche dort den Rest als **Skonto gewährt** aus.
+- **Skonto bei offener Korrektur:** Steht eine Korrektur der Rechnung offen, fehlt das Häkchen. [Verrechne](rechnungen-korrigieren.md#verrechnen-ohne-zahlung) dann zuerst an der Rechnung die Korrektur und trage danach die Bareinnahme ein; das Häkchen ist dann wieder da, du setzt es selbst. Andersherum kann bei mehreren Steuersätzen die Umsatzsteuer falsch sein.
 - **Auf der Rechnung** steht die Zahlung unter **Zahlungen** als „bar“ mit der Nummer im Kassenbuch; die Rechnung ist bezahlt, sobald nichts mehr offen ist.
 - **Storno:** **Stornieren** in der Liste schreibt eine Gegenzeile mit neuer Nummer und heutigem Datum und bucht gegen (Forderungen an Kasse, bei Ist die Umsatzsteuer zurück auf „nicht fällig“). Die Rechnung ist danach wieder offen, ein mit der Bareinnahme ausgebuchtes Skonto wird mit aufgehoben. Auch hier darf der Kassenbestand nicht negativ werden.
 
@@ -80,18 +90,23 @@ Zähle die Kasse regelmäßig und vergleiche mit **Bestand heute**. Weicht etwas
 2. Suche die Ursache und trage eine fehlende Bewegung mit ihrem tatsächlichen Datum nach.
 3. Bleibt eine Differenz, halte sie schriftlich fest und kläre mit der Steuerberatung, wie sie gebucht wird. Buche sie nicht als Einlage oder Entnahme, das verdeckt den Fehlbetrag oder Überschuss.
 
-Wie oft du zählst und wer die Kasse führt, gehört in die [Verfahrensdokumentation](verfahrensdokumentation.md#angaben-zum-betrieb).
+Wer die Kasse führt, wie oft du zählst und was bei einer Differenz geschieht, gehört in die [Verfahrensdokumentation](verfahrensdokumentation.md#angaben-zum-betrieb), Feld „Kasse“.
 
 ## Auswertungen
 
 - In der [Anlage EÜR](jahreserklaerung.md) zählt ein bar bezahlter Beleg am Belegdatum, eine bar bezahlte Rechnung und eine Bareinnahme ohne Rechnung am Tag der Bareinnahme. Einlagen, Entnahmen und Geldtransit sind keine Einnahmen oder Ausgaben.
 - **Zeitraum:** Oben auf der Seite wählst du das ganze Jahr, ein Quartal oder einen Monat. Liste, Summen und Downloads gelten für diesen Zeitraum. Der Endbestand eines Monats ist der Anfangsbestand des nächsten. Nur eine Eröffnung zum 1. Januar kann den Bestand zum Jahreswechsel ändern.
 - **PDF** ist der Bericht zum Ablegen oder für die Steuerberatung: Anfangsbestand, Summe der Einnahmen und Ausgaben, Endbestand, alle Zeilen und die Summen je Art. Vor dem Ende des Zeitraums trägt er den Vermerk „Vorläufig“.
-- **CSV** enthält dieselben Zeilen für eine Tabelle.
+- **CSV** enthält dieselben Zeilen für eine Tabelle. Beide Dateien heißen nach Zeitraum und Betrieb, etwa `Kassenbuch-2026-Q1-Muster-GmbH.pdf`.
 - **Erfasst am** (in der CSV „Erfasst“) nennt den Tag, an dem die Zeile eingetragen und festgeschrieben wurde, bei übernommenen Kassenbewegungen den Tag der Übernahme. PDF und CSV zeigen ihn immer, die Liste nur, wenn er vom Datum abweicht. Kasseneinnahmen und Kassenausgaben sind täglich festzuhalten (§ 146 Abs. 1 Satz 2 AO), ein späterer Eintrag bleibt so erkennbar ([GoBD](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 85).
 - **Umsatzsteuer** steht in beiden Dateien so, wie sie im Betrag der Zeile enthalten ist, im PDF je Steuersatz. Bei einem Beleg sagt sie nicht, ob du sie als Vorsteuer abziehen kannst. Steuer nach § 13b UStG oder aus einem Erwerb ist nicht enthalten, weil du sie nicht an den Lieferanten zahlst.
 - **Gegenkonto** steht in beiden Dateien so, wie es im Journal gebucht ist. Steuerkonten fehlen dort, ihr Betrag steht unter Umsatzsteuer. Bei übernommenen Kassenbewegungen und beim Bescheid über Einfuhrumsatzsteuer ist es umgekehrt: Das Steuerkonto steht beim Gegenkonto, und Umsatzsteuer bleibt leer. Bareinnahmen auf Rechnungen nennen das Sammelkonto der Forderungen, auch wenn der DATEV-Export [Personenkonten](exporte.md#personenkonten) einsetzt. Das Konto der Kasse steht im Kopf des PDF.
-- Im [Jahresarchiv](exporte.md#jahresexport) liegen `kasse/kassenbuch.csv` und `kasse/kassenbuch.pdf`.
+- **Beleg in Haben** in der CSV:
+    - „ja“: Beleg oder Rechnung in Haben oder eine angehängte Datei.
+    - „nein“: An der Einlage, Entnahme, Abhebung oder Einzahlung hängt keine Datei; ein Beleg auf Papier kann trotzdem vorliegen.
+    - leer: Bareinnahme ohne Rechnung und übernommene Kassenbewegung, dazu ohne Datei jede stornierte Einlage, Entnahme, Abhebung und Einzahlung samt Gegenzeile.
+- **Beleg oder Rechnung** im PDF nennt dasselbe, bei Belegen und Rechnungen deren Nummer.
+- Im [Jahresarchiv](exporte.md#jahresexport) liegen `kasse/kassenbuch.csv` und `kasse/kassenbuch.pdf`, die [angehängten Belege](#belege-zu-einlage-entnahme-und-geldtransit) unter `kasse/belege/` je Nummer im Kassenbuch.
 - Im DATEV-Export trägt die Buchung einer Bareinnahme die Rechnungsnummer als Belegfeld.
 
 ## Grenzen

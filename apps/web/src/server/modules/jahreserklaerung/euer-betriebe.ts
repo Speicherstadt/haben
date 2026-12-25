@@ -1,7 +1,8 @@
 import { euerTotals, euerUstUmgliedern, type EuerFigures } from "@haben/elster";
-import { iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
+import { iabEuerWerte, jahrespauschaleBetrag, listAssets, pendingLeasedVehicles, afaPlanFehlerFeld, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import {
   euerJeBetrieb,
+  type JeBetrieb,
   lohnZahlungenUmJahreswechsel,
   umsatzsteuerVorjahreUmJahreswechsel,
   vorauszahlungVorjahrHinweis,
@@ -10,17 +11,20 @@ import {
 import { db } from "../../db/index.ts";
 import { privateMovementsJeBetrieb } from "./entnahmen-einlagen.ts";
 import { kleinunternehmerAbzuege } from "./euer-ku.ts";
-import { aveuerAnlagen, euerFigures } from "./euer-figuren.ts";
+import { arbeitszimmerNebenPauschale, aveuerAnlagen, euerFigures } from "./euer-figuren.ts";
 import { AnnualError } from "./fehler.ts";
 import type { EuerYear } from "./typen.ts";
+
+export type { JeBetrieb };
 
 /*
  * Anlage EÜR eines Betriebs (#484, Stufe 3, euerYear mit Betrieb): Zeilen, Entnahmen und Einlagen, IAB, Pauschalen und AVEÜR des Betriebs
  * (Zuordnung: auswertungen/betriebe-euer.ts). Die Hinweise zum Jahreswechsel gelten für die Firma und stehen bei jedem Betrieb gleich.
+ * `vorab`: der Durchlauf der Betriebe, den die Übersicht für alle Betriebe nur einmal rechnet.
  * Kleinunternehmer-Abzüge und gemietete oder geleaste Fahrzeuge gehören zum Rückfall-Betrieb.
  */
-export async function euerYearJeBetrieb(year: number, betrieb: string): Promise<EuerYear> {
-  const alle = await euerJeBetrieb(year);
+export async function euerYearJeBetrieb(year: number, betrieb: string, vorab?: JeBetrieb): Promise<EuerYear> {
+  const alle = vorab ?? (await euerJeBetrieb(year));
   if (!alle) throw new AnnualError("Mehrere Betriebe sind nicht eingeschaltet.");
   const { zuordnung } = alle;
   const eintrag = alle.je.get(betrieb);
@@ -42,7 +46,8 @@ export async function euerYearJeBetrieb(year: number, betrieb: string): Promise<
       rueckfall ? pendingLeasedVehicles(year) : 0,
     ]);
   const eigene = assets.filter((a) => imBetrieb(a.id));
-  const roheFiguren: EuerFigures = { ...euerFigures(euer), ...(bewegungen.get(betrieb) ?? {}), ...iab.figures };
+  const eigeneFiguren = arbeitszimmerNebenPauschale(euerFigures(euer), jahrespauschale, await jahrespauschaleBetrag(year));
+  const roheFiguren: EuerFigures = { ...eigeneFiguren, ...(bewegungen.get(betrieb) ?? {}), ...iab.figures };
   const kuAbzuege = rueckfall ? await kleinunternehmerAbzuege(year, euer.importKuAbzuege) : undefined;
   if (kuAbzuege !== undefined) roheFiguren.kleinunternehmerAbzuege = kuAbzuege;
   const { figures, umgliederungen } = euerUstUmgliedern(roheFiguren, year);
@@ -54,6 +59,7 @@ export async function euerYearJeBetrieb(year: number, betrieb: string): Promise<
     jahrespauschale,
     anlagen: aveuerAnlagen(eigene),
     pendingAssets: eigene.filter((a) => a.pending).length,
+    ...afaPlanFehlerFeld(eigene),
     pendingVehicles,
     offeneIabPruefungen: iab.offeneIabPruefungen,
     offeneIabReste: iab.offeneIabReste,

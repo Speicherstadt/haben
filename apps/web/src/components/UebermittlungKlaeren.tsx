@@ -17,6 +17,13 @@ export const ERST_KLAEREN = "Echt senden geht erst, wenn die unklare Übermittlu
 
 type Ergebnis = "angekommen" | "nicht-angekommen";
 
+/** Warum geklärt werden muss, derselbe Satz im Hinweis und im Dialog */
+const GRUND: Record<UnklareUebermittlung["grund"], string> = {
+  neustart: "Der Server startete neu, bevor ELSTER antwortete.",
+  "ohne-bestaetigung": "ERiC endete, ohne dass ELSTER den Eingang bestätigte.",
+  "nicht-gespeichert": "ELSTER hat sie angenommen, Haben konnte das aber nicht speichern.",
+};
+
 interface UebermittlungKlaerenProps {
   unklar: UnklareUebermittlung | null | undefined;
   /** Wer die Abgabe bekommt, im Dativ mit Artikel: Die Zusammenfassende Meldung geht nicht an das Finanzamt */
@@ -26,29 +33,35 @@ interface UebermittlungKlaerenProps {
 }
 
 /**
- * Hinweis an einer Abgabe, deren letzte Übermittlung unklar ist, mit dem Dialog zum Klären (#2941). Er steht außerhalb der
- * Sendekarte, weil sie ohne ERiC zugeklappt ist und bei manchen Abgaben ganz fehlt. Ohne unklare Übermittlung zeigt er nur
- * noch das Ergebnis der Klärung; die Seite rendert ihn deshalb immer.
+ * Hinweis an einer Abgabe, deren letzte Übermittlung unklar oder nicht gespeichert ist, mit dem Dialog zum Klären (#2941,
+ * #3825). Er steht außerhalb der Sendekarte, weil sie ohne ERiC zugeklappt ist und bei manchen Abgaben ganz fehlt. Ohne
+ * unklare Übermittlung zeigt er nur noch das Ergebnis der Klärung; die Seite rendert ihn deshalb immer.
  */
 export function UebermittlungKlaeren({ unklar, beim = "beim Finanzamt", melden }: UebermittlungKlaerenProps) {
   const [offen, setOffen] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   if (!unklar) return <NoticeBanner notice={notice} />;
+  const angenommen = unklar.grund === "nicht-gespeichert";
   return (
     <div className="banner banner-warn banner-aktion" role="alert">
       <Icon name="alert" />
       <span>
-        <strong>Übermittlung vom {formatDateTime(unklar.am)} Uhr unklar.</strong> Kläre, ob sie {beim} angekommen ist; bis dahin sendet Haben nicht erneut.
+        <strong>
+          Übermittlung vom {formatDateTime(unklar.am)} Uhr {angenommen ? "nicht gespeichert" : "unklar"}.
+        </strong>{" "}
+        {GRUND[unklar.grund]} {angenommen ? "Trag sie nach" : `Kläre, ob sie ${beim} angekommen ist`}; bis dahin sendet Haben nicht erneut.
       </span>
       <button type="button" className="btn btn-sm" onClick={() => setOffen(true)}>
         Klären
       </button>
-      <FormDialog open={offen} title="Unklare Übermittlung klären" onClose={() => setOffen(false)}>
-        <KlaerungForm unklar={unklar} beim={beim} melden={melden ?? setNotice} onClose={() => setOffen(false)} />
+      <FormDialog open={offen} title={unklar.nurNachtragen ? "Übermittlung nachtragen" : "Unklare Übermittlung klären"} onClose={() => setOffen(false)}>
+        <KlaerungForm key={unklar.id} unklar={unklar} beim={beim} melden={melden ?? setNotice} onClose={() => setOffen(false)} />
       </FormDialog>
     </div>
   );
 }
+
+const FOLGE_ANGEKOMMEN = "Haben vermerkt die Abgabe mit den Werten, die damals gesendet wurden, und schreibt sie fest. Gesendet wird nichts.";
 
 const KNOPF = { angekommen: "Als übermittelt vermerken", "nicht-angekommen": "Senden wieder freigeben" } as const;
 
@@ -66,8 +79,10 @@ function KlaerungForm({
   const router = useRouter();
   const klaeren = useServerFn(klaereElsterUebermittlung);
   const { busy, notice, run } = useAction();
-  const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
-  const [nachweis, setNachweis] = useState("");
+  // Nur wenn ELSTER sie angenommen hat, kennt Haben die Antwort und hat mit dem Transferticket den Nachweis
+  const angenommen = unklar.grund === "nicht-gespeichert";
+  const [ergebnis, setErgebnis] = useState<Ergebnis | null>(unklar.nurNachtragen ? "angekommen" : null);
+  const [nachweis, setNachweis] = useState(angenommen && unklar.transferTicket ? `Transferticket ${unklar.transferTicket}` : "");
   const { form, error, check } = useSubmitCheck({
     ergebnis: ergebnis ? null : "Wähle, ob die Abgabe angekommen ist.",
     nachweis: nachweis.trim().length >= NACHWEIS_MIN ? null : `Trag einen Nachweis mit mindestens ${NACHWEIS_MIN} Zeichen ein.`,
@@ -89,10 +104,16 @@ function KlaerungForm({
   return (
     <form ref={form} onSubmit={absenden} noValidate>
       <p style={{ marginBottom: 0 }}>
-        {unklar.titel}, gesendet am {formatDateTime(unklar.am)} Uhr. Der Server startete neu, bevor ELSTER antwortete. Abfragen lässt sich das bei ELSTER nicht,
-        frag {beim} nach.
+        {unklar.titel}, gesendet am {formatDateTime(unklar.am)} Uhr. {GRUND[unklar.grund]}{" "}
+        {angenommen ? "Erneut gesendet wäre sie doppelt." : `Abfragen lässt sich das bei ELSTER nicht, frag ${beim} nach.`}
+        {unklar.nurNachtragen && ` ${FOLGE_ANGEKOMMEN}`}
       </p>
-      <ErgebnisWahl wahl={ergebnis} setWahl={setErgebnis} beim={beim} fehler={error("ergebnis")} />
+      {unklar.transferTicket && !angenommen && (
+        <p style={{ marginBottom: 0 }}>
+          Transferticket: <span className="mono">{unklar.transferTicket}</span>
+        </p>
+      )}
+      {!unklar.nurNachtragen && <ErgebnisWahl wahl={ergebnis} setWahl={setErgebnis} beim={beim} fehler={error("ergebnis")} />}
       <Field
         label="Nachweis"
         hint={`Wer hat es wann bestätigt? Mindestens ${NACHWEIS_MIN} Zeichen; steht mit deinem Namen und der Zeit im Änderungsprotokoll.`}
@@ -115,14 +136,14 @@ function KlaerungForm({
   );
 }
 
-/** Beide Antworten mit ihrer Folge; vorgewählt ist keine, denn Haben weiß es nicht */
+/** Beide Antworten mit ihrer Folge */
 function ErgebnisWahl({ wahl, setWahl, beim, fehler }: { wahl: Ergebnis | null; setWahl: (wahl: Ergebnis) => void; beim: string; fehler: string | undefined }) {
   const id = useId();
   const optionen = [
     {
       value: "angekommen",
       label: `${beim.charAt(0).toUpperCase()}${beim.slice(1)} angekommen`,
-      folge: "Haben vermerkt die Abgabe mit den Werten, die damals gesendet wurden, und schreibt sie fest. Gesendet wird nichts.",
+      folge: FOLGE_ANGEKOMMEN,
     },
     {
       value: "nicht-angekommen",
@@ -132,7 +153,7 @@ function ErgebnisWahl({ wahl, setWahl, beim, fehler }: { wahl: Ergebnis | null; 
   ] as const;
   return (
     <fieldset className="choice-group">
-      <legend>Ergebnis der Nachfrage</legend>
+      <legend>Ergebnis</legend>
       {optionen.map((option) => (
         <div key={option.value} className="checkbox-hinted">
           <label className="checkbox">

@@ -230,12 +230,15 @@ export async function insertContact(
   const [created] = await samePersonenkonto(tx, () =>
     tx
       .insert(schema.contacts)
-      .values({ ...values, kundennummer, ...reference, ...(id ? { id } : {}) })
+      .values({ ...values, kundennummer, ...reference, ...(id ? { id, version: nextVersion(id) } : {}) })
       .returning(),
   );
   if (input.tags?.length) await writeContactTags(tx, created!.id, input.tags);
   return created!;
 }
+
+/** Erste freie Version zu einer mitgebrachten ID: Die Versionen eines gelöschten Kontakts bleiben stehen (#3830) */
+const nextVersion = (id: string) => sql<number>`(select coalesce(max(v.version), 0) + 1 from ${schema.contactVersions} v where v.contact_id = ${id})`;
 
 const personenkontoError = (message: string, rolle: PersonenkontoRolle) => new ContactError(message, { felder: [`${rolle}Nr`] });
 
@@ -261,6 +264,7 @@ async function samePersonenkonto<T>(tx: Tx, write: () => Promise<T>): Promise<T>
 /**
  * Änderungen erhöhen per Trigger die Version; alte Stände bleiben in contact_versions. `reference` setzt oder ersetzt die
  * Referenz eines Dienstes (#3500), null entfernt sie, ohne Angabe bleibt sie. `personenkonten` wie bei createContact.
+ * Mit `basis` nur, wenn der Kontakt noch diese Version hat: Die REST-API schreibt auch die nicht genannten Felder zurück (#3989).
  */
 export async function updateContact(
   actor: string,
@@ -268,11 +272,13 @@ export async function updateContact(
   input: ContactInput,
   reference?: ContactReference | null,
   personenkonten: readonly PersonenkontoRolle[] = [],
+  basis?: number,
 ): Promise<Contact> {
   return withActor(actor, async (tx) => {
     const { contacts } = schema;
     const [current] = await tx
       .select({
+        version: contacts.version,
         kundennummer: contacts.kundennummer,
         plz: contacts.plz,
         land: contacts.land,
@@ -288,6 +294,7 @@ export async function updateContact(
       .where(eq(contacts.id, id))
       .for("update");
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
+    if (basis !== undefined && current.version !== basis) throw new ContactError("Der Kontakt wurde zwischenzeitlich geändert.");
     const eingabe = clean(input, current.kommunikation);
     const values = { ...eingabe, ...(await personenkontenVergeben(tx, id, personenkonten, eingabe)) };
     assertPlz(input, current);

@@ -224,12 +224,10 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
         // Die Auswertung nach Kostenstellen führt zur Buchung der Verrechnung
         const { kostenstellenEuer } = await import("./kostenstellen-euer.ts");
         const { db } = await import("../../db/index.ts");
-        const november = await kostenstellenEuer("2026-11-01", "2026-11-30", "kost1", db);
+        const november = await kostenstellenEuer("2026-11-01", "2026-11-30", db);
         const [buchung] = await u.sql`select e.id, e.description from journal_entries e join invoice_settlements s on s.id = e.source_id where s.amount > 0`;
         expect(november).toHaveLength(4);
-        // Mit Leistungsdatum hat die Korrektur die 7 % wieder auf „nicht fällig“ umgebucht
-        const zu7 = angaben ? "1761" : "1771";
-        expect(Object.fromEntries(november.map(({ konto, betrag }) => [konto, betrag]))).toEqual({ 8400: 4_125, 1776: 784, 8300: -4_588, [zu7]: -321 });
+        expect(Object.fromEntries(november.map(({ konto, betrag }) => [konto, betrag]))).toEqual({ 8400: 4_125, 1776: 784, 8300: -4_588, 1771: -321 });
         expect(november.every((z) => z.buchungId === buchung!.id && z.text === buchung!.description && z.belegId === null)).toBe(true);
       },
     );

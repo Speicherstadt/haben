@@ -1,3 +1,4 @@
+import { NurFuerAndere } from "../lib/use-rolle.tsx";
 import { advanceUsesPayments, CURRENCY_CODE, TAX_TREATMENTS, vatTerritory } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
@@ -65,7 +66,10 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
       </EditorHeaderGrid>
       {!contacts.length && (
         <p className="small muted" style={{ margin: 0 }}>
-          Noch keine Kontakte. <Link to="/kontakte/neu">Kunden anlegen</Link>
+          Noch keine Kontakte.{" "}
+          <NurFuerAndere>
+            <Link to="/kontakte/neu">Kunden anlegen</Link>
+          </NurFuerAndere>
         </p>
       )}
     </section>
@@ -102,7 +106,7 @@ const RECHNUNGSARTEN = [
 ];
 
 export function InvoiceVariantFields({ editor }: { editor: InvoiceEditorModel }) {
-  const { advanceType, chooseVariant, editable, kind, setAdvanceType, taxTreatment, touch, variant } = editor;
+  const { advanceType, chooseAdvanceType, chooseVariant, editable, kind, taxTreatment, variant } = editor;
   return (
     <>
       {kind === "rechnung" && (
@@ -135,7 +139,7 @@ export function InvoiceVariantFields({ editor }: { editor: InvoiceEditorModel })
               checked={advanceType === "teilleistung"}
               disabled={!editable}
               aria-describedby="invoice-advance-hint"
-              onChange={(e) => touch(setAdvanceType)(e.target.checked ? "teilleistung" : "anzahlung")}
+              onChange={(e) => chooseAdvanceType(e.target.checked ? "teilleistung" : "anzahlung")}
             />
             Teilleistung bereits erbracht
           </label>

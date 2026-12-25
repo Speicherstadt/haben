@@ -18,6 +18,9 @@ const versiegelt = [
   "pauschalen",
   "asset_depreciations",
   "leased_vehicle_years",
+  "bank_statements",
+  "bank_statement_transactions",
+  "bank_statement_cancellations",
   "document_cancellations",
   "invoice_attachments",
   "vat_return_filings",
@@ -56,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("TRUNCATE auf festgeschriebenen und nur anhän
   it("jede versiegelte und jede gegen DELETE geschützte Tabelle hat einen Trigger vor TRUNCATE", async () => {
     const tabellen = await geschuetzteTabellen();
     // Plausibel: der Katalog liefert die Tabellen wirklich (journal_entries über haben_reject_locked, audit_log ohne Zeilen-Trigger)
-    expect(tabellen).toEqual(expect.arrayContaining(["journal_entries", "bank_transactions", "contacts", "seals", "user_logins"]));
+    expect(tabellen).toEqual(expect.arrayContaining(["journal_entries", "bank_transactions", "contact_versions", "seals", "user_logins"]));
     const geschuetzt = await mitTruncateSchutz();
     expect(tabellen.filter((t) => !geschuetzt.has(t))).toEqual([]);
   });

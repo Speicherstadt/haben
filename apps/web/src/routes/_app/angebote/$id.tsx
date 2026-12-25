@@ -26,7 +26,7 @@ function QuotePage() {
         key={quote.updatedAt.toISOString()}
         action={draftAction}
         kontext={data.kontext}
-        entwurf={{ id: quote.id, version: data.version, issues: data.issues }}
+        entwurf={{ id: quote.id, version: data.version, issues: data.issues, assistant: data.assistant }}
         kind="angebot"
         initial={{
           contactId: quote.contactId,

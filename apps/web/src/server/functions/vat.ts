@@ -12,7 +12,6 @@ import {
   periodRange,
   VAT_FREQUENCIES,
   zeitraumZaehlt,
-  type VatPeriod,
   inCents,
   KENNZAHL_GRENZE,
 } from "@haben/core";
@@ -24,9 +23,9 @@ import {
   computeVatFigures,
   dauerfristFor,
   dauerfristOverview,
-  ersterBuchungsmonat,
-  ersterBuchungszeitraum,
+  ersterVoranmeldungszeitraum,
   aeltesterOffenerZeitraum,
+  ladeZahllast,
   frequencyOverview,
   kz39For,
   loadFrequencies,
@@ -40,7 +39,6 @@ import {
   freigabenVorDerVoranmeldung,
   kuenftigeFreigaben,
   ungueltigeUstIdNrn,
-  ustvaPosten,
   ustvaPostenForPeriod,
   VatError,
   vermerkeAbgabe,
@@ -55,7 +53,6 @@ import { openAppealDeadlines, ueberfaelligeFristen } from "../modules/finanzamt/
 import { pendingDepreciation } from "../modules/buchhaltung/index.ts";
 import { today } from "../today.ts";
 import {
-  computedValues,
   createCorrection,
   recentSentReturns,
   returnsForPeriod,
@@ -111,14 +108,14 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       /** Zeiträume zur Auswahl nach der Einstellung: der laufende und die der letzten zwölf Monate */
       periods: recentFilingPeriods(settings, currentMonth(new Date())),
       /** Voranmeldungszeitraum des Jahres und Vorschlag aus der Steuer des Vorjahres */
-      frequency: await frequencyOverview(period.year, settings),
+      frequency: await frequencyOverview(period.year, company.foundedOn, settings),
       /** Passt der Zeitraum nicht zur Einstellung, die Meldung dazu; gesendete Anmeldungen bleiben trotzdem sichtbar */
       periodProblem: periodProblem(settings, period),
       kleinunternehmer,
       /** Mehrere Betriebe eingeschaltet: Die Seite verweist auf die Umsatzsteuer je Betrieb (#484) */
       betriebe: betriebeAktiv(company),
-      /** Zählt der Zeitraum wie bei den Fristen (ab dem ersten Buchungsmonat, #2103)? Nur dann wird er ohne Anmeldung überfällig */
-      pflichtig: zeitraumZaehlt(settings, await ersterBuchungszeitraum(today()), period, kleinunternehmer),
+      /** Zählt der Zeitraum wie bei den Fristen (`voranmeldungenAb`, #2103)? Nur dann wird er ohne Anmeldung überfällig */
+      pflichtig: zeitraumZaehlt(settings, await ersterVoranmeldungszeitraum(today()), period, kleinunternehmer),
       current,
       returns,
       submissions,
@@ -145,7 +142,7 @@ export const getVatPeriod = createServerFn({ method: "GET" })
   });
 
 /**
- * Zeitraum, den /umsatzsteuer öffnet: der älteste abgelaufene, der noch nicht abgegeben ist, ab dem ersten Buchungsmonat
+ * Zeitraum, den /umsatzsteuer öffnet: der älteste abgelaufene, der noch nicht abgegeben ist, ab `voranmeldungenAb`
  * wie bei den Fristen (#2103); sind alle abgegeben, der zuletzt abgelaufene. Nie der laufende (§ 18 Abs. 1 UStG).
  */
 export const getOpenFilingPeriodKey = createServerFn({ method: "GET" })
@@ -160,42 +157,21 @@ export const getOverview = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const now = new Date();
-    const settings = await loadFrequencies();
-    // Der zuletzt abgelaufene Zeitraum; befreit (keine Voranmeldung) bleibt es beim Vormonat, ohne Aufgabe
-    const ended = latestEndedPeriod(settings, currentMonth(now));
-    const period: VatPeriod = ended ?? currentFilingPeriod(now);
+    const { period, current, computedKz83, angemeldet, posten, vatPaid, voranmeldungenAb, exempt } = await ladeZahllast(today(now));
     const last = lastMonthOfPeriod(period);
-    const [returns, company, certificate, recent, computed] = await Promise.all([
-      returnsForPeriod(period),
-      loadCompany(),
-      loadActiveCertificate(),
-      recentSentReturns(3),
-      computedValues(period),
-    ]);
-    const current = returns.find((r) => r.status === "draft") ?? returns[0] ?? null;
-    const { posten, ohneBezug } = await ustvaPosten();
-    const periodEnd = new Date(Date.UTC(last.year, last.month, 0)).toISOString().slice(0, 10);
+    const [company, certificate, recent] = await Promise.all([loadCompany(), loadActiveCertificate(), recentSentReturns(3)]);
     return {
       period,
-      /** Zahllast aus den Buchungen, solange keine Anmeldung gespeichert ist */
-      computedKz83: computed.kz83,
+      computedKz83,
       kleinunternehmerStand: company.kleinunternehmer ? await kleinunternehmerStand(today(now), company.foundedOn) : null,
       /** Geldtransit ohne Gegenseite (Saldo von 1360 bzw. 1460) */
       transit: await transitBalance(),
-      /**
-       * Nach Ende des Zeitraums schon an das Finanzamt gezahlt, ohne Bezug auf eine Voranmeldung und ohne passenden
-       * Posten: zählt für den noch nicht abgegebenen Zeitraum
-       */
-      vatPaid: ohneBezug.filter((z) => z.bookingDate > periodEnd).reduce((s, z) => s - z.amount, 0),
-      /** Offene Zahllast und Erstattungen abgegebener Voranmeldungen (offene Posten) */
-      vatOpen: posten
-        .filter((p) => p.offen !== 0)
-        .map((p) => ({ vatReturnId: p.vatReturnId, year: p.year, month: p.month, offen: p.offen, faellig: p.faellig, berichtigt: p.berichtigt })),
+      vatPaid,
+      vatAngemeldet: angemeldet,
+      vatOpen: posten.map((p) => ({ vatReturnId: p.vatReturnId, year: p.year, month: p.month, offen: p.offen, faellig: p.faellig, berichtigt: p.berichtigt })),
       dueDate: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
-      /** Wie bei den Fristen: Was vor dem ersten Buchungsmonat endete, ist in der Übersicht nicht fällig */
-      ersterBuchungsmonat: await ersterBuchungsmonat(today(now)),
-      /** Von der Voranmeldung befreit: keine Aufgabe zur Voranmeldung */
-      exempt: ended === null || periodProblem(settings, period) !== null,
+      voranmeldungenAb,
+      exempt,
       /** Vormonat, für den Umsatz in der Übersicht */
       previousMonth: currentFilingPeriod(now),
       // Stand am Ende des Zeitraums: nach der Umstellung zum Jahreswechsel ist der Dezember noch fällig

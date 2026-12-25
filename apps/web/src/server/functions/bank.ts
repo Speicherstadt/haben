@@ -71,13 +71,15 @@ export const getBankOverview = createServerFn({ method: "GET" })
       bewegung: z.enum(["zugang", "abgang"]).optional(),
       /** Nur Umsätze mit offenem Duplikatsverdacht (#2589) */
       dublette: z.literal(true).optional(),
+      /** Nur Umsätze, die auf keinem Kontoauszug stehen (#2546) */
+      ohneauszug: z.literal(true).optional(),
       /** „Zahlung von Hand eintragen“ von einer Rechnung oder einem Beleg aus (#1867) */
       rechnung: z.uuid().optional(),
       beleg: z.uuid().optional(),
     }),
   )
   .handler(async ({ data }) => {
-    const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette };
+    const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette, ohneAuszug: data.ohneauszug };
     const [accounts, company] = await Promise.all([listAccounts(), loadCompany()]);
     const gewaehlt = data.umsatz ? await transactionDetail(data.umsatz) : null;
     const { shown, allAccounts, adresseAlle } = kontowahl(accounts, data.konto, gewaehlt?.transaction.bankAccountId);
@@ -124,7 +126,12 @@ export const getBankOverview = createServerFn({ method: "GET" })
       steuerPosten: STEUER_POSTEN_KEYS.map((value) => ({ value, label: STEUER_POSTEN[value] })),
       ...(({ kleinunternehmer, kontenrahmen }) => ({ kleinunternehmer, kontenrahmen }))(company),
       /** Darlehen mit Bestand und die Teile einer Rate */
-      loans: (await listLoans()).map((l) => ({ value: l.id, label: `${l.name} · Bestand ${formatEuro(l.balance)}` })),
+      loans: (await listLoans()).map((l) => ({
+        value: l.id,
+        label: `${l.name} · Bestand ${formatEuro(l.balance)}`,
+        defaultKost1Id: l.defaultKost1Id,
+        defaultKost2Id: l.defaultKost2Id,
+      })),
       loanParts: DARLEHEN_TEIL_KEYS.map((value) => ({ value, label: DARLEHEN_TEILE[value] })),
       /** Überzahlungen von Kunden mit offenem Rest, für die Rückzahlung (#2333) */
       ueberzahlungen: await offeneUeberzahlungen(),
