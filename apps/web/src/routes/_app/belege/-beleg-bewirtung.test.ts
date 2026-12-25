@@ -73,6 +73,7 @@ describe("Trinkgeld im Belegformular", () => {
 });
 
 const doc = { supplierName: "Gasthaus Zur Linde", documentDate: "2026-12-10", serviceFrom: null, currency: "EUR" };
+const gespeichert84 = { gross: 8_400, tip: 0, currency: "EUR" };
 const fassung = {
   ...{ id: "f1", createdAt: new Date("2026-12-10T20:15:00Z"), createdByName: "Max Mustermann", confirmed: true },
   ...{ occasion: "Relaunch der Website", participants: ["Max Mustermann", "Erika Beispiel, Beispiel GmbH"], place: "Gasthaus Zur Linde", day: "2026-12-10" },
@@ -113,9 +114,10 @@ describe("Angaben zur Bewirtung im Formular", () => {
   });
 
   it("weist vor dem Buchen auf das hin, was fehlt, ohne Namen", () => {
-    const hinweis = (d: Bewirtungsdaten, positionen = rechnung(), patch = {}) =>
-      hinweisImFormular({ ...bewirtungFelder(doc, d), ...patch }, doc, d, { jetzt: positionen, geladen: rechnung() });
-    expect(hinweis(daten())).toBe("Zur Bewirtung fehlen noch Anlass und Teilnehmer.");
+    const hinweis = (d: Bewirtungsdaten, positionen = rechnung(), patch = {}, beleg = doc) =>
+      hinweisImFormular({ ...bewirtungFelder(doc, d), ...patch }, beleg, d, { jetzt: positionen, geladen: rechnung(), betraege: gespeichert84 });
+    expect(hinweis(daten())).toBe("Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.");
+    expect(hinweis(daten([fassung]), rechnung(), {}, { ...doc, currency: "CHF" })).toMatch(/seit der Bestätigung geändert/);
     expect(hinweis(daten(), rechnung(), { occasion: "Relaunch", participants: "Max Mustermann\nErika Beispiel" })).toBe(
       "Die Angaben zur Bewirtung sind noch nicht bestätigt.",
     );
@@ -128,5 +130,14 @@ describe("Angaben zur Bewirtung im Formular", () => {
         rechnung().map((p) => ({ ...p, category: "buero" as const })),
       ),
     ).toBeNull();
+  });
+
+  it("gilt auch nach dem Speichern und neuen Laden nicht als bestätigt, wenn sich der Betrag geändert hat", () => {
+    const mit = trinkgeldSetzen(rechnung(), "7,00", "brutto", {});
+    const neuGeladen = { jetzt: mit, geladen: mit, betraege: { gross: 9_100, tip: 700, currency: "EUR" } };
+    const d = daten([fassung]);
+    expect(hinweisImFormular(bewirtungFelder(doc, d), doc, d, neuGeladen)).toMatch(/seit der Bestätigung geändert/);
+    const bestaetigt = daten([{ ...fassung, gross: 9_100, tip: 700 }, fassung]);
+    expect(hinweisImFormular(bewirtungFelder(doc, bestaetigt), doc, bestaetigt, neuGeladen)).toBeNull();
   });
 });

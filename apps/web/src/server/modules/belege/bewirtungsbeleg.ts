@@ -5,6 +5,7 @@ import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { hospitalityVersions } from "./bewirtung.ts";
+import { flaecheErlaubt } from "./bildflaeche.ts";
 import { pdfToPageImages } from "./pdf-pages.ts";
 import { loadPositionen } from "./positionen.ts";
 
@@ -25,33 +26,47 @@ const HINWEISE: Partial<Record<string, string>> = {
   "image/heic": "Das Foto der Rechnung ist im Format HEIC und hier nicht abgebildet. Bewahr seine Datei zusammen mit diesem Blatt auf.",
 };
 
-// Eigener Render-Prozess: Fotos und Seitenbilder brauchen länger als die Vorschau der Editoren und hielten sie auf
-const renderer = createRenderClient({ timeoutMs: 30_000 });
+// Eigener Render-Prozess: Fotos und Seitenbilder brauchen länger als die Vorschau der Editoren und hielten sie auf. Er
+// endet kurz nach dem letzten Beleg, denn „haben export“ wartet auf ihn
+const renderer = createRenderClient({ timeoutMs: 30_000, idleMs: 5_000 });
+
+/** `gescheitert`: Die Rechnung hätte sich abbilden lassen sollen; HEIC und XML gehören nicht dazu */
+interface Abbildung extends Rechnungsbilder {
+  gescheitert?: true;
+}
+
+const GESCHEITERT: Abbildung = { bilder: [], hinweis: NICHT_ABGEBILDET, gescheitert: true };
 
 /** Seiten der Rechnung als Bilder; was nicht abzubilden ist, sagt der Hinweis */
-export async function rechnungsbilder(bytes: Uint8Array, mimeType: string): Promise<Rechnungsbilder> {
+export async function rechnungsbilder(bytes: Uint8Array, mimeType: string): Promise<Abbildung> {
   const format = BILDER[mimeType];
-  if (format) return { bilder: [{ bytes, format }], hinweis: null };
+  if (format) return flaecheErlaubt(bytes, format) ? { bilder: [{ bytes, format }], hinweis: null } : GESCHEITERT;
   if (mimeType !== "application/pdf") return { bilder: [], hinweis: HINWEISE[mimeType] ?? NICHT_ABGEBILDET };
   try {
     const { pages, truncated } = await pdfToPageImages(bytes, MAX_SEITEN, SEITE_PIXEL);
     const bilder = pages.map((seite) => ({ bytes: seite, format: "png" as const }));
     return { bilder, hinweis: truncated ? `Abgebildet sind die ersten ${MAX_SEITEN} Seiten der Rechnung.` : null };
   } catch {
-    return { bilder: [], hinweis: NICHT_ABGEBILDET };
+    return GESCHEITERT;
   }
 }
 
-async function ladeRechnungsbilder(sha256: string, mimeType: string): Promise<Rechnungsbilder> {
+const ladeRechnungsbilder = async (sha256: string, mimeType: string): Promise<Abbildung> => rechnungsbilder(await loadFile(sha256), mimeType);
+
+/** Setzt das PDF; ein Bild, das Typst nicht lesen kann, soll die Angaben nicht verhindern */
+async function setzen(beleg: Bewirtungsbeleg, abbildung: Abbildung): Promise<{ pdf: Uint8Array; vollstaendig: boolean }> {
+  const ohneBild = async () => ({ pdf: await buildBewirtungsbelegPdf(renderer, beleg, GESCHEITERT), vollstaendig: false });
+  if (abbildung.gescheitert) return ohneBild();
   try {
-    return await rechnungsbilder(await loadFile(sha256), mimeType);
-  } catch {
-    return { bilder: [], hinweis: NICHT_ABGEBILDET };
+    return { pdf: await buildBewirtungsbelegPdf(renderer, beleg, abbildung), vollstaendig: true };
+  } catch (error) {
+    if (abbildung.bilder.length === 0) throw error;
+    return ohneBild();
   }
 }
 
-/** Bewirtungsbeleg eines Belegs; null ohne Angaben oder ohne Position der Bewirtung */
-export async function hospitalityVoucherFile(documentId: string): Promise<{ pdf: Uint8Array; filename: string } | null> {
+/** Bewirtungsbeleg eines Belegs; null ohne Angaben oder ohne Position der Bewirtung. `vollstaendig` nein: ohne Abbildung der Rechnung */
+export async function hospitalityVoucherFile(documentId: string): Promise<{ pdf: Uint8Array; filename: string; vollstaendig: boolean } | null> {
   const c = schema.documentCancellations;
   const [zeile] = await db
     .select({ doc: schema.documents, storniert: c.createdAt })
@@ -75,12 +90,9 @@ export async function hospitalityVoucherFile(documentId: string): Promise<{ pdf:
     gebucht: doc.lockedAt,
     storniert,
   };
-  const bilder = await ladeRechnungsbilder(doc.sha256, doc.mimeType);
-  // Ein Bild, das Typst nicht lesen kann, soll die Angaben nicht verhindern
-  const pdf = await buildBewirtungsbelegPdf(renderer, beleg, bilder).catch((error: unknown) => {
-    if (bilder.bilder.length === 0) throw error;
-    return buildBewirtungsbelegPdf(renderer, beleg, { bilder: [], hinweis: NICHT_ABGEBILDET });
-  });
+  const { pdf, vollstaendig } = await setzen(beleg, await ladeRechnungsbilder(doc.sha256, doc.mimeType).catch(() => GESCHEITERT));
+  // Nur die Kennung: Eine Meldung des Setzers könnte Teilnehmer nennen
+  if (!vollstaendig) console.warn("Bewirtungsbeleg ohne Abbildung der Rechnung", { documentId });
   const stem = ["Bewirtungsbeleg", jetzt.day ?? doc.documentDate, doc.supplierName].filter(Boolean).join("-");
-  return { pdf, filename: companyFilename(stem, firma.name, "pdf") };
+  return { pdf, filename: companyFilename(stem, firma.name, "pdf"), vollstaendig };
 }

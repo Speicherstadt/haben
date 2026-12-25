@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Bewirtung } from "./-beleg-bewirtung-abschnitt.tsx";
+import { Bewirtung, BewirtungVorBuchen } from "./-beleg-bewirtung-abschnitt.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -25,6 +25,7 @@ const fassung = (extra: Partial<Fassung> = {}) =>
     place: "Gasthaus Zur Linde",
     day: "2026-12-09",
     confirmed: true,
+    ...{ gross: 7_020, tip: 600, currency: "EUR" },
     createdAt: new Date("2026-12-10T18:00:00Z"),
     createdByName: "Max Mustermann",
     ...extra,
@@ -50,6 +51,21 @@ function zeige({
   } as unknown as Detail;
   return renderToStaticMarkup(createElement(Bewirtung, { f, data: detail, inhaber }));
 }
+
+describe("Hinweis im Dialog „Beleg buchen?“", () => {
+  const dialog = (hinweis: string | null, occasion: string) => {
+    const angaben = { ...fassung(), occasion };
+    return renderToStaticMarkup(createElement(BewirtungVorBuchen, { f: { bewirtung: { hinweis, angaben } } as unknown as DocumentFormState }));
+  };
+
+  it("nennt die Folge nur, wenn etwas fehlt, und schweigt nach dem Bestätigen", () => {
+    expect(dialog("Zur Bewirtung fehlt noch der Anlass.", "")).toMatch(/fehlt noch der Anlass\. Ohne diese Angaben kann das Finanzamt die Kosten streichen\./);
+    const offen = dialog("Die Angaben zur Bewirtung sind noch nicht bestätigt.", "Relaunch");
+    expect(offen).toContain("danach bestätigen");
+    expect(offen).not.toContain("Finanzamt");
+    expect(dialog(null, "Relaunch")).toBe("");
+  });
+});
 
 describe("Angaben zur Bewirtung am gebuchten Beleg", () => {
   it("steht nur bei der Kategorie Bewirtung da, nicht an abgelegten Belegen", () => {
@@ -78,6 +94,12 @@ describe("Angaben zur Bewirtung am gebuchten Beleg", () => {
     expect(zeige({ fassungen: [fassung({ confirmed: false, occasion: "" })] })).toMatch(/fehlt[\s\S]*Eingetragen, nicht bestätigt am/);
   });
 
+  it("nennt keine Bestätigung, wenn sich der Betrag danach geändert hat", () => {
+    const markup = zeige({ fassungen: [fassung({ gross: 6_920, tip: 500 })] });
+    expect(markup).toContain("Seit der letzten Bestätigung geändert, danach nicht bestätigt.");
+    expect(markup).not.toContain("Bestätigt am");
+  });
+
   it("zeigt der Steuerberatung die Angaben ohne Knopf zum Ändern, ebenso am stornierten Beleg", () => {
     for (const markup of [zeige({ fassungen: [fassung()], inhaber: false }), zeige({ fassungen: [fassung()], cancellation: {} as Detail["cancellation"] })]) {
       expect(markup).toContain("Erika Beispiel, Beispiel GmbH");
@@ -87,10 +109,13 @@ describe("Angaben zur Bewirtung am gebuchten Beleg", () => {
   });
 
   it("führt frühere Fassungen zugeklappt darunter", () => {
-    const markup = zeige({ fassungen: [fassung({ id: "f2", occasion: "Abnahme der neuen Website" }), fassung()] });
+    const frueher = fassung({ gross: 6_920, tip: 500, createdAt: new Date("2026-12-11T08:00:00Z") });
+    const markup = zeige({ fassungen: [fassung({ id: "f2", occasion: "Abnahme der neuen Website" }), frueher] });
     expect(markup).toContain("Angaben ändern");
     expect(markup).toMatch(/<details><summary>.*Frühere Fassungen/);
     expect(markup).toContain("Abstimmung zum Relaunch der Website");
+    // Auch der Betrag gehört dazu: Sonst sähen zwei Fassungen, die sich nur im Trinkgeld unterscheiden, gleich aus
+    expect(markup).toMatch(/69,20\s€, davon 5,00\s€ Trinkgeld, von Max Mustermann, nach dem Buchen/);
     expect(zeige({ fassungen: [fassung()] })).not.toContain("Frühere Fassungen");
   });
 });

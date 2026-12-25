@@ -1,6 +1,7 @@
 import {
   bewirtungHinweis,
   bewirtungsbetraege,
+  bewirtungsstand,
   fehlendeBewirtungsangaben,
   gleicheBewirtungsangaben,
   hatBewirtung,
@@ -149,7 +150,7 @@ export async function confirmHospitality(actor: string, documentId: string, inpu
     }
     const [bisher] = await hospitalityVersions(documentId, tx);
     // Ein zweiter Klick auf denselben Stand ist keine neue Fassung
-    if (bisher?.confirmed && gleicheBewirtungsangaben(bisher, angaben) && bisher.gross === betraege.gross && bisher.tip === betraege.tip) return;
+    if (bisher && gleicheBewirtungsangaben(bisher, angaben) && bewirtungsstand([bisher], betraege) === "bestaetigt") return;
     await addVersion(tx, documentId, angaben, betraege, true);
   });
 }

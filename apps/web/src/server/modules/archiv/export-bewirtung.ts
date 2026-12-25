@@ -50,7 +50,9 @@ export async function* hospitalityFiles(belege: readonly BelegImArchiv[], proble
 /** Ohne die Meldung des Fehlers: Sie könnte Teilnehmer nennen */
 async function erzeugen(id: string, problems: string[]): Promise<Uint8Array | null> {
   try {
-    return (await hospitalityVoucherFile(id))?.pdf ?? null;
+    const beleg = await hospitalityVoucherFile(id);
+    if (beleg && !beleg.vollstaendig) problems.push(`Beleg ${id}: Im Bewirtungsbeleg fehlt die Abbildung der Rechnung. Ihre Datei liegt im Ordner belege.`);
+    return beleg?.pdf ?? null;
   } catch {
     problems.push(`Beleg ${id}: Der Bewirtungsbeleg ließ sich nicht erzeugen. Die Angaben stehen in belege/bewirtung.csv.`);
     return null;

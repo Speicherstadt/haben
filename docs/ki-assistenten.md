@@ -24,7 +24,7 @@ Was der Assistent über die Werkzeuge liest, geht an den Anbieter des Modells. B
     - Beträge je Mitarbeiter, Steuer-ID, Versicherungsnummer, Geburtsdatum, Anschrift, IBAN, Krankenkasse, Steuerklasse, Kirchensteuermerkmal und Kinder geben `lohn` und `sv_meldungen` nicht heraus.
     - Beträge nennt `lohn` nur als Summen der Firma. Daraus lässt sich trotzdem der Betrag einer Person ablesen, etwa wenn nur sie Lohnsteuer zahlt (Geschäftsführer neben Minijobs), wenn nur ihr Lohn noch offen ist oder wenn sie dazukommt oder geht.
 - `artikel` gibt die interne Notiz eines Artikels und Kundenrabatte nicht heraus.
-- `beleg` nennt bei einer Bewirtung Anlass, Ort, Tag und die Zahl der Teilnehmer, nicht ihre Namen.
+- `beleg` nennt bei einer Bewirtung Anlass, Ort, Tag und die Zahl der Einträge unter Teilnehmer, nicht die Namen. Anlass und Ort gehen so an den Assistenten, wie du sie eingetragen hast.
 
 ## Anweisungen in fremden Texten (Prompt-Injection)
 

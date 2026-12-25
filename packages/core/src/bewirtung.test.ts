@@ -72,15 +72,17 @@ describe("Positionen einer Bewirtung", () => {
 
 describe("restNachTrinkgeld", () => {
   it.each([
-    ["Trinkgeld steht auf der Rechnung", 0, 600, 0],
-    ["Trinkgeld steht nicht auf der Rechnung", -600, 600, 0],
-    ["ein Cent daneben", -601, 600, -601],
-    ["ohne Trinkgeld", -600, 0, -600],
-    ["es fehlt noch etwas", 600, 600, 600],
-    ["Gutschrift ohne ausgewiesenes Trinkgeld", 600, -600, 0],
-    ["ohne Gesamt laut Beleg", null, 600, null],
-  ])("%s", (_fall, rest, tip, erwartet) => {
-    expect(restNachTrinkgeld(rest, tip)).toBe(erwartet);
+    ["Trinkgeld steht auf der Rechnung", 0, 600, 8_400, 0],
+    ["Trinkgeld steht nicht auf der Rechnung", -600, 600, 8_400, 0],
+    ["ein Cent daneben", -601, 600, 8_400, -601],
+    ["ohne Trinkgeld", -600, 0, 8_400, -600],
+    ["es fehlt noch etwas", 600, 600, 8_400, 600],
+    ["Gutschrift ohne ausgewiesenes Trinkgeld", 600, -600, -8_400, 0],
+    ["ohne Gesamt laut Beleg", null, 600, 8_400, null],
+    ["negatives Trinkgeld verdeckt keinen fehlenden Betrag", 600, -600, 8_400, 600],
+    ["Trinkgeld ohne Bewirtung daneben", -600, 600, 0, -600],
+  ])("%s", (_fall, rest, tip, uebrige, erwartet) => {
+    expect(restNachTrinkgeld(rest, tip, uebrige)).toBe(erwartet);
   });
 });
 
@@ -124,7 +126,14 @@ describe("bewirtungsstand und Hinweis vor dem Buchen", () => {
   it("nennt im Hinweis, was fehlt, sonst die offene Bestätigung", () => {
     expect(bewirtungHinweis([], betraege)).toBe("Zur Bewirtung fehlen noch Anlass, Teilnehmer, Ort und Tag.");
     expect(bewirtungHinweis([fassung({ confirmed: false, occasion: "" })], betraege)).toBe("Zur Bewirtung fehlt noch der Anlass.");
-    expect(bewirtungHinweis([fassung({ confirmed: false, participants: ["Max Mustermann"] })], betraege)).toBe("Zur Bewirtung fehlen noch die Teilnehmer.");
+    expect(bewirtungHinweis([fassung({ confirmed: false, participants: [] })], betraege)).toBe("Zur Bewirtung fehlen noch die Teilnehmer.");
+    // Der eigene Name ist vorbelegt: „Teilnehmer fehlen“ schickte an die falsche Stelle
+    expect(bewirtungHinweis([fassung({ confirmed: false, participants: ["Max Mustermann"] })], betraege)).toBe(
+      "Zur Bewirtung fehlt noch mindestens ein Gast.",
+    );
+    expect(bewirtungHinweis([fassung({ confirmed: false, occasion: "", participants: ["Max Mustermann"] })], betraege)).toBe(
+      "Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.",
+    );
     expect(bewirtungHinweis([fassung({ confirmed: false })], betraege)).toBe("Die Angaben zur Bewirtung sind noch nicht bestätigt.");
     expect(bewirtungHinweis([fassung()], { ...betraege, gross: 1 })).toBe("Die Angaben zur Bewirtung haben sich seit der Bestätigung geändert.");
     expect(bewirtungHinweis([fassung()], betraege)).toBeNull();

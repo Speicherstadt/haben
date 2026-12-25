@@ -54,9 +54,12 @@ export function bewirtungsbetraege(positionen: readonly Bewirtungsposition[], cu
 
 /**
  * Rest zum Gesamt laut Beleg (restLautBeleg) mit Trinkgeld: Steht es nicht auf der Rechnung, liegen die Positionen genau
- * um das Trinkgeld über dem Gesamt laut Beleg, und nichts ist falsch verteilt. Jede andere Abweichung bleibt.
+ * um das Trinkgeld über dem Gesamt laut Beleg, und nichts ist falsch verteilt. Jede andere Abweichung bleibt, auch ein
+ * Trinkgeld ohne Bewirtung daneben oder mit anderem Vorzeichen: Es verdeckte sonst einen Betrag, der fehlt.
+ * `uebrige` ist die Bewirtung ohne Trinkgeld
  */
-export const restNachTrinkgeld = (rest: Cents | null, tip: Cents): Cents | null => (rest !== null && tip !== 0 && rest === -tip ? 0 : rest);
+export const restNachTrinkgeld = (rest: Cents | null, tip: Cents, uebrige: Cents): Cents | null =>
+  rest !== null && rest === -tip && Math.sign(tip) === Math.sign(uebrige) ? 0 : rest;
 
 /** Was der Mensch angibt; die Höhe folgt aus den Positionen */
 export interface Bewirtungsangaben {
@@ -77,20 +80,31 @@ export interface Bewirtungsfassung extends Bewirtungsangaben, Bewirtungsbetraege
 /** Bewirtet wird jemand anderes: Neben der bewirtenden Person gehört mindestens ein Gast in die Liste */
 const MINDESTENS_TEILNEHMER = 2;
 
-const PFLICHT: { feld: keyof Bewirtungsangaben; name: string; mitArtikel: string; mehrzahl?: true; fehlt: (a: Bewirtungsangaben) => boolean }[] = [
+const eingetragene = (a: Bewirtungsangaben) => a.participants.filter((name) => name.trim() !== "").length;
+
+interface Pflichtangabe {
+  feld: keyof Bewirtungsangaben;
+  name: string;
+  mitArtikel: string;
+  mehrzahl?: true;
+  fehlt: (a: Bewirtungsangaben) => boolean;
+}
+
+const PFLICHT: Pflichtangabe[] = [
   { feld: "occasion", name: "Anlass", mitArtikel: "der Anlass", fehlt: (a) => a.occasion.trim() === "" },
+  { feld: "participants", name: "Teilnehmer", mitArtikel: "die Teilnehmer", mehrzahl: true, fehlt: (a) => eingetragene(a) === 0 },
+  // Der eigene Name ist vorbelegt: Dann fehlen nicht „die Teilnehmer“
   {
-    feld: "participants",
-    name: "Teilnehmer",
-    mitArtikel: "die Teilnehmer",
-    mehrzahl: true,
-    fehlt: (a) => a.participants.filter((name) => name.trim() !== "").length < MINDESTENS_TEILNEHMER,
+    ...{ feld: "participants", name: "mindestens ein Gast", mitArtikel: "mindestens ein Gast" },
+    fehlt: (a) => eingetragene(a) > 0 && eingetragene(a) < MINDESTENS_TEILNEHMER,
   },
   { feld: "place", name: "Ort", mitArtikel: "der Ort", fehlt: (a) => a.place.trim() === "" },
   { feld: "day", name: "Tag", mitArtikel: "der Tag", fehlt: (a) => !a.day },
 ];
 
-const fehlend = (angaben: Bewirtungsangaben | null) => PFLICHT.filter((p) => angaben === null || p.fehlt(angaben));
+const KEINE_ANGABEN: Bewirtungsangaben = { occasion: "", participants: [], place: "", day: null };
+
+const fehlend = (angaben: Bewirtungsangaben | null) => PFLICHT.filter((p) => p.fehlt(angaben ?? KEINE_ANGABEN));
 
 /** Welche Angaben nach § 4 Abs. 5 Satz 1 Nr. 2 EStG noch fehlen */
 export const fehlendeBewirtungsangaben = (angaben: Bewirtungsangaben | null): (keyof Bewirtungsangaben)[] => fehlend(angaben).map((p) => p.feld);

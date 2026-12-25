@@ -92,6 +92,10 @@ describe.skipIf(!testDatabaseUrl)("Bewirtungsbeleg als PDF (Postgres, #4055)", (
       return [seiten.length, hinweis];
     };
     expect(await bilder(PNG, "image/png")).toEqual([1, null]);
+    const riesig = Buffer.from(PNG);
+    riesig.writeUInt32BE(20_000, 16);
+    riesig.writeUInt32BE(20_000, 20);
+    expect(await bilder(riesig, "image/png")).toEqual([0, expect.stringContaining("nicht abbilden")]);
     expect(await bilder(pdfMitSeiten(12), "application/pdf")).toEqual([10, "Abgebildet sind die ersten 10 Seiten der Rechnung."]);
     expect(await bilder(PNG, "application/xml")).toEqual([0, expect.stringContaining("E-Rechnung")]);
     expect(await bilder(PNG, "image/heic")).toEqual([0, expect.stringContaining("HEIC")]);

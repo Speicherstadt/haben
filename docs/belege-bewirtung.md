@@ -15,16 +15,16 @@ Hat eine Position die Kategorie **Bewirtung von Geschäftspartnern**, steht am B
 | Feld | Was hineingehört |
 | --- | --- |
 | Anlass | Woran man den geschäftlichen Vorgang oder die Geschäftsbeziehung erkennt, etwa „Abstimmung zum Relaunch der Website“ ([R 4.10 Abs. 9 EStR](https://lsth.bundesfinanzministerium.de/esth/2025/A-Einkommensteuergesetz/II-Einkommen-2-24b/3-Gewinn-4-7i/Paragraf-4/r-4-10-8-9.html)) |
-| Teilnehmer | Je Zeile eine Person mit Namen, bei Gästen mit Firma. Dein Name steht schon da. Bei großen Gruppen, deren Namen festzuhalten unzumutbar ist, genügen Zahl und Sammelbezeichnung (R 4.10 Abs. 9 EStR) |
+| Teilnehmer | Je Zeile eine Person mit Namen, bei Gästen mit Firma. Dein Name steht schon da. Bei großen Gruppen, deren Namen festzuhalten unzumutbar ist, genügen Zahl und Sammelbezeichnung (R 4.10 Abs. 9 EStR), als eigene Zeile unter deinem Namen, etwa „30 Besucher der Muster GmbH“ |
 | Ort, Tag der Bewirtung | Vorbelegt mit Lieferant und Leistungs- oder Belegdatum |
 | Trinkgeld | Siehe [Trinkgeld](#trinkgeld) |
 
-**Angaben bestätigen** hält deinen Namen und den Zeitpunkt fest. Änderst du danach Angaben oder Betrag, gilt die Bestätigung nicht mehr, und Haben bittet um eine neue. Die früheren Fassungen bleiben unter **Frühere Fassungen** lesbar und stehen im Änderungsprotokoll.
+**Angaben bestätigen** hält deinen Namen und den Zeitpunkt fest. Änderst du danach Angaben oder Betrag, gilt die Bestätigung nicht mehr, und Haben bittet um eine neue. Die früheren Fassungen bleiben unter **Frühere Fassungen** lesbar und stehen im Änderungsprotokoll, mit den Namen der Teilnehmer auch dann, wenn du den Entwurf löschst.
 
 Fehlt etwas oder ist es nicht bestätigt, warnt der Dialog **Beleg buchen?**. Buchen geht trotzdem.
 
 > [!IMPORTANT]
-> Haben prüft nur, ob die Angaben da sind, nicht ob das Finanzamt den Nachweis anerkennt. Trag sie zeitnah ein und heb die Rechnung der Gaststätte auf ([BMF-Schreiben vom 19.11.2025](https://lsth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/II/anhang-16-II.html), Rn. 1).
+> Haben prüft nur, ob die Angaben da sind, nicht ob das Finanzamt den Nachweis anerkennt. Trag sie zeitnah ein und heb die Rechnung der Gaststätte auf ([BMF-Schreiben vom 19.11.2025](https://lsth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/II/anhang-16-II.html), Rn. 1). Sie muss maschinell erstellt sein, eine handgeschriebene Quittung reicht im Inland nicht (Rn. 1 und 13). Über 250 € muss auch dein Name darauf stehen (Rn. 12).
 
 ## Trinkgeld
 
@@ -43,13 +43,13 @@ Bei § 13b, innergemeinschaftlichem Erwerb und einer [Abrechnung über einen Zei
 
 ## Nach dem Buchen ergänzen
 
-Am gebuchten Beleg trägst du Angaben mit **Angaben ergänzen** nach und änderst sie mit **Angaben ändern**. Der Beleg zeigt dann „Bestätigt am … von …, nach dem Buchen“. Buchung, Betrag und Siegel des Belegs ändern sich nicht.
+Am gebuchten Beleg trägst du als Inhaber Angaben mit **Angaben ergänzen** nach und änderst sie mit **Angaben ändern**. Der Beleg zeigt dann „Bestätigt am … von …, nach dem Buchen“. Buchung, Betrag und Siegel des Belegs ändern sich nicht.
 
 Belege, die vor dieser Funktion gebucht wurden, bleiben, wie sie sind; auch sie lassen sich ergänzen. An einem stornierten Beleg geht es nicht mehr. **Neu erfassen** übernimmt Anlass, Teilnehmer, Ort und Tag in den neuen Entwurf, dort bestätigst du sie neu.
 
 ## Bewirtungsbeleg als PDF
 
-**Bewirtungsbeleg (PDF)** fügt Angaben, Höhe, Trinkgeld, Bestätigung und Rechnung in ein Dokument zusammen. Die Zeilen für Ort, Datum und Unterschrift sind leer, falls du auf Papier unterschreibst. Kann Haben die Rechnung nicht als Bild einfügen (HEIC, XML, Seiten nach der zehnten), nennt das PDF den Grund; leg das Original dann dazu.
+**Bewirtungsbeleg (PDF)** fügt Angaben, Höhe, Trinkgeld, Bestätigung und Rechnung in ein Dokument zusammen. Die Zeilen für Ort, Datum und Unterschrift sind leer, falls du auf Papier unterschreibst. Kann Haben die Rechnung nicht als Bild einfügen (HEIC, XML, Fotos über 64 Megapixel, Seiten nach der zehnten), nennt das PDF den Grund; leg das Original dann dazu.
 
 Das [Jahresarchiv](exporte.md#jahresexport) enthält die PDFs unter `belege/bewirtung/` und alle Fassungen in `belege/bewirtung.csv`. Das PDF entsteht bei jedem Abruf neu; das Original der Rechnung bleibt unverändert gespeichert.
 
@@ -57,12 +57,12 @@ Das [Jahresarchiv](exporte.md#jahresexport) enthält die PDFs unter `belege/bewi
 
 Diese Fragen beantworten Gesetz, BMF-Schreiben und EStR nicht eindeutig: mit Steuerberatung abstimmen.
 
-- **Genügt das Bestätigen in Haben als elektronische Genehmigung?** Das BMF verlangt eine elektronische Unterschrift oder Genehmigung mit Zeitpunkt, und spätere Änderungen müssen dokumentiert sein (Rn. 19 und 22). Haben hält Konto, Zeitpunkt und jede Fassung fest; ob das Konto als Nachweis der Person reicht, ist nicht geklärt. Sicher bist du mit dem unterschriebenen PDF.
-- **Trinkgeld:** Haben behandelt es als Teil der Bewirtung, zu 70 % abziehbar und ohne Vorsteuer.
+- **Genügt das Bestätigen in Haben als elektronische Genehmigung?** Das BMF verlangt eine elektronische Unterschrift oder Genehmigung mit Zeitpunkt, und spätere Änderungen müssen dokumentiert sein (Rn. 19 und 22). Haben hält Benutzerkonto, Zeitpunkt und jede Fassung fest; ob das Benutzerkonto als Nachweis der Person reicht, ist nicht geklärt. Willst du dich nicht darauf verlassen, druck das PDF, unterschreib es zeitnah und bewahr das unterschriebene Blatt mit der Rechnung auf (Rn. 1).
+- **Ist Trinkgeld richtig behandelt?** Haben zählt es zur Bewirtung, zu 70 % abziehbar und ohne Vorsteuer. Das BMF nennt nur den Nachweis (Rn. 8), nicht die 70 %.
 - **Wie spät darf man Angaben ergänzen?** Verlangt sind zeitnahe Angaben (Rn. 1 und 22), eine Frist nennt das BMF nicht. Haben zeigt den Zeitpunkt, auch wenn er nach dem Buchen liegt.
 
 ## Grenzen
 
-- Die Bewirtung eigener Arbeitnehmer, etwa ein Betriebsfest, gehört nicht in diese Kategorie.
+- Die Bewirtung eigener Arbeitnehmer, etwa ein Betriebsfest, gehört nicht in diese Kategorie. Eine eigene hat Haben dafür nicht: Konto mit Steuerberatung abstimmen.
 - Ob die Kosten angemessen sind, prüft Haben nicht.
 - Die KI liest Teilnehmer und Anlass nicht aus, auch wenn sie auf der Rechnung stehen.

@@ -42,6 +42,8 @@ test.afterAll(async () => {
 });
 
 const angaben = () => handy.getByRole("group", { name: "Angaben zur Bewirtung", exact: true });
+/** Die Zeile unter den Angaben: was fehlt oder wer wann bestätigt hat */
+const stand = () => angaben().locator("#bewirtung-stand");
 const journal = async () =>
   (
     await sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
@@ -74,8 +76,9 @@ test("Handy: Der Abschnitt erscheint mit der Kategorie Bewirtung und sagt, was f
   await blattFertig(handy);
   await gesamtLautBeleg(handy).fill("119,00");
 
-  // Vorbelegt: man selbst, Lieferant und Belegdatum
-  await expect(angaben().getByLabel("Teilnehmer")).toHaveValue(new RegExp(`^${USER.name}\n?$`));
+  // Vorbelegt: man selbst mit einer leeren Zeile für den Gast, Lieferant und Belegdatum
+  await expect(angaben().getByLabel("Teilnehmer")).toHaveValue(`${USER.name}\n`);
+  await expect(stand()).toContainText("Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.");
   await expect(angaben().getByLabel("Ort")).toHaveValue("Gasthaus Zur Linde");
   await expect(angaben().getByLabel("Tag der Bewirtung")).not.toHaveValue("");
   await angaben().getByRole("button", { name: "Angaben bestätigen" }).click();
@@ -87,13 +90,17 @@ test("Handy: Der Abschnitt erscheint mit der Kategorie Bewirtung und sagt, was f
 test("Handy: Trinkgeld wird eine Position, bestätigt steht der Name mit Zeitpunkt da", async () => {
   await angaben().getByLabel("Anlass").fill("Abstimmung zum Relaunch der Website");
   await angaben().getByLabel("Teilnehmer").fill(`${USER.name}\n${GAST}`);
+  // „6,“ ist noch kein Betrag; die Summen darüber bleiben trotzdem stehen
+  await angaben().getByLabel("Trinkgeld").pressSequentially("6,");
+  await expect(positionsKarte(handy).getByText(/dazu 6,00\s€ Trinkgeld/)).toBeVisible();
+  await expect(angaben().getByLabel("Trinkgeld")).toHaveValue("6,");
   await angaben().getByLabel("Trinkgeld").fill("6,00");
   await expect(positionKnopf(handy, 2)).toHaveAccessibleName(/Bewirtung.*6,00\s€.*Trinkgeld/);
   await expect(positionsKarte(handy).getByText(/dazu 6,00\s€ Trinkgeld/)).toBeVisible();
 
   await angaben().getByRole("button", { name: "Angaben bestätigen" }).click();
-  await expect(angaben().getByRole("status")).toHaveText(new RegExp(`^Bestätigt am .* von ${USER.name}\\.$`));
-  await expect(angaben().getByRole("status")).toBeFocused();
+  await expect(stand()).toContainText(new RegExp(`^Bestätigt am .* von ${USER.name}\\.`));
+  await expect(stand()).toBeFocused();
   await expect(angaben().getByRole("button", { name: "Angaben bestätigen" })).toHaveCount(0);
 
   // Alles passt ins Bild, und das PDF lädt unter dem Namen des Belegs
@@ -116,13 +123,19 @@ test("Handy: Der Abschnitt ist hell und dunkel ohne Verstöße gegen die Barrier
 
 test("Handy: Ein geänderter Betrag hebt die Bestätigung auf, der Dialog warnt, Buchen geht trotzdem", async () => {
   await angaben().getByLabel("Trinkgeld").fill("7,00");
-  await expect(angaben().getByRole("status")).toContainText("seit der Bestätigung geändert");
+  await expect(stand()).toContainText("seit der Bestätigung geändert");
+  // Auch nach dem Speichern und neuen Laden: Bestätigt sind die 6,00 €
+  await handy.locator(".action-bar").getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(handy.locator(".action-bar").getByRole("button", { name: "Speichern", exact: true })).toBeDisabled();
+  await gehe(handy, belegUrl);
+  await expect(stand()).toContainText("seit der Bestätigung geändert");
   await buchen();
   const dialog = handy.getByRole("dialog", { name: "Beleg buchen?" });
   await expect(dialog).toContainText("seit der Bestätigung geändert");
   await dialog.getByRole("button", { name: "Buchen", exact: true }).click();
   await expect(angaben().getByText("Abstimmung zum Relaunch der Website")).toBeVisible();
-  await expect(angaben()).toContainText("davon 7,00 € Trinkgeld");
+  await expect(angaben()).toContainText(/davon 7,00\s€ Trinkgeld/);
+  await expect(stand()).toHaveText("Seit der letzten Bestätigung geändert, danach nicht bestätigt.");
   // 100,00 netto und 7,00 Trinkgeld auf Bewirtung, Vorsteuer nur aus der Rechnung
   expect(await journal()).toEqual([
     ["1576", 1_900, 0],
@@ -134,13 +147,19 @@ test("Handy: Ein geänderter Betrag hebt die Bestätigung auf, der Dialog warnt,
 test("Handy: Nach dem Buchen geändert steht der Zeitpunkt da, die frühere Fassung bleibt, die Buchung auch", async () => {
   const vorher = await journal();
   await angaben().getByRole("button", { name: "Angaben ändern" }).click();
+  await expect(angaben().getByLabel("Anlass")).toBeFocused();
+  await angaben().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(angaben().getByRole("button", { name: "Angaben ändern" })).toBeFocused();
+  await angaben().getByRole("button", { name: "Angaben ändern" }).click();
   await expect(angaben().getByLabel("Trinkgeld")).toHaveCount(0);
   await angaben().getByLabel("Anlass").fill("Abnahme der neuen Website");
   await angaben().getByRole("button", { name: "Angaben bestätigen" }).click();
   await expect(angaben()).toContainText(new RegExp(`Bestätigt am .* von ${USER.name}, nach dem Buchen\\.`));
   await expect(angaben()).toContainText("Abnahme der neuen Website");
   await angaben().getByRole("heading", { name: "Frühere Fassungen" }).click();
-  await expect(angaben().getByRole("list", { name: "Frühere Fassungen der Angaben zur Bewirtung" })).toContainText("Abstimmung zum Relaunch der Website");
+  await expect(angaben().getByRole("region", { name: "Frühere Fassungen der Angaben zur Bewirtung" })).toContainText(
+    /Abstimmung zum Relaunch der Website[\s\S]*davon 6,00\s€ Trinkgeld/,
+  );
   expect(await axeVerstoesse(handy)).toEqual([]);
   expect(await journal()).toEqual(vorher);
 });

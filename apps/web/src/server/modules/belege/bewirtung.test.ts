@@ -171,10 +171,22 @@ describe.skipIf(!testDatabaseUrl)("Angaben zur Bewirtung (Postgres, #4055)", () 
     expect(await version(id)).toBe((await belege.getDocument(id))!.document.updatedAt.toISOString());
   });
 
+  it("lässt nach einem Wechsel der Währung neu bestätigen, auch bei gleichem Betrag", async () => {
+    const id = await entwurf();
+    await bestaetigen(id);
+    await sql`update document_splits set original_net = net where document_id = ${id}`;
+    await sql`update documents set currency = 'CHF' where id = ${id}`;
+    await bestaetigen(id);
+    expect((await belege.hospitalityVersions(id)).map((f) => [f.gross, f.currency, f.confirmed])).toEqual([
+      [8_400, "CHF", true],
+      [8_400, "EUR", true],
+    ]);
+  });
+
   it("nennt beim Bestätigen, was fehlt, ohne Namen", async () => {
     const id = await entwurf();
     const fehler = await bestaetigen(id, { ...ANGABEN, occasion: " ", participants: ["Max Mustermann"] }).catch((e: Error) => e);
-    expect((fehler as Error).message).toBe("Zur Bewirtung fehlen noch Anlass und Teilnehmer.");
+    expect((fehler as Error).message).toBe("Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.");
     expect(await belege.hospitalityVersions(id)).toEqual([]);
   });
 

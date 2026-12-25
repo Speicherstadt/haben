@@ -40,7 +40,8 @@ async function formularPruefung(tx: Db | Tx, doc: Document): Promise<FreigabeHin
   const fremd = doc.currency !== "EUR";
   const zeige = (cents: Cents) => (fremd ? `${formatDecimal(cents)} ${doc.currency}` : formatEuro(cents));
   const saetze = amounts.map((a) => (fremd ? { net: a.originalNet ?? 0, tax: a.originalTax ?? 0 } : { net: a.net, tax: a.tax }));
-  const rest = restNachTrinkgeld(restLautBeleg(doc.statedGross, saetze, Boolean(doc.reverseCharge)), bewirtungsbetraege(positionen, doc.currency).tip);
+  const { gross, tip } = bewirtungsbetraege(positionen, doc.currency);
+  const rest = restNachTrinkgeld(restLautBeleg(doc.statedGross, saetze, Boolean(doc.reverseCharge)), tip, gross - tip);
   const hinweise: FreigabeHinweis[] = [];
   if (rest !== null && rest !== 0 && doc.statedGross !== null) {
     const fehlt = doc.statedGross < 0 ? rest < 0 : rest > 0;

@@ -1,4 +1,4 @@
-import { bewirtungsbetraege, type Bewirtungsangaben, fehlendeBewirtungsangaben, formatDecimal, formatEuro } from "@haben/core";
+import { type Bewirtungsangaben, type Bewirtungsbetraege, fehlendeBewirtungsangaben, formatDecimal, formatEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
@@ -8,10 +8,12 @@ import { Field } from "../../../components/Field.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { type HistoryEntry, HistoryList } from "../../../components/HistoryList.tsx";
 import { Icon } from "../../../components/Icon.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { type FieldErrors, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { confirmHospitalityFn } from "../../../server/functions/beleg-bewirtung.ts";
 import { trinkgeldPosition, trinkgeldSetzen, trinkgeldText } from "./-beleg-bewirtung.ts";
+import { gespeicherteBewirtung } from "./-beleg-bewirtung-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -23,8 +25,15 @@ import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 type Fassung = Detail["bewirtung"]["fassungen"][number];
 
+const DOCS = "https://haben.app/belege-bewirtung.html";
+
 /** Bekommt nach dem Bestätigen den Fokus: Der Knopf ist dann weg, und das Formular kann neu aufgesetzt sein */
 const STAND_ID = "bewirtung-stand";
+const ANLASS_ID = "bewirtung-anlass";
+const AENDERN_ID = "bewirtung-aendern";
+
+/** Was den Fokus hatte, verschwindet; er geht an das nächste sinnvolle Element (docs/barrierefreiheit.md) */
+const fokus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
 export function Bewirtung({ f, data, inhaber }: { f: DocumentFormState; data: Detail; inhaber: boolean }) {
   const [offen, setOffen] = useState(false);
@@ -34,21 +43,31 @@ export function Bewirtung({ f, data, inhaber }: { f: DocumentFormState; data: De
   const ergaenzbar = inhaber && f.locked && !data.cancellation;
   if (f.readOnly && !ergaenzbar && fassungen.length === 0) return null;
   const eingabe = !f.readOnly || (ergaenzbar && offen);
+  const abbrechen = () => {
+    f.bewirtung.zuruecksetzen();
+    f.setDirty(false);
+    setOffen(false);
+    fokus(AENDERN_ID);
+  };
+  const oeffnen = () => {
+    setOffen(true);
+    fokus(ANLASS_ID);
+  };
   return (
     <fieldset className="card" disabled={f.busy || f.running} style={{ margin: 0 }}>
       <legend className="card-legend">Angaben zur Bewirtung</legend>
       {eingabe ? (
-        <Eingabe f={f} data={data} onFertig={() => setOffen(false)} />
+        <Eingabe f={f} data={data} onFertig={() => setOffen(false)} onAbbrechen={abbrechen} />
       ) : (
         <Werte data={data}>
           {ergaenzbar && (
-            <button type="button" className="btn" onClick={() => setOffen(true)}>
+            <button id={AENDERN_ID} type="button" className="btn" onClick={oeffnen}>
               {fassungen.length > 0 ? "Angaben ändern" : "Angaben ergänzen"}
             </button>
           )}
         </Werte>
       )}
-      {fassungen.length > 1 && <FruehereFassungen fassungen={fassungen.slice(1)} />}
+      {fassungen.length > 1 && <FruehereFassungen fassungen={fassungen.slice(1)} data={data} />}
     </fieldset>
   );
 }
@@ -81,13 +100,13 @@ function useBestaetigen(f: DocumentFormState, documentId: string, onFertig: () =
       f.setDirty(false);
       onFertig();
       await router.invalidate({ sync: true });
-      requestAnimationFrame(() => document.getElementById(STAND_ID)?.focus());
+      fokus(STAND_ID);
     });
   };
   return { form, error, bestaetigen };
 }
 
-function Eingabe({ f, data, onFertig }: { f: DocumentFormState; data: Detail; onFertig: () => void }) {
+function Eingabe({ f, data, onFertig, onAbbrechen }: { f: DocumentFormState; data: Detail; onFertig: () => void; onAbbrechen: () => void }) {
   const { felder, angaben, hinweis } = f.bewirtung;
   const { form, error, bestaetigen } = useBestaetigen(f, data.document.id, onFertig);
   const aendern = f.touch(f.bewirtung.aendern);
@@ -101,6 +120,7 @@ function Eingabe({ f, data, onFertig }: { f: DocumentFormState; data: Detail; on
     <div ref={form} className="stack">
       <div className="form-grid">
         <Field
+          id={ANLASS_ID}
           label="Anlass"
           hint="Woran man den Bezug zum Geschäft erkennt, etwa „Abstimmung zum Relaunch der Website“."
           error={error("occasion")}
@@ -135,9 +155,16 @@ function Eingabe({ f, data, onFertig }: { f: DocumentFormState; data: Detail; on
             />
           )}
         </Field>
-        <Field label="Ort" error={error("place")}>
+        <Field label="Ort" hint="Name der Gaststätte oder Adresse." error={error("place")}>
           {(control) => (
-            <input {...control} value={felder.place ?? angaben.place} maxLength={200} onKeyDown={enter} onChange={(e) => aendern({ place: e.target.value })} />
+            <input
+              {...control}
+              value={felder.place ?? angaben.place}
+              maxLength={200}
+              autoComplete="off"
+              onKeyDown={enter}
+              onChange={(e) => aendern({ place: e.target.value })}
+            />
           )}
         </Field>
         <Field label="Tag der Bewirtung" error={error("day")}>
@@ -147,32 +174,30 @@ function Eingabe({ f, data, onFertig }: { f: DocumentFormState; data: Detail; on
       </div>
       <Stand data={data} hinweis={hinweis} />
       <div className="actions">
-        {(f.locked || hinweis) && (
-          <button type="button" className="btn" onClick={bestaetigen}>
-            Angaben bestätigen
-          </button>
-        )}
+        {/* Das PDF zeigt den gespeicherten Stand; mit offenen Änderungen passte es nicht zum Formular */}
+        {!f.locked && !f.dirty && <PdfLink data={data} />}
         {f.locked && (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              f.bewirtung.zuruecksetzen();
-              f.setDirty(false);
-              onFertig();
-            }}
-          >
+          <button type="button" className="btn" onClick={onAbbrechen}>
             Abbrechen
           </button>
         )}
-        {!f.locked && <PdfLink data={data} />}
+        {(f.locked || hinweis) && (
+          <button type="button" className={f.locked ? "btn btn-primary" : "btn"} aria-describedby={STAND_ID} onClick={bestaetigen}>
+            Angaben bestätigen
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-/** Trinkgeld schreibt eine Position zu 0 % (#1975); bei § 13b, Erwerb und Abrechnungen gibt es sie nicht, gebucht steht sie fest */
+/**
+ * Trinkgeld schreibt eine Position zu 0 % (#1975); bei § 13b, Erwerb und Abrechnungen gibt es sie nicht, gebucht steht sie
+ * fest. Ein Komma am Ende („6,“) bleibt beim Tippen nur im Feld: Als Betrag wäre es unlesbar, und die Summen darüber
+ * verschwänden für einen Tastendruck
+ */
 function Trinkgeld({ f }: { f: DocumentFormState }) {
+  const [getippt, setGetippt] = useState<string | null>(null);
   if (f.locked || f.reverseCharge || f.abrechnung) return null;
   const position = trinkgeldPosition(f.positionen);
   return (
@@ -181,9 +206,8 @@ function Trinkgeld({ f }: { f: DocumentFormState }) {
       hint={
         f.trinkgeldDaneben > 0
           ? "Steht nicht auf der Rechnung. Lass es dort quittieren oder heb einen anderen Nachweis auf."
-          : "Ohne Vorsteuer, als eigene Position zu 0 %."
+          : "Für das Personal. Haben legt dafür eine eigene Position ohne Vorsteuer an."
       }
-      announceHint
       error={position && f.error(`position-betrag-${position.key}`)}
     >
       {(control) => (
@@ -192,9 +216,11 @@ function Trinkgeld({ f }: { f: DocumentFormState }) {
           className="num"
           inputMode="decimal"
           autoComplete="off"
-          value={trinkgeldText(f.positionen)}
+          value={getippt ?? trinkgeldText(f.positionen)}
+          onBlur={() => setGetippt(null)}
           onChange={(e) => {
-            f.setPositionen(trinkgeldSetzen(f.positionen, e.target.value, f.basis, f.steuerLautBeleg));
+            setGetippt(e.target.value);
+            f.setPositionen(trinkgeldSetzen(f.positionen, e.target.value.replace(/[.,]\s*$/, ""), f.basis, f.steuerLautBeleg));
             f.setDirty(true);
           }}
         />
@@ -203,24 +229,36 @@ function Trinkgeld({ f }: { f: DocumentFormState }) {
   );
 }
 
-/** Wer die geltenden Angaben wann bestätigt hat, sonst was noch fehlt */
+/**
+ * Wer die geltenden Angaben wann bestätigt hat, sonst was noch fehlt. Ohne Live-Region: Der Text wechselt beim Tippen. Der
+ * Screenreader liest ihn am Knopf, nach dem Bestätigen mit dem Fokus
+ */
 function Stand({ data, hinweis }: { data: Detail; hinweis: string | null }) {
-  const [fassung] = data.bewirtung.fassungen;
   return (
-    <p id={STAND_ID} className="small" role="status" tabIndex={-1} style={{ margin: 0 }}>
-      {hinweis ?? (fassung?.confirmed && standText(fassung, data))}
-      {hinweis && !data.document.lockedAt && " Buchen geht trotzdem, ergänzen auch danach."}
-      {hinweis && " Beim Bestätigen hält Haben deinen Namen und den Zeitpunkt fest."}
+    <p id={STAND_ID} className="small" tabIndex={-1} style={{ margin: 0 }}>
+      {hinweis ?? standText(data)}
+      {hinweis && !data.document.lockedAt && " Du kannst trotzdem buchen und die Angaben später ergänzen."}
+      {hinweis && " Beim Bestätigen hält Haben deinen Namen und den Zeitpunkt fest."} <NewTabLink href={DOCS}>Was das Finanzamt verlangt</NewTabLink>
     </p>
   );
 }
 
-/** „Bestätigt am 10.12.2026, 20:15 von Max Mustermann, nach dem Buchen“ */
-function standText(fassung: Fassung, data: Detail): string {
-  const { lockedAt } = data.document;
+const nachDemBuchen = (fassung: Fassung, { document: { lockedAt } }: Detail) => Boolean(lockedAt && fassung.createdAt > lockedAt);
+
+/** „Bestätigt am 10.12.2026, 20:15 von Max Mustermann, nach dem Buchen“; dieselben Worte wie im PDF */
+function standText(data: Detail): string {
+  const [fassung] = data.bewirtung.fassungen;
+  if (!fassung) return "Zu diesem Beleg stehen Anlass und Teilnehmer nicht in Haben.";
+  const { stand } = gespeicherteBewirtung(data);
+  if (stand === "geaendert") return "Seit der letzten Bestätigung geändert, danach nicht bestätigt.";
   const person = fassung.createdByName ? ` von ${fassung.createdByName}` : "";
-  const danach = lockedAt && fassung.createdAt > lockedAt ? ", nach dem Buchen" : "";
-  return `${fassung.confirmed ? "Bestätigt" : "Eingetragen, nicht bestätigt"} am ${formatDateTime(fassung.createdAt)}${person}${danach}.`;
+  const danach = nachDemBuchen(fassung, data) ? ", nach dem Buchen" : "";
+  return `${stand === "bestaetigt" ? "Bestätigt" : "Eingetragen, nicht bestätigt"} am ${formatDateTime(fassung.createdAt)}${person}${danach}.`;
+}
+
+function hoeheText({ gross, tip, currency }: Bewirtungsbetraege): string {
+  const zeige = (cents: number) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
+  return tip === 0 ? zeige(gross) : `${zeige(gross)}, davon ${zeige(tip)} Trinkgeld`;
 }
 
 const WERT_LINKS = { textAlign: "left", overflowWrap: "anywhere", whiteSpace: "pre-wrap" } as const;
@@ -228,15 +266,12 @@ const WERT_LINKS = { textAlign: "left", overflowWrap: "anywhere", whiteSpace: "p
 /** Am gebuchten Beleg: Name und Wert statt gesperrter Felder (DESIGN.md, Felder) */
 function Werte({ data, children }: { data: Detail; children: ReactNode }) {
   const [fassung] = data.bewirtung.fassungen;
-  const { currency } = data.document;
-  const { gross, tip } = bewirtungsbetraege(data.positionen, currency);
-  const zeige = (cents: number) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
   const zeilen = fassung && [
     ["Anlass", fassung.occasion],
     ["Teilnehmer", fassung.participants.join("\n")],
     ["Ort", fassung.place],
     ["Tag der Bewirtung", fassung.day && formatDate(fassung.day)],
-    ["Höhe", tip === 0 ? zeige(gross) : `${zeige(gross)}, davon ${zeige(tip)} Trinkgeld`],
+    ["Höhe", hoeheText(gespeicherteBewirtung(data).betraege)],
   ];
   return (
     <>
@@ -251,11 +286,11 @@ function Werte({ data, children }: { data: Detail; children: ReactNode }) {
         </dl>
       )}
       <p id={STAND_ID} className="small muted" tabIndex={-1} style={{ margin: 0 }}>
-        {fassung ? standText(fassung, data) : "Zu diesem Beleg stehen Anlass und Teilnehmer nicht in Haben."}
+        {standText(data)}
       </p>
       <div className="actions">
-        {children}
         <PdfLink data={data} />
+        {children}
       </div>
     </>
   );
@@ -271,20 +306,36 @@ function PdfLink({ data }: { data: Detail }) {
   );
 }
 
-function FruehereFassungen({ fassungen }: { fassungen: Fassung[] }) {
+function FruehereFassungen({ fassungen, data }: { fassungen: Fassung[]; data: Detail }) {
   const [offen, setOffen] = useState(false);
   const entries = fassungen.map(
     (fassung): HistoryEntry => ({
       id: fassung.id,
       title: fassung.occasion || "Ohne Anlass",
-      facts: [fassung.participants.join("; "), fassung.place, fassung.day && formatDate(fassung.day), fassung.createdByName && `von ${fassung.createdByName}`],
-      status: { label: fassung.confirmed ? "Bestätigt" : "Eingetragen", tone: fassung.confirmed ? "ok" : "neutral", detail: formatDateTime(fassung.createdAt) },
+      facts: [
+        fassung.participants.join("; "),
+        fassung.place,
+        fassung.day && formatDate(fassung.day),
+        hoeheText(fassung),
+        fassung.createdByName && `von ${fassung.createdByName}`,
+        nachDemBuchen(fassung, data) && "nach dem Buchen",
+      ],
+      // Ohne Farbe: Diese Fassung gilt nicht mehr
+      status: { label: fassung.confirmed ? "Bestätigt" : "Eingetragen", tone: "neutral", detail: formatDateTime(fassung.createdAt) },
     }),
   );
   return (
     <Accordion inKarte>
-      <EinklappAbschnitt id="bewirtung-fassungen" titel="Frühere Fassungen" kurz={String(fassungen.length)} offen={offen} onOffen={setOffen} ebene={2}>
-        <HistoryList label="Frühere Fassungen der Angaben zur Bewirtung" entries={entries} noun="Fassungen" title="Frühere Fassungen" />
+      <EinklappAbschnitt
+        id="bewirtung-fassungen"
+        titel="Frühere Fassungen"
+        name="Frühere Fassungen der Angaben zur Bewirtung"
+        kurz={String(fassungen.length)}
+        offen={offen}
+        onOffen={setOffen}
+        ebene={2}
+      >
+        <HistoryList entries={entries} noun="Fassungen" title="Frühere Fassungen" />
       </EinklappAbschnitt>
     </Accordion>
   );
@@ -292,12 +343,15 @@ function FruehereFassungen({ fassungen }: { fassungen: Fassung[] }) {
 
 /** Absatz im Dialog „Beleg buchen?“: Haben warnt und sperrt nicht */
 export function BewirtungVorBuchen({ f }: { f: DocumentFormState }) {
-  const { hinweis } = f.bewirtung;
+  const { hinweis, angaben } = f.bewirtung;
   if (!hinweis) return null;
+  const unvollstaendig = fehlendeBewirtungsangaben(angaben).length > 0;
   return (
     <p>
-      <strong>Bewirtung:</strong> {hinweis} Das Gesetz verlangt sie zeitnah (§ 4 Abs. 5 Satz 1 Nr. 2 EStG). Du kannst trotzdem buchen und sie danach am Beleg
-      ergänzen, dann mit dem späteren Zeitpunkt.
+      <strong>Bewirtung:</strong> {hinweis}{" "}
+      {unvollstaendig
+        ? "Ohne diese Angaben kann das Finanzamt die Kosten streichen. Du kannst trotzdem buchen und sie danach ergänzen; Haben zeigt dann den späteren Zeitpunkt."
+        : "Du kannst trotzdem buchen und danach bestätigen; Haben zeigt dann den späteren Zeitpunkt."}
     </p>
   );
 }
