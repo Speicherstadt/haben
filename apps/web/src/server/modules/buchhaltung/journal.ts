@@ -16,7 +16,7 @@ import {
   periodRange,
   type Kontenrahmen,
 } from "@haben/core";
-import { and, asc, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { ownAccountName, ownAccountNames, refreshOwnAccountNames } from "../eigene-konten/index.ts";
@@ -286,18 +286,36 @@ export async function loadJournal(year: number, month: number) {
  * Zahlungsdienstleisters) fehlt die Gegenseite. `bis`: Stand am Ende dieses Tages.
  */
 export async function transitBalance(bis?: string): Promise<number> {
+  const staende = await transitStaende();
+  return staende.findLast((stand) => !bis || stand.tag <= bis)?.saldo ?? 0;
+}
+
+/** Stand des Geldtransits nach jedem Tag mit einer Buchung darauf */
+async function transitStaende(): Promise<{ tag: string; saldo: number }[]> {
   const beginn = bilanzBeginn(await loadCompany());
-  const [row] = await db
-    .select({ saldo: sql<string>`coalesce(sum(${schema.journalLines.debit} - ${schema.journalLines.credit}), 0)` })
+  const { date, kontenrahmen } = schema.journalEntries;
+  const { account, debit, credit } = schema.journalLines;
+  const rows = await db
+    .select({ tag: date, saldo: sql<string>`sum(sum(${debit} - ${credit})) over (order by ${date})` })
     .from(schema.journalLines)
     .innerJoin(schema.journalEntries, eq(schema.journalEntries.id, schema.journalLines.entryId))
     .where(
       and(
-        sql`((${schema.journalEntries.kontenrahmen} = 'SKR03' and ${schema.journalLines.account} = ${ACCOUNTS.SKR03.geldtransit})
-          or (${schema.journalEntries.kontenrahmen} = 'SKR04' and ${schema.journalLines.account} = ${ACCOUNTS.SKR04.geldtransit}))`,
-        beginn ? gte(schema.journalEntries.date, beginn) : undefined,
-        bis ? lte(schema.journalEntries.date, bis) : undefined,
+        sql`((${kontenrahmen} = 'SKR03' and ${account} = ${ACCOUNTS.SKR03.geldtransit}) or (${kontenrahmen} = 'SKR04' and ${account} = ${ACCOUNTS.SKR04.geldtransit}))`,
+        beginn ? gte(date, beginn) : undefined,
       ),
-    );
-  return Number(row?.saldo ?? 0);
+    )
+    .groupBy(date)
+    .orderBy(asc(date));
+  return rows.map(({ tag, saldo }) => ({ tag, saldo: Number(saldo) }));
+}
+
+/**
+ * Was vom Geldtransit am Ende von `bis` noch fehlt: 0, sobald das Konto danach einmal ausgeglichen war. Ein Übertrag am
+ * Monatsletzten, der erst im Folgemonat ankommt, ist damit kein fehlender (#4061).
+ */
+export async function transitOffenAm(bis: string): Promise<number> {
+  const staende = await transitStaende();
+  if (staende.some((stand) => stand.tag > bis && stand.saldo === 0)) return 0;
+  return staende.findLast((stand) => stand.tag <= bis)?.saldo ?? 0;
 }

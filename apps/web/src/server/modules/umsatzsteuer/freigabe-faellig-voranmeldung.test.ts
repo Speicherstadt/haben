@@ -135,6 +135,7 @@ describe.skipIf(!testDatabaseUrl)("Fällige Freigaben: Öffnen der Voranmeldung,
         text: "Ein Beleg wartet auf die Umbuchung vom Zwischenkonto an einem Tag in diesem Zeitraum; Haben bucht sie an diesem Tag, bis dahin fehlt ihre Steuer in den Kennzahlen.",
         link: "/belege",
         belegFilter: "gebucht",
+        kenntnis: true,
       },
     ]);
     // Andere Zeiträume und ein vergangener Zeitraum: kein Hinweis

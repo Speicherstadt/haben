@@ -6,7 +6,7 @@
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
 export { abgleichJahr, abweichungen, befundText, euerAbgleich, ohneUebernommeneZeilen, vatAbgleich, type AbgleichZeile } from "./abgleich.ts";
-export { monatsVorpruefung, vorpruefung, type MonatsVorpruefung } from "./vorpruefung.ts";
+export { freigabenHinweise, monatsVorpruefung, vorpruefung, type MonatsVorpruefung } from "./vorpruefung.ts";
 export { datevBackup, datevExport, DatevExportError, datevNumbers, datevNumbersSchema, gebuchteJahre, saveDatevNumbers } from "./datev-export.ts";
 export { chainHead, checkIntegrity, checkPruefwert, formatPruefwert, parsePruefwert, type IntegrityReport, type PruefwertResult } from "./integrity.ts";
 export { runDueFileCheck, runFileCheck, type FileCheck, type FileProblem } from "./file-integrity.ts";

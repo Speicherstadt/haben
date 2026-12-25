@@ -3,11 +3,11 @@ import { computeUstva, dueDate, gemeldeteKennzahlen, kontenklasse, kontoart, per
 import { z } from "zod";
 import { today as todayInGermany } from "../../today.ts";
 import { accountTotals, connectionStatus, listArchiveFiles, latestImport, reconciliation } from "../archiv/index.ts";
-import { vatAbgleich, vorpruefung } from "../auswertungen/index.ts";
+import { freigabenHinweise, vatAbgleich, vorpruefung } from "../auswertungen/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { accountName } from "../buchhaltung/index.ts";
 import { jahrDesTages, loadCompany } from "../stammdaten/index.ts";
-import { ausstehendeFreigaben, computeVatFigures, dauerfristFor, returnsForPeriod } from "../umsatzsteuer/index.ts";
+import { computeVatFigures, dauerfristFor, returnsForPeriod } from "../umsatzsteuer/index.ts";
 import { ustvaAusfuellliste } from "./ausfuellliste.ts";
 import { beleg, belegInput, belege, belegeInput } from "./belege.ts";
 import { BANKUMSAETZE_TOOLS } from "./bankumsaetze.ts";
@@ -161,7 +161,7 @@ export const MCP_TOOLS: McpTool[] = [
       const sent = draft ? null : (returns.find((r) => r.status === "sent") ?? null);
       // Was Haben senden würde: ein von Hand überschriebener Entwurf bleibt, ein berechneter folgt den Buchungen
       const values = draft?.source === "manuell" ? draft : (sent ?? figures);
-      const issues = sent ? [] : [...(await ausstehendeFreigaben(today)), ...(await vorpruefung(period, figures, abgleich, today))];
+      const issues = sent ? [] : [...(await freigabenHinweise(period, today)), ...(await vorpruefung(period, figures, { abgleich, heute: today }))];
       return {
         formular: `Umsatzsteuer-Voranmeldung ${period.year}`,
         zeitraum: periodKey(period),

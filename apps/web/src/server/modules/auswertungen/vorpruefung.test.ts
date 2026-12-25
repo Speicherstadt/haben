@@ -1,3 +1,4 @@
+import { ACCOUNTS } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -9,11 +10,15 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
   let sql: postgres.Sql;
   let vorpruefung: typeof import("./vorpruefung.ts");
   let umsatzsteuer: typeof import("../umsatzsteuer/index.ts");
+  let ledger: typeof import("../buchhaltung/index.ts");
+  let withActor: typeof import("../../db/actor.ts").withActor;
 
   beforeAll(async () => {
     sql = await setupTestDb();
     vorpruefung = await import("./vorpruefung.ts");
     umsatzsteuer = await import("../umsatzsteuer/index.ts");
+    ledger = await import("../buchhaltung/index.ts");
+    ({ withActor } = await import("../../db/actor.ts"));
   }, 30_000);
 
   afterAll(async () => {
@@ -44,19 +49,101 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
       { tone: "warn", link: "/bank", konto, text: expect.stringContaining("„Girokonto“ nur bis 24.04.") },
       { tone: "warn", link: "/bank", bewegung: "abgang", text: expect.stringContaining("1 Ausgabe im Zeitraum ohne Beleg") },
     ]);
-    expect(monat.hinweise).toEqual(await vorpruefung.vorpruefung(APRIL, await umsatzsteuer.computeVatFigures(APRIL), undefined, HEUTE));
+    expect(monat.hinweise).toEqual(await vorpruefung.vorpruefung(APRIL, await umsatzsteuer.computeVatFigures(APRIL), { heute: HEUTE }));
     expect(monat.voranmeldung).toMatchObject({ key: "2026-04", stand: "offen" });
+    const { MCP_TOOLS } = await import("../mcp/tools.ts");
+    const ki = (await MCP_TOOLS.find((t) => t.name === "umsatzsteuer_voranmeldung")!.run({ zeitraum: "2026-04" }, { today: HEUTE } as never)) as {
+      vorpruefung: { hinweis: string }[];
+    };
+    expect(ki.vorpruefung.map((h) => h.hinweis)).toEqual(monat.hinweise.map((h) => h.text));
   });
 
-  it("ein leerer Monat ist vollständig, sobald die Voranmeldung abgegeben ist", async () => {
-    await sql`insert into vat_returns (year, month, status, kz83, sent_at) values (2026, 4, 'sent', 0, now())`;
-    expect(await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).toMatchObject({ hinweise: [], voranmeldung: { stand: "abgegeben" } });
+  const abgeben = () => sql`insert into vat_returns (year, month, status, kz83, sent_at) values (2026, 4, 'sent', 0, now())`;
+  const befreien = () => umsatzsteuer.saveFrequency("test-user", { year: 2026, fromMonth: 1, frequency: "keine" });
+  const texte = async (monat = 4, heute = HEUTE) => (await vorpruefung.monatsVorpruefung({ year: 2026, month: monat }, heute)).hinweise.map((h) => h.text);
+
+  it("nach der Abgabe ist ohne Offenes nichts zu tun; ändert sich danach etwas, nennt sie die Kennzahl", async () => {
+    await abgeben();
+    expect(await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).toMatchObject({
+      hinweise: [],
+      bankAktuell: false,
+      voranmeldung: { stand: "abgegeben", geaendert: [] },
+    });
+    await sql`delete from vat_returns`;
+    await sql`insert into vat_returns (year, month, status, source, kz66, kz83, sent_at) values (2026, 4, 'sent', 'berechnet', 1900, -1900, now())`;
+    const geaendert = async () => (await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).voranmeldung?.geaendert;
+    expect(await geaendert()).toEqual(["Kz 66", "Kz 83"]);
+    // Beim Update übernommene Abweichungen des Jahres sind entschieden
+    const befunde = [{ jahr: 2026, text: "", bereich: "ustva", schluessel: "gesendet:2026-04:kz66", journal: 0, quelle: 1900 }];
+    await sql`insert into journal_umstellung (stichjahr_vorher, ergebnis, befunde) values (2027, 'uebernommen', ${JSON.stringify(befunde)}::jsonb)`;
+    const uebernommen = await geaendert();
+    await sql`insert into journal_umstellung (stichjahr_vorher, ergebnis, befunde) values (null, 'offen', '[]'::jsonb)`;
+    expect(uebernommen).toEqual([]);
   });
 
-  it("ein Monat, der noch läuft, gilt bis zu seinem letzten Tag als laufend", async () => {
-    const laeuft = async (heute: string) => (await vorpruefung.monatsVorpruefung(APRIL, heute)).laeuft;
-    expect(await laeuft("2026-04-30")).toBe(true);
-    expect(await laeuft("2026-05-01")).toBe(false);
+  it("nennt eine nicht abgegebene Voranmeldung nach dem Fälligkeitstag überfällig", async () => {
+    const stand = async (heute: string) => (await vorpruefung.monatsVorpruefung(APRIL, heute)).voranmeldung?.stand;
+    expect(await stand("2026-05-11")).toBe("offen");
+    expect(await stand("2026-05-12")).toBe("ueberfaellig");
+  });
+
+  it("läuft bis zum letzten Tag, hat vorher nicht begonnen, und vor dem ersten Vorgang ist nichts zu prüfen", async () => {
+    await befreien();
+    await umsatz("2026-04-01", -2_000);
+    const stand = async (monat: number, heute: string) => (await vorpruefung.monatsVorpruefung({ year: 2026, month: monat }, heute)).stand;
+    expect(await stand(4, "2026-03-31")).toBe("kuenftig");
+    expect(await stand(4, "2026-04-30")).toBe("laeuft");
+    expect(await stand(4, "2026-05-01")).toBe("vorbei");
+    expect(await stand(3, "2026-05-01")).toBe("leer");
+  });
+
+  it("Bank: aktuell nur mit Umsätzen bis zum Monatsende; Konten ohne Umsätze und mit altem Stand stehen einzeln da", async () => {
+    await befreien();
+    const giro = await umsatz("2026-01-10", -2_000);
+    await sql`insert into bank_accounts (name, iban) values ('Tagesgeld', 'DE89370400440532013000')`;
+    const mai = await vorpruefung.monatsVorpruefung({ year: 2026, month: 5 }, "2026-06-05");
+    expect(mai.bankAktuell).toBe(false);
+    expect(mai.hinweise).toEqual([
+      { tone: "info", link: "/bank", konto: giro, text: expect.stringContaining("„Girokonto“ gibt es nur Umsätze bis 10.01.2026") },
+      { tone: "info", link: "/bank", konto: expect.any(String), kenntnis: true, text: "Zum Konto „Tagesgeld“ gibt es noch keine Umsätze." },
+    ]);
+    await umsatz("2026-05-29", -2_000);
+    expect((await vorpruefung.monatsVorpruefung({ year: 2026, month: 5 }, "2026-06-05")).bankAktuell).toBe(true);
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: Geldtransit über das Monatsende fehlt nur, solange er nicht angekommen ist", async (kontenrahmen) => {
+    await sql`update company set kontenrahmen = ${kontenrahmen}`;
+    await befreien();
+    const { bank, geldtransit } = ACCOUNTS[kontenrahmen];
+    const buche = (date: string, soll: string, haben: string) =>
+      withActor("test-user", async (tx) =>
+        ledger.post(tx, await ledger.openBooks(tx), {
+          date,
+          description: "Übertrag",
+          sourceType: "manuell",
+          sourceId: crypto.randomUUID(),
+          lines: [
+            { account: soll, debit: 100_000, credit: 0, taxCode: null },
+            { account: haben, debit: 0, credit: 100_000, taxCode: null },
+          ],
+        }),
+      );
+    await buche("2026-04-30", geldtransit, bank);
+    expect((await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).hinweise).toEqual([
+      { tone: "info", link: "/konten", sachkonto: geldtransit, text: expect.stringContaining("1.000,00\u00a0€") },
+    ]);
+    await buche("2026-05-02", bank, geldtransit);
+    // Ein neuer Übertrag danach macht den April nicht wieder offen
+    await buche("2026-05-04", geldtransit, bank);
+    expect(await texte()).toEqual([]);
+    expect(await texte(5, "2026-06-05")).toEqual([expect.stringContaining("Geldtransit")]);
+  });
+
+  it("GmbH: ein Konto, das zu früh aufhört, wiegt wie in ihrer BWA", async () => {
+    await sql`update company set rechtsform = 'gmbh', versteuerung = 'soll'`;
+    await umsatz("2026-04-24", -2_000);
+    const [konto] = (await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).hinweise;
+    expect(konto).toMatchObject({ tone: "info", text: expect.stringContaining("Gebühren und Zinsen danach können fehlen") });
   });
 
   it("Quartal: nennt die Voranmeldung des Quartals, vor dessen Ende als laufend", async () => {
@@ -67,8 +154,9 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
   });
 
   it("befreit: ohne Voranmeldung", async () => {
-    await umsatzsteuer.saveFrequency("test-user", { year: 2026, fromMonth: 1, frequency: "keine" });
-    expect(await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).toMatchObject({ hinweise: [], voranmeldung: null });
+    await befreien();
+    await umsatz("2026-04-30", 5_000);
+    expect(await vorpruefung.monatsVorpruefung(APRIL, HEUTE)).toMatchObject({ stand: "vorbei", voranmeldung: null });
   });
 
   it("Kleinunternehmer: ohne Voranmeldung und ohne Sätze zur Umsatzsteuer", async () => {
@@ -83,11 +171,12 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
     expect(hinweise.map((h) => h.text)).toEqual(["1 Ausgabe im Zeitraum ohne Beleg oder Zuordnung.", "1 Zahlungseingang im Zeitraum noch nicht zugeordnet."]);
   });
 
-  it("meldet eine fällige Vorlage, die der Lauf nicht angelegt hat", async () => {
+  it("meldet fällige Vorlagen, die der Lauf nicht angelegt hat", async () => {
     await sql`insert into recurring_documents (name, supplier_name, amounts, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
       values ('Miete', 'Nordlicht', '[]'::jsonb, 'P1M', 1, date '2026-01-01', date '2026-04-01', 'sha', 'm.pdf', 'application/pdf', 100)`;
-    const texte = async (monat: number) => (await vorpruefung.monatsVorpruefung({ year: 2026, month: monat }, HEUTE)).hinweise.map((h) => h.text);
-    expect(await texte(4)).toEqual(["1 Dauerbeleg ist fällig und noch nicht angelegt."]);
+    const [kunde] = await sql<{ id: string }[]>`insert into contacts (name) values ('Rechenzentrum Süd') returning id`;
+    await sql`insert into recurring_invoices (contact_id, name, lines, recurrence, anchor_day, next_date) values (${kunde!.id}, 'Wartung', '[]'::jsonb, 'P1M', 1, date '2026-04-30')`;
+    expect(await texte(4)).toEqual(["1 wiederkehrende Rechnung ist fällig und noch nicht angelegt.", "1 Dauerbeleg ist fällig und noch nicht angelegt."]);
     expect(await texte(3)).toEqual([]);
   });
 });

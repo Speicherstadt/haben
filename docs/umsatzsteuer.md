@@ -413,15 +413,23 @@ Ein gespeicherter berechneter Entwurf friert die Zahlen nicht ein. Ändern sich 
 
 ## Vorprüfung
 
-Solange die Anmeldung nicht abgegeben ist, prüft Haben, was im Monat noch fehlt und die Zahlen verfälschen könnte. Jeder Hinweis verlinkt auf die Liste mit den gezählten Einträgen. Die Hinweise blockieren nichts, außer wartenden Belegen beim Senden.
+Solange die Anmeldung nicht abgegeben ist, prüft Haben, was im Monat noch fehlt und die Zahlen verfälschen könnte. Jeder Hinweis verlinkt auf die passende Liste, bei offenen Umsätzen, Belegen und Rechnungsentwürfen nur mit den gezählten Einträgen. Die Hinweise blockieren nichts, außer wartenden Belegen beim Senden.
 
-Dieselbe Prüfung gibt es unter **Auswertungen › Vorprüfung** für jeden Monat, auch wenn du im Quartal oder gar keine Voranmeldung abgibst oder sie schon abgegeben ist. Dort steht zusätzlich, ob die Voranmeldung fehlt und der Geldtransit ausgeglichen ist, darunter, was erledigt ist. Ist nichts offen, heißt es „April 2026 ist vollständig“, bei einem laufenden Monat „bisher ist nichts offen“. Haben rechnet bei jedem Aufruf neu und sperrt den Monat nicht. Auch der [Zugang der Steuerberatung](steuerberatung.md) sieht die Seite.
+Dieselbe Prüfung gibt es unter **Auswertungen › Vorprüfung** für jeden Monat, auch wenn du im Quartal oder gar keine Voranmeldung abgibst oder sie schon abgegeben ist. Dort steht zusätzlich:
+
+- **Voranmeldung:** ob sie fehlt, überfällig ist oder nach der Abgabe nicht mehr zu den Buchungen passt.
+- **Geldtransit:** ob am Monatsende etwas fehlte. Ein Übertrag, der erst im Folgemonat ankommt, zählt nicht.
+- **Konten mit altem Stand:** Umsätze enden mehr als drei Monate vor dem Monat. Kommen keine mehr, [leg das Konto still](bank.md#konto-stilllegen).
+- **Zur Kenntnis:** Hinweise, bei denen womöglich nichts zu tun ist. Sie halten den Monat nicht offen.
+- **Erledigt:** die Bereiche, zu denen Haben nichts gefunden hat.
+
+„April 2026 ist vollständig“ heißt es nur, wenn nichts offen ist und mindestens ein Konto Umsätze bis zum Monatsende hat. Ob ein Beleg ganz fehlt, kann Haben nicht wissen. Haben rechnet bei jedem Aufruf neu und sperrt den Monat nicht. Auch der [Zugang der Steuerberatung](steuerberatung.md) sieht die Seite.
 
 Ein noch nicht freigegebener Beleg ohne Kurs löst nur eine Warnung aus, wenn sein Belegdatum im Zeitraum liegt oder fehlt: Er ist wie andere ungebuchte Belege noch zu prüfen. Ein zum Buchen freigegebener, auf den BMF-Kurs wartender Beleg sperrt dagegen die betroffene Meldung, wenn er im Datenstand der Sendevorbereitung wartet. So verhindert Haben, dass die freigegebene Buchung unbemerkt in der Meldung fehlt.
 
 | Hinweis | Gewicht | Prüfung |
 | --- | --- | --- |
-| Umsätze vom Konto … nur bis TT.MM. | Warnung | Die Umsätze eines Kontos hören vor dem Ende des Zeitraums auf, gezählt wie in der [BWA](bwa.md). |
+| Umsätze vom Konto … nur bis TT.MM. | Warnung, bei GmbH und UG Hinweis | Die Umsätze eines Kontos hören vor dem Ende des Zeitraums auf, aber nicht mehr als drei Monate davor, gezählt wie in der [BWA](bwa.md). |
 | … wiederkehrende Rechnungen oder Dauerbelege sind fällig und noch nicht angelegt | Warnung | Haben legt sie sonst am Termin selbst an; den Grund nennt die Vorlage. |
 | … Ausgaben im Zeitraum ohne Beleg oder Zuordnung | Warnung | Bankausgänge im Monat, die nicht voll zugeordnet sind. Ohne Beleg wird keine Vorsteuer angesetzt. |
 | … Zahlungseingänge im Zeitraum noch nicht zugeordnet | Warnung bei Ist, Hinweis bei Soll | Bankeingänge im Monat ohne volle Zuordnung. Bei Ist fehlt sonst Umsatzsteuer. |

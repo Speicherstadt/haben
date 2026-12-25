@@ -7,6 +7,7 @@ export type VorpruefungZiel =
   | { to: "/bank"; search: { konto: string; bewegung?: "zugang" | "abgang"; von?: string; bis?: string } }
   | { to: "/belege"; search: { status: "gebucht" } | { status: "unvollstaendig"; von: string; bis: string } }
   | { to: "/rechnungen"; search: { status: "entwurf"; von: string; bis: string } }
+  | { to: "/konten/$konto"; params: { konto: string }; search: { von: string; bis: string } }
   | { to: "/rechnungen/wiederkehrend" | "/dauerbelege" | "/konten" | "/buchungen"; search?: undefined };
 
 export const VORPRUEFUNG_ZIEL_NAME: Record<PreflightIssue["link"], string> = {
@@ -19,7 +20,7 @@ export const VORPRUEFUNG_ZIEL_NAME: Record<PreflightIssue["link"], string> = {
   "/buchungen": "Zu den Buchungen",
 };
 
-/** Die Liste mit genau den Einträgen, die der Hinweis zählt */
+/** Die Liste zum Hinweis, wo es geht nur mit den Einträgen, die er zählt */
 export function vorpruefungZiel(issue: PreflightIssue, period: VatPeriod): VorpruefungZiel {
   const { start, end } = periodRange(period);
   const zeitraum = { von: start, bis: addDays(end, -1) };
@@ -31,6 +32,8 @@ export function vorpruefungZiel(issue: PreflightIssue, period: VatPeriod): Vorpr
       return { to: "/belege", search: issue.belegFilter ? { status: issue.belegFilter } : { status: "unvollstaendig", ...zeitraum } };
     case "/rechnungen":
       return { to: "/rechnungen", search: { status: "entwurf", ...zeitraum } };
+    case "/konten":
+      return issue.sachkonto ? { to: "/konten/$konto", params: { konto: issue.sachkonto }, search: zeitraum } : { to: "/konten" };
     default:
       return { to: issue.link };
   }
@@ -38,6 +41,7 @@ export function vorpruefungZiel(issue: PreflightIssue, period: VatPeriod): Vorpr
 
 /** Dasselbe Ziel als Pfad mit Suche, für Links außerhalb der Oberfläche */
 export function vorpruefungAdresse(issue: PreflightIssue, period: VatPeriod): string {
-  const { to, search } = vorpruefungZiel(issue, period);
-  return search ? `${to}?${new URLSearchParams(search)}` : to;
+  const ziel = vorpruefungZiel(issue, period);
+  const pfad = ziel.to === "/konten/$konto" ? `/konten/${ziel.params.konto}` : ziel.to;
+  return ziel.search ? `${pfad}?${new URLSearchParams(ziel.search)}` : pfad;
 }

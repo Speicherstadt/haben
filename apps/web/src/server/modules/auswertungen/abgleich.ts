@@ -377,15 +377,15 @@ export async function abgleichAll(today: string, q: Db | Tx = db): Promise<Abgle
 }
 
 /** Abweichungen und Hinweise des Abgleichs als Meldungen für die Vorprüfung der Voranmeldung */
-export function abgleichIssues({ zeilen, hinweise }: Abgleich): PreflightIssue[] {
+export function abgleichIssues({ zeilen, hinweise }: Abgleich, meldung = true): PreflightIssue[] {
   return [
     ...abweichungen(zeilen.filter((z) => z.bereich === "ustva")).map(
       (z): PreflightIssue => ({
         tone: "warn",
-        text: `Im Journal passt etwas nicht: ${z.posten}, gebucht ${formatEuro(z.journal)}, ${z.gegen} ${formatEuro(z.quelle)}. Bitte vor dem Senden klären.`,
+        text: `Im Journal passt etwas nicht: ${z.posten}, gebucht ${formatEuro(z.journal)}, ${z.gegen} ${formatEuro(z.quelle)}. Bitte ${meldung ? "vor dem Senden " : ""}klären.`,
         link: "/konten",
       }),
     ),
-    ...hinweise.map((text): PreflightIssue => ({ tone: "info", text, link: "/konten" })),
+    ...hinweise.map((text): PreflightIssue => ({ tone: "info", text, link: "/konten", kenntnis: true })),
   ];
 }

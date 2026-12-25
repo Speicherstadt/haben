@@ -61,6 +61,14 @@ export async function faelligeVorlagen(bis: string, q: Db | Tx = db): Promise<{ 
   };
 }
 
+/** Der früheste Tag mit einem Umsatz, Beleg, einer Rechnung oder Buchung; null in einer leeren Firma */
+export async function ersterVorgang(q: Db | Tx = db): Promise<string | null> {
+  const [row] = await q.execute<{ tag: string | null }>(sql`select least(
+    (select min(date) from journal_entries), (select min(booking_date) from bank_transactions),
+    (select min(document_date) from documents), (select min(issue_date) from invoices))::text as tag`);
+  return row?.tag ?? null;
+}
+
 /**
  * Wie weit die Umsätze je Konto reichen: das späteste Ende eines Imports, der letzte Umsatz oder bei einem Zahlungsdienstleister
  * mit Abruf der Tag vor dem letzten Abruf (in Berlin), wenn der gelungen ist, je nachdem, was später ist. Der Abruf speichert

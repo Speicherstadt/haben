@@ -17,6 +17,7 @@ describe("Ziele der Vorprüfung (#4061)", () => {
     expect(vorpruefungAdresse({ ...warn, link: "/belege", belegFilter: "gebucht" }, APRIL)).toBe("/belege?status=gebucht");
     expect(vorpruefungAdresse({ ...warn, link: "/bank", konto: "k1" }, APRIL)).toBe("/bank?konto=k1");
     expect(vorpruefungAdresse({ ...warn, link: "/konten" }, APRIL)).toBe("/konten");
+    expect(vorpruefungAdresse({ ...warn, link: "/konten", sachkonto: "1360" }, APRIL)).toBe("/konten/1360?von=2026-04-01&bis=2026-04-30");
   });
 
   it("nimmt für ein Quartal alle drei Monate", () => {

@@ -213,12 +213,19 @@ export interface PreflightIssue {
   bewegung?: "zugang" | "abgang";
   /** Nur bei `/bank`: das eine Konto, um das es geht */
   konto?: string;
+  /** Nur bei `/konten`: das Sachkonto, um das es geht */
+  sachkonto?: string;
   /** Nur bei `/belege`: Filter der Liste. Belege, die auf die Umbuchung warten, zeigt „Gebucht“, nicht „Zu prüfen“ (#2872) */
   belegFilter?: "gebucht";
+  /** Nur zur Kenntnis: Zu tun ist womöglich nichts, der Zeitraum gilt trotzdem als erledigt (Monatsansicht) */
+  kenntnis?: true;
 }
 
-/** Was im Zeitraum noch offen ist und die Zahlen verfälschen könnte; mit dem Rest der Vorprüfung in auswertungen/vorpruefung.ts */
-export async function preflight(period: VatPeriod, figures: VatFigures): Promise<PreflightIssue[]> {
+/**
+ * Was im Zeitraum noch offen ist und die Zahlen verfälschen könnte; mit dem Rest der Vorprüfung in auswertungen/vorpruefung.ts.
+ * `meldung`: Zum Zeitraum gehört eine Voranmeldung, sonst sprechen die Sätze nicht davon.
+ */
+export async function preflight(period: VatPeriod, figures: VatFigures, meldung = true): Promise<PreflightIssue[]> {
   const { start, end } = periodRange(period);
   const issues: PreflightIssue[] = [];
   // Kleinunternehmer ziehen keine Vorsteuer ab und schulden keine Umsatzsteuer (§ 19 UStG)
@@ -244,18 +251,19 @@ export async function preflight(period: VatPeriod, figures: VatFigures): Promise
   if (offen.belege > 0) {
     issues.push({ tone: "warn", text: `${offen.belege} ${offen.belege === 1 ? "Beleg ist" : "Belege sind"} noch nicht gebucht.`, link: "/belege" });
   }
-  const wartend = await wartendeBelegeText(period);
-  if (wartend) issues.push({ tone: "warn", text: `${wartend} Gesendet wird erst danach.`, link: "/belege", belegFilter: "gebucht" });
+  const wartend = await wartendeBelegeText(period, db, meldung);
+  if (wartend) issues.push({ tone: "warn", text: meldung ? `${wartend} Gesendet wird erst danach.` : wartend, link: "/belege", belegFilter: "gebucht" });
   if (offen.rechnungsentwuerfe > 0) {
     const n = offen.rechnungsentwuerfe;
     issues.push({ tone: "info", text: `${n} ${n === 1 ? "Rechnungsentwurf" : "Rechnungsentwürfe"} mit Datum im Zeitraum.`, link: "/rechnungen" });
   }
 
-  if (figures.steuerfrei !== 0) {
+  if (meldung && figures.steuerfrei !== 0) {
     issues.push({
       tone: "warn",
       text: "Im Zeitraum gibt es Umsätze zu 0 % ohne Kennzahl: eine freie Buchung mit dem Schlüssel „frei“ oder eine ältere oder übernommene Rechnung. Haben meldet sie nicht; gehören sie in eine Kennzahl, etwa Photovoltaik in Kz 87, trag sie unter „Werte von Hand ändern“ ein.",
       link: "/buchungen",
+      kenntnis: true,
     });
   }
   return issues;
