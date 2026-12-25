@@ -87,4 +87,4 @@ Jede Frist und Stufe erinnert nur einmal. War der Server aus, holt der nächste 
 
 ## Verantwortung für das Kalender-Abo
 
-Das Abo hat einen verantwortlichen Inhaber. Wird er [gesperrt oder entfernt](steuerberatung.md#sperren-und-entfernen) oder verliert er bei einer SSO-Anmeldung die Inhaberrolle, wird das Abo deaktiviert; ohne erneute SSO-Anmeldung gilt es höchstens 30 Tage. Ein Inhaber kann es übernehmen und reaktivieren, der Link bleibt gleich; ein beendetes Abo braucht einen neuen Link. Wer den Link erzeugt, übernommen oder beendet hat, steht im Änderungsprotokoll.
+Das Abo hat einen verantwortlichen Inhaber. Wird er [gesperrt oder entfernt](steuerberatung.md#sperren-und-entfernen) oder verliert er bei einer SSO-Anmeldung die Inhaberrolle, wird das Abo deaktiviert; ohne erneute SSO-Anmeldung gilt es höchstens 30 Tage. Ein Inhaber kann es in den ersten fünf Minuten nach seiner Anmeldung übernehmen und reaktivieren, der Link bleibt gleich; ein beendetes Abo braucht einen neuen Link. Wer den Link erzeugt, übernommen oder beendet hat, steht im Änderungsprotokoll.

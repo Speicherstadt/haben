@@ -41,6 +41,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `contact_tags` | Zuordnung eines Tags zu einem Kontakt, nicht Teil der Kontaktversion | löschbar, Audit, kein `TRUNCATE` |
 | `bankverbindungen` | Weitere Zahlungskonten für Rechnungen und Angebote: Bezeichnung, IBAN (eindeutig), BIC, Bank, Kontoinhaber | löschbar, Audit |
 | `contact_persons` | Ansprechpartner eines Kontakts, höchstens ein aktiver davon Standard für neue Belege (eindeutiger Teilindex, `CHECK`) | löschbar, solange kein Angebot, keine Rechnung und keine Vorlage einer wiederkehrenden Rechnung auf die Person zeigt (Fremdschlüssel), Audit, kein `TRUNCATE` |
+| `contact_notes` | Notizen am Kontakt (#2378): Text, Autor und Zeit, letzte Änderung, bei übernommenen Quelle und Kennung dort (zusammen eindeutig) | löschbar, Audit (im Jahresarchiv ohne Text), kein `TRUNCATE` |
 | `sepa_mandates` | SEPA-Lastschriftmandate eines Kunden: Mandatsreferenz (eindeutig ohne Rücksicht auf Groß- und Kleinschreibung), Datum der Unterschrift, CORE oder B2B, Sequenz des ersten Einzugs aus Haben, letzter Einzug vor Haben, Kontoinhaber, IBAN, BIC | nur anhängen, Audit |
 | `sepa_mandate_files` | Unterschriebenes Mandat als PDF im Dokumentenspeicher (SHA-256) | nur anhängen, Audit |
 | `sepa_mandate_revocations` | Widerruf eines Mandats mit Tag und Grund | nur anhängen, Audit |

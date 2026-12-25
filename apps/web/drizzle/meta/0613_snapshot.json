@@ -1,5 +1,5 @@
 {
-  "id": "12582ab7-8ccd-4c4c-924c-c98edd776285",
+  "id": "576de0eb-b8a2-424a-861e-593503a6e603",
   "prevId": "41d47c2a-47a7-4914-97d9-ce41cc68c540",
   "version": "7",
   "dialect": "postgresql",
@@ -6683,6 +6683,160 @@
       },
       "isRLSEnabled": false
     },
+    "public.contact_notes": {
+      "name": "contact_notes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "contact_notes_contact": {
+          "name": "contact_notes_contact",
+          "columns": [
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "contact_notes_source_external": {
+          "name": "contact_notes_source_external",
+          "columns": [
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "contact_notes_text_trgm_idx": {
+          "name": "contact_notes_text_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"text\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "contact_notes_contact_id_contacts_id_fk": {
+          "name": "contact_notes_contact_id_contacts_id_fk",
+          "tableFrom": "contact_notes",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "contact_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "contact_notes_text": {
+          "name": "contact_notes_text",
+          "value": "length(btrim(\"contact_notes\".\"text\")) > 0"
+        },
+        "contact_notes_origin": {
+          "name": "contact_notes_origin",
+          "value": "(\"contact_notes\".\"source\" is null) = (\"contact_notes\".\"external_id\" is null)"
+        },
+        "contact_notes_updated": {
+          "name": "contact_notes_updated",
+          "value": "(\"contact_notes\".\"updated_by\" is null) = (\"contact_notes\".\"updated_at\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.contact_persons": {
       "name": "contact_persons",
       "schema": "",
@@ -9364,13 +9518,7 @@
           "name": "counter_document_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "counter_allocation_id": {
-          "name": "counter_allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "settlement_id": {
           "name": "settlement_id",
@@ -9439,21 +9587,6 @@
           "columns": [
             {
               "expression": "counter_document_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "document_settlements_aufladung": {
-          "name": "document_settlements_aufladung",
-          "columns": [
-            {
-              "expression": "counter_allocation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9543,19 +9676,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "document_settlements_counter_allocation_id_allocations_id_fk": {
-          "name": "document_settlements_counter_allocation_id_allocations_id_fk",
-          "tableFrom": "document_settlements",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "counter_allocation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "document_settlements_reverses_fk": {
           "name": "document_settlements_reverses_fk",
           "tableFrom": "document_settlements",
@@ -9577,10 +9697,6 @@
         "document_settlements_two": {
           "name": "document_settlements_two",
           "value": "\"document_settlements\".\"document_id\" <> \"document_settlements\".\"counter_document_id\""
-        },
-        "document_settlements_gegenseite": {
-          "name": "document_settlements_gegenseite",
-          "value": "num_nonnulls(\"document_settlements\".\"counter_document_id\", \"document_settlements\".\"counter_allocation_id\") = 1"
         },
         "document_settlements_amount": {
           "name": "document_settlements_amount",

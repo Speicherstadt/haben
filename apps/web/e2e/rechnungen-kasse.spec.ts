@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day } from "./daten.ts";
@@ -939,9 +939,16 @@ test("Ansprechpartner: der Standard ist bei mehreren in Rechnung und Angebot gle
 
   // Höchstens einer: Jonas löst Lea ab; eine deaktivierte Person hat den Haken nicht
   await go(kontakt);
+  // Auch wenn das Neuladen dauert: Das nächste Formular zeigt den gespeicherten Stand, nicht den vorigen
+  const spaeter = async (route: Route) => {
+    if (route.request().method() === "GET") await new Promise((weiter) => setTimeout(weiter, 1000));
+    await route.continue();
+  };
+  await page.route("**/_serverFn/**", spaeter);
   await standardSetzen("Jonas Muster", true);
   await karte.getByRole("button", { name: "Lea Beispiel ändern" }).click();
   await expect(haken).not.toBeChecked();
+  await page.unroute("**/_serverFn/**", spaeter);
   await aendern.getByRole("button", { name: "Abbrechen" }).click();
   await karte.getByRole("button", { name: "Mara Beispielmann ändern" }).click();
   await expect(aendern).toBeVisible();

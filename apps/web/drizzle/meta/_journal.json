@@ -4296,8 +4296,22 @@
     {
       "idx": 613,
       "version": "7",
-      "when": 1798210624425,
-      "tag": "0613_guthaben_verrechnung",
+      "when": 1798209542099,
+      "tag": "0613_kontakt_notizen",
+      "breakpoints": true
+    },
+    {
+      "idx": 614,
+      "version": "7",
+      "when": 1798209567427,
+      "tag": "0614_kontakt_notizen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 615,
+      "version": "7",
+      "when": 1798218782968,
+      "tag": "0615_guthaben_verrechnung",
       "breakpoints": true
     }
   ]
