@@ -267,8 +267,9 @@ export const company = pgTable(
     /**
      * Mahnwesen: Basiszinssatz (null = keine Verzugszinsen), Mahngebühr je Stufe,
      * Zahlungsfrist in Tagen. autoBaseRate: Basiszinssatz von der Bundesbank automatisch abrufen (ausdrücklich
-     * einzuschalten); baseRateSince: Halbjahr (JJJJ-01 oder JJJJ-07), für das der Abruf den Satz bestätigt hat.
-     * Beide fehlen in älteren Zeilen.
+     * einzuschalten); baseRateSince: Halbjahr (JJJJ-01 oder JJJJ-07), für das der Abruf den Satz bestätigt hat;
+     * reminderAfterDays: Tage nach der Fälligkeit, bis Haben eine Zahlungserinnerung vorbereitet (#4064). Alle drei fehlen
+     * in älteren Zeilen.
      */
     dunning: geprueftesJsonb("dunning", gespeichertesMahnwesen)
       .notNull()
@@ -1549,6 +1550,8 @@ export const contacts = pgTable(
     taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
     /** Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058), nur für den Hinweis am Beleg; null = nichts vermerkt */
     eInvoiceExemption: text("e_invoice_exemption", { enum: E_INVOICE_EXEMPTIONS }),
+    /** Haben bereitet zu überfälligen Rechnungen dieses Kunden eine Zahlungserinnerung vor (#4064); gesendet wird erst nach der Freigabe */
+    paymentReminders: boolean("payment_reminders").notNull().default(false),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
@@ -6672,6 +6675,8 @@ export const dunnings = pgTable(
     /** Nur bei Zeilen aus der Zeit vor #2835; seither liegt das PDF im Dokumentenspeicher unter `pdfSha256` */
     pdf: bytea("pdf"),
     pdfSha256: text("pdf_sha256").notNull(),
+    /** Von Haben vorbereitet und gesammelt freigegeben (#4064); false: von Hand oder über die REST-API gemahnt */
+    prepared: boolean("prepared").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

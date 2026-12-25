@@ -21,6 +21,8 @@ export const mahnwesenEingabe = z.object({
   deadlineDays: z.number().int().min(1).max(60),
   /** Basiszinssatz zum 1. Januar und 1. Juli bei der Bundesbank abrufen (opt-in); fehlt = unverändert */
   autoBaseRate: z.boolean().optional(),
+  /** Tage nach der Fälligkeit, bis Haben eine Zahlungserinnerung vorbereitet (#4064); fehlt = ERINNERUNG_TAGE_VORGABE */
+  reminderAfterDays: z.number().int().min(1).max(60).optional(),
 });
 
 export const gespeichertesMahnwesen = mahnwesenEingabe.extend({

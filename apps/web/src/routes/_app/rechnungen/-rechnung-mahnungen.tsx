@@ -57,7 +57,8 @@ export function Mahnverlauf({
             {DUNNING_LEVELS[d.level as DunningLevel].label} vom {formatDate(d.date)}
           </NewTabLink>
           <span className="small muted">
-            {formatEuro(d.total)} bis {formatDate(d.dueDate)}{" "}
+            {formatEuro(d.total)} bis {formatDate(d.dueDate)}
+            {d.prepared && " · von Haben vorbereitet"}{" "}
             {inhaber && mahnwesen && !data.dunningHold && (
               <button type="button" className="link-button" onClick={() => onMail(d.id)}>
                 per E-Mail

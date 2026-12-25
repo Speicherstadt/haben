@@ -1,4 +1,4 @@
-import { baseRateError, dunningFeeError, formatRateMonth } from "@haben/core";
+import { baseRateError, dunningFeeError, ERINNERUNG_TAGE_VORGABE, formatRateMonth } from "@haben/core";
 import type { loadCompany } from "../../server/modules/stammdaten/index.ts";
 import { BaseRateLookup } from "../BaseRateLookup.tsx";
 import { Field } from "../Field.tsx";
@@ -56,6 +56,19 @@ export function Mahnwesen({
         </Field>
         <Field label="Zahlungsfrist in Mahnungen (Tage)">
           {(control) => <input {...control} name="dunning-deadlineDays" inputMode="numeric" defaultValue={company.dunning.deadlineDays} />}
+        </Field>
+        <Field
+          label="Zahlungserinnerung vorbereiten (Tage nach Fälligkeit)"
+          hint="Nur für Kunden, bei denen das eingeschaltet ist (Kontakt › Weitere Angaben). Gesendet wird erst nach deiner Freigabe."
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="dunning-reminderAfterDays"
+              inputMode="numeric"
+              defaultValue={company.dunning.reminderAfterDays ?? ERINNERUNG_TAGE_VORGABE}
+            />
+          )}
         </Field>
       </div>
       <p id="base-rate-hint" className="field-hint">

@@ -63,6 +63,8 @@ function frueher({ form, company, rechtsform, skonto, fees, privatanteile }: Ein
       fees: { "1": parseEuro(fees["1"] || "0") ?? 0, "2": parseEuro(fees["2"] || "0") ?? 0, "3": parseEuro(fees["3"] || "0") ?? 0 },
       deadlineDays: Number(text("dunning-deadlineDays") || 10),
       autoBaseRate: form.get("dunning-autoBaseRate") === "on",
+      // Nach der Teilung dazugekommen: Tage bis zur Zahlungserinnerung (#4064)
+      reminderAfterDays: Number(text("dunning-reminderAfterDays") || 7),
     },
     privateShares: privatanteilWerte(privatanteile, gesellschaft),
   };
@@ -96,6 +98,7 @@ const felder = {
   bic: "coba de ff",
   "dunning-baseRate": "2,27",
   "dunning-deadlineDays": "14",
+  "dunning-reminderAfterDays": "21",
   paymentTermDays: "",
   zahlungssatz: "Bitte zahle bis {faellig}.",
   schlusssatzAngebot: "Gilt bis {gueltig}.",

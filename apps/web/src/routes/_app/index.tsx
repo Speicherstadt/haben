@@ -5,7 +5,15 @@ import { daysUntil, formatDate, formatDateTime, formatLongDate } from "../../lib
 import { EricHinweis } from "../../components/EricHinweis.tsx";
 import { KleinunternehmerHinweise } from "../../components/KleinunternehmerHinweise.tsx";
 import { shownAtFirst } from "../../components/TrimmedList.tsx";
-import { UebersichtAufgaben, belegeAufgaben, fristAufgaben, mindestbestandAufgaben, ordneAufgaben, type Todo } from "../../components/UebersichtAufgaben.tsx";
+import {
+  UebersichtAufgaben,
+  belegeAufgaben,
+  erinnerungsAufgaben,
+  fristAufgaben,
+  mindestbestandAufgaben,
+  ordneAufgaben,
+  type Todo,
+} from "../../components/UebersichtAufgaben.tsx";
 import { umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
 import { LetzteRechnungen } from "../../components/UebersichtRechnungen.tsx";
 import { UebersichtKennzahlen, ohneKennzahlen, type UebersichtDaten } from "../../components/UebersichtKennzahlen.tsx";
@@ -13,6 +21,7 @@ import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getInvoiceSummary } from "../../server/functions/invoices.ts";
 import { getMindestbestandWarnung } from "../../server/functions/liquiditaet.ts";
 import { getOverview } from "../../server/functions/vat.ts";
+import { getErinnerungenAnzahl } from "../../server/functions/zahlungserinnerung.ts";
 import { einrichtungsAufgaben } from "../../lib/einrichtung.ts";
 import { offeneAfaText } from "../../lib/offene-afa.ts";
 import { ermutigung, gruss } from "../../lib/begruessung.ts";
@@ -20,8 +29,14 @@ import { useBereichAktiv } from "../../lib/use-bereich.ts";
 
 export const Route = createFileRoute("/_app/")({
   loader: async () => {
-    const [vat, invoices, backup, mindestbestand] = await Promise.all([getOverview(), getInvoiceSummary(), getBackupStatus(), getMindestbestandWarnung()]);
-    return { ...vat, invoices, backup, mindestbestand };
+    const [vat, invoices, backup, mindestbestand, erinnerungen] = await Promise.all([
+      getOverview(),
+      getInvoiceSummary(),
+      getBackupStatus(),
+      getMindestbestandWarnung(),
+      getErinnerungenAnzahl(),
+    ]);
+    return { ...vat, invoices, backup, mindestbestand, erinnerungen };
   },
   head: () => ({ meta: [{ title: tabTitel("Übersicht") }] }),
   component: OverviewPage,
@@ -191,6 +206,7 @@ function OverviewPage() {
       to: mahnwesen ? "/rechnungen/mahnwesen" : "/rechnungen",
     });
   }
+  if (mahnwesen) todos.push(...erinnerungsAufgaben(data.erinnerungen));
   for (const appeal of data.appeals) {
     const days = daysUntil(appeal.fristende);
     todos.push({

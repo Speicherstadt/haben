@@ -147,6 +147,7 @@ export * from "./vertraege.ts";
 export * from "./base-rate.ts";
 export * from "./belegart.ts";
 export * from "./dunning.ts";
+export * from "./zahlungserinnerung.ts";
 export * from "./mail-templates.ts";
 export * from "./vorsteuerabzug.ts";
 export * from "./lohnsteuer/index.ts";

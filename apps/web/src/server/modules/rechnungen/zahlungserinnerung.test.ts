@@ -1,0 +1,380 @@
+import nodemailer from "nodemailer";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+
+type Gesendet = { to: string; subject: string; text: string; attachments?: { filename: string }[] };
+
+/** Rechnungen vom 1.9.2026 mit 14 Tagen Ziel: fällig am 15.9. */
+const HEUTE = "2026-10-15";
+const IBAN = "DE89370400440532013000";
+
+/*
+ * Vorbereitete Zahlungserinnerungen (#4064): Haben bereitet nur vor und sendet erst nach der Freigabe. Jede Bremse gilt beim
+ * Vorbereiten und beim Freigeben noch einmal, je Rechnung entsteht höchstens eine Erinnerung.
+ */
+describe.skipIf(!testDatabaseUrl)("Vorbereitete Zahlungserinnerungen (Postgres, #4064)", () => {
+  let erinnerung: typeof import("./zahlungserinnerung.ts");
+  let invoices: typeof import("./index.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
+  let bank: typeof import("../bank/index.ts");
+  let mail: typeof import("../mail/mail.ts");
+  let sql: postgres.Sql;
+  let kunde: string;
+  let konto: string;
+  const actor = "test-user";
+  const gesendet: Gesendet[] = [];
+  let postfachVoll = false;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    erinnerung = await import("./zahlungserinnerung.ts");
+    invoices = await import("./index.ts");
+    contacts = await import("../stammdaten/contacts.ts");
+    bank = await import("../bank/index.ts");
+    mail = await import("../mail/mail.ts");
+    mail.setMailTransportForTests(() => {
+      const transport = nodemailer.createTransport({ jsonTransport: true });
+      return {
+        sendMail: async (message: Gesendet) => {
+          if (postfachVoll) throw new Error("Postfach voll");
+          gesendet.push(message);
+          return transport.sendMail(message);
+        },
+      };
+    });
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  const kontakt = (name: string, felder: Record<string, unknown> = {}) =>
+    contacts.createContact(actor, {
+      kundennummer: "",
+      name,
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "buchhaltung@nordwerk.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+      paymentReminders: true,
+      ...felder,
+    } as never);
+
+  /** Festgeschrieben und, wenn nicht anders verlangt, aus Haben per E-Mail an den Kunden gesendet */
+  async function rechnung(
+    net = 100_000,
+    { gesendetAn = "buchhaltung@nordwerk.example", ...felder }: Record<string, unknown> & { gesendetAn?: string | null } = {},
+  ) {
+    const entwurf = await invoices.createDraft(actor, {
+      contactId: kunde,
+      issueDate: "2026-09-01",
+      serviceFrom: null,
+      serviceTo: "2026-09-01",
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: net, taxRate: 1900 }],
+      ...felder,
+    } as never);
+    const fertig = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+    if (gesendetAn !== null) {
+      await invoices.sendInvoiceMail(actor, fertig.id, { to: gesendetAn, subject: "Rechnung", body: "Anbei die Rechnung." });
+      gesendet.length = 0;
+    }
+    return fertig;
+  }
+
+  /** Abruf oder Datei bis zu diesem Tag, ohne Umsätze */
+  const abgerufenBis = (tag: string) =>
+    sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
+      values (${konto}, 'Abruf', ${crypto.randomUUID()}, 'camt053', '2026-09-01', ${tag}, 0, 1)`;
+
+  async function eingang(amount: number, felder: { purpose?: string; name?: string; tag?: string } = {}) {
+    const [imported] = await sql`select id from bank_imports limit 1`;
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
+      values (${konto}, ${imported!.id}, ${felder.tag ?? "2026-10-14"}, ${amount}, 'EUR', ${felder.name ?? "Unbekannt"}, ${felder.purpose ?? "Zahlung"}, ${crypto.randomUUID()})`;
+  }
+
+  const liste = (heute = HEUTE) => erinnerung.zahlungserinnerungen(heute, bank.mahnBankstand);
+  const freigeben = async (auswahl?: { id: string; open: number; empfaenger: string }[], heute = HEUTE) =>
+    erinnerung.gibErinnerungenFrei(actor, auswahl ?? (await liste(heute)).bereit, heute, bank.mahnBankstand);
+  const mahnungen = async () =>
+    (await sql`select invoice_id, level, fee, flat_fee, interest, open, total, due_date::text, prepared from dunnings order by created_at`).map((r) => ({
+      ...r,
+    }));
+
+  beforeEach(async () => {
+    gesendet.length = 0;
+    postfachVoll = false;
+    await leeren(sql)`truncate mail_log, mail_settings, dunning_holds, dunnings, write_offs, allocations, bank_manual_entries, bank_transactions, bank_imports,
+      bank_accounts, journal_lines, journal_entries, invoice_lines, invoices, recurring_invoices, invoice_number_counters, contact_versions, contacts, company,
+      letterhead_profiles cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank, dunning)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456',
+              '198/113/10010', 'DE123456789', 'BY', ${IBAN}, 'COBADEFFXXX', 'Commerzbank',
+              '{"baseRate": 127, "fees": {"1": 250, "2": 500, "3": 1000}, "deadlineDays": 10}'::jsonb)`;
+    kunde = (await kontakt("Nordwerk Software GmbH", { kundennummer: "10001" })).id;
+    konto = (await bank.createAccount(actor, { name: "Geschäftskonto", iban: IBAN })).id;
+    await abgerufenBis("2026-10-14");
+    await mail.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "max",
+      password: "geheim",
+      fromAddress: "rechnung@testfirma.example",
+      reminderTo: "max@testfirma.example",
+      remindersEnabled: false,
+      reminderDays: [],
+    });
+  }, 30_000);
+
+  it("bereitet nur für eingeschaltete Kunden vor und sendet dabei nichts", async () => {
+    const offen = await rechnung();
+    kunde = (await kontakt("Südwerk GmbH", { kundennummer: "10002", paymentReminders: false })).id;
+    await rechnung();
+
+    const { bereit, angehalten, nichtGesendet } = await liste();
+    expect(bereit).toEqual([
+      expect.objectContaining({
+        id: offen.id,
+        number: offen.number,
+        customer: "Nordwerk Software GmbH",
+        open: 119_000,
+        empfaenger: "buchhaltung@nordwerk.example",
+      }),
+    ]);
+    expect([angehalten, nichtGesendet]).toEqual([[], []]);
+    expect(await mahnungen()).toEqual([]);
+    expect(gesendet).toEqual([]);
+  });
+
+  it("wartet die eingestellten Tage nach der Fälligkeit ab, ohne Einstellung sieben", async () => {
+    await rechnung();
+    expect((await liste("2026-09-21")).bereit).toHaveLength(0);
+    await abgerufenBis("2026-09-22");
+    expect((await liste("2026-09-22")).bereit).toHaveLength(1);
+
+    await sql`update company set dunning = dunning || '{"reminderAfterDays": 30}'::jsonb`;
+    expect((await liste("2026-10-14")).bereit).toHaveLength(0);
+    expect((await liste("2026-10-15")).bereit).toHaveLength(1);
+  });
+
+  it("die Freigabe erstellt die erste Stufe ohne Gebühr und Zinsen und sendet sie an die Adresse der Rechnung", async () => {
+    const invoice = await rechnung(100_000, { gesendetAn: "rechnungen@nordwerk.example" });
+
+    expect(await freigeben()).toEqual([{ id: invoice.id, nummer: invoice.number, fehler: null, versand: { status: "gesendet" } }]);
+
+    expect(await mahnungen()).toEqual([
+      {
+        invoice_id: invoice.id,
+        level: 1,
+        fee: 0,
+        flat_fee: 0,
+        interest: 0,
+        open: 119_000,
+        total: 119_000,
+        due_date: "2026-10-25",
+        prepared: true,
+      },
+    ]);
+    expect(gesendet).toHaveLength(1);
+    expect(gesendet[0]!.to).toBe("rechnungen@nordwerk.example");
+    expect(gesendet[0]!.attachments!.map((a) => a.filename)).toEqual([expect.stringMatching(/^Zahlungserinnerung-/)]);
+    const [protokoll] = await invoices.mailsForInvoice(invoice.id);
+    expect(protokoll).toMatchObject({ kind: "mahnung", ok: true, recipient: "rechnungen@nordwerk.example", vorbereitet: true });
+    expect((await invoices.dunningsFor([invoice.id]))[0]).toMatchObject({ level: 1, prepared: true });
+  });
+
+  it("geht je Rechnung höchstens einmal hinaus, auch bei zwei gleichzeitigen Klicks", async () => {
+    await rechnung();
+    const auswahl = (await liste()).bereit;
+
+    await Promise.all([freigeben(auswahl), freigeben(auswahl)]);
+    await freigeben(auswahl);
+
+    expect(await mahnungen()).toHaveLength(1);
+    expect(gesendet).toHaveLength(1);
+    expect(await liste()).toEqual({ bereit: [], angehalten: [], nichtGesendet: [] });
+    // Auch nach der Frist folgt nichts von selbst: Die nächste Stufe bleibt Handarbeit
+    await abgerufenBis("2026-11-30");
+    expect(await liste("2026-11-30")).toEqual({ bereit: [], angehalten: [], nichtGesendet: [] });
+  });
+
+  it("bereitet nichts vor, wenn schon von Hand gemahnt ist, und sendet eine Mahnung von Hand nicht mit", async () => {
+    const invoice = await rechnung();
+    const auswahl = (await liste()).bereit;
+    await invoices.createDunning(
+      actor,
+      { invoiceId: invoice.id, level: 1, dueDate: "2026-10-25", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" } as never,
+      HEUTE,
+    );
+
+    expect(await liste()).toEqual({ bereit: [], angehalten: [], nichtGesendet: [] });
+    expect(await freigeben(auswahl)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/steht nicht mehr/), versand: null })]);
+    expect(await mahnungen()).toHaveLength(1);
+    expect(gesendet).toEqual([]);
+  });
+
+  /** Beide Zeitpunkte: vor dem Vorbereiten und zwischen Vorbereiten und Freigeben */
+  async function haeltAn(bremse: () => Promise<unknown>, grund: RegExp, heute = HEUTE) {
+    await rechnung();
+    const auswahl = (await liste()).bereit;
+    expect(auswahl).toHaveLength(1);
+    await bremse();
+
+    const danach = await liste(heute);
+    expect(danach.bereit).toEqual([]);
+    expect(danach.angehalten).toEqual([expect.objectContaining({ id: auswahl[0]!.id, grund: expect.stringMatching(grund) })]);
+    expect(await freigeben(auswahl, heute)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(grund), versand: null })]);
+    expect(await mahnungen()).toEqual([]);
+    expect(gesendet).toEqual([]);
+  }
+
+  it("hält an, wenn im Bankabgleich eine Zahlung über den offenen Betrag wartet", () => haeltAn(() => eingang(119_000), /Zahlungseingang/));
+
+  it("hält auch bei einem Eingang an, der nur mit Skonto zur Rechnung passt", async () => {
+    await rechnung(100_000, { skonto: [{ days: 14, percent: 200 }], paymentTermDays: 14 });
+    await eingang(116_620, { name: "Unbekannt", purpose: "Danke", tag: "2026-09-10" });
+    expect((await liste()).angehalten).toEqual([expect.objectContaining({ grund: expect.stringMatching(/Zahlungseingang/) })]);
+  });
+
+  it("hält an, wenn das Konto auf der Rechnung länger nicht abgerufen ist", async () => {
+    await haeltAn(async () => {}, /nur bis 14\.10\.2026/, "2026-10-18");
+    await abgerufenBis("2026-10-18");
+    expect((await liste("2026-10-18")).bereit).toHaveLength(1);
+  });
+
+  it("ein von Hand eingetragener Umsatz macht das Konto nicht aktuell", () =>
+    haeltAn(
+      () => sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
+        values (${konto}, 'Von Hand', ${crypto.randomUUID()}, 'hand', '2026-10-18', '2026-10-18', 1, 0)`,
+      /nur bis 14\.10\.2026/,
+      "2026-10-18",
+    ));
+
+  it("hält an, wenn Haben das Konto auf der Rechnung nicht kennt", async () => {
+    await sql`update company set iban = 'DE02120300000000202051'`;
+    await rechnung();
+    expect((await liste()).angehalten).toEqual([expect.objectContaining({ grund: expect.stringMatching(/nicht im Bankabgleich/) })]);
+  });
+
+  it("hält an, wenn die Rechnung vom Mahnen ausgenommen ist", () =>
+    haeltAn(async () => {
+      const [row] = await sql`select id from invoices`;
+      await invoices.setDunningHold(actor, { invoiceId: row!.id, until: "2026-10-31", reason: "Reklamation" }, HEUTE);
+    }, /31\.10\.2026/));
+
+  it("nennt Rechnungen, die Haben nie erfolgreich per E-Mail geschickt hat, als angehalten", async () => {
+    await rechnung(100_000, { gesendetAn: null });
+    postfachVoll = true;
+    await rechnung(20_000);
+
+    const { bereit, angehalten } = await liste();
+    expect(bereit).toEqual([]);
+    expect(angehalten.map((e) => e.grund)).toEqual([expect.stringMatching(/nicht per E-Mail/), expect.stringMatching(/nicht per E-Mail/)]);
+  });
+
+  it("geht nicht hinaus, wenn sich Betrag oder Empfänger seit der Anzeige geändert haben", async () => {
+    const invoice = await rechnung();
+    const auswahl = (await liste()).bereit;
+    await bank.umsatzEintragen(actor, {
+      id: crypto.randomUUID(),
+      bankAccountId: konto,
+      bookingDate: "2026-10-15",
+      amount: 50_000,
+      counterpartyName: "Nordwerk Software GmbH",
+      purpose: "Teilzahlung",
+      ziel: { kind: "invoice", invoiceId: invoice.id },
+    } as never);
+    expect(await freigeben(auswahl)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/geändert/), versand: null })]);
+    expect((await liste()).bereit).toEqual([expect.objectContaining({ open: 69_000 })]);
+
+    const neu = (await liste()).bereit;
+    await invoices.sendInvoiceMail(actor, invoice.id, { to: "neu@nordwerk.example", subject: "Rechnung", body: "Noch einmal." });
+    gesendet.length = 0;
+    expect(await freigeben(neu)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/geändert/), versand: null })]);
+    expect(await mahnungen()).toEqual([]);
+    expect(gesendet).toEqual([]);
+  });
+
+  it("nach dem Ausschalten am Kunden geht eine schon angezeigte Erinnerung nicht mehr hinaus", async () => {
+    await rechnung();
+    const auswahl = (await liste()).bereit;
+    await sql`update contacts set payment_reminders = false`;
+    expect(await freigeben(auswahl)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/steht nicht mehr/), versand: null })]);
+    expect(await mahnungen()).toEqual([]);
+  });
+
+  it("scheitert der Versand, steht der Grund an der Rechnung, und erneut geht dieselbe Erinnerung hinaus", async () => {
+    const invoice = await rechnung();
+    postfachVoll = true;
+    expect(await freigeben()).toEqual([
+      expect.objectContaining({ fehler: null, versand: { status: "fehlgeschlagen", fehler: expect.stringMatching(/Postfach voll/) } }),
+    ]);
+    expect((await invoices.mailsForInvoice(invoice.id))[0]).toMatchObject({
+      kind: "mahnung",
+      ok: false,
+      error: expect.stringMatching(/Postfach voll/),
+      vorbereitet: true,
+    });
+
+    const { bereit, nichtGesendet } = await liste();
+    expect(bereit).toEqual([]);
+    expect(nichtGesendet).toEqual([expect.objectContaining({ id: invoice.id, grund: expect.stringMatching(/Postfach voll/) })]);
+
+    // Auch hier gelten die Bremsen noch einmal
+    await invoices.setDunningHold(actor, { invoiceId: invoice.id, until: "2026-10-31", reason: "Reklamation" }, HEUTE);
+    expect(await freigeben(nichtGesendet)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/31\.10\.2026/), versand: null })]);
+    await invoices.liftDunningHold(actor, invoice.id);
+
+    postfachVoll = false;
+    expect(await freigeben(nichtGesendet)).toEqual([expect.objectContaining({ fehler: null, versand: { status: "gesendet" } })]);
+    expect(await mahnungen()).toHaveLength(1);
+    expect(gesendet).toHaveLength(1);
+    expect((await liste()).nichtGesendet).toEqual([]);
+  });
+
+  it("sendet eine gescheiterte Erinnerung nicht mehr, wenn sich der offene Betrag geändert hat", async () => {
+    const invoice = await rechnung();
+    postfachVoll = true;
+    await freigeben();
+    postfachVoll = false;
+    await bank.umsatzEintragen(actor, {
+      id: crypto.randomUUID(),
+      bankAccountId: konto,
+      bookingDate: "2026-10-15",
+      amount: 50_000,
+      counterpartyName: "Nordwerk Software GmbH",
+      purpose: "Teilzahlung",
+      ziel: { kind: "invoice", invoiceId: invoice.id },
+    } as never);
+    const { nichtGesendet, angehalten } = await liste();
+    expect(nichtGesendet).toEqual([]);
+    expect(angehalten).toEqual([expect.objectContaining({ id: invoice.id, grund: expect.stringMatching(/offene Betrag/) })]);
+    expect(await freigeben(angehalten)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/offene Betrag/), versand: null })]);
+  });
+
+  it("ohne E-Mail-Zugang entsteht keine Mahnung", async () => {
+    await rechnung();
+    const auswahl = (await liste()).bereit;
+    await leeren(sql)`truncate mail_settings cascade`;
+    expect(await freigeben(auswahl)).toEqual([expect.objectContaining({ fehler: expect.stringMatching(/E-Mail-Zugang/), versand: null })]);
+    expect(await mahnungen()).toEqual([]);
+  });
+
+  it("gebucht wird nichts, und die Rechnung bleibt unverändert", async () => {
+    await rechnung();
+    const stand = async () => [await sql`select * from journal_entries order by id`, await sql`select * from invoices order by id`];
+    const vorher = await stand();
+    await freigeben();
+    expect(await stand()).toEqual(vorher);
+  });
+});

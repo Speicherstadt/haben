@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { Entwurf, Freigabe, LaufDaten, zusammen } from "../lib/freigabe.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { ZAHLUNGSART } from "./invoice-editor-abschnitte.ts";
-import type { Fortschritt } from "./use-freigabe.ts";
+import type { Fortschritt } from "./use-arbeit.ts";
 
 /* Bausteine der Seite „Entwürfe freigeben“ (#2638) */
 

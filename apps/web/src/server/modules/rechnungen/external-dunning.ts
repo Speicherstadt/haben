@@ -7,7 +7,17 @@ import { reportInternalError, userMessage } from "../../errors.ts";
 import { mitVersandsperre } from "../elster/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { checkedInput, dunningsFor, finalInvoice, insertDunning, nextLevel, profilDerRechnung, type Dunning, type DunningInput } from "./dunning.ts";
+import {
+  checkedInput,
+  dunningsFor,
+  finalInvoice,
+  insertDunning,
+  nextLevel,
+  profilDerRechnung,
+  type Dunning,
+  type DunningInput,
+  type InsertOptions,
+} from "./dunning.ts";
 import { dunningHoldMessage, dunningHoldsFor } from "./dunning-hold.ts";
 import type { Versand } from "./external-finalize.ts";
 import { dunningMailDraft, sendDunningMail } from "./invoice-mail.ts";
@@ -73,12 +83,12 @@ async function dunningOfLevel(q: Db | Tx, invoiceId: string, level: DunningLevel
 }
 
 /** Mahnung der Stufe, unter der Sperre der Rechnung höchstens einmal, auch bei einem gleichzeitigen Aufruf */
-async function createOnce(actor: string, input: DunningInput, today: string): Promise<{ dunning: Dunning; created: boolean }> {
+export async function createOnce(actor: string, input: DunningInput, today: string, optionen?: InsertOptions): Promise<{ dunning: Dunning; created: boolean }> {
   const checked = await checkedInput(input, today);
   return withActor(actor, async (tx) => {
     await tx.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.id, input.invoiceId)).for("update");
     const now = await dunningOfLevel(tx, input.invoiceId, input.level);
-    return now ? { dunning: now, created: false } : { dunning: await insertDunning(tx, input, today, checked), created: true };
+    return now ? { dunning: now, created: false } : { dunning: await insertDunning(tx, input, today, checked, optionen), created: true };
   });
 }
 
@@ -104,20 +114,23 @@ async function schonGesendet(dunningId: string): Promise<boolean> {
   return Boolean(sent);
 }
 
-async function sendUnlessSent(actor: string, dunningId: string, today: string): Promise<Versand> {
+async function sendUnlessSent(actor: string, dunningId: string, today: string, to?: string): Promise<Versand> {
   if (await schonGesendet(dunningId)) return { status: "schon_gesendet" };
   const draft = await dunningMailDraft(dunningId);
-  const mail = { to: draft.to, subject: draft.subject, body: draft.body, copyToMe: false, ansprechpartnerCopy: false };
+  const mail = { to: to ?? draft.to, subject: draft.subject, body: draft.body, copyToMe: false, ansprechpartnerCopy: false };
   const result = await sendDunningMail(actor, dunningId, mail, today);
   return result.ok ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: result.error ?? "unbekannter Fehler" };
 }
 
-/** Mail mit der Vorlage der Stufe, höchstens eine erfolgreiche je Mahnung, wie beim Festschreiben (external-finalize.ts) */
-async function sendOnce(actor: string, dunningId: string, today: string): Promise<Versand> {
+/**
+ * Mail mit der Vorlage der Stufe, höchstens eine erfolgreiche je Mahnung, wie beim Festschreiben (external-finalize.ts); ohne
+ * `to` an die Adresse des Kunden für Mahnungen
+ */
+export async function sendOnce(actor: string, dunningId: string, today: string, to?: string): Promise<Versand> {
   try {
-    return await mitVersandsperre(`haben.mahnung-versand.${dunningId}`, () => sendUnlessSent(actor, dunningId, today));
+    return await mitVersandsperre(`haben.mahnung-versand.${dunningId}`, () => sendUnlessSent(actor, dunningId, today, to));
   } catch (error) {
-    return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand einer Mahnung über die API", error) };
+    return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand einer Mahnung mit der Vorlage", error) };
   }
 }
 

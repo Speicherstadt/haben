@@ -5,17 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDate, formatDateTime, formatDayMonth, formatLongDate } from "../../lib/format.ts";
 
 // Die Aufgaben der Übersicht im Einzelnen: Text, Ziel samt Bereich der Einstellungen und Reihenfolge der Seite
-const state = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ data: {} as Record<string, unknown>, ausgeblendet: [] as string[] }));
 /** Suchangaben der Links zur Bank, in der Reihenfolge der Seite; die Adresse allein zeigt das Konto nicht (#3755) */
 const bankSuchen = vi.hoisted(() => [] as unknown[]);
 vi.mock("../../server/functions/backup.ts", () => ({}));
 vi.mock("../../server/functions/invoices.ts", () => ({}));
 vi.mock("../../server/functions/vat.ts", () => ({}));
+vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("../../server/functions/finanzamt.ts", () => ({ markPostfachDocument: () => undefined }));
 vi.mock("@tanstack/react-router", () => ({
-  useRouteContext: () => ({ ausgeblendet: [] }),
+  useRouteContext: () => ({ ausgeblendet: state.ausgeblendet }),
   createFileRoute: () => (options: unknown) => ({
     options,
     useLoaderData: () => state.data,
@@ -75,6 +76,8 @@ function fixture() {
     ustIdUngueltig: [] as unknown[],
     /** Überfällige Fristen aus listFristen ohne die Voranmeldung des Zeitraums, das Zertifikat und Einsprüche (getOverview) */
     fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    /** Vorbereitete Zahlungserinnerungen, die auf die Freigabe warten (#4064) */
+    erinnerungen: 0,
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,
     /** Offene Belege für die Aufgabe „N Belege zu prüfen“ (getOverview) */
     belegeOffen: 0,
@@ -106,6 +109,26 @@ const aufgabe = (html: string, title: string) => {
 beforeEach(() => {
   data = fixture();
   state.data = data;
+  state.ausgeblendet = [];
+});
+
+describe("Übersicht: vorbereitete Zahlungserinnerungen (#4064)", () => {
+  it("nennt ihre Zahl und führt zur Freigabe, neben den überfälligen Rechnungen", () => {
+    data.invoices.overdueCount = 4;
+    data.erinnerungen = 3;
+    const html = render();
+    expect(titel(html)).toEqual(["4 Rechnungen überfällig", expect.stringContaining("Voranmeldung"), "3 Zahlungserinnerungen freigeben"]);
+    expect(aufgabe(html, "3 Zahlungserinnerungen freigeben")).toEqual({ href: "/rechnungen/mahnwesen/freigeben", detail: "Vorbereitet, noch nicht gesendet" });
+    data.erinnerungen = 1;
+    expect(titel(render())).toContain("1 Zahlungserinnerung freigeben");
+  });
+
+  it("ohne vorbereitete und mit ausgeblendetem Mahnwesen steht nichts da", () => {
+    expect(render()).not.toContain("Zahlungserinnerung");
+    data.erinnerungen = 2;
+    state.ausgeblendet = ["mahnwesen"];
+    expect(render()).not.toContain("Zahlungserinnerung");
+  });
 });
 
 describe("Übersicht: Mindestbestand (#1381)", () => {
