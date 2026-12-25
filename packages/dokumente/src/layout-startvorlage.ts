@@ -13,6 +13,9 @@ const HELPERS = /^#import "(entwurf|footer-format|text-bloecke|angebot-zeile|bar
 
 const BASIS = /^#import "layout-basis\.typ": \*\n/m;
 
+/** Ein Layout mit Randspalte füllt das Blatt bis zum rechten Rand: Auch als Datei behält es seinen Satzspiegel (#665) */
+const MIT_RANDSPALTE = /-rechts(-mahnung)?\.typ$/;
+
 const lesen = (datei: string) => readFileSync(join(PACKAGE_DIR, "templates", datei), "utf8");
 
 function inlineHelpers(vorlage: string): string {
@@ -25,7 +28,8 @@ function inlineHelpers(vorlage: string): string {
  */
 export function vorlageAlsDatei(datei: string): string {
   const vorlage = lesen(datei);
-  return inlineHelpers(vorlage.replace(BASIS, () => `// Aus layout-basis.typ: gemeinsamer Unterbau der eingebauten Layouts\n${lesen("layout-basis.typ")}`));
+  const basis = MIT_RANDSPALTE.test(datei) ? lesen("layout-basis.typ").replace("satzspiegel(look)", "satzspiegel((:))") : lesen("layout-basis.typ");
+  return inlineHelpers(vorlage.replace(BASIS, () => `// Aus layout-basis.typ: gemeinsamer Unterbau der eingebauten Layouts\n${basis}`));
 }
 
 /** Klar in der Fassung „Klassisch“ (rechnung.typ, mahnung.typ) als Startvorlage; bleibt für die Beispiele der Prüfung und für bestehende Links */

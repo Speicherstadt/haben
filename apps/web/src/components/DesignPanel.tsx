@@ -274,11 +274,11 @@ export function DesignPanel({
 }) {
   const save = useServerFn(saveLetterheadDesign);
   const profil = useMarkenprofil();
-  const { busy, notice, run } = useAction();
-  const raender = useRaenderPruefung(draft.design);
+  const { busy, notice, setNotice, run } = useAction();
+  const raender = useRaenderPruefung(draft.design, background);
 
   const onSave = () => {
-    if (!raender.check()) return;
+    if (!raender.check()) return setNotice(null);
     void run(async () => {
       const sent = draft.changes;
       await save({ data: { ...sent, profil } });

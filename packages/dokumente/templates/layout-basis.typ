@@ -5,7 +5,7 @@
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
 #import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": zellenbloecke
-#import "angebot-zeile.typ": angebots-zeile
+#import "angebot-zeile.typ": angebots-zeile, plan-tabelle
 #import "barrierefreiheit.typ": logo-bild, titel-h1
 #import "raender.typ": satzspiegel
 
@@ -473,14 +473,7 @@
     block(breakable: false, {
       semibold(plan.title)
       v(1mm)
-      satz-tabelle(
-        columns: (auto, 1fr, auto, auto),
-        align: (left, left, right, right),
-        stroke: stroke,
-        inset: (x: 1.6mm, y: 1.8mm),
-        table.header(kopf(plan.columns.label), kopf(plan.columns.due), kopf(plan.columns.share), kopf(plan.columns.amount)),
-        ..plan.rows.map(r => (r.label, r.due, r.share, r.amount)).flatten()
-      )
+      plan-tabelle(plan, kopf, zellentext, satz-tabelle, innen: 6 * 1.6mm, stroke: stroke)
     })
     v(4mm)
   }

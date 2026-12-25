@@ -5,7 +5,7 @@
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
 #import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": zellenbloecke
-#import "angebot-zeile.typ": angebots-zeile
+#import "angebot-zeile.typ": angebots-zeile, plan-tabelle
 #import "barrierefreiheit.typ": logo-bild, titel-h1
 #import "raender.typ": satzspiegel
 // Pflichtangaben einer GmbH oder UG (§ 35a GmbHG); ohne sie bleibt der Fuß wie bisher. Hier ab Werk als Zeile unter den
@@ -299,14 +299,7 @@
   block(breakable: false, {
     semibold(plan.title)
     v(1mm)
-    table(
-      columns: (auto, 1fr, auto, auto),
-      align: (left, left, right, right),
-      stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) },
-      inset: (x: 1.6mm, y: 1.8mm),
-      table.header(head(plan.columns.label), head(plan.columns.due), head(plan.columns.share), head(plan.columns.amount)),
-      ..plan.rows.map(r => (r.label, r.due, r.share, r.amount)).flatten()
-    )
+    plan-tabelle(plan, head, zellentext, table, stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) })
   })
   v(4mm)
 }

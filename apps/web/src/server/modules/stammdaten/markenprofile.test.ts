@@ -71,6 +71,18 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile (Postgres, #245)", () => {
     expect(liste[1]).toMatchObject({ id, brand: "Muster Studio", email: "hallo@studio.example", accent: "#0055AA", logo: null });
   });
 
+  it("ein neues Profil beginnt ohne Briefpapier, also ohne dessen Ränder und mit Fußzeile (#665)", async () => {
+    await letterhead.saveDesign(actor, { accent: "#0055AA", footerHidden: true, backgroundMarginLeft: 15, backgroundMarginRight: 55 });
+    const id = await markenprofile.markenprofilAnlegen(actor, profil());
+    expect(await letterhead.loadDesign(db, id)).toMatchObject({
+      accent: "#0055AA",
+      footerHidden: false,
+      backgroundMarginLeft: null,
+      backgroundMarginRight: null,
+    });
+    expect(await letterhead.loadDesign()).toMatchObject({ footerHidden: true, backgroundMarginLeft: 15, backgroundMarginRight: 55 });
+  });
+
   it("Ränder neben dem Briefpapier gelten je Profil, der Editor kennt das Briefpapier (#665)", async () => {
     const id = await markenprofile.markenprofilAnlegen(actor, profil());
     const { saveBackground } = await import("./background.ts");

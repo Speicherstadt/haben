@@ -2909,7 +2909,7 @@ summary { cursor: pointer; min-height: 24px; }
 /* Größe und Stelle des Logos nebeneinander, auch am Handy (S M L und Links Mitte Rechts in 301px) */
 .design-logo-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .rand-felder { display: grid; gap: 8px; }
-.rand-felder p { margin: 0; }
+.rand-felder p.small { margin: 0; }
 .rand-felder-paar { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); gap: 12px; }
 .layout-options { display: grid; gap: 12px; justify-items: start; margin-top: 8px; }
 .layout-options h3, .layout-options p { margin: 0; }

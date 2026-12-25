@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import type { BackgroundPages, LetterheadDesign } from "@haben/core";
+import { type BackgroundPages, type LetterheadDesign, OHNE_BRIEFPAPIER } from "@haben/core";
 import { useAction } from "../lib/use-action.ts";
 import { deleteBackground, getBackground, inspectBackground, saveLetterheadDesign, uploadBackground } from "../server/functions/logo.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -13,7 +13,7 @@ import { LogoUpload } from "./LogoUpload.tsx";
 import { profilAdresse, useMarkenprofil } from "./markenprofil-kontext.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { FieldGroup } from "./FieldGroup.tsx";
-import { OHNE_BRIEFPAPIER, RandFelder, useRaenderPruefung } from "./RandFelder.tsx";
+import { RandFelder, useRaenderPruefung } from "./RandFelder.tsx";
 
 /** Größe und Stelle des Logos und die Schalter, auch ohne einen Beleg geöffnet zu haben */
 export function LetterheadOptionsCard({ design, logo, hints }: { design: LetterheadDesign; logo: string | null; hints?: LayoutHints | undefined }) {
@@ -100,11 +100,11 @@ export function LetterheadBackgroundCard({
   const remove = useServerFn(deleteBackground);
   const load = useServerFn(getBackground);
   const profil = useMarkenprofil();
-  const { busy, notice, run } = useAction();
-  const raender = useRaenderPruefung(draft.design);
+  const { busy, notice, setNotice, run } = useAction();
+  const raender = useRaenderPruefung(draft.design, background);
 
   const onSave = () => {
-    if (!raender.check()) return;
+    if (!raender.check()) return setNotice(null);
     void run(async () => {
       const sent = draft.changes;
       await save({ data: { ...sent, profil } });
@@ -154,7 +154,7 @@ export function LetterheadBackgroundCard({
         />
       </FieldGroup>
       <LayoutHintText option="backgroundPages" hint={pagesHint} />
-      <RandFelder design={draft.design} onChange={draft.set} error={raender.error} hints={hints} disabled={!background || busy} />
+      <RandFelder design={draft.design} onChange={draft.set} error={raender.error} hints={hints} ohneBriefpapier={!background} disabled={busy} />
       <label className="checkbox">
         <input
           type="checkbox"

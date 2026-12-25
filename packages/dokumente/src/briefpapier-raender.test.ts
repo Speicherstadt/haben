@@ -1,5 +1,6 @@
 import {
   DEFAULT_OPTIONS,
+  DEFAULT_PLAN_TEMPLATES,
   EINGEBAUTE_LAYOUTS,
   layoutVarianten,
   type LetterheadOptions,
@@ -16,12 +17,13 @@ import { afterAll, describe, expect, it } from "vitest";
 import { dunningPdfData } from "./dunning.ts";
 import type { Language } from "./i18n.ts";
 import { BEISPIEL_PNG, musterMahnung, musterRechnung } from "./layout-beispiele.ts";
+import { vorlageAlsDatei } from "./layout-startvorlage.ts";
 import { confirmationPdfData, deliveryNotePdfData } from "./order.ts";
 import { pdfData, renderJob, templateInputs } from "./pdf.ts";
 import { quotePdfData } from "./quote.ts";
 import { createRenderClient } from "./render-client.ts";
 import { discountLines, gmbhSeller, sampleBuyer, sampleDocument } from "./samples.ts";
-import { buildSteuerbescheinigungPdf } from "./steuerbescheinigung.ts";
+import { buildSteuerbescheinigungPdf, steuerbescheinigungPdfData } from "./steuerbescheinigung.ts";
 import type { Letterhead } from "./types.ts";
 
 /*
@@ -75,19 +77,41 @@ function bedruckt(pdf: Uint8Array): Punkt[] {
   });
 }
 
-type Wort = { wort: string; links: number; rechts: number; oben: number };
+type Wort = { seite: number; wort: string; links: number; rechts: number; oben: number };
 
-/** Wörter der ersten Seite mit ihrer Lage in mm */
+/** Wörter mit ihrer Lage in mm, Seite für Seite */
 const woerter = (pdf: Uint8Array): Wort[] =>
   imOrdner(pdf, (_dir, datei) => {
-    const html = execFileSync("pdftotext", ["-bbox", "-f", "1", "-l", "1", datei, "-"], { encoding: "utf8" });
-    return [...html.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
-      wort: m[4]!,
-      links: Number(m[1]) / PT_JE_MM,
-      rechts: Number(m[3]) / PT_JE_MM,
-      oben: Number(m[2]) / PT_JE_MM,
-    }));
+    const html = execFileSync("pdftotext", ["-bbox", datei, "-"], { encoding: "utf8" });
+    return html
+      .split("<page ")
+      .slice(1)
+      .flatMap((inhalt, index) =>
+        [...inhalt.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g)].map((m) => ({
+          seite: index + 1,
+          wort: m[4]!,
+          links: Number(m[1]) / PT_JE_MM,
+          rechts: Number(m[3]) / PT_JE_MM,
+          oben: Number(m[2]) / PT_JE_MM,
+        })),
+      );
   });
+
+/** Wörter derselben Zeile, die übereinander stehen */
+const ueberdeckt = (liste: Wort[]): string[] =>
+  liste.flatMap((a, i) =>
+    liste
+      .slice(i + 1)
+      .filter((b) => a.seite === b.seite && Math.abs(a.oben - b.oben) < 1 && Math.min(a.rechts, b.rechts) - Math.max(a.links, b.links) > 0.3)
+      .map((b) => `${a.wort} über ${b.wort}`),
+  );
+
+const ohneLeerraum = (text: string) => text.replaceAll(/\s/g, "").toLowerCase();
+/** Was von den Texten nicht auf dem Blatt steht; Zeilenumbruch und Schreibweise der Vorlage zählen nicht */
+const fehlt = (liste: Wort[], texte: string[]) => {
+  const blatt = ohneLeerraum(liste.map((w) => w.wort).join(""));
+  return texte.filter((text) => !blatt.includes(ohneLeerraum(text)));
+};
 
 /** Briefkopf mit Briefpapier, breitem Logo und den Rändern; ohne Falzmarken, die am Blattrand stehen müssen */
 const briefkopf = (options: Partial<LetterheadOptions>, layout?: Letterhead["layout"]): Letterhead => ({
@@ -111,10 +135,16 @@ function volleRechnung(lh: Letterhead, language: Language = "de") {
   const referenz = [
     { group: "referenz" as const, label: "Ihre Bestellung", value: "PO-2026-551-BESTELLUNG" },
     { group: "referenz" as const, label: "Leitweg-ID", value: "04011000-1234512345-06" },
+    { group: "referenz" as const, label: "Abrechnungszeitraum", value: "01.07.2026 – 31.07.2026" },
   ];
   return { ...data, meta: [...data.meta, ...referenz] };
 }
 
+/** Klar in der heutigen und der klassischen Fassung, die eigene Vorlagen hat (rechnung.typ, mahnung.typ) */
+const KLAR: NonNullable<Letterhead["layout"]>[] = [
+  { id: "klar", optionen: {} },
+  { id: "klar", optionen: { fassung: "klassisch" } },
+];
 const varianten = EINGEBAUTE_LAYOUTS.flatMap((layout) => layoutVarianten(layout).map((optionen) => ({ id: layout.id, optionen })));
 const mitRandspalte = varianten.filter(({ optionen }) => optionen.fuss === "rechts");
 const ohneRandspalte = varianten.filter(({ optionen }) => optionen.fuss !== "rechts");
@@ -130,15 +160,73 @@ describe.skipIf(!vorhanden)("Eigene Ränder neben dem Briefpapier in den eingeba
       const daten = (lh: Letterhead) => (art === "beleg" ? volleRechnung(lh) : dunningPdfData(musterMahnung(lh, gmbhSeller)));
 
       const rechts = briefkopf({ backgroundMarginRight: 55 }, layout);
-      const punkte = bedruckt(await setzen(art, daten(rechts), rechts));
+      const inhalt = daten(rechts);
+      const schmal = await setzen(art, inhalt, rechts);
+      const punkte = bedruckt(schmal);
       expect(punkte.length, "das Blatt ist bedruckt").toBeGreaterThan(1000);
       expect(rechtsVon(punkte, 210 - 55 + UEBERSTAND), `${art}, Rand rechts`).toEqual([]);
+      const texte = woerter(schmal);
+      // Ein Trennstrich am Zeilenende hängt um seine Breite über
+      expect(
+        texte.filter((w) => w.rechts > 210 - 55 + 1),
+        `${art}, Text im Rand rechts`,
+      ).toEqual([]);
+      expect(ueberdeckt(texte), `${art}, übereinander`).toEqual([]);
+      const tage = inhalt.meta.flatMap((m) => m.value.match(/\d{2}\.\d{2}\.\d{4}/g) ?? []);
+      expect(
+        tage.filter((tag) => !texte.some((w) => w.wort.includes(tag))),
+        `${art}, im Datum umbrochen`,
+      ).toEqual([]);
+      const nummern = "lines" in inhalt ? inhalt.lines.map((l) => l.itemNumber ?? "") : [];
+      expect(fehlt(texte, [...inhalt.meta.map((m) => m.label), ...nummern]), `${art}, fehlt auf dem Blatt`).toEqual([]);
 
       const links = briefkopf({ backgroundMarginLeft: 65 }, layout);
       const pdf = await setzen(art, daten(links), links);
+      expect(ueberdeckt(woerter(pdf)), `${art}, übereinander`).toEqual([]);
       expect(linksVon(bedruckt(pdf), 65 - UEBERSTAND), `${art}, Rand links`).toEqual([]);
       const anschrift = woerter(pdf).find((w) => w.wort === "Beispiel" && w.oben > 60 && w.oben < 90)!;
       expect(anschrift.links, `${art}, Anschrift im Fenster`).toBeCloseTo(25, 0);
+    }
+  });
+
+  it.each([
+    ["ohne eigene Ränder", null],
+    ["mit 40 mm rechts", 40],
+    ["mit 60 mm rechts", 60],
+  ] as const)("im Zahlungsplan steht nichts übereinander, %s", async (_name, rand) => {
+    const kurz = DEFAULT_PLAN_TEMPLATES[0]!.rows;
+    const plaene = [kurz, kurz.map((zeile) => ({ ...zeile, label: `${zeile.label} nach Fertigstellung des Rohbaus` }))];
+    for (const layout of varianten)
+      for (const [i, plan] of plaene.entries()) {
+        const lh = briefkopf({ backgroundMarginRight: rand }, layout);
+        const muster = musterRechnung(lh, gmbhSeller);
+        const paymentPlan = planSchedule(plan, orderRateAmounts(muster.totals, "netto"), "netto");
+        const texte = woerter(await setzen("beleg", quotePdfData({ ...muster, validUntil: "2026-11-30", paymentPlan }), lh));
+        const name = `${layout.id} ${JSON.stringify(layout.optionen)}, Plan ${i + 1}`;
+        expect(ueberdeckt(texte), name).toEqual([]);
+        expect(fehlt(texte, ["Auftragserteilung", "Schlussrechnung"]), name).toEqual([]);
+      }
+  });
+
+  it("die Artikelnummer behält ihre Spalte, solange der Satz breit genug ist, sonst steht sie über der Beschreibung", async () => {
+    for (const layout of KLAR) {
+      const nummer = async (rand: number) => {
+        const lh = briefkopf({ backgroundMarginRight: rand }, layout);
+        const texte = woerter(await setzen("beleg", volleRechnung(lh), lh));
+        const beschreibung = texte.find((w) => w.wort === "Beschreibung")!;
+        return texte.find((w) => w.wort === "ART-2026-0")!.links - beschreibung.links;
+      };
+      expect(await nummer(40), "eigene Spalte vor der Beschreibung").toBeLessThan(-5);
+      expect(await nummer(45), "in der Spalte der Beschreibung").toBeGreaterThanOrEqual(-0.5);
+    }
+  });
+
+  it("ein Logo in der Mitte steht mittig zwischen den eigenen Rändern", async () => {
+    for (const layout of KLAR) {
+      const lh = briefkopf({ logoPosition: "mitte", backgroundMarginLeft: 15, backgroundMarginRight: 55 }, layout);
+      const mitLogo = bedruckt(await setzen("beleg", pdfData({ ...sampleDocument(), ...lh }), lh)).filter((p) => p.seite === 1 && p.y > 18 && p.y < 40);
+      const kanten = mitLogo.map((p) => p.x);
+      expect(Math.abs((Math.min(...kanten) + Math.max(...kanten)) / 2 - (15 + 210 - 55) / 2)).toBeLessThan(1);
     }
   });
 
@@ -148,6 +236,25 @@ describe.skipIf(!vorhanden)("Eigene Ränder neben dem Briefpapier in den eingeba
       const { look } = templateInputs({}, briefkopf({ backgroundMarginRight: 55 }, layout)) as { look: object };
       expect(look).not.toHaveProperty("marginRight");
     }
+  });
+});
+
+describe.skipIf(!vorhanden)("Heruntergeladenes Layout mit Randspalte", () => {
+  it.each(["layout-elegant-rechts", "layout-atelier-rechts"])("%s behält auch als eigenes Layout seinen Satzspiegel", async (vorlage) => {
+    // Ein eigenes Layout bekommt die Ränder immer, ein eingebautes mit Randspalte nicht (vorlage-eingaben.ts)
+    const lage = async (rand: number | null) => {
+      const lh = briefkopf({ backgroundMarginLeft: rand });
+      const job = renderJob("beleg", volleRechnung(lh), lh);
+      const workspace = mkdtempSync(join(tmpdir(), "haben-eigenes-"));
+      try {
+        const main = join(workspace, "layout.typ");
+        writeFileSync(main, vorlageAlsDatei(`${vorlage}.typ`));
+        return woerter(await client.renderPdf({ ...job, workspace, main }, "2026-10-02"));
+      } finally {
+        rmSync(workspace, { recursive: true, force: true });
+      }
+    };
+    expect(await lage(65)).toEqual(await lage(null));
   });
 });
 
@@ -216,14 +323,24 @@ describe.skipIf(!vorhanden)("Eigene Ränder je Belegart", () => {
     });
     if (!r.ok) throw new Error(r.fehlend.join(" "));
     const { bescheinigung } = r;
-    const setze = (options: Partial<LetterheadOptions>) => {
-      const { backgroundPdf: _papier, ...kopf } = briefkopf(options);
-      return bedruckt(buildSteuerbescheinigungPdf({ bescheinigung, ...kopf, background: { data: BEISPIEL_PNG, format: "png" } }));
-    };
+    const blatt = (options: Partial<LetterheadOptions>) => buildSteuerbescheinigungPdf({ bescheinigung, ...briefkopf(options) });
+    const setze = (options: Partial<LetterheadOptions>) => bedruckt(blatt(options));
+    const angaben = steuerbescheinigungPdfData({ bescheinigung, ...briefkopf({}) }).meta.map((m) => m.label);
+    for (const options of [{}, { backgroundMarginRight: 35 }, { backgroundMarginRight: 55 }, { backgroundMarginLeft: 65 }]) {
+      const texte = woerter(blatt(options));
+      expect(fehlt(texte, angaben), JSON.stringify(options)).toEqual([]);
+      expect(ueberdeckt(texte), JSON.stringify(options)).toEqual([]);
+      const anschrift = texte.find((w) => w.wort === "Lindenweg" && w.oben > 45 && w.oben < 90)!;
+      expect(anschrift.links, "Anschrift im Fenster").toBeCloseTo(20, 0);
+    }
     for (const rand of [35, 55]) expect(rechtsVon(setze({ backgroundMarginRight: rand }), 210 - rand + 1), `${rand} mm rechts`).toEqual([]);
     // Falz- und Lochmarken stehen hier immer am Blattrand
     const ohneMarken = setze({ backgroundMarginLeft: 65 }).filter((p) => p.x > 10);
     expect(linksVon(ohneMarken, 65 - 1)).toEqual([]);
+    // Ein Bild als Briefpapier liegt hier nicht unter dem Blatt, also gelten auch seine Ränder nicht
+    const { backgroundPdf: _papier, ...kopf } = briefkopf({ backgroundMarginRight: 55 });
+    const mitBild = bedruckt(buildSteuerbescheinigungPdf({ bescheinigung, ...kopf, background: { data: BEISPIEL_PNG, format: "png" } }));
+    expect(rechtsVon(mitBild, 210 - 55 + 1)).not.toEqual([]);
   });
 });
 

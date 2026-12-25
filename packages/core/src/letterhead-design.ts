@@ -167,8 +167,8 @@ export const showsVatColumn = (vatColumn: boolean, rates: number): boolean => va
 /** Steuersätze in den Zeilen des Blatts; anders als die Summen zählen optionale und alternative Positionen eines Angebots mit */
 export const distinctVatRates = (lines: readonly { taxRate: BasisPoints }[]): number => new Set(lines.map((line) => line.taxRate)).size;
 
-/** Ganze mm, bis zu drei Ziffern wie im Feld: Die Vorschau setzt das Blatt schon beim Tippen, was passt, prüft raenderFehler beim Speichern */
-const randEingabe = z.number().int().min(0).max(999).nullable();
+/** Ganze mm, bis zu zwei Ziffern wie im Feld: Die Vorschau setzt das Blatt schon beim Tippen, was passt, prüft raenderFehler beim Speichern */
+const randEingabe = z.number().int().min(0).max(99).nullable();
 
 /** Was das Panel und die Einstellungen ändern dürfen; die Layoutwahl kommt mit dem zweiten Layout dazu */
 export const letterheadDesignInputSchema = z

@@ -73,7 +73,12 @@ async function checkFooter(tx: Tx, changes: LetterheadDesignInput, profil: strin
 /** Ränder neben dem Briefpapier (#665): Beide zusammen müssen dem Inhalt genug Breite lassen, auch wenn die Eingabe nur einen nennt */
 async function checkRaender(tx: Tx, changes: LetterheadDesignInput, profil: string | null): Promise<void> {
   if (!("backgroundMarginLeft" in changes) && !("backgroundMarginRight" in changes)) return;
-  const { links, rechts } = raenderFehler({ ...(await loadDesign(tx, profil)), ...changes });
+  raenderPruefen({ ...(await loadDesign(tx, profil)), ...changes });
+}
+
+/** Wirft mit der Meldung je Seite, wenn sich die Ränder nicht verwenden lassen; auch für die Übernahme aus einer Datei */
+export function raenderPruefen(design: LetterheadDesignInput): void {
+  const { links, rechts } = raenderFehler(design);
   const fehler = [links && `Rand links: ${links}`, rechts && `Rand rechts: ${rechts}`].filter(Boolean);
   if (fehler.length > 0) throw new BriefpapierRandError(fehler.join(" "));
 }

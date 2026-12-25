@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belegeMitRandspalte, briefpapierRaender, raenderFehler } from "./briefpapier-raender.ts";
+import { belegeMitRandspalte, briefpapierRaender, raenderFehler, randGrenzen } from "./briefpapier-raender.ts";
 import { DEFAULT_DESIGN, designWithDefaults, letterheadDesignInputSchema } from "./letterhead-design.ts";
 
 const wahl = (links: number | null, rechts: number | null) => ({ backgroundMarginLeft: links, backgroundMarginRight: rechts });
@@ -44,13 +44,19 @@ describe("Ränder neben dem Briefpapier (#665)", () => {
     expect(gueltig({ backgroundMarginRight: 55.5 })).toBe(false);
     expect(gueltig({ backgroundMarginRight: "55" })).toBe(false);
     expect(gueltig({ backgroundMarginRight: -1 })).toBe(false);
-    expect(gueltig({ backgroundMarginRight: 1000 })).toBe(false);
+    expect(gueltig({ backgroundMarginRight: 100 })).toBe(false);
   });
 
-  it("breiter als das Blatt: Die Eingabe nimmt es beim Tippen an, gespeichert wird es nicht", () => {
-    expect(letterheadDesignInputSchema.safeParse(wahl(null, 211)).success).toBe(true);
-    expect(raenderFehler(wahl(null, 211)).rechts).toContain("höchstens 60 mm");
-    expect(briefpapierRaender(wahl(null, 211))).toBeNull();
+  it("zu breit für sich allein: Die Vorschau nimmt es beim Tippen an, die Meldung nennt gleich, was neben dem anderen Rand geht", () => {
+    expect(letterheadDesignInputSchema.safeParse(wahl(null, 99)).success).toBe(true);
+    expect(raenderFehler(wahl(null, 99)).rechts).toContain("höchstens 60 mm");
+    expect(briefpapierRaender(wahl(null, 99))).toBeNull();
+  });
+
+  it("nennt je Seite, was neben der anderen geht; eine unzulässige andere zählt nicht", () => {
+    expect(randGrenzen(wahl(null, null))).toEqual({ min: 10, max: { links: 65, rechts: 60 } });
+    expect(randGrenzen(wahl(10, 55))).toEqual({ min: 10, max: { links: 30, rechts: 75 } });
+    expect(randGrenzen(wahl(80, 5))).toEqual({ min: 10, max: { links: 75, rechts: 75 } });
   });
 
   it("nennt die Belegarten, deren Layout die Angaben in eine Randspalte setzt", () => {

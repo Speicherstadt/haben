@@ -1,6 +1,6 @@
 import { legalStelle } from "./footer-legal.ts";
 import { eingebautesLayout, layoutOptionen } from "./layout-katalog.ts";
-import { LAYOUT_DOCUMENT_TYPES, type LayoutDocumentType, type LetterheadDesign } from "./letterhead-design.ts";
+import { LAYOUT_DOCUMENT_TYPES, type LayoutDocumentType, type LetterheadDesign, type LetterheadDesignInput } from "./letterhead-design.ts";
 
 /*
  * Eigene Ränder neben dem Briefpapier (#665): Trägt das Briefpapier rechts oder links einen Streifen, etwa mit den
@@ -9,6 +9,9 @@ import { LAYOUT_DOCUMENT_TYPES, type LayoutDocumentType, type LetterheadDesign }
 
 /** Ränder der eingebauten Layouts in mm (DIN 5008 Form B); gelten, wo kein eigener gesetzt ist */
 export const LAYOUT_RAENDER = { links: 25, rechts: 20 } as const;
+
+/** Ohne Briefpapier gilt alles wieder wie im Layout; ein neues soll weder Fuß noch Ränder unbemerkt ändern */
+export const OHNE_BRIEFPAPIER = { footerHidden: false, backgroundMarginLeft: null, backgroundMarginRight: null } satisfies LetterheadDesignInput;
 
 const BLATTBREITE = 210;
 /** Darunter drucken viele Drucker nicht */
@@ -37,11 +40,16 @@ export function raenderFehler(wahl: RandWahl): { links: string | null; rechts: s
   return links > rechts ? { links: zuBreit("Links", RAENDER_MAX - rechts), rechts: null } : { links: null, rechts: zuBreit("Rechts", RAENDER_MAX - links) };
 }
 
-/** Was ein Rand für sich nicht darf; die Meldung nennt, was neben dem anderen geht, solange der selbst zulässig ist */
-function einzelnerFehler(seite: string, rand: number, anderer: number): string | null {
-  if (rand < RAND_MIN) return zuKlein;
-  if (rand <= RAND_MAX) return null;
-  return zuBreit(seite, anderer >= RAND_MIN && anderer <= RAND_MAX ? RAENDER_MAX - anderer : RAND_MAX);
+const einzelnerFehler = (seite: string, rand: number, anderer: number): string | null =>
+  rand < RAND_MIN ? zuKlein : rand > RAND_MAX ? zuBreit(seite, groessterRand(anderer)) : null;
+
+/** Was neben dem anderen Rand geht, solange der selbst zulässig ist */
+const groessterRand = (anderer: number) => (anderer >= RAND_MIN && anderer <= RAND_MAX ? RAENDER_MAX - anderer : RAND_MAX);
+
+/** Zulässige Werte je Seite in mm, die obere Grenze neben dem jetzigen Rand der anderen */
+export function randGrenzen(wahl: RandWahl): { min: number; max: BriefpapierRaender } {
+  const { links, rechts } = mitVorgaben(wahl);
+  return { min: RAND_MIN, max: { links: groessterRand(rechts), rechts: groessterRand(links) } };
 }
 
 const mitVorgaben = (wahl: RandWahl): BriefpapierRaender => ({

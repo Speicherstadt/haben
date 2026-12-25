@@ -805,6 +805,17 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await raender()).toEqual([{ links: null, rechts: null }]);
   });
 
+  it("lehnt Ränder ab, die das Speichern auch nicht nimmt, und übernimmt dann nichts (#665)", async () => {
+    await testinstanz();
+    await sql`insert into letterhead_profiles(id, name, is_default, settings)
+      values (${MARKE}, 'Studio', false, ${JSON.stringify({ backgroundMarginLeft: 60, backgroundMarginRight: 60 })}::jsonb)`;
+    const zip = await exportierenUndNeu();
+    await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow(
+      "Markenprofil „Studio“: Rand rechts: Zu breit: Rechts gehen höchstens 25 mm",
+    );
+    expect(await sql`select 1 from letterhead_profiles where id = ${MARKE}`).toEqual([]);
+  });
+
   it("meldet ein weiteres Markenprofil, das wie das Standardprofil der neuen Instanz heißt (#245)", async () => {
     await testinstanz();
     await sql`update letterhead_profiles set name = 'Hauptmarke' where is_default`;

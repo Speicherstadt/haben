@@ -14,3 +14,28 @@
     else { gedaempft }
   })
 }
+
+// Zahlungsplan (Angebot, Auftragsbestätigung): „Fällig bei“ bekommt den Platz, den die anderen Spalten lassen. Passt dort das
+// längste Wort nicht mehr hinein, etwa neben eigenen Rändern (#665), teilen sich Zahlung und Fälligkeit den Rest, und der
+// Betrag in Klammern steht unter dem ersten.
+// kopf: Schrift der Spaltenköpfe; zelle: setzt Text mit Umbruch in langen Wörtern; tabelle: table oder satz-tabelle;
+// innen: Innenabstände aller Spalten zusammen
+#let plan-tabelle(plan, kopf, zelle, tabelle, innen: 8 * 1.6mm, ..args) = layout(platz => {
+  let spalten = ("label", "due", "share", "amount")
+  let breite(feld) = calc.max(measure(kopf(plan.columns.at(feld))).width, ..plan.rows.map(r => measure(r.at(feld)).width))
+  let rest = platz.width - innen - breite("label") - breite("share") - breite("amount")
+  let woerter = plan.columns.due.split(" ").map(kopf) + plan.rows.map(r => r.due.split(" ")).flatten()
+  // In den Innenabstand rechts darf ein Wort ragen, der Abstand links vor der nächsten Spalte bleibt
+  let passt = calc.max(..woerter.map(w => measure(w).width)) <= rest + 1.6mm
+  let zeile(r) = if passt { spalten.map(feld => r.at(feld)) } else {
+    (zelle(r.label), zelle(r.due), r.share, r.amount.split(" (").join(linebreak() + "("))
+  }
+  tabelle(
+    columns: if passt { (auto, 1fr, auto, auto) } else { (1fr, 1fr, auto, auto) },
+    align: (left, left, right, right),
+    inset: (x: 1.6mm, y: 1.8mm),
+    ..args,
+    table.header(..spalten.map(feld => kopf(plan.columns.at(feld)))),
+    ..plan.rows.map(zeile).flatten(),
+  )
+})
