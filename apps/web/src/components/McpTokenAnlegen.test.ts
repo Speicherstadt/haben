@@ -11,6 +11,7 @@ import {
   ERWEITERTE_RECHTE,
   erweiterteKurzstatus,
   kurzLabelFuerScope,
+  rechteZeile,
   leseHinweis,
   MCP_BEREICH,
   QUELLEN_SCOPES,
@@ -54,6 +55,15 @@ describe("McpTokenAnlegen: Rechte nach Bereichen (#3585)", () => {
     const ohneMcp = setzeBereichStufe(standard, MCP_BEREICH, "aus");
     expect(bereichStufe(ohneMcp, MCP_BEREICH)).toBe("aus");
     expect(ohneMcp.size).toBe(0);
+
+    // „Entwürfe“ ersetzt das Lesen, das es einschließt (#3885)
+    const entwuerfe = setzeBereichStufe(standard, MCP_BEREICH, "haben:entwuerfe");
+    expect([...entwuerfe]).toEqual(["haben:entwuerfe"]);
+    expect(hasScope([...entwuerfe], "haben:lesen")).toBe(true);
+    // Eine OAuth-Verbindung speichert beide Rechte; die Zeile nennt das Lesen nicht doppelt
+    expect(rechteZeile(["haben:lesen"])).toBe("KI-Assistent (MCP): Lesen");
+    expect(rechteZeile(["haben:lesen", "haben:entwuerfe"])).toBe("KI-Assistent (MCP): Entwürfe");
+    expect(rechteZeile(["haben:lesen", "rechnungen:lesen"])).toBe("KI-Assistent (MCP): Lesen · Rechnungen: Lesen");
 
     const lesen = setzeBereichStufe(standard, kontakte, "kontakte:lesen");
     expect(bereichStufe(lesen, kontakte)).toBe("kontakte:lesen");

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { ENTWURF_TOOLS } from "../modules/api/index.ts";
 import {
   createMcpToken,
   listMcpTokens,
@@ -28,7 +29,7 @@ export const getMcpSettings = createServerFn({ method: "GET" })
       enabled,
       tokens,
       calls,
-      tools: MCP_TOOLS.map((t) => ({ name: t.name, title: t.title })),
+      tools: [...MCP_TOOLS, ...ENTWURF_TOOLS].map((t) => ({ name: t.name, title: t.title, nurLesen: t.scope === "haben:lesen" })),
       /** Quellen für rechnungen:festschreiben: aus ihnen gibt es schon Rechnungen */
       quellen,
     };

@@ -123,7 +123,10 @@ KI-Assistenten melden sich an `/api/mcp` nicht mit der Sitzung an, sondern mit e
 
 Der Endpunkt ist zustandslos (Streamable HTTP mit JSON-Antworten, nur POST): `authenticateMcp` prüft das Token gegen den SHA-256 in `mcp_tokens` und ob der Zugang eingeschaltet ist, dann beantwortet `@speicherstadt/mcp` (`createMcpEndpoint` auf `@modelcontextprotocol/server`, mit genauer `Origin`-Prüfung gegen DNS-Rebinding; `mcp-sdk.test.ts` prüft den Endpunkt mit dem Client des offiziellen SDK) die Anfrage mit den Werkzeugen, die die Rechte des Tokens erlauben.
 
-- Die Werkzeuge (`MCP_TOOLS` in `tools.ts`, Gruppen in den Dateien daneben) rufen nur die `index.ts` der Module auf und lesen nur.
+- Die lesenden Werkzeuge (`MCP_TOOLS` in `tools.ts`, Gruppen in den Dateien daneben) rufen nur die `index.ts` der Module auf und laufen in `runReadOnly`.
+- Die schreibenden für Entwürfe (`ENTWURF_TOOLS` in `server/modules/api/ki-entwuerfe.ts`, Recht `haben:entwuerfe`) rufen die Handler der REST-API auf. Weil das Modul `api` über `mcp` steht, übergibt sie die Route; ohne sie liest der Endpunkt nur.
+- Ein Entwurf des Assistenten trägt die externe Referenz `_haben-ki-assistent` mit `<Token-ID>:<Kennung>` (`mcp/entwurf-herkunft.ts`). Mit führendem Unterstrich nimmt die REST-API die Quelle nicht an, und kein Token schreibt solche Entwürfe fest oder mahnt sie.
+- Eine OAuth-Verbindung bekommt `haben:lesen` und dazu nur, was der Inhaber auf der Zustimmungsseite anhakt (`OAUTH_EXTRA_SCOPES`); welche Rechte der Client in `scope` nennt, zählt nicht.
 - Jeder Aufruf landet ohne Inhalte in `mcp_calls`.
 - Alles hinter `authenticateMcp` kennt nur den Zugang mit seinen Rechten, nicht die Art der Anmeldung.
 

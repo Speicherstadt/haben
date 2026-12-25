@@ -140,6 +140,12 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     const mit = doku.buildProcedureDocument(mitBuchen, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
     expect(mit.absaetze.join("\n")).toMatch(buchen);
     expect(mit.absaetze.join("\n")).not.toMatch(/Festschreiben über die API/);
+    // Und die Entwürfe des KI-Assistenten (#3885)
+    const entwuerfe = /Entwürfe vom KI-Assistenten: .*selbst angelegt.*erst, wenn der Inhaber den Entwurf in Haben festschreibt/;
+    expect(zugaenge.absaetze.join("\n")).not.toMatch(entwuerfe);
+    const mitEntwuerfen = { ...stand, tokens: [{ ...abo!, scopes: ["haben:entwuerfe"], finalizeSource: null }] };
+    const ki = doku.buildProcedureDocument(mitEntwuerfen, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
+    expect(ki.absaetze.join("\n")).toMatch(entwuerfe);
     const zugangAus = { ...mitBuchen, company: { ...stand.company!, mcpEnabled: false } };
     const aus = doku.buildProcedureDocument(zugangAus, { ...DETAILS }, now).abschnitte.find((a) => a.titel.includes("Zugänge"))!;
     expect(aus.absaetze.join("\n")).not.toMatch(/Buchen von Belegen über die API/);

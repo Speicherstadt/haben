@@ -216,8 +216,8 @@ möglich; die Rolle kommt dann bei jeder Anmeldung aus der Gruppe im Anmeldedien
 <details>
 <summary><b>Kann ich Claude oder andere Agenten mit meiner Buchhaltung nutzen?</b></summary>
 
-Ja, über MCP, und nur lesend: „Welche Rechnungen sind überfällig?“ Buchen und Senden an ELSTER
-machst du weiter selbst. Siehe [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html). Für
+Ja, über MCP: „Welche Rechnungen sind überfällig?“ Auf Wunsch legt der Assistent auch Entwürfe für Rechnungen
+und Angebote an. Festschreiben, Buchen und Senden an ELSTER machst du weiter selbst. Siehe [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html). Für
 eigene Werkzeuge und Automationen gibt es die [REST-API](https://haben.app/api.html).
 </details>
 

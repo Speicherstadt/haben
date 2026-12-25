@@ -30,14 +30,19 @@ export interface RestBereich {
   stufen: readonly BereichStufe[];
 }
 
-/** MCP-Zugang als einheitliche Aus-|Lesen-Zeile, getrennt von den REST-API-Bereichen (#3585) */
+/** MCP-Zugang als eine Zeile, getrennt von den REST-API-Bereichen (#3585) */
 export const MCP_BEREICH: RestBereich = {
   id: "mcp",
-  label: "Buchhaltung lesen",
+  label: "Buchhaltung",
   kurz: "KI-Assistent (MCP)",
   stufen: [
     { value: "aus", label: "Aus", name: "Kein Zugriff für KI-Assistenten über MCP" },
     { value: MCP_SCOPE, label: "Lesen", name: "KI-Assistent (MCP): Buchhaltung lesen (haben:lesen)" },
+    {
+      value: "haben:entwuerfe",
+      label: "Entwürfe",
+      name: "KI-Assistent (MCP): Buchhaltung lesen, Entwürfe für Rechnungen und Angebote anlegen und die selbst angelegten ändern (haben:entwuerfe)",
+    },
   ],
 };
 
@@ -335,8 +340,7 @@ export function rechteZaehlerText(anzahl: number): string {
 }
 
 const KURZ_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
-  [MCP_SCOPE, "KI-Assistent (MCP)"],
-  ...REST_BEREICHE.flatMap((bereich) =>
+  ...[MCP_BEREICH, ...REST_BEREICHE].flatMap((bereich) =>
     bereich.stufen
       .filter((stufe): stufe is BereichStufe & { value: TokenScope } => stufe.value !== "aus")
       .map((stufe): [string, string] => [stufe.value, `${bereich.kurz ?? bereich.label}: ${stufe.label}`]),
@@ -347,4 +351,13 @@ const KURZ_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
 /** Kompakte Darstellung eines Rechts in der Liste bestehender Tokens ohne wiederholtes „API:“ */
 export function kurzLabelFuerScope(scope: string): string {
   return KURZ_LABELS.get(scope) ?? scope;
+}
+
+/** Rechte eines Tokens in einer Zeile. Eine OAuth-Verbindung speichert das Lesen neben dem Recht, das es einschließt; genannt wird nur dieses */
+export function rechteZeile(scopes: readonly string[]): string {
+  const mehrAlsLesen = scopes.some((scope) => scope !== MCP_SCOPE && scope.startsWith("haben:"));
+  return scopes
+    .filter((scope) => scope !== MCP_SCOPE || !mehrAlsLesen)
+    .map(kurzLabelFuerScope)
+    .join(" · ");
 }

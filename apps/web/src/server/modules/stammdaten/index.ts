@@ -225,6 +225,7 @@ export {
   addMandateFile,
   createMandate,
   findMandate,
+  findMandates,
   lastCollections,
   listMandates,
   MandateError,
