@@ -152,6 +152,14 @@ describe.skipIf(!testDatabaseUrl)("Steuerbescheinigungen (Postgres)", () => {
     expect(new TextEncoder().encode(await dateiname("ü".repeat(200))).length).toBeLessThanOrEqual(200);
   }, 30_000);
 
+  it("Dateiname: jeder Gesellschafter mit seinem eigenen Namen (#2535)", async () => {
+    await setup("SKR03", "soll", { bank: "1200", kapital: "0800", vortrag: "0860" });
+    await kst.saveKapgErklaerungAngaben(actor, 2026, { anteilseigner: [erika, { ...max, name: "Max Muster", idnr: "47291830467" }] });
+    const id = await a.createAusschuettung(actor, { geschaeftsjahr: 2025, beschluss: "2026-03-01", brutto: 100_000 }, today);
+    expect((await s.loadSteuerbescheinigungPdf(id, 0, today))!.filename).toBe("Steuerbescheinigung-2026-03-02-Erika-Nordlicht-GmbH.pdf");
+    expect((await s.loadSteuerbescheinigungPdf(id, 1, today))!.filename).toBe("Steuerbescheinigung-2026-03-02-Max-Muster-Nordlicht-GmbH.pdf");
+  }, 30_000);
+
   it("zwei Gesellschafter mit gleichem Namen: jeder mit seinen eigenen Angaben", async () => {
     await setup("SKR04", "soll", { bank: "1800", kapital: "2900", vortrag: "2970" });
     // Vater und Sohn heißen gleich; nur der Vater hat eine IdNr. eingetragen

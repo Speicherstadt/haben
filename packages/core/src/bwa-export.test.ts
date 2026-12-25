@@ -76,6 +76,10 @@ describe("Zeitraum im Dateinamen (#2535)", () => {
     [{ von: "2025-03-01", bis: "2026-03-31" }, "2025-03-01-bis-2026-03-31"],
     [{ von: "2024-02-01", bis: "2024-02-29" }, "2024-02"],
     [{ von: "2026-02-01", bis: "2026-02-27" }, "2026-02-01-bis-2026-02-27"],
+    // Nur das Ende fällt auf den Monats-, Quartals- oder Jahresschluss
+    [{ von: "2026-03-15", bis: "2026-03-31" }, "2026-03-15-bis-2026-03-31"],
+    [{ von: "2026-01-02", bis: "2026-03-31" }, "2026-01-02-bis-2026-03-31"],
+    [{ von: "2026-01-02", bis: "2026-12-31" }, "2026-01-02-bis-2026-12-31"],
   ])("%o → %s", (zeitraum, name) => {
     expect(zeitraumImDateinamen(zeitraum)).toBe(name);
   });
