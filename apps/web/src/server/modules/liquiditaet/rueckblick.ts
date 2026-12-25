@@ -218,7 +218,8 @@ async function luecken(konten: readonly AufnahmeKonto[], { datum, bekanntBis }: 
         isNotNull(i.periodTo),
       ),
     )
-    .orderBy(von, i.createdAt);
+    // Bei gleichem Beginn der längste zuerst: Ein leerer Auszug von diesem Tag liegt in ihm
+    .orderBy(von, desc(i.periodTo), i.createdAt);
   return konten.flatMap((k) => {
     const eigene = auszuege.filter((a) => a.konto === k.id);
     return eigene.flatMap((a, n) => {

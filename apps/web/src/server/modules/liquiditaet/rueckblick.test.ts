@@ -264,6 +264,16 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick (Postgres)",
     expect(hinweise).toEqual([expect.stringContaining("Giro schließen vor dem 09.12.2026 nicht aneinander an")]);
   });
 
+  it("vergleicht einen Auszug, der am Tag eines leeren beginnt, mit dem Auszug davor", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    await auszug(giro.id, "2026-11-16", "2026-12-08", 1_000_000, 1_000_000);
+    await auszug(giro.id, null, "2026-12-09", 600_000, 600_000);
+    giro.import = await auszug(giro.id, "2026-12-09", "2026-12-12", 1_000_000, 600_000);
+    await umsatz(giro, "2026-12-09", -400_000);
+    expect(await blick("2026-12-13")).toMatchObject({ rueckblick: { start: { tatsaechlich: 1_000_000 } }, hinweise: [] });
+  });
+
   it("nennt keine Lücke von vor der Aufnahme: Bis dorthin rechnet der Rückblick nicht zurück", async () => {
     const giro = await konto("Giro", "geschaeft", 1_000_000);
     await auszug(giro.id, "2026-11-16", "2026-11-22", 900_000, 900_000);
