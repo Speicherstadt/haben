@@ -15,6 +15,7 @@ import {
   type Cents,
   type VatPeriod,
 } from "@haben/core";
+import { db } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { loadDauerfrist } from "./dauerfrist.ts";
 import { computedValues, returnsForPeriod } from "./vat.ts";
@@ -50,19 +51,18 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
     returnsForPeriod(period),
     loadCompany(),
     computedValues(period),
-    ustvaPosten(),
+    // Übersicht und Karte fragen, ob das Geld reicht: Eine zurückgegebene Lastschrift ist wieder fällig
+    ustvaPosten(db, { ohneRueckgaben: true }),
     ersterBuchungsmonat(heute),
     berechne(ohneAbgabe.filter((p) => periodKey(p) !== periodKey(period))),
     loadDauerfrist(),
   ]);
   const enden = [...fruehere, period].map((p) => periodRange(p).end);
-  /** Ohne Bezug auf eine Voranmeldung und ohne passenden Posten, vom Ende des Zeitraums bis zum Ende des nächsten */
-  const zahlungen = (i: number): { gezahlt: Cents; erstattet: Cents } => {
-    const vor = enden[i + 1] ?? "9999-12-31";
-    const betraege = ohneBezug.filter((z) => z.bookingDate >= enden[i]! && z.bookingDate < vor).map((z) => z.amount);
-    const summe = (vorzeichen: 1 | -1) => betraege.reduce((s, b) => s + Math.max(0, vorzeichen * b), 0);
-    return { gezahlt: summe(-1), erstattet: summe(1) };
-  };
+  /** Ohne Bezug auf eine Voranmeldung und ohne passenden Posten gezahlt, vom Ende des Zeitraums bis zum Ende des nächsten */
+  const gezahlt = (i: number): Cents =>
+    ohneBezug
+      .filter((z) => z.amount < 0 && z.bookingDate >= enden[i]! && z.bookingDate < (enden[i + 1] ?? "9999-12-31"))
+      .reduce((summe, z) => summe - z.amount, 0);
   const laufend = filingPeriodOfMonth(monat, frequencyAt(settings, monat));
   const entwurf = returns.find((r) => r.status === "draft");
   const berichtigt = entwurf && returns.find((r) => r.id === entwurf.correctsId);
@@ -79,14 +79,14 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
     angemeldet: berichtigt ? berichtigt.kz83 - offeneErstattung : 0,
     /** Offene Zahllast und Erstattungen abgegebener Voranmeldungen (offene Posten) */
     posten: posten.filter((p) => p.offen !== 0),
-    /** Nach Ende des Zeitraums ohne Bezug gezahlt oder erstattet: zählt für die noch nicht abgegebenen Zeiträume */
-    vatPayments: zahlungen(fruehere.length),
+    /** Nach Ende des Zeitraums ohne Bezug gezahlt: zählt für die noch nicht abgegebenen Zeiträume */
+    vatPaid: gezahlt(fruehere.length),
     /** Abgelaufene Zeiträume ohne Abgabe, auch `period` */
     ohneAbgabe,
     /** Frühere abgelaufene Zeiträume ohne Abgabe, etwa bei Dauerfristverlängerung (`offeneZahllast`) */
     fruehere: fruehere.map((p, i) => ({
       ...p,
-      ...zahlungen(i),
+      gezahlt: gezahlt(i),
       faellig: dueDate(p, company.bundesland, dauerfristActive(dauerfrist, p.year)),
     })),
     /** Wie bei den Fristen: Was vor der ersten Voranmeldung aus Haben endete, ist in der Übersicht nicht fällig */
@@ -130,7 +130,7 @@ export async function offeneUmsatzsteuer(heute: string): Promise<OffeneUmsatzste
     // Befreit zeigt die Übersicht ersatzweise den Vormonat; als Rücklage wäre ein Monat aus dem Jahr herausgegriffen
     berechnet: stand.exempt ? 0 : stand.computedKz83,
     angemeldet: stand.angemeldet,
-    ...stand.vatPayments,
+    gezahlt: stand.vatPaid,
     fruehere: stand.fruehere,
   });
   return {

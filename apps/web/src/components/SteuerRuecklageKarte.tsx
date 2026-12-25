@@ -137,7 +137,7 @@ export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe
   return [
     ...(ohneVoranmeldung.length > 0
       ? [
-          `Die Umsatzsteuer für ${periodsLabel(ohneVoranmeldung)} ist nach deinen Buchungen eingerechnet, weil die Voranmeldung noch fehlt. Schon anders abgegeben? Vermerke das unter Umsatzsteuer.`,
+          `Die Umsatzsteuer für ${periodsLabel(ohneVoranmeldung)} ist nach deinen Buchungen eingerechnet, weil die Voranmeldung noch fehlt. Schon anders abgegeben und bezahlt? Vermerke beides unter Umsatzsteuer.`,
         ]
       : []),
     ...(laufendAb ? [`Die Umsatzsteuer ab ${periodLabel(laufendAb)} ist noch nicht eingerechnet, weil der Zeitraum noch läuft.`] : []),

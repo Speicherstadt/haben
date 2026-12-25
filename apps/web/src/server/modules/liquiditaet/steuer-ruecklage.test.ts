@@ -408,6 +408,24 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       expect(await offen()).toEqual([76_000, 76_000]);
     }, 30_000);
 
+    it("eine zurückgegebene Lastschrift macht die Umsatzsteuer wieder offen, mit und ohne Voranmeldung", async () => {
+      await septemberBezahlt();
+      const ohneBezug = async (datum: string, cent: number) =>
+        bank.allocate(ACTOR, { kind: "ustVorauszahlung", transactionId: await umsatz(datum, "Finanzamt Regensburg", cent), amount: cent });
+      const offen = async () => (await bericht(HEUTE))!.umsatzsteuer.betrag;
+      // Die Zahlung für den September hat einen Bezug auf seine Voranmeldung
+      await ohneBezug("2026-11-02", 95_000);
+      expect(await offen()).toBe(19_000 + 95_000 + 38_000);
+      expect((await umsatzsteuer.ladeZahllast(HEUTE)).posten).toMatchObject([{ month: 9, offen: 95_000 }]);
+      await ohneBezug("2026-11-03", -95_000);
+      expect(await offen()).toBe(19_000 + 38_000);
+      // Für den August vor dem Ende des Oktobers gezahlt, danach zurückgegeben
+      await ohneBezug("2026-10-30", -19_000);
+      expect(await offen()).toBe(38_000);
+      await ohneBezug("2026-11-03", 19_000);
+      expect(await offen()).toBe(19_000 + 38_000);
+    }, 30_000);
+
     it("Fälligkeit früherer Zeiträume: mit der Dauerfristverlängerung ihres eigenen Jahres", async () => {
       await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich')`;
       await sql`insert into vat_extensions (year, active, sondervorauszahlung) values (2026, true, null), (2027, false, null)`;
@@ -496,10 +514,10 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       voranmeldungenAb: uebersicht.voranmeldungenAb,
       berechnet: uebersicht.computedKz83,
       angemeldet: uebersicht.angemeldet,
-      ...uebersicht.vatPayments,
+      gezahlt: uebersicht.vatPaid,
       fruehere: uebersicht.fruehere,
     });
-    expect(uebersicht.fruehere).toEqual([{ year: 2026, month: 9, faellig: "2026-10-12", berechnet: 95_000, gezahlt: 0, erstattet: 0 }]);
+    expect(uebersicht.fruehere).toEqual([{ year: 2026, month: 9, faellig: "2026-10-12", berechnet: 95_000, gezahlt: 0 }]);
     expect(offen).toBe(133_000);
     expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(offen);
   }, 30_000);

@@ -21,7 +21,7 @@ export const ohneKennzahlen = (data: UebersichtDaten, vorStart: boolean) =>
 
 /** Die Kennzahlenreihe der Übersicht: nur Zahlen, jede Karte mit der Frage, die man beim Draufschauen hat */
 export function UebersichtKennzahlen({ data, stand }: { data: UebersichtDaten; stand: VoranmeldungStand }) {
-  const { showVatPeriod, sent, vatRequired, ueberfaellig, periodOpen, zahllast, zahllastOffen, fruehereOffen, taxShortfall, taxAccount } = stand;
+  const { showVatPeriod, sent, vatRequired, ueberfaellig, periodOpen, zahllast, zahllastOffen, steuerkontoNoetig, taxShortfall, taxAccount } = stand;
   return (
     <div className="grid-4">
       <Link to="/auswertungen" hash="receivables" className="card card-link">
@@ -66,7 +66,7 @@ export function UebersichtKennzahlen({ data, stand }: { data: UebersichtDaten; s
           </div>
         </div>
       )}
-      {taxAccount && taxAccount.balance !== null && (!data.kleinunternehmer || fruehereOffen.length > 0) && (
+      {taxAccount && taxAccount.balance !== null && (!data.kleinunternehmer || steuerkontoNoetig) && (
         <div className="card">
           <div className="kpi-label">{taxAccount.name}</div>
           <div className="kpi-value">{formatEuro(taxAccount.balance)}</div>

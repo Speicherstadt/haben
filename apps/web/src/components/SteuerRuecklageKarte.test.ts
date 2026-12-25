@@ -84,7 +84,7 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
     const umsatzsteuer = { ...UMSATZSTEUER, ohneVoranmeldung: [9, 10].map((month) => ({ year: 2026, month })) };
     expect(text({ vorhanden: 790_000, umsatzsteuer })).toContain("Gedeckt Gewinn");
     expect(text({ umsatzsteuer })).toContain(
-      "Die Umsatzsteuer für September und Oktober 2026 ist nach deinen Buchungen eingerechnet, weil die Voranmeldung noch fehlt. Schon anders abgegeben? Vermerke das unter Umsatzsteuer. Zur Voranmeldung",
+      "Die Umsatzsteuer für September und Oktober 2026 ist nach deinen Buchungen eingerechnet, weil die Voranmeldung noch fehlt. Schon anders abgegeben und bezahlt? Vermerke beides unter Umsatzsteuer. Zur Voranmeldung",
     );
     expect(html({ umsatzsteuer })).toContain('href="/umsatzsteuer"');
     expect(html()).not.toContain('href="/umsatzsteuer"');

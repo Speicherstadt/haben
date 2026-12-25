@@ -89,7 +89,7 @@ describe.skipIf(!testDatabaseUrl)("Beginn der Fristen in Übersicht und Voranmel
     await leeren(sql)`truncate bank_accounts cascade`;
     expect((await vat.getOverview()).vatFruehere).toEqual([]);
     await sql`insert into bank_accounts (name, iban, purpose) values ('Steuern', 'DE12500105170648489890', 'steuer')`;
-    expect((await vat.getOverview()).vatFruehere[0]).toEqual({ year: 2025, month: 11, faellig: "2025-12-10", berechnet: 0, gezahlt: 0, erstattet: 0 });
+    expect((await vat.getOverview()).vatFruehere[0]).toEqual({ year: 2025, month: 11, faellig: "2025-12-10", berechnet: 0, gezahlt: 0 });
   });
 });
 

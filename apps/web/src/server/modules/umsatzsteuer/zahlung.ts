@@ -12,6 +12,7 @@ import {
   type VatPostenStand,
   vatPosten,
   vatPostenLabel,
+  vatPostenOhneRueckgaben,
   vatPostenStand,
 } from "@haben/core";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -104,11 +105,12 @@ async function altbestand(q: Db | Tx, returns: { id: string; sentAt: Date | null
 
 /**
  * Stand aller Posten: Betrag, Fälligkeit, Zahlungen und was offen ist. Altbestand ohne Zahlung mit Bezug fehlt
- * (ohneAltbestand); `mitAltbestand` nimmt ihn für eine ausdrückliche Zuordnung mit Bezug dazu.
+ * (ohneAltbestand); `mitAltbestand` nimmt ihn für eine ausdrückliche Zuordnung mit Bezug dazu. `ohneRueckgaben` macht
+ * Posten wieder offen, deren Lastschrift zurückging (`vatPostenOhneRueckgaben`).
  */
 export async function ustvaPosten(
   q: Db | Tx = db,
-  { mitAltbestand = false, bis }: { mitAltbestand?: boolean; bis?: string } = {},
+  { mitAltbestand = false, ohneRueckgaben = false, bis }: { mitAltbestand?: boolean; ohneRueckgaben?: boolean; bis?: string } = {},
 ): Promise<UstvaPostenUebersicht> {
   // Nacheinander: in einer Transaktion teilen sich die Abfragen eine Verbindung
   const returns = await filedReturns(q, bis);
@@ -121,7 +123,7 @@ export async function ustvaPosten(
   // ihr den Bezug nicht (#1323)
   const mitBezug = bis ? await vatPayments(q, bis, { auchNachStichtag: true }) : payments;
   const posten = mitAltbestand ? alle : ohneAltbestand(alle, await altbestand(q, returns), mitBezug);
-  return vatPostenStand(posten, payments);
+  return ohneRueckgaben ? vatPostenOhneRueckgaben(posten, payments) : vatPostenStand(posten, payments);
 }
 
 /** Posten eines Zeitraums, für die Seite der Voranmeldung */

@@ -158,7 +158,7 @@ export const getOverview = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const now = new Date();
-    const { period, current, computedKz83, angemeldet, posten, vatPayments, fruehere, voranmeldungenAb, exempt } = await ladeZahllast(today(now), {
+    const { period, current, computedKz83, angemeldet, posten, vatPaid, fruehere, voranmeldungenAb, exempt } = await ladeZahllast(today(now), {
       // Nur die Deckung des Steuerkontos braucht sie
       mitFrueheren: await hatSteuerkonto(),
     });
@@ -170,7 +170,7 @@ export const getOverview = createServerFn({ method: "GET" })
       kleinunternehmerStand: company.kleinunternehmer ? await kleinunternehmerStand(today(now), company.foundedOn) : null,
       /** Geldtransit ohne Gegenseite (Saldo von 1360 bzw. 1460) */
       transit: await transitBalance(),
-      vatPayments,
+      vatPaid,
       vatAngemeldet: angemeldet,
       vatFruehere: fruehere,
       vatOpen: posten.map((p) => ({ vatReturnId: p.vatReturnId, year: p.year, month: p.month, offen: p.offen, faellig: p.faellig, berichtigt: p.berichtigt })),

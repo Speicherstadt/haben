@@ -133,6 +133,27 @@ export function vatPostenStand(posten: readonly VatPosten[], payments: readonly 
 }
 
 /**
+ * Wie `vatPostenStand`, aber ohne zurückgegebene Lastschriften: Eine Erstattung ohne Posten, die genau so hoch ist wie eine
+ * frühere Zahlung, hebt diese auf. Ein damit bezahlter Posten ist wieder offen. Der Bankabgleich nimmt eine Rückgabe nur
+ * ohne Bezug an, weil der Posten dort schon ausgeglichen ist.
+ */
+export function vatPostenOhneRueckgaben(posten: readonly VatPosten[], payments: readonly VatPayment[]): ReturnType<typeof vatPostenStand> {
+  const stand = vatPostenStand(posten, payments);
+  const zahlungen = [...payments].sort((a, b) => a.bookingDate.localeCompare(b.bookingDate));
+  const aufgehoben = stand.ohneBezug
+    .filter((z) => z.amount > 0)
+    .reduce<Set<string>>((ids, rueckgabe) => {
+      const zahlung = zahlungen.findLast((z) => !ids.has(z.id) && z.amount === -rueckgabe.amount && z.bookingDate <= rueckgabe.bookingDate);
+      return zahlung ? ids.add(zahlung.id).add(rueckgabe.id) : ids;
+    }, new Set());
+  if (aufgehoben.size === 0) return stand;
+  return vatPostenStand(
+    posten,
+    payments.filter((z) => !aufgehoben.has(z.id)),
+  );
+}
+
+/**
  * Innerhalb eines Zeitraums führt die Finanzkasse ein Konto: Offenes in Gegenrichtung (Zahllast der ersten Anmeldung,
  * Minderung durch die Berichtigung) gleicht sich aus, bevor jemand zahlt oder erstattet.
  */

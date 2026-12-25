@@ -37,9 +37,9 @@ function fixture() {
     previousMonth: { year: 2026, month: 10 },
     computedKz83: 0,
     transit: 0,
-    vatPayments: { gezahlt: 0, erstattet: 0 },
+    vatPaid: 0,
     vatOpen: [],
-    vatFruehere: [] as { year: number; month: number; faellig: string; berechnet: number; gezahlt: number; erstattet: number }[],
+    vatFruehere: [] as { year: number; month: number; faellig: string; berechnet: number; gezahlt: number }[],
     dueDate: "2026-11-10",
     exempt: false,
     kleinunternehmer: true,
@@ -485,8 +485,9 @@ describe("Übersicht: Aufbau", () => {
   });
 
   describe("Steuerkonto und Umsatzsteuer früherer Zeiträume ohne Voranmeldung (#1629)", () => {
-    const august = { year: 2026, month: 8, berechnet: 19_000, gezahlt: 0, erstattet: 0 };
+    const august = { year: 2026, month: 8, berechnet: 19_000, gezahlt: 0 };
     const september = { ...august, month: 9, berechnet: 95_000 };
+    const posten9 = { vatReturnId: "v9", year: 2026, month: 9, offen: 95_000, faellig: inTagen(20), berichtigt: false };
     const steuerkonto = (stand: number, teil: Record<string, unknown>) => {
       Object.assign(state.data, { kleinunternehmer: false, dueDate: inTagen(35), computedKz83: 38_000, ...teil });
       (state.data.invoices as { bank: unknown[] }).bank = [
@@ -513,8 +514,7 @@ describe("Übersicht: Aufbau", () => {
       // Im Oktober ist nichts angefallen
       expect(steuerkonto(0, { computedKz83: 0, vatFruehere })).toContain(`Es fehlen 950,00\u00a0€ für September 2026, fällig ${formatLongDate(inTagen(5))}`);
       // Der September ist abgegeben und nicht bezahlt, dazu seine Berichtigung; der Juli ist eine Erstattung
-      const posten = { vatReturnId: "v9", year: 2026, month: 9, offen: 95_000, faellig: inTagen(20), berichtigt: false };
-      const vatOpen = [posten, { ...posten, vatReturnId: "v9b", offen: 1_900, berichtigt: true }, { ...posten, vatReturnId: "v7", month: 7, offen: -5_000 }];
+      const vatOpen = [posten9, { ...posten9, vatReturnId: "v9b", offen: 1_900, berichtigt: true }, { ...posten9, vatReturnId: "v7", month: 7, offen: -5_000 }];
       expect(steuerkonto(0, { vatFruehere: [{ ...august, faellig: inTagen(5) }], vatOpen })).toContain(
         `Es fehlen 1.539,00\u00a0€ für August bis Oktober 2026, zuerst fällig ${formatLongDate(inTagen(5))}`,
       );
@@ -527,20 +527,33 @@ describe("Übersicht: Aufbau", () => {
 
     it.each([
       ["früherer Zeitraum ohne Voranmeldung", { vatFruehere: [{ ...september, faellig: inTagen(5) }] }],
-      ["abgegebene Voranmeldung", { vatOpen: [{ vatReturnId: "v9", year: 2026, month: 9, offen: 95_000, faellig: inTagen(5), berichtigt: false }] }],
+      ["abgegebene Voranmeldung", { vatOpen: [{ ...posten9, faellig: inTagen(5) }] }],
     ])("die früheste Fälligkeit zählt als Frist der Aufgabe: %s", (_, teil) => {
       const html = steuerkonto(0, { ...teil, appeals: [bescheid(10)] });
       expect(html.indexOf("deckt die Zahllast nicht")).toBeGreaterThan(0);
       expect(html.indexOf("deckt die Zahllast nicht")).toBeLessThan(html.indexOf("Bescheid 2022 prüfen"));
     });
 
-    it("bleibt nach dem Wechsel zum Kleinunternehmer sichtbar, bis nichts mehr offen ist", () => {
+    it("heute fällig ist noch nicht vorbei", () => {
+      expect(steuerkonto(0, { dueDate: inTagen(0) })).toContain(`Es fehlen 380,00\u00a0€ für Oktober 2026, fällig ${formatLongDate(inTagen(0))}`);
+    });
+
+    it("der Mehrbetrag einer Berichtigung im Entwurf ist frühestens heute fällig", () => {
+      const current = { ...posten9, id: "b10", month: 10, kz83: 20_900, status: "draft", sentAt: null, berichtigt: true };
+      const html = steuerkonto(0, { current, computedKz83: 20_900, vatAngemeldet: 19_000, dueDate: inTagen(-20) });
+      expect(html).toContain(`Es fehlen 19,00\u00a0€ für Oktober 2026, fällig ${formatLongDate(inTagen(0))}`);
+    });
+
+    it.each([
+      ["früherer Zeitraum ohne Voranmeldung", { vatFruehere: [{ ...september, faellig: inTagen(5) }] }],
+      ["abgegebene Voranmeldung", { vatOpen: [{ ...posten9, faellig: inTagen(5) }] }],
+    ])("bleibt nach dem Wechsel zum Kleinunternehmer sichtbar, solange etwas offen ist: %s", (_, offen) => {
       const teil = { kleinunternehmer: true, computedKz83: 0 };
       (state.data.invoices as { openCount: number }).openCount = 1;
-      const html = steuerkonto(0, { ...teil, vatFruehere: [{ ...september, faellig: inTagen(5) }] });
+      const html = steuerkonto(0, { ...teil, ...offen });
       expect(html).toContain("offene Zahllast 950,00\u00a0€ – es fehlen 950,00\u00a0€");
       expect(html).toContain("Es fehlen 950,00\u00a0€ für September 2026, fällig");
-      expect(steuerkonto(0, { ...teil, vatFruehere: [] })).not.toContain("Steuerkonto");
+      expect(steuerkonto(0, { ...teil, vatFruehere: [], vatOpen: [] })).not.toContain("Steuerkonto");
     });
   });
 

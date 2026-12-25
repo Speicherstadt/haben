@@ -1,4 +1,4 @@
-import { type Cents, formatEuro, offeneZahllast, periodLabel, periodRange, periodsLabel, type VatPeriod } from "@haben/core";
+import { type Cents, formatEuro, germanDay, offeneZahllast, periodLabel, periodRange, periodsLabel, vatPostenFaelligkeit, type VatPeriod } from "@haben/core";
 import { daysUntil, formatLongDate, relativeDays } from "../lib/format.ts";
 import type { Todo } from "./UebersichtAufgaben.tsx";
 import type { UebersichtDaten } from "./UebersichtKennzahlen.tsx";
@@ -22,11 +22,14 @@ export function voranmeldungStand(data: UebersichtDaten) {
     voranmeldungenAb: data.voranmeldungenAb,
     berechnet: data.computedKz83,
     angemeldet: data.vatAngemeldet,
-    ...data.vatPayments,
+    gezahlt: data.vatPaid,
     fruehere: data.vatFruehere,
   });
+  // Der Mehrbetrag einer Berichtigung wird frühestens mit ihrer Abgabe fällig (`vatPostenFaelligkeit`)
+  const faellig = data.current?.berichtigt ? vatPostenFaelligkeit(data.dueDate, germanDay()) : data.dueDate;
+  const unbezahlt = data.vatOpen.filter((p) => p.offen > 0);
   /** Zeiträume ohne Abgabe, von denen etwas offen ist */
-  const ohneAbgabeOffen = [...fruehereOffen, ...(zeitraumOffen > 0 ? [{ ...data.period, faellig: data.dueDate }] : [])];
+  const ohneAbgabeOffen = [...fruehereOffen, ...(zeitraumOffen > 0 ? [{ ...data.period, faellig }] : [])];
   // Steuerkonto: reicht der Stand für die Zahllast, die das Finanzamt per Lastschrift einzieht?
   const zahllast = data.current?.status === "sent" ? data.current.kz83 : vorStart ? 0 : data.computedKz83;
   const taxAccount = data.invoices.bank.find((a) => a.purpose === "steuer");
@@ -46,8 +49,10 @@ export function voranmeldungStand(data: UebersichtDaten) {
     periodOpen,
     showVatPeriod,
     zahllastOffen,
-    fruehereOffen,
+    unbezahlt,
     ohneAbgabeOffen,
+    /** Nach einem Wechsel zum Kleinunternehmer kann aus der Zeit davor noch etwas offen sein */
+    steuerkontoNoetig: vatRequired || unbezahlt.length > 0 || fruehereOffen.length > 0,
     taxAccount,
     taxShortfall,
   };
@@ -69,7 +74,7 @@ function fehlbetragSatz(betrag: Cents, offen: readonly (VatPeriod & { faellig: s
 /** Umsatzsteuer: die Voranmeldung des Zeitraums, unbezahlte Voranmeldungen und ein zu knappes Steuerkonto */
 export function umsatzsteuerAufgaben(
   data: UebersichtDaten,
-  { sent, vatRequired, vorStart, ueberfaellig, fruehereOffen, ohneAbgabeOffen, taxAccount, taxShortfall }: VoranmeldungStand,
+  { sent, vatRequired, vorStart, ueberfaellig, unbezahlt, ohneAbgabeOffen, steuerkontoNoetig, taxAccount, taxShortfall }: VoranmeldungStand,
 ): Todo[] {
   const todos: Todo[] = [];
   if (!sent && vatRequired && !vorStart) {
@@ -82,7 +87,6 @@ export function umsatzsteuerAufgaben(
       to: "/umsatzsteuer/$zeitraum",
     });
   }
-  const unbezahlt = data.vatOpen.filter((p) => p.offen > 0);
   const ueberfaelligerPosten = (p: { faellig: string }) => daysUntil(p.faellig) < 0;
   for (const posten of unbezahlt.filter(ueberfaelligerPosten)) {
     todos.push({
@@ -95,15 +99,14 @@ export function umsatzsteuerAufgaben(
       to: "/bank",
     });
   }
-  // Seit einem Wechsel zum Kleinunternehmer können frühere Zeiträume noch offen sein
-  if (taxAccount && taxShortfall > 0 && (vatRequired || fruehereOffen.length > 0)) {
+  if (taxAccount && taxShortfall > 0 && steuerkontoNoetig) {
     todos.push({
       title: `Steuerkonto ${taxAccount.name} deckt die Zahllast nicht`,
       // Vor dem Start enthält der Fehlbetrag nur offene Voranmeldungen früherer Zeiträume, nicht den der Seite
       detail: vorStart ? `Es fehlen ${formatEuro(taxShortfall)} für offene Voranmeldungen` : fehlbetragSatz(taxShortfall, [...unbezahlt, ...ohneAbgabeOffen]),
       // Platzt die Lastschrift, gilt die Steuer nicht als am Fälligkeitstag entrichtet (§ 224 Abs. 2 Nr. 3 AO): Säumniszuschläge (§ 240 AO).
       // Überfällige abgegebene Voranmeldungen haben oben ihre eigene Aufgabe
-      frist: vorStart ? undefined : (fruehesteFaelligkeit([...unbezahlt.filter((p) => !ueberfaelligerPosten(p)), ...ohneAbgabeOffen]) ?? data.dueDate),
+      frist: vorStart ? undefined : fruehesteFaelligkeit([...unbezahlt.filter((p) => !ueberfaelligerPosten(p)), ...ohneAbgabeOffen]),
       action: "Zur Bank",
       tone: "warn",
       to: "/bank",
