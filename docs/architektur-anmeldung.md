@@ -75,7 +75,7 @@ Das Zurücksetzen von Better Auth (`/request-password-reset`, `/reset-password`)
 2. Eine Transaktion sperrt die Zeile des Kontos und prüft den Link erneut (offen, nicht abgelaufen, kein Inhaber, nicht gesperrt).
 3. Sie löst ihn ein, setzt den Hash, leert `password_login_disabled_at`, löscht alle Sitzungen und schreibt `password_changes`; Akteur ist das Konto selbst.
 
-Passkeys und Authenticator bleiben. Erzeugen und Zurückziehen sperren dieselbe Zeile, deshalb laufen alle drei nacheinander. Wird der Inhaber gesperrt oder entfernt, der den Link erzeugt hat, ist nur der Link gesperrt; das Einlösen prüft ihn deshalb beim Schreiben noch einmal.
+Passkeys und Authenticator bleiben. Erzeugen und Zurückziehen sperren dieselbe Zeile, deshalb laufen alle drei nacheinander. Wird der Inhaber gesperrt oder entfernt, der den Link erzeugt hat, sperrt das nur die Zeile des Links, nicht die des Kontos; das Einlösen prüft den Link deshalb beim Schreiben noch einmal.
 
 Der Pfad zweigt in `handleAuthRequest` vor dem Handler von Better Auth ab, dessen Begrenzung der Anfragen greift dort also nicht. Das reicht, weil
 
