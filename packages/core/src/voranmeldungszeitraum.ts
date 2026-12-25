@@ -217,8 +217,9 @@ const KEINE_BEFREIUNG: Record<Exclude<OhneBefreiung, "kleinunternehmer">, string
 
 /**
  * Der Wechsel vom Kleinunternehmer steht erst seit dem BMF-Schreiben vom 18.03.2025 (Nr. 31, anzuwenden ab 2025) in Abschn. 18.2
- * Abs. 2 Satz 3 UStAE. Er gilt auch nach einem Verzicht (§ 19 Abs. 3 UStG): Der Erlass nennt den Wechsel zwar „gesetzlich“,
- * verweist dafür aber auch auf Abschn. 19.3 Abs. 1 Satz 1 bis 3, den Verzicht. Den Grund des Wechsels kennt Haben nicht.
+ * Abs. 2 Satz 3 UStAE. Haben wendet das auch nach einem Verzicht (§ 19 Abs. 3 UStG) an: Der Erlass nennt den Wechsel zwar
+ * „gesetzlich“, verweist dafür aber auch auf Abschn. 19.3 Abs. 1 Satz 1 bis 3, den Verzicht. Den Grund des Wechsels kennt
+ * Haben nicht.
  */
 const wechselOhneBefreiung = ({ year, wechselVomKleinunternehmer }: FrequencyBasis): boolean => year >= 2025 && wechselVomKleinunternehmer === true;
 
