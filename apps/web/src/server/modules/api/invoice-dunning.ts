@@ -63,7 +63,10 @@ const statusSchema = z
     overdue: z.boolean().describe("Überfällig wie unter Mahnwesen: festgeschrieben, nicht storniert, offener Betrag, Fälligkeit vorbei"),
     open: inCents(z.number().int()).describe("Offen abzüglich offener Korrekturen, so viel wird gemahnt; Cent"),
     dueDate: isoDate.describe("Fälligkeit der Rechnung"),
-    nextLevel: LEVEL.nullable().describe("Nächste Stufe; null, solange die Rechnung nicht überfällig ist"),
+    holdUntil: isoDate
+      .nullable()
+      .describe("Vom Mahnen ausgenommen bis einschließlich dieses Datums, bis dahin lehnt eine Mahnung mit 422 ab; null = nicht ausgenommen"),
+    nextLevel: LEVEL.nullable().describe("Nächste Stufe; null, solange die Rechnung nicht überfällig oder vom Mahnen ausgenommen ist"),
     waiting: z.boolean().describe("Die Frist der letzten Mahnung läuft noch"),
     data: z.array(dunningSchema).describe("Mahnungen aus Haben, neueste zuerst"),
   })
@@ -97,6 +100,7 @@ async function statusHandler(request: ApiRequest): Promise<ApiResult> {
     overdue: status.overdue,
     open: status.invoice.open,
     dueDate: status.invoice.dueDate,
+    holdUntil: status.holdUntil,
     nextLevel: status.nextLevel,
     waiting: status.waiting,
     data: status.dunnings.map((d) => dunningOut(d, request.baseUrl)),

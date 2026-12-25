@@ -1,0 +1,105 @@
+import { DUNNING_LEVELS, formatEuro, type DunningLevel } from "@haben/core";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { MahnsperreDialog } from "../../../components/MahnsperreDialog.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
+import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
+import { SendMailForm } from "../../../components/SendMail.tsx";
+import { formatDate } from "../../../lib/format.ts";
+import { useAction } from "../../../lib/use-action.ts";
+import { liftDunningHoldFn } from "../../../server/functions/dunning.ts";
+import type { Detail } from "./-rechnung-daten.ts";
+
+/** Mahnungen der Rechnung, der Weg zur nächsten Stufe und „Nicht mahnen bis …“ (#4051) */
+export function Mahnverlauf({
+  data,
+  inhaber,
+  mahnwesen,
+  primaer,
+  mailingId,
+  onMail,
+  onMailDone,
+}: {
+  data: Detail;
+  inhaber: boolean;
+  mahnwesen: boolean;
+  /** Mahnen ist der nächste Schritt: der Knopf ist die Hauptaktion */
+  primaer: boolean;
+  mailingId: string | undefined;
+  onMail: (id: string) => void;
+  onMailDone: (message: string) => void;
+}) {
+  const [holding, setHolding] = useState(false);
+  const hold = data.dunningHold;
+  if (data.dunnings.length === 0 && !hold && !(mahnwesen && data.overdue)) return null;
+  const mahnbar = inhaber && mahnwesen && data.overdue && !data.invoice.factoring && !hold;
+  return (
+    <section className="card" aria-labelledby="dunning-heading">
+      <h2 id="dunning-heading">Mahnungen</h2>
+      {data.dunnings.map((d) => (
+        <div key={d.id} className="history-row">
+          <NewTabLink href={`/api/mahnung/${d.id}`}>
+            {DUNNING_LEVELS[d.level as DunningLevel].label} vom {formatDate(d.date)}
+          </NewTabLink>
+          <span className="small muted">
+            {formatEuro(d.total)} bis {formatDate(d.dueDate)}{" "}
+            {inhaber && mahnwesen && !hold && (
+              <button type="button" className="link-button" onClick={() => onMail(d.id)}>
+                per E-Mail
+              </button>
+            )}
+          </span>
+        </div>
+      ))}
+      {mahnwesen && !hold && mailingId && <SendMailForm key={mailingId} kind="mahnung" id={mailingId} onDone={onMailDone} />}
+      {hold && <Mahnsperre invoiceId={data.invoice.id} hold={hold} inhaber={inhaber} />}
+      {inhaber && mahnwesen && data.overdue && data.invoice.factoring && (
+        <p className="small muted">Die Forderung ist abgetreten. Kläre die Mahnung mit dem Zahlungsempfänger.</p>
+      )}
+      {mahnbar && (
+        <div className="actions">
+          <Link to="/rechnungen/mahnwesen/$id" params={{ id: data.invoice.id }} className={primaer ? "btn btn-primary" : "btn"}>
+            {data.dunnings.length === 0 ? "Zahlungserinnerung erstellen" : "Nächste Mahnstufe"}
+          </Link>
+          <button type="button" className="btn" onClick={() => setHolding(true)}>
+            Nicht mahnen bis …
+          </button>
+        </div>
+      )}
+      {holding && <MahnsperreDialog invoice={data.invoice} onClose={() => setHolding(false)} />}
+    </section>
+  );
+}
+
+/** Die geltende Ausnahme an der Rechnung (#4051) */
+function Mahnsperre({ invoiceId, hold, inhaber }: { invoiceId: string; hold: NonNullable<Detail["dunningHold"]>; inhaber: boolean }) {
+  const router = useRouter();
+  const lift = useServerFn(liftDunningHoldFn);
+  const { busy, notice, run } = useAction();
+  return (
+    <>
+      <NoticeBanner notice={notice} />
+      <p style={{ margin: 0 }}>
+        Nicht mahnen bis {formatDate(hold.until)}: {hold.reason}
+      </p>
+      {inhaber && (
+        <div className="actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await lift({ data: invoiceId });
+                await router.invalidate();
+              })
+            }
+          >
+            Aufheben
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

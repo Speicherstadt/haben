@@ -122,6 +122,33 @@ test("Mahnung bietet in Einleitung und Schluss nur den Ansprechpartner an", asyn
   }
 });
 
+test("Nicht mahnen bis: im Mahnwesen ausnehmen, an der Rechnung aufheben (#4051)", async () => {
+  await _go("/rechnungen/mahnwesen");
+  await page.getByRole("button", { name: /^Weitere Aktionen zu / }).click();
+  await page.getByRole("menuitem", { name: "Nicht mahnen bis …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nicht mahnen bis …" });
+  // Ohne Datum und Grund bleibt der Dialog offen und nennt beides
+  await dialog.getByRole("button", { name: "Nicht mahnen", exact: true }).click();
+  await expect(dialog).toContainText("Wähle das Datum.");
+  await expect(dialog).toContainText("Gib einen kurzen Grund ein.");
+  await dialog.getByLabel("Nicht mahnen bis einschließlich").fill("31.12.2099");
+  await dialog.getByLabel("Grund").fill("Reklamation");
+  await dialog.getByRole("button", { name: "Nicht mahnen", exact: true }).click();
+
+  const ausgenommen = page.getByRole("region", { name: "Vom Mahnen ausgenommen" });
+  await expect(ausgenommen).toContainText("31.12.2099");
+  await expect(ausgenommen).toContainText("Reklamation");
+  await expect(page.getByRole("link", { name: "Zahlungserinnerung", exact: true })).toHaveCount(0);
+
+  await ausgenommen.locator(".table-row:not(.head) a").first().click();
+  const mahnungen = page.getByRole("region", { name: "Mahnungen" });
+  await expect(mahnungen).toContainText("Nicht mahnen bis 31.12.2099: Reklamation");
+  await expect(mahnungen.getByRole("link", { name: "Zahlungserinnerung erstellen" })).toHaveCount(0);
+  await mahnungen.getByRole("button", { name: "Aufheben" }).click();
+  await expect(mahnungen.getByRole("link", { name: "Zahlungserinnerung erstellen" })).toBeVisible();
+  await expect(mahnungen.getByRole("button", { name: "Nicht mahnen bis …" })).toBeVisible();
+});
+
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
 });

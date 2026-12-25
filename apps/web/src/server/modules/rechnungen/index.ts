@@ -62,6 +62,8 @@ export {
   loadDunningPdf,
   overdueInvoices,
 } from "./dunning.ts";
+export { type DunningHold, dunningHoldsFor } from "./dunning-hold.ts";
+export { dunningHoldSchema, liftDunningHold, setDunningHold } from "./dunning-hold-change.ts";
 export {
   dunningMailDraft,
   invoiceMailDraft,

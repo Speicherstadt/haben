@@ -6673,6 +6673,25 @@ export const dunnings = pgTable(
 );
 
 /**
+ * Vom Mahnen ausgenommen (#4051), etwa nach einer Reklamation: je Rechnung höchstens eine Zeile, gültig bis
+ * einschließlich `holdUntil`. Änderbar und löschbar, jede Fassung steht im Audit-Log. Außerhalb jedes Siegels, ohne
+ * Wirkung auf Buchung und Steuer. Der Grund ist intern und steht auf keinem Schreiben.
+ */
+export const dunningHolds = pgTable(
+  "dunning_holds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .unique()
+      .references(() => invoices.id),
+    holdUntil: date("hold_until", { mode: "string" }).notNull(),
+    reason: text("reason").notNull(),
+  },
+  (t) => [check("dunning_holds_reason", sql`length(btrim(${t.reason})) > 0`)],
+);
+
+/**
  * Läufe des Backup-Containers (deploy/backup): tägliches Backup und wöchentlicher Test-Restore. Der Container
  * schreibt nach jedem Lauf eine Zeile, die App zeigt den Stand in den Einstellungen und warnt in der Übersicht.
  * Betriebsdaten, keine Buchungsdaten: ohne Audit-Log und Siegel.

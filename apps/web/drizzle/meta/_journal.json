@@ -4334,6 +4334,20 @@
       "when": 1798226754340,
       "tag": "0618_artikel_pflichtfelder",
       "breakpoints": true
+    },
+    {
+      "idx": 619,
+      "version": "7",
+      "when": 1798228746645,
+      "tag": "0619_mahnsperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 620,
+      "version": "7",
+      "when": 1798228752626,
+      "tag": "0620_mahnsperre_trigger",
+      "breakpoints": true
     }
   ]
 }

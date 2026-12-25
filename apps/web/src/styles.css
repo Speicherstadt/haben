@@ -1435,6 +1435,8 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .dunning-cols { grid-template-columns: 100px minmax(0, 1.4fr) 110px 120px minmax(0, 1.4fr) 170px; }
 /* Am Laptop sagt der Kopf der Spalte „Überfällig“ */
 .dunning-cols .overdue-word { display: none; }
+.dunning-cols .dunning-until { display: none; }
+.dunning-actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; text-align: right; }
 .recurring-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 120px 110px 120px; }
 .recurring-history-cols { grid-template-columns: 110px minmax(0, 1fr) 120px; }
 .asset-cols { grid-template-columns: minmax(0, 2fr) 110px repeat(5, minmax(0, 1fr)) 140px; }
@@ -1553,7 +1555,8 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .dunning-cols > :nth-child(4) { grid-area: offen; align-self: first baseline; }
   .dunning-cols > :nth-child(5) { grid-area: zuletzt; }
   .dunning-cols > :nth-child(6) { grid-area: knopf; }
-  .dunning-cols .overdue-word { display: inline; }
+  .dunning-cols .overdue-word,
+  .dunning-cols .dunning-until { display: inline; }
   .dunning-cols > :nth-child(3) > .muted, .table-row.head.dunning-cols { display: none; }
   .recurring-cols > :nth-child(2), .recurring-cols > :nth-child(3), .recurring-cols > :nth-child(5) { display: none; }
   .asset-cols > :nth-child(n + 2):not(:nth-child(5), :nth-child(8)), .table-row.head.asset-cols > :nth-child(8) { display: none; }
