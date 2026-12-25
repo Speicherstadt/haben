@@ -188,10 +188,7 @@ function KundenPage() {
         </div>
       </div>
       {wahl.art === "frei" && (
-        <FreierZeitraum
-          zeitraum={wahl.zeitraum}
-          onChange={(z) => neu({ ...z, zeitraum: "frei", jahr: bwaJahr(z.bis, wirtschaftsjahrBeginn) })}
-        />
+        <FreierZeitraum zeitraum={wahl.zeitraum} onChange={(z) => neu({ ...z, zeitraum: "frei", jahr: bwaJahr(z.bis, wirtschaftsjahrBeginn) })} />
       )}
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Netto aller festgeschriebenen Rechnungen nach Rechnungsdatum, Stornos und Korrekturen verrechnet. Die Zahlungsdauer rechnet aus den bezahlten Rechnungen

@@ -81,7 +81,12 @@ describe.skipIf(!testDatabaseUrl)("Auswertungen › Kunden (Postgres)", () => {
   });
 
   /** Mit `ersetzt` eine Ersatzrechnung; beide Belege nennen dann dieselbe Leistung (`leistung`) */
-  async function rechnung(contactId: string, net: number, issueDate: string, { leistung = null, ersetzt }: { leistung?: string | null; ersetzt?: string } = {}) {
+  async function rechnung(
+    contactId: string,
+    net: number,
+    issueDate: string,
+    { leistung = null, ersetzt }: { leistung?: string | null; ersetzt?: string } = {},
+  ) {
     const draft = await invoices.createDraft(actor, {
       contactId,
       issueDate,

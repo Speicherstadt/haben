@@ -80,7 +80,7 @@ test("Kunden: ein Zeitraum, der nicht geht, meldet sich am Feld; Enter im Feld b
   await von.fill(`${YEAR}-01-01`);
   await expect(bis).not.toHaveAccessibleDescription(/Kalenderjahre/);
   await von.press("Enter");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden 01.01.${YEAR}–31.12.${YEAR}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden ${YEAR}`);
   await expect(von).toBeFocused();
 });
 
