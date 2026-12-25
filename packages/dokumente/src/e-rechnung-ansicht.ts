@@ -78,8 +78,9 @@ function waehrungVon(element: DocumentElement, waehrungen: Waehrungen): string |
 /** Zeilen eines Elements ohne Kinder: sein Wert und seine Attribute. `pfad` benennt, was keine Nummer hat */
 function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrungen): ERechnungZeile[] {
   const waehrung = waehrungVon(element, waehrungen);
-  const steuerart = element.name === "TypeCode" && element.value === "VAT";
-  const name = (element.term && btName(element.term)) || (steuerart ? "Steuerart" : [...pfad, element.name].join(" › "));
+  const typ = element.name === "TypeCode" || element.name === "DocumentTypeCode";
+  const artName = typ ? (element.value === "VAT" ? "Steuerart" : "Art der Unterlage") : undefined;
+  const name = (element.term && btName(element.term)) || artName || [...pfad, element.name].join(" › ");
   const zeilen: ERechnungZeile[] = [];
   const zusatz: string[] = waehrung ? [waehrung] : [];
   for (const [attribut, wert] of Object.entries(element.attributes)) {
@@ -88,7 +89,7 @@ function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrun
     else if (attribut === "currencyID") {
       if (!waehrung) zusatz.push(wert);
     } else if (attribut === "schemeID") zusatz.push(kennungsart(wert));
-    else if (attribut !== "format") zusatz.push(`${attribut}: ${wert}`);
+    else if (attribut !== "format" && element.term !== "BT-125") zusatz.push(`${attribut}: ${wert}`);
   }
   // Die Datei eines Anhangs steht bei den Anhängen, nicht als Base64 in der Liste
   const roh = element.term === "BT-125" ? "siehe Anhänge" : element.value;

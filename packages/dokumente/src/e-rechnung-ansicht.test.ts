@@ -141,6 +141,14 @@ describe("eRechnungAnsicht", () => {
     }
   });
 
+  it("nennt Unterlagen ohne rohe Elementnamen und Attribute", () => {
+    for (const name of ["unterlagen-zugferd.xml", "unterlagen-xrechnung-ubl.xml"]) {
+      const alle = zeilen(ansicht(readFileSync(new URL(name, ordner), "utf8")).alles);
+      expect(alle.map((zeile) => zeile.wert).filter((wert) => wert.startsWith("siehe Anhänge"))).toEqual(Array(2).fill("siehe Anhänge"));
+      expect(alle.filter((zeile) => /TypeCode|mimeCode/.test(`${zeile.name} ${zeile.wert}`))).toEqual([]);
+    }
+  });
+
   it("nennt die Art einer Kennung", () => {
     const { alles } = ansicht(
       '<Invoice><AccountingSupplierParty><Party><EndpointID schemeID="EM">a@example.com</EndpointID><PartyIdentification><ID schemeID="0199">X1</ID></PartyIdentification></Party></AccountingSupplierParty></Invoice>',
