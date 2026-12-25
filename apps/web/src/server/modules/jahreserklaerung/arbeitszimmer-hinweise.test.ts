@@ -60,15 +60,14 @@ describe("Belege neben der Jahrespauschale (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 ESt
     expect(issues[0]).toMatchObject({ tone: "hinweis", link: "/pauschalen" });
     expect(issues[0]?.text).toContain("300,00");
     expect(issues[0]?.text).toContain("1.260,00");
-    expect(issues[0]?.text).toContain(`Zeile ${zeile} `);
-    expect(issues[0]?.text).toContain("nicht abziehbar");
+    expect(issues[0]?.text).toContain(`als nicht abziehbar in Zeile ${zeile} (E6005102)`);
   });
 
   it("nennt eine Erstattung als solche, nicht als negativen Betrag", () => {
     const [erstattung] = hinweise({ jahrespauschale: 126_000, figures: { arbeitszimmer: 126_000, arbeitszimmerNichtAbziehbar: -12_605 } });
-    expect(erstattung?.text).toMatch(/^Auf dem Arbeitszimmer liegt eine Erstattung von 126,05\u00a0€ aus Belegen/);
+    expect(erstattung?.text).toContain("Die Erstattung zum Arbeitszimmer von 126,05\u00a0€ steht");
     // Ob eine Erstattung für früher abgezogene Kosten den Gewinn erhöht, regeln Gesetz, Anleitung und BMF-Schreiben nicht
-    expect(erstattung?.text).toContain("in einem früheren Jahr abgezogen");
+    expect(erstattung?.text).toContain("in einem früheren Jahr abgezogen, kann sie den Gewinn erhöhen");
     expect(erstattung?.text).toContain("Steuerberatung");
     const [beleg] = hinweise({ jahrespauschale: 126_000, figures: { arbeitszimmer: 126_000, arbeitszimmerNichtAbziehbar: 12_605 } });
     expect(beleg?.text).not.toContain("Steuerberatung");
@@ -76,7 +75,8 @@ describe("Belege neben der Jahrespauschale (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 ESt
 
   it("nennt die Jahrespauschale eines anderen Betriebs ohne deren Betrag", () => {
     const [anderer] = hinweise({ figures: { arbeitszimmerNichtAbziehbar: 30_000 } });
-    expect(anderer?.text).toContain("in einem anderen Betrieb");
+    expect(anderer?.text).toContain("aus einem anderen Betrieb; sie gilt für alle deine Betriebe");
+    expect(anderer?.text).toContain("hebe die Jahrespauschale dort auf");
     expect(anderer?.text).not.toContain(" 0,00");
   });
 });

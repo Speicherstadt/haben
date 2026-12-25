@@ -112,6 +112,11 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     expect(a.kopf.zeitraum).toBe("Februar bis Dezember 2026");
   });
 
+  it("nennt für Zahlungen außerhalb des Jahres neben der Jahrespauschale E6005102 (#2944)", () => {
+    const a = bauen([zeile({ datum: "2026-02-10" }), zeile({ datum: "2027-01-05" })], { pauschale: pauschale630 });
+    expect(a.hinweise.find((h) => h.includes("außerhalb des Jahres"))).toContain("In die Zeile E6005102 gehören nur Aufwendungen des Jahres");
+  });
+
   it("ein leeres Halbjahr bleibt mit leerer Monatsliste und Summe 0 stehen", () => {
     const a = bauen([zeile({ datum: "2026-03-10" })]);
     expect(a.halbjahre[0]!.monate).toHaveLength(1);

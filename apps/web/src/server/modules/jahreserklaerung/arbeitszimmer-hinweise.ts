@@ -43,17 +43,17 @@ function tagespauschaleText(data: Arbeitszimmerstand): string | null {
 function belegeText({ year, figures, jahrespauschale }: Arbeitszimmerstand): string | null {
   const belege = figures.arbeitszimmerNichtAbziehbar ?? 0;
   if (belege === 0) return null;
-  const liegt = belege > 0 ? `liegen ${formatEuro(belege)}` : `liegt eine Erstattung von ${formatEuro(-belege)}`;
-  const pauschale =
-    jahrespauschale > 0
-      ? `, gebucht ist auch die Jahrespauschale von ${formatEuro(jahrespauschale)}`
-      : ", die Jahrespauschale ist in einem anderen Betrieb gebucht und gilt für alle";
+  const eigene = jahrespauschale > 0;
+  const pauschale = eigene
+    ? `Jahrespauschale von ${formatEuro(jahrespauschale)}`
+    : "Jahrespauschale aus einem anderen Betrieb; sie gilt für alle deine Betriebe";
+  const ort = `als nicht abziehbar in Zeile ${zeileArbeitszimmer(year)} (E6005102)`;
   // Gesetz, Anleitung und BMF-Schreiben regeln nur Aufwendungen; ein Beleg sagt nicht, für welches Jahr er erstattet
-  const erstattung =
-    belege < 0
-      ? " Hast du die erstatteten Kosten in einem früheren Jahr abgezogen, kann die Erstattung den Gewinn erhöhen; kläre das mit deiner Steuerberatung."
-      : "";
-  return `Auf dem Arbeitszimmer ${liegt} aus Belegen${pauschale}. Abziehbar ist nur die Pauschale (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG). Die Belege stehen in Zeile ${zeileArbeitszimmer(year)} als nicht abziehbar und zählen nicht zu den Betriebsausgaben.${erstattung} Willst du stattdessen die tatsächlichen Kosten abziehen, hebe die Jahrespauschale auf.`;
+  const betrag =
+    belege > 0
+      ? `Die Belege zum Arbeitszimmer über ${formatEuro(belege)} stehen ${ort} und zählen nicht zu den Betriebsausgaben.`
+      : `Die Erstattung zum Arbeitszimmer von ${formatEuro(-belege)} steht ${ort} und mindert die Betriebsausgaben nicht. Hast du die Kosten in einem früheren Jahr abgezogen, kann sie den Gewinn erhöhen; kläre das mit deiner Steuerberatung.`;
+  return `Abziehbar ist nur die ${pauschale} (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG). ${betrag} Für die tatsächlichen Kosten hebe die Jahrespauschale${eigene ? "" : " dort"} auf.`;
 }
 
 /** Hinweise zum häuslichen Arbeitszimmer in der Anlage EÜR; keiner sperrt die Übermittlung */
