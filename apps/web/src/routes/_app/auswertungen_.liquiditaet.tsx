@@ -57,6 +57,8 @@ export const Route = createFileRoute("/_app/auswertungen_/liquiditaet")({
 
 function LiquiditaetPage() {
   const { vorschau, szenario, kunden, konten, mindestbestand, hinweise, lohn, zahlungsverhalten } = Route.useLoaderData();
+  // Ohne bekannten Kontostand startet die Vorschau bei 0 €; dann warnt sie nicht (wie berichtUnterschreitung am Server)
+  const warnenUnter = konten.bekannt ? mindestbestand : null;
   const { user } = Route.useRouteContext();
   const suche = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -100,7 +102,7 @@ function LiquiditaetPage() {
       </div>
 
       <LiquiditaetHinweise konten={konten} weitere={hinweise} rolle={user.role} />
-      {mindestbestand !== null && konten.bekannt && <MindestbestandHinweis vorschau={vorschau} szenario={mit} mindestbestand={mindestbestand} />}
+      {warnenUnter !== null && <MindestbestandHinweis vorschau={vorschau} szenario={mit} mindestbestand={warnenUnter} />}
       <LiquiditaetKennzahlen vorschau={vorschau} szenario={mit} konten={konten} />
 
       <section className="card liq-kurve" aria-labelledby="liq-kurve-titel">
@@ -131,7 +133,13 @@ function LiquiditaetPage() {
           und Termin stehen, erwartet heißt der Betrag kommt aus Rechnung, Voranmeldung, Vorlage, Abrechnung oder letzter Zahlung, ob und wann er fließt, ist
           offen, geschätzt heißt Haben hat ihn gerechnet. Ein Zeitraum öffnet seine Posten.
         </p>
-        <LiquiditaetVerlauf vorschau={mit ?? vorschau} ohneSzenario={mit ? vorschau : undefined} offen={suche.zeitraum} rolle={user.role} />
+        <LiquiditaetVerlauf
+          vorschau={mit ?? vorschau}
+          ohneSzenario={mit ? vorschau : undefined}
+          offen={suche.zeitraum}
+          rolle={user.role}
+          mindestbestand={warnenUnter}
+        />
       </section>
 
       {/* Neu je Ansicht: Die Meldung nach dem Speichern gilt für den Horizont, in dem gespeichert wurde */}
