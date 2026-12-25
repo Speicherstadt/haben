@@ -135,9 +135,13 @@ export function vatPostenStand(posten: readonly VatPosten[], payments: readonly 
 /**
  * Wie `vatPostenStand`, aber ohne zurückgegebene Lastschriften: Eine Erstattung ohne Posten, die genau so hoch ist wie eine
  * frühere Zahlung, hebt diese auf. Ein damit bezahlter Posten ist wieder offen. Eine Rückgabe hat nie einen Bezug: Der
- * Posten ist ausgeglichen, bis sie zugeordnet ist.
+ * Posten ist ausgeglichen, bis sie zugeordnet ist. `zurueckgegeben` nennt je aufgehobener Zahlung den Posten, den sie
+ * am Tag ihrer Buchung ausglich.
  */
-export function vatPostenOhneRueckgaben(posten: readonly VatPosten[], payments: readonly VatPayment[]): ReturnType<typeof vatPostenStand> {
+export function vatPostenOhneRueckgaben(
+  posten: readonly VatPosten[],
+  payments: readonly VatPayment[],
+): ReturnType<typeof vatPostenStand> & { zurueckgegeben: Map<string, VatPosten> } {
   const stand = vatPostenStand(posten, payments);
   const zahlungen = [...payments].sort((a, b) => a.bookingDate.localeCompare(b.bookingDate));
   const aufgehoben = stand.ohneBezug
@@ -146,11 +150,19 @@ export function vatPostenOhneRueckgaben(posten: readonly VatPosten[], payments: 
       const zahlung = zahlungen.findLast((z) => !ids.has(z.id) && z.amount === -rueckgabe.amount && z.bookingDate <= rueckgabe.bookingDate);
       return zahlung ? ids.add(zahlung.id).add(rueckgabe.id) : ids;
     }, new Set());
-  if (aufgehoben.size === 0) return stand;
-  return vatPostenStand(
-    posten,
-    payments.filter((z) => !aufgehoben.has(z.id)),
-  );
+  if (aufgehoben.size === 0) return { ...stand, zurueckgegeben: new Map() };
+  const damals = zahlungen
+    .filter((z) => aufgehoben.has(z.id) && z.amount < 0)
+    .flatMap((z) => {
+      const bisDahin = vatPostenStand(
+        posten,
+        payments.filter((x) => x.bookingDate <= z.bookingDate),
+      );
+      const ausgeglichen = bisDahin.posten.find((p) => p.zahlungen.some((x) => x.id === z.id));
+      return ausgeglichen ? [[z.id, ausgeglichen] as const] : [];
+    });
+  const wirksam = payments.filter((z) => !aufgehoben.has(z.id));
+  return { ...vatPostenStand(posten, wirksam), zurueckgegeben: new Map(damals) };
 }
 
 /**

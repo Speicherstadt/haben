@@ -158,6 +158,16 @@ describe("Zurückgegebene Lastschriften", () => {
     expect(stand(lastschrift, rueckgabe, zahlung("neu", -1_234_56, "2026-11-20", null))).toEqual({ offen: 0, ohneBezug: [] });
   });
 
+  it("sagen, welchen Posten eine zurückgegebene Zahlung ausgeglichen hatte, auch wenn er wieder bezahlt ist", () => {
+    const ohneBezug = { ...lastschrift, vatReturnId: null };
+    const neu = zahlung("neu", -1_234_56, "2026-11-20");
+    const zurueck = (...payments: VatPayment[]) => [...vatPostenOhneRueckgaben(posten, payments).zurueckgegeben].map(([id, p]) => [id, p.vatReturnId]);
+    expect(zurueck(ohneBezug, rueckgabe, neu)).toEqual([["z", "okt"]]);
+    expect(zurueck(ohneBezug, neu)).toEqual([]);
+    // Eine Zahlung, die keinen Posten traf
+    expect(zurueck(zahlung("a", -950_00, "2026-11-02", null), zahlung("r", 950_00, "2026-11-03", null))).toEqual([]);
+  });
+
   it("heben eine Zahlung ohne Posten auf, jede nur eine", () => {
     const ohnePosten = (id: string, amount: number, tag: string) => zahlung(id, amount, tag, null);
     expect(stand(ohnePosten("a", -950_00, "2026-10-30"), ohnePosten("b", -950_00, "2026-11-02"), ohnePosten("r", 950_00, "2026-11-03")).ohneBezug).toEqual([

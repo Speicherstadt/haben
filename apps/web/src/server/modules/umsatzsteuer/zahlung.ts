@@ -9,6 +9,7 @@ import {
   type Cents,
   type OpenItem,
   type VatPayment,
+  type VatPosten,
   type VatPostenStand,
   vatPosten,
   vatPostenLabel,
@@ -32,6 +33,8 @@ export interface UstvaPostenUebersicht {
   posten: VatPostenStand[];
   /** Zahlungen an das bzw. vom Finanzamt ohne Bezug, die keinen Posten genau ausgleichen */
   ohneBezug: VatPayment[];
+  /** Zahlungen, deren Lastschrift zurückging, mit dem Posten, den sie ausgeglichen hatten */
+  zurueckgegeben: Map<string, VatPosten>;
 }
 
 /** Letzter Tag des Voranmeldungszeitraums: `periodRange` endet am Tag danach, Quartale über ihre drei Monate. */
