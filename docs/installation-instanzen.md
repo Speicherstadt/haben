@@ -319,6 +319,7 @@ Kommen oft Firmen dazu, legst du die Liste in eine Datei. Änderungen daran gelt
 3. Ersetze in der `.env` die Zeile `PORTAL_FIRMEN` durch `PORTAL_FIRMEN_FILE=/firmen/firmen.txt` und starte mit `docker compose pull && docker compose up -d`. Ein älteres Image kennt die Datei nicht und zeigte keine Firma.
 
 - **Fehler in der Datei:** Es gilt weiter die letzte gültige Liste, der Grund steht im Log (`docker compose logs firmenportal`). Beim Start gibt es noch keine, dann startet das Firmenportal nicht.
+- **Schreibt ein Skript die Datei,** dann erst eine Zwischendatei im selben Verzeichnis und `mv firmen.neu firmen.txt`. Sonst kann das Firmenportal eine halb geschriebene Liste lesen.
 - **Angemeldete Personen** meldet das Firmenportal beim nächsten Aufruf neu an, meist ohne Rückfrage, wenn sich Namen, Adressen, Gruppen oder die Reihenfolge ändern.
 - **Logos** neuer Firmen lädt es mit der Liste; lege das Bild deshalb vor dem Eintrag in `logos/` ab. Tauschst du nur ein Bild aus, genügt `docker compose restart`.
 - **Mit dem Werkzeug** bleibst du bei `PORTAL_FIRMEN`: `portal` schreibt die Variable selbst und bricht ab, wenn die `.env` eine Datei nennt.
