@@ -22,7 +22,7 @@ export interface PortalConfig {
   firmen: PortalFirma[];
   /** Mit PORTAL_FIRMEN_FILE: die Datei und was beim Start darin stand (firmenliste.ts) */
   firmenDatei?: { pfad: string; gelesen: Gelesen };
-  /** Verzeichnis der Logos aus PORTAL_FIRMEN (#1036); nur nötig, wenn dort Logos stehen */
+  /** Verzeichnis der Logos (#1036); nur nötig, wenn die Firmenliste welche nennt */
   logos?: string;
   /** Ob http für loopback-Adressen des Anmeldedienstes gilt (nicht mit NODE_ENV=production) */
   httpLoopback: boolean;
@@ -36,7 +36,7 @@ const schema = z.object({
   PORTAL_FIRMEN: z.string().default(""),
   /** Datei mit einer Firma je Zeile statt PORTAL_FIRMEN, ohne Neustart änderbar (#1284) */
   PORTAL_FIRMEN_FILE: z.string().optional(),
-  /** Verzeichnis mit den Logos, die PORTAL_FIRMEN nennt (#1036), im Container schreibgeschützt eingebunden */
+  /** Verzeichnis mit den Logos, die die Firmenliste nennt (#1036), im Container schreibgeschützt eingebunden */
   PORTAL_LOGOS: z.string().optional(),
   OIDC_ISSUER: z.url(),
   OIDC_CLIENT_ID: z.string().min(1),

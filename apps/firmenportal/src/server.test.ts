@@ -271,7 +271,7 @@ describe("Sitzung", () => {
     const eigene = firmen.filter((_, i) => i % 5 !== 0);
     config = { ...config, firmen };
     const { handler, cookies } = await anmelden({ sub: "kanzlei", email: "kanzlei@example.de", groups: eigene.map((f) => f.gruppe) });
-    // Name und Wert zusammen, darüber verwerfen Browser das Cookie, und die Anmeldung liefe im Kreis (RFC 6265, 6.1)
+    // Name und Wert zusammen, darüber verwerfen Browser das Cookie, und die Anmeldung liefe im Kreis (rfc6265bis, 5.6)
     expect(SITZUNG_COOKIE.length + cookies[SITZUNG_COOKIE]!.length).toBeLessThan(4096);
     const namen = firmenAuf(await (await handler(anfrage("/", cookies))).text()).map(([name]) => name);
     expect(new Set(namen)).toEqual(new Set(eigene.map((f) => f.name)));

@@ -71,7 +71,8 @@ describe("PORTAL_FIRMEN_FILE beim Start", () => {
   it.each([
     ["einem Fehler in einer Zeile", `${NORD}\nWerkstatt Süd|https://sued.example.de`, "Name|Adresse|Gruppe"],
     ["einer doppelten Gruppe", `${NORD}\nWerkstatt Süd|https://sued.example.de|haben-nord-inhaber`, "steht mehrfach"],
-    ["Anführungszeichen aus der .env", `'${NORD}'`, "ohne Anführungszeichen"],
+    ["Anführungszeichen aus der .env", `'${NORD}'\n`, "ohne Anführungszeichen"],
+    ["Anführungszeichen und Zeilenenden von Windows", `"${NORD}\r\n${SUED}"\r\n`, "ohne Anführungszeichen"],
     ["einer leeren Datei", "\n", "enthält keine Firma"],
   ])("startet nicht mit %s und nennt Variable und Datei", (_fall, text, fehler) => {
     schreibe(text);

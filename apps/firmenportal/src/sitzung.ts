@@ -54,8 +54,8 @@ export function pruefen<T extends Inhalt["typ"]>(secret: string, cookie: string 
 }
 
 /**
- * Ein Bit je Firma der Liste, in ihrer Reihenfolge: Browser nehmen je Cookie nur 4096 Byte an (RFC 6265, 6.1), Adressen
- * oder Stellen als Zahlen passten bei vielen Firmen nicht hinein, und die Anmeldung liefe im Kreis (#1284)
+ * Ein Bit je Firma der Liste, in ihrer Reihenfolge: Browser verwerfen ein Cookie, wenn Name und Wert zusammen länger als
+ * 4096 Byte sind (draft-ietf-httpbis-rfc6265bis, 5.6). Adressen oder Stellen als Zahlen passten bei vielen Firmen nicht hinein, und die Anmeldung liefe im Kreis (#1284)
  */
 export function auswahlAus(sichtbar: readonly boolean[]): string {
   const bits = Buffer.alloc(Math.ceil(sichtbar.length / 8));
