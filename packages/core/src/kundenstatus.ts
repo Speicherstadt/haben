@@ -3,7 +3,7 @@ import { addMonthsAnchored } from "./recurring.ts";
 
 /*
  * Status eines Kunden in Auswertungen › Kunden (#3181). Rechnet nur aus den Rechnungsdaten, die der Server liefert:
- * festgeschriebene, nicht stornierte Rechnungen, ohne Stornos und Korrekturen. Genau ein Status je Kunde.
+ * festgeschriebene, am Stichtag nicht stornierte Rechnungen, ohne Stornos und Korrekturen. Genau ein Status je Kunde.
  */
 
 export const KUNDEN_STATUS = ["neu", "aktiv", "wiederkehrend", "eingeschlafen"] as const;

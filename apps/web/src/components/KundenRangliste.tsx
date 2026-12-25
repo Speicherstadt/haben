@@ -76,10 +76,10 @@ function Zeile({ z, suche, rolle }: { z: KundenZeile; suche: KundenSuche; rolle:
           z.name
         )}
       </th>
-      {/* Heben sich Rechnung und Storno auf, ist der Umsatz 0,00 €, dahinter stehen trotzdem Rechnungen */}
+      {/* Heben sich Rechnung und Storno auf, steht dort 0,00 €, dahinter stehen trotzdem Rechnungen */}
       {zahl("umsatz", z.netto === 0 && z.anzahlRechnungen === 0, formatEuro(z.netto))}
       <td className="num">{formatPercent(z.anteilBp)}</td>
-      {zahl("vorjahr", z.vorjahrNetto === 0, formatEuro(z.vorjahrNetto))}
+      {zahl("vorjahr", z.vorjahrBelege === 0, formatEuro(z.vorjahrNetto))}
       {zahl("rechnungen", z.anzahlRechnungen === 0, z.anzahlRechnungen)}
       {zahl("zahlung", !z.dauer, z.dauer ? tageText(z.dauer.durchschnittBisZahlung) : "–")}
       {zahl("zahlung", !z.dauer, z.dauer ? tageText(z.dauer.durchschnittUeberFaelligkeit) : "–")}

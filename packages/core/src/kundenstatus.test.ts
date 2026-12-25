@@ -43,6 +43,11 @@ describe("Status eines Kunden", () => {
     expect(kundenStichtag(jahr2026, "2026-07-10")).toBe("2026-07-10");
   });
 
+  it("eine Rechnung am Stichtag zählt: heute und am letzten Tag eines vergangenen Zeitraums", () => {
+    expect(kundenStatus(["2026-07-10"], jahr2026, "2026-07-10", 3)).toEqual({ status: "neu", letzteRechnung: "2026-07-10" });
+    expect(kundenStatus(["2026-03-31"], q1, "2026-12-31", 3)).toEqual({ status: "neu", letzteRechnung: "2026-03-31" });
+  });
+
   it("neu nur, wenn die erste Rechnung im Zeitraum liegt, auch am ersten Tag", () => {
     expect(status(["2026-07-01"], q3)).toBe("neu");
     expect(status(["2026-06-30", "2026-08-10"], q3)).toBe("aktiv");

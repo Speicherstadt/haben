@@ -1,6 +1,7 @@
 import {
   EINGESCHLAFEN_NACH_MONATEN,
   kundenStatus,
+  kundenStichtag,
   roundHalfAwayFromZero,
   vorjahreszeitraum,
   zahlungsdauerKunde,
@@ -12,7 +13,7 @@ import {
   type RechnungsDauer,
   type Zeitraum,
 } from "@haben/core";
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { OHNE_KONTAKT, type KundenZahl } from "../../../lib/kunden-auswahl.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceLosses, invoicePaymentDates, listInvoices } from "../rechnungen/index.ts";
@@ -31,6 +32,8 @@ export interface KundenZeile extends KundenStand {
   anteilBp: BasisPoints;
   /** Netto im selben Zeitraum ein Jahr früher */
   vorjahrNetto: number;
+  /** Rechnungen, Stornos und Korrekturen im Vorjahreszeitraum: Heben sie sich auf, führt auch 0,00 € zu ihnen */
+  vorjahrBelege: number;
   anzahlRechnungen: number;
   /** Aus den bezahlten Rechnungen des Zeitraums; null, wenn keine bezahlt ist */
   dauer: KundenDauer | null;
@@ -42,6 +45,8 @@ export interface KundenZeile extends KundenStand {
 export interface KundenBericht {
   zeitraum: Zeitraum;
   vorjahr: Zeitraum;
+  /** Mit dieser Schwelle ist der Status gerechnet */
+  schwelle: number;
   /** Summe der Rangliste und der Rechnungen ohne Kontakt */
   netto: number;
   ohneKontakt: { netto: number; anzahlRechnungen: number };
@@ -138,6 +143,33 @@ function kundenZahlen(eigene: readonly Rechnung[], gesamt: number, { dauern, ver
   };
 }
 
+/** Je Ersatzrechnung die Rechnung, an deren Stelle sie steht; eine Rechnung hat höchstens einen festgeschriebenen Ersatz */
+async function ersetzteRechnungen(q: Db | Tx): Promise<Map<string, string>> {
+  const { id, replacesInvoiceId, status } = schema.invoices;
+  const zeilen = await q
+    .select({ id, ersetzt: replacesInvoiceId })
+    .from(schema.invoices)
+    .where(and(eq(status, "final"), isNotNull(replacesInvoiceId)));
+  return new Map(zeilen.map((z) => [z.id, z.ersetzt!]));
+}
+
+/**
+ * Die Tage für den Status, wie sie am Stichtag galten. Stornos und Korrekturen sind kein Zeichen, dass der Kunde noch kauft.
+ * Eine Ersatzrechnung ist nur ein neuer Beleg für dieselbe Leistung: Es zählt der Tag der ursprünglichen, wie bei der
+ * Zahlungsdauer. Eine stornierte Rechnung fehlt erst ab dem Tag ihres Stornos; so bleibt ein vergangener Zeitraum, wie er war.
+ */
+function rechnungstage(festgeschrieben: readonly Rechnung[], ersetzt: ReadonlyMap<string, string>, stichtag: string) {
+  const tage = new Map(festgeschrieben.map((i) => [i.id, i.issueDate]));
+  const abgeloest = new Set(ersetzt.values());
+  const storniert = new Set(festgeschrieben.flatMap((i) => (i.kind === "storno" && i.correctsId && i.issueDate <= stichtag ? [i.correctsId] : [])));
+  const ursprung = (id: string): string => {
+    const vorher = ersetzt.get(id);
+    return vorher ? ursprung(vorher) : id;
+  };
+  return (rechnungen: readonly Rechnung[]) =>
+    rechnungen.filter((i) => i.kind === "rechnung" && !abgeloest.has(i.id) && !storniert.has(i.id)).map((i) => tage.get(ursprung(i.id)) ?? i.issueDate);
+}
+
 /**
  * Rangliste des Zeitraums. Eine Zeile bekommt, wer im Zeitraum eine Rechnung, ein Storno oder eine Korrektur hat, dazu jeder
  * eingeschlafene Kunde, auch ohne Umsatz. `schwelle`: nach so vielen Monaten ohne Rechnung gilt ein Kunde als eingeschlafen.
@@ -147,16 +179,17 @@ export async function kundenBericht(zeitraum: Zeitraum, heute: string, schwelle 
   const aktuell = jeKontakt(basis.aktuell);
   const vorher = jeKontakt(basis.vorher);
   const gesamt = summe(basis.aktuell);
+  const tage = rechnungstage(basis.festgeschrieben, await ersetzteRechnungen(q), kundenStichtag(zeitraum, heute));
   const zeilen = [...jeKontakt(basis.festgeschrieben)]
     .filter(([contactId]) => contactId !== OHNE_KONTAKT)
     .flatMap(([contactId, alle]): KundenZeile[] => {
       const eigene = aktuell.get(contactId) ?? [];
-      // Stornierte Rechnungen, Stornos und Korrekturen sind kein Zeichen, dass der Kunde noch kauft
-      const tage = alle.filter((i) => i.kind === "rechnung" && i.cancelledBy === null).map((i) => i.issueDate);
-      const stand = kundenStatus(tage, zeitraum, heute, schwelle);
+      const vorjahrEigene = vorher.get(contactId) ?? [];
+      const stand = kundenStatus(tage(alle), zeitraum, heute, schwelle);
       if (eigene.length === 0 && stand.status !== "eingeschlafen") return [];
       const name = (eigene[0] ?? alle[0]!).customer;
-      return [{ contactId, name, ...stand, ...kundenZahlen(eigene, gesamt, basis), vorjahrNetto: summe(vorher.get(contactId) ?? []) }];
+      const zahlen = kundenZahlen(eigene, gesamt, basis);
+      return [{ contactId, name, ...stand, ...zahlen, vorjahrNetto: summe(vorjahrEigene), vorjahrBelege: vorjahrEigene.length }];
     })
     .sort((a, b) => b.netto - a.netto || a.name.localeCompare(b.name, "de"));
 
@@ -169,6 +202,7 @@ export async function kundenBericht(zeitraum: Zeitraum, heute: string, schwelle 
   return {
     zeitraum,
     vorjahr: vorjahreszeitraum(zeitraum),
+    schwelle,
     netto: gesamt,
     ohneKontakt: { netto: summe(ohneKontakt), anzahlRechnungen: ohneKontakt.filter((i) => i.kind === "rechnung").length },
     zeilen,

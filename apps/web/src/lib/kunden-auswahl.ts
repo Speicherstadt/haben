@@ -55,7 +55,7 @@ export function kundenWahl(s: KundenSuche, beginnMonat: number, now = new Date()
   return { jahr: wahl.jahr, art: wahl.art, zeitraum: wahl.zeitraum, schwelle: s.schwelle ?? EINGESCHLAFEN_NACH_MONATEN };
 }
 
-/** Name und Status beginnen vorn im Alphabet, Zahlen mit der größten */
+/** Namen beginnen vorn im Alphabet, der Status in der Folge der Filter (Neu bis Eingeschlafen), Zahlen mit der größten */
 export const ersteRichtung = (spalte: KundenSpalte): "auf" | "ab" => (spalte === "name" || spalte === "status" ? "auf" : "ab");
 
 /** Wert zum Sortieren; null (keine bezahlte Rechnung) steht in beiden Richtungen hinten */

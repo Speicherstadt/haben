@@ -12,6 +12,7 @@ const zeile = (name: string, werte: Partial<KundenZeile>): KundenZeile => ({
   netto: 0,
   anteilBp: 0,
   vorjahrNetto: 0,
+  vorjahrBelege: 0,
   anzahlRechnungen: 0,
   dauer: null,
   mahnungen: 0,
@@ -54,6 +55,20 @@ describe("Gezeigte Kunden", () => {
     expect(namen({ sort, dir: "auf" }).join("")).toBe(auf);
   });
 
+  it("jede Zahlenspalte sortiert nach ihrem eigenen Wert", () => {
+    const zwei = [
+      zeile("A", { netto: 8, vorjahrNetto: 9, anzahlRechnungen: 1, dauer: dauer(30, -2, 5_000), ausgebucht: { anzahl: 1, betrag: 3 } }),
+      zeile("B", { netto: 2, vorjahrNetto: 4, anzahlRechnungen: 6, dauer: dauer(10, 5, 5_000), ausgebucht: { anzahl: 1, betrag: 7 } }),
+    ];
+    const spalten = ["vorjahr", "rechnungen", "zahlung", "ueber", "umsatz", "ausgebucht"] as const;
+    const reihen = spalten.map((sort) =>
+      gezeigteKunden(zwei, { sort, dir: "ab" })
+        .map((z) => z.name)
+        .join(""),
+    );
+    expect(reihen).toEqual(["AB", "BA", "AB", "BA", "AB", "BA"]);
+  });
+
   it("filtert nach Status und Name, ohne Groß und Klein", () => {
     expect(namen({ status: "eingeschlafen" })).toEqual(["Ä"]);
     expect(namen({ suche: " ZIMMER " })).toEqual(["Z"]);
@@ -80,6 +95,10 @@ describe("Adresse des Exports", () => {
     expect(kundenWahl({}, 1, now)).toEqual({ jahr: 2026, art: "jahr", zeitraum: { von: "2026-01-01", bis: "2026-12-31" }, schwelle: 3 });
     expect(kundenWahl({}, 10, now).zeitraum).toEqual({ von: "2026-10-01", bis: "2027-09-30" });
     expect(kundenWahl({ zeitraum: "frei", von: "2026-01-15", bis: "2026-02-10" }, 1, now).zeitraum).toEqual({ von: "2026-01-15", bis: "2026-02-10" });
+  });
+
+  it("1 und 24 Monate gehen gerade noch", () => {
+    expect([1, 24].map((n) => kundenSucheAusAbfrage(new URLSearchParams(`schwelle=${n}`))?.schwelle)).toEqual([1, 24]);
   });
 
   it.each(["schwelle=0", "schwelle=25", "schwelle=drei", "status=weg", "sort=anteil", "zeitraum=woche", "jahr=1990", `suche=${"x".repeat(101)}`])(
