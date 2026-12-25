@@ -76,7 +76,7 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
   // 4 Fahrzeuge
   eintrag("4.1", "Schienenfahrzeuge", 25, "Hochgeschwindigkeitszüge", "Kesselwagen", "Lokomotiven", "Loren", "Spezialwagen", "Waggons", "Gelenkwagen"),
   eintrag("4.2.1", "Personenkraftwagen und Kombiwagen", 6, "Pkw", "Auto"),
-  eintrag("4.2.2", "Motorräder, Motorroller, Fahrräder und Ähnliches", 7, "E-Bike", "Pedelec", "Lastenrad"),
+  eintrag("4.2.2", "Motorräder, Motorroller, Fahrräder und Ähnliches", 7, "E-Bike", "Ebike", "Pedelec", "Lastenrad"),
   eintrag("4.2.3", "Lastkraftwagen, Sattelschlepper, Kipper", 9, "Lkw"),
   eintrag("4.2.4", "Traktoren und Schlepper", 12, "Bulldog"),
   eintrag("4.2.5", "Kleintraktoren", 8),
@@ -169,6 +169,7 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
     "Laptops",
     "PC",
     "Tablet",
+    "Monitor",
   ),
   eintrag(
     "6.14.4",

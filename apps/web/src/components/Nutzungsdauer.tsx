@@ -1,29 +1,43 @@
 import { AFA_NR_COMPUTER, AFA_TABELLE, type AfaEintrag, ASSET_KINDS, ASSET_METHODS, type AssetKind } from "@haben/core";
 import { type ReactNode, useRef, useState } from "react";
-import { normalize, sameEntry, searchOptions, type SearchResult } from "../lib/combobox.ts";
+import { COMBOBOX_LIMIT, normalize, searchOptions, type SearchResult } from "../lib/combobox.ts";
 import { parseUsefulLifeMonths } from "../lib/format.ts";
 import { Combobox } from "./Combobox.tsx";
 import { Field } from "./Field.tsx";
 
+/** Ohne die Endung der Mehrzahl, nur für den Vergleich ganzer Stichwörter: „Regale“ gleicht „Regal“, „Lastenräder“ „Lastenrad“ */
+const einzahl = (text: string) =>
+  normalize(text)
+    .split(/\s+/)
+    .map((wort) => wort.replace(/^(.{2,}?)(?:en|er|e|n)?s?$/, "$1"))
+    .join(" ")
+    .trim();
+
+const istStichwort = (wort: string, query: string) => einzahl(wort) === einzahl(query);
+
 /**
- * Sucht nach Name, Stichwort oder Nummer. Ein genau getipptes Stichwort steht vorn: Bei „Auto“ kämen sonst
- * Autowaschanlagen und alle Automaten vor dem Pkw.
+ * Sucht nach Name, Stichwort oder Nummer. Ein ganz getipptes Stichwort steht vorn, auch in der Mehrzahl: Bei „Auto“ kämen
+ * sonst Autowaschanlagen und alle Automaten vor dem Pkw, bei „Schränke“ nur Stahl- und Kühlschränke.
  */
 export function afaSuche(query: string): SearchResult<AfaEintrag> {
-  const genau = AFA_TABELLE.filter((e) => e.stichworte.some((wort) => sameEntry(wort, query)));
-  const rest = AFA_TABELLE.filter((e) => !genau.includes(e));
-  return searchOptions([...genau, ...rest], query, (e) => [e.name, ...e.stichworte, e.nr]);
+  const genau = AFA_TABELLE.filter((e) => e.stichworte.some((wort) => istStichwort(wort, query)));
+  const rest = searchOptions(
+    AFA_TABELLE.filter((e) => !genau.includes(e)),
+    query,
+    (e) => [e.name, ...e.stichworte, e.nr],
+  );
+  return { hits: [...genau, ...rest.hits].slice(0, COMBOBOX_LIMIT), total: genau.length + rest.total };
 }
 
 /** Stichwörter, über die die Suche den Eintrag gefunden hat; sie stehen in der Liste neben den Jahren („Mobilfunkendgeräte“ zu „Handy“) */
 export function passendeStichworte(eintrag: AfaEintrag, query: string): string[] {
   const woerter = normalize(query).split(/\s+/).filter(Boolean);
-  return eintrag.stichworte.filter((wort) => woerter.some((w) => normalize(wort).includes(w)));
+  return eintrag.stichworte.filter((wort) => istStichwort(wort, query) || woerter.some((w) => normalize(wort).includes(w)));
 }
 
 /**
- * Ob die Wahl die Nutzungsdauer gleich einträgt: nur in ein leeres Feld oder über einen Vorschlag, den der Art oder den der
- * vorigen Wahl. Jeder andere Wert ist selbst eingetragen oder gespeichert und bleibt stehen (#2162).
+ * Ob die Wahl die Nutzungsdauer gleich einträgt: nur in ein leeres Feld oder über einen Vorschlag, den der Art oder den eine
+ * frühere Wahl eingetragen hat (`bisher`). Jeder andere Wert ist selbst eingetragen oder gespeichert und bleibt stehen (#2162).
  */
 export function uebernimmtSofort(years: string, kind: AssetKind, bisher: AfaEintrag | null): boolean {
   if (years.trim() === "") return true;
@@ -52,17 +66,36 @@ export function Nutzungsdauer({
   const feld = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [gewaehlt, setGewaehlt] = useState<AfaEintrag | null>(null);
+  /** Der Eintrag, dessen Jahre im Feld stehen; wer tippt, trägt selbst ein, auch dieselbe Zahl */
+  const [eingetragen, setEingetragen] = useState<AfaEintrag | null>(null);
+
+  function uebernimm(eintrag: AfaEintrag) {
+    setEingetragen(eintrag);
+    onYears(String(eintrag.jahre));
+  }
 
   function waehle(eintrag: AfaEintrag) {
     setQuery(null);
     setGewaehlt(eintrag);
-    if (uebernimmtSofort(years, kind, gewaehlt)) onYears(String(eintrag.jahre));
+    if (uebernimmtSofort(years, kind, eingetragen)) uebernimm(eintrag);
   }
 
   return (
     <>
       <Field label="Nutzungsdauer in Jahren" error={error}>
-        {(control) => <input {...control} ref={feld} inputMode="decimal" value={years} onChange={(e) => onYears(e.target.value)} disabled={disabled} />}
+        {(control) => (
+          <input
+            {...control}
+            ref={feld}
+            inputMode="decimal"
+            value={years}
+            onChange={(e) => {
+              setEingetragen(null);
+              onYears(e.target.value);
+            }}
+            disabled={disabled}
+          />
+        )}
       </Field>
       {!disabled && (
         <Field
@@ -75,7 +108,7 @@ export function Nutzungsdauer({
                 eintrag={gewaehlt}
                 years={years}
                 onUebernehmen={() => {
-                  onYears(String(gewaehlt.jahre));
+                  uebernimm(gewaehlt);
                   // Der Knopf verschwindet, weiter geht es am gefüllten Feld
                   feld.current?.focus();
                 }}
