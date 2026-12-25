@@ -160,6 +160,23 @@ function KeineTreffer({ query, profil, onReset }: { query: string; profil: Marke
   );
 }
 
+/** Rechnungen, die zur Suche passen: Nummer, Kunde, Bestellnummern, Betrag oder Text */
+function useGesuchte(invoices: Zeile[], query: string): Zeile[] {
+  const needle = query.trim().toLowerCase();
+  const range = parseSuchbetrag(query);
+  // Positionen, Einleitung, Hinweis und Lieferscheinnummer durchsucht der Server (#2075)
+  const nachText = useTextTreffer(query, ladeTextTreffer, invoices);
+  if (!needle) return invoices;
+  return invoices.filter(
+    (invoice) =>
+      nachText.has(invoice.id) ||
+      (range !== null && suchbetragPasst(range, invoice)) ||
+      [invoice.number, invoice.customer, invoice.contactName, invoice.buyerOrderReference, invoice.sellerOrderReference].some((v) =>
+        v?.toLowerCase().includes(needle),
+      ),
+  );
+}
+
 function InvoicesPage() {
   const { invoices, markenprofile } = Route.useLoaderData();
   const rolle = Route.useRouteContext().user.role;
@@ -184,21 +201,7 @@ function InvoicesPage() {
       await navigate({ to: "/rechnungen/$id", params: { id: draft.id } });
     });
   const loeschen = useEntwurfLoeschen((id) => deleteInvoice({ data: id }), run);
-  const needle = query.trim().toLowerCase();
-  const range = parseSuchbetrag(query);
-  // Positionen, Einleitung, Hinweis und Lieferscheinnummer durchsucht der Server (#2075)
-  const nachText = useTextTreffer(query, ladeTextTreffer, invoices);
-  const gesucht = needle
-    ? invoices.filter(
-        (invoice) =>
-          nachText.has(invoice.id) ||
-          (range !== null && suchbetragPasst(range, invoice)) ||
-          [invoice.number, invoice.customer, invoice.contactName, invoice.buyerOrderReference, invoice.sellerOrderReference].some((v) =>
-            v?.toLowerCase().includes(needle),
-          ),
-      )
-    : invoices;
-  const { treffer: shown, ueberfaellig } = filterRechnungen(gesucht, { status, von, bis, profil });
+  const { treffer: shown, ueberfaellig } = filterRechnungen(useGesuchte(invoices, query), { status, von, bis, profil });
   const fenster = useVorschauFenster(shown.map((invoice) => invoice.id));
   return (
     <>
