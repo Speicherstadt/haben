@@ -55,7 +55,7 @@ Jede Zeile des Exports wird zu bis zu zwei Umsätzen: dem Bruttobetrag (Kundenza
 
 Zahlungen ordnest du wie auf der Bank den Rechnungen zu, mit dem vollen Bruttobetrag. Der Erlös und bei Ist-Versteuerung die Umsatzsteuer zählen damit am Tag der Zahlung beim Dienstleister, nicht erst bei der Auszahlung.
 
-**Zahlung und Gebühr stehen in der Liste in einer Zeile** (PayPal, Stripe, Shopify Payments, eBay, Amazon), solange beide ganz offen sind; bei Etsy stehen sie immer einzeln.
+**Zahlung und Gebühr stehen in der Liste in einer Zeile** (PayPal, Stripe, Shopify Payments, eBay, Amazon), solange beide ganz offen sind; bei Etsy und auf einem [privat genutzten Konto](#privat-genutztes-konto) stehen sie immer einzeln.
 
 - Ordnest du die Zahlung einer Rechnung oder einem Beleg zu, bleibt die Gebühr offen und erscheint danach als eigene Zeile. Das Kästchen **Gebühr mitbuchen** ist aus, weil die Gebühren von Stripe und Shopify meist unter § 13b fallen und einen Beleg brauchen; ohne ihn fehlte die Steuer in der Voranmeldung.
 - Setzt du das Häkchen, ordnet **Zuordnen und Gebühr buchen** beides zu: die Zahlung brutto, die Gebühr als Nebenkosten des Geldverkehrs ohne Steuer. Das passt bei steuerfreien Gebühren wie denen von PayPal. Für Vorsteuer oder § 13b wählst du unter **Steuer der Gebühr** den gebuchten Beleg der Gebühr.
@@ -92,7 +92,7 @@ Buchst du die Gebühren auf eine [Sammelrechnung](#sammelrechnung-der-gebühren)
 
 ## Auszahlungen
 
-Auszahlungen sind Geldtransit:
+Auszahlungen sind Geldtransit, außer bei einem [privat genutzten Konto](#privat-genutztes-konto):
 
 - **Im Konto des Dienstleisters** schlägt Haben bei einer Auszahlung „Geldtransit“ vor und sucht auf den Bankkonten den Eingang über denselben Betrag (± 5 Tage), dessen Gegenpartei der Dienstleister ist. **Beide Seiten als Geldtransit buchen** ordnet beide zu.
 - **Auf der Bank** erkennt Haben einen Umsatz von „PayPal …“ nur mit Gegenstück im PayPal-Konto als Geldtransit: einen Eingang mit der Auszahlung, eine Lastschrift mit der Bankgutschrift. Ohne Gegenstück ist eine mit PayPal bezahlte Rechnung kein Geldtransit.
@@ -126,20 +126,22 @@ Haben bucht dabei nichts: Für die EÜR braucht es keine Buchung. Bei GmbH und U
 
 ## Privat genutztes Konto
 
-Zahlst du über dasselbe PayPal-Konto privat und für den Betrieb, wähle unter **⋯ › Name und Zweck …** den Zweck **Privatkonto**. Das geht bei jedem Zahlungsdienstleister und in beide Richtungen, solange kein Umsatz des Kontos je zugeordnet war und es keinen Anfangsbestand hat. Ob das Guthaben zum Betrieb gehört, klärst du im Zweifel mit deiner Steuerberatung.
+Zahlst du über dasselbe PayPal-Konto privat und für den Betrieb, wähle unter **⋯ › Name und Zweck …** den Zweck **Privatkonto**. Ändern lässt er sich in beide Richtungen, solange kein Umsatz des Kontos je zugeordnet war und es keinen Anfangsbestand hat. Ob das Guthaben zum Betrieb gehört, klärst du im Zweifel mit deiner Steuerberatung.
 
 Haben führt dann kein Verrechnungskonto und keinen Saldo, und das Konto fehlt in der [Liquiditätsvorschau](liquiditaet.md). Zahlungen und Gebühren bucht es dort nicht von selbst.
+
+In ein Privatkonto schreiben nur Exportdateien und der Abruf von PayPal, Stripe und eBay. Etsy und Amazon füllst du dort mit Dateien; Google Play und App Store haben keinen Import und bleiben betrieblich.
 
 | Umsatz im PayPal-Konto | Was du tust |
 | --- | --- |
 | Zahlung eines Kunden, Einkauf für den Betrieb | wie sonst der Rechnung oder dem Beleg zuordnen; statt des Verrechnungskontos steht [Entnahme oder Einlage](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage) |
-| Gebühr zu einer betrieblichen Zahlung | als **Kontoführung und Bankgebühren** buchen oder dem Beleg des Anbieters zuordnen; sie ist Betriebsausgabe ([§ 4 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__4.html)). Haben schlägt sie nicht vor, weil es private und betriebliche Gebühren nicht unterscheiden kann |
+| Gebühr zu einer betrieblichen Zahlung | als **Kontoführung und Bankgebühren** buchen oder einzeln dem Beleg des Anbieters zuordnen; sie ist Betriebsausgabe ([§ 4 Abs. 4 EStG](https://www.gesetze-im-internet.de/estg/__4.html)). Haben schlägt sie nicht vor, weil es private und betriebliche Gebühren nicht unterscheiden kann |
 | privater Einkauf samt Gebühr | [**Privat, kein Betriebsvorgang**](bank.md#privates-konto-umsätze-ohne-buchungsart) |
 | Bankgutschrift oder Abbuchung zwischen PayPal und deinem Bankkonto | **Privat, kein Betriebsvorgang** |
 
-**Auf dem Geschäftskonto** ist die Lastschrift von PayPal oder die Auszahlung dorthin kein Geldtransit, sondern **Privat** (Entnahme bzw. Einlage). Haben schlägt das vor, wenn der Gegenbetrag höchstens fünf Tage entfernt im privaten PayPal-Konto steht.
+**Auf dem Geschäftskonto** ist die Lastschrift von PayPal oder die Auszahlung dorthin kein Geldtransit, sondern **Privat** (Entnahme bzw. Einlage). Haben schlägt das am gewählten Umsatz vor, wenn er PayPal nennt und der Gegenbetrag höchstens fünf Tage entfernt im privaten PayPal-Konto steht.
 
-Beispiel: Du zahlst das Hosting für 23,80 € mit PayPal, PayPal zieht den Betrag vom Geschäftskonto ein. Den Beleg ordnest du der Zahlung im PayPal-Konto zu (Aufwand gegen Privateinlage 23,80 €), die Lastschrift auf dem Geschäftskonto buchst du als **Privat** (Privatentnahme 23,80 €). Der Aufwand zählt einmal, Einlage und Entnahme gleichen sich aus. Ordne den Beleg nicht zusätzlich der Lastschrift zu.
+Beispiel: Du zahlst das Hosting für 23,80 € mit PayPal, PayPal zieht den Betrag vom Geschäftskonto ein. Den Beleg ordnest du der Zahlung im PayPal-Konto zu (Aufwand gegen Privateinlage 23,80 €), die Lastschrift auf dem Geschäftskonto buchst du als **Privat** (Privatentnahme 23,80 €). Der Aufwand zählt einmal, Einlage und Entnahme gleichen sich aus. Ordne den Beleg nicht zusätzlich der Lastschrift zu, auch wenn Haben ihn dort vorschlägt.
 
 Import und Abruf bringen auch die privaten Umsätze in Haben; löschen lassen sie sich nicht mehr.
 
@@ -147,7 +149,7 @@ Import und Abruf bringen auch die privaten Umsätze in Haben; löschen lassen si
 
 Der Zweck ist dann fest. So stellst du um:
 
-1. Alle [Zuordnungen](bank.md#zuordnung-aufheben) und Verrechnungen des Kontos aufheben und eine Verbindung zum Anbieter entfernen.
+1. Alle [Zuordnungen](bank.md#zuordnung-aufheben), Verrechnungen und Ausbuchungen des Kontos aufheben und eine Verbindung zum Anbieter entfernen.
 2. Das Konto unter **Verbindungen** mit **⋯ › Konto ausschließen …** [ausschließen](bank.md#fremdes-konto-ausschließen).
 3. Ein neues Konto beim selben Anbieter [anlegen](#konto-anlegen-und-importieren) (**Nur Konto anlegen, Datei später**) und vor der ersten Buchung auf **Privatkonto** stellen.
 4. Dieselben Exportdateien dort importieren und die Umsätze neu zuordnen.
@@ -230,7 +232,7 @@ Welches Konto in Haben eine Verbindung füllt:
 - Mehrere Verbindungen beim selben Anbieter gehen, etwa zwei Stripe-Konten; jede schreibt in ihr eigenes Konto.
 - Steht unter **Konto in Haben** „Automatisch“, nimmt Haben das älteste freie, nicht [stillgelegte](bank.md#konto-stilllegen) Konto des Anbieters oder legt eines mit dem Namen der Verbindung an. Ein [privat genutztes Konto](#privat-genutztes-konto) wählst du selbst aus.
 - Nach dem ersten Abruf schreibt dasselbe Konto beim Anbieter immer in dasselbe Konto in Haben, auch nach Entfernen und neu Verbinden.
-- Haben sieht neun Verrechnungskonten für Zahlungsdienstleister vor, über alle Anbieter zusammen; sind alle vergeben, lehnt Haben eine Verbindung ab, die ein neues Konto braucht.
+- Haben sieht neun Verrechnungskonten für Zahlungsdienstleister vor, über alle Anbieter zusammen; sind alle vergeben, lehnt Haben eine Verbindung ab, die ein neues Konto braucht. Ein ausgeschlossenes Konto behält seines, ein privates braucht keines.
 
 Die Abrechnungen von Amazon holt Haben getrennt davon ([Amazon-Abrechnungen über die SP-API](#amazon-abrechnungen-über-die-sp-api)).
 

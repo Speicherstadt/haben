@@ -172,7 +172,7 @@ function ZweckBeimAnbieterFeld({ purposes, fest, ...wahl }: Zweckwahl & { fest: 
       hint={
         fest
           ? "Fest, weil ein Umsatz des Kontos gebucht ist oder es einen Anfangsbestand hat."
-          : "Nutzt du das Konto auch privat, wähle Privatkonto: Haben führt dann kein Guthaben. Änderbar bis zur ersten Buchung."
+          : "Nutzt du das Konto auch privat, wähle Privatkonto: Haben führt dann kein Guthaben und bucht nichts von selbst. Fest ab der ersten Buchung oder mit Anfangsbestand."
       }
     />
   );

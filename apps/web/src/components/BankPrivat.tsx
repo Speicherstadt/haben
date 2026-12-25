@@ -2,10 +2,10 @@ import type { Notice } from "../lib/use-action.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 
 /*
- * Umsatz auf einem privaten Konto, für den es dort keine Buchungsart gibt (#1088). Auf einem privaten Konto sind
- * „Privat", Bankgebühren, Zinserträge, Geldtransit und Spenden gesperrt; eine private Steuererstattung ließe sich also
- * nur buchen, indem man sie zum Betriebsvorgang macht. Statt sie als offenen Posten zu zeigen, kennzeichnet der
- * Betreiber sie einmal: Sie bleibt ungebucht, zählt nicht als offen, und die EÜR bleibt unberührt.
+ * Privater Umsatz auf einem privaten Konto (#1088). „Privat", Zinserträge, Geldtransit und Spenden sind dort gesperrt; eine
+ * private Steuererstattung ließe sich also nur buchen, indem man sie zum Betriebsvorgang macht. Statt sie als offenen Posten
+ * zu zeigen, kennzeichnet der Betreiber sie einmal: Sie bleibt ungebucht, zählt nicht als offen, und die EÜR bleibt
+ * unberührt. Auf einem gemischt genutzten Konto (#2864) stehen daneben betriebliche Umsätze, die man zuordnet.
  */
 
 /**
@@ -18,8 +18,7 @@ export function PrivatUmsatz({ busy, notice, onAufheben }: { busy: boolean; noti
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <div className="section-label">Privat, kein Betriebsvorgang</div>
         <p className="small muted" style={{ margin: 0 }}>
-          Auf diesem Konto gibt es für den Umsatz keine Buchungsart. Er bleibt ungebucht, zählt nicht als offener Posten, und die EÜR bleibt wie sie ist. Zum
-          Buchen die Kennzeichnung aufheben.
+          Der Umsatz bleibt ungebucht, zählt nicht als offener Posten, und die EÜR bleibt wie sie ist. Zum Buchen die Kennzeichnung aufheben.
         </p>
       </div>
       <div className="actions">
@@ -39,7 +38,9 @@ export function PrivatKennzeichnen({ busy, onKennzeichnen }: { busy: boolean; on
       <button type="button" className="btn" disabled={busy} onClick={onKennzeichnen}>
         Privat, kein Betriebsvorgang
       </button>
-      <span className="small muted">Für diesen Umsatz gibt es auf dem privaten Konto keine Buchungsart; kennzeichnen nimmt ihn aus den offenen Posten.</span>
+      <span className="small muted">
+        Nur für rein private Umsätze: Haben bucht nichts und nimmt ihn aus den offenen Posten. Betriebliche ordnest du unten zu.
+      </span>
     </div>
   );
 }
