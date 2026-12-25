@@ -22,7 +22,7 @@ import { LiquiditaetVerlauf } from "../../components/LiquiditaetVerlauf.tsx";
 import { LohnVorschauKarte } from "../../components/LohnVorschauKarte.tsx";
 import { ZahlungsverhaltenKarte } from "../../components/ZahlungsverhaltenKarte.tsx";
 import { MindestbestandKarte } from "../../components/MindestbestandKarte.tsx";
-import { NEUER_PLANPOSTEN, PlanpostenAbgelaufen, PlanpostenKarte } from "../../components/PlanpostenKarte.tsx";
+import { NEUER_PLANPOSTEN, PlanpostenAbgelaufen, PlanpostenKarte, suchePlanpostenZu } from "../../components/PlanpostenKarte.tsx";
 import { SteuerRuecklageKarte } from "../../components/SteuerRuecklageKarte.tsx";
 import { darf } from "../../lib/rollen.ts";
 import { getLiquiditaet, getSteuerRuecklage } from "../../server/functions/liquiditaet.ts";
@@ -82,8 +82,8 @@ function LiquiditaetPage() {
   const inhaber = darf(user.role, "inhaber");
   // Eine ID aus einem alten Link gibt es vielleicht nicht mehr; der Server rechnet dann auch kein Szenario
   const ohnePlan = planposten.some((p) => suche.ohnePlanposten === ALLE_PLANPOSTEN || p.id === suche.ohnePlanposten) ? suche.ohnePlanposten : undefined;
-  const planpostenOeffnen = (id: string | undefined) =>
-    navigate({ search: { ...suche, planposten: id as Suche["planposten"] }, replace: id === undefined, resetScroll: false });
+  const planpostenOeffnen = (id: string) => navigate({ search: (s) => ({ ...s, planposten: id as Suche["planposten"] }), resetScroll: false });
+  const planpostenSchliessen = (id: string) => navigate({ search: (s) => suchePlanpostenZu(s, id), replace: true, resetScroll: false });
   const neu = (s: Partial<Suche>) => navigate({ search: { ...suche, zeitraum: undefined, ...s }, resetScroll: false });
 
   return (
@@ -173,7 +173,14 @@ function LiquiditaetPage() {
         />
       </section>
 
-      <PlanpostenKarte planposten={planposten} bis={vorschau.bis} offen={suche.planposten} onOffen={planpostenOeffnen} aendern={inhaber} />
+      <PlanpostenKarte
+        planposten={planposten}
+        bis={vorschau.bis}
+        offen={suche.planposten}
+        onOeffnen={planpostenOeffnen}
+        onSchliessen={planpostenSchliessen}
+        aendern={inhaber}
+      />
       {ruecklage && <SteuerRuecklageKarte bericht={ruecklage} heute={vorschau.heute} rolle={user.role} />}
       {/* Neu je Ansicht: Die Meldung nach dem Speichern gilt für den Horizont, in dem gespeichert wurde */}
       <MindestbestandKarte

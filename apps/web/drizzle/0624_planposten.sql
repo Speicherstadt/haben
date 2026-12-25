@@ -7,6 +7,7 @@ CREATE TABLE "liquidity_plan_items" (
 	"recurrence" text,
 	"end_date" date,
 	"certainty" text NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "liquidity_plan_items_text" CHECK (length(btrim("liquidity_plan_items"."text")) > 0),
 	CONSTRAINT "liquidity_plan_items_direction" CHECK ("liquidity_plan_items"."direction" in ('ein', 'aus')),

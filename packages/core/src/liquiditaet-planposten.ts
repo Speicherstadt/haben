@@ -1,6 +1,7 @@
 import { vorlagenTermine } from "./bwa-plan-bekannt.ts";
 import type { LiquiditaetsPosten, Sicherheit } from "./liquiditaet.ts";
 import type { Cents } from "./money.ts";
+import { datumDeutsch } from "./period.ts";
 import { recurrenceLabel, type Recurrence } from "./recurrence.ts";
 
 /*
@@ -23,7 +24,7 @@ export interface Planposten {
   id: string;
   text: string;
   richtung: LiquiditaetsPosten["richtung"];
-  /** Brutto, wie er aufs Konto geht; immer positiv */
+  /** Brutto, wie er auf dem Konto steht; immer positiv */
   betrag: Cents;
   ersterTermin: string;
   /** null: einmalig */
@@ -65,7 +66,7 @@ export function planpostenAbgelaufenAm(planposten: Pick<Planposten, "ersterTermi
 
 /** Hinweis für Seite und MCP-Werkzeug */
 export function planpostenAbgelaufenText(text: string, letzter: string): string {
-  return `Planposten „${text}“ ist abgelaufen, der letzte Termin war am ${letzter.slice(8, 10)}.${letzter.slice(5, 7)}.${letzter.slice(0, 4)}.`;
+  return `Planposten „${text}“ ist abgelaufen, der letzte Termin war am ${datumDeutsch(letzter)}.`;
 }
 
 /** Szenario: alle Planposten weglassen statt eines einzelnen */

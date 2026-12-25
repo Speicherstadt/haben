@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PlanpostenStand } from "../server/modules/liquiditaet/index.ts";
 import { planpostenFehler, planpostenGespeichert } from "./PlanpostenDialog.tsx";
-import { PlanpostenAbgelaufen, PlanpostenKarte, planpostenTermine } from "./PlanpostenKarte.tsx";
+import { PlanpostenAbgelaufen, PlanpostenKarte, planpostenTermine, suchePlanpostenZu } from "./PlanpostenKarte.tsx";
 
 vi.mock("../server/functions/liquiditaet.ts", () => ({ savePlanpostenFn: vi.fn(), deletePlanpostenFn: vi.fn() }));
 
@@ -11,6 +11,7 @@ vi.mock("../server/functions/liquiditaet.ts", () => ({ savePlanpostenFn: vi.fn()
 
 const entnahme: PlanpostenStand = {
   id: "p1",
+  version: 1,
   text: "Privatentnahme",
   richtung: "aus",
   betrag: 300_000,
@@ -19,11 +20,21 @@ const entnahme: PlanpostenStand = {
   ende: null,
   sicherheit: "erwartet",
   abgelaufenAm: null,
+  inVorschau: true,
 };
-const kaution: PlanpostenStand = { ...entnahme, id: "p2", text: "Kaution", rhythmus: null, ersterTermin: "2026-11-19", abgelaufenAm: "2026-11-19" };
+const kaution: PlanpostenStand = {
+  ...entnahme,
+  id: "p2",
+  text: "Kaution",
+  rhythmus: null,
+  ersterTermin: "2026-11-19",
+  abgelaufenAm: "2026-11-19",
+  inVorschau: false,
+};
 
+const nichts = () => Promise.resolve();
 const karte = (planposten: PlanpostenStand[], aendern: boolean) =>
-  renderToStaticMarkup(createElement(PlanpostenKarte, { planposten, bis: "2027-02-18", offen: undefined, onOffen: () => Promise.resolve(), aendern }));
+  renderToStaticMarkup(createElement(PlanpostenKarte, { planposten, bis: "2027-02-18", offen: undefined, onOeffnen: nichts, onSchliessen: nichts, aendern }));
 
 describe("Karte „Planposten“", () => {
   it.each([
@@ -58,12 +69,23 @@ describe("Karte „Planposten“", () => {
     expect(hinweis([entnahme])).toBe("");
     const html = hinweis([entnahme, kaution]);
     expect(html).toContain("Planposten „Kaution“ ist abgelaufen, der letzte Termin war am 19.11.2026.");
-    expect(html).toContain("Verschieben oder löschen: Kaution");
+    expect(html).toContain("Verschieb oder lösch ihn.");
+    expect(html).toMatch(/banner-aktion.*<button[^>]*class="btn btn-sm" aria-label="Ändern: Kaution"/);
     expect(html).not.toContain("Privatentnahme");
+    const zwei = hinweis([kaution, { ...kaution, id: "p3", text: "Messe" }]);
+    expect(zwei).not.toContain("banner-aktion");
+    expect(zwei.match(/<li>.*?<\/li>/g)).toHaveLength(2);
+    expect(zwei).toContain('aria-label="Ändern: Messe"');
   });
 });
 
 describe("Dialog „Planposten“", () => {
+  it("schließt nur den eigenen und lässt die übrige Ansicht stehen", () => {
+    expect(suchePlanpostenZu({ horizont: "6m", planposten: "p1" }, "p1")).toEqual({ horizont: "6m", planposten: undefined });
+    // Mit Escape geschlossen, speichert der erste zu Ende, während der zweite offen ist
+    expect(suchePlanpostenZu({ horizont: "6m", planposten: "p2" }, "p1")).toEqual({ horizont: "6m", planposten: "p2" });
+  });
+
   const gueltig = { text: "Laptop", betrag: "2.500", ersterTermin: "2026-12-01", rhythmus: "P1M" as const, ende: "" };
   const fehlerhaft = (eingabe: Partial<Parameters<typeof planpostenFehler>[0]>) =>
     Object.entries(planpostenFehler({ ...gueltig, ...eingabe })).flatMap(([feld, fehler]) => (fehler ? [feld] : []));

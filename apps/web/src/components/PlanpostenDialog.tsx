@@ -11,7 +11,6 @@ import {
   parseEuro,
   planpostenRhythmusText,
   wirkung,
-  type Planposten,
   type PlanpostenRhythmus,
   type Sicherheit,
 } from "@haben/core";
@@ -19,9 +18,10 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useEffect, useState } from "react";
 import { formatDate } from "../lib/format.ts";
-import { useAction } from "../lib/use-action.ts";
+import type { useAction } from "../lib/use-action.ts";
 import { datumFehler, useSubmitCheck } from "../lib/use-submit-check.ts";
 import { deletePlanpostenFn, savePlanpostenFn } from "../server/functions/liquiditaet.ts";
+import type { PlanpostenStand } from "../server/modules/liquiditaet/index.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
@@ -93,19 +93,21 @@ function useFokusZurueck() {
 export function PlanpostenDialog({
   planposten,
   bis,
+  aktion: { busy, notice, run },
   onClose,
   onDone,
 }: {
   /** null: neu anlegen */
-  planposten: Planposten | null;
+  planposten: PlanpostenStand | null;
   bis: string;
+  /** Zustand des Speicherns, von der Karte: überlebt den Dialog */
+  aktion: ReturnType<typeof useAction>;
   onClose: () => void;
   onDone: (meldung: string) => void;
 }) {
   const router = useRouter();
   const save = useServerFn(savePlanpostenFn);
   const remove = useServerFn(deletePlanpostenFn);
-  const { busy, notice, run } = useAction();
   const [loeschen, setLoeschen] = useState(false);
   const [richtung, setRichtung] = useState(planposten?.richtung ?? "aus");
   const [sicherheit, setSicherheit] = useState<Sicherheit>(planposten?.sicherheit ?? "erwartet");
@@ -132,8 +134,9 @@ export function PlanpostenDialog({
     event.preventDefault();
     if (!check()) return;
     const { text, ersterTermin, rhythmus, ende } = eingabe;
+    const bestehend = planposten && { id: planposten.id, version: planposten.version };
     const data = {
-      id: planposten?.id ?? null,
+      bestehend,
       text,
       richtung,
       betrag: parseEuro(eingabe.betrag)!,
@@ -170,7 +173,7 @@ export function PlanpostenDialog({
           onChange={setRichtung}
         />
         <div className="form-row cols-2">
-          <Field label="Betrag in €" hint="Brutto, wie er aufs Konto geht" error={error("betrag")}>
+          <Field label="Betrag in €" hint="Brutto, wie er auf dem Konto steht" error={error("betrag")}>
             {(control) => (
               <input
                 {...control}
@@ -188,14 +191,13 @@ export function PlanpostenDialog({
           </Field>
         </div>
         <TerminFelder eingabe={eingabe} setEingabe={setEingabe} error={error} />
-        {/* Nicht in der Knopfzeile: Am Handy passen dort nur zwei in eine Reihe, die zweite läge außer Sicht */}
-        {planposten && (
-          <button type="button" className="btn btn-danger liq-planposten-loeschen" onClick={() => setLoeschen(true)} disabled={busy}>
-            Löschen
-          </button>
-        )}
-        <NoticeBanner notice={notice} />
+        <NoticeBanner notice={notice?.tone === "danger" ? notice : null} />
         <div className="actions">
+          {planposten && (
+            <button type="button" className="btn btn-danger liq-planposten-loeschen" onClick={() => setLoeschen(true)} disabled={busy}>
+              Löschen
+            </button>
+          )}
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Abbrechen
           </button>
@@ -214,7 +216,7 @@ export function PlanpostenDialog({
             { label: "Text", value: planposten.text },
             { label: "Betrag", value: formatEuro(wirkung(planposten)), strong: true },
           ]}
-          onConfirm={() => ausfuehren(() => remove({ data: { id: planposten.id } }), "Planposten gelöscht.")}
+          onConfirm={() => ausfuehren(() => remove({ data: { id: planposten.id, version: planposten.version } }), "Planposten gelöscht.")}
           onClose={() => setLoeschen(false)}
         >
           <p>Alle seine Termine fehlen dann in der Vorschau. Gebucht ist dazu nichts.</p>

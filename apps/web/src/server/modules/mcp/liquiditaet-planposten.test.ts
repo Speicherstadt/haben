@@ -21,7 +21,7 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet: Planposten (Postgre
     run = (args = {}) => tool.run(z.object(tool.input).parse(args), { today: HEUTE }) as ReturnType<typeof run>;
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
     await leeren(sql)`truncate liquidity_plan_items`;
-    const einmalig = { id: null, richtung: "aus" as const, rhythmus: null, ende: null, sicherheit: "geschaetzt" as const };
+    const einmalig = { bestehend: null, richtung: "aus" as const, rhythmus: null, ende: null, sicherheit: "geschaetzt" as const };
     laptop = await savePlanposten(ACTOR, { ...einmalig, text: "Laptop", betrag: 250_000, ersterTermin: "2026-12-10" });
     await savePlanposten(ACTOR, { ...einmalig, text: "Messe", betrag: 80_000, ersterTermin: "2026-12-11" });
     await savePlanposten(ACTOR, { ...einmalig, text: "Kaution", betrag: 180_000, ersterTermin: "2026-11-19" });

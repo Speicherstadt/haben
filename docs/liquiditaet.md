@@ -44,7 +44,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 
 ## Sicherheit und Termine
 
-**Fest** heißt, Betrag und Termin stehen; **erwartet**, der Betrag steht, aber ob und wann er fließt, ist offen; **geschätzt**, Haben hat den Betrag gerechnet oder du ihn bei einem [Planposten](#planposten) geschätzt. Steuertermine verschieben sich wie unter [Fristen](fristen.md#welche-fristen) auf den nächsten Werktag.
+**Fest** heißt, Betrag und Termin stehen; **erwartet**, der Betrag steht, aber ob und wann er fließt, ist offen; **geschätzt**, der Betrag ist gerechnet oder bei einem [Planposten](#planposten) von dir geschätzt. Steuertermine verschieben sich wie unter [Fristen](fristen.md#welche-fristen) auf den nächsten Werktag.
 
 Was überfällig ist, steht heute, Forderungen am nächsten Werktag, mit dem Status „Überfällig“ und dem eigentlichen Termin.
 
@@ -52,7 +52,7 @@ Was überfällig ist, steht heute, Forderungen am nächsten Werktag, mit dem Sta
 
 Zahlungen, die du erwartest, zu denen es aber noch keine Rechnung, keinen Beleg und keinen Vertrag in Haben gibt, trägst du unter dem Verlauf auf der Karte **Planposten** ein: Privatentnahmen, eine Anschaffung, eine Kaution, eine Förderung.
 
-1. **Planposten hinzufügen** wählen und Text, Richtung und Betrag eingeben, brutto, wie er aufs Konto geht.
+1. **Planposten hinzufügen** wählen und Text, Richtung und Betrag eingeben, brutto, wie er auf dem Konto steht.
 2. **Rhythmus** wählen: einmalig, monatlich, vierteljährlich oder jährlich. Mit einem Rhythmus kannst du ein Ende eintragen; ohne läuft er weiter.
 3. **Sicherheit** wählen; vorgeschlagen ist „erwartet“.
 
@@ -60,8 +60,9 @@ Im Verlauf steht der Posten mit der Quelle „Von Hand“; ein Klick darauf öff
 
 - Ein Planposten bucht nichts und ändert weder EÜR noch Umsatzsteuer. Enthält die Anschaffung Vorsteuer, fehlt deren Erstattung in der Vorschau.
 - Kommt später eine Rechnung, ein Beleg oder ein Dauerbeleg für dieselbe Zahlung, lösch den Planposten, sonst zählt sie doppelt.
+- Der Text bleibt nach dem Löschen im [Änderungsprotokoll](architektur.md#unveränderbarkeit-und-manipulationserkennung) stehen, das auch im Jahresarchiv liegt.
 - Es zählen nur Termine ab heute. Ob eine vergangene Zahlung kam, prüft Haben nicht.
-- Nach dem letzten Termin steht oben auf der Seite ein Hinweis, bis du den Planposten verschiebst oder löschst.
+- Nach dem letzten Termin sieht der Inhaber oben auf der Seite einen Hinweis, bis er den Planposten verschiebt oder löscht.
 
 Wie es ohne einen Planposten aussähe, zeigt das [Szenario ohne Planposten](#szenario-ohne-planposten).
 
@@ -214,6 +215,7 @@ Unten auf der Seite trägst du ein, wie viel mindestens auf den Konten bleiben s
 - Die Kurve zeigt ihn als gestrichelte Linie.
 - Fällt der erwartete Stand im gewählten Horizont darunter, nennt ein Hinweis über den Kennzahlen den ersten solchen Tag mit Stand und Fehlbetrag. In der Tabelle steht nur beim Zeitraum dieses Tages „Unter Mindestbestand erstmals am …“, mit einem Szenario für den Stand im Szenario.
 - Liegt der Stand in den nächsten 13 Wochen an einem Tag darunter, steht unter **Zu erledigen** in der [Übersicht](einrichtung.md#die-übersicht) „Kontostand unterschreitet Mindestbestand am …“, und jede [Fristen-Mail](fristen.md#erinnerungen-per-e-mail) nennt es.
+- [Planposten](#planposten) zählen mit, auch geschätzte: Eine eingetragene Förderung kann die Warnung verhindern.
 - Kennt Haben außer für Kreditkarten für kein Konto einen Kontostand, warnt er nirgends.
 
 Ein KI-Assistent liest dieselbe Vorschau samt Warnung und Planposten über das Werkzeug `liquiditaet` ([KI-Assistenten](ki-assistenten.md#werkzeuge)).
@@ -239,7 +241,7 @@ Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau
 | Noch nicht zugeordnet | Umsätze ohne Zuordnung |
 | Startstand | Der Stand vor der Aufnahme hat sich nachträglich geändert, etwa durch später importierte Umsätze oder einen Anfangsbestand |
 
-Ob eine Zahlung nur später kommt oder ausbleibt, zeigt erst die Zeit danach. Ansehen ändert nichts; die Steuerberatung sieht den Rückblick auch.
+Bezahlst du einen Planposten über eine Rechnung oder einen Beleg, steht die Zahlung in deren Gruppe; die beiden Abweichungen heben sich auf. Ob eine Zahlung nur später kommt oder ausbleibt, zeigt erst die Zeit danach. Ansehen ändert nichts; die Steuerberatung sieht den Rückblick auch.
 
 ## Momentaufnahmen
 

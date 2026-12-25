@@ -17,25 +17,40 @@ import { Status, Trait } from "./Status.tsx";
 /** Wert in der Adresse für den Dialog „Planposten hinzufügen“ */
 export const NEUER_PLANPOSTEN = "neu";
 
+/** Suche ohne den Dialog dieses Planpostens; ist inzwischen ein anderer offen, bleibt der */
+export const suchePlanpostenZu = <S extends { planposten?: string | undefined }>(suche: S, id: string): S =>
+  suche.planposten === id ? { ...suche, planposten: undefined } : suche;
+
 /** „einmalig am 01.12.2026“, „monatlich ab 01.12.2026 bis 30.06.2027“ */
 export function planpostenTermine({ ersterTermin, rhythmus, ende }: Pick<Planposten, "ersterTermin" | "rhythmus" | "ende">): string {
   const text = `${planpostenRhythmusText(rhythmus)} ${rhythmus ? "ab" : "am"} ${formatDate(ersterTermin)}`;
   return ende ? `${text} bis ${formatDate(ende)}` : text;
 }
 
-/** Hinweis je abgelaufenem Planposten; der Dialog bietet beides an, einen neuen Termin und das Löschen */
+/** Hinweis je abgelaufenem Planposten; der Dialog bietet beides an, einen neuen Termin und das Löschen. Ein einzelner nach DESIGN.md, Hinweis mit Aktion */
 export function PlanpostenAbgelaufen({ planposten, onOeffnen }: { planposten: readonly PlanpostenStand[]; onOeffnen: (id: string) => void }) {
   const abgelaufen = planposten.filter((p) => p.abgelaufenAm !== null);
   if (abgelaufen.length === 0) return null;
+  const knopf = (p: PlanpostenStand, className: string) => (
+    <button type="button" className={className} aria-label={`Ändern: ${p.text}`} onClick={() => onOeffnen(p.id)}>
+      Ändern
+    </button>
+  );
+  const [einer, ...weitere] = abgelaufen.map((p) => ({ p, text: planpostenAbgelaufenText(p.text, p.abgelaufenAm!) }));
+  if (weitere.length === 0) {
+    return (
+      <div className="banner banner-info banner-aktion" role="note">
+        <span className="liq-abgelaufen">{einer!.text} Verschieb oder lösch ihn.</span>
+        {knopf(einer!.p, "btn btn-sm")}
+      </div>
+    );
+  }
   return (
     <div className="banner banner-info" role="note">
       <ul className="liq-abgelaufen">
-        {abgelaufen.map((p) => (
+        {[einer!, ...weitere].map(({ p, text }) => (
           <li key={p.id}>
-            {planpostenAbgelaufenText(p.text, p.abgelaufenAm!)}{" "}
-            <button type="button" className="link-button" aria-label={`Verschieben oder löschen: ${p.text}`} onClick={() => onOeffnen(p.id)}>
-              Verschieben oder löschen
-            </button>
+            {text} {knopf(p, "link-button")}
           </li>
         ))}
       </ul>
@@ -47,7 +62,8 @@ export function PlanpostenKarte({
   planposten,
   bis,
   offen,
-  onOffen,
+  onOeffnen,
+  onSchliessen,
   aendern,
 }: {
   planposten: readonly PlanpostenStand[];
@@ -55,14 +71,19 @@ export function PlanpostenKarte({
   bis: string;
   /** ID des Planpostens im Dialog, `NEUER_PLANPOSTEN` oder nichts */
   offen: string | undefined;
-  onOffen: (id: string | undefined) => Promise<void>;
+  onOeffnen: (id: string) => Promise<void>;
+  /** Schließt nur diesen: Mit Escape geschlossen, speichert der Dialog zu Ende, und inzwischen kann ein anderer offen sein */
+  onSchliessen: (id: string) => Promise<void>;
   aendern: boolean;
 }) {
-  const { notice, setNotice } = useAction();
+  // Hier statt im Dialog: Schließt ihn Escape, während er speichert, steht ein Fehler danach auf der Karte
+  const aktion = useAction();
+  const { notice, setNotice } = aktion;
   const gewaehlt = planposten.find((p) => p.id === offen);
+  const dialog = aendern && (gewaehlt || offen === NEUER_PLANPOSTEN) ? offen! : null;
   const oeffnen = (id: string) => {
     setNotice(null);
-    void onOffen(id);
+    void onOeffnen(id);
   };
   return (
     <section className="card" aria-labelledby="liq-planposten-titel">
@@ -82,15 +103,17 @@ export function PlanpostenKarte({
           Planposten hinzufügen
         </AddButton>
       )}
-      <NoticeBanner notice={notice} />
-      {aendern && (gewaehlt || offen === NEUER_PLANPOSTEN) && (
+      {dialog === null ? (
+        <NoticeBanner notice={notice} />
+      ) : (
         <PlanpostenDialog
-          key={offen}
+          key={dialog}
           planposten={gewaehlt ?? null}
           bis={bis}
-          onClose={() => void onOffen(undefined)}
+          aktion={aktion}
+          onClose={() => void onSchliessen(dialog)}
           // Erst schließen: Hinter dem offenen Dialog nimmt die Meldung keinen Fokus an, und der Auslöser kann jetzt fehlen
-          onDone={(text) => void onOffen(undefined).then(() => setNotice({ tone: "ok", text, fokus: true }))}
+          onDone={(text) => void onSchliessen(dialog).then(() => setNotice({ tone: "ok", text, fokus: true }))}
         />
       )}
     </section>

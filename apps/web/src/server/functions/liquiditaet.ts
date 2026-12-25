@@ -7,6 +7,7 @@ import {
   liquiditaetsvorschau,
   mindestbestandWarnung,
   planpostenSchema,
+  planpostenVersionSchema,
   savePlanposten,
   steuerRuecklageBericht,
 } from "../modules/liquiditaet/index.ts";
@@ -69,7 +70,7 @@ export const saveLiquiditaetZahlungsverhalten = createServerFn({ method: "POST" 
   .validator(z.object({ zahlungsverhalten: z.boolean() }))
   .handler(({ data, context }) => setLiquiditaetZahlungsverhalten(context.user.email, data.zahlungsverhalten));
 
-/** Planposten (#2760) anlegen (`id: null`) oder ändern; nur der Inhaber */
+/** Planposten (#2760) anlegen (`bestehend: null`) oder ändern; nur der Inhaber */
 export const savePlanpostenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(planpostenSchema)
@@ -77,8 +78,8 @@ export const savePlanpostenFn = createServerFn({ method: "POST" })
 
 export const deletePlanpostenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid() }))
-  .handler(({ data, context }) => deletePlanposten(context.user.id, data.id));
+  .validator(planpostenVersionSchema)
+  .handler(({ data, context }) => deletePlanposten(context.user.id, data));
 
 /** Steuer-Rücklage (#1629); null außerhalb des Einzelunternehmens. Die Steuerberatung sieht sie lesend */
 export const getSteuerRuecklage = createServerFn({ method: "GET" })

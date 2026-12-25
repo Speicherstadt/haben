@@ -2,8 +2,10 @@ import { ALLE_KUNDEN, ALLE_PLANPOSTEN, SZENARIO_TAGE, SZENARIO_TAGE_MAX, formatE
 import { useState } from "react";
 import { searchOptions } from "../lib/combobox.ts";
 import { formatDate } from "../lib/format.ts";
+import type { PlanpostenStand } from "../server/modules/liquiditaet/index.ts";
 import { Combobox } from "./Combobox.tsx";
 import { Field } from "./Field.tsx";
+import { planpostenTermine } from "./PlanpostenKarte.tsx";
 import { Select } from "./Select.tsx";
 
 /*
@@ -67,16 +69,21 @@ export function SzenarioWahl({
   );
 }
 
+/** Wer in der Vorschau keinen Termin hat, ändert nichts; der gewählte bleibt, etwa nach einem kürzeren Horizont */
+export const weglassbar = (planposten: readonly PlanpostenStand[], wert: string | undefined) => planposten.filter((p) => p.inVorschau || p.id === wert);
+
 /** Einen oder alle Planposten weglassen (#2760): „Was, wenn ich den Laptop nicht kaufe?“ */
 export function PlanpostenWeglassen({
   planposten,
   wert,
   onChange,
 }: {
-  planposten: readonly Pick<Planposten, "id" | "text">[];
+  planposten: readonly PlanpostenStand[];
   wert: string | undefined;
   onChange: (id: string | undefined) => void;
 }) {
+  const auswahl = weglassbar(planposten, wert);
+  if (auswahl.length === 0 && !wert) return null;
   return (
     <Field label="Szenario: ohne Planposten">
       {(control) => (
@@ -85,8 +92,9 @@ export function PlanpostenWeglassen({
           value={wert ?? KEIN_SZENARIO.id}
           options={[
             { value: KEIN_SZENARIO.id, label: "Keinen weglassen" },
-            ...(planposten.length > 1 ? [{ value: ALLE_PLANPOSTEN, label: "Alle Planposten" }] : []),
-            ...planposten.map((p) => ({ value: p.id, label: p.text })),
+            ...(auswahl.length > 1 || wert === ALLE_PLANPOSTEN ? [{ value: ALLE_PLANPOSTEN, label: "Alle Planposten" }] : []),
+            // Die Termine unterscheiden zwei mit gleichem Text
+            ...auswahl.map((p) => ({ value: p.id, label: p.text, description: planpostenTermine(p) })),
           ]}
           onChange={(id) => onChange(id || undefined)}
         />

@@ -4905,6 +4905,8 @@ export const liquidityPlanItems = pgTable(
     /** Letzter möglicher Tag, einschließlich */
     endDate: date("end_date", { mode: "string" }),
     certainty: text("certainty", { enum: ["fest", "erwartet", "geschaetzt"] }).notNull(),
+    /** Steigt mit jeder Änderung: Ein zweites Fenster mit altem Stand überschreibt nichts */
+    version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -23,6 +23,7 @@ Was der Assistent über die Werkzeuge liest, geht an den Anbieter des Modells. B
     - `lohn` gibt je Mitarbeiter Name, Personalnummer und den Stand der Abrechnung heraus, `sv_meldungen`, `fristen` und `uebersicht` im Titel einer Meldung zur Sozialversicherung den Namen und Beginn oder Ende der Beschäftigung.
     - Beträge je Mitarbeiter, Steuer-ID, Versicherungsnummer, Geburtsdatum, Anschrift, IBAN, Krankenkasse, Steuerklasse, Kirchensteuermerkmal und Kinder geben `lohn` und `sv_meldungen` nicht heraus.
     - Beträge nennt `lohn` nur als Summen der Firma. Daraus lässt sich trotzdem der Betrag einer Person ablesen, etwa wenn nur sie Lohnsteuer zahlt (Geschäftsführer neben Minijobs), wenn nur ihr Lohn noch offen ist oder wenn sie dazukommt oder geht.
+- `liquiditaet` gibt den Text deiner [Planposten](liquiditaet.md#planposten) heraus, auch der privaten.
 - `artikel` gibt die interne Notiz eines Artikels und Kundenrabatte nicht heraus.
 
 ## Anweisungen in fremden Texten (Prompt-Injection)

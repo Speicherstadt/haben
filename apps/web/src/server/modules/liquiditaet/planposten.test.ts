@@ -54,13 +54,15 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
 
   it("anlegen, ändern und löschen stehen mit Person und Werten im Änderungsprotokoll", async () => {
     const vorher = (await protokoll()).length;
-    const id = await liquiditaet.savePlanposten(ACTOR, { id: null, ...ENTNAHME, text: "  Privatentnahme  " });
-    expect(await liquiditaet.listPlanposten()).toEqual([{ id, ...ENTNAHME }]);
+    const id = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...ENTNAHME, text: "  Privatentnahme  " });
+    expect(await liquiditaet.listPlanposten()).toEqual([{ id, version: 1, ...ENTNAHME }]);
 
-    expect(await liquiditaet.savePlanposten(ACTOR, { id, ...ENTNAHME, betrag: 350_000, ende: "2027-06-30", sicherheit: "fest" })).toBe(id);
-    expect(await liquiditaet.listPlanposten()).toEqual([{ id, ...ENTNAHME, betrag: 350_000, ende: "2027-06-30", sicherheit: "fest" }]);
+    expect(
+      await liquiditaet.savePlanposten(ACTOR, { bestehend: { id, version: 1 }, ...ENTNAHME, betrag: 350_000, ende: "2027-06-30", sicherheit: "fest" }),
+    ).toBe(id);
+    expect(await liquiditaet.listPlanposten()).toEqual([{ id, version: 2, ...ENTNAHME, betrag: 350_000, ende: "2027-06-30", sicherheit: "fest" }]);
 
-    await liquiditaet.deletePlanposten(ACTOR, id);
+    await liquiditaet.deletePlanposten(ACTOR, { id, version: 2 });
     expect(await liquiditaet.listPlanposten()).toEqual([]);
 
     const eintraege = (await protokoll()).slice(vorher);
@@ -74,23 +76,33 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
   });
 
   it("ändern und löschen treffen nur den einen", async () => {
-    const entnahme = await liquiditaet.savePlanposten(ACTOR, { id: null, ...ENTNAHME });
-    const laptop = await liquiditaet.savePlanposten(ACTOR, { id: null, ...LAPTOP });
-    await liquiditaet.savePlanposten(ACTOR, { id: laptop, ...LAPTOP, betrag: 300_000 });
+    const entnahme = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...ENTNAHME });
+    const laptop = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP });
+    await liquiditaet.savePlanposten(ACTOR, { bestehend: { id: laptop, version: 1 }, ...LAPTOP, betrag: 300_000 });
     expect(await liquiditaet.listPlanposten()).toEqual([
-      { id: entnahme, ...ENTNAHME },
-      { id: laptop, ...LAPTOP, betrag: 300_000 },
+      { id: entnahme, version: 1, ...ENTNAHME },
+      { id: laptop, version: 2, ...LAPTOP, betrag: 300_000 },
     ]);
-    await liquiditaet.deletePlanposten(ACTOR, laptop);
-    expect(await liquiditaet.listPlanposten()).toEqual([{ id: entnahme, ...ENTNAHME }]);
+    await liquiditaet.deletePlanposten(ACTOR, { id: laptop, version: 2 });
+    expect(await liquiditaet.listPlanposten()).toEqual([{ id: entnahme, version: 1, ...ENTNAHME }]);
+  });
+
+  it("überschreibt und löscht nichts, was ein zweites Fenster inzwischen geändert hat", async () => {
+    const id = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP });
+    const alterStand = { id, version: 1 };
+    await liquiditaet.savePlanposten(ACTOR, { bestehend: alterStand, ...LAPTOP, betrag: 300_000 });
+    const meldung = "Der Planposten wurde zwischenzeitlich geändert oder gelöscht.";
+    await expect(liquiditaet.savePlanposten(ACTOR, { bestehend: alterStand, ...LAPTOP, text: "Notebook" })).rejects.toThrow(meldung);
+    await expect(liquiditaet.deletePlanposten(ACTOR, alterStand)).rejects.toThrow(meldung);
+    expect(await liquiditaet.listPlanposten()).toEqual([{ id, version: 2, ...LAPTOP, betrag: 300_000 }]);
   });
 
   it("ein gelöschter Planposten lässt sich nicht mehr ändern", async () => {
-    const id = await liquiditaet.savePlanposten(ACTOR, { id: null, ...LAPTOP });
-    await liquiditaet.deletePlanposten(ACTOR, id);
-    await expect(liquiditaet.savePlanposten(ACTOR, { id, ...LAPTOP })).rejects.toThrow("Diesen Planposten gibt es nicht mehr.");
+    const id = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP });
+    await liquiditaet.deletePlanposten(ACTOR, { id, version: 1 });
+    await expect(liquiditaet.savePlanposten(ACTOR, { bestehend: { id, version: 1 }, ...LAPTOP })).rejects.toThrow("zwischenzeitlich geändert oder gelöscht");
     // Zweimal löschen, etwa aus zwei Fenstern, ist kein Fehler
-    await liquiditaet.deletePlanposten(ACTOR, id);
+    await liquiditaet.deletePlanposten(ACTOR, { id, version: 1 });
     expect(await liquiditaet.listPlanposten()).toEqual([]);
   });
 
@@ -104,8 +116,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
     ["vertipptes Jahr", { ersterTermin: "0206-12-01" }],
   ])("lehnt ab: %s", async (_, falsch) => {
     // Schon das Schema, nicht erst die Datenbank: Nur dessen Meldung ist für die Person gedacht
-    expect(liquiditaet.planpostenSchema.safeParse({ id: null, ...ENTNAHME, ...falsch }).success).toBe(false);
-    await expect(liquiditaet.savePlanposten(ACTOR, { id: null, ...ENTNAHME, ...falsch })).rejects.toThrow();
+    expect(liquiditaet.planpostenSchema.safeParse({ bestehend: null, ...ENTNAHME, ...falsch }).success).toBe(false);
+    await expect(liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...ENTNAHME, ...falsch })).rejects.toThrow();
     expect(await liquiditaet.listPlanposten()).toEqual([]);
   });
 
@@ -129,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
     const buchungen = () => sql`select (select count(*)::int from journal_entries) as journal, (select count(*)::int from vat_returns) as ust`;
     const vorher = await liquiditaet.liquiditaetsvorschau(HEUTE, "6m");
     const buchungenVorher = await buchungen();
-    const id = await liquiditaet.savePlanposten(ACTOR, { id: null, ...ENTNAHME });
+    const id = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...ENTNAHME });
     const nachher = await liquiditaet.liquiditaetsvorschau(HEUTE, "6m");
 
     const eigene = alle(nachher.vorschau).filter((p) => p.quelle.art === "planposten");
@@ -144,23 +156,25 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
 
   it("ein einmaliger mit Termin gestern zählt nicht und gilt als abgelaufen", async () => {
     const ohne = await liquiditaet.liquiditaetsvorschau(HEUTE, "13w");
-    const id = await liquiditaet.savePlanposten(ACTOR, { id: null, ...LAPTOP, ersterTermin: "2026-11-19" });
+    const id = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP, ersterTermin: "2026-11-19" });
     const mit = await liquiditaet.liquiditaetsvorschau(HEUTE, "13w");
     expect(mit.vorschau).toEqual(ohne.vorschau);
-    expect(mit.planposten).toEqual([{ id, ...LAPTOP, ersterTermin: "2026-11-19", abgelaufenAm: "2026-11-19" }]);
+    expect(mit.planposten).toEqual([{ id, version: 1, ...LAPTOP, ersterTermin: "2026-11-19", abgelaufenAm: "2026-11-19", inVorschau: false }]);
+    await liquiditaet.savePlanposten(ACTOR, { bestehend: { id, version: 1 }, ...LAPTOP });
+    expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).planposten).toMatchObject([{ abgelaufenAm: null, inVorschau: true }]);
   });
 
   it("warnt vor dem Mindestbestand, wenn erst ein Planposten ihn unterschreitet", async () => {
     await sql`update company set mindestbestand = 1800000`;
     expect(await liquiditaet.mindestbestandWarnung(HEUTE)).toBeNull();
-    await liquiditaet.savePlanposten(ACTOR, { id: null, ...LAPTOP });
+    await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP });
     expect(await liquiditaet.mindestbestandWarnung(HEUTE)).toMatchObject({ datum: "2026-12-10", stand: 1_750_000 });
   });
 
   it("lässt im Szenario einen oder alle weg, die Vorschau daneben bleibt", async () => {
     expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "4w", { ohnePlanposten: "alle" })).szenario).toBeNull();
-    await liquiditaet.savePlanposten(ACTOR, { id: null, ...ENTNAHME });
-    const laptop = await liquiditaet.savePlanposten(ACTOR, { id: null, ...LAPTOP });
+    await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...ENTNAHME });
+    const laptop = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP });
     const ohne = await liquiditaet.liquiditaetsvorschau(HEUTE, "4w");
     expect(ohne.szenario).toBeNull();
     const enden = async (id: string) => {

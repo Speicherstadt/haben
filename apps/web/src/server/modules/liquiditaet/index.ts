@@ -9,7 +9,7 @@
  */
 export { ALTER_KONTOSTAND_TAGE, type Kontostaende, type Kontostand } from "./konten.ts";
 export { liquiditaetsvorschau, type LiquiditaetsBericht, type LohnSchalter } from "./vorschau.ts";
-export { deletePlanposten, listPlanposten, planpostenSchema, savePlanposten, type PlanpostenStand } from "./planposten.ts";
+export { deletePlanposten, listPlanposten, planpostenSchema, planpostenVersionSchema, savePlanposten, type PlanpostenStand } from "./planposten.ts";
 export { runDueMomentaufnahme } from "./momentaufnahmen.ts";
 export { liquiditaetsRueckblick, type RueckblickBericht } from "./rueckblick.ts";
 export { berichtUnterschreitung, mindestbestandHinweis, mindestbestandWarnung } from "./mindestbestand.ts";

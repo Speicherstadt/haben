@@ -69,7 +69,7 @@ test("Planposten: eintragen, im Verlauf sehen und von dort ändern", async ({ pa
 
   await hinzufuegen(page, { text: LAPTOP, betrag: "2.500,00", termin: TERMIN });
   await expect(zeile(page, LAPTOP)).toContainText(`einmalig am ${formatDate(TERMIN)}`);
-  await expect(zeile(page, LAPTOP)).toContainText("−2.500,00");
+  await expect(zeile(page, LAPTOP)).toContainText("-2.500,00");
 
   // Der neunte Monat enthält ihn; der Link des Postens öffnet den Dialog
   await gehe(page, `${SEITE}&zeitraum=${TERMIN.slice(0, 8)}01`);
@@ -79,8 +79,8 @@ test("Planposten: eintragen, im Verlauf sehen und von dort ändern", async ({ pa
   await aendern.getByLabel("Betrag in €").fill("3.000");
   await aendern.getByRole("button", { name: "Speichern" }).click();
   await expect(karte(page).getByRole("status")).toHaveText("Planposten gespeichert.");
-  await expect(zeile(page, LAPTOP)).toContainText("−3.000,00");
-  await expect(page.locator(".liq-posten").getByRole("row", { name: LAPTOP })).toContainText("−3.000,00");
+  await expect(zeile(page, LAPTOP)).toContainText("-3.000,00");
+  await expect(page.locator(".liq-posten").getByRole("row", { name: LAPTOP })).toContainText("-3.000,00");
 });
 
 test("Planposten: im Szenario weglassen, ohne ihn zu löschen", async ({ page }) => {
@@ -126,7 +126,7 @@ test("Planposten: ein abgelaufener steht oben als Hinweis und lässt sich von do
   await expect(hinweis).toBeVisible();
   await expect(zeile(page, FOERDERUNG)).toContainText("Abgelaufen");
 
-  await hinweis.getByRole("button", { name: `Verschieben oder löschen: ${FOERDERUNG}` }).click();
+  await hinweis.getByRole("button", { name: "Ändern" }).click();
   const aendern = dialog(page, "Planposten ändern");
   await aendern.getByRole("textbox", { name: "Termin", exact: true }).fill(formatDate(TERMIN));
   await aendern.getByRole("button", { name: "Speichern" }).click();
