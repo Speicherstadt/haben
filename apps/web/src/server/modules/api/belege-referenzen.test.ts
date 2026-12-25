@@ -231,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
   }, 30_000);
 
   it.each(["buyerOrderReference", "despatchAdviceReference"] as const)("%s: leer, zu lang und mit Steuerzeichen lehnt der Filter ab", async (feld) => {
-    for (const falsch of ["", "   ", "x".repeat(101), "PO\u00000012", "PO\n0012", "PO\u008512"]) {
+    for (const falsch of ["", "   ", "x".repeat(101), "PO\u00000012", "PO\n0012", "PO\u008512", "PO\u202e12", "PO\u200b12"]) {
       const antwort = await send("GET", `/belege?${new URLSearchParams({ [feld]: falsch })}`);
       expect(antwort.status, JSON.stringify(falsch)).toBe(400);
       expect(antwort.json.error!.message).toContain(feld);
@@ -247,6 +247,14 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
       ["PO  0012", "PO  0012"],
       ["PO&#10;&#9;0012", "PO 0012"],
       ["&#x85;PO&#x9b;31m&#x7f;12&#x85;", "PO 31m 12"],
+      // Ränder, die erst durch Steuerzeichen oder Kürzen entstehen: geschütztes Leerzeichen wie ein einfaches
+      ["&#x85;&#xa0;PO-8", "PO-8"],
+      ["PO-9&#xa0;&#x85;", "PO-9"],
+      [`${"9".repeat(99)}&#xa0;abc`, "9".repeat(99)],
+      // Richtungs- und unsichtbare Zeichen fallen weg, sonst stünde die erste Nummer verkehrt herum da
+      ["&#x202e;LS-1&#x202c;", "LS-1"],
+      ["PO&#x200b;-&#xad;77&#x2066;", "PO-77"],
+      ["PO&#xa0;0013", "PO\u00a00013"],
       [`Ü${"9".repeat(5_000)}`, `Ü${"9".repeat(99)}`],
     ];
     for (const [i, [roh, erwartet]] of faelle.entries()) {
@@ -258,4 +266,29 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
       expect(await filtern({ buyerOrderReference: erwartet, despatchAdviceReference: erwartet }), roh.slice(0, 40)).toEqual({ total: 1, ids: [id] });
     }
   }, 60_000);
+
+  it("jedes Steuer-, Format- und Leerzeichen, am Rand, innen und an der Kürzung: Der Filter nimmt die Ausgabe an und findet sie", async () => {
+    // Von den Zeichen über U+FFFF (Tags, Noten) je zwei; U+0000 nimmt PostgreSQL gar nicht erst an
+    const zeichen = [...Array.from({ length: 0xffff }, (_, i) => i + 1).filter((code) => code < 0xd800 || code > 0xdfff), 0x1d173, 0x1d17a, 0xe0001, 0xe007f]
+      .map((code) => String.fromCodePoint(code))
+      .filter((z) => /[\p{Cc}\p{Cf}\p{Z}\s]/u.test(z));
+    expect(zeichen.length).toBeGreaterThan(110);
+    const werte = [...zeichen, "🧾", "e\u0301"].flatMap((z, i) => [
+      { buyerOrderReference: `${z}R${i}${z}`, despatchAdviceReference: `\u0085${z}${z}I${i}${z}X${z}\u0085` },
+      { buyerOrderReference: `${String(i).padEnd(99, "9")}${z}abc`, despatchAdviceReference: `K${i}${z.repeat(200)}` },
+    ]);
+    const zeilen = await sql<{ id: string }[]>`
+      insert into documents (sha256, filename, mime_type, size, extracted_by, extraction_status, extraction)
+      select 'z-' || n, 'r.xml', 'application/xml', 1, 'xrechnung', 'fertig', wert
+      from jsonb_array_elements(${JSON.stringify(werte)}::text::jsonb) with ordinality as e(wert, n) order by n returning id`;
+    for (const [i, { id }] of zeilen.entries()) {
+      const ausgabe = await belege.rechnungsReferenzen(id);
+      const name = JSON.stringify(werte[i]);
+      expect(Object.values(ausgabe).join(""), name).not.toMatch(/[\p{Cc}\p{Zl}\p{Zp}\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e007f}]/u);
+      const { limit: _limit, offset: _offset, ...filter } = schemas.documentQuerySchema.parse(ausgabe);
+      expect(filter, name).toEqual(ausgabe);
+      // Die Lieferscheinnummer gibt es je Beleg nur einmal, ein Treffer ist also dieser
+      expect(await belege.countDocuments(filter), name).toBe(1);
+    }
+  }, 120_000);
 });
