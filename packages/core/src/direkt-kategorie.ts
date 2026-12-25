@@ -309,6 +309,21 @@ export function aufladungPosting(angabe: KategorieAngabe, amount: Cents, kontenr
   return kategoriePosting(angabe, amount, kontenrahmen);
 }
 
+/**
+ * Verrechnung eines Belegs mit einer Aufladung (#1908): Die Rechnung verbraucht das Guthaben, es fließt kein Geld mehr.
+ * Verbindlichkeiten an das Aufwandskonto der Aufladung, brutto und ohne Steuer: Der Beleg trägt Aufwand und Vorsteuer, die
+ * Aufladung gibt denselben Betrag her. So zählt der Aufwand einmal, im Jahr der Zahlung (§ 11 Abs. 2 Satz 1 EStG, R 4.5
+ * Abs. 2 Satz 2 EStR), und die Verrechnung ändert den Gewinn auch über den Jahreswechsel nicht. `amount` trägt das
+ * Vorzeichen der Zeile in `document_settlements`: negativ, die Verbindlichkeit sinkt; eine Gegenzeile dreht es um.
+ */
+export function guthabenVerrechnungPosting(amount: Cents, kategorie: DirektKategorie, kontenrahmen: Kontenrahmen): PostingLine[] {
+  const accounts = ACCOUNTS[kontenrahmen];
+  // Die Aufladung rückwärts, mit der Verbindlichkeit an Stelle der Bank
+  return aufladungPosting({ kategorie, steuersatz: 0 }, -amount as Cents, kontenrahmen).map((zeile) =>
+    zeile.account === accounts.bank ? { ...zeile, account: accounts.verbindlichkeiten } : zeile,
+  );
+}
+
 /** Wie `kategorieText`, nur für die Oberfläche: Ausgaben mit der Nummer des Kontos („Telefon (6805)“, #1438); der Buchungstext bleibt bei `kategorieText` */
 export function kategorieAnzeige(angabe: KategorieAngabe, kontenrahmen: Kontenrahmen): string {
   if (istEinnahme(angabe.kategorie)) return kategorieText(angabe);
