@@ -179,7 +179,7 @@ describe.skipIf(!testDatabaseUrl)("E-Mail zu einem gewählten Zeitpunkt (Postgre
     await rechnungen.planMail(actor, rechnung, { ...nachricht, subject: "Neuer Betreff" }, { date: "2026-05-13", hour: 14 }, jetzt);
     expect(await stand()).toMatchObject({ label: "13.05., 14 Uhr" });
     // Das Formular zeigt beim Ändern, was gewählt war, nicht noch einmal die Vorlage
-    expect((await rechnungen.scheduleDraft(rechnung, jetzt)).planned).toEqual({
+    expect((await rechnungen.scheduleDraft(rechnung, jetzt))?.planned).toEqual({
       ...nachricht,
       subject: "Neuer Betreff",
       date: "2026-05-13",
@@ -296,13 +296,22 @@ describe.skipIf(!testDatabaseUrl)("E-Mail zu einem gewählten Zeitpunkt (Postgre
   it("schlägt den nächsten Werktag um 8 Uhr vor, nach dem Bundesland der Firma und auch nach einem gescheiterten Termin", async () => {
     // Fronleichnam (4. Juni 2026) ist in Bayern Feiertag, in Hamburg nicht
     const mittwoch = new Date("2026-06-03T10:00:00Z");
-    expect(await rechnungen.scheduleDraft(rechnung, mittwoch)).toEqual({ suggestion: { date: "2026-06-05", hour: 8 }, planned: null });
+    expect(await rechnungen.scheduleDraft(rechnung, mittwoch))?.toEqual({ suggestion: { date: "2026-06-05", hour: 8 }, planned: null });
     await sql`update company set bundesland = 'HH'`;
-    expect((await rechnungen.scheduleDraft(rechnung, mittwoch)).suggestion).toEqual({ date: "2026-06-04", hour: 8 });
+    expect((await rechnungen.scheduleDraft(rechnung, mittwoch))?.suggestion).toEqual({ date: "2026-06-04", hour: 8 });
 
     await planen();
     await lauf(spaeter(25));
-    expect((await rechnungen.scheduleDraft(rechnung, mittwoch)).planned).toMatchObject({ date: "2026-06-04", hour: 8, subject: "Ihre Rechnung" });
+    expect((await rechnungen.scheduleDraft(rechnung, mittwoch))?.planned).toMatchObject({ date: "2026-06-04", hour: 8, subject: "Ihre Rechnung" });
+  });
+
+  it("bietet keinen Termin an, wenn das Dokument storniert oder das Angebot beantwortet ist", async () => {
+    const offen = await angebot();
+    expect(await rechnungen.scheduleDraft(offen, jetzt)).toMatchObject({ planned: null });
+    await rechnungen.setQuoteDecision(actor, offen.id, "angenommen");
+    expect(await rechnungen.scheduleDraft(offen, jetzt)).toBeNull();
+    await rechnungen.cancelInvoice(actor, rechnung.id, "2026-05-12");
+    expect(await rechnungen.scheduleDraft(rechnung, jetzt)).toBeNull();
   });
 
   it("nimmt nur festgeschriebene Dokumente, einen Termin in der Zukunft und eigene Anhänge an", async () => {

@@ -80,8 +80,12 @@ export async function scheduledMailOf(doc: MailDocument, now = new Date()) {
 
 export type ScheduledMail = NonNullable<Awaited<ReturnType<typeof scheduledMailOf>>>;
 
-/** Für das Formular: der vorgeschlagene Termin und, wenn schon einer geplant ist oder scheiterte, der gewählte Inhalt */
+/**
+ * Für das Formular: der vorgeschlagene Termin und, wenn schon einer geplant ist oder scheiterte, der gewählte Inhalt. Null, wenn sich
+ * für das Dokument nichts mehr planen lässt.
+ */
 export async function scheduleDraft(doc: MailDocument, now = new Date()) {
+  if (await dropReason(doc)) return null;
   const [row] = await db
     .select()
     .from(mails)
