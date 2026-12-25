@@ -32,7 +32,7 @@ export function ZahlerIbanAngebot({ transactionId, zahler }: { transactionId: st
           kontaktName={zahler.contactName}
           bankverbindungen={zahler.bankverbindungen}
           onSave={async (bankverbindung) => {
-            await save({ data: { transactionId, bankverbindung } });
+            await save({ data: { transactionId, contactId: zahler.contactId, bankverbindung } });
             await router.invalidate({ sync: true });
             setNotice({ tone: "ok", text: `Die IBAN steht jetzt im Kontakt „${zahler.contactName}“.`, fokus: true });
           }}

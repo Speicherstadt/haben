@@ -88,7 +88,7 @@ export const contactSchema = z.object({
       ]),
     )
     .describe(
-      "Bevorzugte IBAN: An sie überweist Haben. Eine noch nicht hinterlegte ersetzt die bevorzugte Bankverbindung, eine hinterlegte wird die bevorzugte; fehlt: unverändert. Mit bankverbindungen gilt die Liste",
+      "Bevorzugte IBAN: An sie überweist Haben. Eine noch nicht hinterlegte ersetzt die bevorzugte Bankverbindung, eine hinterlegte aktive wird die bevorzugte; fehlt: unverändert. Neben bankverbindungen muss sie deren bevorzugte nennen",
     ),
   /** Alle Bankverbindungen (#915); fehlt = unverändert */
   bankverbindungen: z

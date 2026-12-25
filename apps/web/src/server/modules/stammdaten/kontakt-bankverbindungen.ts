@@ -60,18 +60,28 @@ type Bankfelder = { iban: string; bankverbindungen: KontaktBankverbindung[] };
 type Eingabe = { iban?: string | undefined; bankverbindungen?: z.input<typeof kontaktBankverbindungenSchema> | undefined };
 
 /**
- * Liste und `iban` nach dem Speichern eines Kontakts. Die Liste gilt vor `iban`; ohne beides bleibt alles, wie es ist.
- * `iban` allein (API, Import) meint die bevorzugte (bankverbindungenAusIban).
+ * Liste und `iban` nach dem Speichern eines Kontakts. Ohne beides bleibt alles, wie es ist. `iban` allein (API, Import)
+ * meint die bevorzugte (bankverbindungenAusIban); neben einer Liste muss sie deren bevorzugte nennen.
  */
 export function bankfelder(eingabe: Eingabe, bisher: KontaktMitBank = {}): Bankfelder {
-  const alt = [...kontaktBankverbindungen(bisher)];
   const liste = eingabe.bankverbindungen && kontaktBankverbindungenSchema.parse(eingabe.bankverbindungen);
   // Eine leere Liste neben einer IBAN stammt aus einem Stand vor #915, etwa einer Exportdatei
-  const neu = liste && (liste.length > 0 || !eingabe.iban) ? liste : eingabe.iban === undefined ? alt : bankverbindungenAusIban(eingabe.iban, alt);
-  if (neu === null) {
-    throw new ContactError("Der Kontakt hat weitere Bankverbindungen. Lege fest, welche statt der geleerten bevorzugt ist.", { felder: ["iban"] });
+  const neu = liste && (liste.length > 0 || !eingabe.iban) ? liste : listeAusIban(eingabe.iban, [...kontaktBankverbindungen(bisher)]);
+  const iban = bevorzugteIban(neu);
+  if (eingabe.iban && compactIban(eingabe.iban) !== compactIban(iban)) {
+    throw new ContactError("iban und bankverbindungen nennen verschiedene bevorzugte IBANs. Nenne nur eins von beiden.", { felder: ["iban"] });
   }
-  return { iban: bevorzugteIban(neu), bankverbindungen: neu };
+  return { iban, bankverbindungen: neu };
+}
+
+function listeAusIban(iban: string | undefined, bisher: KontaktBankverbindung[]): KontaktBankverbindung[] {
+  if (iban === undefined) return bisher;
+  const neu = bankverbindungenAusIban(iban, bisher);
+  if (neu) return neu;
+  const grund = iban
+    ? `Die IBAN ${gruppierteIban(iban)} ist im Kontakt deaktiviert. Aktiviere sie dort unter Bankverbindungen, wenn sie wieder gelten soll.`
+    : "Der Kontakt hat weitere Bankverbindungen. Lege fest, welche statt der geleerten bevorzugt ist.";
+  throw new ContactError(grund, { felder: ["iban"] });
 }
 
 /** Prüft, was an der Liste neu ist: Prüfziffer und Zahl; ein alter Stand hält das Speichern anderer Felder nicht auf */
@@ -91,8 +101,9 @@ export function assertBankfelder({ bankverbindungen }: Bankfelder, bisher: Konta
 export async function geaenderteBankfelder(tx: Tx, id: string, eingabe: Eingabe, bisher: KontaktMitBank): Promise<Bankfelder> {
   const felder = bankfelder(eingabe, bisher);
   assertBankfelder(felder, bisher);
-  const geblieben = new Set(felder.bankverbindungen.map((b) => b.iban));
-  const entfernt = kontaktBankverbindungen(bisher).filter((b) => !geblieben.has(b.iban));
+  // Verglichen ohne Leerzeichen: Ein alter Stand kann die IBAN noch so tragen, wie sie einmal eingegeben wurde
+  const geblieben = new Set(felder.bankverbindungen.map((b) => compactIban(b.iban)));
+  const entfernt = kontaktBankverbindungen(bisher).filter((b) => !geblieben.has(compactIban(b.iban)));
   if (entfernt.length === 0) return felder;
   const gesperrt = new Set(await gesperrteBankverbindungen(id, tx));
   const bleiben = entfernt.filter((b) => gesperrt.has(compactIban(b.iban)));

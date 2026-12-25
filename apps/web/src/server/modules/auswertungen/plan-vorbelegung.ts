@@ -1,4 +1,5 @@
 import {
+  bekannteIbans,
   gewinnermittlungImZeitraum,
   jahreVon,
   jeSchluessel,
@@ -214,8 +215,12 @@ type Verweis = Pick<IstQuelle, "rechnungId" | "belegId" | "zuordnungId">;
 async function direktbuchungen(treffer: readonly { quelle: Verweis }[], q: Db | Tx) {
   const { allocations: z, bankTransactions: t, contacts: c } = schema;
   const ids = [...new Set(treffer.flatMap(({ quelle: v }) => (v.zuordnungId && !v.rechnungId && !v.belegId ? [v.zuordnungId] : [])))];
-  const kontakte = await q.select({ id: c.id, name: c.name, ustId: c.ustId, iban: c.iban }).from(c).where(sql`${c.iban} <> ''`);
-  const jeIban = jeSchluessel(kontakte, (k) => compactIban(k.iban!));
+  const spalten = { id: c.id, name: c.name, ustId: c.ustId, iban: c.iban, bankverbindungen: c.bankverbindungen };
+  const kontakte = await q.select(spalten).from(c).where(sql`${c.iban} <> ''`);
+  const jeIban = jeSchluessel(
+    kontakte.flatMap((k) => bekannteIbans(k).map((bekannt) => ({ ...k, bekannt }))),
+    (k) => k.bekannt,
+  );
   const direkt = new Map<string, { id: string; kontakt: QuellenAngabe["kontakt"] }>();
   for (const block of bloecke(ids))
     for (const r of await q

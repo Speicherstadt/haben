@@ -69,7 +69,7 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 
 | Angabe | Woher |
 | --- | --- |
-| Empfänger | Lieferant am Beleg |
+| Empfänger | Kontoinhaber der [Bankverbindung](kontakte.md#bankverbindungen), sonst der Lieferant am Beleg |
 | IBAN | Die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten (als **Lieferant** aus den Kontakten gewählt) oder eine andere seiner Bankverbindungen, wenn die E-Rechnung sie nennt oder du sie am Beleg [gewählt hast](#andere-bankverbindung-für-einen-beleg); sonst die am Beleg bestätigte aus der E-Rechnung (BT-84); weichen beide ab, die [am Beleg entschiedene](#abweichende-iban-in-der-e-rechnung) |
 | Betrag | Offener Betrag, mit Skonto abzüglich Skonto |
 | Verwendungszweck | Rechnungsnummer des Lieferanten, ohne Nummer „Rechnung vom …“; mit Skonto zusätzlich „abzgl. 2,00 Prozent Skonto 4,31 EUR“ |
@@ -114,13 +114,14 @@ Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit all
 - **Im Kontakt speichern** geht auch vor dem Buchen: Die IBAN kommt als weitere oder als bevorzugte Bankverbindung in den Kontakt, dazu, wenn du magst, Bezeichnung, Kontoinhaber und BIC. Danach ist sie bekannt, und der Beleg ist nicht mehr gesperrt.
 - **Ohne Entscheidung** ist der Beleg unter **Überweisungen** nicht auswählbar; die Zeile führt mit **Zum Beleg** dorthin. Nach der Entscheidung geht die Überweisung an die gewählte IBAN, und die Zeile nennt die Entscheidung.
 - **Neu entscheiden:** Die Entscheidung gilt nur für genau dieses Paar aus bevorzugter und Rechnungs-IBAN. Ändert sich die bevorzugte im Kontakt (oder steht ein anderer Kontakt am Beleg), ist neu zu entscheiden.
+- **Deaktiviert:** An eine IBAN, die im Kontakt deaktiviert ist, überweist Haben nicht, auch wenn du sie früher für diesen Beleg bestätigt hast. Soll sie wieder gelten, nimm **Im Kontakt speichern**.
 - **Neu:** Hat der Kontakt keine IBAN oder hängt keiner am Beleg, steht oben auf der Belegseite **IBAN aus der E-Rechnung, noch nicht bestätigt**. Sie gilt erst, wenn du sie nach dem Buchen mit **Nur für diesen Beleg übernehmen** bestätigst oder mit **Im Kontakt speichern** in den Kontakt nimmst; bis dahin ist der Beleg gesperrt wie bei einer Abweichung.
 
 Jede Entscheidung steht im Änderungsprotokoll. Entscheiden und speichern kann nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht den Hinweis.
 
 ### Andere Bankverbindung für einen Beleg
 
-Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überweisen**](#überweisen-per-girocode) mit **Andere Bankverbindung**, wohin dieser eine geht. Die Wahl gilt für GiroCode und SEPA-Datei und steht im Änderungsprotokoll; bevorzugt bleibt am Kontakt dieselbe. Entfernst oder deaktivierst du die gewählte dort, gilt wieder die bevorzugte.
+Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überweisen**](#überweisen-per-girocode) mit **Andere Bankverbindung**, wohin dieser eine geht. Die Wahl gilt für GiroCode und SEPA-Datei und steht im Änderungsprotokoll; bevorzugt bleibt am Kontakt dieselbe. Entfernst oder deaktivierst du die gewählte dort, gilt die Wahl nicht mehr: Die Überweisung geht wieder an die IBAN der E-Rechnung, wenn der Kontakt sie kennt, sonst an die bevorzugte. Nennt die E-Rechnung eine unbekannte, ist neu zu entscheiden.
 
 ## Abweichende IBAN auf PDF oder Foto
 

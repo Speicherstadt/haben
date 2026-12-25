@@ -18,6 +18,8 @@ export interface IbanQuellen {
   kontaktIban: string | null;
   /** Weitere aktive IBANs des Kontakts (#915) */
   weitereIbans?: readonly string[];
+  /** Im Kontakt deaktivierte IBANs (#915): An sie geht nichts, auch nicht nur für einen Beleg */
+  deaktivierteIbans?: readonly string[];
   /** IBAN aus der E-Rechnung (BT-84), leer = keine */
   rechnungsIban: string | null;
 }
@@ -45,22 +47,27 @@ const kompakt = (iban: string | null) => (iban && iban.trim() !== "" ? compactIb
 /** Bekannte IBANs des Kontakts, die bevorzugte zuerst */
 const bekannte = ({ kontaktIban, weitereIbans = [] }: IbanQuellen) => [kontaktIban, ...weitereIbans].map(kompakt).filter((iban) => iban !== null);
 
+/** Hat der Kontakt die IBAN der E-Rechnung deaktiviert? Dann gibt sie nur „Im Kontakt speichern“ wieder frei */
+export const rechnungsIbanDeaktiviert = ({ rechnungsIban, deaktivierteIbans = [] }: IbanQuellen) =>
+  deaktivierteIbans.some((iban) => kompakt(iban) === kompakt(rechnungsIban));
+
 /**
- * Die jüngste Entscheidung, die noch gilt: eine zur Abweichung nur für genau dieses Paar aus bevorzugter und
- * Rechnungs-IBAN, eine gewählte Bankverbindung, solange der Kontakt sie führt und die E-Rechnung dieselbe IBAN nennt.
+ * Die Entscheidung, die gilt: nur die jüngste zur IBAN der E-Rechnung, und nur, solange sie noch passt. Eine zur Abweichung
+ * passt nur für genau dieses Paar aus bevorzugter und Rechnungs-IBAN, eine gewählte Bankverbindung, solange der Kontakt sie
+ * führt. Passt die jüngste nicht mehr, lebt keine ersetzte ältere auf: Dann ist neu zu entscheiden.
  */
 function geltendeEntscheidung(quellen: IbanQuellen, entscheidungen: IbanEntscheidung[]): IbanEntscheidung | null {
-  const kontaktIban = kompakt(quellen.kontaktIban);
-  const bekannt = bekannte(quellen);
-  const passt = (e: IbanEntscheidung) => {
-    const gewaehlt = kompakt(e.kontaktIban);
-    return e.wahl === "bankverbindung" ? gewaehlt !== null && bekannt.includes(gewaehlt) : gewaehlt === kontaktIban;
-  };
-  const passend = entscheidungen.filter((e) => kompakt(e.rechnungsIban) === kompakt(quellen.rechnungsIban) && passt(e));
-  return passend.sort((a, b) => b.am.getTime() - a.am.getTime())[0] ?? null;
+  const zurRechnung = entscheidungen.filter((e) => kompakt(e.rechnungsIban) === kompakt(quellen.rechnungsIban));
+  const [juengste] = zurRechnung.sort((a, b) => b.am.getTime() - a.am.getTime());
+  if (!juengste) return null;
+  const { wahl } = juengste;
+  const gewaehlt = kompakt(juengste.kontaktIban);
+  if (wahl === "bankverbindung") return gewaehlt !== null && bekannte(quellen).includes(gewaehlt) ? juengste : null;
+  if (wahl === "e-rechnung" && rechnungsIbanDeaktiviert(quellen)) return null;
+  return gewaehlt === kompakt(quellen.kontaktIban) ? juengste : null;
 }
 
-/** Was der Beleg über die IBAN sagt; Entscheidungen in beliebiger Reihenfolge, die jüngste passende gilt */
+/** Was der Beleg über die IBAN sagt; Entscheidungen in beliebiger Reihenfolge, die jüngste gilt, wenn sie noch passt */
 export function ibanAbgleich(quellen: IbanQuellen, entscheidungen: IbanEntscheidung[]): IbanAbgleich {
   const kontaktIban = kompakt(quellen.kontaktIban);
   const rechnungsIban = kompakt(quellen.rechnungsIban);

@@ -70,15 +70,16 @@ export function mitBankverbindung(liste: readonly KontaktBankverbindung[], neu: 
 
 /**
  * Die Liste zu einem Aufruf, der nur `iban` nennt (API, Import, Umzug). Eine unbekannte ersetzt die bevorzugte samt BIC und
- * Kontoinhaber, wie das Feld bisher; eine schon hinterlegte wird die bevorzugte. Leer entfernt sie. Null, wenn dann offen
- * bliebe, welche der weiteren gilt: Das entscheidet ein Mensch, weil Haben dorthin überweist.
+ * Kontoinhaber, wie das Feld bisher; eine schon hinterlegte wird die bevorzugte. Leer entfernt sie. Null, wo ein Mensch
+ * entscheiden muss, wohin Haben überweist: wenn offen bliebe, welche der weiteren gilt, und bei einer deaktivierten.
  */
 export function bankverbindungenAusIban(iban: string, bisher: readonly KontaktBankverbindung[]): KontaktBankverbindung[] | null {
   const neu = compactIban(iban);
   if (neu === bevorzugteIban(bisher)) return [...bisher];
   const weitere = bisher.filter((b) => !b.bevorzugt);
   if (neu === "") return weitere.some((b) => b.aktiv) ? null : weitere;
-  if (bisher.some((b) => b.iban === neu)) return mitBankverbindung(bisher, nurIban(neu));
+  const vorhanden = bisher.find((b) => b.iban === neu);
+  if (vorhanden) return vorhanden.aktiv ? mitBankverbindung(bisher, nurIban(neu)) : null;
   return bisher.some((b) => b.bevorzugt) ? bisher.map((b) => (b.bevorzugt ? nurIban(neu) : b)) : [...bisher, nurIban(neu)];
 }
 

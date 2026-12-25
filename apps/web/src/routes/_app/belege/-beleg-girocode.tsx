@@ -29,6 +29,12 @@ export function BelegGirocode({
   const [mitSkonto, setMitSkonto] = useState(false);
   const variante = (mitSkonto && code.varianten[1]) || code.varianten[0];
   const bezeichnung = (code.bankverbindungen.length > 1 && code.bankverbindungen.find((b) => b.iban === code.iban)?.bezeichnung) || "";
+  // Erst ab zwei Bankverbindungen am Kontakt gibt es etwas zu wählen (#915), und ohne Code nur, wenn es am Konto liegt
+  const andere = code.iban && code.bankverbindungen.length > 1 && (variante || code.problemAmKonto) && (
+    <div className="actions">
+      <BankverbindungWaehlen documentId={documentId} iban={code.iban} rechnungsIban={rechnungsIban} bankverbindungen={code.bankverbindungen} />
+    </div>
+  );
   // Der Betrag in der Überschrift nur mit Code: ohne (etwa bei Fremdwährung) stünde dort ein Betrag, den niemand überweist
   return (
     <EinklappAbschnitt
@@ -62,29 +68,27 @@ export function BelegGirocode({
             <dt>Verwendungszweck</dt>
             <dd style={{ overflowWrap: "anywhere" }}>{variante.remittance}</dd>
           </dl>
-          {/* Erst ab zwei Bankverbindungen am Kontakt gibt es etwas zu wählen (#915) */}
-          {code.iban && code.bankverbindungen.length > 1 && (
-            <div className="actions">
-              <BankverbindungWaehlen documentId={documentId} iban={code.iban} rechnungsIban={rechnungsIban} bankverbindungen={code.bankverbindungen} />
-            </div>
-          )}
+          {andere}
           <p className="small muted" style={{ margin: 0 }}>
             Mit der Banking-App scannen und dort freigeben. Haben bucht dabei nichts: Bezahlt ist der Beleg, sobald der <Link to="/bank">Bankabgleich</Link> die
             Abbuchung zuordnet.
           </p>
         </div>
       ) : (
-        <p style={{ margin: 0 }}>
-          {code.problem}.
-          {code.problemImKontakt && contactId && (
-            <>
-              {" "}
-              <Link to="/kontakte/$id" params={{ id: contactId }}>
-                Zum Kontakt
-              </Link>
-            </>
-          )}
-        </p>
+        <div className="stack">
+          <p style={{ margin: 0 }}>
+            {code.problem}.
+            {code.problemImKontakt && contactId && (
+              <>
+                {" "}
+                <Link to="/kontakte/$id" params={{ id: contactId }}>
+                  Zum Kontakt
+                </Link>
+              </>
+            )}
+          </p>
+          {andere}
+        </div>
       )}
     </EinklappAbschnitt>
   );

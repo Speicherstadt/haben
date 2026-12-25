@@ -213,9 +213,9 @@ export const allocateTransaction = createServerFn({ method: "POST" })
 /** „Im Kontakt speichern“ an einem zugeordneten Zahlungseingang (#915) */
 export const saveZahlerIbanFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ transactionId: z.uuid(), bankverbindung: neueBankverbindungSchema }))
+  .validator(z.object({ transactionId: z.uuid(), contactId: z.uuid(), bankverbindung: neueBankverbindungSchema }))
   .handler(async ({ data, context }) => {
-    await saveZahlerIban(context.user.id, data.transactionId, data.bankverbindung);
+    await saveZahlerIban(context.user.id, data.transactionId, data.contactId, data.bankverbindung);
     return { ok: true };
   });
 

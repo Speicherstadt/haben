@@ -50,9 +50,9 @@ export const decideDocumentIbanFn = createServerFn({ method: "POST" })
 /** „Im Kontakt speichern“ am Beleg: die IBAN der E-Rechnung als Bankverbindung des Lieferanten (#915) */
 export const saveDocumentIbanFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ documentId: z.uuid(), bankverbindung: neueBankverbindungSchema }))
+  .validator(z.object({ documentId: z.uuid(), contactId: z.uuid(), bankverbindung: neueBankverbindungSchema }))
   .handler(async ({ data, context }) => {
-    await saveDocumentIban(context.user.id, data.documentId, data.bankverbindung);
+    await saveDocumentIban(context.user.id, data.documentId, data.contactId, data.bankverbindung);
     return { ok: true };
   });
 

@@ -159,13 +159,35 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen am Kontakt (Postgres, #915)"
       expect((await laden(id)).iban).toBe(HAUSBANK);
     });
 
-    it("eine Liste hat Vorrang vor dem Feld iban", async () => {
+    it("iban und Liste zusammen müssen dieselbe bevorzugte nennen; sonst ginge eine davon still verloren", async () => {
       const { id } = await anlegen();
       const liste = [eintrag(HAUSBANK), eintrag(ZWEITE, { bevorzugt: true })];
-      expect(await stammdaten.updateContact(actor, id, { ...eingabe(HAUSBANK), bankverbindungen: liste })).toMatchObject({
-        iban: ZWEITE,
-        bankverbindungen: liste,
+      const beides = (iban: string) => stammdaten.updateContact(actor, id, { ...eingabe(iban), bankverbindungen: liste });
+      await expect(beides(HAUSBANK)).rejects.toThrow(/verschiedene bevorzugte IBANs/);
+      expect((await laden(id)).iban).toBe(HAUSBANK);
+      expect(await beides(ZWEITE)).toMatchObject({ iban: ZWEITE, bankverbindungen: liste });
+      // Leer sagt nichts, etwa die Vorgabe der API
+      expect(await beides("")).toMatchObject({ iban: ZWEITE, bankverbindungen: liste });
+    });
+
+    it("eine deaktivierte kommt über das Feld iban nicht zurück", async () => {
+      const { id } = await anlegen();
+      await setzen(id, [eintrag(HAUSBANK, { bevorzugt: true }), eintrag(ZWEITE, { aktiv: false })]);
+      await expect(stammdaten.updateContact(actor, id, eingabe(ZWEITE))).rejects.toThrow(/deaktiviert/);
+      expect((await laden(id)).iban).toBe(HAUSBANK);
+    });
+
+    it("eine früher mit Leerzeichen gespeicherte IBAN gilt beim Ändern als dieselbe, auch nach einer Überweisung", async () => {
+      const { id } = await anlegen();
+      const roh = "DE89 3704 0044 0532 0130 00";
+      await sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', ${actor}, true)`;
+        await tx`update contacts set iban = ${roh}, bankverbindungen = ${JSON.stringify([eintrag(roh, { bevorzugt: true })])}::text::jsonb where id = ${id}`;
       });
+      await ueberweisung(id, HAUSBANK);
+      const benannt = [eintrag(HAUSBANK, { bevorzugt: true, bezeichnung: "Hausbank" })];
+      await setzen(id, benannt);
+      expect(await laden(id)).toMatchObject({ iban: HAUSBANK, bankverbindungen: benannt });
     });
   });
 

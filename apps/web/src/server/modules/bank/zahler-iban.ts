@@ -59,12 +59,16 @@ export async function zahlerIban(transactionId: string, q: Db | Tx = db): Promis
   return { iban, kontoinhaber: umsatz.name, contactId: kontakt.id, contactName: kontakt.name, bankverbindungen: kontaktBankverbindungen(kontakt) };
 }
 
-/** „Im Kontakt speichern“ an der Zahlung: ihre IBAN als weitere oder bevorzugte Bankverbindung des Kunden */
-export async function saveZahlerIban(actor: string, transactionId: string, input: NeueBankverbindungInput): Promise<void> {
+/**
+ * „Im Kontakt speichern“ an der Zahlung: ihre IBAN als weitere oder bevorzugte Bankverbindung des Kunden. `kontakt` ist der,
+ * den die Person im Dialog gesehen hat.
+ */
+export async function saveZahlerIban(actor: string, transactionId: string, kontakt: string, input: NeueBankverbindungInput): Promise<void> {
   const neu = neueBankverbindungSchema.parse(input);
   await withActor(actor, async (tx) => {
     const angebot = await zahlerIban(transactionId, tx);
-    if (angebot?.iban !== neu.iban) throw new BankError("Die Zahlung oder der Kontakt haben sich geändert. Lade die Seite neu.");
+    if (angebot?.iban !== neu.iban || angebot.contactId !== kontakt)
+      throw new BankError("Die Zahlung oder der Kontakt haben sich geändert. Lade die Seite neu.");
     await addKontaktBankverbindung(tx, angebot.contactId, neu);
   });
 }

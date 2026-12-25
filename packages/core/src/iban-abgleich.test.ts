@@ -109,6 +109,26 @@ describe("mehrere Bankverbindungen am Kontakt (#915)", () => {
     expect(geltendeIban(quellen(FREMD), [wahl(ZWEITE, null)])).toEqual({ iban: null, herkunft: null, offen: true });
   });
 
+  it("nur die jüngste Entscheidung zählt: Passt sie nicht mehr, lebt keine ältere wieder auf", () => {
+    const erst = { ...wahl(KONTAKT, FREMD, "2026-09-01"), wahl: "e-rechnung" as const };
+    // Danach ausdrücklich die weitere gewählt, die der Kontakt inzwischen nicht mehr führt
+    expect(geltendeIban({ kontaktIban: KONTAKT, rechnungsIban: FREMD }, [erst, wahl(ZWEITE, FREMD)])).toEqual({ iban: null, herkunft: null, offen: true });
+    // Danach bei einer anderen bevorzugten entschieden, dann die alte wieder bevorzugt
+    const dann = { ...wahl(ZWEITE, FREMD), wahl: "kontakt" as const };
+    expect(ibanAbgleich({ kontaktIban: KONTAKT, rechnungsIban: FREMD }, [dann, erst])).toMatchObject({ art: "abweichend", entscheidung: null });
+  });
+
+  it("an eine im Kontakt deaktivierte IBAN geht nichts, auch nicht mit einer Bestätigung nur für den Beleg", () => {
+    const deaktiviert = { rechnungsIban: FREMD, deaktivierteIbans: ["DE75 5121 0800 1245 1261 99"] };
+    for (const kontaktIban of [null, KONTAKT]) {
+      const bestaetigt = [{ kontaktIban, rechnungsIban: FREMD, wahl: "e-rechnung" as const, am: new Date("2026-09-02"), von: "max" }];
+      expect(geltendeIban({ kontaktIban, ...deaktiviert }, bestaetigt)).toEqual({ iban: null, herkunft: null, offen: true });
+      expect(ibanAbgleich({ kontaktIban, ...deaktiviert }, bestaetigt)).toMatchObject({ entscheidung: null });
+    }
+    // Die des Kontakts zu behalten, bleibt eine gültige Entscheidung
+    expect(geltendeIban({ kontaktIban: KONTAKT, ...deaktiviert }, [{ ...wahl(KONTAKT, FREMD), wahl: "kontakt" as const }])).toMatchObject({ iban: KONTAKT });
+  });
+
   it("wechselt nur die bevorzugte, bleibt eine ausdrücklich gewählte; eine Entscheidung zur Abweichung ist neu zu treffen", () => {
     const danach = { kontaktIban: ZWEITE, weitereIbans: [KONTAKT], rechnungsIban: FREMD };
     expect(geltendeIban(danach, [wahl(KONTAKT, FREMD)])).toMatchObject({ iban: KONTAKT, entschieden: true });

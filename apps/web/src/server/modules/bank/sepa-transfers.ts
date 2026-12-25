@@ -52,6 +52,8 @@ export interface TransferCandidate {
   ibanDecisionNeeded: boolean;
   /** Das Problem behebt man im Kontakt des Lieferanten: IBAN fehlt oder ist dort ungültig (Link am Beleg, #1967) */
   problemImKontakt: boolean;
+  /** Das Problem liegt am Konto selbst: Mit einer anderen Bankverbindung des Lieferanten kann es gehen (#915) */
+  problemAmKonto: boolean;
   /** Aktive Bankverbindungen im Kontakt des Lieferanten, die bevorzugte zuerst (#915) */
   bankverbindungen: readonly KontaktBankverbindung[];
   /** Skonto aus der E-Rechnung, nur wenn es sich später als erhaltenes Skonto buchen lässt */
@@ -167,6 +169,7 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
         problem,
         // Nur wenn genau dieses Problem gemeldet ist; bei Fremdwährung hilft der Kontakt nicht
         problemImKontakt: account.problemImKontakt && problem === account.problem,
+        problemAmKonto: account.iban !== null && account.problem !== null && problem === account.problem,
         skontoTerms: skontoAllowed && payee?.paymentTerms ? parseSkontoTerms(payee.paymentTerms) : [],
         transfers: transfers.get(doc.id) ?? [],
       };

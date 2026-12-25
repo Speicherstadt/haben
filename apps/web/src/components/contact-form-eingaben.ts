@@ -1,5 +1,6 @@
 import {
   amountError,
+  compactIban,
   emailText,
   formatiereUstId,
   type KommunikationEintrag,
@@ -17,8 +18,18 @@ import { parseSkontoRows, type SkontoRow } from "./SkontoFields.tsx";
 
 // Auswertung des Kontaktformulars (ContactForm) beim Speichern
 
-/** Die Eingaben des Formulars, wie sie gespeichert werden, oder der erste Fehler, den schon der Browser erkennt */
-export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoRow[], kommunikation: KommunikationEintrag[]): ContactInput | Error {
+/**
+ * Die Eingaben des Formulars, wie sie gespeichert werden, oder der erste Fehler, den schon der Browser erkennt. `bisher` ist die
+ * IBAN beim Öffnen: Unverändert geht sie nicht mit, sonst drehte ein offen gebliebener Dialog einen Wechsel der bevorzugten
+ * Bankverbindung zurück (#915).
+ */
+export function kontaktEingaben(
+  form: FormData,
+  ownSkonto: boolean,
+  skontoRows: SkontoRow[],
+  kommunikation: KommunikationEintrag[],
+  bisher?: string | null,
+): ContactInput | Error {
   const text = (name: keyof ContactInput) => String(form.get(name) ?? "").trim();
   const format = text("defaultFormat");
   const isCustomer = form.get("isCustomer") === "on";
@@ -30,6 +41,8 @@ export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: 
   const kreditor = isSupplier && !vergeben.includes("kreditor") ? parsePersonenkonto("kreditor", text("kreditorNr")) : null;
   const rate = text("hourlyRateCents") === "" ? null : parseEuro(text("hourlyRateCents"));
   const fields = textFields(text);
+  const iban = compactIban(text("iban"));
+  const ibanGeaendert = bisher === undefined || iban !== compactIban(bisher ?? "");
   if (!isCustomer && !isSupplier) return new Error("Ein Kontakt ist Kunde oder Lieferant oder beides.");
   if (debitor && !debitor.ok) return feldFehler("debitorNr", debitor.error);
   if (kreditor && !kreditor.ok) return feldFehler("kreditorNr", kreditor.error);
@@ -54,7 +67,7 @@ export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: 
     ...(kreditor ? { kreditorNr: kreditor.value } : {}),
     hourlyRateCents: rate,
     // Auf der Kontaktseite stehen die IBANs in ihrer eigenen Karte (#915); dann lässt das Formular sie unberührt
-    ...(form.has("iban") ? { iban: text("iban").replace(/\s/g, "").toUpperCase() } : {}),
+    ...(form.has("iban") && ibanGeaendert ? { iban } : {}),
     // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
     ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
     // Ebenso das Markenprofil (#245), erst ab dem zweiten Profil

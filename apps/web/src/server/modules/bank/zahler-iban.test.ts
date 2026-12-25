@@ -105,7 +105,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
     expect(await kontakt(id)).toMatchObject({ iban: HAUSBANK, bankverbindungen: [{ iban: HAUSBANK }] });
     expect(await angebot(tx)).toMatchObject({ iban: ZWEITE, kontoinhaber: "Nordwerk Software GmbH", contactId: id, contactName: name });
 
-    await bank.saveZahlerIban(actor, tx, { iban: ZWEITE, bezeichnung: "Zweitkonto", kontoinhaber: "Nordwerk Software GmbH" });
+    await bank.saveZahlerIban(actor, tx, id, { iban: ZWEITE, bezeichnung: "Zweitkonto", kontoinhaber: "Nordwerk Software GmbH" });
     expect(await kontakt(id)).toMatchObject({
       iban: HAUSBANK,
       bankverbindungen: [
@@ -119,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
   it("als bevorzugte: Die IBAN steht danach in iban, die bisherige bleibt als weitere", async () => {
     const { id } = await kunde();
     const tx = await bezahlt((await rechnung(id)).id, ZWEITE);
-    await bank.saveZahlerIban(actor, tx, { iban: ZWEITE, bevorzugt: true });
+    await bank.saveZahlerIban(actor, tx, id, { iban: ZWEITE, bevorzugt: true });
     expect(await kontakt(id)).toMatchObject({
       iban: ZWEITE,
       bankverbindungen: [
@@ -149,7 +149,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
     const [zuordnung] = await sql<{ id: string }[]>`select id from allocations`;
     await bank.reverseAllocation(actor, zuordnung!.id, "2026-10-07");
     expect(await angebot(tx)).toBeNull();
-    await expect(bank.saveZahlerIban(actor, tx, { iban: ZWEITE })).rejects.toThrow("haben sich geändert");
+    await expect(bank.saveZahlerIban(actor, tx, id, { iban: ZWEITE })).rejects.toThrow("haben sich geändert");
   });
 
   it("kein Angebot bei einem Sammelkontakt, bei abgetretener Forderung und von einem eigenen Konto", async () => {
@@ -161,10 +161,18 @@ describe.skipIf(!testDatabaseUrl)("Zahlung von einer weiteren Bankverbindung des
     expect(await angebot(await bezahlt((await rechnung(id)).id, ZWEITKONTO))).toBeNull();
   });
 
+  it("gespeichert wird nur in den Kontakt, den die Person gesehen hat", async () => {
+    const { id } = await kunde();
+    const anderer = await kunde({ name: "Ganz Andere GmbH" });
+    const tx = await bezahlt((await rechnung(id)).id, ZWEITE);
+    await expect(bank.saveZahlerIban(actor, tx, anderer.id, { iban: ZWEITE })).rejects.toThrow("haben sich geändert");
+    for (const einer of [id, anderer.id]) expect(await kontakt(einer)).toMatchObject({ bankverbindungen: [{ iban: HAUSBANK }] });
+  });
+
   it("gespeichert wird nur die IBAN dieser Zahlung", async () => {
     const { id } = await kunde();
     const tx = await bezahlt((await rechnung(id)).id, ZWEITE);
-    await expect(bank.saveZahlerIban(actor, tx, { iban: FREMD, bevorzugt: true })).rejects.toThrow("haben sich geändert");
+    await expect(bank.saveZahlerIban(actor, tx, id, { iban: FREMD, bevorzugt: true })).rejects.toThrow("haben sich geändert");
     expect(await kontakt(id)).toMatchObject({ iban: HAUSBANK, bankverbindungen: [{ iban: HAUSBANK }] });
   });
 });

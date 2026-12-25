@@ -7,6 +7,8 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 export interface DocumentPayee {
   /** Aktive Bankverbindungen im Kontakt des Lieferanten, die bevorzugte zuerst (#915) */
   bankverbindungen: readonly KontaktBankverbindung[];
+  /** Im Kontakt deaktivierte IBANs: An sie geht nichts mehr */
+  deaktivierteIbans: readonly string[];
   /** IBAN aus der E-Rechnung (BT-84) */
   einvoiceIban: string | null;
   /** Zahlungsbedingungen der E-Rechnung (BT-20), darin ggf. Skonto */
@@ -51,6 +53,7 @@ export async function documentPayees(ids: string[], q: Db | Tx = db): Promise<Ma
         r.id,
         {
           bankverbindungen: aktiveBankverbindungen({ iban: r.contactIban, bankverbindungen: r.bankverbindungen }),
+          deaktivierteIbans: (r.bankverbindungen ?? []).filter((b) => !b.aktiv).map((b) => b.iban),
           einvoiceIban: blankToNull(r.einvoiceIban),
           paymentTerms: r.paymentTerms,
           references: own.map((i) => i.endToEndId),
@@ -67,6 +70,7 @@ export function ibanQuellen(payee: DocumentPayee | undefined): IbanQuellen {
   return {
     kontaktIban: bekannt.find((b) => b.bevorzugt)?.iban ?? null,
     weitereIbans: bekannt.filter((b) => !b.bevorzugt).map((b) => b.iban),
+    deaktivierteIbans: payee?.deaktivierteIbans ?? [],
     rechnungsIban: payee?.einvoiceIban ?? null,
   };
 }

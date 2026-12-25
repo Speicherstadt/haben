@@ -83,6 +83,10 @@ describe("Bankverbindungen am Kontakt (#915)", () => {
       expect(bekannteIbans({ iban: ZWEITE, bankverbindungen: danach })).toEqual([ZWEITE, HAUSBANK]);
     });
 
+    it("eine deaktivierte kommt darüber nicht zurück: Wieder aktiv macht sie nur ein Mensch in der Liste", () => {
+      expect(bankverbindungenAusIban(DRITTE, liste)).toBeNull();
+    });
+
     it("leer entfernt die einzige aktive; neben weiteren bleibt offen, welche dann gälte", () => {
       expect(bankverbindungenAusIban("", [eintrag(HAUSBANK, { bevorzugt: true })])).toEqual([]);
       expect(bankverbindungenAusIban("", [eintrag(HAUSBANK, { bevorzugt: true }), eintrag(DRITTE, { aktiv: false })])).toEqual([

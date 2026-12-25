@@ -50,7 +50,7 @@ export function IbanCheck(props: Props) {
           kontaktName={lieferant.name}
           bankverbindungen={lieferant.bankverbindungen}
           onSave={async (bankverbindung) => {
-            await save({ data: { documentId, bankverbindung } });
+            await save({ data: { documentId, contactId: lieferant.id, bankverbindung } });
             await router.invalidate({ sync: true });
             // Der Knopf, der den Dialog geöffnet hat, ist mit dem Hinweis weg
             setNotice({ tone: "ok", text: `Die IBAN steht jetzt im Kontakt „${lieferant.name}“ und ist damit bekannt.`, fokus: true });
@@ -74,6 +74,10 @@ function Bekannt({ iban, lieferant }: { iban: string; lieferant: LieferantBank |
   );
 }
 
+/** Steht die IBAN der E-Rechnung im Kontakt, aber deaktiviert? Dann gilt sie auch nicht nur für diesen Beleg */
+const istDeaktiviert = (lieferant: LieferantBank | null, rechnungsIban: string) =>
+  lieferant?.bankverbindungen.some((b) => !b.aktiv && compactIban(b.iban) === rechnungsIban) ?? false;
+
 type FallProps<A extends IbanAbgleich["art"]> = Props & {
   check: Extract<IbanAbgleich, { art: A }>;
   /** Öffnet „Im Kontakt speichern“; null: geht hier nicht */
@@ -84,7 +88,7 @@ function Abweichend({ documentId, check, lieferant, inhaber, booked, onSpeichern
   const { kontaktIban, rechnungsIban, entscheidung } = check;
   const { busy, notice, entscheiden } = useEntscheiden(documentId);
   const bekannt = lieferant?.bankverbindungen.filter((b) => b.aktiv) ?? [];
-  const deaktiviert = lieferant?.bankverbindungen.some((b) => !b.aktiv && compactIban(b.iban) === rechnungsIban);
+  const deaktiviert = istDeaktiviert(lieferant, rechnungsIban);
   return (
     <Hinweis entschieden={entscheidung !== null} icon="alert" titel="Bankverbindung prüfen">
       <p style={{ margin: 0 }}>
@@ -128,14 +132,16 @@ function Abweichend({ documentId, check, lieferant, inhaber, booked, onSpeichern
               >
                 IBAN des Kontakts behalten
               </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || entscheidung?.wahl === "e-rechnung"}
-                onClick={() => void entscheiden({ wahl: "e-rechnung", kontaktIban, rechnungsIban })}
-              >
-                IBAN der E-Rechnung nur für diesen Beleg
-              </button>
+              {!deaktiviert && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || entscheidung?.wahl === "e-rechnung"}
+                  onClick={() => void entscheiden({ wahl: "e-rechnung", kontaktIban, rechnungsIban })}
+                >
+                  IBAN der E-Rechnung nur für diesen Beleg
+                </button>
+              )}
             </>
           )}
           <SpeichernKnopf busy={busy} onClick={onSpeichern} />
@@ -151,8 +157,9 @@ function Abweichend({ documentId, check, lieferant, inhaber, booked, onSpeichern
   );
 }
 
-const ohneIban = (lieferant: LieferantBank | null) => {
+const ohneIban = (lieferant: LieferantBank | null, rechnungsIban: string) => {
   if (!lieferant) return "Am Beleg hängt kein Kontakt mit IBAN.";
+  if (istDeaktiviert(lieferant, rechnungsIban)) return "Im Kontakt des Lieferanten ist sie deaktiviert.";
   return lieferant.bankverbindungen.length > 0 ? "Im Kontakt des Lieferanten ist jede IBAN deaktiviert." : "Der Kontakt des Lieferanten hat keine IBAN.";
 };
 
@@ -160,6 +167,8 @@ const ohneIban = (lieferant: LieferantBank | null) => {
 function Neu({ documentId, check, lieferant, inhaber, booked, onSpeichern }: FallProps<"ungeprueft">) {
   const { rechnungsIban, entscheidung } = check;
   const { busy, notice, entscheiden } = useEntscheiden(documentId);
+  // Eine deaktivierte gibt nur „Im Kontakt speichern“ wieder frei
+  const nurBeleg = !entscheidung && !istDeaktiviert(lieferant, rechnungsIban);
   return (
     <Hinweis
       entschieden={entscheidung !== null}
@@ -171,7 +180,7 @@ function Neu({ documentId, check, lieferant, inhaber, booked, onSpeichern }: Fal
         <span className="mono" translate="no">
           {gruppierteIban(rechnungsIban)}
         </span>
-        . {ohneIban(lieferant)}
+        . {ohneIban(lieferant, rechnungsIban)}
       </p>
       {entscheidung ? (
         <p style={{ margin: 0 }} role="status">
@@ -181,12 +190,12 @@ function Neu({ documentId, check, lieferant, inhaber, booked, onSpeichern }: Fal
         <p style={{ margin: 0 }}>
           Prüfe die Bankverbindung über einen bekannten Weg beim Lieferanten, nicht über Telefonnummer oder E-Mail aus dieser Rechnung. Bis du sie übernimmst,
           lässt sich der Beleg unter Überweisungen nicht auswählen.
-          {!booked && " Nur für diesen Beleg übernehmen kannst du nach dem Buchen."}
+          {!booked && nurBeleg && " Nur für diesen Beleg übernehmen kannst du nach dem Buchen."}
         </p>
       )}
       {inhaber && (
         <div className="actions">
-          {booked && !entscheidung && (
+          {booked && nurBeleg && (
             <button type="button" className="btn" disabled={busy} onClick={() => void entscheiden({ wahl: "e-rechnung", kontaktIban: null, rechnungsIban })}>
               Nur für diesen Beleg übernehmen
             </button>

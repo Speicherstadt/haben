@@ -1,11 +1,20 @@
-import { compactIban, ibanAbgleich, isValidIban, type IbanAbgleich, type IbanWahl, type KontaktBankverbindung, kontaktBankverbindungen } from "@haben/core";
+import {
+  compactIban,
+  ibanAbgleich,
+  isValidIban,
+  type IbanAbgleich,
+  type IbanWahl,
+  type KontaktBankverbindung,
+  kontaktBankverbindungen,
+  rechnungsIbanDeaktiviert,
+} from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { addKontaktBankverbindung, neueBankverbindungSchema, type NeueBankverbindungInput } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
-import { documentPayees, ibanDecisions, ibanQuellen } from "./document-payees.ts";
+import { type DocumentPayee, documentPayees, ibanDecisions, ibanQuellen } from "./document-payees.ts";
 
 /**
  * Abweichende IBAN der E-Rechnung am Beleg (#410): der Abgleich mit dem Kontakt (ibanAbgleich in @haben/core) und die
@@ -24,6 +33,7 @@ export async function documentIbanCheck(documentId: string, q: Db | Tx = db): Pr
 
 /** Kontakt des Lieferanten am Beleg mit allen Bankverbindungen, auch deaktivierten: zum Vergleich mit der E-Rechnung (#915) */
 export interface LieferantBank {
+  id: string;
   name: string;
   bankverbindungen: readonly KontaktBankverbindung[];
 }
@@ -32,11 +42,11 @@ export interface LieferantBank {
 export async function lieferantBank(documentId: string): Promise<LieferantBank | null> {
   const c = schema.contacts;
   const [kontakt] = await db
-    .select({ name: c.name, iban: c.iban, bankverbindungen: c.bankverbindungen })
+    .select({ id: c.id, name: c.name, iban: c.iban, bankverbindungen: c.bankverbindungen })
     .from(schema.documents)
     .innerJoin(c, eq(c.id, schema.documents.supplierContactId))
     .where(eq(schema.documents.id, documentId));
-  return kontakt ? { name: kontakt.name, bankverbindungen: kontaktBankverbindungen(kontakt) } : null;
+  return kontakt ? { id: kontakt.id, name: kontakt.name, bankverbindungen: kontaktBankverbindungen(kontakt) } : null;
 }
 
 const ibanFeld = z.string().trim().min(1).max(40);
@@ -72,8 +82,7 @@ async function lockDocument(tx: Tx, documentId: string) {
 }
 
 /** Passt die Entscheidung noch zu dem, was Kontakt und E-Rechnung jetzt nennen? */
-async function nochAktuell(tx: Tx, documentId: string, wahl: IbanWahl, gesehen: { kontaktIban: string | null; rechnungsIban: string | null }) {
-  const payee = (await documentPayees([documentId], tx)).get(documentId);
+function nochAktuell(payee: DocumentPayee | undefined, wahl: IbanWahl, gesehen: { kontaktIban: string | null; rechnungsIban: string | null }) {
   const quellen = ibanQuellen(payee);
   if (wahl === "bankverbindung") {
     return quellen.rechnungsIban === gesehen.rechnungsIban && (payee?.bankverbindungen ?? []).some((b) => compactIban(b.iban) === gesehen.kontaktIban);
@@ -100,7 +109,11 @@ export async function decideDocumentIban(actor: string, documentId: string, inpu
     if (kontaktIban === null && wahl === "kontakt") {
       throw new BankError("Ohne IBAN im Kontakt lässt sich nur die IBAN aus der E-Rechnung bestätigen.");
     }
-    if (!(await nochAktuell(tx, documentId, wahl, { kontaktIban, rechnungsIban }))) throw new BankError(VERALTET);
+    const payee = (await documentPayees([documentId], tx)).get(documentId);
+    if (!nochAktuell(payee, wahl, { kontaktIban, rechnungsIban })) throw new BankError(VERALTET);
+    if (wahl === "e-rechnung" && rechnungsIbanDeaktiviert(ibanQuellen(payee))) {
+      throw new BankError("Diese IBAN ist im Kontakt deaktiviert. Soll sie wieder gelten, speichere sie im Kontakt.");
+    }
     await tx.insert(schema.documentIbanDecisions).values({ documentId, kontaktIban, rechnungsIban, wahl, decidedBy: actor });
   });
 }
@@ -108,13 +121,14 @@ export async function decideDocumentIban(actor: string, documentId: string, inpu
 /**
  * „Im Kontakt speichern“ am Beleg (#915): die unbekannte IBAN der E-Rechnung als weitere oder bevorzugte Bankverbindung des
  * Lieferanten. Danach ist sie bekannt, und der Beleg ist nicht mehr gesperrt. Geht auch vor dem Buchen, weil es nur den
- * Kontakt ändert.
+ * Kontakt ändert. `kontakt` ist der, den die Person im Dialog gesehen hat: In keinen anderen kommt die IBAN.
  */
-export async function saveDocumentIban(actor: string, documentId: string, input: NeueBankverbindungInput): Promise<void> {
+export async function saveDocumentIban(actor: string, documentId: string, kontakt: string, input: NeueBankverbindungInput): Promise<void> {
   const neu = neueBankverbindungSchema.parse(input);
   await withActor(actor, async (tx) => {
     const { contactId } = await lockDocument(tx, documentId);
     if (!contactId) throw new BankError("Am Beleg hängt kein Kontakt, in den die IBAN kommen könnte.");
+    if (contactId !== kontakt) throw new BankError("Der Lieferant am Beleg hat sich geändert. Bitte die Seite neu laden.");
     const check = await documentIbanCheck(documentId, tx);
     if (check.art === "keine" || check.art === "gleich" || check.rechnungsIban !== neu.iban) throw new BankError(VERALTET);
     // BT-84 muss keine IBAN sein (EN 16931) und kommt ungeprüft aus der E-Rechnung; in den Kontakt nur eine gültige

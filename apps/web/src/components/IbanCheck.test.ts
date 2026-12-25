@@ -21,6 +21,7 @@ const bank = (iban: string, extra: Partial<KontaktBankverbindung> = {}): Kontakt
   ...extra,
 });
 const lieferant = {
+  id: "kontakt",
   name: "Netzwerk Hosting GmbH",
   bankverbindungen: [bank(HAUSBANK, { bezeichnung: "Hausbank", bevorzugt: true }), bank(ZWEITE, { bezeichnung: "Zweitkonto" })],
 };
@@ -65,6 +66,19 @@ describe("IBAN der E-Rechnung am Beleg (#410, #915)", () => {
     expect(html(neu, { booked: false }).match(/<button/g)).toHaveLength(1);
     expect(html(abweichend, { inhaber: false })).not.toContain("<button");
     expect(html(neu, { inhaber: false })).not.toContain("<button");
+  });
+
+  it("im Kontakt deaktiviert: keine Freigabe nur für den Beleg, nur „Im Kontakt speichern“ macht sie wieder gültig", () => {
+    const aus = bank(FREMD, { aktiv: false });
+    for (const [check, bankverbindungen] of [
+      [abweichend, [lieferant.bankverbindungen[0]!, aus]],
+      [neu, [aus]],
+    ] as const) {
+      const seite = html(check, { lieferant: { ...lieferant, bankverbindungen: [...bankverbindungen] } });
+      expect(seite).toContain("deaktiviert");
+      expect(seite).toContain("Im Kontakt speichern");
+      expect(seite).not.toMatch(/nur für diesen Beleg(?: übernehmen)?<\/button>/i);
+    }
   });
 
   it("ohne Kontakt oder mit einer Kontonummer, die keine IBAN ist, gibt es nichts zu speichern", () => {

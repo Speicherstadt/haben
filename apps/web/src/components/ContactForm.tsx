@@ -79,6 +79,20 @@ function useGeaendert() {
   };
 }
 
+/**
+ * Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit
+ * Zurückleeren nicht als Änderung zählt
+ */
+function useKommunikation(initial: ContactInput, onGeaendert: (geaendert: boolean) => void) {
+  const [kommunikation, setKommunikation] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
+  const [ausgangsstand] = useState(() => kommunikationStand(kommunikation));
+  const aendern = (liste: KommunikationEintrag[]) => {
+    setKommunikation(liste);
+    onGeaendert(kommunikationStand(liste) !== ausgangsstand);
+  };
+  return [kommunikation, aendern] as const;
+}
+
 interface ContactFormProps {
   contact: Contact | null;
   nextNumber?: string | null;
@@ -147,13 +161,7 @@ export function ContactForm({
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
   const personenkonten = usePersonenkonten(initial, weitereOffen);
-  // Kontaktwege (#912): beim Bearbeiten die gespeicherte Liste, beim Anlegen aus den Vorgaben; Vergleich ohne leere Zeilen, damit Zurückleeren nicht als Änderung zählt
-  const [kommunikation, setKommunikationState] = useState<KommunikationEintrag[]>(() => kontaktwege(initial));
-  const [ausgangsKommunikation] = useState(() => kommunikationStand(kommunikation));
-  const setKommunikation = (liste: KommunikationEintrag[]) => {
-    setKommunikationState(liste);
-    setKommunikationGeaendert(kommunikationStand(liste) !== ausgangsKommunikation);
-  };
+  const [kommunikation, setKommunikation] = useKommunikation(initial, setKommunikationGeaendert);
   const address = useContactAddress(initial, contact, () => setAndereGeaendert(true));
   const onOrt = (ort: string) => setOrtGeaendert(ort !== initial.ort);
   const [iban, setIban] = useState(ibanAnzeige(initial.iban ?? ""));
@@ -355,7 +363,7 @@ function useKontaktSpeichern({
     setVersucht(true);
     if (!check()) return;
     const daten = new FormData(event.currentTarget);
-    const eingaben = kontaktEingaben(daten, ownSkonto, skontoRows, kommunikation);
+    const eingaben = kontaktEingaben(daten, ownSkonto, skontoRows, kommunikation, contact?.iban);
     personenkonten.zuruecksetzen();
     if (eingaben instanceof Error) {
       setNotice(personenkonten.zeigen(eingaben) ? null : { tone: "danger", text: eingaben.message });

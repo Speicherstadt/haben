@@ -26,6 +26,7 @@ const code = (varianten: Code["varianten"], extra: Partial<Code> = {}): Code => 
   iban: "DE02120300000000202051",
   problem: null,
   problemImKontakt: false,
+  problemAmKonto: false,
   varianten,
   bankverbindungen: [],
   ...extra,
@@ -78,5 +79,22 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     );
     expect(mehrere).toContain("Hausbank");
     expect(mehrere).toContain("Andere Bankverbindung");
+  });
+
+  it("geht an die geltende IBAN keine SEPA-Überweisung, steht neben dem Grund die Auswahl einer anderen (#915)", () => {
+    const tuerkei = { iban: "TR330006100519786457841326", bic: "", kontoinhaber: "", bezeichnung: "", bevorzugt: true, aktiv: true };
+    const deutsch = { ...tuerkei, iban: "DE75512108001245126199", bezeichnung: "Zweitkonto", bevorzugt: false };
+    const grund = {
+      iban: tuerkei.iban,
+      problemAmKonto: true,
+      problem: `IBAN ${tuerkei.iban} liegt außerhalb des EWR: bitte direkt im Online-Banking überweisen`,
+    };
+    expect(render(code([], { ...grund, bankverbindungen: [tuerkei, deutsch] }))).toContain("Andere Bankverbindung");
+    expect(render(code([], { ...grund, bankverbindungen: [tuerkei] }))).not.toContain("Andere Bankverbindung");
+    // Fremdwährung: Eine andere Bankverbindung ändert daran nichts
+    const usd = { iban: deutsch.iban, problem: "Rechnung in USD: SEPA überweist nur Euro", bankverbindungen: [deutsch, tuerkei] };
+    expect(render(code([], usd))).not.toContain("Andere Bankverbindung");
+    // Noch nicht entschieden, welche gilt: Das entscheidet der Hinweis oben auf der Seite
+    expect(render(code([], { iban: null, problem: "am Beleg entscheiden", bankverbindungen: [tuerkei, deutsch] }))).not.toContain("Andere Bankverbindung");
   });
 });

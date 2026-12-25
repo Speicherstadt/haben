@@ -696,18 +696,24 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
       expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum vorjahr 120000", "raum dauerbeleg Büromiete 984600"]);
     }, 60_000);
 
-  it("direkt gebucht unter anderem Namen: Die IBAN des Kontakts zeigt den Lieferanten", async () => {
-    await reset();
-    const iban = "DE02120300000000202051";
-    const { id: kontakt } = await contacts.createContact(actor, {
-      ...{ kundennummer: "", name: "Hafen Immobilien", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE", email: "a@b.example" },
-      ...{ ustId: "", iban, leitwegId: "", defaultFormat: null },
-    });
-    await sql`update contacts set is_supplier = true where id = ${kontakt}`;
-    for (const monat of MONATE) await direkt(`2026-${monat}-03`, -97_640, "Hausverwaltung Nord", "miete", "DE02 1203 0000 0000 2020 51");
-    await vertrag({ nextDate: "2027-01-03", supplierContactId: kontakt });
-    expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum dauerbeleg Büromiete 984600"]);
-  }, 60_000);
+  it.each(["bevorzugt", "weitere (#915)"])(
+    "direkt gebucht unter anderem Namen: Die IBAN des Kontakts zeigt den Lieferanten, %s",
+    async (rang) => {
+      await reset();
+      const iban = "DE02120300000000202051";
+      const bevorzugt = rang === "bevorzugt";
+      const bankverbindungen = [{ iban, bevorzugt }, ...(bevorzugt ? [] : [{ iban: "DE75512108001245126199", bevorzugt: true }])];
+      const { id: kontakt } = await contacts.createContact(actor, {
+        ...{ kundennummer: "", name: "Hafen Immobilien", strasse: "Hafenstraße 5", plz: "20457", ort: "Hamburg", land: "DE", email: "a@b.example" },
+        ...{ ustId: "", bankverbindungen, leitwegId: "", defaultFormat: null },
+      });
+      await sql`update contacts set is_supplier = true where id = ${kontakt}`;
+      for (const monat of MONATE) await direkt(`2026-${monat}-03`, -97_640, "Hausverwaltung Nord", "miete", "DE02 1203 0000 0000 2020 51");
+      await vertrag({ nextDate: "2027-01-03", supplierContactId: kontakt });
+      expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum dauerbeleg Büromiete 984600"]);
+    },
+    60_000,
+  );
 
   it("aufgehobene Direktbuchung belegt keinen Termin, die neue zählt", async () => {
     await reset();

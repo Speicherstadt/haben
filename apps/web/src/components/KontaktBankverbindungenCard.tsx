@@ -102,7 +102,7 @@ export function KontaktBankverbindungenCard({ contact, bankverbindungen, ibansMi
           gesperrt={busy || offen !== null}
           // Die bevorzugte weicht erst, wenn eine andere bevorzugt ist: Haben soll nicht raten, wohin das Geld dann geht
           wegbar={!b.bevorzugt || weitereAktive === 0}
-          loeschbar={!ibansMitUeberweisung.includes(b.iban)}
+          loeschbar={!ibansMitUeberweisung.includes(compactIban(b.iban))}
           aendernRef={(el) => void aendern.current.set(b.iban, el)}
           onAendern={() => setOffen(b.iban)}
           onUmschalten={() => umschalten(b)}
