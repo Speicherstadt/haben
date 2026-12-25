@@ -192,7 +192,7 @@ export interface KorrigierteRechnung {
    * Soll genügt eine Verrechnung. Was davor gebucht ist, rechnet wie ohne, damit es bleibt, wie es war.
    */
   ab: number;
-  /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlung vor Leistung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
+  /** Zahlungen melden die Umsatzsteuer (Ist, Anzahlungsrechnung), sonst Rechnung, Korrektur und Ausbuchung (Soll) */
   zahlungenMelden: boolean;
 }
 
@@ -228,7 +228,9 @@ export async function korrigierteRechnungen(
   const { invoices: i } = schema;
   const taxes = invoiceTaxReader(q);
   const result = new Map<string, KorrigierteRechnung>();
-  for (const block of bloecke([...new Set([...korrigiert.keys(), ...verrechnungen.keys()])]))
+  const ids = [...new Set([...korrigiert.keys(), ...verrechnungen.keys()])];
+  await taxes.preload(ids);
+  for (const block of bloecke(ids))
     for (const r of await q.select({ id: i.id, issueDate: i.issueDate, correctsId: i.correctsId }).from(i).where(inArray(i.id, block))) {
       const zahlungenMelden = await taxes.paymentsReportVat(r);
       const verrechnet = zahlungenMelden ? [] : (verrechnungen.get(r.id) ?? []).map((v) => v.position);
