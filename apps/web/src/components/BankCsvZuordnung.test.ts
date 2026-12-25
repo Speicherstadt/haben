@@ -153,6 +153,14 @@ describe("Konto im Dialog wechseln (#521)", () => {
     });
   });
 
+  it("nimmt den Haken von Konto A auch dann nicht mit, wenn man dort schon etwas anderes geändert hat", () => {
+    const ohneRichtung = DATEI.map(({ line, cells }) => ({ line, cells: cells.map((cell, i) => (i === 4 ? "" : cell)) }));
+    const start = zuordnungBeginnen(ohneRichtung, { ...KONTO_A, header: ohneRichtung[0]!.cells });
+    const danach = zuordnungFuerKonto(spalteWaehlen(start, "purpose", 2), ohneRichtung, null);
+    expect(danach.mapping.columns).toMatchObject({ purpose: 2, direction: null });
+    expect(danach.mapping.invertSign ?? false).toBe(false);
+  });
+
   it("sagt nach dem Wechsel nicht mehr, dass der Haken von Konto A entfällt", () => {
     const mitRichtung = spalteWaehlen(beiA(), "direction", 4);
     expect(mitRichtung.umkehrenEntfallen).toBe(true);
