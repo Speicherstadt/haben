@@ -69,6 +69,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.erinnerung-zeile:not(.head) {
+  row-gap: 4px;
+  padding-block: 8px;
+}
 /* Der Grund steht unter der Zeile, neben dem Kästchen */
 .erinnerung-grund {
   grid-column: 2 / -1;
@@ -81,8 +85,6 @@
   .erinnerung-zeile {
     grid-template-columns: 28px minmax(0, 1fr) auto;
     grid-template-areas: "wahl rechnung offen" ". empfaenger empfaenger" ". faellig faellig";
-    row-gap: 4px;
-    padding-block: 8px;
   }
   .erinnerung-zeile > :nth-child(1) {
     grid-area: wahl;
