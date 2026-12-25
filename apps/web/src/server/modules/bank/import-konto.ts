@@ -120,7 +120,8 @@ async function karteZurIban(tx: Tx, filename: string, iban: string) {
 
 /**
  * Amazon-Abrechnung ohne Kontoangabe: Der Marktplatz steht in der Datei, also im einzigen aktiven Amazon-Konto dieses Marktplatzes
- * (#1947), wie beim Abruf über die SP-API. Ohne Marktplatz oder bei mehreren Konten bleibt die Wahl beim Menschen.
+ * (#1947), auch wenn es privat ist (#2864). Ohne Marktplatz oder bei mehreren Konten bleibt die Wahl beim Menschen: Die Datei
+ * sagt nicht, ob sie aus dem privaten oder dem betrieblichen kommt.
  */
 async function amazonKontoFuerMarktplatz(tx: Tx, filename: string, marketplace: string | undefined) {
   if (!marketplace) return undefined;
@@ -129,7 +130,6 @@ async function amazonKontoFuerMarktplatz(tx: Tx, filename: string, marketplace: 
     .from(schema.bankAccounts)
     .where(
       and(
-        eq(schema.bankAccounts.purpose, "zahlungsdienstleister"),
         eq(schema.bankAccounts.provider, "amazon"),
         isNull(schema.bankAccounts.excludedAt),
         sql`lower(${schema.bankAccounts.marketplace}) = lower(${marketplace})`,
