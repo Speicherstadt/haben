@@ -322,6 +322,20 @@ describe("„Soll/Haben-Kennzeichen“ heißt auch das Feld im DATEV-Buchungssta
     }
   });
 
+  it("nennt bei zwei Spalten mit diesem Namen die erste mit Werten", () => {
+    const zwei = (zeilen: string) => read(`Datum;Betrag;Soll/Haben-Kennzeichen;Soll-/Haben-Kennzeichen\n${zeilen}`);
+    expect(offen(zwei("01.10.2026;1,00;;S\n02.10.2026;2,00;;H\n"))).toBe("Soll-/Haben-Kennzeichen");
+    expect(offen(zwei("01.10.2026;1,00;S;S\n02.10.2026;2,00;H;H\n"))).toBe("Soll/Haben-Kennzeichen");
+    expect(offen(zwei("01.10.2026;1,00;;\n"))).toBeNull();
+  });
+
+  it("nennt sie nicht, solange neben dem Betrag Soll oder Haben zugeordnet ist: Das meldet der Dialog schon als Fehler", () => {
+    const file = read("Datum;Betrag;Soll;Haben;Soll/Haben-Kennzeichen\n01.10.2026;1,00;1,00;;S\n02.10.2026;2,00;;2,00;H\n");
+    expect(offen(file, zuordnung(file, { amount: 1 }))).toBe("Soll/Haben-Kennzeichen");
+    expect(offen(file, zuordnung(file, { amount: 1, debit: 2 }))).toBeNull();
+    expect(offen(file, zuordnung(file, { amount: 1, credit: 3 }))).toBeNull();
+  });
+
   it("nennt sie nur für diesen Namen, nicht für „S/H“ oder „Soll/Haben“", () => {
     for (const name of ["S/H", "Soll/Haben", "Richtung"]) {
       const file = auszug(name);

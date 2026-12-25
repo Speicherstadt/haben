@@ -2,7 +2,7 @@ import { BANK_CSV_FIELDS, type BankCsvMapping } from "@haben/import/bank-zuordnu
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
+import { DublettenHinweis, VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
 import {
   hinweiseZurZuordnung,
   kontoNachladen,
@@ -96,7 +96,7 @@ describe("Konto im Dialog wechseln (#521)", () => {
   ])("Konto %s: Satz, Haken, Spalten und Zahlenformat von Konto A sind weg", (_fall, stored) => {
     expect(beiA()).toMatchObject({ saved: true, mapping: KONTO_A });
     const danach = zuordnungFuerKonto(beiA(), DATEI, stored);
-    expect(danach).toEqual(zuordnungBeginnen(DATEI, stored));
+    expect(danach).toEqual({ ...zuordnungBeginnen(DATEI, stored), zurueckgesetzt: true });
     expect(danach.saved).toBe(false);
     expect(danach.mapping).toMatchObject({ amountFormat: "de", columns: { purpose: 2, direction: 4 } });
     expect(danach.mapping.invertSign ?? false).toBe(false);
@@ -169,6 +169,25 @@ describe("Konto im Dialog wechseln (#521)", () => {
     const zurueck = spalteWaehlen(spalteWaehlen(beiA(), "counterpartyName", 5), "counterpartyName", null);
     const danach = zuordnungFuerKonto(spalteWaehlen(zurueck, "purpose", null), DATEI, null);
     expect(danach.mapping.columns).toMatchObject({ counterpartyName: 1, purpose: null });
+  });
+
+  describe("sagt, dass die vorige Zuordnung weg ist", () => {
+    it("nach dem Wechsel auf ein Konto ohne passende Zuordnung, auch mit eigenen Änderungen", () => {
+      expect(zuordnungFuerKonto(beiA(), DATEI, null).zurueckgesetzt).toBe(true);
+      const geaendert = zuordnungFuerKonto(spalteWaehlen(beiA(), "purpose", null), DATEI, null);
+      expect(geaendert.zurueckgesetzt).toBe(true);
+      // Es gilt auch für das nächste Konto ohne Zuordnung und nach einer weiteren Änderung
+      expect(zuordnungFuerKonto(spalteWaehlen(geaendert, "purpose", 5), DATEI, ANDERE_KOPFZEILE).zurueckgesetzt).toBe(true);
+    });
+
+    it("nicht, wenn sich nichts geändert hat: Zuordnung des neuen Kontos, nur Vorschlag und eigene Wahl, oder der Vorschlag ist gleich", () => {
+      expect(zuordnungFuerKonto(zuordnungFuerKonto(beiA(), DATEI, null), DATEI, KONTO_A).zurueckgesetzt ?? false).toBe(false);
+      expect(zuordnungFuerKonto(spalteWaehlen(ohneKonto(), "purpose", 5), DATEI, null).zurueckgesetzt ?? false).toBe(false);
+      const wieVorschlag = zuordnungBeginnen(DATEI, ohneKonto().mapping);
+      expect(wieVorschlag.saved).toBe(true);
+      const danach = zuordnungFuerKonto(wieVorschlag, DATEI, null);
+      expect({ saved: danach.saved, zurueckgesetzt: danach.zurueckgesetzt ?? false }).toEqual({ saved: false, zurueckgesetzt: false });
+    });
   });
 
   it("zurück auf Konto A: wieder dessen Zuordnung", () => {
@@ -276,7 +295,7 @@ describe("Konto im Dialog wechseln (#521)", () => {
 
     it("gilt ohne eigene Änderung die vorgeschlagene Zeile", () => {
       expect(zuordnungBeginnen(zeilen, null).headerRow).toBe(0);
-      expect(zuordnungFuerKonto(zuordnungBeginnen(zeilen, stored), zeilen, null)).toEqual(zuordnungBeginnen(zeilen, null));
+      expect(zuordnungFuerKonto(zuordnungBeginnen(zeilen, stored), zeilen, null)).toEqual({ ...zuordnungBeginnen(zeilen, null), zurueckgesetzt: true });
     });
 
     it("gilt bei einem Konto mit eigener Zuordnung dessen Zeile", () => {
@@ -306,7 +325,7 @@ describe("Konto im Dialog wechseln (#521)", () => {
 
   it("lässt die frühere Zuordnung des Kontos nicht stehen, wenn erst nach dem Öffnen eine für eine andere Kopfzeile eintrifft", () => {
     // Das Konto merkt sich nur eine Zuordnung; inzwischen gilt sie für eine andere Kopfzeile
-    expect(zuordnungNachladen(beiA(), DATEI, ANDERE_KOPFZEILE, false)).toEqual(ohneKonto());
+    expect(zuordnungNachladen(beiA(), DATEI, ANDERE_KOPFZEILE, false)).toEqual({ ...ohneKonto(), zurueckgesetzt: true });
     const bearbeitet = spalteWaehlen(beiA(), "purpose", null);
     expect(zuordnungNachladen(bearbeitet, DATEI, ANDERE_KOPFZEILE, true)).toBe(bearbeitet);
   });
@@ -420,7 +439,8 @@ describe("Hinweise unter „Vorzeichen umkehren“ (#521)", () => {
   it("sagt mit Richtung, dass der Haken entfällt, und zeigt ihn nicht mehr", () => {
     const mitRichtung = html({ entfallen: true, mapping: { ...STORED, columns: { ...STORED.columns, direction: 2 } } });
     expect(mitRichtung).not.toContain("checkbox");
-    expect(mitRichtung).toContain("„Vorzeichen umkehren“ entfällt");
+    // Auch nach dem Kontowechsel richtig: Dort bringt der Vorschlag die Spalte mit, nicht die Person
+    expect(mitRichtung).toContain("„Vorzeichen umkehren“ entfällt: Eine zugeordnete Spalte sagt schon, was ein Ausgang ist.");
   });
 });
 
@@ -437,6 +457,15 @@ describe("Spalte „Soll/Haben-Kennzeichen“ im Dialog (#521)", () => {
     expect(html(null)).not.toContain("DATEV");
   });
 
+  it("nennt zuerst, was zu prüfen ist, und erklärt S", () => {
+    expect(html("Soll/Haben-Kennzeichen")).toMatch(/>Prüfe die Vorschau: Ohne Richtung können Ausgänge als Eingänge ankommen\./);
+    expect(html("Soll/Haben-Kennzeichen")).toContain("„S“ (Soll) steht dort üblicherweise für einen Ausgang.");
+  });
+
+  it("hat eine id für das Feld „Richtung“, ohne den Link", () => {
+    expect(html("Soll/Haben-Kennzeichen")).toMatch(/<span id="csv-zuordnung-kennzeichen">Prüfe [^<]*Kontoauszug\.<\/span>/);
+  });
+
   it("rät beim Buchungsstapel zum Kontoauszug", () => {
     expect(html("Soll/Haben-Kennzeichen")).toContain("Importiere dann lieber den Kontoauszug.");
   });
@@ -445,6 +474,17 @@ describe("Spalte „Soll/Haben-Kennzeichen“ im Dialog (#521)", () => {
     const beide = html("Soll/Haben-Kennzeichen", true);
     expect(beide).toContain("wähle „Soll/Haben-Kennzeichen“ als Richtung");
     expect(beide).toContain("Richtung oder Vorzeichen sind anders als beim letzten Import in dieses Konto.");
+  });
+});
+
+describe("Hinweis zu Dubletten (#521)", () => {
+  const html = (vorzeichen: boolean) => renderToStaticMarkup(createElement(DublettenHinweis, { vorzeichen }));
+
+  it("sagt neben der Warnung zum Vorzeichen, dass er etwas anderes meint", () => {
+    expect(html(true)).toContain("Außer Richtung oder Vorzeichen ist noch etwas geändert");
+    expect(html(true)).toContain("auch wenn du das Vorzeichen zurückstellst");
+    expect(html(false)).toContain("Geändert gegenüber der gespeicherten Zuordnung");
+    for (const vorzeichen of [true, false]) expect(html(vorzeichen)).toContain("erkennt Haben dann nicht mehr als Dubletten");
   });
 });
 

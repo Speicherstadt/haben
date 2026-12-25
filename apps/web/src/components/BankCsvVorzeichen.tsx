@@ -69,3 +69,12 @@ export function VorzeichenFeld({
     </>
   );
 }
+
+/** Allgemeiner Hinweis zu Dubletten nach einer Änderung an der gespeicherten Zuordnung */
+export function DublettenHinweis(_props: { vorzeichen: boolean }) {
+  return (
+    <div className="banner banner-info">
+      Geändert gegenüber der gespeicherten Zuordnung: Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten.
+    </div>
+  );
+}

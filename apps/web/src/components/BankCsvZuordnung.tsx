@@ -17,7 +17,7 @@ import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { importBankCsv } from "../server/functions/bank-csv.ts";
-import { VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
+import { DublettenHinweis, VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -192,11 +192,7 @@ export function BankCsvZuordnung({
         {!csv && <p className="small muted">Datei wird gelesen …</p>}
         {result && <Vorschau result={result} ok={ok} />}
         {start?.saved && <p className="small muted">Zuordnung vom letzten Import in dieses Konto.</p>}
-        {geaendert?.dubletten && (
-          <div className="banner banner-info">
-            Geändert gegenüber der gespeicherten Zuordnung: Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten.
-          </div>
-        )}
+        {geaendert?.dubletten && <DublettenHinweis vorzeichen={geaendert.vorzeichen} />}
         {start && records && (
           <>
             <section className="form-section" aria-labelledby="csv-zuordnung-pflicht">

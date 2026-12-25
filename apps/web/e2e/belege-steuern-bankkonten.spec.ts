@@ -471,7 +471,7 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   expect(await axeVerstoesse(page)).toEqual([]);
   await dialog.getByLabel("Richtung", { exact: true }).selectOption("6");
   await expect(umkehren).toHaveCount(0);
-  await expect(dialog.getByText("„Vorzeichen umkehren“ entfällt: Die neue Spalte sagt schon, was ein Ausgang ist.")).toBeVisible();
+  await expect(dialog.getByText("„Vorzeichen umkehren“ entfällt: Eine zugeordnete Spalte sagt schon, was ein Ausgang ist.")).toBeVisible();
   await dialog.getByRole("button", { name: "3 Umsätze importieren" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("karte.csv: 3 neue Umsätze für Karte mit Richtung. Spaltenzuordnung für Karte mit Richtung gespeichert.")).toBeVisible();
@@ -517,11 +517,19 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   const vomLetztenImport = dialog.getByText("Zuordnung vom letzten Import in dieses Konto.");
   await expect(vomLetztenImport).toBeVisible();
   await expect(umkehren).toBeChecked();
+  const zurueckgesetzt = /^Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag\./;
+  await expect(konto).not.toHaveAccessibleDescription(zurueckgesetzt);
   await konto.selectOption({ label: "Konto ohne Format" });
+  await expect(konto).toHaveAccessibleDescription(zurueckgesetzt);
+  await expect(dialog.getByText(zurueckgesetzt)).toBeVisible();
   await expect(vomLetztenImport).toHaveCount(0);
   await expect(umkehren).not.toBeChecked();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.202664,90 €Bürobedarf");
+  // Ohne gewähltes Konto sagt der Hinweis nichts
+  await konto.selectOption("");
+  await expect(dialog.getByText(zurueckgesetzt)).toHaveCount(0);
   await konto.selectOption({ label: "Karte mit Richtung" });
+  await expect(dialog.getByText(zurueckgesetzt)).toHaveCount(0);
   await expect(vomLetztenImport).toBeVisible();
   await expect(umkehren).toBeChecked();
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
@@ -530,13 +538,16 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   // „Soll/Haben-Kennzeichen“ heißt auch ein Feld im DATEV-Buchungsstapel, mit anderer Bedeutung: Die Person ordnet es zu
   await zuordnen("kennzeichen.csv", Buffer.from("Datum;Betrag;Soll/Haben-Kennzeichen;Zweck\n20.01.2026;30,00;S;Porto\n21.01.2026;8,00;H;Gutschrift\n"));
   const richtung = dialog.getByLabel("Richtung", { exact: true });
-  const kennzeichen = dialog.getByText(/^Ohne Richtung erkennt Haben Ausgänge nur am Vorzeichen\./);
+  const kennzeichen = dialog.getByText(/^Prüfe die Vorschau: Ohne Richtung können Ausgänge als Eingänge ankommen\./);
   await expect(richtung).toHaveValue("");
   await expect(kennzeichen).toBeVisible();
+  // Die Warnung steht schon beim Öffnen da; angesagt wird sie am Feld „Richtung“
+  await expect(richtung).toHaveAccessibleDescription(/^Prüfe die Vorschau: .* wähle „Soll\/Haben-Kennzeichen“ als Richtung/);
   await expect(dialog.getByRole("status")).toContainText("2 Umsätze. 0 Ausgänge, 2 Eingänge.");
   expect(await axeVerstoesse(page)).toEqual([]);
   await richtung.selectOption("2");
   await expect(kennzeichen).toHaveCount(0);
+  await expect(richtung).toHaveAccessibleDescription(/^Spalte mit Angaben wie DBIT\/CRDT/);
   await expect(dialog.getByRole("status")).toContainText("2 Umsätze. 1 Ausgang, 1 Eingang.");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
