@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
   });
 
   async function seed() {
-    await sql`delete from "user"`;
+    await leeren(sql)`truncate "user" cascade`;
     await sql`insert into "user" (id, name, email, role, created_at) values
       ('inhaber-1', 'Max Mustermann', 'max@example.com', 'inhaber', '2026-01-05T09:00:00Z'),
       ('stb-1', 'Steuerbüro Beispiel', 'stb@example.com', 'steuerberatung', '2026-02-01T09:00:00Z')`;
@@ -111,7 +111,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     );
     // Wer festschreiben darf, wer unbezahlte Entwürfe freigibt und wie das protokolliert ist, steht im Absatz zu den Tokens (#3558)
     const festschreiben =
-      /Festschreiben über die API: .*ohne Klick.*wie von Hand.*nur, wenn der Inhaber.*beim Anlegen.*nicht ändern.*„unbezahlt-freigegeben“.*Widerruf/;
+      /Festschreiben über die API: .*ohne Klick.*wie von Hand.*nur, wenn ein Inhaber.*beim Anlegen.*nicht ändern.*„unbezahlt-freigegeben“.*Widerruf/;
     expect(zugaenge.absaetze.join("\n")).toMatch(festschreiben);
     // Mahnen über die API gilt ebenso nur für die Quelle des Tokens und bucht nichts (#3562)
     expect(zugaenge.liste).toContainEqual(

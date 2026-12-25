@@ -1,5 +1,5 @@
 {
-  "id": "8472d410-730a-47b2-80ec-131e442c01b4",
+  "id": "381658fd-7d1b-421c-973a-24bbf6470af8",
   "prevId": "47000ebe-7810-4aaa-94ea-13b242f845d2",
   "version": "7",
   "dialect": "postgresql",
@@ -3400,7 +3400,7 @@
         },
         "bank_accounts_provider": {
           "name": "bank_accounts_provider",
-          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" = 'privat' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and not \"bank_accounts\".\"card_clearing_account\")\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
+          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
         },
         "bank_accounts_card_last4": {
           "name": "bank_accounts_card_last4",
@@ -14541,7 +14541,7 @@
       "checkConstraints": {
         "invitations_role": {
           "name": "invitations_role",
-          "value": "\"invitations\".\"role\" in ('steuerberatung', 'vertrieb')"
+          "value": "\"invitations\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false
@@ -28045,24 +28045,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "user_inhaber_single": {
-          "name": "user_inhaber_single",
-          "columns": [
-            {
-              "expression": "role",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"user\".\"role\" = 'inhaber'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {

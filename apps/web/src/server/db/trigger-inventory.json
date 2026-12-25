@@ -4335,6 +4335,27 @@
     },
     {
       "table": "public.\"user\"",
+      "name": "user_inhaber_sperre",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER user_inhaber_sperre BEFORE INSERT OR DELETE OR UPDATE OF role, locked_at ON public.\"user\" FOR EACH STATEMENT EXECUTE FUNCTION public.haben_inhaber_sperre()",
+      "function": "public.haben_inhaber_sperre()"
+    },
+    {
+      "table": "public.\"user\"",
+      "name": "user_letzter_inhaber_entfernt",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER user_letzter_inhaber_entfernt BEFORE DELETE ON public.\"user\" FOR EACH ROW WHEN (((old.role = 'inhaber'::text) AND (old.locked_at IS NULL))) EXECUTE FUNCTION public.haben_letzter_inhaber()",
+      "function": "public.haben_letzter_inhaber()"
+    },
+    {
+      "table": "public.\"user\"",
+      "name": "user_letzter_inhaber_gesperrt",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER user_letzter_inhaber_gesperrt BEFORE UPDATE OF locked_at ON public.\"user\" FOR EACH ROW WHEN (((old.role = 'inhaber'::text) AND (old.locked_at IS NULL) AND (new.locked_at IS NOT NULL))) EXECUTE FUNCTION public.haben_letzter_inhaber()",
+      "function": "public.haben_letzter_inhaber()"
+    },
+    {
+      "table": "public.\"user\"",
       "name": "user_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER user_no_truncate BEFORE TRUNCATE ON public.\"user\" FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
@@ -4346,6 +4367,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER user_role_fixed BEFORE UPDATE ON public.\"user\" FOR EACH ROW EXECUTE FUNCTION public.haben_user_role_fixed()",
       "function": "public.haben_user_role_fixed()"
+    },
+    {
+      "table": "public.\"user\"",
+      "name": "user_weiterer_inhaber",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER user_weiterer_inhaber BEFORE INSERT ON public.\"user\" FOR EACH ROW WHEN ((new.role = 'inhaber'::text)) EXECUTE FUNCTION public.haben_weiterer_inhaber()",
+      "function": "public.haben_weiterer_inhaber()"
     },
     {
       "table": "public.user_logins",
@@ -5669,6 +5697,14 @@
       "definitionHash": "2b1f60bcd5f0ac3ed6621d589fc91314a8f7eb34a53ef218fee57fd784c81976"
     },
     {
+      "name": "public.haben_inhaber_sperre()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "d2af9f01d9d879314aebca648b023c94f901d65faca378f539cf16f96c1c07eb",
+      "definitionHash": "f16d0db8bbbc137736f696cfc83cac7213c20752d89f1357d2cf54429a016da7"
+    },
+    {
       "name": "public.haben_integrity_problems(max_rows integer)",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
@@ -5699,6 +5735,14 @@
       "securityDefiner": true,
       "sourceHash": "d819c67f67dc3ab4b9245ea42a133878fc205a1a8105e3419b8a4277dce3baff",
       "definitionHash": "99811f68624dbe16943a9d20c65f52d3bd0384a8eac9ed7a86afc0494b585c0c"
+    },
+    {
+      "name": "public.haben_letzter_inhaber()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "e30adcd8927a66b8b9e42894119fcca1bedd85381bfdb26833841c2e2f48df53",
+      "definitionHash": "52103d469fadfb85cb570460cf34c6b70e49dfe17abb8db89c01e21635432543"
     },
     {
       "name": "public.haben_loan_fixed()",
@@ -5766,11 +5810,11 @@
     },
     {
       "name": "public.haben_prepare_local_owner(target_id text)",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "bd34e0937ea604d21ae4f6e76a98925901be421c650e10ba3ef2b950593ddae6",
-      "definitionHash": "7e4999c4f954c9efa43988ab8e131134d853e3964fb7c57e2589d23fd12f284a"
+      "sourceHash": "1098ce82d3538409c7f5a7b78ff65b12c7874913571a0ade649da7b748524582",
+      "definitionHash": "9270fff9426bc384da9bac5ca7bebc1ee9bd2fe068cd99db5eed601dfdd19165"
     },
     {
       "name": "public.haben_quote_choice_guard()",
@@ -6123,6 +6167,14 @@
       "securityDefiner": false,
       "sourceHash": "c9981f4736df8aa52e63dda641fab0de1ebf0291ca4b4b0a630c42b2d7051601",
       "definitionHash": "595c50b7004e722932f5145ffba2a906e0c6a5260fa50dffd8d923230c892c1a"
+    },
+    {
+      "name": "public.haben_weiterer_inhaber()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "a5c46e06bfe8e700484ec53e6dafa5cd20cc2fe83f90f23f12e7ece60a3bd2e5",
+      "definitionHash": "bf3de45e49abdb06082e29caaeb767215c0b9f908537e8d8a0a36208ee1435f1"
     },
     {
       "name": "public.haben_wirtschaftsjahr(d date)",
