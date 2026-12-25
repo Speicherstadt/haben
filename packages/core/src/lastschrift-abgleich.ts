@@ -59,20 +59,22 @@ function creditedInTime(tx: DirectDebitTransaction, item: CollectedDirectDebit):
 const batchKeys = (i: CollectedDirectDebit) => [`pmtinf|${i.paymentInfoId}`, `tag|${i.paymentInfoId.replace(/-\d+$/, "")}|${i.collectionDate}`] as const;
 
 /**
- * PmtInfIds, die der Umsatz nennt. Die Bank fügt Abstände in Referenzen ein; „…-1“ steckt auch in „…-10“, deshalb darf
- * keine Ziffer folgen (nach einem Abstand schon: „…-1 500 Posten“), und von zwei lesbaren zählt die längere.
+ * PmtInfIds, die der Umsatz nennen kann, die längste zuerst. Die Bank fügt Abstände in Referenzen ein; „…-1“ steckt auch
+ * in „…-10“, deshalb darf keine Ziffer folgen. Nach einem Abstand kann sie zur Kennung gehören („…-1 0“) oder nicht
+ * („…-1 2 Posten“): Dann bleiben beide, und der Betrag entscheidet.
  */
-function namedBatches(tx: DirectDebitTransaction, items: CollectedDirectDebit[]): Set<string> {
+function namedBatches(tx: DirectDebitTransaction, items: CollectedDirectDebit[]): string[] {
   const fields = [tx.endToEndId, tx.bankReference, tx.purpose];
-  const found = [...new Set(items.map((i) => i.paymentInfoId))].filter((id) => {
-    const pattern = new RegExp(`${[...compact(id)].join("\\s*")}(?!\\d)`, "i");
-    return fields.some((field) => pattern.test(field ?? ""));
-  });
-  return new Set(found.filter((id) => !found.some((other) => other !== id && other.startsWith(id))));
+  return [...new Set(items.map((i) => i.paymentInfoId))]
+    .filter((id) => {
+      const pattern = new RegExp(`${[...compact(id)].join("\\s*")}(?!\\d)`, "i");
+      return fields.some((field) => pattern.test(field ?? ""));
+    })
+    .sort((a, b) => b.length - a.length);
 }
 
-/** Ob die Gruppe in Frage kommt: Nennt der Umsatz Sammler, muss einer davon dabei sein */
-const allowedBy = (named: Set<string>, group: CollectedDirectDebit[]) => named.size === 0 || group.some((i) => named.has(i.paymentInfoId));
+const sumOf = (group: CollectedDirectDebit[]) => group.reduce((sum, i) => sum + i.amount, 0);
+const contains = (group: CollectedDirectDebit[], paymentInfoId: string) => group.some((i) => i.paymentInfoId === paymentInfoId);
 
 /**
  * Lastschriften der Gutschrift: ein Sammler oder alle Sammler eines Einzugstags derselben Datei; null ohne Treffer. Auf
@@ -84,9 +86,10 @@ export function findDirectDebitBatch(tx: DirectDebitTransaction, items: Collecte
   const open = items.filter((i) => i.state === "eingereicht" && creditedInTime(tx, i));
   const groups = new Map<string, CollectedDirectDebit[]>();
   for (const i of open) for (const key of batchKeys(i)) groups.set(key, [...(groups.get(key) ?? []), i]);
+  const fits = [...groups.values()].filter((group) => group.length > 1 && sumOf(group) === tx.amount);
   const named = namedBatches(tx, items);
-  const fits = (group: CollectedDirectDebit[]) => group.length > 1 && group.reduce((sum, i) => sum + i.amount, 0) === tx.amount && allowedBy(named, group);
-  return [...groups.values()].find(fits) ?? null;
+  if (named.length === 0) return fits[0] ?? null;
+  return named.flatMap((id) => fits.filter((group) => contains(group, id)))[0] ?? null;
 }
 
 /**
@@ -165,7 +168,7 @@ export function isDirectDebitCredit(tx: DirectDebitTransaction, item: CollectedD
   const named = namedBatches(tx, items);
   return batchKeys(item).some((key) => {
     const group = items.filter((i) => batchKeys(i).includes(key));
-    return group.reduce((sum, i) => sum + i.amount, 0) === tx.amount && allowedBy(named, group);
+    return sumOf(group) === tx.amount && (named.length === 0 || named.some((id) => contains(group, id)));
   });
 }
 

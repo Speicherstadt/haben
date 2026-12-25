@@ -1,5 +1,5 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { DIRECT_DEBITS_PER_FILE, formatEuro } from "@haben/core";
+import { formatEuro } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -7,6 +7,7 @@ import { z } from "zod/mini";
 import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
+import { auswahlText } from "../../lib/lastschrift-auswahl.ts";
 import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createDirectDebitFileFn, getDirectDebitPage } from "../../server/functions/sepa.ts";
@@ -96,20 +97,6 @@ function useSelection(candidates: Candidate[], shown: Candidate[]) {
     selectAll: () => setSelected(new Set([...selected, ...collectable.map((c) => c.invoiceId)])),
     clear: () => setSelected(new Set()),
   };
-}
-
-/** Wie viele Dateien die Auswahl ergibt: CORE und B2B getrennt, je höchstens DIRECT_DEBITS_PER_FILE */
-const fileCount = (chosen: Candidate[]) =>
-  (["CORE", "B2B"] as const).reduce((files, scheme) => files + Math.ceil(chosen.filter((c) => c.scheme === scheme).length / DIRECT_DEBITS_PER_FILE), 0);
-
-function selectionText(chosen: Candidate[], total: number, hidden: number): string {
-  const files = fileCount(chosen);
-  return [
-    `${chosen.length.toLocaleString("de-DE")} ausgewählt`,
-    formatEuro(total),
-    ...(files > 1 ? [`${files} Dateien`] : []),
-    ...(hidden > 0 ? [`${hidden.toLocaleString("de-DE")} ausgeblendet, nicht dabei`] : []),
-  ].join(" · ");
 }
 
 function CandidateFilter({ candidates, shown }: { candidates: Candidate[]; shown: number }) {
@@ -229,7 +216,7 @@ function DirectDebitForm({ data }: { data: Data }) {
             Alle auswählen
           </button>
           <span className="small muted" aria-live="polite">
-            {selectionText(chosen, total, hidden)}
+            {auswahlText(chosen, total, hidden)}
           </span>
         </div>
         <button type="submit" className="btn btn-primary" disabled={busy || chosen.length === 0}>

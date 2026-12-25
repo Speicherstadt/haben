@@ -1481,7 +1481,6 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .transfer-cols > :nth-child(5) { grid-column: 3; grid-row: 1; align-self: start; }
   .table-row.head.transfer-cols { display: none; }
   .nur-handy { display: inline; }
-  .filter-leiste > .filter-lastschrift { flex-basis: 100%; }
   .sepa-file-cols { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
   .sepa-file-cols > :nth-child(1), .sepa-file-cols > :nth-child(2) { display: none; }
   .sepa-file-cols > :nth-child(3) { grid-column: 1; grid-row: 1; }
@@ -2507,7 +2506,7 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
   .filter-leiste > .chip-row { flex-basis: calc(100% + 8px); }
   .filter-leiste > .zeitraum-picker { flex-basis: 100%; width: auto; }
   /* Kostenstellen (#3669): je eine Zeile, sonst ist der gewählte Name abgeschnitten */
-  .filter-leiste > .field.filter-kost { flex-basis: 100%; }
+  .filter-leiste > .field.filter-kost, .filter-leiste > .field.filter-lastschrift { flex-basis: 100%; }
   .filter-zaehler { flex-basis: 100%; text-align: right; white-space: normal; }
 }
 .search-box { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font-size: 13px; color: var(--muted); min-width: 200px; }
