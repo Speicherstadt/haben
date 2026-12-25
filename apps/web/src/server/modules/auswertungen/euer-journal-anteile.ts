@@ -16,13 +16,14 @@ import {
   type Rahmen,
   type Stand,
 } from "./euer-journal-stand.ts";
+import { berichtigungen, bringtNichts, gemessenAn, jeGegenrechnung, verrechnetNach, type Ereignis, type Zwischenstand } from "./euer-journal-zwischenstand.ts";
 
 export const offenerSaldo = (b: Buchung) => b.zeilen.filter((z) => offenerPosten(b.kontenrahmen, z)).reduce((s, z) => s + z.debit - z.credit, 0);
 
 export type Rechnungskosten = Map<string, Kostenanteile>;
 
-/** Zeile einer Rechnung; `neuerSatz` an einer leeren Zeile, deren Steuersatz erst eine Gegenrechnung einführt (mitNeuenSaetzen) */
-type RechnungsZeile = Zeile & { neuerSatz?: BasisPoints };
+/** Zeile einer Rechnung; `neuerSatz`, wenn erst eine Gegenrechnung ihren Steuersatz einführt (mitNeuenSaetzen) */
+type RechnungsZeile = Zeile & { neuerSatz?: BasisPoints | undefined };
 
 const zeilenSchluessel = (z: Zeile) => `${z.account}|${z.taxCode ?? ""}`;
 
@@ -30,16 +31,21 @@ const zeilenSchluessel = (z: Zeile) => `${z.account}|${z.taxCode ?? ""}`;
  * Zeilen der Rechnung und je eine leere für jede Zeile der Gegenrechnungen mit einem Steuersatz, den die Rechnung nicht hat:
  * Eine Korrektur berichtigt 19 % auf 7 % (#3862). Erst darauf kann restNachVerrechnungen dieses Entgelt stellen. Ob die Rechnung
  * einen Satz hat, sagen ihre Erlöse: Die Umsatzsteuer dazu bucht bei einem Anzahlungsplan schon die Korrektur auf die Rechnung.
+ * Auch diese Steuerzeile trägt deshalb `neuerSatz` und gilt nicht für Zahlungen, die ohne ihn gebucht sind.
  */
 export function mitNeuenSaetzen(kr: Kontenrahmen, zeilen: Zeile[], verrechnungen: readonly Verrechnung[]): RechnungsZeile[] {
   const erloese = zeilen.filter((z) => !istEuerSteueranteil(kr, z, "sonst"));
   const saetze = new Set(erloese.flatMap((z) => (z.taxCode ? [satzZumErloesSchluessel(z.taxCode)] : [])));
+  const neuerSatz = ({ taxCode }: Zeile) => {
+    const satz = taxCode ? satzZumErloesSchluessel(taxCode) : undefined;
+    return satz === undefined || saetze.has(satz) ? undefined : satz;
+  };
   const neu = new Map<string, RechnungsZeile>();
   for (const z of verrechnungen.flatMap((v) => v.zeilen)) {
-    if (!z.taxCode || saetze.has(satzZumErloesSchluessel(z.taxCode))) continue;
-    neu.set(zeilenSchluessel(z), { ...z, debit: 0, credit: 0, kostenanteile: undefined, neuerSatz: satzZumErloesSchluessel(z.taxCode) });
+    const satz = neuerSatz(z);
+    if (satz !== undefined) neu.set(zeilenSchluessel(z), { ...z, debit: 0, credit: 0, kostenanteile: undefined, neuerSatz: satz });
   }
-  return [...zeilen, ...neu.values()];
+  return [...zeilen.map((z) => ({ ...z, neuerSatz: neuerSatz(z) })), ...neu.values()];
 }
 
 /**
@@ -106,21 +112,6 @@ function restNachVerrechnungen(
 }
 
 /**
- * Mehrere Verrechnungen mit derselben Gegenrechnung als eine: einzeln gerundet wiche ihre Summe um einen Cent ab. Höchstens, was von
- * ihr nicht schon `erstattet` ist: Buchst du eine mit früherem Datum neu oder ordnest eine Erstattung von vor ihrer Aufhebung zu,
- * gibt es nach Datum bis zur Aufhebung beides.
- */
-function jeGegenrechnung(verrechnungen: readonly Verrechnung[], erstattet: ReadonlyMap<string, number>): Verrechnung[] {
-  const je = new Map<string, Verrechnung>();
-  for (const v of verrechnungen) {
-    const gegen = v.gegen ?? v.id;
-    const uebrig = Math.max(0, Math.abs(v.gesamt) - (erstattet.get(gegen) ?? 0));
-    je.set(gegen, { ...v, betrag: Math.min(uebrig, (je.get(gegen)?.betrag ?? 0) + v.betrag) });
-  }
-  return [...je.values()];
-}
-
-/**
  * Der unbezahlte Teil einer stornierten Rechnung, als Verrechnung mit ihrem Storno: `zeilen` der Rechnung ohne das, was ihre
  * Zahlungen (`anteile`, `kosten`) davon tragen. Vom Storno bleibt so übrig, was zu erstatten ist, mit den Sätzen, die die
  * Zahlungen hatten (zuErstatten im Bankabgleich, #3862). Zählt die EÜR je Kostenstelle, steht eine Zeile ohne mit ihrem
@@ -180,20 +171,6 @@ function sichten(kr: Kontenrahmen, zeilen: RechnungsZeile[], gesamt: number): { 
   return { jeZeile, jeSchluessel };
 }
 
-/** Ein Ausgleich oder eine Verrechnung in der Reihenfolge der Buchungen; `id` ist bei einer Verrechnung ihre Zeile in invoice_settlements */
-interface Ereignis {
-  id: string;
-  date: string;
-  hebtAuf: string | null;
-  position: number;
-  zahlung?: Buchung;
-  verrechnung?: Verrechnung;
-  /** Die Gegenrechnung, die verrechnet oder erstattet wird */
-  gegen?: string;
-  /** Was ihr erstattet wird; es zählt bei ihr und hier nur, wenn sie an dem Tag auch verrechnet ist (jeGegenrechnung) */
-  erstattet?: number;
-}
-
 function inReihenfolge(ausgleiche: readonly Buchung[], verrechnungen: readonly Verrechnung[]): Ereignis[] {
   const ausgleich = (b: Buchung) => ({ id: b.id, date: b.date, hebtAuf: b.reversesId, position: b.position ?? Number.MAX_SAFE_INTEGER });
   const gegenrechnungen = new Map(verrechnungen.map((v) => [v.gegen ?? v.id, v]));
@@ -211,52 +188,6 @@ function inReihenfolge(ausgleiche: readonly Buchung[], verrechnungen: readonly V
       erstattungen.map((b) => ({ ...ausgleich(b), gegen, erstattet: -Math.sign(gesamt) * offenerSaldo(b) })),
     ),
   ].sort((a, b) => a.position - b.position);
-}
-
-/** Die Verrechnungen, die nach `ereignis` gelten: Eine Aufhebung gibt das Entgelt ab ihrer Stelle zurück */
-const verrechnetNach = (aktiv: Verrechnung[], { hebtAuf, verrechnung }: Ereignis) =>
-  verrechnung ? (hebtAuf ? aktiv.filter((a) => a.id !== hebtAuf) : [...aktiv, verrechnung]) : aktiv;
-
-/** Skonto und Forderungsausfall: Von ihnen zählt nur die Berichtigung */
-const bringtNichts = ({ zahlung }: Ereignis) => zahlung !== undefined && istAusbuchung(zahlung.kontenrahmen, zahlung.zeilen);
-
-/** Eine Rechnung nach den Ereignissen bis zu einem Tag */
-interface Zwischenstand {
-  erfasst: Stand;
-  /** Davon bezahlt, ohne Skonto und Forderungsausfall */
-  bezahlt: number;
-  aktiv: Verrechnung[];
-  /** Je Gegenrechnung, was ihr erstattet ist */
-  erstattet: ReadonlyMap<string, number>;
-  /** Je Gegenrechnung, was dann verrechnet ist */
-  verrechnet: Verrechnung[];
-  /** Zahlungen und Verrechnungen, die dann gelten */
-  gelten: Ereignis[];
-}
-
-/**
- * Der offene Posten, an dem sich misst, wie weit bezahlt ist, was `gegen` umhängt: nicht der am Tag, sondern der, als die letzte
- * geltende Zahlung oder Verrechnung von `gegen` gebucht wurde (`offenBei`), denn nach ihm verteilt sich die Zahlung. Erlässt danach
- * eine andere Korrektur den Rest, fließt nichts, und nichts zieht um.
- */
-function gemessenAn({ gelten }: Zwischenstand, gegen: string, offenBei: ReadonlyMap<string, number>): number {
-  const letzte = gelten.filter((e) => e.zahlung || e.gegen === gegen).reduce((a, b) => (b.position > a.position ? b : a));
-  return offenBei.get(letzte.id)!;
-}
-
-/** `stand` nach dem Ereignis `e`, das selbst `eigen` ausgleicht */
-function standNach(stand: Zwischenstand, e: Ereignis, eigen: Stand): Zwischenstand {
-  const aktiv = verrechnetNach(stand.aktiv, e);
-  const erstattet = e.gegen && e.erstattet ? new Map(stand.erstattet).set(e.gegen, (stand.erstattet.get(e.gegen) ?? 0) + e.erstattet) : stand.erstattet;
-  const gilt = (e.zahlung && !bringtNichts(e)) || e.verrechnung ? [e] : [];
-  return {
-    erfasst: verrechneStand(stand.erfasst, eigen, 1),
-    bezahlt: stand.bezahlt + (bringtNichts(e) ? 0 : eigen.betrag),
-    aktiv,
-    erstattet,
-    verrechnet: jeGegenrechnung(aktiv, erstattet),
-    gelten: e.hebtAuf ? stand.gelten.filter((g) => g.id !== e.hebtAuf) : [...stand.gelten, ...gilt],
-  };
 }
 
 /** Was dem Erfassten zum Rest nach den Verrechnungen fehlt, wenn die Rechnung erledigt ist */
@@ -277,29 +208,6 @@ function umgehaengt(sicht: Sicht, stand: Zwischenstand, leer: Stand, offenBei: R
       undefined,
     );
   return { ...leer, kosten: leer.kosten.map((_, i) => kostenDer(i) ?? []) };
-}
-
-/**
- * Je Buchung, was sich mit ihr an der Berichtigung ändert (rechnungsAnteile). Nach Datum, nicht in der Reihenfolge der Buchungen:
- * Hebst du 2026 eine Zahlung zu ihrem Tag in 2025 auf, fiele sonst 2025 eine Berichtigung weg, die es erst 2026 gab.
- */
-function berichtigungen(
-  ereignisse: readonly Ereignis[],
-  eigene: ReadonlyMap<string, Stand>,
-  leer: Stand,
-  noetigNach: (e: Ereignis, stand: Zwischenstand) => Stand,
-) {
-  const result = new Map<string, Stand>();
-  const anfang: Zwischenstand = { erfasst: leer, bezahlt: 0, aktiv: [], erstattet: new Map(), verrechnet: [], gelten: [] };
-  // let: der Stand nach jedem Ereignis, und die Berichtigung, die seitdem gilt; das nächste zählt nur den Unterschied dazu.
-  let [stand, gilt] = [anfang, leer];
-  for (const e of [...ereignisse].sort((a, b) => a.date.localeCompare(b.date))) {
-    stand = standNach(stand, e, eigene.get(e.id)!);
-    const noetig = noetigNach(e, stand);
-    result.set(e.id, verrechneStand(noetig, gilt, -1));
-    gilt = noetig;
-  }
-  return result;
 }
 
 /**

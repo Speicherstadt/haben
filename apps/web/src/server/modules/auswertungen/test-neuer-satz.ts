@@ -57,13 +57,13 @@ export function neuerSatz(u: Umgebung) {
     return transactionId;
   }
 
-  async function voranmeldung(month: number) {
+  async function voranmeldung(month: number, year = 2026) {
     const { computeVatFigures } = await import("../umsatzsteuer/index.ts");
-    return computeVatFigures({ year: 2026, month });
+    return computeVatFigures({ year, month });
   }
 
-  async function kennzahlen(month: number) {
-    const { kz81, tax81, kz86, tax86 } = await voranmeldung(month);
+  async function kennzahlen(month: number, year?: number) {
+    const { kz81, tax81, kz86, tax86 } = await voranmeldung(month, year);
     return { kz81, tax81, kz86, tax86 };
   }
 

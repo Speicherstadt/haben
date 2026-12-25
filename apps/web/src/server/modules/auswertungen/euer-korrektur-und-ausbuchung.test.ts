@@ -105,8 +105,9 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung (Postgres,
       const euer = await einnahmen();
       const erwartet = fall[versteuerung];
       if (erwartet) expect(euer).toEqual({ einnahmenSteuerpflichtig: erwartet[0], vereinnahmteUst: erwartet[1] });
-      // Mit Leistungsdatum stimmt die Voranmeldung erst mit #3893 (#3820)
-      if (!angaben || !erwartet) expect(euer).toEqual(await gemeldet());
+      // Mit Leistungsdatum meldet die Voranmeldung das Skonto bei offener Korrektur erst mit #3906 richtig
+      const wartet = angaben && versteuerung === "soll" && ablauf === korrekturErstattet;
+      if (!wartet) expect(euer).toEqual(await gemeldet());
     },
     60_000,
   );

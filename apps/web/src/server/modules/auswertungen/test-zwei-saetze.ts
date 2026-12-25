@@ -35,7 +35,7 @@ export function zweiSaetze(u: Umgebung) {
 
   /** Entgelt und Umsatzsteuer aus den Voranmeldungen August bis Dezember, in den Zeilen der EÜR */
   async function gemeldet() {
-    const monate = await Promise.all([8, 9, 10, 11, 12].map(voranmeldung));
+    const monate = await Promise.all([8, 9, 10, 11, 12].map((month) => voranmeldung(month)));
     const summe = (key: "kz81" | "kz86" | "tax81" | "tax86") => monate.reduce((s, m) => s + m[key], 0);
     return { einnahmenSteuerpflichtig: summe("kz81") + summe("kz86"), vereinnahmteUst: summe("tax81") + summe("tax86") };
   }
