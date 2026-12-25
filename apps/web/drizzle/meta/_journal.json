@@ -4373,14 +4373,14 @@
     {
       "idx": 624,
       "version": "7",
-      "when": 1798236965639,
+      "when": 1798238757851,
       "tag": "0624_kontakt_bankverbindungen",
       "breakpoints": true
     },
     {
       "idx": 625,
       "version": "7",
-      "when": 1798238721434,
+      "when": 1798238763564,
       "tag": "0625_kontakt_bankverbindungen_daten",
       "breakpoints": true
     }
