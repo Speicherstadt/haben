@@ -51,6 +51,8 @@ describe("Vorschlag zum Kartenausgleich (#521)", () => {
   ])("Abbuchung „%s“ gleicht die Karte aus", (zweck) => {
     expect(suggestDirectBooking(tx(-119_00, zweck), giro, konten)).toMatchObject({ kind: "geldtransit", requiresCounterpart: true, kartenausgleich: true });
     expect(suggestDirectBooking(tx(-119_00, zweck, { counterpartyName: "Beispielbank AG" }), giro, konten)).toMatchObject({ kartenausgleich: true });
+    // Von der Karte aus sucht Haben die Abbuchung mit demselben Muster
+    expect(kartenausgleichGegenkonten(karte, konten).passt({ purpose: zweck })).toBe(true);
     // Der Text kann auch in der Gegenpartei stehen
     expect(suggestDirectBooking(tx(-119_00, "", { counterpartyName: zweck }), giro, konten)).toMatchObject({ kartenausgleich: true });
   });

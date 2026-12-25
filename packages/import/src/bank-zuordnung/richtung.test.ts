@@ -49,7 +49,7 @@ describe("Richtung in eigener Spalte (#521)", () => {
     expect(zeile("12,50", wert)).toMatchObject({ errors: [], transaction: { amount: 1250 } });
   });
 
-  it.each(["X", "Lastschrift", "DBIT/CRDT", "Memo", "RC", "RD", "SH", "0"])("„%s“ kennt Haben nicht: Fehler in der Zeile, kein Eingang", (wert) => {
+  it.each(["X", "Lastschrift", "DBIT/CRDT", "Memo", "RC", "RD", "SH", "0", "+", "-"])("„%s“ kennt Haben nicht: Fehler in der Zeile, kein Eingang", (wert) => {
     expect(zeile("12,50", wert)).toMatchObject({
       errors: [`Richtung „${wert}“ ist weder Ausgang (etwa DBIT, S, Soll) noch Eingang (etwa CRDT, H, Haben).`],
       transaction: null,
@@ -67,6 +67,7 @@ describe("Richtung in eigener Spalte (#521)", () => {
     ["\u221212,50 €", "S"],
     ["+12,50", "S"],
     ["+12,50", "H"],
+    ["EUR +12,50", "H"],
   ])("ein Betrag mit Vorzeichen („%s“) neben „%s“ ist ein Fehler: Es kann ein Storno sein", (betrag, richtung) => {
     expect(zeile(betrag, richtung)).toMatchObject({
       errors: [`Der Betrag „${betrag}“ hat ein Vorzeichen, obwohl eine Richtung zugeordnet ist (Doku: Richtung und Vorzeichen).`],
@@ -85,6 +86,22 @@ describe("Richtung in eigener Spalte (#521)", () => {
     const { statement } = lesen(file, zuordnung(file, { amount: 1, direction: 2 }));
     expect(statement!.transactions.map((t) => t.amount)).toEqual([-100, 300]);
     expect(statement!.warnings).toEqual([expect.stringMatching(/^Zeile 3 nicht übernommen: Richtung „\?“ ist weder Ausgang/)]);
+  });
+
+  it("rechnet Ausgaben und Eingänge einer Datei zusammen wie von Hand, deutsch und englisch geschrieben", () => {
+    // Von Hand: -1.234,56 + 2.000,00 - 0,99 - 12,50 + 7,00 = 758,95
+    const deutsch = read("Datum;Betrag;Richtung\n01.10.2026;1.234,56;S\n01.10.2026;2.000,00;H\n02.10.2026;0,99;S\n03.10.2026;12,5;Soll\n04.10.2026;7;Haben\n");
+    const englisch = read(
+      "Date;Amt;CdtDbtInd\n2026-10-01;1,234.56;DBIT\n2026-10-01;2,000.00;CRDT\n2026-10-02;0.99;DBIT\n2026-10-03;12.5;Debit\n2026-10-04;7;Credit\n",
+    );
+    for (const [file, amountFormat] of [
+      [deutsch, "de"],
+      [englisch, "en"],
+    ] as const) {
+      const gelesen = betraege(file, zuordnung(file, { amount: 1, direction: 2 }, { amountFormat }));
+      expect(gelesen).toEqual([-123456, 200000, -99, -1250, 700]);
+      expect(gelesen.reduce((a, b) => a + b, 0)).toBe(75895);
+    }
   });
 
   it("schlägt für die Kreditkarten-Datei Betrag und Richtung vor, den Buchungstag wählt man selbst", () => {
@@ -166,8 +183,43 @@ describe("Richtung in eigener Spalte (#521)", () => {
     expect(betraege(file, { ...ohneRichtung, invertSign: true })).toEqual([-11900, 4000]);
   });
 
-  it("schlägt die Richtung auch vor, wenn nur ein Teil der Werte bekannt ist: Die anderen Zeilen sind Fehler, keine Eingänge", () => {
-    const file = read("Datum;Betrag;S/H\n01.10.2026;1,00;S\n02.10.2026;2,00;?\n");
+  it.each([
+    ["eine Zeile über 0,00 €", "01.10.2026;-1,00;S\n02.10.2026;2,00;H\n03.10.2026;0,00;S\n"],
+    ["nur Eingänge mit Plus", "01.10.2026;+1,00;H\n02.10.2026;+2,00;H\n"],
+  ])("schlägt die Richtung nicht vor, wenn alle Beträge ihr Vorzeichen tragen: %s", (_fall, zeilen) => {
+    const file = read(`Datum;Betrag;S/H\n${zeilen}`);
+    expect(suggestBankMapping(file.records, 0).columns.direction).toBeNull();
+  });
+
+  it("schlägt die Richtung vor, wenn ein Plus ihr widerspricht: Die Zeilen sind dann Fehler, keine Eingänge", () => {
+    const file = read("Datum;Betrag;S/H\n01.10.2026;+1,00;S\n02.10.2026;+2,00;H\n");
+    const vorschlag = suggestBankMapping(file.records, 0);
+    expect(vorschlag.columns.direction).toBe(2);
+    expect(betraege(file, vorschlag)).toEqual([]);
+  });
+
+  it("sieht für den Vorschlag alle Zeilen unter der Kopfzeile an, auch weit unten, aber nichts aus dem Kopfblock", () => {
+    const viele = Array.from({ length: 250 }, () => "01.10.2026;-1,00;S").join("\n");
+    // Erst die letzte Zeile widerspricht dem Vorzeichen
+    const spaet = read(`Datum;Betrag;S/H\n${viele}\n02.10.2026;5,00;S\n`);
+    expect(suggestBankMapping(spaet.records, 0).columns.direction).toBe(2);
+    // „-3,00;H“ steht vor der Kopfzeile und zählt nicht
+    const kopfblock = read("Konto;4711;\nUmsätze;-3,00;H\nDatum;Betrag;S/H\n01.10.2026;-1,00;S\n02.10.2026;2,00;H\n");
+    expect(suggestBankMapping(kopfblock.records, 2).columns.direction).toBeNull();
+  });
+
+  it("vergleicht Vorzeichen und Richtung auch bei englisch geschriebenen Beträgen und mit Leerzeichen um die Angabe", () => {
+    const gleich = read("Date;Amt;CdtDbtInd\n2026-10-01;-1.50;DBIT\n2026-10-02;2.50;CRDT\n");
+    expect(suggestBankMapping(gleich.records, 0)).toMatchObject({ amountFormat: "en", columns: { amount: 1, direction: null } });
+    // Eine Zeile ohne lesbaren Betrag, etwa der Kontostand, sagt nichts über das Vorzeichen
+    const kontostand = read("Datum;Betrag;S/H\n01.10.2026;-1,00;S\n02.10.2026;2,00;H\nKontostand;siehe Auszug;S\n");
+    expect(suggestBankMapping(kontostand.records, 0).columns.direction).toBeNull();
+    const leerzeichen = read("Datum;Betrag;Richtung\n01.10.2026;1,00; S \n");
+    expect(suggestBankMapping(leerzeichen.records, 0).columns.direction).toBe(2);
+  });
+
+  it.each(["S/H", "Richtung"])("schlägt „%s“ auch vor, wenn nur ein Teil der Werte bekannt ist: Die anderen Zeilen sind Fehler, keine Eingänge", (name) => {
+    const file = read(`Datum;Betrag;${name}\n01.10.2026;1,00;S\n02.10.2026;2,00;?\n`);
     const vorschlag = suggestBankMapping(file.records, 0);
     expect(vorschlag.columns.direction).toBe(2);
     expect(betraege(file, vorschlag)).toEqual([-100]);
@@ -184,6 +236,11 @@ describe("Vorzeichen umkehren (#521)", () => {
     expect(umgekehrt.rows[2]!.errors).toEqual(["Der Betrag ist 0,00 €."]);
   });
 
+  it("kehrt auch englisch geschriebene Beträge mit Tausenderzeichen um", () => {
+    const englisch = read("Date;Amount;Purpose\n2026-10-01;1,234.56;Rent\n2026-10-02;-34.56;Refund\n");
+    expect(betraege(englisch, zuordnung(englisch, { amount: 1 }, { amountFormat: "en", invertSign: true }))).toEqual([-123456, 3456]);
+  });
+
   it("ohne die Angabe oder mit „nein“ bleibt alles wie vorher", () => {
     expect(lesen(file, zuordnung(file, { amount: 1 }, { invertSign: false }))).toEqual(lesen(file, zuordnung(file, { amount: 1 })));
   });
@@ -198,6 +255,8 @@ describe("Was sich ausschließt (#521)", () => {
     expect(problem({ amount: 1, direction: 2 })).toBeNull();
     expect(problem({ direction: 2 })).toBe("Ordne den Betrag zu oder Soll und Haben.");
     expect(problem({ direction: 2, debit: 3, credit: 4 })).toBe("Die Richtung gehört zum Betrag; bei Soll und Haben steht sie schon in der Spalte.");
+    expect(problem({ amount: 1, direction: 2, debit: 3 })).toBe("Ordne entweder den Betrag oder Soll und Haben zu, nicht beides.");
+    expect(problem({ amount: 1, direction: 2, credit: 4 })).toBe("Ordne entweder den Betrag oder Soll und Haben zu, nicht beides.");
     expect(problem({ amount: 1, direction: 1 })).toBe("Die Spalte „Betrag“ ist Betrag und Richtung zugeordnet");
   });
 

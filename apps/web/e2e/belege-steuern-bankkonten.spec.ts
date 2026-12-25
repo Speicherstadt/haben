@@ -66,6 +66,8 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   // Die Vorschau steht oben; Spalten mit einem Wert aus der Datei, Kopfzeile und Zahlenformat eingeklappt
   await expect(dialog.getByRole("status")).toContainText("4 Umsätze, 1 Zeile mit Fehlern, die Haben nicht übernimmt");
   await expect(dialog.getByRole("listitem").filter({ hasText: "Kontostand" })).toContainText("Zeile 9: Buchungstag „Kontostand“ ist kein Datum");
+  // Der Hinweis zum Tag des Einkaufs gilt nur für Kreditkarten (#521)
+  await expect(dialog.getByLabel("Buchungstag", { exact: true })).not.toHaveAccessibleDescription(/Kreditkarte/);
   await expect(dialog.getByLabel("Soll (Ausgänge)")).toHaveValue("15");
   await expect(dialog.getByLabel("Soll (Ausgänge)").locator("option:checked")).toHaveText("Soll – -1.190,00");
   await expect(dialog.getByLabel("Haben (Eingänge)")).toHaveValue("16");
@@ -494,6 +496,7 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(warnung).toHaveCount(0);
   await umkehren.uncheck();
   await expect(warnung).toBeVisible();
+  await expect(dialog.getByText("erkennt Haben dann nicht mehr als Dubletten")).toHaveCount(0);
   expect(await axeVerstoesse(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();

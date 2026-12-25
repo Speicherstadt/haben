@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type BankCsvMapping, initialMapping, readBankCsv } from "@haben/import";
+import { type BankCsvMapping, initialMapping, parseMappedStatement, readBankCsv } from "@haben/import";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /** Erfundener Kartenexport: Betrag ohne Vorzeichen, Richtung in „CdtDbtInd“ (#521) */
@@ -97,6 +97,40 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit Richtungsspalte oder umgekehrtem
     expect(await betraege()).toEqual([-1250, 1250, -700, 700]);
   });
 
+  it.each([
+    ["Richtung", { direction: 2 }, false],
+    ["Vorzeichen umkehren", {}, true],
+  ])("importiert Zeile für Zeile, was die Vorschau zeigt, und protokolliert die Zuordnung (%s)", async (_name, spalten, invertSign) => {
+    const konto = await kreditkarte();
+    const datei = {
+      filename: "gemischt.csv",
+      bytes: new TextEncoder().encode(
+        "Datum;Betrag;S/H;Zweck\n01.10.2026;1.234,56;S;A\n02.10.2026;2.000,00;H;B\n03.10.2026;-5,00;S;C\n04.10.2026;0,00;S;D\n05.10.2026;7,00;?;E\n06.10.2026;0,99;S;F\n",
+      ),
+    };
+    const csv = readBankCsv(datei.bytes);
+    if ("error" in csv) throw new Error(csv.error);
+    const mapping: BankCsvMapping = {
+      header: ["Datum", "Betrag", "S/H", "Zweck"],
+      columns: { bookingDate: 0, amount: 1, purpose: 3, ...spalten },
+      amountFormat: "de",
+      invertSign,
+    };
+    // So rechnet der Dialog (BankCsvZuordnung.tsx)
+    const vorschau = parseMappedStatement(csv.records, 0, mapping).rows;
+    const umsaetze = vorschau.flatMap(({ transaction: t }) => (t ? [{ tag: t.bookingDate, amount: t.amount, purpose: t.purpose }] : []));
+    // Von Hand gelesen
+    expect(umsaetze.map((t) => t.amount)).toEqual(invertSign ? [-123456, -200000, 500, -700, -99] : [-123456, 200000, -99]);
+
+    const result = await importieren(datei, konto.id, mapping);
+    expect(result.added).toBe(umsaetze.length);
+    expect(await sql`select booking_date::text as tag, amount, purpose from bank_transactions order by booking_date`).toEqual(umsaetze);
+    expect(result.warnings).toEqual(vorschau.filter((r) => r.errors.length > 0).map((r) => `Zeile ${r.line} nicht übernommen: ${r.errors.join(" ")}`));
+    expect(result.warnings.map((w) => w.slice(0, 7))).toEqual(invertSign ? ["Zeile 5"] : ["Zeile 4", "Zeile 5", "Zeile 6"]);
+    const [protokoll] = await sql`select csv_mapping from bank_imports where bank_account_id = ${konto.id}`;
+    expect(protokoll!.csv_mapping).toMatchObject({ columns: { direction: invertSign ? null : 2 }, invertSign });
+  });
+
   it("eine vorher gespeicherte Zuordnung ohne die neuen Angaben liest wie bisher und gilt nicht als geändert", async () => {
     const konto = await kreditkarte();
     const { invertSign: _, ...neu } = vorschlag(ohneMinus);
@@ -136,5 +170,20 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit Richtungsspalte oder umgekehrtem
       await expect(zuordnung.importStatementFile(actor, auszug, konto.id, "trotzdem", ohne)).rejects.toThrow("Spaltenzuordnung hat sich geändert");
     }
     expect(await betraege()).toEqual([]);
+  });
+
+  it("nimmt die Bestätigung zum Abrufstichtag auch an, wenn am Konto noch eine Zuordnung ohne die neuen Angaben steht", async () => {
+    const konto = await bank.createAccount(actor, { name: "Geschäftskonto", iban: "DE89370400440532013000" });
+    await bank.addExternalSource(actor, { accountId: konto.id, provider: "test-provider", externalAccountId: "bank", cutoverDate: "2026-10-01" });
+    const alt: BankCsvMapping = { header: ["TagX", "TextX", "BetragX"], columns: { bookingDate: 0, purpose: 1, amount: 2 }, amountFormat: "de" };
+    await sql`update bank_accounts set csv_mapping = ${JSON.stringify(alt)}::jsonb where id = ${konto.id}`;
+    const auszug = { filename: "luecke.csv", bytes: new TextEncoder().encode("TagX;TextX;BetragX\n2026-10-02;Telekom;-10,00\n") };
+    // Der Dialog schickt die neuen Angaben leer mit; am Konto bleibt die alte Zuordnung stehen
+    const result = await importieren(auszug, konto.id, { ...alt, columns: { ...alt.columns, direction: null }, invertSign: false });
+    expect(result).toMatchObject({ added: 0, zuordnungGespeichert: false });
+    expect(await zuordnung.importStatementFile(actor, auszug, konto.id, "trotzdem", result.abrufAusgelassen?.zuordnungBestaetigung)).toMatchObject({
+      added: 1,
+    });
+    expect(await betraege()).toEqual([-1000]);
   });
 });
