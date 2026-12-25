@@ -125,22 +125,35 @@ function NotizListe({ contactId, notes, action, fehlerAn, setFehlerAn }: NotizLi
   // Der Formulardialog verschwindet aus dem Dokument, ohne den Fokus zurückzugeben: zurück auf „Ändern“ (WCAG 2.4.3)
   const ausloeser = useRef<HTMLButtonElement>(null);
 
-  function aendernZu() {
-    setAendern(null);
-    requestAnimationFrame(() => ausloeser.current?.focus());
+  function aendernAuf(note: ContactNoteRow, knopf: HTMLButtonElement) {
+    // Ein alter Fehler vom Löschen sähe nach dem Speichern aus, als wäre das Ändern gescheitert
+    setFehlerAn(null);
+    action.setNotice(null);
+    ausloeser.current = knopf;
+    setAendern(note);
+  }
+
+  /** Nur diese Notiz: Mit Escape geschlossen, speichert der Dialog zu Ende, und inzwischen kann ein anderer offen sein */
+  function aendernZu(note: ContactNoteRow) {
+    setAendern((offen) => (offen?.id === note.id ? null : offen));
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) ausloeser.current?.focus();
+    });
   }
 
   function entfernen(note: ContactNoteRow) {
-    setFehlerAn(null);
+    // Vor dem Aufruf: Die Meldung steht sonst erst oben, und die Seite springt
+    setFehlerAn(note.id);
     void action
       .run(async () => {
         await remove({ data: { id: note.id } });
         await router.invalidate({ sync: true });
       })
       .then((ok) => {
+        if (!ok) return;
         // Die Zeile mit dem Knopf ist weg, der Fokus geht auf die Meldung
-        if (ok) action.setNotice({ tone: "ok", text: "Notiz gelöscht.", fokus: true });
-        else setFehlerAn(note.id);
+        setFehlerAn(null);
+        action.setNotice({ tone: "ok", text: "Notiz gelöscht.", fokus: true });
       });
   }
 
@@ -156,16 +169,13 @@ function NotizListe({ contactId, notes, action, fehlerAn, setFehlerAn }: NotizLi
             note={note}
             busy={action.busy}
             fehler={fehlerAn === note.id ? action.notice : null}
-            onAendern={(knopf) => {
-              ausloeser.current = knopf;
-              setAendern(note);
-            }}
+            onAendern={(knopf) => aendernAuf(note, knopf)}
             onLoeschen={() => setLoeschen(note)}
           />
         )}
       />
-      <FormDialog open={aendern !== null} title="Notiz ändern" onClose={aendernZu}>
-        {aendern && <NotizFormular key={aendern.id} contactId={contactId} note={aendern} onClose={aendernZu} />}
+      <FormDialog open={aendern !== null} title="Notiz ändern" onClose={() => aendern && aendernZu(aendern)}>
+        {aendern && <NotizFormular key={aendern.id} contactId={contactId} note={aendern} onClose={() => aendernZu(aendern)} />}
       </FormDialog>
       <ConfirmDialog
         open={loeschen !== null}

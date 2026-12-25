@@ -120,30 +120,34 @@ const BATCH = 1000;
 const noteKey = (contactId: string, externalId: string) => `${contactId}/${externalId}`;
 
 /**
- * Notizen aus einem Umzug, auch zum wiederholten Mal: Was an diesem Kontakt schon einmal ankam, kommt nicht noch einmal,
- * auch nicht nach dem Löschen in Haben. Das entscheidet das Audit-Log wie bei den Tags (tags/import-contact-tags.ts). In der
- * Quelle später bearbeitet: Der neue Text kommt an, solange die Notiz in Haben unverändert ist. Ergibt die Zahl der neuen.
+ * Notizen aus einem Umzug, auch zum wiederholten Mal: Was schon einmal ankam, kommt nicht noch einmal, auch nicht nach dem
+ * Löschen in Haben und nicht, wenn die Notiz in der Quelle jetzt an einem anderen Kontakt hängt. Das entscheidet das
+ * Audit-Log wie bei den Tags (tags/import-contact-tags.ts). Nur mit einem gelöschten Kontakt neu angelegt, kommen auch seine
+ * Notizen wieder. In der Quelle später bearbeitet: Der neue Text kommt an, solange die Notiz in Haben unverändert ist.
+ * Ergibt die Zahl der neuen.
  */
 export async function importLegacyContactNotes(tx: Tx, actor: string, source: LegacySource, notes: readonly LegacyContactNote[]): Promise<number> {
-  const a = schema.auditLog;
-  const earlier = await tx
-    .select({ contactId: sql<string>`${a.newValue} ->> 'contact_id'`, externalId: sql<string>`${a.newValue} ->> 'external_id'` })
-    .from(a)
-    .where(and(eq(a.tableName, "contact_notes"), eq(a.action, "INSERT"), sql`${a.newValue} ->> 'source' = ${source}`));
-  const known = new Set(earlier.map((row) => noteKey(row.contactId, row.externalId)));
-  const fresh = notes.filter((note) => !known.has(noteKey(note.contactId, note.externalId)));
-  const inserted: { id: string }[] = [];
+  const isKnown = await knownNotes(tx, source);
+  const fresh = notes.filter((note) => !isKnown(note));
   for (const start of Array.from({ length: Math.ceil(fresh.length / BATCH) }, (_, i) => i * BATCH)) {
-    const rows = fresh.slice(start, start + BATCH).map((note) => ({ ...note, source, createdBy: actor }));
-    // Hängt eine bekannte Notiz in der Quelle jetzt an einem anderen Kontakt, bleibt sie in Haben, wo sie ist
-    inserted.push(...(await tx.insert(n).values(rows).onConflictDoNothing().returning({ id: n.id })));
+    await tx.insert(n).values(fresh.slice(start, start + BATCH).map((note) => ({ ...note, source, createdBy: actor })));
   }
-  await followSource(
-    tx,
-    source,
-    notes.filter((note) => known.has(noteKey(note.contactId, note.externalId))),
-  );
-  return inserted.length;
+  await followSource(tx, source, notes.filter(isKnown));
+  return fresh.length;
+}
+
+/** Ob eine Notiz schon einmal ankam: an diesem Kontakt oder an einem anderen, den es noch gibt */
+async function knownNotes(tx: Tx, source: LegacySource): Promise<(note: LegacyContactNote) => boolean> {
+  const a = schema.auditLog;
+  const contactId = sql<string>`${a.newValue} ->> 'contact_id'`;
+  const earlier = await tx
+    .select({ contactId, externalId: sql<string>`${a.newValue} ->> 'external_id'`, contactExists: sql<boolean>`${schema.contacts.id} is not null` })
+    .from(a)
+    .leftJoin(schema.contacts, sql`${schema.contacts.id}::text = ${contactId}`)
+    .where(and(eq(a.tableName, "contact_notes"), eq(a.action, "INSERT"), sql`${a.newValue} ->> 'source' = ${source}`));
+  const atContact = new Set(earlier.map((row) => noteKey(row.contactId, row.externalId)));
+  const elsewhere = new Set(earlier.filter((row) => row.contactExists).map((row) => row.externalId));
+  return (note) => atContact.has(noteKey(note.contactId, note.externalId)) || elsewhere.has(note.externalId);
 }
 
 /** In der Quelle bearbeitete Notizen, die in Haben noch niemand geändert hat */
