@@ -94,13 +94,23 @@ describe.skipIf(!testDatabaseUrl)("Verweise zwischen Buchung, Rechnung und Banku
     const { transactionId } = await bezahlteRechnung();
     const journal = await buchhaltung.loadJournal(2026, 3);
     expect(journal.find((e) => e.sourceType === "allocation")?.transactionId).toBe(transactionId);
-    // Bei Ist bucht die Zahlung auch die Umsatzsteuer um; als Betrag steht trotzdem nur das Geld da
-    expect(journal.find((e) => e.sourceType === "allocation")?.betrag).toBe(119_000);
     // Andere Herkünfte haben keinen Umsatz
     expect(journal.find((e) => e.sourceType === "invoice")?.transactionId).toBeNull();
     const forderungen = await buchhaltung.kontenblatt("1400", buchhaltung.ledgerRange({ beginnMonat: 1 }, 2026, "m3"));
     expect(forderungen.zeilen.find((z) => z.sourceType === "allocation")?.transactionId).toBe(transactionId);
   }, 30_000);
+
+  it.each(["SKR03", "SKR04"])(
+    "%s: bei Ist steht die Zahlung im Journal ohne die umgebuchte Umsatzsteuer",
+    async (kontenrahmen) => {
+      await sql`update company set versteuerung = 'ist', kontenrahmen = ${kontenrahmen}`;
+      await bezahlteRechnung();
+      const zahlung = (await buchhaltung.loadJournal(2026, 3)).find((e) => e.sourceType === "allocation");
+      expect(zahlung?.lines.reduce((s, l) => s + l.debit, 0)).toBe(138_000);
+      expect(zahlung?.betrag).toBe(119_000);
+    },
+    30_000,
+  );
 
   it("die Rechnung kennt ihre Buchung, die Zuordnung ihre und nach der Aufhebung die Gegenbuchung", async () => {
     const { invoiceId, transactionId, allocationId } = await bezahlteRechnung();

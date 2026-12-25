@@ -533,6 +533,68 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     expect((await search.runCommandPaletteSearch("Istbetrag", "inhaber")).bookings.hits.map((b) => b.amount)).toEqual([172_550]);
   });
 
+  it.each([
+    // Ist: „nicht fällig“ an „Umsatzsteuer“ neben Bank an Forderungen
+    [
+      "Ist, SKR03",
+      "SKR03",
+      [
+        ["1200", 172_650, 0],
+        ["1400", 0, 172_650],
+        ["1766", 27_566, 0],
+        ["1776", 0, 27_566],
+      ],
+      "1.726,50",
+    ],
+    [
+      "Ist, SKR04",
+      "SKR04",
+      [
+        ["1800", 172_650, 0],
+        ["1200", 0, 172_650],
+        ["3816", 27_566, 0],
+        ["3806", 0, 27_566],
+      ],
+      "1.726,50",
+    ],
+    // § 13b vor der Leistung bezahlt: Steuer und Vorsteuer geparkt
+    [
+      "§ 13b geparkt, SKR03",
+      "SKR03",
+      [
+        ["4964", 12_345, 0],
+        ["1548", 2_346, 0],
+        ["1725", 0, 2_346],
+        ["1200", 0, 12_345],
+      ],
+      "123,45",
+    ],
+    [
+      "§ 13b geparkt, SKR04",
+      "SKR04",
+      [
+        ["6837", 12_345, 0],
+        ["1434", 2_346, 0],
+        ["3865", 0, 2_346],
+        ["1800", 0, 12_345],
+      ],
+      "123,45",
+    ],
+  ] as [string, string, [string, number, number][], string][])(
+    "%s: findet eine Buchung über den Betrag, den der Treffer zeigt",
+    async (fall, rahmen, zeilen, betrag) => {
+      await sql.begin(async (t) => {
+        const [e] = await t`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values ('2026-11-21', ${`Betragsuche ${fall}`}, 'manuell', gen_random_uuid(), ${rahmen}) returning id`;
+        for (const [account, debit, credit] of zeilen)
+          await t`insert into journal_lines (entry_id, account, debit, credit) values (${e!.id}, ${account}, ${debit}, ${credit})`;
+        await t`update journal_entries set locked_at = now() where id = ${e!.id}`;
+      });
+      const treffer = (await search.runCommandPaletteSearch(betrag, "inhaber")).bookings.hits.find((b) => b.description === `Betragsuche ${fall}`);
+      expect(treffer?.amount).toBe(zeilen[0]![1]);
+    },
+  );
+
   it("zeigt bei Darlehen die aktuelle Restschuld wie die Seite Darlehen", async () => {
     const bank = await import("../modules/bank/index.ts");
     const [loan] = await sql`insert into loans (name, lender, term, purpose, opening_balance)

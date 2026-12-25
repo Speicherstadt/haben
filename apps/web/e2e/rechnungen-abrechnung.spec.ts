@@ -513,6 +513,12 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeVisible();
   await expect(page.getByRole("link", { name: `Rechnung ${number}` })).toBeVisible();
+  // Zurück im Verlauf zeigt der Router zuerst die alten Daten: Der Abschnitt geht auf, sobald der Lieferschein geladen ist
+  await page.goBack();
+  await expect(editorAbschnittKopf(page, "Lieferscheine")).toContainText("1 erfasst");
+  await editorAbschnittOffen(page, "Lieferscheine", true);
+  await lieferscheine.getByRole("link", { name: "Lieferschein ohne Nummer" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   const ausRechnung = page.getByRole("form", { name: "Lieferscheinentwurf" });
   await expect(ausRechnung.getByRole("combobox", { name: "Bezeichnung Position 1" })).toHaveValue("1. Abschlag Relaunch Website");
   await page.getByRole("button", { name: "Festschreiben" }).click();
