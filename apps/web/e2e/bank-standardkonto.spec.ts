@@ -177,7 +177,7 @@ test("ein PayPal-Konto als Privatkonto: ohne Saldo, private Umsätze lassen sich
   await expect(dialog.getByLabel("Sachkonto")).toHaveCount(0);
   await expect(dialog.getByLabel("Anfangsbestand")).toHaveCount(0);
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await mitServerAufrufen(page, () => dialog.getByRole("button", { name: "Speichern" }).click());
   await expect(dialog).toBeHidden();
 
   await gehe(page, "/bank");
@@ -190,9 +190,11 @@ test("ein PayPal-Konto als Privatkonto: ohne Saldo, private Umsätze lassen sich
   const einkauf = page.locator(".tx-wrap").filter({ hasText: "Blumen Beispiel" });
   await umsatzWaehlen(einkauf.locator(".tx-row"));
   await expect(kachel("PayPal")).not.toContainText("€");
-  await page.getByRole("complementary", { name: "Zuordnung" }).getByRole("button", { name: "Privat, kein Betriebsvorgang" }).click();
+  // Ohne Warten bräche das Neuladen das Kennzeichnen ab
+  const kennzeichnen = page.getByRole("complementary", { name: "Zuordnung" }).getByRole("button", { name: "Privat, kein Betriebsvorgang" });
+  await mitServerAufrufen(page, () => kennzeichnen.click());
   await gehe(page, "/bank?filter=alle");
-  await expect(einkauf).toContainText("Privat");
+  await expect(einkauf).toContainText("kein Betriebsvorgang");
   await expect(kachel("PayPal")).not.toContainText("offen");
 });
 
