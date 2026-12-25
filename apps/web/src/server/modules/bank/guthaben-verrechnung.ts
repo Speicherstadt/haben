@@ -78,17 +78,14 @@ async function aufladungen(q: Db | Tx, id?: string): Promise<Aufladungsrest[]> {
   return [...rows].map((r) => ({ ...r, betrag: Number(r.betrag), rest: Number(r.rest) }));
 }
 
-/** Ob der Beleg ein Anlagegut enthält, ganz oder als eine seiner Positionen */
+/** Ob der Beleg Anlagegüter kauft; neben laufenden Ausgaben bucht ein Beleg keine (splitIssues) */
 async function mitAnlagegut(q: Db | Tx, documentId: string): Promise<boolean> {
   const d = schema.documents;
   const [row] = await q
-    .select({
-      anlage: sql<boolean>`coalesce(${belegKategorieSql(d.id, d.category)} = 'anlage', false)
-        or exists (select 1 from document_splits p where p.document_id = ${d.id} and p.category = 'anlage')`,
-    })
+    .select({ kategorie: belegKategorieSql(d.id, d.category) })
     .from(d)
     .where(eq(d.id, documentId));
-  return row?.anlage === true;
+  return row?.kategorie === "anlage";
 }
 
 /**
