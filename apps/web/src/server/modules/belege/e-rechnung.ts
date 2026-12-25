@@ -30,8 +30,10 @@ async function lesen(id: string) {
     // ZUGFeRD 1.0 hat keine Angaben nach EN 16931, seine Elementnamen läse niemand: Es bleibt beim PDF
     if (dokument.root.name === "CrossIndustryDocument") return { art: "keine" as const };
     return { art: "gelesen" as const, dokument };
-  } catch {
-    return { art: "unlesbar" as const };
+  } catch (fehler) {
+    // XML, das keine Rechnung ist (etwa ein Kontoauszug), ließ sich lesen und trägt nur keine E-Rechnung
+    const fremd = fehler instanceof Error && fehler.message.startsWith("Unknown XML format");
+    return { art: fremd ? ("keine" as const) : ("unlesbar" as const) };
   }
 }
 

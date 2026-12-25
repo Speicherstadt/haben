@@ -1,6 +1,7 @@
 import type { DocumentAttachment, DocumentElement, EInvoiceDocument } from "@speicherstadt/einvoice/read-document";
 import { bgName, btName } from "./e-rechnung-begriffe.ts";
 import { codeText, kennungsart, waehrungszeichen } from "./e-rechnung-codes.ts";
+import { formatIban } from "./format.ts";
 import { STEUERSAETZE, verschoben, zusammengefasst } from "./e-rechnung-zeilen.ts";
 
 export interface ERechnungZeile {
@@ -37,6 +38,12 @@ export interface ERechnungAnsicht {
 
 /** Mehr Angaben zeigt keine Seite mehr sinnvoll an; die Datei bleibt vollständig abrufbar */
 export const MAX_ANGABEN = 20_000;
+/** Namen und Werte zusammen; ein Absender bläht die Antwort sonst mit wenigen langen Angaben auf */
+const MAX_ZEICHEN = 1_000_000;
+/** Ein längerer Pfad aus Elementnamen wird gekürzt, er steht in jeder Zeile seines Zweigs */
+const MAX_NAME = 200;
+/** Längere Zahlen bleiben, wie sie sind: Die Ausdrücke zum Gliedern laufen quadratisch */
+const MAX_ZIFFERN = 40;
 
 const DATEN = new Set(["BT-2", "BT-7", "BT-9", "BT-26", "BT-72", "BT-73", "BT-74", "BT-134", "BT-135"]);
 const BETRAEGE = new Set(
@@ -49,7 +56,7 @@ const MENGEN = new Set(["BT-129", "BT-149"]);
 /** Eine Dezimalzahl mit Tausenderpunkt und Komma, als Text und damit ohne Rundung */
 function deutscheZahl(wert: string, nachkomma: (stellen: string) => string): string {
   const zahl = /^(-?)(\d+)(?:\.(\d+))?$/.exec(wert);
-  if (!zahl) return wert;
+  if (wert.length > MAX_ZIFFERN || !zahl) return wert;
   const [, vorzeichen, ganz = "", nach = ""] = zahl;
   const stellen = nachkomma(nach);
   return `${vorzeichen}${ganz.replace(/\B(?=(\d{3})+$)/g, ".")}${stellen ? "," : ""}${stellen}`;
@@ -62,6 +69,8 @@ export function angabeText(term: string | undefined, wert: string, element?: str
     const datum = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(wert);
     return datum ? `${datum[3]}.${datum[2]}.${datum[1]}` : wert;
   }
+  // IBAN des Empfängers und des belasteten Kontos zum Abgleichen in Vierergruppen
+  if ((term === "BT-84" || term === "BT-91") && /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(wert)) return formatIban(wert);
   if (PROZENTE.has(term)) return /^-?\d+(\.\d+)?$/.test(wert) ? `${wert.replace(".", ",")} %` : wert;
   // Beträge mit mindestens zwei Nachkommastellen, Mengen ohne die Nullen am Ende
   if (BETRAEGE.has(term)) return deutscheZahl(wert, (nach) => nach.padEnd(2, "0"));
@@ -79,7 +88,8 @@ interface Waehrungen {
 function waehrungVon(element: DocumentElement, waehrungen: Waehrungen): string | undefined {
   if (!BETRAEGE.has(element.term ?? "")) return undefined;
   const code = element.attributes.currencyID ?? (element.term === "BT-111" ? waehrungen.buchung : waehrungen.rechnung);
-  return code === undefined ? undefined : waehrungszeichen(code);
+  // Ein Währungscode hat drei Zeichen; längeres stünde hinter jedem Betrag
+  return code === undefined || code.length > 3 ? undefined : waehrungszeichen(code);
 }
 
 /** Zeilen eines Elements ohne Kinder: sein Wert und seine Attribute. `pfad` benennt, was keine Nummer hat */
@@ -89,7 +99,7 @@ function zeilenVon(element: DocumentElement, pfad: string[], waehrungen: Waehrun
   const steuerschema = element.name === "ID" && pfad.at(-1) === "TaxScheme";
   const typ = element.name === "TypeCode" || element.name === "DocumentTypeCode";
   const artName = steuerschema || (typ && element.value === "VAT") ? "Steuerart" : typ ? "Art der Unterlage" : undefined;
-  const name = (element.term && btName(element.term)) || artName || [...pfad, element.name].join(" › ");
+  const name = (element.term && btName(element.term)) || artName || [...pfad, element.name].join(" › ").slice(0, MAX_NAME);
   const zeilen: ERechnungZeile[] = [];
   const zusatz: string[] = waehrung ? [waehrung] : [];
   for (const [attribut, wert] of Object.entries(element.attributes)) {
@@ -124,18 +134,20 @@ const hatBetrag = (element: DocumentElement): boolean => BETRAEGE.has(element.te
 /** Was eine andere Angabe schon sagt: Ob Nachlass oder Zuschlag, nennt die Gruppe; das Schema einer Steuernummer ihr Name */
 function kinderOhneDoppeltes(element: DocumentElement): DocumentElement[] {
   const nummer = element.name === "PartyTaxScheme" && element.children.some((kind) => kind.name === "CompanyID" && kind.term);
-  const nachlass = /^BG-(20|21|27|28)$/.test(element.term ?? "") || element.name === "AppliedTradeAllowanceCharge";
+  // Am Preis (BT-147, BT-148) hat der Nachlass keine eigene Gruppe, bei UBL aber denselben Schalter wie dort
+  const amPreis = element.name === "AppliedTradeAllowanceCharge" || element.children.some((kind) => kind.term === "BT-147");
+  const nachlass = /^BG-(20|21|27|28)$/.test(element.term ?? "") || amPreis;
   return element.children.filter((kind) => !(nummer && kind.name === "TaxScheme") && !(nachlass && kind.name === "ChargeIndicator"));
 }
 
 /** Alle Angaben als Abschnitte je Gruppe; Hüllen ohne Gruppe gehen in der umgebenden auf */
 function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; gekuerzt: boolean } {
   const waehrungen: Waehrungen = { rechnung: ersterWert(wurzel, "BT-5"), buchung: ersterWert(wurzel, "BT-6") };
-  const mitBetraegen = waehrungen.rechnung !== undefined && hatBetrag(wurzel);
+  const mitBetraegen = waehrungen.rechnung !== undefined && waehrungen.rechnung.length <= 3 && hatBetrag(wurzel);
   const alles: ERechnungAbschnitt = { titel: "Rechnung", zeilen: [], abschnitte: [] };
-  const stand = { rest: MAX_ANGABEN, gekuerzt: false };
+  const stand = { rest: MAX_ANGABEN, zeichen: MAX_ZEICHEN, gekuerzt: false };
   function sammeln(element: DocumentElement, ziel: ERechnungAbschnitt, pfad: string[]) {
-    if (stand.rest <= 0) {
+    if (stand.rest <= 0 || stand.zeichen <= 0) {
       stand.gekuerzt = true;
       return;
     }
@@ -145,6 +157,7 @@ function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; geku
       if (element.term === "BT-5" && mitBetraegen) return;
       const zeilen = zeilenVon(element, pfad, waehrungen);
       stand.rest -= zeilen.length;
+      stand.zeichen -= zeilen.reduce((summe, zeile) => summe + zeile.name.length + zeile.wert.length, 0);
       ziel.zeilen.push(...zeilen);
       return;
     }

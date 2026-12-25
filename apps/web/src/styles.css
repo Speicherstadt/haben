@@ -2687,14 +2687,18 @@ fieldset.card > legend + * { clear: both; }
 .beleg-mit-e-rechnung > .segmented { align-self: flex-start; margin: 8px 12px; }
 .beleg-mit-e-rechnung > .beleg-ansicht { height: var(--viewer-height); }
 .e-rechnung { flex: 1 1 auto; max-height: var(--viewer-height); min-height: 0; overflow: auto; padding: 4px 16px 16px; background: var(--surface); overflow-wrap: anywhere; }
-:is(.preview-pane-file, .preview-dialog-body) :is(.e-rechnung) { max-height: none; }
-.e-rechnung h3, .e-rechnung h4 { margin: 16px 0 4px; }
+/* Nur unmittelbar darin: Im Fenster der Listen rollt die Darstellung in ihrem eigenen Feld */
+:is(.preview-pane-file, .preview-dialog-body) > .e-rechnung, :is(.preview-pane-file, .preview-dialog-body) > .beleg-mit-e-rechnung > .e-rechnung { max-height: none; }
+.e-rechnung:focus-visible { outline-offset: -2px; }
+.e-rechnung :is(h2, h3, h4) { margin: 16px 0 4px; font-size: 14px; font-weight: 600; }
+.e-rechnung h2 { font-size: 16px; }
+.beleg-mit-e-rechnung > .banner { margin: 8px 12px 0; }
 .e-rechnung-untergruppe { padding-left: 12px; border-left: 2px solid var(--line-soft); }
 .e-rechnung-angaben { margin: 0; }
+/* Schmale Spalte und Handy: Der Wert bricht unter den Namen um, ohne Size-Container (die Ansicht steht auch in Editoren) */
 .e-rechnung-angaben > div { display: flex; flex-wrap: wrap; column-gap: 12px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
 .e-rechnung-angaben dt { flex: 0 1 15rem; color: var(--muted); }
-.e-rechnung-angaben dd { flex: 1 1 14rem; min-width: 0; margin: 0; white-space: pre-line; }
-/* Schmale Spalte und Handy: Der Wert bricht unter den Namen um, ohne Size-Container (die Ansicht steht auch in Editoren) */
+.e-rechnung-angaben dd { font-variant-numeric: tabular-nums; flex: 1 1 14rem; min-width: 0; margin: 0; white-space: pre-line; }
 .beleg-laedt { padding: 16px; }
 /* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, Schrift 13 px und wenig Abstand zwischen den Teilen (4 px,
    schmal 2 px), damit sie neben dem Formular in eine Zeile passt (DESIGN.md, „Seitenansicht des Belegs“) */

@@ -66,6 +66,17 @@ test("ZUGFeRD zeigt die E-Rechnung und schaltet auf das PDF um", async ({ page }
   await expect(darstellung).toBeVisible();
 });
 
+test("Im Fenster der Belegliste rollt die Darstellung selbst, „Nächster Beleg“ bleibt im Blick", async ({ page }) => {
+  await page.setViewportSize(HANDY);
+  await gehe(page, "/belege?suche=erechnung-anzeige");
+  await page.getByRole("button", { name: new RegExp(`^Vorschau von .*RE-ANZEIGE-1|^Vorschau von ${NAMEN[0]}`) }).click();
+  const fenster = page.getByRole("dialog");
+  const darstellung = fenster.getByRole("region", { name: "E-Rechnung", exact: true });
+  await expect(darstellung).toContainText("RE-ANZEIGE-1");
+  await expect(fenster.getByRole("button", { name: "Nächster Beleg" })).toBeInViewport();
+  expect(await darstellung.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+});
+
 test("Reines XML am Handy, hell und dunkel, ohne Umschalter", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await oeffnen(page, NAMEN[1]);

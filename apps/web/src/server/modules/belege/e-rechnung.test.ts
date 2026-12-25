@@ -45,6 +45,12 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung eines Belegs (Postgres, #3902)", (
     expect(await modul.belegERechnung(await hochladen(bytes(gross), "gross.xml"))).toEqual({ art: "zu_gross" });
   }, 60_000);
 
+  it("nennt ein lesbares XML, das keine Rechnung ist, nicht unlesbar", async () => {
+    const kontoauszug = '<?xml version="1.0"?><Document><BkToCstmrStmt><Stmt><Id>1</Id></Stmt></BkToCstmrStmt></Document>';
+    expect(await modul.belegERechnung(await hochladen(bytes(kontoauszug), "auszug.xml"))).toEqual({ art: "keine" });
+    expect(await modul.belegERechnung(await hochladen(bytes("<Invoice><ID>1</Invoice>"), "kaputt.xml"))).toEqual({ art: "unlesbar" });
+  });
+
   it("zeigt für ZUGFeRD 1.0 keine Darstellung, das PDF bleibt", async () => {
     const alt = "<CrossIndustryDocument><HeaderExchangedDocument><ID>471102</ID></HeaderExchangedDocument></CrossIndustryDocument>";
     expect(await modul.belegERechnung(await hochladen(bytes(alt), "alt.xml"))).toEqual({ art: "keine" });

@@ -231,7 +231,7 @@ Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fe
 
 ### E-Rechnung ansehen
 
-Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML: Rechnung, Verkäufer und Käufer, Positionen, Umsatzsteuer und Summen, Zahlung, Lieferung, Anhänge. Maßgeblich ist das XML, nicht das sichtbare PDF. Bei ZUGFeRD schaltest du über der Vorschau zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung sind, steht zuerst das PDF. Anhänge aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab. Für ZUGFeRD 1.0 gibt es diese Ansicht nicht, dort bleibt es beim PDF.
+Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML: Rechnung, Verkäufer und Käufer, Positionen, Umsatzsteuer und Summen, Zahlung, Lieferung, Anhänge. Maßgeblich ist das XML, nicht das sichtbare PDF (BMF-Schreiben vom 15.10.2024, III C 2 - S 7287-a/23/10001 :007, Rn. 31). Bei ZUGFeRD schaltest du über der Vorschau zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung im Sinne des [§ 14 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html) sind (dasselbe Schreiben, Rn. 30), steht zuerst das PDF. Anhänge aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab. Für ZUGFeRD 1.0 gibt es diese Ansicht nicht, dort bleibt es beim PDF.
 
 ## KI-Auslesung
 
@@ -744,7 +744,7 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 | Bezahlt | Gebucht und ganz bezahlt, auch mit ausgebuchtem Skonto oder verrechnet; dahinter der Tag der letzten Zahlung. Die einzelnen Zahlungen stehen am Beleg unter **Zahlungen** ([Belege bezahlen](belege-bezahlen.md#zahlungen-am-gebuchten-beleg)). |
 | Storniert | Gebucht und per Gegenbuchung aufgehoben, siehe [Stornieren und neu erfassen](#stornieren-und-neu-erfassen). |
 
-Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für XML und HEIC zeigt Haben keine Vorschau, sondern einen Link zum Öffnen der Datei.
+Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für HEIC und für XML, das Haben nicht [als E-Rechnung anzeigen](#e-rechnung-ansehen) kann, zeigt es keine Vorschau, sondern einen Link zum Öffnen der Datei.
 
 ## Grenzen
 

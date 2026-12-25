@@ -3,6 +3,7 @@ import { getBelegERechnung } from "../server/functions/e-rechnung.ts";
 import { Belegansicht, type WortKlick } from "./Belegansicht.tsx";
 import { useVorschauDaten } from "./DokumentVorschau.tsx";
 import { ERechnungAnsicht } from "./ERechnungAnsicht.tsx";
+import { Icon } from "./Icon.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 import { Segmented } from "./Segmented.tsx";
 
@@ -29,13 +30,41 @@ function MitERechnung(props: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNod
   const [wahl, setWahl] = useState<"erechnung" | "pdf" | null>(null);
   const pdf = beleg.mimeType === "application/pdf";
   if (!daten && !fehler) return <p className="muted beleg-laedt">Vorschau wird geladen…</p>;
-  if (daten?.art !== "ansicht") return <Datei {...props} grund={daten?.art} />;
+  // Bei einem PDF bliebe der Ladefehler sonst unbemerkt, die Datei selbst steht darunter
+  if (fehler && pdf) {
+    return (
+      <div className="beleg-mit-e-rechnung">
+        <div className="banner banner-warn" role="alert">
+          <Icon name="alert" />
+          <span>{OHNE_DARSTELLUNG.fehler}</span>
+        </div>
+        <Datei {...props} />
+      </div>
+    );
+  }
+  if (daten?.art !== "ansicht") return <Datei {...props} grund={fehler ? "fehler" : daten?.art} />;
   const darstellung = <ERechnungAnsicht belegId={beleg.id} ansicht={daten.ansicht} />;
-  if (!pdf) return darstellung;
+  // Steht über dem Umschalter: Bei MINIMUM und BASIC-WL ist zuerst das PDF gewählt
+  const warnung = daten.ansicht.keineERechnung && (
+    <div className="banner banner-warn" role="note">
+      <Icon name="alert" />
+      <span>Das Profil MINIMUM oder BASIC-WL ist keine E-Rechnung im Sinne des Umsatzsteuergesetzes.</span>
+    </div>
+  );
+  if (!pdf)
+    return warnung ? (
+      <div className="beleg-mit-e-rechnung">
+        {warnung}
+        {darstellung}
+      </div>
+    ) : (
+      darstellung
+    );
   // MINIMUM und BASIC-WL sind keine E-Rechnung, dort ist das PDF die Rechnung
   const gewaehlt = wahl ?? (daten.ansicht.keineERechnung ? "pdf" : "erechnung");
   return (
     <div className="beleg-mit-e-rechnung">
+      {warnung}
       <Segmented
         label="Darstellung der Rechnung"
         value={gewaehlt}
@@ -54,6 +83,7 @@ const OHNE_DARSTELLUNG = {
   unlesbar: "Das XML dieser Rechnung lässt sich nicht lesen.",
   zu_gross: "Diese E-Rechnung ist zu groß für die Darstellung.",
   keine: null,
+  fehler: "Die E-Rechnung ließ sich nicht laden.",
 };
 
 function Datei({ beleg, onWort, wahl, grund }: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNode; grund?: keyof typeof OHNE_DARSTELLUNG | undefined }) {

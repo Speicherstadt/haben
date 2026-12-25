@@ -8,7 +8,6 @@ export function ERechnungAnsicht({ belegId, ansicht }: { belegId: string; ansich
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: Der Bereich rollt und nimmt dafür den Fokus an (WCAG 2.1.1)
     <section className="e-rechnung" aria-label="E-Rechnung" tabIndex={0}>
-      {ansicht.keineERechnung && <p className="banner banner-warn">Das Profil MINIMUM oder BASIC-WL ist keine E-Rechnung im Sinne des Umsatzsteuergesetzes.</p>}
       <Abschnitt abschnitt={ansicht.alles} ebene={0} />
       {ansicht.gekuerzt && <p className="muted">Die Rechnung ist zu groß, um alles zu zeigen. Vollständig ist die Datei.</p>}
       {ansicht.anhaenge.length > 0 && (
@@ -39,7 +38,8 @@ export function ERechnungAnsicht({ belegId, ansicht }: { belegId: string; ansich
 }
 
 function Abschnitt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: number }) {
-  const Titel = ebene === 0 ? "h3" : "h4";
+  // Je Ebene eine Stufe, damit die Überschriften die Gliederung wiedergeben
+  const Titel = ebene === 0 ? "h2" : ebene === 1 ? "h3" : "h4";
   return (
     <div className={ebene > 1 ? "e-rechnung-untergruppe" : undefined}>
       <Titel>{abschnitt.titel}</Titel>
@@ -48,7 +48,7 @@ function Abschnitt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene:
           {abschnitt.zeilen.map((zeile, nr) => (
             <div key={nr}>
               <dt title={zeile.bt}>{zeile.name}</dt>
-              <dd>{zeile.wert}</dd>
+              <dd className={/^BT-(84|91)$/.test(zeile.bt ?? "") ? "mono" : undefined}>{zeile.wert}</dd>
             </div>
           ))}
         </dl>

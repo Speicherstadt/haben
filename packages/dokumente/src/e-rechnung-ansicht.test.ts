@@ -139,6 +139,15 @@ describe("eRechnungAnsicht", () => {
     ]);
   });
 
+  it("fasst nicht zusammen, wenn Brutto- und Nettopreis je eine Preisbasis nennen", () => {
+    const basis = (preis: string) => `<${preis}><ChargeAmount>5.00</ChargeAmount><BasisQuantity unitCode="H87">100</BasisQuantity></${preis}>`;
+    const { alles } = ansicht(
+      `<CrossIndustryInvoice><SupplyChainTradeTransaction><IncludedSupplyChainTradeLineItem><SpecifiedLineTradeAgreement>${basis("GrossPriceProductTradePrice")}${basis("NetPriceProductTradePrice")}</SpecifiedLineTradeAgreement></IncludedSupplyChainTradeLineItem></SupplyChainTradeTransaction></CrossIndustryInvoice>`,
+    );
+    const preisbasis = zeilen(alles).filter((zeile) => zeile.bt === "BT-149" || zeile.bt === "BT-150");
+    expect(preisbasis.map((zeile) => zeile.wert)).toEqual(["100", "Stück (H87)", "100", "Stück (H87)"]);
+  });
+
   it("stellt den Verwendungszweck zur Zahlung", () => {
     for (const name of ["brutto-980-zugferd.xml", "brutto-980-xrechnung-ubl.xml"]) {
       const { alles } = ansicht(readFileSync(new URL(name, ordner), "utf8"));
@@ -169,6 +178,18 @@ describe("eRechnungAnsicht", () => {
     expect(zeilen(alles).map((zeile) => zeile.wert)).toEqual(["1,00"]);
   });
 
+  it("lässt den Schalter auch beim Rabatt auf den Preis einer UBL-Rechnung weg", () => {
+    // UBL 2.1 verlangt am Preisnachlass (BT-147, BT-148) ein ChargeIndicator „false“
+    const { alles } = ansicht(
+      "<Invoice><InvoiceLine><Price><PriceAmount>9.00</PriceAmount><AllowanceCharge><ChargeIndicator>false</ChargeIndicator><Amount>1.00</Amount><BaseAmount>10.00</BaseAmount></AllowanceCharge></Price></InvoiceLine></Invoice>",
+    );
+    expect(zeilen(alles).map((zeile) => [zeile.name, zeile.wert])).toEqual([
+      ["Einzelpreis netto", "9,00"],
+      ["Rabatt auf den Preis", "1,00"],
+      ["Listenpreis", "10,00"],
+    ]);
+  });
+
   it("schreibt Mengen deutsch", () => {
     expect(["12.5", "1.000", "123456.789", "-2"].map((wert) => angabeText("BT-129", wert))).toEqual(["12,5", "1", "123.456,789", "-2"]);
   });
@@ -177,7 +198,13 @@ describe("eRechnungAnsicht", () => {
     const { alles } = ansicht(readFileSync(new URL("brutto-980-xrechnung-ubl.xml", ordner), "utf8"));
     expect(alles.zeilen.map((zeile) => zeile.bt)).not.toContain("BT-110");
     const summen = alles.abschnitte.find((abschnitt) => abschnitt.bg === "BG-22");
-    expect(summen?.zeilen.map((zeile) => zeile.bt)).toContain("BT-110");
+    const bts = summen?.zeilen.map((zeile) => zeile.bt) ?? [];
+    expect(bts.indexOf("BT-110")).toBe(bts.indexOf("BT-112") - 1);
+  });
+
+  it("schreibt die IBAN zum Abgleichen in Vierergruppen", () => {
+    expect(angabeText("BT-84", "DE89370400440532013000")).toBe("DE89 3704 0044 0532 0130 00");
+    expect(angabeText("BT-84", "1234567")).toBe("1234567");
   });
 
   it("nennt die Art einer Kennung", () => {
