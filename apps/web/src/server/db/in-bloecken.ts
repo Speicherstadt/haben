@@ -1,6 +1,8 @@
-/** Lädt zu vielen Kennungen in Blöcken: Postgres nimmt je Abfrage höchstens 65.535 Parameter */
+const BLOCK = 5000;
+
+/** Lädt zu vielen Kennungen in Blöcken, einen nach dem anderen: Postgres nimmt je Abfrage höchstens 65.535 Parameter */
 export async function inBloecken<T>(ids: readonly string[], lade: (block: string[]) => Promise<T[]>): Promise<T[]> {
-  const result: T[] = [];
-  for (let i = 0; i < ids.length; i += 5000) result.push(...(await lade(ids.slice(i, i + 5000))));
-  return result;
+  if (ids.length === 0) return [];
+  const erste = await lade(ids.slice(0, BLOCK));
+  return ids.length > BLOCK ? erste.concat(await inBloecken(ids.slice(BLOCK), lade)) : erste;
 }
