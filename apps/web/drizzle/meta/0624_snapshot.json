@@ -1,5 +1,5 @@
 {
-  "id": "53efedc3-ebc8-4254-817e-76ecfec93001",
+  "id": "e99bd513-fda8-4c53-9065-a068f9356346",
   "prevId": "77493023-6f12-455c-93ef-51839e068a0e",
   "version": "7",
   "dialect": "postgresql",
@@ -4495,6 +4495,101 @@
           "value": "\"bank_opening_balances\".\"kind\" in ('confirmed', 'set')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.bank_pending_transactions": {
+      "name": "bank_pending_transactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bank_account_id": {
+          "name": "bank_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_date": {
+          "name": "booking_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pending_counterparty_name": {
+          "name": "pending_counterparty_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "pending_counterparty_iban": {
+          "name": "pending_counterparty_iban",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pending_purpose": {
+          "name": "pending_purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bank_pending_transactions_account": {
+          "name": "bank_pending_transactions_account",
+          "columns": [
+            {
+              "expression": "bank_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bank_pending_transactions_bank_account_id_bank_accounts_id_fk": {
+          "name": "bank_pending_transactions_bank_account_id_bank_accounts_id_fk",
+          "tableFrom": "bank_pending_transactions",
+          "tableTo": "bank_accounts",
+          "columnsFrom": [
+            "bank_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.bank_private_marks": {
@@ -25156,180 +25251,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.scheduled_mails": {
-      "name": "scheduled_mails",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quote_id": {
-          "name": "quote_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "send_at": {
-          "name": "send_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'planned'"
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recipient": {
-          "name": "recipient",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "copy_to_me": {
-          "name": "copy_to_me",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_person_copy": {
-          "name": "contact_person_copy",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attachment_ids": {
-          "name": "attachment_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "scheduled_mails_open_invoice": {
-          "name": "scheduled_mails_open_invoice",
-          "columns": [
-            {
-              "expression": "invoice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "scheduled_mails_open_quote": {
-          "name": "scheduled_mails_open_quote",
-          "columns": [
-            {
-              "expression": "quote_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "scheduled_mails_invoice_id_invoices_id_fk": {
-          "name": "scheduled_mails_invoice_id_invoices_id_fk",
-          "tableFrom": "scheduled_mails",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "scheduled_mails_quote_id_quotes_id_fk": {
-          "name": "scheduled_mails_quote_id_quotes_id_fk",
-          "tableFrom": "scheduled_mails",
-          "tableTo": "quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "scheduled_mails_document": {
-          "name": "scheduled_mails_document",
-          "value": "num_nonnulls(\"scheduled_mails\".\"invoice_id\", \"scheduled_mails\".\"quote_id\") = 1"
-        },
-        "scheduled_mails_status": {
-          "name": "scheduled_mails_status",
-          "value": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed', 'unresolved')"
-        },
-        "scheduled_mails_note": {
-          "name": "scheduled_mails_note",
-          "value": "(\"scheduled_mails\".\"status\" in ('dropped', 'failed', 'unresolved')) = (\"scheduled_mails\".\"note\" is not null)"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.seal_contents": {

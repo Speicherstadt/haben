@@ -1,11 +1,13 @@
 import { vividIban } from "@haben/import";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { abrufLaeuft, SCHON_IM_ABRUF } from "./abruf-sperre.ts";
 import { accountForIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
-import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt } from "./konto-uebernahme.ts";
+import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, verbindungenSperren } from "./konto-uebernahme.ts";
 import { type VividErgebnis, vividAbrufen, vividClientFor } from "./vivid-abruf.ts";
+import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -64,6 +66,7 @@ export async function vividVerbinden(actor: string, input: z.input<typeof vividV
   }
   const neu: string[] = [];
   const { id, beenden } = await withActor(actor, async (tx) => {
+    await verbindungenSperren(tx);
     const vorherige = [
       ...(await tx.select({ accounts: schema.vividConnections.accounts }).from(schema.vividConnections)),
       ...(await tx.select({ accounts: schema.fintsConnections.accounts }).from(schema.fintsConnections)),
@@ -93,7 +96,9 @@ export async function vividVerbinden(actor: string, input: z.input<typeof vividV
     return { id: row!.id, beenden };
   });
   await zustimmungenBeenden(beenden);
-  const ergebnis = await vividAbrufen(actor, id, now, "Vivid verbunden");
+  const ergebnis = abrufLaeuft(id)
+    ? { ok: true, meldung: `Vivid verbunden. ${SCHON_IM_ABRUF}`, hinweise: [], neu: 0 }
+    : await vividAbrufen(actor, id, now, "Vivid verbunden");
   const ohneIban = euro.length - abrufbar.length;
   return {
     ...ergebnis,
@@ -134,8 +139,9 @@ export async function listVividConnections() {
 
 /** Trennt eine Vivid-Verbindung: Der Schlüssel wird gelöscht, die Umsätze bleiben. In Vivid gilt er weiter, bis man ihn dort löscht. */
 export async function removeVividConnection(actor: string, id: string): Promise<void> {
-  const [row] = await withActor(actor, (tx) =>
-    tx.delete(schema.vividConnections).where(eq(schema.vividConnections.id, id)).returning({ id: schema.vividConnections.id }),
-  );
-  if (!row) throw new BankError("Verbindung nicht gefunden.");
+  await withActor(actor, async (tx) => {
+    const [row] = await tx.delete(schema.vividConnections).where(eq(schema.vividConnections.id, id)).returning({ id: schema.vividConnections.id });
+    if (!row) throw new BankError("Verbindung nicht gefunden.");
+    await verwaisteVormerkungenLoeschen(tx);
+  });
 }
