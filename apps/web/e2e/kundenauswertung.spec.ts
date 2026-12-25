@@ -77,17 +77,28 @@ test("Kunden: ein Zeitraum, der nicht geht, meldet sich am Feld; Enter behält d
   await expect(bis).toHaveAccessibleDescription(/Höchstens 3 Kalenderjahre\./);
   await expect(page).toHaveURL(new RegExp(`von=${VON}`));
 
+  // Die Meldung geht, sobald das geänderte Feld verlassen ist
   await von.fill(`${YEAR}-01-01`);
+  await von.press("Tab");
+  await expect(form.getByRole("alert")).toHaveCount(0);
   await expect(bis).not.toHaveAccessibleDescription(/Kalenderjahre/);
   await von.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden ${YEAR}`);
   await expect(von).toBeFocused();
 
-  // Zurück: Die Felder zeigen wieder den Zeitraum der Adresse, auch nach einem Text, der kein Datum ist
-  await bis.fill("abc");
+  // Zurück und Vorwärts: Die Felder zeigen den Zeitraum der Adresse, auch nach einer Meldung oder einem Text, der kein Datum ist
+  await bis.fill(`${YEAR - 2}-12-31`);
+  await form.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Bis liegt vor Von.");
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden 01.01.${YEAR - 1}–31.12.${YEAR}`);
   await expect(von).toHaveValue(`01.01.${YEAR - 1}`);
+  await expect(bis).toHaveValue(`31.12.${YEAR}`);
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  await bis.fill("abc");
+  await page.goForward();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden ${YEAR}`);
+  await expect(von).toHaveValue(`01.01.${YEAR}`);
   await expect(bis).toHaveValue(`31.12.${YEAR}`);
 });
 
