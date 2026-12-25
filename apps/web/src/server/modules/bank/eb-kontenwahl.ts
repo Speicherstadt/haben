@@ -134,7 +134,7 @@ export async function fruehereVersucheErsetzen(tx: Tx, z: Zustimmung, ersetzte: 
     .where(dieselbeBank(z, ["wartet", "wahl", "fehler"]))
     .orderBy(schema.bankConnections.id)
     .for("update");
-  // Ein neuerer Versuch hat diesen schon verworfen (startConnection): Er hinterlässt keine Zeile und ersetzt deshalb auch keine
+  // Hat ein neuerer Versuch diesen schon verworfen (startConnection), steht `z` nicht mehr da und ersetzt deshalb auch nichts
   if (!versuche.some((v) => v.id === z.id)) return [];
   const frueher = versuche.filter((v) => v.id !== z.id && ersetzte.includes(v.status) && v.accounts.length === 0);
   for (const v of frueher) await tx.delete(schema.bankConnections).where(eq(schema.bankConnections.id, v.id));
