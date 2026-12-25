@@ -458,7 +458,7 @@ Bucht dieselbe Gegenpartei im gleichen Abstand denselben Betrag ab, etwa ein Abo
 - **Als Dauerbeleg anlegen** öffnet das Formular ausgefüllt mit Lieferant, Betrag, Intervall, nächstem Termin und der Kategorie des letzten zugeordneten Belegs, ohne Beleg der letzten Buchung auf eine Kategorie. Umsatzsteuer übernimmt es nur von einem Beleg über genau diesen Betrag. Du lädst den Vertrag oder die Dauerrechnung hoch, prüfst die Angaben und speicherst; vorher legt Haben nichts an und bucht nichts. Der Dauerbeleg beginnt mit der nächsten Abbuchung. Fehlen Belege zu früheren, setz **Erster Beleg am** auf die erste davon.
 - **Nicht mehr vorschlagen** gilt für die Gegenpartei, auch bei anderem Betrag, und lässt sich nicht zurücknehmen. Einen [Dauerbeleg](belege.md#dauerbelege) kannst du trotzdem selbst anlegen.
 
-Als regelmäßig gelten Abgänge in Euro mit derselben IBAN, ohne IBAN mit demselben Namen: monatlich oder vierteljährlich ab drei Abbuchungen, jährlich ab zwei. Der Tag darf um bis zu vier Tage schwanken, etwa am Monatsende oder über ein Wochenende.
+Als regelmäßig gelten Abgänge in Euro mit derselben IBAN, ohne IBAN mit demselben Namen: monatlich oder vierteljährlich ab drei Abbuchungen, jährlich ab zwei. Der Tag darf um bis zu vier Tage schwanken, etwa am Monatsende oder über ein Wochenende. Abbuchungen alle vier Wochen schlägt Haben nicht vor, weil ein Dauerbeleg diesen Abstand nicht kennt.
 
 Keinen Vorschlag gibt es, wenn
 

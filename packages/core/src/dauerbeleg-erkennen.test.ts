@@ -59,6 +59,16 @@ describe("regelmäßige Abbuchungen (#4063)", () => {
     expect(erkenneAbbuchungen(reihe(["2026-02-03", "2026-03-03", "2026-04-07"]))).toMatchObject([{ recurrence: "P1M", anchorDay: 3, nextDate: "2026-05-03" }]);
   });
 
+  // Karten bucht die Bank ein bis drei Tage nach dem Termin; der Abstand liegt dann zufällig nah an vier Wochen
+  test.each([
+    ["Abstände von 32 und 27 Tagen", ["2026-06-12", "2026-07-14", "2026-08-10"], "2026-09-10"],
+    ["zweimal 29 Tage um den Februar", ["2024-02-07", "2024-03-07", "2024-04-05"], "2024-05-05"],
+  ])("um denselben Tag im Monat ist monatlich: %s", (_name, tage, nextDate) => {
+    const [gefunden] = erkenneAbbuchungen(reihe(tage));
+    expect(gefunden).toMatchObject({ recurrence: "P1M" });
+    expect(Math.abs(Date.parse(gefunden!.nextDate) - Date.parse(nextDate)) / 86_400_000).toBeLessThanOrEqual(2);
+  });
+
   test("mehr als vier Tage neben dem Termin ist keine Reihe", () => {
     expect(erkenneAbbuchungen(reihe(["2026-10-05", "2026-11-05", "2026-12-14"]))).toEqual([]);
   });

@@ -1,8 +1,9 @@
 import { type Abbuchungsreihe, type Cents, kategorienMit } from "@haben/core";
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
-import type { DauerbelegValues } from "../../../lib/dauerbeleg-werte.ts";
+import { type DauerbelegValues, ohneFremdeKonten } from "../../../lib/dauerbeleg-werte.ts";
 import { db, schema } from "../../db/index.ts";
 import { dauerbelegReiheZu } from "../bank/index.ts";
+import { ownAccountsOverview } from "../eigene-konten/index.ts";
 import { loadPositionen } from "./positionen.ts";
 
 /*
@@ -114,7 +115,9 @@ async function werteAus(reihe: Abbuchungsreihe): Promise<Pick<VorlageAusUmsatz, 
   const kontakt = await lieferantenKontakt(beleg?.supplierContactId ?? null, reihe.counterpartyIban);
   // Ohne Beleg nur die Kategorie der letzten Buchung, nie ihren Steuersatz
   const direkt = buchung && !beleg ? [{ taxRate: 0, net: 0, tax: 0, category: buchung.category, ownAccountId: buchung.ownAccountId }] : [];
-  const amounts = positionenDerReihe(reihe.amount, beleg?.zeilen ?? direkt, beleg?.currency === "EUR");
+  // Ein archiviertes Konto oder eines aus dem früheren Kontenrahmen nimmt die Vorlage nicht mehr an; die Kategorie bleibt
+  const konten = (await ownAccountsOverview()).accounts.filter((k) => !k.archived);
+  const amounts = ohneFremdeKonten(positionenDerReihe(reihe.amount, beleg?.zeilen ?? direkt, beleg?.currency === "EUR"), konten);
   const supplierName = (beleg?.supplierName || kontakt?.name || reihe.counterpartyName).slice(0, 200);
   return {
     beleg: beleg && { id: beleg.id, datum: beleg.documentDate },

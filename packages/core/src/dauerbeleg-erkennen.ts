@@ -152,12 +152,15 @@ function termineUm(datum: string): Termin[] {
 }
 
 /**
- * Alle 28 Tage statt monatlich: Drei solche Abbuchungen liegen noch im Spielraum, der Abstand wäre aber falsch. Passt beides
- * gleich gut, gilt monatlich: Vom 4. Januar bis zum 1. März 2027 vergehen bei einer Miete zum Ersten genau acht Wochen.
+ * Alle 28 Tage statt monatlich: Drei solche Abbuchungen liegen noch im Spielraum, der Abstand wäre aber falsch. Das gilt nur,
+ * wenn die 28 Tage fast genau aufgehen: Eine Karte bucht die Bank ein bis drei Tage später, dann liegen auch monatliche zufällig
+ * nah daran. Passt beides gleich gut, gilt monatlich: Vom 4. Januar bis zum 1. März 2027 vergehen bei einer Miete zum Ersten genau
+ * acht Wochen.
  */
 function eherAlleVierWochen(reihe: readonly Abbuchung[], termin: Termin): boolean {
   const monatlich = summe(reihe.map((t, i) => abweichung(t.bookingDate, terminDavor(termin, i))));
-  return tageUm(reihe[0]!.bookingDate).some((tag) => summe(reihe.map((t, i) => abweichung(t.bookingDate, addDays(tag, -28 * i)))) < monatlich);
+  const vierWochen = tageUm(reihe[0]!.bookingDate).map((tag) => summe(reihe.map((t, i) => abweichung(t.bookingDate, addDays(tag, -28 * i)))));
+  return vierWochen.some((zahl) => zahl <= 1 && zahl < monatlich);
 }
 
 /** Ein bestehender Dauerbeleg, soweit er einen Vorschlag überflüssig macht */

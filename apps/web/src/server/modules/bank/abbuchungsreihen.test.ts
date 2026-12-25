@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -28,6 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Regelmäßige Abbuchungen (Postgres)", () => 
 
   beforeEach(async () => {
     await leeren(sql)`truncate recurring_document_dismissals, recurring_documents, contacts, audit_log, audit_chain, bank_private_marks, bank_neutralizations,
+      bank_duplicate_decisions, bank_duplicate_reviews,
       allocations, journal_lines, journal_entries, bank_transactions, bank_imports, bank_accounts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'SKR03', 'ist')`;
@@ -130,6 +132,28 @@ describe.skipIf(!testDatabaseUrl)("Regelmäßige Abbuchungen (Postgres)", () => 
     expect(await bank.dauerbelegReihen(HEUTE)).toEqual([]);
     await abo({ iban: null, name: "Stadtkasse Regensburg", amount: -8_000, purpose: "Stellplatz Gewerbepark" });
     expect(await bank.dauerbelegReihen(HEUTE)).toHaveLength(1);
+  });
+
+  it("lässt die Kfz-Steuer auch weg, wenn sie auf einer Kategorie gebucht ist", async () => {
+    const steuer = { iban: null, name: "Bundeskasse Kiel", amount: -12_800, purpose: "Kraftfahrzeugsteuer" };
+    for (const transactionId of await abo(steuer, ["2025-12-10", "2026-12-10"]))
+      await bank.allocate(actor, { kind: "kategorie", transactionId, amount: -12_800, kategorie: { kategorie: "versicherung", steuersatz: 0 } });
+    expect(await bank.dauerbelegReihen(HEUTE)).toEqual([]);
+  });
+
+  it("zählt eine zurückgebuchte und verrechnete Abbuchung nicht, den zweiten Einzug schon", async () => {
+    const [oktober, november, geplatzt, zweiter] = await abo({}, [...TAGE, "2026-12-09"]);
+    const gutschrift = await umsatz("2026-12-08", { amount: 4_900, purpose: "Rücklastschrift" });
+    expect(await bank.dauerbelegReihen(HEUTE)).toEqual([]);
+    await bank.neutralizeTransactions(actor, { transactionId: geplatzt!, counterTransactionId: gutschrift, note: "Rücklastschrift" });
+    expect((await bank.dauerbelegReihen(HEUTE)).map((r) => r.transactionIds)).toEqual([[zweiter, november, oktober]]);
+  });
+
+  it("zählt eine bestätigte Dublette nicht", async () => {
+    const [oktober, november, dezember, doppelt] = await abo({}, [...TAGE, "2026-12-07"]);
+    expect(await bank.dauerbelegReihen(HEUTE)).toEqual([]);
+    await bank.markiereManuelleDublette(actor, { transactionId: doppelt!, originalId: dezember!, requestId: randomUUID() });
+    expect((await bank.dauerbelegReihen(HEUTE)).map((r) => r.transactionIds)).toEqual([[dezember, november, oktober]]);
   });
 
   it("lässt weg, was Haben aus früheren Buchungen als privat vorschlägt, nach einer Erhöhung also auch den neuen Betrag", async () => {

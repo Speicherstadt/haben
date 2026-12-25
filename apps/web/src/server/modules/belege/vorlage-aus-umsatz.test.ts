@@ -64,7 +64,7 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einer regelmäßigen Abbuchung (P
 
   beforeEach(async () => {
     await leeren(sql)`truncate recurring_document_dismissals, recurring_documents, document_cancellations, document_splits, document_amounts, documents,
-      contacts, allocations, journal_lines, journal_entries, bank_transactions, bank_imports, bank_accounts, company cascade`;
+      own_accounts, contacts, allocations, journal_lines, journal_entries, bank_transactions, bank_imports, bank_accounts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'SKR03', 'ist')`;
     const [row] = await sql<{ id: string }[]>`insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE89370400440532013000') returning id`;
@@ -152,6 +152,65 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einer regelmäßigen Abbuchung (P
     expect((await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE))?.initial.amounts).toEqual([
       { taxRate: 0, net: 4_900, tax: 0, category: "versicherung", ownAccountId: null },
     ]);
+  });
+
+  it("ein Beleg geht vor eine jüngere Buchung ohne Beleg", async () => {
+    const ids = await abo();
+    const beleg = await belegBuchen(ids[0]!, "2026-10-01");
+    await bank.allocate(actor, { kind: "kategorie", transactionId: ids[2]!, amount: -4_900, kategorie: { kategorie: "versicherung", steuersatz: 0 } });
+    expect(await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE)).toMatchObject({ beleg: { id: beleg }, initial: { amounts: [{ category: "software", tax: 782 }] } });
+  });
+
+  it("eine aufgehobene Buchung liefert keine Kategorie", async () => {
+    const ids = await abo();
+    await bank.allocate(actor, { kind: "kategorie", transactionId: ids[2]!, amount: -4_900, kategorie: { kategorie: "versicherung", steuersatz: 0 } });
+    const [zuordnung] = await sql<{ id: string }[]>`select id from allocations`;
+    await bank.reverseAllocation(actor, zuordnung!.id, HEUTE);
+    expect((await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE))?.initial.amounts).toMatchObject([{ category: "" }]);
+  });
+
+  it("übernimmt keinen archivierten Lieferanten", async () => {
+    const ids = await abo();
+    await sql`insert into contacts (name, iban, is_supplier, archived_at) values ('Tarifwerk alt', ${IBAN}, true, now())`;
+    expect((await vorlage.vorlageAusUmsatz(ids[0]!, HEUTE))?.initial).toMatchObject({ supplierName: "TARIFWERK SOFTWARE GMBH", supplierContactId: null });
+  });
+
+  it.each([
+    ["aktives", "SKR03", false, true],
+    ["archiviertes", "SKR03", true, false],
+    ["nach einem Wechsel des Kontenrahmens fremdes", "SKR04", false, false],
+  ])("%s eigenes Konto: Die Kategorie bleibt, das Formular lässt sich unverändert speichern", async (_was, kontenrahmen, archiviert, bleibt) => {
+    const eigenes = await (await import("../eigene-konten/index.ts")).createOwnAccount(actor, {
+      account: "4926",
+      name: "Mobilfunk",
+      parentCategory: "telefon",
+    });
+    const ids = await abo();
+    const beleg = await belegBuchen(ids[2]!, "2026-12-01");
+    await sql`set session_replication_role = replica`;
+    await sql`update document_splits set category = 'telefon', own_account_id = ${eigenes} where document_id = ${beleg}`;
+    await sql`update own_accounts set archived_at = case when ${archiviert} then now() end`;
+    await sql`update company set kontenrahmen = ${kontenrahmen}`;
+    await sql`set session_replication_role = default`;
+    const { initial } = (await vorlage.vorlageAusUmsatz(ids[0]!, HEUTE))!;
+    expect(initial.amounts).toMatchObject([{ category: "telefon", net: 4_118, tax: 782 }]);
+    expect(initial.amounts[0]!.ownAccountId ?? null).toBe(bleibt ? eigenes : null);
+    const vertrag = { bytes: new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer<<>>\n%%EOF"), filename: "vertrag.pdf" };
+    await expect(belege.createDauerbeleg(actor, initial as Parameters<typeof belege.createDauerbeleg>[1], vertrag)).resolves.toMatchObject({ status: "aktiv" });
+  });
+
+  it("schlägt nichts vor, wenn ein Beleg der Reihe aus einem Dauerbeleg stammt, auch bei inzwischen anderem Betrag", async () => {
+    const ids = await abo();
+    const [dauerbeleg] = await sql<{ id: string }[]>`
+      insert into recurring_documents (name, supplier_name, status, amounts, recurrence, anchor_day, next_date, sha256, filename, mime_type, size)
+      values ('Zeiterfassung', 'Tarifwerk Software GmbH', 'aktiv', ${JSON.stringify([{ taxRate: 1900, net: 5_000, tax: 950, category: "software" }])}::text::jsonb,
+              'P1M', 5, '2027-01-05', ${"a".repeat(64)}, 'vertrag.pdf', 'application/pdf', 100) returning id`;
+    const beleg = await belegBuchen(ids[2]!, "2026-12-01");
+    expect(await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE)).not.toBeNull();
+    await sql`set session_replication_role = replica`;
+    await sql`update documents set recurring_document_id = ${dauerbeleg!.id}, recurring_period = '2026-12-01' where id = ${beleg}`;
+    await sql`set session_replication_role = default`;
+    expect(await vorlage.vorlageAusUmsatz(ids[2]!, HEUTE)).toBeNull();
   });
 
   it("übernimmt auch festgeschriebene Belege ohne gespeicherte Positionen, mit Privatanteil ohne Kategorie", async () => {
