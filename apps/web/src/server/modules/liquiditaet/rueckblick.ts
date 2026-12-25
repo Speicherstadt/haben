@@ -60,11 +60,8 @@ interface AufnahmeKonto {
   /** So weit sind Umsätze bekannt; null: das Konto begrenzt den Vergleich nicht */
   bekanntBis: string | null;
   privat: boolean;
-  stillgelegt: boolean;
+  annahme: "ohneUmsaetze" | "restbetrag" | null;
 }
-
-/** Konto mit Stand, aber ohne Import: Von seinen Umsätzen ist noch nichts bekannt */
-const NOCH_NICHTS = "0000-01-01";
 
 /** `aufnahme` ist der Tag einer Aufnahme; gibt es sie nicht (mehr), gilt die Vorauswahl */
 export async function liquiditaetsRueckblick(
@@ -94,7 +91,7 @@ export async function liquiditaetsRueckblick(
     raster,
   });
   const hinweise = vergleichbar
-    ? [...grenzeText(konten, ergebnis, moeglichBis), ...restText(konten), ...(await luecken(konten, ergebnis))]
+    ? [...grenzeText(konten, ergebnis, moeglichBis), ...annahmeText(konten, ergebnis), ...(await luecken(konten, ergebnis))]
     : fehltText(konten, fehlend);
   return { aufnahmen: liste.map((a) => a.datum), rueckblick: ergebnis, hinweise };
 }
@@ -103,19 +100,21 @@ export async function liquiditaetsRueckblick(
 async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ konten: AufnahmeKonto[]; fehlend: number }> {
   const konten = (await listAccounts())
     .filter((a) => ids.includes(a.id))
-    .map((a) => {
+    .map((a): AufnahmeKonto => {
       const { stand, datum } = kontoStand(a);
       const ausAuszug = a.purpose !== "zahlungsdienstleister" && a.lastImport?.closingBalance != null;
       // Nach der Stilllegung kommt nichts mehr: Der letzte Stand gilt weiter
       const stillgelegt = a.closedOn !== null && a.closedOn < heute;
+      // Ohne Anfangsbestand ist der Stand eines Dienstleisters nur die Summe seiner Umsätze
+      const nurSumme = a.providerBalanceSince !== null;
       return {
         id: a.id,
         name: a.name,
         stand,
         standBis: ausAuszug ? datum : null,
-        bekanntBis: stillgelegt ? null : (datum ?? NOCH_NICHTS),
+        bekanntBis: stillgelegt ? null : datum,
         privat: a.purpose === "privat",
-        stillgelegt,
+        annahme: !stand || nurSumme ? null : stillgelegt ? "restbetrag" : datum === null ? "ohneUmsaetze" : null,
       };
     });
   return { konten, fehlend: ids.length - konten.length };
@@ -182,14 +181,20 @@ function grenzeText(konten: readonly AufnahmeKonto[], { datum, bekanntBis }: Rue
   return [`Der Vergleich reicht bis ${datumDeutsch(bekanntBis)}, so weit gehen die Umsätze von ${namen(konten.filter((k) => k.bekanntBis === bekanntBis))}.`];
 }
 
-/** Ein stillgelegtes Konto hat nichts mehr; steht noch ein Betrag darauf, fehlt die letzte Umbuchung und er zählt doppelt */
-const restText = (konten: readonly AufnahmeKonto[]): string[] =>
-  konten
-    .filter((k) => k.stillgelegt && k.stand !== 0)
-    .map(
-      (k) =>
-        `${k.name} ist stillgelegt, hat in Haben aber noch einen Kontostand. Bis der letzte Auszug importiert ist, kann der tatsächliche Stand falsch sein.`,
-    );
+/**
+ * Konten, deren Stand der Vergleich nur annehmen kann: Von einem fehlen alle Umsätze, auf einem stillgelegten steht noch ein Betrag,
+ * weil die letzte Umbuchung fehlt.
+ */
+function annahmeText(konten: readonly AufnahmeKonto[], { bekanntBis }: Rueckblick): string[] {
+  if (bekanntBis === null) return [];
+  return konten.flatMap((k) =>
+    k.annahme === "ohneUmsaetze"
+      ? [`Von ${k.name} hat Haben noch keine Umsätze. Der Vergleich nimmt an, dass sich der Stand dort nicht geändert hat.`]
+      : k.annahme === "restbetrag"
+        ? [`${k.name} ist stillgelegt, hat in Haben aber noch einen Kontostand. Bis der letzte Auszug importiert ist, kann der tatsächliche Stand falsch sein.`]
+        : [],
+  );
+}
 
 /**
  * Auszüge seit der Aufnahme, deren Anfangssaldo nicht zum Endsaldo davor passt (dieselbe Prüfung wie beim Import). Auch nach dem

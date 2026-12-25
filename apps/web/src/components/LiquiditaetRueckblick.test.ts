@@ -58,9 +58,9 @@ describe("Rückblick der Liquiditätsvorschau (#2539)", () => {
     expect(html([], { bekanntBis: "2026-01-11" })).not.toContain("die Kennzahlen oben");
   });
 
-  it("klappt kommende Wochen ein, solange es bekannte gibt", () => {
+  it("klappt noch nicht bekannte Wochen ein, solange es bekannte gibt", () => {
     const text = html([], { bekanntBis: "2026-01-11" });
-    expect(text).toContain("|kommende Woche zeigen|");
+    expect(text).toContain("|weitere Woche zeigen|");
     expect(text).not.toContain("noch nicht bekannt");
   });
 

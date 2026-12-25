@@ -198,10 +198,10 @@ Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquid
 
 ## Rückblick
 
-Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau lag. Du wählst eine [Momentaufnahme](#momentaufnahmen); ohne Wahl steht dort die jüngste, die mindestens vier Wochen alt ist, sonst die älteste. Kurve und Tabelle vergleichen den vorhergesagten mit dem tatsächlichen Kontostand, je Woche oder Monat zum letzten Tag; was noch kommt, klappst du unter der Tabelle auf. Ein Minus heißt: weniger Geld als vorhergesagt.
+Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau lag. Du wählst eine [Momentaufnahme](#momentaufnahmen); ohne Wahl steht dort die jüngste, die mindestens vier Wochen alt ist, sonst die älteste. Kurve und Tabelle vergleichen den vorhergesagten mit dem tatsächlichen Kontostand, je Woche oder Monat zum letzten Tag; noch nicht bekannte Zeiträume klappst du unter der Tabelle auf. Ein Minus heißt: weniger Geld als vorhergesagt.
 
 - Verglichen werden dieselben Konten wie in der Aufnahme. Der tatsächliche Stand ist der letzte bekannte minus die Umsätze danach.
-- Der Vergleich endet gestern oder dort, wo die Umsätze eines Kontos enden; ein Hinweis nennt das Konto. Er nennt auch Kontoauszüge seit der Aufnahme, die nicht aneinander anschließen, und stillgelegte Konten, auf denen noch Geld steht.
+- Der Vergleich endet gestern oder dort, wo die Umsätze eines Kontos enden; ein Hinweis nennt das Konto. Er nennt auch Kontoauszüge seit der Aufnahme, die nicht aneinander anschließen, stillgelegte Konten, auf denen noch Geld steht, und Konten ohne Umsätze.
 - Ist ein Konto der Aufnahme inzwischen ausgeschlossen oder ohne Kontostand, bleibt nur die Vorhersage stehen.
 
 **Woher die Abweichung kommt** steht unter der Kurve für alle ganz vergangenen Wochen, die größte Abweichung zuerst. Was tatsächlich floss, nimmt Haben aus dem [Bankabgleich](bank.md):

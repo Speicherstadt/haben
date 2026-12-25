@@ -24,9 +24,9 @@ test("Liquidität: Rückblick aus der Vorschau öffnen, Stände und Gründe verg
 
   const tabelle = page.getByRole("table", VERGLEICH);
   await expect(tabelle.getByRole("columnheader", { name: "Woche" })).toBeVisible();
-  // Kommende Wochen erst auf Wunsch
+  // Noch nicht bekannte Wochen erst auf Wunsch
   await expect(tabelle.getByText("noch nicht bekannt")).toHaveCount(0);
-  await page.getByRole("button", { name: /kommende Wochen zeigen$/ }).click();
+  await page.getByRole("button", { name: /weitere Wochen zeigen$/ }).click();
   await expect(tabelle.getByText("noch nicht bekannt").first()).toBeVisible();
   // Kurve mit beiden Verläufen und Legende, nicht nur in Farbe unterschieden
   await expect(page.getByRole("list", { name: "Legende" }).getByRole("listitem")).toHaveText(["Tatsächlich", "Vorhergesagt"]);

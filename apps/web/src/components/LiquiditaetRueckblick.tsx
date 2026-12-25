@@ -43,32 +43,26 @@ export function LiquiditaetRueckblick({ rueckblick, raster, rolle }: { rueckblic
   );
 }
 
-/** Vergleich je Woche bzw. Monat; was noch kommt, steht erst auf Wunsch darin, sonst besteht die Tabelle vor allem aus Lücken */
+/** Vergleich je Woche bzw. Monat; was noch nicht bekannt ist, steht erst auf Wunsch darin, sonst besteht die Tabelle vor allem aus Lücken */
 function Zeitraeume({ rueckblick: { datum, zeitraeume }, raster }: { rueckblick: Rueckblick; raster: Raster }) {
   const [alle, setAlle] = useState(false);
   const bekannt = zeitraeume.filter((z) => z.tatsaechlich !== null);
-  const kommende = bekannt.length === 0 ? 0 : zeitraeume.length - bekannt.length;
-  const kommendeText =
-    raster === "woche"
-      ? kommende === 1
-        ? "kommende Woche"
-        : `${kommende} kommende Wochen`
-      : kommende === 1
-        ? "kommenden Monat"
-        : `${kommende} kommende Monate`;
+  const weitere = bekannt.length === 0 ? 0 : zeitraeume.length - bekannt.length;
+  const weitereText =
+    raster === "woche" ? (weitere === 1 ? "weitere Woche" : `${weitere} weitere Wochen`) : weitere === 1 ? "weiteren Monat" : `${weitere} weitere Monate`;
   return (
     <section className="card" aria-labelledby="liq-vergleich-titel">
       <h2 id="liq-vergleich-titel">{raster === "woche" ? "Vergleich je Woche" : "Vergleich je Monat"}</h2>
       <p className="small muted">Kontostand am letzten Tag des Zeitraums, vorhergesagt am {formatDate(datum)}.</p>
       <Vergleich erste={raster === "woche" ? "Woche" : "Monat"} name="Vorhergesagter und tatsächlicher Kontostand">
-        {(alle || kommende === 0 ? zeitraeume : bekannt).map((z) => (
+        {(alle || weitere === 0 ? zeitraeume : bekannt).map((z) => (
           <ZeitraumZeile key={z.von} z={z} raster={raster} />
         ))}
       </Vergleich>
-      {kommende > 0 && (
+      {weitere > 0 && (
         <div className="actions">
           <button type="button" className="btn btn-sm" aria-expanded={alle} onClick={() => setAlle(!alle)}>
-            {kommendeText} {alle ? "ausblenden" : "zeigen"}
+            {weitereText} {alle ? "ausblenden" : "zeigen"}
           </button>
         </div>
       )}

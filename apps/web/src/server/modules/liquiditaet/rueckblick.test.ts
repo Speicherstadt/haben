@@ -266,17 +266,20 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick (Postgres)",
     expect(hinweise).toContainEqual(expect.stringContaining("Giro schließen vor dem 05.12.2026 nicht aneinander an"));
   });
 
-  it("ein Konto mit Anfangsbestand, aber ohne Import, gilt nicht als bekannt", async () => {
+  it.each([
+    [30_000, [expect.stringContaining("Von PayPal hat Haben noch keine Umsätze.")]],
+    [0, []],
+  ])("ein Konto mit Anfangsbestand %i, aber ohne Import, begrenzt den Vergleich nicht; mit Geld nennt es der Hinweis", async (anfang, erwartet) => {
     const [paypal] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, provider, ledger_index)
       values ('PayPal', 'zahlungsdienstleister', 'paypal', 1) returning id`;
     await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
-      values (${paypal!.id}, '2026-10-31', 30_000, 'set', 'eingabe', 'test')`;
+      values (${paypal!.id}, '2026-10-31', ${anfang}, 'set', 'eingabe', 'test')`;
     const giro = await konto("Giro", "geschaeft", 1_000_000);
     await liquiditaet.runDueMomentaufnahme("2026-11-16");
     await auszug(giro.id, "2026-11-16", "2026-11-30", 1_000_000, 1_000_000);
     const { rueckblick, hinweise } = await blick("2026-12-01");
-    expect(rueckblick!.bekanntBis).toBeNull();
-    expect(hinweise).toEqual([expect.stringContaining("noch keine Umsätze von PayPal")]);
+    expect(rueckblick!.bekanntBis).toBe("2026-11-30");
+    expect(hinweise).toEqual(erwartet);
   });
 
   it("nennt ein stillgelegtes Konto, das noch einen Kontostand hat", async () => {
@@ -317,5 +320,17 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick (Postgres)",
     const { rueckblick } = await blick("2026-12-01");
     expect(rueckblick!.start.tatsaechlich).toBe(1_000_000);
     expect(rueckblick!.gruende!.abweichung).toBe(-10_000);
+  });
+
+  it("hält die Summe der Umsätze eines stillgelegten Dienstleisters nicht für einen Restbetrag", async () => {
+    const [paypal] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, provider, ledger_index)
+      values ('PayPal', 'zahlungsdienstleister', 'paypal', 1) returning id`;
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    const id = paypal!.id;
+    await umsatz({ id, import: await auszug(id, "2026-11-01", "2026-11-15", null, null) }, "2026-11-10", -5_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    await sql`update bank_accounts set closed_on = '2026-11-15' where id = ${id}`;
+    await auszug(giro.id, "2026-11-16", "2026-11-30", 1_000_000, 1_000_000);
+    expect(await blick("2026-12-01")).toMatchObject({ rueckblick: { gruende: { abweichung: 0 } }, hinweise: [] });
   });
 });
