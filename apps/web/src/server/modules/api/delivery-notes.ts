@@ -26,7 +26,8 @@ import { deliveryAddressOf } from "./schemas.ts";
 
 /*
  * Lieferscheine über die REST-API (#2433): lesen, Entwürfe zu einer festgeschriebenen Auftragsbestätigung anlegen, ändern
- * und löschen. Festgeschrieben wird in Haben, zur Rechnung (#3646) auch über die API (delivery-note-finalize.ts). Eine Übermenge sperrt nichts (#1572), die Antwort nennt sie unter warnings.
+ * und löschen. Festgeschrieben wird in Haben, zur Rechnung (#3646) auch über die API (delivery-note-finalize.ts). Eine
+ * Übermenge sperrt nichts (#1572), die Antwort nennt sie unter warnings.
  * Ohne Auftragsbestätigung (#390) geht der Entwurf an einen Kontakt oder einen eingetippten Empfänger, mit eigenen Positionen.
  */
 
@@ -82,8 +83,8 @@ export async function deliveryNoteBody(id: string, request: ApiRequest) {
 }
 
 async function respondWith(id: string, request: ApiRequest, status = 200, headers: Record<string, string> = {}): Promise<ApiResult> {
-  const note = await getDeliveryNote(id);
-  return note ? ok(body(note, request.baseUrl), status, headers) : notFound(NOT_FOUND);
+  const note = await deliveryNoteBody(id, request);
+  return note ? ok(note, status, headers) : notFound(NOT_FOUND);
 }
 
 const created = (id: string, request: ApiRequest, status: 200 | 201) => respondWith(id, request, status, { Location: `/api/v1${path}/${id}` });

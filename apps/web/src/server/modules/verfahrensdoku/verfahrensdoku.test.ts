@@ -121,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     // Lieferscheine festschreiben (#3646) gilt auch nur für die Quelle
     expect(zugaenge.liste).toContainEqual(
       expect.stringMatching(
-        /^API-Token „Versand“: lieferscheine:festschreiben \(nur Lieferscheine zu Rechnungen der Quelle „wawi“, ohne Buchung\), gültig bis/,
+        /^API-Token „Versand“: lieferscheine:festschreiben \(nur Lieferscheine der Quelle „wawi“, die zu einer Rechnung gehören, ohne Buchung\), gültig bis/,
       ),
     );
     const stand = await doku.readInstanzStand(now);

@@ -36,10 +36,10 @@ export const draftFields = {
     .array(deliveryNoteLineIn)
     .max(500)
     .describe(
-      "Positionen dieser Lieferung. Zur Auftragsbestätigung: nicht genannte stehen nicht darauf (Menge 0), beim Anlegen ohne lines jede mit ihrer offenen Menge. Ohne Bestätigung: Pflicht beim Anlegen",
+      "Positionen dieser Lieferung. Zur Auftragsbestätigung: nicht genannte stehen nicht darauf (Menge 0), beim Anlegen ohne lines jede mit ihrer offenen Menge. Zur Rechnung: ohne lines ihre Positionen. Ohne beides: Pflicht beim Anlegen",
     ),
   deliveryDate: deliveryNoteDraftSchema.shape.deliveryDate.describe(
-    "Lieferdatum; fehlt beim Anlegen = Ende des Leistungszeitraums der Bestätigung (ohne Zeitraum heute), ohne Bestätigung das Datum des Lieferscheins",
+    "Lieferdatum; fehlt beim Anlegen = Ende des Leistungszeitraums der Bestätigung (ohne Zeitraum heute), zur Rechnung das Ende ihres Leistungszeitraums (sonst Leistungsbeginn oder Rechnungsdatum), ohne beides das Datum des Lieferscheins",
   ),
   issueDate: deliveryNoteDraftSchema.shape.issueDate.describe("Datum des Lieferscheins; fehlt beim Anlegen = heute"),
   note: deliveryNoteDraftSchema.shape.note.describe("Fußtext des Lieferscheins; fehlt beim Anlegen = der Standard-Textbaustein"),

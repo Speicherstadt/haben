@@ -158,7 +158,7 @@ function McpIntro() {
         mit dem Recht <span className="mono">rechnungen:festschreiben</span> schreibt bereits bezahlte Entwürfe der Quelle, die du beim Anlegen wählst, fest
         (samt Buchung) und versendet sie auf Wunsch per E-Mail, unbezahlte nur mit dem Haken dafür; eines mit <span className="mono">rechnungen:mahnen</span>{" "}
         mahnt überfällige Rechnungen dieser Quelle, ohne zu buchen; eines mit <span className="mono">lieferscheine:festschreiben</span> schreibt Lieferscheine
-        zu Rechnungen aus dieser Quelle fest; eines mit <span className="mono">belege:buchen</span> bucht Belege ohne Klick in Haben.{" "}
+        dieser Quelle fest, die zu einer Rechnung gehören; eines mit <span className="mono">belege:buchen</span> bucht Belege ohne Klick in Haben.{" "}
         <NewTabLink href={API_DOCS}>Anleitung zur API</NewTabLink>
       </p>
       <div className="banner banner-info" style={{ maxWidth: 760 }}>

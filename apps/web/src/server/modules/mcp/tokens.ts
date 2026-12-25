@@ -25,7 +25,8 @@ export class McpError extends UserError {}
  * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
  * übrigen für die REST-API. Gebucht wird über ein Token nur mit eigenen Rechten: rechnungen:festschreiben schreibt
  * Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben gewählt wird, samt Buchung, und versendet sie
- * (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch unbezahlte; belege:buchen bucht Belege ohne Klick mit
+ * (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch unbezahlte; lieferscheine:festschreiben vergibt für
+ * Lieferscheine zur Rechnung derselben Quelle Nummer und PDF, ohne Buchung (#3646); belege:buchen bucht Belege ohne Klick mit
  * denselben Prüfungen wie in der Oberfläche (#439). rechnungen:mahnen mahnt überfällige Rechnungen derselben Quelle und
  * bucht nichts (#3562). Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
  */
@@ -88,7 +89,8 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "auftragsbestaetigungen:anlegen": "API: Auftragsbestätigungen festschreiben und lesen",
   "lieferscheine:lesen": "API: Lieferscheine und Entwürfe lesen",
   "lieferscheine:entwuerfe": "API: Lieferscheine lesen, Entwürfe anlegen, ändern und löschen",
-  "lieferscheine:festschreiben": "API: Lieferschein-Entwürfe zu Rechnungen aus einer externen Quelle festschreiben (Nummer und PDF); bucht nichts",
+  "lieferscheine:festschreiben":
+    "API: Lieferschein-Entwürfe einer externen Quelle, die zu einer Rechnung gehören, festschreiben (Nummer und PDF); bucht nichts",
   "belege:lesen": "API: Belege lesen",
   "belege:anlegen": "API: Belege lesen und hochladen (landen als „Zu prüfen“)",
   "belege:dateien": "API: Belege lesen und ihre Dateien herunterladen, wie sie hochgeladen wurden",

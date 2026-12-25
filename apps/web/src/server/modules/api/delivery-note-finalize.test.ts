@@ -203,6 +203,15 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein zur Rechnung über die REST-API 
     expect(await finals()).toBe(1);
   });
 
+  it("schreibt zu einer stornierten Rechnung nichts fest; das geht nur in Haben", async () => {
+    const { rechnung, note } = await entwurf();
+    await rechnungen.cancelInvoice(actor, rechnung.id, "2026-10-06");
+    const response = await festschreiben(note.id, await festschreiber());
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.message).toMatch(/storniert/);
+    expect(await finals()).toBe(0);
+  });
+
   it("das Recht braucht eine Quelle; auch eine, aus der nur Lieferscheine kommen", async () => {
     const create = (finalizeSource?: string) =>
       mcp.createMcpToken({ name: "Wawi", days: 30, scopes: ["lieferscheine:festschreiben"], finalizeSource }, new Date(), actor);

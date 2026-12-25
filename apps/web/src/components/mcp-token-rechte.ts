@@ -192,7 +192,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     kurz: "Lieferscheine",
     zeilenLabel: "Lieferscheine: Festschreiben",
     liest: "lieferscheine:lesen",
-    hint: "Schreibt Lieferschein-Entwürfe zu Rechnungen aus der gewählten Quelle fest, mit Nummer und PDF; bucht nichts. Storno und Korrektur bleiben in Haben.",
+    hint: "Schreibt Lieferschein-Entwürfe der gewählten Quelle, die zu einer Rechnung gehören, mit Nummer und PDF fest; bucht nichts. Storno, Korrektur und stornierte Rechnungen bleiben in Haben.",
   },
   {
     scope: "rechnungen:extern",
