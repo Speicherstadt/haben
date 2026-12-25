@@ -1,7 +1,17 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { saveContactNote } from "../server/functions/contact-notes.ts";
 import { type ContactNoteRow, ContactNotes } from "./ContactNotes.tsx";
+
+type Absenden = (event: { preventDefault: () => void }) => void;
+const absenden = vi.hoisted(() => [] as unknown[]);
+vi.mock("../lib/felder-pruefen.ts", () => ({
+  nachPruefung: (handler: unknown) => {
+    absenden.push(handler);
+    return undefined;
+  },
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: vi.fn() }),
@@ -46,5 +56,14 @@ describe("Notizen und Verlauf am Kontakt (#2378)", () => {
 
   it("gibt Text als Text aus, nie als HTML", () => {
     expect(html([note({ text: "<b>fett</b>" })])).toContain("&lt;b&gt;fett&lt;/b&gt;");
+  });
+
+  it("speichert, ohne dass der Browser das Formular selbst abschickt und die Notiz in die Adresse schreibt", async () => {
+    absenden.length = 0;
+    html([]);
+    const preventDefault = vi.fn();
+    (absenden[0] as Absenden)({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(saveContactNote).toHaveBeenCalledWith({ data: { contactId: "k1", text: "" } }));
   });
 });
