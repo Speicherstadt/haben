@@ -104,7 +104,7 @@ function mengenaenderungen(confirmationId: string, rechnungen: Beleg[], korrektu
   });
 }
 
-/** `lockedBefore` (ms) zählt nur Korrekturen, die davor festgeschrieben sind */
+/** Mit `lockedBefore` (ms) nach dem damaligen Stand: nur Korrekturen, die davor festgeschrieben und noch nicht storniert waren */
 export async function correctedQuantities(q: Db | Tx, confirmationId: string, lockedBefore?: number): Promise<Mengenaenderung[]> {
   const inv = schema.invoices;
   const l = schema.invoiceLines;
@@ -123,8 +123,10 @@ export async function correctedQuantities(q: Db | Tx, confirmationId: string, lo
         inArray(inv.correctsId, ids),
         eq(inv.kind, "korrektur"),
         eq(inv.status, "final"),
-        sql`${inv.id} not in (${cancelledIds})`,
-        lockedBefore === undefined ? undefined : sql`${momentOf(sql`${inv.lockedAt}`)} < ${lockedBefore}::float8`,
+        lockedBefore === undefined
+          ? sql`${inv.id} not in (${cancelledIds})`
+          : sql`${momentOf(sql`${inv.lockedAt}`)} < ${lockedBefore}::float8 and not exists (select 1 from invoices s where s.corrects_id = invoices.id
+              and s.kind = 'storno' and s.status = 'final' and ${momentOf(sql`s.created_at`)} < ${lockedBefore}::float8)`,
       ),
     );
   if (korrekturen.length === 0) return [];

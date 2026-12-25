@@ -386,15 +386,68 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
     }, 30_000);
 
-    it("Lieferdatum korrigiert, während eine zweite Lieferung noch offen ist: gesperrt", async () => {
-      const a = await bestaetigung([{ ...SG, quantity: 20_000 }]);
+    const korrigieren = async (id: string, deliveryDate: string, quantity: number) => {
+      const k = await r.correctDeliveryNote(actor, id, heute);
+      await r.updateDeliveryNoteDraft(actor, k.id, { issueDate: heute, deliveryDate, note: "", lines: eins(quantity) } as never);
+      return r.finalizeDeliveryNote(actor, k.id);
+    };
+
+    it.each([
+      { fall: "mit neuem Lieferdatum korrigiert", datum: "2026-10-06", menge: 4_000, neu: false },
+      { fall: "auf weniger Menge korrigiert", datum: "2026-10-05", menge: 3_000, neu: false },
+      { fall: "storniert und neu geschrieben", datum: "2026-10-05", menge: 4_000, neu: true },
+      { fall: "storniert und mit neuem Lieferdatum geschrieben", datum: "2026-10-06", menge: 4_000, neu: true },
+    ])(
+      "Lieferschein $fall, während eine zweite Lieferung offen ist: gesperrt",
+      async ({ datum, menge, neu }) => {
+        const a = await bestaetigung([{ ...SG, quantity: 20_000 }]);
+        const ls = await geliefert(a.id, "2026-10-05", eins(4_000));
+        const erste = await fest((await geliefertes(a.id)).id);
+        await storno(erste.id);
+        await geliefert(a.id, "2026-10-20", eins(6_000));
+        if (neu) await r.cancelDeliveryNote(actor, ls.id, heute);
+        const gueltig = neu ? await geliefert(a.id, datum, eins(menge)) : await korrigieren(ls.id, datum, menge);
+        await fest((await abrechnen(gueltig.id)).id);
+        await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
+      },
+      30_000,
+    );
+
+    it("Lieferdatum auf den Tag einer anderen, berechneten Lieferung korrigiert: geht", async () => {
+      const a = await bestaetigung([SG]);
       const ls = await geliefert(a.id, "2026-10-05", eins(4_000));
       const erste = await fest((await geliefertes(a.id)).id);
       await storno(erste.id);
-      await geliefert(a.id, "2026-10-20", eins(6_000));
-      const k = await r.correctDeliveryNote(actor, ls.id, heute);
-      await r.updateDeliveryNoteDraft(actor, k.id, { issueDate: heute, deliveryDate: "2026-10-06", note: "", lines: eins(4_000) } as never);
-      await fest((await abrechnen((await r.finalizeDeliveryNote(actor, k.id)).id)).id);
+      await korrigieren(ls.id, "2026-10-06", 4_000);
+      const ls2 = await geliefert(a.id, "2026-10-06", eins(6_000));
+      await fest((await abrechnen(ls2.id)).id);
+      expect(await fest((await ersatz(erste.id)).id)).toMatchObject({ net: 100_000 });
+    }, 30_000);
+
+    it.each(["2026-09-28", "2026-10-05"])(
+      "Leistungszeitraum geplant, Lieferung vom %s neu berechnet, zweite offen: gesperrt",
+      async (tag) => {
+        const a = await bestaetigung([{ ...SG, quantity: 20_000 }], okt);
+        const ls = await geliefert(a.id, tag, eins(10_000));
+        const erste = await fest((await r.confirmationToInvoice(actor, a.id, heute, { quantities: eins(10_000) })).id);
+        await storno(erste.id);
+        await fest((await abrechnen(ls.id)).id);
+        await geliefert(a.id, "2026-10-20", eins(10_000));
+        await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
+      },
+      30_000,
+    );
+
+    it("zwei Rechnungen über zwei Lieferungen storniert, eine aus ihrem Lieferschein neu: Ersatz der anderen geht", async () => {
+      const a = await bestaetigung([{ ...SG, quantity: 20_000 }]);
+      const ls = await geliefert(a.id, "2026-10-05", eins(6_000));
+      const erste = await fest((await geliefertes(a.id)).id);
+      await geliefert(a.id, "2026-10-12", eins(4_000));
+      const zweite = await fest((await geliefertes(a.id)).id);
+      await storno(erste.id);
+      await storno(zweite.id);
+      await fest((await abrechnen(ls.id)).id);
+      expect(await fest((await ersatz(zweite.id)).id)).toMatchObject({ net: 100_000 });
       await expect(ersatz(erste.id)).rejects.toThrow(gesperrt);
     }, 30_000);
 
