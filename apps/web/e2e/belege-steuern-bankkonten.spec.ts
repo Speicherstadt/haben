@@ -572,6 +572,8 @@ test("Nach dem Wechsel des Kontos importiert Haben, was der Dialog zeigt: ohne �
   await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("falsches-konto.csv: 2 neue Umsätze für Karte mit Richtung.")).toBeVisible();
+  // Die Liste kommt mit den Konten neu. Wählt man das Konto vorher, lädt der Dialog die gerade gespeicherte Zuordnung nicht nach
+  await expect(page.locator(".tx-row", { hasText: "Werkzeug" })).toBeVisible();
 
   await page.getByRole("button", { name: "Zuordnung ändern" }).click();
   await konto.selectOption({ label: "Karte mit Richtung" });
