@@ -9,6 +9,8 @@ import { eigeneUstIdFehler, formatiereUstId } from "./zm.ts";
  */
 export interface Land {
   kilometergeld: KilometergeldAnbieter;
+  /** Ob das Land eine eigene Pauschale für Wege zur Betriebsstätte kennt; ohne sie bietet Haben die Art nicht an (#3957) */
+  entfernungspauschale: boolean;
   inland: string;
   firmenPlz: {
     muster: RegExp;
@@ -25,6 +27,7 @@ export interface Land {
 
 export const LAND_DE: Land = {
   kilometergeld: kilometergeldDE,
+  entfernungspauschale: true,
   inland: "DE",
   firmenPlz: {
     // UPU, Germany, „Postcode type and position“: fünf Ziffern.
