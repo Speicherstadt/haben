@@ -68,8 +68,8 @@ type CamtAntwort = ClientResponse & { statements: Auszug[] };
  * gebuchten Umsätze hängen nicht daran.
  */
 function camtNichtGebucht(lesen: Auftrag["handleResponse"], message: Message): Auszug[] {
-  // Dieselbe Nachricht in mehreren Teilen der Antwort zählt einmal
-  const nachrichten = new Set(camtSegmente(message).flatMap((segment) => segment.notedTransactions ?? []));
+  // Dieselbe Nachricht in mehreren Teilen der Antwort zählt einmal, ein leeres Feld heißt: nichts vorgemerkt
+  const nachrichten = new Set(camtSegmente(message).flatMap((segment) => (segment.notedTransactions ?? []).filter((nachricht) => nachricht.trim() !== "")));
   return [...nachrichten].flatMap((nachricht): Auszug[] => {
     const antwort = { statements: [] } as unknown as CamtAntwort;
     // Ein Segment für alle Schritte: camtLesen ändert die Nachricht darin

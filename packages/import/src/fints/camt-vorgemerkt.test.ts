@@ -100,6 +100,12 @@ describe("vorgemerkte Umsätze aus CAMT (#1394)", () => {
     expect((await abrufen([camtBericht(IBAN, { buchungen: [RECHNUNG] }), unmoeglich, dollar])).vorgemerkt).toEqual([[null, -4999, "Telekom"]]);
   });
 
+  it("nimmt ein leeres Feld als „nichts vorgemerkt“, nicht als unlesbar", async () => {
+    const ergebnis = await abrufen([camtBericht(IBAN, { buchungen: [RECHNUNG] })], [""]);
+    expect(ergebnis).toMatchObject({ gebucht: ["Muster GmbH"], vorgemerkt: [] });
+    expect(ergebnis.unlesbar).toBeFalsy();
+  });
+
   it.each([
     ["kein vollständiges XML", "<Document>"],
     ["kein XML", "kein XML"],
