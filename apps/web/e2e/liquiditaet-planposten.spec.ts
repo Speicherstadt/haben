@@ -1,4 +1,4 @@
-import { addDays, addMonthsAnchored } from "@haben/core";
+import { addMonthsAnchored } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { formatDate } from "../src/lib/format.ts";
 import { currentDay, SESSION } from "./daten.ts";
@@ -7,11 +7,12 @@ import { HANDY } from "./kopfzeile.ts";
 import { gehe } from "./warten.ts";
 
 /*
- * Planposten der Liquiditätsvorschau (#2760): eintragen, im Verlauf sehen und von dort ändern, im Szenario weglassen, den Hinweis auf
- * einen abgelaufenen abarbeiten, am Handy ohne Scrollen, wieder löschen.
+ * Planposten der Liquiditätsvorschau (#2760): eintragen, im Verlauf sehen und von dort ändern, im Szenario weglassen, am Handy ohne
+ * Scrollen, wieder löschen.
  *
  * Die Termine liegen mehr als ein halbes Jahr in der Zukunft: liquiditaet-szenario.spec.ts vergleicht gleichzeitig Zahlen
- * derselben Firma über sechs Monate.
+ * derselben Firma über sechs Monate. Einen abgelaufenen legt der Test nicht an: Sein Hinweis verschöbe oben auf der Seite, was dort
+ * andere Tests messen; ihn prüft src/routes/_app/-liquiditaet-planposten.test.ts.
  */
 
 test.use({ storageState: SESSION });
@@ -27,13 +28,31 @@ const karte = (page: Page) => page.getByRole("region", { name: "Planposten", exa
 const zeile = (page: Page, text: string) => karte(page).getByRole("row", { name: text });
 const dialog = (page: Page, titel: string) => page.getByRole("dialog", { name: titel });
 
-async function hinzufuegen(page: Page, p: { text: string; betrag: string; termin: string; eingang?: boolean }) {
+interface Eingabe {
+  text: string;
+  betrag: string;
+  termin: string;
+  eingang?: boolean;
+  monatlichBis?: string;
+  sicherheit?: string;
+}
+
+async function hinzufuegen(page: Page, p: Eingabe) {
   await karte(page).getByRole("button", { name: "Planposten hinzufügen" }).click();
   const formular = dialog(page, "Planposten hinzufügen");
   await formular.getByLabel("Text").fill(p.text);
   if (p.eingang) await formular.getByLabel("Eingang (Geld kommt an)").check();
   await formular.getByLabel("Betrag in €").fill(p.betrag);
-  await formular.getByRole("textbox", { name: "Termin", exact: true }).fill(formatDate(p.termin));
+  if (p.sicherheit) {
+    await formular.getByRole("combobox", { name: "Sicherheit" }).click();
+    await page.getByRole("option", { name: p.sicherheit }).click();
+  }
+  if (p.monatlichBis) {
+    await formular.getByRole("combobox", { name: "Rhythmus" }).click();
+    await page.getByRole("option", { name: "monatlich", exact: true }).click();
+    await formular.getByRole("textbox", { name: "Ende" }).fill(formatDate(p.monatlichBis));
+  }
+  await formular.getByRole("textbox", { name: p.monatlichBis ? "Erster Termin" : "Termin", exact: true }).fill(formatDate(p.termin));
   await formular.getByRole("button", { name: "Hinzufügen" }).click();
   await expect(formular).toHaveCount(0);
   await expect(karte(page).getByRole("status")).toHaveText("Planposten gespeichert.");
@@ -91,7 +110,10 @@ test("Planposten: im Szenario weglassen, ohne ihn zu löschen", async ({ page })
   await expect(page.locator(".liq-kurve > [aria-live=polite]")).toContainText(`Szenario: ohne Planposten „${LAPTOP}“.`);
   const ende = page.locator(".liq-kennzahlen .card").filter({ hasText: "Am Ende" });
   await expect(ende.locator(".liq-im-szenario")).toBeVisible();
-  await expect(page.locator(".liq-kurve .line-vergleich")).toHaveCount(1);
+  // Die Kurve zeigt wirklich das Szenario, nicht zweimal die Zahlen ohne
+  const vergleich = page.locator(".liq-kurve .line-vergleich");
+  await expect(vergleich).toHaveCount(1);
+  await expect(vergleich).not.toHaveAttribute("d", (await page.locator(".liq-kurve .line-series").getAttribute("d"))!);
   await expect(zeile(page, LAPTOP)).toBeVisible();
 });
 
@@ -118,20 +140,13 @@ test("Planposten am Handy: Die Karte passt ins Bild, „Speichern“ steht im Di
   await expect(dialog(page, "Planposten ändern").getByRole("button", { name: "Speichern" })).toBeInViewport({ ratio: 1 });
 });
 
-test("Planposten: ein abgelaufener steht oben als Hinweis und lässt sich von dort verschieben und löschen", async ({ page }) => {
+test("Planposten: ein monatlicher Eingang mit Ende steht mit allen Angaben da, danach beide löschen", async ({ page }) => {
   await gehe(page, SEITE);
-  const gestern = addDays(currentDay(), -1);
-  await hinzufuegen(page, { text: FOERDERUNG, betrag: "5000", termin: gestern, eingang: true });
-  const hinweis = page.getByRole("note").filter({ hasText: `Planposten „${FOERDERUNG}“ ist abgelaufen, der letzte Termin war am ${formatDate(gestern)}.` });
-  await expect(hinweis).toBeVisible();
-  await expect(zeile(page, FOERDERUNG)).toContainText("Abgelaufen");
-
-  await hinweis.getByRole("button", { name: "Ändern" }).click();
-  const aendern = dialog(page, "Planposten ändern");
-  await aendern.getByRole("textbox", { name: "Termin", exact: true }).fill(formatDate(TERMIN));
-  await aendern.getByRole("button", { name: "Speichern" }).click();
-  await expect(hinweis).toHaveCount(0);
-  await expect(zeile(page, FOERDERUNG)).not.toContainText("Abgelaufen");
+  const ende = addMonthsAnchored(TERMIN, 2, 15);
+  await hinzufuegen(page, { text: FOERDERUNG, betrag: "5000", termin: TERMIN, eingang: true, monatlichBis: ende, sicherheit: "geschätzt" });
+  await expect(zeile(page, FOERDERUNG)).toContainText(`monatlich ab ${formatDate(TERMIN)} bis ${formatDate(ende)}`);
+  await expect(zeile(page, FOERDERUNG)).toContainText("geschätzt");
+  await expect(zeile(page, FOERDERUNG).getByRole("cell", { name: /^5\.000,00/ })).toBeVisible();
 
   for (const text of [FOERDERUNG, LAPTOP]) {
     await zeile(page, text).getByRole("button", { name: "Ändern" }).click();

@@ -75,6 +75,12 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
     expect(eintraege[2]!.alt).toMatchObject({ text: "Privatentnahme", first_date: "2026-12-01", recurrence: "P1M" });
   });
 
+  it("listet nach dem ersten Termin, nicht nach dem Anlegen", async () => {
+    await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP });
+    await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...ENTNAHME });
+    expect((await liquiditaet.listPlanposten()).map((p) => p.text)).toEqual(["Privatentnahme", "Laptop"]);
+  });
+
   it("ändern und löschen treffen nur den einen", async () => {
     const entnahme = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...ENTNAHME });
     const laptop = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP });
@@ -114,6 +120,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
     ["Ende bei einem einmaligen", { rhythmus: null, ende: "2027-01-31" }],
     ["unmöglicher Tag", { ersterTermin: "2027-02-30" }],
     ["vertipptes Jahr", { ersterTermin: "0206-12-01" }],
+    ["Jahr nach 2099", { ersterTermin: "2100-01-01" }],
+    ["Text über 200 Zeichen", { text: "x".repeat(201) }],
+    ["Betrag über 1 Mrd. €", { betrag: 100_000_000_001 }],
   ])("lehnt ab: %s", async (_, falsch) => {
     // Schon das Schema, nicht erst die Datenbank: Nur dessen Meldung ist für die Person gedacht
     expect(liquiditaet.planpostenSchema.safeParse({ bestehend: null, ...ENTNAHME, ...falsch }).success).toBe(false);
@@ -187,5 +196,19 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Planposten (Postgres)",
     expect(await enden("alle")).toBe(2_000_000);
     // Aus einem alten Link: Diesen Planposten gibt es nicht mehr, dann gibt es auch kein Szenario
     expect(await enden("11111111-1111-4111-8111-111111111111")).toBeNull();
+  });
+
+  it("verbindet das Weglassen mit „Kunde zahlt später“", async () => {
+    const contactId = await kunde(contacts);
+    await sql`insert into invoices (kind, status, number, locked_at, issue_date, due_date, service_to, net, tax, gross, buyer, contact_id)
+      values ('rechnung', 'final', 'RE-2', now(), '2026-11-16', '2026-11-30', '2026-11-16', 100000, 0, 100000, '{"name":"Nordwerk"}'::jsonb, ${contactId})`;
+    const laptop = await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP });
+    await liquiditaet.savePlanposten(ACTOR, { bestehend: null, ...LAPTOP, text: "Messe", betrag: 80_000 });
+    const optionen = { szenario: { kunde: contactId, tage: 45 }, ohnePlanposten: laptop };
+    const { vorschau, szenario } = await liquiditaet.liquiditaetsvorschau(HEUTE, "4w", optionen);
+    expect([vorschau.eingaenge, vorschau.ausgaenge]).toEqual([100_000, 330_000]);
+    expect([szenario!.vorschau.eingaenge, szenario!.vorschau.ausgaenge]).toEqual([0, 80_000]);
+    // Nur die verschobene Rechnung kommt nach dem Ende, der weggelassene Planposten nie
+    expect(szenario!.nachDemEnde).toEqual({ anzahl: 1, betrag: 100_000 });
   });
 });
