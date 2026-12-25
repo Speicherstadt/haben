@@ -97,6 +97,11 @@ describe("Status eines Kunden", () => {
       expect(stand(["2026-08-15", "2026-09-15", "2026-10-15"], q4)).toEqual(["wiederkehrend", "2026-10-15"]);
     });
 
+    it("mehrere künftige, die neueste zuerst wie aus der Datenbank: dasselbe Ergebnis", () => {
+      expect(stand(["2026-12-20", "2026-09-30"])).toEqual(["neu", "2026-12-20"]);
+      expect(stand(["2026-11-10", "2026-08-20"], q4)).toEqual(["aktiv", "2026-11-10"]);
+    });
+
     it("nach dem Ende des Zeitraums zählt keine, auch nicht in einem vergangenen", () => {
       expect(stand(["2027-01-01"])).toEqual(["aktiv", null]);
       expect(stand(["2026-04-01"], q1)).toEqual(["aktiv", null]);
