@@ -121,23 +121,21 @@ describe.skipIf(!testDatabaseUrl)("Lastschriftdateien mit mehr als 500 Rechnunge
     expect(verfahren.sort()).toEqual(["<LclInstrm><Cd>B2B</Cd>", "<LclInstrm><Cd>CORE</Cd>"]);
   }, 60_000);
 
-  it("ordnet im Bankabgleich die Gutschriften aller Dateien vollständig zu, auch bei gleicher Summe", async () => {
-    // Zweimal 500 gleiche Beträge, ohne Erstlastschrift: sie bildete allein einen Sammler
-    await kopien(vorlageId, 1, {}, "Z");
+  it("ordnet im Bankabgleich die Gutschriften aller Dateien vollständig zu", async () => {
+    // Zwei Dateien ohne Erstlastschrift: sie bildete allein einen Sammler. Gleiche Summen prüft der Test in core.
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`update sepa_mandates set first_sequence = 'RCUR'`;
     });
     const gleich = (await bank.directDebitCandidates("2026-11-09")).filter((c) => c.open === 29_750).map((c) => c.invoiceId);
-    await erzeugen(gleich);
+    await erzeugen(gleich.slice(0, 502));
     const teile = await sammler();
-    expect(teile.map((t) => t.summe)).toEqual([500 * 29_750, 500 * 29_750]);
+    expect(teile.map((t) => t.summe)).toEqual([500 * 29_750, 2 * 29_750]);
     const euro = (cent: number) => (cent / 100).toFixed(2).replace(".", ",");
     await auszugImportieren(teile.map((t) => auszugZeile("16.11.26", `SAMMLER ${t.payment_info_id}`, euro(t.summe), true)));
     for (const t of teile) {
       const [tx] = await sql`select id from bank_transactions where purpose like ${`%${t.payment_info_id}%`}`;
       await bank.allocateDirectDebitBatch(actor, tx!.id as string);
-      // Die genannte PmtInfId entscheidet zwischen Sammlern mit gleicher Summe
       const [{ fremd }] = (await sql`select count(*)::int as fremd from allocations a
         where a.transaction_id = ${tx!.id} and a.invoice_id not in
           (select invoice_id from sepa_direct_debit_items where payment_info_id = ${t.payment_info_id})`) as [{ fremd: number }];

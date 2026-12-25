@@ -17,7 +17,7 @@ import { invoicesWithPendingDirectDebit } from "./lastschrift-abgleich.ts";
  * letzten eingereichten Einzug).
  *
  * Eine Auswahl verteilt sich auf mehrere Dateien: je Verfahren eigene (die DK verbietet CORE und B2B in einer Nachricht)
- * und höchstens MAX_PER_FILE Lastschriften. Die Spezifikation begrenzt die Anzahl praktisch nicht (Anlage 3, Kap. 2.1),
+ * und höchstens MAX_PER_FILE Lastschriften. Die Spezifikation begrenzt die Anzahl praktisch nicht (DK, Anlage 3 V3.9, Kap. 2.1),
  * Banken beim Hochladen aber schon, etwa auf 500 oder 999.
  *
  * Eingereicht wird frühestens 14 Kalendertage vor Fälligkeit (SDD Core Rulebook v1.2, Kap. 4.3.4); die Fälligkeit der
@@ -327,7 +327,7 @@ export async function listDirectDebitFiles(limit = 50) {
     })
     .from(schema.sepaDirectDebits)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.sepaDirectDebits.bankAccountId))
-    .orderBy(desc(schema.sepaDirectDebits.createdAt))
+    .orderBy(desc(schema.sepaDirectDebits.createdAt), asc(schema.sepaDirectDebits.messageId))
     .limit(limit);
 }
 

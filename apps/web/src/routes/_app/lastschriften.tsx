@@ -7,6 +7,7 @@ import { z } from "zod/mini";
 import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
+import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createDirectDebitFileFn, getDirectDebitPage } from "../../server/functions/sepa.ts";
 import { Field } from "../../components/Field.tsx";
@@ -17,7 +18,7 @@ import { nachPruefung } from "../../lib/felder-pruefen.ts";
 export const Route = createFileRoute("/_app/lastschriften")({
   validateSearch: z.object({
     /** Einzugstag (JJJJ-MM-TT) */
-    einzug: z.optional(z.string().check(z.maxLength(10))),
+    einzug: z.optional(isoDatum),
     verfahren: z.optional(z.enum(["CORE", "B2B"])),
   }),
   loader: () => getDirectDebitPage(),
@@ -30,6 +31,8 @@ type Candidate = Data["candidates"][number];
 
 /** IBAN in Vierergruppen, wie sie auf Rechnungen steht */
 const groupedIban = (iban: string) => iban.replace(/(.{4})/g, "$1 ").trim();
+
+const SCHEME_LABEL = { CORE: "CORE (Basis)", B2B: "B2B (Firmen)" } as const;
 
 const SEQUENCE_LABEL = { FRST: "Erstlastschrift", RCUR: "Folgelastschrift" } as const;
 
@@ -95,6 +98,8 @@ function CandidateFilter({ candidates, shown }: { candidates: Candidate[]; shown
   const { einzug = "", verfahren = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const days = [...new Set([...candidates.map((c) => c.collectionDate), ...(einzug ? [einzug] : [])])].sort();
+  // Nur Verfahren mit Einträgen, das gewählte bleibt stehen (DESIGN.md › Filter über Listen)
+  const schemes = (["CORE", "B2B"] as const).filter((s) => s === verfahren || candidates.some((c) => c.scheme === s));
   const set = (change: { einzug?: string; verfahren?: "CORE" | "B2B" }) => void navigate({ search: (s) => ({ ...s, ...change }), resetScroll: false });
   return (
     <FilterLeiste label="Lastschriften filtern" zaehler={zaehlerText(shown, candidates.length, ["Rechnung", "Rechnungen"])}>
@@ -113,11 +118,7 @@ function CandidateFilter({ candidates, shown }: { candidates: Candidate[]; shown
           <Select
             {...control}
             value={verfahren}
-            options={[
-              { value: "", label: "Alle Verfahren" },
-              { value: "CORE", label: "CORE (Basis)" },
-              { value: "B2B", label: "B2B (Firmen)" },
-            ]}
+            options={[{ value: "", label: "Alle Verfahren" }, ...schemes.map((s) => ({ value: s, label: SCHEME_LABEL[s] }))]}
             onChange={(value) => set({ verfahren: value === "CORE" || value === "B2B" ? value : undefined })}
           />
         )}

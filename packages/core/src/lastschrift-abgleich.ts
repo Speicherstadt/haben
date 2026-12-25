@@ -59,20 +59,28 @@ function creditedInTime(tx: DirectDebitTransaction, item: CollectedDirectDebit):
 const batchKeys = (i: CollectedDirectDebit) => [`pmtinf|${i.paymentInfoId}`, `tag|${i.paymentInfoId.replace(/-\d+$/, "")}|${i.collectionDate}`] as const;
 
 /**
+ * Ob der Umsatz den Sammler nennt. Die Bank fügt Abstände in Referenzen ein; „…-1“ steckt auch in „…-10“, deshalb darf
+ * keine Ziffer folgen (nach einem Abstand schon: „…-1 500 Posten“).
+ */
+function namesBatch(tx: DirectDebitTransaction, paymentInfoId: string): boolean {
+  const pattern = new RegExp(`${[...compact(paymentInfoId)].join("\\s*")}(?!\\d)`, "i");
+  return [tx.endToEndId, tx.bankReference, tx.purpose].some((field) => pattern.test(field ?? ""));
+}
+
+/**
  * Lastschriften der Gutschrift: ein Sammler oder alle Sammler eines Einzugstags derselben Datei; null ohne Treffer. Auf
- * mehrere Dateien verteilt haben Sammler oft dieselbe Summe (#2636); nennt der Umsatz die PmtInfId, gilt dieser.
+ * mehrere Dateien verteilt haben Sammler oft dieselbe Summe (#2636): Nennt der Umsatz eine PmtInfId, gilt nur dieser
+ * Sammler, passt er nicht, keiner.
  */
 export function findDirectDebitBatch(tx: DirectDebitTransaction, items: CollectedDirectDebit[]): CollectedDirectDebit[] | null {
   if (tx.amount <= 0) return null;
   const open = items.filter((i) => i.state === "eingereicht" && creditedInTime(tx, i));
   const groups = new Map<string, CollectedDirectDebit[]>();
   for (const i of open) for (const key of batchKeys(i)) groups.set(key, [...(groups.get(key) ?? []), i]);
-  const matches = [...groups.values()].filter((group) => group.length > 1 && group.reduce((sum, i) => sum + i.amount, 0) === tx.amount);
-  if (matches.length < 2) return matches[0] ?? null;
-  const text = referenceText(tx);
-  // „…-1“ steckt auch in „…-10“: deshalb darf keine Ziffer folgen
-  const named = (group: CollectedDirectDebit[]) => new RegExp(`${compact(group[0]!.paymentInfoId)}(?!\\d)`).test(text);
-  return matches.find(named) ?? matches[0]!;
+  const named = new Set(items.filter((i) => namesBatch(tx, i.paymentInfoId)).map((i) => i.paymentInfoId));
+  const fits = (group: CollectedDirectDebit[]) =>
+    group.length > 1 && group.reduce((sum, i) => sum + i.amount, 0) === tx.amount && (named.size === 0 || group.some((i) => named.has(i.paymentInfoId)));
+  return [...groups.values()].find(fits) ?? null;
 }
 
 /**

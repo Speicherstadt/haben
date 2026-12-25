@@ -49,12 +49,31 @@ describe("Sammelgutschrift", () => {
     expect(findDirectDebitBatch(tx({ amount: 29_750 }), [item()])).toBeNull();
   });
 
-  it("nennt der Umsatz die PmtInfId, gilt dieser Sammler, auch bei gleicher Summe (#2636)", () => {
+  describe("zwei Sammler mit gleicher Summe (#2636)", () => {
     const erste = [item({ paymentInfoId: "HABEN-AAAA-1" }), item({ id: "i2", paymentInfoId: "HABEN-AAAA-1", endToEndId: "HABEN-B", amount: 11_900 })];
     const zweite = erste.map((i) => ({ ...i, id: `${i.id}z`, paymentInfoId: "HABEN-CCCC-1", endToEndId: `${i.endToEndId}Z` }));
+    const beide = [...erste, ...zweite];
     const summe = erste[0]!.amount + erste[1]!.amount;
-    const gutschrift = tx({ amount: summe, purpose: "SAMMLER HABEN-CCCC-1" });
-    expect(findDirectDebitBatch(gutschrift, [...erste, ...zweite])?.map((i) => i.id)).toEqual(["i1z", "i2z"]);
+    const treffer = (felder: Record<string, unknown>, items = beide) => findDirectDebitBatch(tx({ amount: summe, ...felder }), items)?.map((i) => i.id);
+
+    it.each([
+      [{ purpose: "SAMMLER HABEN-CCCC-1" }],
+      [{ purpose: "SAMMLER HABEN-CCCC-1 500 POSTEN" }],
+      [{ purpose: "HABEN-CCCC-1 16.11.2026" }],
+      [{ purpose: "2 LASTSCHRIFTEN", bankReference: "HABEN-CCCC-1" }],
+      [{ purpose: "SAMMLER HABEN-CC CC-1" }],
+    ])("nimmt den Sammler, dessen PmtInfId der Umsatz nennt: %o", (felder) => {
+      expect(treffer(felder)).toEqual(["i1z", "i2z"]);
+    });
+
+    it("nimmt keinen anderen, wenn der genannte Sammler nicht mehr passt", () => {
+      const bezahlt = [{ ...erste[0]!, state: "gutgeschrieben" as const }, erste[1]!, ...zweite];
+      expect(treffer({ purpose: "SAMMLER HABEN-AAAA-1" }, bezahlt)).toBeUndefined();
+    });
+
+    it("„…-10“ nennt nicht den Sammler „…-1“", () => {
+      expect(treffer({ purpose: "SAMMLER HABEN-CCCC-10" })).toEqual(["i1", "i2"]);
+    });
   });
 
   it("Sammler mit gleichem Einzugstag aus einer Datei, die die Bank zusammen gutschreibt", () => {
