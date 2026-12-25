@@ -5,15 +5,16 @@ import { parseUsefulLifeMonths } from "../lib/format.ts";
 import { Combobox } from "./Combobox.tsx";
 import { Field } from "./Field.tsx";
 
-/** Ohne die Endung der Mehrzahl, nur für den Vergleich ganzer Stichwörter: „Regale“ gleicht „Regal“, „Lastenräder“ „Lastenrad“ */
-const einzahl = (text: string) =>
-  normalize(text)
-    .split(/\s+/)
-    .map((wort) => wort.replace(/^(.{2,}?)(?:en|er|e|n)?s?$/, "$1"))
-    .join(" ")
-    .trim();
+const MEHRZAHL = ["e", "er", "en", "n", "s", "se"];
 
-const istStichwort = (wort: string, query: string) => einzahl(wort) === einzahl(query);
+/** Gleiches Wort in Einzahl oder Mehrzahl: „Regale“ und „Regal“, „Lastenräder“ und „Lastenrad“ (`normalize` nimmt die Umlaute) */
+const gleichesWort = (a: string, b: string) => a === b || MEHRZAHL.some((endung) => a === b + endung || b === a + endung);
+
+/** Ob das ganze Stichwort getippt ist, Wort für Wort */
+function istStichwort(stichwort: string, query: string): boolean {
+  const [soll, ist] = [stichwort, query].map((text) => normalize(text).trim().split(/\s+/)) as [string[], string[]];
+  return soll.length === ist.length && soll.every((wort, i) => gleichesWort(wort, ist[i]!));
+}
 
 /**
  * Sucht nach Name, Stichwort oder Nummer. Ein ganz getipptes Stichwort steht vorn, auch in der Mehrzahl: Bei „Auto“ kämen
@@ -137,7 +138,7 @@ function FeldMitSuche({ kind, years, onYears, error, disabled = false }: Nutzung
               })}
               onPick={waehle}
               noHits="Kein Treffer. Such allgemeiner, etwa „Säge“, oder trag die Nutzungsdauer selbst ein."
-              placeholder="Suchen, z. B. Anhänger, Drucker"
+              placeholder="Suchen, z. B. Anhänger, Regal"
               onBlur={() => {
                 if (query?.trim() === "") setGewaehlt(null);
                 setQuery(null);

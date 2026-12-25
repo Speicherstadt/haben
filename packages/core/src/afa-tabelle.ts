@@ -3,8 +3,8 @@
  * IV D 2 - S 1551 - 188/00, BStBl I 2000, 1532, für Anlagegüter, die nach dem 31.12.2000 angeschafft oder hergestellt sind.
  * Position 6.19.4.2 mit der Grenze in Euro aus dem BMF-Schreiben vom 14.12.2001, IV D 2 - S 1551 - 497/01.
  *
- * Nicht dabei sind Abschnitt 1 (unbewegliches Anlagevermögen) und 2 (Grundstückseinrichtungen): Haben führt nur bewegliche
- * Wirtschaftsgüter (docs/anlagen.md, Grenzen).
+ * Nicht dabei sind Abschnitt 1 (unbewegliches Anlagevermögen) und 2 (Grundstückseinrichtungen): Haben führt keine Gebäude
+ * (docs/anlagen.md, Grenzen). Für das wenige Bewegliche darin, etwa Bierzelte, verweist die Doku auf die Tabelle.
  */
 
 export interface AfaEintrag {
@@ -21,8 +21,8 @@ const eintrag = (nr: string, name: string, jahre: number, ...stichworte: string[
 
 /**
  * Computer und Zubehör: Die 3 Jahre gelten letztmals für Wirtschaftsjahre, die vor dem 1.1.2021 enden (BMF-Schreiben vom
- * 22.02.2022, IV C 3 - S 2190/21/10002 :025, BStBl I 2022, 187, Rz. 8). Seither gilt nach Rz. 1 die Nutzungsdauer von einem
- * Jahr, die Haben als Abschreibung „digital“ führt. Die Position bleibt in der Liste, damit die Suche darauf hinweist.
+ * 22.02.2022, IV C 3 - S 2190/21/10002 :025, BStBl I 2022, 187, Rz. 8). Seither kann nach Rz. 1 eine Nutzungsdauer von einem
+ * Jahr angesetzt werden, die Haben als Abschreibung „digital“ führt. Die Position bleibt in der Liste, damit die Suche darauf hinweist.
  */
 export const AFA_NR_COMPUTER = "6.14.3.2";
 
@@ -79,7 +79,7 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
   eintrag("3.10.7", "Sprinkleranlagen", 20),
   // 4 Fahrzeuge
   eintrag("4.1", "Schienenfahrzeuge", 25, "Hochgeschwindigkeitszüge", "Kesselwagen", "Lokomotiven", "Loren", "Spezialwagen", "Waggons", "Gelenkwagen"),
-  eintrag("4.2.1", "Personenkraftwagen und Kombiwagen", 6, "Pkw", "Auto", "Kleinbus"),
+  eintrag("4.2.1", "Personenkraftwagen und Kombiwagen", 6, "Pkw", "Auto", "Wagen", "Kleinbus"),
   eintrag("4.2.2", "Motorräder, Motorroller, Fahrräder und Ähnliches", 7, "E-Bike", "Ebike", "Pedelec", "Lastenrad"),
   eintrag("4.2.3", "Lastkraftwagen, Sattelschlepper, Kipper", 9, "Lkw"),
   eintrag("4.2.4", "Traktoren und Schlepper", 12, "Bulldog"),
@@ -175,6 +175,7 @@ export const AFA_TABELLE: readonly AfaEintrag[] = [
     "Tablet",
     // Zubehör nach dem BMF-Schreiben vom 22.02.2022, Rz. 2 und 3
     ...["Monitor", "Beamer", "Lautsprecher", "Tastatur", "Maus", "Headset", "Webcam", "Plotter", "Festplatte", "Dockingstation"],
+    ...["Rechner", "Server", "Display", "Mikrofon"],
   ),
   eintrag(
     "6.14.4",
