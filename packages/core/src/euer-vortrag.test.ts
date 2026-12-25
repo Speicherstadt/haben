@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ASSET_ACCOUNTS } from "./afa.ts";
-import { erloesGegenVortrag, vorgetrageneRechnung, vortragOhneRechnung } from "./euer-vortrag.ts";
+import { nachbuchungGegenVortrag, ohneNachbuchung, vorgetrageneRechnung, vortragOhneRechnung } from "./euer-vortrag.ts";
 import { ACCOUNTS } from "./posting.ts";
 
 const soll = (account: string, debit: number) => ({ account, debit, credit: 0 });
@@ -81,17 +81,48 @@ describe.each([
     ["Erlös zu 19 % auf dem Konto der Kanzlei", erloes.ohneZeile],
     ["Vermietung zu 19 %", erloes.vermietung],
   ])("%s gegen den Saldenvortrag ist auch ein nachgebuchter Erlös", (_, konto) => {
-    expect(erloesGegenVortrag(kr, [soll("9000", 11_900), haben(konto, 10_000), haben(a.ust[1900], 1_900)])).toBe(10_000);
-    expect(erloesGegenVortrag(kr, [haben("9000", 11_900), soll(konto, 10_000), soll(a.ust[1900], 1_900)])).toBe(-10_000);
+    expect(nachbuchungGegenVortrag(kr, [soll("9000", 11_900), haben(konto, 10_000), haben(a.ust[1900], 1_900)])).toEqual({ erloes: 10_000, steuer: 1_900 });
+    expect(nachbuchungGegenVortrag(kr, [haben("9000", 11_900), soll(konto, 10_000), soll(a.ust[1900], 1_900)])).toEqual({ erloes: -10_000, steuer: -1_900 });
   });
 
-  it("Erlöse gegen den Saldenvortrag zählen mit Vorzeichen, steuerfreie und andere Buchungen nicht", () => {
-    const nachbuchung = [soll("9000", 11_900), haben(a.erloese[1900], 10_000), haben(a.ust[1900], 1_900)];
-    expect(erloesGegenVortrag(kr, nachbuchung)).toBe(10_000);
-    expect(erloesGegenVortrag(kr, [haben("9000", 11_900), soll(a.erloese[1900], 10_000), soll(a.ust[1900], 1_900)])).toBe(-10_000);
-    expect(erloesGegenVortrag(kr, [soll(a.bank, 11_900), haben(a.erloese[1900], 10_000), haben(a.ust[1900], 1_900)])).toBe(0);
-    expect(erloesGegenVortrag(kr, [soll(a.forderungen, 11_900), haben("9000", 10_000), haben(nichtFaellig, 1_900)])).toBe(0);
+  it("Erlös mit Umbuchung der Steuer in derselben Buchung: Nachgebucht ist nur der Erlös", () => {
+    const zeilen = [soll("9000", 10_000), haben(a.erloese[1900], 10_000), soll(nichtFaellig, 1_900), haben(a.ust[1900], 1_900)];
+    expect(nachbuchungGegenVortrag(kr, zeilen)).toEqual({ erloes: 10_000, steuer: 0 });
+  });
+
+  it.each([
+    ["Verkauf über die Bank", [soll(a.bank, 11_900), haben(a.erloese[1900], 10_000), haben(a.ust[1900], 1_900)]],
+    ["Vortrag der Rechnung", [soll(a.forderungen, 11_900), haben("9000", 10_000), haben(nichtFaellig, 1_900)]],
+    ["Vortrag der Umsatzsteuer", [soll("9000", 1_900), haben(nichtFaellig, 1_900)]],
+    // Zählt selbst erst mit der Zahlung
+    ["Rechnung mit einem Teil gegen 9000", [soll(a.forderungen, 11_900), haben("9000", 5_000), haben(a.erloese[1900], 5_000), haben(nichtFaellig, 1_900)]],
     // Eine Rechnung, deren Vortrag Umsatzsteuer nennt, kann es nicht sein
-    expect(erloesGegenVortrag(kr, [soll("9000", 11_900), haben(a.erloeseSonder.steuerfrei, 11_900)])).toBe(0);
+    ["steuerfreier Erlös", [soll("9000", 11_900), haben(a.erloeseSonder.steuerfrei, 11_900)]],
+  ])("%s ist keine Nachbuchung", (_, zeilen) => {
+    expect(nachbuchungGegenVortrag(kr, zeilen)).toEqual({ erloes: 0, steuer: 0 });
+  });
+
+  describe("Anteil einer Zahlung ohne das, was schon nachgebucht ist", () => {
+    const zeilen = [haben(a.erloese[1900], 10_000), haben(nichtFaellig, 1_900), haben(a.verrechnung, 500)];
+    it.each([
+      ["nichts nachgebucht", [0, 0], [-10_000, -1_900, -500], [0, 0]],
+      ["Erlös nachgebucht", [10_000, 0], [0, -1_900, -500], [0, 0]],
+      ["Erlös und Steuer nachgebucht", [10_000, 1_900], [0, 0, -500], [0, 0]],
+      ["ein Teil nachgebucht", [4_000, 760], [-6_000, -1_140, -500], [0, 0]],
+      ["mehr nachgebucht, als bezahlt ist", [12_000, 2_280], [0, 0, -500], [2_000, 380]],
+      ["Gegenbuchung ohne Nachbuchung", [-10_000, -1_900], [-10_000, -1_900, -500], [-10_000, -1_900]],
+    ])("%s", (_, [erloes, steuer], anteil, [restErloes, restSteuer]) => {
+      expect(ohneNachbuchung(kr, zeilen, [-10_000, -1_900, -500], { erloes: erloes!, steuer: steuer! })).toEqual({
+        anteil,
+        offen: { erloes: restErloes, steuer: restSteuer },
+      });
+    });
+
+    it("Auszahlung einer Gutschrift, ebenso nachgebucht: nichts bleibt", () => {
+      expect(ohneNachbuchung(kr, zeilen, [10_000, 1_900, 0], { erloes: -10_000, steuer: -1_900 })).toEqual({
+        anteil: [0, 0, 0],
+        offen: { erloes: 0, steuer: 0 },
+      });
+    });
   });
 });

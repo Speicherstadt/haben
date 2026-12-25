@@ -81,7 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
     const zurueck = buchung("zurueck", "2026-03-03", [haben("9000", 11_900), soll(a.erloese[1900], 10_000), soll(a.ust[1900], 1_900)]);
     const forderung = "Im Saldenvortrag vom 01.01.2026 steht mindestens eine Forderung ohne Umsatzsteuer, die mit 19 % oder 7 % zum ganzen Betrag passt";
     const verbindlichkeit = "Zahlungen auf Verbindlichkeiten aus dem Saldenvortrag vom 01.01.2026 zählen nicht als Ausgabe";
-    const zaehltDoppelt = "Sind es dieselben Rechnungen, zählen sie doppelt";
+    const nichtVerrechnet = "die Haben nicht oder nur zum Teil mit den Zahlungen dieses Jahres auf vorgetragene Rechnungen verrechnen konnte";
 
     it("Die Zahlung zählt ganz als Einnahme, wie bei der ursprünglichen Rechnungsbuchung", async () => {
       const rechnung = buchung("rechnung", "2025-12-01", [soll(a.forderungen, 11_900), haben(a.erloese[1900], 10_000), haben(nichtFaellig, 1_900)]);
@@ -122,37 +122,77 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
       });
     });
 
-    it("Die Auszahlung einer vorgetragenen Gutschrift mindert Einnahme und Umsatzsteuer, nachgebucht doppelt und mit Hinweis", async () => {
+    it("Die Auszahlung einer vorgetragenen Gutschrift mindert Einnahme und Umsatzsteuer, auch nachgebucht nur einmal", async () => {
       const gutschrift = buchung("vortrag", "2026-01-01", [soll("9000", 10_000), soll(nichtFaellig, 1_900), haben(a.forderungen, 11_900)]);
       const auszahlung = buchung("auszahlung", "2026-02-02", [soll(a.forderungen, 11_900), haben(a.bank, 11_900)], "vortrag");
       await importieren(kr, mode, [gutschrift, auszahlung]);
-      expect(await jahr(2026)).toEqual({ ...bezahlt, gewinn: -11_900, einnahmen: { einnahmenSteuerpflichtig: -10_000, vereinnahmteUst: -1_900 } });
+      const ausgezahlt = { ...bezahlt, gewinn: -11_900, einnahmen: { einnahmenSteuerpflichtig: -10_000, vereinnahmteUst: -1_900 } };
+      expect(await jahr(2026)).toEqual(ausgezahlt);
       await importieren(kr, mode, [gutschrift, auszahlung, zurueck]);
-      const doppelt = await jahr(2026);
-      expect([doppelt.gewinn, doppelt.hinweise]).toEqual([-23_800, [expect.stringContaining(zaehltDoppelt)]]);
+      expect(await jahr(2026)).toEqual(ausgezahlt);
     });
 
-    it("Hat jemand den Erlös schon nachgebucht, warnt ein Hinweis vor der Doppelzählung, bis eine Gegenbuchung ihn aufhebt", async () => {
-      const bezahlung = zahlung("zahlung", "2026-02-02", 11_900, "vortrag");
-      const steuer = buchung("steuer", "2026-02-02", [soll(nichtFaellig, 1_900), haben("9000", 1_900)]);
-      await importieren(kr, mode, [vortrag, bezahlung, nachgebucht, steuer]);
-      const doppelt = await jahr(2026);
-      expect([doppelt.gewinn, doppelt.hinweise]).toEqual([23_800, [expect.stringContaining(zaehltDoppelt)]]);
-      expect(await notizen()).toEqual([["einnahmenSteuerpflichtig", expect.stringContaining(zaehltDoppelt)]]);
-      await importieren(kr, mode, [vortrag, bezahlung, nachgebucht, steuer, zurueck]);
+    const erloes = (id: string, date: string, betrag: number) => buchung(id, date, [soll("9000", betrag), haben(a.erloese[1900], betrag)]);
+    const umbuchung = (date: string) => buchung("umbuchung", date, [soll(nichtFaellig, 1_900), haben(a.ust[1900], 1_900)]);
+    const aufloesung = buchung("aufloesung", "2026-02-02", [soll(nichtFaellig, 1_900), haben("9000", 1_900)]);
+
+    it.each([
+      ["der Erlös", [erloes("erloes", "2026-02-02", 10_000)]],
+      ["der Erlös, die Steuer umgebucht", [erloes("erloes", "2026-02-02", 10_000), umbuchung("2026-02-28")]],
+      ["der Erlös in zwei Teilen", [erloes("teil-1", "2026-02-02", 4_000), erloes("teil-2", "2026-12-31", 6_000)]],
+      ["nur ein Teil des Erlöses", [erloes("teil-1", "2026-02-02", 4_000)]],
+      ["Erlös und Steuer", [nachgebucht]],
+      ["Erlös und Steuer, die vorgetragene Steuer aufgelöst", [nachgebucht, aufloesung]],
+      ["Erlös und Steuer, mit einer Gegenbuchung zurückgenommen", [nachgebucht, zurueck]],
+    ])("Hat die Kanzlei schon nachgebucht (%s), zählt die Rechnung trotzdem einmal, ohne Meldung", async (_, weitere) => {
+      await importieren(kr, mode, [vortrag, zahlung("zahlung", "2026-02-02", 11_900, "vortrag"), ...weitere]);
       expect(await jahr(2026)).toEqual(bezahlt);
     });
 
-    it("Aus einem Bruttovortrag zählt der nachgebuchte Erlös einmal: kein Hinweis auf eine Doppelzählung, außer wegen einer zweiten Rechnung", async () => {
-      await importieren(kr, mode, [bruttovortrag, zahlung("zahlung", "2026-02-02", 11_900, "vortrag"), nachgebucht]);
-      const { gewinn, hinweise } = await jahr(2026);
-      expect([gewinn, hinweise]).toEqual([11_900, [expect.stringContaining(forderung)]]);
-      // Mit einer zweiten Rechnung, deren Vortrag die Umsatzsteuer nennt, stehen beide Hinweise an derselben Zeile
-      const zweite = { ...vortrag, externalId: "vortrag-2" };
+    it("Zwei Rechnungen bezahlt, eine davon nachgebucht: Jede zählt einmal", async () => {
       const zahlungen = [zahlung("zahlung", "2026-02-02", 11_900, "vortrag"), zahlung("zahlung-2", "2026-03-02", 11_900, "vortrag-2")];
-      await importieren(kr, mode, [bruttovortrag, zweite, ...zahlungen, nachgebucht]);
+      await importieren(kr, mode, [vortrag, { ...vortrag, externalId: "vortrag-2" }, ...zahlungen, erloes("erloes", "2026-03-02", 10_000)]);
+      expect(await jahr(2026)).toEqual({ ...bezahlt, gewinn: 23_800, einnahmen: { einnahmenSteuerpflichtig: 20_000, vereinnahmteUst: 3_800 } });
+    });
+
+    it("Mehr nachgebucht als bezahlt: Der Rest zählt als Erlös, und ein Hinweis nennt ihn", async () => {
+      await importieren(kr, mode, [vortrag, zahlung("rate", "2026-02-02", 5_950, "vortrag"), erloes("erloes", "2026-02-02", 10_000)]);
+      const { gewinn, abweichungen, hinweise } = await jahr(2026);
+      expect([gewinn, abweichungen, hinweise]).toEqual([10_950, [], [expect.stringContaining(nichtVerrechnet)]]);
+      expect(await notizen()).toEqual([["einnahmenSteuerpflichtig", expect.stringContaining(nichtVerrechnet)]]);
+    });
+
+    it("Erst im Jahr nach der Zahlung nachgebucht: Der Erlös zählt dort noch einmal, und ein Hinweis nennt ihn, bis eine Gegenbuchung ihn aufhebt", async () => {
+      const buchungen = [vortrag, zahlung("zahlung", "2026-12-10", 11_900, "vortrag"), erloes("erloes", "2027-01-15", 10_000)];
+      await importieren(kr, mode, buchungen);
+      expect(await jahr(2026)).toEqual(bezahlt);
+      const { gewinn, abweichungen, hinweise } = await jahr(2027);
+      expect([gewinn, abweichungen, hinweise]).toEqual([10_000, [], [expect.stringContaining(nichtVerrechnet)]]);
+      await importieren(kr, mode, [...buchungen, buchung("zurueck", "2027-03-03", [soll(a.erloese[1900], 10_000), haben("9000", 10_000)])]);
+      expect(await jahr(2027)).toEqual({ gewinn: 0, einnahmen: {}, abweichungen: [], hinweise: [] });
+    });
+
+    it("Erfolgssummen ohne eine Zahlung auf einen Vortrag bekommen keinen Hinweis", async () => {
+      await importieren(kr, mode, [vortrag, erloes("summe", "2026-06-30", 500_000), zahlung("zahlung", "2027-02-02", 11_900, "vortrag")]);
+      expect(await jahr(2026)).toEqual({ gewinn: 500_000, einnahmen: { einnahmenSteuerpflichtig: 500_000 }, abweichungen: [], hinweise: [] });
+      expect(await jahr(2027)).toEqual(bezahlt);
+    });
+
+    it("Erfolgssummen vom Tag des Vortrags sind keine Nachbuchung: Die Zahlung zählt daneben ganz, mit Hinweis", async () => {
+      await importieren(kr, mode, [vortrag, erloes("summe", "2026-01-01", 500_000), zahlung("zahlung", "2026-02-02", 11_900, "vortrag")]);
+      const { gewinn, abweichungen, hinweise } = await jahr(2026);
+      expect([gewinn, abweichungen, hinweise]).toEqual([511_900, [], [expect.stringContaining(nichtVerrechnet)]]);
+    });
+
+    it("Brutto vorgetragen zählt nur der nachgebuchte Erlös: Der Abgleich stimmt, der Hinweis bleibt", async () => {
+      const bezahlung = zahlung("zahlung", "2026-02-02", 11_900, "vortrag");
+      await importieren(kr, mode, [bruttovortrag, bezahlung, nachgebucht]);
+      expect(await jahr(2026)).toEqual({ ...bezahlt, hinweise: [expect.stringContaining(forderung)] });
+      // Mit einer zweiten Rechnung, deren Vortrag die Umsatzsteuer nennt, und zu viel nachgebuchtem Erlös stehen beide Hinweise an derselben Zeile
+      const zweite = [{ ...vortrag, externalId: "vortrag-2" }, zahlung("zahlung-2", "2026-03-02", 11_900, "vortrag-2")];
+      await importieren(kr, mode, [bruttovortrag, bezahlung, ...zweite, erloes("erloes", "2026-02-02", 500_000)]);
       expect((await jahr(2026)).hinweise).toHaveLength(2);
-      expect(await notizen()).toEqual([["einnahmenSteuerpflichtig", expect.stringMatching(new RegExp(`${forderung}.*${zaehltDoppelt}`))]]);
+      expect(await notizen()).toEqual([["einnahmenSteuerpflichtig", expect.stringMatching(new RegExp(`${forderung}.*${nichtVerrechnet}`))]]);
     });
 
     it("Die Übersicht nach Zahlung einer GmbH zählt sie auch und liefert den Hinweis zu dem, was nicht zählt", async () => {

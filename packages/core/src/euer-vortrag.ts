@@ -22,6 +22,8 @@ export interface VortragsHinweis {
   zeile: EuerLineKey;
 }
 
+const istVereinnahmteUst = (kr: Kontenrahmen, account: string): boolean => euerZuordnung(kr, account, "importZahlung") === "vereinnahmteUst";
+
 const habenSaldo = (zeilen: readonly Betragszeile[]): Cents => zeilen.reduce((s, z) => s + z.credit - z.debit, 0);
 
 /**
@@ -32,7 +34,7 @@ const habenSaldo = (zeilen: readonly Betragszeile[]): Cents => zeilen.reduce((s,
 export function vorgetrageneRechnung<Z extends Betragszeile>(kr: Kontenrahmen, buchung: readonly Z[]): Z[] | null {
   const zeilen = buchung.filter((z) => !istOffenerPostenKonto(kr, z.account));
   const vortrag = zeilen.filter((z) => isSaldenvortrag(z.account));
-  const steuer = zeilen.filter((z) => euerZuordnung(kr, z.account, "importZahlung") === "vereinnahmteUst");
+  const steuer = zeilen.filter((z) => istVereinnahmteUst(kr, z.account));
   const durchlaufend = zeilen.filter((z) => z.account === ACCOUNTS[kr].verrechnung);
   if (vortrag.length + steuer.length + durchlaufend.length < zeilen.length) return null;
   const [net, tax] = [habenSaldo(vortrag), habenSaldo(steuer)];
@@ -64,14 +66,49 @@ function istErloes(kr: Kontenrahmen, account: string): boolean {
   return zeile ? ERLOESZEILEN.includes(zeile) : sonstigeNachKontoart(kr, account, -1) === "sonstigeEinnahmen";
 }
 
+/** Erlös und Umsatzsteuer, die das Journal gegen den Saldenvortrag bucht, im Haben positiv */
+export interface Nachbuchung {
+  erloes: Cents;
+  steuer: Cents;
+}
+
 /**
- * Erlöse, die eine Buchung gegen den Saldenvortrag bucht. So wird eine vorgetragene Rechnung von Hand nachgebucht, damit
- * ihr Erlös zählt; Erfolgssummen mitten im Jahr sehen genauso aus.
+ * Was eine Buchung an Erlösen gegen den Saldenvortrag bucht, samt ihrer Umsatzsteuer. So bucht eine Kanzlei eine vorgetragene
+ * Rechnung nach, damit ihr Erlös zählt; Erfolgssummen mitten im Jahr sehen genauso aus. Mit einem offenen Posten ist es
+ * selbst eine Rechnung und zählt erst mit ihrer Zahlung.
  */
-export const erloesGegenVortrag = (kr: Kontenrahmen, buchung: readonly Betragszeile[]): Cents =>
-  buchung.some((z) => isSaldenvortrag(z.account)) ? habenSaldo(buchung.filter((z) => istErloes(kr, z.account))) : 0;
+export function nachbuchungGegenVortrag(kr: Kontenrahmen, buchung: readonly Betragszeile[]): Nachbuchung {
+  if (!buchung.some((z) => isSaldenvortrag(z.account)) || buchung.some((z) => istOffenerPostenKonto(kr, z.account))) return { erloes: 0, steuer: 0 };
+  const erloes = habenSaldo(buchung.filter((z) => istErloes(kr, z.account)));
+  // Ohne Erlös ist es nur ein vorgetragener Steuersaldo, und der zählt nicht
+  return { erloes, steuer: erloes === 0 ? 0 : habenSaldo(buchung.filter((z) => istVereinnahmteUst(kr, z.account))) };
+}
+
+/** Der Teil von `betrag`, der in `grenze` aufgeht: höchstens so viel und nur mit demselben Vorzeichen */
+export const hoechstens = (betrag: Cents, grenze: Cents): Cents => (betrag > 0 ? Math.max(0, Math.min(betrag, grenze)) : Math.min(0, Math.max(betrag, grenze)));
+
+/**
+ * Der Anteil einer Zahlung an den Zeilen der vorgetragenen Rechnung ohne das, was das Journal davon schon nachgebucht hat: Beides
+ * zusammen ist einmal die Einnahme. `anteil` ist im Haben negativ (zahlungsStand); `offen` ist, was danach noch nachgebucht bleibt.
+ */
+export function ohneNachbuchung(
+  kr: Kontenrahmen,
+  zeilen: readonly Betragszeile[],
+  anteil: readonly Cents[],
+  nachbuchung: Nachbuchung,
+): { anteil: Cents[]; offen: Nachbuchung } {
+  const offen = { ...nachbuchung };
+  const rest = zeilen.map(({ account }, i) => {
+    const art = istErloes(kr, account) ? "erloes" : istVereinnahmteUst(kr, account) ? "steuer" : undefined;
+    if (!art) return anteil[i]!;
+    const abzug = hoechstens(-anteil[i]!, offen[art]);
+    offen[art] -= abzug;
+    return anteil[i]! + abzug;
+  });
+  return { anteil: rest, offen };
+}
 
 export const VORTRAG_NACHGEBUCHT: VortragsHinweis = {
-  text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, und Zahlungen auf Rechnungen, die mit Umsatzsteuer vorgetragen sind, zählen schon selbst als Einnahme. Sind es dieselben Rechnungen, zählen sie doppelt: Nimm die Erlöse dann mit einer Gegenbuchung im Datenimport zurück.",
+  text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, die Haben nicht oder nur zum Teil mit den Zahlungen dieses Jahres auf vorgetragene Rechnungen verrechnen konnte. Sind dadurch Rechnungen doppelt gezählt, nimm ihre Erlöse mit einer Gegenbuchung im Datenimport zurück. Sind es Erfolgssummen, kläre mit deiner Steuerberatung, ob sie die Zahlungen schon enthalten.",
   zeile: "einnahmenSteuerpflichtig",
 };

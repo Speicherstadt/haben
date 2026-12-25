@@ -277,10 +277,11 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
         ),
       );
       const nichtAbziehbar = ausJournal.summe.bewirtungNichtAbziehbar + ausJournal.summe.geschenkeNichtAbziehbar + ausJournal.summe.gewerbesteuerNichtAbziehbar;
+      const nachgebucht = ausJournal.summe.importNachgebucht ?? 0;
       zeilen.push(
         row(
           "EÜR: Gewinn nach der DATEV-Formel",
-          await gewinnNachDatevFormel(year, nichtAbziehbar, q),
+          await gewinnNachDatevFormel(year, nichtAbziehbar - nachgebucht, q),
           (await euerForYear(year, q)).gewinn,
           "aus den Zeilen der EÜR",
         ),

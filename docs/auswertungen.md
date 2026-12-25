@@ -139,8 +139,9 @@ Steht eine offene Rechnung aus dem Vorjahr im übernommenen Journal als Saldenvo
 
 Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür); der Abgleich zeigt dazu den Betrag als Abweichung. Bei [Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) fehlt eine solche Zahlung ohne Hinweis in den Einnahmen und Ausgaben dieser Seite; der Jahresabschluss rechnet nicht damit.
 
-- **Erlös schon nachgebucht, Vortrag mit Umsatzsteuer:** Bucht das Journal im Jahr der Zahlung Erlöse gegen den Saldenvortrag, warnt ein Hinweis. Sind es dieselben Rechnungen, zählen sie doppelt, bis eine Gegenbuchung im Datenimport die Erlöse zurücknimmt.
-- **Erlös schon nachgebucht, Vortrag brutto:** Der Gewinn stimmt, lass die Erlöse stehen. Hinweis und Abweichung bleiben.
+- **Erlös schon nachgebucht:** Bucht das Journal nach dem Vortrag Erlöse gegen 9000 bis 9009, verrechnet Haben sie samt ihrer Umsatzsteuer mit den Zahlungen desselben Jahres auf vorgetragene Rechnungen. So zählt jede Rechnung einmal, auch brutto vorgetragen; dort bleibt der Hinweis stehen.
+- **Nachgebuchter Erlös ohne passende Zahlung:** Geht die Verrechnung nicht auf, warnt ein Hinweis. Entweder sind es Erfolgssummen aus einem Wechsel mitten im Jahr; dann kläre, ob sie die Zahlungen schon enthalten. Oder die Rechnung zählt doppelt; dann nimm den Erlös mit einer Gegenbuchung im Datenimport zurück.
+- **Vor dem Jahr der Zahlung nachgebucht:** Die Rechnung zählt in beiden Jahren, ohne Hinweis. Nimm auch hier den Erlös zurück.
 - **Verkauf einer Anlage:** Er gehört in Zeile 19. Am Vortrag ist das nicht zu erkennen, Haben zählt ihn in Zeile 15.
 
 ## Gesamtumsatz nach § 19 UStG

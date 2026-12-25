@@ -254,6 +254,11 @@ export interface EuerAusJournal {
   zeilen: Partial<Record<EuerLineKey, Cents>>;
   /** Je Konto und betroffener Zeile ein Hinweis, auch bei mehreren Zahlungen. */
   importHinweise?: Map<string, EuerLineKey>;
+  /**
+   * Teil der Zahlungen auf vorgetragene Rechnungen, den das Journal schon gegen den Saldenvortrag nachgebucht hat
+   * (euer-vortrag.ts). Die Zeilen enthalten ihn einmal; die Gegenprobe nach der DATEV-Formel zieht ihn ab.
+   */
+  importNachgebucht?: Cents;
   /** Gesondert gebuchte EU-Umsatzsteuer in den Einnahmen, die in den monatlichen Nettowerten entfällt. */
   importEuUst?: Cents;
   /** Im Inland nicht steuerbarer Anteil aus Importen, in Zeile 12 enthalten und in Zeile 13 nachrichtlich. */

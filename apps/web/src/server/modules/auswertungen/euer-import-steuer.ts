@@ -1,6 +1,7 @@
 import {
   ACCOUNTS,
   euerZuordnung,
+  hoechstens,
   isExternalSettlementPayment,
   isPrivateAccount,
   istDatevSteuerkonto,
@@ -9,13 +10,23 @@ import {
   kalenderjahr,
   kalenderjahrZeitraum,
   kontoart,
+  vorgetrageneRechnung,
   type Cents,
   type Kontenrahmen,
 } from "@haben/core";
 import { and, eq, inArray, isNotNull, lt, min, notInArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { bloecke, buchungen, offenerPosten, ohneVorgetrageneUst, type Buchung, type Zeile, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
+import {
+  bloecke,
+  buchungen,
+  istImportVortrag,
+  offenerPosten,
+  ohneVorgetrageneUst,
+  type Buchung,
+  type Zeile,
+  zwischenkontoAlsVorsteuer,
+} from "./euer-journal-buchungen.ts";
 
 /*
  * Umsatz- und Vorsteuer in den Buchungen eines übernommenen Journals. Vereinnahmte Umsatzsteuer zählt mit der Zahlung des Kunden (§ 11
@@ -63,7 +74,7 @@ interface Kontostand {
 }
 
 /** Datum der ersten Zahlung mit Zahlungsbezug je vorgetragener Buchung */
-async function ersteZahlung(q: Db | Tx, entryIds: string[]): Promise<Map<string, string>> {
+export async function ersteZahlung(q: Db | Tx, entryIds: string[]): Promise<Map<string, string>> {
   const s = schema.externalImportSettlements;
   const e = schema.journalEntries;
   const original = alias(schema.externalImports, "original_import");
@@ -103,18 +114,23 @@ async function zahlungenOhneBezug(q: Db | Tx, forderungen: string[]): Promise<Bu
 
 const SALDENVORTRAG = Array.from({ length: 10 }, (_, i) => `900${i}`);
 
+/** Importierte Buchungen gegen den Saldenvortrag, über alle Jahre */
+export const gegenSaldenvortrag = (q: Db | Tx): Promise<Buchung[]> => buchungen(q, and(importiert, mitKonto(q, SALDENVORTRAG)));
+
 /**
  * Saldenvorträge mit Umsatzsteuer auf Konten, die nur mit der Zahlung zählen, je Buchung, und diese Konten. Mit der Forderung vorgetragen
  * gilt die Steuer ab deren erster Zahlung als bezahlt; nennt keine Zahlung den Vortrag, ab der ersten ohne Zahlungsbezug auf dasselbe
  * Konto. Als Saldo des Steuerkontos allein vorgetragen gilt sie sofort als bezahlt: Das Journal sagt nicht, zu welcher Rechnung sie gehört.
  */
 async function vortraegeMitSteuer(q: Db | Tx): Promise<{ vortraege: Map<string, Vortrag>; konten: string[] }> {
-  const gefunden = (await buchungen(q, and(importiert, mitKonto(q, SALDENVORTRAG)))).flatMap((b) => {
+  const gefunden = (await gegenSaldenvortrag(q)).flatMap((b) => {
     const kr = b.kontenrahmen;
     const zaehlt = ohneVorgetrageneUst(b);
     const steuer = b.zeilen.filter((z) => !zaehlt.includes(z) && !mitEuerZeile(kr, z, "sonst") && mitEuerZeile(kr, z, "importZahlung"));
     const forderungen = b.zeilen.map((z) => z.account).filter((account) => istForderungskonto(kr, account));
-    return steuer.length > 0 ? [{ b, konten: steuer.map((z) => z.account), forderungen }] : [];
+    // Ergibt sich die Rechnung aus dem Vortrag, zählt ihre Steuer schon mit jeder Zahlung, die auf ihn verweist (euer-import.ts)
+    const mitZahlungGezaehlt = istImportVortrag(b) && forderungen.length > 0 && vorgetrageneRechnung(kr, b.zeilen) !== null;
+    return steuer.length > 0 ? [{ b, konten: steuer.map((z) => z.account), forderungen, mitZahlungGezaehlt }] : [];
   });
   const bezahlt = await ersteZahlung(
     q,
@@ -124,9 +140,9 @@ async function vortraegeMitSteuer(q: Db | Tx): Promise<{ vortraege: Map<string, 
     q,
     gefunden.filter((v) => !bezahlt.has(v.b.id)).flatMap((v) => v.forderungen),
   );
-  const vortraege = gefunden.map(({ b, forderungen }): [string, Vortrag] => {
+  const vortraege = gefunden.map(({ b, forderungen, mitZahlungGezaehlt }): [string, Vortrag] => {
     const erste = forderungen.length === 0 ? b : ohneBezug.find((zahlung) => zahlung.zeilen.some((z) => forderungen.includes(z.account)));
-    const datum = bezahlt.get(b.id) ?? erste?.date;
+    const datum = bezahlt.has(b.id) && mitZahlungGezaehlt ? undefined : (bezahlt.get(b.id) ?? erste?.date);
     return [b.id, { mitBezug: bezahlt.has(b.id), jahr: datum ? kalenderjahr(datum) : undefined }];
   });
   return { vortraege: new Map(vortraege), konten: [...new Set(gefunden.flatMap((v) => v.konten))] };
@@ -140,9 +156,6 @@ function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: strin
   staende.set(konto, k);
   return k;
 }
-
-/** Der Teil von `betrag`, der in `grenze` aufgeht: höchstens so viel und nur mit demselben Vorzeichen */
-const hoechstens = (betrag: Cents, grenze: Cents): Cents => (betrag > 0 ? Math.max(0, Math.min(betrag, grenze)) : Math.min(0, Math.max(betrag, grenze)));
 
 /**
  * Steuerzeile einer Buchung gegen den Saldenvortrag. Eine Eröffnung wiederholt den Stand vom Ende des Vorjahres, neu ist nur, was darüber
@@ -164,9 +177,9 @@ function aufloesen(k: Kontostand, imSoll: Cents): Cents {
 }
 
 /**
- * Steuer aus dem Saldenvortrag, die eine Umbuchung in die EÜR bringt, je Buchung als Gegenzeile auf dem vorgetragenen Konto. Die Zahlung
- * einer Rechnung, die nur als Vortrag im Journal steht, zählt nicht (ohneVorgetrageneUst). Bucht die Kanzlei den Erlös nach und die
- * Steuer auf „Umsatzsteuer 19 %“ um, zählt sie deshalb erst dort, nicht schon mit der Zahlung wie bei jeder anderen Rechnung.
+ * Steuer aus dem Saldenvortrag, die eine Umbuchung in die EÜR bringt, je Buchung als Gegenzeile auf dem vorgetragenen Konto. Lässt der
+ * Vortrag die Rechnung nicht erkennen oder nennt die Zahlung ihn nicht, zählt die Zahlung nicht (euer-import.ts). Bucht die Kanzlei den
+ * Erlös nach und die Steuer auf „Umsatzsteuer 19 %“ um, zählt sie deshalb erst dort, nicht schon mit der Zahlung wie sonst.
  *
  * Die ältesten Umbuchungen eines Kontos lösen zuerst den Vortrag auf. Eine zurückgenommene Umbuchung ändert nichts: Die Steuer ist
  * vereinnahmt.
