@@ -104,9 +104,8 @@ Wer die Kasse führt, wie oft du zählst und was bei einer Differenz geschieht, 
 - **Beleg in Haben** in der CSV:
     - „ja“: Beleg oder Rechnung in Haben oder eine angehängte Datei.
     - „nein“: An der Einlage, Entnahme, Abhebung oder Einzahlung hängt keine Datei; ein Beleg auf Papier kann trotzdem vorliegen.
-    - leer: Bareinnahme ohne Rechnung, übernommene Kassenbewegung sowie stornierte Zeilen und Gegenzeilen ohne Datei.
-
-    Im PDF steht dasselbe in der Spalte **Beleg oder Rechnung**, bei Belegen und Rechnungen deren Nummer.
+    - leer: Bareinnahme ohne Rechnung und übernommene Kassenbewegung, dazu ohne Datei jede stornierte Einlage, Entnahme, Abhebung und Einzahlung samt Gegenzeile.
+- **Beleg oder Rechnung** im PDF nennt dasselbe, bei Belegen und Rechnungen deren Nummer.
 - Im [Jahresarchiv](exporte.md#jahresexport) liegen `kasse/kassenbuch.csv` und `kasse/kassenbuch.pdf`, die [angehängten Belege](#belege-zu-einlage-entnahme-und-geldtransit) unter `kasse/belege/` je Nummer im Kassenbuch.
 - Im DATEV-Export trägt die Buchung einer Bareinnahme die Rechnungsnummer als Belegfeld.
 

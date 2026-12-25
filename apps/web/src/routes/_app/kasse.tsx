@@ -179,6 +179,12 @@ function UngebuchteBelege({ open, waiting }: { open: number; waiting: number }) 
   );
 }
 
+const artAuswahl = (rechtsform: Data["rechtsform"]): { value: Mode; label: string }[] => [
+  ...KINDS.map((k) => ({ value: k, label: cashBookingLabel(k, rechtsform) })),
+  { value: "rechnung", label: "Rechnung bar bezahlt" },
+  { value: "einnahme", label: "Bareinnahme ohne Rechnung" },
+];
+
 function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
   const router = useRouter();
   const create = useServerFn(createCashEntryFn);
@@ -189,11 +195,6 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
   const { rechnung } = Route.useSearch();
   const [kind, setKind] = useState<Mode>(rechnung ? "rechnung" : "einlage");
   const hintId = useId();
-  const kindOptions: { value: Mode; label: string }[] = [
-    ...KINDS.map((k) => ({ value: k, label: cashBookingLabel(k, data.rechtsform) })),
-    { value: "rechnung", label: "Rechnung bar bezahlt" },
-    { value: "einnahme", label: "Bareinnahme ohne Rechnung" },
-  ];
   const [busy, setBusy] = useState(false);
   // Vorbelegt mit dem letzten Tag des gezeigten Zeitraums, bis jemand selbst ein Datum wählt
   const [eigenesDatum, setDate] = useState<string | null>(null);
@@ -275,7 +276,7 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
       <h2 style={{ margin: 0, fontSize: 16 }}>Eintragen</h2>
       <div className="form-grid">
         <Field label="Art" describedBy={hintId}>
-          {(control) => <Select {...control} value={kind} options={kindOptions} onChange={waehleArt} />}
+          {(control) => <Select {...control} value={kind} options={artAuswahl(data.rechtsform)} onChange={waehleArt} />}
         </Field>
         <Field label="Datum">
           {(control) => <DatumFeld {...control} name="date" value={date} onChange={(wert) => setDate(wert)} max={data.today} required />}
