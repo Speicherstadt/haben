@@ -368,7 +368,7 @@ In der Detailansicht bleiben: keine oder mehrere passende Gegenbuchungen (etwa z
 
 ### Eindeutige Zahlungseingänge automatisch zuordnen
 
-Unter [**Name und Zweck …**](#name-und-zweck) schaltest du an einem Bankkonto oder [Zahlungsdienstleister](bank-zahlungsdienstleister.md#zahlungen-automatisch-zuordnen) **Eindeutige Zahlungseingänge automatisch zuordnen** ein; ohne den Haken bucht Haben nichts von selbst. Am Privatkonto und an der Kreditkarte gibt es ihn nicht, auf einem [stillgelegten Konto](#konto-stilllegen) wirkt er nicht mehr. Haben bestätigt dann nach jedem Abruf oder Import und einmal je Stunde die Vorschläge, bei denen nichts zu entscheiden ist, auf demselben Weg wie [**… bestätigen**](#vorschläge-bestätigen), mit derselben Buchung und denselben Sperren. Dafür muss alles zutreffen:
+Unter [**Name und Zweck …**](#name-und-zweck) schaltest du an einem Bankkonto oder [Zahlungsdienstleister](bank-zahlungsdienstleister.md#zahlungen-automatisch-zuordnen) **Eindeutige Zahlungseingänge und Rücklastschriften automatisch zuordnen** ein, am Zahlungsdienstleister heißt der Haken **Eindeutige Zahlungseingänge automatisch zuordnen**; ohne ihn bucht Haben nichts von selbst. Am Privatkonto und an der Kreditkarte gibt es ihn nicht, auf einem [stillgelegten Konto](#konto-stilllegen) wirkt er nicht mehr. Haben bestätigt dann nach jedem Abruf oder Import und einmal je Stunde die Vorschläge, bei denen nichts zu entscheiden ist, auf demselben Weg wie [**… bestätigen**](#vorschläge-bestätigen), mit derselben Buchung und denselben Sperren. Dafür muss alles zutreffen:
 
 - ein Zahlungseingang in Euro, noch ganz offen und nie zugeordnet gewesen, nicht von einer [externen Quelle](#externe-quelle) über die REST-API geliefert;
 - sein Betrag ist genau der offene Betrag einer festgeschriebenen Ausgangsrechnung in Euro, ohne Skonto, Kursdifferenz, Teilzahlung oder offene Korrektur;
@@ -462,7 +462,7 @@ Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehob
 
 #### Rücklastschrift automatisch zuordnen
 
-Ist am Bankkonto [**Eindeutige Zahlungseingänge automatisch zuordnen**](#eindeutige-zahlungseingänge-automatisch-zuordnen) eingeschaltet, bucht Haben eine Rücklastschrift nach dem Abruf oder Import und im stündlichen Lauf ohne Klick, genau wie **Rechnung wieder öffnen**. Dafür muss alles zutreffen:
+Ist am Bankkonto [**Eindeutige Zahlungseingänge und Rücklastschriften automatisch zuordnen**](#eindeutige-zahlungseingänge-automatisch-zuordnen) eingeschaltet, bucht Haben eine Rücklastschrift nach dem Abruf oder Import und im stündlichen Lauf ohne Klick, genau wie **Rechnung wieder öffnen**. Dafür muss alles zutreffen:
 
 - Die Bank nennt den Abgang eine Rückgabe: im Buchungstext, mit einem Grund wie `AM04` oder im Verwendungszweck mit „Rücklastschrift“, „Rückbelastung“, „Return“ oder „Reject“ neben der Referenz. Ein solches Wort allein im Verwendungszweck reicht nicht, weil auch eigene Erstattungen so heißen. Nennt der Buchungstext eine Überweisung, bucht Haben den Abgang nicht.
 - Er nennt genau eine Lastschrift aus Haben, mit ihrer Referenz (`HABEN-…`) oder, steht auch im Verwendungszweck eine Rückgabe, mit „Rechnung“ und der ganzen Nummer, und ist nicht vor ihrem Einzug gebucht. Eine zweite Referenz, etwa aus einem anderen Programm, schließt ihn aus. Die Mandatsreferenz allein reicht nicht, weil jede Lastschrift des Mandats sie trägt.

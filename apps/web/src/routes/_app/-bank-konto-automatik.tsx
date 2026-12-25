@@ -9,7 +9,9 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
     <div className="checkbox-hinted">
       <label className="checkbox">
         <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby="auto-zuordnung-hinweis" />
-        <span>Eindeutige Zahlungseingänge automatisch zuordnen</span>
+        <span>
+          {dienstleister ? "Eindeutige Zahlungseingänge automatisch zuordnen" : "Eindeutige Zahlungseingänge und Rücklastschriften automatisch zuordnen"}
+        </span>
       </label>
       <span id="auto-zuordnung-hinweis" className="field-hint">
         {dienstleister ? (
