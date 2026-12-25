@@ -1,41 +1,28 @@
-import { formatEuro, type WirtschaftsjahrEinstellung } from "@haben/core";
+import { formatEuro, kostenstelleText, kalenderjahr, OHNE_KOSTENSTELLE, type Kostenstelle, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Field } from "../../components/Field.tsx";
+import { FreierZeitraum } from "../../components/FreierZeitraum.tsx";
 import { BuchungLink } from "../../components/Ledger.tsx";
+import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { Select } from "../../components/Select.tsx";
-import { JahrAuswahl } from "../../components/Zeitraumwahl.tsx";
+import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { laufendesJahr, monateImJahr, naheJahre } from "../../lib/jahre.ts";
+import { artZuCode, codeZuArt, laufendesJahr, monateImJahr, naheJahre, tageZuArt, zeitraumSchritt } from "../../lib/jahre.ts";
+import { kostenstellenExportAdresse, type KostenstellenSuche } from "../../lib/kostenstellen-auswahl.ts";
 import type { getKostenstellenBericht } from "../../server/functions/reports.ts";
 
 type Bericht = Awaited<ReturnType<typeof getKostenstellenBericht>>;
-type Suche = { kostenstellen: "ja"; jahr: number; monat?: number; dimension?: Bericht["dimension"]; modus?: Bericht["modus"] };
+type Dimension = "kost1" | "kost2";
+/** Ziel eines Links oder einer Wahl: die ganze Auswahl, ohne Seitenzahl */
+type Ziel = KostenstellenSuche & { kostenstellen: "ja" };
 
-export function KostenstellenAnsicht({
-  data,
-  jahr,
-  wj,
-  monat,
-  kost,
-  seite,
-}: {
-  data: Bericht;
-  jahr: number;
-  wj: WirtschaftsjahrEinstellung;
-  monat?: number;
-  kost?: string;
-  seite: number;
-}) {
+export function KostenstellenAnsicht({ data, suche, wj, seite }: { data: Bericht; suche: KostenstellenSuche; wj: WirtschaftsjahrEinstellung; seite: number }) {
   const navigate = useNavigate();
-  const suche: Suche = {
-    kostenstellen: "ja",
-    jahr,
-    monat,
-    dimension: data.dimension === "kost2" ? "kost2" : undefined,
-    modus: data.modus === "euer" ? "euer" : undefined,
-  };
-  const auswahl = data.gruppen.find((g) => (g.code ?? "") === kost);
+  const { jahr, monat, zeitraum, von, bis, kost1, kost2 } = suche;
+  const ziel: Ziel = { kostenstellen: "ja", jahr, monat, zeitraum, von, bis, kost1, kost2, modus: data.modus === "euer" ? "euer" : undefined };
+  const waehle = (neu: Partial<Ziel>) => void navigate({ to: "/auswertungen", search: { ...ziel, ...neu } });
+  const gefiltert = kost1 !== undefined || kost2 !== undefined;
   return (
     <>
       <header className="page-head">
@@ -43,144 +30,223 @@ export function KostenstellenAnsicht({
           <Link to="/auswertungen" search={{ jahr }}>
             Auswertungen
           </Link>
-          <h1>Kostenstellen</h1>
+          <h1>Kostenstellen {data.zeitraumText}</h1>
         </div>
-        <div className="actions">
-          <JahrAuswahl
-            jahr={jahr}
-            jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
-            wj={wj}
-            onWahl={(neu) => void navigate({ to: "/auswertungen", search: { ...suche, jahr: neu, kost } })}
-          />
-          <MonatAuswahl
-            jahr={jahr}
-            beginnMonat={wj.beginnMonat}
-            monat={monat}
-            onWahl={(neu) => void navigate({ to: "/auswertungen", search: { ...suche, monat: neu, kost } })}
-          />
-          <Field label="Kostenrechnungsfeld" hideLabel>
-            {(control) => (
-              <Select
-                {...control}
-                value={data.dimension}
-                onChange={(dimension) => void navigate({ to: "/auswertungen", search: { ...suche, dimension: dimension === "kost2" ? "kost2" : undefined } })}
-                options={[
-                  { value: "kost1", label: "KOST1" },
-                  { value: "kost2", label: "KOST2" },
-                ]}
-              />
-            )}
-          </Field>
-          {data.euerMoeglich && (
-            <Field label="Auswertung nach" hideLabel>
-              {(control) => (
-                <Select
-                  {...control}
-                  value={data.modus}
-                  onChange={(modus) => void navigate({ to: "/auswertungen", search: { ...suche, modus: modus === "euer" ? "euer" : undefined, kost } })}
-                  options={[
-                    { value: "buchung", label: "Buchungsdatum" },
-                    { value: "euer", label: "EÜR-Datum" },
-                  ]}
-                />
-              )}
-            </Field>
-          )}
-        </div>
+        <Kopfaktionen data={data} ziel={ziel} wj={wj} waehle={waehle} />
       </header>
-      <KostenstellenSummen gruppen={data.gruppen} suche={suche} kost={kost} />
-      {auswahl && kost !== undefined && <KostenstellenBuchungen data={data} name={auswahl.name} suche={suche} kost={kost} seite={seite} />}
+      {zeitraum === "frei" && data.zeitraum.von && data.zeitraum.bis && (
+        <FreierZeitraum
+          key={`${data.zeitraum.von} ${data.zeitraum.bis}`}
+          zeitraum={{ von: data.zeitraum.von, bis: data.zeitraum.bis }}
+          // Kalenderjahr: Zurück zu „Gesamtes Jahr“ zeigt das Jahr, in dem der Zeitraum endet
+          onChange={(z) => waehle({ von: z.von, bis: z.bis, jahr: kalenderjahr(z.bis) })}
+        />
+      )}
+      <FilterLeiste label="Kostenstellen filtern" zaehler={zaehlerText(data.gruppen.length, data.gruppen.length, ["Kombination", "Kombinationen"])}>
+        {(["kost1", "kost2"] as const).map((dimension) => (
+          <KostenstellenFilter
+            key={dimension}
+            dimension={dimension}
+            liste={data.auswahl[dimension]}
+            wert={ziel[dimension]}
+            onWahl={(wert) => waehle({ [dimension]: wert })}
+          />
+        ))}
+      </FilterLeiste>
+      <KostenstellenSummen data={data} ziel={ziel} />
+      {gefiltert && <KostenstellenBuchungen data={data} ziel={ziel} seite={seite} />}
     </>
   );
 }
 
-/** Gesamtes Jahr oder ein Monat, in der Reihenfolge des Wirtschaftsjahres (#2881) */
-function MonatAuswahl({
-  jahr,
-  beginnMonat,
-  monat,
+/** Zeitraum und Jahr (`Zeitraumwahl`; „Alle“ und „Von–bis“ ohne Pfeile), Datumsbezug und der Export dieser Ansicht */
+function Kopfaktionen({ data, ziel, wj, waehle }: { data: Bericht; ziel: Ziel; wj: WirtschaftsjahrEinstellung; waehle: (neu: Partial<Ziel>) => void }) {
+  const { kostenstellen: _, ...suche } = ziel;
+  const { jahr, monat, zeitraum } = ziel;
+  const art = monat ? `m${monat}` : "jahr";
+  const pfeil = (richtung: 1 | -1) => {
+    const schritt = zeitraum ? null : zeitraumSchritt({ jahr, code: artZuCode(art) }, richtung, wj);
+    if (!schritt) return null;
+    const neu = codeZuArt(schritt.ziel.code);
+    const search = { ...ziel, jahr: schritt.ziel.jahr, monat: neu === "jahr" ? undefined : schritt.ziel.code };
+    return { label: schritt.label, link: { to: "/auswertungen" as const, search } };
+  };
+  const waehleZeitraum = (wert: string) => {
+    if (wert === "alle") return waehle({ zeitraum: "alle", monat: undefined, von: undefined, bis: undefined });
+    if (wert === "frei") {
+      // Vorbelegt mit dem gezeigten Zeitraum, aus „Alle“ mit dem gewählten Jahr
+      const { von, bis } = data.zeitraum.von && data.zeitraum.bis ? data.zeitraum : tageZuArt(jahr, "jahr", wj);
+      return waehle({ zeitraum: "frei", monat: undefined, von, bis });
+    }
+    waehle({ zeitraum: undefined, monat: wert === "jahr" ? undefined : Number(wert.slice(1)), von: undefined, bis: undefined });
+  };
+  return (
+    <div className="actions">
+      <Zeitraumwahl label="Zeitraum wählen" zurueck={pfeil(-1)} vor={pfeil(1)}>
+        <ZeitraumAuswahl
+          label="Zeitraum"
+          wert={zeitraum ?? art}
+          optionen={[
+            { value: "jahr", label: "Gesamtes Jahr" },
+            ...monateImJahr(jahr, wj.beginnMonat).map((m) => ({ value: `m${m.index + 1}`, label: m.name })),
+            { value: "alle", label: "Alle Zeiträume" },
+            { value: "frei", label: "Von–bis" },
+          ]}
+          onWahl={waehleZeitraum}
+        />
+        <JahrAuswahl
+          jahr={jahr}
+          jahre={naheJahre(jahr, laufendesJahr(wj.beginnMonat))}
+          wj={wj}
+          disabled={Boolean(zeitraum)}
+          onWahl={(neu) => waehle({ jahr: neu })}
+        />
+      </Zeitraumwahl>
+      {data.euerMoeglich && (
+        <Field label="Auswertung nach" hideLabel>
+          {(control) => (
+            <Select
+              {...control}
+              value={data.modus}
+              onChange={(modus) => waehle({ modus: modus === "euer" ? "euer" : undefined })}
+              options={[
+                { value: "buchung", label: "Buchungsdatum" },
+                { value: "euer", label: "EÜR-Datum" },
+              ]}
+            />
+          )}
+        </Field>
+      )}
+      <a className="btn btn-primary" href={kostenstellenExportAdresse(suche)} download>
+        Als CSV
+      </a>
+    </div>
+  );
+}
+
+/** Werte der Auswahl: "" alle, „ohne“, sonst „=“ und die Kennung, damit keine Kennung mit den beiden zusammenfällt */
+function KostenstellenFilter({
+  dimension,
+  liste,
+  wert,
   onWahl,
 }: {
-  jahr: number;
-  beginnMonat: number;
-  monat?: number | undefined;
-  onWahl: (monat: number | undefined) => void;
+  dimension: Dimension;
+  liste: Bericht["auswahl"]["kost1"];
+  wert: string | undefined;
+  onWahl: (wert: string | undefined) => void;
 }) {
+  const name = dimension.toUpperCase();
+  // Eine gewählte Kennung ohne Beträge im Zeitraum bleibt wählbar
+  const eintraege = wert && !liste.some((k) => k.code === wert) ? [...liste, { code: wert, name: wert, archiviert: false }] : liste;
   return (
-    <Field label="Zeitraum" hideLabel>
+    <Field label={name} hideLabel>
       {(control) => (
-        <select {...control} value={monat ?? ""} onChange={(e) => onWahl(Number(e.target.value) || undefined)}>
-          <option value="">Gesamtes Jahr</option>
-          {monateImJahr(jahr, beginnMonat).map((m) => (
-            <option key={m.index} value={m.index + 1}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+        <Select
+          {...control}
+          value={wert === undefined ? "" : wert === "" ? "ohne" : `=${wert}`}
+          onChange={(neu) => onWahl(neu === "" ? undefined : neu === "ohne" ? "" : neu.slice(1))}
+          options={[
+            { value: "", label: `Alle ${name}` },
+            { value: "ohne", label: OHNE_KOSTENSTELLE, closedLabel: `${name}: ${OHNE_KOSTENSTELLE}` },
+            ...eintraege.map((k) => {
+              const text = `${kostenstelleText(k.code, eintraege)}${k.archiviert ? " (archiviert)" : ""}`;
+              return { value: `=${k.code}`, label: text, closedLabel: `${name}: ${text}` };
+            }),
+          ]}
+        />
       )}
     </Field>
   );
 }
 
-function KostenstellenSummen({ gruppen, suche, kost }: { gruppen: Bericht["gruppen"]; suche: Suche; kost?: string }) {
-  const euer = suche.modus === "euer";
-  const summe = gruppen.reduce((stand, { ertrag, betrag }) => ({ ertrag: stand.ertrag + ertrag, betrag: stand.betrag + betrag }), { ertrag: 0, betrag: 0 });
+/** Kennung als Link, der nach ihr filtert */
+function Stelle({ dimension, code, liste, ziel }: { dimension: Dimension; code: string | null; liste: readonly Kostenstelle[]; ziel: Ziel }) {
+  return (
+    <Link to="/auswertungen" search={{ ...ziel, [dimension]: code ?? "" }}>
+      {kostenstelleText(code, liste)}
+    </Link>
+  );
+}
+
+function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
+  const euer = data.modus === "euer";
+  const summe = data.gruppen.reduce((stand, { ertrag, betrag }) => ({ ertrag: stand.ertrag + ertrag, betrag: stand.betrag + betrag }), {
+    ertrag: 0,
+    betrag: 0,
+  });
+  const gefiltert = ziel.kost1 !== undefined || ziel.kost2 !== undefined;
   return (
     <section className="card" aria-labelledby="kostenstellen-summen">
       <h2 id="kostenstellen-summen">{euer ? "Einnahmen und Ausgaben" : "Erträge und Aufwendungen"}</h2>
       <p className="muted small">
         {euer
-          ? "Nach dem in der EÜR wirksamen Datum. Jahreswerte ohne Zahlungsdatum erscheinen nur im Gesamtjahr."
+          ? "Nach dem in der EÜR wirksamen Datum. Jahreswerte ohne Zahlungsdatum erscheinen nur bei ganzen Jahren."
           : "Nach Buchungsdatum, einschließlich Abschreibungen und Gegenbuchungen."}
       </p>
-      <ScrollTable className="report-table kostenstellen-summen">
-        <thead>
-          <tr>
-            <th scope="col">Kostenstelle</th>
-            <th scope="col" className="amount">
-              {euer ? "Einnahmen" : "Ertrag"}
-            </th>
-            <th scope="col" className="amount">
-              {euer ? "Ausgaben" : "Aufwand"}
-            </th>
-            <th scope="col" className="amount">
-              Ergebnis
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {gruppen.map((g) => (
-            <tr key={g.code ?? ""}>
-              <td>
-                <Link to="/auswertungen" search={{ ...suche, kost: g.code ?? "" }} aria-current={(g.code ?? "") === kost ? "true" : undefined}>
-                  {g.code ? `${g.code} · ${g.name}` : g.name}
-                </Link>
-              </td>
-              <td className="amount">{formatEuro(g.ertrag)}</td>
-              <td className="amount">{formatEuro(g.betrag)}</td>
-              <td className="amount">{formatEuro(g.ertrag - g.betrag)}</td>
+      {gefiltert && (
+        <p>
+          <Link to="/auswertungen" search={{ ...ziel, kost1: undefined, kost2: undefined }}>
+            Filter zurücksetzen
+          </Link>
+        </p>
+      )}
+      {data.gruppen.length === 0 ? (
+        <p className="muted">Keine Beträge für diese Auswahl.</p>
+      ) : (
+        <ScrollTable className="report-table kostenstellen-summen">
+          <thead>
+            <tr>
+              <th scope="col">KOST1</th>
+              <th scope="col">KOST2</th>
+              <th scope="col" className="amount">
+                {euer ? "Einnahmen" : "Ertrag"}
+              </th>
+              <th scope="col" className="amount">
+                {euer ? "Ausgaben" : "Aufwand"}
+              </th>
+              <th scope="col" className="amount">
+                Ergebnis
+              </th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">Gesamt</th>
-            <td className="amount">{formatEuro(summe.ertrag)}</td>
-            <td className="amount">{formatEuro(summe.betrag)}</td>
-            <td className="amount">{formatEuro(summe.ertrag - summe.betrag)}</td>
-          </tr>
-        </tfoot>
-      </ScrollTable>
+          </thead>
+          <tbody>
+            {data.gruppen.map((g) => (
+              <tr key={JSON.stringify([g.kost1, g.kost2])}>
+                <td>
+                  <Stelle dimension="kost1" code={g.kost1} liste={data.auswahl.kost1} ziel={ziel} />
+                </td>
+                <td>
+                  <Stelle dimension="kost2" code={g.kost2} liste={data.auswahl.kost2} ziel={ziel} />
+                </td>
+                <td className="amount">{formatEuro(g.ertrag)}</td>
+                <td className="amount">{formatEuro(g.betrag)}</td>
+                <td className="amount">{formatEuro(g.ertrag - g.betrag)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={2}>
+                Gesamt
+              </th>
+              <td className="amount">{formatEuro(summe.ertrag)}</td>
+              <td className="amount">{formatEuro(summe.betrag)}</td>
+              <td className="amount">{formatEuro(summe.ertrag - summe.betrag)}</td>
+            </tr>
+          </tfoot>
+        </ScrollTable>
+      )}
     </section>
   );
 }
 
-function KostenstellenBuchungen({ data, name, suche, kost, seite }: { data: Bericht; name: string; suche: Suche; kost: string; seite: number }) {
+function KostenstellenBuchungen({ data, ziel, seite }: { data: Bericht; ziel: Ziel; seite: number }) {
   return (
     <section className="card" aria-labelledby="kostenstellen-einzelbuchungen">
-      <h2 id="kostenstellen-einzelbuchungen">Buchungen · {name}</h2>
+      <h2 id="kostenstellen-einzelbuchungen">Buchungen</h2>
       {data.buchungen.length === 0 ? (
-        <p className="muted">Keine Buchungen in diesem Zeitraum.</p>
+        <p className="muted">Keine Buchungen für diese Auswahl.</p>
       ) : (
         <ScrollTable className="report-table">
           <thead>
@@ -188,6 +254,8 @@ function KostenstellenBuchungen({ data, name, suche, kost, seite }: { data: Beri
               <th scope="col">Datum</th>
               <th scope="col">Buchung</th>
               <th scope="col">Konto</th>
+              <th scope="col">KOST1</th>
+              <th scope="col">KOST2</th>
               <th scope="col" className="amount">
                 Betrag
               </th>
@@ -211,7 +279,9 @@ function KostenstellenBuchungen({ data, name, suche, kost, seite }: { data: Beri
                   )}
                 </td>
                 <td>{b.konto ?? "—"}</td>
-                <td className="amount">{formatEuro(b.soll - b.haben)}</td>
+                <td>{kostenstelleText(b.kost1, data.auswahl.kost1)}</td>
+                <td>{kostenstelleText(b.kost2, data.auswahl.kost2)}</td>
+                <td className="amount">{formatEuro(b.betrag - b.ertrag)}</td>
               </tr>
             ))}
           </tbody>
@@ -220,12 +290,12 @@ function KostenstellenBuchungen({ data, name, suche, kost, seite }: { data: Beri
       {(seite > 1 || data.weitere) && (
         <nav className="actions" aria-label="Seiten der Kostenstellenbuchungen">
           {seite > 1 && (
-            <Link className="btn" to="/auswertungen" search={{ ...suche, kost, seite: seite - 1 }}>
+            <Link className="btn" to="/auswertungen" search={{ ...ziel, seite: seite - 1 }}>
               Zurück
             </Link>
           )}
           {data.weitere && (
-            <Link className="btn" to="/auswertungen" search={{ ...suche, kost, seite: seite + 1 }}>
+            <Link className="btn" to="/auswertungen" search={{ ...ziel, seite: seite + 1 }}>
               Weitere Buchungen
             </Link>
           )}

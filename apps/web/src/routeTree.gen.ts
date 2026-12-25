@@ -98,6 +98,7 @@ import { Route as ApiAngebotsanhangIdRouteImport } from './routes/api/angebotsan
 import { Route as ApiArchivIdRouteImport } from './routes/api/archiv/$id'
 import { Route as ApiAuftragsbestaetigungIdRouteImport } from './routes/api/auftragsbestaetigung/$id'
 import { Route as ApiAuswertungenJahrRouteImport } from './routes/api/auswertungen/$jahr'
+import { Route as ApiAuswertungenKostenstellenRouteImport } from './routes/api/auswertungen/kostenstellen'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBankCallbackRouteImport } from './routes/api/bank/callback'
 import { Route as ApiBankauszugIdRouteImport } from './routes/api/bankauszug/$id'
@@ -621,6 +622,12 @@ const ApiAuswertungenJahrRoute = ApiAuswertungenJahrRouteImport.update({
   path: '/api/auswertungen/$jahr',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuswertungenKostenstellenRoute =
+  ApiAuswertungenKostenstellenRouteImport.update({
+    id: '/api/auswertungen/kostenstellen',
+    path: '/api/auswertungen/kostenstellen',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -1051,6 +1058,7 @@ export interface FileRoutesByFullPath {
   '/api/archiv/$id': typeof ApiArchivIdRoute
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
+  '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
   '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
@@ -1208,6 +1216,7 @@ export interface FileRoutesByTo {
   '/api/archiv/$id': typeof ApiArchivIdRoute
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
+  '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
   '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
@@ -1367,6 +1376,7 @@ export interface FileRoutesById {
   '/api/archiv/$id': typeof ApiArchivIdRoute
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
+  '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/bank/callback': typeof ApiBankCallbackRoute
   '/api/bankauszug/$id': typeof ApiBankauszugIdRoute
@@ -1526,6 +1536,7 @@ export interface FileRouteTypes {
     | '/api/archiv/$id'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
+    | '/api/auswertungen/kostenstellen'
     | '/api/auth/$'
     | '/api/bank/callback'
     | '/api/bankauszug/$id'
@@ -1683,6 +1694,7 @@ export interface FileRouteTypes {
     | '/api/archiv/$id'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
+    | '/api/auswertungen/kostenstellen'
     | '/api/auth/$'
     | '/api/bank/callback'
     | '/api/bankauszug/$id'
@@ -1841,6 +1853,7 @@ export interface FileRouteTypes {
     | '/api/archiv/$id'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
+    | '/api/auswertungen/kostenstellen'
     | '/api/auth/$'
     | '/api/bank/callback'
     | '/api/bankauszug/$id'
@@ -1953,6 +1966,7 @@ export interface RootRouteChildren {
   ApiArchivIdRoute: typeof ApiArchivIdRoute
   ApiAuftragsbestaetigungIdRoute: typeof ApiAuftragsbestaetigungIdRoute
   ApiAuswertungenJahrRoute: typeof ApiAuswertungenJahrRoute
+  ApiAuswertungenKostenstellenRoute: typeof ApiAuswertungenKostenstellenRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiBankCallbackRoute: typeof ApiBankCallbackRoute
   ApiBankauszugIdRoute: typeof ApiBankauszugIdRoute
@@ -2629,6 +2643,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auswertungen/$jahr'
       fullPath: '/api/auswertungen/$jahr'
       preLoaderRoute: typeof ApiAuswertungenJahrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auswertungen/kostenstellen': {
+      id: '/api/auswertungen/kostenstellen'
+      path: '/api/auswertungen/kostenstellen'
+      fullPath: '/api/auswertungen/kostenstellen'
+      preLoaderRoute: typeof ApiAuswertungenKostenstellenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -3313,6 +3334,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiArchivIdRoute: ApiArchivIdRoute,
   ApiAuftragsbestaetigungIdRoute: ApiAuftragsbestaetigungIdRoute,
   ApiAuswertungenJahrRoute: ApiAuswertungenJahrRoute,
+  ApiAuswertungenKostenstellenRoute: ApiAuswertungenKostenstellenRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiBankCallbackRoute: ApiBankCallbackRoute,
   ApiBankauszugIdRoute: ApiBankauszugIdRoute,
