@@ -132,8 +132,8 @@ export async function importLegacyContactNotes(tx: Tx, actor: string, source: Le
     .where(and(eq(a.tableName, "contact_notes"), eq(a.action, "INSERT"), sql`${a.newValue} ->> 'source' = ${source}`));
   const known = new Set(earlier.map((row) => noteKey(row.contactId, row.externalId)));
   const fresh = notes.filter((note) => !known.has(noteKey(note.contactId, note.externalId)));
-  for (let i = 0; i < fresh.length; i += BATCH) {
-    await tx.insert(n).values(fresh.slice(i, i + BATCH).map((note) => ({ ...note, source, createdBy: actor })));
+  for (const start of Array.from({ length: Math.ceil(fresh.length / BATCH) }, (_, i) => i * BATCH)) {
+    await tx.insert(n).values(fresh.slice(start, start + BATCH).map((note) => ({ ...note, source, createdBy: actor })));
   }
   await followSource(
     tx,
