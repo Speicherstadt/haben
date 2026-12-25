@@ -252,6 +252,26 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
         [5_950, 5_950],
       ],
       [
+        "Rest einer halb bezahlten Rechnung im Folgejahr je Konto vorgetragen, daneben eine bezahlte Rechnung",
+        [
+          rechnung,
+          zahlung("z", "2026-03-02", 35_700, "rechnung"),
+          umbuchung("u", "2026-03-31", 5_700),
+          vortrag("alt", "2026-01-01", 10_000, 1_900),
+          zahlung("rate-1", "2026-02-02", 5_950, "alt"),
+          erloes("e-1", "2026-02-02", 5_000),
+          umbuchung("u-1", "2026-02-28", 950),
+          ...jeKonto("rest", "2027-01-01", 5_000, 950),
+          ...abgewickelt("rest", 2027, 5_000, 950),
+        ],
+        [41_650, 5_950],
+      ],
+      [
+        "am Tag des Vortrags umgebucht",
+        [...jeKonto("alt", "2026-01-01"), umbuchung("u", "2026-01-01", 1_900), zahlung("z", "2026-06-02", 11_900, "alt"), erloes("e", "2026-06-02", 10_000)],
+        [11_900],
+      ],
+      [
         "offene Rechnung neu eröffnet, eine neue in zwei Raten bezahlt und einmal umgebucht",
         [...offenUndNeu, zahlung("rate-1", "2027-04-01", 17_850, "neue"), zahlung("rate-2", "2027-05-01", 17_850, "neue"), umbuchung("u", "2027-05-31", 5_700)],
         [0, 35_700],
