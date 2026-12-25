@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { alsPrivatkontoMoeglich, AMAZON_MARKETPLACES, compactIban, ibanProblem, PAYMENT_PROVIDERS } from "@haben/core";
+import { alsPrivatkontoMoeglich, AMAZON_MARKETPLACES, compactIban, ibanProblem, istBankkonto, PAYMENT_PROVIDERS } from "@haben/core";
 import { type FormEvent, useState } from "react";
 import { IbanInput } from "../../components/IbanInput.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
@@ -10,7 +10,7 @@ import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { updateBankAccount } from "../../server/functions/bank.ts";
 import { FormDialog } from "../../components/FormDialog.tsx";
 import { Field } from "../../components/Field.tsx";
-import { AutomatikFeld, GebuehrenFeld } from "./-bank-konto-automatik.tsx";
+import { AutomatikFeld, GebuehrenFeld, UmbuchungenFeld } from "./-bank-konto-automatik.tsx";
 import { AnfangsbestandFelder, useAnfangsbestand } from "./-bank-anfangsbestand.tsx";
 import { KartenFelder, kartenziffernProblem, SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
 import type { Data } from "./-bank-daten.ts";
@@ -55,6 +55,8 @@ export function NameUndZweckDialog({
   const mitAnfangsbestand = account.anfangsbestandMoeglich && purpose !== "privat";
   // Privatkonto und Kreditkarte buchen keine Rechnungen
   const mitAutomatik = purpose !== "privat" && !karte;
+  const [autoTransferEnabled, setAutoTransferEnabled] = useState(account.autoTransferEnabled);
+  const mitUmbuchungen = istBankkonto(purpose);
   const [autoFeeBookingEnabled, setAutoFeeBookingEnabled] = useState(account.autoFeeBookingEnabled);
   const mitGebuehrenautomatik = dienstleister && account.provider === "paypal";
   const { busy, notice, run } = useAction();
@@ -85,6 +87,7 @@ export function NameUndZweckDialog({
           defaultKost2Id: kostenwahl.kost2Id,
           // Der Server schaltet sie am Privatkonto und an der Kreditkarte aus
           autoAllocationEnabled: mitAutomatik ? autoAllocationEnabled : undefined,
+          autoTransferEnabled: mitUmbuchungen ? autoTransferEnabled : undefined,
           autoFeeBookingEnabled: mitGebuehrenautomatik ? autoFeeBookingEnabled : undefined,
         },
       });
@@ -139,6 +142,7 @@ export function NameUndZweckDialog({
         />
         {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} karte={karte} error={error} />}
         {mitAutomatik && <AutomatikFeld dienstleister={dienstleister} checked={autoAllocationEnabled} onChange={setAutoAllocationEnabled} />}
+        {mitUmbuchungen && <UmbuchungenFeld checked={autoTransferEnabled} onChange={setAutoTransferEnabled} />}
         {mitGebuehrenautomatik && <GebuehrenFeld checked={autoFeeBookingEnabled} onChange={setAutoFeeBookingEnabled} />}
         {!beimAnbieter && <ZweckHinweis />}
         <NoticeBanner notice={notice} />

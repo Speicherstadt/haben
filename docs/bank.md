@@ -390,9 +390,20 @@ Von zwei offenen Zahlungen derselben Rechnung zählt die ältere, auch auf einem
 
 An einem Bankkonto bucht derselbe Haken auch eindeutige [Rücklastschriften](#rücklastschrift-automatisch-zuordnen).
 
-Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](#dauerbelege-noch-zu-prüfen) und Buchungen ohne Rechnung. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt: Sonst änderte jeder, der Nummer und Betrag einer Rechnung kennt, die Stammdaten des Kunden.
+Alles andere bleibt ein Vorschlag für dich, außer [Umbuchungen zwischen deinen Konten](#umbuchungen-automatisch-zuordnen) mit eigenem Haken, also auch Belege, [Dauerbelege](#dauerbelege-noch-zu-prüfen) und Buchungen ohne Rechnung. Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt: Sonst änderte jeder, der Nummer und Betrag einer Rechnung kennt, die Stammdaten des Kunden.
 
 In der Liste steht unter dem Verwendungszweck **automatisch zugeordnet**, ebenso an der Zuordnung in den Details; im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) trägt sie den Akteur `system:bank-zuordnung`, das Ein- und Ausschalten den Namen dessen, der es getan hat. [Aufheben](#zuordnung-aufheben) geht wie bei jeder Zuordnung; einen aufgehobenen Umsatz ordnet Haben nicht noch einmal von selbst zu. Ist die Rechnung damit bezahlt, meldet Haben [`rechnung.bezahlt`](webhooks.md) wie nach einer Zuordnung von Hand.
+
+#### Umbuchungen automatisch zuordnen
+
+Überweist du zwischen deinen Konten, etwa jeden Monat die Umsatzsteuer aufs Steuerkonto, schaltest du unter [**Name und Zweck …**](#name-und-zweck) **Umbuchungen zwischen eigenen Konten automatisch zuordnen** ein. Den Haken haben Geschäfts-, Steuer- und Rücklagenkonto; er wirkt nur, wenn ihn beide Konten haben. Haben bucht dann beide Seiten als [Geldtransit](#vorschläge-ohne-rechnung-und-geldtransit), sobald das Paar eindeutig ist:
+
+- ein Abgang und ein Zugang in Euro über denselben Betrag, höchstens fünf Tage auseinander, beide noch ganz offen und nie zugeordnet gewesen;
+- jede Seite nennt die IBAN des anderen Kontos;
+- kein anderer Umsatz kommt als Gegenbuchung in Frage: Zwei gleich hohe Umbuchungen in denselben Tagen bleiben Vorschläge;
+- kein Umsatz stammt von einer externen Quelle über die REST-API, und keiner liegt in einem schon gemeldeten Zeitraum.
+
+Zeitpunkt, Kennzeichen, Änderungsprotokoll und Aufheben sind wie bei den Zahlungseingängen.
 
 ## Vorschläge
 

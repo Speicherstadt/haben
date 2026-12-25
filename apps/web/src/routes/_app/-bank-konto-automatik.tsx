@@ -41,6 +41,23 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
   );
 }
 
+/** Haken der Umbuchungen ohne Klick an Geschäfts-, Steuer- und Rücklagenkonto (auto-geldtransit.ts) */
+export function UmbuchungenFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
+  return (
+    <div className="checkbox-hinted">
+      <label className="checkbox">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby="auto-umbuchungen-hinweis" />
+        <span>Umbuchungen zwischen eigenen Konten automatisch zuordnen</span>
+      </label>
+      <span id="auto-umbuchungen-hinweis" className="field-hint">
+        Wirkt nur, wenn auch das andere Konto diesen Haken hat. Haben bucht dann beide Seiten ohne Klick als Geldtransit: gleicher Betrag in Euro, höchstens
+        fünf Tage auseinander, und jede Seite nennt die IBAN des anderen Kontos. Kommen zwei Umbuchungen in Frage oder ist ein Zeitraum schon gemeldet, bleibt
+        es ein Vorschlag, ebenso bei Umsätzen aus einer externen Quelle der REST-API. Jede Zuordnung steht im Änderungsprotokoll und lässt sich aufheben.
+      </span>
+    </div>
+  );
+}
+
 /** Haken der Gebührenautomatik am PayPal-Konto (auto-gebuehren.ts) */
 export function GebuehrenFeld({ checked, onChange }: { checked: boolean; onChange: (ein: boolean) => void }) {
   return (

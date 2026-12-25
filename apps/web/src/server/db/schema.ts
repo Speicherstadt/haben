@@ -3919,6 +3919,11 @@ export const bankAccounts = pgTable(
      * Zahlungsdienstleister (#3714), nie ein Privatkonto (Check unten)
      */
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
+    /**
+     * Umbuchungen zwischen eigenen Konten ohne Klick als Geldtransit buchen (auto-geldtransit.ts, #4057), wenn beide Konten es
+     * eingeschaltet haben; nur am Bankkonto mit IBAN, nie am Privatkonto (Check unten)
+     */
+    autoTransferEnabled: boolean("auto_transfer_enabled").notNull().default(false),
     /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
     autoFeeBookingEnabled: boolean("auto_fee_booking_enabled").notNull().default(false),
     /**
@@ -3930,6 +3935,7 @@ export const bankAccounts = pgTable(
   },
   (t) => [
     check("bank_accounts_auto_allocation", sql`not ${t.autoAllocationEnabled} or ${t.purpose} not in ('privat', 'kreditkarte')`),
+    check("bank_accounts_auto_transfer", sql`not ${t.autoTransferEnabled} or ${t.purpose} in ('geschaeft', 'steuer', 'ruecklage')`),
     check(
       "bank_accounts_auto_fee_booking",
       sql`not ${t.autoFeeBookingEnabled} or (${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not distinct from 'paypal')`,

@@ -2,7 +2,16 @@
 
 import { abrufZielBehalten } from "./abruf-bindung.ts";
 import { BankError } from "./bank-error.ts";
-import { alsPrivatkontoMoeglich, AMAZON_MARKETPLACES, gruppiereGebuehren, isValidIban, type OwnAccount, PAYMENT_PROVIDER_KEYS } from "@haben/core";
+import {
+  type AccountPurpose,
+  alsPrivatkontoMoeglich,
+  AMAZON_MARKETPLACES,
+  gruppiereGebuehren,
+  istBankkonto,
+  isValidIban,
+  type OwnAccount,
+  PAYMENT_PROVIDER_KEYS,
+} from "@haben/core";
 import { and, asc, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -177,6 +186,8 @@ export const accountSettingsSchema = z.object({
   defaultKost2Id: z.uuid().nullish(),
   /** Eindeutige Zahlungseingänge ohne Klick zuordnen (auto-zuordnung.ts); undefined lässt die Einstellung */
   autoAllocationEnabled: z.boolean().optional(),
+  /** Umbuchungen zwischen eigenen Konten ohne Klick buchen (auto-geldtransit.ts); undefined lässt die Einstellung */
+  autoTransferEnabled: z.boolean().optional(),
   /** PayPal-Gebühren ohne Klick buchen (auto-gebuehren.ts); undefined lässt die Einstellung */
   autoFeeBookingEnabled: z.boolean().optional(),
 });
@@ -199,6 +210,13 @@ function automatik(account: typeof schema.bankAccounts.$inferSelect, purpose: st
   if (gewuenscht && !moeglich)
     throw new BankError("Eingänge automatisch zuordnen geht nur an einem Bankkonto oder Zahlungsdienstleister, nicht an Privatkonto oder Kreditkarte.");
   return moeglich && (gewuenscht ?? account.autoAllocationEnabled);
+}
+
+/** Umbuchungen ohne Klick (#4057) nur zwischen Geschäfts-, Steuer- und Rücklagenkonto: Beide Seiten müssen die IBAN der anderen nennen */
+function umbuchungsautomatik(account: typeof schema.bankAccounts.$inferSelect, purpose: AccountPurpose, gewuenscht: boolean | undefined): boolean {
+  const moeglich = istBankkonto(purpose);
+  if (gewuenscht && !moeglich) throw new BankError("Umbuchungen automatisch zuordnen geht nur am Geschäfts-, Steuer- oder Rücklagenkonto.");
+  return moeglich && (gewuenscht ?? account.autoTransferEnabled);
 }
 
 /** Gebühren ohne Klick bucht Haben nur am PayPal-Konto: Die übrigen Dienstleister liefern keine, die ohne Beleg buchbar wären */
@@ -265,6 +283,7 @@ export async function updateAccount(actor: string, input: z.infer<typeof account
       marketplace,
       autoAllocationEnabled: automatik(account, purpose, input.autoAllocationEnabled),
       cardLast4: purpose === "kreditkarte" ? (input.cardLast4 === undefined ? account.cardLast4 : input.cardLast4 || null) : null,
+      autoTransferEnabled: umbuchungsautomatik(account, purpose, input.autoTransferEnabled),
       autoFeeBookingEnabled: gebuehrenautomatik(account, purpose, input.autoFeeBookingEnabled),
       ...geldkonto,
       ...kostenstellen,
