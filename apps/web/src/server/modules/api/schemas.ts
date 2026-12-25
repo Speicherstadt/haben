@@ -82,8 +82,8 @@ export const page = <T extends z.ZodType>(item: T) =>
 
 const draftFields = draftSchema.shape;
 // Positionsrabatte und Kostenstellen bleiben der Oberfläche vorbehalten; den Gesamtrabatt nimmt der Entwurf
-// Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828)
-const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, kost1Id: true, kost2Id: true }).shape;
+// Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828), den zum Lieferschein nur die Oberfläche (#3546)
+const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, deliveryNoteId: true, kost1Id: true, kost2Id: true }).shape;
 
 export const lineInputSchema = z
   .object({

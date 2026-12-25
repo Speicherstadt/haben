@@ -1,5 +1,5 @@
 {
-  "id": "4dcb4487-535f-4c77-86c8-336eeb4e6e2e",
+  "id": "47000ebe-7810-4aaa-94ea-13b242f845d2",
   "prevId": "a18bf632-91b1-4790-b024-5b516e44c79f",
   "version": "7",
   "dialect": "postgresql",
@@ -14541,7 +14541,7 @@
       "checkConstraints": {
         "invitations_role": {
           "name": "invitations_role",
-          "value": "\"invitations\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
+          "value": "\"invitations\".\"role\" in ('steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false
@@ -14796,6 +14796,12 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
+        },
+        "delivery_note_id": {
+          "name": "delivery_note_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -14804,6 +14810,21 @@
           "columns": [
             {
               "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invoice_lines_delivery_note": {
+          "name": "invoice_lines_delivery_note",
+          "columns": [
+            {
+              "expression": "delivery_note_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -14876,6 +14897,19 @@
           "tableTo": "cost_centers",
           "columnsFrom": [
             "kost2_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoice_lines_delivery_note_id_delivery_notes_id_fk": {
+          "name": "invoice_lines_delivery_note_id_delivery_notes_id_fk",
+          "tableFrom": "invoice_lines",
+          "tableTo": "delivery_notes",
+          "columnsFrom": [
+            "delivery_note_id"
           ],
           "columnsTo": [
             "id"
@@ -28011,7 +28045,24 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "user_inhaber_single": {
+          "name": "user_inhaber_single",
+          "columns": [
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"user\".\"role\" = 'inhaber'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
