@@ -143,10 +143,8 @@ describe("Konto im Dialog wechseln (#521)", () => {
     const ohneHaken: BankCsvMapping = { ...KONTO_A, invertSign: false };
     const gesetzt = (start: ZuordnungStart) => ({ ...start, saved: false, mapping: { ...start.mapping, invertSign: true } });
     // Der Vorschlag bringt hier die Richtung mit; beides zusammen lehnte der Server ab
-    expect(zuordnungFuerKonto(gesetzt(zuordnungBeginnen(DATEI, ohneHaken)), DATEI, null).mapping).toMatchObject({
-      invertSign: false,
-      columns: { direction: 4 },
-    });
+    const { columns, invertSign = false } = zuordnungFuerKonto(gesetzt(zuordnungBeginnen(DATEI, ohneHaken)), DATEI, null).mapping;
+    expect({ direction: columns.direction, invertSign }).toEqual({ direction: 4, invertSign: false });
     const ohneRichtung = DATEI.map(({ line, cells }) => ({ line, cells: cells.map((cell, i) => (i === 4 ? "" : cell)) }));
     const stored: BankCsvMapping = { ...ohneHaken, header: ohneRichtung[0]!.cells };
     expect(zuordnungFuerKonto(gesetzt(zuordnungBeginnen(ohneRichtung, stored)), ohneRichtung, null).mapping).toMatchObject({
@@ -185,7 +183,7 @@ describe("Konto im Dialog wechseln (#521)", () => {
     });
   });
 
-  it("lädt die Kontenliste erst nach dem Öffnen den neuen Stand, bleibt keine frühere Zuordnung des Kontos stehen", () => {
+  it("lässt die frühere Zuordnung des Kontos nicht stehen, wenn erst nach dem Öffnen eine für eine andere Kopfzeile eintrifft", () => {
     // Das Konto merkt sich nur eine Zuordnung; inzwischen gilt sie für eine andere Kopfzeile
     expect(zuordnungNachladen(beiA(), DATEI, ANDERE_KOPFZEILE, false)).toEqual(ohneKonto());
     const bearbeitet = spalteWaehlen(beiA(), "purpose", null);
@@ -305,7 +303,7 @@ describe("Spalte „Soll/Haben-Kennzeichen“ im Dialog (#521)", () => {
   it("warnt mit dem Namen der Spalte, solange sie nicht zugeordnet ist, und führt zur Doku", () => {
     const warnung = html("Soll-/Haben-Kennzeichen");
     expect(warnung).toMatch(/aria-live="polite"><div class="banner">/);
-    expect(warnung).toContain("„Soll-/Haben-Kennzeichen“ sagt wohl, was ein Ausgang ist.");
+    expect(warnung).toContain("wähle „Soll-/Haben-Kennzeichen“ als Richtung");
     expect(warnung).toContain("DATEV-Buchungsstapel");
     expect(warnung).toContain('href="https://haben.app/bank-spaltenzuordnung.html#richtung-und-vorzeichen"');
     expect(html(null)).not.toContain("DATEV");

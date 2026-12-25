@@ -497,12 +497,47 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(umkehren).toBeChecked();
   // Ein anderer Zweck ändert nur die Dubletten, nicht das Vorzeichen
   await dialog.getByLabel("Verwendungszweck", { exact: true }).selectOption("");
-  await expect(dialog.getByText("erkennt Haben dann nicht mehr als Dubletten")).toBeVisible();
+  const dubletten = dialog.getByText("erkennt Haben dann nicht mehr als Dubletten");
+  await expect(dubletten).toBeVisible();
   await expect(warnung).toHaveCount(0);
+  // Beides geändert: beide Hinweise. Nur das Vorzeichen: Die Warnung dazu nennt die Dubletten schon
   await umkehren.uncheck();
   await expect(warnung).toBeVisible();
-  await expect(dialog.getByText("erkennt Haben dann nicht mehr als Dubletten")).toHaveCount(0);
+  await expect(dubletten).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
+  await dialog.getByLabel("Verwendungszweck", { exact: true }).selectOption("2");
+  await expect(dubletten).toHaveCount(0);
+  await expect(warnung).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Ein anderes Konto übernimmt weder den Satz noch den Haken der Karte; zurück auf der Karte gilt wieder ihre Zuordnung
+  await page.getByRole("button", { name: "Zuordnung ändern" }).last().click();
+  const konto = dialog.getByLabel("Konto", { exact: true });
+  const vomLetztenImport = dialog.getByText("Zuordnung vom letzten Import in dieses Konto.");
+  await expect(vomLetztenImport).toBeVisible();
+  await expect(umkehren).toBeChecked();
+  await konto.selectOption({ label: "Konto ohne Format" });
+  await expect(vomLetztenImport).toHaveCount(0);
+  await expect(umkehren).not.toBeChecked();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.202664,90 €Bürobedarf");
+  await konto.selectOption({ label: "Karte mit Richtung" });
+  await expect(vomLetztenImport).toBeVisible();
+  await expect(umkehren).toBeChecked();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+
+  // „Soll/Haben-Kennzeichen“ heißt auch ein Feld im DATEV-Buchungsstapel, mit anderer Bedeutung: Die Person ordnet es zu
+  await zuordnen("kennzeichen.csv", Buffer.from("Datum;Betrag;Soll/Haben-Kennzeichen;Zweck\n20.01.2026;30,00;S;Porto\n21.01.2026;8,00;H;Gutschrift\n"));
+  const richtung = dialog.getByLabel("Richtung", { exact: true });
+  const kennzeichen = dialog.getByText(/^Ohne Richtung erkennt Haben Ausgänge nur am Vorzeichen\./);
+  await expect(richtung).toHaveValue("");
+  await expect(kennzeichen).toBeVisible();
+  await expect(dialog.getByRole("status")).toContainText("2 Umsätze. 0 Ausgänge, 2 Eingänge.");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await richtung.selectOption("2");
+  await expect(kennzeichen).toHaveCount(0);
+  await expect(dialog.getByRole("status")).toContainText("2 Umsätze. 1 Ausgang, 1 Eingang.");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 });

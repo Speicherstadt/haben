@@ -4,15 +4,12 @@ import {
   type BankCsvField,
   type BankCsvFile,
   type BankCsvMapping,
-  changesDuplicateDetection,
-  changesSign,
-  findSavedHeader,
   headerOf,
-  initialMapping,
   parseMappedStatement,
   readBankCsv,
   sameHeader,
   sampleValue,
+  unassignedDirection,
 } from "@haben/import/bank-zuordnung";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -24,7 +21,16 @@ import { VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { type ZuordnungStart, kontoNachladen, richtungenText, spalteWaehlen, zuordnungNachladen } from "./bank-csv-zuordnung-start.ts";
+import {
+  type ZuordnungStart,
+  hinweiseZurZuordnung,
+  kontoNachladen,
+  richtungenText,
+  spalteWaehlen,
+  zuordnungBeginnen,
+  zuordnungFuerKonto,
+  zuordnungNachladen,
+} from "./bank-csv-zuordnung-start.ts";
 
 export type ImportedCsv = Awaited<ReturnType<typeof importBankCsv>>;
 export type ZuordnungKonto = { id: string; name: string; purpose: string; csvMapping: BankCsvMapping | null };
@@ -103,9 +109,10 @@ export function BankCsvZuordnung({
   const { start, setStart, setBearbeitet, changeMapping, setColumn } = useZuordnung(records, stored);
 
   const result = useMemo(() => (records && start ? parseMappedStatement(records, start.headerRow, start.mapping) : null), [records, start]);
+  const offen = useMemo(() => (records && start ? unassignedDirection(records, start.headerRow, start.mapping) : null), [records, start]);
   // Die Datei hat die Kopfzeile der Zuordnung am Konto: „Zuordnung ändern“ statt einer unbekannten Bank
   const bekannt = Boolean(stored && start && sameHeader(stored.header, start.mapping.header));
-  const geaendert = bekannt && stored && start ? { hashes: changesDuplicateDetection(stored, start.mapping), sign: changesSign(stored, start.mapping) } : null;
+  const geaendert = start && hinweiseZurZuordnung(stored, start.mapping);
   const ok = result?.rows.filter((r) => r.transaction).length ?? 0;
 
   const onSubmit = (event: FormEvent) => {
@@ -164,9 +171,8 @@ export function BankCsvZuordnung({
                 setKonto(e.target.value);
                 setKontoBearbeitet(true);
                 setBearbeitet(true);
-                // Nur eine Zuordnung des neuen Kontos für diese Datei ersetzt die gewählte; sonst bleibt, was man schon zugeordnet hat
                 const next = accounts.find((a) => a.id === e.target.value)?.csvMapping ?? null;
-                if (records && next && findSavedHeader(records, next.header) >= 0) setStart(initialMapping(records, next));
+                if (records) setStart((bisher) => bisher && zuordnungFuerKonto(bisher, records, next));
               }}
             >
               <option value="">Konto wählen</option>
@@ -186,7 +192,7 @@ export function BankCsvZuordnung({
         {!csv && <p className="small muted">Datei wird gelesen …</p>}
         {result && <Vorschau result={result} ok={ok} />}
         {start?.saved && <p className="small muted">Zuordnung vom letzten Import in dieses Konto.</p>}
-        {geaendert?.hashes && !geaendert.sign && (
+        {geaendert?.dubletten && (
           <div className="banner banner-info">
             Geändert gegenüber der gespeicherten Zuordnung: Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten.
           </div>
@@ -200,8 +206,9 @@ export function BankCsvZuordnung({
               </div>
               <VorzeichenFeld
                 mapping={start.mapping}
-                geaendert={geaendert?.sign ?? false}
+                geaendert={geaendert?.vorzeichen ?? false}
                 entfallen={start.umkehrenEntfallen ?? false}
+                offen={offen}
                 onInvertSign={(invertSign) => changeMapping({ invertSign })}
               />
             </section>
@@ -220,7 +227,7 @@ export function BankCsvZuordnung({
                       value={start.headerRow}
                       onChange={(e) => {
                         setBearbeitet(true);
-                        setStart(initialMapping(records, stored, Number(e.target.value)));
+                        setStart(zuordnungBeginnen(records, stored, Number(e.target.value)));
                       }}
                     >
                       {records.slice(0, 40).map((r, index) => (

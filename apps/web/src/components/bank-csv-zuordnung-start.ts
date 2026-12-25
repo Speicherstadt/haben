@@ -1,4 +1,5 @@
 import {
+  BANK_CSV_FIELDS,
   type BankCsvField,
   type BankCsvFile,
   type BankCsvMapping,
@@ -7,6 +8,7 @@ import {
   findSavedHeader,
   initialMapping,
   sameHeader,
+  sameMapping,
 } from "@haben/import/bank-zuordnung";
 
 export type ZuordnungStart = {
@@ -15,6 +17,10 @@ export type ZuordnungStart = {
   saved: boolean;
   /** „Vorzeichen umkehren“ war gesetzt und ist mit einer neuen Spalte entfallen; der Dialog sagt es */
   umkehrenEntfallen?: boolean;
+  /** Am Konto gespeicherte Zuordnung, mit der der Dialog begann; eigene Änderungen stehen nur in `mapping` */
+  gespeichert?: BankCsvMapping;
+  /** Die Person hat die Kopfzeile selbst gewählt */
+  kopfzeileGewaehlt?: boolean;
 };
 
 /** Zählt am Betrag sein Vorzeichen? Sonst sagen Richtung oder Soll und Haben, was ein Ausgang ist (#521). */
@@ -42,11 +48,15 @@ export function richtungenText(amounts: readonly number[]): string {
   return `${ausgaenge} ${ausgaenge === 1 ? "Ausgang" : "Ausgänge"}, ${eingaenge} ${eingaenge === 1 ? "Eingang" : "Eingänge"}`;
 }
 
-/** Hinweise, wenn die Zuordnung im Dialog von der am Konto gespeicherten für dieselbe Kopfzeile abweicht; sonst null */
+/**
+ * Hinweise, wenn die Zuordnung im Dialog von der am Konto gespeicherten für dieselbe Kopfzeile abweicht; sonst null. Die
+ * Warnung zum Vorzeichen nennt die doppelten Umsätze selbst. Der allgemeine Hinweis zu Dubletten steht deshalb nur
+ * daneben, wenn sich außer dem Vorzeichen noch etwas geändert hat; er gälte auch mit dem alten Vorzeichen.
+ */
 export function hinweiseZurZuordnung(stored: BankCsvMapping | null, next: BankCsvMapping): { dubletten: boolean; vorzeichen: boolean } | null {
   if (!stored || !sameHeader(stored.header, next.header)) return null;
-  const vorzeichen = changesSign(stored, next);
-  return { dubletten: changesDuplicateDetection(stored, next) && !vorzeichen, vorzeichen };
+  const altesVorzeichen = { ...next, invertSign: stored.invertSign, columns: { ...next.columns, direction: stored.columns.direction ?? null } };
+  return { dubletten: changesDuplicateDetection(stored, altesVorzeichen), vorzeichen: changesSign(stored, next) };
 }
 
 /** Übernimmt das anfangs gewählte Konto, sobald die Kontenliste eintrifft, solange der Nutzer nicht selbst wählte. */
@@ -57,19 +67,35 @@ export function kontoNachladen(konto: string, vorgabe: string, konten: readonly 
 
 /** Zuordnung, mit der der Dialog für ein Konto beginnt; `chosen` ist eine von Hand gewählte Kopfzeile */
 export function zuordnungBeginnen(records: BankCsvFile["records"], stored: BankCsvMapping | null, chosen?: number): ZuordnungStart {
-  return initialMapping(records, stored, chosen);
+  const start = initialMapping(records, stored, chosen);
+  return { ...start, ...(start.saved && { gespeichert: start.mapping }), ...(chosen !== undefined && { kopfzeileGewaehlt: true }) };
 }
 
-/** Zuordnung nach dem Wechsel auf ein anderes Konto; `stored` ist dessen gespeicherte Zuordnung */
+/**
+ * Zuordnung, sobald ein anderes Konto gewählt ist oder am Konto eine andere Zuordnung steht (`stored`). Passt sie zur
+ * Datei, gilt sie. Sonst zeigt der Dialog, was er zeigte, wäre dieses Konto zuerst gewählt worden: den Vorschlag mit dem,
+ * was die Person selbst geändert hat, ohne den Rest der vorigen Zuordnung (#521).
+ */
 export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile["records"], stored: BankCsvMapping | null): ZuordnungStart {
-  if (stored && findSavedHeader(records, stored.header) >= 0) return initialMapping(records, stored);
-  return bisher;
+  if (stored && findSavedHeader(records, stored.header) >= 0) return zuordnungBeginnen(records, stored);
+  const { gespeichert, headerRow, kopfzeileGewaehlt, mapping } = bisher;
+  if (!gespeichert) return bisher;
+  if (sameMapping(gespeichert, mapping)) return zuordnungBeginnen(records, null, kopfzeileGewaehlt ? headerRow : undefined);
+  const felder = BANK_CSV_FIELDS.filter(({ key }) => (mapping.columns[key] ?? null) !== (gespeichert.columns[key] ?? null));
+  const neu = felder.reduce<ZuordnungStart>(
+    (start, { key }) => spalteWaehlen(start, key, mapping.columns[key] ?? null),
+    zuordnungBeginnen(records, null, headerRow),
+  );
+  const amountFormat = mapping.amountFormat === gespeichert.amountFormat ? neu.mapping.amountFormat : mapping.amountFormat;
+  // Mit einer Richtung oder Soll und Haben im Vorschlag gibt es den Haken nicht
+  const selbstUmgekehrt = Boolean(mapping.invertSign && !gespeichert.invertSign) && vorzeichenZaehlt(neu.mapping);
+  return { ...neu, mapping: { ...neu.mapping, amountFormat, ...(selbstUmgekehrt && { invertSign: true }) } };
 }
 
 /**
  * Start-Zuordnung für den Dialog `BankCsvZuordnung`: Übernimmt ein nachträglich geladenes `csvMapping` am Konto
  * (etwa nach `router.invalidate()` direkt nach dem ersten Import), solange der Nutzer im Dialog noch nichts von Hand
- * geändert hat.
+ * geändert hat. Gilt die gespeicherte inzwischen für eine andere Kopfzeile, bleibt auch die frühere nicht stehen.
  */
 export function zuordnungNachladen(
   bisher: ZuordnungStart | null,
@@ -77,7 +103,6 @@ export function zuordnungNachladen(
   stored: BankCsvMapping | null,
   bearbeitet: boolean,
 ): ZuordnungStart {
-  if (bearbeitet && bisher) return bisher;
-  if (bisher && (!stored || findSavedHeader(records, stored.header) < 0)) return bisher;
-  return initialMapping(records, stored);
+  if (!bisher) return zuordnungBeginnen(records, stored);
+  return bearbeitet ? bisher : zuordnungFuerKonto(bisher, records, stored);
 }
