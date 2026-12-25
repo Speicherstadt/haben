@@ -15,6 +15,7 @@ describe("Textmuster „Mastercard/Visa Abrechnung“ (#521)", () => {
       `visa${" -".repeat(n / 2)}`,
       "mastercard ".repeat(n / 10),
       `visa abrechnun`.repeat(n / 10),
+      `american${" ".repeat(n)}express abrechnun`,
     ];
     for (const text of texte) {
       const start = performance.now();

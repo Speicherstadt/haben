@@ -48,6 +48,9 @@ describe("Vorschlag zum Kartenausgleich (#521)", () => {
     "mastercard  abrechnung",
     "VISA ABRECHNUNG ERIKA BEISPIEL",
     "  MASTERCARD Abrechnung MAX BEISPIEL",
+    "American Express Abrechnung ERIKA BEISPIEL",
+    "AMERICAN EXPRESS  ABRECHNUNG 12/2026",
+    "Amex-Abrechnung 12/2026",
   ])("Abbuchung „%s“ gleicht die Karte aus", (zweck) => {
     expect(suggestDirectBooking(tx(-119_00, zweck), giro, konten)).toMatchObject({ kind: "geldtransit", requiresCounterpart: true, kartenausgleich: true });
     expect(suggestDirectBooking(tx(-119_00, zweck, { counterpartyName: "Beispielbank AG" }), giro, konten)).toMatchObject({ kartenausgleich: true });
@@ -60,6 +63,12 @@ describe("Vorschlag zum Kartenausgleich (#521)", () => {
   it.each([
     ["Kartenzahlung im Laden", "MASTERCARD Supermarkt Beispiel Musterstadt 04.01. 12:31"],
     ["Kartenzahlung im Laden", "VISA Tankstelle Beispiel EUR 119,00"],
+    ["Kartenzahlung im Laden", "Restaurant Beispiel AMEX 04.01. 19:12"],
+    ["Kartenzahlung im Laden", "AMEX Restaurant Beispiel Musterstadt"],
+    ["Jahresgebühr", "American Express Mitgliedsbeitrag 2026"],
+    ["Gebühr je Abrechnung", "American Express Abrechnungsgebühr"],
+    ["Marke mit Zusatz im Wort", "Amexco Abrechnung 4711"],
+    ["Marke erst im Text", "Reisekosten American Express Abrechnung folgt"],
     ["Kauf mit der Debitkarte", "NR XXXX 4453 KAUFUMSATZ 27.11. Musterstadt DEEUR 119,00"],
     ["Abrechnung des Stromanbieters", "Abrechnung Strom 2026 Vertrag 4711"],
     ["Abrechnung, Kartenmarke weiter hinten", "Abrechnung 4711, zahlbar auch mit Mastercard oder VISA"],
