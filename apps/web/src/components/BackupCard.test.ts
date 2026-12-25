@@ -56,6 +56,23 @@ describe("BackupCard: Jahresarchive (#1093)", () => {
   });
 });
 
+describe("BackupCard: ältere Stände weichen ab (#858)", () => {
+  const gescheitert = (message: string) =>
+    render({ ...ok, state: "fehler", failed: [{ kind: "restore_check", run: { at, ok: false, snapshot: "4f2a9c1e", bytes: null, message } }] });
+  const anleitung = 'href="https://haben.app/installation-backup.html#wenn-der-vergleich-abweicht"';
+
+  it("verlinkt bei einer Abweichung, was zu tun ist", () => {
+    const html = gescheitert("Die laufende Hash-Kette passt nicht zu 1 von 9 älteren Ständen: 7c1f0b3e vom 20.12.2026 (Eintrag Nr. 4655 fehlt).");
+    expect(html).toContain("Eintrag Nr. 4655 fehlt");
+    expect(html).toContain(anleitung);
+  });
+
+  it("ohne Abweichung steht der Link nicht da", () => {
+    expect(gescheitert("Der Dump aus Snapshot 4f2a9c1e ließ sich nicht einspielen.")).not.toContain(anleitung);
+    expect(render(ok)).not.toContain(anleitung);
+  });
+});
+
 /*
  * #1513, kleinere Stufe: die Seite erklärt die rclone-Konfiguration des Backup-Containers und sagt, ob das Ziel aus
  * dieser Datei kommt. Abschnitt und Wege selbst prüft backup-ziel.test.ts gegen deploy/backup/Containerfile; hier

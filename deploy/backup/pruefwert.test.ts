@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { formatPruefwert, parsePruefwert } from "../../apps/web/src/server/modules/auswertungen/integrity.ts";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { vergleichWeichtAb } from "../../apps/web/src/lib/backup-vergleich.ts";
 import { setupTestDb, testDatabaseUrl } from "../../apps/web/src/server/test-db.ts";
 import { ablegen, dumpAblegen, neuerStand, programm, pruefen, type Stand, weitererSnapshot, zusammenfassung } from "./test-pruefen.ts";
 
@@ -104,6 +105,8 @@ CREATE FUNCTION haben_integrity_problems(integer) RETURNS TABLE (tabelle text, b
         `Die laufende Hash-Kette passt nicht zu 1 von 2 älteren Ständen: aaaa0002 vom 24.12.2026 (Eintrag Nr. ${kette[2].seq} hat einen anderen Hash).`,
       );
       expect(lauf.stderr).not.toContain("aaaa0001");
+      // Daran erkennt die App den Fall und verlinkt die Anleitung (BackupCard)
+      expect(vergleichWeichtAb({ message: lauf.stderr.trim() })).toBe(true);
     });
 
     it("schlägt fehl, wenn der Eintrag eines älteren Stands in der laufenden Datenbank fehlt", () => {
