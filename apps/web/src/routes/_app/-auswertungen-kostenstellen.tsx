@@ -43,17 +43,19 @@ export function KostenstellenAnsicht({ data, suche, wj, seite }: { data: Bericht
           onChange={(z) => waehle({ von: z.von, bis: z.bis, jahr: bwaJahr(z.bis, wj.beginnMonat) })}
         />
       )}
-      <FilterLeiste label="Kostenstellen filtern" zaehler={zaehlerText(data.gruppen.length, data.kombinationen, ["Kombination", "Kombinationen"])}>
-        {(["kost1", "kost2"] as const).map((dimension) => (
-          <KostenstellenFilter
-            key={dimension}
-            dimension={dimension}
-            liste={data.auswahl[dimension]}
-            wert={ziel[dimension]}
-            onWahl={(wert) => waehle({ [dimension]: wert })}
-          />
-        ))}
-      </FilterLeiste>
+      {data.kombinationen > 0 && (
+        <FilterLeiste label="Kostenstellen filtern" zaehler={zaehlerText(data.gruppen.length, data.kombinationen, ["Kombination", "Kombinationen"])}>
+          {(["kost1", "kost2"] as const).map((dimension) => (
+            <KostenstellenFilter
+              key={dimension}
+              dimension={dimension}
+              liste={data.auswahl[dimension]}
+              wert={ziel[dimension]}
+              onWahl={(wert) => waehle({ [dimension]: wert })}
+            />
+          ))}
+        </FilterLeiste>
+      )}
       <KostenstellenSummen data={data} ziel={ziel} />
       {gefiltert && <KostenstellenBuchungen data={data} ziel={ziel} seite={seite} />}
     </>
@@ -118,8 +120,8 @@ function Kopfaktionen({ data, ziel, wj, waehle }: { data: Bericht; ziel: Ziel; w
           )}
         </Field>
       )}
-      <a className="btn btn-primary" href={kostenstellenExportAdresse(suche)} download>
-        Als CSV
+      <a className="btn" href={kostenstellenExportAdresse(suche)} download>
+        CSV
       </a>
     </div>
   );
@@ -159,12 +161,30 @@ function KostenstellenFilter({
   );
 }
 
-/** Kennung als Link, der nach ihr filtert */
+/** Kennung als Link, der nach ihr filtert; in einer schon gefilterten Spalte nur Text */
 function Stelle({ dimension, code, liste, ziel }: { dimension: Dimension; code: string | null; liste: readonly Kostenstelle[]; ziel: Ziel }) {
+  if (ziel[dimension] !== undefined) return <>{kostenstelleText(code, liste)}</>;
   return (
     <Link to="/auswertungen" search={{ ...ziel, [dimension]: code ?? "" }}>
       {kostenstelleText(code, liste)}
     </Link>
+  );
+}
+
+/** Ertrag, Aufwand und Ergebnis einer Zeile; `namen` beschriften sie am Handy */
+function Betraege({ namen: [einnahmen, ausgaben], ertrag, betrag }: { namen: [string, string]; ertrag: number; betrag: number }) {
+  return (
+    <>
+      <td className="num" data-label={einnahmen}>
+        {formatEuro(ertrag)}
+      </td>
+      <td className="num" data-label={ausgaben}>
+        {formatEuro(betrag)}
+      </td>
+      <td className="num" data-label="Ergebnis">
+        {formatEuro(ertrag - betrag)}
+      </td>
+    </>
   );
 }
 
@@ -186,7 +206,7 @@ function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
       </p>
       {data.gruppen.length === 0 ? (
         <p className="muted">
-          Keine Beträge für diese Auswahl.{" "}
+          {gefiltert ? "Keine Beträge für diese Auswahl." : "Keine Beträge in diesem Zeitraum."}{" "}
           {gefiltert && (
             <Link to="/auswertungen" search={{ ...ziel, kost1: undefined, kost2: undefined }}>
               Filter zurücksetzen
@@ -199,13 +219,13 @@ function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
             <tr>
               <th scope="col">KOST1</th>
               <th scope="col">KOST2</th>
-              <th scope="col" className="amount">
+              <th scope="col" className="num">
                 {einnahmen}
               </th>
-              <th scope="col" className="amount">
+              <th scope="col" className="num">
                 {ausgaben}
               </th>
-              <th scope="col" className="amount">
+              <th scope="col" className="num">
                 Ergebnis
               </th>
             </tr>
@@ -219,15 +239,7 @@ function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
                 <td data-label="KOST2">
                   <Stelle dimension="kost2" code={g.kost2} liste={data.auswahl.kost2} ziel={ziel} />
                 </td>
-                <td className="amount" data-label={einnahmen}>
-                  {formatEuro(g.ertrag)}
-                </td>
-                <td className="amount" data-label={ausgaben}>
-                  {formatEuro(g.betrag)}
-                </td>
-                <td className="amount" data-label="Ergebnis">
-                  {formatEuro(g.ertrag - g.betrag)}
-                </td>
+                <Betraege namen={[einnahmen!, ausgaben!]} ertrag={g.ertrag} betrag={g.betrag} />
               </tr>
             ))}
           </tbody>
@@ -236,15 +248,7 @@ function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
               <th scope="row" colSpan={2}>
                 Gesamt
               </th>
-              <td className="amount" data-label={einnahmen}>
-                {formatEuro(summe.ertrag)}
-              </td>
-              <td className="amount" data-label={ausgaben}>
-                {formatEuro(summe.betrag)}
-              </td>
-              <td className="amount" data-label="Ergebnis">
-                {formatEuro(summe.ertrag - summe.betrag)}
-              </td>
+              <Betraege namen={[einnahmen!, ausgaben!]} {...summe} />
             </tr>
           </tfoot>
         </ScrollTable>
@@ -268,7 +272,7 @@ function KostenstellenBuchungen({ data, ziel, seite }: { data: Bericht; ziel: Zi
               <th scope="col">Konto</th>
               <th scope="col">KOST1</th>
               <th scope="col">KOST2</th>
-              <th scope="col" className="amount">
+              <th scope="col" className="num">
                 Betrag
               </th>
             </tr>
@@ -293,7 +297,7 @@ function KostenstellenBuchungen({ data, ziel, seite }: { data: Bericht; ziel: Zi
                 <td data-label="Konto">{b.konto ?? "—"}</td>
                 <td data-label="KOST1">{kostenstelleText(b.kost1, data.auswahl.kost1)}</td>
                 <td data-label="KOST2">{kostenstelleText(b.kost2, data.auswahl.kost2)}</td>
-                <td className="amount" data-label="Betrag">
+                <td className="num" data-label="Betrag">
                   {formatEuro(b.betrag - b.ertrag)}
                 </td>
               </tr>

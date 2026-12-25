@@ -54,12 +54,12 @@ function gruppen(werte: KostenstellenBetraege[]): KostenstellenBetraege[] {
   return [...summen.values()].sort((a, b) => vergleiche(a.kost1, b.kost1) || vergleiche(a.kost2, b.kost2));
 }
 
-/** Was die Filter zur Wahl stellen: die Stammdaten, archivierte nur mit Beträgen, dazu Kennungen ohne Stammsatz */
+/** Je Filter die Kostenstellen mit Beträgen (DESIGN.md), mit Namen aus den Stammdaten, ohne Stammsatz nur die Kennung */
 function auswahl(stammdaten: Awaited<ReturnType<typeof listCostCenters>>, zeilen: Stellen[], gewaehlt: Filter) {
   const liste = (dimension: "kost1" | "kost2") => {
     // Eine gewählte Kennung bleibt mit Namen wählbar, auch ohne Beträge im Zeitraum
     const belegt = new Set([...zeilen.flatMap((z) => z[dimension] ?? []), ...(gewaehlt[dimension] ? [gewaehlt[dimension]] : [])]);
-    const stamm = stammdaten.filter((k) => k.dimension === dimension && (!k.archivedAt || belegt.has(k.code)));
+    const stamm = stammdaten.filter((k) => k.dimension === dimension && belegt.has(k.code));
     for (const k of stamm) belegt.delete(k.code);
     return [
       ...stamm.map((k) => ({ code: k.code, name: k.name, archiviert: Boolean(k.archivedAt) })),
@@ -75,13 +75,17 @@ const jahreVonBis = (erstes: number, letztes: number) => Array.from({ length: le
 
 /**
  * Die Kalenderjahre, deren EÜR der Zeitraum berührt. Ohne Grenzen („Alle“) ab dem Jahr vor den ersten Daten, denn eine
- * Zahlung bis 10. Januar kann dorthin gehören (§ 11 Abs. 2 Satz 2 EStG), und ab der ältesten Anschaffung wegen der AfA.
+ * Zahlung bis 10. Januar kann dorthin gehören (§ 11 Abs. 2 Satz 2 EStG), ab der ältesten Anschaffung wegen der AfA und ab
+ * dem ältesten Leasingwagen wegen der Privatnutzung.
  */
 export async function euerJahre(von?: string, bis?: string, q: Db | Tx = db): Promise<number[]> {
   if (von && bis) return jahreVonBis(kalenderjahr(von), kalenderjahr(bis));
   const [anlage] = await q.select({ erste: min(schema.assets.acquisitionDate) }).from(schema.assets);
+  const l = schema.leasedVehicles;
+  const [wagen] = await q.select({ erste: min(sql<string>`coalesce(${l.openingDate}, ${l.leaseStart})`) }).from(l);
   const mitDaten = [...(await reportYears()), kalenderjahr(today())];
-  const erstes = Math.min(Math.min(...mitDaten) - 1, anlage?.erste ? kalenderjahr(anlage.erste) : LETZTES_JAHR);
+  const bestand = [anlage?.erste, wagen?.erste].flatMap((tag) => (tag ? kalenderjahr(tag) : []));
+  const erstes = Math.min(Math.min(...mitDaten) - 1, ...bestand);
   return jahreVonBis(Math.max(erstes, ERSTES_JAHR), Math.min(Math.max(...mitDaten), LETZTES_JAHR));
 }
 

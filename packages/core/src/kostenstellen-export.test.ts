@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kostenstellenToCsv, type KostenstellenExport } from "./kostenstellen-export.ts";
+import { kostenstelleText, kostenstellenToCsv, type KostenstellenExport } from "./kostenstellen-export.ts";
 
 /* CSV der Kostenstellenauswertung (#3669). Alle Daten sind erfunden. */
 
@@ -37,7 +37,7 @@ describe("kostenstellenToCsv", () => {
       "Gesamt;;;;100,00;35,00;65,00",
       "",
       "Datum;Buchung;Konto;KOST1;KOST1 Bezeichnung;KOST2;KOST2 Bezeichnung;Ertrag;Aufwand",
-      "02.03.2026;'=Material;4970;100;Werkstatt;;Ohne Kostenstelle;0,00;10,00",
+      "2026-03-02;'=Material;4970;100;Werkstatt;;Ohne Kostenstelle;0,00;10,00",
       ";EÜR-Jahreswert 2025;;;Ohne Kostenstelle;;Ohne Kostenstelle;0,00;25,00",
       "",
     ]);
@@ -49,4 +49,8 @@ describe("kostenstellenToCsv", () => {
     expect(csv).toContain("KOST1;100 · Werkstatt");
     expect(csv).toContain("KOST1;KOST1 Bezeichnung;KOST2;KOST2 Bezeichnung;Einnahmen;Ausgaben;Ergebnis");
   });
+});
+
+it("nennt eine Kennung ohne Stammsatz nur einmal", () => {
+  expect(kostenstelleText("X1", [])).toBe("X1");
 });

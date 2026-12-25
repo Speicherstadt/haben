@@ -1,4 +1,3 @@
-import { datumDeutsch } from "./period.ts";
 import { toCsv, type Cents } from "./money.ts";
 
 /*
@@ -37,9 +36,11 @@ export const OHNE_KOSTENSTELLE = "Ohne Kostenstelle";
 export const kostenstelleName = (code: string | null, liste: readonly Kostenstelle[]): string =>
   code ? (liste.find((k) => k.code === code)?.name ?? code) : OHNE_KOSTENSTELLE;
 
-/** „100 · Werkstatt“ oder „Ohne Kostenstelle“ */
-export const kostenstelleText = (code: string | null, liste: readonly Kostenstelle[]): string =>
-  code ? `${code} · ${kostenstelleName(code, liste)}` : OHNE_KOSTENSTELLE;
+/** „100 · Werkstatt“, „Ohne Kostenstelle“ oder ohne Stammsatz nur die Kennung */
+export function kostenstelleText(code: string | null, liste: readonly Kostenstelle[]): string {
+  const name = kostenstelleName(code, liste);
+  return code && name !== code ? `${code} · ${name}` : name;
+}
 
 export function kostenstellenToCsv({ firma, zeitraum, modus, kost1, kost2, auswahl, gruppen, buchungen }: KostenstellenExport): string {
   const [einnahmen, ausgaben] = modus === "euer" ? ["Einnahmen", "Ausgaben"] : ["Ertrag", "Aufwand"];
@@ -65,6 +66,6 @@ export function kostenstellenToCsv({ firma, zeitraum, modus, kost1, kost2, auswa
     ["Gesamt", "", "", "", ertrag, aufwand, ertrag - aufwand],
     [],
     ["Datum", "Buchung", "Konto", ...spalten, einnahmen!, ausgaben!],
-    ...buchungen.map((b) => [b.datum ? datumDeutsch(b.datum) : "", b.text, b.konto ?? "", ...stellen(b), b.ertrag, b.betrag]),
+    ...buchungen.map((b) => [b.datum ? b.datum : "", b.text, b.konto ?? "", ...stellen(b), b.ertrag, b.betrag]),
   ]);
 }

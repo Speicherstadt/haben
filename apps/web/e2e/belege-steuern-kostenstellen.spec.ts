@@ -853,16 +853,20 @@ test("Kostenstellen auswerten: KOST1 und KOST2 gemeinsam filtern, alle Zeiträum
   await expect(buchungen.getByRole("row").nth(1)).toContainText("Werkstattbedarf 2024");
 
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Als CSV" }).click();
+  await page.getByRole("link", { name: "CSV", exact: true }).click();
   const csv = await text(await (await download).createReadStream());
   expect(csv).toContain("KOST1;AUSW1 · Werkstatt");
-  expect(csv).toContain("03.06.2024;Werkstattbedarf 2024");
+  expect(csv).toContain("2024-06-03;Werkstattbedarf 2024");
   expect(csv).not.toContain("Projektmaterial 2024");
 
   await pickOption(page.getByLabel("KOST1", { exact: true }), "Alle KOST1");
   await pickOption(page.getByLabel("KOST2", { exact: true }), "Alle KOST2");
   await page.getByLabel("Zeitraum", { exact: true }).selectOption("frei");
   const frei = page.getByRole("form", { name: "Freier Zeitraum" });
+  await frei.getByLabel("Von", { exact: true }).fill("01.06.2024");
+  await frei.getByLabel("Bis", { exact: true }).fill("31.05.2024");
+  await frei.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(frei.getByRole("alert")).toHaveText("Bis liegt vor Von.");
   await frei.getByLabel("Von", { exact: true }).fill("01.05.2024");
   await frei.getByLabel("Bis", { exact: true }).fill("31.05.2024");
   await frei.getByRole("button", { name: "Anzeigen" }).click();
