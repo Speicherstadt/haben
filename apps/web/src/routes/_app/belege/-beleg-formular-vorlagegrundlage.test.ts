@@ -97,6 +97,8 @@ function detail({ keinBeleg = false, keinBelegInVorlage = false }: { keinBeleg?:
     kursAusstehend: null,
     kursUeberfaellig: false,
     gbrPartners: null,
+    suppliers: [],
+    belegLieferant: null,
     document: {
       id: "beleg-1",
       supplierName: "",
