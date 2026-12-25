@@ -8,7 +8,7 @@ import {
   type KostenstellenBetraege,
   type Kontenrahmen,
 } from "@haben/core";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, not, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, min, ne, not, or, sql, type SQLWrapper } from "drizzle-orm";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -55,9 +55,10 @@ function gruppen(werte: KostenstellenBetraege[]): KostenstellenBetraege[] {
 }
 
 /** Was die Filter zur Wahl stellen: die Stammdaten, archivierte nur mit Beträgen, dazu Kennungen ohne Stammsatz */
-function auswahl(stammdaten: Awaited<ReturnType<typeof listCostCenters>>, zeilen: Stellen[]) {
+function auswahl(stammdaten: Awaited<ReturnType<typeof listCostCenters>>, zeilen: Stellen[], gewaehlt: Filter) {
   const liste = (dimension: "kost1" | "kost2") => {
-    const belegt = new Set(zeilen.flatMap((z) => z[dimension] ?? []));
+    // Eine gewählte Kennung bleibt mit Namen wählbar, auch ohne Beträge im Zeitraum
+    const belegt = new Set([...zeilen.flatMap((z) => z[dimension] ?? []), ...(gewaehlt[dimension] ? [gewaehlt[dimension]] : [])]);
     const stamm = stammdaten.filter((k) => k.dimension === dimension && (!k.archivedAt || belegt.has(k.code)));
     for (const k of stamm) belegt.delete(k.code);
     return [
@@ -70,21 +71,23 @@ function auswahl(stammdaten: Awaited<ReturnType<typeof listCostCenters>>, zeilen
 
 const zeigtBuchungen = ({ kost1, kost2, seite }: KostenstellenZeitraum) => seite === "alle" || kost1 !== undefined || kost2 !== undefined;
 
+const jahreVonBis = (erstes: number, letztes: number) => Array.from({ length: letztes - erstes + 1 }, (_, i) => erstes + i);
+
 /**
- * Die Kalenderjahre, deren EÜR der Zeitraum berührt. Über mehrere Jahre nur die mit Daten (vom ersten bis zum laufenden oder
- * letzten), denn jedes Jahr ist eine ganze EÜR aus dem Journal.
+ * Die Kalenderjahre, deren EÜR der Zeitraum berührt. Ohne Grenzen („Alle“) ab dem Jahr vor den ersten Daten, denn eine
+ * Zahlung bis 10. Januar kann dorthin gehören (§ 11 Abs. 2 Satz 2 EStG), und ab der ältesten Anschaffung wegen der AfA.
  */
-export async function euerJahre(von?: string, bis?: string): Promise<number[]> {
-  if (von && bis && kalenderjahr(von) === kalenderjahr(bis)) return [kalenderjahr(von)];
+export async function euerJahre(von?: string, bis?: string, q: Db | Tx = db): Promise<number[]> {
+  if (von && bis) return jahreVonBis(kalenderjahr(von), kalenderjahr(bis));
+  const [anlage] = await q.select({ erste: min(schema.assets.acquisitionDate) }).from(schema.assets);
   const mitDaten = [...(await reportYears()), kalenderjahr(today())];
-  const erstes = Math.max(Math.min(...mitDaten), von ? kalenderjahr(von) : ERSTES_JAHR);
-  const letztes = Math.min(Math.max(...mitDaten), bis ? kalenderjahr(bis) : LETZTES_JAHR);
-  return Array.from({ length: Math.max(letztes - erstes + 1, 0) }, (_, i) => erstes + i);
+  const erstes = Math.min(Math.min(...mitDaten) - 1, anlage?.erste ? kalenderjahr(anlage.erste) : LETZTES_JAHR);
+  return jahreVonBis(Math.max(erstes, ERSTES_JAHR), Math.min(Math.max(...mitDaten), LETZTES_JAHR));
 }
 
 /** Die EÜR-Zeilen je Jahr, neuestes zuerst: So stehen die Jahreswerte ohne Datum in dieser Reihenfolge am Ende */
 async function euerZeilenDerJahre(von: string | undefined, bis: string | undefined, q: Db | Tx) {
-  const jahre = (await euerJahre(von, bis)).reverse();
+  const jahre = (await euerJahre(von, bis, q)).reverse();
   const zeilen: Awaited<ReturnType<typeof kostenstellenEuer>> = [];
   for (const jahr of jahre) {
     const ganz = kalenderjahrZeitraum(jahr);
@@ -101,7 +104,8 @@ async function nachEuer(zeitraum: KostenstellenZeitraum, q: Db | Tx) {
     betrag: art === "ausgabe" ? betrag : 0,
     ertrag: art === "einnahme" ? betrag : 0,
   }));
-  const ergebnis = { gruppen: gruppen(zeilen), auswahl: auswahl(stammdaten, roh) };
+  const alle = roh.map(({ kost1, kost2 }) => ({ kost1, kost2, betrag: 0, ertrag: 0 }));
+  const ergebnis = { gruppen: gruppen(zeilen), kombinationen: gruppen(alle).length, auswahl: auswahl(stammdaten, roh, zeitraum) };
   if (!zeigtBuchungen(zeitraum)) return { ...ergebnis, buchungen: [], weitere: false };
   const { seite } = zeitraum;
   const sortiert = zeilen.sort((a, b) => (b.datum ?? "").localeCompare(a.datum ?? "")).map((z, i) => ({ ...z, id: `euer-${i}` }));
@@ -210,7 +214,8 @@ export async function kostenstellenBericht(zeitraum: KostenstellenZeitraum, q: D
   if (zeitraum.modus === "euer") return nachEuer(zeitraum, q);
   const [erhebliche, stammdaten] = await Promise.all([erfolgsZeilen(kostenFilter(zeitraum.von, zeitraum.bis), q), listCostCenters(q)]);
   const passende = gefiltert(erhebliche, zeitraum);
-  const ergebnis = { gruppen: gruppen(passende), auswahl: auswahl(stammdaten, erhebliche) };
+  const kombinationen = gruppen(erhebliche).length;
+  const ergebnis = { gruppen: gruppen(passende), kombinationen, auswahl: auswahl(stammdaten, erhebliche, zeitraum) };
   if (!zeigtBuchungen(zeitraum)) return { ...ergebnis, buchungen: [], weitere: false };
   return { ...ergebnis, ...(await buchungszeilen(zeitraum, passende, q)) };
 }

@@ -1,4 +1,4 @@
-import { formatEuro, kostenstelleText, kalenderjahr, OHNE_KOSTENSTELLE, type Kostenstelle, type WirtschaftsjahrEinstellung } from "@haben/core";
+import { formatEuro, kostenstelleText, OHNE_KOSTENSTELLE, type Kostenstelle, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Field } from "../../components/Field.tsx";
 import { FreierZeitraum } from "../../components/FreierZeitraum.tsx";
@@ -7,6 +7,7 @@ import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
 import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { Select } from "../../components/Select.tsx";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
+import { bwaJahr } from "../../lib/bwa-auswahl.ts";
 import { formatDate } from "../../lib/format.ts";
 import { artZuCode, codeZuArt, laufendesJahr, monateImJahr, naheJahre, tageZuArt, zeitraumSchritt } from "../../lib/jahre.ts";
 import { kostenstellenExportAdresse, type KostenstellenSuche } from "../../lib/kostenstellen-auswahl.ts";
@@ -38,11 +39,11 @@ export function KostenstellenAnsicht({ data, suche, wj, seite }: { data: Bericht
         <FreierZeitraum
           key={`${data.zeitraum.von} ${data.zeitraum.bis}`}
           zeitraum={{ von: data.zeitraum.von, bis: data.zeitraum.bis }}
-          // Kalenderjahr: Zurück zu „Gesamtes Jahr“ zeigt das Jahr, in dem der Zeitraum endet
-          onChange={(z) => waehle({ von: z.von, bis: z.bis, jahr: kalenderjahr(z.bis) })}
+          // Zurück zu „Gesamtes Jahr“ zeigt das Wirtschaftsjahr, in dem der Zeitraum endet
+          onChange={(z) => waehle({ von: z.von, bis: z.bis, jahr: bwaJahr(z.bis, wj.beginnMonat) })}
         />
       )}
-      <FilterLeiste label="Kostenstellen filtern" zaehler={zaehlerText(data.gruppen.length, data.gruppen.length, ["Kombination", "Kombinationen"])}>
+      <FilterLeiste label="Kostenstellen filtern" zaehler={zaehlerText(data.gruppen.length, data.kombinationen, ["Kombination", "Kombinationen"])}>
         {(["kost1", "kost2"] as const).map((dimension) => (
           <KostenstellenFilter
             key={dimension}
@@ -137,10 +138,8 @@ function KostenstellenFilter({
   onWahl: (wert: string | undefined) => void;
 }) {
   const name = dimension.toUpperCase();
-  // Eine gewählte Kennung ohne Beträge im Zeitraum bleibt wählbar
-  const eintraege = wert && !liste.some((k) => k.code === wert) ? [...liste, { code: wert, name: wert, archiviert: false }] : liste;
   return (
-    <Field label={name} hideLabel>
+    <Field label={name} hideLabel className="filter-kost">
       {(control) => (
         <Select
           {...control}
@@ -149,8 +148,8 @@ function KostenstellenFilter({
           options={[
             { value: "", label: `Alle ${name}` },
             { value: "ohne", label: OHNE_KOSTENSTELLE, closedLabel: `${name}: ${OHNE_KOSTENSTELLE}` },
-            ...eintraege.map((k) => {
-              const text = `${kostenstelleText(k.code, eintraege)}${k.archiviert ? " (archiviert)" : ""}`;
+            ...liste.map((k) => {
+              const text = `${kostenstelleText(k.code, liste)}${k.archiviert ? " (archiviert)" : ""}`;
               return { value: `=${k.code}`, label: text, closedLabel: `${name}: ${text}` };
             }),
           ]}
@@ -171,11 +170,12 @@ function Stelle({ dimension, code, liste, ziel }: { dimension: Dimension; code: 
 
 function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
   const euer = data.modus === "euer";
+  const gefiltert = ziel.kost1 !== undefined || ziel.kost2 !== undefined;
   const summe = data.gruppen.reduce((stand, { ertrag, betrag }) => ({ ertrag: stand.ertrag + ertrag, betrag: stand.betrag + betrag }), {
     ertrag: 0,
     betrag: 0,
   });
-  const gefiltert = ziel.kost1 !== undefined || ziel.kost2 !== undefined;
+  const [einnahmen, ausgaben] = euer ? ["Einnahmen", "Ausgaben"] : ["Ertrag", "Aufwand"];
   return (
     <section className="card" aria-labelledby="kostenstellen-summen">
       <h2 id="kostenstellen-summen">{euer ? "Einnahmen und Ausgaben" : "Erträge und Aufwendungen"}</h2>
@@ -184,26 +184,26 @@ function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
           ? "Nach dem in der EÜR wirksamen Datum. Jahreswerte ohne Zahlungsdatum erscheinen nur bei ganzen Jahren."
           : "Nach Buchungsdatum, einschließlich Abschreibungen und Gegenbuchungen."}
       </p>
-      {gefiltert && (
-        <p>
-          <Link to="/auswertungen" search={{ ...ziel, kost1: undefined, kost2: undefined }}>
-            Filter zurücksetzen
-          </Link>
-        </p>
-      )}
       {data.gruppen.length === 0 ? (
-        <p className="muted">Keine Beträge für diese Auswahl.</p>
+        <p className="muted">
+          Keine Beträge für diese Auswahl.{" "}
+          {gefiltert && (
+            <Link to="/auswertungen" search={{ ...ziel, kost1: undefined, kost2: undefined }}>
+              Filter zurücksetzen
+            </Link>
+          )}
+        </p>
       ) : (
-        <ScrollTable className="report-table kostenstellen-summen">
+        <ScrollTable className="report-table stack-table">
           <thead>
             <tr>
               <th scope="col">KOST1</th>
               <th scope="col">KOST2</th>
               <th scope="col" className="amount">
-                {euer ? "Einnahmen" : "Ertrag"}
+                {einnahmen}
               </th>
               <th scope="col" className="amount">
-                {euer ? "Ausgaben" : "Aufwand"}
+                {ausgaben}
               </th>
               <th scope="col" className="amount">
                 Ergebnis
@@ -213,15 +213,21 @@ function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
           <tbody>
             {data.gruppen.map((g) => (
               <tr key={JSON.stringify([g.kost1, g.kost2])}>
-                <td>
+                <td data-label="KOST1">
                   <Stelle dimension="kost1" code={g.kost1} liste={data.auswahl.kost1} ziel={ziel} />
                 </td>
-                <td>
+                <td data-label="KOST2">
                   <Stelle dimension="kost2" code={g.kost2} liste={data.auswahl.kost2} ziel={ziel} />
                 </td>
-                <td className="amount">{formatEuro(g.ertrag)}</td>
-                <td className="amount">{formatEuro(g.betrag)}</td>
-                <td className="amount">{formatEuro(g.ertrag - g.betrag)}</td>
+                <td className="amount" data-label={einnahmen}>
+                  {formatEuro(g.ertrag)}
+                </td>
+                <td className="amount" data-label={ausgaben}>
+                  {formatEuro(g.betrag)}
+                </td>
+                <td className="amount" data-label="Ergebnis">
+                  {formatEuro(g.ertrag - g.betrag)}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -230,9 +236,15 @@ function KostenstellenSummen({ data, ziel }: { data: Bericht; ziel: Ziel }) {
               <th scope="row" colSpan={2}>
                 Gesamt
               </th>
-              <td className="amount">{formatEuro(summe.ertrag)}</td>
-              <td className="amount">{formatEuro(summe.betrag)}</td>
-              <td className="amount">{formatEuro(summe.ertrag - summe.betrag)}</td>
+              <td className="amount" data-label={einnahmen}>
+                {formatEuro(summe.ertrag)}
+              </td>
+              <td className="amount" data-label={ausgaben}>
+                {formatEuro(summe.betrag)}
+              </td>
+              <td className="amount" data-label="Ergebnis">
+                {formatEuro(summe.ertrag - summe.betrag)}
+              </td>
             </tr>
           </tfoot>
         </ScrollTable>
@@ -248,7 +260,7 @@ function KostenstellenBuchungen({ data, ziel, seite }: { data: Bericht; ziel: Zi
       {data.buchungen.length === 0 ? (
         <p className="muted">Keine Buchungen für diese Auswahl.</p>
       ) : (
-        <ScrollTable className="report-table">
+        <ScrollTable className="report-table stack-table">
           <thead>
             <tr>
               <th scope="col">Datum</th>
@@ -264,8 +276,8 @@ function KostenstellenBuchungen({ data, ziel, seite }: { data: Bericht; ziel: Zi
           <tbody>
             {data.buchungen.map((b) => (
               <tr key={b.id}>
-                <td>{b.datum ? formatDate(b.datum) : "—"}</td>
-                <td>
+                <td data-label="Datum">{b.datum ? formatDate(b.datum) : "—"}</td>
+                <td data-label="Buchung">
                   {b.buchungId && b.buchungsdatum ? (
                     <BuchungLink id={b.buchungId} date={b.buchungsdatum}>
                       {b.text || "Buchung öffnen"}
@@ -278,10 +290,12 @@ function KostenstellenBuchungen({ data, ziel, seite }: { data: Bericht; ziel: Zi
                     b.text
                   )}
                 </td>
-                <td>{b.konto ?? "—"}</td>
-                <td>{kostenstelleText(b.kost1, data.auswahl.kost1)}</td>
-                <td>{kostenstelleText(b.kost2, data.auswahl.kost2)}</td>
-                <td className="amount">{formatEuro(b.betrag - b.ertrag)}</td>
+                <td data-label="Konto">{b.konto ?? "—"}</td>
+                <td data-label="KOST1">{kostenstelleText(b.kost1, data.auswahl.kost1)}</td>
+                <td data-label="KOST2">{kostenstelleText(b.kost2, data.auswahl.kost2)}</td>
+                <td className="amount" data-label="Betrag">
+                  {formatEuro(b.betrag - b.ertrag)}
+                </td>
               </tr>
             ))}
           </tbody>

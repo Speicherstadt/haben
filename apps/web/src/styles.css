@@ -2533,6 +2533,8 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
   .filter-leiste > .field:not(.filter-suche) { flex: 1 1 0; min-width: 0; }
   .filter-leiste > .chip-row { flex-basis: calc(100% + 8px); }
   .filter-leiste > .zeitraum-picker { flex-basis: 100%; width: auto; }
+  /* Kostenstellen (#3669): je eine Zeile, sonst ist der gewählte Name abgeschnitten */
+  .filter-leiste > .field.filter-kost { flex-basis: 100%; }
   .filter-zaehler { flex-basis: 100%; text-align: right; white-space: normal; }
 }
 .search-box { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--control-radius); font-size: 13px; color: var(--muted); min-width: 200px; }

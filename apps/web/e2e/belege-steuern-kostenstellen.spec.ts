@@ -859,7 +859,8 @@ test("Kostenstellen auswerten: KOST1 und KOST2 gemeinsam filtern, alle Zeiträum
   expect(csv).toContain("03.06.2024;Werkstattbedarf 2024");
   expect(csv).not.toContain("Projektmaterial 2024");
 
-  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await pickOption(page.getByLabel("KOST1", { exact: true }), "Alle KOST1");
+  await pickOption(page.getByLabel("KOST2", { exact: true }), "Alle KOST2");
   await page.getByLabel("Zeitraum", { exact: true }).selectOption("frei");
   const frei = page.getByRole("form", { name: "Freier Zeitraum" });
   await frei.getByLabel("Von", { exact: true }).fill("01.05.2024");

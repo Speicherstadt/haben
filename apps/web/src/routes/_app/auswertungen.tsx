@@ -16,7 +16,7 @@ import styles from "../../styles/auswertungen.css?url";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { Gesamtumsatz } from "../../components/Gesamtumsatz.tsx";
 import { ERSTES_JAHR, jahrText, KALENDERJAHR, laufendesJahr, LETZTES_JAHR, stichtagText } from "../../lib/jahre.ts";
-import { kostenstellenSucheFelder } from "../../lib/kostenstellen-auswahl.ts";
+import { kennung, kostenstellenSucheFelder } from "../../lib/kostenstellen-auswahl.ts";
 import { textInAdresse } from "../../components/ListenFilter.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { StandHinweis, StandSchalter } from "../../components/StandSchalter.tsx";
@@ -42,8 +42,8 @@ export const Route = createFileRoute("/_app/auswertungen")({
     zeitraum: kostenstellenSucheFelder.zeitraum,
     von: kostenstellenSucheFelder.von,
     bis: kostenstellenSucheFelder.bis,
-    kost1: z.optional(textInAdresse(z.string().check(z.maxLength(36)))),
-    kost2: z.optional(textInAdresse(z.string().check(z.maxLength(36)))),
+    kost1: z.optional(textInAdresse(kennung)),
+    kost2: z.optional(textInAdresse(kennung)),
     modus: kostenstellenSucheFelder.modus,
     // Sphärenbericht einer steuerbegünstigten GmbH oder UG (#497)
     sphaeren: z.optional(z.literal("ja")),

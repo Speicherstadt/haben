@@ -9,7 +9,7 @@ import { ERSTES_JAHR, LETZTES_JAHR } from "./jahre.ts";
  */
 
 const datum = z.iso.date().check(z.refine((d) => kalenderjahr(d) >= ERSTES_JAHR && kalenderjahr(d) <= LETZTES_JAHR));
-const kennung = z.string().check(z.maxLength(36));
+export const kennung = z.string().check(z.maxLength(36));
 
 export const kostenstellenSucheFelder = {
   jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
