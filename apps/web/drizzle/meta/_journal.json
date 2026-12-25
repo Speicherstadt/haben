@@ -4250,6 +4250,13 @@
       "when": 1798187459748,
       "tag": "0606_kasse_belege_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 607,
+      "version": "7",
+      "when": 1798190447428,
+      "tag": "0607_monatliche_nummernkreise",
+      "breakpoints": true
     }
   ]
 }

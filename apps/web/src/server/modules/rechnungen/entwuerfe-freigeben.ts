@@ -62,7 +62,8 @@ export async function freigabeLaeufe(): Promise<(Lauf & { entwuerfe: number; feh
 async function spaeterFestgeschrieben(datum: string, kunden: readonly (string | null)[]) {
   const [company, letzte] = await Promise.all([loadCompany(db), lastFinalizedByCircle()]);
   const kreise = company.invoiceCounterPerCustomer ? kunden : [null];
-  return kreise.map((kunde) => issueDateBeforeLastFinalized(letzte, company.invoiceCounterRunning, datum, kunde)).find((r) => r !== null) ?? null;
+  const { invoiceCounterRunning: laufend, invoiceCounterMonthly: monatlich } = company;
+  return kreise.map((kunde) => issueDateBeforeLastFinalized(letzte, laufend, datum, kunde, monatlich)).find((r) => r !== null) ?? null;
 }
 
 /** Die Entwürfe eines Laufs und die festgeschriebenen Rechnungen, die noch nicht per E-Mail gegangen sind */

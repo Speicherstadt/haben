@@ -155,6 +155,15 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       expect((await freigabe.freigabeLauf(LAUF)).spaeter).toBeNull();
     }, 30_000);
 
+    it("beim Monatszähler zählt nur eine spätere Rechnung aus demselben Monat", async () => {
+      await sql`update company set invoice_counter_monthly = true, invoice_number_format = 'RE-{JJJJ}{MM}-{NNNN}' where id = 1`;
+      await entwurf("1");
+      await rechnungen.finalizeInvoice(actor, await entwurf("2", { issueDate: "2026-10-01" }), kleinunternehmerStand);
+      expect((await freigabe.freigabeLauf(LAUF)).spaeter).toBeNull();
+      const { number } = await rechnungen.finalizeInvoice(actor, await entwurf("3", { issueDate: "2026-09-20" }), kleinunternehmerStand);
+      expect((await freigabe.freigabeLauf(LAUF)).spaeter).toEqual({ number, issueDate: "2026-09-20" });
+    }, 30_000);
+
     it("ein fertiger Lauf bleibt in der Auswahl, solange eine Mail gescheitert ist", async () => {
       await mailSettings();
       const id = await entwurf("1");
