@@ -22,8 +22,8 @@ export interface ZahllastStand {
 /**
  * Umsatzsteuer, die dem Finanzamt noch zusteht (`offen`): was von abgegebenen Voranmeldungen offen ist, dazu der zuletzt
  * abgelaufene Zeitraum nach den Buchungen, solange er nicht abgegeben ist und nicht vor der ersten Voranmeldung aus Haben
- * endete (`vorStart`); bei einer Berichtigung im Entwurf nur, was dazukommt. Eine Erstattung mindert sie nicht, denn das Geld ist noch nicht da. Dieselbe Rechnung für die
- * Übersicht und die Steuer-Rücklage (#1629).
+ * endete (`vorStart`); bei einer Berichtigung im Entwurf nur, was dazukommt. Eine Erstattung mindert sie nicht, denn das
+ * Geld ist noch nicht da. Dieselbe Rechnung für die Übersicht und die Steuer-Rücklage (#1629).
  */
 export function offeneZahllast({ posten, zeitraum, status, voranmeldungenAb, berechnet, angemeldet = 0, gezahlt }: ZahllastStand) {
   const abgegeben = status === "sent";

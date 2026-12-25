@@ -137,11 +137,15 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
 
     it("Berichtigung im Entwurf: Die schon abgegebene Voranmeldung zählt nicht noch einmal", async () => {
       await betrieb("monatlich", false);
-      await sql`insert into vat_returns (year, month, kz83, status, source, sent_at, locked_at)
-        values (2026, 10, ${oktober - 7_600}, 'sent', 'manuell', now(), now())`;
+      const [abgabe] = await sql<{ id: string }[]>`insert into vat_returns (year, month, kz83, status, source, sent_at, locked_at)
+        values (2026, 10, ${oktober - 7_600}, 'sent', 'manuell', now(), now()) returning id`;
       expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(oktober - 7_600);
       await umsatzsteuer.createCorrection(ACTOR, { year: 2026, month: 10 });
       expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(oktober);
+      // Die abgegebene bezahlt: Offen bleibt nur, was die Berichtigung dazubringt
+      const transactionId = await umsatz("2026-11-10", "Finanzamt Regensburg", 7_600 - oktober);
+      await bank.allocate(ACTOR, { kind: "ustva", transactionId, amount: 7_600 - oktober, vatReturnId: abgabe!.id });
+      expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(7_600);
     }, 30_000);
 
     it("zieht nur zugeordnete Einkommensteuer, Soli und Kirchensteuer des laufenden Jahres ab", async () => {
@@ -276,6 +280,51 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
       expect((await einzelBilanzgewinn(2026)).gewinn).toBe(100_000);
       expect(await bericht(HEUTE)).toMatchObject({ gewinn: 100_000, ergebnis: { anteil: 30_000 } });
     }, 30_000);
+
+    it("nach einem befreiten Jahr wieder monatlich: Es läuft der Januar 2027, nicht der des befreiten Jahres", async () => {
+      await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'keine'), (2027, 1, 'monatlich')`;
+      expect((await bericht("2027-01-20"))!.umsatzsteuer).toMatchObject({ befreit: false, laufendAb: { year: 2027, month: 1 } });
+    });
+
+    it("ab Juli wieder vierteljährlich: Im August läuft das 3. Quartal", async () => {
+      await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'keine'), (2026, 7, 'vierteljaehrlich')`;
+      expect((await bericht("2026-08-15"))!.umsatzsteuer).toMatchObject({ befreit: false, laufendAb: { year: 2026, month: 7 } });
+    });
+
+    it("Zeitraum vor der ersten Voranmeldung aus Haben steckt nicht im Betrag", async () => {
+      await sql`update company set versteuerung = 'soll', erste_voranmeldung = '2026-11'`;
+      await rechnung(await kunde(stammdaten), 200_000, "2026-10-05", null);
+      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: 0, bis: null });
+    });
+
+    it("Zahlung ohne Bezug mindert den Oktober ab dem 1. November, nicht am letzten Tag des Zeitraums", async () => {
+      await sql`update company set versteuerung = 'soll'`;
+      await rechnung(await kunde(stammdaten), 200_000, "2026-10-05", null);
+      const zahlen = async (datum: string, cent: number) =>
+        bank.allocate(ACTOR, { kind: "ustVorauszahlung", transactionId: await umsatz(datum, "Finanzamt Regensburg", -cent), amount: -cent });
+      await zahlen("2026-10-31", 7_000);
+      expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(38_000);
+      await zahlen("2026-11-01", 5_000);
+      expect((await bericht(HEUTE))!.umsatzsteuer.betrag).toBe(33_000);
+    });
+
+    it("ein Konto ohne bekannten Stand: Die übrigen zählen weiter", async () => {
+      await konto("Steuern", "steuer", null);
+      await konto("Tagesgeld", "ruecklage", 100_000);
+      expect(await bericht(HEUTE)).toMatchObject({
+        konten: [
+          { name: "Steuern", stand: null },
+          { name: "Tagesgeld", stand: 100_000 },
+        ],
+        vorhanden: 100_000,
+      });
+    });
+
+    it("freiberuflich: kein Hinweis auf Gewerbesteuer", async () => {
+      expect((await bericht(HEUTE))!.gewerbe).toBe(true);
+      await sql`update company set einkunftsart = 'selbstaendig'`;
+      expect((await bericht(HEUTE))!.gewerbe).toBe(false);
+    });
 
     it.each(["gbr", "gmbh"] as const)("%s: keine Rücklage", async (rechtsform) => {
       await firma(sql, { rechtsform, kontenrahmen: "SKR04", versteuerung: "soll" });
