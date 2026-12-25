@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({}),
   Link: ({ children, to, params }: { children: ReactNode; to: string; params?: { id: string } }) =>
     createElement("a", { href: params ? to.replace("$id", params.id) : to }, children),
 }));
+vi.mock("@tanstack/react-start", async (original) => ({ ...(await original<object>()), useServerFn: (fn: unknown) => fn }));
 import { BelegGirocode } from "./-beleg-girocode.tsx";
 
 type Code = Parameters<typeof BelegGirocode>[0]["code"];
@@ -25,9 +27,11 @@ const code = (varianten: Code["varianten"], extra: Partial<Code> = {}): Code => 
   problem: null,
   problemImKontakt: false,
   varianten,
+  bankverbindungen: [],
   ...extra,
 });
-const render = (c: Code, contactId: string | null = null) => renderToStaticMarkup(createElement(BelegGirocode, { code: c, contactId }));
+const render = (c: Code, contactId: string | null = null) =>
+  renderToStaticMarkup(createElement(BelegGirocode, { code: c, documentId: "beleg", contactId, rechnungsIban: null }));
 
 describe("Zum Überweisen am Beleg (#1967)", () => {
   it("zeigt den Code über den offenen Betrag mit den Angaben zum Gegenlesen", () => {
@@ -62,5 +66,17 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     const entscheiden = code([], { iban: null, problem: "Die E-Rechnung nennt eine andere IBAN als der Kontakt: am Beleg entscheiden, welche gilt" });
     expect(render(entscheiden, "c-1")).not.toContain("Zum Kontakt");
     expect(render(code([], { iban: null, problem: "Rechnung in USD: SEPA überweist nur Euro" }), "c-1")).not.toContain("Zum Kontakt");
+  });
+
+  it("mit mehreren Bankverbindungen am Kontakt nennt er die Bezeichnung und bietet eine andere an (#915)", () => {
+    const bankverbindung = { iban: "DE02120300000000202051", bic: "", kontoinhaber: "", bezeichnung: "Hausbank", bevorzugt: true, aktiv: true };
+    const einzeln = render(code([ohne], { bankverbindungen: [bankverbindung] }));
+    expect(einzeln).not.toContain("Hausbank");
+    expect(einzeln).not.toContain("Bankverbindung für diesen Beleg ändern");
+    const mehrere = render(
+      code([ohne], { bankverbindungen: [bankverbindung, { ...bankverbindung, iban: "DE75512108001245126199", bezeichnung: "Zweitkonto", bevorzugt: false }] }),
+    );
+    expect(mehrere).toContain("Hausbank");
+    expect(mehrere).toContain('aria-label="Bankverbindung für diesen Beleg ändern"');
   });
 });

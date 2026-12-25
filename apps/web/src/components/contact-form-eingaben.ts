@@ -53,6 +53,8 @@ export function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: 
     ...(debitor ? { debitorNr: debitor.value } : {}),
     ...(kreditor ? { kreditorNr: kreditor.value } : {}),
     hourlyRateCents: rate,
+    // Auf der Kontaktseite stehen die IBANs in ihrer eigenen Karte (#915); dann lässt das Formular sie unberührt
+    ...(form.has("iban") ? { iban: text("iban").replace(/\s/g, "").toUpperCase() } : {}),
     // Ohne weitere Zahlungskonten steht das Feld nicht da; dann bleibt die Vorgabe, wie sie ist
     ...(form.has("bankverbindungId") ? { bankverbindungId: text("bankverbindungId") || null } : {}),
     // Ebenso das Markenprofil (#245), erst ab dem zweiten Profil
@@ -79,7 +81,7 @@ function steuerVorgabe(treatment: string, exemption: string): Pick<ContactInput,
   };
 }
 
-/** Die Textfelder des Formulars, wie sie gespeichert werden: USt-IdNr. und IBAN ohne Leerzeichen, Land als Code aus der Auswahl */
+/** Die Textfelder des Formulars, wie sie gespeichert werden: USt-IdNr. ohne Leerzeichen, Land als Code aus der Auswahl */
 function textFields(text: (name: keyof ContactInput) => string) {
   return {
     kundennummer: text("kundennummer"),
@@ -90,7 +92,6 @@ function textFields(text: (name: keyof ContactInput) => string) {
     ort: text("ort"),
     land: text("land").toUpperCase() || installationsland.inland,
     ustId: formatiereUstId(text("ustId")),
-    iban: text("iban").replace(/\s/g, "").toUpperCase(),
     leitwegId: text("leitwegId"),
     unsereLieferantennummer: text("unsereLieferantennummer"),
     lieferantennummer: text("lieferantennummer"),

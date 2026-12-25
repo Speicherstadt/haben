@@ -6,21 +6,27 @@ import { compactIban } from "./sepa-text.ts";
  * Rechnung, ausgetauschte IBAN); deshalb gilt eine abweichende IBAN erst nach ausdrücklicher Entscheidung je Beleg, und
  * nur für genau dieses Paar aus Kontakt- und Rechnungs-IBAN. Hat der Kontakt keine IBAN, gilt die der E-Rechnung erst,
  * wenn sie für diesen Beleg ausdrücklich bestätigt ist (Entscheidung ohne Kontakt-IBAN).
+ *
+ * Führt der Kontakt mehrere Bankverbindungen (#915), sind alle aktiven bekannt; am Beleg lässt sich eine davon wählen.
  */
 
-export type IbanWahl = "kontakt" | "e-rechnung";
+/** „bankverbindung“: ausdrücklich gewählte Bankverbindung des Kontakts, auch ohne Abweichung (#915) */
+export type IbanWahl = "kontakt" | "e-rechnung" | "bankverbindung";
 
 export interface IbanQuellen {
-  /** IBAN im Kontakt des Lieferanten, leer = keine */
+  /** Bevorzugte IBAN im Kontakt des Lieferanten, leer = keine */
   kontaktIban: string | null;
+  /** Weitere aktive IBANs des Kontakts (#915) */
+  weitereIbans?: readonly string[];
   /** IBAN aus der E-Rechnung (BT-84), leer = keine */
   rechnungsIban: string | null;
 }
 
 export interface IbanEntscheidung {
-  /** IBAN im Kontakt beim Entscheiden; null = Kontakt ohne IBAN, die der E-Rechnung bestätigt */
+  /** Bevorzugte IBAN im Kontakt beim Entscheiden, bei „bankverbindung“ die gewählte; null = Kontakt ohne IBAN, die der E-Rechnung bestätigt */
   kontaktIban: string | null;
-  rechnungsIban: string;
+  /** null nur bei „bankverbindung“ an einem Beleg ohne IBAN aus einer E-Rechnung */
+  rechnungsIban: string | null;
   wahl: IbanWahl;
   am: Date;
   /** Wer entschieden hat (Name oder Kennung) */
@@ -30,32 +36,50 @@ export interface IbanEntscheidung {
 export type IbanAbgleich =
   | { art: "keine" }
   | { art: "ungeprueft"; rechnungsIban: string; entscheidung: IbanEntscheidung | null }
-  | { art: "gleich" }
+  /** Der Kontakt kennt die IBAN der E-Rechnung, als bevorzugte oder als weitere */
+  | { art: "gleich"; rechnungsIban: string }
   | { art: "abweichend"; kontaktIban: string; rechnungsIban: string; entscheidung: IbanEntscheidung | null };
 
 const kompakt = (iban: string | null) => (iban && iban.trim() !== "" ? compactIban(iban) : null);
+
+/** Bekannte IBANs des Kontakts, die bevorzugte zuerst */
+const bekannte = ({ kontaktIban, weitereIbans = [] }: IbanQuellen) => [kontaktIban, ...weitereIbans].map(kompakt).filter((iban) => iban !== null);
+
+/**
+ * Die jüngste Entscheidung, die noch gilt: eine zur Abweichung nur für genau dieses Paar aus bevorzugter und
+ * Rechnungs-IBAN, eine gewählte Bankverbindung, solange der Kontakt sie führt und die E-Rechnung dieselbe IBAN nennt.
+ */
+function geltendeEntscheidung(quellen: IbanQuellen, entscheidungen: IbanEntscheidung[]): IbanEntscheidung | null {
+  const kontaktIban = kompakt(quellen.kontaktIban);
+  const bekannt = bekannte(quellen);
+  const passt = (e: IbanEntscheidung) => {
+    const gewaehlt = kompakt(e.kontaktIban);
+    return e.wahl === "bankverbindung" ? gewaehlt !== null && bekannt.includes(gewaehlt) : gewaehlt === kontaktIban;
+  };
+  const passend = entscheidungen.filter((e) => kompakt(e.rechnungsIban) === kompakt(quellen.rechnungsIban) && passt(e));
+  return passend.sort((a, b) => b.am.getTime() - a.am.getTime())[0] ?? null;
+}
 
 /** Was der Beleg über die IBAN sagt; Entscheidungen in beliebiger Reihenfolge, die jüngste passende gilt */
 export function ibanAbgleich(quellen: IbanQuellen, entscheidungen: IbanEntscheidung[]): IbanAbgleich {
   const kontaktIban = kompakt(quellen.kontaktIban);
   const rechnungsIban = kompakt(quellen.rechnungsIban);
   if (!rechnungsIban) return { art: "keine" };
-  if (kontaktIban === rechnungsIban) return { art: "gleich" };
-  const passend = entscheidungen
-    .filter((e) => kompakt(e.kontaktIban) === kontaktIban && compactIban(e.rechnungsIban) === rechnungsIban)
-    .sort((a, b) => b.am.getTime() - a.am.getTime());
-  const entscheidung = passend[0] ?? null;
+  if (bekannte(quellen).includes(rechnungsIban)) return { art: "gleich", rechnungsIban };
+  const entscheidung = geltendeEntscheidung(quellen, entscheidungen);
   if (!kontaktIban) return { art: "ungeprueft", rechnungsIban, entscheidung };
   return { art: "abweichend", kontaktIban, rechnungsIban, entscheidung };
 }
 
 export type GeltendeIban =
-  | { iban: string; herkunft: IbanWahl; entschieden?: true }
+  | { iban: string; herkunft: "kontakt" | "e-rechnung"; entschieden?: true }
   /** Ohne IBAN, oder abweichend und noch nicht entschieden (offen) */
   | { iban: null; herkunft: null; offen?: true };
 
 /** Welche IBAN für eine Überweisung gilt; abweichend ohne Entscheidung keine */
 export function geltendeIban(quellen: IbanQuellen, entscheidungen: IbanEntscheidung[]): GeltendeIban {
+  const gewaehlt = geltendeEntscheidung(quellen, entscheidungen);
+  if (gewaehlt?.wahl === "bankverbindung") return { iban: kompakt(gewaehlt.kontaktIban)!, herkunft: "kontakt", entschieden: true };
   const abgleich = ibanAbgleich(quellen, entscheidungen);
   switch (abgleich.art) {
     case "keine": {
@@ -66,11 +90,13 @@ export function geltendeIban(quellen: IbanQuellen, entscheidungen: IbanEntscheid
       // Ohne IBAN am Kontakt nur nach ausdrücklicher Bestätigung (#410)
       return abgleich.entscheidung ? { iban: abgleich.rechnungsIban, herkunft: "e-rechnung", entschieden: true } : { iban: null, herkunft: null, offen: true };
     case "gleich":
-      return { iban: kompakt(quellen.kontaktIban)!, herkunft: "kontakt" };
+      return { iban: abgleich.rechnungsIban, herkunft: "kontakt" };
     case "abweichend": {
       const e = abgleich.entscheidung;
       if (!e) return { iban: null, herkunft: null, offen: true };
-      return { iban: e.wahl === "kontakt" ? abgleich.kontaktIban : abgleich.rechnungsIban, herkunft: e.wahl, entschieden: true };
+      return e.wahl === "e-rechnung"
+        ? { iban: abgleich.rechnungsIban, herkunft: "e-rechnung", entschieden: true }
+        : { iban: abgleich.kontaktIban, herkunft: "kontakt", entschieden: true };
     }
   }
 }

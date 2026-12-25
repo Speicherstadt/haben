@@ -1,4 +1,14 @@
-import { compactIban, documentOpen, invoiceOpen, mehrfacheNummern, paidTaxShares, skontoZahlfristen, type InvoiceTotals, type OpenItem } from "@haben/core";
+import {
+  bekannteIbans,
+  compactIban,
+  documentOpen,
+  invoiceOpen,
+  mehrfacheNummern,
+  paidTaxShares,
+  skontoZahlfristen,
+  type InvoiceTotals,
+  type OpenItem,
+} from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
@@ -58,6 +68,7 @@ async function finalInvoiceRows() {
       skonto: schema.invoices.skonto,
       buyer: schema.invoices.buyer,
       contactIban: schema.contacts.iban,
+      contactBank: schema.contacts.bankverbindungen,
       externalId: schema.invoices.externalId,
       buyerOrderReference: schema.invoices.buyerOrderReference,
       sellerOrderReference: schema.invoices.sellerOrderReference,
@@ -77,6 +88,7 @@ async function finalInvoiceRows() {
       issueDate: schema.invoices.issueDate,
       buyer: schema.invoices.buyer,
       contactIban: schema.contacts.iban,
+      contactBank: schema.contacts.bankverbindungen,
       externalId: schema.invoices.externalId,
       buyerOrderReference: schema.invoices.buyerOrderReference,
       sellerOrderReference: schema.invoices.sellerOrderReference,
@@ -257,7 +269,7 @@ export async function openItems(): Promise<OpenItem[]> {
       dueDate: inv.dueDate,
       open,
       partyName: inv.buyer?.name ?? "",
-      partyIbans: inv.contactIban ? [inv.contactIban] : [],
+      partyIbans: bekannteIbans({ iban: inv.contactIban, bankverbindungen: inv.contactBank }),
       ...(directDebitRefs.has(inv.id) ? { references: directDebitRefs.get(inv.id) } : {}),
       ...orderReferencesOf(inv, externalIds.get(inv.id)),
       // Verwendungszweck einer Rechnung aus dem Fremdsystem (#2554); ob er eindeutig ist, prüft der Abgleich über alle Posten
@@ -290,7 +302,7 @@ export async function openItems(): Promise<OpenItem[]> {
       dueDate: storno.issueDate,
       open,
       partyName: storno.buyer?.name ?? "",
-      partyIbans: storno.contactIban ? [storno.contactIban] : [],
+      partyIbans: bekannteIbans({ iban: storno.contactIban, bankverbindungen: storno.contactBank }),
       // Storno erbt die Bestellnummer der Rechnung (#389): die Erstattung beim Dienstleister findet es darüber
       ...orderReferencesOf(storno, externalIds.get(storno.correctsId!)),
     });

@@ -190,7 +190,7 @@ describe.skipIf(!testDatabaseUrl)("Abweichende IBAN der E-Rechnung am Beleg (Pos
   it("gleiche IBAN, anders geschrieben: kein Hinweis, keine Sperre", async () => {
     const contact = await contacts.createContact(actor, contactInput("de02 1203 0000 0000 2020 51"));
     const id = await bookedEInvoice(contact.id);
-    expect(await bank.documentIbanCheck(id)).toEqual({ art: "gleich" });
+    expect(await bank.documentIbanCheck(id)).toEqual({ art: "gleich", rechnungsIban: RECHNUNG_IBAN });
     expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, ibanSource: "kontakt", problem: null, warning: null });
   });
 
@@ -219,38 +219,168 @@ describe.skipIf(!testDatabaseUrl)("Abweichende IBAN der E-Rechnung am Beleg (Pos
     expect((await bank.sepaTransferFile(transferId))?.xml).toContain(`<IBAN>${RECHNUNG_IBAN}</IBAN>`);
   });
 
-  it("auf Wunsch zusätzlich in den Kontakt, nur wenn er keine IBAN hat; danach gilt die des Kontakts", async () => {
-    const contact = await contacts.createContact(actor, contactInput(""));
-    const id = await bookedEInvoice(contact.id);
-    await bank.decideDocumentIban(actor, id, { wahl: "e-rechnung", kontaktIban: null, rechnungsIban: RECHNUNG_IBAN, auchInKontakt: true });
-    const [kontakt] = await sql`select iban from contacts where id = ${contact.id}`;
-    expect(kontakt!.iban).toBe(RECHNUNG_IBAN);
-    // Der Kontakt hat eine neue Version; der Beleg vergleicht jetzt gleiche IBANs
-    expect((await sql`select 1 from contact_versions where contact_id = ${contact.id}`).length).toBeGreaterThan(1);
-    expect(await bank.documentIbanCheck(id)).toEqual({ art: "gleich" });
-    expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, ibanSource: "kontakt", problem: null });
+  describe("Im Kontakt speichern (#915)", () => {
+    const alsWeitere = { iban: RECHNUNG_IBAN, bezeichnung: "Neue Bank" };
+    const kontaktBank = async (id: string) => (await sql`select iban, bankverbindungen from contacts where id = ${id}`)[0];
+
+    it("neu: Die IBAN wird die bevorzugte des Kontakts, der Beleg ist ohne Entscheidung nicht mehr gesperrt", async () => {
+      const contact = await contacts.createContact(actor, contactInput(""));
+      const id = await bookedEInvoice(contact.id);
+      await bank.saveDocumentIban(actor, id, alsWeitere);
+      expect(await kontaktBank(contact.id)).toMatchObject({ iban: RECHNUNG_IBAN, bankverbindungen: [{ iban: RECHNUNG_IBAN, bevorzugt: true, aktiv: true }] });
+      // Der Kontakt hat eine neue Version; der Beleg vergleicht jetzt gleiche IBANs
+      expect((await sql`select 1 from contact_versions where contact_id = ${contact.id}`).length).toBeGreaterThan(1);
+      expect(await bank.documentIbanCheck(id)).toEqual({ art: "gleich", rechnungsIban: RECHNUNG_IBAN });
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, ibanSource: "kontakt", problem: null, warning: null });
+      expect(await sql`select 1 from document_iban_decisions`).toHaveLength(0);
+    });
+
+    it("abweichend, als weitere: Der Beleg geht an die IBAN der E-Rechnung, die bevorzugte bleibt", async () => {
+      const contact = await contacts.createContact(actor, contactInput(KONTAKT_IBAN));
+      const id = await bookedEInvoice(contact.id);
+      await bank.saveDocumentIban(actor, id, alsWeitere);
+      expect(await kontaktBank(contact.id)).toMatchObject({
+        iban: KONTAKT_IBAN,
+        bankverbindungen: [
+          { iban: KONTAKT_IBAN, bevorzugt: true },
+          { iban: RECHNUNG_IBAN, bezeichnung: "Neue Bank", bevorzugt: false },
+        ],
+      });
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, problem: null, ibanDecisionNeeded: false });
+      const { id: transferId } = await transfer(id);
+      expect((await bank.sepaTransferFile(transferId))?.xml).toContain(`<IBAN>${RECHNUNG_IBAN}</IBAN>`);
+    });
+
+    it("abweichend, als bevorzugte: Sie steht danach in iban, die bisherige bleibt als weitere bekannt", async () => {
+      const contact = await contacts.createContact(actor, contactInput(KONTAKT_IBAN));
+      const id = await bookedEInvoice(contact.id);
+      await bank.saveDocumentIban(actor, id, { ...alsWeitere, bevorzugt: true });
+      expect(await kontaktBank(contact.id)).toMatchObject({
+        iban: RECHNUNG_IBAN,
+        bankverbindungen: [
+          { iban: KONTAKT_IBAN, bevorzugt: false, aktiv: true },
+          { iban: RECHNUNG_IBAN, bevorzugt: true },
+        ],
+      });
+    });
+
+    it("nur die IBAN, die auf der E-Rechnung steht, und nur solange der Kontakt sie nicht kennt", async () => {
+      const contact = await contacts.createContact(actor, contactInput(KONTAKT_IBAN));
+      const id = await bookedEInvoice(contact.id);
+      await expect(bank.saveDocumentIban(actor, id, { iban: "DE44500105175407324931" })).rejects.toThrow("Die IBANs haben sich geändert");
+      await contacts.updateContact(actor, contact.id, contactInput(RECHNUNG_IBAN));
+      await expect(bank.saveDocumentIban(actor, id, alsWeitere)).rejects.toThrow("Die IBANs haben sich geändert");
+      expect(await kontaktBank(contact.id)).toMatchObject({ iban: RECHNUNG_IBAN, bankverbindungen: [{ iban: RECHNUNG_IBAN }] });
+    });
+
+    it("ohne Kontakt am Beleg geht es nicht", async () => {
+      const id = await bookedEInvoice(null);
+      await expect(bank.saveDocumentIban(actor, id, alsWeitere)).rejects.toThrow("Am Beleg hängt kein Kontakt");
+    });
+
+    it("schon vor dem Buchen, weil es nur den Kontakt ändert", async () => {
+      const contact = await contacts.createContact(actor, contactInput(KONTAKT_IBAN));
+      const { id } = await documents.uploadDocument(actor, { bytes: einvoice(), filename: "RE-2026-0815.xml" });
+      await sql`update documents set supplier_contact_id = ${contact.id} where id = ${id}`;
+      await bank.saveDocumentIban(actor, id, alsWeitere);
+      expect(await bank.documentIbanCheck(id)).toEqual({ art: "gleich", rechnungsIban: RECHNUNG_IBAN });
+      await documents.deleteDocument(actor, id);
+    });
+
+    it("eine deaktivierte Bankverbindung ist nicht bekannt und gilt erst nach „Im Kontakt speichern“ wieder", async () => {
+      const contact = await contacts.createContact(actor, {
+        ...contactInput(""),
+        bankverbindungen: [
+          { iban: KONTAKT_IBAN, bevorzugt: true },
+          { iban: RECHNUNG_IBAN, bezeichnung: "Altes Konto", aktiv: false },
+        ],
+      });
+      const id = await bookedEInvoice(contact.id);
+      expect(await candidate(id)).toMatchObject({ iban: null, ibanDecisionNeeded: true });
+      expect((await bank.lieferantBank(id))?.bankverbindungen).toHaveLength(2);
+      await bank.saveDocumentIban(actor, id, { iban: RECHNUNG_IBAN });
+      expect(await kontaktBank(contact.id)).toMatchObject({ bankverbindungen: [{ iban: KONTAKT_IBAN }, { bezeichnung: "Altes Konto", aktiv: true }] });
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, problem: null });
+    });
   });
 
-  it("in den Kontakt nie still überschrieben: hat er inzwischen eine IBAN, lehnt Haben ab", async () => {
-    const contact = await contacts.createContact(actor, contactInput(""));
-    const id = await bookedEInvoice(contact.id);
-    await contacts.updateContact(actor, contact.id, contactInput(KONTAKT_IBAN));
-    await expect(
-      bank.decideDocumentIban(actor, id, { wahl: "e-rechnung", kontaktIban: null, rechnungsIban: RECHNUNG_IBAN, auchInKontakt: true }),
-    ).rejects.toThrow("Die IBANs haben sich geändert");
-    const [kontakt] = await sql`select iban from contacts where id = ${contact.id}`;
-    expect(kontakt!.iban).toBe(KONTAKT_IBAN);
+  describe("mehrere Bankverbindungen am Kontakt (#915)", () => {
+    const zweite = { iban: RECHNUNG_IBAN, bic: "BYLADEM1001", kontoinhaber: "Netzwerk Hosting Verwaltungs GmbH", bezeichnung: "Zweitkonto" };
+    const mitZweiKonten = () =>
+      contacts.createContact(actor, { ...contactInput(""), bankverbindungen: [{ iban: KONTAKT_IBAN, bezeichnung: "Hausbank", bevorzugt: true }, zweite] });
+    const empfaenger = async (id: string) => {
+      const { id: transferId } = await transfer(id);
+      return (await bank.sepaTransferFile(transferId))!.xml.match(/<CdtTrfTxInf>[\s\S]*<\/CdtTrfTxInf>/)![0];
+    };
+
+    it("eine E-Rechnung mit der zweiten IBAN sperrt nicht; die Datei geht dorthin, mit BIC und Kontoinhaber von dort", async () => {
+      const id = await bookedEInvoice((await mitZweiKonten()).id);
+      expect(await bank.documentIbanCheck(id)).toEqual({ art: "gleich", rechnungsIban: RECHNUNG_IBAN });
+      const xml = await empfaenger(id);
+      expect(xml).toContain(`<IBAN>${RECHNUNG_IBAN}</IBAN>`);
+      expect(xml).toContain("<BICFI>BYLADEM1001</BICFI>");
+      expect(xml).toContain("<Nm>Netzwerk Hosting Verwaltungs GmbH</Nm>");
+    });
+
+    it("am Beleg lässt sich eine andere Bankverbindung des Kontakts wählen; die Wahl steht in der Tabelle der Entscheidungen", async () => {
+      const id = await bookedEInvoice((await mitZweiKonten()).id);
+      await bank.decideDocumentIban(actor, id, { wahl: "bankverbindung", kontaktIban: KONTAKT_IBAN, rechnungsIban: RECHNUNG_IBAN });
+      expect(await candidate(id)).toMatchObject({ iban: KONTAKT_IBAN, ibanSource: "kontakt", problem: null, warning: "Am Beleg entschieden: Hausbank" });
+      expect(await empfaenger(id)).toContain(`<IBAN>${KONTAKT_IBAN}</IBAN>`);
+      expect(await sql`select wahl, kontakt_iban from document_iban_decisions`).toEqual([{ wahl: "bankverbindung", kontakt_iban: KONTAKT_IBAN }]);
+    });
+
+    it("ohne E-Rechnung geht die Datei an die bevorzugte, am Beleg ist die zweite wählbar", async () => {
+      const id = await bookedEInvoice((await mitZweiKonten()).id);
+      // Beleg ohne IBAN aus einer E-Rechnung, etwa ein PDF
+      await sql`alter table documents disable trigger user`;
+      await sql`update documents set extracted_by = null where id = ${id}`;
+      await sql`alter table documents enable trigger user`;
+      expect(await candidate(id)).toMatchObject({ iban: KONTAKT_IBAN, warning: null });
+      await bank.decideDocumentIban(actor, id, { wahl: "bankverbindung", kontaktIban: RECHNUNG_IBAN, rechnungsIban: null });
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, warning: "Am Beleg entschieden: Zweitkonto" });
+    });
+
+    it("wählbar ist nur eine aktive Bankverbindung dieses Kontakts; wird die gewählte deaktiviert, gilt wieder die Regel", async () => {
+      const contact = await mitZweiKonten();
+      const id = await bookedEInvoice(contact.id);
+      const waehlen = (kontaktIban: string) => bank.decideDocumentIban(actor, id, { wahl: "bankverbindung", kontaktIban, rechnungsIban: RECHNUNG_IBAN });
+      await expect(waehlen("DE44500105175407324931")).rejects.toThrow("Die IBANs haben sich geändert");
+      await waehlen(KONTAKT_IBAN);
+      await contacts.updateContact(actor, contact.id, {
+        ...contactInput(""),
+        bankverbindungen: [
+          { iban: KONTAKT_IBAN, aktiv: false },
+          { ...zweite, bevorzugt: true },
+        ],
+      });
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, warning: null });
+      await expect(waehlen(KONTAKT_IBAN)).rejects.toThrow("Die IBANs haben sich geändert");
+    });
+
+    it("eine fremde IBAN sperrt wie bei einer einzigen Bankverbindung", async () => {
+      const contact = await contacts.createContact(actor, {
+        ...contactInput(""),
+        bankverbindungen: [{ iban: KONTAKT_IBAN, bevorzugt: true }, { iban: "DE44500105175407324931" }],
+      });
+      const id = await bookedEInvoice(contact.id);
+      expect(await bank.documentIbanCheck(id)).toMatchObject({ art: "abweichend", kontaktIban: KONTAKT_IBAN });
+      expect(await candidate(id)).toMatchObject({ iban: null, ibanDecisionNeeded: true });
+    });
+
+    it("im Bankabgleich zählen alle aktiven als IBAN des Lieferanten", async () => {
+      const id = await bookedEInvoice((await mitZweiKonten()).id);
+      const posten = (await bank.openItems()).find((i) => i.type === "document" && i.id === id);
+      expect(posten?.partyIbans).toEqual([KONTAKT_IBAN, RECHNUNG_IBAN]);
+    });
   });
 
-  it("ohne Kontakt am Beleg: bestätigen geht, in den Kontakt nicht; „IBAN des Kontakts“ gibt es hier nicht", async () => {
+  it("ohne Kontakt am Beleg: bestätigen geht; „IBAN des Kontakts“ gibt es hier nicht", async () => {
     const id = await bookedEInvoice(null);
     expect(await candidate(id)).toMatchObject({ iban: null, ibanDecisionNeeded: true });
     await expect(bank.decideDocumentIban(actor, id, { wahl: "kontakt", kontaktIban: null, rechnungsIban: RECHNUNG_IBAN })).rejects.toThrow(
       "Ohne IBAN im Kontakt",
     );
-    await expect(
-      bank.decideDocumentIban(actor, id, { wahl: "e-rechnung", kontaktIban: null, rechnungsIban: RECHNUNG_IBAN, auchInKontakt: true }),
-    ).rejects.toThrow("Am Beleg hängt kein Kontakt");
     await bank.decideDocumentIban(actor, id, { wahl: "e-rechnung", kontaktIban: null, rechnungsIban: RECHNUNG_IBAN });
     expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, problem: null });
   });
@@ -260,9 +390,7 @@ describe.skipIf(!testDatabaseUrl)("Abweichende IBAN der E-Rechnung am Beleg (Pos
     const kaputt = new TextEncoder().encode(new TextDecoder().decode(einvoice()).replace("DE02 1203 0000 0000 2020 51", "0000202051"));
     const contact = await contacts.createContact(actor, contactInput(""));
     const id = await bookedEInvoice(contact.id, kaputt);
-    await expect(
-      bank.decideDocumentIban(actor, id, { wahl: "e-rechnung", kontaktIban: null, rechnungsIban: "0000202051", auchInKontakt: true }),
-    ).rejects.toThrow("keine gültige IBAN");
+    await expect(bank.saveDocumentIban(actor, id, { iban: "0000202051" })).rejects.toThrow("keine gültige IBAN");
     const [kontakt] = await sql`select iban from contacts where id = ${contact.id}`;
     expect(kontakt!.iban).toBe("");
   });

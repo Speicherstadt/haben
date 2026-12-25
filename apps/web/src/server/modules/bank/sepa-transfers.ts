@@ -1,11 +1,13 @@
 import { randomBytes } from "node:crypto";
 import {
+  compactIban,
   documentOpen,
   formatDecimal,
   geltendeIban,
   type IbanEntscheidung,
   isEwrIban,
   isValidIban,
+  type KontaktBankverbindung,
   pain001,
   parseSkontoTerms,
   skontoOffer,
@@ -22,7 +24,7 @@ import { today } from "../../today.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { BankError } from "./bank-error.ts";
 import { documentPayments } from "./settled-amounts.ts";
-import { documentPayees, ibanDecisions, type DocumentPayee } from "./document-payees.ts";
+import { documentPayees, ibanDecisions, ibanQuellen, type DocumentPayee } from "./document-payees.ts";
 import { documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { skontoMoeglich } from "./skonto-moeglich.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
@@ -38,6 +40,10 @@ export interface TransferCandidate {
   open: Cents;
   iban: string | null;
   ibanSource: "kontakt" | "e-rechnung" | null;
+  /** Empfänger der Überweisung: der Kontoinhaber der Bankverbindung (#915), sonst der Lieferant vom Beleg; die Bank vergleicht ihn mit der IBAN */
+  empfaenger: string;
+  /** BIC der Bankverbindung, wenn der Kontakt sie nennt */
+  bic: string | null;
   /** Warum der Beleg nicht in die Datei kann: IBAN fehlt oder ist ungültig, Fremdwährung */
   problem: string | null;
   /** Hinweis, der die Überweisung nicht verhindert */
@@ -46,6 +52,8 @@ export interface TransferCandidate {
   ibanDecisionNeeded: boolean;
   /** Das Problem behebt man im Kontakt des Lieferanten: IBAN fehlt oder ist dort ungültig (Link am Beleg, #1967) */
   problemImKontakt: boolean;
+  /** Aktive Bankverbindungen im Kontakt des Lieferanten, die bevorzugte zuerst (#915) */
+  bankverbindungen: readonly KontaktBankverbindung[];
   /** Skonto aus der E-Rechnung, nur wenn es sich später als erhaltenes Skonto buchen lässt */
   skontoTerms: SkontoTerm[];
   /** Früher erzeugte Überweisungen für diesen Beleg */
@@ -53,18 +61,19 @@ export interface TransferCandidate {
 }
 
 /**
- * Konto des Lieferanten: Kontakt, sonst die E-Rechnung. Nennt die E-Rechnung eine andere IBAN als der Kontakt, ist das
+ * Konto des Lieferanten: Kontakt, sonst die E-Rechnung. Nennt die E-Rechnung eine IBAN, die der Kontakt nicht kennt, ist das
  * ein bekanntes Muster für Betrug (ausgetauschte Bankverbindung); dann gilt erst die am Beleg entschiedene (#410).
  */
 function payeeAccount(
   payee: DocumentPayee | undefined,
   decisions: IbanEntscheidung[],
-): Pick<TransferCandidate, "iban" | "ibanSource" | "problem" | "warning" | "ibanDecisionNeeded" | "problemImKontakt"> {
-  const geltend = geltendeIban({ kontaktIban: payee?.contactIban ?? null, rechnungsIban: payee?.einvoiceIban ?? null }, decisions);
+): Pick<TransferCandidate, "iban" | "ibanSource" | "problem" | "warning" | "ibanDecisionNeeded" | "problemImKontakt"> & { konto?: KontaktBankverbindung } {
+  const quellen = ibanQuellen(payee);
+  const geltend = geltendeIban(quellen, decisions);
   if (geltend.iban === null) {
     const problem = !geltend.offen
       ? "IBAN fehlt: im Kontakt des Lieferanten eintragen"
-      : payee?.contactIban
+      : quellen.kontaktIban
         ? "Die E-Rechnung nennt eine andere IBAN als der Kontakt: am Beleg entscheiden, welche gilt"
         : "Die IBAN aus der E-Rechnung ist noch nicht bestätigt: am Beleg übernehmen";
     return { iban: null, ibanSource: null, problem, warning: null, ibanDecisionNeeded: geltend.offen === true, problemImKontakt: !geltend.offen };
@@ -75,10 +84,19 @@ function payeeAccount(
     : !isEwrIban(iban)
       ? `IBAN ${iban} liegt außerhalb des EWR: bitte direkt im Online-Banking überweisen`
       : null;
+  const konto = ibanSource === "kontakt" ? payee?.bankverbindungen.find((b) => compactIban(b.iban) === iban) : undefined;
   const warning = geltend.entschieden
-    ? `Am Beleg entschieden: ${ibanSource === "kontakt" ? "IBAN des Kontakts" : "IBAN der E-Rechnung nur für diesen Beleg"}`
+    ? `Am Beleg entschieden: ${ibanSource === "e-rechnung" ? "IBAN der E-Rechnung nur für diesen Beleg" : konto?.bezeichnung || "IBAN des Kontakts"}`
     : null;
-  return { iban, ibanSource, problem, warning, ibanDecisionNeeded: false, problemImKontakt: ibanSource === "kontakt" && !isValidIban(iban) };
+  return {
+    iban,
+    ibanSource,
+    problem,
+    warning,
+    ibanDecisionNeeded: false,
+    problemImKontakt: ibanSource === "kontakt" && !isValidIban(iban),
+    ...(konto ? { konto } : {}),
+  };
 }
 
 /** Offene Belege, die per Bank bezahlt werden, mit Konto des Lieferanten; älteste Fälligkeit zuerst. Mit ids nur diese Belege (GiroCode am Beleg, #1967) */
@@ -118,7 +136,7 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       const paidSoFar = paid.get(doc.id) ?? 0;
       const open = -documentOpen(doc.gross, paidSoFar);
       const payee = payees.get(doc.id);
-      const account = payeeAccount(payee, decisions.get(doc.id) ?? []);
+      const { konto, ...account } = payeeAccount(payee, decisions.get(doc.id) ?? []);
       const problem =
         doc.currency !== "EUR"
           ? `Rechnung in ${doc.currency}: SEPA überweist nur Euro`
@@ -143,6 +161,9 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
         dueDate: doc.dueDate,
         open,
         ...account,
+        empfaenger: konto?.kontoinhaber || doc.supplierName,
+        bic: konto?.bic || null,
+        bankverbindungen: payee?.bankverbindungen ?? [],
         problem,
         // Nur wenn genau dieses Problem gemeldet ist; bei Fremdwährung hilft der Kontakt nicht
         problemImKontakt: account.problemImKontakt && problem === account.problem,
@@ -241,7 +262,11 @@ export async function createSepaTransfer(actor: string, input: SepaTransferInput
     const offer = item.skonto && c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, input.executionDate, c.open) : null;
     if (item.skonto && !offer) problems.push(`${c.supplierName || "Beleg"}: Skonto ist zum Ausführungsdatum nicht mehr möglich`);
     const skonto = offer ? { percent: offer.term.percent, amount: offer.amount } : null;
-    const transaction: SepaTransaction = { endToEndId: newId(), creditor: { name: c.supplierName, iban: c.iban }, ...ueberweisung(c, skonto) };
+    const transaction: SepaTransaction = {
+      endToEndId: newId(),
+      creditor: { name: c.empfaenger, iban: c.iban, ...(c.bic ? { bic: c.bic } : {}) },
+      ...ueberweisung(c, skonto),
+    };
     return [{ documentId: c.documentId, skonto: skonto?.amount ?? 0, transaction }];
   });
   if (problems.length > 0) throw new BankError(problems.join(" "));

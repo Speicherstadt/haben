@@ -92,4 +92,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (articleInputSchema in stammdaten/articles.ts).
 // 50: Vermerk zur E-Rechnung am Lieferanten (eInvoiceExemption, #4058). Eine ältere Datei hat keinen; ihre Kontakte kommen ohne
 // an (contactSchema in stammdaten/contact-input.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 50;
+// 51: Bankverbindungen am Kontakt (bankverbindungen, #915). Eine ältere Datei hat nur iban; daraus wird die bevorzugte (bankfelder in
+// stammdaten/kontakt-bankverbindungen.ts).
+export const SETTINGS_EXPORT_VERSION = 51;

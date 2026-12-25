@@ -10,9 +10,11 @@ import {
   ibanDecisionSchema,
   listAccounts,
   listSepaTransfers,
+  saveDocumentIban,
   sepaTransferSchema,
   transferCandidates,
 } from "../modules/bank/index.ts";
+import { neueBankverbindungSchema } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 
@@ -42,6 +44,15 @@ export const decideDocumentIbanFn = createServerFn({ method: "POST" })
   .validator(z.object({ documentId: z.uuid(), decision: ibanDecisionSchema }))
   .handler(async ({ data, context }) => {
     await decideDocumentIban(context.user.id, data.documentId, data.decision);
+    return { ok: true };
+  });
+
+/** „Im Kontakt speichern“ am Beleg: die IBAN der E-Rechnung als Bankverbindung des Lieferanten (#915) */
+export const saveDocumentIbanFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ documentId: z.uuid(), bankverbindung: neueBankverbindungSchema }))
+  .handler(async ({ data, context }) => {
+    await saveDocumentIban(context.user.id, data.documentId, data.bankverbindung);
     return { ok: true };
   });
 

@@ -237,6 +237,7 @@ export const FELDER = {
       "kommunikation",
       "ustId",
       "iban",
+      "bankverbindungen",
       "leitwegId",
       "unsereLieferantennummer",
       "anrede",

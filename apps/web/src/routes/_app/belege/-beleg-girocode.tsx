@@ -1,23 +1,33 @@
-import { formatEuro, formatPercent } from "@haben/core";
+import { formatEuro, formatPercent, gruppierteIban } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { BankverbindungWaehlen } from "../../../components/BankverbindungWaehlen.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 type Girocode = NonNullable<Detail["girocode"]>;
 
-/** IBAN in Vierergruppen, wie unter Überweisungen */
-const groupedIban = (iban: string) => iban.replace(/(.{4})/g, "$1 ").trim();
-
 /**
  * „Zum Überweisen“ an einem offenen Beleg (#1967): GiroCode für die Banking-App mit denselben Angaben wie die SEPA-Datei,
  * läuft ein Skonto, wahlweise abzüglich Skonto. Kann Haben nicht überweisen, steht dort der Grund statt eines Codes.
  */
-export function BelegGirocode({ code, contactId }: { code: Girocode; contactId: string | null }) {
+export function BelegGirocode({
+  code,
+  documentId,
+  contactId,
+  rechnungsIban,
+}: {
+  code: Girocode;
+  documentId: string;
+  contactId: string | null;
+  /** IBAN aus der E-Rechnung, null ohne */
+  rechnungsIban: string | null;
+}) {
   const [offen, setOffen] = useState(false);
   const [mitSkonto, setMitSkonto] = useState(false);
   const variante = (mitSkonto && code.varianten[1]) || code.varianten[0];
+  const bezeichnung = code.bankverbindungen.length > 1 && code.bankverbindungen.find((b) => b.iban === code.iban)?.bezeichnung;
   // Der Betrag in der Überschrift nur mit Code: ohne (etwa bei Fremdwährung) stünde dort ein Betrag, den niemand überweist
   return (
     <EinklappAbschnitt
@@ -43,12 +53,23 @@ export function BelegGirocode({ code, contactId }: { code: Girocode; contactId: 
             <dt>Empfänger</dt>
             <dd>{code.name}</dd>
             <dt>IBAN</dt>
-            <dd className="mono">{groupedIban(code.iban ?? "")}</dd>
+            <dd>
+              {bezeichnung && <span className="small muted">{bezeichnung} </span>}
+              <span className="mono" translate="no">
+                {gruppierteIban(code.iban ?? "")}
+              </span>
+            </dd>
             <dt>Betrag</dt>
             <dd className="amount">{formatEuro(variante.amount)}</dd>
             <dt>Verwendungszweck</dt>
             <dd style={{ overflowWrap: "anywhere" }}>{variante.remittance}</dd>
           </dl>
+          {/* Erst ab zwei Bankverbindungen am Kontakt gibt es etwas zu wählen (#915) */}
+          {code.iban && code.bankverbindungen.length > 1 && (
+            <div className="actions">
+              <BankverbindungWaehlen documentId={documentId} iban={code.iban} rechnungsIban={rechnungsIban} bankverbindungen={code.bankverbindungen} />
+            </div>
+          )}
           <p className="small muted" style={{ margin: 0 }}>
             Mit der Banking-App scannen und dort freigeben. Haben bucht dabei nichts: Bezahlt ist der Beleg, sobald der <Link to="/bank">Bankabgleich</Link> die
             Abbuchung zuordnet.

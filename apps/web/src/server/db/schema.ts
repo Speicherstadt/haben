@@ -1,4 +1,12 @@
-import type { AufnahmeWoche, Uebergangskorrektur, Allocation, Gesellschafterbeschluss, KommunikationEintrag, PlanKostenart } from "@haben/core";
+import type {
+  AufnahmeWoche,
+  Uebergangskorrektur,
+  Allocation,
+  Gesellschafterbeschluss,
+  KommunikationEintrag,
+  KontaktBankverbindung,
+  PlanKostenart,
+} from "@haben/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -1529,7 +1537,13 @@ export const contacts = pgTable(
      */
     kommunikation: jsonb("kommunikation").$type<KommunikationEintrag[]>().notNull().default([]),
     ustId: text("ust_id").notNull().default(""),
+    /** Bevorzugte IBAN; folgt `bankverbindungen` (#915) */
     iban: text("iban").notNull().default(""),
+    /**
+     * Alle Bankverbindungen (#915), unter den aktiven genau eine bevorzugte. Ist die Liste leer, gilt `iban` allein
+     * (kontaktBankverbindungen in @haben/core); sonst hält der Check unten beide gleich.
+     */
+    bankverbindungen: jsonb("bankverbindungen").$type<KontaktBankverbindung[]>().notNull().default([]),
     leitwegId: text("leitweg_id").notNull().default(""),
     /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711); steht auf der Rechnung, im XML als BT-29 */
     unsereLieferantennummer: text("unsere_lieferantennummer").notNull().default(""),
@@ -1610,6 +1624,13 @@ export const contacts = pgTable(
     index("contacts_ust_id_suchform_trgm_idx").using("gin", sql`${suchformSpalte(t.ustId)} gin_trgm_ops`),
     check("contacts_debitor_nr_bereich", sql`${t.debitorNr} between 10000 and 69999`),
     check("contacts_kreditor_nr_bereich", sql`${t.kreditorNr} between 70000 and 99999`),
+    // Die SEPA-Datei nimmt `iban`, die Karte zeigt die Liste: Beide dürfen nicht auseinanderlaufen
+    check(
+      "contacts_bankverbindungen",
+      sql`jsonb_typeof(${t.bankverbindungen}) = 'array' and (${t.bankverbindungen} = '[]' or (
+        jsonb_array_length(jsonb_path_query_array(${t.bankverbindungen}, '$[*] ? (@.bevorzugt == true)')) <= 1
+        and ${t.iban} = coalesce(jsonb_path_query_first(${t.bankverbindungen}, '$[*] ? (@.bevorzugt == true && @.aktiv == true).iban') #>> '{}', '')))`,
+    ),
     check("contacts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     uniqueIndex("contacts_external_ref").on(t.externalSource, t.externalId),
   ],
@@ -4578,7 +4599,8 @@ export const sepaDirectDebitItems = pgTable(
  * Entscheidung je Beleg, welche IBAN gilt, wenn die E-Rechnung (BT-84) eine andere nennt als der Kontakt (#410): die
  * des Kontakts oder die der E-Rechnung nur für diesen Beleg; hat der Kontakt keine IBAN, die Bestätigung der IBAN aus der
  * E-Rechnung (kontakt_iban leer). Gilt nur für genau dieses Paar; ändert sich eine der
- * beiden, ist neu zu entscheiden. Nur anhängbar, auch nach dem Buchen (Trigger in drizzle/); die jüngste gilt.
+ * beiden, ist neu zu entscheiden. „bankverbindung“ hält eine am Beleg gewählte Bankverbindung des Kontakts fest (#915),
+ * auch ohne E-Rechnung. Nur anhängbar, auch nach dem Buchen (Trigger in drizzle/); die jüngste gilt.
  */
 export const documentIbanDecisions = pgTable(
   "document_iban_decisions",
@@ -4587,19 +4609,20 @@ export const documentIbanDecisions = pgTable(
     documentId: uuid("document_id")
       .notNull()
       .references(() => documents.id),
-    /** IBAN im Kontakt beim Entscheiden, ohne Leerzeichen; null = Kontakt ohne IBAN, die der E-Rechnung bestätigt */
+    /** Bevorzugte bzw. gewählte IBAN im Kontakt beim Entscheiden, ohne Leerzeichen; null = Kontakt ohne IBAN, die der E-Rechnung bestätigt */
     kontaktIban: text("kontakt_iban"),
-    /** IBAN aus der E-Rechnung, ohne Leerzeichen */
-    rechnungsIban: text("rechnungs_iban").notNull(),
-    wahl: text("wahl", { enum: ["kontakt", "e-rechnung"] }).notNull(),
+    /** IBAN aus der E-Rechnung, ohne Leerzeichen; null nur bei „bankverbindung“ an einem Beleg ohne IBAN aus einer E-Rechnung */
+    rechnungsIban: text("rechnungs_iban"),
+    wahl: text("wahl", { enum: ["kontakt", "e-rechnung", "bankverbindung"] }).notNull(),
     /** Wer entschieden hat (Benutzer-ID wie im Audit-Log) */
     decidedBy: text("decided_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("document_iban_decisions_document").on(t.documentId),
-    check("document_iban_decisions_wahl", sql`${t.wahl} in ('kontakt', 'e-rechnung')`),
-    check("document_iban_decisions_abweichend", sql`${t.kontaktIban} is null or ${t.kontaktIban} <> ${t.rechnungsIban}`),
+    check("document_iban_decisions_wahl", sql`${t.wahl} in ('kontakt', 'e-rechnung', 'bankverbindung')`),
+    check("document_iban_decisions_abweichend", sql`${t.wahl} = 'bankverbindung' or ${t.kontaktIban} is null or ${t.kontaktIban} <> ${t.rechnungsIban}`),
+    check("document_iban_decisions_rechnung", sql`${t.wahl} = 'bankverbindung' or ${t.rechnungsIban} is not null`),
     // Ohne IBAN im Kontakt gibt es nur die Bestätigung der IBAN aus der E-Rechnung
     check("document_iban_decisions_bestaetigt", sql`${t.kontaktIban} is not null or ${t.wahl} = 'e-rechnung'`),
   ],

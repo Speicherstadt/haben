@@ -123,7 +123,14 @@ function DocumentPage() {
         >
           <FundFormular className="stack">
             {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}
-            {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}
+            {data.girocode && (
+              <BelegGirocode
+                code={data.girocode}
+                documentId={doc.id}
+                contactId={doc.supplierContactId}
+                rechnungsIban={data.ibanCheck.art === "keine" ? null : data.ibanCheck.rechnungsIban}
+              />
+            )}
             {/* key: nach dem Auslesen oder Speichern mit den neuen Werten aufsetzen, mit Millisekunden auch in derselben Sekunde (#1824).
               Kopf und Beleg bleiben stehen, sonst lüde das PDF bei jedem Speichern neu */}
             <DocumentForm
@@ -167,12 +174,14 @@ function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: bo
           </span>
         </div>
       ))}
+      {/* key: Die Meldung nach „Im Kontakt speichern“ gehört nur zu diesem Beleg */}
       <IbanCheck
+        key={`iban-${doc.id}`}
         documentId={doc.id}
         check={data.ibanCheck}
-        canDecide={inhaber && doc.lockedAt !== null}
+        lieferant={data.lieferantBank}
+        inhaber={inhaber}
         booked={doc.lockedAt !== null}
-        hasContact={doc.supplierContactId !== null}
       />
       {/* key: Beim Wechsel zu einem anderen Beleg gilt der Hinweis als mitgeladen, die Seite springt nicht */}
       <KiIbanHinweis key={doc.id} abweichung={data.kiIbanAbweichung} />

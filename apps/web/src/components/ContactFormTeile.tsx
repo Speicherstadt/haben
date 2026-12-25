@@ -115,27 +115,21 @@ export function ContactBasics({
   );
 }
 
+type IbanEingabe = { value: string; onChange: (iban: string) => void; suggestion: IbanSuggestion | null };
+
 /** Abschnitt „Steuer und Zahlung“: USt-IdNr. (gehört dem Formular, für den Hinweis auf gleiche Nummern) und IBAN samt Vorschlag vom Beleg */
 export function ContactTax({
   ustId,
   onUstId,
   iban,
-  onIban,
   error,
-  ibanSuggestion,
 }: {
   ustId: string;
   onUstId: (ustId: string) => void;
-  iban: string;
-  onIban: (iban: string) => void;
+  /** null: Die IBANs stehen in der Karte „Bankverbindungen“ (#915) */
+  iban: IbanEingabe | null;
   error: (name: "ustId" | "iban") => string | undefined;
-  ibanSuggestion: IbanSuggestion | null;
 }) {
-  const ibanInput = useRef<HTMLInputElement>(null);
-  const takeIban = (iban: string) => {
-    onIban(gruppierteIban(iban));
-    ibanInput.current?.focus();
-  };
   return (
     <section className="form-section" aria-labelledby="contact-tax">
       <h2 id="contact-tax">Steuer und Zahlung</h2>
@@ -156,26 +150,44 @@ export function ContactTax({
             />
           )}
         </Field>
-        <div className="stack" style={{ gap: 4 }}>
-          <Field label="IBAN" error={error("iban")} describedBy={ibanSuggestion ? "iban-suggestion" : undefined}>
-            {(control) => (
-              <IbanInput
-                {...control}
-                ref={ibanInput}
-                name="iban"
-                value={iban}
-                onChange={onIban}
-                placeholder="DE00 0000 0000 0000 0000 00"
-                className="mono"
-                spellCheck={false}
-                autoCapitalize="off"
-              />
-            )}
-          </Field>
-          {ibanSuggestion && <IbanSuggestionHint suggestion={ibanSuggestion} onTake={() => takeIban(ibanSuggestion.iban)} />}
-        </div>
+        {iban ? (
+          <IbanFeld iban={iban} error={error("iban")} />
+        ) : (
+          <p className="small muted" style={{ margin: 0, alignSelf: "center" }}>
+            IBANs stehen unter <a href="#bankverbindungen-heading">Bankverbindungen</a>.
+          </p>
+        )}
       </div>
     </section>
+  );
+}
+
+function IbanFeld({ iban, error }: { iban: IbanEingabe; error: string | undefined }) {
+  const input = useRef<HTMLInputElement>(null);
+  const { value, onChange, suggestion } = iban;
+  const uebernehmen = (vorschlag: string) => {
+    onChange(gruppierteIban(vorschlag));
+    input.current?.focus();
+  };
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <Field label="IBAN" error={error} describedBy={suggestion ? "iban-suggestion" : undefined}>
+        {(control) => (
+          <IbanInput
+            {...control}
+            ref={input}
+            name="iban"
+            value={value}
+            onChange={onChange}
+            placeholder="DE00 0000 0000 0000 0000 00"
+            className="mono"
+            spellCheck={false}
+            autoCapitalize="off"
+          />
+        )}
+      </Field>
+      {suggestion && <IbanSuggestionHint suggestion={suggestion} onTake={() => uebernehmen(suggestion.iban)} />}
+    </div>
   );
 }
 

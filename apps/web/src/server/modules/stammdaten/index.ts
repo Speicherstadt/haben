@@ -75,6 +75,15 @@ export {
   regelbesteuerungAngaben,
 } from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
+export {
+  addKontaktBankverbindung,
+  bankfelder,
+  bankverbindungenSpeichernSchema,
+  gesperrteBankverbindungen,
+  neueBankverbindungSchema,
+  type NeueBankverbindungInput,
+  setKontaktBankverbindungen,
+} from "./kontakt-bankverbindungen.ts";
 export { kommunikationSchema } from "./kommunikation.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
 export { activeUnitLabels, articleOptions, editorArticles, editorContext, gestaltungFuerEditor, kontaktFuerRolle } from "./editor-context.ts";

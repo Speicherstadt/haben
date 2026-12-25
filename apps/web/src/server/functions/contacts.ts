@@ -18,6 +18,9 @@ import {
   setContactArchived,
   setLieferanschriften,
   updateContact,
+  bankverbindungenSpeichernSchema,
+  gesperrteBankverbindungen,
+  setKontaktBankverbindungen,
 } from "../modules/stammdaten/index.ts";
 import { listTags, tagsOfContacts } from "../modules/tags/index.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -55,8 +58,13 @@ export const getContactDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await getContact(data);
     if (!result) throw notFound();
-    const [tags, allTags, usage] = await Promise.all([tagsOfContacts([data]), listTags(), contactUsage(data)]);
-    return { ...result, deletable: usage.length === 0, tags: tags.get(data) ?? [], allTags };
+    const [tags, allTags, usage, ibansMitUeberweisung] = await Promise.all([
+      tagsOfContacts([data]),
+      listTags(),
+      contactUsage(data),
+      gesperrteBankverbindungen(data),
+    ]);
+    return { ...result, deletable: usage.length === 0, ibansMitUeberweisung, tags: tags.get(data) ?? [], allTags };
   });
 
 /** Rechnungen und Belege des Kontakts mit Summen je Jahr, aus Haben und dem Altbestand (#587); nur lesend */
@@ -106,6 +114,15 @@ export const deleteContactFn = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid() }))
   .handler(async ({ data, context }) => {
     await deleteContact(context.user.id, data.id);
+    return { ok: true };
+  });
+
+/** Bankverbindungen des Kontakts (#915): die ganze Liste mit der Version, die die Person gesehen hat */
+export const saveBankverbindungen = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(bankverbindungenSpeichernSchema)
+  .handler(async ({ data, context }) => {
+    await setKontaktBankverbindungen(context.user.id, data);
     return { ok: true };
   });
 

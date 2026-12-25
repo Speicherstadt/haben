@@ -4369,6 +4369,13 @@
       "when": 1798231063155,
       "tag": "0623_bank_dienstleister_ausschliessen_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 624,
+      "version": "7",
+      "when": 1798236965639,
+      "tag": "0624_kontakt_bankverbindungen",
+      "breakpoints": true
     }
   ]
 }

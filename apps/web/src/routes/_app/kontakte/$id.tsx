@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
-import { discountLabel, formatDuration } from "@haben/core";
+import { discountLabel, formatDuration, kontaktBankverbindungen } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -9,6 +9,7 @@ import { ContactHistory } from "../../../components/ContactHistory.tsx";
 import { ContactNotes } from "../../../components/ContactNotes.tsx";
 import { ContactPersonsCard } from "../../../components/ContactPersonsCard.tsx";
 import { DeleteContactButton } from "../../../components/DeleteContactButton.tsx";
+import { KontaktBankverbindungenCard } from "../../../components/KontaktBankverbindungenCard.tsx";
 import { LieferanschriftenCard } from "../../../components/LieferanschriftenCard.tsx";
 import { MandateCard } from "../../../components/MandateCard.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -80,8 +81,8 @@ function ContactPage() {
   const { busy, notice, setNotice, run } = useAction();
   // Gerade gespeichert; das Formular entsteht danach mit dem neuen Stand neu (key) und zeigt die Meldung von hier
   const [saved, setSaved] = useState(false);
-  // Nur das eigene Speichern baut das Formular neu auf, nicht jede neue Version: Speichert eine Karte daneben (Lieferanschriften,
-  // Archivieren), bleibt Getipptes stehen
+  // Nur das eigene Speichern baut das Formular neu auf, nicht jede neue Version: Speichert eine Karte daneben (Bankverbindungen,
+  // Lieferanschriften, Archivieren), bleibt Getipptes stehen
   const [formStand, setFormStand] = useState(0);
   // Nach dem Anlegen (Suchparameter) oder Speichern einmal beim BZSt nachfragen
   const [pruefen, setPruefen] = useState(false);
@@ -142,6 +143,7 @@ function ContactPage() {
           kleinunternehmer={kleinunternehmer}
           firmenZahlungsziel={firmenZahlungsziel}
           tags={{ options: allTags, initial: tags.map((tag) => tag.name) }}
+          bankInKarte
           onUpdated={() => {
             setSaved(true);
             setPruefen(true);
@@ -158,7 +160,7 @@ function ContactPage() {
 
 /** Karten neben dem Formular; nachSpeichern: nach dem Anlegen oder Speichern einmal beim BZSt nachfragen (#1385) */
 function ContactCards({ nachSpeichern, onNachSpeichernErledigt }: { nachSpeichern: boolean; onNachSpeichernErledigt: () => void }) {
-  const { contact, versions, mandates, persons, today, ustid, kreise, rabatte } = Route.useLoaderData();
+  const { contact, versions, mandates, persons, today, ustid, kreise, rabatte, ibansMitUeberweisung } = Route.useLoaderData();
   const artikel = useBereichAktiv("/artikel");
   return (
     <div className="stack">
@@ -197,6 +199,7 @@ function ContactCards({ nachSpeichern, onNachSpeichernErledigt }: { nachSpeicher
         </section>
       )}
       <ContactPersonsCard contactId={contact.id} persons={persons} />
+      <KontaktBankverbindungenCard contact={contact} bankverbindungen={kontaktBankverbindungen(contact)} ibansMitUeberweisung={ibansMitUeberweisung} />
       {contact.isCustomer && <LieferanschriftenCard contactId={contact.id} lieferanschriften={contact.lieferanschriften} />}
       <MandateCard
         contactId={contact.id}

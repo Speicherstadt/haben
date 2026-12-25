@@ -17,6 +17,7 @@ import { PrivatKennzeichnen, PrivatUmsatz } from "../../components/BankPrivat.ts
 import { SteuerFelder } from "../../components/SteuerFelder.tsx";
 import { StorePayoutBox } from "../../components/StorePayoutBox.tsx";
 import { VerrechnungAnzeige } from "../../components/Verrechnung.tsx";
+import { ZahlerIbanAngebot } from "../../components/ZahlerIbanAngebot.tsx";
 import { ZuordnungAufheben } from "../../components/ZuordnungAufheben.tsx";
 import { type Detail, korrekturText, zuAufhebendeZuordnung } from "./-bank-daten.ts";
 import { Aufteilen } from "./-bank-aufteilen.tsx";
@@ -151,6 +152,7 @@ function Stand({ z }: { z: Zuordnung }) {
         onNotiz={(id, note) => run(() => aufrufe.saveNoteFn({ data: { id, note } }))}
         onAufheben={(a) => z.setReversing(zuAufhebendeZuordnung(a, allocations, gesellschaft, tx.bookingDate, z.gemeldeteMonate))}
       />
+      <ZahlerIbanAngebot key={`zahler-${tx.id}`} transactionId={tx.id} zahler={detail.zahlerIban} />
       {detail.storePayout && tx.open === tx.amount && (
         <StorePayoutBox
           key={tx.id}

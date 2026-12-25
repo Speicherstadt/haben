@@ -1,5 +1,5 @@
 import { STEUER_POSTEN, STEUER_POSTEN_KEYS, DARLEHEN_TEILE, DARLEHEN_TEIL_KEYS, formatEuro, STEUERARTEN, steuerartenFor, vorauswahlUmsatz } from "@haben/core";
-import { gbrPartnerNumberSchema, listGbrPartners, loadCompany } from "../modules/stammdaten/index.ts";
+import { gbrPartnerNumberSchema, listGbrPartners, loadCompany, neueBankverbindungSchema } from "../modules/stammdaten/index.ts";
 import { umsatzZuordnung } from "./bank-zuordnung.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -48,7 +48,7 @@ import { deleteEnableBankingSettings, enableBankingSettingsSchema, enableBanking
 import { chooseConnectionAccounts, kontenwahlLaden, listBanks, removeConnection, startConnection, syncConnection } from "../modules/bank/index.ts";
 import { fintsConfigured } from "../modules/bank/index.ts";
 import { noteSchema, resolveConflict, resolveConflictSchema, saveAllocationNote } from "../modules/bank/index.ts";
-import { vonHandKonten, vonHandVorlage } from "../modules/bank/index.ts";
+import { saveZahlerIban, vonHandKonten, vonHandVorlage } from "../modules/bank/index.ts";
 import { abrufUndKarten, kontenAngaben } from "./bank-karten.ts";
 import { kontowahl } from "../../lib/bank-kontowahl.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -207,6 +207,15 @@ export const allocateTransaction = createServerFn({ method: "POST" })
   .validator(allocationSchema)
   .handler(async ({ data, context }) => {
     await allocate(context.user.id, data);
+    return { ok: true };
+  });
+
+/** „Im Kontakt speichern“ an einem zugeordneten Zahlungseingang (#915) */
+export const saveZahlerIbanFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ transactionId: z.uuid(), bankverbindung: neueBankverbindungSchema }))
+  .handler(async ({ data, context }) => {
+    await saveZahlerIban(context.user.id, data.transactionId, data.bankverbindung);
     return { ok: true };
   });
 
