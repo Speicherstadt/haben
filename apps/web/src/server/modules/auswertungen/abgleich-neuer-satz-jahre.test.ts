@@ -205,6 +205,79 @@ describe.skipIf(!testDatabaseUrl)("Alte Zahlung ohne den neuen Steuersatz über 
     expect([...(await hinweise(2025)), ...(await hinweise(2026))]).toEqual([]);
   }, 60_000);
 
+  it("Ist: Hat ein früheres Jahr ausgeglichen, steht kein Hinweis auf ein späteres, auch nicht nach einer dort aufgehobenen Zahlung", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const { id } = await verrechnet(ZWEI_POSITIONEN);
+    await wieFrueher(() => zahle(id, 30_000, "2026-02-05"));
+    const transactionId = await wieFrueher(() => zahle(id, 20_000, "2027-02-05"));
+    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+    await u.bank.reverseAllocation(actor, zuordnung!.id, "2027-02-05");
+    await zahle(id, 99_700, "2025-11-05");
+    expect(await genannt(2026)).toHaveLength(2);
+    expect(await hinweise(2026)).toEqual([]);
+    expect([...(await genannt(2025)), ...(await genannt(2027))]).toEqual([]);
+  }, 60_000);
+
+  it("Ist: Wird die ausgleichende Bareinnahme im nächsten Jahr storniert, fehlt der neue Satz dort", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const { id } = await verrechnet(ZWEI_POSITIONEN);
+    await wieFrueher(() => zahle(id, 64_850, "2025-10-05"));
+    const bar = await u.bank.createCashInvoiceEntry(actor, { date: "2025-11-05", amount: 64_850, invoiceId: id }, "2026-12-31");
+    expect(await genannt(2025)).toEqual([]);
+    await u.bank.reverseCashEntry(actor, bar.id, "2026-01-05");
+    expect(await genannt(2025)).toEqual([]);
+    // Gebucht war der Rest mit dem Ausgleich: 455,04 € zu 19 % und 100,00 € zu 7 %, sein eigener Anteil sind 500,00 € und 50,00 €
+    expect((await genannt(2026)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
+      ["2026-01", -45_504, -50_000],
+      ["2026-01", -10_000, -5_000],
+    ]);
+  }, 60_000);
+
+  const UMSTELLUNG = [
+    { netto: -10_000, satz: 1900 as const },
+    { netto: 10_000, satz: 700 as const },
+  ];
+  const GROSSE_UMSTELLUNG = UMSTELLUNG.map((p) => ({ ...p, netto: p.netto * 3 }));
+
+  it.each([
+    {
+      fall: "7 % erst mehr, dann per Saldo weniger",
+      positionen: ZWEI_POSITIONEN,
+      eins: UMSTELLUNG,
+      zwei: [{ netto: -20_000, satz: 700 as const }],
+      betraege: [1_200, 21_400],
+    },
+    {
+      fall: "7 % erst weniger, dann per Saldo mehr",
+      positionen: [100_000],
+      eins: [{ netto: -1_000, satz: 700 as const }],
+      zwei: GROSSE_UMSTELLUNG,
+      betraege: [1_070, 3_600],
+    },
+  ])(
+    "Ist: Zwei Korrekturen, $fall: die alte Zahlung danach ist genannt",
+    async ({ positionen, eins, zwei, betraege }) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const id = await beleg(
+        positionen.map((netto) => ({ netto, satz: 1900 as const })),
+        "2025-09-01",
+      );
+      await verrechne(id, await beleg(eins, "2025-09-10", id), betraege[0]!, "2025-09-15");
+      await verrechne(id, await beleg(zwei, "2025-09-20", id), betraege[1]!, "2025-09-21");
+      const transactionId = await wieFrueher(() => zahle(id, 60_000, "2025-10-05"));
+      const alt = await genannt(2025);
+      expect(alt.map((z) => z.zeitraum)).toEqual(["2025-10", "2025-10"]);
+      // Neu gebucht meldet die Voranmeldung genau die Vergleichswerte
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2025-10-05");
+      await u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: id, amount: 60_000 });
+      const { kz81, kz86 } = await kennzahlen(10, 2025);
+      expect(alt.map((z) => z.quelle)).toEqual([kz81, kz86]);
+      expect(await genannt(2025)).toEqual([]);
+    },
+    60_000,
+  );
+
   it("Ist: Eine Teilerstattung im selben Jahr nimmt ihren Teil des Fehlers zurück", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const { id, verrechnung } = await verrechnet(ZWEI_POSITIONEN);

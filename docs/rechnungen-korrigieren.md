@@ -112,18 +112,18 @@ Die Verrechnung trägt keine eigene Umsatzsteuer: Die Minderung hängt an der Ko
 
 **Zahlung nach der Verrechnung:** Haben teilt sie nach den Steuersätzen auf, die nach der Korrektur gelten, auch nach einem Satz, den erst die Korrektur einführt. Beispiel bei Ist: Rechnung über 1.000,00 € und 100,00 € netto zu 19 %, die Korrektur stellt die zweite Position auf 7 % um. Die Restzahlung von 1.297,00 € meldet 1.000,00 € zu 19 % und 100,00 € zu 7 % (§ 13 Abs. 1 Nr. 1 Buchst. b, § 14c Abs. 1 Satz 2 mit § 17 Abs. 1 UStG, UStAE 14c.1 Abs. 5).
 
-**Ältere Zahlungen und Ausbuchungen nach einer Verrechnung:** Frühere Versionen verteilten sie auch auf einen Steuersatz, den die Korrektur schon ganz zurückgenommen hatte, und ließen einen Satz weg, den erst die Korrektur einführt. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt solche Rechnungen mit Monat und beiden Beträgen. Von selbst bucht Haben nichts um. Nennt er für eine Rechnung beide Einträge, gilt der zweite:
+**Ältere Zahlungen und Ausbuchungen nach einer Verrechnung:** Frühere Versionen verteilten sie auch auf einen Steuersatz, den die Korrektur schon ganz zurückgenommen hatte, und ließen einen Satz weg, den erst die Korrektur einführt. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt solche Rechnungen mit dem gebuchten und dem richtigen Betrag. Von selbst bucht Haben nichts um. Nennt er für eine Rechnung beide Einträge, gilt der zweite:
 
 - **„Umsatzsteuer … aus der Steuerumbuchung“:** Die nächste Änderung an der Rechnung berichtigt die Umsatzsteuer am Tag der alten Zahlung oder Ausbuchung mit, etwa eine Zahlung, eine Ausbuchung, eine Korrektur oder die Schlussrechnung. Steht keine an, hebst du die alte Zahlung oder Ausbuchung auf und buchst sie neu. War die Voranmeldung für den alten Monat schon gesendet, gibst du sie [berichtigt](umsatzsteuer.md#berichtigte-anmeldung) ab.
-- **„(Zahlung nach der Verrechnung): Entgelt zu …“**, bei Soll „(Ausbuchung nach der Verrechnung)“: Du hebst alle Zahlungen und Ausbuchungen seit der Verrechnung auf und buchst sie in derselben Reihenfolge neu. Eine weitere Zahlung, bei Soll eine weitere Ausbuchung, gleicht den Fehler nur in der Summe aus, der alte Monat bleibt falsch.
+- **„(Zahlung nach der Verrechnung): Entgelt zu …“**, bei Soll „(Ausbuchung nach der Verrechnung)“: Die Beträge gelten für alle Zahlungen bzw. Ausbuchungen der Rechnung in diesem Jahr, der Monat für die letzte falsche. Du hebst alle seit der Verrechnung auf und buchst sie in derselben Reihenfolge neu. Eine weitere Zahlung, bei Soll eine weitere Ausbuchung, gleicht den Fehler nur in der Summe aus, der alte Monat bleibt falsch.
 
 So hebst du auf und buchst neu:
 
-- **Zahlung über die Bank:** [Zuordnung aufheben](bank.md#zuordnung-aufheben) mit dem Tag der Zahlung und neu zuordnen. Eine schon gesendete Voranmeldung dieses Monats gibst du berichtigt ab.
+- **Zahlung über die Bank:** [Zuordnung aufheben](bank.md#zuordnung-aufheben) mit dem Tag der Zahlung und neu zuordnen. Ändert sich dadurch eine schon gesendete Voranmeldung, gibst du sie berichtigt ab.
 - **Bareinnahme oder einzelne Ausbuchung:** im [Kassenbuch](kasse.md) stornieren bzw. unter **Ausbuchungen** aufheben und mit dem heutigen Datum neu buchen. Haben bucht die Rücknahme heute; mit dem alten Datum stünde der Betrag im alten Monat doppelt.
 
 **Alte Zahlung in einem abgeschlossenen Jahr:** Eine Zahlung über die Bank lässt sich dort nicht mehr aufheben. Was den Fehler sonst berichtigt oder ausgleicht, bucht Haben ins offene Jahr, auch eine Bareinnahme oder Ausbuchung, die du heute zurücknimmst und neu buchst. Der Abgleich nennt die Rechnung im alten Jahr trotzdem weiter: Die Umsatzsteuer gehört ins Jahr der Zahlung ([§ 16 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)), die Umsatzsteuererklärung des alten Jahres bleibt also falsch.
 
-Ob du sie berichtigst ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)), klärst du vor der Änderung mit deiner Steuerberatung. Berichtigst du sie, darf der Betrag nicht zusätzlich in der neuen Voranmeldung bleiben.
+Ob du diese Erklärung berichtigst ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)), klärst du vor der Änderung mit deiner Steuerberatung. Berichtigst du sie, darf der Betrag nicht zusätzlich in der neuen Voranmeldung bleiben.
 
 **Storno nach der Verrechnung:** Hebst du die Verrechnung auf, stornierst die Rechnung und erstattest das Geld, nimmt die Erstattung dieselben Sätze zurück, die die Zahlung hatte (§ 17 Abs. 2 Nr. 3 UStG).
