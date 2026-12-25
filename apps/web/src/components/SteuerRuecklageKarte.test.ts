@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { SteuerRuecklageBericht } from "../server/modules/liquiditaet/index.ts";
-import { ruecklageHinweise, ruecklageSatzEingabe, SteuerRuecklageKarte } from "./SteuerRuecklageKarte.tsx";
+import { ruecklageHinweise, ruecklageMeldung, ruecklageSatzEingabe, SteuerRuecklageKarte } from "./SteuerRuecklageKarte.tsx";
 
 vi.mock("../server/functions/liquiditaet.ts", () => ({ saveRuecklageSatz: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -119,12 +119,34 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
     expect(ohne).not.toContain(gewerbesteuer);
   });
 
+  it("mehr vorausgezahlt als der Anteil: erklärt die 0 €", () => {
+    const satz = "Du hast mehr vorausgezahlt als deinen Anteil vom Gewinn. Die Umsatzsteuer mindert das nicht.";
+    expect(ruecklageHinweise(bericht({ gezahlt: 1_300_000 }))).toContain(satz);
+    expect(ruecklageHinweise(bericht({ gezahlt: 1_200_000 }))).not.toContain(satz);
+  });
+
   it("nennt die Befreiung von der Voranmeldung und Konten ohne Stand", () => {
     const umsatzsteuer = { betrag: 0, bis: null, fehlen: [], laufendAb: null, befreit: true };
     expect(text({ umsatzsteuer })).toContain("Offene Umsatzsteuer 0,00 €");
     const hinweise = ruecklageHinweise(bericht({ umsatzsteuer, konten: [{ id: "s", name: "Steuerkonto", stand: null, datum: null }] }));
     expect(hinweise).toContain("Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier.");
     expect(hinweise).toContain("Für Steuerkonto kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.");
+  });
+});
+
+describe("Steuer-Rücklage: Meldung nach dem Speichern (#1629)", () => {
+  // Das Ergebnis steht über dem Feld, am Handy außer Sicht und ohne Ansage
+  it("nennt das Ergebnis, auch was darin fehlt", () => {
+    expect(ruecklageMeldung(3_000, bericht())).toBe("Prozentsatz gespeichert. Es fehlen 900,00\u00a0€.");
+    const umsatzsteuer = { ...UMSATZSTEUER, fehlen: [{ year: 2026, month: 9 }] };
+    expect(ruecklageMeldung(3_000, bericht({ vorhanden: 790_000, umsatzsteuer }))).toBe(
+      "Prozentsatz gespeichert. Gedeckt, ohne die Umsatzsteuer für September 2026.",
+    );
+  });
+
+  it("ohne Kontostand, was zurückzulegen ist; ohne Prozentsatz, dass er weg ist", () => {
+    expect(ruecklageMeldung(3_000, bericht({ konten: [], vorhanden: null }))).toBe("Prozentsatz gespeichert. Zurückzulegen: 7.900,00\u00a0€.");
+    expect(ruecklageMeldung(null, bericht({ satz: null }))).toBe("Prozentsatz entfernt.");
   });
 });
 

@@ -11,7 +11,7 @@ import {
 } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { formatDate, formatZeitraumAbJahresanfang } from "../lib/format.ts";
 import { darf, siehtSeite } from "../lib/rollen.ts";
 import { useAction } from "../lib/use-action.ts";
@@ -32,7 +32,7 @@ export function SteuerRuecklageKarte({ bericht, heute, rolle }: { bericht: Steue
   return (
     <section className="card" aria-labelledby="liq-ruecklage-titel">
       <h2 id="liq-ruecklage-titel">Steuer-Rücklage {jahr}</h2>
-      <p className="small muted" style={{ margin: 0 }}>
+      <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Was du ungefähr für die Steuer zurücklegen solltest: dein Prozentsatz vom Gewinn, abzüglich gezahlter Vorauszahlungen, dazu die offene Umsatzsteuer.
         Eine Schätzung, kein Steuerbescheid: Haben berechnet die Einkommensteuer nicht und bucht hier nichts.
       </p>
@@ -46,18 +46,21 @@ export function SteuerRuecklageKarte({ bericht, heute, rolle }: { bericht: Steue
           <Hinweise bericht={bericht} rolle={rolle} />
         </>
       )}
-      {darf(rolle, "inhaber") ? <SatzForm satz={satz} /> : satz === null && <p style={{ margin: 0 }}>Noch kein Prozentsatz eingetragen.</p>}
+      {darf(rolle, "inhaber") ? <SatzForm bericht={bericht} /> : satz === null && <p style={{ margin: 0 }}>Noch kein Prozentsatz eingetragen.</p>}
     </section>
   );
 }
 
+/** Zusatz zum Ergebnis, wenn Umsatzsteuer früherer Zeiträume darin fehlt */
+const ohneZeitraeume = ({ umsatzsteuer: { fehlen } }: SteuerRuecklageBericht) =>
+  fehlen.length > 0 ? `ohne die Umsatzsteuer für ${periodsLabel(fehlen)}` : undefined;
+
 /** „Gedeckt“ oder „Es fehlen …“; ohne bekannten Kontostand steht unter den Konten, was zu tun ist */
 function Ergebnis({ bericht, ergebnis }: { bericht: SteuerRuecklageBericht; ergebnis: Ruecklage }) {
   if (ergebnis.fehlt === null) return null;
-  const { fehlen } = bericht.umsatzsteuer;
-  const ohne = fehlen.length > 0 ? `ohne die Umsatzsteuer für ${periodsLabel(fehlen)}` : undefined;
+  const ohne = ohneZeitraeume(bericht);
   return (
-    <p style={{ margin: 0 }}>
+    <p className="liq-ruecklage-ergebnis" style={{ margin: 0 }}>
       {ergebnis.fehlt > 0 ? (
         <Status tone="warn" emphasis="notice" inline detail={ohne}>
           Es fehlen {formatEuro(ergebnis.fehlt)}
@@ -131,7 +134,7 @@ function Konten({ bericht, fehlt, rolle }: { bericht: SteuerRuecklageBericht; fe
 }
 
 /** Was die Schätzung nicht weiß, das Wichtigste zuerst */
-export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe, umsatzsteuer, konten }: SteuerRuecklageBericht): string[] {
+export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe, umsatzsteuer, konten, ergebnis }: SteuerRuecklageBericht): string[] {
   const { fehlen, bis, laufendAb, befreit } = umsatzsteuer;
   return [
     ...(fehlen.length > 0
@@ -144,6 +147,7 @@ export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe
     ...(keineVorauszahlungen && gezahlt === 0
       ? [`Nach deinen Angaben sind keine Vorauszahlungen festgesetzt. Die ganze Einkommensteuer für ${jahr} kommt dann auf einmal mit dem Bescheid.`]
       : []),
+    ...(ergebnis && gezahlt > ergebnis.anteil ? ["Du hast mehr vorausgezahlt als deinen Anteil vom Gewinn. Die Umsatzsteuer mindert das nicht."] : []),
     ...konten.filter((k) => k.stand === null).map((k) => `Für ${k.name} kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.`),
     "Abgezogen sind nur Einkommensteuer, Soli und Kirchensteuer, die im Bankabgleich zugeordnet sind. Was du von einem Privatkonto gezahlt hast, fehlt, auch wenn das Konto in Haben steht.",
     ...(gewerbe ? ["Gewerbesteuer ist nicht eingerechnet. Liegt dein Gewerbeertrag über dem Freibetrag, leg auch dafür etwas zurück."] : []),
@@ -179,24 +183,40 @@ export function ruecklageSatzEingabe(wert: string): { satz: BasisPoints | null; 
   return { satz, fehler: null };
 }
 
-function SatzForm({ satz }: { satz: BasisPoints | null }) {
+/** Meldung nach dem Speichern mit dem Ergebnis: Es steht über dem Feld, am Handy außer Sicht und ohne Ansage */
+export function ruecklageMeldung(satz: BasisPoints | null, bericht: SteuerRuecklageBericht): string {
+  if (satz === null) return "Prozentsatz entfernt.";
+  const { ergebnis } = bericht;
+  if (!ergebnis) return "Prozentsatz gespeichert.";
+  if (ergebnis.fehlt === null) return `Prozentsatz gespeichert. Zurückzulegen: ${formatEuro(ergebnis.bedarf)}.`;
+  const ohne = ohneZeitraeume(bericht);
+  return `Prozentsatz gespeichert. ${ergebnis.fehlt > 0 ? `Es fehlen ${formatEuro(ergebnis.fehlt)}` : "Gedeckt"}${ohne ? `, ${ohne}` : ""}.`;
+}
+
+function SatzForm({ bericht }: { bericht: SteuerRuecklageBericht }) {
+  const { satz } = bericht;
   const router = useRouter();
   const save = useServerFn(saveRuecklageSatz);
   const { busy, notice, run } = useAction();
   const [wert, setWert] = useState(satz === null ? "" : formatPercent(satz).replace(/\s*%$/, ""));
+  // Gespeicherter Satz; die Meldung dazu rechnet mit dem Bericht nach dem Speichern. Ein neues Objekt nur bei neuem Text:
+  // NoticeBanner rollt bei jedem neuen zur Meldung.
+  const [gespeichert, setGespeichert] = useState<{ satz: BasisPoints | null } | null>(null);
+  const meldung = gespeichert && ruecklageMeldung(gespeichert.satz, bericht);
+  const erfolg = useMemo(() => (meldung ? { tone: "ok" as const, text: meldung } : null), [meldung]);
   const eingabe = ruecklageSatzEingabe(wert);
   const { form, error, check } = useSubmitCheck({ ruecklageSatz: eingabe.fehler });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!check()) return;
-    await run(
-      async () => {
-        await save({ data: { satz: eingabe.satz } });
-        await router.invalidate();
-      },
-      eingabe.satz === null ? "Prozentsatz entfernt." : "Prozentsatz gespeichert.",
-    );
+    setGespeichert(null);
+    const ok = await run(async () => {
+      await save({ data: { satz: eingabe.satz } });
+      // Erst mit dem neuen Stand melden: Ohne sync lädt der Router im Hintergrund nach, und die Meldung nennte das alte Ergebnis
+      await router.invalidate({ sync: true });
+    });
+    if (ok) setGespeichert({ satz: eingabe.satz });
   }
 
   return (
@@ -215,7 +235,7 @@ function SatzForm({ satz }: { satz: BasisPoints | null }) {
           Speichern
         </button>
       </div>
-      <NoticeBanner notice={notice} />
+      <NoticeBanner notice={notice ?? erfolg} />
     </form>
   );
 }

@@ -19,6 +19,9 @@
 .liq-ruecklage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px 32px; align-items: start; }
 /* Zwei Spalten, deren Namen umbrechen: am Handy volle Breite statt der scrollenden Tabelle (styles.css), sonst endet jede woanders */
 .liq-ruecklage > table.report-table { display: table; }
+.liq-ruecklage th { overflow-wrap: anywhere; }
+/* Der Zusatz bricht unter das Ergebnis um, statt daneben in eine schmale Spalte */
+.liq-ruecklage-ergebnis .status { flex-wrap: wrap; gap: 0 12px; }
 .form-row.liq-ruecklage-satz { grid-template-columns: minmax(0, 420px); }
 .liq-ruecklage-satz input { max-width: 240px; }
 

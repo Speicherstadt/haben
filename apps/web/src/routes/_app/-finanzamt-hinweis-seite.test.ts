@@ -92,7 +92,7 @@ describe("Finanzamt: bisherige Vorauszahlung vorbelegt (#1629)", () => {
     state.data = fixture(false, { betrag: 150_000, datum: "2026-09-10" });
     const html = render();
     expect(html.match(FELD)?.[0]).toContain('value="1.500,00"');
-    expect(html).toContain("Aus der letzten zugeordneten Zahlung vom 10.09.2026. Es gilt der Betrag aus dem Bescheid.");
+    expect(html).toContain("Zuletzt zugeordnet: 1.500,00\u00a0€ am 10.09.2026. Es gilt der Betrag aus dem Bescheid.");
     expect(html).toContain("1.500,00\u00a0€");
   });
 
@@ -100,6 +100,6 @@ describe("Finanzamt: bisherige Vorauszahlung vorbelegt (#1629)", () => {
     state.data = fixture(false);
     const html = render();
     expect(html.match(FELD)?.[0]).toContain('value=""');
-    expect(html).not.toContain("letzten zugeordneten Zahlung");
+    expect(html).not.toContain("Zuletzt zugeordnet");
   });
 });

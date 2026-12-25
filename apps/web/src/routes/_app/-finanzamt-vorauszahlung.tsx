@@ -56,7 +56,7 @@ export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis })
             label="Bisherige Vorauszahlung je Quartal (€)"
             hint={
               letzteVorauszahlung
-                ? `Aus der letzten zugeordneten Zahlung vom ${formatDate(letzteVorauszahlung.datum)}. Es gilt der Betrag aus dem Bescheid.`
+                ? `Zuletzt zugeordnet: ${formatEuro(letzteVorauszahlung.betrag)} am ${formatDate(letzteVorauszahlung.datum)}. Es gilt der Betrag aus dem Bescheid.`
                 : undefined
             }
             style={{ flex: "1 1 200px" }}

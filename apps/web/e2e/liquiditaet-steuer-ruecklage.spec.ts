@@ -47,7 +47,7 @@ test("Steuer-Rücklage: finden, Prozentsatz eintragen, Rechnung ansehen", async 
   await expect(karte(page)).toContainText("Trag einen Prozentsatz von 0 bis 100 ein");
 
   await satzSpeichern(page, "32,5");
-  await expect(karte(page).getByRole("status")).toHaveText("Prozentsatz gespeichert.");
+  await expect(karte(page).getByRole("status")).toHaveText(/^Prozentsatz gespeichert\. (Es fehlen|Gedeckt|Zurückzulegen: )/);
   const rechnung = karte(page).getByRole("table", { name: "Zurückzulegen" });
   await expect(rechnung.getByRole("rowheader", { name: "Davon 32,5" })).toBeVisible();
   await expect(rechnung.getByRole("rowheader", { name: /^Offene Umsatzsteuer bis / })).toBeVisible();
