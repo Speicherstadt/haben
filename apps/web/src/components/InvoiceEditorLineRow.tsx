@@ -60,6 +60,8 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
       <div className="line-main">
         {/* Beschreibung und ihr Knopf stehen unter der Bezeichnung, bündig mit deren Feld */}
         <LineTitle editor={editor} line={line} nummer={nummer} fehler={zelle("bezeichnung")} anteilFehler={zelle("arbeitsanteil")}>
+          {/* Wie auf dem Blatt: Bild zwischen Bezeichnung und Beschreibung */}
+          {quote && <LineImage line={line} nummer={nummer} />}
           {editable && editor.kind === "rechnung" ? (
             <LineDetailWithRequired
               line={line}
@@ -71,7 +73,6 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
           ) : (
             <LineDetailField lineNumber={nummer} value={line.detail} editable={editable} onChange={(detail) => updateLine(line.key, { detail })} />
           )}
-          {quote && <LineImage line={line} nummer={nummer} />}
         </LineTitle>
       </div>
       <LineZahlen

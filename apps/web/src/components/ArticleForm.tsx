@@ -91,7 +91,7 @@ export function ArticleForm({
     const { arbeitskosten, arbeitsanteil } = arbeitskostenFelder(article);
     return { arbeitskosten, arbeitsanteil: arbeitsanteil && discountInput(arbeitsanteil) };
   });
-  const [image, setImage] = useState<ArticleImageDraft>({ fehler: null });
+  const [image, setImage] = useState<ArticleImageDraft>({ entfernt: false, fehler: null });
   const { fehler: anteilFehler, ...kostenWerte } = parseArbeitskosten({ ...kosten, unitPrice: priceText });
   const check = useSubmitCheck<string>({
     description: description.trim() ? null : "Gib eine Bezeichnung ein.",

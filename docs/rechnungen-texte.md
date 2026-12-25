@@ -26,7 +26,7 @@ In der Vorlage einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rec
 
 ### Bild für Angebote {#artikelbild}
 
-Unter **Bild für Angebote** gibst du dem Artikel ein Bild, das im [Angebot](angebote.md#artikelbilder) unter der Bezeichnung steht. Wähle ein PNG oder JPEG und speichere den Artikel. Ein großes Foto verkleinert Haben auf höchstens 800 Pixel je Seite; Aufnahmeort und andere Angaben aus der Datei speichert Haben nicht mit. Ein neues Bild ersetzt das alte, **Bild entfernen** löscht es, beides beim Speichern.
+Unter **Bild für Angebote** gibst du dem Artikel ein Bild, das im [Angebot](angebote.md#artikelbilder) unter der Bezeichnung steht. Wähle ein PNG oder JPEG und speichere den Artikel. Ein großes Foto verkleinert Haben auf höchstens 800 Pixel je Seite; Aufnahmeort und andere Angaben aus der Datei speichert Haben nicht mit. Ein neues Bild ersetzt das alte, **Bild entfernen** löscht es, beides beim Speichern. **Als Artikel speichern** nimmt das Bild der Position nicht mit.
 
 ### Rabatte je Kunde
 

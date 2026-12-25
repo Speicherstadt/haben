@@ -3081,7 +3081,9 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 /* Bild des Artikels (#3342): im Formular mit Auswahl und Knopf daneben, an der Angebotsposition kleiner. Weißer Grund wie das Papier */
 .artikelbild { flex: none; width: 96px; height: 96px; object-fit: contain; background: #fff; padding: 4px; border: 1px solid var(--line); border-radius: var(--small-radius); }
 .artikelbild-feld { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.line-bild { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+/* Ein langer Dateiname wird gekürzt, statt die Seite breiter zu machen */
+.artikelbild-feld .file-picker { min-width: 0; max-width: 100%; }
+.line-bild { display: flex; align-items: center; gap: 12px; }
 .line-bild .artikelbild { width: 64px; height: 64px; }
 .line-bild-aus .artikelbild { opacity: 0.45; }
 /* Auszeichnungen bleiben in der Vorschau an die vorhandene Schrift gebunden. */

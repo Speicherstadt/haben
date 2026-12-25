@@ -1666,6 +1666,9 @@ test("Artikelbild: hochladen, im Angebot zeigen und ausblenden, am Artikel lösc
   const datei = neu.locator('input[type="file"]');
   await datei.setInputFiles({ name: "regal.jpg", mimeType: "image/jpeg", buffer: Buffer.from("kein Bild") });
   await expect(neu.getByText("Das Bild ließ sich nicht lesen. Nimm ein PNG oder JPEG.")).toBeVisible();
+  await neu.getByRole("button", { name: "Auswahl verwerfen" }).click();
+  await expect(neu.getByText("Das Bild ließ sich nicht lesen. Nimm ein PNG oder JPEG.")).toHaveCount(0);
+  await expect(datei).toBeFocused();
   await datei.setInputFiles(await hochformat());
   await expect(neu.getByRole("img", { name: "Bild des Artikels" })).toBeVisible();
   await neu.getByRole("button", { name: "Anlegen" }).click();
@@ -1723,6 +1726,10 @@ test("Artikelbild: hochladen, im Angebot zeigen und ausblenden, am Artikel lösc
   await go("/artikel");
   const form = await bearbeiten();
   await form.getByRole("button", { name: "Bild entfernen" }).click();
+  await expect(form.getByRole("img", { name: "Bild des Artikels" })).toHaveCount(0);
+  // Eine gescheiterte Auswahl danach holt das entfernte Bild nicht zurück
+  await form.locator('input[type="file"]').setInputFiles({ name: "regal.jpg", mimeType: "image/jpeg", buffer: Buffer.from("kein Bild") });
+  await form.getByRole("button", { name: "Auswahl verwerfen" }).click();
   await expect(form.getByRole("img", { name: "Bild des Artikels" })).toHaveCount(0);
   await form.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Artikel gespeichert." })).toBeVisible();

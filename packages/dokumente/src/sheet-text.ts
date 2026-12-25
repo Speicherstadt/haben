@@ -23,6 +23,8 @@ interface SheetLine {
   /** Angebot: optionale oder alternative Position, zählt nicht zur Summe (#358) */
   kind?: string;
   description: string;
+  /** Angebot: Bild des Artikels unter der Bezeichnung (#3342) */
+  image?: string;
   detailFormatted?: FormattedTextRun[] | null;
   discount?: string | null;
   quantity: string;
@@ -80,6 +82,7 @@ export function sheetText(data: SheetData): SheetTextPart[] {
         ...filled([
           line.kindLabel ?? line.tag,
           line.kind ? data.labels?.notInTotal : null,
+          line.image ? "Bild" : null,
           plain(line.detailFormatted),
           line.discount,
           plain(line.textAfterFormatted),

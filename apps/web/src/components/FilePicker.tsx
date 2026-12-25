@@ -23,6 +23,7 @@ export function FilePicker({
   id,
   inputRef,
   ariaLabel,
+  leer = multiple ? "Keine Dateien gewählt" : "Keine Datei gewählt",
   "aria-describedby": describedBy,
   "aria-invalid": invalid,
 }: {
@@ -35,6 +36,8 @@ export function FilePicker({
   id?: string;
   inputRef?: Ref<HTMLInputElement>;
   ariaLabel?: string;
+  /** Text ohne Auswahl, etwa neben einem Bild, das schon gespeichert ist */
+  leer?: string | undefined;
   /** Von `Field`: Hinweis und Fehler gehören ans Eingabefeld, wie bei `Combobox` */
   "aria-describedby"?: string | undefined;
   "aria-invalid"?: true | undefined;
@@ -70,9 +73,7 @@ export function FilePicker({
       <span className="btn btn-sm" aria-hidden="true">
         {multiple ? "Dateien wählen" : "Datei wählen"}
       </span>
-      <span className="file-picker-name">
-        {files.length === 0 ? (multiple ? "Keine Dateien gewählt" : "Keine Datei gewählt") : files.length > 2 ? `${files.length} Dateien` : files.join(", ")}
-      </span>
+      <span className="file-picker-name">{files.length === 0 ? leer : files.length > 2 ? `${files.length} Dateien` : files.join(", ")}</span>
     </span>
   );
 }

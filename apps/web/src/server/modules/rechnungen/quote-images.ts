@@ -7,7 +7,7 @@ import { QuoteError } from "./quote-error.ts";
 
 /*
  * Bilder der Artikel an Angebotspositionen (#3342). Die Position trägt den SHA-256 des Bilds: Ein neues oder gelöschtes Bild
- * am Artikel ändert kein Angebot. `hideImage` blendet es auf dem Blatt aus; an der Position bleibt es, samt Rechnungen daraus.
+ * am Artikel ändert kein Angebot. `hideImage` blendet es auf dem Blatt aus, an der Position bleibt es.
  */
 
 export interface LineImage {
