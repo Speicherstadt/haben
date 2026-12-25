@@ -206,6 +206,7 @@ test("Anlage: Nutzungsdauer aus der AfA-Tabelle suchen, ein eigener Wert bleibt 
   await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Büromöbel und Büroeinrichtung");
   await expect(dauer).toHaveValue("13");
   await expect(suche).toHaveValue("");
+  await dauer.fill("");
   await dauer.fill("13");
   await suche.fill("Tresor");
   await page.keyboard.press("Enter");

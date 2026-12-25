@@ -42,6 +42,10 @@ describe("In der AfA-Tabelle suchen", () => {
     ["Ebike", ["4.2.2"]],
     ["Lastenräder", ["4.2.2"]],
     ["LKWs", ["4.2.3"]],
+    ["Telefone", ["6.13.2.1"]],
+    ["Kleinbusse", ["4.2.1"]],
+    ["Mäuse", ["6.14.3.2"]],
+    ["Kassen", ["6.14.7"]],
     ["Autos", ["4.2.1"]],
     ["Tablets", ["6.14.3.2"]],
     ["Schreibtisch", ["6.15"]],
@@ -60,7 +64,9 @@ describe("In der AfA-Tabelle suchen", () => {
     ["Monitor", ["6.14.3.2", "6.14.4"]],
     ["Lautsprecher", ["6.14.3.2", "6.14.4"]],
     ["Beamer", ["6.14.3.2", "6.14.6"]],
-    ...["Tastatur", "Maus", "Headset", "Webcam", "Plotter", "Festplatte", "Dockingstation"].map((wort): [string, string[]] => [wort, ["6.14.3.2"]]),
+    ...["Tastatur", "Maus", "Headset", "Webcam", "Plotter", "Festplatte", "Dockingstation", "Rechner", "Server", "Display", "Mikrofon"].map(
+      (wort): [string, string[]] => [wort, ["6.14.3.2"]],
+    ),
   ])("findet „%s“ zuerst als Zubehör am Computer (BMF-Schreiben vom 22.02.2022, Rz. 2 und 3)", (wort, soll) => {
     expect(nummern(wort).slice(0, soll.length)).toEqual(soll);
   });
@@ -69,6 +75,7 @@ describe("In der AfA-Tabelle suchen", () => {
     ["Kasse", "6.14.7"],
     ["Waage", "6.19.6"],
     ["Kleinbus", "4.2.1"],
+    ["Wagen", "4.2.1"],
     ["Kettensäge", "5.14.2"],
     ["Schaufenstereinbauten", "3.7"],
     ["Cassettenrecorder", "6.14.4"],
