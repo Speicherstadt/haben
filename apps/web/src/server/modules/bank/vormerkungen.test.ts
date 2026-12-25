@@ -78,6 +78,17 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     filter: "offen" | "alle" | "zugeordnet" | "vorschlag" = "offen",
   ) => (await bank.listVormerkungen([kontoA, kontoB], filter, { text: "", ...suche })).map((v) => [v.bookingDate, v.amount, v.counterpartyName]);
   const gebucht = async () => (await sql`select amount::int as betrag from bank_transactions order by amount`).map((r) => r.betrag);
+  const stand = async () => (await bank.listVormerkungen([kontoA], "offen", ""))[0]!.stand;
+  /** Konto B, allein in der Verbindung und bis zum 19.10. von Hand geführt: Ein Abruf nur mit älteren Buchungen schreibt keine Importzeile */
+  const nurKontoVonHand = async () => {
+    const [{ accounts }] = (await sql`select accounts from bank_connections`) as unknown as [{ accounts: unknown[] }];
+    const nur = (konten: unknown[]) => sql`update bank_connections set accounts = ${JSON.stringify(konten)}::jsonb`;
+    await nur(accounts.slice(0, 1));
+    const eintrag = { id: crypto.randomUUID(), bankAccountId: kontoB, bookingDate: "2026-10-19", amount: -700, counterpartyName: "Laden", purpose: "Hand" };
+    await bank.umsatzEintragen(ACTOR, eintrag);
+    await nur(accounts.slice(1));
+    return [umsatz("x", "2026-10-18", "-2.00", "BOOK"), umsatz("r1", "2026-10-20", "-49.99", "PDNG")];
+  };
   const protokoll = async () =>
     (await sql`select action, count(*)::int as n from audit_log where table_name = 'bank_pending_transactions' group by action order by action`).map((r) => [
       r.action,
@@ -131,6 +142,7 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
   it("behält den letzten Stand, wenn der Abruf scheitert oder ein Konflikt das Konto anhält", async () => {
     api.umsaetze = { a: [umsatz("r1", "2026-10-19", "-49.99", "PDNG"), umsatz("r2", "2026-10-18", "-5.00", "BOOK")] };
     await abrufen();
+    const abgerufenAm = await stand();
     api.umsaetze = {
       a: async () => {
         throw new Error("Bank nicht erreichbar");
@@ -142,6 +154,16 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     api.umsaetze = { a: [umsatz("r2", "2026-10-18", "-6.00", "BOOK")] };
     expect((await abrufen()).konflikt).toBe(true);
     expect(await liste()).toHaveLength(1);
+    expect(await stand()).toBe(abgerufenAm);
+  });
+
+  it("nennt als Stand den Abruf, nicht den Import einer Datei danach", async () => {
+    api.umsaetze = { a: [umsatz("r1", "2026-10-19", "-49.99", "PDNG")] };
+    await abrufen();
+    const abgerufenAm = await stand();
+    await sql`insert into bank_imports (bank_account_id, format, filename, sha256, added, skipped)
+      values (${kontoA}, 'camt', 'auszug.xml', ${"0".repeat(64)}, 1, 0)`;
+    expect(await stand()).toBe(abgerufenAm);
   });
 
   it("speichert die gebuchten Umsätze auch, wenn eine Vormerkung daneben unbrauchbar ist", async () => {
@@ -195,32 +217,54 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
     expect(mitName).toEqual([]);
   });
 
+  it("schreibt keine mehr, wenn das Trennen noch läuft und der Abruf sonst nichts zu speichern hat", async () => {
+    const antwort = await nurKontoVonHand();
+    let getrennt: Promise<unknown> = Promise.resolve();
+    api.umsaetze = {
+      b: () =>
+        new Promise((antworten) => {
+          getrennt = sql.begin(async (tx) => {
+            await tx`delete from bank_connections`;
+            await tx`delete from bank_pending_transactions`;
+            antworten(antwort);
+            await new Promise((weiter) => setTimeout(weiter, 1500));
+          });
+        }),
+    };
+    await abrufen();
+    await getrennt;
+    expect(await sql`select amount from bank_pending_transactions`).toHaveLength(0);
+  });
+
   describe("ohne Abruf bleibt keine stehen", () => {
+    /** Konten in der Tabelle selbst: Die Liste blendet Konten ohne Abruf schon aus */
+    const gespeichert = async () => (await sql`select bank_account_id from bank_pending_transactions order by amount`).map((r) => r.bank_account_id);
+
     beforeEach(async () => {
       api.umsaetze = { a: [umsatz("r1", "2026-10-19", "-49.99", "PDNG")], b: [umsatz("r2", "2026-10-19", "-8.00", "PDNG")] };
       await abrufen();
-      expect(await liste()).toHaveLength(2);
+      expect(await gespeichert()).toEqual([kontoA, kontoB]);
     });
 
     it("nach dem Trennen der Verbindung", async () => {
       await bank.removeConnection(ACTOR, verbindung);
-      expect(await liste()).toEqual([]);
+      expect(await gespeichert()).toEqual([]);
     });
 
     it("nach dem Trennen von Vivid, bis dahin schon", async () => {
       const konten = JSON.stringify([{ uid: IBAN_B, iban: IBAN_B, name: "Konto", bankAccountId: kontoB, syncedTo: HEUTE }]);
       const [vivid] = await sql`insert into vivid_connections (ciphertext, accounts) values (${Buffer.from("x")}, ${konten}::jsonb) returning id`;
       await bank.removeConnection(ACTOR, verbindung);
-      expect((await bank.listVormerkungen([kontoA, kontoB], "offen", "")).map((v) => v.bankAccountId)).toEqual([kontoB]);
+      expect(await gespeichert()).toEqual([kontoB]);
       await bank.removeVividConnection(ACTOR, vivid!.id);
-      expect(await liste()).toEqual([]);
+      expect(await gespeichert()).toEqual([]);
     });
 
     it("nach dem Stilllegen und Ausschließen, das andere Konto behält seine", async () => {
       await bank.closeAccount(ACTOR, { id: kontoA, closedOn: HEUTE });
-      expect(await liste()).toEqual([["2026-10-19", -800, "Telefon Beispiel GmbH"]]);
+      expect(await gespeichert()).toEqual([kontoB]);
       await bank.excludeAccount(ACTOR, kontoB);
-      expect(await liste()).toEqual([]);
+      expect(await gespeichert()).toEqual([]);
     });
 
     it("nach dem Abwählen eines Kontos", async () => {
@@ -230,7 +274,16 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
       ];
       await sql`update bank_connections set released_accounts = ${JSON.stringify(konten)}::jsonb`;
       await bank.chooseConnectionAccounts(ACTOR, verbindung, ["b"]);
-      expect(await liste()).toEqual([["2026-10-19", -800, "Telefon Beispiel GmbH"]]);
+      expect(await gespeichert()).toEqual([kontoB]);
+    });
+
+    it("nach Ablauf der Zustimmung, sonst stünde sie neben dem Umsatz aus einer Datei; mit dem nächsten Abruf ist sie wieder da", async () => {
+      await sql`update bank_connections set valid_until = '2026-10-19'`;
+      expect((await abrufen()).error).toBeTruthy();
+      expect(await liste()).toEqual([]);
+      await sql`update bank_connections set valid_until = '2026-12-31', status = 'aktiv'`;
+      await abrufen();
+      expect(await liste()).toHaveLength(2);
     });
 
     it("auch wenn jemand die Verbindung während des Abrufs trennt", async () => {
@@ -242,7 +295,7 @@ describe.skipIf(!testDatabaseUrl)("Vorgemerkte Umsätze (#1394, Postgres)", () =
         },
       };
       await abrufen();
-      expect(await liste()).toEqual([]);
+      expect(await gespeichert()).toEqual([]);
     });
   });
 });
