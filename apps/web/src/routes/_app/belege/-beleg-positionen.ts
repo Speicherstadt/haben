@@ -129,8 +129,7 @@ export function aenderePosition(p: PositionState, patch: Partial<Omit<PositionSt
 
 /**
  * Eine Position der Liste ändern. Ein anderer Satz gilt auch für ihren Privatanteil; ändern sich Betrag oder Satz der
- * Position oder der Prozentsatz ihrer Unterzeile, rechnet das Formular die Entnahme neu statt ihre gespeicherten Beträge
- * zu behalten
+ * Position oder ihr Prozentsatz, rechnet das Formular die Entnahme neu statt die gespeicherten Beträge zu behalten
  */
 export function aenderePositionen(
   positionen: readonly PositionState[],
@@ -223,10 +222,7 @@ export const ohneNullProzent = (positionen: readonly PositionState[]) =>
 /** § 13b oder Erwerb abgewählt: Was ohneNullProzent auf 19 % gestellt hat, bekommt wieder 0 %, wie der Beleg es ausweist */
 export const wiederNullProzent = (positionen: readonly PositionState[]) => satzStellen(positionen, (p) => p.vorherNullProzent === true, { taxRate: 0 });
 
-/**
- * Leere Position; Kategorie, Konto, Kostenstellen, Anlage und Satz der letzten Position, die kein Privatanteil ist (ohne deren
- * Privatanteil) und kein Trinkgeld (#4055): Dessen 0 % kosteten bei der nächsten Position still die Vorsteuer
- */
+/** Leere Position, sonst wie die letzte, die weder Privatanteil noch Trinkgeld (#4055) ist: Dessen 0 % kosteten still die Vorsteuer */
 export function neuePosition(positionen: readonly PositionState[], satz: BasisPoints, betrag = ""): PositionState {
   const vorige = positionen.findLast((p) => !istAnteil(p) && !istTrinkgeld(p));
   return {
