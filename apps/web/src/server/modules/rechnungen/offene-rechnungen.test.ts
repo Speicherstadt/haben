@@ -208,11 +208,36 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
       values (${konto}, ${imp!.id}, '2026-10-01', 137931, 'Harbour Design Inc.', 'usd') returning id`;
     await bank.allocate(actor, { kind: "invoice", transactionId: umsatz!.id, invoiceId: usd.id, amount: 137_931 } as never);
     const uebersicht = (await offene.offeneRechnungen(kunde, HEUTE))!;
-    expect(uebersicht.rechnungen.at(-1)).toMatchObject({ currency: "USD", gross: 320_000, open: 160_000 });
+    // Haben führt den Rest nur in Euro zum Kurs der Rechnung, die Bank bucht zum Tageskurs: Der Rest in USD ist gerechnet
+    expect(uebersicht.rechnungen.map((r) => [r.currency, r.gross, r.open, r.umgerechnet])).toEqual([
+      ["EUR", 119_000, 119_000, false],
+      ["USD", 320_000, 160_000, true],
+    ]);
     expect(uebersicht.summen).toEqual([
       { waehrung: "EUR", offen: 119_000 },
       { waehrung: "USD", offen: 160_000 },
     ]);
+  });
+
+  it("nennt in der E-Mail kein Minus, wenn eine Korrektur die offenen Rechnungen übersteigt", async () => {
+    const offen = await rechnung(10_000);
+    const korrektur = await invoices.createCorrection(actor, offen.id, "2026-10-05");
+    await invoices.updateDraft(actor, korrektur.id, {
+      contactId: kunde,
+      issueDate: "2026-10-05",
+      serviceFrom: null,
+      serviceTo: "2026-09-01",
+      paymentTermDays: 0,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Beratung", quantity: -1000, unit: "Psch.", unitPrice: 9_000, taxRate: 1900 }],
+    } as never);
+    await invoices.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+    await zahlung(offen.id, 5_000);
+    const uebersicht = (await offene.offeneRechnungen(kunde, HEUTE))!;
+    expect(uebersicht.summen).toEqual([{ waehrung: "EUR", offen: -3_810 }]);
+    const entwurf = await versand.offeneRechnungenMailDraft(kunde, "", HEUTE);
+    expect(entwurf.body).toContain("Offen sind insgesamt 0,00\u00a0€.");
   });
 
   it("gibt es nur mit offener Rechnung: nicht bei unbekanntem Kontakt, ohne Rechnung und bei bloßem Guthaben", async () => {

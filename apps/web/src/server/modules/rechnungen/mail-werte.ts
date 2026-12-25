@@ -76,7 +76,10 @@ export function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValue
   };
 }
 
-/** Übersicht offener Rechnungen (#4060): bei mehreren Währungen je ein Betrag, nie zusammengerechnet */
+/**
+ * Übersicht offener Rechnungen (#4060): bei mehreren Währungen je ein Betrag, nie zusammengerechnet. Übersteigen Korrekturen die
+ * offenen Rechnungen einer Währung, schuldet der Kunde darin nichts; das Guthaben steht im Blatt.
+ */
 export function uebersichtValues(uebersicht: {
   heute: string;
   language: Language;
@@ -85,7 +88,10 @@ export function uebersichtValues(uebersicht: {
   summen: readonly { waehrung: string; offen: Cents }[];
 }): MailValues<"uebersicht"> {
   const { language, summen, rechnungen } = uebersicht;
-  const betraege = summen.map((s) => texts(language, s.waehrung).money(s.offen));
+  const geschuldet = summen.filter((s) => s.offen > 0);
+  const betraege = (geschuldet.length > 0 ? geschuldet : [{ waehrung: summen[0]?.waehrung ?? "EUR", offen: 0 }]).map((s) =>
+    texts(language, s.waehrung).money(s.offen),
+  );
   return {
     datum: texts(language).date(uebersicht.heute),
     betrag: new Intl.ListFormat(language === "en" ? "en-GB" : "de").format(betraege),

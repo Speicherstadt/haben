@@ -90,6 +90,7 @@ export async function offeneRechnungen(contactId: string, today = serverToday())
         currency,
         gross,
         open: offenInBelegwaehrung({ brutto: gross, bruttoEuro: zeile.gross, offenEuro: zeile.open }),
+        umgerechnet: currency !== "EUR" && zeile.open !== zeile.gross,
         ueberfaellig: zeile.listStatus === "ueberfaellig",
         zuRechnung: zeile.correctsNumber,
         paymentMethod,
@@ -117,13 +118,13 @@ export async function offeneRechnungenZumSenden(contactId: string, today = serve
 }
 
 /** Das Blatt mit den heutigen Angaben von Firma und Kunde, im Markenprofil und mit dem Zahlungskonto des Kontakts */
-export async function uebersichtBlatt({ heute, contact, rechnungen }: OffeneRechnungenUebersicht): Promise<{ pdf: Uint8Array; filename: string }> {
+export async function uebersichtBlatt({ heute, contact, rechnungen, summen }: OffeneRechnungenUebersicht): Promise<{ pdf: Uint8Array; filename: string }> {
   const letterhead = await mitEingebautemLayout("rechnung", await loadLetterhead(db, contact.letterheadProfileId));
   const seller = await draftSeller(db, await loadCompany(), {
     bankverbindungId: contact.bankverbindungId,
     letterheadProfileId: contact.letterheadProfileId,
   });
-  const doc: OffeneRechnungenDocument = { ...letterhead, date: heute, language: contact.language, seller, buyer: buyerFrom(contact), rechnungen };
+  const doc: OffeneRechnungenDocument = { ...letterhead, date: heute, language: contact.language, seller, buyer: buyerFrom(contact), rechnungen, summen };
   return { pdf: await mitBriefpapier(buildOffeneRechnungenPdf(doc), letterhead), filename: offeneRechnungenFilename(doc) };
 }
 

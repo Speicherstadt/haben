@@ -77,9 +77,9 @@ async function gewaehlteRechnungen({ rechnungen }: OffeneRechnungenUebersicht, i
 export async function sendOffeneRechnungenMail(actor: string, contactId: string, input: UebersichtMail, today = serverToday()) {
   const mail = uebersichtMailSchema.parse(input);
   const uebersicht = await ladeUebersicht(contactId, today);
-  // Der Text nennt den offenen Betrag vom Öffnen; ist inzwischen etwas bezahlt, widerspräche ihm das Blatt
+  // Der Text nennt Datum und offenen Betrag vom Öffnen; ist inzwischen etwas bezahlt oder ein neuer Tag, widerspräche ihm das Blatt
   if (mail.stand !== uebersicht.stand)
-    throw new MailError("Die offenen Beträge haben sich seit dem Öffnen geändert. Lade die Seite neu und prüfe Betrag und Text.");
+    throw new MailError("Datum oder offene Beträge haben sich seit dem Öffnen geändert. Lade die Seite neu und prüfe Betrag und Text.");
   const { settings, company, marke } = await versandFuer(uebersicht);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   const rechnungen = await gewaehlteRechnungen(uebersicht, mail.attachmentIds);

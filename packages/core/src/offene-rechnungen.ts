@@ -1,3 +1,4 @@
+import { rundeBruch } from "./bruch.ts";
 import type { Cents } from "./money.ts";
 
 /*
@@ -17,16 +18,13 @@ export interface OffenerBetrag {
 /**
  * Offener Betrag in der Währung der Rechnung. Haben führt den Rest in Euro zum Kurs der Rechnung; der Kunde schuldet die
  * Fremdwährung, also im selben Verhältnis zurückgerechnet und kaufmännisch gerundet. Ohne Zahlung ist es genau der Betrag
- * der Rechnung, bei einer Rechnung in Euro genau der offene.
+ * der Rechnung, bei einer Rechnung in Euro genau der offene. Nach einer Teilzahlung ist der Rest nur gerechnet: Die Bank bucht
+ * zum Tageskurs, wie viel in Fremdwährung ankam, weiß Haben nicht.
  */
 export function offenInBelegwaehrung({ brutto, bruttoEuro, offenEuro }: OffenerBetrag): Cents {
   if (offenEuro === bruttoEuro) return brutto;
   if (bruttoEuro === 0) return 0;
-  const zaehler = BigInt(Math.abs(brutto)) * BigInt(Math.abs(offenEuro));
-  const nenner = BigInt(Math.abs(bruttoEuro));
-  // Halbe Cent aufrunden: (2a + b) / 2b
-  const betrag = Number((2n * zaehler + nenner) / (2n * nenner));
-  return Math.sign(brutto) * Math.sign(bruttoEuro) * Math.sign(offenEuro) * betrag;
+  return rundeBruch({ zaehler: BigInt(brutto) * BigInt(offenEuro) * BigInt(Math.sign(bruttoEuro)), nenner: BigInt(Math.abs(bruttoEuro)) });
 }
 
 /** Summe je Währung, nie über Währungen hinweg: Euro zuerst, danach nach Kürzel */

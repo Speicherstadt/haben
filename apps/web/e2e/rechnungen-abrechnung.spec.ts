@@ -155,7 +155,7 @@ test("Offene Rechnungen am Kunden: Entwurf aus der Vorlage, Rechnungen einzeln m
   await go((await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/))!);
   const kunde = (await page.getByRole("region", { name: "Angaben" }).locator("dd").first().textContent())!;
   await go("/kontakte");
-  await page.getByRole("link", { name: kunde, exact: true }).click();
+  await page.getByRole("link", { name: kunde }).first().click();
   await page.getByRole("link", { name: "Offene Rechnungen senden" }).click();
   const formular = page.getByRole("form", { name: "Offene Rechnungen per E-Mail senden" });
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Übersicht offener Rechnungen von Mustermann IT/);

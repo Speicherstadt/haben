@@ -98,9 +98,19 @@ function useMailFormState(kind: Kind, id: string) {
   };
 }
 
+/** Eine Mahnung hat keine Anhänge zur Auswahl; die Übersicht nennt den angezeigten Stand, damit nur geht, was man gesehen hat */
+function versandDaten(kind: Kind, id: string, state: ReturnType<typeof useMailFormState>, attachmentIds: string[]) {
+  const { to, subject, body, copyToMe, ansprechpartnerCopy, draft } = state;
+  const mail = { to, subject, body, copyToMe, ansprechpartnerCopy };
+  if (kind === "mahnung") return { kind, id, mail };
+  if (kind === "uebersicht") return { kind, id, mail: { ...mail, attachmentIds, stand: draft && "stand" in draft ? draft.stand : "" } };
+  return { kind, id, mail: { ...mail, attachmentIds } };
+}
+
 /**
- * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Übersicht offener Rechnungen per E-Mail. Empfänger, Betreff und Text kommen aus der
- * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
+ * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Übersicht offener Rechnungen per E-Mail. Empfänger,
+ * Betreff und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache
+ * (#2501), wählt man darunter.
  */
 export function SendMailForm({
   kind,
@@ -143,13 +153,7 @@ export function SendMailForm({
         setSubmitError(prepared.error);
         return;
       }
-      const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-      const stand = state.draft && "stand" in state.draft ? state.draft.stand : "";
-      const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
-      const result = await send({
-        data:
-          kind === "mahnung" ? { kind, id, mail } : kind === "uebersicht" ? { kind, id, mail: { ...mitAnhaengen, stand } } : { kind, id, mail: mitAnhaengen },
-      });
+      const result = await send({ data: versandDaten(kind, id, state, prepared.ids) });
       if (result.ok) {
         onDone(`An ${state.to} gesendet.`);
         return;

@@ -12,12 +12,14 @@ import { gehe } from "./warten.ts";
 
 test.use({ storageState: SESSION });
 
-const KUNDE = INVOICES[1]!.customer.split(" · ")[0]!;
+// Nur seine Rechnung ist im Grundbestand noch offen, die beiden anderen sind bezahlt (grundbestand/bank.ts)
+const RECHNUNG = INVOICES[2]!;
+const KUNDE = RECHNUNG.customer.split(" · ")[0]!;
 const PDF = /^Offene-Rechnungen-\d{4}-\d{2}-\d{2}-.+\.pdf$/;
 
 async function seiteOeffnen(page: Page) {
   await gehe(page, "/kontakte");
-  await page.getByRole("link", { name: KUNDE, exact: true }).click();
+  await page.getByRole("link", { name: KUNDE }).first().click();
   await page.getByRole("link", { name: "Offene Rechnungen senden" }).click();
   await page.waitForURL(/\/kontakte\/[0-9a-f-]{36}\/offene-rechnungen$/);
   await expect(page.getByRole("heading", { level: 1, name: "Offene Rechnungen" })).toBeVisible();
@@ -32,7 +34,7 @@ for (const [geraet, viewport] of [
     await seiteOeffnen(page);
     const offen = page.getByRole("region", { name: "Offen", exact: true });
     await expect(offen.getByRole("link", { name: /^Rechnung \d{4}-\d{3}$/ })).toHaveCount(1);
-    await expect(offen).toContainText(`Summe${INVOICES[1]!.gross}`);
+    await expect(offen).toContainText(`Summe${RECHNUNG.gross}`);
     await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText("Mahnstufe, Buchungen und Rechnungen ändern sich nicht");
     expect(await axeVerstoesse(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);

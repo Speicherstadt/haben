@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_OPTIONS } from "@haben/core";
+import { DEFAULT_OPTIONS, summenJeWaehrung } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { buildOffeneRechnungenPdf, type OffeneRechnung, type OffeneRechnungenDocument, offeneRechnungenPdfData } from "./offene-rechnungen.ts";
 import { sampleBuyer, sampleSeller } from "./samples.ts";
@@ -29,17 +29,20 @@ const rechnung = (felder: Partial<OffeneRechnung> = {}): OffeneRechnung => ({
   currency: "EUR",
   gross: 119_000,
   open: 119_000,
+  umgerechnet: false,
   ueberfaellig: false,
   paymentMethod: "ueberweisung",
   ...felder,
 });
 
+/** Reihenfolge und Summen kommen fertig aus rechnungen/offene-rechnungen.ts */
 const doc = (rechnungen: OffeneRechnung[], felder: Partial<OffeneRechnungenDocument> = {}): OffeneRechnungenDocument => ({
   date: "2026-10-16",
   language: "de",
   seller: sampleSeller,
   buyer: sampleBuyer,
   rechnungen,
+  summen: summenJeWaehrung(rechnungen.map((r) => ({ waehrung: r.currency, offen: r.open }))),
   ...felder,
 });
 
@@ -57,11 +60,11 @@ describe("Übersicht offener Rechnungen (#4060)", () => {
     expect(data.totals.map((t) => [t.label, glatt(t.value)])).toEqual([["Offen gesamt", "1.880,00 €"]]);
   });
 
-  it("rechnet Währungen nicht zusammen: je Währung eine Summe, Euro zuerst", () => {
-    const data = offeneRechnungenPdfData(
-      doc([rechnung({ number: "2026-040", currency: "USD", gross: 320_000, open: 160_000 }), rechnung({ number: "2026-041" })]),
-    );
-    expect(data.rows.map((r) => r.label)).toEqual(["Rechnung 2026-041", "Rechnung 2026-040"]);
+  it("nennt je Währung eine Summe und sagt, wo der Rest in Fremdwährung umgerechnet ist", () => {
+    const usd = rechnung({ number: "2026-040", currency: "USD", gross: 320_000, open: 160_000, umgerechnet: true });
+    const data = offeneRechnungenPdfData(doc([rechnung({ number: "2026-041" }), usd]));
+    expect(data.rows.map((r) => r.hints)).toEqual([[], ["Rest zum Kurs der Rechnung umgerechnet"]]);
+    expect(offeneRechnungenPdfData(doc([usd], { language: "en" })).rows[0]!.hints).toEqual(["Remainder converted at the invoice exchange rate"]);
     expect(data.totals.map((t) => [t.label, glatt(t.value)])).toEqual([
       ["Offen in EUR", "1.190,00 €"],
       ["Offen in USD", "1.600,00 USD"],
@@ -102,7 +105,7 @@ describe("Übersicht offener Rechnungen (#4060)", () => {
     const abgetreten = offeneRechnungenPdfData(doc([rechnung({ factoring })]));
     expect(abgetreten.rows[0]!.hints).toEqual(["Zahlungsempfänger: Muster Factoring GmbH, Kontoinhaber: Muster Bank AG, IBAN DE02 1203 0000 0000 2020 51"]);
     expect(abgetreten.notes.join(" ")).not.toContain("DE89");
-    expect(offeneRechnungenPdfData(doc([rechnung({ paymentMethod: "lastschrift" })])).rows[0]!.hints).toEqual(["wird per Lastschrift eingezogen"]);
+    expect(offeneRechnungenPdfData(doc([rechnung({ paymentMethod: "lastschrift" })])).rows[0]!.hints).toEqual(["laut Rechnung per Lastschrift"]);
     expect(offeneRechnungenPdfData(doc([rechnung({ paymentMethod: "bereits_bezahlt" })])).rows[0]!.hints).toEqual(["laut Rechnung bereits bezahlt"]);
   });
 

@@ -1,4 +1,4 @@
-import { type Cents, type InvoiceDocumentType, summenJeWaehrung, waehrungZuerst } from "@haben/core";
+import type { Cents, InvoiceDocumentType } from "@haben/core";
 import { authorData, recipientLines, senderLine } from "./anschrift.ts";
 import { companyFilename } from "./dateiname.ts";
 import { accountHolder, formatIban } from "./format.ts";
@@ -24,6 +24,8 @@ export interface OffeneRechnung extends Pick<InvoiceDocument, "factoring"> {
   /** In der Währung der Rechnung; Storno, Korrektur und Guthaben negativ */
   gross: Cents;
   open: Cents;
+  /** Rest in Fremdwährung nach einer Teilzahlung, zum Kurs der Rechnung aus Euro gerechnet */
+  umgerechnet: boolean;
   ueberfaellig: boolean;
   /** Storno und Korrektur: Nummer der Rechnung, zu der sie gehören */
   zuRechnung?: string | null;
@@ -36,7 +38,10 @@ export interface OffeneRechnungenDocument extends Letterhead {
   language: Language;
   seller: Seller;
   buyer: Buyer;
+  /** In der Reihenfolge des Blatts */
   rechnungen: OffeneRechnung[];
+  /** Offen je Währung */
+  summen: { waehrung: string; offen: Cents }[];
 }
 
 const LABELS = {
@@ -51,7 +56,8 @@ const LABELS = {
     relatingTo: (number: string) => `zu Rechnung ${number}`,
     refund: (number: string) => `Erstattung zu Rechnung ${number}`,
     credit: "Guthaben aus einer Überzahlung",
-    directDebit: "wird per Lastschrift eingezogen",
+    converted: "Rest zum Kurs der Rechnung umgerechnet",
+    directDebit: "laut Rechnung per Lastschrift",
     paid: "laut Rechnung bereits bezahlt",
     total: "Offen gesamt",
     totalIn: (currency: string) => `Offen in ${currency}`,
@@ -71,7 +77,8 @@ const LABELS = {
     relatingTo: (number: string) => `relating to invoice ${number}`,
     refund: (number: string) => `Refund relating to invoice ${number}`,
     credit: "Credit from an overpayment",
-    directDebit: "will be collected by direct debit",
+    converted: "Remainder converted at the invoice exchange rate",
+    directDebit: "by direct debit according to the invoice",
     paid: "already paid according to the invoice",
     total: "Total due",
     totalIn: (currency: string) => `Total due in ${currency}`,
@@ -82,8 +89,8 @@ const LABELS = {
   },
 } as const;
 
-/** Was der Kunde zu einer Zeile wissen muss, damit er richtig zahlt oder gar nicht */
-function hinweise(r: OffeneRechnung, language: Language): string[] {
+/** Wozu die Zeile gehört und wie der Kunde sie zahlt, wenn nicht per Überweisung an uns */
+function zahlhinweis(r: OffeneRechnung, language: Language): string[] {
   const l = LABELS[language];
   if (r.kind !== "rechnung") return r.zuRechnung ? [r.kind === "storno" ? l.refund(r.zuRechnung) : l.relatingTo(r.zuRechnung)] : [];
   if (r.open < 0) return [l.credit];
@@ -99,6 +106,9 @@ function hinweise(r: OffeneRechnung, language: Language): string[] {
   ];
 }
 
+/** Was der Kunde zu einer Zeile wissen muss, damit er richtig zahlt oder gar nicht */
+const hinweise = (r: OffeneRechnung, language: Language): string[] => [...zahlhinweis(r, language), ...(r.umgerechnet ? [LABELS[language].converted] : [])];
+
 /** Überweist der Kunde diese Rechnung an uns? Nicht bei Lastschrift, „Bereits bezahlt“, Abtretung und Guthaben */
 const anUnsZuUeberweisen = (r: OffeneRechnung) => r.kind === "rechnung" && r.open > 0 && r.paymentMethod === "ueberweisung" && !r.factoring;
 
@@ -112,12 +122,10 @@ function konto(seller: Seller, language: Language): string | null {
 
 /** Druckfertige Texte für templates/offene-rechnungen.typ */
 export function offeneRechnungenPdfData(doc: OffeneRechnungenDocument) {
-  const { language, seller, buyer } = doc;
+  const { language, seller, buyer, rechnungen, summen } = doc;
   const l = LABELS[language];
   const t = texts(language);
   const geld = (cents: Cents, currency: string) => texts(language, currency).money(cents);
-  const rechnungen = [...doc.rechnungen].sort((a, b) => waehrungZuerst(a.currency, b.currency));
-  const summen = summenJeWaehrung(rechnungen.map((r) => ({ waehrung: r.currency, offen: r.open })));
   // Übersteigen Korrekturen die offenen Rechnungen einer Währung, schuldet der Kunde nichts
   const geschuldet = new Set(summen.filter((s) => s.offen > 0).map((s) => s.waehrung));
   const account = rechnungen.some((r) => anUnsZuUeberweisen(r) && geschuldet.has(r.currency)) ? konto(seller, language) : null;

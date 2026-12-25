@@ -376,13 +376,15 @@ test("Stammdaten eines Mitarbeiters ohne axe-Verstöße", async ({ page }) => {
 for (const theme of THEMES) {
   test(`Kontakt und seine offenen Rechnungen ohne axe-Verstöße (${theme})`, async ({ page }) => {
     await withTheme(page, theme);
-    const path = await firstLink(page, "/kontakte", /^\/kontakte\/[0-9a-f-]{36}$/);
-    expect(path, "Der Grundbestand hat Kontakte angelegt").not.toBeNull();
-    await open(page, path!);
-    expect(await axe(page), path!).toEqual([]);
-    const id = path!.split("/").at(-1);
+    await open(page, "/kontakte");
+    // Seine Rechnung ist im Grundbestand noch offen
+    const link = page.getByRole("link", { name: "Rheinpixel GmbH" }).first();
+    const id = (await link.getAttribute("href"))!.split("/").at(-1);
+    await open(page, `/kontakte/${id}`);
+    expect(await axe(page), "Kontakt").toEqual([]);
     await open(page, `/kontakte/${id}/offene-rechnungen`);
-    expect(await axe(page), `${path}/offene-rechnungen`).toEqual([]);
+    await expect(page.getByRole("region", { name: "Per E-Mail" })).toBeVisible();
+    expect(await axe(page), "Offene Rechnungen").toEqual([]);
   });
 }
 

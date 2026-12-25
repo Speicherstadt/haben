@@ -95,6 +95,12 @@ function OffenKarte({ data: { rechnungen, summen } }: { data: Uebersicht }) {
           <span className="amount">{formatCurrency(offen, waehrung)}</span>
         </div>
       ))}
+      {rechnungen.some((r) => r.umgerechnet) && (
+        <div className="banner banner-warn">
+          Der Rest in Fremdwährung ist nach einer Teilzahlung zum Kurs der Rechnung umgerechnet, die Bank bucht zum Tageskurs. Prüf ihn vor dem Senden gegen die
+          Zahlung deines Kunden.
+        </div>
+      )}
     </section>
   );
 }
