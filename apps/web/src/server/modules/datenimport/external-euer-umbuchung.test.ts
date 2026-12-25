@@ -522,6 +522,40 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
         expect(await mitGegenprobe(2027)).toEqual({ gewinn: 1_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(0, 1_900) });
       });
 
+      it("zwei Rechnungen vorgetragen, eine ohne Zahlungsbezug bezahlt: Die offene zählt nicht als bezahlt", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          vortrag,
+          buchung("vortrag-debitor", "2026-01-01", [
+            { account: "10001", debit: 5_950, credit: 0 },
+            { account: "9000", debit: 0, credit: 5_000 },
+            { account: nichtFaellig, debit: 0, credit: 950 },
+          ]),
+          buchung("bezahlt-debitor", "2026-02-02", satz(a.bank, "10001", 5_950)),
+          buchung("erloes", "2026-02-02", satz("9000", a.erloese[1900], 5_000)),
+          umbuchung("umbuchung-1", "2026-02-28"),
+          rechnungMitSteuerAuf(nichtFaellig),
+          rate("zahlung", "2026-11-02"),
+          umbuchung("umbuchung-2", "2026-11-30"),
+        ]);
+        expect(await mitGegenprobe(2026)).toMatchObject({
+          gewinn: 11_900,
+          ustJeMonat: [
+            [2, 950],
+            [11, 950],
+          ],
+        });
+      });
+
+      it("Umsatz- und Vorsteuer gleich hoch, zum Jahresende in einer Buchung abgeschlossen: Der Abschluss ist keine Umbuchung", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          buchung("vortrag", "2026-01-01", [...satz(a.vorsteuer[1900], "9000", 1_900), ...satz("9000", nichtFaellig, 1_900)]),
+          buchung("abschluss", "2026-12-31", [...satz("9000", a.vorsteuer[1900], 1_900), ...satz(nichtFaellig, "9000", 1_900)]),
+        ]);
+        expect(await jahr(2026)).toEqual({ gewinn: 0, ustJeMonat: [] });
+      });
+
       it("nicht umgebucht, zum Jahresende mit der Bank in einer Buchung abgeschlossen: Die Steuer zählt nicht", async () => {
         await reset(kr, mode);
         await importieren(kr, [
