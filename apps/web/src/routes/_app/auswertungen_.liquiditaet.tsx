@@ -4,6 +4,7 @@ import {
   ALLE_PLANPOSTEN,
   HORIZONTE,
   HORIZONT_KEYS,
+  NEUER_PLANPOSTEN,
   STANDARD_HORIZONT,
   SZENARIO_TAGE_MAX,
   SZENARIO_TAGE_STANDARD,
@@ -22,7 +23,7 @@ import { LiquiditaetVerlauf } from "../../components/LiquiditaetVerlauf.tsx";
 import { LohnVorschauKarte } from "../../components/LohnVorschauKarte.tsx";
 import { ZahlungsverhaltenKarte } from "../../components/ZahlungsverhaltenKarte.tsx";
 import { MindestbestandKarte } from "../../components/MindestbestandKarte.tsx";
-import { NEUER_PLANPOSTEN, PlanpostenAbgelaufen, PlanpostenKarte, suchePlanpostenZu } from "../../components/PlanpostenKarte.tsx";
+import { PlanpostenAbgelaufen, PlanpostenKarte, suchePlanpostenZu } from "../../components/PlanpostenKarte.tsx";
 import { SteuerRuecklageKarte } from "../../components/SteuerRuecklageKarte.tsx";
 import { darf } from "../../lib/rollen.ts";
 import { getLiquiditaet, getSteuerRuecklage } from "../../server/functions/liquiditaet.ts";

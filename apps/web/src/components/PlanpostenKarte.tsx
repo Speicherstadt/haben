@@ -1,4 +1,4 @@
-import { SICHERHEITEN, formatEuro, planpostenAbgelaufenText, planpostenRhythmusText, wirkung, type Planposten } from "@haben/core";
+import { NEUER_PLANPOSTEN, SICHERHEITEN, formatEuro, planpostenAbgelaufenText, planpostenRhythmusText, wirkung, type Planposten } from "@haben/core";
 import { useEffect, useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import type { Notice } from "../lib/use-action.ts";
@@ -14,9 +14,6 @@ import { Status, Trait } from "./Status.tsx";
  * Inhaber pflegt sie, die Steuerberatung sieht sie. Welcher Dialog offen ist, steht in der Adresse, damit ein Posten im
  * Verlauf und das MCP-Werkzeug darauf verlinken können.
  */
-
-/** Wert in der Adresse für den Dialog „Planposten hinzufügen“ */
-export const NEUER_PLANPOSTEN = "neu";
 
 /** Suche ohne den Dialog dieses Planpostens; ist inzwischen ein anderer offen, bleibt der */
 export const suchePlanpostenZu = <S extends { planposten?: string | undefined }>(suche: S, id: string): S =>

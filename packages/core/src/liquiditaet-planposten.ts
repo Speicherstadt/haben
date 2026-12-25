@@ -72,6 +72,9 @@ export function planpostenAbgelaufenText(text: string, letzter: string): string 
 /** Szenario: alle Planposten weglassen statt eines einzelnen */
 export const ALLE_PLANPOSTEN = "alle";
 
+/** Wert in der Adresse für den Dialog „Planposten hinzufügen“; hier statt an der Karte, sonst lüde die Prüfung der Adresse sie beim Start mit */
+export const NEUER_PLANPOSTEN = "neu";
+
 /** Die Posten ohne den Planposten mit dieser ID bzw. ohne alle */
 export function ohnePlanposten(posten: readonly LiquiditaetsPosten[], id: string): LiquiditaetsPosten[] {
   return posten.filter(({ quelle }) => quelle.art !== "planposten" || (id !== ALLE_PLANPOSTEN && quelle.id !== id));
