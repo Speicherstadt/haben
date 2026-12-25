@@ -186,9 +186,18 @@ describe("Richtung in eigener Spalte (#521)", () => {
   it.each([
     ["eine Zeile über 0,00 €", "01.10.2026;-1,00;S\n02.10.2026;2,00;H\n03.10.2026;0,00;S\n"],
     ["nur Eingänge mit Plus", "01.10.2026;+1,00;H\n02.10.2026;+2,00;H\n"],
+    ["Plus hinter der Währung", "01.10.2026;EUR +1,00;H\n02.10.2026;EUR +2,00;H\n"],
   ])("schlägt die Richtung nicht vor, wenn alle Beträge ihr Vorzeichen tragen: %s", (_fall, zeilen) => {
     const file = read(`Datum;Betrag;S/H\n${zeilen}`);
     expect(suggestBankMapping(file.records, 0).columns.direction).toBeNull();
+  });
+
+  it.each([
+    ["0,00 € mit Plus", "Zweck", "+0,00"],
+    ["ein Plus im Zweck", "Telefon +49 941 1", "2,00"],
+  ])("schlägt die Richtung vor, wenn kein Betrag ein Vorzeichen trägt: %s zählt nicht", (_fall, zweck, betrag) => {
+    const file = read(`Datum;Betrag;S/H;Zweck\n01.10.2026;1,00;H;Zweck\n02.10.2026;${betrag};H;${zweck}\n`);
+    expect(suggestBankMapping(file.records, 0).columns.direction).toBe(2);
   });
 
   it("schlägt die Richtung vor, wenn ein Plus ihr widerspricht: Die Zeilen sind dann Fehler, keine Eingänge", () => {

@@ -118,6 +118,11 @@ describe("Hinweise unter „Vorzeichen umkehren“ (#521)", () => {
     expect(html({})).toContain("Vorzeichen umkehren");
   });
 
+  it("zeigt den Haken so, wie er in der Zuordnung steht", () => {
+    expect(html({})).not.toMatch(/<input[^>]* checked/);
+    expect(html({ mapping: { ...STORED, invertSign: true } })).toMatch(/<input[^>]* checked/);
+  });
+
   it("warnt im Warnton, ohne den früheren Import falsch zu nennen, und führt zur Doku", () => {
     const warnung = html({ geaendert: true });
     expect(warnung).toMatch(/aria-live="polite"><div class="banner">/);

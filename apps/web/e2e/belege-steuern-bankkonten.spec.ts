@@ -483,6 +483,9 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await zuordnen("ohne-minus.csv", Buffer.from("Datum;Betrag;Zweck\n15.01.2026;64,90;Bürobedarf\n16.01.2026;-12,00;Rückgabe\n"));
   await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.202664,90 €Bürobedarf");
   await expect(dialog.getByRole("status")).toContainText("2 Umsätze. 1 Ausgang, 1 Eingang.");
+  // Die Zuordnung am Konto gilt für eine andere Kopfzeile: nichts, womit Haben vergleichen könnte
+  const warnung = dialog.getByText(/^Richtung oder Vorzeichen sind anders als beim letzten Import in dieses Konto\./);
+  await expect(warnung).toHaveCount(0);
   await umkehren.check();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Bürobedarf" })).toHaveText("15.01.2026-64,90 €Bürobedarf");
   await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
@@ -492,7 +495,9 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   // Beim Ändern ist der Haken noch gesetzt. Ohne ihn warnt der Dialog
   await page.getByRole("button", { name: "Zuordnung ändern" }).last().click();
   await expect(umkehren).toBeChecked();
-  const warnung = dialog.getByText(/^Richtung oder Vorzeichen sind anders als beim letzten Import in dieses Konto\./);
+  // Ein anderer Zweck ändert nur die Dubletten, nicht das Vorzeichen
+  await dialog.getByLabel("Verwendungszweck", { exact: true }).selectOption("");
+  await expect(dialog.getByText("erkennt Haben dann nicht mehr als Dubletten")).toBeVisible();
   await expect(warnung).toHaveCount(0);
   await umkehren.uncheck();
   await expect(warnung).toBeVisible();

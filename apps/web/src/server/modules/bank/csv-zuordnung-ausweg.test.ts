@@ -120,8 +120,8 @@ describe.skipIf(!testDatabaseUrl)("Nach einem Import mit falschem Vorzeichen (Po
     );
     await u.bank.excludeAccount(actor, alt.id);
     const neu = await karte();
-    expect(await importieren(neu.id, RICHTIG)).toMatchObject({ added: 5 });
     await u.bank.updateAccount(actor, { id: neu.id, name: "Firmenkarte", purpose: "kreditkarte", anfangsbestand });
+    expect(await importieren(neu.id, RICHTIG)).toMatchObject({ added: 5 });
     const [bestand] = await u.sql`select amount from bank_opening_balances where bank_account_id = ${neu.id}`;
     expect(Number(bestand!.amount)).toBe(-100);
   });
