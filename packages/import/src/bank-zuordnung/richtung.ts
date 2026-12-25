@@ -17,17 +17,21 @@ export function directionOf(value: string): "ausgang" | "eingang" | null {
 }
 
 /**
- * „Soll/Haben-Kennzeichen“ in einem Kontoauszug nennt die Richtung, S ist ein Ausgang. So heißt aber auch Feld 2 im
- * DATEV-Buchungsstapel. Dazu die Formatbeschreibung: „Soll-/Haben-Kennzeichnung bezieht sich auf das Feld #7 Konto“.
- * Steht die Bank im Konto, ist S dort ein Eingang, steht sie im Gegenkonto (Feld 8), ein Ausgang. Der Name allein
- * entscheidet es also nicht, deshalb ordnet die Person die Spalte selbst zu (unassignedDirection).
+ * „Soll/Haben-Kennzeichen“ in einem Kontoauszug nennt die Richtung, S ist dort üblicherweise ein Ausgang (keine
+ * Beispieldatei); ob die Datei es so meint, zeigt die Vorschau an der Zahl der Ausgänge und Eingänge. So heißt aber auch
+ * Feld 2 im DATEV-Buchungsstapel. Dazu die Formatbeschreibung: „Soll-/Haben-Kennzeichnung bezieht sich auf das Feld #7
+ * Konto“. Steht die Bank im Konto, ist S dort ein Eingang, steht sie im Gegenkonto (Feld 8), ein Ausgang. Der Name
+ * allein entscheidet es also nicht, deshalb ordnet die Person die Spalte selbst zu (unassignedDirection).
  * https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch
  */
 const KONTOBEZUG = normalizeColumnName("Soll/Haben-Kennzeichen");
 
 export const isDatevSideColumn = (name: string) => normalizeColumnName(name) === KONTOBEZUG;
 
-/** Spalten, deren Name nur die Richtung meinen kann. „Soll/Haben“ kann auch ein Betrag sein, „Richtung“ etwas anderes. */
+/**
+ * Spalten, deren Name sagt, dass sie eine Richtung nennen; welche Seite S im DATEV-Buchungsstapel meint, sagt er nicht
+ * (isDatevSideColumn). „Soll/Haben“ kann auch ein Betrag sein, „Richtung“ etwas anderes.
+ */
 const EINDEUTIG = ["CdtDbtInd", "Soll/Haben-Kennzeichen", "S/H", "Debit/Credit"].map(normalizeColumnName);
 
 /**

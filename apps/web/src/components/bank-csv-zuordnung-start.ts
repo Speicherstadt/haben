@@ -87,9 +87,10 @@ export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile[
     zuordnungBeginnen(records, null, headerRow),
   );
   const amountFormat = mapping.amountFormat === gespeichert.amountFormat ? neu.mapping.amountFormat : mapping.amountFormat;
-  // Mit einer Richtung oder Soll und Haben im Vorschlag gibt es den Haken nicht
-  const selbstUmgekehrt = Boolean(mapping.invertSign && !gespeichert.invertSign) && vorzeichenZaehlt(neu.mapping);
-  return { ...neu, mapping: { ...neu.mapping, amountFormat, ...(selbstUmgekehrt && { invertSign: true }) } };
+  const start = { ...neu, mapping: { ...neu.mapping, amountFormat } };
+  if (!mapping.invertSign || gespeichert.invertSign) return start;
+  // Den selbst gesetzten Haken gibt es nicht, wenn der Vorschlag Richtung oder Soll und Haben mitbringt; der Dialog sagt es
+  return vorzeichenZaehlt(neu.mapping) ? { ...start, mapping: { ...start.mapping, invertSign: true } } : { ...start, umkehrenEntfallen: true };
 }
 
 /**

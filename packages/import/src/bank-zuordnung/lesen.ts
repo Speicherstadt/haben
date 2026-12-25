@@ -128,26 +128,29 @@ export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCs
   return { header, columns, amountFormat };
 }
 
-/** Nennt die Spalte `index` die Richtung zum zugeordneten Betrag? (suggestsDirection) */
-function namesDirection(records: CsvRow[], headerRow: number, { header, columns, amountFormat }: BankCsvMapping, index: number): boolean {
+/** Nennt die Spalte `index` die Richtung zum Betrag, wie Haben ihn liest, auch umgekehrt? (suggestsDirection) */
+function namesDirection(records: CsvRow[], headerRow: number, mapping: BankCsvMapping, index: number): boolean {
+  const { header, columns, amountFormat, invertSign } = mapping;
   const { amount } = columns;
   if (amount === null || amount === undefined) return false;
   const read = amountFormat === "en" ? parseDotAmount : parseGermanAmount;
   const rows = records.slice(headerRow + 1).map(({ cells }) => {
     const betrag = cells[amount] ?? "";
-    return { cents: read(betrag), plus: betrag.includes("+"), value: cells[index] ?? "" };
+    const cents = read(betrag);
+    return { cents: invertSign && cents !== null ? -cents : cents, plus: betrag.includes("+"), value: cells[index] ?? "" };
   });
   return suggestsDirection(header[index] ?? "", rows);
 }
 
 /**
  * Name der Spalte „Soll/Haben-Kennzeichen“, solange keine Spalte als Richtung zugeordnet ist: Haben schlägt sie nicht vor
- * (isDatevSideColumn), ohne sie wären aber alle Beträge ohne Minus Eingänge. Null, wenn es sie nicht gibt oder das
- * Vorzeichen am Betrag schon dasselbe sagt.
+ * (isDatevSideColumn), ohne sie wären aber alle Beträge ohne Minus Eingänge. Null, wenn es sie nicht gibt, sie
+ * leer ist oder das Vorzeichen am Betrag schon dasselbe sagt, auch umgekehrt mit „Vorzeichen umkehren“.
  */
 export function unassignedDirection(records: CsvRow[], headerRow: number, mapping: BankCsvMapping): string | null {
   const index = mapping.header.findIndex(isDatevSideColumn);
   if (index < 0 || (mapping.columns.direction ?? null) !== null) return null;
+  if (sampleCells(records, headerRow, index, records.length).length === 0) return null;
   return namesDirection(records, headerRow, mapping, index) ? (mapping.header[index] ?? null) : null;
 }
 
