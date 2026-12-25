@@ -5,13 +5,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod/mini";
 import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentVorschau.tsx";
-import { Field } from "../../../components/Field.tsx";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
+import { MarkenprofilFilter } from "../../../components/MarkenprofilFilter.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
 import { EntwurfLoeschenDialog, entwurfLoeschenPunkt, useEntwurfLoeschen, ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
-import { Select } from "../../../components/Select.tsx";
 import { isoDatum, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
 import { FILTER_NAME, filterRechnungen, profileMitRechnungen, RECHNUNGSFILTER } from "../../../lib/rechnungsliste.ts";
 import { ForeignInvoiceImport } from "../../../components/ForeignInvoiceImport.tsx";
@@ -110,7 +109,6 @@ function RechnungsFilter({
   const rolle = Route.useRouteContext().user.role;
   const { von, bis, marke } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const profile = profileMitRechnungen(markenprofile, invoices, marke);
   return (
     <FilterLeiste label="Rechnungen filtern" zaehler={zaehlerText(gezeigt, invoices.length, ["Rechnung", "Rechnungen", "Rechnungen"])}>
       <FilterSuche label="Rechnungen durchsuchen" placeholder="Suchen: Nummer, Kunde oder Text" value={query} onChange={setQuery} />
@@ -121,19 +119,11 @@ function RechnungsFilter({
       {/* „vertrieb“ sieht nur Entwürfe: Die Stände blieben leer (#607) */}
       {rolle !== "vertrieb" && <StandFilter ueberfaellig={ueberfaellig} />}
       {markenprofile.length > 1 && (
-        <Field label="Markenprofil" hideLabel>
-          {(control) => (
-            <Select
-              {...control}
-              value={profile.some((p) => p.id === marke) ? marke! : ""}
-              options={[
-                { value: "", label: "Alle Markenprofile" },
-                ...profile.map((p) => ({ value: p.id, label: p.isDefault ? `${p.name} (Standard)` : p.name })),
-              ]}
-              onChange={(value) => void navigate({ search: (prev) => ({ ...prev, marke: value || undefined }), resetScroll: false })}
-            />
-          )}
-        </Field>
+        <MarkenprofilFilter
+          profile={profileMitRechnungen(markenprofile, invoices, marke)}
+          gewaehlt={marke}
+          onWahl={(id) => void navigate({ search: (prev) => ({ ...prev, marke: id }), resetScroll: false })}
+        />
       )}
     </FilterLeiste>
   );

@@ -3,6 +3,7 @@ import { istAnzahlung, kostenNachWechsel, type Kostenvorgabe, OHNE_KOSTENSTELLEN
 import { schema, type Tx } from "../../db/index.ts";
 import { markenprofilKostenstellen } from "../stammdaten/index.ts";
 import type { DraftInput } from "./draft-schema.ts";
+import { InvoiceError } from "./invoice-error.ts";
 import type { Invoice } from "./invoices.ts";
 
 /*
@@ -80,7 +81,8 @@ export async function mitMarkenKostenstellen(tx: Tx, input: DraftInput, profil: 
 }
 
 /**
- * Ändert die API Kunde und damit Markenprofil oder die Rechnungsart, wechseln die Kostenstellen mit, wie im Editor.
+ * Ändert die API Kunde und damit Markenprofil oder die Rechnungsart, wechseln die Kostenstellen mit. Der Editor wechselt sie
+ * schon beim Wählen und schickt das Ergebnis mit.
  * `bisher` ist der gespeicherte Entwurf, `neuesProfil` das Profil danach. Kommt oder geht der Bezug auf eine ersetzte
  * Rechnung, gehört die bisherige Zuordnung nicht mehr dazu, und der Entwurf bekommt sie wie ein neuer.
  */
@@ -106,8 +108,14 @@ export async function kostenstellenNachApiAenderung(
  * Positionen bekommen die Vorgabe des Entwurfs: Jede andere Zuordnung fiele weg, ebenso eine inzwischen archivierte, denn
  * die belegt neue Positionen nicht mehr vor (positionenMitVorgabe). Die Sperre hält den Stand bis dorthin.
  */
-export async function hatEigeneKostenstellen(tx: Tx, draft: Pick<Invoice, "id" | "defaultKost1Id" | "defaultKost2Id">): Promise<boolean> {
+async function hatEigeneKostenstellen(tx: Tx, draft: Pick<Invoice, "id" | "defaultKost1Id" | "defaultKost2Id">): Promise<boolean> {
   const lines = await zuordnungen(tx, draft.id);
   if (lines.some((line) => line.kost1Id !== draft.defaultKost1Id || line.kost2Id !== draft.defaultKost2Id)) return true;
   return lines.length > 0 && (await gesperrteKostenstellen(tx, draft)).some(({ archivedAt }) => archivedAt !== null);
+}
+
+/** Lehnt neue Positionen der API ab, mit denen eine Zuordnung verloren ginge. Eine Ersatzrechnung bekommt die der ersetzten. */
+export async function pruefeApiPositionen(tx: Tx, draft: Invoice, replacesInvoiceId: string | null): Promise<void> {
+  if (replacesInvoiceId || draft.replacesInvoiceId || !(await hatEigeneKostenstellen(tx, draft))) return;
+  throw new InvoiceError("Die REST-API überträgt keine Kostenstellen. Bearbeite die Positionen dieses Entwurfs in Haben.");
 }

@@ -40,7 +40,7 @@ import { replacementQuote } from "./invoice-replacement.ts";
 import { correctionBasis, correctionTaxes, euroTaxes, storeInvoiceTaxes, type CorrectionBasis } from "./invoice-taxes.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 import { draftMandateProblem, paymentColumns } from "./lastschrift.ts";
-import { hatEigeneKostenstellen, kostenstellenNachApiAenderung, mitMarkenKostenstellen } from "./marken-kostenstellen.ts";
+import { kostenstellenNachApiAenderung, mitMarkenKostenstellen, pruefeApiPositionen } from "./marken-kostenstellen.ts";
 import { customerChangeProblem } from "./leistungen-kunde.ts";
 import { lineLayout } from "./draft-line.ts";
 import { deliveryAddressColumn } from "./delivery-address.ts";
@@ -290,9 +290,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     await assertDraftVersion(tx, "rechnung", id, basis, (message) => new InvoiceError(message));
     const apiAenderung = api !== undefined;
     const replacesInvoiceId = proposed.replacesInvoiceId === undefined ? draft.replacesInvoiceId : proposed.replacesInvoiceId;
-    if (api === "ersetzen" && !replacesInvoiceId && !draft.replacesInvoiceId && (await hatEigeneKostenstellen(tx, draft))) {
-      throw new InvoiceError("Die REST-API überträgt keine Kostenstellen. Bearbeite die Positionen dieses Entwurfs in Haben.");
-    }
+    if (api === "ersetzen") await pruefeApiPositionen(tx, draft, replacesInvoiceId);
     await assertQuotesLocked(tx, quoteIds, [id, replacesInvoiceId], [proposed.quoteId]);
     const quoteId = await lockDraftReferences(tx, { ...proposed, replacesInvoiceId }, id, draft.kind);
     const positionen =
@@ -310,7 +308,6 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
       factoring: apiAenderung || proposed.factoring === undefined ? draft.factoring : proposed.factoring,
       lines: positionen?.filter((line) => !line.deductionOf).map(lineInputOf) ?? proposed.lines,
     };
-    // Der Editor wechselt die Kostenstellen der Marke schon beim Wählen und schickt das Ergebnis mit
     const input = apiAenderung ? await kostenstellenNachApiAenderung(tx, eingabe, draft, letterheadProfileId) : eingabe;
     // Die API hat den Gesamtrabatt an Positionen geprüft, die sie vor der Sperre gelesen hat
     const discountProblem = positionen && documentDiscountProblem(input.lines, input.discount);

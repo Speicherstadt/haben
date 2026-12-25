@@ -1,5 +1,4 @@
 import {
-  groupedQuoteLineNumbers,
   type OutgoingTaxDetails,
   outgoingTaxIssues,
   type PaymentMethod,
@@ -19,10 +18,10 @@ import {
   befreiungFehlt,
 } from "@haben/core";
 import { land } from "../lib/land.ts";
-import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
-import { positionenFehler, updateEditorLine } from "../lib/editor-lines.ts";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { positionenFehler } from "../lib/editor-lines.ts";
 import { formatDate } from "../lib/format.ts";
-import { type Kostenvorgabe, kostenstellenDesProfils, type ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
+import { kostenstellenDesProfils, type ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat, ZAHLUNGSZIEL_FEHLER } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -35,10 +34,9 @@ import { RecurringAbschnitte, RECURRING_ABSCHNITT_ID, RECURRING_FELDER } from ".
 import { type FormState, RecurringDetails, RecurringPreview, RecurringSchedule } from "./RecurringFormParts.tsx";
 import { type LineState, lineState, type ParsedLine, parseLine, type RecurringLine } from "./RecurringLines.tsx";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
+import { SerienKostenstellen } from "./RecurringKostenstellen.tsx";
 import { RecurringLinesCard } from "./RecurringLinesCard.tsx";
 import { RecurringSheet } from "./RecurringSheet.tsx";
-import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
-import { Rechnungskostenstelle } from "./InvoiceEditorKostenstellen.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 import type { MarkenprofilOption } from "./ContactWeitereAngaben.tsx";
@@ -151,6 +149,7 @@ export function RecurringForm({
   const abschnitte = useAbschnitte({ ids: RECURRING_ABSCHNITT_ID, felder: RECURRING_FELDER, formId: RECURRING_FORM_ID, busy, runAction: run });
 
   const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, lines, kleinunternehmer);
+  const vorgabe = kostenstellenDesProfils(markenprofile, v.letterheadProfileId || contacts.find((c) => c.id === v.contactId)?.letterheadProfileId);
   const { form, error, check } = useSubmitCheck(fehler);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -207,15 +206,7 @@ export function RecurringForm({
               abschnitt={abschnitte.abschnitt}
               arbeitskosten={arbeitskosten}
               setArbeitskosten={setArbeitskosten}
-              kostenstellen={
-                <SerienKostenstellen
-                  kostenstellen={kostenstellen}
-                  lines={lines}
-                  setLines={setLines}
-                  grouped={v.groupedNumbering}
-                  vorgabe={kostenstellenDesProfils(markenprofile, v.letterheadProfileId || contacts.find((c) => c.id === v.contactId)?.letterheadProfileId)}
-                />
-              }
+              kostenstellen={<SerienKostenstellen v={v} kostenstellen={kostenstellen} lines={lines} setLines={setLines} vorgabe={vorgabe} />}
             />
           </fieldset>
         </form>
@@ -282,67 +273,6 @@ function vorlageWerte(
     letterheadProfileId: v.letterheadProfileId || null,
     contactPersonId: v.contactPersonId || null,
   };
-}
-
-/** Wert des Eintrags „Wie Markenprofil“ in der Auswahl; gespeichert wird nichts (undefined) */
-const WIE_PROFIL = "profil";
-
-/**
- * Je Position wie auf der Rechnung. Eine ohne eigene Wahl folgt dem Markenprofil (#245) und bekommt dessen Kostenstellen bei
- * jedem Lauf; „Ohne Kostenstelle“ hält fest, dass sie keine haben soll.
- */
-function SerienKostenstellen({
-  kostenstellen,
-  lines,
-  setLines,
-  grouped,
-  vorgabe,
-}: {
-  kostenstellen: readonly KostenstellenWahlwert[];
-  lines: readonly LineState[];
-  setLines: Dispatch<SetStateAction<LineState[]>>;
-  grouped: boolean;
-  /** Kostenstellen des Markenprofils */
-  vorgabe: Kostenvorgabe;
-}) {
-  const [offen, setOffen] = useState<boolean | null>(null);
-  const kost = ({ kost1Id = vorgabe.defaultKost1Id, kost2Id = vorgabe.defaultKost2Id }: LineState) => ({ kost1Id, kost2Id });
-  const zugeordnet = lines.map(kost).filter(({ kost1Id, kost2Id }) => kost1Id || kost2Id).length;
-  if (offen === null && zugeordnet === 0 && !kostenstellen.some((k) => !k.archivedAt)) return null;
-  const nummern = groupedQuoteLineNumbers(lines, grouped);
-  return (
-    <EinklappAbschnitt
-      id="serie-kostenstellen"
-      titel="Kostenstellen je Position"
-      kurz={zugeordnet ? `${zugeordnet} zugeordnet` : undefined}
-      offen={offen === true}
-      onOffen={setOffen}
-      ebene={2}
-    >
-      {lines.map((zeile, i) => (
-        <div className="form-row cols-2" key={zeile.key}>
-          {(["kost1", "kost2"] as const).map((dimension) => {
-            const feld = `${dimension}Id` as const;
-            const vomProfil = kostenstellen.find((k) => k.id === (dimension === "kost1" ? vorgabe.defaultKost1Id : vorgabe.defaultKost2Id));
-            return (
-              <Rechnungskostenstelle
-                key={feld}
-                kostenstellen={kostenstellen}
-                dimension={dimension}
-                label={`${dimension.toUpperCase()} Position ${nummern[i]}`}
-                zuerst={vomProfil ? [{ value: WIE_PROFIL, label: `Wie Markenprofil: ${vomProfil.code} ${vomProfil.name}` }] : []}
-                value={vomProfil && zeile[feld] === undefined ? WIE_PROFIL : (zeile[feld] ?? "")}
-                onChange={(id) => {
-                  const wahl = { [feld]: id === WIE_PROFIL ? undefined : id || null };
-                  setLines((prev) => prev.map((line) => (line.key === zeile.key ? updateEditorLine(line, wahl) : line)));
-                }}
-              />
-            );
-          })}
-        </div>
-      ))}
-    </EinklappAbschnitt>
-  );
 }
 
 /** Stand zum Bearbeiten aus den gespeicherten Werten; die Positionen führt das Formular getrennt */

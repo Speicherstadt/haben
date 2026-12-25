@@ -200,6 +200,26 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellen des Markenprofils in Rechnungen
     },
   );
 
+  it("Auswertungen › Kostenstellen zeigt mit dem Filter den Ertrag der Marke, auch wenn die andere Dimension je Position wechselt (#3669)", async () => {
+    const { kostenstellenBericht } = await import("../auswertungen/index.ts");
+    const lines = [line, { ...line, unitPrice: 50_000, kost2Id: teamNord }, { ...line, unitPrice: 7_000, kost1Id: kostProjekt }];
+    for (const extra of [{ lines }, { letterheadProfileId: null, lines: [{ ...line, unitPrice: 900 }] }]) {
+      const { id } = await rechnungen.createDraft(actor, await eingabe(extra));
+      await rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand);
+    }
+    const ertraege = async (filter: { kost1?: string; kost2?: string }) =>
+      (await kostenstellenBericht({ ...filter, seite: 1 })).gruppen.map(({ kost1, kost2, ertrag }) => [kost1, kost2, ertrag]);
+    expect(await ertraege({ kost1: "STUDIO" })).toEqual([
+      ["STUDIO", "TEAM_N", 50_000],
+      ["STUDIO", "TEAM_S", 100_000],
+    ]);
+    expect(await ertraege({ kost2: "TEAM_S" })).toEqual([
+      ["PROJEKT", "TEAM_S", 7_000],
+      ["STUDIO", "TEAM_S", 100_000],
+    ]);
+    expect(await ertraege({ kost1: "" })).toEqual([[null, null, 900]]);
+  });
+
   it("die Rechnung aus einem Angebot bekommt die des Angebotsprofils", async () => {
     const entwurf = await rechnungen.createQuoteDraft(actor, {
       ...(await rechnungen.newQuoteDefaults("2026-09-05")),
