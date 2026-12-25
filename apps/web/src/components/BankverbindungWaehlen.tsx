@@ -25,8 +25,8 @@ export function BankverbindungWaehlen({
   const [offen, setOffen] = useState(false);
   return (
     <>
-      <button type="button" className="btn btn-sm" onClick={() => setOffen(true)} aria-label="Bankverbindung für diesen Beleg ändern">
-        Ändern
+      <button type="button" className="btn btn-sm" onClick={() => setOffen(true)}>
+        Andere Bankverbindung
       </button>
       {offen && (
         <WahlDialog documentId={documentId} iban={iban} rechnungsIban={rechnungsIban} bankverbindungen={bankverbindungen} onClose={() => setOffen(false)} />

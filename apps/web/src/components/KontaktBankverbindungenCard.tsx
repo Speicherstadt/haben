@@ -55,7 +55,6 @@ export function KontaktBankverbindungenCard({ contact, bankverbindungen, ibansMi
     }, meldung);
   }
 
-  const bevorzugen = (iban: string) => bankverbindungen.map((b) => ({ ...b, bevorzugt: b.iban === iban }));
   const weitereAktive = bankverbindungen.filter((b) => b.aktiv && !b.bevorzugt).length;
   const bearbeitet = bankverbindungen.find((b) => b.iban === offen) ?? null;
 
@@ -106,7 +105,6 @@ export function KontaktBankverbindungenCard({ contact, bankverbindungen, ibansMi
           loeschbar={!ibansMitUeberweisung.includes(b.iban)}
           aendernRef={(el) => void aendern.current.set(b.iban, el)}
           onAendern={() => setOffen(b.iban)}
-          onBevorzugen={() => speichern(bevorzugen(b.iban), `Überweisungen gehen jetzt an ${nameVon(b)}.`, b.iban)}
           onUmschalten={() => umschalten(b)}
           onLoeschen={() => setLoeschen(b)}
         />
@@ -178,7 +176,6 @@ function BankverbindungZeile({
   loeschbar,
   aendernRef,
   onAendern,
-  onBevorzugen,
   onUmschalten,
   onLoeschen,
 }: {
@@ -188,7 +185,6 @@ function BankverbindungZeile({
   loeschbar: boolean;
   aendernRef: (el: HTMLButtonElement | null) => void;
   onAendern: () => void;
-  onBevorzugen: () => void;
   onUmschalten: () => void;
   onLoeschen: () => void;
 }) {
@@ -211,11 +207,6 @@ function BankverbindungZeile({
         <button type="button" className="btn btn-sm" ref={aendernRef} disabled={gesperrt} onClick={onAendern} aria-label={`${name} ändern`}>
           Ändern
         </button>
-        {b.aktiv && !b.bevorzugt && (
-          <button type="button" className="btn btn-sm" disabled={gesperrt} onClick={onBevorzugen} aria-label={`${name} als bevorzugt setzen`}>
-            Als bevorzugt setzen
-          </button>
-        )}
         {(wegbar || !b.aktiv) && (
           <button
             type="button"

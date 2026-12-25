@@ -35,7 +35,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `kleinunternehmer_changes` | [Kleinunternehmer-Verlauf](architektur.md#firmendaten-und-steuerstatus) mit Stand, Tag der Umstellung oder angegebenem Tag und Kettenposition der Firmendaten | nur anhängen über den Trigger auf `company`, Audit, kein `TRUNCATE` |
 | `einrichtung` | [Fragen zur Einrichtung](einrichtung.md#fragen-zur-einrichtung): ausgeblendete Menüpunkte (Pfad) und Funktionen, wann die Fragen zuletzt durchgegangen sind und ob Rechtsform oder Kleinunternehmer mit „weiß ich nicht“ offen sind | Audit, kein `TRUNCATE` |
 | `elster_certificates` | ELSTER-Zertifikatsdatei, verschlüsselt | Audit ohne Chiffrat und PIN |
-| `contacts` | Kunden und Lieferanten, mit Herkunft aus Lexoffice und externer Referenz eines Dienstes (`external_source`, `external_id`, zusammen eindeutig) | versioniert, löschbar, solange nichts darauf verweist, Audit, kein `TRUNCATE` |
+| `contacts` | Kunden und Lieferanten, mit Bankverbindungen als Liste (`bankverbindungen`; `iban` ist die bevorzugte daraus, ein `CHECK` hält beide gleich), Herkunft aus Lexoffice und externer Referenz eines Dienstes (`external_source`, `external_id`, zusammen eindeutig) | versioniert, löschbar, solange nichts darauf verweist, Audit, kein `TRUNCATE` |
 | `contact_versions` | Stand eines Kontakts je Version, auch nach dessen Löschen (ohne Fremdschlüssel) | nur anhängen, Audit |
 | `tags` | Tags (#2377): Name bis 40 Zeichen ohne Komma, eindeutig ohne Rücksicht auf Groß- und Kleinschreibung | löschbar, Audit, kein `TRUNCATE` |
 | `contact_tags` | Zuordnung eines Tags zu einem Kontakt, nicht Teil der Kontaktversion | löschbar, Audit, kein `TRUNCATE` |
@@ -127,7 +127,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sepa_transfer_items` | Je Beleg eine Überweisung der Datei: EndToEndId (eindeutig), Betrag, Skonto, Empfänger, IBAN, Verwendungszweck | nur anhängen, Audit |
 | `sepa_direct_debits` | Erzeugte Lastschriftdateien mit Gläubigerkonto, Anzahl, Summe und XML | nur anhängen, Audit mit SHA-256 statt XML |
 | `sepa_direct_debit_items` | Je Rechnung eine Lastschrift der Datei: Mandat, Sammler, EndToEndId (eindeutig), Verfahren, Sequenz (FRST, RCUR), Einzugstag, Betrag, Konto, Verwendungszweck | nur anhängen, Audit |
-| `document_iban_decisions` | Entscheidung je Beleg, welche IBAN gilt, wenn die E-Rechnung (BT-84) eine andere nennt als der Kontakt: Kontakt- und Rechnungs-IBAN beim Entscheiden, Wahl, Person | nur anhängen, Audit |
+| `document_iban_decisions` | Entscheidung je Beleg, welche IBAN gilt, wenn die E-Rechnung (BT-84) eine andere nennt als der Kontakt oder die Person eine andere seiner Bankverbindungen wählt: Kontakt- und Rechnungs-IBAN beim Entscheiden, Wahl, Person | nur anhängen, Audit |
 | `bank_connections` | Zustimmungen für den Kontoabruf über Enable Banking: Bank, Status, Ablauf, beim Verbinden gewählter Abrufbeginn, die freigegebenen Konten in Euro mit IBAN und die gewählten mit Abrufstand | Audit ohne Chiffrat |
 | `allocations` | Zuordnung eines Umsatzes (ganz oder teilweise); die Rückzahlung einer Überzahlung verweist mit `overpayment_id` auf die Überzahlung (Check: nur bei der Art `ueberzahlung`, Pflicht beim Ausgang) | nur anhängen, Betragsprüfung, Bezug nur zu einer abgegebenen Voranmeldung, Audit |
 | `allocation_notes` | Notiz zu einer Direktbuchung, jede Fassung eine Zeile mit Benutzer, die jüngste gilt, eine leere entfernt sie | nur anhängen, Audit, `TRUNCATE` gesperrt |

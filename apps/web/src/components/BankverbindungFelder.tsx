@@ -26,7 +26,7 @@ export function BankverbindungText({ bankverbindung: { bezeichnung, iban } }: { 
   return (
     <>
       {bezeichnung && `${bezeichnung} · `}
-      <span className="mono" translate="no">
+      <span className="mono nowrap" translate="no">
         {gruppierteIban(iban)}
       </span>
     </>
@@ -69,7 +69,7 @@ export function BankAngabenFelder({ werte, onChange, error, kontaktName }: Felde
             maxLength={20}
             spellCheck={false}
             autoComplete="off"
-            autoCapitalize="characters"
+            autoCapitalize="off"
             value={werte.bic}
             onChange={(e) => onChange({ bic: e.target.value.toUpperCase() })}
           />

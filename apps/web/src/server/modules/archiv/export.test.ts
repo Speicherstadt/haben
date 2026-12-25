@@ -265,6 +265,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
         "bank/zuordnungen.csv",
         "bank/importe.csv",
         "stammdaten/kontakte.csv",
+        "stammdaten/kontakt-bankverbindungen.csv",
         "stammdaten/kontakt-versionen.csv",
         "stammdaten/bankkonten.csv",
         "stammdaten/firma.json",
@@ -335,6 +336,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
 
     expect(text(files["bank/importe.csv"])).toContain(";dkb.csv;");
     expect(text(files["stammdaten/kontakte.csv"])).toContain("10001;Nordwerk Software GmbH;;Hafenstraße 5;");
+    // Alle Bankverbindungen (#915), kontakte.csv nennt nur die bevorzugte
+    expect(text(files["stammdaten/kontakt-bankverbindungen.csv"])).toMatch(
+      /Kontakt;IBAN;BIC;Kontoinhaber;Bezeichnung;Bevorzugt;Aktiv;Kontakt-ID\r\n[^;]+;[A-Z]{2}\d+;;;;ja;ja;/,
+    );
     // Tags (#2377) von A bis Z mit Komma getrennt, als letzte Spalte: Wer nach Spaltenposition liest, behält seine Werte
     const [kopf, ...kontakte] = text(files["stammdaten/kontakte.csv"]).trimEnd().split("\r\n");
     expect(kopf).toBe(

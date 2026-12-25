@@ -1,6 +1,7 @@
-import { formatEuro, formatPercent, gruppierteIban } from "@haben/core";
+import { formatEuro, formatPercent } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { BankverbindungText } from "../../../components/BankverbindungFelder.tsx";
 import { BankverbindungWaehlen } from "../../../components/BankverbindungWaehlen.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { formatDate } from "../../../lib/format.ts";
@@ -27,7 +28,7 @@ export function BelegGirocode({
   const [offen, setOffen] = useState(false);
   const [mitSkonto, setMitSkonto] = useState(false);
   const variante = (mitSkonto && code.varianten[1]) || code.varianten[0];
-  const bezeichnung = code.bankverbindungen.length > 1 && code.bankverbindungen.find((b) => b.iban === code.iban)?.bezeichnung;
+  const bezeichnung = (code.bankverbindungen.length > 1 && code.bankverbindungen.find((b) => b.iban === code.iban)?.bezeichnung) || "";
   // Der Betrag in der Überschrift nur mit Code: ohne (etwa bei Fremdwährung) stünde dort ein Betrag, den niemand überweist
   return (
     <EinklappAbschnitt
@@ -54,10 +55,7 @@ export function BelegGirocode({
             <dd>{code.name}</dd>
             <dt>IBAN</dt>
             <dd>
-              {bezeichnung && <span className="small muted">{bezeichnung} </span>}
-              <span className="mono" translate="no">
-                {gruppierteIban(code.iban ?? "")}
-              </span>
+              <BankverbindungText bankverbindung={{ iban: code.iban ?? "", bezeichnung }} />
             </dd>
             <dt>Betrag</dt>
             <dd className="amount">{formatEuro(variante.amount)}</dd>

@@ -1,4 +1,3 @@
-import { gruppierteIban } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -6,7 +5,6 @@ import { useAction } from "../lib/use-action.ts";
 import { saveZahlerIbanFn } from "../server/functions/bank.ts";
 import type { ZahlerIban } from "../server/modules/bank/index.ts";
 import { BankverbindungSpeichernDialog } from "./BankverbindungSpeichernDialog.tsx";
-import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 
 /** Zahlung eines Kunden von einer IBAN, die sein Kontakt nicht kennt (#915): Sie kommt nie still dazu, nur über „Im Kontakt speichern“ */
@@ -19,14 +17,9 @@ export function ZahlerIbanAngebot({ transactionId, zahler }: { transactionId: st
     <>
       <NoticeBanner notice={notice} />
       {zahler && (
-        <div className="banner banner-info banner-aktion">
-          <Icon name="info" />
-          <span>
-            „{zahler.contactName}“ zahlt von einer IBAN, die im Kontakt nicht steht:{" "}
-            <span className="mono" translate="no">
-              {gruppierteIban(zahler.iban)}
-            </span>
-          </span>
+        // Die IBAN selbst steht oben am Umsatz
+        <div className="history-row">
+          <span className="small">Die IBAN steht nicht im Kontakt „{zahler.contactName}“.</span>
           <button type="button" className="btn btn-sm" onClick={() => setDialog(true)}>
             Im Kontakt speichern
           </button>

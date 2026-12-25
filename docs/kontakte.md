@@ -25,7 +25,7 @@ Kontakte erreichst du in der Navigation unter **Verkauf › Kontakte**. Es gibt 
 | Straße und Hausnummer, PLZ, Ort | Für das Festschreiben vollständig nötig. Eine deutsche PLZ hat fünf Ziffern, im Ausland ist sie frei, etwa `SW1A 1AA`. Nach einer deutschen PLZ schlägt das Ortsfeld die Orte dazu vor (siehe unten). |
 | Land | Auswahl mit Suche nach dem Namen oder dem Code aus zwei Buchstaben (ISO 3166-1), Vorgabe Deutschland. Andere Länder erscheinen ausgeschrieben in der Anschrift. |
 | USt-IdNr. | Form `DE123456789`, steht dann auf der Rechnung. Leerzeichen, Punkte und Bindestriche nimmt Haben beim Tippen heraus, vor neun Ziffern allein setzt es `DE`. Beim Speichern prüft Haben den Aufbau: eine deutsche hat neun Ziffern nach `DE`, die erste keine 0, die letzte ist die Prüfziffer ([Konstruktionsregeln der UID](https://www.bmf.gv.at/dam/jcr:d6794f8f-d321-43df-9840-1a841f9bf5dc/BMF_UID_Konstruktionsregeln_Stand_November%202020.pdf), DE; beides prüfen das Formular und der [CSV-Import](csv-import.md#kontakte), nicht die [REST-API](api.md)), eine aus einem anderen EU-Mitgliedstaat den Aufbau laut BZSt (Nordirland `XI` zählt zu den Mitgliedstaaten); Nummern von Ländern außerhalb der Tabelle nimmt Haben ungeprüft. Eine gespeicherte, die nicht passt, hält das Speichern anderer Felder nicht auf; erst wer die Nummer ändert, braucht eine passende. Gibt es sie schon bei einem anderen Kontakt, weist Haben mit Link darauf hin; gespeichert wird trotzdem. Die Nummer eines anderen EU-Mitgliedstaats oder Nordirlands (`XI`) [bestätigt das BZSt](#ust-idnr-beim-bzst-bestätigen). |
-| IBAN | Hilft beim Bankabgleich. Wird beim ersten zugeordneten Zahlungseingang automatisch gemerkt, wenn das Feld leer ist. Deutsche IBANen stehen beim Tippen gleich in Vierergruppen (`DE00 XXXX XXXX …`), und das Feld nimmt nach dem Ländercode nur Ziffern und nicht mehr als die zweiundzwanzig Zeichen einer deutschen IBAN an; beim Speichern prüft Haben Form und Prüfziffer (ISO 13616) wie beim Überweisen. Eine gespeicherte IBAN, die nicht passt, hält das Speichern anderer Felder nicht auf. |
+| IBAN | Beim Anlegen im Formular, danach in der Karte [Bankverbindungen](#bankverbindungen). Hilft beim Bankabgleich. Deutsche IBANen stehen beim Tippen gleich in Vierergruppen (`DE00 XXXX XXXX …`), und das Feld nimmt nach dem Ländercode nur Ziffern und nicht mehr als die zweiundzwanzig Zeichen einer deutschen IBAN an; beim Speichern prüft Haben Form und Prüfziffer (ISO 13616) wie beim Überweisen. Eine gespeicherte IBAN, die nicht passt, hält das Speichern anderer Felder nicht auf. |
 | Leitweg-ID | Nur bei Rechnungen an Behörden und andere öffentliche Auftraggeber nötig. Steht auf der Rechnung und in der E-Rechnung. |
 | Unsere Lieferantennummer bei diesem Kunden | Die Nummer, unter der dich der Kunde als Lieferanten führt; größere Kunden ordnen Rechnungen damit zu. Steht im Kopf der Rechnung als „Lieferantennummer“ und in der E-Rechnung. |
 | Standardformat für Rechnungen | ZUGFeRD, XRechnung (CII), XRechnung (UBL) oder „wie in den Einstellungen“. |
@@ -91,6 +91,17 @@ Unter den Karten eines Kontakts steht eingeklappt der Abschnitt **Notizen und Ve
 - **Ausnahme sevDesk:** Der Verlauf aus sevDesk liegt im Wortlaut im Jahresarchiv (`sevdesk/verlauf.csv`, `sevdesk/kontaktnotizen.txt`, `protokoll/audit.csv`), also auch die Notizen von dort. Das Archiv kann die Steuerberatung herunterladen.
 - **Umzug:** Aus [sevDesk](sevdesk.md#tags-kontaktfelder-und-verlauf) kommen die Notizen der Kontakte mit. Beim [Umzug in eine neue Instanz](einrichtung-echtbetrieb.md) gehen sie mit ihrer Zeit mit, als Autor steht dort, wer sie übernommen hat.
 - **Nicht dabei:** eine Erinnerung zu einem Datum, die REST-API und der KI-Assistent.
+
+## Bankverbindungen
+
+Hat ein Lieferant oder Kunde mehrere Konten, trägst du sie auf seiner Detailseite in der Karte **Bankverbindungen** ein, höchstens 10: IBAN und, wenn nötig, Bezeichnung, Kontoinhaber und BIC. Genau eine ist **bevorzugt**.
+
+- **Bevorzugt:** An sie gehen die [Überweisungen](belege-bezahlen.md#überweisen-sepa-datei) aus Haben. Für einen einzelnen Beleg wählst du dort unter **Zum Überweisen** eine andere.
+- **Bekannt** sind alle aktiven: Eine [E-Rechnung](belege-bezahlen.md#abweichende-iban-in-der-e-rechnung) mit einer davon wird nicht gesperrt, und der [Bankabgleich](bank.md#vorschläge) wertet Zahlungen von und an jede als „IBAN bekannt vom Kontakt“ oder „IBAN des Lieferanten“.
+- **Kontoinhaber:** nur, wenn das Konto auf einen anderen Namen läuft. Er steht dann statt des Kontaktnamens in SEPA-Datei und GiroCode.
+- **Neue IBANs** kommen nie still dazu. Nennt eine E-Rechnung eine unbekannte oder zahlt ein Kunde von einer, speicherst du sie nach der Prüfung mit **Im Kontakt speichern** am Beleg oder an der Zahlung. Einzige Ausnahme ist die [erste Zahlung](bank.md#teilzahlungen-und-mehrere-zuordnungen) eines Kunden ohne jede Bankverbindung.
+- **Deaktivieren** lässt eine alte Bankverbindung stehen, sie zählt aber nicht mehr als bekannt. Die bevorzugte erst, wenn keine andere aktiv ist; sonst bevorzuge vorher eine andere.
+- **Löschen** fragt nach und geht nur, solange keine Überweisung aus Haben dorthin ging.
 
 ## Lieferanschriften
 

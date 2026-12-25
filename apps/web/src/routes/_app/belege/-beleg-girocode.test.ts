@@ -72,11 +72,11 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     const bankverbindung = { iban: "DE02120300000000202051", bic: "", kontoinhaber: "", bezeichnung: "Hausbank", bevorzugt: true, aktiv: true };
     const einzeln = render(code([ohne], { bankverbindungen: [bankverbindung] }));
     expect(einzeln).not.toContain("Hausbank");
-    expect(einzeln).not.toContain("Bankverbindung für diesen Beleg ändern");
+    expect(einzeln).not.toContain("Andere Bankverbindung");
     const mehrere = render(
       code([ohne], { bankverbindungen: [bankverbindung, { ...bankverbindung, iban: "DE75512108001245126199", bezeichnung: "Zweitkonto", bevorzugt: false }] }),
     );
     expect(mehrere).toContain("Hausbank");
-    expect(mehrere).toContain('aria-label="Bankverbindung für diesen Beleg ändern"');
+    expect(mehrere).toContain("Andere Bankverbindung");
   });
 });

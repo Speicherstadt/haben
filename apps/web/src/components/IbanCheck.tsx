@@ -103,7 +103,9 @@ function Abweichend({ documentId, check, lieferant, inhaber, booked, onSpeichern
             <span className="mono" translate="no">
               {gruppierteIban(b.iban)}
             </span>
-            {bekannt.length > 1 && <span className="small muted"> {[b.bezeichnung, b.bevorzugt && "bevorzugt"].filter(Boolean).join(", ")}</span>}
+            {bekannt.length > 1 && (
+              <span className="small muted"> · {[b.bezeichnung, b.bevorzugt && "bevorzugt"].filter(Boolean).join(", ") || "weitere"}</span>
+            )}
           </dd>
         ))}
       </dl>

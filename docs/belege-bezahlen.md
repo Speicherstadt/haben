@@ -70,7 +70,7 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 | Angabe | Woher |
 | --- | --- |
 | Empfänger | Lieferant am Beleg |
-| IBAN | Aus dem Kontakt des Lieferanten (als **Lieferant** aus den Kontakten gewählt), sonst die am Beleg bestätigte aus der E-Rechnung (BT-84); weichen beide ab, die [am Beleg entschiedene](#abweichende-iban-in-der-e-rechnung) |
+| IBAN | Die bevorzugte [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten (als **Lieferant** aus den Kontakten gewählt) oder eine andere seiner Bankverbindungen, wenn die E-Rechnung sie nennt oder du sie am Beleg [gewählt hast](#andere-bankverbindung-für-einen-beleg); sonst die am Beleg bestätigte aus der E-Rechnung (BT-84); weichen beide ab, die [am Beleg entschiedene](#abweichende-iban-in-der-e-rechnung) |
 | Betrag | Offener Betrag, mit Skonto abzüglich Skonto |
 | Verwendungszweck | Rechnungsnummer des Lieferanten, ohne Nummer „Rechnung vom …“; mit Skonto zusätzlich „abzgl. 2,00 Prozent Skonto 4,31 EUR“ |
 | Auftraggeber | Kontoinhaber aus den Firmendaten, sonst der Firmenname; die BIC nur, wenn die IBAN der Firmendaten das gewählte Konto ist |
@@ -101,25 +101,32 @@ Der Grund steht in der Zeile, der Haken ist gesperrt.
 > [!WARNING]
 > Eine geänderte Bankverbindung in einer Rechnung ist ein bekanntes Muster für Betrug: Jemand fängt die Rechnung ab und tauscht die IBAN aus.
 
-Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit der im Kontakt des Lieferanten ab, sobald der Kontakt am Beleg hängt. Das gilt für die SEPA-Datei und den GiroCode.
+Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit allen aktiven [Bankverbindungen](kontakte.md#bankverbindungen) des Lieferanten ab, sobald der Kontakt am Beleg hängt. Das gilt für die SEPA-Datei und den GiroCode.
 
-- **Abweichend:** Oben auf der Belegseite steht **Bankverbindung prüfen** mit beiden IBANs in Vierergruppen. Prüfe die Bankverbindung über einen bekannten Weg beim Lieferanten, nicht über Telefonnummer oder E-Mail aus dieser Rechnung. Nach dem Buchen entscheidest du (ein offener Beleg lässt sich noch löschen, deshalb erst dann):
+- **Bekannt:** Führt der Kontakt die IBAN, nennt die Belegseite die Bankverbindung mit ihrer Bezeichnung. Zu prüfen gibt es nichts, die Überweisung geht dorthin.
+
+- **Abweichend:** Oben auf der Belegseite steht **Bankverbindung prüfen** mit der IBAN der E-Rechnung und allen bekannten des Kontakts. Prüfe die Bankverbindung über einen bekannten Weg beim Lieferanten, nicht über Telefonnummer oder E-Mail aus dieser Rechnung. Nach dem Buchen entscheidest du (ein offener Beleg lässt sich noch löschen, deshalb erst dann):
     - **IBAN des Kontakts behalten**, oder
     - **IBAN der E-Rechnung nur für diesen Beleg**.
 
-    Der Kontakt bleibt in beiden Fällen unverändert; die IBAN dort änderst du, wenn nötig, selbst im [Kontakt](kontakte.md). Die Belegseite zeigt danach, welche IBAN gilt, wer entschieden hat und wann. Eine spätere Entscheidung ersetzt die frühere.
+    Der Kontakt bleibt in beiden Fällen unverändert. Die Belegseite zeigt danach, welche IBAN gilt, wer entschieden hat und wann. Eine spätere Entscheidung ersetzt die frühere.
 
+- **Im Kontakt speichern** geht auch vor dem Buchen: Die IBAN kommt als weitere oder als bevorzugte Bankverbindung in den Kontakt, dazu, wenn du magst, Bezeichnung, Kontoinhaber und BIC. Danach ist sie bekannt, und der Beleg ist nicht mehr gesperrt.
 - **Ohne Entscheidung** ist der Beleg unter **Überweisungen** nicht auswählbar; die Zeile führt mit **Zum Beleg** dorthin. Nach der Entscheidung geht die Überweisung an die gewählte IBAN, und die Zeile nennt die Entscheidung.
-- **Neu entscheiden:** Die Entscheidung gilt nur für genau dieses Paar aus Kontakt- und Rechnungs-IBAN. Ändert sich die IBAN im Kontakt (oder steht ein anderer Kontakt am Beleg), ist neu zu entscheiden.
-- **Kontakt ohne IBAN** (oder kein Kontakt am Beleg): Oben auf der Belegseite steht **IBAN aus der E-Rechnung, noch nicht bestätigt**. Sie gilt erst, wenn du sie nach dem Buchen mit **Übernehmen** für diesen Beleg bestätigst; bis dahin ist der Beleg gesperrt wie bei einer Abweichung. Mit **Auch im Kontakt des Lieferanten eintragen** kommt eine gültige IBAN zusätzlich in den Kontakt; eine vorhandene überschreibt Haben nie.
+- **Neu entscheiden:** Die Entscheidung gilt nur für genau dieses Paar aus bevorzugter und Rechnungs-IBAN. Ändert sich die bevorzugte im Kontakt (oder steht ein anderer Kontakt am Beleg), ist neu zu entscheiden.
+- **Neu:** Hat der Kontakt keine IBAN oder hängt keiner am Beleg, steht oben auf der Belegseite **IBAN aus der E-Rechnung, noch nicht bestätigt**. Sie gilt erst, wenn du sie nach dem Buchen mit **Nur für diesen Beleg übernehmen** bestätigst oder mit **Im Kontakt speichern** in den Kontakt nimmst; bis dahin ist der Beleg gesperrt wie bei einer Abweichung.
 
-Jede Entscheidung steht im Änderungsprotokoll. Entscheiden kann nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht den Hinweis.
+Jede Entscheidung steht im Änderungsprotokoll. Entscheiden und speichern kann nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht den Hinweis.
+
+### Andere Bankverbindung für einen Beleg
+
+Führt der Lieferant mehrere, wählst du am gebuchten Beleg unter [**Zum Überweisen**](#überweisen-per-girocode) mit **Andere Bankverbindung**, wohin dieser eine geht. Die Wahl gilt für GiroCode und SEPA-Datei und steht im Änderungsprotokoll; bevorzugt bleibt am Kontakt dieselbe. Entfernst oder deaktivierst du die gewählte dort, gilt wieder die bevorzugte.
 
 ## Abweichende IBAN auf PDF oder Foto
 
-Liest die [KI-Auslesung](belege.md#ki-auslesung) auf einem Beleg eine andere IBAN, als im Kontakt des Lieferanten steht, zeigt die Belegseite ebenfalls **Bankverbindung prüfen**, vor und nach dem Buchen: beide IBANs und, wenn die KI sie nennt, die Fundstelle, also die Textstelle auf dem Beleg. Nach [**Neu erfassen**](belege.md#stornieren-und-neu-erfassen) steht der Hinweis auch am neuen Beleg.
+Liest die [KI-Auslesung](belege.md#ki-auslesung) auf einem Beleg eine IBAN, die keine aktive [Bankverbindung](kontakte.md#bankverbindungen) des Lieferanten ist, zeigt die Belegseite ebenfalls **Bankverbindung prüfen**, vor und nach dem Buchen: die gelesene IBAN, die bekannten und, wenn die KI sie nennt, die Fundstelle, also die Textstelle auf dem Beleg. Nach [**Neu erfassen**](belege.md#stornieren-und-neu-erfassen) steht der Hinweis auch am neuen Beleg.
 
-- **Nur ein Hinweis:** Die KI kann sich verlesen. Vergleiche die IBAN zuerst mit dem Beleg; steht sie wirklich so da, frag vor einer Überweisung beim Lieferanten über einen bekannten Weg nach, nicht über Telefonnummer oder E-Mail aus diesem Beleg. Verglichen wird mit der heutigen IBAN im Kontakt, auch an schon bezahlten Belegen und an Gutschriften.
+- **Nur ein Hinweis:** Die KI kann sich verlesen. Vergleiche die IBAN zuerst mit dem Beleg; steht sie wirklich so da, frag vor einer Überweisung beim Lieferanten über einen bekannten Weg nach, nicht über Telefonnummer oder E-Mail aus diesem Beleg. Verglichen wird mit den heutigen IBANs im Kontakt, auch an schon bezahlten Belegen und an Gutschriften.
 - **Erst speichern:** Hast du den Kontakt gerade erst gewählt, drück vor dem Buchen **Speichern**. **Buchen und weiter** springt sonst zum nächsten offenen Beleg, ohne den Hinweis zu zeigen.
 - **Keine Wirkung auf die Zahlung:** Zu entscheiden gibt es nichts, der Beleg bleibt unter **Überweisungen** auswählbar. SEPA-Datei und GiroCode gehen an die IBAN des Kontakts, und im Bankabgleich zählt die gelesene IBAN nicht.
 - **Kein Hinweis** erscheint ohne Kontakt am gespeicherten Beleg, bei einem Kontakt ohne IBAN, ohne gelesene IBAN und wenn deren Prüfziffer nicht stimmt, etwa nach einem Lesefehler. Dann hat Haben die IBAN auf dem Beleg nicht verglichen.
@@ -144,6 +151,8 @@ Einen einzelnen Beleg bezahlst du auch ohne Datei, etwa unterwegs vom Handy. Ist
 2. Läuft eine [Skontofrist](#skonto), zwischen dem offenen Betrag (vorgewählt) und **Mit 2 % Skonto bis …** wählen; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug.
 3. Code mit der Banking-App scannen: Sie liest Empfänger, IBAN, Betrag und Verwendungszweck. Prüfen und die Überweisung dort freigeben.
 4. Nach der Abbuchung schlägt der [Bankabgleich](bank.md) den Beleg vor, über Betrag, Rechnungsnummer, IBAN und Name ([Vorschläge](bank.md#vorschläge)); einen Skonto-Rest buchst du dort als erhaltenes Skonto aus ([Rest ausbuchen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)).
+
+Hat der Lieferant mehrere Bankverbindungen, wählst du hier [eine andere](#andere-bankverbindung-für-einen-beleg).
 
 Empfänger, IBAN, Betrag und Verwendungszweck sind dieselben wie in der [SEPA-Datei](#überweisen-sepa-datei), auch mit ausgeschriebenen Umlauten. Haben bucht und vermerkt dabei nichts, denn ob du wirklich überweist, weiß es nicht. Den Bereich sieht nur der Inhaber, nicht die [Steuerberatung](steuerberatung.md).
 
