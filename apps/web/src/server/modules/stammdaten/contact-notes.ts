@@ -5,6 +5,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LegacySource } from "../../db/schema.ts";
 import { UserError } from "../../errors.ts";
+import { zugangName } from "../../zugang-name.ts";
 
 /**
  * Notizen am Kontakt (#2378): was sonst in keinem Feld steht, mit Autor und Zeit. Änderbar und löschbar, jede Fassung steht
@@ -29,7 +30,7 @@ export interface ContactNote {
   id: string;
   text: string;
   createdAt: Date;
-  /** Name des Zugangs; null, wenn es ihn nicht mehr gibt oder ein Hintergrundjob die Notiz übernommen hat */
+  /** Name des Zugangs, auch eines entfernten; null, wenn ein Hintergrundjob die Notiz übernommen hat */
   createdByName: string | null;
   updatedAt: Date | null;
   updatedByName: string | null;
@@ -46,9 +47,9 @@ export async function listContactNotes(contactId: string): Promise<ContactNote[]
       id: n.id,
       text: n.text,
       createdAt: n.createdAt,
-      createdByName: author.name,
+      createdByName: zugangName(n.createdBy, author.name),
       updatedAt: n.updatedAt,
-      updatedByName: editor.name,
+      updatedByName: zugangName(n.updatedBy, editor.name),
       source: n.source,
     })
     .from(n)
