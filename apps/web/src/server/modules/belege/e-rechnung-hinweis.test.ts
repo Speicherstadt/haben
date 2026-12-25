@@ -2,7 +2,7 @@ import { computeInvoiceTotals } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { dateiIstERechnung, istERechnung } from "./auslesung-merker.ts";
+import { dateiAngaben, istERechnung } from "./auslesung-merker.ts";
 import { mitKontierung } from "./test-kontierung.ts";
 
 /*
@@ -76,7 +76,8 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
     return pdf;
   }
   const jpg = (n: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, n]);
-  const istE = async (id: string) => dateiIstERechnung((await documents.getDocument(id))!.document);
+  const angaben = async (id: string) => dateiAngaben((await documents.getDocument(id))!.document);
+  const istE = async (id: string) => (await angaben(id)).eRechnung;
 
   it("ein ZUGFeRD-PDF bleibt eine E-Rechnung, auch wenn die KI es zweimal neu ausliest", async () => {
     const { id } = await documents.uploadDocument(actor, { bytes: await zugferd("BS-2027-031"), filename: "schmidt.pdf" });
@@ -113,7 +114,7 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
       const neu = await reenterDocument(actor, id);
       const { document } = (await documents.getDocument(neu))!;
       expect(document.extraction).toBeNull();
-      expect(await dateiIstERechnung(document)).toBe(true);
+      expect(await dateiAngaben(document)).toMatchObject({ eRechnung: true });
     } finally {
       ai.enabled = false;
     }
@@ -134,6 +135,19 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung am Beleg (Postgres, #4058)", () =>
     const { id: alt } = await documents.uploadDocument(actor, { bytes: jpg(2), filename: "alt.jpg" });
     await sql`update documents set replaces_document_id = ${alt} where id = ${id}`;
     expect(await istE(id)).toBe(false);
+  }, 60_000);
+
+  it("ein Beleg aus einem Dauerbeleg bleibt es für den Hinweis auch neu erfasst: Die Datei ist derselbe Vertrag", async () => {
+    const [vorlage] = await sql`insert into recurring_documents(name, status, supplier_name, amounts, recurrence, anchor_day, start_date, next_date)
+      values ('Büromiete', 'pausiert', 'Hafen Immobilien GmbH', '[]'::jsonb, 'P1M', 1, '2027-01-01', '2027-02-01') returning id`;
+    const { id } = await documents.uploadDocument(actor, { bytes: jpg(1), filename: "vertrag.jpg" });
+    expect(await angaben(id)).toEqual({ eRechnung: false, ausDauerbeleg: false });
+    await sql`update documents set recurring_document_id = ${vorlage!.id}, recurring_period = '2027-01-01' where id = ${id}`;
+    expect(await angaben(id)).toEqual({ eRechnung: false, ausDauerbeleg: true });
+    const { document } = (await documents.getDocument(id))!;
+    // Wie reenterDocument den neuen Beleg anlegt: dieselbe Datei, der Verweis auf den alten, ohne Dauerbeleg
+    const neu = { ...document, id: crypto.randomUUID(), recurringDocumentId: null, replacesDocumentId: id };
+    expect(await dateiAngaben(neu)).toEqual({ eRechnung: false, ausDauerbeleg: true });
   }, 60_000);
 
   it("Land, PLZ, Gebiet und Vermerk des Lieferanten kommen auch mit, wenn er archiviert ist", async () => {

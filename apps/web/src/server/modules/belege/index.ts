@@ -17,7 +17,7 @@ export {
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
-export { dateiIstERechnung, extractedAt } from "./auslesung-merker.ts";
+export { dateiAngaben, extractedAt } from "./auslesung-merker.ts";
 export { ablegenDocument, ablegenZuruecknehmen, pruefeLoeschbar } from "./ablegen.ts";
 export { DocumentError } from "./document-error.ts";
 export { documentInputSchema } from "./beleg-schema.ts";

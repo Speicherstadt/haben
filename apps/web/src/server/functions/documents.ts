@@ -22,7 +22,7 @@ import {
   documentNavigation,
   dauerbelegName,
   extractedAt,
-  dateiIstERechnung,
+  dateiAngaben,
   belegErkennung,
   belegMitUmsatzSchema,
   extractionAvailable,
@@ -128,7 +128,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       // Nur der Zeitpunkt der Auslesung, für den Hinweis neben den Belegdaten
       extractedAt: extractedAt(extraction),
       // Für den Hinweis, dass eine E-Rechnung nötig sein kann (#4058)
-      eRechnung: await dateiIstERechnung(result.document),
+      ...(await dateiAngaben(result.document)),
       // Nach einem vorübergehenden Fehler: wann Haben erneut ausliest (#3627)
       naechsterVersuch: await nextExtractionAttempt(data),
       // Was die Auslesung als Gesamt und Steuer je Satz gelesen hat: Das Formular markiert diese Werte (#1975)

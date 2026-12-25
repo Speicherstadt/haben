@@ -21,20 +21,23 @@ export function istERechnung(doc: Pick<typeof schema.documents.$inferSelect, "ex
 }
 
 /**
- * Wie istERechnung, nach „Neu erfassen“ auch über den stornierten Beleg mit derselben Datei. Die Neuerfassung bekommt den
- * Merker nicht selbst: Mit gesetzter `extraction` gälte sie als neu ausgelesen (ki-iban-abgleich.ts).
+ * Was der Hinweis zur E-Rechnung über die Datei wissen muss (#4058): ob sie eine E-Rechnung ist und ob sie der Vertrag
+ * eines Dauerbelegs ist. Nach „Neu erfassen“ auch über den stornierten Beleg mit derselben Datei. Die Neuerfassung
+ * bekommt beides nicht selbst: Mit gesetzter `extraction` gälte sie als neu ausgelesen (ki-iban-abgleich.ts), mit
+ * Dauerbeleg als dessen Beleg zum Termin (dauerbelege-lauf.ts).
  */
-export async function dateiIstERechnung(
-  doc: Pick<typeof schema.documents.$inferSelect, "id" | "sha256" | "replacesDocumentId" | "extractedBy" | "mimeType" | "extraction">,
-) {
-  if (istERechnung(doc)) return true;
-  if (!doc.replacesDocumentId) return false;
-  const { id, extractedBy, mimeType, extraction, sha256 } = schema.documents;
-  const gleiche = await db
-    .select({ extractedBy, mimeType, extraction })
-    .from(schema.documents)
-    .where(and(eq(sha256, doc.sha256), ne(id, doc.id)));
-  return gleiche.some(istERechnung);
+export async function dateiAngaben(
+  doc: Pick<typeof schema.documents.$inferSelect, "id" | "sha256" | "replacesDocumentId" | "recurringDocumentId" | "extractedBy" | "mimeType" | "extraction">,
+): Promise<{ eRechnung: boolean; ausDauerbeleg: boolean }> {
+  const { id, extractedBy, mimeType, extraction, recurringDocumentId, sha256 } = schema.documents;
+  const gleiche = doc.replacesDocumentId
+    ? await db
+        .select({ extractedBy, mimeType, extraction, recurringDocumentId })
+        .from(schema.documents)
+        .where(and(eq(sha256, doc.sha256), ne(id, doc.id)))
+    : [];
+  const alle = [doc, ...gleiche];
+  return { eRechnung: alle.some(istERechnung), ausDauerbeleg: alle.some((d) => d.recurringDocumentId !== null) };
 }
 
 /** Merkt sich an einem Beleg, dessen Angaben aus einem anderen kommen (Duplizieren), ob die neue Datei eine E-Rechnung ist; ausgelesen wird sie nicht */

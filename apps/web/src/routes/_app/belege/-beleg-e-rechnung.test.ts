@@ -26,7 +26,7 @@ const eingaben = {
 const lieferant = (patch: object = {}) => [
   { id: ID, name: "Bürobedarf Schmidt KG", land: "DE", plz: "93053", vatTerritory: null, eInvoiceExemption: null, ...patch },
 ];
-const daten = { eRechnung: false, zustand: "pruefen", suppliers: lieferant(), belegLieferant: null, dauerbeleg: null } as unknown as Daten;
+const daten = { eRechnung: false, zustand: "pruefen", suppliers: lieferant(), belegLieferant: null, ausDauerbeleg: false } as unknown as Daten;
 const stufe = (f: object = {}, d: object = {}, inland = "DE") => eRechnungStufeAmBeleg({ ...eingaben, ...f }, { ...daten, ...d }, inland);
 
 describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
@@ -60,7 +60,7 @@ describe("Hinweis am Beleg: E-Rechnung kann nötig sein (#4058)", () => {
     expect(stufe({}, { eRechnung: true })).toBeNull();
     expect(stufe({}, { zustand: "abgelegt" })).toBeNull();
     expect(stufe({}, { zustand: "in_vorlage" })).toBeNull();
-    expect(stufe({}, { dauerbeleg: { id: ID, name: "Büromiete" } })).toBeNull();
+    expect(stufe({}, { ausDauerbeleg: true })).toBeNull();
   });
 
   it("liest Land und Vermerk am gewählten Kontakt, ohne Kontakt die USt-IdNr. am Beleg", () => {
