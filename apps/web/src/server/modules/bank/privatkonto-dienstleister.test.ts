@@ -126,6 +126,17 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto bei einem Zahlungsdienstleister (
     expect(await sql`select account from journal_lines where account in (${k.bank}, '1361', '1461')`).toHaveLength(0);
   });
 
+  it("in der GmbH bucht die Gebühr gegen das Gesellschafter-Verrechnungskonto", async () => {
+    const paypal = await stand("SKR03", "soll");
+    await sql`update company set rechtsform = 'gmbh'`;
+    await zweck(paypal, "privat");
+    const gebuehr = await umsatz(paypal, -2_61);
+
+    await bank.allocate(actor, { kind: "gebuehren", transactionId: gebuehr, amount: -2_61 });
+
+    expect(await zeilen(gebuehr)).toEqual({ "4970": 2_61, "0730": -2_61 });
+  });
+
   it("zeigt kein Guthaben, meldet nichts als überfällig und nimmt Privates ohne Buchung aus den offenen Umsätzen", async () => {
     const paypal = await stand();
     expect(await konto(paypal)).toMatchObject({ ledgerIndex: 1, providerBalance: 92_59, staleOpenCount: 5, openCount: 4 });

@@ -8,6 +8,7 @@ import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
  * bleiben zuordenbar. Diese Angebote fallen dort weg, weil sie auf einem privaten Konto keinen Geschäftsvorfall ergeben:
  *
  * - Kontoführung und Bankgebühren: Die Gebühren eines privaten Kontos sind privat, kein Betriebsaufwand (§ 12 Nr. 1 EStG).
+ *   Beim Zahlungsdienstleister lassen sie sich von Hand buchen (GEBUEHREN_BEIM_DIENSTLEISTER).
  * - Zinserträge: Guthabenzinsen eines privaten Kontos sind Einkünfte aus Kapitalvermögen (§ 20 EStG), keine
  *   Betriebseinnahme.
  * - Privat: Eine Entnahme von einem privaten Konto wäre privat gegen privat.
@@ -36,7 +37,7 @@ const gesperrt = (wert: string) => (PRIVAT_NICHT_ANGEBOTEN as readonly string[])
  * Kunden einbehält, ist durch den Betrieb veranlasst (§ 4 Abs. 4 EStG), anders als die Kontoführung eines privaten Bankkontos.
  * Haben schlägt sie dort nicht vor und bucht sie nie ohne Klick, denn welche Zahlung betrieblich war, weiß nur die Person.
  */
-const PRIVAT_BEIM_DIENSTLEISTER = ["gebuehren", "geldverkehr"] as const;
+const GEBUEHREN_BEIM_DIENSTLEISTER = "gebuehren";
 
 /** Auf den Konten der App Stores laufen nur Erlöse des Betriebs, und sie haben keinen Import: kein Privatkonto (#2864) */
 const NUR_BETRIEBLICH = ["googleplay", "appstore"] as const;
@@ -52,7 +53,7 @@ export type KontoArt = { purpose: AccountPurpose; provider?: string | null };
 /** Ob sich eine Buchungsart oder Kategorie auf diesem Konto von Hand buchen lässt; der Server prüft damit jede Zuordnung */
 export function aufKontoBuchbar(wert: string, konto: KontoArt | null): boolean {
   if (aufKontoAngeboten(wert, konto?.purpose ?? null)) return true;
-  return !!konto?.provider && (PRIVAT_BEIM_DIENSTLEISTER as readonly string[]).includes(wert);
+  return !!konto?.provider && wert === GEBUEHREN_BEIM_DIENSTLEISTER;
 }
 
 /** Ob eine Buchungsart oder Kategorie auf einem Konto mit diesem Zweck vorgeschlagen wird */

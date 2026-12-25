@@ -168,7 +168,7 @@ export function suggestDirectBooking(tx: MatchTransaction, account: OwnAccount, 
     if (own.purpose === "privat") return { kind: "privat", reasons: [`Gegenkonto ist dein Privatkonto ${own.name}`] };
     return { kind: "geldtransit", reasons: [`Gegenkonto ist dein Konto ${own.name}`], counterAccountId: own.id };
   }
-  // Ein Privatkonto beim Zahlungsdienstleister (#2864) hat keine IBAN: Auch hier entscheidet erst die Gegenbuchung dort
+  // Privatkonto beim Zahlungsdienstleister (#2864), ohne IBAN: Die Gegenbuchung dort sucht erst die Detailansicht, mit eigenem Grund
   const privat = account.purpose === "privat" ? undefined : ownAccounts.find((a) => a.purpose === "privat" && providerMatcher(a)?.(tx));
   if (privat) return { kind: "privat", reasons: [`Gegenpartei ist dein Privatkonto ${privat.name}`], requiresCounterpart: true };
   const kartenausgleich = suggestKartenausgleich(tx, account, ownAccounts);

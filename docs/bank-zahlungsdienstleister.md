@@ -130,7 +130,7 @@ Zahlst du über dasselbe PayPal-Konto privat und für den Betrieb, wähle unter 
 
 Haben führt dann kein Verrechnungskonto und keinen Saldo, und das Konto fehlt in der [Liquiditätsvorschau](liquiditaet.md). Zahlungen und Gebühren bucht es dort nicht von selbst.
 
-In ein Privatkonto schreiben nur Exportdateien und der Abruf von PayPal, Stripe und eBay. Etsy und Amazon füllst du dort mit Dateien; Google Play und App Store haben keinen Import und bleiben betrieblich.
+Den Abruf über die API gibt es dort bei PayPal, Stripe und eBay. Die übrigen füllst du mit Exportdateien oder [von Hand](bank-von-hand.md); Google Play und App Store bleiben betrieblich.
 
 | Umsatz im PayPal-Konto | Was du tust |
 | --- | --- |
