@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
+import { euerFigurenFuerXml } from "@haben/elster";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -550,6 +551,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const euer = await annual.euerYear(2023);
     expect(euer.tagespauschaleAusschluss).toEqual({ betrag: 6_000, monate: [3] });
     expect(euer.figures).toMatchObject({ arbeitszimmer: 10_500, arbeitszimmerNichtAbziehbar: 33_340 });
+    // E6003101: 105,00 € Pauschale und 60,00 € Tagespauschale aus dem April
+    expect(euerFigurenFuerXml(euer.figures, euer.tagespauschaleAusschluss.betrag, 2023).arbeitszimmer).toBe(16_500);
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2023))!;
     expect(a.euerAufwendungen).toBe(33_340);
     expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);

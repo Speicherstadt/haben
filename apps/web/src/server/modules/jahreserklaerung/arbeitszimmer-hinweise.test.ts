@@ -67,6 +67,11 @@ describe("Belege neben der Jahrespauschale (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 ESt
   it("nennt eine Erstattung als solche, nicht als negativen Betrag", () => {
     const [erstattung] = hinweise({ jahrespauschale: 126_000, figures: { arbeitszimmer: 126_000, arbeitszimmerNichtAbziehbar: -12_605 } });
     expect(erstattung?.text).toMatch(/^Auf dem Arbeitszimmer liegt eine Erstattung von 126,05\u00a0€ aus Belegen/);
+    // Ob eine Erstattung für früher abgezogene Kosten den Gewinn erhöht, regeln Gesetz, Anleitung und BMF-Schreiben nicht
+    expect(erstattung?.text).toContain("in einem früheren Jahr abgezogen");
+    expect(erstattung?.text).toContain("Steuerberatung");
+    const [beleg] = hinweise({ jahrespauschale: 126_000, figures: { arbeitszimmer: 126_000, arbeitszimmerNichtAbziehbar: 12_605 } });
+    expect(beleg?.text).not.toContain("Steuerberatung");
   });
 
   it("nennt die Jahrespauschale eines anderen Betriebs ohne deren Betrag", () => {

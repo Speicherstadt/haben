@@ -48,7 +48,12 @@ function belegeText({ year, figures, jahrespauschale }: Arbeitszimmerstand): str
     jahrespauschale > 0
       ? `, gebucht ist auch die Jahrespauschale von ${formatEuro(jahrespauschale)}`
       : ", die Jahrespauschale ist in einem anderen Betrieb gebucht und gilt für alle";
-  return `Auf dem Arbeitszimmer ${liegt} aus Belegen${pauschale}. Abziehbar ist nur die Pauschale (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG). Die Belege stehen in Zeile ${zeileArbeitszimmer(year)} als nicht abziehbar und zählen nicht zu den Betriebsausgaben. Willst du stattdessen die tatsächlichen Kosten abziehen, hebe die Jahrespauschale auf.`;
+  // Gesetz, Anleitung und BMF-Schreiben regeln nur Aufwendungen; ein Beleg sagt nicht, für welches Jahr er erstattet
+  const erstattung =
+    belege < 0
+      ? " Hast du die erstatteten Kosten in einem früheren Jahr abgezogen, kann die Erstattung den Gewinn erhöhen; kläre das mit deiner Steuerberatung."
+      : "";
+  return `Auf dem Arbeitszimmer ${liegt} aus Belegen${pauschale}. Abziehbar ist nur die Pauschale (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG). Die Belege stehen in Zeile ${zeileArbeitszimmer(year)} als nicht abziehbar und zählen nicht zu den Betriebsausgaben.${erstattung} Willst du stattdessen die tatsächlichen Kosten abziehen, hebe die Jahrespauschale auf.`;
 }
 
 /** Hinweise zum häuslichen Arbeitszimmer in der Anlage EÜR; keiner sperrt die Übermittlung */

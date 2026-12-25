@@ -188,7 +188,7 @@ export const aufwendungenKennzahl = (pauschale: { betrag: Cents } | null): "E600
  * Blöcken, nicht als Summe darunter.
  */
 export const TRENNSATZ =
-  "Jahrespauschale und tatsächliche Kosten stehen anstelle voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt für das Jahr (BMF v. 15.8.2023, Rn. 1). Gebucht ist hier beides: In der Anlage EÜR mindert nur die Jahrespauschale den Gewinn (E6003101), die tatsächlichen Kosten stehen als nicht abziehbar in E6005102. Die Jahrespauschale steht als eigener Block daneben und wird nicht zu den tatsächlichen Kosten addiert.";
+  "Jahrespauschale und tatsächliche Kosten stehen anstelle voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt für das Jahr (BMF v. 15.8.2023, Rn. 1). Gebucht ist hier beides: In der Anlage EÜR mindert nur die Jahrespauschale den Gewinn (E6003101), die tatsächlichen Kosten stehen, soweit im Jahr bezahlt, als nicht abziehbar in E6005102. Die Jahrespauschale steht als eigener Block daneben und wird nicht zu den tatsächlichen Kosten addiert.";
 
 export const NULLSUMME: AufstellungSummen = { netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0 };
 

@@ -354,7 +354,7 @@ describe("Jahresaufstellung Arbeitszimmer (#3538)", () => {
     const beide = bauen([zeile({ datum: "2026-02-10" })], { pauschale: pauschale630 });
     expect(beide.hinweise[0]).toContain("stehen anstelle voneinander");
     expect(beide.hinweise[0]).toContain("mindert nur die Jahrespauschale den Gewinn (E6003101)");
-    expect(beide.hinweise[0]).toContain("als nicht abziehbar in E6005102");
+    expect(beide.hinweise[0]).toContain("soweit im Jahr bezahlt, als nicht abziehbar in E6005102");
     expect(beide.hinweise[0]).not.toContain("zeigt beide getrennt");
     expect(beide.hinweise.some((h) => h.startsWith("Gewählte Abzugsmethode"))).toBe(false);
 
