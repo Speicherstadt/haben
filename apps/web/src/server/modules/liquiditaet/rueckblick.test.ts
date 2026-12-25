@@ -242,4 +242,80 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick (Postgres)",
       "Die Kontoauszüge von Giro schließen vor dem 24.11.2026 nicht aneinander an, vermutlich fehlen Umsätze. Der tatsächliche Stand davor kann falsch sein.",
     ]);
   });
+
+  const blick = (heute: string) => liquiditaet.liquiditaetsRueckblick(heute, { raster: "woche" });
+
+  it("nennt eine Lücke in den Auszügen auch nach dem Ende der Aufnahme: Von dort wird zurückgerechnet", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    await auszug(giro.id, "2026-11-16", "2027-02-20", 1_000_000, 1_000_000);
+    // 21. bis 28.02. fehlt: 1.000 € Ausgaben
+    await auszug(giro.id, "2027-03-01", "2027-03-31", 900_000, 900_000);
+    const { hinweise } = await blick("2027-04-01");
+    expect(hinweise).toEqual([expect.stringContaining("Giro schließen vor dem 01.03.2027 nicht aneinander an")]);
+  });
+
+  it("nennt eine Lücke auch, wenn ein zweites Konto den Vergleich davor beendet", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    const zweit = await konto("Zweitkonto", "geschaeft", 200_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    await auszug(zweit.id, "2026-11-16", "2026-11-25", 200_000, 200_000);
+    await auszug(giro.id, "2026-11-16", "2026-11-30", 1_000_000, 1_000_000);
+    await auszug(giro.id, "2026-12-05", "2026-12-10", 900_000, 900_000);
+    const { hinweise } = await blick("2026-12-11");
+    expect(hinweise).toContainEqual(expect.stringContaining("Giro schließen vor dem 05.12.2026 nicht aneinander an"));
+  });
+
+  it("ein Konto mit Anfangsbestand, aber ohne Import, gilt nicht als bekannt", async () => {
+    const [paypal] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, provider, ledger_index)
+      values ('PayPal', 'zahlungsdienstleister', 'paypal', 1) returning id`;
+    await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by)
+      values (${paypal!.id}, '2026-10-31', 30_000, 'set', 'eingabe', 'test')`;
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    await auszug(giro.id, "2026-11-16", "2026-11-30", 1_000_000, 1_000_000);
+    const { rueckblick, hinweise } = await blick("2026-12-01");
+    expect(rueckblick!.bekanntBis).toBeNull();
+    expect(hinweise).toEqual([expect.stringContaining("noch keine Umsätze von PayPal")]);
+  });
+
+  it("nennt ein stillgelegtes Konto, das noch einen Kontostand hat", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    const zweit = await konto("Zweitkonto", "geschaeft", 200_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    // Zweitkonto: Umsaetze nur bis 15.11.; am 20.11. Rest auf Giro ueberwiesen und aufgeloest
+    await sql`update bank_accounts set closed_on = '2026-11-20' where id = ${zweit.id}`;
+    giro.import = await auszug(giro.id, "2026-11-16", "2026-11-30", 1_000_000, 1_200_000);
+    await umsatz(giro, "2026-11-20", 200_000);
+    const { hinweise } = await blick("2026-12-01");
+    expect(hinweise).toEqual([expect.stringContaining("Zweitkonto ist stillgelegt")]);
+  });
+
+  it("ein seitdem privates Konto hat keine Umsätze „noch nicht zugeordnet“", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    const zweit = await konto("Zweitkonto", "geschaeft", 200_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    await bank.updateAccount(ACTOR, { id: zweit.id, name: "Zweitkonto", purpose: "privat" });
+    giro.import = await auszug(giro.id, "2026-11-16", "2026-11-30", 1_000_000, 1_000_000);
+    zweit.import = await auszug(zweit.id, "2026-11-16", "2026-11-30", 200_000, 150_000);
+    await umsatz(zweit, "2026-11-18", -50_000, "Privateinkauf");
+    const { rueckblick } = await blick("2026-12-01");
+    expect(rueckblick!.gruende!.zeilen.map((z) => z.gruppe)).toEqual(["andere"]);
+  });
+
+  it("zählt eine bestätigte Dublette nicht", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    giro.import = await auszug(giro.id, "2026-11-16", "2026-11-30", 1_000_000, 990_000);
+    const original = await umsatz(giro, "2026-11-18", -10_000);
+    giro.import = await auszug(giro.id, "2026-11-17", "2026-11-30", null, 990_000);
+    const kopie = await umsatz(giro, "2026-11-18", -10_000);
+    const [review] = await sql<
+      { id: string }[]
+    >`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${kopie}, ${original}) returning id`;
+    await sql`insert into bank_duplicate_decisions (review_id, decision) values (${review!.id}, 'duplicate')`;
+    const { rueckblick } = await blick("2026-12-01");
+    expect(rueckblick!.start.tatsaechlich).toBe(1_000_000);
+    expect(rueckblick!.gruende!.abweichung).toBe(-10_000);
+  });
 });

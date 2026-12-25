@@ -33,14 +33,14 @@ const html = (bewegungen: Bewegung[], { start = 1_000_000, bekanntBis = "2026-01
 describe("Rückblick der Liquiditätsvorschau (#2539)", () => {
   it("nennt Abweichung und Richtung in Worten und mit Vorzeichen, nicht nur mit Farbe", () => {
     const text = html([{ datum: "2026-01-08", gruppe: "rechnungen", betrag: 100_000 }]);
-    expect(text).toContain("|Größte Abweichung bis 11.01.2026: Rechnungen. Der Kontostand liegt dadurch 5.000,00 € niedriger als vorhergesagt.|");
+    expect(text).toContain("|Größte Abweichung: Rechnungen. Der Kontostand liegt dadurch 5.000,00 € niedriger als vorhergesagt.|");
     expect(text).toContain("|05.01.–11.01.|16.000,00 €|11.000,00 €|-5.000,00 €|");
     expect(text).toContain("|Rechnungen|6.000,00 €|1.000,00 €|-5.000,00 €|");
   });
 
   it("schreibt ein Plus vor mehr Geld als vorhergesagt und den Startstand als eigene Zeile", () => {
     const text = html([{ datum: "2026-01-08", gruppe: "rechnungen", betrag: 700_000 }], { start: 1_002_500 });
-    expect(text).toContain("|Startstand|10.000,00 €|10.025,00 €|+25,00 €|");
+    expect(text).toContain("|Startstand|Umsätze von vor der Aufnahme, danach importiert|10.000,00 €|10.025,00 €|+25,00 €|");
     expect(text).toContain("|Rechnungen|6.000,00 €|7.000,00 €|+1.000,00 €|");
     expect(text).toContain("1.000,00 € höher als vorhergesagt");
   });
@@ -51,15 +51,28 @@ describe("Rückblick der Liquiditätsvorschau (#2539)", () => {
     expect(text).not.toContain("Noch nicht zugeordnet");
   });
 
+  it("nennt den Stichtag der Gründe und sagt, dass die Kennzahlen weiter reichen", () => {
+    const text = html([{ datum: "2026-01-08", gruppe: "rechnungen", betrag: 100_000 }]);
+    expect(text).toContain("|Woher die Abweichung bis 11.01.2026 kommt|");
+    expect(text).toContain("die Kennzahlen oben reichen bis 13.01.2026");
+    expect(html([], { bekanntBis: "2026-01-11" })).not.toContain("die Kennzahlen oben");
+  });
+
+  it("klappt kommende Wochen ein, solange es bekannte gibt", () => {
+    const text = html([], { bekanntBis: "2026-01-11" });
+    expect(text).toContain("|kommende Woche zeigen|");
+    expect(text).not.toContain("noch nicht bekannt");
+  });
+
   it("zeigt ohne bekannten Stand die Vorhersage und „noch nicht bekannt“, ohne Kurve und Gründe", () => {
     const text = html([], { bekanntBis: null });
     expect(text).toContain("|05.01.–11.01.|16.000,00 €|noch nicht bekannt|–|");
-    expect(text).not.toContain("Woher die Abweichung kommt");
+    expect(text).not.toContain("Woher die Abweichung");
     expect(text).not.toContain("Kontostand je Tag");
   });
 
   it("sagt es, wenn alles kam wie vorhergesagt", () => {
-    expect(html([{ datum: "2026-01-07", gruppe: "rechnungen", betrag: 600_000 }])).toContain("Bis 11.01.2026 kam alles wie vorhergesagt.");
+    expect(html([{ datum: "2026-01-07", gruppe: "rechnungen", betrag: 600_000 }])).toContain("Es kam alles wie vorhergesagt.");
   });
 
   it("verlinkt offene Umsätze für den Inhaber auf die Bank, für die Steuerberatung nicht", () => {

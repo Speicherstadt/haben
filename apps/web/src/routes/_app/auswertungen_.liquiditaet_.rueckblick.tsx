@@ -38,9 +38,7 @@ function RueckblickPage() {
   const neu = (s: Partial<Suche>) => navigate({ search: { ...suche, ...s }, resetScroll: false });
   const geloescht = suche.aufnahme && rueckblick && suche.aufnahme !== rueckblick.datum ? suche.aufnahme : null;
   const alleHinweise = [
-    ...(geloescht && rueckblick
-      ? [`Eine Aufnahme vom ${formatDate(geloescht)} gibt es nicht (nach zwei Jahren löscht Haben sie); hier steht die vom ${formatDate(rueckblick.datum)}.`]
-      : []),
+    ...(geloescht && rueckblick ? [`Eine Aufnahme vom ${formatDate(geloescht)} gibt es nicht; hier steht die vom ${formatDate(rueckblick.datum)}.`] : []),
     ...hinweise,
   ];
 
@@ -78,6 +76,11 @@ function RueckblickPage() {
         )}
       </div>
 
+      {rueckblick && (
+        <p className="visually-hidden" role="status">
+          Vorschau vom {formatDate(rueckblick.datum)}, Vergleich je {raster === "monat" ? "Monat" : "Woche"}
+        </p>
+      )}
       {alleHinweise.length > 0 && (
         <div className="banner banner-info" role="note">
           {alleHinweise.length === 1 ? (

@@ -24,10 +24,13 @@ test("Liquidität: Rückblick aus der Vorschau öffnen, Stände und Gründe verg
 
   const tabelle = page.getByRole("table", VERGLEICH);
   await expect(tabelle.getByRole("columnheader", { name: "Woche" })).toBeVisible();
+  // Kommende Wochen erst auf Wunsch
+  await expect(tabelle.getByText("noch nicht bekannt")).toHaveCount(0);
+  await page.getByRole("button", { name: /kommende Wochen zeigen$/ }).click();
   await expect(tabelle.getByText("noch nicht bekannt").first()).toBeVisible();
   // Kurve mit beiden Verläufen und Legende, nicht nur in Farbe unterschieden
   await expect(page.getByRole("list", { name: "Legende" }).getByRole("listitem")).toHaveText(["Tatsächlich", "Vorhergesagt"]);
-  await expect(page.getByRole("heading", { name: "Woher die Abweichung kommt" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Woher die Abweichung bis .* kommt$/ })).toBeVisible();
   await expect(page.getByRole("table", { name: /^Abweichung je Gruppe bis / }).getByRole("rowheader", { name: "Rechnungen" })).toBeVisible();
 
   const raster = page.getByLabel("Vergleich je", { exact: true });
@@ -36,6 +39,7 @@ test("Liquidität: Rückblick aus der Vorschau öffnen, Stände und Gründe verg
   await expect(page).toHaveURL(/raster=monat$/);
   await expect(tabelle.getByRole("columnheader", { name: "Monat" })).toBeVisible();
   await expect(raster).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Vergleich je Monat" })).toHaveCount(1);
 });
 
 test("Liquidität: eine Aufnahme, die es nicht gibt, nennt der Rückblick und zeigt eine andere", async ({ page }) => {

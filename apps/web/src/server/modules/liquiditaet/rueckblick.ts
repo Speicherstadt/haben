@@ -59,7 +59,12 @@ interface AufnahmeKonto {
   standBis: string | null;
   /** So weit sind Umsätze bekannt; null: das Konto begrenzt den Vergleich nicht */
   bekanntBis: string | null;
+  privat: boolean;
+  stillgelegt: boolean;
 }
+
+/** Konto mit Stand, aber ohne Import: Von seinen Umsätzen ist noch nichts bekannt */
+const NOCH_NICHTS = "0000-01-01";
 
 /** `aufnahme` ist der Tag einer Aufnahme; gibt es sie nicht (mehr), gilt die Vorauswahl */
 export async function liquiditaetsRueckblick(
@@ -88,7 +93,9 @@ export async function liquiditaetsRueckblick(
     bekanntBis: vergleichbar ? bekanntBis : null,
     raster,
   });
-  const hinweise = vergleichbar ? [...grenzeText(konten, ergebnis, moeglichBis), ...(await luecken(konten, ergebnis))] : fehltText(konten, fehlend);
+  const hinweise = vergleichbar
+    ? [...grenzeText(konten, ergebnis, moeglichBis), ...restText(konten), ...(await luecken(konten, ergebnis))]
+    : fehltText(konten, fehlend);
   return { aufnahmen: liste.map((a) => a.datum), rueckblick: ergebnis, hinweise };
 }
 
@@ -101,7 +108,15 @@ async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ 
       const ausAuszug = a.purpose !== "zahlungsdienstleister" && a.lastImport?.closingBalance != null;
       // Nach der Stilllegung kommt nichts mehr: Der letzte Stand gilt weiter
       const stillgelegt = a.closedOn !== null && a.closedOn < heute;
-      return { id: a.id, name: a.name, stand, standBis: ausAuszug ? datum : null, bekanntBis: stillgelegt ? null : datum };
+      return {
+        id: a.id,
+        name: a.name,
+        stand,
+        standBis: ausAuszug ? datum : null,
+        bekanntBis: stillgelegt ? null : (datum ?? NOCH_NICHTS),
+        privat: a.purpose === "privat",
+        stillgelegt,
+      };
     });
   return { konten, fehlend: ids.length - konten.length };
 }
@@ -109,14 +124,15 @@ async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ 
 /**
  * Umsätze ab dem Tag der Aufnahme je Tag und Gruppe und der Stand davor. Was am Tag der Aufnahme schon importiert war,
  * steckt in ihrem Startstand und zählt nicht noch einmal. Eine aufgehobene Zuordnung hebt ihre Gegenzeile auf.
+ * Umsätze eines seitdem privaten Kontos ordnet niemand zu.
  */
 async function umsaetzeSeit(aufnahmeId: string, konten: readonly AufnahmeKonto[]) {
-  const auswahl = JSON.stringify(konten.map((k) => ({ id: k.id, bis: k.standBis })));
+  const auswahl = JSON.stringify(konten.map((k) => ({ id: k.id, bis: k.standBis, privat: k.privat })));
   const rows = await db.execute<{ datum: string; art: Zuordnungsart | "verrechnet" | "offen"; betrag: string }>(sql`
     with neu as (
-      select t.id, t.booking_date, t.amount, haben_bank_neutralized(t.id) as verrechnet
+      select t.id, t.booking_date, t.amount, k.privat or haben_bank_neutralized(t.id) as verrechnet
       from liquidity_snapshots s
-      cross join jsonb_to_recordset(${auswahl}::jsonb) as k(id uuid, bis date)
+      cross join jsonb_to_recordset(${auswahl}::jsonb) as k(id uuid, bis date, privat boolean)
       join bank_transactions t on t.bank_account_id = k.id
       where s.id = ${aufnahmeId} and t.booking_date >= s.date and (k.bis is null or t.booking_date <= k.bis)
         and not (t.booking_date = s.date and t.created_at < s.created_at)
@@ -166,7 +182,19 @@ function grenzeText(konten: readonly AufnahmeKonto[], { datum, bekanntBis }: Rue
   return [`Der Vergleich reicht bis ${datumDeutsch(bekanntBis)}, so weit gehen die Umsätze von ${namen(konten.filter((k) => k.bekanntBis === bekanntBis))}.`];
 }
 
-/** Auszüge im verglichenen Zeitraum, deren Anfangssaldo nicht zum Endsaldo davor passt (dieselbe Prüfung wie beim Import) */
+/** Ein stillgelegtes Konto hat nichts mehr; steht noch ein Betrag darauf, fehlt die letzte Umbuchung und er zählt doppelt */
+const restText = (konten: readonly AufnahmeKonto[]): string[] =>
+  konten
+    .filter((k) => k.stillgelegt && k.stand !== 0)
+    .map(
+      (k) =>
+        `${k.name} ist stillgelegt, hat in Haben aber noch einen Kontostand. Bis der letzte Auszug importiert ist, kann der tatsächliche Stand falsch sein.`,
+    );
+
+/**
+ * Auszüge seit der Aufnahme, deren Anfangssaldo nicht zum Endsaldo davor passt (dieselbe Prüfung wie beim Import). Auch nach dem
+ * Ende des Vergleichs: Der tatsächliche Stand ist vom letzten Auszug aus zurückgerechnet.
+ */
 async function luecken(konten: readonly AufnahmeKonto[], { datum, bekanntBis }: Rueckblick): Promise<string[]> {
   if (bekanntBis === null) return [];
   const i = schema.bankImports;
@@ -188,7 +216,7 @@ async function luecken(konten: readonly AufnahmeKonto[], { datum, bekanntBis }: 
   return konten.flatMap((k) => {
     const eigene = auszuege.filter((a) => a.konto === k.id);
     return eigene.flatMap((a, n) => {
-      if (n === 0 || a.von! <= datum || a.von! > bekanntBis) return [];
+      if (n === 0 || a.von! <= datum) return [];
       const davor = eigene.slice(0, n).reduce((letzter, b) => (b.bis! >= letzter.bis! ? b : letzter));
       const { ok } = checkBalanceContinuity(
         { closingBalance: davor.ende ?? undefined, periodTo: davor.bis! },

@@ -198,13 +198,13 @@ Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquid
 
 ## Rückblick
 
-Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau lag. Du wählst eine [Momentaufnahme](#momentaufnahmen); ohne Wahl steht dort die jüngste, die mindestens vier Wochen alt ist, sonst die älteste. Kurve und Tabelle vergleichen den vorhergesagten mit dem tatsächlichen Kontostand, je Woche oder Monat zum letzten Tag. Ein Minus heißt: weniger Geld als vorhergesagt.
+Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau lag. Du wählst eine [Momentaufnahme](#momentaufnahmen); ohne Wahl steht dort die jüngste, die mindestens vier Wochen alt ist, sonst die älteste. Kurve und Tabelle vergleichen den vorhergesagten mit dem tatsächlichen Kontostand, je Woche oder Monat zum letzten Tag; was noch kommt, klappst du unter der Tabelle auf. Ein Minus heißt: weniger Geld als vorhergesagt.
 
 - Verglichen werden dieselben Konten wie in der Aufnahme. Der tatsächliche Stand ist der letzte bekannte minus die Umsätze danach.
-- Der Vergleich endet gestern oder dort, wo die Umsätze eines Kontos enden; ein Hinweis nennt das Konto. Er nennt auch Kontoauszüge, die nicht aneinander anschließen.
+- Der Vergleich endet gestern oder dort, wo die Umsätze eines Kontos enden; ein Hinweis nennt das Konto. Er nennt auch Kontoauszüge seit der Aufnahme, die nicht aneinander anschließen, und stillgelegte Konten, auf denen noch Geld steht.
 - Ist ein Konto der Aufnahme inzwischen ausgeschlossen oder ohne Kontostand, bleibt nur die Vorhersage stehen.
 
-**Woher die Abweichung kommt** steht darunter für alle ganz vergangenen Wochen, die größte Abweichung zuerst. Was tatsächlich floss, nimmt Haben aus dem [Bankabgleich](bank.md):
+**Woher die Abweichung kommt** steht unter der Kurve für alle ganz vergangenen Wochen, die größte Abweichung zuerst. Was tatsächlich floss, nimmt Haben aus dem [Bankabgleich](bank.md):
 
 | Gruppe | Was dazu zählt |
 | --- | --- |
@@ -213,7 +213,7 @@ Unter **Rückblick** im Kopf der Seite siehst du, wie gut eine frühere Vorschau
 | Steuern | Umsatzsteuer, Vorauszahlungen und Nachzahlungen |
 | Lohn und Beiträge | Löhne, Lohnsteuer und Sozialversicherung |
 | Darlehen | Raten; eine Auszahlung kennt die Vorschau nicht |
-| Nicht in der Vorschau | etwa Privatentnahmen, Gebühren, Direktbuchungen und Übertrag auf ein anderes Konto |
+| Nicht in der Vorschau | etwa Privatentnahmen, Gebühren, Direktbuchungen, Übertrag auf ein anderes Konto und Umsätze eines seitdem privaten Kontos |
 | Noch nicht zugeordnet | Umsätze ohne Zuordnung |
 | Startstand | Umsätze von vor der Aufnahme, die erst danach importiert wurden |
 

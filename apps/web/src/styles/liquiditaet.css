@@ -58,7 +58,7 @@
   /* Rückblick (#2539): Name des Zeitraums bzw. der Gruppe über die ganze Breite, darunter die drei Beträge */
   .liq-vergleich > thead, .liq-vergleich > tfoot > tr > td:empty { display: none; }
   .liq-vergleich > :is(tbody, tfoot) { display: block; }
-  .liq-vergleich > :is(tbody, tfoot) > tr { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 8px; padding: 12px 8px; border-top: 1px solid var(--line-soft); }
+  .liq-vergleich > :is(tbody, tfoot) > tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; padding: 12px 8px; border-top: 1px solid var(--line-soft); }
   .liq-vergleich > tbody > tr:first-child { border-top: 0; }
   .liq-vergleich > tfoot > tr { border-top: 2px solid var(--ink); }
   .liq-vergleich > :is(tbody, tfoot) > tr > :is(th, td) { padding: 0; border-top: 0; }

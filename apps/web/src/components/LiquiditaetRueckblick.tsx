@@ -1,6 +1,6 @@
 import { addDays, formatEuro, RUECKBLICK_GRUPPEN, type Raster, type Rueckblick, type RueckblickZeitraum } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { formatDate } from "../lib/format.ts";
 import { siehtSeite } from "../lib/rollen.ts";
 import { BalanceChart } from "./BalanceChart.tsx";
@@ -10,7 +10,7 @@ import { ScrollTable } from "./ScrollTable.tsx";
 
 /*
  * Rückblick der Liquiditätsvorschau (#2539): vorhergesagter gegen tatsächlichen Kontostand als Kennzahlen, Kurve und Tabelle je
- * Woche bzw. Monat, dazwischen je Gruppe, woher die Abweichung kommt. Die Tabellen tragen alles, was die Kurve zeigt; die
+ * Woche bzw. Monat, dazwischen je Gruppe, woher die Abweichung kommt. Die Tabellen nennen die Stände der Kurve je Zeitraum; die
  * Richtung steht im Vorzeichen und in Worten. Am Handy stehen die Beträge unter ihrem Namen (data-label, liquiditaet.css).
  */
 
@@ -37,17 +37,42 @@ export function LiquiditaetRueckblick({ rueckblick, raster, rolle }: { rueckblic
           <RueckblickKurve rueckblick={rueckblick} bis={letzter.datum} />
         </>
       )}
-      {rueckblick.gruende && <Gruende gruende={rueckblick.gruende} start={rueckblick.start} rolle={rolle} />}
-      <section className="card" aria-labelledby="liq-vergleich-titel">
-        <h2 id="liq-vergleich-titel">{raster === "woche" ? "Vergleich je Woche" : "Vergleich je Monat"}</h2>
-        <p className="small muted">Kontostand am letzten Tag des Zeitraums, vorhergesagt am {formatDate(rueckblick.datum)}.</p>
-        <Vergleich erste={raster === "woche" ? "Woche" : "Monat"} name="Vorhergesagter und tatsächlicher Kontostand">
-          {rueckblick.zeitraeume.map((z) => (
-            <ZeitraumZeile key={z.von} z={z} raster={raster} />
-          ))}
-        </Vergleich>
-      </section>
+      {rueckblick.gruende && letzter && <Gruende letzterTag={letzter.datum} gruende={rueckblick.gruende} start={rueckblick.start} rolle={rolle} />}
+      <Zeitraeume rueckblick={rueckblick} raster={raster} />
     </>
+  );
+}
+
+/** Vergleich je Woche bzw. Monat; was noch kommt, steht erst auf Wunsch darin, sonst besteht die Tabelle vor allem aus Lücken */
+function Zeitraeume({ rueckblick: { datum, zeitraeume }, raster }: { rueckblick: Rueckblick; raster: Raster }) {
+  const [alle, setAlle] = useState(false);
+  const bekannt = zeitraeume.filter((z) => z.tatsaechlich !== null);
+  const kommende = bekannt.length === 0 ? 0 : zeitraeume.length - bekannt.length;
+  const kommendeText =
+    raster === "woche"
+      ? kommende === 1
+        ? "kommende Woche"
+        : `${kommende} kommende Wochen`
+      : kommende === 1
+        ? "kommenden Monat"
+        : `${kommende} kommende Monate`;
+  return (
+    <section className="card" aria-labelledby="liq-vergleich-titel">
+      <h2 id="liq-vergleich-titel">{raster === "woche" ? "Vergleich je Woche" : "Vergleich je Monat"}</h2>
+      <p className="small muted">Kontostand am letzten Tag des Zeitraums, vorhergesagt am {formatDate(datum)}.</p>
+      <Vergleich erste={raster === "woche" ? "Woche" : "Monat"} name="Vorhergesagter und tatsächlicher Kontostand">
+        {(alle || kommende === 0 ? zeitraeume : bekannt).map((z) => (
+          <ZeitraumZeile key={z.von} z={z} raster={raster} />
+        ))}
+      </Vergleich>
+      {kommende > 0 && (
+        <div className="actions">
+          <button type="button" className="btn btn-sm" aria-expanded={alle} onClick={() => setAlle(!alle)}>
+            {kommendeText} {alle ? "ausblenden" : "zeigen"}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -126,26 +151,29 @@ function ZeitraumZeile({ z, raster }: { z: RueckblickZeitraum; raster: Raster })
 function Gruende({
   gruende: { bis, start, zeilen, abweichung },
   start: stand,
+  letzterTag,
   rolle,
 }: {
   gruende: NonNullable<Rueckblick["gruende"]>;
   start: Rueckblick["start"];
+  /** Bis dahin reichen die Kennzahlen */
+  letzterTag: string;
   rolle: string;
 }) {
   const groesste = zeilen.find((z) => z.abweichung !== 0);
   const offen = zeilen.some((z) => z.gruppe === "offen");
   return (
     <section className="card" aria-labelledby="liq-gruende-titel">
-      <h2 id="liq-gruende-titel">Woher die Abweichung kommt</h2>
+      <h2 id="liq-gruende-titel">Woher die Abweichung bis {formatDate(bis)} kommt</h2>
       <p>
         {groesste
-          ? `Größte Abweichung bis ${formatDate(bis)}: ${RUECKBLICK_GRUPPEN[groesste.gruppe]}. Der Kontostand liegt dadurch ${formatEuro(Math.abs(groesste.abweichung))} ${abweichungText(groesste.abweichung)}.`
+          ? `Größte Abweichung: ${RUECKBLICK_GRUPPEN[groesste.gruppe]}. Der Kontostand liegt dadurch ${formatEuro(Math.abs(groesste.abweichung))} ${abweichungText(groesste.abweichung)}.`
           : start === 0
-            ? `Bis ${formatDate(bis)} kam alles wie vorhergesagt.`
-            : `Bis ${formatDate(bis)} wich nur der Startstand ab.`}
+            ? "Es kam alles wie vorhergesagt."
+            : "Nur der Startstand wich ab."}
       </p>
       <p className="small muted">
-        Ein- und Ausgänge aller ganz vergangenen Wochen. Ob eine Zahlung nur später kommt oder ausbleibt, zeigt erst die Zeit danach. Zu ihrer Gruppe zählt sie,
+        Gezählt sind nur ganze Wochen{letzterTag > bis && `, die Kennzahlen oben reichen bis ${formatDate(letzterTag)}`}. Zu ihrer Gruppe zählt eine Zahlung,
         sobald sie im Bankabgleich zugeordnet ist.
         {offen && siehtSeite(rolle, "/bank") && (
           <>
@@ -171,7 +199,10 @@ function Gruende({
       >
         {start !== 0 && (
           <tr>
-            <th scope="row">Startstand</th>
+            <th scope="row">
+              Startstand
+              <div className="small muted">Umsätze von vor der Aufnahme, danach importiert</div>
+            </th>
             <Betraege erwartet={stand.erwartet} tatsaechlich={stand.tatsaechlich} />
           </tr>
         )}
@@ -196,8 +227,7 @@ export function RueckblickLeer() {
         Kontostand davon abwich.
       </p>
       <p className="small muted">
-        Die Aufnahme entsteht von selbst, sobald Haben einen Kontostand kennt. Ist der Zeitplaner des Servers ausgeschaltet (HABEN_SCHEDULER=off), gibt es keine
-        und damit keinen Rückblick.
+        Die Aufnahme entsteht von selbst, sobald Haben einen Kontostand kennt. Ohne den Zeitplaner des Servers gibt es keine und damit keinen Rückblick.
       </p>
     </section>
   );
