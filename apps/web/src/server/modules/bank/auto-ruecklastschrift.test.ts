@@ -13,6 +13,7 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
   let bank: typeof import("./index.ts");
   let invoices: typeof import("../rechnungen/index.ts");
   const actor = "test-user";
+  const KUNDE = "DE02120300000000202051";
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -185,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
   }
 
   it("nicht, wenn eine Überweisung vor der Rückgabe die Rechnung bezahlt hat und nicht der Einzug", async () => {
-    const { a, accountId, ueberwiesen } = await selbstUeberwiesen("297,50", "DE02120300000000202051");
+    const { a, accountId, ueberwiesen } = await selbstUeberwiesen("297,50", KUNDE);
     await bank.allocate(actor, { kind: "invoice", transactionId: ueberwiesen, invoiceId: a.id, amount: 29_750 });
     await automatik(accountId, true);
     expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
@@ -194,7 +195,7 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
 
   it("nicht, wenn der Kunde beide Rechnungen mit einer Überweisung bezahlt hat", async () => {
     // Aufgeteilt wie eine Sammelgutschrift, aber vom Konto des Kunden
-    const { a, b, accountId, ueberwiesen } = await selbstUeberwiesen("416,50", "DE02120300000000202051");
+    const { a, b, accountId, ueberwiesen } = await selbstUeberwiesen("416,50", KUNDE);
     await bank.allocateSplit(actor, {
       transactionId: ueberwiesen,
       parts: [
@@ -213,7 +214,7 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
     await auszugImportieren([auszugZeile("16.11.26", `EREF+${lastschrift!.endToEndId}`, "297,50", true)]);
     await bank.allocate(actor, { kind: "invoice", transactionId: await umsatzAm("2026-11-16"), invoiceId: a.id, amount: 29_750 });
     await automatik(accountId, true);
-    await auszugImportieren([auszugZeile("20.11.26", `EREF+${lastschrift!.endToEndId}`, "-300,50", false)]);
+    await auszugImportieren([auszugZeile("20.11.26", `RETURN EREF+${lastschrift!.endToEndId}`, "-300,50", false)]);
     expect(await zuordnungen(await umsatzAm("2026-11-20"))).toHaveLength(2);
     expect(await offen(a.id)).toBe(29_750);
   });
@@ -231,6 +232,81 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
     } finally {
       await sql`alter table bank_transactions enable trigger user`;
     }
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+  });
+
+  for (const [von, iban] of [
+    ["von einem anderen Konto", "DE02100100100006820101"],
+    ["ohne IBAN im Auszug", ""],
+  ] as const) {
+    it(`nicht, wenn der Kunde beide Rechnungen zusammen ${von} überwiesen hat und die Gutschrift noch offen ist`, async () => {
+      const { a, b, accountId, ueberwiesen } = await selbstUeberwiesen("416,50", iban);
+      await bank.allocateSplit(actor, {
+        transactionId: ueberwiesen,
+        parts: [
+          { kind: "invoice", invoiceId: a.id, amount: 29_750 },
+          { kind: "invoice", invoiceId: b.id, amount: 11_900 },
+        ],
+      });
+      await automatik(accountId, true);
+      expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+      await bleibtVorschlag(a.id);
+    });
+  }
+
+  it("nicht, wenn der Kunde selbst überweist und dabei die Referenz der Lastschrift nennt", async () => {
+    const { a, accountId } = await lastschriftFirma(sql, "SKR03", "soll");
+    const { endToEndId } = (await bank.collectedDirectDebits()).find((i) => i.invoiceId === a.id)!;
+    await auszugImportieren([
+      auszugZeile("16.11.26", "SEPA-Lastschrift Sammler", "416,50", true),
+      auszugZeile("18.11.26", `Ersatz für ${endToEndId}`, "297,50", true).with(7, KUNDE),
+    ]);
+    await bank.allocate(actor, { kind: "invoice", transactionId: await umsatzAm("2026-11-18"), invoiceId: a.id, amount: 29_750 });
+    await automatik(accountId, true);
+    await auszugImportieren([auszugZeile("20.11.26", `RUECKLASTSCHRIFT AM04 ${endToEndId}`, "-300,50", false)]);
+    await bleibtVorschlag(a.id);
+  });
+
+  it("nach einem erneuten Einzug zählt die alte Gutschrift nicht als neue", async () => {
+    const { a, accountId } = await eingezogen();
+    await auszugImportieren([ruecklastschrift(a.number)]);
+    expect(await offen(a.id)).toBe(29_750);
+    await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [a.id] }, new Date("2026-11-24T08:00:00Z"));
+    // Die zweite Gutschrift ist noch offen, der Kunde überweist nach der zweiten Rückgabe
+    await auszugImportieren([
+      auszugZeile("27.11.26", "SEPA-Lastschrift", "297,50", true),
+      ruecklastschrift(a.number, "-300,50", "01.12.26"),
+      auszugZeile("03.12.26", `Rechnung ${a.number}`, "297,50", true).with(7, KUNDE),
+    ]);
+    expect(await zuordnungen(await umsatzAm("2026-12-03"))).toHaveLength(1);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id, "2026-12-01");
+  });
+
+  it("nicht, wenn der Abgang vor dem Einzug gebucht ist", async () => {
+    const { a, accountId } = await eingezogen({ ein: false });
+    await auszugImportieren([ruecklastschrift(a.number, "-300,50", "06.11.26")]);
+    await automatik(accountId, true);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id, "2026-11-06");
+  });
+
+  it("nicht, wenn ein Dritter abbucht und den Text einer Rücklastschrift samt Referenz schreibt", async () => {
+    const { a } = await eingezogen();
+    const { endToEndId } = (await bank.collectedDirectDebits()).find((i) => i.invoiceId === a.id)!;
+    const zweck = `RUECKLASTSCHRIFT Rechnung ${a.number} ${endToEndId}`;
+    await auszugImportieren([auszugZeile("20.11.26", zweck, "-300,50", false).with(4, "Fremder Einzug GmbH").with(7, "DE02100100100006820101")]);
+    await bleibtVorschlag(a.id);
+  });
+
+  it("eine aufgehobene Sammelgutschrift zählt nicht als Einzug", async () => {
+    const { a, accountId, ueberwiesen } = await selbstUeberwiesen("297,50", KUNDE);
+    const sammler = await umsatzAm("2026-11-16");
+    await bank.allocateDirectDebitBatch(actor, sammler);
+    await bank.reverseAllocation(actor, (await zuordnungen(sammler))[0]!.id);
+    await bank.allocate(actor, { kind: "invoice", transactionId: ueberwiesen, invoiceId: a.id, amount: 29_750 });
+    await automatik(accountId, true);
     expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
     await bleibtVorschlag(a.id);
   });

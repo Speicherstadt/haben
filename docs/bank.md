@@ -463,13 +463,15 @@ Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehob
 
 Ist am Bankkonto [**Eindeutige Zahlungseingänge automatisch zuordnen**](#eindeutige-zahlungseingänge-automatisch-zuordnen) eingeschaltet, bucht Haben eine Rücklastschrift nach dem Abruf oder Import und im stündlichen Lauf ohne Klick, genau wie **Rechnung wieder öffnen**. Dafür muss alles zutreffen:
 
-- Der Abgang nennt genau eine Lastschrift aus Haben: mit ihrer Referenz (`HABEN-…`) oder mit der ganzen Rechnungsnummer in einem Rückgabetext der Bank: „Rücklastschrift“, „Rückbelastung“, „Return“ oder „Reject“; „Rückgabe“ und „Refund“ zählen nur zusammen mit einem Grund wie `AM04`, weil auch eigene Erstattungen so heißen. Die Mandatsreferenz allein reicht nicht, weil jede Lastschrift des Mandats sie trägt.
-- Ihre Gutschrift ist der Rechnung schon zugeordnet: als aufgeteilte Sammelgutschrift oder als einzelner Eingang mit der Referenz. Eine Sammelgutschrift teilst du also vorher auf. Hat der Kunde die Rechnung selbst überwiesen, bleibt die Rückgabe ein Vorschlag.
-- Über die Lastschrift hinaus gehen höchstens 20,00 € ab; mehr bucht Haben nicht ungesehen als Entgelt.
+- Die Bank nennt den Abgang eine Rückgabe, im Buchungstext oder im Verwendungszweck: „Rücklastschrift“, „Rückbelastung“, „Return“, „Reject“ oder ein Grund wie `AM04`. „Rückgabe“ und „Refund“ zählen nur im Buchungstext, weil im Verwendungszweck auch eigene Erstattungen so heißen.
+- Er nennt genau eine Lastschrift aus Haben, mit ihrer Referenz (`HABEN-…`) oder mit „Rechnung“ und der ganzen Nummer, und ist nicht vor ihrem Einzug gebucht. Die Mandatsreferenz allein reicht nicht, weil jede Lastschrift des Mandats sie trägt.
+- Als Gegenkonto steht das Konto des Kunden aus dem Mandat, ein eigenes oder keines da. Eine fremde IBAN kann eine Abbuchung mit nachgeahmtem Text sein. Fehlt die IBAN, erkennt Haben das nicht; sieh dir automatisch zugeordnete Rücklastschriften deshalb an.
+- Die Gutschrift der Lastschrift ist der Rechnung schon zugeordnet: als aufgeteilte Sammelgutschrift oder als einzelner Eingang mit der Referenz. Eine Sammelgutschrift teilst du also vorher auf. Hat der Kunde die Rechnung selbst überwiesen, bucht Haben die Rückgabe nicht.
+- Über die Lastschrift hinaus gehen höchstens 20,00 € ab. Bei mehr bucht Haben auch die Rückgabe nicht.
 - Kein zweiter offener Abgang auf deinen Bankkonten kann dieselbe Lastschrift meinen, und es besteht kein [Dublettenverdacht](#dubletten).
 - Für Währung, externe Quelle, stillgelegtes Konto, schon gemeldeten Zeitraum und aufgehobene Zuordnungen gilt dasselbe wie bei den Zahlungseingängen.
 
-Sonst bleibt sie ein Vorschlag. Kennzeichen, Änderungsprotokoll und Aufheben sind wie bei den Zahlungseingängen; an angebundene Dienste meldet Haben [`rechnung.zahlung`](webhooks.md).
+Sonst bucht Haben nichts ohne Klick. Kennzeichen, Änderungsprotokoll und Aufheben sind wie bei den Zahlungseingängen; an angebundene Dienste meldet Haben [`rechnung.zahlung`](webhooks.md).
 
 ## Zuordnen
 

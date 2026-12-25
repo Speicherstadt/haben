@@ -1,7 +1,13 @@
 // Eindeutig erkannte Rücklastschriften ohne Klick buchen (#3603), an Bankkonten mit eingeschalteter Zuordnung
 
-import { carriesDirectDebitReference, type CollectedDirectDebit, directDebitReturnCandidates, findUnambiguousDirectDebitReturn } from "@haben/core";
-import { and, asc, eq, isNull, lt, ne, notExists, sql } from "drizzle-orm";
+import {
+  carriesDirectDebitReference,
+  type CollectedDirectDebit,
+  directDebitReturnCandidates,
+  findUnambiguousDirectDebitReturn,
+  isDirectDebitCredit,
+} from "@haben/core";
+import { and, asc, eq, gt, isNull, lt, lte, ne, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { bankDuplicateProposalEligibleSql, bankOpenAmountSql } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
@@ -29,6 +35,8 @@ async function offeneAbgaenge() {
       purpose: t.purpose,
       bankReference: t.bankReference,
       endToEndId: t.endToEndId,
+      type: t.type,
+      counterpartyIban: t.counterpartyIban,
     })
     .from(t)
     .innerJoin(a, eq(a.id, t.bankAccountId))
@@ -46,56 +54,86 @@ async function offeneAbgaenge() {
     .orderBy(asc(t.bookingDate), asc(t.id));
 }
 
-/** Nicht aufgehobene Bankzahlungen auf die Rechnung der Lastschrift über genau ihren Betrag, mit dem Umsatz dazu */
-async function zahlungenMitBetrag(item: CollectedDirectDebit) {
+const umsatzFelder = {
+  amount: schema.bankTransactions.amount,
+  bookingDate: schema.bankTransactions.bookingDate,
+  counterpartyIban: schema.bankTransactions.counterpartyIban,
+  purpose: schema.bankTransactions.purpose,
+  bankReference: schema.bankTransactions.bankReference,
+  endToEndId: schema.bankTransactions.endToEndId,
+};
+
+/** Umsätze, die mit einer nicht aufgehobenen Zuordnung genau den Betrag der Lastschrift auf ihre Rechnung zahlen, bis zu diesem Tag */
+async function zahlungenMitBetrag(item: CollectedDirectDebit, bis: string) {
   const z = schema.allocations;
   const gegenzeile = alias(z, "gegenzeile");
   const t = schema.bankTransactions;
   return db
-    .select({ splitId: z.splitId, counterpartyIban: t.counterpartyIban, purpose: t.purpose, bankReference: t.bankReference, endToEndId: t.endToEndId })
+    .select(umsatzFelder)
     .from(z)
     .innerJoin(t, eq(t.id, z.transactionId))
     .where(
       and(
         eq(z.invoiceId, item.invoiceId),
         eq(z.amount, item.amount),
+        lte(t.bookingDate, bis),
         isNull(z.reversesId),
         notExists(db.select({ id: gegenzeile.id }).from(gegenzeile).where(eq(gegenzeile.reversesId, z.id))),
       ),
     );
 }
 
-const iban = (wert: string | null) => (wert ?? "").replace(/\s/g, "").toUpperCase();
+/** Eingänge in Euro bis zu diesem Tag, die noch nicht ganz zugeordnet sind */
+async function offeneEingaenge(bis: string) {
+  const t = schema.bankTransactions;
+  return db
+    .select(umsatzFelder)
+    .from(t)
+    .where(and(gt(t.amount, 0), lte(t.bookingDate, bis), eq(t.currency, "EUR"), sql`${bankOpenAmountSql} > 0`));
+}
 
 /**
  * Ob der Einzug selbst die Rechnung bezahlt hat. `gutgeschrieben` heißt nur, dass sie bezahlt ist: Hat der Kunde selbst
- * überwiesen und wartet die Sammelgutschrift noch auf ihre Zuordnung, stünde eine bezahlte Rechnung nach der Buchung offen.
- * Der Einzug ist eine Zahlung mit der Referenz der Lastschrift oder ein Teil einer aufgeteilten Gutschrift, die nicht vom
- * Konto des Kunden kommt (so bucht `allocateDirectDebitBatch`).
+ * überwiesen und wartet die Gutschrift noch auf ihre Zuordnung, stünde eine bezahlte Rechnung nach der Buchung offen.
+ * Sicher ist die Referenz der Lastschrift oder die Summe eines Sammlers mit mehreren Rechnungen, ohne IBAN oder mit der
+ * eigenen; steht eine andere da, kann der Kunde beide Rechnungen zusammen überwiesen haben. Ist noch ein Eingang bis zur
+ * Rückgabe offen, der die Gutschrift sein kann, entscheidet eine Person.
  */
-async function durchEinzugBezahlt(item: CollectedDirectDebit): Promise<boolean> {
-  const zahlungen = await zahlungenMitBetrag(item);
-  return zahlungen.some(
-    (zahlung) => carriesDirectDebitReference(zahlung, item) || (zahlung.splitId !== null && iban(zahlung.counterpartyIban) !== iban(item.debtorIban)),
+async function durchEinzugBezahlt({ umsatz, item, items, eigeneIbans }: Ruecklastschrift): Promise<boolean> {
+  const istSammelgutschrift = (zahlung: { amount: number; counterpartyIban: string | null }) =>
+    zahlung.amount > item.amount && (!zahlung.counterpartyIban || eigeneIbans.includes(zahlung.counterpartyIban));
+  const zahlungen = (await zahlungenMitBetrag(item, umsatz.bookingDate)).filter(
+    (zahlung) => isDirectDebitCredit(zahlung, item, items) && (carriesDirectDebitReference(zahlung, item) || istSammelgutschrift(zahlung)),
   );
+  return zahlungen.length > 0 && !(await offeneEingaenge(umsatz.bookingDate)).some((eingang) => isDirectDebitCredit(eingang, item, items));
+}
+
+interface Ruecklastschrift {
+  umsatz: Awaited<ReturnType<typeof offeneAbgaenge>>[number];
+  item: CollectedDirectDebit;
+  /** Alle Lastschriften aus Haben, für die Summe des Sammlers */
+  items: CollectedDirectDebit[];
+  eigeneIbans: string[];
 }
 
 /**
  * Die Abgänge dieser Konten, die eindeutig eine Lastschrift zurückgeben. Kann ein zweiter offener Abgang dieselbe meinen,
  * auch ungenau oder auf einem anderen Konto, bleiben beide einer Person.
  */
-async function eindeutigeRuecklastschriften(kontoIds: readonly string[]) {
+async function eindeutigeRuecklastschriften(kontoIds: readonly string[]): Promise<Ruecklastschrift[]> {
   const items = await collectedDirectDebits();
   if (!items.some((item) => item.state === "gutgeschrieben")) return [];
+  const konten = await db.select({ iban: schema.bankAccounts.iban }).from(schema.bankAccounts);
+  const eigeneIbans = konten.flatMap(({ iban }) => iban ?? []);
   const abgaenge = (await offeneAbgaenge()).map((umsatz) => ({ umsatz, kandidaten: directDebitReturnCandidates(umsatz, items) }));
   const treffer = abgaenge.flatMap(({ umsatz, kandidaten }) => {
-    const item = kandidaten.length > 0 && kontoIds.includes(umsatz.bankAccountId) ? findUnambiguousDirectDebitReturn(umsatz, items)?.item : undefined;
-    return item && abgaenge.filter((abgang) => abgang.kandidaten.includes(item)).length === 1 ? [{ umsatz, item }] : [];
+    if (kandidaten.length === 0 || !kontoIds.includes(umsatz.bankAccountId)) return [];
+    const item = findUnambiguousDirectDebitReturn(umsatz, items, eigeneIbans)?.item;
+    return item && abgaenge.filter((abgang) => abgang.kandidaten.includes(item)).length === 1 ? [{ umsatz, item, items, eigeneIbans }] : [];
   });
   if (treffer.length === 0) return [];
   const extern = await ausExternerQuelle(treffer.map(({ umsatz }) => umsatz.id));
-  const bezahlt = await Promise.all(treffer.map(({ item }) => durchEinzugBezahlt(item)));
-  return treffer.filter(({ umsatz }, i) => bezahlt[i] && !extern.has(umsatz.id)).map(({ umsatz }) => umsatz);
+  return treffer.filter(({ umsatz }) => !extern.has(umsatz.id));
 }
 
 /**
@@ -106,7 +144,9 @@ export async function ruecklastschriftenBuchen(kontoIds: readonly string[]): Pro
   if (kontoIds.length === 0) return { gebucht: 0, meldungen: [] };
   const gebucht: string[] = [];
   const meldungen: Meldung[] = [];
-  for (const umsatz of await eindeutigeRuecklastschriften(kontoIds)) {
+  for (const ruecklastschrift of await eindeutigeRuecklastschriften(kontoIds)) {
+    if (!(await durchEinzugBezahlt(ruecklastschrift))) continue;
+    const { umsatz } = ruecklastschrift;
     if (await periodReported(db, umsatz.bookingDate)) {
       meldungen.push(zeitraumGemeldet(umsatz));
       continue;
