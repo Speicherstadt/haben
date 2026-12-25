@@ -52,6 +52,9 @@ describe("parseFirmen", () => {
   it.each([
     ["einfache Anführungszeichen um die ganze Liste", "'Studio Nord|https://nord.example.de;Werkstatt Süd|https://werkstatt.example.de'"],
     ["doppelte Anführungszeichen um die ganze Liste", '"Studio Nord|https://nord.example.de;Werkstatt Süd|https://werkstatt.example.de"'],
+    // Mit Gruppe am Ende hinge das Zeichen an ihr statt an der Adresse, und niemand sähe die Firma (#3918)
+    ["einfache Anführungszeichen um eine Liste mit Gruppen", "'Studio Nord|https://nord.example.de|nord;Werkstatt Süd|https://werkstatt.example.de|sued'"],
+    ["doppelte Anführungszeichen um eine Liste mit Gruppen", '"Studio Nord|https://nord.example.de|nord;Werkstatt Süd|https://werkstatt.example.de|sued"'],
     ["Zeichen im Host, die es in keiner Domain gibt", "A|https://nord.example.de!"],
   ])("lehnt %s ab", (_, text) => {
     expect(parseFirmen(text)).toHaveProperty("fehler");

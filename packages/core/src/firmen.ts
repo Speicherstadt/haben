@@ -59,6 +59,9 @@ export function parseOrigin(adresse: string): string | null {
   return url.origin;
 }
 
+/** Anführungszeichen aus der .env um die ganze Liste, wo sie niemand entfernt; das schließende hinge sonst unbemerkt an der letzten Gruppe */
+const IN_ANFUEHRUNGSZEICHEN = /^\s*(['"]).*\1\s*$/s;
+
 const ORIGIN_FEHLER = "nur https://domain ohne Pfad, Query und Zugangsdaten (http nur für localhost)";
 
 function eintraegeVon(text: string): string[] {
@@ -99,6 +102,7 @@ function gruppeAus(name: string, roh: string, firmen: readonly { gruppe?: string
  * Firma nicht jedem Inhaber zeigt.
  */
 export function parseFirmen(text: string): { firmen: InstanzFirma[] } | { fehler: string } {
+  if (IN_ANFUEHRUNGSZEICHEN.test(text)) return { fehler: "ohne Anführungszeichen um die Liste eintragen" };
   const firmen: InstanzFirma[] = [];
   const eintraege = eintraegeVon(text);
   if (eintraege.length > MAX_FIRMEN) return { fehler: `höchstens ${MAX_FIRMEN} Firmen` };

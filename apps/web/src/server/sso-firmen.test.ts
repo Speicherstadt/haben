@@ -103,6 +103,13 @@ describe.skipIf(!testDatabaseUrl)("Firmen je Sitzung im SSO-Modus (Postgres)", (
     expect(await sichtbar(zweitesGeraet)).toEqual([LAGER]);
   });
 
+  it("lässt niemanden die Firmen der eigenen Sitzung selbst setzen", async () => {
+    const cookie = await anmelden("selbst", ["haben-inhaber"]);
+    const antwort = await request("/update-session", cookie, { ssoCompanies: ["https://sued.example.de"] });
+    expect(antwort.status).toBeGreaterThanOrEqual(400);
+    expect(await sichtbar(cookie)).toEqual([LAGER]);
+  });
+
   it("merkt sich für die Steuerberatung keine Firma, auch wenn sie in einer Inhaber-Gruppe ist", async () => {
     const cookie = await anmelden("kanzlei", ["haben-steuerberatung", "sued-inhaber"]);
     const [zeile] = await database`select sso_role, sso_companies from session s join "user" u on u.id = s.user_id where u.email = 'kanzlei@example.de'`;
