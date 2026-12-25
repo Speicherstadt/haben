@@ -42,7 +42,8 @@ describe("eRechnungAnsicht", () => {
   it.each(readdirSync(ordner).filter((name) => name.endsWith(".xml")))("zeigt jeden Wert aus %s", (name) => {
     const dokument = readEInvoiceDocument(readFileSync(new URL(name, ordner), "utf8"));
     const { alles, prozess } = eRechnungAnsicht(dokument);
-    const werte = [alles, ...prozess].flatMap(zeilen).map((zeile) => zeile.wert);
+    // Zusammengefasste Zeilen tragen ihre Angaben durch „ · “ getrennt
+    const werte = [alles, ...prozess].flatMap(zeilen).flatMap((zeile) => [zeile.wert, ...zeile.wert.split(" · ")]);
     const fehlt: string[] = [];
     const pruefen = (element: typeof dokument.root) => {
       const erwartet = element.term === "BT-125" || !element.value ? "" : angabeText(element.term, element.value, element.name);
@@ -71,6 +72,14 @@ describe("eRechnungAnsicht", () => {
       expect(folge).not.toContain("Prozess");
       expect(prozess.map((abschnitt) => abschnitt.titel)).toEqual(["Prozess"]);
     }
+  });
+
+  it("fasst Satz, Kategorie und Steuerart je Gruppe in eine Zeile", () => {
+    const { alles } = ansicht(readFileSync(new URL("brutto-980-zugferd.xml", ordner), "utf8"));
+    const steuer = zeilen(alles).filter((zeile) => zeile.name === "Steuersatz");
+    expect(steuer.map((zeile) => zeile.wert)).toEqual(Array(2).fill("19 % · Regelsatz (S) · Umsatzsteuer (VAT)"));
+    expect(zeilen(alles).map((zeile) => zeile.name)).not.toContain("Steuerart");
+    expect(angabeText("BT-119", "7.5")).toBe("7,5 %");
   });
 
   it("nennt die Art einer Kennung", () => {

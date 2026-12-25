@@ -42,13 +42,18 @@ const BETRAEGE = new Set(
   [92, 93, 99, 100, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 131, 136, 137, 141, 142, 146, 147, 148].map((n) => `BT-${n}`),
 );
 
-/** Datum und Betrag deutsch, ohne Zahlen umzurechnen, Codes mit Namen; alles andere, wie es in der Rechnung steht */
+const KATEGORIEN = new Set(["BT-95", "BT-102", "BT-118", "BT-151"]);
+const STEUERSAETZE = new Set(["BT-96", "BT-103", "BT-119", "BT-152"]);
+const PROZENTE = new Set([...STEUERSAETZE, "BT-94", "BT-101", "BT-138", "BT-143"]);
+
+/** Datum, Betrag und Prozentsatz deutsch, ohne Zahlen umzurechnen, Codes mit Namen; alles andere, wie es in der Rechnung steht */
 export function angabeText(term: string | undefined, wert: string, element?: string): string {
   if (!term) return codeText(term, wert, element);
   if (DATEN.has(term)) {
     const datum = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(wert);
     return datum ? `${datum[3]}.${datum[2]}.${datum[1]}` : wert;
   }
+  if (PROZENTE.has(term)) return /^-?\d+(\.\d+)?$/.test(wert) ? `${wert.replace(".", ",")} %` : wert;
   if (BETRAEGE.has(term)) {
     const zahl = /^(-?)(\d+)(?:\.(\d+))?$/.exec(wert);
     if (!zahl) return wert;
@@ -80,6 +85,26 @@ function zeilenVon(element: DocumentElement, pfad: string[]): ERechnungZeile[] {
   return zeilen;
 }
 
+/** Steuersatz, Kategorie und Steuerart einer Gruppe in einer Zeile: „19 % · Regelsatz (S) · Umsatzsteuer (VAT)“ */
+function steuerzeile(zeilen: ERechnungZeile[]): ERechnungZeile[] {
+  const satz = zeilen.filter((zeile) => STEUERSAETZE.has(zeile.bt ?? ""));
+  const kategorie = zeilen.filter((zeile) => KATEGORIEN.has(zeile.bt ?? ""));
+  const art = zeilen.filter((zeile) => zeile.name === "Steuerart");
+  const teile = [...satz, ...kategorie, ...art];
+  // Stehen mehrere Sätze in einer Gruppe, bliebe unklar, was zusammengehört
+  if (teile.length < 2 || [satz, kategorie, art].some((liste) => liste.length > 1)) return zeilen;
+  const bt = teile.flatMap((zeile) => zeile.bt ?? []).join(", ");
+  const eine = { name: satz.length > 0 ? "Steuersatz" : "Steuerkategorie", wert: teile.map((zeile) => zeile.wert).join(" · "), bt };
+  const stelle = zeilen.findIndex((zeile) => teile.includes(zeile));
+  return zeilen.flatMap((zeile, nr) => (nr === stelle ? [eine] : teile.includes(zeile) ? [] : [zeile]));
+}
+
+const mitSteuerzeile = (abschnitt: ERechnungAbschnitt): ERechnungAbschnitt => ({
+  ...abschnitt,
+  zeilen: steuerzeile(abschnitt.zeilen),
+  abschnitte: abschnitt.abschnitte.map(mitSteuerzeile),
+});
+
 /** Alle Angaben als Abschnitte je Gruppe; Hüllen ohne Gruppe gehen in der umgebenden auf */
 function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; gekuerzt: boolean } {
   const alles: ERechnungAbschnitt = { titel: "Rechnung", zeilen: [], abschnitte: [] };
@@ -106,7 +131,7 @@ function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; geku
     for (const kind of element.children) sammeln(kind, inneres, []);
   }
   for (const kind of wurzel.children) sammeln(kind, alles, []);
-  return { alles, gekuerzt: stand.gekuerzt };
+  return { alles: mitSteuerzeile(alles), gekuerzt: stand.gekuerzt };
 }
 
 function anhang(datei: DocumentAttachment, nr: number): ERechnungAnhang {
