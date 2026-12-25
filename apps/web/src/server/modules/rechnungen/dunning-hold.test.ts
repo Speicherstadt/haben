@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -137,6 +137,69 @@ describe.skipIf(!testDatabaseUrl)("Vom Mahnen ausnehmen (Postgres)", () => {
     expect(protokoll.map((e) => e.action)).toEqual(["INSERT", "UPDATE", "DELETE"]);
     expect(protokoll.every((e) => e.actor === actor)).toBe(true);
     expect(await buchungen()).toEqual(vorher);
+  });
+
+  it("ändert und hebt nur die Ausnahme der genannten Rechnung auf", async () => {
+    const andere = (await rechnungen.finalizeInvoice(actor, (await entwurf()).id, kleinunternehmerStand)).id;
+    await ausnehmen();
+    await rechnungen.setDunningHold(actor, { invoiceId: andere, until: "2026-12-24", reason: "Ratenzahlung" }, "2026-10-15");
+    const ausnahmen = async () => new Map((await rechnungen.overdueInvoices("2026-10-15")).map((i) => [i.id, i.hold]));
+
+    await ausnehmen("2026-11-15", "2026-10-15", "Zahlung zugesagt");
+    expect((await ausnahmen()).get(invoiceId)).toEqual({ until: "2026-11-15", reason: "Zahlung zugesagt" });
+    expect((await ausnahmen()).get(andere)).toEqual({ until: "2026-12-24", reason: "Ratenzahlung" });
+
+    await rechnungen.liftDunningHold(actor, invoiceId);
+    expect((await ausnahmen()).get(invoiceId)).toBeNull();
+    expect((await ausnahmen()).get(andere)).toEqual({ until: "2026-12-24", reason: "Ratenzahlung" });
+  });
+
+  it("nimmt auch nur für heute aus", async () => {
+    await ausnehmen("2026-10-15");
+    await expect(mahnung("2026-10-15")).rejects.toThrow(/bis 15\.10\.2026 vom Mahnen ausgenommen/);
+  });
+
+  describe("gleichzeitig, während die Rechnung gesperrt ist", () => {
+    const wartend = (anzahl: number) =>
+      vi.waitFor(async () => {
+        const [row] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+        expect(row!.n).toBe(anzahl);
+      });
+    const ergebnis = (aufruf: Promise<unknown>) =>
+      aufruf.then(
+        () => "gelungen",
+        (error: unknown) => (error as Error).message,
+      );
+
+    /** Beide Aufrufe haben den alten Stand gelesen und warten in dieser Reihenfolge auf die Rechnung */
+    async function nacheinander(erst: () => Promise<unknown>, dann: () => Promise<unknown>) {
+      const laufend: Promise<string>[] = [];
+      await sql.begin(async (tx) => {
+        await tx`select id from invoices where id = ${invoiceId} for update`;
+        laufend.push(ergebnis(erst()));
+        await wartend(1);
+        laufend.push(ergebnis(dann()));
+        await wartend(2);
+      });
+      return Promise.all(laufend);
+    }
+
+    it("mahnt nicht, wenn die Ausnahme zuerst kommt", async () => {
+      expect(
+        await nacheinander(
+          () => ausnehmen(),
+          () => mahnung("2026-10-15"),
+        ),
+      ).toEqual(["gelungen", "Diese Rechnung ist bis 31.10.2026 vom Mahnen ausgenommen."]);
+      expect(await sql`select id from dunnings`).toHaveLength(0);
+    });
+
+    it("nimmt eine Rechnung nicht aus, die eben bezahlt wurde", async () => {
+      const bank = await import("../bank/index.ts");
+      const zahlung = () => bank.createCashInvoiceEntry(actor, { invoiceId, date: "2026-10-03", amount: 119_000, text: "Barzahlung" }, "2026-10-15");
+      expect(await nacheinander(zahlung, () => ausnehmen())).toEqual(["gelungen", "Für diese Rechnung ist nichts offen."]);
+      expect(await sql`select id from dunning_holds`).toHaveLength(0);
+    });
   });
 
   it("weist ein vergangenes Datum, einen leeren Grund und Rechnungen ohne offenen Betrag ab", async () => {
