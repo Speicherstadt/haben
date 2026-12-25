@@ -6,6 +6,7 @@ import {
   type BankCsvMapping,
   bankMappingProblem,
   changesDuplicateDetection,
+  changesSign,
   parseMappedStatement,
   readBankCsv,
   sameMapping,
@@ -40,11 +41,11 @@ function zeile(betrag: string, richtung: string) {
 }
 
 describe("Richtung in eigener Spalte (#521)", () => {
-  it.each(["DBIT", "D", "Debit", "S", "Soll", "Ausgang", "dbit", " DBIT ", "SOLL"])("„%s“ ist ein Ausgang", (wert) => {
+  it.each(["DBIT", "D", "Debit", "DR", "S", "Soll", "Ausgang", "dbit", " DBIT ", "SOLL"])("„%s“ ist ein Ausgang", (wert) => {
     expect(zeile("12,50", wert)).toMatchObject({ errors: [], transaction: { amount: -1250 } });
   });
 
-  it.each(["CRDT", "C", "Credit", "H", "Haben", "Eingang", "crdt", " CRDT ", "HABEN"])("„%s“ ist ein Eingang", (wert) => {
+  it.each(["CRDT", "C", "Credit", "CR", "H", "Haben", "Eingang", "crdt", " CRDT ", "HABEN"])("„%s“ ist ein Eingang", (wert) => {
     expect(zeile("12,50", wert)).toMatchObject({ errors: [], transaction: { amount: 1250 } });
   });
 
@@ -59,10 +60,16 @@ describe("Richtung in eigener Spalte (#521)", () => {
     expect(zeile("12,50", " ")).toMatchObject({ errors: ["Die Richtung fehlt."], transaction: null });
   });
 
-  it("ein Minus neben einem Ausgang ändert nichts, neben einem Eingang ist es ein Widerspruch", () => {
-    expect(zeile("-12,50", "Ausgang")).toMatchObject({ errors: [], transaction: { amount: -1250 } });
-    expect(zeile("-12,50", "CRDT")).toMatchObject({
-      errors: ["Der Betrag „-12,50“ hat ein Minus, die Richtung „CRDT“ steht für einen Eingang."],
+  it.each([
+    ["-12,50", "Ausgang"],
+    ["-12,50", "CRDT"],
+    ["12,50-", "S"],
+    ["\u221212,50 €", "S"],
+    ["+12,50", "S"],
+    ["+12,50", "H"],
+  ])("ein Betrag mit Vorzeichen („%s“) neben „%s“ ist ein Fehler: Es kann ein Storno sein", (betrag, richtung) => {
+    expect(zeile(betrag, richtung)).toMatchObject({
+      errors: [`Der Betrag „${betrag}“ hat schon ein Vorzeichen, daneben zählt die Richtung nicht. Gilt es in der ganzen Datei, lass die Richtung weg.`],
       transaction: null,
     });
   });
@@ -111,6 +118,42 @@ describe("Richtung in eigener Spalte (#521)", () => {
     expect(suggestBankMapping(leer.records, 0).columns).toMatchObject({ amount: 1, direction: null });
     const getrennt = read("Datum;Soll;Haben;S/H\n01.10.2026;1,00;;S\n");
     expect(suggestBankMapping(getrennt.records, 0).columns).toMatchObject({ amount: null, debit: 1, credit: 2, direction: null });
+  });
+
+  it.each(["CdtDbtInd", "Soll/Haben-Kennzeichen", "S/H", "Debit/Credit"])(
+    "schlägt „%s“ schon wegen des Namens vor, auch ohne bekannte Angabe: Die Zeilen sind dann Fehler, keine Eingänge",
+    (name) => {
+      for (const wert of ["Zugang", ""]) {
+        const file = read(`Datum;Betrag;${name}\n01.10.2026;1,00;${wert}\n02.10.2026;2,00;${wert}\n`);
+        const vorschlag = suggestBankMapping(file.records, 0);
+        expect(vorschlag.columns.direction).toBe(2);
+        expect(betraege(file, vorschlag)).toEqual([]);
+      }
+    },
+  );
+
+  it("schlägt „Soll/Haben“ und „Richtung“ nur mit einer bekannten Angabe vor: Der Name allein sagt zu wenig", () => {
+    for (const name of ["Soll/Haben", "Richtung"]) {
+      const file = read(`Datum;Betrag;${name}\n01.10.2026;1,00;Nord\n`);
+      expect(suggestBankMapping(file.records, 0).columns.direction).toBeNull();
+    }
+  });
+
+  it("schlägt die Richtung nicht vor, wenn das Vorzeichen am Betrag dasselbe schon sagt", () => {
+    const beides = read("Datum;Betrag;S/H\n01.10.2026;-1,00;S\n02.10.2026;2,00;H\n03.10.2026;-3,00;\n");
+    const vorschlag = suggestBankMapping(beides.records, 0);
+    expect(vorschlag.columns.direction).toBeNull();
+    expect(betraege(beides, vorschlag)).toEqual([-100, 200, -300]);
+    const unbekannt = read("Datum;Betrag;S/H\n01.10.2026;-1,00;x\n");
+    expect(suggestBankMapping(unbekannt.records, 0).columns.direction).toBeNull();
+  });
+
+  it.each(["-3,00;H", "-3,00;S"])("schlägt die Richtung vor, sobald ein Vorzeichen ihr widerspricht oder nur manche Ausgänge eins haben (%s)", (zeile) => {
+    // Ohne die Richtung wäre der Ausgang über 1,00 ein Eingang
+    const file = read(`Datum;Betrag;S/H\n01.10.2026;1,00;S\n02.10.2026;2,00;H\n03.10.2026;${zeile}\n`);
+    const vorschlag = suggestBankMapping(file.records, 0);
+    expect(vorschlag.columns.direction).toBe(2);
+    expect(betraege(file, vorschlag)).toEqual([-100, 200]);
   });
 
   it("schlägt die Richtung auch vor, wenn nur ein Teil der Werte bekannt ist: Die anderen Zeilen sind Fehler, keine Eingänge", () => {
@@ -179,6 +222,15 @@ describe("Gespeicherte Zuordnung und Dubletten (#521)", () => {
       expect(changesDuplicateDetection(neu, alt)).toBe(true);
       expect(changesDuplicateDetection(neu, { ...neu })).toBe(false);
     }
+  });
+
+  it("nur Richtung und „Vorzeichen umkehren“ ändern das Vorzeichen, nicht der Zweck oder das Zahlenformat", () => {
+    for (const neu of [mitRichtung, umgekehrt]) {
+      expect(changesSign(alt, neu)).toBe(true);
+      expect(changesSign(neu, alt)).toBe(true);
+      expect(changesSign(neu, { ...neu, amountFormat: "en", columns: { ...neu.columns, purpose: null } })).toBe(false);
+    }
+    expect(changesSign(alt, { ...alt, columns: { ...alt.columns, direction: null }, invertSign: false })).toBe(false);
   });
 
   it("nur der Umsatz mit anderem Vorzeichen bekommt einen anderen Hash", () => {

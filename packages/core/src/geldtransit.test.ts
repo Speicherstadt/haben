@@ -47,8 +47,10 @@ describe("Vorschlag zum Kartenausgleich (#521)", () => {
     "Mastercard-Abrechnung 12/2026",
     "mastercard  abrechnung",
     "VISA ABRECHNUNG ERIKA BEISPIEL",
+    "  MASTERCARD Abrechnung MAX BEISPIEL",
   ])("Abbuchung „%s“ gleicht die Karte aus", (zweck) => {
     expect(suggestDirectBooking(tx(-119_00, zweck), giro, konten)).toMatchObject({ kind: "geldtransit", requiresCounterpart: true, kartenausgleich: true });
+    expect(suggestDirectBooking(tx(-119_00, zweck, { counterpartyName: "Beispielbank AG" }), giro, konten)).toMatchObject({ kartenausgleich: true });
     // Der Text kann auch in der Gegenpartei stehen
     expect(suggestDirectBooking(tx(-119_00, "", { counterpartyName: zweck }), giro, konten)).toMatchObject({ kartenausgleich: true });
   });
@@ -62,6 +64,10 @@ describe("Vorschlag zum Kartenausgleich (#521)", () => {
     ["Kartenmarke, Abrechnung weiter hinten", "MASTERCARD Jahresgebühr laut Abrechnung"],
     ["Gebühr je Abrechnung", "VISA Abrechnungsgebühr"],
     ["Wort endet auf Visa", "Reisevisa Abrechnung 4711"],
+    ["Visum", "E-Visa Abrechnung 4711"],
+    ["Visum", "Indien-Visa Abrechnung"],
+    ["Marke erst im Text", "Ihr Einkauf Visa Abrechnung folgt per Post"],
+    ["Marke erst im Text", "Händlerentgelt MASTERCARD Abrechnung 11/2026"],
     ["Lastschrift", "Kundennummer 4711 Rechnung Oktober"],
     ["Gehalt", "Lohn/Gehalt Dezember 2026 Abrechnung 12/2026"],
     ["Finanzamt", "St.-Nr. 123/456/78901 UStVA 11/2026"],
@@ -70,6 +76,10 @@ describe("Vorschlag zum Kartenausgleich (#521)", () => {
   ])("%s ist kein Kartenausgleich: „%s“", (_fall, zweck) => {
     expect(suggestDirectBooking(tx(-119_00, zweck), giro, konten)?.kartenausgleich).toBeUndefined();
     expect(kartenausgleichGegenkonten(karte, konten).passt({ purpose: zweck })).toBe(false);
+  });
+
+  it("Kartenmarke am Ende der Gegenpartei und „Abrechnung“ am Anfang des Zwecks gehören nicht zusammen", () => {
+    expect(suggestDirectBooking(tx(-119_00, "Abrechnung 4711", { counterpartyName: "Beratung Visa" }), giro, konten)).toBeNull();
   });
 
   it("die Kartenmarke auf dem Bankkonto zählt nur bei einem Ausgang und nur mit eigener Karte", () => {
