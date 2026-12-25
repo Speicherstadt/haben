@@ -44,6 +44,7 @@ interface Vortragszahlung {
 
 const nachgebucht = (b: Buchung): Nachbuchung => nachbuchungGegenVortrag(b.kontenrahmen, b.zeilen);
 const mitErloes = (b: Buchung): boolean => Object.values(nachgebucht(b)).some((betrag) => betrag !== 0);
+const erloese = (buchungen: readonly Buchung[]): Cents => buchungen.flatMap((b) => Object.values(nachgebucht(b))).reduce((s, betrag) => s + betrag, 0);
 const forderungen = (b: Buchung): Zeile[] => b.zeilen.filter((z) => istForderungskonto(b.kontenrahmen, z.account));
 /** Vorgetragene Rechnung oder Gutschrift an einen Kunden */
 const istForderungsvortrag = (b: Buchung): boolean => istImportVortrag(b) && forderungen(b).length > 0;
@@ -66,7 +67,7 @@ function nachgebuchteVortraege(gegenVortrag: readonly Buchung[], jahr: number): 
   for (const j of [...new Set([...gegenVortrag.map((b) => kalenderjahr(b.date)), jahr])].filter((x) => x <= jahr).sort((a, b) => a - b)) {
     const imJahr = gegenVortrag.filter((b) => kalenderjahr(b.date) === j);
     const vortraege = imJahr.filter(istForderungsvortrag).map(vortragsposten);
-    const ergebnis = verrechneNachbuchungen(imJahr.map(nachgebucht), [...offen, ...vortraege]);
+    const ergebnis = verrechneNachbuchungen(imJahr.filter(mitErloes).map(nachgebucht), [...offen, ...vortraege]);
     offen = ergebnis.rest;
     verrechnet = ergebnis.verrechnet;
   }
@@ -112,7 +113,7 @@ async function nachbuchungenAbziehen(q: Db | Tx, result: Map<string, ImportAntei
     jahr,
   );
   const vomVortragstag = jahr === kalenderjahr(eroeffnung) ? nachgebuchteVortraege(abVortragstag, jahr) - ausVortraegen : 0;
-  const unklar = offen.brutto + offen.netto !== 0 || spaeter.length < nachbuchungen.length;
+  const unklar = offen.brutto + offen.netto !== 0 || erloese(nachbuchungen) !== erloese(spaeter);
   const hinweis = ausVortraegen !== verrechnet || vomVortragstag !== 0 || (unklar && erkannt.length > 0) ? VORTRAG_NACHGEBUCHT : undefined;
   result.set(letzte.id, { kontenrahmen: letzte.kontenrahmen, zeilen: [], anteil: [], hinweis, ohneGegenprobe: ausVortraegen, vomVortragstag });
 }

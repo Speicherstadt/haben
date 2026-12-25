@@ -247,10 +247,45 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
       expect(await jahr(2027)).toEqual(bezahlt);
     });
 
+    it("Drei Cent zu viel nachgebucht, daneben weitere Vorträge: Sie erweitern nicht, was als Rundung einer Nachbuchung gilt", async () => {
+      const lieferanten = ["1", "2", "3"].map((nr) => buchung(`lieferant-${nr}`, "2026-01-01", [soll("9000", 5_950), haben(a.verbindlichkeiten, 5_950)]));
+      await importieren(kr, mode, [vortrag, ...lieferanten, ganz, erloes("nach", "2026-02-02", 10_003)]);
+      const { gewinn, abweichungen, hinweise } = await jahr(2026);
+      expect([gewinn, abweichungen, hinweise]).toEqual([11_903, [], [expect.stringContaining(nichtVerrechnet)]]);
+    });
+
     it("Erfolgssummen vor dem Tag des Vortrags können keine Nachbuchung sein: Beides zählt, der Abgleich stimmt", async () => {
       await importieren(kr, mode, [{ ...vortrag, date: "2026-01-31" }, erloes("summe", "2026-01-30", 500_000), ganz]);
       const { gewinn, abweichungen, hinweise } = await jahr(2026);
       expect([gewinn, abweichungen, hinweise]).toEqual([511_900, [], [expect.stringContaining(nichtVerrechnet)]]);
+    });
+
+    // Was der Hinweis rät: am selben Tag zurücknehmen, am Tag der Zahlung neu buchen
+    const neuGebucht = [amVortragstag, { ...zurueck, date: "2026-01-01" }, { ...nachgebucht, externalId: "neu" }];
+
+    it("Am Tag des Vortrags nachgebucht und nach dem Hinweis berichtigt: Die Rechnung zählt einmal, die Meldung ist weg", async () => {
+      await importieren(kr, mode, [vortrag, ganz, ...neuGebucht]);
+      expect(await jahr(2026)).toEqual(bezahlt);
+      // Brutto vorgetragen bleibt nur der Hinweis zum Vortrag
+      await importieren(kr, mode, [bruttovortrag, ganz, ...neuGebucht]);
+      expect(await jahr(2026)).toEqual({ ...bezahlt, hinweise: [expect.stringContaining(forderung)] });
+    });
+
+    it("Daneben eine zweite Rechnung nachgebucht: Auch nach der Berichtigung zählt jede einmal", async () => {
+      const andere = [{ ...vortrag, externalId: "vortrag-2" }, zweiteBezahlt, { ...nachgebucht, externalId: "erloes-2", date: "2026-03-02" }];
+      await importieren(kr, mode, [vortrag, ganz, ...neuGebucht, ...andere]);
+      const { gewinn, abweichungen, hinweise } = await jahr(2026);
+      expect([gewinn, abweichungen, hinweise]).toEqual([23_800, [], []]);
+    });
+
+    it("Brutto vorgetragen und nachgebucht neben einer Rechnung mit Steuer im Vortrag: Es stimmt erst, wenn beide nachgebucht sind", async () => {
+      const beide = [vortrag, ganz, zweite, zweiteBezahlt, { ...nachgebucht, date: "2026-03-02" }];
+      await importieren(kr, mode, beide);
+      const { gewinn, abweichungen } = await jahr(2026);
+      expect([gewinn, abweichungen]).toEqual([11_900, abweichung(23_800, 11_900)]);
+      await importieren(kr, mode, [...beide, { ...nachgebucht, externalId: "erloes-2" }]);
+      const danach = await jahr(2026);
+      expect([danach.gewinn, danach.abweichungen]).toEqual([23_800, []]);
     });
 
     it("Brutto vorgetragen zählt nur der nachgebuchte Erlös: Der Abgleich stimmt, der Hinweis bleibt", async () => {
