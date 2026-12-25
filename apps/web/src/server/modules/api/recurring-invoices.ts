@@ -14,11 +14,11 @@ import { getContact, loadCompany } from "../stammdaten/index.ts";
 import { fail, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
 import type { ApiRoute } from "./routes.ts";
-import { invoiceSchema, isoDate, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
+import { invoiceSchema, isoDate, lineSchema, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
 
 const recurringCreateSchema = recurringInputSchema
-  // Gegliederte Nummern (#2259) und das Markenprofil (#245) setzt nur die Oberfläche
-  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true })
+  // Gegliederte Nummern (#2259), Markenprofil (#245) und Ansprechpartner (#3465) setzt nur die Oberfläche
+  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true, contactPersonId: true })
   .extend({
     lines: recurringPatchSchema.shape.lines.unwrap(),
     format: recurringInputSchema.shape.format.optional(),
@@ -48,7 +48,7 @@ const NOT_FOUND = "Vorlage nicht gefunden.";
 const RECURRING_STATUS = ["aktiv", "pausiert", "beendet"] as const;
 type RecurringStatus = (typeof RECURRING_STATUS)[number];
 
-const recurringLineSchema = invoiceSchema.shape.lines.element.omit({ position: true, net: true });
+const recurringLineSchema = lineSchema.omit({ position: true, net: true });
 
 const recurringInvoiceSchema = z
   .object({
@@ -252,12 +252,12 @@ export const RECURRING_INVOICE_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Pausierte Vorlage für wiederkehrende Rechnungen ändern",
     description:
-      "Ändert die angegebenen Felder. lines ersetzt alle Positionen einer Vorlage ohne Kostenstellenzuordnung. Je nach Steuerbehandlung leitet Haben Preisart und Befreiungshinweis ab. Aktivierung, Ablaufmodus und E-Mail-Versand bleiben unverändert.",
+      "Ändert die angegebenen Felder. lines ersetzt alle Positionen einer Vorlage ohne eigene Kostenstellenwahl. Je nach Steuerbehandlung leitet Haben Preisart und Befreiungshinweis ab. Aktivierung, Ablaufmodus und E-Mail-Versand bleiben unverändert, der Ansprechpartner nur beim selben Kunden: Ein anderer contactId entfernt ihn.",
     requestBody: "RecurringInvoicePatch",
     responses: { 200: { schema: "RecurringInvoiceUpdated", description: "Vorlage geändert; url führt zur Vorlage in Haben" } },
     errors: {
       409: "Die Vorlage ist aktiv",
-      422: "Das Enddatum liegt vor dem nächsten Termin, ein Datum liegt außerhalb des Kalenders oder Positionen mit Kostenstellen würden ersetzt",
+      422: "Das Enddatum liegt vor dem nächsten Termin, ein Datum liegt außerhalb des Kalenders oder Positionen mit eigenen Kostenstellen oder „Ohne Kostenstelle“ würden ersetzt",
     },
     handler: updateRecurringInvoiceHandler,
   },

@@ -1,6 +1,6 @@
 import { deliveredPeriod, type Delivery, LINE_DETAIL_MAX, type UnitLabel, zahlungsVorgabe } from "@haben/core";
 import { texts } from "@haben/dokumente";
-import { and, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { contactPersonProblem, loadCompany, standardTexte } from "../stammdaten/index.ts";
@@ -8,13 +8,14 @@ import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import { mitVorlage } from "./beleg-platzhalter.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
+import { invoicedByPosition } from "./confirmation-invoiced.ts";
+import { billsConfirmation, lockConfirmationBilling } from "./delivery-note-billed.ts";
 import { deliveriesOfConfirmation, orderState, withDetail } from "./delivery-notes.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { insertDraft } from "./invoice-drafts.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import type { Invoice } from "./invoices.ts";
-import { firstCreated, firstIssueDate } from "./predecessors.ts";
 import { confirmationInvoiceOfQuote, lockQuotes } from "./quote-billing.ts";
 import { LineDetailError } from "./quote-line-details.ts";
 
@@ -22,8 +23,9 @@ import { LineDetailError } from "./quote-line-details.ts";
  * Rechnung zur Auftragsbestätigung (#2828): ein Entwurf mit den Positionen der Bestätigung und der Menge, die noch nicht
  * berechnet ist, wahlweise nur der gelieferten. Einzelpreis, Rabatt und Steuersatz bleiben, der Betrag folgt der Menge.
  * Mehrere Rechnungen je Bestätigung sind möglich; je Zeile hält invoice_lines.confirmation_position die Position fest.
- * Berechnet ist, was auf Rechnungen (nicht Storno oder Korrektur) zur Bestätigung steht, die nicht festgeschrieben
- * storniert sind. Mehr als bestätigt ist ein Hinweis, keine Sperre, wie beim Lieferschein.
+ * Berechnet ist, was auf Rechnungen zur Bestätigung oder zu ihren Lieferscheinen (#3546) steht, die nicht festgeschrieben
+ * storniert sind, abzüglich der Mengen, die ihre festgeschriebenen Korrekturen zurücknehmen (#3845). Mehr als bestätigt ist ein Hinweis, keine Sperre, wie beim
+ * Lieferschein; neben anderen Bestätigungen des Angebots zählt die berechnete Menge dann mit (confirmation-selection.ts).
  */
 
 export class ConfirmationInvoiceError extends InvoiceError {}
@@ -36,7 +38,7 @@ export async function invoicesOfConfirmation(confirmationId: string, quoteId: st
     .from(inv)
     .where(
       and(
-        or(eq(inv.orderConfirmationId, confirmationId), quoteId ? eq(inv.quoteId, quoteId) : undefined),
+        or(billsConfirmation(sql`${confirmationId}`), quoteId ? eq(inv.quoteId, quoteId) : undefined),
         sql`${inv.kind} <> 'storno'`,
         sql`not exists (select 1 from invoices s where s.corrects_id = ${inv.id} and s.kind = 'storno' and s.status = 'final')`,
       ),
@@ -44,33 +46,18 @@ export async function invoicesOfConfirmation(confirmationId: string, quoteId: st
     .orderBy(inv.issueDate, inv.createdAt);
 }
 
-/** Berechnete Menge je Position: auf festgeschriebenen Rechnungen und in Entwürfen getrennt, in `perInvoice` je Rechnung mit ihrer Leistung */
-export async function invoicedByPosition(q: Db | Tx, confirmationId: string) {
-  const l = schema.invoiceLines;
+/** Rahmen eines Rechnungsentwurfs zur Bestätigung: je Position bestätigt und von den übrigen Rechnungen und Entwürfen berechnet */
+export async function confirmationFrame(invoiceId: string) {
   const inv = schema.invoices;
-  const rows = await q
-    .select({
-      position: sql<number>`${l.confirmationPosition}`,
-      status: inv.status,
-      quantity: sql<string>`sum(${l.quantity})`,
-      from: sql<string>`coalesce(${inv.serviceFrom}, ${inv.serviceTo}, ${firstIssueDate(sql`${inv.id}`)})`,
-      to: sql<string>`coalesce(${inv.serviceTo}, ${inv.serviceFrom}, ${firstIssueDate(sql`${inv.id}`)})`,
-      createdAt: firstCreated(sql`${inv.id}`),
-    })
-    .from(l)
-    .innerJoin(inv, eq(inv.id, l.invoiceId))
-    .where(
-      and(eq(inv.orderConfirmationId, confirmationId), eq(inv.kind, "rechnung"), isNotNull(l.confirmationPosition), sql`${inv.id} not in (${cancelledIds})`),
-    )
-    .groupBy(l.confirmationPosition, inv.id);
-  const perInvoice = rows.map(({ status: _, quantity, ...row }) => ({ ...row, quantity: Number(quantity) }));
-  const final = new Map<number, number>();
-  const drafts = new Map<number, number>();
-  for (const { position, status, quantity } of rows) {
-    const sums = status === "draft" ? drafts : final;
-    sums.set(position, (sums.get(position) ?? 0) + Number(quantity));
-  }
-  return { final, drafts, perInvoice };
+  const [invoice] = await db.select({ confirmationId: inv.orderConfirmationId, kind: inv.kind, status: inv.status }).from(inv).where(eq(inv.id, invoiceId));
+  if (!invoice?.confirmationId || invoice.kind !== "rechnung" || invoice.status !== "draft") return [];
+  const [{ order }, { final, drafts }] = await Promise.all([orderState(db, invoice.confirmationId), invoicedByPosition(db, invoice.confirmationId, invoiceId)]);
+  return order.map((line) => ({
+    position: line.position,
+    unit: line.unit,
+    confirmed: line.quantity,
+    others: (final.get(line.position) ?? 0) + (drafts.get(line.position) ?? 0),
+  }));
 }
 
 export interface ConfirmationInvoiceOptions {
@@ -169,7 +156,8 @@ function linesWithDetails<L extends { position: number; detail?: string }>(lines
  */
 /**
  * Grund, warum das Angebot schon am Angebot oder über eine andere seiner Bestätigungen abgerechnet wird, sonst null; die Karte
- * an der Bestätigung zeigt ihn statt des Knopfs. Eine zweite Bestätigung zum Angebot ist eine neue Fassung derselben Bestellung.
+ * an der Bestätigung zeigt ihn statt des Knopfs. Eine Bestätigung, die sich mit einer anderen überschneidet, ist eine neue Fassung
+ * derselben Bestellung (#3182).
  */
 export async function quoteBilledProblem(quoteId: string | null, q: Db | Tx = db, confirmationId?: string): Promise<string | null> {
   if (!quoteId) return null;
@@ -199,7 +187,7 @@ async function lockedQuote(tx: Tx, quoteId: string | null, confirmationId: strin
 export async function confirmationToInvoice(actor: string, confirmationId: string, today: string, options: ConfirmationInvoiceOptions = {}): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     // ponytail: eine Sperre für alle Bestätigungen, Rechnungen dazu entstehen selten gleichzeitig
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.auftragsbestaetigung-rechnung'))`);
+    await lockConfirmationBilling(tx);
     const { confirmation, order } = await orderState(tx, confirmationId);
     const quote = await lockedQuote(tx, confirmation.quoteId, confirmationId);
     const invoiced = await invoicedByPosition(tx, confirmationId);
@@ -212,7 +200,8 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
       );
     }
     const doc = confirmation.document;
-    const firstInvoice = invoiced.final.size === 0 && invoiced.drafts.size === 0;
+    // Eine ganz zurückgenommene Rechnung steht mit Menge 0 da
+    const firstInvoice = [...invoiced.final.values(), ...invoiced.drafts.values()].every((quantity) => quantity === 0);
     const discountProblem = fixedDiscountProblem(order, chosen, doc, firstInvoice);
     if (discountProblem) throw new ConfirmationInvoiceError(discountProblem);
 
@@ -225,17 +214,20 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
     );
     const contactPersonId =
       quote?.contactPersonId && (await contactPersonProblem(tx, quote.contactId, quote.contactPersonId)) === null ? quote.contactPersonId : null;
+    // Das Markenprofil des Angebots, ohne Angebot das der Bestätigung (#245)
+    const uebernommen = await uebernommenesMarkenprofil(tx, quote ?? { letterheadProfileId: null, seller: doc.seller });
+    // Gibt es das nicht mehr, gilt das des Kunden, für Gestaltung und Kopftext dasselbe
+    const letterheadProfileId = uebernommen === undefined ? (contact?.letterheadProfileId ?? null) : uebernommen;
     const input: DraftInput = {
       contactId: confirmation.contactId,
       contactPersonId,
       ...(quote ? { bankverbindungId: await uebernommeneBankverbindung(tx, quote) } : {}),
-      // Das Markenprofil des Angebots, ohne Angebot das der Bestätigung (#245)
-      letterheadProfileId: await uebernommenesMarkenprofil(tx, quote ?? { letterheadProfileId: null, seller: doc.seller }),
+      letterheadProfileId,
       issueDate: today,
       ...servicePeriod(doc, invoiced, chosen, deliveries),
       ...zahlungsVorgabe(company, contact),
       format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : company.defaultFormat),
-      intro: quote ? mitVorlage(quote).intro : (await standardTexte("rechnung", tx)).kopf,
+      intro: quote ? mitVorlage(quote).intro : (await standardTexte("rechnung", letterheadProfileId, tx)).kopf,
       note: options.note ?? t.fromConfirmation(confirmation.number, t.date(confirmation.issueDate)),
       buyerOrderReference: doc.references?.buyerOrder ?? "",
       // Eigene Auftragsnummer (BT-14) der Bestätigung, sonst ihre Nummer, wie referencesFromQuote beim Angebot

@@ -5,11 +5,12 @@ import { AuthKarte, ZurAnmeldung } from "../components/AuthKarte.tsx";
 import { addSuggestedPasskey, KontoFelder, kontoFehler, LEERES_KONTO, PasskeyAngebot } from "../components/KontoFelder.tsx";
 import { authClient } from "../lib/auth-client.ts";
 import { errorMessage, formatDateTime } from "../lib/format.ts";
+import { type EinladbareRolle, ROLLEN_LABEL, startseite } from "../lib/rollen.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { getAuthState } from "../server/functions/setup.ts";
 import { checkInvitation } from "../server/functions/zugang.ts";
 
-/** Einladung der Steuerberatung einlösen: Konto mit Passwort anlegen, danach Passkey hinzufügen */
+/** Einladung einlösen: Konto mit Passwort anlegen, danach Passkey hinzufügen */
 export const Route = createFileRoute("/einladung/$token")({
   beforeLoad: async ({ params }) => {
     const [state, invitation] = await Promise.all([getAuthState(), checkInvitation({ data: params.token })]);
@@ -19,6 +20,16 @@ export const Route = createFileRoute("/einladung/$token")({
   component: InvitationPage,
 });
 
+/** Was der Zugang je Rolle darf, damit die eingeladene Person weiß, was sie anlegt */
+const ZUGANG: Record<EinladbareRolle, { titel: string; text: string }> = {
+  steuerberatung: { titel: "Zugang für die Steuerberatung", text: "Der Zugang kann alles ansehen und herunterladen, aber nichts ändern." },
+  vertrieb: { titel: `Zugang „${ROLLEN_LABEL.vertrieb}“`, text: "Der Zugang schreibt Angebote und bereitet Rechnungen als Entwurf vor." },
+  inhaber: {
+    titel: "Zugang als Inhaber",
+    text: "Mit diesem Zugang hast du alle Rechte: Du buchst, schreibst Rechnungen fest, sendest an ELSTER, änderst Einstellungen und verwaltest die Zugänge.",
+  },
+};
+
 function InvitationPage() {
   const { state, invitation } = Route.useRouteContext();
   const { token } = Route.useParams();
@@ -26,6 +37,8 @@ function InvitationPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  // Beim ersten Anzeigen festgehalten: Nach dem Einlösen gibt es die Einladung nicht mehr
+  const [ziel] = useState(() => startseite(invitation.valid ? invitation.role : "inhaber"));
   const [konto, setKonto] = useState(LEERES_KONTO);
   const { form, error: fieldError, check } = useSubmitCheck(kontoFehler(konto));
 
@@ -55,7 +68,7 @@ function InvitationPage() {
     setError(null);
     try {
       await addSuggestedPasskey();
-      await router.navigate({ to: "/steuerberatung" });
+      await router.navigate({ to: ziel });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -94,7 +107,7 @@ function InvitationPage() {
     </AuthKarte>
   );
 
-  if (accepted) return karte("Passkey einrichten", <PasskeyAngebot spaeter="/steuerberatung" onAdd={addPasskey} busy={busy} />);
+  if (accepted) return karte("Passkey einrichten", <PasskeyAngebot spaeter={ziel} onAdd={addPasskey} busy={busy} />);
   if (state.user) {
     return karte(
       "Einladung",
@@ -124,16 +137,16 @@ function InvitationPage() {
     return karte(
       "Einladung ungültig",
       <>
-        <p className="muted">Dieser Link ist abgelaufen, schon eingelöst oder zurückgezogen. Bitte den Inhaber um eine neue Einladung.</p>
+        <p className="muted">Dieser Link ist abgelaufen, schon eingelöst oder zurückgezogen. Bitte einen Inhaber um eine neue Einladung.</p>
         <ZurAnmeldung />
       </>,
     );
   }
   return karte(
-    "Zugang für die Steuerberatung",
+    ZUGANG[invitation.role].titel,
     <form ref={form} className="stack" onSubmit={createAccount} noValidate>
       <p className="muted">
-        Einladung „{invitation.label}“, gültig bis {formatDateTime(invitation.expiresAt)}. Der Zugang kann alles ansehen und herunterladen, aber nichts ändern.
+        Einladung „{invitation.label}“, gültig bis {formatDateTime(invitation.expiresAt)}. {ZUGANG[invitation.role].text}
       </p>
       <KontoFelder konto={konto} onChange={setKonto} error={fieldError} />
       <button type="submit" className="btn btn-primary" disabled={busy}>

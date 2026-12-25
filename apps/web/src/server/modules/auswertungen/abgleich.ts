@@ -10,7 +10,7 @@ import {
   type VatPeriod,
 } from "@haben/core";
 import { and, desc, gte, lt, ne, sql } from "drizzle-orm";
-import { offeneAfaText } from "../../../lib/offene-afa.ts";
+import { offeneAfaText, afaPlanFehlerText } from "../../../lib/offene-afa.ts";
 import { depreciationForEuer, offeneAfa } from "../buchhaltung/index.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { versteuerungForYear } from "../stammdaten/index.ts";
@@ -260,6 +260,7 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
 
   // AfA und Privatnutzung stehen erst im Journal, wenn das Jahr gebucht ist
   const offen = await offeneAfa(year, q);
+  if (offen.afaPlanFehler) hinweise.push(afaPlanFehlerText(offen.afaPlanFehler));
   if (offen.anlagen + offen.fahrzeuge > 0) {
     const was = offen.anlagen > 0 ? `AfA ${year} ist` : `Die Privatnutzung ${year} ist`;
     hinweise.push(`${was} für ${offeneAfaText(offen)} noch nicht gebucht; AfA und Privatnutzung werden danach abgeglichen.`);
@@ -277,14 +278,12 @@ export async function euerAbgleich(year: number, q: Db | Tx = db): Promise<Abgle
         ),
       );
       const nichtAbziehbar = ausJournal.summe.bewirtungNichtAbziehbar + ausJournal.summe.geschenkeNichtAbziehbar + ausJournal.summe.gewerbesteuerNichtAbziehbar;
-      zeilen.push(
-        row(
-          "EÜR: Gewinn nach der DATEV-Formel",
-          await gewinnNachDatevFormel(year, nichtAbziehbar, q),
-          (await euerForYear(year, q)).gewinn,
-          "aus den Zeilen der EÜR",
-        ),
-      );
+      const { importOhneGegenprobe = 0, importVomVortragstag = 0 } = ausJournal.summe;
+      const formel = await gewinnNachDatevFormel(year, nichtAbziehbar - importOhneGegenprobe, q);
+      const { gewinn } = await euerForYear(year, q);
+      // Erlöse vom Tag des Saldenvortrags zählen eine vorgetragene Rechnung womöglich doppelt, und die Formel rechnet genauso. Weicht sie
+      // schon ab, bleibt es dabei: Der Abzug könnte die andere Abweichung aufheben.
+      zeilen.push(row("EÜR: Gewinn nach der DATEV-Formel", formel === gewinn ? formel - importVomVortragstag : formel, gewinn, "aus den Zeilen der EÜR"));
     }
   }
   return { zeilen, hinweise };

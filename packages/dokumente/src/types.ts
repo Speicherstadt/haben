@@ -2,6 +2,7 @@ import type {
   BasisPoints,
   Cents,
   Discount,
+  InvoiceDocumentType,
   InvoiceTotals,
   LegalInfo,
   LetterheadOptions,
@@ -97,6 +98,8 @@ export interface Buyer extends Address {
   kundennummer?: string;
   /** Unsere Lieferantennummer bei diesem Kunden, vom Kunden vergeben (#711): im PDF im Kopf, im XML als Verkäuferkennung (BT-29) */
   unsereLieferantennummer?: string;
+  /** Anrede des Kontakts (#3847), nur für {anrede} ohne gewählten Ansprechpartner, wie dessen Anrede weder im PDF noch in der E-Rechnung */
+  anrede?: string;
 }
 
 /**
@@ -230,8 +233,8 @@ export interface InvoiceDocument extends Letterhead {
    * Steuerwährung EUR (BT-6) mit der Steuer in Euro (BT-111).
    */
   euroTax?: { tax: Cents; taxes: { rate: number; tax: Cents }[]; rate: string };
-  /** Bei Storno und Korrektur: die ursprüngliche Rechnung */
-  corrects?: { number: string; issueDate: string };
+  /** Bei Storno und Korrektur: die ursprüngliche Rechnung; mit Belegart, wenn sie eine erhaltene Gutschrift ist (#3744) */
+  corrects?: { number: string; issueDate: string; documentType?: InvoiceDocumentType | null };
   /** Einleitung über den Positionen (Kopftext) */
   intro?: string;
   /** Hinweis unter den Summen (Fußtext) */

@@ -5,6 +5,17 @@ import type { schema } from "../../db/index.ts";
 
 export const HABEN_VERSION: string = pkg.version;
 
+/** Abschnitt der Ordnerliste zu kasse/ */
+const KASSE = `kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahres mit fortlaufender
+                         Nummer, Anfangsbestand und Bestand nach jeder Zeile; bei
+                         Bareinnahmen auf Rechnungen die Rechnungsnummer, dazu die im
+                         Betrag enthaltene Umsatzsteuer, das Gegenkonto, der Tag
+                         der Erfassung und ob in Haben ein Beleg liegt
+                         („nein“: keine Datei, Papier ist möglich).
+kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbestand.
+kasse/belege/<Nr.>/      Nur wenn vorhanden: Dateien zu Einlagen, Entnahmen und Geld von
+                         oder zur Bank, je Nummer im Kassenbuch ein Ordner.`;
+
 export function readme(year: number, now: Date, company: typeof schema.company.$inferSelect | undefined): string {
   const created = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Berlin" }).format(now);
   return `Haben – Jahresarchiv ${year}
@@ -66,12 +77,7 @@ pauschalen/pauschalen.csv
                          Nur wenn vorhanden: Pauschalen ohne Beleg (Homeoffice-Tage,
                          Fahrten, Verpflegungsmehraufwand, Wege zur Betriebsstätte) mit
                          ihren Angaben als Eigenbeleg; Stornos als Gegenzeile.
-kasse/kassenbuch.csv     Nur wenn vorhanden: Kassenbuch des Jahres mit fortlaufender
-                         Nummer, Anfangsbestand und Bestand nach jeder Zeile; bei
-                         Bareinnahmen auf Rechnungen die Rechnungsnummer, dazu die im
-                         Betrag enthaltene Umsatzsteuer, das Gegenkonto und der
-                         Tag der Erfassung.
-kasse/kassenbuch.pdf     Dasselbe Kassenbuch als Bericht mit Summen und Endbestand.
+${KASSE}
 bank/<IBAN>/umsaetze.csv Importierte Kontoumsätze je Konto (Zahlungsdienstleister unter ihrem Namen).
                          Bestätigte Dubletten behalten ihren Betrag und ihre Importdatei,
                          stehen als Dublette in der Liste und haben einen offenen Betrag von 0.
@@ -89,7 +95,15 @@ bank/importe.csv         Importierte Kontoauszugsdateien und Kontoabrufe mit SHA
                          Zeitraum, Salden und Hinweisen; abgelehnte Abrufe ohne Zeitraum
                          nach dem Tag des Abrufs; ein Abruf, der einen Umsatz des Jahres
                          verbunden hat (etwa vom 30.12.), auch im Jahr dieses Umsatzes.
-                         Die Auszugsdateien selbst speichert Haben nicht.
+                         Die importierten Dateien selbst speichert Haben nicht.
+bank/kontoauszuege.csv   Nur wenn vorhanden: als Datei hochgeladene Kontoauszüge,
+                         deren Zeitraum das Jahr berührt, mit Salden, Zeitpunkt der
+                         Festschreibung und eines Stornos; die Spalte Datei nennt
+                         den Pfad unter bank/.
+bank/kontoauszug-umsaetze.csv
+                         Die Umsätze jedes Kontoauszugs; die Umsatz-ID steht in
+                         bank/<IBAN>/umsaetze.csv im Archiv des Jahres, in dem der
+                         Umsatz gebucht ist.
 bank/quellen.csv         Nur wenn vorhanden: Herkunft der abgerufenen Umsätze: je
                          Ereignis (Bankabruf, Etsy, PayPal, REST-Import) die Quelle
                          mit Stichtag, der Abruf, der Umsatz, den Haben angelegt oder

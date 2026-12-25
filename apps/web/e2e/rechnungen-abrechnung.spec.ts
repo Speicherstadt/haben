@@ -148,6 +148,89 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText("Fehlgeschlagen");
 });
 
+test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil, das Versandformular nennt den Absender (#245)", async () => {
+  await go("/einstellungen?bereich=email");
+  const absender = page.getByRole("region", { name: "Absender je Markenprofil" });
+  const vorlagen = page.getByRole("form", { name: "E-Mail-Vorlagen" });
+  // Mit nur einem Profil bleibt die Seite wie bisher
+  await expect(vorlagen).toBeVisible();
+  await expect(absender).toHaveCount(0);
+  await expect(vorlagen.getByRole("combobox", { name: "Markenprofil" })).toHaveCount(0);
+
+  await go("/einstellungen?bereich=gestaltung");
+  const profile = page.getByRole("region", { name: "Markenprofile" });
+  await profile.getByRole("button", { name: "Markenprofil hinzufügen" }).click();
+  const neu = page.getByRole("form", { name: "Neues Markenprofil" });
+  await neu.getByLabel("Name").fill("Studio");
+  await neu.getByRole("button", { name: "Markenprofil anlegen" }).click();
+  await expect(page.getByText("Markenprofil „Studio“ angelegt.", { exact: false })).toBeVisible();
+
+  // Die Rechnung nutzt das Standardprofil; auch das kann einen eigenen Absender und eigene Vorlagen haben
+  await go("/einstellungen?bereich=email");
+  await absender.getByRole("button", { name: "Absender von Standard bearbeiten" }).click();
+  const formular = absender.getByRole("form", { name: "Absender von „Standard“" });
+  // Welche Marke gerade offen ist, steht darüber; die Zeilen warten, bis sie gespeichert oder verworfen ist
+  await expect(formular.getByRole("heading", { name: "Absender von „Standard“" })).toBeVisible();
+  await expect(absender.getByRole("button", { name: "Absender von Studio bearbeiten" })).toBeDisabled();
+  const adresse = formular.getByLabel("Absender", { exact: true });
+  await expect(adresse).toHaveAttribute("placeholder", "rechnung@mustermann.example");
+  await adresse.fill("hallo");
+  await formular.getByRole("button", { name: "Speichern" }).click();
+  await expect(adresse).toHaveAccessibleDescription(/Trag eine gültige E-Mail-Adresse ein/);
+  await adresse.fill("hallo@studio.example");
+  await formular.getByLabel("Absendername").fill("Muster Studio");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await formular.getByRole("button", { name: "Speichern" }).click();
+  await expect(absender.getByRole("status")).toContainText("Absender von „Standard“ gespeichert. Schick eine Test-Mail");
+  await expect(absender.getByRole("button", { name: "Absender von Standard bearbeiten" })).toBeFocused();
+  await expect(absender.getByRole("row", { name: /^Standard/ })).toContainText(
+    "Muster Studio <hallo@studio.example> · Antworten an buchhaltung@mustermann.example",
+  );
+  await expect(absender.getByRole("row", { name: /^Studio/ })).toContainText("Wie im E-Mail-Versand: Max Mustermann IT <rechnung@mustermann.example>");
+  await absender.getByRole("button", { name: "Test-Mail für Standard senden" }).click();
+  await expect(absender.getByRole("alert")).toContainText("Test-Mail für „Standard“ fehlgeschlagen");
+  await expect(absender.getByRole("alert")).toContainText("erlaubt dein Anbieter hallo@studio.example für diesen Zugang wahrscheinlich nicht");
+
+  const marke = vorlagen.getByRole("combobox", { name: "Markenprofil" });
+  await expect(marke).toHaveText("Alle Marken");
+  await pickOption(marke, "Standard (Standard)");
+  // Benannte Vorlagen gelten für alle Marken
+  await expect(vorlagen.getByRole("combobox", { name: "Vorlage", exact: true })).toHaveCount(0);
+  await vorlagen.getByLabel("Betreff", { exact: true }).fill("{marke}: {art} {nummer}");
+  await pickOption(marke, "Alle Marken");
+  await expect(vorlagen.getByLabel("Betreff", { exact: true })).toHaveValue("");
+  await pickOption(marke, "Standard (Standard)");
+  await expect(vorlagen.getByLabel("Betreff", { exact: true })).toHaveValue("{marke}: {art} {nummer}");
+  await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
+  await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
+
+  await go((await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/))!);
+  const bereich = page.getByRole("region", { name: "Per E-Mail" });
+  await bereich
+    .getByRole("button", { name: /senden$/ })
+    .first()
+    .click();
+  const versand = bereich.getByRole("form", { name: "Rechnung per E-Mail senden" });
+  await expect(versand.getByText("Absender: Muster Studio <hallo@studio.example>")).toBeVisible();
+  await expect(versand.getByLabel("Betreff", { exact: true })).toHaveValue(/^Mustermann IT.*: Rechnung \d{4}-\d{3}$/);
+
+  // Zurück auf ein Profil ohne eigenen Absender für die übrigen Tests
+  await go("/einstellungen?bereich=email");
+  await absender.getByRole("button", { name: "Absender von Standard bearbeiten" }).click();
+  await adresse.fill("");
+  await formular.getByLabel("Absendername").fill("");
+  await formular.getByRole("button", { name: "Speichern" }).click();
+  await expect(absender.getByRole("status")).toHaveText("Absender von „Standard“ gespeichert.");
+  await pickOption(marke, "Standard (Standard)");
+  await vorlagen.getByLabel("Betreff", { exact: true }).fill("");
+  await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
+  await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
+  await go("/einstellungen?bereich=gestaltung");
+  await profile.getByRole("button", { name: "Studio löschen" }).click();
+  await bestaetigen(page, "Löschen");
+  await expect(page.getByText("Markenprofil „Studio“ gelöscht.")).toBeVisible();
+});
+
 test("Empfänger nach Zweck: die Rechnung geht nur an das E-Rechnungs-Postfach (#912)", async () => {
   // Rheinpixel bekommt Buchhaltung und E-Rechnung; die spezifischere Adresse gewinnt
   await go("/kontakte");
@@ -511,6 +594,71 @@ test("Lieferschein anhängen: festgeschriebenen Lieferschein des Kunden wählen,
   expect(xml).toContain(`filename="Lieferschein-${nummer}.pdf"`);
 });
 
+test("Rechnung aus Lieferscheinen: zwei Lieferscheine eines Kunden, jede Position nennt ihren, danach sind beide abgerechnet (#3546)", async () => {
+  const nummern: string[] = [];
+  for (const [bezeichnung, menge] of [
+    ["Messgerät", "1"],
+    ["Prüfkoffer", "2"],
+  ] as const) {
+    await go("/lieferscheine");
+    await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+    await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+    await warteAufSeite(page);
+    await kundeWaehlen(page, "Alpenblick Media AG · München");
+    const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+    await entwurf.getByRole("combobox", { name: "Bezeichnung Position 1" }).fill(bezeichnung);
+    await entwurf.getByLabel("Menge Position 1").fill(menge);
+    await page.getByRole("button", { name: "Festschreiben" }).click();
+    await bestaetigen(page, "Festschreiben");
+    const titel = page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-\d{3}$/ });
+    await expect(titel).toBeVisible({ timeout: 30_000 });
+    nummern.push((await titel.textContent())!.replace("Lieferschein ", "").trim());
+  }
+
+  // Am Lieferschein ist er selbst schon angehakt
+  await page.getByRole("button", { name: "Rechnung erstellen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rechnung aus Lieferscheinen" });
+  await expect(dialog.getByRole("checkbox", { name: nummern[1]! })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: nummern[0]! })).not.toBeChecked();
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Rechnung aus Lieferscheinen" }).click();
+  if (!(await dialog.getByRole("checkbox", { name: nummern[0]! }).isVisible())) {
+    await dialog.getByRole("combobox", { name: "Kunde" }).click();
+    await page.getByRole("option", { name: /^Alpenblick Media AG/ }).click();
+  }
+  const anlegen = dialog.getByRole("button", { name: "Rechnungsentwurf anlegen" });
+  await anlegen.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Wähle mindestens einen Lieferschein.");
+  for (const nummer of nummern) await dialog.getByRole("checkbox", { name: nummer }).check();
+  await anlegen.click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  for (const nummer of nummern) await expect(page.getByRole("link", { name: `Lieferschein ${nummer}` })).toBeVisible();
+  // Ohne Auftragsbestätigung und Artikel fehlt der Preis; Speichern hält den Lieferschein an der Position
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("250");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("80");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  const pfad = new URL(page.url()).pathname;
+  const xml = (await (await page.request.get(`/api/rechnung/${pfad.split("/").at(-1)}/xml`)).body()).toString();
+  for (const nummer of nummern) expect(xml).toContain(`Lieferschein ${nummer}, geliefert am`);
+  expect(xml).not.toContain("DespatchAdviceReferencedDocument");
+
+  // Von der Karte an der Rechnung zum Lieferschein: Er nennt sie und lässt sich weder erneut abrechnen noch stornieren
+  await page
+    .getByRole("region", { name: "Lieferscheine" })
+    .getByRole("link", { name: `Lieferschein ${nummern[0]}` })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: `Lieferschein ${nummern[0]}` })).toBeVisible();
+  await expect(page.locator(`a[href="${pfad}"]`).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stornieren" })).toHaveCount(0);
+});
+
 test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde filtern und löschen (#417)", async () => {
   await go("/leistungen");
   // Die Seite heißt Zeiteinträge, die Adresse bleibt /leistungen (#1253)
@@ -872,12 +1020,13 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
 
-  // Bar kassiert bei offener Korrektur: Die Kasse bucht den Rest nicht als Skonto aus, ihr Hinweis beginnt mit der Bareinnahme
+  // Bar kassiert bei offener Korrektur: Die Kasse bucht den Rest nicht als Skonto aus, ihr Hinweis schickt zuerst zur Verrechnung
   await go(`/kasse?rechnung=${new URL(rechnungUrl).pathname.split("/").pop()}`);
   const bar = page.getByRole("form", { name: "Kassenbuchung eintragen" });
   await expect(bar.getByLabel("Betrag (€)")).toHaveValue("119,00");
   await bar.getByLabel("Betrag (€)").fill("90,00");
-  await expect(bar).toContainText("Trage hier nur die Bareinnahme ein, verrechne danach an der Rechnung die Korrektur");
+  const hinweis = "Verrechne sie zuerst an der Rechnung und trage danach hier die Bareinnahme ein.";
+  await expect(bar).toContainText(hinweis);
   await expect(bar.getByRole("checkbox", { name: /als Skonto ausbuchen/ })).toHaveCount(0);
 
   // Zurück auf die Rechnung: der Rest steht bei 119,00 EUR, die Verrechnung fehlt noch
@@ -900,6 +1049,13 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
   await expect(karte).toContainText(/offen sind noch\s*95,20\s*€/);
   await expect(karte).toContainText("Korrektur TE-1");
   await expect(karte).toContainText(/23,80\s*€/);
+
+  // Verrechnet: In der Kasse ist das Häkchen für Skonto wieder da, der Hinweis ist weg
+  await go(`/kasse?rechnung=${new URL(rechnungUrl).pathname.split("/").pop()}`);
+  await expect(bar.getByLabel("Betrag (€)")).toHaveValue("95,20");
+  await bar.getByLabel("Betrag (€)").fill("90,00");
+  await expect(bar.getByRole("checkbox", { name: /Rest von\s*5,20\s*€ als Skonto ausbuchen/ })).toBeVisible();
+  await expect(bar).not.toContainText(hinweis);
 
   // Die Buchung der Verrechnung führt im Journal auf die Rechnung, nicht auf die Bank (#877)
   await go("/buchungen");

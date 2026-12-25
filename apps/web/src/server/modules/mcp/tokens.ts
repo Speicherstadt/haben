@@ -2,10 +2,11 @@ import { currentTokenOwners, requireTokenOwner, takeoverProblem, tokenEvent } fr
 import { bearerToken, createApiToken, hashApiToken } from "@speicherstadt/auth-security/api-token";
 import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { zugangName } from "../../zugang-name.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { externalInvoiceSources } from "../rechnungen/index.ts";
+import { externalDocumentSources } from "../rechnungen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
 /*
@@ -22,15 +23,17 @@ import { loadCompany } from "../stammdaten/index.ts";
 export class McpError extends UserError {}
 
 /**
- * Rechte eines Tokens. haben:lesen gilt für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
+ * Rechte eines Tokens. haben:lesen und haben:entwuerfe gelten für die Werkzeuge über MCP, adressbuch:lesen für das Adressbuch per CardDAV, die
  * übrigen für die REST-API. Gebucht wird über ein Token nur mit eigenen Rechten: rechnungen:festschreiben schreibt
  * Entwürfe der einen externen Quelle fest, die beim Anlegen in Haben gewählt wird, samt Buchung, und versendet sie
- * (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch unbezahlte; belege:buchen bucht Belege ohne Klick mit
+ * (#1918), bereits bezahlte und mit dem Schalter finalizeUnpaid auch unbezahlte; lieferscheine:festschreiben vergibt für
+ * Lieferscheine zur Rechnung derselben Quelle Nummer und PDF, ohne Buchung (#3646); belege:buchen bucht Belege ohne Klick mit
  * denselben Prüfungen wie in der Oberfläche (#439). rechnungen:mahnen mahnt überfällige Rechnungen derselben Quelle und
  * bucht nichts (#3562). Storno, Korrektur und ELSTER bleiben ein Klick in Haben.
  */
 export const TOKEN_SCOPES = [
   "haben:lesen",
+  "haben:entwuerfe",
   "kontakte:lesen",
   "kontakte:schreiben",
   "mandate:lesen",
@@ -48,8 +51,10 @@ export const TOKEN_SCOPES = [
   "auftragsbestaetigungen:anlegen",
   "lieferscheine:lesen",
   "lieferscheine:entwuerfe",
+  "lieferscheine:festschreiben",
   "belege:lesen",
   "belege:anlegen",
+  "belege:dateien",
   "belege:bearbeiten",
   "belege:buchen",
   "anlagen:lesen",
@@ -67,15 +72,19 @@ export type TokenScope = (typeof TOKEN_SCOPES)[number];
 /** Beschreibung je Recht für Einstellungen und OpenAPI */
 export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "haben:lesen": "KI-Assistent (MCP): Buchhaltung lesen",
+  "haben:entwuerfe":
+    "KI-Assistent (MCP): Buchhaltung lesen, Entwürfe für Rechnungen und Angebote anlegen und die selbst angelegten ändern; Festschreiben, Versenden und Löschen bleiben in Haben",
   "kontakte:lesen": "API: Kontakte lesen",
   "kontakte:schreiben": "API: Kontakte lesen, anlegen und ändern",
   "mandate:lesen": "API: SEPA-Lastschriftmandate der Kunden mit Kontoinhaber und IBAN lesen",
   "mandate:schreiben": "API: SEPA-Lastschriftmandate lesen, anlegen und widerrufen",
   "rechnungen:lesen": "API: Rechnungen, Entwürfe und Vorlagen für wiederkehrende Rechnungen lesen",
   "rechnungen:entwuerfe": "API: Rechnungen lesen, Entwürfe anlegen, ändern und löschen",
-  "rechnungen:festschreiben": "API: Entwürfe einer externen Quelle festschreiben und auf Wunsch per E-Mail versenden; Storno und Korrektur bleiben in Haben",
+  "rechnungen:festschreiben":
+    "API: Entwürfe einer externen Quelle festschreiben und auf Wunsch per E-Mail versenden; Abschlags- und Schlussrechnung, Storno und Korrektur bleiben in Haben",
   "rechnungen:mahnen": "API: Überfällige Rechnungen einer externen Quelle mahnen und die Mahnung auf Wunsch per E-Mail versenden; bucht nichts",
-  "rechnungen:extern": "API: Ausgangsrechnungen und Stornos aus einem Fremdsystem einliefern; übernommen und gebucht wird in Haben",
+  "rechnungen:extern":
+    "API: Ausgangsrechnungen und Stornos aus einem Fremdsystem einliefern und den Nummernkreis der Rechnungen lesen; übernommen und gebucht wird in Haben",
   "rechnungen:vorlagen-anlegen": "API: Vorlagen für wiederkehrende Rechnungen anlegen",
   "rechnungen:vorlagen-bearbeiten": "API: Pausierte Vorlagen ändern und Vorlagen ohne erzeugte Rechnungen löschen",
   "angebote:lesen": "API: Angebote und Entwürfe lesen",
@@ -84,8 +93,11 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "auftragsbestaetigungen:anlegen": "API: Auftragsbestätigungen festschreiben und lesen",
   "lieferscheine:lesen": "API: Lieferscheine und Entwürfe lesen",
   "lieferscheine:entwuerfe": "API: Lieferscheine lesen, Entwürfe anlegen, ändern und löschen",
+  "lieferscheine:festschreiben":
+    "API: Lieferschein-Entwürfe einer externen Quelle, die zu einer Rechnung gehören, festschreiben (Nummer und PDF); bucht nichts",
   "belege:lesen": "API: Belege lesen",
   "belege:anlegen": "API: Belege lesen und hochladen (landen als „Zu prüfen“)",
+  "belege:dateien": "API: Belege lesen und ihre Dateien herunterladen, wie sie hochgeladen wurden",
   "belege:bearbeiten": "API: Belege lesen und ungebuchte Belege ändern (Lieferant, Datum, Positionen, Steuer); bucht nichts",
   "belege:buchen":
     "API: Belege lesen, die Buchungsvorschau mit Konten lesen und Belege ohne Klick in Haben buchen, mit denselben Prüfungen; Storno bleibt in Haben",
@@ -103,6 +115,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
 
 /** Ein Recht schließt ein anderes mit ein: wer schreiben darf, darf auch lesen */
 const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
+  "haben:entwuerfe": "haben:lesen",
   "kontakte:schreiben": "kontakte:lesen",
   "mandate:schreiben": "mandate:lesen",
   "rechnungen:entwuerfe": "rechnungen:lesen",
@@ -111,7 +124,9 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "angebote:entwuerfe": "angebote:lesen",
   "auftragsbestaetigungen:anlegen": "auftragsbestaetigungen:lesen",
   "lieferscheine:entwuerfe": "lieferscheine:lesen",
+  "lieferscheine:festschreiben": "lieferscheine:lesen",
   "belege:anlegen": "belege:lesen",
+  "belege:dateien": "belege:lesen",
   "belege:bearbeiten": "belege:lesen",
   "belege:buchen": "belege:lesen",
   "artikel:schreiben": "artikel:lesen",
@@ -122,7 +137,7 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
  * Rechte, die nur für die eine Quelle (externalSource) gelten, die beim Anlegen gewählt wird; keins schließt ein anderes
  * ein. Gespeichert ist die Quelle in mcp_tokens.finalize_source, benannt nach dem ersten dieser Rechte.
  */
-export const QUELLEN_RECHTE = ["rechnungen:festschreiben", "rechnungen:mahnen"] as const satisfies readonly TokenScope[];
+export const QUELLEN_RECHTE = ["rechnungen:festschreiben", "rechnungen:mahnen", "lieferscheine:festschreiben"] as const satisfies readonly TokenScope[];
 
 const brauchtQuelle = (scopes: readonly TokenScope[]) => scopes.some((scope) => (QUELLEN_RECHTE as readonly TokenScope[]).includes(scope));
 
@@ -146,7 +161,7 @@ export const mcpTokenInputSchema = z
       .min(1, "Bitte mindestens ein Recht wählen.")
       .default(["haben:lesen"])
       .transform((scopes) => TOKEN_SCOPES.filter((scope) => scopes.includes(scope))),
-    /** Nur mit einem Recht aus QUELLEN_RECHTE: die externe Quelle, für deren Rechnungen es gilt */
+    /** Nur mit einem Recht aus QUELLEN_RECHTE: die externe Quelle, für deren Belege es gilt */
     finalizeSource: z.string().trim().max(50).nullish(),
     /** Nur mit rechnungen:festschreiben: auch Entwürfe festschreiben, die nicht „Bereits bezahlt“ sind; ohne Angabe aus */
     finalizeUnpaid: z.boolean().default(false),
@@ -172,6 +187,14 @@ export interface McpAccess {
   finalizeUnpaid: boolean;
 }
 
+/**
+ * Akteur im Audit-Log für alles, was ein Token schreibt: api:<Token-ID>:<Name>. Der Name ist frei wählbar und nicht
+ * eindeutig (etwa nach Widerruf und Neuanlage); die ID steht vorn und hat feste Länge, so bleibt der Akteur eindeutig, auch
+ * wenn der Name einen Doppelpunkt enthält. Über sie führt das Audit-Log von token_events zu Anlage, Verantwortlichem und
+ * Widerruf. Ältere Einträge mit api:<Name> bleiben, wie sie sind (Hash-Kette).
+ */
+export const tokenActor = (access: Pick<McpAccess, "tokenId" | "clientName">) => `api:${access.tokenId}:${access.clientName}`;
+
 export async function mcpEnabled(): Promise<boolean> {
   return (await loadCompany()).mcpEnabled;
 }
@@ -185,8 +208,8 @@ export async function setMcpEnabled(actor: string, enabled: boolean): Promise<vo
 export async function createMcpToken(input: z.input<typeof mcpTokenInputSchema>, now = new Date(), actor?: string): Promise<{ id: string; token: string }> {
   const { name, days, scopes, finalizeSource, finalizeUnpaid } = mcpTokenInputSchema.parse(input);
   if (!(await mcpEnabled())) throw new McpError("Erst den Zugang für KI-Assistenten und API einschalten.");
-  if (finalizeSource && !(await externalInvoiceSources()).includes(finalizeSource)) {
-    throw new McpError(`Aus der Quelle „${finalizeSource}“ gibt es noch keine Rechnungen.`);
+  if (finalizeSource && !(await externalDocumentSources()).includes(finalizeSource)) {
+    throw new McpError(`Aus der Quelle „${finalizeSource}“ gibt es noch keine Rechnungen oder Lieferscheine.`);
   }
   const { token, hash, display } = createApiToken(TOKEN_PREFIX);
   if (!actor) throw new McpError("Der verantwortliche Inhaber fehlt.");
@@ -248,7 +271,7 @@ export async function listMcpTokens(now = new Date(), actor?: string) {
       revokedAt: schema.mcpTokens.revokedAt,
       createdBy: schema.mcpTokens.createdBy,
       responsibleId: schema.mcpTokens.responsibleId,
-      responsibleName: schema.user.name,
+      responsibleName: zugangName(schema.mcpTokens.responsibleId),
       disabledAt: schema.mcpTokens.disabledAt,
       disabledReason: schema.mcpTokens.disabledReason,
       /** Verbindung per OAuth (Connector in claude.ai) statt selbst angelegtem Token */

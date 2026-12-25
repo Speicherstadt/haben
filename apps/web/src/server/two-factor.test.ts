@@ -2,16 +2,20 @@ import { createHmac } from "node:crypto";
 import type postgres from "postgres";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cookieOf } from "./sso-test-provider.ts";
-import { setupTestDb, testDatabaseUrl } from "./test-db.ts";
+import { ohneTrigger, setupTestDb, testDatabaseUrl } from "./test-db.ts";
+
+/** Das Geheimnis, wie Better Auth es vor dem Verschlüsseln erzeugt; in der Adresse für die App steht es als Base32. */
+function geheimnis(uri: string): Buffer {
+  const secret = new URL(uri).searchParams.get("secret")!;
+  const bits = [...secret.replace(/=+$/, "")].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+  return Buffer.from(bits.match(/.{8}/g)!.map((byte) => Number.parseInt(byte, 2)));
+}
 
 /** Unabhängige Gegenprobe nach RFC 6238, SHA-1, 30 Sekunden; der Produktivcode prüft mit Better Auth. */
 function code(uri: string, offset = 0): string {
-  const secret = new URL(uri).searchParams.get("secret")!;
-  const bits = [...secret.replace(/=+$/, "")].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((byte) => Number.parseInt(byte, 2)));
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + offset));
-  const digest = createHmac("sha1", key).update(counter).digest();
+  const digest = createHmac("sha1", geheimnis(uri)).update(counter).digest();
   return ((digest.readUInt32BE(digest[19]! & 15) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
 }
 
@@ -104,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Authenticator (Postgres)", () => {
     expect(await session(otherCookie)).toBeNull();
     expect(await database`select two_factor_enabled from "user"`).toEqual([{ two_factor_enabled: true }]);
     const [stored] = await database`select * from two_factor`;
-    expect(stored!.ciphertext).not.toContain(new URL(data.totpURI).searchParams.get("secret"));
+    expect(stored!.ciphertext).not.toContain(geheimnis(data.totpURI).toString("utf8"));
     expect(stored!.backup_codes_ciphertext).not.toContain(data.backupCodes[0]);
     const audit = await database`select old_value, new_value, actor from audit_log where table_name = 'two_factor'`;
     expect(audit.length).toBeGreaterThan(0);
@@ -196,7 +200,7 @@ describe.skipIf(!testDatabaseUrl)("Authenticator (Postgres)", () => {
     await database`update verification set expires_at = now() - interval '1 minute' where identifier like '2fa-%'`;
     expect((await factor("verify-backup-code", { code: data.backupCodes[0] }, pending)).ok).toBe(false);
     const next = cookieOf((await signIn()).headers);
-    await database`update "user" set locked_at = now()`;
+    await ohneTrigger(database, (tx) => tx`update "user" set locked_at = now()`);
     expect((await factor("verify-backup-code", { code: data.backupCodes[0] }, next)).status).toBe(401);
     expect(await database`select id from session`).toHaveLength(0);
   });

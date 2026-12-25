@@ -1,4 +1,13 @@
-import { INVOICE_PAYMENT_METHODS, PRICE_MODES, TAX_TREATMENT_KEYS, inBasisPoints, inCents, inMillis } from "@haben/core";
+import {
+  DISCOUNT_AMOUNT_MAX,
+  INVOICE_DOCUMENT_TYPES,
+  INVOICE_PAYMENT_METHODS,
+  PRICE_MODES,
+  TAX_TREATMENT_KEYS,
+  inBasisPoints,
+  inCents,
+  inMillis,
+} from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
 import { paymentsSchema } from "./zahlungen-schema.ts";
@@ -48,7 +57,7 @@ export const errorSchema = z
       issues: z
         .array(z.object({ path: z.string().describe("Feld mit Punkten, z. B. lines.0.quantity"), message: z.string() }))
         .optional()
-        .describe("Nur bei validation_failed: was an welchem Feld nicht stimmt"),
+        .describe("Bei validation_failed, teils auch bei unprocessable und conflict: was an welchem Feld nicht stimmt"),
       existingId: z.uuid().optional().describe("Nur bei conflict wegen einer Dublette: der vorhandene Datensatz"),
     }),
   })
@@ -72,9 +81,9 @@ export const page = <T extends z.ZodType>(item: T) =>
 // ── Rechnungen ────────────────────────────────────────────────────────────────
 
 const draftFields = draftSchema.shape;
-// Positionsrabatte und Kostenstellen bleiben der Oberfläche vorbehalten, wie Abschlags- und Schlussrechnung
-// Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828)
-const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, kost1Id: true, kost2Id: true }).shape;
+// Positionsrabatte und Kostenstellen bleiben der Oberfläche vorbehalten; den Gesamtrabatt nimmt der Entwurf
+// Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828), den zum Lieferschein nur die Oberfläche (#3546)
+const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, deliveryNoteId: true, kost1Id: true, kost2Id: true }).shape;
 
 export const lineInputSchema = z
   .object({
@@ -101,9 +110,29 @@ export const lineInputSchema = z
   .strict()
   .register(requestSchemas, { id: "InvoiceLineInput" });
 
+const DISCOUNT_PERCENT = "Prozent in Basispunkten: 1000 = 10 %";
+const DISCOUNT_AMOUNT = "Betrag in Cent der Rechnungswährung, netto oder brutto je nach priceMode";
+
+/** Gesamtrabatt der Eingabe: wie im Editor größer als 0 (parseDiscount); mit Minus gibt es einen Betrag nur an Storno und Korrektur */
+const discountInputSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("prozent"), value: inBasisPoints(z.number().int().min(1).max(10_000)).describe(DISCOUNT_PERCENT) }).strict(),
+  z.object({ kind: z.literal("betrag"), value: inCents(z.number().int().min(1).max(DISCOUNT_AMOUNT_MAX)).describe(DISCOUNT_AMOUNT) }).strict(),
+]);
+
+const discountOut = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("prozent"), value: inBasisPoints(z.number().int()).describe(DISCOUNT_PERCENT) }),
+    z.object({
+      kind: z.literal("betrag"),
+      value: inCents(z.number().int()).describe(`${DISCOUNT_AMOUNT}; an Storno und Korrektur mit umgekehrtem Vorzeichen des Belegs, auf den sie sich beziehen`),
+    }),
+  ])
+  .nullable()
+  .describe("Gesamtrabatt; net, tax und gross enthalten ihn schon, net der Positionen nicht. null = keiner");
+
 /**
  * Felder eines Entwurfs, die die API annimmt. Den Bezug auf ein Angebot setzt nur POST /angebote/{id}/rechnung (#2432);
- * Abschlags- und Schlussrechnung, abzuziehende Abschläge, Storno und Korrektur bleiben der Oberfläche vorbehalten.
+ * Storno, Korrektur und die Angabe, dass ein Abschlag eine erbrachte Teilleistung ist, bleiben der Oberfläche vorbehalten.
  */
 const draftApiFields = {
   contactId: draftFields.contactId.describe("Kontakt aus /kontakte; null = noch ohne Kunde"),
@@ -146,12 +175,22 @@ const draftApiFields = {
   currency: draftFields.currency.describe("Währung als dreistelliger Code, Vorgabe EUR"),
   exchangeRate: draftFields.exchangeRate.describe("1 EUR = Kurs, z. B. 1,0812; leer = USt-Umrechnungskurs des Leistungsmonats"),
   exchangeRateDate: draftFields.exchangeRateDate,
+  variant: draftFields.variant.describe(
+    "abschlag = Abschlagsrechnung (Anzahlung vor Leistung), schluss = Schlussrechnung; null = normale Rechnung. Festgeschrieben werden beide nur in Haben",
+  ),
+  // Ohne Vorgabe in der Beschreibung: Ein fehlendes Feld heißt etwas anderes als []
+  deducts: draftFields.deducts
+    .removeDefault()
+    .describe(
+      "Nur bei schluss: IDs der festgeschriebenen Abschlagsrechnungen, die abgezogen werden; die Abzüge je Steuersatz setzt Haben. [] = noch keine, zum Festschreiben braucht es mindestens eine. Fehlt das Feld, bleiben beim Ändern die Abzüge stehen; hat der Kunde offene Abschläge und wird der Entwurf damit erst zur Schlussrechnung, kommt 422 mit ihren IDs",
+    ),
+  discount: discountInputSchema.nullable().describe("Gesamtrabatt auf die Summe der Positionen, höchstens so hoch wie sie, sonst 422; null = keiner"),
   lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200),
 };
 
 const referenceFields = {
   externalSource: externalReferenceSchema.shape.externalSource.describe("Plattform des Vorgangs, z. B. etsy oder ebay; nur zusammen mit externalId"),
-  externalId: externalReferenceSchema.shape.externalId.describe("Bestellnummer auf der Plattform; mit externalSource eindeutig"),
+  externalId: externalReferenceSchema.shape.externalId.describe("Bestellnummer auf der Plattform; mit externalSource höchstens eine nicht stornierte Rechnung"),
 };
 
 /** Jedes Feld optional: Anlegen nimmt Vorgaben, Ändern lässt Ungenanntes stehen */
@@ -180,7 +219,8 @@ export const draftCreateSchema = z
 /** Änderung eines Entwurfs: nur die genannten Felder; lines ersetzt alle Positionen. Die Referenz bleibt. */
 export const draftPatchSchema = z.object(optional(draftApiFields)).strict().register(requestSchemas, { id: "InvoiceDraftPatch" });
 
-const lineSchema = z.object({
+/** Position eines Belegs, auch für Angebote und Vorlagen */
+export const lineSchema = z.object({
   position: z.number().int(),
   description: z.string(),
   detail: z.string(),
@@ -213,6 +253,10 @@ const LIST_STATUS = ["entwurf", "offen", "teilbezahlt", "bezahlt", "ausgebucht",
 const invoiceSummaryShape = {
   id: z.uuid(),
   kind: z.enum(["rechnung", "storno", "korrektur"]),
+  documentType: z
+    .enum(INVOICE_DOCUMENT_TYPES)
+    .nullable()
+    .describe("gutschrift = vom Kunden im Gutschriftverfahren ausgestellt, gebucht wie eine Rechnung; null = heißt nach kind"),
   status: z.enum(["draft", "final"]).describe("draft = Entwurf, änderbar; final = festgeschrieben, unveränderlich"),
   listStatus: z.enum(LIST_STATUS).describe("Stand wie in der Rechnungsliste von Haben"),
   number: z.string().nullable().describe("Rechnungsnummer, erst ab dem Festschreiben"),
@@ -272,7 +316,20 @@ export const invoiceSchema = z
     currency: z.string(),
     exchangeRate: z.string().nullable().describe("1 EUR = Kurs; Beträge in Cent sind bei Fremdwährung in Euro umgerechnet"),
     tax: inCents(z.number().int()).describe(CENTS),
-    lines: z.array(lineSchema),
+    variant: z
+      .enum(["abschlag", "schluss"])
+      .nullable()
+      .describe("abschlag = Abschlagsrechnung, schluss = Schlussrechnung; null = normale Rechnung, Storno oder Korrektur"),
+    deducts: z.array(z.uuid()).describe("Schlussrechnung: IDs der abgezogenen Abschlagsrechnungen, sonst leer"),
+    discount: discountOut,
+    lines: z.array(
+      lineSchema.extend({
+        deductionOf: z
+          .uuid()
+          .nullable()
+          .describe("Abschlagsrechnung, die diese Zeile abzieht; solche Zeilen setzt Haben, bei PATCH weglassen. null = eigene Position"),
+      }),
+    ),
     createdAt: timestamp,
     updatedAt: timestamp,
     lockedAt: timestamp.nullable().describe("Zeitpunkt des Festschreibens"),
@@ -286,7 +343,9 @@ export const invoiceQuerySchema = z
     kind: z.enum(["rechnung", "storno", "korrektur"]).optional(),
     contactId: z.uuid().optional(),
     externalSource: z.string().trim().min(1).max(40).optional().describe("Nur Rechnungen dieser Plattform"),
-    externalId: z.string().trim().min(1).max(100).optional().describe("Mit externalSource: die Rechnung zu dieser Bestellung"),
+    externalId: externalReferenceSchema.shape.externalId
+      .optional()
+      .describe("Mit externalSource: die Rechnung zu dieser Bestellung, nach einem Storno die jüngste"),
     recurringId: z.uuid().optional().describe("Nur Rechnungen aus dieser Vorlage"),
     ...pageQuery,
   })

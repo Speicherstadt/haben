@@ -15,15 +15,19 @@ export interface Issue {
   text: string;
   link?: "/einstellungen" | "/anlagen" | "/umsatzsteuer" | "/bank" | "/pauschalen";
   /** Bereich der Einstellungen für den Link; am Handy zeigt /einstellungen ohne Bereich nur die Liste */
-  bereich?: "firma" | "persoenlich";
+  bereich?: "firma" | "persoenlich" | "konten";
   /** Feld der Firmendaten, in das der Link springt */
   feld?: CompanyField;
+  /** Betrieb, den der Link in den Einstellungen öffnet (Bereich „konten“) */
+  betrieb?: string;
   /** Die eine Aktion, die den Fehler behebt; die Seite zeigt sie als Knopf statt des Links, wenn sie gerade geht (#2884) */
   aktion?: "afa-buchen";
   /** Sperrt nur, weil das Jahr noch läuft: nichts zu klären, die Seite sagt es einmal für alle Erklärungen */
   laufend?: true;
   /** Zeitraum der Umsatzsteuer für den Link („2025-Q4“); ohne Angabe leitet /umsatzsteuer auf den laufenden Zeitraum um */
   zeitraum?: string;
+  /** Jahr für den Link zu den Anlagen; ohne Angabe öffnet /anlagen das laufende */
+  jahr?: number;
 }
 
 export interface IssueOptions {
@@ -41,6 +45,8 @@ export interface EuerYear {
   anlagen: AveuerAnlage[];
   /** Anlagen, deren AfA bzw. Privatnutzung für das Jahr noch nicht gebucht ist */
   pendingAssets: number;
+  /** Anlagen mit nicht berechenbarem Plan, je Name und Grund; ohne solche weggelassen */
+  afaPlanFehler?: string[];
   /** Gemietete und geleaste Fahrzeuge, deren Privatnutzung für das Jahr noch nicht gebucht ist (#3085) */
   pendingVehicles: number;
   offeneIabPruefungen: number;
@@ -63,7 +69,10 @@ export interface EuerYear {
    * Übermittlung gekürzt werden.
    */
   tagespauschaleAusschluss: { betrag: Cents; monate: number[] };
-  /** Betrag der gebuchten Jahrespauschale des Jahres; `figures.arbeitszimmer` enthält sie zusammen mit den Belegen */
+  /**
+   * Betrag der gebuchten Jahrespauschale des Jahres. Mit ihr trägt `figures.arbeitszimmer` nur die Pauschale; die Belege
+   * stehen in `figures.arbeitszimmerNichtAbziehbar` (#2944).
+   */
   jahrespauschale: Cents;
 }
 
@@ -72,5 +81,7 @@ export interface AnnualSubmitOptions {
   pin?: string;
   berichtigung?: boolean;
   herstellerId?: string;
+  /** Betrieb der Anlage EÜR (id), bei eingeschalteten Betrieben Pflicht; ohne Betriebe nicht erlaubt (#484) */
+  betriebId?: string;
   today: string;
 }
