@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,7 @@ import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { kopiereMigrationen } from "../../db/test-migrationen-kopie.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../../drizzle", import.meta.url));
 
@@ -31,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Übergang einer gemischten Anzahlungs-Schluss
       await admin.end();
     }
     const previous = mkdtempSync(join(tmpdir(), "haben-mixed-advance-transition-"));
-    cpSync(MIGRATIONS, previous, { recursive: true });
+    kopiereMigrationen(MIGRATIONS, previous);
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta/_journal.json"), "utf8"));
     const addition = (full.entries as { idx: number; tag: string }[]).find((entry) => entry.tag === "0223_anzahlung_bilanz");
     if (!addition) throw new Error("Migration des neuen Anzahlungs-Bilanzverfahrens fehlt.");
@@ -73,9 +74,9 @@ describe.skipIf(!testDatabaseUrl)("Übergang einer gemischten Anzahlungs-Schluss
       const [head] = await sql`select max(seq) as seq from audit_log`;
       const oldState = async () => ({
         invoice:
-          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id')::text as bytes from invoices i where id=${oldId}`,
+          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id'-'external_sequence'-'document_type')::text as bytes from invoices i where id=${oldId}`,
         invoiceLines:
-          await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'text_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id')::text as bytes from invoice_lines l where invoice_id=${oldId} order by id`,
+          await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'text_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id'-'delivery_note_id')::text as bytes from invoice_lines l where invoice_id=${oldId} order by id`,
         invoiceTaxes: await sql`select to_jsonb(t)::text as bytes from invoice_taxes t where invoice_id=${oldId} order by rate`,
         entry: await sql`select (to_jsonb(e)-'gbr_partner_number')::text as bytes from journal_entries e where id=${entryId}`,
         lines: await sql`select (to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung')::text as bytes from journal_lines l where entry_id=${entryId} order by id`,

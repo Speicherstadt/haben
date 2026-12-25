@@ -13,7 +13,7 @@ import { TaxRateField } from "../../../components/TaxRateField.tsx";
 import { taxRateDate } from "../../../lib/tax-rate-field.ts";
 import { SortableBlock, SortableList, useSortableList } from "../../../lib/use-sortable-list.tsx";
 import { useWidthStep } from "../../../lib/use-width-step.ts";
-import { AnlageFelder } from "./-beleg-anlage.tsx";
+import { AnlageFelder, AnlagegutWahl } from "./-beleg-anlage.tsx";
 import { BelegSummen } from "./-beleg-summen.tsx";
 import { type Basis, istAnteil, type PositionState } from "./-beleg-positionen.ts";
 import { entfernenUndFokus, PositionAktionen, positionHinzufuegen } from "./-beleg-positionen-aktionen.tsx";
@@ -360,6 +360,7 @@ function PositionsZeile({
           extra={eigeneSaetze}
         />
       </div>
+      <AnlagegutWahl f={f} p={p} nummer={nummer} />
       {p.category === PRIVATENTNAHME && (
         <p className="small muted position-hinweis">Privat: keine Betriebsausgabe, keine Vorsteuer. Gebucht wird brutto als Entnahme.</p>
       )}

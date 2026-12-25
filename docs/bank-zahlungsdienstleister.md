@@ -16,7 +16,7 @@ PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon, SumUp, Google Play oder de
 | eBay | Transaktionsbericht im Verkäufer-Cockpit Pro | [über die API](#ebay-umsätze-über-die-api) |
 | Etsy | Monatliche Abrechnungen | [Zahlungsverlauf über die API](#etsy-zahlungsverlauf-über-die-api) |
 | Amazon | Settlement Report im Format V2 im Seller Central | [über die SP-API](#amazon-abrechnungen-über-die-sp-api) |
-| Google Play, App Store | – | [Finanzberichte](#google-play-und-app-store) |
+| Google Play, App Store | kein Import | [Finanzberichte](#google-play-und-app-store) |
 | SumUp, **Anderer Zahlungsdienstleister** | kein Import, die Einrichtung legt nur das Konto an; Umsätze [von Hand](bank-von-hand.md) | – |
 
 ## Konto anlegen und importieren
@@ -26,7 +26,7 @@ PayPal, Stripe, Shopify Payments, eBay, Etsy, Amazon, SumUp, Google Play oder de
     - Das Konto hat keine IBAN, aber ein eigenes Verrechnungskonto: SKR03 1361 bis 1369, SKR04 1461 bis 1469, je Dienstleister eine Nummer.
     - Im Feld **Sachkonto** wählst du stattdessen ein Bank-Sachkonto (SKR03 1201 bis 1288, SKR04 1801 bis 1888), wenn deine Steuerberatung das Guthaben wie ein Bankkonto führt; ob das passt, klärst du mit ihr. Wie bei Bankkonten lässt es sich unter **Name und Zweck** bis zur ersten Buchung ändern ([Sachkonto](bank.md#sachkonto)).
 3. **Datei:** Der Schritt sagt, wo der Export beim Anbieter liegt (siehe Tabelle oben). Haben legt das Konto an und importiert die gewählten Dateien; **Nur Konto anlegen, Datei später** legt es ohne Datei an.
-4. Neue Exporte importierst du unter **Bank** beim gewählten Konto über **Datei importieren**. Ohne Export und ohne Abruf trägst du die Umsätze über **⋯ › Umsatz eintragen …** [von Hand](bank-von-hand.md) ein.
+4. Neue Exporte importierst du unter **Bank** beim gewählten Konto über **Datei importieren**; bei Google Play, App Store und SumUp fehlt der Punkt. Ohne Export und ohne Abruf trägst du die Umsätze über **⋯ › Umsatz eintragen …** [von Hand](bank-von-hand.md) ein.
 
 Ein Export geht nur in das Konto desselben Anbieters, nicht in ein Bankkonto und nicht in ein Konto, das Haben über die API abruft; Amazon nimmt beides an. Ein Konto „Anderer Zahlungsdienstleister“ nimmt jeden Export an, außer einer Amazon-Abrechnung.
 
@@ -96,12 +96,25 @@ Auszahlungen sind Geldtransit:
 
 - **Im Konto des Dienstleisters** schlägt Haben bei einer Auszahlung „Geldtransit“ vor und sucht auf den Bankkonten den Eingang über denselben Betrag (± 5 Tage), dessen Gegenpartei der Dienstleister ist. **Beide Seiten als Geldtransit buchen** ordnet beide zu.
 - **Auf der Bank** erkennt Haben einen Umsatz von „PayPal …“ nur mit Gegenstück im PayPal-Konto als Geldtransit: einen Eingang mit der Auszahlung, eine Lastschrift mit der Bankgutschrift. Ohne Gegenstück ist eine mit PayPal bezahlte Rechnung kein Geldtransit.
+- **PayPal über die Referenz:** Tragen beide Seiten [dieselbe Kennung](#abgleich-über-die-referenz), schlägt Haben genau dieses Paar vor, noch vor Betrag und Datum.
 - **Gegenbuchung selbst wählen:** Ein Konto „Anderer Zahlungsdienstleister“ hat kein Muster für die Gegenpartei, Haben schlägt dort keine Gegenbuchung vor. Wie du sie selbst wählst, steht unter [Vorschläge ohne Rechnung und Geldtransit](bank.md#vorschläge-ohne-rechnung-und-geldtransit).
 - **Shopify Payments:** Haben verbindet den Eingang auf der Bank mit allen Teilen derselben Auszahlungs-ID, wenn sie zusammen genau den Eingang ergeben. Fehlt ein Teil noch, etwa weil der Export des Vormonats fehlt, gibt es keinen Vorschlag.
 
 Liegt der Eingang auf einem Privatkonto, bucht Haben ihn als Privatentnahme ([Privates Konto](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)); im Konto des Dienstleisters bleibt es beim Geldtransit.
 
 In der **Übersicht** erscheint auch ein Geldtransit ohne Gegenseite: Bleibt auf dem Geldtransitkonto ein Saldo stehen, fehlt zu einem Übertrag oder einer Auszahlung die andere Seite.
+
+### Abgleich über die Referenz
+
+PayPal nennt beim [Abruf über die API](#paypal-umsätze-über-die-api) zu einer Bankgutschrift die Kennung, unter der deine Bank die Lastschrift führt. Auf dem Kontoauszug steht sie als EndToEndId, als Kundenreferenz oder im Verwendungszweck hinter `EREF:`. Nennen beide Umsätze dieselbe Kennung, schlägt Haben genau dieses Paar vor. So bekommt von mehreren gleich hohen Lastschriften jede ihr eigenes Gegenstück, auch mehr als fünf Tage auseinander und auch, wenn auf der Bank der Händler steht.
+
+- **Bedingungen:** Gegenbetrag und Währung stimmen, beide Umsätze sind ganz offen und ohne offenen [Dublettenverdacht](bank.md#dubletten), und auf jeder Seite passt nur einer. Nennen zwei Bankumsätze dieselbe Kennung, entscheidet die Referenz nichts.
+- **Wo der Vorschlag steht:** gleich am Umsatz und in der Liste, im Bankkonto als „Geldtransit mit PayPal“, im PayPal-Konto mit dem Namen des Bankkontos. Mehrere [bestätigst du gemeinsam](bank.md#vorschläge-bestätigen). Liegt der Bankumsatz auf einem Privatkonto, steht der Vorschlag nur am Umsatz im PayPal-Konto.
+- **Beleg zum Einkauf:** Den ordnest du der Zahlung im PayPal-Konto zu; dort schlägt Haben ihn vor, auch wenn sein Datum besser zur Lastschrift passt. Am Bankumsatz schlägt Haben weder Beleg noch Dauerbeleg oder eine gelernte Kategorie vor, sonst zählte der Aufwand doppelt; von Hand bleiben sie wählbar.
+- **Ohne gemeinsame Kennung** bleibt es beim Vorschlag über Betrag und Datum. Ein Gegenstück, das nach seiner Kennung zu einem anderen offenen Umsatz gehört, lässt er aus.
+- **Ohne Kennung sind** Umsätze aus dem Aktivitätenexport, der sie nicht nennt, und solche, die Haben abgerufen hat, bevor es die Kennung speicherte. Einen Transaktionscode hinter `TXID` im Verwendungszweck wertet Haben nicht aus.
+
+Geprüft ist das an einer Lastschrift auf einem Konto einer Bank. Bei Auszahlungen aufs Bankkonto hat die Kennung auf beiden Seiten dieselbe Form; einzeln verglichen ist sie noch nicht.
 
 ## Saldo und Anfangsbestand
 
@@ -126,7 +139,7 @@ Das ordnet die offenen Gebühren des Monats dem Beleg zu, bis er erledigt ist; V
 Google und Apple verkaufen deine Apps im eigenen Namen (als Kommissionär, § 3 Abs. 11a UStG) und rechnen monatlich mit dir ab: Dein Entgelt ist, was nach Provision und Steuer übrig bleibt. Haben holt die Finanzberichte dafür selbst ab, legt sie unverändert unter **Archiv** ab (Art „Finanzbericht eines App-Stores“) und übernimmt je Monat diesen Auszahlungsanspruch als Umsatz in das Zahlungsdienstleister-Konto des Stores.
 
 1. Unter **Verbindungen › Konten hinzufügen › Zahlungsdienstleister hinzufügen**, **Google Play** bzw. **App Store** wählen: Die Einrichtung legt das Konto an (oder nimmt ein vorhandenes) und führt zum Abschnitt unter **Einstellungen › Bank**.
-2. Unter **Einstellungen › Bank › Stores und Marktplätze › Google Play und App Store** den Zugang eintragen. Haben prüft ihn beim Speichern mit einem Abruf.
+2. Unter **Einstellungen › Bank › Stores und Marktplätze › Google Play und App Store** den Zugang eintragen; solange er fehlt, führt **Abruf einrichten** am Konto dorthin. Haben prüft ihn beim Speichern mit einem Abruf. Die Berichte nimmt Haben nur über den Abruf an, nicht als Datei.
     - **Google Play:** Lege in der Google Cloud ein Servicekonto mit JSON-Schlüssel an und lade seine E-Mail-Adresse in der Play Console unter Nutzer und Berechtigungen mit „Finanzdaten ansehen“ für alle Apps ein; Rollen am Bucket der Berichte gibt es nicht.
     - **App Store:** In App Store Connect unter Benutzer und Zugriff › Integrationen einen **Team-Schlüssel** mit der Rolle Finanzen anlegen (persönliche Schlüssel sehen keine Finanzberichte) und Issuer ID, Key ID, die Datei `AuthKey_….p8` und die Vendor-Nummer (Zahlungen und Finanzberichte) eintragen.
 3. Haben ruft die Berichte etwa täglich ab. Mit **Jetzt abrufen** startest du den Abruf sofort. Auch ohne neuen Monatsbericht hält ein erfolgreicher Abruf das Konto [auf der Bankseite](bank.md#konten-und-verbindungen) aktuell. „Berichte ab Monat“ ist der erste Berichtsmonat, den Haben holt.
@@ -158,7 +171,7 @@ Der Entwurf
 - hat das [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) des Kontakts, sonst das aus den Firmendaten, und kein Skonto,
 - trägt bei Fremdwährung den Kurs des Monatsumsatzes, damit Rechnung und Umsatz in Euro übereinstimmen.
 
-Ein gelöschter Entwurf kommt beim Abruf nicht wieder. Keinen Entwurf gibt es ohne gewählten Kontakt, für einen Monat ohne positiven Betrag und als Kleinunternehmer (das klärst du mit deiner Steuerberatung).
+Ein gelöschter Entwurf kommt beim Abruf nicht wieder. Ist die Rechnung eines Monats storniert, legt Haben für ihn keinen neuen Entwurf an, auch nicht für alle Monate auf einmal. Keinen Entwurf gibt es ohne gewählten Kontakt, für einen Monat ohne positiven Betrag und als Kleinunternehmer (das klärst du mit deiner Steuerberatung).
 
 **Grenzen:**
 

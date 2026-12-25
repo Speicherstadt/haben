@@ -3,15 +3,26 @@ import { formatEuro } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
+import { z } from "zod/mini";
+import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { formatDate, formatDateTime } from "../../lib/format.ts";
+import { auswahlText } from "../../lib/lastschrift-auswahl.ts";
+import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createDirectDebitFileFn, getDirectDebitPage } from "../../server/functions/sepa.ts";
 import { Field } from "../../components/Field.tsx";
+import { Select } from "../../components/Select.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 export const Route = createFileRoute("/_app/lastschriften")({
+  validateSearch: z.object({
+    /** Einzugstag (JJJJ-MM-TT) */
+    // Ein Unsinn aus der Adresse filtert nicht
+    einzug: z.catch(z.optional(isoDatum), undefined),
+    verfahren: z.catch(z.optional(z.enum(["CORE", "B2B"])), undefined),
+  }),
   loader: () => getDirectDebitPage(),
   head: () => ({ meta: [{ title: tabTitel("Lastschriften") }] }),
   component: DirectDebitPage,
@@ -22,6 +33,8 @@ type Candidate = Data["candidates"][number];
 
 /** IBAN in Vierergruppen, wie sie auf Rechnungen steht */
 const groupedIban = (iban: string) => iban.replace(/(.{4})/g, "$1 ").trim();
+
+const SCHEME_LABEL = { CORE: "CORE (Basis)", B2B: "B2B (Firmen)" } as const;
 
 const SEQUENCE_LABEL = { FRST: "Erstlastschrift", RCUR: "Folgelastschrift" } as const;
 
@@ -40,8 +53,11 @@ function DirectDebitPage() {
           <li>
             Konto und fällige <Link to="/rechnungen">Rechnungen</Link> mit Zahlungsart Lastschrift auswählen.
           </li>
-          <li>Datei erzeugen: Haben legt sie im SEPA-Format (pain.008) an und lädt sie herunter.</li>
-          <li>Die Datei im Online-Banking hochladen. Erst dort zieht die Bank das Geld ein.</li>
+          <li>
+            Datei erzeugen: Haben legt sie im SEPA-Format (pain.008) an und lädt sie herunter. CORE und B2B sowie mehr als 500 Lastschriften ergeben mehrere
+            Dateien.
+          </li>
+          <li>Jede Datei im Online-Banking hochladen. Erst dort zieht die Bank das Geld ein.</li>
         </ol>
         <p style={{ margin: 0 }}>
           Gebucht wird dabei nichts: Bezahlt ist eine Rechnung erst, wenn der <Link to="/bank">Bankabgleich</Link> die Gutschrift zuordnet.
@@ -61,35 +77,88 @@ function download(id: string, filename: string) {
   link.click();
 }
 
+/** Auswahl der Rechnungen; gezählt und eingezogen wird nur, was der Filter gerade zeigt */
+function useSelection(candidates: Candidate[], shown: Candidate[]) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const collectable = shown.filter((c) => c.problem === null);
+  const chosen = collectable.filter((c) => selected.has(c.invoiceId));
+  return {
+    collectable,
+    selected,
+    chosen,
+    /** Gewählt, aber vom Filter ausgeblendet */
+    hidden: candidates.filter((c) => c.problem === null && selected.has(c.invoiceId) && !shown.includes(c)).length,
+    toggle(id: string, on: boolean) {
+      const next = new Set(selected);
+      if (on) next.add(id);
+      else next.delete(id);
+      setSelected(next);
+    },
+    selectAll: () => setSelected(new Set([...selected, ...collectable.map((c) => c.invoiceId)])),
+    clear: () => setSelected(new Set()),
+  };
+}
+
+function CandidateFilter({ candidates, shown }: { candidates: Candidate[]; shown: number }) {
+  const { einzug = "", verfahren = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const days = [...new Set([...candidates.map((c) => c.collectionDate), ...(einzug ? [einzug] : [])])].sort();
+  // Nur Verfahren mit Einträgen, das gewählte bleibt stehen (DESIGN.md › Filter über Listen)
+  const schemes = (["CORE", "B2B"] as const).filter((s) => s === verfahren || candidates.some((c) => c.scheme === s));
+  const set = (change: { einzug?: string; verfahren?: "CORE" | "B2B" }) => void navigate({ search: (s) => ({ ...s, ...change }), resetScroll: false });
+  return (
+    <FilterLeiste label="Lastschriften filtern" zaehler={zaehlerText(shown, candidates.length, ["Rechnung", "Rechnungen"])}>
+      <Field label="Einzugstag" hideLabel className="filter-lastschrift">
+        {(control) => (
+          <Select
+            {...control}
+            value={einzug}
+            options={[{ value: "", label: "Alle Einzugstage" }, ...days.map((d) => ({ value: d, label: `Einzug ${formatDate(d)}` }))]}
+            onChange={(value) => set({ einzug: value || undefined })}
+          />
+        )}
+      </Field>
+      <Field label="Verfahren" hideLabel className="filter-lastschrift">
+        {(control) => (
+          <Select
+            {...control}
+            value={verfahren}
+            options={[{ value: "", label: "Alle Verfahren" }, ...schemes.map((s) => ({ value: s, label: SCHEME_LABEL[s] }))]}
+            onChange={(value) => set({ verfahren: value === "CORE" || value === "B2B" ? value : undefined })}
+          />
+        )}
+      </Field>
+    </FilterLeiste>
+  );
+}
+
+function createdText(files: { filename: string }[], count: number, total: number): string {
+  const debits = `${count.toLocaleString("de-DE")} Lastschrift${count === 1 ? "" : "en"} über ${formatEuro(total)}`;
+  if (files.length === 1) return `${files[0]!.filename} erzeugt: ${debits}.`;
+  return `${files.length} Dateien erzeugt: ${debits}. Lade jede im Online-Banking hoch. Falls dein Browser nicht alle geladen hat, stehen sie unter „Erzeugte Dateien“.`;
+}
+
 function DirectDebitForm({ data }: { data: Data }) {
   const router = useRouter();
   const create = useServerFn(createDirectDebitFileFn);
   const { busy, notice, setNotice, run } = useAction();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const collectable = data.candidates.filter((c) => c.problem === null);
-  const chosen = collectable.filter((c) => selected.has(c.invoiceId));
+  const { einzug, verfahren } = Route.useSearch();
+  const shown = data.candidates.filter((c) => (!einzug || c.collectionDate === einzug) && (!verfahren || c.scheme === verfahren));
+  const { collectable, selected, chosen, hidden, toggle, selectAll, clear } = useSelection(data.candidates, shown);
   const total = chosen.reduce((sum, c) => sum + c.open, 0);
-
-  function toggle(id: string, on: boolean) {
-    const next = new Set(selected);
-    if (on) next.add(id);
-    else next.delete(id);
-    setSelected(next);
-  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const bankAccountId = String(new FormData(event.currentTarget).get("account") ?? "");
-    const created: { file?: { id: string; filename: string } } = {};
+    const created: { files?: { id: string; filename: string }[] } = {};
     const ok = await run(async () => {
-      created.file = await create({ data: { bankAccountId, invoiceIds: chosen.map((c) => c.invoiceId) } });
+      created.files = await create({ data: { bankAccountId, invoiceIds: chosen.map((c) => c.invoiceId) } });
     });
-    if (!ok || !created.file) return;
-    const { id, filename } = created.file;
-    download(id, filename);
-    setSelected(new Set());
+    if (!ok || !created.files) return;
+    for (const { id, filename } of created.files) download(id, filename);
+    clear();
     await router.invalidate();
-    setNotice({ tone: "ok", text: `${filename} erzeugt: ${chosen.length} Lastschrift${chosen.length === 1 ? "" : "en"} über ${formatEuro(total)}.` });
+    setNotice({ tone: "ok", text: createdText(created.files, chosen.length, total) });
   }
 
   if (data.accounts.length === 0) {
@@ -118,9 +187,14 @@ function DirectDebitForm({ data }: { data: Data }) {
           )}
         </Field>
       </div>
+      {data.candidates.length > 0 && <CandidateFilter candidates={data.candidates} shown={shown.length} />}
       {data.candidates.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
           Keine offenen Rechnungen mit Zahlungsart Lastschrift.
+        </p>
+      ) : shown.length === 0 ? (
+        <p className="muted" style={{ margin: 0 }}>
+          Keine Rechnung passt zum Filter. <Link to="/lastschriften">Filter zurücksetzen</Link>
         </p>
       ) : (
         <div className="table">
@@ -131,18 +205,18 @@ function DirectDebitForm({ data }: { data: Data }) {
             <div>Mandat</div>
             <div className="num">Betrag</div>
           </div>
-          {data.candidates.map((c) => (
+          {shown.map((c) => (
             <CandidateRow key={c.invoiceId} candidate={c} selected={selected.has(c.invoiceId)} onSelect={(on) => toggle(c.invoiceId, on)} />
           ))}
         </div>
       )}
       <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         <div className="actions">
-          <button type="button" className="btn" onClick={() => setSelected(new Set(collectable.map((c) => c.invoiceId)))} disabled={collectable.length === 0}>
+          <button type="button" className="btn" onClick={selectAll} disabled={collectable.length === 0}>
             Alle auswählen
           </button>
           <span className="small muted" aria-live="polite">
-            {chosen.length} ausgewählt · {formatEuro(total)}
+            {auswahlText(chosen, total, hidden)}
           </span>
         </div>
         <button type="submit" className="btn btn-primary" disabled={busy || chosen.length === 0}>
@@ -181,6 +255,7 @@ function CandidateRow({ candidate: c, selected, onSelect }: { candidate: Candida
           {c.customerName || "Rechnung"}
         </Link>
         <span className="small muted ellipsis">Rechnung {c.number}</span>
+        <span className="small muted nur-handy">Einzug {formatDate(c.collectionDate)}</span>
       </div>
       <div className="small" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         {c.problem ? (
@@ -219,7 +294,11 @@ function DirectDebitFiles({ data }: { data: Data }) {
             <div className="small" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
               {f.accountName}
               <span className="muted" style={{ display: "block" }}>
-                {f.numberOfTransactions} Lastschrift{f.numberOfTransactions === 1 ? "" : "en"}
+                {f.numberOfTransactions} Lastschrift{f.numberOfTransactions === 1 ? "" : "en"} · {f.scheme}
+              </span>
+              <span className="muted nur-handy">Einzug {f.collectionDate ? formatDate(f.collectionDate) : "–"}</span>
+              <span className="muted mono" style={{ display: "block" }}>
+                {f.messageId}.xml
               </span>
             </div>
             <div className="num">{formatEuro(f.controlSum)}</div>

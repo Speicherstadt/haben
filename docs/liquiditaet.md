@@ -1,8 +1,8 @@
 ---
 title: "Liquiditätsvorschau: Kontostand der nächsten Wochen und Monate"
 description: >-
-  Erwarteter Kontostand aus offenen Posten, Abschlägen, Dauerbelegen, Steuern, Darlehen und Löhnen, mit Tiefpunkt,
-  Sicherheit je Posten und Skonto-Schalter.
+  Erwarteter Kontostand aus offenen Posten, Dauerbelegen, Steuern, Darlehen und Löhnen, mit Tiefpunkt, Szenario „Kunde
+  zahlt später“ und Steuer-Rücklage.
 ---
 
 # Liquiditätsvorschau
@@ -31,7 +31,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 | Aktive [Dauerbelege](belege.md#dauerbelege) mit Zahlung „Bank“ | jeder Termin ab dem nächsten, plus Zahlungsziel | erwartet |
 | Aktive [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) | jeder Termin ab dem nächsten, plus Zahlungsziel, mit [Zahlungsverhalten](#zahlungsverhalten) der erwartete Zahltag | erwartet |
 | Umsatzsteuer der noch nicht abgegebenen Zeiträume | [Fälligkeit](umsatzsteuer.md#fälligkeit) des Zeitraums | geschätzt |
-| Sondervorauszahlung bei Dauerfrist und monatlicher Abgabe | wie unter [Fristen](fristen.md#welche-fristen) | angemeldet fest, sonst geschätzt wie im Vorjahr |
+| Sondervorauszahlung bei Dauerfrist und monatlicher Abgabe | Termin wie unter [Fristen](fristen.md#welche-fristen), unabhängig vom eingestellten Beginn | angemeldet fest, sonst geschätzt wie im Vorjahr |
 | Vorauszahlungen zu Einkommensteuer, Soli und Kirchensteuer | wie unter [Fristen](fristen.md#welche-fristen) | wie zuletzt gezahlt erwartet |
 | Vorauszahlungen zu Körperschaftsteuer und Soli | 10. März, Juni, September, Dezember (§ 31 Abs. 1 KStG) | wie zuletzt gezahlt erwartet |
 | Gewerbesteuer-Vorauszahlung | 15. Februar, Mai, August, November (§ 19 Abs. 1 GewStG) | wie zuletzt gezahlt erwartet |
@@ -52,6 +52,14 @@ Was überfällig ist, steht heute, Forderungen am nächsten Werktag, mit dem Sta
 Der Schalter „Zahlungsverhalten einrechnen“ unten auf der Seite ist ab Werk an; ändern darf ihn die Inhaberin oder der Inhaber. Haben nimmt je Kunde den Median der Tage über Fälligkeit aus den Rechnungen, die er in den letzten 12 Monaten ganz bezahlt hat (Rechnung wie unter [Auswertungen › Kunden](auswertungen.md#kunden)), ab drei Rechnungen. Offene Rechnungen und kommende Termine wiederkehrender Rechnungen stehen dann an Fälligkeit plus Median. Ein negativer Median (Skonto) rückt den Termin nach vorn, aber nicht vor heute; überfällige stehen frühestens am nächsten Werktag. Die Liste nennt beide Termine: „fällig 27.02.2026, Kunde zahlt im Schnitt 12 Tage später“.
 
 Lastschriften, Erstattungen und Kunden mit weniger als drei bezahlten Rechnungen bleiben bei der Fälligkeit. Bei Istversteuerung wandert die Umsatzsteuer einer Forderung mit dem Termin; bei Sollversteuerung bleibt sie. Ist der Schalter aus, rechnet die Vorschau wie zuvor mit der Fälligkeit.
+
+## Szenario: Kunde zahlt später
+
+Unter **Szenario: Kunde zahlt später** wählst du über der Kurve einen Kunden oder alle und dazu die Tage, 1 bis 365 (Vorschlag 14, 30 oder 60). Die Tage kommen auf den Termin der Vorschau obendrauf, auch auf den erwarteten Zahltag aus dem [Zahlungsverhalten](#zahlungsverhalten); fällt der neue Termin auf ein Wochenende oder einen Feiertag, gilt der nächste Werktag. Verschoben werden offene und wiederkehrende Rechnungen und Abschläge, Lastschriften nicht. Bei Istversteuerung wandert die Umsatzsteuer mit, bei Sollversteuerung bleibt sie, außer bei Abschlägen: Dort wandert sie höchstens bis zum Ende der Leistung.
+
+Die Kurve zeigt beide Verläufe, Tiefpunkt und Stand am Ende stehen ohne und mit Szenario untereinander, die Tabelle zeigt den Verlauf im Szenario. Rutscht ein Eingang über das Ende des Horizonts hinaus, steht die Summe über der Kurve. Der Stand am Ende sinkt um weniger, wenn mit dem Eingang auch Umsatzsteuer hinter das Ende rutscht.
+
+Haben speichert das Szenario nicht: Es steht in der Adresse, ein Link öffnet dieselbe Ansicht. Die Warnung vor dem [Mindestbestand](#mindestbestand) in der Übersicht und der Fristen-Mail rechnet immer ohne Szenario.
 
 ## Abschläge aus Zahlungsplänen
 
@@ -96,13 +104,14 @@ Die Beträge aus den Bescheiden kennt Haben nicht; es schreibt je Steuerart die 
 
 ## Überfällige Steuertermine
 
-Ein nicht gezahlter Termin vor heute bleibt in der Vorschau. Ob gezahlt ist, sieht Haben nur an den Bankumsätzen; deshalb zählen nur Termine nach dem ersten Bankumsatz, und Vorauszahlungen, die nur geschätzt sind, fallen nach ihrem Termin weg. Der Schalter „Überfällige Forderungen einrechnen“ betrifft Steuertermine nicht.
+Ein nicht gezahlter Termin vor heute bleibt in der Vorschau, außer bei noch nicht abgegebener Umsatzsteuer vor dem [Beginn der Fristen](fristen.md#beginn-nach-einem-umzug). Ob gezahlt ist, sieht Haben nur an den Bankumsätzen; deshalb zählen nur Termine nach dem ersten Bankumsatz, und Vorauszahlungen, die nur geschätzt sind, fallen nach ihrem Termin weg. Der Schalter „Überfällige Forderungen einrechnen“ betrifft Steuertermine nicht.
 
 ## Nachzahlung der Vorjahre
 
 Für die beiden letzten Jahre rechnet Haben, was nach den Vorauszahlungen noch offen ist, und zieht ab, was im [Bankabgleich](bank-steuern-darlehen.md#steuerzahlungen) mit Steuerart und Jahr schon zugeordnet ist. Eine Erstattung steht als Eingang.
 
-- **Umsatzsteuer:** die Abschlusszahlung der [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), nach einem Vermerk die erklärte Zahl; Kleinunternehmer haben ab 2024 keine (§ 18 Abs. 3 UStG). Sie ist einen Monat nach Eingang der Erklärung fällig (§ 18 Abs. 4 UStG), fest, eine Erstattung erwartet. Vor der Abgabe schätzt Haben einen Monat nach heute, frühestens zur Abgabefrist. Fehlt noch eine Voranmeldung des Jahres, steht ihre Steuer als laufende Umsatzsteuer in der Vorschau und die Abschlusszahlung erst danach.
+- **Umsatzsteuer:** die Abschlusszahlung der [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung), nach einem Vermerk die erklärte Zahl; Kleinunternehmer haben ab 2024 keine (§ 18 Abs. 3 UStG). Sie ist einen Monat nach Eingang der Erklärung fällig (§ 18 Abs. 4 UStG), fest, eine Erstattung erwartet. Vor der Abgabe schätzt Haben einen Monat nach heute, frühestens zur Abgabefrist.
+    - Fehlt noch eine Voranmeldung des Jahres, steht ihre Steuer als laufende Umsatzsteuer in der Vorschau und die Abschlusszahlung erst danach. Liegt sie vor dem [Beginn der Fristen](fristen.md#beginn-nach-einem-umzug), steht ihre Steuer nur bis zur Fälligkeit da; die Abschlusszahlung folgt, sobald du die Abgabe der Voranmeldung vermerkst oder die Umsatzsteuererklärung abgegeben oder vermerkt ist.
 - **Körperschaftsteuer mit Soli und Gewerbesteuer (GmbH und UG):** aus der [Steuerberechnung im Abschluss](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug). Von der Bank einbehaltene Kapitalertragsteuer mit Soli zählt als gezahlt, das Finanzamt rechnet sie an (§ 31 Abs. 1 KStG, § 36 Abs. 2 Nr. 2 EStG). Fehlen für ein Jahr mit Buchungen Hebesatz und Verlustvorträge, nennt ein Hinweis das Jahr. Fällig ist die Nachzahlung einen Monat nach Bekanntgabe des Bescheids:
     - Mit dem Körperschaftsteuerbescheid im [ELSTER-Postfach](finanzamt.md) steht der Termin der Körperschaftsteuer. Der Posten ist erwartet, denn den Betrag rechnet Haben selbst.
     - Sonst schätzt Haben drei Monate nach der Abgabe, frühestens einen Monat nach heute; vor der Abgabe drei Monate nach heute, frühestens zur Abgabefrist.
@@ -147,16 +156,51 @@ Lohnsteuer und Beiträge folgen demselben Schalter und denselben Beträgen wie d
 - Liegt der Termin vor heute, steht nur der offene Teil gebuchter Abrechnungen, überfällig und nur nach dem ersten Bankumsatz, wie bei den Löhnen; sonst fällt er weg.
 - Der Posten verlinkt in die Lohnsteuer-Anmeldung des Zeitraums bzw. den Monat im SV-Meldeportal; die Steuerberatung sieht nur den Text.
 
+## Steuer-Rücklage
+
+Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie viel du für Einkommensteuer und Umsatzsteuer ungefähr zurücklegen solltest und ob deine Steuer- und Rücklagekonten dafür reichen. Trag dazu deinen **Anteil vom Gewinn** in Prozent ein, etwa die Steuer aus dem letzten Bescheid geteilt durch den Gewinn jenes Jahres, wenn du keine anderen Einkünfte hattest. Ändern kann ihn nur der Inhaber.
+
+| Zeile | Woher | Beispiel |
+| --- | --- | --- |
+| Gewinn | EÜR bzw. steuerlicher Bilanzgewinn des laufenden Jahres bis heute | 40.000 € |
+| Davon 30 % | dein Anteil vom Gewinn, bei Verlust 0 € | 12.000 € |
+| Gezahlte Vorauszahlungen | Einkommensteuer, Soli und Kirchensteuer für das laufende Jahr, im Bankabgleich als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) zugeordnet | −6.000 € |
+| Noch für die Einkommensteuer | Anteil abzüglich Vorauszahlungen, mindestens 0 € | 6.000 € |
+| Offene Umsatzsteuer | wie beim Steuerkonto in der [Übersicht](einrichtung.md#die-übersicht): was von abgegebenen Voranmeldungen offen ist, dazu der letzte abgelaufene Zeitraum, solange seine Voranmeldung fehlt, oder was eine Berichtigung im Entwurf dazubringt | 1.900 € |
+| **Zurückzulegen** | | **7.900 €** |
+| Vorhanden | Konten mit dem [Zweck](bank.md#name-und-zweck) „Steuerkonto“ oder „Rücklagen“, je mit Datum des Kontostands | 7.000 € |
+| **Es fehlen** | steht über der Rechnung, sonst „Gedeckt“ | **900 €** |
+
+Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht. Dabei gilt:
+
+- Zahlungen von einem Privatkonto fehlen, auch wenn es in Haben steht ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen), „Privates Konto“). Zinsen und Säumniszuschläge zählen nicht als Vorauszahlung.
+- In der EÜR zählt eingenommene Umsatzsteuer zum Gewinn, bis sie ans Finanzamt gezahlt ist ([Bruttomethode](auswertungen.md#bruttomethode)). Die Karte schätzt deshalb eher zu hoch.
+- Hast du mehr vorausgezahlt als deinen Anteil, mindert das die Umsatzsteuer nicht.
+- Fehlt für einen früheren Zeitraum die Voranmeldung, etwa Anfang November mit [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) für den September, steht seine Umsatzsteuer nicht im Betrag. Die Karte nennt diese Zeiträume. Was vor deiner ersten Voranmeldung aus Haben lag, zählt nicht.
+- Die Umsatzsteuer des laufenden Zeitraums ist nicht eingerechnet.
+- Bist oder warst du dieses Jahr von der Voranmeldung [befreit](umsatzsteuer.md#voranmeldungszeitraum), kommt die Umsatzsteuer dieser Monate erst mit der Jahreserklärung und fehlt hier.
+- Gewerbesteuer rechnet die Karte nicht. Liegt dein Gewerbeertrag über dem [Freibetrag](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen), leg auch dafür zurück.
+- Nachzahlungen für das Vorjahr rechnet die Karte nicht ein. Stehen der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung noch aus, leg auch dafür zurück.
+
 ## Mindestbestand
 
 Unten auf der Seite trägst du ein, wie viel mindestens auf den Konten bleiben soll; leer heißt keine Warnung, 0 € warnt vor einem Minus. Ändern kann ihn nur der Inhaber.
 
 - Die Kurve zeigt ihn als gestrichelte Linie.
-- Fällt der erwartete Stand im gewählten Horizont darunter, nennt ein Hinweis über den Kennzahlen den ersten solchen Tag mit Stand und Fehlbetrag.
+- Fällt der erwartete Stand im gewählten Horizont darunter, nennt ein Hinweis über den Kennzahlen den ersten solchen Tag mit Stand und Fehlbetrag. In der Tabelle steht nur beim Zeitraum dieses Tages „Unter Mindestbestand erstmals am …“, mit einem Szenario für den Stand im Szenario.
 - Liegt der Stand in den nächsten 13 Wochen an einem Tag darunter, steht unter **Zu erledigen** in der [Übersicht](einrichtung.md#die-übersicht) „Kontostand unterschreitet Mindestbestand am …“, und jede [Fristen-Mail](fristen.md#erinnerungen-per-e-mail) nennt es.
 - Kennt Haben außer für Kreditkarten für kein Konto einen Kontostand, warnt er nirgends.
 
 Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquiditaet` ([KI-Assistenten](ki-assistenten.md#werkzeuge)).
+
+## Momentaufnahmen
+
+Einmal je Woche, ab Montag, speichert Haben, was die Vorschau für die nächsten 13 Wochen erwartet: Kontostand am Start, Stand je Tag und die Summe je Quelle und Woche, ohne Namen und Einzelposten. Eine Ansicht dazu gibt es noch nicht; die Aufnahmen sind die Grundlage für einen Vergleich der Vorschau mit den Kontoständen.
+
+- Die erste entsteht kurz nach dem Update. Lief Haben am Montag nicht, holt es die Aufnahme in derselben Woche nach, eine ganz verpasste Woche nicht.
+- Ohne Kontostand gibt es keine Aufnahme; einer nur für Kreditkarten oder Rücklagen genügt nicht.
+- Ohne Zeitplaner ([`HABEN_SCHEDULER=off`](installation-konfiguration.md#umgebungsvariablen)) entstehen keine Aufnahmen, einen Rückblick auf diese Zeit gibt es dann nicht.
+- Nach zwei Jahren löscht Haben sie; das [Änderungsprotokoll](architektur.md#unveränderbarkeit-und-manipulationserkennung) behält ihren Inhalt.
 
 ## Grenzen
 

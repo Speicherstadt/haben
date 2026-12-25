@@ -55,7 +55,7 @@ export function cardIssues(issues: readonly TaxReturnIssue[], aktionen?: Aktione
   return { warnings: warnings.length, hints: hints.length, content: <TaxReturnIssues issues={[...warnings, ...hints]} aktionen={aktionen} /> };
 }
 
-/** Der Link eines Hinweises dorthin, wo er sich beheben lässt; ein Zeitraum führt auf den betroffenen statt auf den laufenden (#869) */
+/** Der Link eines Hinweises dorthin, wo er sich beheben lässt; ein Zeitraum oder Jahr führt auf den betroffenen statt auf den laufenden (#869, #3923) */
 function IssueLink({ issue }: { issue: TaxReturnIssue }) {
   if (!issue.link) return null;
   if (issue.zeitraum) {
@@ -67,8 +67,24 @@ function IssueLink({ issue }: { issue: TaxReturnIssue }) {
   }
   if (issue.link === "/einstellungen") {
     return (
-      <Link to="/einstellungen" search={{ ...(issue.bereich && { bereich: issue.bereich }), ...(issue.feld && { feld: issue.feld }) }}>
-        {issue.bereich === "firma" ? "Zu den Firmendaten" : LINK_LABEL[issue.link]}
+      <Link
+        to="/einstellungen"
+        search={{ ...(issue.bereich && { bereich: issue.bereich }), ...(issue.feld && { feld: issue.feld }), ...(issue.betrieb && { betrieb: issue.betrieb }) }}
+      >
+        {issue.bereich === "firma"
+          ? "Zu den Firmendaten"
+          : issue.bereich === "konten"
+            ? issue.betrieb
+              ? "Zum Betrieb"
+              : "Zu den Betrieben"
+            : LINK_LABEL[issue.link]}
+      </Link>
+    );
+  }
+  if (issue.link === "/anlagen" && issue.jahr) {
+    return (
+      <Link to="/anlagen" search={{ jahr: issue.jahr }}>
+        {LINK_LABEL[issue.link]}
       </Link>
     );
   }

@@ -4,6 +4,8 @@ import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-r
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { MoreActionsMenu } from "../../../../components/MoreActionsMenu.tsx";
+import { useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
+import { PreviewButton } from "../../../../components/PreviewButton.tsx";
 import { RECURRING_FORM_ID, RecurringForm } from "../../../../components/RecurringForm.tsx";
 import { RecurringInvoiceStatus } from "../../../../components/RecurringStatus.tsx";
 import { formatDate, formatDateTime } from "../../../../lib/format.ts";
@@ -19,12 +21,14 @@ export const Route = createFileRoute("/_app/rechnungen/wiederkehrend/$id")({
 });
 
 function RecurringDetailPage() {
-  const { recurring, invoices, contacts, textBlocks, units, articles, defaults, sevdesk, fastbill, moco, kostenstellen, markenprofile } = Route.useLoaderData();
+  const { recurring, invoices, contacts, textBlocks, units, articles, defaults, sevdesk, fastbill, moco, kostenstellen, markenprofile, contactPersons } =
+    Route.useLoaderData();
   const router = useRouter();
   const navigate = useNavigate();
   const save = useServerFn(saveRecurring);
   const remove = useServerFn(removeRecurring);
   const { busy, notice, run } = useAction();
+  const preview = useDocumentPreview();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   return (
@@ -42,6 +46,7 @@ function RecurringDetailPage() {
         {/* Wie im Rechnungseditor: Speichern oben, Löschen im ⋯ (DESIGN.md, Beleg-Editoren); löschen lässt sich nur eine
             Vorlage, aus der noch keine Rechnung entstanden ist, und nicht, solange sie speichert */}
         <div className="actions editor-actions">
+          <PreviewButton preview={preview} />
           <button type="submit" form={RECURRING_FORM_ID} className="btn btn-primary" disabled={busy}>
             Speichern
           </button>
@@ -97,8 +102,10 @@ function RecurringDetailPage() {
           sendByMail: recurring.sendByMail,
           paymentMethod: recurring.paymentMethod,
           letterheadProfileId: recurring.letterheadProfileId,
+          contactPersonId: recurring.contactPersonId,
         }}
         contacts={contacts}
+        contactPersons={contactPersons}
         textBlocks={textBlocks}
         units={units}
         articles={articles}
@@ -107,6 +114,7 @@ function RecurringDetailPage() {
         kleinunternehmer={defaults.kleinunternehmer}
         busy={busy}
         run={run}
+        preview={preview}
         erfolg="Gespeichert."
         onSubmit={async (values) => {
           await save({ data: { id: recurring.id, recurring: values } });

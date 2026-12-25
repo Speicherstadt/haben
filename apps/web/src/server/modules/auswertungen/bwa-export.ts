@@ -1,20 +1,21 @@
 import {
-  bwaDateiname,
   bwaToCsv,
   form43Nachweis,
   kalenderjahr,
+  kleinunternehmerImZeitraum,
   unvollstaendigText,
+  zeitraumImDateinamen,
   type BwaExport,
   type BwaNachweisZeile,
   type Form43Anteil,
   type Vergleich,
   type Zeitraum,
 } from "@haben/core";
-import { buildBwaPdf, fileSafe } from "@haben/dokumente";
+import { buildBwaPdf, companyFilename } from "@haben/dokumente";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { accountName } from "../buchhaltung/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
-import { loadCompany, versteuerungForYear } from "../stammdaten/index.ts";
+import { kleinunternehmerStand, loadCompany, versteuerungForYear } from "../stammdaten/index.ts";
 import { bwaBerichtMitAnteilen } from "./bwa.ts";
 import { bwaForm01Nachweis } from "./bwa-form01.ts";
 
@@ -42,6 +43,7 @@ export async function bwaExport({ zeitraum, vergleich, leer }: BwaAuswahl, heute
     // Die Versteuerung des Kalenderjahres, in dem der Zeitraum endet: Umsatzsteuer rechnet im Kalenderjahr (§ 16 Abs. 1
     // Satz 2 UStG), gewechselt wird nur zum Jahreswechsel
     versteuerung: await versteuerungForYear(kalenderjahr(zeitraum.bis), q),
+    kleinunternehmer: kleinunternehmerImZeitraum(await kleinunternehmerStand(q), zeitraum),
     zeitraum,
     kumuliert: bericht.kumuliert,
     vergleichArt: vergleich,
@@ -67,8 +69,8 @@ export type BwaDatei = { format: "csv"; csv: string; filename: string } | { form
 
 export async function bwaDatei(auswahl: BwaAuswahl, format: "csv" | "pdf", heute: string, q: Db | Tx = db): Promise<BwaDatei> {
   const e = await bwaExport(auswahl, heute, q);
-  // Der Betrieb wie auf dem Beleg, mit Rechtsform, Umlaute bleiben (#2535)
-  const filename = bwaDateiname(auswahl.zeitraum, format, fileSafe(e.firma.trim()));
+  // „BWA-2026-Q1-Muster-GmbH.pdf“ (#2535); der Vergleich steht nicht darin
+  const filename = companyFilename(`BWA-${zeitraumImDateinamen(auswahl.zeitraum)}`, e.firma, format);
   if (format === "csv") return { format, csv: bwaToCsv(e), filename };
   return { format, pdf: buildBwaPdf(e), filename };
 }
