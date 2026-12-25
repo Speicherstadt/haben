@@ -120,7 +120,7 @@ test("mit Sitzung beim Anmeldedienst führt ein Klick ohne weitere Eingabe in di
 test("die Steuerberatung sieht keinen Umschalter, auch nicht als Inhaber einer anderen Firma", async ({ page }) => {
   const text = antworten(page);
   await anmelden(page, "kanzlei-wechsel@example.de", "haben-steuerberatung, haben-sued-inhaber", "/steuerberatung");
-  await expect(nav(page).getByRole("link", { name: "Haben" })).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "Haben", exact: true })).toBeVisible();
   await expect(nav(page).getByText(/Firma wechseln|Zum Firmenportal/)).toHaveCount(0);
   const gesendet = await text();
   expect(gesendet).toContain("kanzlei-wechsel@example.de");
