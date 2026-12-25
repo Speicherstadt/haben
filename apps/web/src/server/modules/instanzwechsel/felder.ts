@@ -211,7 +211,11 @@ export const FELDER = {
       "lexofficeId",
       "archivedAt",
     ],
-    { createdAt: ANGELEGT, updatedAt: GEAENDERT },
+    {
+      imageSha256: "Die Datei liegt im Dokumentenspeicher; mit den Bildern eines ganzen Katalogs würde das ZIP zu groß",
+      createdAt: ANGELEGT,
+      updatedAt: GEAENDERT,
+    },
   ),
   bankverbindungen: felder(schema.bankverbindungen, ["id", "bezeichnung", "iban", "bic", "bank", "kontoinhaber"], { createdAt: ANGELEGT }),
   contacts: felder(

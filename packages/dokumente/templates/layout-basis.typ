@@ -6,7 +6,7 @@
 #import "footer-format.typ": footer-wrap, fussspalten, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile, plan-tabelle
-#import "barrierefreiheit.typ": logo-bild, titel-h1
+#import "barrierefreiheit.typ": logo-bild, mit-bild, titel-h1
 #import "raender.typ": satzspiegel, schluss-zusammen
 
 #let d = json(bytes(sys.inputs.data))
@@ -384,11 +384,12 @@
       let tag = l.at("kindLabel", default: none)
       let discount = l.at("discount", default: none)
       let item = if itemNumbers and not item-spalte { l.at("itemNumber", default: "") } else { "" }
-      let desc = if detail == none and tag == none and discount == none and item == "" { zellentext(l.description) } else {
+      let desc = if (detail, tag, discount, l.at("image", default: none)).all(x => x == none) and item == "" { zellentext(l.description) } else {
         let parts = ()
         if item != "" { parts.push(text(size: 8pt, fill: muted, zellentext(cols.at("itemNumber", default: "Art.-Nr.") + " " + item))) }
         if tag != none { parts.push(medium(text(size: 8pt, fill: muted, zellentext(tag)))) }
         parts.push(if detail == none and tag == none { zellentext(l.description) } else { medium(zellentext(l.description)) })
+        parts = mit-bild(l, parts, 1.4mm)
         if detail != none { parts.push(text(size: 0.9em, fill: muted, zellenbloecke(l.detailBlocks, footer-wrap, run-style))) }
         if discount != none { parts.push(text(size: 0.9em, fill: muted, zellentext(discount))) }
         stack(spacing: 1.4mm, ..parts)

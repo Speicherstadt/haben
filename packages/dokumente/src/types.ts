@@ -162,11 +162,19 @@ export interface Logo {
   format: "png" | "jpg";
 }
 
+/** Bild als Datei neben der Vorlage */
+export interface Bilddatei {
+  name: string;
+  data: Uint8Array;
+}
+
 /** Briefkopf aus den Einstellungen; nur für das PDF, nicht für das XML */
 export interface Letterhead {
   logo?: Logo;
   /** Briefpapier als Bild hinter dem Beleg; PNG oder JPEG */
   background?: Logo;
+  /** Bilder der Positionen (#3342), die das Angebot selbst mitbringt (positionsbilder.ts); kein Teil des gespeicherten Briefkopfs */
+  bilder?: Bilddatei[];
   /** PDF-Briefpapier, das nach Typst unter den fertigen Beleg gelegt wird */
   backgroundPdf?: Uint8Array;
   /** #RRGGBB; fehlt = DEFAULT_ACCENT */
@@ -202,6 +210,7 @@ export interface PdfRequest {
   template: "rechnung.typ" | "mahnung.typ";
   data: object;
   date: string;
+  bilder?: Bilddatei[];
 }
 
 /**

@@ -643,7 +643,7 @@ Die Seite zeigt jeweils einen Schritt. Die Leiste darüber erlaubt den direkten 
 
 ### Datei-Felder
 
-Eine Datei, die mit einem Formular abgeschickt wird, wählt `FilePicker` (`components/FilePicker.tsx`) in einem `Field`, nie ein sichtbares `<input type="file">`: Dessen Knopf beschriftet der Browser in seiner Sprache („Choose File“). `FilePicker` zeigt „Datei wählen“ und den gewählten Namen, nimmt `{...control}` von `Field` an, öffnet den Dialog per Klick und Tastatur selbst und kennt `disabled` und `onChange`. Leeren lässt er sich samt Anzeige über einen neuen `key`.
+Eine Datei, die mit einem Formular abgeschickt wird, wählt `FilePicker` (`components/FilePicker.tsx`) in einem `Field`, nie ein sichtbares `<input type="file">`: Dessen Knopf beschriftet der Browser in seiner Sprache („Choose File“). `FilePicker` zeigt „Datei wählen“ und den gewählten Namen, nimmt `{...control}` von `Field` an, öffnet den Dialog per Klick und Tastatur selbst und kennt `disabled` und `onChange`. Leeren lässt er sich samt Anzeige über einen neuen `key`. Ist die Datei ein Bild, das am Datensatz bleibt, steht es klein davor und dahinter der Knopf, der es entfernt, beides wirkt erst mit dem Speichern (`ArticleImageField`).
 
 Wird eine Datei sofort hochgeladen, ohne Formular (Belege, Kontoauszüge, Anhänge, Logo, Mandat), ist das eine Aktion: `UploadButton` (`components/UploadButton.tsx`), ein echter Knopf mit unsichtbarem Eingabefeld dahinter, das weder per Tab noch für Screenreader erreichbar ist. Kein `label.btn` um ein Eingabefeld.
 

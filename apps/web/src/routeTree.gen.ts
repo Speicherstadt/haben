@@ -99,6 +99,7 @@ import { Route as ApiAltbelegIdRouteImport } from './routes/api/altbeleg/$id'
 import { Route as ApiAngebotIdRouteImport } from './routes/api/angebot/$id'
 import { Route as ApiAngebotsanhangIdRouteImport } from './routes/api/angebotsanhang/$id'
 import { Route as ApiArchivIdRouteImport } from './routes/api/archiv/$id'
+import { Route as ApiArtikelbildSha256RouteImport } from './routes/api/artikelbild/$sha256'
 import { Route as ApiAuftragsbestaetigungIdRouteImport } from './routes/api/auftragsbestaetigung/$id'
 import { Route as ApiAuswertungenJahrRouteImport } from './routes/api/auswertungen/$jahr'
 import { Route as ApiAuswertungenKostenstellenRouteImport } from './routes/api/auswertungen/kostenstellen'
@@ -636,6 +637,11 @@ const ApiArchivIdRoute = ApiArchivIdRouteImport.update({
   path: '/api/archiv/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiArtikelbildSha256Route = ApiArtikelbildSha256RouteImport.update({
+  id: '/api/artikelbild/$sha256',
+  path: '/api/artikelbild/$sha256',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuftragsbestaetigungIdRoute =
   ApiAuftragsbestaetigungIdRouteImport.update({
     id: '/api/auftragsbestaetigung/$id',
@@ -1111,6 +1117,7 @@ export interface FileRoutesByFullPath {
   '/api/angebot/$id': typeof ApiAngebotIdRoute
   '/api/angebotsanhang/$id': typeof ApiAngebotsanhangIdRoute
   '/api/archiv/$id': typeof ApiArchivIdRoute
+  '/api/artikelbild/$sha256': typeof ApiArtikelbildSha256Route
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
   '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
@@ -1277,6 +1284,7 @@ export interface FileRoutesByTo {
   '/api/angebot/$id': typeof ApiAngebotIdRoute
   '/api/angebotsanhang/$id': typeof ApiAngebotsanhangIdRoute
   '/api/archiv/$id': typeof ApiArchivIdRoute
+  '/api/artikelbild/$sha256': typeof ApiArtikelbildSha256Route
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
   '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
@@ -1445,6 +1453,7 @@ export interface FileRoutesById {
   '/api/angebot/$id': typeof ApiAngebotIdRoute
   '/api/angebotsanhang/$id': typeof ApiAngebotsanhangIdRoute
   '/api/archiv/$id': typeof ApiArchivIdRoute
+  '/api/artikelbild/$sha256': typeof ApiArtikelbildSha256Route
   '/api/auftragsbestaetigung/$id': typeof ApiAuftragsbestaetigungIdRoute
   '/api/auswertungen/$jahr': typeof ApiAuswertungenJahrRoute
   '/api/auswertungen/kostenstellen': typeof ApiAuswertungenKostenstellenRoute
@@ -1613,6 +1622,7 @@ export interface FileRouteTypes {
     | '/api/angebot/$id'
     | '/api/angebotsanhang/$id'
     | '/api/archiv/$id'
+    | '/api/artikelbild/$sha256'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
     | '/api/auswertungen/kostenstellen'
@@ -1779,6 +1789,7 @@ export interface FileRouteTypes {
     | '/api/angebot/$id'
     | '/api/angebotsanhang/$id'
     | '/api/archiv/$id'
+    | '/api/artikelbild/$sha256'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
     | '/api/auswertungen/kostenstellen'
@@ -1946,6 +1957,7 @@ export interface FileRouteTypes {
     | '/api/angebot/$id'
     | '/api/angebotsanhang/$id'
     | '/api/archiv/$id'
+    | '/api/artikelbild/$sha256'
     | '/api/auftragsbestaetigung/$id'
     | '/api/auswertungen/$jahr'
     | '/api/auswertungen/kostenstellen'
@@ -2064,6 +2076,7 @@ export interface RootRouteChildren {
   ApiAngebotIdRoute: typeof ApiAngebotIdRoute
   ApiAngebotsanhangIdRoute: typeof ApiAngebotsanhangIdRoute
   ApiArchivIdRoute: typeof ApiArchivIdRoute
+  ApiArtikelbildSha256Route: typeof ApiArtikelbildSha256Route
   ApiAuftragsbestaetigungIdRoute: typeof ApiAuftragsbestaetigungIdRoute
   ApiAuswertungenJahrRoute: typeof ApiAuswertungenJahrRoute
   ApiAuswertungenKostenstellenRoute: typeof ApiAuswertungenKostenstellenRoute
@@ -2754,6 +2767,13 @@ declare module '@tanstack/react-router' {
       path: '/api/archiv/$id'
       fullPath: '/api/archiv/$id'
       preLoaderRoute: typeof ApiArchivIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/artikelbild/$sha256': {
+      id: '/api/artikelbild/$sha256'
+      path: '/api/artikelbild/$sha256'
+      fullPath: '/api/artikelbild/$sha256'
+      preLoaderRoute: typeof ApiArtikelbildSha256RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auftragsbestaetigung/$id': {
@@ -3501,6 +3521,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAngebotIdRoute: ApiAngebotIdRoute,
   ApiAngebotsanhangIdRoute: ApiAngebotsanhangIdRoute,
   ApiArchivIdRoute: ApiArchivIdRoute,
+  ApiArtikelbildSha256Route: ApiArtikelbildSha256Route,
   ApiAuftragsbestaetigungIdRoute: ApiAuftragsbestaetigungIdRoute,
   ApiAuswertungenJahrRoute: ApiAuswertungenJahrRoute,
   ApiAuswertungenKostenstellenRoute: ApiAuswertungenKostenstellenRoute,

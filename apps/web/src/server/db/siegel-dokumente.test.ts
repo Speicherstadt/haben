@@ -87,7 +87,7 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
       { table_name: "documents", format: 7 },
       { table_name: "invoices", format: 11 },
       { table_name: "leased_vehicle_years", format: 2 },
-      { table_name: "quotes", format: 5 },
+      { table_name: "quotes", format: 6 },
       { table_name: "vat_returns", format: 3 },
     ]);
     for (const { table_name: art, format: neuestes } of arten) {

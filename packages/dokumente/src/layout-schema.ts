@@ -108,6 +108,9 @@ const common = {
 };
 
 const line = z.strictObject({
+  image: text(
+    "Angebot: Dateiname des Artikelbilds neben der Vorlage, z. B. position-1.png; PNG oder JPEG, je Seite höchstens 800 Pixel, auch im Hochformat. Fehlt ohne Bild und auf allen anderen Belegen",
+  ).optional(),
   heading: text(
     "Überschrift über der Position, als eigene Zeile davor; gegliedert nummeriert mit der Nummer der Gruppe davor, z. B. „2. Website“; fehlt ohne",
   ).optional(),

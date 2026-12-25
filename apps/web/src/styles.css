@@ -3078,6 +3078,12 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .logo-upload p { margin: 0; }
 .logo-upload img { align-self: flex-start; max-height: 64px; max-width: 220px; object-fit: contain; background: #fff; padding: 6px; border: 1px solid var(--line); border-radius: calc(var(--small-radius) * 1.5); }
 .logo-upload .actions { flex-wrap: wrap; }
+/* Bild des Artikels (#3342): im Formular mit Auswahl und Knopf daneben, an der Angebotsposition kleiner. Weißer Grund wie das Papier */
+.artikelbild { flex: none; width: 96px; height: 96px; object-fit: contain; background: #fff; padding: 4px; border: 1px solid var(--line); border-radius: var(--small-radius); }
+.artikelbild-feld { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.line-bild { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.line-bild .artikelbild { width: 64px; height: 64px; }
+.line-bild-aus .artikelbild { opacity: 0.45; }
 /* Auszeichnungen bleiben in der Vorschau an die vorhandene Schrift gebunden. */
 .formatted-text strong { font-weight: 600; }
 .formatted-text u { text-underline-offset: 0.15em; }

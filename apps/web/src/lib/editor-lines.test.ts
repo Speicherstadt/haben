@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { articleDiscount, insertCatalogLine, lineWithArticle } from "./artikel-position.ts";
 import {
-  articleDiscount,
   articleTexts,
-  insertCatalogLine,
   updateEditorLine,
   emptyLine,
   linesInLanguage,
-  lineWithArticle,
   nullPosition,
   parseLine,
   positionenFehler,

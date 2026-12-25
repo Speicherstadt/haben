@@ -10,6 +10,7 @@ import { LineDetailWithRequired } from "./LineDetailWithRequired.tsx";
 import { Field } from "./Field.tsx";
 import { LineAmount } from "./LineCell.tsx";
 import { duplizierenAktionen, lineLayoutActions, PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
+import { LineImage, lineImageActions } from "./LineImage.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
 import { ConfirmationHint, DeliveryNoteHint, confirmationHintId, confirmationOverrun, ZeroHint, zeroHintId } from "./LineErrors.tsx";
 import { Select } from "./Select.tsx";
@@ -70,6 +71,7 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
           ) : (
             <LineDetailField lineNumber={nummer} value={line.detail} editable={editable} onChange={(detail) => updateLine(line.key, { detail })} />
           )}
+          {quote && <LineImage line={line} nummer={nummer} />}
         </LineTitle>
       </div>
       <LineZahlen
@@ -268,6 +270,7 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
         ...lineLayoutActions(line, (patch) => updateLine(line.key, patch), quote || line.hidePrice ? undefined : PREIS_AUSBLENDEN_HINWEIS, {
           ueberschrift: line.kind !== "alternative",
         }),
+        ...(quote ? lineImageActions(line, (patch) => updateLine(line.key, patch)) : []),
         ...(quote ? kindActions(editor, index, positionNumbers(lines, quote, editor.groupedNumbering)) : []),
         ...(inCatalog || vertrieb
           ? []

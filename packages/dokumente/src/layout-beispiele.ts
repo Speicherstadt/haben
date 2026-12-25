@@ -27,6 +27,9 @@ export const BEISPIEL_PNG = new Uint8Array(
   Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", "base64"),
 );
 
+/** Dateien, die die Beispiele neben der Vorlage erwarten: Logo, Briefpapier und das Artikelbild im Angebot (#3342) */
+export const BEISPIEL_DATEIEN = ["logo.png", "briefpapier.png", "position-1.png"];
+
 const optionen = (mehr: Partial<LetterheadOptions> = {}): LetterheadOptions => ({ ...DEFAULT_OPTIONS, ...mehr });
 
 /** Mit Logo und Briefpapier, damit beide Dateinamen in den Daten stehen; die Bytes liefert erst der Aufrufer */
@@ -148,7 +151,11 @@ export function layoutBeispiele(): LayoutBeispiel[] {
   const angebot = {
     ...sampleDocument({}),
     validUntil: "2026-11-30",
-    lines: sampleDocument({}).lines.map((line, i) => (i === 1 ? { ...line, kind: "optional" as const } : line)),
+    lines: sampleDocument({}).lines.map((line, i) => ({
+      ...line,
+      ...(i === 0 ? { image: { data: BEISPIEL_PNG, format: "png" as const } } : {}),
+      ...(i === 1 ? { kind: "optional" as const } : {}),
+    })),
     paymentPlan: planSchedule([{ label: "Anzahlung", share: { kind: "rest" }, due: "Bei Auftrag" }], orderRateAmounts(totals, "netto"), "netto"),
     ...kopf,
   };

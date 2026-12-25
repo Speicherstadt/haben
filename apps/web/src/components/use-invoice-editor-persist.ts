@@ -229,7 +229,10 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     paidVia: alreadyPaid ? paidVia : null,
     paidOn: alreadyPaid ? paidOn || null : null,
     // Unvollständige Positionen fallen weg, ihre Überschrift und Zwischensumme gehen an die Nachbarn (#2084)
-    lines: keepLayout(parsed, (l) => l.valid).map(({ valid: _valid, discountError: _error, kind: _kind, ...line }) => line),
+    // Bilder der Artikel gibt es nur im Angebot (#3342)
+    lines: keepLayout(parsed, (l) => l.valid).map(
+      ({ valid: _valid, discountError: _error, kind: _kind, imageSha256: _bild, hideImage: _ohneBild, ...line }) => line,
+    ),
   };
 }
 

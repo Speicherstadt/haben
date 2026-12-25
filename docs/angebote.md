@@ -54,6 +54,15 @@ Beide zählen nicht zur Angebotssumme, auch nicht für Gesamtrabatt und Zahlungs
 
 Auf dem festgeschriebenen Angebot hältst du unter **Auswahl des Kunden** fest, was er nimmt: optionale Positionen per Haken, je Hauptposition eine Variante. Rechnung, Abschläge, Auftragsbestätigung und Lieferschein übernehmen nur die gewählten Positionen, ohne Auswahl die Hauptpositionen. Überschrift und Zwischensumme einer Hauptposition gehen auf die gewählte Alternative über, ihre [Textzeile](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise) nicht: Gilt der Text für beide, trage ihn auch an der Alternative ein. Sobald eine Rechnung zum Angebot festgeschrieben ist, ist die Auswahl fest; nach dem Storno dieser Rechnung lässt sie sich wieder ändern.
 
+### Artikelbilder
+
+Hat ein Artikel ein [Bild](rechnungen-texte.md#artikelbild), kommt es beim Einfügen mit in die Position. Im Editor siehst du es klein an der Position, in Vorschau und PDF unter der Bezeichnung, höchstens 4 cm breit und 3 cm hoch, auch im Hochformat.
+
+- **Bild ausblenden** im Menü `⋯` der Position nimmt es vom Angebot, **Bild einblenden** holt es zurück.
+- Ein neues Bild am Artikel gilt für Positionen, die du danach einfügst. Entwürfe und festgeschriebene Angebote behalten ihres, auch wenn du das Bild am Artikel löschst. Kopien und Revisionen nehmen Bild und Einstellung mit.
+- Rechnung, Auftragsbestätigung und Lieferschein aus dem Angebot zeigen keine Bilder. Am Angebot bleibt die Einstellung, wie sie ist.
+- Alle Bilder eines Angebots sind zusammen höchstens 10 MB groß.
+
 ### Zahlungsplan
 
 Bei größeren Aufträgen legst du im Abschnitt **Zahlungsplan** fest, in welchen Teilen abgerechnet wird, z. B.:

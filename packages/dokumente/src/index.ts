@@ -33,7 +33,7 @@ export { createRenderClient, packageCacheRoot, type RenderClient } from "./rende
 export type { RenderedSheet, RenderFont, RenderJob } from "./render-protocol.ts";
 export { SchriftFehler, schriftInfo, type SchriftInfo } from "./schrift-info.ts";
 export { dunningSheetText, type DunningSheetData, sheetText, type SheetData, type SheetTextPart } from "./sheet-text.ts";
-export { BEISPIEL_PNG, layoutBeispiele, musterMahnung, musterRechnung, type LayoutBeispiel } from "./layout-beispiele.ts";
+export { BEISPIEL_DATEIEN, BEISPIEL_PNG, layoutBeispiele, musterMahnung, musterRechnung, type LayoutBeispiel } from "./layout-beispiele.ts";
 export {
   belegDatenSchema,
   LAYOUT_GESTALTUNG,
@@ -47,6 +47,7 @@ export { layoutAnleitung, TYPST_VERSION } from "./layout-anleitung.ts";
 export { fehlendeAngaben, ungenutztePflichtfelder } from "./layout-pflicht.ts";
 export { type GestaltungsHinweis, gestaltungsHinweise, kenntPflichtangabenFelder, type LayoutJeBeleg, ungenutzteGestaltung } from "./layout-gestaltung.ts";
 export { eingebauteLayoutDateien, eingebautesLayoutAlsDatei, startvorlage, vorlageAlsDatei } from "./layout-startvorlage.ts";
+export { positionsbilder, renderBilder } from "./positionsbilder.ts";
 export { buildQuoteDraftPdf, buildQuotePdf, quotePdfData, type QuoteDocument, type QuoteDocumentLine } from "./quote.ts";
 export {
   buildConfirmationPdf,

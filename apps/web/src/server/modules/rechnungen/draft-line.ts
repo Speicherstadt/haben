@@ -50,6 +50,8 @@ export const lineLayout = (line: { heading?: string; textAfter?: string | null; 
   hidePrice: line.hidePrice ?? false,
 });
 
+export const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+
 /** Position einer Rechnung mit Positionsrabatt (Prozent oder Betrag im Preismodus); wiederkehrende Rechnungen haben keinen */
 const rabattiertePosition = draftLineSchema.extend({ discount: z.nullable(discountSchema).default(null) });
 
@@ -58,5 +60,11 @@ export const invoiceDraftLineSchema = rabattiertePosition.extend({
   kost2Id: z.uuid().nullable().optional(),
 });
 
-/** Position eines Angebots: dazu optional oder Alternative zur Hauptposition davor (null = normale Position) */
-export const quoteDraftLineSchema = rabattiertePosition.extend({ kind: z.enum(QUOTE_LINE_KINDS).nullable().default(null) });
+/** Position eines Angebots: dazu optional oder Alternative zur Hauptposition davor (null = normale Position) und das Bild des Artikels */
+export const quoteDraftLineSchema = rabattiertePosition.extend({
+  kind: z.enum(QUOTE_LINE_KINDS).nullable().default(null),
+  /** SHA-256 des Bilds, aus dem Artikel kopiert (#3342); null = keins */
+  imageSha256: sha256Schema.nullable().default(null),
+  /** Das Bild bleibt an der Position, steht aber nicht auf dem Blatt */
+  hideImage: z.boolean().default(false),
+});
