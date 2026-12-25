@@ -1281,6 +1281,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select name from contact_persons`).toHaveLength(1);
   });
 
+  it("nimmt eine Notiz aus sevDesk mit, die länger ist, als Haben sie schreiben lässt (#2378)", async () => {
+    await testinstanz();
+    await sql`insert into contact_notes(contact_id, text, created_by, source, external_id) values (${KUNDE}, ${"x".repeat(12_000)}, 'jemand', 'sevdesk', '302')`;
+    await instanzwechsel.importSettings(actor, await exportierenUndNeu(), HEUTE);
+    expect(await sql`select length(text) as laenge from contact_notes where external_id = '302'`).toEqual([{ laenge: 12_000 }]);
+  });
+
   it("lehnt ein verändertes oder beschädigtes ZIP ab, bevor es etwas schreibt", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();

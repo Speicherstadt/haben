@@ -153,6 +153,31 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Notizen an Kontakten (Postgres)", ()
     expect((await sevdesk.latestSevdeskImport())!.progress.failed).toEqual([]);
   });
 
+  it("übernimmt neue Notizen auch, wenn eine bekannte in sevDesk jetzt an einem anderen Kontakt hängt", async () => {
+    await fetchAll();
+    feed[0] = entry("301", "Kunde seit der Messe", { objectId: "8002", update: "2026-03-01T10:00:00+01:00" });
+    feed.push(entry("307", "Neue Notiz", { objectId: "8002", create: "2026-02-01T08:00:00+01:00" }));
+    const { progress } = await fetchAll();
+    expect(progress.failed).toEqual([]);
+    // Gezählt wird, was wirklich neu ist; die bekannte bleibt, wo sie ist
+    expect(progress.contactNotes).toBe(1);
+    expect(await stored()).toEqual(["Nordwerk GmbH: Kunde seit der Messe", "Rheinpixel: Zahlt per Lastschrift", "Rheinpixel: Neue Notiz"]);
+  });
+
+  it("legt mehr Notizen an, als in ein Einfügen passen, und beim zweiten Abruf keine doppelt", async () => {
+    feed = Array.from({ length: 1001 }, (_, i) => entry(`9${i}`, `Notiz ${i}`));
+    expect((await fetchAll()).progress.contactNotes).toBe(1001);
+    expect(await stored()).toHaveLength(1001);
+    expect((await fetchAll()).progress.contactNotes).toBe(0);
+  });
+
+  it("nimmt bei einer in sevDesk bearbeiteten Notiz die Zeit, zu der sie geschrieben wurde", async () => {
+    feed = [entry("301", "Bearbeitet", { create: "2025-03-14T09:12:01+01:00", update: "2026-03-01T10:00:00+01:00" })];
+    await fetchAll();
+    const [note] = await sql`select extract(epoch from created_at)::int as zeit from contact_notes`;
+    expect(note!.zeit).toBe(Date.parse("2025-03-14T08:12:01Z") / 1000);
+  });
+
   it("lässt beim Start einen laufenden Umzug und einen ohne Notizen im Archiv in Ruhe", async () => {
     await catchUp();
     await finishedBeforeNotes();
