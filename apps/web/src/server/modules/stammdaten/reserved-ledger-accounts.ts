@@ -1,6 +1,6 @@
 import { PERSONENKONTO_LABEL, type PersonenkontoRolle } from "@haben/core";
 import type { PlannedRow } from "@haben/import";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 
 /*
@@ -34,11 +34,23 @@ export const reservedOwner = (r: ReservedLedgerAccount) =>
 
 /**
  * Sperre der Firmenzeile wie bei der Vergabe (personenkonten-vergabe.ts) und im Umzug: Wer eine Nummer prüft und setzt,
- * hält sie bis zum Ende der Transaktion. Vor dem ersten Schreiben nehmen, sonst hält der Audit-Trigger schon die Kette,
- * und eine Vergabe, die erst die Firmenzeile und dann die Kette sperrt, wartet im Kreis.
+ * hält sie bis zum Ende der Transaktion. Überall dieselbe Reihenfolge, sonst warten zwei Vorgänge im Kreis (#4049):
+ * 1. die vorhandenen Kontakte, die eine Nummer bekommen sollen (`contactIds`), nach ihrer id; updateContact hält seinen schon
+ * 2. die Firmenzeile
+ * 3. das erste Schreiben, mit dem der Audit-Trigger die Kette sperrt
+ * Die Kontakte gleich `for update`, wie das Schreiben der Nummer selbst: Schwächer gesperrt wartete es bei gehaltener Kette
+ * noch auf Belege, die gerade zu einem der Kontakte entstehen.
  */
-export async function lockLedgerAccounts(tx: Tx): Promise<void> {
-  await tx.select({ id: schema.company.id }).from(schema.company).where(eq(schema.company.id, 1)).for("update");
+export async function lockLedgerAccounts(tx: Tx, contactIds: readonly string[] = []): Promise<void> {
+  const { company, contacts } = schema;
+  if (contactIds.length > 0)
+    await tx
+      .select({ id: contacts.id })
+      .from(contacts)
+      .where(inArray(contacts.id, [...contactIds]))
+      .orderBy(asc(contacts.id))
+      .for("update");
+  await tx.select({ id: company.id }).from(company).where(eq(company.id, 1)).for("update");
 }
 
 export async function reservedLedgerAccount(q: Db | Tx, role: PersonenkontoRolle, number: number): Promise<ReservedLedgerAccount | null> {

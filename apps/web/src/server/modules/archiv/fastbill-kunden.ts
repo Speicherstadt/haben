@@ -26,9 +26,20 @@ export async function importFastbillCustomers(actor: string, client: FastbillCli
     const details = mapFbCustomerDetails(raw);
     let problems: string[] = [];
     await withActor(actor, async (tx) => {
-      // Ein Debitor wird unter der Sperre der Vergabe geprüft und gesetzt, vor dem ersten Schreiben (lockLedgerAccounts)
-      if (details.debitorNr !== null) await lockLedgerAccounts(tx);
       const [known] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.fastbillId, contact.fastbillId));
+      const [sameName] = known
+        ? []
+        : await tx
+            .select({ id: schema.contacts.id })
+            .from(schema.contacts)
+            .where(and(isNull(schema.contacts.fastbillId), sql`lower(${schema.contacts.name}) = lower(${contact.name})`))
+            .limit(1);
+      // Ein Debitor wird unter der Sperre der Vergabe geprüft und gesetzt, vor dem ersten Schreiben (lockLedgerAccounts)
+      if (details.debitorNr !== null)
+        await lockLedgerAccounts(
+          tx,
+          [known, sameName].flatMap((c) => (c ? [c.id] : [])),
+        );
       if (known) {
         await tx
           .update(schema.contacts)
@@ -37,11 +48,6 @@ export async function importFastbillCustomers(actor: string, client: FastbillCli
         problems = await fillEmpty(tx, known.id, details);
         return;
       }
-      const [sameName] = await tx
-        .select({ id: schema.contacts.id })
-        .from(schema.contacts)
-        .where(and(isNull(schema.contacts.fastbillId), sql`lower(${schema.contacts.name}) = lower(${contact.name})`))
-        .limit(1);
       if (sameName) {
         await tx.update(schema.contacts).set({ fastbillId: contact.fastbillId, isCustomer: true }).where(eq(schema.contacts.id, sameName.id));
         problems = await fillEmpty(tx, sameName.id, details);

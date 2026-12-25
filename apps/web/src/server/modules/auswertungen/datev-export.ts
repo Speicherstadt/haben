@@ -12,7 +12,7 @@ import {
   wirtschaftsjahrZu,
 } from "@haben/core";
 import { aufSammelkreditor, buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ledgerRange } from "../buchhaltung/index.ts";
 import {
@@ -297,12 +297,17 @@ async function festschreiben(
       `Der erste Export mit neuen Personenkonten muss vom Inhaber kommen, weil er die Nummern festschreibt. Noch nicht festgeschrieben: ${liste}.`,
     );
   }
-  await withActor(exporteur.id, (tx) =>
-    tx
+  await withActor(exporteur.id, async (tx) => {
+    const { contacts } = schema;
+    const contactIds = [...new Set(neu.map((n) => n.contactId))];
+    // Der Fremdschlüssel sperrt die Kontakte erst je Zeile, ab der zweiten mit gehaltener Audit-Kette. Deshalb vorher alle, wie
+    // bei der Vergabe nach ihrer id (lockLedgerAccounts), sonst verklemmt sich eine gleichzeitige Änderung daran (#4049)
+    await tx.select({ id: contacts.id }).from(contacts).where(inArray(contacts.id, contactIds)).orderBy(asc(contacts.id)).for("key share");
+    await tx
       .insert(schema.datevPersonenkonten)
       .values(neu.map((n) => ({ contactId: n.contactId, rolle: n.rolle, nummer: n.nummer, jahr: year })))
-      .onConflictDoNothing(),
-  );
+      .onConflictDoNothing();
+  });
 }
 
 async function grundlage(company: Company, year: number, now: Date, zeitraum?: string) {

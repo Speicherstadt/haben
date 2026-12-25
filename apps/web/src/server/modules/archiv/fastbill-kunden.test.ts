@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
@@ -125,6 +126,26 @@ describe.skipIf(!testDatabaseUrl)("Kunden aus FastBill mit Telefon, Leitweg-ID, 
     // Sonst würde die Liste der fehlgeschlagenen Belege nie leer
     expect((await fastbill.latestFastbillImport())!.progress.failed).toEqual([]);
   });
+
+  it("läuft neben einer Änderung am selben Kunden durch, die selbst eine Nummer vergibt (#4049)", async () => {
+    const { updateContact } = await import("../stammdaten/index.ts");
+    // Ohne Telefon in Haben füllt der Abruf es und schreibt damit am Kontakt
+    const [k] = await sql`update contacts set telefon = '' where fastbill_id = '701' returning id`;
+    const aenderung = {
+      ...{ kundennummer: "1701", name: "Stadtwerke Beispiel", strasse: "", plz: "", ort: "Hamburg", land: "DE", email: "", ustId: "", iban: "" },
+      ...{ leitwegId: "991-12345-67", defaultFormat: null, isCustomer: true, isSupplier: true },
+    };
+    const fehler = await sperrtest(sql).gleichzeitig(
+      (halter) => halter`select id from company where id = 1 for update`,
+      () => fastbill.startFastbillImport(actor, { wait: true }),
+      () => updateContact(actor, k!.id, aenderung, undefined, ["kreditor"]),
+    );
+    expect(fehler).toEqual([]);
+    expect(await fastbill.latestFastbillImport()).toMatchObject({ status: "fertig", progress: { failed: [] } });
+    expect(await sql`select ort, debitor_nr, kreditor_nr from contacts where id = ${k!.id}`).toEqual([
+      { ort: "Hamburg", debitor_nr: 10701, kreditor_nr: 70000 },
+    ]);
+  }, 20_000);
 
   it("übernimmt keinen Debitor, den Haben für einen gelöschten Kontakt freihält (Refs #2315)", async () => {
     await sql`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('debitor', 10750, 'sevdesk', 'Alte Firma KG')`;
