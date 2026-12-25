@@ -1,4 +1,4 @@
-import type { InvoiceTotals } from "@haben/core";
+import type { AdvanceVatChange, InvoiceTotals } from "@haben/core";
 import { inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
@@ -29,6 +29,21 @@ export interface NeuerBeleg {
   invoice: Invoice;
   totals: InvoiceTotals;
   lines: InvoiceLine[];
+}
+
+/** Kette des Originals im Plan (ManagedAdvancePlan), aus der sich die KOST1 der Umbuchungen ergibt (umbuchungKost1, #3909) */
+export interface Kette {
+  original: Invoice;
+  /** Alle Belege, auch Ersatzrechnungen und Papierstornos: Auf jedem können Zahlungen stehen */
+  invoices: Invoice[];
+  totals: Map<string, InvoiceTotals>;
+  /** Die Stornos und Korrekturen, die der Plan zählt */
+  korrekturen: Invoice[];
+  /** Die Leistung zählt als ausgeführt: Versteuert ist das Entgelt, nicht die Zahlungen (nur Soll) */
+  ausgefuehrt: boolean;
+  /** Bis zur Rückzahlung gehaltene Steuer (advanceVatSchedule, „held“) */
+  gehalten: AdvanceVatChange[];
+  neu?: NeuerBeleg;
 }
 
 /** Die Kette des Originals mit ihren Steuerzeilen, samt dem neuen Beleg, wenn er zu ihr gehört */
