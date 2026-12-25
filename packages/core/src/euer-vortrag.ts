@@ -158,8 +158,11 @@ export function verrechneNachbuchungen(
   nachbuchungen: readonly Nachbuchung[],
   posten: readonly Vortragsposten[],
 ): { rest: Vortragsposten[]; verrechnet: Cents; offen: Nachbuchung } {
-  const beides = posten.some((p) => betragVon(p) < 0) && posten.some((p) => betragVon(p) > 0);
-  const einzeln = beides ? nachbuchungen : ohneGegenbuchungen(nachbuchungen);
+  const alle = rechneAn(nachbuchungen, posten);
+  return betragVon(alle.offen) === 0 ? alle : rechneAn(ohneGegenbuchungen(nachbuchungen), posten);
+}
+
+function rechneAn(einzeln: readonly Nachbuchung[], posten: readonly Vortragsposten[]): { rest: Vortragsposten[]; verrechnet: Cents; offen: Nachbuchung } {
   const rest = [...posten];
   const reihenfolge = [...posten.keys()].sort((a, b) => prozent(posten[b]!) - prozent(posten[a]!));
   // let: noch nicht angerechnete Nachbuchungen, erst die negativen, dann alle übrigen
@@ -174,9 +177,9 @@ export function verrechneNachbuchungen(
   };
   anrechnen((betrag) => betrag < 0);
   offen = einzeln.filter((n) => betragVon(n) >= 0).reduce(plus, offen);
-  anrechnen((betrag) => betrag > 0);
+  anrechnen(() => true);
   // Ohne Steuer je Rate nachgebucht rundet die Kanzlei anders als Haben: Die Cents gehören zur Steuer derselben Rechnungen
-  if (Math.abs(offen.netto) <= nachbuchungen.length)
+  if (Math.abs(offen.netto) <= einzeln.length)
     for (const [i, p] of rest.entries()) {
       const cents = hoechstens(offen.netto, p.steuer);
       rest[i] = { ...p, steuer: p.steuer - cents };

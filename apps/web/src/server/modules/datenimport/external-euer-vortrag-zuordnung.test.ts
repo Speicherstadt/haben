@@ -93,6 +93,25 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
       [a.erloese[1900], -30_000],
       [nichtFaellig, -5_700],
     ]);
+    /** Zahlung, die die Steuer in derselben Buchung umbucht */
+    const zahlungMitSteuer = (id: string, date: string, betrag: number, steuer: number, settles: string) =>
+      buchung(
+        id,
+        date,
+        [
+          [a.bank, betrag],
+          [a.forderungen, -betrag],
+          [nichtFaellig, steuer],
+          [a.ust[1900], -steuer],
+        ],
+        settles,
+      );
+    // Offen aus dem Vorjahr, im Folgejahr nur neu eröffnet; daneben eine neue Rechnung
+    const offenUndNeu = [
+      { ...rechnung, externalId: "offen", date: "2026-12-10" },
+      ...jeKonto("eb", "2027-01-01", 30_000, 5_700),
+      { ...rechnung, externalId: "neue", date: "2027-03-01" },
+    ];
     const nachgebucht = (id: string, date: string, vorzeichen = 1) =>
       buchung(id, date, [
         ["9000", vorzeichen * 11_900],
@@ -216,6 +235,62 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
         ],
         [35_700, 22_600],
       ],
+      [
+        "andere Rechnung bucht ihre Steuer mit der Zahlung um, der Vortrag ist zum Teil bezahlt",
+        [...jeKonto("alt", "2026-01-01", 20_000, 3_800), rechnung, zahlungMitSteuer("z", "2026-03-02", 35_700, 5_700, "rechnung"), ...abgewickelt("alt", 2026)],
+        [47_600],
+      ],
+      [
+        "Rest einer halb bezahlten Rechnung im Folgejahr je Konto vorgetragen, die erste Zahlung bucht ihre Steuer um",
+        [
+          vortrag("alt", "2026-01-01", 10_000, 1_900),
+          zahlungMitSteuer("rate-1", "2026-02-02", 5_950, 950, "alt"),
+          erloes("e-1", "2026-02-02", 5_000),
+          ...jeKonto("rest", "2027-01-01", 5_000, 950),
+          ...abgewickelt("rest", 2027, 5_000, 950),
+        ],
+        [5_950, 5_950],
+      ],
+      [
+        "offene Rechnung neu eröffnet, eine neue in zwei Raten bezahlt und einmal umgebucht",
+        [...offenUndNeu, zahlung("rate-1", "2027-04-01", 17_850, "neue"), zahlung("rate-2", "2027-05-01", 17_850, "neue"), umbuchung("u", "2027-05-31", 5_700)],
+        [0, 35_700],
+      ],
+      [
+        "offene Rechnung neu eröffnet, eine neue vor ihrer Zahlung umgebucht",
+        [...offenUndNeu, umbuchung("u", "2027-03-31", 5_700), zahlung("z", "2027-04-10", 35_700, "neue")],
+        [0, 35_700],
+      ],
+      [
+        "Barverkauf und Umbuchung am selben Tag, achtmal",
+        [
+          ...jeKonto("alt", "2026-01-01", 80_000, 15_200),
+          ...Array.from({ length: 8 }, (_, i) => `2026-0${i + 2}-28`).flatMap((tag, i) => [
+            buchung(`bar-${i}`, tag, [
+              [a.bank, 11_900],
+              [a.erloese[1900], -10_000],
+              [nichtFaellig, -1_900],
+            ]),
+            umbuchung(`u-${i}`, tag, 1_900),
+          ]),
+        ],
+        [95_200],
+      ],
+      [
+        "am 31.12. umgebucht und abgeschlossen, daneben eine offene Rechnung",
+        [
+          ...jeKonto("alt", "2026-01-01"),
+          zahlung("alt-zahlung", "2026-06-02", 11_900, "alt"),
+          erloes("alt-erloes", "2026-06-02", 10_000),
+          rechnung,
+          umbuchung("alt-umbuchung", "2026-12-31", 1_900),
+          ...jeKonto("abschluss", "2026-12-31", -30_000, -5_700),
+          ...jeKonto("eb", "2027-01-01", 30_000, 5_700),
+          zahlung("z", "2027-03-02", 35_700, "rechnung"),
+          umbuchung("u", "2027-03-31", 5_700),
+        ],
+        [11_900, 35_700],
+      ],
     ];
 
     const nachbuchungen: [string, ExternalJournal[], number[]][] = [
@@ -283,6 +358,19 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
           ]),
         ],
         [22_600],
+      ],
+      [
+        "Nachbuchung zurückgenommen, daneben eine Rechnung und eine höhere Gutschrift bezahlt",
+        [
+          vortrag("alt", "2026-01-01", 10_000, 1_900),
+          nachgebucht("e", "2026-02-02"),
+          nachgebucht("zurueck", "2026-12-31", -1),
+          vortrag("klein", "2026-01-01", 5_000, 950),
+          zahlung("kz", "2026-03-02", 5_950, "klein"),
+          vortrag("gutschrift", "2026-01-01", -10_000, -1_900),
+          zahlung("gz", "2026-03-02", -11_900, "gutschrift"),
+        ],
+        [-5_950],
       ],
       [
         "steuerfreie Rechnung daneben",

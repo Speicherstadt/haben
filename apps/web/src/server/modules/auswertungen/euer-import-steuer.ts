@@ -57,9 +57,8 @@ export function jedesSteuerkontoZaehlt(b: Buchung): boolean {
   return nurUmgebucht(b) || saldoAuf(istImportGeldkonto) !== 0 || saldoAuf(erfolgOderZahlung) !== 0;
 }
 
-/** Saldenvortrag mit Umsatzsteuer, die erst eine Umbuchung zählt: ab welchem Jahr er bezahlt ist und ob eine Zahlung ihn nennt */
+/** Saldenvortrag mit Umsatzsteuer, die erst eine Umbuchung zählt, und das Jahr, ab dem er bezahlt ist */
 interface Vortrag {
-  mitBezug: boolean;
   jahr?: number;
 }
 
@@ -75,6 +74,8 @@ interface Kontostand {
   /** Steuer, die mit einer Zahlung an diesem Tag zählt; ihre Umbuchung löst keinen Vortrag auf */
   mitZahlung: { datum: string; betrag: Cents }[];
   verbraucht: Cents;
+  /** Steuer im Jahr gebuchter Rechnungen, auf die keine Zahlung verweist: Eine Eröffnung wiederholt sie, ohne dass sie ein Vortrag wird */
+  unbezahlt: Cents;
 }
 
 /** Zahlungen mit Zahlungsbezug je ursprünglicher Buchung, die älteste zuerst */
@@ -154,11 +155,10 @@ async function vortraegeMitSteuer(q: Db | Tx): Promise<{ vortraege: Map<string, 
     gefunden.filter((v) => !bezahlt.has(v.b.id)).flatMap((v) => v.forderungen),
   );
   const vortraege = gefunden.map(({ b, forderungen }): [string, Vortrag] => {
-    const mitBezug = bezahlt.has(b.id);
-    if (mitBezug && vorgetrageneRechnung(b.kontenrahmen, b.zeilen)) return [b.id, { mitBezug }];
+    if (bezahlt.has(b.id) && vorgetrageneRechnung(b.kontenrahmen, b.zeilen)) return [b.id, {}];
     const ohne = forderungen.length === 0 ? b : ohneBezug.find((zahlung) => zahlung.zeilen.some((z) => forderungen.includes(z.account)));
     const erste = bezahlt.get(b.id)?.[0] ?? ohne;
-    return [b.id, { mitBezug, jahr: erste && kalenderjahr(erste.date) }];
+    return [b.id, { jahr: erste && kalenderjahr(erste.date) }];
   });
   return { vortraege: new Map(vortraege), konten: [...new Set(gefunden.flatMap((v) => v.konten))] };
 }
@@ -166,7 +166,7 @@ async function vortraegeMitSteuer(q: Db | Tx): Promise<{ vortraege: Map<string, 
 function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: string): Kontostand {
   const konto = `${b.kontenrahmen}|${account}`;
   const jahr = kalenderjahr(b.date);
-  const k = staende.get(konto) ?? { jahr, stand: 0, wiederholbar: 0, vorgetragen: [], aufgeloest: 0, mitZahlung: [], verbraucht: 0 };
+  const k = staende.get(konto) ?? { jahr, stand: 0, wiederholbar: 0, vorgetragen: [], aufgeloest: 0, mitZahlung: [], verbraucht: 0, unbezahlt: 0 };
   if (k.jahr !== jahr) Object.assign(k, { jahr, wiederholbar: k.stand });
   staende.set(konto, k);
   return k;
@@ -177,12 +177,12 @@ function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: strin
  * hinausgeht, und was davon weder ein früherer Vortrag noch eine Zahlung zählt, etwa der Rest einer Rechnung, deren weitere Zahlung nur
  * die Eröffnung nennt. Im Soll ist es eine Gutschrift oder der Abschluss: Was er ausbucht, ist mit der nächsten Eröffnung wieder neu.
  */
-function vortragen(k: Kontostand, { mitBezug, jahr }: Vortrag, betrag: Cents) {
+function vortragen(k: Kontostand, { jahr }: Vortrag, betrag: Cents) {
   const wiederholt = hoechstens(betrag, k.wiederholbar);
   k.wiederholbar -= wiederholt;
-  const bekannt = summe(k.vorgetragen) - k.aufgeloest + summe(k.mitZahlung) - k.verbraucht;
+  const bekannt = summe(k.vorgetragen) - k.aufgeloest + summe(k.mitZahlung) - k.verbraucht + k.unbezahlt;
   const neu = betrag - wiederholt + hoechstens(wiederholt, k.stand - bekannt);
-  if (jahr !== undefined) k.vorgetragen.push({ jahr, betrag: mitBezug ? betrag : neu });
+  if (jahr !== undefined) k.vorgetragen.push({ jahr, betrag: neu });
   k.stand += betrag - wiederholt;
 }
 
@@ -222,20 +222,27 @@ export async function umgebuchteVortragssteuer(q: Db | Tx, year: number): Promis
     q,
     rechnungen.map((b) => b.id),
   );
-  for (const b of aufKonten) {
+  const gezaehlt = new Set([...zahlungen.values()].flat().map((b) => b.id));
+  // Am selben Tag gibt die Quelle keine Reihenfolge vor: Die Umbuchung folgt der Steuer, die sie umbucht, und der Abschluss auf beide
+  const rang = (b: Buchung) => (vortraege.has(b.id) && b.date === kalenderjahrZeitraum(kalenderjahr(b.date)).bis ? 2 : Number(nurUmgebucht(b)));
+  const nachTag = [...aufKonten].sort((x, y) => x.date.localeCompare(y.date) || rang(x) - rang(y));
+  for (const b of nachTag) {
     const vortrag = vortraege.get(b.id);
     const mitOffenemPosten = b.zeilen.some((z) => offenerPosten(b.kontenrahmen, z));
     const umgebucht = !mitOffenemPosten && nurUmgebucht(b);
     const sofort = !vortrag && !mitOffenemPosten && !umgebucht && jedesSteuerkontoZaehlt(b);
     for (const z of b.zeilen.filter((zeile) => konten.includes(zeile.account))) {
       const k = kontostand(staende, b, z.account);
-      k.mitZahlung.push(...jeZahlung(b, z, zahlungen.get(b.id) ?? []));
+      const anteile = jeZahlung(b, z, zahlungen.get(b.id) ?? []);
+      k.mitZahlung.push(...anteile);
       if (vortrag) {
         vortragen(k, vortrag, z.credit - z.debit);
         continue;
       }
       k.stand += z.credit - z.debit;
-      if (sofort) k.mitZahlung.push({ datum: b.date, betrag: z.credit - z.debit });
+      // Eine Zahlung kann die Steuer selbst umbuchen; dann ist sie schon verbraucht
+      if (sofort || gezaehlt.has(b.id)) k.mitZahlung.push({ datum: b.date, betrag: z.credit - z.debit });
+      else if (mitOffenemPosten) k.unbezahlt += z.credit - z.debit - summe(anteile);
       const betrag = umgebucht ? aufloesen(k, b.date, z.debit - z.credit) : 0;
       if (betrag === 0) continue;
       const gegenzeile = { account: z.account, debit: Math.max(-betrag, 0), credit: Math.max(betrag, 0), taxCode: z.taxCode };
