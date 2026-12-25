@@ -20,12 +20,14 @@ export interface KostenstellenEuerZeile extends EuerSummenzeile {
 
 /** Verwendet die gerundeten Beträge der EÜR. Nur der Kontennachweis gibt eine belegte KOST-Zuordnung vor. */
 function beitragJeKostenstelle(quelle: Quelle, beitrag: EuerAusJournal, zeilen: KostenstellenEuerZeile[]) {
+  // Zwei verrechnete Belege nennt meldenVerrechnung ohne Buchung; die einer Rechnung mit ihrer Korrektur ist eine Buchung (#3907)
+  const belegId = quelle.sourceType === "verrechnung" ? quelle.documentId : null;
   const grundlage = {
-    buchungId: quelle.sourceType === "verrechnung" ? null : quelle.id,
+    buchungId: belegId ? null : quelle.id,
     datum: quelle.date,
     buchungsdatum: quelle.buchungsdatum ?? quelle.date,
-    text: quelle.sourceType === "verrechnung" ? "Verrechnung" : (quelle.beschreibung ?? ""),
-    belegId: quelle.sourceType === "verrechnung" ? quelle.documentId : null,
+    text: belegId ? "Verrechnung" : (quelle.beschreibung ?? ""),
+    belegId,
   };
   for (const teil of beitragsTeile(beitrag)) {
     zeilen.push({ ...grundlage, key: teil.key, art: euerZeilenart(teil.key), betrag: teil.betrag, konto: teil.konto, kost1: teil.kost1, kost2: teil.kost2 });

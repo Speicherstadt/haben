@@ -98,6 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
   });
 
   it("ruft ein abgewähltes Konto nicht mehr ab und lässt seine Umsätze stehen", async () => {
+    await sql`insert into bank_pending_transactions (bank_account_id, amount) select id, -100 from bank_accounts where iban in (${GIRO}, ${TAGESGELD})`;
     const { id } = await bisZurWahl("2026-10-22");
     const fertig = await vorgang.vorgangFortsetzen(ACTOR, id, { konten: [GIRO] });
     expect(fertig).toMatchObject({ art: "fertig", ok: true });
@@ -111,6 +112,8 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
     const verbindung = (await sql`select id from fints_connections`)[0]!;
     expect(await abruf.fintsAbrufen(ACTOR, verbindung.id, "2026-10-23")).toMatchObject({ art: "fertig", ok: true });
     expect(abgerufen(vorher)).toEqual([GIRO]);
+    // Vorgemerktes aus einem früheren Weg (#1394) gleicht FinTS nicht ab: Es geht mit dem Verbinden
+    expect(await sql`select id from bank_pending_transactions`).toHaveLength(0);
   });
 
   it("macht bei einem wieder angehakten Konto nach dem letzten vorhandenen Umsatz weiter", async () => {
