@@ -47,7 +47,7 @@ Der Vorschlag kommt aus der Steuer des Vorjahres laut Buchungen (Summe der Zahll
 | --- | --- | --- |
 | mehr als 9.000 € | monatlich | § 18 Abs. 2 Satz 2 UStG |
 | mehr als 2.000 € bis 9.000 € | vierteljährlich | § 18 Abs. 2 Satz 1 UStG |
-| höchstens 2.000 € | Befreiung möglich, sonst vierteljährlich | § 18 Abs. 2 Satz 3 UStG |
+| höchstens 2.000 € | Befreiung möglich, sonst vierteljährlich; Kleinunternehmer vierteljährlich | § 18 Abs. 2 Satz 3 UStG |
 | Überschuss über 9.000 € | vierteljährlich, monatlich wählbar | § 18 Abs. 2a UStG |
 
 Die Grenzen gelten ab 2025 (Viertes Bürokratieentlastungsgesetz); für Jahre bis 2024 rechnet der Vorschlag mit 7.500 € und 1.000 €.
@@ -56,7 +56,7 @@ Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der
 
 Ist wegen der Art der Tätigkeit keine Umsatzsteuer festzusetzen, gilt die monatliche Abgabe für Neugründungen nicht ([Abschn. 18.7 Abs. 1 Satz 4 UStAE](https://ao.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/V-Besteuerung/Paragraf-18/ae-18-7.html)). Für 2021 bis 2026 ändert das am Vorschlag nichts; ob dann doch eine Befreiung möglich ist, sagt der Erlass nicht ausdrücklich. Beides, auch ob du darunter fällst: mit Steuerberatung abstimmen.
 
-- **Kleinunternehmer:** Haben erkennt sie an den [Firmendaten](einrichtung.md#kleinunternehmer), Stand am Jahresende, und schlägt ab 2027 im Jahr nach der Gründung nach der Tabelle oben vor, ohne Hochrechnung auf ein Jahr. Im Gründungsjahr gibt es keinen Vorschlag.
+- **Kleinunternehmer:** Haben erkennt sie an den [Firmendaten](einrichtung.md#kleinunternehmer), Stand am Jahresende, und schlägt ab 2027 im Jahr nach der Gründung nach der Tabelle oben vor, ohne Hochrechnung auf ein Jahr. Im Gründungsjahr gibt es keinen Vorschlag. Wäre eine Befreiung möglich, schlägt Haben ihnen vierteljährlich vor: Eine Voranmeldung ist nur für Zeiträume nötig, in denen du selbst Umsatzsteuer schuldest, etwa [nach § 13b](#-13b-als-leistungsempfänger) (§ 18 Abs. 4a UStG), und bei **befreit** nimmt Haben auch die nicht an. Fristen für die Voranmeldung zeigt Haben Kleinunternehmern nicht; an eine nötige denkst du selbst.
 - **Nur steuerfreie Umsätze ohne Vorsteuerabzug** (§ 4 Nr. 8 ff. UStG): Ab 2027 bleibt der Vorschlag im Gründungs- und Folgejahr monatlich, darunter steht ein Hinweis. Haben wertet dafür weder die Buchungen noch den Haken [Ohne Vorsteuerabzug](einrichtung.md#steuerfreie-umsätze-nach--4-ustg) aus.
 
 Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrichtung.md#firmendaten), ohne Gründungsdatum mit der ersten Buchung, auch der eines übernommenen [offenen Postens](umzug.md#schritt-3-offene-posten-übernehmen):

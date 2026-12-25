@@ -790,6 +790,36 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select id, settings->>'accent' as accent from letterhead_profiles where not is_default`).toEqual([{ id: vorhanden, accent: "#AA3355" }]);
   });
 
+  it("nimmt die Ränder neben dem Briefpapier je Markenprofil mit; aus einer Datei der Version 46 kommen keine (#665)", async () => {
+    await testinstanz();
+    await sql`insert into letterhead_profiles(id, name, is_default, settings)
+      values (${MARKE}, 'Studio', false, ${JSON.stringify({ backgroundMarginLeft: null, backgroundMarginRight: 55 })}::jsonb)`;
+    const raender = () =>
+      sql`select settings->'backgroundMarginLeft' as links, settings->'backgroundMarginRight' as rechts from letterhead_profiles where id = ${MARKE}`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await raender()).toEqual([{ links: null, rechts: 55 }]);
+
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const letterheadProfiles = inhalt.letterheadProfiles.map((profil: Zeile) => {
+      const { backgroundMarginLeft: _l, backgroundMarginRight: _r, ...settings } = profil.settings as Zeile;
+      return { ...profil, settings };
+    });
+    const alt = withChecksum({ ...inhalt, version: 46, letterheadProfiles });
+    await neuBeginnen();
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await raender()).toEqual([{ links: null, rechts: null }]);
+  });
+
+  it("lehnt Ränder ab, die das Speichern auch nicht nimmt, und übernimmt dann nichts (#665)", async () => {
+    await testinstanz();
+    await sql`insert into letterhead_profiles(id, name, is_default, settings)
+      values (${MARKE}, 'Studio', false, ${JSON.stringify({ backgroundMarginLeft: 60, backgroundMarginRight: 60 })}::jsonb)`;
+    const zip = await exportierenUndNeu();
+    await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow("Markenprofil „Studio“: Rand rechts: Zu breit: höchstens 25\u00a0mm");
+    expect(await sql`select 1 from letterhead_profiles where id = ${MARKE}`).toEqual([]);
+  });
+
   it("meldet ein weiteres Markenprofil, das wie das Standardprofil der neuen Instanz heißt (#245)", async () => {
     await testinstanz();
     await sql`update letterhead_profiles set name = 'Hauptmarke' where is_default`;
