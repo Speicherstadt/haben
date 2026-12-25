@@ -3,6 +3,7 @@ import type { InvoiceDocument } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { pdfWithXml } from "../../test-pdf.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
@@ -76,6 +77,60 @@ const rechnung = (format: Format, number: string, references?: Referenzen): Invo
   ...(references ? { references } : {}),
 });
 
+/*
+ * Von Hand geschrieben, nicht mit dem Schreiber von Haben: Pfade nach der Syntaxbindung von EN 16931. Daneben stehen die
+ * Kennungen, die leicht zu verwechseln sind (BT-10, BT-12, BT-14, BT-15), und Lieferscheine je Position, die Haben nicht liest.
+ */
+const CII = (profil: string, bestellung: string, lieferschein: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+  <rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>${profil}</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>
+  <rsm:ExchangedDocument><ram:ID>FREMD-1</ram:ID><ram:TypeCode>380</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">20260930</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>
+  <rsm:SupplyChainTradeTransaction>
+    <ram:IncludedSupplyChainTradeLineItem>
+      <ram:AssociatedDocumentLineDocument><ram:LineID>1</ram:LineID></ram:AssociatedDocumentLineDocument>
+      <ram:SpecifiedTradeProduct><ram:Name>Ordner</ram:Name></ram:SpecifiedTradeProduct>
+      <ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>100.00</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>
+      <ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="H87">1</ram:BilledQuantity><ram:DespatchAdviceReferencedDocument><ram:IssuerAssignedID>LS-POSITION</ram:IssuerAssignedID></ram:DespatchAdviceReferencedDocument></ram:SpecifiedLineTradeDelivery>
+      <ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>100.00</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement>
+    </ram:IncludedSupplyChainTradeLineItem>
+    <ram:ApplicableHeaderTradeAgreement>
+      <ram:BuyerReference>BT-10-LEITWEG</ram:BuyerReference>
+      <ram:SellerTradeParty><ram:Name>Bürobedarf Beispiel e.K.</ram:Name><ram:PostalTradeAddress><ram:PostcodeCode>04109</ram:PostcodeCode><ram:LineOne>Markt 1</ram:LineOne><ram:CityName>Leipzig</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress><ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">DE111222333</ram:ID></ram:SpecifiedTaxRegistration></ram:SellerTradeParty>
+      <ram:BuyerTradeParty><ram:Name>Testfirma</ram:Name></ram:BuyerTradeParty>
+      <ram:SellerOrderReferencedDocument><ram:IssuerAssignedID>BT-14-AUFTRAG</ram:IssuerAssignedID></ram:SellerOrderReferencedDocument>
+      ${bestellung && `<ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>${bestellung}</ram:IssuerAssignedID></ram:BuyerOrderReferencedDocument>`}
+      <ram:ContractReferencedDocument><ram:IssuerAssignedID>BT-12-VERTRAG</ram:IssuerAssignedID></ram:ContractReferencedDocument>
+    </ram:ApplicableHeaderTradeAgreement>
+    <ram:ApplicableHeaderTradeDelivery>
+      ${lieferschein && `<ram:DespatchAdviceReferencedDocument><ram:IssuerAssignedID>${lieferschein}</ram:IssuerAssignedID></ram:DespatchAdviceReferencedDocument>`}
+      <ram:ReceivingAdviceReferencedDocument><ram:IssuerAssignedID>BT-15-EINGANG</ram:IssuerAssignedID></ram:ReceivingAdviceReferencedDocument>
+    </ram:ApplicableHeaderTradeDelivery>
+    <ram:ApplicableHeaderTradeSettlement>
+      <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+      <ram:ApplicableTradeTax><ram:CalculatedAmount>19.00</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>100.00</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>
+      <ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>100.00</ram:LineTotalAmount><ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">19.00</ram:TaxTotalAmount><ram:GrandTotalAmount>119.00</ram:GrandTotalAmount><ram:DuePayableAmount>119.00</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+    </ram:ApplicableHeaderTradeSettlement>
+  </rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>`;
+
+const XRECHNUNG = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
+
+const UBL = (bestellung: string, lieferscheine: string[]) => `<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>${XRECHNUNG}</cbc:CustomizationID>
+  <cbc:ID>FREMD-1</cbc:ID><cbc:IssueDate>2026-09-30</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+  <cbc:BuyerReference>BT-10-LEITWEG</cbc:BuyerReference>
+  <cac:OrderReference>${bestellung && `<cbc:ID>${bestellung}</cbc:ID>`}<cbc:SalesOrderID>BT-14-AUFTRAG</cbc:SalesOrderID></cac:OrderReference>
+  ${lieferscheine.map((nummer) => `<cac:DespatchDocumentReference><cbc:ID>${nummer}</cbc:ID></cac:DespatchDocumentReference>`).join("")}
+  <cac:ReceiptDocumentReference><cbc:ID>BT-15-EINGANG</cbc:ID></cac:ReceiptDocumentReference>
+  <cac:ContractDocumentReference><cbc:ID>BT-12-VERTRAG</cbc:ID></cac:ContractDocumentReference>
+  <cac:AccountingSupplierParty><cac:Party><cac:PostalAddress><cbc:StreetName>Markt 1</cbc:StreetName><cbc:CityName>Leipzig</cbc:CityName><cbc:PostalZone>04109</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress><cac:PartyTaxScheme><cbc:CompanyID>DE111222333</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:RegistrationName>Bürobedarf Beispiel e.K.</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Testfirma</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>
+  <cac:TaxTotal><cbc:TaxAmount currencyID="EUR">19.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">19.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>
+  <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID="EUR">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="EUR">119.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="EUR">119.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+  <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode="H87">1</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount><cac:OrderLineReference><cbc:LineID>BT-132-POSITION</cbc:LineID></cac:OrderLineReference><cac:Item><cbc:Name>Ordner</cbc:Name><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item><cac:Price><cbc:PriceAmount currencyID="EUR">100.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
+</Invoice>`;
+
 describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg über die REST-API (Postgres, #3498)", () => {
   let api: typeof import("./index.ts");
   let schemas: typeof import("./belege-schemas.ts");
@@ -141,7 +196,7 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
 
   const lesen = async (id: string) => schemas.documentSchema.parse((await send("GET", `/belege/${id}`)).json);
 
-  async function filtern(filter: Partial<Record<Feld | "status" | "limit", string>>) {
+  async function filtern(filter: Partial<Record<Feld | "status" | "limit" | "externalSource" | "externalId", string>>) {
     const antwort = await send("GET", `/belege?${new URLSearchParams(filter)}`);
     expect(antwort.status, JSON.stringify(antwort.json)).toBe(200);
     const { total, data } = schemas.documentListSchema.parse(antwort.json);
@@ -291,4 +346,146 @@ describe.skipIf(!testDatabaseUrl)("Bestell- und Lieferscheinnummer am Beleg übe
       expect(await belege.countDocuments(filter), name).toBe(1);
     }
   }, 120_000);
+
+  it.each([
+    [
+      "ZUGFeRD (CII im PDF)",
+      "zugferd",
+      () => pdfWithXml(CII("urn:cen.eu:en16931:2017", "PO-77", "LS-1")),
+      () => pdfWithXml(CII("urn:cen.eu:en16931:2017", "", "")),
+    ],
+    ["XRechnung als CII", "xrechnung", () => CII(XRECHNUNG, "PO-77", "LS-1"), () => CII(XRECHNUNG, "", "")],
+    ["XRechnung als UBL, zwei Lieferscheine", "xrechnung", () => UBL("PO-77", ["LS-1", "LS-2"]), () => UBL("", [])],
+  ] as const)("%s, nicht mit Haben geschrieben: liest BT-13 und den ersten Lieferschein im Kopf, keine andere Kennung", async (art, herkunft, mit, ohne) => {
+    const endung = art.startsWith("ZUGFeRD") ? "pdf" : "xml";
+    const beide = await hochladen(mit(), `mit.${endung}`);
+    expect(beide).toMatchObject({ extractedBy: herkunft, invoiceNumber: "FREMD-1", buyerOrderReference: "PO-77", despatchAdviceReference: "LS-1" });
+    expect(await filtern({ buyerOrderReference: "PO-77", despatchAdviceReference: "LS-1" })).toEqual({ total: 1, ids: [beide.id] });
+    expect(await hochladen(ohne(), `ohne.${endung}`)).toMatchObject({ extractedBy: herkunft, buyerOrderReference: "", despatchAdviceReference: "" });
+  });
+
+  it("nennen auch die Antworten auf dieselbe Datei, auf Ändern und Buchen; die Einträge der Liste nicht", async () => {
+    const nummern = { buyerOrderReference: "PO-77", despatchAdviceReference: "LS-1" };
+    const { id, version } = await hochladen(UBL("PO-77", ["LS-1"]), "r.xml");
+    const nochmal = new FormData();
+    nochmal.append("datei", new File([UBL("PO-77", ["LS-1"])], "r.xml"));
+    expect(await send("POST", "/belege", nochmal)).toMatchObject({ status: 200, json: { id, ...nummern } });
+
+    const buchend = await tokenMit(["belege:bearbeiten", "belege:buchen"]);
+    const json = async (method: string, path: string, body: object) =>
+      api
+        .handleApiRequest(
+          new Request(`http://localhost:3000/api/v1${path}`, {
+            method,
+            headers: { Authorization: `Bearer ${buchend}`, "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+        )
+        .then(async (r) => ({ status: r.status, json: (await r.json()) as { version: string } }));
+    const lines = [{ category: "buero", taxRate: 1900, net: 10_000 }];
+    const geaendert = await json("PATCH", `/belege/${id}`, { version, payment: "bank", lines });
+    expect(geaendert).toMatchObject({ status: 200, json: { id, ...nummern } });
+    const gebucht = await json("POST", `/belege/${id}/buchen`, { version: geaendert.json.version });
+    expect(gebucht).toMatchObject({ status: 200, json: { id, status: "gebucht", bookedNow: true, ...nummern } });
+
+    const liste = (await send("GET", "/belege?buyerOrderReference=PO-77")).json.data as object[];
+    expect(liste).toHaveLength(1);
+    // Streng: Das Schema der Liste ließe überzählige Felder sonst stillschweigend fallen
+    expect(schemas.documentSummarySchema.strict().safeParse(liste[0]).error?.issues ?? []).toEqual([]);
+  }, 30_000);
+
+  it("verbinden sich mit Quelle, Kennung und Status: Jede Angabe muss passen", async () => {
+    const mitQuelle = async (nummer: string, externalId: string) => {
+      const form = new FormData();
+      form.append("datei", new File([UBL(nummer, [`LS-${externalId}`])], "r.xml"));
+      form.append("externalSource", "archiv");
+      form.append("externalId", externalId);
+      return (await send("POST", "/belege", form)).json.id as string;
+    };
+    const a = await mitQuelle("PO-77", "1");
+    const b = await mitQuelle("PO-77", "2");
+    const c = await mitQuelle("0077", "3");
+    expect(await filtern({ buyerOrderReference: "PO-77", externalSource: "archiv" })).toEqual({ total: 2, ids: [b, a] });
+    expect(await filtern({ buyerOrderReference: "PO-77", externalSource: "archiv", externalId: "1" })).toEqual({ total: 1, ids: [a] });
+    expect(await filtern({ despatchAdviceReference: "LS-2", status: "neu" })).toEqual({ total: 1, ids: [b] });
+    // Führende Nullen gehören zur Nummer
+    expect(await filtern({ buyerOrderReference: "0077" })).toEqual({ total: 1, ids: [c] });
+    expect(await filtern({ buyerOrderReference: "77" })).toEqual({ total: 0, ids: [] });
+    for (const daneben of [{ externalSource: "scanner" }, { externalSource: "archiv", externalId: "3" }, { status: "gebucht" }])
+      expect(await filtern({ buyerOrderReference: "PO-77", ...daneben }), JSON.stringify(daneben)).toEqual({ total: 0, ids: [] });
+  });
+
+  it("unsichtbare Formatzeichen fallen aus jeder Nummer, sichtbare bleiben; der Filter nimmt genau die sichtbaren an", async () => {
+    // Anfang und Ende jedes Bereichs, als Zahl, damit eine Meldung das Zeichen nennt
+    const unsichtbar = [
+      0xad, 0x61c, 0x180e, 0x200b, 0x200f, 0x202a, 0x202e, 0x2060, 0x206f, 0xfeff, 0xfff9, 0xfffb, 0x1bca0, 0x1bca3, 0x1d173, 0x1d17a, 0xe0001, 0xe0020,
+      0xe007f,
+    ];
+    // Arabische und syrische Zahl- und Abkürzungszeichen: auch Unicode Cf, aber gedruckt
+    const sichtbar = [0x600, 0x605, 0x6dd, 0x70f, 0x8e2];
+    const { id } = await hochladen(UBL("PO-77", ["LS-1"]), "r.xml");
+    for (const code of [...unsichtbar, ...sichtbar]) {
+      const name = `U+${code.toString(16)}`;
+      const roh = `PO${String.fromCodePoint(code)}77`;
+      const erwartet = unsichtbar.includes(code) ? "PO77" : roh;
+      await sql`update documents set extraction = ${JSON.stringify({ buyerOrderReference: roh, despatchAdviceReference: roh })}::text::jsonb where id = ${id}`;
+      expect(await belege.rechnungsReferenzen(id), name).toEqual({ buyerOrderReference: erwartet, despatchAdviceReference: erwartet });
+      expect(schemas.documentQuerySchema.safeParse({ buyerOrderReference: roh }).success, name).toBe(erwartet === roh);
+    }
+  });
+
+  it("Grenze: An der Neuerfassung nach dem Storno fehlen sie, der stornierte Beleg behält sie und verweist auf sie", async () => {
+    const { id } = await hochladen(UBL("PO-77", ["LS-1"]), "r.xml");
+    await belege.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Bürobedarf Beispiel e.K.",
+        supplierUstId: "",
+        invoiceNumber: "FREMD-1",
+        documentDate: "2026-09-30",
+        dueDate: null,
+        category: "buero",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+      }),
+    );
+    await belege.bookDocument(actor, id);
+    await belege.cancelDocument(actor, id, {}, "2026-10-06");
+    const neu = await belege.reenterDocument(actor, id);
+    expect(await lesen(neu)).toMatchObject({ extractedBy: "xrechnung", replacesId: id, buyerOrderReference: "", despatchAdviceReference: "" });
+    expect(await lesen(id)).toMatchObject({ replacedById: neu, buyerOrderReference: "PO-77", despatchAdviceReference: "LS-1" });
+    expect(await filtern({ buyerOrderReference: "PO-77" })).toEqual({ total: 1, ids: [id] });
+  }, 30_000);
+
+  it("Grenze: Nach „Mit KI neu auslesen“ fehlen sie, auch wenn die KI dieselben Schlüssel nennt", async () => {
+    const { id } = await hochladen(pdfWithXml(CII("urn:cen.eu:en16931:2017", "4500012345", "LS-0815")), "r.pdf");
+    expect(await filtern({ buyerOrderReference: "4500012345" })).toEqual({ total: 1, ids: [id] });
+    await (await belege.reextractQueued(actor, id)).work;
+    expect(await lesen(id)).toMatchObject({ extractedBy: "ki", invoiceNumber: "KI-1", buyerOrderReference: "", despatchAdviceReference: "" });
+    expect((await filtern({ buyerOrderReference: "4500012345" })).total).toBe(0);
+  });
+
+  it("eine Auslesung in unerwarteter Form bricht weder Einzelansicht noch Filter", async () => {
+    const { id } = await hochladen(UBL("PO-77", ["LS-1"]), "r.xml");
+    for (const form of [
+      "null",
+      "[]",
+      '["buyerOrderReference"]',
+      '"PO-77"',
+      "77",
+      "{}",
+      '{"buyerOrderReference":null}',
+      '{"BuyerOrderReference":"PO-77"}',
+      null,
+    ]) {
+      await sql`update documents set extraction = ${form}::text::jsonb where id = ${id}`;
+      expect(await send("GET", `/belege/${id}`), String(form)).toMatchObject({
+        status: 200,
+        json: { extractedBy: "xrechnung", buyerOrderReference: "", despatchAdviceReference: "" },
+      });
+      expect((await filtern({ buyerOrderReference: "PO-77" })).total, String(form)).toBe(0);
+    }
+  });
 });

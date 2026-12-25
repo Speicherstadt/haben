@@ -41,6 +41,9 @@ describe("Belegdaten: Bestell- und Lieferscheinnummer der E-Rechnung (#3498)", (
     const nurLieferschein = zeichne({ buyerOrderReference: "", despatchAdviceReference: "LS-0815" });
     expect(nurLieferschein).toContain("Lieferscheinnummer");
     expect(nurLieferschein).not.toContain("Bestellnummer");
+    const nurBestellung = zeichne({ buyerOrderReference: "4500012345", despatchAdviceReference: "" });
+    expect(nurBestellung).toMatch(/<dt>Bestellnummer<\/dt><dd[^>]*>4500012345<\/dd>/);
+    expect(nurBestellung).not.toContain("Lieferscheinnummer");
     const ohne = zeichne({ buyerOrderReference: "", despatchAdviceReference: "" });
     expect(ohne).toContain("Rechnungsnummer");
     expect(ohne).not.toContain("<dl");
@@ -50,5 +53,16 @@ describe("Belegdaten: Bestell- und Lieferscheinnummer der E-Rechnung (#3498)", (
     const html = zeichne({ buyerOrderReference: "<img src=x onerror=alert(1)>", despatchAdviceReference: '"><script>' });
     expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
     expect(html).not.toMatch(/<img|<script/);
+  });
+
+  it("eine lange Nummer ohne Leerzeichen bricht um, und der Browser übersetzt sie nicht", () => {
+    const lang = "9".repeat(100);
+    const html = zeichne({ buyerOrderReference: lang, despatchAdviceReference: lang });
+    const werte = [...html.matchAll(/<dd([^>]*)>9{100}<\/dd>/g)].map((treffer) => treffer[1]);
+    expect(werte).toHaveLength(2);
+    for (const angaben of werte) {
+      expect(angaben).toContain('translate="no"');
+      expect(angaben).toContain("overflow-wrap:anywhere");
+    }
   });
 });

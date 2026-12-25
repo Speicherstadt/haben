@@ -39,3 +39,12 @@ it.skipIf(!testDatabaseUrl).each([
   // Die übrige Rohantwort bleibt auf dem Server
   expect(JSON.stringify(seite)).not.toContain("AN-1");
 });
+
+it.skipIf(!testDatabaseUrl)("die Belegseite zeigt dieselben bereinigten Nummern wie die REST-API (#3498)", async () => {
+  const gelesen = { buyerOrderReference: "\u202ePO\n77\u00a0", despatchAdviceReference: "9".repeat(5_000) };
+  const [beleg] = await sql<{ id: string }[]>`
+    insert into documents (sha256, filename, mime_type, size, extracted_by, extraction_status, extraction)
+    values ('ref-bereinigt', 'r.xml', 'application/xml', 1, 'xrechnung', 'fertig', ${JSON.stringify(gelesen)}::text::jsonb) returning id`;
+  const seite = await detail({ data: beleg!.id, context: { user: { role: "inhaber" } } });
+  expect(seite.referenzen).toEqual({ buyerOrderReference: "PO 77", despatchAdviceReference: "9".repeat(100) });
+});
