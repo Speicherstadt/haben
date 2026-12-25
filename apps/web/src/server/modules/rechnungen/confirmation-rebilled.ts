@@ -1,11 +1,11 @@
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { deliveriesKnownAt, invoicedAt, type KnownDelivery } from "./confirmation-known-deliveries.ts";
 import { invoicedByPosition } from "./confirmation-invoiced.ts";
 import { onInvoice } from "./delivery-note-billed.ts";
 import { billedAlongside } from "./delivery-note-rebilled.ts";
-import { deliveriesOfConfirmation, orderState } from "./delivery-notes.ts";
+import { orderState } from "./delivery-notes.ts";
 import type { Invoice } from "./invoices.ts";
 import { momentOf } from "./predecessors.ts";
 
@@ -22,18 +22,39 @@ async function periodOf(q: Db | Tx, invoiceId: string): Promise<{ from: number; 
 }
 
 /**
+ * Rechnungen, die neben dem Ersatz nicht zählen: andere Entwürfe zum selben Original, und Entwürfe zu einer Rechnung, die
+ * schon eine andere ersetzt hat. Diese lassen sich nicht mehr festschreiben.
+ */
+async function competingReplacements(q: Db | Tx, originalId: string): Promise<string[]> {
+  const inv = schema.invoices;
+  const replaced = sql`${inv.status} = 'draft' and exists (select 1 from invoices f where f.replaces_invoice_id = invoices.replaces_invoice_id and f.status = 'final')`;
+  const rows = await q
+    .select({ id: inv.id })
+    .from(inv)
+    .where(or(eq(inv.replacesInvoiceId, originalId), replaced));
+  return rows.map((row) => row.id);
+}
+
+/** Lieferdaten je Position auf allen Lieferscheinen, auch ersetzten und stornierten: Eine Rechnung nennt das Datum, das beim Berechnen galt */
+async function deliveryDatesOf(q: Db | Tx, confirmationId: string) {
+  const n = schema.deliveryNotes;
+  const notes = await q.select({ document: n.document }).from(n).where(eq(n.orderConfirmationId, confirmationId));
+  return notes.flatMap(({ document }) => document.lines.map(({ position }) => ({ position, date: document.deliveryDate })));
+}
+
+/**
  * Was an der Bestätigung berechnet ist, ohne andere Entwürfe zum selben Ersatz. Neben dem Original galt, was es (oder seinen
  * Vorgänger) schon vor dem Storno gab. `later` = erst seitdem berechnet, aus einem Lieferschein oder über die Bestätigung;
- * `changed` = seitdem berechnet oder über die Bestätigung festgeschrieben: Ein Entwurf kann bis dahin mehr aufnehmen.
+ * `changed` = über die Bestätigung nie gleichzeitig mit dem Original festgeschrieben: Ein Entwurf kann danach mehr aufnehmen.
  */
-async function billedNow(q: Db | Tx, original: Invoice, confirmationId: string, period: { from: number; to: number }) {
+async function billedNow(q: Db | Tx, original: Invoice, confirmationId: string, period: { from: number; to: number; locked: number }) {
   const inv = schema.invoices;
-  const replacements = await q.select({ id: inv.id }).from(inv).where(eq(inv.replacesInvoiceId, original.id));
+  const replacements = await competingReplacements(q, original.id);
   const { perInvoice } = await invoicedByPosition(q, confirmationId);
-  const billed = perInvoice.filter((row) => row.quantity > 0 && !replacements.some(({ id }) => id === row.invoiceId));
+  const billed = perInvoice.filter((row) => row.quantity > 0 && !replacements.includes(row.invoiceId));
   const ids = [...new Set(billed.map((row) => row.invoiceId))];
   const alongside = await billedAlongside(q, ids, period);
-  const finalAlongside = await billedAlongside(q, ids, period, "locked_at");
+  const finalAlongside = await billedAlongside(q, ids, { from: period.locked, to: period.to }, "locked_at");
   const invoices =
     ids.length > 0 ? await q.select({ id: inv.id, number: inv.number, from: inv.serviceFrom, to: inv.serviceTo }).from(inv).where(inArray(inv.id, ids)) : [];
   return billed.map((row) => {
@@ -116,7 +137,7 @@ export async function confirmationRebilledProblem(q: Db | Tx, original: Invoice)
   if (!billed.some((row) => row.changed)) return null;
   const { order } = await orderState(q, confirmationId);
   const known = await deliveriesKnownAt(q, confirmationId, period.locked);
-  const deliveries = await deliveriesOfConfirmation(q, confirmationId);
+  const deliveryDates = await deliveryDatesOf(q, confirmationId);
   const invoiced = await invoicedAt(q, confirmationId, original.id, period.locked);
   const service = servicePeriodOf({ from: original.serviceFrom, to: original.serviceTo });
   for (const line of own) {
@@ -128,7 +149,7 @@ export async function confirmationRebilledProblem(q: Db | Tx, original: Invoice)
     const ordered = order.find((entry) => entry.position === position);
     const delivered = ordered?.delivered ?? 0;
     const knownHere = known.filter((d) => d.position === position);
-    const dates = deliveries.filter((d) => d.position === position).map((d) => d.versions.at(-1)!.date);
+    const dates = deliveryDates.filter((d) => d.position === position).map((d) => d.date);
     const rebilled = rebilledRows(rows, service, dates);
     const fromNotes = rows.filter((row) => row.later && row.deliveryNoteId !== null);
     const total = sum(rows) + quantity;
