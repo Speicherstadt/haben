@@ -14,7 +14,7 @@ import {
   sampleValue,
 } from "@haben/import/bank-zuordnung";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -22,10 +22,10 @@ import { importBankCsv } from "../server/functions/bank-csv.ts";
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { type ZuordnungStart, kontoNachladen, zuordnungNachladen } from "./bank-csv-zuordnung-start.ts";
+import { type ZuordnungStart, kontoNachladen, mitSpalte, vorzeichenZaehlt, zuordnungNachladen } from "./bank-csv-zuordnung-start.ts";
 
 export type ImportedCsv = Awaited<ReturnType<typeof importBankCsv>>;
-export type ZuordnungKonto = { id: string; name: string; csvMapping: BankCsvMapping | null };
+export type ZuordnungKonto = { id: string; name: string; purpose: string; csvMapping: BankCsvMapping | null };
 
 function useKontoAuswahl(accounts: ZuordnungKonto[], accountId: string) {
   // Das Konto beim Öffnen: wechselt die Seite dahinter, bleibt das Ziel des Imports
@@ -45,9 +45,11 @@ function useBankCsv(file: File) {
 }
 
 /** Felder nach Gewicht: ohne Pflicht kein Umsatz, die Gegenseite braucht der Abgleich, der Rest ist eingeklappt */
-const PFLICHT: readonly BankCsvField[] = ["bookingDate", "amount", "debit", "credit"];
+const PFLICHT: readonly BankCsvField[] = ["bookingDate", "amount", "direction", "debit", "credit"];
 const GEGENSEITE: readonly BankCsvField[] = ["counterpartyName", "counterpartyIban", "purpose"];
 const WEITERE: readonly BankCsvField[] = ["valueDate", "currency", "type", "bankReference"];
+/** An einer Kreditkarte zählt die Ausgabe am Tag der Zahlung (docs/bank.md, Kreditkarte), viele Exporte nennen daneben den der Buchung */
+const KARTENTAG = "Bei einer Kreditkarte am besten der Tag der Zahlung: Er entscheidet, in welchem Jahr die Ausgabe zählt.";
 /** So viele fehlerfreie Zeilen zeigt die Vorschau; Fehler stehen alle davor */
 const SHOWN_OK = 5;
 
@@ -77,7 +79,8 @@ export function BankCsvZuordnung({
   const [start, setStart] = useState<ZuordnungStart | null>(null);
   const [bearbeitet, setBearbeitet] = useState(false);
   const { form, error, check } = useSubmitCheck({ konto: konto ? null : "Wähle das Konto, zu dem die Datei gehört." });
-  const stored = accounts.find((a) => a.id === konto)?.csvMapping ?? null;
+  const gewaehlt = accounts.find((a) => a.id === konto);
+  const stored = gewaehlt?.csvMapping ?? null;
 
   useEffect(() => {
     if (records) setStart((bisher) => zuordnungNachladen(bisher, records, stored, bearbeitet));
@@ -88,8 +91,7 @@ export function BankCsvZuordnung({
     setBearbeitet(true);
     setStart((bisher) => (bisher ? { ...bisher, mapping: { ...bisher.mapping, ...patch }, saved: false } : bisher));
   };
-  const setColumn = (key: BankCsvField, value: string) =>
-    start && changeMapping({ columns: { ...start.mapping.columns, [key]: value === "" ? null : Number(value) } });
+  const setColumn = (key: BankCsvField, value: string) => start && changeMapping(mitSpalte(start.mapping, key, value === "" ? null : Number(value)));
   // Die Datei hat die Kopfzeile der Zuordnung am Konto: „Zuordnung ändern“ statt einer unbekannten Bank
   const bekannt = Boolean(stored && start && sameHeader(stored.header, start.mapping.header));
   const changesHashes = bekannt && stored && start && changesDuplicateDetection(stored, start.mapping);
@@ -108,12 +110,12 @@ export function BankCsvZuordnung({
     void run(async () => onImported(await importFn({ data })));
   };
 
-  const columnSelect = (key: BankCsvField) => {
+  const columnSelect = (key: BankCsvField, hint?: string) => {
     const field = BANK_CSV_FIELDS.find((f) => f.key === key)!;
     return (
       start &&
       records && (
-        <Field label={field.label} hint={"hint" in field ? field.hint : undefined} key={key}>
+        <Field label={field.label} hint={hint ?? ("hint" in field ? field.hint : undefined)} announceHint={key === "bookingDate"} key={key}>
           {(control) => (
             <select {...control} value={start.mapping.columns[key] ?? ""} onChange={(e) => setColumn(key, e.target.value)}>
               <option value="">– nicht übernehmen –</option>
@@ -180,18 +182,17 @@ export function BankCsvZuordnung({
         )}
         {start && records && (
           <>
-            <section className="form-section" aria-labelledby="csv-zuordnung-pflicht">
-              <h3 id="csv-zuordnung-pflicht">Buchungstag und Betrag</h3>
-              <div className="form-grid">{PFLICHT.map(columnSelect)}</div>
-            </section>
+            <PflichtAbschnitt mapping={start.mapping} onInvertSign={(invertSign) => changeMapping({ invertSign })}>
+              {PFLICHT.map((key) => columnSelect(key, key === "bookingDate" && gewaehlt?.purpose === "kreditkarte" ? KARTENTAG : undefined))}
+            </PflichtAbschnitt>
             <section className="form-section" aria-labelledby="csv-zuordnung-gegenseite">
               <h3 id="csv-zuordnung-gegenseite">Gegenseite</h3>
-              <div className="form-grid">{GEGENSEITE.map(columnSelect)}</div>
+              <div className="form-grid">{GEGENSEITE.map((key) => columnSelect(key))}</div>
             </section>
             <details className="form-section" open={Boolean(result?.problem) || undefined}>
               <summary className="small">Weitere Spalten, Kopfzeile und Zahlenformat</summary>
               <div className="form-grid" style={{ marginTop: 12 }}>
-                {WEITERE.map(columnSelect)}
+                {WEITERE.map((key) => columnSelect(key))}
                 <Field label="Kopfzeile" hint="Die Zeile mit den Spaltennamen">
                   {(control) => (
                     <select
@@ -233,6 +234,32 @@ export function BankCsvZuordnung({
         </div>
       </form>
     </FormDialog>
+  );
+}
+
+/** Buchungstag und Betrag; „Vorzeichen umkehren“ nur, solange das Vorzeichen am Betrag die Richtung angibt (#521) */
+function PflichtAbschnitt({ mapping, onInvertSign, children }: { mapping: BankCsvMapping; onInvertSign: (invertSign: boolean) => void; children: ReactNode }) {
+  return (
+    <section className="form-section" aria-labelledby="csv-zuordnung-pflicht">
+      <h3 id="csv-zuordnung-pflicht">Buchungstag und Betrag</h3>
+      <div className="form-grid">{children}</div>
+      {vorzeichenZaehlt(mapping) && (
+        <div className="checkbox-hinted">
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={mapping.invertSign ?? false}
+              onChange={(e) => onInvertSign(e.target.checked)}
+              aria-describedby="csv-zuordnung-vorzeichen-hint"
+            />
+            Vorzeichen umkehren
+          </label>
+          <span id="csv-zuordnung-vorzeichen-hint" className="field-hint">
+            Wenn Ausgaben in der Datei ohne Minus stehen und Eingänge mit, wie bei manchen Kreditkarten.
+          </span>
+        </div>
+      )}
+    </section>
   );
 }
 

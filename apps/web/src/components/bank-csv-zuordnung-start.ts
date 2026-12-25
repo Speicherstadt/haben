@@ -1,6 +1,17 @@
-import { type BankCsvFile, type BankCsvMapping, findSavedHeader, initialMapping } from "@haben/import/bank-zuordnung";
+import { type BankCsvField, type BankCsvFile, type BankCsvMapping, findSavedHeader, initialMapping } from "@haben/import/bank-zuordnung";
 
 export type ZuordnungStart = { headerRow: number; mapping: BankCsvMapping; saved: boolean };
+
+/** Zählt am Betrag sein Vorzeichen? Sonst sagen Richtung oder Soll und Haben, was ein Ausgang ist (#521). */
+export function vorzeichenZaehlt({ columns }: BankCsvMapping): boolean {
+  return (["direction", "debit", "credit"] as const).every((key) => (columns[key] ?? null) === null);
+}
+
+/** Legt eine Spalte auf ein Feld; „Vorzeichen umkehren“ fällt weg, sobald das Vorzeichen nicht mehr zählt. */
+export function mitSpalte(mapping: BankCsvMapping, key: BankCsvField, index: number | null): BankCsvMapping {
+  const next = { ...mapping, columns: { ...mapping.columns, [key]: index } };
+  return next.invertSign && !vorzeichenZaehlt(next) ? { ...next, invertSign: false } : next;
+}
 
 /** Übernimmt das anfangs gewählte Konto, sobald die Kontenliste eintrifft, solange der Nutzer nicht selbst wählte. */
 export function kontoNachladen(konto: string, vorgabe: string, konten: readonly { id: string }[], manuellGeaendert: boolean): string {

@@ -3,6 +3,7 @@ import { type ColumnMapping, suggestMapping } from "../csv-import/mapping.ts";
 import { CSV_DELIMITERS, type CsvDelimiter, type CsvEncoding, type CsvRow, decodeCsvBytes } from "../csv-import/read.ts";
 import { parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
 import { type AmountFormat, BANK_CSV_FIELDS, type BankCsvMapping } from "./felder.ts";
+import { directionOf } from "./richtung.ts";
 import { templateMapping } from "./vorlagen.ts";
 
 /** Bis hierhin sucht Haben die Kopfzeile, wie die Erkennung der bekannten Banken (findHeaderRow) */
@@ -103,7 +104,7 @@ export function guessAmountFormat(values: string[]): AmountFormat {
 /**
  * Zuordnung aus der Vorlage für eine bekannte Kopfzeile (vorlagen.ts), sonst nach den Spaltennamen. Manche Banken
  * haben eine Spalte „Betrag“ und daneben „Soll“ und „Haben“, von denen nur eine Seite gefüllt ist; dann gilt die Seite
- * mit Werten.
+ * mit Werten. Die Richtung gehört zum Betrag und gilt nur, wenn ihre Spalte eine bekannte Angabe enthält (#521).
  */
 export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCsvMapping {
   const header = headerOf(records[headerRow]?.cells ?? []);
@@ -119,6 +120,7 @@ export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCs
       columns.amount = null;
     }
   }
+  if (columns.amount === null || !sampleCells(records, headerRow, columns.direction).some((value) => directionOf(value))) columns.direction = null;
   const amounts = ["amount", "debit", "credit"].flatMap((key) => sampleCells(records, headerRow, columns[key]));
   return { header, columns, amountFormat: guessAmountFormat(amounts) };
 }
