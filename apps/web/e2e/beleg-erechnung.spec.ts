@@ -75,6 +75,8 @@ test("Reines XML am Handy, hell und dunkel, ohne Umschalter", async ({ page }) =
   await expect(page.getByRole("group", { name: "Darstellung der Rechnung" })).toHaveCount(0);
   for (const mode of ["light", "dark"]) {
     await page.evaluate((mode) => Object.assign(document.documentElement.dataset, { mode }), mode);
+    // Knöpfe blenden ihre Farbe über; mitten darin misst axe einen falschen Kontrast
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
     expect(await axeVerstoesse(page), mode).toEqual([]);
   }
   // Nichts ragt waagrecht aus der Darstellung
