@@ -327,8 +327,9 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
     });
 
     /*
-     * Die Zahlung einer Rechnung, die nur als Saldenvortrag im Journal steht, zählt nicht. Hat die Kanzlei den Erlös netto nachgebucht, kommt
-     * die Steuer erst mit der Umbuchung in die EÜR. Bei jeder anderen Rechnung steht sie dort schon mit der Zahlung.
+     * Nennt der Vortrag einer Rechnung ihre Steuer in derselben Buchung und die Zahlung den Vortrag, zählt beides mit der Zahlung, der
+     * nachgebuchte Erlös und die Umbuchung nicht noch einmal. Sonst zählt die Zahlung nicht; nachgebucht kommt der Erlös mit der
+     * Nachbuchung in die EÜR, die Steuer mit der Umbuchung.
      */
     describe("Rechnung aus dem Saldenvortrag", () => {
       const vortrag = buchung("vortrag", "2026-01-01", [

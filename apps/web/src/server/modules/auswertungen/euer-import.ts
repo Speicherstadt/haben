@@ -1,4 +1,5 @@
 import {
+  erloesUndSteuer,
   hoechstens,
   istForderungskonto,
   kalenderjahr,
@@ -14,7 +15,7 @@ import {
 } from "@haben/core";
 import { inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { ersteZahlung, gegenSaldenvortrag } from "./euer-import-steuer.ts";
+import { ersteZahlung, gegenSaldenvortrag, zahlungenOhneBezug } from "./euer-import-steuer.ts";
 import { externalSettlementLinks } from "./import-zahlungsbezuege.ts";
 import { offenerSaldo, rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
 import { bloecke, buchungen, istImportVortrag, offenerPosten, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
@@ -26,7 +27,7 @@ export interface ImportAnteil {
   kosten?: ReturnType<Rechnungskosten["get"]>;
   /** Die Rechnung ist nur vorgetragen: Ihre Zahlung zählt nicht oder womöglich doppelt. Auch an der Nachbuchung selbst */
   hinweis?: VortragsHinweis;
-  /** Teil der Zahlung, den das Journal schon gegen den Saldenvortrag nachgebucht hat; er fehlt in `anteil` */
+  /** Was die Gegenprobe weglässt: der schon nachgebuchte Teil der Zahlung, an einer Nachbuchung ihr doppelt gezählter Teil */
   nachgebucht?: Cents;
 }
 
@@ -43,49 +44,67 @@ const summe = (teile: readonly Nachbuchung[]): Nachbuchung => ({
   steuer: teile.reduce((s, n) => s + n.steuer, 0),
 });
 
-/** Ob vor dem Jahr dieses Tages schon eine Zahlung auf eine vorgetragene Rechnung gezählt hat; später nachgebucht zählt sie doppelt */
-async function frueherGezaehlt(q: Db | Tx, tag: string): Promise<boolean> {
-  const vortraege = (await gegenSaldenvortrag(q)).filter((b) => istImportVortrag(b) && vorgetrageneRechnung(b.kontenrahmen, b.zeilen));
+const weniger = (a: Nachbuchung, b: Nachbuchung): Nachbuchung => ({ erloes: a.erloes - b.erloes, steuer: a.steuer - b.steuer });
+
+/** Vorgetragene Rechnungen, deren Zahlung zählt; ohne die offenen auf einem Konto, auf dem eine Zahlung keinen Vortrag nennt */
+async function gezaehlteVortraege(q: Db | Tx): Promise<(Nachbuchung & { date: string })[]> {
+  const vortraege = (await gegenSaldenvortrag(q)).filter(istImportVortrag).flatMap((b) => {
+    const zeilen = vorgetrageneRechnung(b.kontenrahmen, b.zeilen);
+    const konten = b.zeilen.map((z) => z.account).filter((account) => istForderungskonto(b.kontenrahmen, account));
+    return zeilen ? [{ id: b.id, date: b.date, konten, ...erloesUndSteuer(b.kontenrahmen, zeilen) }] : [];
+  });
   const bezahlt = await ersteZahlung(
     q,
-    vortraege.map((b) => b.id),
+    vortraege.map((v) => v.id),
   );
-  return [...bezahlt.values()].some((datum) => kalenderjahr(datum) < kalenderjahr(tag));
+  const ohneBezug = await zahlungenOhneBezug(
+    q,
+    vortraege.filter((v) => !bezahlt.has(v.id)).flatMap((v) => v.konten),
+  );
+  return vortraege.filter((v) => bezahlt.has(v.id) || !ohneBezug.some((b) => b.zeilen.some((z) => v.konten.includes(z.account))));
 }
 
 /**
  * Zieht von den Zahlungen eines Jahres auf vorgetragene Rechnungen ab, was das Journal im selben Jahr nachgebucht hat, die älteste
  * Zahlung zuerst: So zählt jede Rechnung einmal, ob die Kanzlei sie nachbucht oder nicht. Zu welcher Rechnung eine Nachbuchung
  * gehört, sagt das Journal nicht; für die Summe ist es gleich. Erlöse bis zum Tag des Vortrags gehören als Erfolgssummen zur
- * Eröffnung, von ihnen geht nichts ab. Was übrig bleibt, nennt der Hinweis.
+ * Eröffnung, von ihnen geht nichts ab.
+ *
+ * Was übrig bleibt, nennt der Hinweis. Soweit es zu Rechnungen gehören kann, deren Zahlung in einem anderen Jahr zählt, zählt es doppelt:
+ * Die Gegenprobe lässt es weg, und der Abgleich meldet es.
  */
 async function nachbuchungenAbziehen(q: Db | Tx, result: Map<string, ImportAnteil>, importe: readonly Buchung[], zahlungen: readonly Vortragszahlung[]) {
   const nachbuchungen = importe.map((b) => ({ b, date: b.date, ...nachbuchungGegenVortrag(b.kontenrahmen, b.zeilen) })).filter((n) => n.erloes !== 0);
-  if (nachbuchungen.length === 0) return;
-  const eroeffnung = zahlungen.map((z) => z.vortragVom).sort()[0];
-  if (eroeffnung === undefined) {
-    if (summe(nachbuchungen).erloes !== 0 && (await frueherGezaehlt(q, nachbuchungen[0]!.date)))
-      for (const { b } of nachbuchungen) result.set(b.id, { kontenrahmen: b.kontenrahmen, zeilen: [], anteil: [], hinweis: VORTRAG_NACHGEBUCHT });
-    return;
-  }
+  const letzte = nachbuchungen.at(-1);
+  if (!letzte) return;
+  const vortraege = await gezaehlteVortraege(q);
+  const eroeffnung = [...zahlungen.map((z) => z.vortragVom), ...vortraege.map((v) => v.date)].sort()[0];
+  if (eroeffnung === undefined) return;
+  const anfang = summe(nachbuchungen.filter((n) => n.date > eroeffnung));
   // let: was noch keine Zahlung verbraucht hat
-  let offen = summe(nachbuchungen.filter((n) => n.date > eroeffnung));
+  let offen = anfang;
   const erkannt = zahlungen.filter((z) => z.erkannt);
   for (const { id } of erkannt) {
     const a = result.get(id)!;
     const rest = ohneNachbuchung(a.kontenrahmen, a.zeilen, a.anteil, offen);
-    result.set(id, { ...a, anteil: rest.anteil, nachgebucht: offen.erloes + offen.steuer - rest.offen.erloes - rest.offen.steuer });
+    const verbraucht = weniger(offen, rest.offen);
+    result.set(id, { ...a, anteil: rest.anteil, nachgebucht: verbraucht.erloes + verbraucht.steuer });
     offen = rest.offen;
   }
+  const diesesJahr = weniger(anfang, offen);
   // Brutto vorgetragen zählt die Zahlung nicht, wohl aber die Nachbuchung: Ohne den Abzug stünde beides in der Gegenprobe
   for (const { id, betrag } of zahlungen.filter((z) => !z.erkannt)) {
     const erloes = hoechstens(betrag, offen.erloes);
     const steuer = hoechstens(betrag - erloes, offen.steuer);
     result.set(id, { ...result.get(id)!, nachgebucht: erloes + steuer });
-    offen = { erloes: offen.erloes - erloes, steuer: offen.steuer - steuer };
+    offen = weniger(offen, { erloes, steuer });
   }
-  if (offen.erloes === 0 && nachbuchungen.every((n) => n.date > eroeffnung)) return;
-  for (const { id } of erkannt) result.set(id, { ...result.get(id)!, hinweis: VORTRAG_NACHGEBUCHT });
+  const jahresende = `${kalenderjahr(letzte.date)}-12-31`;
+  const andereJahre = weniger(summe(vortraege.filter((v) => v.date <= jahresende && v.erloes > 0 === offen.erloes > 0)), diesesJahr);
+  const doppelt = hoechstens(offen.erloes, andereJahre.erloes) + hoechstens(offen.steuer, andereJahre.steuer);
+  const unklar = offen.erloes !== 0 || nachbuchungen.some((n) => n.date <= eroeffnung);
+  if (doppelt === 0 && !(unklar && erkannt.length > 0)) return;
+  result.set(letzte.b.id, { kontenrahmen: letzte.b.kontenrahmen, zeilen: [], anteil: [], hinweis: VORTRAG_NACHGEBUCHT, nachgebucht: doppelt });
 }
 
 /** Zeilen, nach denen die Zahlung auf eine nur vorgetragene Rechnung zählt */

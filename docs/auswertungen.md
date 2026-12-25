@@ -115,7 +115,7 @@ Wohin Einnahmen ohne gesonderte Umsatzsteuer gehören ([Amtliche Anleitung EÜR 
 
 Eine Kundenzahlung auf „Umsatzsteuer“ (SKR03 1770, SKR04 3800) zählt zur vereinnahmten Umsatzsteuer, auch bei im Inland steuerpflichtigen EU-Lieferungen. Rückzahlungen an Kunden mindern jeweils den ursprünglichen Einnahmeposten.
 
-Bucht eine Kanzlei die Steuer von „nicht fällig“ (SKR03 1760, SKR04 3810) auf „Umsatzsteuer 19 %“ (SKR03 1776, SKR04 3806) um, ändert das die EÜR nicht, auch nicht im Folgejahr: Die Steuer zählt mit der Zahlung des Kunden ([Anleitung zur Anlage EÜR 2026, Zeile 17](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3)).
+Bucht eine Kanzlei die Steuer von „nicht fällig“ (SKR03 1760, SKR04 3810) auf „Umsatzsteuer 19 %“ (SKR03 1776, SKR04 3806) um, ändert das die EÜR nicht, auch nicht im Folgejahr: Die Steuer zählt mit der Zahlung des Kunden ([Anleitung zur Anlage EÜR 2026, Zeile 17](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3)). Ausnahme: Zählt die Zahlung auf einen [Saldenvortrag](#saldenvortrag-im-übernommenen-journal) nicht, zählt seine Steuer erst mit der Umbuchung.
 
 Bei den folgenden Konten lässt sich der Zahlungspartner aus der Kontonummer allein nicht erkennen. Haben zeigt die Annahme an der betroffenen EÜR-Zeile, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür). Prüfe Anlass und Zahlungspartner am Beleg mit deiner Steuerberatung.
 
@@ -137,11 +137,11 @@ Steht eine offene Rechnung aus dem Vorjahr im übernommenen Journal als Saldenvo
 | Jede andere Forderung, etwa brutto oder ohne Umsatzsteuer (auch bei Kleinunternehmern), mit der Steuer in einer eigenen Buchung, mit mehreren oder anderen Steuersätzen oder steuerfreiem Teil | zählt nicht, mit Hinweis |
 | Verbindlichkeit | zählt nicht, mit Hinweis |
 
-Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür); der Abgleich zeigt dazu den Betrag als Abweichung. Bei [Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) fehlt eine solche Zahlung ohne Hinweis in den Einnahmen und Ausgaben dieser Seite; der Jahresabschluss rechnet nicht damit.
+Der Hinweis steht an der EÜR, im [Abgleich](buchhaltung.md#abgleich-im-journal) und in der [Vorprüfung](jahreserklaerung.md#anlage-eür); der Abgleich zeigt dazu den Betrag als Abweichung, soweit der Erlös nicht nachgebucht ist. Bei [Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) fehlt eine solche Zahlung ohne Hinweis in den Einnahmen und Ausgaben dieser Seite; der Jahresabschluss rechnet nicht damit.
 
-- **Erlös schon nachgebucht:** Bucht das Journal nach dem Vortrag Erlöse gegen 9000 bis 9009, verrechnet Haben sie samt ihrer Umsatzsteuer mit den Zahlungen desselben Jahres auf vorgetragene Rechnungen. So zählt jede Rechnung einmal, auch brutto vorgetragen; dort bleibt der Hinweis stehen.
-- **Nachgebuchter Erlös ohne passende Zahlung:** Geht die Verrechnung nicht auf, warnt ein Hinweis. Entweder sind es Erfolgssummen aus einem Wechsel mitten im Jahr; dann kläre, ob sie die Zahlungen schon enthalten. Oder die Rechnung zählt doppelt; dann nimm den Erlös mit einer Gegenbuchung im Datenimport zurück.
-- **Vor dem Jahr der Zahlung nachgebucht:** Die Rechnung zählt in beiden Jahren, ohne Hinweis. Nimm auch hier den Erlös zurück.
+- **Erlös schon nachgebucht:** Bucht das Journal nach dem Vortrag Erlöse gegen 9000 bis 9009, verrechnet Haben sie samt ihrer Umsatzsteuer mit den Zahlungen desselben Jahres auf vorgetragene Rechnungen. So zählt jede Rechnung einmal, auch brutto vorgetragen; dort bleibt der Hinweis stehen, auch wenn der Abgleich danach stimmt.
+- **In einem anderen Jahr nachgebucht als bezahlt:** Nennt der Vortrag die Umsatzsteuer (erste Zeile der Tabelle), zählt die Rechnung in beiden Jahren. Im Jahr der Nachbuchung zeigt der Abgleich eine Abweichung und den Hinweis. Nimm den Erlös samt mitgebuchter Umsatzsteuer mit einer Gegenbuchung in diesem Jahr im Datenimport zurück. Bei jedem anderen Vortrag zählt nur die Nachbuchung: Lass sie stehen und kläre das Jahr mit deiner Steuerberatung.
+- **Erfolgssummen aus einem Wechsel mitten im Jahr:** Kläre mit deiner Steuerberatung, ob sie die Zahlungen auf vorgetragene Rechnungen schon enthalten; ein Hinweis erinnert daran. Nach dem Tag des Vortrags gebucht, ersetzen sie diese Zahlungen. Bis zu diesem Tag gebucht, zählt beides.
 - **Verkauf einer Anlage:** Er gehört in Zeile 19. Am Vortrag ist das nicht zu erkennen, Haben zählt ihn in Zeile 15.
 
 ## Gesamtumsatz nach § 19 UStG

@@ -47,6 +47,8 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
     await imports.runExternalImport("vortrag-test", { version: 2, source: "kanzlei", kontenrahmen, entries }, async () => new Uint8Array());
   }
 
+  const abweichung = (formel: number, euer: number) => [["EÜR: Gewinn nach der DATEV-Formel", formel, euer]];
+
   /** Gewinn, Einnahmen je Zeile (ohne 0) und was der Abgleich dazu meldet */
   async function jahr(year: number) {
     const { gewinn, einnahmen } = await reports.euerForYear(year);
@@ -117,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
       expect(await jahr(2026)).toEqual({
         gewinn: 0,
         einnahmen: {},
-        abweichungen: [["EÜR: Gewinn nach der DATEV-Formel", 11_900, 0]],
+        abweichungen: abweichung(11_900, 0),
         hinweise: [expect.stringContaining("keinen Zahlungsbezug")],
       });
     });
@@ -149,33 +151,53 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
       expect(await jahr(2026)).toEqual(bezahlt);
     });
 
+    it("Nur die Umsatzsteuer umgebucht: Sie zählt mit der Zahlung und nicht noch einmal, auch zur Hälfte oder erst im Folgejahr bezahlt", async () => {
+      await importieren(kr, mode, [vortrag, zahlung("zahlung", "2026-02-02", 11_900, "vortrag"), umbuchung("2026-02-28")]);
+      expect(await jahr(2026)).toEqual(bezahlt);
+      await importieren(kr, mode, [vortrag, zahlung("rate", "2026-02-02", 5_950, "vortrag"), umbuchung("2026-02-28")]);
+      expect(await jahr(2026)).toEqual({ ...bezahlt, gewinn: 5_950, einnahmen: { einnahmenSteuerpflichtig: 5_000, vereinnahmteUst: 950 } });
+      await importieren(kr, mode, [vortrag, zahlung("zahlung", "2027-02-02", 11_900, "vortrag"), umbuchung("2027-02-28")]);
+      expect(await jahr(2026)).toEqual({ gewinn: 0, einnahmen: {}, abweichungen: [], hinweise: [] });
+      expect(await jahr(2027)).toEqual(bezahlt);
+    });
+
     it("Zwei Rechnungen bezahlt, eine davon nachgebucht: Jede zählt einmal", async () => {
       const zahlungen = [zahlung("zahlung", "2026-02-02", 11_900, "vortrag"), zahlung("zahlung-2", "2026-03-02", 11_900, "vortrag-2")];
       await importieren(kr, mode, [vortrag, { ...vortrag, externalId: "vortrag-2" }, ...zahlungen, erloes("erloes", "2026-03-02", 10_000)]);
       expect(await jahr(2026)).toEqual({ ...bezahlt, gewinn: 23_800, einnahmen: { einnahmenSteuerpflichtig: 20_000, vereinnahmteUst: 3_800 } });
     });
 
-    it("Mehr nachgebucht als bezahlt: Der Rest zählt als Erlös, und ein Hinweis nennt ihn", async () => {
+    it("Mehr nachgebucht als bezahlt: Der Rest zählt als Erlös, und der Abgleich meldet ihn", async () => {
       await importieren(kr, mode, [vortrag, zahlung("rate", "2026-02-02", 5_950, "vortrag"), erloes("erloes", "2026-02-02", 10_000)]);
       const { gewinn, abweichungen, hinweise } = await jahr(2026);
-      expect([gewinn, abweichungen, hinweise]).toEqual([10_950, [], [expect.stringContaining(nichtVerrechnet)]]);
+      expect([gewinn, abweichungen, hinweise]).toEqual([10_950, abweichung(5_950, 10_950), [expect.stringContaining(nichtVerrechnet)]]);
       expect(await notizen()).toEqual([["einnahmenSteuerpflichtig", expect.stringContaining(nichtVerrechnet)]]);
     });
 
-    it("Erst im Jahr nach der Zahlung nachgebucht: Der Erlös zählt dort noch einmal, und ein Hinweis nennt ihn, bis eine Gegenbuchung ihn aufhebt", async () => {
+    it("Erst im Jahr nach der Zahlung nachgebucht: Der Erlös zählt dort noch einmal, und der Abgleich meldet ihn, bis eine Gegenbuchung ihn aufhebt", async () => {
       const buchungen = [vortrag, zahlung("zahlung", "2026-12-10", 11_900, "vortrag"), erloes("erloes", "2027-01-15", 10_000)];
       await importieren(kr, mode, buchungen);
       expect(await jahr(2026)).toEqual(bezahlt);
       const { gewinn, abweichungen, hinweise } = await jahr(2027);
-      expect([gewinn, abweichungen, hinweise]).toEqual([10_000, [], [expect.stringContaining(nichtVerrechnet)]]);
+      expect([gewinn, abweichungen, hinweise]).toEqual([10_000, abweichung(0, 10_000), [expect.stringContaining(nichtVerrechnet)]]);
       await importieren(kr, mode, [...buchungen, buchung("zurueck", "2027-03-03", [soll(a.erloese[1900], 10_000), haben("9000", 10_000)])]);
       expect(await jahr(2027)).toEqual({ gewinn: 0, einnahmen: {}, abweichungen: [], hinweise: [] });
     });
 
-    it("Erfolgssummen ohne eine Zahlung auf einen Vortrag bekommen keinen Hinweis", async () => {
-      await importieren(kr, mode, [vortrag, erloes("summe", "2026-06-30", 500_000), zahlung("zahlung", "2027-02-02", 11_900, "vortrag")]);
-      expect(await jahr(2026)).toEqual({ gewinn: 500_000, einnahmen: { einnahmenSteuerpflichtig: 500_000 }, abweichungen: [], hinweise: [] });
+    it.each([
+      ["der Erlös", erloes("nach", "2026-06-30", 10_000), 10_000, 0],
+      ["Erlös und Steuer", { ...nachgebucht, date: "2026-06-30" }, 11_900, 0],
+      ["Erfolgssummen", erloes("nach", "2026-06-30", 500_000), 500_000, 490_000],
+    ])("Vor dem Jahr der Zahlung nachgebucht (%s): Der Abgleich meldet es im Jahr der Nachbuchung", async (_, nach, gezaehlt, formel) => {
+      await importieren(kr, mode, [vortrag, nach, zahlung("zahlung", "2027-02-02", 11_900, "vortrag")]);
+      const { gewinn, abweichungen, hinweise } = await jahr(2026);
+      expect([gewinn, abweichungen, hinweise]).toEqual([gezaehlt, abweichung(formel, gezaehlt), [expect.stringContaining(nichtVerrechnet)]]);
       expect(await jahr(2027)).toEqual(bezahlt);
+    });
+
+    it("Erfolgssummen vom Tag eines noch offenen Vortrags bekommen keine Meldung", async () => {
+      await importieren(kr, mode, [vortrag, erloes("summe", "2026-01-01", 500_000)]);
+      expect(await jahr(2026)).toEqual({ gewinn: 500_000, einnahmen: { einnahmenSteuerpflichtig: 500_000 }, abweichungen: [], hinweise: [] });
     });
 
     it("Erfolgssummen vom Tag des Vortrags sind keine Nachbuchung: Die Zahlung zählt daneben ganz, mit Hinweis", async () => {
@@ -221,7 +243,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung auf einen importierten Saldenvortrag 
       expect(await jahr(2026)).toEqual({
         gewinn: 0,
         einnahmen: {},
-        abweichungen: [["EÜR: Gewinn nach der DATEV-Formel", debit - credit, 0]],
+        abweichungen: abweichung(debit - credit, 0),
         hinweise: [expect.stringContaining(`EÜR 2026 – ${hinweis}`)],
       });
       expect(await notizen()).toEqual([[hinweis === forderung ? "einnahmenSteuerpflichtig" : "vorsteuer", expect.stringContaining(hinweis)]]);

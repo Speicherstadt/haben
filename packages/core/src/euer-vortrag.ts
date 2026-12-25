@@ -72,6 +72,12 @@ export interface Nachbuchung {
   steuer: Cents;
 }
 
+/** Erlös und vereinnahmte Umsatzsteuer in Zeilen einer Buchung */
+export const erloesUndSteuer = (kr: Kontenrahmen, zeilen: readonly Betragszeile[]): Nachbuchung => ({
+  erloes: habenSaldo(zeilen.filter((z) => istErloes(kr, z.account))),
+  steuer: habenSaldo(zeilen.filter((z) => istVereinnahmteUst(kr, z.account))),
+});
+
 /**
  * Was eine Buchung an Erlösen gegen den Saldenvortrag bucht, samt ihrer Umsatzsteuer. So bucht eine Kanzlei eine vorgetragene
  * Rechnung nach, damit ihr Erlös zählt; Erfolgssummen mitten im Jahr sehen genauso aus. Mit einem offenen Posten ist es
@@ -79,9 +85,9 @@ export interface Nachbuchung {
  */
 export function nachbuchungGegenVortrag(kr: Kontenrahmen, buchung: readonly Betragszeile[]): Nachbuchung {
   if (!buchung.some((z) => isSaldenvortrag(z.account)) || buchung.some((z) => istOffenerPostenKonto(kr, z.account))) return { erloes: 0, steuer: 0 };
-  const erloes = habenSaldo(buchung.filter((z) => istErloes(kr, z.account)));
+  const nachgebucht = erloesUndSteuer(kr, buchung);
   // Ohne Erlös ist es nur ein vorgetragener Steuersaldo, und der zählt nicht
-  return { erloes, steuer: erloes === 0 ? 0 : habenSaldo(buchung.filter((z) => istVereinnahmteUst(kr, z.account))) };
+  return nachgebucht.erloes === 0 ? { erloes: 0, steuer: 0 } : nachgebucht;
 }
 
 /** Der Teil von `betrag`, der in `grenze` aufgeht: höchstens so viel und nur mit demselben Vorzeichen */
@@ -109,6 +115,6 @@ export function ohneNachbuchung(
 }
 
 export const VORTRAG_NACHGEBUCHT: VortragsHinweis = {
-  text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, die Haben nicht oder nur zum Teil mit den Zahlungen dieses Jahres auf vorgetragene Rechnungen verrechnen konnte. Sind dadurch Rechnungen doppelt gezählt, nimm ihre Erlöse mit einer Gegenbuchung im Datenimport zurück. Sind es Erfolgssummen, kläre mit deiner Steuerberatung, ob sie die Zahlungen schon enthalten.",
+  text: "Das übernommene Journal bucht Erlöse gegen den Saldenvortrag, die Haben nicht oder nur zum Teil mit den Zahlungen dieses Jahres auf vorgetragene Rechnungen verrechnen konnte. Zählen dadurch Rechnungen doppelt, nimm ihre Erlöse samt Umsatzsteuer mit einer Gegenbuchung im selben Jahr im Datenimport zurück. Sind es Erfolgssummen, kläre mit deiner Steuerberatung, ob sie die Zahlungen schon enthalten: Nach dem Tag des Vortrags gebuchte Summen ersetzen die Zahlungen, frühere zählen zusätzlich.",
   zeile: "einnahmenSteuerpflichtig",
 };

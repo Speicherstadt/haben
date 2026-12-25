@@ -103,7 +103,7 @@ const mitKonto = (q: Db | Tx, konten: string[]) =>
 const importiert = eq(schema.journalEntries.sourceType, "import");
 
 /** Zahlungen ohne Zahlungsbezug auf diese Forderungen, die älteste zuerst */
-async function zahlungenOhneBezug(q: Db | Tx, forderungen: string[]): Promise<Buchung[]> {
+export async function zahlungenOhneBezug(q: Db | Tx, forderungen: string[]): Promise<Buchung[]> {
   if (forderungen.length === 0) return [];
   const i = schema.externalImports;
   const s = schema.externalImportSettlements;
