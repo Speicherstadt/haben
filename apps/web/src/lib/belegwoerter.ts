@@ -33,7 +33,8 @@ export function wortzeilen(text: PageText): Wortzeilen {
   const zeilen: Word[][] = [];
   for (const wort of woerter.toSorted((a, b) => mitteY(a) - mitteY(b))) {
     const letzte = zeilen.at(-1);
-    if (letzte && aufEinerHoehe(letzte.at(-1)!, wort)) letzte.push(wort);
+    // Verglichen wird mit dem ersten Wort der Zeile, sonst summieren sich kleine Abstände zu einer Zeile aus mehreren
+    if (letzte && aufEinerHoehe(letzte[0]!, wort)) letzte.push(wort);
     else zeilen.push([wort]);
   }
   return [...zeilen.map((zeile) => zeile.toSorted((a, b) => a.x - b.x)), ...gedreht].filter((zeile) => zeile.length > 0);
@@ -69,15 +70,12 @@ export function betrete(zeilen: Wortzeilen, taste: Pfeil, von: Word): Wortort {
   return { zeile: nr, wort: inZeile(zeilen[nr]!, taste, von) };
 }
 
-/** Der Viewer und die Wörter für die Tastatur teilen sich je Seite eine Anfrage; nach einem Fehler fragt die nächste neu */
+/** Der Viewer und die Wörter für die Tastatur teilen sich je Seite eine Anfrage */
 export function jedeSeiteEinmal<T>(lesen: (seite: number) => Promise<T>): (seite: number) => Promise<T> {
   const gelesen = new Map<number, Promise<T>>();
   return (seite) => {
-    const da = gelesen.get(seite);
-    if (da) return da;
-    const neu = lesen(seite);
-    gelesen.set(seite, neu);
-    neu.catch(() => gelesen.delete(seite));
-    return neu;
+    const text = gelesen.get(seite) ?? lesen(seite);
+    gelesen.set(seite, text);
+    return text;
   };
 }

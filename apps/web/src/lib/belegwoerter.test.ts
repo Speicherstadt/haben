@@ -50,6 +50,19 @@ describe("Wörter einer Belegseite für die Tastatur (#2289)", () => {
     expect(texte(seite(zeile(wort("KONTOR", 50, 38, 150, 40)), ...adresse))).toEqual([["Beispielweg"], ["KONTOR", "20095"], ["Hamburg"]]);
   });
 
+  it("summiert kleine Abstände nicht: Steht die rechte Spalte eine halbe Zeile tiefer, bleiben die Zeilen getrennt", () => {
+    const versetzt = seite(
+      zeile(wort("Rechnungsnummer", 50, 80)),
+      zeile(wort("Rechnungsdatum", 50, 90)),
+      zeile(wort("KN-4711", 300, 85)),
+      zeile(wort("14.12.2026", 300, 95)),
+    );
+    expect(texte(versetzt)).toEqual([
+      ["Rechnungsnummer", "KN-4711"],
+      ["Rechnungsdatum", "14.12.2026"],
+    ]);
+  });
+
   it("lässt eine gedrehte Zeile am Rand zusammen, hinter den übrigen", () => {
     const rand: Line = { rotation: 90, words: [wort("HRB", 10, 78, 8, 20), wort("4711", 10, 100, 8, 25)] };
     expect(texte(seite(rand, ...RECHNUNG.lines)).at(-1)).toEqual(["HRB", "4711"]);
@@ -99,15 +112,10 @@ describe("Wörter einer Belegseite für die Tastatur (#2289)", () => {
 });
 
 describe("Text einer Seite nur einmal holen", () => {
-  it("teilt sich eine Anfrage je Seite, ein Fehler darf es erneut versuchen", async () => {
-    const lesen = vi.fn(async (nr: number) => {
-      if (nr === 2 && lesen.mock.calls.length < 3) throw new Error("Netz");
-      return nr;
-    });
+  it("teilt sich eine Anfrage je Seite", async () => {
+    const lesen = vi.fn(async (nr: number) => nr);
     const text = jedeSeiteEinmal(lesen);
-    expect(await Promise.all([text(1), text(1)])).toEqual([1, 1]);
-    expect(lesen).toHaveBeenCalledTimes(1);
-    await expect(text(2)).rejects.toThrow("Netz");
-    expect(await text(2)).toBe(2);
+    expect(await Promise.all([text(1), text(1), text(2)])).toEqual([1, 1, 2]);
+    expect(lesen.mock.calls).toEqual([[1], [2]]);
   });
 });

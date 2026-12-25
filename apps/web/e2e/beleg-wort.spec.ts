@@ -125,3 +125,22 @@ test("Ist Seite 2 gezeigt, führt Tab aus der Seitenansicht auf ihr Wort, nicht 
   await page.keyboard.press("Tab");
   await expect(anhang).toBeFocused();
 });
+
+test("Wer mit dem Fokus auf einem Wort weiterrollt, macht nach dem Verlassen auf der gezeigten Seite weiter", async ({ page }) => {
+  await gehe(page, adresse);
+  const wahl = page.getByLabel("Wort übernehmen in");
+  const kontor = page.getByRole("listbox", { name: "Wort übernehmen, Seite 1" }).getByRole("option", { name: "Kontor", exact: true });
+  await expect(kontor).toBeAttached();
+  await wahl.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(kontor).toBeFocused();
+  await page.getByRole("region", { name: "Seitenansicht" }).evaluate((bereich) => bereich.scrollTo(0, bereich.scrollHeight));
+  await expect(kontor).not.toBeInViewport();
+  await wahl.focus();
+  await page.keyboard.press("Tab");
+  const anhang = page.getByRole("listbox", { name: "Wort übernehmen, Seite 2" }).getByRole("option", { name: "Anhang" });
+  await expect(anhang).toBeAttached();
+  await page.keyboard.press("Tab");
+  await expect(anhang).toBeFocused();
+});

@@ -1,6 +1,6 @@
 import type { PageText } from "@speicherstadt/pdf/text-layer";
 import type { PdfViewer } from "@speicherstadt/pdf/viewer";
-import { type CSSProperties, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type FocusEvent, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { betrete, istPfeil, naechsterOrt, type Pfeil, vorwaerts, type Wortort, type Wortzeilen, wortzeilen } from "../lib/belegwoerter.ts";
 import { WORT_GRUPPE } from "../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
@@ -21,16 +21,28 @@ interface Halt {
   ort: Wortort;
 }
 
-/** Eine Seite mit ihren Zeilen; null ohne Wörter (Scan) oder wenn sich der Text nicht holen lässt */
+/** Eine Seite mit ihren Zeilen; null ohne Wörter: ein Scan, oder der Text ließ sich nicht holen */
 async function leseSeite(text: (seite: number) => Promise<PageText>, seite: number): Promise<Omit<Halt, "ort"> | null> {
-  const blatt = await text(seite).catch(() => null);
-  if (!blatt) return null;
+  const blatt = await text(seite);
   const zeilen = wortzeilen(blatt);
   return zeilen.length > 0 ? { seite, blatt, zeilen } : null;
 }
 
 /** Ob der Fokus auf einem Wort oder der Nummer einer Fundstelle steht: Rollt die Ansicht dorthin, bleibt der Halt, wo er ist */
 const fokusAufSeite = () => Boolean(document.activeElement?.closest(".wort-ebene, .fund-ebene"));
+
+/** Stellt den Halt auf das erste Wort der gezeigten Seite, außer inzwischen ist eine andere gezeigt oder der Fokus steht darauf */
+async function aufGezeigteSeite(text: (seite: number) => Promise<PageText>, gezeigt: RefObject<number>, setHalt: (halt: Halt | null) => void) {
+  const seite = gezeigt.current;
+  const da = await leseSeite(text, seite);
+  if (seite === gezeigt.current && !fokusAufSeite()) setHalt(da && { ...da, ort: { zeile: 0, wort: 0 } });
+}
+
+/** Ob von `element` im Rollbereich etwas zu sehen ist */
+function zuSehen(element: Element, bereich: Element): boolean {
+  const [oben, unten] = [element.getBoundingClientRect(), bereich.getBoundingClientRect()];
+  return oben.bottom > unten.top && oben.top < unten.bottom;
+}
 
 /** Der Halt und der Weg mit den Pfeilen. Ohne `text` (gesperrter Beleg, Bild) gibt es keinen */
 export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => Promise<PageText>) | null) {
@@ -45,10 +57,7 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
     const ab = viewer.subscribe(({ page, pages }) => {
       if (pages === 0 || page === gezeigt.current) return;
       gezeigt.current = page;
-      if (fokusAufSeite()) return;
-      void leseSeite(text, page).then((da) => {
-        if (page === gezeigt.current && !fokusAufSeite()) setHalt(da && { ...da, ort: { zeile: 0, wort: 0 } });
-      });
+      if (!fokusAufSeite()) void aufGezeigteSeite(text, gezeigt, setHalt);
     });
     return () => {
       gezeigt.current = 0;
@@ -83,6 +92,16 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
   }
 
   /**
+   * Kommt der Fokus in den Rollbereich zurück, holt der Halt nach, was er nicht mitgemacht hat: Wer mit dem Rad weiterrollt,
+   * solange der Fokus auf einem Wort steht, soll danach auf der gezeigten Seite weitermachen. Ist das Wort noch zu sehen, bleibt es
+   */
+  function holeNach(event: FocusEvent) {
+    if (!text || gezeigt.current === 0 || halt?.seite === gezeigt.current || fokusAufSeite()) return;
+    if (knopf.current && zuSehen(knopf.current, event.currentTarget)) return;
+    void aufGezeigteSeite(text, gezeigt, setHalt);
+  }
+
+  /**
    * Tab aus dem Rollbereich der Seiten (er enthält den Halt) führt gleich auf das Wort. Sonst kämen zuerst die Nummern der
    * Fundstellen auf den Seiten davor, und die Ansicht spränge dorthin zurück
    */
@@ -94,7 +113,7 @@ export function useWortHalt(viewer: PdfViewer | null, text: ((seite: number) => 
     knopf.current?.focus();
   }
 
-  return { halt, knopf, gehe, betreteMitTab };
+  return { halt, knopf, gehe, holeNach, betreteMitTab };
 }
 
 const prozent = (teil: number, ganzes: number) => `${Math.round((teil / ganzes) * 100_000) / 1000}%`;
