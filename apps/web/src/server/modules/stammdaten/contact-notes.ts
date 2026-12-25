@@ -132,15 +132,18 @@ export async function importLegacyContactNotes(tx: Tx, actor: string, source: Le
     .where(and(eq(a.tableName, "contact_notes"), eq(a.action, "INSERT"), sql`${a.newValue} ->> 'source' = ${source}`));
   const known = new Set(earlier.map((row) => noteKey(row.contactId, row.externalId)));
   const fresh = notes.filter((note) => !known.has(noteKey(note.contactId, note.externalId)));
+  const inserted: { id: string }[] = [];
   for (const start of Array.from({ length: Math.ceil(fresh.length / BATCH) }, (_, i) => i * BATCH)) {
-    await tx.insert(n).values(fresh.slice(start, start + BATCH).map((note) => ({ ...note, source, createdBy: actor })));
+    const rows = fresh.slice(start, start + BATCH).map((note) => ({ ...note, source, createdBy: actor }));
+    // Hängt eine bekannte Notiz in der Quelle jetzt an einem anderen Kontakt, bleibt sie in Haben, wo sie ist
+    inserted.push(...(await tx.insert(n).values(rows).onConflictDoNothing().returning({ id: n.id })));
   }
   await followSource(
     tx,
     source,
     notes.filter((note) => known.has(noteKey(note.contactId, note.externalId))),
   );
-  return fresh.length;
+  return inserted.length;
 }
 
 /** In der Quelle bearbeitete Notizen, die in Haben noch niemand geändert hat */
