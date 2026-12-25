@@ -14,7 +14,7 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 export const actor = "test-user";
 
-export type Zeile = { netto: number; satz: 1900 | 700 | 0 };
+export type Zeile = { netto: number; satz: 1900 | 700 | 0; kost1Id?: string };
 
 export interface Art {
   taxTreatment?: "regulaer" | "kleinunternehmer" | "reverse_charge";
@@ -111,7 +111,7 @@ export function draftInput(u: Umgebung, zeilen: Zeile[], art: Art) {
     ...(art.currency ? { currency: art.currency, exchangeRate: art.exchangeRate } : {}),
     lines: zeilen
       .filter((z) => z.netto !== 0)
-      .map((z) => ({ description: `Leistung ${z.satz}`, quantity: 1000, unit: "Psch." as const, unitPrice: z.netto, taxRate: z.satz })),
+      .map((z) => ({ description: `Leistung ${z.satz}`, quantity: 1000, unit: "Psch." as const, unitPrice: z.netto, taxRate: z.satz, kost1Id: z.kost1Id })),
   };
 }
 
@@ -147,6 +147,22 @@ export async function groessteMinderung(u: Umgebung, original: string, satz: Zei
     else hi = mid;
   }
   return lo;
+}
+
+/**
+ * Ausbuchung mit vorgegebenen Anteilen je Satz, die zusammen den Betrag ergeben: so, wie Haben sie bis #3906 bei offener
+ * Korrektur gebucht hat. Nahm die Korrektur einen Satz ganz zurück, fehlte dessen Zeile.
+ */
+export async function alteAusbuchung(
+  invoiceId: string,
+  taxShares: TaxShare[],
+  { kind = "skonto", date = "2026-10-05" }: { kind?: "skonto" | "forderungsausfall"; date?: string } = {},
+) {
+  const { bookWriteOff } = await import("../bank/index.ts");
+  const { openBooks } = await import("../buchhaltung/index.ts");
+  const { withActor } = await import("../../db/actor.ts");
+  const amount = taxShares.reduce((summe, a) => summe + a.base + a.tax, 0);
+  await withActor(actor, async (tx) => bookWriteOff(tx, await openBooks(tx), { kind, invoiceId, date, amount }, { taxShares }));
 }
 
 /** Gebuchte Anteile aller Ausbuchungen (Skonto, Forderungsausfall) einer Rechnung je Satz, wie in write_offs */
