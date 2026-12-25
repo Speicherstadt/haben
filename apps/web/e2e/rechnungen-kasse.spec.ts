@@ -643,6 +643,12 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   await kontoForm.getByRole("button", { name: "Konto anlegen" }).click();
   // Das neue Konto ist gewählt: seine Karte steht in der Leiste (#1951)
   await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Girokonto/ })).toHaveAttribute("aria-current", "page");
+  // Ein zweites Konto, damit Rückfrage und Datei nachweislich das gewählte nehmen (#4078)
+  await kontoVerbinden(page, "Konto ohne Abruf anlegen");
+  await kontoForm.getByRole("textbox", { name: "Name" }).fill("Zweitkonto");
+  await kontoForm.getByRole("textbox", { name: "IBAN" }).fill("DE75 5121 0800 1245 1261 99");
+  await kontoForm.getByRole("button", { name: "Konto anlegen" }).click();
+  await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Zweitkonto/ })).toHaveAttribute("aria-current", "page");
 
   await go("/lastschriften");
   const form = page.getByRole("form", { name: "SEPA-Lastschrift erzeugen" });
@@ -672,17 +678,34 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   await expect(page).toHaveURL(/einzug=\d{4}-\d{2}-\d{2}/);
   await alle.click();
   await expect(form.getByText("1 ausgewählt · 297,50 €")).toBeVisible();
+  // Erst die Rückfrage (#4078), per Tastatur: Der Fokus steht auf „Abbrechen“, Abbrechen erzeugt nichts und behält die Auswahl
+  await form.getByLabel("Konto, auf das das Geld kommt").selectOption({ label: "Zweitkonto · DE75 5121 0800 1245 1261 99" });
+  const erzeugen = form.getByRole("button", { name: "Lastschriftdatei erzeugen" });
+  const dialog = page.getByRole("dialog", { name: "Lastschriftdatei erzeugen?" });
+  await erzeugen.press("Enter");
+  await faktenZeigen(page, "Lastschriften", "Summe", "Konto", "Dateien");
+  await expect(dialog.locator("dd")).toHaveText(["1", /^297,50\s€$/, /^Zweitkonto · DE75\s5121\s0800\s1245\s1261\s99$/, "1"]);
+  await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(erzeugen).toBeFocused();
+  await expect(zeile).toBeChecked();
+  await expect(page.getByRole("region", { name: "Erzeugte Dateien" })).toHaveCount(0);
   const download = page.waitForEvent("download");
-  await form.getByRole("button", { name: "Lastschriftdatei erzeugen" }).click();
+  await erzeugen.click();
+  await bestaetigen(page, "Datei erzeugen");
   const datei = await download;
   expect(datei.suggestedFilename()).toMatch(/^HABEN-[0-9A-F]{16}\.xml$/);
   const { readFile } = await import("node:fs/promises");
   const xml = await readFile((await datei.path())!, "utf8");
   expect(xml).toContain("urn:iso:std:iso:20022:tech:xsd:pain.008.001.08");
   expect(xml).toContain("<MndtId>AB-2026-01</MndtId>");
+  expect(xml).toContain("<CdtrAcct><Id><IBAN>DE75512108001245126199</IBAN></Id></CdtrAcct>");
   expect(xml).toContain("<SeqTp>FRST</SeqTp>");
   // formatEuro trennt den Betrag mit einem geschützten Leerzeichen vom Euro-Zeichen
   await expect(page.getByText(/1 Lastschrift über 297,50\s€/)).toBeVisible();
+  // Der Auslöser ist jetzt gesperrt: Der Fokus steht auf dem Ergebnis statt am Anfang der Seite
+  await expect(form.getByRole("status").filter({ hasText: "erzeugt" })).toBeFocused();
   await expect(form.getByRole("checkbox", { name: /Alpenblick Media AG .* einziehen/ })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Erzeugte Dateien" })).toContainText("297,50 €");
 });

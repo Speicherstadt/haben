@@ -361,6 +361,10 @@ jobs:
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
           # Der gebaute Server statt des Entwicklungsservers
           E2E_SERVER_COMMAND: bun .output/server/index.mjs
+      # Einmal je Lauf genügt, der Build ist in allen Teilen derselbe; nach den Tests, damit deren Ergebnis nicht fehlt
+      - name: Code beim Start
+        if: ${{ !cancelled() && matrix.teil == 1 }}
+        run: bun scripts/startcode/pruefen.ts
       # Budget je Teil 5 Minuten (docs/entwicklung.md, Tests): ab 4:30 eine Warnung, kein Fehlschlag
       - name: Dauer des Teils
         if: always() && env.E2E_START != ''
