@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireFreshLogin } from "../frische-anmeldung.ts";
 import { ENTWURF_TOOLS } from "../modules/api/index.ts";
 import {
   createMcpToken,
@@ -47,7 +48,10 @@ export const setMcpEnabledFn = createServerFn({ method: "POST" })
 export const createMcpTokenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(mcpTokenInputSchema)
-  .handler(({ data, context }) => createMcpToken(data, new Date(), context.user.id));
+  .handler(({ data, context }) => {
+    requireFreshLogin(context.user.signedInAt, "Ein API-Token legst du");
+    return createMcpToken(data, new Date(), context.user.id);
+  });
 
 export const revokeMcpTokenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

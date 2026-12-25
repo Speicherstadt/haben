@@ -59,7 +59,7 @@ An wen Fristerinnerungen gehen, stellst du unter [E-Mail](einrichtung-email.md) 
 
 Einladungen gibt es im Standardmodus. Im SSO-Modus entsteht der Zugang ohne Einladung, siehe [Im SSO-Modus](#im-sso-modus).
 
-1. Unter **Einstellungen › Sicherheit › Zugänge** die Rolle wählen, eine Bezeichnung eintragen, etwa den Namen der Person oder der Kanzlei, und **Einladungslink erzeugen**. Bei **Inhaber** geht das nur in den ersten fünf Minuten nach deiner Anmeldung; danach meldest du dich ab und wieder an.
+1. Unter **Einstellungen › Sicherheit › Zugänge** die Rolle wählen, eine Bezeichnung eintragen, etwa den Namen der Person oder der Kanzlei, und **Einladungslink erzeugen**. Das geht nur in den ersten fünf Minuten nach deiner Anmeldung; danach meldest du dich ab und wieder an.
 2. Den Link kopieren und der eingeladenen Person auf einem sicheren Weg schicken. Haben zeigt ihn nur dieses eine Mal; gespeichert ist nur ein Hash.
 3. Die eingeladene Person öffnet den Link, trägt Name, E-Mail und ein Passwort mit mindestens 12 Zeichen ein und legt den Zugang an. Danach kann sie einen Passkey hinzufügen und meldet sich künftig damit an. Ist im Browser noch jemand angemeldet, etwa du beim Ausprobieren des Links, bietet die Seite erst **Abmelden** an.
 
@@ -94,7 +94,7 @@ Sperrst oder entfernst du einen Inhaber, gilt zusätzlich:
 
 Hat die eingeladene Person ihr Passwort vergessen, behält sie ihren Zugang samt Protokoll: Du schickst ihr einen Link, mit dem sie ein neues Passwort setzt. Das geht nur im Standardmodus und nur für die Steuerberatung und für Angebote und Rechnungen, solange der Zugang nicht gesperrt ist. Das Passwort eines Inhabers setzt der Betreiber mit `local-owner.ts` neu ([Kein Passkey geht mehr](installation-probleme.md#kein-passkey-geht-mehr)): Sonst könnte sich ein Inhaber unter dem Namen des anderen anmelden.
 
-1. Unter **Einstellungen › Sicherheit › Zugänge** im Menü **⋯** des Zugangs **Link für neues Passwort** wählen.
+1. Unter **Einstellungen › Sicherheit › Zugänge** im Menü **⋯** des Zugangs **Link für neues Passwort** wählen, wie beim Einladen in den ersten fünf Minuten nach deiner Anmeldung.
 2. Den Link kopieren und auf einem sicheren Weg schicken. Haben zeigt ihn nur dieses eine Mal; gespeichert ist nur ein Hash.
 3. Die eingeladene Person öffnet den Link, setzt ein Passwort mit mindestens 12 Zeichen und meldet sich danach damit an.
 

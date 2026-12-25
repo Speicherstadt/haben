@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { freshLogin } from "../../frische-anmeldung.ts";
+import { freshLogin, requireFreshLogin } from "../../frische-anmeldung.ts";
 import { ssoOnly } from "../../sso-policy.ts";
 import { lockTokenResponsibility } from "../../token-responsibility.ts";
 
@@ -35,18 +35,14 @@ export async function withManagement<T>(actor: string, work: (tx: Tx) => Promise
 }
 
 /**
- * Einen Inhaber dazuholen, sperren, freigeben oder entfernen darf nur, wer sich gerade angemeldet hat: Der Schritt gibt
- * oder nimmt alle Rechte der Instanz. Die Rolle eines Kontos ändert sich nie (Trigger user_role_fixed), deshalb reicht der
+ * Einen Inhaber sperren, freigeben oder entfernen darf nur, wer sich gerade angemeldet hat: Der Schritt gibt oder nimmt alle
+ * Rechte der Instanz. Die Rolle eines Kontos ändert sich nie (Trigger user_role_fixed), deshalb reicht der
  * Blick vor der Transaktion.
  */
-export async function requireFreshForOwner(signedInAt: Date, affected: { role: string } | { userId: string }): Promise<void> {
+export async function requireFreshForOwner(signedInAt: Date, userId: string): Promise<void> {
   if (freshLogin(signedInAt)) return;
-  const role =
-    "role" in affected ? affected.role : (await db.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, affected.userId)))[0]?.role;
-  if (role !== "inhaber") return;
-  throw new ZugangError(
-    "Zugänge von Inhabern änderst du zu deiner Sicherheit nur in den ersten fünf Minuten nach der Anmeldung. Bitte melde dich ab und wieder an.",
-  );
+  const [row] = await db.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId));
+  if (row?.role === "inhaber") requireFreshLogin(signedInAt, "Zugänge von Inhabern änderst du");
 }
 
 /** Ein Zugang mit lokaler Rolle; seine Tokens und seine Zeile bleiben bis zum Ende der Transaktion gesperrt */

@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
+import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { gehe, serverAufrufe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 import { currentDay, USER, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
@@ -486,6 +487,7 @@ test("DATEV-Personenkonten: die Steuerberatung liest auf ihrer Startseite, warum
   // Zugang für die Steuerberatung wie in steuerberatung.spec.ts
   await go("/einstellungen?bereich=sicherheit");
   await page.getByLabel("Bezeichnung").fill("Kanzlei Personenkonten");
+  await sitzungAuffrischen(DURCHLAUF);
   await page.getByRole("button", { name: "Einladungslink erzeugen" }).click();
   const link = page.getByRole("textbox", { name: /Einladungslink für/ });
   await expect(link).toHaveValue(/\/einladung\//);
@@ -1419,6 +1421,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
   await rechte.getByRole("group", { name: "Rechnungen" }).getByRole("button", { name: "Entwürfe" }).click();
   await rechte.getByRole("group", { name: "Belege" }).getByRole("button", { name: "Hochladen" }).click();
+  await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const token = await page.getByLabel(/Token für „Shop-Automation“/).inputValue();
   expect(token).toMatch(/^hb_/);
@@ -1496,6 +1499,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
   await rechte.getByRole("group", { name: "Rechnungen" }).getByRole("button", { name: "Entwürfe" }).click();
+  await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const auth = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Entwürfe“/).inputValue()}` };
   const kontakte = (await (await page.request.get("/api/v1/kontakte?q=Nordwerk", { headers: auth })).json()) as { data: { id: string }[] };
@@ -1518,6 +1522,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
   await form.getByLabel("Quelle des Dienstes").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
+  await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
   await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
@@ -1540,6 +1545,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await unbezahlt.check();
   await form.getByLabel("Quelle des Dienstes").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
+  await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   await expect(page.getByLabel(/Token für „Shop-Abo“/)).toBeVisible();
   await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop, auch unbezahlte Entwürfe/)).toBeVisible();
@@ -1566,6 +1572,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await expect(unbezahlt).toHaveCount(0);
   await form.getByLabel("Quelle des Dienstes").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
+  await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const mahnen = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Mahnen“/).inputValue()}` };
   await expect(page.getByText(/^Nur für Rechnungen der Quelle e2eshop$/)).toBeVisible();
@@ -1584,6 +1591,7 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   await expect(unbezahlt).toHaveCount(0);
   await form.getByLabel("Quelle des Dienstes").click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
+  await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const lieferscheine = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Lieferscheine“/).inputValue()}` };
   await expect(page.getByText(/^Nur für Lieferscheine der Quelle e2eshop$/)).toBeVisible();
@@ -1605,6 +1613,7 @@ test("Entwürfe einer Quelle gemeinsam freigeben: prüfen, Grund nennen, Auswahl
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
   await rechte.getByRole("group", { name: "Rechnungen" }).getByRole("button", { name: "Entwürfe" }).click();
+  await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const headers = { Authorization: `Bearer ${await page.getByLabel(/Token für „Abo-Entwürfe“/).inputValue()}` };
   const kontakte = (await (await page.request.get("/api/v1/kontakte?q=Nordwerk", { headers })).json()) as { data: { id: string }[] };
@@ -1663,6 +1672,7 @@ test("Adressbuch per CardDAV (#3554): Token als Passwort, Karten lesen, nichts s
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByText("Weitere Rechte").click();
   await rechte.getByRole("checkbox", { name: /adressbuch:lesen/ }).check();
+  await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const token = await page.getByLabel(/Token für „Adressbuch Handy“/).inputValue();
   await expect(page.getByText(/Fürs Adressbuch im Handy \(CardDAV-Account\): Server/)).toBeVisible();

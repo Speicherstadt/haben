@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { ANONYMOUS, firstLink, SESSION, USER, YEAR } from "./daten.ts";
+import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
@@ -23,6 +24,7 @@ async function axe(p: Page) {
 async function invite(owner: Page, label: string): Promise<string> {
   await gehe(owner, "/einstellungen?bereich=sicherheit");
   await owner.getByLabel("Bezeichnung").fill(label);
+  await sitzungAuffrischen();
   await owner.getByRole("button", { name: "Einladungslink erzeugen" }).click();
   const link = owner.getByRole("textbox", { name: /Einladungslink für/ });
   await expect(link).toHaveValue(/\/einladung\//);
