@@ -186,6 +186,42 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
     await expect(abrechnen(ls.id)).resolves.toMatchObject({ status: "draft" });
   });
 
+  it("Ersatz nach Storno: nicht, wenn die Lieferung inzwischen über die Bestätigung berechnet ist", async () => {
+    const a = await bestaetigung([SG]);
+    const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    // Früher berechnet: Diese Rechnung steht für die andere Lieferung, sie macht die neue nicht wett
+    await geliefert(a.id, "2026-10-12", [{ position: 1, quantity: 6_000 }]);
+    const erste = await fest((await abrechnen(ls.id)).id);
+    await fest((await r.confirmationToInvoice(actor, a.id, heute, { scope: "geliefert" })).id);
+    await r.cancelInvoice(actor, erste.id, heute);
+    const neu = await r.confirmationToInvoice(actor, a.id, heute, { scope: "geliefert" });
+    expect(neu).toMatchObject({ net: 100_000 });
+    const ersatz = () => r.copyInvoice(actor, erste.id, heute, { replacement: true });
+    const meldung = `Lieferschein ${ls.number} ist seit dem Storno über die Auftragsbestätigung ${a.number} schon ganz oder teilweise berechnet; rechne einen offenen Rest dort ab.`;
+    await expect(ersatz()).rejects.toThrow(meldung);
+    const zweite = await fest(neu.id);
+    await expect(ersatz()).rejects.toThrow(meldung);
+    await r.cancelInvoice(actor, zweite.id, heute);
+    expect(await fest((await ersatz()).id)).toMatchObject({ net: 100_000 });
+  }, 30_000);
+
+  it("Ersatz nach Storno: geht neben dem im Voraus berechneten Rest und neben einer neu berechneten anderen Lieferung", async () => {
+    const a = await bestaetigung([SG]);
+    const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const erste = await fest((await abrechnen(ls1.id)).id);
+    await fest((await r.confirmationToInvoice(actor, a.id, heute)).id);
+    await r.cancelInvoice(actor, erste.id, heute);
+    expect(await fest((await r.copyInvoice(actor, erste.id, heute, { replacement: true })).id)).toMatchObject({ net: 100_000 });
+
+    const b = await bestaetigung([SG]);
+    const ls2 = await geliefert(b.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);
+    const zweite = await fest((await abrechnen(ls2.id)).id);
+    await r.cancelInvoice(actor, zweite.id, heute);
+    await geliefert(b.id, "2026-10-12", [{ position: 1, quantity: 3_000 }]);
+    await fest((await r.confirmationToInvoice(actor, b.id, heute, { quantities: [{ position: 1, quantity: 3_000 }] })).id);
+    expect(await fest((await r.copyInvoice(actor, zweite.id, heute, { replacement: true })).id)).toMatchObject({ net: 100_000 });
+  }, 30_000);
+
   it("zwei gleichzeitige Aufrufe: nur einer bekommt den Lieferschein", async () => {
     const a = await bestaetigung([SG]);
     const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 4_000 }]);

@@ -13,7 +13,7 @@ import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import { quoteBilledProblem } from "./confirmation-invoice.ts";
 import { overlappingConfirmations } from "./confirmation-selection.ts";
 import { type BillingNote, billingProblems, notesById } from "./delivery-note-billable.ts";
-import { lockDeliveryNotes } from "./delivery-note-billed.ts";
+import { lockConfirmationBilling, lockDeliveryNotes } from "./delivery-note-billed.ts";
 import type { DraftInput, LineInput } from "./draft-schema.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { assertCustomer, insertDraft } from "./invoice-drafts.ts";
@@ -282,7 +282,7 @@ export async function deliveryNotesToInvoice(actor: string, noteIds: string[], t
   }
   return withActor(actor, async (tx) => {
     // Reihenfolge überall: Bestätigungen, Lieferscheine, Angebote; so sieht „Rechnung erstellen“ an der Bestätigung diesen Entwurf
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.auftragsbestaetigung-rechnung'))`);
+    await lockConfirmationBilling(tx);
     await lockDeliveryNotes(tx);
     const { notes, contactId } = await selectedNotes(tx, ids);
     await assertCustomer(tx, contactId);

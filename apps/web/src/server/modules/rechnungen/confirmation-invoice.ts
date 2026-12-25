@@ -9,7 +9,7 @@ import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import { mitVorlage } from "./beleg-platzhalter.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { invoicedByPosition } from "./confirmation-invoiced.ts";
-import { billsConfirmation } from "./delivery-note-billed.ts";
+import { billsConfirmation, lockConfirmationBilling } from "./delivery-note-billed.ts";
 import { deliveriesOfConfirmation, orderState, withDetail } from "./delivery-notes.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import type { ExternalReference } from "./external-reference.ts";
@@ -187,7 +187,7 @@ async function lockedQuote(tx: Tx, quoteId: string | null, confirmationId: strin
 export async function confirmationToInvoice(actor: string, confirmationId: string, today: string, options: ConfirmationInvoiceOptions = {}): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     // ponytail: eine Sperre für alle Bestätigungen, Rechnungen dazu entstehen selten gleichzeitig
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.auftragsbestaetigung-rechnung'))`);
+    await lockConfirmationBilling(tx);
     const { confirmation, order } = await orderState(tx, confirmationId);
     const quote = await lockedQuote(tx, confirmation.quoteId, confirmationId);
     const invoiced = await invoicedByPosition(tx, confirmationId);

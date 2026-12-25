@@ -14,6 +14,9 @@ const l = schema.invoiceLines;
 /** Eine Sperre für Lieferscheine: Festschreiben, Storno, Korrektur und Abrechnen warten aufeinander */
 export const lockDeliveryNotes = (tx: Tx) => tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.lieferscheine'))`);
 
+/** Eine Sperre für Rechnungen zur Bestätigung; Reihenfolge überall: Bestätigungen, Lieferscheine, Angebote */
+export const lockConfirmationBilling = (tx: Tx) => tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.auftragsbestaetigung-rechnung'))`);
+
 /** Verschiedene Lieferscheine der Positionen */
 export const noteIdsOf = (lines: readonly { deliveryNoteId?: string | null }[]): string[] => [
   ...new Set(lines.flatMap((line) => (line.deliveryNoteId ? [line.deliveryNoteId] : []))),

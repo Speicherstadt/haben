@@ -2,6 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { hasDeliveryNoteLines, invoicesNaming, invoicesOfNotes, lockDeliveryNotes, noteIdsOf, onInvoice } from "./delivery-note-billed.ts";
 import { cancellationsAndReplacements } from "./delivery-notes-list.ts";
+import { rebilledProblems } from "./delivery-note-rebilled.ts";
 import { InvoiceError } from "./invoice-error.ts";
 
 /* Bezug der Rechnungspositionen auf Lieferscheine prüfen (#3546), beim Speichern und beim Festschreiben */
@@ -53,8 +54,11 @@ export async function lockForNotes(tx: Tx, invoiceId: string | null, lines: Note
   if (noteIdsOf(lines).length > 0 || (invoiceId && (await hasDeliveryNoteLines(tx, invoiceId)))) await lockDeliveryNotes(tx);
 }
 
-export async function assertDeliveryNotes(tx: Tx, invoice: Checked, lines: NoteLines) {
-  const problems = await deliveryNoteProblems(tx, invoice, lines);
+/** Beim Speichern; ein neuer Entwurf nimmt auch keine Lieferung, die seit dem Storno über die Bestätigung berechnet ist. Danach zählt er dort selbst mit */
+export async function assertDeliveryNotes(tx: Tx, invoice: Checked, lines: Parameters<typeof rebilledProblems>[1]) {
+  const found = await deliveryNoteProblems(tx, invoice, lines);
+  const isNew = invoice.id === null && invoice.kind === "rechnung" && noteIdsOf(lines).length > 0;
+  const problems = found.length === 0 && isNew ? await rebilledProblems(tx, lines) : found;
   if (problems.length > 0) throw new InvoiceError(`${problems.join(", ")}.`);
 }
 

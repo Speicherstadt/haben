@@ -1,6 +1,7 @@
 import { withActor } from "../../db/actor.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
 import { contactPersonProblem } from "../stammdaten/index.ts";
+import { lockConfirmationBilling } from "./delivery-note-billed.ts";
 import { draftInputOf } from "./external-reference.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { draftSchema } from "./draft-schema.ts";
@@ -37,6 +38,8 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
       ? { lines: vorlage.lines.map((line) => ({ ...line, deliveryNoteId: null })), despatchAdviceReference: "" }
       : {};
   return withActor(actor, async (tx) => {
+    // Vor den Lieferscheinen: Sonst berechnete die Bestätigung dieselbe Lieferung gleichzeitig
+    if (replacement && lines.some((line) => line.deliveryNoteId)) await lockConfirmationBilling(tx);
     await assertCustomer(tx, invoice.contactId);
     const personActive = (await contactPersonProblem(tx, invoice.contactId, invoice.contactPersonId)) === null;
     const input = draftSchema.parse({
