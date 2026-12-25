@@ -756,6 +756,7 @@ test("E-Mail-Versand: Tab aus dem letzten Feld und Enter entfernt den Zugang nic
   await karte.getByLabel("Passwort", { exact: true }).fill("geheim");
   await karte.getByLabel("Absender", { exact: true }).fill("rechnung@nordlicht.example");
   await karte.getByLabel("Erinnerungen an", { exact: true }).fill("max@nordlicht.example");
+  await sitzungAuffrischen("rueckfragen");
   await karte.getByRole("button", { name: "Speichern" }).click();
   await expect(karte.getByRole("status")).toHaveText("E-Mail-Zugang gespeichert.");
   await go("/einstellungen?bereich=email");

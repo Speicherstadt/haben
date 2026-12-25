@@ -50,7 +50,7 @@ export const createMcpTokenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(mcpTokenInputSchema)
   .handler(({ data, context }) => {
-    requireFreshLogin(context.user.signedInAt, "Ein API-Token legst du");
+    requireFreshLogin(context.user.signedInAt, "API-Tokens erzeugst du");
     return createMcpToken(data, new Date(), context.user.id);
   });
 
@@ -66,6 +66,7 @@ export const reactivateMcpTokenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid() }))
   .handler(async ({ data, context }) => {
+    requireFreshLogin(context.user.signedInAt, "API-Tokens reaktivierst du");
     await reactivateMcpToken(context.user.id, data.id);
     return { ok: true };
   });

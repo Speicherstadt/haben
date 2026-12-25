@@ -19,6 +19,7 @@ export {
   mailTemplatesSchema,
   mitAbsender,
   putMailTemplates,
+  mailTargetChanged,
   saveMailSettings,
   saveMailTemplates,
   send,

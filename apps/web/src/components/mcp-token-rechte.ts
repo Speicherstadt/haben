@@ -137,6 +137,18 @@ export const REST_BEREICHE: readonly RestBereich[] = [
     ],
   },
   {
+    id: "bank",
+    label: "Bankumsätze",
+    stufen: [
+      { value: "aus", label: "Aus", name: "Kein Zugriff auf Bankumsätze" },
+      {
+        value: "bank:lesen",
+        label: "Lesen",
+        name: "Bankumsätze aller Konten, auch privater, mit Gegenpartei, Verwendungszweck und Zuordnungen lesen (bank:lesen)",
+      },
+    ],
+  },
+  {
     id: "anlagen",
     label: "Anlagen",
     stufen: [

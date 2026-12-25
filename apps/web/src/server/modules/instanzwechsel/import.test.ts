@@ -66,6 +66,7 @@ type Datei = Zeile & {
   articles: Zeile[];
   contacts: Zeile[];
   contactPersons: Zeile[];
+  contactNotes: Zeile[];
   textBlocks: Zeile[];
   ownAccounts: Zeile[];
 };
@@ -82,6 +83,7 @@ function vergleichbar(datei: Datei) {
     articles: ohneId(datei.articles).map((zeile) => gesetzt(zeile, "archivedAt")),
     contacts: datei.contacts.map((zeile) => gesetzt(zeile, "archivedAt")),
     contactPersons: ohneId(datei.contactPersons).map((zeile) => gesetzt(zeile, "deactivatedAt")),
+    contactNotes: ohneId(datei.contactNotes),
     textBlocks: ohneId(datei.textBlocks).map((zeile) => gesetzt(zeile, "archivedAt")),
     ownAccounts: ohneId(datei.ownAccounts).map((zeile) => gesetzt(zeile, "archivedAt")),
   };
@@ -107,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   const neuBeginnen = () =>
     leeren(
       sql,
-    )`truncate company, einrichtung, bankverbindungen, contacts, contact_versions, contact_persons, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
+    )`truncate company, einrichtung, bankverbindungen, contacts, contact_versions, contact_persons, contact_notes, text_blocks, articles, units, own_accounts, beleg_layouts, letterhead_profiles,
       custom_fonts, quote_default_attachments, custom_pages, procedure_details, invoice_number_counters, quote_number_counters,
       mail_settings, tags, contact_tags, audit_log, audit_chain cascade`;
 
@@ -136,6 +138,9 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
         'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711', 30, 'Hallo Nordwerk-Team')`;
     await sql`insert into contacts(id, is_customer, is_supplier, name, archived_at) values (${LIEFERANT}, false, true, 'Altlieferant KG', now())`;
     await sql`insert into contact_persons(contact_id, name, funktion, anrede, is_default, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', true, 'test-user')`;
+    await sql`insert into contact_notes(contact_id, text, created_by, created_at, updated_by, updated_at, source, external_id) values
+      (${KUNDE}, 'Zahlt per Lastschrift', 'jemand', '2025-03-14T08:12:01Z', null, null, 'sevdesk', '301'),
+      (${KUNDE}, 'Rahmenvertrag bis 2028', 'jemand', '2026-05-01T08:00:00Z', 'jemand', '2026-06-01T08:00:00Z', null, null)`;
     // Tags (#2377): einer am Kunden, einer an keinem Kontakt, der fällt beim Übernehmen weg
     await sql`insert into tags(name) values ('Stammkunde'), ('Messe 2026'), ('Unbenutzt')`;
     await sql`insert into contact_tags(contact_id, tag_id) select ${KUNDE}, id from tags where name in ('Stammkunde', 'Messe 2026')`;
@@ -1249,6 +1254,39 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select name, is_default, deactivated_at is not null as deaktiviert from contact_persons`).toEqual([
       { name: "Jana Peters", is_default: false, deaktiviert: true },
     ]);
+  });
+
+  it("nimmt Notizen am Kontakt mit ihrer Zeit mit; eine Datei der Version 44 hat keine (#2378)", async () => {
+    await testinstanz();
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(
+      await sql`select contact_id, text, created_by, extract(epoch from created_at)::int as created_at, updated_by,
+      extract(epoch from updated_at)::int as updated_at, source, external_id from contact_notes order by 4`,
+    ).toEqual([
+      {
+        ...{ contact_id: KUNDE, text: "Zahlt per Lastschrift", created_by: actor, created_at: Date.parse("2025-03-14T08:12:01Z") / 1000 },
+        ...{ updated_by: null, updated_at: null, source: "sevdesk", external_id: "301" },
+      },
+      {
+        ...{ contact_id: KUNDE, text: "Rahmenvertrag bis 2028", created_by: actor, created_at: Date.parse("2026-05-01T08:00:00Z") / 1000 },
+        ...{ updated_by: actor, updated_at: Date.parse("2026-06-01T08:00:00Z") / 1000, source: null, external_id: null },
+      },
+    ]);
+
+    await neuBeginnen();
+    const { sha256: _, contactNotes: _n, ...inhalt } = einstellungen(zip);
+    const alt = withChecksum({ ...inhalt, version: 44 });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select 1 from contact_notes`).toHaveLength(0);
+    expect(await sql`select name from contact_persons`).toHaveLength(1);
+  });
+
+  it("nimmt eine Notiz aus sevDesk mit, die länger ist, als Haben sie schreiben lässt (#2378)", async () => {
+    await testinstanz();
+    await sql`insert into contact_notes(contact_id, text, created_by, source, external_id) values (${KUNDE}, ${"x".repeat(12_000)}, 'jemand', 'sevdesk', '302')`;
+    await instanzwechsel.importSettings(actor, await exportierenUndNeu(), HEUTE);
+    expect(await sql`select length(text) as laenge from contact_notes where external_id = '302'`).toEqual([{ laenge: 12_000 }]);
   });
 
   it("lehnt ein verändertes oder beschädigtes ZIP ab, bevor es etwas schreibt", async () => {

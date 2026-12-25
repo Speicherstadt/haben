@@ -71,7 +71,9 @@ Unter **Kontenkollisionen** nennt die Prüfung außerdem eigene Konten, deren Nu
 - Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail an die Adresse für Erinnerungen, wenn sich etwas geändert hat, die Prüfung einen Befund meldet oder es verwaiste Dateien gibt. Mit eigenem Zugang kannst du die Mail unter Einstellungen › E-Mail abschalten. Beim [Systemversand](einrichtung-email.md#versand-über-den-betreiber) ist sie fest eingeschaltet. Die Mail nennt die Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Sie meldet auch, wenn die Prüfung scheitert.
 - Im Jahresarchiv steht der Prüfwert in `protokoll/pruefwert.txt`.
 
-Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht. Stärker sind schreibgeschützte Backups (z. B. Object Lock).
+Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht.
+
+Denselben Vergleich macht der wöchentliche [Test-Restore](installation-backup.md#test-restore) von selbst, mit dem Prüfwert in jedem älteren Backup. Er ersetzt den Prüfwert außerhalb des Servers nicht: Wer am Ziel des Backups alte Stände überschreiben kann, kann auch ihren Prüfwert ändern ([Ziel gegen Löschen schützen](installation-backup.md#ziel-gegen-löschen-schützen)). Und wer Datenbank oder App in der Hand hat, kann auch die Anzeige des Ergebnisses fälschen. Im Zweifel zählen das Log des Backup-Containers und ein Prüfwert, den du selbst aufbewahrt hast.
 
 **Nicht abgedeckt** sind stille Änderungen an Daten, die sich ändern lassen und kein Siegel haben, etwa Kontakte und Einstellungen, und an Angaben, die nach dem Festschreiben änderbar bleiben (Bezeichnung einer Anlage, Antwort auf ein Angebot). Jede Änderung über Haben steht im Änderungsprotokoll, eine Änderung an Haben vorbei findet die Prüfung dort nicht.
 
@@ -519,7 +521,7 @@ Unter **Buchungen** steht das Journal je Monat, neueste zuerst. Jede Buchung ist
 - Datum und Herkunft („Rechnung“, „Beleg“, „Verrechnung“, „Bank“, „Anlage“, „Fahrzeug“ (ein [gemietetes oder geleastes](anlagen.md#gemietete-und-geleaste-fahrzeuge)), „Pauschale“, „Arbeitszimmer“ (die [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale)), „Kasse“, „Ausbuchung“, „Vorsteuerfreigabe“ (Vorsteuer eines Belegs mit Leistungsdatum nach dem Belegdatum, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66), und Steuer nach § 13b mit Leistung nach dem Belegmonat, [§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), „Zahlung zum Beleg“ ([bar oder privat bezahlt, früher gebucht](buchhaltung-buchungssaetze.md#zahlung-zum-beleg)), „Lohn“, „Manuell“, „Import“ (aus dem [Datenimport](belegimport.md)), in GmbH und UG „Eröffnung“ und „Ausschüttung“, oder „Gegenbuchung“).
 - Buchungstext.
 - Soll- und Habenkonto, jeweils das größte. Weitere Konten stehen als „+n“ daneben.
-- Betrag und Steuerschlüssel.
+- Betrag und Steuerschlüssel. Steuer, für die kein Geld fließt (bei Ist die fällig werdende Umsatzsteuer einer Zahlung, bei § 13b und innergemeinschaftlichem Erwerb die selbst geschuldete Steuer), zählt nicht zum Betrag; sie steht in den aufgeklappten Zeilen. Die Summe unter der Liste zählt die gezeigten Beträge, sie ist deshalb nicht die Summe aller Soll-Zeilen.
 
 Aufgeklappt zeigt jede Buchung alle Zeilen mit Soll, Haben und Steuerschlüssel. Filtern lässt sich nach Text, Herkunft und dem Anfang der Kontonummer.
 

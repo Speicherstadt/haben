@@ -83,4 +83,5 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 44: Monatliche Zähler für Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine (#3632). Ältere Dateien starten sie ausgeschaltet.
 // 45: Prozentsatz der Steuer-Rücklage in den persönlichen Angaben (#1629). Eine ältere Datei hat keinen; die Firma bekommt
 // keinen (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
-export const SETTINGS_EXPORT_VERSION = 45;
+// 46: Notizen am Kontakt (contactNotes, #2378). Eine ältere Datei hat keine; ihre Kontakte kommen ohne an.
+export const SETTINGS_EXPORT_VERSION = 46;
