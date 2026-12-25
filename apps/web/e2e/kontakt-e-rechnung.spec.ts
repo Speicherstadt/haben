@@ -53,8 +53,11 @@ test("Hinweis am Beleg ohne E-Rechnung ab 2027, bis der Lieferant einen Vermerk 
   await expect(hinweis).toHaveCount(0);
   await brutto.fill("2.380,00");
   await expect(hinweis).toBeVisible();
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByText(/Gespeichert/)).toBeVisible();
+  // Gespeichert ist der Beleg, wenn der Knopf wieder gesperrt ist; eine Meldung gibt es hier nicht
+  const speichern = page.getByRole("button", { name: "Speichern", exact: true });
+  await speichern.click();
+  await expect(speichern).toBeDisabled();
+  await expect(page.getByText("Vor dem Buchen: Kategorie fehlt.")).toBeVisible();
 
   await gehe(page, kontakt);
   await vermerken(page, "darf 2027 noch sonstige Rechnungen schicken", "2027 noch ohne E-Rechnung");
