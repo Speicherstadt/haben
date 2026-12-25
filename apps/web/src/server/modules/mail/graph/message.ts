@@ -26,10 +26,10 @@ function recipients(list: string): Recipient[] {
     });
 }
 
-/** Warum Microsoft 365 Anhänge dieser Größe nicht annimmt; sonst null */
-export function graphSizeProblem(bytes: number): string | null {
+/** Warum Microsoft 365 Anhänge dieser Größe nicht annimmt; sonst null. `mitLogo`: Das Logo der Signatur (#4021) zählt in `bytes` mit */
+export function graphSizeProblem(bytes: number, mitLogo = false): string | null {
   if (bytes <= MAX_ATTACHMENT_BYTES) return null;
-  return `Die Anhänge (${megabytes(bytes)} MB) sind für den Versand über Microsoft 365 zu groß (höchstens ${megabytes(MAX_ATTACHMENT_BYTES)} MB). Verkleinere die Anhänge oder verwende SMTP.`;
+  return `Die Anhänge${mitLogo ? " samt Logo der Signatur" : ""} (${megabytes(bytes)} MB) sind für den Versand über Microsoft 365 zu groß (höchstens ${megabytes(MAX_ATTACHMENT_BYTES)} MB). Verkleinere die Anhänge oder verwende SMTP.`;
 }
 
 function megabytes(bytes: number): string {
@@ -47,7 +47,10 @@ export function buildSendMailBody(mail: OutgoingMail) {
     cid: a.cid,
     bytes: typeof a.content === "string" ? Buffer.from(a.content) : a.content,
   }));
-  const problem = graphSizeProblem(attachments.reduce((sum, a) => sum + a.bytes.length, 0));
+  const problem = graphSizeProblem(
+    attachments.reduce((sum, a) => sum + a.bytes.length, 0),
+    attachments.some((a) => a.cid),
+  );
   if (problem) throw new MailError(problem);
   return {
     message: {

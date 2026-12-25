@@ -89,5 +89,9 @@ describe("Body für sendMail", () => {
     expect(() => buildSendMailBody({ ...mail, attachments: [attachment(MAX_ATTACHMENT_BYTES - 100), attachment(101)] })).toThrow(
       "Die Anhänge (2,5 MB) sind für den Versand über Microsoft 365 zu groß (höchstens 2,5 MB). Verkleinere die Anhänge oder verwende SMTP.",
     );
+    const logo = { ...attachment(101), cid: "logo@haben" };
+    expect(() => buildSendMailBody({ ...mail, attachments: [attachment(MAX_ATTACHMENT_BYTES - 100), logo] })).toThrow(
+      "Die Anhänge samt Logo der Signatur (2,5 MB) sind",
+    );
   });
 });

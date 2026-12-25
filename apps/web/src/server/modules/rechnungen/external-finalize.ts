@@ -51,7 +51,8 @@ export async function mailProblem(invoice: Invoice, anhaenge = false): Promise<s
   if (!anhaenge || settings.transport !== "graph") return null;
   // Das Logo der Signatur (#4021) geht mit. Das PDF der Rechnung kommt noch dazu; seine Größe steht erst nach dem Festschreiben fest
   const { signatur } = await belegVersand(invoice);
-  return graphSizeProblem((await listDraftAttachments(invoice.id)).reduce((sum, a) => sum + a.size, signatur.logo?.data.length ?? 0));
+  const anhaengeUndLogo = (await listDraftAttachments(invoice.id)).reduce((sum, a) => sum + a.size, signatur.logo?.data.length ?? 0);
+  return graphSizeProblem(anhaengeUndLogo, signatur.logo !== null);
 }
 
 async function sentByMail(id: string): Promise<boolean> {

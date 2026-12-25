@@ -106,12 +106,12 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
 
   const lines = [{ description: "Gestaltung", quantity: 1000, unit: "Psch." as const, unitPrice: 100_000, taxRate: 1900 as const }];
   const kopf = { issueDate: "2026-09-05", serviceFrom: null, serviceTo: null, note: "", lines };
-  async function rechnung(letterheadProfileId: string | null = null) {
-    const draft = await invoices.createDraft(actor, { ...kopf, contactId, letterheadProfileId, paymentTermDays: 14, format: "zugferd" });
+  async function rechnung(letterheadProfileId: string | null = null, language: "de" | "en" = "de") {
+    const draft = await invoices.createDraft(actor, { ...kopf, contactId, letterheadProfileId, paymentTermDays: 14, format: "zugferd", language });
     return (await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).id;
   }
-  async function angebot() {
-    const draft = await invoices.createQuoteDraft(actor, { ...kopf, contactId, letterheadProfileId: null, validUntil: "2026-10-05" });
+  async function angebot(language: "de" | "en" = "de") {
+    const draft = await invoices.createQuoteDraft(actor, { ...kopf, contactId, letterheadProfileId: null, validUntil: "2026-10-05", language });
     return (await quotes.finalizeQuote(actor, draft.id)).id;
   }
   async function mahnung(invoiceId: string) {
@@ -188,9 +188,11 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     expect(letzte().mail.text).toBe(`Guten Tag\n\n-- \n${SIGNATUR}`);
   });
 
+  const alsGmbh = () => sql`update company set rechtsform = 'gmbh', name = 'Muster GmbH', registergericht = 'Amtsgericht Regensburg',
+    registernummer = 'HRB 4711', geschaeftsfuehrer = 'Max Mustermann'`;
+
   it("GmbH: Die Pflichtangaben bleiben und stehen unter der eigenen Signatur; das Formular zeigt beides vor dem Senden", async () => {
-    await sql`update company set rechtsform = 'gmbh', name = 'Muster GmbH', registergericht = 'Amtsgericht Regensburg', registernummer = 'HRB 4711',
-      geschaeftsfuehrer = 'Max Mustermann'`;
+    await alsGmbh();
     const id = await rechnung();
     const vorher = await invoiceMail.invoiceMailDraft(id);
     expect(vorher.signature).toMatch(/^-- \nMuster GmbH\n/);
@@ -204,6 +206,33 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     await invoiceMail.sendInvoiceMail(actor, id, nachricht);
     expect(letzte().mail.text).toBe(`Guten Tag\n\n${draft.signature}`);
     expect(letzte().mail.html).toContain("HRB 4711");
+  });
+
+  it("GmbH: Auch Mahnung und Angebot tragen die Pflichtangaben, Rechnung und Angebot auf Englisch die englischen", async () => {
+    await alsGmbh();
+    await speichern({});
+    const gesendetWieImFormular = async (entwurf: Promise<{ signature: string }>, senden: Promise<unknown>) => {
+      const { signature } = await entwurf;
+      await senden;
+      expect(letzte().mail.text).toBe(`Guten Tag\n\n${signature}`);
+      return signature;
+    };
+    const mahnungId = await mahnung(await rechnung());
+    expect(await gesendetWieImFormular(invoiceMail.dunningMailDraft(mahnungId), invoiceMail.sendDunningMail(actor, mahnungId, nachricht))).toContain(
+      "Sitz der Gesellschaft: Regensburg",
+    );
+    const deutsch = await angebot();
+    expect(await gesendetWieImFormular(invoiceMail.quoteMailDraft(deutsch), invoiceMail.sendQuoteMail(actor, deutsch, nachricht))).toContain(
+      "Sitz der Gesellschaft: Regensburg",
+    );
+    const rechnungEn = await rechnung(null, "en");
+    expect(await gesendetWieImFormular(invoiceMail.invoiceMailDraft(rechnungEn), invoiceMail.sendInvoiceMail(actor, rechnungEn, nachricht))).toContain(
+      "Registered office: Regensburg",
+    );
+    const angebotEn = await angebot("en");
+    expect(await gesendetWieImFormular(invoiceMail.quoteMailDraft(angebotEn), invoiceMail.sendQuoteMail(actor, angebotEn, nachricht))).toContain(
+      "Registered office: Regensburg",
+    );
   });
 
   it("maskiert die Signatur auf dem Weg vom Speichern bis zur Mail", async () => {
@@ -223,6 +252,27 @@ describe.skipIf(!testDatabaseUrl)("Signatur unter Mails an Kunden (Postgres, #40
     await mail.sendTestMail(actor, studio);
     expect(letzte().mail.text.endsWith("\n\n-- \nDein Studio")).toBe(true);
     expect((await sql`select attachments from mail_log`).every((l) => l.attachments.length === 0)).toBe(true);
+  });
+
+  it("Signatur, Vorlagen und Absender überschreiben sich nicht gegenseitig", async () => {
+    const vorlage = { "rechnung:de": { subject: "Unsere Rechnung", body: "Danke" } };
+    const vorlagen = { templates: vorlage, namedTemplates: [], marken: [{ id: studio, templates: vorlage }] };
+    const absender = { mailFromAddress: "hallo@studio.example", mailFromName: "Studio", mailReplyTo: "" };
+    const stand = async () => [
+      ...(await sql`select from_address, templates, signature from mail_settings`),
+      ...(await sql`select mail_from_address, mail_templates, mail_signature from letterhead_profiles where id = ${studio}`),
+    ];
+    await mail.saveMailTemplates(actor, vorlagen);
+    await stammdaten.markenAbsenderSpeichern(actor, studio, absender);
+    await speichern({ marken: [{ id: studio, signature: "Dein Studio" }] });
+    const erwartet = [
+      { from_address: zugang.fromAddress, templates: vorlage, signature: SIGNATUR },
+      { mail_from_address: absender.mailFromAddress, mail_templates: vorlage, mail_signature: "Dein Studio" },
+    ];
+    expect(await stand()).toEqual(erwartet);
+    await mail.saveMailTemplates(actor, vorlagen);
+    await stammdaten.markenAbsenderSpeichern(actor, studio, absender);
+    expect(await stand()).toEqual(erwartet);
   });
 
   it("speichert nur mit E-Mail-Zugang, höchstens 2.000 Zeichen und nichts, wenn ein Profil fehlt; der Zugang lässt sie stehen", async () => {

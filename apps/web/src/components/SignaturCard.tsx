@@ -48,12 +48,16 @@ function SignaturForm({ stored, markenprofile, pflichtangaben }: Props & { store
   const { busy, notice, setNotice, run } = useAction();
   useFokusNachSperre(busy);
 
+  const mehrere = markenprofile.length > 1;
+  // Ohne Empfänger gibt es keine Test-Mail, und die des Zugangs zeigt nie die eigene Signatur eines Profils
+  const testMailHinweis =
+    stored.reminderTo && (mehrere || !marke.waehlbar) ? ` Wie sie ankommt, zeigt die Test-Mail oben${mehrere ? " beim jeweiligen Profil" : ""}.` : "";
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
       await save({ data: { signature, signatureLogo, marken: marke.geaendert.map(({ id, wert }) => ({ id, signature: wert })) } });
-      const testMail = marke.waehlbar ? "Wie sie ankommt, zeigt die Test-Mail oben beim jeweiligen Profil." : "Wie sie ankommt, zeigt die Test-Mail oben.";
-      setNotice({ tone: "ok", text: `Signatur gespeichert. ${testMail}` });
+      setNotice({ tone: "ok", text: `Signatur gespeichert.${testMailHinweis}` });
       await router.invalidate();
     });
   }

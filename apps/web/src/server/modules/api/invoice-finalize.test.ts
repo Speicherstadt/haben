@@ -261,7 +261,9 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
       const { saveMailSignature } = await import("../mail/index.ts");
       await saveMailSignature(actor, { signature: "Max Mustermann", signatureLogo: true });
       const key = await token();
-      expect((await post(key, invoice.id, { senden: true, anhaenge: true })).status).toBe(422);
+      const abgelehnt = await post(key, invoice.id, { senden: true, anhaenge: true });
+      expect(abgelehnt.status).toBe(422);
+      expect(await abgelehnt.text()).toContain("samt Logo der Signatur (2,6 MB)");
       expect((await rechnungen.getInvoice(invoice.id))!.invoice.status).toBe("draft");
       await saveMailSignature(actor, { signature: "Max Mustermann", signatureLogo: false });
       expect(await (await post(key, invoice.id, { senden: true, anhaenge: true })).json()).toMatchObject({ versand: { status: "gesendet" } });
