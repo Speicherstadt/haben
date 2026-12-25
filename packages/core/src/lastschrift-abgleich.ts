@@ -177,9 +177,14 @@ const BANK_RETURN_WORDS = /r(ü|ue)ck(lastschrift|belastung)|\bRETURN\b|\bREJECT
 /** Nur Codes mit Ziffer, wie die Bank sie schreibt: „Tech“ steht auch in Firmennamen */
 const BANK_RETURN_CODES = new RegExp(`\\b(${KNOWN_CODES.filter((code) => /\d/.test(code)).join("|")})\\b`);
 
+/** Buchungstext eigener Überweisungen; ihren Zweck schreibt der Nutzer, etwa „Erstattung nach Rücklastschrift“ */
+const OWN_TRANSFER = /(ü|ue)berweisung|dauerauftrag/i;
+
 /** Ob die Bank den Abgang als Rückgabe bezeichnet, in ihrem Buchungstext oder im Verwendungszweck */
-const namedReturnByBank = (tx: DirectDebitTransaction, text: string) =>
-  RETURN_WORDS.test(tx.type ?? "") || BANK_RETURN_WORDS.test(text) || BANK_RETURN_CODES.test(text);
+function namedReturnByBank(tx: DirectDebitTransaction, text: string): boolean {
+  if (RETURN_WORDS.test(tx.type ?? "")) return true;
+  return !OWN_TRANSFER.test(tx.type ?? "") && (BANK_RETURN_WORDS.test(text) || BANK_RETURN_CODES.test(text));
+}
 
 /** Ob der Umsatz ausdrücklich eine andere Lastschrift nennt: eine aus Haben oder die Referenz eines anderen Programms */
 function carriesOtherReference(tx: DirectDebitTransaction, text: string, item: CollectedDirectDebit, items: CollectedDirectDebit[]): boolean {
@@ -188,7 +193,7 @@ function carriesOtherReference(tx: DirectDebitTransaction, text: string, item: C
   const own = compact(item.endToEndId);
   // Im Text kann die Bank die Referenz umbrechen, dann steht hinter EREF nur ihr Anfang
   const named = [compact(tx.endToEndId ?? ""), compact(/\bEREF[+:]\s*(\S+)/i.exec(text)?.[1] ?? "")];
-  return named.some((reference) => reference !== "" && reference !== "NOTPROVIDED" && !reference.startsWith(own) && !own.startsWith(reference));
+  return named.some((reference) => reference !== "" && !reference.startsWith("NOTPROVIDED") && !reference.startsWith(own) && !own.startsWith(reference));
 }
 
 /**
@@ -216,7 +221,7 @@ export function findUnambiguousDirectDebitReturn(tx: DirectDebitTransaction, ite
   if (!namedReturnByBank(tx, text) || carriesOtherReference(tx, text, item, items)) return null;
   const haystack = referenceText(tx);
   // „2026-041-2“ ist eine andere Nummer (`whole`), „AN-2026-041“ ein Angebot (`nenntRechnungsnummer`)
-  const namesInvoice = (number: string) => nenntRechnungsnummer(text, number) && purposeContainsNumber(text, number, "whole");
+  const namesInvoice = (number: string) => purposeContainsNumber(text, number, "whole") && nenntRechnungsnummer(text, number);
   const named = items.filter((i) => i.state !== "zurueck" && (haystack.includes(compact(i.endToEndId)) || namesInvoice(i.invoiceNumber)));
   return named.length === 1 && named[0] === item ? found : null;
 }

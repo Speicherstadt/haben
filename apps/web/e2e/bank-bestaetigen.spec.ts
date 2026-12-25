@@ -259,7 +259,7 @@ test("Vorschläge markieren (Klick, Leertaste) und gemeinsam bestätigen", async
     const automatik = dialog.getByRole("checkbox", { name: "Eindeutige Zahlungseingänge automatisch zuordnen" });
     await expect(automatik).not.toBeChecked();
     // Am Bankkonto bucht derselbe Haken auch eindeutige Rücklastschriften (#3603)
-    await expect(automatik).toHaveAccessibleDescription(/eindeutige Rücklastschrift.*Rechnung ist danach wieder offen/);
+    await expect(automatik).toHaveAccessibleDescription(/Lastschrift aus Haben eindeutig zurück.*Rechnung ist danach wieder offen/);
     await automatik.check();
     await dialog.getByRole("button", { name: "Speichern" }).click();
     await expect(dialog).toBeHidden();

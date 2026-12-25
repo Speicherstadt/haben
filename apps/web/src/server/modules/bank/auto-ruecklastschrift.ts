@@ -83,21 +83,26 @@ async function zahlungenMitBetrag(item: CollectedDirectDebit, bis: string) {
     );
 }
 
-/** Eingänge in Euro bis zu diesem Tag, die noch nicht ganz zugeordnet sind */
-async function offeneEingaenge(bis: string) {
+/**
+ * Eingänge in Euro bis zu diesem Tag, die nicht ganz auf Rechnungen gebucht sind: offene und anders verbuchte, etwa eine
+ * doppelte Gutschrift auf Geldtransit
+ */
+async function eingaengeOhneRechnung(bis: string) {
   const t = schema.bankTransactions;
+  const z = schema.allocations;
+  const aufRechnungen = sql`(select coalesce(sum(${z.amount}), 0) from ${z} where ${z.transactionId} = ${t.id} and ${z.invoiceId} is not null)`;
   return db
     .select(umsatzFelder)
     .from(t)
-    .where(and(gt(t.amount, 0), lte(t.bookingDate, bis), eq(t.currency, "EUR"), sql`${bankOpenAmountSql} > 0`));
+    .where(and(gt(t.amount, 0), lte(t.bookingDate, bis), eq(t.currency, "EUR"), sql`${t.amount} > ${aufRechnungen}`));
 }
 
 /**
  * Ob der Einzug selbst die Rechnung bezahlt hat. `gutgeschrieben` heißt nur, dass sie bezahlt ist: Hat der Kunde selbst
  * überwiesen und wartet die Gutschrift noch auf ihre Zuordnung, stünde eine bezahlte Rechnung nach der Buchung offen.
  * Sicher ist die Referenz der Lastschrift oder die Summe eines Sammlers mit mehreren Rechnungen, ohne IBAN oder mit der
- * eigenen; steht eine andere da, kann der Kunde beide Rechnungen zusammen überwiesen haben. Ist noch ein Eingang bis zur
- * Rückgabe offen, der die Gutschrift sein kann, entscheidet eine Person.
+ * eigenen; steht eine andere da, kann der Kunde beide Rechnungen zusammen überwiesen haben. Kann ein anderer Eingang bis
+ * zur Rückgabe die Gutschrift sein, offen oder anders verbucht, entscheidet eine Person.
  */
 async function durchEinzugBezahlt({ umsatz, item, items, eigeneIbans }: Ruecklastschrift): Promise<boolean> {
   const istSammelgutschrift = (zahlung: { amount: number; counterpartyIban: string | null }) =>
@@ -105,7 +110,9 @@ async function durchEinzugBezahlt({ umsatz, item, items, eigeneIbans }: Ruecklas
   const zahlungen = (await zahlungenMitBetrag(item, umsatz.bookingDate)).filter(
     (zahlung) => isDirectDebitCredit(zahlung, item, items) && (carriesDirectDebitReference(zahlung, item) || istSammelgutschrift(zahlung)),
   );
-  return zahlungen.length > 0 && !(await offeneEingaenge(umsatz.bookingDate)).some((eingang) => isDirectDebitCredit(eingang, item, items));
+  // Steht die Referenz im eigenen Feld, kommt sie von der Bank und nicht aus dem Zweck einer Überweisung
+  if (zahlungen.some((zahlung) => zahlung.endToEndId === item.endToEndId)) return true;
+  return zahlungen.length > 0 && !(await eingaengeOhneRechnung(umsatz.bookingDate)).some((eingang) => isDirectDebitCredit(eingang, item, items));
 }
 
 interface Ruecklastschrift {

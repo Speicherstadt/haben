@@ -142,6 +142,7 @@ Ein Konto hat höchstens eine Quelle: Mit Bank-, Etsy-, PayPal- oder Stripe-Abru
 Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen. Beim Lesen gilt außerdem:
 
 - Vorgemerkte Umsätze überspringt Haben und meldet ihre Anzahl.
+- Weist eine CAMT-Datei einen Abgang als Rückgabe aus, steht das als Buchungsart am Umsatz, mit dem Grund der Bank (etwa „Rückgabe AM04“).
 - CAMT-Sammelbuchungen mit eigenen Einzelbeträgen werden in einzelne Umsätze aufgeteilt.
 - Sagt eine CAMT-Datei bei einem Umsatz oder Saldo nicht eindeutig, ob er im Plus oder im Minus ist, lehnt Haben sie ab. Importiere dann den CSV-Export der Bank.
 - Eine Datei mit Umsätzen mehrerer Konten lehnt Haben ab; exportiere je Konto bzw. Pocket eine Datei.
@@ -463,10 +464,10 @@ Die Sammelgutschrift davor hebst du erst auf, wenn die Rücklastschrift aufgehob
 
 Ist am Bankkonto [**Eindeutige Zahlungseingänge automatisch zuordnen**](#eindeutige-zahlungseingänge-automatisch-zuordnen) eingeschaltet, bucht Haben eine Rücklastschrift nach dem Abruf oder Import und im stündlichen Lauf ohne Klick, genau wie **Rechnung wieder öffnen**. Dafür muss alles zutreffen:
 
-- Die Bank nennt den Abgang eine Rückgabe, im Buchungstext oder im Verwendungszweck: „Rücklastschrift“, „Rückbelastung“, „Return“, „Reject“ oder ein Grund wie `AM04`. „Rückgabe“ und „Refund“ zählen nur im Buchungstext, weil im Verwendungszweck auch eigene Erstattungen so heißen.
-- Er nennt genau eine Lastschrift aus Haben, mit ihrer Referenz (`HABEN-…`) oder mit „Rechnung“ und der ganzen Nummer, und ist nicht vor ihrem Einzug gebucht. Die Mandatsreferenz allein reicht nicht, weil jede Lastschrift des Mandats sie trägt.
+- Die Bank nennt den Abgang eine Rückgabe, im Buchungstext oder im Verwendungszweck: „Rücklastschrift“, „Rückbelastung“, „Return“, „Reject“ oder ein Grund wie `AM04`. „Rückgabe“ und „Refund“ zählen nur im Buchungstext, weil im Verwendungszweck auch eigene Erstattungen so heißen. Nennt die Bank den Abgang eine Überweisung, bucht Haben ihn nicht.
+- Er nennt genau eine Lastschrift aus Haben, mit ihrer Referenz (`HABEN-…`) oder mit „Rechnung“ und der ganzen Nummer, und ist nicht vor ihrem Einzug gebucht. Eine zweite Referenz, etwa aus einem anderen Programm, schließt ihn aus. Die Mandatsreferenz allein reicht nicht, weil jede Lastschrift des Mandats sie trägt.
 - Als Gegenkonto steht das Konto des Kunden aus dem Mandat, ein eigenes oder keines da. Eine fremde IBAN kann eine Abbuchung mit nachgeahmtem Text sein. Fehlt die IBAN, erkennt Haben das nicht; sieh dir automatisch zugeordnete Rücklastschriften deshalb an.
-- Die Gutschrift der Lastschrift ist der Rechnung schon zugeordnet: als aufgeteilte Sammelgutschrift oder als einzelner Eingang mit der Referenz. Eine Sammelgutschrift teilst du also vorher auf. Hat der Kunde die Rechnung selbst überwiesen, bucht Haben die Rückgabe nicht.
+- Die Gutschrift der Lastschrift ist der Rechnung schon zugeordnet: als aufgeteilte Sammelgutschrift oder als einzelner Eingang mit der Referenz. Eine Sammelgutschrift teilst du also vorher auf. Hat der Kunde selbst überwiesen oder kann noch ein anderer Eingang die Gutschrift sein, der nicht auf Rechnungen gebucht ist, bucht Haben die Rückgabe nicht.
 - Über die Lastschrift hinaus gehen höchstens 20,00 € ab. Bei mehr bucht Haben auch die Rückgabe nicht.
 - Kein zweiter offener Abgang auf deinen Bankkonten kann dieselbe Lastschrift meinen, und es besteht kein [Dublettenverdacht](#dubletten).
 - Für Währung, externe Quelle, stillgelegtes Konto, schon gemeldeten Zeitraum und aufgehobene Zuordnungen gilt dasselbe wie bei den Zahlungseingängen.

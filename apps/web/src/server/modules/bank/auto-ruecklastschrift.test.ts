@@ -268,6 +268,51 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschriften automatisch zuordnen (Post
     await bleibtVorschlag(a.id);
   });
 
+  it("nicht, wenn der Kunde selbst überwiesen hat und die doppelte Gutschrift auf Geldtransit liegt", async () => {
+    const { a, b, accountId, ueberwiesen } = await selbstUeberwiesen("416,50", "");
+    await bank.allocateSplit(actor, {
+      transactionId: ueberwiesen,
+      parts: [
+        { kind: "invoice", invoiceId: a.id, amount: 29_750 },
+        { kind: "invoice", invoiceId: b.id, amount: 11_900 },
+      ],
+    });
+    await bank.allocate(actor, { kind: "geldtransit", transactionId: await umsatzAm("2026-11-16"), amount: 41_650 });
+    await automatik(accountId, true);
+    expect(await bank.automatischZuordnen()).toEqual({ gebucht: 0, fehler: [] });
+    await bleibtVorschlag(a.id);
+  });
+
+  it("CAMT mit Einzelposten: bucht die Rückgabe am Buchungstext, auch neben einem offenen Eingang über denselben Betrag", async () => {
+    const { a, accountId } = await lastschriftFirma(sql, "SKR03", "soll", undefined, (a) => [[a]]);
+    await automatik(accountId, true);
+    const { endToEndId } = (await bank.collectedDirectDebits())[0]!;
+    const eintrag = (richtung: "CRDT" | "DBIT", tag: string, betrag: string, details: string) =>
+      `<Ntry><Amt Ccy="EUR">${betrag}</Amt><CdtDbtInd>${richtung}</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>${tag}</Dt></BookgDt>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>IDDT</Cd><SubFmlyCd>ESDD</SubFmlyCd></Fmly></Domn></BkTxCd><NtryDtls><TxDtls>${details}</TxDtls></NtryDtls></Ntry>`;
+    const posten = `<Refs><EndToEndId>${endToEndId}</EndToEndId></Refs><RltdPties><Dbtr><Nm>Nordwerk Software GmbH</Nm></Dbtr><DbtrAcct><Id><IBAN>${KUNDE}</IBAN></Id></DbtrAcct>
+      <Cdtr><Nm>Testfirma</Nm></Cdtr><CdtrAcct><Id><IBAN>DE89370400440532013000</IBAN></Id></CdtrAcct></RltdPties><RmtInf><Ustrd>Rechnung ${a.number}</Ustrd></RmtInf>`;
+    const importieren = (name: string, eintraege: string) =>
+      bank.importStatement(
+        actor,
+        {
+          bytes: new TextEncoder().encode(`<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt><Id>${name}</Id>
+            <Acct><Id><IBAN>DE89370400440532013000</IBAN></Id><Ccy>EUR</Ccy></Acct>${eintraege}</Stmt></BkToCstmrStmt></Document>`),
+          filename: `${name}.xml`,
+        },
+        null,
+      );
+    await importieren("gutschrift", eintrag("CRDT", "2026-11-16", "297.50", posten));
+    expect(await offen(a.id)).toBe(0);
+    await importieren(
+      "rueckgabe",
+      eintrag("CRDT", "2026-11-18", "297.50", "<RmtInf><Ustrd>Bestellung 77</Ustrd></RmtInf>") +
+        eintrag("DBIT", "2026-11-20", "300.50", `${posten}<RtrInf><Rsn><Cd>AM04</Cd></Rsn></RtrInf>`),
+    );
+    expect(await zuordnungen(await umsatzAm("2026-11-20"))).toHaveLength(2);
+    expect(await offen(a.id)).toBe(29_750);
+  });
+
   it("nach einem erneuten Einzug zählt die alte Gutschrift nicht als neue", async () => {
     const { a, accountId } = await eingezogen();
     await auszugImportieren([ruecklastschrift(a.number)]);

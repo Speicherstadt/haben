@@ -26,8 +26,8 @@ export function AutomatikFeld({ dienstleister, checked, onChange }: { dienstleis
             vollständige Rechnungsnummer oder den Verwendungszweck der Rechnung nennt, keine andere Rechnung in Frage kommt und sein Zeitraum noch nicht
             gemeldet ist.
             <span style={{ display: "block" }}>
-              Auch eine eindeutige Rücklastschrift aus Haben bucht es ohne Klick: Die Rechnung ist danach wieder offen, das Entgelt der Bank mitgebucht. Bei
-              mehr als 20 € Entgelt bleibt sie ein Vorschlag.
+              Gibt die Bank eine Lastschrift aus Haben eindeutig zurück und ist deren Gutschrift schon zugeordnet, bucht Haben auch das ohne Klick: Die Rechnung
+              ist danach wieder offen, das Entgelt der Bank ist mitgebucht. Bei mehr als 20 € Entgelt bleibt es ein Vorschlag.
             </span>
             Alles andere bleibt ein Vorschlag, ebenso Umsätze aus einer externen Quelle der REST-API und alles nach dem Stilllegen des Kontos. Die IBAN des
             Zahlers hinterlegt Haben dabei nicht am Kontakt.

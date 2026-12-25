@@ -201,6 +201,13 @@ describe("Rücklastschrift ohne Klick (#3603)", () => {
     }
   });
 
+  it("nicht bei einer eigenen Überweisung, auch wenn ihr Zweck nach Rückgabe klingt", () => {
+    const abgang = (type: string | null) => tx({ amount: -29_750, purpose: "Erstattung nach Rücklastschrift, Rechnung 2026-041", type });
+    expect(findUnambiguousDirectDebitReturn(abgang("SEPA-Überweisung"), [eingezogen])).toBeNull();
+    expect(findUnambiguousDirectDebitReturn(abgang("UEBERWEISUNG"), [eingezogen])).toBeNull();
+    expect(findUnambiguousDirectDebitReturn(abgang("SEPA-Lastschrift"), [eingezogen])).not.toBeNull();
+  });
+
   it("nicht, wenn der Abgang vor dem Einzug gebucht ist: Er gibt einen früheren Einzug zurück, etwa aus einem anderen Programm", () => {
     const am = (bookingDate: string) =>
       findUnambiguousDirectDebitReturn(tx({ amount: -29_750, bookingDate, purpose: "RUECKLASTSCHRIFT Rechnung 2026-041" }), [
@@ -219,6 +226,7 @@ describe("Rücklastschrift ohne Klick (#3603)", () => {
     expect(mit({ endToEndId: "LEXWARE-4711" })).toBeNull();
     expect(mit({ purpose: `EREF+LEXWARE-4711 ${zweck}` })).toBeNull();
     expect(mit({ endToEndId: "NOTPROVIDED" })).not.toBeNull();
+    expect(mit({ purpose: `EREF+NOTPROVIDEDMREF+KD-1042-01SVWZ+${zweck}` })).not.toBeNull();
     expect(mit({ endToEndId: eingezogen.endToEndId })).not.toBeNull();
   });
 });
