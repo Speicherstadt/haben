@@ -122,13 +122,14 @@ describe("Scheduler", () => {
     jobs.runDueFileCheck.mockResolvedValue(null);
     try {
       scheduler.startScheduler();
-      // Der stündliche Lauf 30 Sekunden nach dem Start sucht auch, hier hängt er am Mailserver
       await vi.advanceTimersByTimeAsync(59_000);
+      expect(jobs.runDueScheduledMails).not.toHaveBeenCalled();
+      // Der erste Lauf hängt am Mailserver: Bis er fertig ist, beginnt kein zweiter, auch nicht der stündliche
+      await vi.advanceTimersByTimeAsync(61 * 60_000);
       expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(1_000);
-      expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(2);
+      fertig();
       await vi.advanceTimersByTimeAsync(120_000);
-      expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(4);
+      expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(3);
     } finally {
       fertig();
       vi.clearAllTimers();
@@ -161,7 +162,8 @@ describe("Scheduler", () => {
     }
     const ende = debug.lines.filter((z) => z.level === "debug" && typeof z.durationMs === "number");
     const { JOBS } = await import("./metriken.ts");
-    expect(new Set(ende.map((z) => z.component))).toEqual(new Set(JOBS));
+    // Der geplante Versand läuft im eigenen Minutentakt
+    expect(new Set(ende.map((z) => z.component))).toEqual(new Set(JOBS.filter((task) => task !== "scheduled_mails")));
     // Der Kontoabruf ohne fällige Verbindung hat nichts zu melden, läuft aber sichtbar
     expect(ende.find((z) => z.component === "bank_sync")).toMatchObject({ msg: "Kontoabruf: fertig", ok: true });
     expect(debug.lines.find((z) => z.component === "bank_sync" && z.msg === "Kontoabruf: gestartet")).toBeDefined();

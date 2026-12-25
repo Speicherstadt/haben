@@ -66,7 +66,7 @@ function warnAll(errors: string[]): boolean {
   return errors.length === 0;
 }
 
-/** Geplanter Versand (#4062): Er soll zur gewählten Stunde hinausgehen, nicht irgendwann in ihr, deshalb zusätzlich jede Minute */
+/** Geplanter Versand (#4062): Er soll zur gewählten Stunde hinausgehen, nicht irgendwann in ihr, deshalb jede Minute statt stündlich */
 const SCHEDULED_MAILS: ScheduledJob = {
   task: "scheduled_mails",
   label: "Geplanter Versand",
@@ -79,7 +79,6 @@ const SCHEDULED_MAILS: ScheduledJob = {
 
 /** In dieser Reihenfolge, stündlich */
 const JOBS: ScheduledJob[] = [
-  SCHEDULED_MAILS,
   {
     task: "recurring_invoices",
     label: "Wiederkehrende Rechnungen",

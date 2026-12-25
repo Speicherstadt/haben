@@ -1,14 +1,16 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Notice, useAction } from "../lib/use-action.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { cancelPlannedMail } from "../server/functions/invoice-mail.ts";
 import type { ScheduledMail } from "../server/modules/rechnungen/index.ts";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Select } from "./Select.tsx";
-import { OutcomeStatus } from "./Status.tsx";
+import { OutcomeStatus, Status } from "./Status.tsx";
 
 /** Tag und volle Stunde in Berliner Zeit */
 export interface SendTime {
@@ -18,10 +20,22 @@ export interface SendTime {
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${hour} Uhr` }));
 
-/** Termin im Versandformular (#4062). Die Felder erscheinen auf einen Klick, deshalb nimmt das Datum den Fokus */
-export function SendTimeFields({ time, onTime, error }: { time: SendTime; onTime: (time: SendTime) => void; error: string | undefined }) {
+/** Termin im Versandformular (#4062). Erscheint er auf einen Klick, nimmt das Datum den Fokus */
+export function SendTimeFields({
+  time,
+  onTime,
+  error,
+  focus,
+}: {
+  time: SendTime;
+  onTime: (time: SendTime) => void;
+  error: string | undefined;
+  focus: boolean;
+}) {
   const fields = useRef<HTMLDivElement>(null);
-  useEffect(() => fields.current?.querySelector("input")?.focus(), []);
+  useEffect(() => {
+    if (focus) fields.current?.querySelector("input")?.focus();
+  }, [focus]);
   return (
     <div className="form-row cols-2" ref={fields}>
       <Field label="Datum" error={error}>
@@ -42,12 +56,37 @@ const EDIT_ID = "scheduled-mail-edit";
 /** Nach dem Schließen des Formulars kehrt der Fokus auf den Knopf zurück, der es geöffnet hat */
 export const focusScheduledMail = () => requestAnimationFrame(() => document.getElementById(EDIT_ID)?.focus());
 
-function headline({ status, label }: ScheduledMail): string {
-  if (status === "failed") return `Geplant war ${label}`;
-  return status === "sending" ? "Die geplante E-Mail wird gerade gesendet" : `Geplant für ${label}`;
+/** Lädt den Stand nach, solange die geplante E-Mail gerade hinausgeht */
+function useReloadWhileSending(sending: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!sending) return;
+    const timer = setInterval(() => void router.invalidate(), 2500);
+    return () => clearInterval(timer);
+  }, [sending, router]);
 }
 
-/** Geplanter Versand am Beleg (#4062): der Termin mit Ändern und Abbrechen oder warum er entfiel oder scheiterte */
+/** Was ein Klick zurücknimmt: den Termin oder nur die Meldung, dass die E-Mail nicht hinausging */
+const WITHDRAW = {
+  planned: {
+    button: "Abbrechen",
+    label: "Geplanten Versand abbrechen",
+    title: "Geplanten Versand zurücknehmen?",
+    confirm: "Versand zurücknehmen",
+    text: "Die E-Mail geht nicht hinaus. Geänderter Betreff und Text gehen verloren.",
+    done: "Geplanter Versand abgebrochen.",
+  },
+  unsent: {
+    button: "Verwerfen",
+    label: "Meldung verwerfen",
+    title: "Meldung verwerfen?",
+    confirm: "Meldung verwerfen",
+    text: "Sie steht dann auch nicht mehr unter „Zu erledigen“. Geänderter Betreff und Text gehen verloren.",
+    done: "Meldung verworfen.",
+  },
+};
+
+/** Geplanter Versand am Beleg (#4062): der Termin mit Ändern und Abbrechen oder warum er entfiel, scheiterte oder ungeklärt ist */
 export function ScheduledMailEntry({
   kind,
   id,
@@ -69,7 +108,10 @@ export function ScheduledMailEntry({
   const router = useRouter();
   const cancel = useServerFn(cancelPlannedMail);
   const { busy, notice, run } = useAction();
+  const [confirming, setConfirming] = useState(false);
   const { status, label, note, to } = scheduled;
+  useFokusNachSperre(busy);
+  useReloadWhileSending(status === "sending");
   if (status === "dropped") {
     return (
       <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
@@ -77,42 +119,60 @@ export function ScheduledMailEntry({
       </p>
     );
   }
-  const failed = status === "failed";
-  const onCancel = () =>
+  const unsent = status === "failed" || status === "unresolved";
+  const withdraw = WITHDRAW[unsent ? "unsent" : "planned"];
+  const onWithdraw = () =>
     run(async () => {
       await cancel({ data: { kind, id } });
-      onCancelled({ tone: "ok", text: failed ? "Meldung verworfen." : "Geplanter Versand abgebrochen.", fokus: true });
-      await router.invalidate();
+      // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
+      await router.invalidate({ sync: true });
+      onCancelled({ tone: "ok", text: withdraw.done, fokus: true });
     });
   return (
     <>
       <div className="history-row">
         <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-          {headline(scheduled)}
+          {unsent ? `Geplant war ${label}` : `Geplant für ${label}`}
           <span className="small muted" style={{ display: "block" }}>
             An {to}
-            {failed && ` · ${note}`}
+            {unsent && ` · ${note}`}
           </span>
         </div>
-        {failed && <OutcomeStatus ok={false}>Nicht gesendet</OutcomeStatus>}
+        {status === "failed" && <OutcomeStatus ok={false}>Nicht gesendet</OutcomeStatus>}
+        {status === "unresolved" && (
+          <Status tone="warn" emphasis="urgent" inline>
+            Ungeklärt
+          </Status>
+        )}
+        {status === "sending" && (
+          <Status tone="info" pulse inline>
+            Wird gesendet
+          </Status>
+        )}
       </div>
       <NoticeBanner notice={notice} />
       {!readOnly && status !== "sending" && (
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => void onCancel()}
-            aria-label={failed ? "Meldung verwerfen" : "Geplanten Versand abbrechen"}
-          >
-            {failed ? "Verwerfen" : "Abbrechen"}
+          <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(true)} aria-label={withdraw.label}>
+            {withdraw.button}
           </button>
-          <button type="button" id={EDIT_ID} className={failed && primary ? "btn btn-primary" : "btn"} disabled={busy} onClick={onEdit}>
-            {failed ? "Neu senden" : "Ändern"}
+          <button type="button" id={EDIT_ID} className={unsent && primary ? "btn btn-primary" : "btn"} disabled={busy} onClick={onEdit}>
+            {unsent ? "Neu senden" : "Ändern"}
           </button>
         </div>
       )}
+      <ConfirmDialog
+        open={confirming}
+        title={withdraw.title}
+        confirmLabel={withdraw.confirm}
+        onConfirm={() => {
+          setConfirming(false);
+          void onWithdraw();
+        }}
+        onClose={() => setConfirming(false)}
+      >
+        <p>{withdraw.text}</p>
+      </ConfirmDialog>
     </>
   );
 }

@@ -1,11 +1,11 @@
 import { berlinInstant, sendTimeProblem } from "@haben/core";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, lte, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { MailError } from "../mail/index.ts";
 import { assertMailable, deliverInvoiceMail, deliverQuoteMail, type InvoiceMail, invoiceMailSchema } from "./invoice-mail.ts";
-import { documentColumns, documentOf, dropReason, lockOpen, type MailDocument, settle } from "./scheduled-mail.ts";
+import { documentColumns, documentOf, dropReason, lockOpen, type MailDocument, settle, UNRESOLVED_NOTE, WAITING } from "./scheduled-mail.ts";
 
 /* Versand planen und zum Termin senden (#4062). Der Stand je Dokument steht in scheduled-mail.ts. */
 
@@ -18,7 +18,6 @@ const CATCH_UP_MS = 24 * 3_600_000;
 const INTERRUPTED_MS = 15 * 60_000;
 
 const TOO_LATE = "Haben ist zum Termin nicht gelaufen, und der ist mehr als einen Tag vorbei.";
-const INTERRUPTED = "Der Versand wurde unterbrochen. Ob die E-Mail hinausging, ist ungeklärt; frag nach, bevor du sie noch einmal sendest.";
 
 /** Plant den Versand oder ändert den geplanten. Geprüft wird jetzt alles, was sonst erst zum Termin auffiele */
 export async function planMail(
@@ -53,15 +52,16 @@ export async function planMail(
   });
 }
 
-type Outcome = { status: "sent" | "dropped" | "failed"; note: string | null };
+type Outcome = { status: "sent" | "dropped" | "failed" | "unresolved"; note: string | null };
 
-/** Übernimmt den Eintrag, wenn er noch geplant ist; ein zweiter Lauf bekommt null */
+/** Übernimmt den Eintrag, wenn er noch geplant und fällig ist; ein zweiter Lauf bekommt null, ebenso wer ihn inzwischen verschoben findet */
 const claim = (id: string, now: Date) =>
   withActor(SCHEDULED_MAIL_ACTOR, async (tx) => {
     const [row] = await tx
       .update(mails)
-      .set({ status: "sending", updatedAt: now })
-      .where(and(eq(mails.id, id), eq(mails.status, "planned")))
+      // Die Uhrzeit von jetzt, nicht vom Beginn des Laufs: Daran erkennt ein anderer Lauf einen unterbrochenen Versand
+      .set({ status: "sending", updatedAt: new Date() })
+      .where(and(eq(mails.id, id), eq(mails.status, "planned"), lte(mails.sendAt, now)))
       .returning();
     return row ?? null;
   });
@@ -80,7 +80,7 @@ async function drop(entry: typeof mails.$inferSelect, now: Date): Promise<boolea
   return dropped.length > 0;
 }
 
-/** Ein Fehler des Mailservers und ein Grund aus der Anwendung stehen am Eintrag; alles andere nur im Log */
+/** Lehnen Mailserver oder Anwendung ab, steht der Grund am Eintrag. Jeder andere Fehler steht im Log, und der Versand gilt als ungeklärt */
 async function deliver(row: typeof mails.$inferSelect): Promise<Outcome> {
   const doc = documentOf(row);
   const mail = {
@@ -98,7 +98,7 @@ async function deliver(row: typeof mails.$inferSelect): Promise<Outcome> {
   } catch (error) {
     if (error instanceof UserError) return { status: "failed", note: error.message };
     console.error("Geplanter Versand", error);
-    return { status: "failed", note: "Der Versand ist an einem unerwarteten Fehler gescheitert." };
+    return { status: "unresolved", note: UNRESOLVED_NOTE };
   }
 }
 
@@ -118,19 +118,19 @@ export async function runDueScheduledMails(now = new Date()): Promise<{ sent: nu
   const interrupted = await withActor(SCHEDULED_MAIL_ACTOR, (tx) =>
     tx
       .update(mails)
-      .set({ status: "failed", note: INTERRUPTED, updatedAt: now })
+      .set({ status: "unresolved", note: UNRESOLVED_NOTE, updatedAt: now })
       .where(and(eq(mails.status, "sending"), lt(mails.updatedAt, new Date(now.getTime() - INTERRUPTED_MS))))
       .returning({ id: mails.id }),
   );
   const open = await db
     .select()
     .from(mails)
-    .where(inArray(mails.status, ["planned", "failed"]))
+    .where(inArray(mails.status, [...WAITING]))
     .orderBy(mails.sendAt, mails.createdAt);
-  const result = { sent: 0, dropped: 0, errors: interrupted.map(({ id }) => `Geplanter Versand ${id}: ${INTERRUPTED}`) };
+  const result = { sent: 0, dropped: 0, errors: interrupted.map(({ id }) => `Geplanter Versand ${id}: ${UNRESOLVED_NOTE}`) };
   for (const entry of open) {
-    // Eine gescheiterte E-Mail und eine vor ihrem Termin entfallen höchstens; übernommen und gesendet wird nur, was fällig ist
-    if (entry.status === "failed" || entry.sendAt > now) {
+    // Was scheiterte oder noch nicht fällig ist, entfällt höchstens; übernommen und gesendet wird nur, was fällig ist
+    if (entry.status !== "planned" || entry.sendAt > now) {
       if (await drop(entry, now)) result.dropped++;
       continue;
     }
@@ -138,8 +138,8 @@ export async function runDueScheduledMails(now = new Date()): Promise<{ sent: nu
     if (!row) continue;
     const { status, note } = await handle(row, now);
     await settle(SCHEDULED_MAIL_ACTOR, row.id, status, note, now);
-    if (status === "failed") result.errors.push(`Geplanter Versand ${row.id}: ${note}`);
-    else result[status]++;
+    if (status === "sent" || status === "dropped") result[status]++;
+    else result.errors.push(`Geplanter Versand ${row.id}: ${note}`);
   }
   return result;
 }

@@ -1,6 +1,6 @@
 {
-  "id": "61269623-aeef-45c4-bda8-60bb1f0438ee",
-  "prevId": "73fae543-cccb-4e28-ae7b-292bb83adb67",
+  "id": "acd92dd8-5c96-4750-a9fe-729fef452910",
+  "prevId": "53efedc3-ebc8-4254-817e-76ecfec93001",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -25265,7 +25265,7 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed')",
+          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
           "concurrently": false
         },
         "scheduled_mails_open_quote": {
@@ -25281,23 +25281,7 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed')",
-          "concurrently": false
-        },
-        "scheduled_mails_pending": {
-          "name": "scheduled_mails_pending",
-          "columns": [
-            {
-              "expression": "send_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending')",
+          "where": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'failed', 'unresolved')",
           "concurrently": false
         }
       },
@@ -25339,11 +25323,11 @@
         },
         "scheduled_mails_status": {
           "name": "scheduled_mails_status",
-          "value": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed')"
+          "value": "\"scheduled_mails\".\"status\" in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed', 'unresolved')"
         },
         "scheduled_mails_note": {
           "name": "scheduled_mails_note",
-          "value": "(\"scheduled_mails\".\"status\" in ('dropped', 'failed')) = (\"scheduled_mails\".\"note\" is not null)"
+          "value": "(\"scheduled_mails\".\"status\" in ('dropped', 'failed', 'unresolved')) = (\"scheduled_mails\".\"note\" is not null)"
         }
       },
       "isRLSEnabled": false

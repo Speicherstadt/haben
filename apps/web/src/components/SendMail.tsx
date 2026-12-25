@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { uploadInvoiceAttachments } from "../server/functions/invoice-attachments.ts";
 import { getMailDraft, getScheduleDraft, planDocumentMail, sendDocumentMail } from "../server/functions/invoice-mail.ts";
+import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { AttachmentNames } from "./AttachmentNames.tsx";
 import { Field } from "./Field.tsx";
@@ -29,6 +30,7 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
   const [schedule, setSchedule] = useState<Awaited<ReturnType<typeof getScheduleDraft>> | null>(null);
   /** Gewählter Termin (#4062); null heißt jetzt senden */
   const [sendTime, setSendTime] = useState<SendTime | null>(null);
+  const [timeClicked, setTimeClicked] = useState(false);
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -59,7 +61,7 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
         if (!planned) return;
         setCopyToMe(planned.copyToMe);
         setAnsprechpartnerCopy(planned.ansprechpartnerCopy);
-        setSendTime({ date: planned.date, hour: planned.hour });
+        setSendTime(planned.time);
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e)));
     return () => {
@@ -90,6 +92,8 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
     schedule,
     sendTime,
     setSendTime,
+    timeClicked,
+    setTimeClicked,
     loadError,
     to,
     setTo,
@@ -109,12 +113,16 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
   };
 }
 
+/** Schließt das Formular; bis der neue Stand geladen ist, bleiben die Knöpfe gesperrt */
+type OnDone = (message: string) => void | Promise<void>;
+
 /** Prüft und sendet das Formular, oder plant den Versand, wenn ein Termin gewählt ist */
-function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, state: ReturnType<typeof useMailFormState>, onDone: (message: string) => void) {
+function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, state: ReturnType<typeof useMailFormState>, onDone: OnDone) {
   const send = useServerFn(sendDocumentMail);
   const plan = useServerFn(planDocumentMail);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  useFokusNachSperre(busy);
   const { sendTime } = state;
   const {
     form,
@@ -136,12 +144,12 @@ function useMailSubmit(kind: "rechnung" | "mahnung" | "angebot", id: string, sta
     const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
     if (kind !== "mahnung" && sendTime) {
       await plan({ data: { kind, id, mail: mitAnhaengen, ...sendTime } });
-      onDone("Versand geplant.");
+      await onDone("Versand geplant.");
       return null;
     }
     const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: mitAnhaengen } });
     if (!result.ok) return `Nicht gesendet: ${result.error}`;
-    onDone(`An ${state.to} gesendet.`);
+    await onDone(`An ${state.to} gesendet.`);
     return null;
   }
 
@@ -177,35 +185,14 @@ export function SendMailForm({
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
   id: string;
-  onDone: (message: string) => void;
+  onDone: OnDone;
   /** Schließt das Formular, ohne einen geplanten Versand zu ändern (#4062) */
   onBack?: () => void;
 }) {
   const state = useMailFormState(kind, id);
   const { form, fehler, busy, error, onSubmit } = useMailSubmit(kind, id, state, onDone);
 
-  if (!state.draft) {
-    return error ? (
-      <div className="banner banner-danger" role="alert">
-        {error}
-      </div>
-    ) : (
-      <p className="small muted" style={{ margin: 0 }}>
-        Lädt …
-      </p>
-    );
-  }
-  if (!state.draft.configured) {
-    return (
-      <p className="small" style={{ margin: 0 }}>
-        Für den Versand fehlt noch der E-Mail-Zugang:{" "}
-        <Link to="/einstellungen" search={{ bereich: "email" }}>
-          Einstellungen › E-Mail
-        </Link>
-        .
-      </p>
-    );
-  }
+  if (!state.draft?.configured) return <FormUnavailable loading={!state.draft} error={error} onBack={onBack} />;
 
   return (
     <form
@@ -252,6 +239,7 @@ export function SendMailForm({
         }
         onRemovePending={(index) => state.setPendingFiles((prev) => prev.filter((_, i) => i !== index))}
         busy={busy}
+        planned={state.sendTime !== null}
       />
       <KopieWahl
         ansprechpartnerEmail={kind !== "angebot" && "ansprechpartnerEmail" in state.draft ? state.draft.ansprechpartnerEmail : ""}
@@ -261,22 +249,59 @@ export function SendMailForm({
         copyToMe={state.copyToMe}
         onCopyToMe={state.setCopyToMe}
       />
+      {state.sendTime && <SendTimeFields time={state.sendTime} onTime={state.setSendTime} error={fehler("date")} focus={state.timeClicked} />}
       {error && (
         <div className="banner banner-danger" role="alert" style={{ overflowWrap: "anywhere" }}>
           {error}
         </div>
       )}
-      {state.sendTime && <SendTimeFields time={state.sendTime} onTime={state.setSendTime} error={fehler("date")} />}
       <SendActions state={state} busy={busy} onBack={onBack} />
     </form>
   );
 }
 
+/** Solange der Entwurf fehlt: Er lädt noch, ließ sich nicht laden, oder es gibt keinen E-Mail-Zugang */
+function FormUnavailable({ loading, error, onBack }: { loading: boolean; error: string | null; onBack: (() => void) | undefined }) {
+  if (loading && !error)
+    return (
+      <p className="small muted" style={{ margin: 0 }}>
+        Lädt …
+      </p>
+    );
+  return (
+    <>
+      {error ? (
+        <div className="banner banner-danger" role="alert">
+          {error}
+        </div>
+      ) : (
+        <p className="small" style={{ margin: 0 }}>
+          Für den Versand fehlt noch der E-Mail-Zugang:{" "}
+          <Link to="/einstellungen" search={{ bereich: "email" }}>
+            Einstellungen › E-Mail
+          </Link>
+          .
+        </p>
+      )}
+      {onBack && (
+        <div className="actions">
+          <button type="button" className="btn" onClick={onBack}>
+            Zurück
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Knöpfe unter dem Formular; einer davon sendet oder plant, je nachdem, ob ein Termin gewählt ist (#4062) */
 function SendActions({ state, busy, onBack }: { state: ReturnType<typeof useMailFormState>; busy: boolean; onBack: (() => void) | undefined }) {
-  const { schedule, sendTime, setSendTime } = state;
+  const { schedule, sendTime, setSendTime, setTimeClicked } = state;
   const planned = schedule?.planned;
-  const termin = planned ? { date: planned.date, hour: planned.hour } : (schedule?.suggestion ?? null);
+  const onToggle = () => {
+    setTimeClicked(true);
+    setSendTime(sendTime ? null : (planned?.time ?? schedule?.suggestion ?? null));
+  };
   return (
     <div className="actions">
       {onBack && planned && (
@@ -285,7 +310,7 @@ function SendActions({ state, busy, onBack }: { state: ReturnType<typeof useMail
         </button>
       )}
       {schedule && (
-        <button type="button" className="btn" disabled={busy} onClick={() => setSendTime(sendTime ? null : termin)}>
+        <button type="button" className="btn" disabled={busy} onClick={onToggle}>
           {sendTime ? "Jetzt senden …" : "Später senden …"}
         </button>
       )}
@@ -348,10 +373,13 @@ function EmpfaengerFeld({
   vorbelegt: boolean;
   error: string | null | undefined;
 }) {
+  // Das Formular ersetzt den Knopf, der es geöffnet hat; ohne neues Ziel ginge der Fokus verloren (docs/barrierefreiheit.md)
+  const feld = useRef<HTMLInputElement>(null);
+  useEffect(() => feld.current?.focus(), []);
   return (
     <>
       <Field label="An" error={error}>
-        {(control) => <input {...control} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
+        {(control) => <input {...control} ref={feld} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
       </Field>
       {quelle && (
         <p className="small muted" style={{ margin: "-4px 0 0" }}>

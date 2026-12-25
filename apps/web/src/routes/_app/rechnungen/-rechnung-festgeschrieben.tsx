@@ -44,10 +44,11 @@ export function FinalInvoice({ data }: { data: Detail }) {
     setMailNotice(null);
     setMailing({ kind, id });
   };
-  const mailDone = (message: string) => {
+  const mailDone = async (message: string) => {
+    // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
+    await router.invalidate({ sync: true });
     setMailing(null);
     setMailNotice({ tone: "ok", text: message, fokus: true });
-    void router.invalidate();
   };
   const cancelled = correctedBy.find((c) => c.kind === "storno" && c.status === "final");
   const canAmend = inhaber && invoice.kind === "rechnung" && !cancelled;

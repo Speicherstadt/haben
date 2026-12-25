@@ -41,6 +41,7 @@ export function ZusatzAnhaenge({
   onAddFiles,
   onRemovePending,
   busy,
+  planned = false,
 }: {
   art?: Belegart;
   anhaenge: { id: string; filename: string }[];
@@ -51,6 +52,8 @@ export function ZusatzAnhaenge({
   onAddFiles: (files: File[]) => void;
   onRemovePending: (index: number) => void;
   busy: boolean;
+  /** Ein Termin ist gewählt (#4062) */
+  planned?: boolean;
 }) {
   if (anhaenge.length === 0 && !canAdd) return null;
   return (
@@ -102,7 +105,9 @@ export function ZusatzAnhaenge({
             </UploadButton>
           </div>
           <p className="small muted" style={{ margin: 0 }}>
-            Neu ausgewählte PDFs werden beim Senden dauerhaft an der {belegartWorte(art).wort} gespeichert.
+            {planned
+              ? `Neu ausgewählte PDFs werden beim Planen dauerhaft an der ${belegartWorte(art).wort} gespeichert, auch wenn du den Versand abbrichst.`
+              : `Neu ausgewählte PDFs werden beim Senden dauerhaft an der ${belegartWorte(art).wort} gespeichert.`}
           </p>
         </>
       )}

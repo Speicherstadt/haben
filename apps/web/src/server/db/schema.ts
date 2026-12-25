@@ -1268,10 +1268,10 @@ export const scheduledMails = pgTable(
     invoiceId: uuid("invoice_id").references(() => invoices.id),
     quoteId: uuid("quote_id").references(() => quotes.id),
     sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
-    status: text("status", { enum: ["planned", "sending", "sent", "dropped", "cancelled", "failed"] })
+    status: text("status", { enum: ["planned", "sending", "sent", "dropped", "cancelled", "failed", "unresolved"] })
       .notNull()
       .default("planned"),
-    /** Warum der Versand entfiel (`dropped`) oder scheiterte (`failed`) */
+    /** Warum der Versand entfiel (`dropped`), scheiterte (`failed`) oder ungeklärt ist (`unresolved`) */
     note: text("note"),
     /** Wie im Formular gewählt; Absender und Signatur kommen beim Senden aus den Einstellungen */
     recipient: text("recipient").notNull(),
@@ -1285,11 +1285,10 @@ export const scheduledMails = pgTable(
   },
   (t) => [
     check("scheduled_mails_document", sql`num_nonnulls(${t.invoiceId}, ${t.quoteId}) = 1`),
-    check("scheduled_mails_status", sql`${t.status} in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed')`),
-    check("scheduled_mails_note", sql`(${t.status} in ('dropped', 'failed')) = (${t.note} is not null)`),
-    uniqueIndex("scheduled_mails_open_invoice").on(t.invoiceId).where(sql`${t.status} in ('planned', 'sending', 'failed')`),
-    uniqueIndex("scheduled_mails_open_quote").on(t.quoteId).where(sql`${t.status} in ('planned', 'sending', 'failed')`),
-    index("scheduled_mails_pending").on(t.sendAt).where(sql`${t.status} in ('planned', 'sending')`),
+    check("scheduled_mails_status", sql`${t.status} in ('planned', 'sending', 'sent', 'dropped', 'cancelled', 'failed', 'unresolved')`),
+    check("scheduled_mails_note", sql`(${t.status} in ('dropped', 'failed', 'unresolved')) = (${t.note} is not null)`),
+    uniqueIndex("scheduled_mails_open_invoice").on(t.invoiceId).where(sql`${t.status} in ('planned', 'sending', 'failed', 'unresolved')`),
+    uniqueIndex("scheduled_mails_open_quote").on(t.quoteId).where(sql`${t.status} in ('planned', 'sending', 'failed', 'unresolved')`),
   ],
 );
 

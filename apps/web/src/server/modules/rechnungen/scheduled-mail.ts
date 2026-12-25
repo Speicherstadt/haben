@@ -2,6 +2,7 @@ import { type Bundesland, berlinDateHour, sendTimeLabel, suggestedSendTime } fro
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { UserError } from "../../errors.ts";
 import { MailError } from "../mail/index.ts";
 import { replacedByNumber } from "./quote-revision.ts";
 
@@ -25,7 +26,14 @@ export const documentColumns = (doc: MailDocument) => (doc.kind === "rechnung" ?
 export const documentOf = (row: Pick<Row, "invoiceId" | "quoteId">): MailDocument =>
   row.invoiceId ? { kind: "rechnung", id: row.invoiceId } : { kind: "angebot", id: row.quoteId! };
 
-const OPEN = ["planned", "sending", "failed"] as const;
+/** Nicht hinausgegangen oder ungeklärt: steht unter „Zu erledigen“ und lässt sich neu senden oder verwerfen */
+const UNSENT = ["failed", "unresolved"] as const;
+/** Wartet auf den Termin oder auf den Nutzer, niemand sendet gerade */
+export const WAITING = ["planned", ...UNSENT] as const;
+const OPEN = [...WAITING, "sending"] as const;
+
+/** Der Mailserver kann die Nachricht schon haben; Haben sendet sie deshalb nicht von selbst noch einmal */
+export const UNRESOLVED_NOTE = "Der Versand wurde unterbrochen. Ob die E-Mail hinausging, ist ungeklärt; frag nach, bevor du sie noch einmal sendest.";
 const SENDING = "Die geplante E-Mail wird gerade gesendet. Lade die Seite gleich neu.";
 
 /** Der offene Eintrag des Dokuments, gesperrt bis zum Ende der Transaktion; wirft, wenn ihn gerade jemand sendet */
@@ -69,7 +77,7 @@ export async function scheduledMailOf(doc: MailDocument, now = new Date()) {
     .orderBy(desc(mails.createdAt))
     .limit(1);
   if (!row || row.status === "sent" || row.status === "cancelled") return null;
-  const reason = row.status === "planned" || row.status === "failed" ? await dropReason(doc) : null;
+  const reason = row.status === "sending" || row.status === "dropped" ? null : await dropReason(doc);
   return {
     status: reason ? ("dropped" as const) : row.status,
     note: reason ?? row.note,
@@ -89,15 +97,15 @@ export async function scheduleDraft(doc: MailDocument, now = new Date()) {
   const [row] = await db
     .select()
     .from(mails)
-    .where(and(eq(column(doc), doc.id), inArray(mails.status, ["planned", "failed"])));
+    .where(and(eq(column(doc), doc.id), inArray(mails.status, [...WAITING])));
   const [company] = await db.select({ bundesland: schema.company.bundesland }).from(schema.company);
   const suggestion = suggestedSendTime(now, (company?.bundesland as Bundesland | null) ?? null);
   if (!row) return { suggestion, planned: null };
   return {
     suggestion,
     planned: {
-      // Ein gescheiterter Termin liegt in der Vergangenheit und lässt sich nicht noch einmal wählen
-      ...(row.status === "planned" ? berlinDateHour(row.sendAt) : suggestion),
+      // Nach einem gescheiterten Versand wählt das Formular keinen Termin vor: Wer neu sendet, meint meist sofort
+      time: row.status === "planned" ? berlinDateHour(row.sendAt) : null,
       to: row.recipient,
       subject: row.subject,
       body: row.body,
@@ -108,7 +116,7 @@ export async function scheduleDraft(doc: MailDocument, now = new Date()) {
   };
 }
 
-/** Nimmt einen geplanten Versand zurück oder verwirft einen gescheiterten */
+/** Nimmt einen geplanten Versand zurück oder verwirft die Meldung über einen, der nicht hinausging */
 export async function cancelScheduledMail(actor: string, doc: MailDocument): Promise<void> {
   await withActor(actor, async (tx) => {
     const row = await lockOpen(tx, doc);
@@ -129,7 +137,8 @@ export async function settle(actor: string, id: string, status: Row["status"], n
 
 /**
  * Versand von Hand: übernimmt zuerst einen geplanten, damit nicht beide senden. Gelingt der Versand, entfällt der geplante mit einem
- * Vermerk; sonst steht der Eintrag wieder da wie zuvor.
+ * Vermerk, eine Meldung über einen gescheiterten ist erledigt. Lehnt Haben oder der Mailserver ab, steht der Eintrag wieder da wie
+ * zuvor; bei jedem anderen Fehler kann die E-Mail schon hinaus sein.
  */
 export async function sendByHand<T extends { ok: boolean }>(actor: string, doc: MailDocument, deliver: () => Promise<T>): Promise<T> {
   const held = await withActor(actor, async (tx) => {
@@ -138,17 +147,18 @@ export async function sendByHand<T extends { ok: boolean }>(actor: string, doc: 
     return row;
   });
   if (!held) return deliver();
-  try {
-    const result = await deliver();
-    await (result.ok ? settle(actor, held.id, "dropped", "Schon vorher gesendet.") : settle(actor, held.id, held.status, held.note));
-    return result;
-  } catch (error) {
-    await settle(actor, held.id, held.status, held.note);
+  const restore = () => settle(actor, held.id, held.status, held.note);
+  const result = await deliver().catch(async (error: unknown) => {
+    await (error instanceof UserError ? restore() : settle(actor, held.id, "unresolved", UNRESOLVED_NOTE));
     throw error;
-  }
+  });
+  if (!result.ok) await restore();
+  else if (held.status === "planned") await settle(actor, held.id, "dropped", "Schon vorher gesendet.");
+  else await settle(actor, held.id, "cancelled", null);
+  return result;
 }
 
-/** Gescheiterte und liegengebliebene für „Zu erledigen“, der älteste Termin zuerst */
+/** Gescheiterte, liegengebliebene und ungeklärte für „Zu erledigen“, der älteste Termin zuerst */
 export async function failedScheduledMails(now = new Date()) {
   const { invoices, quotes } = schema;
   const rows = await db
@@ -156,6 +166,7 @@ export async function failedScheduledMails(now = new Date()) {
       invoiceId: mails.invoiceId,
       quoteId: mails.quoteId,
       sendAt: mails.sendAt,
+      status: mails.status,
       note: mails.note,
       number: sql<string>`coalesce(${invoices.number}, ${quotes.number})`,
       customer: sql<string>`coalesce(${invoices.buyer}->>'name', ${quotes.buyer}->>'name', '')`,
@@ -163,11 +174,12 @@ export async function failedScheduledMails(now = new Date()) {
     .from(mails)
     .leftJoin(invoices, eq(invoices.id, mails.invoiceId))
     .leftJoin(quotes, eq(quotes.id, mails.quoteId))
-    .where(eq(mails.status, "failed"))
+    .where(inArray(mails.status, [...UNSENT]))
     .orderBy(mails.sendAt, mails.createdAt);
-  return rows.map(({ invoiceId, quoteId, sendAt, note, ...rest }) => ({
+  return rows.map(({ invoiceId, quoteId, sendAt, status, note, ...rest }) => ({
     ...documentOf({ invoiceId, quoteId }),
     ...rest,
+    unresolved: status === "unresolved",
     label: sendTimeLabel(sendAt, now),
     note: note ?? "",
   }));

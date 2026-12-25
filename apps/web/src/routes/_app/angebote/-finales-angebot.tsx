@@ -223,10 +223,11 @@ function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails
         <SendMailForm
           kind="angebot"
           id={quote.id}
-          onDone={(message) => {
+          onDone={async (message) => {
+            // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
+            await router.invalidate({ sync: true });
             setMailing(false);
             setMailNotice({ tone: "ok", text: message, fokus: true });
-            void router.invalidate();
           }}
           onBack={() => {
             setMailing(false);

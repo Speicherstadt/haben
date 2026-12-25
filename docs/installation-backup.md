@@ -372,6 +372,8 @@ Liegt das Repository per SFTP auf einem anderen System, gehört `-v ~/.ssh:/root
 
 Stammt der Stand aus der Zeit vor einem Wechsel von `STORAGE_ENCRYPTION_KEY`, liegen seine Belege unter dem damaligen Schlüssel. Trag ihn vor dem Einspielen ein, in der `.env` bzw. im Secret `haben-storage-key` wie beim Wechseln unter [Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln). `docker compose up -d` gibt App und Backup den geänderten Schlüssel, `start` würde die alten Container mit dem alten starten. Zum heutigen Schlüssel kommst du danach wie bei einem Wechsel.
 
+Ist im Stand ein [geplanter Versand](rechnungen.md#später-senden) offen, dessen Termin höchstens einen Tag her ist, sendet Haben die E-Mail nach dem Start, auch wenn sie schon hinausging. Starte dann zuerst mit [`HABEN_SCHEDULER=off`](installation-konfiguration.md#umgebungsvariablen) und brich ihn am Beleg ab.
+
 Danach meldest du dich an und prüfst Stichproben, etwa die letzte Rechnung, den letzten Beleg und die Bankumsätze. War es nicht der neueste Stand, gibst du den jüngeren einen [anderen Tag](#wenn-der-vergleich-abweicht), sonst schlägt der nächste Test-Restore fehl.
 
 Auf einem frischen System:

@@ -31,7 +31,7 @@ describe("Geplanter Versand am Beleg (#4062)", () => {
   it("zeigt der Steuerberatung den Termin ohne Knöpfe, ebenso während des Versands", () => {
     expect(html(mail(), true)).toContain("Geplant für 12.05., 8 Uhr");
     expect(html(mail(), true)).not.toContain("<button");
-    expect(html(mail({ status: "sending" }))).toContain("wird gerade gesendet");
+    expect(html(mail({ status: "sending" }))).toContain("Wird gesendet");
     expect(html(mail({ status: "sending" }))).not.toContain("<button");
   });
 
@@ -41,13 +41,18 @@ describe("Geplanter Versand am Beleg (#4062)", () => {
     expect(gescheitert).toContain("Nicht gesendet");
     expect(gescheitert).toContain(">Verwerfen</button>");
     expect(gescheitert).toContain(">Neu senden</button>");
+    // Vielleicht ist sie doch hinausgegangen: „Nicht gesendet“ lüde zum zweiten Senden ein
+    const ungeklaert = html(mail({ status: "unresolved", note: "Ob die E-Mail hinausging, ist ungeklärt." }));
+    expect(ungeklaert).toContain("Ungeklärt");
+    expect(ungeklaert).not.toContain("Nicht gesendet");
+    expect(ungeklaert).toContain(">Neu senden</button>");
     const entfallen = html(mail({ status: "dropped", note: "Die Rechnung ist storniert mit 2026-002." }));
     expect(entfallen).toContain("Der für 12.05., 8 Uhr geplante Versand ist entfallen: Die Rechnung ist storniert mit 2026-002.");
     expect(entfallen).not.toContain("<button");
   });
 
   it("ersetzt den Knopf zum Senden nur, solange etwas offen ist", () => {
-    expect([mail(), mail({ status: "sending" }), mail({ status: "failed" })].every(isOpen)).toBe(true);
+    expect([mail(), mail({ status: "sending" }), mail({ status: "failed" }), mail({ status: "unresolved" })].every(isOpen)).toBe(true);
     expect(isOpen(mail({ status: "dropped" }))).toBe(false);
     expect(isOpen(null)).toBe(false);
   });

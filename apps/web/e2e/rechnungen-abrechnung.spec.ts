@@ -482,8 +482,10 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   const termin = addDays(currentDay(), 20);
   await datum.fill(termin);
   await formular.getByRole("button", { name: "Versand planen" }).click();
-  await expect(karte.getByRole("status")).toHaveText("Versand geplant.");
-  await expect(karte.getByRole("status")).toBeFocused();
+  const meldung = karte.getByRole("status");
+  await expect(meldung).toHaveText("Versand geplant.");
+  await expect(meldung).toBeFocused();
+  await expect(meldung).toBeInViewport();
   const label = (hour: number) => sendTimeLabel(berlinInstant(termin, hour)!, new Date());
   await expect(karte).toContainText(`Geplant für ${label(8)}`);
   await expect(karte).toContainText("An einkauf@rheinpixel.example");
@@ -501,7 +503,9 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   await expect(karte).toContainText(`Geplant für ${label(14)}`);
 
   await karte.getByRole("button", { name: "Geplanten Versand abbrechen" }).click();
-  await expect(karte.getByRole("status")).toHaveText("Geplanter Versand abgebrochen.");
+  await bestaetigen(page, "Versand zurücknehmen");
+  await expect(meldung).toHaveText("Geplanter Versand abgebrochen.");
+  await expect(meldung).toBeInViewport();
   await karte.getByRole("button", { name: "Angebot senden" }).click();
   await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
   await formular.getByRole("button", { name: "Später senden …" }).click();
