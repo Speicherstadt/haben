@@ -131,7 +131,8 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
     expect(geaendert.konten).toEqual([[IBAN_A, "2026-10-21"]]);
   });
 
-  it("wartet auf einen neuen Zugang, der beim Abschluss gerade gespeichert wird", async () => {
+  /** Der alte Abruf endet abgelehnt, während eine Transaktion die Zeile mit dieser PIN neu verschlüsselt, aber noch nicht fertig ist */
+  async function abschlussNebenAenderung(pin: string) {
     const freigeben = await wartenderAbruf();
     const { bankdaten } = geheim.fintsGeheimnisLesen((await verbindung()).ciphertext);
     // Abgelehnt speichert der Abruf keine Umsätze: Sein erster Zugriff auf die Zeile ist der Abschluss
@@ -139,13 +140,22 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
     // let: der Abschluss beginnt in der Transaktion und endet erst nach ihr
     let abschluss: ReturnType<typeof freigeben> | undefined;
     await sql.begin(async (tx) => {
-      await tx`update fints_connections set ciphertext = ${geheim.fintsGeheimnisVerschluesseln({ pin: NEU, bankdaten })}`;
+      await tx`update fints_connections set ciphertext = ${geheim.fintsGeheimnisVerschluesseln({ pin, bankdaten })}`;
       abschluss = freigeben();
       const wartet = () => tx`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
       await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), { timeout: 10_000 });
     });
     expect(await abschluss).toMatchObject({ art: "fertig", ok: false });
+  }
+
+  it("wartet auf einen neuen Zugang, der beim Abschluss gerade gespeichert wird", async () => {
+    await abschlussNebenAenderung(NEU);
     expect(await zugang()).toMatchObject({ pin: NEU, status: "aktiv", fehler: null });
+  });
+
+  it("verliert das Ergebnis nicht, wenn ein anderer Abruf desselben Zugangs beim Abschluss gerade schreibt", async () => {
+    await abschlussNebenAenderung(ALT);
+    expect(await zugang()).toMatchObject({ pin: ALT, status: "fehler", fehler: expect.any(String) });
   });
 
   it("legt eine getrennte Verbindung nicht wieder an", async () => {

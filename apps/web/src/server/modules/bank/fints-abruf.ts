@@ -71,9 +71,12 @@ async function zugangVomBeginn(a: Abruf): Promise<Buffer | null> {
  * darin, und nach wenigen Versuchen mit ihr sperrt die Bank den Zugang.
  */
 async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "tan" | "fehler" | null): Promise<FintsSchritt> {
-  const zugang = await zugangVomBeginn(a);
-  if (zugang)
-    await withActor(a.actor, (tx) =>
+  // Verschlüsselt ein anderer Abruf denselben Zugang zwischen Lesen und Schreiben neu, trifft das Update keine Zeile: noch einmal
+  for (let zugang = await zugangVomBeginn(a); zugang; zugang = await zugangVomBeginn(a)) {
+    const { ciphertext, id } = schema.fintsConnections;
+    // ciphertext: „Zugang ändern“ kann zwischen Lesen und Schreiben fertig werden. FOR UPDATE beim Lesen verklemmte sich mit ihm
+    const nochDerselbe = and(eq(id, a.id), eq(ciphertext, zugang));
+    const geschrieben = await withActor(a.actor, (tx) =>
       tx
         .update(schema.fintsConnections)
         .set({
@@ -83,9 +86,11 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
           ...(fehler === null ? { lastSyncAt: new Date() } : {}),
           ...(status ? { status } : {}),
         })
-        // ciphertext: „Zugang ändern“ kann zwischen Lesen und Schreiben fertig werden. FOR UPDATE beim Lesen verklemmte sich mit ihm
-        .where(and(eq(schema.fintsConnections.id, a.id), eq(schema.fintsConnections.ciphertext, zugang))),
+        .where(nochDerselbe)
+        .returning({ id }),
     );
+    if (geschrieben.length > 0) break;
+  }
   const neu = a.neu ?? 0;
   a.protokolliert = true;
   await schreibeAbrufLauf(a.actor, {
