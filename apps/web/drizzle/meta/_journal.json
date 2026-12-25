@@ -4233,15 +4233,36 @@
     {
       "idx": 604,
       "version": "7",
-      "when": 1798160563748,
-      "tag": "0604_mehrere_inhaber",
+      "when": 1798162691982,
+      "tag": "0604_darlehen_kostenstellen",
       "breakpoints": true
     },
     {
       "idx": 605,
       "version": "7",
-      "when": 1798160570242,
-      "tag": "0605_mehrere_inhaber_schutz",
+      "when": 1798187447234,
+      "tag": "0605_kasse_belege",
+      "breakpoints": true
+    },
+    {
+      "idx": 606,
+      "version": "7",
+      "when": 1798187459748,
+      "tag": "0606_kasse_belege_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 607,
+      "version": "7",
+      "when": 1798190627503,
+      "tag": "0607_mehrere_inhaber",
+      "breakpoints": true
+    },
+    {
+      "idx": 608,
+      "version": "7",
+      "when": 1798190632401,
+      "tag": "0608_mehrere_inhaber_schutz",
       "breakpoints": true
     }
   ]

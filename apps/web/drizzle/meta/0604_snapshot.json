@@ -1,5 +1,5 @@
 {
-  "id": "2cf2d39a-5654-42e5-8adb-942154648fd5",
+  "id": "3b07af1b-eb37-4533-9dd6-9757552f0462",
   "prevId": "cc3edec1-c8cb-4b3a-9669-31a6d4804a76",
   "version": "7",
   "dialect": "postgresql",
@@ -14405,7 +14405,7 @@
       "checkConstraints": {
         "invitations_role": {
           "name": "invitations_role",
-          "value": "\"invitations\".\"role\" in ('inhaber', 'steuerberatung', 'vertrieb')"
+          "value": "\"invitations\".\"role\" in ('steuerberatung', 'vertrieb')"
         }
       },
       "isRLSEnabled": false
@@ -19672,6 +19672,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "default_kost1_id": {
+          "name": "default_kost1_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_kost2_id": {
+          "name": "default_kost2_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -19697,7 +19709,34 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "loans_default_kost1_id_cost_centers_id_fk": {
+          "name": "loans_default_kost1_id_cost_centers_id_fk",
+          "tableFrom": "loans",
+          "tableTo": "cost_centers",
+          "columnsFrom": [
+            "default_kost1_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "loans_default_kost2_id_cost_centers_id_fk": {
+          "name": "loans_default_kost2_id_cost_centers_id_fk",
+          "tableFrom": "loans",
+          "tableTo": "cost_centers",
+          "columnsFrom": [
+            "default_kost2_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -27792,7 +27831,24 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "user_inhaber_single": {
+          "name": "user_inhaber_single",
+          "columns": [
+            {
+              "expression": "role",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"user\".\"role\" = 'inhaber'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
