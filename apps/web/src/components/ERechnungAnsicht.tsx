@@ -1,4 +1,6 @@
-import type { ERechnungAbschnitt, ERechnungAnsicht as Ansicht } from "@haben/dokumente";
+import type { ERechnungAbschnitt, ERechnungAnsicht as Ansicht, ERechnungPosition } from "@haben/dokumente";
+import { useId, useState } from "react";
+import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 
 /**
  * Darstellung einer E-Rechnung, allein aus ihrem XML (#3902): alle Angaben nach den Gruppen der EN 16931 und die Anhänge.
@@ -45,13 +47,36 @@ export function ERechnungAnsicht({ belegId, ansicht }: { belegId: string; ansich
 }
 
 function Abschnitt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: number }) {
+  const id = useId();
+  const [offen, setOffen] = useState(false);
   // Je Ebene eine Stufe, damit die Überschriften die Gliederung wiedergeben
   const Titel = ebene === 0 ? "h2" : ebene === 1 ? "h3" : "h4";
+  if (abschnitt.kurz !== undefined) {
+    return (
+      <EinklappAbschnitt id={id} titel={abschnitt.titel} kurz={abschnitt.kurz} offen={offen} onOffen={setOffen} ebene={3}>
+        <Inhalt abschnitt={abschnitt} ebene={ebene} />
+      </EinklappAbschnitt>
+    );
+  }
   return (
     <div className={ebene > 1 ? "e-rechnung-untergruppe" : undefined}>
       <Titel>{abschnitt.titel}</Titel>
+      <Inhalt abschnitt={abschnitt} ebene={ebene} />
+    </div>
+  );
+}
+
+function Inhalt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene: number }) {
+  return (
+    <>
+      {abschnitt.text?.map((zeile, nr) => (
+        <p key={nr} className="e-rechnung-text">
+          {zeile}
+        </p>
+      ))}
+      {abschnitt.positionen && <Positionen positionen={abschnitt.positionen} />}
       {abschnitt.zeilen.length > 0 && (
-        <dl className="e-rechnung-angaben">
+        <dl className={abschnitt.summen ? "e-rechnung-angaben e-rechnung-summen" : "e-rechnung-angaben"}>
           {abschnitt.zeilen.map((zeile, nr) => (
             <div key={nr}>
               <dt title={zeile.bt}>{zeile.name}</dt>
@@ -63,6 +88,39 @@ function Abschnitt({ abschnitt, ebene }: { abschnitt: ERechnungAbschnitt; ebene:
       {abschnitt.abschnitte.map((inneres, nr) => (
         <Abschnitt key={nr} abschnitt={inneres} ebene={ebene + 1} />
       ))}
-    </div>
+    </>
+  );
+}
+
+function Positionen({ positionen }: { positionen: ERechnungPosition[] }) {
+  return (
+    <table className="e-rechnung-positionen">
+      <thead>
+        <tr>
+          <th scope="col">Pos.</th>
+          <th scope="col">Beschreibung</th>
+          <th scope="col">Netto</th>
+        </tr>
+      </thead>
+      <tbody>
+        {positionen.map((position, nr) => (
+          <tr key={nr}>
+            <td>{position.nummer}</td>
+            <td>
+              {position.name}
+              {[position.rechnung, ...position.weitere].map(
+                (zeile, stelle) =>
+                  zeile && (
+                    <span key={stelle} className="muted">
+                      {zeile}
+                    </span>
+                  ),
+              )}
+            </td>
+            <td>{position.betrag}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

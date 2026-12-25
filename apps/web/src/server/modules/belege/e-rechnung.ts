@@ -1,4 +1,4 @@
-import { type ERechnungAnsicht, eRechnungAnsicht, readEInvoiceDocument, readEInvoiceXml } from "@haben/dokumente";
+import { type ERechnungAnsicht, eRechnungAnsicht, readEInvoiceDocument, verschlankt, readEInvoiceXml } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
@@ -41,7 +41,7 @@ async function lesen(id: string) {
 export async function belegERechnung(id: string): Promise<BelegERechnung | null> {
   const gelesen = await lesen(id);
   if (gelesen?.art !== "gelesen") return gelesen;
-  return { art: "ansicht", ansicht: eRechnungAnsicht(gelesen.dokument) };
+  return { art: "ansicht", ansicht: verschlankt(eRechnungAnsicht(gelesen.dokument)) };
 }
 
 /** Die `nr`-te Datei, die in der E-Rechnung eines Belegs steckt (BG-24); null, wenn es sie nicht gibt */

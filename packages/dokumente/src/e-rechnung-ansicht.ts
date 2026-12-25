@@ -16,6 +16,22 @@ export interface ERechnungAbschnitt {
   bg?: string;
   zeilen: ERechnungZeile[];
   abschnitte: ERechnungAbschnitt[];
+  /** Zeilen ohne Namen, etwa eine Anschrift */
+  text?: string[];
+  positionen?: ERechnungPosition[];
+  /** Beträge rechtsbündig wie auf einer Rechnung */
+  summen?: true;
+  /** Steht zugeklappt, daneben diese Auskunft */
+  kurz?: string;
+}
+
+export interface ERechnungPosition {
+  nummer: string;
+  name: string;
+  betrag: string;
+  /** Menge, Einzelpreis und Steuersatz */
+  rechnung: string;
+  weitere: string[];
 }
 
 export interface ERechnungAnhang {

@@ -2697,8 +2697,17 @@ fieldset.card > legend + * { clear: both; }
 .e-rechnung-angaben { margin: 0; }
 /* Schmale Spalte und Handy: Der Wert bricht unter den Namen um, ohne Size-Container (die Ansicht steht auch in Editoren) */
 .e-rechnung-angaben > div { display: flex; flex-wrap: wrap; column-gap: 12px; padding: 4px 0; border-top: 1px solid var(--line-soft); }
-.e-rechnung-angaben dt { flex: 0 1 15rem; color: var(--muted); }
-.e-rechnung-angaben dd { font-variant-numeric: tabular-nums; flex: 1 1 14rem; min-width: 0; margin: 0; white-space: pre-line; }
+.e-rechnung-angaben dt { flex: 0 1 11rem; color: var(--muted); }
+.e-rechnung-angaben dd { font-variant-numeric: tabular-nums; flex: 1 1 10rem; min-width: 0; margin: 0; white-space: pre-line; }
+.e-rechnung-summen > div { flex-wrap: nowrap; justify-content: space-between; }
+.e-rechnung-summen dt, .e-rechnung-summen dd { flex: 0 1 auto; }
+.e-rechnung-summen dd { text-align: right; }
+.e-rechnung-text { margin: 0; padding: 4px 0; }
+.e-rechnung-positionen { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.e-rechnung-positionen :is(th, td) { padding: 4px 8px 4px 0; border-top: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+.e-rechnung-positionen th { color: var(--muted); font-weight: 400; }
+.e-rechnung-positionen :is(th, td):last-child { padding-right: 0; text-align: right; white-space: nowrap; }
+.e-rechnung-positionen td > span { display: block; }
 .beleg-laedt { padding: 16px; }
 /* Wie die alte Leiste: eine Zeile auf --surface mit Haarlinie, Schrift 13 px und wenig Abstand zwischen den Teilen (4 px,
    schmal 2 px), damit sie neben dem Formular in eine Zeile passt (DESIGN.md, „Seitenansicht des Belegs“) */

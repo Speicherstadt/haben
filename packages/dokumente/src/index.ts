@@ -76,7 +76,15 @@ export { extractFacturXXml } from "@speicherstadt/einvoice/zugferd";
 export { girocodeSvg } from "./qr.ts";
 export { extractEmbeddedXml, readEInvoice, readEInvoiceXml } from "@speicherstadt/einvoice/read-pdf";
 export { readEInvoiceDocument, type EInvoiceDocument } from "@speicherstadt/einvoice/read-document";
-export { eRechnungAnsicht, type ERechnungAbschnitt, type ERechnungAnhang, type ERechnungAnsicht, type ERechnungZeile } from "./e-rechnung-ansicht.ts";
+export {
+  eRechnungAnsicht,
+  type ERechnungAbschnitt,
+  type ERechnungAnhang,
+  type ERechnungAnsicht,
+  type ERechnungPosition,
+  type ERechnungZeile,
+} from "./e-rechnung-ansicht.ts";
+export { verschlankt } from "./e-rechnung-kompakt.ts";
 export {
   EInvoiceParseError,
   parseEInvoiceXml,

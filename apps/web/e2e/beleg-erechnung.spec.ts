@@ -56,6 +56,12 @@ test("ZUGFeRD zeigt die E-Rechnung und schaltet auf das PDF um", async ({ page }
   const darstellung = page.getByRole("region", { name: "E-Rechnung", exact: true });
   await expect(darstellung).toContainText("RE-ANZEIGE-1");
   await expect(darstellung).toContainText("Netzwerk Hosting GmbH");
+  await expect(darstellung.getByRole("columnheader", { name: "Beschreibung" })).toBeVisible();
+  // Verkäufer steht zugeklappt mit dem Namen dahinter, aufgeklappt mit Anschrift
+  const verkaeufer = darstellung.getByRole("group").filter({ hasText: "Verkäufer" });
+  await expect(verkaeufer.locator("p").first()).toBeHidden();
+  await verkaeufer.getByRole("heading", { name: "Verkäufer" }).click();
+  await expect(verkaeufer.locator("p").first()).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
 
   const wahl = page.getByRole("group", { name: "Darstellung der Rechnung" });
