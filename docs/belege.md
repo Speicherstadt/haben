@@ -762,7 +762,7 @@ Hat derselbe Lieferant die Rechnungsnummer noch auf einem anderen, nicht stornie
 
 Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt dieselbe Liste.
 
-**Als ZIP herunterladen (14)** über der Liste packt alle Belege, die der Filter gerade findet, etwa die eines Lieferanten aus einem Quartal für einen Förderantrag: je Beleg die Originaldatei mit Datum, Nummer und Lieferant im Namen (`2026-04-14_4711-Bürobedarf-Köhler.pdf`), dazu `belege.csv` mit den Beträgen in Euro. Aufbau und Grenze sind wie bei der [Rechnungsliste](rechnungen.md#liste-als-zip). Bei § 13b und innergemeinschaftlichem Erwerb steht dort wie auf dem Beleg keine Steuer. Auch ungebuchte Belege kommen mit; ohne Belegdatum beginnt der Name mit `ohne-Datum`.
+**Als ZIP herunterladen (14)** über der Liste packt alle Belege, die der Filter gerade findet, etwa die eines Lieferanten aus einem Quartal für einen Förderantrag: je Beleg die Originaldatei mit Datum, Nummer und Lieferant im Namen (`2026-04-14_4711-Bürobedarf-Köhler.pdf`), dazu `belege.csv` mit den Beträgen in Euro. Aufbau und Grenze sind wie bei der [Rechnungsliste](rechnungen.md#liste-als-zip). Bei § 13b und innergemeinschaftlichem Erwerb steht dort wie auf dem Beleg keine Steuer; abgelegte Belege und Verträge stehen ohne Betrag da. Auch ungebuchte Belege kommen mit; ohne Belegdatum beginnt der Name mit `ohne-Datum`.
 
 | Status | Bedeutung |
 | --- | --- |

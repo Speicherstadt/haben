@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { BelegAuswahl } from "../../../lib/belegliste.ts";
+import { type BelegAuswahl, betragText } from "../../../lib/belegliste.ts";
 import { sha256Of, storeFile } from "../../storage.ts";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
@@ -60,6 +60,13 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Belegliste als ZIP (Postgres, #405
     const ausland = { betraege: [10000, 1900, 10000] as [number, number, number], reverseCharge: "eu_leistung" };
     await beleg({ lieferant: "Cloud Hosting Ltd", nummer: "C-1", datum: "2025-11-03", datei: "cloud.pdf", ...ausland });
     await beleg({ lieferant: "Verloren GmbH", nummer: "V-1", datum: "2026-01-02", datei: "weg.pdf", imSpeicher: false });
+    await beleg({ lieferant: "Ablage AG", nummer: "A-1", datum: "2025-02-03", datei: "ablage.pdf" });
+    await sql`update documents set abgelegt_am = '2026-07-11T10:00:00Z', abgelegt_grund = 'kein_buchungsbeleg' where invoice_number = 'A-1'`;
+    await beleg({ lieferant: "Leasing GmbH", nummer: "L-1", datum: "2025-02-04", datei: "vertrag.pdf" });
+    await sql`update documents set extracted_by = 'ki', extraction_status = 'fertig', extraction = '{"keinBeleg": true}' where invoice_number = 'L-1'`;
+    await sql`insert into recurring_documents (name, supplier_name, amounts, recurrence, anchor_day, start_date, next_date, sha256, filename, mime_type, size)
+      select 'Leasing', supplier_name, '[]'::jsonb, 'P1M', 1, date '2026-01-01', date '2026-02-01', sha256, filename, mime_type, size
+      from documents where invoice_number = 'L-1'`;
   });
   afterAll(() => sql?.end());
 
@@ -93,6 +100,15 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Belegliste als ZIP (Postgres, #405
     ]);
   });
 
+  it("nennt bei abgelegten Belegen und Verträgen keinen Betrag, wie die Liste", async () => {
+    const { documents } = await liste.belegliste({ bis: "2025-03-31", sort: "datum", dir: "auf" }, "SKR03");
+    expect(documents.map(betragText)).toEqual(["–", "Vertrag"]);
+    expect((await lade({ bis: "2025-03-31", sort: "datum", dir: "auf" })).zeilen).toEqual([
+      "A-1;2025-02-03;Ablage AG;;;;2025-02-03_A-1-Ablage-AG.pdf",
+      "L-1;2025-02-04;Leasing GmbH;;;;2025-02-04_L-1-Leasing-GmbH.pdf",
+    ]);
+  });
+
   it("lässt einen Beleg, dessen Datei fehlt, nur in der CSV stehen", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { namen, zeilen } = await lade({ suche: "Verloren" });
@@ -102,7 +118,7 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Belegliste als ZIP (Postgres, #405
   });
 
   it("bittet über der Grenze, den Zeitraum zu verkleinern", async () => {
-    expect((await lade({}, 6)).fehler).toBeNull();
-    expect((await lade({}, 5)).fehler).toBe("Eine ZIP fasst höchstens 5 Belege, der Filter zeigt 6. Bitte verkleinere den Zeitraum.");
+    expect((await lade({}, 8)).fehler).toBeNull();
+    expect((await lade({}, 7)).fehler).toBe("Eine ZIP fasst höchstens 7 Belege, der Filter zeigt 8. Bitte verkleinere den Zeitraum.");
   });
 });

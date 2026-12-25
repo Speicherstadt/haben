@@ -15,13 +15,16 @@ interface Angaben {
   format?: "zugferd" | "xrechnung-cii";
   /** Inhalt des PDF im Speicher; null ohne PDF, „fehlt“ mit einem Verweis ins Leere */
   pdf?: string | null;
+  /** Id des Markenprofils, das beim Festschreiben an der Rechnung stand */
+  marke?: string;
 }
 
 describe.skipIf(!testDatabaseUrl)("Gefilterte Rechnungsliste als ZIP (Postgres, #4059)", () => {
   let sql: postgres.Sql;
   let modul: typeof import("./rechnungen-zip.ts");
+  let studio: string;
 
-  async function rechnung({ nummer, datum, kunde, position = "Beratung", format = "zugferd", pdf = `PDF ${nummer}` }: Angaben) {
+  async function rechnung({ nummer, datum, kunde, position = "Beratung", format = "zugferd", pdf = `PDF ${nummer}`, marke }: Angaben) {
     const [zeile] = await sql<{ id: string }[]>`insert into invoices (issue_date, due_date, net, tax, gross, format, buyer)
       values (${datum}, ${datum}, 10000, 1900, 11900, ${format}, ${JSON.stringify({ name: kunde })}::jsonb) returning id`;
     await sql`insert into invoice_lines (invoice_id, position, description, quantity, unit, unit_price, tax_rate, net)
@@ -30,7 +33,8 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Rechnungsliste als ZIP (Postgres, 
     if (nummer === null) return;
     const inhalt = pdf === null ? null : Buffer.from(pdf);
     if (inhalt && pdf !== "fehlt") await storeFile(inhalt);
-    await sql`update invoices set status = 'final', number = ${nummer}, pdf_sha256 = ${inhalt && sha256Of(inhalt)}, xml = '<Invoice/>', locked_at = now()
+    await sql`update invoices set status = 'final', number = ${nummer}, pdf_sha256 = ${inhalt && sha256Of(inhalt)}, xml = '<Invoice/>', locked_at = now(),
+      seller = ${marke ? JSON.stringify({ profil: { id: marke } }) : null}::jsonb
       where id = ${zeile!.id}`;
   }
 
@@ -47,8 +51,10 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Rechnungsliste als ZIP (Postgres, 
     sql = await setupTestDb();
     modul = await import("./rechnungen-zip.ts");
     await sql`insert into company (id, name, versteuerung) values (1, 'Müller GmbH', 'ist')`;
+    const { markenprofilAnlegen } = await import("../stammdaten/index.ts");
+    studio = await markenprofilAnlegen("erika", { name: "Studio", brand: "", email: "", phone: "", website: "", bankverbindungId: null });
     await rechnung({ nummer: "RE-1", datum: "2026-04-14", kunde: "Nordwerk GmbH" });
-    await rechnung({ nummer: "RE-2", datum: "2026-05-02", kunde: "Atelier Brandt", position: "Wartung Heizung", format: "xrechnung-cii" });
+    await rechnung({ nummer: "RE-2", datum: "2026-05-02", kunde: "Atelier Brandt", position: "Wartung Heizung", format: "xrechnung-cii", marke: studio });
     await rechnung({ nummer: "RE-3", datum: "2026-07-01", kunde: "Nordwerk GmbH", pdf: null });
     await rechnung({ nummer: "RE-4", datum: "2026-07-02", kunde: "Ohne Datei", pdf: "fehlt" });
     await rechnung({ nummer: null, datum: "2026-05-03", kunde: "Nordwerk GmbH", position: "Wartung im Entwurf" });
@@ -62,6 +68,13 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Rechnungsliste als ZIP (Postgres, 
     expect(await nummern({ status: "ueberfaellig" })).toEqual(["RE-4", "RE-3", "RE-2", "RE-1"]);
     // Eine unbekannte Marke filtert nicht, wie auf der Seite
     expect(await nummern({ marke: "0b5a1c52-6d0e-4c8a-9a51-1f5f0a9d7c11", suche: "RE-1" })).toEqual(["RE-1"]);
+  });
+
+  it("packt nur die Rechnungen des gewählten Markenprofils", async () => {
+    expect(await nummern({ marke: studio })).toEqual(["RE-2"]);
+    // Ohne Profil festgeschrieben: gehört zum Standardprofil
+    const [standard] = await sql<{ id: string }[]>`select id from letterhead_profiles where is_default`;
+    expect(await nummern({ marke: standard!.id })).toEqual(["RE-4", "RE-3", "RE-1"]);
   });
 
   it("findet wie die Seite auch Text in Positionen, aber keinen Entwurf", async () => {

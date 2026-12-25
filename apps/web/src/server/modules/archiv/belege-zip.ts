@@ -1,5 +1,5 @@
 import { inArray } from "drizzle-orm";
-import type { BelegAuswahl } from "../../../lib/belegliste.ts";
+import { type BelegAuswahl, belegZustand, istVorlagegrundlage } from "../../../lib/belegliste.ts";
 import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
 import { belegtreffer } from "../belege/index.ts";
@@ -14,11 +14,12 @@ type Betraege = Pick<ListenEintrag, "net" | "tax" | "gross">;
 /**
  * Beträge je Beleg, wie sie auf ihm stehen; die Liste selbst lädt nur das Brutto. Bei § 13b und innergemeinschaftlichem
  * Erwerb steht keine Steuer auf der Rechnung, `tax` hat Haben berechnet (euroAmounts). Ohne Betrag, etwa vor dem Auslesen
- * oder bei Fremdwährung ohne Kurs, bleiben die Felder leer wie in der Liste das „–“
+ * oder bei Fremdwährung ohne Kurs, bleiben die Felder leer wie in der Liste das „–“, ebenso bei abgelegten Belegen und
+ * Verträgen (betragText): Wer die Spalte summiert, zählte sie sonst mit
  */
 async function betraegeJeBeleg(belege: readonly Beleg[]): Promise<Map<string, Betraege>> {
   const { id, net, tax, gross, reverseCharge } = schema.documents;
-  const ids = belege.map((beleg) => beleg.id);
+  const ids = belege.filter((beleg) => !istVorlagegrundlage(belegZustand(beleg))).map((beleg) => beleg.id);
   const rows = ids.length > 0 ? await db.select({ id, net, tax, gross, reverseCharge }).from(schema.documents).where(inArray(id, ids)) : [];
   return new Map(rows.filter((row) => row.gross !== 0).map((row) => [row.id, { ...row, tax: row.reverseCharge ? 0 : row.tax }]));
 }
