@@ -255,6 +255,12 @@ describe.skipIf(!testDatabaseUrl)("Vorbereitete Zahlungserinnerungen (Postgres, 
   it("hält bei jedem offenen Eingang des Kunden an, auch wenn Betrag und Rechnungsnummer nicht passen", () =>
     haeltAn(() => eingang(178_00, { name: "NORDWERK SOFTWARE", purpose: "Wartung September und Oktober" }), /Zahlungseingang/));
 
+  it("hält auch bei einem vorgemerkten Eingang an, den die Bank noch nicht gebucht hat", () =>
+    haeltAn(
+      () => sql`insert into bank_pending_transactions (bank_account_id, amount, pending_counterparty_name) values (${konto}, 119000, 'Nordwerk Software')`,
+      /vorgemerkten/,
+    ));
+
   it("ein Eingang eines anderen Kunden über einen anderen Betrag hält nicht an", async () => {
     await rechnung();
     await eingang(178_00, { name: "Rheinpixel GmbH", purpose: "Wartung" });

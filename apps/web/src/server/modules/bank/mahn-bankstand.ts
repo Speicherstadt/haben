@@ -1,6 +1,6 @@
-import { compactIban, type MatchTransaction, suggestMatches, vomKundenGezahlt } from "@haben/core";
+import { compactIban, germanDay, type MatchTransaction, suggestMatches, vomKundenGezahlt } from "@haben/core";
 import { GEFILTERTER_EXPORT } from "@haben/import";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { bankAccountIncludedSql, bankOpenAmountSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { eingangZurRechnungOffen } from "./eingang-zur-rechnung.ts";
@@ -66,6 +66,16 @@ async function offeneEingaenge(): Promise<MatchTransaction[]> {
     .where(and(sql`${bankOpenAmountSql} > 0`, nichtPrivat(), bankAccountIncludedSql("bank_transactions.bank_account_id")));
 }
 
+/** Vorgemerkte Eingänge (vormerkungen.ts): noch nicht gebucht, aber unterwegs */
+async function vorgemerkteEingaenge(): Promise<MatchTransaction[]> {
+  const v = schema.bankPendingTransactions;
+  const rows = await db
+    .select()
+    .from(v)
+    .where(and(gt(v.amount, 0), bankAccountIncludedSql("bank_pending_transactions.bank_account_id")));
+  return rows.map((row) => ({ ...row, bookingDate: row.bookingDate ?? germanDay(row.createdAt) }));
+}
+
 type Rechnung = { id: string } & Parameters<typeof eingangZurRechnungOffen>[0];
 
 /**
@@ -77,7 +87,7 @@ async function wartendeEingaenge(rechnungen: readonly Rechnung[]): Promise<Reado
   const treffer = new Set<string>();
   if (rechnungen.length === 0) return treffer;
   for (const rechnung of rechnungen) if (await eingangZurRechnungOffen(rechnung)) treffer.add(rechnung.id);
-  const eingaenge = await offeneEingaenge();
+  const eingaenge = [...(await offeneEingaenge()), ...(await vorgemerkteEingaenge())];
   if (eingaenge.length === 0) return treffer;
   const ids = new Set(rechnungen.map((r) => r.id));
   const posten = (await openItems()).filter((item) => item.type === "invoice" && ids.has(item.id));

@@ -62,6 +62,6 @@ export function erinnerungHindernis(f: ErinnerungFakten, today: string): string 
   if (addDays(f.umsaetzeBis, ABRUF_HOECHSTENS_TAGE) < today) {
     return `Vom Konto auf der ${wort} sind die Umsätze nur bis ${datumDeutsch(f.umsaetzeBis)} da. Ruf es ab oder importiere einen Auszug.`;
   }
-  if (f.eingangWartet) return "Im Bankabgleich wartet ein Zahlungseingang, der passen kann. Ordne ihn zuerst zu.";
+  if (f.eingangWartet) return "Im Bankabgleich wartet ein Zahlungseingang, der passen kann. Ordne ihn zuerst zu, einen vorgemerkten, sobald er gebucht ist.";
   return null;
 }
