@@ -58,16 +58,21 @@ function creditedInTime(tx: DirectDebitTransaction, item: CollectedDirectDebit):
 /** Sammler der Lastschrift und alle Sammler ihres Einzugstags derselben Datei; die MsgId ist der Teil der PmtInfId vor dem letzten Bindestrich (sepa-lastschriften.ts) */
 const batchKeys = (i: CollectedDirectDebit) => [`pmtinf|${i.paymentInfoId}`, `tag|${i.paymentInfoId.replace(/-\d+$/, "")}|${i.collectionDate}`] as const;
 
-/** Lastschriften der Gutschrift: ein Sammler oder alle Sammler eines Einzugstags derselben Datei; null ohne Treffer */
+/**
+ * Lastschriften der Gutschrift: ein Sammler oder alle Sammler eines Einzugstags derselben Datei; null ohne Treffer. Auf
+ * mehrere Dateien verteilt haben Sammler oft dieselbe Summe (#2636); nennt der Umsatz die PmtInfId, gilt dieser.
+ */
 export function findDirectDebitBatch(tx: DirectDebitTransaction, items: CollectedDirectDebit[]): CollectedDirectDebit[] | null {
   if (tx.amount <= 0) return null;
   const open = items.filter((i) => i.state === "eingereicht" && creditedInTime(tx, i));
   const groups = new Map<string, CollectedDirectDebit[]>();
   for (const i of open) for (const key of batchKeys(i)) groups.set(key, [...(groups.get(key) ?? []), i]);
-  for (const group of groups.values()) {
-    if (group.length > 1 && group.reduce((sum, i) => sum + i.amount, 0) === tx.amount) return group;
-  }
-  return null;
+  const matches = [...groups.values()].filter((group) => group.length > 1 && group.reduce((sum, i) => sum + i.amount, 0) === tx.amount);
+  if (matches.length < 2) return matches[0] ?? null;
+  const text = referenceText(tx);
+  // „…-1“ steckt auch in „…-10“: deshalb darf keine Ziffer folgen
+  const named = (group: CollectedDirectDebit[]) => new RegExp(`${compact(group[0]!.paymentInfoId)}(?!\\d)`).test(text);
+  return matches.find(named) ?? matches[0]!;
 }
 
 /**

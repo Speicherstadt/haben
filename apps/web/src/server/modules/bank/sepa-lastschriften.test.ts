@@ -131,9 +131,9 @@ describe.skipIf(!testDatabaseUrl)("Lastschriftdatei pain.008 aus fälligen Rechn
     const alt = await mandate(alpenblick, "AB-2023-07", { signedOn: "2023-04-03", firstSequence: "RCUR", lastCollectionBefore: "2026-10-16" });
     const a = await invoice(nordwerk, neu, "2026-11-02");
     const b = await invoice(alpenblick, alt, "2026-11-02", 10_000);
-    const file = await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [a.id, b.id] }, now);
-    expect(file.filename).toMatch(/^HABEN-[0-9A-F]{16}\.xml$/);
-    const { xml } = (await bank.directDebitFile(file.id))!;
+    const [file] = await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [a.id, b.id] }, now);
+    expect(file!.filename).toMatch(/^HABEN-[0-9A-F]{16}\.xml$/);
+    const { xml } = (await bank.directDebitFile(file!.id))!;
     expect(xml).toContain("<NbOfTxs>2</NbOfTxs><CtrlSum>416.50</CtrlSum>");
     expect(xml).toContain("<SeqTp>FRST</SeqTp>");
     expect(xml).toContain("<SeqTp>RCUR</SeqTp>");
@@ -187,16 +187,16 @@ describe.skipIf(!testDatabaseUrl)("Lastschriftdatei pain.008 aus fälligen Rechn
     const m = await mandate(nordwerk, "KD-1042-01");
     await invoice(nordwerk, m, "2026-11-02");
     const b = await invoice(nordwerk, m, "2026-11-03");
-    const file = await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [b.id] }, now);
-    const { xml } = (await bank.directDebitFile(file.id))!;
+    const [file] = await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [b.id] }, now);
+    const { xml } = (await bank.directDebitFile(file!.id))!;
     expect(xml).toContain("<SeqTp>FRST</SeqTp>");
   });
 
   it("Datei und Lastschriften sind nur anhängbar", async () => {
     const nordwerk = await customer("Nordwerk Software GmbH");
     const a = await invoice(nordwerk, await mandate(nordwerk, "KD-1042-01"), "2026-11-02");
-    const file = await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [a.id] }, now);
-    await expect(sql`update sepa_direct_debits set xml = '' where id = ${file.id}`).rejects.toThrow();
+    const [file] = await bank.createDirectDebitFile(actor, { bankAccountId: accountId, invoiceIds: [a.id] }, now);
+    await expect(sql`update sepa_direct_debits set xml = '' where id = ${file!.id}`).rejects.toThrow();
     await expect(sql`delete from sepa_direct_debit_items`).rejects.toThrow();
   });
 });

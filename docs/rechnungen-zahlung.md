@@ -99,7 +99,8 @@ Unter **Verkauf › Lastschriften** stehen alle festgeschriebenen, offenen Rechn
 - **Einzugstag** ist die Fälligkeit der Rechnung, frühestens der zweite Bankgeschäftstag (TARGET) nach heute. Hat deine Bank eine frühere Annahmeschlusszeit, lade die Datei entsprechend früher hoch.
 - **Frühestens 14 Kalendertage vor Fälligkeit** lässt sich eine Lastschrift einreichen; spätere Rechnungen stehen mit dem Tag in der Liste, ab dem sie gehen.
 - Die Bank schreibt jeden Sammler als eine Summe gut; der Bankabgleich teilt sie auf die Rechnungen auf. Im Verwendungszweck steht „Rechnung“ und die Nummer.
-- Basis- und Firmenlastschriften (CORE und B2B) erzeugst du in getrennten Dateien.
+- Die Liste lässt sich nach Einzugstag und Verfahren filtern. **Alle auswählen** nimmt nur die gezeigten Rechnungen, und nur sie gehen in die Datei.
+- Basis- und Firmenlastschriften (CORE und B2B) kommen in getrennte Dateien, ebenso je höchstens 500 Lastschriften, weil manche Banken beim Hochladen nicht mehr annehmen. Lade jede Datei hoch. Ein Aufruf nimmt bis zu 10.000 Rechnungen.
 - Das Mandat muss am Einzugstag gelten. Jede Lastschrift zählt als Einzug für den [Verfall nach 36 Monaten](kontakte.md#sepa-lastschriftmandate), auch wenn sie zurückkommt.
 - Lastschriften gehen nur von Konten im EWR.
 

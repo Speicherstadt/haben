@@ -1441,6 +1441,8 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .fahrzeug-cols > :is(:nth-child(2), :nth-child(3), :nth-child(5)) { display: none; }
 }
 .fahrzeug-jahre-cols { grid-template-columns: 60px repeat(2, minmax(100px, 1fr)) 100px; }
+/* Ergänzt eine Zeile um die Spalte, die am Handy wegfällt */
+.nur-handy { display: none; }
 .transfer-cols { grid-template-columns: 28px 96px minmax(0, 1.3fr) minmax(0, 1fr) 130px; padding-top: 8px; padding-bottom: 8px; }
 .row-check { width: 18px; height: 18px; accent-color: var(--accent); }
 .sepa-file-cols { grid-template-columns: 150px 110px minmax(0, 1fr) 130px auto; padding-top: 8px; padding-bottom: 8px; }
@@ -1478,6 +1480,7 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .transfer-cols > :nth-child(4) { grid-column: 2 / -1; grid-row: 2; }
   .transfer-cols > :nth-child(5) { grid-column: 3; grid-row: 1; align-self: start; }
   .table-row.head.transfer-cols { display: none; }
+  .nur-handy { display: inline; }
   .sepa-file-cols { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
   .sepa-file-cols > :nth-child(1), .sepa-file-cols > :nth-child(2) { display: none; }
   .sepa-file-cols > :nth-child(3) { grid-column: 1; grid-row: 1; }

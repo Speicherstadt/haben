@@ -49,6 +49,14 @@ describe("Sammelgutschrift", () => {
     expect(findDirectDebitBatch(tx({ amount: 29_750 }), [item()])).toBeNull();
   });
 
+  it("nennt der Umsatz die PmtInfId, gilt dieser Sammler, auch bei gleicher Summe (#2636)", () => {
+    const erste = [item({ paymentInfoId: "HABEN-AAAA-1" }), item({ id: "i2", paymentInfoId: "HABEN-AAAA-1", endToEndId: "HABEN-B", amount: 11_900 })];
+    const zweite = erste.map((i) => ({ ...i, id: `${i.id}z`, paymentInfoId: "HABEN-CCCC-1", endToEndId: `${i.endToEndId}Z` }));
+    const summe = erste[0]!.amount + erste[1]!.amount;
+    const gutschrift = tx({ amount: summe, purpose: "SAMMLER HABEN-CCCC-1" });
+    expect(findDirectDebitBatch(gutschrift, [...erste, ...zweite])?.map((i) => i.id)).toEqual(["i1z", "i2z"]);
+  });
+
   it("Sammler mit gleichem Einzugstag aus einer Datei, die die Bank zusammen gutschreibt", () => {
     const frst = item({ paymentInfoId: "HABEN-AAAA-1" });
     const rcur = item({ id: "i2", invoiceId: "r2", paymentInfoId: "HABEN-AAAA-2", endToEndId: "HABEN-BBBB", amount: 11_900 });

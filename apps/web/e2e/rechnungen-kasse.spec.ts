@@ -652,7 +652,19 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
   const zeile = form.getByRole("checkbox", { name: /Alpenblick Media AG .* einziehen/ });
   await expect(form).toContainText("AB-2026-01");
   await expect(form).toContainText("CORE · Erstlastschrift");
+  // Filter nach Verfahren und Einzugstag (#2636): steht in der Adresse, „Alle auswählen“ nimmt nur das Gezeigte
+  const alle = form.getByRole("button", { name: "Alle auswählen" });
+  const leiste = form.getByRole("search", { name: "Lastschriften filtern" });
   await zeile.check();
+  await pickOption(leiste.getByRole("combobox", { name: "Verfahren" }), "B2B (Firmen)");
+  await expect(page).toHaveURL(/verfahren=B2B/);
+  await expect(leiste.getByRole("status")).toHaveText("0 von 1 Rechnung");
+  await expect(alle).toBeDisabled();
+  await expect(form.getByText("0 ausgewählt · 0,00 €")).toBeVisible();
+  await form.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await pickOption(leiste.getByRole("combobox", { name: "Einzugstag" }), /^Einzug \d/);
+  await expect(page).toHaveURL(/einzug=\d{4}-\d{2}-\d{2}/);
+  await alle.click();
   await expect(form.getByText("1 ausgewählt · 297,50 €")).toBeVisible();
   const download = page.waitForEvent("download");
   await form.getByRole("button", { name: "Lastschriftdatei erzeugen" }).click();
