@@ -169,6 +169,8 @@ function KundenPage() {
   const gezeigt = gezeigteKunden(bericht.zeilen, filter);
   const { abhaengigkeit } = bericht;
   const zeitraumText = bwaZeitraumText(bericht.zeitraum);
+  // Blendet der Filter den Kunden aus, gehen seine Rechnungen mit: Der Link, der sie schließt, steht in seiner Zeile
+  const offen = suche.kunde === OHNE_KONTAKT ? { name: null } : gezeigt.find((z) => z.contactId === suche.kunde);
   const zaehler = zaehlerText(gezeigt.length, bericht.zeilen.length, ["Kunde", "Kunden", "Kunden"]);
   return (
     <>
@@ -193,8 +195,12 @@ function KundenPage() {
       )}
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Netto aller festgeschriebenen Rechnungen nach Rechnungsdatum, Stornos und Korrekturen verrechnet. Die Zahlungsdauer rechnet aus den bezahlten Rechnungen
-        des Zeitraums; Teilzahlungen zählen nach Betrag. Eingeschlafen ist, wer regelmäßig Rechnungen bekam und seit mehr als {wahl.schwelle}{" "}
-        {wahl.schwelle === 1 ? "Monat" : "Monaten"} keine mehr.
+        des Zeitraums; Teilzahlungen zählen nach Betrag.
+      </p>
+      <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
+        Neu ist, wer im Zeitraum die erste Rechnung bekam. Wiederkehrend ist, wer regelmäßig Rechnungen bekommt (in mindestens drei Monaten eines Jahres),
+        eingeschlafen, wer sie regelmäßig bekam und seit mehr als {bericht.schwelle} {bericht.schwelle === 1 ? "Monat" : "Monaten"} keine mehr. Aktiv sind alle
+        übrigen.
       </p>
 
       <section className="card" aria-labelledby="kunden-abhaengigkeit">
@@ -212,9 +218,9 @@ function KundenPage() {
         </FilterLeiste>
       )}
       <Rangliste bericht={bericht} gezeigt={gezeigt} suche={suche} rolle={user.role} onZuruecksetzen={() => setQuery("")} />
-      {rechnungen && suche.kunde && suche.zahl && (
+      {rechnungen && offen && suche.zahl && (
         <KundenRechnungen
-          kunde={suche.kunde === OHNE_KONTAKT ? null : (bericht.zeilen.find((z) => z.contactId === suche.kunde)?.name ?? "Kunde")}
+          kunde={offen.name}
           zahl={suche.zahl}
           zeitraumText={bwaZeitraumText(suche.zahl === "vorjahr" ? bericht.vorjahr : bericht.zeitraum)}
           rechnungen={rechnungen}

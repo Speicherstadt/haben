@@ -27,8 +27,11 @@ test("Kunden: Von–bis wählen, sortieren und filtern; die Adresse behält alle
   const form = page.getByRole("form", { name: "Freier Zeitraum" });
   await form.getByLabel("Von").fill(VON);
   await form.getByLabel("Bis").fill(BIS);
-  await form.getByRole("button", { name: "Anzeigen" }).click();
+  // Per Tastatur: Der Fokus bleibt auf dem Knopf, statt mit dem neuen Zeitraum verloren zu gehen
+  await form.getByRole("button", { name: "Anzeigen" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden 01.01.${YEAR - 1}–31.12.${YEAR}`);
+  await expect(form.getByRole("button", { name: "Anzeigen" })).toBeFocused();
   await expect(tabelle(page).getByRole("columnheader", { name: /^Umsatz netto/ })).toHaveAttribute("aria-sort", "descending");
 
   // Sortieren per Tastatur, der zweite Druck dreht die Richtung
@@ -58,6 +61,37 @@ test("Kunden: Von–bis wählen, sortieren und filtern; die Adresse behält alle
   await expect(tabelle(page)).toBeVisible();
 });
 
+test("Kunden: ein Zeitraum, der nicht geht, meldet sich am Feld; Enter im Feld behält den Fokus", async ({ page }) => {
+  await gehe(page, FREI);
+  const form = page.getByRole("form", { name: "Freier Zeitraum" });
+  const von = form.getByLabel("Von");
+  const bis = form.getByLabel("Bis");
+  await bis.fill(`${YEAR - 2}-12-31`);
+  await form.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(bis).toBeFocused();
+  await expect(bis).toHaveAccessibleDescription(/Bis liegt vor Von\./);
+  await von.fill(`${YEAR - 3}-12-31`);
+  await bis.fill(BIS);
+  await form.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(bis).toBeFocused();
+  await expect(bis).toHaveAccessibleDescription(/Höchstens 3 Kalenderjahre\./);
+  await expect(page).toHaveURL(new RegExp(`von=${VON}`));
+
+  await von.fill(`${YEAR}-01-01`);
+  await expect(bis).not.toHaveAccessibleDescription(/Kalenderjahre/);
+  await von.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Kunden 01.01.${YEAR}–31.12.${YEAR}`);
+  await expect(von).toBeFocused();
+});
+
+test("Kunden: der Server rechnet mit der gewählten Schwelle", async ({ page }) => {
+  await gehe(page, FREI);
+  await expect(page.getByText(/seit mehr als 3 Monaten keine mehr/)).toBeVisible();
+  await page.getByLabel("Eingeschlafen nach").selectOption("6");
+  await expect(page).toHaveURL(/schwelle=6/);
+  await expect(page.getByText(/seit mehr als 6 Monaten keine mehr/)).toBeVisible();
+});
+
 test("Kunden: eine Zahl öffnet ihre Rechnungen, die Summe ist die Zahl", async ({ page }) => {
   await gehe(page, FREI);
   const zahl = tabelle(page).getByRole("row").filter({ hasText: "Nordwerk Software GmbH" }).getByRole("cell").first().getByRole("link");
@@ -66,6 +100,14 @@ test("Kunden: eine Zahl öffnet ihre Rechnungen, die Summe ist die Zahl", async 
   await expect(zahl).toHaveAttribute("aria-expanded", "true");
   const details = page.getByRole("region", { name: /^Umsatz · Nordwerk Software GmbH/ });
   await expect(details.getByRole("row", { name: /^Summe/ })).toContainText(umsatz);
+  // Die offene Zahl trägt eine Kontur; blendet der Filter ihren Kunden aus, gehen ihre Rechnungen mit
+  await expect(zahl.locator("..")).toHaveCSS("outline-style", "solid");
+  const suche = page.getByLabel("Kunden durchsuchen");
+  await suche.fill("gibt es nicht");
+  await expect(page.getByText("Kein Kunde passt zu den Filtern.")).toBeVisible();
+  await expect(details).toHaveCount(0);
+  await suche.fill("");
+  await expect(details).toBeVisible();
   await details
     .getByRole("link", { name: /^Rechnung / })
     .first()

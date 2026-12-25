@@ -8,7 +8,7 @@ import type { KundenZeile } from "../server/modules/auswertungen/index.ts";
 import { ScrollBox } from "./ScrollTable.tsx";
 import { Status, type StatusTone } from "./Status.tsx";
 
-const TON: Record<KundenStatus, StatusTone> = { neu: "info", aktiv: "neutral", wiederkehrend: "ok", eingeschlafen: "warn" };
+const TON: Record<KundenStatus, StatusTone> = { neu: "info", aktiv: "ok", wiederkehrend: "ok", eingeschlafen: "warn" };
 
 export const tageText = (tage: number) => `${tage} ${Math.abs(tage) === 1 ? "Tag" : "Tage"}`;
 
@@ -50,6 +50,7 @@ export function ZahlLink({ kunde, zahl, suche, leer, children }: { kunde: string
       to="/auswertungen/kunden"
       search={(prev) => ({ ...prev, kunde: offen ? undefined : kunde, zahl: offen ? undefined : zahl })}
       hash={offen ? undefined : "details"}
+      activeOptions={{ explicitUndefined: true }}
       aria-expanded={offen}
     >
       {children}
