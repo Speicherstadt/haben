@@ -22,8 +22,6 @@ export async function invoicedByPosition(q: Db | Tx, confirmationId: string, exc
       from: sql<string>`coalesce(${noteDate}, ${inv.serviceFrom}, ${inv.serviceTo}, ${firstIssueDate(sql`${inv.id}`)})`,
       to: sql<string>`coalesce(${noteDate}, ${inv.serviceTo}, ${inv.serviceFrom}, ${firstIssueDate(sql`${inv.id}`)})`,
       createdAt: firstCreated(sql`${inv.id}`),
-      // Wann sie selbst entstand, auch als Ersatzrechnung (delivery-note-rebilled.ts)
-      recordedAt: sql<number>`floor(extract(epoch from ${inv.createdAt}) * 1000)::float8`,
     })
     .from(l)
     .innerJoin(inv, eq(inv.id, l.invoiceId))
@@ -42,7 +40,7 @@ export async function invoicedByPosition(q: Db | Tx, confirmationId: string, exc
     const change = corrected
       .filter((c) => c.invoiceId === invoiceId && c.position === row.position && c.deliveryNoteId === deliveryNoteId)
       .reduce((sum, c) => sum + c.quantity, 0);
-    return { ...row, deliveryNoteId, quantity: Math.max(0, Number(quantity) + change) };
+    return { ...row, invoiceId, deliveryNoteId, quantity: Math.max(0, Number(quantity) + change) };
   });
   const final = new Map<number, number>();
   const drafts = new Map<number, number>();

@@ -23,6 +23,15 @@ const moment = sql`floor(extract(epoch from b.created_at) * 1000)::float8`;
 /** Wann die erste Rechnung der Kette entstand, in Millisekunden */
 export const firstCreated = (id: SQL) => overChain<number>("invoices", id, sql`min(${moment})`);
 
+/** Galt die Rechnung oder eine, die sie ersetzt, irgendwann zwischen `from` und `to` (ms), also angelegt und noch nicht storniert? */
+export const billedDuring = (id: SQL, { from, to }: { from: number; to: number }) =>
+  overChain<boolean>(
+    "invoices",
+    id,
+    sql`bool_or(${moment} < ${to}::float8 and not exists (select 1 from invoices s where s.corrects_id = b.id and s.kind = 'storno'
+          and s.status = 'final' and floor(extract(epoch from s.created_at) * 1000)::float8 <= ${from}::float8))`,
+  );
+
 /** Datum der ersten Rechnung der Kette: Ohne Leistungszeitraum nennt auch die Ersatzrechnung dessen Leistung */
 export const firstIssueDate = (id: SQL) => overChain<string>("invoices", id, sql`(array_agg(b.issue_date order by chain.depth desc))[1]`);
 
