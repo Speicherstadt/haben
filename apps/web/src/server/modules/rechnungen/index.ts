@@ -78,7 +78,7 @@ export {
 export {
   createDraftForReference,
   draftInputOf,
-  externalInvoiceSources,
+  externalDocumentSources,
   externalReferenceSchema,
   type ExternalReference,
 } from "./external-reference.ts";
@@ -145,7 +145,6 @@ export {
   deleteDeliveryNoteDraft,
   deliveryNoteDraftSchema,
   finalizeDeliveryNote,
-  findDeliveryNoteByReference,
   updateDeliveryNoteDraft,
   updateFreeDeliveryNoteDraft,
   type NewDeliveryNote,
@@ -160,6 +159,7 @@ export {
 } from "./delivery-notes-read.ts";
 export { deliveryNoteCount, listAllDeliveryNotes, listFinalDeliveryNotes, cancellationsAndReplacements } from "./delivery-notes-list.ts";
 export { deliveryNoteNumberNeedsCustomer } from "./delivery-note-number.ts";
+export { finalizeExternalDeliveryNote } from "./delivery-note-finalize-external.ts";
 export { createInvoiceDeliveryNoteDraft, freeDeliveryNoteDraftSchema, type FreeDeliveryNoteDraftInput } from "./delivery-notes-free.ts";
 export { deliveryNotePreview, deliveryNotePreviewSchema } from "./delivery-note-preview.ts";
 export { DocumentPreviewError, documentPreview, documentPreviewSchema, type DocumentPreview, type DocumentPreviewInput } from "./document-preview.ts";

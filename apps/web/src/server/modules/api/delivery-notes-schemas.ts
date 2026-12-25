@@ -47,14 +47,21 @@ export const draftFields = {
 
 export const createSchema = z
   .strictObject({
-    orderConfirmationId: z.uuid().optional().describe("Festgeschriebene Auftragsbestätigung; fehlt = Lieferschein ohne Bestätigung, etwa für ein Leihgerät"),
-    contactId: z.uuid().optional().describe("Nur ohne Auftragsbestätigung: Kunde aus den Kontakten; sonst recipient"),
-    recipient: deliveryAddressSchema.optional().describe("Nur ohne Auftragsbestätigung: Empfänger nur für diesen Lieferschein, statt contactId"),
+    orderConfirmationId: z
+      .uuid()
+      .optional()
+      .describe("Festgeschriebene Auftragsbestätigung; fehlt = Lieferschein ohne Bestätigung, etwa zur Rechnung oder für ein Leihgerät"),
+    invoiceId: z
+      .uuid()
+      .optional()
+      .describe("Festgeschriebene Rechnung statt einer Auftragsbestätigung: ihr Kunde, ihre Lieferanschrift und ohne lines ihre Positionen"),
+    contactId: z.uuid().optional().describe("Nur ohne Auftragsbestätigung und Rechnung: Kunde aus den Kontakten; sonst recipient"),
+    recipient: deliveryAddressSchema.optional().describe("Nur ohne Auftragsbestätigung und Rechnung: Empfänger nur für diesen Lieferschein, statt contactId"),
     lines: draftFields.lines.optional(),
     deliveryDate: draftFields.deliveryDate.optional(),
     issueDate: draftFields.issueDate.optional(),
     note: draftFields.note.optional(),
-    deliveryAddress: deliveryAddressIn.describe("fehlt = die der Auftragsbestätigung, ohne Bestätigung die des Empfängers; null = die des Kunden"),
+    deliveryAddress: deliveryAddressIn.describe("fehlt = die der Auftragsbestätigung oder Rechnung, sonst die des Empfängers; null = die des Kunden"),
     externalSource: externalSource.optional().describe("Quellsystem; nur zusammen mit externalId"),
     externalId: externalId
       .optional()

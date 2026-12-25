@@ -163,8 +163,8 @@ const rolle = (r: string | null) => (r && isRolle(r) ? ROLLEN_LABEL[r] : "ohne R
 
 /**
  * Rechte eines Tokens; das Recht zum Festschreiben gilt nur für die eine Quelle, die beim Anlegen gewählt wurde (#1918),
- * und für unbezahlte Entwürfe nur mit dem Schalter dafür; wo dessen Freigabe protokolliert ist, steht dabei. Das Recht zum
- * Mahnen gilt ebenso nur für die Quelle (#3562).
+ * und für unbezahlte Entwürfe nur mit dem Schalter dafür; wo dessen Freigabe protokolliert ist, steht dabei. Die Rechte zum
+ * Mahnen (#3562) und zum Festschreiben von Lieferscheinen (#3646) gelten ebenso nur für die Quelle.
  */
 const tokenRechte = (t: InstanzStand["tokens"][number]) =>
   t.scopes
@@ -173,7 +173,9 @@ const tokenRechte = (t: InstanzStand["tokens"][number]) =>
         ? `${scope} (nur Entwürfe der Quelle „${t.finalizeSource}“, ${t.finalizeUnpaid ? "auch unbezahlte, Freigabe im Änderungsprotokoll als „unbezahlt-freigegeben“" : "nur „Bereits bezahlt“"})`
         : scope === "rechnungen:mahnen" && t.finalizeSource
           ? `${scope} (nur Rechnungen der Quelle „${t.finalizeSource}“)`
-          : scope,
+          : scope === "lieferscheine:festschreiben" && t.finalizeSource
+            ? `${scope} (nur Lieferscheine zu Rechnungen der Quelle „${t.finalizeSource}“, ohne Buchung)`
+            : scope,
     )
     .join(", ");
 

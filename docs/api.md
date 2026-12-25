@@ -2,7 +2,7 @@
 title: "REST-API für Kontakte, Artikel, Rechnungsentwürfe, Angebote, Aufträge, Lieferscheine, Bankumsätze und Übersicht"
 description: >-
   Kontakte mit Lastschriftmandaten, Artikel, Rechnungs-, Angebots- und Lieferscheinentwürfe aus eigenen Werkzeugen über die REST-API in Haben
-  pflegen, Auftragsbestätigungen festschreiben, Bankumsätze liefern und den Stand mit den offenen Posten lesen.
+  pflegen, Auftragsbestätigungen und Lieferscheine zur Rechnung festschreiben, Bankumsätze liefern und den Stand mit den offenen Posten lesen.
   Mit OpenAPI-Beschreibung.
 ---
 
@@ -14,7 +14,7 @@ Die Oberfläche einer solchen Automation kannst du als [eigene Seite](eigene-sei
 
 Für n8n gibt es einen [Community-Node](webhooks.md#n8n).
 
-Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausgenommen sind Entwürfe einer freigegebenen Quelle: bereits bezahlte und, nur mit dem Haken dafür am Token, auch unbezahlte, Abschlags- und Schlussrechnungen nie ([Festschreiben und versenden](#festschreiben-und-versenden)). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. Überfällige Rechnungen einer freigegebenen Quelle [mahnt](api-mahnen.md) ein Token mit eigenem Recht, ohne zu buchen. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast oder ein Token mit `belege:buchen` ihn [bucht](api-buchen.md), mit denselben Prüfungen wie in Haben.
+Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du in Haben und schreibst ihn dort fest; erst dann bekommt die Rechnung Nummer, PDF und Buchung. Ausgenommen sind Entwürfe einer freigegebenen Quelle: bereits bezahlte und, nur mit dem Haken dafür am Token, auch unbezahlte, Abschlags- und Schlussrechnungen nie ([Festschreiben und versenden](#festschreiben-und-versenden)). [Auftragsbestätigungen](#auftragsbestätigungen) bekommen dagegen direkt Nummer und PDF, ohne Buchung. [Lieferscheine zur Rechnung](#lieferschein-zur-rechnung) einer freigegebenen Quelle schreibt ein Token mit eigenem Recht fest. Überfällige Rechnungen einer freigegebenen Quelle [mahnt](api-mahnen.md) ein Token mit eigenem Recht, ohne zu buchen. Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein Beleg aus der API wird erst gebucht, wenn du ihn in Haben geprüft hast oder ein Token mit `belege:buchen` ihn [bucht](api-buchen.md), mit denselben Prüfungen wie in Haben.
 
 | Bereich | Was die API kann |
 | --- | --- |
@@ -25,7 +25,7 @@ Die API **bucht nur mit eigenen Rechten**: Einen Entwurf aus der API prüfst du 
 | Wiederkehrende Rechnungen | [Vorlagen lesen, anlegen, ändern und löschen](#wiederkehrende-rechnungen); an jeder Rechnung steht, aus welcher Vorlage sie entstand |
 | Angebote | alle lesen, auch festgeschriebene, mit [PDF](#pdf-festgeschriebener-rechnungen-und-angebote), der Antwort des Kunden und der Rechnung daraus; [Entwürfe](#angebotsentwürfe) anlegen, ändern und löschen, solange sie Entwurf sind; aus einem festgeschriebenen Angebot einen [Rechnungsentwurf](#rechnung-aus-einem-angebot) anlegen |
 | Auftragsbestätigungen | [festschreiben, suchen, lesen und PDF herunterladen](#auftragsbestätigungen); [Rechnungsentwürfe](#rechnung-zur-auftragsbestätigung) dazu anlegen |
-| Lieferscheine | [Entwürfe zu einer Auftragsbestätigung oder ohne sie anlegen, ändern und löschen, alle lesen und PDF herunterladen](#lieferscheine); festgeschrieben wird in Haben |
+| Lieferscheine | [Entwürfe zu einer Auftragsbestätigung, zu einer Rechnung oder ohne beides anlegen, ändern und löschen, alle lesen und PDF herunterladen](#lieferscheine); Entwürfe zur Rechnung aus einer freigegebenen Quelle [festschreiben](#lieferschein-zur-rechnung), sonst wird in Haben festgeschrieben |
 | Belege | hochladen (landen als „Zu prüfen“), auflisten und lesen, ob sie schon geprüft und gebucht sind; mit eigenen Rechten [ihre Datei herunterladen](#datei-herunterladen), sie [ändern und buchen](api-buchen.md); nicht löschen oder stornieren |
 | Artikel | Katalogartikel auflisten, suchen, lesen, anlegen und ändern |
 | Leistungen | Zeiteinträge je Kunde auflisten, lesen, anlegen (mit Kennung wiederholbar) und löschen, etwa aus Kimai |
@@ -62,6 +62,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 | `auftragsbestaetigungen:anlegen` | dazu `POST /auftragsbestaetigungen` |
 | `lieferscheine:lesen` | `GET /lieferscheine`, `GET /lieferscheine/{id}`, `GET /lieferscheine/{id}/pdf` |
 | `lieferscheine:entwuerfe` | dazu `POST /lieferscheine`, `PATCH` und `DELETE /lieferscheine/{id}` |
+| `lieferscheine:festschreiben` | alles von `lieferscheine:lesen`, dazu `POST /lieferscheine/{id}/festschreiben` (nur Entwürfe zu einer Rechnung aus der gewählten Quelle) |
 | `belege:lesen` | `GET /belege`, `GET /belege/{id}` |
 | `belege:anlegen` | dazu `POST /belege` |
 | `belege:dateien` | Lesen wie `belege:lesen`, dazu `GET /belege/{id}/datei` |
@@ -80,7 +81,7 @@ Es sind dieselben Tokens wie für die [KI-Assistenten](ki-assistenten.md); was e
 
 „Dazu“ bedeutet, dass das Recht auch die Lesezugriffe der Zeile darüber erlaubt. Ein Token ohne das nötige Recht bekommt `403`.
 
-`rechnungen:festschreiben` und `rechnungen:mahnen` liegen unter **Weitere Rechte**. Mit ihnen wählst du unter **Quelle des Dienstes** die `externalSource`, etwa `ebay`. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen gibt; lege also zuerst mit einem anderen Token einen Entwurf an. Gib dem Festschreiben ein eigenes Token, getrennt vom Token für die Entwürfe: So kannst du es einzeln widerrufen. Der Haken **Auch unbezahlte Entwürfe festschreiben** darunter ist ohne Zutun aus ([Unbezahlte Entwürfe](#unbezahlte-entwürfe)).
+`rechnungen:festschreiben`, `rechnungen:mahnen` und `lieferscheine:festschreiben` liegen unter **Weitere Rechte**. Mit ihnen wählst du unter **Quelle des Dienstes** die `externalSource`, etwa `ebay`; sie gilt für alle drei Rechte des Tokens. Zur Wahl stehen nur Quellen, aus denen es schon Rechnungen oder Lieferscheine gibt; lege also zuerst mit einem anderen Token einen Entwurf an. Gib dem Festschreiben ein eigenes Token, getrennt vom Token für die Entwürfe: So kannst du es einzeln widerrufen. Der Haken **Auch unbezahlte Entwürfe festschreiben** darunter ist ohne Zutun aus ([Unbezahlte Entwürfe](#unbezahlte-entwürfe)).
 
 Ebenfalls unter **Weitere Rechte** liegen `belege:dateien`, `belege:bearbeiten` und `belege:buchen`. Keines davon schließt ein anderes oder `belege:anlegen` ein. Alle drei schließen `belege:lesen` ein; die Zeile **Belege** zeigt dann mindestens **Lesen**. Zum Entziehen entfernst du den Haken; hast du in der Zeile selbst **Lesen** oder **Hochladen** gewählt, stellst du sie auch auf **Aus**.
 
@@ -578,9 +579,9 @@ Den Entwurf änderst du nur in Haben; `PATCH /rechnungen/{id}` antwortet darauf 
 
 ## Lieferscheine
 
-Eine Integration, die die Auslieferung führt, legt je Paket einen [Lieferschein](angebote.md#lieferscheine) zu einer festgeschriebenen Auftragsbestätigung an. `POST /lieferscheine` legt einen Entwurf an; festgeschrieben wird er in Haben.
+Eine Integration, die die Auslieferung führt, legt je Paket einen [Lieferschein](angebote.md#lieferscheine) an, zu einer festgeschriebenen Auftragsbestätigung oder [zur Rechnung](#lieferschein-zur-rechnung). `POST /lieferscheine` legt einen Entwurf an; festgeschrieben wird er in Haben, zur Rechnung auch über die API.
 
-- `orderConfirmationId`: die Auftragsbestätigung (ohne sie siehe [Ohne Auftragsbestätigung](#ohne-auftragsbestätigung)).
+- `orderConfirmationId`: die Auftragsbestätigung (ohne sie siehe [Zur Rechnung](#lieferschein-zur-rechnung) und [Ohne Auftragsbestätigung](#ohne-auftragsbestätigung)).
 - `lines`: je Position `position` (wie `lines[].position` aus `GET /auftragsbestaetigungen/{id}`), `quantity` in Tausendsteln und optional `detail`, ein Text, den Haben in einer neuen Zeile an den Positionstext der Bestätigung hängt, etwa Seriennummern. Nicht genannte Positionen stehen nicht auf dem Lieferschein. Ohne `lines` nimmt der Entwurf jede Position mit ihrer offenen Menge.
 - `deliveryDate`, `issueDate` und `note` (der Fußtext); ohne Angabe wie beim Anlegen in Haben.
 - `deliveryAddress` wie bei Rechnungsentwürfen; fehlt das Feld, gilt die der Bestätigung, `null` heißt wie Rechnungsanschrift.
@@ -589,6 +590,25 @@ Eine Integration, die die Auslieferung führt, legt je Paket einen [Lieferschein
 Mehr als offen ist erlaubt: Die Antwort kommt mit `201` und nennt die Position unter `warnings` mit der Restmenge. Eine unbekannte Auftragsbestätigung, eine unbekannte oder doppelte Position und ein `detail`, mit dem der Text der Position länger als 2000 Zeichen würde, ergeben `422`; `issues` nennt das Feld.
 
 `PATCH` ändert nur die genannten Felder eines Entwurfs, `lines` ersetzt alle Positionen; `DELETE` löscht ihn. Auch wenn gleichzeitig jemand denselben Entwurf ändert, gilt dasselbe wie bei [Rechnungen](#beispiele). Ein festgeschriebener Lieferschein bleibt, wie er ist: `PATCH` und `DELETE` geben `409`. `GET /lieferscheine` filtert nach `orderConfirmationId`, `status` (`draft`, `final`) und externer Referenz. Jeder Lieferschein nennt unter `url` seine Seite in Haben.
+
+### Lieferschein zur Rechnung
+
+`POST /lieferscheine` mit `invoiceId` legt einen Entwurf zu einer festgeschriebenen Rechnung an, wie **Lieferschein erstellen** an der Rechnung. Kunde, Lieferanschrift und Positionen kommen von ihr, `deliveryDate` ist das Ende ihres Leistungszeitraums. Eigene `lines` ersetzen die Positionen, aufgebaut wie [ohne Auftragsbestätigung](#ohne-auftragsbestätigung); `issueDate`, `deliveryDate`, `note`, `deliveryAddress` und die externe Referenz gehen wie oben. Mehrere Lieferscheine je Rechnung sind erlaubt. Eine unbekannte oder nicht festgeschriebene Rechnung, ein Storno, eine Korrektur und `orderConfirmationId`, `contactId` oder `recipient` daneben ergeben `422`.
+
+`POST /lieferscheine/{id}/festschreiben` mit dem Body `{}` vergibt die Nummer und erzeugt das PDF, gebucht wird nichts. Das Token braucht `lieferscheine:festschreiben`; wie beim [Festschreiben von Rechnungen](#festschreiben-und-versenden) wählst du beim Anlegen die Quelle, und das Recht ist ohne Zutun aus. Festgeschrieben wird nur ein Entwurf, der
+
+- die `externalSource` des Tokens trägt, sonst `403`; ohne externe Referenz `422`,
+- zu einer Rechnung gehört, sonst `422`,
+- mindestens eine Position hat und auch sonst in Haben festschreibbar wäre, sonst `422`.
+
+Die Antwort `200` ist der Lieferschein, dazu `festgeschrieben` (`false`, wenn er es schon war). Der Aufruf lässt sich gefahrlos wiederholen. Das PDF holst du mit demselben Token über `GET /lieferscheine/{id}/pdf`. Storno und Korrektur gibt es nur in Haben.
+
+```sh
+LS=$(curl -sf "$HABEN/lieferscheine" -H "Authorization: Bearer $ENTWURF_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"invoiceId":"5f3e…","externalSource":"wawi","externalId":"paket-7"}' | jq -r .id)
+curl -sf "$HABEN/lieferscheine/$LS/festschreiben" -H "Authorization: Bearer $FEST_TOKEN" -H 'Content-Type: application/json' -d '{}'
+curl -sf -o lieferschein.pdf "$HABEN/lieferscheine/$LS/pdf" -H "Authorization: Bearer $FEST_TOKEN"
+```
 
 ### Ohne Auftragsbestätigung
 

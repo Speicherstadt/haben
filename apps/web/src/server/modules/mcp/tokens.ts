@@ -5,7 +5,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { externalInvoiceSources } from "../rechnungen/index.ts";
+import { externalDocumentSources } from "../rechnungen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
 /*
@@ -48,6 +48,7 @@ export const TOKEN_SCOPES = [
   "auftragsbestaetigungen:anlegen",
   "lieferscheine:lesen",
   "lieferscheine:entwuerfe",
+  "lieferscheine:festschreiben",
   "belege:lesen",
   "belege:anlegen",
   "belege:dateien",
@@ -87,6 +88,7 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "auftragsbestaetigungen:anlegen": "API: Auftragsbestätigungen festschreiben und lesen",
   "lieferscheine:lesen": "API: Lieferscheine und Entwürfe lesen",
   "lieferscheine:entwuerfe": "API: Lieferscheine lesen, Entwürfe anlegen, ändern und löschen",
+  "lieferscheine:festschreiben": "API: Lieferschein-Entwürfe zu Rechnungen aus einer externen Quelle festschreiben (Nummer und PDF); bucht nichts",
   "belege:lesen": "API: Belege lesen",
   "belege:anlegen": "API: Belege lesen und hochladen (landen als „Zu prüfen“)",
   "belege:dateien": "API: Belege lesen und ihre Dateien herunterladen, wie sie hochgeladen wurden",
@@ -115,6 +117,7 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "angebote:entwuerfe": "angebote:lesen",
   "auftragsbestaetigungen:anlegen": "auftragsbestaetigungen:lesen",
   "lieferscheine:entwuerfe": "lieferscheine:lesen",
+  "lieferscheine:festschreiben": "lieferscheine:lesen",
   "belege:anlegen": "belege:lesen",
   "belege:dateien": "belege:lesen",
   "belege:bearbeiten": "belege:lesen",
@@ -127,7 +130,7 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
  * Rechte, die nur für die eine Quelle (externalSource) gelten, die beim Anlegen gewählt wird; keins schließt ein anderes
  * ein. Gespeichert ist die Quelle in mcp_tokens.finalize_source, benannt nach dem ersten dieser Rechte.
  */
-export const QUELLEN_RECHTE = ["rechnungen:festschreiben", "rechnungen:mahnen"] as const satisfies readonly TokenScope[];
+export const QUELLEN_RECHTE = ["rechnungen:festschreiben", "rechnungen:mahnen", "lieferscheine:festschreiben"] as const satisfies readonly TokenScope[];
 
 const brauchtQuelle = (scopes: readonly TokenScope[]) => scopes.some((scope) => (QUELLEN_RECHTE as readonly TokenScope[]).includes(scope));
 
@@ -151,7 +154,7 @@ export const mcpTokenInputSchema = z
       .min(1, "Bitte mindestens ein Recht wählen.")
       .default(["haben:lesen"])
       .transform((scopes) => TOKEN_SCOPES.filter((scope) => scopes.includes(scope))),
-    /** Nur mit einem Recht aus QUELLEN_RECHTE: die externe Quelle, für deren Rechnungen es gilt */
+    /** Nur mit einem Recht aus QUELLEN_RECHTE: die externe Quelle, für deren Belege es gilt */
     finalizeSource: z.string().trim().max(50).nullish(),
     /** Nur mit rechnungen:festschreiben: auch Entwürfe festschreiben, die nicht „Bereits bezahlt“ sind; ohne Angabe aus */
     finalizeUnpaid: z.boolean().default(false),
@@ -190,8 +193,8 @@ export async function setMcpEnabled(actor: string, enabled: boolean): Promise<vo
 export async function createMcpToken(input: z.input<typeof mcpTokenInputSchema>, now = new Date(), actor?: string): Promise<{ id: string; token: string }> {
   const { name, days, scopes, finalizeSource, finalizeUnpaid } = mcpTokenInputSchema.parse(input);
   if (!(await mcpEnabled())) throw new McpError("Erst den Zugang für KI-Assistenten und API einschalten.");
-  if (finalizeSource && !(await externalInvoiceSources()).includes(finalizeSource)) {
-    throw new McpError(`Aus der Quelle „${finalizeSource}“ gibt es noch keine Rechnungen.`);
+  if (finalizeSource && !(await externalDocumentSources()).includes(finalizeSource)) {
+    throw new McpError(`Aus der Quelle „${finalizeSource}“ gibt es noch keine Rechnungen oder Lieferscheine.`);
   }
   const { token, hash, display } = createApiToken(TOKEN_PREFIX);
   if (!actor) throw new McpError("Der verantwortliche Inhaber fehlt.");

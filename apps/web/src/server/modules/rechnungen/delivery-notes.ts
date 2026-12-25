@@ -1,11 +1,12 @@
 import { DELIVERY_NOTE_FOOTER_MAX, type Delivery, deliveryRemainder, inMillis, LINE_DETAIL_MAX, LINE_QUANTITY_MAX } from "@haben/core";
 import { buildDeliveryNotePdf } from "@haben/dokumente";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
-import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { schema, type Db, type Tx } from "../../db/index.ts";
 import { deliveryAddressSchema, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
 import { activeDeliveryNote, changeableNote } from "./delivery-note-changes.ts";
+import { vorhandenZurReferenz } from "./delivery-note-reference.ts";
 import { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
 import { date, type FreeDeliveryNoteDraftInput, freeDeliveryNoteDraftSchema, freeDraftContent, freeLines } from "./delivery-notes-free.ts";
 import { deliveryVersions } from "./predecessors.ts";
@@ -138,17 +139,6 @@ export interface NewDeliveryNote {
   lines?: DraftLines;
 }
 
-export const byReference = (table: typeof drafts | typeof finals, reference: ExternalReference) =>
-  and(eq(table.externalSource, reference.externalSource), eq(table.externalId, reference.externalId));
-
-/** Entwurf oder festgeschriebener Lieferschein mit dieser externen Referenz */
-export async function findDeliveryNoteByReference(reference: ExternalReference, q: Db | Tx = db): Promise<string | null> {
-  const [draft] = await q.select({ id: drafts.id }).from(drafts).where(byReference(drafts, reference));
-  if (draft) return draft.id;
-  const [final] = await q.select({ id: finals.id }).from(finals).where(byReference(finals, reference));
-  return final?.id ?? null;
-}
-
 /**
  * Neuer Entwurf zur Bestätigung, ohne Angaben jede Position mit ihrer Restmenge. Geliefert wird am Ende des
  * Leistungszeitraums der Bestätigung wie beim Lieferschein zur Rechnung (#1865), mit nur „Leistung ab“ an diesem Tag, ohne
@@ -203,16 +193,6 @@ export async function updateDeliveryNoteDraft(actor: string, id: string, input: 
       .where(eq(drafts.id, id));
     return { version: (await draftVersion(tx, "lieferschein", id))! };
   });
-}
-
-/**
- * Sperre je externer Referenz, dann der Lieferschein dazu, falls es ihn schon gibt: Ein zweiter Aufruf, auch gleichzeitig,
- * liefert den vorhandenen; der eindeutige Index fängt den Rest
- */
-async function vorhandenZurReferenz(tx: Tx, reference: ExternalReference | undefined): Promise<string | null> {
-  if (!reference) return null;
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`haben.lieferscheine.${reference.externalSource}.${reference.externalId}`}))`);
-  return findDeliveryNoteByReference(reference, tx);
 }
 
 async function pruefeKontakt(tx: Tx, contactId: string | null) {
