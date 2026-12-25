@@ -1,6 +1,7 @@
 import { invoiceRecurrenceDueDate, invoiceRecurrenceSchedule, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import { z } from "zod";
 import {
+  arbeitsanteilIssues,
   createRecurring,
   deleteRecurring,
   listRecurring,
@@ -11,21 +12,11 @@ import {
   type RecurringInvoice,
 } from "../rechnungen/index.ts";
 import { getContact, loadCompany } from "../stammdaten/index.ts";
+import { mitCustomFields } from "./custom-fields-schema.ts";
 import { fail, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
 import type { ApiRoute } from "./routes.ts";
-import {
-  invoiceSchema,
-  isoDate,
-  lineInputSchema,
-  lineSchema,
-  mitCustomFields,
-  page,
-  pageQuery,
-  requestSchemas,
-  responseSchemas,
-  timestamp,
-} from "./schemas.ts";
+import { invoiceSchema, isoDate, lineInputSchema, lineSchema, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
 import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
 
 /** Positionen wie in der Oberfläche, dazu die Werte zu Pflichtfeldern wie an der Rechnung (#1142) */
@@ -33,6 +24,7 @@ const recurringLines = z
   .array(recurringPatchSchema.shape.lines.unwrap().element.extend({ customFields: lineInputSchema.shape.customFields }))
   .min(1, "Mindestens eine Position")
   .max(BELEG_POSITIONEN_MAX)
+  .superRefine(arbeitsanteilIssues)
   .transform(mitCustomFields);
 
 const recurringCreateSchema = recurringInputSchema
@@ -149,6 +141,7 @@ function recurringOut(recurring: RecurringInvoice, customer: string, baseUrl: st
       unitPrice: line.unitPrice,
       taxRate: line.taxRate,
       arbeitskosten: line.arbeitskosten ?? false,
+      arbeitsanteil: line.arbeitsanteil ?? null,
       heading: line.heading ?? "",
       textAfter: line.textAfter ?? "",
       subtotalAfter: line.subtotalAfter ?? false,

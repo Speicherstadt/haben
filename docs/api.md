@@ -262,6 +262,7 @@ Felder je Position, alle optional:
 - `detail`: Text unter der Bezeichnung (BT-154); `itemNumber`: Artikelnummer (BT-155, bis 50 Zeichen).
 - `customFields`: Angaben zu den [Pflichtfeldern](rechnungen-texte.md#pflichtfelder) des Artikels mit genau dieser `itemNumber`, auch in Groß- und Kleinschreibung, etwa `{"Seriennummer": "ABC123"}`, je Wert eine Zeile bis 500 Zeichen. Haben schreibt sie als Zeile „Seriennummer: ABC123“ ans Ende von `detail` und liefert sie dort zurück; eine Zeile, die du selbst in `detail` schreibst, zählt genauso. Fehlt eine Angabe, entsteht der Entwurf trotzdem, das [Festschreiben](#festschreiben-und-versenden) antwortet mit `422` und nennt Position und Feld.
 - `arbeitskosten: true` kennzeichnet Arbeits-, Maschinen- und Fahrtkosten; ihr Anteil steht dann unter den Summen und in BT-22 ([§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg)). Ohne Feld gilt `false`.
+- `arbeitsanteil`: nur dieser Teil der Position ist Arbeit, `{ "kind": "prozent", "value": 6000 }` für 60 % oder `{ "kind": "betrag", "value": 2400 }` für 24,00 € je Einheit, höchstens der Einzelpreis und in derselben Preisart. Nur mit `arbeitskosten: true`, sonst `400` (bei `/artikel` und `/auftragsbestaetigungen` `422`). Ohne Feld oder mit `null` zählt die ganze Position.
 - `heading` (Überschrift über der Position, leer = keine), `textAfter` (Textzeile nach der Position, bis 2000 Zeichen, leer = keine; im XML ein Hinweis zur Rechnung), `subtotalAfter` (Zwischensumme danach) und `hidePrice` (Einzelpreis, Betrag und Rabatt im PDF leer, im XML eine Pauschale) gliedern die Positionen, ohne die Summen zu ändern ([Überschriften, Textzeilen, Zwischensummen und Paketpreise](rechnungen.md#überschriften-textzeilen-zwischensummen-und-paketpreise)). Ohne Feld gilt `""` bzw. `false`.
 
 Den Haken, die Positionen nach Überschriften zu nummerieren, kennt die API nicht: Über sie angelegte Belege zählen 1, 2, 3, ein `PATCH` lässt den in Haben gesetzten Haken stehen.
@@ -640,9 +641,9 @@ Die Antwort nennt `orderConfirmationId` als `null` und je Position `itemNumber` 
 
 `GET /artikel` listet aktive Artikel, sortiert nach Nummer und Bezeichnung. Mit `q` suchst du nach einem Teil der Nummer oder Bezeichnung. Mit `archived=true` enthält die Liste auch archivierte Artikel. `GET /artikel/{id}` liefert den Artikel zur ID.
 
-Für `POST /artikel` brauchst du eine einzeilige Bezeichnung (`description`), Einheit (`unit`), Einzelpreis in Cent (`unitPrice`) und Steuersatz in Basispunkten (`taxRate`). Die Einheit muss in Haben vorhanden sein. Mit `priceIncludesTax: true` gibst du einen Bruttopreis an. Du kannst Artikelnummer (`number`), Positionstext (`detail`), Bezeichnung und Text auf Englisch (`descriptionEn`, einzeilig, und `detailEn`), die Vorgabe `arbeitskosten` für § 35a EStG, [Pflichtfelder](rechnungen-texte.md#pflichtfelder) (`requiredFields`, etwa `["Seriennummer"]`, nur mit Artikelnummer) und interne Notiz (`note`) mitsenden. Bei Erfolg liefert Haben `201`, den angelegten Artikel und seinen API-Pfad im Header `Location`. Auch bei gleicher Artikelnummer legt `POST` einen neuen Artikel an.
+Für `POST /artikel` brauchst du eine einzeilige Bezeichnung (`description`), Einheit (`unit`), Einzelpreis in Cent (`unitPrice`) und Steuersatz in Basispunkten (`taxRate`). Die Einheit muss in Haben vorhanden sein. Mit `priceIncludesTax: true` gibst du einen Bruttopreis an. Du kannst Artikelnummer (`number`), Positionstext (`detail`), Bezeichnung und Text auf Englisch (`descriptionEn`, einzeilig, und `detailEn`), die Vorgaben `arbeitskosten` und `arbeitsanteil` für § 35a EStG, [Pflichtfelder](rechnungen-texte.md#pflichtfelder) (`requiredFields`, etwa `["Seriennummer"]`, nur mit Artikelnummer) und interne Notiz (`note`) mitsenden. Bei Erfolg liefert Haben `201`, den angelegten Artikel und seinen API-Pfad im Header `Location`. Auch bei gleicher Artikelnummer legt `POST` einen neuen Artikel an.
 
-`PATCH /artikel/{id}` speichert die gesendeten Felder und liefert den Artikel mit `200` zurück. Für eine Preisänderung genügt etwa `{"unitPrice": 2380}`. Liegt der neue Einzelpreis unter einem festen [Kundenrabatt](rechnungen-texte.md#rabatte-je-kunde), antwortet Haben mit `422`. Speichere für spätere Änderungen die `id` des Artikels. Zum Archivieren öffnest du den [Artikelkatalog](rechnungen-texte.md#artikelkatalog) in Haben.
+`PATCH /artikel/{id}` speichert die gesendeten Felder und liefert den Artikel mit `200` zurück. Für eine Preisänderung genügt etwa `{"unitPrice": 2380}`. Liegt der neue Einzelpreis unter einem festen [Kundenrabatt](rechnungen-texte.md#rabatte-je-kunde) oder einem festen `arbeitsanteil`, antwortet Haben mit `422`. Änderst du mit einem anderen `unitPrice` auch `priceIncludesTax`, behält ein gespeicherter Betrag seinen Anteil am Preis (24,00 € von 40,00 € werden 28,56 € von 47,60 €), wenn du keinen neuen `arbeitsanteil` angibst. Speichere für spätere Änderungen die `id` des Artikels. Zum Archivieren öffnest du den [Artikelkatalog](rechnungen-texte.md#artikelkatalog) in Haben.
 
 ## Leistungen und Zeiterfassung
 
@@ -714,6 +715,8 @@ Die Antwort ist der Beleg mit `url`, dem Link auf seine Seite in Haben, und `iss
   "supplierName": "Hetzner Online GmbH",
   "invoiceNumber": "R0018834512",
   "documentDate": "2026-09-30",
+  "buyerOrderReference": "4500012345",
+  "despatchAdviceReference": "LS-0815",
   "gross": 3856,
   "externalSource": "archiv",
   "externalId": "4711",
@@ -736,6 +739,7 @@ Stand abfragen, etwa ob ein Beleg schon geprüft und gebucht ist:
 ```sh
 curl -s "$HABEN/belege?externalSource=archiv&externalId=4711" -H "Authorization: Bearer $TOKEN"
 curl -s "$HABEN/belege?status=neu" -H "Authorization: Bearer $TOKEN"
+curl -s "$HABEN/belege?buyerOrderReference=4500012345" -H "Authorization: Bearer $TOKEN"
 curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -748,6 +752,10 @@ curl -s "$HABEN/belege/0c9a…" -H "Authorization: Bearer $TOKEN"
 Die Antwort nennt `abgelegtAm` (Ablagezeitpunkt), `abgelegtGrund` (`kein_buchungsbeleg`, optional `: <Freitext>`, `gutschrift` oder `ausgangsrechnung`, wenn dieselbe Datei als Gutschrift oder eigene Rechnung übernommen ist) und `inVorlage` (wahr an einem Dauerbeleg mit angekündigtem Abschlag oder „Kein Beleg?“), sonst `null` bzw. `false`.
 
 Der Filter `status=neu` liefert nur Belege ohne Vorlagegrundlage; der Filter `status=gebucht` zeigt wartende Belege nicht, der Filter „Gebucht“ der Oberfläche schon, `status=wartend` fragt sie direkt ab.
+
+**Bestell- und Lieferscheinnummer:** Die Einzelansicht nennt sie als `buyerOrderReference` (BT-13) und `despatchAdviceReference` (BT-16), wie Haben sie [aus der E-Rechnung](belege.md#e-rechnungen) kennt. Ein leeres Feld heißt, dass Haben keine Nummer kennt; wann das auch bei einer E-Rechnung so ist, steht dort. Ändern lassen sie sich nicht.
+
+`GET /belege` filtert nach beiden Nummern, einzeln oder zusammen und mit den übrigen Filtern. Es zählt die ganze Nummer, wie die Einzelansicht sie nennt, in derselben Groß- und Kleinschreibung. Leerzeichen, Tabulatoren und Umbrüche am Rand zählen nicht; sonst lehnt der Filter Steuerzeichen und unsichtbare Formatzeichen mit `400` ab. Nach einer Neuerfassung findet der Filter den stornierten Beleg, dessen `replacedById` auf sie zeigt.
 
 Ein stornierter Beleg bleibt `gebucht`; `cancelledOn` nennt dann das Datum der Gegenbuchung (sonst `null`; siehe [Stornieren](belege.md#stornieren-und-neu-erfassen)), und in der Einzelansicht zeigt `replacedById` auf seine Neuerfassung, `replacesId` umgekehrt von der Neuerfassung auf den stornierten Beleg. Ein gebuchter Beleg ist gesperrt und versiegelt ([Hash-Kette und Siegel](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)); dieselbe Referenz liefert weiter diesen Beleg. Löschst du einen ungebuchten Beleg, ist seine Referenz wieder frei. Löschen lässt sich ein Beleg nur in Haben.
 

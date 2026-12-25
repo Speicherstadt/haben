@@ -24,6 +24,7 @@ const notebook: ArticleOption = {
   taxRate: 1900,
   priceIncludesTax: false,
   arbeitskosten: false,
+  arbeitsanteil: null,
   requiredFields: ["Seriennummer", "Garantie bis"],
 };
 const position = (patch: Partial<LineState> = {}): LineState => ({

@@ -102,7 +102,7 @@ Die Zuordnung steht im Journal und im DATEV-Buchungsstapel. Bei Anzahlungsanford
 | Einzelpreis | z. B. `95,00`. Auch `0,00` geht, etwa für eine kostenlose Lieferung; der Editor weist darauf hin, falls der Preis vergessen ist. Für einen Nachlass nimm den [Rabatt](#rabatte). |
 | Rabatt | Optional, als Prozent (`5 %`) oder Betrag (`30`). |
 | Steuersatz | 19 %, 7 % oder 0 % |
-| Kosten für § 35a EStG | Nur mit dem Haken **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen**, siehe [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg). |
+| Kosten für § 35a EStG | Nur mit dem Haken **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen**; bei **Teils Arbeit** mit dem Anteil in Prozent oder als Betrag, siehe [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg). |
 
 Der Zeilenbetrag ist Menge mal Einzelpreis, kaufmännisch auf Cent gerundet. Er steht schon, solange die Bezeichnung fehlt, aber blass: Erst eine vollständige Position zählt zur Summe. Die Umsatzsteuer rechnet Haben nach EN 16931 je Steuersatz auf die Summe der Zeilen, nicht je Zeile.
 

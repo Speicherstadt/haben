@@ -1,4 +1,4 @@
-import { type Discount, formatEuro } from "@haben/core";
+import { type Arbeitsanteil, type Discount, formatEuro } from "@haben/core";
 import { useState } from "react";
 import { sameEntry, searchOptions } from "../lib/combobox.ts";
 import { Combobox, type ComboboxOption } from "./Combobox.tsx";
@@ -23,6 +23,8 @@ export interface ArticleOption {
   arbeitskosten: boolean;
   /** Pflichtfelder jeder Rechnungsposition mit dem Artikel (#1142), etwa „Seriennummer“ */
   requiredFields: string[];
+  /** Nur dieser Teil (#3620), ein Betrag in der Preisart des Artikels; null = alles */
+  arbeitsanteil: Arbeitsanteil | null;
 }
 
 const articleFields = (a: ArticleOption) => [a.description, a.number];

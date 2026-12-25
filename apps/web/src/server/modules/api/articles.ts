@@ -1,3 +1,4 @@
+import { arbeitskostenFelder } from "@haben/core";
 import { z } from "zod";
 import { articleInputSchema, articlePatchSchema, createArticle, getArticle, listArticles, patchArticle, type Article } from "../stammdaten/index.ts";
 import { notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
@@ -53,7 +54,7 @@ function articleOut(article: Article): z.output<typeof articleSchema> {
     unitPrice: article.unitPrice,
     taxRate: article.taxRate,
     priceIncludesTax: article.priceIncludesTax,
-    arbeitskosten: article.arbeitskosten,
+    ...arbeitskostenFelder(article),
     requiredFields: article.requiredFields,
     note: article.note,
     archived: article.archivedAt !== null,

@@ -4324,8 +4324,15 @@
     {
       "idx": 617,
       "version": "7",
-      "when": 1798222070912,
-      "tag": "0617_artikel_pflichtfelder",
+      "when": 1798222237288,
+      "tag": "0617_arbeitsanteil",
+      "breakpoints": true
+    },
+    {
+      "idx": 618,
+      "version": "7",
+      "when": 1798226754340,
+      "tag": "0618_artikel_pflichtfelder",
       "breakpoints": true
     }
   ]

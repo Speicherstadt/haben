@@ -35,6 +35,7 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
         taxRate: fixedRate === null ? line.taxRate : 1900,
         priceIncludesTax: grossPrices,
         arbeitskosten: line.arbeitskosten,
+        arbeitsanteil: line.arbeitsanteil,
         ...(price === null ? {} : { unitPrice: price }),
       },
     });
@@ -55,6 +56,7 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
             taxRate: p.taxRate,
             priceIncludesTax: grossPrices,
             arbeitskosten: p.arbeitskosten,
+            arbeitsanteil: p.arbeitsanteil,
           },
         },
       });

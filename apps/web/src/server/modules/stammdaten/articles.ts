@@ -1,5 +1,11 @@
 import { UserError } from "../../errors.ts";
 import {
+  type Arbeitsanteil,
+  arbeitsanteilColumns,
+  arbeitsanteilProblem,
+  arbeitsanteilSchema,
+  arbeitskostenFelder,
+  arbeitskostenTeil,
   type Discount,
   discountColumns,
   discountFromColumns,
@@ -51,6 +57,8 @@ export const articleInputSchema = z.object({
   priceIncludesTax: z.boolean().default(false),
   /** Vorgabe für die Position: Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712) */
   arbeitskosten: z.boolean().default(false),
+  /** Nur dieser Teil ist Arbeit (#3620), ein Betrag in der Preisart des Artikels; null = alles */
+  arbeitsanteil: z.nullable(arbeitsanteilSchema).default(null),
   /** Namen der Pflichtfelder (#1142): Jede Rechnungsposition mit dem Artikel braucht dazu einen Wert (lib/pflichtfelder.ts) */
   requiredFields: requiredFields.default([]),
   note: z.string().trim().max(1000).default(""),
@@ -68,6 +76,7 @@ export const articlePatchSchema = articleInputSchema
     detailEn: articleFields.detailEn.unwrap(),
     priceIncludesTax: articleFields.priceIncludesTax.unwrap(),
     arbeitskosten: articleFields.arbeitskosten.unwrap(),
+    arbeitsanteil: articleFields.arbeitsanteil.unwrap(),
     requiredFields: articleFields.requiredFields.unwrap(),
     note: articleFields.note.unwrap(),
   })
@@ -118,11 +127,37 @@ export async function createArticle(actor: string, input: ArticleInput, discount
   });
 }
 
+/**
+ * Bisheriger Arbeitsanteil: Wechselt mit dem Preis die Preisart, bleibt ein Betrag derselbe Teil des Preises, auch wenn
+ * sich der Steuersatz mit ändert. Bei gleicher Zahl bleibt auch er stehen, dann war nur die Preisart falsch.
+ */
+function bisherigerAnteil(values: z.output<typeof articlePatchSchema>, before: Article): Arbeitsanteil | null {
+  const { arbeitsanteil } = arbeitskostenFelder(before);
+  const { unitPrice = before.unitPrice, priceIncludesTax = before.priceIncludesTax } = values;
+  if (arbeitsanteil?.kind !== "betrag" || unitPrice === before.unitPrice || priceIncludesTax === before.priceIncludesTax) return arbeitsanteil;
+  const value = arbeitskostenTeil(Math.abs(unitPrice), { anteil: arbeitsanteil.value, summe: Math.abs(before.unitPrice) });
+  // Ein Betrag von 0 ist kein Anteil; mit einem Cent meldet arbeitsanteilProblem einen Preis von 0
+  return { kind: "betrag", value: Math.max(1, value) };
+}
+
+/** Spalten für Kennzeichen und Arbeitsanteil nach der Änderung. Der Anteil muss auch zu einem neuen Preis passen. */
+function kostenColumns(values: z.output<typeof articlePatchSchema>, before?: Article) {
+  const arbeitskosten = values.arbeitskosten ?? before?.arbeitskosten ?? false;
+  // Das Kennzeichen abzuschalten nimmt den bisherigen Anteil mit
+  const arbeitsanteil = values.arbeitsanteil === undefined && arbeitskosten && before ? bisherigerAnteil(values, before) : values.arbeitsanteil;
+  const problem = arbeitsanteilProblem({ unitPrice: values.unitPrice ?? before?.unitPrice ?? 0, arbeitskosten, arbeitsanteil });
+  if (problem) throw new ArticleError(`${problem}.`);
+  return { arbeitskosten, ...arbeitsanteilColumns(arbeitsanteil) };
+}
+
 /** Legt einen Artikel in der laufenden Transaktion an; auch für den CSV-Import */
 export async function insertArticle(tx: Tx, input: ArticleInput): Promise<Article> {
-  const values = articleInputSchema.parse(input);
+  const { arbeitsanteil, ...values } = articleInputSchema.parse(input);
   await assertKnownUnit(values.unit, tx);
-  const [row] = await tx.insert(schema.articles).values(values).returning();
+  const [row] = await tx
+    .insert(schema.articles)
+    .values({ ...values, ...kostenColumns({ ...values, arbeitsanteil }) })
+    .returning();
   return checkRequiredFields(row!);
 }
 
@@ -133,16 +168,18 @@ async function writeArticle(actor: string, id: string, values: z.output<typeof a
 async function writeArticleInTransaction(
   tx: Tx,
   id: string,
-  values: z.output<typeof articlePatchSchema>,
+  { arbeitsanteil, ...values }: z.output<typeof articlePatchSchema>,
   discounts?: CustomerDiscount[],
 ): Promise<Article | null> {
   if (values.unit !== undefined) await assertKnownUnit(values.unit, tx);
+  const [before] = await tx.select().from(schema.articles).where(eq(schema.articles.id, id)).for("update");
+  if (!before) return null;
   const [row] = await tx
     .update(schema.articles)
-    .set({ ...values, updatedAt: new Date() })
+    .set({ ...values, ...kostenColumns({ ...values, arbeitsanteil }, before), updatedAt: new Date() })
     .where(eq(schema.articles.id, id))
     .returning();
-  if (!row) return null;
+  if (!row) throw new ArticleError("Artikel nicht gefunden.");
   checkRequiredFields(row);
   if (discounts) await saveDiscounts(tx, row, discounts);
   else if (values.unitPrice !== undefined) {
@@ -172,7 +209,7 @@ export async function patchArticle(actor: string, id: string, input: z.input<typ
 
 /** Aktualisiert nur die Felder, die der CSV-Artikelimport kennt, in dessen laufender Transaktion. */
 export async function updateImportedArticle(tx: Tx, id: string, input: z.input<typeof articlePatchSchema>): Promise<Article> {
-  const { arbeitskosten: _arbeitskosten, ...values } = articlePatchSchema.parse(input);
+  const { arbeitskosten: _arbeitskosten, arbeitsanteil: _arbeitsanteil, ...values } = articlePatchSchema.parse(input);
   const row = await writeArticleInTransaction(tx, id, values);
   if (!row) throw new ArticleError("Artikel nicht gefunden.");
   return row;

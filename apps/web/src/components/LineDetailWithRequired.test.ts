@@ -25,6 +25,7 @@ const NOTEBOOK: ArticleOption = {
   priceIncludesTax: false,
   taxRate: 1900,
   arbeitskosten: false,
+  arbeitsanteil: null,
   discounts: [],
   requiredFields: ["Seriennummer", "Garantie bis"],
 };

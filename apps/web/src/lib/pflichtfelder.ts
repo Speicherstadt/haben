@@ -91,6 +91,14 @@ export function mitPflichtwerten(detail: string, namen: readonly string[], werte
   );
 }
 
+/** Beschreibung mit den Werten, die in `bisher` schon stehen */
+export const mitWertenAus = (bisher: string, detail: string, namen: readonly string[]) =>
+  mitPflichtwerten(
+    detail,
+    namen,
+    beschreibungTeilen(bisher, namen).werte.map((wert) => wert || undefined),
+  );
+
 /** Beschreibung ohne die Werte, die genauso in `vorgabe` stehen, dem Text ihres Artikels; eigene Angaben bleiben */
 export function ohneVorgabe(detail: string, namen: readonly string[], vorgabe: string): string {
   const { text, werte } = beschreibungTeilen(detail, namen);

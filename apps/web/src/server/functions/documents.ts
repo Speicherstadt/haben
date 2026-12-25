@@ -34,6 +34,7 @@ import {
   plannedCancellationDate,
   queueExtraction,
   queueOverview,
+  rechnungsReferenzen,
   reenterDocument,
   reextractQueued,
   resumeExtractionQueue,
@@ -128,6 +129,8 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       naechsterVersuch: await nextExtractionAttempt(data),
       // Was die Auslesung als Gesamt und Steuer je Satz gelesen hat: Das Formular markiert diese Werte (#1975)
       lautBeleg: lautBelegGelesen(extraction),
+      // Bestell- und Lieferscheinnummer der E-Rechnung, nur zum Lesen (#3498)
+      referenzen: await rechnungsReferenzen(data),
       cancellation,
       reentryId,
       // Buchung des Belegs, Freigabe der Vorsteuer (#693) und Storno im Journal (#1855)

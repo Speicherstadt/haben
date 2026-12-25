@@ -1,8 +1,8 @@
 import {
+  arbeitsanteilSchema,
   DISCOUNT_AMOUNT_MAX,
   INVOICE_DOCUMENT_TYPES,
   INVOICE_PAYMENT_METHODS,
-  LINE_DETAIL_MAX,
   PRICE_MODES,
   TAX_TREATMENT_KEYS,
   inBasisPoints,
@@ -11,9 +11,9 @@ import {
 } from "@haben/core";
 import type { DeliveryAddress } from "@haben/dokumente";
 import { z } from "zod";
-import { mitPflichtwerten, PFLICHTFELD_WERT_MAX, PFLICHTFELDER_MAX, pflichtfeldNameFehler } from "../../../lib/pflichtfelder.ts";
+import { customFieldsSchema, mitCustomFields } from "./custom-fields-schema.ts";
 import { paymentsSchema } from "./zahlungen-schema.ts";
-import { draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
+import { arbeitsanteilIssues, draftSchema, externalReferenceSchema } from "../rechnungen/index.ts";
 
 /*
  * Schemas der REST-API: Eingaben, Antworten und Fehler. Die Eingaben bauen auf den Schemas der Module auf (contactSchema in
@@ -87,30 +87,8 @@ const draftFields = draftSchema.shape;
 // Den Bezug zur Auftragsbestätigung setzt nur POST /auftragsbestaetigungen/{id}/rechnung (#2828), den zum Lieferschein nur die Oberfläche (#3546)
 const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, deliveryNoteId: true, kost1Id: true, kost2Id: true }).shape;
 
-/** Werte zu den Pflichtfeldern des Artikels (#1142) als Name → Wert; mitCustomFields setzt sie in die Beschreibung */
-const customFieldsSchema = z.preprocess(
-  // Die Anzahl zuerst: Sonst bekäme bei Tausenden Feldern jedes seine eigene Meldung
-  (felder, ctx) => {
-    if (typeof felder !== "object" || felder === null || Object.keys(felder).length <= PFLICHTFELDER_MAX) return felder;
-    ctx.addIssue({ code: "custom", message: `Höchstens ${PFLICHTFELDER_MAX} Felder` });
-    return z.NEVER;
-  },
-  z
-    .record(
-      z.string(),
-      z
-        .string()
-        .trim()
-        .max(PFLICHTFELD_WERT_MAX)
-        .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, "Der Wert muss in einer Zeile stehen."),
-    )
-    .superRefine((felder, ctx) => {
-      for (const [i, name] of Object.keys(felder).entries()) {
-        const message = pflichtfeldNameFehler(name, Object.keys(felder).slice(0, i));
-        if (message) ctx.addIssue({ code: "custom", path: [name], message });
-      }
-    }),
-);
+export const ARBEITSANTEIL =
+  "Nur dieser Teil ist Arbeit (§ 35a EStG): prozent in Basispunkten (6000 = 60 %) oder betrag in Cent je Einheit, höchstens der Einzelpreis; nur mit arbeitskosten true. null = die ganze Position";
 
 export const lineInputSchema = z
   .object({
@@ -134,6 +112,7 @@ export const lineInputSchema = z
     arbeitskosten: lineFields.arbeitskosten.describe(
       "Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); ihr Anteil steht dann unter den Summen und im XML. Fehlt = nein",
     ),
+    arbeitsanteil: lineFields.arbeitsanteil.describe(ARBEITSANTEIL),
     heading: lineFields.heading.describe("Überschrift als eigene Zeile über der Position im PDF; leer = keine"),
     textAfter: lineFields.textAfter.describe("Textzeile nach der Position im PDF, ohne Menge und Preis, im XML ein Hinweis (BT-22); leer = keine"),
     subtotalAfter: lineFields.subtotalAfter.describe("Zwischensumme nach der Position im PDF: Beträge seit der vorigen. Fehlt = nein"),
@@ -143,19 +122,6 @@ export const lineInputSchema = z
   })
   .strict()
   .register(requestSchemas, { id: "InvoiceLineInput" });
-
-type LineInput = z.output<typeof lineInputSchema>;
-
-/** Positionen mit den Werten aus customFields in der Beschreibung; der Entwurf kennt sie nur dort (lib/pflichtfelder.ts) */
-export function mitCustomFields<Line extends Pick<LineInput, "customFields" | "detail">>(lines: Line[], ctx: z.RefinementCtx): Omit<Line, "customFields">[] {
-  return lines.map(({ customFields = {}, ...line }, i) => {
-    const detail = mitPflichtwerten(line.detail, Object.keys(customFields), Object.values(customFields));
-    if (detail.length > LINE_DETAIL_MAX) {
-      ctx.addIssue({ code: "custom", message: `Beschreibung mit den Feldern höchstens ${LINE_DETAIL_MAX} Zeichen`, path: [i, "customFields"] });
-    }
-    return { ...line, detail };
-  });
-}
 
 const DISCOUNT_PERCENT = "Prozent in Basispunkten: 1000 = 10 %";
 const DISCOUNT_AMOUNT = "Betrag in Cent der Rechnungswährung, netto oder brutto je nach priceMode";
@@ -232,7 +198,7 @@ const draftApiFields = {
       "Nur bei schluss: IDs der festgeschriebenen Abschlagsrechnungen, die abgezogen werden; die Abzüge je Steuersatz setzt Haben. [] = noch keine, zum Festschreiben braucht es mindestens eine. Fehlt das Feld, bleiben beim Ändern die Abzüge stehen; hat der Kunde offene Abschläge und wird der Entwurf damit erst zur Schlussrechnung, kommt 422 mit ihren IDs",
     ),
   discount: discountInputSchema.nullable().describe("Gesamtrabatt auf die Summe der Positionen, höchstens so hoch wie sie, sonst 422; null = keiner"),
-  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200).transform(mitCustomFields),
+  lines: z.array(lineInputSchema).min(1, "Mindestens eine Position").max(200).superRefine(arbeitsanteilIssues).transform(mitCustomFields),
 };
 
 const referenceFields = {
@@ -278,6 +244,7 @@ export const lineSchema = z.object({
   taxRate: inBasisPoints(z.number().int()).describe("Basispunkte"),
   net: inCents(z.number().int()).describe("Zeilennetto in Cent"),
   arbeitskosten: z.boolean().describe("Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG)"),
+  arbeitsanteil: z.nullable(arbeitsanteilSchema).describe(ARBEITSANTEIL),
   heading: z.string().describe("Überschrift über der Position im PDF; leer = keine"),
   textAfter: z.string().describe("Textzeile nach der Position im PDF, ohne Menge und Preis; leer = keine"),
   subtotalAfter: z.boolean().describe("Zwischensumme nach der Position im PDF"),
