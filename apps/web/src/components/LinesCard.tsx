@@ -95,6 +95,19 @@ function catalogSelection(props: LinesCardProps, ziel?: LineState): LineCatalog 
   };
 }
 
+function entfernenUndDuplizieren({ positionen: { lines, setLines }, ...props }: LinesCardProps, line: LineState) {
+  // Wo die Karte die Pflichtfelder nicht abfragt, bleibt ihre Zeile in der Kopie stehen
+  const articles = props.pflichtfelder ? props.catalog.articles : [];
+  const duplizieren = () => {
+    const key = newLineKey();
+    setLines((prev) => duplizierePositionOhneWerte(prev, line.key, key, articles));
+  };
+  return {
+    remove: lines.length > 1 ? () => setLines((prev) => prev.filter((l) => l.key !== line.key)) : null,
+    duplicateActions: props.duplizieren ? duplizierenAktionen(lines.length, duplizieren) : [],
+  };
+}
+
 export function LinesCard(props: LinesCardProps) {
   const {
     positionen: { lines, setLines, parsed },
@@ -165,16 +178,7 @@ export function LinesCard(props: LinesCardProps) {
               arbeitskosten={props.arbeitskosten}
               preisHinweis={props.preisHinweis}
               pflichtfeldFehler={props.pflichtfelder ? props.error : undefined}
-              aktionen={{
-                update: (patch) => updateLine(line.key, patch),
-                remove: lines.length > 1 ? () => setLines((prev) => prev.filter((l) => l.key !== line.key)) : null,
-                duplicateActions: props.duplizieren
-                  ? duplizierenAktionen(lines.length, () => {
-                      const key = newLineKey();
-                      setLines((prev) => duplizierePositionOhneWerte(prev, line.key, key, props.catalog.articles));
-                    })
-                  : [],
-              }}
+              aktionen={{ update: (patch) => updateLine(line.key, patch), ...entfernenUndDuplizieren(props, line) }}
             />
           )}
         />

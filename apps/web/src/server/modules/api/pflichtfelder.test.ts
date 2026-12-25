@@ -107,8 +107,15 @@ describe.skipIf(!testDatabaseUrl)("Pflichtfelder am Artikel über die REST-API (
       return [status, json.error?.issues?.[0]?.path];
     };
     expect(await pfadUndStatus({ customFields: { Seriennummer: "A\nB" } })).toEqual([400, "lines.0.customFields.Seriennummer"]);
-    expect((await pfadUndStatus({ customFields: { "Nr.:": "A" } }))[0]).toBe(400);
+    expect(await pfadUndStatus({ customFields: { "Nr.:": "A" } })).toEqual([400, "lines.0.customFields.Nr.:"]);
+    expect(await pfadUndStatus({ customFields: { Seriennummer: "A1", seriennummer: "B2" } })).toEqual([400, "lines.0.customFields.seriennummer"]);
     expect(await pfadUndStatus({ detail: "x".repeat(1_995), customFields: { Seriennummer: "A1" } })).toEqual([400, "lines.0.customFields"]);
+  });
+
+  it("Position: 400 mit einer Meldung bei zu vielen Feldern, ohne jeden Namen zu prüfen", async () => {
+    const customFields = Object.fromEntries(Array.from({ length: 1_000 }, (_, i) => [`a:${i}`, "x"]));
+    const { status, json } = await call("POST", "/rechnungen", rechnung([position({ customFields })]));
+    expect([status, json.error.issues]).toEqual([400, [{ path: "lines.0.customFields", message: "Höchstens 10 Felder" }]]);
   });
 
   it("Festschreiben: 422 nennt Position und Feld, nach dem Nachtragen geht es", async () => {

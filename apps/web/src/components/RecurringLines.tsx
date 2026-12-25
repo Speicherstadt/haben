@@ -8,7 +8,7 @@ import { Field } from "./Field.tsx";
 import { LineZahlen } from "./InvoiceEditorLineRow.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
 import { ItemNumberField, LineNameField } from "./LineFields.tsx";
-import { LineDetailWithRequired } from "./LineRequiredFields.tsx";
+import { LineDetailWithRequired } from "./LineDetailWithRequired.tsx";
 import { DiscountHint, discountHintId, ZeroHint } from "./LineErrors.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
 import { lineLayoutActions } from "./LineLayout.tsx";

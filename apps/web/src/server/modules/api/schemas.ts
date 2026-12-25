@@ -88,19 +88,29 @@ const draftFields = draftSchema.shape;
 const lineFields = draftFields.lines.element.omit({ discount: true, confirmationPosition: true, deliveryNoteId: true, kost1Id: true, kost2Id: true }).shape;
 
 /** Werte zu den Pflichtfeldern des Artikels (#1142) als Name → Wert; mitCustomFields setzt sie in die Beschreibung */
-const customFieldsSchema = z
-  .record(
-    z.string().superRefine((name, ctx) => {
-      const message = pflichtfeldNameFehler(name, []);
-      if (message) ctx.addIssue({ code: "custom", message });
+const customFieldsSchema = z.preprocess(
+  // Die Anzahl zuerst: Sonst bekäme bei Tausenden Feldern jedes seine eigene Meldung
+  (felder, ctx) => {
+    if (typeof felder !== "object" || felder === null || Object.keys(felder).length <= PFLICHTFELDER_MAX) return felder;
+    ctx.addIssue({ code: "custom", message: `Höchstens ${PFLICHTFELDER_MAX} Felder` });
+    return z.NEVER;
+  },
+  z
+    .record(
+      z.string(),
+      z
+        .string()
+        .trim()
+        .max(PFLICHTFELD_WERT_MAX)
+        .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, "Der Wert muss in einer Zeile stehen."),
+    )
+    .superRefine((felder, ctx) => {
+      for (const [i, name] of Object.keys(felder).entries()) {
+        const message = pflichtfeldNameFehler(name, Object.keys(felder).slice(0, i));
+        if (message) ctx.addIssue({ code: "custom", path: [name], message });
+      }
     }),
-    z
-      .string()
-      .trim()
-      .max(PFLICHTFELD_WERT_MAX)
-      .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, "Der Wert muss in einer Zeile stehen."),
-  )
-  .refine((felder) => Object.keys(felder).length <= PFLICHTFELDER_MAX, `Höchstens ${PFLICHTFELDER_MAX} Felder`);
+);
 
 export const lineInputSchema = z
   .object({

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { pflichtfeldFehler } from "../lib/pflichtfelder-editor.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import { parseRequiredFields, requiredFieldRows } from "./ArticleRequiredFields.tsx";
-import { LineDetailWithRequired } from "./LineRequiredFields.tsx";
+import { LineDetailWithRequired } from "./LineDetailWithRequired.tsx";
 import { lineState } from "./RecurringLines.tsx";
 
 /*

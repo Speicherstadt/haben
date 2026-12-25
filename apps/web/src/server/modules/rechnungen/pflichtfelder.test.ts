@@ -96,6 +96,17 @@ describe.skipIf(!testDatabaseUrl)("Pflichtfelder am Artikel (Postgres, #1142)", 
       expect(await rechnungen.finalizeIssues(draft.id)).toEqual([fehlt("1.1", "Inventarnummer"), fehlt("1.2"), fehlt("1.2", "Inventarnummer")]);
     });
 
+    it("nennt bei vielen fehlenden Feldern nur die ersten und kürzt eine lange Bezeichnung", async () => {
+      await sql`update articles set required_fields = ${Array.from({ length: 10 }, (_, i) => `Feld ${i}`)}`;
+      const draft = await entwurf(Array.from({ length: 30 }, () => position("", { description: "N".repeat(500) })));
+      const issues = await rechnungen.finalizeIssues(draft.id);
+      expect(issues).toHaveLength(21);
+      expect(issues[0]).toBe(`Position 1 („${"N".repeat(79)}…“): Feld 0 fehlt`);
+      expect(issues.at(-1)).toBe("weitere Pflichtfelder fehlen");
+      const genau = await entwurf([position(), position()]);
+      expect(await rechnungen.finalizeIssues(genau.id)).toHaveLength(20);
+    });
+
     it("ohne Pflichtfelder, ohne Artikelnummer und bei archiviertem Artikel bleibt alles wie bisher", async () => {
       const maus = await stammdaten.createArticle(actor, { ...notebook, number: "M-1", description: "Maus" });
       expect(maus.requiredFields).toEqual([]);

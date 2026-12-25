@@ -6,7 +6,7 @@ import { canRemoveLine, KindTag, kindActions, mainNumberOf, positionNumbers, rem
 import { LineArbeitskosten } from "./ArbeitskostenField.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
 import { ItemNumberField, LineNameField, QuantityUnitField } from "./LineFields.tsx";
-import { LineDetailWithRequired } from "./LineRequiredFields.tsx";
+import { LineDetailWithRequired } from "./LineDetailWithRequired.tsx";
 import { Field } from "./Field.tsx";
 import { LineAmount } from "./LineCell.tsx";
 import { duplizierenAktionen, lineLayoutActions, PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
@@ -269,7 +269,8 @@ function InvoiceLineActions(props: { editor: InvoiceEditorModel; line: LineState
       menue={[
         ...duplizierenAktionen(lines.length, () => {
           const key = newLineKey();
-          setLines((prev) => duplizierePositionOhneWerte(prev, line.key, key, articles));
+          // Nur die Rechnung fragt die Pflichtfelder ab, im Angebot bleibt die Zeile stehen
+          setLines((prev) => duplizierePositionOhneWerte(prev, line.key, key, editor.kind === "rechnung" ? articles : []));
           setDirty(true);
         }),
         ...lineLayoutActions(line, (patch) => updateLine(line.key, patch), quote || line.hidePrice ? undefined : PREIS_AUSBLENDEN_HINWEIS, {

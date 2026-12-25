@@ -41,7 +41,7 @@ Braucht jede Rechnung über einen Artikel eine bestimmte Angabe, etwa die Serien
 - Jede Rechnungsposition mit dieser Artikelnummer zeigt das Feld unter der Bezeichnung. Auf der Rechnung und in der E-Rechnung steht die Angabe als Zeile „Seriennummer: ABC123“ unter der Beschreibung.
 - Fehlt sie, speicherst du den Entwurf trotzdem, aber er lässt sich nicht festschreiben, auch nicht über die [REST-API](api.md#festschreiben-und-versenden).
 - Verkaufst du mehrere Geräte, leg je Gerät eine Position an (**⋯ → Duplizieren**) oder trag bei Menge 2 beide Nummern mit Komma ein. **Duplizieren** und **Kopieren** übernehmen die Angaben nicht.
-- Angebote, Auftragsbestätigungen und Lieferscheine fragen nicht danach. Steht dort schon eine Zeile „Seriennummer: ABC123“ in der Beschreibung, füllt sie das Feld der Rechnung daraus.
+- Angebote, Auftragsbestätigungen und Lieferscheine fragen nicht danach. Kommt die Beschreibung von dort in die Rechnung, füllt eine Zeile „Seriennummer: ABC123“ darin das Feld. Ergänzt du sie erst am Lieferschein, nimm die [Rechnung aus Lieferscheinen](angebote.md#rechnung-aus-lieferscheinen).
 - Die Vorlage einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen), die sofort festschreibt, speicherst du nur mit allen Angaben. Kommt ein Pflichtfeld erst später an den Artikel, bleiben ihre Rechnungen als Entwurf stehen, bis du die Angabe in der Vorlage ergänzt; die Vorlage nennt den Grund.
 
 Der Name steht auch auf englischen Belegen so, wie du ihn eingibst. Haben mehrere Artikel dieselbe Nummer, zählt der mit derselben Bezeichnung; passt keine, fragt die Position die Felder aller ab. Archivierte Artikel verlangen nichts.

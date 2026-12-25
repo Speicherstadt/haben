@@ -41,7 +41,7 @@ export function LineDescription({
  * Beschreibung samt Knopf, wie in allen Editoren (#358): Leer steht „Beschreibung ergänzen“ da. Einmal gezeigt, bleibt das
  * Feld, auch wieder geleert: Jede Eingabe hält es offen, sonst verschwände ein vorbelegtes Feld (Artikel, gespeicherter
  * Entwurf) unter dem Fokus. `editable` false (festgeschrieben): kein Knopf, eine vorhandene Beschreibung bleibt sichtbar.
- * `maxLength` und `onBlur` nur neben den Pflichtfeldern des Artikels (LineRequiredFields.tsx)
+ * `maxLength` und `onBlur` nur neben den Pflichtfeldern des Artikels (LineDetailWithRequired.tsx)
  */
 export function LineDetailField(props: {
   lineNumber: string;
