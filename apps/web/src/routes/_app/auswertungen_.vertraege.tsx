@@ -1,10 +1,9 @@
 import { EXPENSE_CATEGORIES, formatEuro } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod/mini";
-import { Field } from "../../components/Field.tsx";
 import { KennzahlKarte } from "../../components/KennzahlKarte.tsx";
 import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
-import { Select } from "../../components/Select.tsx";
+import { MarkenprofilFilter } from "../../components/MarkenprofilFilter.tsx";
 import { VertragsTabelle } from "../../components/VertragsTabelle.tsx";
 import { kategorienDerVorlage } from "../../lib/dauerbeleg.ts";
 import { siehtSeite } from "../../lib/rollen.ts";
@@ -78,19 +77,7 @@ function MarkenFilter({
   const anzahl = einnahmenDesProfils(einnahmen, profil).length;
   return (
     <FilterLeiste label="Einnahmen filtern" zaehler={zaehlerText(anzahl, einnahmen.length, ["feste Einnahme", "feste Einnahmen", "festen Einnahmen"])}>
-      <Field label="Markenprofil" hideLabel>
-        {(control) => (
-          <Select
-            {...control}
-            value={profil?.id ?? ""}
-            options={[
-              { value: "", label: "Alle Markenprofile" },
-              ...waehlbar.map((p) => ({ value: p.id, label: p.isDefault ? `${p.name} (Standard)` : p.name })),
-            ]}
-            onChange={(value) => void navigate({ search: { marke: value || undefined }, resetScroll: false })}
-          />
-        )}
-      </Field>
+      <MarkenprofilFilter profile={waehlbar} gewaehlt={profil?.id} onWahl={(marke) => void navigate({ search: { marke }, resetScroll: false })} />
     </FilterLeiste>
   );
 }

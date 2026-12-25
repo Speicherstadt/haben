@@ -224,6 +224,17 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(text).toMatch(/ohne Klick.*zählt nicht, wenn sie dort zu etwas anderem gehört.*„AN-2026-001“/);
   });
 
+  it("beschreibt das Buchen der Rücklastschriften ohne Klick mit seinen Bedingungen, nicht beim Zahlungsdienstleister (#3603)", async () => {
+    const text = await erfassungMitAutomatik();
+    expect(text).toMatch(
+      /Rücklastschriften bucht Haben.*„Geschäftskonto“.*ohne Klick.*Referenz.*ganzen Rechnungsnummer.*20,00\s€.*gemeldeten Zeitraum.*„system:bank-zuordnung“.*aufheben/,
+    );
+    await sql`delete from bank_accounts`;
+    await sql`insert into bank_accounts (name, purpose, provider, auto_allocation_enabled) values ('PayPal', 'zahlungsdienstleister', 'paypal', true)`;
+    const beimDienstleister = doku.buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now);
+    expect(JSON.stringify(beimDienstleister)).not.toContain("Rücklastschriften bucht Haben");
+  });
+
   it("zählt zum gemeldeten Zeitraum der Zuordnung ohne Klick auch eine vermerkte Jahreserklärung", async () => {
     // periodReported (buchhaltung/gemeldet.ts) zählt Jahreserklärungen, die gesendet oder vermerkt sind
     expect(await erfassungMitAutomatik()).toMatch(/ohne Klick.*gesendete oder vermerkte Jahreserklärung/);
@@ -295,6 +306,16 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
       "jeder Kunde hat einen eigenen Zähler; Storno und Korrektur zählen im Kreis, den die Einstellung beim Festschreiben ergibt",
     );
     expect(liste.find((e) => e.startsWith("Angebotsnummern"))).not.toContain("eigenen Zähler");
+  });
+
+  it("nennt monatliche Zähler in der Verfahrensdokumentation (#3632)", async () => {
+    await seed();
+    await sql`update company set invoice_counter_monthly = true, quote_counter_monthly = true,
+      order_confirmation_counter_monthly = true, delivery_note_counter_monthly = true`;
+    const text = doku.buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now);
+    const liste = text.abschnitte.find((a) => a.titel.startsWith("2."))!.liste!;
+    for (const art of ["Rechnungsnummern", "Angebotsnummern", "Nummern der Auftragsbestätigungen", "Lieferscheinnummern"])
+      expect(liste.find((e) => e.startsWith(art))).toContain("der Zähler beginnt jeden Monat neu");
   });
 
   it("enthält keine Geheimnisse, weder im Datenmodell noch im Markdown", async () => {

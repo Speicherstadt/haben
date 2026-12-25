@@ -40,12 +40,13 @@ import { replacementQuote } from "./invoice-replacement.ts";
 import { correctionBasis, correctionTaxes, euroTaxes, storeInvoiceTaxes, type CorrectionBasis } from "./invoice-taxes.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 import { draftMandateProblem, paymentColumns } from "./lastschrift.ts";
+import { kostenstellenNachApiAenderung, mitMarkenKostenstellen, pruefeApiPositionen } from "./marken-kostenstellen.ts";
 import { customerChangeProblem } from "./leistungen-kunde.ts";
 import { lineLayout } from "./draft-line.ts";
 import { deliveryAddressColumn } from "./delivery-address.ts";
 import { referenceColumns } from "./order-references.ts";
 import { assertQuotesLocked, checkQuote, lockQuotes, quotesTouching, syncQuoteBilling } from "./quote-billing.ts";
-import { hatRechnungskostenstellen, positionenMitVorgabe, pruefeKostenstellenDesEntwurfs } from "./rechnungs-kostenstellen.ts";
+import { positionenMitVorgabe, pruefeKostenstellenDesEntwurfs } from "./rechnungs-kostenstellen.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 
 /* Rechnungsentwürfe anlegen, ändern und löschen, samt Positionen, Summen und Steuerzeilen */
@@ -236,7 +237,8 @@ async function lockDraftReferences(tx: Tx, input: DraftInput, draftId: string | 
 export async function insertDraft(tx: Tx, draft: DraftInput, extra: DraftExtra = {}, options: DeductionOptions = {}): Promise<Invoice> {
   await lockQuotes(tx, await quotesTouching(tx, [draft.replacesInvoiceId], [draft.quoteId]));
   const quoteId = await lockDraftReferences(tx, draft, null, extra.kind ?? "rechnung", extra.correctsId);
-  const input = { ...draft, quoteId };
+  const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, draft, draft.letterheadProfileId, null, extra.correctsId);
+  const input = await mitMarkenKostenstellen(tx, { ...draft, quoteId }, letterheadProfileId, extra.correctsId);
   const { bundesland } = await loadCompany(tx);
   await checkQuote(tx, input.quoteId);
   const lines = await allLines(tx, null, input, options.gezeigt);
@@ -252,7 +254,6 @@ export async function insertDraft(tx: Tx, draft: DraftInput, extra: DraftExtra =
   const bankverbindungId = extra.correctsId
     ? await kontoDerRechnung(tx, extra.correctsId)
     : await entwurfsBankverbindung(tx, values, input.bankverbindungId, null);
-  const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, values, input.letterheadProfileId, null, extra.correctsId);
   await pruefeKostenstellenDesEntwurfs(tx, input, lines, extra.correctsId ?? input.replacesInvoiceId ?? null);
   const columns = await withExternalSequence(tx, extra);
   const [invoice] = await tx
@@ -288,17 +289,16 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     const draft = await lockDraft(tx, id);
     await assertDraftVersion(tx, "rechnung", id, basis, (message) => new InvoiceError(message));
     const apiAenderung = api !== undefined;
-    if (api === "ersetzen" && (draft.defaultKost1Id || draft.defaultKost2Id || (await hatRechnungskostenstellen(tx, id)))) {
-      throw new InvoiceError("Die REST-API überträgt keine Kostenstellen. Bearbeite die Positionen dieses Entwurfs in Haben.");
-    }
     const replacesInvoiceId = proposed.replacesInvoiceId === undefined ? draft.replacesInvoiceId : proposed.replacesInvoiceId;
+    if (api === "ersetzen") await pruefeApiPositionen(tx, draft, replacesInvoiceId);
     await assertQuotesLocked(tx, quoteIds, [id, replacesInvoiceId], [proposed.quoteId]);
     const quoteId = await lockDraftReferences(tx, { ...proposed, replacesInvoiceId }, id, draft.kind);
     const positionen =
       api === "beibehalten"
         ? await tx.select().from(schema.invoiceLines).where(eq(schema.invoiceLines.invoiceId, id)).orderBy(asc(schema.invoiceLines.position))
         : undefined;
-    const input = {
+    const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, proposed, proposed.letterheadProfileId, draft);
+    const eingabe = {
       ...proposed,
       quoteId,
       replacesInvoiceId,
@@ -308,6 +308,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
       factoring: apiAenderung || proposed.factoring === undefined ? draft.factoring : proposed.factoring,
       lines: positionen?.filter((line) => !line.deductionOf).map(lineInputOf) ?? proposed.lines,
     };
+    const input = apiAenderung ? await kostenstellenNachApiAenderung(tx, eingabe, draft, letterheadProfileId) : eingabe;
     // Die API hat den Gesamtrabatt an Positionen geprüft, die sie vor der Sperre gelesen hat
     const discountProblem = positionen && documentDiscountProblem(input.lines, input.discount);
     if (discountProblem) throw new InvoiceError(`${discountProblem}.`, { felder: ["discount"] });
@@ -341,8 +342,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     // Abschlag zu einer Zeile des Zahlungsplans: nur solange es ein Abschlag zu diesem Angebot bleibt
     const keepsPlanRow = values.variant === "abschlag" && values.quoteId === draft.quoteId;
     const bankverbindungId = await entwurfsBankverbindung(tx, values, input.bankverbindungId, draft);
-    const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, values, input.letterheadProfileId, draft);
-    await pruefeKostenstellenDesEntwurfs(tx, input, lines, id);
+    await pruefeKostenstellenDesEntwurfs(tx, input, lines, (apiAenderung && replacesInvoiceId) || id);
     const [updated] = await tx
       .update(schema.invoices)
       .set({ ...values, bankverbindungId, letterheadProfileId, replacesInvoiceId, ...(keepsPlanRow ? {} : { paymentPlanRow: null }) })
