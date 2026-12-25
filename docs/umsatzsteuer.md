@@ -52,7 +52,7 @@ Der Vorschlag kommt aus der Steuer des Vorjahres laut Buchungen (Summe der Zahll
 
 Die Grenzen gelten ab 2025 (Viertes Bürokratieentlastungsgesetz); für Jahre bis 2024 rechnet der Vorschlag mit 7.500 € und 1.000 €.
 
-Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor. Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG); dann rechnet Haben eine Tätigkeit im Vorjahr auf ein Jahr hoch, im Gründungsjahr gibt es keinen Vorschlag.
+Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor. Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG); dann rechnet Haben eine Tätigkeit im Vorjahr auf ein Jahr hoch und schlägt mindestens vierteljährlich vor, denn im Gründungsjahr und im Folgejahr kommt eine Befreiung nicht in Betracht (Abschn. 18.7 Abs. 5 Satz 3 UStAE). Im Gründungsjahr selbst gibt es keinen Vorschlag.
 
 Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrichtung.md#firmendaten), ohne Gründungsdatum mit der ersten Buchung, auch der eines übernommenen [offenen Postens](umzug.md#schritt-3-offene-posten-übernehmen):
 

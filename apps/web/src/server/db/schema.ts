@@ -2833,6 +2833,9 @@ export const letterheadProfiles = pgTable(
     mailTemplates: jsonb("mail_templates").$type<MailTemplates>().notNull().default({}),
     /** Belegtexte wie company.belegtexte (#3630); was fehlt, kommt aus den Firmendaten */
     belegtexte: jsonb("belegtexte").$type<Record<string, Partial<Record<"de" | "en", string>>>>().notNull().default({}),
+    /** KOST1 und KOST2 für neue Rechnungspositionen der Marke, für den Umsatz je Marke; null = keine Vorgabe */
+    defaultKost1Id: uuid("default_kost1_id").references(() => costCenters.id),
+    defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
     /** Logo, PNG oder JPEG; bleibt wie alle Binärdaten aus dem Änderungsprotokoll */
     logo: bytea("logo"),
     logoFormat: text("logo_format", { enum: ["png", "jpg"] }),

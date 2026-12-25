@@ -429,7 +429,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 }
 /* Der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11); die Breite kommt aus der Regel am Anfang von styles.css.
    color-scheme hilft Browsern ohne scrollbar-color, im Kontrastmodus gilt die Systemleiste */
-.nav-body, .firma-liste { overscroll-behavior-y: contain; scroll-padding: 8px 0; color-scheme: dark; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
+.nav-body, .firma-liste, .firma-dropdown-menue { overscroll-behavior-y: contain; scroll-padding: 8px 0; color-scheme: dark; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
 
 @media (max-width: 860px) {
   .shell { flex-direction: column; }
@@ -455,42 +455,6 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .theme-picker-list { position: static; width: auto; max-height: none; overflow: visible; margin-top: 4px; box-shadow: none; }
   .nav-collapse-btn { display: none; }
   .main { padding: 20px var(--main-pad-x); }
-}
-
-/* Firma wechseln (#504): Zeile unter der Marke, die Liste der anderen Firmen klappt darunter im Fluss auf
-   (FirmaWechsler). Zeile und Firmen sind .nav-link, am Desktop so hoch wie die Punkte der Gruppen, am Handy 44px */
-.firma-wechsler,
-.nav-flyout { --firma-zeile: 36px; }
-.firma-wechsler { padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--nav-active); }
-/* Ohne Fläche, sonst sähe die offene Zeile aus wie der aktive Menüpunkt */
-.firma-wechsler-knopf { justify-content: flex-start; width: 100%; min-height: var(--firma-zeile); border: 0; background: none; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.firma-wechsler-knopf[aria-expanded="true"] { color: var(--nav-ink-strong); }
-/* Gebäude, Text, Pfeil: der Text füllt die Zeile, nur der Pfeil (letztes Symbol) dreht sich beim Aufklappen */
-.firma-wechsler-text { flex: 1; min-width: 0; }
-.firma-wechsler-knopf > svg { flex-shrink: 0; }
-.firma-wechsler-knopf > svg:last-child { transition: transform var(--fade); }
-.firma-wechsler-knopf[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
-/* Sechseinhalb Zeilen: die angeschnittene zeigt, dass die Liste weiterrollt */
-.firma-liste { max-height: calc(6.5 * var(--firma-zeile)); margin: 0; padding: 0; list-style: none; overflow-y: auto; }
-/* Lange Namen brechen um; der Fokusring liegt innen, weil die rollende Liste ihn außen abschnitte */
-.firma-liste .nav-link { min-height: var(--firma-zeile); padding-block: 8px; line-height: 20px; }
-.firma-liste .nav-link:focus-visible { outline-offset: -2px; }
-.firma-suche { padding: 4px 12px 8px; }
-/* Mit .firma-wechsler / .nav-flyout davor, damit die Regel vor `.field input` weiter unten gilt */
-.firma-wechsler .firma-suche input,
-.nav-flyout .firma-suche input { border-color: var(--nav-control-border); background-color: var(--nav-active); color: var(--nav-ink-strong); color-scheme: dark; }
-.firma-wechsler .firma-suche input:focus-visible,
-.nav-flyout .firma-suche input:focus-visible { outline-color: var(--brand); border-color: var(--brand); }
-.firma-wechsler .firma-suche input::placeholder,
-.nav-flyout .firma-suche input::placeholder { color: var(--nav-ink); }
-.firma-leer { margin: 0; padding: 0 12px; color: var(--nav-ink); font-size: 13px; }
-.firma-leer:not(:empty) { padding-bottom: 12px; }
-/* Die Zeile rückt an die Marke: 8px statt der 28px, die sonst vor „Übersicht“ stehen */
-@media (min-width: 861px) {
-  .nav:has(.firma-wechsler) .brand { padding-bottom: 8px; }
-}
-@media (max-width: 860px) {
-  .firma-wechsler { --firma-zeile: 44px; }
 }
 
 /* Bausteine */

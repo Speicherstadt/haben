@@ -46,6 +46,7 @@ const STEUERBERATUNG_LIEST = [
   "reports.ts:getBetriebeUstZahlungen",
   "reports.ts:getBetriebeUstStandardzeitraum",
   "reports.ts:getKundenBericht",
+  "reports.ts:getKundenRechnungen",
   "reports.ts:getVertragsBericht",
   "search.ts:searchCommandPalette",
   "search.ts:getRecentPaletteItems",
@@ -53,7 +54,7 @@ const STEUERBERATUNG_LIEST = [
 ];
 
 /** Lesen aus dem Verkauf für Steuerberatung und „vertrieb“; nur GET, Zahlungsdaten lässt der Handler für „vertrieb“ weg */
-const VERKAUF_LESEN = ["invoices.ts:getInvoiceDetail", "invoices.ts:getInvoiceTextHits", "invoices.ts:getInvoices"];
+const VERKAUF_LESEN = ["invoices.ts:getInvoiceDetail", "invoices.ts:getInvoiceTextHits", "invoices.ts:getInvoices", "markenprofile.ts:getMarkenprofilNamen"];
 
 /** Was „vertrieb“ sonst aufrufen darf, auch schreibend. Kein Festschreiben, Stornieren oder Versenden von Rechnungen. */
 const VERTRIEB = [
@@ -99,6 +100,7 @@ const STEUERBERATUNG_LAEDT = [
   "auswertungen/$jahr.ts",
   "auswertungen/bwa.$format.ts",
   "auswertungen/kostenstellen.ts",
+  "auswertungen/kunden.$format.ts",
   "beleg/$id.ts",
   "belegseite/$id.$nr.ts",
   "datev/$jahr.ts",

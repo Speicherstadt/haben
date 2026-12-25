@@ -184,7 +184,9 @@ Wird eine **bekannte** Identität nach vollständig geprüftem ID-Token und User
 
 ### Wirksame Rolle
 
-Die Sitzung trägt `oidc_issuer`, `sso_role`, `sso_checked_at` und `sso_expires_at`, gesetzt nur im Callback (`input: false`). `sso_expires_at` liegt 15 Minuten nach der Prüfung, unabhängig von der Laufzeit der nach dem Callback verworfenen Tokens; der Sitzungsrefresh von Better Auth ändert nur `expires_at`.
+Die Sitzung trägt `oidc_issuer`, `sso_role`, `sso_checked_at`, `sso_expires_at` und beim Inhaber `sso_companies`, gesetzt nur im Callback (`input: false`). `sso_companies` sind die Adressen der Firmen aus `HABEN_FIRMEN`, in deren Gruppe die Person ist (#3918); Gruppen und die übrigen Firmen speichert Haben nicht. Jede Prüfung setzt `sso_companies` auch an den übrigen SSO-Sitzungen der Person, damit eine entzogene Firma nirgends stehen bleibt. Wechselt man dort die Firma, meldet deren Instanz über `/login?anmelden=sso` beim selben Anmeldedienst an; zwischen den Instanzen gibt es keine Verbindung.
+
+`sso_expires_at` liegt 15 Minuten nach der Prüfung, unabhängig von der Laufzeit der nach dem Callback verworfenen Tokens; der Sitzungsrefresh von Better Auth ändert nur `expires_at`.
 
 `effectiveRole` in `server/sso-policy.ts` liefert im Standardmodus die lokale Rolle einer lokalen Sitzung eines ungesperrten Kontos, im SSO-Modus nur `sso_role` einer Sitzung dieses Issuers vor Fristablauf; lokale Rolle und Sperre zählen dort nicht. `sessionUser` (`server/rollen.ts`) nimmt sie für Navigation, Server Functions, API-Routen und Audit; native Better-Auth-Endpunkte löschen eine Sitzung, die nicht gilt.
 
