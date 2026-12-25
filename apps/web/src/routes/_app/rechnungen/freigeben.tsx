@@ -89,7 +89,7 @@ function LaufSeite({ lauf, laeufe, mailBereit }: { lauf: LaufDaten; laeufe: Frei
   const busy = f.fortschritt !== null;
   // Solange etwas läuft, steht nur der Fortschritt da, nicht eine Liste, an der sich nichts mehr ändern lässt
   const fertigGeprueft = f.geprueft && !busy;
-  const offen = offeneZeilen(f.ergebnis ?? []);
+  const offen = offeneZeilen(f.ergebnis);
   return (
     <>
       <section className="card" aria-label="Lauf">

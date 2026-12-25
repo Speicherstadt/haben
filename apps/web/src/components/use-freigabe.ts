@@ -1,31 +1,20 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import {
-  abschlussText,
-  aufteilen,
-  ergebnisText,
-  type Freigabe,
-  FREIGEBEN_JE_AUFRUF,
-  type LaufDaten,
-  ohneMailGruppen,
-  PRUEFEN_JE_AUFRUF,
-  type Pruefung,
-  pruefText,
-} from "../lib/freigabe.ts";
-import { errorMessage } from "../lib/format.ts";
+import { abschlussText, aufteilen, type LaufDaten, ohneMailGruppen, PRUEFEN_JE_AUFRUF, type Pruefung, pruefText } from "../lib/freigabe.ts";
+import { alleUmschalten, arbeiteInPaketen, type Ende, freigeben, nachsenden, type Steuerung } from "../lib/freigabe-ablauf.ts";
 import type { Notice } from "../lib/use-action.ts";
 import { checkFreigabe, resendFreigabe, runFreigabe } from "../server/functions/entwuerfe-freigeben.ts";
-import { inPaketen } from "./in-paketen.ts";
 
 /** Was gerade läuft und wie weit */
 export type Fortschritt = { text: string; fertig: number; gesamt: number; haeltAn: boolean };
 
 /**
- * Schickt Einträge in Paketen nacheinander an den Server und zeigt, wie weit es ist. „Anhalten“ und das Verlassen der Seite
+ * Zeigt, wie weit ein Ablauf (freigabe-ablauf.ts) ist, und danach, wie er ausging. „Anhalten“ und das Verlassen der Seite
  * wirken nach dem laufenden Paket.
  */
 function useArbeit() {
+  const router = useRouter();
   const [fortschritt, setFortschritt] = useState<Fortschritt | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const angehalten = useRef(false);
@@ -36,59 +25,45 @@ function useArbeit() {
     };
   }, []);
 
-  /** Schickt alle Einträge in Paketen; bei einem Fehler oder Anhalten kommt zurück, was bis dahin fertig ist */
-  async function arbeite<E, T>(text: string, eintraege: readonly E[], aufruf: (teil: E[]) => Promise<T[]>, groesse: number) {
+  /** `danach` übernimmt das Ergebnis, sobald die Listen neu geladen sind; bis dahin bleiben alle Knöpfe gesperrt */
+  async function arbeite<T extends Ende>(text: string, gesamt: number, ablauf: (steuerung: Steuerung) => Promise<T>, danach: (ergebnis: T) => void) {
     angehalten.current = false;
     setNotice(null);
-    setFortschritt({ text, fertig: 0, gesamt: eintraege.length, haeltAn: false });
-    const fertig: T[] = [];
+    setFortschritt({ text, fertig: 0, gesamt, haeltAn: false });
+    const ergebnis = await ablauf({
+      weiter: () => !angehalten.current,
+      fortschritt: (fertig) => setFortschritt({ text, fertig, gesamt, haeltAn: angehalten.current }),
+    });
     try {
-      await inPaketen(eintraege, aufruf, groesse, (teil) => {
-        fertig.push(...teil);
-        setFortschritt({ text, fertig: fertig.length, gesamt: eintraege.length, haeltAn: angehalten.current });
-        return !angehalten.current;
-      });
-      return { fertig, fehler: null, vollstaendig: fertig.length === eintraege.length };
-    } catch (error) {
-      return { fertig, fehler: errorMessage(error), vollstaendig: false };
+      await router.invalidate();
     } finally {
+      danach(ergebnis);
       setFortschritt(null);
+      // Bekommt den Fokus: Die Karte mit dem Fortschritt hatte ihn und ist weg
+      setNotice({ tone: ergebnis.gelungen ? "ok" : "danger", text: ergebnis.meldung, fokus: true });
     }
   }
-
-  /** Bekommt den Fokus: Die Karte mit dem Fortschritt hatte ihn und ist weg */
-  const melden = (text: string, gelungen: boolean) => setNotice({ tone: gelungen ? "ok" : "danger", text, fokus: true });
 
   const anhalten = () => {
     angehalten.current = true;
     setFortschritt((stand) => stand && { ...stand, haeltAn: true });
   };
-  return { fortschritt, notice, arbeite, melden, anhalten };
+  return { fortschritt, notice, arbeite, anhalten };
 }
-
-/** Warum eine E-Mail nicht ging, je Rechnung */
-const versandFehler = (ergebnis: readonly Freigabe[]) =>
-  new Map(
-    ergebnis.flatMap((e) => {
-      const grund = e.versand?.status === "fehlgeschlagen" ? e.versand.fehler : null;
-      return grund ? [[e.id, grund] as const] : [];
-    }),
-  );
 
 /**
  * Zustand eines Laufs (#2638): prüfen, auswählen, festschreiben und E-Mails nachholen. Was festgeschrieben ist, bleibt es
  * auch nach dem Anhalten.
  */
 export function useFreigabe(lauf: LaufDaten, mailBereit: boolean) {
-  const router = useRouter();
   const pruefen = useServerFn(checkFreigabe);
-  const freigeben = useServerFn(runFreigabe);
+  const festschreiben = useServerFn(runFreigabe);
   const nachholen = useServerFn(resendFreigabe);
-  const { fortschritt, notice, arbeite, melden, anhalten } = useArbeit();
+  const { fortschritt, notice, arbeite, anhalten } = useArbeit();
   const [pruefung, setPruefung] = useState<Pruefung[] | null>(null);
   const [abgewaehlt, setAbgewaehlt] = useState<ReadonlySet<string>>(new Set());
   const [senden, setSenden] = useState(mailBereit);
-  const [ergebnis, setErgebnis] = useState<(Freigabe & { kunde: string; kennung: string })[] | null>(null);
+  const [ergebnis, setErgebnis] = useState<Awaited<ReturnType<typeof freigeben>>["ergebnis"]>([]);
   const [mailFehler, setMailFehler] = useState<ReadonlyMap<string, string>>(new Map());
 
   const { quelle, datum } = lauf;
@@ -97,42 +72,41 @@ export function useFreigabe(lauf: LaufDaten, mailBereit: boolean) {
 
   async function onPruefen() {
     setPruefung(null);
-    setErgebnis(null);
+    setErgebnis([]);
     setAbgewaehlt(new Set());
     const ids = lauf.entwuerfe.map((e) => e.id);
-    const { fertig, fehler, vollstaendig } = await arbeite(
+    await arbeite(
       "Entwürfe prüfen",
-      ids,
-      (teil) => pruefen({ data: { quelle, datum, ids: teil } }),
-      PRUEFEN_JE_AUFRUF,
+      ids.length,
+      async (steuerung) => {
+        const { fertig, ...ende } = await arbeiteInPaketen(ids, (teil) => pruefen({ data: { quelle, datum, ids: teil } }), PRUEFEN_JE_AUFRUF, steuerung);
+        const text = pruefText(aufteilen(lauf.entwuerfe, fertig, senden));
+        return { fertig, meldung: ende.fehler ?? abschlussText(text, ende), gelungen: !ende.fehler };
+      },
+      // Erst nach dem Neuladen: Die gezeigten Beträge sind so nie älter als der geprüfte Stand, eine spätere Änderung lehnt der Server ab
+      ({ fertig }) => fertig.length > 0 && setPruefung(fertig),
     );
-    // Erst nach dem Prüfen: Die gezeigten Beträge sind so nie älter als der geprüfte Stand, eine spätere Änderung lehnt der Server ab
-    await router.invalidate();
-    if (fertig.length > 0) setPruefung(fertig);
-    if (fehler) melden(fehler, false);
-    else melden(abschlussText(pruefText(aufteilen(lauf.entwuerfe, fertig, senden)), { fehler, vollstaendig }), true);
   }
 
-  async function onFreigeben() {
-    const namen = new Map(auswahl.map((e) => [e.id, e]));
-    const entwuerfe = auswahl.map(({ id, version }) => ({ id, version }));
-    const text = senden ? "Festschreiben und senden" : "Festschreiben";
-    const { fertig, ...ende } = await arbeite(text, entwuerfe, (teil) => freigeben({ data: { quelle, datum, senden, entwuerfe: teil } }), FREIGEBEN_JE_AUFRUF);
-    setPruefung(null);
-    setErgebnis(fertig.map((e) => ({ ...e, kunde: namen.get(e.id)?.kunde ?? "", kennung: namen.get(e.id)?.kennung ?? "" })));
-    setMailFehler(versandFehler(fertig));
-    const gelungen = !ende.fehler && fertig.every((e) => e.fehler === null && e.versand?.status !== "fehlgeschlagen");
-    melden(abschlussText(ergebnisText(fertig), ende), gelungen);
-    await router.invalidate();
-  }
+  const onFreigeben = () =>
+    arbeite(
+      senden ? "Festschreiben und senden" : "Festschreiben",
+      auswahl.length,
+      (steuerung) => freigeben({ lauf, auswahl, senden, aufruf: (data) => festschreiben({ data }), steuerung }),
+      (ende) => {
+        setPruefung(null);
+        setErgebnis(ende.ergebnis);
+        setMailFehler(ende.mailFehler);
+      },
+    );
 
-  async function onNachholen(ids: string[]) {
-    const { fertig, ...ende } = await arbeite("E-Mails senden", ids, (teil) => nachholen({ data: { quelle, datum, ids: teil } }), FREIGEBEN_JE_AUFRUF);
-    const gesendet = fertig.filter((e) => e.versand && e.versand.status !== "fehlgeschlagen").length;
-    setMailFehler((vorher) => new Map([...vorher, ...versandFehler(fertig)]));
-    melden(abschlussText(`${gesendet} von ${ids.length} per E-Mail gesendet.`, ende), !ende.fehler && gesendet === fertig.length);
-    await router.invalidate();
-  }
+  const onNachholen = (ids: string[]) =>
+    arbeite(
+      "E-Mails senden",
+      ids.length,
+      (steuerung) => nachsenden({ lauf, ids, aufruf: (data) => nachholen({ data }), steuerung }),
+      (ende) => setMailFehler((vorher) => new Map([...vorher, ...ende.mailFehler])),
+    );
 
   const umschalten = (id: string) =>
     setAbgewaehlt((vorher) => {
@@ -140,7 +114,7 @@ export function useFreigabe(lauf: LaufDaten, mailBereit: boolean) {
       if (!neu.delete(id)) neu.add(id);
       return neu;
     });
-  const alle = () => setAbgewaehlt(auswahl.length === waehlbar.length ? new Set(waehlbar.map((e) => e.id)) : new Set());
+  const alle = () => setAbgewaehlt(alleUmschalten({ entwuerfe: lauf.entwuerfe, waehlbar, auswahl }));
 
   return {
     geprueft: pruefung !== null,
