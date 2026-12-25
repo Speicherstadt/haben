@@ -77,7 +77,7 @@ const GEGENSEITE: readonly BankCsvField[] = ["counterpartyName", "counterpartyIb
 const WEITERE: readonly BankCsvField[] = ["valueDate", "currency", "type", "bankReference"];
 /** Welcher Tag bei einer Kreditkarte zählt (docs/bank.md, Kreditkarte): Viele Exporte nennen den Einkauf und seine Buchung */
 const KARTENTAG = "Bei Kreditkarten am besten der Tag des Einkaufs, gleich ab dem ersten Import. In der EÜR bestimmt er das Jahr.";
-/** Hinweis am Konto, wenn die Zuordnung des vorigen Kontos für das neue nicht gilt und sich deshalb etwas geändert hat */
+/** Hinweis am Konto, wenn eine gespeicherte Zuordnung dem Vorschlag gewichen ist (zeigtZurueckgesetzt) */
 const ZURUECKGESETZT =
   "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag. Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.";
 /** So viele fehlerfreie Zeilen zeigt die Vorschau; Fehler stehen alle davor */

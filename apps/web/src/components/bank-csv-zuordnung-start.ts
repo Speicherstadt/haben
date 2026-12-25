@@ -19,7 +19,10 @@ export type ZuordnungStart = {
   umkehrenEntfallen?: boolean;
   /** Am Konto gespeicherte Zuordnung, mit der der Dialog begann; eigene Änderungen stehen nur in `mapping` */
   gespeichert?: BankCsvMapping;
-  /** Eine gespeicherte Zuordnung ist nach dem Wechsel des Kontos dem Vorschlag gewichen; der Dialog sagt es */
+  /**
+   * Eine gespeicherte Zuordnung ist dem Vorschlag gewichen, und dadurch hat sich etwas geändert: Das Konto ist gewechselt,
+   * oder seine Zuordnung gilt nach dem Nachladen für eine andere Kopfzeile. Der Dialog sagt es (zeigtZurueckgesetzt).
+   */
   zurueckgesetzt?: boolean;
   /** Die Person hat die Kopfzeile selbst gewählt */
   kopfzeileGewaehlt?: boolean;
@@ -85,14 +88,18 @@ export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile[
   return sameMapping(bisher.mapping, neu.mapping) ? neu : { ...neu, zurueckgesetzt: true };
 }
 
-/** Steht am Feld „Konto“, dass Haben den Vorschlag zeigt? */
+/**
+ * Steht am Feld „Konto“, dass dort keine Zuordnung für diese Datei gespeichert ist und Haben den Vorschlag zeigt? Nicht,
+ * wenn die Kontenliste nach dem Wechsel doch noch eine bringt: Der Dialog lädt sie dann nicht nach, der Satz wäre falsch.
+ */
 export function zeigtZurueckgesetzt(
   start: ZuordnungStart | null,
   konto: string,
-  _records: BankCsvFile["records"] | null,
-  _stored: BankCsvMapping | null,
+  records: BankCsvFile["records"] | null,
+  stored: BankCsvMapping | null,
 ): boolean {
-  return Boolean(konto && start?.zurueckgesetzt);
+  const gespeichert = Boolean(records && stored && findSavedHeader(records, stored.header) >= 0);
+  return Boolean(konto && start?.zurueckgesetzt) && !gespeichert;
 }
 
 /** Vorschlag, dazu alles, was die Person an der gespeicherten Zuordnung selbst geändert hat */
