@@ -309,6 +309,14 @@ describe.skipIf(!testDatabaseUrl)("Angaben zur Bewirtung (Postgres, #4055)", () 
     expect(await belege.hospitalityVersions(id)).toHaveLength(1);
   });
 
+  it("übernimmt beim Neu erfassen keine Angaben, wenn der Beleg keine Bewirtung mehr trägt", async () => {
+    const id = await entwurf({ hospitality: ANGABEN });
+    await belege.updateDocument(actor, id, eingabe({ positions: [{ category: "buero", taxRate: 1900, net: 1_000 }] as never, statedGross: null }));
+    await belege.bookDocument(actor, id);
+    await belege.cancelDocument(actor, id, { reason: "Falsches Datum" }, "2026-09-20");
+    expect(await belege.hospitalityVersions(await belege.reenterDocument(actor, id))).toEqual([]);
+  });
+
   it("begrenzt die Eingaben und entfernt leere Zeilen", async () => {
     const id = await entwurf({ hospitality: { ...ANGABEN, occasion: "  Projektstart ", participants: [" Max Mustermann ", "", "  "] } });
     expect((await belege.hospitalityVersions(id))[0]).toMatchObject({ occasion: "Projektstart", participants: ["Max Mustermann"] });

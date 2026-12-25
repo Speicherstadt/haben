@@ -4627,9 +4627,9 @@ export const documentHospitality = pgTable(
     place: text("place").notNull(),
     day: date("day", { mode: "string" }),
     /** Höhe der Bewirtung mit Trinkgeld in Cent, in der Währung des Belegs */
-    gross: bigint("gross", { mode: "number" }).notNull(),
+    gross: bigint("gross", { mode: "number" }).$type<Cents>().notNull(),
     /** Darin das Trinkgeld in Cent */
-    tip: bigint("tip", { mode: "number" }).notNull(),
+    tip: bigint("tip", { mode: "number" }).$type<Cents>().notNull(),
     currency: text("currency").notNull(),
     confirmed: boolean("confirmed").notNull(),
     /** Wer die Fassung geschrieben oder bestätigt hat (Benutzer-ID wie im Audit-Log) */

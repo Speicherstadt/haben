@@ -1,4 +1,4 @@
-import { type Bewirtungsangaben, type Bewirtungsbetraege, fehlendeBewirtungsangaben, formatDecimal, formatEuro } from "@haben/core";
+import { type Bewirtungsangaben, bewirtungshoeheText, fehlendeBewirtungsangaben } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
@@ -238,14 +238,14 @@ function Stand({ data, hinweis }: { data: Detail; hinweis: string | null }) {
     <p id={STAND_ID} className="small" tabIndex={-1} style={{ margin: 0 }}>
       {hinweis ?? standText(data)}
       {hinweis && !data.document.lockedAt && " Du kannst trotzdem buchen und die Angaben später ergänzen."}
-      {hinweis && " Beim Bestätigen hält Haben deinen Namen und den Zeitpunkt fest."} <NewTabLink href={DOCS}>Was das Finanzamt verlangt</NewTabLink>
+      {hinweis && " Beim Bestätigen hält Haben dein Benutzerkonto und den Zeitpunkt fest."} <NewTabLink href={DOCS}>Was das Finanzamt verlangt</NewTabLink>
     </p>
   );
 }
 
 const nachDemBuchen = (fassung: Fassung, { document: { lockedAt } }: Detail) => Boolean(lockedAt && fassung.createdAt > lockedAt);
 
-/** „Bestätigt am 10.12.2026, 20:15 von Max Mustermann, nach dem Buchen“; dieselben Worte wie im PDF */
+/** „Bestätigt am 10.12.2026, 20:15 von Max Mustermann, nach dem Buchen“ */
 function standText(data: Detail): string {
   const [fassung] = data.bewirtung.fassungen;
   if (!fassung) return "Zu diesem Beleg stehen Anlass und Teilnehmer nicht in Haben.";
@@ -254,11 +254,6 @@ function standText(data: Detail): string {
   const person = fassung.createdByName ? ` von ${fassung.createdByName}` : "";
   const danach = nachDemBuchen(fassung, data) ? ", nach dem Buchen" : "";
   return `${stand === "bestaetigt" ? "Bestätigt" : "Eingetragen, nicht bestätigt"} am ${formatDateTime(fassung.createdAt)}${person}${danach}.`;
-}
-
-function hoeheText({ gross, tip, currency }: Bewirtungsbetraege): string {
-  const zeige = (cents: number) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
-  return tip === 0 ? zeige(gross) : `${zeige(gross)}, davon ${zeige(tip)} Trinkgeld`;
 }
 
 const WERT_LINKS = { textAlign: "left", overflowWrap: "anywhere", whiteSpace: "pre-wrap" } as const;
@@ -271,7 +266,7 @@ function Werte({ data, children }: { data: Detail; children: ReactNode }) {
     ["Teilnehmer", fassung.participants.join("\n")],
     ["Ort", fassung.place],
     ["Tag der Bewirtung", fassung.day && formatDate(fassung.day)],
-    ["Höhe", hoeheText(gespeicherteBewirtung(data).betraege)],
+    ["Höhe", bewirtungshoeheText(gespeicherteBewirtung(data).betraege)],
   ];
   return (
     <>
@@ -316,7 +311,7 @@ function FruehereFassungen({ fassungen, data }: { fassungen: Fassung[]; data: De
         fassung.participants.join("; "),
         fassung.place,
         fassung.day && formatDate(fassung.day),
-        hoeheText(fassung),
+        bewirtungshoeheText(fassung),
         fassung.createdByName && `von ${fassung.createdByName}`,
         nachDemBuchen(fassung, data) && "nach dem Buchen",
       ],

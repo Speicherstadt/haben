@@ -14,16 +14,17 @@ function png(b: Buffer): number | null {
 /** Marken SOF0 bis SOF15; C4, C8 und CC sind keine (ITU-T T.81, Tabelle B.1) */
 const istRahmen = (marke: number) => marke >= 0xc0 && marke <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marke);
 
-/**
- * Höhe und Breite stehen im Rahmenkopf (ITU-T T.81, B.2.2); davor liegen Abschnitte mit eigener Länge, etwa Exif. Ein Foto
- * hat davon ein paar Dutzend, `noch` beendet die Suche in einer Datei aus lauter Abschnitten
- */
-function jpeg(b: Buffer, ab = 2, noch = 1_000): number | null {
-  if (noch === 0 || ab + 9 > b.length || b[ab] !== 0xff) return null;
-  const marke = b[ab + 1]!;
-  // Füllbytes vor einer Marke sind erlaubt (B.1.1.2)
-  if (marke === 0xff) return jpeg(b, ab + 1, noch - 1);
-  return istRahmen(marke) ? b.readUInt16BE(ab + 5) * b.readUInt16BE(ab + 7) : jpeg(b, ab + 2 + b.readUInt16BE(ab + 2), noch - 1);
+/** Höhe und Breite stehen im Rahmenkopf (ITU-T T.81, B.2.2); davor liegen Abschnitte mit eigener Länge, etwa Exif */
+function jpeg(b: Buffer): number | null {
+  // let: die Stelle des Parsers; jeder Schritt rückt sie weiter, spätestens am Ende der Datei ist Schluss
+  let ab = 2;
+  while (ab + 9 <= b.length && b[ab] === 0xff) {
+    const marke = b[ab + 1]!;
+    if (istRahmen(marke)) return b.readUInt16BE(ab + 5) * b.readUInt16BE(ab + 7);
+    // Füllbytes vor einer Marke sind erlaubt (B.1.1.2)
+    ab += marke === 0xff ? 1 : 2 + b.readUInt16BE(ab + 2);
+  }
+  return null;
 }
 
 /** Drei Arten von WebP: https://developers.google.com/speed/webp/docs/riff_container */
@@ -43,7 +44,7 @@ function webp(b: Buffer): number | null {
   }
 }
 
-const LESER = { png, jpg: (b: Buffer) => jpeg(b), webp };
+const LESER = { png, jpg: jpeg, webp };
 
 /** Passt das Bild in den Speicher? Nein auch, wenn der Kopf keine Fläche nennt */
 export function flaecheErlaubt(bytes: Uint8Array, format: keyof typeof LESER): boolean {

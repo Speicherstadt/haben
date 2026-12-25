@@ -51,6 +51,8 @@ describe("Bewirtungsbeleg (#4055)", () => {
       "Tag der Bewirtung": "fehlt",
       Höhe: "84,00\u00a0€",
       Bestätigung: "Nicht bestätigt",
+      // Der Zeitpunkt der Erstellung gehört auch ohne Bestätigung auf das Blatt (BMF 19.11.2025, Rn. 22)
+      Verlauf: "10.12.2026, 20:15: eingetragen von Max Mustermann",
     });
     expect(zeilen({ ...beleg, stand: "geaendert" }).Bestätigung).toBe("Seit der letzten Bestätigung geändert, danach nicht bestätigt");
   });

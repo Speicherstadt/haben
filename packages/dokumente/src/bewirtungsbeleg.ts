@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { type Bewirtungsangaben, type Bewirtungsbetraege, type Bewirtungsstand, type Cents, formatDecimal, formatEuro } from "@haben/core";
+import { type Bewirtungsangaben, type Bewirtungsbetraege, bewirtungshoeheText, type Bewirtungsstand } from "@haben/core";
 import { formatDate } from "./format.ts";
 import { printableText } from "./printable-text.ts";
 import type { RenderClient } from "./render-client.ts";
@@ -49,11 +49,6 @@ function bestaetigung({ stand, fassungen: [jetzt], gebucht }: Bewirtungsbeleg): 
   return stand === "geaendert" ? "Seit der letzten Bestätigung geändert, danach nicht bestätigt" : "Nicht bestätigt";
 }
 
-function hoehe({ gross, tip, currency }: Bewirtungsbetraege): string {
-  const zeige = (cents: Cents) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)}\u00a0${currency}`);
-  return tip === 0 ? zeige(gross) : `${zeige(gross)}, davon ${zeige(tip)} Trinkgeld`;
-}
-
 function rechnungszeile({ aussteller, nummer, datum }: Bewirtungsbeleg["rechnung"]): string {
   const kennung = [nummer && `Nr. ${druckbar(nummer)}`, datum && `vom ${formatDate(datum)}`].filter(Boolean).join(" ");
   return [druckbar(aussteller), kennung].filter(Boolean).join(", ") || FEHLT;
@@ -76,12 +71,13 @@ export function bewirtungsbelegPdfData(b: Bewirtungsbeleg, rechnungsbilder: Rech
       { label: "Ort", lines: [druckbar(angaben.place) || FEHLT] },
       { label: "Anlass", lines: [druckbar(angaben.occasion) || FEHLT] },
       { label: "Teilnehmer", lines: teilnehmer.length > 0 ? teilnehmer : [FEHLT] },
-      { label: "Höhe", lines: [hoehe(b.betraege)] },
+      { label: "Höhe", lines: [bewirtungshoeheText(b.betraege)] },
       { label: "Rechnung", lines: [rechnungszeile(rechnung)] },
       { label: "Bestätigung", lines: [bestaetigung(b)] },
       ...(gebucht ? [{ label: "Beleg gebucht", lines: [zeitFormat.format(gebucht)] }] : []),
       ...(storniert ? [{ label: "Beleg storniert", lines: [zeitFormat.format(storniert)] }] : []),
-      ...(verlauf.length > 1 ? [{ label: "Verlauf", lines: verlauf }] : []),
+      // Die eine bestätigte Fassung steht mit ihrem Zeitpunkt schon unter „Bestätigung“
+      ...(verlauf.length > 1 || b.stand !== "bestaetigt" ? [{ label: "Verlauf", lines: verlauf }] : []),
     ],
     signature: ["Ort, Datum", "Unterschrift"],
     original: [

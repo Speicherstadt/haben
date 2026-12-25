@@ -1,4 +1,4 @@
-import { taxOf, type BasisPoints, type Cents } from "./money.ts";
+import { formatDecimal, formatEuro, taxOf, type BasisPoints, type Cents } from "./money.ts";
 
 /*
  * Angaben zu einer Bewirtung von Geschäftspartnern (#4055). § 4 Abs. 5 Satz 1 Nr. 2 EStG verlangt Ort, Tag, Teilnehmer,
@@ -29,7 +29,8 @@ export const hatBewirtung = (positionen: readonly { category: string | null }[])
 
 /**
  * Trinkgeld ist eine gewöhnliche Position der Bewirtung zu 0 %, kein zweiter Betrag daneben (#1975): Es zählt zur Bewirtung
- * und trägt keine Vorsteuer, weil Trinkgeld an das Personal kein Entgelt ist (Abschn. 10.1 Abs. 5 UStAE)
+ * (R 4.10 Abs. 5 Satz 4 EStR) und trägt keine Vorsteuer, weil Trinkgeld an das Personal kein Entgelt ist (Abschn. 10.1
+ * Abs. 5 UStAE)
  */
 export const istTrinkgeld = (p: Pick<Bewirtungsposition, "category" | "taxRate" | "description">): boolean =>
   p.category === BEWIRTUNG && p.taxRate === 0 && /^trinkgeld\b/i.test(p.description.trim());
@@ -39,6 +40,12 @@ export interface Bewirtungsbetraege {
   gross: Cents;
   tip: Cents;
   currency: string;
+}
+
+/** „90,00 €, davon 6,00 € Trinkgeld“ */
+export function bewirtungshoeheText({ gross, tip, currency }: Bewirtungsbetraege): string {
+  const zeige = (cents: Cents) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)}\u00a0${currency}`);
+  return tip === 0 ? zeige(gross) : `${zeige(gross)}, davon ${zeige(tip)} Trinkgeld`;
 }
 
 /** Was der Beleg neben den Positionen zur Höhe sagt */

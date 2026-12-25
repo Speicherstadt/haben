@@ -371,7 +371,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
         );
       }
       await schreibePositionen(tx, created!.id, ohnePlatz(positionen));
-      await copyHospitality(tx, id, created!.id);
+      await copyHospitality(tx, id, created!.id, positionen);
       return created!.id;
     });
   } catch (error) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bewirtungHinweis,
   bewirtungsbetraege,
+  bewirtungshoeheText,
   bewirtungsstand,
   fehlendeBewirtungsangaben,
   hatBewirtung,
@@ -104,6 +105,13 @@ describe("Positionen einer Bewirtung", () => {
     expect(bewirtungsbetraege(catering, { ...EURO, reverseCharge: "drittland" }).gross).toBe(10_000);
     const amounts = [{ taxRate: 1900, originalNet: 12_000, originalTax: 2_280 }];
     expect(bewirtungsbetraege([{ ...catering[0]!, originalNet: 12_000 }], { currency: "USD", reverseCharge: "drittland", amounts }).gross).toBe(12_000);
+  });
+});
+
+describe("bewirtungshoeheText", () => {
+  it("nennt das Trinkgeld nur, wenn es eins gibt, und die Währung des Belegs", () => {
+    expect(bewirtungshoeheText(betraege)).toBe("90,00\u00a0€, davon 6,00\u00a0€ Trinkgeld");
+    expect(bewirtungshoeheText({ gross: 8_400, tip: 0, currency: "CHF" })).toBe("84,00\u00a0CHF");
   });
 });
 

@@ -119,8 +119,12 @@ export async function saveHospitality(
   await addVersion(tx, documentId, angaben, betraegeVon(beleg.positionen, beleg), false);
 }
 
-/** Beim Neu erfassen eines stornierten Belegs: die geltenden Angaben, unbestätigt, denn bestätigt hat sie niemand am neuen Beleg */
-export async function copyHospitality(tx: Tx, vonId: string, nachId: string): Promise<void> {
+/**
+ * Beim Neu erfassen eines stornierten Belegs mit Bewirtung: die geltenden Angaben, unbestätigt, denn bestätigt hat sie niemand
+ * am neuen Beleg
+ */
+export async function copyHospitality(tx: Tx, vonId: string, nachId: string, positionen: readonly MitAngaben[]): Promise<void> {
+  if (!hatBewirtung(positionen)) return;
   const [bisher] = await hospitalityVersions(vonId, tx);
   if (bisher) await addVersion(tx, nachId, bisher, { gross: bisher.gross, tip: bisher.tip, currency: bisher.currency }, false);
 }
