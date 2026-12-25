@@ -207,28 +207,38 @@ export async function computeVatFigures(period: VatPeriod, q: Db | Tx = db, cont
 export interface PreflightIssue {
   tone: "warn" | "info";
   text: string;
-  link: "/bank" | "/belege" | "/rechnungen" | "/konten" | "/buchungen";
+  /** Wohin der Hinweis führt; die gefilterte Liste dazu liefert vorpruefungZiel (lib/vorpruefung-ziel.ts) */
+  link: "/bank" | "/belege" | "/rechnungen" | "/rechnungen/wiederkehrend" | "/dauerbelege" | "/konten" | "/buchungen";
+  /** Nur bei `/bank`: offene Umsätze dieser Richtung im Zeitraum */
+  bewegung?: "zugang" | "abgang";
+  /** Nur bei `/bank`: das eine Konto, um das es geht */
+  konto?: string;
   /** Nur bei `/belege`: Filter der Liste. Belege, die auf die Umbuchung warten, zeigt „Gebucht“, nicht „Zu prüfen“ (#2872) */
   belegFilter?: "gebucht";
 }
 
-/** Vorprüfung vor dem Senden: was im Zeitraum noch offen ist und die Zahlen verfälschen könnte */
+/** Was im Zeitraum noch offen ist und die Zahlen verfälschen könnte; mit dem Rest der Vorprüfung in auswertungen/vorpruefung.ts */
 export async function preflight(period: VatPeriod, figures: VatFigures): Promise<PreflightIssue[]> {
   const { start, end } = periodRange(period);
   const issues: PreflightIssue[] = [];
+  // Kleinunternehmer ziehen keine Vorsteuer ab und schulden keine Umsatzsteuer (§ 19 UStG)
+  const steuer = !figures.kleinunternehmer;
+  const ist = steuer && figures.versteuerung === "ist";
   const offen = await offeneVorgaenge(start, end);
   if (offen.ausgaben > 0) {
     issues.push({
       tone: "warn",
-      text: `${offen.ausgaben} ${offen.ausgaben === 1 ? "Ausgabe" : "Ausgaben"} im Zeitraum ohne Beleg oder Zuordnung. Ohne Beleg wird keine Vorsteuer angesetzt.`,
+      text: `${offen.ausgaben} ${offen.ausgaben === 1 ? "Ausgabe" : "Ausgaben"} im Zeitraum ohne Beleg oder Zuordnung.${steuer ? " Ohne Beleg wird keine Vorsteuer angesetzt." : ""}`,
       link: "/bank",
+      bewegung: "abgang",
     });
   }
   if (offen.eingaenge > 0) {
     issues.push({
-      tone: figures.versteuerung === "ist" ? "warn" : "info",
-      text: `${offen.eingaenge} ${offen.eingaenge === 1 ? "Zahlungseingang" : "Zahlungseingänge"} im Zeitraum noch nicht zugeordnet${figures.versteuerung === "ist" ? "; bei Ist-Versteuerung fehlt sonst Umsatzsteuer" : ""}.`,
+      tone: ist ? "warn" : "info",
+      text: `${offen.eingaenge} ${offen.eingaenge === 1 ? "Zahlungseingang" : "Zahlungseingänge"} im Zeitraum noch nicht zugeordnet${ist ? "; bei Ist-Versteuerung fehlt sonst Umsatzsteuer" : ""}.`,
       link: "/bank",
+      bewegung: "zugang",
     });
   }
   if (offen.belege > 0) {

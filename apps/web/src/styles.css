@@ -1256,6 +1256,9 @@ section.elster-zu { gap: 4px; }
 .todo-zeile { display: flex; align-items: center; gap: 4px; }
 .todo-zeile .todo { flex-grow: 1; min-width: 0; }
 .todo-zeile .btn { flex-shrink: 0; }
+.vorpruefung-erledigt { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: var(--muted); }
+.vorpruefung-erledigt li { display: flex; align-items: center; gap: 8px; }
+.vorpruefung-erledigt svg { flex: none; color: var(--accent-ink); }
 .todo-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--muted); }
 .todo-body { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; }
 .todo-title { font-weight: 500; }
