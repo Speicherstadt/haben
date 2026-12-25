@@ -273,7 +273,7 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 | [Pauschalen](pauschalen.md), Spende | ja | nein | nein |
 | Anlage EÜR | bis zum Bilanzbeginn | ja, Abgabe in Mein ELSTER | nein |
 | [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr): Gewinnanteile je Gesellschafter | nein | ja | nein |
-| [Gewinn für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer), [Herabsetzung der Einkommensteuer-Vorauszahlungen](finanzamt.md#vorauszahlungen-herabsetzen) | ja | nein | nein |
+| [Gewinn für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer), [Herabsetzung der Einkommensteuer-Vorauszahlungen](finanzamt.md#vorauszahlungen-herabsetzen), [Steuer-Rücklage](liquiditaet.md#steuer-rücklage) | ja | nein | nein |
 | [Gesellschafter-Geschäftsführer](lohn.md#was-haben-abrechnet) im Lohn | nein | nein | ja |
 | Voranmeldung, Umsatzsteuererklärung, DATEV-Export | ja | ja | ja |
 | [Manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) | ja | ja | ja |

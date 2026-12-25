@@ -143,6 +143,8 @@ Der Entwurf ist derselbe wie aus der [REST-API](api.md): Besteuerung, Zahlungszi
 
 - **Nichts doppelt:** Der Assistent gibt jedem Entwurf eine Kennung. Wiederholt er den Aufruf, etwa nach einem Verbindungsabbruch, bekommt er den vorhandenen Entwurf zurück.
 - **Nur eigene Entwürfe:** Ein Zugang ändert nur, was er selbst angelegt hat, auch wenn du den Entwurf danach überarbeitet hast. Nach einem neuen Token oder einer neuen Verbindung änderst du ältere Entwürfe in Haben.
+- **Leistungszeitraum:** Nennt der Assistent beim Ändern nur den Beginn, gilt er als einzelner Leistungstag, und ein bisheriges Ende entfällt.
+- **Fremde Währung:** Der Assistent nennt Preise in Euro. Stellst du einen Entwurf auf eine andere Währung um, änderst du die Positionen nur noch in Haben. Texte, Daten und Kunden ändert er weiter.
 - **Kundenwechsel:** Setzt der Assistent beim Ändern einen anderen Kunden, bleiben Besteuerung, Zahlungsziel und Format wie vorher. Mit einem neuen Entwurf gelten die Vorgaben des neuen Kunden.
 
 ### Voranmeldungen aus Lexware Office vergleichen
@@ -155,7 +157,7 @@ Die `lexoffice_`-Werkzeuge helfen beim [Umzug aus Lexoffice](lexoffice.md). Was 
 
 Den Abruf selbst und das Hochladen der Exporte machst du in Haben. PDFs im Archiv kann der Assistent nicht lesen.
 
-Beträge kommen in Euro, Datumsangaben als JJJJ-MM-TT.
+Beträge kommen in Euro, Datumsangaben als JJJJ-MM-TT. Steht ein Entwurf in fremder Währung, gelten Einzelpreis und Netto seiner Positionen in dieser, bei Angeboten auch die Summen.
 
 ## Die Doku für Assistenten
 

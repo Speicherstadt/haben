@@ -1,5 +1,5 @@
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { formatEuro, lastMonthOfPeriod, periodKey, periodLabel } from "@haben/core";
+import { formatEuro, offeneZahllast, periodKey, periodLabel } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { daysUntil, formatDate, formatDateTime, formatLongDate, relativeDays } from "../../lib/format.ts";
 import { EricHinweis } from "../../components/EricHinweis.tsx";
@@ -53,20 +53,29 @@ function ustIdAufgaben(ungueltig: { contactId: string; kontakt: string; nummer: 
 
 /** Stand der Voranmeldung des Zeitraums und des Steuerkontos für die Übersicht */
 function voranmeldungStand(data: UebersichtDaten) {
-  const sent = data.current?.status === "sent";
   const vatRequired = !data.kleinunternehmer && !data.exempt;
-  // Vor der ersten Voranmeldung aus Haben ist nichts fällig (wie bei den Fristen); ein gespeicherter Entwurf zeigt, dass es dennoch bearbeitet wird
-  const vorStart = data.current === null && periodKey(lastMonthOfPeriod(data.period)) < data.voranmeldungenAb;
+  // Abgegebene Voranmeldungen: was je Posten noch offen ist; der Zeitraum ohne Abgabe nach den Buchungen, abzüglich
+  // schon eingezogener Lastschriften ohne Bezug (dann ist der Kontostand bereits um sie gesunken). Vor der ersten
+  // Voranmeldung aus Haben ist nichts fällig (wie bei den Fristen); ein gespeicherter Entwurf zeigt, dass es dennoch bearbeitet wird
+  const {
+    abgegeben: sent,
+    vorStart,
+    offen: zahllastOffen,
+  } = offeneZahllast({
+    posten: data.vatOpen,
+    zeitraum: data.period,
+    status: data.current?.status ?? null,
+    voranmeldungenAb: data.voranmeldungenAb,
+    berechnet: data.computedKz83,
+    angemeldet: data.vatAngemeldet,
+    gezahlt: data.vatPaid,
+  });
   // Steuerkonto: reicht der Stand für die Zahllast, die das Finanzamt per Lastschrift einzieht?
   const zahllast = data.current?.status === "sent" ? data.current.kz83 : vorStart ? 0 : data.computedKz83;
   const taxAccount = data.invoices.bank.find((a) => a.purpose === "steuer");
-  // Abgegebene Voranmeldungen: was je Posten noch offen ist; der Zeitraum ohne Abgabe nach den Buchungen, abzüglich
-  // schon eingezogener Lastschriften ohne Bezug (dann ist der Kontostand bereits um sie gesunken)
   const periodOpen = data.vatOpen.filter((p) => p.year === data.period.year && p.month === data.period.month).reduce((sum, p) => sum + p.offen, 0);
   // Bestehende Anmeldungen und ihre offenen Beträge bleiben auch ohne reguläre Abgabepflicht erreichbar.
   const showVatPeriod = data.current !== null || periodOpen !== 0 || (!vorStart && (vatRequired || data.computedKz83 !== 0));
-  const postenOffen = data.vatOpen.filter((p) => p.offen > 0).reduce((sum, p) => sum + p.offen, 0);
-  const zahllastOffen = postenOffen + (sent || vorStart ? 0 : Math.max(0, data.computedKz83 - data.vatPaid));
   const taxShortfall = taxAccount && taxAccount.balance !== null && zahllastOffen > 0 ? zahllastOffen - taxAccount.balance : 0;
   // Nach der Frist sagen Aufgabe und Kennzahl „überfällig“ wie die Seite der Voranmeldung, nicht nur über die Farbe. Eine
   // offene Berichtigung nicht: Der Zeitraum ist schon fristgerecht abgegeben (wie bei den Fristen, abgegebeneZeitraeume)

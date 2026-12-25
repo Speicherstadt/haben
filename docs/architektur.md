@@ -134,7 +134,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `jahreserklaerung` | Umsatzsteuererklärung, Anlage EÜR, Gewinn für die Einkommensteuer, Erklärungen und E-Bilanz für GmbH und UG, Hinterlegung, Werte für Mein ELSTER |
 | `umstellung` | Prüfung beim Update auf das Journal als einzige Quelle (#1116) |
 | `finanzamt` | Postfach und Bescheide, Fristen und Erinnerungen |
-| `liquiditaet` | Liquiditätsvorschau (#1381), je Quelle ein Adapter; schreibt nur die wöchentliche Momentaufnahme |
+| `liquiditaet` | Liquiditätsvorschau (#1381), je Quelle ein Adapter, und Steuer-Rücklage (#1629); schreibt nur die wöchentliche Momentaufnahme |
 | `verfahrensdoku` | Angaben zum Betrieb und die [Verfahrensdokumentation](verfahrensdokumentation.md) aus dem Stand der Instanz |
 | `archiv` | Jahresarchiv mit `index.xml` als Download oder für alle Jahre mit [`haben export`](installation-instanzen.md#alle-jahre-exportieren), Umzüge mit gemeinsamem Kern (`umzug-*`) und Originalbelegen (`legacy-store`), DATEV-Eröffnung und -Abschluss |
 | `datenimport` | CSV-Import und der geprüfte Belegimport per Betreiber-CLI ([Belegimport](belegimport.md)) |

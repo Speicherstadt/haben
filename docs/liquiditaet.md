@@ -1,8 +1,8 @@
 ---
 title: "Liquiditätsvorschau: Kontostand der nächsten Wochen und Monate"
 description: >-
-  Erwarteter Kontostand aus offenen Posten, Abschlägen, Dauerbelegen, Steuern, Darlehen und Löhnen, mit Tiefpunkt,
-  Sicherheit je Posten, Skonto-Schalter und Szenario „Kunde zahlt später“.
+  Erwarteter Kontostand aus offenen Posten, Dauerbelegen, Steuern, Darlehen und Löhnen, mit Tiefpunkt, Szenario „Kunde
+  zahlt später“ und Steuer-Rücklage.
 ---
 
 # Liquiditätsvorschau
@@ -155,6 +155,32 @@ Lohnsteuer und Beiträge folgen demselben Schalter und denselben Beträgen wie d
 - Bezahlt ist, was der Saldo der Konten sagt (Lohnsteuer SKR03 1741, SKR04 3730; Beiträge 1742 bzw. 3740), wie bei den Löhnen. Was darüber hinaus offen ist, steht als „Lohnsteuer aus früheren Zeiträumen“ bzw. „Beiträge aus früheren Zeiträumen“ heute.
 - Liegt der Termin vor heute, steht nur der offene Teil gebuchter Abrechnungen, überfällig und nur nach dem ersten Bankumsatz, wie bei den Löhnen; sonst fällt er weg.
 - Der Posten verlinkt in die Lohnsteuer-Anmeldung des Zeitraums bzw. den Monat im SV-Meldeportal; die Steuerberatung sieht nur den Text.
+
+## Steuer-Rücklage
+
+Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie viel du für Einkommensteuer und Umsatzsteuer ungefähr zurücklegen solltest und ob deine Steuer- und Rücklagekonten dafür reichen. Trag dazu deinen **Anteil vom Gewinn** in Prozent ein, etwa die Steuer aus dem letzten Bescheid geteilt durch den Gewinn jenes Jahres, wenn du keine anderen Einkünfte hattest. Ändern kann ihn nur der Inhaber.
+
+| Zeile | Woher | Beispiel |
+| --- | --- | --- |
+| Gewinn | EÜR bzw. steuerlicher Bilanzgewinn des laufenden Jahres bis heute | 40.000 € |
+| Davon 30 % | dein Anteil vom Gewinn, bei Verlust 0 € | 12.000 € |
+| Gezahlte Vorauszahlungen | Einkommensteuer, Soli und Kirchensteuer für das laufende Jahr, im Bankabgleich als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) zugeordnet | −6.000 € |
+| Noch für die Einkommensteuer | Anteil abzüglich Vorauszahlungen, mindestens 0 € | 6.000 € |
+| Offene Umsatzsteuer | wie beim Steuerkonto in der [Übersicht](einrichtung.md#die-übersicht): was von abgegebenen Voranmeldungen offen ist, dazu der letzte abgelaufene Zeitraum, solange seine Voranmeldung fehlt, oder was eine Berichtigung im Entwurf dazubringt | 1.900 € |
+| **Zurückzulegen** | | **7.900 €** |
+| Vorhanden | Konten mit dem [Zweck](bank.md#name-und-zweck) „Steuerkonto“ oder „Rücklagen“, je mit Datum des Kontostands | 7.000 € |
+| **Es fehlen** | steht über der Rechnung, sonst „Gedeckt“ | **900 €** |
+
+Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht. Dabei gilt:
+
+- Zahlungen von einem Privatkonto fehlen, auch wenn es in Haben steht ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen), „Privates Konto“). Zinsen und Säumniszuschläge zählen nicht als Vorauszahlung.
+- In der EÜR zählt eingenommene Umsatzsteuer zum Gewinn, bis sie ans Finanzamt gezahlt ist ([Bruttomethode](auswertungen.md#bruttomethode)). Die Karte schätzt deshalb eher zu hoch.
+- Hast du mehr vorausgezahlt als deinen Anteil, mindert das die Umsatzsteuer nicht.
+- Fehlt für einen früheren Zeitraum die Voranmeldung, etwa Anfang November mit [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) für den September, steht seine Umsatzsteuer nicht im Betrag. Die Karte nennt diese Zeiträume. Was vor deiner ersten Voranmeldung aus Haben lag, zählt nicht.
+- Die Umsatzsteuer des laufenden Zeitraums ist nicht eingerechnet.
+- Bist oder warst du dieses Jahr von der Voranmeldung [befreit](umsatzsteuer.md#voranmeldungszeitraum), kommt die Umsatzsteuer dieser Monate erst mit der Jahreserklärung und fehlt hier.
+- Gewerbesteuer rechnet die Karte nicht. Liegt dein Gewerbeertrag über dem [Freibetrag](jahreserklaerung.md#gewerbesteuer-im-einzelunternehmen), leg auch dafür zurück.
+- Nachzahlungen für das Vorjahr rechnet die Karte nicht ein. Stehen der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung noch aus, leg auch dafür zurück.
 
 ## Mindestbestand
 

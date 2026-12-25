@@ -283,7 +283,7 @@ export {
   setLieferanschriften,
   type Lieferanschrift,
 } from "./lieferanschriften.ts";
-export { saveTaxpayer, taxpayerSchema } from "./taxpayer.ts";
+export { ruecklageSatzSchema, saveTaxpayer, setRuecklageSatz, taxpayerSchema } from "./taxpayer.ts";
 export {
   belegtextSchema,
   belegtexteSchema,

@@ -81,6 +81,8 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // 43: Angabe zur Kasse für die Verfahrensdokumentation (#3378). Eine ältere Datei hat keine; die Instanz behält ihre, eine
 // neue also keine (procedureDetailsSchema in verfahrensdoku/angaben.ts, das Feld ist optional).
 // 44: Monatliche Zähler für Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine (#3632). Ältere Dateien starten sie ausgeschaltet.
-// 45: Rand links und rechts neben dem Briefpapier am Markenprofil (#665). Eine ältere Datei hat keine; ihre Profile behalten die
+// 45: Prozentsatz der Steuer-Rücklage in den persönlichen Angaben (#1629). Eine ältere Datei hat keinen; die Firma bekommt
+// keinen (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
+// 46: Rand links und rechts neben dem Briefpapier am Markenprofil (#665). Eine ältere Datei hat keine; ihre Profile behalten die
 // üblichen Ränder (designWithDefaults in packages/core).
-export const SETTINGS_EXPORT_VERSION = 45;
+export const SETTINGS_EXPORT_VERSION = 46;

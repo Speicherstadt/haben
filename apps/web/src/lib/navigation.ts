@@ -193,7 +193,12 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords: string }[] = [
   { unter: "/auswertungen", to: "/auswertungen/bwa", label: "BWA", keywords: "Betriebswirtschaftliche Auswertung Kostenarten Betriebsergebnis" },
   { unter: "/auswertungen", to: "/auswertungen/kunden", label: "Kunden", keywords: "Umsatz je Kunde" },
-  { unter: "/auswertungen", to: "/auswertungen/liquiditaet", label: "Liquidität", keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario" },
+  {
+    unter: "/auswertungen",
+    to: "/auswertungen/liquiditaet",
+    label: "Liquidität",
+    keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario Steuer-Rücklage Steuerrücklage Steuern zurücklegen",
+  },
   { unter: "/auswertungen", to: "/auswertungen/vertraege", label: "Verträge", keywords: "Vertrag Fixkosten feste Einnahmen Ausgaben" },
 ];
 

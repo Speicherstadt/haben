@@ -125,6 +125,8 @@ export interface TaxpayerData {
   a?: TaxpayerPerson;
   /** Keine Einkommensteuer-Vorauszahlungen festgesetzt: dann keine Hinweise im Fristenkalender (#1240) */
   keineVorauszahlungen?: boolean;
+  /** Eigener Prozentsatz vom Gewinn für die Steuer-Rücklage (#1629), in Basispunkten */
+  ruecklageSatz?: BasisPoints;
 }
 
 /** Firmendaten, genau eine Zeile (id = 1). */
