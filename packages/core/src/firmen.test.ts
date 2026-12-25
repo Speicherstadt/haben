@@ -75,10 +75,13 @@ describe("parsePortalFirmen", () => {
     expect(parsePortalFirmen(`${NORD};Andere|https://NORD.example.de:443|haben-a`)).toHaveProperty("fehler");
   });
 
-  it("nimmt 50 Firmen an und lehnt 51 ab", () => {
+  it("hat keine Obergrenze, anders als HABEN_FIRMEN (#1284)", () => {
     const liste = (n: number) => Array.from({ length: n }, (_, i) => `Firma ${i}|https://f${i}.example.de|haben-f${i}-inhaber`).join(";");
-    expect(parsePortalFirmen(liste(50))).toHaveProperty("firmen");
-    expect(parsePortalFirmen(liste(51))).toEqual({ fehler: "höchstens 50 Firmen" });
+    expect((parsePortalFirmen(liste(200)) as { firmen: unknown[] }).firmen).toHaveLength(200);
+  });
+
+  it.each(["'", '"'])("lehnt %s um die ganze Liste ab wie HABEN_FIRMEN: Das schließende hinge sonst an der letzten Gruppe (#1284)", (zeichen) => {
+    expect(parsePortalFirmen(`${zeichen}${NORD}${zeichen}\n`)).toEqual({ fehler: "ohne Anführungszeichen um die Liste eintragen" });
   });
 });
 

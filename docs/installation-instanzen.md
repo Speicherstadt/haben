@@ -302,7 +302,26 @@ PORTAL_FIRMEN='Studio Nord|https://nord.example.de|haben-nord-inhaber|#1D4ED8|no
 
 Farbe und Logo sind das [Zeichen in der Navigation](einrichtung.md#zeichen-in-der-navigation) der Instanz; `portal` holt beide selbst. Ohne Werkzeug nennt `docker compose exec -T app haben status --json` unter `zeichen` die Farbe und das Format des Logos, und `haben kennzeichen` schreibt das Logo nach stdout, erst in eine Zwischendatei: `docker compose exec -T app haben kennzeichen > logo.neu && mv logo.neu ../firmenportal/logos/nord.png` (Endung wie das Format).
 
-Nach einer Änderung an `PORTAL_FIRMEN` startest du das Firmenportal mit `docker compose up -d` neu (`restart` liest die `.env` nicht neu), nach neuen Logos genügt `docker compose restart`.
+Nach einer Änderung an `PORTAL_FIRMEN` startest du das Firmenportal mit `docker compose up -d` neu (`restart` liest die `.env` nicht neu), nach neuen Logos genügt `docker compose restart`. Eine Obergrenze für die Zahl der Firmen gibt es nicht.
+
+### Firmenliste aus einer Datei
+
+Kommen oft Firmen dazu, legst du die Liste in eine Datei. Änderungen daran gelten nach wenigen Sekunden, ohne Neustart.
+
+1. Lege neben `compose.yml` das Verzeichnis `firmen/` mit der Datei `firmen.txt` an, eine Firma je Zeile, mit denselben Feldern und ohne Anführungszeichen. Der Container muss sie lesen können (`chmod 644`).
+
+    ```text
+    Studio Nord|https://nord.example.de|haben-nord-inhaber|#1D4ED8|nord.png
+    Werkstatt Süd|https://werkstatt.example.de|haben-werkstatt-inhaber
+    ```
+
+2. Aktiviere in `compose.yml` die Zeile `./firmen:/firmen:ro`. Binde das Verzeichnis ein, nicht nur die Datei: Viele Editoren legen beim Speichern eine neue Datei an, der Container sähe dann weiter die alte.
+3. Ersetze in der `.env` die Zeile `PORTAL_FIRMEN` durch `PORTAL_FIRMEN_FILE=/firmen/firmen.txt` und starte mit `docker compose up -d`.
+
+- **Fehler in der Datei:** Es gilt weiter die letzte gültige Liste, der Grund steht im Log (`docker compose logs firmenportal`). Beim Start gibt es noch keine, dann startet das Firmenportal nicht.
+- **Angemeldete Personen** meldet das Firmenportal nach einer Änderung beim nächsten Aufruf neu an, meist ohne Rückfrage.
+- **Logos** neuer Firmen lädt es mit der Liste. Tauschst du nur ein Bild aus, genügt `docker compose restart`.
+- **Mit dem Werkzeug** bleibst du bei `PORTAL_FIRMEN`, `portal` schreibt die Variable selbst.
 
 ## Eigene Marke
 

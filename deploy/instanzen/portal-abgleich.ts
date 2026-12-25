@@ -18,7 +18,6 @@ import { tabelle } from "./liste.ts";
 import { KEIN_ZEICHEN, logoPruefen, sha256, type Zeichen, zeichenAus } from "./portal-zeichen.ts";
 import { dienste, lauf, wartenAufApp } from "./zustand.ts";
 
-const MAX_FIRMEN = 50;
 const MAX_GRUPPE = 100;
 /** So lange darf `haben status` oder `haben kennzeichen` brauchen, bevor die Instanz als nicht erreicht gilt */
 const ABFRAGE_ZEITLIMIT_MS = 60_000;
@@ -90,7 +89,6 @@ async function auswaehlen(k: Kontext): Promise<{ mitSso: { i: Instanz; laeuft: b
     if (zustand === "neustart") abbrechen(`${i.name}: Die App startet ständig neu; siehe: cd ${i.dir} && docker compose logs app. Nichts geändert.`);
     mitSso.push({ i, laeuft: zustand === "laeuft" });
   }
-  if (mitSso.length > MAX_FIRMEN) abbrechen(`Höchstens ${MAX_FIRMEN} Firmen im Firmenportal, mit SSO sind es ${mitSso.length}; nichts geändert.`);
   return { mitSso, ohneSso };
 }
 

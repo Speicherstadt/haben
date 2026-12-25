@@ -33,6 +33,7 @@ export interface PortalFirma extends PortalZeile {
   gruppe: string;
 }
 
+/** Nur für HABEN_FIRMEN, das Firmenportal hat keine Obergrenze (#1284) */
 const MAX_FIRMEN = 50;
 const MAX_NAME = 60;
 /** Gruppennamen beim Anmeldedienst; Authelia, Keycloak und Co. lassen längere zu, Haben braucht sie nicht */
@@ -139,15 +140,14 @@ function zeichenAus(name: string, farbeRoh = "", logoRoh = ""): Pick<PortalZeile
 
 /**
  * Liest PORTAL_FIRMEN: Einträge „Name|https://adresse|gruppe“, getrennt durch „;“, dahinter wahlweise „|Farbe|Logo“
- * (#1036). Name und Adresse wie in HABEN_FIRMEN; die Gruppe ist die Inhaber-Gruppe der Instanz (OIDC_GROUP_INHABER
+ * (#1036), ohne Obergrenze (#1284). Name und Adresse wie in HABEN_FIRMEN; die Gruppe ist die Inhaber-Gruppe der Instanz (OIDC_GROUP_INHABER
  * dort), ohne Leerraum und je Firma eine eigene. Teilten sich zwei Firmen eine Gruppe, wäre jedes Mitglied Inhaber in
  * beiden (#504, „Mit SSO“). Farbe als #RRGGBB, Logo als Dateiname in PORTAL_LOGOS; beide dürfen leer sein.
  */
 export function parsePortalFirmen(text: string): { firmen: PortalFirma[] } | { fehler: string } {
+  if (IN_ANFUEHRUNGSZEICHEN.test(text)) return { fehler: "ohne Anführungszeichen um die Liste eintragen" };
   const firmen: PortalFirma[] = [];
-  const eintraege = eintraegeVon(text);
-  if (eintraege.length > MAX_FIRMEN) return { fehler: `höchstens ${MAX_FIRMEN} Firmen` };
-  for (const eintrag of eintraege) {
+  for (const eintrag of eintraegeVon(text)) {
     const teile = eintrag.split("|");
     if (teile.length < 3 || teile.length > 5) {
       return { fehler: `„${eintrag}“: je Firma Name|Adresse|Gruppe, wahlweise mit |Farbe|Logo dahinter, getrennt durch ;` };
