@@ -275,7 +275,7 @@ Alle `RESTORE_CHECK_DAYS` Tage (Standard 7, `0` schaltet es ab) macht der Backup
 
 `RESTORE_CHECK_SUBSET` und `RESTORE_CHECK_FILES` wirken nur bei den Quadlets in `backup.env`; `compose.yml` reicht sie nicht durch.
 
-Das Ergebnis steht in der App und nennt, mit wie vielen älteren Ständen seit wann er verglichen hat. Stände von vor der Einführung der Datei zählt es als „ohne Prüfwert“. Beim ersten Lauf nach dem Update hat noch kein älterer Stand die Datei. Dann steht dort statt der Anzahl „noch kein älterer Stand mit Prüfwert“, und der Vergleich beginnt mit dem nächsten Test-Restore.
+Das Ergebnis steht in der App und nennt, mit wie vielen älteren Ständen seit wann er verglichen hat. Stände von vor der Einführung der Datei zählt es als „ohne Prüfwert“. Hat noch kein älterer Stand die Datei, etwa beim ersten Test-Restore direkt nach dem Update, steht dort statt der Anzahl „noch kein älterer Stand mit Prüfwert“. Der Vergleich beginnt dann mit dem nächsten Test-Restore.
 
 Der Datenbankserver braucht dafür kurzzeitig Platz für eine zweite Kopie der Datenbank. Von Hand: `docker compose exec backup restore-check.sh` bzw. mit den Quadlets `podman run` wie unten unter Wiederherstellen, mit `restore-check.sh` statt `restore.sh latest`, `/belege` nur lesend und bei verschlüsselten Belegen `--secret haben-storage-key,type=env,target=STORAGE_ENCRYPTION_KEY`.
 
@@ -301,14 +301,14 @@ Mit den Quadlets nimmst du `podman run` wie unten unter Wiederherstellen und sch
 
 #### Repository als Nachweis sichern
 
-Halte das tägliche Backup an, kopiere das ganze Repository und lass das Backup erst danach weiterlaufen. Die Kopie ist verschlüsselt wie das Original, bewahre das `RESTIC_PASSWORD` von heute dazu auf.
+Halte das tägliche Backup an, nicht während eines laufenden Backups, und kopiere das ganze Repository. Der letzte Befehl listet die Stände in der Kopie auf, je Stand eine Datei unter `snapshots`.
 
 Mit Compose:
 
 ```sh
 docker compose stop backup
 docker compose cp backup:/backups haben-repository
-docker compose start backup
+ls haben-repository/snapshots
 ```
 
 Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an:
@@ -316,16 +316,25 @@ Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechn
 ```sh
 systemctl --user disable --now haben-backup.timer
 podman volume export haben-backups --output haben-repository.tar
-systemctl --user enable --now haben-backup.timer
+tar -tf haben-repository.tar | grep snapshots/
 ```
 
-In Kubernetes läuft das Backup im Pod der App. `restore.enabled` stoppt beide und hängt das Repository in einem eigenen Pod ein:
+In Kubernetes läuft das Backup im Pod der App. `restore.enabled` stoppt beide und hängt das Repository in einem eigenen Pod ein, [mit Flux](kubernetes.md#mit-flux) setzt du es per Commit:
 
 ```sh
 helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml --set restore.enabled=true
+kubectl -n haben rollout status deploy/haben-restore
 kubectl -n haben exec deploy/haben-restore -- tar -C /backups -cf - . > haben-repository.tar
-helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml
+tar -tf haben-repository.tar | grep snapshots/
 ```
+
+Bring die Kopie auf einen anderen Rechner oder Datenträger, an den der Server nicht herankommt. Sie ist verschlüsselt wie das Original, bewahre das `RESTIC_PASSWORD` von heute dazu auf.
+
+Starte das Backup erst wieder, wenn die Kopie vollständig ist, denn der nächste Lauf räumt im Repository auf:
+
+- **Compose:** `docker compose start backup`
+- **Quadlets:** `systemctl --user enable --now haben-backup.timer`
+- **Kubernetes:** `helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml`
 
 Diese Befehle kopieren das Repository aus dem Volume unter `/backups`. Liegt das Repository auf einem [zweiten System](#repository-auf-einem-zweiten-system), hältst du das Backup genauso an und kopierst dort das ganze Verzeichnis oder den Bucket.
 
@@ -388,7 +397,7 @@ Die App auf dem alten System bleibt gestoppt, sonst arbeiten zwei Instanzen nebe
 2. Geht nach dem Update etwas schief: die vorherige Version fest eintragen, in `compose.override.yml` beim Dienst `app` und, mit [Secrets als Dateien](installation-konfiguration.md#secrets-als-dateien), auch beim Dienst `migrate` etwa `image: tristanteu/haben:x.y.z` (der [Compose-Generator](compose-generator.md) setzt den Tag für alle Dienste, die er erzeugt), im Quadlet `Image=docker.io/tristanteu/haben:x.y.z`. Bei einer Instanz aus dem [Werkzeug](installation-instanzen.md#mit-dem-werkzeug) stehen die Zeilen `image:` für `app`, `db`, `backup` und `restore` dort, sobald `neu` oder `update` sie eingetragen hat; du änderst bei allen vier die Version. `update --version` nimmt keine ältere Version, weil die Datenbank dann schon migriert ist.
 3. Den Stand von vor dem Update einspielen, wie oben unter [Wiederherstellen](#wiederherstellen). Die Snapshot-ID zeigt `restore.sh` ohne Argument; `latest` passt nur, wenn seit dem Update kein Backup mehr lief.
 4. Die App starten (`docker compose up -d` bzw. `systemctl --user daemon-reload && systemctl --user start haben-app`).
-5. Backups, die seit dem Update entstanden sind, passen nicht mehr zur eingespielten Datenbank. Gib ihnen einen anderen Tag, siehe [Wenn der Vergleich abweicht](#wenn-der-vergleich-abweicht). Hast du auch das Backup-Image auf eine ältere Version gesetzt, fehlt seinen Ständen womöglich der Prüfwert. Nach dem nächsten Update meldet der Test-Restore sie dann als „Ohne Prüfwert“, und auch sie bekommen einen anderen Tag.
+5. Backups, die seit dem Update entstanden sind, passen nicht mehr zur eingespielten Datenbank. Gib ihnen einen anderen Tag, siehe [Wenn der Vergleich abweicht](#wenn-der-vergleich-abweicht). Hast du auch das Backup-Image auf eine ältere Version gesetzt, fehlt seinen Ständen womöglich der Prüfwert. Nach dem nächsten Update meldet der Test-Restore sie als „Ohne Prüfwert“, wenn ältere Stände einen haben. Auch sie bekommen dann einen anderen Tag.
 
 Nur das alte Image ohne das alte Backup reicht nicht: Die alte Version startet dann mit einer Datenbank, die schon migriert ist.
 
