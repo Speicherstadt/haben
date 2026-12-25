@@ -297,6 +297,36 @@ describe.skipIf(!testDatabaseUrl)("Vorgetragene Rechnungen neben anderen in der 
         [95_200],
       ],
       [
+        "Zahlung bucht ihre Steuer selbst um, am selben Tag die Umbuchung des Vortrags, achtmal",
+        [
+          ...jeKonto("alt", "2026-01-01", 80_000, 15_200),
+          ...Array.from({ length: 8 }, (_, i) => `2026-0${i + 2}`).flatMap((monat, i) => [
+            buchung(`r-${i}`, `${monat}-01`, [
+              [a.forderungen, 11_900],
+              [a.erloese[1900], -10_000],
+              [nichtFaellig, -1_900],
+            ]),
+            zahlungMitSteuer(`rz-${i}`, `${monat}-28`, 11_900, 1_900, `r-${i}`),
+            zahlung(`z-${i}`, `${monat}-28`, 11_900, "alt"),
+            erloes(`e-${i}`, `${monat}-28`, 10_000),
+            umbuchung(`u-${i}`, `${monat}-28`, 1_900),
+          ]),
+        ],
+        [190_400],
+      ],
+      [
+        "Vortrag zu zwei Steuersätzen neu eröffnet und dann bezahlt, andere Rechnung im Vorjahr vor ihrer Zahlung umgebucht",
+        [
+          vortrag("alt", "2026-01-01", 20_000, 2_600),
+          rechnung,
+          umbuchung("u", "2026-01-31", 5_700),
+          zahlung("z", "2026-03-02", 35_700, "rechnung"),
+          vortrag("eb", "2027-01-01", 20_000, 2_600),
+          ...abgewickelt("eb", 2027, 20_000, 2_600),
+        ],
+        [35_700, 22_600],
+      ],
+      [
         "am 31.12. umgebucht und abgeschlossen, daneben eine offene Rechnung",
         [
           ...jeKonto("alt", "2026-01-01"),

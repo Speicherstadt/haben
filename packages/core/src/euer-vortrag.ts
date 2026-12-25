@@ -152,7 +152,7 @@ const prozent = (p: Vortragsposten): number => (p.erloes === 0 ? 0 : Math.round(
  * Rechnet die Nachbuchungen eines Jahres auf Posten an. Zu welcher Rechnung eine gehört, sagt das Journal nicht. Der höchste Steuersatz
  * kommt zuerst: Dort lässt ein samt Steuer gebuchter Erlös am meisten Platz für Erlöse ohne Steuer, und alles geht auf. Bei gleichem
  * Satz ist die Reihenfolge für die Summe gleich. Negative gehen zuerst auf Gutschriften, der Rest mindert die übrigen Nachbuchungen.
- * Stehen Rechnungen und Gutschriften nebeneinander, nimmt eine gleich hohe Buchung die andere nicht zurück.
+ * Gleich hohe Gegenbuchungen heben sich erst auf, wenn sonst etwas offen bliebe: Neben einer Rechnung kann es eine Gutschrift sein.
  */
 export function verrechneNachbuchungen(
   nachbuchungen: readonly Nachbuchung[],

@@ -42,6 +42,9 @@ const mitEuerZeile = (kr: Kontenrahmen, z: Zeile, herkunft: "importZahlung" | "s
 const nurUmgebucht = ({ kontenrahmen: kr, zeilen }: Buchung): boolean =>
   saldo(zwischenkontoAlsVorsteuer(kr, zeilen).filter((z) => istDatevSteuerkonto(kr, z.account) && mitEuerZeile(kr, z, "importZahlung"))) === 0;
 
+/** Eigene Buchung, die nur Steuer umbucht. Auch eine Zahlung kann ihre Steuer umbuchen, zählt aber als Zahlung */
+const istUmbuchung = (b: Buchung): boolean => !b.zeilen.some((z) => offenerPosten(b.kontenrahmen, z)) && nurUmgebucht(b);
+
 /** Erlös, Aufwand oder ein Weg, auf dem Geld fließt: Geldkonto, Geldtransit, Privatkonto */
 const erfolgOderZahlung = (kr: Kontenrahmen, account: string): boolean =>
   kontoart(kr, account) !== "bestand" || istImportGeldkonto(kr, account) || account === ACCOUNTS[kr].geldtransit || isPrivateAccount(kr, account);
@@ -174,8 +177,8 @@ function kontostand(staende: Map<string, Kontostand>, b: Buchung, account: strin
 
 /**
  * Steuerzeile einer Buchung gegen den Saldenvortrag. Eine Eröffnung wiederholt den Stand vom Ende des Vorjahres, neu ist nur, was darüber
- * hinausgeht, und was davon weder ein früherer Vortrag noch eine Zahlung zählt, etwa der Rest einer Rechnung, deren weitere Zahlung nur
- * die Eröffnung nennt. Im Soll ist es eine Gutschrift oder der Abschluss: Was er ausbucht, ist mit der nächsten Eröffnung wieder neu.
+ * hinausgeht, und was davon weder zu einem früheren Vortrag noch zu einer Rechnung des Journals gehört, etwa der Rest einer
+ * vorgetragenen Rechnung, deren weitere Zahlung nur die Eröffnung nennt. Im Soll ist es eine Gutschrift oder der Abschluss: Was er ausbucht, ist mit der nächsten Eröffnung wieder neu.
  */
 function vortragen(k: Kontostand, { jahr }: Vortrag, betrag: Cents) {
   const wiederholt = hoechstens(betrag, k.wiederholbar);
@@ -200,7 +203,10 @@ function aufloesen(k: Kontostand, datum: string, imSoll: Cents): Cents {
   k.verbraucht += schonGezaehlt;
   k.aufgeloest += betrag;
   // Eine Rücknahme gibt die Steuer frei, damit die neue Umbuchung wieder zu derselben Rechnung gehört
-  k.verbraucht += hoechstens(imSoll - schonGezaehlt - betrag, -k.verbraucht);
+  const frei = hoechstens(imSoll - schonGezaehlt - betrag, -k.verbraucht);
+  k.verbraucht += frei;
+  // Der Rest bucht Steuer um, deren Zahlung erst kommt oder ihre Rechnung nicht nennt: Sie ist nicht mehr offen
+  k.unbezahlt -= imSoll - schonGezaehlt - betrag - frei;
   return betrag;
 }
 
@@ -223,13 +229,13 @@ export async function umgebuchteVortragssteuer(q: Db | Tx, year: number): Promis
     rechnungen.map((b) => b.id),
   );
   const gezaehlt = new Set([...zahlungen.values()].flat().map((b) => b.id));
-  // Am selben Tag gibt die Quelle keine Reihenfolge vor: Die Umbuchung folgt der Steuer, die sie umbucht, und der Abschluss auf beide
-  const rang = (b: Buchung) => (vortraege.has(b.id) && b.date === kalenderjahrZeitraum(kalenderjahr(b.date)).bis ? 2 : Number(nurUmgebucht(b)));
+  // Am selben Tag gibt die Quelle keine Reihenfolge vor: erst die Steuer, dann ihre Umbuchung, am 31.12. zuletzt der Abschluss
+  const rang = (b: Buchung) => (vortraege.has(b.id) && b.date === kalenderjahrZeitraum(kalenderjahr(b.date)).bis ? 2 : Number(istUmbuchung(b)));
   const nachTag = [...aufKonten].sort((x, y) => x.date.localeCompare(y.date) || rang(x) - rang(y));
   for (const b of nachTag) {
     const vortrag = vortraege.get(b.id);
     const mitOffenemPosten = b.zeilen.some((z) => offenerPosten(b.kontenrahmen, z));
-    const umgebucht = !mitOffenemPosten && nurUmgebucht(b);
+    const umgebucht = istUmbuchung(b);
     const sofort = !vortrag && !mitOffenemPosten && !umgebucht && jedesSteuerkontoZaehlt(b);
     for (const z of b.zeilen.filter((zeile) => konten.includes(zeile.account))) {
       const k = kontostand(staende, b, z.account);
