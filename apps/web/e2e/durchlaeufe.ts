@@ -162,6 +162,8 @@ export const DURCHLAEUFE = {
   "belege-steuern-bankkonten": 113,
   // Pauschalen und Monatsauswahl aus belege-steuern-einstellungen getrennt, ebenso
   "belege-steuern-pauschalen": 114,
+  // Übernommene Gutschrift heißt überall Gutschrift (#3744): eigener Server, damit fremdrechnung nicht länger wird
+  "gutschrift-anzeige": 115,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
