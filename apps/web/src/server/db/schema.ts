@@ -1327,6 +1327,23 @@ export const cashEntries = pgTable(
   ],
 );
 
+/** Datei zu einer Einlage, Entnahme, Abhebung oder Einzahlung (#3377), etwa der unterschriebene Eigenbeleg. Nur anhängen; die Kassenzeile bleibt unberührt. */
+export const cashEntryFiles = pgTable(
+  "cash_entry_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cashEntryId: uuid("cash_entry_id")
+      .notNull()
+      .references(() => cashEntries.id),
+    filename: text("filename").notNull(),
+    sha256: text("sha256").notNull(),
+    mimeType: text("mime_type").notNull(),
+    size: integer("size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("cash_entry_files_unique").on(t.cashEntryId, t.sha256), index("cash_entry_files_sha256").on(t.sha256)],
+);
+
 /**
  * Jede Änderung mit altem und neuem Wert, per Trigger befüllt, nur anhängen. Jeder Eintrag ist mit seinem
  * Vorgänger verkettet: row_hash = SHA-256(prev_hash || Inhalt), berechnet vom Trigger in der Datenbank.
@@ -3799,8 +3816,9 @@ export const bankAccounts = pgTable(
     defaultKost1Id: uuid("default_kost1_id").references(() => costCenters.id),
     defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
     /**
-     * Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen (auto-zuordnung.ts); aus, solange niemand es
-     * am Konto einschaltet. Bankkonten und Zahlungsdienstleister (#3714), nie ein Privatkonto (Check unten)
+     * Eindeutige Zahlungseingänge zu Ausgangsrechnungen ohne Klick zuordnen (auto-zuordnung.ts), am Bankkonto auch
+     * Rücklastschriften (auto-ruecklastschrift.ts); aus, solange niemand es am Konto einschaltet. Bankkonten und
+     * Zahlungsdienstleister (#3714), nie ein Privatkonto (Check unten)
      */
     autoAllocationEnabled: boolean("auto_allocation_enabled").notNull().default(false),
     /** Gebühren ohne Klick auf die Nebenkosten des Geldverkehrs buchen (auto-gebuehren.ts); nur am PayPal-Konto (Check unten) */
