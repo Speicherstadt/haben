@@ -41,9 +41,10 @@ describe("Codes", () => {
 describe("eRechnungAnsicht", () => {
   it.each(readdirSync(ordner).filter((name) => name.endsWith(".xml")))("zeigt jeden Wert aus %s", (name) => {
     const dokument = readEInvoiceDocument(readFileSync(new URL(name, ordner), "utf8"));
-    const { alles, prozess } = eRechnungAnsicht(dokument);
+    const { alles, prozess, anhaenge } = eRechnungAnsicht(dokument);
     // Zusammengefasste Zeilen tragen ihre Angaben durch „ · “ getrennt
     const werte = [alles, ...prozess].flatMap(zeilen).flatMap((zeile) => [zeile.wert, ...zeile.wert.split(/ · |\n/)]);
+    werte.push(...anhaenge.flatMap((anhang) => [anhang.name, anhang.kennung ?? "", anhang.beschreibung ?? "", anhang.adresse ?? ""]));
     // In der Anschrift stehen Ort und Region hinter der PLZ, die Einheit hinter der Menge
     const inZeile = (term: string | undefined, wert: string) =>
       /^BT-(37|39|52|54|66|68|77|79|130|150)$/.test(term ?? "") && werte.some((zeile) => zeile.includes(wert));
@@ -52,8 +53,10 @@ describe("eRechnungAnsicht", () => {
       // Zuschlag oder Nachlass nennt die Gruppe
       if (element.name === "ChargeIndicator") return;
       // BT-5 steht hinter den Beträgen
+      // Die Art 916 sagt schon die Überschrift „Anhänge“
+      const unterlage = element.name.endsWith("TypeCode") && element.value === "916";
       const erwartet =
-        element.term === "BT-125" || element.term === "BT-5" || !element.value
+        unterlage || element.term === "BT-125" || element.term === "BT-5" || !element.value
           ? ""
           : angabeText(element.term, element.value, eltern === "TaxScheme" ? "TypeCode" : element.name);
       if (erwartet && !werte.some((wert) => wert.startsWith(erwartet)) && !inZeile(element.term, erwartet)) fehlt.push(`${element.name}: ${element.value}`);
@@ -157,11 +160,23 @@ describe("eRechnungAnsicht", () => {
     }
   });
 
-  it("nennt Unterlagen ohne rohe Elementnamen und Attribute", () => {
+  it("zeigt jede Unterlage nur in der Liste der Anhänge, mit Kennung und Beschreibung", () => {
     for (const name of ["unterlagen-zugferd.xml", "unterlagen-xrechnung-ubl.xml"]) {
-      const alle = zeilen(ansicht(readFileSync(new URL(name, ordner), "utf8")).alles);
-      expect(alle.map((zeile) => zeile.wert).filter((wert) => wert.startsWith("siehe Anhänge"))).toEqual(Array(2).fill("siehe Anhänge"));
-      expect(alle.filter((zeile) => /TypeCode|mimeCode/.test(`${zeile.name} ${zeile.wert}`))).toEqual([]);
+      const { alles, anhaenge } = ansicht(readFileSync(new URL(name, ordner), "utf8"));
+      expect(titel(alles)).not.toContain("Unterlage");
+      expect(anhaenge.map((anhang) => [anhang.kennung, anhang.beschreibung, anhang.weitere])).toEqual([
+        ["Anlage 1", "Stundennachweis", undefined],
+        ["Anlage 2", "Abnahmeprotokoll", undefined],
+      ]);
+    }
+  });
+
+  it("stellt den BIC unter die IBAN", () => {
+    for (const name of ["brutto-980-zugferd.xml", "brutto-980-xrechnung-ubl.xml"]) {
+      const zahlung = ansicht(readFileSync(new URL(name, ordner), "utf8")).alles.abschnitte.find((abschnitt) => abschnitt.bg === "BG-16");
+      const konto = zahlung?.abschnitte.find((abschnitt) => abschnitt.bg === "BG-17");
+      expect(konto?.zeilen.map((zeile) => zeile.bt).slice(0, 2)).toEqual(["BT-84", "BT-86"]);
+      expect(zahlung?.zeilen.map((zeile) => zeile.bt)).not.toContain("BT-86");
     }
   });
 
@@ -223,7 +238,7 @@ describe("eRechnungAnsicht", () => {
     const { alles, anhaenge } = ansicht(
       `<Invoice><AdditionalDocumentReference><ID>A1</ID><DocumentDescription>Nachweis</DocumentDescription><Attachment><EmbeddedDocumentBinaryObject mimeCode="application/pdf" filename="nachweis.pdf">JVBERi0=</EmbeddedDocumentBinaryObject></Attachment></AdditionalDocumentReference></Invoice>`,
     );
-    expect(anhaenge).toEqual([{ name: "nachweis.pdf", beschreibung: "Nachweis", groesse: 5 }]);
+    expect(anhaenge).toEqual([{ name: "nachweis.pdf", kennung: "A1", beschreibung: "Nachweis", groesse: 5 }]);
     expect(zeilen(alles).map((zeile) => zeile.wert)).not.toContain("JVBERi0=");
   });
 

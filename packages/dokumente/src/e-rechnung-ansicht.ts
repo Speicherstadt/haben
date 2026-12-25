@@ -20,8 +20,12 @@ export interface ERechnungAbschnitt {
 
 export interface ERechnungAnhang {
   name: string;
+  /** Kennung der Unterlage (BT-122), wenn sie nicht schon als Name dient */
+  kennung?: string;
   beschreibung?: string;
   adresse?: string;
+  /** Angaben der Unterlage, für die die Liste kein eigenes Feld hat */
+  weitere?: string[];
   /** Größe der Datei in Byte; fehlt, wenn die Rechnung nur eine Adresse nennt */
   groesse?: number;
 }
@@ -181,8 +185,15 @@ function alleAngaben(wurzel: DocumentElement): { alles: ERechnungAbschnitt; geku
   return { alles: zusammengefasst(alles), gekuerzt: stand.gekuerzt };
 }
 
-function anhang(datei: DocumentAttachment, nr: number): ERechnungAnhang {
+/** Was die Liste der Anhänge selbst zeigt: Kennung, Beschreibung, Adresse, Datei und die übliche Art „916“ */
+const inDerListe = (zeile: ERechnungZeile) => /^BT-12[2-5]$/.test(zeile.bt ?? "") || (zeile.name === "Art der Unterlage" && zeile.wert.endsWith("(916)"));
+
+/** Ein Anhang der Rechnung samt dem, was seine Gruppe (BG-24) sonst noch sagt */
+function anhang(datei: DocumentAttachment, nr: number, gruppe: ERechnungAbschnitt | undefined): ERechnungAnhang {
   const ergebnis: ERechnungAnhang = { name: datei.filename || datei.id || `Anhang ${nr + 1}` };
+  if (datei.id && datei.id !== ergebnis.name) ergebnis.kennung = datei.id;
+  const weitere = gruppe?.zeilen.filter((zeile) => !inDerListe(zeile)).map((zeile) => `${zeile.name}: ${zeile.wert}`);
+  if (weitere?.length) ergebnis.weitere = weitere;
   if (datei.description) ergebnis.beschreibung = datei.description;
   if (datei.uri) ergebnis.adresse = datei.uri;
   if (datei.content) ergebnis.groesse = datei.content.byteLength;
@@ -190,7 +201,7 @@ function anhang(datei: DocumentAttachment, nr: number): ERechnungAnhang {
 }
 
 /** Reihenfolge der Gruppen für Leser; was fehlt, folgt dahinter in der Reihenfolge der Datei */
-const REIHENFOLGE = [1, 3, 4, 11, 7, 25, 20, 21, 23, 22, 16, 10, 13, 14, 24].map((n) => `BG-${n}`);
+const REIHENFOLGE = [1, 3, 4, 11, 7, 25, 20, 21, 23, 22, 16, 10, 13, 14].map((n) => `BG-${n}`);
 const rang = ({ bg }: ERechnungAbschnitt) => {
   const stelle = REIHENFOLGE.indexOf(bg ?? "");
   return stelle === -1 ? REIHENFOLGE.length : stelle;
@@ -203,7 +214,9 @@ export function eRechnungAnsicht(dokument: EInvoiceDocument): ERechnungAnsicht {
   // CII nennt den Verwendungszweck außerhalb der Zahlung, UBL die Umsatzsteuer außerhalb der Summen
   const alles = verschoben(verschoben(gelesen, ["BT-83"], "BG-16"), ["BT-110", "BT-111"], "BG-22");
   const prozess = alles.abschnitte.filter((abschnitt) => abschnitt.bg === "BG-2");
-  alles.abschnitte = alles.abschnitte.filter((abschnitt) => abschnitt.bg !== "BG-2").sort((a, b) => rang(a) - rang(b));
+  // Unterlagen (BG-24) stehen nur einmal da, in der Liste der Anhänge
+  const unterlagen = alles.abschnitte.filter((abschnitt) => abschnitt.bg === "BG-24");
+  alles.abschnitte = alles.abschnitte.filter((abschnitt) => abschnitt.bg !== "BG-2" && abschnitt.bg !== "BG-24").sort((a, b) => rang(a) - rang(b));
   // UBL hat für den Prozess keine Gruppe, seine Angaben stehen dort lose im Kopf
   const istProzess = (zeile: ERechnungZeile) => zeile.bt === "BT-23" || zeile.bt === "BT-24";
   const lose = alles.zeilen.filter(istProzess);
@@ -213,7 +226,7 @@ export function eRechnungAnsicht(dokument: EInvoiceDocument): ERechnungAnsicht {
     alles,
     prozess,
     gekuerzt,
-    anhaenge: dokument.attachments.map(anhang),
+    anhaenge: dokument.attachments.map((datei, nr) => anhang(datei, nr, unterlagen[nr])),
     keineERechnung: /:(minimum|basicwl)$/.test(profil),
   };
 }

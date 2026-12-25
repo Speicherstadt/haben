@@ -23,8 +23,15 @@ export function ERechnungAnsicht({ belegId, ansicht }: { belegId: string; ansich
                     {anhang.name}
                   </a>
                 )}
-                {anhang.beschreibung && <span className="muted"> · {anhang.beschreibung}</span>}
-                {anhang.adresse && <span className="muted"> · {anhang.adresse}</span>}
+                {[anhang.kennung, anhang.beschreibung, anhang.adresse, ...(anhang.weitere ?? [])].map(
+                  (angabe, stelle) =>
+                    angabe && (
+                      <span key={stelle} className="muted">
+                        {" "}
+                        · {angabe}
+                      </span>
+                    ),
+                )}
               </li>
             ))}
           </ul>
