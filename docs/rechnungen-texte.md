@@ -40,11 +40,12 @@ Braucht jede Rechnung über einen Artikel eine bestimmte Angabe, etwa die Serien
 
 - Jede Rechnungsposition mit dieser Artikelnummer zeigt das Feld unter der Bezeichnung. Auf der Rechnung und in der E-Rechnung steht die Angabe als Zeile „Seriennummer: ABC123“ unter der Beschreibung. Schreibst du die Zeile dort selbst, muss die Angabe direkt hinter dem Doppelpunkt stehen, nicht darunter.
 - Fehlt sie, speicherst du den Entwurf trotzdem, aber er lässt sich nicht festschreiben, auch nicht über die [REST-API](api.md#festschreiben-und-versenden).
+- Auch eine [Abschlagsrechnung](rechnungen.md#abschlags--und-schlussrechnung) mit dieser Artikelnummer verlangt die Angabe, also schon vor der Lieferung. Kennst du sie noch nicht, trag den Abschlag als Position ohne Artikelnummer ein.
 - Verkaufst du mehrere Geräte, leg je Gerät eine Position an (**⋯ → Duplizieren**) oder trag bei Menge 2 beide Nummern mit Komma ein. **Duplizieren** und **Kopieren** übernehmen die Angaben nicht.
 - Angebote, Auftragsbestätigungen und Lieferscheine fragen nicht danach. Kommt die Beschreibung von dort in die Rechnung, füllt eine Zeile „Seriennummer: ABC123“ darin das Feld. Ergänzt du sie erst am Lieferschein, nimm die [Rechnung aus Lieferscheinen](angebote.md#rechnung-aus-lieferscheinen).
 - Die Vorlage einer [wiederkehrenden Rechnung](rechnungen.md#wiederkehrende-rechnungen), die aktiv ist und sofort festschreibt, speicherst du nur mit allen Angaben. Kommt ein Pflichtfeld erst später an den Artikel, bleiben ihre Rechnungen als Entwurf stehen, bis du die Angabe in der Vorlage ergänzt; die Vorlage nennt den Grund.
 
-Der Name steht auch auf englischen Belegen so, wie du ihn eingibst. Haben mehrere Artikel dieselbe Nummer, zählt der mit derselben Bezeichnung; passt keine, fragt die Position die Felder aller ab. Archivierte Artikel verlangen nichts.
+Der Name steht auch auf englischen Belegen so, wie du ihn eingibst. Haben mehrere Artikel dieselbe Nummer, zählt der mit derselben Bezeichnung; passt keine, fragt die Position die Felder aller ab. Archivierte Artikel verlangen nichts. Änderst du die Artikelnummer am Artikel, verlangen offene Entwürfe und Vorlagen mit der alten Nummer die Angabe nicht mehr und lassen sich ohne sie festschreiben, bis du dort die neue Nummer einträgst.
 
 ## Eigene Einheiten
 
