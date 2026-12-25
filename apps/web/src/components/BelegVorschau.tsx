@@ -43,9 +43,18 @@ function MitERechnung(props: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNod
       <div className="beleg-mit-e-rechnung">
         <div className="banner banner-warn" role="alert">
           <Icon name="alert" />
-          <span>Die E-Rechnung ließ sich nicht laden. Lade die Seite neu.</span>
+          <span>
+            Die E-Rechnung ließ sich nicht laden. Lade die Seite neu.
+            {/* Ein XML hat keine Vorschau, hier bleibt nur die Datei selbst */}
+            {!pdf && (
+              <>
+                {" "}
+                <NewTabLink href={`/api/beleg/${beleg.id}`}>Datei öffnen</NewTabLink>
+              </>
+            )}
+          </span>
         </div>
-        <Datei {...props} />
+        {pdf && <Datei {...props} />}
       </div>
     );
   }

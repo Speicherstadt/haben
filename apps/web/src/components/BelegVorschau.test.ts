@@ -8,8 +8,8 @@ import { BelegVorschau } from "./BelegVorschau.tsx";
 vi.mock("../server/functions/belegseiten.ts", () => ({ getBelegSeiten: vi.fn(), getBelegSeitentext: vi.fn() }));
 vi.mock("../server/functions/e-rechnung.ts", () => ({ getBelegERechnung: vi.fn() }));
 // Die Antwort des Servers zur E-Rechnung; ohne Effekt liefe im statischen Markup keine Abfrage
-const antwort = vi.hoisted(() => ({ daten: { art: "keine" } as unknown }));
-vi.mock("./DokumentVorschau.tsx", () => ({ useVorschauDaten: () => ({ daten: antwort.daten, fehler: false }) }));
+const antwort = vi.hoisted(() => ({ daten: { art: "keine" } as unknown, fehler: false }));
+vi.mock("./DokumentVorschau.tsx", () => ({ useVorschauDaten: () => ({ daten: antwort.daten, fehler: antwort.fehler }) }));
 // „Öffnen“ kommt erst im Browser in die Leiste (`createToolbar`); hier steht es mit derselben Adresse hinter der Ansicht
 vi.mock("./Belegansicht.tsx", async (original) => {
   const echt = await original<typeof import("./Belegansicht.tsx")>();
@@ -113,5 +113,20 @@ describe("E-Rechnung in der Vorschau (#3902)", () => {
       expect(html("application/pdf", "beleg.pdf", extractedBy)).toContain('role="status">Vorschau wird geladen …</p>');
     }
     antwort.daten = { art: "keine" };
+  });
+
+  it("Ladefehler: beim PDF mit der Datei darunter, beim XML nur der Hinweis mit Weg zur Datei (#3902)", () => {
+    antwort.daten = undefined;
+    antwort.fehler = true;
+    try {
+      expect(html("application/pdf")).toContain('<div class="beleg-ansicht">');
+      const xml = html("application/xml", "rechnung.xml");
+      expect(xml).toContain('role="alert"');
+      expect(xml).toContain('href="/api/beleg/b1"');
+      expect(xml).not.toContain("keine Vorschau");
+    } finally {
+      antwort.daten = { art: "keine" };
+      antwort.fehler = false;
+    }
   });
 });

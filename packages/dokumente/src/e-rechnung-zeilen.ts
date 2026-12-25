@@ -77,11 +77,10 @@ function kontozeilen(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
   };
 }
 
-export const zusammengefasst = (abschnitt: ERechnungAbschnitt): ERechnungAbschnitt => ({
-  ...abschnitt,
-  zeilen: mengenzeile(anschrift(steuerzeile(kontozeilen(abschnitt).zeilen))),
-  abschnitte: kontozeilen(abschnitt).abschnitte.map(zusammengefasst),
-});
+export function zusammengefasst(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
+  const { zeilen, abschnitte } = kontozeilen(abschnitt);
+  return { ...abschnitt, zeilen: mengenzeile(anschrift(steuerzeile(zeilen))), abschnitte: abschnitte.map(zusammengefasst) };
+}
 
 /** Lose im Kopf stehende Angaben in ihre Gruppe stellen, die Umsatzsteuer dort vor den Gesamtbetrag mit ihr (BT-112) */
 export function verschoben(alles: ERechnungAbschnitt, terme: string[], bg: string): ERechnungAbschnitt {
