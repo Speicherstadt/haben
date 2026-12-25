@@ -312,6 +312,82 @@ describe.skipIf(!testDatabaseUrl)("Umbuchungen auf Steuerkonten im importierten 
         expect(await mitGegenprobe(2026)).toEqual({ gewinn: 11_900, ustJeMonat: [[2, 1_900]], abweichungen: abweichung(10_000, 11_900) });
       });
 
+      it("je Konto einzeln vorgetragen, neben einer anderen Rechnung: Der Vortrag zählt mit der Umbuchung, die andere Rechnung einmal", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          buchung("vortrag", "2026-01-01", satz(a.forderungen, "9000", 11_900)),
+          buchung("vortrag-steuer", "2026-01-01", satz("9000", nichtFaellig, 1_900)),
+          bezahlt,
+          buchung("erloes", "2026-02-02", erloes),
+          buchung("steuer", "2026-02-28", steuer),
+          rechnungMitSteuerAuf(nichtFaellig),
+          rate("zahlung", "2026-11-02"),
+          umbuchung("umbuchung", "2026-11-30"),
+        ]);
+        expect(await mitGegenprobe(2026)).toEqual({
+          gewinn: 17_850,
+          ustJeMonat: [
+            [2, 1_900],
+            [11, 950],
+          ],
+          abweichungen: abweichung(15_950, 17_850),
+        });
+      });
+
+      it("Umbuchung zurückgenommen und wiederholt: Die Steuer zählt am Ende einmal", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          vortrag,
+          bezahlt,
+          buchung("erloes", "2026-02-02", erloes),
+          buchung("steuer", "2026-02-28", steuer),
+          buchung("zurueck", "2026-03-31", satz(a.ust[1900], nichtFaellig, 1_900)),
+          buchung("noch-einmal", "2026-04-30", steuer),
+        ]);
+        expect(await mitGegenprobe(2026)).toEqual({
+          gewinn: 11_900,
+          ustJeMonat: [
+            [2, 1_900],
+            [3, -1_900],
+            [4, 1_900],
+          ],
+          abweichungen: abweichung(10_000, 11_900),
+        });
+      });
+
+      it("daneben eine Zahlung mit Umbuchung in derselben Buchung: Ihre Steuer zählt nicht noch einmal", async () => {
+        await reset(kr, mode);
+        const { lines } = rate("zahlung", "2026-11-02");
+        await importieren(kr, [
+          vortrag,
+          bezahlt,
+          buchung("erloes", "2026-02-02", erloes),
+          rechnungMitSteuerAuf(nichtFaellig),
+          buchung("zahlung", "2026-11-02", [...lines, ...satz(nichtFaellig, a.ust[1900], 950)], "rechnung"),
+        ]);
+        expect(await jahr(2026)).toEqual({ gewinn: 15_950, ustJeMonat: [[11, 950]] });
+      });
+
+      it("Zahllast des Vorjahres vorgetragen und privat ans Finanzamt gezahlt: 19,00 € Ausgabe", async () => {
+        await reset(kr, mode);
+        const zahllast = kr === "SKR03" ? "1770" : "3800";
+        await importieren(kr, [
+          buchung("vortrag", "2026-01-01", satz("9000", zahllast, 1_900)),
+          buchung("finanzamt", "2026-02-10", satz(zahllast, a.privateinlagen, 1_900)),
+        ]);
+        expect((await jahr(2026)).gewinn).toBe(-1_900);
+      });
+
+      it("Steuer auf „Umsatzsteuer 19 %“ vorgetragen und auf „Umsatzsteuer“ umgebucht: Die Umbuchung ändert nichts", async () => {
+        await reset(kr, mode);
+        await importieren(kr, [
+          { ...vortrag, lines: vortrag.lines.map((z) => (z.account === nichtFaellig ? { ...z, account: a.ust[1900] } : z)) },
+          bezahlt,
+          buchung("umbuchung", "2026-12-31", satz(a.ust[1900], kr === "SKR03" ? "1770" : "3800", 1_900)),
+        ]);
+        expect(await jahr(2026)).toEqual({ gewinn: 0, ustJeMonat: [] });
+      });
+
       it("Gutschrift aus dem Saldenvortrag ausgezahlt und nachgebucht: −119,00 €, der Abgleich meldet es", async () => {
         await reset(kr, mode);
         const umgekehrt = (id: string, date: string, lines: typeof steuer, settles?: string) =>

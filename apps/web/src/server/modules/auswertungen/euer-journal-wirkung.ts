@@ -20,9 +20,9 @@ import { type Buchung, offenerPosten, ohneVorgetrageneUst, type Zeile, zwischenk
 import { belegTeilzahlung, nachbauHinweis, uebernommeneZeilen, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
 import { offenerSaldo as offen, rechnungsAnteile, type Rechnungskosten } from "./euer-journal-anteile.ts";
 import type { importAnteile } from "./euer-import.ts";
-import { jedesSteuerkontoZaehlt } from "./euer-import-steuer.ts";
 import { belegKostenwirkungen } from "./euer-beleg-kosten.ts";
 import type { BelegZahlungsEreignis } from "./euer-belegzahlungen.ts";
+import { jedesSteuerkontoZaehlt } from "./euer-import-steuer.ts";
 
 /*
  * Was eine Buchung bzw. eine Verrechnung in der EÜR aus dem Journal bewirkt (euerAusJournal in euer-journal.ts), mit den
@@ -84,10 +84,10 @@ export interface EuerLauf {
   q: Db | Tx;
   kuMonate: boolean[];
   importiert: Awaited<ReturnType<typeof importAnteile>>;
-  /** Umbuchungen, mit denen Steuer aus dem Saldenvortrag erst zählt (umgebuchteVortragssteuer) */
-  vortragssteuer: ReadonlyMap<string, readonly Zeile[]>;
   zielVon: Map<string, Ziel>;
   anlageDarlehen: Set<string>;
+  /** Umbuchungen, mit denen Steuer aus dem Saldenvortrag erst zählt (umgebuchteVortragssteuer) */
+  vortragssteuer: ReadonlyMap<string, readonly Zeile[]>;
   gebuchtVon: { invoice: Map<string, Buchung[]>; document: Map<string, Buchung[]> };
   ausgleicheVon: Map<string, Buchung[]>;
   verrechnungenVon: Map<string, RechnungsVerrechnung[]>;

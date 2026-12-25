@@ -2,7 +2,6 @@ import {
   ACCOUNTS,
   euerZuordnung,
   isPrivateAccount,
-  isSaldenvortrag,
   istDatevSteuerkonto,
   istImportGeldkonto,
   kalenderjahr,
@@ -38,55 +37,64 @@ const erfolgOderZahlung = (kr: Kontenrahmen, account: string): boolean =>
  * oder privat, und wenn sie nur umgebucht wird, denn dann heben sich beide Seiten auf. Sonst wandert sie in der Bilanz weiter, etwa auf
  * „Verbindlichkeiten aus Steuern“ (1736, 3700), ohne dass etwas gezahlt ist; dann zählen nur die Konten, die auch ohne Zahlung zählen.
  */
-export function jedesSteuerkontoZaehlt(b: Buchung): boolean {
-  const saldoAuf = (gehoert: typeof erfolgOderZahlung) => saldo(b.zeilen.filter((z) => gehoert(b.kontenrahmen, z.account)));
-  return nurUmgebucht(b) || saldoAuf(istImportGeldkonto) !== 0 || saldoAuf(erfolgOderZahlung) !== 0;
-}
+export const jedesSteuerkontoZaehlt = (b: Buchung): boolean =>
+  nurUmgebucht(b) || saldo(b.zeilen.filter((z) => erfolgOderZahlung(b.kontenrahmen, z.account))) !== 0;
 
 interface Vortragssteuer {
-  /** Kontenrahmen, Konto und Seite: Rechnung oder Gutschrift */
+  /** Kontenrahmen und Konto */
   konto: string;
   account: string;
-  /** Jahr der ersten Zahlung auf den vorgetragenen Posten */
+  /** Jahr, ab dem eine Umbuchung sie auflösen kann */
   jahr: number;
+  /** Im Haben positiv; negativ bei einer Gutschrift und wenn der Vortrag gegen 9000 aufgelöst wird */
   betrag: Cents;
 }
 
-const kontoMitSeite = (kr: Kontenrahmen, account: string, betrag: Cents) => `${kr}|${account}|${Math.sign(betrag)}`;
-
-/** Umsatzsteuer der bis zum Jahresende bezahlten vorgetragenen Posten, auf Konten, die nur mit der Zahlung zählen */
-async function bezahlteVortragssteuer(q: Db | Tx, year: number): Promise<Vortragssteuer[]> {
+/** Jahr der ersten Zahlung bis zum Jahresende je importierter Buchung */
+async function jahrDerErstenZahlung(q: Db | Tx, entryIds: string[], year: number): Promise<Map<string, number>> {
   const s = schema.externalImportSettlements;
   const e = schema.journalEntries;
-  const l = schema.journalLines;
   const original = alias(schema.externalImports, "original_import");
   const zahlung = alias(schema.externalImports, "zahlung_import");
-  const posten = await q
-    .select({ id: original.entryId, ersteZahlung: min(e.date) })
-    .from(s)
-    .innerJoin(original, eq(original.id, s.originalImportId))
-    .innerJoin(zahlung, eq(zahlung.id, s.paymentImportId))
-    .innerJoin(e, eq(e.id, zahlung.entryId))
-    .where(
-      and(
-        lt(e.date, kalenderjahrZeitraum(year + 1).von),
-        inArray(original.entryId, q.select({ id: l.entryId }).from(l).where(sql`${l.account} ~ '^900[0-9]$'`)),
-      ),
-    )
-    .groupBy(original.entryId);
-  const jahrVon = new Map(posten.map((p) => [p.id!, kalenderjahr(p.ersteZahlung!)]));
-  const result: Vortragssteuer[] = [];
-  for (const block of bloecke([...jahrVon.keys()]))
-    for (const b of await buchungen(q, inArray(e.id, block))) {
-      const kr = b.kontenrahmen;
-      const zaehlt = ohneVorgetrageneUst(b);
-      for (const z of b.zeilen) {
-        const betrag = z.credit - z.debit;
-        if (zaehlt.includes(z) || betrag === 0 || mitEuerZeile(kr, z, "sonst") || !mitEuerZeile(kr, z, "importZahlung")) continue;
-        result.push({ konto: kontoMitSeite(kr, z.account, betrag), account: z.account, jahr: jahrVon.get(b.id)!, betrag: Math.abs(betrag) });
-      }
-    }
+  const result = new Map<string, number>();
+  for (const block of bloecke(entryIds))
+    for (const r of await q
+      .select({ id: original.entryId, datum: min(e.date) })
+      .from(s)
+      .innerJoin(original, eq(original.id, s.originalImportId))
+      .innerJoin(zahlung, eq(zahlung.id, s.paymentImportId))
+      .innerJoin(e, eq(e.id, zahlung.entryId))
+      .where(and(inArray(original.entryId, block), lt(e.date, kalenderjahrZeitraum(year + 1).von)))
+      .groupBy(original.entryId))
+      result.set(r.id!, kalenderjahr(r.datum!));
   return result;
+}
+
+/**
+ * Umsatzsteuer aus Saldenvorträgen auf Konten, die nur mit der Zahlung zählen: zusammen mit der Forderung vorgetragen ab deren erster
+ * Zahlung, als Saldo des Kontos allein vorgetragen sofort, denn dann sagt das Journal nicht, zu welcher Rechnung sie gehört.
+ */
+async function vorgetrageneSteuer(q: Db | Tx, year: number): Promise<Vortragssteuer[]> {
+  const e = schema.journalEntries;
+  const l = schema.journalLines;
+  const mitVortragskonto = q.select({ id: l.entryId }).from(l).where(sql`${l.account} ~ '^900[0-9]$'`);
+  const vortraege = await buchungen(q, and(eq(e.sourceType, "import"), lt(e.date, kalenderjahrZeitraum(year + 1).von), inArray(e.id, mitVortragskonto)));
+  const mitSteuer = vortraege.flatMap((b) => {
+    const kr = b.kontenrahmen;
+    const zaehlt = ohneVorgetrageneUst(b);
+    const steuer = b.zeilen.filter((z) => !zaehlt.includes(z) && !mitEuerZeile(kr, z, "sonst") && mitEuerZeile(kr, z, "importZahlung"));
+    return steuer.length > 0 ? [{ b, steuer, mitPosten: b.zeilen.some((z) => offenerPosten(kr, z)) }] : [];
+  });
+  const bezahlt = await jahrDerErstenZahlung(
+    q,
+    mitSteuer.filter((v) => v.mitPosten).map((v) => v.b.id),
+    year,
+  );
+  return mitSteuer.flatMap(({ b, steuer, mitPosten }) => {
+    const jahr = mitPosten ? bezahlt.get(b.id) : kalenderjahr(b.date);
+    if (jahr === undefined) return [];
+    return steuer.map((z) => ({ konto: `${b.kontenrahmen}|${z.account}`, account: z.account, jahr, betrag: z.credit - z.debit }));
+  });
 }
 
 /**
@@ -94,12 +102,12 @@ async function bezahlteVortragssteuer(q: Db | Tx, year: number): Promise<Vortrag
  * Rechnung, die nur als Vortrag im Journal steht, zählt nicht (ohneVorgetrageneUst). Bucht die Kanzlei den Erlös nach und die Steuer auf
  * „Umsatzsteuer 19 %“ um, zählt sie deshalb erst dort, nicht schon mit der Zahlung wie bei jeder anderen Rechnung.
  *
- * Die ältesten Umbuchungen eines Kontos lösen zuerst den Vortrag auf. Es zählt nur, was bis zum Ende ihres Jahres bezahlt ist: So ändert
- * eine spätere Zahlung kein früheres Jahr.
+ * Die ältesten Umbuchungen eines Kontos lösen zuerst den Vortrag auf, jede nur, was ihr Jahr schon kennt: So ändert eine spätere Zahlung
+ * kein früheres Jahr.
  */
 export async function umgebuchteVortragssteuer(q: Db | Tx, year: number): Promise<Map<string, Zeile[]>> {
   const result = new Map<string, Zeile[]>();
-  const steuer = await bezahlteVortragssteuer(q, year);
+  const steuer = await vorgetrageneSteuer(q, year);
   if (steuer.length === 0) return result;
   const e = schema.journalEntries;
   const l = schema.journalLines;
@@ -107,22 +115,20 @@ export async function umgebuchteVortragssteuer(q: Db | Tx, year: number): Promis
     .select({ id: l.entryId })
     .from(l)
     .where(inArray(l.account, [...new Set(steuer.map((s) => s.account))]));
-  const verbraucht = new Map<string, Cents>();
+  const aufgeloest = new Map<string, Cents>();
   for (const b of await buchungen(q, and(eq(e.sourceType, "import"), lt(e.date, kalenderjahrZeitraum(year + 1).von), inArray(e.id, mitKonto)))) {
-    const kr = b.kontenrahmen;
-    const gegenVortrag = b.zeilen.some((z) => isSaldenvortrag(z.account));
-    if (b.zeilen.some((z) => offenerPosten(kr, z)) || (!gegenVortrag && !nurUmgebucht(b))) continue;
-    const zaehlt = ohneVorgetrageneUst(b);
-    for (const z of b.zeilen) {
-      const konto = kontoMitSeite(kr, z.account, z.debit - z.credit);
-      const bisher = verbraucht.get(konto) ?? 0;
-      const bezahlt = steuer.filter((s) => s.konto === konto && s.jahr <= kalenderjahr(b.date)).reduce((summe, s) => summe + s.betrag, 0);
-      const betrag = Math.min(Math.abs(z.debit - z.credit), bezahlt - bisher);
-      if (betrag <= 0) continue;
-      verbraucht.set(konto, bisher + betrag);
-      // Gegen den Saldenvortrag aufgelöst: Die Zeile zählt schon nicht, der Vortrag ist aber verbraucht
-      if (!zaehlt.includes(z)) continue;
-      const gegenzeile = { account: z.account, debit: z.credit > z.debit ? betrag : 0, credit: z.debit > z.credit ? betrag : 0, taxCode: z.taxCode };
+    // Rechnung oder Vortrag, oder eine Steuer, die in der Bilanz weiterwandert
+    if (b.zeilen.some((z) => offenerPosten(b.kontenrahmen, z)) || !nurUmgebucht(b)) continue;
+    for (const z of ohneVorgetrageneUst(b)) {
+      const konto = `${b.kontenrahmen}|${z.account}`;
+      const bisher = aufgeloest.get(konto) ?? 0;
+      const vorgetragen = steuer.filter((s) => s.konto === konto && s.jahr <= kalenderjahr(b.date)).reduce((summe, s) => summe + s.betrag, 0);
+      // Eine zurückgenommene Umbuchung gibt die Steuer wieder frei
+      const stand = Math.max(Math.min(0, vorgetragen, bisher), Math.min(Math.max(0, vorgetragen, bisher), bisher + z.debit - z.credit));
+      const betrag = stand - bisher;
+      if (betrag === 0) continue;
+      aufgeloest.set(konto, stand);
+      const gegenzeile = { account: z.account, debit: Math.max(-betrag, 0), credit: Math.max(betrag, 0), taxCode: z.taxCode };
       result.set(b.id, [...(result.get(b.id) ?? []), gegenzeile]);
     }
   }
