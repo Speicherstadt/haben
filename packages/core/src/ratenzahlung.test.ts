@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dunningAmounts, lateInterest } from "./dunning.ts";
-import { fehlendeRaten, naechsteRate, type Ratenplan, ratenProblem, ratenStand, ratenVorschlag, summeOffen } from "./ratenzahlung.ts";
+import { anWerktagen, fehlendeRaten, naechsteRate, type Ratenplan, ratenProblem, ratenStand, ratenVorschlag, summeOffen } from "./ratenzahlung.ts";
 
 const TERMINE = ["2027-01-01", "2027-02-01", "2027-03-01", "2027-04-01", "2027-05-01", "2027-06-01"];
 const plan = (felder: Partial<Ratenplan> = {}): Ratenplan => ({
@@ -42,6 +42,15 @@ describe("Raten vorschlagen (#4065)", () => {
   it("schlägt vierteljährlich ohne Verschiebung am Monatsende vor", () => {
     const raten = ratenVorschlag({ open: 90_000, anzahl: 3, ersterTermin: "2026-11-30", abstand: "quartal" });
     expect(raten.map((r) => r.dueDate)).toEqual(["2026-11-30", "2027-02-28", "2027-05-30"]);
+  });
+
+  it("legt Termine an Wochenenden und Feiertagen des Bundeslands auf den nächsten Werktag (§ 193 BGB)", () => {
+    const raten = ["2026-10-31", "2026-11-01", "2027-01-01", "2027-01-05"].map((dueDate) => ({ dueDate, amount: 100 }));
+    const termine = (land: "BY" | null) => anWerktagen(raten, land).map((r) => r.dueDate);
+    expect(termine("BY")).toEqual(["2026-11-02", "2026-11-02", "2027-01-04", "2027-01-05"]);
+    expect(termine(null)).toEqual(["2026-11-02", "2026-11-02", "2027-01-04", "2027-01-05"]);
+    expect(anWerktagen([{ dueDate: "2027-11-01", amount: 100 }], "BY")).toEqual([{ dueDate: "2027-11-02", amount: 100 }]);
+    expect(anWerktagen([{ dueDate: "2027-11-01", amount: 100 }], "BE")).toEqual([{ dueDate: "2027-11-01", amount: 100 }]);
   });
 
   it("schlägt nichts vor, wenn sich der Betrag so nicht teilen lässt", () => {

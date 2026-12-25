@@ -1,7 +1,7 @@
-import { addDays } from "./holidays.ts";
+import { addDays, naechsterWerktag } from "./holidays.ts";
 import { type Cents, formatEuro } from "./money.ts";
-import { datumDeutsch } from "./period.ts";
 import { addMonthsAnchored } from "./recurring.ts";
+import type { Bundesland } from "./steuernummer.ts";
 
 /*
  * Ratenzahlung zu einer offenen Rechnung (#4065). Gespeichert sind nur die vereinbarten Raten; wie viel an welcher noch fehlt,
@@ -55,6 +55,10 @@ export function ratenVorschlag({ open, ersterTermin, abstand, ...teilung }: { op
   }));
 }
 
+/** Raten mit Terminen an Werktagen (§ 193 BGB), wie bei der Fälligkeit einer Rechnung */
+export const anWerktagen = (raten: readonly Rate[], bundesland: Bundesland | null): Rate[] =>
+  raten.map(({ dueDate, amount }) => ({ dueDate: naechsterWerktag(dueDate, bundesland), amount }));
+
 /** Was gegen die Raten spricht, als Satz; null, wenn sie passen */
 export function ratenProblem(raten: readonly Rate[], open: Cents, today: string): string | null {
   if (raten.length < 2) return "Eine Ratenzahlung hat mindestens zwei Raten.";
@@ -87,7 +91,3 @@ export const naechsteRate = (stand: readonly OffeneRate[]): OffeneRate | null =>
 export const fehlendeRaten = (stand: readonly OffeneRate[], today: string): OffeneRate[] => stand.filter((r) => r.open > 0 && r.dueDate < today);
 
 export const summeOffen = (raten: readonly Pick<OffeneRate, "open">[]): Cents => raten.reduce((s, r) => s + r.open, 0);
-
-/** „Rate 2 von 6 fällig am 01.02.2027“ */
-export const ratenText = ({ nr, dueDate }: Pick<OffeneRate, "nr" | "dueDate">, von: number): string =>
-  `Rate ${nr} von ${von} fällig am ${datumDeutsch(dueDate)}`;

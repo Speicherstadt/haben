@@ -160,7 +160,7 @@ Das Säulendiagramm zeigt je Monat die Einnahmen und Ausgaben netto nach Zahlung
 
 Die drei Tabellen am Ende zeigen den Stand von heute oder, für ein vergangenes Jahr über den Schalter neben dem Jahr im Kopf, den zum 31.12. Sortiert wird nach Fälligkeit.
 
-- **Offene Forderungen:** festgeschriebene Rechnungen und Rechnungskorrekturen, die nicht storniert sind, mit Betrag abzüglich zugeordneter Zahlungen. Eine Korrektur erscheint mit negativem offenem Betrag, ebenso eine Stornorechnung, solange die Zahlung auf die stornierte Rechnung noch nicht erstattet ist.
+- **Offene Forderungen:** festgeschriebene Rechnungen und Rechnungskorrekturen, die nicht storniert sind, mit Betrag abzüglich zugeordneter Zahlungen. Eine Korrektur erscheint mit negativem offenem Betrag, ebenso eine Stornorechnung, solange die Zahlung auf die stornierte Rechnung noch nicht erstattet ist. Bei einer [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung) steht jede offene Rate für sich mit ihrem Termin.
 - **Offene Verbindlichkeiten:** gebuchte Belege mit Zahlung „Bank“, abzüglich zugeordneter Zahlungen. Ohne Fälligkeitsdatum gilt das Belegdatum.
 - **Umsatzsteuer gegenüber dem Finanzamt:** Zahllast (positiv) und Erstattung (negativ) jeder abgegebenen Voranmeldung (bei [außerhalb von Haben bezahlten Anmeldungen](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt) ab der ersten zugeordneten Zahlung mit Bezug), abzüglich der zugeordneten Zahlungen; eine berichtigte Anmeldung als eigene Zeile über die Differenz ([Zahlung an das Finanzamt](umsatzsteuer.md#zahlung-an-das-finanzamt)).
 

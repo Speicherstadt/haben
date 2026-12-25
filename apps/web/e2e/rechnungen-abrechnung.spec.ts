@@ -1,3 +1,4 @@
+import { naechsterWerktag } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { currentDay, day, firstLink, YEAR } from "./daten.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
@@ -11,7 +12,7 @@ import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./wa
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * Versand per E-Mail mit Anhängen, Abschlags- und Schlussrechnung, Lieferscheine, Verrechnung. Zeiteinträge und ihre Abrechnung
+ * Versand per E-Mail mit Anhängen, Abschlags- und Schlussrechnung, Lieferscheine, Verrechnung, Ratenzahlung. Zeiteinträge und ihre Abrechnung
  * prüft rechnungen-positionen.spec.ts.
  * Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung in rechnungen.spec.ts
  * (e2e/abzug.ts).
@@ -855,6 +856,57 @@ test("Bereits bezahlt speichert Zahlungsdienst und Datum und lässt die Rechnung
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByRole("region", { name: "Angaben" }).getByText("eBay")).toBeVisible();
   await expect(page.getByRole("region", { name: "Angaben" }).getByText("Fällig", { exact: true })).toHaveCount(0);
+});
+
+test("Ratenzahlung: Raten vereinbaren, Schreiben senden, Rest fällig stellen und aufheben (#4065)", async () => {
+  await rechnungFestschreiben(page, { customer: "Rheinpixel GmbH · Köln", date: day(-30), lines: [["Umzug der Website", "1", "1.000,00"]], gross: "1.190,00" });
+  const adresse = new URL(page.url()).pathname;
+  await page.getByRole("region", { name: "Zahlungen" }).getByRole("link", { name: "Ratenzahlung vereinbaren" }).click();
+  await page.waitForURL(`${adresse}/raten`);
+  await warteAufSeite(page);
+  await page.getByLabel("Anzahl der Raten").fill("4");
+  const termin = naechsterWerktag(currentDay(), "BY");
+  await page.getByLabel("Erster Termin").fill(termin);
+  const rate = (nr: number) => page.getByRole("group", { name: `Rate ${nr}`, exact: true });
+  await expect(rate(4).getByLabel("Betrag (€)")).toHaveValue("297,50");
+  await expect(rate(1).getByLabel("Fällig am")).toHaveValue(termin.split("-").reverse().join("."));
+
+  // Die Raten müssen den offenen Betrag ergeben: der Fehler steht an der letzten Rate, der Fokus dort
+  await rate(1).getByLabel("Betrag (€)").fill("300,00");
+  await expect(page.getByText(/^Das sind 2,50\s€ mehr als offen\.$/)).toBeVisible();
+  const vereinbaren = page.getByRole("button", { name: "Ratenzahlung vereinbaren" });
+  await vereinbaren.click();
+  await expect(rate(4).getByLabel("Betrag (€)")).toBeFocused();
+  await expect(rate(4).getByLabel("Betrag (€)")).toHaveAccessibleDescription(/2,50\s€ mehr als offen/);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await rate(4).getByLabel("Betrag (€)").fill("295,00");
+  await vereinbaren.click();
+  await page.waitForURL(new RegExp(`${adresse}$`));
+
+  const karte = page.getByRole("region", { name: "Ratenzahlung" });
+  await expect(karte.getByText(/^Rate \d von 4$/)).toHaveCount(4);
+  await expect(page.locator(".page-head")).toContainText("Rate 1 von 4 fällig");
+  const schreiben = karte.getByRole("link", { name: /^Vereinbarung vom/ });
+  const pdf = await page.request.get((await schreiben.getAttribute("href"))!);
+  expect(pdf.headers()["content-disposition"]).toMatch(/Ratenzahlung-\d{4}-\d{3}-/);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  await karte.getByRole("button", { name: "per E-Mail" }).click();
+  const formular = karte.getByRole("form", { name: "Ratenzahlung per E-Mail senden" });
+  await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Ratenzahlung zur Rechnung \d{4}-\d{3}$/);
+  await expect(formular.getByLabel("Text", { exact: true })).toHaveValue(/in 4 Raten über zusammen 1\.190,00\s€/);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await karte.getByRole("button", { name: "Rest fällig stellen" }).click();
+  await expect(page.getByRole("dialog")).toContainText(/890,00\s€/);
+  await bestaetigen(page, "Rest fällig stellen");
+  await expect(karte.getByRole("status")).toContainText("Der Rest ist heute fällig");
+  await expect(karte.getByRole("button", { name: "Rest fällig stellen" })).toHaveCount(0);
+
+  await karte.getByRole("button", { name: "Aufheben" }).click();
+  await bestaetigen(page, "Ratenzahlung aufheben");
+  await expect(karte.getByText(/^aufgehoben am/)).toBeVisible();
+  await expect(karte.getByText(/^Rate \d von 4$/)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Ratenzahlung vereinbaren" })).toBeVisible();
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {

@@ -51,6 +51,7 @@ export function useDunningForm(draft: DunningDraft) {
   const amounts = dunningAmounts({
     open: draft.invoice.open,
     dueDate: draft.invoice.dueDate,
+    raten: draft.invoice.raten ?? undefined,
     date: draft.date,
     fee: validFee,
     flatFee,

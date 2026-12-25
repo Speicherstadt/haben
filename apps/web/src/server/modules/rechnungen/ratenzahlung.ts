@@ -57,3 +57,11 @@ export function faelligeForderung(invoice: { open: Cents; dueDate: string; raten
   const fehlend = fehlendeRaten(raten.stand, today);
   return { betrag: summeOffen(fehlend), seit: dueDate, raten: fehlend.map((r) => ({ nr: r.nr, von: raten.stand.length, dueDate: r.dueDate, open: r.open })) };
 }
+
+/** Fälligkeit, die eine frühere Mahnung meint: bei einer Ratenzahlung der Termin der ersten Rate, die sie gefordert hat */
+export async function gemahnteFaelligkeit(dunning: { date: string; open: Cents }, invoice: { id: string; dueDate: string }): Promise<string> {
+  const plan = (await ratenplaeneFor([invoice.id], db, dunning.date)).get(invoice.id);
+  if (!plan) return invoice.dueDate;
+  const damalsFaellig = ratenStand(plan, 0).filter((r) => r.dueDate < dunning.date);
+  return naechsteRate(ratenStand({ installments: damalsFaellig, calledOn: null }, dunning.open))?.dueDate ?? invoice.dueDate;
+}

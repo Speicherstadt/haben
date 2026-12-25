@@ -18,7 +18,8 @@ Ein Dienst, der seine Rechnungen über die API anlegt, etwa eine eigene Abo-Plat
 `GET /rechnungen/{id}/mahnungen` liefert mit `rechnungen:lesen`:
 
 - `overdue`: überfällig wie unter Mahnwesen
-- `open`: gemahnter offener Betrag in Cent
+- `open`: offener Betrag in Cent
+- `overdueAmount`: davon heute überfällig, so viel wird gemahnt; weniger als `open` nur bei einer [Ratenzahlung](rechnungen-zahlung.md#ratenzahlung)
 - `nextLevel`: nächste Stufe, `null`, solange nichts überfällig oder die Rechnung ausgenommen ist
 - `holdUntil`: bis einschließlich dieses Datums [vom Mahnen ausgenommen](rechnungen-zahlung.md#vom-mahnen-ausnehmen), sonst `null`; der Grund bleibt in Haben
 - `waiting`: die Frist der letzten Mahnung läuft noch
@@ -40,4 +41,4 @@ Ist die Rechnung vom Mahnen ausgenommen, kommt `422` mit dem Datum, auch für ei
 
 ## Zahlung im Bankabgleich
 
-Offen ist eine Rechnung für Haben, bis ihr eine Zahlung zugeordnet ist. Liegt im [Bankabgleich](bank.md) ein noch nicht zugeordneter Eingang, der zur Rechnung passt, mahnt die API nicht und antwortet mit `422`. Passend heißt: die Rechnungsnummer steht im Verwendungszweck, gleich mit welchen Trennzeichen, bei einer übernommenen Rechnung auch ihr Verwendungszweck, oder der Eingang hat genau den offenen Betrag, auch vor dem Rechnungsdatum (ein Dienst, der im Voraus einzieht). Das gilt für eine neue Stufe ebenso wie für das spätere Senden einer vorhandenen. Ordne den Eingang zu, dann geht es weiter. Ein Eingang über denselben Betrag von jemand anderem hält die Mahnung ebenfalls auf; lieber eine Mahnung später als eine an jemanden, der schon gezahlt hat.
+Offen ist eine Rechnung für Haben, bis ihr eine Zahlung zugeordnet ist. Liegt im [Bankabgleich](bank.md) ein noch nicht zugeordneter Eingang, der zur Rechnung passt, mahnt die API nicht und antwortet mit `422`. Passend heißt: die Rechnungsnummer steht im Verwendungszweck, gleich mit welchen Trennzeichen, bei einer übernommenen Rechnung auch ihr Verwendungszweck, oder der Eingang hat genau den offenen Betrag, bei einer Ratenzahlung auch den einer Rate, auch vor dem Rechnungsdatum (ein Dienst, der im Voraus einzieht). Das gilt für eine neue Stufe ebenso wie für das spätere Senden einer vorhandenen. Ordne den Eingang zu, dann geht es weiter. Ein Eingang über denselben Betrag von jemand anderem hält die Mahnung ebenfalls auf; lieber eine Mahnung später als eine an jemanden, der schon gezahlt hat.

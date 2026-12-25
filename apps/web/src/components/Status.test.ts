@@ -83,6 +83,18 @@ describe("Auskunft unter dem Status", () => {
     expect(invoiceStatusDetail({ ...invoice, listStatus: "ueberfaellig", dueDate: "2026-11-10", paid: 100_000, open: 376_000 })).toBe(
       `seit 1 Tag, ${formatEuro(376_000)} offen`,
     );
+    // Ratenzahlung (#4065): die nächste Rate, überfällig nur, was an Raten fehlt
+    const raten = (...open: number[]) => ({
+      stand: open.map((o, i) => ({ nr: i + 1, amount: 100_000, open: o, dueDate: ["2026-10-02", "2026-11-10", "2026-12-06"][i]! })),
+    });
+    expect(invoiceStatusDetail({ ...invoice, listStatus: "teilbezahlt", raten: raten(0, 0, 100_000) })).toBe("Rate 3 von 3 fällig 06.12.");
+    expect(invoiceStatusDetail({ ...invoice, listStatus: "ueberfaellig", raten: raten(0, 40_000, 100_000) })).toBe(
+      `Rate 2 von 3 seit 1 Tag, ${formatEuro(40_000)} offen`,
+    );
+    expect(invoiceStatusDetail({ ...invoice, listStatus: "ueberfaellig", raten: raten(100_000, 100_000, 100_000) })).toBe(
+      `2 Raten seit 40 Tagen, ${formatEuro(200_000)} offen`,
+    );
+    expect(invoiceStatusDetail({ ...invoice, listStatus: "bezahlt", settledOn: "2026-10-30", raten: raten(0, 0, 0) })).toBe("am 30.10.");
     expect(invoiceStatusDetail({ ...invoice, listStatus: "bezahlt", settledOn: "2026-10-30" })).toBe("am 30.10.");
     expect(invoiceStatusDetail({ ...invoice, listStatus: "bezahlt", settledOn: null })).toBeNull();
     expect(invoiceStatusDetail({ ...invoice, listStatus: "storniert", cancelledBy: "2026-011" })).toBe("durch 2026-011");

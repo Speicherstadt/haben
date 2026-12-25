@@ -8,18 +8,21 @@ import {
   quoteMailDraft,
   sendDunningMail,
   sendInvoiceMail,
+  ratenzahlungMailDraft,
   sendQuoteMail,
+  sendRatenzahlungMail,
 } from "../modules/rechnungen/index.ts";
 import { UserError } from "../errors.ts";
 import { verkaufMiddleware } from "../middleware.ts";
 
-const target = z.object({ kind: z.enum(["rechnung", "mahnung", "angebot"]), id: z.uuid() });
+const target = z.object({ kind: z.enum(["rechnung", "mahnung", "angebot", "ratenzahlung"]), id: z.uuid() });
 
-/** Rechnung und Angebot kennen Zusatzanhänge zur Auswahl, die Mahnung nicht */
+/** Rechnung und Angebot kennen Zusatzanhänge zur Auswahl, Mahnung und Ratenzahlung (#4065) nicht */
 const outgoing = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("rechnung"), id: z.uuid(), mail: invoiceMailSchema }),
   z.object({ kind: z.literal("mahnung"), id: z.uuid(), mail: outgoingMailSchema }),
   z.object({ kind: z.literal("angebot"), id: z.uuid(), mail: invoiceMailSchema }),
+  z.object({ kind: z.literal("ratenzahlung"), id: z.uuid(), mail: outgoingMailSchema }),
 ]);
 
 /** „vertrieb“ versendet Angebote, keine Rechnungen und Mahnungen (#607) */
@@ -36,6 +39,7 @@ export const getMailDraft = createServerFn({ method: "GET" })
     const { name } = context.user;
     if (data.kind === "rechnung") return invoiceMailDraft(data.id, name);
     if (data.kind === "angebot") return quoteMailDraft(data.id, name);
+    if (data.kind === "ratenzahlung") return ratenzahlungMailDraft(data.id, name);
     return dunningMailDraft(data.id, name);
   });
 
@@ -44,9 +48,9 @@ export const sendDocumentMail = createServerFn({ method: "POST" })
   .validator(outgoing)
   .handler(({ data, context }) => {
     nurAngebot(context.user.role, data.kind);
-    return data.kind === "rechnung"
-      ? sendInvoiceMail(context.user.id, data.id, data.mail)
-      : data.kind === "angebot"
-        ? sendQuoteMail(context.user.id, data.id, data.mail)
-        : sendDunningMail(context.user.id, data.id, data.mail);
+    const { id: actor } = context.user;
+    if (data.kind === "rechnung") return sendInvoiceMail(actor, data.id, data.mail);
+    if (data.kind === "angebot") return sendQuoteMail(actor, data.id, data.mail);
+    if (data.kind === "ratenzahlung") return sendRatenzahlungMail(actor, data.id, data.mail);
+    return sendDunningMail(actor, data.id, data.mail);
   });

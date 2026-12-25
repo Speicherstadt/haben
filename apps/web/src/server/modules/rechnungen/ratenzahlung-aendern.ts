@@ -1,9 +1,10 @@
-import { belegartWorte, inCents, MAX_RATEN, naechsteRate, ratenProblem } from "@haben/core";
+import { anWerktagen, belegartWorte, inCents, MAX_RATEN, naechsteRate, ratenProblem } from "@haben/core";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { finalInvoice } from "./dunning.ts";
 import { type Invoice, listInvoices } from "./invoices.ts";
 import { schreibenAblegen } from "./ratenzahlung-schreiben.ts";
@@ -68,17 +69,19 @@ export async function ratenzahlungVorschlag(invoiceId: string, today: string) {
     documentType: listed!.documentType,
     customer: listed!.customer,
     dueDate: listed!.dueDate,
+    bundesland: (await loadCompany()).bundesland,
     ...(await pruefen(db, zeile, today)),
   };
 }
 
-/** Speichert die Raten mit dem Schreiben an den Kunden; ihre Summe muss dem offenen Betrag in diesem Augenblick entsprechen */
+/** Speichert die Raten mit dem Schreiben an den Kunden, Termine an Werktagen; ihre Summe muss dem offenen Betrag in diesem Augenblick entsprechen */
 export async function ratenzahlungVereinbaren(actor: string, input: RatenzahlungInput, today: string): Promise<{ id: string }> {
-  const { invoiceId, installments } = ratenzahlungSchema.parse(input);
+  const { invoiceId, installments: gewuenscht } = ratenzahlungSchema.parse(input);
   return withActor(actor, async (tx) => {
     const zeile = await rechnungszeile(tx, invoiceId, true);
     if (!zeile) throw new RatenzahlungError("Rechnung nicht gefunden.");
     const { problem, open } = await pruefen(tx, zeile, today);
+    const installments = anWerktagen(gewuenscht, (await loadCompany(tx)).bundesland);
     const einwand = problem ?? ratenProblem(installments, open, today);
     if (einwand) throw new RatenzahlungError(einwand);
     const pdfSha256 = await schreibenAblegen(tx, invoiceId, installments, today);

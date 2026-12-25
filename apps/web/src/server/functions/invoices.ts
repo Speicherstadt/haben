@@ -12,6 +12,8 @@ import {
   leistungsmonatHinweisFuer,
   listDeliveryNotes,
   mailsForInvoice,
+  ratenHindernis,
+  ratenzahlungenZu,
 } from "../modules/rechnungen/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { and, eq, isNull } from "drizzle-orm";
@@ -254,8 +256,12 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
             settledOn: listed.settledOn,
             cancelledBy: listed.cancelledBy,
             correctsNumber: listed.correctsNumber,
+            raten: listed.raten,
           }
         : null,
+      /** Vereinbarungen über Raten (#4065), die neueste zuerst; der Stand der Raten steht in statusFacts.raten */
+      ratenzahlungen: result.invoice.kind === "rechnung" ? await ratenzahlungenZu(data) : [],
+      ratenMoeglich: result.invoice.kind === "rechnung" && (listed?.open ?? 0) > 0 && !listed?.raten && ratenHindernis(result.invoice) === null,
       writeOffs: result.invoice.status === "final" ? await listWriteOffs({ invoiceId: data }) : [],
       /** Höchstens ausbuchbar: offen, gemindert um offene Korrekturen (#2136), wie es das Ausbuchen auf dem Server prüft */
       ausbuchbar: (listed?.open ?? 0) > 0 ? (await ausbuchbarerRest(data)).rest : 0,

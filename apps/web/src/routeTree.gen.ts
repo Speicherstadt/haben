@@ -130,6 +130,7 @@ import { Route as ApiOauthRegisterRouteImport } from './routes/api/oauth/registe
 import { Route as ApiOauthTokenRouteImport } from './routes/api/oauth/token'
 import { Route as ApiPostfachIdRouteImport } from './routes/api/postfach/$id'
 import { Route as ApiProtokollIdRouteImport } from './routes/api/protokoll/$id'
+import { Route as ApiRatenzahlungIdRouteImport } from './routes/api/ratenzahlung/$id'
 import { Route as ApiRechnungsanhangIdRouteImport } from './routes/api/rechnungsanhang/$id'
 import { Route as ApiStandardanhangIdRouteImport } from './routes/api/standardanhang/$id'
 import { Route as ApiSvProtokollIdRouteImport } from './routes/api/sv-protokoll/$id'
@@ -150,6 +151,7 @@ import { Route as AppLohnAnmeldungZeitraumRouteImport } from './routes/_app/lohn
 import { Route as AppLohnBescheinigungJahrRouteImport } from './routes/_app/lohn/bescheinigung.$jahr'
 import { Route as AppLohnMitarbeiterIdRouteImport } from './routes/_app/lohn/mitarbeiter/$id'
 import { Route as AppLohnMitarbeiterNeuRouteImport } from './routes/_app/lohn/mitarbeiter/neu'
+import { Route as AppRechnungenIdRatenRouteImport } from './routes/_app/rechnungen/$id_.raten'
 import { Route as AppRechnungenMahnwesenIndexRouteImport } from './routes/_app/rechnungen/mahnwesen/index'
 import { Route as AppRechnungenMahnwesenIdRouteImport } from './routes/_app/rechnungen/mahnwesen/$id'
 import { Route as AppRechnungenWiederkehrendIndexRouteImport } from './routes/_app/rechnungen/wiederkehrend/index'
@@ -795,6 +797,11 @@ const ApiProtokollIdRoute = ApiProtokollIdRouteImport.update({
   path: '/api/protokoll/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRatenzahlungIdRoute = ApiRatenzahlungIdRouteImport.update({
+  id: '/api/ratenzahlung/$id',
+  path: '/api/ratenzahlung/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRechnungsanhangIdRoute = ApiRechnungsanhangIdRouteImport.update({
   id: '/api/rechnungsanhang/$id',
   path: '/api/rechnungsanhang/$id',
@@ -898,6 +905,11 @@ const AppLohnMitarbeiterIdRoute = AppLohnMitarbeiterIdRouteImport.update({
 const AppLohnMitarbeiterNeuRoute = AppLohnMitarbeiterNeuRouteImport.update({
   id: '/lohn/mitarbeiter/neu',
   path: '/lohn/mitarbeiter/neu',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRechnungenIdRatenRoute = AppRechnungenIdRatenRouteImport.update({
+  id: '/rechnungen/$id_/raten',
+  path: '/rechnungen/$id/raten',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRechnungenMahnwesenIndexRoute =
@@ -1142,6 +1154,7 @@ export interface FileRoutesByFullPath {
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
+  '/api/ratenzahlung/$id': typeof ApiRatenzahlungIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
@@ -1178,6 +1191,7 @@ export interface FileRoutesByFullPath {
   '/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
+  '/rechnungen/$id/raten': typeof AppRechnungenIdRatenRoute
   '/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
   '/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
@@ -1308,6 +1322,7 @@ export interface FileRoutesByTo {
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
+  '/api/ratenzahlung/$id': typeof ApiRatenzahlungIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
@@ -1344,6 +1359,7 @@ export interface FileRoutesByTo {
   '/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
+  '/rechnungen/$id/raten': typeof AppRechnungenIdRatenRoute
   '/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
   '/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
@@ -1476,6 +1492,7 @@ export interface FileRoutesById {
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/postfach/$id': typeof ApiPostfachIdRoute
   '/api/protokoll/$id': typeof ApiProtokollIdRoute
+  '/api/ratenzahlung/$id': typeof ApiRatenzahlungIdRoute
   '/api/rechnungsanhang/$id': typeof ApiRechnungsanhangIdRoute
   '/api/standardanhang/$id': typeof ApiStandardanhangIdRoute
   '/api/sv-protokoll/$id': typeof ApiSvProtokollIdRoute
@@ -1512,6 +1529,7 @@ export interface FileRoutesById {
   '/_app/lohn/bescheinigung/$jahr': typeof AppLohnBescheinigungJahrRoute
   '/_app/lohn/mitarbeiter/$id': typeof AppLohnMitarbeiterIdRoute
   '/_app/lohn/mitarbeiter/neu': typeof AppLohnMitarbeiterNeuRoute
+  '/_app/rechnungen/$id_/raten': typeof AppRechnungenIdRatenRoute
   '/_app/rechnungen/mahnwesen/$id': typeof AppRechnungenMahnwesenIdRoute
   '/_app/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/_app/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
@@ -1644,6 +1662,7 @@ export interface FileRouteTypes {
     | '/api/oauth/token'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
+    | '/api/ratenzahlung/$id'
     | '/api/rechnungsanhang/$id'
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
@@ -1680,6 +1699,7 @@ export interface FileRouteTypes {
     | '/lohn/bescheinigung/$jahr'
     | '/lohn/mitarbeiter/$id'
     | '/lohn/mitarbeiter/neu'
+    | '/rechnungen/$id/raten'
     | '/rechnungen/mahnwesen/$id'
     | '/rechnungen/wiederkehrend/$id'
     | '/rechnungen/wiederkehrend/neu'
@@ -1810,6 +1830,7 @@ export interface FileRouteTypes {
     | '/api/oauth/token'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
+    | '/api/ratenzahlung/$id'
     | '/api/rechnungsanhang/$id'
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
@@ -1846,6 +1867,7 @@ export interface FileRouteTypes {
     | '/lohn/bescheinigung/$jahr'
     | '/lohn/mitarbeiter/$id'
     | '/lohn/mitarbeiter/neu'
+    | '/rechnungen/$id/raten'
     | '/rechnungen/mahnwesen/$id'
     | '/rechnungen/wiederkehrend/$id'
     | '/rechnungen/wiederkehrend/neu'
@@ -1977,6 +1999,7 @@ export interface FileRouteTypes {
     | '/api/oauth/token'
     | '/api/postfach/$id'
     | '/api/protokoll/$id'
+    | '/api/ratenzahlung/$id'
     | '/api/rechnungsanhang/$id'
     | '/api/standardanhang/$id'
     | '/api/sv-protokoll/$id'
@@ -2013,6 +2036,7 @@ export interface FileRouteTypes {
     | '/_app/lohn/bescheinigung/$jahr'
     | '/_app/lohn/mitarbeiter/$id'
     | '/_app/lohn/mitarbeiter/neu'
+    | '/_app/rechnungen/$id_/raten'
     | '/_app/rechnungen/mahnwesen/$id'
     | '/_app/rechnungen/wiederkehrend/$id'
     | '/_app/rechnungen/wiederkehrend/neu'
@@ -2095,6 +2119,7 @@ export interface RootRouteChildren {
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
   ApiPostfachIdRoute: typeof ApiPostfachIdRoute
   ApiProtokollIdRoute: typeof ApiProtokollIdRoute
+  ApiRatenzahlungIdRoute: typeof ApiRatenzahlungIdRoute
   ApiRechnungsanhangIdRoute: typeof ApiRechnungsanhangIdRoute
   ApiStandardanhangIdRoute: typeof ApiStandardanhangIdRoute
   ApiSvProtokollIdRoute: typeof ApiSvProtokollIdRoute
@@ -2973,6 +2998,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProtokollIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ratenzahlung/$id': {
+      id: '/api/ratenzahlung/$id'
+      path: '/api/ratenzahlung/$id'
+      fullPath: '/api/ratenzahlung/$id'
+      preLoaderRoute: typeof ApiRatenzahlungIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/rechnungsanhang/$id': {
       id: '/api/rechnungsanhang/$id'
       path: '/api/rechnungsanhang/$id'
@@ -3111,6 +3143,13 @@ declare module '@tanstack/react-router' {
       path: '/lohn/mitarbeiter/neu'
       fullPath: '/lohn/mitarbeiter/neu'
       preLoaderRoute: typeof AppLohnMitarbeiterNeuRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rechnungen/$id_/raten': {
+      id: '/_app/rechnungen/$id_/raten'
+      path: '/rechnungen/$id/raten'
+      fullPath: '/rechnungen/$id/raten'
+      preLoaderRoute: typeof AppRechnungenIdRatenRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/rechnungen/mahnwesen/': {
@@ -3361,6 +3400,7 @@ interface AppRouteChildren {
   AppLohnBescheinigungJahrRoute: typeof AppLohnBescheinigungJahrRoute
   AppLohnMitarbeiterIdRoute: typeof AppLohnMitarbeiterIdRoute
   AppLohnMitarbeiterNeuRoute: typeof AppLohnMitarbeiterNeuRoute
+  AppRechnungenIdRatenRoute: typeof AppRechnungenIdRatenRoute
   AppRechnungenMahnwesenIdRoute: typeof AppRechnungenMahnwesenIdRoute
   AppRechnungenWiederkehrendIdRoute: typeof AppRechnungenWiederkehrendIdRoute
   AppRechnungenWiederkehrendNeuRoute: typeof AppRechnungenWiederkehrendNeuRoute
@@ -3449,6 +3489,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLohnBescheinigungJahrRoute: AppLohnBescheinigungJahrRoute,
   AppLohnMitarbeiterIdRoute: AppLohnMitarbeiterIdRoute,
   AppLohnMitarbeiterNeuRoute: AppLohnMitarbeiterNeuRoute,
+  AppRechnungenIdRatenRoute: AppRechnungenIdRatenRoute,
   AppRechnungenMahnwesenIdRoute: AppRechnungenMahnwesenIdRoute,
   AppRechnungenWiederkehrendIdRoute: AppRechnungenWiederkehrendIdRoute,
   AppRechnungenWiederkehrendNeuRoute: AppRechnungenWiederkehrendNeuRoute,
@@ -3532,6 +3573,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthTokenRoute: ApiOauthTokenRoute,
   ApiPostfachIdRoute: ApiPostfachIdRoute,
   ApiProtokollIdRoute: ApiProtokollIdRoute,
+  ApiRatenzahlungIdRoute: ApiRatenzahlungIdRoute,
   ApiRechnungsanhangIdRoute: ApiRechnungsanhangIdRoute,
   ApiStandardanhangIdRoute: ApiStandardanhangIdRoute,
   ApiSvProtokollIdRoute: ApiSvProtokollIdRoute,

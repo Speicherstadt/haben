@@ -68,9 +68,9 @@ describe.skipIf(!testDatabaseUrl)("Raten in den offenen Posten (Postgres, #4065)
       {
         invoiceId: ids.raten,
         installments: [
-          { dueDate: "2026-11-01", amount: 50_000 },
+          { dueDate: "2026-11-02", amount: 50_000 },
           { dueDate: "2026-12-01", amount: 50_000 },
-          { dueDate: "2027-01-01", amount: 19_000 },
+          { dueDate: "2027-01-04", amount: 19_000 },
         ],
       },
       "2026-10-15",
@@ -83,9 +83,9 @@ describe.skipIf(!testDatabaseUrl)("Raten in den offenen Posten (Postgres, #4065)
 
     expect(offen.receivables.map((p) => ({ id: p.id, dueDate: p.dueDate, gross: p.gross, open: p.open, tage: p.daysOverdue, rate: p.rate }))).toEqual([
       { id: ids.normal, dueDate: "2026-09-15", gross: 119_000, open: 119_000, tage: 78, rate: undefined },
-      { id: ids.raten, dueDate: "2026-11-01", gross: 50_000, open: 30_000, tage: 31, rate: { nr: 1, von: 3 } },
+      { id: ids.raten, dueDate: "2026-11-02", gross: 50_000, open: 30_000, tage: 30, rate: { nr: 1, von: 3 } },
       { id: ids.raten, dueDate: "2026-12-01", gross: 50_000, open: 50_000, tage: 1, rate: { nr: 2, von: 3 } },
-      { id: ids.raten, dueDate: "2027-01-01", gross: 19_000, open: 19_000, tage: -30, rate: { nr: 3, von: 3 } },
+      { id: ids.raten, dueDate: "2027-01-04", gross: 19_000, open: 19_000, tage: -33, rate: { nr: 3, von: 3 } },
     ]);
     expect(offen).toMatchObject({ receivablesTotal: 119_000 + 99_000, receivablesOverdue: 119_000 + 80_000 });
   });

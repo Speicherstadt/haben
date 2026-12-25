@@ -112,6 +112,7 @@ const STEUERBERATUNG_LAEDT = [
   "kennzeichen.ts",
   "konten/$jahr.ts",
   "mahnung/$id.ts",
+  "ratenzahlung/$id.ts",
   "rechnung/$id.$datei.ts",
   "rechnungsanhang/$id.ts",
   "vorschaubild/$art.$id.ts",

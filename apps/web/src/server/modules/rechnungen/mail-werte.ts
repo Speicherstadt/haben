@@ -1,11 +1,11 @@
-import { datumDeutsch, DUNNING_LEVELS, type DunningLevel, formatEuro, formatPercent, type MAIL_PLACEHOLDERS, skontoFristen } from "@haben/core";
+import { datumDeutsch, DUNNING_LEVELS, type DunningLevel, formatEuro, formatPercent, type MAIL_PLACEHOLDERS, type Rate, skontoFristen } from "@haben/core";
 import { invoiceKindTitle, texts } from "@haben/dokumente";
 import type { schema } from "../../db/index.ts";
 import { kundenNamen } from "./beleg-platzhalter.ts";
 import { invoiceTitle } from "./invoice-document.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 
-/** Werte der Platzhalter in den E-Mail-Vorlagen von Rechnung, Mahnung und Angebot, für invoice-mail.ts */
+/** Werte der Platzhalter in den E-Mail-Vorlagen von Rechnung, Mahnung, Angebot und Ratenzahlung, für den Versand (invoice-mail.ts, ratenzahlung-mail.ts) */
 
 /** Betrag für die E-Mail in der Währung der Rechnung, wie auf dem PDF */
 export async function displayGross(invoice: typeof schema.invoices.$inferSelect): Promise<string> {
@@ -53,10 +53,17 @@ function germanDiscounts(skonto: ReturnType<typeof skontoTerms>): string {
   return skonto.map((s) => ` oder bis zum ${datumDeutsch(s.until)} abzüglich ${formatPercent(s.percent)} Skonto`).join("");
 }
 
-/** Mahnungen sind deutsch (auch das PDF), also auch Datum und Art in der Mail, selbst bei einer englischen Rechnung */
-export function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: typeof schema.invoices.$inferSelect): MailValues<"mahnung"> {
+/**
+ * Mahnungen sind deutsch (auch das PDF), also auch Datum und Art in der Mail, selbst bei einer englischen Rechnung.
+ * `faellig` ist bei einer Ratenzahlung (#4065) der Termin der ersten gemahnten Rate (gemahnteFaelligkeit)
+ */
+export function dunningValues(
+  dunning: typeof schema.dunnings.$inferSelect,
+  invoice: typeof schema.invoices.$inferSelect,
+  faellig: string,
+): MailValues<"mahnung"> {
   return {
-    ...invoiceValues(invoice, formatEuro(dunning.total), "de"),
+    ...invoiceValues({ ...invoice, dueDate: faellig }, formatEuro(dunning.total), "de"),
     stufe: DUNNING_LEVELS[dunning.level as DunningLevel].label,
     betrag: formatEuro(dunning.total),
     frist: datumDeutsch(dunning.dueDate),
@@ -73,5 +80,17 @@ export function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValue
     // In der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
     betrag: t.money(quote.gross),
     ...kundenNamen(quote.buyer),
+  };
+}
+
+/** Vereinbarung über Ratenzahlung (#4065) in der Sprache der Rechnung, wie das Schreiben */
+export function ratenzahlungValues(raten: readonly Rate[], invoice: typeof schema.invoices.$inferSelect): MailValues<"ratenzahlung"> {
+  const t = texts(invoice.language);
+  const { art, nummer, datum, kunde, ansprechpartner } = invoiceValues(invoice, "");
+  return {
+    ...{ art, nummer, datum, kunde, ansprechpartner },
+    betrag: t.money(raten.reduce((s, r) => s + r.amount, 0)),
+    anzahl: String(raten.length),
+    termin: t.date(raten[0]!.dueDate),
   };
 }

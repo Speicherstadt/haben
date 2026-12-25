@@ -14,13 +14,15 @@ import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.
 
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
+type Kind = "rechnung" | "mahnung" | "angebot" | "ratenzahlung";
+
 /** Zusätzliche Anhänge zur Auswahl gibt es bei Rechnung (#272) und Angebot (#415) */
 function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
   return "extraAttachments" in draft ? (draft.extraAttachments as { id: string; filename: string }[]) : [];
 }
 
 /** Hält Entwurf, Felder und lokal ausgewählte Anhänge des Versandformulars zusammen */
-function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) {
+function useMailFormState(kind: Kind, id: string) {
   const router = useRouter();
   const load = useServerFn(getMailDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
@@ -96,8 +98,8 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
 }
 
 /**
- * Formular zum Versand einer Rechnung, Mahnung oder eines Angebots per E-Mail. Empfänger, Betreff und Text kommen aus der
- * Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
+ * Formular zum Versand einer Rechnung, Mahnung, eines Angebots oder der Vereinbarung über Raten per E-Mail. Empfänger, Betreff
+ * und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für Art und Sprache (#2501), wählt man darunter.
  */
 export function SendMailForm({
   kind,
@@ -105,7 +107,7 @@ export function SendMailForm({
   id,
   onDone,
 }: {
-  kind: "rechnung" | "mahnung" | "angebot";
+  kind: Kind;
   /** Belegart der Rechnung (#3744) */
   art?: Belegart;
   id: string;
@@ -140,7 +142,8 @@ export function SendMailForm({
         return;
       }
       const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
-      const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
+      const ohneAuswahl = kind === "mahnung" || kind === "ratenzahlung";
+      const result = await send({ data: ohneAuswahl ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds: prepared.ids } } });
       if (result.ok) {
         onDone(`An ${state.to} gesendet.`);
         return;
@@ -184,7 +187,7 @@ export function SendMailForm({
       style={{ gap: 10 }}
       onSubmit={onSubmit}
       noValidate
-      aria-label={`${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`}
+      aria-label={`${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot", ratenzahlung: "Ratenzahlung" }[kind]} per E-Mail senden`}
     >
       {state.draft.absender && (
         <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
