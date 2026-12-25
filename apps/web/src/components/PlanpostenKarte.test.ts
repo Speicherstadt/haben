@@ -23,7 +23,7 @@ const entnahme: PlanpostenStand = {
 const kaution: PlanpostenStand = { ...entnahme, id: "p2", text: "Kaution", rhythmus: null, ersterTermin: "2026-11-19", abgelaufenAm: "2026-11-19" };
 
 const karte = (planposten: PlanpostenStand[], aendern: boolean) =>
-  renderToStaticMarkup(createElement(PlanpostenKarte, { planposten, bis: "2027-02-18", offen: undefined, onOffen: () => {}, aendern }));
+  renderToStaticMarkup(createElement(PlanpostenKarte, { planposten, bis: "2027-02-18", offen: undefined, onOffen: () => Promise.resolve(), aendern }));
 
 describe("Karte „Planposten“", () => {
   it.each([

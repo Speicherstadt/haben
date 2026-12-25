@@ -55,14 +55,14 @@ export function PlanpostenKarte({
   bis: string;
   /** ID des Planpostens im Dialog, `NEUER_PLANPOSTEN` oder nichts */
   offen: string | undefined;
-  onOffen: (id: string | undefined) => void;
+  onOffen: (id: string | undefined) => Promise<void>;
   aendern: boolean;
 }) {
   const { notice, setNotice } = useAction();
   const gewaehlt = planposten.find((p) => p.id === offen);
   const oeffnen = (id: string) => {
     setNotice(null);
-    onOffen(id);
+    void onOffen(id);
   };
   return (
     <section className="card" aria-labelledby="liq-planposten-titel">
@@ -88,12 +88,9 @@ export function PlanpostenKarte({
           key={offen}
           planposten={gewaehlt ?? null}
           bis={bis}
-          onClose={() => onOffen(undefined)}
-          onDone={(text) => {
-            onOffen(undefined);
-            // Der Auslöser im Verlauf kann nach der Änderung fehlen
-            setNotice({ tone: "ok", text, fokus: true });
-          }}
+          onClose={() => void onOffen(undefined)}
+          // Erst schließen: Hinter dem offenen Dialog nimmt die Meldung keinen Fokus an, und der Auslöser kann jetzt fehlen
+          onDone={(text) => void onOffen(undefined).then(() => setNotice({ tone: "ok", text, fokus: true }))}
         />
       )}
     </section>
@@ -103,7 +100,7 @@ export function PlanpostenKarte({
 function PlanpostenTabelle({ planposten, onOeffnen }: { planposten: readonly PlanpostenStand[]; onOeffnen: ((id: string) => void) | undefined }) {
   const mitStatus = planposten.some((p) => p.abgelaufenAm !== null);
   return (
-    <ScrollTable className="report-table stack-table">
+    <ScrollTable className="report-table stack-table liq-planposten">
       <caption className="visually-hidden">Planposten</caption>
       <thead>
         <tr>
@@ -124,7 +121,7 @@ function PlanpostenTabelle({ planposten, onOeffnen }: { planposten: readonly Pla
       <tbody>
         {planposten.map((p) => (
           <tr key={p.id}>
-            <th scope="row" className="liq-planposten-text">
+            <th scope="row" className="liq-text">
               {p.text}
             </th>
             <td data-label="Termine">{planpostenTermine(p)}</td>

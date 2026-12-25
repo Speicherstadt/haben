@@ -173,7 +173,7 @@ function LiquiditaetPage() {
         />
       </section>
 
-      <PlanpostenKarte planposten={planposten} bis={vorschau.bis} offen={suche.planposten} onOffen={(id) => void planpostenOeffnen(id)} aendern={inhaber} />
+      <PlanpostenKarte planposten={planposten} bis={vorschau.bis} offen={suche.planposten} onOffen={planpostenOeffnen} aendern={inhaber} />
       {ruecklage && <SteuerRuecklageKarte bericht={ruecklage} heute={vorschau.heute} rolle={user.role} />}
       {/* Neu je Ansicht: Die Meldung nach dem Speichern gilt für den Horizont, in dem gespeichert wurde */}
       <MindestbestandKarte

@@ -122,7 +122,8 @@ export function PlanpostenDialog({
   function ausfuehren(aktion: () => Promise<unknown>, meldung: string) {
     void run(async () => {
       await aktion();
-      await router.invalidate();
+      // sync: erst die neue Vorschau, dann schließt der Dialog
+      await router.invalidate({ sync: true });
       onDone(meldung);
     });
   }
