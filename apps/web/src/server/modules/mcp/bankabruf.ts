@@ -104,7 +104,7 @@ async function fints(): Promise<Verbindung[]> {
       if (fintsVorgangOffen()) return { neu: 0, fehler: FINTS_BESCHAEFTIGT, hinweise: [] };
       const ergebnis = ausSchritt(await fintsAbrufenOhneTan(actor, c.id));
       if (ergebnis.fehler === null) return ergebnis;
-      // Wartet die Verbindung jetzt auf die Person, der eigene Satz: Die Bank könnte in ihrem die PIN wiederholen
+      // Wartet die Verbindung jetzt auf die Person, der eigene Satz statt dem der Bank: Er sagt, was in Haben zu tun ist
       const danach = (await listFintsConnections()).find((v) => v.id === c.id);
       return { ...ergebnis, fehler: (danach && FINTS_WARTET[danach.status]) ?? ergebnis.fehler };
     },
