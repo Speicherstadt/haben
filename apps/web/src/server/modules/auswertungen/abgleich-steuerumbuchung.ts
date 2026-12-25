@@ -12,6 +12,9 @@ import type { VorgangZeile } from "./abgleich-vorgang.ts";
  * Jahr der Zahlung (§ 16 Abs. 1 UStG); deshalb bleibt dieses Jahr genannt, die Nachbuchung selbst nicht.
  */
 
+/** Zeile einer Rechnung mit Verrechnung; `hinweis`, wenn ein späteres Jahr den Fehler ausgleicht */
+export type VerrechnungsZeile = VorgangZeile & { hinweis?: string };
+
 const SAETZE = [1900, 700] as const;
 
 const jeMonat = (changes: readonly AdvanceVatChange[], satz: number) => {
@@ -21,18 +24,18 @@ const jeMonat = (changes: readonly AdvanceVatChange[], satz: number) => {
   return monate;
 };
 
-const nachgebuchtHinweis = (nummer: string | null, year: number) =>
+export const nachgebuchtHinweis = (nummer: string | null, year: number) =>
   `Rechnung ${nummer ?? "ohne Nummer"}: Haben hat die Umsatzsteuer aus ${year} erst in einem späteren Jahr berichtigt, sie gehört aber ins Jahr ${year} (§ 16 Abs. 1 UStG). Kläre mit deiner Steuerberatung, ob die Umsatzsteuererklärung ${year} zu berichtigen ist. Wenn ja, darf der Betrag nicht zusätzlich in der neuen Voranmeldung bleiben.`;
 
 const bisEnde = (monate: ReadonlyMap<string, number>, ende: string) => [...monate].reduce((summe, [monat, tax]) => (monat <= ende ? summe + tax : summe), 0);
 
-export async function verrechneteSteuerumbuchungen(year: number, q: Db | Tx): Promise<(VorgangZeile & { hinweis?: string })[]> {
+export async function verrechneteSteuerumbuchungen(year: number, q: Db | Tx): Promise<VerrechnungsZeile[]> {
   const [verrechnung] = await q.select({ id: schema.invoiceSettlements.id }).from(schema.invoiceSettlements).limit(1);
   if (!verrechnung) return [];
   const zeitraum = kalenderjahrZeitraum(year);
   const [von, bis] = [zeitraum.von.slice(0, 7), zeitraum.bis.slice(0, 7)];
   const books = await loadCompany(q);
-  const zeilen: (VorgangZeile & { hinweis?: string })[] = [];
+  const zeilen: VerrechnungsZeile[] = [];
   for (const { original, postingChanges } of await advanceVatPlans(q, year)) {
     if (!(await hatVerrechnung(original, q))) continue;
     const gebucht = await gebuchteSteueranteile(original, q);
