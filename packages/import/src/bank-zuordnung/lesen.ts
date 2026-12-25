@@ -125,7 +125,10 @@ export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCs
   const { amount, direction } = columns;
   if (typeof direction === "number") {
     const read = amountFormat === "en" ? parseDotAmount : parseGermanAmount;
-    const rows = records.slice(headerRow + 1).map(({ cells }) => ({ cents: read(cells[amount ?? -1] ?? ""), value: cells[direction] ?? "" }));
+    const rows = records.slice(headerRow + 1).map(({ cells }) => {
+      const betrag = cells[amount ?? -1] ?? "";
+      return { cents: read(betrag), plus: betrag.includes("+"), value: cells[direction] ?? "" };
+    });
     if (amount === null || !suggestsDirection(header[direction] ?? "", rows)) columns.direction = null;
   }
   return { header, columns, amountFormat };

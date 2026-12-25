@@ -20,16 +20,17 @@ export function directionOf(value: string): "ausgang" | "eingang" | null {
 const EINDEUTIG = ["CdtDbtInd", "Soll/Haben-Kennzeichen", "S/H", "Debit/Credit"].map(normalizeColumnName);
 
 /**
- * Soll Haben die Spalte als Richtung vorschlagen? `rows` sind Betrag (null, wenn unlesbar) und Angabe je Zeile. Ein
- * eindeutiger Name genügt, sonst braucht es eine bekannte Angabe. Tragen die Beträge selbst ein Vorzeichen und sagt es
- * überall dasselbe, zählt es wie bisher und die Richtung bliebe nur im Weg.
+ * Soll Haben die Spalte als Richtung vorschlagen? `rows` sind je Zeile Betrag (null, wenn unlesbar), ob er ein Plus
+ * trägt, und die Angabe. Ein eindeutiger Name genügt, sonst braucht es eine bekannte Angabe. Tragen Beträge selbst ein
+ * Vorzeichen und widerspricht ihm keine Angabe, zählt es wie bisher und die Richtung bliebe nur im Weg. Ein Betrag von
+ * 0,00 € sagt dazu nichts.
  */
-export function suggestsDirection(name: string, rows: readonly { cents: number | null; value: string }[]): boolean {
+export function suggestsDirection(name: string, rows: readonly { cents: number | null; plus: boolean; value: string }[]): boolean {
   const known = rows.flatMap(({ cents, value }) => {
     const richtung = directionOf(value);
-    return richtung && cents !== null ? [{ minus: cents < 0, ausgang: richtung === "ausgang" }] : [];
+    return richtung && cents ? [{ minus: cents < 0, ausgang: richtung === "ausgang" }] : [];
   });
-  const signed = rows.some(({ cents }) => cents !== null && cents < 0);
+  const signed = rows.some(({ cents, plus }) => cents && (cents < 0 || plus));
   if (signed && known.every(({ minus, ausgang }) => minus === ausgang)) return false;
   return EINDEUTIG.includes(normalizeColumnName(name)) || rows.some(({ value }) => directionOf(value));
 }
