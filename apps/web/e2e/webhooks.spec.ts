@@ -53,6 +53,7 @@ test("Webhook anlegen, signiert testen, pausieren und löschen", async ({ page }
 
   await form.getByLabel("Wofür (optional)").fill("E2E-Empfänger");
   await form.getByRole("checkbox", { name: /rechnung\.bezahlt/ }).check();
+  await sitzungAuffrischen();
   await form.getByRole("button", { name: "Webhook anlegen" }).click();
   const secret = await karte.getByLabel(/Secret für/).inputValue();
   expect(secret).toMatch(/^whsec_/);

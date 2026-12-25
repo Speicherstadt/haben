@@ -50,7 +50,7 @@ export const createMcpTokenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(mcpTokenInputSchema)
   .handler(({ data, context }) => {
-    requireFreshLogin(context.user.signedInAt, "Ein API-Token legst du");
+    requireFreshLogin(context.user.signedInAt, "API-Tokens erzeugst du");
     return createMcpToken(data, new Date(), context.user.id);
   });
 
