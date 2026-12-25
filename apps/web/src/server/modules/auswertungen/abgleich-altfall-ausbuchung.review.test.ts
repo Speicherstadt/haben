@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Altfall #3820: Verrechnung nach einer Ausbuch
       { datum: "2025-10-10" },
     );
     const korrektur = await b.korrigieren(id, 700, 10_000, "2025-11-10");
-    await u.bank.writeOff(actor, { kind, invoiceId: id, date: "2025-12-05", amount: betrag });
+    await b.ausbuchenNur19(id, betrag, ["2025-12-05"], kind);
     return { id, korrektur };
   }
 
