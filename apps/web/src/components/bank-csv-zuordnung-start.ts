@@ -1,4 +1,13 @@
-import { type BankCsvField, type BankCsvFile, type BankCsvMapping, findSavedHeader, initialMapping } from "@haben/import/bank-zuordnung";
+import {
+  type BankCsvField,
+  type BankCsvFile,
+  type BankCsvMapping,
+  changesDuplicateDetection,
+  changesSign,
+  findSavedHeader,
+  initialMapping,
+  sameHeader,
+} from "@haben/import/bank-zuordnung";
 
 export type ZuordnungStart = {
   headerRow: number;
@@ -33,10 +42,28 @@ export function richtungenText(amounts: readonly number[]): string {
   return `${ausgaenge} ${ausgaenge === 1 ? "Ausgang" : "Ausgänge"}, ${eingaenge} ${eingaenge === 1 ? "Eingang" : "Eingänge"}`;
 }
 
+/** Hinweise, wenn die Zuordnung im Dialog von der am Konto gespeicherten für dieselbe Kopfzeile abweicht; sonst null */
+export function hinweiseZurZuordnung(stored: BankCsvMapping | null, next: BankCsvMapping): { dubletten: boolean; vorzeichen: boolean } | null {
+  if (!stored || !sameHeader(stored.header, next.header)) return null;
+  const vorzeichen = changesSign(stored, next);
+  return { dubletten: changesDuplicateDetection(stored, next) && !vorzeichen, vorzeichen };
+}
+
 /** Übernimmt das anfangs gewählte Konto, sobald die Kontenliste eintrifft, solange der Nutzer nicht selbst wählte. */
 export function kontoNachladen(konto: string, vorgabe: string, konten: readonly { id: string }[], manuellGeaendert: boolean): string {
   if (manuellGeaendert || !vorgabe || !konten.some((k) => k.id === vorgabe)) return konto;
   return vorgabe;
+}
+
+/** Zuordnung, mit der der Dialog für ein Konto beginnt; `chosen` ist eine von Hand gewählte Kopfzeile */
+export function zuordnungBeginnen(records: BankCsvFile["records"], stored: BankCsvMapping | null, chosen?: number): ZuordnungStart {
+  return initialMapping(records, stored, chosen);
+}
+
+/** Zuordnung nach dem Wechsel auf ein anderes Konto; `stored` ist dessen gespeicherte Zuordnung */
+export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile["records"], stored: BankCsvMapping | null): ZuordnungStart {
+  if (stored && findSavedHeader(records, stored.header) >= 0) return initialMapping(records, stored);
+  return bisher;
 }
 
 /**

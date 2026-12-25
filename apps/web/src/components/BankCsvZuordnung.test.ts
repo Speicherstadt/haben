@@ -3,7 +3,18 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
-import { kontoNachladen, mitSpalte, richtungenText, spalteWaehlen, vorzeichenZaehlt, zuordnungNachladen } from "./bank-csv-zuordnung-start.ts";
+import {
+  hinweiseZurZuordnung,
+  kontoNachladen,
+  mitSpalte,
+  richtungenText,
+  spalteWaehlen,
+  vorzeichenZaehlt,
+  type ZuordnungStart,
+  zuordnungBeginnen,
+  zuordnungFuerKonto,
+  zuordnungNachladen,
+} from "./bank-csv-zuordnung-start.ts";
 
 const RECORDS = [
   { line: 1, cells: ["Buchungstag", "Gegenpartei", "Text", "Betrag"] },
@@ -62,6 +73,155 @@ describe("zuordnungNachladen", () => {
   });
 });
 
+/*
+ * Regel: Nach dem Wechsel auf Konto B zeigt der Dialog, was er zeigte, wäre B zuerst gewählt worden. Was die Person im
+ * Dialog selbst gewählt hat, bleibt; was aus der Zuordnung von Konto A kam, geht.
+ */
+describe("Konto im Dialog wechseln (#521)", () => {
+  // Haben schlägt für diese Kopfzeile Buchungstag, Name der Gegenseite, Zweck, Betrag und die Richtung vor
+  const DATEI = [
+    { line: 1, cells: ["Buchungstag", "Name", "Zweck", "Betrag", "S/H", "Notiz"] },
+    { line: 2, cells: ["01.10.2026", "Hafen Immobilien", "Miete Oktober", "1190,00", "S", "privat"] },
+  ];
+  const HEADER = DATEI[0]!.cells;
+  /** Zuordnung von Konto A: ohne Richtung, umgekehrt, der Zweck aus „Notiz“ */
+  const KONTO_A: BankCsvMapping = { header: HEADER, columns: { bookingDate: 0, amount: 3, purpose: 5 }, amountFormat: "en", invertSign: true };
+  const ANDERE_KOPFZEILE: BankCsvMapping = { ...KONTO_A, header: ["Datum", "Wert"], columns: { bookingDate: 0, amount: 1 } };
+  const ohneKonto = () => zuordnungBeginnen(DATEI, null);
+  const beiA = () => zuordnungBeginnen(DATEI, KONTO_A);
+
+  it.each([
+    ["ohne gespeicherte Zuordnung", null],
+    ["mit einer Zuordnung für eine andere Kopfzeile", ANDERE_KOPFZEILE],
+  ])("Konto %s: Satz, Haken, Spalten und Zahlenformat von Konto A sind weg", (_fall, stored) => {
+    expect(beiA()).toMatchObject({ saved: true, mapping: KONTO_A });
+    const danach = zuordnungFuerKonto(beiA(), DATEI, stored);
+    expect(danach).toEqual(zuordnungBeginnen(DATEI, stored));
+    expect(danach.saved).toBe(false);
+    expect(danach.mapping).toMatchObject({ amountFormat: "de", columns: { purpose: 2, direction: 4 } });
+    expect(danach.mapping.invertSign ?? false).toBe(false);
+  });
+
+  it("Konto mit Zuordnung für dieselbe Kopfzeile: es gilt seine, auch über eigene Änderungen hinweg", () => {
+    const kontoB: BankCsvMapping = { ...KONTO_A, columns: { bookingDate: 0, amount: 3, direction: 4 }, amountFormat: "de", invertSign: false };
+    for (const bisher of [beiA(), spalteWaehlen(beiA(), "purpose", 2), ohneKonto()]) {
+      const danach = zuordnungFuerKonto(bisher, DATEI, kontoB);
+      expect(danach).toEqual(zuordnungBeginnen(DATEI, kontoB));
+      expect(danach).toMatchObject({ saved: true, mapping: kontoB });
+    }
+  });
+
+  it("zurück auf Konto A: wieder dessen Zuordnung", () => {
+    expect(zuordnungFuerKonto(zuordnungFuerKonto(beiA(), DATEI, null), DATEI, KONTO_A)).toEqual(beiA());
+  });
+
+  it("behält, was man ohne gespeicherte Zuordnung selbst gewählt hat, auch den Haken", () => {
+    const vonHand = spalteWaehlen(spalteWaehlen(ohneKonto(), "direction", null), "purpose", 5);
+    const mitHaken = { ...vonHand, mapping: { ...vonHand.mapping, invertSign: true } };
+    expect(zuordnungFuerKonto(mitHaken, DATEI, null)).toBe(mitHaken);
+    expect(zuordnungFuerKonto(mitHaken, DATEI, ANDERE_KOPFZEILE)).toBe(mitHaken);
+  });
+
+  it("behält eigene Änderungen an der Zuordnung von Konto A, aber nicht deren Rest", () => {
+    const geaendert = spalteWaehlen(beiA(), "counterpartyName", 5);
+    const danach = zuordnungFuerKonto(spalteWaehlen(geaendert, "purpose", null), DATEI, null);
+    // Wie Konto B zuerst gewählt und dort dieselben Felder geändert
+    const erwartet = spalteWaehlen(spalteWaehlen(ohneKonto(), "counterpartyName", 5), "purpose", null);
+    expect(danach.mapping).toEqual(erwartet.mapping);
+    expect(danach.mapping).toMatchObject({ amountFormat: "de", columns: { counterpartyName: 5, purpose: null, direction: 4 } });
+    expect(danach.mapping.invertSign ?? false).toBe(false);
+  });
+
+  it("behält ein selbst gewähltes Zahlenformat", () => {
+    const deutsch: BankCsvMapping = { ...KONTO_A, amountFormat: "de" };
+    const start = zuordnungBeginnen(DATEI, deutsch);
+    const danach = zuordnungFuerKonto({ ...start, saved: false, mapping: { ...start.mapping, amountFormat: "en" } }, DATEI, null);
+    expect(danach.mapping).toMatchObject({ amountFormat: "en", columns: { purpose: 2 } });
+  });
+
+  it("behält einen selbst gesetzten Haken, wenn das Vorzeichen beim neuen Konto noch zählt", () => {
+    const ohneHaken: BankCsvMapping = { ...KONTO_A, invertSign: false };
+    const gesetzt = (start: ZuordnungStart) => ({ ...start, saved: false, mapping: { ...start.mapping, invertSign: true } });
+    // Der Vorschlag bringt hier die Richtung mit; beides zusammen lehnte der Server ab
+    expect(zuordnungFuerKonto(gesetzt(zuordnungBeginnen(DATEI, ohneHaken)), DATEI, null).mapping).toMatchObject({
+      invertSign: false,
+      columns: { direction: 4 },
+    });
+    const ohneRichtung = DATEI.map(({ line, cells }) => ({ line, cells: cells.map((cell, i) => (i === 4 ? "" : cell)) }));
+    const stored: BankCsvMapping = { ...ohneHaken, header: ohneRichtung[0]!.cells };
+    expect(zuordnungFuerKonto(gesetzt(zuordnungBeginnen(ohneRichtung, stored)), ohneRichtung, null).mapping).toMatchObject({
+      invertSign: true,
+      columns: { direction: null },
+    });
+  });
+
+  it("sagt nach dem Wechsel nicht mehr, dass der Haken von Konto A entfällt", () => {
+    const mitRichtung = spalteWaehlen(beiA(), "direction", 4);
+    expect(mitRichtung.umkehrenEntfallen).toBe(true);
+    const danach = zuordnungFuerKonto(mitRichtung, DATEI, null);
+    expect(danach.umkehrenEntfallen ?? false).toBe(false);
+    expect(danach.mapping.columns.direction).toBe(4);
+  });
+
+  describe("steht die Kopfzeile von Konto A in einer anderen Zeile als der Vorschlag", () => {
+    // Haben schlägt Zeile 1 vor (mehr gefüllte Zellen), Konto A hat Zeile 2 gespeichert
+    const zeilen = [
+      { line: 1, cells: ["Auszug", "Musterbank", "Girokonto", "EUR"] },
+      { line: 2, cells: ["Buchungstag", "Zweck", "Betrag"] },
+      { line: 3, cells: ["01.10.2026", "Miete", "-5,00"] },
+    ];
+    const stored: BankCsvMapping = { header: zeilen[1]!.cells, columns: { bookingDate: 0, amount: 2 }, amountFormat: "de" };
+
+    it("gilt ohne eigene Änderung die vorgeschlagene Zeile", () => {
+      expect(zuordnungBeginnen(zeilen, null).headerRow).toBe(0);
+      expect(zuordnungFuerKonto(zuordnungBeginnen(zeilen, stored), zeilen, null)).toEqual(zuordnungBeginnen(zeilen, null));
+    });
+
+    it("bleibt die Zeile, wenn man sie selbst gewählt oder an ihren Spalten etwas geändert hat", () => {
+      const gewaehlt = zuordnungFuerKonto(zuordnungBeginnen(zeilen, stored, 1), zeilen, null);
+      expect(gewaehlt).toMatchObject({ headerRow: 1, saved: false, mapping: { columns: { purpose: 1 } } });
+      const geaendert = zuordnungFuerKonto(spalteWaehlen(zuordnungBeginnen(zeilen, stored), "valueDate", 0), zeilen, null);
+      expect(geaendert).toMatchObject({ headerRow: 1, saved: false, mapping: { columns: { valueDate: 0, purpose: 1 } } });
+    });
+  });
+
+  it("lädt die Kontenliste erst nach dem Öffnen den neuen Stand, bleibt keine frühere Zuordnung des Kontos stehen", () => {
+    // Das Konto merkt sich nur eine Zuordnung; inzwischen gilt sie für eine andere Kopfzeile
+    expect(zuordnungNachladen(beiA(), DATEI, ANDERE_KOPFZEILE, false)).toEqual(ohneKonto());
+    const bearbeitet = spalteWaehlen(beiA(), "purpose", null);
+    expect(zuordnungNachladen(bearbeitet, DATEI, ANDERE_KOPFZEILE, true)).toBe(bearbeitet);
+  });
+});
+
+describe("Hinweise zu einer geänderten Zuordnung (#521)", () => {
+  const mitDatum = (mapping: BankCsvMapping): BankCsvMapping => ({ ...mapping, columns: { ...mapping.columns, bookingDate: 1 } });
+  const mitRichtung = (mapping: BankCsvMapping): BankCsvMapping => ({ ...mapping, columns: { ...mapping.columns, direction: 2, purpose: null } });
+  const umgekehrt: BankCsvMapping = { ...STORED, invertSign: true };
+
+  it("ändern sich Vorzeichen und Buchungstag zugleich, gelten beide Hinweise", () => {
+    expect(hinweiseZurZuordnung(STORED, mitDatum(umgekehrt))).toEqual({ dubletten: true, vorzeichen: true });
+    expect(hinweiseZurZuordnung(umgekehrt, mitDatum(STORED))).toEqual({ dubletten: true, vorzeichen: true });
+    expect(hinweiseZurZuordnung(STORED, mitRichtung(STORED))).toEqual({ dubletten: true, vorzeichen: true });
+    expect(hinweiseZurZuordnung(STORED, { ...umgekehrt, amountFormat: "en" })).toEqual({ dubletten: true, vorzeichen: true });
+  });
+
+  it("ändert sich nur das Vorzeichen, genügt die Warnung dazu: Sie nennt die Dubletten schon", () => {
+    expect(hinweiseZurZuordnung(STORED, umgekehrt)).toEqual({ dubletten: false, vorzeichen: true });
+    const richtung = { ...STORED, columns: { ...STORED.columns, direction: 2 } };
+    expect(hinweiseZurZuordnung(richtung, { ...richtung, columns: { ...richtung.columns, direction: null } })).toEqual({ dubletten: false, vorzeichen: true });
+  });
+
+  it("ändert sich nur der Buchungstag, steht nur der allgemeine Hinweis; ohne Änderung keiner", () => {
+    expect(hinweiseZurZuordnung(STORED, mitDatum(STORED))).toEqual({ dubletten: true, vorzeichen: false });
+    expect(hinweiseZurZuordnung(STORED, { ...STORED, invertSign: false })).toEqual({ dubletten: false, vorzeichen: false });
+  });
+
+  it("vergleicht nur mit einer Zuordnung für dieselbe Kopfzeile", () => {
+    expect(hinweiseZurZuordnung(null, umgekehrt)).toBeNull();
+    expect(hinweiseZurZuordnung({ ...STORED, header: ["Datum", "Wert"] }, umgekehrt)).toBeNull();
+  });
+});
+
 describe("Vorzeichen umkehren im Dialog (#521)", () => {
   const umgekehrt: BankCsvMapping = { ...STORED, invertSign: true };
 
@@ -110,8 +270,8 @@ describe("Ansagen zum Vorzeichen im Dialog (#521)", () => {
 });
 
 describe("Hinweise unter „Vorzeichen umkehren“ (#521)", () => {
-  const html = (props: { geaendert?: boolean; entfallen?: boolean; mapping?: BankCsvMapping }) =>
-    renderToStaticMarkup(createElement(VorzeichenFeld, { mapping: STORED, geaendert: false, entfallen: false, onInvertSign: () => {}, ...props }));
+  const html = (props: { geaendert?: boolean; entfallen?: boolean; offen?: string | null; mapping?: BankCsvMapping }) =>
+    renderToStaticMarkup(createElement(VorzeichenFeld, { mapping: STORED, geaendert: false, entfallen: false, offen: null, onInvertSign: () => {}, ...props }));
 
   it("hält die Live-Region leer bereit, damit der Screenreader einen neuen Hinweis ansagt", () => {
     expect(html({})).toContain('aria-live="polite"></div>');
@@ -135,6 +295,20 @@ describe("Hinweise unter „Vorzeichen umkehren“ (#521)", () => {
     const mitRichtung = html({ entfallen: true, mapping: { ...STORED, columns: { ...STORED.columns, direction: 2 } } });
     expect(mitRichtung).not.toContain("checkbox");
     expect(mitRichtung).toContain("„Vorzeichen umkehren“ entfällt");
+  });
+});
+
+describe("Spalte „Soll/Haben-Kennzeichen“ im Dialog (#521)", () => {
+  const html = (offen: string | null) =>
+    renderToStaticMarkup(createElement(VorzeichenFeld, { mapping: STORED, geaendert: false, entfallen: false, offen, onInvertSign: () => {} }));
+
+  it("warnt mit dem Namen der Spalte, solange sie nicht zugeordnet ist, und führt zur Doku", () => {
+    const warnung = html("Soll-/Haben-Kennzeichen");
+    expect(warnung).toMatch(/aria-live="polite"><div class="banner">/);
+    expect(warnung).toContain("„Soll-/Haben-Kennzeichen“ sagt wohl, was ein Ausgang ist.");
+    expect(warnung).toContain("DATEV-Buchungsstapel");
+    expect(warnung).toContain('href="https://haben.app/bank-spaltenzuordnung.html#richtung-und-vorzeichen"');
+    expect(html(null)).not.toContain("DATEV");
   });
 });
 

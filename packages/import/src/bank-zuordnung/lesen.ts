@@ -134,6 +134,11 @@ export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCs
   return { header, columns, amountFormat };
 }
 
+/** Name der Spalte, die wohl die Richtung nennt, die Haben aber nicht von selbst zuordnet; sonst null */
+export function unassignedDirection(_records: CsvRow[], _headerRow: number, _mapping: BankCsvMapping): string | null {
+  return null;
+}
+
 /**
  * Kopfzeile und Zuordnung, mit denen der Dialog beginnt: die am Konto gespeicherte, wenn ihre Kopfzeile in der Datei
  * steht, sonst ein Vorschlag. `chosen` ist eine von Hand gewählte Kopfzeile.

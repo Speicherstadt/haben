@@ -11,6 +11,7 @@ import {
   readBankCsv,
   sameMapping,
   suggestBankMapping,
+  unassignedDirection,
 } from "./index.ts";
 
 /*
@@ -123,7 +124,7 @@ describe("Richtung in eigener Spalte (#521)", () => {
     expect(lesen(file, am("BookgDt")).statement!.transactions[0]!.bookingDate).toBe("2026-01-02");
   });
 
-  it.each(["CdtDbtInd", "Soll/Haben", "Soll/Haben-Kennzeichen", "S/H", "Debit/Credit", "Richtung"])("schlägt die Spalte „%s“ vor", (name) => {
+  it.each(["CdtDbtInd", "Soll/Haben", "S/H", "Debit/Credit", "Richtung"])("schlägt die Spalte „%s“ vor", (name) => {
     const file = read(`Datum;Betrag;${name}\n01.10.2026;1,00;S\n`);
     expect(suggestBankMapping(file.records, 0).columns).toMatchObject({ amount: 1, direction: 2, debit: null, credit: null });
   });
@@ -137,7 +138,7 @@ describe("Richtung in eigener Spalte (#521)", () => {
     expect(suggestBankMapping(getrennt.records, 0).columns).toMatchObject({ amount: null, debit: 1, credit: 2, direction: null });
   });
 
-  it.each(["CdtDbtInd", "Soll/Haben-Kennzeichen", "S/H", "Debit/Credit"])(
+  it.each(["CdtDbtInd", "S/H", "Debit/Credit"])(
     "schlägt „%s“ schon wegen des Namens vor, auch ohne bekannte Angabe: Die Zeilen sind dann Fehler, keine Eingänge",
     (name) => {
       for (const wert of ["Zugang", ""]) {
@@ -232,6 +233,67 @@ describe("Richtung in eigener Spalte (#521)", () => {
     const vorschlag = suggestBankMapping(file.records, 0);
     expect(vorschlag.columns.direction).toBe(2);
     expect(betraege(file, vorschlag)).toEqual([-100]);
+  });
+});
+
+/*
+ * DATEV-Format, Buchungsstapel, Feld 2 „Soll-/Haben-Kennzeichen“: „bezieht sich auf das Feld #7 Konto“
+ * (developer.datev.de, Formatbeschreibung). Steht die Bank dort im Konto, ist S ein Eingang; steht sie im Gegenkonto, ein
+ * Ausgang. Ein Kontoauszug mit demselben Spaltennamen meint mit S immer einen Ausgang.
+ */
+describe("„Soll/Haben-Kennzeichen“ heißt auch das Feld im DATEV-Buchungsstapel (#521)", () => {
+  const offen = (file: BankCsvFile, mapping = suggestBankMapping(file.records, 0), headerRow = 0) => unassignedDirection(file.records, headerRow, mapping);
+  const auszug = (name: string, zeilen = "01.10.2026;1,00;S\n02.10.2026;2,00;H\n") => read(`Datum;Betrag;${name}\n${zeilen}`);
+
+  it.each(["Soll/Haben-Kennzeichen", "Soll-/Haben-Kennzeichen", "SOLL/HABEN-KENNZEICHEN"])("ordnet „%s“ nicht von selbst zu und nennt die Spalte", (name) => {
+    for (const zeilen of ["01.10.2026;1,00;S\n02.10.2026;2,00;H\n", "01.10.2026;1,00;Zugang\n", "01.10.2026;1,00;\n"]) {
+      const file = auszug(name, zeilen);
+      expect(suggestBankMapping(file.records, 0).columns).toMatchObject({ amount: 1, direction: null });
+      expect(offen(file)).toBe(name);
+    }
+  });
+
+  it("schlägt auch für einen Buchungsstapel keine Richtung vor: S ist dort je nach Konto Eingang oder Ausgang", () => {
+    // Dieselbe Einnahme über 119,00 € auf dem Bankkonto 1200, einmal als Konto (S), einmal als Gegenkonto (H)
+    const stapel = read("Umsatz;Soll/Haben-Kennzeichen;Konto;Gegenkonto;Datum\n119,00;S;1200;8400;01.10.2026\n119,00;H;8400;1200;01.10.2026\n");
+    expect(suggestBankMapping(stapel.records, 0).columns).toMatchObject({ amount: 0, direction: null });
+    expect(offen(stapel)).toBe("Soll/Haben-Kennzeichen");
+  });
+
+  it("liest die Spalte wie ein Kontoauszug, sobald man sie selbst zuordnet, und nennt sie dann nicht mehr", () => {
+    const file = auszug("Soll/Haben-Kennzeichen");
+    const zugeordnet = zuordnung(file, { amount: 1, direction: 2 });
+    expect(betraege(file, zugeordnet)).toEqual([-100, 200]);
+    expect(offen(file, zugeordnet)).toBeNull();
+  });
+
+  it("nennt die Spalte nicht, wenn das Vorzeichen am Betrag schon dasselbe sagt", () => {
+    expect(offen(auszug("Soll/Haben-Kennzeichen", "01.10.2026;-1,00;S\n02.10.2026;2,00;H\n"))).toBeNull();
+    expect(offen(auszug("Soll/Haben-Kennzeichen", "01.10.2026;-1,00;S\n02.10.2026;2,00;S\n"))).toBe("Soll/Haben-Kennzeichen");
+    const englisch = read("Date;Amount;Soll/Haben-Kennzeichen\n2026-10-01;-1.50;S\n2026-10-02;2.50;H\n");
+    expect(offen(englisch)).toBeNull();
+  });
+
+  it("nennt sie nicht ohne Betrag, neben Soll und Haben oder wenn eine andere Spalte die Richtung angibt", () => {
+    const getrennt = read("Datum;Soll;Haben;Soll/Haben-Kennzeichen\n01.10.2026;1,00;;S\n");
+    expect(offen(getrennt)).toBeNull();
+    const file = auszug("Soll/Haben-Kennzeichen");
+    expect(offen(file, zuordnung(file, { amount: null }))).toBeNull();
+    const iso = read("Datum;Betrag;Soll/Haben-Kennzeichen;CdtDbtInd\n01.10.2026;1,00;S;DBIT\n");
+    expect(suggestBankMapping(iso.records, 0).columns.direction).toBe(3);
+    expect(offen(iso)).toBeNull();
+  });
+
+  it("nennt sie nur für diesen Namen, nicht für „S/H“ oder „Soll/Haben“", () => {
+    for (const name of ["S/H", "Soll/Haben", "Richtung"]) {
+      const file = auszug(name);
+      expect(offen(file, zuordnung(file, { amount: 1 }))).toBeNull();
+    }
+  });
+
+  it("sieht nur Zeilen unter der Kopfzeile an", () => {
+    const kopfblock = read("Konto;4711;\nUmsätze;-3,00;H\nDatum;Betrag;Soll/Haben-Kennzeichen\n01.10.2026;-1,00;S\n02.10.2026;2,00;H\n");
+    expect(offen(kopfblock, suggestBankMapping(kopfblock.records, 2), 2)).toBeNull();
   });
 });
 
