@@ -1,13 +1,14 @@
-import { ALLE_KUNDEN, SZENARIO_TAGE, SZENARIO_TAGE_MAX, formatEuro, type NachDemEnde, type Szenario } from "@haben/core";
+import { ALLE_KUNDEN, ALLE_PLANPOSTEN, SZENARIO_TAGE, SZENARIO_TAGE_MAX, formatEuro, type NachDemEnde, type Planposten, type Szenario } from "@haben/core";
 import { useState } from "react";
 import { searchOptions } from "../lib/combobox.ts";
 import { formatDate } from "../lib/format.ts";
 import { Combobox } from "./Combobox.tsx";
 import { Field } from "./Field.tsx";
+import { Select } from "./Select.tsx";
 
 /*
- * Szenario der Liquiditätsvorschau (#2539): „Kunde zahlt N Tage später“. Auswahl und Satz über der Kurve,
- * der sagt, was gerade gerechnet wird. Gespeichert wird nichts, die Wahl steht in der Adresse.
+ * Szenario der Liquiditätsvorschau: „Kunde zahlt N Tage später“ (#2539) und „ohne diesen Planposten“ (#2760). Auswahl und Satz
+ * über der Kurve, der sagt, was gerade gerechnet wird. Gespeichert wird nichts, die Wahl steht in der Adresse.
  */
 
 interface Kunde {
@@ -66,6 +67,40 @@ export function SzenarioWahl({
   );
 }
 
+/** Einen oder alle Planposten weglassen (#2760): „Was, wenn ich den Laptop nicht kaufe?“ */
+export function PlanpostenWeglassen({
+  planposten,
+  wert,
+  onChange,
+}: {
+  planposten: readonly Pick<Planposten, "id" | "text">[];
+  wert: string | undefined;
+  onChange: (id: string | undefined) => void;
+}) {
+  return (
+    <Field label="Szenario: ohne Planposten">
+      {(control) => (
+        <Select
+          {...control}
+          value={wert ?? KEIN_SZENARIO.id}
+          options={[
+            { value: KEIN_SZENARIO.id, label: "Keinen weglassen" },
+            ...(planposten.length > 1 ? [{ value: ALLE_PLANPOSTEN, label: "Alle Planposten" }] : []),
+            ...planposten.map((p) => ({ value: p.id, label: p.text })),
+          ]}
+          onChange={(id) => onChange(id || undefined)}
+        />
+      )}
+    </Field>
+  );
+}
+
+/** „ohne Planposten „Laptop““, „ohne Planposten“ für alle */
+export function ohnePlanpostenText(planposten: readonly Pick<Planposten, "id" | "text">[], id: string): string {
+  const text = planposten.find((p) => p.id === id)?.text;
+  return text ? `ohne Planposten „${text}“` : "ohne Planposten";
+}
+
 /** Übernimmt beim Verlassen und mit Enter, nicht bei jeder Ziffer: Jede Änderung rechnet die Vorschau neu */
 function TageFeld({ tage, onChange }: { tage: number; onChange: (tage: number) => void }) {
   const [text, setText] = useState(String(tage));
@@ -107,12 +142,21 @@ function TageFeld({ tage, onChange }: { tage: number; onChange: (tage: number) =
   );
 }
 
+interface SzenarioHinweisProps {
+  /** Wer wie viele Tage später zahlt */
+  kunde?: { name: string; tage: number } | undefined;
+  /** Text aus `ohnePlanpostenText` */
+  ohne?: string | undefined;
+  bis: string;
+  nachDemEnde: NachDemEnde;
+}
+
 /** Was das Szenario rechnet und welche Eingänge es über das Ende hinaus schiebt; ohne den Satz wäre der niedrigere Endstand nicht zu erklären */
-export function SzenarioHinweis({ name, tage, bis, nachDemEnde }: { name: string; tage: number; bis: string; nachDemEnde: NachDemEnde }) {
+export function SzenarioHinweis({ kunde, ohne, bis, nachDemEnde }: SzenarioHinweisProps) {
   const { anzahl, betrag } = nachDemEnde;
   return (
     <p className="small">
-      Szenario: {name}, Zahlung {tage} {tage === 1 ? "Tag" : "Tage"} später.
+      Szenario: {[kunde && `${kunde.name}, Zahlung ${kunde.tage} ${kunde.tage === 1 ? "Tag" : "Tage"} später`, ohne].filter(Boolean).join("; ")}.
       {anzahl > 0 &&
         ` ${anzahl === 1 ? "Ein Eingang" : `${anzahl} Eingänge`} über ${formatEuro(betrag)} ${anzahl === 1 ? "kommt" : "kommen"} dadurch erst nach dem ${formatDate(bis)} und ${anzahl === 1 ? "fehlt" : "fehlen"} im Stand am Ende.`}
     </p>
