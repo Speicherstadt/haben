@@ -22,7 +22,8 @@ describe("Freigabe eines Laufs (#2638)", () => {
     expect(ohne.waehlbar.map((e) => e.id)).toEqual(["1", "3"]);
     expect(ohne.ausgeschlossen.map((e) => [e.id, e.grund])).toEqual([["2", "Keine Positionen"]]);
     const mit = aufteilen(entwuerfe, pruefung, true);
-    expect(mit.waehlbar.map((e) => e.id)).toEqual(["1"]);
+    // Der geprüfte Stand geht mit, sonst lehnte der Server jeden Entwurf ab
+    expect(mit.waehlbar.map((e) => [e.id, e.version])).toEqual([["1", "v"]]);
     expect(mit.ausgeschlossen.map((e) => [e.id, e.grund])).toEqual([
       ["2", "Keine Positionen"],
       ["3", "Der Kunde hat keine E-Mail-Adresse."],

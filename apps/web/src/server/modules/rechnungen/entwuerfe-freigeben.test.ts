@@ -217,6 +217,12 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       ]);
     }, 30_000);
 
+    it("innergemeinschaftliche Lieferungen gehen nur einzeln", async () => {
+      const id = await entwurf("1");
+      await sql`update invoices set tax_treatment = 'ig_lieferung' where id = ${id}`;
+      expect(await gruende([id])).toEqual(["Die USt-IdNr. des Kunden wird beim Festschreiben bestätigt. Schreibe diese Rechnung einzeln fest."]);
+    }, 30_000);
+
     it("Abschlagsrechnungen gehen nur einzeln", async () => {
       const id = await entwurf("1");
       await sql`update invoices set variant = 'abschlag' where id = ${id}`;
@@ -345,6 +351,22 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       expect((await freigabe.sendeFreigegebene(actor, ["keine-uuid"], LAUF)).map((e) => e.fehler)).toEqual([expect.stringMatching(/Fehler/)]);
     }, 30_000);
 
+    it("zwei Fenster zugleich vergeben jede Nummer und senden jede E-Mail einmal", async () => {
+      await mailSettings();
+      const ids = [await entwurf("1"), await entwurf("2"), await entwurf("3")];
+      const frei = (await pruefe(ids)).map(({ id, version }) => ({ id, version }));
+      const optionen = { ...LAUF, senden: true, umsatzStand: kleinunternehmerStand };
+      const [a, b] = await Promise.all([freigabe.gibEntwuerfeFrei(actor, frei, optionen), freigabe.gibEntwuerfeFrei(actor, frei, optionen)]);
+      // Je Rechnung hat genau ein Fenster festgeschrieben, das andere nennt sie als schon festgeschrieben, mit derselben Nummer
+      for (const [i, einer] of a.entries()) {
+        expect([einer, b[i]!].filter((e) => e.fehler === null)).toHaveLength(1);
+        expect(einer.nummer).toBe(b[i]!.nummer);
+        expect([einer.fehler, b[i]!.fehler]).toContainEqual(expect.stringMatching(/^Ist inzwischen schon festgeschrieben\./));
+      }
+      expect(new Set(a.map((e) => e.nummer)).size).toBe(3);
+      expect(sent).toHaveLength(3);
+    }, 30_000);
+
     it("mit Versand bleibt liegen, was zusätzliche Anhänge hat: Der Sammelversand nimmt sie nicht mit", async () => {
       await mailSettings();
       const [mit, imXml] = [await entwurf("1"), await entwurf("2", { attachmentsInEInvoice: true })];
@@ -391,6 +413,16 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       ]);
       expect(sent.map((m) => m.to)).toEqual(["abc@members.ebay.com", "abc@members.ebay.com", "voll@example.com"]);
       expect((await freigabe.freigabeLauf(LAUF)).ohneMail).toEqual([]);
+    }, 30_000);
+
+    it("nennt den jüngsten Fehler, und eine gemailte Mahnung zählt nicht als gemailte Rechnung", async () => {
+      const id = await entwurf("1");
+      await lauf([id]);
+      await sql`insert into mail_log (kind, recipient, invoice_id, subject, ok, error, created_at) values
+        ('rechnung', 'a@example.com', ${id}, 'Rechnung', false, 'Zweiter Fehler', now()),
+        ('rechnung', 'a@example.com', ${id}, 'Rechnung', false, 'Erster Fehler', now() - interval '1 hour'),
+        ('mahnung', 'a@example.com', ${id}, 'Mahnung', true, null, now())`;
+      expect((await freigabe.freigabeLauf(LAUF)).ohneMail).toMatchObject([{ id, fehler: "Zweiter Fehler" }]);
     }, 30_000);
 
     it("stornierte Rechnungen stehen nicht zum Senden an und gehen nicht hinaus", async () => {
