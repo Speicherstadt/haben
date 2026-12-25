@@ -120,8 +120,8 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
   );
 
   // Die Position zu 7 % fällt ganz weg: Zu diesem Satz bleibt kein Entgelt, nach dem sich die Rücknahme teilen ließe
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03" && f.leistung === null))(
-    "$versteuerung: zwei Sätze, die Korrektur nimmt die Position zu 7 % zurück",
+  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
+    "$versteuerung, Leistung $leistung: zwei Sätze, die Korrektur nimmt die Position zu 7 % zurück",
     async (fall) => {
       await firma(fall);
       const lehre = { ...LEHRE, satz: 700 as const };
