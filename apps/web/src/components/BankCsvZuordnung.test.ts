@@ -10,6 +10,7 @@ import {
   richtungenText,
   spalteWaehlen,
   vorzeichenZaehlt,
+  zeigtZurueckgesetzt,
   type ZuordnungStart,
   zuordnungBeginnen,
   zuordnungFuerKonto,
@@ -190,6 +191,30 @@ describe("Konto im Dialog wechseln (#521)", () => {
       // Auch nicht, wenn man daran etwas geändert hat: Die Änderung bleibt, der Rest war schon der Vorschlag
       const eigene = zuordnungFuerKonto(spalteWaehlen(wieVorschlag, "purpose", 5), DATEI, null);
       expect({ purpose: eigene.mapping.columns.purpose, zurueckgesetzt: eigene.zurueckgesetzt ?? false }).toEqual({ purpose: 5, zurueckgesetzt: false });
+    });
+  });
+
+  describe("Hinweis am Konto: „keine Zuordnung gespeichert“", () => {
+    const zurueckgesetzt = zuordnungFuerKonto(beiA(), DATEI, null);
+
+    it("steht da, solange das gewählte Konto keine für diese Datei hat, auch nach einer eigenen Änderung", () => {
+      for (const start of [zurueckgesetzt, spalteWaehlen(zurueckgesetzt, "purpose", null)]) {
+        expect(zeigtZurueckgesetzt(start, "konto-b", DATEI, null)).toBe(true);
+        expect(zeigtZurueckgesetzt(start, "konto-b", DATEI, ANDERE_KOPFZEILE)).toBe(true);
+      }
+    });
+
+    it("verschwindet, sobald die Kontenliste doch eine für diese Datei bringt", () => {
+      // Gewechselt, bevor die Liste nach dem Import neu geladen war: Der Dialog lädt nichts nach, der Satz wäre aber falsch
+      const bleibt = zuordnungNachladen(zurueckgesetzt, DATEI, KONTO_A, true);
+      expect(bleibt.zurueckgesetzt).toBe(true);
+      expect(zeigtZurueckgesetzt(bleibt, "konto-a", DATEI, KONTO_A)).toBe(false);
+    });
+
+    it("fehlt ohne Konto und wenn sich nichts geändert hat", () => {
+      expect(zeigtZurueckgesetzt(zurueckgesetzt, "", DATEI, null)).toBe(false);
+      expect(zeigtZurueckgesetzt(ohneKonto(), "konto-b", DATEI, null)).toBe(false);
+      expect(zeigtZurueckgesetzt(null, "konto-b", null, null)).toBe(false);
     });
   });
 

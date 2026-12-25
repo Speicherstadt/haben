@@ -85,6 +85,16 @@ export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile[
   return sameMapping(bisher.mapping, neu.mapping) ? neu : { ...neu, zurueckgesetzt: true };
 }
 
+/** Steht am Feld „Konto“, dass Haben den Vorschlag zeigt? */
+export function zeigtZurueckgesetzt(
+  start: ZuordnungStart | null,
+  konto: string,
+  _records: BankCsvFile["records"] | null,
+  _stored: BankCsvMapping | null,
+): boolean {
+  return Boolean(konto && start?.zurueckgesetzt);
+}
+
 /** Vorschlag, dazu alles, was die Person an der gespeicherten Zuordnung selbst geändert hat */
 function vorschlagMitAenderungen(
   { headerRow, kopfzeileGewaehlt, mapping }: ZuordnungStart,

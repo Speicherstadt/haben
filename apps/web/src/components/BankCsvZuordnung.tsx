@@ -27,6 +27,7 @@ import {
   kontoNachladen,
   richtungenText,
   spalteWaehlen,
+  zeigtZurueckgesetzt,
   zuordnungBeginnen,
   zuordnungFuerKonto,
   zuordnungNachladen,
@@ -162,7 +163,7 @@ export function BankCsvZuordnung({
             ? `„${file.name}“ mit der Zuordnung dieses Kontos. Eine geänderte gilt ab diesem Import.`
             : `Haben kennt das Format von „${file.name}“ nicht. Die Zuordnung merkt sich Haben am Konto.`}
         </p>
-        <Field label="Konto" error={error("konto")} hint={konto && start?.zurueckgesetzt ? ZURUECKGESETZT : undefined} announceHint>
+        <Field label="Konto" error={error("konto")} hint={zeigtZurueckgesetzt(start, konto, records, stored) ? ZURUECKGESETZT : undefined} announceHint>
           {(control) => (
             <select
               {...control}
