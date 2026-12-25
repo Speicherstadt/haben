@@ -136,7 +136,7 @@ export async function confirmationRebilledProblem(q: Db | Tx, original: Invoice)
     const overDelivered = () => total > delivered || overKnown(original, quantity, rows, knownHere, period.locked);
     const twice = rebilled.length > 0 || (forDeliveries && fromNotes.length > 0 && overDelivered());
     if (total <= Math.max(ordered?.quantity ?? 0, delivered) && !twice) continue;
-    const { deliveryNoteId, invoice } = fromNotes[0] ?? rebilled[0] ?? changed[0]!;
+    const { deliveryNoteId, invoice } = rebilled[0] ?? fromNotes[0] ?? changed[0]!;
     const way = deliveryNoteId
       ? "Die Lieferung ist seit dem Storno schon über einen Lieferschein"
       : "Die Leistung ist seit dem Storno schon über die Auftragsbestätigung";

@@ -165,6 +165,24 @@ describe.skipIf(!testDatabaseUrl)("Ersatzrechnung nach Neuberechnung über die A
       await expect(ersatz(original.id)).rejects.toThrow(meldung(zweite.number));
     }, 30_000);
 
+    it("Vorausrechnung neben der Rechnung aus dem Lieferschein neu berechnet: Die Meldung nennt die Neuberechnung", async () => {
+      const a = await bestaetigung(10_000);
+      const ls = await geliefert(a, "2026-10-05", 4_000);
+      const voraus = await berechnet(a, 6_000);
+      await storno(voraus.id);
+      await ausLieferschein(ls.id);
+      const zweite = await berechnet(a, 6_000);
+      await expect(ersatz(voraus.id)).rejects.toThrow(meldung(zweite.number));
+    }, 30_000);
+
+    it("eigener Leistungszeitraum nur auf der neuen Rechnung", async () => {
+      const a = await bestaetigung(12_000);
+      const original = await berechnet(a, 1_000);
+      await storno(original.id);
+      const zweite = await berechnet(a, 1_000, november);
+      await expect(ersatz(original.id)).rejects.toThrow(meldung(zweite.number));
+    }, 30_000);
+
     it("alles mit berichtigtem Leistungszeitraum neu berechnet: Zusammen wäre es mehr als bestätigt", async () => {
       const a = await bestaetigung(10_000, oktober);
       const original = await berechnet(a);
