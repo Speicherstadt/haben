@@ -51,6 +51,7 @@ describe("Planposten der Liquiditätsvorschau (#2760)", () => {
     ["einmalig nach dem Horizont", { rhythmus: null, ersterTermin: "2027-05-20" }, []],
     ["vierteljährlich, begonnen vor heute", { rhythmus: "P3M", ersterTermin: "2026-01-15" }, ["2027-01-15", "2027-04-15"]],
     ["jährlich, begonnen vor Jahren", { rhythmus: "P1Y", ersterTermin: "2020-02-29" }, ["2027-02-28"]],
+    ["monatlich seit mehr als zehn Jahren", { ersterTermin: "2010-01-05", ende: "2027-01-31" }, ["2026-12-05", "2027-01-05"]],
     [
       "am 31. in kürzeren Monaten der letzte Tag",
       { ersterTermin: "2026-10-31", ende: "2027-03-31" },

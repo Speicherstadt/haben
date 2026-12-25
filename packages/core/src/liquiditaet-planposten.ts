@@ -1,7 +1,7 @@
+import { vorlagenTermine } from "./bwa-plan-bekannt.ts";
 import type { LiquiditaetsPosten, Sicherheit } from "./liquiditaet.ts";
 import type { Cents } from "./money.ts";
 import { recurrenceLabel, type Recurrence } from "./recurrence.ts";
-import { nthRecurrenceDate } from "./recurring.ts";
 
 /*
  * Planposten der Liquiditätsvorschau (#2760): Zahlungen, die man erwartet, ohne dass es dazu schon Rechnung, Beleg oder
@@ -40,10 +40,8 @@ function termine({ ersterTermin, rhythmus, ende }: Pick<Planposten, "ersterTermi
   const letzter = ende !== null && ende < bis ? ende : bis;
   if (ersterTermin > letzter) return [];
   if (rhythmus === null) return [ersterTermin];
-  const ankertag = Number(ersterTermin.slice(8, 10));
-  const liste: string[] = [];
-  for (let termin = ersterTermin; termin <= letzter; termin = nthRecurrenceDate(ersterTermin, rhythmus, ankertag, liste.length)) liste.push(termin);
-  return liste;
+  const reihe = { nextDate: ersterTermin, recurrence: rhythmus, anchorDay: Number(ersterTermin.slice(8, 10)) };
+  return vorlagenTermine(reihe, ersterTermin, { von: ersterTermin, bis: letzter });
 }
 
 /**
