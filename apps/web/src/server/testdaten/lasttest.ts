@@ -1,3 +1,4 @@
+import { currentMonth, periodKey, previousPeriod } from "@haben/core";
 import { TESTZUGANG } from "./zugang.ts";
 
 /*
@@ -9,9 +10,8 @@ import { TESTZUGANG } from "./zugang.ts";
 const adresse = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
 
 /** Der Vormonat als `JJJJ-MM`: Dort liegen Zahlungen und die nächste Voranmeldung */
-const heute = new Date();
-const vormonat = new Date(Date.UTC(heute.getUTCFullYear(), heute.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-const [jahr, monat] = vormonat.split("-").map(Number);
+const { year: jahr, month: monat } = previousPeriod(currentMonth());
+const vormonat = periodKey({ year: jahr, month: monat });
 
 const SEITEN = [
   "/",
@@ -20,7 +20,6 @@ const SEITEN = [
   "/bank",
   `/buchungen?jahr=${jahr}&monat=${monat}`,
   "/konten",
-  "/umsatzsteuer",
   `/umsatzsteuer/${vormonat}`,
   "/auswertungen",
   "/kontakte",
