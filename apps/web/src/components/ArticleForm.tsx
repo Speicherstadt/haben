@@ -83,10 +83,11 @@ export function ArticleForm({
   const price = parseEuro(priceText);
   const { discounts, errors } = parseArticleDiscounts(rows, price);
   const { requiredFields, errors: requiredErrors } = parseRequiredFields(required);
+  const mitPflichtfeldern = required.length > 0;
   const check = useSubmitCheck<string>({
     description: description.trim() ? null : "Gib eine Bezeichnung ein.",
     price: price === null ? amountError("den Preis", 12_050) : null,
-    number: required.length > 0 && !number.trim() ? "Pflichtfelder brauchen eine Artikelnummer: An ihr erkennt Haben die Positionen mit dem Artikel." : null,
+    number: mitPflichtfeldern && !number.trim() ? "Gib eine Artikelnummer ein: An ihr erkennt Haben die Positionen, die nach den Pflichtfeldern fragen." : null,
     ...requiredErrors,
     ...errors,
   });
@@ -118,8 +119,17 @@ export function ArticleForm({
     <fieldset className="fieldset-plain stack" disabled={busy}>
       <div className="form-row cols-2">
         <ArticleTextFields initial={initial} article={article} description={description} onDescription={setDescription} error={check.error("description")} />
-        <Field label="Artikelnummer (optional)" error={check.error("number")}>
-          {(control) => <input {...control} name="number" value={number} onChange={(e) => setNumber(e.target.value)} maxLength={ITEM_NUMBER_MAX} />}
+        <Field label={mitPflichtfeldern ? "Artikelnummer" : "Artikelnummer (optional)"} error={check.error("number")}>
+          {(control) => (
+            <input
+              {...control}
+              name="number"
+              value={number}
+              onChange={(e) => setNumber(e.target.value)}
+              maxLength={ITEM_NUMBER_MAX}
+              required={mitPflichtfeldern}
+            />
+          )}
         </Field>
         <ArticlePriceFields initial={initial} units={units} priceText={priceText} onPrice={setPriceText} error={check.error("price")} />
         <Field label="Interne Notiz (optional)" style={{ gridColumn: "1 / -1" }}>

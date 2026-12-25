@@ -35,21 +35,33 @@ export function LineDetailWithRequired({
     <>
       {namen.length > 0 && (
         <div className="line-pflichtfelder">
-          {namen.map((name, i) => (
-            <Field key={name} className="line-cell" label={name} error={error(pflichtfeldSchluessel(line.key, i))}>
-              {(control) => (
-                <input
-                  {...control}
-                  aria-label={`${name} zu Position ${nummer}`}
-                  value={werte[i]}
-                  // Ein leeres Feld hat noch keine Zeile: Name, Doppelpunkt und Umbruch kommen mit dem ersten Zeichen dazu
-                  maxLength={werte[i] ? werte[i].length + platz : Math.max(0, platz - name.length - 3)}
-                  autoComplete="off"
-                  onChange={(e) => onChange(beschreibungAus(text, namen, werte.with(i, e.target.value)))}
-                />
-              )}
-            </Field>
-          ))}
+          {namen.map((name, i) => {
+            // Ein leeres Feld hat noch keine Zeile: Name, Doppelpunkt und Umbruch kommen mit dem ersten Zeichen dazu
+            const maxLength = werte[i] ? werte[i].length + platz : Math.max(0, platz - name.length - 3);
+            const voll = werte[i]!.length >= maxLength;
+            return (
+              <Field
+                key={name}
+                className="line-cell"
+                label={name}
+                hint={voll ? "Kein Platz mehr, kürze die Beschreibung." : undefined}
+                error={error(pflichtfeldSchluessel(line.key, i))}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    aria-label={`${name} zu Position ${nummer}`}
+                    // Ohne `required`: Der Entwurf lässt sich auch ohne die Angabe speichern
+                    aria-required="true"
+                    value={werte[i]}
+                    maxLength={maxLength}
+                    autoComplete="off"
+                    onChange={(e) => onChange(beschreibungAus(text, namen, werte.with(i, e.target.value)))}
+                  />
+                )}
+              </Field>
+            );
+          })}
         </div>
       )}
       <LineDetailField

@@ -12,11 +12,12 @@ export const pflichtfeldSchluessel = (key: number, feld: number) => `pos-${key}-
 export function pflichtfeldFehler(
   lines: readonly Pick<LineState, "key" | "itemNumber" | "description" | "detail">[],
   articles: readonly ArticleOption[],
+  meldung = (name: string) => `${name} fehlt.`,
 ): Record<string, string | null> {
   return Object.fromEntries(
     lines.flatMap((line) => {
       const fehlend = fehlendePflichtfelder(line, articles);
-      return pflichtfelderDer(line, articles).map((name, i) => [pflichtfeldSchluessel(line.key, i), fehlend.includes(name) ? `${name} fehlt.` : null]);
+      return pflichtfelderDer(line, articles).map((name, i) => [pflichtfeldSchluessel(line.key, i), fehlend.includes(name) ? meldung(name) : null]);
     }),
   );
 }

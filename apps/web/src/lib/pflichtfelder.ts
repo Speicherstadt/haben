@@ -17,12 +17,12 @@ export const vergleichbar = (text: string) => text.replace(/\s+/g, " ").trim().t
 
 /** Warum sich ein Pflichtfeld nicht so nennen lässt; null = es geht. `andere`: die übrigen Namen am selben Artikel */
 export function pflichtfeldNameFehler(name: string, andere: readonly string[]): string | null {
-  if (name.trim() === "") return "Name des Pflichtfelds fehlt.";
+  if (name.trim() === "") return "Gib dem Pflichtfeld einen Namen oder entferne es.";
   // Am ersten Doppelpunkt der Zeile endet der Name, und Listen- und Formatierungszeichen läse das Blatt als Auszeichnung
-  if (/[:*_`\p{Cc}\p{Zl}\p{Zp}]/u.test(name)) return "Name darf keinen Doppelpunkt, keine Zeichen * _ ` und keinen Zeilenumbruch enthalten.";
-  if (/^\s*(?:-|\d+\.)\s/.test(name)) return "Name darf nicht wie eine Liste beginnen.";
-  if (name.trim().length > PFLICHTFELD_NAME_MAX) return `Name darf höchstens ${PFLICHTFELD_NAME_MAX} Zeichen lang sein.`;
-  return andere.some((anderer) => vergleichbar(anderer) === vergleichbar(name)) ? "Diesen Namen gibt es schon." : null;
+  if (/[:*_`\p{Cc}\p{Zl}\p{Zp}]/u.test(name)) return "Lass im Namen Doppelpunkt, * _ ` und Zeilenumbruch weg.";
+  if (/^\s*(?:-|\d+\.)\s/.test(name)) return "Beginne den Namen nicht mit „-“ oder „1.“, das wäre auf dem Beleg eine Liste.";
+  if (name.trim().length > PFLICHTFELD_NAME_MAX) return `Kürze den Namen auf höchstens ${PFLICHTFELD_NAME_MAX} Zeichen.`;
+  return andere.some((anderer) => vergleichbar(anderer) === vergleichbar(name)) ? "Wähle einen anderen Namen, diesen gibt es schon." : null;
 }
 
 export interface PflichtfeldArtikel {

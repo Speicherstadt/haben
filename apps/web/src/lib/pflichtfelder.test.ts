@@ -82,7 +82,7 @@ describe("Name eines Pflichtfelds", () => {
   });
 
   test.each([
-    ["", /fehlt/],
+    ["", /oder entferne/],
     ["Nr.: alt", /Doppelpunkt/],
     ["*Nummer*", /Doppelpunkt/],
     ["Zwei\nZeilen", /Zeilenumbruch/],

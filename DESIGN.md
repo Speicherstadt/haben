@@ -175,6 +175,7 @@ In Rechnung, Angebot, Auftragsbestätigung und Serie hat eine Position keine Fl�
 - **Fluchten:** Art.-Nr., „Position hinzufügen“ und die Überschrift „Positionen“ stehen an der Kante der Karte, die Punkte des Griffs und das „+“ der leisen Knöpfe auf derselben Kante. Mülleimer, Summen und Netto/Brutto stehen am rechten Rand.
 - **Felder:** vorn Art.-Nr. und Bezeichnung (Platzhalter „Position 1“), darunter die Beschreibung, dahinter Menge mit Einheit in einem Rahmen (`ComboField`), Einzelpreis, USt, Rabatt und Betrag.
   - Jedes Feld nennt seinen Namen darüber, in jeder Breite, wie im Beleg. Einen Spaltenkopf gibt es nicht.
+  - Pflichtfelder des Artikels (`LineDetailWithRequired`) stehen zwischen Bezeichnung und Beschreibung, nebeneinander ab 220 px je Feld. Leer melden sie „Seriennummer fehlt.“ erst beim Festschreiben, in der Serie beim Speichern, wenn sie sofort festschreibt.
   - Platzhalter stehen in `--muted`, ohne Deckkraft.
   - Der Name über dem Preis nennt, wofür er gilt („Einzelpreis netto“ bzw. „brutto“), der Name für Screenreader ebenso.
   - Der Einzelpreis zeigt die Währung des Belegs im Feld („€“ oder der Code), der Betrag ebenso (`formatCurrency`).

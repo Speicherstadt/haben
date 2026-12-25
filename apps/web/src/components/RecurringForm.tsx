@@ -246,7 +246,8 @@ function vorlageStand(v: FormState, lines: LineState[], articles: ArticleOption[
   const taxNote = v.taxTreatment === "steuerfrei" ? (section4Note(v.taxDetails?.exemption) ?? v.exemptionReason) : v.exemptionReason;
   const { recurrence, schedule, fehler: feldFehler } = recurringScheduleState(v, lines, kleinunternehmer, taxNote);
   // Nur zum Festschreiben (#1142): Ein Entwurf lässt sich vor dem Festschreiben noch ergänzen
-  const fehler = v.mode === "festschreiben" ? { ...feldFehler, ...pflichtfeldFehler(lines, articles) } : feldFehler;
+  const pflichtfelder = () => pflichtfeldFehler(lines, articles, (name) => `${name} fehlt. Die Vorlage schreibt sofort fest und braucht die Angabe.`);
+  const fehler = v.mode === "festschreiben" ? { ...feldFehler, ...pflichtfelder() } : feldFehler;
   const valid = parsed.length > 0 && parsed.every((l) => l.valid) && Object.values(fehler).every((e) => e === null);
   const werte = recurrence === null ? null : vorlageWerte(v, { recurrence, parsed, taxNote, grossPrices });
   // Steht erst mit Termin, Intervall und Zahlungsziel: Daraus entstehen Datum, Leistungszeitraum und Fälligkeit. Nach

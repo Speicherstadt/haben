@@ -68,6 +68,6 @@ describe("Pflichtfelder am Artikel", () => {
     const rows = requiredFieldRows([" Seriennummer ", "Garantie bis", "seriennummer"]);
     const { requiredFields, errors } = parseRequiredFields(rows);
     expect(requiredFields).toEqual(["Seriennummer", "Garantie bis", "seriennummer"]);
-    expect(errors).toEqual({ "pflicht-alt-0": null, "pflicht-alt-1": null, "pflicht-alt-2": "Diesen Namen gibt es schon." });
+    expect(errors).toEqual({ "pflicht-alt-0": null, "pflicht-alt-1": null, "pflicht-alt-2": "Wähle einen anderen Namen, diesen gibt es schon." });
   });
 });

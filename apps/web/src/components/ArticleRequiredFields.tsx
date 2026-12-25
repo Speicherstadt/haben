@@ -44,7 +44,8 @@ export function ArticleRequiredFields({
     <EinklappAbschnitt id={id} titel="Pflichtfelder" kurz={rows.length === 1 ? "1 Pflichtfeld" : `${rows.length} Pflichtfelder`} {...section}>
       <div className="stack" style={{ gap: 12 }}>
         <p className="small muted" style={{ margin: 0 }}>
-          Etwa „Seriennummer“. Jede Rechnungsposition mit dem Artikel fragt danach, und ohne die Angabe lässt sich die Rechnung nicht festschreiben.
+          Jede Rechnungsposition mit dem Artikel fragt nach diesen Angaben, etwa der Seriennummer. Ohne sie lässt sich die Rechnung nicht festschreiben. Der
+          Artikel braucht dafür eine Artikelnummer.
         </p>
         {rows.map((row, i) => (
           <div className="form-row" key={row.key} style={{ display: "flex", gap: 8 }}>
