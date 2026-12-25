@@ -233,8 +233,8 @@ Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fe
 Zu Bestell- und Lieferscheinnummer gilt:
 
 - **Aus dem Kopf der Rechnung:** Nennt sie mehrere Lieferscheine, steht der erste da; Lieferscheine je Position liest Haben nicht.
-- **Wann sie fehlen:** Hat die KI den Beleg neu ausgelesen, fehlen beide, ebenso an einer [Neuerfassung](#stornieren-und-neu-erfassen); der stornierte Beleg behält sie. Wurde der Beleg mit Version 0.19.1 oder älter hochgeladen, fehlt die Lieferscheinnummer, mit 0.17.0 oder älter auch die Bestellnummer.
-- **Lesbar gemacht:** Es stehen höchstens die ersten 100 Zeichen da. Zeilenumbrüche werden zum Leerzeichen, unsichtbare Zeichen und Zeichen für die Schreibrichtung fallen weg.
+- **Wann sie fehlen:** Hat die KI den Beleg neu ausgelesen, fehlen beide, ebenso an einer [Neuerfassung](#stornieren-und-neu-erfassen); der stornierte Beleg behält sie. Auch an früher hochgeladenen Belegen können sie fehlen; Haben liest deren Datei nicht von selbst noch einmal.
+- **Bereinigt:** Es stehen höchstens die ersten 100 Zeichen da. Zeilenumbrüche und andere Steuerzeichen werden zum Leerzeichen; unsichtbare Formatzeichen, auch die für die Schreibrichtung, fallen weg.
 
 ## KI-Auslesung
 
