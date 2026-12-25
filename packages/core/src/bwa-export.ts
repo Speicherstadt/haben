@@ -2,6 +2,7 @@ import type { BwaZeileBetraege } from "./bwa-ansicht.ts";
 import { sichtbareZeilen } from "./bwa-ansicht.ts";
 import type { BwaForm, BwaKennzahl } from "./bwa-kennzahlen.ts";
 import type { BwaNachweisZeile } from "./bwa-nachweis.ts";
+import { BWA_PLAN_FORM43 } from "./bwa-plan-vergleich.ts";
 import { bwaKumuliertText, bwaZeitraumText, type Vergleich, type Zeitraum } from "./bwa-zeitraum.ts";
 import type { KleinunternehmerImZeitraum } from "./kleinunternehmer-stand.ts";
 import type { Kontenrahmen, Versteuerung } from "./kontenplan.ts";
@@ -38,6 +39,8 @@ export interface BwaExport {
   /** Wie „Leere Zeilen anzeigen“: auch Zeilen, die in allen Spalten 0 sind */
   leer: boolean;
   kennzahlen: { zeitraum: readonly BwaKennzahl[]; vergleich: readonly BwaKennzahl[] | null };
+  /** Warum der Vergleich entfällt oder was dabei zu beachten ist */
+  vergleichHinweise: readonly string[];
   /** Sätze zu Unvollständigem im Zeitraum (unvollstaendigText) */
   unvollstaendig: readonly string[];
   afaAnteilig: boolean;
@@ -71,7 +74,7 @@ const KLEINUNTERNEHMER = "Kleinunternehmer (§ 19 UStG)";
 
 const datumText = (iso: string) => iso.split("-").reverse().join(".");
 
-const VERGLEICH: Record<Vergleich, string> = { vorjahr: "Vorjahreszeitraum", vorperiode: "Vorperiode", keiner: "Kein Vergleich" };
+const VERGLEICH: Record<Vergleich, string> = { vorjahr: "Vorjahreszeitraum", vorperiode: "Vorperiode", plan: "Plan", keiner: "Kein Vergleich" };
 
 /** Ein Zeitraum ausgeschrieben mit seinen Tagen, „März 2026 (01.03.2026–31.03.2026)“; von–bis nur einmal */
 function mitTagen(z: Zeitraum): string {
@@ -87,6 +90,12 @@ function versteuerungText({ versteuerung, kleinunternehmer }: Pick<BwaExport, "v
   return versteuerung === "soll" ? "Soll (vereinbarte Entgelte)" : "Ist (vereinnahmte Entgelte)";
 }
 
+/** Vergleich im Kopf; entfällt der gewählte, sagen die Hinweise, warum */
+function vergleichText({ vergleichArt, vergleich }: BwaExport): string {
+  if (vergleich) return `${VERGLEICH[vergleichArt]}: ${mitTagen(vergleich)}`;
+  return vergleichArt === "keiner" ? VERGLEICH.keiner : `${VERGLEICH[vergleichArt]} entfällt, siehe Hinweise`;
+}
+
 /** Kopf der Datei: je Angabe Bezeichnung und Wert */
 export function bwaKopf(e: BwaExport): { label: string; wert: string }[] {
   return [
@@ -96,21 +105,48 @@ export function bwaKopf(e: BwaExport): { label: string; wert: string }[] {
     { label: "Versteuerung", wert: versteuerungText(e) },
     { label: "Zeitraum", wert: mitTagen(e.zeitraum) },
     { label: "Kumuliert", wert: mitTagen(e.kumuliert) },
-    { label: "Vergleich", wert: e.vergleich ? `${VERGLEICH[e.vergleichArt]}: ${mitTagen(e.vergleich)}` : VERGLEICH.keiner },
+    { label: "Vergleich", wert: vergleichText(e) },
     { label: "Stand", wert: `${datumText(e.stand)}, vorläufig: spätere Buchungen ändern die Zahlen` },
   ];
 }
 
-/** Hinweise am Ende: Unvollständiges im Zeitraum, dann die anteilige AfA */
-export const bwaHinweise = (e: BwaExport): string[] => [...e.unvollstaendig, ...(e.afaAnteilig ? [BWA_AFA_ANTEILIG] : [])];
+/** Hinweise am Ende: zum Vergleich, Unvollständiges im Zeitraum, dann die anteilige AfA */
+export const bwaHinweise = (e: BwaExport): string[] => [...e.vergleichHinweise, ...e.unvollstaendig, ...(e.afaAnteilig ? [BWA_AFA_ANTEILIG] : [])];
 
-/** Die Spalten wie auf der Seite: Zeitraum mit Anteil, Vergleich mit Abweichung, kumuliert (beim Vorjahr auch dort) */
-export function bwaSpalten(e: BwaExport): { zeitraum: string; vergleich: string | null; kumuliert: string; vergleichKumuliert: string | null } {
+/** Die Erläuterung der Form, mit Plan bei Form 43 dazu, was mit ihm vergleichbar ist */
+export const bwaErklaerung = (form: BwaForm, mitPlan: boolean): string =>
+  mitPlan && form === "form43" ? `${BWA_ERKLAERUNG.form43} ${BWA_PLAN_FORM43}` : BWA_ERKLAERUNG[form];
+
+/** Ob die Auswertung mit dem Plan vergleicht; entfällt der Vergleich, nicht */
+export const mitPlanvergleich = (e: Pick<BwaExport, "vergleichArt" | "vergleich">): boolean => e.vergleichArt === "plan" && e.vergleich !== null;
+
+/** Kopf der Vergleichsspalte, „Mär 2025“ oder „Plan Mär 2026“; null ohne Vergleich */
+export function bwaVergleichText(e: Pick<BwaExport, "vergleichArt" | "vergleich">): string | null {
+  if (!e.vergleich) return null;
+  return `${mitPlanvergleich(e) ? "Plan " : ""}${bwaZeitraumText(e.vergleich, true)}`;
+}
+
+export interface BwaSpalten {
+  zeitraum: string;
+  vergleich: string | null;
+  /** Über oder unter Plan */
+  richtung: string | null;
+  kumuliert: string;
+  vergleichKumuliert: string | null;
+  offen: string | null;
+}
+
+/** Die Spalten für Seite und Export: Zeitraum mit Anteil, Vergleich mit Abweichung, kumuliert (beim Vorjahr und Plan auch dort) */
+export function bwaSpalten(e: Pick<BwaExport, "zeitraum" | "kumuliert" | "vergleichArt" | "vergleich" | "vergleichKumuliert">): BwaSpalten {
+  const mitPlan = mitPlanvergleich(e);
+  const vergleichKumuliert = e.vergleichKumuliert && bwaKumuliertText(e.vergleichKumuliert);
   return {
     zeitraum: bwaZeitraumText(e.zeitraum, true),
-    vergleich: e.vergleich ? bwaZeitraumText(e.vergleich, true) : null,
+    vergleich: bwaVergleichText(e),
+    richtung: mitPlan ? "Zum Plan" : null,
     kumuliert: bwaKumuliertText(e.kumuliert),
-    vergleichKumuliert: e.vergleichKumuliert ? bwaKumuliertText(e.vergleichKumuliert) : null,
+    vergleichKumuliert: mitPlan && vergleichKumuliert ? `Plan ${vergleichKumuliert.replace("Kumuliert", "kumuliert")}` : vergleichKumuliert,
+    offen: mitPlan ? "Noch offen im Jahr" : null,
   };
 }
 
@@ -154,8 +190,10 @@ export function bwaToCsv(e: BwaExport): string {
       `${s.zeitraum} (EUR)`,
       "Anteil (%)",
       ...(s.vergleich ? [`${s.vergleich} (EUR)`, "Abweichung (EUR)", "Abweichung (%)"] : []),
+      ...(s.richtung ? [s.richtung] : []),
       `${s.kumuliert} (EUR)`,
       ...(s.vergleichKumuliert ? [`${s.vergleichKumuliert} (EUR)`] : []),
+      ...(s.offen ? [`${s.offen} (EUR)`] : []),
     ],
   );
   for (const z of bwaExportZeilen(e))
@@ -163,9 +201,11 @@ export function bwaToCsv(e: BwaExport): string {
       csvLabel(z.label),
       z.betrag,
       wert(z.anteil),
-      ...(s.vergleich ? [z.vergleich ?? 0, z.abweichung?.betrag ?? 0, wert(z.abweichung?.prozent)] : []),
+      ...(s.vergleich ? [wert(z.vergleich), wert(z.abweichung?.betrag), wert(z.abweichung?.prozent)] : []),
+      ...(s.richtung ? [z.plan?.richtung?.text ?? leer] : []),
       z.kumuliert,
-      ...(s.vergleichKumuliert ? [z.vergleichKumuliert ?? 0] : []),
+      ...(s.vergleichKumuliert ? [wert(z.vergleichKumuliert)] : []),
+      ...(s.offen ? [wert(z.plan?.offen)] : []),
     ]);
 
   rows.push([], ["Kennzahl", `${s.zeitraum} (%)`, ...(s.vergleich ? [`${s.vergleich} (%)`] : []), "Berechnung"]);
@@ -181,6 +221,12 @@ export function bwaToCsv(e: BwaExport): string {
     for (const p of z.davon) rows.push([label, leer, `davon ${p.bezeichnung}`, p.betrag, p.vermerk ?? leer]);
   }
 
-  rows.push([], ["Hinweise"], ["Erläuterung", BWA_ERKLAERUNG[e.form]], ["Anteil", `${BWA_ANTEIL[e.form]}.`], ...bwaHinweise(e).map((h) => ["Hinweis", h]));
+  rows.push(
+    [],
+    ["Hinweise"],
+    ["Erläuterung", bwaErklaerung(e.form, mitPlanvergleich(e))],
+    ["Anteil", `${BWA_ANTEIL[e.form]}.`],
+    ...bwaHinweise(e).map((h) => ["Hinweis", h]),
+  );
   return toCsv(rows);
 }

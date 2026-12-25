@@ -58,6 +58,7 @@ const beispiel: BwaExport = {
     zeitraum: [{ key: "rohertragsquote", label: "Rohertragsquote", erklaerung: "Rohertrag in % der Gesamtleistung", wert: 8_750 }],
     vergleich: [{ key: "rohertragsquote", label: "Rohertragsquote", erklaerung: "Rohertrag in % der Gesamtleistung", wert: 9_000 }],
   },
+  vergleichHinweise: [],
   unvollstaendig: [],
   afaAnteilig: true,
   nachweis: [
@@ -83,6 +84,29 @@ describe("BWA als PDF", () => {
     ]);
     expect(data.hinweise).toEqual(["Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende."]);
     expect(data.kopf.find((k) => k.label === "Firma")?.wert).toBe("Nordlicht Software GmbH");
+  });
+
+  it("mit dem Plan: Richtung und „Noch offen im Jahr“, nicht geplante Zeilen mit „–“", () => {
+    const [umsatz, bestand] = beispiel.zeilen;
+    const mitPlan: BwaExport = {
+      ...beispiel,
+      ...{ vergleichArt: "plan", vergleich: beispiel.zeitraum, vergleichKumuliert: beispiel.kumuliert, vergleichHinweise: ["Hinweis zum Plan"] },
+      zeilen: [
+        { ...umsatz!, plan: { richtung: { text: "Über Plan", bewertung: "besser" }, offen: 9_000_000 } },
+        { ...bestand!, betrag: 5_000, vergleich: null, vergleichKumuliert: null, abweichung: null, plan: { richtung: null, offen: null } },
+      ],
+    };
+    const data = bwaPdfData(mitPlan);
+    expect(data.spalten).toEqual([
+      ...["Position", "Mär 2026", "Anteil", "Plan Mär 2026", "Abweichung", "in %", "Zum Plan"],
+      ...["Kumuliert Jan–Mär 2026", "Plan kumuliert Jan–Mär 2026", "Noch offen im Jahr"],
+    ]);
+    expect(data.zeilen.map((z) => z.zellen)).toEqual([
+      ["Umsatzerlöse", "12.000,00", "100,0\u00a0%", "10.000,00", "2.000,00", "+20,0\u00a0%", "Über Plan", "30.000,00", "25.000,00", "90.000,00"],
+      ["Bestandsveränderungen", "50,00", "0,0\u00a0%", "–", "–", "–", "–", "0,00", "–", "–"],
+    ]);
+    expect(data.hinweise[0]).toBe("Hinweis zum Plan");
+    expect(buildBwaPdf(mitPlan).length).toBeGreaterThan(1_000);
   });
 
   it("Kontennachweis: Konten mit Summe der Zeile, darunter die Anlagen mit „davon“ und Vermerk", () => {

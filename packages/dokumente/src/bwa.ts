@@ -1,15 +1,16 @@
 import {
   BWA_ANTEIL,
-  BWA_ERKLAERUNG,
   BWA_TITEL,
   bwaAbweichungText,
   bwaAnteilText,
+  bwaErklaerung,
   bwaExportZeilen,
   bwaHinweise,
   bwaKopf,
   bwaSpalten,
   bwaZeitraumText,
   formatDecimal,
+  mitPlanvergleich,
   type BwaExport,
   type BwaNachweisPosten,
 } from "@haben/core";
@@ -23,6 +24,8 @@ import { renderBlattPdf } from "./pdf.ts";
  */
 
 const betrag = (cents: number) => formatDecimal(cents);
+/** „–“ in Zeilen, die niemand plant */
+const vergleichsbetrag = (cents: number | null | undefined) => (cents == null ? "–" : betrag(cents));
 
 const nachweisZeile = (p: BwaNachweisPosten, davon = false) => [
   p.konto ?? "",
@@ -41,7 +44,7 @@ export function bwaPdfData(e: BwaExport) {
     title: titel,
     untertitel: BWA_TITEL[e.form],
     kopf: bwaKopf(e),
-    erklaerung: [BWA_ERKLAERUNG[e.form], `Anteil: ${BWA_ANTEIL[e.form]}. Beträge in Euro.`],
+    erklaerung: [bwaErklaerung(e.form, mitPlanvergleich(e)), `Anteil: ${BWA_ANTEIL[e.form]}. Beträge in Euro.`],
     hinweise: bwaHinweise(e),
     kennzahlen: e.kennzahlen.zeitraum.map((k) => {
       const vgl = e.kennzahlen.vergleich?.find((v) => v.key === k.key);
@@ -57,8 +60,10 @@ export function bwaPdfData(e: BwaExport) {
       s.zeitraum,
       "Anteil",
       ...(s.vergleich ? [s.vergleich, "Abweichung", "in %"] : []),
+      ...(s.richtung ? [s.richtung] : []),
       s.kumuliert,
       ...(s.vergleichKumuliert ? [s.vergleichKumuliert] : []),
+      ...(s.offen ? [s.offen] : []),
     ],
     zeilen: bwaExportZeilen(e).map((z) => ({
       art: z.art,
@@ -66,9 +71,11 @@ export function bwaPdfData(e: BwaExport) {
         z.label,
         betrag(z.betrag),
         bwaAnteilText(z.anteil),
-        ...(s.vergleich ? [betrag(z.vergleich ?? 0), betrag(z.abweichung?.betrag ?? 0), bwaAbweichungText(z.abweichung?.prozent ?? null)] : []),
+        ...(s.vergleich ? [vergleichsbetrag(z.vergleich), vergleichsbetrag(z.abweichung?.betrag), bwaAbweichungText(z.abweichung?.prozent ?? null)] : []),
+        ...(s.richtung ? [z.plan?.richtung?.text ?? "–"] : []),
         betrag(z.kumuliert),
-        ...(s.vergleichKumuliert ? [betrag(z.vergleichKumuliert ?? 0)] : []),
+        ...(s.vergleichKumuliert ? [vergleichsbetrag(z.vergleichKumuliert)] : []),
+        ...(s.offen ? [vergleichsbetrag(z.plan?.offen)] : []),
       ],
     })),
     nachweisTitel: `Kontennachweis ${bwaZeitraumText(e.zeitraum)}`,

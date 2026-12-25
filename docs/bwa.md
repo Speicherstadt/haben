@@ -2,7 +2,7 @@
 title: "BWA: betriebswirtschaftliche Auswertung mit Vergleich"
 description: >-
   Einnahmen-Ausgaben-BWA nach DATEV-Form 43, Kurzfristige Erfolgsrechnung für bilanzierende Unternehmen, Kennzahlen,
-  Vorjahres- und Periodenvergleich, Drilldown mit „Warum?“, anteilige AfA, Export als CSV und PDF.
+  Vergleich mit Vorjahr, Vorperiode und Plan, Drilldown mit „Warum?“, anteilige AfA, Export als CSV und PDF.
 ---
 
 # BWA
@@ -15,9 +15,9 @@ Es ist eine eigene Auswertung von Haben, in EÜR-Jahren gegliedert wie die Einna
 | --- | --- |
 | Zeitraum | Zahlungen in EÜR-Jahren, Buchungen in Bilanzjahren im gewählten Zeitraum, beide Tage eingeschlossen; von–bis über höchstens drei Kalenderjahre |
 | Anteil | Erlöse in % der Summe der Erlöse, Kosten in % der Summe der Kosten (bei Bilanzierung [siehe unten](#bwa-für-gmbh-und-ug)), die übrigen Zeilen ohne Anteil, ebenso, wenn die Summe 0 oder negativ ist. |
-| Vergleich | **Vorjahreszeitraum**: dieselben Kalendertage ein Jahr früher, ganze Monate als ganze Monate (Februar mit Februar, auch im Schaltjahr); **Vorperiode**: gleich viele ganze Monate direkt davor (der Monat, das Quartal, das Jahr davor); bei einem freien Zeitraum, der nicht aus ganzen Monaten besteht, gleich viele Tage direkt davor |
+| Vergleich | **Vorjahreszeitraum**: dieselben Kalendertage ein Jahr früher, ganze Monate als ganze Monate (Februar mit Februar, auch im Schaltjahr); **Vorperiode**: gleich viele ganze Monate direkt davor (der Monat, das Quartal, das Jahr davor); bei einem freien Zeitraum, der nicht aus ganzen Monaten besteht, gleich viele Tage direkt davor; **Plan**: [siehe unten](#vergleich-mit-dem-plan) |
 | Abweichung, in % | Zeitraum minus Vergleich, in Prozent des Vergleichs; ohne Prozent, wenn der Vergleich 0 ist oder das Vorzeichen wechselt |
-| Kumuliert | Vom Beginn des Wirtschaftsjahres (meist 1. Januar) bis zum Ende des Zeitraums; beim Vorjahresvergleich daneben dasselbe im Vorjahr |
+| Kumuliert | Vom Beginn des Wirtschaftsjahres (meist 1. Januar) bis zum Ende des Zeitraums; beim Vorjahresvergleich daneben dasselbe im Vorjahr, mit Plan der Plan |
 
 Zeilen, die in allen Spalten 0 sind, fehlen, Summen und Ergebnisse ausgenommen; mit **Leere Zeilen anzeigen** steht jede Zeile der Form, etwa um die BWA Zeile für Zeile neben die der Steuerberatung zu legen.
 
@@ -61,6 +61,19 @@ Grenzen:
 
 - Ein Konto ohne Import meldet die BWA nicht, ebenso wenig Lücken mitten im Zeitraum, ein [stillgelegtes Konto](bank.md#konto-stilllegen) oder ein Konto, das mehr als 3 Monate vor dem Zeitraum endet.
 - In EÜR-Jahren stehen Zinserträge und andere steuerfreie Einnahmen bei den Erlösen, weil die EÜR sie in einer Zeile mit den steuerfreien Umsätzen führt.
+
+## Vergleich mit dem Plan
+
+**Plan** im Feld „Vergleich“ stellt den gespeicherten Plan des Wirtschaftsjahres neben die Zahlen, in Form 43 wie in Form 01. Dazu kommen zwei Spalten:
+
+- **Zum Plan:** „Über Plan“, „Unter Plan“ oder „Im Plan“. Die Farbe sagt, ob das dem Ergebnis hilft: Mehr Erlöse sind besser, mehr Kosten schlechter.
+- **Noch offen im Jahr:** Jahresplan minus kumuliertes Ist; negativ, wenn der Jahresplan schon überschritten ist.
+
+Ein Klick auf eine Zeile zeigt, woher ihr Planbetrag kommt, etwa „Dauerbelege“, „Bisherige Buchungen 2025, +5,0 %“ oder „Von Hand“.
+
+- „–“ steht in Zeilen, die niemand plant, etwa Umsatzsteuer und Vorsteuer. In EÜR-Jahren vergleichst du deshalb das **Ergebnis ohne Umsatzsteuer**, das nur hier steht.
+- In Bilanzjahren enthalten Summen und Ergebnisse auch Bestandsveränderungen und Beträge unter „Kontenklasse unbesetzt“, der Plan nicht. Gibt es sie, weist die BWA darauf hin.
+- Der Vergleich gilt für ganze Monate eines Wirtschaftsjahres. Bei einem angebrochenen Monat, über den Jahreswechsel oder ohne Plan entfällt er, und ein Hinweis sagt, warum.
 
 ## Export
 

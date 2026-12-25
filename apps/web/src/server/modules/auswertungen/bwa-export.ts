@@ -49,6 +49,7 @@ export async function bwaExport({ zeitraum, vergleich, leer }: BwaAuswahl, heute
     vergleichArt: vergleich,
     vergleich: bericht.vergleich,
     vergleichKumuliert: bericht.vergleichKumuliert,
+    vergleichHinweise: [...(bericht.vergleichHinweis ? [bericht.vergleichHinweis] : []), ...(bericht.plan?.hinweise ?? [])],
     stand: heute,
     zeilen: bericht.zeilen,
     leer,

@@ -42,6 +42,7 @@ const beispiel: BwaExport = {
     zeitraum: [{ key: "kostenquote", label: "Kostenquote", erklaerung: "Summe der Kosten in % der Erlöse", wert: 3_988 }],
     vergleich: [{ key: "kostenquote", label: "Kostenquote", erklaerung: "Summe der Kosten in % der Erlöse", wert: null }],
   },
+  vergleichHinweise: [],
   unvollstaendig: ["1 Beleg im Zeitraum oder ohne Datum noch nicht gebucht; fehlt in den Kosten."],
   afaAnteilig: true,
   nachweis: [
@@ -128,7 +129,10 @@ describe("Kopf und Spalten", () => {
   it("Vorperiode im Kopf; kumulierter Vergleich nur beim Vorjahr", () => {
     const vorperiode = { ...beispiel, vergleichArt: "vorperiode" as const, vergleich: { von: "2026-02-01", bis: "2026-02-28" }, vergleichKumuliert: null };
     expect(bwaKopf(vorperiode).find((k) => k.label === "Vergleich")?.wert).toBe("Vorperiode: Februar 2026 (01.02.2026–28.02.2026)");
-    expect(bwaSpalten(vorperiode)).toEqual({ zeitraum: "Mär 2026", vergleich: "Feb 2026", kumuliert: "Kumuliert Jan–Mär 2026", vergleichKumuliert: null });
+    expect(bwaSpalten(vorperiode)).toEqual({
+      ...{ zeitraum: "Mär 2026", vergleich: "Feb 2026", kumuliert: "Kumuliert Jan–Mär 2026", vergleichKumuliert: null },
+      ...{ richtung: null, offen: null },
+    });
   });
 
   it("Hinweise: Unvollständiges, dann die anteilige AfA, nur wenn es sie gibt", () => {
@@ -193,18 +197,49 @@ describe("BWA als CSV", () => {
     expect(csv).toContain("Vergleich;Kein Vergleich");
   });
 
+  it("Vergleich mit dem Plan: Richtung, Plan kumuliert und noch offen; nicht geplante Zeilen bleiben leer", () => {
+    const mitPlan: BwaExport = {
+      ...beispiel,
+      vergleichArt: "plan",
+      vergleich: beispiel.zeitraum,
+      vergleichKumuliert: beispiel.kumuliert,
+      vergleichHinweise: ["Hinweis zum Plan"],
+      zeilen: [
+        zeile("raum", "Raumkosten", "zeile", 60_000, 50_000, { plan: { richtung: { text: "Über Plan", bewertung: "schlechter" }, offen: 420_000 } }),
+        zeile("vorsteuer", "Vorsteuer", "zeile", 1_900, null, { plan: { richtung: null, offen: null } }),
+      ],
+    };
+    const csv = zeilen(bwaToCsv(mitPlan));
+    expect(csv).toContain("Vergleich;Plan: März 2026 (01.03.2026–31.03.2026)");
+    expect(csv).toContain(
+      "Position;Mär 2026 (EUR);Anteil (%);Plan Mär 2026 (EUR);Abweichung (EUR);Abweichung (%);Zum Plan;Kumuliert Jan–Mär 2026 (EUR);Plan kumuliert Jan–Mär 2026 (EUR);Noch offen im Jahr (EUR)",
+    );
+    expect(csv).toContain("Raumkosten;600,00;;500,00;100,00;20,00;Über Plan;1800,00;1000,00;4200,00");
+    expect(csv).toContain("Vorsteuer;19,00;;;;;;57,00;;");
+    expect(csv).toContain("Kennzahl;Mär 2026 (%);Plan Mär 2026 (%);Berechnung");
+    expect(csv.find((z) => z.startsWith("Erläuterung;"))).toContain("Ergebnis ohne Umsatzsteuer");
+    expect(csv).toContain("Hinweis;Hinweis zum Plan");
+  });
+
+  it("entfällt der gewählte Vergleich, steht im Kopf, welcher, und in den Hinweisen, warum", () => {
+    const csv = zeilen(bwaToCsv({ ...beispiel, vergleichArt: "plan", vergleich: null, vergleichKumuliert: null, vergleichHinweise: ["Kein Plan"] }));
+    expect(csv).toContain("Vergleich;Plan entfällt, siehe Hinweise");
+    expect(csv).toContain("Hinweis;Kein Plan");
+    expect(csv).toContain("Position;Mär 2026 (EUR);Anteil (%);Kumuliert Jan–Mär 2026 (EUR)");
+  });
+
   it("die Überleitung „+ nicht abziehbare Ausgaben“ ohne „+ “, damit der Formelschutz kein Hochkomma davorsetzt", () => {
     const label = "+ nicht abziehbare Ausgaben (Bewirtung 30 %, Gewerbesteuer)";
     const csv = zeilen(
       bwaToCsv({
         ...beispiel,
-        zeilen: [zeile("nichtAbziehbar", label, "zeile", 5_520, null)],
+        zeilen: [zeile("nichtAbziehbar", label, "zeile", 5_520, 0)],
         nachweis: [
           { key: "nichtAbziehbar", label, posten: [{ konto: "4650", bezeichnung: "Bewirtung", betrag: 5_520, vermerk: "nicht abziehbar" }], davon: [] },
         ],
       }),
     );
-    expect(csv).toContain("nicht abziehbare Ausgaben (Bewirtung 30 %, Gewerbesteuer);55,20;;0,00;0,00;;165,60;0,00");
+    expect(csv).toContain("nicht abziehbare Ausgaben (Bewirtung 30 %, Gewerbesteuer);55,20;;0,00;55,20;;165,60;0,00");
     expect(csv).toContain("nicht abziehbare Ausgaben (Bewirtung 30 %, Gewerbesteuer);4650;Bewirtung;55,20;nicht abziehbar");
     expect(csv.filter((z) => z.startsWith("'") || z.startsWith("+"))).toEqual([]);
   });

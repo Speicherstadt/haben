@@ -3,11 +3,15 @@ import { FORM43 } from "@haben/core";
 import { expect, test, type Locator } from "@playwright/test";
 import { SESSION, YEAR } from "./daten.ts";
 import { readFile } from "node:fs/promises";
+import { testClient } from "../src/server/test-db-client.ts";
+import { databaseUrlFuer } from "./durchlaeufe.ts";
+import { axeVerstoesse } from "./einrichtung.ts";
+import { HANDY } from "./kopfzeile.ts";
 
 /*
  * BWA (#1380) mit den Daten aus dem Grundbestand: von den Auswertungen aus öffnen, Zeitraum und Vergleich umschalten, eine Zeile
  * bis zur Rechnung aufklappen, „Warum?“ zum Vorjahr, leere Zeilen einblenden, Anteile und Kennzahlen, eine Zahlung ohne Beleg
- * bis zur Buchung im Kontenblatt, der Hinweis auf Unvollständiges (#1635).
+ * bis zur Buchung im Kontenblatt, der Hinweis auf Unvollständiges (#1635), der Vergleich mit dem Plan (#1611).
  */
 
 test.use({ storageState: SESSION });
@@ -217,6 +221,53 @@ test("BWA: Export als CSV und PDF, genau die gezeigte Auswahl ohne aufgeklappte 
   const pdfDatei = await pdfDownload;
   expect(pdfDatei.suggestedFilename()).toBe(`BWA-${YEAR}-Q1-Mustermann-IT-Max-Mustermann.pdf`);
   expect((await readFile((await pdfDatei.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+});
+
+test("BWA: ohne Plan für das Jahr sagt ein Hinweis, warum der Vergleich entfällt (#1611)", async ({ page }) => {
+  await gehe(page, `/auswertungen/bwa?jahr=${YEAR - 4}&zeitraum=q1`);
+  const vergleich = page.getByRole("combobox", { name: "Vergleich", exact: true });
+  await vergleich.selectOption({ label: "Plan" });
+  await expect(page).toHaveURL(/vergleich=plan/);
+  await expect(page.getByRole("note").filter({ hasText: `Für ${YEAR - 4} gibt es noch keinen Plan.` })).toBeVisible();
+  await expect(vergleich.locator("option:checked")).toHaveText("Plan entfällt");
+  await expect(page.getByRole("columnheader", { name: "Abweichung" })).toHaveCount(0);
+});
+
+test("BWA: Vergleich mit dem Plan, Richtung mit Wort, noch offen im Jahr und Herkunft, hell, dunkel und am Handy (#1611)", async ({ page }) => {
+  const sql = testClient(databaseUrlFuer(), { max: 1, onnotice: () => {} });
+  // Je Monat 1 Mio. € Raumkosten: weit über allem, was andere Dateien nebenher buchen
+  const [plan] = await sql`insert into business_plans (fiscal_year, period_from, period_to, basis_from, basis_to, distribution, adjustment, adjustments)
+    values (${YEAR}, ${`${YEAR}-01-01`}, ${`${YEAR}-12-31`}, ${`${YEAR - 1}-01-01`}, ${`${YEAR - 1}-12-31`}, 'gleichmaessig', 0, '{}') returning id`;
+  try {
+    await sql`insert into business_plan_values (plan_id, cost_type, source, label, amounts)
+      values (${plan!.id}, 'raum', 'hand', '', to_jsonb(array_fill(100000000::bigint, array[12])))`;
+    await gehe(page, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=q1&vergleich=plan`);
+    const tabelle = page.getByRole("table", { name: `BWA 1. Quartal ${YEAR}` });
+    for (const name of [`Plan Q1/${YEAR}`, "Zum Plan", `Plan kumuliert Jan–Mär ${YEAR}`, "Noch offen im Jahr"])
+      await expect(tabelle.getByRole("columnheader", { name, exact: true })).toBeVisible();
+    const raum = tabelle.getByRole("row", { name: /^Raumkosten/ });
+    await expect(raum).toContainText("3.000.000,00");
+    await expect(raum).toContainText("Unter Plan");
+    await expect(tabelle.getByRole("rowheader", { name: "Ergebnis ohne Umsatzsteuer" })).toBeVisible();
+
+    await raum.getByRole("link", { name: "Raumkosten" }).click();
+    const herkunft = page.getByRole("region", { name: `Raumkosten · 1. Quartal ${YEAR}` }).getByRole("region", { name: "Woher der Plan kommt" });
+    await expect(herkunft.getByRole("row", { name: /Von Hand/ })).toContainText("3.000.000,00");
+    await expect(page.getByRole("region", { name: "Warum?" })).toHaveCount(0);
+
+    for (const modus of ["hell", "dunkel"]) {
+      await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+      await page.reload();
+      await expect(herkunft).toBeVisible();
+      expect(await axeVerstoesse(page), modus).toEqual([]);
+    }
+    await page.setViewportSize(HANDY);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    await sql`delete from business_plan_values where plan_id = ${plan!.id}`;
+    await sql`delete from business_plans where id = ${plan!.id}`;
+    await sql.end();
+  }
 });
 
 for (const breite of [320, 390]) {
