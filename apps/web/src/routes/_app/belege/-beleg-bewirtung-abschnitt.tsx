@@ -180,7 +180,7 @@ function Trinkgeld({ f }: { f: DocumentFormState }) {
       label={`Trinkgeld (${f.foreign ? f.currencyCode : "€"})`}
       hint={
         f.trinkgeldDaneben > 0
-          ? "Steht nicht auf der Rechnung. Heb einen Nachweis auf, etwa das Trinkgeld auf der Rechnung quittiert."
+          ? "Steht nicht auf der Rechnung. Lass es dort quittieren oder heb einen anderen Nachweis auf."
           : "Ohne Vorsteuer, als eigene Position zu 0 %."
       }
       announceHint
