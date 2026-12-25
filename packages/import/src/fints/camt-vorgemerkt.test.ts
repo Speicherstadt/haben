@@ -23,6 +23,7 @@ describe("vorgemerkte Umsätze aus CAMT (#1394)", () => {
 
   beforeEach(() => {
     bank.zustand.camt = true;
+    bank.zustand.camtGeteilt = false;
   });
 
   /** Abruf mit den gebuchten Berichten der Bank und dem, was sie im Feld für nicht gebuchte Umsätze schickt */
@@ -41,6 +42,7 @@ describe("vorgemerkte Umsätze aus CAMT (#1394)", () => {
       vorgemerkt: fintsVormerkungen(antwort.wert).map((v) => [v.date, v.amount, v.counterpartyName]),
       endsaldo: statement.closingBalance,
       warnungen: statement.warnings,
+      unlesbar: antwort.wert.some((s) => s.vorgemerktUnlesbar),
     };
   }
 
@@ -72,17 +74,41 @@ describe("vorgemerkte Umsätze aus CAMT (#1394)", () => {
       vorgemerkt: [["2026-10-06", -4999, "Telekom"]],
       endsaldo: 10000,
       warnungen: [],
+      // Den unbekannten Status meldet der Abruf
+      unlesbar: true,
     });
+  });
+
+  it("nimmt keinen Saldo aus dem eigenen Feld, auch nicht neben einer Vormerkung", async () => {
+    const mitSaldo = camtBericht(IBAN, { saldo: "900,00", buchungen: [TELEFON] }).replaceAll("<Cd>BOOK</Cd>", "<Cd>PDNG</Cd>");
+    const ergebnis = await abrufen([camtBericht(IBAN, { buchungen: [RECHNUNG] })], [mitSaldo]);
+    expect(ergebnis).toMatchObject({ vorgemerkt: [["2026-10-06", -4999, "Telekom"]] });
+    expect(ergebnis.endsaldo).toBeUndefined();
+  });
+
+  it("liest das eigene Feld in jedem Teil der Antwort und zählt eine wiederholte Nachricht einmal", async () => {
+    bank.zustand.camtGeteilt = true;
+    const gebucht = [RECHNUNG, { ...RECHNUNG, ref: "R3" }, { ...RECHNUNG, ref: "R4" }].map((b) => camtBericht(IBAN, { buchungen: [b] }));
+    const porto = mitStatus("PDNG", [{ ...TELEFON, name: "Post", ref: "R5" }]);
+    expect((await abrufen(gebucht, [mitStatus("PDNG"), porto, porto])).vorgemerkt.map((v) => v[2])).toEqual(["Telekom", "Post"]);
+  });
+
+  it("nennt keinen Tag, den es nicht gibt, und lässt Fremdwährung weg", async () => {
+    const unmoeglich = mitStatus("PDNG").replaceAll("2026-10-06", "2026-02-30");
+    const dollar = mitStatus("PDNG").replace('Ccy="EUR"', 'Ccy="USD"');
+    expect(dollar).toContain('Ccy="USD"');
+    expect((await abrufen([camtBericht(IBAN, { buchungen: [RECHNUNG] }), unmoeglich, dollar])).vorgemerkt).toEqual([[null, -4999, "Telekom"]]);
   });
 
   it.each([
     ["kein vollständiges XML", "<Document>"],
     ["kein XML", "kein XML"],
     ["XML mit überlanger Deklaration", `<?xml ${" ".repeat(300)}?>${mitStatus("PDNG")}`],
-  ])("behält die gebuchten Umsätze und die lesbaren Vormerkungen, wenn in diesem Feld auch %s steht", async (_, unlesbar) => {
+  ])("behält die gebuchten Umsätze und die lesbaren Vormerkungen und meldet es, wenn in diesem Feld auch %s steht", async (_, unlesbar) => {
     expect(await abrufen([camtBericht(IBAN, { buchungen: [RECHNUNG] })], [unlesbar, mitStatus("PDNG")])).toMatchObject({
       gebucht: ["Muster GmbH"],
       vorgemerkt: [["2026-10-06", -4999, "Telekom"]],
+      unlesbar: true,
     });
   });
 });

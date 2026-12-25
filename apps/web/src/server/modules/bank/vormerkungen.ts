@@ -15,11 +15,12 @@ import { feldFilter, type TransactionFilter, UMSATZ_LISTENLIMIT, type UmsatzSuch
 
 const v = schema.bankPendingTransactions;
 
-/** Konten in einer Verbindung über Enable Banking oder Vivid, weder ausgeschlossen noch stillgelegt; nur sie liefern Vormerkungen */
+/** Konten in einer Verbindung über Enable Banking, FinTS oder Vivid, weder ausgeschlossen noch stillgelegt; nur sie liefern Vormerkungen */
 const inVerbindung = (
   status = sql`true`,
 ) => sql`${schema.bankAccounts.excludedAt} is null and ${schema.bankAccounts.closedOn} is null and ${schema.bankAccounts.id}::text in (
       select a ->> 'bankAccountId' from ${schema.bankConnections} c, jsonb_array_elements(c.accounts) a where ${status}
+      union all select a ->> 'bankAccountId' from ${schema.fintsConnections} c, jsonb_array_elements(c.accounts) a where ${status}
       union all select a ->> 'bankAccountId' from ${schema.vividConnections} c, jsonb_array_elements(c.accounts) a where ${status})`;
 
 type Zeile = Pick<typeof v.$inferSelect, "bookingDate" | "amount" | "counterpartyName" | "counterpartyIban" | "purpose">;
@@ -69,7 +70,8 @@ export function speichernMitVormerkungen<T>(
 }
 
 /**
- * Nach dem Trennen, Abwählen, Stilllegen oder Ausschließen, einer abgelaufenen Zustimmung oder einem abgelehnten Zugang:
+ * Nach dem Trennen, Abwählen, Stilllegen oder Ausschließen, einer abgelaufenen Zustimmung, einem abgelehnten Zugang oder einer TAN beim
+ * täglichen Abruf:
  * Vormerkungen der Konten, die kein Abruf mehr abgleicht. Käme die Buchung dann per Datei, stünden sie sonst daneben.
  */
 export async function verwaisteVormerkungenLoeschen(tx: Tx): Promise<void> {
@@ -90,7 +92,7 @@ export async function listVormerkungen(accountIds: readonly string[], filter: Tr
   const letzterAbruf = db
     .select({ zeit: sql`max(${schema.bankImports.createdAt})` })
     .from(schema.bankImports)
-    .where(and(eq(schema.bankImports.bankAccountId, v.bankAccountId), inArray(schema.bankImports.format, ["enablebanking", "vivid"]), echterImport));
+    .where(and(eq(schema.bankImports.bankAccountId, v.bankAccountId), inArray(schema.bankImports.format, ["enablebanking", "fints", "vivid"]), echterImport));
   const zeilen = await db
     .select({
       id: v.id,
