@@ -449,6 +449,7 @@ Was du dabei wissen solltest:
 
 - **Wie einzeln:** Jede Rechnung bekommt ihre Nummer, PDF, E-Rechnung und Buchung wie beim Festschreiben von Hand.
 - **Nur einzeln:** Abschlags- und Schlussrechnungen, Rechnungen mit Reverse Charge und innergemeinschaftliche Lieferungen (Haben fragt dabei beim Bundeszentralamt für Steuern nach der USt-IdNr.), „Regulär“ zu 0 % und Rechnungen, mit denen die Kleinunternehmergrenze überschritten sein könnte. Mit Versand per E-Mail auch Kunden ohne E-Mail-Adresse und Rechnungen mit zusätzlichen Anhängen, die nicht in der E-Rechnung stecken: Der gemeinsame Versand nimmt sie nicht mit.
+- **Entwürfe eines KI-Assistenten** kommen in keinem Lauf vor. Lies jeden im Editor und schreib ihn einzeln fest ([KI-Assistenten](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote)).
 - **Geänderte Entwürfe:** Festgeschrieben wird nur der geprüfte Stand. Ändert jemand einen Entwurf nach der Prüfung, bleibt er Entwurf. Anschrift und E-Mail-Adresse kommen wie beim einzelnen Festschreiben aus dem Kontakt, so wie er dann ist.
 - **Fehler unterwegs:** Scheitert eine Rechnung, gehen die übrigen weiter. Sie steht danach mit dem Grund unter **Nicht freigegeben**.
 - **Anhalten:** wirkt nach den laufenden Rechnungen, ebenso das Verlassen der Seite. Was festgeschrieben ist, bleibt es; den Rest prüfst du später noch einmal.
