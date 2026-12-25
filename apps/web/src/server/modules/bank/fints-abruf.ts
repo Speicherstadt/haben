@@ -63,6 +63,18 @@ async function zugangVomBeginn(a: Abruf): Promise<Buffer | null> {
   return pin === a.pin && bankdaten.systemId === a.kundensystem ? row.ciphertext : null;
 }
 
+/** Schreibt nur, solange der Zugang der vom Beginn ist */
+async function zeileSchreiben(a: Abruf, werte: Partial<typeof schema.fintsConnections.$inferInsert>): Promise<void> {
+  const zugang = await zugangVomBeginn(a);
+  if (!zugang) return;
+  const { ciphertext, id } = schema.fintsConnections;
+  // ciphertext: „Zugang ändern“ kann zwischen Lesen und Schreiben fertig werden. FOR UPDATE beim Lesen verklemmte sich mit ihm
+  const unveraendert = and(eq(id, a.id), eq(ciphertext, zugang));
+  const geschrieben = await withActor(a.actor, (tx) => tx.update(schema.fintsConnections).set(werte).where(unveraendert).returning({ id }));
+  // Keine Zeile getroffen: Auch ein anderer Abruf desselben Zugangs verschlüsselt ihn neu, dann gilt das Ergebnis trotzdem
+  if (geschrieben.length === 0) await zeileSchreiben(a, werte);
+}
+
 /**
  * Hält Abrufstand, Bankdaten (BPD, UPD und Kundensystem-ID kann jede Antwort der Bank ändern; verschlüsselt mit der PIN,
  * fints-geheim.ts) und das Ergebnis fest.
@@ -71,26 +83,13 @@ async function zugangVomBeginn(a: Abruf): Promise<Buffer | null> {
  * darin, und nach wenigen Versuchen mit ihr sperrt die Bank den Zugang.
  */
 async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "tan" | "fehler" | null): Promise<FintsSchritt> {
-  // Verschlüsselt ein anderer Abruf denselben Zugang zwischen Lesen und Schreiben neu, trifft das Update keine Zeile: noch einmal
-  for (let zugang = await zugangVomBeginn(a); zugang; zugang = await zugangVomBeginn(a)) {
-    const { ciphertext, id } = schema.fintsConnections;
-    // ciphertext: „Zugang ändern“ kann zwischen Lesen und Schreiben fertig werden. FOR UPDATE beim Lesen verklemmte sich mit ihm
-    const nochDerselbe = and(eq(id, a.id), eq(ciphertext, zugang));
-    const geschrieben = await withActor(a.actor, (tx) =>
-      tx
-        .update(schema.fintsConnections)
-        .set({
-          accounts: a.accounts,
-          ciphertext: fintsGeheimnisVerschluesseln({ pin: a.pin, bankdaten: a.client.config.bankingInformation }),
-          lastError: fehler,
-          ...(fehler === null ? { lastSyncAt: new Date() } : {}),
-          ...(status ? { status } : {}),
-        })
-        .where(nochDerselbe)
-        .returning({ id }),
-    );
-    if (geschrieben.length > 0) break;
-  }
+  await zeileSchreiben(a, {
+    accounts: a.accounts,
+    ciphertext: fintsGeheimnisVerschluesseln({ pin: a.pin, bankdaten: a.client.config.bankingInformation }),
+    lastError: fehler,
+    ...(fehler === null ? { lastSyncAt: new Date() } : {}),
+    ...(status ? { status } : {}),
+  });
   const neu = a.neu ?? 0;
   a.protokolliert = true;
   await schreibeAbrufLauf(a.actor, {
