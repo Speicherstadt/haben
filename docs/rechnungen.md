@@ -435,6 +435,8 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 
 Eigene Werkzeuge, etwa für Bestellungen aus Etsy oder eBay, legen über die [REST-API](api.md) Kontakte und Rechnungsentwürfe an. Du prüfst sie im Editor und schreibst sie fest, einzeln oder [mehrere gemeinsam](#mehrere-entwürfe-gemeinsam-freigeben). Nur ein Token mit dem Recht zum Festschreiben schreibt bereits bezahlte Entwürfe seiner Quelle selbst fest und versendet sie, unbezahlte nur mit dem Haken dafür am Token, Abschlags- und Schlussrechnungen nie ([Festschreiben und versenden](api.md#festschreiben-und-versenden)). Kommt dieselbe Bestellung noch einmal, entsteht kein zweiter Entwurf.
 
+Auch ein [KI-Assistent](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote) kann mit eigenem Recht Entwürfe anlegen; der Editor zeigt es dann oben an.
+
 ### Mehrere Entwürfe gemeinsam freigeben
 
 Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, schreibst du sie als Inhaber gemeinsam fest. Ab zwei wartenden Entwürfen steht der Weg dorthin über der Rechnungsliste: **Gemeinsam prüfen und festschreiben**. Sonst findest du dort den Link **Entwürfe und E-Mails gemeinsam freigeben**, solange es Rechnungen aus der REST-API gibt.
@@ -449,6 +451,7 @@ Was du dabei wissen solltest:
 
 - **Wie einzeln:** Jede Rechnung bekommt ihre Nummer, PDF, E-Rechnung und Buchung wie beim Festschreiben von Hand.
 - **Nur einzeln:** Abschlags- und Schlussrechnungen, Rechnungen mit Reverse Charge und innergemeinschaftliche Lieferungen (Haben fragt dabei beim Bundeszentralamt für Steuern nach der USt-IdNr.), „Regulär“ zu 0 % und Rechnungen, mit denen die Kleinunternehmergrenze überschritten sein könnte. Mit Versand per E-Mail auch Kunden ohne E-Mail-Adresse und Rechnungen mit zusätzlichen Anhängen, die nicht in der E-Rechnung stecken: Der gemeinsame Versand nimmt sie nicht mit.
+- **Entwürfe eines KI-Assistenten** kommen in keinem Lauf vor. Lies jeden im Editor und schreib ihn einzeln fest ([KI-Assistenten](ki-assistenten.md#entwürfe-für-rechnungen-und-angebote)).
 - **Geänderte Entwürfe:** Festgeschrieben wird nur der geprüfte Stand. Ändert jemand einen Entwurf nach der Prüfung, bleibt er Entwurf. Anschrift und E-Mail-Adresse kommen wie beim einzelnen Festschreiben aus dem Kontakt, so wie er dann ist.
 - **Fehler unterwegs:** Scheitert eine Rechnung, gehen die übrigen weiter. Sie steht danach mit dem Grund unter **Nicht freigegeben**.
 - **Anhalten:** wirkt nach den laufenden Rechnungen, ebenso das Verlassen der Seite. Was festgeschrieben ist, bleibt es; den Rest prüfst du später noch einmal.

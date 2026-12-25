@@ -204,7 +204,10 @@ function McpBereichZeile({
         <div className="token-matrix-zeile" data-stufen={MCP_BEREICH.stufen.length}>
           <div className="token-matrix-text">
             <span className="token-matrix-bereich">{MCP_BEREICH.label}</span>
-            <span className="small muted">Für Claude Code, Claude Desktop oder lokale Modelle – bucht nicht und sendet nichts an ELSTER.</span>
+            <span className="small muted">
+              Für Claude Code, Claude Desktop oder lokale Modelle. „Entwürfe“ liest auch, legt Rechnungen und Angebote als Entwurf an und ändert die selbst
+              angelegten.
+            </span>
           </div>
           <Segmented
             label="KI-Assistent (MCP)"
