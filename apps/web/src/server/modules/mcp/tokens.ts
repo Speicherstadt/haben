@@ -1,6 +1,6 @@
 import { currentTokenOwners, requireTokenOwner, takeoverProblem, tokenEvent } from "../../token-responsibility.ts";
 import { bearerToken, createApiToken, hashApiToken } from "@speicherstadt/auth-security/api-token";
-import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -150,8 +150,6 @@ export function hasScope(granted: readonly TokenScope[], needed: TokenScope): bo
 const TOKEN_PREFIX = "hb_";
 /** Access-Tokens einer OAuth-Verbindung (oauth.ts); gelten eine Stunde */
 export const OAUTH_ACCESS_PREFIX = "hba_";
-/** Protokoll der Aufrufe so lange aufheben */
-const CALL_RETENTION_DAYS = 90;
 
 export const mcpTokenInputSchema = z
   .object({
@@ -362,29 +360,6 @@ async function accessForToken(token: string, now: Date): Promise<McpAccess | nul
     finalizeSource: row.finalizeSource,
     finalizeUnpaid: row.finalizeUnpaid,
   };
-}
-
-/** Ein Werkzeug- oder API-Aufruf ins Protokoll, ohne Eingaben und Ergebnis; Älteres als 90 Tage fällt dabei weg */
-export async function recordMcpCall(access: McpAccess, tool: string, ok: boolean, durationMs: number, now = new Date()): Promise<void> {
-  await db.insert(schema.mcpCalls).values({ at: now, tokenId: access.tokenId, tool, ok, durationMs: Math.round(durationMs) });
-  await db.delete(schema.mcpCalls).where(lt(schema.mcpCalls.at, new Date(now.getTime() - CALL_RETENTION_DAYS * 86_400_000)));
-}
-
-/** Letzte Werkzeugaufrufe für die Einstellungen */
-export async function recentMcpCalls(limit = 20) {
-  return db
-    .select({
-      id: schema.mcpCalls.id,
-      at: schema.mcpCalls.at,
-      tool: schema.mcpCalls.tool,
-      ok: schema.mcpCalls.ok,
-      durationMs: schema.mcpCalls.durationMs,
-      client: schema.mcpTokens.name,
-    })
-    .from(schema.mcpCalls)
-    .innerJoin(schema.mcpTokens, eq(schema.mcpTokens.id, schema.mcpCalls.tokenId))
-    .orderBy(desc(schema.mcpCalls.at), desc(schema.mcpCalls.id))
-    .limit(limit);
 }
 
 /** Explizite Übernahme, ohne Änderung des Geheimnisses, der Rechte oder Frist. */

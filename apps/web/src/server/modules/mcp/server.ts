@@ -7,7 +7,8 @@ import { reportInternalError, userMessage } from "../../errors.ts";
 import { withLogComponent } from "../../log-kontext.ts";
 import { nurLeseHinweis } from "../../nur-lesen.ts";
 import { OAUTH_SCOPE, protectedResourceMetadataUrl } from "./oauth.ts";
-import { authenticateMcp, hasScope, McpError, type McpAccess, recordMcpCall } from "./tokens.ts";
+import { authenticateMcp, hasScope, McpError, type McpAccess } from "./tokens.ts";
+import { recordMcpCall } from "./aufrufe.ts";
 import { MCP_TOOLS, todayContext } from "./tools.ts";
 import type { McpTool, McpWriteTool } from "./werkzeug.ts";
 

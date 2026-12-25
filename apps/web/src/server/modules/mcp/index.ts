@@ -17,8 +17,6 @@ export {
   mcpEnabled,
   McpError,
   mcpTokenInputSchema,
-  recentMcpCalls,
-  recordMcpCall,
   revokeMcpToken,
   reactivateMcpToken,
   setMcpEnabled,
@@ -29,6 +27,7 @@ export {
   type McpAccess,
   type TokenScope,
 } from "./tokens.ts";
+export { recentMcpCalls, recordMcpCall } from "./aufrufe.ts";
 export { assistantName, assistantReference, createdByAssistant } from "./entwurf-herkunft.ts";
 export { BANKABRUF_TOOLS } from "./bankabruf.ts";
 export { MCP_TOOLS } from "./tools.ts";
