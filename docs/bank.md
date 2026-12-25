@@ -66,6 +66,10 @@ Was auf deiner Installation nicht eingerichtet ist, steht ausgegraut mit dem, wa
 
 Danach ruft Haben jede Verbindung einmal täglich ab, im Hintergrund und ohne dass du angemeldet sein musst. **Jetzt abrufen** holt die Umsätze sofort; mit eigenem Recht startet auch ein [KI-Assistent](ki-assistenten.md#bankabgleich-im-gespräch) den Abruf.
 
+Je Bankverbindung läuft immer nur ein Abruf. Läuft schon einer oder wartet der einer anderen Person auf die Freigabe der Bank, sagt dir **Jetzt abrufen** das, und der tägliche Abruf versucht es beim nächsten stündlichen Lauf wieder. Wartet dein eigener, beendet **Jetzt abrufen** ihn und beginnt neu.
+
+**Zugang ändern** bei FinTS geht auch, während der tägliche Abruf oder der einer anderen Person läuft, und meldet sich dabei selbst bei der Bank an. Einen Abruf, der noch auf eine Freigabe wartet, beendet es.
+
 Die Wahl der Konten änderst du ohne neue Anmeldung unter **Verbindungen** mit **⋯ › Konten wählen …**.
 
 - Ein abgewähltes Konto ruft Haben nicht mehr ab, seine Umsätze bleiben.
@@ -179,6 +183,8 @@ Der Zweck sagt Haben, wofür ein Konto dient, etwa ein Steuerkonto, auf das du d
 
 Auf einem Privatkonto bietet der Abgleich Kontoführung und Bankgebühren, Zinserträge, Privat, Spende, Geldtransit und Überzahlung nicht an. Gebühren und Zinsen eines privaten Kontos sind privat: kein Betriebsaufwand (§ 12 Nr. 1 EStG) und keine Betriebseinnahme (§ 20 EStG); „Privat“ und „Spende“ buchten privat gegen privat, Geldtransit wäre Entnahme gegen Entnahme, und auf ein privates Konto zahlt kein Kunde. Die Auszahlung eines Zahlungsdienstleisters bucht Haben auch auf einem Privatkonto, als Privatentnahme gegen den Geldtransit ([Zahlungsdienstleister](bank-zahlungsdienstleister.md#auszahlungen)).
 
+Das Konto eines Zahlungsdienstleisters ist entweder Zahlungsdienstleister oder Privatkonto. Auf dem privaten buchst du auch Gebühren zu betrieblichen Zahlungen ([Privat genutztes Konto](bank-zahlungsdienstleister.md#privat-genutztes-konto)).
+
 Welche IBAN auf Rechnungen steht, bestimmen die Firmendaten oder ein [weiteres Zahlungskonto](rechnungen-zahlung.md#zahlungskonto).
 
 ### Sachkonto
@@ -235,9 +241,9 @@ Kennzeichnen lässt sich nur ein ganz offener Umsatz. Zuordnen, Direkt buchen, A
 
 ### Fremdes Konto ausschließen
 
-Gibt ein Bankzugang auch das Konto einer zweiten Firma frei, lässt du es beim Verbinden weg. Ist es schon angelegt, oder hat ein Import versehentlich ein Konto angelegt, schließt du es aus, denn importierte Umsätze lassen sich nicht löschen: unter **Verbindungen** an seiner Zeile **⋯ › Konto ausschließen …**. Ebenso ersetzt du eine Kreditkarte nach einem [Import mit falschem Vorzeichen](bank-spaltenzuordnung.md#mit-falschem-vorzeichen-importiert).
+Gibt ein Bankzugang auch das Konto einer zweiten Firma frei, lässt du es beim Verbinden weg. Ist es schon angelegt, oder ist ein Konto versehentlich entstanden, auch bei einem Zahlungsdienstleister, schließt du es aus, denn importierte Umsätze lassen sich nicht löschen: unter **Verbindungen** an seiner Zeile **⋯ › Konto ausschließen …**. Ebenso ersetzt du eine Kreditkarte nach einem [Import mit falschem Vorzeichen](bank-spaltenzuordnung.md#mit-falschem-vorzeichen-importiert).
 
-Das geht nur, **solange kein Umsatz des Kontos zugeordnet, verrechnet oder ausgebucht ist und es keinen [Kontoauszug](bank-kontoauszuege.md) im Entwurf oder festgeschrieben und nicht storniert hat**. Hast du schon gebucht, hebst du zuerst alle Zuordnungen, Verrechnungen und Ausbuchungen auf. Ein Zahlungsdienstleister lässt sich nicht ausschließen, ebenso wenig ein Konto mit einem [Storno eines Umsatzes von Hand](bank-von-hand.md#stornieren), denn dessen Verrechnung bleibt.
+Das geht nur, **solange kein Umsatz des Kontos zugeordnet, verrechnet oder ausgebucht ist und es keinen [Kontoauszug](bank-kontoauszuege.md) im Entwurf oder festgeschrieben und nicht storniert hat**. Hast du schon gebucht, hebst du zuerst alle Zuordnungen, Verrechnungen und Ausbuchungen auf. Ein Konto mit einem [Storno eines Umsatzes von Hand](bank-von-hand.md#stornieren) lässt sich nicht ausschließen, denn dessen Verrechnung bleibt. Ruft Haben die Umsätze eines Zahlungsdienstleisters oder Stores über eine Verbindung ab, entfernst du diese zuerst (außer bei Amazon).
 
 Ein ausgeschlossenes Konto:
 
@@ -567,7 +573,7 @@ Hebst du die Zuordnung auf, hebt Haben Ausbuchung bzw. Aufteilung mit auf.
 
 Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Umsatz, schlägt Haben anhand der Kontozwecke eine Buchung ohne Rechnung vor, unter **Direkt buchen** als **Vorschlag**, mit der Begründung hinter dem Fragezeichen. Der Umsatz steht dann in der Liste auf „Vorschlag“.
 
-- **Gegenkonto ist ein eigenes Konto** (Gegen-IBAN gehört zu einem deiner Konten): Geldtransit; ist das Gegenkonto ein Privatkonto, Privat (auf dem Privatkonto selbst gibt es keinen Vorschlag).
+- **Gegenkonto ist ein eigenes Konto** (Gegen-IBAN gehört zu einem deiner Konten): Geldtransit; ist das Gegenkonto ein Privatkonto, Privat (auf dem Privatkonto selbst gibt es keinen Vorschlag). Das [private Konto eines Zahlungsdienstleisters](bank-zahlungsdienstleister.md#privat-genutztes-konto) hat keine IBAN; dort zählen Name des Anbieters und Gegenbetrag.
 - **Steuerkonto, Gegenpartei ist das Finanzamt** (Finanzamt, Finanzkasse, Landeshauptkasse, Bundeskasse und ähnliche) **und der Verwendungszweck nennt die Umsatzsteuer** („USt“, „Umsatzsteuer“, „Voranmeldung“): Umsatzsteuer-Voranmeldung (Zahlung oder Erstattung); nennt er die Sondervorauszahlung („Sondervorauszahlung“, „SVZ“, „1/11“), stattdessen Sondervorauszahlung bei Dauerfristverlängerung (Zahlung oder Erstattung). Nennt er eine andere Steuer oder gar keine, gibt es keinen Vorschlag: Auf dem Steuerkonto liegt oft auch die Rücklage für die private Einkommensteuer. Auf anderen Konten schlägt Haben die Umsatzsteuer nie vor.
 - **Abbuchung der Minijob-Zentrale** (Knappschaft-Bahn-See), höchstens über die offenen SV-Beiträge aus den festgeschriebenen Lohnabrechnungen: SV-Beiträge an Krankenkasse oder Minijob-Zentrale. In der Liste ohne Markierfeld.
 

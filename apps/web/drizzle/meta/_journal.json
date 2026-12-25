@@ -4352,15 +4352,36 @@
     {
       "idx": 621,
       "version": "7",
-      "when": 1798231302602,
-      "tag": "0621_vorgemerkte_umsaetze",
+      "when": 1798229912341,
+      "tag": "0621_kontakt_e_rechnung",
       "breakpoints": true
     },
     {
       "idx": 622,
       "version": "7",
-      "when": 1798231312982,
-      "tag": "0622_vorgemerkte_umsaetze_trigger",
+      "when": 1798231057360,
+      "tag": "0622_bank_privatkonto_dienstleister",
+      "breakpoints": true
+    },
+    {
+      "idx": 623,
+      "version": "7",
+      "when": 1798231063155,
+      "tag": "0623_bank_dienstleister_ausschliessen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 624,
+      "version": "7",
+      "when": 1798238211842,
+      "tag": "0624_vorgemerkte_umsaetze",
+      "breakpoints": true
+    },
+    {
+      "idx": 625,
+      "version": "7",
+      "when": 1798238223785,
+      "tag": "0625_vorgemerkte_umsaetze_trigger",
       "breakpoints": true
     }
   ]

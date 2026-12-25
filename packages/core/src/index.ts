@@ -220,6 +220,7 @@ export * from "./geldtransit.ts";
 export * from "./own-accounts.ts";
 export * from "./external-settlements.ts";
 export * from "./leistungsdatum.ts";
+export * from "./e-rechnung-pflicht.ts";
 export * from "./steuer13b-anteile.ts";
 export * from "./steuer13b-teilleistungen.ts";
 export * from "./paragraph4.ts";

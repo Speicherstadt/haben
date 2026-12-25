@@ -4,7 +4,6 @@ import {
   advanceUsesPayments,
   advanceVatDifference,
   type AdvanceVatChange,
-  folgeKost1,
   invoicePaymentPosting,
   type BasisPoints,
   type Kost1Betrag,
@@ -20,6 +19,7 @@ import { gebuchteAbgrenzung, gebuchteSteueranteile, hatVerrechnung, UMBUCHUNGSTE
 import { loadAdvanceVatPlan, ausAltenBuechern, refundOnly, type ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { rechnungKost1Gewichte } from "./rechnung-kost1.ts";
+import { umbuchungKost1 } from "./umbuchung-kost1.ts";
 import { invoiceTaxReader, zeilenZurRechnung } from "./invoice-tax.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
@@ -204,8 +204,9 @@ export async function steuerUmbuchungen(
   const books = await openBooks(tx);
   const postings: Posting[] = [];
   const stand: TaxShare[] = davor.flatMap((change) => change.shares);
+  const teilung = await umbuchungKost1(tx, after, gewichte);
   for (const { date, shares } of changes) {
-    const kost1 = gewichte.size > 0 ? folgeKost1(gewichte, stand, shares) : undefined;
+    const kost1 = teilung(stand, shares);
     stand.push(...shares);
     const lines = advanceUsesPayments(after.original.taxTreatment)
       ? await zeilenZurRechnung(

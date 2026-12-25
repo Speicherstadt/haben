@@ -1,5 +1,5 @@
 {
-  "id": "f9b9f036-1ef6-4f71-80f3-c2758bd7405c",
+  "id": "5b242b97-0581-4f6e-8f01-9500cbd8c7a8",
   "prevId": "e6a419d5-0448-4f5b-8ae4-d7ab511368cc",
   "version": "7",
   "dialect": "postgresql",
@@ -4497,101 +4497,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.bank_pending_transactions": {
-      "name": "bank_pending_transactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "bank_account_id": {
-          "name": "bank_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "booking_date": {
-          "name": "booking_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pending_counterparty_name": {
-          "name": "pending_counterparty_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "pending_counterparty_iban": {
-          "name": "pending_counterparty_iban",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pending_purpose": {
-          "name": "pending_purpose",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "bank_pending_transactions_account": {
-          "name": "bank_pending_transactions_account",
-          "columns": [
-            {
-              "expression": "bank_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "bank_pending_transactions_bank_account_id_bank_accounts_id_fk": {
-          "name": "bank_pending_transactions_bank_account_id_bank_accounts_id_fk",
-          "tableFrom": "bank_pending_transactions",
-          "tableTo": "bank_accounts",
-          "columnsFrom": [
-            "bank_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.bank_private_marks": {
       "name": "bank_private_marks",
       "schema": "",
@@ -7509,6 +7414,12 @@
         "tax_exemption": {
           "name": "tax_exemption",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "e_invoice_exemption": {
+          "name": "e_invoice_exemption",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

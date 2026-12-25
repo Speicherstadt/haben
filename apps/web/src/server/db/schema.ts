@@ -61,6 +61,7 @@ import {
   type PrivateUse,
   type PrivateUseRate,
   type AssetWithdrawal,
+  E_INVOICE_EXEMPTIONS,
   INVOICE_DOCUMENT_TYPES,
   type MailNamedTemplate,
   type MailTemplates,
@@ -1546,6 +1547,8 @@ export const contacts = pgTable(
     taxTreatment: text("tax_treatment", { enum: TAX_TREATMENT_KEYS }),
     /** Vorschrift nach § 4 UStG zur Vorgabe „steuerfrei“ (#2512), sonst null */
     taxExemption: jsonb("tax_exemption").$type<Section4Provision>(),
+    /** Warum dieser Lieferant Rechnungen ohne E-Rechnung schicken darf (#4058), nur für den Hinweis am Beleg; null = nichts vermerkt */
+    eInvoiceExemption: text("e_invoice_exemption", { enum: E_INVOICE_EXEMPTIONS }),
     /**
      * Gespeicherte Lieferanschriften (#913), höchstens eine als Vorgabe für neue Rechnungen und Angebote. Der Beleg
      * speichert eine Kopie (`delivery_address`), spätere Änderungen hier berühren ihn nicht.
@@ -3877,7 +3880,10 @@ export const bankAccounts = pgTable(
     purpose: text("purpose", { enum: ["geschaeft", "steuer", "ruecklage", "privat", "kreditkarte", "zahlungsdienstleister"] })
       .notNull()
       .default("geschaeft"),
-    /** Nur Zahlungsdienstleister: Anbieter (PAYMENT_PROVIDERS). Verrechnungskonto (1361 … bzw. 1461 …) bei ihm und der Kreditkarte */
+    /**
+     * Anbieter (PAYMENT_PROVIDERS) am Konto eines Zahlungsdienstleisters, auch wenn es ein Privatkonto ist (#2864).
+     * Verrechnungskonto (1361 … bzw. 1461 …) beim Zahlungsdienstleister und bei der Kreditkarte, nie beim Privatkonto
+     */
     provider: text("provider", { enum: PAYMENT_PROVIDER_KEYS }),
     /** Nur Amazon: Marktplatz der Abrechnung (marketplace-name, z. B. „Amazon.de“); Pflicht beim Anlegen, nur solange das Konto keine Umsätze hat änderbar */
     marketplace: text("marketplace"),
@@ -3932,13 +3938,16 @@ export const bankAccounts = pgTable(
     uniqueIndex("bank_accounts_one_default").on(t.openByDefault).where(sql`${t.openByDefault}`),
     check("bank_accounts_purpose", sql`${t.purpose} in ('geschaeft', 'steuer', 'ruecklage', 'privat', 'kreditkarte', 'zahlungsdienstleister')`),
     // Zahlungsdienstleister: Anbieter, keine IBAN, Verrechnungskonto oder Bank-Sachkonto. Kreditkarte: Verrechnungskonto oder
-    // Kreditkartenabrechnung, IBAN freiwillig. Alle anderen: IBAN, weder Anbieter noch eines der Kartenkonten
+    // Kreditkartenabrechnung, IBAN freiwillig. Privatkonto bei einem Zahlungsdienstleister (#2864): Anbieter, weder IBAN noch
+    // Geldkonto. Alle anderen: IBAN, weder Anbieter noch eines der Kartenkonten
     check(
       "bank_accounts_provider",
       sql`(${t.purpose} = 'zahlungsdienstleister' and ${t.provider} is not null and ${t.iban} is null and not ${t.cardClearingAccount}
         and ((${t.ledgerIndex} between 1 and 9 and ${t.bankLedgerIndex} is null) or (${t.ledgerIndex} is null and ${t.bankLedgerIndex} is not null)))
       or (${t.purpose} = 'kreditkarte' and ${t.provider} is null and ${t.bankLedgerIndex} is null
         and ((${t.cardClearingAccount} and ${t.ledgerIndex} is null) or (not ${t.cardClearingAccount} and ${t.ledgerIndex} is not null and ${t.ledgerIndex} between 1 and 9)))
+      or (${t.purpose} = 'privat' and ${t.provider} is not null and ${t.iban} is null and ${t.ledgerIndex} is null and ${t.bankLedgerIndex} is null
+        and not ${t.cardClearingAccount})
       or (${t.purpose} not in ('zahlungsdienstleister', 'kreditkarte') and ${t.provider} is null and ${t.ledgerIndex} is null and ${t.iban} is not null
         and not ${t.cardClearingAccount})`,
     ),

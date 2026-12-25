@@ -2727,6 +2727,12 @@ fieldset.card > legend + * { clear: both; }
 .fund-nr { position: absolute; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--finding) 45%, transparent); border-radius: 999px; background: var(--finding-soft); color: var(--finding-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; pointer-events: auto; transition: background-color var(--fade), color var(--fade), border-color var(--fade); }
 .fund-box.aktiv .fund-nr, .fund-nr:hover { background: var(--finding); color: #fff; border-color: var(--finding); }
 .fund-nr:focus-visible { outline: 2px solid var(--finding); outline-offset: 2px; }
+/* Das mit der Tastatur gewählte Wort (#2289), über Boxen und Nummern. Ohne Fokus ist es ausgeblendet wie ein Sprunglink: Es
+   nimmt keinen Zeiger an und ist deshalb kein zu kleines Ziel (WCAG 2.5.8). scroll-margin hält es vom Rand der Ansicht weg */
+.wort-ebene { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.wort-halt { position: absolute; padding: 0; border: 0; border-radius: 2px; background: transparent; scroll-margin: 12px; }
+.wort-halt:not(:focus) { clip-path: inset(50%); }
+.wort-halt:focus { background: color-mix(in srgb, var(--finding) 24%, transparent); outline: 2px solid var(--finding); outline-offset: 1px; }
 /* Am Feld dieselbe Nummernpille in den Theme-Tokens; nicht gefunden ein Ausrufezeichen in Warnfarbe */
 .fund-marke { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; vertical-align: 1px; transition: background-color var(--fade), color var(--fade), border-color var(--fade), box-shadow var(--fade); }
 .fund-marke.aktiv, .fund-eintrag.aktiv .fund-marke { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -2745,6 +2751,7 @@ button.fund-eintrag { cursor: pointer; }
 .fund-eintrag-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
 @media (forced-colors: active) {
   .fund-box { outline-color: Highlight; }
+  .wort-halt:focus { outline-color: Highlight; }
   .fund-ebene:has(.fund-box.aktiv) .fund-box:not(.aktiv) { opacity: 1; }
   .fund-eintrag.aktiv { border-color: Highlight; }
   .fund-nr, .fund-marke { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: Highlight; }
