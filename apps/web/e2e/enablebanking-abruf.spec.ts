@@ -325,9 +325,10 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   await zuVerbindungen();
   await expect(zeile("Testbank Girokonto …9890").locator(".spalte-status")).toHaveText("Abgelaufen");
   await expect(zeile("Testbank Girokonto …9890").getByRole("button", { name: "Testbank Girokonto …9890 jetzt abrufen" })).toBeDisabled();
-  // „Alle abrufen“ lässt die abgelaufene Verbindung aus; sie käme nach der Zweitbank, und ihre Ablehnung ersetzte deren Meldung
+  // „Alle abrufen“ lässt die abgelaufene Verbindung aus; ihre Ablehnung stünde sonst neben der Meldung der Zweitbank
   await mitServerAufrufen(page, () => page.getByRole("button", { name: "Alle abrufen" }).click());
   await expect(meldung("Zweitbank: 0 neue Umsätze.")).toBeVisible();
+  await expect(meldung("Zustimmung ist vermutlich abgelaufen")).toHaveCount(0);
 
   await bankseite("Testbank Girokonto …9890");
   const hinweis = page.locator(".konto-hinweis");
