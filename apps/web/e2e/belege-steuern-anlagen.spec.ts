@@ -169,27 +169,32 @@ test("Anlage: Nutzungsdauer aus der AfA-Tabelle suchen, ein eigener Wert bleibt 
   await expect(page.getByRole("option")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect(dauer).toHaveValue("8");
-  await expect(form.getByText("Laut AfA-Tabelle 8 Jahre (Nr. 6.14.13).")).toBeVisible();
+  await expect(form.getByText("Eingetragen: 8 Jahre laut AfA-Tabelle (Nr. 6.14.13).")).toBeVisible();
   // Der Vorschlag einer Wahl weicht der nächsten, ein eigener Wert nicht
+  await suche.fill("Registrierkasse");
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("6");
+  // Die 3 Jahre für Computer gelten seit 2021 nicht mehr: nichts eintragen, auch keinen Wert der vorigen Wahl stehen lassen
   await suche.fill("Drucker");
   await page.keyboard.press("Enter");
-  await expect(dauer).toHaveValue("3");
-  await expect(form.getByText(/Computer und Zubehör darfst du auch in einem Jahr abschreiben/)).toBeVisible();
+  await expect(dauer).toHaveValue("");
+  await expect(form.getByText(/Die 3 Jahre der AfA-Tabelle .* gelten seit 2021 nicht mehr/)).toBeVisible();
+  await expect(form.getByRole("button", { name: /Jahre übernehmen/ })).toHaveCount(0);
   // Ein eigener Wert bleibt auch, wenn er zufällig dem Eintrag gleicht; Tab übernimmt den Treffer wie Enter
   await dauer.fill("5");
   await suche.fill("Handy");
   await page.keyboard.press("Tab");
-  await expect(form.getByText("Laut AfA-Tabelle 5 Jahre (Nr. 6.13.2.2).")).toBeVisible();
-  await suche.fill("Drucker");
+  await expect(form.getByText("Eingetragen: 5 Jahre laut AfA-Tabelle (Nr. 6.13.2.2).")).toBeVisible();
+  await suche.fill("Aktenvernichter");
   await page.keyboard.press("Enter");
   await expect(dauer).toHaveValue("5");
   // Eine geleerte Suche nimmt den Eintrag zurück, nicht die Nutzungsdauer
   await suche.fill("");
   await dauer.focus();
-  await expect(form.getByText(/Laut AfA-Tabelle/)).toHaveCount(0);
+  await expect(form.getByText(/laut AfA-Tabelle/i)).toHaveCount(0);
   await expect(dauer).toHaveValue("5");
   await suche.fill("Handkasse gibt es nicht");
-  await expect(page.getByText("Nicht in der Tabelle.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Kein Treffer.", { exact: false })).toBeVisible();
   await suche.fill("Tresor");
   await page.keyboard.press("Enter");
   await expect(dauer).toHaveValue("5");
@@ -197,6 +202,14 @@ test("Anlage: Nutzungsdauer aus der AfA-Tabelle suchen, ein eigener Wert bleibt 
   await expect(dauer).toHaveValue("23");
   await expect(dauer).toBeFocused();
   await expect(form.getByRole("button", { name: /Jahre übernehmen/ })).toHaveCount(0);
+  // Eine andere Art fängt von vorn an, ein getippter Wert bleibt auch dann, wenn er ihrem Vorschlag gleicht
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Büromöbel und Büroeinrichtung");
+  await expect(dauer).toHaveValue("13");
+  await expect(suche).toHaveValue("");
+  await dauer.fill("13");
+  await suche.fill("Tresor");
+  await page.keyboard.press("Enter");
+  await expect(dauer).toHaveValue("13");
   // Ohne Nutzungsdauer (GWG) gibt es auch nichts zu suchen
   await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Geringwertiges Wirtschaftsgut (bis 800 € netto)");
   await expect(suche).toHaveCount(0);
