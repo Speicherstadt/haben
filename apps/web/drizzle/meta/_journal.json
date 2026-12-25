@@ -4229,6 +4229,13 @@
       "when": 1798157264807,
       "tag": "0603_belegart_gutschrift",
       "breakpoints": true
+    },
+    {
+      "idx": 604,
+      "version": "7",
+      "when": 1798162691982,
+      "tag": "0604_darlehen_kostenstellen",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ import {
   openPositions,
   reportYears,
   sphaerenBericht,
+  vertragsBericht,
 } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
 import { yearSchema, zeitraumSchema } from "./schemas.ts";
@@ -133,3 +134,8 @@ export const getKundenBericht = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(z.object({ zeitraum: zeitraumSchema }))
   .handler(({ data }) => kundenBericht(data.zeitraum, today()));
+
+/** Feste Einnahmen und Ausgaben je Monat aus wiederkehrenden Rechnungen und Dauerbelegen für „Auswertungen › Verträge“ */
+export const getVertragsBericht = createServerFn({ method: "GET" })
+  .middleware([readMiddleware])
+  .handler(() => vertragsBericht(today()));
