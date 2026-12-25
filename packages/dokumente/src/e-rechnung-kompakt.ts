@@ -45,7 +45,7 @@ function beteiligter(abschnitt: ERechnungAbschnitt): ERechnungAbschnitt {
     } else if (STEUERNUMMERN[bt]) nummern.push(`${STEUERNUMMERN[bt]} ${ohneZusatz(zeile.wert)}`);
     else rest.push(bezeichnet(zeile));
   }
-  const text = [...namen, anschriftZeile(zeilen), [...erreichbar].join(" · "), nummern.join(" · "), ...rest].filter((teil) => teil !== "");
+  const text = [...namen, anschriftZeile(zeilen), ...erreichbar, ...nummern, ...rest].filter((teil) => teil !== "");
   return { titel: abschnitt.titel, ...(abschnitt.bg ? { bg: abschnitt.bg } : {}), zeilen: [], abschnitte: [], text, kurz: [...namen][0] ?? "" };
 }
 

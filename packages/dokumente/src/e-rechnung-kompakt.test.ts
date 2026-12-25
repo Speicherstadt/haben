@@ -41,7 +41,10 @@ describe("verschlankt", () => {
     const verkaeufer = gruppe(lesen(name), "BG-4");
     expect(verkaeufer?.kurz).toBe("Erika Mustermann");
     expect(verkaeufer?.text?.slice(0, 2)).toEqual(["Erika Mustermann", "Lindenstraße 12, 10969 Berlin, DE"]);
-    expect(verkaeufer?.text).toContain("USt-IdNr. DE123456789 · St.-Nr. 13/345/67890");
+    // Telefon, E-Mail und Steuernummern je in einer eigenen Zeile
+    expect(verkaeufer?.text).toEqual(
+      expect.arrayContaining(["+49 30 1234567", "rechnung@mustermann.example", "USt-IdNr. DE123456789", "St.-Nr. 13/345/67890"]),
+    );
   });
 
   it.each(["unterlagen-zugferd.xml", "unterlagen-xrechnung-ubl.xml"])("rechnet in %s die Steuer in die Summen, gleiche Beträge einmal", (name) => {
