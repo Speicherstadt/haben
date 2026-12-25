@@ -23,6 +23,40 @@ test("Datumsfeld ist so hoch wie sein Nachbar und zeigt das Datum deutsch", asyn
   expect((await feld.boundingBox())?.height).toBe(nachbar?.height);
 });
 
+test("ein kurzes Datum gilt beim Verlassen, nicht schon beim Tippen (#3972)", async ({ page }) => {
+  await gehe(page, "/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const feld = page.getByLabel("Rechnungsdatum");
+  const ziel = page.getByLabel("Zahlungsziel in Tagen");
+  await ziel.fill("20");
+  // „1.7.20“ steht auch auf dem Weg zu „1.7.2026“: Die Fälligkeit springt dabei nicht nach 2020
+  await feld.fill("1.7.20");
+  await expect(ziel).toHaveAccessibleDescription("Fälligkeit ergibt sich aus dem Rechnungsdatum.");
+  await feld.pressSequentially("26");
+  await expect(ziel).toHaveAccessibleDescription("fällig 21.07.2026");
+
+  await feld.fill("1.8.26");
+  await expect(feld).toHaveValue("1.8.26");
+  await feld.press("Tab");
+  await expect(feld).toHaveValue("01.08.2026");
+  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
+  await expect(ziel).toHaveAccessibleDescription("fällig 21.08.2026");
+});
+
+test("Enter im Feld schickt ein kurzes Datum ausgeschrieben ab (#3972)", async ({ page }) => {
+  await gehe(page, "/belege?von=2026-11-03&bis=2026-12-24");
+  await page.getByRole("button", { name: /bis/ }).click();
+  const von = page.getByLabel("Von", { exact: true });
+  // Nach einem Fehler verschwindet die Meldung, sobald der Text ein Tag ist, auch mit kurzem Jahr
+  await von.fill("31.11.26");
+  await von.press("Enter");
+  await expect(von).toHaveAccessibleDescription(/^Den 31\.11\.2026 gibt es nicht, der November hat 30 Tage\.$/);
+  await von.fill("5.11.26");
+  await expect(von).not.toHaveAttribute("aria-invalid", "true");
+  await von.press("Enter");
+  await expect.poll(() => new URL(page.url()).searchParams.get("von")).toBe("2026-11-05");
+});
+
 test("Fälligkeit und Skontofrist folgen dem sichtbaren Rechnungsdatum", async ({ page }) => {
   await gehe(page, "/rechnungen/neu");
   await editorAbschnittOeffnen(page, "Zahlung");

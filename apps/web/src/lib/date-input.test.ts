@@ -9,6 +9,7 @@ import {
   monthJump,
   monthWeeks,
   parseDateInput,
+  shortDateInput,
   yearPageStart,
 } from "./date-input.ts";
 
@@ -29,9 +30,37 @@ describe("parseDateInput", () => {
     expect(parseDateInput("3.11.")).toBeNull();
   });
 
+  it("liest beim Tippen kein zweistelliges Jahr: „1.7.20“ steht auch auf dem Weg zu „1.7.2026“ (#3972)", () => {
+    expect(parseDateInput("1.7.20")).toBeNull();
+    expect(parseDateInput("010720")).toBeNull();
+  });
+
   it("zeigt das Datum deutsch, auch ein Jahr unter 1000 vierstellig", () => {
     expect(formatDateInput("2026-11-03")).toBe("03.11.2026");
     expect(formatDateInput("0002-01-02")).toBe("02.01.0002");
+  });
+});
+
+describe("shortDateInput", () => {
+  const kurz = (text: string) => shortDateInput(text, "2026-12-25");
+
+  it.each(["1.7.26", "01.07.26", " 1,7,26 ", "1/7/26", "1-7-26", "1 7 26", "010726"])("liest %j als 1. Juli 2026 (#3972)", (text) => {
+    expect(kurz(text)).toBe("2026-07-01");
+  });
+
+  it("legt das Jahrhundert fest: höchstens 20 Jahre voraus, sonst das vorige", () => {
+    expect(kurz("1.7.46")).toBe("2046-07-01");
+    expect(kurz("1.7.47")).toBe("1947-07-01");
+    expect(kurz("1.7.99")).toBe("1999-07-01");
+    expect(kurz("1.7.00")).toBe("2000-07-01");
+    expect(shortDateInput("1.7.05", "2090-01-01")).toBe("2105-07-01");
+  });
+
+  it("nimmt nur einen Tag, den es gibt, mit genau zwei Stellen im Jahr", () => {
+    expect(kurz("29.02.28")).toBe("2028-02-29");
+    for (const text of ["29.02.26", "31.04.26", "1.7.", "1.7", "1.7.2", "1.7.202", "1.7.2026", "10726", "0107202", "abc", ""]) {
+      expect(kurz(text), text).toBeNull();
+    }
   });
 });
 
@@ -65,6 +94,8 @@ describe("Kalender", () => {
     expect(start("00.04.2026")).toBe("2026-04-01");
     expect(start("31.04.2026", "2026-04-15")).toBe("2026-04-15");
     expect(start("31.13.2026")).toBe("2026-12-08");
+    expect(start("1.7.26")).toBe("2026-07-01");
+    expect(start("31.04.26")).toBe("2026-04-30");
     expect(start("abc")).toBe("2026-12-08");
   });
 
@@ -112,7 +143,8 @@ describe("Fehler am Feld", () => {
     expect(fehler("29.02.2026")).toBe("Den 29.02.2026 gibt es nicht, der Februar 2026 hat 28 Tage.");
     expect(fehler("12.13.2026")).toBe("Den 12.13.2026 gibt es nicht, ein Jahr hat 12 Monate.");
     expect(fehler("00.04.2026")).toBe("Den 00.04.2026 gibt es nicht.");
-    expect(fehler("31.04.26")).toBe("Trag ein gültiges Datum als TT.MM.JJJJ ein, etwa 03.11.2026.");
+    expect(fehler("31.04.26")).toBe("Den 31.04.2026 gibt es nicht, der April hat 30 Tage.");
+    expect(fehler("290226")).toBe("Den 29.02.2026 gibt es nicht, der Februar 2026 hat 28 Tage.");
   });
 });
 
