@@ -86,6 +86,16 @@ test("Gefilterte Rechnungen als ZIP herunterladen; ohne Treffer fehlt der Knopf 
   await filter.getByRole("link", { name: "Erledigt" }).click();
   await expect(filter.getByRole("status")).toHaveText("0 von 1 Rechnung");
   await expect(filter.getByRole("link", { name: /Als ZIP herunterladen/ })).toHaveCount(0);
+
+  // Von Hand geänderte Adresse: ein Satz statt einer leeren ZIP oder eines Fehlers
+  for (const [adresse, satz] of [
+    ["/api/rechnungen-zip?status=erledigt", "Zu diesem Filter gibt es keine Rechnungen zum Herunterladen."],
+    ["/api/rechnungen-zip?von=quatsch", "Filter nicht möglich"],
+    ["/api/belege-zip?von=quatsch", "Filter nicht möglich"],
+  ] as const) {
+    const antwort = await page.request.get(adresse);
+    expect([antwort.status(), await antwort.text()]).toEqual([400, satz]);
+  }
 });
 
 test("Beim Statuswechsel zählt die Suche aus der Adresse, auch während der Eingabe", async () => {

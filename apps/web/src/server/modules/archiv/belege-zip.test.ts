@@ -12,12 +12,32 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Belegliste als ZIP (Postgres, #405
   let modul: typeof import("./belege-zip.ts");
   let liste: typeof import("../belege/index.ts");
 
-  async function beleg(angaben: { lieferant?: string; nummer?: string; datum?: string; mime?: string; datei: string; notiz?: string; imSpeicher?: boolean }) {
-    const { lieferant = "", nummer = "", datum = null, mime = "application/pdf", datei, notiz = "", imSpeicher = true } = angaben;
+  async function beleg(angaben: {
+    lieferant?: string;
+    nummer?: string;
+    datum?: string;
+    mime?: string;
+    datei: string;
+    notiz?: string;
+    imSpeicher?: boolean;
+    betraege?: [net: number, tax: number, gross: number];
+    reverseCharge?: string;
+  }) {
+    const {
+      lieferant = "",
+      nummer = "",
+      datum = null,
+      mime = "application/pdf",
+      datei,
+      notiz = "",
+      imSpeicher = true,
+      betraege = [10000, 1900, 11900],
+      reverseCharge = null,
+    } = angaben;
     const inhalt = Buffer.from(`Datei ${datei}`);
     if (imSpeicher) await storeFile(inhalt);
-    await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, invoice_number, document_date, net, tax, gross, note, uploaded_at)
-      values (${sha256Of(inhalt)}, ${datei}, ${mime}, ${inhalt.length}, ${lieferant}, ${nummer}, ${datum}, 10000, 1900, 11900, ${notiz}, '2026-07-10T10:00:00Z')`;
+    await sql`insert into documents (sha256, filename, mime_type, size, supplier_name, invoice_number, document_date, net, tax, gross, reverse_charge, note, uploaded_at)
+      values (${sha256Of(inhalt)}, ${datei}, ${mime}, ${inhalt.length}, ${lieferant}, ${nummer}, ${datum}, ${betraege[0]}, ${betraege[1]}, ${betraege[2]}, ${reverseCharge}, ${notiz}, '2026-07-10T10:00:00Z')`;
   }
 
   async function lade(auswahl: BelegAuswahl, grenze?: number) {
@@ -36,7 +56,9 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Belegliste als ZIP (Postgres, #405
     await beleg({ lieferant: "Bürobedarf Köhler", nummer: "4711/26", datum: "2026-04-14", datei: "scan-1.pdf" });
     await beleg({ lieferant: "Bürobedarf Köhler", nummer: "4712", datum: "2026-05-20", datei: "foto.jpg", mime: "image/jpeg" });
     await beleg({ lieferant: "Stadtwerke", nummer: "S-1", datum: "2026-06-30", datei: "rechnung.xml", mime: "application/xml", notiz: "Nachzahlung Heizung" });
-    await beleg({ datei: "unbenannt.pdf" });
+    await beleg({ datei: "unbenannt.pdf", betraege: [0, 0, 0] });
+    const ausland = { betraege: [10000, 1900, 10000] as [number, number, number], reverseCharge: "eu_leistung" };
+    await beleg({ lieferant: "Cloud Hosting Ltd", nummer: "C-1", datum: "2025-11-03", datei: "cloud.pdf", ...ausland });
     await beleg({ lieferant: "Verloren GmbH", nummer: "V-1", datum: "2026-01-02", datei: "weg.pdf", imSpeicher: false });
   });
   afterAll(() => sql?.end());
@@ -61,7 +83,14 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Belegliste als ZIP (Postgres, #405
   it("nennt einen noch nicht ausgelesenen Beleg nach seiner Datei", async () => {
     const { namen, zeilen } = await lade({ suche: "unbenannt" });
     expect(namen).toEqual(["ohne-Datum-unbenannt.pdf"]);
-    expect(zeilen[0]).toMatch(/^;;unbenannt;/);
+    // Ohne Betrag wie in der Liste, die „–“ zeigt: 0,00 € stünde auf keinem Beleg
+    expect(zeilen[0]).toBe(";;unbenannt;;;;ohne-Datum-unbenannt.pdf");
+  });
+
+  it("nennt bei § 13b keine Steuer: Auf der Rechnung steht keine, Haben berechnet sie selbst", async () => {
+    expect((await lade({ suche: "Cloud Hosting" })).zeilen).toEqual([
+      "C-1;2025-11-03;Cloud Hosting Ltd;100,00;0,00;100,00;2025-11-03_C-1-Cloud-Hosting-Ltd.pdf",
+    ]);
   });
 
   it("lässt einen Beleg, dessen Datei fehlt, nur in der CSV stehen", async () => {
@@ -73,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Gefilterte Belegliste als ZIP (Postgres, #405
   });
 
   it("bittet über der Grenze, den Zeitraum zu verkleinern", async () => {
-    expect((await lade({}, 5)).fehler).toBeNull();
-    expect((await lade({}, 4)).fehler).toBe("Eine ZIP fasst höchstens 4 Belege, der Filter zeigt 5. Bitte verkleinere den Zeitraum.");
+    expect((await lade({}, 6)).fehler).toBeNull();
+    expect((await lade({}, 5)).fehler).toBe("Eine ZIP fasst höchstens 5 Belege, der Filter zeigt 6. Bitte verkleinere den Zeitraum.");
   });
 });

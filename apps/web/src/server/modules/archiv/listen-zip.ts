@@ -1,7 +1,9 @@
+import type { Cents } from "@haben/core";
 import { companyFilename } from "@haben/dokumente";
 import { LISTEN_ZIP_GRENZE } from "../../../lib/listen-zip.ts";
 import { today } from "../../today.ts";
 import { csv, type CsvValue, money } from "./csv.ts";
+import { uniquePath } from "./export-paths.ts";
 import { type ArchiveFile, toReadableStream, zipArchive } from "./export-zip.ts";
 
 /*
@@ -19,10 +21,10 @@ export interface ListenEintrag {
   /** YYYY-MM-DD */
   datum: string | null;
   name: string | null;
-  /** Cent, in Euro wie in der Liste */
-  net: number | undefined;
-  tax: number | undefined;
-  gross: number;
+  /** In Euro wie in der Liste; undefined ohne Betrag */
+  net: Cents | undefined;
+  tax: Cents | undefined;
+  gross: Cents | undefined;
   /** Liest die Dateien erst beim Packen, damit immer nur die eines Eintrags im Speicher liegen; leer ohne Datei */
   dateien: () => Promise<ListenDatei[]>;
 }
@@ -39,18 +41,10 @@ const lesbar = (text: string) =>
     .replace(/\p{Cc}+/gu, " ")
     .replace(/\p{C}/gu, "");
 
-/** „2026-04-14_RE-2026-0034-Müller-GmbH“, ohne Endung; Zeichen für Pfade ersetzt und die Länge begrenzt companyFilename */
-function dateistamm({ datum, nummer, name }: ListenEintrag): string {
+/** „2026-04-14_RE-2026-0034-Müller-GmbH.pdf“; Zeichen für Pfade ersetzt und die Länge begrenzt companyFilename */
+function dateiname({ datum, nummer, name }: ListenEintrag): string {
   const vorn = [datum ?? "ohne-Datum", nummer].filter(Boolean).join("_");
-  return companyFilename(lesbar(vorn), lesbar(name ?? ""), "pdf").slice(0, -".pdf".length);
-}
-
-/** Hängt -2, -3 … an, bis der Name frei ist. Groß und klein zählen gleich, wie unter Windows und macOS */
-function freierStamm(vergeben: Set<string>, stamm: string, n = 1): string {
-  const name = n === 1 ? stamm : `${stamm}-${n}`;
-  if (vergeben.has(name.toLowerCase())) return freierStamm(vergeben, stamm, n + 1);
-  vergeben.add(name.toLowerCase());
-  return name;
+  return companyFilename(lesbar(vorn), lesbar(name ?? ""), "pdf");
 }
 
 /** Die Dateien eines Eintrags; null, wenn eine davon nicht lesbar ist: Der Download läuft dann schon, die CSV sagt es */
@@ -68,7 +62,8 @@ async function* listenDateien(eintraege: readonly ListenEintrag[], csvName: stri
   const zeilen: CsvValue[][] = [];
   for (const eintrag of eintraege) {
     const dateien = await lies(eintrag);
-    const stamm = dateien?.length ? freierStamm(vergeben, dateistamm(eintrag)) : "";
+    // Frei ist der Name für alle Endungen zugleich, damit PDF und XML einer Rechnung gleich heißen
+    const stamm = dateien?.length ? uniquePath(vergeben, dateiname(eintrag)).slice(0, -".pdf".length) : "";
     const benannt = (dateien ?? []).map((datei) => ({ ...datei, path: `${stamm}.${datei.endung}` }));
     for (const { path, inhalt, endung } of benannt) yield { path, content: inhalt, compress: endung === "xml" };
     const vermerk = dateien === null ? "Datei nicht lesbar" : benannt.map((datei) => datei.path).join(" | ") || "keine Datei";
