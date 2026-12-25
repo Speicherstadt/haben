@@ -52,8 +52,9 @@ export function KategorieHinweis({ f, data }: { f: DocumentFormState; data: Deta
   const jeder = hint.count === hint.total;
   return (
     <p className="small muted">
-      Bisher {jeder ? `${hint.count}×` : `${hint.count} von ${hint.total} Belegen`} als {kategorieName(data, hint.category)} gebucht
-      {jeder && !hint.unique && ", auch neben anderen Kategorien"}, zuletzt am {formatDate(hint.last)}
+      Bisher {jeder ? `${hint.count}×` : `${hint.count} von ${hint.total} Belegen`} als {kategorieName(data, hint.category)} gebucht, zuletzt am{" "}
+      {formatDate(hint.last)}
+      {jeder && !hint.unique && ", teils zusammen mit anderen Kategorien"}
       {ohneEigenen.length > 0 && (
         <>
           {", "}

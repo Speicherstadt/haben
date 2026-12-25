@@ -83,7 +83,7 @@ describe("Hinweis zur Kategorie einer Position (#3636)", () => {
     expect(amBeleg({})).toBe("Bisher 5× als Fremdleistungen (3100) gebucht, zuletzt am 03.11.2026.");
     expect(amBeleg({ count: 3, unique: false })).toBe("Bisher 3 von 5 Belegen als Fremdleistungen (3100) gebucht, zuletzt am 03.11.2026.");
     // Jeder Beleg hatte die Kategorie, mindestens einer daneben eine andere: „5×“ allein klänge eindeutig
-    expect(amBeleg({ unique: false })).toBe("Bisher 5× als Fremdleistungen (3100) gebucht, auch neben anderen Kategorien, zuletzt am 03.11.2026.");
+    expect(amBeleg({ unique: false })).toBe("Bisher 5× als Fremdleistungen (3100) gebucht, zuletzt am 03.11.2026, teils zusammen mit anderen Kategorien.");
   });
 
   it("„übernehmen“ setzt die Kategorie der Position, über den Positionen nur die der Positionen ohne eigenen Vorschlag", () => {
