@@ -250,8 +250,9 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
   it("beschreibt Umbuchungen ohne Klick, sobald zwei Konten sie eingeschaltet haben (#4057)", async () => {
     await seed();
     await sql`delete from bank_accounts`;
-    await sql`insert into bank_accounts (name, iban, purpose, auto_transfer_enabled) values ('Geschäftskonto', 'DE89370400440532013000', 'geschaeft', true),
-      ('Steuerkonto', 'DE02120300000000202051', 'steuer', false), ('Rücklage', 'DE02100100100006820101', 'ruecklage', false)`;
+    await sql`insert into bank_accounts (name, iban, purpose, auto_transfer_enabled, created_at) values
+      ('Geschäftskonto', 'DE89370400440532013000', 'geschaeft', true, '2026-01-01'), ('Steuerkonto', 'DE02120300000000202051', 'steuer', false, '2026-01-02'),
+      ('Rücklage', 'DE02100100100006820101', 'ruecklage', false, '2026-01-03')`;
     const text = async () => JSON.stringify(doku.buildProcedureDocument(await doku.readInstanzStand(now), { ...DETAILS }, now));
     expect(await text()).not.toContain("Umbuchungen untereinander");
     await sql`update bank_accounts set auto_transfer_enabled = true where name = 'Steuerkonto'`;
