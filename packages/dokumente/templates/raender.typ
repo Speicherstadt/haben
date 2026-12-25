@@ -32,12 +32,9 @@
   context block(breakable: measure(schluss, width: spiegel.breite).height > 60mm, schluss)
 }
 
-// Empfänger im Anschriftfeld: Ab der siebten Zeile (Firma, Abteilung, Name, Zusatz, Straße, Ort, Land) wird die Schrift
-// kleiner, mindestens 8 pt, damit der Block im Fenster bleibt (90 mm von oben) und nicht in den Betreff läuft
-#let empfaenger-block(zeilen, hoehe: 24.4mm) = context {
-  let satz(groesse) = { set text(size: groesse); set par(leading: 0.5em); zeilen.join(linebreak()) }
-  let passt(groesse) = measure(block(width: 80mm, satz(groesse))).height <= hoehe
-  let groessen = (text.size, 9.5pt, 9pt, 8.5pt, 8pt).filter(g => g <= text.size)
-  let treffer = groessen.find(passt)
-  satz(if treffer == none { 8pt } else { treffer })
+// Um so viel rückt der Empfänger im Anschriftfeld nach oben, in die Zusatz- und Vermerkzone: Hat er mehr als sechs Zeilen
+// (Umbruch oder c/o, #3958), steht die letzte dort, wo sonst die sechste steht, und bleibt im Fenster. Sonst 0 mm
+#let anschrift-hub(zeilen) = {
+  let hoehe(zeilen) = measure(block(width: 80mm, { set par(leading: 0.5em); zeilen.join(linebreak()) })).height
+  calc.clamp((hoehe(zeilen) - hoehe(("H",) * 6)) / 1mm, 0, 13) * 1mm
 }

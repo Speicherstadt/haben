@@ -7,7 +7,7 @@
 #import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile, plan-tabelle
 #import "barrierefreiheit.typ": logo-bild, titel-h1
-#import "raender.typ": satzspiegel, empfaenger-block, schluss-zusammen
+#import "raender.typ": anschrift-hub, satzspiegel, schluss-zusammen
 
 #let d = json(bytes(sys.inputs.data))
 #let legal = d.at("legal", default: none)
@@ -145,13 +145,14 @@
 
 // Anschriftfeld 45 mm von oben, 85 × 45 mm ab 20 mm von links (DIN 5008 Form B); der Text steht wie Betreff und Tabelle
 // auf der Fluchtlinie 25 mm, im Fenster bleibt links 5 mm Luft
-#let anschrift(absender-farbe: muted, absender-linie: false) = place(top + left, dx: spiegel.anschrift, dy: 45mm - oben, box(width: 80mm, height: 45mm, {
+#let anschrift(absender-farbe: muted, absender-linie: false) = place(top + left, dx: spiegel.anschrift, dy: 45mm - oben, box(width: 80mm, height: 45mm, context {
   set block(spacing: 0pt)
-  box(height: 17.7mm, width: 80mm, align(bottom, pad(bottom: 2mm, {
+  box(height: 17.7mm - anschrift-hub(d.recipient), width: 80mm, align(bottom, pad(bottom: 2mm, {
     text(size: 7pt, fill: absender-farbe, d.senderLine)
     if absender-linie { v(1mm); line(length: 75mm, stroke: 0.4pt + rule) }
   })))
-  empfaenger-block(d.recipient)
+  set par(leading: 0.5em)
+  d.recipient.join(linebreak())
 }))
 
 // Infoblock: Kerndaten rechts neben der Anschrift (ab 125 mm, Oberkante info-oben), Bezüge zweispaltig über die volle Breite unter

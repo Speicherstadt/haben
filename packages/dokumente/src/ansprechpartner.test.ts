@@ -32,6 +32,15 @@ describe("Ansprechpartner im Empfängerblock", () => {
     expect(recipientLines(buyer, "DE", TEXTS.en)).toEqual([mit.name, "Einkauf", "FAO Mara Beispiel", ...anschrift]);
   });
 
+  it("hat höchstens sechs Zeilen: Bei sieben steht der Adresszusatz hinter der Straße, ein c/o behält seine Zeile (#3958)", () => {
+    const wien: Buyer = { ...mit, plz: "1010", ort: "Wien", land: "AT", ansprechpartner: { name: "Mara Beispiel", abteilung: "Einkauf" } };
+    const kopf = [mit.name, "Einkauf", "Mara Beispiel"];
+    expect(recipientLines({ ...wien, adresszusatz: "Hinterhaus" }, "DE")).toEqual([...kopf, `${mit.strasse} // Hinterhaus`, "1010 Wien", "ÖSTERREICH"]);
+    expect(recipientLines({ ...wien, adresszusatz: "c/o Musterhaus" }, "DE")).toEqual([...kopf, "c/o Musterhaus", mit.strasse, "1010 Wien", "ÖSTERREICH"]);
+    // Im Inland sind es mit Zusatz genau sechs
+    expect(recipientLines({ ...wien, land: "DE", adresszusatz: "Hinterhaus" }, "DE")).toEqual([...kopf, "Hinterhaus", mit.strasse, "1010 Wien"]);
+  });
+
   it("ohne Ansprechpartner wie bisher", () => {
     expect(recipientLines(sampleBuyer, "DE")).toEqual([sampleBuyer.name, sampleBuyer.strasse, `${sampleBuyer.plz} ${sampleBuyer.ort}`]);
   });

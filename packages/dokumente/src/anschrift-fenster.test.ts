@@ -12,8 +12,8 @@ import type { Buyer } from "./types.ts";
 import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 /*
- * Das Anschriftfeld endet nach DIN 5008 Form B 90 mm von oben. Mit der Abteilung (#3958) kann der Empfängerblock sieben
- * Zeilen haben; auch die letzte, das Land, muss im Fenster stehen. Gemessen mit pdftotext -bbox, 1 mm Luft für die
+ * Das Anschriftfeld endet nach DIN 5008 Form B 90 mm von oben. Mit Abteilung (#3958), c/o und Land hat der Empfängerblock
+ * sieben Zeilen; auch die letzte, das Land, muss im Fenster stehen. Gemessen mit pdftotext -bbox, 1 mm Luft für die
  * Unterlänge der Schriftbox.
  */
 const templates = join(PACKAGE_DIR, "templates");
@@ -41,7 +41,7 @@ function unterkante(pdf: Uint8Array, wort: string): number {
 
 const buyer: Buyer = {
   name: "Nordwerk GmbH",
-  adresszusatz: "Hinterhaus",
+  adresszusatz: "c/o Musterhaus",
   strasse: "Hafenweg 3",
   plz: "1010",
   ort: "Wien",
