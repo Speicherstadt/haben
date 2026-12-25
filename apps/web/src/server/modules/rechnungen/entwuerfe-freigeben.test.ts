@@ -10,6 +10,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
   let freigabe: typeof import("./entwuerfe-freigeben.ts");
   let mail: typeof import("../mail/mail.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let attachments: typeof import("./attachments.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   const sent: { to: string; subject: string }[] = [];
@@ -22,6 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
     freigabe = await import("./entwuerfe-freigeben.ts");
     mail = await import("../mail/mail.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    attachments = await import("./attachments.ts");
     mail.setMailTransportForTests(() => {
       const transport = nodemailer.createTransport({ jsonTransport: true });
       return {
@@ -315,17 +317,53 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       expect(await status(etsy)).toBe("draft");
     }, 30_000);
 
-    it("eine Wiederholung nach abgebrochener Verbindung vergibt keine zweite Nummer und sendet keine zweite Mail", async () => {
+    it("was inzwischen festgeschrieben ist, bekommt keine zweite Nummer und geht nicht von selbst hinaus: Sein Stand ist nicht der geprüfte", async () => {
       await mailSettings();
       const id = await entwurf("1");
       const [{ version } = { version: "" }] = await pruefe([id]);
-      const optionen = { ...LAUF, senden: true, umsatzStand: kleinunternehmerStand };
-      const [erster] = await freigabe.gibEntwuerfeFrei(actor, [{ id, version }], optionen);
-      expect(erster).toMatchObject({ fehler: null, versand: { status: "gesendet" } });
-      expect(await freigabe.gibEntwuerfeFrei(actor, [{ id, version }], optionen)).toMatchObject([
-        { nummer: erster!.nummer, fehler: null, versand: { status: "schon_gesendet" } },
+      const nummer = (await rechnungen.finalizeInvoice(actor, id, kleinunternehmerStand)).number;
+      expect(nummer).toBeTruthy();
+      expect(await freigabe.gibEntwuerfeFrei(actor, [{ id, version }], { ...LAUF, senden: true, umsatzStand: kleinunternehmerStand })).toEqual([
+        { id, nummer, fehler: "Ist inzwischen schon festgeschrieben. Eine fehlende E-Mail sendest du unten nach.", versand: null },
       ]);
-      expect(sent).toHaveLength(1);
+      expect(sent).toEqual([]);
+    }, 30_000);
+
+    it("ein unerwarteter Fehler bei einem Entwurf verwirft das Ergebnis der übrigen nicht", async () => {
+      const id = await entwurf("1");
+      const [{ version } = { version: "" }] = await pruefe([id]);
+      const optionen = { ...LAUF, senden: false, umsatzStand: kleinunternehmerStand };
+      const ergebnis = await freigabe.gibEntwuerfeFrei(
+        actor,
+        [
+          { id, version },
+          { id: "keine-uuid", version },
+        ],
+        optionen,
+      );
+      expect(ergebnis.map((e) => e.fehler)).toEqual([null, expect.stringMatching(/Fehler/)]);
+      expect((await freigabe.sendeFreigegebene(actor, ["keine-uuid"], LAUF)).map((e) => e.fehler)).toEqual([expect.stringMatching(/Fehler/)]);
+    }, 30_000);
+
+    it("mit Versand bleibt liegen, was zusätzliche Anhänge hat: Der Sammelversand nimmt sie nicht mit", async () => {
+      await mailSettings();
+      const [mit, imXml] = [await entwurf("1"), await entwurf("2", { attachmentsInEInvoice: true })];
+      for (const id of [mit, imXml]) {
+        await attachments.addInvoiceAttachment(actor, id, { bytes: Buffer.from(`%PDF-1.4 ${id}`), filename: "leistungsnachweis.pdf" });
+      }
+      const mailGrund = "Hat zusätzliche Anhänge. Sie gehen nur mit, wenn du die Rechnung einzeln sendest.";
+      const geprueft = await pruefe([mit, imXml]);
+      expect(geprueft).toMatchObject([
+        { grund: null, mailGrund },
+        { grund: null, mailGrund: null },
+      ]);
+      const frei = geprueft.map(({ id, version }) => ({ id, version }));
+      const optionen = { ...LAUF, umsatzStand: kleinunternehmerStand };
+      expect(await freigabe.gibEntwuerfeFrei(actor, frei.slice(0, 1), { ...optionen, senden: true })).toMatchObject([{ nummer: null, fehler: mailGrund }]);
+      // Ohne Versand geht es; beim Nachsenden gilt derselbe Grund
+      expect(await freigabe.gibEntwuerfeFrei(actor, frei.slice(0, 1), { ...optionen, senden: false })).toMatchObject([{ fehler: null, versand: null }]);
+      expect(await freigabe.sendeFreigegebene(actor, [mit], LAUF)).toMatchObject([{ versand: { status: "fehlgeschlagen", fehler: mailGrund } }]);
+      expect(sent).toEqual([]);
     }, 30_000);
 
     it("mit Versand bleibt ein Entwurf ohne E-Mail-Adresse Entwurf", async () => {

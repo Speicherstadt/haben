@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aufteilen, ergebnisText, laufName, zusammen } from "./freigabe.ts";
+import { abschlussText, aufteilen, ergebnisText, freigabeWeg, laufName, ohneMailGruppen, pruefText, zusammen } from "./freigabe.ts";
 
 const entwurf = (id: string, weitere: object = {}) => ({
   id,
@@ -51,8 +51,50 @@ describe("Freigabe eines Laufs (#2638)", () => {
     expect(ergebnisText([fertig(null)])).toBe("Eine Rechnung festgeschrieben.");
     expect(
       ergebnisText([fertig({ status: "gesendet" }), fertig({ status: "schon_gesendet" }), fertig({ status: "fehlgeschlagen", fehler: "voll" }), offen]),
-    ).toBe("3 Rechnungen festgeschrieben. 2 per E-Mail gesendet, 1 E-Mail gescheitert. 1 Entwurf bleibt offen.");
-    expect(ergebnisText([offen, offen])).toBe("Keine Rechnung festgeschrieben. 2 Entwürfe bleiben offen.");
+    ).toBe("3 Rechnungen festgeschrieben. 2 per E-Mail gesendet, 1 E-Mail gescheitert. 1 Rechnung nicht freigegeben.");
+    expect(ergebnisText([offen, offen])).toBe("Keine Rechnung festgeschrieben. 2 Rechnungen nicht freigegeben.");
+  });
+
+  it("zählt eine anderswo festgeschriebene Rechnung nicht als freigegeben", () => {
+    expect(ergebnisText([{ id: "z", nummer: "2026-7", fehler: "Ist inzwischen schon festgeschrieben.", versand: null }])).toBe(
+      "Keine Rechnung festgeschrieben. 1 Rechnung nicht freigegeben.",
+    );
+  });
+
+  it("behauptet nach einem Abbruch nicht, dass nichts passiert ist", () => {
+    expect(abschlussText("Keine Rechnung festgeschrieben.", { fehler: "Keine Verbindung.", vollstaendig: false })).toBe(
+      "Abgebrochen: Keine Verbindung. Bestätigt ist bis dahin: Keine Rechnung festgeschrieben. Die zuletzt geschickten Rechnungen können trotzdem fertig sein, den Stand zeigen die Listen unten.",
+    );
+    expect(abschlussText("5 Rechnungen festgeschrieben.", { fehler: null, vollstaendig: false })).toBe("5 Rechnungen festgeschrieben. Angehalten.");
+    expect(abschlussText("5 Rechnungen festgeschrieben.", { fehler: null, vollstaendig: true })).toBe("5 Rechnungen festgeschrieben.");
+  });
+
+  it("nennt nach dem Prüfen, wie viele bereit sind", () => {
+    expect(pruefText(aufteilen(entwuerfe, pruefung, true))).toBe("1 Entwurf bereit, 2 nicht dabei.");
+    expect(pruefText(aufteilen(entwuerfe, pruefung, false))).toBe("2 Entwürfe bereit, 1 nicht dabei.");
+    expect(pruefText({ waehlbar: [], ausgeschlossen: [] })).toBe("Kein Entwurf bereit.");
+  });
+
+  it("trennt gescheiterte E-Mails von nie versuchten, auch wenn der Grund nur aus diesem Durchgang bekannt ist", () => {
+    const rechnung = (id: string, fehler: string | null) => ({ id, kunde: `Kunde ${id}`, nummer: `2026-${id}`, fehler });
+    const { gescheitert, nieGesendet } = ohneMailGruppen(
+      [rechnung("1", "Postfach voll"), rechnung("2", null), rechnung("3", null)],
+      new Map([["3", "Der Kunde hat keine E-Mail-Adresse."]]),
+    );
+    expect(gescheitert.map((r) => [r.id, r.fehler])).toEqual([
+      ["1", "Postfach voll"],
+      ["3", "Der Kunde hat keine E-Mail-Adresse."],
+    ]);
+    expect(nieGesendet.map((r) => r.id)).toEqual(["2"]);
+  });
+
+  it("zeigt den Weg zur Freigabe: ab zwei Entwürfen als Hinweis, sonst als Link, solange es Rechnungen aus einem Fremdsystem gibt", () => {
+    const zeile = (status: string, externalSource: string | null, kind = "rechnung") => ({ kind, status, externalSource });
+    expect(freigabeWeg([zeile("draft", "abo"), zeile("draft", "abo")])).toBe(2);
+    expect(freigabeWeg([zeile("draft", "abo"), zeile("draft", null)])).toBe("link");
+    // Nach dem Lauf bleibt der Weg zu den gescheiterten E-Mails
+    expect(freigabeWeg([zeile("final", "abo")])).toBe("link");
+    expect(freigabeWeg([zeile("final", "fremdsystem"), zeile("draft", null), zeile("final", "abo", "storno")])).toBeNull();
   });
 
   it("benennt den Lauf mit Quelle, Datum und offenen Entwürfen", () => {

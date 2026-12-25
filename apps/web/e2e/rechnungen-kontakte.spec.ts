@@ -1612,9 +1612,12 @@ test("Entwürfe einer Quelle gemeinsam freigeben: prüfen, Grund nennen, Auswahl
   await go("/rechnungen");
   await page.getByRole("link", { name: "Gemeinsam prüfen und festschreiben" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Entwürfe freigeben" })).toBeVisible();
+  // Der gezeigte Lauf steht in der Adresse: Sonst zeigte die Seite nach dem Festschreiben den nächsten, ohne das Ergebnis
+  await expect(page).toHaveURL(/[?&]quelle=/);
   await page.getByRole("combobox", { name: "Quelle und Rechnungsdatum" }).click();
   await page.getByRole("option", { name: /^e2eabo · .* · 2 Entwürfe$/ }).click();
   await page.getByRole("button", { name: "2 Entwürfe prüfen" }).click();
+  await expect(page.getByText("1 Entwurf bereit, 1 nicht dabei.")).toBeFocused();
   // 0 % auf „Regulär“ fragt beim Festschreiben zurück und bleibt mit dem Grund liegen
   const nichtDabei = page.getByRole("region", { name: "Nicht dabei (1)" });
   await expect(nichtDabei.getByText("2638-2")).toBeVisible();
