@@ -134,8 +134,8 @@ export function vatPostenStand(posten: readonly VatPosten[], payments: readonly 
 
 /**
  * Wie `vatPostenStand`, aber ohne zurückgegebene Lastschriften: Eine Erstattung ohne Posten, die genau so hoch ist wie eine
- * frühere Zahlung, hebt diese auf. Ein damit bezahlter Posten ist wieder offen. Der Bankabgleich nimmt eine Rückgabe nur
- * ohne Bezug an, weil der Posten dort schon ausgeglichen ist.
+ * frühere Zahlung, hebt diese auf. Ein damit bezahlter Posten ist wieder offen. Eine Rückgabe hat nie einen Bezug: Der
+ * Posten ist ausgeglichen, bis sie zugeordnet ist.
  */
 export function vatPostenOhneRueckgaben(posten: readonly VatPosten[], payments: readonly VatPayment[]): ReturnType<typeof vatPostenStand> {
   const stand = vatPostenStand(posten, payments);

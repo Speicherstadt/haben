@@ -15,7 +15,6 @@ import {
   type Cents,
   type VatPeriod,
 } from "@haben/core";
-import { db } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { loadDauerfrist } from "./dauerfrist.ts";
 import { computedValues, returnsForPeriod } from "./vat.ts";
@@ -51,8 +50,7 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
     returnsForPeriod(period),
     loadCompany(),
     computedValues(period),
-    // Übersicht und Karte fragen, ob das Geld reicht: Eine zurückgegebene Lastschrift ist wieder fällig
-    ustvaPosten(db, { ohneRueckgaben: true }),
+    ustvaPosten(),
     ersterBuchungsmonat(heute),
     berechne(ohneAbgabe.filter((p) => periodKey(p) !== periodKey(period))),
     loadDauerfrist(),
