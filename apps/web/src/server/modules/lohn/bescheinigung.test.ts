@@ -273,16 +273,16 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuerbescheinigung (Postgres)", () => {
 
   it("Dateiname mit ungewöhnlichem Namen des Mitarbeiters: im Entwurf und übermittelt sauber, übermittelt höchstens 200 Byte (#2535)", async () => {
     await firma("SKR03", "ist");
-    const boese = { ...GGF, vorname: 'Max"; filename="../x.exe', nachname: "Muster\r\nSet-Cookie: a=1" };
-    const id = await lohn.saveEmployee(actor, null, boese);
+    const id = await lohn.saveEmployee(actor, null, { ...GGF, vorname: 'Max"; filename="../x.exe', nachname: "Muster\r\nSet-Cookie: a=1" });
+    const langer = await lohn.saveEmployee(actor, null, { ...ZWEITER_GGF, vorname: "ü".repeat(100), nachname: "ü".repeat(100) });
     for (const m of [1, 2, 3]) await abrechnen(2026, m);
-    const dateiname = async () => (await lohn.lstbAusdruck(id, 2026, heute))!.filename;
+    const dateiname = async (wer = id) => (await lohn.lstbAusdruck(wer, 2026, heute))!.filename;
     expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2026-Max-filename-x-exe-Muster-Set-Cookie-a-1-Entwurf.pdf");
     await lohn.vermerkeLstb(actor, { employeeId: id, year: 2026, art: "neu", datum: heute, transferTicket: "et1" }, heute);
     expect(await dateiname()).toBe("Lohnsteuerbescheinigung-2026-Max-filename-x-exe-Muster-Set-Cookie-a-1-Nordlicht-Software-GmbH.pdf");
     // Füllt der Name die 200 Byte, fällt der Betrieb weg: 200 − 29 − „.pdf“ = 83 Umlaute
-    await lohn.saveEmployee(actor, id, { ...boese, vorname: "ü".repeat(100), nachname: "ü".repeat(100) });
-    expect(await dateiname()).toBe(`Lohnsteuerbescheinigung-2026-${"ü".repeat(83)}.pdf`);
+    await lohn.vermerkeLstb(actor, { employeeId: langer, year: 2026, art: "neu", datum: heute, transferTicket: "et2" }, heute);
+    expect(await dateiname(langer)).toBe(`Lohnsteuerbescheinigung-2026-${"ü".repeat(83)}.pdf`);
   }, 120_000);
 
   it("ohne Finanzamt in den Firmendaten kein Vermerk; nicht unterstützte Fälle ohne Werte vermerkbar", async () => {

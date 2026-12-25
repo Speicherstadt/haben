@@ -82,6 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Dateinamen von Saldenliste und Kontenblatt (P
     "konto=%EF%BC%91%EF%BC%92%EF%BC%90%EF%BC%90",
     "konto=1200&von=2026-01-01%0d%0a&bis=2026-01-31",
     "konto=1200&von=2025-12-31&bis=2026-01-31",
+    "konto=1200&von=2026-12-31&bis=2027-01-31",
     "von=2026-01-01&bis=2026-01-31",
     "zeitraum=q1%0d%0aSet-Cookie:%20a=1",
   ])("eine Adresse mit %s gibt es nicht: 404 ohne Dateinamen", async (abfrage) => {
