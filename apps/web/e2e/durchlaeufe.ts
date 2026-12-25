@@ -254,6 +254,7 @@ export const MIT_DATEN_DATEIEN = [
   "liquiditaet.spec.ts",
   "listen-zeitraum.spec.ts",
   "markenprofile.spec.ts",
+  "mehrere-inhaber.spec.ts",
   "nav-einfahrbar.spec.ts",
   "platzhalter.spec.ts",
   "rechtsform.spec.ts",

@@ -7,7 +7,7 @@ description: >-
 
 # Mehrere Instanzen
 
-Haben führt genau eine Buchhaltung: ein Unternehmen, im Standardmodus ein Inhaber (im [SSO-Modus](installation-sso.md) auch mehrere), auf Wunsch mit einem [Zugang für die Steuerberatung](steuerberatung.md). Für ein zweites Gewerbe, für Partner oder Familie betreibst du je eine eigene Instanz mit eigener Datenbank, eigenen Belegen, eigenen Schlüsseln und eigenem ELSTER-Zertifikat; sichern, umziehen und löschen lässt sich jede für sich. Eine Instanz mit mehreren Mandanten gibt es bewusst nicht: Ein Fehler in der Mandantentrennung legte fremde Buchhaltungsdaten offen.
+Haben führt genau eine Buchhaltung: ein Unternehmen mit einem oder [mehreren Inhabern](steuerberatung.md#weitere-inhaber), auf Wunsch mit einem [Zugang für die Steuerberatung](steuerberatung.md). Für ein zweites Gewerbe, für die eigene Firma von Partner oder Familie betreibst du je eine eigene Instanz mit eigener Datenbank, eigenen Belegen, eigenen Schlüsseln und eigenem ELSTER-Zertifikat; sichern, umziehen und löschen lässt sich jede für sich. Eine Instanz mit mehreren Mandanten gibt es bewusst nicht: Ein Fehler in der Mandantentrennung legte fremde Buchhaltungsdaten offen.
 
 Am einfachsten geht das mit [Docker Compose](installation.md#docker-compose), je Instanz ein Verzeichnis, alle hinter einem gemeinsamen Reverse Proxy. Mit dem Werkzeug geht es auch mit [Podman Quadlets](#mit-podman-quadlets); die Dateien für eine [einzelne Installation](installation.md#podman-quadlets) haben feste Namen wie `haben-app` und taugen nur für eine Instanz. Gib jeder Instanz ein eigenes [Zeichen in der Navigation](einrichtung.md#zeichen-in-der-navigation), etwa eine eigene Farbe, damit du sie auseinanderhältst.
 

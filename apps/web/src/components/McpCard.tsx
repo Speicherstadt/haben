@@ -263,7 +263,8 @@ function TokenZeile({
         <span className="small muted">Verantwortlich: {token.responsibleName ?? token.responsibleId ?? "Noch nicht zugeordnet"}</span>
         {token.disabledAt && (
           <span className="small muted">
-            Deaktiviert: {token.disabledReason === "inhaberrolle-entzogen" ? "Inhaberrolle entzogen" : "Verantwortung noch nicht zugeordnet"}
+            Deaktiviert:{" "}
+            {token.disabledReason === "inhaberrolle-entzogen" ? "Inhaberrolle entzogen oder Zugang gesperrt" : "Verantwortung noch nicht zugeordnet"}
           </span>
         )}
         {token.status === "unbestaetigt" && (

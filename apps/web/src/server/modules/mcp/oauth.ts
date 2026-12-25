@@ -6,6 +6,7 @@ import { clientIp } from "../../client-ip.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
+import { freshLogin } from "../../frische-anmeldung.ts";
 import { currentTokenOwners, tokenEvent } from "../../token-responsibility.ts";
 import { AUTH_METHODS, authenticateClient, findClient, hashSecret, OAuthError, registerClient, type OAuthClient } from "./oauth-clients.ts";
 import { redirectUriMatches } from "./oauth-redirect.ts";
@@ -135,15 +136,6 @@ export function resetOAuthStateForTests() {
   hits.clear();
 }
 
-/**
- * Zulassen nur mit frischer Anmeldung (#96): Jemand kann in seinem eigenen claude.ai-Konto diese Adresse eintragen und dem
- * Inhaber den Link schicken; ein Klick in einer alten, offenen Sitzung würde dann das fremde Konto verbinden. Gezählt wird
- * ab dem Anlegen der Sitzung, wie bei `freshAge` von Better Auth, das aber für alle Endpunkte gälte.
- */
-export const FRESH_LOGIN_MS = 5 * 60_000;
-
-export const freshLogin = (signedInAt: Date, now = Date.now()) => now - signedInAt.getTime() < FRESH_LOGIN_MS;
-
 /** Der Inhaber auf der Zustimmungsseite und wann er sich angemeldet hat */
 export interface ConsentOwner {
   id: string;
@@ -151,7 +143,9 @@ export interface ConsentOwner {
 }
 
 /**
- * Entscheidung des Inhabers auf der Zustimmungsseite. Gibt die Adresse zurück, zu der der Browser weitergeht: mit Code bei
+ * Entscheidung des Inhabers auf der Zustimmungsseite. Zulassen nur mit frischer Anmeldung (#96): Jemand kann in seinem
+ * eigenen claude.ai-Konto diese Adresse eintragen und dem Inhaber den Link schicken; ein Klick in einer alten, offenen
+ * Sitzung würde dann das fremde Konto verbinden. Gibt die Adresse zurück, zu der der Browser weitergeht: mit Code bei
  * Zustimmung, mit access_denied bei Ablehnung.
  */
 export async function decideAuthorization(params: AuthorizeParams, owner: ConsentOwner, approve: boolean, now = Date.now()): Promise<string> {

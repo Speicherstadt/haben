@@ -4222,6 +4222,20 @@
       "when": 1798154558532,
       "tag": "0602_rolle_vertrieb",
       "breakpoints": true
+    },
+    {
+      "idx": 603,
+      "version": "7",
+      "when": 1798158005402,
+      "tag": "0603_mehrere_inhaber",
+      "breakpoints": true
+    },
+    {
+      "idx": 604,
+      "version": "7",
+      "when": 1798158010569,
+      "tag": "0604_mehrere_inhaber_schutz",
+      "breakpoints": true
     }
   ]
 }
