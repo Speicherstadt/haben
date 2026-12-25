@@ -83,6 +83,8 @@ async function bookWithRest(
       ? { kind: "invoice", invoiceId: input.target.invoiceId, amount: bank.open }
       : { kind: "document", documentId: input.target.documentId, amount: bank.open };
   const zugeordnet = { ...part, reassignsId: input.reassignsId, partnerNumber: input.partnerNumber };
+  // Vor dem Rechnen, bookPart sperrte erst danach: Sonst gälte ein Stand von vor einer gleichzeitigen Erstattung oder Ausbuchung
+  if (input.target.kind === "invoice") await lockPaymentTargets(tx, [{ ...input.target, counterpartyIban: bank.counterpartyIban }]);
   const ausfall =
     input.target.kind === "invoice"
       ? await ausfallNachErstattung(tx, input.target.invoiceId, (await ausbuchbarerRest(input.target.invoiceId, tx)).offen - bank.open)

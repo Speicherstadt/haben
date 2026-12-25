@@ -38,7 +38,7 @@ const STAENDE = [
 
 describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer erstatteten Korrektur (Postgres, #4136)", () => {
   const u = umgebung();
-  const { beleg, verrechne, zahle, kennzahlen, nichtFaellig } = neuerSatz(u);
+  const { beleg, verrechne, zahle, kennzahlen, nichtFaellig, einnahmen } = neuerSatz(u);
 
   const rechnung = (angaben?: Angaben) =>
     beleg(
@@ -125,6 +125,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer erstatteten Korrektur (
         expect(await anteile(id)).toEqual({ 1900: { base: 2_000, tax: 380 }, 700: { base: 0, tax: 0 } });
         erwartet = { ...erwartet, kz81: erwartet.kz81 + 98_000, tax81: erwartet.tax81 + 18_620 };
         expect(await gemeldet()).toEqual(erwartet);
+        expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: erwartet.kz81, vereinnahmteUst: erwartet.tax81 });
         expect(await nichtFaellig()).toEqual(LEER);
       }
     },
@@ -252,6 +253,39 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer erstatteten Korrektur (
     expect(await anteile(id)).toEqual({ 1900: { base: 1_260, tax: 240 }, 700: { base: 0, tax: 0 } });
     await ohneAbweichung(u);
   }, 60_000);
+
+  it.each(IST)(
+    "$kontenrahmen/ist, $leistungsdatum: Zahlung und Rest als Forderungsausfall in einem Schritt, auch in der EÜR",
+    async ({ kontenrahmen, angaben }) => {
+      await firma(u, { kontenrahmen, versteuerung: "ist" });
+      const id = await mitErstatteter({ angaben });
+      const transactionId = await umsatz(u, TEILZAHLUNG, "2026-10-06");
+      await u.bank.allocateWithRest(actor, { transactionId, target: { kind: "invoice", invoiceId: id }, rest: "forderungsausfall" });
+      // Bezahlt sind unter dem Strich 595,00 − 107,00 = 488,00 €, alles für die Leistung zu 19 %
+      expect(await gemeldet()).toEqual({ ...NICHTS, kz81: 41_008, tax81: 7_792 });
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 41_008, vereinnahmteUst: 7_792 });
+    },
+    60_000,
+  );
+
+  // Eine Ausbuchung nach einer einzeln gebuchten Zahlung berichtigt diese nicht (#3962); rechnungen-korrigieren.md nennt diesen Weg
+  it.each(["skonto", "forderungsausfall"] as const)(
+    "Ist, erst die Zahlung, dann %s: Aufgehoben und zusammen neu gebucht stimmt die Voranmeldung",
+    async (kind) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const id = await mitErstatteter({});
+      const transactionId = await zahle(id, 129_700 - 2_380, "2026-10-06");
+      await ausbuchen(kind, id, 2_380, "2026-10-07");
+      const [ausbuchung] = await u.sql<{ id: string }[]>`select id from write_offs where invoice_id = ${id}`;
+      await u.bank.reverseWriteOff(actor, ausbuchung!.id, "2026-10-08");
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-06");
+      await u.bank.allocateWithRest(actor, { transactionId, target: { kind: "invoice", invoiceId: id }, rest: kind });
+      expect(await gemeldet()).toEqual(NUR_19);
+      expect(await nichtFaellig()).toEqual(LEER);
+    },
+    60_000,
+  );
 
   it("Ist, zwei KOST1: „Umsatzsteuer nicht fällig“ steht auch je KOST1 auf null, auf den Cent", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
