@@ -103,7 +103,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `fristen` | offene Steuerfristen, auf Wunsch auch Erledigtes der letzten 60 Tage |
 | `offene_posten` | offene Forderungen und Verbindlichkeiten mit Summen und Tagen über Fälligkeit |
 | `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten samt Link zur Quelle; `skonto` nimmt Verbindlichkeiten zum Skonto-Termin, `szenario` und `tage` rechnen daneben, dass [ein Kunde später zahlt](liquiditaet.md#szenario-kunde-zahlt-später) |
-| `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe |
+| `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe und „nicht mahnen bis“ |
 | `rechnungen` | Ausgangsrechnungen, filterbar nach Status, Jahr und Kunde oder Rechnungsnummer |
 | `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde, Auftragsbestätigung oder Rechnung |
 | `lieferschein` | ein Lieferschein mit Positionen und Mengen, im Entwurf zu einer Auftragsbestätigung mit bestellter und gelieferter Menge und dem Hinweis bei Übermenge |
@@ -115,7 +115,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `ustva_ausfuellliste` | Werte der Voranmeldung zum Eintragen in Mein ELSTER, in der Reihenfolge des Formulars, siehe [Mein ELSTER mit KI-Assistent](elster-mit-assistent.md) |
 | `ustid_bestaetigungen` | letzte [Antwort des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) je USt-IdNr. oder die Nummern der nächsten Zusammenfassenden Meldung ohne frische gültige Antwort; fragt nie selbst beim BZSt |
 | `kontakte` | [Kontakte](kontakte.md) nach Name, Kunden- oder Lieferantennummer oder USt-IdNr., ohne archivierte: ID, Name, Nummern, Anschrift, USt-IdNr. und ob Kunde oder Lieferant |
-| `artikel` | der [Artikelkatalog](rechnungen-texte.md#artikelkatalog) ohne archivierte Artikel, filterbar nach Nummer oder Bezeichnung: Nummer, Bezeichnung, Beschreibung, Einheit, Einzelpreis und Steuersatz |
+| `artikel` | der [Artikelkatalog](rechnungen-texte.md#artikelkatalog) ohne archivierte Artikel, filterbar nach Nummer oder Bezeichnung: Nummer, Bezeichnung, Beschreibung, Einheit, Einzelpreis, Steuersatz und [Pflichtfelder](rechnungen-texte.md#pflichtfelder) |
 | `bwa` | [BWA](bwa.md) eines Monats, Quartals oder Jahres mit den Zahlen der Seite: Form (43 oder 01), Zeilen, Kennzahlen, kumulierte Werte und Unvollständiges; `vergleich` nimmt `vorjahr` (Standard), `vorperiode` oder `keiner`, `zeile` zerlegt bei Form 43 die Abweichung einer Zeile wie „Warum?“ auf der Seite |
 | `kunden` | [Kundenauswertung](auswertungen.md#kunden) eines Monats, Quartals oder Jahres mit den Zahlen der Seite: Umsatz netto, [Status](auswertungen.md#status-eines-kunden) und Zahlungsverhalten je Kunde, dazu der Anteil der größten ein, drei und fünf; `status` nimmt etwa nur die eingeschlafenen, `schwelle` die Monate ohne Rechnung (Standard 3); Summen und Anteile gelten immer für alle Kunden |
 | `lohn` | [Lohnabrechnung](lohn.md) eines Monats: Stand je Mitarbeiter ohne Beträge, für die ganze Firma die [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) mit Frist, Stand und Gesamtbetrag und die Summe der offenen Lohnverbindlichkeiten von heute; eine Abgabe in Mein ELSTER kennt Haben nicht |

@@ -1,5 +1,5 @@
 {
-  "id": "179ce7ae-cb4d-4a3c-ba15-d27165c34e95",
+  "id": "a51daada-c174-4b72-bc72-35b709d74388",
   "prevId": "2b02664b-c6a6-40dc-81cd-175fea31495a",
   "version": "7",
   "dialect": "postgresql",
@@ -2341,6 +2341,18 @@
           "notNull": true,
           "default": false
         },
+        "arbeitsanteil_prozent": {
+          "name": "arbeitsanteil_prozent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arbeitsanteil_betrag": {
+          "name": "arbeitsanteil_betrag",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "note": {
           "name": "note",
           "type": "text",
@@ -2432,7 +2444,20 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "articles_arbeitsanteil": {
+          "name": "articles_arbeitsanteil",
+          "value": "num_nonnulls(\"articles\".\"arbeitsanteil_prozent\", \"articles\".\"arbeitsanteil_betrag\") <= \"articles\".\"arbeitskosten\"::int"
+        },
+        "articles_arbeitsanteil_prozent": {
+          "name": "articles_arbeitsanteil_prozent",
+          "value": "\"articles\".\"arbeitsanteil_prozent\" between 1 and 10000"
+        },
+        "articles_arbeitsanteil_betrag": {
+          "name": "articles_arbeitsanteil_betrag",
+          "value": "\"articles\".\"arbeitsanteil_betrag\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.asset_depreciations": {
@@ -3400,7 +3425,7 @@
         },
         "bank_accounts_provider": {
           "name": "bank_accounts_provider",
-          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" = 'privat' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and not \"bank_accounts\".\"card_clearing_account\")\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
+          "value": "(\"bank_accounts\".\"purpose\" = 'zahlungsdienstleister' and \"bank_accounts\".\"provider\" is not null and \"bank_accounts\".\"iban\" is null and not \"bank_accounts\".\"card_clearing_account\"\n        and ((\"bank_accounts\".\"ledger_index\" between 1 and 9 and \"bank_accounts\".\"bank_ledger_index\" is null) or (\"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"bank_ledger_index\" is not null)))\n      or (\"bank_accounts\".\"purpose\" = 'kreditkarte' and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"bank_ledger_index\" is null\n        and ((\"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is null) or (not \"bank_accounts\".\"card_clearing_account\" and \"bank_accounts\".\"ledger_index\" is not null and \"bank_accounts\".\"ledger_index\" between 1 and 9)))\n      or (\"bank_accounts\".\"purpose\" not in ('zahlungsdienstleister', 'kreditkarte') and \"bank_accounts\".\"provider\" is null and \"bank_accounts\".\"ledger_index\" is null and \"bank_accounts\".\"iban\" is not null\n        and not \"bank_accounts\".\"card_clearing_account\")"
         },
         "bank_accounts_card_last4": {
           "name": "bank_accounts_card_last4",
@@ -14918,6 +14943,18 @@
           "notNull": true,
           "default": false
         },
+        "arbeitsanteil_prozent": {
+          "name": "arbeitsanteil_prozent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arbeitsanteil_betrag": {
+          "name": "arbeitsanteil_betrag",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "heading": {
           "name": "heading",
           "type": "text",
@@ -15083,6 +15120,18 @@
         "invoice_lines_discount_percent": {
           "name": "invoice_lines_discount_percent",
           "value": "\"invoice_lines\".\"discount_percent\" is null or \"invoice_lines\".\"discount_percent\" between 1 and 10000"
+        },
+        "invoice_lines_arbeitsanteil": {
+          "name": "invoice_lines_arbeitsanteil",
+          "value": "num_nonnulls(\"invoice_lines\".\"arbeitsanteil_prozent\", \"invoice_lines\".\"arbeitsanteil_betrag\") <= \"invoice_lines\".\"arbeitskosten\"::int"
+        },
+        "invoice_lines_arbeitsanteil_prozent": {
+          "name": "invoice_lines_arbeitsanteil_prozent",
+          "value": "\"invoice_lines\".\"arbeitsanteil_prozent\" between 1 and 10000"
+        },
+        "invoice_lines_arbeitsanteil_betrag": {
+          "name": "invoice_lines_arbeitsanteil_betrag",
+          "value": "\"invoice_lines\".\"arbeitsanteil_betrag\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -23473,6 +23522,18 @@
           "notNull": true,
           "default": false
         },
+        "arbeitsanteil_prozent": {
+          "name": "arbeitsanteil_prozent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arbeitsanteil_betrag": {
+          "name": "arbeitsanteil_betrag",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "heading": {
           "name": "heading",
           "type": "text",
@@ -23563,6 +23624,18 @@
         "quote_lines_kind": {
           "name": "quote_lines_kind",
           "value": "\"quote_lines\".\"kind\" is null or \"quote_lines\".\"kind\" in ('optional', 'alternative')"
+        },
+        "quote_lines_arbeitsanteil": {
+          "name": "quote_lines_arbeitsanteil",
+          "value": "num_nonnulls(\"quote_lines\".\"arbeitsanteil_prozent\", \"quote_lines\".\"arbeitsanteil_betrag\") <= \"quote_lines\".\"arbeitskosten\"::int"
+        },
+        "quote_lines_arbeitsanteil_prozent": {
+          "name": "quote_lines_arbeitsanteil_prozent",
+          "value": "\"quote_lines\".\"arbeitsanteil_prozent\" between 1 and 10000"
+        },
+        "quote_lines_arbeitsanteil_betrag": {
+          "name": "quote_lines_arbeitsanteil_betrag",
+          "value": "\"quote_lines\".\"arbeitsanteil_betrag\" > 0"
         }
       },
       "isRLSEnabled": false

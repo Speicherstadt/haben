@@ -132,10 +132,10 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     // Weitere Zahlungskonten (#1887): eins als bevorzugtes des Kunden, eins ohne Kontakt
     await sql`insert into bankverbindungen(id, bezeichnung, iban, bank) values (${NORD}, 'Objekt Nord', 'DE02120300000000202051', 'Deutsche Kreditbank')`;
     await sql`insert into bankverbindungen(bezeichnung, iban) values ('Rücklage', 'DE75512108001245126199')`;
-    await sql`insert into contacts(id, kundennummer, name, adresszusatz, ort, email, kommunikation, debitor_nr, lexoffice_id, bankverbindung_id, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt, external_source, external_id, payment_term_days, anrede)
+    await sql`insert into contacts(id, kundennummer, name, adresszusatz, ort, email, kommunikation, debitor_nr, lexoffice_id, bankverbindung_id, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt, external_source, external_id, payment_term_days, anrede, e_invoice_exemption)
       values (${KUNDE}, 'K-0041', 'Nordwerk GmbH', 'Abteilung Einkauf', 'Helgoland', 'einkauf@nordwerk.example',
         '[{"art":"email","zweck":"allgemein","wert":"einkauf@nordwerk.example"}]'::jsonb, 10041, 'lx-41', ${NORD}, ${JSON.stringify([LAGER])}::jsonb, 'helgoland',
-        'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711', 30, 'Hallo Nordwerk-Team')`;
+        'steuerfrei', '{"number":"21"}'::jsonb, true, 'abo', 'K-4711', 30, 'Hallo Nordwerk-Team', 'kleinunternehmer')`;
     await sql`insert into contacts(id, is_customer, is_supplier, name, archived_at) values (${LIEFERANT}, false, true, 'Altlieferant KG', now())`;
     await sql`insert into contact_persons(contact_id, name, funktion, anrede, is_default, created_by) values (${KUNDE}, 'Jana Peters', 'Einkauf', 'Sehr geehrte Frau Peters', true, 'test-user')`;
     await sql`insert into contact_notes(contact_id, text, created_by, created_at, updated_by, updated_at, source, external_id) values
@@ -241,11 +241,13 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(
       (
         await sql`select bankverbindung_id, adresszusatz, lieferanschriften, vat_territory, tax_treatment, tax_exemption, is_sammelkontakt,
-          external_source, external_id, payment_term_days, anrede from contacts where id = ${KUNDE}`
+          external_source, external_id, payment_term_days, anrede, e_invoice_exemption from contacts where id = ${KUNDE}`
       )[0],
     ).toEqual({
       // Anrede für {anrede} (#3847)
       anrede: "Hallo Nordwerk-Team",
+      // Vermerk zur E-Rechnung (#4058)
+      e_invoice_exemption: "kleinunternehmer",
       // Zahlungsziel (#2585)
       payment_term_days: 30,
       bankverbindung_id: NORD,
@@ -991,6 +993,32 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(await sql`select description, arbeitskosten from articles`).toEqual([{ description: "Jahreslizenz", arbeitskosten: false }]);
   });
 
+  it.each([
+    [6000, null],
+    [null, 100],
+  ])("überträgt den Arbeitsanteil eines Artikels: Prozent %s, Betrag %s (#3620)", async (prozent, betrag) => {
+    await testinstanz();
+    await sql`update articles set arbeitskosten = true, arbeitsanteil_prozent = ${prozent}, arbeitsanteil_betrag = ${betrag}`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select arbeitskosten, arbeitsanteil_prozent, arbeitsanteil_betrag::int from articles`).toEqual([
+      { arbeitskosten: true, arbeitsanteil_prozent: prozent, arbeitsanteil_betrag: betrag },
+    ]);
+  });
+
+  it("liest eine Datei der Version 38: Artikel ohne Arbeitsanteil zählen ganz (#3620)", async () => {
+    await testinstanz();
+    await sql`update articles set arbeitskosten = true, arbeitsanteil_prozent = 6000`;
+    const zip = await exportierenUndNeu();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const articles = inhalt.articles.map((artikel: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(artikel).filter(([feld]) => !feld.startsWith("arbeitsanteil"))),
+    );
+    const alt = withChecksum({ ...inhalt, version: 38, articles });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select arbeitskosten, arbeitsanteil_prozent from articles`).toEqual([{ arbeitskosten: true, arbeitsanteil_prozent: null }]);
+  });
+
   it("liest eine Datei der Version 5: Kontakte ohne Adresszusatz bekommen einen leeren (#914)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
@@ -1250,6 +1278,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const alt = withChecksum({ ...inhalt, version: 11, articles });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select number, description_en, detail_en from articles`).toEqual([{ number: "L-1", description_en: "", detail_en: "" }]);
+  });
+
+  it("nimmt die Pflichtfelder der Artikel mit; aus einer Datei der Version 47 kommen keine (#1142)", async () => {
+    await testinstanz();
+    await sql`update articles set required_fields = '{Seriennummer,Garantie bis}'`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select required_fields from articles`).toEqual([{ required_fields: ["Seriennummer", "Garantie bis"] }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const articles = inhalt.articles.map(({ requiredFields: _p, ...artikel }: Zeile) => artikel);
+    const alt = withChecksum({ ...inhalt, version: 47, articles });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select number, required_fields from articles`).toEqual([{ number: "L-1", required_fields: [] }]);
   });
 
   it.each([21, 22])("liest eine Datei der Version %i: Ansprechpartner ohne Anrede bekommen eine leere (#3129)", async (version) => {
