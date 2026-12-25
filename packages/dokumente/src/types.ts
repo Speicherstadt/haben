@@ -103,16 +103,30 @@ export interface Buyer extends Address {
 }
 
 /**
- * Referenzen auf Bestellung, Auftrag und Lieferschein (EN 16931-1): je höchstens eine Nummer, leer = keine.
+ * Referenzen des ganzen Belegs (EN 16931-1, BT-11 bis BT-19): je höchstens eine Nummer, leer = keine.
  * Im XML an ihrem eigenen Feld statt als Freitext, im PDF im Kopfblock.
  */
 export interface OrderReferences {
+  /** Projekt (BT-11, Project reference) */
+  project?: string;
+  /** Vertrag (BT-12, Contract reference) */
+  contract?: string;
   /** Bestellnummer des Kunden (BT-13, Purchase order reference) */
   buyerOrder?: string;
   /** Eigene Auftragsnummer (BT-14, Sales order reference) */
   sellerOrder?: string;
+  /** Wareneingang beim Kunden (BT-15, Receiving advice reference) */
+  receivingAdvice?: string;
   /** Lieferschein (BT-16, Despatch advice reference) */
   despatchAdvice?: string;
+  /** Ausschreibung oder Los (BT-17, Tender or lot reference) */
+  tender?: string;
+  /** Abgerechnetes Objekt, etwa ein Zählpunkt (BT-18, Invoiced object identifier) */
+  invoicedObject?: string;
+  /** Schema dazu nach UNTDID 1153 (BT-18-1); nur mit invoicedObject */
+  invoicedObjectScheme?: string;
+  /** Wo der Kunde die Rechnung bucht, etwa seine Kostenstelle (BT-19, Buyer accounting reference) */
+  buyerAccounting?: string;
 }
 
 export interface InvoiceDocumentLine {

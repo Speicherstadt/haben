@@ -108,7 +108,18 @@ export function accountHolder(seller: Pick<Seller, "name" | "kontoinhaber">): st
   return seller.kontoinhaber?.trim() || seller.name;
 }
 
-const REFERENCE_KEYS = ["buyerOrder", "sellerOrder", "despatchAdvice"] as const;
+/** Reihenfolge im Kopfblock: was der Kunde zum Zuordnen braucht, zuerst */
+const REFERENCE_KEYS = [
+  "buyerOrder",
+  "contract",
+  "project",
+  "sellerOrder",
+  "despatchAdvice",
+  "receivingAdvice",
+  "tender",
+  "invoicedObject",
+  "buyerAccounting",
+] as const;
 
 /**
  * Nur die gesetzten Referenzen, getrimmt und ohne Steuerzeichen; Leerzeichen allein zählen als keine. Steuerzeichen (etwa
@@ -116,7 +127,7 @@ const REFERENCE_KEYS = ["buyerOrder", "sellerOrder", "despatchAdvice"] as const;
  */
 export function presentReferences(references: OrderReferences | undefined): OrderReferences {
   const present: OrderReferences = {};
-  for (const key of REFERENCE_KEYS) {
+  for (const key of [...REFERENCE_KEYS, "invoicedObjectScheme"] as const) {
     // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sind hier gesucht
     const value = references?.[key]?.replace(/[\u0000-\u001F\u007F]/g, "").trim();
     if (value) present[key] = value;
@@ -132,8 +143,9 @@ export interface MetaZeile {
 }
 
 /**
- * Zeilen für den Kopfblock im PDF: „Ihre Bestellung 4500012345“ usw., in der Reihenfolge Bestellung, Auftrag, Lieferschein.
- * Die Bestellung des Kunden zählt zu den Kerndaten (oft verlangt); Auftrag und Lieferschein sind weitere Referenzen.
+ * Zeilen für den Kopfblock im PDF: „Ihre Bestellung 4500012345“ usw. in der Reihenfolge von REFERENCE_KEYS. Die Bestellung
+ * des Kunden zählt zu den Kerndaten (oft verlangt); alle anderen sind weitere Referenzen. Das Schema des Abrechnungsobjekts
+ * (BT-18-1) steht nur in der E-Rechnung.
  */
 export function referenceMeta(references: OrderReferences | undefined, t: Pick<Texts, "orderReferences">): MetaZeile[] {
   const present = presentReferences(references);
