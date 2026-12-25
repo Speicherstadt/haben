@@ -136,6 +136,8 @@ test("Nicht mahnen bis: im Mahnwesen ausnehmen, an der Rechnung aufheben (#4051)
   await dialog.getByRole("button", { name: "Nicht mahnen", exact: true }).click();
 
   const ausgenommen = page.getByRole("region", { name: "Vom Mahnen ausgenommen" });
+  // Der Auslöser ist mit der Zeile weg: Der Fokus geht auf die Meldung
+  await expect(page.getByRole("status").filter({ hasText: "wird bis 31.12.2099 nicht gemahnt" })).toBeFocused();
   await expect(ausgenommen).toContainText("31.12.2099");
   await expect(ausgenommen).toContainText("Reklamation");
   await expect(page.getByRole("link", { name: "Zahlungserinnerung", exact: true })).toHaveCount(0);
@@ -145,6 +147,7 @@ test("Nicht mahnen bis: im Mahnwesen ausnehmen, an der Rechnung aufheben (#4051)
   await expect(mahnungen).toContainText("Nicht mahnen bis 31.12.2099: Reklamation");
   await expect(mahnungen.getByRole("link", { name: "Zahlungserinnerung erstellen" })).toHaveCount(0);
   await mahnungen.getByRole("button", { name: "Aufheben" }).click();
+  await expect(mahnungen.getByRole("status")).toBeFocused();
   await expect(mahnungen.getByRole("link", { name: "Zahlungserinnerung erstellen" })).toBeVisible();
   await expect(mahnungen.getByRole("button", { name: "Nicht mahnen bis …" })).toBeVisible();
 });

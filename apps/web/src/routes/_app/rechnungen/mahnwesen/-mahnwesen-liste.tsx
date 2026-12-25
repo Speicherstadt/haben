@@ -1,13 +1,10 @@
 import { DUNNING_LEVELS, daysOverdue, formatEuro, type DunningLevel } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { MoreActionsMenu } from "../../../../components/MoreActionsMenu.tsx";
 import { NewTabLink } from "../../../../components/NewTabLink.tsx";
-import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
 import { formatDate } from "../../../../lib/format.ts";
-import { useAction } from "../../../../lib/use-action.ts";
-import { liftDunningHoldFn, type getOverdue } from "../../../../server/functions/dunning.ts";
+import type { getOverdue } from "../../../../server/functions/dunning.ts";
 import { fremdeStufe, fristText, tageText } from "./-mahnung-texte.ts";
 
 export type OverdueItem = Awaited<ReturnType<typeof getOverdue>>["items"][number];
@@ -113,14 +110,22 @@ export function MahnListe({
 }
 
 /** Vom Mahnen ausgenommene Rechnungen mit Grund und Datum, ohne Mahnknopf (#4051) */
-export function AusgenommenListe({ items, today, mahnwesen }: { items: OverdueItem[]; today: string; mahnwesen: boolean }) {
-  const router = useRouter();
-  const lift = useServerFn(liftDunningHoldFn);
-  const { busy, notice, run } = useAction();
+export function AusgenommenListe({
+  items,
+  today,
+  mahnwesen,
+  busy,
+  onLift,
+}: {
+  items: OverdueItem[];
+  today: string;
+  mahnwesen: boolean;
+  busy: boolean;
+  onLift: (invoice: OverdueItem) => void;
+}) {
   return (
     <section className="card" aria-labelledby="ausgenommen">
       <h2 id="ausgenommen">Vom Mahnen ausgenommen</h2>
-      <NoticeBanner notice={notice} />
       <div className="table">
         <Head letzte="Nicht mahnen bis" />
         {items.map((invoice) => (
@@ -132,23 +137,13 @@ export function AusgenommenListe({ items, today, mahnwesen }: { items: OverdueIt
               <>
                 <span className="dunning-until">nicht mahnen bis </span>
                 {formatDate(invoice.hold!.until)}
-                <div className="muted">{invoice.hold!.reason}</div>
+                <div className="muted dunning-reason">{invoice.hold!.reason}</div>
               </>
             }
             action={
               mahnwesen ? (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await lift({ data: invoice.id });
-                      await router.invalidate();
-                    })
-                  }
-                >
-                  Aufheben
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onLift(invoice)}>
+                  Aufheben<span className="visually-hidden">: {invoice.number} wieder mahnen</span>
                 </button>
               ) : null
             }

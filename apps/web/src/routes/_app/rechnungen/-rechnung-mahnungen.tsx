@@ -31,6 +31,19 @@ export function Mahnverlauf({
   onMailDone: (message: string) => void;
 }) {
   const [holding, setHolding] = useState(false);
+  const router = useRouter();
+  const lift = useServerFn(liftDunningHoldFn);
+  // Ausnehmen und Aufheben tauschen den Auslöser aus: Die Meldung steht in der Karte und bekommt den Fokus
+  const { busy, notice, setNotice, run } = useAction();
+  const melden = (text: string) => setNotice({ tone: "ok", text, fokus: true });
+
+  async function aufheben() {
+    const ok = await run(async () => {
+      await lift({ data: data.invoice.id });
+      await router.invalidate();
+    });
+    if (ok) melden("Die Ausnahme ist aufgehoben.");
+  }
   // Bezahlt oder storniert ist nichts mehr auszunehmen; eine frühere Mahnung bleibt trotzdem gesperrt, solange die Ausnahme gilt
   const hold = data.overdue ? data.dunningHold : null;
   if (data.dunnings.length === 0 && !hold && !(mahnwesen && data.overdue)) return null;
@@ -54,7 +67,21 @@ export function Mahnverlauf({
         </div>
       ))}
       {mahnwesen && !data.dunningHold && mailingId && <SendMailForm key={mailingId} kind="mahnung" id={mailingId} onDone={onMailDone} />}
-      {hold && <Mahnsperre invoiceId={data.invoice.id} hold={hold} inhaber={inhaber} />}
+      <NoticeBanner notice={notice} />
+      {hold && (
+        <>
+          <p style={{ margin: 0, overflowWrap: "anywhere" }}>
+            Nicht mahnen bis {formatDate(hold.until)}: {hold.reason}
+          </p>
+          {inhaber && mahnwesen && (
+            <div className="actions">
+              <button type="button" className="btn" disabled={busy} onClick={() => void aufheben()}>
+                Aufheben
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {inhaber && mahnwesen && data.overdue && data.invoice.factoring && (
         <p className="small muted">Die Forderung ist abgetreten. Kläre die Mahnung mit dem Zahlungsempfänger.</p>
       )}
@@ -68,39 +95,7 @@ export function Mahnverlauf({
           </button>
         </div>
       )}
-      {holding && <MahnsperreDialog invoice={data.invoice} onClose={() => setHolding(false)} />}
+      {holding && <MahnsperreDialog invoice={data.invoice} onClose={() => setHolding(false)} onDone={melden} />}
     </section>
-  );
-}
-
-/** Die geltende Ausnahme an der Rechnung (#4051) */
-function Mahnsperre({ invoiceId, hold, inhaber }: { invoiceId: string; hold: NonNullable<Detail["dunningHold"]>; inhaber: boolean }) {
-  const router = useRouter();
-  const lift = useServerFn(liftDunningHoldFn);
-  const { busy, notice, run } = useAction();
-  return (
-    <>
-      <NoticeBanner notice={notice} />
-      <p style={{ margin: 0 }}>
-        Nicht mahnen bis {formatDate(hold.until)}: {hold.reason}
-      </p>
-      {inhaber && (
-        <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await lift({ data: invoiceId });
-                await router.invalidate();
-              })
-            }
-          >
-            Aufheben
-          </button>
-        </div>
-      )}
-    </>
   );
 }

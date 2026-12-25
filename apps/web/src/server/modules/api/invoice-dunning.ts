@@ -161,7 +161,7 @@ export const INVOICE_DUNNING_ROUTES: ApiRoute[] = [
     },
     errors: {
       403: "Dem Token fehlt das Recht rechnungen:mahnen, oder die Rechnung kommt aus einer anderen Quelle",
-      422: "Rückfrage wie in Haben: eine in Haben angelegte Rechnung, nicht fällig, nichts offen, eine frühere Stufe als die nächste, Fremdwährung, Zinsen ohne Basiszinssatz, senden ohne E-Mail-Zugang oder Adresse, senden einer vorhandenen Stufe nach ihrer Frist oder neben einer höheren, oder ein passender Eingang im Bankabgleich ist noch nicht zugeordnet; nichts wird erstellt oder gesendet",
+      422: "Rückfrage wie in Haben: eine in Haben angelegte Rechnung, vom Mahnen ausgenommen, nicht fällig, nichts offen, eine frühere Stufe als die nächste, Fremdwährung, Zinsen ohne Basiszinssatz, senden ohne E-Mail-Zugang oder Adresse, senden einer vorhandenen Stufe nach ihrer Frist oder neben einer höheren, oder ein passender Eingang im Bankabgleich ist noch nicht zugeordnet; nichts wird erstellt oder gesendet",
     },
     handler: createHandler,
   },
