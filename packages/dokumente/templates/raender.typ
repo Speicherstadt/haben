@@ -19,5 +19,8 @@
     info-unten: info-links < 110,
     // Zu schmal für eine eigene Spalte „Art.-Nr.“ neben Menge und Beträgen: Die Nummer steht klein über der Beschreibung
     schmal: breite < 145,
+    // Flächen und Gitter stehen um ihren Innenabstand über, damit ihr Text bündig mit dem übrigen steht. Neben eigenen Rändern
+    // enden sie am Rand, und ihr Text rückt ein
+    ueberstand: laenge => if "marginLeft" in look or "marginRight" in look { 0mm } else { laenge },
   )
 }

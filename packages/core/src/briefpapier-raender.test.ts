@@ -22,16 +22,16 @@ describe("Ränder neben dem Briefpapier (#665)", () => {
       expect(raenderFehler(passt)).toEqual({ links: null, rechts: null });
       expect(briefpapierRaender(passt)).not.toBeNull();
     }
-    expect(raenderFehler(wahl(9, 0))).toEqual({ links: expect.stringContaining("mindestens 10 mm"), rechts: expect.stringContaining("mindestens 10 mm") });
-    expect(raenderFehler(wahl(null, 61))).toEqual({ links: null, rechts: expect.stringContaining("höchstens 60 mm") });
-    expect(raenderFehler(wahl(66, null))).toEqual({ links: expect.stringContaining("höchstens 65 mm"), rechts: null });
+    expect(raenderFehler(wahl(9, 0))).toEqual({ links: expect.stringContaining("mindestens 10\u00a0mm"), rechts: expect.stringContaining("mindestens 10\u00a0mm") });
+    expect(raenderFehler(wahl(null, 61))).toEqual({ links: null, rechts: expect.stringContaining("höchstens 60\u00a0mm") });
+    expect(raenderFehler(wahl(66, null))).toEqual({ links: expect.stringContaining("höchstens 65\u00a0mm"), rechts: null });
   });
 
   it("zu wenig Breite meldet der größere Rand, der andere bleibt ohne Fehler", () => {
-    expect(raenderFehler(wahl(20, 70))).toEqual({ links: null, rechts: expect.stringContaining("höchstens 65 mm") });
-    expect(raenderFehler(wahl(70, 20))).toEqual({ links: expect.stringContaining("höchstens 65 mm"), rechts: null });
-    // Neben 80 mm ginge rechts nur noch weniger als der kleinste Rand: Beide sind zu breit
-    expect(raenderFehler(wahl(80, 80))).toEqual({ links: expect.stringContaining("höchstens 75 mm"), rechts: expect.stringContaining("höchstens 75 mm") });
+    expect(raenderFehler(wahl(20, 70))).toEqual({ links: null, rechts: expect.stringContaining("höchstens 65\u00a0mm") });
+    expect(raenderFehler(wahl(70, 20))).toEqual({ links: expect.stringContaining("höchstens 65\u00a0mm"), rechts: null });
+    // Neben 80 mm ginge rechts nur noch weniger als der kleinste Rand: Beide sind zu breit, die Meldung rechnet mit den üblichen Rändern
+    expect(raenderFehler(wahl(80, 80))).toEqual({ links: expect.stringContaining("höchstens 65\u00a0mm"), rechts: expect.stringContaining("höchstens 60\u00a0mm") });
   });
 
   it("Unzulässiges setzt nie ein Blatt: Es gilt der Satzspiegel des Layouts", () => {
@@ -49,14 +49,14 @@ describe("Ränder neben dem Briefpapier (#665)", () => {
 
   it("zu breit für sich allein: Die Vorschau nimmt es beim Tippen an, die Meldung nennt gleich, was neben dem anderen Rand geht", () => {
     expect(letterheadDesignInputSchema.safeParse(wahl(null, 99)).success).toBe(true);
-    expect(raenderFehler(wahl(null, 99)).rechts).toContain("höchstens 60 mm");
+    expect(raenderFehler(wahl(null, 99)).rechts).toContain("höchstens 60\u00a0mm");
     expect(briefpapierRaender(wahl(null, 99))).toBeNull();
   });
 
-  it("nennt je Seite, was neben der anderen geht; eine unzulässige andere zählt nicht", () => {
+  it("nennt je Seite, was neben der anderen geht; neben Unzulässigem gilt deren übliche Breite", () => {
     expect(randGrenzen(wahl(null, null))).toEqual({ min: 10, max: { links: 65, rechts: 60 } });
     expect(randGrenzen(wahl(10, 55))).toEqual({ min: 10, max: { links: 30, rechts: 75 } });
-    expect(randGrenzen(wahl(80, 5))).toEqual({ min: 10, max: { links: 75, rechts: 75 } });
+    expect(randGrenzen(wahl(80, 5))).toEqual({ min: 10, max: { links: 65, rechts: 60 } });
   });
 
   it("nennt die Belegarten, deren Layout die Angaben in eine Randspalte setzt", () => {

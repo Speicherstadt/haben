@@ -145,9 +145,9 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
 
     it("lehnt zu schmalen Rand und zu schmalen Inhalt mit einer Meldung ab und ändert dann nichts", async () => {
       await letterhead.saveDesign(actor, { backgroundMarginLeft: 40 });
-      await expect(letterhead.saveDesign(actor, { backgroundMarginRight: 5 })).rejects.toThrow(/^Rand rechts: Zu klein: mindestens 10 mm/);
+      await expect(letterhead.saveDesign(actor, { backgroundMarginRight: 5 })).rejects.toThrow(/^Rand rechts: Zu klein: mindestens 10\u00a0mm/);
       // Allein ginge der Rand rechts, zusammen mit dem gespeicherten links bleiben keine 125 mm
-      await expect(letterhead.saveDesign(actor, { backgroundMarginRight: 55 })).rejects.toThrow(/^Rand rechts: Zu breit: Rechts gehen höchstens 45 mm/);
+      await expect(letterhead.saveDesign(actor, { backgroundMarginRight: 55 })).rejects.toThrow(/^Rand rechts: Zu breit: höchstens 45\u00a0mm/);
       await expect(letterhead.saveDesign(actor, { backgroundMarginLeft: 12.5 })).rejects.toThrow(/ungültig/);
       expect(await raender()).toEqual([40, null]);
       await letterhead.saveDesign(actor, { backgroundMarginLeft: null, backgroundMarginRight: 55 });

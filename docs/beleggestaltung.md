@@ -93,8 +93,8 @@ Unter **Einstellungen › Beleggestaltung › Briefpapier** legst du Briefpapier
 
 Hat dein Briefbogen rechts oder links einen bedruckten Streifen, etwa mit den Firmendaten, trägst du **Rand links (mm)** oder **Rand rechts (mm)** ein, unter **Briefpapier** oder über das Zahnrad in der [Vorschau](rechnungen.md#vorschau), die das Ergebnis sofort zeigt. Logo, Positionen, Summen, Texte und Fußzeile stehen dann schmaler daneben. Leer bleiben es 25 mm links und 20 mm rechts.
 
-- Gemessen wird von der Blattkante, in ganzen Millimetern. Ist dein Streifen rechts 50 mm breit, bleibt mit 55 mm Rand etwas Abstand. In Klar mit Karte und in Strukturiert ragen Flächen und Linien bis zu 4 mm in den Rand.
-- Je Rand sind es mindestens 10 mm, für den Inhalt müssen 125 mm bleiben. Unter dem Feld steht, was geht; anderes speichert Haben nicht.
+- Gemessen wird von der Blattkante, in ganzen Millimetern. Ist dein Streifen rechts 50 mm breit, bleibt mit 55 mm Rand etwas Abstand.
+- Je Rand sind es mindestens 10 mm, für den Inhalt müssen 125 mm bleiben. Unter dem Feld steht, was geht; anderes speichert Haben nicht, und die Vorschau zeigt so lange die üblichen Ränder.
 - Das Anschriftfeld bleibt an seiner Stelle, damit es ins Fenster des Umschlags passt: 20 bis 105 mm von links, 45 bis 90 mm von oben. Ein Streifen links, der breiter als 20 mm ist, muss dort unterbrochen sein.
 - Ab 36 mm Rand rechts stehen Rechnungsnummer, Datum und die übrigen Angaben zum Beleg unter der Anschrift statt daneben. Bleiben für den Inhalt weniger als 145 mm, steht die Artikelnummer über der Bezeichnung statt in einer eigenen Spalte.
 - Die Ränder gelten auf allen Seiten, auch wenn das Briefpapier nur auf der ersten liegt, für alle Belegarten und die Steuerbescheinigung (dort nur mit Briefpapier als PDF, ein Bild druckt Haben auf ihr nicht).

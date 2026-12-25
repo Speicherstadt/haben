@@ -143,7 +143,8 @@ test("Ränder neben dem Briefpapier: prüfen, speichern, in der Vorschau ändern
   const links = karte.getByLabel("Rand links (mm)");
   const rechts = karte.getByLabel("Rand rechts (mm)");
   const speichern = karte.getByRole("button", { name: "Speichern" });
-  await expect(rechts).toBeDisabled();
+  // Ohne Briefpapier gibt es nichts, neben dem der Inhalt stehen müsste
+  await expect(rechts).toHaveCount(0);
   await karte.getByLabel("Datei für das Briefpapier").setInputFiles("public/icon-192.png");
   await expect(karte.getByRole("img", { name: "Aktuelles Briefpapier" })).toBeVisible();
 
@@ -155,9 +156,9 @@ test("Ränder neben dem Briefpapier: prüfen, speichern, in der Vorschau ändern
   await expect(rechts).toHaveAccessibleDescription(/Zu klein: mindestens 10 mm/);
   await rechts.fill("55");
   await links.fill("70");
+  await expect(links, "zu breit steht schon beim Tippen da").toHaveAccessibleDescription(/höchstens 30 mm/);
   await speichern.click();
   await expect(links).toBeFocused();
-  await expect(links).toHaveAccessibleDescription(/Links gehen höchstens 30 mm/);
   await links.fill("");
   await speichern.click();
   await expect(karte.getByRole("status").last()).toContainText("Gespeichert");
@@ -182,10 +183,11 @@ test("Ränder neben dem Briefpapier: prüfen, speichern, in der Vorschau ändern
   await karte.getByRole("button", { name: "Entfernen" }).click();
   await page.getByRole("dialog", { name: "Briefpapier entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
   await expect(karte.getByText("Noch kein Briefpapier.")).toBeVisible();
-  await expect(rechts).toHaveValue("");
-  await expect(rechts).toBeDisabled();
+  await expect(rechts).toHaveCount(0);
+  // Auch ein neues Briefpapier beginnt mit den üblichen Rändern
   await page.reload();
   await warteAufHydrierung(page);
+  await karte.getByLabel("Datei für das Briefpapier").setInputFiles("public/icon-192.png");
   await expect(rechts).toHaveValue("");
   await page.context().close();
 });

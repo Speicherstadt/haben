@@ -52,6 +52,7 @@
 #let rechts = spiegel.rechts
 #let oben = 20mm
 #let satzbreite = spiegel.breite
+#let ueberstand = spiegel.ueberstand
 
 // Unter den Spalten nur noch, wenn ein Layout es so will (legal-unten); die Basis setzt die Zeile im Fuß selbst (legal-zeile)
 #let legal-foot = none
@@ -283,7 +284,7 @@
   let haelfte = calc.ceil(zeilen.len() / paare)
   let zellen = range(haelfte).map(i => range(paare).map(p => paar(zeilen.at(p * haelfte + i, default: none))).flatten()).flatten()
   // Text auf der Fluchtlinie, das Gitter steht wie bei den Positionen um inset.x davor
-  pad(left: -inset.x, right: -inset.x, table(
+  pad(x: -ueberstand(inset.x), table(
     columns: range(paare).map(_ => (auto, 1fr)).flatten(),
     stroke: stroke,
     inset: inset,
@@ -330,7 +331,7 @@
 #let satz-tabelle(columns: (), inset: (x: 1.6mm, y: 2.2mm), haengend: false, ..args) = {
   let n = columns.len()
   if haengend {
-    pad(left: -inset.x, right: -inset.x, table(columns: columns, inset: inset, ..args))
+    pad(x: -ueberstand(inset.x), table(columns: columns, inset: inset, ..args))
   } else {
     table(columns: columns, inset: (x, y) => (left: if x == 0 { 0pt } else { inset.x }, right: if x == n - 1 { 0pt } else { inset.x }, top: inset.y, bottom: inset.y), ..args)
   }
@@ -407,17 +408,21 @@
   ..zeilen.map(r => (text(fill: label-farbe, r.label), text(fill: wert-farbe, r.value))).flatten()
 )
 
+// Ragt der Kasten um den Gesamtbetrag nicht in den Rand, rücken alle Zeilen der Summen so weit ein
+#let kasten-einzug(stil) = if stil == "kasten" { 2mm - ueberstand(2mm) } else { 0mm }
+
 // Summenblock rechts, mindestens 80 mm, sonst so breit wie die längste Zeile. stil: "linie" (Linie über dem Gesamtbetrag),
 // "kasten" (Gesamtbetrag auf einer Fläche) oder "doppellinie"
 #let summen(stil: "linie", farbe: accent, flaeche: accent-soft, kasten-text: ink, gesamt-groesse: 1em) = if d.totals != none { context {
   let zeilen = (..d.totals.rows, d.totals.gross)
   let breitest(werte) = calc.max(0pt, ..werte.map(wert => measure(text(wert)).width))
-  let inhalt = breitest(zeilen.map(zeile => zeile.label)) + breitest(zeilen.map(zeile => zeile.value)) * (gesamt-groesse / 1em) + 8mm
+  let einzug = kasten-einzug(stil)
+  let inhalt = breitest(zeilen.map(zeile => zeile.label)) + breitest(zeilen.map(zeile => zeile.value)) * (gesamt-groesse / 1em) + 8mm + 2 * einzug
   let breite = calc.min(satzbreite.to-absolute(), calc.max(80mm.to-absolute(), inhalt.to-absolute()))
   align(right, block(width: breite, breakable: false, {
     set block(spacing: 0pt)
     if d.totals.rows.len() > 0 {
-      zeilen-grid(d.totals.rows)
+      pad(x: einzug, zeilen-grid(d.totals.rows))
       v(2.2mm)
     }
     let gesamt = grid(
@@ -427,8 +432,8 @@
       semibold(text(size: gesamt-groesse, fill: if stil == "kasten" { kasten-text } else { ink }, d.totals.gross.value)),
     )
     if stil == "kasten" {
-      // Die Fläche ragt in den Rand, der Text bleibt bündig mit den Zeilen darüber
-      block(width: 100%, fill: flaeche, inset: (y: 2.6mm), outset: (x: 2mm), gesamt)
+      // Der Text bleibt bündig mit den Zeilen darüber
+      block(width: 100%, fill: flaeche, inset: (x: einzug, y: 2.6mm), outset: (x: 2mm - einzug), gesamt)
     } else if stil == "doppellinie" {
       // Wie in der Buchhaltung: Linie über der Summe, nur der Betrag doppelt unterstrichen
       line(length: 100%, stroke: 0.6pt + farbe)
@@ -530,11 +535,12 @@
   v(3mm)
   align(right, block(width: 95mm, breakable: false, {
     set block(spacing: 0pt)
-    zeilen-grid(d.rows)
+    let einzug = kasten-einzug(summen-stil)
+    pad(x: einzug, zeilen-grid(d.rows))
     v(2.2mm)
     let gesamt = grid(columns: (1fr, auto), align: (left, right), semibold(d.total.label), semibold(d.total.value))
     if summen-stil == "kasten" {
-      block(width: 100%, fill: accent-soft, inset: (y: 2.6mm), outset: (x: 2mm), gesamt)
+      block(width: 100%, fill: accent-soft, inset: (x: einzug, y: 2.6mm), outset: (x: 2mm - einzug), gesamt)
     } else {
       line(length: 100%, stroke: 0.6pt + accent)
       v(2.2mm)
@@ -549,7 +555,11 @@
     block(breakable: false, semibold(zellentext(d.payment)))
   }
   v(2mm)
-  zellenbloecke(d.closingBlocks, footer-wrap, run-style)
-  v(4mm)
-  d.greeting.split("\n").join(linebreak())
+  let schluss = {
+    zellenbloecke(d.closingBlocks, footer-wrap, run-style)
+    v(4mm)
+    d.greeting.split("\n").join(linebreak())
+  }
+  // Neben eigenen Rändern reicht eine Mahnung öfter auf die zweite Seite; der Gruß steht dort nicht allein
+  if spiegel.eigen { block(breakable: false, schluss) } else { schluss }
 }

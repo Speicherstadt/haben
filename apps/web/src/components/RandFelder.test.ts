@@ -5,10 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { LayoutHints } from "./LayoutHint.tsx";
 import { randAusEingabe, RandFelder } from "./RandFelder.tsx";
 
-const zeigen = (
-  design: Partial<LetterheadDesign>,
-  props: { ohneBriefpapier?: boolean; disabled?: boolean; art?: LayoutDocumentType; hints?: LayoutHints } = {},
-) => renderToStaticMarkup(createElement(RandFelder, { design: { ...DEFAULT_DESIGN, ...design }, onChange: () => {}, error: () => undefined, ...props }));
+const zeigen = (design: Partial<LetterheadDesign>, props: { disabled?: boolean; art?: LayoutDocumentType; hints?: LayoutHints } = {}) =>
+  renderToStaticMarkup(createElement(RandFelder, { design: { ...DEFAULT_DESIGN, ...design }, onChange: () => {}, error: () => undefined, ...props }));
 
 const elegant = { kind: "eingebaut", id: "elegant" } as const;
 const eigenes = { kind: "eigen", id: "8d0f6a4e-2c11-4c3e-9a55-3f1c2b7d9e01" } as const;
@@ -16,9 +14,17 @@ const eigenes = { kind: "eigen", id: "8d0f6a4e-2c11-4c3e-9a55-3f1c2b7d9e01" } as
 describe("Ränder neben dem Briefpapier (#665)", () => {
   it("nennt je Feld, was neben dem anderen Rand geht und was mit leerem Feld gilt", () => {
     const html = zeigen({ backgroundMarginRight: 55 });
-    expect(html).toContain("10 bis 30\u00a0mm, leer gelten 25\u00a0mm");
-    expect(html).toContain("10 bis 60\u00a0mm, leer gelten 20\u00a0mm");
+    expect(html).toContain("10 bis 30\u00a0mm, leer 25\u00a0mm");
+    expect(html).toContain("10 bis 60\u00a0mm, leer 20\u00a0mm");
     expect(html).toContain('value="55"');
+  });
+
+  it("nennt einen zu breiten Rand schon beim Tippen, einen zu kleinen erst beim Speichern", () => {
+    const breit = zeigen({ backgroundMarginRight: 62 });
+    expect(breit).toContain("Zu breit: höchstens 60\u00a0mm");
+    expect(breit).not.toContain("10 bis 60");
+    expect(breit.match(/aria-invalid="true"/g)).toHaveLength(1);
+    expect(zeigen({ backgroundMarginRight: 5 })).not.toContain("Zu klein");
   });
 
   it("nimmt aus der Eingabe die erste Zahl, Kommastellen und Einheit fallen weg", () => {
@@ -30,10 +36,9 @@ describe("Ränder neben dem Briefpapier (#665)", () => {
     const layouts = { ...DEFAULT_DESIGN.layouts, rechnung: elegant, mahnung: elegant };
     expect(zeigen({ layouts })).toContain("Die Ränder wirken nicht auf Rechnungen und Mahnungen: Dort steht der Fuß in der Randspalte.");
     expect(zeigen({ layouts, layoutOptions: { elegant: { fuss: "unten" } } })).not.toContain("wirken nicht");
-    // Neben der Vorschau zählt nur ihre Belegart, ohne Briefpapier gar keine
+    // Neben der Vorschau zählt nur ihre Belegart
     expect(zeigen({ layouts }, { art: "rechnung" })).toContain("wirken nicht auf Rechnungen:");
     expect(zeigen({ layouts }, { art: "angebot" })).not.toContain("wirken nicht");
-    expect(zeigen({ layouts }, { ohneBriefpapier: true })).not.toContain("wirken nicht");
     // Beim Speichern bleibt er stehen, sonst springt die Karte und der Screenreader sagt ihn neu an
     expect(zeigen({ layouts }, { disabled: true })).toContain("wirken nicht auf Rechnungen und Mahnungen:");
   });

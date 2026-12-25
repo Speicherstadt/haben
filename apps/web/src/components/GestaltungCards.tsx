@@ -154,7 +154,7 @@ export function LetterheadBackgroundCard({
         />
       </FieldGroup>
       <LayoutHintText option="backgroundPages" hint={pagesHint} />
-      <RandFelder design={draft.design} onChange={draft.set} error={raender.error} hints={hints} ohneBriefpapier={!background} disabled={busy} />
+      {background && <RandFelder design={draft.design} onChange={draft.set} error={raender.error} hints={hints} disabled={busy} />}
       <label className="checkbox">
         <input
           type="checkbox"

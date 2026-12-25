@@ -810,9 +810,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     await sql`insert into letterhead_profiles(id, name, is_default, settings)
       values (${MARKE}, 'Studio', false, ${JSON.stringify({ backgroundMarginLeft: 60, backgroundMarginRight: 60 })}::jsonb)`;
     const zip = await exportierenUndNeu();
-    await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow(
-      "Markenprofil „Studio“: Rand rechts: Zu breit: Rechts gehen höchstens 25 mm",
-    );
+    await expect(instanzwechsel.importSettings(actor, zip, HEUTE)).rejects.toThrow("Markenprofil „Studio“: Rand rechts: Zu breit: höchstens 25\u00a0mm");
     expect(await sql`select 1 from letterhead_profiles where id = ${MARKE}`).toEqual([]);
   });
 

@@ -51,7 +51,6 @@ export function RandFelder({
   onChange,
   error,
   hints,
-  ohneBriefpapier = false,
   disabled = false,
   art,
 }: {
@@ -59,8 +58,6 @@ export function RandFelder({
   onChange: (input: LetterheadDesignInput) => void;
   error: (seite: RandSeite) => string | undefined;
   hints?: LayoutHints | undefined;
-  /** Ohne Briefpapier gibt es nichts, neben dem der Inhalt stehen müsste */
-  ohneBriefpapier?: boolean;
   /** Während des Speicherns */
   disabled?: boolean;
   /** Belegart der Vorschau; ohne sie nennt der Hinweis alle Belegarten */
@@ -69,7 +66,10 @@ export function RandFelder({
   const id = useId();
   const hint = layoutHint(hints, "backgroundMargins");
   const grenzen = randGrenzen(design);
-  const randspalte = ohneBriefpapier ? null : randspaltenHinweis(design, art);
+  const fehler = raenderFehler(design);
+  // Zu breit steht gleich beim Tippen da, denn die Vorschau zeigt dann wieder die üblichen Ränder. Zu klein kann noch werden
+  const meldung = (seite: RandSeite, rand: number | null) => error(seite) ?? (rand !== null && rand >= grenzen.min ? (fehler[seite] ?? undefined) : undefined);
+  const randspalte = randspaltenHinweis(design, art);
   const describedBy = [layoutHintId("backgroundMargins", hint), randspalte && `${id}-randspalte`, `${id}-zweck`].filter(Boolean).join(" ");
   return (
     <div className="rand-felder">
@@ -78,8 +78,8 @@ export function RandFelder({
           <Field
             key={key}
             label={label}
-            hint={`${grenzen.min} bis ${grenzen.max[seite]}\u00a0mm, leer gelten ${LAYOUT_RAENDER[seite]}\u00a0mm`}
-            error={error(seite)}
+            hint={meldung(seite, design[key]) ? undefined : `${grenzen.min} bis ${grenzen.max[seite]}\u00a0mm, leer ${LAYOUT_RAENDER[seite]}\u00a0mm`}
+            error={meldung(seite, design[key])}
             describedBy={describedBy}
           >
             {(control) => (
@@ -88,7 +88,7 @@ export function RandFelder({
                 inputMode="numeric"
                 autoComplete="off"
                 value={design[key] ?? ""}
-                disabled={ohneBriefpapier || disabled || hint?.aus}
+                disabled={disabled || hint?.aus}
                 onChange={(event) => onChange({ [key]: randAusEingabe(event.target.value) })}
               />
             )}
@@ -96,7 +96,8 @@ export function RandFelder({
         ))}
       </div>
       <p id={`${id}-zweck`} className="small muted">
-        Abstand des Inhalts vom Blattrand, auf allen Seiten, damit er neben einen bedruckten Streifen passt. Das Anschriftfeld bleibt im Fenster des Umschlags.
+        Abstand des Inhalts vom Blattrand, damit er neben einen bedruckten Streifen passt. Gilt auch für Folgeseiten ohne Briefpapier. Das Anschriftfeld bleibt
+        im Fenster des Umschlags.
       </p>
       <div id={`${id}-randspalte`} className="field-hint" aria-live="polite">
         {randspalte}

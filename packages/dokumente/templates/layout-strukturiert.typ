@@ -7,7 +7,7 @@
 #let kopf(body) = medium(text(size: 7.8pt, fill: ink, body))
 #let gitter = 0.4pt + rule
 #let flaeche(x, y) = if y == 0 { accent.lighten(90%) } else { none }
-#let kasten(inhalt) = block(width: 100%, outset: 2.4mm, stroke: gitter, inhalt)
+#let kasten(inhalt) = block(width: 100%, inset: 2.4mm - ueberstand(2.4mm), outset: ueberstand(2.4mm), stroke: gitter, inhalt)
 
 // Option „infoblock“: als Tabelle mit Gitter (Vorgabe) oder im Kasten
 #let form = option("infoblock", "gitter")
@@ -21,7 +21,7 @@
   }))
 }
 #bis-betreff()
-#if form == "kasten" { info-ueberlauf(trenner: gitter, innen: 2.4mm, rahmen: inhalt => block(width: 100%, outset: (x: 2.4mm), stroke: gitter, inhalt)) } else if info-rest.len() > 0 {
+#if form == "kasten" { info-ueberlauf(trenner: gitter, innen: 2.4mm, rahmen: inhalt => block(width: 100%, inset: (x: 2.4mm - ueberstand(2.4mm)), outset: (x: ueberstand(2.4mm)), stroke: gitter, inhalt)) } else if info-rest.len() > 0 {
   set text(size: 8.3pt)
   info-tabelle(info-rest, paare: 2, stroke: gitter)
   v(5mm)

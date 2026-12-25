@@ -220,7 +220,11 @@
   block(breakable: false, semibold(zellentext(d.payment)))
 }
 #v(2mm)
-#zellenbloecke(d.closingBlocks, footer-wrap, run-style)
-
-#v(4mm)
-#d.greeting.split("\n").join(linebreak())
+#let schluss = {
+  zellenbloecke(d.closingBlocks, footer-wrap, run-style)
+  parbreak()
+  v(4mm)
+  d.greeting.split("\n").join(linebreak())
+}
+// Neben eigenen Rändern reicht eine Mahnung öfter auf die zweite Seite; der Gruß steht dort nicht allein
+#if spiegel.eigen { block(breakable: false, schluss) } else { schluss }

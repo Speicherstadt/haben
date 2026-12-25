@@ -34,8 +34,8 @@ import type { Letterhead } from "./types.ts";
 const client = createRenderClient({ timeoutMs: 20_000 });
 afterAll(() => client.close());
 
-/** Linien und Flächen mancher Layouts ragen so weit in den Rand, der Text nicht (docs/beleggestaltung.md) */
-const UEBERSTAND = 4;
+/** Halbe Strichstärke und Kantenglättung am Rand */
+const UNSCHAERFE = 0.5;
 const PUNKTE_JE_MM = 2;
 const PT_JE_MM = 72 / 25.4;
 
@@ -164,7 +164,7 @@ describe.skipIf(!vorhanden)("Eigene Ränder neben dem Briefpapier in den eingeba
       const schmal = await setzen(art, inhalt, rechts);
       const punkte = bedruckt(schmal);
       expect(punkte.length, "das Blatt ist bedruckt").toBeGreaterThan(1000);
-      expect(rechtsVon(punkte, 210 - 55 + UEBERSTAND), `${art}, Rand rechts`).toEqual([]);
+      expect(rechtsVon(punkte, 210 - 55 + UNSCHAERFE), `${art}, Rand rechts`).toEqual([]);
       const texte = woerter(schmal);
       // Ein Trennstrich am Zeilenende hängt um seine Breite über
       expect(
@@ -177,36 +177,36 @@ describe.skipIf(!vorhanden)("Eigene Ränder neben dem Briefpapier in den eingeba
         tage.filter((tag) => !texte.some((w) => w.wort.includes(tag))),
         `${art}, im Datum umbrochen`,
       ).toEqual([]);
+      const letzteSeite = texte.filter((w) => w.seite === texte.at(-1)!.seite).map((w) => w.wort);
+      if (art === "mahnung") expect(letzteSeite.join(" "), "der Gruß steht nicht allein").toContain("Fragen beantworten wir gern");
       const nummern = "lines" in inhalt ? inhalt.lines.map((l) => l.itemNumber ?? "") : [];
       expect(fehlt(texte, [...inhalt.meta.map((m) => m.label), ...nummern]), `${art}, fehlt auf dem Blatt`).toEqual([]);
 
       const links = briefkopf({ backgroundMarginLeft: 65 }, layout);
       const pdf = await setzen(art, daten(links), links);
       expect(ueberdeckt(woerter(pdf)), `${art}, übereinander`).toEqual([]);
-      expect(linksVon(bedruckt(pdf), 65 - UEBERSTAND), `${art}, Rand links`).toEqual([]);
+      expect(linksVon(bedruckt(pdf), 65 - UNSCHAERFE), `${art}, Rand links`).toEqual([]);
       const anschrift = woerter(pdf).find((w) => w.wort === "Beispiel" && w.oben > 60 && w.oben < 90)!;
       expect(anschrift.links, `${art}, Anschrift im Fenster`).toBeCloseTo(25, 0);
     }
   });
 
-  it.each([
-    ["ohne eigene Ränder", null],
-    ["mit 40 mm rechts", 40],
-    ["mit 60 mm rechts", 60],
-  ] as const)("im Zahlungsplan steht nichts übereinander, %s", async (_name, rand) => {
-    const kurz = DEFAULT_PLAN_TEMPLATES[0]!.rows;
-    const plaene = [kurz, kurz.map((zeile) => ({ ...zeile, label: `${zeile.label} nach Fertigstellung des Rohbaus` }))];
-    for (const layout of varianten)
-      for (const [i, plan] of plaene.entries()) {
-        const lh = briefkopf({ backgroundMarginRight: rand }, layout);
-        const muster = musterRechnung(lh, gmbhSeller);
-        const paymentPlan = planSchedule(plan, orderRateAmounts(muster.totals, "netto"), "netto");
-        const texte = woerter(await setzen("beleg", quotePdfData({ ...muster, validUntil: "2026-11-30", paymentPlan }), lh));
-        const name = `${layout.id} ${JSON.stringify(layout.optionen)}, Plan ${i + 1}`;
-        expect(ueberdeckt(texte), name).toEqual([]);
-        expect(fehlt(texte, ["Auftragserteilung", "Schlussrechnung"]), name).toEqual([]);
-      }
-  });
+  const kurz = DEFAULT_PLAN_TEMPLATES[0]!.rows;
+  const plaene = [kurz, kurz.map((zeile) => ({ ...zeile, label: `${zeile.label} nach Fertigstellung des Rohbaus` }))];
+  it.each(varianten.map((layout) => [`${layout.id} ${JSON.stringify(layout.optionen)}`, layout] as const))(
+    "im Zahlungsplan steht nichts übereinander, mit und ohne eigene Ränder: %s",
+    async (_name, layout) => {
+      for (const rand of [null, 40, 60])
+        for (const [i, plan] of plaene.entries()) {
+          const lh = briefkopf({ backgroundMarginRight: rand }, layout);
+          const muster = musterRechnung(lh, gmbhSeller);
+          const paymentPlan = planSchedule(plan, orderRateAmounts(muster.totals, "netto"), "netto");
+          const texte = woerter(await setzen("beleg", quotePdfData({ ...muster, validUntil: "2026-11-30", paymentPlan }), lh));
+          expect(ueberdeckt(texte), `Rand ${rand}, Plan ${i + 1}`).toEqual([]);
+          expect(fehlt(texte, ["Auftragserteilung", "Schlussrechnung"]), `Rand ${rand}, Plan ${i + 1}`).toEqual([]);
+        }
+    },
+  );
 
   it("die Artikelnummer behält ihre Spalte, solange der Satz breit genug ist, sonst steht sie über der Beschreibung", async () => {
     for (const layout of KLAR) {
@@ -309,7 +309,7 @@ describe.skipIf(!vorhanden)("Eigene Ränder je Belegart", () => {
     ["Lieferschein", deliveryNotePdfData(lieferschein)],
     ["Stornorechnung", pdfData({ ...sampleDocument({ kind: "storno" }), ...lh })],
   ])("%s", async (_name, data) => {
-    expect(rechtsVon(bedruckt(await setzen("beleg", data, lh)), 210 - 55 + UEBERSTAND)).toEqual([]);
+    expect(rechtsVon(bedruckt(await setzen("beleg", data, lh)), 210 - 55 + UNSCHAERFE)).toEqual([]);
   });
 
   it("Steuerbescheinigung", () => {
