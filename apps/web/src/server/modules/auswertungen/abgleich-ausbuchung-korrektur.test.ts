@@ -302,4 +302,30 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     },
     60_000,
   );
+
+  it.each([
+    { zweite: "auf 7 %", satz: 700, brutto: 1_200, angaben: undefined },
+    { zweite: "auf 7 %, mit Leistungsdatum", satz: 700, brutto: 1_200, angaben: LEISTUNG },
+    { zweite: "auf 0 %", satz: 0, brutto: 1_900, angaben: undefined },
+  ] as const)(
+    "Soll: Fehlt der neue Satz der verrechneten Korrektur, bleibt das Skonto genannt, auch wenn eine zweite $zweite offen war (bis v0.16)",
+    async ({ satz, brutto, angaben }) => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+      const position = (netto: number, steuersatz: 1900 | 700 | 0) => ({ netto, satz: steuersatz });
+      const id = await beleg([position(100_000, 1900), position(10_000, 1900), position(10_000, 1900)], "2025-09-01", undefined, angaben);
+      const umstellen = (auf: 700 | 0, datum: string) => beleg([position(-10_000, 1900), position(10_000, auf)], datum, id, angaben);
+      await verrechne(id, await umstellen(700, "2025-09-10"), 1_200, "2025-09-12");
+      const zweite = await umstellen(satz, "2025-09-15");
+      await alteAusbuchung(id, [{ rate: 1900, base: 2_380, tax: 452 }], { date: "2025-10-05" });
+      // 28,32 € nach dem Stand der ersten Korrektur: 1.100,00 € zu 19 % und 100,00 € zu 7 %
+      const falsch = [
+        ["2025-10", "Ausbuchung 19", 2_380, 2_200],
+        ["2025-10", "Ausbuchung 7", 0, 200],
+      ];
+      expect(await benannt()).toEqual(falsch);
+      await verrechne(id, zweite, brutto, "2025-10-10");
+      expect(await benannt()).toEqual(falsch);
+    },
+    60_000,
+  );
 });
