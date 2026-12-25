@@ -349,10 +349,6 @@ jobs:
           PGPASSWORD: haben
         run: ${{ env.CI_IMAGE == '' && format('docker exec {0}', job.services.postgres.id) || '' }} psql -h "$DB_HOST" -U haben -d haben_e2e -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       - run: bun run build
-      # Einmal je Lauf genügt, der Build ist in allen Teilen derselbe
-      - name: Code beim Start
-        if: matrix.teil == 1
-        run: bun scripts/startcode/pruefen.ts
       - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       # Vier Worker (playwright.config.ts), so viele Kerne hat der Runner
       - name: Ende-zu-Ende-Tests, Teil ${{ matrix.teil }}
@@ -365,6 +361,10 @@ jobs:
           E2E_APP_DATABASE_URL: postgres://haben_e2e_app:erfundenes-e2e-passwort@${{ env.DB_HOST }}:5432/haben_e2e
           # Der gebaute Server statt des Entwicklungsservers
           E2E_SERVER_COMMAND: bun .output/server/index.mjs
+      # Einmal je Lauf genügt, der Build ist in allen Teilen derselbe; nach den Tests, damit deren Ergebnis nicht fehlt
+      - name: Code beim Start
+        if: ${{ !cancelled() && matrix.teil == 1 }}
+        run: bun scripts/startcode/pruefen.ts
       # Budget je Teil 5 Minuten (docs/entwicklung.md, Tests): ab 4:30 eine Warnung, kein Fehlschlag
       - name: Dauer des Teils
         if: always() && env.E2E_START != ''

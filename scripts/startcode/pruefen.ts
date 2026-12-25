@@ -31,7 +31,9 @@ if (dateien.length < 10) throw new Error(`Nur ${dateien.length} Dateien ab ${sta
 const summe = dateien.reduce((s, d) => s + d.bytes, 0);
 console.log(`Code beim Start: ${kb(summe)} KB in ${dateien.length} Dateien (brotli), Grenze ${GRENZE_KB} KB`);
 if (summe > GRENZE_KB * 1024) {
-  console.error("Zu viel. Meist holt eine Seite in loader, validateSearch oder head etwas aus einer .tsx-Datei; es gehört in eine .ts-Datei ohne Komponenten.");
+  console.error(
+    "Zu viel. Meist holt eine Seite in loader, validateSearch oder head etwas aus einer .tsx-Datei; es gehört in eine .ts-Datei ohne Komponenten. Auch ein type mit typeof auf eine Funktion hält deren Importe fest.",
+  );
   for (const { datei, bytes } of dateien.slice(0, 15)) console.error(`  ${kb(bytes)} KB  ${datei}`);
   process.exit(1);
 }
