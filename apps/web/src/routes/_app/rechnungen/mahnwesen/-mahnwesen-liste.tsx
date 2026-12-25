@@ -137,7 +137,7 @@ export function AusgenommenListe({
               <>
                 <span className="dunning-until">nicht mahnen bis </span>
                 {formatDate(invoice.hold!.until)}
-                <div className="muted dunning-reason">{invoice.hold!.reason}</div>
+                <div className="muted">{invoice.hold!.reason}</div>
               </>
             }
             action={
