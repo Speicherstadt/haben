@@ -14,7 +14,7 @@ import {
   referenceMeta,
 } from "./format.ts";
 import { fileSafe } from "./dateiname.ts";
-import { invoiceKindTitle, texts, TEXTS, type Texts } from "./i18n.ts";
+import { correctedTexts, invoiceKindTitle, texts, TEXTS, type Texts } from "./i18n.ts";
 import { columnAmount, discountText, sheetLines } from "./positionen.ts";
 import { layoutTemplate, templateInputs } from "./vorlage-eingaben.ts";
 
@@ -191,7 +191,7 @@ export function pdfData(doc: InvoiceDocument) {
     taxNote: [body.taxNote, doc.propertyRetention ? t.propertyRetention : null].filter(Boolean).join("\n") || null,
     docTitle: `${title} ${doc.number}`,
     title,
-    reference: doc.corrects ? t.reference(doc.corrects.number, t.date(doc.corrects.issueDate)) : null,
+    reference: doc.corrects ? correctedTexts(t, doc.corrects).reference(doc.corrects.number, t.date(doc.corrects.issueDate)) : null,
     meta,
     totals: { rows: totalRows, gross: { label: grossLabel(t.totalGross), value: t.money(doc.totals.gross) }, included, euroTax },
     payment: pdfPaymentText(doc, t),
@@ -280,9 +280,9 @@ export function renderUstidBestaetigungPdf(data: object, date: string): Uint8Arr
   return compilePdf(USTID_BESTAETIGUNG_TEMPLATE, data, date, "Bestätigung-PDF", {});
 }
 
-/** Entgeltabrechnung, Lohnkonto, BWA und Kassenbuch als PDF/A-3b, ohne Briefkopf; die Daten kommen fertig formatiert aus lohnabrechnungPdfData, lohnkontoPdfData, bwaPdfData bzw. cashBookPdfData */
+/** Entgeltabrechnung, Lohnkonto, BWA, Kassenbuch und Eigenbeleg der Kasse als PDF/A-3b, ohne Briefkopf; die Daten kommen fertig formatiert aus lohnabrechnungPdfData, lohnkontoPdfData, bwaPdfData, cashBookPdfData bzw. cashVoucherPdfData */
 export function renderLohnPdf(
-  template: "lohnabrechnung.typ" | "lohnkonto.typ" | "lohnsteuerbescheinigung.typ" | "bwa.typ" | "kassenbuch.typ",
+  template: "lohnabrechnung.typ" | "lohnkonto.typ" | "lohnsteuerbescheinigung.typ" | "bwa.typ" | "kassenbuch.typ" | "eigenbeleg-kasse.typ",
   data: object,
   date: string,
   label: string,

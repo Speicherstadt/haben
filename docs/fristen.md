@@ -27,7 +27,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 
 Ausnahmen und Einzelheiten:
 
-- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
+- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet. Eine stornierte Eröffnungsbuchung zählt für beides nicht. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
 - **Voranmeldung:** keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
 - **Zusammenfassende Meldung:** keine Dauerfristverlängerung; sie geht an das BZSt und verschiebt sich daher nur bei Wochenende und bundesweiten Feiertagen.
 - **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist (§ 18 Abs. 3 UStG).
@@ -80,10 +80,10 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 
 Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte.md#ust-idnr-beim-bzst-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
 
-Fällt der erwartete Kontostand in den nächsten 13 Wochen unter den [Mindestbestand](liquiditaet.md), nennt jede Erinnerung den ersten Tag mit Stand, Fehlbetrag und Link auf die Liquiditätsvorschau; eine eigene Mail schickt Haben dafür nicht.
+Fällt der erwartete Kontostand in den nächsten 13 Wochen unter den [Mindestbestand](liquiditaet.md#mindestbestand), nennt jede Erinnerung den ersten Tag mit Stand, Fehlbetrag und Link auf die Liquiditätsvorschau; eine eigene Mail schickt Haben dafür nicht.
 
 Jede Frist und Stufe erinnert nur einmal. War der Server aus, holt der nächste Lauf die engste schon erreichte Stufe nach. Scheitert der Versand, steht der Fehler im Protokoll unter Einstellungen › E-Mail › E-Mail-Versand, und der nächste Lauf versucht es erneut. Gesendete Mails stehen unveränderlich im Protokoll.
 
 ## Verantwortung für das Kalender-Abo
 
-Das Abo hat einen verantwortlichen Inhaber. Verliert er bei einer SSO-Anmeldung die Inhaberrolle, wird das Abo deaktiviert; ohne erneute SSO-Anmeldung gilt es höchstens 30 Tage. Ein Inhaber kann es übernehmen und reaktivieren, der Link bleibt gleich; ein beendetes Abo braucht einen neuen Link. Wer den Link erzeugt, übernommen oder beendet hat, steht im Änderungsprotokoll.
+Das Abo hat einen verantwortlichen Inhaber. Wird er [gesperrt oder entfernt](steuerberatung.md#sperren-und-entfernen) oder verliert er bei einer SSO-Anmeldung die Inhaberrolle, wird das Abo deaktiviert; ohne erneute SSO-Anmeldung gilt es höchstens 30 Tage. Ein Inhaber kann es übernehmen und reaktivieren, der Link bleibt gleich; ein beendetes Abo braucht einen neuen Link. Wer den Link erzeugt, übernommen oder beendet hat, steht im Änderungsprotokoll.

@@ -5,10 +5,10 @@ import { readBodyLimited } from "../../body-limit.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { withLogComponent } from "../../log-kontext.ts";
 import { today } from "../../today.ts";
-import { authenticateMcp, hasScope, rateLimited, recordMcpCall, type McpAccess } from "../mcp/index.ts";
+import { authenticateMcp, hasScope, rateLimited, recordMcpCall, tokenActor, type McpAccess } from "../mcp/index.ts";
 import { fail, toResponse, type ApiRequest, type ApiResult } from "./http.ts";
 import { openApiDocument } from "./openapi.ts";
-import { API_ROUTES, type ApiRoute, type Multipart } from "./routes.ts";
+import { API_ROUTES, routeScopes, type ApiRoute, type Multipart } from "./routes.ts";
 
 /*
  * Einstieg der REST-API (#199): Pfad zuordnen, Token und Recht prüfen, Rate begrenzen, Body lesen (JSON, für Belege und
@@ -107,18 +107,12 @@ async function runHandler(route: ApiRoute, request: ApiRequest): Promise<ApiResu
   }
 }
 
-/**
- * Akteur im Audit-Log: api:<Token-ID>:<Name>. Der Name ist frei wählbar und nicht eindeutig (etwa nach Widerruf und
- * Neuanlage); die ID steht vorn und hat feste Länge, so bleibt der Akteur eindeutig, auch wenn der Name einen Doppelpunkt
- * enthält. Über sie führt das Audit-Log von token_events zu Anlage, Verantwortlichem und Widerruf. Ältere Einträge mit
- * api:<Name> bleiben, wie sie sind (Hash-Kette).
- */
-const apiActor = (access: Pick<McpAccess, "tokenId" | "clientName">) => `api:${access.tokenId}:${access.clientName}`;
-
 /** Ab hier ist das Token gültig: Rate, Recht, Body, Handler */
 async function authorized(route: ApiRoute, access: McpAccess, params: Record<string, string>, request: Request, url: URL): Promise<ApiResult> {
-  if (!hasScope(access.scopes, route.scope)) {
-    return fail("forbidden", `Diesem Token fehlt das Recht „${route.scope}“. In Haben unter Einstellungen › KI-Assistenten und API ein Token damit anlegen.`);
+  const scopes = routeScopes(route);
+  if (!scopes.some((scope) => hasScope(access.scopes, scope))) {
+    const names = scopes.map((scope) => `„${scope}“`).join(" oder ");
+    return fail("forbidden", `Diesem Token fehlt das Recht ${names}. In Haben unter Einstellungen › KI-Assistenten und API ein Token damit anlegen.`);
   }
   const hinweis = nurLeseHinweis();
   if (hinweis && route.method !== "GET") return fail("forbidden", hinweis);
@@ -126,7 +120,7 @@ async function authorized(route: ApiRoute, access: McpAccess, params: Record<str
   if ("failure" in body) return body.failure;
   const run = () =>
     runHandler(route, {
-      actor: apiActor(access),
+      actor: tokenActor(access),
       tokenName: access.clientName,
       params,
       query: firstValues(url.searchParams),

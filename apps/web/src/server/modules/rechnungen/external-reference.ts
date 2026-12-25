@@ -1,10 +1,12 @@
 import { discountFromColumns, formatExchangeRate, istTabellenkurs } from "@haben/core";
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
+import { deductionIds, type DeductionOptions } from "./advance-deductions.ts";
 import type { DraftInput } from "./draft-schema.ts";
+import { activeInvoiceByReference } from "./external-sequence.ts";
 import { assertCustomer, insertDraft, lineInputOf } from "./invoice-drafts.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 
@@ -12,8 +14,15 @@ import type { Invoice, InvoiceLine } from "./invoices.ts";
  * Externe Referenz eines Rechnungsentwurfs (#199): Plattform und Bestellnummer eines Vorgangs außerhalb von Haben, etwa
  * einer Etsy-Bestellung, aus der ein eigenes Werkzeug über die REST-API einen Entwurf anlegt. Dieselbe Referenz legt
  * keinen zweiten Entwurf an, sondern liefert den vorhandenen; so darf ein Workflow eine Bestellung gefahrlos erneut
- * schicken. Der eindeutige Index invoices_external_ref sichert das auch bei gleichzeitigen Anfragen.
+ * schicken. Der eindeutige Index invoices_external_ref sichert das auch bei gleichzeitigen Anfragen. Ist die Rechnung
+ * storniert, entsteht mit derselben Referenz eine neue (external-sequence.ts).
  */
+
+/**
+ * Quelle der Entwürfe, die ein KI-Assistent über MCP anlegt (#3885). Der führende Unterstrich ist in der REST-API unzulässig
+ * (externalReferenceSchema): Ein Programm gäbe seinen Entwurf sonst als den eines Assistenten aus, und dieser dürfte ihn ändern.
+ */
+export const KI_ASSISTENT_QUELLE = "_haben-ki-assistent";
 
 export const externalReferenceSchema = z.object({
   /** Plattform in Kleinbuchstaben, z. B. etsy, ebay, shopify */
@@ -34,47 +43,42 @@ export const externalReferenceSchema = z.object({
 
 export type ExternalReference = z.infer<typeof externalReferenceSchema>;
 
-export async function findInvoiceByReference(reference: ExternalReference): Promise<Invoice | null> {
-  const [invoice] = await db
-    .select()
-    .from(schema.invoices)
-    .where(and(eq(schema.invoices.externalSource, reference.externalSource), eq(schema.invoices.externalId, reference.externalId)));
-  return invoice ?? null;
-}
-
-/** Alle Quellen, aus denen schon Rechnungen kommen, für die Wahl beim Recht rechnungen:festschreiben (#1918) */
-export async function externalInvoiceSources(): Promise<string[]> {
-  const rows = await db
-    .selectDistinct({ source: schema.invoices.externalSource })
-    .from(schema.invoices)
-    .where(isNotNull(schema.invoices.externalSource))
-    .orderBy(asc(schema.invoices.externalSource));
-  return rows.flatMap((row) => (row.source ? [row.source] : []));
+/**
+ * Alle Quellen, aus denen schon Rechnungen oder Lieferscheine kommen, für die Wahl bei den Rechten je Quelle (#1918, #3646).
+ * Die Entwürfe des KI-Assistenten fehlen: Kein Token schreibt sie fest oder mahnt sie, das bleibt ein Klick in Haben.
+ */
+export async function externalDocumentSources(): Promise<string[]> {
+  const rows = await Promise.all(
+    [schema.invoices, schema.deliveryNoteDrafts, schema.deliveryNotes].map((table) =>
+      db.selectDistinct({ source: table.externalSource }).from(table).where(isNotNull(table.externalSource)),
+    ),
+  );
+  return [...new Set(rows.flat().flatMap((row) => (row.source && row.source !== KI_ASSISTENT_QUELLE ? [row.source] : [])))].sort();
 }
 
 /**
- * Legt einen Entwurf mit externer Referenz an, oder liefert die Rechnung, die schon diese Referenz trägt (Entwurf oder
- * festgeschrieben, unverändert). `created` sagt, welcher Fall eingetreten ist.
+ * Legt einen Entwurf mit externer Referenz an, oder liefert die Rechnung, die für diese Referenz gilt (Entwurf oder
+ * festgeschrieben und nicht storniert, unverändert). `created` sagt, welcher Fall eingetreten ist.
  */
 export async function createDraftForReference(
   actor: string,
   input: DraftInput,
   reference: ExternalReference,
   /** false = der Kontakt kommt aus den Einstellungen (Store-Gesellschaft), nicht aus einer Eingabe; dort gilt, was gespeichert ist */
-  { checkContact = true }: { checkContact?: boolean } = {},
+  { checkContact = true, checkDeductions }: { checkContact?: boolean } & DeductionOptions = {},
 ): Promise<{ invoice: Invoice; created: boolean }> {
-  const existing = await findInvoiceByReference(reference);
+  const existing = await activeInvoiceByReference(reference);
   if (existing) return { invoice: existing, created: false };
   try {
     const invoice = await withActor(actor, async (tx) => {
       if (checkContact) await assertCustomer(tx, input.contactId);
-      return insertDraft(tx, input, reference);
+      return insertDraft(tx, input, reference, { checkDeductions });
     });
     return { invoice, created: true };
   } catch (error) {
     // Gleichzeitig angelegt: die andere Anfrage hat gewonnen, ihr Entwurf gilt
     if (!isUniqueViolation(error, "invoices_external_ref")) throw error;
-    const winner = await findInvoiceByReference(reference);
+    const winner = await activeInvoiceByReference(reference);
     if (!winner) throw error;
     return { invoice: winner, created: false };
   }
@@ -120,11 +124,11 @@ export function draftInputOf(invoice: Invoice, lines: InvoiceLine[]): DraftInput
     advanceType: invoice.advanceType,
     replacesInvoiceId: invoice.replacesInvoiceId,
     quoteId: invoice.quoteId,
-    deducts: [...new Set(lines.flatMap((line) => (line.deductionOf ? [line.deductionOf] : [])))],
+    deducts: deductionIds(lines),
     currency: invoice.currency,
     exchangeRate: invoice.exchangeRate && !istTabellenkurs(invoice.exchangeRateSource) ? formatExchangeRate(invoice.exchangeRate) : null,
     exchangeRateDate: istTabellenkurs(invoice.exchangeRateSource) ? null : invoice.exchangeRateDate,
-    // Rabatte bleiben, wenn die API nur andere Felder ändert; die API selbst setzt keine
+    // Rabatte bleiben, wenn die API nur andere Felder ändert; Positionsrabatte setzt sie nicht
     discount: discountFromColumns(invoice.discountPercent, invoice.discountAmount),
     lines: lines.filter((line) => !line.deductionOf).map(lineInputOf),
   };

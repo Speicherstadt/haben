@@ -26,7 +26,7 @@ Was festgeschrieben ist, lässt sich nicht mehr ändern oder löschen, auch nich
 | Buchungen, Rechnungen, Belege, Voranmeldungen | Ab dem Festschreiben weder änderbar noch löschbar, samt Positionen, Steuerzeilen und Beträgen. Eine Buchung ist festgeschrieben, sobald sie entsteht, und Soll muss gleich Haben sein |
 | Bankumsätze, Zuordnungen, Kassenbuch, Pauschalen, AfA, Übermittlungen an ELSTER, Änderungsprotokoll | Nur anhängen: eine Korrektur ist eine neue Gegenzeile |
 | Kontoauszüge als Datei | Ab dem Festschreiben weder änderbar noch löschbar, samt Datei und Umsätzen; Korrektur nur per Storno |
-| Kontakte | Nicht löschbar; jede Änderung legt eine neue Version an |
+| Kontakte | Jede Änderung legt eine neue Version an; [löschbar](kontakte.md), solange nichts auf den Kontakt verweist, die Versionen bleiben |
 | Angebote | Nach dem Festschreiben nur noch Antwort des Kunden und Verweis auf die Rechnung änderbar |
 | Nummernkreise | Der Zähler kann nicht sinken |
 | Anlagen | Sobald AfA oder Eröffnung gebucht ist, sind die Grundlagen der Abschreibung fest; Abgang, Sonder-AfA und Wechsel zur linearen AfA gehen nur in ein noch nicht gebuchtes Jahr |
@@ -101,7 +101,7 @@ Voranmeldung und EÜR rechnen aus dem Journal. Statt sie ein zweites Mal aus Rec
 | Rechnung gegen Buchung | Je festgeschriebener Rechnung Netto und Umsatzsteuer laut Rechnung gegen die Erlös- und Steuerzeilen ihrer Buchung |
 | Vorgang gegen Buchung | Je gebuchtem Beleg die Buchung Konto für Konto gegen die Zeilen, die Haben aus den Angaben des Belegs bucht; je Zuordnung im Bankabgleich, Zeile im Kassenbuch und Pauschale der Betrag gegen das Bank-, Kassen- bzw. Aufwandskonto. Bei Ist zusätzlich: Auf eine ganz erledigte Rechnung steht auf „Umsatzsteuer nicht fällig“ nichts mehr, und ihre Zahlungen melden zusammen die Bemessungsgrundlagen der Rechnung (Kz 81, 86, 43, 48, 0 %). So fällt auch ein Rest auf, den die Verprobung mit ihrer Toleranz nicht sieht. |
 | Bank | Je Bankkonto: Anfangssaldo des ersten Kontoauszugs mit Salden, die im Journal gebuchten Zahlungen und der noch offene Teil der Umsätze bis zum Ende des letzten Auszugs mit Salden gegen dessen Endsaldo. Umsätze von Hand in diesem Zeitraum zählen mit; ein als Umsatz eingetragener Kontostand zählt deshalb doppelt ([Anfangsbestand](bank-von-hand.md#anfangsbestand)). |
-| EÜR, je Jahr | AfA, GWG, Sammelposten, Restbuchwert, Entnahme von Anlagen, private Nutzung von Firmenwagen und Fahrrädern und die Umsatzsteuer darauf gegen das Anlagenverzeichnis und die [gemieteten und geleasten Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge), sobald AfA und Privatnutzung des Jahres gebucht sind. Im Einzelunternehmen und in der GbR: der Gewinn nach der DATEV-Formel (negativer Saldo der Erfolgskonten, der [Umsatz- und Vorsteuerkonten und der Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss), Forderungen und Verbindlichkeiten im Jahr, dazu die nicht abziehbaren Beträge) gegen den Gewinn aus den Zeilen der EÜR |
+| EÜR, je Jahr | AfA, GWG, Sammelposten, Restbuchwert, Entnahme von Anlagen, private Nutzung von Firmenwagen und Fahrrädern und die Umsatzsteuer darauf gegen das Anlagenverzeichnis und die [gemieteten und geleasten Fahrzeuge](anlagen.md#gemietete-und-geleaste-fahrzeuge), sobald AfA und Privatnutzung des Jahres gebucht sind. Im Einzelunternehmen und in der GbR: der Gewinn nach der DATEV-Formel (negativer Saldo der Erfolgskonten, der [Umsatz- und Vorsteuerkonten und der Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss), Forderungen und Verbindlichkeiten im Jahr, ohne die Buchungen eines übernommenen [Saldenvortrags](auswertungen.md#saldenvortrag-im-übernommenen-journal); Zahlung und nachgebuchter Erlös einer vorgetragenen Rechnung zählen zusammen einmal; dazu die nicht abziehbaren Beträge) gegen den Gewinn aus den Zeilen der EÜR |
 | Übernommene Buchungen ohne Zeile der EÜR | Je Jahr die Buchungen aus dem [Datenimport](belegimport.md#zahlungen-journal-und-eür) auf Erfolgskonten ohne Zeile der EÜR, ohne Ausbuchungen mit Skonto oder Forderungsverlust. Im Einzelunternehmen und in der GbR je Buchung und Konto der Betrag mit der Quellbuchung als Abweichung gegen null, denn er fehlt in der EÜR; derselbe Betrag weicht deshalb auch beim Gewinn nach der DATEV-Formel ab, bei einer Buchung auf Forderungen oder Verbindlichkeiten erst im Jahr der Zahlung. Bei GmbH und UG ein Hinweis mit den Konten, die in den Auswertungen als sonstige Einnahme bzw. Ausgabe zählen, und der Zahl ihrer Buchungen ([Konten ohne eigene Zeile](auswertungen.md#was-zählt)) |
 | Anzahlungsbestände | Forderungen und erhaltene Anzahlungen neuer Belegketten gegen die offenen Posten ([Anzahlungen vor Leistung](#anzahlungen-vor-leistung)) |
 
@@ -326,11 +326,13 @@ Haben lehnt eine Nummer ab, die es selbst belegt (Konten der Kategorien, Bank, E
 
 Eine Nummer, die Haben nur für die Hinzurechnung der Gewerbesteuer und die E-Bilanz kennt, geht unter einer Elternkategorie, wenn sie in Hinzurechnung, E-Bilanz und BWA genauso zählt wie deren Konto: etwa SKR03 4810 bzw. SKR04 6498 „Mietleasing bewegliche Wirtschaftsgüter für technische Anlagen und Maschinen“ unter „Leasing für Geräte“, nicht aber unter „Kfz: Leasing“, das in der BWA bei den Fahrzeugkosten steht. Dasselbe gilt für die [Unterkonten der Hinzurechnung](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug): SKR03 4571 bzw. SKR04 6561 geht unter „Kfz: Leasing“, etwa ein Konto je Fahrzeug, unter „Kfz: Laden, Tanken, Wartung“ lehnt Haben es ab.
 
-Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern; bei einem Tippfehler das Konto löschen und neu anlegen. **Archivieren** nimmt das Konto aus der Auswahl; Belege darauf behalten es. **Löschen** geht nur, solange kein Beleg, keine Bankzuordnung und keine Buchung darauf zeigt.
+Nummer und Elternkategorie lassen sich nach dem Anlegen nicht mehr ändern; bei einem Tippfehler das Konto löschen und neu anlegen. **Archivieren** nimmt das Konto aus der Auswahl; Belege und Dauerbelege darauf behalten es. **Löschen** geht nur, solange kein Beleg, kein Dauerbeleg, keine Bankzuordnung und keine Buchung darauf zeigt.
 
-Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Vorsteuer und Gegenbuchung bleiben wie bei der Kategorie. In der Belegliste steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
+Im [Bankabgleich](bank.md#auf-eine-kategorie-buchen) wählst du ein eigenes Konto im Feld **Eigenes Konto**, wenn du eine Ausgabe ohne Beleg direkt auf eine Kategorie buchst. Am Beleg steht ein eigenes Konto in der Auswahl der Kategorie einer Position direkt unter seiner Kategorie; wählst du die Kategorie selbst, gilt ihr Konto. Gebucht wird dann auf die Nummer des eigenen Kontos, Betrag, Vorsteuer und Gegenbuchung bleiben wie bei der Kategorie. In den Listen der Belege und Dauerbelege steht das Konto unter der Kategorie, in `belege.csv` des Jahresarchivs in der Spalte **Eigenes Konto** (bei mehreren Kategorien oder einem Privatanteil je Position, mit „–“ ohne eigenes Konto).
 
-Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Noch nicht möglich sind eigene Konten für Erlöse und bei Dauerbelegen.
+Am [Dauerbeleg](belege.md#dauerbelege) wählst du es genauso an der Position; jeder Beleg zum Termin trägt es dann schon.
+
+Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein eigenes Konto gilt nur im Kontenrahmen, in dem es angelegt ist; nach einem Wechsel des Kontenrahmens lässt sich ein Beleg ohnehin nicht mehr stornieren, und Haben schlägt das Konto auch nicht mehr vor. Ein Dauerbeleg legt seine Belege danach nur mit der Kategorie an, bis du an der Position ein Konto des neuen Kontenrahmens wählst; beim Öffnen weist Haben darauf hin, bis du gespeichert hast. Noch nicht möglich sind eigene Konten für Erlöse.
 
 ### Kostenstellen
 
@@ -347,8 +349,10 @@ Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenb
 Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Beide Felder stehen auch im [Anlagenformular](anlagen.md#so-gehst-du-vor) zur Verfügung. Beim Anlegen aus einem Eingangsbeleg übernimmt die Anlage die Zuordnung der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
 Bei [Direktbuchungen im Bankabgleich](bank.md#direkt-buchen) und bei [Bareinnahmen ohne Rechnung](kasse.md#bareinnahme-ohne-rechnung) stehen ebenfalls KOST1 und KOST2 zur Wahl.
 Bei [Pauschalen](pauschalen.md#buchung-und-storno) steht nur KOST1 zur Wahl.
+
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
+Ein Storno scheitert daran nicht: Rechnung und Korrekturen nimmt Haben einzeln zurück.
 
 Bei [Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem) wählst du KOST1 und KOST2 beim Übernehmen einmal für die ganze Rechnung.
 
@@ -358,9 +362,9 @@ Zahlungen, Skonto, Forderungsausfall und Kursdifferenzen einer Rechnung teilen n
 
 Bei Belegen teilen die Umbuchungen vom [Zwischenkonto](umsatzsteuer.md#vorsteuer-kz-66) (zum Leistungsdatum, bei Erstattung oder Verrechnung einer Gutschrift) und die Steuer nach § 13b im Verhältnis des Zwischenkontos je KOST1; das Skonto ebenso, solange dort Vorsteuer steht, sonst im Verhältnis der gebuchten Vorsteuer je KOST1.
 
-Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Jahr oder Monat. Wähle **KOST1** oder **KOST2** und öffne über die Kostenstelle die zugehörigen Buchungen. Nicht zugeordnete Beträge stehen unter **Ohne Kostenstelle**.
+Unter **Auswertungen › Kostenstellen** siehst du Erträge und Aufwendungen je Kombination aus KOST1 und KOST2. Die Filter **KOST1** und **KOST2** gelten gemeinsam, jeweils auch als **Ohne Kostenstelle**; sobald einer gesetzt ist, stehen darunter die zugehörigen Buchungen. Den Zeitraum wählst du als Jahr, Monat, **Alle Zeiträume** oder **Von–bis**. **CSV** lädt die gezeigte Auswahl mit den Summen und allen ihren Buchungen im [CSV-Format der Exporte](exporte.md#csv-format) herunter. Hat das Markenprofil Kostenstellen, siehst du hier den [Umsatz je Marke](beleggestaltung.md#umsatz-je-marke).
 
-Mit **EÜR-Datum** siehst du Einnahmen und Ausgaben nach dem in der EÜR wirksamen Datum. Teilzahlungen übernehmen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs; Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort. Jahreswerte ohne Zahlungsdatum erscheinen nur im Gesamtjahr. Die Summe aller Kostenstellen einschließlich **Ohne Kostenstelle** entspricht im Gesamtjahr der EÜR. Für Bilanzjahre steht die Auswertung nach Buchungsdatum zur Verfügung.
+Mit **EÜR-Datum** siehst du Einnahmen und Ausgaben nach dem in der EÜR wirksamen Datum. Teilzahlungen übernehmen die anteiligen Kostenstellen der gebuchten Rechnung oder des Belegs; Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort. Jahreswerte ohne Zahlungsdatum erscheinen nur, soweit der Zeitraum ganze Jahre enthält. Ohne Filter entspricht die Summe im ganzen Jahr der EÜR. Enthält der Zeitraum ein Bilanzjahr, steht nur die Auswertung nach Buchungsdatum zur Verfügung.
 
 Das **Ergebnis** ist die Differenz zwischen Ertrag und Aufwand beziehungsweise zwischen Einnahmen und Ausgaben. Zahlungen der Umsatzsteuer an das Finanzamt, auch für Leistungen nach § 13b UStG, stehen in der EÜR unter **Ohne Kostenstelle**. Eine Kostenstelle an der Gebühr ordnet nur den zugehörigen Aufwand zu.
 
@@ -389,7 +393,8 @@ Bei eingeschalteten Sphären braucht jede Aufwands- und Ertragsposition eine KOS
 
 Ohne Prüfung stehen im Bericht unter **Ohne Zuordnung**:
 
-- Darlehenszinsen und -gebühren, Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
+- Darlehenszinsen und -gebühren ohne KOST1 ([Darlehen](bank-steuern-darlehen.md#darlehen));
+- Steuern und Kursdifferenzen, für die du im Bankabgleich keine Kostenstelle wählen kannst;
 - Skonto, Forderungsausfall und andere Ausbuchungen;
 - Abschreibung und Abgang einer Anlage ohne KOST1;
 - Löhne und manuelle Buchungen ohne KOST1;
@@ -431,7 +436,7 @@ Am Betrieb trägst du über **Bearbeiten** im Abschnitt **Eigene Steuernummer un
 
 Wie Haben beide in der Anlage EÜR übermittelt, steht unter [Mehrere Betriebe](jahreserklaerung.md#mehrere-betriebe). Die Steuernummer am Betrieb hat kein Gültigkeitsjahr: Haben setzt sie auch für Jahre ein, bevor das Finanzamt sie vergeben hat. Gibst du ein solches Jahr ab, prüfe vorher, unter welcher Steuernummer der Betrieb damals geführt wurde.
 
-Belege ohne KOST1 und Positionen mit einer KOST1 ohne Betrieb gehören zum Betrieb für Buchungen ohne KOST1. Eine Position ohne KOST1 bekommt ganz den Vorsteuerabzug dieses Betriebs; gemeinsam genutzte Kosten teilst du auf Positionen mit den KOST1 beider Betriebe auf. Die Einstellung wirkt beim Buchen und in der Vorsteuervorschau des Belegs; die Liquiditätsvorschau der Dauerbelege rechnet weiter mit den Firmendaten. Ein Beleg mit Positionen in mehreren Betrieben teilt seine Vorsteuer je Position, siehe [Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug).
+Belege ohne KOST1 und Positionen mit einer KOST1 ohne Betrieb gehören zum Betrieb für Buchungen ohne KOST1. Eine Position ohne KOST1 bekommt ganz den Vorsteuerabzug dieses Betriebs; gemeinsam genutzte Kosten teilst du auf Positionen mit den KOST1 beider Betriebe auf. Die Einstellung wirkt beim Buchen, in der Vorsteuervorschau des Belegs und unter [Verträge](auswertungen.md#verträge); die Liquiditätsvorschau der Dauerbelege rechnet weiter mit den Firmendaten. Ein Beleg mit Positionen in mehreren Betrieben teilt seine Vorsteuer je Position, siehe [Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug).
 
 Für den [Investitionsabzugsbetrag](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) gilt § 7g EStG je Betrieb.
 
@@ -619,7 +624,7 @@ Ein Klick auf ein Konto öffnet das **Kontenblatt**. Es zeigt:
 
 Über ein Quartal oder Jahr kommt eine Zwischensumme je Monat dazu. Gegenkonten und Herkunft sind verlinkt, die Herkunft wie im Journal. Aus der [BWA](bwa.md#bwa-für-gmbh-und-ug) öffnet das Kontenblatt einen Zeitraum von–bis innerhalb eines Jahres; die Eröffnung reicht dann bis zum Tag vor „von“, und blättern geht erst nach der Wahl eines anderen Zeitraums.
 
-Beides gibt es über „CSV“ als Datei, im selben Format wie die übrigen Exporte (Semikolon, Dezimalkomma, UTF-8 mit BOM), etwa für die Steuerberatung oder zum Abgleich mit Lexoffice.
+Beides gibt es über „CSV“ als Datei, im selben Format wie die übrigen Exporte (Semikolon, Dezimalkomma, UTF-8 mit BOM), etwa für die Steuerberatung oder zum Abgleich mit Lexoffice. Die Dateien heißen nach Zeitraum und Betrieb, etwa `Saldenliste-2026-Q1-Muster-GmbH.csv`, beim Kontenblatt mit dem Konto davor: `Kontenblatt-1200-2026-03-Muster-GmbH.csv`. Der Zeitraum im Namen richtet sich nach dem Kalender, auch bei einem abweichenden Wirtschaftsjahr: Beginnt es im Oktober, heißt das erste Quartal des Wirtschaftsjahres 2025/26 `2025-Q4`.
 
 Die CSV der Saldenliste ist zugleich die **Summen- und Saldenliste**: Nach Konto, Bezeichnung, Kontenklasse, Eröffnung, Soll und Haben im Zeitraum, Saldo und S/H folgen der EB-Wert (Saldenvortrag und Eröffnungsbuchungen, nur bei Bilanzierung) und die Verkehrszahlen ab Jahresbeginn bis zum Ende des Zeitraums (Soll kumuliert, Haben kumuliert), ohne den EB-Wert.
 

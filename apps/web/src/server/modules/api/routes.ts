@@ -11,8 +11,10 @@ import { createDocumentHandler, getDocumentHandler, listDocumentsHandler } from 
 import { createInvoiceHandler, deleteInvoiceHandler, getInvoiceHandler, listInvoicesHandler, updateInvoiceHandler } from "./invoices.ts";
 import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
+import { DELIVERY_NOTE_FINALIZE_ROUTES } from "./delivery-note-finalize.ts";
 import { INVOICE_DUNNING_ROUTES } from "./invoice-dunning.ts";
 import { MANDATE_ROUTES } from "./mandate.ts";
+import { NUMBERING_ROUTES } from "./nummernkreise.ts";
 import { TAG_ROUTES } from "./tags.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
@@ -47,6 +49,8 @@ export interface ApiRoute {
   /** Pfad unter /api/v1 in der Schreibweise von OpenAPI, Parameter wie {id} oder {anhangId} (immer eine UUID) */
   path: string;
   scope: TokenScope;
+  /** Rechte, die für diesen Endpunkt statt scope genügen */
+  alternativeScopes?: readonly TokenScope[];
   summary: string;
   description?: string;
   tag:
@@ -75,6 +79,9 @@ export interface ApiRoute {
   errors?: Record<number, string>;
   handler: Handler;
 }
+
+/** Rechte eines Endpunkts; eines davon genügt */
+export const routeScopes = (route: ApiRoute): TokenScope[] => [route.scope, ...(route.alternativeScopes ?? [])];
 
 export const API_ROUTES: ApiRoute[] = [
   {
@@ -124,7 +131,7 @@ export const API_ROUTES: ApiRoute[] = [
       "externalSource und externalId setzen oder ersetzen die Referenz, beide null entfernen sie.",
     requestBody: "ContactPatch",
     responses: { 200: { schema: "Contact", description: "Der geänderte Kontakt" } },
-    errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn" },
+    errors: { 409: "Die Referenz trägt schon ein anderer Kontakt; existingId nennt ihn. Oder der Kontakt wurde während des Aufrufs mehrmals geändert" },
     handler: updateContactHandler,
   },
   ...TAG_ROUTES,
@@ -135,7 +142,8 @@ export const API_ROUTES: ApiRoute[] = [
     scope: "rechnungen:lesen",
     tag: "Rechnungen",
     summary: "Rechnungen auflisten",
-    description: "Entwürfe zuerst, dann nach Nummer absteigend. Mit externalSource und externalId die Rechnung zu einer Bestellung finden.",
+    description:
+      "Entwürfe zuerst, dann nach Nummer absteigend. Mit externalSource und externalId die Rechnung zu einer Bestellung finden, nach einem Storno die jüngste.",
     query: invoiceQuerySchema,
     responses: { 200: { schema: "InvoiceList", description: "Eine Seite Rechnungen" } },
     handler: listInvoicesHandler,
@@ -147,16 +155,19 @@ export const API_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Rechnungsentwurf anlegen",
     description:
-      "Legt einen Entwurf an; festgeschrieben wird in Haben. Nicht angegebene Felder nehmen die Vorgaben aus den Firmendaten, Format und Sprache die des Kontakts. " +
-      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück, eine stornierte als 409.",
+      "Legt einen Entwurf an, mit variant auch als Abschlags- oder Schlussrechnung; festgeschrieben wird in Haben. Nicht angegebene Felder nehmen die Vorgaben aus den Firmendaten, Format und Sprache die des Kontakts. " +
+      "Mit externalSource und externalId idempotent: Gibt es die Referenz schon, kommt die vorhandene Rechnung unverändert mit 200 zurück; ist sie storniert, entsteht eine neue mit derselben Referenz.",
     requestBody: "InvoiceDraftCreate",
     responses: {
       201: { schema: "Invoice", description: "Entwurf angelegt; Location zeigt auf ihn" },
       200: { schema: "Invoice", description: "Zu dieser externen Referenz gibt es schon eine nicht stornierte Rechnung, sie bleibt unverändert" },
     },
-    errors: { 409: "Die Rechnung zur externen Referenz ist storniert; existingId nennt sie" },
+    errors: {
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, ein Gesamtrabatt über der Summe der Positionen (issues nennt discount) oder Abschläge, die sich nicht abziehen lassen oder bei schluss fehlen (deducts)",
+    },
     handler: createInvoiceHandler,
   },
+  ...NUMBERING_ROUTES,
   ...RECURRING_INVOICE_ROUTES,
   ...QUOTE_INVOICE_ROUTES,
   ...INVOICE_FINALIZE_ROUTES,
@@ -167,6 +178,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...ORDER_CONFIRMATION_ROUTES,
   ...CONFIRMATION_INVOICE_ROUTES,
   ...DELIVERY_NOTE_ROUTES,
+  ...DELIVERY_NOTE_FINALIZE_ROUTES,
   {
     method: "GET",
     path: "/rechnungen/{id}",
@@ -184,12 +196,12 @@ export const API_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Rechnungsentwurf ändern",
     description:
-      "Nur solange Entwurf. Nur die genannten Felder ändern sich. lines ersetzt alle Positionen, sofern Rechnung und Positionen keine Kostenstellenzuordnung haben. Ohne lines bleiben die Zuordnungen erhalten. Die externe Referenz bleibt.",
+      "Nur solange Entwurf. Nur die genannten Felder ändern sich. lines ersetzt alle Positionen und gibt ihnen die Kostenstellen, die der Entwurf vorgibt; hat eine Position andere oder eine archivierte, geht das nur in Haben. Eine Ersatzrechnung (replacesInvoiceId) hat immer die der ersetzten. Ohne lines bleiben die Zuordnungen, außer das Markenprofil, variant oder replacesInvoiceId wechselt. Die externe Referenz bleibt.",
     requestBody: "InvoiceDraftPatch",
     responses: { 200: { schema: "Invoice", description: "Der geänderte Entwurf" } },
     errors: {
-      409: "Die Rechnung ist festgeschrieben oder die Belegart lässt sich nur in Haben ändern",
-      422: "Ungültige Eingabe (z. B. unbekannter Kontakt oder lines bei einem Entwurf mit Kostenstellen)",
+      409: "Die Rechnung ist festgeschrieben, ein Storno, eine Korrektur oder gehört zu einem Angebot oder einer Auftragsbestätigung, oder der Entwurf wurde während des Aufrufs mehrmals geändert",
+      422: "Fachlich abgelehnt, z. B. unbekannter Kontakt, lines bei Positionen mit eigenen oder archivierten Kostenstellen oder ein Gesamtrabatt über der Summe der Positionen, auch wenn nur lines kleiner wird (issues nennt discount); ebenso Abschläge, die sich nicht abziehen lassen oder bei schluss fehlen (deducts)",
     },
     handler: updateInvoiceHandler,
   },
@@ -256,7 +268,7 @@ export const API_ROUTES: ApiRoute[] = [
     requestBody: "QuoteDraftPatch",
     responses: { 200: { schema: "Quote", description: "Der geänderte Entwurf" } },
     errors: {
-      409: "Das Angebot ist festgeschrieben, oder Gesamtrabatt bzw. Zahlungsplan aus Haben passen nicht zu den neuen Positionen",
+      409: "Das Angebot ist festgeschrieben, oder Gesamtrabatt bzw. Zahlungsplan aus Haben passen nicht zu den neuen Positionen, oder der Entwurf wurde während des Aufrufs mehrmals geändert",
       422: "Den Kontakt gibt es nicht, oder er ist kein Kunde",
     },
     handler: updateQuoteHandler,

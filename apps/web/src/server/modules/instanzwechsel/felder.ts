@@ -29,6 +29,7 @@ const felder = <T extends Table, const K extends Spalte<T>>(
 
 const ANGELEGT = "Zeitpunkt der Anlage in dieser Instanz";
 const GEAENDERT = "Zeitpunkt der letzten Änderung in dieser Instanz";
+const MARKEN_KOSTENSTELLE = "Gehört zu den Kostenstellen, die der Export nicht mitnimmt; in der neuen Instanz mit ihnen am Profil wählen";
 const ANGELEGT_VON = "Person aus dieser Instanz";
 const EINE_ZEILE = "Tabelle mit genau einer Zeile";
 
@@ -86,9 +87,13 @@ export const FELDER = {
       "deliveryNoteNumberFormat",
       "orderConfirmationNumberFormat",
       "invoiceCounterRunning",
+      "invoiceCounterMonthly",
       "quoteCounterRunning",
+      "quoteCounterMonthly",
       "orderConfirmationCounterRunning",
+      "orderConfirmationCounterMonthly",
       "deliveryNoteCounterRunning",
+      "deliveryNoteCounterMonthly",
       "customerNumberFormat",
       // Die Kontakte behalten ihre Kundennummern, der Zähler muss dahinter weiterlaufen
       "customerNumberNext",
@@ -138,11 +143,36 @@ export const FELDER = {
     },
   ),
   einrichtung: felder(schema.einrichtung, ["ausgeblendeteBereiche", "fragenAt", "offen"], { id: EINE_ZEILE, updatedAt: GEAENDERT }),
-  // Ab Version 37 (#245) mit allen Markenprofilen, je Profil Logo und Briefpapier als Datei im ZIP
+  // Ab Version 37 (#245) mit allen Markenprofilen, je Profil Logo und Briefpapier als Datei im ZIP; ab 42 mit Absender und Texten
   letterheadProfiles: felder(
     schema.letterheadProfiles,
-    ["id", "name", "isDefault", "settings", "brand", "email", "phone", "website", "bankverbindungId", "logo", "logoFormat", "background", "backgroundFormat"],
-    { logoSha256: "Ergibt sich aus der Datei", backgroundSha256: "Ergibt sich aus der Datei", updatedAt: GEAENDERT },
+    [
+      "id",
+      "name",
+      "isDefault",
+      "settings",
+      "brand",
+      "email",
+      "phone",
+      "website",
+      "bankverbindungId",
+      "mailFromAddress",
+      "mailFromName",
+      "mailReplyTo",
+      "mailTemplates",
+      "belegtexte",
+      "logo",
+      "logoFormat",
+      "background",
+      "backgroundFormat",
+    ],
+    {
+      defaultKost1Id: MARKEN_KOSTENSTELLE,
+      defaultKost2Id: MARKEN_KOSTENSTELLE,
+      logoSha256: "Ergibt sich aus der Datei",
+      backgroundSha256: "Ergibt sich aus der Datei",
+      updatedAt: GEAENDERT,
+    },
   ),
   customFonts: felder(schema.customFonts, ["filename", "font"], {
     id: "Bekommt in der neuen Instanz eine neue ID; nichts verweist darauf",
@@ -175,6 +205,7 @@ export const FELDER = {
       "arbeitskosten",
       "note",
       "sevdeskId",
+      "lexofficeId",
       "archivedAt",
     ],
     { createdAt: ANGELEGT, updatedAt: GEAENDERT },
@@ -205,6 +236,7 @@ export const FELDER = {
       "iban",
       "leitwegId",
       "unsereLieferantennummer",
+      "anrede",
       "defaultFormat",
       "paymentTermDays",
       "skonto",
@@ -228,11 +260,11 @@ export const FELDER = {
     ],
     { version: "Zählt die Fassungen für festgeschriebene Belege dieser Instanz, beginnt neu", createdAt: ANGELEGT, updatedAt: GEAENDERT },
   ),
-  contactPersons: felder(schema.contactPersons, ["id", "contactId", "name", "email", "telefon", "funktion", "anrede", "deactivatedAt"], {
+  contactPersons: felder(schema.contactPersons, ["id", "contactId", "name", "email", "telefon", "funktion", "anrede", "isDefault", "deactivatedAt"], {
     createdBy: ANGELEGT_VON,
     createdAt: ANGELEGT,
   }),
-  textBlocks: felder(schema.textBlocks, ["id", "name", "kind", "text", "contactId", "standardFuer", "archivedAt"], {
+  textBlocks: felder(schema.textBlocks, ["id", "name", "kind", "text", "contactId", "standardFuer", "letterheadProfileId", "archivedAt"], {
     createdAt: ANGELEGT,
     updatedAt: GEAENDERT,
   }),
@@ -272,7 +304,7 @@ export const FELDER = {
   vatFrequencies: felder(schema.vatFrequencies, ["year", "fromMonth", "frequency"], { updatedAt: GEAENDERT }),
   procedureDetails: felder(
     schema.procedureDetails,
-    ["verantwortlich", "datensicherung", "aufbewahrungsort", "papierbelege", "serverbetrieb", "schluesselablage", "ergaenzungen"],
+    ["verantwortlich", "datensicherung", "aufbewahrungsort", "papierbelege", "kasse", "serverbetrieb", "schluesselablage", "ergaenzungen"],
     { id: EINE_ZEILE, updatedAt: GEAENDERT },
   ),
 } as const;

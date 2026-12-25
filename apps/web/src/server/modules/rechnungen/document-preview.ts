@@ -3,6 +3,7 @@ import {
   correctionCalculation,
   DEFAULT_OPTIONS,
   discountSchema,
+  INVOICE_DOCUMENT_TYPES,
   ITEM_NUMBER_MAX,
   type LayoutDocumentType,
   LINE_DESCRIPTION_MAX,
@@ -58,6 +59,7 @@ import {
   typstMeldung,
 } from "../stammdaten/index.ts";
 import { deductedRefs } from "./advance-deductions.ts";
+import { withDeliveryNoteText } from "./delivery-note-text.ts";
 import { buyerFrom, draftSeller, lineLayoutOf } from "./invoice-document.ts";
 import { directDebitFor } from "./lastschrift.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
@@ -65,6 +67,7 @@ import { documentReferences, referenceColumns, referenceFieldsSchema } from "./o
 import { quoteCalculation } from "./quote-calculation.ts";
 import { factoringSchema } from "./factoring.ts";
 import { outgoingTaxColumns, outgoingTaxDetailsSchema } from "./tax-details.ts";
+import { belegSaetze } from "./beleg-markenprofil.ts";
 import { angebotMitPlatzhaltern, rechnungMitPlatzhaltern } from "./beleg-platzhalter.ts";
 
 /*
@@ -121,6 +124,8 @@ export const documentPreviewSchema = z.object({
         hidePrice: z.boolean().default(false),
         /** Abzug einer Abschlagsrechnung: zählt nicht zur Grundlage des Gesamtrabatts (discountBasis) */
         deductionOf: z.string().max(100).optional(),
+        /** Lieferschein, den die Position abrechnet (#3546) */
+        deliveryNoteId: z.uuid().nullable().optional(),
       }),
     )
     .max(500),
@@ -137,7 +142,7 @@ export const documentPreviewSchema = z.object({
   priceMode: z.enum(["netto", "brutto"]),
   language: z.enum(["de", "en"]),
   variant: z.enum(["abschlag", "schluss"]).nullable(),
-  corrects: z.object({ number: z.string().nullable(), issueDate: z.string() }).nullable(),
+  corrects: z.object({ number: z.string().nullable(), issueDate: z.string(), documentType: z.enum(INVOICE_DOCUMENT_TYPES).nullable().optional() }).nullable(),
   /** Korrektur: Gesamtstand je Satz von Rechnung und festgeschriebenen Korrekturen, wie im Editor (#2079) */
   correctionBasis: z
     .array(z.object({ rate: inBasisPoints(z.number().int()), base: inCents(z.number().int()), tax: inCents(z.number().int()) }))
@@ -173,8 +178,10 @@ export function withDesign(letterhead: Letterhead, design: Input["design"]): Let
   return { ...letterhead, ...(accent ? { accent } : {}), options: { ...DEFAULT_OPTIONS, ...letterhead.options, ...eigeneFarbe, ...options } };
 }
 
-async function previewBuyer(contactId: string | null, contactPersonId: string | null): Promise<Buyer> {
-  const found = contactId ? await getContact(contactId) : null;
+async function previewBuyer(contactId: string | null, contactPersonId: string | null, nurKunden: boolean): Promise<Buyer> {
+  const stored = contactId ? await getContact(contactId) : null;
+  // „vertrieb“ (#607) sieht von den Kontakten nur Kunden
+  const found = nurKunden && !stored?.contact.isCustomer ? null : stored;
   // Die Vorschau zeigt „z. Hd.“ wie das spätere PDF: nur eine Person dieses Kunden, sonst keine Zeile
   const person =
     found && (await contactPersonProblem(db, found.contact.id, contactPersonId, contactPersonId)) === null
@@ -230,7 +237,7 @@ function invoiceDocument(
     })),
     totals,
     ...(input.discount ? { discount: input.discount } : {}),
-    ...(input.corrects ? { corrects: { number: input.corrects.number ?? "–", issueDate: input.corrects.issueDate } } : {}),
+    ...(input.corrects ? { corrects: { ...input.corrects, number: input.corrects.number ?? "–" } } : {}),
     ...(input.intro ? { intro: input.intro } : {}),
     ...(input.note ? { note: input.note } : {}),
     ...(input.propertyRetention ? { propertyRetention: true } : {}),
@@ -296,11 +303,11 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
 }
 
 /** Das Blatt als SVG samt Text für Screenreader; statt des GiroCodes ein Platzhalter, damit niemand eine Vorschau bezahlt */
-export async function documentPreview(input: Input): Promise<DocumentPreview> {
+export async function documentPreview(input: Input, { vertrieb = false } = {}): Promise<DocumentPreview> {
   const [company, stored, buyer] = await Promise.all([
     loadCompany(),
     loadLetterhead(db, input.letterheadProfileId),
-    previewBuyer(input.contactId, input.contactPersonId),
+    previewBuyer(input.contactId, input.contactPersonId, vertrieb),
   ]);
   const letterhead = withDesign(stored, input.design);
   const directDebit = input.dueDate
@@ -316,6 +323,7 @@ export async function documentPreview(input: Input): Promise<DocumentPreview> {
         },
         company,
         db,
+        { ibanGekuerzt: vertrieb },
       )
     : undefined;
   const seller = await draftSeller(db, company, {
@@ -325,11 +333,14 @@ export async function documentPreview(input: Input): Promise<DocumentPreview> {
   });
   // Abgezogene Abschlagsrechnungen wie im Entwurfs-PDF, mit ihrem Anteil nach § 35a EStG (#1667); nur IDs, die es geben kann
   const deducted = input.kind === "rechnung" ? await deductedRefs(input.lines.filter((line) => z.uuid().safeParse(line.deductionOf).success)) : [];
+  const saetze = await belegSaetze(db, company, { seller });
   const t = texts(input.language, input.currency);
+  // Lieferscheine führt der Inhaber; „vertrieb“ (#607) bekommt über eine geratene id auch keine Nummer
+  const mitLieferscheinen = vertrieb ? input : { ...input, lines: await withDeliveryNoteText(db, input.lines, input.language) };
   const data =
     input.kind === "angebot"
-      ? quotePdfData(angebotMitPlatzhaltern(quoteDocument(input, seller, buyer, letterhead), company))
-      : pdfData(rechnungMitPlatzhaltern(invoiceDocument(input, seller, buyer, letterhead, directDebit, deducted), company));
+      ? quotePdfData(angebotMitPlatzhaltern(quoteDocument(input, seller, buyer, letterhead), saetze))
+      : pdfData(rechnungMitPlatzhaltern(invoiceDocument(mitLieferscheinen, seller, buyer, letterhead, directDebit, deducted), saetze));
   const { draft: _noMark, ...sheet } = asDraft(data, t);
   return renderPreview(
     input.kind === "angebot" ? "angebot" : "rechnung",

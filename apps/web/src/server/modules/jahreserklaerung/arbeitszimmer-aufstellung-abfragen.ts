@@ -1,20 +1,12 @@
-import { EXPENSE_CATEGORIES, kalenderjahrZeitraum, pauschaleMonateAusDetails, type AufstellungPauschale, type Kontenrahmen } from "@haben/core";
+import { kalenderjahrZeitraum, pauschaleMonateAusDetails, type AufstellungPauschale, type Kontenrahmen } from "@haben/core";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { zeilenfolge } from "../auswertungen/index.ts";
 
 /*
  * Datenbankabfragen der Arbeitszimmer-Jahresaufstellung (#3538): Journalzeilen, Ziel-Belege, Ereignisbuchungen und die
  * gebuchte Jahrespauschale des Jahres. Die Aufstellung selbst baut arbeitszimmer-aufstellung-kostenzeilen.ts.
  */
-
-/**
- * Die Konten des häuslichen Arbeitszimmers, SKR03 und SKR04 (kontenplan.ts). Ein eigenes Sachkonto (#270) kann es hier
- * nicht geben: `EXPENSE_CATEGORIES.arbeitszimmer.nicht` führt „eigenesKonto“, `ownAccountProblem` lehnt die
- * Elternkategorie ab und `ownAccountParents` führt sie nicht (ADR arbeitszimmer-eine-kategorie: 4288 und 6348 sind die
- * einzigen Konten). Deshalb genügt der Vergleich der rohen Journalzeile gegen diese zwei Nummern; eine Auflösung wie im
- * EÜR-Lauf (`resolveOwnAccount`) hätte hier nichts zu tun.
- */
-export const KONTEN: string[] = [EXPENSE_CATEGORIES.arbeitszimmer.SKR03, EXPENSE_CATEGORIES.arbeitszimmer.SKR04];
 
 /** Das Konto, auf dem die Aufwendungen des Arbeitszimmers stehen, in der Anlage EÜR (euer-felder.ts) */
 export const KENNZAHL = "E6003101";
@@ -30,7 +22,7 @@ export interface Journalzeile {
   kost2: string | null;
 }
 
-/** Eine Dokumentbuchung (`sourceType` document) eines Belegs, mit ihren Zeilen in Journalreihenfolge */
+/** Eine Dokumentbuchung (`sourceType` document) eines Belegs, mit ihren Zeilen in der Reihenfolge der EÜR */
 export interface Dokumentbuchung {
   entryId: string;
   date: string;
@@ -53,7 +45,7 @@ export async function pauschaleImJahr(year: number, q: Db | Tx): Promise<Aufstel
   return { betrag: aktiv.reduce((summe, r) => summe + r.amount, 0), monate };
 }
 
-/** Alle Dokumentbuchungen (`sourceType` document) der Belege, ohne Jahresfilter, nach Datum, Anlage und ID */
+/** Alle Dokumentbuchungen (`sourceType` document) der Belege, ohne Jahresfilter, nach Datum, Anlage und ID, die Zeilen wie in der EÜR */
 export async function dokumentBuchungen(ids: readonly string[], q: Db | Tx): Promise<Map<string, Dokumentbuchung[]>> {
   const result = new Map<string, Dokumentbuchung[]>();
   if (ids.length === 0) return result;
@@ -75,7 +67,7 @@ export async function dokumentBuchungen(ids: readonly string[], q: Db | Tx): Pro
     .from(l)
     .innerJoin(e, eq(e.id, l.entryId))
     .where(and(eq(e.sourceType, "document"), inArray(e.sourceId, [...ids])))
-    .orderBy(e.date, e.createdAt, e.id);
+    .orderBy(e.date, e.createdAt, e.id, ...zeilenfolge(l));
   const jeBuchung = new Map<string, Dokumentbuchung & { sourceId: string }>();
   for (const r of rows) {
     const key = `${r.sourceId}|${r.entryId}`;

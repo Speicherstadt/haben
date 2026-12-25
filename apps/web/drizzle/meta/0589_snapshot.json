@@ -1,5 +1,5 @@
 {
-  "id": "ee780424-dcab-4bc1-91fb-31032b4df3e3",
+  "id": "1b18bdb3-e2b6-4be0-a418-798cf356ebe9",
   "prevId": "689c9ac5-d9d7-4acf-a9a2-c7f857ce9b28",
   "version": "7",
   "dialect": "postgresql",
@@ -2354,6 +2354,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lexoffice_id": {
+          "name": "lexoffice_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -2415,6 +2421,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "sevdesk_id"
+          ]
+        },
+        "articles_lexoffice_id_unique": {
+          "name": "articles_lexoffice_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "lexoffice_id"
           ]
         }
       },
@@ -23717,120 +23730,6 @@
           "value": "not (\"recurring_documents\".\"tax_shown\" and \"recurring_documents\".\"kleinbetrag\")"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.recurring_invoice_attachments": {
-      "name": "recurring_invoice_attachments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "recurring_id": {
-          "name": "recurring_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "next_only": {
-          "name": "next_only",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mime_type": {
-          "name": "mime_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "recurring_invoice_attachments_file": {
-          "name": "recurring_invoice_attachments_file",
-          "columns": [
-            {
-              "expression": "recurring_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "recurring_invoice_attachments_sha256": {
-          "name": "recurring_invoice_attachments_sha256",
-          "columns": [
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "recurring_invoice_attachments_recurring_id_recurring_invoices_id_fk": {
-          "name": "recurring_invoice_attachments_recurring_id_recurring_invoices_id_fk",
-          "tableFrom": "recurring_invoice_attachments",
-          "tableTo": "recurring_invoices",
-          "columnsFrom": [
-            "recurring_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.recurring_invoices": {

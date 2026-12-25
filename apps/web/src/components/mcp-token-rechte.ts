@@ -4,10 +4,10 @@ import type { SelectOption } from "./Select.tsx";
 export const MCP_SCOPE: TokenScope = "haben:lesen";
 export const FESTSCHREIBEN_SCOPE: TokenScope = "rechnungen:festschreiben";
 /**
- * Rechte der Quelle: gelten nur für Rechnungen der einen externen Quelle, die beim Anlegen gewählt wird (#1918, #3562).
+ * Rechte der Quelle: gelten nur für Belege der einen externen Quelle, die beim Anlegen gewählt wird (#1918, #3562).
  * Gleich QUELLEN_RECHTE in server/modules/mcp/tokens.ts; McpTokenAnlegen.test.ts hält beide gleich.
  */
-export const QUELLEN_SCOPES: readonly TokenScope[] = ["rechnungen:festschreiben", "rechnungen:mahnen"];
+export const QUELLEN_SCOPES: readonly TokenScope[] = ["rechnungen:festschreiben", "rechnungen:mahnen", "lieferscheine:festschreiben"];
 
 export const istQuellenScope = (scope: TokenScope) => QUELLEN_SCOPES.includes(scope);
 
@@ -30,14 +30,19 @@ export interface RestBereich {
   stufen: readonly BereichStufe[];
 }
 
-/** MCP-Zugang als einheitliche Aus-|Lesen-Zeile, getrennt von den REST-API-Bereichen (#3585) */
+/** MCP-Zugang als eine Zeile, getrennt von den REST-API-Bereichen (#3585) */
 export const MCP_BEREICH: RestBereich = {
   id: "mcp",
-  label: "Buchhaltung lesen",
+  label: "Buchhaltung",
   kurz: "KI-Assistent (MCP)",
   stufen: [
     { value: "aus", label: "Aus", name: "Kein Zugriff für KI-Assistenten über MCP" },
     { value: MCP_SCOPE, label: "Lesen", name: "KI-Assistent (MCP): Buchhaltung lesen (haben:lesen)" },
+    {
+      value: "haben:entwuerfe",
+      label: "Entwürfe",
+      name: "KI-Assistent (MCP): Buchhaltung lesen, Entwürfe für Rechnungen und Angebote anlegen und die selbst angelegten ändern (haben:entwuerfe)",
+    },
   ],
 };
 
@@ -171,12 +176,20 @@ export interface ErweitertesRecht {
 /** Kritischere oder quellenbezogene Rechte, im EinklappAbschnitt abgesetzt von den Standard-Bereichen */
 export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   {
+    scope: "haben:bankabruf",
+    label: "Bankabruf starten (KI-Assistent)",
+    kurz: "Bankabruf",
+    zeilenLabel: "Bankabruf",
+    liest: "haben:lesen",
+    hint: "Holt neue Umsätze wie „Jetzt abrufen“ unter Bank. TANs und Zugangsdaten gibst du nur in Haben ein, zuordnen und buchen kann der Assistent nicht.",
+  },
+  {
     scope: "rechnungen:festschreiben",
     label: "Entwürfe festschreiben & versenden",
     kurz: "Festschreiben",
     zeilenLabel: "Rechnungen: Festschreiben",
     liest: "rechnungen:lesen",
-    hint: "Schreibt bereits bezahlte Entwürfe einer gewählten Quelle samt Buchung fest, unbezahlte nur mit dem Haken dafür, und versendet sie auf Wunsch per E-Mail; Storno und Korrektur bleiben in Haben.",
+    hint: "Schreibt bereits bezahlte Entwürfe einer gewählten Quelle samt Buchung fest, unbezahlte nur mit dem Haken dafür, und versendet sie auf Wunsch per E-Mail; Abschlags- und Schlussrechnung, Storno und Korrektur bleiben in Haben.",
   },
   {
     scope: "rechnungen:mahnen",
@@ -187,11 +200,19 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
     hint: "Mahnt überfällige Rechnungen der gewählten Quelle wie unter Mahnwesen und versendet die Mahnung auf Wunsch per E-Mail; bucht nichts. Liegt im Bankabgleich ein passender Eingang, mahnt Haben nicht.",
   },
   {
+    scope: "lieferscheine:festschreiben",
+    label: "Lieferscheine festschreiben",
+    kurz: "Lieferscheine",
+    zeilenLabel: "Lieferscheine: Festschreiben",
+    liest: "lieferscheine:lesen",
+    hint: "Schreibt Lieferschein-Entwürfe der gewählten Quelle, die zu einer Rechnung gehören, mit Nummer und PDF fest; bucht nichts. Storno und Korrektur sowie Lieferscheine zu stornierten Rechnungen bleiben in Haben.",
+  },
+  {
     scope: "rechnungen:extern",
     label: "Fremdrechnungen einliefern",
     kurz: "Fremdrechnungen",
     zeilenLabel: "Rechnungen: Fremdsystem",
-    hint: "Liefert Ausgangsrechnungen und Stornos aus einem Fremdsystem ein; übernommen und gebucht wird in Haben.",
+    hint: "Liefert Ausgangsrechnungen und Stornos aus einem Fremdsystem ein; übernommen und gebucht wird in Haben. Liest auch die nächste Rechnungsnummer und die letzte in Haben vergebene mit Datum, je Jahr, beim Zähler je Kunde für einzelne Kunden.",
   },
   {
     scope: "rechnungen:vorlagen-anlegen",
@@ -258,7 +279,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   },
 ];
 
-const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Mahnen, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
+const WEITERE_RECHTE_UEBERSICHT = "Bankabruf, Festschreiben, Mahnen, Vorlagen, Bank-Import, Webhooks und mehr";
 
 /** Alle in der Oberfläche abgebildeten Scopes (mit etwaigen Doppelten, damit der Vollständigkeitstest sie findet) */
 export function alleAbgebildetenScopes(): TokenScope[] {
@@ -327,8 +348,7 @@ export function rechteZaehlerText(anzahl: number): string {
 }
 
 const KURZ_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
-  [MCP_SCOPE, "KI-Assistent (MCP)"],
-  ...REST_BEREICHE.flatMap((bereich) =>
+  ...[MCP_BEREICH, ...REST_BEREICHE].flatMap((bereich) =>
     bereich.stufen
       .filter((stufe): stufe is BereichStufe & { value: TokenScope } => stufe.value !== "aus")
       .map((stufe): [string, string] => [stufe.value, `${bereich.kurz ?? bereich.label}: ${stufe.label}`]),
@@ -339,4 +359,16 @@ const KURZ_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
 /** Kompakte Darstellung eines Rechts in der Liste bestehender Tokens ohne wiederholtes „API:“ */
 export function kurzLabelFuerScope(scope: string): string {
   return KURZ_LABELS.get(scope) ?? scope;
+}
+
+/**
+ * Rechte eines Tokens in einer Zeile, die des KI-Assistenten zuerst und zusammen. Der Bankabruf schließt das Lesen ein, sein
+ * Name sagt es aber nicht; „Entwürfe“ steht wie in der Matrix für beides.
+ */
+export function rechteZeile(scopes: readonly string[]): string {
+  const assistent = scopes.filter((scope) => scope.startsWith("haben:"));
+  const stufe = assistent.includes("haben:entwuerfe") ? "haben:entwuerfe" : MCP_SCOPE;
+  const weitere = assistent.filter((scope) => scope !== stufe && scope !== MCP_SCOPE);
+  const zeile = assistent.length > 0 ? [[stufe, ...weitere].map(kurzLabelFuerScope).join(", ")] : [];
+  return [...zeile, ...scopes.filter((scope) => !scope.startsWith("haben:")).map(kurzLabelFuerScope)].join(" · ");
 }

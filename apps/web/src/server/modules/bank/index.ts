@@ -13,15 +13,27 @@ export {
   startConnection,
   syncConnection,
 } from "./bank-sync.ts";
-export { deleteEnableBankingSettings, enableBankingConfigured, enableBankingSettingsSchema, listBanks, saveEnableBankingSettings } from "./eb-zugang.ts";
+export {
+  deleteEnableBankingSettings,
+  enableBankingConfigured,
+  enableBankingSettingsSchema,
+  listBanks,
+  saveEnableBankingSettings,
+  setEnableBankingClientFactory,
+} from "./eb-zugang.ts";
 export { listConnections, removeConnection, RENEW_WARNING_DAYS } from "./eb-verbindungen.ts";
 export { kontenwahlLaden } from "./eb-kontenwahl.ts";
 export { fintsVerbinden, fintsVerbindenSchema, listFintsConnections, removeFintsConnection } from "./fints.ts";
-export { fintsAbrufen, runDueFintsSyncs } from "./fints-abruf.ts";
+export { fintsAbrufen, fintsAbrufenOhneTan, runDueFintsSyncs } from "./fints-abruf.ts";
 export { fintsConfigured } from "./fints-produkt.ts";
 export { listVividConnections, removeVividConnection, vividVerbinden, vividVerbindenSchema } from "./vivid.ts";
-export { runDueVividSyncs, vividAbrufen } from "./vivid-abruf.ts";
-export { type FintsSchritt, vorgangFortsetzen as fintsFortsetzen, vorgangVerwerfen as fintsVerwerfen } from "./fints-vorgang.ts";
+export { runDueVividSyncs, setVividClientFactory, vividAbrufen } from "./vivid-abruf.ts";
+export {
+  type FintsSchritt,
+  vorgangFortsetzen as fintsFortsetzen,
+  vorgangOffen as fintsVorgangOffen,
+  vorgangVerwerfen as fintsVerwerfen,
+} from "./fints-vorgang.ts";
 export { BankError, KontoWaehlenError } from "./bank-error.ts";
 export {
   auszugAendern,
@@ -75,6 +87,8 @@ export { allocateFeesToDocument, feesSchema } from "./sammelzuordnung.ts";
 export { allocatePaymentWithFee, zahlungMitGebuehrSchema } from "./zahlung-gebuehr.ts";
 export { documentBankAllocations } from "./document-allocations.ts";
 export { umsatzauswahl } from "./umsatzauswahl.ts";
+export { offeneUmsaetze } from "./offene-umsaetze.ts";
+export { umsaetzeZumBeleg, umsaetzeZumGespeichertenBeleg } from "./beleg-umsaetze.ts";
 export { bestaetigeVorschlaege } from "./bestaetigen.ts";
 export { AUTO_ZUORDNUNG_ACTOR, automatischZuordnen, zuordnenNachImport } from "./auto-zuordnung.ts";
 export {
@@ -138,12 +152,19 @@ export {
   checkCashReversal,
   createCashEntry,
   kassenbestandProblem,
-  lockCash,
   reverseCashEntry,
   reverseDocumentCashEntry,
   type ImportedCashEntry,
 } from "./cash.ts";
-export { createLoan, DarlehenError, darlehenZahlungen, listLoans, loanSchema } from "./darlehen.ts";
+export {
+  createLoan,
+  DarlehenError,
+  darlehenZahlungen,
+  listLoans,
+  loanCostCentersSchema,
+  loanSchema,
+  updateLoanCostCenters,
+} from "./darlehen.ts";
 export { type OffeneUeberzahlung, offeneUeberzahlungen } from "./ueberzahlung.ts";
 export {
   searchBank,
@@ -175,6 +196,8 @@ export {
 } from "./von-hand.ts";
 export { letzterEintragVonHand } from "./datei-von-hand.ts";
 export { vonHandVorlage, type VonHandVorlage, type ZahlungsZiel, zahlungsZielSchema } from "./von-hand-zahlung.ts";
+export { addCashEntryFile, cashEntryFile, cashEntryFiles, cashVoucherFile } from "./cash-files.ts";
+export { lockCash } from "./cash-lock.ts";
 export { cashIncomeInputSchema, createCashIncome, type CashIncomeInput } from "./cash-income.ts";
 export {
   createDirectDebitFile,
@@ -220,5 +243,6 @@ export {
 } from "./externe-quellen.ts";
 export { keineExterneQuelle, keineExterneQuelleFuerAbruf } from "./abruf-bindung.ts";
 export { runExistingDuplicateCheck } from "./duplicate-scan.ts";
+export { gezahlteSteuern, letzteVorauszahlungen } from "./gezahlte-steuern.ts";
 
 export { kontoStandAm } from "./kontostand.ts";

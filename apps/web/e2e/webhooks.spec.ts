@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
+import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { gehe } from "./warten.ts";
 
 /*
@@ -93,8 +94,9 @@ test("Ein über die API angelegter Webhook steht mit dem Namen seines Tokens da"
   await tokenForm.getByLabel("Name").fill("n8n-E2E");
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByRole("group", { name: "Kontakte" }).getByRole("button", { name: "Lesen" }).click();
-  await rechte.getByText("Weitere Rechte").click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
   await rechte.getByRole("checkbox", { name: /webhooks:verwalten/ }).check();
+  await sitzungAuffrischen();
   await tokenForm.getByRole("button", { name: "Token anlegen" }).click();
   const auth = { Authorization: `Bearer ${await page.getByLabel(/Token für „n8n-E2E“/).inputValue()}` };
 

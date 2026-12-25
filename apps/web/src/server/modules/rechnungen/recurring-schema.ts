@@ -36,7 +36,11 @@ export const recurringInputSchema = z.object({
   recurrence: recurringIntervalSchema,
   nextDate: isoDate,
   endDate: isoDate.nullable(),
-  servicePeriod: z.enum(SERVICE_PERIOD_KEYS),
+  servicePeriod: z
+    .enum(SERVICE_PERIOD_KEYS)
+    .describe(
+      "Leistungszeitraum der erzeugten Rechnung in ganzen Monaten, bei Wochen in Tagen: laufend = ab dem Rechnungsmonat; folgend = ab dem Monat danach (bei Wochen ab dem nächsten Termin); vorher = die Monate davor; bis = bis einschließlich Rechnungsmonat; keiner = ohne",
+    ),
   mode: z.enum(["entwurf", "festschreiben"]),
   /** Nur mit festschreiben wirksam */
   sendByMail: z.boolean().default(false),
@@ -44,12 +48,14 @@ export const recurringInputSchema = z.object({
   paymentMethod: z.enum(PAYMENT_METHODS).default("ueberweisung"),
   /** Markenprofil der Rechnungen (#245); null = das des Kunden, sonst das Standardprofil. Die REST-API setzt es nicht */
   letterheadProfileId: z.uuid().nullable().default(null),
+  /** Ansprechpartner des Kunden auf den Rechnungen (#3465); null = keiner. Die REST-API setzt ihn nicht */
+  contactPersonId: z.uuid().nullable().default(null),
 });
 
 export type RecurringInput = z.input<typeof recurringInputSchema>;
 
 export const recurringPatchSchema = recurringInputSchema
-  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true })
+  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true, contactPersonId: true })
   .extend({
     // Wie bisher: die REST-API hat keine Kostenzuordnungen an Positionen.
     lines: recurringLines(draftLineSchema),

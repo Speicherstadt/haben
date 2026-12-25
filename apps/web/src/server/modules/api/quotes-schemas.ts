@@ -1,12 +1,24 @@
-import { inCents, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
+import { inCents, inMillis, QUOTE_LINE_KINDS, QUOTE_VALID_DAYS, type QuoteListStatus } from "@haben/core";
 import { z } from "zod";
 import { externalReferenceSchema, quoteDraftSchema } from "../rechnungen/index.ts";
-import { CENTS, invoiceSchema, isoDate, lineInputSchema, optional, page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
+import {
+  CENTS,
+  invoiceSchema,
+  isoDate,
+  lineInputSchema,
+  lineSchema,
+  optional,
+  page,
+  pageQuery,
+  requestSchemas,
+  responseSchemas,
+  timestamp,
+} from "./schemas.ts";
 
 /*
  * Schemas der REST-API für Angebote (#297): lesen, Entwürfe anlegen und ändern. Positionen, Steuerangaben und Referenzen
- * beschreibt sie wie bei der Rechnung. Rabatte und Zahlungsplan setzt wie bei der Rechnung nur die Oberfläche; sie stecken
- * in net und gross, einzeln weist die API sie nicht aus.
+ * beschreibt sie wie bei der Rechnung. Rabatte und Zahlungsplan setzt nur die Oberfläche; sie stecken in net und gross,
+ * einzeln weist die API sie nicht aus.
  */
 
 const invoiceFields = invoiceSchema.shape;
@@ -121,8 +133,11 @@ const quoteSummaryShape = {
 export const quoteSummarySchema = z.object(quoteSummaryShape).register(responseSchemas, { id: "QuoteSummary" });
 export const quoteListSchema = page(quoteSummarySchema).register(responseSchemas, { id: "QuoteList" });
 
-const quoteLineSchema = invoiceFields.lines.element.extend({
+const quoteLineSchema = lineSchema.extend({
   kind: z.enum(QUOTE_LINE_KINDS).nullable().describe("optional oder alternative zur Hauptposition davor: zählt nicht zur Summe; null = normale Position"),
+});
+const answeredLineSchema = quoteLineSchema.extend({
+  confirmed: inMillis(z.number().int()).describe("Menge in Tausendsteln, die Auftragsbestätigungen zum Angebot schon bestätigen; kann über quantity liegen"),
 });
 
 export const quoteSchema = z
@@ -145,7 +160,7 @@ export const quoteSchema = z
     priceMode: invoiceFields.priceMode,
     tax: inCents(z.number().int()).describe(CENTS),
     decidedAt: timestamp.nullable().describe("Zeitpunkt, zu dem die Antwort des Kunden eingetragen wurde"),
-    lines: z.array(quoteLineSchema),
+    lines: z.array(answeredLineSchema),
     choices: z
       .array(z.number().int())
       .describe("Vom Kunden gewählte optionale und alternative Positionen (position); Rechnung und Abschläge übernehmen nur diese"),

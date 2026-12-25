@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { siegelFormate } from "./test-siegel-formate.ts";
+import { kopiereMigrationen } from "./test-migrationen-kopie.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
@@ -26,7 +27,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       await admin.end();
     }
     const previous = mkdtempSync(join(tmpdir(), "haben-migration-advance-balance-"));
-    cpSync(MIGRATIONS, previous, { recursive: true });
+    kopiereMigrationen(MIGRATIONS, previous);
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta/_journal.json"), "utf8"));
     const addition = (full.entries as { idx: number; tag: string }[]).find((entry) => entry.tag === "0223_anzahlung_bilanz");
     if (!addition) throw new Error("Migration des Anzahlungs-Bilanzverfahrens fehlt.");
@@ -69,11 +70,11 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       // PostgreSQL-Text umfasst auch Zeitstempel, Binärdaten, Hash-Kette und die gespeicherten Siegelspalten.
       const snapshot = async () => ({
         company:
-          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'extraction_retry_minutes'-'extraction_retry_attempts'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'belegtexte'-'liquiditaet_lohn'-'liquiditaet_zahlungsverhalten'-'weee_nummer'-'delivery_note_number_format'-'order_confirmation_number_format'-'order_confirmation_counter_running'-'delivery_note_counter_running'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg'-'wirtschaftsjahr_beginn'-'sphaeren'-'mehrere_betriebe'-'datev_sammelkreditor'-'namenszusatz'-'erste_voranmeldung'-'erste_jahreserklaerung')::text as bytes from company c order by id`,
+          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'extraction_retry_minutes'-'extraction_retry_attempts'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'belegtexte'-'liquiditaet_lohn'-'liquiditaet_zahlungsverhalten'-'weee_nummer'-'delivery_note_number_format'-'order_confirmation_number_format'-'order_confirmation_counter_running'-'delivery_note_counter_running'-'delivery_note_counter_monthly'-'order_confirmation_counter_monthly'-'invoice_counter_monthly'-'quote_counter_monthly'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg'-'wirtschaftsjahr_beginn'-'sphaeren'-'mehrere_betriebe'-'datev_sammelkreditor'-'namenszusatz'-'erste_voranmeldung'-'erste_jahreserklaerung')::text as bytes from company c order by id`,
         invoice:
-          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id')::text as bytes from invoices i order by id`,
+          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id'-'external_sequence'-'document_type')::text as bytes from invoices i order by id`,
         invoiceLines:
-          await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'text_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id')::text as bytes from invoice_lines l order by id`,
+          await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'text_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id'-'delivery_note_id')::text as bytes from invoice_lines l order by id`,
         invoiceTaxes: await sql`select to_jsonb(t)::text as bytes from invoice_taxes t order by invoice_id,rate`,
         entries: await sql`select (to_jsonb(e)-'gbr_partner_number')::text as bytes from journal_entries e order by id`,
         lines: await sql`select (to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung')::text as bytes from journal_lines l order by id`,
@@ -166,14 +167,14 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
         { account: "1776", saldo: -1_900 },
         { account: "8400", saldo: -30_000 },
       ]);
-      expect(await sql`select advance_accounting,replaces_invoice_id,factoring,letterhead_profile_id from invoices where id=${invoiceId}`).toEqual([
-        { advance_accounting: null, replaces_invoice_id: null, factoring: null, letterhead_profile_id: null },
-      ]);
       expect(
-        await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id')::text as bytes from invoices i order by id`,
+        await sql`select advance_accounting,replaces_invoice_id,factoring,letterhead_profile_id,document_type from invoices where id=${invoiceId}`,
+      ).toEqual([{ advance_accounting: null, replaces_invoice_id: null, factoring: null, letterhead_profile_id: null, document_type: null }]);
+      expect(
+        await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id'-'external_sequence'-'document_type')::text as bytes from invoices i order by id`,
       ).toEqual(old.invoice);
       expect(
-        await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'text_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id')::text as bytes from invoice_lines l order by id`,
+        await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'text_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id'-'delivery_note_id')::text as bytes from invoice_lines l order by id`,
       ).toEqual(old.invoiceLines);
       expect(await sql`select to_jsonb(t)::text as bytes from invoice_taxes t order by invoice_id,rate`).toEqual(old.invoiceTaxes);
       expect(await sql`select (to_jsonb(e)-'gbr_partner_number')::text as bytes from journal_entries e where id=${entryId} order by id`).toEqual(old.entries);

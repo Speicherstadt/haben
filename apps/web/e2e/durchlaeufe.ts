@@ -151,6 +151,19 @@ export const DURCHLAEUFE = {
   "fremdrechnung-ansicht": 104,
   // „Zu übernehmen“: eigener Server, mit den Tests in fremdrechnung lag das Projekt über der Grenze der Dauer (e2e/dauern.ts)
   "fremdrechnung-eingang": 105,
+  // Kreditkarte und easybank-Import (#3864) aus belege-steuern-bank getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts)
+  "belege-steuern-karte": 106,
+  // Google Play und App Store (#2099): Finanzberichte von den nachgebauten APIs auf STORES_PORT
+  "stores-abruf": 107,
+  // Kontoabruf über Enable Banking (#2099): nur dieser Server fragt die nachgebaute API auf EB_ABRUF_PORT; 108 gehört STORES_PORT
+  "enablebanking-abruf": 109,
+  // Kontoauszüge als Datei und Sachkonten aus belege-steuern-bank getrennt, damit beide unter 240 s bleiben (e2e/dauern.ts);
+  // 110 gehört EB_ABRUF_PORT, 111 und 112 bleiben für offene Pull Requests frei
+  "belege-steuern-bankkonten": 113,
+  // Pauschalen und Monatsauswahl aus belege-steuern-einstellungen getrennt, ebenso
+  "belege-steuern-pauschalen": 114,
+  // Übernommene Gutschrift heißt überall Gutschrift (#3744): eigener Server, damit fremdrechnung nicht länger wird
+  "gutschrift-anzeige": 115,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -164,6 +177,9 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "belege-steuern-kategorien": "belege-steuern",
   "belege-steuern-erklaerungen": "belege-steuern",
   "belege-steuern-bank": "belege-steuern",
+  "belege-steuern-karte": "belege-steuern",
+  "belege-steuern-bankkonten": "belege-steuern",
+  "belege-steuern-pauschalen": "belege-steuern",
   "belege-steuern-ki-iban": "belege-steuern",
   "belege-steuern-einstellungen": "belege-steuern",
   "belege-steuern-steuersatz": "belege-steuern",
@@ -194,12 +210,12 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
 /** Die Spec eines Durchlaufs; „ablauf“ heißt app.spec.ts */
 export const specDatei = (durchlauf: Durchlauf) => (durchlauf === "ablauf" ? "app.spec.ts" : `${durchlauf}.spec.ts`);
 
-/** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
-export const HAUPTPROJEKTE = ["grundbestand", "mit-daten", "mit-daten-2", "mit-daten-3", "handy-webkit", "ohne-daten"] as const;
+/** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in vier Gruppen (MIT_DATEN) */
+export const HAUPTPROJEKTE = ["grundbestand", "mit-daten", "mit-daten-2", "mit-daten-3", "mit-daten-4", "handy-webkit", "ohne-daten"] as const;
 export type Projekt = (typeof HAUPTPROJEKTE)[number] | Durchlauf;
 
 /** Die Gruppen, die nach „grundbestand“ mit dessen Daten und Sitzung laufen; jede in einem eigenen CI-Teil */
-export const MIT_DATEN = ["mit-daten", "mit-daten-2", "mit-daten-3"] as const satisfies readonly Projekt[];
+export const MIT_DATEN = ["mit-daten", "mit-daten-2", "mit-daten-3", "mit-daten-4"] as const satisfies readonly Projekt[];
 
 /**
  * Die Dateien, die nach „grundbestand“ mit dessen Daten und Sitzung laufen. e2e/zuschnitt.ts verteilt sie nach ihrer
@@ -235,10 +251,14 @@ export const MIT_DATEN_DATEIEN = [
   "kontakt-umsatzsteuer.spec.ts",
   "kontakt-zahlungsziel.spec.ts",
   "kopfzeile.spec.ts",
+  "kundenauswertung.spec.ts",
   "layouts.spec.ts",
+  "liquiditaet-steuer-ruecklage.spec.ts",
+  "liquiditaet-szenario.spec.ts",
   "liquiditaet.spec.ts",
   "listen-zeitraum.spec.ts",
   "markenprofile.spec.ts",
+  "mehrere-inhaber.spec.ts",
   "nav-einfahrbar.spec.ts",
   "platzhalter.spec.ts",
   "rechtsform.spec.ts",
@@ -246,10 +266,13 @@ export const MIT_DATEN_DATEIEN = [
   "seitenansicht.spec.ts",
   "seitenwechsel.spec.ts",
   "serie-abschnitte.spec.ts",
+  "serie-vorschau.spec.ts",
   "status-anordnung.spec.ts",
   "steuerberatung.spec.ts",
+  "vertrieb.spec.ts",
   "theme-picker.spec.ts",
   "verfahrensdokumentation.spec.ts",
+  "vertraege.spec.ts",
   "vorschau-breite.spec.ts",
   "vorschau.spec.ts",
   "webhooks.spec.ts",
@@ -349,6 +372,9 @@ export const AMAZON_PORT = PORT + 52;
 /** Platzhalter für FINTS_PRODUKT_ID im Durchlauf „fints-abruf“; eine echte Registrierungsnummer steht nie im Repository */
 export const FINTS_PRODUKT_E2E = "HABENE2ETESTPRODUKT";
 
+/** Nachgebaute APIs von Google Play und App Store Connect in stores-abruf.spec.ts (e2e/stores-attrappe.ts); jeder Server zeigt dorthin */
+export const STORES_PORT = PORT + 108;
+
 /** Nachgebaute Paketquelle für eigene Layouts in layouts.spec.ts (LAYOUTS_PACKAGES_URL) */
 export const LAYOUT_PAKETE_PORT = PORT + 10;
 
@@ -394,5 +420,8 @@ export const habenFirmen = (eigene: string, andere = ANDERE_FIRMEN) =>
 /** Nachgebaute eBay-API, neben dem eigenen Browserdurchlauf. */
 export const EBAY_PORT = PORT + 60;
 
-/** Nachgebaute Enable-Banking-API in eb-kontenwahl.spec.ts, mit Sitzungen und Umsätzen (ENABLE_BANKING_API_URL) */
+/** Nachgebaute Enable-Banking-API für eb-kontenwahl.spec.ts (e2e/enablebanking-attrappe.ts, ENABLE_BANKING_API_URL) */
 export const EB_KONTENWAHL_PORT = PORT + 62;
+
+/** Nachgebaute Enable-Banking-API in enablebanking-abruf.spec.ts (e2e/enablebanking-attrappe.ts, ENABLE_BANKING_API_URL) */
+export const EB_ABRUF_PORT = PORT + 110;

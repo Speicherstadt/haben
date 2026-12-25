@@ -322,12 +322,27 @@ describe("Konto, in dessen Kontenblatt die BWA eine Buchung zeigt (#1635)", () =
       expect(kontenblattKonto(kr, [haben(a.privateinlagen, 1_260_00), soll(az, 1_260_00)])).toBe(a.privateinlagen);
     });
 
+    it(`Homeoffice-Pauschale: das Aufwandskonto, gleich in welcher Reihenfolge die Zeilen stehen (#3437, ${kr})`, () => {
+      const zeilen = [soll(PAUSCHALE_KONTEN.homeoffice[kr].konto, 60_00), haben(a.privateinlagen, 60_00)];
+      for (const folge of [zeilen, zeilen.toReversed()]) expect(kontenblattKonto(kr, folge, "pauschale")).toBe(PAUSCHALE_KONTEN.homeoffice[kr].konto);
+    });
+
     it(`sonst das Konto ohne Wirkung in der EÜR, etwa die Bank: Hinter einer Kategorie kann ein eigenes Konto stehen (${kr})`, () => {
       const gebuehren = EXPENSE_CATEGORIES.geldverkehr[kr];
       expect(kontenblattKonto(kr, [soll(gebuehren, 9_90), haben(a.bank, 9_90)])).toBe(a.bank);
       expect(kontenblattKonto(kr, [soll(gebuehren, 100_00), soll(a.vorsteuer[1900], 19_00), haben(a.privateinlagen, 119_00)])).toBe(a.privateinlagen);
     });
   }
+
+  it.each(["SKR03", "SKR04"] as const)(
+    "Zahlung auf eine Forderung oder Verbindlichkeit: die Bank, gleich in welcher Reihenfolge die Zeilen stehen (#3437, %s)",
+    (kr) => {
+      const a = ACCOUNTS[kr];
+      const eingang = [soll(a.bank, 119_00), haben(a.forderungen, 119_00)];
+      const ausgang = [soll(a.verbindlichkeiten, 119_00), haben(a.bank, 119_00)];
+      for (const zeilen of [eingang, eingang.toReversed(), ausgang, ausgang.toReversed()]) expect(kontenblattKonto(kr, zeilen, "import")).toBe(a.bank);
+    },
+  );
 
   it("ohne Zeilen kein Konto, ebenso nur mit Kategorienkonto und Steuer: nie ein Kategorienkonto", () => {
     expect(kontenblattKonto("SKR03", [])).toBeNull();

@@ -25,7 +25,8 @@ import type { UmsatzStand } from "./umsatzgrenze.ts";
  *
  * Geprüft wird am gelesenen Stand des Entwurfs. Festgeschrieben wird nur, wenn er unter der Sperre noch derselbe ist
  * (draft-version.ts); sonst, etwa nach einem PATCH eines zweiten Tokens, beginnt die Prüfung von vorn. Eine stornierte
- * Rechnung versendet die API nicht, auch wenn das in Haben von Hand geht.
+ * Rechnung versendet die API nicht, auch wenn das in Haben von Hand geht. Abschlags- und Schlussrechnungen bleiben ganz in
+ * Haben (#3873).
  */
 
 export type Versand = { status: "gesendet" | "schon_gesendet" | "nicht_verlangt" } | { status: "fehlgeschlagen"; fehler: string };
@@ -42,7 +43,7 @@ const refused = (code: "not_found" | "forbidden" | "unprocessable", message: str
 });
 
 /** Warum die Mail mit der Vorlage nicht gehen könnte (wie in sendInvoiceMailWithTemplate), schon am Entwurf; sonst null */
-async function mailProblem(invoice: Invoice, anhaenge: boolean): Promise<string | null> {
+export async function mailProblem(invoice: Invoice, anhaenge = false): Promise<string | null> {
   const settings = await loadMailSettings();
   if (!settings) return "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).";
   if (!(await customerEmail(invoice))) return "Der Kunde hat keine E-Mail-Adresse.";
@@ -74,11 +75,11 @@ async function sendUnlessSent(actor: string, id: string, anhaenge: boolean): Pro
  * der Versand des ersten in mail_log steht, und sieht dann, ob er noch nötig ist. Ein Fehler macht das Festschreiben nicht
  * rückgängig und steht in der Antwort.
  */
-async function sendOnce(actor: string, id: string, anhaenge: boolean): Promise<Versand> {
+export async function sendOnce(actor: string, id: string, anhaenge = false): Promise<Versand> {
   try {
     return await mitVersandsperre(`haben.rechnung-versand.${id}`, () => sendUnlessSent(actor, id, anhaenge));
   } catch (error) {
-    return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand nach dem Festschreiben über die API", error) };
+    return { status: "fehlgeschlagen", fehler: userMessage(error) ?? reportInternalError("Versand nach dem Festschreiben", error) };
   }
 }
 
@@ -99,7 +100,12 @@ async function draftProblem(invoice: Invoice, { senden, anhaenge = false, auchUn
  * „festgeschrieben“ statt des Fehlers aus lockDraft. Beides prüft attempt am neuen Stand noch einmal. Die Rückfragen zur Kleinunternehmergrenze und zu 0 %
  * kann ein Token nicht bestätigen: UmsatzgrenzeError und NullsatzError werden zur 422.
  */
-async function finalizeChecked(actor: string, id: string, umsatzStand: UmsatzStand, version: string): Promise<Invoice | "geaendert" | "festgeschrieben"> {
+export async function finalizeChecked(
+  actor: string,
+  id: string,
+  umsatzStand: UmsatzStand,
+  version: string,
+): Promise<Invoice | "geaendert" | "festgeschrieben"> {
   try {
     return await finalizeInvoice(actor, id, umsatzStand, undefined, version);
   } catch (error) {
@@ -134,6 +140,9 @@ async function attempt(actor: string, id: string, optionen: Optionen, versuch: n
   }
   if (invoice.externalSource !== source) {
     return refused("forbidden", `Dieses Token darf nur Entwürfe der Quelle „${source}“ festschreiben, diese Rechnung kommt aus „${invoice.externalSource}“.`);
+  }
+  if (invoice.variant) {
+    return refused("unprocessable", "Abschlags- und Schlussrechnungen werden nur in Haben festgeschrieben und versendet.");
   }
   if (invoice.status !== "draft") {
     // Auch eine in Haben von Hand festgeschriebene Rechnung der Quelle geht ohne den Schalter nur mit „Bereits bezahlt“ per API hinaus

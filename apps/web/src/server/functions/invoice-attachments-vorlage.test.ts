@@ -10,7 +10,7 @@ vi.mock("@tanstack/react-start", () => ({
     return chain;
   },
 }));
-vi.mock("../middleware.ts", () => ({ authMiddleware: {} }));
+vi.mock("../middleware.ts", () => ({ authMiddleware: {}, verkaufMiddleware: {} }));
 vi.mock("../modules/belege/index.ts", () => ({ MAX_DOCUMENT_SIZE: 1_000_000 }));
 vi.mock("../modules/rechnungen/index.ts", async () => {
   class Other extends Error {}

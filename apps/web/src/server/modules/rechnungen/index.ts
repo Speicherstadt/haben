@@ -15,6 +15,7 @@ export {
   listInvoiceAttachments,
   loadInvoiceAttachment,
   removeInvoiceAttachment,
+  nurEntwurf,
   uploadInvoiceAttachment,
   type InvoiceAttachment,
 } from "./attachments.ts";
@@ -28,7 +29,8 @@ export {
   removeQuoteDefaultAttachment,
 } from "./quote-default-attachments.ts";
 export { fetchBaseRate } from "./base-rate.ts";
-export { withDraftVersion } from "./draft-version.ts";
+export { texteNachKundenwechsel } from "./beleg-markenprofil.ts";
+export { draftChangedSince, withDraftVersion } from "./draft-version.ts";
 export { invoiceWithVersion, quoteWithVersion } from "./entwurf-mit-stand.ts";
 export {
   confirmationFromQuoteSchema,
@@ -43,6 +45,7 @@ export {
   orderConfirmationInputSchema,
   orderConfirmationsForQuote,
 } from "./order-confirmations.ts";
+export { confirmedQuantities } from "./confirmation-selection.ts";
 export { footerPreview } from "./fuss-vorschau.ts";
 export { runDueBaseRate } from "./base-rate-job.ts";
 export {
@@ -76,11 +79,12 @@ export {
 export {
   createDraftForReference,
   draftInputOf,
-  externalInvoiceSources,
+  externalDocumentSources,
   externalReferenceSchema,
-  findInvoiceByReference,
+  KI_ASSISTENT_QUELLE,
   type ExternalReference,
 } from "./external-reference.ts";
+export { activeInvoiceByReference, findInvoiceByReference, latestInvoiceIds } from "./external-sequence.ts";
 export { rebuildInvoiceLines, type RebuiltInvoice } from "./positionen-nachbilden.ts";
 export { createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
 export { copyInvoice } from "./rechnung-kopieren.ts";
@@ -120,7 +124,7 @@ export { unbilledAdvanceRequest } from "./advance-invoice.ts";
 export { InvoiceError } from "./invoice-error.ts";
 export { UmsatzgrenzeError, type UmsatzStand } from "./umsatzgrenze.ts";
 export { NullsatzError } from "./nullsatz.ts";
-export { abschlagLinks, anzahlungsAbzuege, openAbschlaege } from "./advance-deductions.ts";
+export { abschlagLinks, abzugVeraltet, anzahlungsAbzuege, deductedRefs, deductionIds, type GezeigterAbzug, openAbschlaege } from "./advance-deductions.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
 export { correctionDetails } from "./correction-remainder.ts";
@@ -131,6 +135,15 @@ export { buyerFrom, sellerFrom } from "./invoice-document.ts";
 export { assertCustomer, createDraft, deleteDraft, insertDraft, newDraftDefaults, updateDraft } from "./invoice-drafts.ts";
 export { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
 export { finalizeExternalDraft, type ExternalFinalizeResult, type Versand } from "./external-finalize.ts";
+export {
+  freigabeLaeufe,
+  freigabeLauf,
+  gibEntwuerfeFrei,
+  pruefeFreigabe,
+  sendeFreigegebene,
+  type Freigabe,
+  type Pruefung,
+} from "./entwuerfe-freigeben.ts";
 export { dunExternalInvoice, dunningStatus, type ExternalDunningInput, type ZuMahnendeRechnung } from "./external-dunning.ts";
 export { contactNumbering, numbering, setNextNumber } from "./invoice-numbering.ts";
 export { getInvoice, invoiceSummary, listInvoices, type Invoice, type InvoiceLine, type InvoiceListStatus } from "./invoices.ts";
@@ -143,7 +156,6 @@ export {
   deleteDeliveryNoteDraft,
   deliveryNoteDraftSchema,
   finalizeDeliveryNote,
-  findDeliveryNoteByReference,
   updateDeliveryNoteDraft,
   updateFreeDeliveryNoteDraft,
   type NewDeliveryNote,
@@ -157,7 +169,11 @@ export {
   listDeliveryNotes,
 } from "./delivery-notes-read.ts";
 export { deliveryNoteCount, listAllDeliveryNotes, listFinalDeliveryNotes, cancellationsAndReplacements } from "./delivery-notes-list.ts";
+export { billableDeliveryNotes, billingState } from "./delivery-note-billable.ts";
+export { deliveryNoteRefs, hasDeliveryNoteLines, invoicesOfNotes } from "./delivery-note-billed.ts";
+export { deliveryNotesToInvoice } from "./delivery-notes-invoice.ts";
 export { deliveryNoteNumberNeedsCustomer } from "./delivery-note-number.ts";
+export { finalizeExternalDeliveryNote } from "./delivery-note-finalize-external.ts";
 export { createInvoiceDeliveryNoteDraft, freeDeliveryNoteDraftSchema, type FreeDeliveryNoteDraftInput } from "./delivery-notes-free.ts";
 export { deliveryNotePreview, deliveryNotePreviewSchema } from "./delivery-note-preview.ts";
 export { DocumentPreviewError, documentPreview, documentPreviewSchema, type DocumentPreview, type DocumentPreviewInput } from "./document-preview.ts";
@@ -172,7 +188,8 @@ export { QuoteError } from "./quote-error.ts";
 export { findQuoteIdByReference, getQuote, invoiceEditorQuotes, listQuotes, quoteStatus, type QuoteListStatus } from "./quotes-read.ts";
 export { copyQuote, finalizeQuote, loadQuotePdf, quoteIssues, quoteToInvoice } from "./quotes.ts";
 export { LineDetailError } from "./quote-line-details.ts";
-export { ConfirmationInvoiceError, confirmationToInvoice, invoicedByPosition, quoteBilledProblem } from "./confirmation-invoice.ts";
+export { ConfirmationInvoiceError, confirmationFrame, confirmationToInvoice, quoteBilledProblem } from "./confirmation-invoice.ts";
+export { invoicedByPosition } from "./confirmation-invoiced.ts";
 export { confirmationInvoiceOfQuote, quoteOfInvoice } from "./quote-billing.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
@@ -198,6 +215,7 @@ export {
   loadRecurringAttachment,
   removeRecurringAttachment,
 } from "./recurring-attachments.ts";
+export { recurringPreview, type RecurringPreviewInput, recurringPreviewSchema } from "./recurring-preview.ts";
 export { recurringInputSchema, recurringPatchSchema } from "./recurring-schema.ts";
 export { lastFinalizedByCircle, startRunning, type NumberKind } from "./number-counter.ts";
 export {

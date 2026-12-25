@@ -6,6 +6,7 @@ import { quelleZuAnbieter } from "../../lib/import-quelle.ts";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
 import { hinweisText, type Loesung, loesungFuer, sammelHinweis, verbindungsAnker } from "../../lib/verbindungen.ts";
 import type { Data } from "./-bank-daten.ts";
+import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
 import { useEnableBankingAbruf } from "./-bank-verbindung.tsx";
 
 /*
@@ -74,6 +75,9 @@ export function useKontoAbruf(
     return (v.eb && eb.laeuft(v.eb) === "abruf") || (v.fints && fints.laeuft(v.fints) === "abruf") || (v.psp && psp.laeuft(v.psp) === "abruf") || false;
   }
 
+  /** „Zugang ändern“ bei FinTS wartet überall wie „Jetzt abrufen“ (#3863); den Grund nennt abrufbar */
+  const zugangGesperrt = (z: Zugang) => z.art === "fints" && (fints.gesperrt || fints.verbinden);
+
   /** Zugang ändern: FinTS im Formular, Zahlungsdienstleister im Dialog, Enable Banking mit neuer Anmeldung bei der Bank */
   function zugangAendern(z: Zugang) {
     const v = finde(z);
@@ -97,13 +101,21 @@ export function useKontoAbruf(
 
   /**
    * Alle Verbindungen nacheinander abrufen, FinTS zuletzt. Verlangt eine FinTS-Bank einen Schritt, endet der Durchgang:
-   * Der Schritt bleibt offen und die übrigen warten auf „Jetzt abrufen“ an ihrer Zeile
+   * Der Schritt bleibt offen und die übrigen warten auf „Jetzt abrufen“ an ihrer Zeile. Bis dahin startet keine Aktion für
+   * FinTS, sonst ersetzte der Schritt ihren (#3863)
    */
   async function alleAbrufen() {
-    for (const c of data.sync.connections.filter((c) => c.status === "aktiv")) await eb.abrufen(c);
-    for (const v of data.zahlungsdienstleister.verbindungen) await psp.abrufen(v);
-    for (const c of data.fints.connections) if (await fints.abrufen(c)) break;
+    fintsZustand.setAlleLaeuft(true);
+    try {
+      for (const c of data.sync.connections.filter((c) => c.status === "aktiv")) await eb.abrufen(c);
+      for (const v of data.zahlungsdienstleister.verbindungen) await psp.abrufen(v);
+      await fints.alleAbrufen();
+    } finally {
+      fintsZustand.setAlleLaeuft(false);
+    }
   }
+  /** Eine Anfrage läuft irgendwo, oder ein Schritt der Bank ist offen */
+  const beschaeftigt = eb.gesperrt || fints.gesperrt || psp.gesperrt;
 
   return {
     eb,
@@ -113,13 +125,22 @@ export function useKontoAbruf(
     abrufbar,
     abrufen,
     laeuft,
+    zugangGesperrt,
     zugangAendern,
     kontenWaehlen,
     trennen,
     alleAbrufen,
-    /** Eine Anfrage läuft irgendwo: „Alle abrufen“ wartet */
-    beschaeftigt: eb.gesperrt || fints.gesperrt || psp.gesperrt,
+    beschaeftigt,
+    /** „Alle abrufen“ wartet auch auf das offene Formular „Über FinTS verbinden“ (#3863) */
+    alleGesperrt: beschaeftigt || fints.verbinden,
+    alleGrund: fints.alleGrund,
     sichtbar: eb.sichtbar || fints.sichtbar || psp.sichtbar,
+    /** Sagt an, welche Banken noch fehlen; steht immer auf der Seite, sonst läse ein Screenreader den Hinweis nicht vor (#3863) */
+    ansage: (
+      <span className="visually-hidden" role="status">
+        {fints.fehlen}
+      </span>
+    ),
     bereich: (
       <>
         {eb.bereich}
@@ -139,27 +160,30 @@ export function konflikteVon(data: Pick<Data, "sync">, kontoId: string) {
 
 /**
  * Knopf, der den Status eines Kontos löst; null ohne Status. „Klären“ öffnet den Dialog des Konflikts, „Datei importieren“
- * die Dateiauswahl für dieses Konto, „Zur Store-Verbindung“ bzw. „Zur Verbindung“ die von App Store, Google Play, Etsy oder Amazon (#2900, #3138)
+ * die Dateiauswahl für dieses Konto, „Zur Store-Verbindung“ bzw. „Zur Verbindung“ die von App Store, Google Play, Etsy oder Amazon (#2900, #3138),
+ * „Abruf einrichten“ den Abschnitt des Stores, „Umsatz eintragen …“ den Dialog, wo das Konto Umsätze von Hand nimmt (#3940)
  */
 export function LoesungKnopf({
   karte,
   data,
   abruf,
   dateiFuer,
+  vonHand,
   klein = false,
   beschreibung,
 }: {
-  karte: Pick<Kontokarte, "id" | "name" | "status" | "zugang">;
+  karte: Pick<Kontokarte, "id" | "name" | "status" | "zugang" | "ohneDatei" | "einrichten" | "externeQuelle">;
   data: AbrufDaten;
   abruf: KontoAbruf;
   dateiFuer?: (kontoId: string) => void;
+  vonHand?: VonHandAktion;
   klein?: boolean;
   /** ID des Grundes, wenn der Knopf gesperrt ist und die Seite den Grund zeigt */
   beschreibung?: string;
 }) {
   const navigate = useNavigate();
   const loesung: Loesung | null = loesungFuer(karte);
-  if (!loesung || (loesung.art === "datei" && !dateiFuer)) return null;
+  if (!loesung || (loesung.art === "datei" && !dateiFuer) || (loesung.art === "von-hand" && !vonHand?.konten.has(karte.id))) return null;
   // Neutral, auch bei einem Fehlschlag: Die Dringlichkeit zeigt der Status bzw. die Fläche des Hinweises, und die
   // Hauptaktion der Seite steht im Kopf (DESIGN.md, Knöpfe in Zeilen und Hinweisen)
   const klasse = `btn${klein ? " btn-sm" : ""}`;
@@ -169,28 +193,17 @@ export function LoesungKnopf({
   }
   const z = karte.zugang;
   const onClick = () => {
-    if (loesung.art === "store" && z) void navigate(verbindungsZiel(z.verbindungId));
+    if (loesung.art === "einrichten" && karte.einrichten) void navigate(verbindungsZiel(karte.einrichten));
+    else if (loesung.art === "von-hand") vonHand?.eintragen(karte.id);
+    else if (loesung.art === "store" && z) void navigate(verbindungsZiel(z.verbindungId));
     else if (loesung.art === "datei" || !z) dateiFuer?.(karte.id);
     else if (loesung.art === "abrufen") void abruf.abrufen(z);
     else if (loesung.art === "waehlen") abruf.kontenWaehlen(z);
     else abruf.zugangAendern(z);
   };
-  // „Zugang ändern“ bei FinTS wartet wie „Jetzt abrufen“, solange an einer Zeile ein Schritt der Bank offen ist
-  const fints = z?.art === "fints" ? abruf.finde(z).fints : undefined;
-  const grund =
-    z && loesung.art === "abrufen"
-      ? abruf.abrufbar(z)
-      : fints
-        ? { geht: !abruf.fints.gesperrt && !abruf.fints.verbinden, grund: abruf.fints.grund(fints) }
-        : null;
+  const gesperrt = z !== null && (loesung.art === "abrufen" ? !abruf.abrufbar(z).geht : abruf.zugangGesperrt(z));
   return (
-    <button
-      type="button"
-      className={klasse}
-      onClick={onClick}
-      disabled={grund ? !grund.geht : false}
-      aria-describedby={grund?.grund ? beschreibung : undefined}
-    >
+    <button type="button" className={klasse} onClick={onClick} disabled={gesperrt} aria-describedby={gesperrt ? beschreibung : undefined}>
       {z && loesung.art === "abrufen" && abruf.laeuft(z) ? "Rufe ab …" : loesung.label}
     </button>
   );
@@ -206,6 +219,7 @@ export function KontoHinweis({
   data,
   abruf,
   dateiFuer,
+  vonHand,
   zuVerbindungen,
 }: {
   karte: Kontokarte | null;
@@ -213,6 +227,7 @@ export function KontoHinweis({
   data: AbrufDaten;
   abruf: KontoAbruf;
   dateiFuer: (kontoId: string) => void;
+  vonHand: VonHandAktion;
   zuVerbindungen: () => void;
 }) {
   if (alle) {
@@ -228,12 +243,14 @@ export function KontoHinweis({
     );
   }
   if (!karte?.status) return null;
+  // Der Grund steht im Seitenkopf neben den Aktionen des Kontos
+  const grund = karte.zugang && abruf.abrufbar(karte.zugang).grund;
   return (
     <div className={`banner banner-${karte.status.tone === "danger" ? "danger" : "warn"} banner-aktion konto-hinweis`} role="status">
       <span>
         <strong>{karte.name}:</strong> {hinweisText(karte)}
       </span>
-      <LoesungKnopf karte={karte} data={data} abruf={abruf} dateiFuer={dateiFuer} klein />
+      <LoesungKnopf karte={karte} data={data} abruf={abruf} dateiFuer={dateiFuer} vonHand={vonHand} klein beschreibung={grund?.id} />
     </div>
   );
 }
