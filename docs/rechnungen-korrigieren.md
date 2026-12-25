@@ -97,7 +97,7 @@ Bei mehreren Steuersätzen verteilt sich die Ausbuchung nach den Entgelten, die 
 
 Bei Ist steht die Teilzahlung in der Voranmeldung noch nach der vollen Rechnung aufgeteilt. Das gleicht erst die nächste Zahlung nach der Verrechnung aus: Verrechne die Korrektur also, bevor du die Restzahlung zuordnest. Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
 
-Ältere Versionen haben eine solche Ausbuchung falsch auf die Steuersätze verteilt, wenn der Kunde vorher schon einen Teil bezahlt hatte oder die Korrektur einen Steuersatz ganz zurücknahm. Haben ändert sie nicht von selbst, und der Abgleich nennt sie nicht. Zum Berichtigen hebst du sie und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu, wie unter [Verrechnen ohne Zahlung](#verrechnen-ohne-zahlung) beschrieben.
+Ältere Versionen haben eine solche Ausbuchung falsch auf die Steuersätze verteilt, wenn der Kunde vorher schon einen Teil bezahlt hatte oder die Korrektur einen Steuersatz ganz zurücknahm. Haben ändert sie nicht von selbst. Der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) nennt sie als „(Ausbuchung bei offener Korrektur): Entgelt zu …“, wenn dadurch Umsatzsteuer falsch gemeldet ist; bei Ist schon vorher, denn dort meldet erst die nächste Zahlung sie falsch. Zum Berichtigen hebst du die Ausbuchung und alle Zahlungen danach auf und buchst sie in derselben Reihenfolge neu, wie unter [Verrechnen ohne Zahlung](#verrechnen-ohne-zahlung) beschrieben.
 
 ## Verrechnen ohne Zahlung
 
