@@ -232,6 +232,17 @@ describe.skipIf(!testDatabaseUrl)("Ersatzrechnung nach Neuberechnung über die A
       await expect(ersatz(neu.id)).rejects.toThrow(meldung(ersetzt.number));
     }, 30_000);
 
+    it("neben dem offenen Entwurf eines Ersatzes für eine andere Rechnung", async () => {
+      const a = await bestaetigung(10_000);
+      const alt = await berechnet(a);
+      const neu = await entwurf(a, 10_000);
+      await storno(alt.id);
+      await fest(neu.id);
+      await storno(neu.id);
+      await ersatz(alt.id);
+      await expect(ersatz(neu.id)).rejects.toThrow("auf einem Rechnungsentwurf berechnet");
+    }, 30_000);
+
     it("Leistungszeiträume teilen einen Tag", async () => {
       const a = await bestaetigung(12_000);
       const original = await berechnet(a, 1_000, oktober);
