@@ -60,8 +60,8 @@ function purposeOf(row: CsvRow, mapping: BankCsvMapping): string {
 }
 
 /**
- * Betrag neben einer Richtung (#521). Er steht in der Datei ohne Vorzeichen; ein Minus neben einem Ausgang (DKB schreibt
- * beides) sagt dasselbe noch einmal, neben einem Eingang widerspricht es der Richtung und ist ein Fehler.
+ * Betrag neben einer Richtung (#521). Er steht in der Datei ohne Vorzeichen. Trägt er doch eins, ist offen, ob es die
+ * Richtung wiederholt oder ein Storno meint („-5,00“ mit „S“): ein Fehler, nie geraten.
  */
 function directedAmount(cents: Cents | null, direction: string, rawAmount: string, errors: string[]): Cents | null {
   const richtung = directionOf(direction);
@@ -72,9 +72,11 @@ function directedAmount(cents: Cents | null, direction: string, rawAmount: strin
     return null;
   }
   if (cents === null) return null;
-  if (richtung === "ausgang") return -Math.abs(cents);
-  if (cents < 0) errors.push(`Der Betrag „${rawAmount}“ hat ein Minus, die Richtung „${direction}“ steht für einen Eingang.`);
-  return cents;
+  if (cents < 0 || rawAmount.includes("+")) {
+    errors.push(`Der Betrag „${rawAmount}“ hat schon ein Vorzeichen, daneben zählt die Richtung nicht. Gilt es in der ganzen Datei, lass die Richtung weg.`);
+    return null;
+  }
+  return richtung === "ausgang" ? -cents : cents;
 }
 
 function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {

@@ -103,6 +103,11 @@ export function changesDuplicateDetection(stored: BankCsvMapping, next: BankCsvM
   );
 }
 
+/** Liest die neue Zuordnung einen Ausgang als Eingang oder umgekehrt? Richtung oder „Vorzeichen umkehren“ sind anders (#521). */
+export function changesSign(stored: BankCsvMapping, next: BankCsvMapping): boolean {
+  return (stored.columns.direction ?? null) !== (next.columns.direction ?? null) || !sameSign(stored, next);
+}
+
 const sameSign = (a: BankCsvMapping, b: BankCsvMapping) => (a.invertSign ?? false) === (b.invertSign ?? false);
 
 const sameExtraPurpose = (a: BankCsvMapping, b: BankCsvMapping) => {

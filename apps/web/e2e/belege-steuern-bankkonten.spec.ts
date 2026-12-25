@@ -454,7 +454,7 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(dialog.getByLabel("Richtung", { exact: true }).locator("option:checked")).toHaveText("CdtDbtInd – DBIT");
   await expect(dialog.getByRole("alert")).toHaveText("Ordne den Buchungstag einer Spalte zu.");
   const buchungstag = dialog.getByLabel("Buchungstag", { exact: true });
-  await expect(buchungstag).toHaveAccessibleDescription(/^Bei einer Kreditkarte am besten der Tag der Zahlung/);
+  await expect(buchungstag).toHaveAccessibleDescription(/^Bei einer Kreditkarte am besten der Tag des Einkaufs mit der Karte/);
   await buchungstag.selectOption("0");
   await expect(dialog.getByRole("status")).toContainText("3 Umsätze, 1 Zeile mit Fehlern, die Haben nicht übernimmt");
   await expect(dialog.getByRole("listitem").filter({ hasText: "Zeile 5" })).toHaveText("Zeile 5: Die Richtung fehlt.");
@@ -485,13 +485,24 @@ test("Kreditkarte: CSV mit eigener Spalte für die Richtung, danach „Vorzeiche
   await expect(dialog).toBeHidden();
   await expect(page.locator(".tx-row", { hasText: "Bürobedarf" })).toContainText("\u221264,90 €");
 
-  // Beim Ändern ist der Haken noch gesetzt, und ihn zu entfernen warnt vor doppelten Umsätzen
+  // Beim Ändern ist der Haken noch gesetzt. Ohne ihn warnt der Dialog, und der Import fragt, bevor etwas doppelt dasteht
   await page.getByRole("button", { name: "Zuordnung ändern" }).last().click();
   await expect(umkehren).toBeChecked();
   await umkehren.uncheck();
-  await expect(dialog.getByText(/Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog.getByText(/^Richtung oder Vorzeichen sind anders als beim letzten Import in dieses Konto\./)).toBeVisible();
+  await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
+  const rueckfrage = page.getByRole("dialog", { name: "Umsätze mit umgekehrtem Vorzeichen doppelt importieren?" });
+  await expect(rueckfrage).toContainText("2 Umsätze dieser Datei stehen am selben Tag, mit gleichem Text und umgekehrtem Vorzeichen schon im Konto.");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  // Abbrechen lässt Dialog, Zuordnung und Konto, wie sie waren
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rueckfrage).toBeHidden();
+  await expect(umkehren).not.toBeChecked();
+  await dialog.getByRole("button", { name: "2 Umsätze importieren" }).click();
+  await rueckfrage.getByRole("button", { name: "Trotzdem importieren" }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByText(/^ohne-minus\.csv: 2 neue Umsätze für Karte mit Richtung\./)).toBeVisible();
+  await expect(page.locator(".tx-row", { hasText: "Bürobedarf" })).toHaveCount(2);
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {

@@ -8,6 +8,7 @@ import {
   parseMappedStatement,
   readBankCsv,
   sameMapping,
+  withDedupHashes,
 } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -16,7 +17,8 @@ import { db, schema } from "../../db/index.ts";
 import { sha256Of } from "../../storage.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { BankError } from "./bank-error.ts";
-import { importStatement, type ImportResult, storeStatement, UnbekannteCsvError } from "./statement-import.ts";
+import { umgekehrteUmsaetze, UmgekehrteUmsaetzeError } from "./csv-gegenzeichen.ts";
+import { importStatement, type ImportResult, knownHashes, storeStatement, UnbekannteCsvError } from "./statement-import.ts";
 import type { DateiStichtagModus } from "./datei-stichtag.ts";
 import { futureDateHint } from "./import-hinweis.ts";
 import { today } from "../../today.ts";
@@ -57,6 +59,8 @@ export const csvZuordnungSchema = z.object({
     .min(0)
     .max(HEADER_CHOICES - 1),
   mapping: bankCsvMappingSchema,
+  /** Bestätigt im Dialog: Umsätze importieren, die mit umgekehrtem Vorzeichen schon im Konto stehen (#521) */
+  umgekehrteErlaubt: z.boolean().optional(),
 });
 
 function readOrFail(bytes: Uint8Array, filename: string): BankCsvFile {
@@ -144,6 +148,7 @@ async function importMapped(
   headerRow: number,
   mapping: BankCsvMapping,
   stichtagModus: DateiStichtagModus = "ueberspringen",
+  umgekehrteErlaubt = false,
 ): Promise<CsvImportResult> {
   const result = parseMappedStatement(csv.records, headerRow, mapping);
   if (!result.statement) throw new BankError(`${file.filename}: ${result.problem}`);
@@ -151,7 +156,14 @@ async function importMapped(
   const statement = hinweis ? { ...result.statement, warnings: [...result.statement.warnings, hinweis] } : result.statement;
   const dateiHash = sha256Of(file.bytes);
   const ergebnis = await withActor(actor, async (tx) => {
+    // Sperre wie in storeStatement, damit zwischen Vergleich und Einfügen kein anderer Import dazukommt
+    await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, accountId)).for("update");
+    const hashes = withDedupHashes(statement.transactions).map((t) => t.dedupHash);
+    const vorher = await knownHashes(tx, accountId, hashes);
     const imported = await storeStatement(tx, statement, { filename: file.filename, sha256: dateiHash, csvMapping: mapping }, accountId, stichtagModus);
+    // Rollt die ganze Übernahme zurück, bis die Person sie im Dialog bestätigt
+    const umgekehrt = umgekehrteErlaubt ? 0 : await umgekehrteUmsaetze(tx, accountId, statement.transactions, vorher);
+    if (umgekehrt > 0) throw new UmgekehrteUmsaetzeError(file.filename, umgekehrt);
     // Nur eine neue oder geänderte Zuordnung schreiben: jedes UPDATE steht im Änderungsprotokoll
     const [account] = await tx.select({ csvMapping: schema.bankAccounts.csvMapping }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, accountId));
     const changed = !account?.csvMapping || !sameMapping(account.csvMapping, mapping);
@@ -180,5 +192,5 @@ export async function importCsvZuordnung(
   // Eine Datei mit eigenem Parser nie über eine Zuordnung, sonst fehlten dessen Prüfungen (etwa die IBAN des Kontos)
   if (detectStatementFormat(file.bytes) !== null) throw new BankError(`${file.filename}: Haben kennt das Format dieser Datei; importiere sie ohne Zuordnung.`);
   const csv = readOrFail(file.bytes, file.filename);
-  return importMapped(actor, file, input.accountId, csv, input.headerRow, input.mapping);
+  return importMapped(actor, file, input.accountId, csv, input.headerRow, input.mapping, "ueberspringen", input.umgekehrteErlaubt);
 }
