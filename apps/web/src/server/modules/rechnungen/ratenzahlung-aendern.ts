@@ -1,11 +1,12 @@
 import { belegartWorte, inCents, MAX_RATEN, naechsteRate, ratenProblem } from "@haben/core";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { finalInvoice } from "./dunning.ts";
 import { type Invoice, listInvoices } from "./invoices.ts";
+import { schreibenAblegen } from "./ratenzahlung-schreiben.ts";
 
 /*
  * Ratenzahlung (#4065) vereinbaren, den Rest fällig stellen und aufheben. Geschrieben wird nur die Vereinbarung selbst;
@@ -71,18 +72,25 @@ export async function ratenzahlungVorschlag(invoiceId: string, today: string) {
   };
 }
 
-/** Speichert die Raten; ihre Summe muss dem offenen Betrag in diesem Augenblick entsprechen */
-export async function ratenzahlungVereinbaren(actor: string, input: RatenzahlungInput, today: string): Promise<void> {
+/** Speichert die Raten mit dem Schreiben an den Kunden; ihre Summe muss dem offenen Betrag in diesem Augenblick entsprechen */
+export async function ratenzahlungVereinbaren(actor: string, input: RatenzahlungInput, today: string): Promise<{ id: string }> {
   const { invoiceId, installments } = ratenzahlungSchema.parse(input);
-  await withActor(actor, async (tx) => {
+  return withActor(actor, async (tx) => {
     const zeile = await rechnungszeile(tx, invoiceId, true);
     if (!zeile) throw new RatenzahlungError("Rechnung nicht gefunden.");
     const { problem, open } = await pruefen(tx, zeile, today);
     const einwand = problem ?? ratenProblem(installments, open, today);
     if (einwand) throw new RatenzahlungError(einwand);
-    await tx.insert(schema.installmentPlans).values({ invoiceId, installments, agreedOn: today });
+    const pdfSha256 = await schreibenAblegen(tx, invoiceId, installments, today);
+    const [plan] = await tx
+      .insert(schema.installmentPlans)
+      .values({ invoiceId, installments, agreedOn: today, pdfSha256 })
+      .returning({ id: schema.installmentPlans.id });
+    return plan!;
   });
 }
+
+const geltende = (invoiceId: string) => and(eq(schema.installmentPlans.invoiceId, invoiceId), isNull(schema.installmentPlans.liftedOn));
 
 /** Macht alle späteren Raten heute fällig, etwa wenn der Kunde nicht mehr zahlt; von selbst geschieht das nie */
 export async function restFaelligStellen(actor: string, invoiceId: string, today: string): Promise<void> {
@@ -91,14 +99,14 @@ export async function restFaelligStellen(actor: string, invoiceId: string, today
     const raten = (await listInvoices(today, invoiceId, tx))[0]?.raten;
     if (!raten) throw new RatenzahlungError("Zu dieser Rechnung gibt es keine Ratenzahlung.");
     if (!naechsteRate(raten.stand.filter((r) => r.dueDate > today))) throw new RatenzahlungError("Es steht keine spätere Rate mehr aus.");
-    await tx.update(schema.installmentPlans).set({ calledOn: today }).where(eq(schema.installmentPlans.invoiceId, invoiceId));
+    await tx.update(schema.installmentPlans).set({ calledOn: today }).where(geltende(invoiceId));
   });
 }
 
-/** Aufheben geht jederzeit, danach gilt die Fälligkeit der Rechnung; ohne Vereinbarung geschieht nichts */
-export async function ratenzahlungAufheben(actor: string, invoiceId: string): Promise<void> {
+/** Aufheben geht jederzeit, danach gilt die Fälligkeit der Rechnung; die Vereinbarung und ihr Schreiben bleiben als Verlauf stehen */
+export async function ratenzahlungAufheben(actor: string, invoiceId: string, today: string): Promise<void> {
   await withActor(actor, async (tx) => {
     await rechnungszeile(tx, invoiceId, true);
-    await tx.delete(schema.installmentPlans).where(eq(schema.installmentPlans.invoiceId, invoiceId));
+    await tx.update(schema.installmentPlans).set({ liftedOn: today }).where(geltende(invoiceId));
   });
 }

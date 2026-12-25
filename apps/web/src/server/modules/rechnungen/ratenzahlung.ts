@@ -1,21 +1,21 @@
 import { type Cents, fehlendeRaten, naechsteRate, type OffeneRate, type Ratenplan, ratenStand, summeOffen } from "@haben/core";
-import { and, inArray, lte } from "drizzle-orm";
+import { and, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
 /*
  * Ratenzahlung (#4065) lesen. Die eine Stelle, die aus Vereinbarung und offenem Betrag macht, was heute fällig ist: Die
  * Rechnungsliste (invoices.ts) nimmt daraus Fälligkeit und Status, das Mahnwesen (dunning.ts) den Betrag. Vereinbart und
- * aufgehoben wird in ratenzahlung-aendern.ts.
+ * aufgehoben wird in ratenzahlung-aendern.ts, das Schreiben dazu macht ratenzahlung-schreiben.ts.
  */
 
-/** Vereinbarungen je Rechnung; am Stichtag `bis` gilt, was bis dahin vereinbart und fällig gestellt war */
+/** Die geltende Vereinbarung je Rechnung; am Stichtag `bis` gilt, was bis dahin vereinbart, fällig gestellt und aufgehoben war */
 export async function ratenplaeneFor(invoiceIds: string[], q: Db | Tx = db, bis?: string): Promise<Map<string, Ratenplan>> {
   if (invoiceIds.length === 0) return new Map();
-  const { invoiceId, agreedOn, calledOn, installments } = schema.installmentPlans;
+  const { invoiceId, agreedOn, calledOn, liftedOn, installments } = schema.installmentPlans;
   const rows = await q
     .select({ invoiceId, agreedOn, calledOn, installments })
     .from(schema.installmentPlans)
-    .where(and(inArray(invoiceId, invoiceIds), bis ? lte(agreedOn, bis) : undefined));
+    .where(and(inArray(invoiceId, invoiceIds), bis ? and(lte(agreedOn, bis), or(isNull(liftedOn), gt(liftedOn, bis))) : isNull(liftedOn)));
   return new Map(rows.map(({ invoiceId: id, ...plan }) => [id, { ...plan, calledOn: bis && plan.calledOn && plan.calledOn > bis ? null : plan.calledOn }]));
 }
 

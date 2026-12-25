@@ -1,11 +1,11 @@
-import type { DunningDocument } from "@haben/dokumente";
+import type { DunningDocument, RatenzahlungDocument } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { ratenHindernis } from "./ratenzahlung-aendern.ts";
 
-const gesetzt = vi.hoisted(() => ({ mahnungen: [] as DunningDocument[] }));
+const gesetzt = vi.hoisted(() => ({ mahnungen: [] as DunningDocument[], ratenzahlungen: [] as RatenzahlungDocument[] }));
 vi.mock("@haben/dokumente", async (importOriginal) => {
   const original = await importOriginal<typeof import("@haben/dokumente")>();
   return {
@@ -13,6 +13,10 @@ vi.mock("@haben/dokumente", async (importOriginal) => {
     buildDunningPdf: (doc: DunningDocument) => {
       gesetzt.mahnungen.push(doc);
       return original.buildDunningPdf(doc);
+    },
+    buildRatenzahlungPdf: (doc: RatenzahlungDocument) => {
+      gesetzt.ratenzahlungen.push(doc);
+      return original.buildRatenzahlungPdf(doc);
     },
   };
 });
@@ -90,6 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
 
   beforeEach(async () => {
     gesetzt.mahnungen.length = 0;
+    gesetzt.ratenzahlungen.length = 0;
     await aufbauen();
   }, 30_000);
 
@@ -172,7 +177,7 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
 
     it("gilt nach dem Aufheben wieder wie auf der Rechnung", async () => {
       await vereinbaren();
-      await rechnungen.ratenzahlungAufheben(actor, invoiceId);
+      await rechnungen.ratenzahlungAufheben(actor, invoiceId, VEREINBART);
 
       expect(await inDerListe(VEREINBART)).toMatchObject({ listStatus: "ueberfaellig", dueDate: "2026-09-15", raten: null });
       expect((await rechnungen.overdueInvoices(VEREINBART))[0]).toMatchObject({ faellig: { betrag: 240_000 } });
@@ -185,6 +190,14 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
       await vereinbaren();
       const [damals] = await rechnungen.listInvoices("2026-09-30", invoiceId, undefined, "2026-09-30");
       expect(damals).toMatchObject({ listStatus: "ueberfaellig", dueDate: "2026-09-15", raten: null });
+    });
+
+    it("zählt an einem Stichtag vor dem Aufheben noch", async () => {
+      await vereinbaren();
+      await rechnungen.ratenzahlungAufheben(actor, invoiceId, "2026-11-20");
+      const am = async (stichtag: string) => (await rechnungen.listInvoices(stichtag, invoiceId, undefined, stichtag))[0]!;
+      expect(await am("2026-11-19")).toMatchObject({ dueDate: "2026-11-01", raten: { agreedOn: VEREINBART } });
+      expect(await am("2026-11-20")).toMatchObject({ dueDate: "2026-09-15", raten: null });
     });
   });
 
@@ -273,16 +286,41 @@ describe.skipIf(!testDatabaseUrl)("Ratenzahlung (Postgres, #4065)", () => {
     });
   });
 
+  describe("Schreiben", () => {
+    it("legt die Vereinbarung als PDF ab und behält sie nach dem Aufheben", async () => {
+      const { id } = await vereinbaren();
+      const vorher = (await rechnungen.loadRatenzahlungPdf(id))!;
+      expect(Buffer.from(vorher.pdf).subarray(0, 5).toString()).toBe("%PDF-");
+      expect(vorher.filename).toMatch(/^Ratenzahlung-.*Testfirma\.pdf$/);
+      expect(gesetzt.ratenzahlungen).toMatchObject([{ date: VEREINBART, language: "de", buyer: { name: "Nordwerk Software GmbH" }, installments: RATEN }]);
+
+      await rechnungen.ratenzahlungAufheben(actor, invoiceId, "2026-11-20");
+      expect((await rechnungen.loadRatenzahlungPdf(id))!.pdf).toEqual(vorher.pdf);
+      expect(await rechnungen.ratenzahlungenZu(invoiceId)).toMatchObject([{ id, agreedOn: VEREINBART, liftedOn: "2026-11-20" }]);
+      expect(await rechnungen.loadRatenzahlungPdf(crypto.randomUUID())).toBeNull();
+    });
+
+    it("lässt sich in der Datenbank weder ändern noch löschen, nur fällig stellen und aufheben", async () => {
+      await vereinbaren();
+      await expect(sql`update installment_plans set agreed_on = '2026-01-01'`).rejects.toThrow("unveränderlich");
+      await expect(sql`update installment_plans set installments = '[{}, {}]'::jsonb`).rejects.toThrow("unveränderlich");
+      await expect(sql`delete from installment_plans`).rejects.toThrow("nicht löschen");
+      await rechnungen.ratenzahlungAufheben(actor, invoiceId, "2026-11-20");
+      await expect(sql`update installment_plans set lifted_on = null`).rejects.toThrow("unveränderlich");
+    });
+  });
+
   it("steht mit jeder Änderung im Änderungsprotokoll", async () => {
     await vereinbaren();
     await rechnungen.restFaelligStellen(actor, invoiceId, "2026-11-10");
-    await rechnungen.ratenzahlungAufheben(actor, invoiceId);
+    await rechnungen.ratenzahlungAufheben(actor, invoiceId, "2026-11-20");
 
-    const protokoll = await sql`select actor, action from audit_log where table_name = 'installment_plans' order by seq`;
-    expect(protokoll.map((e) => [e.action, e.actor])).toEqual([
-      ["INSERT", actor],
-      ["UPDATE", actor],
-      ["DELETE", actor],
+    const protokoll = await sql`select actor, action, new_value ->> 'called_on' as faellig, new_value ->> 'lifted_on' as aufgehoben
+      from audit_log where table_name = 'installment_plans' order by seq`;
+    expect(protokoll.map((e) => [e.action, e.actor, e.faellig, e.aufgehoben])).toEqual([
+      ["INSERT", actor, null, null],
+      ["UPDATE", actor, "2026-11-10", null],
+      ["UPDATE", actor, "2026-11-10", "2026-11-20"],
     ]);
   });
 

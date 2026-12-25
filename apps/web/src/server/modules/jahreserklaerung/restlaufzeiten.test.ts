@@ -212,12 +212,14 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeiten und Bilanzvermerke (Postgres)"
       const vorschlag = async () => (await restlaufzeiten.restlaufzeitenAnsicht(2025))!.jahr.zeilen.find((z) => z.account === k.ford)!.vorschlag;
       expect(await vorschlag()).toBe(0);
 
-      await sql`insert into installment_plans (invoice_id, agreed_on, installments) values (${rechnung!.id}, '2025-12-10', ${JSON.stringify(raten)}::jsonb)`;
-      expect(await vorschlag()).toBe(200_000);
+      const vereinbart = (am: string, aufgehoben: string | null = null) =>
+        sql`insert into installment_plans (invoice_id, agreed_on, lifted_on, installments, pdf_sha256)
+          values (${rechnung!.id}, ${am}, ${aufgehoben}, ${JSON.stringify(raten)}::jsonb, ${"0".repeat(64)})`;
       // Erst nach dem Stichtag vereinbart: Am 31.12. galt noch die Fälligkeit der Rechnung
-      await sql`update installment_plans set agreed_on = '2026-01-10'`;
+      await vereinbart("2026-01-10", "2026-01-15");
       expect(await vorschlag()).toBe(0);
-      await sql`delete from installment_plans`;
+      await vereinbart("2025-12-10", "2026-02-01");
+      expect(await vorschlag()).toBe(200_000);
     });
 
     it.each(["ist", "soll"] as const)("%s: Verrechnung zweier Belege mindert den Beleg wie eine Zahlung", async (versteuerung) => {

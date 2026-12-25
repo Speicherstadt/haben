@@ -38,7 +38,7 @@ export { setSentFolderForTests } from "./ablage.ts";
 export const MAIL_ACTOR = "system:mail";
 
 export interface Message {
-  kind: "test" | "fristen" | "rechnung" | "mahnung" | "angebot" | "pruefwert";
+  kind: typeof schema.mailLog.$inferSelect.kind;
   /** ein oder mehrere Empfänger, durch Komma getrennt */
   to: string;
   cc?: string;

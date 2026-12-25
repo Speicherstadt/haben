@@ -1,5 +1,5 @@
 {
-  "id": "ff25f632-3eeb-48a7-bef8-f4586eb66165",
+  "id": "ab704669-2104-42e6-b73a-5d5d0d8d1bd9",
   "prevId": "77493023-6f12-455c-93ef-51839e068a0e",
   "version": "7",
   "dialect": "postgresql",
@@ -14743,9 +14743,60 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
+        },
+        "lifted_on": {
+          "name": "lifted_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pdf_sha256": {
+          "name": "pdf_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "installment_plans_invoice": {
+          "name": "installment_plans_invoice",
+          "columns": [
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "installment_plans_geltend": {
+          "name": "installment_plans_geltend",
+          "columns": [
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"installment_plans\".\"lifted_on\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "installment_plans_invoice_id_invoices_id_fk": {
           "name": "installment_plans_invoice_id_invoices_id_fk",
@@ -14762,15 +14813,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "installment_plans_invoice_id_unique": {
-          "name": "installment_plans_invoice_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "invoice_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "installment_plans_installments": {

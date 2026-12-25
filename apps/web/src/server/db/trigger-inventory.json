@@ -2186,6 +2186,13 @@
     },
     {
       "table": "public.installment_plans",
+      "name": "installment_plans_fixed",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER installment_plans_fixed BEFORE DELETE OR UPDATE ON public.installment_plans FOR EACH ROW EXECUTE FUNCTION public.haben_installment_plan_fixed()",
+      "function": "public.haben_installment_plan_fixed()"
+    },
+    {
+      "table": "public.installment_plans",
       "name": "installment_plans_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER installment_plans_no_truncate BEFORE TRUNCATE ON public.installment_plans FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
@@ -5775,6 +5782,14 @@
       "securityDefiner": false,
       "sourceHash": "d2af9f01d9d879314aebca648b023c94f901d65faca378f539cf16f96c1c07eb",
       "definitionHash": "f16d0db8bbbc137736f696cfc83cac7213c20752d89f1357d2cf54429a016da7"
+    },
+    {
+      "name": "public.haben_installment_plan_fixed()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "01b8e5395b6a94298c3f28520b5ffb3a03b252a605c5ac26fb8eae4d4b135494",
+      "definitionHash": "db2c2a79286fc7ef731bf1b03cf3450eabccb056cca829d028e9e12979988585"
     },
     {
       "name": "public.haben_integrity_problems(max_rows integer)",
