@@ -25,8 +25,16 @@ function useArbeit({ quelle, datum }: LaufDaten) {
     };
   }, []);
 
-  /** `danach` übernimmt das Ergebnis, sobald die Listen neu geladen sind; bis dahin bleiben alle Knöpfe gesperrt */
-  async function arbeite<T extends Ende>(text: string, gesamt: number, ablauf: (steuerung: Steuerung) => Promise<T>, danach: (ergebnis: T) => void) {
+  /**
+   * `danach` übernimmt das Ergebnis, sobald die neuen Listen dastehen; bis dahin bleiben alle Knöpfe gesperrt. Ohne `sync`
+   * endete invalidate schon mit den alten Daten. `geladen` ist false, wenn die Listen mangels Verbindung die alten sind.
+   */
+  async function arbeite<T extends Ende>(
+    text: string,
+    gesamt: number,
+    ablauf: (steuerung: Steuerung) => Promise<T>,
+    danach: (ergebnis: T, geladen: boolean) => void,
+  ) {
     angehalten.current = false;
     setNotice(null);
     setFortschritt({ text, fertig: 0, gesamt, haeltAn: false });
@@ -34,15 +42,15 @@ function useArbeit({ quelle, datum }: LaufDaten) {
       weiter: () => !angehalten.current,
       fortschritt: (fertig) => setFortschritt({ text, fertig, gesamt, haeltAn: angehalten.current }),
     });
-    const meldung = await neuLaden(
+    const { geladen, meldung } = await neuLaden(
       ergebnis.meldung,
       () => getFreigabe({ data: { quelle, datum } }),
-      () => router.invalidate(),
+      () => router.invalidate({ sync: true }),
     );
-    danach(ergebnis);
+    danach(ergebnis, geladen);
     setFortschritt(null);
     // Bekommt den Fokus: Die Karte mit dem Fortschritt hatte ihn und ist weg
-    setNotice({ tone: ergebnis.gelungen ? "ok" : "danger", text: meldung, fokus: true });
+    setNotice({ tone: ergebnis.gelungen && geladen ? "ok" : "danger", text: meldung, fokus: true });
   }
 
   const anhalten = () => {
@@ -63,10 +71,12 @@ export function useFreigabe(lauf: LaufDaten, mailBereit: boolean) {
   const { fortschritt, notice, arbeite, anhalten } = useArbeit(lauf);
   const [pruefung, setPruefung] = useState<Pruefung[] | null>(null);
   const [abgewaehlt, setAbgewaehlt] = useState<ReadonlySet<string>>(new Set());
-  const [senden, setSenden] = useState(mailBereit);
+  const [sendenGewaehlt, setSenden] = useState(mailBereit);
   const [ergebnis, setErgebnis] = useState<Awaited<ReturnType<typeof freigeben>>["ergebnis"]>([]);
   const [mailFehler, setMailFehler] = useState<ReadonlyMap<string, string>>(new Map());
 
+  // Der Zugang kann wegfallen, während die Seite offen ist
+  const senden = sendenGewaehlt && mailBereit;
   const { quelle, datum } = lauf;
   const { waehlbar, ausgeschlossen } = aufteilen(lauf.entwuerfe, pruefung ?? [], senden);
   const auswahl = waehlbar.filter((e) => !abgewaehlt.has(e.id));
@@ -84,8 +94,8 @@ export function useFreigabe(lauf: LaufDaten, mailBereit: boolean) {
         const text = pruefText(aufteilen(lauf.entwuerfe, fertig, senden));
         return { fertig, meldung: ende.fehler ?? abschlussText(text, ende), gelungen: !ende.fehler };
       },
-      // Erst nach dem Neuladen: Die gezeigten Beträge sind so nie älter als der geprüfte Stand, eine spätere Änderung lehnt der Server ab
-      ({ fertig }) => fertig.length > 0 && setPruefung(fertig),
+      // Nur mit neuen Listen: Die gezeigten Beträge sind so nie älter als der geprüfte Stand, eine spätere Änderung lehnt der Server ab
+      ({ fertig }, geladen) => geladen && fertig.length > 0 && setPruefung(fertig),
     );
   }
 

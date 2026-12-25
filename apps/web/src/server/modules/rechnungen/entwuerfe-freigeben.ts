@@ -141,6 +141,15 @@ async function versandProblem(invoice: Invoice): Promise<string | null> {
   return (await listInvoiceAttachments(invoice.id)).length > 0 ? MIT_ANHAENGEN : null;
 }
 
+/** Ein Fehler bei einer Rechnung hält die übrigen nicht auf; was am Fehler nicht für Menschen ist, geht nur ins Protokoll */
+async function einzeln<T>(wobei: string, arbeit: () => Promise<T>, gescheitert: (grund: string) => T): Promise<T> {
+  try {
+    return await arbeit();
+  } catch (error) {
+    return gescheitert(userMessage(error) ?? reportInternalError(wobei, error));
+  }
+}
+
 /** Ein geprüfter Entwurf: `grund` steht dem Festschreiben entgegen, `mailGrund` nur dem Versand */
 export type Pruefung = { id: string; version: string; grund: string | null; mailGrund: string | null };
 
@@ -167,7 +176,10 @@ export async function pruefeFreigabe(ids: readonly string[], lauf: Lauf, umsatzS
     return stand;
   };
   const ergebnis: Pruefung[] = [];
-  for (const id of ids) ergebnis.push(await pruefeEntwurf(id, lauf, einmal));
+  for (const id of ids) {
+    const kaputt = (grund: string): Pruefung => ({ id, version: "", grund, mailGrund: null });
+    ergebnis.push(await einzeln("Prüfen bei der gemeinsamen Freigabe", () => pruefeEntwurf(id, lauf, einmal), kaputt));
+  }
   return ergebnis;
 }
 
@@ -175,15 +187,6 @@ export async function pruefeFreigabe(ids: readonly string[], lauf: Lauf, umsatzS
 export type Freigabe = { id: string; nummer: string | null; fehler: string | null; versand: Versand | null };
 
 const abgelehnt = (id: string, fehler: string, nummer: string | null = null): Freigabe => ({ id, nummer, fehler, versand: null });
-
-/** Ein Fehler bei einer Rechnung hält die übrigen nicht auf; was am Fehler nicht für Menschen ist, geht nur ins Protokoll */
-async function einzeln(id: string, wobei: string, arbeit: () => Promise<Freigabe>): Promise<Freigabe> {
-  try {
-    return await arbeit();
-  } catch (error) {
-    return abgelehnt(id, userMessage(error) ?? reportInternalError(wobei, error));
-  }
-}
 
 type FreigabeOptionen = Lauf & { senden: boolean; umsatzStand: UmsatzStand };
 
@@ -204,7 +207,8 @@ async function gibFrei(actor: string, { id, version }: { id: string; version: st
 export async function gibEntwuerfeFrei(actor: string, entwuerfe: readonly { id: string; version: string }[], optionen: FreigabeOptionen): Promise<Freigabe[]> {
   const ergebnis: Freigabe[] = [];
   for (const entwurf of entwuerfe) {
-    ergebnis.push(await einzeln(entwurf.id, "Festschreiben bei der gemeinsamen Freigabe", () => gibFrei(actor, entwurf, optionen)));
+    const kaputt = (grund: string) => abgelehnt(entwurf.id, grund);
+    ergebnis.push(await einzeln("Festschreiben bei der gemeinsamen Freigabe", () => gibFrei(actor, entwurf, optionen), kaputt));
   }
   return ergebnis;
 }
@@ -219,6 +223,9 @@ async function sendeNach(actor: string, id: string, lauf: Lauf): Promise<Freigab
 /** Holt den Versand festgeschriebener Rechnungen des Laufs nach; was schon gegangen oder storniert ist, bleibt liegen */
 export async function sendeFreigegebene(actor: string, ids: readonly string[], lauf: Lauf): Promise<Freigabe[]> {
   const ergebnis: Freigabe[] = [];
-  for (const id of ids) ergebnis.push(await einzeln(id, "Nachsenden bei der gemeinsamen Freigabe", () => sendeNach(actor, id, lauf)));
+  for (const id of ids) {
+    const kaputt = (grund: string) => abgelehnt(id, grund);
+    ergebnis.push(await einzeln("Nachsenden bei der gemeinsamen Freigabe", () => sendeNach(actor, id, lauf), kaputt));
+  }
   return ergebnis;
 }

@@ -445,6 +445,7 @@ Was du dabei wissen solltest:
 - **Fehler unterwegs:** Scheitert eine Rechnung, gehen die übrigen weiter. Sie steht danach mit dem Grund unter **Nicht freigegeben**.
 - **Anhalten:** wirkt nach den laufenden Rechnungen, ebenso das Verlassen der Seite. Was festgeschrieben ist, bleibt es; den Rest prüfst du später noch einmal.
 - **E-Mails:** Unter **E-Mail gescheitert** und **Nicht per E-Mail gesendet** stehen die festgeschriebenen Rechnungen des Laufs ohne erfolgreiche Mail. Von dort sendest du sie nach einer Rückfrage gesammelt nach. Jede Rechnung geht auf diesem Weg höchstens einmal erfolgreich hinaus, stornierte gar nicht.
+- **Fertige Läufe:** Sind alle Entwürfe festgeschrieben, bietet die Auswahl den Lauf nur noch an, solange eine E-Mail gescheitert ist. Nie gesendete Rechnungen sendest du also gleich, oder später einzeln.
 
 ## Rechnungen aus einem Fremdsystem
 
