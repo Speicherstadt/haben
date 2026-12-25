@@ -72,7 +72,7 @@ export function referenzWerte(quelle: Partial<Record<keyof ReferenzWerte, string
 export const OBJEKT_SCHEMATA = [
   { code: "AVE", titel: "Zählpunkt" },
   { code: "MG", titel: "Zählernummer" },
-  { code: "AWN", titel: "Anschlussnummer" },
+  { code: "AWN", titel: "Anschlussstelle" },
   { code: "AWV", titel: "Telefonnummer" },
   { code: "ABZ", titel: "Kfz-Kennzeichen" },
   { code: "AKG", titel: "Fahrgestellnummer" },
