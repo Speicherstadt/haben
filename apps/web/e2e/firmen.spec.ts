@@ -89,13 +89,24 @@ test("Inhaber klappt den Firmennamen auf und sieht nur die anderen Firmen", asyn
   await expect(auswahl().getByRole("link", { name: LANG.name })).toBeFocused();
 });
 
-test("die Liste liegt über den Menüpunkten und verschiebt nichts", async () => {
+const LANGER_NAME = "Garten- und Landschaftsbau Müller und Söhne GmbH & Co. KG";
+const eigenerName = () => knopf().locator(".firma-dropdown-name");
+const eigenenNamenSetzen = (name: string) =>
+  eigenerName().evaluate((el, text) => {
+    el.textContent = text;
+  }, name);
+
+test("die Liste liegt über den Menüpunkten und verschiebt nichts, auch bei langem eigenem Namen", async () => {
   await gehe(page, "/");
   const suche = nav().getByRole("button", { name: "Suche", exact: true });
-  const vorher = await suche.boundingBox();
-  await knopf().click();
-  await expect(auswahl()).toBeVisible();
-  expect(await suche.boundingBox()).toEqual(vorher);
+  for (const name of [LANGER_NAME, FIRMA]) {
+    await eigenenNamenSetzen(name);
+    const vorher = await Promise.all([knopf().boundingBox(), suche.boundingBox()]);
+    await knopf().click();
+    await expect(auswahl()).toBeVisible();
+    expect(await Promise.all([knopf().boundingBox(), suche.boundingBox()]), name).toEqual(vorher);
+    if (name !== FIRMA) await page.keyboard.press("Escape");
+  }
   // Ganz innerhalb der Navigation, die nichts über ihren Rand hinaus zeigt, und obenauf
   const [liste, leiste] = await Promise.all([auswahl().boundingBox(), nav().boundingBox()]);
   expect(liste!.x).toBeGreaterThanOrEqual(leiste!.x);
@@ -110,27 +121,67 @@ test("die Liste liegt über den Menüpunkten und verschiebt nichts", async () =>
   await page.keyboard.press("Escape");
 });
 
-// Wie der Name in der Marke (firmenname.spec.ts): gekürzt nach zwei Zeilen, ganz beim Überfahren und solange die Liste offen ist
-test("ein langer eigener Name ist gekürzt und klappt beim Überfahren und Öffnen ganz auf", async () => {
+// Wie der Name in der Marke (firmenname.spec.ts): gekürzt nach zwei Zeilen, ganz beim Überfahren und mit Fokus
+test("ein langer eigener Name klappt beim Überfahren ganz auf, und der erste Klick öffnet die Liste", async () => {
   await gehe(page, "/");
-  const name = knopf().locator(".firma-dropdown-name");
-  const lang = "Garten- und Landschaftsbau Müller und Söhne GmbH & Co. KG";
-  await name.evaluate((el, text) => {
-    el.textContent = text;
-  }, lang);
-  const gekuerzt = () => name.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
-  expect(await gekuerzt()).toBe(true);
+  await eigenenNamenSetzen(LANGER_NAME);
+  expect(await eigenerName().evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
   await knopf().hover();
   const voll = knopf().locator(".brand-firma-voll");
-  await expect(voll).toHaveText(lang);
-  await page.keyboard.press("Escape");
+  await expect(voll).toHaveText(LANGER_NAME);
+  // Der ganze Name bricht um wie der gekürzte und lässt den Pfeil frei
+  const textbreite = (ort: Locator) =>
+    ort.evaluate((el) => el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight));
+  expect(await textbreite(voll)).toBe(await textbreite(eigenerName()));
+  const pfeilObenauf = await knopf()
+    .locator("svg")
+    .evaluate((svg) => {
+      const { left, top, width, height } = svg.getBoundingClientRect();
+      return svg.contains(document.elementFromPoint(left + width / 2, top + height / 2 + 1));
+    });
+  expect(pfeilObenauf).toBe(true);
+
+  // Der Klick trifft den aufgeklappten Namen, der dabei verschwindet: kein Klick daneben
+  await voll.click();
+  await expect(knopf()).toHaveAttribute("aria-expanded", "true");
   await expect(voll).toHaveCount(0);
+  await firmenSind([SUED.name, LANG.name]);
+  await page.keyboard.press("Escape");
+});
+
+// Das Dropdown steht außerhalb der beiden Fassungen der Leiste und verschwindet mit dem Einklappen und am Handy
+test("Einklappen und Verkleinern schließen die Liste, der Fokus bleibt in der Leiste", async () => {
+  await gehe(page, "/");
+  for (const oeffnen of [false, true]) {
+    await knopf().focus();
+    if (oeffnen) await page.keyboard.press("Enter");
+    await page.keyboard.press("Control+b");
+    await expect(nav().getByRole("button", { name: "Seitenleiste ausklappen" })).toBeFocused();
+    await page.keyboard.press("Control+b");
+    await expect(nav().getByRole("button", { name: "Seitenleiste einklappen" })).toBeFocused();
+    await expect(knopf()).toHaveAttribute("aria-expanded", "false");
+  }
   await knopf().click();
   await expect(auswahl()).toBeVisible();
-  expect(await gekuerzt()).toBe(false);
-  const [zeile, liste] = await Promise.all([knopf().boundingBox(), auswahl().boundingBox()]);
-  expect(liste!.y).toBeGreaterThanOrEqual(zeile!.y + zeile!.height);
-  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.setViewportSize(DESKTOP);
+  await expect(knopf()).toHaveAttribute("aria-expanded", "false");
+});
+
+test("auf dem Tablet sind Knopf und Firmen 44px hoch", async ({ browser }) => {
+  const context = await browser.newContext({
+    storageState: await page.context().storageState(),
+    viewport: { width: 1024, height: 768 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const tablet = await context.newPage();
+  await gehe(tablet, "/");
+  expect(await tablet.evaluate(() => matchMedia("(pointer: coarse)").matches), "Touch-Gerät").toBe(true);
+  expect((await knopf(tablet).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await knopf(tablet).tap();
+  expect((await auswahl(tablet).getByRole("link", { name: SUED.name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await context.close();
 });
 
 test("Systemversand prüft den Zugang des Betreibers ohne eigene Zugangsdaten", async () => {
@@ -671,6 +722,13 @@ test.describe("mit 20 anderen Firmen", () => {
       .getByRole("list")
       .evaluate((liste) => ({ rollt: liste.scrollHeight > liste.clientHeight, breiter: liste.scrollWidth - liste.clientWidth }));
     expect(gemessen).toEqual({ rollt: true, breiter: 0 });
+    // Auch in einem niedrigen Fenster rollt nur die Liste, Suchfeld und Firmenportal bleiben stehen
+    await page.setViewportSize({ width: DESKTOP.width, height: 400 });
+    expect(await auswahl().evaluate((menue) => menue.scrollHeight - menue.clientHeight)).toBe(0);
+    const [menue, liste] = await Promise.all([auswahl().boundingBox(), auswahl().getByRole("list").boundingBox()]);
+    expect(menue!.y + menue!.height).toBeLessThanOrEqual(400);
+    expect(liste!.y + liste!.height).toBeLessThanOrEqual(menue!.y + menue!.height);
+    await page.setViewportSize(DESKTOP);
   });
 
   test("begrenzt im eingeklappten Flyout die Liste auf sechseinhalb Zeilen und leert die Suche beim Wiederöffnen", async () => {

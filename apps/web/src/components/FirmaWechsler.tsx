@@ -1,6 +1,8 @@
 import { inkOnAccent, needsEdgeOnNav } from "@haben/core";
 import { type KeyboardEvent as TastenEreignis, useEffect, useId, useRef, useState } from "react";
 import type { AndereFirma } from "../lib/firmen.ts";
+import { subscribeNavCollapsed } from "../lib/nav-rail.ts";
+import { DESKTOP_MEDIA } from "../lib/use-einklapp-kuerzel.ts";
 import { useVollerName } from "../lib/use-voller-name.ts";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
@@ -101,8 +103,9 @@ function useAufklappen() {
     const druck = () => {
       zeiger = true;
     };
+    // Der Weg des Klicks statt seines Ziels: Der aufgeklappte Name im Knopf ist nach dem Klick schon aus dem Dokument
     const daneben = (event: Event) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      if (!root.current || !event.composedPath().includes(root.current)) setOpen(false);
     };
     const fokus = (event: Event) => {
       if (!zeiger) daneben(event);
@@ -125,6 +128,19 @@ function useAufklappen() {
       document.removeEventListener("click", daneben);
       document.removeEventListener("focusin", fokus);
       window.removeEventListener("keydown", taste, true);
+    };
+  }, [open]);
+
+  // Eingeklappt und auf der anderen Seite der Breite ist diese Fassung verborgen; offen finge sie dort Escape ab
+  useEffect(() => {
+    if (!open) return;
+    const zu = () => setOpen(false);
+    const breite = window.matchMedia(DESKTOP_MEDIA);
+    breite.addEventListener("change", zu);
+    const abmelden = subscribeNavCollapsed(zu);
+    return () => {
+      breite.removeEventListener("change", zu);
+      abmelden();
     };
   }, [open]);
 
@@ -173,7 +189,7 @@ export function FirmaDropdown({ firma, ...liste }: FirmaListeProps & { firma: st
           {firma ?? "Firma wechseln"}
         </span>
         <Icon name="chevron-down" size={16} />
-        {/* Der offene Knopf zeigt den Namen selbst ganz (firma-wechseln.css) */}
+        {/* Nicht bei offener Liste, dort läge er über den ersten Firmen */}
         {voll !== null && !open && (
           <span className="brand-firma-voll" aria-hidden="true">
             {voll}
