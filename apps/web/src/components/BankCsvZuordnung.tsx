@@ -17,7 +17,7 @@ import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { importBankCsv } from "../server/functions/bank-csv.ts";
-import { DublettenHinweis, VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
+import { DublettenHinweis, KENNZEICHEN_ID, VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -76,6 +76,9 @@ const GEGENSEITE: readonly BankCsvField[] = ["counterpartyName", "counterpartyIb
 const WEITERE: readonly BankCsvField[] = ["valueDate", "currency", "type", "bankReference"];
 /** Welcher Tag bei einer Kreditkarte zählt (docs/bank.md, Kreditkarte): Viele Exporte nennen den Einkauf und seine Buchung */
 const KARTENTAG = "Bei Kreditkarten am besten der Tag des Einkaufs, gleich ab dem ersten Import. In der EÜR bestimmt er das Jahr.";
+/** Hinweis am Konto, wenn die Zuordnung des vorigen Kontos für das neue nicht gilt und sich deshalb etwas geändert hat */
+const ZURUECKGESETZT =
+  "Zu diesem Konto ist für diese Datei keine Zuordnung gespeichert, Haben zeigt deshalb den Vorschlag. Prüfe in der Vorschau, ob Ausgänge ein Minus tragen.";
 /** So viele fehlerfreie Zeilen zeigt die Vorschau; Fehler stehen alle davor */
 const SHOWN_OK = 5;
 
@@ -133,19 +136,17 @@ export function BankCsvZuordnung({
     return (
       start &&
       records && (
-        <Field label={field.label} hint={hint ?? ("hint" in field ? field.hint : undefined)} announceHint={key === "bookingDate"} key={key}>
+        <Field
+          label={field.label}
+          hint={hint ?? ("hint" in field ? field.hint : undefined)}
+          describedBy={key === "direction" && offen ? KENNZEICHEN_ID : undefined}
+          announceHint={key === "bookingDate"}
+          key={key}
+        >
           {(control) => (
             <select {...control} value={start.mapping.columns[key] ?? ""} onChange={(e) => setColumn(key, e.target.value)}>
               <option value="">– nicht übernehmen –</option>
-              {start.mapping.header.map((name, index) => {
-                const sample = sampleValue(records, start.headerRow, index);
-                return (
-                  <option key={index} value={index}>
-                    {name || `Spalte ${index + 1}`}
-                    {sample && ` – ${sample.slice(0, 30)}`}
-                  </option>
-                );
-              })}
+              <SpaltenOptionen records={records} start={start} />
             </select>
           )}
         </Field>
@@ -161,7 +162,7 @@ export function BankCsvZuordnung({
             ? `„${file.name}“ mit der Zuordnung dieses Kontos. Eine geänderte gilt ab diesem Import.`
             : `Haben kennt das Format von „${file.name}“ nicht. Die Zuordnung merkt sich Haben am Konto.`}
         </p>
-        <Field label="Konto" error={error("konto")}>
+        <Field label="Konto" error={error("konto")} hint={konto && start?.zurueckgesetzt ? ZURUECKGESETZT : undefined} announceHint>
           {(control) => (
             <select
               {...control}
@@ -258,6 +259,19 @@ export function BankCsvZuordnung({
       </form>
     </FormDialog>
   );
+}
+
+/** Je Spalte der Datei ihr Name mit einem Wert daraus */
+function SpaltenOptionen({ records, start }: { records: BankCsvFile["records"]; start: ZuordnungStart }) {
+  return start.mapping.header.map((name, index) => {
+    const sample = sampleValue(records, start.headerRow, index);
+    return (
+      <option key={index} value={index}>
+        {name || `Spalte ${index + 1}`}
+        {sample && ` – ${sample.slice(0, 30)}`}
+      </option>
+    );
+  });
 }
 
 function Vorschau({ result, ok }: { result: ReturnType<typeof parseMappedStatement>; ok: number }) {

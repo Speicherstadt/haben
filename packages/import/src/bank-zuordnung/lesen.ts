@@ -143,14 +143,15 @@ function namesDirection(records: CsvRow[], headerRow: number, mapping: BankCsvMa
 }
 
 /**
- * Name der Spalte „Soll/Haben-Kennzeichen“, solange keine Spalte als Richtung zugeordnet ist: Haben schlägt sie nicht vor
- * (isDatevSideColumn), ohne sie wären aber alle Beträge ohne Minus Eingänge. Null, wenn es sie nicht gibt, sie
- * leer ist oder das Vorzeichen am Betrag schon dasselbe sagt, auch umgekehrt mit „Vorzeichen umkehren“.
+ * Name der ersten Spalte „Soll/Haben-Kennzeichen“ mit Werten, solange weder Richtung noch Soll oder Haben zugeordnet sind:
+ * Haben schlägt sie nicht vor (isDatevSideColumn), ohne sie wären aber alle Beträge ohne Minus Eingänge. Null, wenn es
+ * keine gibt oder das Vorzeichen am Betrag schon dasselbe sagt, auch umgekehrt mit „Vorzeichen umkehren“.
  */
 export function unassignedDirection(records: CsvRow[], headerRow: number, mapping: BankCsvMapping): string | null {
-  const index = mapping.header.findIndex(isDatevSideColumn);
-  if (index < 0 || (mapping.columns.direction ?? null) !== null) return null;
-  if (sampleCells(records, headerRow, index, records.length).length === 0) return null;
+  if (["direction", "debit", "credit"].some((key) => (mapping.columns[key] ?? null) !== null)) return null;
+  const hasValues = (index: number) => sampleCells(records, headerRow, index, records.length).length > 0;
+  const index = mapping.header.findIndex((name, i) => isDatevSideColumn(name) && hasValues(i));
+  if (index < 0) return null;
   return namesDirection(records, headerRow, mapping, index) ? (mapping.header[index] ?? null) : null;
 }
 

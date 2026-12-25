@@ -2,13 +2,17 @@ import type { BankCsvMapping } from "@haben/import/bank-zuordnung";
 import { vorzeichenZaehlt } from "./bank-csv-zuordnung-start.ts";
 import { NewTabLink } from "./NewTabLink.tsx";
 
+/** Text der Warnung zu „Soll/Haben-Kennzeichen“; das Feld „Richtung“ nennt ihn als Beschreibung */
+export const KENNZEICHEN_ID = "csv-zuordnung-kennzeichen";
+
 const DOKU = "https://haben.app/bank-spaltenzuordnung.html";
 
 /**
  * „Vorzeichen umkehren“ und die Hinweise dazu (#521). Den Haken gibt es nur, solange das Vorzeichen am Betrag die Richtung
- * angibt. Die Live-Region darunter steht immer da und sagt an, was eine Änderung an einem anderen Feld bewirkt: Der
- * gesetzte Haken entfällt, Richtung und Vorzeichen weichen von der Zuordnung am Konto ab, oder eine Spalte nennt die
- * Richtung, ist aber nicht zugeordnet, weil sie auch aus einem DATEV-Buchungsstapel stammen kann (`unassignedDirection`).
+ * angibt. Die Live-Region darunter sagt an, was eine Änderung an einem anderen Feld bewirkt: Der gesetzte Haken
+ * entfällt, oder Richtung und Vorzeichen weichen von der Zuordnung am Konto ab. Die Warnung zu einer Spalte, die wohl
+ * die Richtung nennt (`unassignedDirection`), steht meist schon beim Öffnen da und wird dann nicht angesagt; sie hängt
+ * deshalb auch per `describedBy` am Feld „Richtung“.
  */
 export function VorzeichenFeld({
   mapping,
@@ -45,12 +49,13 @@ export function VorzeichenFeld({
         </div>
       )}
       <div className="field-hint stack" aria-live="polite">
-        {entfallen && <span>„Vorzeichen umkehren“ entfällt: Die neue Spalte sagt schon, was ein Ausgang ist.</span>}
+        {entfallen && <span>„Vorzeichen umkehren“ entfällt: Eine zugeordnete Spalte sagt schon, was ein Ausgang ist.</span>}
         {offen && (
           <div className="banner">
             <span style={{ position: "relative" }}>
-              Ohne Richtung erkennt Haben Ausgänge nur am Vorzeichen. Ist die Datei ein Kontoauszug der Bank, wähle „{offen}“ als Richtung. In einem
-              DATEV-Buchungsstapel kann S dort auch ein Eingang sein: Importiere dann lieber den Kontoauszug.{" "}
+              <span id={KENNZEICHEN_ID}>
+                {`Prüfe die Vorschau: Ohne Richtung können Ausgänge als Eingänge ankommen. Ist die Datei ein Kontoauszug der Bank, wähle „${offen}“ als Richtung; „S“ (Soll) steht dort üblicherweise für einen Ausgang. In einem DATEV-Buchungsstapel kann „S“ auch ein Eingang sein: Importiere dann lieber den Kontoauszug.`}
+              </span>{" "}
               <NewTabLink href={`${DOKU}#richtung-und-vorzeichen`}>Richtung und Vorzeichen</NewTabLink>
             </span>
           </div>
@@ -70,11 +75,13 @@ export function VorzeichenFeld({
   );
 }
 
-/** Allgemeiner Hinweis zu Dubletten nach einer Änderung an der gespeicherten Zuordnung */
-export function DublettenHinweis(_props: { vorzeichen: boolean }) {
+/** Allgemeiner Hinweis zu Dubletten nach einer Änderung an der gespeicherten Zuordnung; `vorzeichen`: Die Warnung dazu steht auch da */
+export function DublettenHinweis({ vorzeichen }: { vorzeichen: boolean }) {
   return (
     <div className="banner banner-info">
-      Geändert gegenüber der gespeicherten Zuordnung: Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten.
+      {vorzeichen
+        ? "Außer Richtung oder Vorzeichen ist noch etwas geändert: Schon importierte Umsätze erkennt Haben dann nicht mehr als Dubletten, auch wenn du das Vorzeichen zurückstellst."
+        : "Geändert gegenüber der gespeicherten Zuordnung: Umsätze, die schon importiert sind, erkennt Haben dann nicht mehr als Dubletten."}
     </div>
   );
 }

@@ -19,6 +19,8 @@ export type ZuordnungStart = {
   umkehrenEntfallen?: boolean;
   /** Am Konto gespeicherte Zuordnung, mit der der Dialog begann; eigene Änderungen stehen nur in `mapping` */
   gespeichert?: BankCsvMapping;
+  /** Eine gespeicherte Zuordnung ist nach dem Wechsel des Kontos dem Vorschlag gewichen; der Dialog sagt es */
+  zurueckgesetzt?: boolean;
   /** Die Person hat die Kopfzeile selbst gewählt */
   kopfzeileGewaehlt?: boolean;
 };
@@ -78,8 +80,17 @@ export function zuordnungBeginnen(records: BankCsvFile["records"], stored: BankC
  */
 export function zuordnungFuerKonto(bisher: ZuordnungStart, records: BankCsvFile["records"], stored: BankCsvMapping | null): ZuordnungStart {
   if (stored && findSavedHeader(records, stored.header) >= 0) return zuordnungBeginnen(records, stored);
-  const { gespeichert, headerRow, kopfzeileGewaehlt, mapping } = bisher;
-  if (!gespeichert) return bisher;
+  if (!bisher.gespeichert) return bisher;
+  const neu = vorschlagMitAenderungen(bisher, bisher.gespeichert, records);
+  return sameMapping(bisher.mapping, neu.mapping) ? neu : { ...neu, zurueckgesetzt: true };
+}
+
+/** Vorschlag, dazu alles, was die Person an der gespeicherten Zuordnung selbst geändert hat */
+function vorschlagMitAenderungen(
+  { headerRow, kopfzeileGewaehlt, mapping }: ZuordnungStart,
+  gespeichert: BankCsvMapping,
+  records: BankCsvFile["records"],
+): ZuordnungStart {
   if (sameMapping(gespeichert, mapping)) return zuordnungBeginnen(records, null, kopfzeileGewaehlt ? headerRow : undefined);
   const felder = BANK_CSV_FIELDS.filter(({ key }) => (mapping.columns[key] ?? null) !== (gespeichert.columns[key] ?? null));
   const neu = felder.reduce<ZuordnungStart>(
