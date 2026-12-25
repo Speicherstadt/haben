@@ -147,7 +147,8 @@ function McpIntro() {
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Mit dem Model Context Protocol fragt ein KI-Assistent wie Claude Code, Claude Desktop oder ein lokales Modell deine Buchhaltung im Gespräch ab, etwa
         „Welche Rechnungen sind überfällig?“ oder „Wie viel Umsatzsteuer zahle ich im Oktober?“. Ab Werk liest er nur. Mit dem Recht „Entwürfe“ legt er auch
-        Rechnungen und Angebote als Entwurf an. Festschreiben, Versenden, Buchen und Senden an ELSTER machst du weiter selbst in Haben.
+        Rechnungen und Angebote als Entwurf an, mit „Bankabruf starten“ holt er neue Umsätze. Festschreiben, Versenden, Buchen und Senden an ELSTER machst du
+        weiter selbst in Haben.
       </p>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Über die REST-API legen eigene Werkzeuge und Automationen Kontakte und Rechnungsentwürfe an, etwa aus Bestellungen bei Etsy oder eBay, und liefern

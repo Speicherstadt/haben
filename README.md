@@ -217,7 +217,7 @@ Mit [Single Sign-on](https://haben.app/installation-sso.html) kommt die Rolle be
 <summary><b>Kann ich Claude oder andere Agenten mit meiner Buchhaltung nutzen?</b></summary>
 
 Ja, über MCP: „Welche Rechnungen sind überfällig?“ Auf Wunsch legt der Assistent auch Entwürfe für Rechnungen
-und Angebote an. Festschreiben, Buchen und Senden an ELSTER machst du weiter selbst. Siehe [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html). Für
+und Angebote an und ruft Bankumsätze ab. Festschreiben, Buchen und Senden an ELSTER machst du weiter selbst. Siehe [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html). Für
 eigene Werkzeuge und Automationen gibt es die [REST-API](https://haben.app/api.html).
 </details>
 

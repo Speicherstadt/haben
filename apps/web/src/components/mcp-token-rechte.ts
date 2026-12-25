@@ -176,6 +176,14 @@ export interface ErweitertesRecht {
 /** Kritischere oder quellenbezogene Rechte, im EinklappAbschnitt abgesetzt von den Standard-Bereichen */
 export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   {
+    scope: "haben:bankabruf",
+    label: "Bankabruf starten (KI-Assistent)",
+    kurz: "Bankabruf",
+    zeilenLabel: "Bankabruf",
+    liest: "haben:lesen",
+    hint: "Holt neue Umsätze wie „Jetzt abrufen“ unter Bank. TANs und Zugangsdaten gibst du nur in Haben ein, zuordnen und buchen kann der Assistent nicht.",
+  },
+  {
     scope: "rechnungen:festschreiben",
     label: "Entwürfe festschreiben & versenden",
     kurz: "Festschreiben",
@@ -271,7 +279,7 @@ export const ERWEITERTE_RECHTE: readonly ErweitertesRecht[] = [
   },
 ];
 
-const WEITERE_RECHTE_UEBERSICHT = "Festschreiben, Mahnen, Lieferscheine, Fremdrechnungen, Vorlagen, Bank-Import, Webhooks, Adressbuch, Belege";
+const WEITERE_RECHTE_UEBERSICHT = "Bankabruf, Festschreiben, Mahnen, Vorlagen, Bank-Import, Webhooks und mehr";
 
 /** Alle in der Oberfläche abgebildeten Scopes (mit etwaigen Doppelten, damit der Vollständigkeitstest sie findet) */
 export function alleAbgebildetenScopes(): TokenScope[] {
@@ -353,11 +361,14 @@ export function kurzLabelFuerScope(scope: string): string {
   return KURZ_LABELS.get(scope) ?? scope;
 }
 
-/** Rechte eines Tokens in einer Zeile. Eine OAuth-Verbindung speichert das Lesen neben dem Recht, das es einschließt; genannt wird nur dieses */
+/**
+ * Rechte eines Tokens in einer Zeile, die des KI-Assistenten zuerst und zusammen. Der Bankabruf schließt das Lesen ein, sein
+ * Name sagt es aber nicht; „Entwürfe“ steht wie in der Matrix für beides.
+ */
 export function rechteZeile(scopes: readonly string[]): string {
-  const mehrAlsLesen = scopes.some((scope) => scope !== MCP_SCOPE && scope.startsWith("haben:"));
-  return scopes
-    .filter((scope) => scope !== MCP_SCOPE || !mehrAlsLesen)
-    .map(kurzLabelFuerScope)
-    .join(" · ");
+  const assistent = scopes.filter((scope) => scope.startsWith("haben:"));
+  const stufe = assistent.includes("haben:entwuerfe") ? "haben:entwuerfe" : MCP_SCOPE;
+  const weitere = assistent.filter((scope) => scope !== stufe && scope !== MCP_SCOPE);
+  const zeile = assistent.length > 0 ? [[stufe, ...weitere].map(kurzLabelFuerScope).join(", ")] : [];
+  return [...zeile, ...scopes.filter((scope) => !scope.startsWith("haben:")).map(kurzLabelFuerScope)].join(" · ");
 }

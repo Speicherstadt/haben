@@ -131,6 +131,7 @@ Der Endpunkt ist zustandslos (Streamable HTTP mit JSON-Antworten, nur POST): `au
 
 - Die lesenden Werkzeuge (`MCP_TOOLS` in `tools.ts`, Gruppen in den Dateien daneben) rufen nur die `index.ts` der Module auf und laufen in `runReadOnly`.
 - Die schreibenden für Entwürfe (`ENTWURF_TOOLS` in `server/modules/api/ki-entwuerfe.ts`, Recht `haben:entwuerfe`) rufen die Handler der REST-API auf. Weil das Modul `api` über `mcp` steht, übergibt sie die Route; ohne sie liest der Endpunkt nur.
+- Der Bankabruf (`BANKABRUF_TOOLS` in `mcp/bankabruf.ts`, Recht `haben:bankabruf`) ruft dieselben Funktionen wie „Jetzt abrufen“ auf, FinTS ohne TAN (`fintsAbrufenOhneTan`). Auch ihn übergibt die Route.
 - Ein Entwurf des Assistenten trägt die externe Referenz `_haben-ki-assistent` mit `<Token-ID>:<Kennung>` (`mcp/entwurf-herkunft.ts`). Mit führendem Unterstrich nimmt die REST-API die Quelle nicht an, und kein Token schreibt solche Entwürfe fest oder mahnt sie.
 - Eine OAuth-Verbindung bekommt `haben:lesen` und dazu nur, was der Inhaber auf der Zustimmungsseite anhakt (`OAUTH_EXTRA_SCOPES`); welche Rechte der Client in `scope` nennt, zählt nicht.
 - Jeder Aufruf landet ohne Inhalte in `mcp_calls`.

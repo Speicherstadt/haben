@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireFreshLogin } from "../frische-anmeldung.ts";
 import { ENTWURF_TOOLS } from "../modules/api/index.ts";
 import {
+  BANKABRUF_TOOLS,
   createMcpToken,
   listMcpTokens,
   MCP_TOOLS,
@@ -30,7 +31,7 @@ export const getMcpSettings = createServerFn({ method: "GET" })
       enabled,
       tokens,
       calls,
-      tools: [...MCP_TOOLS, ...ENTWURF_TOOLS].map((t) => ({ name: t.name, title: t.title, nurLesen: t.scope === "haben:lesen" })),
+      tools: [...MCP_TOOLS, ...ENTWURF_TOOLS, ...BANKABRUF_TOOLS].map((t) => ({ name: t.name, title: t.title, nurLesen: t.scope === "haben:lesen" })),
       /** Quellen für rechnungen:festschreiben: aus ihnen gibt es schon Rechnungen */
       quellen,
     };
