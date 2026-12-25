@@ -21,14 +21,29 @@ async function sachkonten(): Promise<{ frame: Kontenrahmen; konten: Record<strin
   return { frame: kontenrahmen, konten: kontenMitGeldkonten(kontenrahmen, namen) };
 }
 
-/** Konten der selbst geschuldeten Umsatzsteuer und der Vorsteuer daraus (§ 13b UStG, § 1a UStG) */
+/** Konten der selbst geschuldeten Umsatzsteuer, auch der noch nicht entstandenen, und der Vorsteuer daraus (§ 13b UStG, § 1a UStG) */
 function selfAssessedTaxAccounts(frame: Kontenrahmen): SQL {
   const a = ACCOUNTS[frame];
-  const accounts = [a.ustRc, a.vorsteuerRc, ...Object.values(a.ustIge), ...Object.values(a.vorsteuerIge)];
+  const accounts = [a.ustRc, a.ustRcNochNichtEntstanden, a.vorsteuerRc, ...Object.values(a.ustIge), ...Object.values(a.vorsteuerIge)];
   return sql`array[${sql.join(
     accounts.map((account) => sql`${account}`),
     sql`, `,
   )}]::text[]`;
+}
+
+/**
+ * Steuer, für die in der Buchung kein Geld fließt: selbst geschuldete und Steuer, die mit demselben Betrag von einem Konto
+ * aufs andere geht (bei Ist „nicht fällig“ an „Umsatzsteuer“, geparkte Vorsteuer aus § 13b), wie in buchungsbetrag
+ */
+function taxWithoutPayment(frame: Kontenrahmen): SQL {
+  const a = ACCOUNTS[frame];
+  const pairs = [
+    [a.ustNichtFaellig[1900], a.ust[1900]],
+    [a.ustNichtFaellig[700], a.ust[700]],
+    [a.ustRcNochNichtEntstanden, a.vorsteuerNochNichtAbziehbar],
+  ].flatMap(([x, y]) => [sql`(${x}, ${y})`, sql`(${y}, ${x})`]);
+  return sql`(x.account = any(${selfAssessedTaxAccounts(frame)}) or exists (select 1 from journal_lines g where g.entry_id = x.entry_id
+    and g.debit = x.credit and g.credit = x.debit and (x.account, g.account) in (${sql.join(pairs, sql`, `)})))`;
 }
 
 export interface BookingHit {
@@ -78,11 +93,11 @@ function bookingEntriesSelect(query: string, limit: number, konten: Record<strin
     range === null ? null : { min: Math.max(1, Math.min(Math.abs(range.min), Math.abs(range.max))), max: Math.max(Math.abs(range.min), Math.abs(range.max)) };
   const queryDate = parseDateSearch(query);
 
-  // Selbst geschuldete Steuer (§ 13b, innergemeinschaftlicher Erwerb) steht auf beiden Seiten neben dem Zahlbetrag und zählt nicht mit
+  // Steuer ohne Zahlung steht auf beiden Seiten neben dem Zahlbetrag und zählt nicht mit
   const sideTotal = (side: SQL) =>
-    sql`(select sum(${side}) from journal_lines x where x.entry_id = ${jl}.entry_id and x.account <> all(case
-      (select e.kontenrahmen from journal_entries e where e.id = ${jl}.entry_id) when 'SKR04' then ${selfAssessedTaxAccounts("SKR04")}
-      else ${selfAssessedTaxAccounts("SKR03")} end))`;
+    sql`(select sum(${side}) from journal_lines x where x.entry_id = ${jl}.entry_id and not case
+      (select e.kontenrahmen from journal_entries e where e.id = ${jl}.entry_id) when 'SKR04' then ${taxWithoutPayment("SKR04")}
+      else ${taxWithoutPayment("SKR03")} end)`;
 
   // Je Teil nur die neuesten Treffer, so viele wie die Suche zeigt: Ein häufiges Konto wie 1200 steht in fast jeder Buchung,
   // und ohne Grenze müsste Postgres alle diese Buchungen sammeln und sortieren (#1051). Die neuesten aller Teile sind

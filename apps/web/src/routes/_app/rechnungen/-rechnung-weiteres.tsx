@@ -14,8 +14,9 @@ export function RechnungWeiteres({ data, inhaber, ausbuchen }: { data: Detail; i
   const { invoice } = data;
   // Ausgeblendete Lieferscheine (Einstellungen › Bereiche) nehmen Abschnitt und Knopf mit; vorhandene bleiben sichtbar
   const lieferscheinBereich = useBereichAktiv("/lieferscheine");
-  const [lieferscheineOffen, setLieferscheineOffen] = useState(data.deliveryNotes.length > 0);
-  const [anhaengeOffen, setAnhaengeOffen] = useState(data.attachments.length > 0);
+  // Nur die eigene Wahl merken: Nach „Zurück“ kommen neue Lieferscheine erst nach dem ersten Zeichnen
+  const [lieferscheineGewaehlt, setLieferscheineOffen] = useState<boolean | null>(null);
+  const [anhaengeGewaehlt, setAnhaengeOffen] = useState<boolean | null>(null);
   const rest = inhaber && invoice.kind !== "storno" && data.ausbuchbar > 0;
   // Lieferscheine aus der Rechnung (#2995), nur für den Inhaber wie die Seiten der Lieferscheine
   const lieferscheine = inhaber && invoice.kind === "rechnung" && (lieferscheinBereich || data.deliveryNotes.length > 0);
@@ -30,7 +31,7 @@ export function RechnungWeiteres({ data, inhaber, ausbuchen }: { data: Detail; i
           notes={data.deliveryNotes}
           quelle={{ invoiceId: invoice.id, art: invoice.documentType }}
           canCreate={lieferscheinBereich}
-          aufklappen={{ offen: lieferscheineOffen, onOffen: setLieferscheineOffen }}
+          aufklappen={{ offen: lieferscheineGewaehlt ?? data.deliveryNotes.length > 0, onOffen: setLieferscheineOffen }}
         />
       )}
       {anhaenge && (
@@ -40,7 +41,7 @@ export function RechnungWeiteres({ data, inhaber, ausbuchen }: { data: Detail; i
           attachments={data.attachments}
           editable={false}
           canAdd={inhaber}
-          aufklappen={{ offen: anhaengeOffen, onOffen: setAnhaengeOffen }}
+          aufklappen={{ offen: anhaengeGewaehlt ?? data.attachments.length > 0, onOffen: setAnhaengeOffen }}
         />
       )}
     </Accordion>
