@@ -41,14 +41,38 @@ export interface Bewirtungsbetraege {
   currency: string;
 }
 
+/** Was der Beleg neben den Positionen zur Höhe sagt */
+export interface BelegDerBewirtung {
+  currency: string;
+  /** § 13b oder Erwerb: Gezahlt wird netto, die selbst berechnete Steuer gehört nicht zur Höhe (wie restLautBeleg) */
+  reverseCharge: string | null;
+  /** Beträge je Satz; gebraucht nur bei Fremdwährung */
+  amounts: readonly { taxRate: BasisPoints; originalNet?: Cents | null; originalTax?: Cents | null }[];
+}
+
+/**
+ * Netto und Steuer eines Satzes in Fremdwährung. Die Steuer steht nur je Satz am Beleg: Gehört der ganze Satz zur
+ * Bewirtung, ist sie auf den Cent die laut Beleg, sonst der Anteil. Ein gebuchter Beleg aus der Zeit vor den Positionen
+ * (#1975) hat das Netto laut Beleg nur in den Beträgen, dafür gilt seine Kategorie für den ganzen Satz
+ */
+function lautBeleg(positionen: readonly Bewirtungsposition[], taxRate: BasisPoints, amounts: BelegDerBewirtung["amounts"]) {
+  const satz = amounts.find((a) => a.taxRate === taxRate);
+  const jePosition = positionen.filter((p) => p.taxRate === taxRate).map((p) => p.originalNet ?? null);
+  const net = jePosition.includes(null) ? (satz?.originalNet ?? 0) : jePosition.reduce<Cents>((summe, n) => summe + (n ?? 0), 0);
+  return { net, tax: satz?.originalNet ? Math.round(((satz.originalTax ?? 0) * net) / satz.originalNet) : taxOf(net, taxRate) };
+}
+
 /**
  * Höhe und Trinkgeld aus den Positionen. Bei Fremdwährung laut Beleg: In Euro änderte sie der Kurs, der erst nach dem
  * Bestätigen kommen kann, und die Bestätigung gälte nicht mehr
  */
-export function bewirtungsbetraege(positionen: readonly Bewirtungsposition[], currency: string): Bewirtungsbetraege {
-  const brutto = (p: Bewirtungsposition) => (currency === "EUR" ? p.net + p.tax : (p.originalNet ?? 0) + taxOf(p.originalNet ?? 0, p.taxRate));
+export function bewirtungsbetraege(positionen: readonly Bewirtungsposition[], { currency, reverseCharge, amounts }: BelegDerBewirtung): Bewirtungsbetraege {
+  const summe = (liste: readonly Bewirtungsposition[]): Cents => {
+    const saetze = [...new Set(liste.map((p) => p.taxRate))];
+    const betraege = currency === "EUR" ? liste : saetze.map((satz) => lautBeleg(liste, satz, amounts));
+    return betraege.reduce((s, b) => s + b.net + (reverseCharge ? 0 : b.tax), 0);
+  };
   const bewirtung = positionen.filter((p) => p.category === BEWIRTUNG);
-  const summe = (liste: readonly Bewirtungsposition[]) => liste.reduce((s, p) => s + brutto(p), 0);
   return { gross: summe(bewirtung), tip: summe(bewirtung.filter(istTrinkgeld)), currency };
 }
 

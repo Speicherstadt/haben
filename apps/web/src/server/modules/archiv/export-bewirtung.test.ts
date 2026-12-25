@@ -47,8 +47,11 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv: Angaben zur Bewirtung (Postgres
     expect(text(files[pdf]?.slice(0, 5))).toBe("%PDF-");
     const zeilen = text(files["belege/bewirtung.csv"]).trim().split("\r\n");
     expect(zeilen).toHaveLength(3);
-    expect(zeilen[1]).toContain("2026-09-10T19:00:00.000Z");
-    expect(zeilen[1]).toContain("nein");
+    // Spalten: Zeitpunkt, Person, Bestätigt, Nach dem Buchen
+    expect(zeilen.slice(1).map((zeile) => zeile.split(";").slice(1, 5))).toEqual([
+      ["2026-09-10T19:00:00.000Z", "Max Mustermann", "nein", "nein"],
+      ["2026-09-12T08:00:00.000Z", "Max Mustermann", "ja", "ja"],
+    ]);
     expect(zeilen[2]).toContain("Max Mustermann; Erika Beispiel");
     expect(zeilen[2]).toContain("83,30");
     expect(zeilen[2]).toContain(pdf);

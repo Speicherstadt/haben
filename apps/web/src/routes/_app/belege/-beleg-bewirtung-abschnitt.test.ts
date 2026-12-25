@@ -40,7 +40,8 @@ function zeige({
   const f = { locked: true, readOnly: true, busy: false, running: false, bewirtung: { vorhanden } } as unknown as DocumentFormState;
   const detail = {
     zustand: "gebucht",
-    document: { id: "b1", lockedAt: GEBUCHT, currency: "EUR" },
+    document: { id: "b1", lockedAt: GEBUCHT, currency: "EUR", reverseCharge: null },
+    amounts: [],
     positionen: [
       { category: "bewirtung", description: "Speisen", taxRate: 700, net: 6_000, tax: 420 },
       { category: "bewirtung", description: "Trinkgeld", taxRate: 0, net: 600, tax: 0 },

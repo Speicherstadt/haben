@@ -5,6 +5,7 @@ import {
   fehlendeBewirtungsangaben,
   gleicheBewirtungsangaben,
   hatBewirtung,
+  type BelegDerBewirtung,
   type Bewirtungsangaben,
   type Bewirtungsbetraege,
   type Bewirtungsfassung,
@@ -69,23 +70,23 @@ export async function hospitalityVersions(documentId: string, q: Db | Tx = db): 
 
 type MitAngaben = Pick<Belegposition, "category" | "taxRate" | "net" | "tax" | "originalNet"> & { description?: string };
 
-const betraegeVon = (positionen: readonly MitAngaben[], currency: string): Bewirtungsbetraege =>
+const betraegeVon = (positionen: readonly MitAngaben[], beleg: BelegDerBewirtung): Bewirtungsbetraege =>
   bewirtungsbetraege(
     positionen.map((p) => ({ ...p, description: p.description ?? "" })),
-    currency,
+    beleg,
   );
 
 /** Hinweis zu den gespeicherten Angaben, ohne Namen; null ohne Bewirtung oder wenn nichts fehlt */
-export function hospitalityNotice(fassungen: readonly HospitalityVersion[], positionen: readonly MitAngaben[], currency: string): string | null {
-  return hatBewirtung(positionen) ? bewirtungHinweis(fassungen, betraegeVon(positionen, currency)) : null;
+export function hospitalityNotice(fassungen: readonly HospitalityVersion[], positionen: readonly MitAngaben[], beleg: BelegDerBewirtung): string | null {
+  return hatBewirtung(positionen) ? bewirtungHinweis(fassungen, betraegeVon(positionen, beleg)) : null;
 }
 
 /** Geltende Angaben mit dem Zeitpunkt der Bestätigung, null, solange dieser Stand nicht bestätigt ist; null ohne Angaben oder ohne Bewirtung */
-export function currentHospitality(fassungen: readonly HospitalityVersion[], positionen: readonly MitAngaben[], currency: string) {
+export function currentHospitality(fassungen: readonly HospitalityVersion[], positionen: readonly MitAngaben[], beleg: BelegDerBewirtung) {
   const [jetzt] = fassungen;
   if (!jetzt || !hatBewirtung(positionen)) return null;
   const { occasion, participants, place, day, createdAt } = jetzt;
-  return { occasion, participants, place, day, confirmedAt: hospitalityNotice(fassungen, positionen, currency) === null ? createdAt : null };
+  return { occasion, participants, place, day, confirmedAt: hospitalityNotice(fassungen, positionen, beleg) === null ? createdAt : null };
 }
 
 /** Hängt eine Fassung an; nur innerhalb von `withActor` */
@@ -110,12 +111,12 @@ export async function saveHospitality(
   tx: Tx,
   documentId: string,
   angaben: Bewirtungsangaben | undefined,
-  beleg: { positionen: readonly MitAngaben[]; currency: string },
+  beleg: BelegDerBewirtung & { positionen: readonly MitAngaben[] },
 ): Promise<void> {
   if (!angaben || !hatBewirtung(beleg.positionen)) return;
   const [bisher] = await hospitalityVersions(documentId, tx);
   if (bisher && gleicheBewirtungsangaben(bisher, angaben)) return;
-  await addVersion(tx, documentId, angaben, betraegeVon(beleg.positionen, beleg.currency), false);
+  await addVersion(tx, documentId, angaben, betraegeVon(beleg.positionen, beleg), false);
 }
 
 /** Beim Neu erfassen eines stornierten Belegs: die geltenden Angaben, unbestätigt, denn bestätigt hat sie niemand am neuen Beleg */
@@ -126,31 +127,35 @@ export async function copyHospitality(tx: Tx, vonId: string, nachId: string): Pr
 
 const GEAENDERT = "Der Beleg wurde zwischenzeitlich geändert. Lade die Seite neu und prüfe ihn, bevor du bestätigst.";
 
-export const hospitalityConfirmSchema = hospitalitySchema.extend({ version: z.string().max(40) });
+export const hospitalityConfirmSchema = hospitalitySchema.extend({ version: z.string().max(40), gesehen: z.uuid().nullable() });
 
 /**
  * Bestätigt die Angaben, wie die Person sie vor sich hat, vor oder nach dem Buchen; `version` ist der Stand des Belegs
- * (belegVersion). Am Beleg selbst ändert sich nichts.
+ * (belegVersion). Am Beleg selbst ändert sich nichts, auch nicht seine Version: `gesehen` ist die jüngste Fassung, die sie
+ * vor sich hatte, damit ein älterer Tab keine neuere Bestätigung ablöst.
  */
 export async function confirmHospitality(actor: string, documentId: string, input: z.input<typeof hospitalityConfirmSchema>): Promise<void> {
-  const { version, ...angaben } = hospitalityConfirmSchema.parse(input);
+  const { version, gesehen, ...angaben } = hospitalityConfirmSchema.parse(input);
   await withActor(actor, async (tx) => {
     const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId)).for("update");
     if (!doc) throw new DocumentError("Beleg nicht gefunden.");
     if (doc.updatedAt.toISOString() !== version) throw new DocumentError(GEAENDERT);
+    if (doc.abgelegtAm) throw new DocumentError("Der Beleg ist abgelegt. Angaben zur Bewirtung gehören an einen Beleg, den du buchst.");
     const c = schema.documentCancellations;
     const [storno] = await tx.select({ id: c.id }).from(c).where(eq(c.documentId, documentId));
     if (storno) throw new DocumentError("Der Beleg ist storniert. Angaben zur Bewirtung gehören an den neu erfassten Beleg.");
     const positionen = await loadPositionen(documentId, tx);
     if (!hatBewirtung(positionen))
       throw new DocumentError("Angaben zur Bewirtung gibt es nur an einem Beleg mit der Kategorie „Bewirtung von Geschäftspartnern“.");
-    const betraege = betraegeVon(positionen, doc.currency);
+    const amounts = await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, documentId));
+    const betraege = betraegeVon(positionen, { ...doc, amounts });
     if (fehlendeBewirtungsangaben(angaben).length > 0) {
       throw new DocumentError(bewirtungHinweis([{ ...angaben, ...betraege, confirmed: false }], betraege) ?? undefined);
     }
     const [bisher] = await hospitalityVersions(documentId, tx);
     // Ein zweiter Klick auf denselben Stand ist keine neue Fassung
     if (bisher && gleicheBewirtungsangaben(bisher, angaben) && bewirtungsstand([bisher], betraege) === "bestaetigt") return;
+    if (bisher?.confirmed && bisher.id !== gesehen) throw new DocumentError(GEAENDERT);
     await addVersion(tx, documentId, angaben, betraege, true);
   });
 }

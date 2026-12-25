@@ -2,6 +2,7 @@ import {
   bruttoDerEntnahme,
   betraegeAusPositionen,
   formatDecimal,
+  istTrinkgeld,
   parseEuro,
   PRIVATENTNAHME,
   restLautBeleg,
@@ -222,9 +223,12 @@ export const ohneNullProzent = (positionen: readonly PositionState[]) =>
 /** § 13b oder Erwerb abgewählt: Was ohneNullProzent auf 19 % gestellt hat, bekommt wieder 0 %, wie der Beleg es ausweist */
 export const wiederNullProzent = (positionen: readonly PositionState[]) => satzStellen(positionen, (p) => p.vorherNullProzent === true, { taxRate: 0 });
 
-/** Leere Position; Kategorie, Konto, Kostenstellen, Anlage und Satz der letzten Position, die kein Privatanteil ist (ohne deren Privatanteil) */
+/**
+ * Leere Position; Kategorie, Konto, Kostenstellen, Anlage und Satz der letzten Position, die kein Privatanteil ist (ohne deren
+ * Privatanteil) und kein Trinkgeld (#4055): Dessen 0 % kosteten bei der nächsten Position still die Vorsteuer
+ */
 export function neuePosition(positionen: readonly PositionState[], satz: BasisPoints, betrag = ""): PositionState {
-  const vorige = positionen.findLast((p) => !istAnteil(p));
+  const vorige = positionen.findLast((p) => !istAnteil(p) && !istTrinkgeld(p));
   return {
     key: nextPositionKey(),
     category: vorige?.category ?? "",

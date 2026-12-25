@@ -7,7 +7,7 @@ import {
   formatDecimal,
   gleicheBewirtungsangaben,
   hatBewirtung,
-  istTrinkgeld as istTrinkgeldPosition,
+  istTrinkgeld,
   TRINKGELD,
 } from "@haben/core";
 import type { HospitalityVersion } from "../../../server/modules/belege/index.ts";
@@ -17,8 +17,6 @@ import { aenderePosition, aenderePositionen, type Basis, gefuellt, neuePosition,
  * Angaben zur Bewirtung im Belegformular (#4055), ohne React: das Trinkgeld als Position zu 0 % und die Felder Anlass,
  * Teilnehmer, Ort und Tag. Der Abschnitt steht in -beleg-bewirtung-abschnitt.tsx.
  */
-
-const istTrinkgeld = (p: PositionState) => istTrinkgeldPosition({ category: p.category || null, taxRate: p.taxRate, description: p.description });
 
 const nettosumme = (positionen: readonly PositionState[]): Cents => positionen.reduce((summe, p) => summe + (p.net ?? 0), 0);
 
@@ -74,7 +72,6 @@ export interface BelegZurBewirtung {
   supplierName: string;
   documentDate: string | null;
   serviceFrom: string | null;
-  currency: string;
 }
 
 const ortVomBeleg = (beleg: BelegZurBewirtung) => beleg.supplierName.trim();
@@ -122,19 +119,27 @@ export function bewirtungFuerSpeichern(
 
 const alsKategorie = (p: PositionState) => ({ category: p.category || null });
 
-/** Woran sich zeigt, ob sich die Höhe seit dem Öffnen geändert hat; die Cents je Satz rechnet der Server */
-const hoehe = (positionen: readonly PositionState[]) =>
-  JSON.stringify(
-    gefuellt(positionen)
-      .filter((p) => p.category === "bewirtung")
-      .map((p) => [p.taxRate, p.net, istTrinkgeld(p)]),
-  );
+/**
+ * Angaben an einer Position ohne Betrag gingen beim Speichern still verloren, denn die Position zählt noch nicht (gefuellt):
+ * der Fehler am Feld „Betrag“, nur wenn jemand etwas eingetragen hat
+ */
+export function bewirtungOhneBetrag(
+  felder: BewirtungFelder,
+  beleg: BelegZurBewirtung,
+  daten: Bewirtungsdaten,
+  positionen: readonly PositionState[],
+): Record<string, string> {
+  const leer = positionen.find((p) => p.category === "bewirtung");
+  if (!leer || hatBewirtung(gefuellt(positionen).map(alsKategorie)) || !eingetragen(felder, beleg, daten)) return {};
+  return { [`position-betrag-${leer.key}`]: "Trag zuerst den Betrag ein. Ohne ihn speichert Haben die Angaben zur Bewirtung nicht." };
+}
 
-/** Positionen im Formular und beim Öffnen, dazu die Höhe, die der Server beim Öffnen gespeichert hatte */
-interface Hoehenstand {
-  jetzt: readonly PositionState[];
-  geladen: readonly PositionState[];
-  betraege: Bewirtungsbetraege;
+/** Alles im Formular, was die Höhe der Bewirtung bestimmt, als Text zum Vergleichen; die Cents rechnet der Server */
+export function hoehenstand(f: { positionen: readonly PositionState[]; steuerLautBeleg: SteuerLautBeleg; currency: string; reverseCharge: string | null }) {
+  const privat = ({ key }: PositionState) => f.positionen.filter((p) => p.parentKey === key).map((p) => [p.prozent, p.privatBetrag, p.flaeche]);
+  const bewirtung = gefuellt(f.positionen).filter((p) => p.category === "bewirtung");
+  const zeilen = bewirtung.map((p) => [p.taxRate, p.net, istTrinkgeld(p), f.steuerLautBeleg[p.taxRate] ?? "", privat(p)]);
+  return JSON.stringify([f.currency, f.reverseCharge, zeilen]);
 }
 
 /**
@@ -145,10 +150,10 @@ export function hinweisImFormular(
   felder: BewirtungFelder,
   beleg: BelegZurBewirtung,
   daten: Bewirtungsdaten,
-  { jetzt, geladen, betraege }: Hoehenstand,
+  /** `betraege`: die Höhe, die der Server beim Öffnen gespeichert hatte; `hoeheGleich`: Das Formular trägt sie noch (hoehenstand) */
+  { positionen, hoeheGleich, betraege }: { positionen: readonly PositionState[]; hoeheGleich: boolean; betraege: Bewirtungsbetraege },
 ): string | null {
-  if (!hatBewirtung(gefuellt(jetzt).map(alsKategorie))) return null;
-  const hoeheGleich = beleg.currency === betraege.currency && hoehe(jetzt) === hoehe(geladen);
+  if (!hatBewirtung(gefuellt(positionen).map(alsKategorie))) return null;
   const gleich = !eingetragen(felder, beleg, daten) && daten.fassungen.length > 0 && hoeheGleich;
   return bewirtungHinweis(gleich ? daten.fassungen : [{ ...bewirtungsangaben(felder, beleg), ...betraege, confirmed: false }, ...daten.fassungen], betraege);
 }

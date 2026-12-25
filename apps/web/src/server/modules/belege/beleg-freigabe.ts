@@ -12,7 +12,7 @@ import { buchungsvorschau, type Buchungsvorschau } from "./buchungsvorschau.ts";
 import { getDocument, type Document } from "./documents.ts";
 import { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 import { lautBelegGelesen } from "./laut-beleg.ts";
-import { loadPositionen } from "./positionen.ts";
+import { type Belegposition, loadPositionen } from "./positionen.ts";
 import { inVorlageLautKi, VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 import { type FreigabeHinweis, type FreigabeAblehnung, abgelehnt, belegVersion, nurImFormular, versionsProblem, alsAblehnung } from "./beleg-version.ts";
 
@@ -29,6 +29,15 @@ import { type FreigabeHinweis, type FreigabeAblehnung, abgelehnt, belegVersion, 
  * zeigt die Vorschau, und das Buchen verlangt dann eine ausdrückliche Bestätigung.
  */
 
+/** Jede Position samt ihrem Privatanteil, wie das Formular sie zeigt: Auf der Rechnung steht der ganze Betrag */
+const mitPrivatanteil = (positionen: readonly Belegposition[]): Belegposition[] =>
+  positionen.map((position, i) => {
+    const teile = [position, ...positionen.filter((p) => p.parentId === i + 1)];
+    const summe = (betrag: (p: Belegposition) => Cents | null) => teile.reduce((s, p) => s + (betrag(p) ?? 0), 0);
+    const originalNet = position.originalNet === null ? null : summe((p) => p.originalNet);
+    return { ...position, net: summe((p) => p.net), tax: summe((p) => p.tax), originalNet };
+  });
+
 /**
  * Was die Oberfläche vor dem Buchen im Formular prüft, bevor sie den Server fragt (NUR_BEIM_BUCHEN in
  * -beleg-pruefung.ts): Die Positionen ergeben das Gesamt laut Beleg auf den Cent, und kein gelesener Satz laut Beleg ist
@@ -40,7 +49,7 @@ async function formularPruefung(tx: Db | Tx, doc: Document): Promise<FreigabeHin
   const fremd = doc.currency !== "EUR";
   const zeige = (cents: Cents) => (fremd ? `${formatDecimal(cents)} ${doc.currency}` : formatEuro(cents));
   const saetze = amounts.map((a) => (fremd ? { net: a.originalNet ?? 0, tax: a.originalTax ?? 0 } : { net: a.net, tax: a.tax }));
-  const { gross, tip } = bewirtungsbetraege(positionen, doc.currency);
+  const { gross, tip } = bewirtungsbetraege(mitPrivatanteil(positionen), { ...doc, amounts });
   const rest = restNachTrinkgeld(restLautBeleg(doc.statedGross, saetze, Boolean(doc.reverseCharge)), tip, gross - tip);
   const hinweise: FreigabeHinweis[] = [];
   if (rest !== null && rest !== 0 && doc.statedGross !== null) {
@@ -196,7 +205,7 @@ export async function belegBuchungsvorschau(id: string): Promise<(VorschauStand 
   const stand: VorschauStand = {
     version,
     gleicheNummer: await belegeMitGleicherNummer(doc),
-    bewirtung: hospitalityNotice(await hospitalityVersions(id), positionen, doc.currency),
+    bewirtung: hospitalityNotice(await hospitalityVersions(id), positionen, { ...doc, amounts }),
   };
   const grund = nurImFormular(doc);
   if (grund) return { ...stand, problem: `${grund} Die Vorschau steht dort auf der Seite des Belegs.` };

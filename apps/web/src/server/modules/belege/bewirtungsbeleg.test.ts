@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mitPdf } from "../../pdf-leser.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
+import { pdfTextLines } from "./pdf-text.ts";
 
 /* Bewirtungsbeleg als PDF (#4055): Angaben und Rechnung zusammen, je nach Art der Datei. Alle Daten sind erfunden. */
 
@@ -52,9 +53,8 @@ describe.skipIf(!testDatabaseUrl)("Bewirtungsbeleg als PDF (Postgres, #4055)", (
       on conflict (id) do nothing`;
   });
 
-  async function beleg(bytes: Uint8Array, filename: string, { category = "bewirtung", bestaetigt = true } = {}) {
-    const { id } = await belege.uploadDocument(actor, { bytes, filename });
-    await belege.updateDocument(actor, id, {
+  const speichern = (id: string, net: number, category = "bewirtung") =>
+    belege.updateDocument(actor, id, {
       supplierName: "Gasthaus Zur Linde",
       supplierUstId: "",
       invoiceNumber: "2026-1187",
@@ -63,10 +63,14 @@ describe.skipIf(!testDatabaseUrl)("Bewirtungsbeleg als PDF (Postgres, #4055)", (
       payment: "bank",
       note: "",
       amounts: [],
-      positions: [{ category, taxRate: 1900, net: 7_000, description: "Speisen" }],
+      positions: [{ category, taxRate: 1900, net, description: "Speisen" }],
     } as unknown as DocumentInput);
+
+  async function beleg(bytes: Uint8Array, filename: string, { category = "bewirtung", bestaetigt = true } = {}) {
+    const { id } = await belege.uploadDocument(actor, { bytes, filename });
+    await speichern(id, 7_000, category);
     const version = async () => (await belege.getDocument(id))!.document.updatedAt.toISOString();
-    if (bestaetigt) await belege.confirmHospitality(actor, id, { ...ANGABEN, version: await version() });
+    if (bestaetigt) await belege.confirmHospitality(actor, id, { ...ANGABEN, version: await version(), gesehen: null });
     return id;
   }
 
@@ -75,6 +79,19 @@ describe.skipIf(!testDatabaseUrl)("Bewirtungsbeleg als PDF (Postgres, #4055)", (
     expect(foto?.filename).toBe("Bewirtungsbeleg-2026-09-10-Gasthaus-Zur-Linde-Mustermann-IT.pdf");
     expect(await seitenzahl(foto?.pdf)).toBe(2);
     expect(await seitenzahl((await voucher.hospitalityVoucherFile(await beleg(pdfMitSeiten(2), "rechnung.pdf")))?.pdf)).toBe(3);
+  }, 60_000);
+
+  it("sagt auf dem Beleg, ob dieser Stand bestätigt, seitdem geändert oder storniert ist", async () => {
+    const id = await beleg(KAPUTTES_JPEG, "stand.jpg");
+    const inhalt = async () => ((await pdfTextLines((await voucher.hospitalityVoucherFile(id))!.pdf)) ?? []).map((zeile) => zeile.text).join(" ");
+    expect(await inhalt()).toMatch(/Bestätigt am/);
+    await speichern(id, 8_000);
+    const geaendert = await inhalt();
+    expect(geaendert).toContain("Seit der letzten Bestätigung geändert");
+    expect(geaendert).not.toMatch(/storniert/i);
+    await belege.bookDocument(actor, id);
+    await belege.cancelDocument(actor, id, { reason: "Falsches Datum" }, "2026-09-20");
+    expect(await inhalt()).toMatch(/storniert/i);
   }, 60_000);
 
   it("kommt auch, wenn sich die Rechnung nicht abbilden lässt", async () => {

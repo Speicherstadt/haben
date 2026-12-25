@@ -48,9 +48,10 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
 
   const figures = documentFigures(fields, rowState, data, locked);
   const nurBeimBuchen = NUR_BEIM_BUCHEN(rowState.positionen, gelesenUnveraendert(data, rowState, Boolean(fields.reverseCharge)));
-  const { form, error, pruefen, mitFeldfehlern } = useFieldCheck(documentFieldErrors(fields, rowState, figures, data.today), fields.aufklappen);
+  const bewirtung = useBewirtung(data, fields, rowState);
+  const feldfehler = { ...documentFieldErrors(fields, rowState, figures, data.today), ...bewirtung.feldfehler };
+  const { form, error, pruefen, mitFeldfehlern } = useFieldCheck(feldfehler, fields.aufklappen);
   const actions = documentActions(fields, rowState, data.suppliers, Boolean(doc.abrechnung));
-  const bewirtung = useBewirtung(data, fields, rowState.positionen);
 
   // Stand, den das Formular zeigt: „Buchen“ gilt nur ihm, falls ein zweiter Tab oder die REST-API den Beleg ändert. Mit
   // eigenen Änderungen speichert „Buchen“ zuerst, was das Formular zeigt; dann gilt der neue Stand, auch wenn das Buchen

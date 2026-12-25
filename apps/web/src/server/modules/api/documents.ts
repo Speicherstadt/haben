@@ -181,7 +181,7 @@ async function load(id: string): Promise<Loaded | null> {
     ohneSphaere: await belegOhneSphaere(db, company, loaded.positionen),
     kostenstellen: await kostenstellenDerPositionen(db, loaded.positionen, false),
     assets: await assetsOfDocument(id),
-    bewirtung: currentHospitality(await hospitalityVersions(id), loaded.positionen, loaded.document.currency),
+    bewirtung: currentHospitality(await hospitalityVersions(id), loaded.positionen, { ...loaded.document, amounts: loaded.amounts }),
   };
 }
 

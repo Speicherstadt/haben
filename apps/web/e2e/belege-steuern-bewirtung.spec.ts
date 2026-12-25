@@ -72,9 +72,15 @@ test("Handy: Der Abschnitt erscheint mit der Kategorie Bewirtung und sagt, was f
   await expect(angaben()).toHaveCount(0);
   await positionOeffnen(handy);
   await waehleKategorie(kategorieFeld(handy), "bewirtung");
+  await blattFertig(handy);
+  // Ohne Betrag gingen die Angaben beim Speichern verloren; Haben fragt zuerst danach
+  await angaben().getByLabel("Anlass").fill("Relaunch");
+  await handy.locator(".action-bar").getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(bruttoFeld(handy)).toHaveAccessibleDescription(/Trag zuerst den Betrag ein\./);
   await bruttoFeld(handy).fill("119,00");
   await blattFertig(handy);
   await gesamtLautBeleg(handy).fill("119,00");
+  await angaben().getByLabel("Anlass").fill("");
 
   // Vorbelegt: man selbst mit einer leeren Zeile für den Gast, Lieferant und Belegdatum
   await expect(angaben().getByLabel("Teilnehmer")).toHaveValue(`${USER.name}\n`);

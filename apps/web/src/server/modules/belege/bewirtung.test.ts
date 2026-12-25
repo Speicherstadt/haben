@@ -86,7 +86,8 @@ describe.skipIf(!testDatabaseUrl)("Angaben zur Bewirtung (Postgres, #4055)", () 
   }
 
   const version = async (id: string) => (await belege.getDocument(id))!.document.updatedAt.toISOString();
-  const bestaetigen = async (id: string, angaben = ANGABEN) => belege.confirmHospitality(actor, id, { ...angaben, version: await version(id) });
+  const gesehen = async (id: string) => ({ version: await version(id), gesehen: (await belege.hospitalityVersions(id))[0]?.id ?? null });
+  const bestaetigen = async (id: string, angaben = ANGABEN) => belege.confirmHospitality(actor, id, { ...angaben, ...(await gesehen(id)) });
   const mitTrinkgeld = () => ({ positions: [...eingabe().positions!, TRINKGELD] }) as Partial<DocumentInput>;
   const zeilen = (id: string) =>
     sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
@@ -124,6 +125,15 @@ describe.skipIf(!testDatabaseUrl)("Angaben zur Bewirtung (Postgres, #4055)", () 
     const zuViel = await entwurf({ ...mitTrinkgeld(), statedGross: 8_300, invoiceNumber: "2026-1188" });
     expect(await freigabe.belegBuchungsvorschau(zuViel)).toMatchObject({ problem: expect.stringContaining("zu viel verteilt") });
     expect(await freigabe.belegMitVersionBuchen(actor, id, await version(id), {})).toEqual({ ok: true, gebucht: true });
+  });
+
+  it("rechnet Trinkgeld mit Privatanteil in der REST-API wie im Formular", async () => {
+    const positions = [
+      ...eingabe().positions!,
+      { ...TRINKGELD, net: 300 },
+      { category: "privatentnahme", taxRate: 0, net: 300, description: "", parentId: 3 },
+    ] as DocumentInput["positions"];
+    expect(await freigabe.belegBuchungsvorschau(await entwurf({ positions }))).not.toHaveProperty("problem");
   });
 
   it("nennt in der Buchungsvorschau der REST-API, was zur Bewirtung fehlt, und bucht trotzdem", async () => {
@@ -192,9 +202,49 @@ describe.skipIf(!testDatabaseUrl)("Angaben zur Bewirtung (Postgres, #4055)", () 
 
   it("bestätigt nur den Beleg, den man gesehen hat", async () => {
     const id = await entwurf();
-    const gesehen = await version(id);
+    const vorher = await gesehen(id);
     await belege.updateDocument(actor, id, eingabe(mitTrinkgeld()));
-    await expect(belege.confirmHospitality(actor, id, { ...ANGABEN, version: gesehen })).rejects.toThrow("zwischenzeitlich geändert");
+    await expect(belege.confirmHospitality(actor, id, { ...ANGABEN, ...vorher })).rejects.toThrow("zwischenzeitlich geändert");
+  });
+
+  it("legt aus einem zweiten Tab keine älteren Angaben über eine neuere Bestätigung", async () => {
+    const id = await entwurf();
+    const vorher = await gesehen(id);
+    await belege.confirmHospitality(actor, id, { ...ANGABEN, occasion: "Abnahme der Website", ...vorher });
+    await expect(belege.confirmHospitality(actor, id, { ...ANGABEN, ...vorher })).rejects.toThrow("zwischenzeitlich geändert");
+    expect((await belege.hospitalityVersions(id)).map((f) => f.occasion)).toEqual(["Abnahme der Website"]);
+  });
+
+  it("legt bei gleichzeitigen Klicks nur eine Fassung an", async () => {
+    const id = await entwurf();
+    const vorher = await gesehen(id);
+    await Promise.all(Array.from({ length: 6 }, () => belege.confirmHospitality(actor, id, { ...ANGABEN, ...vorher })));
+    expect(await belege.hospitalityVersions(id)).toHaveLength(1);
+  });
+
+  it("nimmt an einem abgelegten Beleg keine Angaben an", async () => {
+    const id = await entwurf();
+    await sql`update documents set abgelegt_am = now(), abgelegt_grund = 'Kein Buchungsbeleg' where id = ${id}`;
+    await expect(bestaetigen(id)).rejects.toThrow("abgelegt");
+  });
+
+  it("hält bei § 13b fest, was gezahlt wird, ohne die selbst geschuldete Steuer", async () => {
+    const positions = [{ category: "bewirtung", taxRate: 1900, net: 10_000, description: "Catering" }] as DocumentInput["positions"];
+    const id = await entwurf({ reverseCharge: "drittland", positions, statedGross: 10_000 });
+    await bestaetigen(id);
+    expect((await belege.hospitalityVersions(id))[0]).toMatchObject({ gross: 10_000, confirmed: true });
+  });
+
+  it("ergänzt einen gebuchten Beleg in Fremdwährung aus der Zeit vor den Positionen mit der Höhe laut Beleg", async () => {
+    const id = await entwurf({ currency: "CHF", exchangeRate: "0,95" });
+    await belege.bookDocument(actor, id);
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from document_splits where document_id = ${id}`;
+      await tx`update documents set category = 'bewirtung' where id = ${id}`;
+    });
+    await bestaetigen(id);
+    expect((await belege.hospitalityVersions(id))[0]).toMatchObject({ gross: 8_400, tip: 0, currency: "CHF" });
   });
 
   it("bucht auch ohne Angaben und ergänzt sie danach, ohne Buchung oder Siegel zu ändern", async () => {

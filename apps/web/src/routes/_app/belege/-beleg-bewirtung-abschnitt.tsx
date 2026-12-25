@@ -86,7 +86,7 @@ const fehler = (angaben: Bewirtungsangaben) => {
 };
 
 /** Bestätigen: im Entwurf erst speichern, was das Formular zeigt, damit die bestätigte Höhe die gespeicherte ist */
-function useBestaetigen(f: DocumentFormState, documentId: string, onFertig: () => void) {
+function useBestaetigen(f: DocumentFormState, { document: { id }, bewirtung: { fassungen } }: Detail, onFertig: () => void) {
   const router = useRouter();
   const confirm = useServerFn(confirmHospitalityFn);
   const { form, error, check } = useSubmitCheck(fehler(f.bewirtung.angaben));
@@ -95,7 +95,7 @@ function useBestaetigen(f: DocumentFormState, documentId: string, onFertig: () =
     void f.run(async () => {
       await f.mitFeldfehlern(async () => {
         if (!f.locked && f.dirty) await f.persist({ mitBewirtung: false });
-        await confirm({ data: { id: documentId, angaben: { ...f.bewirtung.angaben, version: f.version.current } } });
+        await confirm({ data: { id, angaben: { ...f.bewirtung.angaben, version: f.version.current, gesehen: fassungen[0]?.id ?? null } } });
       });
       f.setDirty(false);
       onFertig();
@@ -108,7 +108,7 @@ function useBestaetigen(f: DocumentFormState, documentId: string, onFertig: () =
 
 function Eingabe({ f, data, onFertig, onAbbrechen }: { f: DocumentFormState; data: Detail; onFertig: () => void; onAbbrechen: () => void }) {
   const { felder, angaben, hinweis } = f.bewirtung;
-  const { form, error, bestaetigen } = useBestaetigen(f, data.document.id, onFertig);
+  const { form, error, bestaetigen } = useBestaetigen(f, data, onFertig);
   const aendern = f.touch(f.bewirtung.aendern);
   // Enter im Feld schickte sonst das Belegformular ab; am gebuchten Beleg gibt es dort nichts zu speichern
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {

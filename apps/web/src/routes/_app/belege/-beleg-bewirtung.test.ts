@@ -5,14 +5,16 @@ import {
   bewirtungFelder,
   bewirtungFuerSpeichern,
   bewirtungsangaben,
+  bewirtungOhneBetrag,
   hinweisImFormular,
+  hoehenstand,
   trinkgeldSetzen,
   trinkgeldText,
 } from "./-beleg-bewirtung.ts";
 import type { DocumentRows } from "./-beleg-felder.ts";
-import type { PositionState } from "./-beleg-positionen.ts";
+import { neuePosition, type PositionState } from "./-beleg-positionen.ts";
 import { documentFieldErrors, documentFigures } from "./-beleg-pruefung.ts";
-import { detail, felder, oeffne, stand } from "./-beleg-steuer-testhilfe.ts";
+import { detail, erfasst, felder, oeffne, stand } from "./-beleg-steuer-testhilfe.ts";
 
 /*
  * Angaben zur Bewirtung im Belegformular (#4055): Trinkgeld als Position zu 0 %, der Abgleich mit dem Beleg und was das
@@ -65,6 +67,11 @@ describe("Trinkgeld im Belegformular", () => {
     expect(pruefen(mit, "90,00")).toEqual({ rest: 0, daneben: 0, fehler: null });
   });
 
+  it("gibt seinen Satz nicht an die nächste Position weiter", () => {
+    const [speisen] = rechnung();
+    expect(neuePosition(trinkgeldSetzen([speisen!], "6,00", "brutto", {}), 1900)).toMatchObject({ category: "bewirtung", taxRate: 700 });
+  });
+
   it("meldet jede andere Abweichung weiter", () => {
     expect(pruefen(trinkgeldSetzen(rechnung(), "6,00", "brutto", {}), "85,00").fehler).toMatch(/zu viel verteilt/);
     const [speisen] = rechnung();
@@ -79,6 +86,9 @@ const fassung = {
   ...{ occasion: "Relaunch der Website", participants: ["Max Mustermann", "Erika Beispiel, Beispiel GmbH"], place: "Gasthaus Zur Linde", day: "2026-12-10" },
   ...{ gross: 8_400, tip: 0, currency: "EUR" },
 };
+/** Woran das Formular merkt, ob die Höhe noch die geladene ist */
+const hoehe = (positionen: PositionState[], mehr: Partial<Parameters<typeof hoehenstand>[0]> = {}) =>
+  hoehenstand({ positionen, steuerLautBeleg: {}, currency: "EUR", reverseCharge: null, ...mehr });
 const daten = (fassungen: (typeof fassung)[] = []): Bewirtungsdaten => ({ fassungen, ich: "Max Mustermann" });
 
 describe("Angaben zur Bewirtung im Formular", () => {
@@ -114,10 +124,13 @@ describe("Angaben zur Bewirtung im Formular", () => {
   });
 
   it("weist vor dem Buchen auf das hin, was fehlt, ohne Namen", () => {
-    const hinweis = (d: Bewirtungsdaten, positionen = rechnung(), patch = {}, beleg = doc) =>
-      hinweisImFormular({ ...bewirtungFelder(doc, d), ...patch }, beleg, d, { jetzt: positionen, geladen: rechnung(), betraege: gespeichert84 });
+    const hinweis = (d: Bewirtungsdaten, positionen = rechnung(), patch = {}) =>
+      hinweisImFormular({ ...bewirtungFelder(doc, d), ...patch }, doc, d, {
+        positionen,
+        hoeheGleich: hoehe(positionen) === hoehe(rechnung()),
+        betraege: gespeichert84,
+      });
     expect(hinweis(daten())).toBe("Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.");
-    expect(hinweis(daten([fassung]), rechnung(), {}, { ...doc, currency: "CHF" })).toMatch(/seit der Bestätigung geändert/);
     expect(hinweis(daten(), rechnung(), { occasion: "Relaunch", participants: "Max Mustermann\nErika Beispiel" })).toBe(
       "Die Angaben zur Bewirtung sind noch nicht bestätigt.",
     );
@@ -132,9 +145,32 @@ describe("Angaben zur Bewirtung im Formular", () => {
     ).toBeNull();
   });
 
+  it("merkt vor dem Speichern alles, was die Höhe ändert", () => {
+    const zeile = (privat: string) => erfasst([["bewirtung", 7_059, 1_341, 1900, privat]], "brutto");
+    const vorher = zeile("");
+    expect(hoehe(vorher)).toBe(hoehe(vorher.map((p) => ({ ...p, description: "Abendessen" }))));
+    expect(hoehe(zeile("50"))).not.toBe(hoehe(vorher));
+    expect(hoehe(zeile("50"))).not.toBe(hoehe(zeile("40")));
+    expect(hoehe(vorher, { steuerLautBeleg: { 1900: "13,40" } })).not.toBe(hoehe(vorher));
+    expect(hoehe(vorher, { steuerLautBeleg: { 700: "1,00" } })).toBe(hoehe(vorher));
+    expect(hoehe(vorher, { currency: "CHF" })).not.toBe(hoehe(vorher));
+    expect(hoehe(vorher, { reverseCharge: "drittland" })).not.toBe(hoehe(vorher));
+  });
+
+  it("verlangt den Betrag, bevor Angaben an einer leeren Position beim Speichern verloren gehen", () => {
+    const leer = { ...neuePosition([], 1900), category: "bewirtung" as const };
+    const f = bewirtungFelder(doc, daten());
+    const eingetragen = { ...f, occasion: "Relaunch der Website" };
+    expect(bewirtungOhneBetrag(f, doc, daten(), [leer])).toEqual({});
+    expect(bewirtungOhneBetrag(eingetragen, doc, daten(), [leer])).toEqual({
+      [`position-betrag-${leer.key}`]: "Trag zuerst den Betrag ein. Ohne ihn speichert Haben die Angaben zur Bewirtung nicht.",
+    });
+    expect(bewirtungOhneBetrag(eingetragen, doc, daten(), [...rechnung(), leer])).toEqual({});
+  });
+
   it("gilt auch nach dem Speichern und neuen Laden nicht als bestätigt, wenn sich der Betrag geändert hat", () => {
     const mit = trinkgeldSetzen(rechnung(), "7,00", "brutto", {});
-    const neuGeladen = { jetzt: mit, geladen: mit, betraege: { gross: 9_100, tip: 700, currency: "EUR" } };
+    const neuGeladen = { positionen: mit, hoeheGleich: true, betraege: { gross: 9_100, tip: 700, currency: "EUR" } };
     const d = daten([fassung]);
     expect(hinweisImFormular(bewirtungFelder(doc, d), doc, d, neuGeladen)).toMatch(/seit der Bestätigung geändert/);
     const bestaetigt = daten([{ ...fassung, gross: 9_100, tip: 700 }, fassung]);

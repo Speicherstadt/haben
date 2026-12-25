@@ -83,7 +83,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API und KI-Assistent: Angaben zur Bewirt
   };
   const bestaetigen = async (id: string) => {
     const version = (await belege.getDocument(id))!.document.updatedAt.toISOString();
-    await belege.confirmHospitality(actor, id, { ...ANGABEN, version });
+    await belege.confirmHospitality(actor, id, { ...ANGABEN, version, gesehen: null });
   };
 
   it("liefert die Angaben mit dem Zeitpunkt der Bestätigung, und ein PATCH lässt sie stehen", async () => {

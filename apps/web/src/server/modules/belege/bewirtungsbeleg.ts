@@ -73,13 +73,18 @@ export async function hospitalityVoucherFile(documentId: string): Promise<{ pdf:
     .from(schema.documents)
     .leftJoin(c, eq(c.documentId, schema.documents.id))
     .where(eq(schema.documents.id, documentId));
-  const [fassungen, positionen] = await Promise.all([hospitalityVersions(documentId), loadPositionen(documentId)]);
+  const a = schema.documentAmounts;
+  const [fassungen, positionen, amounts] = await Promise.all([
+    hospitalityVersions(documentId),
+    loadPositionen(documentId),
+    db.select().from(a).where(eq(a.documentId, documentId)),
+  ]);
   const [jetzt] = fassungen;
   if (!zeile || !jetzt || !hatBewirtung(positionen)) return null;
 
   const { doc, storniert } = zeile;
   const firma = await loadCompany();
-  const betraege = bewirtungsbetraege(positionen, doc.currency);
+  const betraege = bewirtungsbetraege(positionen, { ...doc, amounts });
   const beleg: Bewirtungsbeleg = {
     firma,
     rechnung: { aussteller: doc.supplierName, nummer: doc.invoiceNumber, datum: doc.documentDate, datei: doc.filename, sha256: doc.sha256 },

@@ -13,6 +13,8 @@ import {
 
 /* Angaben zur Bewirtung (#4055): § 4 Abs. 5 Satz 1 Nr. 2 EStG, BMF 19.11.2025 (BStBl I S. 1938). Alle Namen und Beträge erfunden. */
 
+const EURO = { currency: "EUR", reverseCharge: null, amounts: [] };
+
 const angaben: Bewirtungsangaben = {
   occasion: "Abstimmung zum Relaunch der Website",
   participants: ["Max Mustermann", "Erika Beispiel, Beispiel GmbH"],
@@ -58,7 +60,7 @@ describe("Positionen einer Bewirtung", () => {
       position(0, 600, 0, "Trinkgeld"),
       position(1900, 1_000, 190, "Parken", "reisekosten"),
     ];
-    expect(bewirtungsbetraege(positionen, "EUR")).toEqual(betraege);
+    expect(bewirtungsbetraege(positionen, EURO)).toEqual(betraege);
   });
 
   it("nimmt bei Fremdwährung die Beträge laut Beleg, damit ein neuer Kurs nichts ändert", () => {
@@ -66,7 +68,42 @@ describe("Positionen einer Bewirtung", () => {
       { ...position(1900, 4_600, 874), originalNet: 5_000 },
       { ...position(0, 460, 0, "Trinkgeld"), originalNet: 500 },
     ];
-    expect(bewirtungsbetraege(positionen, "USD")).toEqual({ gross: 6_450, tip: 500, currency: "USD" });
+    const amounts = [
+      { taxRate: 1900, originalNet: 5_000, originalTax: 950 },
+      { taxRate: 0, originalNet: 500, originalTax: 0 },
+    ];
+    expect(bewirtungsbetraege(positionen, { currency: "USD", reverseCharge: null, amounts })).toEqual({ gross: 6_450, tip: 500, currency: "USD" });
+  });
+
+  it("nimmt bei Fremdwährung die Steuer laut Beleg auf den Cent, bei gemischten Kategorien anteilig", () => {
+    // 119,00 CHF zu 7 %: aus dem Netto gerechnet wären es 118,99
+    const amounts = [{ taxRate: 700, originalNet: 11_121, originalTax: 779 }];
+    const chf = { currency: "CHF", reverseCharge: null, amounts };
+    const allein = [
+      { ...position(700, 5_000, 350), originalNet: 5_560 },
+      { ...position(700, 5_000, 350), originalNet: 5_561 },
+    ];
+    expect(bewirtungsbetraege(allein, chf).gross).toBe(11_900);
+    expect(bewirtungsbetraege([allein[0]!, { ...allein[1]!, category: "buero" }], chf).gross).toBe(5_560 + 389);
+  });
+
+  it("liest an einem gebuchten Beleg aus der Zeit vor den Positionen die Fremdwährung aus den Beträgen", () => {
+    const amounts = [
+      { taxRate: 700, originalNet: 5_794, originalTax: 406 },
+      { taxRate: 1900, originalNet: 1_849, originalTax: 351 },
+    ];
+    const altbestand = [
+      { ...position(700, 5_504, 386), originalNet: null },
+      { ...position(1900, 1_757, 334), originalNet: null },
+    ];
+    expect(bewirtungsbetraege(altbestand, { currency: "CHF", reverseCharge: null, amounts }).gross).toBe(8_400);
+  });
+
+  it("zählt bei § 13b und Erwerb nur, was gezahlt wird", () => {
+    const catering = [position(1900, 10_000, 1_900)];
+    expect(bewirtungsbetraege(catering, { ...EURO, reverseCharge: "drittland" }).gross).toBe(10_000);
+    const amounts = [{ taxRate: 1900, originalNet: 12_000, originalTax: 2_280 }];
+    expect(bewirtungsbetraege([{ ...catering[0]!, originalNet: 12_000 }], { currency: "USD", reverseCharge: "drittland", amounts }).gross).toBe(12_000);
   });
 });
 
@@ -128,9 +165,7 @@ describe("bewirtungsstand und Hinweis vor dem Buchen", () => {
     expect(bewirtungHinweis([fassung({ confirmed: false, occasion: "" })], betraege)).toBe("Zur Bewirtung fehlt noch der Anlass.");
     expect(bewirtungHinweis([fassung({ confirmed: false, participants: [] })], betraege)).toBe("Zur Bewirtung fehlen noch die Teilnehmer.");
     // Der eigene Name ist vorbelegt: „Teilnehmer fehlen“ schickte an die falsche Stelle
-    expect(bewirtungHinweis([fassung({ confirmed: false, participants: ["Max Mustermann"] })], betraege)).toBe(
-      "Zur Bewirtung fehlt noch mindestens ein Gast.",
-    );
+    expect(bewirtungHinweis([fassung({ confirmed: false, participants: ["Max Mustermann"] })], betraege)).toBe("Zur Bewirtung fehlt noch mindestens ein Gast.");
     expect(bewirtungHinweis([fassung({ confirmed: false, occasion: "", participants: ["Max Mustermann"] })], betraege)).toBe(
       "Zur Bewirtung fehlen noch Anlass und mindestens ein Gast.",
     );

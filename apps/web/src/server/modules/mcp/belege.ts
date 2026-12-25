@@ -1,4 +1,4 @@
-import { gemischterAbzug, gespeicherterAnteil, hatBewirtung } from "@haben/core";
+import { type BelegDerBewirtung, gemischterAbzug, gespeicherterAnteil, hatBewirtung } from "@haben/core";
 import { z } from "zod";
 import {
   abrechnungPrivatteil,
@@ -149,23 +149,23 @@ export async function beleg({ id }: { id: string }, link: Link, today: string) {
           ...(fremd && p.originalNet !== null ? { nettoWaehrung: euro(p.originalNet) } : {}),
         })),
     privatanteil: privatanteil(privat, inEuro),
-    bewirtung: bewirtung(await hospitalityVersions(id), positionen, d.currency),
+    bewirtung: bewirtung(await hospitalityVersions(id), positionen, { ...d, amounts }),
     offenePunkte: d.lockedAt ? [] : bookingIssues({ ...d, inVorlage }, amounts, today, positionen, { ...company, betriebe, ohneSphaere }),
     link: link(`/belege/${id}`),
   };
 }
 
 /** Angaben zur Bewirtung (#4055); statt der Namen nur ihre Zahl: Der KI-Dienst braucht sie nicht, um zu sagen, was fehlt */
-function bewirtung(fassungen: readonly HospitalityVersion[], positionen: readonly Belegposition[], currency: string) {
+function bewirtung(fassungen: readonly HospitalityVersion[], positionen: readonly Belegposition[], beleg: BelegDerBewirtung) {
   if (!hatBewirtung(positionen)) return null;
-  const angaben = currentHospitality(fassungen, positionen, currency);
+  const angaben = currentHospitality(fassungen, positionen, beleg);
   return {
     anlass: text(angaben?.occasion ?? ""),
     ort: text(angaben?.place ?? ""),
     tag: angaben?.day ?? null,
     teilnehmerzahl: angaben?.participants.length ?? 0,
     bestaetigtAm: angaben?.confirmedAt?.toISOString() ?? null,
-    hinweis: hospitalityNotice(fassungen, positionen, currency),
+    hinweis: hospitalityNotice(fassungen, positionen, beleg),
   };
 }
 
