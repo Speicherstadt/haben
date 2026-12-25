@@ -87,19 +87,29 @@ async function mitAnlagegut(q: Db | Tx, documentId: string): Promise<boolean> {
  * Aufladungen mit Rest, die der Beleg verbrauchen kann, die beim selben Anbieter zuerst. Auch die übrigen stehen in der Liste: Die
  * Bank nennt den Anbieter oft anders als seine Rechnung. Leer, wo der Server die Verrechnung ablehnt.
  */
-export async function topUpCandidates(documentId: string, q: Db | Tx = db): Promise<Aufladungsrest[]> {
+export async function topUpCandidates(documentId: string, q: Db | Tx = db): Promise<(Aufladungsrest & { earliest: string })[]> {
   if (!aufRechtsformAngeboten(AUFLADUNG.kind, (await loadCompany(q)).rechtsform)) return [];
   const offen = (await aufladungen(q)).filter((a) => a.rest > 0);
   if (offen.length === 0) return [];
   const [doc] = await q
-    .select({ status: schema.documents.status, payment: schema.documents.payment, supplier: schema.documents.supplierName })
+    .select({
+      status: schema.documents.status,
+      payment: schema.documents.payment,
+      supplier: schema.documents.supplierName,
+      documentDate: schema.documents.documentDate,
+    })
     .from(schema.documents)
     .where(eq(schema.documents.id, documentId));
   if (doc?.status !== "gebucht" || doc.payment !== "bank" || (await openAmount(documentId, q)) <= 0) return [];
   if ((await istStorniert(q, documentId)) || (await mitAnlagegut(q, documentId))) return [];
   const name = lieferant(doc.supplier);
   const passt = (a: Aufladungsrest) => name !== "" && lieferant(a.counterparty) === name;
-  return [...offen.filter(passt), ...offen.filter((a) => !passt(a))];
+  return [...offen.filter(passt), ...offen.filter((a) => !passt(a))].map((a) => ({ ...a, earliest: fruehesterTag(doc.documentDate, a) }));
+}
+
+/** Verbraucht ist das Guthaben erst, wenn Rechnung und Aufladung da sind: der spätere der beiden Tage */
+function fruehesterTag(belegtag: string | null, aufladung: Aufladungsrest): string {
+  return belegtag && belegtag > aufladung.date ? belegtag : aufladung.date;
 }
 
 async function istStorniert(q: Db | Tx, documentId: string): Promise<boolean> {
@@ -125,8 +135,7 @@ async function pruefe(tx: Tx, doc: Beleg, aufladung: Aufladungsrest, { amount, d
   if (aufladung.rest <= 0) throw new SettlementError("Das Guthaben dieser Aufladung ist aufgebraucht.");
   const moeglich = Math.min(offen, aufladung.rest);
   if (amount > moeglich) throw new SettlementError(`Mehr als ${formatEuro(moeglich)} lassen sich nicht verrechnen.`);
-  const belegtag = doc.documentDate ?? "";
-  const frueheste = belegtag > aufladung.date ? belegtag : aufladung.date;
+  const frueheste = fruehesterTag(doc.documentDate, aufladung);
   if (date < frueheste) {
     throw new SettlementError(`Das Datum liegt vor dem ${formatDate(frueheste)}. Verbraucht ist das Guthaben erst, wenn Rechnung und Aufladung da sind.`);
   }
@@ -163,7 +172,7 @@ export async function settleWithTopUp(actor: string, input: z.input<typeof topUp
         settlementId: randomUUID(),
         date: parsed.date,
         amount,
-        note: parsed.note || `Aufladung vom ${formatDate(aufladung.date)}`,
+        note: parsed.note,
         createdBy: actor,
       })
       .returning({ id: schema.documentSettlements.id });

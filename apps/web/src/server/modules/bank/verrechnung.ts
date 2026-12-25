@@ -289,8 +289,8 @@ export async function reverseSettlement(actor: string, id: string, date: string,
     }
     if (parsed.date > today()) throw new SettlementError("Das Datum der Aufhebung liegt in der Zukunft.");
     await pruefeJahrOffen(tx, parsed.date);
-    /** Notiz der Gegenzeile: sie nennt die Aufhebung und, wenn angegeben, den Grund */
-    const aufhebung = (alt: string) => (parsed.note ? `Aufhebung: ${alt} (${parsed.note})` : `Aufhebung: ${alt}`);
+    /** Notiz der Gegenzeile: die Aufhebung, der Grund der Verrechnung (mit einer Aufladung optional) und der der Aufhebung */
+    const aufhebung = (alt: string) => `Aufhebung${alt ? `: ${alt}` : ""}${parsed.note ? ` (${parsed.note})` : ""}`;
     // Die Gegenzeilen sind selbst ein Paar: beide mit derselben, neuen Kennung. Mit einer Aufladung ist es nur die des Belegs
     const seiten = partner ? [row, partner] : [row];
     const settlementId = randomUUID();

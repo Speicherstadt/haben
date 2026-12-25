@@ -319,7 +319,7 @@ export function aufladungPosting(angabe: KategorieAngabe, amount: Cents, kontenr
 export function guthabenVerrechnungPosting(amount: Cents, kategorie: DirektKategorie, kontenrahmen: Kontenrahmen): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
   // Die Aufladung rückwärts, mit der Verbindlichkeit an Stelle der Bank
-  return aufladungPosting({ kategorie, steuersatz: 0 }, -amount as Cents, kontenrahmen).map((zeile) =>
+  return aufladungPosting({ kategorie, steuersatz: 0 }, -amount, kontenrahmen).map((zeile) =>
     zeile.account === accounts.bank ? { ...zeile, account: accounts.verbindlichkeiten } : zeile,
   );
 }

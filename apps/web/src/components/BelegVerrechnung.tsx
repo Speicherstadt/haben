@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import { getDocumentSettlements, reverseSettlementFn, settleDocumentsFn } from "../server/functions/documents.ts";
+import { getDocumentSettlements, reverseSettlementFn, settleDocumentsFn, settleWithTopUpFn } from "../server/functions/documents.ts";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -15,9 +15,35 @@ type Aktion = ReturnType<typeof useAction>;
 /** Datum als Text; Belegdaten sind optional, ein leerer Wert bleibt leer statt „Invalid Date“ */
 const tag = (wert: string | null | undefined) => (wert ? formatDate(wert) : "ohne Datum");
 
+/** Womit die Karte verrechnet, je nachdem, was es für den Beleg gibt */
+const WORTE = {
+  beleg: {
+    satz: "Gutschrift und Rechnung desselben Lieferanten gleichen sich ohne Zahlung aus.",
+    knopf: "Mit einem Beleg verrechnen",
+    feld: "Gegenbeleg",
+    hinweis: "Offene Belege desselben Lieferanten mit umgekehrtem Vorzeichen",
+    fehlt: "Wähle den Gegenbeleg.",
+  },
+  aufladung: {
+    satz: "Aufgeladenes Guthaben gleicht den Beleg ohne weitere Zahlung aus.",
+    knopf: "Mit einer Aufladung verrechnen",
+    feld: "Aufladung",
+    hinweis: "Aufladungen mit Guthaben, die desselben Lieferanten zuerst",
+    fehlt: "Wähle die Aufladung.",
+  },
+  beides: {
+    satz: "Eine Gutschrift desselben Lieferanten oder aufgeladenes Guthaben gleicht den Beleg ohne weitere Zahlung aus.",
+    knopf: "Mit Beleg oder Aufladung verrechnen",
+    feld: "Verrechnen mit",
+    hinweis: "Offene Belege desselben Lieferanten mit umgekehrtem Vorzeichen oder Aufladungen mit Guthaben",
+    fehlt: "Wähle den Gegenbeleg oder die Aufladung.",
+  },
+} as const;
+const worte = (belege: boolean, aufladungen: boolean) => WORTE[!aufladungen ? "beleg" : belege ? "beides" : "aufladung"];
+
 /**
- * Verrechnung zweier Eingangsbelege ohne Zahlung (#274): eine Gutschrift des Lieferanten gleicht eine
- * oder mehrere Rechnungen aus. Beide Belege bleiben erhalten, es entsteht kein Bankumsatz. Der Betrag
+ * Verrechnung eines Eingangsbelegs ohne Zahlung: Eine Gutschrift des Lieferanten gleicht eine oder mehrere Rechnungen aus
+ * (#274), oder die Rechnung verbraucht das Guthaben einer Aufladung (#1908). Es entsteht kein Bankumsatz. Der Betrag
  * darf den offenen Rest keiner der beiden Seiten überschreiten; bei Teilverrechnung bleibt der Rest offen.
  */
 export function BelegVerrechnung({ documentId, supplier, readOnly }: { documentId: string; supplier: string | null; readOnly: boolean }) {
@@ -48,14 +74,19 @@ export function BelegVerrechnung({ documentId, supplier, readOnly }: { documentI
   // bliebe sonst mit einem zweiten "aufheben"-Knopf stehen. Beide Seiten ausblenden, wie in document-allocations.ts
   const aufgehoben = new Set(daten.settlements.map((s) => s.reversesId).filter((id): id is string => id !== null));
   const sichtbar = daten.settlements.filter((s) => !s.reversesId && !aufgehoben.has(s.id));
-  const kannVerrechnen = !readOnly && daten.open !== 0 && daten.candidates.length > 0;
+  const kannVerrechnen = !readOnly && daten.open !== 0 && daten.candidates.length + daten.topUps.length > 0;
   if (!kannVerrechnen && sichtbar.length === 0) return null;
+
+  const zuSehen = worte(
+    daten.candidates.length > 0 || sichtbar.some((s) => s.counterDocumentId),
+    daten.topUps.length > 0 || sichtbar.some((s) => s.counterAllocationId),
+  );
 
   return (
     <section className="card" aria-labelledby="verrechnung-titel">
       <h2 id="verrechnung-titel">Verrechnung</h2>
       <p className="small muted">
-        Gutschrift und Rechnung desselben Lieferanten gleichen sich ohne Zahlung aus. Offen: <span className="amount">{formatEuro(daten.open)}</span>
+        {zuSehen.satz} Offen: <span className="amount">{formatEuro(daten.open)}</span>
       </p>
       {sichtbar.length > 0 && (
         <ul className="plain-list">
@@ -66,7 +97,7 @@ export function BelegVerrechnung({ documentId, supplier, readOnly }: { documentI
       )}
       {kannVerrechnen && !offen && (
         <button type="button" className="btn" onClick={() => setOffen(true)}>
-          Mit einem Beleg verrechnen
+          {worte(daten.candidates.length > 0, daten.topUps.length > 0).knopf}
         </button>
       )}
       {offen && <VerrechnenFormular daten={daten} v={verrechnen} action={action} abbrechen={() => setOffen(false)} />}
@@ -89,26 +120,40 @@ function useVerrechnen({
   holen: () => Promise<void>;
   schliessen: () => void;
 }) {
-  const verrechnen = useServerFn(settleDocumentsFn);
+  const mitBeleg = useServerFn(settleDocumentsFn);
+  const mitAufladung = useServerFn(settleWithTopUpFn);
   const [counterId, setCounterId] = useState("");
   const [betrag, setBetrag] = useState("");
   const [grund, setGrund] = useState("");
   const [datum, setDatum] = useState(germanDay);
-  const kandidat = daten?.candidates.find((c) => c.id === counterId);
-  const moeglich = daten && kandidat ? Math.min(Math.abs(daten.open), Math.abs(kandidat.rest)) : 0;
+  const aufladung = daten?.topUps.find((a) => a.id === counterId);
+  const gegenseite = aufladung ?? daten?.candidates.find((c) => c.id === counterId);
+  const moeglich = daten && gegenseite ? Math.min(Math.abs(daten.open), Math.abs(gegenseite.rest)) : 0;
   const cents = parseEuro(betrag);
   const pruefung = useSubmitCheck({
-    counter: counterId ? null : "Wähle den Gegenbeleg.",
+    counter: gegenseite ? null : worte(!!daten?.candidates.length, !!daten?.topUps.length).fehlt,
     betrag: cents !== null && cents > 0 ? null : amountError("einen Betrag über 0", 4_990),
     datum: datum ? null : "Wähle den Tag der Aufrechnung.",
-    grund: grund.trim() ? null : "Trag den Grund der Verrechnung ein, etwa „Gutschrift Rechnung 12345“.",
+    // Was eine Aufladung verbraucht, sagt schon der Beleg; bei einer Gutschrift nennt der Grund die Rechnung
+    grund: aufladung || grund.trim() ? null : "Trag den Grund der Verrechnung ein, etwa „Gutschrift Rechnung 12345“.",
   });
+
+  /** Belegt Betrag und Tag vor: das Mögliche, bei einer Aufladung am Tag, an dem Rechnung und Guthaben da sind */
+  const waehlen = (id: string) => {
+    setCounterId(id);
+    const topUp = daten?.topUps.find((a) => a.id === id);
+    const gewaehlt = topUp ?? daten?.candidates.find((c) => c.id === id);
+    if (daten && gewaehlt) setBetrag(formatDecimal(Math.min(Math.abs(daten.open), Math.abs(gewaehlt.rest))));
+    setDatum(topUp?.earliest ?? germanDay());
+  };
 
   const speichern = () =>
     action
       .run(async () => {
         if (cents === null) return;
-        await verrechnen({ data: { documentId, counterDocumentId: counterId, amount: cents, date: datum, note: grund.trim() } });
+        const angaben = { documentId, amount: cents, date: datum, note: grund.trim() };
+        if (aufladung) await mitAufladung({ data: { ...angaben, allocationId: aufladung.id } });
+        else await mitBeleg({ data: { ...angaben, counterDocumentId: counterId } });
         schliessen();
         setCounterId("");
         setBetrag("");
@@ -118,7 +163,7 @@ function useVerrechnen({
         if (ok) void holen();
       });
 
-  return { counterId, setCounterId, betrag, setBetrag, grund, setGrund, datum, setDatum, moeglich, pruefung, speichern };
+  return { counterId, waehlen, aufladung, betrag, setBetrag, grund, setGrund, datum, setDatum, moeglich, pruefung, speichern };
 }
 
 /** Aufheben einer Verrechnung; es wirkt am Tag der Aufhebung, deshalb fragt es ein eigenes Datum ab (heute vorbelegt) */
@@ -171,7 +216,9 @@ function VerrechnungZeile({
     <li style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
       <span className="mono">{tag(s.date)}</span>
       <span>
-        mit Beleg vom {tag(s.counterDate)} · {s.counterSupplier ?? supplier ?? ""} · {formatEuro(s.counterGross ?? 0)}
+        {s.counterAllocationId
+          ? `mit Aufladung vom ${tag(s.topUpDate)} · ${s.topUpCounterparty ?? ""} · ${formatEuro(Math.abs(s.topUpAmount ?? 0))}`
+          : `mit Beleg vom ${tag(s.counterDate)} · ${s.counterSupplier ?? supplier ?? ""} · ${formatEuro(s.counterGross ?? 0)}`}
       </span>
       <span className="amount">{formatEuro(s.amount)}</span>
       {s.note && <span className="small muted">{s.note}</span>}
@@ -196,11 +243,11 @@ function VerrechnungZeile({
           <Field label="Grund (optional)">
             {(control) => <input {...control} value={aufheben.grund} onChange={(e) => aufheben.setGrund(e.target.value)} />}
           </Field>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            Aufheben
-          </button>
           <button type="button" className="btn" onClick={() => aufheben.setId(null)} disabled={busy}>
             Abbrechen
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            Aufheben
           </button>
         </form>
       )}
@@ -208,8 +255,30 @@ function VerrechnungZeile({
   );
 }
 
-/** Formular einer neuen Verrechnung: Gegenbeleg, Betrag (vorbelegt mit dem Möglichen), Tag und Grund */
+/** Auswahl der Gegenseite; gibt es Belege und Aufladungen, je eine Gruppe */
+function Gegenseiten({ daten }: { daten: Daten }) {
+  const belege = daten.candidates.map((c) => (
+    <option key={c.id} value={c.id}>
+      {tag(c.date)} · {formatEuro(c.gross)} · offen {formatEuro(c.rest)}
+    </option>
+  ));
+  const aufladungen = daten.topUps.map((a) => (
+    <option key={a.id} value={a.id}>
+      {tag(a.date)} · übrig {formatEuro(a.rest)} · {a.counterparty || a.purpose}
+    </option>
+  ));
+  if (belege.length === 0 || aufladungen.length === 0) return [...belege, ...aufladungen];
+  return (
+    <>
+      <optgroup label="Belege">{belege}</optgroup>
+      <optgroup label="Aufladungen">{aufladungen}</optgroup>
+    </>
+  );
+}
+
+/** Formular einer neuen Verrechnung: Gegenbeleg oder Aufladung, Betrag (vorbelegt mit dem Möglichen), Tag und Grund */
 function VerrechnenFormular({ daten, v, action, abbrechen }: { daten: Daten; v: ReturnType<typeof useVerrechnen>; action: Aktion; abbrechen: () => void }) {
+  const texte = worte(daten.candidates.length > 0, daten.topUps.length > 0);
   return (
     <form
       ref={v.pruefung.form}
@@ -218,25 +287,13 @@ function VerrechnenFormular({ daten, v, action, abbrechen }: { daten: Daten; v: 
         e.preventDefault();
         if (v.pruefung.check()) void v.speichern();
       }}
-      style={{ display: "grid", gap: 12, marginTop: 12 }}
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, marginTop: 12 }}
     >
-      <Field label="Gegenbeleg" hint="Offene Belege desselben Lieferanten mit umgekehrtem Vorzeichen" error={v.pruefung.error("counter")}>
+      <Field label={texte.feld} hint={texte.hinweis} error={v.pruefung.error("counter")}>
         {(control) => (
-          <select
-            {...control}
-            value={v.counterId}
-            onChange={(e) => {
-              v.setCounterId(e.target.value);
-              const c = daten.candidates.find((x) => x.id === e.target.value);
-              if (c) v.setBetrag(formatDecimal(Math.min(Math.abs(daten.open), Math.abs(c.rest))));
-            }}
-          >
+          <select {...control} value={v.counterId} onChange={(e) => v.waehlen(e.target.value)}>
             <option value="">bitte wählen</option>
-            {daten.candidates.map((c) => (
-              <option key={c.id} value={c.id}>
-                {tag(c.date)} · {formatEuro(c.gross)} · offen {formatEuro(c.rest)}
-              </option>
-            ))}
+            <Gegenseiten daten={daten} />
           </select>
         )}
       </Field>
@@ -245,19 +302,31 @@ function VerrechnenFormular({ daten, v, action, abbrechen }: { daten: Daten; v: 
           <input {...control} className="amount" inputMode="decimal" value={v.betrag} onChange={(e) => v.setBetrag(e.target.value)} placeholder="0,00" />
         )}
       </Field>
-      <Field label="Tag der Aufrechnung" hint="verrechnet wird an diesem Tag, nicht rückwirkend" error={v.pruefung.error("datum")}>
-        {(control) => <DatumFeld {...control} required value={v.datum} onChange={(wert) => v.setDatum(wert)} />}
+      <Field
+        label="Tag der Aufrechnung"
+        hint={
+          v.aufladung
+            ? `frühestens der ${tag(v.aufladung.earliest)}, der spätere Tag von Beleg und Aufladung`
+            : "verrechnet wird an diesem Tag, nicht rückwirkend"
+        }
+        error={v.pruefung.error("datum")}
+      >
+        {(control) => <DatumFeld {...control} required min={v.aufladung?.earliest} value={v.datum} onChange={(wert) => v.setDatum(wert)} />}
       </Field>
-      <Field label="Grund" hint="etwa „Gutschrift Rechnung 12345“" error={v.pruefung.error("grund")}>
-        {(control) => <input {...control} required value={v.grund} onChange={(e) => v.setGrund(e.target.value)} />}
+      <Field
+        label={v.aufladung ? "Grund (optional)" : "Grund"}
+        hint={v.aufladung ? undefined : "etwa „Gutschrift Rechnung 12345“"}
+        error={v.pruefung.error("grund")}
+      >
+        {(control) => <input {...control} required={!v.aufladung} value={v.grund} onChange={(e) => v.setGrund(e.target.value)} />}
       </Field>
       <NoticeBanner notice={action.notice} />
-      <div style={{ display: "flex", gap: 8 }}>
-        <button type="submit" className="btn btn-primary" disabled={action.busy}>
-          Verrechnen
-        </button>
+      <div className="actions">
         <button type="button" className="btn" onClick={abbrechen} disabled={action.busy}>
           Abbrechen
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={action.busy}>
+          Verrechnen
         </button>
       </div>
     </form>

@@ -184,10 +184,11 @@ describe.skipIf(!testDatabaseUrl)("Aufladung mit einer Rechnung verrechnen (Post
     expect(await bank.openAmount(rechnung)).toBe(30_00);
     expect(await rest(rechnung, guthaben)).toBe(90_00);
     const zeilen = await bank.listSettlements(rechnung);
-    expect(zeilen.map((z) => [z.date, z.amount, z.reversesId])).toEqual([
-      ["2025-12-15", -30_00, null],
-      ["2026-01-08", 30_00, id],
+    expect(zeilen.map((z) => [z.date, z.amount, z.reversesId, z.note])).toEqual([
+      ["2025-12-15", -30_00, null, ""],
+      ["2026-01-08", 30_00, id, "Aufhebung (falsche Aufladung)"],
     ]);
+    expect(zeilen[0]).toMatchObject({ counterAllocationId: guthaben, topUpDate: "2025-11-10", topUpCounterparty: "Funknetz Mobil", topUpAmount: -90_00 });
     // Die Gegenbuchung dreht beide Zeilen um, das alte Jahr bleibt unverändert
     expect(await buchungen()).toEqual(["1600/3000/0/", "4920/0/3000/keineVSt", "4920/3000/0/keineVSt", "1600/0/3000/"]);
     expect(summeAusgaben(await reports.euerForYear(2025))).toBe(90_00);
