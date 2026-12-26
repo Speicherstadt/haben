@@ -114,20 +114,26 @@ export function invoiceRevenueShares(
   return new Map(steuern.map(({ rate, base }) => [rate, erloeseInEuro(jeSatz.get(rate) ?? [], waehrung.kurs, base)]));
 }
 
-/** Nimmt den Erlös einer Teilleistung dort weg, wo er steht, höchstens bis zu dem, was die Schlussrechnung dort berechnet */
-function ziehtDortAb(base: Cents, zeilen: readonly KostenstellenBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
-  const erloese = zeilen.map((zeile) => dort.reduce((summe, erloes) => (gruppe(erloes) === gruppe(zeile) ? summe + erloes.net : summe), 0));
-  const woanders = dort.reduce((summe, { net }) => summe + net, 0) - erloese.reduce((summe, net) => summe + net, 0);
-  // Jede Position mit ihrem Vorzeichen: Ein Nachlass als eigene Zeile mindert beide Belege, statt den Abzug zu verschieben
-  const dortAb = distribute(base, [...erloese, woanders])
-    .slice(0, -1)
-    .map((anteil, i) => {
-      const { betrag } = zeilen[i]!;
-      return Math.sign(anteil) === Math.sign(betrag) ? Math.sign(anteil) * Math.min(Math.abs(anteil), Math.abs(betrag)) : 0;
-    });
-  // Fehlt ein solcher Nachlass in der Schlussrechnung, ginge hier mehr ab als die Teilleistung: Dann überall anteilig weniger
-  const zuViel = (dortAb.reduce((summe, betrag) => summe + betrag, 0) - base) * Math.sign(base) > 0;
-  return zuViel ? distribute(base, dortAb) : dortAb;
+/**
+ * Nimmt den Erlös einer Teilleistung dort weg, wo er steht: eine Leistung höchstens bis zu dem, was die Schlussrechnung dort
+ * berechnet, einen Nachlass ganz. Fehlt er in der Schlussrechnung, bekommt `zeilen` dafür eine eigene. Berechnet sie zu dem
+ * Satz weniger, als abgeht, bleibt hier alles auf null: Zwei KOST1 mit entgegengesetztem Vorzeichen passen in keinen DATEV-Satz.
+ */
+function ziehtDortAb(base: Cents, zeilen: KostenstellenBetrag[], dort: readonly InvoiceRevenuePosition[]): Cents[] {
+  const gesamt = zeilen.reduce((summe, { betrag }) => summe + betrag, 0);
+  const vorzeichen = Math.sign(gesamt);
+  if (vorzeichen * (gesamt - base) < 0) return zeilen.map(() => 0);
+  const erloese = new Map<string, Kostenstellen & { net: Cents }>();
+  for (const { net, kost1, kost2 } of dort) {
+    const bisher = erloese.get(gruppe({ kost1, kost2 }));
+    erloese.set(gruppe({ kost1, kost2 }), { net: (bisher?.net ?? 0) + net, ...(kost1 ? { kost1 } : {}), ...(kost2 ? { kost2 } : {}) });
+  }
+  const genannt = new Set(zeilen.map(gruppe));
+  const fehlend = [...erloese.values()].filter((erloes) => !genannt.has(gruppe(erloes)));
+  zeilen.push(...fehlend.filter(({ net }) => vorzeichen * net < 0).map(({ net: _, ...kostenstellen }) => ({ betrag: 0, ...kostenstellen })));
+  const woanders = fehlend.filter(({ net }) => vorzeichen * net > 0).reduce((summe, { net }) => summe + net, 0);
+  const anteile = distribute(base, [...zeilen.map((zeile) => erloese.get(gruppe(zeile))?.net ?? 0), woanders]);
+  return zeilen.map(({ betrag }, i) => vorzeichen * Math.min(vorzeichen * anteile[i]!, Math.max(vorzeichen * betrag, 0)));
 }
 
 /**

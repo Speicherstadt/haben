@@ -92,25 +92,23 @@ describe("Teilleistung in der Schlussrechnung (#4140)", () => {
     });
   });
 
-  it("fehlt ihr Nachlass in der Schlussrechnung, geht bei ihrer Kostenstelle entsprechend weniger ab", () => {
+  it("nimmt einen Nachlass zurück, der in der Schlussrechnung fehlt oder dort kleiner ist", () => {
     const erloese = [
       { ...PV, net: 50_000 },
       { ...OHNE, net: -20_000 },
     ];
-    expect(verteilt(leistungen, { teil: 30_000 }, { teil: erloese })).toEqual({ teil: { PV: 30_000 }, rest: { PV: 70_000, LEHRE: 10_000 } });
-    // Ohne diese Grenze kehrte der Rest hier Vorzeichen um und wüchse über die Beträge der Rechnung hinaus
-    const gemischt = [
-      { ...PV, net: 104_924 },
-      { ...LEHRE, net: 104_807 },
-      { ...OHNE, net: -118_240 },
+    expect(verteilt(leistungen, { teil: 30_000 }, { teil: erloese }).rest).toEqual({ PV: 50_000, LEHRE: 10_000, ohne: 20_000 });
+    expect(verteilt([...leistungen, { ...OHNE, net: -5_000 }], { teil: 30_000 }, { teil: erloese }).rest).toEqual({ PV: 50_000, LEHRE: 10_000, ohne: 15_000 });
+  });
+
+  it("verteilt sich wie eine Anzahlung, wenn die Schlussrechnung zu ihrem Steuersatz weniger berechnet", () => {
+    const wenig = [
+      { ...PV, net: 20_000 },
+      { ...LEHRE, net: 5_000 },
     ];
-    const teil = [
-      { ...PV, net: 85_862 },
-      { ...LEHRE, net: 11_416 },
-      { ...OHNE, net: 46_589 },
-      { ...PV, kost1: "STUDIO", net: -90_087 },
-    ];
-    expect(verteilt(gemischt, { teil: 53_780 }, { teil }).rest).toEqual({ PV: 57_455, LEHRE: 98_496, ohne: -118_240 });
+    // Bei PV −100,00 € und bei LEHRE 50,00 € wäre genau, zwei KOST1 mit entgegengesetztem Vorzeichen nimmt DATEV aber nicht an
+    expect(verteilt(wenig, { teil: 30_000 }, { teil: [{ ...PV, net: 30_000 }] }).rest).toEqual({ PV: -4_000, LEHRE: -1_000 });
+    expect(verteilt(wenig.slice(0, 1), { teil: 30_000 }, { teil: [{ ...PV, net: 30_000 }] }).rest).toEqual({ PV: -10_000 });
   });
 
   it("mindert ihre Kostenstelle höchstens auf null, der Rest verteilt sich nach den übrigen Leistungen", () => {

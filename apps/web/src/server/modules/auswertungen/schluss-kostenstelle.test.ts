@@ -200,6 +200,29 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung je Kostenstelle (Postgres)", 
     await ohneAbweichung(u);
   });
 
+  it("ein Nachlass, der in der Schlussrechnung fehlt, kommt mit ihr zurück", async () => {
+    await mitFirma({ kontenrahmen: "SKR04", versteuerung: "soll" });
+    const teil = await abschlag("teilleistung", [
+      { ...PV, netto: 50_000 },
+      { netto: -20_000, satz: 1900 },
+    ]);
+    await schlussrechnung([teil]);
+    expect(await erloese()).toEqual({ PV: 100_000, LEHRE: 10_000 });
+  });
+
+  it("eine Teilleistung über mehr, als die Schlussrechnung zu ihrem Satz berechnet, bleibt bei ihrer Kostenstelle", async () => {
+    await mitFirma({ kontenrahmen: "SKR03", versteuerung: "soll" });
+    const teil = await abschlag("teilleistung", [{ ...ANGEZAHLT, kost1: "PV" }]);
+    await schlussrechnung(
+      [teil],
+      [
+        { ...PV, netto: 20_000 },
+        { ...PV, netto: 90_000, satz: 700 },
+      ],
+    );
+    expect(await erloese()).toEqual({ PV: 110_000 });
+  });
+
   it("eine berichtigte Teilleistung geht dort ab, wo nach der Berichtigung ihr Erlös steht", async () => {
     await mitFirma({ kontenrahmen: "SKR04", versteuerung: "soll" });
     const teil = await abschlag("teilleistung", [{ ...ANGEZAHLT, kost1: "PV" }, LEHRE]);

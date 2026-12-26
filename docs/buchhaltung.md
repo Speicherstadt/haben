@@ -376,7 +376,7 @@ Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht 
 
 Zieht eine Schlussrechnung [Abschläge](rechnungen.md#abschlags--und-schlussrechnung) ab, kommt es auf deren Art an:
 
-- **Teilleistung:** Ihr Erlös ist schon gebucht. Haben zieht sie bei den Kostenstellen ab, bei denen er steht, höchstens bis zu dem, was die Schlussrechnung dort berechnet. Ein Rest verteilt sich nach den übrigen Leistungen.
+- **Teilleistung:** Ihr Erlös ist schon gebucht. Haben zieht sie bei den Kostenstellen ab, bei denen er steht, höchstens bis zu dem, was die Schlussrechnung dort berechnet, einen Nachlass ganz. Ein Rest verteilt sich nach den übrigen Leistungen. Berechnet die Schlussrechnung zu einem Steuersatz insgesamt weniger, verteilt sich dieser Satz wie bei einer Anzahlung.
 - **Anzahlung:** Sie verteilt sich nach den Leistungen. Bei EÜR bleibt ihr Erlös ohne Kostenstelle, bei Bilanzierung kommt er mit der Leistung zu deren Kostenstellen.
 
 Eine Korrektur der Schlussrechnung nimmt je Kostenstelle anteilig nur den dort gebuchten Teil zurück, den Rest dort, wo er steht. Beispiel bei EÜR: 1.000,00 € bei `PV`, 100,00 € bei `LEHRE`, davon 300,00 € angezahlt. Die Schlussrechnung bucht 727,27 € bei `PV` und 72,73 € bei `LEHRE`. Eine Korrektur über 100,00 € bei `LEHRE` bucht dort −72,73 € und −27,27 € ohne Kostenstelle; bei `LEHRE` bleiben Erlös und Umsatzsteuer auf 0,00 €. Bei Bilanzierung bucht sie −100,00 € bei `LEHRE`. Dort bleiben dann −5,18 € Umsatzsteuer stehen, denn die der Anzahlung trägt keine Kostenstelle.
