@@ -24,7 +24,6 @@ function extraAttachmentsOf(draft: Draft): { id: string; filename: string }[] {
 
 /** Hält Entwurf, Felder und lokal ausgewählte Anhänge des Versandformulars zusammen */
 function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) {
-  const router = useRouter();
   const load = useServerFn(getMailDraft);
   const loadSchedule = useServerFn(getScheduleDraft);
   const upload = useServerFn(uploadInvoiceAttachments);
@@ -71,8 +70,8 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
     };
   }, [load, loadSchedule, kind, id]);
 
-  async function prepareAttachmentIds(): Promise<{ ids: string[]; uploaded: boolean; error: string | null }> {
-    if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, uploaded: false, error: null };
+  async function prepareAttachmentIds(): Promise<{ ids: string[]; error: string | null }> {
+    if (kind !== "rechnung" || pendingFiles.length === 0) return { ids: attachmentIds, error: null };
     const { uploadedIds, addedRows, failedFiles, errors } = await uploadPendingAttachments(upload, id, pendingFiles);
     const nextIds = addedRows.length > 0 ? [...new Set([...attachmentIds, ...uploadedIds])] : attachmentIds;
     if (addedRows.length > 0) {
@@ -85,11 +84,10 @@ function useMailFormState(kind: "rechnung" | "mahnung" | "angebot", id: string) 
       setAttachmentIds(nextIds);
     }
     setPendingFiles(failedFiles);
-    return { ids: nextIds, uploaded: addedRows.length > 0, error: errors.length > 0 ? errors.join(" ") : null };
+    return { ids: nextIds, error: errors.length > 0 ? errors.join(" ") : null };
   }
 
   return {
-    router,
     draft,
     schedule,
     sendTime,
@@ -126,6 +124,8 @@ function useMailSubmit(
   seen: ReturnType<typeof seenMail>,
   onDone: OnDone,
 ) {
+  const router = useRouter();
+  const load = useServerFn(getMailDraft);
   const send = useServerFn(sendDocumentMail);
   const plan = useServerFn(planDocumentMail);
   const [busy, setBusy] = useState(false);
@@ -146,7 +146,6 @@ function useMailSubmit(
   /** Was schiefging, oder null; dann hat `onDone` das Formular geschlossen */
   async function submit(): Promise<string | null> {
     const prepared = await state.prepareAttachmentIds();
-    if (prepared.uploaded) void state.router.invalidate();
     if (prepared.error) return prepared.error;
     const mail = { to: state.to, subject: state.subject, body: state.body, copyToMe: state.copyToMe, ansprechpartnerCopy: state.ansprechpartnerCopy };
     const mitAnhaengen = { ...mail, attachmentIds: prepared.ids };
@@ -161,6 +160,13 @@ function useMailSubmit(
     return null;
   }
 
+  /** Lädt die Seite nur neu, wenn der Server antwortet; sonst träte die Fehlerseite an die Stelle des Formulars */
+  const reload = () =>
+    load({ data: { kind, id } }).then(
+      () => router.invalidate(),
+      () => {},
+    );
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!check()) return;
@@ -168,7 +174,7 @@ function useMailSubmit(
     setSubmitError(null);
     const problem = await submit().catch(errorMessage);
     // Auch was scheitert, steht im Protokoll und kann den geplanten Versand geändert haben
-    if (problem) void state.router.invalidate();
+    if (problem) void reload();
     setSubmitError(problem);
     setBusy(false);
   }

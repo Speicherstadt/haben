@@ -229,6 +229,8 @@ function MailCard({ quote, mails, scheduledMail }: Pick<Detail, "quote" | "mails
         </p>
       ) : mailing ? (
         <SendMailForm
+          // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde es nach einem Fehlversuch neu, das Getippte wäre weg
+          key="mail"
           kind="angebot"
           id={quote.id}
           scheduled={scheduledMail}

@@ -179,7 +179,16 @@ function MailKarte({
         />
       )}
       {!inhaber ? null : formOffen ? (
-        <SendMailForm kind="rechnung" art={invoice.documentType} id={invoice.id} scheduled={scheduledMail} onDone={onDone} onBack={onBack} />
+        <SendMailForm
+          // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde es nach einem Fehlversuch neu, das Getippte wäre weg
+          key="mail"
+          kind="rechnung"
+          art={invoice.documentType}
+          id={invoice.id}
+          scheduled={scheduledMail}
+          onDone={onDone}
+          onBack={onBack}
+        />
       ) : isOpen(scheduledMail) ? null : (
         <div className="actions">
           <button type="button" id={OPEN_MAIL_ID} className={primaer ? "btn btn-primary" : "btn"} onClick={onSend}>

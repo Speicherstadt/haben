@@ -468,6 +468,19 @@ test("Später senden: Termin planen, ändern und abbrechen; mit der Antwort des 
   const formular = karte.getByRole("form", { name: "Angebot per E-Mail senden" });
   await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
   await formular.getByLabel("Betreff").fill("Unser Angebot zum Umzug");
+
+  // Der Zugang zeigt auf einen Port ohne Mailserver. Was getippt ist, übersteht das Neuladen danach, auch ohne Netz
+  for (const versuche of [1, 2]) {
+    await formular.getByRole("button", { name: "Jetzt senden" }).click();
+    await expect(karte.getByText("Fehlgeschlagen")).toHaveCount(versuche);
+  }
+  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+  await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
+  await page.context().setOffline(true);
+  await formular.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(formular.getByRole("alert")).not.toContainText("Nicht gesendet");
+  await page.context().setOffline(false);
+  await expect(formular.getByLabel("Betreff")).toHaveValue("Unser Angebot zum Umzug");
   await formular.getByRole("button", { name: "Später senden …" }).click();
   const datum = formular.getByLabel("Datum", { exact: true });
   await expect(datum).toBeFocused();
