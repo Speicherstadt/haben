@@ -43,6 +43,13 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
     ["Darlehen Pkw", "darlehen"],
     // Kosten, auch wenn der Name Privates oder ein Darlehen nennt
     ["Restschuldversicherung Darlehen", null],
+    ["Rückzahlung Kredit", "darlehen"],
+    ["Kreditkartengebühren", null],
+    ["Kreditkarte", null],
+    ["Akkreditierung", null],
+    // Spenden sind Sonderausgabe, Kapitalertragsteuer wird auf die Einkommensteuer angerechnet
+    ["Spenden", "privat"],
+    ["Kapitalertragsteuer", "privat"],
     ["Privatunterricht", null],
     ["Privatpatienten Labor", null],
     ["Kilometergeld Privatwagen", null],
@@ -63,7 +70,11 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
   });
 
   it("sieht in „Tilgung und Zinsen“ beides, der Beleg lässt sich nicht als Ganzes übernehmen", () => {
-    expect(namedAccountKinds(voucher("lexoffice", [row("Tilgung und Zinsen")]), "einzelunternehmen")).toEqual(["darlehen", null]);
+    const kinds = (name: string, rechtsform: "einzelunternehmen" | "gmbh") => namedAccountKinds(voucher("lexoffice", [row(name)]), rechtsform);
+    expect(kinds("Tilgung und Zinsen", "einzelunternehmen")).toEqual(["darlehen", null]);
+    expect(kinds("Kreditrückzahlung mit Zinsen", "einzelunternehmen")).toEqual(["darlehen", null]);
+    expect(kinds("Tilgung und Zinsen", "gmbh")).toEqual(["kapital", null]);
+    expect(kinds("Zinsen Darlehen", "gmbh")).toEqual([null]);
   });
 
   it("ordnet bei der GmbH ein wie der Abgleich", () => {
@@ -78,6 +89,7 @@ describe("Kontoart aus dem Namen der Kategorie", () => {
       null,
       "privat",
     ]);
+    expect(namedAccountKinds(voucher("lexoffice", [row("Verrechnungskonto Gesellschafter", 10_000, "k", 1_900)]), "gmbh")).toEqual([null]);
   });
 
   it("liest jede Kategorie eines Betrags und den Schlüssel von Haben", () => {
@@ -130,7 +142,20 @@ describe("Anlagegut", () => {
     ["Beteiligungen", 50_000, true],
     ["Finanzanlagen", 50_000, true],
     ["Wertpapiere", 50_000, true],
+    ["Geschäfts- oder Firmenwert", 50_000, true],
+    ["Vermietete Gebäude", 50_000, true],
+    ["Nutzfahrzeuge", 300_000, true],
+    ["Produktionsmaschinen", 300_000, true],
+    ["Technische Anlagen", 300_000, true],
+    ["Pkw – Anschaffungskosten", 2_000_000, true],
+    // Gutschrift: Die Grenze gilt für die Anschaffung, deren Betrag der Beleg nicht nennt
+    ["Maschinen", -10_000, true],
+    ["Reparatur Maschinen", -10_000, false],
     // Laufende Kosten
+    ["Mietfahrzeuge", 300_000, false],
+    ["Miete Maschinen", 300_000, false],
+    ["Leihwagen", 300_000, false],
+    ["Pkw-Reparaturkosten", 300_000, false],
     ["Gebäudereinigung", 100_000, false],
     ["Gebäudeversicherung", 100_000, false],
     ["Hausmeister Gebäude", 100_000, false],
@@ -179,6 +204,21 @@ describe("Anlagegut", () => {
       positions: [{ accountDatev: { id: "x", number03: "4930", number: "6815" } }, { accountDatev: { id: "x", number03: "0210", number: "0440" } }],
     };
     expect(hasAsset(voucher("sevdesk", [row("", 5_000, "x", 950), row("", 0, "x")], raw), new Map())).toBe(false);
+  });
+
+  it("zählt einen Rabatt auf dem Beleg nicht als Gutschrift", () => {
+    expect(hasAsset(voucher("lexoffice", [row("Maschinen", 75_000), row("Maschinen", -5_000)]), new Map())).toBe(false);
+  });
+
+  it("zählt eine Position ohne Betrag neben anderem nicht, bei sevDesk eine nur mit Steuer schon", () => {
+    expect(hasAsset(voucher("lexoffice", [row("Bürobedarf", 5_000), row("Anlagevermögen", 0)]), new Map())).toBe(false);
+    const raw = { positions: [{ accountDatev: { id: "x", number03: "0210", number: "0440" } }] };
+    expect(hasAsset(voucher("sevdesk", [row("", 0, "x", 1_900)], raw), new Map())).toBe(true);
+  });
+
+  it("liest jede Kategorie eines Betrags", () => {
+    expect(hasAsset(voucher("papierkram-export", [row("", 300_000, "Unbekanntes, Maschinen")]), new Map())).toBe(true);
+    expect(hasAsset(voucher("fastbill", [row("Unbekanntes", 300_000)], { CATEGORY: ["Unbekanntes", "Maschinen"] }), new Map())).toBe(true);
   });
 
   it("sieht eine Anlage neben anderem", () => {
