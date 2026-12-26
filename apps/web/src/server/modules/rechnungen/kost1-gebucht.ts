@@ -70,18 +70,21 @@ export async function gebuchteZahlungen(q: Db | Tx, invoiceIds: readonly string[
 }
 
 /**
- * Was die Steuerumbuchungen von Rechnungen mit Anzahlungsplan gemeldet haben (steuerUmbuchungen). Von der eigenen Buchung der
- * Rechnung mit derselben Herkunft unterscheidet sie nur ihr Buchungstext.
+ * Was die Steuerumbuchungen von Rechnungen mit Anzahlungsplan gemeldet haben (steuerUmbuchungen), je Buchung in ihrer Reihenfolge.
+ * Von der eigenen Buchung der Rechnung mit derselben Herkunft unterscheidet sie nur ihr Buchungstext.
  */
-export async function gebuchteUmbuchungen(q: Db | Tx, invoiceIds: readonly string[]): Promise<Kost1JeSatz> {
+export async function einzelneUmbuchungen(q: Db | Tx, invoiceIds: readonly string[]): Promise<Kost1JeSatz[]> {
   const { advance, refund } = UMBUCHUNGSTEXTE.steuer;
   const alle = await buchungen(
     q,
     sql`e.source_type = 'invoice' and e.source_id in ${invoiceIds}
       and (starts_with(e.description, ${`${advance} `}) or starts_with(e.description, ${`${refund} `}))`,
   );
-  return kost1Summe(...alle.flatMap(meldezeilen));
+  return alle.map((zeilen) => kost1Summe(...meldezeilen(zeilen)));
 }
+
+/** Die Steuerumbuchungen zusammen */
+export const gebuchteUmbuchungen = async (q: Db | Tx, invoiceIds: readonly string[]) => kost1Summe(...(await einzelneUmbuchungen(q, invoiceIds)));
 
 /** Die Umsatzsteuer, die Rechnung, Korrektur oder Storno mit der eigenen Buchung je KOST1 trägt; das Entgelt bleibt 0 */
 export async function gebuchteBelegsteuer(q: Db | Tx, invoiceId: string): Promise<Kost1JeSatz> {

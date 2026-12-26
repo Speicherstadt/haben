@@ -362,11 +362,12 @@ Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank.md#direkt-buchen) und Bare
 
 Zahlungen, Skonto, Forderungsausfall und Kursdifferenzen einer Rechnung teilen nur die Steuerzeilen und Bemessungsgrundlagen ohne Betrag nach denselben Erlösen, ebenso die Umsatzsteuer erhaltener Anzahlungen mit festgeschriebener Schlussrechnung. Eine verrechnete Korrektur mindert die Erlöse um ihre eigenen, bei Skonto und Forderungsausfall auch eine offene oder erstattete. Erlösschmälerung, Forderungsverlust und Kursdifferenz tragen keine KOST1. So steht „Umsatzsteuer nicht fällig“ je KOST1 nach der vollen Zahlung auf 0.
 
+Bei Bilanzierung trägt „Umsatzsteuer nicht fällig“ zu Rechnungen mit Leistungsdatum keine KOST1, die fällige Umsatzsteuer schon.
+
 Gibt eine Korrektur Umsatz ohne Kostenstelle eine KOST1 (oder umgekehrt), bucht sie auf beiden Seiten die Umsatzsteuer auf den jeweiligen Erlös, auch wenn sie zusammen null ist. Nimmt sie zum Beispiel 100,00 € zu 19 % ohne Kostenstelle zurück, berechnet sie bei `LEHRE` neu und mindert zugleich eine Position zu 7 %, stehen zu 19 % −19,00 € ohne Kostenstelle und 19,00 € bei `LEHRE`.
 
 - **Zwei verschiedene KOST1** in einer Korrektur, etwa von `PV` auf `LEHRE`, lehnt Haben beim Festschreiben ab, wenn sie im selben DATEV-Satz stünden; er trägt nur eine.
-- **Bilanzierung mit Leistungsdatum:** Nur die fällige Umsatzsteuer trägt die KOST1, „Umsatzsteuer nicht fällig“ nicht.
-- **Ältere Versionen** haben die Umsatzsteuer dabei gelassen, wo sie war, oder ungenau verteilt. Diese Buchungen ändert Haben nicht.
+- **Ältere Versionen** haben die Umsatzsteuer dabei gelassen, wo sie war, oder ungenau verteilt; bei Bilanzierung mit Leistungsdatum haben sie sie auch ohne Korrektur ohne KOST1 gebucht. Diese Buchungen ändert Haben nicht.
 
 Nimmt eine Korrektur die Position einer KOST1 zurück oder hängt sie um, steht die Umsatzsteuer am Ende bei den KOST1, die bleiben:
 
