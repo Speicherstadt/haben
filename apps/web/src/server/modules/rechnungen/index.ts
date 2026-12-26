@@ -203,6 +203,7 @@ export { invoicedByPosition } from "./confirmation-invoiced.ts";
 export { confirmationInvoiceOfQuote, quoteOfInvoice } from "./quote-billing.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
+export { RECHNUNGSLISTE_GRENZE, rechnungsliste, rechnungstreffer } from "./rechnungsliste.ts";
 export {
   createRecurring,
   deleteRecurring,
@@ -258,6 +259,7 @@ export {
   foreignInvoiceSchema,
   type ForeignInvoiceInput,
   type ForeignInvoiceProposal,
+  readForeignFile,
 } from "./fremdrechnung.ts";
 export { UEBERNAHME_ARTEN, uebernahmeVorschau, type UebernahmeArt, type UebernahmeBuchung, type Uebernahmevorschau } from "./fremdrechnung-vorschau.ts";
 export { merkeVorschauDatei, vorschauDatei } from "./vorschau-datei.ts";

@@ -90,6 +90,67 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     await expect(csv.runCsvImport(actor, bytes(KONTAKTE), options("kontakte"))).rejects.toThrow("Nichts zu übernehmen");
   });
 
+  describe("Kontakte: gleiche E-Mail-Adresse trotzdem anlegen (#4167)", () => {
+    const LINDNER = [
+      "Kundennummer;Debitorennummer;Firmenname;Ort;E-Mail;Tags",
+      "K-501;10501;Lindner Immobilien GmbH;Freiburg;post@lindner.example;",
+      "K-502;10502;Lindner Verwaltung GmbH;Freiburg;post@lindner.example;Hausverwaltung",
+      "K-503;10503;Lindner Hosting GmbH;Hamburg;technik@bestand.example;",
+    ].join("\r\n");
+    const angelegt = () => sql`select name, kundennummer, debitor_nr, ort, email from contacts order by name`.then((rows) => rows.map((r) => Object.values(r)));
+
+    beforeEach(() => sql`insert into contacts (name, land, email) values ('Bestand KG', 'DE', 'technik@bestand.example')`);
+
+    it("ohne Wahl bleibt es bei der Dublette, die Vorschau bietet die Wahl an", async () => {
+      // Die Vorschau rechnet ohne die Wahl, auch wenn der Browser sie mitschickt
+      const preview = await csv.previewCsvImport(bytes(LINDNER), options("kontakte", { createNew: [3] }));
+      expect(preview.counts).toEqual({ neu: 1, dublette: 2, fehler: 0 });
+      expect(preview.rows.map((r) => [r.line, r.status, r.canCreate])).toEqual([
+        [2, "neu", false],
+        [3, "dublette", true],
+        [4, "dublette", true],
+      ]);
+      expect(await csv.runCsvImport(actor, bytes(LINDNER), options("kontakte"))).toEqual({ created: 1, duplicates: 2, failed: 0 });
+      expect(await angelegt()).toHaveLength(2);
+    });
+
+    it("legt die gewählten mit allen Angaben an; ein zweiter Import derselben Datei legt nichts doppelt an", async () => {
+      expect(await csv.runCsvImport(actor, bytes(LINDNER), options("kontakte", { createNew: [3, 4] }))).toEqual({ created: 3, duplicates: 0, failed: 0 });
+      const kontakte = [
+        ["Bestand KG", null, null, "", "technik@bestand.example"],
+        ["Lindner Hosting GmbH", "K-503", 10503, "Hamburg", "technik@bestand.example"],
+        ["Lindner Immobilien GmbH", "K-501", 10501, "Freiburg", "post@lindner.example"],
+        ["Lindner Verwaltung GmbH", "K-502", 10502, "Freiburg", "post@lindner.example"],
+      ];
+      expect(await angelegt()).toEqual(kontakte);
+      expect((await sql`select c.name from contact_tags ct join contacts c on c.id = ct.contact_id`).map((r) => r.name)).toEqual(["Lindner Verwaltung GmbH"]);
+
+      const zweite = await csv.previewCsvImport(bytes(LINDNER), options("kontakte"));
+      expect(zweite.rows.map((r) => [r.status, r.message, r.canCreate])).toEqual([
+        ["dublette", "Gibt es schon (Kundennummer k-501)", false],
+        ["dublette", "Gibt es schon (Kundennummer k-502)", false],
+        ["dublette", "Gibt es schon (Kundennummer k-503)", false],
+      ]);
+      await expect(csv.runCsvImport(actor, bytes(LINDNER), options("kontakte", { createNew: [2, 3, 4] }))).rejects.toThrow("Nichts zu übernehmen");
+      expect(await angelegt()).toEqual(kontakte);
+    });
+
+    it("übernimmt auch nur gewählte Dubletten; was inzwischen angelegt ist, bleibt eine Dublette", async () => {
+      expect(await csv.runCsvImport(actor, bytes(LINDNER), options("kontakte"))).toMatchObject({ created: 1 });
+      // Zwischen Vorschau und Klick legt jemand den Kontakt aus Zeile 4 von Hand an
+      await sql`insert into contacts (name, land) values ('Lindner Hosting GmbH', 'DE')`;
+      expect(await csv.runCsvImport(actor, bytes(LINDNER), options("kontakte", { createNew: [3, 4] }))).toEqual({ created: 1, duplicates: 2, failed: 0 });
+      expect((await sql`select count(*)::int as n from contacts where name = 'Lindner Hosting GmbH'`)[0]!.n).toBe(1);
+    });
+
+    it("bietet die Wahl nicht an, wenn der Debitor freigehalten ist", async () => {
+      await sql`insert into reserved_ledger_accounts (role, number, source, partner_name) values ('debitor', 10503, 'sevdesk', 'Früher GmbH')`;
+      const preview = await csv.previewCsvImport(bytes(LINDNER), options("kontakte"));
+      expect(preview.rows[2]).toMatchObject({ status: "dublette", canCreate: false, message: expect.stringContaining("Debitor 10503 ist freigehalten") });
+      expect(await csv.runCsvImport(actor, bytes(LINDNER), options("kontakte", { createNew: [4] }))).toEqual({ created: 1, duplicates: 2, failed: 0 });
+    });
+  });
+
   it("Kontakte: eine automatische Kundennummer nimmt keine Nummer, die weiter unten in derselben Datei steht", async () => {
     const file = "Kundennummer;Firmenname\n;Ohne Nummer GmbH\nK-1;Mit Nummer GmbH\n";
     expect(await csv.runCsvImport(actor, bytes(file), options("kontakte"))).toEqual({ created: 2, duplicates: 0, failed: 0 });

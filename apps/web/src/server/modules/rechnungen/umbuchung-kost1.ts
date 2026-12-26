@@ -246,8 +246,8 @@ export async function umbuchungKost1(
   if (!belege.some(traegtKost1)) return (_, shares) => ({ shares });
   const ausgebucht = await (plan.abgegrenzt ? abgegrenzteAusbuchungen(q, kette, belege) : ausbuchungen(q, kette));
   const mitAltem = await ziel(q, plan, kette, belege, ausgebucht);
-  // Die Erlöse aus der Abgrenzung nennen nur die Sätze der Rechnung, eine Korrektur kann einen neuen bringen (#4223)
-  const zuordenbar = mitErloesOhneKost1(plan.abgegrenzt || gewichte.size === 0 ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
+  // Bei Bilanzierung auch die Sätze, die erst eine Korrektur bringt: Was zu ihnen früher ohne KOST1 gebucht ist, baut altesZuerst ab
+  const zuordenbar = mitErloesOhneKost1(plan.abgegrenzt ? kost1AlsGewichte(kost1Summe(...belege)).entgelt : gewichte, belege);
   // Zu einem Satz mit einem Erlös ohne KOST1 gleicht schon das Ziel aus, was früher ohne sie gebucht ist
   const alt = altesZu(new Map([...zuordenbar].filter(([, erloese]) => erloese.every(({ kost1 }) => kost1))));
   const bleibt = bleibtVomAlten(alt, plan, changes);
