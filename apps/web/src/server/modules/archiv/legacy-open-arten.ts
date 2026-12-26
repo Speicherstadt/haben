@@ -19,7 +19,7 @@ export interface KindVoucher {
 }
 
 /** Einkommensteuer samt Zuschlagsteuern, privat (§ 12 Nr. 3 EStG); mit „Lohn“ ist es die der Angestellten und Betriebsausgabe */
-export const isIncomeTaxName = (name: string): boolean => /einkommensteuer|kirchensteuer|solidarit(ä|ae)tszuschlag/i.test(name) && !/lohn/i.test(name);
+export const isIncomeTaxName = (name: string): boolean => /einkommens?steuer|kirchensteuer|solidarit(ä|ae)tszuschlag/i.test(name) && !/lohn/i.test(name);
 
 /** Kosten der Finanzierung, auch wenn der Name ein Darlehen nennt: „Zinsen Darlehen“ */
 const LOAN_COSTS = /zins|gebühr|gebuehr|kosten|aufwand|aufwend|beratung|versicherung|provision|disagio|damnum/i;
@@ -29,11 +29,12 @@ const PRIVATE_COSTS =
 
 // Bezeichnungen in Lexware Office: „Privatentnahmen allgemein“, „Privateinlagen“, „Darlehen“, „Tilgung“ (Hilfe-Artikel 548152 und 548673).
 // Entnahme und Einlage bleiben es, auch wenn der Name sagt, wofür („Privatentnahme Miete“)
-const LOAN = /darlehen|(?<!ak)kredit(?!karte|or|it)/i;
-const REPAYMENT = /tilgung|r(ü|ue)ckzahlung/i;
+const LOAN = /darlehen|(?<!ak)kredit(?![\s-]*karte|or|it|institut|vermittlung|auskunft)/i;
+/** Nicht als Teil der Kosten selbst: „Tilgungsgebühr“ */
+const REPAYMENT = /(tilgung|r(ü|ue)ckzahlung)(?!s?-?(zins|geb|kosten|aufw))/i;
 const WITHDRAWAL = /privat(e[nrs]?)?[\s-]*(entnahme|einlage)/i;
 /** Steuer auf Kapitalerträge, im Einzelunternehmen auf die Einkommensteuer angerechnet (§ 36 Abs. 2 Nr. 2 EStG) */
-const CAPITAL_TAX = /kapitalertragsteuer|abgeltungsteuer|zinsabschlag/i;
+const CAPITAL_TAX = /kapitalertrags?steuer|abgeltungs?steuer|zinsabschlag/i;
 /** Spenden sind Sonderausgabe (§ 10b EStG); „Privat“ allein oder mit Konto, Vorsorge und Ähnlichem, nicht „Privatunterricht“ oder „Privatpatienten“ */
 const PRIVATE = /(?<!\p{L})privat(?![\p{L}-])|privat(e[nrs]?)?[\s-]*(ausgabe|konto|steuer|spende|vorsorge|\p{L}*versicherung)|(?<!\p{L})spenden?(?!\p{L})/iu;
 
@@ -56,9 +57,12 @@ function ownerKinds(name: string, expense: boolean): (LegacyAccountKind | null)[
   return [PRIVATE.test(name) && !PRIVATE_COSTS.test(name) ? "privat" : null];
 }
 
-/** GmbH und UG wie im Abgleich; der hält „Tilgung und Zinsen“ für Zinsen */
-const corporateKinds = (name: string, rechtsform: Rechtsform): (LegacyAccountKind | null)[] =>
-  repaysWithCosts(name) ? ["kapital", null] : [legacyNeutralKind({ privat: false, categories: [name], tax: 0 }, rechtsform)];
+/** GmbH und UG wie im Abgleich; der hält „Tilgung und Zinsen“ für Zinsen und kennt nur „Darlehen“, nicht „Kredit“ */
+function corporateKinds(name: string, rechtsform: Rechtsform): (LegacyAccountKind | null)[] {
+  if (repaysWithCosts(name)) return ["kapital", null];
+  if (!/darlehen/i.test(name) && LOAN.test(name) && !LOAN_COSTS.test(name)) return ["kapital"];
+  return [legacyNeutralKind({ privat: false, categories: [name], tax: 0 }, rechtsform)];
+}
 
 /** Positionen mit Betrag; nennt die Quelle zu keiner einen, alle */
 function countedPositions(voucher: KindVoucher): readonly LegacyCategoryRow[] {
@@ -84,7 +88,9 @@ export function namedAccountKinds(voucher: KindVoucher, rechtsform: Rechtsform):
     return categoryTexts(voucher, position).flatMap((name) => {
       // Umsatzsteuer an das Finanzamt und weitere Standardnamen von Papierkram, hier je Kategorie statt für den ganzen Beleg
       const stated = voucher.source === "papierkram-export" ? papierkramCategoryAccountKind(name) : null;
-      if (stated) return [stated];
+      // Das Muster dort trifft jedes „privat“, auch in „Werbung Privatkunden“
+      const privateCosts = /privat/i.test(name) && PRIVATE_COSTS.test(name) && !WITHDRAWAL.test(name);
+      if (stated && !privateCosts) return [stated];
       return isKapitalgesellschaft(rechtsform) ? corporateKinds(name, rechtsform) : ownerKinds(name, hasExpenseKey(position, voucher.source));
     });
   });
@@ -104,9 +110,9 @@ const FIXED_ASSETS =
   /anlagevermögen|anlagevermoegen|anlagegut|anlagegüter|sachanlage|(?<!\p{L})(grundstücke?|grund und boden|\p{L}*gebäude|immobilien?|beteiligung(en)?|finanzanlagen?|wertpapiere?|(firmen|geschäfts|praxis)wert|immaterielle\p{L}*)(?!\p{L})/iu;
 /** Namen wie die DATEV-Anlagekonten (ASSET_ACCOUNT_NAMES), dazu „Anschaffungen“ aus Lexware Office (Hilfe-Artikel 548146) */
 const ASSET_NAMES =
-  /(?<!\p{L})(\p{L}*maschinen?|technische anlagen|pkw|lkw|\p{L}*fahrzeuge?|(kraft|personenkraft|lastkraft|firmen|dienst|geschäfts)?wagen|fahrzeugkauf|büromöbel|fuhrpark|transportmittel|(büro|laden|betriebs|geschäfts)?(einrichtung|ausstattung)|anschaffung(en|skosten)?)(?!\p{L})/iu;
+  /(?<!\p{L})((?!suchmaschine)\p{L}*maschinen?|technische anlagen|pkw|lkw|\p{L}*fahrzeuge?|(kraft|personenkraft|lastkraft|firmen|dienst|geschäfts)?wagen|fahrzeugkauf|büromöbel|fuhrpark|transportmittel|(büro|laden|betriebs|geschäfts)?(einrichtung|ausstattung)|anschaffung(en|skosten)?)(?!\p{L})/iu;
 const RUNNING_COSTS =
-  /kosten|aufwand|aufwend|reparatur|wartung|instandhaltung|(?<!ver)miet|leih|leasing|versicherung|steuer|zins|gebühr|abschreibung|nutzung|reinigung|treibstoff|kraftstoff|benzin|diesel|tanken|maut|tüv|ersatzteil|betriebsstoff|hilfsstoff|pacht|hausmeister|heizung|müll|abgabe|renovierung/i;
+  /kosten|aufwand|aufwend|reparatur|wartung|instandhaltung|(?<!ver)miet|vermietung|(?<!an)leih|leasing|versicherung|steuer|zins|gebühr|abschreibung|nutzung|reinigung|treibstoff|kraftstoff|benzin|diesel|tanken|maut|tüv|ersatzteil|betriebsstoff|hilfsstoff|pacht|hausmeister|heizung|müll|abgabe|renovierung/i;
 
 /** `credit`: Gutschrift. Die GWG-Grenze gilt für die Anschaffung, deren Betrag eine Gutschrift nicht nennt */
 function isNamedAsset(name: string, net: number, credit: boolean): boolean {

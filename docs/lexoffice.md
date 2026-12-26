@@ -125,7 +125,7 @@ Eine GmbH oder UG hat keine Privatsphäre: Was im Einzelunternehmen Privatentnah
 | Geldtransit | „Geldtransit“ |
 | bleibt Einnahme bzw. Ausgabe | Kategorien, die außer Gesellschafter oder Darlehen auch Zinsen, Gehalt, Lohn, Geschäftsführer, Vergütung, Miete, Pacht, Gebühr, Provision oder Beratung nennen; Lohnsteuer; jeder Beleg mit Umsatzsteuer |
 
-Neutral ist ein Beleg nur, wenn jede seiner Kategorien es ist. Haben ordnet beim Anzeigen ein; ändert sich die Rechtsform in den Firmendaten, ändert sich die Einordnung mit.
+Neutral ist ein Beleg nur, wenn jede seiner Kategorien es ist. Beim Übernehmen offener Posten sperrt schon eine davon den Beleg, ebenso ein Kredit oder „Tilgung und Zinsen“ in einem Betrag ([Gründe](umzug.md#was-nicht-übernommen-wird)). Haben ordnet beim Anzeigen ein; ändert sich die Rechtsform in den Firmendaten, ändert sich die Einordnung mit.
 
 ### Steuerarten im Abgleich
 
