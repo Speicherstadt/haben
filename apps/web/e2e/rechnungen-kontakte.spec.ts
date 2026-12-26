@@ -555,6 +555,13 @@ test("DATEV-Personenkonten: die Steuerberatung liest auf ihrer Startseite, warum
 test("Kundennummer automatisch vergeben", async () => {
   await go("/einstellungen?bereich=rechnungen");
   const karte = page.getByRole("form", { name: "Kundennummern" });
+  // Die Nummern der Belege können die Kundennummer enthalten, deshalb steht sie davor, auch mit der Tabulatortaste (#4169)
+  const inhalt = page.locator(".settings-content");
+  await expect(inhalt.getByRole("heading", { level: 2 }).first()).toHaveText("Kundennummern");
+  await expect(inhalt.getByRole("heading", { level: 2 }).nth(1)).toHaveText(/^Rechnungsnummern/);
+  await karte.getByRole("button", { name: "Kundennummern speichern" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("form", { name: /^Rechnungsnummern/ }).getByLabel("Nächste laufende Nummer")).toBeFocused();
   await karte.getByLabel("Format").fill("K {NNNN}");
   await expect(karte.getByText(/Buchstaben, Ziffern/)).toBeVisible();
   await karte.getByLabel("Format").fill("K-{NNNN}");
