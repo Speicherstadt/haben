@@ -292,4 +292,21 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
       await sql`update bank_accounts set closed_on = null where iban = ${TAGESGELD}`;
     }
   });
+
+  it("entfernt beim Wechsel zu FinTS Vorgemerktes der bisherigen Verbindung, auch wenn der erste Abruf an der TAN hängt (#1394)", async () => {
+    await sql`delete from fints_connections where bank_code = ${BLZ}`;
+    await sql`insert into bank_connections (aspsp_name, aspsp_country, psu_type, status, ciphertext, accounts, valid_until)
+      select 'Testbank', 'DE', 'business', 'aktiv', ${Buffer.from("x")},
+        jsonb_agg(jsonb_build_object('uid', name, 'iban', iban, 'name', name, 'bankAccountId', id, 'syncedTo', '2026-10-28')), '2027-12-31'
+      from bank_accounts where iban in (${GIRO}, ${TAGESGELD})`;
+    await sql`insert into bank_pending_transactions (bank_account_id, amount) select id, -100 from bank_accounts where iban in (${GIRO}, ${TAGESGELD})`;
+    const { id } = await bisZurWahl("2026-10-29");
+    bank.zustand.scaBeiUmsaetzen = true;
+    const tan = await vorgang.vorgangFortsetzen(ACTOR, id, { konten: [GIRO] });
+    bank.zustand.scaBeiUmsaetzen = false;
+    if (tan.art !== "tan") throw new Error("TAN erwartet");
+    vorgang.vorgangVerwerfen(ACTOR, tan.vorgang);
+    // Das Tagesgeld ruft weiter Enable Banking ab
+    expect(await sql`select a.iban from bank_pending_transactions v join bank_accounts a on a.id = v.bank_account_id`).toEqual([{ iban: TAGESGELD }]);
+  });
 });
