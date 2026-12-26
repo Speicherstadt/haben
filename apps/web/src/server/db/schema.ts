@@ -1740,6 +1740,12 @@ export const serviceEntries = pgTable(
     minutes: integer("minutes").notNull(),
     description: text("description").notNull().default(""),
     hourlyRateCents: bigint("hourly_rate_cents", { mode: "number" }).$type<Cents>(),
+    /** Artikel mit Stunden-Einheit (#2920); dann gilt sein Preis statt eines eigenen Satzes */
+    articleId: uuid("article_id").references(() => articles.id),
+    /** Nettopreis des Artikels beim Abrechnen; gilt, solange der Eintrag auf seiner Rechnung steht */
+    billedRateCents: bigint("billed_rate_cents", { mode: "number" }).$type<Cents>(),
+    /** Bezeichnung der Position beim Abrechnen; unterscheidet im Stundennachweis Artikel mit gleichem Preis */
+    billedDescription: text("billed_description"),
     /** Erfasst, kommt aber nie in einen Rechnungsentwurf (z. B. interne Zeit) */
     nonBillable: boolean("non_billable").notNull().default(false),
     /** Abrechenbare Dauer in Minuten, wenn sie von der erfassten abweicht; null = die erfasste */
@@ -1761,6 +1767,7 @@ export const serviceEntries = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check("service_entries_article_rate", sql`${t.articleId} is null or ${t.hourlyRateCents} is null`),
     check("service_entries_minutes", sql`${t.minutes} between 1 and 1440`),
     check("service_entries_billable_minutes", sql`${t.billableMinutes} is null or ${t.billableMinutes} between 1 and 1440`),
     check("service_entries_times_pair", sql`(${t.startMinute} is null) = (${t.endMinute} is null)`),
@@ -3474,6 +3481,17 @@ export const recurringDocuments = pgTable(
     index("recurring_documents_supplier_name_trgm_idx").using("gin", sql`haben_unaccent(${t.supplierName}) gin_trgm_ops`),
   ],
 );
+
+/**
+ * „Nicht mehr vorschlagen“ an einer regelmäßigen Abbuchung (#4063): Für diese Gegenpartei bietet Haben keinen Dauerbeleg
+ * mehr an, auch nicht nach dem nächsten Abruf oder zu einem anderen Betrag. Ohne Wirkung auf Buchung und Dauerbelege.
+ */
+export const recurringDocumentDismissals = pgTable("recurring_document_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** IBAN, sonst Name der Gegenpartei, wie `gegenparteiSchluessel` (core) ihn bildet */
+  counterparty: text("counterparty").notNull().unique(),
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * wartend: in Fremdwährung gebucht, bevor der USt-Umrechnungskurs des Monats veröffentlicht ist; Haben bucht den Beleg,
